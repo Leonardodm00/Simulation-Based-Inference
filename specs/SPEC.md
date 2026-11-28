@@ -5730,7 +5730,7 @@ the rules Claude's, approved with the plan; Confirmed: yes 2026-11-17]
 - Status: [Fix round 2026-11-28 after the final check (specs/test_reports/2026-11-28_1351_incremental.md
   at 89ecffe, PASS WITH ISSUES: F1 MINOR, F2-F6 NOTEs, S1-S7; its tests on the branch
   tester/2026-11-28_1351): F1, F2 and F6 fixed, F3 kept and specified, F4 the README's old sheet marked
-  corrected, F5 not changed; S3, S5 and S6 settled above, S7 corrected (D-191). Smoke-tested again at
+  corrected, F5 not changed; S3, S5 and S6 settled above, S7 corrected (D-196). Smoke-tested again at
   d8fcb50: `test_smoke_best_fit_stop.py` 5 pass, 2 skip, with F1's (T30k) and F2's (T30h) checks;
   eight mutations, each caught; the tester's spec tests 35 pass, 3 fail by design (F3's key set, F4's
   two README tests); regression: finalist 6/2, block7 7 of 8, synthetic 18 of 19, stop 6/2, runs 5/1
