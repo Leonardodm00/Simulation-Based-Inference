@@ -1238,7 +1238,7 @@ route to the same numbers, not another estimator.
 | p(x), p_m(x), alpha_gate | the gate's p-value of window x and member m's own (R8); the gate's threshold (`gate.alpha`) | float in (0, 1]; float in (0, 1) | -- |
 | k_gate, q_gate | [2026-11-23, D-165] the rank among the null values that a flagged window's T must exceed (R9); the gate's size given its sets, random through the null set (R10) | int >= 1; float in (0, 1) | -- |
 
-### 2.8 The layers of use (roadmap `tool`, step S7a; D-158 (5), D-183, D-184, D-186..D-194; added 2026-11-28)
+### 2.8 The layers of use (roadmap `tool`, step S7a; D-158 (5), D-183, D-184, D-186..D-195; added 2026-11-28)
 
 A design section, no code: what the viewer (S6) shows and lets a user change, in which layer. It binds
 S6's SPEC entries. Status: the layers and the four choices below are the user's (D-184); the assignment
@@ -1481,6 +1481,70 @@ summary); diagnose a model (model, summary); preprocess a recording (recording, 
 preprocessing). The steps simulation, optimisation and training are placeholders until D-192's open
 point is settled. In the prototype all four are present; its logic was exercised with node (workflow
 switching, placing, reordering, removing, the preset), its rendering and the browser's drag events not.
+
+**The loading step, computed workflows, the model builder (D-195).**
+
+(1) *Computed workflows.* A workflow's steps are not listed by hand. Each step declares what it needs
+and what it gives (`needs`, `gives`: names of objects such as `recording`, `regions`, `windows`,
+`bundle`, `simulated_bank`, `search_result`, `members`, `evaluation`, `posterior`); a workflow is a
+goal (the objects wanted) and a start (the objects loaded), and its steps are the steps on the paths
+from the start to the goal, in dependency order, computed by one function of the session engine. The
+five workflows of D-194 become five (start, goal) pairs; the lists in the prototype are written by
+hand and stand for that function's output.
+
+(2) *The loading step.* The first step of every workflow asks for that workflow's start: a model file
+and a recording (infer from a recording; preprocess and infer); a project configuration, the simulated
+data or the simulator, and optionally recordings (the full pipeline); a model file (diagnose a model); a
+recording and the preprocessing settings, from a model file or a configuration (preprocess a
+recording). A step cannot be entered while an object it needs is neither loaded nor produced.
+
+(3) *The model builder.* A step of its own, of the expert's and the author's layers, holds the
+hyper-parameters of the search and of the training. At its centre is a drawing of the joint model,
+rebuilt from the hyper-parameters as they change and entered part by part with an animation: the
+model (window x -> encoder -> embedding z -> flow -> posterior); the encoder (stem, stages, head) or
+the flow (the map to an unbounded space, the transforms, the base noise); a stem, a stage's block, the
+head or a transform, as its row of components; a component. Every level has a description in three
+parts: what it is; what it is in this model (its numbers); why it is there. The drawing shows the
+architecture only and computes nothing. What it draws is what the code builds
+(`hpc/dsn/backbone.py`, `hpc/joint/stage2/joint_model.py`, zuko's `NSF`):
+- the stem: padding, `Conv1d(1 -> stem_width, kernel 5, stride 4)`, GroupNorm, ReLU;
+- the body: 2^depth_exponent blocks whose widths are `allocate_stages(depth_exponent, stem_width,
+  width_multiplier, group_width)`; consecutive equal widths are a stage; the first block of a stage has
+  stride 2 and a projection shortcut (1x1 convolution, GroupNorm), the others stride 1 and the
+  identity; a block is ResNet (convolution, GroupNorm, ReLU, convolution, GroupNorm; add; ReLU;
+  dropout) or ResNeXt (1x1, GroupNorm, ReLU, grouped convolution, GroupNorm, ReLU, 1x1, GroupNorm; add;
+  ReLU; dropout); the last GroupNorm of the main path starts with scale 0;
+- the head: pooling over time (mean, or mean, max, std) of the last stage or of every stage, a
+  LayerNorm per stage when every stage is read, concatenation, one Linear to the embedding, L2
+  normalisation;
+- the flow: the parameters mapped to an unbounded space, `num_transforms` masked autoregressive
+  transforms whose order alternates, each a conditioner (masked MLP, `hidden_layers` layers of
+  `hidden_features`) giving 3 `num_bins` - 1 numbers per parameter to a monotonic rational-quadratic
+  spline on [-5, 5]; a standard normal base.
+In the application the hierarchy is produced by Python from the built modules themselves (the
+encoder's module tree, the flow's transforms), not re-derived in the browser, so the drawing cannot
+disagree with the code. The descriptions are drafts written from the code and from general knowledge;
+they are checked against the code and sourced from the literature when the block's entry is written.
+
+(4) *How to build it: what was searched (2026-11-28, web; libraries first).* CNN Explainer joins a
+model overview to on-demand detail views with animation, and is open source
+(https://arxiv.org/abs/2004.15004); Transformer Explainer does the same with a front end in Svelte and
+D3 (https://arxiv.org/abs/2408.04619); Google's Model Explorer shows a graph from its topmost layers
+and lets the user expand and collapse them one by one (https://research.google/blog/model-explorer/);
+TensorSpace draws networks in 3-D on Three.js and TensorFlow.js
+(https://github.com/tensorspace-team/tensorspace); Svelte Flow and React Flow render nested sub-flows
+and can be laid out by ELK (https://svelteflow.dev/learn/layouting/overview). Proposed, fixed at block
+51's entry: the explainers' approach (an overview and detail views of our own drawing, animated, with
+Svelte and D3 or the equivalent chosen for the frame) for the model builder; a node-graph library only
+if the flowchart or the layouts need free placement; no 3-D scene (the viewer is minimal, D-186).
+
+In the prototype: every workflow starts with "Load"; the step "Architecture" is in the full pipeline
+and in "diagnose a model"; its drawing follows ten hyper-parameters (depth, width multiplier, block
+family, embedding size, what the head reads, the head's pooling, dropout; transforms, hidden features,
+hidden layers) within the ranges of `joint_space.JointSpaceSpec` (the hidden layers' range 1 to 4 and
+the window of 256 bins are the prototype's). Its stage allocation, a port of `allocate_stages` with
+Python's rounding, equals the real function on 20 of 20 configurations (depth 3 to 6, multiplier 1.5,
+1.75, 2, 2.5, 3), checked with node; the loss weights and the optimiser's settings are not in it yet.
 
 **Prototype, 2026-11-28 (D-192).** The four interactive screens of the canvas above now simulate a run:
 "Run" in the inference section shows the progress record of this section at the layer's level (a
