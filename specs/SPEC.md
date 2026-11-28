@@ -1462,7 +1462,9 @@ minimal (D-186, D-187) and is refined on further references. In the prototype th
 steps (recording, regions, preprocessing, inference, posterior) with invented values.
 
 **General settings, icons, layouts and workflows (D-194).** (1) One button opens a side menu of the
-general settings: the style (the four palettes), the workflow, the way to the layout window. The
+general settings: the style (the four palettes), the layer of use (guided, standard, expert, author:
+chosen here, not in the header, which only names the current one; the user, 2026-11-28 15:38), the
+workflow, the way to the layout window. The
 settings of one step stay in that step's window (D-193). (2) The viewer has its own icon set: 20 x 20,
 one thin stroke, round ends, shown in a round disc; one icon per step and per action. (3) A layout
 belongs to a step: the ordered list of the elements the step shows. The layout window, reached from the
