@@ -1236,7 +1236,7 @@ route to the same numbers, not another estimator.
 | p(x), p_m(x), alpha_gate | the gate's p-value of window x and member m's own (R8); the gate's threshold (`gate.alpha`) | float in (0, 1]; float in (0, 1) | -- |
 | k_gate, q_gate | [2026-11-23, D-165] the rank among the null values that a flagged window's T must exceed (R9); the gate's size given its sets, random through the null set (R10) | int >= 1; float in (0, 1) | -- |
 
-### 2.8 The layers of use (roadmap `tool`, step S7a; D-158 (5), D-183, D-184, D-186..D-192; added 2026-11-28)
+### 2.8 The layers of use (roadmap `tool`, step S7a; D-158 (5), D-183, D-184, D-186..D-193; added 2026-11-28)
 
 A design section, no code: what the viewer (S6) shows and lets a user change, in which layer. It binds
 S6's SPEC entries. Status: the layers and the four choices below are the user's (D-184); the assignment
@@ -1445,6 +1445,19 @@ MaxIntervalPy) were seen in a web search and are not yet inspected; one of them 
 installable, separable and agrees with the reference's three phases (detection, merging, quality
 control) on planted trains, and otherwise the three phases are written here and tested against planted
 bursts.
+
+**The settings of a step (D-193).** A step that has settings offers one window for them: it opens from
+the top over the page, animated, the page behind it blurred, and closes the same way. Each setting
+shows its name, its value and its state at this layer -- the user's to change, or fixed by the model
+(D-190 (4): what is set when the model is prepared is read-only afterwards). On request each setting
+opens three texts: what it does in the pipeline; which settings it works together with; what it changes
+downstream. The texts are data, one record per setting (`key`, `step`, `name`, `unit`, `layers`,
+`what`, `with`, `affects`), kept in one file that the window, the card and the documentation read, so
+that the three cannot disagree; their wording is checked against this SPEC when block 51's entry is
+written. The user's reference for the look and the motion is a video (translucent cards over a blurred
+ground, entering one after another, numbers counting up, charts drawing themselves); the look stays
+minimal (D-186, D-187) and is refined on further references. In the prototype the window is on five
+steps (recording, regions, preprocessing, inference, posterior) with invented values.
 
 **Prototype, 2026-11-28 (D-192).** The four interactive screens of the canvas above now simulate a run:
 "Run" in the inference section shows the progress record of this section at the layer's level (a
