@@ -1238,7 +1238,7 @@ route to the same numbers, not another estimator.
 | p(x), p_m(x), alpha_gate | the gate's p-value of window x and member m's own (R8); the gate's threshold (`gate.alpha`) | float in (0, 1]; float in (0, 1) | -- |
 | k_gate, q_gate | [2026-11-23, D-165] the rank among the null values that a flagged window's T must exceed (R9); the gate's size given its sets, random through the null set (R10) | int >= 1; float in (0, 1) | -- |
 
-### 2.8 The layers of use (roadmap `tool`, step S7a; D-158 (5), D-183, D-184, D-186..D-193; added 2026-11-28)
+### 2.8 The layers of use (roadmap `tool`, step S7a; D-158 (5), D-183, D-184, D-186..D-194; added 2026-11-28)
 
 A design section, no code: what the viewer (S6) shows and lets a user change, in which layer. It binds
 S6's SPEC entries. Status: the layers and the four choices below are the user's (D-184); the assignment
@@ -1460,6 +1460,25 @@ written. The user's reference for the look and the motion is a video (translucen
 ground, entering one after another, numbers counting up, charts drawing themselves); the look stays
 minimal (D-186, D-187) and is refined on further references. In the prototype the window is on five
 steps (recording, regions, preprocessing, inference, posterior) with invented values.
+
+**General settings, icons, layouts and workflows (D-194).** (1) One button opens a side menu of the
+general settings: the style (the four palettes), the workflow, the way to the layout window. The
+settings of one step stay in that step's window (D-193). (2) The viewer has its own icon set: 20 x 20,
+one thin stroke, round ends, shown in a round disc; one icon per step and per action. (3) A layout
+belongs to a step: the ordered list of the elements the step shows. The layout window, reached from the
+general settings, lists the steps of the current workflow; for the chosen step it shows the elements in
+their order and, in a lateral menu, the elements that step can hold, each as a card with a small
+preview. An element is added, moved and removed by drag and drop, with a click and buttons as the
+equivalent for keyboard and touch. A layer of use is the preset each step starts from; "back to the
+preset" drops the user's changes of a step. This replaces the menu's layout switches (D-188). (4) A
+workflow is a named subset of the steps, in order; the flowchart shows only those. Proposed, to be
+corrected: infer from a recording (recording, regions, preprocessing, model, inference, posterior,
+summary); preprocess and infer (preprocessing, inference, posterior); full pipeline with training
+(recording, regions, preprocessing, simulation, optimisation, training, model, inference, posterior,
+summary); diagnose a model (model, summary); preprocess a recording (recording, regions,
+preprocessing). The steps simulation, optimisation and training are placeholders until D-192's open
+point is settled. In the prototype all four are present; its logic was exercised with node (workflow
+switching, placing, reordering, removing, the preset), its rendering and the browser's drag events not.
 
 **Prototype, 2026-11-28 (D-192).** The four interactive screens of the canvas above now simulate a run:
 "Run" in the inference section shows the progress record of this section at the layer's level (a
