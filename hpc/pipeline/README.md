@@ -1237,7 +1237,10 @@ cd ~/SBI && eval "$(conda shell.bash hook)" && conda activate sbi_export && { mo
 #     ...test_smoke_best_fit_stop.py: -- 5 pass, 0 fail, 0 error, 0 todo, 2 skip   (stop-best-fit; A1 gets the cores)
 #     ...test_smoke_stop.py: -- 6 pass, 0 fail, 0 error, 0 todo, 2 skip            (stop-search, as before)
 #     ...test_smoke_runs.py: -- 5 pass, 0 fail, 0 error, 0 todo, 1 skip            (the caps; A1's 440 in the committed file)
-cd ~/SBI && eval "$(conda shell.bash hook)" && conda activate sbi_env && for t in hpc/pipeline/tests/test_smoke_best_fit_stop.py hpc/pipeline/tests/test_smoke_stop.py hpc/pipeline/tests/test_smoke_runs.py; do echo "$t: $(python3 $t 2>&1 | tail -1)"; done
+#     [2026-11-28, 15:20: before cf75cf4's successor the runs suite's test_t29a_graph failed on davinci (4 pass, 1 fail):
+#     its dry run of linddup.json read the real tune_root, where A2 and A5 have ended; it now moves the runs and
+#     tune roots too. Without SBIX_CLONE its end-to-end check is skipped: 4 pass, 2 skip.]
+cd ~/SBI && eval "$(conda shell.bash hook)" && conda activate sbi_env && export SBIX_CLONE=/davinci-1/home/ldellamea/repos/Sbi-extractor && for t in hpc/pipeline/tests/test_smoke_best_fit_stop.py hpc/pipeline/tests/test_smoke_stop.py hpc/pipeline/tests/test_smoke_runs.py; do echo "$t: $(python3 $t 2>&1 | tail -1)"; done
 
 # M4. the two stop requests (one file each; nothing submitted); pass lines, one per arm:
 #     STOP REQUESTED: best fit of search A2 (finalist <trial>); at its next tick (every driver.poll_seconds) the sequencer deletes the running member jobs, submits none and ends the stage without an ensemble

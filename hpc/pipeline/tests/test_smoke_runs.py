@@ -364,11 +364,16 @@ def test_t29a_graph():
         lind = C.load_config(LINDDUP)
         _check_graph12(S.default_graph(lind), COMMITTED_CAPS)
         dry_cfg = LINDDUP
+        tune = lind.data["paths"]["tune_root"]
         if os.path.isdir(lind.data["paths"]["work_root"]):
             # davinci after the first run: the dry run would read that run's state (a
-            # configuration change there is refused): the same file with its work root here
+            # configuration change there is refused) and [2026-11-28, D-185] its searches' and
+            # best fits' folders (a search ended there is skipped, and its lines missing: A2 and
+            # A5 since 2026-11-27): the same file with its work, runs and tune roots here
             dd = _load_json(LINDDUP)
-            dd["paths"]["work_root"] = os.path.join(root, "work_root")
+            for key in ("work_root", "runs_root", "tune_root"):
+                dd["paths"][key] = os.path.join(root, "here_" + key)
+            tune = dd["paths"]["tune_root"]
             dry_cfg = _write(root, dd, "linddup_here.json")
         env = dict(os.environ)
         env["PIPELINE_SKIP_CONDA"] = "1"
@@ -386,7 +391,6 @@ def test_t29a_graph():
         assert lines[k + 1:k + 4] == ["cores of search %s: at most %d (searches[].max_cores); in "
                                       "flight 0 in 0 job(s)" % (q, COMMITTED_CAPS[q])
                                       for q in ("A1", "A2", "A5")], lines[k:k + 5]
-        tune = lind.data["paths"]["tune_root"]
         banks = lind.data["paths"]["banks_root"]
         assert ("    run A1: campaign S-A1, folder %s/A1/S-A1; the runner gets the simulated bank "
                 "%s/linddup_sim/shard_*.npz and no real bank (S-A1 trains on the simulated "
