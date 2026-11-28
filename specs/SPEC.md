@@ -1238,7 +1238,7 @@ route to the same numbers, not another estimator.
 | p(x), p_m(x), alpha_gate | the gate's p-value of window x and member m's own (R8); the gate's threshold (`gate.alpha`) | float in (0, 1]; float in (0, 1) | -- |
 | k_gate, q_gate | [2026-11-23, D-165] the rank among the null values that a flagged window's T must exceed (R9); the gate's size given its sets, random through the null set (R10) | int >= 1; float in (0, 1) | -- |
 
-### 2.8 The layers of use (roadmap `tool`, step S7a; D-158 (5), D-183, D-184, D-186..D-195; added 2026-11-28)
+### 2.8 The layers of use (roadmap `tool`, step S7a; D-158 (5), D-183, D-184, D-186..D-195, D-197; added 2026-11-28)
 
 A design section, no code: what the viewer (S6) shows and lets a user change, in which layer. It binds
 S6's SPEC entries. Status: the layers and the four choices below are the user's (D-184); the assignment
@@ -1545,6 +1545,20 @@ hidden layers) within the ranges of `joint_space.JointSpaceSpec` (the hidden lay
 the window of 256 bins are the prototype's). Its stage allocation, a port of `allocate_stages` with
 Python's rounding, equals the real function on 20 of 20 configurations (depth 3 to 6, multiplier 1.5,
 1.75, 2, 2.5, 3), checked with node; the loss weights and the optimiser's settings are not in it yet.
+
+**The animated logo (D-197).** The tool's logo is one fixed set of points that moves from form to
+form, with a staggered motion, and loops; every form is a structure of the pipeline, in the pipeline's
+order. Proposed, to be corrected: (1) the probe, 8 x 8 electrodes; (2) the raster, with network
+bursts; (3) the trace of the population rate, each spike falling onto the curve at its own time; (4)
+the encoder, columns in stages that get shorter down to the embedding; (5) the flow, a regular sheet
+bent without its lines crossing (the transforms are invertible); (6) the posterior, samples of a
+curved two-parameter distribution. The points keep their order in time from the trace to the
+posterior, so that each form is seen to come out of the one before. Reduced-motion settings switch the
+forms without movement. In the prototype: 512 points, each form held about 3.4 s, as a frame of its own
+and on the page of the whole flow; its six forms were drawn offline from the prototype's own
+coordinates and looked at, its motion in the browser was not. In the application it is drawn on a
+canvas, where the points can be many more. Not decided: the name beside it, the static mark for small
+sizes, where it appears.
 
 **Prototype, 2026-11-28 (D-192).** The four interactive screens of the canvas above now simulate a run:
 "Run" in the inference section shows the progress record of this section at the layer's level (a
