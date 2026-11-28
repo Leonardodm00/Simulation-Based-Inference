@@ -1103,7 +1103,9 @@ MEAMA) and the DUP15HD recordings, with the cohort map `projects/linddup/linddup
 (donor = condition, pairing group = condition x batch, the five copied `DATA_P/Batch4` wells left
 out: 30 wells, 17 control and 13 DUP; D-144..D-146). It has three arms, A1, A2 and A5. Each is
 searched and fitted on the same banks, with 148 cores of its own (3 jobs of 48 at once; 444 for the
-project) and no clock cap (D-140, D-141, D-148, D-150). The order is S1 (skipped: `extracted_v2` is
+project) and no clock cap (D-140, D-141, D-148, D-150). [corrected 2026-11-28, D-185: A1's cap is 440 and
+A2's and A5's best fits are stopped by hand -- the sheet "LindDUP: A2's and A5's best fits stopped, A1 on
+440 cores" below; this sheet's N6, N7 and N9 quote the caps of 2026-11-17.] The order is S1 (skipped: `extracted_v2` is
 the cohort of record), S2 (re-detection at the DUP15HD probe), S3 (the freeze, p = 14), S4-S6 (the
 banks: partial topologies dropped whole, D-143), then `search_A1|A2|A5` and `best_fit_A1|A2|A5`.
 This section supersedes "LindDUP: the first submission (2026-10-29)" above, which ran the MEAMA
@@ -1168,7 +1170,8 @@ cd /davinci-1/home/ldellamea/ANN/Astro-Neuron-Network/hpc/Phenomenological_final
 #     topologies (NOTE: <n> partial topologies in <m> task(s), <s> simulations: the bank plan drops them whole),
 #     searches (NOTE "3 search(es): A1: S-A1, max_cores 148; A2: S-A2-only, max_cores 148; A5: S-A5-only,
 #     max_cores 148; the caps add up to 444 cores against resources.max_cores 444 (the sequencer's job takes 4 of
-#     them)" -- so each arm runs 3 jobs of 48, 432 cores in all), being written (OK: no task changed within 1 h ...: S2 plans all
+#     them)" -- so each arm runs 3 jobs of 48, 432 cores in all) [corrected 2026-11-28, D-185: now "A1: S-A1,
+#     max_cores 440; ...; the caps add up to 736 cores against resources.max_cores 444"], being written (OK: no task changed within 1 h ...: S2 plans all
 #     <n>; a NOTE names tasks touched in the last 1 h, which S2's first round would leave out), and the task and
 #     simulation counts. Paste it whole. [2026-11-18, D-155: S2's window is 1 h (was 6 h), and the check is
 #     given the same window (--quiet-hours 1), so a campaign last changed between 1 h and 6 h ago gives no
@@ -1182,7 +1185,8 @@ cd ~/SBI && eval "$(conda shell.bash hook)" && conda activate sbi_export && pyth
 #     nine argv lines carrying "--rep-pairs within_group --rep-group-key rep_group" (the three probes' end with
 #     them; the trials' and the members' go on with "[--resume ...]"); "cores: at most 444 at once"; "cores of
 #     search A1|A2|A5: at most 148"; "the sequencer: PBS
-#     jobs named pl_linddup on queue intel"
+#     jobs named pl_linddup on queue intel" [corrected 2026-11-28, D-185: A1's lines now read "at most 440" and
+#     "at most 9 job(s)", "at most 9 trial(s)", "at most 9 member(s)"; A2's and A5's as quoted]
 cd ~/SBI && bash hpc/pipeline/run_pipeline.sh --project linddup --dry-run 2>&1 | tee ~/pipeline_linddup_dry.log | grep -E "REFUSE|STOP|FAILED|would|sequencer|cores|exit|rep-pairs" ; echo "exit ${PIPESTATUS[0]}"
 
 # N8. the run, only on that dry run; pass lines, in order: environment sbi_export: <prefix> (recorded for
@@ -1190,7 +1194,8 @@ cd ~/SBI && bash hpc/pipeline/run_pipeline.sh --project linddup --dry-run 2>&1 |
 cd ~/SBI && grep -q "sim_redetection: would run" ~/pipeline_linddup_dry.log && ! grep -qE "REFUSE|STOP:|FAILED" ~/pipeline_linddup_dry.log && bash hpc/pipeline/run_pipeline.sh --project linddup || echo "STOP: not submitted (the dry run was not clean)"
 
 # N9. any time, from any login node. The status and the log: in --status the cores lines (at most 444; per
-#     search at most 148) and a "search <q>: stop requested ..." line while a stop request stands; in the log
+#     search at most 148 [corrected 2026-11-28, D-185: A1 at most 440]) and a "search <q>: stop requested ..."
+#     line while a stop request stands (and "best fit <q>: stop requested ..." for a best fit's, D-185); in the log
 #     S2's rounds and gate, the banks' lines (`sim_bank: [launch] WALLTIME=auto: test task <i> read <k>
 #     simulations ...`), then per arm `search_<q>: ...`, `SEARCH COMPLETE (...)`, `BEST FIT COMPLETE`, and at
 #     the end PIPELINE DONE

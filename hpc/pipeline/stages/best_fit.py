@@ -292,6 +292,7 @@ class BestFitStage(Stage):
         other = self._root_owner(cfg, current)
         if other is None:
             return
+        carried = self._request_to_carry(cfg, current)
         aside = CM.set_aside(dirs["root"], "set_aside")
         sub.pop("finalist", None)
         sub.pop("members", None)
@@ -299,6 +300,24 @@ class BestFitStage(Stage):
             "trial %s): moved aside as %s (D-095); the finalist is fitted again (%d member "
             "job(s))" % (dirs["root"], other, current, aside,
                          len(cfg.data["best_fit"]["member_seeds"])))
+        if carried is not None:
+            # [block 30 (6), the final check's F1] the request follows its finalist
+            CM.write_json(dirs["stop_request"], carried)
+            log("best_fit: the stop request of %s for trial %s was carried into the new root "
+                "(%s): the stop stands, nothing is fitted" % (carried.get("requested_utc") or "?",
+                                                              current, dirs["stop_request"]))
+
+    def _request_to_carry(self, cfg, current):
+        """[block 30 (6), the final check's F1] The root's STOP_REQUEST.json when
+        it names the current finalist (S8 and F_q), to be written again in the
+        new root after the set-aside; None otherwise (no request, another
+        trial's, one that cannot be read: it stays with the root set aside)."""
+        if not self._fits_search_finalist():
+            return None
+        req = BFS.read_request_at(self._dirs(cfg)["stop_request"])
+        if req is None or req.get("problem") or req.get("finalist") != current:
+            return None
+        return dict(req)
 
     def _dry_run_root_lines(self, cfg):
         """The dry run's word on the root (block 7 (i)); reads only."""
@@ -322,6 +341,12 @@ class BestFitStage(Stage):
         if other is None:
             return ["root: %s is the current finalist's (trial %s): kept, its member records "
                     "reused" % (dirs["root"], current)]
+        if self._request_to_carry(cfg, current) is not None:
+            return ["root: %s belongs to another finalist (%s; the search's finalist is trial %s): "
+                    "it would be moved aside as %s.set_aside<k> (D-095), and its stop request for "
+                    "trial %s carried into the new root, so nothing would be fitted (block 30, "
+                    "amendment 6); nothing is moved by the dry run"
+                    % (dirs["root"], other, current, dirs["root"], current)]
         return ["root: %s belongs to another finalist (%s; the search's finalist is trial %s): "
                 "it would be moved aside as %s.set_aside<k> (D-095) and the finalist fitted again "
                 "(%d member job(s)); nothing is moved by the dry run"
@@ -651,7 +676,9 @@ class BestFitStage(Stage):
                 log("best_fit: member seed %d ended with its record before the stop took effect: "
                     "kept, L %s (%s)" % (int(seed), m["L"], rec))
                 return
-        why = BFS.STOP_KILLED if m.get("stop_deleted") else BFS.STOP_ENDED
+        # [the final check's F2] the stop's reason only when the scheduler accepted the deletion
+        sd = m.get("stop_deleted")
+        why = BFS.STOP_KILLED if (sd and sd.get("accepted")) else BFS.STOP_ENDED
         m["status"] = "killed"
         m["why"] = "member seed %d: %s (last job %s exit %s)" % (int(seed), why, job["id"],
                                                                  job.get("exit_status"))

@@ -47,33 +47,31 @@ STOPPED_SCHEMA = "best_fit_stopped/1"
 # the reasons of a member killed under a stop request (its `why`)
 STOP_KILLED = "stopped by the user (stop-best-fit)"
 STOP_ENDED = "ended without a record after a stop request"
-# the search's and the best fit's artefacts of record (stages/search.py and
-# stages/best_fit.py; not imported from there: best_fit.py imports this module)
-SEARCH_COMPLETE_FILE = "SEARCH_COMPLETE.json"
-COMPLETE_FILE = "BEST_FIT_COMPLETE.json"
-ROOT_SUFFIX = "_best"           # BestFitStage.root_suffix (S8, F_q)
-
 EXIT_OK, EXIT_REFUSED = 0, 2
 
 
-def _root(view):
-    d = view.data
-    return os.path.join(d["paths"]["runs_root"], d["dataset"] + ROOT_SUFFIX)
+def _dirs(view):
+    """The best fit's folders and files as the stage names them (S8 and F_q:
+    stages/best_fit.py BestFitStage._dirs, one source for the root, its
+    artefacts and SEARCH_COMPLETE.json; imported here, not at the top:
+    best_fit.py imports this module) [the final check's F6, 2026-11-28]."""
+    from .best_fit import BestFitStage
+    return BestFitStage()._dirs(view)
 
 
-def _search_complete_path(view):
-    d = view.data
-    return os.path.join(d["paths"]["tune_root"], d["search"]["campaign"], SEARCH_COMPLETE_FILE)
+def _complete_path(view):
+    """The best fit's BEST_FIT_COMPLETE.json (the stage's)."""
+    return _dirs(view)["complete"]
 
 
 def request_path(view):
     """`<runs_root>/<dataset>_best/STOP_REQUEST.json` of the view."""
-    return os.path.join(_root(view), STOP_FILE)
+    return _dirs(view)["stop_request"]
 
 
 def stopped_path(view):
     """`<runs_root>/<dataset>_best/BEST_FIT_STOPPED.json` of the view."""
-    return os.path.join(_root(view), STOPPED_FILE)
+    return _dirs(view)["stopped"]
 
 
 def _trial_of(fin):
@@ -197,7 +195,7 @@ def cli(cfg, search, out=print):
                           % (search, view.data["search"]["campaign"]))
     camp = view.data["search"]["campaign"]
     label = "best fit of search %s" % (search if search is not None else camp)
-    sc_path = _search_complete_path(view)
+    sc_path = _dirs(view)["search_complete"]
     if not os.path.lexists(sc_path):
         return refuse("%s: the search has not ended (no %s), so its best fit has not started; "
                       "stop the search first (stop-search)" % (label, sc_path))
@@ -208,7 +206,7 @@ def cli(cfg, search, out=print):
     finalist = _trial_of(sc.get("finalist"))
     if finalist is None:
         return refuse("%s: %s names no finalist" % (label, sc_path))
-    complete = os.path.join(_root(view), COMPLETE_FILE)
+    complete = _complete_path(view)
     if os.path.lexists(complete):
         rec, _ = CM.try_read_json(complete)
         if rec is not None and _trial_of(rec.get("finalist")) == finalist:

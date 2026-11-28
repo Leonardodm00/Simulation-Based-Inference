@@ -32,7 +32,7 @@ Paths this spec covers (files, directories ending in `/`, or globs):
   configuration (config v6 [2026-10-30: v10 since 2026-10-19, D-101;
   `resources.max_cores` 300 since 2026-10-30, D-115])
 - `hpc/pipeline/projects/linddup/linddup.json` -- the LindDUP project's
-  configuration (config v10; added 2026-10-29, D-104..D-109; v2 of the
+  configuration (config v10 [corrected 2026-11-28, the final check's S7: v11 since 2026-11-17, D-148]; added 2026-10-29, D-104..D-109; v2 of the
   file the same day: `sim.plan_args` `--quiet-hours 6` (D-112), the
   search's `gp_seed` 1 and `max_concurrent_trials` 25, Giulia's (D-114);
   [2026-11-18: `sim.plan_args` `--quiet-hours 1`, D-155])
@@ -725,7 +725,7 @@ Claude's as the log records (D-085..D-090).
 | `loader.buffer_shards` | int | >= 1 |
 | `driver.{queue, mem, walltime}` | str | the sequencer's PBS jobs (D-098; v8): queue, PBS memory, `hh:mm:ss` |
 | `driver.{ncpus, poll_seconds}` | int | >= 1: the jobs' cores; seconds between two ticks |
-| `resources.max_cores` | int | >= 1 (D-099; v9): the most cores the pipeline's jobs request at once, queued, held or running, the sequencer's job included; at least `driver.ncpus` + the largest single job of the configuration. Giulia: 300 (D-115, 2026-10-30; 400 under D-101, 200 under D-099); LindDUP: 200 (D-109) |
+| `resources.max_cores` | int | >= 1 (D-099; v9): the most cores the pipeline's jobs request at once, queued, held or running, the sequencer's job included; at least `driver.ncpus` + the largest single job of the configuration. Giulia: 300 (D-115, 2026-10-30; 400 under D-101, 200 under D-099); LindDUP: 200 (D-109) [corrected 2026-11-28, the final check's S7: 444 since 2026-11-17, D-141; the stages' share 440, of which A1 may take all, D-185] |
 
 **The synthetic kind (block 15; added 2026-11-03).** `"kind": "synthetic"`
 selects this schema: every key above except `real.*`, `sim.*`, `freeze.*`,
@@ -5569,7 +5569,8 @@ the rules Claude's, approved with the plan; Confirmed: yes 2026-11-17]
     SEARCH_COMPLETE.json unreadable or naming no finalist: refused;
     BEST_FIT_COMPLETE.json naming the search's finalist: refused (one naming
     another trial does not refuse: the start sets that root aside, block 7
-    (i)); BEST_FIT_STOPPED.json naming the search's finalist: refused; a
+    (i), and [the final check's F1, below] carries the request into the new
+    root); BEST_FIT_STOPPED.json naming the search's finalist: refused; a
     request naming the search's finalist already there: exit 0, the file
     unchanged, the line ending `(already requested <utc>; unchanged)`; a
     request naming another trial, or one that cannot be read, is replaced
@@ -5579,8 +5580,11 @@ the rules Claude's, approved with the plan; Confirmed: yes 2026-11-17]
     submits none and ends the stage without an ensemble`.
   - The stage (stages/best_fit.py; S8 and F_q; G_q of block 18 unchanged):
     a request is acted on when it names the trial the stage fits (the
-    state's finalist) or cannot be read (then taken as one for that trial);
-    a request naming another trial is not acted on and is logged once
+    state's finalist) or cannot be read (then taken as one for that trial;
+    [the final check's S3] "cannot be read" is a file that is not a JSON
+    object; an object whose `finalist` is not that trial -- another trial,
+    missing or null -- is not acted on); a request naming another trial is
+    not acted on and is logged once
     (`best_fit: the stop request <path> names trial <t>, not the finalist
     <f> this best fit fits: not acted on`). The first request acted on is
     kept in the stage's state (`stop_request`, its content) and the stop
@@ -5596,13 +5600,17 @@ the rules Claude's, approved with the plan; Confirmed: yes 2026-11-17]
     fault); the last job of each running member whose job has not ended is
     deleted (`pbs.delete` as above: the recorder's own when it has one, else
     the adapter's qdel; the member records `stop_deleted` {"job", "utc",
-    "accepted", "attempts"}); a deletion the scheduler did not accept is
+    "accepted", "attempts"}, with "accepted_utc" when a later attempt is
+    accepted [the final check's F3, kept]); a deletion the scheduler did not
+    accept is
     asked again at each poll while the job has not ended, so a job is
     deleted once, when accepted; a running member whose last job has ended
     becomes `ok` when its record exists and can be read (a member that ended
     before the deletion took effect keeps its record), else `killed`, its
-    `why` `stopped by the user (stop-best-fit)` when the stop deleted its
-    job, `ended without a record after a stop request` otherwise; while a
+    `why` `stopped by the user (stop-best-fit)` when the scheduler accepted
+    the stop's deletion of its job (`stop_deleted.accepted` true, [the final
+    check's F2] not merely asked), `ended without a record after a stop
+    request` otherwise; while a
     member is running the poll returns running; then every waiting member
     becomes `cancelled`, BEST_FIT_STOPPED.json is written, the phase is
     `stopped`, and the poll returns finished. No ensemble is computed and no
@@ -5624,7 +5632,9 @@ the rules Claude's, approved with the plan; Confirmed: yes 2026-11-17]
     without it, BEST_FIT_STOPPED.json exists, SEARCH_COMPLETE.json exists,
     and the trial the stopped record names as its finalist is the search's:
     done, reason `stopped by hand (stop-best-fit, requested <utc>): no
-    ensemble; <path>`. So verify ends the stage `done`, its jobs leave the
+    ensemble; <path>` ([the final check's S5] when BEST_FIT_COMPLETE.json
+    exists, block 7 (i)'s rule alone decides; a stopped record beside it is
+    not read). So verify ends the stage `done`, its jobs leave the
     count of cores in flight (cores_in_flight counts the stages not done),
     and a pending stage with such a record is `skipped`. A stopped record
     naming another trial, or one that cannot be read: not done, the reason
@@ -5632,7 +5642,15 @@ the rules Claude's, approved with the plan; Confirmed: yes 2026-11-17]
   - The root followed (block 7 (i)): a BEST_FIT_STOPPED.json naming another
     trial, or one that cannot be read, makes the root another finalist's,
     as BEST_FIT_COMPLETE.json does (moved aside whole, D-095); a
-    STOP_REQUEST.json alone never does. To fit it again: move the root aside
+    STOP_REQUEST.json alone never does. [the final check's F1, 2026-11-28]
+    When a root is moved aside, a STOP_REQUEST.json in it naming the current
+    finalist is written again in the new root (one log line: `best_fit: the
+    stop request of <utc> for trial <tid> was carried into the new root
+    (<path>): the stop stands, nothing is fitted`), so the start stops the
+    fit as above; a request of another trial, or one that cannot be read,
+    stays with the root set aside; the dry run says which. [S6: the root
+    rule reads a stopped record in every root, G_q's included, where no
+    command writes one.] To fit it again: move the root aside
     by hand (or remove its BEST_FIT_STOPPED.json and STOP_REQUEST.json),
     then submit with `--retry best_fit_<q>`.
   - `best_fit_stop.status_line(view)`: None without a request; else `stop
@@ -5643,6 +5661,14 @@ the rules Claude's, approved with the plan; Confirmed: yes 2026-11-17]
     (`search_lines`, a configuration with a searches list). The best fit's
     dry run, while a request stands and the stage has not stopped, adds one
     line on what the next tick does (`stop (block 30, amendment 6): ...`).
+    [S3: for a request that cannot be read, `; stopped (...)` is appended
+    when any stopped record exists.]
+  - [the final check's F6, 2026-11-28] `best_fit_stop.py` takes the root,
+    the request's and the artefacts' paths from the stage
+    (`BestFitStage()._dirs`, imported inside the function): one source.
+    [F5, not changed] a `--config` file that does not exist ends in a
+    traceback (exit 1), as for every verb (block 1's `_load`); the run
+    sheet's commands name the committed file.
 - Test oracles (`tests/test_smoke_stop.py`, the fake PBS and the stand-in
   runner): T30a the command -- each refusal (ended search, no completed
   trial, `--search` missing or unknown on a list configuration, given on a

@@ -60,7 +60,8 @@ Checks (specs/SPEC.md block 30, amendment 6, "Test oracles" T30f-T30l)
 
 Mutations (BFS_MUTATION=<name>; each must make at least one check FAIL):
     no_delete, ignore_request, done_ignores_stopped, cli_no_state_check,
-    start_submits, stopped_any_trial.
+    start_submits, stopped_any_trial; [the final check's F1, F2] no_carry,
+    reason_on_presence.
 
 Run
     python3 hpc/pipeline/tests/test_smoke_best_fit_stop.py [check ...]
@@ -124,9 +125,8 @@ _PATCHES = {
     "done_ignores_stopped": ("BF.BestFitStage._stopped_done = lambda self, cfg: "
                              "(False, 'ignored')\n"),
     # the command writes whatever the fit's state (complete, stopped)
-    "cli_no_state_check": ("_orig = BFS.read_stopped\n"
-                           "BFS.read_stopped = lambda view: (None, None)\n"
-                           "BFS.COMPLETE_FILE = 'NO_SUCH_FILE.json'\n"),
+    "cli_no_state_check": ("BFS.read_stopped = lambda view: (None, None)\n"
+                           "BFS._complete_path = lambda view: '/nonexistent/BEST_FIT_COMPLETE.json'\n"),
     # the start submits the waiting members although a request stands
     "start_submits": ("_orig_start = BF.BestFitStage.start\n"
                       "def _start(self, cfg, st, pbs):\n"
@@ -137,6 +137,16 @@ _PATCHES = {
                       "    finally:\n"
                       "        BF.BestFitStage._stop_request = keep\n"
                       "BF.BestFitStage.start = _start\n"),
+    # [the final check's F1] the request is left in the root set aside (not carried)
+    "no_carry": "BF.BestFitStage._request_to_carry = lambda self, cfg, current: None\n",
+    # [the final check's F2] the stop's reason whenever a deletion was asked (accepted or not)
+    "reason_on_presence": ("_orig_end = BF.BestFitStage._stop_member_ended\n"
+                           "def _end(self, cfg, st, seed, job, log):\n"
+                           "    m = st['sub']['members'][str(seed)]\n"
+                           "    if m.get('stop_deleted') is not None:\n"
+                           "        m['stop_deleted'] = dict(m['stop_deleted'], accepted=True)\n"
+                           "    return _orig_end(self, cfg, st, seed, job, log)\n"
+                           "BF.BestFitStage._stop_member_ended = _end\n"),
     # done(s) takes a stopped record of any trial
     "stopped_any_trial": ("_orig_sd = BF.BestFitStage._stopped_done\n"
                           "def _sd(self, cfg):\n"
@@ -625,6 +635,30 @@ def test_invariants():
         done, why = stage.is_done(cfg)
         assert not done and why.startswith("%s unreadable" % dirs["stopped"]), why
         assert stage._root_owner(view, TID).startswith("its BEST_FIT_STOPPED.json is unreadable")
+        # [the final check's F1] a request for the finalist in a root of another trial: the
+        # start sets the root aside and carries the request, so nothing is fitted
+        cfg2 = _cfg_copy(LINDDUP, os.path.join(root, "f1"), "linddup_here.json")
+        v2 = _view(cfg2, "A2")
+        d2 = stage._dirs(v2)
+        _search_complete(v2)
+        _write(d2["finalist_config"], {"trial_id": OTHER})
+        _write(d2["complete"], {"finalist": {"trial_id": OTHER}})
+        rc, out = _cli(cfg2, "A2")
+        assert rc == 0 and out[0].startswith("STOP REQUESTED"), out
+        st3 = {"status": "pending", "jobs": [], "sub": {}, "resubmits": 0}
+        dry = stage.dry_run(cfg2, st3)
+        assert any("carried into the new root, so nothing would be fitted" in ln for ln in dry), dry
+        rec3 = _Rec(st3)
+        with _no_tools() as nt:
+            stage.start(cfg2, st3, rec3)
+            assert stage.poll(cfg2, st3, rec3) == "finished"
+        assert rec3.submitted == [] and nt.calls == [], (rec3.submitted, nt.calls)
+        aside2 = glob.glob(d2["root"] + ".set_aside*")
+        assert len(aside2) == 1 and os.path.isfile(os.path.join(aside2[0], "BEST_FIT_COMPLETE.json"))
+        assert json.load(open(d2["stop_request"]))["finalist"] == TID
+        assert _statuses(st3) == dict((s_, "cancelled") for s_ in range(1, 11)), _statuses(st3)
+        assert stage.verify(cfg2, st3)[0] is True
+        assert any("was carried into the new root" in ln for ln in rec3.lines), rec3.lines
         # G_q (block 18's other arm): its done(s) does not read a stopped record
         alt = RU.stage_classes()[2]({"name": "A2", "campaign": "S-A2-only"})
         adirs = alt._dirs(alt._view(cfg))
@@ -873,6 +907,30 @@ def test_edge_cases():
             assert BFS.STOP_ENDED in st1["sub"]["members"][str(s)]["why"], st1["sub"]["members"][str(s)]
         print("    without a request: %d member(s) submitted again; under one: 0, the four "
               "killed (%s)" % (len(rec0.submitted), BFS.STOP_ENDED))
+        # [the final check's F2] a deletion the scheduler refused, then the job ended by itself:
+        # not the stop's reason
+        cfgr = _cfg_copy(LINDDUP, os.path.join(root, "r"), "linddup_here.json")
+        vr = _view(cfgr, "A2")
+        str_, recr = _running_fit(vr, dict((s, "running" if s <= 2 else "ok") for s in range(1, 11)))
+        refused = []
+
+        def no_delete(job_id):
+            refused.append(job_id)
+            return job_id == "J2"          # J1 refused, J2 accepted
+        recr.delete = lambda job_id: (no_delete(job_id) and recr.states.update({job_id: ("F", 271)})
+                                      is None)
+        assert _cli(cfgr, "A2")[0] == 0
+        stg = _stage("A2")
+        with _no_tools():
+            assert stg.poll(cfgr, str_, recr) == "running"
+            assert str_["sub"]["members"]["1"]["stop_deleted"]["accepted"] is False
+            assert stg.poll(cfgr, str_, recr) == "running"   # J1 still runs: asked again
+            assert str_["sub"]["members"]["1"]["stop_deleted"]["attempts"] == 2
+            recr.states["J1"] = ("F", 1)                     # J1 ends by itself
+            assert stg.poll(cfgr, str_, recr) == "finished"
+        assert BFS.STOP_ENDED in str_["sub"]["members"]["1"]["why"], str_["sub"]["members"]["1"]
+        assert BFS.STOP_KILLED in str_["sub"]["members"]["2"]["why"], str_["sub"]["members"]["2"]
+        assert refused.count("J1") == 2 and refused.count("J2") == 1, refused
         # T30i: the start under a request -- the root holding only the request
         cfg = _cfg_copy(LINDDUP, os.path.join(root, "c"), "linddup_here.json")
         view = _view(cfg, "A5")
