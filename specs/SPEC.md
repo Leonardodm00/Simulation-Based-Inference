@@ -1238,7 +1238,7 @@ route to the same numbers, not another estimator.
 | p(x), p_m(x), alpha_gate | the gate's p-value of window x and member m's own (R8); the gate's threshold (`gate.alpha`) | float in (0, 1]; float in (0, 1) | -- |
 | k_gate, q_gate | [2026-11-23, D-165] the rank among the null values that a flagged window's T must exceed (R9); the gate's size given its sets, random through the null set (R10) | int >= 1; float in (0, 1) | -- |
 
-### 2.8 The layers of use (roadmap `tool`, step S7a; D-158 (5), D-183, D-184, D-186..D-195, D-197; added 2026-11-28)
+### 2.8 The layers of use (roadmap `tool`, step S7a; D-158 (5), D-183, D-184, D-186..D-195, D-197, D-198; added 2026-11-28)
 
 A design section, no code: what the viewer (S6) shows and lets a user change, in which layer. It binds
 S6's SPEC entries. Status: the layers and the four choices below are the user's (D-184); the assignment
@@ -1546,7 +1546,7 @@ the window of 256 bins are the prototype's). Its stage allocation, a port of `al
 Python's rounding, equals the real function on 20 of 20 configurations (depth 3 to 6, multiplier 1.5,
 1.75, 2, 2.5, 3), checked with node; the loss weights and the optimiser's settings are not in it yet.
 
-**The animated logo (D-197).** The tool's logo is one fixed set of points that moves from form to
+**The animated logo (D-197).** [corrected 2026-11-28: its forms and timing are superseded by D-198, next paragraph.] The tool's logo is one fixed set of points that moves from form to
 form, with a staggered motion, and loops; every form is a structure of the pipeline, in the pipeline's
 order. Proposed, to be corrected: (1) the probe, 8 x 8 electrodes; (2) the raster, with network
 bursts; (3) the trace of the population rate, each spike falling onto the curve at its own time; (4)
@@ -1559,6 +1559,22 @@ and on the page of the whole flow; its six forms were drawn offline from the pro
 coordinates and looked at, its motion in the browser was not. In the application it is drawn on a
 canvas, where the points can be many more. Not decided: the name beside it, the static mark for small
 sizes, where it appears.
+
+**The logo, second form (D-198).** The clean motion (all points move together), no words under the
+name (the name and one small mark per form stay), a form every 3.0 s, five forms that loop: (1) the
+probe; (2) the raster; (3) the encoder and the flow in one picture, an hourglass -- the encoder's stages
+narrow to the embedding, the flow's sheet widens from it; (4) the posterior in its curved two-parameter
+shape, its 512 points a Fibonacci lattice on [0.02, 0.98]^2 pushed through the posterior's map, so that
+the density of points is the (truncated) posterior density; (5) a last form that says what the result
+is for, two candidates not yet chosen: the network the parameters describe (eleven neurons and their
+connections, the hub's in rose) or one density per parameter with its central 90 % interval in rose.
+Smoothness: each point's place in every form is set by optimal assignment of squared distances round
+the whole loop (`scipy.optimize.linear_sum_assignment`; the mean path halves); minimum-jerk motion; a
+move of 1.5 to 2.4 s, longer for a longer path; a divergence-free swirl that vanishes at both ends;
+every form complete for 0.6 s. Rendered offline (15.0 s, 900 x 900, 30 fps) and checked on every frame:
+peak speed 7.6 px per frame (D-197's prototype: 32.1). The prototype's Logo frame is redrawn when the
+last form is chosen; in the browser the forms' coordinates come precomputed, since the assignment is
+done once.
 
 **Prototype, 2026-11-28 (D-192).** The four interactive screens of the canvas above now simulate a run:
 "Run" in the inference section shows the progress record of this section at the layer's level (a
