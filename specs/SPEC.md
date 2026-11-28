@@ -1238,7 +1238,7 @@ route to the same numbers, not another estimator.
 | p(x), p_m(x), alpha_gate | the gate's p-value of window x and member m's own (R8); the gate's threshold (`gate.alpha`) | float in (0, 1]; float in (0, 1) | -- |
 | k_gate, q_gate | [2026-11-23, D-165] the rank among the null values that a flagged window's T must exceed (R9); the gate's size given its sets, random through the null set (R10) | int >= 1; float in (0, 1) | -- |
 
-### 2.8 The layers of use (roadmap `tool`, step S7a; D-158 (5), D-183, D-184, D-186..D-195, D-197, D-198; added 2026-11-28)
+### 2.8 The layers of use (roadmap `tool`, step S7a; D-158 (5), D-183, D-184, D-186..D-195, D-197..D-199; added 2026-11-28)
 
 A design section, no code: what the viewer (S6) shows and lets a user change, in which layer. It binds
 S6's SPEC entries. Status: the layers and the four choices below are the user's (D-184); the assignment
@@ -1536,7 +1536,9 @@ TensorSpace draws networks in 3-D on Three.js and TensorFlow.js
 and can be laid out by ELK (https://svelteflow.dev/learn/layouting/overview). Proposed, fixed at block
 51's entry: the explainers' approach (an overview and detail views of our own drawing, animated, with
 Svelte and D3 or the equivalent chosen for the frame) for the model builder; a node-graph library only
-if the flowchart or the layouts need free placement; no 3-D scene (the viewer is minimal, D-186).
+if the flowchart or the layouts need free placement; no 3-D scene (the viewer is minimal, D-186). [corrected
+2026-11-28 by D-199: the model builder is exempt from the minimal look and may be rich and in 3-D, in the four
+palettes; D-186 stands for every other screen. Its prototype is described in "The model builder in 3-D", below.]
 
 In the prototype: every workflow starts with "Load"; the step "Architecture" is in the full pipeline
 and in "diagnose a model"; its drawing follows ten hyper-parameters (depth, width multiplier, block
@@ -1559,6 +1561,44 @@ and on the page of the whole flow; its six forms were drawn offline from the pro
 coordinates and looked at, its motion in the browser was not. In the application it is drawn on a
 canvas, where the points can be many more. Not decided: the name beside it, the static mark for small
 sizes, where it appears.
+
+**The model builder in 3-D (D-199), prototype of 2026-11-28.** A frame of its own on the canvas ("Model
+builder"), in the four palettes (Rose by default). What it draws, from the architecture of point (3): the window
+as bars of a pooled trace; every block's output tensor as a box whose faces carry its cells (time along x,
+channels on a square grid), so the stages read as a funnel that trades length for channels; a residual arc over
+each block (thicker, with a 1x1 mark, where the shortcut projects); the head (pooled slices per statistic and per
+stage read, LayerNorm rings, the concatenation, the linear map as a fan); z as a point on a sphere; the flow as
+frames of particles from N(0, I) through the K transforms to the box, with each transform's masked conditioner
+(MADE degrees; the context reaches every hidden unit, degree-0 units hear the context alone) and its spline drawn
+from the rational-quadratic formula of Durkan et al. 2019 (eq. 4); the posterior as a cloud in the unit cube with
+its shadows on three walls and two marginals; the other members of the ensemble as outlines behind. Interaction:
+orbit and zoom; a click opens a part and the camera flies to it; a stem, block, head or transform opens into its
+row of operations (padding, convolutions, GroupNorm with its groups as bands, ReLU, the shortcut lane, the sum,
+dropout; pooling, LayerNorm, concatenation, linear, L2; order, conditioner, spline parameters, spline), each with a
+small animation and a description in three parts (what it is; in this model, with its numbers; why it is there);
+a click on empty space goes up a level. The panel on the left holds the hyper-parameters of the encoder, the flow,
+the ensemble, the training objective and the optimiser, each slider marked with the search's range
+(`joint_space.JointSpaceSpec`); every change rebuilds the drawing by morphing. Three of Claude's six proposals of
+D-195 are shown, as proposals: live numbers and warnings (parameters per part, per member and for all members;
+lengths; receptive field from kernel sizes and strides, padding not counted; the signal reaching one step; large
+encoders), the search's smallest and largest encoders as outlines, and the loss's three terms where they attach
+(the NPE term at the posterior, the metric term on the sphere, the replicate term with its stop-gradient on the
+flow), with their weights. A "forward pass" sends a pulse through the model. Values of cells, the trace and the
+particles are illustrative and computed from nothing.
+Built on Three.js r187 (WebGL; libraries first: TensorSpace, found on 2026-11-28, draws networks on the same
+library), bundled once with its OrbitControls, EffectComposer, RenderPass, UnrealBloomPass (glow on the dark
+palettes), OutputPass, RoomEnvironment and RoundedBoxGeometry and uploaded to the canvas as one script asset. The
+architecture is a JavaScript port of `allocate_stages`, the stride-2 lengths and the parameter counts, checked
+against the real code (349 checks: stage allocation on 124 configurations, depth 3 to 6 x multiplier 1.50 to 3.00
+by 0.05; lengths on 6 forward passes of the real stem and stages; parameter counts of encoder and flow on 68
+configurations, 8 of them built as the real PyTorch/sbi modules). The 3-D engine was checked in node with a stub
+renderer (2,667 checks: the corners of the search space, every focus path and operation, palettes, views, the
+forward pass); the frame's component with a stand-in for the canvas runtime (192 checks: every hole of its markup
+in every state, every control). The shaders were reviewed by hand (one fix: pow() of a negative base); compiling
+them with glslangValidator was not done (the permission to run that binary was refused). Nothing of it has been
+seen rendering in a browser.
+Found on the way: the search's range contains encoders of 214,525,056 parameters (depth 6, multiplier 3, ResNet;
+the real module built and counted), 818 MiB of float32 per member before the optimiser's state.
 
 **The logo, second form (D-198).** The clean motion (all points move together), no words under the
 name (the name and one small mark per form stay), a form every 3.0 s, five forms that loop: (1) the
