@@ -5727,7 +5727,15 @@ the rules Claude's, approved with the plan; Confirmed: yes 2026-11-17]
   linddup.json's caps, `test_smoke_runs.py` (t29a (3)) and
   `test_smoke_inputs_check.py` (T32a's searches row), expect A1's 440.]
 - Custom code: none.
-- Status: [Reopened 2026-11-28 by amendment 6 (D-185); smoke-tested 2026-11-28 at 89ecffe: `tests/test_smoke_best_fit_stop.py` 5 pass, 2 skip (convergence, determinism); T30l at the
+- Status: [Fix round 2026-11-28 after the final check (specs/test_reports/2026-11-28_1351_incremental.md
+  at 89ecffe, PASS WITH ISSUES: F1 MINOR, F2-F6 NOTEs, S1-S7; its tests on the branch
+  tester/2026-11-28_1351): F1, F2 and F6 fixed, F3 kept and specified, F4 the README's old sheet marked
+  corrected, F5 not changed; S3, S5 and S6 settled above, S7 corrected (D-191). Smoke-tested again at
+  d8fcb50: `test_smoke_best_fit_stop.py` 5 pass, 2 skip, with F1's (T30k) and F2's (T30h) checks;
+  eight mutations, each caught; the tester's spec tests 35 pass, 3 fail by design (F3's key set, F4's
+  two README tests); regression: finalist 6/2, block7 7 of 8, synthetic 18 of 19, stop 6/2, runs 5/1
+  `[SANDBOX 2026-11-28]`. S1 (the rules) open: the user's to confirm.] Before: [Reopened 2026-11-28 by
+  amendment 6 (D-185); smoke-tested 2026-11-28 at 89ecffe: `tests/test_smoke_best_fit_stop.py` 5 pass, 2 skip (convergence, determinism); T30l at the
   sequencer's level under the fake PBS: A1 at 144 cores before the stop, 432 after, the project at
   most 432 of the stages' 440; six mutations (no deletion, the request ignored, done(s) ignoring
   the stopped record, the command without its state checks, a start that submits, a stopped
