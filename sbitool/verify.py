@@ -25,6 +25,7 @@ import time
 import numpy as np
 
 from sbitool import _sources  # noqa: F401  (the evaluation's modules come through it)
+from sbitool import schema as S
 
 VERIFY_SCHEMA = "sbitool_verify/1"
 EXIT_FAILED, EXIT_ARGS, EXIT_REFUSE = 1, 2, 3
@@ -147,8 +148,12 @@ def _open_project(bundle, cfg_path, ecfg_path, name):
         ecfg = P.ev_rec_config.load(ecfg_path)
         view = P.ev_rec_plan.load_view(cfg_path, ecfg)
         e = P.ev_rec_plan.find(view, name)
-    except P.ev_plan.RefuseError as exc:
-        raise VerifyRefused(str(exc))
+    except (P.ev_plan.RefuseError, P.ev_rec_config.RecEvalConfigError, P.C.ConfigError,
+            OSError) as exc:
+        # an absent or malformed configuration is a refusal, not a traceback whose exit 1
+        # would read as VERIFY FAILED (the third tester's F1, 2026-11-28)
+        raise VerifyRefused("the configurations %s and %s cannot be read: %s"
+                            % (cfg_path, ecfg_path, exc))
     why = P.ev_rec_metrics.sample_left_out(ecfg, e)
     if why is not None:
         raise VerifyRefused("ensemble %s: its sample is absent or not current: %s" % (name, why))
@@ -164,6 +169,18 @@ def _open_project(bundle, cfg_path, ecfg_path, name):
             "the bundle %s was not exported from this evaluation of ensemble %s: its "
             "provenance.sample_json_sha256 is %s, the sha256 of %s is %s"
             % (bundle.path, name, man["provenance"]["sample_json_sha256"], sample_json, sha))
+    # the bundle's gate values are those of the metrics it was exported with: metrics remade
+    # since (other gate factors, say) make the gate's arrays differ for a reason that is not
+    # threads or machine, so this is a refusal (the third tester's F3, 2026-11-28)
+    sim_path = os.path.join(ecfg.sub("metrics"), "%s_sim.json" % e.stem)
+    sim_sha = EXPORT._sha256_file(sim_path)
+    if man["files"][S.FIXED_MEMBERS[2]] != sim_sha:
+        raise VerifyRefused(
+            "the bundle %s was not exported from the evaluation's current metrics of ensemble "
+            "%s: its %s has sha256 %s, %s has %s (the metrics were remade after the export: "
+            "export the bundle again)"
+            % (bundle.path, name, S.FIXED_MEMBERS[2], man["files"][S.FIXED_MEMBERS[2]],
+               sim_path, sim_sha))
     with open(sample_json) as fh:
         prov = json.load(fh)
     if int(man["sample"]["n_post"]) != int(prov["n_post"]):
@@ -330,9 +347,9 @@ def main(argv=None):
         args = _parser().parse_args(argv)
     except SystemExit as exc:
         return 0 if exc.code == 0 else EXIT_ARGS
-    if args.max_rows is not None and args.max_rows < 1:
+    if args.max_rows is not None and args.max_rows < 0:
         sys.stderr.write("sbitool verify: --max-rows must be >= 1\n")
-        return EXIT_ARGS
+        return EXIT_ARGS            # 0 goes on to run(): N' = 0 is a refusal (exit 3), SPEC block 47
     from sbitool import bundle as bundle_mod
     try:
         try:

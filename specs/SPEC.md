@@ -108,7 +108,9 @@ for the tester.
   the recording adapters and the layout, the windows, the inference from a bundle, the
   device's figures. [2026-11-28] Built and smoke-tested in the sandbox (blocks 40-46,
   31 checks); tested by the integration tester at 39e6f66 (report 2026-11-28_0013);
-  nothing run on davinci.
+  nothing run on davinci. [2026-11-28] Also block 47 (`sbitool/verify.py`) and block 48
+  (`sbitool/training_info.py`, the bundle's format 2): block 47 tested at 85ca1b1 (reports
+  2026-11-28_0151 and 2026-11-28_1330); block 48 smoke-tested, not yet seen by a tester.
 
 ## 1. Scientific goal
 
@@ -7963,7 +7965,8 @@ plan; Confirmed: yes 2026-11-17]
   comparisons are by JSON equality; a member whose own digest fails is
   not compared again; a simulated bank's sidecar without `w_size` is a
   refusal; `gaussian_window` and `electrodes_per_subset` are looked for
-  at the sidecar's top level (the fixture's sidecar holds neither, so
+  at the sidecar's top level [corrected 2026-11-28, D-182: no such top-level key exists; the
+  comparison is `w_size_s` with `w_size` and `electrodes_per_subset` with `latent_spec.n_e`] (the fixture's sidecar holds neither, so
   those two comparisons are tested on a hand-written sidecar only).
 
 ### Block 42: the card (added 2026-11-27; D-158 (4), D-173, D-175; roadmap tool, step S3)
@@ -8551,6 +8554,24 @@ plan; Confirmed: yes 2026-11-17]
   `infer._software` (private names of blocks 41 and 45, to be made
   public when the package is cut at the release); the refusal for a bank
   whose number of windows changed is not covered by a check.
+- Fix round of 2026-11-28 (the third tester's report 2026-11-28_1330, settled by the
+  orchestrator; plumbing, no change to what is compared):
+  - F1: an absent or malformed `--config` or `--eval-config` is a refusal (exit 3, one `REFUSED:`
+    line), in `verify` and in `export`; exit 1 is only `VERIFY FAILED`.
+  - F2: `--max-rows 0` is a refusal (exit 3), as the Rule says; a negative value is an argument
+    error (exit 2).
+  - F3, a refusal added: the sha256 of the evaluation's current `<stem>_sim.json` is not the
+    bundle's `files["evaluation/sim.json"]` -- the metrics were remade after the export, so the
+    gate's values would differ for a reason that is neither threads nor machine.
+  - F4 kept: `verify` calls four private functions of blocks 41 and 45 (the build note).
+  - Wording: `draw_member` has no window axis and is compared whole under `--max-rows` (S3);
+    `max_abs_diff` is inf for arrays of two shapes, and two arrays can be unequal with
+    `max_abs_diff` 0.0 (another dtype, -0.0 against 0.0, another NaN payload) (S4); T47c's note
+    is corrected: no digest of an npz is checked, so a copied tree with one npz changed is read
+    and compared (S5); a recording bank named `sim` or `gate` would collide with the sample's
+    `seeds` and is not supported -- refusing the two names in the evaluation's configuration is
+    left to the next change of block 33 (S6, a known gap).
+  - T47b and T47d extended (the three findings); 4 of 4 pass.
 - Confirmed: 2026-11-28 by D-181.
 
 ### Block 48: the model's training in the bundle

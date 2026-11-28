@@ -203,7 +203,7 @@ def test_t47b_max_rows():
     assert code == verify.EXIT_REFUSE and err.startswith("REFUSED: ") and err.count("\n") == 1, \
         (code, err)
     code, text, err = _run_cli(_argv(name, extra=["--max-rows", "0"]))
-    assert code == verify.EXIT_ARGS, (code, err)
+    assert code == verify.EXIT_REFUSE, (code, err)
     print("[T47b] batch %d: max_rows %d and %d compare the first %d of %d windows, identical; "
           "max_rows %d refused" % (B, B, B + 4, B, full["banks"][r]["n"], B - 1))
 
@@ -382,6 +382,18 @@ def test_t47d_refusals():
                 data = data[:-1] + bytes([data[-1] ^ 1])
             zf.writestr(fn, data)
     cases.append(("a broken bundle", _argv(a, bundle_path=broken), "not a valid bundle"))
+    # the third tester's F1 and F2 (2026-11-28): an absent and a malformed configuration, and
+    # --max-rows 0, are refusals (exit 3), not a traceback's exit 1 nor an argument error
+    cases.append(("an absent configuration", ["--bundle", src, "--config",
+                                              os.path.join(work, "nope.json"), "--eval-config",
+                                              c["ecfg"], "--ensemble", a], "cannot be read"))
+    bad_cfg = os.path.join(work, "bad.json")
+    with open(bad_cfg, "w") as fh:
+        fh.write("{")
+    cases.append(("a malformed configuration", ["--bundle", src, "--config", bad_cfg,
+                                                "--eval-config", c["ecfg"], "--ensemble", a],
+                  "cannot be read"))
+    cases.append(("--max-rows 0", _argv(a, extra=["--max-rows", "0"]), "--max-rows"))
     n = 0
     for label, argv, needle in cases:
         out = os.path.join(work, "out_%d" % n)
@@ -406,6 +418,18 @@ def test_t47d_refusals():
         raise AssertionError("an absent file accepted")
     except verify.VerifyRefused as exc:
         assert "is absent" in str(exc) and e.stem in str(exc), exc
+    # the third tester's F3: metrics remade after the export (another digest of <stem>_sim.json)
+    # are a refusal that says so, before any inference
+    from sbitool import export as EXPORT
+    real = EXPORT._sha256_file
+    EXPORT._sha256_file = lambda path: ("0" * 64 if path.endswith("_sim.json") else real(path))
+    try:
+        verify.run(bundle.read(src), c["cfg"], c["ecfg"], a, log=lambda *x, **k: None)
+        raise AssertionError("metrics remade after the export accepted")
+    except verify.VerifyRefused as exc:
+        assert "current metrics" in str(exc) and "export the bundle again" in str(exc), exc
+    finally:
+        EXPORT._sha256_file = real
     # the arguments
     code, text, err = _run_cli(["--bundle", src])
     assert code == verify.EXIT_ARGS, (code, err)

@@ -484,7 +484,7 @@ def main(argv=None):
         return EXIT_ARGS if exc.code else 0
     P = _pipeline()
     refusals = (ExportRefused, B.BundleError, P.ev_plan.RefuseError,
-                P.ev_rec_config.RecEvalConfigError, P.C.ConfigError)
+                P.ev_rec_config.RecEvalConfigError, P.C.ConfigError, FileNotFoundError)
     try:
         run(args.config, args.eval_config, args.ensemble, args.out,
             extraction=args.extraction, card=args.card, bundle_name=args.name,
