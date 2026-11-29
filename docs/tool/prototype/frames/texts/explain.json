@@ -1,0 +1,2004 @@
+{
+ "names": {
+  "A1": "A1",
+  "A2": "A2",
+  "A5": "A5"
+ },
+ "params": {
+  "depth_exponent": {
+   "name": "Depth exponent d",
+   "unit": "",
+   "guided": "Sets how deep the encoder is: each step up doubles the number of residual blocks. Deeper encoders can learn richer summaries of a window but cost more time and memory.",
+   "standard": {
+    "interacts": "With the width multiplier it decides how many stages the blocks fall into and how wide each stage is; with the block family it decides the parameter count. Each stage halves the window's length, so with a short window many stages end up working on a signal one step long.",
+    "changes": "The encoder's size and receptive field, the training time per step and the memory per member (the search's budget gate probes the costliest configuration). It changes nothing in the flow.",
+    "typical": "The code's search range is 3 to 6 (8 to 64 blocks); the project configurations in the repository narrow it to 3 to 5. Moving it up adds stages and parameters quickly; from some depth on the late stages see a one-step signal and only mix channels."
+   },
+   "expert": {
+    "math": "The body has N_{b} = 2^{d} residual blocks. Block j ∈ {0, …, N_{b} − 1} has width w_{j} = snap(round(w_{0} m^{k_{j}})), k_{j} = round(log(j + 1) / log m), with w_{0} the stem width, m the width multiplier and snap(w) = max(g, round(w / g) g), g = min(group width, w). Consecutive equal widths form one stage; the first block of every stage has stride 2.",
+    "range": "JointSpaceSpec.depth_exponent = (3, 6), integer, uniform prior (RANGE_PROVENANCE: DSN config.SearchConfig.depth_exponent_range). BackboneConfig default 4; run_joint_arms.py --depth-exponent default 3. __post_init__ requires d >= 1.",
+    "code": "hpc/dsn/backbone.py: compute_block_widths, allocate_stages, OneDCNNBackbone.__init__; hpc/joint/stage3/run_joint_arms.py: make_backbone (BackboneConfig(depth_exponent=...)); hpc/joint/stage4/npe_tune_joint.py AXIS_TO_FLAG (--depth-exponent)."
+   },
+   "author": {
+    "bundle": "Fixed when the model is trained: the bundle's manifest records it in its architecture block and the card among the training hyperparameters, and the members' weights only fit an encoder built with this value. It cannot change afterwards; a new value means training a new model.",
+    "match": "The value the best fit trains is the search's finalist's: the search's range (or held value) must contain the value you want the final model to have. The bundle rebuilds the encoder from the recorded value, so a reader of the bundle never sets it."
+   }
+  },
+  "width_multiplier": {
+   "name": "Width multiplier m",
+   "unit": "",
+   "guided": "Sets how fast the encoder widens from one stage to the next. A larger value gives fewer, wider stages and many more parameters.",
+   "standard": {
+    "interacts": "Works with the depth exponent: together they fix the stage widths and how many blocks each stage holds. The stem width is the starting width it multiplies.",
+    "changes": "The number of stages, their widths, the encoder's parameter count and so the cost per training step; the embedding and the flow keep their sizes.",
+    "typical": "Searched as a real number from 1.5 to 3.0. Near 1.5 the width grows slowly and the blocks split into more stages; near 3.0 widths jump by about three times per stage."
+   },
+   "expert": {
+    "math": "w_{j} = snap(round(w_{0} m^{k_{j}})), k_{j} = round(log(j + 1) / log m), j = 0, …, 2^{d} − 1, with m > 1 the width multiplier, w_{0} the stem width, snap(w) = max(g, round(w / g) g), g = min(group width, w), and round Python's round (half to even). The number of stages is the number of distinct snapped widths.",
+    "range": "JointSpaceSpec.width_multiplier = (1.5, 3.0), real, uniform prior (RANGE_PROVENANCE: DSN config.SearchConfig.width_multiplier_range). BackboneConfig default 2.0; run_joint_arms.py --width-multiplier default 2.0. __post_init__ requires m > 1.",
+    "code": "hpc/dsn/backbone.py: compute_block_widths, allocate_stages; hpc/joint/stage3/run_joint_arms.py: make_backbone."
+   },
+   "author": {
+    "bundle": "Fixed when the model is trained: the bundle's manifest records it in its architecture block and the card among the training hyperparameters, and the members' weights only fit an encoder built with this value. It cannot change afterwards; a new value means training a new model.",
+    "match": "The value the best fit trains is the search's finalist's: the search's range (or held value) must contain the value you want the final model to have. The bundle rebuilds the encoder from the recorded value, so a reader of the bundle never sets it."
+   }
+  },
+  "block_family": {
+   "name": "Block family",
+   "unit": "",
+   "guided": "Chooses the kind of building block of the encoder: plain residual blocks or grouped ones. Grouped blocks reach the same width with fewer weights.",
+   "standard": {
+    "interacts": "With the group width (fixed at 16) it decides how the channels of a grouped block are split; with depth and width multiplier it sets the parameter count. In a stage of 16 channels or fewer a grouped block has one group and behaves like an ordinary convolution.",
+    "changes": "The structure of every residual block and the encoder's parameter count; the stage widths do not depend on it, because they are rounded to the group width in both families.",
+    "typical": "Two levels, 0 (ResNet) and 1 (ResNeXt), both searched. Moving to ResNeXt lowers the parameters per block at equal width."
+   },
+   "expert": {
+    "math": "Family 0 (ResNet): y = ReLU(GN_{2}(conv_{3}(ReLU(GN_{1}(conv_{3}(x))))) + s(x)), then dropout. Family 1 (ResNeXt): y = ReLU(GN_{3}(conv_{1}(ReLU(GN_{2}(gconv_{3}(ReLU(GN_{1}(conv_{1}(x)))))))) + s(x)), then dropout, with gconv_{3} a 3-wide convolution in w / g groups of g = min(group width, w) channels. s(x) is the identity, or a 1×1 strided convolution plus GroupNorm when the stride or the width changes; the last GroupNorm of each branch starts with scale 0.",
+    "range": "JointSpaceSpec.block_family = (0, 1), Categorical (RANGE_PROVENANCE: DSN config.SearchConfig.block_family_choices). BackboneConfig default 0; run_joint_arms.py --block-family default 0, choices (0, 1).",
+    "code": "hpc/dsn/backbone.py: ResNetBlock, ResNeXtBlock, OneDCNNBackbone.__init__ (block_cls), _init_weights; hpc/joint/stage3/run_joint_arms.py: make_backbone."
+   },
+   "author": {
+    "bundle": "Fixed when the model is trained: the bundle's manifest records it in its architecture block and the card among the training hyperparameters, and the members' weights only fit an encoder built with this value. It cannot change afterwards; a new value means training a new model.",
+    "match": "The value the best fit trains is the search's finalist's: the search's range (or held value) must contain the value you want the final model to have. The bundle rebuilds the encoder from the recorded value, so a reader of the bundle never sets it."
+   }
+  },
+  "embedding_size": {
+   "name": "Embedding size E",
+   "unit": "",
+   "guided": "The number of values the encoder hands to the flow for each window: its summary of the activity. Too few may lose information about the parameters; more cost little in the encoder but widen the flow's inputs.",
+   "standard": {
+    "interacts": "Feeds every conditioner of the flow, whose input is the parameters plus these values. The search's width rule for the flow's hidden features uses a fixed anchor of the embedding size, not the trial's own value. The metric term and the replicate term act on these values.",
+    "changes": "The size of the head's last linear layer and of every conditioner's input; the summary the posterior is conditioned on.",
+    "typical": "The code's search range is 8 to 16 (integer); the project configurations in the repository widen it to 16 to 64. The runner's own default, used outside the search, is 10."
+   },
+   "expert": {
+    "math": "z = h_{ψ}(x) = v / ‖v‖_{2} ∈ S^{E − 1} ⊂ ℝ^{E}, with v = A u + b the head's linear map of the pooled features u ∈ ℝ^{n_{ops} Σ_{s} w_{s}} (A ∈ ℝ^{E × dim u}, b ∈ ℝ^{E}). The flow is q_{ω}(θ | h_{ψ}(x)) with h_{ψ}(x) as its context.",
+    "range": "JointSpaceSpec.embedding_size = (8, 16), integer, uniform prior (RANGE_PROVENANCE: DSN config.SearchConfig.embedding_size_range). BackboneConfig default 16; run_joint_arms.py --embedding-size default 10. Inside the search an override may widen it (search.space_overrides).",
+    "code": "hpc/dsn/backbone.py: MultiScaleHead (proj, F.normalize); hpc/joint/stage3/run_joint_arms.py: make_backbone(W, E, ...); hpc/joint/stage2/joint_model.py: JointDSNNPE.encode."
+   },
+   "author": {
+    "bundle": "Fixed when the model is trained: the manifest records it twice, as the architecture's embedding size and as the bundle's embedding dimension, and the flow's conditioners are built for exactly this many inputs. It cannot change afterwards.",
+    "match": "If the search's range of the embedding size goes above the search's anchor for the embedding dimension, the flow's width rule is computed for a smaller embedding than some trials have: raise the anchor to the largest value searched. The best fit trains the finalist's value."
+   }
+  },
+  "head_fusion": {
+   "name": "Head reads",
+   "unit": "",
+   "guided": "Chooses whether the summary is built from the last stage of the encoder only, or from every stage. Reading every stage keeps fine timing information from the early stages.",
+   "standard": {
+    "interacts": "Works with the pooling statistics: each stage read contributes one pooled number per channel and per statistic. When every stage is read, each stage's pooled numbers are normalised first so the wide late stages do not dominate.",
+    "changes": "The input size of the head's linear layer and what the embedding can see; the body of the encoder is unchanged.",
+    "typical": "Two levels, 0 (last stage only) and 1 (every stage), both searched by the code's range."
+   },
+   "expert": {
+    "math": "With S stages of widths w_{1}, …, w_{S} and feature maps H_{s} ∈ ℝ^{w_{s} × L_{s}}: fusion 0 gives u = P(H_{S}); fusion 1 gives u = [LN_{1}(P(H_{1})); …; LN_{S}(P(H_{S}))], with P the per-channel pooling over length (the chosen statistics, concatenated) and LN_{s} a LayerNorm over the n_{ops} w_{s} pooled numbers of stage s. Then z = (A u + b) / ‖A u + b‖_{2}.",
+    "range": "JointSpaceSpec.head_fusion = (0, 1), Categorical (RANGE_PROVENANCE: DSN config.SearchConfig.head_fusion_choices). BackboneConfig default False; head_prenorm default True (applied only with fusion). run_joint_arms.py --head-fusion default 0.",
+    "code": "hpc/dsn/backbone.py: MultiScaleHead.__init__ and forward (fusion, prenorm); hpc/dsn/condition_space.py: decode_head_fusion; hpc/joint/stage3/run_joint_arms.py: make_backbone."
+   },
+   "author": {
+    "bundle": "Fixed when the model is trained: the bundle's manifest records it in its architecture block and the card among the training hyperparameters, and the members' weights only fit an encoder built with this value. It cannot change afterwards; a new value means training a new model.",
+    "match": "The value the best fit trains is the search's finalist's: the search's range (or held value) must contain the value you want the final model to have. The bundle rebuilds the encoder from the recorded value, so a reader of the bundle never sets it."
+   }
+  },
+  "dropout": {
+   "name": "Dropout",
+   "unit": "",
+   "guided": "During training, sets a share of the encoder's activations to zero at random, so the encoder cannot rely on any single feature. It is switched off when the model is used.",
+   "standard": {
+    "interacts": "Acts at the end of every residual block. When the encoder is frozen it is kept in evaluation mode, so dropout is off. It interacts with weight decay as a second regulariser.",
+    "changes": "The noise in the encoder's output during training, and so the training loss and how the model generalises; nothing changes in use.",
+    "typical": "Searched as a real number from 0 to 0.3; at 0 the layer is an identity."
+   },
+   "expert": {
+    "math": "At the end of each block, during training: y ← (1 / (1 − p)) y ⊙ ξ, ξ_{c,t} ~ Bernoulli(1 − p) independent per element, p the dropout rate (outputs scaled by 1 / (1 − p)); in evaluation y is unchanged.",
+    "range": "JointSpaceSpec.dropout = (0.0, 0.3), real, uniform prior (RANGE_PROVENANCE: DSN config.SearchConfig.dropout_range). BackboneConfig default 0.0, required in [0, 1); run_joint_arms.py --dropout default 0.0.",
+    "code": "hpc/dsn/backbone.py: ResNetBlock / ResNeXtBlock (self.drop); hpc/joint/stage2/joint_model.py: JointDSNNPE.freeze_encoder and train (eval while frozen)."
+   },
+   "author": {
+    "bundle": "Fixed when the model is trained: the bundle's manifest records it in its architecture block and the card among the training hyperparameters, and the members' weights only fit an encoder built with this value. It cannot change afterwards; a new value means training a new model. It has no effect on inference with the bundle, which runs the networks in evaluation mode.",
+    "match": "The value the best fit trains is the search's finalist's: the search's range (or held value) must contain the value you want the final model to have. The bundle rebuilds the encoder from the recorded value, so a reader of the bundle never sets it."
+   }
+  },
+  "head_pool_ops": {
+   "name": "Pooling over time",
+   "unit": "",
+   "guided": "Chooses which statistics of each feature channel over the window go into the summary: its mean only, or its mean, maximum and spread.",
+   "standard": {
+    "interacts": "Multiplies the head's input size by the number of statistics, together with the choice of which stages the head reads. Every search holds it at mean, maximum and spread unless the configuration searches both levels.",
+    "changes": "The head's input size and what the embedding can express (how much of a pattern, whether it ever occurs strongly, how unevenly).",
+    "typical": "Two levels: 0 (mean) and 1 (mean, max, std). Every search holds it at 1 by default; the project configurations in the repository search both levels."
+   },
+   "expert": {
+    "math": "For a feature map H ∈ ℝ^{C × L}, per channel c: mean_{c} = (1/L) Σ_{t} H_{c,t}; max_{c} = max_{t} H_{c,t}; std_{c} = sqrt((1/L) Σ_{t} (H_{c,t} − mean_{c})^{2} + 10^{−5}). Level 0 keeps (mean); level 1 keeps (mean, max, std), concatenated in that order.",
+    "range": "JointSpaceSpec.head_pool_ops = (0, 1), Categorical; condition_space.HEAD_POOL_OPS_LEVELS = (('mean',), ('mean', 'max', 'std')). Every CAMPAIGNS entry pins it at 1 (_HEAD_POOL_PIN); apply_overrides frees it when search.space_overrides gives it two levels (OVERRIDE_FREEABLE). run_joint_arms.py --head-pool-ops default 0.",
+    "code": "hpc/dsn/backbone.py: _pool, _STD_EPS, MultiScaleHead; hpc/dsn/condition_space.py: decode_head_pool_ops; hpc/joint/stage4/joint_space.py: apply_overrides; hpc/joint/stage3/run_joint_arms.py: make_backbone."
+   },
+   "author": {
+    "bundle": "Fixed when the model is trained: the bundle's manifest records it in its architecture block and the card among the training hyperparameters, and the members' weights only fit an encoder built with this value. It cannot change afterwards; a new value means training a new model.",
+    "match": "If you want the search to choose it, give both levels in the configuration; one level cannot be written there (the configuration needs at least two values per axis). The best fit trains the finalist's level."
+   }
+  },
+  "dsn_on": {
+   "name": "Metric term on",
+   "unit": "",
+   "guided": "Switches the encoder's metric term on or off. When it is on, the encoder is also taught to place recordings of the same condition close together and of different conditions apart.",
+   "standard": {
+    "interacts": "When it is off, every other setting of the metric term is ignored and set to one fixed value, so trials that differ only there count as one. When it is on, its weight, the loss type, the mining and the loss settings matter. The search for arm @A2@ holds it on; the variant of @A2@ searches whether it is on.",
+    "changes": "Which training arm a trial is (@A1@ or @A2@) and whether the encoder's gradient includes the metric term; also whether the recordings with labels are read during training.",
+    "typical": "0 (off) or 1 (on). Held at 0 in the searches for @A1@ and @A5@, held at 1 in the search for @A2@, searched in the variants that decide whether the term is on."
+   },
+   "expert": {
+    "math": "With s_{dsn} ∈ {0, 1} the switch and ℓ_{dsn} the searched exponent: λ_{dsn} = 10^{ℓ_{dsn}} if s_{dsn} = 1 and λ_{dsn} = 0 if s_{dsn} = 0; the total loss carries λ_{dsn} ℓ_{DSN}(h_{ψ}(x^{met}), c^{met}) only when λ_{dsn} > 0.",
+    "range": "Campaign switch (plan S5.2): pinned 0 by S-A1, S-A5, S-A5-only; pinned 1 by S-A2-only; free (Categorical [0, 1]) in S-A2 and S-A25. canonicalise_config clause (a) pins the DSN axes when it is 0. apply_overrides refuses it ('a campaign switch, not a range').",
+    "code": "hpc/joint/stage4/joint_space.py: CAMPAIGNS, _DSN_AXES_OFF, canonicalise_config; hpc/joint/stage4/npe_tune_joint.py: build_argv (--lambda-dsn), arm_for_config."
+   },
+   "author": {
+    "bundle": "Not stored as such: the card records the resulting weight (0 when the term is off) and the manifest the arm. It cannot change afterwards.",
+    "match": "With the term on, the configuration must provide recordings with class labels; the arm recorded in the bundle must agree with it (@A2@ when on, @A1@ when both terms are off)."
+   }
+  },
+  "log10_lambda_dsn": {
+   "name": "log_{10} λ_{dsn}",
+   "unit": "",
+   "guided": "How strongly the metric term pulls on the encoder compared with the main inference loss, on a logarithmic scale. Higher values give the metric term more say.",
+   "standard": {
+    "interacts": "Read only when the metric term is on; then the weight is ten to this power. It trades off against the main inference loss, whose weight is 1, and its useful size depends on the loss type, because the three loss types have different scales.",
+    "changes": "The balance of the two gradients that reach the encoder, and so what the embedding encodes; the flow is untouched by the metric term.",
+    "typical": "Searched from −3 to 1, that is weights from 0.001 to 10. When the term is off it is set to 0. The runner's own default weight, used outside the search, is 0.1."
+   },
+   "expert": {
+    "math": "λ_{dsn} = 10^{ℓ_{dsn}}, ℓ_{dsn} this exponent, used when the switch s_{dsn} = 1; the loss term is λ_{dsn} ℓ_{DSN}(h_{ψ}(x^{met}), c^{met}).",
+    "range": "JointSpaceSpec.log10_lambda_dsn = (-3.0, 1.0), real, uniform prior in the exponent (RANGE_PROVENANCE: plan S5.1). INACTIVE_CANONICAL 0.0. run_joint_arms.py --lambda-dsn default 0.1 (the weight itself).",
+    "code": "hpc/joint/stage4/npe_tune_joint.py: build_argv (lam_dsn = 10 ** x when dsn_on); hpc/joint/stage2/joint_train.py: train_joint (cfg.lambda_dsn * l_dsn)."
+   },
+   "author": {
+    "bundle": "Used only while training; the bundle carries the trained weights, and the card records the value among the training hyperparameters. It cannot change afterwards: a new value means a new training run. The card holds the weight itself, not its logarithm.",
+    "match": "An override of its range must contain 0, the value it takes when the term is off, in the variant that searches whether the term is on; otherwise the search cannot be replayed. The recordings that feed the metric term must carry the class labels it compares (at least two classes, numbered from 0). The best fit trains the finalist's value of the search."
+   }
+  },
+  "loss_type": {
+   "name": "Metric loss type",
+   "unit": "",
+   "guided": "Chooses the form of the encoder's metric loss: a plain triplet loss, a version with an added angle constraint, or that version plus a term that spreads the condition groups apart.",
+   "standard": {
+    "interacts": "Decides which loss settings are read: the triplet loss reads the margin; the joint loss reads the angle; the joint loss with separation reads the angle and the separation weight. The settings it does not read are set to fixed values. It also decides whether the strict semi-hard filter is applied.",
+    "changes": "The metric term's gradient on the encoder and which of its settings the search can identify.",
+    "typical": "Three levels, all searched: the triplet loss, the joint loss, and the joint loss with separation. When the metric term is off it is set to the triplet loss. The runner's default is the joint loss with separation."
+   },
+   "expert": {
+    "math": "triplet: ℓ = mean over the triplets with ℓ_{apn} > 0 of ℓ_{apn} = [max(s_{an}, s_{pn}) − s_{ap} + m]_{+}, s the cosine similarity of the embeddings h_{ψ}(x) (triplet margin loss with swap; mean of the positive losses). joint: ℓ = (1/|T_{act}|) Σ_{(a,p,n)} w_{apn} ([D_{ap} − min(D_{an}, D_{pn}) + 2m]_{+} + [D_{ap} − 4 tan^{2}(α) D_{nc}]_{+}), D the squared Euclidean distance on the unit sphere, x_{c} = (z_{a} + z_{p}) / 2, w_{apn} ∈ {0, 1} the strict semi-hard filter, T_{act} the kept triplets with a positive loss. Joint with separation: the joint loss + λ_{sep}(t) L_{sep}.",
+    "range": "JointSpaceSpec.loss_type = ('triplet', 'joint', 'joint_sep'), Categorical (condition_space.LOSS_TYPES). INACTIVE_CANONICAL 'triplet'. Active hyper-parameters A(l): triplet (margin), joint (angular_alpha_deg), joint_sep (angular_alpha_deg, lambda_sep, sep_warmup_frac). DSNLossConfig / --loss-type default 'joint_sep'.",
+    "code": "hpc/dsn/train.py: build_loss_and_miner; hpc/dsn/dsn_joint_loss.py: JointTripletLoss, CompositeDSNLoss; hpc/dsn/condition_space.py: active_loss_hps, project_condition; hpc/joint/stage4/joint_space.py: canonicalise_config clause (c)."
+   },
+   "author": {
+    "bundle": "Used only while training; the bundle carries the trained weights, and the card records the value among the training hyperparameters. It cannot change afterwards: a new value means a new training run.",
+    "match": "The recordings that feed the metric term must carry the class labels it compares (at least two classes, numbered from 0). The best fit trains the finalist's value of the search."
+   }
+  },
+  "mining_strategy": {
+   "name": "Triplet mining",
+   "unit": "",
+   "guided": "Chooses which triplets of windows (one, another of the same condition, one of a different condition) the metric loss learns from in each batch.",
+   "standard": {
+    "interacts": "Works with the loss type and the strict semi-hard filter: under hard mining, or with the triplet loss, the filter is switched off. The hard miner's selection is set by the sign of the similarity difference; the semi-hard choice is bounded by the chosen positive, not by the margin.",
+    "changes": "Which triplets give gradient, and so how strongly same-condition windows are pulled together and how stable training is.",
+    "typical": "Three levels, all searched: hard; easy positive; easy positive with semi-hard negative. When the metric term is off it is set to hard. The runner's default is easy positive with semi-hard negative."
+   },
+   "expert": {
+    "math": "hard: every triplet (a, p, n) of the batch with s_{ap} − s_{an} ≤ 0 (the negative at least as similar to the anchor as the positive; the margin test s_{ap} − s_{an} ≤ m is then implied). Easy positive: per anchor a, the most similar positive p*(a) and the most similar negative, one triplet per anchor that has both. Easy positive with semi-hard negative: per anchor, p*(a) and the most similar negative among those with s_{an} < s_{ap*}; no margin bound. s is the cosine similarity of the embeddings h_{ψ}(x).",
+    "range": "JointSpaceSpec.mining_strategy = ('hard', 'easy_positive', 'easy_pos_semihard_neg'), Categorical (condition_space.MINING_STRATEGIES). INACTIVE_CANONICAL 'hard'. DSNLossConfig / --mining-strategy default 'easy_pos_semihard_neg'.",
+    "code": "hpc/dsn/train.py: build_loss_and_miner (the miners); hpc/joint/stage2/dsn_loss_adapter.py: DSNLossAdapter.__call__; hpc/dsn/condition_space.py: project_condition."
+   },
+   "author": {
+    "bundle": "Used only while training; the bundle carries the trained weights, and the card records the value among the training hyperparameters. It cannot change afterwards: a new value means a new training run.",
+    "match": "The recordings that feed the metric term must carry the class labels it compares (at least two classes, numbered from 0). The best fit trains the finalist's value of the search."
+   }
+  },
+  "margin": {
+   "name": "Margin m",
+   "unit": "",
+   "guided": "How much closer a window must be to one of its own condition than to one of another condition before the metric loss stops pushing. A larger margin asks for more separation.",
+   "standard": {
+    "interacts": "Searched only with the triplet loss. With the two joint losses it is still used, at the fixed value 0.2, in the hinge and in the strict semi-hard filter. The hard miner is given it too, but its rule (the negative at least as similar as the positive) already implies the margin test, so there it changes nothing.",
+    "changes": "How far apart the encoder spreads windows of different conditions on the sphere, and how many triplets give gradient.",
+    "typical": "Searched from 0.1 to 1.0 in cosine distance; fixed at 0.2 whenever it is not searched. The runner's default is 0.2."
+   },
+   "expert": {
+    "math": "m is a cosine-distance margin, d_{cos}(u, v) = 1 − u · v. On the unit sphere ‖u − v‖_{2}^{2} = 2 d_{cos}(u, v), so the joint losses use 2m in squared Euclidean distance: [D_{ap} − min(D_{an}, D_{pn}) + 2m]_{+} and the filter D_{ap} < D_{an} < D_{ap} + 2m, D_{ap} < D_{pn} < D_{ap} + 2m. The triplet loss uses m in cosine similarity, [max(s_{an}, s_{pn}) − s_{ap} + m]_{+}; the hard miner's test s_{ap} − s_{an} ≤ m is implied by its s_{ap} − s_{an} ≤ 0.",
+    "range": "JointSpaceSpec.margin = (0.1, 1.0), real, uniform prior (RANGE_PROVENANCE: DSN config.SearchConfig.margin_range). INACTIVE_CANONICAL 0.2 (DSNLossConfig.margin). The docstrings of canonicalise_config and boundary_axes still say 0.3; the value used is 0.2.",
+    "code": "hpc/dsn/train.py: build_loss_and_miner (margin_sq = 2 * margin; miner margin); hpc/dsn/dsn_joint_loss.py: JointTripletLoss.forward; hpc/joint/stage4/joint_space.py: INACTIVE_CANONICAL."
+   },
+   "author": {
+    "bundle": "Used only while training; the bundle carries the trained weights, and the card records the value among the training hyperparameters. It cannot change afterwards: a new value means a new training run.",
+    "match": "An override of its range must contain 0.2 wherever the search can choose a loss that does not read it (or turn the term off), or the search cannot be replayed into the GP. The recordings that feed the metric term must carry the class labels it compares (at least two classes, numbered from 0). The best fit trains the finalist's value of the search."
+   }
+  },
+  "angular_alpha_deg": {
+   "name": "Angular α",
+   "unit": "degrees",
+   "guided": "An angle that limits how wide a group of same-condition windows may be seen from a window of another condition. A smaller angle asks for tighter groups.",
+   "standard": {
+    "interacts": "Read by the two joint losses only; with the triplet loss it is set to 18 degrees. Works next to the margin hinge in the same triplets.",
+    "changes": "The strength of the angular part of the metric loss and the shape of the groups on the sphere.",
+    "typical": "Searched from 2 to 20 degrees; fixed at 18 when not read. The runner's default is 18."
+   },
+   "expert": {
+    "math": "l_{ang} = [D_{ap} − 4 tan^{2}(α) D_{nc}]_{+}, with D_{ap} = ‖z_{a} − z_{p}‖_{2}^{2}, D_{nc} = ‖z_{n} − x_{c}‖_{2}^{2}, x_{c} = (z_{a} + z_{p}) / 2, z = h_{ψ}(x), α ∈ (0°, 90°).",
+    "range": "JointSpaceSpec.angular_alpha_deg = (2.0, 20.0), real, uniform prior (RANGE_PROVENANCE: DSN config.SearchConfig.angular_alpha_deg_range). INACTIVE_CANONICAL 18.0 (DSNLossConfig.angular_alpha_deg). JointTripletLoss requires 0 < α < 90.",
+    "code": "hpc/dsn/dsn_joint_loss.py: JointTripletLoss.__init__ (four_tan2) and forward; hpc/dsn/train.py: build_loss_and_miner."
+   },
+   "author": {
+    "bundle": "Used only while training; the bundle carries the trained weights, and the card records the value among the training hyperparameters. It cannot change afterwards: a new value means a new training run.",
+    "match": "An override of its range must contain 18 wherever the search can choose the triplet loss or turn the term off. The recordings that feed the metric term must carry the class labels it compares (at least two classes, numbered from 0). The best fit trains the finalist's value of the search."
+   }
+  },
+  "lambda_sep": {
+   "name": "λ_{sep}",
+   "unit": "",
+   "guided": "The weight of the extra term that spreads the condition groups evenly apart on the sphere, so that they cannot collapse onto one another.",
+   "standard": {
+    "interacts": "Read only by the joint loss with separation; otherwise set to 0.1. Its warm-up share is fixed at 0, so the weight applies from the first step. It needs at least two condition classes in the labelled recordings.",
+    "changes": "How evenly the class means of the embedding are spread, against the triplet and angle terms.",
+    "typical": "Searched from 0.001 to 1 on a logarithmic scale; fixed at 0.1 when not read. The runner's default is 0.1."
+   },
+   "expert": {
+    "math": "L_{sep} = (1/|P|) Σ_{(c, c') ∈ P} (⟨μ̂_{c}, μ̂_{c'}⟩ + 1/(K − 1))^{2}, P the ordered pairs c ≠ c' of the classes with at least 2 rows in the batch, K their number, μ_{c} the mean embedding h_{ψ}(x) of class c in the batch and μ̂_{c} = μ_{c} / ‖μ_{c}‖_{2}; L_{sep} = 0 when K < 2. The loss adds λ_{sep}(t) L_{sep}, λ_{sep}(t) = λ_{sep} min(1, t / (τ T)) for τ > 0 and λ_{sep} for τ = 0.",
+    "range": "JointSpaceSpec.lambda_sep = (1e-3, 1.0), Real with log-uniform prior (space_dimensions; RANGE_PROVENANCE: DSN config.SearchConfig.lambda_sep_range). INACTIVE_CANONICAL 0.1 (DSNLossConfig.lambda_sep).",
+    "code": "hpc/dsn/dsn_joint_loss.py: CentroidSeparationLoss (docstring formula), sep_warmup_scale, CompositeDSNLoss; hpc/dsn/train.py: build_loss_and_miner."
+   },
+   "author": {
+    "bundle": "Used only while training; the bundle carries the trained weights, and the card records the value among the training hyperparameters. It cannot change afterwards: a new value means a new training run.",
+    "match": "An override of its range must contain 0.1 wherever the search can choose a loss that does not read it or turn the term off. The recordings that feed the metric term must carry the class labels it compares (at least two classes, numbered from 0). The best fit trains the finalist's value of the search."
+   }
+  },
+  "rep_on": {
+   "name": "Replicate term on",
+   "unit": "",
+   "guided": "Switches the replicate-consistency term on or off. When it is on, the encoder is taught that two replicate wells of one donor should give posteriors that disagree by about as much as their uncertainty allows, neither more nor less.",
+   "standard": {
+    "interacts": "When it is off, its weight, warm-up and number of draws are ignored and set to fixed values. The search for arm @A5@ holds it on; the variant of @A5@ searches whether it is on. It never runs together with the metric term in one trial: a trial with both on has no training arm yet and is refused.",
+    "changes": "Which arm a trial is (@A1@ or @A5@), whether replicate pairs of recordings are read during training, and the cost per step (posterior draws for both wells of every pair).",
+    "typical": "0 (off) or 1 (on). Held at 0 in the searches for @A1@ and @A2@, held at 1 in the search for @A5@, searched in the variants that decide whether it is on."
+   },
+   "expert": {
+    "math": "With s_{rep} ∈ {0, 1} the switch and ℓ_{rep} the searched exponent: λ_{rep} = 10^{ℓ_{rep}} if s_{rep} = 1 and 0 otherwise; the total loss carries λ_{rep} L_{rep} only when λ_{rep} > 0 and the batch holds replicate pairs.",
+    "range": "Campaign switch (plan S5.2): pinned 0 by S-A1, S-A2, S-A2-only; pinned 1 by S-A5-only; free (Categorical [0, 1]) in S-A5 and S-A25. canonicalise_config clause (b). npe_tune_joint.arm_for_config raises for dsn_on = rep_on = 1.",
+    "code": "hpc/joint/stage4/joint_space.py: CAMPAIGNS, _REP_AXES_OFF, canonicalise_config; hpc/joint/stage4/npe_tune_joint.py: build_argv (--lambda-rep), arm_for_config."
+   },
+   "author": {
+    "bundle": "Not stored as such: the card records the weight (0 when the term is off) and the manifest the arm (@A5@ when on).",
+    "match": "The recordings must contain replicate pairs under the configuration's pairing rule (two wells of one donor by default); with none, a trial of arm @A5@ is refused. The best fit trains the finalist's value."
+   }
+  },
+  "log10_lambda_rep": {
+   "name": "log_{10} λ_{rep}",
+   "unit": "",
+   "guided": "How strongly the replicate-consistency term pulls on the encoder compared with the main inference loss, on a logarithmic scale.",
+   "standard": {
+    "interacts": "Read only when the replicate term is on; then the weight is ten to this power. Its effect ramps in over the warm-up share of training. It competes with the main inference loss, whose weight is 1.",
+    "changes": "The balance between fitting the simulations and making replicate wells agree, and so what the embedding keeps.",
+    "typical": "Searched from −3 to 1 (weights 0.001 to 10); set to 0 when the term is off. The runner's default weight, used outside the search, is 0.05."
+   },
+   "expert": {
+    "math": "λ_{rep} = 10^{ℓ_{rep}}, ℓ_{rep} this exponent, used when the switch s_{rep} = 1; the loss term is λ_{rep} r(t) mean_{(g,g')} L_{rep}(g, g'), r(t) the warm-up ramp.",
+    "range": "JointSpaceSpec.log10_lambda_rep = (-3.0, 1.0), real, uniform prior in the exponent (RANGE_PROVENANCE: plan S5.1, same treatment as lambda_dsn). INACTIVE_CANONICAL 0.0. run_joint_arms.py --lambda-rep default 0.05.",
+    "code": "hpc/joint/stage4/npe_tune_joint.py: build_argv (lam_rep); hpc/joint/stage2/joint_train.py: train_joint (cfg.lambda_rep * l_rep)."
+   },
+   "author": {
+    "bundle": "Used only while training; the card records it among the training hyperparameters and the bundle carries the trained weights. It cannot change afterwards. The card holds the weight itself, not its logarithm.",
+    "match": "An override of its range must contain 0 in the variant that searches whether the term is on. The recordings must contain replicate pairs under the configuration's pairing rule (two wells of one donor by default); with none, a trial of arm @A5@ is refused. The best fit trains the finalist's value."
+   }
+  },
+  "warmup_frac_rep": {
+   "name": "Replicate warm-up",
+   "unit": "share of training",
+   "guided": "The share of training during which the replicate term is brought in gradually instead of at full strength from the start, because an untrained model would otherwise push the wrong way.",
+   "standard": {
+    "interacts": "Works with the replicate weight (the ramp multiplies it) and with the planned training length (epochs times steps per epoch), which the share refers to; early stopping does not shorten the planned length.",
+    "changes": "When the replicate term starts to act on the encoder, and so whether it opposes the main inference loss early in training.",
+    "typical": "Searched from 0 to 0.5; 0 means full weight from the first step. Set to 0 when the term is off. The runner's default is 0.3."
+   },
+   "expert": {
+    "math": "r(t) = 1 if τ_{rep} ≤ 0; r(t) = min(1, max(0, (t / T) / τ_{rep})) otherwise, with t the optimiser steps completed, T = N_{ep} × N_{steps} the planned steps (epochs times steps per epoch) and τ_{rep} this share.",
+    "range": "JointSpaceSpec.warmup_frac_rep = (0.0, 0.5), real, uniform prior (RANGE_PROVENANCE: DSN config.SearchConfig.sep_warmup_frac_range). INACTIVE_CANONICAL 0.0. run_joint_arms.py --warmup-frac-rep default 0.3.",
+    "code": "hpc/joint/stage2/joint_losses.py: ReplicateConsistencyLoss.ramp, set_progress; hpc/joint/stage2/joint_train.py: train_joint (set_progress(step / total_steps))."
+   },
+   "author": {
+    "bundle": "Used only while training; the card records it among the training hyperparameters and the bundle carries the trained weights. It cannot change afterwards.",
+    "match": "An override of its range must contain 0 in the variant that searches whether the term is on. The recordings must contain replicate pairs under the configuration's pairing rule (two wells of one donor by default); with none, a trial of arm @A5@ is refused. The best fit trains the finalist's value."
+   }
+  },
+  "n_posterior_draws": {
+   "name": "Posterior draws per well",
+   "unit": "draws",
+   "guided": "How many samples of the posterior are drawn for each well of a replicate pair to measure how far apart the two posteriors are. More draws give a steadier measure at more cost.",
+   "standard": {
+    "interacts": "Must be at least four times the number of simulator parameters, or the covariance of the draws cannot be inverted. Works with the replicate term's switch (unused when it is off) and with the number of parameters, which sets the lower bound.",
+    "changes": "The noise of the replicate statistic and the cost of each training step with the replicate term; a correction for the finite number of draws is always applied, so it changes the variance, not the bias. The runner also uses it for the posterior samples of its diagnostics.",
+    "typical": "Searched from four times the number of parameters up to 400. When the term is off it is set to the lower bound. The runner's default, outside the search, is 128."
+   },
+   "expert": {
+    "math": "S_{mc} reparameterised draws θ^{(s)} ~ q_{ω}(θ | h_{ψ}(x_{g})), s = 1, …, S_{mc}, per well g; m_{g} = (1/S_{mc}) Σ_{s} θ^{(s)}, C_{g} = (1/(S_{mc} − 1)) Σ_{s} (θ^{(s)} − m_{g})(θ^{(s)} − m_{g})^{T}; the statistic is corrected by T̂ = T − d_{θ} / S_{mc}. Lower bound S_{mc} ≥ 4 d_{θ}.",
+    "range": "JointSpaceSpec.n_posterior_draws = (4 d_theta, n_posterior_draws_max = 400), integer, uniform prior (default_joint_space; RANGE_PROVENANCE: plan S5.1). INACTIVE_CANONICAL None = the range's lower bound. default_joint_space raises when 400 < 4 d_theta. run_joint_arms.py --n-posterior-draws default 128.",
+    "code": "hpc/joint/stage4/joint_space.py: default_joint_space, _inactive_value; hpc/joint/stage2/joint_losses.py: posterior_moments, replicate_statistic; hpc/joint/stage2/joint_model.py: rsample_posterior; hpc/joint/stage2/joint_train.py: train_joint."
+   },
+   "author": {
+    "bundle": "Used only while training; the card records it among the training hyperparameters and the bundle carries the trained weights. It cannot change afterwards.",
+    "match": "The search's anchor for the number of parameters sets the lower bound; it must equal the simulated bank's number of parameters (the search checks this before it starts). The recordings must contain replicate pairs under the configuration's pairing rule (two wells of one donor by default); with none, a trial of arm @A5@ is refused. The best fit trains the finalist's value."
+   }
+  },
+  "hidden_features": {
+   "name": "Hidden features",
+   "unit": "units",
+   "guided": "The width of the small networks inside the flow that shape each transformation of the parameters. Wider networks can represent more complex posteriors but cost more.",
+   "standard": {
+    "interacts": "Works with the number of transforms and the conditioner's hidden layers: together they set the flow's size. The search's range for it follows the number of parameters and the anchor of the embedding size.",
+    "changes": "The flow's capacity and parameter count, the training time and memory; the encoder is unchanged.",
+    "typical": "Searched as an integer on a logarithmic scale; the range is about 2 to 8 times the larger of the number of parameters and the embedding anchor, widened to contain 64 to 256. The runner's default, outside the search, is 48."
+   },
+   "expert": {
+    "math": "Each conditioner of transform k is an MLP from (θ_{<i}, h_{ψ}(x)) to the spline parameters with L hidden layers of n_{h} units each, n_{h} this setting. Search range of n_{h}: lo = min(max(32, 2 s), 64), hi = max(max(2 lo, 8 s), 256), s = max(p, E_{anchor}).",
+    "range": "default_joint_space: hidden_features = (lo, hi) by the rule above (anchored_to['width_rule']); Integer with log-uniform prior (space_dimensions). RANGE_PROVENANCE: npe_tune_search.default_space, shape-resolved. build_joint_model default 64; run_joint_arms.py --hidden-features default 48.",
+    "code": "hpc/joint/stage4/joint_space.py: default_joint_space, space_dimensions; hpc/joint/stage2/joint_model.py: build_joint_model; sbi 0.27.0 neural_nets/net_builders/flow.py: build_zuko_flow."
+   },
+   "author": {
+    "bundle": "Fixed when the model is trained: the manifest's architecture block records it and the flow's weights only fit this value. It cannot change afterwards.",
+    "match": "The search's anchors for the number of parameters and the embedding dimension set its range: they should be the bank's number of parameters and the largest embedding size searched. The best fit trains the finalist's value."
+   }
+  },
+  "num_transforms": {
+   "name": "Transforms",
+   "unit": "",
+   "guided": "How many invertible steps the flow chains to turn simple noise into the posterior over the parameters. More steps can bend the distribution into more complex shapes.",
+   "standard": {
+    "interacts": "Works with the hidden features and the conditioner's hidden layers. If the conditioner's hidden layers are left unset, each conditioner gets as many hidden layers as there are transforms, so this setting then also deepens every conditioner.",
+    "changes": "The flow's depth, its parameter count and the cost of evaluating and sampling the posterior.",
+    "typical": "Searched as an integer from 4 to 12. The runner's default, outside the search, is 3."
+   },
+   "expert": {
+    "math": "q_{ω}(θ | h_{ψ}(x)) = p_{u}(f_{ω}(θ; h_{ψ}(x))) |det ∂f_{ω}(θ; h_{ψ}(x))/∂θ|, f_{ω} = f_{K} ∘ … ∘ f_{1} ∘ t, t the fixed map of θ to the unconstrained space, K this number of fully autoregressive rational-quadratic spline transforms; f_{k} reads the features in ascending order for odd k and descending order for even k, its conditioner a masked MLP of (θ_{<i}, h_{ψ}(x)); p_{u} = N(0, I_{d_{θ}}). Samples are t^{−1}(f_{1}^{−1}(… f_{K}^{−1}(u))), u ~ p_{u}, in θ's own space.",
+    "range": "JointSpaceSpec.num_transforms = (4, 12), integer, uniform prior (RANGE_PROVENANCE: npe_tune_search.default_space). build_joint_model default 5; run_joint_arms.py --num-transforms default 3.",
+    "code": "hpc/joint/stage2/joint_model.py: build_joint_model (posterior_nn(model='zuko_nsf', num_transforms=...)); sbi 0.27.0 net_builders/flow.py: build_zuko_flow."
+   },
+   "author": {
+    "bundle": "Fixed when the model is trained: the manifest's architecture block records it and the flow's weights only fit this value. It cannot change afterwards.",
+    "match": "Set the conditioner's hidden layers in the configuration, or the conditioners deepen with this value. The best fit trains the finalist's value."
+   }
+  },
+  "conditioner_hidden_layers": {
+   "name": "Conditioner hidden layers",
+   "unit": "layers",
+   "guided": "How many hidden layers each small network inside the flow has. If it is not set, the library's own reading applies, which gives each of them as many layers as there are transforms.",
+   "standard": {
+    "interacts": "Works with the hidden features (the width of each layer) and the number of transforms. Set it to keep the conditioners' depth independent of the number of transforms.",
+    "changes": "The flow's parameter count and the cost per step; it is the same for every trial of a search.",
+    "typical": "Not searched: one value per configuration, 2 in the project configurations in the repository. Unset, the runner leaves it to the sbi library (version 0.27), which gives each conditioner as many hidden layers as transforms."
+   },
+   "expert": {
+    "math": "With L this number of hidden layers, the flow is built with the width list [n_{h}] × L, so every conditioner MLP has L hidden layers of n_{h} units (n_{h} the hidden features). Unset, the sbi library (version 0.27) turns an integer n_{h} into [n_{h}] × K, K the number of transforms.",
+    "range": "Configuration key search.flow.conditioner_hidden_layers (int >= 1), passed as --flow-hidden-layers to every trial and to the best fit. run_joint_arms.py --flow-hidden-layers default None; build_joint_model refuses values < 1.",
+    "code": "hpc/pipeline/config.py SCHEMA; hpc/pipeline/stages/search.py and best_fit.py (--flow-hidden-layers); hpc/joint/stage2/joint_model.py: build_joint_model (flow_hidden_layers); sbi 0.27.0 net_builders/flow.py build_zuko_flow (if isinstance(hidden_features, int): [hidden_features] * num_transforms)."
+   },
+   "author": {
+    "bundle": "Fixed when the model is trained: recorded in the manifest's architecture as the hidden layers (null when left to sbi's default). It cannot change afterwards.",
+    "match": "The search and the best fit read the same configuration value, and the search refuses a results folder whose recorded flow settings differ from the configuration's."
+   }
+  },
+  "num_bins": {
+   "name": "Spline bins",
+   "unit": "bins",
+   "guided": "How many pieces each smooth curve of the flow is made of. More pieces allow more detailed shapes of the posterior.",
+   "standard": {
+    "interacts": "Works with the number of transforms and the conditioners: each conditioner outputs three numbers per bin per parameter, less one. Not searched.",
+    "changes": "The size of every conditioner's output layer and the flexibility of each transform.",
+    "typical": "Fixed at 10 by the code's search space, which passes it to every trial. The configuration also has a key for it, recorded with the search, but the value the trials train is the code's 10. The runner's own default, outside the search, is 8."
+   },
+   "expert": {
+    "math": "Each transform maps every θ_{i} (after the map to the unconstrained space) by a monotonic rational-quadratic spline of B bins on [−5, 5], identity outside, parametrised by B widths, B heights and B − 1 interior knot derivatives output by the conditioner from (θ_{<i}, h_{ψ}(x)): d_{θ} (3B − 1) outputs per transform, B this setting.",
+    "range": "default_joint_space fixed['num_bins'] = 10, passed by npe_tune_joint.build_argv as --num-bins. Configuration key search.flow.num_bins (int >= 1) is validated and part of the search identity (K_CFG 'flow') but is not passed to the runner. run_joint_arms.py --num-bins default 8; sbi build_zuko_nsf default 8.",
+    "code": "hpc/joint/stage4/joint_space.py: default_joint_space (fixed); hpc/joint/stage4/npe_tune_joint.py: build_argv; hpc/joint/stage2/joint_model.py: build_joint_model; hpc/pipeline/config.py SCHEMA."
+   },
+   "author": {
+    "bundle": "Fixed when the model is trained: the manifest's architecture block records it and the flow's weights only fit this value. It cannot change afterwards.",
+    "match": "Keep the configuration's value at 10, the value the trials train, so that the recorded configuration says what ran."
+   }
+  },
+  "lr": {
+   "name": "Learning rate",
+   "unit": "",
+   "guided": "The size of each step the optimiser takes when it updates the networks. Too large makes training unstable; too small makes it slow.",
+   "standard": {
+    "interacts": "Works with the batch size, the momentum setting (one minus beta one) and the weight decay, which is scaled by it. It applies to the encoder and the flow alike.",
+    "changes": "How fast and how stably training converges, and the held-out score the search ranks trials by.",
+    "typical": "Searched from 0.0001 to 0.002 on a logarithmic scale. The runner's default, outside the search, is 0.001."
+   },
+   "expert": {
+    "math": "AdamW, per step and per trainable parameter φ ∈ (ψ, ω), with g the clipped gradient of the total loss: φ ← φ (1 − η λ_{wd}); m ← β_{1} m + (1 − β_{1}) g; v ← β_{2} v + (1 − β_{2}) g^{2}; φ ← φ − (η / (1 − β_{1}^{t})) m / (sqrt(v / (1 − β_{2}^{t})) + ε), η this rate, ε = 10^{−8}.",
+    "range": "JointSpaceSpec.lr = (1e-4, 2e-3), Real with log-uniform prior (RANGE_PROVENANCE: npe_tune_search.default_space.learning_rate). TrainConfig default 5e-4; run_joint_arms.py --lr default 1e-3.",
+    "code": "hpc/joint/stage2/joint_train.py: train_joint (torch.optim.AdamW(trainable, lr=cfg.lr, ...), clip_grad_norm_ at cfg.grad_clip = 5.0)."
+   },
+   "author": {
+    "bundle": "Used only while training; the card records it among the training hyperparameters. The bundle carries the trained weights, so it cannot change afterwards.",
+    "match": "The best fit trains the finalist's value; the search's range must contain the value you want it to be able to choose."
+   }
+  },
+  "one_minus_beta1": {
+   "name": "1 − β_{1}",
+   "unit": "",
+   "guided": "Sets how much the optimiser's step remembers of previous steps (its momentum), written as one minus the usual coefficient so that the search can cover it evenly.",
+   "standard": {
+    "interacts": "Works with the learning rate and the batch size; the second coefficient (for the squared gradients) is fixed.",
+    "changes": "How smooth the optimiser's steps are, and so the speed and stability of training.",
+    "typical": "Searched from 0.01 to 0.1 on a logarithmic scale, that is β_{1} from 0.9 to 0.99. The runner's default, 0.1, is AdamW's own β_{1} of 0.9."
+   },
+   "expert": {
+    "math": "β_{1} = 1 − b, b this setting; m_{t} = β_{1} m_{t−1} + (1 − β_{1}) g_{t}, and the step uses m_{t} / (1 − β_{1}^{t}), with g_{t} the clipped gradient of the total loss with respect to (ψ, ω) at step t.",
+    "range": "JointSpaceSpec.one_minus_beta1 = (1e-2, 1e-1), Real with log-uniform prior (RANGE_PROVENANCE: DSN config.SearchConfig.one_minus_beta1_range). run_joint_arms.py --one-minus-beta1 default 0.1; TrainConfig(beta1 = 1 - x).",
+    "code": "hpc/joint/stage3/run_joint_arms.py: build_parser, main (TrainConfig(beta1=1.0 - args.one_minus_beta1)); hpc/joint/stage2/joint_train.py: TrainConfig, train_joint (AdamW betas)."
+   },
+   "author": {
+    "bundle": "Used only while training; the card records it among the training hyperparameters. The bundle carries the trained weights, so it cannot change afterwards.",
+    "match": "The best fit trains the finalist's value; the search's range must contain the value you want it to be able to choose."
+   }
+  },
+  "weight_decay": {
+   "name": "Weight decay",
+   "unit": "",
+   "guided": "Pulls the networks' weights slightly towards zero at every step, which discourages overfitting to the simulations.",
+   "standard": {
+    "interacts": "Scaled by the learning rate at every step; acts with dropout as a second regulariser. A frozen encoder gets no weight decay, because only trainable parameters reach the optimiser.",
+    "changes": "The size of the weights and how the model generalises from the training split to held-out data.",
+    "typical": "Searched from 0.00001 to 0.01 on a logarithmic scale. The runner's default, outside the search, is 0."
+   },
+   "expert": {
+    "math": "Decoupled weight decay of AdamW: φ ← φ (1 − η λ_{wd}) at every step, before the moment update and the Adam step, for every trainable φ ∈ (ψ, ω), λ_{wd} this setting and η the learning rate.",
+    "range": "JointSpaceSpec.weight_decay = (1e-5, 1e-2), Real with log-uniform prior (RANGE_PROVENANCE: DSN config.SearchConfig.weight_decay_range). TrainConfig and run_joint_arms.py --weight-decay default 0.0.",
+    "code": "hpc/joint/stage2/joint_train.py: train_joint (AdamW(trainable, weight_decay=cfg.weight_decay))."
+   },
+   "author": {
+    "bundle": "Used only while training; the card records it among the training hyperparameters. The bundle carries the trained weights, so it cannot change afterwards.",
+    "match": "The best fit trains the finalist's value; the search's range must contain the value you want it to be able to choose."
+   }
+  },
+  "batch_size_npe": {
+   "name": "Batch size (simulations)",
+   "unit": "simulations per step",
+   "guided": "How many simulated examples are used for each update of the main inference loss. Larger batches give steadier steps but fewer steps per pass over the data.",
+   "standard": {
+    "interacts": "With the training budget (passes over the training split and epochs) it sets the steps per epoch. The batches of recordings for the metric term and the replicate term have their own fixed sizes.",
+    "changes": "The noise of each step, the number of steps, the memory per step and the time per trial.",
+    "typical": "Levels 256, 512 and 1024, kept only when the training split has at least 20 batches of that size (else 256 alone). The runner's default, outside the search, is 128."
+   },
+   "expert": {
+    "math": "ℓ_{NPE} = (1/B) Σ_{i=1}^{B} −log q_{ω}(θ_{i} | h_{ψ}(x_{i})) over B simulated pairs (θ_{i}, x_{i}), B this setting; steps per epoch = ceil(P / N_{ep} × n_{train} / B), with P the passes over the training split, N_{ep} the epochs and n_{train} its rows.",
+    "range": "default_joint_space: batch_size_npe = the levels b of (256, 512, 1024) with n_train >= 20 b, else (256,); Categorical (RANGE_PROVENANCE: npe_tune_search.default_space.batch_sizes). Passed as --b-sim (AXIS_TO_FLAG); run_joint_arms.py --b-sim default 128.",
+    "code": "hpc/joint/stage4/joint_space.py: default_joint_space; hpc/joint/stage4/npe_tune_joint.py: AXIS_TO_FLAG; hpc/joint/stage3/run_joint_arms.py: build_parser (--b-sim, --passes), BatchSpec."
+   },
+   "author": {
+    "bundle": "Used only while training; the card records it among the training hyperparameters. The bundle carries the trained weights, so it cannot change afterwards. The card holds it as the simulations' batch size.",
+    "match": "The level set depends on the training split's size, which the search reads from the bank: the levels shown are those of this bank. The best fit trains the finalist's value; the search's range must contain the value you want it to be able to choose."
+   }
+  },
+  "members": {
+   "name": "Ensemble members",
+   "unit": "members",
+   "guided": "How many copies of the chosen model are trained from different random starts and combined. Their posteriors are averaged, which keeps the spread where the copies disagree.",
+   "standard": {
+    "interacts": "Set by the list of training seeds of the best fit; every member uses the search's chosen configuration and one shared split of the data. More members multiply the training cost.",
+    "changes": "The final posterior (an equal-weight mixture of the members' posteriors), the cost of the best fit (one training job per member), the bundle's size and the time of every inference.",
+    "typical": "The project configurations in the repository use 10 members (5 for the synthetic one)."
+   },
+   "expert": {
+    "math": "q̄(θ | x) = (1/M) Σ_{m=1}^{M} q_{ω_{m}}(θ | h_{ψ_{m}}(x)), M = the number of members, each (ψ_{m}, ω_{m}) trained with its own seed; log q̄ = logsumexp_{m}(log q_{ω_{m}}(θ | h_{ψ_{m}}(x))) − log M.",
+    "range": "Configuration key best_fit.member_seeds (a non-empty list of distinct integers >= 0); M = its length. No range in the code beyond that.",
+    "code": "hpc/pipeline/stages/best_fit.py (one job per seed in best_fit.member_seeds); hpc/pipeline/evaluation/ev_rec_sample.py: _log_mixture; sbitool/schema.py: MANIFEST_KEYS (M, members), MEMBER_KEYS."
+   },
+   "author": {
+    "bundle": "Fixed in the bundle: the manifest's M and its members list (one weight file, seed and split per member). It cannot change afterwards; an inference draws an equal share of its samples from each member.",
+    "match": "All members must share one split and one configuration (the evaluation refuses members whose arm or split differ). The seeds must be distinct."
+   }
+  },
+  "campaign": {
+   "name": "Searches",
+   "unit": "",
+   "guided": "Which searches are run: one for each training arm (@A1@, the main inference loss alone; @A2@, plus the metric term on the recordings; @A5@, plus the replicate term), and variants that also let the search decide whether the extra term is on.",
+   "standard": {
+    "interacts": "Each search fixes which settings are held and which are searched: the search for @A1@ holds both extra terms off, the search for @A2@ holds the metric term on and the replicate term off, the search for @A5@ the reverse. The variants search the switch of one term, or of both. All share the same space and anchors.",
+    "changes": "Which arm each trial trains, which settings the search explores, the number of trials to run, and which best fits can be compared afterwards.",
+    "typical": "The three main searches are those of @A1@, @A2@ and @A5@. The variants are shown only in the expert and author layers; the variant with both terms free cannot evaluate a trial that turns both on, because no training arm trains both terms."
+   },
+   "expert": {
+    "math": "A search c partitions the axes of the joint space into free axes F_{c}, searched, and pinned axes a, each set to a value v_{c,a}; a trial's configuration is the canonicalisation of x_{F_{c}} together with v_{c}. Its arm is @A1@ when s_{dsn} = s_{rep} = 0, @A2@ when s_{dsn} = 1, @A5@ when s_{rep} = 1 (s the two switches).",
+    "range": "CAMPAIGNS: S-A1 (both off), S-A2 (dsn_on free, rep off), S-A5 (rep_on free, dsn off), S-A2-only (dsn_on = 1), S-A5-only (rep_on = 1), S-A25 (both free). Configuration: search.campaign (one search) or searches[].campaign (a list, config v11); pipeline config _CAMPAIGNS lists the six. arm_for_config raises for dsn_on = rep_on = 1.",
+    "code": "hpc/joint/stage4/joint_space.py: CAMPAIGNS, campaign, free_axes, resolved_pins; hpc/joint/stage4/npe_tune_joint.py: arm_for_config; hpc/pipeline/config.py: _CAMPAIGNS, ALT_ARMS, _RECORDED_SEARCH_KEYS."
+   },
+   "author": {
+    "bundle": "The bundle records the arm of its members, not the search's identifier; the arm follows from the search. A bundle comes from one search's best fit.",
+    "match": "Two searches of one kind on one set of data are refused. To compare arms, the searches must share the data, the split and the space."
+   }
+  },
+  "shape_anchor_p": {
+   "name": "Anchor: number of parameters",
+   "unit": "parameters",
+   "guided": "The number of simulator parameters the search assumes when it sizes the flow. It should be the number of parameters in the simulations.",
+   "standard": {
+    "interacts": "Used with the anchor of the embedding dimension in the rule that sets the range of the flow's hidden features (about 2 to 8 times the larger of the two).",
+    "changes": "The range of the flow's hidden features that the search explores; nothing else.",
+    "typical": "The number of parameters of the simulated bank; 23, 14 and 10 in the project configurations in the repository."
+   },
+   "expert": {
+    "math": "s = max(p, E_{anchor}); the hidden features n_{h} are searched in [lo, hi], lo = min(max(32, 2 s), 64), hi = max(max(2 lo, 8 s), 256), with p this anchor.",
+    "range": "Configuration key search.shape_anchors.p (int >= 1), passed as --p to every call of the tuner; npe_tune_joint.py default 26. default_joint_space records it in anchored_to.",
+    "code": "hpc/pipeline/config.py SCHEMA; hpc/pipeline/stages/common.py: tuner_common_args; hpc/joint/stage4/joint_space.py: default_joint_space."
+   },
+   "author": {
+    "bundle": "Not part of a bundle: a search setting. Its value is recorded with the search's results (the folder's identity file), and the bundle's card can describe the search in words. It cannot change for a search that has started: a results folder of another identity is refused.",
+    "match": "Set it to the bank's number of parameters; unlike the number of parameters for the draws' bound, the code does not compare it with the bank."
+   }
+  },
+  "shape_anchor_d_theta": {
+   "name": "Anchor: d_{θ}",
+   "unit": "parameters",
+   "guided": "The number of simulator parameters the posterior is over. The search uses it to set the smallest allowed number of posterior draws, and checks it against the simulations.",
+   "standard": {
+    "interacts": "Sets the lower bound of the replicate term's posterior draws (four times this number) and the finite-draw correction. The search stops before it starts if it differs from the bank.",
+    "changes": "The range of the posterior draws per well and, through it, the cost of the replicate term.",
+    "typical": "The number of columns of the bank's parameters; 23, 14 and 10 in the project configurations in the repository. At 26 the draws' lower bound is 104."
+   },
+   "expert": {
+    "math": "S_{mc} ≥ 4 d_{θ} for the posterior draws per well; T̂ = T − d_{θ} / S_{mc}, with d_{θ} = dim θ this anchor.",
+    "range": "Configuration key search.shape_anchors.d_theta (int >= 1), passed as --d-theta; npe_tune_joint.py default 26. default_joint_space raises if d_theta < 1 or 400 < 4 d_theta.",
+    "code": "hpc/pipeline/stages/search.py (identity check: the bank's theta columns vs search.shape_anchors.d_theta); hpc/joint/stage4/joint_space.py: default_joint_space."
+   },
+   "author": {
+    "bundle": "Not part of a bundle: a search setting. Its value is recorded with the search's results (the folder's identity file), and the bundle's card can describe the search in words. It cannot change for a search that has started: a results folder of another identity is refused.",
+    "match": "It must equal the bank's number of parameter columns; the search refuses to start otherwise."
+   }
+  },
+  "shape_anchor_embedding_dim": {
+   "name": "Anchor: embedding dimension",
+   "unit": "",
+   "guided": "The embedding size the search assumes when it sizes the flow. It should be at least the largest embedding size searched.",
+   "standard": {
+    "interacts": "Used with the anchor for the number of parameters in the flow's width rule; it is one fixed value, not each trial's own embedding size.",
+    "changes": "The range of the flow's hidden features that the search explores.",
+    "typical": "64 in the project configurations in the repository, whose embedding sizes go up to 64; the tuner's own default is 12."
+   },
+   "expert": {
+    "math": "s = max(p, E_{anchor}) in the range rule of the hidden features, E_{anchor} this anchor; the trials' own embedding sizes E are searched separately.",
+    "range": "Configuration key search.shape_anchors.embedding_dim (int >= 1), passed as --embedding-dim; npe_tune_joint.py default 12.",
+    "code": "hpc/pipeline/config.py SCHEMA; hpc/pipeline/stages/common.py: tuner_common_args; hpc/joint/stage4/joint_space.py: default_joint_space."
+   },
+   "author": {
+    "bundle": "Not part of a bundle: a search setting. Its value is recorded with the search's results (the folder's identity file), and the bundle's card can describe the search in words. It cannot change for a search that has started: a results folder of another identity is refused.",
+    "match": "Keep it at or above the upper end of the embedding size's range, so the flow's widths are sized for the largest embedding searched."
+   }
+  },
+  "n_initial_points": {
+   "name": "Initial random trials",
+   "unit": "trials",
+   "guided": "How many trials the search runs at random before its model of the results starts choosing where to look next.",
+   "standard": {
+    "interacts": "Sets the size of the first round; the later rounds have the trials per round. It is also given to the optimiser on every round: the optimiser returns random points until that many trials have been recorded, and uses its model only after.",
+    "changes": "How well the space is covered before the search concentrates, and the total number of trials.",
+    "typical": "50 in the project configurations in the repository (20 in the synthetic one). Total trials are this plus rounds times trials per round."
+   },
+   "expert": {
+    "math": "Round 0 proposes N_{0} points drawn at random from the space, N_{0} this setting; the Gaussian-process surrogate of the trials' held-out NLL is fitted only once N_{0} trials have been recorded, and rounds r ≥ 1 then propose by expected improvement; the total is N = N_{0} + R × N_{r}, R the rounds and N_{r} the trials per round.",
+    "range": "Configuration key search.n_initial_points (int >= 1); passed to npe_tune_joint propose as --n-points (round 0) and --n-initial-points (every round), and to skopt Optimizer(n_initial_points=...).",
+    "code": "hpc/pipeline/stages/search.py: _propose, n_total; hpc/npe_tune_search.py: build_optimizer, propose."
+   },
+   "author": {
+    "bundle": "Not part of a bundle: a search setting. Its value is recorded with the search's results (the folder's identity file), and the bundle's card can describe the search in words. It cannot change for a search that has started: a results folder of another identity is refused.",
+    "match": "The trial budget and the resources (walltime, memory) must hold the trials it implies; the search's budget gate checks the costliest configuration first."
+   }
+  },
+  "gp_rounds": {
+   "name": "Search rounds",
+   "unit": "rounds",
+   "guided": "How many rounds the search runs after the random start, each choosing new trials from what the earlier ones gave.",
+   "standard": {
+    "interacts": "With the trials per round and the initial trials it sets the total number of trials; the search may also end earlier, at the time cap or when it proposes nothing new.",
+    "changes": "The total cost of the search and how far it refines around the best trials.",
+    "typical": "20 in the project configurations in the repository (4 in the synthetic one)."
+   },
+   "expert": {
+    "math": "The search ends after round r = R, R this setting; each round r ≥ 1 refits the surrogate on every recorded trial and proposes N_{r} new points.",
+    "range": "Configuration key search.gp_rounds (int >= 1); the stage stops when r >= gp_rounds, or at search.max_total_walltime_h, or when propose returns nothing new.",
+    "code": "hpc/pipeline/stages/search.py (rounds phase; r >= int(s['gp_rounds']))."
+   },
+   "author": {
+    "bundle": "Not part of a bundle: a search setting. Its value is recorded with the search's results (the folder's identity file), and the bundle's card can describe the search in words. It cannot change for a search that has started: a results folder of another identity is refused.",
+    "match": "The time cap and the queue must allow the rounds; a round is complete only when every trial of it is ok, failed or killed."
+   }
+  },
+  "trials_per_round": {
+   "name": "Trials per round",
+   "unit": "trials",
+   "guided": "How many new trials each round of the search proposes and runs at once.",
+   "standard": {
+    "interacts": "With the number of rounds and the initial trials it sets the total; the trials of one round are proposed together by pretending that each pending trial returned the best value seen so far. At most the configured number of trials run at the same time.",
+    "changes": "How many trials run in parallel and how quickly the search adapts.",
+    "typical": "10 in the project configurations in the repository."
+   },
+   "expert": {
+    "math": "N_{r} points per round r ≥ 1, N_{r} this setting, proposed one after another on a copy of the optimiser: after each proposal the copy is told the lie y = min of the recorded values (0 if none), then refitted, so the batch spreads out (constant liar, minimum).",
+    "range": "Configuration key search.trials_per_round (int >= 1), passed as --n-points for rounds r >= 1.",
+    "code": "hpc/pipeline/stages/search.py: _propose; hpc/npe_tune_search.py: propose (opt.ask(n_points, strategy='cl_min'))."
+   },
+   "author": {
+    "bundle": "Not part of a bundle: a search setting. Its value is recorded with the search's results (the folder's identity file), and the bundle's card can describe the search in words. It cannot change for a search that has started: a results folder of another identity is refused.",
+    "match": "The cluster's core cap must hold the trials that run at once together with the other jobs."
+   }
+  },
+  "searched_or_held": {
+   "name": "Searched or held",
+   "unit": "",
+   "guided": "For each setting of the search: whether the search explores a range of values or keeps it at one value.",
+   "standard": {
+    "interacts": "A held number is written as a range of one value and is then held in every search. A choice among options cannot be held through the configuration file, which needs at least two options. Where a search can turn a term off or pick a loss that ignores a setting, that setting is set to a fixed value, and its range must still contain that value.",
+    "changes": "Which settings the search explores, the size of its space and so how many trials it needs.",
+    "typical": "By default every setting of the space is searched over the code's range, except the pooling statistics, held by every search."
+   },
+   "expert": {
+    "math": "For a numeric axis a, the override [lo, hi] makes it free on [lo, hi]; [v, v] pins it at v in every search. For a categorical axis, the override [l_{1}, …, l_{k}], k ≥ 2, restricts its levels. Replay requires canon(a) ∈ range(a) for every free axis that the canonicalisation can set.",
+    "range": "apply_overrides: numeric [lo, hi]; a one-point range or one level pins the axis in every CAMPAIGNS entry; head_pool_ops is freed by two levels (OVERRIDE_FREEABLE). config._check_value('space_overrides') requires every list to have at least two values, so a categorical axis cannot be held through search.space_overrides (npe_tune_joint.py --space-overrides takes [level]). An override that excludes the value canonicalise_config writes into a free axis makes skopt refuse the replay of the ledger (INACTIVE_CANONICAL invariant, J27).",
+    "code": "hpc/joint/stage4/joint_space.py: apply_overrides, INACTIVE_CANONICAL, canonicalise_config, point_from_config; hpc/pipeline/config.py: _check_value ('space_overrides')."
+   },
+   "author": {
+    "bundle": "Not part of a bundle: a search setting. Its value is recorded with the search's results (the folder's identity file), and the bundle's card can describe the search in words. It cannot change for a search that has started: a results folder of another identity is refused.",
+    "match": "The ranges of the search and the value you want the best fit to have: the best fit trains the finalist's configuration, so a held setting is the final model's value."
+   }
+  },
+  "stem_width": {
+   "name": "Stem width w_{0}",
+   "unit": "channels",
+   "guided": "The number of feature channels the encoder's first layer makes from the window. It is also the starting width that later stages multiply.",
+   "standard": {
+    "interacts": "It is the base of the width rule that the depth and the width multiplier act on.",
+    "changes": "The width of the stem and of every stage.",
+    "typical": "Fixed at 16."
+   },
+   "expert": {
+    "math": "Stem: x ∈ ℝ^{1 × W} ↦ ReLU(GN(conv_{k=5, s=4}(pad(x)))) ∈ ℝ^{w_{0} × ceil(W/4)}, w_{0} = 16; block widths w_{j} = snap(round(w_{0} m^{k_{j}})).",
+    "range": "BackboneConfig.stem_width default 16; run_joint_arms.make_backbone passes stem_width=16. Absent from the search space (joint_space module docstring: fixed by S5.1).",
+    "code": "hpc/dsn/backbone.py: Stem, compute_block_widths; hpc/joint/stage3/run_joint_arms.py: make_backbone."
+   },
+   "author": {
+    "bundle": "Fixed by the code, not by the configuration: every model has this value. The bundle records it only inside the encoder's full description or not at all; it cannot change.",
+    "match": "Nothing to set. It is the same in the search, the best fit and every bundle; a change would need a change of the code and new training."
+   }
+  },
+  "group_width": {
+   "name": "Group width",
+   "unit": "channels per group",
+   "guided": "In grouped blocks, how many channels each group of a convolution has. Every stage's width is also rounded to a multiple of it.",
+   "standard": {
+    "interacts": "Applies to grouped blocks only for the convolution, but the rounding of stage widths applies in both block families.",
+    "changes": "The number of groups in grouped blocks and the exact stage widths.",
+    "typical": "Fixed at 16."
+   },
+   "expert": {
+    "math": "In a ResNeXt block of width w, the 3-wide convolution has w / g groups of g = min(16, w) channels; every block width is snapped to snap(w) = max(g, round(w / g) g).",
+    "range": "BackboneConfig.group_width default 16 (not passed by make_backbone). Absent from the search space.",
+    "code": "hpc/dsn/backbone.py: adjust_width_to_group, allocate_stages, ResNeXtBlock."
+   },
+   "author": {
+    "bundle": "Fixed by the code, not by the configuration: every model has this value. The bundle records it only inside the encoder's full description or not at all; it cannot change.",
+    "match": "Nothing to set. It is the same in the search, the best fit and every bundle; a change would need a change of the code and new training."
+   }
+  },
+  "groupnorm": {
+   "name": "GroupNorm",
+   "unit": "",
+   "guided": "The normalisation inside the encoder: channels are split into groups and normalised within each window, never across the batch, so training and use behave the same.",
+   "standard": {
+    "interacts": "Follows every convolution of the encoder. The flow has no normalisation of this kind; batch normalisation is refused anywhere in the model.",
+    "changes": "The stability of training; with batch statistics the streams of the joint loss would mix.",
+    "typical": "Fixed: about 16 channels per group, at most 32 groups."
+   },
+   "expert": {
+    "math": "GN(h)_{c,t} = γ_{c} (h_{c,t} − μ_{G(c)}) / sqrt(σ^{2}_{G(c)} + ε) + β_{c}, μ and σ^{2} over the channels of group G(c) and all t of one window; the number of groups G is the largest G ≤ min(max(1, floor(C/16)), 32) that divides C.",
+    "range": "BackboneConfig.norm_target_cpg = 16, norm_g_max = 32. joint_model.assert_no_batchnorm refuses any BatchNorm. Absent from the search space.",
+    "code": "hpc/dsn/backbone.py: pick_G, make_norm; hpc/joint/stage2/joint_model.py: assert_no_batchnorm."
+   },
+   "author": {
+    "bundle": "Fixed by the code, not by the configuration: every model has this value. The bundle records it only inside the encoder's full description or not at all; it cannot change.",
+    "match": "Nothing to set. It is the same in the search, the best fit and every bundle; a change would need a change of the code and new training."
+   }
+  },
+  "kernels_strides": {
+   "name": "Kernels and strides",
+   "unit": "",
+   "guided": "The sizes and steps of the encoder's convolutions: the first layer looks at 5 bins and moves 4 at a time; the blocks look at 3 bins, and the first block of each stage moves 2 at a time.",
+   "standard": {
+    "interacts": "With the window length and the number of stages they set how long the signal is at each stage and how much of the window each feature sees.",
+    "changes": "The lengths of the feature maps and the encoder's receptive field.",
+    "typical": "Fixed: stem kernel 5, stride 4; block kernel 3, stride 2 at the first block of a stage, 1 elsewhere."
+   },
+   "expert": {
+    "math": "Lengths: L_{0} = ceil(W / 4) after the stem; each stage s halves it, L_{s} = ceil(L_{s−1} / 2), by asymmetric zero-padding before every strided convolution and 'same' padding at stride 1.",
+    "range": "BackboneConfig.stem_kernel = 5, stem_stride = 4, stage_kernel = 3, downsampling_rate = 2. Absent from the search space.",
+    "code": "hpc/dsn/backbone.py: _pad_same_1d, Stem, OneDCNNBackbone.__init__ (stride per block)."
+   },
+   "author": {
+    "bundle": "Fixed by the code, not by the configuration: every model has this value. The bundle records it only inside the encoder's full description or not at all; it cannot change.",
+    "match": "Nothing to set. It is the same in the search, the best fit and every bundle; a change would need a change of the code and new training."
+   }
+  },
+  "strict_semihard": {
+   "name": "Strict semi-hard filter",
+   "unit": "",
+   "guided": "A filter of the metric loss that keeps only the triplets that are informative: the other-condition window is farther than the same-condition one, but not by much.",
+   "standard": {
+    "interacts": "Applies to the two joint losses only, and not with hard mining: there it is switched off, whatever its value. Its band is the margin.",
+    "changes": "Which triplets give gradient to the encoder.",
+    "typical": "Fixed on (1); switched off automatically with the triplet loss and with hard mining."
+   },
+   "expert": {
+    "math": "Keep (a, p, n) iff D_{ap} < D_{an} < D_{ap} + 2m and D_{ap} < D_{pn} < D_{ap} + 2m, D the squared Euclidean distance of h_{ψ}(x) on the unit sphere, m the cosine margin. Projection: s ← 0 under triplet or hard mining.",
+    "range": "default_joint_space(strict_semihard = 1) → fixed['strict_semihard']; passed as --strict-semihard by npe_tune_joint.build_argv; projected by condition_space.project_condition. DSNLossConfig default True.",
+    "code": "hpc/dsn/dsn_joint_loss.py: JointTripletLoss.forward (keep); hpc/dsn/condition_space.py: project_condition; hpc/joint/stage4/npe_tune_joint.py: build_argv."
+   },
+   "author": {
+    "bundle": "Fixed by the code; the card records it among the training hyperparameters. It cannot change.",
+    "match": "Nothing to set. It is the same in the search, the best fit and every bundle; a change would need a change of the code and new training."
+   }
+  },
+  "sep_warmup_frac": {
+   "name": "Separation warm-up",
+   "unit": "share of training",
+   "guided": "The share of training over which the separation term of the metric loss would be brought in gradually. It is fixed at zero, so that term applies at full weight from the start.",
+   "standard": {
+    "interacts": "Applies to the joint loss with separation only, multiplying its weight. It is fixed rather than searched because it trades off almost one for one with the separation weight.",
+    "changes": "Nothing at its fixed value: the separation weight is constant.",
+    "typical": "Fixed at 0 in every search and every trial."
+   },
+   "expert": {
+    "math": "λ_{sep}(t) = λ_{sep} min(1, t / (τ T)) for τ > 0 and λ_{sep}(t) = λ_{sep} for τ = 0, with τ this share, t the steps completed and T the planned steps.",
+    "range": "default_joint_space fixed['sep_warmup_frac'] = 0.0; not passed by npe_tune_joint; run_joint_arms.py --sep-warmup-frac default 0.0 (DSNLossConfig default 0.0). build_dsn_loss requires total_steps when > 0.",
+    "code": "hpc/dsn/dsn_joint_loss.py: sep_warmup_scale, SepWarmup; hpc/joint/stage2/dsn_loss_adapter.py: build_dsn_loss."
+   },
+   "author": {
+    "bundle": "Fixed by the code; the card records it among the training hyperparameters. It cannot change.",
+    "match": "Nothing to set. It is the same in the search, the best fit and every bundle; a change would need a change of the code and new training."
+   }
+  },
+  "one_minus_beta2": {
+   "name": "1 − β_{2}",
+   "unit": "",
+   "guided": "Sets how much the optimiser remembers of past squared gradients, written as one minus the usual coefficient. It is fixed at AdamW's own value.",
+   "standard": {
+    "interacts": "Works with the first coefficient (searched) and the learning rate.",
+    "changes": "The scale of each parameter's step; fixed, so nothing varies between trials.",
+    "typical": "Fixed at 0.001, that is β_{2} = 0.999."
+   },
+   "expert": {
+    "math": "β_{2} = 1 − b = 0.999, b this setting; v_{t} = β_{2} v_{t−1} + (1 − β_{2}) g_{t}^{2}, and the step divides by sqrt(v_{t} / (1 − β_{2}^{t})) + 10^{−8}.",
+    "range": "default_joint_space fixed['one_minus_beta2'] = 1e-3. It reaches the trainer only as TrainConfig's default beta2 = 0.999: no flag of run_joint_arms carries it.",
+    "code": "hpc/joint/stage4/joint_space.py: default_joint_space; hpc/joint/stage2/joint_train.py: TrainConfig (beta2 = 0.999), train_joint (AdamW betas)."
+   },
+   "author": {
+    "bundle": "Fixed by the code; not recorded in the card's hyperparameters. It cannot change.",
+    "match": "Nothing to set. It is the same in the search, the best fit and every bundle; a change would need a change of the code and new training."
+   }
+  },
+  "electrodes_per_subset": {
+   "name": "Electrodes per subregion n_{e}",
+   "unit": "electrodes",
+   "guided": "How many neighbouring electrodes are pooled into one subregion, whose combined activity is one input trace. More electrodes give a smoother, more robust trace.",
+   "standard": {
+    "interacts": "Works with the number of subregions (both together need enough active electrodes) and the activity threshold, which decides which electrodes may be pooled. The pooled count is divided by this number.",
+    "changes": "The spatial scale of each trace and its amplitude per electrode; a recording without enough active electrodes is refused.",
+    "typical": "The extractor's default is 9 (a centre and its 8 nearest neighbours on the grid)."
+   },
+   "expert": {
+    "math": "Subregion S = {e_{0}} ∪ N_{n_{e} − 1}(e_{0}), e_{0} the centre, N_{k} its k nearest still-unassigned valid electrodes (Euclidean on the integer (row, col) grid, ties by lower linear index); x_{S}[k] = (1/n_{e}) (G_{σ} ∗ C_{S})[k], C_{S}[k] = Σ_{e ∈ S} |{j : t_{e,j} ∈ [k Δt, (k + 1) Δt)}|.",
+    "range": "EXTRACTION_KEYS; schema: integer >= 1. Extractor partition_subregions(electrodes_per_subset = 9). The export compares it with the simulated bank's sidecar latent_spec.n_e when that is present.",
+    "code": "sbitool/windows.py: subregions, traces; Sbi-extractor extractor/channel_subset_extraction.py: partition_subregions, subregion_ifr; sbitool/schema.py: _extraction."
+   },
+   "author": {
+    "bundle": "Set once, when the model is prepared, in the bundle's extraction block; one configuration defines the extraction of the simulated data and of the recordings. With an existing model it is shown and cannot be edited.",
+    "match": "The simulated data the networks were trained on and every recording given to the bundle must be cut with this same value. The export refuses a value that differs from the simulated bank's own number of electrodes, when the bank records it."
+   }
+  },
+  "n_subsets": {
+   "name": "Subregions",
+   "unit": "subregions",
+   "guided": "How many separate subregions of the electrode array are formed in each recording, each giving one trace. Each trace is cut into windows of its own.",
+   "standard": {
+    "interacts": "Needs at least this many times the electrodes per subregion of active electrodes. The subregions are formed around the most active electrodes first.",
+    "changes": "How many traces, and so how many windows, a recording gives; a recording with too few active electrodes is refused.",
+    "typical": "The extractor's default is 9."
+   },
+   "expert": {
+    "math": "Greedy partition: valid electrodes V = {e : MFR_{e} ≥ θ_{MFR}} ranked by (MFR descending, index ascending); each not yet assigned e becomes a centre until C disjoint subregions of n_{e} electrodes exist, C this setting; refused if fewer than C can be formed. Subregions are ordered by the centre's MFR, descending.",
+    "range": "EXTRACTION_KEYS; schema: integer >= 1. Extractor partition_subregions(n_subsets = 9); InsufficientElectrodesError → windows.WindowsError.",
+    "code": "sbitool/windows.py: subregions; Sbi-extractor extractor/channel_subset_extraction.py: partition_subregions."
+   },
+   "author": {
+    "bundle": "Set once, when the model is prepared, in the bundle's extraction block; one configuration defines the extraction of the simulated data and of the recordings. With an existing model it is shown and cannot be edited.",
+    "match": "The simulated data the networks were trained on and every recording given to the bundle must be cut with this same value."
+   }
+  },
+  "mfr_threshold_hz": {
+   "name": "Activity threshold",
+   "unit": "Hz",
+   "guided": "The smallest average firing rate an electrode must have to be used. Quieter electrodes are left out of every subregion.",
+   "standard": {
+    "interacts": "Decides which electrodes the subregions draw from, with the number of subregions and their size. An electrode excluded by hand is treated exactly like one under this threshold.",
+    "changes": "Which electrodes enter the traces, and whether a recording has enough active electrodes.",
+    "typical": "The extractor's default is 0.1 Hz."
+   },
+   "expert": {
+    "math": "MFR_{e} = N_{e} / T_{rec}, N_{e} the spikes of electrode e, T_{rec} = n_{samples} / f_{s,raw}; e is valid iff MFR_{e} ≥ θ_{MFR}, θ_{MFR} this threshold.",
+    "range": "EXTRACTION_KEYS; schema: finite number >= 0. Extractor partition_subregions(mfr_threshold = 0.1).",
+    "code": "sbitool/windows.py: subregions (mean_firing_rates, exclusion); Sbi-extractor extractor/channel_subset_extraction.py: mean_firing_rates, partition_subregions."
+   },
+   "author": {
+    "bundle": "Set once, when the model is prepared, in the bundle's extraction block; one configuration defines the extraction of the simulated data and of the recordings. With an existing model it is shown and cannot be edited.",
+    "match": "The simulated data the networks were trained on and every recording given to the bundle must be cut with this same value."
+   }
+  },
+  "w_size_s": {
+   "name": "Bin width Δt",
+   "unit": "s",
+   "guided": "The width of the time bins in which spikes are counted to make each trace. It sets the time resolution of the windows the networks read.",
+   "standard": {
+    "interacts": "Works with the smoothing width (given in the same seconds) and the window length in bins: a window covers the window length times this width of recording.",
+    "changes": "The trace's time resolution, its sampling rate (one over this width) and the duration a window spans.",
+    "typical": "The extractor's default is 0.02 s (50 Hz)."
+   },
+   "expert": {
+    "math": "K = int(T_{rec} / Δt) bins with edges k Δt, k = 0, …, K; C_{S}[k] = Σ_{e ∈ S} |{j : t_{e,j} ∈ [k Δt, (k + 1) Δt)}| (the last bin closed); f_{s,IFR} = 1 / Δt; window i covers bins [i W, (i + 1) W), i = 0, …, floor(K / W) − 1.",
+    "range": "EXTRACTION_KEYS; schema: finite number > 0. Extractor DEFAULT_W_SIZE = 0.02. The export refuses an extraction whose w_size_s is not the simulated bank's sidecar w_size (math.isclose, rel_tol 1e-12).",
+    "code": "sbitool/windows.py: traces, cut; Sbi-extractor extractor/channel_subset_extraction.py: subregion_ifr, _ifr_params; hpc/dsn/generate_burst_data.py: compute_ifr_trace."
+   },
+   "author": {
+    "bundle": "Set once, when the model is prepared, in the bundle's extraction block; one configuration defines the extraction of the simulated data and of the recordings. With an existing model it is shown and cannot be edited.",
+    "match": "It must be the bin width of the simulated bank; the export refuses any other."
+   }
+  },
+  "gaussian_window_s": {
+   "name": "Smoothing width σ_{sm}",
+   "unit": "s",
+   "guided": "How much each trace is smoothed over time after the spikes are counted. Wider smoothing removes more noise but blurs fast events.",
+   "standard": {
+    "interacts": "Given in seconds and applied in bins of the bin width: the smoothing's standard deviation is this width divided by the bin width, and the kernel reaches four standard deviations either side. At the two ends of a recording the trace is mirrored before smoothing.",
+    "changes": "The shape of every trace the networks read.",
+    "typical": "The extractor's default is 0.04 s."
+   },
+   "expert": {
+    "math": "x̃_{S} = G_{σ} ∗ C_{S}, the 1-D Gaussian filter of standard deviation σ = σ_{sm} / Δt bins with a kernel truncated at round(4σ) bins either side and normalised to sum 1, the trace extended at its ends by reflection (half-sample symmetric); then clipped at 0 and divided by n_{e}.",
+    "range": "EXTRACTION_KEYS; schema: finite number > 0. Extractor DEFAULT_GAUSSIAN_WINDOW = 0.04. Compared with nothing at export: no bank's sidecar holds it.",
+    "code": "Sbi-extractor extractor/channel_subset_extraction.py: subregion_ifr, _ifr_params; hpc/dsn/generate_burst_data.py: compute_ifr_trace (sigma_bins = gaussian_window / w_size)."
+   },
+   "author": {
+    "bundle": "Set once, when the model is prepared, in the bundle's extraction block; one configuration defines the extraction of the simulated data and of the recordings. With an existing model it is shown and cannot be edited.",
+    "match": "The simulated data the networks were trained on and every recording given to the bundle must be cut with this same value. The tool cannot check it against the bank: no bank records it, so it rests on the author's declaration."
+   }
+  },
+  "grid_width": {
+   "name": "Grid width",
+   "unit": "electrodes per row",
+   "guided": "The number of electrodes per row of the square electrode array, used to place each electrode on the grid from its number.",
+   "standard": {
+    "interacts": "Works with the index base: together they turn an electrode's number into its row and column. For a recording that gives electrode positions instead, the grid is inferred from the positions and this value is not compared.",
+    "changes": "Which electrodes count as neighbours, and so the subregions; a recording whose grid differs is refused.",
+    "typical": "The extractor's default is 48 (a 48 × 48 array)."
+   },
+   "expert": {
+    "math": "For electrode index i: i_{0} = i − b, row = floor(i_{0} / w), col = i_{0} mod w, with w the grid width and b the index base.",
+    "range": "EXTRACTION_KEYS; schema: integer >= 1. Extractor GRID_WIDTH = 48. windows._placement compares it with the recording's grid.",
+    "code": "sbitool/windows.py: _placement; sbitool/recordings/layout.py: grid, as_grid; Sbi-extractor extractor/channel_subset_extraction.py: electrode_coords."
+   },
+   "author": {
+    "bundle": "Set once, when the model is prepared, in the bundle's extraction block; one configuration defines the extraction of the simulated data and of the recordings. With an existing model it is shown and cannot be edited.",
+    "match": "A recording read with a grid must have this width, or it is refused naming both values."
+   }
+  },
+  "index_base": {
+   "name": "Index base",
+   "unit": "",
+   "guided": "Whether the electrodes are numbered from 0 or from 1, so that each number is placed on the right row and column.",
+   "standard": {
+    "interacts": "Works with the grid width in turning an electrode's number into its position.",
+    "changes": "Each electrode's position on the grid; a wrong base shifts every electrode by one place.",
+    "typical": "0 or 1; the extractor's default is 0."
+   },
+   "expert": {
+    "math": "i_{0} = i − b, b ∈ {0, 1}; row = floor(i_{0} / w), col = i_{0} mod w.",
+    "range": "EXTRACTION_KEYS; schema: one of (0, 1). windows._placement compares it with the recording's grid.",
+    "code": "sbitool/windows.py: _placement; Sbi-extractor extractor/channel_subset_extraction.py: _rowcol, electrode_coords."
+   },
+   "author": {
+    "bundle": "Set once, when the model is prepared, in the bundle's extraction block; one configuration defines the extraction of the simulated data and of the recordings. With an existing model it is shown and cannot be edited.",
+    "match": "A recording read with a grid must have this base, or it is refused naming both values."
+   }
+  },
+  "pitch_um": {
+   "name": "Electrode pitch",
+   "unit": "um",
+   "guided": "The distance between neighbouring electrodes of the array. It is used to check that a recording comes from the same kind of array.",
+   "standard": {
+    "interacts": "Compared with the recording's own pitch, or with the pitch fitted from its electrode positions (within 1 um). Neighbours are ranked on the grid, so the pitch does not change the subregions.",
+    "changes": "Whether a recording is accepted; not the traces themselves.",
+    "typical": "The extractor's constant is 60 um."
+   },
+   "expert": {
+    "math": "(x_{e}, y_{e}) = (col_{e} a, row_{e} a), a the pitch; positions are accepted when |a_{fit} − a| ≤ 1 um, a_{fit} the least-squares pitch fitted to the positions.",
+    "range": "EXTRACTION_KEYS; schema: finite number > 0. windows.PITCH_TOL_UM = 1.0. Extractor PITCH_UM = 60.0.",
+    "code": "sbitool/windows.py: _placement; sbitool/recordings/layout.py: as_grid."
+   },
+   "author": {
+    "bundle": "Set once, when the model is prepared, in the bundle's extraction block; one configuration defines the extraction of the simulated data and of the recordings. With an existing model it is shown and cannot be edited.",
+    "match": "A recording's pitch (given, or fitted from positions) must agree with it, or the recording is refused."
+   }
+  },
+  "fs_raw_hz": {
+   "name": "Sampling rate",
+   "unit": "Hz",
+   "guided": "The sampling rate of the raw recording, used to turn spike sample numbers into times.",
+   "standard": {
+    "interacts": "Spike times are sample numbers divided by this rate; the recording's duration follows from it, and so the number of bins.",
+    "changes": "Every spike time, the recording's duration and the number of windows; a recording at another rate is refused.",
+    "typical": "The rate of the recording system the model was prepared for."
+   },
+   "expert": {
+    "math": "t_{e,j} = s_{e,j} / f_{s,raw} [s], T_{rec} = n_{samples} / f_{s,raw}, f_{s,raw} the sampling rate, s_{e,j} the sample index of spike j of electrode e.",
+    "range": "EXTRACTION_KEYS; schema: finite number > 0. windows._check_rate requires equality with the recording's fs_raw_hz.",
+    "code": "sbitool/windows.py: _check_rate, _inventory."
+   },
+   "author": {
+    "bundle": "Set once, when the model is prepared, in the bundle's extraction block; one configuration defines the extraction of the simulated data and of the recordings. With an existing model it is shown and cannot be edited.",
+    "match": "Every recording given to the bundle must have exactly this rate; it is not resampled."
+   }
+  },
+  "detect_method": {
+   "name": "Detection method",
+   "unit": "",
+   "guided": "How spikes are found in raw voltage: channel by channel, each electrode on its own, as the deepest downward peaks that cross a threshold.",
+   "standard": {
+    "interacts": "Works with the peak sign, the threshold and the peak isolation window; used only when a recording arrives as raw voltage.",
+    "changes": "Which spikes the traces are built from.",
+    "typical": "Only one value is accepted: channel by channel."
+   },
+   "expert": {
+    "math": "Per channel e and sample s: a spike when v_{e}(s) < −κ σ̂_{e} and v_{e}(s) is the lowest value within ±n_{δ} samples (strictly below the n_{δ} samples before, at most equal to the n_{δ} after), n_{δ} = int(δ f_{s,raw} / 1000) samples of the dead time δ in ms; κ the detection threshold, σ̂_{e} the channel's noise level. (SpikeInterface's channel-by-channel detector.)",
+    "range": "DETECTION_KEYS 'method'; DETECTION_DEFAULT 'by_channel', the only value the schema and the adapter accept.",
+    "code": "sbitool/schema.py: _extraction (detection); sbitool/recordings/si.py: from_recording (detect_peaks(method=...))."
+   },
+   "author": {
+    "bundle": "Written by the bundle's author in the extraction block, as the bundle's detection; with an existing model it is shown and never editable, and a user cannot pass another detection.",
+    "match": "Applied only to raw voltage read through the SpikeInterface adapter. Spike trains detected elsewhere are taken as they are, and the bundle's detection is not applied to them; the detection of the training data and of the recordings should agree."
+   }
+  },
+  "detect_peak_sign": {
+   "name": "Peak sign",
+   "unit": "",
+   "guided": "Whether spikes are looked for as downward deflections of the voltage. Only downward peaks are accepted.",
+   "standard": {
+    "interacts": "Works with the threshold, which is compared with the size of the peak.",
+    "changes": "Which peaks count as spikes.",
+    "typical": "Only one value is accepted: negative peaks."
+   },
+   "expert": {
+    "math": "Only negative peaks: v_{e}(s) < −κ σ̂_{e} and v_{e}(s) a local minimum within ±n_{δ} samples; κ the detection threshold, σ̂_{e} the channel's noise level.",
+    "range": "DETECTION_KEYS 'peak_sign'; DETECTION_DEFAULT 'neg', the only value the schema accepts.",
+    "code": "sbitool/schema.py: _extraction; sbitool/recordings/si.py: from_recording (method_kwargs peak_sign)."
+   },
+   "author": {
+    "bundle": "Written by the bundle's author in the extraction block, as the bundle's detection; with an existing model it is shown and never editable, and a user cannot pass another detection.",
+    "match": "Applied only to raw voltage read through the SpikeInterface adapter. Spike trains detected elsewhere are taken as they are, and the bundle's detection is not applied to them; the detection of the training data and of the recordings should agree."
+   }
+  },
+  "detect_threshold": {
+   "name": "Detection threshold",
+   "unit": "noise levels",
+   "guided": "How large a downward peak must be, in multiples of the channel's noise level, to count as a spike. A higher threshold finds fewer, clearer spikes.",
+   "standard": {
+    "interacts": "Measured against each channel's noise level, estimated from random chunks of the recording with a fixed seed. Works with the peak isolation window: only the deepest sample within it counts.",
+    "changes": "The number of spikes, and so every rate, every trace and which electrodes pass the activity threshold.",
+    "typical": "The default is 5 noise levels."
+   },
+   "expert": {
+    "math": "A sample counts when v_{e}(s) < −κ σ̂_{e}, κ this threshold; σ̂_{e} = mean over random chunks of the recording (seed 0) of median_{s}|v_{e}(s) − median(v_{e})| / 0.6744897501960817, the MAD scaled to a standard deviation, in the recording's raw units.",
+    "range": "DETECTION_KEYS 'detect_threshold'; DETECTION_DEFAULT 5.0; schema: finite number > 0. si.NOISE_SEED = 0.",
+    "code": "sbitool/recordings/si.py: from_recording, NOISE_SEED; sbitool/schema.py: DETECTION_DEFAULT."
+   },
+   "author": {
+    "bundle": "Written by the bundle's author in the extraction block, as the bundle's detection; with an existing model it is shown and never editable, and a user cannot pass another detection.",
+    "match": "Applied only to raw voltage read through the SpikeInterface adapter. Spike trains detected elsewhere are taken as they are, and the bundle's detection is not applied to them; the detection of the training data and of the recordings should agree."
+   }
+  },
+  "detect_exclude_sweep_ms": {
+   "name": "Peak isolation window",
+   "unit": "ms",
+   "guided": "The window around a peak in which no larger peak may lie: a downward peak counts only if it is the deepest point within this time before and after it.",
+   "standard": {
+    "interacts": "Works with the threshold: among samples below the threshold, only the deepest within this time on either side counts as a spike.",
+    "changes": "How many spikes are found in fast bursts, and so the traces' peaks.",
+    "typical": "The default is 1.0 ms. If it is shorter than one sample at the recording's rate, the detector finds no spike at all (read in the installed SpikeInterface), so it must cover at least one sample."
+   },
+   "expert": {
+    "math": "A peak at s must be the lowest value of its channel within ±n_{δ} samples, n_{δ} = int(δ f_{s,raw} / 1000), δ this time in ms: no larger peak lies within δ before or after it. If n_{δ} = 0 the detector's central slice traces[n_{δ} : −n_{δ}] is empty, so no peak is detected at all.",
+    "range": "DETECTION_KEYS 'exclude_sweep_ms'; DETECTION_DEFAULT 1.0; schema: finite number > 0 (no check that it covers one sample). SpikeInterface 0.106 ByChannelPeakDetector: exclude_sweep_size = int(exclude_sweep_ms * fs / 1000); compute slices traces[size:-size], which is empty when size = 0 (traces[0:-0]).",
+    "code": "sbitool/recordings/si.py: from_recording (method_kwargs exclude_sweep_ms)."
+   },
+   "author": {
+    "bundle": "Written by the bundle's author in the extraction block, as the bundle's detection; with an existing model it is shown and never editable, and a user cannot pass another detection.",
+    "match": "Choose it of at least one sample at the recording's rate (for example 0.2 ms at 10 kHz gives 2 samples); a shorter value silently yields no spikes. Applied only to raw voltage read through the SpikeInterface adapter; spike trains detected elsewhere are taken as they are."
+   }
+  },
+  "arm_A1": {
+   "name": "@A1@",
+   "unit": "",
+   "guided": "The baseline way of training: the encoder and the flow learn together from the simulations alone, with no extra term from the recordings.",
+   "standard": {
+    "interacts": "Has the main inference loss only; arms @A2@ and @A5@ add one term each to it, and each is compared with @A1@.",
+    "changes": "Which losses train the model; the recordings are not used in training.",
+    "typical": "Both extra weights are zero. It is the search for @A1@."
+   },
+   "expert": {
+    "math": "min_{ψ, ω} E_{(θ, x) ~ p(θ) p(x | θ)} [−log q_{ω}(θ | h_{ψ}(x))], estimated on batches of simulated pairs; λ_{dsn} = λ_{rep} = 0.",
+    "range": "run_joint_arms.arm_config('A1'): freeze_encoder False, dsn_domain None, lambda_dsn 0, lambda_rep 0. npe_tune_joint.arm_for_config returns 'A1' when dsn_on = rep_on = 0.",
+    "code": "hpc/joint/stage3/run_joint_arms.py: arm_config, main; hpc/joint/stage2/joint_train.py: train_joint."
+   },
+   "author": {
+    "bundle": "The manifest's arm field; fixed for the bundle.",
+    "match": "The arm of a bundle is the arm of its search; a comparison of arms needs the same data, split and space for every arm."
+   }
+  },
+  "arm_A2": {
+   "name": "@A2@",
+   "unit": "",
+   "guided": "Training with an extra term on the recordings: besides learning from simulations, the encoder is taught to place recordings of the same condition close together and of different conditions apart.",
+   "standard": {
+    "interacts": "Adds the metric term with its weight and loss settings to the @A1@ loss; the term reads labelled recordings. It is compared with @A1@.",
+    "changes": "The encoder's gradient (the flow gets none from the metric term) and the data read in training.",
+    "typical": "The metric weight is positive and the replicate weight zero. It is the search for @A2@ (term always on), or the variant that searches whether the term is on."
+   },
+   "expert": {
+    "math": "min_{ψ, ω} E[−log q_{ω}(θ | h_{ψ}(x))] + λ_{dsn} E[ℓ_{DSN}(h_{ψ}(x^{met}), c^{met})], x^{met} recorded windows with condition labels c^{met}.",
+    "range": "run_joint_arms.arm_config('A2'): dsn_domain 'real', lambda_dsn = --lambda-dsn; the metric stream reads the real arm (--b-met, default 32). arm_for_config returns 'A2' when dsn_on = 1.",
+    "code": "hpc/joint/stage3/run_joint_arms.py: arm_config, main (metric_class_count, build_dsn_loss, BatchSpec); hpc/joint/stage2/joint_train.py: train_joint."
+   },
+   "author": {
+    "bundle": "The manifest's arm field; fixed for the bundle.",
+    "match": "The arm of a bundle is the arm of its search; a comparison of arms needs the same data, split and space for every arm. The recordings must carry at least two condition classes."
+   }
+  },
+  "arm_A5": {
+   "name": "@A5@",
+   "unit": "",
+   "guided": "Training with a replicate term: besides learning from simulations, the encoder is taught that two replicate wells of one donor should give posteriors that disagree only as much as their uncertainty allows. No condition label is used.",
+   "standard": {
+    "interacts": "Adds the replicate term with its weight, warm-up and draws to the @A1@ loss; the term reads pairs of recordings. It is compared with @A1@.",
+    "changes": "The encoder's gradient (the flow's parameters are held fixed inside the term) and the cost per step.",
+    "typical": "The replicate weight is positive and the metric weight zero. It is the search for @A5@ (term always on), or the variant that searches whether the term is on."
+   },
+   "expert": {
+    "math": "min_{ψ, ω} E[−log q_{ω}(θ | h_{ψ}(x))] + λ_{rep} r(t) E_{(g, g')}[L_{rep}(g, g')], (g, g') replicate pairs of recorded windows, r(t) the warm-up ramp.",
+    "range": "run_joint_arms.arm_config('A5'): lambda_rep = --lambda-rep; pairs by --rep-pairs (default cross_well) and --rep-group-key (default donor), --b-rep default 4; refused when no pair exists. arm_for_config returns 'A5' when rep_on = 1.",
+    "code": "hpc/joint/stage3/run_joint_arms.py: arm_config, main; hpc/joint/stage2/joint_losses.py: ReplicateConsistencyLoss; hpc/joint/stage2/joint_train.py: train_joint."
+   },
+   "author": {
+    "bundle": "The manifest's arm field; fixed for the bundle.",
+    "match": "The arm of a bundle is the arm of its search; a comparison of arms needs the same data, split and space for every arm. The recordings must contain replicate pairs under the configured rule."
+   }
+  },
+  "term_npe": {
+   "name": "Inference term ℓ_{NPE}",
+   "unit": "nats per simulation",
+   "guided": "The main loss: how improbable the true simulator parameters are under the posterior the model gives for the simulated activity. Lower is better.",
+   "standard": {
+    "interacts": "Present in every arm with weight 1; the metric and replicate terms are added to it with their own weights. Early stopping and the search's ranking use this loss on held-out data only.",
+    "changes": "Both networks: its gradient reaches the flow and the encoder, so the encoder learns the summary the flow needs.",
+    "typical": "Weight 1 always; averaged over a batch of simulations of the configured batch size."
+   },
+   "expert": {
+    "math": "ℓ_{NPE} = (1/B) Σ_{i=1}^{B} −log q_{ω}(θ_{i} | h_{ψ}(x_{i})), (θ_{i}, x_{i}) simulated pairs; gradient to ω and ψ. The search ranks trials by its mean on the held-out simulated report split.",
+    "range": "Always on (joint_train.train_joint adds model.npe_loss(theta, x).mean() when the sim batch exists). Early stopping on the validation NLL only (cfg.patience; the search runs with patience 99).",
+    "code": "hpc/joint/stage2/joint_model.py: JointDSNNPE.npe_loss (estimator.loss); hpc/joint/stage2/joint_train.py: train_joint, evaluate_npe; hpc/joint/stage3/run_joint_arms.py (record 'L')."
+   },
+   "author": {
+    "bundle": "Used only while training; it is what every member of the bundle was trained to minimise.",
+    "match": "Its value is comparable between trials only on the same split of the same bank; the search refuses a results folder of another split or bank."
+   }
+  },
+  "term_dsn": {
+   "name": "Metric term ℓ_{DSN}",
+   "unit": "",
+   "guided": "The encoder's metric term: it compares recorded windows of the same and of different conditions and pushes the encoder to separate the conditions.",
+   "standard": {
+    "interacts": "Weighted by the metric weight; its form is set by the loss type, mining, margin, angle and separation weight. Present only in arm @A2@.",
+    "changes": "The encoder only: the flow does not take part in it.",
+    "typical": "Off in @A1@ and @A5@; in @A2@ its weight is ten to the searched exponent, from 0.001 to 10."
+   },
+   "expert": {
+    "math": "λ_{dsn} ℓ_{DSN}(h_{ψ}(x^{met}), c^{met}), ℓ_{DSN} the loss of the chosen type (triplet; joint = margin hinge + angular hinge on filtered triplets; joint with separation = joint + λ_{sep}(t) L_{sep}) on triplets mined from a batch of recorded windows x^{met} with labels c^{met}; gradient to ψ only.",
+    "range": "Added in train_joint when cfg.lambda_dsn > 0, a dsn_loss_fn is given and the batch has the metric stream. Margin converted to squared Euclidean (2 m) in the joint losses.",
+    "code": "hpc/joint/stage2/dsn_loss_adapter.py: DSNLossAdapter, build_dsn_loss; hpc/dsn/train.py: build_loss_and_miner; hpc/joint/stage2/joint_train.py: train_joint."
+   },
+   "author": {
+    "bundle": "Used only while training; the card records its weight and settings.",
+    "match": "The labelled recordings must have at least two classes numbered from 0; their class count is taken from the recordings, not the simulations."
+   }
+  },
+  "term_rep": {
+   "name": "Replicate term L_{rep}",
+   "unit": "",
+   "guided": "The replicate-consistency term: for two replicate wells of one donor, it compares how far apart their posteriors are with how far apart they should be given their uncertainty, and penalises both too much and too little disagreement.",
+   "standard": {
+    "interacts": "Weighted by the replicate weight and ramped in over the warm-up share; the number of draws sets its noise. Present only in arm @A5@.",
+    "changes": "The encoder only: the flow's parameters are held fixed inside it, and the covariance it uses carries no gradient, so the loss can only shrink by moving the embeddings.",
+    "typical": "Off in @A1@ and @A2@; in @A5@ its weight is ten to the searched exponent, from 0.001 to 10."
+   },
+   "expert": {
+    "math": "For a pair (g, g'): m_{g}, C_{g} the mean and covariance of S_{mc} draws of q_{ω}(θ | h_{ψ}(x_{g})); C̄ = sg((C_{g} + C_{g'}) / 2); Δ = m_{g} − m_{g'}; T = Δ^{T} (2 C̄)^{−1} Δ; T̂ = T − d_{θ} / S_{mc}; p_{eff} = d_{θ} − tr(Σ_{0}^{−1} C̄), Σ_{0} = diag((U − L)^{2} / 12); L_{rep} = (log max(T̂, 10^{−8}) − log max(p_{eff}, 10^{−3}))^{2}; ω under stop-gradient, sg the stop-gradient.",
+    "range": "ReplicateConsistencyLoss: jitter 1e-6 × mean diag(C̄) added before the Cholesky factor, t_floor 1e-8, p_eff_min 1e-3, correct_mc True; Σ_0 of the unit box (run_joint_arms: BoxUniform on [0, 1]^{d_theta}). Loss = ramp × mean over the pairs of the batch.",
+    "code": "hpc/joint/stage2/joint_losses.py: replicate_statistic, p_eff_from_trace, replicate_loss, ReplicateConsistencyLoss.forward, stop_grad_params; hpc/joint/stage2/joint_train.py: train_joint; hpc/joint/stage2/joint_model.py: rsample_posterior."
+   },
+   "author": {
+    "bundle": "Used only while training; the card records its weight, warm-up, draws and pairing rule.",
+    "match": "The recordings must contain at least one replicate pair under the configured rule, and the prior's box must be the one the simulations were drawn from (it sets Σ_{0})."
+   }
+  },
+  "grad_clip": {
+   "name": "Gradient clip",
+   "unit": "",
+   "guided": "A safety limit on the size of each training update: when the combined gradient of all the networks' weights is larger than this, it is scaled down to this size.",
+   "standard": {
+    "interacts": "Acts on the sum of all active losses (inference, metric, replicate) before the optimiser's step, so it caps their combined pull. It works with the learning rate, which sets how far a clipped step goes.",
+    "changes": "The largest change a single step can make; it protects training from a rare very large gradient. It does not change the direction of the step.",
+    "typical": "Fixed at 5 in every trial; the pipeline gives no way to change it. A value of 0 or less would switch clipping off."
+   },
+   "expert": {
+    "math": "After backpropagating the total loss, with g the concatenation of the gradients of all parameters (ψ, ω) that have one and ‖g‖_{2} its Euclidean norm: g ← g min(1, c / (‖g‖_{2} + 10^{−6})), c the clip value; applied only when c > 0.",
+    "range": "TrainConfig.grad_clip default 5.0; run_joint_arms.py builds TrainConfig without it, so every trial uses 5.0. torch.nn.utils.clip_grad_norm_(model.parameters(), 5.0): norm_type 2, clip_coef = max_norm / (total_norm + 1e-6) clamped at 1.",
+    "code": "hpc/joint/stage2/joint_train.py: TrainConfig, train_joint (clip_grad_norm_ when cfg.grad_clip > 0); torch 2.15 nn/utils/clip_grad.py: clip_grad_norm_ / _clip_grads_with_norm_."
+   },
+   "author": {
+    "bundle": "Used only while training. The value is the runner's built-in default; it is not among the card's training hyperparameters, and it cannot change for a trained bundle.",
+    "match": "Nothing to set: the search and the best fit use the same value."
+   }
+  },
+  "batch_size_metric": {
+   "name": "Batch size (metric term)",
+   "unit": "recorded windows per step",
+   "guided": "How many recorded windows with condition labels are drawn at each training step for the metric term. The same number is drawn from every condition.",
+   "standard": {
+    "interacts": "Used only when the metric term is on (arm @A2@). The rows are split evenly over the conditions present, so with more conditions each gets fewer rows; the triplets are mined inside this batch.",
+    "changes": "How many triplets the metric term can form per step and how noisy that term is; the cost of each step with the metric term.",
+    "typical": "Fixed at 32 in every trial; the pipeline does not pass a value. With 3 conditions that is 10 windows per condition."
+   },
+   "expert": {
+    "math": "Per step, for each class c of the C classes present, n_{c} = max(1, floor(B_{met} / C)) rows drawn uniformly with replacement from the non-surrogate rows of class c; the batch x^{met} has C n_{c} rows, with B_{met} this size.",
+    "range": "run_joint_arms.py --b-met default 32 (no tuner or pipeline flag sets it); BatchSpec(b_sim, b_met if the arm has a metric stream else 0, ...). ThreeStreamBatcher.met_batch: per = max(1, b_met // len(classes)), torch.randint per class. class_index is built from every distinct label of the non-surrogate rows.",
+    "code": "hpc/joint/stage3/run_joint_arms.py: build_parser, main (BatchSpec); hpc/joint/stage2/joint_batches.py: BatchSpec, ThreeStreamBatcher.__init__ (class_index), met_batch."
+   },
+   "author": {
+    "bundle": "Used only while training; the card records it among the training hyperparameters. It cannot change for a trained bundle.",
+    "match": "The labelled recordings must hold at least two classes numbered from 0; every class present gets the same share of the batch."
+   }
+  },
+  "batch_size_replicate": {
+   "name": "Batch size (replicate term)",
+   "unit": "pairs per step",
+   "guided": "How many pairs of replicate wells are compared at each training step for the replicate term.",
+   "standard": {
+    "interacts": "Used only when the replicate term is on (arm @A5@). Each pair costs posterior draws for both wells, so the cost per step grows with this size times the number of draws.",
+    "changes": "How noisy the replicate term is from step to step and the cost of each step with it.",
+    "typical": "Fixed at 4 in every trial; the pipeline does not pass a value. Under the default pairing rule fewer pairs are used when fewer exist."
+   },
+   "expert": {
+    "math": "Per step, under the pairing rule across wells: min(B_{rep}, N_{pair}) distinct pairs drawn without replacement from the N_{pair} enumerated pairs; under the rule within a group: B_{rep} independent pairs drawn uniformly (a pair may repeat); B_{rep} this size. L_{rep} is averaged over the pairs of the batch.",
+    "range": "run_joint_arms.py --b-rep default 4 (no tuner or pipeline flag sets it); BatchSpec(..., b_rep if lambda_rep > 0 else 0). ThreeStreamBatcher.rep_batch: cross_well n = min(b_rep, pairs.shape[0]) via torch.randperm; within_group draw_within_pairs(b_rep).",
+    "code": "hpc/joint/stage3/run_joint_arms.py: build_parser, main (BatchSpec); hpc/joint/stage2/joint_batches.py: BatchSpec, ThreeStreamBatcher.rep_batch, draw_within_pairs."
+   },
+   "author": {
+    "bundle": "Used only while training; the card records it among the training hyperparameters. It cannot change for a trained bundle.",
+    "match": "The recordings must contain at least one replicate pair under the configured rule, or a trial of arm @A5@ is refused."
+   }
+  },
+  "window_bins": {
+   "name": "Window length W",
+   "unit": "bins",
+   "guided": "How many time bins one window holds: the stretch of activity the model reads at once. A recording is cut into back-to-back windows of this length from its start; the leftover at the end is not used.",
+   "standard": {
+    "interacts": "It is fixed by the simulated data the model was trained on, and the bin width turns it into seconds (a window lasts this many bins times the bin width). The encoder's stem divides it by 4 and each stage halves it again, so with many stages the last ones see a very short signal.",
+    "changes": "How many windows a recording gives, how much time each covers, and the feature-map lengths inside the encoder.",
+    "typical": "Set by the simulated bank, not chosen here; in the project configurations in the repository each simulation gives one window of 180 s. A recording shorter than one window gives no window and is refused."
+   },
+   "expert": {
+    "math": "x ∈ ℝ^{1 × W} is one window; a trace x_{S} ∈ ℝ^{K}_{≥0} of K bins gives floor(K / W) windows x^{(j)} = x_{S}[j W : (j + 1) W], j = 0, …, floor(K / W) − 1, starting at t_{j} = j W Δt; after the stem the length is ceil(W / 4).",
+    "range": "Read from the simulated bank's sidecar (run_joint_arms.main: W = int(sim_side['W'])), stored in each member's meta and written to the manifest as W (sbitool/export.py, refused when members disagree); schema: integer >= 1. windows.cut requires an integer >= 1; windows_of(K, W) = [j W for j in range((K - W) // W + 1)] if K >= W else []; from_file raises NoWindow when no window fits.",
+    "code": "hpc/joint/stage3/run_joint_arms.py: main; sbitool/export.py (manifest W); sbitool/schema.py: MANIFEST_KEYS, validate (W int >= 1); sbitool/windows.py: cut, from_file; Sbi-extractor export_windows/bank_real.py: windows_of; hpc/dsn/backbone.py: Stem, _pad_same_1d."
+   },
+   "author": {
+    "bundle": "Fixed in the bundle: the manifest's W, the same for every member. It cannot change; every recording given to the bundle is cut into windows of exactly this length.",
+    "match": "The windows of the recordings and of the simulated data must have the same length in bins and the same bin width; the export refuses members trained on banks of different W."
+   }
+  },
+  "run_route": {
+   "name": "Where it runs",
+   "unit": "",
+   "guided": "Chooses whether training and the search run on this computer, with the tool showing their progress, or on a cluster, where the tool writes the configuration file for you to copy there and start with one call.",
+   "standard": {
+    "interacts": "On a cluster the file must carry the cluster's paths for the simulations and recordings and the submission settings (cores, memory, wall time and queue per job, jobs at once, resubmissions). On both routes the order is the same: smoke tests, then dry runs, then the whole chain.",
+    "changes": "Which settings the configuration needs and who starts the work; the training itself is the same code on both routes.",
+    "typical": "The code built today runs the chain on a cluster with the PBS scheduler only. Running on this computer is not built as a pipeline: the training runner can be started by hand, and the sequencer's in-shell loop is for tests. The one call that would start everything is proposed, not built."
+   },
+   "expert": {
+    "math": "No mathematics: a choice of execution. The cluster route submits jobs j with resources (c_{j}, mem_{j}, wall_{j}, queue_{j}) such that, at every moment, Σ_{running or queued j} c_{j} ≤ the core cap.",
+    "range": "Today: hpc/pipeline/pipeline.py (submit / run --dry-run / status / stop / retire / paths / stop-search), the scheduler adapter pbs.py (qsub, qstat, qselect, qdel; PBS only), run_pipeline.sh. pipeline.py run is 'the sequencer in this shell (tests; on a cluster only through submit)'. The single call python -m sbitool run <project>.json is proposed: sbitool/__main__.py COMMANDS has no 'run'.",
+    "code": "hpc/pipeline/pipeline.py: main (argparse), run, _dry_run; hpc/pipeline/pbs.py; hpc/pipeline/run_pipeline.sh; sbitool/__main__.py COMMANDS."
+   },
+   "author": {
+    "bundle": "Not part of a bundle. A bundle exported from either route is the same file.",
+    "match": "On a cluster, the paths in the configuration must be the cluster's own and the package must be installed there in the environments the configuration names."
+   }
+  },
+  "config_file": {
+   "name": "Project configuration",
+   "unit": "",
+   "guided": "The one file that describes a project: its data, preprocessing, architecture and search, training, and where it runs. You can load one you have, or build it step by step, each step writing its part.",
+   "standard": {
+    "interacts": "Every other setting of this group is a key of this file. Every key is required (none has a silent default); keys that start with an underscore are notes and are ignored. All problems are reported at once.",
+    "changes": "Everything the pipeline does: the stages it runs, the jobs it submits, the folders it writes.",
+    "typical": "One JSON file per project, ASCII only, at configuration version 11. A configuration with several searches lists them, each with its own core cap."
+   },
+   "expert": {
+    "math": "No mathematics: a JSON object over the schema's dotted keys, each checked against its kind (paths absolute, wall times HH:MM:SS, memory as a number with kb, mb, gb or tb, and so on), plus the rules between keys (the core cap, the searches).",
+    "range": "hpc/pipeline/config.py: SCHEMA (every key required), CONFIG_VERSION = 11, load_config (ASCII JSON, documentation keys starting with '_' stripped), validate (every problem listed), _recorded_cross_checks (searches list). The sequencer keeps the file's sha256 in its state; a changed file is refused without --accept-config-change.",
+    "code": "hpc/pipeline/config.py: load_config, validate, _strip_docs, _check_value, _recorded_cross_checks; hpc/pipeline/pipeline.py: _prepare_state."
+   },
+   "author": {
+    "bundle": "Not a bundle file. The bundle's provenance records the project's tag and the search it came from.",
+    "match": "Write the file with the schema's keys exactly, and keep the file that started a run: the sequencer refuses another one unless told to accept the change."
+   }
+  },
+  "data_folder_simulations": {
+   "name": "Folder of the simulations",
+   "unit": "",
+   "guided": "Where the simulations are on the machine that runs the work. The tool lists what it finds there and reads it only when needed; the simulations are never loaded into the tool.",
+   "standard": {
+    "interacts": "On a cluster these are the cluster's paths. The configuration separates three places: the simulation campaign itself, the output of the simulated arm's re-detection, and the folder where the training banks are written.",
+    "changes": "Which simulations the banks are built from and where the banks are; the search and the training read the banks.",
+    "typical": "In the project configurations in the repository the campaign folder and its pattern, an output folder for the re-detection, and one banks folder shared by projects (each project's banks in their own subfolders)."
+   },
+   "expert": {
+    "math": "No mathematics: paths. The simulated bank's shards are read as <banks root>/<tag>_sim/shard_*.npz.",
+    "range": "sim.sim_main (abspath: the simulation tree) with sim.campaign_glob (the campaign's folders); sim.out_root (abspath: the re-detection's output, REEXTRACTION_RECORD.json); paths.banks_root (abspath: the banks, <tag>_sim and <tag>_real). No single 'simulations folder' key exists in the schema.",
+    "code": "hpc/pipeline/config.py SCHEMA; hpc/pipeline/stages/inputs.py (sim_redetection, label_freeze); hpc/pipeline/stages/common.py: shard_globs; hpc/pipeline/stages/bank.py; hpc/pipeline/stages/__init__.py (artefacts of record)."
+   },
+   "author": {
+    "bundle": "Not in the bundle as a path. The bundle's evaluation keeps what it needs; the simulated bank is described in the card's data section (location, size, sha256).",
+    "match": "The bank's bin width and electrodes per subregion must be those of the extraction the bundle declares; the search refuses to start when the bank's number of parameters differs from the configuration's anchor."
+   }
+  },
+  "data_folder_recordings": {
+   "name": "Folder of the recordings",
+   "unit": "",
+   "guided": "Where the recordings are on the machine that runs the work. The tool lists the recordings it finds and reads one only when you open it.",
+   "standard": {
+    "interacts": "On a cluster these are the cluster's paths. In the configuration the recordings are named through a cohort file (which wells, which folders), and the extraction writes its output to its own folder; the real bank is written beside the simulated one.",
+    "changes": "Which recordings the real bank is built from, and so what the metric and replicate terms and the evaluation on recordings read.",
+    "typical": "In the project configurations in the repository a cohort file, its tag, an extraction output folder, and optionally a map of wells to donors and replicate groups."
+   },
+   "expert": {
+    "math": "No mathematics: paths. The real bank's shards are read as <banks root>/<tag>_real/shard_*.npz.",
+    "range": "real.cohort_config (abspath: the cohort's configuration, which lists the recordings), real.cohort_tag, real.extract_root (abspath: the real extraction's output, cohort_manifest.json), real.cohort_map (abspath or null). No single 'recordings folder' key exists in the schema.",
+    "code": "hpc/pipeline/config.py SCHEMA; hpc/pipeline/stages/inputs.py (real_extraction); hpc/pipeline/stages/common.py: shard_globs; hpc/pipeline/stages/__init__.py."
+   },
+   "author": {
+    "bundle": "Not in the bundle as a path; the card's data section describes the recordings (location, public or not).",
+    "match": "The recordings must be cut with the extraction the bundle declares; a recording of another rate, grid or pitch is refused when opened with the bundle."
+   }
+  },
+  "work_folder": {
+   "name": "Work folders",
+   "unit": "",
+   "guided": "Where the pipeline keeps its own state and writes its results: the sequencer's state and log, the search's results and the final models.",
+   "standard": {
+    "interacts": "Three folders: one for the sequencer's state, lock and log; one for the search's results (one subfolder per search); one for the final models (the best fits). All three must be on a file system the cluster's jobs can reach.",
+    "changes": "Where the state that makes a run resumable lives, and where the results appear.",
+    "typical": "Absolute paths, one set per project in the project configurations in the repository."
+   },
+   "expert": {
+    "math": "No mathematics: paths. Search c's results are under <tune root>/c; the best fit under <runs root>/<tag>_best.",
+    "range": "paths.work_root (the sequencer's state file, pipeline.lock, pipeline.log), paths.tune_root (<campaign>/pending, trials, gate, runs, jobs, pipeline_rounds.json, SEARCH_COMPLETE.json), paths.runs_root (<tag>_best: members, finalist_config.json, ensemble_nll.json). paths.sbi_dir is the code checkout the jobs run from; paths.sbix_dir the extractor's.",
+    "code": "hpc/pipeline/pipeline.py: read_lock, acquire_lock, LOG_FILE; hpc/pipeline/stages/search.py: _dirs; hpc/pipeline/stages/best_fit.py: _dirs; hpc/pipeline/stages/common.py: paths_of."
+   },
+   "author": {
+    "bundle": "Not in the bundle. The bundle is exported from the best fit's folder.",
+    "match": "A results folder that holds a search of another identity (another bank, split, space or search) is refused rather than mixed."
+   }
+  },
+  "python_environment": {
+   "name": "Python environments",
+   "unit": "",
+   "guided": "The names of the Python environments on the machine that runs the work: one for extracting data and building the banks, one for training and the search.",
+   "standard": {
+    "interacts": "Each job activates its environment before it starts; the sequencer runs in the extraction one, the search's proposals and the training in the training one.",
+    "changes": "Which installed packages every job uses; an environment that cannot start makes the job resubmit itself.",
+    "typical": "Two conda environment names in the project configurations in the repository."
+   },
+   "expert": {
+    "math": "No mathematics: names.",
+    "range": "envs.extract (the extraction launchers, the bank builder, the sequencer), envs.train (the tuner's propose / evaluate / finalists, the runner, the split hash, the ensemble NLL). Activation by jobs/activate_env.sh: conda first, else the environment's own folder; exit 96 when it cannot start.",
+    "code": "hpc/pipeline/envs.py: run_in_env, python_in_env; hpc/pipeline/jobs/activate_env.sh; hpc/pipeline/stages/inputs.py, bank.py, best_fit.py."
+   },
+   "author": {
+    "bundle": "Not in the bundle; the bundle records the software versions it was exported with.",
+    "match": "The training environment must hold the versions the bundle's software block names, or a bundle may load with different numerics."
+   }
+  },
+  "max_cores": {
+   "name": "Cores in total",
+   "unit": "cores",
+   "guided": "The most cores the project's jobs may hold at once on the cluster, counting queued, held and running jobs and the sequencer's own job.",
+   "standard": {
+    "interacts": "Must hold the sequencer's job plus the largest single job (a trial, a best-fit member, a simulation task or the bank check). With several searches, each search has its own cap inside this one. It and the jobs at once together decide how many trials run at the same time.",
+    "changes": "How many jobs run in parallel, and so the time of the search and the best fit.",
+    "typical": "300 and 444 in the project configurations in the repository."
+   },
+   "expert": {
+    "math": "At every moment Σ_{j} c_{j} ≤ C_{max}, over the jobs j queued, held or running, c_{j} their cores; required: C_{max} ≥ c_{driver} + max(c_{trial}, c_{best fit}, c_{sim}, c_{verify}); jobs of c cores at once ≤ floor((C_{max} − c_{driver}) / c).",
+    "range": "resources.max_cores (int >= 1). config.validate: refuses max_cores < driver.ncpus + the largest of search.trial.ncpus, best_fit.ncpus, sim.ncpus, bank.verify.ncpus. _recorded_cross_checks: each searches[].max_cores must hold its largest job and fit in max_cores - driver.ncpus. stages/common.cap_room: (budget // ncpus).",
+    "code": "hpc/pipeline/config.py: validate, _recorded_cross_checks, _SIZED_JOBS; hpc/pipeline/stages/common.py: stage_budget, cap_room; hpc/pipeline/pipeline.py: cores_line."
+   },
+   "author": {
+    "bundle": "Not part of a bundle: a setting of the run, written in the project configuration. The sequencer records the configuration's sha256 and refuses to continue a run under a changed file unless told to accept the change.",
+    "match": "It must be what the cluster's scheduler accepts for the chosen queue; the configuration's own checks cannot know the cluster's limits."
+   }
+  },
+  "driver_ncpus": {
+   "name": "Cores of the sequencer",
+   "unit": "cores",
+   "guided": "The cores of the sequencer's own job, which keeps the pipeline moving: it submits the jobs, watches them and records their results.",
+   "standard": {
+    "interacts": "Counted against the cores in total; the sequencer runs as a chain of jobs, each submitting its successor, with its own queue, memory, wall time and polling interval.",
+    "changes": "The share of the core cap left for the work itself.",
+    "typical": "4 in the project configurations in the repository."
+   },
+   "expert": {
+    "math": "c_{driver} is reserved inside C_{max}: the stages share C_{max} − c_{driver}.",
+    "range": "driver.ncpus (int >= 1), with driver.queue, driver.mem, driver.walltime, driver.poll_seconds. The sequencer is a chain of PBS jobs pl_<tag>, never a process on a login node.",
+    "code": "hpc/pipeline/pipeline.py (drive, the chain), _dry_run (the sequencer line); hpc/pipeline/config.py: validate."
+   },
+   "author": {
+    "bundle": "Not part of a bundle: a setting of the run, written in the project configuration. The sequencer records the configuration's sha256 and refuses to continue a run under a changed file unless told to accept the change.",
+    "match": "It must be what the cluster's scheduler accepts for the chosen queue; the configuration's own checks cannot know the cluster's limits."
+   }
+  },
+  "trial_ncpus": {
+   "name": "Cores per trial",
+   "unit": "cores",
+   "guided": "The cores each trial of the search gets: one trial trains one configuration once.",
+   "standard": {
+    "interacts": "With the cores in total and the jobs at once it sets how many trials run together; the trial's training uses this many threads. The budget gate measures the costliest configuration on these resources before the search starts.",
+    "changes": "The time per trial and how many trials fit under the core cap.",
+    "typical": "48 in the project configurations in the repository."
+   },
+   "expert": {
+    "math": "Trials at once ≤ min(J_{max}, floor((C_{max} − c_{driver}) / c_{trial})), J_{max} the jobs at once.",
+    "range": "search.trial.ncpus (int >= 1); passed to the runner as --threads; counted in config.validate's core rule.",
+    "code": "hpc/pipeline/stages/search.py: _trial_argv, dry_run, the budget gate; hpc/pipeline/stages/common.py: qsub_line, cap_room."
+   },
+   "author": {
+    "bundle": "Not part of a bundle: a setting of the run, written in the project configuration. The sequencer records the configuration's sha256 and refuses to continue a run under a changed file unless told to accept the change.",
+    "match": "It must be what the cluster's scheduler accepts for the chosen queue; the configuration's own checks cannot know the cluster's limits."
+   }
+  },
+  "trial_mem": {
+   "name": "Memory per trial",
+   "unit": "",
+   "guided": "The memory each trial's job asks for. The search checks before it starts that the costliest configuration fits in it.",
+   "standard": {
+    "interacts": "The budget gate trains the costliest configuration for a few steps at each searched batch size and stops the search if its peak memory exceeds this value.",
+    "changes": "Whether the search may start, and which nodes the jobs fit on.",
+    "typical": "160gb in the project configurations in the repository; written as a number with kb, mb, gb or tb."
+   },
+   "expert": {
+    "math": "Required by the gate: max_{B} maxrss_{B} ≤ mem_{trial}, maxrss_{B} the peak resident memory of the probe at batch size B.",
+    "range": "search.trial.mem (mem: ^[0-9]+(kb|mb|gb|tb)$); compared by the budget gate with the probes' maxrss.",
+    "code": "hpc/pipeline/stages/search.py (budget gate); hpc/joint/stage3/run_joint_arms.py: run_probe (peak memory); hpc/pipeline/config.py _check_value 'mem'."
+   },
+   "author": {
+    "bundle": "Not part of a bundle: a setting of the run, written in the project configuration. The sequencer records the configuration's sha256 and refuses to continue a run under a changed file unless told to accept the change.",
+    "match": "It must be what the cluster's scheduler accepts for the chosen queue; the configuration's own checks cannot know the cluster's limits."
+   }
+  },
+  "trial_walltime": {
+   "name": "Wall time per trial",
+   "unit": "hours:minutes:seconds",
+   "guided": "The longest a trial's job may run. The search checks before it starts that the costliest configuration's projected time, with a safety factor, fits in it; a trial cut off at its wall time is resumed from its checkpoint.",
+   "standard": {
+    "interacts": "Works with the budget gate (projection times safety factor), the training budget (passes and epochs) and the resubmissions: a trial killed at its wall time is resubmitted with resume, up to the resubmission limit.",
+    "changes": "Whether the search may start, how long jobs queue (long jobs often wait longer), and how many resubmissions a trial needs.",
+    "typical": "120:00:00 in the project configurations in the repository."
+   },
+   "expert": {
+    "math": "Required by the gate: max_{B} T_{B} × s ≤ wall_{trial}, T_{B} = N_{ep} (S_{B} t_{step} + n_{sel} t_{val row}), s the safety factor, S_{B} the steps per epoch at batch size B.",
+    "range": "search.trial.walltime (HH:MM:SS); budget gate with search.budget_gate.safety_factor; search.resubmit_killed, search.trial.max_resubmits.",
+    "code": "hpc/pipeline/stages/search.py (module docstring, budget gate); hpc/joint/stage3/run_joint_arms.py: run_probe (the projection)."
+   },
+   "author": {
+    "bundle": "Not part of a bundle: a setting of the run, written in the project configuration. The sequencer records the configuration's sha256 and refuses to continue a run under a changed file unless told to accept the change.",
+    "match": "It must be what the cluster's scheduler accepts for the chosen queue; the configuration's own checks cannot know the cluster's limits."
+   }
+  },
+  "queue": {
+   "name": "Queue",
+   "unit": "",
+   "guided": "The scheduler queue each kind of job is sent to: the trials, the best fit's members, the sequencer, the simulations' re-detection and the bank builder each have their own.",
+   "standard": {
+    "interacts": "Works with the cores, memory and wall time of each job, which must be allowed on that queue.",
+    "changes": "Where and how soon the jobs run.",
+    "typical": "Queue names of the cluster (cpu and intel in the project configurations in the repository)."
+   },
+   "expert": {
+    "math": "No mathematics: names.",
+    "range": "search.trial.queue, best_fit.queue, driver.queue, sim.queue, bank.queue (str each); passed to qsub by stages/common.qsub_line.",
+    "code": "hpc/pipeline/stages/common.py: qsub_line; hpc/pipeline/pbs.py: submit; hpc/pipeline/config.py SCHEMA."
+   },
+   "author": {
+    "bundle": "Not part of a bundle: a setting of the run, written in the project configuration. The sequencer records the configuration's sha256 and refuses to continue a run under a changed file unless told to accept the change.",
+    "match": "It must be what the cluster's scheduler accepts for the chosen queue; the configuration's own checks cannot know the cluster's limits."
+   }
+  },
+  "max_concurrent_trials": {
+   "name": "Trials at once",
+   "unit": "trials",
+   "guided": "The most trial jobs of the search that may run or wait in the queue at the same time.",
+   "standard": {
+    "interacts": "The core cap may allow fewer: the trials at once are the smaller of this and what the cap leaves. The first round's random trials run in waves of this size; a later round runs its trials together if they fit.",
+    "changes": "How long the search takes and how many cores it holds.",
+    "typical": "25 in the project configurations in the repository."
+   },
+   "expert": {
+    "math": "Trials at once = min(J_{max}, floor((C_{max} − c_{driver}) / c_{trial})), J_{max} this setting.",
+    "range": "search.max_concurrent_trials (int >= 1); stages/search.py submits at most this many trial jobs at once; dry run's cores line via common.cap_room.",
+    "code": "hpc/pipeline/stages/search.py (rounds phase, dry_run); hpc/pipeline/stages/common.py: cap_room."
+   },
+   "author": {
+    "bundle": "Not part of a bundle: a setting of the run, written in the project configuration. The sequencer records the configuration's sha256 and refuses to continue a run under a changed file unless told to accept the change.",
+    "match": "With more trials per round than this, a round runs in several waves."
+   }
+  },
+  "max_resubmits": {
+   "name": "Resubmissions",
+   "unit": "resubmissions",
+   "guided": "How many times a job that ended without its result is submitted again, resuming from its checkpoint, before it is given up.",
+   "standard": {
+    "interacts": "Applies to the search's trials and to the best fit's members, each with its own limit. A trial killed at its wall time and a job killed by a node fault both count against it; a trial that lands on a banned node or cannot start its environment is submitted again without counting.",
+    "changes": "How much a run withstands interruptions; a trial past its limit is recorded as killed, and a best-fit member past its limit fails the stage.",
+    "typical": "2 in the project configurations in the repository."
+   },
+   "expert": {
+    "math": "A trial is resubmitted with resume while r < R_{max}, r its resubmissions so far, R_{max} this setting; then it is recorded killed.",
+    "range": "search.trial.max_resubmits, best_fit.max_resubmits (int >= 0); with search.resubmit_killed, search.resubmit_node_faults, best_fit.resubmit_node_faults (bool). Avoid-list holds and environment faults are not counted.",
+    "code": "hpc/pipeline/stages/search.py (module docstring, rounds phase); hpc/pipeline/stages/best_fit.py (module docstring, members); hpc/joint/stage2/joint_train.py: train_joint (resume from the per-epoch checkpoint)."
+   },
+   "author": {
+    "bundle": "Not part of a bundle: a setting of the run, written in the project configuration. The sequencer records the configuration's sha256 and refuses to continue a run under a changed file unless told to accept the change.",
+    "match": "Every member is needed for the ensemble: a member that cannot finish stops the best fit."
+   }
+  },
+  "max_total_walltime_h": {
+   "name": "Search time limit",
+   "unit": "h",
+   "guided": "The longest the whole search may take, counted from its first submission and including queue waits. It is checked each time a round of trials is complete: once it is reached, no new round starts.",
+   "standard": {
+    "interacts": "Checked after each complete round, together with the number of rounds; the search ends at whichever comes first, or when it proposes nothing new. A search ended by the limit can be continued from its recorded trials under a higher limit.",
+    "changes": "How many rounds the search actually runs on a busy cluster.",
+    "typical": "400 h in the project configurations in the repository; empty means no time limit."
+   },
+   "expert": {
+    "math": "After round r completes: stop if r ≥ R or (cap set and elapsed ≥ cap), elapsed the hours since round 0's first submission.",
+    "range": "search.max_total_walltime_h (float > 0 or null); search.walltime_reading 'elapsed' (the only implemented reading); ended_by 'budget' in SEARCH_COMPLETE.json.",
+    "code": "hpc/pipeline/stages/search.py (rounds phase: cap = s['max_total_walltime_h']), _finish."
+   },
+   "author": {
+    "bundle": "Not part of a bundle: a setting of the run, written in the project configuration. The sequencer records the configuration's sha256 and refuses to continue a run under a changed file unless told to accept the change.",
+    "match": "The search's results record why it ended; a search ended by the time limit can be continued from its ledger under a higher limit."
+   }
+  },
+  "best_fit_ncpus": {
+   "name": "Cores per best-fit member",
+   "unit": "cores",
+   "guided": "The cores each member of the final ensemble is trained with. Each member is one job.",
+   "standard": {
+    "interacts": "With the cores in total it sets how many members train at once; the best fit has its own memory, wall time, queue and resubmission limit, and a longer training budget than a trial.",
+    "changes": "How long the best fit takes and how many members run together.",
+    "typical": "48 in the project configurations in the repository."
+   },
+   "expert": {
+    "math": "Members at once = min(M, floor((C_{max} − c_{driver}) / c_{best fit})), M the members.",
+    "range": "best_fit.ncpus (int >= 1), with best_fit.mem, best_fit.walltime, best_fit.queue, best_fit.max_resubmits; passed as --threads; counted in config.validate's core rule.",
+    "code": "hpc/pipeline/stages/best_fit.py: dry_run, the members' jobs; hpc/pipeline/stages/common.py: qsub_line, cap_room."
+   },
+   "author": {
+    "bundle": "Not part of a bundle: a setting of the run, written in the project configuration. The sequencer records the configuration's sha256 and refuses to continue a run under a changed file unless told to accept the change.",
+    "match": "It must be what the cluster's scheduler accepts for the chosen queue; the configuration's own checks cannot know the cluster's limits."
+   }
+  },
+  "run_stage_smoke": {
+   "name": "Stage 1: smoke tests",
+   "unit": "",
+   "guided": "The first stage after installing the package: short self-tests that check the installation works on this machine before any real work is started.",
+   "standard": {
+    "interacts": "Must pass before the dry runs open. They need no data of yours; tests that cannot run on a machine report that rather than pass.",
+    "changes": "Nothing in the results: they only tell whether the next stage may start.",
+    "typical": "Run once after installing, and again after an update."
+   },
+   "expert": {
+    "math": "No mathematics: checks with known answers.",
+    "range": "Exists today: the package's tests sbitool/tests/test_smoke_tool_*.py (10 files, each run as python3 <file>), the pipeline's hpc/pipeline/tests/test_smoke_*.py (with a fake PBS), and 76 hpc/**/smoke_test_*.py. No single command runs them all; the tool's one call is proposed.",
+    "code": "sbitool/tests/; hpc/pipeline/tests/ (test_smoke_pipeline.py, fake_pbs/); hpc/**/smoke_test_*.py."
+   },
+   "author": {
+    "bundle": "Not part of a bundle; the bundle check (bundle-check) is a separate command for a bundle file.",
+    "match": "The tests must run in the environments the configuration names, on the machine that will run the work."
+   }
+  },
+  "run_stage_dry": {
+   "name": "Stage 2: dry runs",
+   "unit": "",
+   "guided": "The second stage: the pipeline reads the configuration and prints what it would do, every job it would submit and every reason it would refuse, without submitting or training anything.",
+   "standard": {
+    "interacts": "Opens after the smoke tests pass and must pass before the whole chain. It shows the stage table, the cores each search may hold and the sequencer's jobs. It does not train: the short training probes of the search's budget gate happen at the start of the real run.",
+    "changes": "Nothing in the results: it lets you correct the configuration before any job runs.",
+    "typical": "Run after every change of the configuration; it ends with exit 0 when nothing would be refused."
+   },
+   "expert": {
+    "math": "No mathematics: a listing.",
+    "range": "Exists today: pipeline.py run --config <file> --dry-run (or run_pipeline.sh --project <tag> --dry-run): each stage's dry_run lines (qsub and argv lines), the cores lines, the refusals; exit 0, 2 (refusal) or 3 (a failed stage). Lower down: npe_tune_joint.py evaluate --dry-run prints the runner's argv; run_joint_arms.py --dry-run prints the arm, the banks' sizes and the configuration and trains nothing. No dry run trains a step; the budget gate (run_joint_arms --probe-steps) is part of the search stage.",
+    "code": "hpc/pipeline/pipeline.py: _dry_run, run; hpc/pipeline/stages/*.py: dry_run; hpc/joint/stage4/npe_tune_joint.py (evaluate --dry-run); hpc/joint/stage3/run_joint_arms.py (--dry-run)."
+   },
+   "author": {
+    "bundle": "Not part of a bundle.",
+    "match": "The dry run must be made with the same configuration file the run will use."
+   }
+  },
+  "run_stage_full": {
+   "name": "Stage 3: the whole chain",
+   "unit": "",
+   "guided": "The third stage: the pipeline runs everything in order, from the data to the final models, submitting the jobs and resuming where it stopped if interrupted.",
+   "standard": {
+    "interacts": "Opens after the dry run passes. It skips every stage whose result already exists, starts the stages whose inputs are ready, and stops at the first refusal with its report. It can be stopped, its status read, and a failed stage retried.",
+    "changes": "The results themselves: the banks, the search, the best fit and its evaluation.",
+    "typical": "Runs for days on a cluster; the search's time limit and the core cap bound it."
+   },
+   "expert": {
+    "math": "No mathematics: a stage graph run to its end; a stage runs when its dependencies are done and its own result is absent.",
+    "range": "Exists today: pipeline.py submit --config <file> (run_pipeline.sh --project <tag>) submits the first sequencer job; status, stop, stop-search, --retry <stage>. Exit codes 0 done, 2 configuration refusal, 3 a stage failed, 4 locked. The single call python -m sbitool run <project>.json is proposed, not built.",
+    "code": "hpc/pipeline/pipeline.py: submit, drive, run, status, stop; hpc/pipeline/run_pipeline.sh; hpc/pipeline/stages/."
+   },
+   "author": {
+    "bundle": "The bundle is made afterwards from the best fit's folder by the export command.",
+    "match": "Run with the configuration the dry run checked; a changed file is refused unless the change is accepted."
+   }
+  },
+  "n_post_draws": {
+   "name": "Posterior draws per window",
+   "unit": "draws",
+   "guided": "How many samples of the posterior are drawn for each window when the model is applied to a recording. More draws give smoother summaries but take longer.",
+   "standard": {
+    "interacts": "Must be a multiple of the number of ensemble members: each member draws an equal share. A different number gives other draws of the same posteriors, so the summaries change by sampling noise only. The windows are processed in groups of a fixed size, set in the bundle, to bound memory.",
+    "changes": "The posterior summaries per window (mean, spread, quantiles), the mixture over the recording, and the time of the inference.",
+    "typical": "The bundle's own value by default, the one its evaluation used; any positive multiple of the members."
+   },
+   "expert": {
+    "math": "For window x_{i}: n_{post} draws, n_{post} / M from each member q_{ω_{k}}(θ | h_{ψ_{k}}(x_{i})), k = 0, …, M − 1. Member k = 0, …, M − 1 (member order): torch's global generator is reseeded with σ + k (torch.manual_seed) immediately before its draws; the windows then pass in batches of b rows, and each batch draws n_{post} / M samples θ ~ q_{ω_{k}}(θ | h_{ψ_{k}}(x)) from that one generator stream, batch after batch. The mixture's density at a draw is log q̄ = logsumexp_{k} log q_{ω_{k}}(θ | h_{ψ_{k}}(x_{i})) − log M.",
+    "range": "sbitool/infer.run(n_post=None → manifest sample.n_post; refused unless a positive multiple of M; seed → sample.seed; batch → sample.batch_rows). ev_sample.sample_set: per = n_post // M; draws_of(m, x, per, seed + k, batch) for k, m in enumerate(models); draws_of calls torch.manual_seed(int(seed)) (the global generator, not a member-owned torch.Generator). The bundle's sample block comes from the evaluation configuration at export. session.infer passes n_post and seed, not batch.",
+    "code": "sbitool/infer.py: run, _int_or; hpc/pipeline/evaluation/ev_sample.py: sample_set, draws_of; sbitool/session.py: infer; sbitool/export.py (manifest sample)."
+   },
+   "author": {
+    "bundle": "The bundle holds the default (sample.n_post, seed, batch_rows) in its manifest; a user may choose another number at inference, and the result records the number used.",
+    "match": "To reproduce a published result, use the bundle's number, seed and batch size: the same three give the same draws."
+   }
+  },
+  "recording_span": {
+   "name": "Recording span",
+   "unit": "s",
+   "guided": "The part of the recording, from a start time to an end time, whose windows the model is applied to. Only windows that lie wholly inside it are used.",
+   "standard": {
+    "interacts": "The recording is always cut into windows from its start; the span only chooses among those windows, so the windows never shift. The subregions are formed from the whole recording's firing rates, not from the span. The statistics per electrode are computed on the span.",
+    "changes": "Which windows are analysed, and so the posterior mixture over the recording and the share of windows flagged by the gate.",
+    "typical": "The whole recording by default; a span shorter than one window holds no window and is refused."
+   },
+   "expert": {
+    "math": "With windows starting at t_{j} = j W / f_{s,IFR} and lasting W / f_{s,IFR}: window j is used iff t_{0} ≤ t_{j} and t_{j} + W / f_{s,IFR} ≤ t_{1}, with 0 ≤ t_{0} < t_{1} ≤ T_{rec}.",
+    "range": "Session._span (defaults 0 and duration_s; refused outside [0, duration_s] or with t1 <= t0), Session._selected (t0 <= t_start_s and t_start_s + window_s <= t1), Session.infer (SessionError when no window); statistics on spikes with t0 <= t < t1.",
+    "code": "sbitool/session.py: _span, _selected, infer, statistics, spikes; sbitool/windows.py: cut."
+   },
+   "author": {
+    "bundle": "Not in the bundle: a choice of each inference, recorded in its result (span).",
+    "match": "Nothing to match: the windows are the bundle's whatever the span; only which of them are used changes."
+   }
+  },
+  "excluded_electrodes": {
+   "name": "Excluded electrodes",
+   "unit": "electrodes",
+   "guided": "Electrodes you choose to leave out, for example noisy ones. Each is treated exactly like an electrode below the activity threshold: it joins no subregion.",
+   "standard": {
+    "interacts": "The subregions are formed again from the remaining electrodes by the same rule, so excluding one electrode can change which electrodes form every subregion after it. Too many exclusions can leave too few active electrodes, and the recording is then refused.",
+    "changes": "The subregions, the traces and the windows, and so every posterior computed on the recording.",
+    "typical": "None by default."
+   },
+   "expert": {
+    "math": "With X the excluded set: the valid electrodes are V = {e ∉ X : MFR_{e} ≥ θ_{MFR}}; the partition of the subregions is then the extractor's on V.",
+    "range": "windows.subregions(recording, extraction, exclude=ids): the excluded electrodes' rates are removed before partition_subregions; an id the recording does not hold is refused. Session.set_excluded clears the cached subregions, traces and windows.",
+    "code": "sbitool/windows.py: subregions, _excluded_ids; sbitool/session.py: set_excluded, excluded, _subs."
+   },
+   "author": {
+    "bundle": "Not in the bundle: a choice of each inference on a recording, recorded in its result (excluded).",
+    "match": "The same exclusions must be used to reproduce a result; the bundle's simulations know of no exclusion."
+   }
+  },
+  "selected_recording": {
+   "name": "Selected recording",
+   "unit": "",
+   "guided": "The one recording, among those in the recordings folder, that the preprocessing is shown on. When preparing a model you set the preprocessing on it and see what each setting does; with a loaded model the settings are read-only.",
+   "standard": {
+    "interacts": "The preprocessing settings, the excluded electrodes and the span apply to the selected recording; selecting another opens that one with the same bundle.",
+    "changes": "Which recording is displayed, cut into windows and analysed; nothing in the model.",
+    "typical": "One recording at a time."
+   },
+   "expert": {
+    "math": "No mathematics: a choice of file.",
+    "range": "A Session opens one bundle and one recording (Session(bundle_path, recording_path, adapter, options)); the recording is read by the adapter and checked against the bundle's extraction (grid, rate, pitch). Listing a folder's recordings is not built in sbitool (no folder scan in the package).",
+    "code": "sbitool/session.py: Session.__init__; sbitool/windows.py: _read_recording, grid_of; sbitool/recordings/."
+   },
+   "author": {
+    "bundle": "Not in the bundle. The result of an inference records the recording's name and source.",
+    "match": "The selected recording must fit the bundle's extraction (rate, grid or positions, pitch), or it is refused naming both values."
+   }
+  },
+  "sample_seed": {
+   "name": "Seed of the draws",
+   "unit": "",
+   "guided": "The number that fixes the random draws of the posterior at inference. The same seed, number of draws and batch size give exactly the same draws; another seed gives other draws of the same posteriors.",
+   "standard": {
+    "interacts": "Each ensemble member uses its own seed, counted up from this one in member order. It works with the number of draws and the batch size, which together with it fix the draws.",
+    "changes": "Only the sampling noise of the posterior summaries; the posteriors themselves do not change.",
+    "typical": "The bundle's own seed by default, the one its evaluation used; any integer of 0 or more."
+   },
+   "expert": {
+    "math": "Member k = 0, …, M − 1 (member order): torch's global generator is reseeded with σ + k (torch.manual_seed) immediately before its draws; the windows then pass in batches of b rows, and each batch draws n_{post} / M samples θ ~ q_{ω_{k}}(θ | h_{ψ_{k}}(x)) from that one generator stream, batch after batch. σ is this seed.",
+    "range": "sbitool/infer.run: seed = _int_or(seed, manifest sample.seed, 'seed', 0) (infer.py line 159), passed to ev_sample.sample_set (line 169); ev_sample.sample_set line 134: draws_of(m, x, per, seed + k, batch); ev_sample.draws_of line 89: torch.manual_seed(int(seed)). model.py's torch.Generator(EXAMPLE_SEED) only draws the example tensors of the rebuild, not the posterior draws.",
+    "code": "sbitool/infer.py: run, main (--seed); hpc/pipeline/evaluation/ev_sample.py: sample_set, draws_of; sbitool/session.py: infer; sbitool/schema.py: SAMPLE_KEYS."
+   },
+   "author": {
+    "bundle": "The bundle's manifest holds the default (sample.seed), the one its evaluation used; an inference may use another and records the seed it used.",
+    "match": "To reproduce a published result or the bundle's own evaluation, use its seed together with its number of draws and batch size."
+   }
+  },
+  "sample_batch_rows": {
+   "name": "Windows per batch",
+   "unit": "windows",
+   "guided": "How many windows pass through a network at once when the posterior is sampled. It bounds memory, and it also changes which random numbers each window receives, so the draws depend on it.",
+   "standard": {
+    "interacts": "Works with the seed and the number of draws: the three together fix the draws. Changing it gives other draws of the same posteriors, as another seed would.",
+    "changes": "The memory and speed of an inference, and, through the random stream, the exact draws (sampling noise only).",
+    "typical": "The bundle's own value by default, the one its evaluation used. The viewer's session does not offer it: it always uses the bundle's value."
+   },
+   "expert": {
+    "math": "With n windows split into ⌈n / b⌉ consecutive batches of b rows, member k draws batch after batch from one generator stream seeded σ + k; a different b assigns different random numbers to the windows, hence different draws when n > b.",
+    "range": "Manifest sample.batch_rows (int >= 1), from the evaluation configuration at export; infer.run(batch=None → sample.batch_rows); ev_sample._batches(n, size); SPEC sec. 2.7: a member's draws depend on the batch, measured. Session.infer has no batch argument.",
+    "code": "sbitool/infer.py: run; hpc/pipeline/evaluation/ev_sample.py: _batches, draws_of; sbitool/export.py (manifest sample); specs/SPEC.md sec. 2.7 'sample' and block 45's contract."
+   },
+   "author": {
+    "bundle": "Fixed as the default in the manifest; an inference through infer may pass another value, and the result records the value used.",
+    "match": "The same value is needed to reproduce the bundle's evaluation or a published result draw for draw."
+   }
+  },
+  "display_coordinates": {
+   "name": "Coordinates of the parameters",
+   "unit": "",
+   "guided": "Whether a parameter is shown in the model's own scale, from 0 to 1 across its range, or in its physical value and unit, mapped from the range the bundle declares.",
+   "standard": {
+    "interacts": "Uses the bounds and units the bundle declares for each parameter; a bundle without bounds can only show the 0-to-1 scale. On a parameter declared on a logarithmic axis the mapped value is the logarithm of the parameter, not the parameter itself.",
+    "changes": "Only the numbers shown; the draws and the summaries are computed in the 0-to-1 scale in every case.",
+    "typical": "Built: the session reports the quantiles in the declared coordinate when the bundle has bounds, else in the 0-to-1 scale. Proposed, not yet confirmed: the guided and standard layers show the physical value with its unit, the expert layer either."
+   },
+   "expert": {
+    "math": "The networks work in u ∈ (0, 1)^{p}; with declared bounds [lo_{j}, hi_{j}] the shown value is θ_{j} = lo_{j} + u_{j} (hi_{j} − lo_{j}) in the declared coordinate (the natural logarithm of the parameter on a log axis). Quantiles map by this; means and standard deviations are not mapped.",
+    "range": "Manifest parameters: names, units ('1' for a dimensionless one), bounds (p pairs or null). Session._summary: phys(j, u) = lo + u (hi - lo) applied to the pooled q05, q50, q95 and the per-window q50; 'coordinate' = 'physical' with bounds, 'unit_box' without. infer's arrays (draws, mhat, sigma, ...) stay in the unit box. SPEC sec. 2.8 'Display of a parameter' is a proposal; sec. 2.4 / 2.7 the map and the log-axis rule.",
+    "code": "sbitool/session.py: _summary (phys, coordinate); sbitool/infer.py: ARRAYS ('block 35's coordinate, bounds not applied'); sbitool/schema.py: PARAMETER_KEYS; specs/SPEC.md secs. 2.7, 2.8."
+   },
+   "author": {
+    "bundle": "The bundle declares the names, units and bounds of the parameters; they cannot change afterwards, and a bundle without bounds shows only the 0-to-1 scale.",
+    "match": "The declared bounds must be the simulated bank's ranges, in the same coordinate (log or linear per axis), or the physical values shown are wrong."
+   }
+  },
+  "model_file": {
+   "name": "Model file (bundle)",
+   "unit": "",
+   "guided": "The one file that holds a trained model and everything needed to use it: its networks, its description, its card, the reference data of its gate and, when included, its training curves. Opening it checks that nothing in it was changed.",
+   "standard": {
+    "interacts": "It fixes the extraction, the window length, the parameters, the members and the inference defaults; every setting of a loaded model is read from it and shown read-only.",
+    "changes": "Which model every inference uses, and whether a recording fits it (its extraction must accept the recording).",
+    "typical": "One zip file per model, made by the export from a finished best fit; its identity is its sha256."
+   },
+   "expert": {
+    "math": "No mathematics: a zip of named members; for each member n, sha256(bytes_{n}) must equal the digest the manifest records.",
+    "range": "Zip members exactly: manifest.json, CARD.md, members/member_<k>.safetensors (k = 0..M-1), evaluation/sim.json, evaluation/gate.safetensors, and training/member_<k>.json (+ training/search.json) when the manifest's training announces them. bundle.check: not a zip, duplicate or unexpected or missing members, .pt/.pkl/.npy/.npz members, schema.validate_manifest, every sha256, manifest vs CARD.md, sim.json and the gate's sets. model.load (bundle-check --rebuild): strict load, state_sha256 and backbone_repr compared. Never torch.load, pickle or numpy.load.",
+    "code": "sbitool/bundle.py: check, Bundle (__init__, _read, state, gate_sets, training), read, main; sbitool/schema.py: MANIFEST_KEYS, FIXED_MEMBERS, validate_manifest; sbitool/model.py: load."
+   },
+   "author": {
+    "bundle": "It is the bundle itself: written once by the export and never edited; a manifest edited into another valid one that agrees with every member would pass, so its sha256 is its identity.",
+    "match": "Its extraction must fit each recording given to it (rate, grid, pitch); its software versions should match the environment that loads it."
+   }
+  },
+  "search_max_cores": {
+   "name": "Cores of one search",
+   "unit": "cores",
+   "guided": "With several searches in one project, the most cores the jobs of one search may hold at once, inside the project's total. Empty means only the project's total applies.",
+   "standard": {
+    "interacts": "Must hold the search's largest job (a trial or a best-fit member) and must not exceed the project's total less the sequencer's cores. The search's trials and its best fit both count against it.",
+    "changes": "How many trials and members of that search run at once, and so how the cores are shared between searches.",
+    "typical": "148 for each of three searches in one of the project configurations in the repository."
+   },
+   "expert": {
+    "math": "With c_{q} this cap of search q: required c_{q} ≥ max(c_{trial}, c_{best fit}) and c_{q} ≤ C_{max} − c_{driver}; jobs of c cores of search q at once ≤ min(floor((C_{max} − c_{driver}) / c), floor(c_{q} / c)).",
+    "range": "searches[].max_cores (int >= 1 or null; _check_recorded_search_item). _recorded_cross_checks: refuses max_cores < max(search.trial.ncpus, best_fit.ncpus) and max_cores > resources.max_cores - driver.ncpus. common.cap_room takes the smaller room of the two caps.",
+    "code": "hpc/pipeline/config.py: _check_recorded_search_item, _recorded_cross_checks; hpc/pipeline/stages/common.py: cap_room; hpc/pipeline/pipeline.py: search_lines."
+   },
+   "author": {
+    "bundle": "Not part of a bundle: a setting of the run.",
+    "match": "The sum of the searches' caps may exceed the project's total; the total still bounds them together."
+   }
+  },
+  "raw_bandpass_hz": {
+   "name": "Band-pass filter",
+   "unit": "Hz",
+   "guided": "Proposed: a filter that keeps only the frequency band of spikes in the raw voltage before spikes are detected. Today the tool detects spikes on the raw recording as it is given, with no filter.",
+   "standard": {
+    "interacts": "Would act before the detection: the noise level and the threshold would then be measured on the filtered signal. It would have to be the same as the filter the training data's spikes were detected with.",
+    "changes": "Proposed only. If adopted: the noise level, the detected spikes and everything built on them.",
+    "typical": "Proposed only. SpikeInterface's band-pass default is 300 to 6000 Hz."
+   },
+   "expert": {
+    "math": "Textbook (from memory): a Butterworth band-pass of order N with corner frequencies f_{lo} and f_{hi}, applied forward then backward (y = filtfilt(b, a, v)), so that the phase cancels and the magnitude response is |H(f)|^{2}. SpikeInterface's bandpass_filter (read): ftype 'butter', filter_order 5, filter_mode 'sos', direction 'forward-backward' (zero phase; it doubles the effective order), freq_min 300, freq_max 6000, margin_ms 'auto'.",
+    "range": "None in the code today: recordings/si.from_recording calls detect_peaks on the recording as read (no filter). Would use spikeinterface.preprocessing.bandpass_filter (spikeinterface 0.106: preprocessing/filter.py BandpassFilterRecording, freq_min / freq_max, defaults 300.0 / 6000.0).",
+    "code": "Proposed; not in the code. Today: sbitool/recordings/si.py: from_recording. Candidate: spikeinterface.preprocessing.bandpass_filter (preprocessing/filter.py)."
+   },
+   "author": {
+    "bundle": "Proposed, not built: no bundle or configuration holds it today. If adopted it would be written under the configuration's separate key for proposed settings and fixed when the model is prepared, like the extraction.",
+    "match": "Proposed: it would have to match the filtering used for the training data's spikes; the simulated data are spike trains, so it has no counterpart there."
+   }
+  },
+  "raw_reference": {
+   "name": "Re-referencing",
+   "unit": "",
+   "guided": "Proposed: subtracting, at each moment, a common signal shared by all electrodes (their median or mean) from each electrode, to remove noise that every electrode picks up. Today no re-referencing is done.",
+   "standard": {
+    "interacts": "Would act before the detection and, if adopted, together with the band-pass filter. The noise level and the threshold would then be measured on the re-referenced signal.",
+    "changes": "Proposed only. If adopted: the noise level and the detected spikes.",
+    "typical": "Proposed only. SpikeInterface's default is the global median of all channels."
+   },
+   "expert": {
+    "math": "Textbook (from memory): common median reference v'_{e}(s) = v_{e}(s) − median_{c} v_{c}(s); common average reference v'_{e}(s) = v_{e}(s) − (1/C) Σ_{c} v_{c}(s), over the C channels. SpikeInterface's common_reference (read): reference 'global' | 'single' | 'local', operator 'median' (default) | 'average'.",
+    "range": "None in the code today (from_recording detects on the recording as read). Would use spikeinterface.preprocessing.common_reference (spikeinterface 0.106: preprocessing/common_reference.py CommonReferenceRecording, reference='global', operator='median' by default).",
+    "code": "Proposed; not in the code. Today: sbitool/recordings/si.py: from_recording. Candidate: spikeinterface.preprocessing.common_reference."
+   },
+   "author": {
+    "bundle": "Proposed, not built: no bundle or configuration holds it today. If adopted it would be written under the configuration's separate key for proposed settings and fixed when the model is prepared, like the extraction.",
+    "match": "Proposed: it would have to match the referencing used for the training data's spikes."
+   }
+  },
+  "mfr_max_hz": {
+   "name": "Upper activity threshold",
+   "unit": "Hz",
+   "guided": "Proposed: the highest average firing rate an electrode may have to be used; electrodes firing faster would be left out, beside the quiet ones and those excluded by hand. The code has only the lower threshold today.",
+   "standard": {
+    "interacts": "Would act with the lower threshold and the excluded electrodes in choosing which electrodes the subregions draw from. The simulated data's extraction would need the same rule, or the recordings and the simulations would be cut differently.",
+    "changes": "Proposed only. If adopted: which electrodes enter the subregions, and so the traces and the windows.",
+    "typical": "Proposed only; no default."
+   },
+   "expert": {
+    "math": "Proposed: valid electrodes V = {e ∉ X : θ_{MFR} ≤ MFR_{e} ≤ θ_{max}}, MFR_{e} = N_{e} / T_{rec}, X the excluded set; today V = {e ∉ X : MFR_{e} ≥ θ_{MFR}}.",
+    "range": "None in the code today: EXTRACTION_KEYS has mfr_threshold_hz only; the extractor's partition_subregions has a single mfr_threshold (lower bound). An electrode above an upper threshold could be passed as an excluded electrode (windows.subregions exclude=), which the code treats as below the threshold.",
+    "code": "Proposed; not in the code. Today: sbitool/schema.py EXTRACTION_KEYS; Sbi-extractor extractor/channel_subset_extraction.py: partition_subregions; sbitool/windows.py: subregions (exclude)."
+   },
+   "author": {
+    "bundle": "Proposed, not built: no bundle or configuration holds it today. If adopted it would be written under the configuration's separate key for proposed settings and fixed when the model is prepared, like the extraction. The simulated bank's extraction would have to apply the same upper threshold.",
+    "match": "Proposed: the simulated data's extraction would need the same rule; the bank's sidecar records no such threshold today."
+   }
+  },
+  "preview_span": {
+   "name": "Preview span",
+   "unit": "s",
+   "guided": "A short part of the recording, a few seconds to a minute, on which the effect of a setting is shown at once. What it shows is a preview: applying the settings to the whole recording is a separate action.",
+   "standard": {
+    "interacts": "Several quantities of the extraction are defined on the whole recording, not on the preview: the firing rates that choose the electrodes, and so the subregions. A preview computed on a short span alone could choose other electrodes than the whole recording would.",
+    "changes": "Only what is displayed while settings are adjusted; nothing is saved or used for inference from it.",
+    "typical": "A few seconds to a minute of the selected recording."
+   },
+   "expert": {
+    "math": "The extraction's rates are MFR_{e} = N_{e} / T_{rec} over the whole duration T_{rec}; a preview on [t_{0}, t_{1}) shows the traces x_{S}[k] for k Δt ∈ [t_{0}, t_{1}), with the subregions S formed from the whole-recording rates.",
+    "range": "Not built as such. Today the session forms the subregions from the whole recording (windows.subregions: mean_firing_rates(inv, inv.T_rec)) and computes the traces of the whole recording (windows.traces), then selects windows in a span (Session._selected); there is no computation restricted to a short span.",
+    "code": "sbitool/windows.py: subregions (T_rec), traces; sbitool/session.py: _span, _selected, statistics."
+   },
+   "author": {
+    "bundle": "Not part of a bundle: a display setting.",
+    "match": "A preview must use the subregions of the whole recording, or what it shows is not what the model will be given."
+   }
+  },
+  "cache_folder": {
+   "name": "Saved results folder",
+   "unit": "",
+   "guided": "Proposed: where the tool saves what it computes from a recording (spike trains from raw data, statistics, traces, metrics) and reads it back later instead of computing it again. Nothing is saved today.",
+   "standard": {
+    "interacts": "Each saved result would carry the settings that produced it and the source file's size and date; it would be read back only when they still match, and recomputed otherwise. Each view would say whether its data were computed now or read from the saved results.",
+    "changes": "Proposed only. If adopted: the time to reopen a recording, never the results themselves.",
+    "typical": "Proposed: a folder inside the recordings' folder, or another folder the user names, with one sub-folder per recording."
+   },
+   "expert": {
+    "math": "No mathematics: a result r is reused iff its manifest (parameters, source size, modification time, package version) equals the current one.",
+    "range": "None in the code: sbitool saves nothing between sessions; Session keeps an in-memory cache (subregions, traces, cut) that is cleared when the exclusions change. The infer and windows commands write the files the user names (posterior.npz / .json, windows.npz).",
+    "code": "Proposed; not in the code. Today: sbitool/session.py (self._cache), sbitool/infer.py: write, sbitool/windows.py: main."
+   },
+   "author": {
+    "bundle": "Not part of a bundle. Proposed only.",
+    "match": "Proposed: a saved result would be read back only when the settings, the source file and the package version match the current ones."
+   }
+  },
+  "source_kind": {
+   "name": "Kind of source",
+   "unit": "",
+   "guided": "Whether a recording arrives as raw voltage, in which case the tool finds the spikes itself with the model's detection settings, or as spike trains already detected elsewhere, which are used as they are.",
+   "standard": {
+    "interacts": "Raw voltage uses the detection settings (method, peak sign, threshold, isolation window) the model declares; spike trains use none of them. A model without an extraction accepts neither and takes windows only.",
+    "changes": "Whether the model's detection is applied, and so which spikes build the traces.",
+    "typical": "Two kinds: raw voltage read by a SpikeInterface reader, or spike trains (a SpikeInterface sorting, or the extractor's per-electrode spike files)."
+   },
+   "expert": {
+    "math": "Raw: the spikes of electrode e are the detected peaks {s : v_{e}(s) < −κ σ̂_{e}, v_{e}(s) the lowest within ±n_{δ}}; spike trains: the given sample indices s_{e,j}, used as they are; in both, t_{e,j} = s_{e,j} / f_{s,raw}.",
+    "range": "recordings/si.read: reader required (never guessed); a reader in both lists counts as raw when a detection is given; a detection given for a sorting is refused; n_samples, positions_um, grid refused for a raw recording. from_sorting: one unit per electrode (two units on one electrode refused), integer spike trains, one segment, n_samples required. from_recording: detection with exactly DETECTION_KEYS, method by_channel, one segment, integer channel ids. windows._read_recording tries spike trains first, then raw with the bundle's detection. ptrain adapter: the extractor's files.",
+    "code": "sbitool/recordings/si.py: read, from_recording, from_sorting; sbitool/recordings/ptrain.py: read; sbitool/windows.py: _read_recording, from_file."
+   },
+   "author": {
+    "bundle": "The bundle holds the detection for raw voltage (its extraction); it cannot be overridden by the user. Spike trains carry no detection, and the result records which kind arrived.",
+    "match": "Spike trains detected elsewhere should have been detected like the training data; the tool cannot check that, and it says when the bundle's detection was not applied."
+   }
+  },
+  "stat_spike_count": {
+   "name": "Spike count",
+   "unit": "spikes",
+   "guided": "How many spikes an electrode has in the chosen span of the recording.",
+   "standard": {
+    "interacts": "The basis of the firing rate and of the variability of the intervals; it depends on the detection settings for raw voltage.",
+    "changes": "Only what is shown for each electrode; the extraction uses its own count over the whole recording.",
+    "typical": "From zero for a silent electrode to many thousands."
+   },
+   "expert": {
+    "math": "n_{e} = |{j : t_{0} ≤ t_{e,j} < t_{1}}|, t_{e,j} = s_{e,j} / f_{s,raw} the spike times of electrode e.",
+    "range": "Built: Session.statistics(t0, t1)['n'] (spikes with t0 <= t < t1; span defaults to the whole recording).",
+    "code": "sbitool/session.py: statistics, _in_span, _span."
+   },
+   "author": {
+    "bundle": "Not part of a bundle: computed on a recording for display.",
+    "match": "Compare it between electrodes and recordings only over spans of the same length."
+   }
+  },
+  "stat_firing_rate": {
+   "name": "Firing rate",
+   "unit": "Hz",
+   "guided": "How many spikes an electrode fires per second in the chosen span.",
+   "standard": {
+    "interacts": "Over the whole recording it is the rate the extraction compares with the activity threshold; over a shorter span it can differ from that rate.",
+    "changes": "Only what is shown; the electrodes used by the model are chosen by the whole-recording rate.",
+    "typical": "Below 0.1 Hz an electrode is left out by the extractor's default threshold (on the whole recording)."
+   },
+   "expert": {
+    "math": "r_{e} = n_{e} / (t_{1} − t_{0}) [Hz]; on the whole recording (t_{0} = 0, t_{1} = T_{rec}) it equals the extraction's MFR_{e} = N_{e} / T_{rec}.",
+    "range": "Built: Session.statistics(t0, t1)['rate_hz'] = n / (t1 - t0). The extraction's rate: extractor mean_firing_rates(inv, inv.T_rec).",
+    "code": "sbitool/session.py: statistics; Sbi-extractor extractor/channel_subset_extraction.py: mean_firing_rates; sbitool/windows.py: subregions."
+   },
+   "author": {
+    "bundle": "Not part of a bundle: computed on a recording for display.",
+    "match": "Compare it between electrodes and recordings only over spans of the same length. The model's choice of electrodes uses the whole-recording rate."
+   }
+  },
+  "stat_cv_isi": {
+   "name": "Variability of the intervals (CV)",
+   "unit": "",
+   "guided": "How irregular an electrode's spikes are: the spread of the intervals between successive spikes divided by their mean. Defined only with at least four spikes in the span.",
+   "standard": {
+    "interacts": "Computed on the spikes of the span; it needs the spike count to be at least four.",
+    "changes": "Only what is shown.",
+    "typical": "Near 0: very regular, clock-like firing; near 1: as irregular as a Poisson process; above 1: more irregular than that, for example bursts separated by pauses (textbook, from memory)."
+   },
+   "expert": {
+    "math": "With intervals τ_{j} = t_{e,j+1} − t_{e,j}, j = 1, …, n_{e} − 1: CV_{e} = sd(τ) / mean(τ), sd with ddof 0; defined for n_{e} ≥ 4, undefined otherwise.",
+    "range": "Built: Session.statistics(t0, t1)['isi_cv'] = scipy.stats.variation(np.diff(t)) for n >= CV_MIN_SPIKES = 4, None otherwise.",
+    "code": "sbitool/session.py: statistics, CV_MIN_SPIKES."
+   },
+   "author": {
+    "bundle": "Not part of a bundle: computed on a recording for display.",
+    "match": "Compare it only between electrodes with enough spikes; with few intervals it is a noisy estimate."
+   }
+  },
+  "stat_burst": {
+   "name": "Burst statistic",
+   "unit": "",
+   "guided": "A measure of the bursts of an electrode. Its definition has not been chosen yet, so it is not computed and nothing is shown for it.",
+   "standard": {
+    "interacts": "Not defined yet: the user has not chosen the definition of this statistic. Nothing works with it until a definition is chosen.",
+    "changes": "Not defined yet: the user has not chosen the definition of this statistic. It changes nothing.",
+    "typical": "Not defined yet: the user has not chosen the definition of this statistic. There are no values."
+   },
+   "expert": {
+    "math": "Not defined yet: the user has not chosen the definition of this statistic. No formula is given.",
+    "range": "Not defined yet: the user has not chosen the definition of this statistic. No code computes it; a definition is to be proposed and confirmed first.",
+    "code": "Not defined yet: the user has not chosen the definition of this statistic. Nothing in the code reads it."
+   },
+   "author": {
+    "bundle": "Not defined yet: the user has not chosen the definition of this statistic. Not part of a bundle.",
+    "match": "Not defined yet: the user has not chosen the definition of this statistic. Nothing has to match it."
+   }
+  },
+  "stat_noise_level": {
+   "name": "Noise level",
+   "unit": "recording units",
+   "guided": "How large the background noise of an electrode's raw voltage is. The spike threshold is set as a multiple of it.",
+   "standard": {
+    "interacts": "The detection threshold is this noise level times the threshold factor; a noisier electrode needs larger peaks to count as spikes. Only raw voltage has a noise level.",
+    "changes": "Which peaks count as spikes on that electrode.",
+    "typical": "In the recording's own units (not converted to microvolts)."
+   },
+   "expert": {
+    "math": "σ̂_{e} = (1/20) Σ_{c=1}^{20} median_{s ∈ c} |v_{e}(s) − median_{s' ∈ c} v_{e}(s')| / 0.6744897501960817, over 20 random chunks c of 500 ms (which may overlap) drawn with seed 0 from the whole recording.",
+    "range": "Proposed as a displayed statistic; not kept today. It is computed inside detect_peaks (spikeinterface 0.106 core/recording_tools.get_noise_levels: method 'mad', return_in_uV False; _noise_level_chunk: median |x - median| / 0.6744897501960817 per chunk; mean over the chunks; get_random_sample_slices: full_random, 20 chunks of 500 ms) with random_slices_kwargs seed si.NOISE_SEED = 0, and not returned by from_recording.",
+    "code": "Proposed for display. Today: sbitool/recordings/si.py: from_recording (NOISE_SEED); spikeinterface core/recording_tools.py: get_noise_levels, _noise_level_chunk; core/time_series_tools.py: get_random_sample_slices."
+   },
+   "author": {
+    "bundle": "Not part of a bundle: computed on a recording for display.",
+    "match": "It is measured on the whole recording, not on a span; compare it only between recordings in the same units."
+   }
+  },
+  "stat_peak_amplitude": {
+   "name": "Peak amplitude",
+   "unit": "recording units",
+   "guided": "The typical size of an electrode's detected spikes: the median voltage at their peaks. Compared with the noise level it shows how clearly the spikes stand out.",
+   "standard": {
+    "interacts": "Every detected peak lies below minus the threshold factor times the noise level, so this amplitude divided by the noise level is at least the threshold factor in size.",
+    "changes": "Only what is shown.",
+    "typical": "Negative, in the recording's own units; its size divided by the noise level is at least the detection threshold (5 by default)."
+   },
+   "expert": {
+    "math": "A_{e} = median_{j} v_{e}(s_{e,j}) over the detected peaks s_{e,j} of electrode e; each satisfies v_{e}(s_{e,j}) < −κ σ̂_{e}, so |A_{e}| / σ̂_{e} > κ.",
+    "range": "Proposed as a displayed statistic; not computed today. SpikeInterface's ByChannelPeakDetector returns each peak's amplitude (traces[sample, channel]), but recordings/si.from_recording keeps only peaks['sample_index'] and ['channel_index'].",
+    "code": "Proposed for display. Today: sbitool/recordings/si.py: from_recording; spikeinterface sortingcomponents/peak_detection/by_channel.py: compute (amplitude field)."
+   },
+   "author": {
+    "bundle": "Not part of a bundle: computed on a recording for display.",
+    "match": "Only for raw voltage; spike trains carry no amplitudes."
+   }
+  }
+ }
+}

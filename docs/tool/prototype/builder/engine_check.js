@@ -1,0 +1,129 @@
+// node engine_check.js : the model builder's engine with three.js and a stub renderer (logic only, nothing is drawn).
+global.window = global;
+require('./bundle/three-bundle.js');
+const THREE = window.THREE, fs = require('fs'), builderArch = require('./arch.js');
+const body = ['engine_1_core.js', 'engine_2_parts.js', 'engine_3_model.js', 'engine_4_loop.js']
+  .map(f => fs.readFileSync(__dirname + '/' + f, 'utf8')).join('\n');
+const make = new Function('THREE', 'canvas', 'host', body);
+function stubCanvas() {
+  const ctx = { font: '', fillStyle: '', textBaseline: '', measureText: t => ({ width: 30 * String(t).length }),
+    fillText() {}, fillRect() {}, createRadialGradient: () => ({ addColorStop() {} }) };
+  return { width: 64, height: 64, getContext: () => ctx, style: {}, addEventListener() {}, removeEventListener() {},
+           getBoundingClientRect: () => ({ left: 0, top: 0, width: 1200, height: 750 }) };
+}
+let fails = 0, n = 0, log = [];
+function need(c, m) { n++; if (!c) { fails++; if (fails < 25) console.log('FAIL', m); } }
+const events = [];
+const host = { renderer: { setPixelRatio() {}, setSize() {}, render() {}, dispose() {}, shadowMap: {} },
+  noPost: true, noEnv: true, noControls: true, noLoop: true, makeCanvas: stubCanvas, arch: builderArch,
+  palette: 'rose', onFocus: (p, info) => events.push(['focus', p, info.comps.length]), onHover() {}, onPlay: v => events.push(['play', v]) };
+const canvas = stubCanvas();
+const E = make(THREE, canvas, host);
+E.resize(1200, 750);
+function settle(sec) { for (let i = 0; i < Math.round(sec / 0.05); i++) E._t.tick(0.05); }
+function finite(v) { return isFinite(v.x) && isFinite(v.y) && isFinite(v.z); }
+function checkScene(tag) {
+  let bad = 0, objs = 0;
+  E._t.scene.traverse(o => { objs++; if (!finite(o.position) || !finite(o.scale)) bad++;
+    if (o.geometry && o.geometry.attributes && o.geometry.attributes.position) {
+      const a = o.geometry.attributes.position.array; for (let i = 0; i < a.length; i += 97) if (!isFinite(a[i])) { bad++; break; } } });
+  need(bad === 0, tag + ': ' + bad + ' objects with non-finite positions');
+  need(finite(E._t.camera.position), tag + ': camera position finite');
+  return objs;
+}
+const base = { d: 4, wm: 2.0, fam: 0, E: 16, fus: 0, pool: 1, drop: 0.1, K: 6, hf: 128, hl: 2, bins: 10, M: 5 };
+const corners = [];
+for (const d of [3, 6]) for (const wm of [1.5, 3.0]) for (const fam of [0, 1]) for (const fus of [0, 1])
+  corners.push(Object.assign({}, base, { d, wm, fam, fus, pool: (d + fam) % 2, K: d === 3 ? 4 : 12, hl: fam ? 0 : 3, M: fus ? 10 : 1, E: fus ? 8 : 16 }));
+corners.unshift(base);
+let t0 = Date.now();
+corners.forEach((hp, ci) => {
+  const A = builderArch(hp);
+  E.setArch(A); settle(2.0);
+  const tag = 'config ' + ci + ' ' + JSON.stringify({ d: hp.d, wm: hp.wm, fam: hp.fam, fus: hp.fus, K: hp.K, M: hp.M });
+  const objs = checkScene(tag);
+  need(E._t.tweens() === 0, tag + ': tweens finished (' + E._t.tweens() + ' left)');
+  const reg = E._t.reg, keys = Object.keys(reg);
+  const tensors = keys.filter(k => reg[k].it.kind === 'tensor');
+  need(tensors.length === 1 + A.nb + A.head.fw.length * A.head.nops + 2, tag + ': tensor count ' + tensors.length);
+  tensors.forEach(k => { const o = reg[k].obj, it = reg[k].it, s = o.userData.mesh.scale;
+    need(Math.abs(s.x - it.d.sx) < 1e-6 && Math.abs(s.y - it.d.sy) < 1e-6 && Math.abs(s.z - it.d.sz) < 1e-6, tag + ' ' + k + ' size');
+    const u = o.userData.mat.uniforms.uDims.value;
+    need(Math.abs(u.x - Math.max(1, it.d.L)) < 1e-6 && Math.abs(u.y - it.d.rows) < 1e-6 && Math.abs(u.z - it.d.cols) < 1e-6, tag + ' ' + k + ' dims');
+    need(Math.abs((o.userData.alpha == null ? 1 : o.userData.alpha) - 1) < 1e-6, tag + ' ' + k + ' alpha ' + o.userData.alpha); });
+  need(keys.filter(k => k.indexOf('fr') === 0).length === A.flow.K, tag + ': ' + A.flow.K + ' transform frames');
+  need(keys.filter(k => k.indexOf('gh') === 0).length === A.M - 1, tag + ': ' + (A.M - 1) + ' ghosts');
+  // retired objects are gone from the scene after the fade
+  let retired = 0; E._t.scene.traverse(o => { if (o.userData.retired) retired++; });
+  need(retired === 0, tag + ': ' + retired + ' retired objects still in the scene');
+  log.push(tag + ': ' + keys.length + ' items, ' + objs + ' scene objects, encoder ' + (A.enc / 1e6).toFixed(2) + ' M');
+});
+console.log('architectures: ' + corners.length + ' set in ' + (Date.now() - t0) + ' ms');
+// focus every kind of element, its operations, and back up
+E.setArch(builderArch(base)); settle(2.0);
+const A0 = builderArch(base);
+const paths = ['enc', 'stage:0', 'stage:4', 'stem', 'block:0', 'block:1', 'block:7', 'block:15', 'head', 'emb', 'win', 'flow',
+               'base', 'tr:1', 'tr:2', 'tr:6', 'box', 'post', 'model'];
+paths.forEach(p => {
+  events.length = 0; E.focus(p); settle(1.6);
+  need(E._t.focusPath() === p, 'focus ' + p);
+  checkScene('focus ' + p);
+  const nc = E._t.compsOf(p).length, shown = E._t.comps().length;
+  need(nc === shown, 'focus ' + p + ': ' + nc + ' operations listed, ' + shown + ' drawn');
+  if (nc) {
+    for (let i = 0; i < nc; i++) { E.focus(p + '/c' + i); settle(1.2); checkScene(p + '/c' + i); need(E._t.focusPath() === p + '/c' + i, 'op ' + i); }
+    E.back(); settle(1.0); need(E._t.focusPath() === p, 'back from an operation to ' + p + ' (got ' + E._t.focusPath() + ')');
+  }
+});
+// operations of each block kind
+const resnext = Object.assign({}, base, { fam: 1, drop: 0 });
+E.setArch(builderArch(resnext)); settle(2);
+['block:0', 'block:3'].forEach(p => { E.focus(p); settle(1.5);
+  const ops = E._t.comps().map(q => q.op).join(',');
+  need(ops.indexOf('gconv') >= 0 && ops.indexOf('conv1') >= 0, 'ResNeXt ops ' + ops); log.push(p + ' ResNeXt: ' + ops); });
+E.setArch(builderArch(base)); settle(2.5);
+E.focus('block:2'); settle(1.5); log.push('block:2 ResNet: ' + E._t.comps().map(q => q.op).join(','));
+// changing the architecture while an element is open
+E.focus('block:15'); settle(1.5);
+E.setArch(builderArch(Object.assign({}, base, { d: 3 }))); settle(3);
+need(E._t.focusPath() === 'enc', 'block 15 vanished with depth 3: focus moved to the encoder (got ' + E._t.focusPath() + ')');
+E.setArch(builderArch(base)); settle(2.5); E.focus('tr:3'); settle(1.5);
+E.setArch(builderArch(Object.assign({}, base, { K: 4 }))); settle(3);
+need(E._t.focusPath() === 'tr:3', 'transform 3 still exists with K = 4');
+need(E._t.comps().length === E._t.compsOf('tr:3').length, 'its operations rebuilt');
+// palettes, views
+['forest', 'teal', 'olive', 'rose'].forEach(p => { E.setPalette(p); settle(1.8); checkScene('palette ' + p);
+  need(E._t.tweens() === 0, 'palette ' + p + ' settled'); });
+E.focus('model'); settle(1.6);
+[{ loss: true }, { range: true }, { ghosts: false }, { labels: false }, { loss: false, range: false, ghosts: true, labels: true }].forEach(v => {
+  E.setView(v); settle(0.8);
+  const reg = E._t.reg; let on = 0;
+  Object.keys(reg).forEach(k => { const it = reg[k].it; if (it.layer === 'loss' && reg[k].obj.visible) on++; });
+  log.push('view ' + JSON.stringify(v) + ': loss items visible ' + on);
+  need(v.loss === true ? on > 0 : (E._t.view.loss ? true : on === 0), 'view ' + JSON.stringify(v));
+});
+// the forward pass
+E.setArch(builderArch(base)); settle(2.5); events.length = 0;
+E.play(); need(E._t.playing(), 'playing');
+let seenRunner = false;
+for (let i = 0; i < 260; i++) { E._t.tick(0.05); const r = E._t.scene.getObjectByProperty('isPoints', true); if (E._t.playing()) {
+  E._t.scene.traverse(o => { if (o.isPoints && o.parent && o.parent.parent === undefined) {} }); } }
+need(!E._t.playing(), 'the forward pass ends by itself');
+need(events.some(e => e[0] === 'play' && e[1] === true) && events.some(e => e[0] === 'play' && e[1] === false), 'play events sent');
+checkScene('after the forward pass');
+// the search's configured box drives the range outlines; a problem with 23 parameters draws (capped at 6)
+E.setView({ range: true }); settle(1);
+E.setRangeBox({ lo: { d: 3, wm: 1.5, fam: 1 }, hi: { d: 5, wm: 2.5, fam: 0 }, loText: 'smallest', hiText: 'largest' }); settle(2);
+const rr = E._t.reg; need(rr.rgmin && rr.rgmax && rr['lab:rgmin'] && rr['lab:rgmin'].it.sig.indexOf('smallest') >= 0, 'range box applied');
+const nmax = rr.rgmax.obj.children.length; need(nmax === 1 + builderArch(Object.assign({}, base, { d: 5, wm: 2.5, fam: 0 })).nb, 'largest outline has stem + 32 blocks (' + nmax + ')');
+checkScene('range box');
+E.setArch(builderArch(Object.assign({}, base, { D: 23 }))); settle(2.5); checkScene('D = 23');
+E.focus('tr:2'); settle(1.5); need(E._t.comps().length === 4, 'transform 2 opens with D = 23');
+E.setArch(builderArch(base)); settle(2.5); E.setView({ range: false }); E.focus('model'); settle(1.5);
+// a pick from the overview
+settle(2);
+const hit = E._t.pickAt(600, 375); log.push('pick at the centre of the overview: ' + hit);
+E.dispose();
+console.log(log.join('\n'));
+console.log((fails ? 'SOME FAILED ' : 'ALL PASS ') + (n - fails) + '/' + n + ' checks');
+process.exit(fails ? 1 : 0);

@@ -1,0 +1,140 @@
+{
+ "v": 3,
+ "createdOnFiles": {
+  "v": 1,
+  "at": "2026-11-28T12:45:00Z"
+ },
+ "title": "SBI tool viewer: the four layers (mockups)",
+ "launch": {
+  "view": "canvas"
+ },
+ "pages": [],
+ "boards": {
+  "Main.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 1360,
+   "h": 1360,
+   "title": "Viewer · Forest · interactive, all four layers",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "Guided-Teal.dc.html": {
+   "x": 1440,
+   "y": 0,
+   "w": 1360,
+   "h": 1360,
+   "title": "Viewer · Teal · interactive, all four layers",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "Guided-Rose.dc.html": {
+   "x": 2880,
+   "y": 0,
+   "w": 1360,
+   "h": 1360,
+   "title": "Viewer · Rose · interactive, all four layers",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "Guided-Olive.dc.html": {
+   "x": 4320,
+   "y": 0,
+   "w": 1360,
+   "h": 1360,
+   "title": "Viewer · Olive · interactive, all four layers",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "Logo.dc.html": {
+   "x": 0,
+   "y": 1480,
+   "w": 900,
+   "h": 900,
+   "title": "Logo · animated · four forms, with a forward pass through the network",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "Builder.dc.html": {
+   "x": 980,
+   "y": 1480,
+   "w": 1440,
+   "h": 900,
+   "title": "Model builder · layers, the search’s space, tutorials",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "Arms.dc.html": {
+   "x": 2500,
+   "y": 1480,
+   "w": 1440,
+   "h": 900,
+   "title": "The three training arms · one step, animated",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "Preprocess.dc.html": {
+   "x": 4020,
+   "y": 1480,
+   "w": 1440,
+   "h": 900,
+   "title": "Preprocessing explained · the tutorial of the chain",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "Inspect.dc.html": {
+   "x": 0,
+   "y": 2500,
+   "w": 1440,
+   "h": 900,
+   "title": "Data inspector · probe, electrodes, traces, statistics",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "PrepBench.dc.html": {
+   "x": 1520,
+   "y": 2500,
+   "w": 1440,
+   "h": 900,
+   "title": "Preprocessing workbench · live, from raw data or spike trains to the windows",
+   "expand": "fill",
+   "is_interactive": true
+  }
+ },
+ "order": [
+  "Main.dc.html",
+  "Guided-Teal.dc.html",
+  "Guided-Rose.dc.html",
+  "Guided-Olive.dc.html",
+  "Logo.dc.html",
+  "Builder.dc.html",
+  "Arms.dc.html",
+  "Preprocess.dc.html",
+  "Inspect.dc.html",
+  "PrepBench.dc.html"
+ ],
+ "notes": {
+  "title": {
+   "x": 0,
+   "y": -300,
+   "text": "The viewer, interactive: press Play on a frame. It opens on the logo alone; then the workflow. Tutorials are in the top bar of every frame.",
+   "kind": "title1",
+   "maxW": 5680
+  },
+  "logo": {
+   "x": 0,
+   "y": 1400,
+   "text": "The logo, the model builder, the three arms and the preprocessing window",
+   "kind": "title1",
+   "maxW": 5460
+  },
+  "work": {
+   "x": 0,
+   "y": 2420,
+   "text": "The working screens: the data inspector and the preprocessing workbench",
+   "kind": "title1",
+   "maxW": 2960
+  }
+ },
+ "designSystems": []
+}

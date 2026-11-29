@@ -1,0 +1,880 @@
+{
+ "frame": "Inspect.dc.html",
+ "data": "Synthetic tutorial data: the synthetic project, whose true parameters are known because its windows are simulated. It has no electrodes, no probe and no spike detection (each window pools 100 simulated neurons), so these tours run on the illustrative recordings of this page, made from a fixed seed and labelled as such.",
+ "tours": [
+  {
+   "id": "first",
+   "title": "A first look at a recording",
+   "about": "Open a recording, read its probe, see one electrode",
+   "minutes": 4,
+   "steps": [
+    {
+     "target": "source",
+     "title": "Start from the tutorial data",
+     "text": {
+      "guided": "Choose \"Synthetic tutorial data\". It has no electrodes: its windows come from 100 simulated neurons pooled together, so the screen shows six illustrative recordings instead, labelled as such.",
+      "standard": "Choose \"Synthetic tutorial data\". The synthetic project simulates its windows directly, so their true parameters are known; it has no probe, no electrodes and no spike detection. The tours therefore use the page's illustrative recordings.",
+      "expert": "Choose \"Synthetic tutorial data\" (the synthetic project: bench generator, 100 neurons, 100 Hz, windows of 180 s, each the pooled smoothed count divided by the 100 neurons). Nothing of it maps onto electrodes, so the illustrative folder is used, made from fixed seeds.",
+      "author": "Choose \"Synthetic tutorial data\" (the synthetic project: bench generator, 100 neurons, 100 Hz, windows of 180 s, each the pooled smoothed count divided by the 100 neurons). Nothing of it maps onto electrodes, so the illustrative folder is used, made from fixed seeds. A model prepared on the synthetic data has no electrode thresholds to match; one prepared for recordings does."
+     },
+     "action": "setupGuided",
+     "expect": "guidedReady"
+    },
+    {
+     "target": "left-panel",
+     "title": "The panel of the data",
+     "text": {
+      "guided": "On the left: the folder, its recordings, the part of the recording used, and the saved results.",
+      "standard": "The left panel holds the source, the folder and its recordings, the span of the statistics, the saved results and the probe's facts.",
+      "expert": "Each value there has its explanation when the explanations are on; the panel can be hidden.",
+      "author": "Nothing in this panel is part of the model; the folder is named in the project's configuration."
+     }
+    },
+    {
+     "target": "folder",
+     "title": "The folder",
+     "text": {
+      "guided": "The recordings live in a folder; the tool lists what it finds there and reads one recording at a time.",
+      "standard": "The folder is named, not loaded: the tool lists its recordings and reads one on demand. The path and the list here are illustrative.",
+      "expert": "Listing a folder is proposed, not built: today the code reads one recording path given to it (sbitool/windows.py from_file).",
+      "author": "Listing a folder is proposed, not built. The configuration names the folder of the recordings once for the whole project."
+     }
+    },
+    {
+     "target": "recordings",
+     "title": "Open a raw recording",
+     "text": {
+      "guided": "Click culture_03.h5. It is raw voltage, so the tool first finds the spikes in it; the waiting mark shows the progress.",
+      "standard": "Open culture_03.h5 (raw voltage). Its spikes are detected electrode by electrode while the waiting mark runs; the controls stay usable.",
+      "expert": "Opening raw voltage runs the model's detection: SpikeInterface by_channel, threshold 5 times the MAD noise level, 1 ms sweep, noise on 20 random chunks of 500 ms with seed 0. The wait is simulated and includes this page's own detection.",
+      "author": "Opening raw voltage runs the detection the model declares (its extraction.detection); the user cannot override it."
+     },
+     "action": "pickRec3",
+     "expect": "rec3Ready"
+    },
+    {
+     "target": "probe",
+     "title": "Read the probe",
+     "text": {
+      "guided": "Each disc is an electrode, drawn where it sits on the probe. Its colour shows how fast it fires.",
+      "standard": "The electrodes are drawn on their grid, one cell per pitch of 60 um. The colour is the firing rate over the span.",
+      "expert": "The colour is n / (t1 - t0) in Hz over the span [t0, t1), as Session.statistics computes it; the grid is the 12 x 12 patch drawn.",
+      "author": "The colour is the span's rate, Session.statistics; the thresholds below use the whole recording's rate instead."
+     }
+    },
+    {
+     "target": "scale",
+     "title": "The colour scale",
+     "text": {
+      "guided": "Light to strong: slow to fast. The numbers at the two ends are the slowest and the fastest electrode, in Hz.",
+      "standard": "The scale runs from the smallest to the largest value among the electrodes that have one, in the statistic's unit.",
+      "expert": "The ends are the minimum and maximum over the electrodes with a value; electrodes without one are drawn as an empty ring.",
+      "author": "The scale is per recording and per span; it is a display choice only."
+     }
+    },
+    {
+     "target": "legend",
+     "title": "The marks",
+     "text": {
+      "guided": "A dashed ring marks an electrode that fires too little to be used; a cross one you left out; a square one you selected.",
+      "standard": "Each mark has a shape, not only a colour: dashed ring below the lower threshold, triangle above the upper one, cross excluded by hand, square selected; the counts follow.",
+      "expert": "Below: MFR_e < theta over the whole recording; above: MFR_e > the upper threshold (proposed); by hand: your excluded set.",
+      "author": "The marks show exactly the sets passed to the partition: the excluded electrodes are removed before it, as windows.subregions does."
+     }
+    },
+    {
+     "target": "probe",
+     "title": "Select one electrode",
+     "text": {
+      "guided": "Click one electrode on the probe.",
+      "standard": "Click one electrode; it is outlined by a square.",
+      "expert": "A click selects one electrode; shift, ctrl or cmd and click adds or removes one.",
+      "author": "Selection is for viewing and for excluding; it changes nothing by itself."
+     },
+     "action": "selOne",
+     "expect": "oneSel"
+    },
+    {
+     "target": "traces",
+     "title": "Its voltage and its spikes",
+     "text": {
+      "guided": "Below the probe its voltage appears, with a tick at each spike found. The tool reads the voltage while the mark turns.",
+      "standard": "The selected electrode's voltage is read for the view shown (2 s by default) and drawn with its spikes as ticks.",
+      "expert": "The voltage is drawn as its minimum and maximum per pixel column; it is read only for views of 4 s or less.",
+      "author": "The voltage is what the detection read; the ticks are its detected peaks, the spikes every later step uses."
+     }
+    },
+    {
+     "target": "trace-tools",
+     "title": "Spikes only",
+     "text": {
+      "guided": "Choose \"Spikes\" to see only the spike trains.",
+      "standard": "Traces, Spikes or Both: the view of the selected rows.",
+      "expert": "Spike trains need no voltage, so any length of view is drawn at once.",
+      "author": "Spike-train sources have no voltage: only this view exists for them."
+     },
+     "action": "viewSpikes",
+     "expect": "isSpikes"
+    },
+    {
+     "target": "right-panel",
+     "title": "The panel of numbers",
+     "text": {
+      "guided": "On the right: the selected electrodes' numbers and what will be used.",
+      "standard": "The right panel holds the table of the selected electrodes, the exclusions and what enters the regions.",
+      "expert": "In the expert and author layers it also holds the thresholds with the histogram of the rates.",
+      "author": "In the author layer it also says what belongs to the project's one configuration."
+     }
+    },
+    {
+     "target": "regions",
+     "title": "What enters the regions",
+     "text": {
+      "guided": "How many electrodes will be used, and whether there are enough to build the model's regions.",
+      "standard": "Kept of all, and whether the regions can be formed: 9 regions of 9 electrodes need 81 valid electrodes, and the partition can need more.",
+      "expert": "The extractor's partition_subregions on the kept electrodes; it refuses with InsufficientElectrodesError, which windows.subregions passes on.",
+      "author": "n_subsets and electrodes_per_subset are the model's; a recording that cannot give them is refused, never cut differently."
+     }
+    }
+   ]
+  },
+  {
+   "id": "select",
+   "title": "Selecting electrodes and viewing them",
+   "about": "Click, add, rectangle, all, none, invert, keyboard; zoom and scroll",
+   "minutes": 4,
+   "steps": [
+    {
+     "target": "source",
+     "title": "Start from the tutorial data",
+     "text": {
+      "guided": "Choose \"Synthetic tutorial data\". It has no electrodes: its windows come from 100 simulated neurons pooled together, so the screen shows six illustrative recordings instead, labelled as such.",
+      "standard": "Choose \"Synthetic tutorial data\". The synthetic project simulates its windows directly, so their true parameters are known; it has no probe, no electrodes and no spike detection. The tours therefore use the page's illustrative recordings.",
+      "expert": "Choose \"Synthetic tutorial data\" (the synthetic project: bench generator, 100 neurons, 100 Hz, windows of 180 s, each the pooled smoothed count divided by the 100 neurons). Nothing of it maps onto electrodes, so the illustrative folder is used, made from fixed seeds.",
+      "author": "Choose \"Synthetic tutorial data\" (the synthetic project: bench generator, 100 neurons, 100 Hz, windows of 180 s, each the pooled smoothed count divided by the 100 neurons). Nothing of it maps onto electrodes, so the illustrative folder is used, made from fixed seeds. A model prepared on the synthetic data has no electrode thresholds to match; one prepared for recordings does."
+     },
+     "action": "setupStandard",
+     "expect": "standardReady"
+    },
+    {
+     "target": "recordings",
+     "title": "Open culture_04.h5",
+     "text": {
+      "guided": "Click culture_04.h5 and wait for the mark to finish.",
+      "standard": "Open culture_04.h5 (raw voltage); its spikes are detected first.",
+      "expert": "The detection runs on all 144 electrodes of the patch; the progress counts electrodes.",
+      "author": "The same detection as the model's, on this recording."
+     },
+     "action": "pickRec4",
+     "expect": "rec4Ready"
+    },
+    {
+     "target": "probe",
+     "title": "Drag a rectangle",
+     "text": {
+      "guided": "Press on the probe and drag: every electrode inside the rectangle is selected.",
+      "standard": "Drag a rectangle on the probe to select the electrodes inside it.",
+      "expert": "A drag of more than 4 px is a rectangle; with shift, ctrl or cmd held it adds to the selection.",
+      "author": "Rectangles select by the electrodes' centres."
+     },
+     "action": "selRect",
+     "expect": "rectSel"
+    },
+    {
+     "target": "probe",
+     "title": "Add one more",
+     "text": {
+      "guided": "Hold shift (or ctrl, or cmd) and click another electrode to add it.",
+      "standard": "Shift-, ctrl- or cmd-click adds an electrode, or removes it if it was selected.",
+      "expert": "The selection is a set of electrode ids, kept sorted.",
+      "author": "The selection is not saved in the configuration."
+     },
+     "action": "selAdd",
+     "expect": "multiSel"
+    },
+    {
+     "target": "sel-tools",
+     "title": "Invert",
+     "text": {
+      "guided": "Invert selects every electrode that was not selected.",
+      "standard": "\"Invert\" swaps selected and not selected.",
+      "expert": "Invert: the complement within the recording's electrodes.",
+      "author": "Invert then Exclude leaves out everything outside a chosen area."
+     },
+     "action": "selInvert",
+     "expect": "invSel"
+    },
+    {
+     "target": "sel-tools",
+     "title": "All",
+     "text": {
+      "guided": "All selects every electrode.",
+      "standard": "\"All\" selects every electrode of the recording.",
+      "expert": "All: every id of the recording.",
+      "author": "All, then Include, clears every exclusion of the selection."
+     },
+     "action": "selAll",
+     "expect": "allSel"
+    },
+    {
+     "target": "sel-tools",
+     "title": "None",
+     "text": {
+      "guided": "None clears the selection.",
+      "standard": "\"None\" clears it; Escape on the probe does the same.",
+      "expert": "None: the empty set.",
+      "author": "Clearing the selection changes nothing else."
+     },
+     "action": "selNone",
+     "expect": "noneSel"
+    },
+    {
+     "target": "probe",
+     "title": "From the keyboard",
+     "text": {
+      "guided": "Click the probe, then use the arrow keys to move and space to select.",
+      "standard": "With the probe focused, the arrow keys move a dotted focus, space selects or deselects it, Escape selects none, ctrl or cmd and A all.",
+      "expert": "The focus moves on the grid and stops at its edges.",
+      "author": "Everything the pointer does on the probe can be done from the keyboard."
+     },
+     "action": "keyMove",
+     "expect": "keyMoved"
+    },
+    {
+     "target": "trace-tools",
+     "title": "Zoom in",
+     "text": {
+      "guided": "Click \"Zoom in\" to see a shorter stretch of time.",
+      "standard": "Zoom in halves the view; zoom out doubles it; \"Span\" shows the whole span.",
+      "expert": "The view stays inside the span, between 0.05 s and the span's length.",
+      "author": "The view is for looking only; it chooses nothing for the model."
+     },
+     "action": "zoomIn",
+     "expect": "zoomed"
+    },
+    {
+     "target": "trace-tools",
+     "title": "Scroll",
+     "text": {
+      "guided": "Click the right arrow to move on in time.",
+      "standard": "The arrows move the view by half its length; on the trace area the left and right keys and the mouse wheel do too.",
+      "expert": "Ctrl and the wheel zoom; plus and minus zoom from the keyboard.",
+      "author": "Scrolling never leaves the span."
+     },
+     "action": "scrollOn",
+     "expect": "scrolled"
+    },
+    {
+     "target": "traces",
+     "title": "Voltage only",
+     "text": {
+      "guided": "Choose \"Traces\" to see only the voltage.",
+      "standard": "\"Traces\" draws the voltage without the ticks; at most 16 rows are drawn, the lowest ids first.",
+      "expert": "Each row is scaled to its own range; with more than 16 selected the note says how many are drawn.",
+      "author": "The rows are the selection sorted by id."
+     },
+     "action": "viewTraces",
+     "expect": "isTraces"
+    },
+    {
+     "target": "table",
+     "title": "The selected electrodes' numbers",
+     "text": {
+      "guided": "The table lists each selected electrode with its numbers.",
+      "standard": "One row per selected electrode: count, rate, CV, noise and peak amplitude over the span.",
+      "expert": "Up to 64 rows are listed; the rest are counted.",
+      "author": "The table is a display; nothing in it enters the configuration."
+     }
+    }
+   ]
+  },
+  {
+   "id": "stats",
+   "title": "The statistics of each electrode",
+   "about": "Count, rate, CV, noise, peak amplitude, burst; the span",
+   "minutes": 4,
+   "steps": [
+    {
+     "target": "source",
+     "title": "Start from the tutorial data",
+     "text": {
+      "guided": "Choose \"Synthetic tutorial data\". It has no electrodes: its windows come from 100 simulated neurons pooled together, so the screen shows six illustrative recordings instead, labelled as such.",
+      "standard": "Choose \"Synthetic tutorial data\". The synthetic project simulates its windows directly, so their true parameters are known; it has no probe, no electrodes and no spike detection. The tours therefore use the page's illustrative recordings.",
+      "expert": "Choose \"Synthetic tutorial data\" (the synthetic project: bench generator, 100 neurons, 100 Hz, windows of 180 s, each the pooled smoothed count divided by the 100 neurons). Nothing of it maps onto electrodes, so the illustrative folder is used, made from fixed seeds.",
+      "author": "Choose \"Synthetic tutorial data\" (the synthetic project: bench generator, 100 neurons, 100 Hz, windows of 180 s, each the pooled smoothed count divided by the 100 neurons). Nothing of it maps onto electrodes, so the illustrative folder is used, made from fixed seeds. A model prepared on the synthetic data has no electrode thresholds to match; one prepared for recordings does."
+     },
+     "action": "setupStandard",
+     "expect": "standardReady"
+    },
+    {
+     "target": "recordings",
+     "title": "Open a spike-train recording",
+     "text": {
+      "guided": "Click culture_02_spikes: its spikes were found elsewhere, so there is nothing to detect.",
+      "standard": "A spike-train source is used as it is: no detection, no voltage.",
+      "expert": "Spike trains arrive through si.read (a sorting) or the extractor's files (ptrain); their sample indices are used unchanged.",
+      "author": "Spike trains should have been detected as the training data were; the tool cannot check that."
+     },
+     "action": "pickRec2",
+     "expect": "rec2Ready"
+    },
+    {
+     "target": "stat-chips",
+     "title": "Spike count",
+     "text": {
+      "guided": "Choose \"Count\": the number of spikes of each electrode in the span.",
+      "standard": "Count: n_e, the spikes with t0 <= t < t1.",
+      "expert": "Session.statistics \"n\".",
+      "author": "Built in the code: Session.statistics."
+     },
+     "action": "statCount",
+     "expect": "isCount"
+    },
+    {
+     "target": "stat-chips",
+     "title": "Regularity (CV)",
+     "text": {
+      "guided": "Choose \"CV\": how irregular the spikes are. Electrodes with fewer than four spikes have no value.",
+      "standard": "CV of the inter-spike intervals: their spread over their mean, defined from 4 spikes.",
+      "expert": "scipy.stats.variation(np.diff(t)), std with ddof 0 over the mean, for n >= CV_MIN_SPIKES = 4, None otherwise.",
+      "author": "Built in the code: Session.statistics \"isi_cv\"."
+     },
+     "action": "statCv",
+     "expect": "isCv"
+    },
+    {
+     "target": "recordings",
+     "title": "Open a raw recording",
+     "text": {
+      "guided": "Now click culture_01.h5, which is raw voltage.",
+      "standard": "Noise and amplitude exist only for raw voltage; open culture_01.h5.",
+      "expert": "The detection runs first, as before.",
+      "author": "The same detection as the model's."
+     },
+     "action": "pickRec1",
+     "expect": "rec1Ready"
+    },
+    {
+     "target": "stat-chips",
+     "title": "Noise level",
+     "text": {
+      "guided": "Choose \"Noise\": how large the background noise of each electrode is.",
+      "standard": "Noise: the MAD noise level of the whole recording, which the detection threshold multiplies.",
+      "expert": "Proposed for display: get_noise_levels (mad, 20 chunks of 500 ms, seed 0) inside detect_peaks; si.from_recording discards it today.",
+      "author": "Proposed: not kept by the code today; in the recording's own units."
+     },
+     "action": "statNoise",
+     "expect": "isNoise"
+    },
+    {
+     "target": "stat-chips",
+     "title": "Peak amplitude",
+     "text": {
+      "guided": "Choose \"Amplitude\": the typical size of the spikes found.",
+      "standard": "Peak amplitude: the median voltage at the electrode's detected peaks in the span; negative.",
+      "expert": "Proposed for display: the by_channel amplitude traces[sample, channel], median over the span's peaks; its size is above 5 times the noise.",
+      "author": "Proposed: discarded by si.from_recording today."
+     },
+     "action": "statAmp",
+     "expect": "isAmp"
+    },
+    {
+     "target": "stat-chips",
+     "title": "Burst statistic",
+     "text": {
+      "guided": "The burst statistic is not defined yet, so nothing is shown for it.",
+      "standard": "Its definition has not been chosen: no number and no formula are shown.",
+      "expert": "No code computes it; a definition is to be proposed and confirmed first.",
+      "author": "Not defined yet; nothing has to match it."
+     },
+     "action": "statBurst",
+     "expect": "isBurst"
+    },
+    {
+     "target": "span",
+     "title": "Choose a span",
+     "text": {
+      "guided": "Set the span to 5 to 15 s: the numbers are computed again on that part only.",
+      "standard": "The statistics follow the span [t0, t1); a new span is computed under the waiting mark and saved.",
+      "expert": "Session._span: 0 <= t0 < t1 <= duration; the statistics use the spikes with t0 <= t < t1. The thresholds keep the whole recording's rates.",
+      "author": "The span chooses what is shown; the regions always use the whole recording."
+     },
+     "action": "spanShort",
+     "expect": "spanShort"
+    },
+    {
+     "target": "saved",
+     "title": "Where the numbers came from",
+     "text": {
+      "guided": "Each view says whether its numbers were just computed or read back from saved results.",
+      "standard": "\"computed now\" just after a computation, \"read from the saved results\" with the date when they were saved before.",
+      "expert": "Proposed layout: sbitool_cache/ in the folder, one sub-folder per recording, a manifest per result; read back only when it matches.",
+      "author": "Proposed, not built: the code saves nothing between sessions today."
+     }
+    },
+    {
+     "target": "span",
+     "title": "Back to the whole recording",
+     "text": {
+      "guided": "Click \"Whole recording\": those numbers were saved, so there is no wait.",
+      "standard": "A span computed before is read from the saved results at once.",
+      "expert": "The saved statistics are keyed by recording and span.",
+      "author": "A saved result is reused only when what produced it is unchanged."
+     },
+     "action": "spanWhole",
+     "expect": "spanWhole"
+    }
+   ]
+  },
+  {
+   "id": "exclude",
+   "title": "Leaving electrodes out",
+   "about": "Exclude, include, and when the regions are refused",
+   "minutes": 3,
+   "steps": [
+    {
+     "target": "source",
+     "title": "Start from the tutorial data",
+     "text": {
+      "guided": "Choose \"Synthetic tutorial data\". It has no electrodes: its windows come from 100 simulated neurons pooled together, so the screen shows six illustrative recordings instead, labelled as such.",
+      "standard": "Choose \"Synthetic tutorial data\". The synthetic project simulates its windows directly, so their true parameters are known; it has no probe, no electrodes and no spike detection. The tours therefore use the page's illustrative recordings.",
+      "expert": "Choose \"Synthetic tutorial data\" (the synthetic project: bench generator, 100 neurons, 100 Hz, windows of 180 s, each the pooled smoothed count divided by the 100 neurons). Nothing of it maps onto electrodes, so the illustrative folder is used, made from fixed seeds.",
+      "author": "Choose \"Synthetic tutorial data\" (the synthetic project: bench generator, 100 neurons, 100 Hz, windows of 180 s, each the pooled smoothed count divided by the 100 neurons). Nothing of it maps onto electrodes, so the illustrative folder is used, made from fixed seeds. A model prepared on the synthetic data has no electrode thresholds to match; one prepared for recordings does."
+     },
+     "action": "setupStandard",
+     "expect": "standardReady"
+    },
+    {
+     "target": "recordings",
+     "title": "Open culture_02_spikes",
+     "text": {
+      "guided": "Click culture_02_spikes.",
+      "standard": "Open culture_02_spikes (spike trains).",
+      "expert": "No detection: the trains are read as they are.",
+      "author": "The same rules apply to any source."
+     },
+     "action": "pickRec2",
+     "expect": "rec2Ready"
+    },
+    {
+     "target": "exclusion",
+     "title": "Exclude four electrodes",
+     "text": {
+      "guided": "Select the four fastest electrodes and click \"Exclude selected\".",
+      "standard": "\"Exclude selected\" leaves the selected electrodes out of the regions.",
+      "expert": "An excluded electrode's rate is removed before partition_subregions (windows.subregions exclude=).",
+      "author": "With a loaded model the exclusions are your choice, recorded with the result."
+     },
+     "action": "exclTop",
+     "expect": "exclFour"
+    },
+    {
+     "target": "probe",
+     "title": "They are crossed out",
+     "text": {
+      "guided": "Each excluded electrode now has a cross.",
+      "standard": "The cross marks exclusion by hand; the regions are formed again from the rest.",
+      "expert": "Removing an electrode can change every region formed after it, since the partition is greedy by rate.",
+      "author": "Session.set_excluded clears the cached regions, traces and windows."
+     }
+    },
+    {
+     "target": "exclusion",
+     "title": "Put one back",
+     "text": {
+      "guided": "Click an electrode in the list to put it back.",
+      "standard": "Each excluded electrode is listed; clicking it includes it again, as does \"Include selected\".",
+      "expert": "The excluded set is per recording.",
+      "author": "An id the recording does not hold is refused by the code."
+     },
+     "action": "inclOne",
+     "expect": "exclThree"
+    },
+    {
+     "target": "regions",
+     "title": "Too many left out",
+     "text": {
+      "guided": "Exclude the 40 fastest electrodes: now there are too few left and the regions cannot be formed.",
+      "standard": "With too few valid electrodes the partition is refused; the panel says which region failed and how many were needed.",
+      "expert": "InsufficientElectrodesError: cannot complete a region of electrodes_per_subset, or fewer than n_subsets formed; windows.subregions raises it as WindowsError.",
+      "author": "A refused recording is never cut with other values: the model's n_subsets and electrodes_per_subset hold."
+     },
+     "action": "exclMany",
+     "expect": "refused"
+    },
+    {
+     "target": "regions",
+     "title": "Include them all again",
+     "text": {
+      "guided": "Put all of them back.",
+      "standard": "Including every electrode restores the regions.",
+      "expert": "The partition is deterministic: the same set gives the same regions.",
+      "author": "The same exclusions must be used to reproduce a result."
+     },
+     "action": "inclAll",
+     "expect": "exclNone"
+    }
+   ]
+  },
+  {
+   "id": "thresholds",
+   "title": "The two thresholds",
+   "about": "The lower threshold, the proposed upper one, the histogram, model or preparation",
+   "minutes": 4,
+   "steps": [
+    {
+     "target": "source",
+     "title": "Start in the expert layer",
+     "text": {
+      "guided": "Choose \"Synthetic tutorial data\". It has no electrodes: its windows come from 100 simulated neurons pooled together, so the screen shows six illustrative recordings instead, labelled as such.",
+      "standard": "Choose \"Synthetic tutorial data\". The synthetic project simulates its windows directly, so their true parameters are known; it has no probe, no electrodes and no spike detection. The tours therefore use the page's illustrative recordings.",
+      "expert": "Choose \"Synthetic tutorial data\" (the synthetic project: bench generator, 100 neurons, 100 Hz, windows of 180 s, each the pooled smoothed count divided by the 100 neurons). Nothing of it maps onto electrodes, so the illustrative folder is used, made from fixed seeds.",
+      "author": "Choose \"Synthetic tutorial data\" (the synthetic project: bench generator, 100 neurons, 100 Hz, windows of 180 s, each the pooled smoothed count divided by the 100 neurons). Nothing of it maps onto electrodes, so the illustrative folder is used, made from fixed seeds. A model prepared on the synthetic data has no electrode thresholds to match; one prepared for recordings does."
+     },
+     "action": "setupExpert",
+     "expect": "expertReady"
+    },
+    {
+     "target": "recordings",
+     "title": "Open culture_02_spikes",
+     "text": {
+      "guided": "Click culture_02_spikes.",
+      "standard": "Open culture_02_spikes.",
+      "expert": "Its rates are N_e / T_rec over the whole recording.",
+      "author": "The thresholds act on these rates."
+     },
+     "action": "pickRec2",
+     "expect": "rec2Ready"
+    },
+    {
+     "target": "thresholds",
+     "title": "Read-only with a loaded model",
+     "text": {
+      "guided": "With a loaded model the thresholds are the model's and cannot change.",
+      "standard": "A loaded model fixes the lower threshold (0.1 Hz here) and has no upper one.",
+      "expert": "mfr_threshold_hz is an extraction key; the upper threshold mfr_max_hz is proposed and in no model today.",
+      "author": "One configuration cut the simulated data and cuts every recording."
+     }
+    },
+    {
+     "target": "modes",
+     "title": "Prepare a model",
+     "text": {
+      "guided": "Choose \"Preparing a model\".",
+      "standard": "While preparing a model the thresholds become yours to set (expert and author layers).",
+      "expert": "They are written into the configuration you are preparing.",
+      "author": "The proposed upper threshold would go under the configuration's separate key for proposed settings."
+     },
+     "action": "preparing",
+     "expect": "isPreparing"
+    },
+    {
+     "target": "thresholds",
+     "title": "Raise the lower threshold",
+     "text": {
+      "guided": "Move the lower threshold to 0.5 Hz.",
+      "standard": "Electrodes below the lower threshold are left out, like excluded ones.",
+      "expert": "V = {e not excluded : MFR_e >= theta}; the partition draws from V only.",
+      "author": "The simulated data are cut with the same theta."
+     },
+     "action": "thetaUp",
+     "expect": "thetaUp"
+    },
+    {
+     "target": "hist",
+     "title": "The histogram",
+     "text": {
+      "guided": "The bars count electrodes by how fast they fire; the line is the threshold.",
+      "standard": "The histogram of the electrodes' mean rates over the whole recording, with the lower threshold solid and the upper dashed.",
+      "expert": "Bins of the MFR_e = N_e / T_rec values; the lines are theta and the upper threshold.",
+      "author": "The rates shown are the ones the partition receives."
+     }
+    },
+    {
+     "target": "thresholds",
+     "title": "Turn on the upper threshold",
+     "text": {
+      "guided": "Turn the upper threshold on at 4 Hz: faster electrodes are left out too.",
+      "standard": "The upper threshold (proposed) leaves out electrodes firing faster than it.",
+      "expert": "Proposed, not in the code: an electrode with MFR_e above it is passed as excluded to windows.subregions.",
+      "author": "The simulated bank would need the same rule; its sidecar records no such threshold today."
+     },
+     "action": "maxOn",
+     "expect": "maxOn"
+    },
+    {
+     "target": "legend",
+     "title": "Count the marks",
+     "text": {
+      "guided": "The legend now counts the electrodes below, above and excluded.",
+      "standard": "Each kind of electrode left out has its own mark and count.",
+      "expert": "The kept count is all minus below, above and by hand (overlaps counted once).",
+      "author": "These are the sets the configuration fixes."
+     }
+    },
+    {
+     "target": "layers",
+     "title": "The author layer",
+     "text": {
+      "guided": "Switch to \"Author\".",
+      "standard": "The author layer adds what belongs to the project's configuration.",
+      "expert": "Author: everything of the expert layer, plus the configuration's rule.",
+      "author": "Switch to Author to see the rule."
+     },
+     "action": "layerAuthor",
+     "expect": "isAuthor"
+    },
+    {
+     "target": "author-line",
+     "title": "One configuration",
+     "text": {
+      "guided": "The thresholds and exclusions must be the same for the simulated data.",
+      "standard": "Exclusions and thresholds belong to the one configuration and must hold for the simulated data too.",
+      "expert": "The extraction of the simulated bank and of every recording is one set of values.",
+      "author": "A model prepared with these thresholds must cut its simulated data with them as well."
+     }
+    },
+    {
+     "target": "modes",
+     "title": "Back to the loaded model",
+     "text": {
+      "guided": "Choose \"A loaded model\": the thresholds return to the model's.",
+      "standard": "With a loaded model your changes to the thresholds no longer apply.",
+      "expert": "The model's values are shown again, read-only.",
+      "author": "Exclusion by hand stays possible with a loaded model."
+     },
+     "action": "loaded",
+     "expect": "isLoaded"
+    }
+   ]
+  },
+  {
+   "id": "screen",
+   "title": "Working with the screen",
+   "about": "Explanations, layers, panels, saved results, pausing, palettes, links",
+   "minutes": 4,
+   "steps": [
+    {
+     "target": "source",
+     "title": "Start from the tutorial data",
+     "text": {
+      "guided": "Choose \"Synthetic tutorial data\". It has no electrodes: its windows come from 100 simulated neurons pooled together, so the screen shows six illustrative recordings instead, labelled as such.",
+      "standard": "Choose \"Synthetic tutorial data\". The synthetic project simulates its windows directly, so their true parameters are known; it has no probe, no electrodes and no spike detection. The tours therefore use the page's illustrative recordings.",
+      "expert": "Choose \"Synthetic tutorial data\" (the synthetic project: bench generator, 100 neurons, 100 Hz, windows of 180 s, each the pooled smoothed count divided by the 100 neurons). Nothing of it maps onto electrodes, so the illustrative folder is used, made from fixed seeds.",
+      "author": "Choose \"Synthetic tutorial data\" (the synthetic project: bench generator, 100 neurons, 100 Hz, windows of 180 s, each the pooled smoothed count divided by the 100 neurons). Nothing of it maps onto electrodes, so the illustrative folder is used, made from fixed seeds. A model prepared on the synthetic data has no electrode thresholds to match; one prepared for recordings does."
+     },
+     "action": "setupStandard",
+     "expect": "standardReady"
+    },
+    {
+     "target": "recordings",
+     "title": "Open culture_03.h5",
+     "text": {
+      "guided": "Click culture_03.h5 and wait.",
+      "standard": "Open culture_03.h5.",
+      "expert": "The detection runs once; afterwards its results are saved.",
+      "author": "Saved results are proposed, not built."
+     },
+     "action": "pickRec3",
+     "expect": "rec3Ready"
+    },
+    {
+     "target": "explain-switch",
+     "title": "Turn the explanations on",
+     "text": {
+      "guided": "Turn on \"Explanations\": each setting gets an i button and its description.",
+      "standard": "With explanations off the screen shows only labels, values and units; on, each setting has its explanation.",
+      "expert": "The explanation's detail follows the layer: 1, 4, 7 or 9 sections.",
+      "author": "In the author layer it also says what is in the bundle and what must match."
+     },
+     "action": "explOn",
+     "expect": "explOn"
+    },
+    {
+     "target": "explain",
+     "title": "An explanation",
+     "text": {
+      "guided": "Here is what the firing rate means.",
+      "standard": "The selected setting's explanation at the current level of detail.",
+      "expert": "In the expert layer it adds the formula, the code's range and where the code reads it.",
+      "author": "The author layer adds the bundle and what must match."
+     }
+    },
+    {
+     "target": "layers",
+     "title": "More detail",
+     "text": {
+      "guided": "Switch to \"Expert\": the explanation grows.",
+      "standard": "A layer changes which controls are shown and how much each explanation says.",
+      "expert": "Expert adds the thresholds and the \"proposed\" labels.",
+      "author": "Author adds the configuration's rule."
+     },
+     "action": "layerExpert",
+     "expect": "isExpert"
+    },
+    {
+     "target": "explain-switch",
+     "title": "Turn them off",
+     "text": {
+      "guided": "Turn the explanations off again.",
+      "standard": "Off: no running text, only labels, values and units.",
+      "expert": "Off is the default of a working screen.",
+      "author": "Off is the default of a working screen."
+     },
+     "action": "explOff",
+     "expect": "explOff"
+    },
+    {
+     "target": "left-handle",
+     "title": "Hide the left panel",
+     "text": {
+      "guided": "Click the arrow at the top of the left panel to hide it.",
+      "standard": "Each side panel can be hidden; the centre takes the room.",
+      "expert": "The probe and the traces redraw at the new width.",
+      "author": "Panels are hidden per page."
+     },
+     "action": "hideLeft",
+     "expect": "leftHidden"
+    },
+    {
+     "target": "left-show",
+     "title": "Show it again",
+     "text": {
+      "guided": "Click the arrow on the edge to bring it back.",
+      "standard": "The handle on the edge shows the panel again.",
+      "expert": "The same for the right panel.",
+      "author": "The same for the right panel."
+     },
+     "action": "showLeft",
+     "expect": "leftShown"
+    },
+    {
+     "target": "right-handle",
+     "title": "Hide the right panel",
+     "text": {
+      "guided": "Hide the right panel too.",
+      "standard": "Hide the right panel.",
+      "expert": "The centre widens.",
+      "author": "The centre widens."
+     },
+     "action": "hideRight",
+     "expect": "rightHidden"
+    },
+    {
+     "target": "right-show",
+     "title": "And show it again",
+     "text": {
+      "guided": "Bring it back.",
+      "standard": "Show it again from its handle.",
+      "expert": "Nothing was recomputed.",
+      "author": "Nothing was recomputed."
+     },
+     "action": "showRight",
+     "expect": "rightShown"
+    },
+    {
+     "target": "recordings",
+     "title": "Open another recording",
+     "text": {
+      "guided": "Click culture_02_spikes.",
+      "standard": "Open culture_02_spikes.",
+      "expert": "Its trains are read and their statistics computed and saved.",
+      "author": "The same rules apply."
+     },
+     "action": "pickRec2",
+     "expect": "rec2Ready"
+    },
+    {
+     "target": "recordings",
+     "title": "Come back: no wait",
+     "text": {
+      "guided": "Click culture_03.h5 again: it opens at once, read from the saved results.",
+      "standard": "A recording seen before is read from the saved results, with no wait; the panel gives the date.",
+      "expert": "Read back only while the result's manifest matches (parameters, source size and date, package version): proposed.",
+      "author": "Proposed layout, not built."
+     },
+     "action": "pickRec3",
+     "expect": "readSaved"
+    },
+    {
+     "target": "recompute",
+     "title": "Recompute",
+     "text": {
+      "guided": "Click \"Recompute\" to compute it all again.",
+      "standard": "\"Recompute\" ignores the saved result and computes again under the waiting mark.",
+      "expert": "The new result replaces the saved one.",
+      "author": "A newer request replaces an older one; the older never lands."
+     },
+     "action": "recompute",
+     "expect": "recomputed"
+    },
+    {
+     "target": "pause",
+     "title": "Pause motion",
+     "text": {
+      "guided": "Click \"Pause motion\": nothing on the screen moves.",
+      "standard": "Pause stops every animation, the waiting mark included (it is drawn still).",
+      "expert": "Computations go on; only motion stops.",
+      "author": "Reduced motion in the system also draws the mark still."
+     },
+     "action": "pauseOn",
+     "expect": "paused"
+    },
+    {
+     "target": "pause",
+     "title": "Resume",
+     "text": {
+      "guided": "Click again to resume.",
+      "standard": "Resume motion.",
+      "expert": "The waiting mark turns again when something computes.",
+      "author": "Resume motion."
+     },
+     "action": "pauseOff",
+     "expect": "notPaused"
+    },
+    {
+     "target": "palettes",
+     "title": "Palettes",
+     "text": {
+      "guided": "Choose the olive palette.",
+      "standard": "Four palettes, two light and two dark.",
+      "expert": "The canvases follow the palette.",
+      "author": "The palette is a display choice."
+     },
+     "action": "palOlive",
+     "expect": "palOlive"
+    },
+    {
+     "target": "links",
+     "title": "The other screens",
+     "text": {
+      "guided": "From here: the preprocessing workbench, how preprocessing works, and the viewer.",
+      "standard": "The workbench sets the preprocessing on one recording; \"How preprocessing works\" explains it; the viewer goes on to the posterior.",
+      "expert": "The same recordings and rules appear in each.",
+      "author": "The workbench writes the preprocessing part of the configuration."
+     }
+    },
+    {
+     "target": "probe-facts",
+     "title": "The probe's facts",
+     "text": {
+      "guided": "The grid's width and the distance between electrodes.",
+      "standard": "Grid width 48 electrodes per row (12 x 12 drawn) and a pitch of 60 um.",
+      "expert": "grid_width, index_base and pitch_um are extraction keys; a recording that differs is refused.",
+      "author": "They must match the model's; a pitch from positions within 1 um."
+     }
+    },
+    {
+     "target": "tutorials",
+     "title": "More tutorials",
+     "text": {
+      "guided": "The Tutorials button lists every tour.",
+      "standard": "Every tour is also written out on the tutorial page.",
+      "expert": "The tours run on the illustrative recordings.",
+      "author": "The tours run on the illustrative recordings."
+     }
+    }
+   ]
+  }
+ ]
+}

@@ -1,0 +1,810 @@
+{
+ "frame": "Arms",
+ "data": "The synthetic tutorial data: a simulated bank and two cohorts built by the project’s generator, whose true parameters are known.",
+ "tours": [
+  {
+   "id": "start",
+   "title": "Start here: the data and the arms",
+   "about": "What the synthetic tutorial data are, how to choose an arm, where the drawing and the explanations are.",
+   "minutes": 3,
+   "steps": [
+    {
+     "target": "src",
+     "title": "Use the synthetic tutorial data",
+     "action": "useSynth",
+     "expect": "isSynth",
+     "text": {
+      "guided": "Choose the synthetic tutorial data. They were made by the project’s own generator, so the true parameters of every window are known, and the pipeline was tested on them.",
+      "standard": "Choose the synthetic tutorial data. A generator made a simulated bank over the whole parameter box and two cohorts that stand in for recordings, one without and one with a simulation gap. Their true parameters are recorded, so the results can be checked against them.",
+      "expert": "The synthetic project: a simulated bank of 40,000 windows (20,000 θ on the box, 2 wells × 1 window), two cohorts of 3 conditions × 9 donors × 2 wells × 6 windows, at gap severity 0 and 0.3, θ recorded and withheld from training.",
+      "author": "The synthetic project: a simulated bank of 40,000 windows and two cohorts of 324 windows at gap severity 0 and 0.3; θ is drawn per donor, shared by its two wells, recorded and withheld. The values the frame shows come from that configuration where it fixes them."
+     }
+    },
+    {
+     "target": "inspector",
+     "title": "What the synthetic data hold",
+     "text": {
+      "guided": "The inspector now lists what the synthetic data contain: the simulated bank, the two cohorts and how they differ.",
+      "standard": "The inspector lists the synthetic data: what a donor, a well, a condition and a replicate pair are there, and which searches read which cohort.",
+      "expert": "A donor is one θ; its two wells draw independent connectivity; the condition label is the donor’s class; a replicate pair is two rows of one donor in two different wells.",
+      "author": "A donor is one θ; its two wells draw independent connectivity; the condition label is the donor’s class; a replicate pair is two rows of one donor in two different wells; the gap of the second cohort shifts the range of the two free axes and adds drift and contaminated windows."
+     }
+    },
+    {
+     "target": "arms",
+     "title": "Choose an arm",
+     "action": "armA2",
+     "expect": "isA2",
+     "text": {
+      "guided": "An arm is one way of training the model. Choose @A2@, which adds a loss that groups recordings by condition.",
+      "standard": "An arm is one training objective. @A1@ uses the prediction loss alone; @A2@ adds a loss on labelled recordings; @A5@ adds a loss on pairs of recordings. Choose @A2@.",
+      "expert": "The arms differ only in the terms of L̂_{step}; choose @A2@ (λ_{dsn} ℓ_{DSN} added).",
+      "author": "The arms differ only in the terms of L̂_{step} and in the batches those terms read; choose @A2@."
+     }
+    },
+    {
+     "target": "stage",
+     "title": "The drawing",
+     "text": {
+      "guided": "The drawing shows one training step: the data on the left, the encoder and the flow in the middle, the losses on the right. It is illustrative: nothing in it is computed from data.",
+      "standard": "The drawing shows one training step: data on the left, the encoder and the flow in the middle, the losses on the right; forward signals in one colour, learning signals in another. It is illustrative.",
+      "expert": "Routes follow the code’s data flow: what each term reads and which weights its gradient reaches. Shapes and timing are illustrative.",
+      "author": "Routes follow the code’s data flow: what each term reads and which weights its gradient reaches. Shapes and timing are illustrative."
+     }
+    },
+    {
+     "target": "tutorials",
+     "title": "More tutorials",
+     "text": {
+      "guided": "This button opens the list of tutorials at any time. Each one shows one part of the frame.",
+      "standard": "This button opens the list of tutorials at any time. Each one shows one part of the frame.",
+      "expert": "This button opens the list of tutorials at any time. Each one shows one part of the frame.",
+      "author": "This button opens the list of tutorials at any time. Each one shows one part of the frame."
+     }
+    }
+   ]
+  },
+  {
+   "id": "playback",
+   "title": "Play, pause, step, scrub and speed",
+   "about": "The playback controls of the animation.",
+   "minutes": 2,
+   "steps": [
+    {
+     "target": "play",
+     "title": "Play",
+     "action": "play",
+     "expect": "playing",
+     "text": {
+      "guided": "Press Play to watch the step.",
+      "standard": "Press Play to watch the step from the start.",
+      "expert": "Play runs the animation’s clock.",
+      "author": "Play runs the animation’s clock; it stops when the page is hidden."
+     }
+    },
+    {
+     "target": "play",
+     "title": "Pause",
+     "action": "pause",
+     "expect": "paused",
+     "text": {
+      "guided": "Press the same button again to pause.",
+      "standard": "Press the same button again to pause.",
+      "expert": "Press the same button again to pause.",
+      "author": "Press the same button again to pause."
+     }
+    },
+    {
+     "target": "next",
+     "title": "Next step",
+     "action": "next",
+     "expect": "navNext",
+     "text": {
+      "guided": "The arrow on the right jumps to the end of the next part of the step.",
+      "standard": "The arrow on the right jumps to the end of the next part of the step.",
+      "expert": "The arrow on the right jumps to the end of the next part of the step.",
+      "author": "The arrow on the right jumps to the end of the next part of the step."
+     }
+    },
+    {
+     "target": "prev",
+     "title": "Previous step",
+     "action": "prev",
+     "expect": "navPrev",
+     "text": {
+      "guided": "The arrow on the left jumps back to the end of the previous part.",
+      "standard": "The arrow on the left jumps back to the end of the previous part.",
+      "expert": "The arrow on the left jumps back to the end of the previous part.",
+      "author": "The arrow on the left jumps back to the end of the previous part."
+     }
+    },
+    {
+     "target": "scrub",
+     "title": "Scrub",
+     "action": "scrubHalf",
+     "expect": "navScrub",
+     "text": {
+      "guided": "Drag the slider to move anywhere in the step.",
+      "standard": "Drag the slider to move anywhere in the step.",
+      "expert": "Drag the slider to move anywhere in the step.",
+      "author": "Drag the slider to move anywhere in the step."
+     }
+    },
+    {
+     "target": "speed",
+     "title": "Speed",
+     "action": "speed2",
+     "expect": "speed2",
+     "text": {
+      "guided": "Choose a speed. Try 2×.",
+      "standard": "Choose a speed. Try 2×.",
+      "expert": "Choose a speed. Try 2×.",
+      "author": "Choose a speed. Try 2×."
+     }
+    },
+    {
+     "target": "steps",
+     "title": "Jump to a part",
+     "action": "chip5",
+     "expect": "chip5",
+     "text": {
+      "guided": "Each numbered button opens one part of the step. Open part 6, where the learning signals flow back.",
+      "standard": "Each numbered button opens one part of the step. Open part 6, where the learning signals flow back.",
+      "expert": "Each numbered button opens one part of the step. Open part 6, where the learning signals flow back.",
+      "author": "Each numbered button opens one part of the step. Open part 6, where the learning signals flow back."
+     }
+    },
+    {
+     "target": "restart",
+     "title": "Restart",
+     "action": "restart",
+     "expect": "navRestart",
+     "text": {
+      "guided": "Restart goes back to the beginning of the step.",
+      "standard": "Restart goes back to the beginning of the step.",
+      "expert": "Restart goes back to the beginning of the step.",
+      "author": "Restart goes back to the beginning of the step."
+     }
+    }
+   ]
+  },
+  {
+   "id": "arm_A1",
+   "title": "One training step of @A1@",
+   "about": "The eight parts of one step of @A1@ (the NPE term alone), on the synthetic data.",
+   "minutes": 4,
+   "steps": [
+    {
+     "target": "arms",
+     "title": "Set up @A1@ on the synthetic data",
+     "action": "startA1",
+     "expect": "startA1",
+     "text": {
+      "guided": "This tour plays one training step of @A1@ on the synthetic tutorial data, one part at a time. Press \"Do it for me\" to choose the arm and the data.",
+      "standard": "This tour plays one training step of @A1@ on the synthetic tutorial data. \"Do it for me\" chooses the arm, the data source and the start of the step; then each tour step opens one of the eight parts.",
+      "expert": "Sets the arm, the data source \"synthetic\" and t = 0. Each following step jumps to the end of one of the eight parts of joint_train.py:train_joint’s loop body.",
+      "author": "Sets the arm, the synthetic data source and t = 0. The eight parts are the loop body of joint_train.py:train_joint; what each part fixes in a shared model is said at its end."
+     }
+    },
+    {
+     "target": "steps",
+     "title": "1. Draw the batches",
+     "action": "ph0",
+     "expect": "ph0",
+     "text": {
+      "guided": "The step starts by drawing a batch of simulated examples: each one pairs a set of model parameters with the activity the simulator produced from them. No recording is read in @A1@. In the synthetic data the simulated bank holds 40,000 windows from 20,000 parameter sets; @A1@ reads only these.",
+      "standard": "The step starts by drawing a batch of simulated examples: each one pairs a set of model parameters with the activity the simulator produced from them. No recording is read in @A1@. In the synthetic data the simulated bank holds 40,000 windows from 20,000 parameter sets; @A1@ reads only these. Each batch has its own random generator, so the size of one batch never changes which rows another batch draws. @A1@ reads one batch; the other two streams are empty.",
+      "expert": "The step starts by drawing a batch of simulated examples: each one pairs a set of model parameters with the activity the simulator produced from them. No recording is read in @A1@. In the synthetic data the simulated bank holds 40,000 windows from 20,000 parameter sets; @A1@ reads only these. Each batch has its own random generator, so the size of one batch never changes which rows another batch draws. @A1@ reads one batch; the other two streams are empty. In formulas: 𝓑_{sim}: B_{sim} rows (θ_{i}, x_{i}) drawn i.i.d. from the simulated training split, the empirical p_{sim}. Code: joint_batches.py:ThreeStreamBatcher.next, sim_batch; run_joint_arms.py:arm_config",
+      "author": "The step starts by drawing a batch of simulated examples: each one pairs a set of model parameters with the activity the simulator produced from them. No recording is read in @A1@. In the synthetic data the simulated bank holds 40,000 windows from 20,000 parameter sets; @A1@ reads only these. Each batch has its own random generator, so the size of one batch never changes which rows another batch draws. @A1@ reads one batch; the other two streams are empty. In formulas: 𝓑_{sim}: B_{sim} rows (θ_{i}, x_{i}) drawn i.i.d. from the simulated training split, the empirical p_{sim}. Code: joint_batches.py:ThreeStreamBatcher.next, sim_batch; run_joint_arms.py:arm_config Fixed by @A1@: training needs the simulated bank alone. Recordings enter only at evaluation."
+     }
+    },
+    {
+     "target": "steps",
+     "title": "2. Encode",
+     "action": "ph1",
+     "expect": "ph1",
+     "text": {
+      "guided": "Every simulated window goes through the encoder, which condenses it into a short summary: a point on a sphere.",
+      "standard": "Every simulated window goes through the encoder, which condenses it into a short summary: a point on a sphere. The encoder normalises each window by itself and never uses statistics of the batch, so the batches meet only through the encoder’s shared weights. What the summary looks like is what training changes.",
+      "expert": "Every simulated window goes through the encoder, which condenses it into a short summary: a point on a sphere. The encoder normalises each window by itself and never uses statistics of the batch, so the batches meet only through the encoder’s shared weights. What the summary looks like is what training changes. In formulas: z_{i} = h_{ψ}(x_{i}) ∈ S^{E−1}, one call for 𝓑_{sim}. Code: joint_model.py:JointDSNNPE.encode, assert_no_batchnorm; joint_train.py:train_joint",
+      "author": "Every simulated window goes through the encoder, which condenses it into a short summary: a point on a sphere. The encoder normalises each window by itself and never uses statistics of the batch, so the batches meet only through the encoder’s shared weights. What the summary looks like is what training changes. In formulas: z_{i} = h_{ψ}(x_{i}) ∈ S^{E−1}, one call for 𝓑_{sim}. Code: joint_model.py:JointDSNNPE.encode, assert_no_batchnorm; joint_train.py:train_joint Shared by the three arms: the encoder’s architecture and its weights ψ are one object; the arm decides only which batches it reads."
+     }
+    },
+    {
+     "target": "steps",
+     "title": "3. Through the flow",
+     "action": "ph2",
+     "expect": "ph2",
+     "text": {
+      "guided": "The flow reads each summary and predicts a distribution over the parameters; the step scores how plausible the true parameters are under it.",
+      "standard": "The flow reads each summary and predicts a distribution over the parameters; the step scores how plausible the true parameters are under it. The score depends on both networks: on the flow directly, and on the encoder through the summary.",
+      "expert": "The flow reads each summary and predicts a distribution over the parameters; the step scores how plausible the true parameters are under it. The score depends on both networks: on the flow directly, and on the encoder through the summary. In formulas: ℓ_{i} = −log q_{ω}(θ_{i} | h_{ψ}(x_{i})), per row of 𝓑_{sim}. Code: joint_model.py:JointDSNNPE.npe_loss",
+      "author": "The flow reads each summary and predicts a distribution over the parameters; the step scores how plausible the true parameters are under it. The score depends on both networks: on the flow directly, and on the encoder through the summary. In formulas: ℓ_{i} = −log q_{ω}(θ_{i} | h_{ψ}(x_{i})), per row of 𝓑_{sim}. Code: joint_model.py:JointDSNNPE.npe_loss The flow q_{ω} is the same object in every arm: sbi’s neural spline flow with the encoder inside its estimator."
+     }
+    },
+    {
+     "target": "steps",
+     "title": "4. The loss terms",
+     "action": "ph3",
+     "expect": "ph3",
+     "text": {
+      "guided": "The step’s loss is computed: the less plausible the true parameters look to the flow, the larger it is.",
+      "standard": "The step’s loss is computed: the less plausible the true parameters look to the flow, the larger it is. The loss counts with weight one, averaged over the simulated batch.",
+      "expert": "The step’s loss is computed: the less plausible the true parameters look to the flow, the larger it is. The loss counts with weight one, averaged over the simulated batch. In formulas: (1/B_{sim}) Σ_{i ∈ 𝓑_{sim}} ℓ_{i}, weight 1. Code: joint_train.py:train_joint; joint_model.py:JointDSNNPE.npe_loss",
+      "author": "The step’s loss is computed: the less plausible the true parameters look to the flow, the larger it is. The loss counts with weight one, averaged over the simulated batch. In formulas: (1/B_{sim}) Σ_{i ∈ 𝓑_{sim}} ℓ_{i}, weight 1. Code: joint_train.py:train_joint; joint_model.py:JointDSNNPE.npe_loss Fixed by @A1@: the objective is the NPE term alone, so every difference of @A2@ or @A5@ from @A1@ is the effect of their extra term."
+     }
+    },
+    {
+     "target": "steps",
+     "title": "5. Add them up",
+     "action": "ph4",
+     "expect": "ph4",
+     "text": {
+      "guided": "The step has one loss, so the sum is that loss.",
+      "standard": "The step has one loss, so the sum is that loss. A term whose weight is zero or whose batch is empty is simply not added. Early stopping later reads only the held-out prediction score, never this sum.",
+      "expert": "The step has one loss, so the sum is that loss. A term whose weight is zero or whose batch is empty is simply not added. Early stopping later reads only the held-out prediction score, never this sum. In formulas: L̂_{step} = (1/B_{sim}) Σ_{i ∈ 𝓑_{sim}} ℓ_{i}. Code: joint_train.py:train_joint",
+      "author": "The step has one loss, so the sum is that loss. A term whose weight is zero or whose batch is empty is simply not added. Early stopping later reads only the held-out prediction score, never this sum. In formulas: L̂_{step} = (1/B_{sim}) Σ_{i ∈ 𝓑_{sim}} ℓ_{i}. Code: joint_train.py:train_joint Shared: the stopping rule reads the NPE validation score alone, so an extra term cannot buy patience for a worsening posterior."
+     }
+    },
+    {
+     "target": "steps",
+     "title": "6. Gradients flow back",
+     "action": "ph5",
+     "expect": "ph5",
+     "text": {
+      "guided": "Learning signals flow backwards from the loss and reach both the flow and the encoder.",
+      "standard": "Learning signals flow backwards from the loss and reach both the flow and the encoder. Both networks learn from the same loss: the encoder learns the summary the flow needs.",
+      "expert": "Learning signals flow backwards from the loss and reach both the flow and the encoder. Both networks learn from the same loss: the encoder learns the summary the flow needs. In formulas: ∇_{ω} L̂_{step} = ∇_{ω}((1/B_{sim}) Σ ℓ_{i}); ∇_{ψ} L̂_{step} = ∇_{ψ}((1/B_{sim}) Σ ℓ_{i}). Code: joint_train.py:train_joint (total.backward)",
+      "author": "Learning signals flow backwards from the loss and reach both the flow and the encoder. Both networks learn from the same loss: the encoder learns the summary the flow needs. In formulas: ∇_{ω} L̂_{step} = ∇_{ω}((1/B_{sim}) Σ ℓ_{i}); ∇_{ψ} L̂_{step} = ∇_{ψ}((1/B_{sim}) Σ ℓ_{i}). Code: joint_train.py:train_joint (total.backward) Fixed by @A1@: both weights answer one objective."
+     }
+    },
+    {
+     "target": "steps",
+     "title": "7. Clip",
+     "action": "ph6",
+     "expect": "ph6",
+     "text": {
+      "guided": "If the combined signal is too strong it is scaled down as a whole, so no single step moves the weights too far.",
+      "standard": "If the combined signal is too strong it is scaled down as a whole, so no single step moves the weights too far. One scale factor for all weights together.",
+      "expert": "If the combined signal is too strong it is scaled down as a whole, so no single step moves the weights too far. One scale factor for all weights together. In formulas: Γ̃_{τ} = ϱ_{τ} Γ_{τ}, ϱ_{τ} = min(1, γ_{clip}/(‖Γ_{τ}‖ + 10^{−6})), one norm over every parameter of (ψ, ω). Code: joint_train.py:train_joint (torch.nn.utils.clip_grad_norm_)",
+      "author": "If the combined signal is too strong it is scaled down as a whole, so no single step moves the weights too far. One scale factor for all weights together. In formulas: Γ̃_{τ} = ϱ_{τ} Γ_{τ}, ϱ_{τ} = min(1, γ_{clip}/(‖Γ_{τ}‖ + 10^{−6})), one norm over every parameter of (ψ, ω). Code: joint_train.py:train_joint (torch.nn.utils.clip_grad_norm_) Shared: the clip threshold is the training configuration’s, the same in all three arms."
+     }
+    },
+    {
+     "target": "steps",
+     "title": "8. Update the weights",
+     "action": "ph7",
+     "expect": "ph7",
+     "text": {
+      "guided": "The encoder’s and the flow’s weights both take one small step, and the next training step begins.",
+      "standard": "The encoder’s and the flow’s weights both take one small step, and the next training step begins. The optimiser scales each weight’s step by the history of its own signal, so it reads the shape of the signal more than its size.",
+      "expert": "The encoder’s and the flow’s weights both take one small step, and the next training step begins. The optimiser scales each weight’s step by the history of its own signal, so it reads the shape of the signal more than its size. In formulas: ϖ_{τ} = (1 − η γ_{wd}) ϖ_{τ−1} − η u_{τ}, u_{τ} = μ̄^{(1)}_{τ} / (√μ̄^{(2)}_{τ} + ε_{adam}) elementwise; ϖ the requires_grad part of (ψ, ω). Code: joint_train.py:train_joint (torch.optim.AdamW)",
+      "author": "The encoder’s and the flow’s weights both take one small step, and the next training step begins. The optimiser scales each weight’s step by the history of its own signal, so it reads the shape of the signal more than its size. In formulas: ϖ_{τ} = (1 − η γ_{wd}) ϖ_{τ−1} − η u_{τ}, u_{τ} = μ̄^{(1)}_{τ} / (√μ̄^{(2)}_{τ} + ε_{adam}) elementwise; ϖ the requires_grad part of (ψ, ω). Code: joint_train.py:train_joint (torch.optim.AdamW) Shared: learning rate, betas and weight decay are the same settings in all three arms, so the arms differ only in their objective."
+     }
+    },
+    {
+     "target": "strip",
+     "title": "Compare with the other arms",
+     "text": {
+      "guided": "The table below sums up how @A1@ differs from the other two arms.",
+      "standard": "The table below sums up how @A1@ differs from the other two arms: what it reads, which losses it adds and where their learning signals go.",
+      "expert": "The table’s rows are the loss, the batches read, the gradients on ω and on ψ, the stopped gradients and the extra settings.",
+      "author": "The table’s rows are the loss, the batches read, the gradients on ω and on ψ, the stopped gradients and the extra settings; everything else is shared by the arms."
+     }
+    }
+   ]
+  },
+  {
+   "id": "arm_A2",
+   "title": "One training step of @A2@",
+   "about": "The eight parts of one step of @A2@ (with the metric term), on the synthetic data.",
+   "minutes": 4,
+   "steps": [
+    {
+     "target": "arms",
+     "title": "Set up @A2@ on the synthetic data",
+     "action": "startA2",
+     "expect": "startA2",
+     "text": {
+      "guided": "This tour plays one training step of @A2@ on the synthetic tutorial data, one part at a time. Press \"Do it for me\" to choose the arm and the data.",
+      "standard": "This tour plays one training step of @A2@ on the synthetic tutorial data. \"Do it for me\" chooses the arm, the data source and the start of the step; then each tour step opens one of the eight parts.",
+      "expert": "Sets the arm, the data source \"synthetic\" and t = 0. Each following step jumps to the end of one of the eight parts of joint_train.py:train_joint’s loop body.",
+      "author": "Sets the arm, the synthetic data source and t = 0. The eight parts are the loop body of joint_train.py:train_joint; what each part fixes in a shared model is said at its end."
+     }
+    },
+    {
+     "target": "steps",
+     "title": "1. Draw the batches",
+     "action": "ph0",
+     "expect": "ph0",
+     "text": {
+      "guided": "The step draws a batch of simulated examples, each a set of model parameters with the activity simulated from it, and a batch of recorded windows balanced across the experimental conditions, each with its condition label. In the synthetic data the labelled batch comes from one cohort of 324 windows: 32 are requested, so 10 of each of the 3 conditions are drawn.",
+      "standard": "The step draws a batch of simulated examples, each a set of model parameters with the activity simulated from it, and a batch of recorded windows balanced across the experimental conditions, each with its condition label. In the synthetic data the labelled batch comes from one cohort of 324 windows: 32 are requested, so 10 of each of the 3 conditions are drawn. Each batch has its own random generator, so the size of one batch never changes which rows another batch draws. @A2@ reads two batches; the replicate stream is empty. Every condition contributes the same number of windows, whatever its share of the recordings.",
+      "expert": "The step draws a batch of simulated examples, each a set of model parameters with the activity simulated from it, and a batch of recorded windows balanced across the experimental conditions, each with its condition label. In the synthetic data the labelled batch comes from one cohort of 324 windows: 32 are requested, so 10 of each of the 3 conditions are drawn. Each batch has its own random generator, so the size of one batch never changes which rows another batch draws. @A2@ reads two batches; the replicate stream is empty. Every condition contributes the same number of windows, whatever its share of the recordings. In formulas: 𝓑_{sim}: B_{sim} rows (θ_{i}, x_{i}) i.i.d. from p_{sim}; (X^{real}_{met}, y^{real}_{met}): n_{c} = max(1, ⌊B_{met}/C⌋) real windows of each class c, uniform with replacement within the class. Code: joint_batches.py:ThreeStreamBatcher.sim_batch, met_batch; run_joint_arms.py:arm_config",
+      "author": "The step draws a batch of simulated examples, each a set of model parameters with the activity simulated from it, and a batch of recorded windows balanced across the experimental conditions, each with its condition label. In the synthetic data the labelled batch comes from one cohort of 324 windows: 32 are requested, so 10 of each of the 3 conditions are drawn. Each batch has its own random generator, so the size of one batch never changes which rows another batch draws. @A2@ reads two batches; the replicate stream is empty. Every condition contributes the same number of windows, whatever its share of the recordings. In formulas: 𝓑_{sim}: B_{sim} rows (θ_{i}, x_{i}) i.i.d. from p_{sim}; (X^{real}_{met}, y^{real}_{met}): n_{c} = max(1, ⌊B_{met}/C⌋) real windows of each class c, uniform with replacement within the class. Code: joint_batches.py:ThreeStreamBatcher.sim_batch, met_batch; run_joint_arms.py:arm_config Fixed by @A2@: the recordings and their condition labels become training data, and the number of classes C is counted from them; the model is tied to the labelling of the cohort it trained on."
+     }
+    },
+    {
+     "target": "steps",
+     "title": "2. Encode",
+     "action": "ph1",
+     "expect": "ph1",
+     "text": {
+      "guided": "Every window, simulated or recorded, goes through the same encoder, which condenses it into a short summary: a point on a sphere.",
+      "standard": "Every window, simulated or recorded, goes through the same encoder, which condenses it into a short summary: a point on a sphere. The encoder normalises each window by itself and never uses statistics of the batch, so the batches meet only through the encoder’s shared weights. What the summary looks like is what training changes.",
+      "expert": "Every window, simulated or recorded, goes through the same encoder, which condenses it into a short summary: a point on a sphere. The encoder normalises each window by itself and never uses statistics of the batch, so the batches meet only through the encoder’s shared weights. What the summary looks like is what training changes. In formulas: z_{i} = h_{ψ}(x_{i}) for 𝓑_{sim}, and h_{ψ}(X^{real}_{met}) in a separate call; GroupNorm only, so z of a row depends on ψ and that row alone. Code: joint_model.py:JointDSNNPE.encode, assert_no_batchnorm; joint_train.py:train_joint",
+      "author": "Every window, simulated or recorded, goes through the same encoder, which condenses it into a short summary: a point on a sphere. The encoder normalises each window by itself and never uses statistics of the batch, so the batches meet only through the encoder’s shared weights. What the summary looks like is what training changes. In formulas: z_{i} = h_{ψ}(x_{i}) for 𝓑_{sim}, and h_{ψ}(X^{real}_{met}) in a separate call; GroupNorm only, so z of a row depends on ψ and that row alone. Code: joint_model.py:JointDSNNPE.encode, assert_no_batchnorm; joint_train.py:train_joint Shared by the three arms: the encoder’s architecture and its weights ψ are one object; the arm decides only which batches it reads."
+     }
+    },
+    {
+     "target": "steps",
+     "title": "3. Through the flow",
+     "action": "ph2",
+     "expect": "ph2",
+     "text": {
+      "guided": "The flow reads each simulated summary and scores how plausible the true parameters are. The labelled windows skip the flow: their summaries are compared with one another directly.",
+      "standard": "The flow reads each simulated summary and scores how plausible the true parameters are. The labelled windows skip the flow: their summaries are compared with one another directly. The score of the simulated examples depends on both networks; the comparison of the labelled windows depends on the encoder alone.",
+      "expert": "The flow reads each simulated summary and scores how plausible the true parameters are. The labelled windows skip the flow: their summaries are compared with one another directly. The score of the simulated examples depends on both networks; the comparison of the labelled windows depends on the encoder alone. In formulas: ℓ_{i} = −log q_{ω}(θ_{i} | h_{ψ}(x_{i})), per row of 𝓑_{sim}; the metric batch is not passed to q_{ω}. Code: joint_model.py:JointDSNNPE.npe_loss; joint_train.py:train_joint",
+      "author": "The flow reads each simulated summary and scores how plausible the true parameters are. The labelled windows skip the flow: their summaries are compared with one another directly. The score of the simulated examples depends on both networks; the comparison of the labelled windows depends on the encoder alone. In formulas: ℓ_{i} = −log q_{ω}(θ_{i} | h_{ψ}(x_{i})), per row of 𝓑_{sim}; the metric batch is not passed to q_{ω}. Code: joint_model.py:JointDSNNPE.npe_loss; joint_train.py:train_joint The flow q_{ω} is the same object in every arm: sbi’s neural spline flow with the encoder inside its estimator."
+     }
+    },
+    {
+     "target": "steps",
+     "title": "4. The loss terms",
+     "action": "ph3",
+     "expect": "ph3",
+     "text": {
+      "guided": "Two losses are computed. The first grows when the true parameters look implausible to the flow. The second grows when summaries of windows from the same condition are not closer together than summaries from different conditions.",
+      "standard": "Two losses are computed. The first grows when the true parameters look implausible to the flow. The second grows when summaries of windows from the same condition are not closer together than summaries from different conditions. The first loss counts with weight one; the second is multiplied by its own weight. Which window pairs it compares is chosen inside the batch by the mining rule, and how far apart they must be by the margin.",
+      "expert": "Two losses are computed. The first grows when the true parameters look implausible to the flow. The second grows when summaries of windows from the same condition are not closer together than summaries from different conditions. The first loss counts with weight one; the second is multiplied by its own weight. Which window pairs it compares is chosen inside the batch by the mining rule, and how far apart they must be by the margin. In formulas: (1/B_{sim}) Σ_{i ∈ 𝓑_{sim}} ℓ_{i}, weight 1; λ_{dsn} ℓ_{DSN}(h_{ψ}(X^{real}_{met}), y^{real}_{met}, 𝒯_{mined}), cosine distance on the sphere, 𝒯_{mined} the triplets the miner selects in the batch. Code: joint_train.py:train_joint; dsn_loss_adapter.py:DSNLossAdapter.__call__, build_dsn_loss",
+      "author": "Two losses are computed. The first grows when the true parameters look implausible to the flow. The second grows when summaries of windows from the same condition are not closer together than summaries from different conditions. The first loss counts with weight one; the second is multiplied by its own weight. Which window pairs it compares is chosen inside the batch by the mining rule, and how far apart they must be by the margin. In formulas: (1/B_{sim}) Σ_{i ∈ 𝓑_{sim}} ℓ_{i}, weight 1; λ_{dsn} ℓ_{DSN}(h_{ψ}(X^{real}_{met}), y^{real}_{met}, 𝒯_{mined}), cosine distance on the sphere, 𝒯_{mined} the triplets the miner selects in the batch. Code: joint_train.py:train_joint; dsn_loss_adapter.py:DSNLossAdapter.__call__, build_dsn_loss Fixed by @A2@: the metric loss’s composition (its type, mining rule, margin and separation weight) becomes part of the model’s definition."
+     }
+    },
+    {
+     "target": "steps",
+     "title": "5. Add them up",
+     "action": "ph4",
+     "expect": "ph4",
+     "text": {
+      "guided": "The losses are added into one number for this step.",
+      "standard": "The losses are added into one number for this step. A term whose weight is zero or whose batch is empty is simply not added. Early stopping later reads only the held-out prediction score, never this sum.",
+      "expert": "The losses are added into one number for this step. A term whose weight is zero or whose batch is empty is simply not added. Early stopping later reads only the held-out prediction score, never this sum. In formulas: L̂_{step} = (1/B_{sim}) Σ_{i ∈ 𝓑_{sim}} ℓ_{i} + λ_{dsn} ℓ_{DSN}. Code: joint_train.py:train_joint",
+      "author": "The losses are added into one number for this step. A term whose weight is zero or whose batch is empty is simply not added. Early stopping later reads only the held-out prediction score, never this sum. In formulas: L̂_{step} = (1/B_{sim}) Σ_{i ∈ 𝓑_{sim}} ℓ_{i} + λ_{dsn} ℓ_{DSN}. Code: joint_train.py:train_joint Shared: the stopping rule reads the NPE validation score alone, so an extra term cannot buy patience for a worsening posterior."
+     }
+    },
+    {
+     "target": "steps",
+     "title": "6. Gradients flow back",
+     "action": "ph5",
+     "expect": "ph5",
+     "text": {
+      "guided": "Learning signals flow backwards. The prediction loss reaches both the flow and the encoder; the grouping loss reaches only the encoder, since it never passed through the flow.",
+      "standard": "Learning signals flow backwards. The prediction loss reaches both the flow and the encoder; the grouping loss reaches only the encoder, since it never passed through the flow. On the encoder the two signals add and may pull in different directions; once per epoch, outside the steps, the code measures how well they agree.",
+      "expert": "Learning signals flow backwards. The prediction loss reaches both the flow and the encoder; the grouping loss reaches only the encoder, since it never passed through the flow. On the encoder the two signals add and may pull in different directions; once per epoch, outside the steps, the code measures how well they agree. In formulas: ∇_{ω} L̂_{step} = ∇_{ω}((1/B_{sim}) Σ ℓ_{i}); ∇_{ψ} L̂_{step} = ∇_{ψ}((1/B_{sim}) Σ ℓ_{i}) + λ_{dsn} ∇_{ψ} ℓ_{DSN}; ρ_{grad}, the cosine of the two ψ-gradients, on one probe batch per epoch. Code: joint_train.py:train_joint (total.backward), gradient_cosine",
+      "author": "Learning signals flow backwards. The prediction loss reaches both the flow and the encoder; the grouping loss reaches only the encoder, since it never passed through the flow. On the encoder the two signals add and may pull in different directions; once per epoch, outside the steps, the code measures how well they agree. In formulas: ∇_{ω} L̂_{step} = ∇_{ω}((1/B_{sim}) Σ ℓ_{i}); ∇_{ψ} L̂_{step} = ∇_{ψ}((1/B_{sim}) Σ ℓ_{i}) + λ_{dsn} ∇_{ψ} ℓ_{DSN}; ρ_{grad}, the cosine of the two ψ-gradients, on one probe batch per epoch. Code: joint_train.py:train_joint (total.backward), gradient_cosine Fixed by @A2@: the zero gradient on ω is a property of the objective, since the metric loss is a function of the summary alone."
+     }
+    },
+    {
+     "target": "steps",
+     "title": "7. Clip",
+     "action": "ph6",
+     "expect": "ph6",
+     "text": {
+      "guided": "If the combined signal is too strong it is scaled down as a whole, so no single step moves the weights too far.",
+      "standard": "If the combined signal is too strong it is scaled down as a whole, so no single step moves the weights too far. One scale factor for all weights together: a large extra term can shrink the prediction loss’s step on the flow as well.",
+      "expert": "If the combined signal is too strong it is scaled down as a whole, so no single step moves the weights too far. One scale factor for all weights together: a large extra term can shrink the prediction loss’s step on the flow as well. In formulas: Γ̃_{τ} = ϱ_{τ} Γ_{τ}, ϱ_{τ} = min(1, γ_{clip}/(‖Γ_{τ}‖ + 10^{−6})), one norm over every parameter of (ψ, ω). Code: joint_train.py:train_joint (torch.nn.utils.clip_grad_norm_)",
+      "author": "If the combined signal is too strong it is scaled down as a whole, so no single step moves the weights too far. One scale factor for all weights together: a large extra term can shrink the prediction loss’s step on the flow as well. In formulas: Γ̃_{τ} = ϱ_{τ} Γ_{τ}, ϱ_{τ} = min(1, γ_{clip}/(‖Γ_{τ}‖ + 10^{−6})), one norm over every parameter of (ψ, ω). Code: joint_train.py:train_joint (torch.nn.utils.clip_grad_norm_) Shared: the clip threshold is the training configuration’s, the same in all three arms."
+     }
+    },
+    {
+     "target": "steps",
+     "title": "8. Update the weights",
+     "action": "ph7",
+     "expect": "ph7",
+     "text": {
+      "guided": "The encoder’s and the flow’s weights both take one small step, and the next training step begins.",
+      "standard": "The encoder’s and the flow’s weights both take one small step, and the next training step begins. The optimiser scales each weight’s step by the history of its own signal, so it reads the shape of the signal more than its size.",
+      "expert": "The encoder’s and the flow’s weights both take one small step, and the next training step begins. The optimiser scales each weight’s step by the history of its own signal, so it reads the shape of the signal more than its size. In formulas: ϖ_{τ} = (1 − η γ_{wd}) ϖ_{τ−1} − η u_{τ}, u_{τ} = μ̄^{(1)}_{τ} / (√μ̄^{(2)}_{τ} + ε_{adam}) elementwise; ϖ the requires_grad part of (ψ, ω). Code: joint_train.py:train_joint (torch.optim.AdamW)",
+      "author": "The encoder’s and the flow’s weights both take one small step, and the next training step begins. The optimiser scales each weight’s step by the history of its own signal, so it reads the shape of the signal more than its size. In formulas: ϖ_{τ} = (1 − η γ_{wd}) ϖ_{τ−1} − η u_{τ}, u_{τ} = μ̄^{(1)}_{τ} / (√μ̄^{(2)}_{τ} + ε_{adam}) elementwise; ϖ the requires_grad part of (ψ, ω). Code: joint_train.py:train_joint (torch.optim.AdamW) Shared: learning rate, betas and weight decay are the same settings in all three arms, so the arms differ only in their objective."
+     }
+    },
+    {
+     "target": "strip",
+     "title": "Compare with the other arms",
+     "text": {
+      "guided": "The table below sums up how @A2@ differs from the other two arms.",
+      "standard": "The table below sums up how @A2@ differs from the other two arms: what it reads, which losses it adds and where their learning signals go.",
+      "expert": "The table’s rows are the loss, the batches read, the gradients on ω and on ψ, the stopped gradients and the extra settings.",
+      "author": "The table’s rows are the loss, the batches read, the gradients on ω and on ψ, the stopped gradients and the extra settings; everything else is shared by the arms."
+     }
+    }
+   ]
+  },
+  {
+   "id": "arm_A5",
+   "title": "One training step of @A5@",
+   "about": "The eight parts of one step of @A5@ (with the replicate term), on the synthetic data.",
+   "minutes": 4,
+   "steps": [
+    {
+     "target": "arms",
+     "title": "Set up @A5@ on the synthetic data",
+     "action": "startA5",
+     "expect": "startA5",
+     "text": {
+      "guided": "This tour plays one training step of @A5@ on the synthetic tutorial data, one part at a time. Press \"Do it for me\" to choose the arm and the data.",
+      "standard": "This tour plays one training step of @A5@ on the synthetic tutorial data. \"Do it for me\" chooses the arm, the data source and the start of the step; then each tour step opens one of the eight parts.",
+      "expert": "Sets the arm, the data source \"synthetic\" and t = 0. Each following step jumps to the end of one of the eight parts of joint_train.py:train_joint’s loop body.",
+      "author": "Sets the arm, the synthetic data source and t = 0. The eight parts are the loop body of joint_train.py:train_joint; what each part fixes in a shared model is said at its end."
+     }
+    },
+    {
+     "target": "steps",
+     "title": "1. Draw the batches",
+     "action": "ph0",
+     "expect": "ph0",
+     "text": {
+      "guided": "The step draws a batch of simulated examples, each a set of model parameters with the activity simulated from it, and a few pairs of recorded windows: the two windows of a pair come from one donor recorded in two different wells. No label is read. In the synthetic data the cohort of 324 windows has 972 replicate pairs, 36 for each of its 27 donors; a step draws 4 of them.",
+      "standard": "The step draws a batch of simulated examples, each a set of model parameters with the activity simulated from it, and a few pairs of recorded windows: the two windows of a pair come from one donor recorded in two different wells. No label is read. In the synthetic data the cohort of 324 windows has 972 replicate pairs, 36 for each of its 27 donors; a step draws 4 of them. Each batch has its own random generator, so the size of one batch never changes which rows another batch draws. @A5@ reads two batches; the labelled stream is empty. A cohort with no donor recorded in two wells has no pair, and the run refuses to start.",
+      "expert": "The step draws a batch of simulated examples, each a set of model parameters with the activity simulated from it, and a few pairs of recorded windows: the two windows of a pair come from one donor recorded in two different wells. No label is read. In the synthetic data the cohort of 324 windows has 972 replicate pairs, 36 for each of its 27 donors; a step draws 4 of them. Each batch has its own random generator, so the size of one batch never changes which rows another batch draws. @A5@ reads two batches; the labelled stream is empty. A cohort with no donor recorded in two wells has no pair, and the run refuses to start. In formulas: 𝓑_{sim}: B_{sim} rows (θ_{i}, x_{i}) i.i.d. from p_{sim}; 𝓑_{rep}: min(B_{rep}, N_{pair}) distinct pairs (x_{g}, x_{g′}), two rows of one donor in two different wells. Code: joint_batches.py:ThreeStreamBatcher.sim_batch, rep_batch, enumerate_donor_pairs; run_joint_arms.py:arm_config",
+      "author": "The step draws a batch of simulated examples, each a set of model parameters with the activity simulated from it, and a few pairs of recorded windows: the two windows of a pair come from one donor recorded in two different wells. No label is read. In the synthetic data the cohort of 324 windows has 972 replicate pairs, 36 for each of its 27 donors; a step draws 4 of them. Each batch has its own random generator, so the size of one batch never changes which rows another batch draws. @A5@ reads two batches; the labelled stream is empty. A cohort with no donor recorded in two wells has no pair, and the run refuses to start. In formulas: 𝓑_{sim}: B_{sim} rows (θ_{i}, x_{i}) i.i.d. from p_{sim}; 𝓑_{rep}: min(B_{rep}, N_{pair}) distinct pairs (x_{g}, x_{g′}), two rows of one donor in two different wells. Code: joint_batches.py:ThreeStreamBatcher.sim_batch, rep_batch, enumerate_donor_pairs; run_joint_arms.py:arm_config Fixed by @A5@: the recordings become training data without labels, but the pair rule (which rows count as replicates) is part of the model’s definition."
+     }
+    },
+    {
+     "target": "steps",
+     "title": "2. Encode",
+     "action": "ph1",
+     "expect": "ph1",
+     "text": {
+      "guided": "Every window, simulated or recorded, goes through the same encoder, which condenses it into a short summary: a point on a sphere.",
+      "standard": "Every window, simulated or recorded, goes through the same encoder, which condenses it into a short summary: a point on a sphere. The encoder normalises each window by itself and never uses statistics of the batch, so the batches meet only through the encoder’s shared weights. What the summary looks like is what training changes.",
+      "expert": "Every window, simulated or recorded, goes through the same encoder, which condenses it into a short summary: a point on a sphere. The encoder normalises each window by itself and never uses statistics of the batch, so the batches meet only through the encoder’s shared weights. What the summary looks like is what training changes. In formulas: z_{i} = h_{ψ}(x_{i}) for 𝓑_{sim}; z_{g} = h_{ψ}(x_{g}) and z_{g′} = h_{ψ}(x_{g′}) in separate calls; GroupNorm only, so z of a row depends on ψ and that row alone. Code: joint_model.py:JointDSNNPE.encode, assert_no_batchnorm; joint_train.py:train_joint",
+      "author": "Every window, simulated or recorded, goes through the same encoder, which condenses it into a short summary: a point on a sphere. The encoder normalises each window by itself and never uses statistics of the batch, so the batches meet only through the encoder’s shared weights. What the summary looks like is what training changes. In formulas: z_{i} = h_{ψ}(x_{i}) for 𝓑_{sim}; z_{g} = h_{ψ}(x_{g}) and z_{g′} = h_{ψ}(x_{g′}) in separate calls; GroupNorm only, so z of a row depends on ψ and that row alone. Code: joint_model.py:JointDSNNPE.encode, assert_no_batchnorm; joint_train.py:train_joint Shared by the three arms: the encoder’s architecture and its weights ψ are one object; the arm decides only which batches it reads."
+     }
+    },
+    {
+     "target": "steps",
+     "title": "3. Through the flow",
+     "action": "ph2",
+     "expect": "ph2",
+     "text": {
+      "guided": "The flow reads each simulated summary and scores how plausible the true parameters are. For each recorded window it also draws many plausible parameter sets, while its own weights are held still.",
+      "standard": "The flow reads each simulated summary and scores how plausible the true parameters are. For each recorded window it also draws many plausible parameter sets, while its own weights are held still. The draws are reparameterised: they shift when the summary shifts, so the encoder can be taught through them. The flow’s weights are switched off for learning during these draws only, and switched back on after.",
+      "expert": "The flow reads each simulated summary and scores how plausible the true parameters are. For each recorded window it also draws many plausible parameter sets, while its own weights are held still. The draws are reparameterised: they shift when the summary shifts, so the encoder can be taught through them. The flow’s weights are switched off for learning during these draws only, and switched back on after. In formulas: ℓ_{i} = −log q_{ω}(θ_{i} | h_{ψ}(x_{i})); θ^{(s)}_{g} ~ q_{ω}(· | z_{g}), s = 1, …, S_{mc}, reparameterised, ω with requires_grad off; m̂_{g}, Ĉ_{g} the sample mean and covariance (ddof 1), the same for g′. Code: joint_model.py:JointDSNNPE.npe_loss, rsample_posterior; joint_losses.py:stop_grad_params, posterior_moments",
+      "author": "The flow reads each simulated summary and scores how plausible the true parameters are. For each recorded window it also draws many plausible parameter sets, while its own weights are held still. The draws are reparameterised: they shift when the summary shifts, so the encoder can be taught through them. The flow’s weights are switched off for learning during these draws only, and switched back on after. In formulas: ℓ_{i} = −log q_{ω}(θ_{i} | h_{ψ}(x_{i})); θ^{(s)}_{g} ~ q_{ω}(· | z_{g}), s = 1, …, S_{mc}, reparameterised, ω with requires_grad off; m̂_{g}, Ĉ_{g} the sample mean and covariance (ddof 1), the same for g′. Code: joint_model.py:JointDSNNPE.npe_loss, rsample_posterior; joint_losses.py:stop_grad_params, posterior_moments Fixed by @A5@: the number of draws S_{mc} sets the cost of every step and the noise of the replicate statistic; the stop-gradient must name the flow’s parameters, not the estimator, which holds the encoder too."
+     }
+    },
+    {
+     "target": "steps",
+     "title": "4. The loss terms",
+     "action": "ph3",
+     "expect": "ph3",
+     "text": {
+      "guided": "Two losses are computed. The first grows when the true parameters look implausible to the flow. The second compares the two wells of each pair: their predicted parameters should differ by about as much as their uncertainty allows, neither much more nor much less.",
+      "standard": "Two losses are computed. The first grows when the true parameters look implausible to the flow. The second compares the two wells of each pair: their predicted parameters should differ by about as much as their uncertainty allows, neither much more nor much less. The first loss counts with weight one; the second is multiplied by its weight and by a ramp that grows from zero to one over the warm-up share of training. The uncertainty it compares against is computed afresh in every step but is held fixed for learning.",
+      "expert": "Two losses are computed. The first grows when the true parameters look implausible to the flow. The second compares the two wells of each pair: their predicted parameters should differ by about as much as their uncertainty allows, neither much more nor much less. The first loss counts with weight one; the second is multiplied by its weight and by a ramp that grows from zero to one over the warm-up share of training. The uncertainty it compares against is computed afresh in every step but is held fixed for learning. In formulas: (1/B_{sim}) Σ ℓ_{i}, weight 1; C̄ = (Ĉ_{g} + Ĉ_{g′})/2, detached; T̂_{gg′} = Δ̂_{gg′}^{⊤} (2C̄)^{−1} Δ̂_{gg′} − d_{θ}/S_{mc}, Δ̂_{gg′} = m̂_{g} − m̂_{g′}; p̂_{eff} = d_{θ} − tr(Σ_{0}^{−1} C̄); ℓ_{rep} = (log T̂_{gg′} − log p̂_{eff})^{2}, both clamped below before the log; weight λ_{rep} r_{rep}(t), r_{rep}(t) = min(1, t/t_{warm}), t = n_{done}/n_{plan}. Code: joint_losses.py:ReplicateConsistencyLoss.forward, replicate_statistic, p_eff_from_trace, replicate_loss, ReplicateConsistencyLoss.ramp; joint_train.py:train_joint (set_progress)",
+      "author": "Two losses are computed. The first grows when the true parameters look implausible to the flow. The second compares the two wells of each pair: their predicted parameters should differ by about as much as their uncertainty allows, neither much more nor much less. The first loss counts with weight one; the second is multiplied by its weight and by a ramp that grows from zero to one over the warm-up share of training. The uncertainty it compares against is computed afresh in every step but is held fixed for learning. In formulas: (1/B_{sim}) Σ ℓ_{i}, weight 1; C̄ = (Ĉ_{g} + Ĉ_{g′})/2, detached; T̂_{gg′} = Δ̂_{gg′}^{⊤} (2C̄)^{−1} Δ̂_{gg′} − d_{θ}/S_{mc}, Δ̂_{gg′} = m̂_{g} − m̂_{g′}; p̂_{eff} = d_{θ} − tr(Σ_{0}^{−1} C̄); ℓ_{rep} = (log T̂_{gg′} − log p̂_{eff})^{2}, both clamped below before the log; weight λ_{rep} r_{rep}(t), r_{rep}(t) = min(1, t/t_{warm}), t = n_{done}/n_{plan}. Code: joint_losses.py:ReplicateConsistencyLoss.forward, replicate_statistic, p_eff_from_trace, replicate_loss, ReplicateConsistencyLoss.ramp; joint_train.py:train_joint (set_progress) Fixed by @A5@: the target p̂_{eff} uses the prior box’s covariance Σ_{0} over all d_{θ} axes, so the prior is part of the replicate term; at t = 0 the ramp is 0, so the first step adds nothing from it."
+     }
+    },
+    {
+     "target": "steps",
+     "title": "5. Add them up",
+     "action": "ph4",
+     "expect": "ph4",
+     "text": {
+      "guided": "The losses are added into one number for this step.",
+      "standard": "The losses are added into one number for this step. A term whose weight is zero or whose batch is empty is simply not added. Early stopping later reads only the held-out prediction score, never this sum.",
+      "expert": "The losses are added into one number for this step. A term whose weight is zero or whose batch is empty is simply not added. Early stopping later reads only the held-out prediction score, never this sum. In formulas: L̂_{step} = (1/B_{sim}) Σ_{i ∈ 𝓑_{sim}} ℓ_{i} + λ_{rep} r_{rep}(t) (1/|𝓑_{rep}|) Σ_{(g, g′) ∈ 𝓑_{rep}} ℓ_{rep}. Code: joint_train.py:train_joint",
+      "author": "The losses are added into one number for this step. A term whose weight is zero or whose batch is empty is simply not added. Early stopping later reads only the held-out prediction score, never this sum. In formulas: L̂_{step} = (1/B_{sim}) Σ_{i ∈ 𝓑_{sim}} ℓ_{i} + λ_{rep} r_{rep}(t) (1/|𝓑_{rep}|) Σ_{(g, g′) ∈ 𝓑_{rep}} ℓ_{rep}. Code: joint_train.py:train_joint Shared: the stopping rule reads the NPE validation score alone, so an extra term cannot buy patience for a worsening posterior."
+     }
+    },
+    {
+     "target": "steps",
+     "title": "6. Gradients flow back",
+     "action": "ph5",
+     "expect": "ph5",
+     "text": {
+      "guided": "Learning signals flow backwards. The prediction loss reaches both the flow and the encoder. The signal of the agreement loss passes back through the flow to the encoder, but is stopped before it can change the flow itself.",
+      "standard": "Learning signals flow backwards. The prediction loss reaches both the flow and the encoder. The signal of the agreement loss passes back through the flow to the encoder, but is stopped before it can change the flow itself. What the barrier prevents: the flow could otherwise make the wells agree by ignoring the summary. With it, agreement can improve only by moving the summaries. The uncertainty is held fixed too, so the loss cannot be lowered by widening the posterior.",
+      "expert": "Learning signals flow backwards. The prediction loss reaches both the flow and the encoder. The signal of the agreement loss passes back through the flow to the encoder, but is stopped before it can change the flow itself. What the barrier prevents: the flow could otherwise make the wells agree by ignoring the summary. With it, agreement can improve only by moving the summaries. The uncertainty is held fixed too, so the loss cannot be lowered by widening the posterior. In formulas: ∇_{ω} L̂_{step} = ∇_{ω}((1/B_{sim}) Σ ℓ_{i}); ∇_{ψ} L̂_{step} = ∇_{ψ}((1/B_{sim}) Σ ℓ_{i}) + λ_{rep} r_{rep}(t) ∇_{ψ}((1/|𝓑_{rep}|) Σ ℓ_{rep}), taken with ω and C̄ held fixed. Code: joint_train.py:train_joint (total.backward); joint_losses.py:stop_grad_params, replicate_statistic",
+      "author": "Learning signals flow backwards. The prediction loss reaches both the flow and the encoder. The signal of the agreement loss passes back through the flow to the encoder, but is stopped before it can change the flow itself. What the barrier prevents: the flow could otherwise make the wells agree by ignoring the summary. With it, agreement can improve only by moving the summaries. The uncertainty is held fixed too, so the loss cannot be lowered by widening the posterior. In formulas: ∇_{ω} L̂_{step} = ∇_{ω}((1/B_{sim}) Σ ℓ_{i}); ∇_{ψ} L̂_{step} = ∇_{ψ}((1/B_{sim}) Σ ℓ_{i}) + λ_{rep} r_{rep}(t) ∇_{ψ}((1/|𝓑_{rep}|) Σ ℓ_{rep}), taken with ω and C̄ held fixed. Code: joint_train.py:train_joint (total.backward); joint_losses.py:stop_grad_params, replicate_statistic Fixed by @A5@: the zero gradient on ω is a choice of the implementation, the stop-gradient; the objective itself writes the replicate term as a function of both ψ and ω."
+     }
+    },
+    {
+     "target": "steps",
+     "title": "7. Clip",
+     "action": "ph6",
+     "expect": "ph6",
+     "text": {
+      "guided": "If the combined signal is too strong it is scaled down as a whole, so no single step moves the weights too far.",
+      "standard": "If the combined signal is too strong it is scaled down as a whole, so no single step moves the weights too far. One scale factor for all weights together: a large extra term can shrink the prediction loss’s step on the flow as well.",
+      "expert": "If the combined signal is too strong it is scaled down as a whole, so no single step moves the weights too far. One scale factor for all weights together: a large extra term can shrink the prediction loss’s step on the flow as well. In formulas: Γ̃_{τ} = ϱ_{τ} Γ_{τ}, ϱ_{τ} = min(1, γ_{clip}/(‖Γ_{τ}‖ + 10^{−6})), one norm over every parameter of (ψ, ω). Code: joint_train.py:train_joint (torch.nn.utils.clip_grad_norm_)",
+      "author": "If the combined signal is too strong it is scaled down as a whole, so no single step moves the weights too far. One scale factor for all weights together: a large extra term can shrink the prediction loss’s step on the flow as well. In formulas: Γ̃_{τ} = ϱ_{τ} Γ_{τ}, ϱ_{τ} = min(1, γ_{clip}/(‖Γ_{τ}‖ + 10^{−6})), one norm over every parameter of (ψ, ω). Code: joint_train.py:train_joint (torch.nn.utils.clip_grad_norm_) Shared: the clip threshold is the training configuration’s, the same in all three arms."
+     }
+    },
+    {
+     "target": "steps",
+     "title": "8. Update the weights",
+     "action": "ph7",
+     "expect": "ph7",
+     "text": {
+      "guided": "The encoder’s and the flow’s weights both take one small step, and the next training step begins.",
+      "standard": "The encoder’s and the flow’s weights both take one small step, and the next training step begins. The optimiser scales each weight’s step by the history of its own signal. The step counter advances, and with it the ramp of the agreement loss.",
+      "expert": "The encoder’s and the flow’s weights both take one small step, and the next training step begins. The optimiser scales each weight’s step by the history of its own signal. The step counter advances, and with it the ramp of the agreement loss. In formulas: ϖ_{τ} = (1 − η γ_{wd}) ϖ_{τ−1} − η u_{τ}, u_{τ} = μ̄^{(1)}_{τ} / (√μ̄^{(2)}_{τ} + ε_{adam}) elementwise; ϖ the requires_grad part of (ψ, ω). Code: joint_train.py:train_joint (torch.optim.AdamW)",
+      "author": "The encoder’s and the flow’s weights both take one small step, and the next training step begins. The optimiser scales each weight’s step by the history of its own signal. The step counter advances, and with it the ramp of the agreement loss. In formulas: ϖ_{τ} = (1 − η γ_{wd}) ϖ_{τ−1} − η u_{τ}, u_{τ} = μ̄^{(1)}_{τ} / (√μ̄^{(2)}_{τ} + ε_{adam}) elementwise; ϖ the requires_grad part of (ψ, ω). Code: joint_train.py:train_joint (torch.optim.AdamW) Shared: learning rate, betas and weight decay are the same settings in all three arms, so the arms differ only in their objective."
+     }
+    },
+    {
+     "target": "strip",
+     "title": "Compare with the other arms",
+     "text": {
+      "guided": "The table below sums up how @A5@ differs from the other two arms.",
+      "standard": "The table below sums up how @A5@ differs from the other two arms: what it reads, which losses it adds and where their learning signals go.",
+      "expert": "The table’s rows are the loss, the batches read, the gradients on ω and on ψ, the stopped gradients and the extra settings.",
+      "author": "The table’s rows are the loss, the batches read, the gradients on ω and on ψ, the stopped gradients and the extra settings; everything else is shared by the arms."
+     }
+    }
+   ]
+  },
+  {
+   "id": "differs",
+   "title": "What differs between the arms",
+   "about": "The comparison table, in plain words and in formulas.",
+   "minutes": 2,
+   "steps": [
+    {
+     "target": "arms",
+     "title": "Start from @A1@",
+     "action": "startStrip",
+     "expect": "startStrip",
+     "text": {
+      "guided": "\"Do it for me\" chooses @A1@ on the synthetic data, in the Guided layer.",
+      "standard": "\"Do it for me\" chooses @A1@ on the synthetic data, in the Guided layer.",
+      "expert": "\"Do it for me\" chooses @A1@ on the synthetic data, in the Guided layer.",
+      "author": "\"Do it for me\" chooses @A1@ on the synthetic data, in the Guided layer."
+     }
+    },
+    {
+     "target": "strip",
+     "title": "Read the table",
+     "text": {
+      "guided": "Each column is an arm, each row one way the arms differ. The column of the chosen arm is shaded.",
+      "standard": "Each column is an arm, each row one way the arms differ: the loss, what it reads, where the learning signals go, which are stopped, the extra settings.",
+      "expert": "Rows: the loss, the batches, ∇_{ω}, ∇_{ψ}, the stopped gradients, the extra settings.",
+      "author": "Rows: the loss, the batches, ∇_{ω}, ∇_{ψ}, the stopped gradients, the extra settings. Everything not in a row is shared."
+     }
+    },
+    {
+     "target": "strip-heads",
+     "title": "Choose an arm from the table",
+     "action": "headA5",
+     "expect": "isA5",
+     "text": {
+      "guided": "A column head also chooses its arm. Choose @A5@.",
+      "standard": "A column head also chooses its arm. Choose @A5@.",
+      "expert": "A column head also chooses its arm. Choose @A5@.",
+      "author": "A column head also chooses its arm. Choose @A5@."
+     }
+    },
+    {
+     "target": "layers",
+     "title": "The table in formulas",
+     "action": "layerExp",
+     "expect": "layerExp",
+     "text": {
+      "guided": "Switch to the Expert layer: the table then shows each row in formulas.",
+      "standard": "Switch to the Expert layer: the table then shows each row in formulas.",
+      "expert": "Switch to the Expert layer: the table then shows each row in formulas.",
+      "author": "Switch to the Expert layer: the table then shows each row in formulas."
+     }
+    },
+    {
+     "target": "strip",
+     "title": "Read it again",
+     "text": {
+      "guided": "The rows now carry the symbols of the training loss.",
+      "standard": "The rows now carry the symbols of the training loss.",
+      "expert": "For @A5@: + λ_{rep} r_{rep}(t) mean ℓ_{rep}; ∇_{ψ} from ℓ_{i} and ℓ_{rep}; ω and C̄ held fixed.",
+      "author": "For @A5@: + λ_{rep} r_{rep}(t) mean ℓ_{rep}; ∇_{ψ} from ℓ_{i} and ℓ_{rep}; ω and C̄ held fixed."
+     }
+    }
+   ]
+  },
+  {
+   "id": "layers",
+   "title": "Layers of detail",
+   "about": "The four layers and what each adds to the captions and the explanations.",
+   "minutes": 2,
+   "steps": [
+    {
+     "target": "layers",
+     "title": "Start from Guided",
+     "action": "startLayers",
+     "expect": "startLayers",
+     "text": {
+      "guided": "\"Do it for me\" sets the Guided layer, the plainest, so each of the next steps adds one layer of detail.",
+      "standard": "\"Do it for me\" sets the Guided layer, the plainest, so each of the next steps adds one layer of detail.",
+      "expert": "\"Do it for me\" sets the Guided layer, the plainest, so each of the next steps adds one layer of detail.",
+      "author": "\"Do it for me\" sets the Guided layer, the plainest, so each of the next steps adds one layer of detail."
+     }
+    },
+    {
+     "target": "layers",
+     "title": "Standard",
+     "action": "layerStd",
+     "expect": "layerStd",
+     "text": {
+      "guided": "Choose Standard: each caption adds what interacts and what changes.",
+      "standard": "Choose Standard: each caption adds what interacts and what changes.",
+      "expert": "Choose Standard: each caption adds what interacts and what changes.",
+      "author": "Choose Standard: each caption adds what interacts and what changes."
+     }
+    },
+    {
+     "target": "caption",
+     "title": "The caption grows",
+     "text": {
+      "guided": "The caption now has a second part. The explanations in the inspector grow the same way.",
+      "standard": "The caption now has a second part. The explanations in the inspector grow the same way.",
+      "expert": "The caption now has a second part. The explanations in the inspector grow the same way.",
+      "author": "The caption now has a second part. The explanations in the inspector grow the same way."
+     }
+    },
+    {
+     "target": "layers",
+     "title": "Expert",
+     "action": "layerExp",
+     "expect": "layerExp",
+     "text": {
+      "guided": "Choose Expert: the caption adds the formulas and the place in the code.",
+      "standard": "Choose Expert: the caption adds the formulas and the place in the code.",
+      "expert": "Choose Expert: the caption adds the formulas and the place in the code.",
+      "author": "Choose Expert: the caption adds the formulas and the place in the code."
+     }
+    },
+    {
+     "target": "layers",
+     "title": "Author",
+     "action": "layerAuth",
+     "expect": "layerAuth",
+     "text": {
+      "guided": "Choose Author: the caption adds what the choice of arm fixes in a shared model.",
+      "standard": "Choose Author: the caption adds what the choice of arm fixes in a shared model.",
+      "expert": "Choose Author: the caption adds what the choice of arm fixes in a shared model.",
+      "author": "Choose Author: the caption adds what the choice of arm fixes in a shared model."
+     }
+    },
+    {
+     "target": "layers",
+     "title": "Back to Guided",
+     "action": "layerGuided",
+     "expect": "layerGuided",
+     "text": {
+      "guided": "Choose Guided to return to plain sentences.",
+      "standard": "Choose Guided to return to plain sentences.",
+      "expert": "Choose Guided to return to plain sentences.",
+      "author": "Choose Guided to return to plain sentences."
+     }
+    }
+   ]
+  },
+  {
+   "id": "explain",
+   "title": "An explanation card and the settings a step uses",
+   "about": "The inspector: the settings a part of the step uses, with their values, and their explanations.",
+   "minutes": 2,
+   "steps": [
+    {
+     "target": "arms",
+     "title": "Set up @A2@",
+     "action": "startExplain",
+     "expect": "startExplain",
+     "text": {
+      "guided": "\"Do it for me\" chooses @A2@ on the synthetic data, at the end of part 1, in the Standard layer.",
+      "standard": "\"Do it for me\" chooses @A2@ on the synthetic data, at the end of part 1, in the Standard layer.",
+      "expert": "\"Do it for me\" chooses @A2@ on the synthetic data, at the end of part 1, in the Standard layer.",
+      "author": "\"Do it for me\" chooses @A2@ on the synthetic data, at the end of part 1, in the Standard layer."
+     }
+    },
+    {
+     "target": "list",
+     "title": "A setting this part uses",
+     "action": "selMetric",
+     "expect": "selMetric",
+     "text": {
+      "guided": "The list shows the settings this part of the step uses, with their values in the synthetic data. Open the size of the labelled batch.",
+      "standard": "The list shows the settings this part uses, with their values in the synthetic data: 32 labelled windows, 10 per condition. Open it.",
+      "expert": "batch_size_metric: B_{met} = 32 requested; n_{c} = ⌊32/3⌋ = 10 per class with C = 3.",
+      "author": "batch_size_metric: B_{met} = 32 requested; n_{c} = ⌊32/3⌋ = 10 per class with C = 3; the trials do not change it."
+     }
+    },
+    {
+     "target": "inspector",
+     "title": "Its explanation",
+     "text": {
+      "guided": "The card explains the setting at the chosen layer of detail.",
+      "standard": "The card explains the setting at the chosen layer of detail.",
+      "expert": "The card explains the setting at the chosen layer of detail.",
+      "author": "The card explains the setting at the chosen layer of detail."
+     }
+    },
+    {
+     "target": "steps",
+     "title": "Go to the clip",
+     "action": "ph6",
+     "expect": "ph6",
+     "text": {
+      "guided": "Open part 7, the clip.",
+      "standard": "Open part 7, the clip.",
+      "expert": "Open part 7, the clip.",
+      "author": "Open part 7, the clip."
+     }
+    },
+    {
+     "target": "list",
+     "title": "The clip threshold",
+     "action": "selClip",
+     "expect": "selClip",
+     "text": {
+      "guided": "The clip uses one setting: its threshold. Open it.",
+      "standard": "The clip uses one setting: its threshold. Open it.",
+      "expert": "The clip uses one setting: its threshold. Open it.",
+      "author": "The clip uses one setting: its threshold. Open it."
+     }
+    },
+    {
+     "target": "inspector",
+     "title": "Read it",
+     "text": {
+      "guided": "Its value is the training configuration’s default, which the synthetic searches do not change.",
+      "standard": "Its value is the training configuration’s default, which the synthetic searches do not change.",
+      "expert": "Its value is the training configuration’s default, which the synthetic searches do not change.",
+      "author": "Its value is the training configuration’s default, which the synthetic searches do not change."
+     }
+    }
+   ]
+  },
+  {
+   "id": "look",
+   "title": "Palettes and the way back",
+   "about": "The four palettes and the link back to the model builder.",
+   "minutes": 1,
+   "steps": [
+    {
+     "target": "palettes",
+     "title": "A light palette",
+     "action": "palForest",
+     "expect": "palForest",
+     "text": {
+      "guided": "Choose the Forest palette.",
+      "standard": "Choose the Forest palette.",
+      "expert": "Choose the Forest palette.",
+      "author": "Choose the Forest palette."
+     }
+    },
+    {
+     "target": "palettes",
+     "title": "Back to Rose",
+     "action": "palRose",
+     "expect": "palRose",
+     "text": {
+      "guided": "Choose Rose again.",
+      "standard": "Choose Rose again.",
+      "expert": "Choose Rose again.",
+      "author": "Choose Rose again."
+     }
+    },
+    {
+     "target": "back",
+     "title": "Back to the builder",
+     "text": {
+      "guided": "This link leads back to the model builder, where the same model is drawn in three dimensions.",
+      "standard": "This link leads back to the model builder, where the same model is drawn in three dimensions.",
+      "expert": "This link leads back to the model builder, where the same model is drawn in three dimensions.",
+      "author": "This link leads back to the model builder, where the same model is drawn in three dimensions."
+     }
+    }
+   ]
+  }
+ ]
+}

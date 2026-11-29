@@ -1,0 +1,2004 @@
+{
+ "params": {
+  "depth_exponent": {
+   "name": "depth_exponent",
+   "unit": "",
+   "guided": "STUB explanation of depth_exponent for the guided layer.",
+   "standard": {
+    "interacts": "STUB interacts text for depth_exponent",
+    "changes": "STUB changes text for depth_exponent",
+    "typical": "STUB typical text for depth_exponent"
+   },
+   "expert": {
+    "math": "STUB math text for depth_exponent",
+    "range": "STUB range text for depth_exponent",
+    "code": "STUB code text for depth_exponent"
+   },
+   "author": {
+    "bundle": "STUB bundle text for depth_exponent",
+    "match": "STUB match text for depth_exponent"
+   }
+  },
+  "width_multiplier": {
+   "name": "width_multiplier",
+   "unit": "",
+   "guided": "STUB explanation of width_multiplier for the guided layer.",
+   "standard": {
+    "interacts": "STUB interacts text for width_multiplier",
+    "changes": "STUB changes text for width_multiplier",
+    "typical": "STUB typical text for width_multiplier"
+   },
+   "expert": {
+    "math": "STUB math text for width_multiplier",
+    "range": "STUB range text for width_multiplier",
+    "code": "STUB code text for width_multiplier"
+   },
+   "author": {
+    "bundle": "STUB bundle text for width_multiplier",
+    "match": "STUB match text for width_multiplier"
+   }
+  },
+  "block_family": {
+   "name": "block_family",
+   "unit": "",
+   "guided": "STUB explanation of block_family for the guided layer.",
+   "standard": {
+    "interacts": "STUB interacts text for block_family",
+    "changes": "STUB changes text for block_family",
+    "typical": "STUB typical text for block_family"
+   },
+   "expert": {
+    "math": "STUB math text for block_family",
+    "range": "STUB range text for block_family",
+    "code": "STUB code text for block_family"
+   },
+   "author": {
+    "bundle": "STUB bundle text for block_family",
+    "match": "STUB match text for block_family"
+   }
+  },
+  "embedding_size": {
+   "name": "embedding_size",
+   "unit": "",
+   "guided": "STUB explanation of embedding_size for the guided layer.",
+   "standard": {
+    "interacts": "STUB interacts text for embedding_size",
+    "changes": "STUB changes text for embedding_size",
+    "typical": "STUB typical text for embedding_size"
+   },
+   "expert": {
+    "math": "STUB math text for embedding_size",
+    "range": "STUB range text for embedding_size",
+    "code": "STUB code text for embedding_size"
+   },
+   "author": {
+    "bundle": "STUB bundle text for embedding_size",
+    "match": "STUB match text for embedding_size"
+   }
+  },
+  "head_fusion": {
+   "name": "head_fusion",
+   "unit": "",
+   "guided": "STUB explanation of head_fusion for the guided layer.",
+   "standard": {
+    "interacts": "STUB interacts text for head_fusion",
+    "changes": "STUB changes text for head_fusion",
+    "typical": "STUB typical text for head_fusion"
+   },
+   "expert": {
+    "math": "STUB math text for head_fusion",
+    "range": "STUB range text for head_fusion",
+    "code": "STUB code text for head_fusion"
+   },
+   "author": {
+    "bundle": "STUB bundle text for head_fusion",
+    "match": "STUB match text for head_fusion"
+   }
+  },
+  "dropout": {
+   "name": "dropout",
+   "unit": "",
+   "guided": "STUB explanation of dropout for the guided layer.",
+   "standard": {
+    "interacts": "STUB interacts text for dropout",
+    "changes": "STUB changes text for dropout",
+    "typical": "STUB typical text for dropout"
+   },
+   "expert": {
+    "math": "STUB math text for dropout",
+    "range": "STUB range text for dropout",
+    "code": "STUB code text for dropout"
+   },
+   "author": {
+    "bundle": "STUB bundle text for dropout",
+    "match": "STUB match text for dropout"
+   }
+  },
+  "head_pool_ops": {
+   "name": "head_pool_ops",
+   "unit": "",
+   "guided": "STUB explanation of head_pool_ops for the guided layer.",
+   "standard": {
+    "interacts": "STUB interacts text for head_pool_ops",
+    "changes": "STUB changes text for head_pool_ops",
+    "typical": "STUB typical text for head_pool_ops"
+   },
+   "expert": {
+    "math": "STUB math text for head_pool_ops",
+    "range": "STUB range text for head_pool_ops",
+    "code": "STUB code text for head_pool_ops"
+   },
+   "author": {
+    "bundle": "STUB bundle text for head_pool_ops",
+    "match": "STUB match text for head_pool_ops"
+   }
+  },
+  "dsn_on": {
+   "name": "dsn_on",
+   "unit": "",
+   "guided": "STUB explanation of dsn_on for the guided layer.",
+   "standard": {
+    "interacts": "STUB interacts text for dsn_on",
+    "changes": "STUB changes text for dsn_on",
+    "typical": "STUB typical text for dsn_on"
+   },
+   "expert": {
+    "math": "STUB math text for dsn_on",
+    "range": "STUB range text for dsn_on",
+    "code": "STUB code text for dsn_on"
+   },
+   "author": {
+    "bundle": "STUB bundle text for dsn_on",
+    "match": "STUB match text for dsn_on"
+   }
+  },
+  "log10_lambda_dsn": {
+   "name": "log10_lambda_dsn",
+   "unit": "",
+   "guided": "STUB explanation of log10_lambda_dsn for the guided layer.",
+   "standard": {
+    "interacts": "STUB interacts text for log10_lambda_dsn",
+    "changes": "STUB changes text for log10_lambda_dsn",
+    "typical": "STUB typical text for log10_lambda_dsn"
+   },
+   "expert": {
+    "math": "STUB math text for log10_lambda_dsn",
+    "range": "STUB range text for log10_lambda_dsn",
+    "code": "STUB code text for log10_lambda_dsn"
+   },
+   "author": {
+    "bundle": "STUB bundle text for log10_lambda_dsn",
+    "match": "STUB match text for log10_lambda_dsn"
+   }
+  },
+  "loss_type": {
+   "name": "loss_type",
+   "unit": "",
+   "guided": "STUB explanation of loss_type for the guided layer.",
+   "standard": {
+    "interacts": "STUB interacts text for loss_type",
+    "changes": "STUB changes text for loss_type",
+    "typical": "STUB typical text for loss_type"
+   },
+   "expert": {
+    "math": "STUB math text for loss_type",
+    "range": "STUB range text for loss_type",
+    "code": "STUB code text for loss_type"
+   },
+   "author": {
+    "bundle": "STUB bundle text for loss_type",
+    "match": "STUB match text for loss_type"
+   }
+  },
+  "mining_strategy": {
+   "name": "mining_strategy",
+   "unit": "",
+   "guided": "STUB explanation of mining_strategy for the guided layer.",
+   "standard": {
+    "interacts": "STUB interacts text for mining_strategy",
+    "changes": "STUB changes text for mining_strategy",
+    "typical": "STUB typical text for mining_strategy"
+   },
+   "expert": {
+    "math": "STUB math text for mining_strategy",
+    "range": "STUB range text for mining_strategy",
+    "code": "STUB code text for mining_strategy"
+   },
+   "author": {
+    "bundle": "STUB bundle text for mining_strategy",
+    "match": "STUB match text for mining_strategy"
+   }
+  },
+  "margin": {
+   "name": "margin",
+   "unit": "",
+   "guided": "STUB explanation of margin for the guided layer.",
+   "standard": {
+    "interacts": "STUB interacts text for margin",
+    "changes": "STUB changes text for margin",
+    "typical": "STUB typical text for margin"
+   },
+   "expert": {
+    "math": "STUB math text for margin",
+    "range": "STUB range text for margin",
+    "code": "STUB code text for margin"
+   },
+   "author": {
+    "bundle": "STUB bundle text for margin",
+    "match": "STUB match text for margin"
+   }
+  },
+  "angular_alpha_deg": {
+   "name": "angular_alpha_deg",
+   "unit": "",
+   "guided": "STUB explanation of angular_alpha_deg for the guided layer.",
+   "standard": {
+    "interacts": "STUB interacts text for angular_alpha_deg",
+    "changes": "STUB changes text for angular_alpha_deg",
+    "typical": "STUB typical text for angular_alpha_deg"
+   },
+   "expert": {
+    "math": "STUB math text for angular_alpha_deg",
+    "range": "STUB range text for angular_alpha_deg",
+    "code": "STUB code text for angular_alpha_deg"
+   },
+   "author": {
+    "bundle": "STUB bundle text for angular_alpha_deg",
+    "match": "STUB match text for angular_alpha_deg"
+   }
+  },
+  "lambda_sep": {
+   "name": "lambda_sep",
+   "unit": "",
+   "guided": "STUB explanation of lambda_sep for the guided layer.",
+   "standard": {
+    "interacts": "STUB interacts text for lambda_sep",
+    "changes": "STUB changes text for lambda_sep",
+    "typical": "STUB typical text for lambda_sep"
+   },
+   "expert": {
+    "math": "STUB math text for lambda_sep",
+    "range": "STUB range text for lambda_sep",
+    "code": "STUB code text for lambda_sep"
+   },
+   "author": {
+    "bundle": "STUB bundle text for lambda_sep",
+    "match": "STUB match text for lambda_sep"
+   }
+  },
+  "rep_on": {
+   "name": "rep_on",
+   "unit": "",
+   "guided": "STUB explanation of rep_on for the guided layer.",
+   "standard": {
+    "interacts": "STUB interacts text for rep_on",
+    "changes": "STUB changes text for rep_on",
+    "typical": "STUB typical text for rep_on"
+   },
+   "expert": {
+    "math": "STUB math text for rep_on",
+    "range": "STUB range text for rep_on",
+    "code": "STUB code text for rep_on"
+   },
+   "author": {
+    "bundle": "STUB bundle text for rep_on",
+    "match": "STUB match text for rep_on"
+   }
+  },
+  "log10_lambda_rep": {
+   "name": "log10_lambda_rep",
+   "unit": "",
+   "guided": "STUB explanation of log10_lambda_rep for the guided layer.",
+   "standard": {
+    "interacts": "STUB interacts text for log10_lambda_rep",
+    "changes": "STUB changes text for log10_lambda_rep",
+    "typical": "STUB typical text for log10_lambda_rep"
+   },
+   "expert": {
+    "math": "STUB math text for log10_lambda_rep",
+    "range": "STUB range text for log10_lambda_rep",
+    "code": "STUB code text for log10_lambda_rep"
+   },
+   "author": {
+    "bundle": "STUB bundle text for log10_lambda_rep",
+    "match": "STUB match text for log10_lambda_rep"
+   }
+  },
+  "warmup_frac_rep": {
+   "name": "warmup_frac_rep",
+   "unit": "",
+   "guided": "STUB explanation of warmup_frac_rep for the guided layer.",
+   "standard": {
+    "interacts": "STUB interacts text for warmup_frac_rep",
+    "changes": "STUB changes text for warmup_frac_rep",
+    "typical": "STUB typical text for warmup_frac_rep"
+   },
+   "expert": {
+    "math": "STUB math text for warmup_frac_rep",
+    "range": "STUB range text for warmup_frac_rep",
+    "code": "STUB code text for warmup_frac_rep"
+   },
+   "author": {
+    "bundle": "STUB bundle text for warmup_frac_rep",
+    "match": "STUB match text for warmup_frac_rep"
+   }
+  },
+  "n_posterior_draws": {
+   "name": "n_posterior_draws",
+   "unit": "",
+   "guided": "STUB explanation of n_posterior_draws for the guided layer.",
+   "standard": {
+    "interacts": "STUB interacts text for n_posterior_draws",
+    "changes": "STUB changes text for n_posterior_draws",
+    "typical": "STUB typical text for n_posterior_draws"
+   },
+   "expert": {
+    "math": "STUB math text for n_posterior_draws",
+    "range": "STUB range text for n_posterior_draws",
+    "code": "STUB code text for n_posterior_draws"
+   },
+   "author": {
+    "bundle": "STUB bundle text for n_posterior_draws",
+    "match": "STUB match text for n_posterior_draws"
+   }
+  },
+  "hidden_features": {
+   "name": "hidden_features",
+   "unit": "",
+   "guided": "STUB explanation of hidden_features for the guided layer.",
+   "standard": {
+    "interacts": "STUB interacts text for hidden_features",
+    "changes": "STUB changes text for hidden_features",
+    "typical": "STUB typical text for hidden_features"
+   },
+   "expert": {
+    "math": "STUB math text for hidden_features",
+    "range": "STUB range text for hidden_features",
+    "code": "STUB code text for hidden_features"
+   },
+   "author": {
+    "bundle": "STUB bundle text for hidden_features",
+    "match": "STUB match text for hidden_features"
+   }
+  },
+  "num_transforms": {
+   "name": "num_transforms",
+   "unit": "",
+   "guided": "STUB explanation of num_transforms for the guided layer.",
+   "standard": {
+    "interacts": "STUB interacts text for num_transforms",
+    "changes": "STUB changes text for num_transforms",
+    "typical": "STUB typical text for num_transforms"
+   },
+   "expert": {
+    "math": "STUB math text for num_transforms",
+    "range": "STUB range text for num_transforms",
+    "code": "STUB code text for num_transforms"
+   },
+   "author": {
+    "bundle": "STUB bundle text for num_transforms",
+    "match": "STUB match text for num_transforms"
+   }
+  },
+  "conditioner_hidden_layers": {
+   "name": "conditioner_hidden_layers",
+   "unit": "",
+   "guided": "STUB explanation of conditioner_hidden_layers for the guided layer.",
+   "standard": {
+    "interacts": "STUB interacts text for conditioner_hidden_layers",
+    "changes": "STUB changes text for conditioner_hidden_layers",
+    "typical": "STUB typical text for conditioner_hidden_layers"
+   },
+   "expert": {
+    "math": "STUB math text for conditioner_hidden_layers",
+    "range": "STUB range text for conditioner_hidden_layers",
+    "code": "STUB code text for conditioner_hidden_layers"
+   },
+   "author": {
+    "bundle": "STUB bundle text for conditioner_hidden_layers",
+    "match": "STUB match text for conditioner_hidden_layers"
+   }
+  },
+  "num_bins": {
+   "name": "num_bins",
+   "unit": "",
+   "guided": "STUB explanation of num_bins for the guided layer.",
+   "standard": {
+    "interacts": "STUB interacts text for num_bins",
+    "changes": "STUB changes text for num_bins",
+    "typical": "STUB typical text for num_bins"
+   },
+   "expert": {
+    "math": "STUB math text for num_bins",
+    "range": "STUB range text for num_bins",
+    "code": "STUB code text for num_bins"
+   },
+   "author": {
+    "bundle": "STUB bundle text for num_bins",
+    "match": "STUB match text for num_bins"
+   }
+  },
+  "lr": {
+   "name": "lr",
+   "unit": "",
+   "guided": "STUB explanation of lr for the guided layer.",
+   "standard": {
+    "interacts": "STUB interacts text for lr",
+    "changes": "STUB changes text for lr",
+    "typical": "STUB typical text for lr"
+   },
+   "expert": {
+    "math": "STUB math text for lr",
+    "range": "STUB range text for lr",
+    "code": "STUB code text for lr"
+   },
+   "author": {
+    "bundle": "STUB bundle text for lr",
+    "match": "STUB match text for lr"
+   }
+  },
+  "one_minus_beta1": {
+   "name": "one_minus_beta1",
+   "unit": "",
+   "guided": "STUB explanation of one_minus_beta1 for the guided layer.",
+   "standard": {
+    "interacts": "STUB interacts text for one_minus_beta1",
+    "changes": "STUB changes text for one_minus_beta1",
+    "typical": "STUB typical text for one_minus_beta1"
+   },
+   "expert": {
+    "math": "STUB math text for one_minus_beta1",
+    "range": "STUB range text for one_minus_beta1",
+    "code": "STUB code text for one_minus_beta1"
+   },
+   "author": {
+    "bundle": "STUB bundle text for one_minus_beta1",
+    "match": "STUB match text for one_minus_beta1"
+   }
+  },
+  "weight_decay": {
+   "name": "weight_decay",
+   "unit": "",
+   "guided": "STUB explanation of weight_decay for the guided layer.",
+   "standard": {
+    "interacts": "STUB interacts text for weight_decay",
+    "changes": "STUB changes text for weight_decay",
+    "typical": "STUB typical text for weight_decay"
+   },
+   "expert": {
+    "math": "STUB math text for weight_decay",
+    "range": "STUB range text for weight_decay",
+    "code": "STUB code text for weight_decay"
+   },
+   "author": {
+    "bundle": "STUB bundle text for weight_decay",
+    "match": "STUB match text for weight_decay"
+   }
+  },
+  "batch_size_npe": {
+   "name": "batch_size_npe",
+   "unit": "",
+   "guided": "STUB explanation of batch_size_npe for the guided layer.",
+   "standard": {
+    "interacts": "STUB interacts text for batch_size_npe",
+    "changes": "STUB changes text for batch_size_npe",
+    "typical": "STUB typical text for batch_size_npe"
+   },
+   "expert": {
+    "math": "STUB math text for batch_size_npe",
+    "range": "STUB range text for batch_size_npe",
+    "code": "STUB code text for batch_size_npe"
+   },
+   "author": {
+    "bundle": "STUB bundle text for batch_size_npe",
+    "match": "STUB match text for batch_size_npe"
+   }
+  },
+  "members": {
+   "name": "members",
+   "unit": "",
+   "guided": "STUB explanation of members for the guided layer.",
+   "standard": {
+    "interacts": "STUB interacts text for members",
+    "changes": "STUB changes text for members",
+    "typical": "STUB typical text for members"
+   },
+   "expert": {
+    "math": "STUB math text for members",
+    "range": "STUB range text for members",
+    "code": "STUB code text for members"
+   },
+   "author": {
+    "bundle": "STUB bundle text for members",
+    "match": "STUB match text for members"
+   }
+  },
+  "campaign": {
+   "name": "campaign",
+   "unit": "",
+   "guided": "STUB explanation of campaign for the guided layer.",
+   "standard": {
+    "interacts": "STUB interacts text for campaign",
+    "changes": "STUB changes text for campaign",
+    "typical": "STUB typical text for campaign"
+   },
+   "expert": {
+    "math": "STUB math text for campaign",
+    "range": "STUB range text for campaign",
+    "code": "STUB code text for campaign"
+   },
+   "author": {
+    "bundle": "STUB bundle text for campaign",
+    "match": "STUB match text for campaign"
+   }
+  },
+  "shape_anchor_p": {
+   "name": "shape_anchor_p",
+   "unit": "",
+   "guided": "STUB explanation of shape_anchor_p for the guided layer.",
+   "standard": {
+    "interacts": "STUB interacts text for shape_anchor_p",
+    "changes": "STUB changes text for shape_anchor_p",
+    "typical": "STUB typical text for shape_anchor_p"
+   },
+   "expert": {
+    "math": "STUB math text for shape_anchor_p",
+    "range": "STUB range text for shape_anchor_p",
+    "code": "STUB code text for shape_anchor_p"
+   },
+   "author": {
+    "bundle": "STUB bundle text for shape_anchor_p",
+    "match": "STUB match text for shape_anchor_p"
+   }
+  },
+  "shape_anchor_d_theta": {
+   "name": "shape_anchor_d_theta",
+   "unit": "",
+   "guided": "STUB explanation of shape_anchor_d_theta for the guided layer.",
+   "standard": {
+    "interacts": "STUB interacts text for shape_anchor_d_theta",
+    "changes": "STUB changes text for shape_anchor_d_theta",
+    "typical": "STUB typical text for shape_anchor_d_theta"
+   },
+   "expert": {
+    "math": "STUB math text for shape_anchor_d_theta",
+    "range": "STUB range text for shape_anchor_d_theta",
+    "code": "STUB code text for shape_anchor_d_theta"
+   },
+   "author": {
+    "bundle": "STUB bundle text for shape_anchor_d_theta",
+    "match": "STUB match text for shape_anchor_d_theta"
+   }
+  },
+  "shape_anchor_embedding_dim": {
+   "name": "shape_anchor_embedding_dim",
+   "unit": "",
+   "guided": "STUB explanation of shape_anchor_embedding_dim for the guided layer.",
+   "standard": {
+    "interacts": "STUB interacts text for shape_anchor_embedding_dim",
+    "changes": "STUB changes text for shape_anchor_embedding_dim",
+    "typical": "STUB typical text for shape_anchor_embedding_dim"
+   },
+   "expert": {
+    "math": "STUB math text for shape_anchor_embedding_dim",
+    "range": "STUB range text for shape_anchor_embedding_dim",
+    "code": "STUB code text for shape_anchor_embedding_dim"
+   },
+   "author": {
+    "bundle": "STUB bundle text for shape_anchor_embedding_dim",
+    "match": "STUB match text for shape_anchor_embedding_dim"
+   }
+  },
+  "n_initial_points": {
+   "name": "n_initial_points",
+   "unit": "",
+   "guided": "STUB explanation of n_initial_points for the guided layer.",
+   "standard": {
+    "interacts": "STUB interacts text for n_initial_points",
+    "changes": "STUB changes text for n_initial_points",
+    "typical": "STUB typical text for n_initial_points"
+   },
+   "expert": {
+    "math": "STUB math text for n_initial_points",
+    "range": "STUB range text for n_initial_points",
+    "code": "STUB code text for n_initial_points"
+   },
+   "author": {
+    "bundle": "STUB bundle text for n_initial_points",
+    "match": "STUB match text for n_initial_points"
+   }
+  },
+  "gp_rounds": {
+   "name": "gp_rounds",
+   "unit": "",
+   "guided": "STUB explanation of gp_rounds for the guided layer.",
+   "standard": {
+    "interacts": "STUB interacts text for gp_rounds",
+    "changes": "STUB changes text for gp_rounds",
+    "typical": "STUB typical text for gp_rounds"
+   },
+   "expert": {
+    "math": "STUB math text for gp_rounds",
+    "range": "STUB range text for gp_rounds",
+    "code": "STUB code text for gp_rounds"
+   },
+   "author": {
+    "bundle": "STUB bundle text for gp_rounds",
+    "match": "STUB match text for gp_rounds"
+   }
+  },
+  "trials_per_round": {
+   "name": "trials_per_round",
+   "unit": "",
+   "guided": "STUB explanation of trials_per_round for the guided layer.",
+   "standard": {
+    "interacts": "STUB interacts text for trials_per_round",
+    "changes": "STUB changes text for trials_per_round",
+    "typical": "STUB typical text for trials_per_round"
+   },
+   "expert": {
+    "math": "STUB math text for trials_per_round",
+    "range": "STUB range text for trials_per_round",
+    "code": "STUB code text for trials_per_round"
+   },
+   "author": {
+    "bundle": "STUB bundle text for trials_per_round",
+    "match": "STUB match text for trials_per_round"
+   }
+  },
+  "searched_or_held": {
+   "name": "searched_or_held",
+   "unit": "",
+   "guided": "STUB explanation of searched_or_held for the guided layer.",
+   "standard": {
+    "interacts": "STUB interacts text for searched_or_held",
+    "changes": "STUB changes text for searched_or_held",
+    "typical": "STUB typical text for searched_or_held"
+   },
+   "expert": {
+    "math": "STUB math text for searched_or_held",
+    "range": "STUB range text for searched_or_held",
+    "code": "STUB code text for searched_or_held"
+   },
+   "author": {
+    "bundle": "STUB bundle text for searched_or_held",
+    "match": "STUB match text for searched_or_held"
+   }
+  },
+  "stem_width": {
+   "name": "stem_width",
+   "unit": "",
+   "guided": "STUB explanation of stem_width for the guided layer.",
+   "standard": {
+    "interacts": "STUB interacts text for stem_width",
+    "changes": "STUB changes text for stem_width",
+    "typical": "STUB typical text for stem_width"
+   },
+   "expert": {
+    "math": "STUB math text for stem_width",
+    "range": "STUB range text for stem_width",
+    "code": "STUB code text for stem_width"
+   },
+   "author": {
+    "bundle": "STUB bundle text for stem_width",
+    "match": "STUB match text for stem_width"
+   }
+  },
+  "group_width": {
+   "name": "group_width",
+   "unit": "",
+   "guided": "STUB explanation of group_width for the guided layer.",
+   "standard": {
+    "interacts": "STUB interacts text for group_width",
+    "changes": "STUB changes text for group_width",
+    "typical": "STUB typical text for group_width"
+   },
+   "expert": {
+    "math": "STUB math text for group_width",
+    "range": "STUB range text for group_width",
+    "code": "STUB code text for group_width"
+   },
+   "author": {
+    "bundle": "STUB bundle text for group_width",
+    "match": "STUB match text for group_width"
+   }
+  },
+  "groupnorm": {
+   "name": "groupnorm",
+   "unit": "",
+   "guided": "STUB explanation of groupnorm for the guided layer.",
+   "standard": {
+    "interacts": "STUB interacts text for groupnorm",
+    "changes": "STUB changes text for groupnorm",
+    "typical": "STUB typical text for groupnorm"
+   },
+   "expert": {
+    "math": "STUB math text for groupnorm",
+    "range": "STUB range text for groupnorm",
+    "code": "STUB code text for groupnorm"
+   },
+   "author": {
+    "bundle": "STUB bundle text for groupnorm",
+    "match": "STUB match text for groupnorm"
+   }
+  },
+  "kernels_strides": {
+   "name": "kernels_strides",
+   "unit": "",
+   "guided": "STUB explanation of kernels_strides for the guided layer.",
+   "standard": {
+    "interacts": "STUB interacts text for kernels_strides",
+    "changes": "STUB changes text for kernels_strides",
+    "typical": "STUB typical text for kernels_strides"
+   },
+   "expert": {
+    "math": "STUB math text for kernels_strides",
+    "range": "STUB range text for kernels_strides",
+    "code": "STUB code text for kernels_strides"
+   },
+   "author": {
+    "bundle": "STUB bundle text for kernels_strides",
+    "match": "STUB match text for kernels_strides"
+   }
+  },
+  "strict_semihard": {
+   "name": "strict_semihard",
+   "unit": "",
+   "guided": "STUB explanation of strict_semihard for the guided layer.",
+   "standard": {
+    "interacts": "STUB interacts text for strict_semihard",
+    "changes": "STUB changes text for strict_semihard",
+    "typical": "STUB typical text for strict_semihard"
+   },
+   "expert": {
+    "math": "STUB math text for strict_semihard",
+    "range": "STUB range text for strict_semihard",
+    "code": "STUB code text for strict_semihard"
+   },
+   "author": {
+    "bundle": "STUB bundle text for strict_semihard",
+    "match": "STUB match text for strict_semihard"
+   }
+  },
+  "sep_warmup_frac": {
+   "name": "sep_warmup_frac",
+   "unit": "",
+   "guided": "STUB explanation of sep_warmup_frac for the guided layer.",
+   "standard": {
+    "interacts": "STUB interacts text for sep_warmup_frac",
+    "changes": "STUB changes text for sep_warmup_frac",
+    "typical": "STUB typical text for sep_warmup_frac"
+   },
+   "expert": {
+    "math": "STUB math text for sep_warmup_frac",
+    "range": "STUB range text for sep_warmup_frac",
+    "code": "STUB code text for sep_warmup_frac"
+   },
+   "author": {
+    "bundle": "STUB bundle text for sep_warmup_frac",
+    "match": "STUB match text for sep_warmup_frac"
+   }
+  },
+  "one_minus_beta2": {
+   "name": "one_minus_beta2",
+   "unit": "",
+   "guided": "STUB explanation of one_minus_beta2 for the guided layer.",
+   "standard": {
+    "interacts": "STUB interacts text for one_minus_beta2",
+    "changes": "STUB changes text for one_minus_beta2",
+    "typical": "STUB typical text for one_minus_beta2"
+   },
+   "expert": {
+    "math": "STUB math text for one_minus_beta2",
+    "range": "STUB range text for one_minus_beta2",
+    "code": "STUB code text for one_minus_beta2"
+   },
+   "author": {
+    "bundle": "STUB bundle text for one_minus_beta2",
+    "match": "STUB match text for one_minus_beta2"
+   }
+  },
+  "electrodes_per_subset": {
+   "name": "electrodes_per_subset",
+   "unit": "",
+   "guided": "STUB explanation of electrodes_per_subset for the guided layer.",
+   "standard": {
+    "interacts": "STUB interacts text for electrodes_per_subset",
+    "changes": "STUB changes text for electrodes_per_subset",
+    "typical": "STUB typical text for electrodes_per_subset"
+   },
+   "expert": {
+    "math": "STUB math text for electrodes_per_subset",
+    "range": "STUB range text for electrodes_per_subset",
+    "code": "STUB code text for electrodes_per_subset"
+   },
+   "author": {
+    "bundle": "STUB bundle text for electrodes_per_subset",
+    "match": "STUB match text for electrodes_per_subset"
+   }
+  },
+  "n_subsets": {
+   "name": "n_subsets",
+   "unit": "",
+   "guided": "STUB explanation of n_subsets for the guided layer.",
+   "standard": {
+    "interacts": "STUB interacts text for n_subsets",
+    "changes": "STUB changes text for n_subsets",
+    "typical": "STUB typical text for n_subsets"
+   },
+   "expert": {
+    "math": "STUB math text for n_subsets",
+    "range": "STUB range text for n_subsets",
+    "code": "STUB code text for n_subsets"
+   },
+   "author": {
+    "bundle": "STUB bundle text for n_subsets",
+    "match": "STUB match text for n_subsets"
+   }
+  },
+  "mfr_threshold_hz": {
+   "name": "mfr_threshold_hz",
+   "unit": "",
+   "guided": "STUB explanation of mfr_threshold_hz for the guided layer.",
+   "standard": {
+    "interacts": "STUB interacts text for mfr_threshold_hz",
+    "changes": "STUB changes text for mfr_threshold_hz",
+    "typical": "STUB typical text for mfr_threshold_hz"
+   },
+   "expert": {
+    "math": "STUB math text for mfr_threshold_hz",
+    "range": "STUB range text for mfr_threshold_hz",
+    "code": "STUB code text for mfr_threshold_hz"
+   },
+   "author": {
+    "bundle": "STUB bundle text for mfr_threshold_hz",
+    "match": "STUB match text for mfr_threshold_hz"
+   }
+  },
+  "w_size_s": {
+   "name": "w_size_s",
+   "unit": "",
+   "guided": "STUB explanation of w_size_s for the guided layer.",
+   "standard": {
+    "interacts": "STUB interacts text for w_size_s",
+    "changes": "STUB changes text for w_size_s",
+    "typical": "STUB typical text for w_size_s"
+   },
+   "expert": {
+    "math": "STUB math text for w_size_s",
+    "range": "STUB range text for w_size_s",
+    "code": "STUB code text for w_size_s"
+   },
+   "author": {
+    "bundle": "STUB bundle text for w_size_s",
+    "match": "STUB match text for w_size_s"
+   }
+  },
+  "gaussian_window_s": {
+   "name": "gaussian_window_s",
+   "unit": "",
+   "guided": "STUB explanation of gaussian_window_s for the guided layer.",
+   "standard": {
+    "interacts": "STUB interacts text for gaussian_window_s",
+    "changes": "STUB changes text for gaussian_window_s",
+    "typical": "STUB typical text for gaussian_window_s"
+   },
+   "expert": {
+    "math": "STUB math text for gaussian_window_s",
+    "range": "STUB range text for gaussian_window_s",
+    "code": "STUB code text for gaussian_window_s"
+   },
+   "author": {
+    "bundle": "STUB bundle text for gaussian_window_s",
+    "match": "STUB match text for gaussian_window_s"
+   }
+  },
+  "grid_width": {
+   "name": "grid_width",
+   "unit": "",
+   "guided": "STUB explanation of grid_width for the guided layer.",
+   "standard": {
+    "interacts": "STUB interacts text for grid_width",
+    "changes": "STUB changes text for grid_width",
+    "typical": "STUB typical text for grid_width"
+   },
+   "expert": {
+    "math": "STUB math text for grid_width",
+    "range": "STUB range text for grid_width",
+    "code": "STUB code text for grid_width"
+   },
+   "author": {
+    "bundle": "STUB bundle text for grid_width",
+    "match": "STUB match text for grid_width"
+   }
+  },
+  "index_base": {
+   "name": "index_base",
+   "unit": "",
+   "guided": "STUB explanation of index_base for the guided layer.",
+   "standard": {
+    "interacts": "STUB interacts text for index_base",
+    "changes": "STUB changes text for index_base",
+    "typical": "STUB typical text for index_base"
+   },
+   "expert": {
+    "math": "STUB math text for index_base",
+    "range": "STUB range text for index_base",
+    "code": "STUB code text for index_base"
+   },
+   "author": {
+    "bundle": "STUB bundle text for index_base",
+    "match": "STUB match text for index_base"
+   }
+  },
+  "pitch_um": {
+   "name": "pitch_um",
+   "unit": "",
+   "guided": "STUB explanation of pitch_um for the guided layer.",
+   "standard": {
+    "interacts": "STUB interacts text for pitch_um",
+    "changes": "STUB changes text for pitch_um",
+    "typical": "STUB typical text for pitch_um"
+   },
+   "expert": {
+    "math": "STUB math text for pitch_um",
+    "range": "STUB range text for pitch_um",
+    "code": "STUB code text for pitch_um"
+   },
+   "author": {
+    "bundle": "STUB bundle text for pitch_um",
+    "match": "STUB match text for pitch_um"
+   }
+  },
+  "fs_raw_hz": {
+   "name": "fs_raw_hz",
+   "unit": "",
+   "guided": "STUB explanation of fs_raw_hz for the guided layer.",
+   "standard": {
+    "interacts": "STUB interacts text for fs_raw_hz",
+    "changes": "STUB changes text for fs_raw_hz",
+    "typical": "STUB typical text for fs_raw_hz"
+   },
+   "expert": {
+    "math": "STUB math text for fs_raw_hz",
+    "range": "STUB range text for fs_raw_hz",
+    "code": "STUB code text for fs_raw_hz"
+   },
+   "author": {
+    "bundle": "STUB bundle text for fs_raw_hz",
+    "match": "STUB match text for fs_raw_hz"
+   }
+  },
+  "detect_method": {
+   "name": "detect_method",
+   "unit": "",
+   "guided": "STUB explanation of detect_method for the guided layer.",
+   "standard": {
+    "interacts": "STUB interacts text for detect_method",
+    "changes": "STUB changes text for detect_method",
+    "typical": "STUB typical text for detect_method"
+   },
+   "expert": {
+    "math": "STUB math text for detect_method",
+    "range": "STUB range text for detect_method",
+    "code": "STUB code text for detect_method"
+   },
+   "author": {
+    "bundle": "STUB bundle text for detect_method",
+    "match": "STUB match text for detect_method"
+   }
+  },
+  "detect_peak_sign": {
+   "name": "detect_peak_sign",
+   "unit": "",
+   "guided": "STUB explanation of detect_peak_sign for the guided layer.",
+   "standard": {
+    "interacts": "STUB interacts text for detect_peak_sign",
+    "changes": "STUB changes text for detect_peak_sign",
+    "typical": "STUB typical text for detect_peak_sign"
+   },
+   "expert": {
+    "math": "STUB math text for detect_peak_sign",
+    "range": "STUB range text for detect_peak_sign",
+    "code": "STUB code text for detect_peak_sign"
+   },
+   "author": {
+    "bundle": "STUB bundle text for detect_peak_sign",
+    "match": "STUB match text for detect_peak_sign"
+   }
+  },
+  "detect_threshold": {
+   "name": "detect_threshold",
+   "unit": "",
+   "guided": "STUB explanation of detect_threshold for the guided layer.",
+   "standard": {
+    "interacts": "STUB interacts text for detect_threshold",
+    "changes": "STUB changes text for detect_threshold",
+    "typical": "STUB typical text for detect_threshold"
+   },
+   "expert": {
+    "math": "STUB math text for detect_threshold",
+    "range": "STUB range text for detect_threshold",
+    "code": "STUB code text for detect_threshold"
+   },
+   "author": {
+    "bundle": "STUB bundle text for detect_threshold",
+    "match": "STUB match text for detect_threshold"
+   }
+  },
+  "detect_exclude_sweep_ms": {
+   "name": "detect_exclude_sweep_ms",
+   "unit": "",
+   "guided": "STUB explanation of detect_exclude_sweep_ms for the guided layer.",
+   "standard": {
+    "interacts": "STUB interacts text for detect_exclude_sweep_ms",
+    "changes": "STUB changes text for detect_exclude_sweep_ms",
+    "typical": "STUB typical text for detect_exclude_sweep_ms"
+   },
+   "expert": {
+    "math": "STUB math text for detect_exclude_sweep_ms",
+    "range": "STUB range text for detect_exclude_sweep_ms",
+    "code": "STUB code text for detect_exclude_sweep_ms"
+   },
+   "author": {
+    "bundle": "STUB bundle text for detect_exclude_sweep_ms",
+    "match": "STUB match text for detect_exclude_sweep_ms"
+   }
+  },
+  "arm_A1": {
+   "name": "arm_A1",
+   "unit": "",
+   "guided": "STUB explanation of arm_A1 for the guided layer.",
+   "standard": {
+    "interacts": "STUB interacts text for arm_A1",
+    "changes": "STUB changes text for arm_A1",
+    "typical": "STUB typical text for arm_A1"
+   },
+   "expert": {
+    "math": "STUB math text for arm_A1",
+    "range": "STUB range text for arm_A1",
+    "code": "STUB code text for arm_A1"
+   },
+   "author": {
+    "bundle": "STUB bundle text for arm_A1",
+    "match": "STUB match text for arm_A1"
+   }
+  },
+  "arm_A2": {
+   "name": "arm_A2",
+   "unit": "",
+   "guided": "STUB explanation of arm_A2 for the guided layer.",
+   "standard": {
+    "interacts": "STUB interacts text for arm_A2",
+    "changes": "STUB changes text for arm_A2",
+    "typical": "STUB typical text for arm_A2"
+   },
+   "expert": {
+    "math": "STUB math text for arm_A2",
+    "range": "STUB range text for arm_A2",
+    "code": "STUB code text for arm_A2"
+   },
+   "author": {
+    "bundle": "STUB bundle text for arm_A2",
+    "match": "STUB match text for arm_A2"
+   }
+  },
+  "arm_A5": {
+   "name": "arm_A5",
+   "unit": "",
+   "guided": "STUB explanation of arm_A5 for the guided layer.",
+   "standard": {
+    "interacts": "STUB interacts text for arm_A5",
+    "changes": "STUB changes text for arm_A5",
+    "typical": "STUB typical text for arm_A5"
+   },
+   "expert": {
+    "math": "STUB math text for arm_A5",
+    "range": "STUB range text for arm_A5",
+    "code": "STUB code text for arm_A5"
+   },
+   "author": {
+    "bundle": "STUB bundle text for arm_A5",
+    "match": "STUB match text for arm_A5"
+   }
+  },
+  "term_npe": {
+   "name": "term_npe",
+   "unit": "",
+   "guided": "STUB explanation of term_npe for the guided layer.",
+   "standard": {
+    "interacts": "STUB interacts text for term_npe",
+    "changes": "STUB changes text for term_npe",
+    "typical": "STUB typical text for term_npe"
+   },
+   "expert": {
+    "math": "STUB math text for term_npe",
+    "range": "STUB range text for term_npe",
+    "code": "STUB code text for term_npe"
+   },
+   "author": {
+    "bundle": "STUB bundle text for term_npe",
+    "match": "STUB match text for term_npe"
+   }
+  },
+  "term_dsn": {
+   "name": "term_dsn",
+   "unit": "",
+   "guided": "STUB explanation of term_dsn for the guided layer.",
+   "standard": {
+    "interacts": "STUB interacts text for term_dsn",
+    "changes": "STUB changes text for term_dsn",
+    "typical": "STUB typical text for term_dsn"
+   },
+   "expert": {
+    "math": "STUB math text for term_dsn",
+    "range": "STUB range text for term_dsn",
+    "code": "STUB code text for term_dsn"
+   },
+   "author": {
+    "bundle": "STUB bundle text for term_dsn",
+    "match": "STUB match text for term_dsn"
+   }
+  },
+  "term_rep": {
+   "name": "term_rep",
+   "unit": "",
+   "guided": "STUB explanation of term_rep for the guided layer.",
+   "standard": {
+    "interacts": "STUB interacts text for term_rep",
+    "changes": "STUB changes text for term_rep",
+    "typical": "STUB typical text for term_rep"
+   },
+   "expert": {
+    "math": "STUB math text for term_rep",
+    "range": "STUB range text for term_rep",
+    "code": "STUB code text for term_rep"
+   },
+   "author": {
+    "bundle": "STUB bundle text for term_rep",
+    "match": "STUB match text for term_rep"
+   }
+  },
+  "grad_clip": {
+   "name": "grad_clip",
+   "unit": "",
+   "guided": "STUB explanation of grad_clip for the guided layer.",
+   "standard": {
+    "interacts": "STUB interacts text for grad_clip",
+    "changes": "STUB changes text for grad_clip",
+    "typical": "STUB typical text for grad_clip"
+   },
+   "expert": {
+    "math": "STUB math text for grad_clip",
+    "range": "STUB range text for grad_clip",
+    "code": "STUB code text for grad_clip"
+   },
+   "author": {
+    "bundle": "STUB bundle text for grad_clip",
+    "match": "STUB match text for grad_clip"
+   }
+  },
+  "batch_size_metric": {
+   "name": "batch_size_metric",
+   "unit": "",
+   "guided": "STUB explanation of batch_size_metric for the guided layer.",
+   "standard": {
+    "interacts": "STUB interacts text for batch_size_metric",
+    "changes": "STUB changes text for batch_size_metric",
+    "typical": "STUB typical text for batch_size_metric"
+   },
+   "expert": {
+    "math": "STUB math text for batch_size_metric",
+    "range": "STUB range text for batch_size_metric",
+    "code": "STUB code text for batch_size_metric"
+   },
+   "author": {
+    "bundle": "STUB bundle text for batch_size_metric",
+    "match": "STUB match text for batch_size_metric"
+   }
+  },
+  "batch_size_replicate": {
+   "name": "batch_size_replicate",
+   "unit": "",
+   "guided": "STUB explanation of batch_size_replicate for the guided layer.",
+   "standard": {
+    "interacts": "STUB interacts text for batch_size_replicate",
+    "changes": "STUB changes text for batch_size_replicate",
+    "typical": "STUB typical text for batch_size_replicate"
+   },
+   "expert": {
+    "math": "STUB math text for batch_size_replicate",
+    "range": "STUB range text for batch_size_replicate",
+    "code": "STUB code text for batch_size_replicate"
+   },
+   "author": {
+    "bundle": "STUB bundle text for batch_size_replicate",
+    "match": "STUB match text for batch_size_replicate"
+   }
+  },
+  "window_bins": {
+   "name": "window_bins",
+   "unit": "",
+   "guided": "STUB explanation of window_bins for the guided layer.",
+   "standard": {
+    "interacts": "STUB interacts text for window_bins",
+    "changes": "STUB changes text for window_bins",
+    "typical": "STUB typical text for window_bins"
+   },
+   "expert": {
+    "math": "STUB math text for window_bins",
+    "range": "STUB range text for window_bins",
+    "code": "STUB code text for window_bins"
+   },
+   "author": {
+    "bundle": "STUB bundle text for window_bins",
+    "match": "STUB match text for window_bins"
+   }
+  },
+  "run_route": {
+   "name": "run_route",
+   "unit": "",
+   "guided": "STUB explanation of run_route for the guided layer.",
+   "standard": {
+    "interacts": "STUB interacts text for run_route",
+    "changes": "STUB changes text for run_route",
+    "typical": "STUB typical text for run_route"
+   },
+   "expert": {
+    "math": "STUB math text for run_route",
+    "range": "STUB range text for run_route",
+    "code": "STUB code text for run_route"
+   },
+   "author": {
+    "bundle": "STUB bundle text for run_route",
+    "match": "STUB match text for run_route"
+   }
+  },
+  "config_file": {
+   "name": "config_file",
+   "unit": "",
+   "guided": "STUB explanation of config_file for the guided layer.",
+   "standard": {
+    "interacts": "STUB interacts text for config_file",
+    "changes": "STUB changes text for config_file",
+    "typical": "STUB typical text for config_file"
+   },
+   "expert": {
+    "math": "STUB math text for config_file",
+    "range": "STUB range text for config_file",
+    "code": "STUB code text for config_file"
+   },
+   "author": {
+    "bundle": "STUB bundle text for config_file",
+    "match": "STUB match text for config_file"
+   }
+  },
+  "data_folder_simulations": {
+   "name": "data_folder_simulations",
+   "unit": "",
+   "guided": "STUB explanation of data_folder_simulations for the guided layer.",
+   "standard": {
+    "interacts": "STUB interacts text for data_folder_simulations",
+    "changes": "STUB changes text for data_folder_simulations",
+    "typical": "STUB typical text for data_folder_simulations"
+   },
+   "expert": {
+    "math": "STUB math text for data_folder_simulations",
+    "range": "STUB range text for data_folder_simulations",
+    "code": "STUB code text for data_folder_simulations"
+   },
+   "author": {
+    "bundle": "STUB bundle text for data_folder_simulations",
+    "match": "STUB match text for data_folder_simulations"
+   }
+  },
+  "data_folder_recordings": {
+   "name": "data_folder_recordings",
+   "unit": "",
+   "guided": "STUB explanation of data_folder_recordings for the guided layer.",
+   "standard": {
+    "interacts": "STUB interacts text for data_folder_recordings",
+    "changes": "STUB changes text for data_folder_recordings",
+    "typical": "STUB typical text for data_folder_recordings"
+   },
+   "expert": {
+    "math": "STUB math text for data_folder_recordings",
+    "range": "STUB range text for data_folder_recordings",
+    "code": "STUB code text for data_folder_recordings"
+   },
+   "author": {
+    "bundle": "STUB bundle text for data_folder_recordings",
+    "match": "STUB match text for data_folder_recordings"
+   }
+  },
+  "work_folder": {
+   "name": "work_folder",
+   "unit": "",
+   "guided": "STUB explanation of work_folder for the guided layer.",
+   "standard": {
+    "interacts": "STUB interacts text for work_folder",
+    "changes": "STUB changes text for work_folder",
+    "typical": "STUB typical text for work_folder"
+   },
+   "expert": {
+    "math": "STUB math text for work_folder",
+    "range": "STUB range text for work_folder",
+    "code": "STUB code text for work_folder"
+   },
+   "author": {
+    "bundle": "STUB bundle text for work_folder",
+    "match": "STUB match text for work_folder"
+   }
+  },
+  "python_environment": {
+   "name": "python_environment",
+   "unit": "",
+   "guided": "STUB explanation of python_environment for the guided layer.",
+   "standard": {
+    "interacts": "STUB interacts text for python_environment",
+    "changes": "STUB changes text for python_environment",
+    "typical": "STUB typical text for python_environment"
+   },
+   "expert": {
+    "math": "STUB math text for python_environment",
+    "range": "STUB range text for python_environment",
+    "code": "STUB code text for python_environment"
+   },
+   "author": {
+    "bundle": "STUB bundle text for python_environment",
+    "match": "STUB match text for python_environment"
+   }
+  },
+  "max_cores": {
+   "name": "max_cores",
+   "unit": "",
+   "guided": "STUB explanation of max_cores for the guided layer.",
+   "standard": {
+    "interacts": "STUB interacts text for max_cores",
+    "changes": "STUB changes text for max_cores",
+    "typical": "STUB typical text for max_cores"
+   },
+   "expert": {
+    "math": "STUB math text for max_cores",
+    "range": "STUB range text for max_cores",
+    "code": "STUB code text for max_cores"
+   },
+   "author": {
+    "bundle": "STUB bundle text for max_cores",
+    "match": "STUB match text for max_cores"
+   }
+  },
+  "driver_ncpus": {
+   "name": "driver_ncpus",
+   "unit": "",
+   "guided": "STUB explanation of driver_ncpus for the guided layer.",
+   "standard": {
+    "interacts": "STUB interacts text for driver_ncpus",
+    "changes": "STUB changes text for driver_ncpus",
+    "typical": "STUB typical text for driver_ncpus"
+   },
+   "expert": {
+    "math": "STUB math text for driver_ncpus",
+    "range": "STUB range text for driver_ncpus",
+    "code": "STUB code text for driver_ncpus"
+   },
+   "author": {
+    "bundle": "STUB bundle text for driver_ncpus",
+    "match": "STUB match text for driver_ncpus"
+   }
+  },
+  "trial_ncpus": {
+   "name": "trial_ncpus",
+   "unit": "",
+   "guided": "STUB explanation of trial_ncpus for the guided layer.",
+   "standard": {
+    "interacts": "STUB interacts text for trial_ncpus",
+    "changes": "STUB changes text for trial_ncpus",
+    "typical": "STUB typical text for trial_ncpus"
+   },
+   "expert": {
+    "math": "STUB math text for trial_ncpus",
+    "range": "STUB range text for trial_ncpus",
+    "code": "STUB code text for trial_ncpus"
+   },
+   "author": {
+    "bundle": "STUB bundle text for trial_ncpus",
+    "match": "STUB match text for trial_ncpus"
+   }
+  },
+  "trial_mem": {
+   "name": "trial_mem",
+   "unit": "",
+   "guided": "STUB explanation of trial_mem for the guided layer.",
+   "standard": {
+    "interacts": "STUB interacts text for trial_mem",
+    "changes": "STUB changes text for trial_mem",
+    "typical": "STUB typical text for trial_mem"
+   },
+   "expert": {
+    "math": "STUB math text for trial_mem",
+    "range": "STUB range text for trial_mem",
+    "code": "STUB code text for trial_mem"
+   },
+   "author": {
+    "bundle": "STUB bundle text for trial_mem",
+    "match": "STUB match text for trial_mem"
+   }
+  },
+  "trial_walltime": {
+   "name": "trial_walltime",
+   "unit": "",
+   "guided": "STUB explanation of trial_walltime for the guided layer.",
+   "standard": {
+    "interacts": "STUB interacts text for trial_walltime",
+    "changes": "STUB changes text for trial_walltime",
+    "typical": "STUB typical text for trial_walltime"
+   },
+   "expert": {
+    "math": "STUB math text for trial_walltime",
+    "range": "STUB range text for trial_walltime",
+    "code": "STUB code text for trial_walltime"
+   },
+   "author": {
+    "bundle": "STUB bundle text for trial_walltime",
+    "match": "STUB match text for trial_walltime"
+   }
+  },
+  "queue": {
+   "name": "queue",
+   "unit": "",
+   "guided": "STUB explanation of queue for the guided layer.",
+   "standard": {
+    "interacts": "STUB interacts text for queue",
+    "changes": "STUB changes text for queue",
+    "typical": "STUB typical text for queue"
+   },
+   "expert": {
+    "math": "STUB math text for queue",
+    "range": "STUB range text for queue",
+    "code": "STUB code text for queue"
+   },
+   "author": {
+    "bundle": "STUB bundle text for queue",
+    "match": "STUB match text for queue"
+   }
+  },
+  "max_concurrent_trials": {
+   "name": "max_concurrent_trials",
+   "unit": "",
+   "guided": "STUB explanation of max_concurrent_trials for the guided layer.",
+   "standard": {
+    "interacts": "STUB interacts text for max_concurrent_trials",
+    "changes": "STUB changes text for max_concurrent_trials",
+    "typical": "STUB typical text for max_concurrent_trials"
+   },
+   "expert": {
+    "math": "STUB math text for max_concurrent_trials",
+    "range": "STUB range text for max_concurrent_trials",
+    "code": "STUB code text for max_concurrent_trials"
+   },
+   "author": {
+    "bundle": "STUB bundle text for max_concurrent_trials",
+    "match": "STUB match text for max_concurrent_trials"
+   }
+  },
+  "max_resubmits": {
+   "name": "max_resubmits",
+   "unit": "",
+   "guided": "STUB explanation of max_resubmits for the guided layer.",
+   "standard": {
+    "interacts": "STUB interacts text for max_resubmits",
+    "changes": "STUB changes text for max_resubmits",
+    "typical": "STUB typical text for max_resubmits"
+   },
+   "expert": {
+    "math": "STUB math text for max_resubmits",
+    "range": "STUB range text for max_resubmits",
+    "code": "STUB code text for max_resubmits"
+   },
+   "author": {
+    "bundle": "STUB bundle text for max_resubmits",
+    "match": "STUB match text for max_resubmits"
+   }
+  },
+  "max_total_walltime_h": {
+   "name": "max_total_walltime_h",
+   "unit": "",
+   "guided": "STUB explanation of max_total_walltime_h for the guided layer.",
+   "standard": {
+    "interacts": "STUB interacts text for max_total_walltime_h",
+    "changes": "STUB changes text for max_total_walltime_h",
+    "typical": "STUB typical text for max_total_walltime_h"
+   },
+   "expert": {
+    "math": "STUB math text for max_total_walltime_h",
+    "range": "STUB range text for max_total_walltime_h",
+    "code": "STUB code text for max_total_walltime_h"
+   },
+   "author": {
+    "bundle": "STUB bundle text for max_total_walltime_h",
+    "match": "STUB match text for max_total_walltime_h"
+   }
+  },
+  "best_fit_ncpus": {
+   "name": "best_fit_ncpus",
+   "unit": "",
+   "guided": "STUB explanation of best_fit_ncpus for the guided layer.",
+   "standard": {
+    "interacts": "STUB interacts text for best_fit_ncpus",
+    "changes": "STUB changes text for best_fit_ncpus",
+    "typical": "STUB typical text for best_fit_ncpus"
+   },
+   "expert": {
+    "math": "STUB math text for best_fit_ncpus",
+    "range": "STUB range text for best_fit_ncpus",
+    "code": "STUB code text for best_fit_ncpus"
+   },
+   "author": {
+    "bundle": "STUB bundle text for best_fit_ncpus",
+    "match": "STUB match text for best_fit_ncpus"
+   }
+  },
+  "run_stage_smoke": {
+   "name": "run_stage_smoke",
+   "unit": "",
+   "guided": "STUB explanation of run_stage_smoke for the guided layer.",
+   "standard": {
+    "interacts": "STUB interacts text for run_stage_smoke",
+    "changes": "STUB changes text for run_stage_smoke",
+    "typical": "STUB typical text for run_stage_smoke"
+   },
+   "expert": {
+    "math": "STUB math text for run_stage_smoke",
+    "range": "STUB range text for run_stage_smoke",
+    "code": "STUB code text for run_stage_smoke"
+   },
+   "author": {
+    "bundle": "STUB bundle text for run_stage_smoke",
+    "match": "STUB match text for run_stage_smoke"
+   }
+  },
+  "run_stage_dry": {
+   "name": "run_stage_dry",
+   "unit": "",
+   "guided": "STUB explanation of run_stage_dry for the guided layer.",
+   "standard": {
+    "interacts": "STUB interacts text for run_stage_dry",
+    "changes": "STUB changes text for run_stage_dry",
+    "typical": "STUB typical text for run_stage_dry"
+   },
+   "expert": {
+    "math": "STUB math text for run_stage_dry",
+    "range": "STUB range text for run_stage_dry",
+    "code": "STUB code text for run_stage_dry"
+   },
+   "author": {
+    "bundle": "STUB bundle text for run_stage_dry",
+    "match": "STUB match text for run_stage_dry"
+   }
+  },
+  "run_stage_full": {
+   "name": "run_stage_full",
+   "unit": "",
+   "guided": "STUB explanation of run_stage_full for the guided layer.",
+   "standard": {
+    "interacts": "STUB interacts text for run_stage_full",
+    "changes": "STUB changes text for run_stage_full",
+    "typical": "STUB typical text for run_stage_full"
+   },
+   "expert": {
+    "math": "STUB math text for run_stage_full",
+    "range": "STUB range text for run_stage_full",
+    "code": "STUB code text for run_stage_full"
+   },
+   "author": {
+    "bundle": "STUB bundle text for run_stage_full",
+    "match": "STUB match text for run_stage_full"
+   }
+  },
+  "n_post_draws": {
+   "name": "n_post_draws",
+   "unit": "",
+   "guided": "STUB explanation of n_post_draws for the guided layer.",
+   "standard": {
+    "interacts": "STUB interacts text for n_post_draws",
+    "changes": "STUB changes text for n_post_draws",
+    "typical": "STUB typical text for n_post_draws"
+   },
+   "expert": {
+    "math": "STUB math text for n_post_draws",
+    "range": "STUB range text for n_post_draws",
+    "code": "STUB code text for n_post_draws"
+   },
+   "author": {
+    "bundle": "STUB bundle text for n_post_draws",
+    "match": "STUB match text for n_post_draws"
+   }
+  },
+  "recording_span": {
+   "name": "recording_span",
+   "unit": "",
+   "guided": "STUB explanation of recording_span for the guided layer.",
+   "standard": {
+    "interacts": "STUB interacts text for recording_span",
+    "changes": "STUB changes text for recording_span",
+    "typical": "STUB typical text for recording_span"
+   },
+   "expert": {
+    "math": "STUB math text for recording_span",
+    "range": "STUB range text for recording_span",
+    "code": "STUB code text for recording_span"
+   },
+   "author": {
+    "bundle": "STUB bundle text for recording_span",
+    "match": "STUB match text for recording_span"
+   }
+  },
+  "excluded_electrodes": {
+   "name": "excluded_electrodes",
+   "unit": "",
+   "guided": "STUB explanation of excluded_electrodes for the guided layer.",
+   "standard": {
+    "interacts": "STUB interacts text for excluded_electrodes",
+    "changes": "STUB changes text for excluded_electrodes",
+    "typical": "STUB typical text for excluded_electrodes"
+   },
+   "expert": {
+    "math": "STUB math text for excluded_electrodes",
+    "range": "STUB range text for excluded_electrodes",
+    "code": "STUB code text for excluded_electrodes"
+   },
+   "author": {
+    "bundle": "STUB bundle text for excluded_electrodes",
+    "match": "STUB match text for excluded_electrodes"
+   }
+  },
+  "selected_recording": {
+   "name": "selected_recording",
+   "unit": "",
+   "guided": "STUB explanation of selected_recording for the guided layer.",
+   "standard": {
+    "interacts": "STUB interacts text for selected_recording",
+    "changes": "STUB changes text for selected_recording",
+    "typical": "STUB typical text for selected_recording"
+   },
+   "expert": {
+    "math": "STUB math text for selected_recording",
+    "range": "STUB range text for selected_recording",
+    "code": "STUB code text for selected_recording"
+   },
+   "author": {
+    "bundle": "STUB bundle text for selected_recording",
+    "match": "STUB match text for selected_recording"
+   }
+  },
+  "sample_seed": {
+   "name": "sample_seed",
+   "unit": "",
+   "guided": "STUB explanation of sample_seed for the guided layer.",
+   "standard": {
+    "interacts": "STUB interacts text for sample_seed",
+    "changes": "STUB changes text for sample_seed",
+    "typical": "STUB typical text for sample_seed"
+   },
+   "expert": {
+    "math": "STUB math text for sample_seed",
+    "range": "STUB range text for sample_seed",
+    "code": "STUB code text for sample_seed"
+   },
+   "author": {
+    "bundle": "STUB bundle text for sample_seed",
+    "match": "STUB match text for sample_seed"
+   }
+  },
+  "sample_batch_rows": {
+   "name": "sample_batch_rows",
+   "unit": "",
+   "guided": "STUB explanation of sample_batch_rows for the guided layer.",
+   "standard": {
+    "interacts": "STUB interacts text for sample_batch_rows",
+    "changes": "STUB changes text for sample_batch_rows",
+    "typical": "STUB typical text for sample_batch_rows"
+   },
+   "expert": {
+    "math": "STUB math text for sample_batch_rows",
+    "range": "STUB range text for sample_batch_rows",
+    "code": "STUB code text for sample_batch_rows"
+   },
+   "author": {
+    "bundle": "STUB bundle text for sample_batch_rows",
+    "match": "STUB match text for sample_batch_rows"
+   }
+  },
+  "display_coordinates": {
+   "name": "display_coordinates",
+   "unit": "",
+   "guided": "STUB explanation of display_coordinates for the guided layer.",
+   "standard": {
+    "interacts": "STUB interacts text for display_coordinates",
+    "changes": "STUB changes text for display_coordinates",
+    "typical": "STUB typical text for display_coordinates"
+   },
+   "expert": {
+    "math": "STUB math text for display_coordinates",
+    "range": "STUB range text for display_coordinates",
+    "code": "STUB code text for display_coordinates"
+   },
+   "author": {
+    "bundle": "STUB bundle text for display_coordinates",
+    "match": "STUB match text for display_coordinates"
+   }
+  },
+  "model_file": {
+   "name": "model_file",
+   "unit": "",
+   "guided": "STUB explanation of model_file for the guided layer.",
+   "standard": {
+    "interacts": "STUB interacts text for model_file",
+    "changes": "STUB changes text for model_file",
+    "typical": "STUB typical text for model_file"
+   },
+   "expert": {
+    "math": "STUB math text for model_file",
+    "range": "STUB range text for model_file",
+    "code": "STUB code text for model_file"
+   },
+   "author": {
+    "bundle": "STUB bundle text for model_file",
+    "match": "STUB match text for model_file"
+   }
+  },
+  "search_max_cores": {
+   "name": "search_max_cores",
+   "unit": "",
+   "guided": "STUB explanation of search_max_cores for the guided layer.",
+   "standard": {
+    "interacts": "STUB interacts text for search_max_cores",
+    "changes": "STUB changes text for search_max_cores",
+    "typical": "STUB typical text for search_max_cores"
+   },
+   "expert": {
+    "math": "STUB math text for search_max_cores",
+    "range": "STUB range text for search_max_cores",
+    "code": "STUB code text for search_max_cores"
+   },
+   "author": {
+    "bundle": "STUB bundle text for search_max_cores",
+    "match": "STUB match text for search_max_cores"
+   }
+  },
+  "raw_bandpass_hz": {
+   "name": "raw_bandpass_hz",
+   "unit": "",
+   "guided": "STUB explanation of raw_bandpass_hz for the guided layer.",
+   "standard": {
+    "interacts": "STUB interacts text for raw_bandpass_hz",
+    "changes": "STUB changes text for raw_bandpass_hz",
+    "typical": "STUB typical text for raw_bandpass_hz"
+   },
+   "expert": {
+    "math": "STUB math text for raw_bandpass_hz",
+    "range": "STUB range text for raw_bandpass_hz",
+    "code": "STUB code text for raw_bandpass_hz"
+   },
+   "author": {
+    "bundle": "STUB bundle text for raw_bandpass_hz",
+    "match": "STUB match text for raw_bandpass_hz"
+   }
+  },
+  "raw_reference": {
+   "name": "raw_reference",
+   "unit": "",
+   "guided": "STUB explanation of raw_reference for the guided layer.",
+   "standard": {
+    "interacts": "STUB interacts text for raw_reference",
+    "changes": "STUB changes text for raw_reference",
+    "typical": "STUB typical text for raw_reference"
+   },
+   "expert": {
+    "math": "STUB math text for raw_reference",
+    "range": "STUB range text for raw_reference",
+    "code": "STUB code text for raw_reference"
+   },
+   "author": {
+    "bundle": "STUB bundle text for raw_reference",
+    "match": "STUB match text for raw_reference"
+   }
+  },
+  "mfr_max_hz": {
+   "name": "mfr_max_hz",
+   "unit": "",
+   "guided": "STUB explanation of mfr_max_hz for the guided layer.",
+   "standard": {
+    "interacts": "STUB interacts text for mfr_max_hz",
+    "changes": "STUB changes text for mfr_max_hz",
+    "typical": "STUB typical text for mfr_max_hz"
+   },
+   "expert": {
+    "math": "STUB math text for mfr_max_hz",
+    "range": "STUB range text for mfr_max_hz",
+    "code": "STUB code text for mfr_max_hz"
+   },
+   "author": {
+    "bundle": "STUB bundle text for mfr_max_hz",
+    "match": "STUB match text for mfr_max_hz"
+   }
+  },
+  "preview_span": {
+   "name": "preview_span",
+   "unit": "",
+   "guided": "STUB explanation of preview_span for the guided layer.",
+   "standard": {
+    "interacts": "STUB interacts text for preview_span",
+    "changes": "STUB changes text for preview_span",
+    "typical": "STUB typical text for preview_span"
+   },
+   "expert": {
+    "math": "STUB math text for preview_span",
+    "range": "STUB range text for preview_span",
+    "code": "STUB code text for preview_span"
+   },
+   "author": {
+    "bundle": "STUB bundle text for preview_span",
+    "match": "STUB match text for preview_span"
+   }
+  },
+  "cache_folder": {
+   "name": "cache_folder",
+   "unit": "",
+   "guided": "STUB explanation of cache_folder for the guided layer.",
+   "standard": {
+    "interacts": "STUB interacts text for cache_folder",
+    "changes": "STUB changes text for cache_folder",
+    "typical": "STUB typical text for cache_folder"
+   },
+   "expert": {
+    "math": "STUB math text for cache_folder",
+    "range": "STUB range text for cache_folder",
+    "code": "STUB code text for cache_folder"
+   },
+   "author": {
+    "bundle": "STUB bundle text for cache_folder",
+    "match": "STUB match text for cache_folder"
+   }
+  },
+  "source_kind": {
+   "name": "source_kind",
+   "unit": "",
+   "guided": "STUB explanation of source_kind for the guided layer.",
+   "standard": {
+    "interacts": "STUB interacts text for source_kind",
+    "changes": "STUB changes text for source_kind",
+    "typical": "STUB typical text for source_kind"
+   },
+   "expert": {
+    "math": "STUB math text for source_kind",
+    "range": "STUB range text for source_kind",
+    "code": "STUB code text for source_kind"
+   },
+   "author": {
+    "bundle": "STUB bundle text for source_kind",
+    "match": "STUB match text for source_kind"
+   }
+  },
+  "stat_spike_count": {
+   "name": "stat_spike_count",
+   "unit": "",
+   "guided": "STUB explanation of stat_spike_count for the guided layer.",
+   "standard": {
+    "interacts": "STUB interacts text for stat_spike_count",
+    "changes": "STUB changes text for stat_spike_count",
+    "typical": "STUB typical text for stat_spike_count"
+   },
+   "expert": {
+    "math": "STUB math text for stat_spike_count",
+    "range": "STUB range text for stat_spike_count",
+    "code": "STUB code text for stat_spike_count"
+   },
+   "author": {
+    "bundle": "STUB bundle text for stat_spike_count",
+    "match": "STUB match text for stat_spike_count"
+   }
+  },
+  "stat_firing_rate": {
+   "name": "stat_firing_rate",
+   "unit": "",
+   "guided": "STUB explanation of stat_firing_rate for the guided layer.",
+   "standard": {
+    "interacts": "STUB interacts text for stat_firing_rate",
+    "changes": "STUB changes text for stat_firing_rate",
+    "typical": "STUB typical text for stat_firing_rate"
+   },
+   "expert": {
+    "math": "STUB math text for stat_firing_rate",
+    "range": "STUB range text for stat_firing_rate",
+    "code": "STUB code text for stat_firing_rate"
+   },
+   "author": {
+    "bundle": "STUB bundle text for stat_firing_rate",
+    "match": "STUB match text for stat_firing_rate"
+   }
+  },
+  "stat_cv_isi": {
+   "name": "stat_cv_isi",
+   "unit": "",
+   "guided": "STUB explanation of stat_cv_isi for the guided layer.",
+   "standard": {
+    "interacts": "STUB interacts text for stat_cv_isi",
+    "changes": "STUB changes text for stat_cv_isi",
+    "typical": "STUB typical text for stat_cv_isi"
+   },
+   "expert": {
+    "math": "STUB math text for stat_cv_isi",
+    "range": "STUB range text for stat_cv_isi",
+    "code": "STUB code text for stat_cv_isi"
+   },
+   "author": {
+    "bundle": "STUB bundle text for stat_cv_isi",
+    "match": "STUB match text for stat_cv_isi"
+   }
+  },
+  "stat_burst": {
+   "name": "stat_burst",
+   "unit": "",
+   "guided": "STUB explanation of stat_burst for the guided layer.",
+   "standard": {
+    "interacts": "STUB interacts text for stat_burst",
+    "changes": "STUB changes text for stat_burst",
+    "typical": "STUB typical text for stat_burst"
+   },
+   "expert": {
+    "math": "STUB math text for stat_burst",
+    "range": "STUB range text for stat_burst",
+    "code": "STUB code text for stat_burst"
+   },
+   "author": {
+    "bundle": "STUB bundle text for stat_burst",
+    "match": "STUB match text for stat_burst"
+   }
+  },
+  "stat_noise_level": {
+   "name": "stat_noise_level",
+   "unit": "",
+   "guided": "STUB explanation of stat_noise_level for the guided layer.",
+   "standard": {
+    "interacts": "STUB interacts text for stat_noise_level",
+    "changes": "STUB changes text for stat_noise_level",
+    "typical": "STUB typical text for stat_noise_level"
+   },
+   "expert": {
+    "math": "STUB math text for stat_noise_level",
+    "range": "STUB range text for stat_noise_level",
+    "code": "STUB code text for stat_noise_level"
+   },
+   "author": {
+    "bundle": "STUB bundle text for stat_noise_level",
+    "match": "STUB match text for stat_noise_level"
+   }
+  },
+  "stat_peak_amplitude": {
+   "name": "stat_peak_amplitude",
+   "unit": "",
+   "guided": "STUB explanation of stat_peak_amplitude for the guided layer.",
+   "standard": {
+    "interacts": "STUB interacts text for stat_peak_amplitude",
+    "changes": "STUB changes text for stat_peak_amplitude",
+    "typical": "STUB typical text for stat_peak_amplitude"
+   },
+   "expert": {
+    "math": "STUB math text for stat_peak_amplitude",
+    "range": "STUB range text for stat_peak_amplitude",
+    "code": "STUB code text for stat_peak_amplitude"
+   },
+   "author": {
+    "bundle": "STUB bundle text for stat_peak_amplitude",
+    "match": "STUB match text for stat_peak_amplitude"
+   }
+  }
+ },
+ "names": {
+  "A1": "A1",
+  "A2": "A2",
+  "A5": "A5"
+ }
+}

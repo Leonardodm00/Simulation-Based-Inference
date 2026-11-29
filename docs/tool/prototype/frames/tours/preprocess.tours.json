@@ -1,0 +1,960 @@
+{
+ "frame": "Preprocess.dc.html",
+ "data": "The Synthetic tutorial data: the synthetic project's simulated cultures (100 neurons, a 100 Hz trace, windows of 180 s), whose true parameters are known because the simulator drew them; stages without a synthetic counterpart show the page's illustrative signal.",
+ "tours": [
+  {
+   "id": "chain",
+   "title": "The chain, stage by stage",
+   "about": "the eight stages from a recording to a window, on the synthetic data",
+   "minutes": 5,
+   "steps": [
+    {
+     "target": "source",
+     "title": "Start on the Synthetic tutorial data",
+     "text": {
+      "guided": "The Synthetic tutorial data are the synthetic project: cultures made by a simulator, so the true parameters behind every window are known (the simulator drew them and recorded them). The tour switches to them and to the guided layer.",
+      "standard": "The Synthetic tutorial data are the synthetic project: cultures made by a simulator, so the true parameters behind every window are known (the simulator drew them and recorded them). The tour selects them, the guided layer and an existing model.",
+      "expert": "The Synthetic tutorial data are the synthetic project: cultures made by a simulator, so the true parameters behind every window are known (the simulator drew them and recorded them). Their bin width, smoothing and window come from the synthetic project; the other values are the extractor's defaults.",
+      "author": "The Synthetic tutorial data are the synthetic project: cultures made by a simulator, so the true parameters behind every window are known (the simulator drew them and recorded them). The source holds exactly what the synthetic project fixes for this chain: bin width 0.01 s, smoothing 0.04 s, W = 18000."
+     },
+     "action": "setupChain",
+     "expect": "chainReady"
+    },
+    {
+     "target": "recording",
+     "title": "The folder of recordings",
+     "text": {
+      "guided": "At the top: the folder and the recordings found in it. The path and the list are illustrative.",
+      "standard": "The tool lists what it finds in the folder and reads one recording at a time; it never loads them all.",
+      "expert": "Each listed recording shows its length and its active electrodes; the i explains the folder and the selection.",
+      "author": "The folder is the data, not part of the model: the extraction block does not name it."
+     }
+    },
+    {
+     "target": "recording-list",
+     "title": "Choose a recording",
+     "text": {
+      "guided": "The folder lists its recordings; you work on one at a time. Choose the third: the whole chain is redrawn on it.",
+      "standard": "Each recording has its own signal (illustrative): its own rates and active electrodes. Choosing one redraws every stage on it.",
+      "expert": "The tool lists the folder and reads one recording on demand. For the synthetic source the folder is the synthetic cohort's, whose windows are already traces; the drawing stays illustrative.",
+      "author": "Choosing a recording changes the data, never the values: the extraction is one set for all recordings and the simulated data."
+     },
+     "action": "pickRec3",
+     "expect": "rec3"
+    },
+    {
+     "target": "stage-view",
+     "title": "Stage 1: Raw voltage",
+     "text": {
+      "guided": "Each electrode records a voltage; spikes are found in it. The synthetic data have no counterpart for this stage, so the page draws its own illustrative signal here. The synthetic simulator makes spike times directly: there is no voltage to read.",
+      "standard": "Raw voltage only exists for a recording read as voltage; a recording read as spike trains skips this step. The synthetic data have no counterpart for this stage, so the page draws its own illustrative signal here. The synthetic data are spike times of 100 simulated neurons, with no voltage and no electrodes.",
+      "expert": "The dashed line is -T sigma_c, with sigma_c the noise of channel c, its MAD estimate (median absolute deviation / 0.6745). The synthetic data have no counterpart for this stage, so the page draws its own illustrative signal here. The bench simulator emits spike times per neuron; no detection runs on them.",
+      "author": "The detection belongs to the model: its four values are written into the extraction block when a model is prepared. The synthetic data have no counterpart for this stage, so the page draws its own illustrative signal here. A model trained only on the synthetic data has no recording behind it, so nothing in the synthetic project fixes the detection."
+     },
+     "action": "stage0",
+     "expect": "atStage0"
+    },
+    {
+     "target": "stage-view",
+     "title": "Stage 2: Detected spikes",
+     "text": {
+      "guided": "A spike is a dip below the line that is the lowest point near it. The synthetic data have no counterpart for this stage, so the page draws its own illustrative signal here.",
+      "standard": "Filled marks are detected spikes; rings are planted spikes the rule misses. The exclusion sweep (the band) keeps one spike per dip. The synthetic data have no counterpart for this stage, so the page draws its own illustrative signal here.",
+      "expert": "Spike at sample i when v[i] < -T sigma and v[i] is below every sample within s = int(exclude_sweep_ms fs_raw / 1000) samples (strictly before, or equal after). With s = 0 nothing is detected. The synthetic data have no counterpart for this stage, so the page draws its own illustrative signal here.",
+      "author": "The code accepts any sweep above 0, but a sweep shorter than one sample detects nothing; the configuration card flags it while a model is prepared. The synthetic data have no counterpart for this stage, so the page draws its own illustrative signal here."
+     },
+     "action": "stage1",
+     "expect": "atStage1"
+    },
+    {
+     "target": "stage-view",
+     "title": "Stage 3: Electrodes kept",
+     "text": {
+      "guided": "Electrodes that fire too rarely are dropped. The synthetic data have no counterpart for this stage, so the page draws its own illustrative signal here. The synthetic data pool 100 neurons and drop none.",
+      "standard": "An electrode is kept when its mean firing rate is at least the threshold (0.1 Hz here). The synthetic data have no counterpart for this stage, so the page draws its own illustrative signal here. The synthetic data have no electrodes and no threshold: all 100 neurons are pooled.",
+      "expert": "MFR_e = N_e / T_rec; the kept set is V = {e : MFR_e >= theta}. The synthetic data have no counterpart for this stage, so the page draws its own illustrative signal here. In the synthetic data the pooled units are the 100 neurons, all of them.",
+      "author": "The threshold is part of the extraction block; the synthetic project fixes no value for it, so the extractor's default is shown. The synthetic data have no counterpart for this stage, so the page draws its own illustrative signal here."
+     },
+     "action": "stage2",
+     "expect": "atStage2"
+    },
+    {
+     "target": "stage-view",
+     "title": "Stage 4: Regions",
+     "text": {
+      "guided": "The kept electrodes are grouped into regions that do not overlap. The synthetic data have no counterpart for this stage, so the page draws its own illustrative signal here. The synthetic data form one pool of 100 neurons.",
+      "standard": "The most active free electrode becomes a centre and takes its nearest free neighbours, until there are enough regions. The synthetic data have no counterpart for this stage, so the page draws its own illustrative signal here. The synthetic data have no grid and no partition.",
+      "expert": "Greedy disjoint partition: ranked by rate (ties to the lower index), each region the centre and its n_e - 1 nearest unassigned kept electrodes on the grid; too few electrodes and the recording is refused. The synthetic data have no counterpart for this stage, so the page draws its own illustrative signal here.",
+      "author": "Grid width, index base and pitch must match every recording the model reads. The synthetic project fixes none of them; the extractor's defaults are shown. The synthetic data have no counterpart for this stage, so the page draws its own illustrative signal here."
+     },
+     "action": "stage3",
+     "expect": "atStage3"
+    },
+    {
+     "target": "stage-view",
+     "title": "Stage 5: Binning",
+     "text": {
+      "guided": "Time is cut into equal bins and the spikes are counted in each. The synthetic data use bins of 0.01 s.",
+      "standard": "The bin width is 0.01 s in the synthetic data: one bin per sample of their 100 Hz trace. The drawn spikes are the page's illustrative ones.",
+      "expert": "K = int(T_rec / Delta t) bins, edges k Delta t; C[k] counts the spikes in [k Delta t, (k + 1) Delta t). The synthetic simulator calls the same function with Delta t = 1 / fs = 0.01 s.",
+      "author": "The bin width of a model is checked at export: an extraction whose w_size_s differs from the simulated bank's bin width is refused. For the synthetic bank that is 0.01 s."
+     },
+     "action": "stage4",
+     "expect": "atStage4"
+    },
+    {
+     "target": "stage-view",
+     "title": "Stage 6: Smoothing",
+     "text": {
+      "guided": "The counts are smoothed with a bell-shaped kernel. The synthetic data use the same smoothing, 0.04 s wide.",
+      "standard": "The kernel's width is 0.04 s in the synthetic data, 4 bins of 0.01 s; the smoothing is the same function as for recordings.",
+      "expert": "sigma_b = sigma_sm / Delta t = 4 bins, radius int(4 sigma_b + 0.5) = 16 bins, reflected at the ends, clipped at 0. The synthetic simulator uses its default sigma_sm of 0.04 s.",
+      "author": "The smoothing width is written by the model's author; no bank records it, so the export cannot check it. Keep it equal to the value the simulated data were made with."
+     },
+     "action": "stage5",
+     "expect": "atStage5"
+    },
+    {
+     "target": "stage-view",
+     "title": "Stage 7: Pooled trace",
+     "text": {
+      "guided": "The smoothed counts are divided by how many electrodes were pooled. The synthetic data divide by their 100 neurons.",
+      "standard": "The trace is in spikes per bin per electrode. The synthetic data divide by the 100 neurons instead: spikes per bin per neuron, the same kind of average.",
+      "expert": "x_S[k] = R~_S[k] / n_e for a region; the synthetic simulator computes x[k] = R~[k] / N with N = 100 neurons, recorded as the per-unit mean. It then adds a nuisance per batch (a gain, a baseline and a drift), which the extraction of a recording does not do.",
+      "author": "One neuron and one electrode are different units: the two scales are made alike by design, not proven equal. The divisor is recorded in the simulated bank's sidecar."
+     },
+     "action": "stage6",
+     "expect": "atStage6"
+    },
+    {
+     "target": "stage-view",
+     "title": "Stage 8: The window",
+     "text": {
+      "guided": "The trace is cut into back-to-back windows; each is one input of the model. Synthetic windows are 180 s long: 18000 bins.",
+      "standard": "W = 18000 bins in the synthetic data (180 s at 100 Hz); the drawn recording is 400 s, so two windows fit and the rest is not used.",
+      "expert": "Starts at j W for j = 0 ... floor((K - W) / W); the encoder reads (n, W) as (n, 1, W). The synthetic simulator cuts its windows the same way, back to back from the start.",
+      "author": "W belongs to the model (the length its encoder was built for), not to the extraction block: it is never editable here."
+     },
+     "action": "stage7",
+     "expect": "atStage7"
+    },
+    {
+     "target": "stage-nav",
+     "title": "Previous and next",
+     "text": {
+      "guided": "These buttons move between the stages; the arrow keys do too.",
+      "standard": "Previous and Next move one stage; Overview shows all eight.",
+      "expert": "The drawing follows: the camera moves to the stage and its animation starts.",
+      "author": "Nothing here changes a value; it only moves the view."
+     }
+    },
+    {
+     "target": "inspector",
+     "title": "What the inspector says",
+     "text": {
+      "guided": "The panel on the right explains the open stage in plain words.",
+      "standard": "It lists the values the stage reads, each with its explanation.",
+      "expert": "From the expert layer it adds the formulas, where the code does it and what the code refuses.",
+      "author": "In the author layer the configuration block sits above it."
+     }
+    }
+   ]
+  },
+  {
+   "id": "run",
+   "title": "Run through",
+   "about": "the whole chain animated",
+   "minutes": 1,
+   "steps": [
+    {
+     "target": "source",
+     "title": "Start on the Synthetic tutorial data",
+     "text": {
+      "guided": "The Synthetic tutorial data are the synthetic project: cultures made by a simulator, so the true parameters behind every window are known (the simulator drew them and recorded them).",
+      "standard": "The Synthetic tutorial data are the synthetic project: cultures made by a simulator, so the true parameters behind every window are known (the simulator drew them and recorded them).",
+      "expert": "The Synthetic tutorial data are the synthetic project: cultures made by a simulator, so the true parameters behind every window are known (the simulator drew them and recorded them).",
+      "author": "The Synthetic tutorial data are the synthetic project: cultures made by a simulator, so the true parameters behind every window are known (the simulator drew them and recorded them)."
+     },
+     "action": "setupChain",
+     "expect": "chainReady"
+    },
+    {
+     "target": "run",
+     "title": "Run through",
+     "text": {
+      "guided": "Press Run through: the page visits every stage in turn.",
+      "standard": "Each stage is shown for a few seconds with its animation.",
+      "expert": "The animation runs only while the page is visible and stops when it is hidden.",
+      "author": "Nothing changes in the values while it runs."
+     },
+     "action": "play",
+     "expect": "playing"
+    },
+    {
+     "target": "stage-view",
+     "title": "Watch the stages",
+     "text": {
+      "guided": "Watch the eight stages pass.",
+      "standard": "The same eight stages as the first tour, one after another.",
+      "expert": "The camera moves to each stage card; with reduced motion it jumps.",
+      "author": "Press Stop to end it early."
+     }
+    },
+    {
+     "target": "overview",
+     "title": "Back to the overview",
+     "text": {
+      "guided": "At the end the page shows all eight stages again.",
+      "standard": "Overview stops the run and shows all stages.",
+      "expert": "The run ends by itself after the eighth stage.",
+      "author": "The tour stops the run if it is still going."
+     },
+     "action": "stopRun",
+     "expect": "atOverview"
+    }
+   ]
+  },
+  {
+   "id": "settings",
+   "title": "The settings, group by group",
+   "about": "every group of the left panel",
+   "minutes": 3,
+   "steps": [
+    {
+     "target": "layers",
+     "title": "Start in the standard layer",
+     "text": {
+      "guided": "The tour switches to the standard layer on the Synthetic tutorial data.",
+      "standard": "Values are visible and read-only in this layer.",
+      "expert": "The same panel shows each value's key and the range the code accepts in the expert layer.",
+      "author": "In the author layer, while a model is prepared, the values become controls."
+     },
+     "action": "setupSettings",
+     "expect": "settingsReady"
+    },
+    {
+     "target": "group-det",
+     "title": "Spike detection",
+     "text": {
+      "guided": "The detection values: method, peak sign, threshold, sweep and the sampling rate. The synthetic data have none of them: no voltage, no detection.",
+      "standard": "The detection values: method, peak sign, threshold, sweep and the sampling rate. The synthetic data have none of them: no voltage, no detection. The tour opens the threshold's explanation. Method and sign each have one value the code accepts.",
+      "expert": "The detection values: method, peak sign, threshold, sweep and the sampling rate. The synthetic data have none of them: no voltage, no detection. The tour opens the threshold's explanation. Method and sign each have one value the code accepts. Each value says what it changes.",
+      "author": "The detection values: method, peak sign, threshold, sweep and the sampling rate. The synthetic data have none of them: no voltage, no detection. The tour opens the threshold's explanation. Method and sign each have one value the code accepts. These values go into the extraction block."
+     },
+     "action": "selThreshold",
+     "expect": "selThreshold"
+    },
+    {
+     "target": "group-rate",
+     "title": "Electrodes kept",
+     "text": {
+      "guided": "The firing-rate threshold. The synthetic data have no counterpart.",
+      "standard": "The firing-rate threshold. The synthetic data have no counterpart. The tour opens its explanation.",
+      "expert": "The firing-rate threshold. The synthetic data have no counterpart. The tour opens its explanation. Each value says what it changes.",
+      "author": "The firing-rate threshold. The synthetic data have no counterpart. The tour opens its explanation. These values go into the extraction block."
+     },
+     "action": "selMfr",
+     "expect": "selMfr"
+    },
+    {
+     "target": "group-reg",
+     "title": "Regions and the grid",
+     "text": {
+      "guided": "How many regions, how many electrodes each, and the grid. The synthetic data have none: one pool of 100 neurons.",
+      "standard": "How many regions, how many electrodes each, and the grid. The synthetic data have none: one pool of 100 neurons. The tour opens the number of regions.",
+      "expert": "How many regions, how many electrodes each, and the grid. The synthetic data have none: one pool of 100 neurons. The tour opens the number of regions. Each value says what it changes.",
+      "author": "How many regions, how many electrodes each, and the grid. The synthetic data have none: one pool of 100 neurons. The tour opens the number of regions. These values go into the extraction block."
+     },
+     "action": "selRegions",
+     "expect": "selRegions"
+    },
+    {
+     "target": "group-bin",
+     "title": "Bins and smoothing",
+     "text": {
+      "guided": "The bin width and the smoothing: 0.01 s and 0.04 s in the synthetic data.",
+      "standard": "The bin width and the smoothing: 0.01 s and 0.04 s in the synthetic data. The tour opens the bin width.",
+      "expert": "The bin width and the smoothing: 0.01 s and 0.04 s in the synthetic data. The tour opens the bin width. Each value says what it changes.",
+      "author": "The bin width and the smoothing: 0.01 s and 0.04 s in the synthetic data. The tour opens the bin width. These values go into the extraction block."
+     },
+     "action": "selBin",
+     "expect": "selBin"
+    },
+    {
+     "target": "group-win",
+     "title": "The window",
+     "text": {
+      "guided": "W, the window's length: 18000 bins in the synthetic data. It is the model's, never editable.",
+      "standard": "W, the window's length: 18000 bins in the synthetic data. It is the model's, never editable. The tour opens W.",
+      "expert": "W, the window's length: 18000 bins in the synthetic data. It is the model's, never editable. The tour opens W. Each value says what it changes.",
+      "author": "W, the window's length: 18000 bins in the synthetic data. It is the model's, never editable. The tour opens W. These values go into the extraction block."
+     },
+     "action": "selW",
+     "expect": "selW"
+    },
+    {
+     "target": "explain",
+     "title": "The explanation card",
+     "text": {
+      "guided": "The card says what the value does.",
+      "standard": "It adds what it works with, what it changes and typical values.",
+      "expert": "It adds the formula, the range in the code and where the code reads it.",
+      "author": "It adds where the value sits in the bundle and what must match it."
+     }
+    }
+   ]
+  },
+  {
+   "id": "explain",
+   "title": "An explanation card",
+   "about": "how one value is explained at each layer",
+   "minutes": 2,
+   "steps": [
+    {
+     "target": "layers",
+     "title": "Start in the standard layer",
+     "text": {
+      "guided": "The tour switches to the standard layer.",
+      "standard": "Values are read-only here.",
+      "expert": "The card grows with the layer.",
+      "author": "Four levels of detail."
+     },
+     "action": "setupSettings",
+     "expect": "settingsReady"
+    },
+    {
+     "target": "ctl-w_size_s",
+     "title": "Open the bin width",
+     "text": {
+      "guided": "Press the i beside the bin width.",
+      "standard": "The i opens the card in the inspector.",
+      "expert": "The card is the shared text for w_size_s.",
+      "author": "The same text is used everywhere the value appears."
+     },
+     "action": "selBin",
+     "expect": "selBin"
+    },
+    {
+     "target": "explain",
+     "title": "Read the card",
+     "text": {
+      "guided": "It says what the bin width does.",
+      "standard": "It says what it works with, what it changes and typical values.",
+      "expert": "More appears in the expert layer.",
+      "author": "More appears in the author layer."
+     }
+    },
+    {
+     "target": "layers",
+     "title": "Switch to expert",
+     "text": {
+      "guided": "Choose Expert.",
+      "standard": "The card gains the formula, the range and the code location.",
+      "expert": "Formulas use the full notation.",
+      "author": "Next comes the author layer."
+     },
+     "action": "layerExpert",
+     "expect": "isExpert"
+    },
+    {
+     "target": "explain",
+     "title": "The formula and the code",
+     "text": {
+      "guided": "The card now has a formula.",
+      "standard": "It names where the code reads the value.",
+      "expert": "The range is the one the code accepts.",
+      "author": "These are checked against the code."
+     }
+    },
+    {
+     "target": "layers",
+     "title": "Switch to author",
+     "text": {
+      "guided": "Choose Author.",
+      "standard": "The card gains the bundle and what must match.",
+      "expert": "The configuration block appears above.",
+      "author": "Now the card is complete."
+     },
+     "action": "layerAuthor",
+     "expect": "isAuthor"
+    },
+    {
+     "target": "explain",
+     "title": "The bundle and what must match",
+     "text": {
+      "guided": "The card says where the value is stored.",
+      "standard": "And what has to agree with it.",
+      "expert": "For the bin width: the simulated bank's own bin width.",
+      "author": "The export refuses a model whose bin width differs from its simulated bank."
+     }
+    }
+   ]
+  },
+  {
+   "id": "layers",
+   "title": "The four layers",
+   "about": "guided, standard, expert and author",
+   "minutes": 3,
+   "steps": [
+    {
+     "target": "layers",
+     "title": "Guided",
+     "text": {
+      "guided": "The tour starts in the guided layer.",
+      "standard": "Guided shows the chain and plain captions.",
+      "expert": "No controls, no formulas.",
+      "author": "For experimentalists."
+     },
+     "action": "setupChain",
+     "expect": "chainReady"
+    },
+    {
+     "target": "stagelist",
+     "title": "The stage list",
+     "text": {
+      "guided": "In the guided layer the left panel lists the stages.",
+      "standard": "Each has a one-line caption.",
+      "expert": "Clicking one opens it.",
+      "author": "Values appear in the inspector, read-only."
+     }
+    },
+    {
+     "target": "layers",
+     "title": "Standard",
+     "text": {
+      "guided": "Choose Standard.",
+      "standard": "Values become visible, read-only, with what each changes.",
+      "expert": "For computational users.",
+      "author": "Still nothing editable."
+     },
+     "action": "layerStandard",
+     "expect": "isStandard"
+    },
+    {
+     "target": "group-det",
+     "title": "Values, read-only",
+     "text": {
+      "guided": "The values are shown, not editable.",
+      "standard": "The note says why: they came with the model.",
+      "expert": "One configuration cut the training data and cuts every recording.",
+      "author": "Only a model being prepared can change them."
+     }
+    },
+    {
+     "target": "layers",
+     "title": "Expert",
+     "text": {
+      "guided": "Choose Expert.",
+      "standard": "Each value shows its key and the code's range.",
+      "expert": "The inspector adds formulas.",
+      "author": "For model authors and auditors."
+     },
+     "action": "layerExpert",
+     "expect": "isExpert"
+    },
+    {
+     "target": "stage-view",
+     "title": "Open the regions",
+     "text": {
+      "guided": "The tour opens stage 4.",
+      "standard": "The inspector shows its formulas.",
+      "expert": "And what the code refuses.",
+      "author": "And where the code does it."
+     },
+     "action": "stage3",
+     "expect": "atStage3"
+    },
+    {
+     "target": "inspector",
+     "title": "Formulas, code, refusals",
+     "text": {
+      "guided": "Read the formulas.",
+      "standard": "They are the code's rules.",
+      "expert": "With the file and function.",
+      "author": "And the refusals, such as too few electrodes."
+     }
+    },
+    {
+     "target": "layers",
+     "title": "Author",
+     "text": {
+      "guided": "Choose Author.",
+      "standard": "The configuration block appears.",
+      "expert": "Controls appear only while a model is prepared.",
+      "author": "For someone preparing a model."
+     },
+     "action": "layerAuthor",
+     "expect": "isAuthor"
+    },
+    {
+     "target": "card",
+     "title": "The configuration block",
+     "text": {
+      "guided": "This is the block a model carries.",
+      "standard": "It is read-only with an existing model.",
+      "expert": "Its keys are the extraction's, in the code's order.",
+      "author": "Prepare a model to edit it."
+     }
+    }
+   ]
+  },
+  {
+   "id": "modes",
+   "title": "Existing model or preparing one",
+   "about": "the read-only rule",
+   "minutes": 3,
+   "steps": [
+    {
+     "target": "modes",
+     "title": "An existing model",
+     "text": {
+      "guided": "The tour starts in the author layer with an existing model.",
+      "standard": "With an existing model nothing is editable, in any layer.",
+      "expert": "Its values are the model's.",
+      "author": "Here: the Synthetic tutorial data."
+     },
+     "action": "setupAuthor",
+     "expect": "authorReady"
+    },
+    {
+     "target": "ctl-w_size_s",
+     "title": "Read-only",
+     "text": {
+      "guided": "The bin width cannot be changed.",
+      "standard": "The model was trained on data cut with it.",
+      "expert": "Changing it would cut recordings differently from the training data.",
+      "author": "Switch to preparing a model to set it."
+     }
+    },
+    {
+     "target": "modes",
+     "title": "Preparing a model",
+     "text": {
+      "guided": "Choose Preparing a model.",
+      "standard": "Now the author layer edits.",
+      "expert": "Other layers stay read-only.",
+      "author": "The values become controls."
+     },
+     "action": "modePreparing",
+     "expect": "isPreparing"
+    },
+    {
+     "target": "ctl-w_size_s",
+     "title": "Change the bin width",
+     "text": {
+      "guided": "Set the bin width to 0.02 s.",
+      "standard": "The drawing follows at once.",
+      "expert": "The binning, kernel and window change.",
+      "author": "The synthetic bank was made with 0.01 s: the export would refuse this block for it."
+     },
+     "action": "setBin",
+     "expect": "binSet"
+    },
+    {
+     "target": "recording-list",
+     "title": "The same value on another recording",
+     "text": {
+      "guided": "Choose the fifth recording: the chain is redrawn on it with the same 0.02 s.",
+      "standard": "The values are one set for all recordings and the simulated data, not one per recording.",
+      "expert": "Watch the binning and the window on two recordings: the rule is the same, only the data differ.",
+      "author": "Set the values while looking at several recordings: whatever you choose applies to every one of them."
+     },
+     "action": "pickRec5",
+     "expect": "rec5"
+    },
+    {
+     "target": "card",
+     "title": "The block follows",
+     "text": {
+      "guided": "The block now has 0.02 s.",
+      "standard": "It is what the model would carry.",
+      "expert": "The simulated data and the recordings must both use it.",
+      "author": "The export compares it with the simulated bank."
+     }
+    },
+    {
+     "target": "modes",
+     "title": "Back to the existing model",
+     "text": {
+      "guided": "Choose Existing model.",
+      "standard": "The model's values come back.",
+      "expert": "Your edit is not the model's.",
+      "author": "It is kept for when you prepare again."
+     },
+     "action": "modeExisting",
+     "expect": "isExisting"
+    },
+    {
+     "target": "ctl-window_bins",
+     "title": "W is never editable",
+     "text": {
+      "guided": "W stays read-only in both modes.",
+      "standard": "It is the model's length, not an extraction value.",
+      "expert": "18000 bins for the synthetic data.",
+      "author": "It is set by the encoder, not here."
+     }
+    }
+   ]
+  },
+  {
+   "id": "config",
+   "title": "The configuration block and its problems",
+   "about": "the block and a sweep too short",
+   "minutes": 3,
+   "steps": [
+    {
+     "target": "modes",
+     "title": "Start as an author",
+     "text": {
+      "guided": "The tour starts in the author layer.",
+      "standard": "With an existing model.",
+      "expert": "On the Synthetic tutorial data.",
+      "author": "Next you prepare a model."
+     },
+     "action": "setupAuthor",
+     "expect": "authorReady"
+    },
+    {
+     "target": "modes",
+     "title": "Prepare a model",
+     "text": {
+      "guided": "Choose Preparing a model.",
+      "standard": "The values become editable.",
+      "expert": "The block becomes yours.",
+      "author": "The card checks it."
+     },
+     "action": "modePreparing",
+     "expect": "isPreparing"
+    },
+    {
+     "target": "card",
+     "title": "The block",
+     "text": {
+      "guided": "This is the configuration block.",
+      "standard": "It says whether the code would accept it.",
+      "expert": "The check is the code's validation of the extraction block.",
+      "author": "Copy it into the model's configuration file."
+     }
+    },
+    {
+     "target": "ctl-detect_exclude_sweep_ms",
+     "title": "A sweep too short",
+     "text": {
+      "guided": "Set the sweep to 0.05 ms.",
+      "standard": "The control shows a problem.",
+      "expert": "int(0.05 x 10110.09 / 1000) = 0 samples: no spike would be detected.",
+      "author": "The code accepts the value; the card warns."
+     },
+     "action": "sweepBad",
+     "expect": "sweepBad"
+    },
+    {
+     "target": "card",
+     "title": "The problem on the card",
+     "text": {
+      "guided": "The card shows the same problem.",
+      "standard": "It names the smallest sweep that works: 0.099 ms here.",
+      "expert": "At another sampling rate the smallest sweep changes.",
+      "author": "Fix it before using the block."
+     }
+    },
+    {
+     "target": "ctl-detect_exclude_sweep_ms",
+     "title": "Fix the sweep",
+     "text": {
+      "guided": "Set the sweep to 0.1 ms.",
+      "standard": "The problem goes away.",
+      "expert": "int(0.1 x 10110.09 / 1000) = 1 sample.",
+      "author": "The block is valid again."
+     },
+     "action": "sweepFix",
+     "expect": "sweepFixed"
+    },
+    {
+     "target": "stage-view",
+     "title": "See the spikes again",
+     "text": {
+      "guided": "The tour opens the detected spikes.",
+      "standard": "Spikes are found again.",
+      "expert": "The synthetic data have no counterpart for this stage, so the page draws its own illustrative signal here.",
+      "author": "The synthetic data have no detection, so nothing there depends on the sweep."
+     },
+     "action": "stage1",
+     "expect": "atStage1"
+    }
+   ]
+  },
+  {
+   "id": "window",
+   "title": "W, the window's length",
+   "about": "the model's window and the tensor",
+   "minutes": 2,
+   "steps": [
+    {
+     "target": "layers",
+     "title": "Start in the standard layer",
+     "text": {
+      "guided": "The tour starts in the standard layer.",
+      "standard": "On the Synthetic tutorial data.",
+      "expert": "W is 18000 bins there.",
+      "author": "W comes with the model."
+     },
+     "action": "setupSettings",
+     "expect": "settingsReady"
+    },
+    {
+     "target": "ctl-window_bins",
+     "title": "Open W",
+     "text": {
+      "guided": "Press the i beside W.",
+      "standard": "Its card opens.",
+      "expert": "W is the encoder's input length.",
+      "author": "It is read-only in every layer and mode."
+     },
+     "action": "selW",
+     "expect": "selW"
+    },
+    {
+     "target": "explain",
+     "title": "What W is",
+     "text": {
+      "guided": "W is how many bins one window has.",
+      "standard": "Synthetic windows: 180 s at 100 Hz.",
+      "expert": "18000 = 180 x 100.",
+      "author": "Not part of the extraction block."
+     }
+    },
+    {
+     "target": "stage-view",
+     "title": "The window stage",
+     "text": {
+      "guided": "The tour opens stage 8.",
+      "standard": "Two windows fit in the 400-s drawn recording.",
+      "expert": "The bins after the last whole window are not used.",
+      "author": "Each window is a (1, W) input."
+     },
+     "action": "stage7",
+     "expect": "atStage7"
+    },
+    {
+     "target": "hud",
+     "title": "What the encoder receives",
+     "text": {
+      "guided": "The last number is the input of the model.",
+      "standard": "(n, 1, 18000): n windows, one channel.",
+      "expert": "float32, in spikes per bin per electrode.",
+      "author": "For the synthetic data: per neuron."
+     }
+    },
+    {
+     "target": "source",
+     "title": "The illustrative signal",
+     "text": {
+      "guided": "Choose the illustrative signal.",
+      "standard": "W becomes 256 bins there.",
+      "expert": "That value is illustrative only.",
+      "author": "It is not any model's."
+     },
+     "action": "srcIllustrative",
+     "expect": "srcIllustrative"
+    },
+    {
+     "target": "source",
+     "title": "Back to the synthetic data",
+     "text": {
+      "guided": "Choose the Synthetic tutorial data again.",
+      "standard": "W is 18000 again.",
+      "expert": "The bin width is 0.01 s again.",
+      "author": "The tour ends here."
+     },
+     "action": "srcSynth",
+     "expect": "srcSynth"
+    }
+   ]
+  },
+  {
+   "id": "hud",
+   "title": "The live numbers",
+   "about": "the numbers at the bottom",
+   "minutes": 2,
+   "steps": [
+    {
+     "target": "hud",
+     "title": "Start",
+     "text": {
+      "guided": "The tour starts in the standard layer.",
+      "standard": "On the Synthetic tutorial data.",
+      "expert": "The numbers follow every value.",
+      "author": "They are computed, not stored."
+     },
+     "action": "setupSettings",
+     "expect": "settingsReady"
+    },
+    {
+     "target": "hud",
+     "title": "Five numbers",
+     "text": {
+      "guided": "Bins per window, kernel width, electrodes kept, regions, and the input of the model.",
+      "standard": "Each is computed from the values.",
+      "expert": "Kernel width is sigma_sm / Delta t bins.",
+      "author": "Electrodes kept is in the drawn patch."
+     }
+    },
+    {
+     "target": "hud",
+     "title": "Open the kernel width",
+     "text": {
+      "guided": "Click the kernel width.",
+      "standard": "Its value opens in the inspector.",
+      "expert": "4 bins for the synthetic data.",
+      "author": "Radius 16 bins."
+     },
+     "action": "selKernel",
+     "expect": "selKernel"
+    },
+    {
+     "target": "explain",
+     "title": "The smoothing",
+     "text": {
+      "guided": "The card explains the smoothing.",
+      "standard": "It is 0.04 s in the synthetic data.",
+      "expert": "The same function for simulated data and recordings.",
+      "author": "Keep it equal to the simulated data's."
+     }
+    },
+    {
+     "target": "stage-view",
+     "title": "See the kernel",
+     "text": {
+      "guided": "The tour opens stage 6.",
+      "standard": "The kernel slides over the counts.",
+      "expert": "Its width is the number above.",
+      "author": "Drawn on the illustrative spikes."
+     },
+     "action": "stage5",
+     "expect": "atStage5"
+    }
+   ]
+  },
+  {
+   "id": "look",
+   "title": "Data, palettes, motion and the way on",
+   "about": "the data source, the palettes, pausing motion, the tutorials and the links",
+   "minutes": 2,
+   "steps": [
+    {
+     "target": "source",
+     "title": "The illustrative signal",
+     "text": {
+      "guided": "The tour starts on the illustrative signal.",
+      "standard": "Its values are the extractor's defaults.",
+      "expert": "W = 256 bins, illustrative.",
+      "author": "No model has these values."
+     },
+     "action": "setupIllustrative",
+     "expect": "illustrativeReady"
+    },
+    {
+     "target": "source",
+     "title": "The Synthetic tutorial data",
+     "text": {
+      "guided": "Choose the Synthetic tutorial data.",
+      "standard": "The Synthetic tutorial data are the synthetic project: cultures made by a simulator, so the true parameters behind every window are known (the simulator drew them and recorded them).",
+      "expert": "Bin 0.01 s, smoothing 0.04 s, W 18000.",
+      "author": "Exactly what the synthetic project fixes."
+     },
+     "action": "srcSynth",
+     "expect": "srcSynth"
+    },
+    {
+     "target": "palettes",
+     "title": "Another palette",
+     "text": {
+      "guided": "Choose the olive palette.",
+      "standard": "The page and the drawing change colour.",
+      "expert": "Four palettes, two light and two dark.",
+      "author": "Nothing else changes."
+     },
+     "action": "palOlive",
+     "expect": "palOlive"
+    },
+    {
+     "target": "palettes",
+     "title": "Back to rose",
+     "text": {
+      "guided": "Choose the rose palette.",
+      "standard": "The default palette.",
+      "expert": "The drawing follows.",
+      "author": "Saved for this page only."
+     },
+     "action": "palRose",
+     "expect": "palRose"
+    },
+    {
+     "target": "pause",
+     "title": "Pause motion",
+     "text": {
+      "guided": "Press Pause motion: nothing in the page moves any more.",
+      "standard": "The drawing stays still and Run through is off.",
+      "expert": "The animation loop stops; the drawing is redrawn only when a value changes.",
+      "author": "Useful when reading or presenting."
+     },
+     "action": "pauseOn",
+     "expect": "isPaused"
+    },
+    {
+     "target": "pause-note",
+     "title": "Run through is off",
+     "text": {
+      "guided": "While motion is paused, Run through is off; the note beside it says so.",
+      "standard": "Nothing moves: no drawing, no run-through, no transitions.",
+      "expert": "Stages still open on a click; the camera jumps instead of gliding.",
+      "author": "The values and the configuration stay editable."
+     }
+    },
+    {
+     "target": "pause",
+     "title": "Resume motion",
+     "text": {
+      "guided": "Press Resume motion.",
+      "standard": "The animations start again.",
+      "expert": "The loop runs only while the page is visible.",
+      "author": "The setting is kept while you stay on the page."
+     },
+     "action": "pauseOff",
+     "expect": "notPaused"
+    },
+    {
+     "target": "bench-link",
+     "title": "Open the workbench",
+     "text": {
+      "guided": "This page explains the preprocessing. Open the workbench to set it on your own recordings.",
+      "standard": "The workbench is minimal: live views of a short part of one recording.",
+      "expert": "Same rules, same code, without the animation.",
+      "author": "Prepare a model there, looking at its effect live."
+     }
+    },
+    {
+     "target": "tutorials",
+     "title": "The tutorials",
+     "text": {
+      "guided": "This button lists the tutorials.",
+      "standard": "Each says what it covers and how long it takes.",
+      "expert": "A tour waits for you at each step.",
+      "author": "Do it for me performs the step."
+     }
+    },
+    {
+     "target": "builder-link",
+     "title": "The model builder",
+     "text": {
+      "guided": "This link opens the model builder.",
+      "standard": "It shows the networks the windows go into.",
+      "expert": "The window W is its input.",
+      "author": "The tour stays on this page."
+     }
+    }
+   ]
+  }
+ ]
+}

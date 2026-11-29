@@ -1,0 +1,149 @@
+{
+ "layers": [
+  "guided",
+  "standard",
+  "expert",
+  "author"
+ ],
+ "groups": {
+  "encoder": [
+   "depth_exponent",
+   "width_multiplier",
+   "block_family",
+   "embedding_size",
+   "head_fusion",
+   "dropout",
+   "head_pool_ops"
+  ],
+  "dsn_loss": [
+   "dsn_on",
+   "log10_lambda_dsn",
+   "loss_type",
+   "mining_strategy",
+   "margin",
+   "angular_alpha_deg",
+   "lambda_sep"
+  ],
+  "replicate": [
+   "rep_on",
+   "log10_lambda_rep",
+   "warmup_frac_rep",
+   "n_posterior_draws"
+  ],
+  "flow": [
+   "hidden_features",
+   "num_transforms",
+   "conditioner_hidden_layers",
+   "num_bins"
+  ],
+  "optimiser": [
+   "lr",
+   "one_minus_beta1",
+   "weight_decay",
+   "batch_size_npe"
+  ],
+  "ensemble": [
+   "members"
+  ],
+  "search": [
+   "campaign",
+   "shape_anchor_p",
+   "shape_anchor_d_theta",
+   "shape_anchor_embedding_dim",
+   "n_initial_points",
+   "gp_rounds",
+   "trials_per_round",
+   "searched_or_held"
+  ],
+  "fixed": [
+   "stem_width",
+   "group_width",
+   "groupnorm",
+   "kernels_strides",
+   "strict_semihard",
+   "sep_warmup_frac",
+   "one_minus_beta2"
+  ],
+  "extraction": [
+   "electrodes_per_subset",
+   "n_subsets",
+   "mfr_threshold_hz",
+   "w_size_s",
+   "gaussian_window_s",
+   "grid_width",
+   "index_base",
+   "pitch_um",
+   "fs_raw_hz"
+  ],
+  "detection": [
+   "detect_method",
+   "detect_peak_sign",
+   "detect_threshold",
+   "detect_exclude_sweep_ms"
+  ],
+  "arms": [
+   "arm_A1",
+   "arm_A2",
+   "arm_A5",
+   "term_npe",
+   "term_dsn",
+   "term_rep"
+  ],
+  "training": [
+   "grad_clip",
+   "batch_size_metric",
+   "batch_size_replicate"
+  ],
+  "window": [
+   "window_bins"
+  ],
+  "run": [
+   "run_route",
+   "config_file",
+   "data_folder_simulations",
+   "data_folder_recordings",
+   "work_folder",
+   "python_environment",
+   "max_cores",
+   "driver_ncpus",
+   "trial_ncpus",
+   "trial_mem",
+   "trial_walltime",
+   "queue",
+   "max_concurrent_trials",
+   "max_resubmits",
+   "max_total_walltime_h",
+   "best_fit_ncpus",
+   "run_stage_smoke",
+   "run_stage_dry",
+   "run_stage_full"
+  ],
+  "viewer": [
+   "n_post_draws",
+   "recording_span",
+   "excluded_electrodes",
+   "selected_recording",
+   "sample_seed",
+   "sample_batch_rows",
+   "display_coordinates",
+   "model_file",
+   "search_max_cores"
+  ],
+  "workbench": [
+   "raw_bandpass_hz",
+   "raw_reference",
+   "mfr_max_hz",
+   "preview_span",
+   "cache_folder",
+   "source_kind"
+  ],
+  "statistics": [
+   "stat_spike_count",
+   "stat_firing_rate",
+   "stat_cv_isi",
+   "stat_burst",
+   "stat_noise_level",
+   "stat_peak_amplitude"
+  ]
+ }
+}

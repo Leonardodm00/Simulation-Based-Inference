@@ -1,0 +1,1970 @@
+{
+ "frame": "Main",
+ "data": "The @synth@: the synthetic project, whose windows are simulated by the bench burst generator (100 neurons per well, windows of 180 s at 100 Hz) from 10 parameters with known true values; two synthetic cohorts, R0 (no gap) and R3 (gap 0.3), stand in for recordings.",
+ "tours": [
+  {
+   "id": "start",
+   "title": "Getting started",
+   "minutes": 3,
+   "about": "The tutorial data, the flowchart that condenses into dots, moving between steps, the project file and where the tutorials live.",
+   "steps": [
+    {
+     "target": "header-source",
+     "title": "Load the tutorial data",
+     "action": "setup_start",
+     "expect": "ready_start",
+     "text": {
+      "guided": "Every tutorial runs on the @synth@. Press Do it for me to load them and go to the start of the analysis.",
+      "standard": "Do it for me switches the data source to the @synth@, the guided level, the workflow Infer from a recording and the whole flowchart.",
+      "expert": "Sets src = synth, layer = guided, workflow infer, step flow, with every window closed. The values of the source are read from the synthetic project's configuration when this frame is generated.",
+      "author": "Sets the data source to the @synth@: the synthetic project's own values (parameters, cohorts, window length, draws, seed), so a model author sees the screens with numbers the pipeline really used."
+     }
+    },
+    {
+     "target": "header-source",
+     "title": "What the tutorial data are",
+     "text": {
+      "guided": "The synthetic project is a test with known answers: its windows are simulated, so the true parameters behind every window are known. Two synthetic cohorts stand in for recordings.",
+      "standard": "The bench burst generator simulates 100 neurons per well and pools them into one trace; 10 parameters set its bursts. The simulated arm has 20,000 parameter vectors; cohorts R0 (no gap) and R3 (gap 0.3) have 324 windows each, and their true parameters are recorded but withheld from training.",
+      "expert": "Arm S: theta i.i.d. uniform on (0, 1)^10, 2 wells per theta, one 180-s window per well (40,000 windows). Arm R: 3 conditions x 9 donors x 2 wells x 6 windows = 324 windows per cohort, one theta per donor drawn from its condition's distribution, recorded with the bank and withheld; R3 adds a range shift of the 2 free axes, a drift and a contamination at gap severity pi = 0.3.",
+      "author": "The synthetic project is how the pipeline is tested end to end: because each cohort's theta is recorded, its evaluation can score the posteriors against the truth, which no real recording allows. Everything the screens show beyond these values is illustrative and says so."
+     }
+    },
+    {
+     "target": "flow",
+     "title": "The flowchart",
+     "text": {
+      "guided": "The analysis is a chain of steps, from what you load to the posterior. This workflow has 8 steps.",
+      "standard": "Each circle is a step with its own screen; the workflow, chosen in the general settings, decides which steps appear and in which order.",
+      "expert": "The steps of the workflow Infer from a recording: Load, Recording, Regions, Preprocessing, Model, Inference, Posterior, Summary. The full pipeline adds Simulation, Architecture, Optimisation, Training and Run.",
+      "author": "A model author mostly works in the workflow Full pipeline, with training, which has all 13 steps; the others reuse a model file."
+     }
+    },
+    {
+     "target": "flow",
+     "title": "Open the first step",
+     "action": "go_load",
+     "expect": "at_load",
+     "text": {
+      "guided": "Click the first circle, Load.",
+      "standard": "Opening a step condenses the flowchart into a row of dots at the top, so the step's screen has the room.",
+      "expert": "A step is opened by setting the step key; the dots keep their order and the current one is filled.",
+      "author": "Open Load: its inputs depend on the workflow."
+     }
+    },
+    {
+     "target": "step-nav",
+     "title": "The step bar",
+     "text": {
+      "guided": "The bar shows where you are, a Settings button when the step has settings, and Back and Next.",
+      "standard": "The dots after the current step are faded. Settings opens the settings of this step; Back and Next move along the workflow.",
+      "expert": "The title reads 'i of n' and the step's name; Settings appears only for the steps that have settings (Recording, Regions, Preprocessing, Inference, Posterior).",
+      "author": "The settings windows say for each value whether it is yours to change or fixed by the model."
+     }
+    },
+    {
+     "target": "step-next",
+     "title": "Go to the next step",
+     "action": "next",
+     "expect": "at_data",
+     "text": {
+      "guided": "Press Next.",
+      "standard": "Next opens the following step of the workflow: here, Recording.",
+      "expert": "Next moves one step along the workflow's list; on the last step it stays there.",
+      "author": "Press Next to reach Recording."
+     }
+    },
+    {
+     "target": "flow-home",
+     "title": "Back to the whole flow",
+     "action": "go_flow",
+     "expect": "at_flow",
+     "text": {
+      "guided": "Press the button at the left of the dots to see the whole flowchart again.",
+      "standard": "The whole flow returns with its labels and descriptions.",
+      "expert": "The flowchart is the step key flow; the introduction comes back with it.",
+      "author": "Return to the whole flow."
+     }
+    },
+    {
+     "target": "pf-btn",
+     "title": "The project file",
+     "action": "openPf",
+     "expect": "pfOpen",
+     "text": {
+      "guided": "Press Project file at the top. It shows what the analysis has set so far.",
+      "standard": "One file describes the whole project: the data, the preprocessing, the architecture and search, the training, and where it runs.",
+      "expert": "Each step writes its part; the panel lists the five parts, set or open, and what set them.",
+      "author": "A model author can load a finished file at the Load step instead of building it step by step."
+     }
+    },
+    {
+     "target": "pf-panel",
+     "title": "Parts set and open",
+     "text": {
+      "guided": "Nothing is set yet: every part is open until a step writes it.",
+      "standard": "In a workflow that loads a model file, the preprocessing, the architecture and the training come from that file.",
+      "expert": "A part that the workflow does not need is shown as not needed (for example, where it runs, when nothing is trained).",
+      "author": "The file the cluster route writes uses the pipeline's configuration keys."
+     }
+    },
+    {
+     "target": "pf-close",
+     "title": "Close the panel",
+     "action": "closePf",
+     "expect": "pfClosed",
+     "text": {
+      "guided": "Close the panel.",
+      "standard": "It opens from every step.",
+      "expert": "State pf.",
+      "author": "Close it."
+     }
+    },
+    {
+     "target": "tutorials",
+     "title": "Open the list of tutorials",
+     "action": "openTours",
+     "expect": "toursOpen",
+     "text": {
+      "guided": "Tutorials, at the top, lists every tutorial of this screen. Open it.",
+      "standard": "Each tutorial says what it covers, how long it takes and how many steps it has. Pick one to start it.",
+      "expert": "The list is the frame's tour file; together the tours cover every step, panel, settings window, the general settings and the layouts editor.",
+      "author": "The tutorials follow the level of detail you choose: the same steps, with more detail at each level."
+     }
+    },
+    {
+     "target": "tour-list",
+     "title": "The list of tutorials",
+     "text": {
+      "guided": "Pick a tutorial to start it. Each one starts by loading what it needs.",
+      "standard": "Each entry gives its title, what it covers, the minutes and the number of steps. The texts follow your level of detail.",
+      "expert": "Thirteen tours; their steps are written out, at the standard level, in the tutorial page beside this frame.",
+      "author": "Finish this tour, then pick the next one."
+     }
+    }
+   ]
+  },
+  {
+   "id": "load",
+   "title": "What the analysis starts from",
+   "minutes": 4,
+   "about": "Folders instead of files, what the tool lists in them, the optional project file and the project-file panel.",
+   "steps": [
+    {
+     "target": "load",
+     "title": "Open the Load step",
+     "action": "setup_load",
+     "expect": "ready_load",
+     "text": {
+      "guided": "Press Do it for me to open the Load step with the @synth@.",
+      "standard": "Do it for me switches to the @synth@ and opens the Load step, with every panel closed.",
+      "expert": "Sets workflow infer, step load, nothing chosen, no project file.",
+      "author": "Opens the Load step on the synthetic project, whose true parameters are known, so every screen can be compared with the truth."
+     }
+    },
+    {
+     "target": "load",
+     "title": "The inputs",
+     "text": {
+      "guided": "This workflow needs a model file and the folder of your recordings.",
+      "standard": "Recordings and simulations are given as folders, never loaded whole: the tool lists what a folder holds and reads it on demand.",
+      "expert": "The inputs depend on the workflow: a model file and the recordings' folder here; the two folders (simulations, recordings) in the full pipeline.",
+      "author": "A model file is one bundle: the members' weights, the card and the evaluation; it is read as a whole and checked by its digests."
+     }
+    },
+    {
+     "target": "load-pfile",
+     "title": "No project file needed",
+     "text": {
+      "guided": "You do not need a project file: the tool builds it as you go through the steps.",
+      "standard": "If you already have one, the switch I already have a project file loads it and every part is set from it.",
+      "expert": "Loading a file is offered, never required.",
+      "author": "A file written once can be reused for the next recordings."
+     }
+    },
+    {
+     "target": "load-model",
+     "title": "Choose the model file",
+     "action": "pickModel",
+     "expect": "loadedModel",
+     "text": {
+      "guided": "Click the Model file card.",
+      "standard": "With the @synth@ the model stands for the @A2@ ensemble of the synthetic project.",
+      "expert": "The synthetic project's searches end in ensembles of 5 networks each.",
+      "author": "Choose the model file."
+     }
+    },
+    {
+     "target": "load-recs",
+     "title": "Name the folder of the recordings",
+     "action": "pickRecs",
+     "expect": "loadedRecs",
+     "text": {
+      "guided": "Click the card Folder of the recordings.",
+      "standard": "The tool shows the folder and lists what it finds there.",
+      "expert": "Listing a folder is proposed: today's code reads the banks the pipeline builds, not a folder chosen in the tool.",
+      "author": "The listing is illustrative and labelled so."
+     }
+    },
+    {
+     "target": "load-recs",
+     "title": "What the tool lists",
+     "text": {
+      "guided": "The synthetic cohorts stand in for recordings: R0 without a gap from the simulator, R3 with one.",
+      "standard": "Each cohort is one shard of 324 windows in its own folder.",
+      "expert": "The folder names follow the bank builder: <banks>/synth_real_R0 and synth_real_R3, each with shard_0000.npz, its .json record and BANK_RECORD.json.",
+      "author": "The simulated arm's folder holds 20 shards (2,000 wells each) built the same way."
+     }
+    },
+    {
+     "target": "load-recs",
+     "title": "What this folder is",
+     "action": "ex_data_folder_recordings",
+     "expect": "ex_data_folder_recordings",
+     "text": {
+      "guided": "Press the i next to the folder.",
+      "standard": "Every setting has an i that opens its explanation, at your level of detail.",
+      "expert": "Opens the explanation of this setting through the shared texts (explainFor, at the current layer).",
+      "author": "The same texts serve every window of the tool, so a setting reads the same everywhere."
+     }
+    },
+    {
+     "target": "explain-panel",
+     "title": "The explanation",
+     "text": {
+      "guided": "The panel on the right explains the folder of the recordings in plain words.",
+      "standard": "At the standard level it also says what the setting works together with, what it changes and its typical values.",
+      "expert": "At the expert level it adds the formulas, the range the code accepts and where the code reads it.",
+      "author": "At the author level it adds what the setting means for a model file and what must match."
+     }
+    },
+    {
+     "target": "explain-close",
+     "title": "Close the explanation",
+     "action": "closeEx",
+     "expect": "exClosed",
+     "text": {
+      "guided": "Close the panel.",
+      "standard": "The panel closes; the setting keeps its value.",
+      "expert": "Clears the selected explanation (state ex).",
+      "author": "Close the panel."
+     }
+    },
+    {
+     "target": "load-pfile-switch",
+     "title": "If you have a project file",
+     "action": "pfileOn",
+     "expect": "pfile",
+     "text": {
+      "guided": "Turn on I already have a project file.",
+      "standard": "The file then sets every part of the project.",
+      "expert": "The switch stands for choosing the file; the parts are marked as set from it.",
+      "author": "Turn the switch on."
+     }
+    },
+    {
+     "target": "pf-btn",
+     "title": "See the file grow",
+     "action": "openPf",
+     "expect": "pfOpen",
+     "text": {
+      "guided": "Press Project file.",
+      "standard": "Every part is now set from your file.",
+      "expert": "Opens the panel (state pf).",
+      "author": "Open the panel."
+     }
+    },
+    {
+     "target": "pf-panel",
+     "title": "Every part set",
+     "text": {
+      "guided": "All the parts are set.",
+      "standard": "Without a file, each step would set its own part as you go.",
+      "expert": "The parts: data, preprocessing, architecture and search, training, where it runs.",
+      "author": "The same five parts make the pipeline's configuration."
+     }
+    },
+    {
+     "target": "pf-close",
+     "title": "Close the panel",
+     "action": "closePf",
+     "expect": "pfClosed",
+     "text": {
+      "guided": "Close the panel.",
+      "standard": "It opens from every step.",
+      "expert": "State pf.",
+      "author": "Close it."
+     }
+    },
+    {
+     "target": "load-status",
+     "title": "Other workflows, other inputs",
+     "text": {
+      "guided": "Other workflows start from other inputs.",
+      "standard": "The full pipeline starts from the two folders, the simulations and the recordings; Diagnose a model from the model file alone.",
+      "expert": "Inputs per workflow: infer and quick: model file, recordings' folder; full: the two folders; diag: model file; prepro: recordings' folder and preprocessing settings.",
+      "author": "In the full pipeline no model file exists yet: the steps write the project file, and the Run step runs it."
+     }
+    }
+   ]
+  },
+  {
+   "id": "probe",
+   "title": "The recording: the probe",
+   "minutes": 3,
+   "about": "The probe with a statistic per electrode, its colour scale and the selected electrode.",
+   "steps": [
+    {
+     "target": "probe",
+     "title": "Open the Recording step",
+     "action": "setup_probe",
+     "expect": "ready_probe",
+     "text": {
+      "guided": "Press Do it for me to open Recording with the @synth@.",
+      "standard": "Opens the step Recording, with the firing rate shown and no electrode chosen.",
+      "expert": "Sets step data, statistic rate, no selection and no span.",
+      "author": "Opens Recording."
+     }
+    },
+    {
+     "target": "synth-note-rec",
+     "title": "An illustrative signal",
+     "text": {
+      "guided": "The synthetic project has no probe and no electrodes: its windows are simulated directly. What you see here is the viewer's own drawing, so you can learn the screen.",
+      "standard": "Each synthetic well is one pooled trace of 100 simulated neurons; there is no spike detection and no electrode to choose. The probe, the raster and the regions are illustrative and labelled so.",
+      "expert": "The bench provider divides the smoothed population count by the number of neurons (per-unit mean, bench_burst_provider.py: BenchBurstProvider.__call__), the structural analogue of the per-electrode mean of a recording.",
+      "author": "For a real recording these panels show its spikes; a model author checks here that the electrodes and regions look as expected before preparing a model."
+     }
+    },
+    {
+     "target": "probe-stat",
+     "title": "Choose the statistic",
+     "action": "statCv",
+     "expect": "statCv",
+     "text": {
+      "guided": "The probe colours each electrode by a number. Choose Regularity.",
+      "standard": "Rate is the firing rate over the chosen span; Regularity is the coefficient of variation of the inter-spike intervals; Live shows the spikes of the last 0.3 s during playback.",
+      "expert": "Rate = n / (t1 - t0); CV = sd / mean of the inter-spike intervals, shown only with at least 4 spikes in the span.",
+      "author": "The same statistics are computed by the tool's session from the spike times."
+     }
+    },
+    {
+     "target": "legend",
+     "title": "The colour scale",
+     "text": {
+      "guided": "Darker means a larger value. The scale ends at the largest value on the probe.",
+      "standard": "The scale names the statistic and its largest value; an electrode with too few spikes shows none.",
+      "expert": "Opacity is v / v_max for each electrode; v_max is the largest finite value over the probe.",
+      "author": "Silent electrodes are drawn empty."
+     }
+    },
+    {
+     "target": "probe",
+     "title": "Select an electrode",
+     "action": "pickEl",
+     "expect": "picked",
+     "text": {
+      "guided": "Click any electrode other than the one selected.",
+      "standard": "The selected electrode has a dark ring; its row is marked on the raster and its spikes appear below it.",
+      "expert": "Selection sets the electrode index; the frames numbered 1 to 4 are the regions.",
+      "author": "Select an electrode."
+     }
+    },
+    {
+     "target": "sel-electrode",
+     "title": "The selected electrode",
+     "text": {
+      "guided": "Below the probe: its rate, its number of spikes and, when it has one, its region.",
+      "standard": "The values are over the span chosen on the raster, or the whole recording when none is chosen.",
+      "expert": "Rate in Hz over the span, spike count and CV; an electrode in a region names it.",
+      "author": "These are the numbers a user checks before excluding an electrode in Regions."
+     }
+    },
+    {
+     "target": "inspect-link",
+     "title": "The data inspector",
+     "text": {
+      "guided": "Open the data inspector to look at any electrode closely: its traces, its statistics, whether it is excluded.",
+      "standard": "The inspector shows the probe, the selected electrodes' traces and statistics, the exclusions and the thresholds.",
+      "expert": "It is the frame Inspect; it has its own tutorials. It is offered wherever the probe, the raster, the single electrode or the regions are shown.",
+      "author": "Use it when preparing a model, to decide which electrodes to exclude and where to set the thresholds."
+     }
+    }
+   ]
+  },
+  {
+   "id": "raster",
+   "title": "The recording: the raster",
+   "minutes": 4,
+   "about": "Choosing a span, zooming, playing the activity at different speeds, and the single electrode.",
+   "steps": [
+    {
+     "target": "raster",
+     "title": "Open the raster",
+     "action": "setup_raster",
+     "expect": "ready_raster",
+     "text": {
+      "guided": "Press Do it for me to open Recording with the whole raster in view.",
+      "standard": "Opens Recording with no span, the whole 60 s of the illustrative recording in view and normal speed.",
+      "expert": "Sets step data, no span, view 0 to 60 s, speed 1x, cursor at 0.",
+      "author": "Opens the raster."
+     }
+    },
+    {
+     "target": "raster",
+     "title": "Choose a span",
+     "action": "span",
+     "expect": "span",
+     "text": {
+      "guided": "Drag across the raster to choose a span of time.",
+      "standard": "The span sets the statistics on the probe and, in Inference, which part of a recording is cut into windows. A click without dragging moves the cursor.",
+      "expert": "A drag shorter than 0.3 s counts as a click. With the @synth@ the inference uses every window of the cohort, so the span applies to this illustrative raster only.",
+      "author": "Choose a span."
+     }
+    },
+    {
+     "target": "raster-controls",
+     "title": "Zoom to the span",
+     "action": "zoomSel",
+     "expect": "zoomed",
+     "text": {
+      "guided": "Press the button with four corners to zoom to the span.",
+      "standard": "Zoom in and out halve or double the view around the span; the four corners fit the span; the arrows show the whole recording.",
+      "expert": "Zoom in stops at a view of 2 s; the time axis picks its tick step from 0.5 s to 20 s.",
+      "author": "Zoom to the span."
+     }
+    },
+    {
+     "target": "raster-controls",
+     "title": "Play the activity",
+     "action": "play",
+     "expect": "playing",
+     "text": {
+      "guided": "Press Play. The cursor runs through the span and the probe shows the spikes as they happen.",
+      "standard": "Playback switches the probe to Live and loops over the span.",
+      "expert": "The cursor advances 0.06 s times the speed every 60 ms.",
+      "author": "Press Play."
+     }
+    },
+    {
+     "target": "raster-controls",
+     "title": "Change the speed",
+     "action": "faster",
+     "expect": "faster",
+     "text": {
+      "guided": "Press the double arrows to play faster or slower.",
+      "standard": "The speed goes from a quarter to four times real time.",
+      "expert": "Speeds 0.25, 0.5, 1, 2 and 4 times real time.",
+      "author": "Change the speed."
+     }
+    },
+    {
+     "target": "raster-controls",
+     "title": "Pause",
+     "action": "pause",
+     "expect": "paused",
+     "text": {
+      "guided": "Press Pause.",
+      "standard": "The cursor stays where it stopped.",
+      "expert": "Pausing clears the playback timer.",
+      "author": "Pause."
+     }
+    },
+    {
+     "target": "single",
+     "title": "The single electrode",
+     "text": {
+      "guided": "Under the raster: the selected electrode's spikes and how many fall in each bin of the view.",
+      "standard": "The bars count the spikes in 60 bins of the visible window.",
+      "expert": "At most 500 spikes are drawn as ticks; the bins divide the view, not the recording.",
+      "author": "Use it to compare one electrode with the whole probe."
+     }
+    },
+    {
+     "target": "raster-controls",
+     "title": "Show the whole recording",
+     "action": "fit",
+     "expect": "whole",
+     "text": {
+      "guided": "Press the double-headed arrow to see the whole recording again.",
+      "standard": "The view returns to 0 to 60 s; the span is kept.",
+      "expert": "The view is reset; the span is unchanged.",
+      "author": "Show the whole recording."
+     }
+    }
+   ]
+  },
+  {
+   "id": "regions",
+   "title": "Regions, exclusions and the settings windows",
+   "minutes": 4,
+   "about": "The regions, excluding an electrode and its explanation, and the settings window of a step.",
+   "steps": [
+    {
+     "target": "regions",
+     "title": "Open the Regions step",
+     "action": "setup_regions",
+     "expect": "ready_regions",
+     "text": {
+      "guided": "Press Do it for me to open Regions.",
+      "standard": "Opens Regions with the @synth@.",
+      "expert": "Sets step regions.",
+      "author": "Opens Regions."
+     }
+    },
+    {
+     "target": "regions",
+     "title": "The regions",
+     "text": {
+      "guided": "A region pools the spikes of neighbouring electrodes into one trace. The synthetic project has no counterpart: each of its wells is already one pooled trace.",
+      "standard": "Each region has a centre, its electrodes and their mean rate; an excluded electrode enters no region. The table and its buttons are illustrative in this prototype.",
+      "expert": "A recording's regions are formed by the extractor's own rule (sbitool/windows.py, through partition_subregions); the trace of a region is its smoothed spike count per bin divided by its electrodes.",
+      "author": "The number of electrodes per region is fixed when the model is prepared, for the simulated data and the recordings alike."
+     }
+    },
+    {
+     "target": "probe",
+     "title": "Regions on the probe",
+     "text": {
+      "guided": "On the probe the regions are the numbered frames.",
+      "standard": "An electrode inside a region has a coloured ring.",
+      "expert": "The four illustrative regions are 3 x 3 blocks of the 8 x 8 grid.",
+      "author": "Check that the regions cover active electrodes."
+     }
+    },
+    {
+     "target": "regions-exclude",
+     "title": "Exclude an electrode",
+     "action": "excludeSel",
+     "expect": "excluded",
+     "text": {
+      "guided": "Press Exclude the selected electrode.",
+      "standard": "The electrode is marked on the probe and enters no region.",
+      "expert": "Excluded electrodes are treated as electrodes below the rate threshold; the regions are formed again from the others.",
+      "author": "The synthetic project has no electrodes, so this screen stays illustrative."
+     }
+    },
+    {
+     "target": "regions-excl",
+     "title": "Why exclude",
+     "action": "ex_excluded_electrodes",
+     "expect": "ex_excluded_electrodes",
+     "text": {
+      "guided": "Press the i next to Excluded electrodes.",
+      "standard": "Every setting has an i that opens its explanation, at your level of detail.",
+      "expert": "Opens the explanation of this setting through the shared texts (explainFor, at the current layer).",
+      "author": "The same texts serve every window of the tool, so a setting reads the same everywhere."
+     }
+    },
+    {
+     "target": "explain-panel",
+     "title": "The explanation",
+     "text": {
+      "guided": "The panel on the right explains excluded electrodes in plain words.",
+      "standard": "At the standard level it also says what the setting works together with, what it changes and its typical values.",
+      "expert": "At the expert level it adds the formulas, the range the code accepts and where the code reads it.",
+      "author": "At the author level it adds what the setting means for a model file and what must match."
+     }
+    },
+    {
+     "target": "explain-close",
+     "title": "Close the explanation",
+     "action": "closeEx",
+     "expect": "exClosed",
+     "text": {
+      "guided": "Close the panel.",
+      "standard": "The panel closes; the setting keeps its value.",
+      "expert": "Clears the selected explanation (state ex).",
+      "author": "Close the panel."
+     }
+    },
+    {
+     "target": "step-settings",
+     "title": "Open the settings of this step",
+     "action": "openCfg",
+     "expect": "cfgOpen",
+     "text": {
+      "guided": "Press Settings.",
+      "standard": "Every step with settings has this window: each setting with its value and whether you may change it.",
+      "expert": "The window lists each setting with its value and its state: yours to change, fixed by the model, or shown only at the expert level.",
+      "author": "Open the settings."
+     }
+    },
+    {
+     "target": "cfg-sheet",
+     "title": "How a setting works",
+     "action": "info1",
+     "expect": "info1",
+     "text": {
+      "guided": "Press How it works next to Rate threshold.",
+      "standard": "Each setting says what it does, what it works together with and what it changes.",
+      "expert": "With the @synth@ the rate threshold and the electrodes per region have no counterpart, and the window says so.",
+      "author": "Read how the threshold and the electrodes per region decide which regions can be formed."
+     }
+    },
+    {
+     "target": "cfg-close",
+     "title": "Close the settings",
+     "action": "closeCfg",
+     "expect": "cfgClosed",
+     "text": {
+      "guided": "Press the cross to close the window.",
+      "standard": "Clicking outside the window closes it too.",
+      "expert": "Closing also folds every explanation.",
+      "author": "Close the settings."
+     }
+    }
+   ]
+  },
+  {
+   "id": "prep",
+   "title": "Preprocessing",
+   "minutes": 3,
+   "about": "One recording at a time, the values of the preprocessing, their settings window and the preprocessing window.",
+   "steps": [
+    {
+     "target": "prep",
+     "title": "Open the Preprocessing step",
+     "action": "setup_prep",
+     "expect": "ready_prep",
+     "text": {
+      "guided": "Press Do it for me to open Preprocessing.",
+      "standard": "Opens Preprocessing with the @synth@.",
+      "expert": "Sets step prep.",
+      "author": "Opens Preprocessing."
+     }
+    },
+    {
+     "target": "prep",
+     "title": "One configuration for both",
+     "text": {
+      "guided": "The spikes are counted in short bins and smoothed. The same settings are used for the simulated data and the recordings, so both look alike to the networks.",
+      "standard": "In the synthetic project the bins are 10 ms (1 / 100 Hz) and the smoothing has a standard deviation of 40 ms; a window is 180 s, 18,000 bins.",
+      "expert": "x[s] = R~[s] / N: the Gaussian-smoothed population count per bin of 1 / f_s, divided by the N = 100 neurons (bench_burst_provider.py: BenchBurstProvider, gaussian_window 0.04 s; the IFR of compute_ifr_trace, imported unchanged).",
+      "author": "These values are set once, when the model is prepared; with an existing model they are the model's and cannot be changed."
+     }
+    },
+    {
+     "target": "prep-recs",
+     "title": "Select a recording",
+     "action": "pickRec1",
+     "expect": "rec1",
+     "text": {
+      "guided": "Click the second recording: cohort R3.",
+      "standard": "Among the recordings of the folder one is selected at a time.",
+      "expert": "With the @synth@ the cohorts R0 (no gap) and R3 (gap 0.3) are the folder's recordings; the selection changes the cohort the screens describe.",
+      "author": "When a model is set up, the parameters are set on the selected recording."
+     }
+    },
+    {
+     "target": "prep-recs",
+     "title": "Why one recording",
+     "action": "ex_selected_recording",
+     "expect": "ex_selected_recording",
+     "text": {
+      "guided": "Press the i next to the recordings.",
+      "standard": "Every setting has an i that opens its explanation, at your level of detail.",
+      "expert": "Opens the explanation of this setting through the shared texts (explainFor, at the current layer).",
+      "author": "The same texts serve every window of the tool, so a setting reads the same everywhere."
+     }
+    },
+    {
+     "target": "explain-panel",
+     "title": "The explanation",
+     "text": {
+      "guided": "The panel on the right explains the selected recording in plain words.",
+      "standard": "At the standard level it also says what the setting works together with, what it changes and its typical values.",
+      "expert": "At the expert level it adds the formulas, the range the code accepts and where the code reads it.",
+      "author": "At the author level it adds what the setting means for a model file and what must match."
+     }
+    },
+    {
+     "target": "explain-close",
+     "title": "Close the explanation",
+     "action": "closeEx",
+     "expect": "exClosed",
+     "text": {
+      "guided": "Close the panel.",
+      "standard": "The panel closes; the setting keeps its value.",
+      "expert": "Clears the selected explanation (state ex).",
+      "author": "Close the panel."
+     }
+    },
+    {
+     "target": "step-settings",
+     "title": "The settings window",
+     "action": "openCfg",
+     "expect": "cfgOpen",
+     "text": {
+      "guided": "Press Settings.",
+      "standard": "Bin width, smoothing width and window length, each fixed by the model.",
+      "expert": "The window length counts bins: 18,000 at 100 Hz for the synthetic project.",
+      "author": "Open the settings."
+     }
+    },
+    {
+     "target": "cfg-sheet",
+     "title": "Why they are locked",
+     "action": "info0",
+     "expect": "info0",
+     "text": {
+      "guided": "Press How it works next to Bin width.",
+      "standard": "The bin width must equal the one of the simulated data the networks learned from.",
+      "expert": "A different bin width changes the scale and the resolution of every window, which the networks never saw.",
+      "author": "Read why the bin width is locked."
+     }
+    },
+    {
+     "target": "cfg-close",
+     "title": "Close the settings",
+     "action": "closeCfg",
+     "expect": "cfgClosed",
+     "text": {
+      "guided": "Press the cross.",
+      "standard": "Close the window.",
+      "expert": "Close the window.",
+      "author": "Close the window."
+     }
+    },
+    {
+     "target": "prepbench-link",
+     "title": "The preprocessing workbench",
+     "text": {
+      "guided": "Open the preprocessing workbench to see each parameter at work on the selected recording.",
+      "standard": "The workbench shows live views of the path, from raw data or spike trains to the windows.",
+      "expert": "It is the frame PrepBench; it has its own tutorials.",
+      "author": "Use it when preparing a model, to check the settings on a recording."
+     }
+    },
+    {
+     "target": "prep-link",
+     "title": "How preprocessing works",
+     "text": {
+      "guided": "How preprocessing works opens the window that explains each stage, from spikes to windows.",
+      "standard": "That window draws the path from spikes to windows, stage by stage.",
+      "expert": "It is the frame Preprocess; it has its own tutorials.",
+      "author": "Use it to explain the stages; the workbench is where they are tried on the data."
+     }
+    }
+   ]
+  },
+  {
+   "id": "jobs",
+   "title": "Simulation, search and training",
+   "minutes": 3,
+   "about": "The simulation, the search and the training of the full pipeline, with the synthetic project's numbers.",
+   "steps": [
+    {
+     "target": "job",
+     "title": "Open the Simulation step",
+     "action": "setup_jobs",
+     "expect": "ready_jobs",
+     "text": {
+      "guided": "Press Do it for me to open Simulation in the full pipeline.",
+      "standard": "Switches to the workflow Full pipeline, with training, and opens Simulation.",
+      "expert": "Sets workflow full and step sim.",
+      "author": "Opens Simulation."
+     }
+    },
+    {
+     "target": "job",
+     "title": "The simulated data",
+     "text": {
+      "guided": "The networks learn from simulated data: 40,000 windows simulated from 20,000 parameter vectors in the synthetic project.",
+      "standard": "Each parameter vector is drawn uniformly on the box of the 10 parameters and simulated in 2 wells, one 180-s window each.",
+      "expert": "Arm S: theta_d ~ U((0, 1)^10), d = 1..20,000; two realisations per theta (the two wells), J_S = 1 window per well.",
+      "author": "The simulated arm is built in shards on the cluster; its seed differs from the cohorts' seeds."
+     }
+    },
+    {
+     "target": "flow",
+     "title": "The search",
+     "action": "go_search",
+     "expect": "at_search",
+     "text": {
+      "guided": "Click the dot Optimisation.",
+      "standard": "The search tries settings of the networks and keeps the best.",
+      "expert": "Optimisation is two dots after Simulation; Architecture lies between them.",
+      "author": "Open Optimisation."
+     }
+    },
+    {
+     "target": "job",
+     "title": "Trials of the search",
+     "text": {
+      "guided": "Each search tries 60 settings of the networks.",
+      "standard": "60 trials per search: 20 initial points, then 4 rounds of 10. The synthetic project runs 5 searches: @A1@ once, @A2@ and @A5@ with each cohort.",
+      "expert": "A Gaussian-process search over the agreed space; each trial trains for 20 epochs on the simulated arm.",
+      "author": "The search's space is set in the model builder; the searches of the three arms differ by their loss terms."
+     }
+    },
+    {
+     "target": "flow",
+     "title": "Training",
+     "action": "go_train",
+     "expect": "at_train",
+     "text": {
+      "guided": "Click the dot Training.",
+      "standard": "The best trial of each search is trained again, several times.",
+      "expert": "Training is the step after Optimisation.",
+      "author": "Open Training."
+     }
+    },
+    {
+     "target": "job-link",
+     "title": "The final networks and the arms",
+     "text": {
+      "guided": "Each search's best trial becomes an ensemble of 5 networks. The button opens a window that compares the three arms.",
+      "standard": "The ensemble's 5 networks share one split and differ by their seed; the arms @A1@, @A2@ and @A5@ differ by the terms of the loss.",
+      "expert": "Best fit: 5 members, seeds 1 to 5, 40 epochs with patience 10; the evaluation pairs each term arm's ensemble with the @A1@ one.",
+      "author": "The arms window explains what each term adds; it opens as a separate screen."
+     }
+    }
+   ]
+  },
+  {
+   "id": "arch",
+   "title": "The model's architecture",
+   "minutes": 5,
+   "about": "The drawing of the encoder and the flow, read only; the explanations switch; the routes to the model builder for a set-up and for a loaded model.",
+   "steps": [
+    {
+     "target": "arch",
+     "title": "Open the Architecture step",
+     "action": "setup_arch",
+     "expect": "ready_arch",
+     "text": {
+      "guided": "Press Do it for me to open Architecture in the full pipeline.",
+      "standard": "Opens Architecture in the workflow Full pipeline, with training, at the top of the drawing.",
+      "expert": "Sets workflow full, step arch, the drawing at the top, explanations on.",
+      "author": "Opens Architecture."
+     }
+    },
+    {
+     "target": "arch-drawing",
+     "title": "The joint model",
+     "text": {
+      "guided": "Two networks trained together: the encoder turns a window into a few numbers, the flow turns them into a distribution over the parameters.",
+      "standard": "A window of the synthetic project is 18,000 bins; the encoder reduces it to the embedding z, and the flow gives the posterior given z.",
+      "expert": "q_omega(theta | h_psi(x)): h_psi a 1-D residual CNN, q_omega a neural spline flow; psi and omega are trained jointly.",
+      "author": "The drawing follows the values on the left; it is the simple view of the model."
+     }
+    },
+    {
+     "target": "arch-hp",
+     "title": "The values, read only",
+     "text": {
+      "guided": "The values of the model drawn. Nothing can be changed here.",
+      "standard": "Depth, widths, embedding size, head and flow: the drawing is built from them. They are illustrative for the @synth@, whose networks were chosen by its search.",
+      "expert": "Read only in every layer and workflow: no stepper or input in this layout.",
+      "author": "Values are set in the model builder, never here."
+     }
+    },
+    {
+     "target": "arch-drawing",
+     "title": "Go inside the encoder",
+     "action": "goEnc",
+     "expect": "inEnc",
+     "text": {
+      "guided": "Click Encoder in the drawing.",
+      "standard": "The encoder opens into its stem, its stages and its head.",
+      "expert": "Each stage halves the length and widens the channels.",
+      "author": "Open the encoder."
+     }
+    },
+    {
+     "target": "arch-drawing",
+     "title": "Inside a stage",
+     "action": "goBlock",
+     "expect": "inBlock",
+     "text": {
+      "guided": "Click Stage 1.",
+      "standard": "The first block of the stage, layer by layer, with its shortcut.",
+      "expert": "Padding, strided convolution, group norm, ReLU, convolution, group norm starting at zero, then the shortcut is added.",
+      "author": "Open a stage."
+     }
+    },
+    {
+     "target": "arch-info",
+     "title": "The explanation of a part",
+     "text": {
+      "guided": "Below the drawing: what the part is, what it is in this model and why it is there.",
+      "standard": "Click any part to read about it; the title always names the part.",
+      "expert": "The three texts follow the part selected, down to a single layer.",
+      "author": "The same structure as the builder's explanations, shorter."
+     }
+    },
+    {
+     "target": "arch-explain",
+     "title": "Hide the explanations",
+     "action": "expOff",
+     "expect": "expOff",
+     "text": {
+      "guided": "Turn the switch Explanations off.",
+      "standard": "The texts go; the drawing, its numbers and the part's title stay.",
+      "expert": "One state key, kept while the viewer is open.",
+      "author": "Turn the explanations off."
+     }
+    },
+    {
+     "target": "arch-explain",
+     "title": "Show them again",
+     "action": "expOn",
+     "expect": "expOn",
+     "text": {
+      "guided": "Turn the switch on again.",
+      "standard": "The texts of the selected part return.",
+      "expert": "The switch is on by default.",
+      "author": "Turn them on."
+     }
+    },
+    {
+     "target": "arch-crumbs",
+     "title": "Back to the whole model",
+     "action": "goTop",
+     "expect": "atTop",
+     "text": {
+      "guided": "Click Model in the path above the drawing.",
+      "standard": "The path shows where you are; each name takes you back to it.",
+      "expert": "Zoom out goes up one level.",
+      "author": "Go back to the whole model."
+     }
+    },
+    {
+     "target": "arch-tune",
+     "title": "Setting up a training",
+     "text": {
+      "guided": "In a workflow that sets up a training, this button opens the model builder, where the search's space is set.",
+      "standard": "The model builder is a separate screen: there the space of the search is set, and the higher levels of detail open more of it.",
+      "expert": "The route is a link to the frame Builder; this layout itself stays read only.",
+      "author": "Tune the search in the model builder before the searches are launched."
+     }
+    },
+    {
+     "target": "arch-arms",
+     "title": "The three arms",
+     "text": {
+      "guided": "Compare the three arms opens the window that shows what each loss term adds.",
+      "standard": "@A1@ is the NPE term alone, @A2@ adds the metric term on the recordings, @A5@ the replicate term.",
+      "expert": "The arms differ by their loss terms only; the architecture is searched in each.",
+      "author": "The arms window is a separate screen."
+     }
+    },
+    {
+     "target": "settings-btn",
+     "title": "A loaded model",
+     "action": "wfDiag",
+     "expect": "diag",
+     "text": {
+      "guided": "Open the general settings, choose the workflow Diagnose a model, close them, then click Architecture.",
+      "standard": "In a workflow that loads a model file, this layout draws that model.",
+      "expert": "Sets workflow diag and step arch.",
+      "author": "Switch to Diagnose a model and open Architecture."
+     }
+    },
+    {
+     "target": "arch-builder",
+     "title": "Inspected, not changed",
+     "text": {
+      "guided": "A loaded model can be inspected, not changed. To explore it fully, open the model builder (expert).",
+      "standard": "The line above the button says so; the button opens the full, explorable model builder.",
+      "expert": "Diagnose a model and every workflow that loads a model file show this route.",
+      "author": "A model is changed only by training a new one."
+     }
+    }
+   ]
+  },
+  {
+   "id": "runlocal",
+   "title": "Running on this computer",
+   "minutes": 5,
+   "about": "The two routes, and the three stages in their fixed order, each started by you and opened only by the one before, with their progress.",
+   "steps": [
+    {
+     "target": "route",
+     "title": "Open the Run step",
+     "action": "setup_runlocal",
+     "expect": "ready_runlocal",
+     "text": {
+      "guided": "Press Do it for me to open the Run step of the full pipeline with the @synth@.",
+      "standard": "Do it for me switches to the @synth@ and opens the Run step of the full pipeline, with every panel closed.",
+      "expert": "Sets workflow full, step run, no route, no stage passed.",
+      "author": "Opens the Run step of the full pipeline on the synthetic project, whose true parameters are known, so every screen can be compared with the truth."
+     }
+    },
+    {
+     "target": "route-choice",
+     "title": "Two routes",
+     "text": {
+      "guided": "The search and the training run either here or on a cluster.",
+      "standard": "On this computer the tool runs every stage and shows its progress; on a cluster it writes the project file for you to run there.",
+      "expert": "Running through the tool on this computer is proposed: today the sequencer submits to a PBS cluster only.",
+      "author": "Both routes run the same stages in the same order."
+     }
+    },
+    {
+     "target": "route-local",
+     "title": "Choose this computer",
+     "action": "pickLocal",
+     "expect": "routeLocal",
+     "text": {
+      "guided": "Click On this computer.",
+      "standard": "The three stages appear.",
+      "expert": "State route = local.",
+      "author": "Choose the route."
+     }
+    },
+    {
+     "target": "rs-list",
+     "title": "Three stages in order",
+     "text": {
+      "guided": "First the smoke tests, then the dry runs, then the whole chain. A stage opens only when the one before has passed.",
+      "standard": "The smoke tests check the installation; the dry runs show what would be done; the whole chain does it.",
+      "expert": "A dry run prints the plan and the refusals; nothing is submitted or trained.",
+      "author": "The order protects a long run from a broken installation or a wrong file."
+     }
+    },
+    {
+     "target": "rs-smoke",
+     "title": "Start the smoke tests",
+     "action": "start_smoke",
+     "expect": "started_smoke",
+     "text": {
+      "guided": "Press Start next to Smoke tests.",
+      "standard": "The progress appears below the stages.",
+      "expert": "In the prototype the progress is simulated; nothing runs.",
+      "author": "Today the smoke tests are separate files with no single command yet."
+     }
+    },
+    {
+     "target": "rs-smoke",
+     "title": "Wait for them to pass",
+     "action": "finish_smoke",
+     "expect": "passed_smoke",
+     "text": {
+      "guided": "Wait until they have passed, or press Do it for me.",
+      "standard": "Then the dry runs open.",
+      "expert": "Do it for me ends the simulated stage at once.",
+      "author": "Wait for the stage."
+     }
+    },
+    {
+     "target": "settings-btn",
+     "title": "More detail",
+     "action": "layer_standard",
+     "expect": "layer_standard",
+     "text": {
+      "guided": "Do it for me switches to the standard level.",
+      "standard": "The standard level shows the parts of each stage and their counts.",
+      "expert": "Sets layer standard.",
+      "author": "Choose Standard."
+     }
+    },
+    {
+     "target": "rs-dry",
+     "title": "Start the dry runs",
+     "action": "start_dry",
+     "expect": "started_dry",
+     "text": {
+      "guided": "Press Start next to Dry runs.",
+      "standard": "The dry run reads the project file and shows the plan.",
+      "expert": "Its parts: read and check the file, the table of stages, every submission and its cores, every refusal.",
+      "author": "Start the dry runs."
+     }
+    },
+    {
+     "target": "rs-progress",
+     "title": "The parts of a stage",
+     "text": {
+      "guided": "The bar shows how far the stage is.",
+      "standard": "Below it, the parts of the stage, the current one in bold, and the count.",
+      "expert": "Counts per part; the time left is estimated after the first few per cent.",
+      "author": "The same record feeds every level of detail."
+     }
+    },
+    {
+     "target": "rs-dry",
+     "title": "Wait for the dry runs",
+     "action": "finish_dry",
+     "expect": "passed_dry",
+     "text": {
+      "guided": "Wait, or press Do it for me.",
+      "standard": "Then the whole chain opens.",
+      "expert": "Ends the simulated stage.",
+      "author": "Wait for the stage."
+     }
+    },
+    {
+     "target": "settings-btn",
+     "title": "Every number",
+     "action": "layer_expert",
+     "expect": "layer_expert",
+     "text": {
+      "guided": "Do it for me switches to the expert level.",
+      "standard": "The expert level adds the log.",
+      "expert": "Sets layer expert.",
+      "author": "Choose Expert."
+     }
+    },
+    {
+     "target": "rs-full",
+     "title": "Start the whole chain",
+     "action": "start_full",
+     "expect": "started_full",
+     "text": {
+      "guided": "Press Start next to The whole chain.",
+      "standard": "It builds the banks, runs the searches and fits the ensembles.",
+      "expert": "With the @synth@: the simulated bank of 20 shards, the 2 cohorts' banks, 5 searches of 60 trials, 5 ensembles of 5 networks.",
+      "author": "These are the stages of the synthetic project's graph in the pipeline."
+     }
+    },
+    {
+     "target": "rs-progress",
+     "title": "The log",
+     "text": {
+      "guided": "Every part has its line.",
+      "standard": "The lines count what each part has done.",
+      "expert": "One line per part: done / total.",
+      "author": "The log is what a run prints."
+     }
+    },
+    {
+     "target": "rs-full",
+     "title": "Wait for the end",
+     "action": "finish_full",
+     "expect": "passed_full",
+     "text": {
+      "guided": "Wait, or press Do it for me.",
+      "standard": "All three stages have passed.",
+      "expert": "Ends the simulated stage.",
+      "author": "Wait for the end."
+     }
+    }
+   ]
+  },
+  {
+   "id": "runcluster",
+   "title": "Running on a cluster",
+   "minutes": 6,
+   "about": "The folders on the cluster, the environments, the submission settings and their rule, the project file, its copy, and the three stages to run there.",
+   "steps": [
+    {
+     "target": "route",
+     "title": "Open the Run step",
+     "action": "setup_runcluster",
+     "expect": "ready_runcluster",
+     "text": {
+      "guided": "Press Do it for me to open the Run step of the full pipeline with the @synth@.",
+      "standard": "Do it for me switches to the @synth@ and opens the Run step of the full pipeline, with every panel closed.",
+      "expert": "Sets workflow full, step run, no route, the synthetic project's settings.",
+      "author": "Opens the Run step of the full pipeline on the synthetic project, whose true parameters are known, so every screen can be compared with the truth."
+     }
+    },
+    {
+     "target": "route-cluster",
+     "title": "Choose a cluster",
+     "action": "pickCluster",
+     "expect": "routeCluster",
+     "text": {
+      "guided": "Click On a cluster.",
+      "standard": "A server or HPC where the package is installed in a Python environment.",
+      "expert": "State route = cluster.",
+      "author": "Choose the route."
+     }
+    },
+    {
+     "target": "cl-folders",
+     "title": "The folders on the cluster",
+     "text": {
+      "guided": "Where the simulations, the recordings and the work folders are on the cluster.",
+      "standard": "Under each, the key of the project file it is written as.",
+      "expert": "The pipeline's file has no folder keys: the folders you named are mapped onto paths.banks_root here (the synthetic banks), or real.extract_root, real.cohort_config, sim.sim_main and sim.out_root for recordings.",
+      "author": "The paths shown are illustrative; the values of the synthetic project are its own."
+     }
+    },
+    {
+     "target": "clf-data_folder_recordings",
+     "title": "What this folder is",
+     "action": "ex_data_folder_recordings",
+     "expect": "ex_data_folder_recordings",
+     "text": {
+      "guided": "Press the i next to Folder of the recordings.",
+      "standard": "Every setting has an i that opens its explanation, at your level of detail.",
+      "expert": "Opens the explanation of this setting through the shared texts (explainFor, at the current layer).",
+      "author": "The same texts serve every window of the tool, so a setting reads the same everywhere."
+     }
+    },
+    {
+     "target": "explain-panel",
+     "title": "The explanation",
+     "text": {
+      "guided": "The panel on the right explains the folder of the recordings in plain words.",
+      "standard": "At the standard level it also says what the setting works together with, what it changes and its typical values.",
+      "expert": "At the expert level it adds the formulas, the range the code accepts and where the code reads it.",
+      "author": "At the author level it adds what the setting means for a model file and what must match."
+     }
+    },
+    {
+     "target": "explain-close",
+     "title": "Close the explanation",
+     "action": "closeEx",
+     "expect": "exClosed",
+     "text": {
+      "guided": "Close the panel.",
+      "standard": "The panel closes; the setting keeps its value.",
+      "expert": "Clears the selected explanation (state ex).",
+      "author": "Close the panel."
+     }
+    },
+    {
+     "target": "cl-settings",
+     "title": "The submission settings",
+     "text": {
+      "guided": "How many cores the project may use, and what each job asks for.",
+      "standard": "Cores in total, the sequencer's cores, cores, memory, wall time and queue of a trial, trials at once, resubmissions, the search's time limit, the cores of a best-fit member.",
+      "expert": "The synthetic project's values: 120 cores in total, a sequencer of 4, trials of 8 cores, 96gb and 24 h on queue cpu, 25 at once, 2 resubmissions, 400 h per search, best-fit members of 8 cores.",
+      "author": "One queue is written for the trials, the members and the sequencer."
+     }
+    },
+    {
+     "target": "cl-max_cores",
+     "title": "Too few cores",
+     "action": "lowerCores",
+     "expect": "clBad",
+     "text": {
+      "guided": "Press Do it for me to set the cores in total to 10.",
+      "standard": "The settings now break a rule, and the tool says which.",
+      "expert": "Sets max_cores = 10.",
+      "author": "Set the cores in total too low."
+     }
+    },
+    {
+     "target": "cl-problem",
+     "title": "The rule",
+     "text": {
+      "guided": "The cores in total must hold the sequencer's job and the largest single job.",
+      "standard": "With a sequencer of 4 cores and trials of 8, 10 cores cannot hold both; the file cannot be copied and the stages stay locked.",
+      "expert": "The pipeline's own check: max_cores >= driver.ncpus + the largest of the trial, the best-fit member and the bank job; with several searches, each search's own cap must hold its largest job and fit in what is left after the sequencer.",
+      "author": "The same check refuses the file when it is loaded on the cluster."
+     }
+    },
+    {
+     "target": "cl-max_cores",
+     "title": "Back to the project's value",
+     "action": "restoreCores",
+     "expect": "clOk",
+     "text": {
+      "guided": "Press Do it for me to restore 120 cores.",
+      "standard": "The problem disappears.",
+      "expert": "Clears the override.",
+      "author": "Restore the value."
+     }
+    },
+    {
+     "target": "cl-max_cores",
+     "title": "What the cores in total are",
+     "action": "ex_max_cores",
+     "expect": "ex_max_cores",
+     "text": {
+      "guided": "Press the i next to Cores in total.",
+      "standard": "Every setting has an i that opens its explanation, at your level of detail.",
+      "expert": "Opens the explanation of this setting through the shared texts (explainFor, at the current layer).",
+      "author": "The same texts serve every window of the tool, so a setting reads the same everywhere."
+     }
+    },
+    {
+     "target": "explain-panel",
+     "title": "The explanation",
+     "text": {
+      "guided": "The panel on the right explains the cores in total in plain words.",
+      "standard": "At the standard level it also says what the setting works together with, what it changes and its typical values.",
+      "expert": "At the expert level it adds the formulas, the range the code accepts and where the code reads it.",
+      "author": "At the author level it adds what the setting means for a model file and what must match."
+     }
+    },
+    {
+     "target": "explain-close",
+     "title": "Close the explanation",
+     "action": "closeEx",
+     "expect": "exClosed",
+     "text": {
+      "guided": "Close the panel.",
+      "standard": "The panel closes; the setting keeps its value.",
+      "expert": "Clears the selected explanation (state ex).",
+      "author": "Close the panel."
+     }
+    },
+    {
+     "target": "cl-file",
+     "title": "The project file",
+     "text": {
+      "guided": "This is the part of the project file the step writes.",
+      "standard": "It uses the pipeline's own configuration keys.",
+      "expert": "Keys: paths, envs, the bank job, search.trial, search.max_concurrent_trials and max_total_walltime_h, best_fit, driver, resources.max_cores.",
+      "author": "Only this block carries the code's identifiers, because the pipeline needs them."
+     }
+    },
+    {
+     "target": "cl-copy",
+     "title": "Copy it",
+     "action": "copy",
+     "expect": "copied",
+     "text": {
+      "guided": "Press Copy and paste the file on the cluster.",
+      "standard": "Copy is disabled while a setting breaks the rule.",
+      "expert": "Writes the block to the clipboard.",
+      "author": "Copy the block."
+     }
+    },
+    {
+     "target": "cs-list",
+     "title": "Then, on the cluster",
+     "text": {
+      "guided": "Three things to run there, in this order.",
+      "standard": "Mark each one when it has passed; the next one opens.",
+      "expert": "Today's commands: the smoke tests (separate files, no single command yet), pipeline.py run --dry-run (prints the plan and the refusals; nothing is submitted or trained), pipeline.py submit.",
+      "author": "The same order as on this computer."
+     }
+    },
+    {
+     "target": "cs-smoke",
+     "title": "The smoke tests passed",
+     "action": "mark_smoke",
+     "expect": "marked_smoke",
+     "text": {
+      "guided": "Mark the smoke tests as passed.",
+      "standard": "The dry run opens.",
+      "expert": "State clDone.smoke.",
+      "author": "Mark it."
+     }
+    },
+    {
+     "target": "cs-dry",
+     "title": "The dry run passed",
+     "action": "mark_dry",
+     "expect": "marked_dry",
+     "text": {
+      "guided": "Mark the dry run as passed.",
+      "standard": "The whole chain opens.",
+      "expert": "State clDone.dry.",
+      "author": "Mark it."
+     }
+    },
+    {
+     "target": "cs-full",
+     "title": "The whole chain",
+     "action": "mark_full",
+     "expect": "marked_full",
+     "text": {
+      "guided": "Mark the whole chain when it has run.",
+      "standard": "Its progress is followed on the cluster.",
+      "expert": "State clDone.full.",
+      "author": "Mark it."
+     }
+    },
+    {
+     "target": "cl-call",
+     "title": "One call, proposed",
+     "text": {
+      "guided": "In the future one call will start everything.",
+      "standard": "python -m sbitool run <project>.json, or sbitool.run(\"<project>.json\") from Python.",
+      "expert": "Proposed, not built: the package has no run command yet.",
+      "author": "Until then the three commands above are the route."
+     }
+    }
+   ]
+  },
+  {
+   "id": "model",
+   "title": "The model and its layers of detail",
+   "minutes": 3,
+   "about": "What the model is, its calibration, the links to the other windows, and the expert and author panels.",
+   "steps": [
+    {
+     "target": "model",
+     "title": "Open the Model step",
+     "action": "setup_model",
+     "expect": "ready_model",
+     "text": {
+      "guided": "Press Do it for me to open Model.",
+      "standard": "Opens Model with the @synth@, at the guided level.",
+      "expert": "Sets step model and layer guided.",
+      "author": "Opens Model."
+     }
+    },
+    {
+     "target": "model",
+     "title": "What the model is",
+     "text": {
+      "guided": "The model's question, what it infers, what it was trained on and what it reads.",
+      "standard": "For the @synth@: the @A2@ ensemble of 5 networks, inferring the 10 burst parameters from 180-s windows of one pooled trace per well.",
+      "expert": "Trained on arm S's 40,000 windows; arm @A2@ adds the metric term on the cohort's condition labels.",
+      "author": "These lines come from the model's card and manifest."
+     }
+    },
+    {
+     "target": "model-calib",
+     "title": "Calibration",
+     "text": {
+      "guided": "How well the model's uncertainty matches the truth on held-out simulations. The figures shown are illustrative.",
+      "standard": "Coverage of the 90% intervals, SBC and TARP, measured on simulations the networks did not train on.",
+      "expert": "Coverage C_E(beta) over the calibration rows, SBC ranks and TARP, as the evaluation computes them on D_sim.",
+      "author": "These figures are part of the bundle's evaluation."
+     }
+    },
+    {
+     "target": "model-links",
+     "title": "The other windows",
+     "text": {
+      "guided": "Three buttons open the model builder, the comparison of the arms and the preprocessing window. They open separate screens.",
+      "standard": "Each window has its own tutorials.",
+      "expert": "Links to the frames Builder, Arms and Preprocess.",
+      "author": "Use them to see how the model was built."
+     }
+    },
+    {
+     "target": "settings-btn",
+     "title": "The expert level",
+     "action": "layer_expert",
+     "expect": "layer_expert",
+     "text": {
+      "guided": "Open the general settings, choose Expert under Level of detail, then close them.",
+      "standard": "The level of detail changes which panels each step shows and how much each explanation says.",
+      "expert": "Sets layer expert.",
+      "author": "Choose Expert."
+     }
+    },
+    {
+     "target": "expert",
+     "title": "Expert details",
+     "text": {
+      "guided": "Every number behind the model: the networks, the sampling, the model file, the training and the search.",
+      "standard": "Per network the gate and the draws; the sampling's seed and batch rows; the command that repeats the run.",
+      "expert": "5 networks x 200 draws = 1,000 per window, network k (k = 0 to 4) drawing from seed + k; seed 4242, batch rows 64 (the synthetic project's); per-network values illustrative.",
+      "author": "The command is the tool's own: python3 -m sbitool infer."
+     }
+    },
+    {
+     "target": "settings-btn",
+     "title": "The author level",
+     "action": "layer_author",
+     "expect": "layer_author",
+     "text": {
+      "guided": "Open the general settings, choose Author, then close them.",
+      "standard": "The author level is for someone preparing a model.",
+      "expert": "Sets layer author.",
+      "author": "Choose Author."
+     }
+    },
+    {
+     "target": "author",
+     "title": "Model preparation",
+     "text": {
+      "guided": "The project, the checks of the model file and its card, with the fields still to fill.",
+      "standard": "The card is a draft until every field is filled.",
+      "expert": "The checks: every digest, the preprocessing against the training data, the bundle against its evaluation.",
+      "author": "Fill the card before the bundle is shared."
+     }
+    }
+   ]
+  },
+  {
+   "id": "infer",
+   "title": "Inference and its progress",
+   "minutes": 5,
+   "about": "The draws and the span with their explanations, running the inference and the progress display at three levels of detail.",
+   "steps": [
+    {
+     "target": "run-row",
+     "title": "Open the Inference step",
+     "action": "setup_infer",
+     "expect": "ready_infer",
+     "text": {
+      "guided": "Press Do it for me to open Inference.",
+      "standard": "Opens Inference with nothing run yet.",
+      "expert": "Sets step infer, no run.",
+      "author": "Opens Inference."
+     }
+    },
+    {
+     "target": "run-row",
+     "title": "What will be run",
+     "text": {
+      "guided": "With the @synth@ every window of cohort R0 is used: 54 wells, 6 windows each, 324 windows.",
+      "standard": "Each window gets 1,000 draws from the posterior: 200 from each of the 5 networks.",
+      "expert": "n_post = 1,000 per window, n_post / M = 200 from each of the M = 5 members in member order, member k (k = 0 to M - 1) drawing from seed + k with torch's global generator; seed 4242, batch rows 64 (the synthetic project's recorded path).",
+      "author": "With a recording, the span chosen on the raster decides the windows."
+     }
+    },
+    {
+     "target": "run-draws",
+     "title": "How many draws",
+     "action": "ex_n_post_draws",
+     "expect": "ex_n_post_draws",
+     "text": {
+      "guided": "Press the i next to Draws per window.",
+      "standard": "Every setting has an i that opens its explanation, at your level of detail.",
+      "expert": "Opens the explanation of this setting through the shared texts (explainFor, at the current layer).",
+      "author": "The same texts serve every window of the tool, so a setting reads the same everywhere."
+     }
+    },
+    {
+     "target": "explain-panel",
+     "title": "The explanation",
+     "text": {
+      "guided": "The panel on the right explains the draws in plain words.",
+      "standard": "At the standard level it also says what the setting works together with, what it changes and its typical values.",
+      "expert": "At the expert level it adds the formulas, the range the code accepts and where the code reads it.",
+      "author": "At the author level it adds what the setting means for a model file and what must match."
+     }
+    },
+    {
+     "target": "explain-close",
+     "title": "Close the explanation",
+     "action": "closeEx",
+     "expect": "exClosed",
+     "text": {
+      "guided": "Close the panel.",
+      "standard": "The panel closes; the setting keeps its value.",
+      "expert": "Clears the selected explanation (state ex).",
+      "author": "Close the panel."
+     }
+    },
+    {
+     "target": "run-row",
+     "title": "What the span is",
+     "action": "ex_recording_span",
+     "expect": "ex_recording_span",
+     "text": {
+      "guided": "Press the i next to the span.",
+      "standard": "Every setting has an i that opens its explanation, at your level of detail.",
+      "expert": "Opens the explanation of this setting through the shared texts (explainFor, at the current layer).",
+      "author": "The same texts serve every window of the tool, so a setting reads the same everywhere."
+     }
+    },
+    {
+     "target": "explain-panel",
+     "title": "The explanation",
+     "text": {
+      "guided": "The panel on the right explains the span in plain words.",
+      "standard": "At the standard level it also says what the setting works together with, what it changes and its typical values.",
+      "expert": "At the expert level it adds the formulas, the range the code accepts and where the code reads it.",
+      "author": "At the author level it adds what the setting means for a model file and what must match."
+     }
+    },
+    {
+     "target": "explain-close",
+     "title": "Close the explanation",
+     "action": "closeEx",
+     "expect": "exClosed",
+     "text": {
+      "guided": "Close the panel.",
+      "standard": "The panel closes; the setting keeps its value.",
+      "expert": "Clears the selected explanation (state ex).",
+      "author": "Close the panel."
+     }
+    },
+    {
+     "target": "run-btn",
+     "title": "Run",
+     "action": "run",
+     "expect": "running",
+     "text": {
+      "guided": "Press Run.",
+      "standard": "The progress appears under the button.",
+      "expert": "The prototype's run lasts 9 s and computes nothing.",
+      "author": "Press Run."
+     }
+    },
+    {
+     "target": "progress",
+     "title": "Progress, essentials",
+     "text": {
+      "guided": "What is happening and about how long is left.",
+      "standard": "The guided level shows one line and the time left.",
+      "expert": "The time left is estimated after the first few per cent.",
+      "author": "The same record feeds all three levels."
+     }
+    },
+    {
+     "target": "settings-btn",
+     "title": "More detail",
+     "action": "layer_standard",
+     "expect": "layer_standard",
+     "text": {
+      "guided": "Open the general settings, choose Standard, then close them.",
+      "standard": "Choose Standard.",
+      "expert": "Sets layer standard.",
+      "author": "Choose Standard."
+     }
+    },
+    {
+     "target": "progress",
+     "title": "The four stages",
+     "text": {
+      "guided": "The run has four stages: cutting the windows, sampling, pooling and checking.",
+      "standard": "The current stage is in bold, with how many windows or window-network pairs are done.",
+      "expert": "Sampling counts window-network pairs: 324 x 5 for the synthetic cohort.",
+      "author": "The stages are those of the tool's inference."
+     }
+    },
+    {
+     "target": "settings-btn",
+     "title": "Every number",
+     "action": "layer_expert",
+     "expect": "layer_expert",
+     "text": {
+      "guided": "Open the general settings, choose Expert, then close them.",
+      "standard": "Choose Expert.",
+      "expert": "Sets layer expert.",
+      "author": "Choose Expert."
+     }
+    },
+    {
+     "target": "progress",
+     "title": "The log",
+     "text": {
+      "guided": "The expert level adds the network being sampled, the speed and the windows flagged so far.",
+      "standard": "The last line is the log line of the command.",
+      "expert": "Network i of 5, 1,000 draws per window, pairs per second, flags so far.",
+      "author": "The log is what the command prints."
+     }
+    },
+    {
+     "target": "progress",
+     "title": "Wait for the end",
+     "action": "finishRun",
+     "expect": "ran",
+     "text": {
+      "guided": "Wait until the progress says Done.",
+      "standard": "The result appears in Posterior.",
+      "expert": "Do it for me ends the prototype's run at once.",
+      "author": "Wait for the end."
+     }
+    }
+   ]
+  },
+  {
+   "id": "post",
+   "title": "The posterior and the summary",
+   "minutes": 4,
+   "about": "The pooled posterior, the windows flagged by the gate, the windows view and the summary page.",
+   "steps": [
+    {
+     "target": "result",
+     "title": "Open the Posterior step",
+     "action": "setup_post",
+     "expect": "ready_post",
+     "text": {
+      "guided": "Press Do it for me to open Posterior after a run.",
+      "standard": "Opens Posterior with a finished run.",
+      "expert": "Sets step post with the run finished.",
+      "author": "Opens Posterior."
+     }
+    },
+    {
+     "target": "result",
+     "title": "The pooled posterior",
+     "text": {
+      "guided": "One row per parameter: the bar is the 90% interval, the mark the median, the dots each window's median. For the @synth@ the values are illustrative.",
+      "standard": "Pooled over the windows: a description of them, not one estimate for the culture. The 10 rows are the synthetic project's parameters with their ranges.",
+      "expert": "The mixture over the windows (R4), with the 0.05, 0.50 and 0.95 quantiles; never called the recording's posterior.",
+      "author": "The true parameters of each synthetic donor are recorded with its cohort, so the evaluation can score posteriors like these."
+     }
+    },
+    {
+     "target": "result-gate",
+     "title": "Windows flagged by the gate",
+     "text": {
+      "guided": "A flagged window looks unlike the simulations the model learned from. It is reported, with no verdict. The count here is illustrative.",
+      "standard": "The gate compares each window's embedding with those of simulated windows; a window is flagged when its p-value is below 0.05. Cohort R3 was built with a deliberate gap from the simulator.",
+      "expert": "t_m(x): squared MMD between z_m(x) and the reference embeddings (R6); T(x) the mean rank over the members (R7); p(x) against the null rows (R8); flagged iff p(x) < alpha_gate = 0.05.",
+      "author": "The gate's sets travel in the bundle (evaluation/gate.safetensors)."
+     }
+    },
+    {
+     "target": "step-settings",
+     "title": "The coordinates",
+     "action": "openCfg",
+     "expect": "cfgOpen",
+     "text": {
+      "guided": "Press Settings.",
+      "standard": "The parameters can be shown in their units or on the 0 to 1 scale the networks work in.",
+      "expert": "Only the display changes.",
+      "author": "Open the settings."
+     }
+    },
+    {
+     "target": "cfg-close",
+     "title": "Close the settings",
+     "action": "closeCfg",
+     "expect": "cfgClosed",
+     "text": {
+      "guided": "Press the cross.",
+      "standard": "Close the window.",
+      "expert": "Close the window.",
+      "author": "Close the window."
+     }
+    },
+    {
+     "target": "settings-btn",
+     "title": "The windows view",
+     "action": "layer_standard",
+     "expect": "layer_standard",
+     "text": {
+      "guided": "Open the general settings, choose Standard, then close them.",
+      "standard": "The standard level adds the windows one by one.",
+      "expert": "Sets layer standard.",
+      "author": "Choose Standard."
+     }
+    },
+    {
+     "target": "windows",
+     "title": "One window at a time",
+     "text": {
+      "guided": "A timeline of the windows, one window's trace and its own posterior with its gate value.",
+      "standard": "The drawing is illustrative: a synthetic window is 180 s of one well's pooled trace and its posterior has 10 marginals.",
+      "expert": "Per window: the marginals, the gate p and the flag.",
+      "author": "Flagged windows are marked on the timeline."
+     }
+    },
+    {
+     "target": "step-next",
+     "title": "The summary",
+     "action": "next",
+     "expect": "at_summary",
+     "text": {
+      "guided": "Press Next.",
+      "standard": "The summary is the last step.",
+      "expert": "Next moves to Summary.",
+      "author": "Press Next."
+     }
+    },
+    {
+     "target": "summary",
+     "title": "Everything on one page",
+     "text": {
+      "guided": "The data, the model and its settings, and the pooled posterior, ready to export.",
+      "standard": "For the @synth@: cohort R0, 324 windows, bins of 0.01 s, smoothing 0.04 s, 1,000 draws, seed 4242.",
+      "expert": "The export button is not wired in this prototype.",
+      "author": "This page is what a user keeps."
+     }
+    }
+   ]
+  },
+  {
+   "id": "settings",
+   "title": "General settings",
+   "minutes": 3,
+   "about": "Palettes, the four levels of detail, the workflows and the data source.",
+   "steps": [
+    {
+     "target": "settings-btn",
+     "title": "Start",
+     "action": "setup_settings",
+     "expect": "ready_settings",
+     "text": {
+      "guided": "Press Do it for me to start from the whole flow.",
+      "standard": "Starts from the flowchart of Infer from a recording, at the guided level.",
+      "expert": "Sets step flow and remembers the current palette.",
+      "author": "Start."
+     }
+    },
+    {
+     "target": "settings-btn",
+     "title": "Open the general settings",
+     "action": "openMenu",
+     "expect": "menuOpen",
+     "text": {
+      "guided": "Press the settings button at the top right.",
+      "standard": "The general settings slide in from the right.",
+      "expert": "They hold the style, the level of detail, the workflow, the data and the layouts.",
+      "author": "Open them."
+     }
+    },
+    {
+     "target": "menu-style",
+     "title": "Palette",
+     "action": "nextPal",
+     "expect": "palChanged",
+     "text": {
+      "guided": "Choose another palette.",
+      "standard": "Two light palettes, Forest and Teal, and two dark ones, Rose and Olive.",
+      "expert": "Text pairs are at least 4.5:1 in every palette.",
+      "author": "Choose a palette."
+     }
+    },
+    {
+     "target": "menu-logo",
+     "title": "The opening logo",
+     "text": {
+      "guided": "Play the opening logo again shows the first page once more.",
+      "standard": "The logo takes, in turn, the forms of the analysis: the probe, its spikes, the encoder and the flow, the posterior; then it returns to the probe.",
+      "expert": "Four forms of one cloud of points; each point keeps its place from one form to the next by an optimal assignment, and moves with a minimum-jerk profile. In the encoder and the flow the neutral points draw the network and hold still, while the coloured points pass through it together, stage by stage, a forward pass, and are projected out of its output side into the posterior; the view pans to follow them, so the posterior ends at the centre, while the network slides away and fades out; then the rest of the posterior fades in where it stands, densest region first. Illustrative: nothing in the logo is computed from data.",
+      "author": "The logo has no controls: it plays once and the interface opens, or Skip opens it at once. With reduced motion the logo is still, the network shown with its coloured points placed along their path, and Start opens the interface."
+     }
+    },
+    {
+     "target": "menu-layer",
+     "title": "Level of detail",
+     "action": "menuLayer_standard",
+     "expect": "menuLayer_standard",
+     "text": {
+      "guided": "Choose Standard.",
+      "standard": "Guided: the essentials. Standard: each window. Expert: every number. Author: building a model.",
+      "expert": "The level sets which panels each step shows, how much each explanation says, and the tutorials' texts.",
+      "author": "Choose Standard."
+     }
+    },
+    {
+     "target": "menu-workflow",
+     "title": "Workflow",
+     "action": "wfFull",
+     "expect": "wfFull",
+     "text": {
+      "guided": "Choose Full pipeline, with training.",
+      "standard": "A workflow is a chain of steps, as long as the analysis needs: from 4 steps to 12.",
+      "expert": "Infer from a recording 8, Preprocess and infer 4, Full pipeline 12, Diagnose a model 4, Preprocess a recording 4.",
+      "author": "Choose the full pipeline."
+     }
+    },
+    {
+     "target": "menu-data",
+     "title": "The data shown",
+     "text": {
+      "guided": "The screens can show the illustrative example or the @synth@. The tutorials use the second.",
+      "standard": "In the illustrative example every name and number is a placeholder; the @synth@ sets every value the synthetic project fixes and labels the rest as illustrative.",
+      "expert": "The values come from the synthetic project's configuration, its evaluation and the bench generator, read when this frame is generated.",
+      "author": "The model and the recording in use are named at the bottom."
+     }
+    },
+    {
+     "target": "menu-close",
+     "title": "Close the general settings",
+     "action": "closeMenu",
+     "expect": "menuClosed",
+     "text": {
+      "guided": "Press the cross.",
+      "standard": "Close them.",
+      "expert": "Close them.",
+      "author": "Close them."
+     }
+    },
+    {
+     "target": "flow",
+     "title": "The longer flow",
+     "text": {
+      "guided": "The full pipeline has 13 steps, from naming the folders to the summary.",
+      "standard": "It adds Simulation, Architecture, Optimisation, Training and Run.",
+      "expert": "The order: Load, Recording, Regions, Preprocessing, Simulation, Architecture, Optimisation, Training, Model, Inference, Posterior, Summary.",
+      "author": "This is the workflow of a model author."
+     }
+    }
+   ]
+  },
+  {
+   "id": "layouts",
+   "title": "Layouts",
+   "minutes": 4,
+   "about": "The layouts editor: what each step shows and in which order.",
+   "steps": [
+    {
+     "target": "menu-layouts",
+     "title": "Start",
+     "action": "setup_layouts",
+     "expect": "ready_layouts",
+     "text": {
+      "guided": "Press Do it for me to open the general settings with the preset layouts.",
+      "standard": "Opens the general settings at the whole flow, with every layout at its preset.",
+      "expert": "Clears every layout of yours.",
+      "author": "Start."
+     }
+    },
+    {
+     "target": "menu-layouts",
+     "title": "Open the layouts",
+     "action": "openLayout",
+     "expect": "layoutOpen",
+     "text": {
+      "guided": "Press Edit the layouts.",
+      "standard": "The editor covers the screen.",
+      "expert": "It edits the steps of the current workflow.",
+      "author": "Open the editor."
+     }
+    },
+    {
+     "target": "lay-steps",
+     "title": "Choose a step",
+     "action": "layInfer",
+     "expect": "layInfer",
+     "text": {
+      "guided": "Click Inference in the list of steps.",
+      "standard": "Each step says whether its layout is the preset or yours.",
+      "expert": "A layout is kept per step.",
+      "author": "Choose Inference."
+     }
+    },
+    {
+     "target": "lay-palette",
+     "title": "Add an element",
+     "action": "layAdd",
+     "expect": "layAdded",
+     "text": {
+      "guided": "Click Single electrode on the right, or drag it into the middle.",
+      "standard": "The right column lists what this step can show, each with a preview.",
+      "expert": "An element added by a click goes last.",
+      "author": "Add Single electrode."
+     }
+    },
+    {
+     "target": "lay-placed",
+     "title": "Move it up",
+     "action": "layUp",
+     "expect": "layUp",
+     "text": {
+      "guided": "Press the arrow on Single electrode to move it up.",
+      "standard": "You can also drag a card onto another to place it before it.",
+      "expert": "The order of the cards is the order on the screen.",
+      "author": "Move it up."
+     }
+    },
+    {
+     "target": "lay-placed",
+     "title": "Remove it",
+     "action": "layRemove",
+     "expect": "layRemoved",
+     "text": {
+      "guided": "Press the minus on Single electrode.",
+      "standard": "Removing an element only hides it in this step.",
+      "expert": "The layout stays yours until reset.",
+      "author": "Remove it."
+     }
+    },
+    {
+     "target": "lay-reset",
+     "title": "Back to the preset",
+     "action": "layReset",
+     "expect": "layReset",
+     "text": {
+      "guided": "Press Back to the preset.",
+      "standard": "The step returns to the layout of your level of detail.",
+      "expert": "Changing the level of detail also resets every layout.",
+      "author": "Reset."
+     }
+    },
+    {
+     "target": "lay-done",
+     "title": "Done",
+     "action": "closeLayout",
+     "expect": "layoutClosed",
+     "text": {
+      "guided": "Press Done.",
+      "standard": "The editor closes.",
+      "expert": "Close the editor.",
+      "author": "Close the editor."
+     }
+    }
+   ]
+  }
+ ]
+}

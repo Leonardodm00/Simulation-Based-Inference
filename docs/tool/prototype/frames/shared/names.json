@@ -1,0 +1,57 @@
+{
+ "_note": "The ONE table of display names (D-203). The interface shows these, never the code's identifiers; the configuration block still writes the identifiers. Provisional: the publication's names replace the values here and nowhere else.",
+ "arms": {
+  "A1": "A1",
+  "A2": "A2",
+  "A5": "A5"
+ },
+ "arm_summary": {
+  "A1": "the NPE term alone",
+  "A2": "plus the metric term on the recordings",
+  "A5": "plus the replicate term"
+ },
+ "campaigns": {
+  "S-A1": {
+   "label": "A1",
+   "arm": "A1",
+   "main": true,
+   "note": "Both extra terms off."
+  },
+  "S-A2-only": {
+   "label": "A2",
+   "arm": "A2",
+   "main": true,
+   "note": "The metric term always on."
+  },
+  "S-A5-only": {
+   "label": "A5",
+   "arm": "A5",
+   "main": true,
+   "note": "The replicate term always on."
+  },
+  "S-A2": {
+   "label": "A2, term on or off",
+   "arm": "A2",
+   "main": false,
+   "note": "The search also decides whether the metric term is on."
+  },
+  "S-A5": {
+   "label": "A5, term on or off",
+   "arm": "A5",
+   "main": false,
+   "note": "The search also decides whether the replicate term is on."
+  },
+  "S-A25": {
+   "label": "A2 and A5 together",
+   "arm": "A25",
+   "main": false,
+   "note": "Both terms free; budget it separately."
+  }
+ },
+ "presets": {
+  "giulia": "Project 1",
+  "linddup": "Project 2",
+  "code": "Code's ranges",
+  "synth": "Synthetic tutorial data"
+ }
+}

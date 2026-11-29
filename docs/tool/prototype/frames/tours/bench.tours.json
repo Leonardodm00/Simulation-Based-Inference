@@ -1,0 +1,848 @@
+{
+ "frame": "PrepBench.dc.html",
+ "data": "The Synthetic tutorial data: the synthetic project's simulated bank (bin 0.01 s, W 18000 bins, 180 s), whose true parameters are known because the simulator drew them; it has no raw voltage, so the recordings shown are illustrative.",
+ "tours": [
+  {
+   "id": "glance",
+   "title": "The workbench at a glance",
+   "about": "the three panels, the live views and the strip at the bottom",
+   "minutes": 3,
+   "steps": [
+    {
+     "target": "centre",
+     "title": "Start",
+     "text": {
+      "guided": "The tour sets the page up on the Synthetic tutorial data with a loaded model.",
+      "standard": "The Synthetic tutorial data are the synthetic project's simulated cultures: a simulator of 100 neurons draws their spikes from known parameters, so the true parameters are known. Its simulated bank records a bin width of 0.01 s, windows of W = 18000 bins and T_win = 180 s, and no number of electrodes.",
+      "expert": "The values are the bank's: bin 0.01 s, smoothing 0.04 s, W 18000.",
+      "author": "Nothing is editable with a loaded model."
+     },
+     "action": "startStandard",
+     "expect": "standardReady"
+    },
+    {
+     "target": "centre",
+     "title": "The live views",
+     "text": {
+      "guided": "The middle shows a short part of one recording, step by step: raw voltage, spikes, counts, smoothed trace.",
+      "standard": "The views share one time axis and are redrawn whenever a value changes.",
+      "expert": "The synthetic data have no raw voltage, no spike detection, no electrodes and no regions: the recordings shown are illustrative, made in the page from a seed, and are cut with the synthetic bank's values.",
+      "author": "Each view is computed on the preview span only."
+     }
+    },
+    {
+     "target": "left",
+     "title": "The source panel",
+     "text": {
+      "guided": "On the left you choose the recording and the part of it to look at.",
+      "standard": "The simulated data, the folder, the recording, the kind of source, the span.",
+      "expert": "The rates and the regions always come from the whole recording.",
+      "author": "One recording at a time."
+     }
+    },
+    {
+     "target": "right",
+     "title": "The settings panel",
+     "text": {
+      "guided": "On the right are the settings, in the order they act.",
+      "standard": "Raw signal, detection, electrodes, regions, bin width, smoothing, window.",
+      "expert": "The code's key is shown under each name in this layer.",
+      "author": "Editable only while a model is prepared, in the author layer."
+     }
+    },
+    {
+     "target": "compliance",
+     "title": "The strip at the bottom",
+     "text": {
+      "guided": "The strip says whether the values fit the simulated data.",
+      "standard": "Checks made by the code apart from checks proposed here.",
+      "expert": "The code compares the bin width and the electrodes per region with the bank.",
+      "author": "Then the configuration and Apply."
+     }
+    },
+    {
+     "target": "left-handle",
+     "title": "Hide the source panel",
+     "text": {
+      "guided": "Hide the left panel with its handle.",
+      "standard": "The views take the room.",
+      "expert": "The handle stays on the edge.",
+      "author": "Every side panel can be hidden."
+     },
+     "action": "hideLeft",
+     "expect": "leftHidden"
+    },
+    {
+     "target": "left-handle",
+     "title": "Show it again",
+     "text": {
+      "guided": "Show the left panel again.",
+      "standard": "It comes back as it was.",
+      "expert": "Its choices are kept.",
+      "author": "Same for the right panel."
+     },
+     "action": "showLeft",
+     "expect": "leftShown"
+    },
+    {
+     "target": "right-handle",
+     "title": "Hide the settings",
+     "text": {
+      "guided": "Hide the right panel.",
+      "standard": "The views widen.",
+      "expert": "They are redrawn at the new width.",
+      "author": "The values are unchanged."
+     },
+     "action": "hideRight",
+     "expect": "rightHidden"
+    },
+    {
+     "target": "right-handle",
+     "title": "Show the settings",
+     "text": {
+      "guided": "Show the right panel again.",
+      "standard": "Back to the three panels.",
+      "expert": "Nothing was recomputed.",
+      "author": "The layout is a view choice only."
+     },
+     "action": "showRight",
+     "expect": "rightShown"
+    }
+   ]
+  },
+  {
+   "id": "source",
+   "title": "Choose the recording and the span",
+   "about": "the simulated data, the folder, one recording, the kind of source, the preview span",
+   "minutes": 3,
+   "steps": [
+    {
+     "target": "bank",
+     "title": "The simulated data",
+     "text": {
+      "guided": "Start from the Synthetic tutorial data.",
+      "standard": "The Synthetic tutorial data are the synthetic project's simulated cultures: a simulator of 100 neurons draws their spikes from known parameters, so the true parameters are known. Its simulated bank records a bin width of 0.01 s, windows of W = 18000 bins and T_win = 180 s, and no number of electrodes.",
+      "expert": "An illustrative bank (labelled) records n_e = 9 and a 0.02 s bin.",
+      "author": "The bank sets the values the compliance is checked against."
+     },
+     "action": "startStandard",
+     "expect": "standardReady"
+    },
+    {
+     "target": "folder",
+     "title": "The recordings folder",
+     "text": {
+      "guided": "The tool lists the recordings it finds in the folder.",
+      "standard": "The recordings are not loaded: one is read when you open it.",
+      "expert": "The folder and its recordings are illustrative here.",
+      "author": "The path is the one the configuration will name."
+     }
+    },
+    {
+     "target": "recordings",
+     "title": "Pick a recording",
+     "text": {
+      "guided": "Choose the third recording.",
+      "standard": "Its views are computed again on its own signal.",
+      "expert": "Each recording has its own seed and length.",
+      "author": "The values stay one set for all recordings."
+     },
+     "action": "pickRec3",
+     "expect": "rec3"
+    },
+    {
+     "target": "kind",
+     "title": "Spike trains",
+     "text": {
+      "guided": "Choose spike trains as the source.",
+      "standard": "The raw view and the detection settings disappear.",
+      "expert": "A sorting is used as it is: no detection is applied.",
+      "author": "The configuration then writes detection: null."
+     },
+     "action": "kindTrains",
+     "expect": "kindTrains"
+    },
+    {
+     "target": "kind",
+     "title": "Back to raw",
+     "text": {
+      "guided": "Choose the raw recording again.",
+      "standard": "The raw voltage view returns on top.",
+      "expert": "Spikes are found in it with the detection settings.",
+      "author": "Today the code detects on the recording as given."
+     },
+     "action": "kindRaw",
+     "expect": "kindRaw"
+    },
+    {
+     "target": "fs",
+     "title": "The sampling rate",
+     "text": {
+      "guided": "The recording's own sampling rate.",
+      "standard": "It turns sample numbers into times.",
+      "expert": "It is read from the recording, not set here.",
+      "author": "A recording at another rate is refused by a model."
+     }
+    },
+    {
+     "target": "span",
+     "title": "A longer span",
+     "text": {
+      "guided": "Choose a span of 10 s.",
+      "standard": "All the views now show 10 s.",
+      "expert": "Longer spans take longer to compute.",
+      "author": "A few seconds to a minute."
+     },
+     "action": "span10",
+     "expect": "span10"
+    },
+    {
+     "target": "overview",
+     "title": "Move the span",
+     "text": {
+      "guided": "Click the strip, or move the span forward.",
+      "standard": "The shaded part is the span shown.",
+      "expert": "The strip is the whole recording, computed once and saved.",
+      "author": "It never changes the values."
+     },
+     "action": "spanLater",
+     "expect": "spanLater"
+    },
+    {
+     "target": "cache",
+     "title": "Where results are saved",
+     "text": {
+      "guided": "Results are saved in a folder beside the recordings.",
+      "standard": "One sub-folder per recording, each result with its manifest.",
+      "expert": "Proposed layout: read back only when the manifest matches.",
+      "author": "Nothing is saved by the code today."
+     }
+    }
+   ]
+  },
+  {
+   "id": "raw",
+   "title": "Raw recordings: filter and detect",
+   "about": "the raw voltage, the proposed filter and reference, the spike detection",
+   "minutes": 4,
+   "steps": [
+    {
+     "target": "view-raw",
+     "title": "Prepare a model",
+     "text": {
+      "guided": "The tour switches to the author layer, preparing a model.",
+      "standard": "Now the values can be set.",
+      "expert": "The synthetic data have no raw voltage, no spike detection, no electrodes and no regions: the recordings shown are illustrative, made in the page from a seed, and are cut with the synthetic bank's values.",
+      "author": "Edits are kept only while preparing."
+     },
+     "action": "startAuthor",
+     "expect": "authorReady"
+    },
+    {
+     "target": "view-raw",
+     "title": "The raw voltage",
+     "text": {
+      "guided": "Three electrodes of the region, with the threshold line and the detected peaks.",
+      "standard": "The dashed line is the threshold; the dots are spikes found.",
+      "expert": "The threshold is T times the noise level of each electrode.",
+      "author": "Detection runs on the span plus a margin."
+     }
+    },
+    {
+     "target": "electrodes",
+     "title": "Other electrodes",
+     "text": {
+      "guided": "Show the next electrodes of the region.",
+      "standard": "The raw view shows three at a time.",
+      "expert": "Every electrode of the region is detected.",
+      "author": "A view choice only."
+     },
+     "action": "page2",
+     "expect": "page2"
+    },
+    {
+     "target": "group-det",
+     "title": "The detection settings",
+     "text": {
+      "guided": "The detection: method, sign, threshold, isolation.",
+      "standard": "The method and the sign are fixed by the code.",
+      "expert": "SpikeInterface by_channel, negative peaks.",
+      "author": "They are the model's for every raw recording."
+     }
+    },
+    {
+     "target": "ctl-detect_threshold",
+     "title": "Lower the threshold",
+     "text": {
+      "guided": "Set the threshold to 4 times the noise.",
+      "standard": "More peaks are detected; watch the views update.",
+      "expert": "The spikes feed the raster, the counts and the trace.",
+      "author": "The configuration block changes too."
+     },
+     "action": "thr4",
+     "expect": "thr4"
+    },
+    {
+     "target": "group-raw",
+     "title": "Filter and reference: proposed",
+     "text": {
+      "guided": "These two settings are proposed: the code does not apply them yet.",
+      "standard": "They act before the detection.",
+      "expert": "Shown here so their effect can be judged.",
+      "author": "Written under the key proposed."
+     }
+    },
+    {
+     "target": "ctl-raw_bandpass_hz",
+     "title": "Turn the band-pass on",
+     "text": {
+      "guided": "Choose the 300 to 3000 Hz band.",
+      "standard": "The noise and the peaks change.",
+      "expert": "A Butterworth band-pass, order 2, forward and backward.",
+      "author": "Proposed: the simulated spikes have no counterpart."
+     },
+     "action": "bp3000",
+     "expect": "bp3000"
+    },
+    {
+     "target": "ctl-raw_reference",
+     "title": "A median reference",
+     "text": {
+      "guided": "Choose the median reference.",
+      "standard": "The common signal of the region is removed.",
+      "expert": "Each sample minus the median of the region's electrodes.",
+      "author": "Proposed, like the filter."
+     },
+     "action": "refMedian",
+     "expect": "refMedian"
+    }
+   ]
+  },
+  {
+   "id": "chain",
+   "title": "From spikes to the smoothed trace",
+   "about": "the raster, the counts, the smoothed trace and the windows, the regions",
+   "minutes": 4,
+   "steps": [
+    {
+     "target": "view-raster",
+     "title": "Prepare a model",
+     "text": {
+      "guided": "The tour starts in the author layer, preparing a model.",
+      "standard": "On the Synthetic tutorial data.",
+      "expert": "The synthetic data have no raw voltage, no spike detection, no electrodes and no regions: the recordings shown are illustrative, made in the page from a seed, and are cut with the synthetic bank's values.",
+      "author": "Edits are yours until you leave preparing."
+     },
+     "action": "startAuthor",
+     "expect": "authorReady"
+    },
+    {
+     "target": "view-raster",
+     "title": "The spikes",
+     "text": {
+      "guided": "The spikes of the region's electrodes in the span.",
+      "standard": "From the detection, or the spike trains as given.",
+      "expert": "The regions come from the whole recording's rates.",
+      "author": "One row per electrode."
+     }
+    },
+    {
+     "target": "group-reg",
+     "title": "The regions",
+     "text": {
+      "guided": "How many regions, and how many electrodes in each.",
+      "standard": "Each region pools its electrodes into one trace.",
+      "expert": "The most active free electrode and its nearest neighbours, greedily.",
+      "author": "The bank must have been made with the same number of electrodes."
+     }
+    },
+    {
+     "target": "region",
+     "title": "Another region",
+     "text": {
+      "guided": "Show the second region.",
+      "standard": "All the views follow.",
+      "expert": "Regions are ordered by their centre's rate.",
+      "author": "Each region gives its own trace."
+     },
+     "action": "region2",
+     "expect": "region2"
+    },
+    {
+     "target": "view-counts",
+     "title": "The counts per bin",
+     "text": {
+      "guided": "The spikes are counted in time bins.",
+      "standard": "One bar per bin.",
+      "expert": "The bins of the whole recording, edges k times the bin width.",
+      "author": "The bin width is the one the bank was made with."
+     }
+    },
+    {
+     "target": "ctl-gaussian_window_s",
+     "title": "A wider smoothing",
+     "text": {
+      "guided": "Set the smoothing to 0.1 s.",
+      "standard": "The trace becomes smoother.",
+      "expert": "sigma_b = sigma_sm / Delta t bins.",
+      "author": "The bank does not record the smoothing."
+     },
+     "action": "smooth100",
+     "expect": "smooth100"
+    },
+    {
+     "target": "view-ifr",
+     "title": "The trace and the windows",
+     "text": {
+      "guided": "The smoothed trace, with the boundaries of the windows.",
+      "standard": "A window is W bins; here 180 s.",
+      "expert": "Windows back to back from the start of the recording.",
+      "author": "Each window is one input of the model."
+     }
+    },
+    {
+     "target": "group-elec",
+     "title": "Electrodes kept",
+     "text": {
+      "guided": "Electrodes too quiet are left out.",
+      "standard": "An upper limit is proposed too.",
+      "expert": "MFR_e = N_e / T_rec on the whole recording.",
+      "author": "The upper threshold is proposed."
+     }
+    },
+    {
+     "target": "ctl-mfr_max_hz",
+     "title": "An upper threshold",
+     "text": {
+      "guided": "Set an upper threshold of 3 Hz.",
+      "standard": "The most active electrodes leave the regions.",
+      "expert": "They are excluded as the code excludes an electrode.",
+      "author": "Proposed: the simulated data would need the same rule."
+     },
+     "action": "max3",
+     "expect": "max3"
+    },
+    {
+     "target": "ctl-mfr_max_hz",
+     "title": "Turn it off",
+     "text": {
+      "guided": "Turn the upper threshold off.",
+      "standard": "The regions return.",
+      "expert": "Today's code has the lower threshold only.",
+      "author": "Written as null under proposed."
+     },
+     "action": "maxOff",
+     "expect": "maxOff"
+    }
+   ]
+  },
+  {
+   "id": "comply",
+   "title": "Compliance with the simulated data",
+   "about": "the checks the code makes, the checks proposed here, what cannot be compared",
+   "minutes": 3,
+   "steps": [
+    {
+     "target": "compliance",
+     "title": "Prepare a model",
+     "text": {
+      "guided": "The tour starts in the author layer, preparing a model.",
+      "standard": "The Synthetic tutorial data are the synthetic project's simulated cultures: a simulator of 100 neurons draws their spikes from known parameters, so the true parameters are known. Its simulated bank records a bin width of 0.01 s, windows of W = 18000 bins and T_win = 180 s, and no number of electrodes.",
+      "expert": "The checks read the bank's sidecar.",
+      "author": "A loaded model always complies with its own bank."
+     },
+     "action": "startAuthor",
+     "expect": "authorReady"
+    },
+    {
+     "target": "checks-code",
+     "title": "Checked by the code",
+     "text": {
+      "guided": "The code compares the bin width, and the electrodes per region when the bank records them.",
+      "standard": "The synthetic bank records no electrodes per region.",
+      "expert": "sbitool/export.py refuses a bin width that differs.",
+      "author": "The export would stop with the message shown."
+     }
+    },
+    {
+     "target": "ctl-w_size_s",
+     "title": "A different bin width",
+     "text": {
+      "guided": "Set the bin width to 0.02 s.",
+      "standard": "The status turns to a refusal.",
+      "expert": "Relative tolerance 1e-12.",
+      "author": "The networks were trained on 0.01 s bins."
+     },
+     "action": "bin20",
+     "expect": "refusedByCode"
+    },
+    {
+     "target": "ctl-w_size_s",
+     "title": "Back to the bank's",
+     "text": {
+      "guided": "Set the bin width back to 0.01 s.",
+      "standard": "The refusal goes away.",
+      "expert": "Equal to the sidecar's w_size.",
+      "author": "Fixed once the model exists."
+     },
+     "action": "bin10",
+     "expect": "complies"
+    },
+    {
+     "target": "checks-proposed",
+     "title": "Checked here, proposed",
+     "text": {
+      "guided": "The window length is compared here, though the code does not check it yet.",
+      "standard": "W in bins and the window's seconds.",
+      "expert": "W against the bank's W; W times the bin width against T_win.",
+      "author": "Proposed checks."
+     }
+    },
+    {
+     "target": "ctl-window_bins",
+     "title": "Another window length",
+     "text": {
+      "guided": "Set the window to 256 bins.",
+      "standard": "The proposed check fails; the code's does not.",
+      "expert": "256 bins is 2.56 s, not 180 s.",
+      "author": "The windows would not match the simulated ones."
+     },
+     "action": "w256",
+     "expect": "propFails"
+    },
+    {
+     "target": "ctl-window_bins",
+     "title": "The bank's window",
+     "text": {
+      "guided": "Set it back to 18000 bins.",
+      "standard": "Everything complies again.",
+      "expert": "18000 x 0.01 s = 180 s.",
+      "author": "Equal to the bank's W."
+     },
+     "action": "w18000",
+     "expect": "w18000"
+    },
+    {
+     "target": "checks-none",
+     "title": "Not comparable",
+     "text": {
+      "guided": "The smoothing cannot be compared.",
+      "standard": "The bank does not record it.",
+      "expert": "No sidecar holds the smoothing width.",
+      "author": "It rests on the author's declaration."
+     }
+    }
+   ]
+  },
+  {
+   "id": "saved",
+   "title": "Waiting, saving and applying",
+   "about": "the waiting mark, where each view comes from, Recompute, the configuration, Apply",
+   "minutes": 3,
+   "steps": [
+    {
+     "target": "view-status",
+     "title": "Start",
+     "text": {
+      "guided": "The tour starts on the Synthetic tutorial data with a loaded model.",
+      "standard": "Each view says where its data came from.",
+      "expert": "Computed now, or read from the saved results.",
+      "author": "Waits are simulated in this page."
+     },
+     "action": "startStandard",
+     "expect": "standardReady"
+    },
+    {
+     "target": "recompute",
+     "title": "Recompute",
+     "text": {
+      "guided": "Press Recompute on a view.",
+      "standard": "The waiting mark turns while it computes.",
+      "expert": "A newer request replaces an older one.",
+      "author": "The controls stay usable."
+     },
+     "action": "recompute",
+     "expect": "recomputed"
+    },
+    {
+     "target": "recordings",
+     "title": "A recording processed before",
+     "text": {
+      "guided": "Choose the second recording: it was processed before.",
+      "standard": "Its views are read back without a wait.",
+      "expert": "The saved results match the values.",
+      "author": "Its manifest names the values that made it."
+     },
+     "action": "pickRec2",
+     "expect": "readBack"
+    },
+    {
+     "target": "config",
+     "title": "The configuration",
+     "text": {
+      "guided": "Show the configuration.",
+      "standard": "The block a model is written with.",
+      "expert": "The extraction, W, and the proposed settings apart.",
+      "author": "Copy it into the configuration file."
+     },
+     "action": "cfgOpen",
+     "expect": "cfgOpen"
+    },
+    {
+     "target": "config-block",
+     "title": "Its content",
+     "text": {
+      "guided": "The keys are the code's.",
+      "standard": "Proposed settings sit under their own key.",
+      "expert": "detection is null for spike trains.",
+      "author": "W is the bundle's."
+     }
+    },
+    {
+     "target": "apply",
+     "title": "Apply to the whole recording",
+     "text": {
+      "guided": "Press Apply.",
+      "standard": "It reads the saved result or computes it.",
+      "expert": "Every region, the whole recording.",
+      "author": "The result is saved with its manifest."
+     },
+     "action": "apply",
+     "expect": "applied"
+    },
+    {
+     "target": "saved",
+     "title": "The saved result",
+     "text": {
+      "guided": "The whole recording's result and where it is.",
+      "standard": "Regions times windows: the model's input.",
+      "expert": "Recompute ignores what was saved.",
+      "author": "Proposed layout under sbitool_cache."
+     }
+    }
+   ]
+  },
+  {
+   "id": "layers",
+   "title": "Layers, modes and explanations",
+   "about": "the four layers, the two modes, the Explanations switch",
+   "minutes": 3,
+   "steps": [
+    {
+     "target": "layers",
+     "title": "Start",
+     "text": {
+      "guided": "The tour starts in the guided layer.",
+      "standard": "Four layers: guided, standard, expert, author.",
+      "expert": "The layer sets the detail.",
+      "author": "Only the author layer edits."
+     },
+     "action": "startGuided",
+     "expect": "guidedReady"
+    },
+    {
+     "target": "layers",
+     "title": "The standard layer",
+     "text": {
+      "guided": "Choose Standard.",
+      "standard": "The detection method and sign appear.",
+      "expert": "Values read-only.",
+      "author": "Same values as guided."
+     },
+     "action": "layerStandard",
+     "expect": "isStandard"
+    },
+    {
+     "target": "explain-switch",
+     "title": "Explanations on",
+     "text": {
+      "guided": "Turn the explanations on.",
+      "standard": "An i appears beside each value.",
+      "expert": "Off by default: only labels, values and units.",
+      "author": "Notes appear too."
+     },
+     "action": "explainOn",
+     "expect": "explainOn"
+    },
+    {
+     "target": "ctl-w_size_s",
+     "title": "Explain the bin width",
+     "text": {
+      "guided": "Open the explanation of the bin width.",
+      "standard": "It opens at the top of the right panel.",
+      "expert": "At the layer's level of detail.",
+      "author": "Including what must match."
+     },
+     "action": "selBin",
+     "expect": "selBin"
+    },
+    {
+     "target": "explain-card",
+     "title": "The explanation",
+     "text": {
+      "guided": "The text of the selected setting.",
+      "standard": "More in higher layers.",
+      "expert": "Formulas in the expert layer.",
+      "author": "The bundle and its rules in the author layer."
+     }
+    },
+    {
+     "target": "layers",
+     "title": "The expert layer",
+     "text": {
+      "guided": "Choose Expert.",
+      "standard": "Formulas appear under the views.",
+      "expert": "With the code's file and function.",
+      "author": "Read-only."
+     },
+     "action": "layerExpert",
+     "expect": "isExpert"
+    },
+    {
+     "target": "modes",
+     "title": "Preparing a model",
+     "text": {
+      "guided": "Choose Preparing a model.",
+      "standard": "Still read-only below the author layer.",
+      "expert": "Preparing writes a new configuration.",
+      "author": "Edits are kept while preparing."
+     },
+     "action": "modePreparing",
+     "expect": "isPreparing"
+    },
+    {
+     "target": "layers",
+     "title": "The author layer",
+     "text": {
+      "guided": "Choose Author.",
+      "standard": "Now the settings have controls.",
+      "expert": "Every value is yours to set.",
+      "author": "The configuration follows."
+     },
+     "action": "layerAuthor",
+     "expect": "isAuthor"
+    },
+    {
+     "target": "modes",
+     "title": "A loaded model",
+     "text": {
+      "guided": "Choose A loaded model.",
+      "standard": "Everything is read-only again.",
+      "expert": "The values are the model's.",
+      "author": "Your edits are set aside."
+     },
+     "action": "modeLoaded",
+     "expect": "isLoaded"
+    },
+    {
+     "target": "explain-switch",
+     "title": "Explanations off",
+     "text": {
+      "guided": "Turn the explanations off.",
+      "standard": "Back to labels and values.",
+      "expert": "The explanation closes.",
+      "author": "The switch is per page."
+     },
+     "action": "explainOff",
+     "expect": "explainOff"
+    }
+   ]
+  },
+  {
+   "id": "look",
+   "title": "Motion, palettes and the way on",
+   "about": "pausing motion, the palettes, the tutorials and the links",
+   "minutes": 2,
+   "steps": [
+    {
+     "target": "pause",
+     "title": "Pause motion",
+     "text": {
+      "guided": "Press Pause motion: nothing moves.",
+      "standard": "The waiting mark stands still.",
+      "expert": "The loop stops; views are redrawn only when data change.",
+      "author": "Useful when presenting."
+     },
+     "action": "pauseOn",
+     "expect": "isPaused"
+    },
+    {
+     "target": "pause",
+     "title": "Resume motion",
+     "text": {
+      "guided": "Press Resume motion.",
+      "standard": "The waiting mark turns again.",
+      "expert": "The loop runs only while something computes.",
+      "author": "Kept while you stay."
+     },
+     "action": "pauseOff",
+     "expect": "notPaused"
+    },
+    {
+     "target": "palettes",
+     "title": "Another palette",
+     "text": {
+      "guided": "Choose the olive palette.",
+      "standard": "The page and the views change colour.",
+      "expert": "Four palettes, two light, two dark.",
+      "author": "Nothing else changes."
+     },
+     "action": "palOlive",
+     "expect": "palOlive"
+    },
+    {
+     "target": "palettes",
+     "title": "Back to rose",
+     "text": {
+      "guided": "Choose rose again.",
+      "standard": "The default palette.",
+      "expert": "The views follow.",
+      "author": "For this page only."
+     },
+     "action": "palRose",
+     "expect": "palRose"
+    },
+    {
+     "target": "tutorials",
+     "title": "The tutorials",
+     "text": {
+      "guided": "This button lists the tutorials.",
+      "standard": "Each says what it covers.",
+      "expert": "A tour waits for you at each step.",
+      "author": "Do it for me performs a step."
+     }
+    },
+    {
+     "target": "link-explainer",
+     "title": "How this works",
+     "text": {
+      "guided": "This link opens the explainer of the preprocessing.",
+      "standard": "The same rules, animated, step by step.",
+      "expert": "Each stage with its formula.",
+      "author": "The tour stays here."
+     }
+    },
+    {
+     "target": "link-inspect",
+     "title": "The data inspector",
+     "text": {
+      "guided": "This link opens the data inspector.",
+      "standard": "Statistics of the recordings.",
+      "expert": "The same saved results.",
+      "author": "The tour stays here."
+     }
+    },
+    {
+     "target": "link-main",
+     "title": "The main view",
+     "text": {
+      "guided": "This link opens the main view.",
+      "standard": "Where a model is applied.",
+      "expert": "It reads the windows made here.",
+      "author": "The tour stays here."
+     }
+    }
+   ]
+  }
+ ]
+}
