@@ -35,7 +35,7 @@ SYN_S = ('"%s" simulates its windows directly, so their true parameters are know
          'detection. The analysis therefore runs on culture_01, a recording made from a fixed seed.' % SYN)
 SYN_E = ('"%s" is the bench generator: 100 simulated neurons, 100 Hz, windows of 180 s, each the pooled smoothed count divided by 100. '
          'Nothing of it maps onto electrodes. culture_01 is a seeded signal written to a file, read with SpikeInterface, band-passed and '
-         're-referenced, its spikes detected by the package.' % SYN)
+         're-referenced (300-3000 Hz, order 2; the median of each probe row), its spikes detected by the package.' % SYN)
 SYN_A = SYN_E + ' The analysis does not depend on the simulated data: there is no compliance page here.'
 
 T = []
@@ -267,6 +267,9 @@ T.append({'id': 'screen', 'title': 'Working with the screen', 'about': 'Layers, 
       'An explanation is shown at the current layer\'s level of detail.', 'The texts are shared by every frame.'),
     S('rail-settings', 'Open Settings', 'pageSettings', 'pageSettings', *same('Open Settings.')),
     S('set-bursts', 'Read one explanation', 'explPick', 'explPicked', *same('Press an "i": the explanation appears at the foot of the page.')),
+    S('explain-card', 'An explanation outside a page', 'explBar', 'explBar',
+      'The "i" beside the four analyses shows its explanation in a card above the status bar.', 'An "i" outside an open page or popover shows its text in the card above the status bar; its Close button or Escape closes it.',
+      'Every "i" shows its explanation somewhere on the screen: the sheet\'s foot, the popover\'s foot, or this card.', 'The card holds one explanation at a time.'),
     S('explain-switch', 'Explanations off', 'explOff', 'explOff', *same('Turn Explanations off again.')),
     S('pause', 'Pause motion', 'pauseOn', 'paused', *same('Press Pause motion: the waiting mark stands still.')),
     S('pause', 'Resume', 'pauseOff', 'notPaused', *same('Press Resume motion.')),
@@ -288,7 +291,9 @@ T.append({'id': 'screen', 'title': 'Working with the screen', 'about': 'Layers, 
     S('pop-map', 'Recompute it', 'recompute', 'recomputed',
       'Press Recompute: the statistics are computed again.', 'Each view says where its numbers come from: computed now, or read from the saved results.',
       'Saved results are proposed: a folder beside the recordings, one manifest per result.', 'A result is read back only when its manifest matches.'),
-    S('tutorials', 'The tutorials', 'moreClose', 'moreClosed', *same('The last button of the rail, at its foot, opens the list of every tour of this screen.')),
+    S('tutorials', 'The tutorials', 'pageTours', 'pageTours', *same('The last button of the rail, at its foot, opens the list of every tour of this screen.')),
+    S('tours-links', 'Other screens', None, None, *same('Under the list: the explainer of preprocessing and the main view.')),
+    S('rail', 'Close the list', 'pageClose', 'pageClosed', *same('Close the page.')),
     S('layers', 'Author', 'layerAuthor', 'isAuthor', *same('Choose Author.')),
     S('layers', 'Guided again', 'layerGuided', 'isGuided', *same('Choose Guided.')),
 ]})
@@ -304,14 +309,15 @@ def asc(t):
 
 md = io.StringIO()
 md.write('# The data-analysis layout: a tutorial\n\n')
+md.write('The tutorials open from the last button of the rail, at its foot: it lists the tours of this screen, and a running tour shows each step in a card beside its target.\n\n')
 md.write('The data-analysis layout analyses one preprocessed recording: the spike trains after detection and exclusion. '
          'Four analyses sit beside the layout\'s name: Electrode (one electrode), Culture (the whole well), Spikes (counts, rates, intervals) '
          'and Bursts. Each is an arrangement of the same panels: the probe, the map, the whole well, the spike train, the raster, the pooled '
          'trace, the ISI distribution, the bursts and the summary. Every option lives in a page of the rail (Metadata, State, Settings, '
-         'Arrangement) or in a panel\'s own options. The tutorials are the last button of the rail, at its foot: it opens the list of tours, '
-         'and a running tour shows each step in a card beside its target.\n\n')
+         'Arrangement) or in a panel\'s own options.\n\n')
 md.write('## The data\n\n' + asc(DATA) + ' The recording, culture_01, is 30 s of a seeded signal on a 12 x 12 patch of electrodes at a 60 um pitch, '
-         'written to a file, read with SpikeInterface, band-passed and re-referenced, with its spikes detected by the package.\n\n')
+         'written to a file, read with SpikeInterface, band-passed (300 to 3000 Hz, a Butterworth of order 2 applied forward and backward) and '
+         're-referenced (the median of each probe row), with its spikes detected by the package.\n\n')
 for k, t in enumerate(T):
     md.write('## Tour %d: %s\n\n%s (%d minutes).\n\n' % (k + 1, t['title'], asc(t['about']), t['minutes']))
     for i, s in enumerate(t['steps']):

@@ -399,3 +399,33 @@ C10. **Tutorials live on the rail in a working layout.** The top bar of a workin
     the Tutorials chip in the top bar.
 C11. **Links to other screens.** The top bar links only to the connected layout. Links to the explainer and to
     the main view sit in the rail's `tours` page, under the list of tours.
+
+### After the independent check of the D-218 frames (the orchestrator, 2026-11-29) -- binding
+C12. **What the configuration block is, truthfully (this corrects C3's last clause, which was wrong).** The
+    workbench's block is `{"extraction": {...}, "W": ..., "_proposed": {...}}`. Its `extraction` object is
+    exactly the bundle's extraction block (`sbitool.schema.EXTRACTION_KEYS`; `validate_extraction` accepts it).
+    NO code reads the block as a whole today: the pipeline's project file has no key for the extraction of
+    recordings (`hpc/pipeline/config.py` knows neither `extraction` nor `W`), and the one call that would take
+    it (`python -m sbitool run`) is proposed, not built. `_proposed` follows the project file's convention for
+    notes -- `load_config` drops a key that starts with `_` and refuses an unknown key such as `proposed` -- so
+    that the block can be merged into a configuration later without being refused. Frames and texts say exactly
+    this; none says that today's package reads the block, or that its keys are the pipeline schema's.
+C13. **What may be read with Explanations off.** No running text, except: a state the user must not miss (the
+    compliance page's "No simulated data given: nothing is checked", "not part of this workflow", "No
+    SpikeInterface object exists for a recording that arrives as spike trains"), the configuration's one line
+    saying where the block goes, and the list of tours with their one-line descriptions.
+C14. **An "i" always shows its explanation.** With Explanations on, pressing an "i" shows that explanation
+    wherever the "i" is: in the open sheet's foot when a sheet is open, in the open popover's foot when the
+    "i" is in a popover, and otherwise (the top bar, a panel's body, a setting whose home is a closed
+    popover) in one explanation card above the status bar, closed by its own button or by Escape. No "i"
+    may select an explanation that is rendered nowhere; the checks press every "i" in every state and assert
+    the text is on the screen.
+C15. **One preprocessing chain in both layouts.** The prototype's band-pass is a Butterworth of order 2 applied
+    forward and backward (`bandpass_filter(..., filter_order=2)`; the library's default order is 5), 300 to 3000
+    Hz, and the reference is the one the workbench shows; the analysis layout analyses recordings preprocessed
+    by exactly that chain, and both State pages show the same list. The order is shown where the band is.
+C16. **Small rules.** While a panel computes, it shows the waiting mark and no number of the previous request.
+    Every zone button has an accessible name ("Zone 3, empty" / "Zone 3, Raster"). Metadata and State values
+    are printed as Python prints them (the library's own representation: `(30.0, 55.0)`, `None`, `True`), in
+    both layouts. Each written tutorial page says, in its first lines, that the tutorials open from the last
+    button of the rail.

@@ -1,6 +1,6 @@
 # The preprocessing workbench
 
-A tutorial for the workbench page. It follows the page's tours step by step; you can follow it without them.
+A tutorial for the workbench page. The tutorials open from the last button of the rail, at its foot (the question mark below the pages). This page follows the tours step by step; you can follow it without them.
 
 ## Purpose
 
@@ -92,7 +92,7 @@ The proposed filter and reference, the detection threshold, what the panel shows
 
 1. **Start.** The Synthetic tutorial data are the synthetic project's simulated cultures: a simulator of 100 neurons draws their spikes from known parameters, so the true parameters are known. Its simulated bank records a bin width of 0.01 s, windows of W = 18000 bins and T_win = 180 s, and no number of electrodes.
 2. **Open Settings.** The settings are editable now.
-3. **A band-pass.** The raw voltage is redrawn, filtered.
+3. **A band-pass.** The raw voltage is redrawn, filtered: a Butterworth of order 2, forward and backward (the library's default order is 5).
 4. **A reference.** Each sample minus the median of the electrodes of its probe row.
 5. **The threshold.** More peaks are detected.
 6. **An upper rate.** They are ruled out of the regions.
@@ -258,7 +258,7 @@ The stack of every electrode, choosing some on the probe, the time window, the o
 
 ## Tour 12: Layers, the model and explanations
 
-The four layers, a loaded or prepared model, the Explanations switch. About 3 min, 12 steps.
+The four layers, a loaded or prepared model, the Explanations switch. About 3 min, 16 steps.
 
 1. **Start.** The Synthetic tutorial data are the synthetic project's simulated cultures: a simulator of 100 neurons draws their spikes from known parameters, so the true parameters are known. Its simulated bank records a bin width of 0.01 s, windows of W = 18000 bins and T_win = 180 s, and no number of electrodes.
 2. **Standard.** More settings and statistics are listed.
@@ -266,12 +266,16 @@ The four layers, a loaded or prepared model, the Explanations switch. About 3 mi
 4. **Author.** For someone preparing a model.
 5. **Explanations on.** An "i" appears beside each setting.
 6. **Open Settings.** Each setting with its i.
-7. **Explain a setting.** It appears at the top of the page.
+7. **Explain a setting.** It appears at the foot of the page.
 8. **The explanation.** What it does, what it changes, its typical values.
-9. **Preparing a model.** The settings become editable here.
-10. **A loaded model.** Its values come back.
-11. **Explanations off.** Labels, values and units only.
-12. **Back to guided.** The fewest settings.
+9. **At the foot of the page.** The page scrolls above it.
+10. **An i outside a page.** Its explanation opens in a card above the status bar.
+11. **The card above the status bar.** Closed by its button or Escape.
+12. **Back to Settings.** The model's mode is in its Source group.
+13. **Preparing a model.** The settings become editable here.
+14. **A loaded model.** Its values come back.
+15. **Explanations off.** Labels, values and units only.
+16. **Back to guided.** The fewest settings.
 
 **In more detail.** The layer decides which settings, statistics and pages' items are listed and how much an explanation says. With the explanations off, the layout has no running text.
 

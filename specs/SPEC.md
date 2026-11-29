@@ -1809,15 +1809,30 @@ rate view).
 (g) Palettes: each of the four gains two quiet secondary hues, a reserved "in order" colour and three sequential
 ramps of seven steps (`palettes.json`, computed in OKLCH and checked for monotone lightness and contrast by
 `make_palettes.py`).
-Checks, re-run by the orchestrator on the final sources: the workbench 350,334 of 350,334 (statistics against
+Checks, re-run by the orchestrator on the final sources: the workbench 376,815 of 376,815 (statistics against
 `Session.statistics` to 2.2e-15; bursts against the reference, no mismatch; 120 maps against SciPy, interpolation
 exact, smoothing to 1.5e-15; the Metadata and State pages equal to the library's dump item for item; 420 zone
-layouts); the analysis 5,215 of 5,215 (4,542 bursts equal to the reference; ISI histograms equal to NumPy and to
-the library's own bars; the pooled trace equal to `windows.traces` bit for bit; maps to 1e-9); the texts 5,384 of
-5,384 (138 ids, four levels); the viewer 180,653 of 180,653 with its link retargeted. Nothing has been seen
+layouts; every "i" pressed, 8,052 presses, each with its text on the screen); the analysis 15,305 of 15,305
+(4,976 bursts equal to the reference; ISI histograms equal to NumPy and to the library's own bars; the pooled
+trace equal to `windows.traces` bit for bit; maps to 1e-9; 6,006 presses of an "i"); the texts 5,384 of 5,384
+(138 ids, four levels); the viewer 180,653 of 180,653 with its link retargeted.
+The independent check (an agent on Opus that wrote none of it; its own stand-in for the canvas runtime and its own
+tests, in `docs/tool/prototype/final_check_d218/`): PASS WITH ISSUES. Recomputed by it and confirmed: the
+statistics on 144 electrodes and 5 spans, both burst detectors on the frames' trains and on 162 constructed
+ones, 24 ISI histograms, the bilinear and the smoothed maps, the colour rule on 276 cases, the quartiles, the
+zones on 600 random arrangements, the three compliance states over 4 layers x 4 workflows; 50 statements about
+the code and the libraries sampled, 46 confirmed, 2 wrong, 1 incomplete, 1 not checkable. Its findings, settled
+the same day (D-220; the contract's C12 to C16): in the analysis some "i" buttons selected an explanation shown
+nowhere (an "i" now always shows its text: in the sheet's foot, the popover's foot, or a card above the status
+bar); the analysis's tutorials page lacked the links to the explainer and the main view; the texts said that
+today's package reads the configuration block -- it does not: the block is `{"extraction", "W", "_proposed"}`,
+its `extraction` object is the bundle's extraction block, and no code reads the block as a whole until block 55;
+the two layouts showed different band-pass orders (now one chain: order 2, forward and backward, 300 to 3000 Hz,
+a median reference per probe row; the library's default order is 5 and the screens say so); numbers of a
+previous request stayed under a waiting mark; zone buttons had no accessible name. Nothing has been seen
 rendering in a browser. Not built in the prototype: dragging a panel onto a zone (assignment is by choosing the
 zone, then the panel); carrying the selection from one layout to the other; keeping the user's arrangement
-beyond the session.
+beyond the session; submenus for the viewer's other layouts.
 Read in the library on the way (SpikeInterface 0.106.0): the example of `apply_preprocessing_pipeline`'s
 docstring, steps written as `{name, kwargs}`, does not do what it says -- the arguments are dropped and the
 defaults used (block 59's note); `detect_peaks` leaves `noise_level_mad_raw` on the recording (block 60's note).

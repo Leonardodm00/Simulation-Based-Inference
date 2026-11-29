@@ -132,6 +132,7 @@ pre.js{font-family:@MONO@;font-size:11px;white-space:pre-wrap;word-break:break-a
 .zg{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;margin:4px 0}
 .zc{position:relative;min-height:52px;border:1px solid var(--line);border-radius:8px;background:transparent;color:var(--ink);font:inherit;font-size:11px;cursor:pointer;padding:4px}
 .zx{position:absolute;top:0;right:0;width:24px;height:24px;border:0;background:transparent;color:var(--muted);cursor:pointer;padding:0}
+.barx{flex:none;max-height:34vh;overflow-y:auto;padding:0 16px 8px;border-top:1px solid var(--line);background:var(--surface)}
 .xcard{margin-top:12px;border-top:1px solid var(--hair2);padding-top:6px}
 .xl{margin:8px 0 2px;font-size:11px;font-weight:600;color:var(--muted)}
 .xp{margin:0;font-size:12.5px;line-height:1.5}
@@ -218,7 +219,7 @@ META = ('<div data-tour="page-meta"><input class="txt" type="search" data-tour="
               '<tbody><sc-for list="{{ g.table.rows }}" as="t" hint-placeholder-count="4"><tr><sc-for list="{{ t.cells }}" as="c" hint-placeholder-count="4"><td>{{ c.v }}</td></sc-for></tr></sc-for></tbody></table></div>')
         + '</sc-for></div>')
 STATE = ('<div data-tour="page-state"><div class="gh"><span>In the recording object</span>' + ib('chainInfo') + ib('filtInfo') + '</div>'
-         '<p class="m">input: {{ chainInput }}</p>'
+         '<p class="m">input: {{ chainInput }}</p><p class="m">band-pass {{ bandText }}</p>'
          '<sc-for list="{{ chain }}" as="c" hint-placeholder-count="2"><div class="row"><span class="lab"><span class="v">{{ c.n }}. {{ c.cls }}</span></span>'
          + iff('c.hasTag', '<span class="tag">{{ c.tag }}</span>') + '<span class="m">{{ c.filt }}</span>' + ib('c.info') + '</div>'
          '<dl class="kv"><sc-for list="{{ c.kw }}" as="r" hint-placeholder-count="4"><dt>{{ r.k }}</dt><dd>{{ r.v }}</dd></sc-for></dl></sc-for>'
@@ -245,22 +246,23 @@ SETTINGS = ('<div data-tour="page-settings"><div data-tour="set-data"><div class
                   '<div class="row"><span class="lab">Window' + iff('isExpert', ' <span class="m">{{ libW }}</span>') + '</span><input class="num" type="number" min="1" step="10" value="{{ isiW }}" onChange="{{ setIsiW }}" aria-label="ISI window, ms"><span class="m">ms</span>' + ib('isiWSInfo') + '</div>'
                   '<div class="row"><span class="lab">Bin' + iff('isExpert', ' <span class="m">{{ libB }}</span>') + '</span><input class="num" type="number" min="0.1" step="0.5" value="{{ isiB }}" onChange="{{ setIsiB }}" aria-label="ISI bin, ms"><span class="m">ms</span>' + ib('isiBSInfo') + '</div></div>'
                   '<div data-tour="set-raster"><div class="gh"><span>Raster</span></div>'
-                  '<div class="row"><span class="lab">Order' + iff('isExpert', ' <span class="m">{{ libOrder }}</span>') + '</span>' + ib('orderInfo') + '</div>' + chips('orderChips', aria='Raster order')
+                  '<div class="row"><span class="lab">Order' + iff('isExpert', ' <span class="m">{{ libOrder }}</span>') + '</span>' + ib('orderInfoS') + '</div>' + chips('orderChips', aria='Raster order')
                   + iff('isExpert', '<p class="m">library: y alone · row, column: the tool’s</p><p class="m">{{ orderSame }}</p>')
-                  + '<div class="row"><span class="lab">Electrodes' + iff('isExpert', ' <span class="m">{{ libSel }}</span>') + '</span>' + ib('rselInfo') + '</div>' + chips('rselChips', aria='Raster electrodes')
+                  + '<div class="row"><span class="lab">Electrodes' + iff('isExpert', ' <span class="m">{{ libSel }}</span>') + '</span>' + ib('rselInfoS') + '</div>' + chips('rselChips', aria='Raster electrodes')
                   + iff('isExpert', '<p class="m">{{ libRange }}: axis limits only</p>') + '</div>')
             + iff('isExpert', '<div data-tour="set-thresholds"><div class="gh"><span>Thresholds</span><span class="tag">{{ workbenchThr }}</span></div>'
-                  + row('Lower', '{{ thetaText }}', 'thetaInfo') + row('Upper', '{{ maxText }}', 'maxInfo', '<span class="tag">proposed</span>') + '</div>')
+                  + row('Lower', '{{ thetaText }}', 'thetaInfoS') + row('Upper', '{{ maxText }}', 'maxInfoS', '<span class="tag">proposed</span>') + '</div>')
             + '</div>')
 ARRANGE = ('<div data-tour="page-arrange"><div class="gh"><span>Zones</span><span class="tag">{{ keptTag }}</span>' + ib('arrInfo') + '</div><p class="m">{{ azoneText }}</p>'
-           '<div class="zg" data-tour="zones"><sc-for list="{{ zoneCells }}" as="z" hint-placeholder-count="8"><div style="position: relative"><button type="button" class="zc" aria-pressed="{{ z.on }}" onClick="{{ z.pick }}" style="background: {{ z.bg }}; width: 100%">{{ z.label }}</button>'
+           '<div class="zg" data-tour="zones"><sc-for list="{{ zoneCells }}" as="z" hint-placeholder-count="8"><div style="position: relative"><button type="button" class="zc" aria-label="{{ z.name }}" aria-pressed="{{ z.on }}" onClick="{{ z.pick }}" style="background: {{ z.bg }}; width: 100%">{{ z.label }}</button>'
            + iff('z.has', '<button type="button" class="zx" aria-label="{{ z.aria }}" onClick="{{ z.clear }}">×</button>') + '</div></sc-for></div>'
            '<div class="gh"><span>Panels</span></div><div data-tour="panel-list">' + chips('panelList', aria='Panels') + '</div>'
            '<div class="gh"><span>Presets</span>' + ib('presetInfo') + '</div><div data-tour="presets">' + chips('presetChips', aria='Presets')
            + '<button type="button" class="ch" onClick="{{ resetArr }}">Reset</button></div>'
            + iff('isExpert', '<div data-tour="arrange-json"><div class="gh"><span>As saved</span></div><pre class="js">{{ arrJson }}</pre></div>') + '</div>')
 TOURSP = ('<div data-tour="page-tours"><p class="note">' + seg('tourDataS') + '</p>'
-          '<sc-for list="{{ tourItems }}" as="t" hint-placeholder-count="6"><button type="button" class="titem" onClick="{{ t.start }}"><span class="v">{{ t.minutes }}</span><span class="rn">{{ t.title }}</span><span></span><span class="rm">{{ t.about }} · {{ t.steps }}</span></button></sc-for></div>')
+          '<sc-for list="{{ tourItems }}" as="t" hint-placeholder-count="6"><button type="button" class="titem" onClick="{{ t.start }}"><span class="v">{{ t.minutes }}</span><span class="rn">{{ t.title }}</span><span></span><span class="rm">{{ t.about }} · {{ t.steps }}</span></button></sc-for>'
+          '<div class="gh" data-tour="tours-links"><span>Other screens</span></div><div class="grp"><a class="ch" href="Preprocess.dc.html">How preprocessing works</a><a class="ch" href="Main.dc.html">Viewer</a></div></div>')
 SHEET = iff('sheetOn', '<aside class="sheet" data-tour="sheet" aria-label="{{ pageTitle }}"><div class="sh-t"><strong style="flex: 1">{{ pageTitle }}</strong>'
             '<button type="button" class="hb" data-tour="sheet-close" aria-label="Close the page" onClick="{{ closePage }}">×</button></div><div class="sh-b">'
             + iff('isMeta', META) + iff('isState', STATE) + iff('isSettings', SETTINGS) + iff('isArrange', ARRANGE) + iff('isTours', TOURSP)
@@ -328,7 +330,7 @@ P_ISI = P_ISI.replace('aria-label="{{ timeAria }}"', 'aria-label="The ISI distri
 P_BURSTS = panel('bursts', ('<p class="m" data-tour="bursts-count">{{ burstCount }}' + iff('isExpert', ' · <span>{{ notInPackage }}</span>') + '</p>'
     + iff('isList', '<table class="tbl" data-tour="bursts-list"><thead><tr><th>Electrode</th><th>Start, s</th><th>Duration, s' + ib('durInfo') + '</th><th>Spikes' + ib('sizeInfo') + '</th></tr></thead><tbody>'
           '<sc-for list="{{ burstRows }}" as="b" hint-placeholder-count="4"><tr onClick="{{ b.go }}" style="cursor: pointer"><td>{{ b.e }}</td><td>{{ b.start }}</td><td>{{ b.dur }}</td><td>{{ b.size }}</td></tr></sc-for></tbody></table>'
-          + iff('burstMore', '<p class="m">{{ burstMoreText }}</p>') + iff('burstNone', '<p class="m">no burst</p>'), 'true')
+          + iff('burstMore', '<p class="m">{{ burstMoreText }}</p>') + iff('burstNone', '<p class="m">no burst</p>') + iff('burstWait', '<p class="m">computing</p>'), 'true')
     + iff('isPerEl', '<table class="tbl" data-tour="bursts-per"><thead><tr><th>Electrode</th><th>Count' + ib('bcInfo') + '</th><th>Per min' + ib('brInfo') + '</th><th>Share' + ib('bsInfo') + '</th></tr></thead><tbody>'
           '<sc-for list="{{ perEl }}" as="b" hint-placeholder-count="4"><tr><td>{{ b.e }}</td><td>{{ b.count }}</td><td>{{ b.rate }}</td><td>{{ b.share }}</td></tr></sc-for></tbody></table>')),
     ('<div class="gh"><span>Show</span></div>' + chips('bViewChips', aria='Bursts view')), scroll=True)
@@ -349,8 +351,9 @@ OVER = ('<sc-if value="{{ ringOn }}" hint-placeholder-val="{{ false }}"><div cla
         '<sc-if value="{{ tCanBack }}" hint-placeholder-val="{{ false }}"><button type="button" class="ch" onClick="{{ tBack }}">Back</button></sc-if><sc-if value="{{ tCanNext }}" hint-placeholder-val="{{ true }}"><button type="button" class="ch" onClick="{{ tNext }}">Next</button></sc-if>'
         '<sc-if value="{{ tCanFinish }}" hint-placeholder-val="{{ false }}"><button type="button" class="ch" onClick="{{ tEnd }}">Finish</button></sc-if><button type="button" class="ch" onClick="{{ tEnd }}">End</button></div></div></sc-if>')
 
+BARX = iff('hasBarX', '<div class="barx" data-tour="explain-card" role="region" aria-label="Explanation">' + xcard('barX') + '</div>')
 MARKUP = ('<div class="an pal-{{ pal }}" ref="{{ setRoot }}">' + TOP + WFMENU + '<div class="body" style="grid-template-columns: {{ bodyCols }}">'
-          + RAIL + SHEET + CENTRE + '</div>' + STATUS + OVER + '</div>')
+          + RAIL + SHEET + CENTRE + '</div>' + BARX + STATUS + OVER + '</div>')
 assert '@' not in MARKUP, [l for l in MARKUP.split('>') if '@' in l][:3]
 
 PROPS = {"palette": {"editor": "enum", "options": ["rose", "olive", "forest", "teal"], "default": "rose"},

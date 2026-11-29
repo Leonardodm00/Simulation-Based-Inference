@@ -50,9 +50,9 @@ function isAttr(at) { const before = markup.slice(Math.max(0, at - 300), at), lt
 function attrNameAt(at) { const before = markup.slice(Math.max(0, at - 400), at), lt = before.lastIndexOf('<'), gt = before.lastIndexOf('>'); if (lt <= gt) return null; const m = /([\w-]+)="[^"]*$/.exec(before.slice(lt)); return m ? m[1] : null; }
 TOK.forEach(t => { if (t.hole) { t.attr = isAttr(t.at); t.attrName = attrNameAt(t.at); } });
 const ariaBad = new Set(); let ariaSeen = 0;
-let lastRendered = new Set(), lastTexts = [];
+let lastRendered = new Set(), lastTexts = [], renderedInfos = [];
 function resolveAll(vals, tag) {
-  const unresolved = new Set(), notList = new Set(), rendered = new Set(), texts = [];
+  const unresolved = new Set(), notList = new Set(), rendered = new Set(), texts = []; renderedInfos = [];
   function look(path, sc) { const parts = path.split('.'); if (parts[0] === 'true') return true; if (parts[0] === 'false') return false;
     let v, found = false; for (let i = sc.length - 1; i >= 0; i--) if (parts[0] in sc[i]) { v = sc[i][parts[0]]; found = true; break; }
     if (!found) v = vals[parts[0]];
@@ -63,7 +63,7 @@ function resolveAll(vals, tag) {
     for (let i = a; i < b; i++) { const t = TOK[i];
       if (t.el) continue;
       if (t.dtour !== undefined) { rendered.add(t.dtour.replace(/\{\{\s*([^}\s]+)\s*\}\}/g, (m0, h) => { const v = look(h, sc); if (v === undefined) unresolved.add(h); return String(v); })); continue; }
-      if (t.hole) { const v = look(t.hole, sc); if (v === undefined) unresolved.add(t.hole); else if (typeof v !== 'function') { scanText(String(v), 'hole ' + t.hole); if (!t.attr) texts.push({ h: t.hole, v: String(v) });
+      if (t.hole) { const v = look(t.hole, sc); if (v === undefined) unresolved.add(t.hole); if (/\.go$/.test(t.hole) && typeof v === 'function') renderedInfos.push(look(t.hole.slice(0, -3), sc)); else if (typeof v !== 'function') { scanText(String(v), 'hole ' + t.hole); if (!t.attr) texts.push({ h: t.hole, v: String(v) });
         if (t.attrName === 'aria-label') { ariaSeen++; if (/[_^]\{/.test(String(v))) ariaBad.add(t.hole + '=' + String(v)); } } continue; }
       if (t.close) continue;
       const end = block(i);
@@ -100,13 +100,30 @@ function infosIn(o, out, seen) { out = out || []; seen = seen || new Set(); if (
   if (typeof o.found === 'boolean' && typeof o.id === 'string' && typeof o.go === 'function') out.push(o);
   (Array.isArray(o) ? o : Object.values(o)).forEach(x => infosIn(x, out, seen)); return out; }
 // the holes whose text is data (keys, values, JSON, paths) or a line the contract asks for, not running text
-const DATA_HOLES = /^(tg\.t|cfgJson|stPipe|arrJson|it\.(key|value)|ca\.(key|value)|td\.t|th\.t|cs\.full|c\.code|o\.code|fixItem\.code|applyWhere|cachePath|metaLib|cTitle|sbMark|metaNoSiText|stNoSiText|cfgWhere|tT|tour|t\.|ovAria|ts\.(where|when|what))/;
+// C13: with the explanations off, the only text that may be read: the states the user must not miss, the
+// configuration's line of where it goes, the list of tours (and a running tour's own step); and data, which is not text
+// (keys and values of the dumps, JSON, code keys, paths).
+const C13_TEXT = /^(cTitle|sbMark|metaNoSiText|cfgWhere|tg\.t|t\.|tT|tour)/;
+const DATA_ONLY = /^(cfgJson|stPipe|arrJson|it\.(key|value)|ca\.(key|value)|td\.t|th\.t|cs\.full|c\.code|o\.code|fixItem\.code|applyWhere|cachePath|metaLib|ovAria|ts\.(where|when|what))/;
+const DATA_HOLES = { test: h => C13_TEXT.test(h) || DATA_ONLY.test(h) };
 const LAYERS = ['guided', 'standard', 'expert', 'author'], MODES = ['loaded', 'preparing'], KINDS = ['raw', 'trains'], BANKS = ['synth', 'illustrative'];
 const WFS = ['infer', 'quick', 'full', 'prepro'], REFS = ['none', 'bank'], PAGES = [null, 'meta', 'state', 'settings', 'comply', 'arrange', 'tours'];
 const RUN = /[a-z]{2,}[.!?:] [A-Za-z]|[.!?]$/;
 const runText = () => lastTexts.filter(t => !DATA_HOLES.test(t.h) && (t.v.length > 70 || RUN.test(t.v)));
 const shownIds = new Set();
 function idsOk(vv, tag) { infosIn(vv).forEach(x => { shownIds.add(x.id); need(x.found === true && ALLIDS.indexOf(x.id) >= 0, tag + ': ' + x.id + ' has an id and a text'); need(x.show === undefined || x.show === vv.explainOn, tag + ': the i of ' + x.id + ' only with the explanations on'); }); }
+
+// C14: press every rendered "i"; its explanation must be on the screen: in the sheet's foot, the popover's foot, or the
+// card above the status bar
+let pressed = 0;
+function pressAll(k, tag) { const vv0 = k.renderVals(); if (!vv0.explainOn) return; resolveAll(vv0, tag); const shown = renderedInfos.slice();
+  need(shown.length > 0, tag + ': some i rendered');
+  shown.forEach(inf => { if (!inf.show) return; const st0 = k.state; inf.go(); const vv = k.renderVals(); resolveAll(vv, tag + ' i ' + inf.id); pressed++;
+    const E = k._explain(inf.id, k._layer()), where = vv.showExSheet ? 'sheet' : vv.showExBar ? 'bar' : vv.panels.some(p => p.exOn) ? 'more' : null;
+    need(lastRendered.has('explain-card') && vv.exTitleS.map(g => g.t).join('') === k._segs(E.name).map(g => g.t).join('') && vv.exSections.length > 0 && where !== null
+      && (where === 'sheet' ? lastRendered.has('sheet-foot') : where === 'bar' ? lastRendered.has('bar-card') : true), tag + ': the i of ' + inf.id + ' (' + inf.at + ') shows its explanation on the screen (' + where + ')');
+    need(inf.at === 'more' ? where === 'more' : inf.at === 'sheet' ? where === 'sheet' : where === 'bar', tag + ': ' + inf.id + ' explained where its i is');
+    k._noDU = true; k.state = st0; k._noDU = false; }); }
 // ---------------------------------------------------------------- (1)-(5) every state
 const c = mk(); mount(c); c._ck.flush();
 let v = c.renderVals(); resolveAll(v, 'initial');
@@ -135,6 +152,7 @@ LAYERS.forEach((L, li) => MODES.forEach(M => KINDS.forEach(K => BANKS.forEach(B 
       need(lastRendered.has('group-raw') === (K === 'raw') && lastRendered.has('group-det') === (K === 'raw'), tag + ': raw signal and detection only for raw voltage'); }
     idsOk(vv, tag);
     if (!ex) { const run = runText(); need(run.length === 0, tag + ': explanations off, no running text: ' + run.slice(0, 2).map(t => t.h + '=' + t.v.slice(0, 60)).join(' | ')); }
+    else if (B === 'synth' && M === 'loaded' || L === 'author') pressAll(c, tag);
   });
 })))))));
 console.log('states resolved:', states);
@@ -145,16 +163,16 @@ console.log('states resolved:', states);
     need(vv0.panels.map(p => p.id).sort().join() === Object.values(PANELS.presets.bench[PR]).filter(p => p !== 'checks' || k._cstate() === 'known').sort().join(), PR + ': its panels');
     vv0.panels.forEach(p => { k.setState({ more: p.id }); const vv = k.renderVals(), tag = [PR, L, K, ex, 'more', p.id].join(' '); pops++; resolveAll(vv, tag);
       need(lastRendered.has('popover') && lastRendered.has('more-' + p.id) && lastRendered.has('expand-' + p.id), tag + ': the popover, the header\'s two buttons');
-      idsOk(vv, tag); if (!ex) { const run = runText(); need(run.length === 0, tag + ': no running text: ' + run.slice(0, 2).map(t => t.h + '=' + t.v.slice(0, 60)).join(' | ')); }
+      idsOk(vv, tag); pressAll(k, tag); if (!ex) { const run = runText(); need(run.length === 0, tag + ': no running text: ' + run.slice(0, 2).map(t => t.h + '=' + t.v.slice(0, 60)).join(' | ')); }
       // the explanation in the popover's foot
-      const inf = infosIn(vv.panels.find(q => q.id === p.id).opts)[0]; if (inf && ex) { inf.go(); const v2 = k.renderVals(); resolveAll(v2, tag + ' explained'); need(v2.panels.find(q => q.id === p.id).exOn && lastRendered.has('explain-card') && !v2.showExSheet, tag + ': the explanation in the popover\'s foot'); k.setState({ sel: null }); }
+      const inf = infosIn(vv.panels.find(q => q.id === p.id).opts)[0]; if (inf && ex) { inf.go(); const v2 = k.renderVals(); resolveAll(v2, tag + ' explained'); need(v2.panels.find(q => q.id === p.id).exOn && lastRendered.has('explain-card') && !v2.showExSheet && !v2.showExBar, tag + ': the explanation in the popover\'s foot'); k.setState({ sel: null }); }
     }); k.setState({ more: null });
   })))); console.log('popovers resolved:', pops); }
 // every explanation opened with the switch on, in every layer, from a page
 { const k = mk(); mount(k); k._ck.flush(); const L2 = LAYERS;
   ['settings', 'comply', 'meta', 'state', 'arrange'].forEach(PG => L2.forEach((L, li) => { k.setState({ layer: L, explain: true, page: PG, sel: null, more: null, mode: 'loaded' });
-    infosIn(k.renderVals()).forEach(inf => { if (!inf.show) return; inf.go(); const vv = k.renderVals(); resolveAll(vv, 'explain ' + inf.id + ' ' + L);
-      need(vv.showExSheet && vv.exFound && vv.exSections.length === [1, 4, 7, 9][li] && lastRendered.has('explain-card'), inf.id + ': explained at ' + L + ' in the page'); k.setState({ sel: null }); }); }));
+    infosIn(k.renderVals()).forEach(inf => { if (!inf.show || inf.at !== 'sheet') return; inf.go(); const vv = k.renderVals(); resolveAll(vv, 'explain ' + inf.id + ' ' + L);
+      need(vv.showExSheet && vv.exFound && vv.exSections.length === [1, 4, 7, 9][li] && lastRendered.has('sheet-foot'), inf.id + ': explained at ' + L + ' in the page\'s foot'); k.setState({ sel: null }); }); }));
   k.setState({ explain: false, sel: 'w_size_s' }); need(!k.renderVals().showExSheet, 'explanations off: no explanation, even with a selection'); }
 // every statistic listed has its id and text, in every layer; the layer decides how many
 LAYERS.forEach((L, li) => { const k = mk({ layer: L }); const SL = k._statList(); need(SL.length === [2, 5, 9, 9][li], L + ': ' + SL.length + ' statistics listed');
@@ -425,8 +443,8 @@ function zmount(k) { const v = k.renderVals(); if (!v.zoomOn) return; const z = 
     need(stack ? (vv.zoomOn && !lastRendered.has('zones') && lastRendered.has('zoom-back') && lastRendered.has('tzoom-z')) : (vv.panels.length === 1 && vv.panels[0].id === Z && vv.panels[0].w === 100 && vv.panels[0].h === 100), tag + ': the panel takes the centre');
     need(lastRendered.has('rail') && lastRendered.has('statusbar') && lastRendered.has('sheet') === !!PG, tag + ': the rail, the pages and the status bar stay');
     if (Z === 'raw' || Z === 'raster') need(lastRendered.has('probe') === (pm === 'some') && lastRendered.has('stack'), tag + ': the probe only for Some');
-    if (!ex) { const run = runText(); need(run.length === 0, tag + ': no running text: ' + run.slice(0, 2).map(t => t.h + '=' + t.v.slice(0, 50)).join(' | ')); }
-  })))))); console.log('expanded states resolved:', zstates); k.setState({ zoom: null, page: null }); }
+    if (!ex) { const run = runText(); need(run.length === 0, tag + ': no running text: ' + run.slice(0, 2).map(t => t.h + '=' + t.v.slice(0, 50)).join(' | ')); } else pressAll(k, tag);
+  })))))); console.log('expanded states resolved:', zstates, '; i pressed so far:', pressed); k.setState({ zoom: null, page: null }); }
 { const k = mk(); mount(k); k._ck.flush(); k.setState({ sub: 1, t0: 12, explain: false });
   const snap = () => JSON.stringify(Object.keys(k.state).filter(q => ['zoom', 'v', 'ring', 'hover', 'more'].indexOf(q) < 0).sort().map(q => [q, k.state[q]]));
   const before = snap(), d0 = Object.assign({}, k._drawn); const args = []; let depth = 0; const so = k.setState; k.setState = function (u) { if (depth === 0) args.push(u); depth++; try { return so.call(this, u); } finally { depth--; } };
@@ -541,6 +559,25 @@ need(['raw_bandpass_hz', 'raw_reference', 'mfr_max_hz', 'preview_span', 'cache_f
   'state_chain', 'state_is_filtered', 'config_block', 'meta_recording', 'meta_channels', 'meta_annotations', 'meta_probe', 'meta_provenance', 'stat_spike_count', 'stat_firing_rate', 'stat_cv_isi',
   'stat_mean_isi', 'stat_burst', 'stat_burst_count', 'stat_burst_spike_fraction', 'stat_noise_level', 'stat_peak_amplitude', 'burst_max_begin_isi_s', 'burst_min_spikes'].every(id => shownIds.has(id)),
   'the layout\'s ids are all shown: missing ' + ['map_smooth_um', 'stat_burst_count', 'burst_max_begin_isi_s', 'stat_noise_level', 'meta_probe', 'state_is_filtered', 'excluded_electrodes'].filter(id => !shownIds.has(id)));
+
+// C12: what the block is, said truthfully everywhere; C15: the order beside the band; C16: waiting mark, zone names, the page's first lines
+{ const k = mk({ layer: 'author', model: 'preparing' }); k.setState({ page: 'settings', explain: true }); let vv = k.renderVals(); resolveAll(vv, 'C12');
+  const all = [vv.cfgNote, vv.cfgWhere].concat(JSON.stringify(TOURS), MD).join(' ');
+  need(!/package reads|(?<!No code )reads the block|ignores that note|pipeline'?s? schema|schema's keys/i.test(all) && /exactly the bundle’s extraction block/.test(vv.cfgNote) && /No code reads the block as a whole today/.test(vv.cfgNote) && /is proposed/.test(vv.cfgWhere), 'C12: the block described as it is; no sentence says the package reads it');
+  k.setState({ explain: false }); need(k.renderVals().cfgNote === 'extraction = the bundle’s block · W and “_proposed” beside it', 'C12: the short form with the explanations off');
+  k._setParam('raw_bandpass_hz', '300-3000'); vv = k.renderVals(); const bp = vv.groups.flatMap(g => g.items).find(i => i.key === 'raw_bandpass_hz'); need(bp.hasNote && /order 2/.test(bp.note) && /default order is 5/.test(bp.note), 'C15: the order beside the band in Settings');
+  k.setState({ more: 'raw' }); need(k.renderVals().panels.find(p => p.id === 'raw').opts.find(o => o.key === 'proc').note.indexOf('order 2') === 0, 'C15: and in the raw panel\'s options');
+  k.setState({ page: 'state', more: null }); vv = k.renderVals(); need(vv.stSteps.some(s2 => s2.args.some(a2 => a2.key === 'filter_order' && a2.value === '2')), 'C15: the State page shows filter_order 2');
+  const w = mk({ layer: 'author', model: 'preparing' }); const logs = []; const v0 = w.renderVals(); v0.panels.forEach(x => x.setCanvas(stubCanvas(x.id === 'raw' ? logs : null))); w.componentDidMount(); w._ck.flush();
+  w._setParam('detect_threshold', 4); w.setState({ more: 'raw' }); logs.length = 0; w._sig = {}; w._drawAll(1); const vw = w.renderVals(), pr = vw.panels.find(p => p.id === 'raw');
+  need(pr.waiting && !pr.hasProv && pr.opts.every(o => o.tour.indexOf('ro-') !== 0) && !logs.some(l => /^fillText/.test(l) && !/^fillText\[""/.test(l)), 'C16: while a panel computes, no number of the previous request (no read-out, no drawn text)');
+  w._ck.flush(); need(w.renderVals().panels.find(p => p.id === 'raw').opts.some(o => o.tour === 'ro-stat_noise_level'), 'C16: the numbers come back with the new result');
+  w.setState({ page: 'arrange' }); vv = w.renderVals(); need(vv.zoneCells.every(z => /^Zone \d, /.test(z.aria)) && vv.zoneCells[0].aria === 'Zone 1, Raw voltage' && vv.zoneCells[1].aria === 'Zone 2, empty' && /aria-label="\{\{ zc\.aria \}\}"/.test(markup), 'C16: every zone button has its accessible name');
+  need(/last button of the rail/.test(MD.split('\n').slice(0, 4).join(' ')), 'C16: the page says in its first lines that the tutorials open from the last button of the rail');
+  const M2 = JSON.parse(fs.readFileSync(__dirname + '/bench_meta.json', 'utf8')).recs['illustrative:0'].chains['300-3000|median'].steps[2].args; need(M2.find(a2 => a2.key === 'local_radius').value === '(30.0, 55.0)' && M2.find(a2 => a2.key === 'ref_channel_ids').value === 'None', 'C16: values as Python prints them');
+  // an i in the top bar and in a panel's body: the card above the status bar, closed by Escape
+  const b = mk({ preset: 'Everything' }); b.setState({ explain: true }); b.renderVals().wfInfo.go(); let vb = b.renderVals(); resolveAll(vb, 'bar card'); need(vb.showExBar && lastRendered.has('bar-card'), 'C14: the top bar\'s i opens the card above the status bar');
+  let pd = 0; vb.onKey({ key: 'Escape', preventDefault() { pd++; } }); need(!b.state.sel && pd === 1, 'C14: Escape closes the card'); }
 // ---------------------------------------------------------------- (16) the tour "saved" walked with the frame's own timers (setTimeout), not the fake clock
 (async () => {
   const k = new Component({}); k._hostExtra = { raf: () => 1, caf: () => {} }; mount(k);
@@ -552,6 +589,7 @@ need(['raw_bandpass_hz', 'raw_reference', 'mfr_max_hz', 'preview_span', 'cache_f
       log.push(st.target + (during ? ' (waited)' : '')); }
     vv.tNext(); }
   console.log('tour "saved" with real timers, steps 1-7:', log.join(', '));
+  console.log('i pressed:', pressed);
   console.log('states', states, '; ids shown', shownIds.size, '; canvas strings', canvasStrings.length, '; reference: filters', REF.filters.length, 'detections', REF.detect.length, 'traces', REF.traces.length,
     'partitions', REF.parts.length, 'bank comparisons', REF.vs.length, 'statistics', REF.stats.length, 'maps', REF.maps.length, 'quartiles', REF.quant.length);
   console.log((fails ? 'SOME FAILED ' : 'ALL PASS ') + (n - fails) + '/' + n + ' checks');

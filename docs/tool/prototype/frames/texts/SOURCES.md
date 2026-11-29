@@ -468,3 +468,29 @@ scratch/explain_before_c1c8.json byte for byte).
   linear).
 - compliance_status, reference_simulated_data: unchanged (as read in sbitool/export.py and
   run_joint_arms.py).
+
+### Eighth pass: after the independent check (the contract's C12 and C15; 18 fields of 6 entries)
+Script: scratch/apply_c12.py (fields in scratch/c12_fields.json); checks run: scratch/c12_check.py;
+byte identity: scratch/verify_untouched_c12.py (against scratch/explain_before_c12.json).
+- C12 config_block (all nine fields: guided; standard.interacts, changes, typical; expert.math, range, code;
+  author.bundle, match): the block is {"extraction", "W", "_proposed"}. Checked here: sbitool/schema.py
+  validate_extraction returns [] for an extraction object with exactly EXTRACTION_KEYS (detection
+  DETECTION_DEFAULT) and refuses the whole block (missing key extraction.electrodes_per_subset, ...);
+  hpc/pipeline/config.py contains neither the key "extraction" nor "W" (text search); load_config(path,
+  synthetic_ok=True) on the synthetic project's file plus "_proposed" loads and drops the key, plus
+  "proposed" raises ConfigError 'proposed.raw_bandpass_hz: unknown key (not in the schema of the synthetic
+  kind)'; sbitool/__main__.py COMMANDS has no run. The seventh pass's sentences "over the configuration
+  schema's dotted keys" and "today's package reads the block and ignores _proposed" were wrong (they
+  followed the earlier C3) and are removed [corrected 2026-11-29].
+- C12 raw_bandpass_hz, raw_reference, mfr_max_hz author.bundle; state_chain author.bundle: "_proposed, a note
+  that today's package ignores" -> the project file's convention for notes, no code reads a key for it.
+- state_chain expert.range: a step under "kwargs": its arguments dropped, the library's defaults used.
+  Checked here: at 25 kHz applied silently (freq_max 6000); at 10 kHz ValueError "Digital filter critical
+  frequencies must be 0 < Wn < fs/2 (fs=10000.0 -> fs/2=5000.0)".
+- C15 raw_bandpass_hz standard.typical, expert.math, expert.range; state_chain standard.typical: library
+  default filter_order 5 (inspect.signature of preprocessing/filter.py FilterRecording); the prototype's
+  order 2, 300 to 3000 Hz, forward and backward: bandpass_filter(..., filter_order=2) at 10 kHz builds
+  (kwargs filter_order 2). "The reference the workbench shows" is the contract's wording; which reference
+  that is was not read here (not verified).
+- Not verified (new): 24. load_config was run on the synthetic project's file only; the two recorded
+  projects' files were not loaded (their paths point to a cluster).

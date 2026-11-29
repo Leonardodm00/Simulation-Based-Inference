@@ -14,8 +14,8 @@
      "text": {
       "guided": "Do it for me chooses \"Synthetic tutorial data\". It has no electrodes, so the screen keeps its illustrative recording, culture_01, labelled as such.",
       "standard": "\"Synthetic tutorial data\" simulates its windows directly, so their true parameters are known; it has no probe, no electrodes and no spike detection. The analysis therefore runs on culture_01, a recording made from a fixed seed.",
-      "expert": "\"Synthetic tutorial data\" is the bench generator: 100 simulated neurons, 100 Hz, windows of 180 s, each the pooled smoothed count divided by 100. Nothing of it maps onto electrodes. culture_01 is a seeded signal written to a file, read with SpikeInterface, band-passed and re-referenced, its spikes detected by the package.",
-      "author": "\"Synthetic tutorial data\" is the bench generator: 100 simulated neurons, 100 Hz, windows of 180 s, each the pooled smoothed count divided by 100. Nothing of it maps onto electrodes. culture_01 is a seeded signal written to a file, read with SpikeInterface, band-passed and re-referenced, its spikes detected by the package. The analysis does not depend on the simulated data: there is no compliance page here."
+      "expert": "\"Synthetic tutorial data\" is the bench generator: 100 simulated neurons, 100 Hz, windows of 180 s, each the pooled smoothed count divided by 100. Nothing of it maps onto electrodes. culture_01 is a seeded signal written to a file, read with SpikeInterface, band-passed and re-referenced (300-3000 Hz, order 2; the median of each probe row), its spikes detected by the package.",
+      "author": "\"Synthetic tutorial data\" is the bench generator: 100 simulated neurons, 100 Hz, windows of 180 s, each the pooled smoothed count divided by 100. Nothing of it maps onto electrodes. culture_01 is a seeded signal written to a file, read with SpikeInterface, band-passed and re-referenced (300-3000 Hz, order 2; the median of each probe row), its spikes detected by the package. The analysis does not depend on the simulated data: there is no compliance page here."
      },
      "action": "setupGuided",
      "expect": "guidedReady"
@@ -192,8 +192,8 @@
      "text": {
       "guided": "Do it for me chooses \"Synthetic tutorial data\". It has no electrodes, so the screen keeps its illustrative recording, culture_01, labelled as such.",
       "standard": "\"Synthetic tutorial data\" simulates its windows directly, so their true parameters are known; it has no probe, no electrodes and no spike detection. The analysis therefore runs on culture_01, a recording made from a fixed seed.",
-      "expert": "\"Synthetic tutorial data\" is the bench generator: 100 simulated neurons, 100 Hz, windows of 180 s, each the pooled smoothed count divided by 100. Nothing of it maps onto electrodes. culture_01 is a seeded signal written to a file, read with SpikeInterface, band-passed and re-referenced, its spikes detected by the package.",
-      "author": "\"Synthetic tutorial data\" is the bench generator: 100 simulated neurons, 100 Hz, windows of 180 s, each the pooled smoothed count divided by 100. Nothing of it maps onto electrodes. culture_01 is a seeded signal written to a file, read with SpikeInterface, band-passed and re-referenced, its spikes detected by the package. The analysis does not depend on the simulated data: there is no compliance page here."
+      "expert": "\"Synthetic tutorial data\" is the bench generator: 100 simulated neurons, 100 Hz, windows of 180 s, each the pooled smoothed count divided by 100. Nothing of it maps onto electrodes. culture_01 is a seeded signal written to a file, read with SpikeInterface, band-passed and re-referenced (300-3000 Hz, order 2; the median of each probe row), its spikes detected by the package.",
+      "author": "\"Synthetic tutorial data\" is the bench generator: 100 simulated neurons, 100 Hz, windows of 180 s, each the pooled smoothed count divided by 100. Nothing of it maps onto electrodes. culture_01 is a seeded signal written to a file, read with SpikeInterface, band-passed and re-referenced (300-3000 Hz, order 2; the median of each probe row), its spikes detected by the package. The analysis does not depend on the simulated data: there is no compliance page here."
      },
      "action": "setupStandard",
      "expect": "standardReady"
@@ -392,8 +392,8 @@
      "text": {
       "guided": "Do it for me chooses \"Synthetic tutorial data\". It has no electrodes, so the screen keeps its illustrative recording, culture_01, labelled as such.",
       "standard": "\"Synthetic tutorial data\" simulates its windows directly, so their true parameters are known; it has no probe, no electrodes and no spike detection. The analysis therefore runs on culture_01, a recording made from a fixed seed.",
-      "expert": "\"Synthetic tutorial data\" is the bench generator: 100 simulated neurons, 100 Hz, windows of 180 s, each the pooled smoothed count divided by 100. Nothing of it maps onto electrodes. culture_01 is a seeded signal written to a file, read with SpikeInterface, band-passed and re-referenced, its spikes detected by the package.",
-      "author": "\"Synthetic tutorial data\" is the bench generator: 100 simulated neurons, 100 Hz, windows of 180 s, each the pooled smoothed count divided by 100. Nothing of it maps onto electrodes. culture_01 is a seeded signal written to a file, read with SpikeInterface, band-passed and re-referenced, its spikes detected by the package. The analysis does not depend on the simulated data: there is no compliance page here."
+      "expert": "\"Synthetic tutorial data\" is the bench generator: 100 simulated neurons, 100 Hz, windows of 180 s, each the pooled smoothed count divided by 100. Nothing of it maps onto electrodes. culture_01 is a seeded signal written to a file, read with SpikeInterface, band-passed and re-referenced (300-3000 Hz, order 2; the median of each probe row), its spikes detected by the package.",
+      "author": "\"Synthetic tutorial data\" is the bench generator: 100 simulated neurons, 100 Hz, windows of 180 s, each the pooled smoothed count divided by 100. Nothing of it maps onto electrodes. culture_01 is a seeded signal written to a file, read with SpikeInterface, band-passed and re-referenced (300-3000 Hz, order 2; the median of each probe row), its spikes detected by the package. The analysis does not depend on the simulated data: there is no compliance page here."
      },
      "action": "setupStandard",
      "expect": "standardReady"
@@ -588,8 +588,8 @@
      "text": {
       "guided": "Do it for me chooses \"Synthetic tutorial data\". It has no electrodes, so the screen keeps its illustrative recording, culture_01, labelled as such.",
       "standard": "\"Synthetic tutorial data\" simulates its windows directly, so their true parameters are known; it has no probe, no electrodes and no spike detection. The analysis therefore runs on culture_01, a recording made from a fixed seed.",
-      "expert": "\"Synthetic tutorial data\" is the bench generator: 100 simulated neurons, 100 Hz, windows of 180 s, each the pooled smoothed count divided by 100. Nothing of it maps onto electrodes. culture_01 is a seeded signal written to a file, read with SpikeInterface, band-passed and re-referenced, its spikes detected by the package.",
-      "author": "\"Synthetic tutorial data\" is the bench generator: 100 simulated neurons, 100 Hz, windows of 180 s, each the pooled smoothed count divided by 100. Nothing of it maps onto electrodes. culture_01 is a seeded signal written to a file, read with SpikeInterface, band-passed and re-referenced, its spikes detected by the package. The analysis does not depend on the simulated data: there is no compliance page here."
+      "expert": "\"Synthetic tutorial data\" is the bench generator: 100 simulated neurons, 100 Hz, windows of 180 s, each the pooled smoothed count divided by 100. Nothing of it maps onto electrodes. culture_01 is a seeded signal written to a file, read with SpikeInterface, band-passed and re-referenced (300-3000 Hz, order 2; the median of each probe row), its spikes detected by the package.",
+      "author": "\"Synthetic tutorial data\" is the bench generator: 100 simulated neurons, 100 Hz, windows of 180 s, each the pooled smoothed count divided by 100. Nothing of it maps onto electrodes. culture_01 is a seeded signal written to a file, read with SpikeInterface, band-passed and re-referenced (300-3000 Hz, order 2; the median of each probe row), its spikes detected by the package. The analysis does not depend on the simulated data: there is no compliance page here."
      },
      "action": "setupExpert",
      "expect": "expertReady"
@@ -766,8 +766,8 @@
      "text": {
       "guided": "Do it for me chooses \"Synthetic tutorial data\". It has no electrodes, so the screen keeps its illustrative recording, culture_01, labelled as such.",
       "standard": "\"Synthetic tutorial data\" simulates its windows directly, so their true parameters are known; it has no probe, no electrodes and no spike detection. The analysis therefore runs on culture_01, a recording made from a fixed seed.",
-      "expert": "\"Synthetic tutorial data\" is the bench generator: 100 simulated neurons, 100 Hz, windows of 180 s, each the pooled smoothed count divided by 100. Nothing of it maps onto electrodes. culture_01 is a seeded signal written to a file, read with SpikeInterface, band-passed and re-referenced, its spikes detected by the package.",
-      "author": "\"Synthetic tutorial data\" is the bench generator: 100 simulated neurons, 100 Hz, windows of 180 s, each the pooled smoothed count divided by 100. Nothing of it maps onto electrodes. culture_01 is a seeded signal written to a file, read with SpikeInterface, band-passed and re-referenced, its spikes detected by the package. The analysis does not depend on the simulated data: there is no compliance page here."
+      "expert": "\"Synthetic tutorial data\" is the bench generator: 100 simulated neurons, 100 Hz, windows of 180 s, each the pooled smoothed count divided by 100. Nothing of it maps onto electrodes. culture_01 is a seeded signal written to a file, read with SpikeInterface, band-passed and re-referenced (300-3000 Hz, order 2; the median of each probe row), its spikes detected by the package.",
+      "author": "\"Synthetic tutorial data\" is the bench generator: 100 simulated neurons, 100 Hz, windows of 180 s, each the pooled smoothed count divided by 100. Nothing of it maps onto electrodes. culture_01 is a seeded signal written to a file, read with SpikeInterface, band-passed and re-referenced (300-3000 Hz, order 2; the median of each probe row), its spikes detected by the package. The analysis does not depend on the simulated data: there is no compliance page here."
      },
      "action": "setupExpert",
      "expect": "expertReady"
@@ -1038,8 +1038,8 @@
      "text": {
       "guided": "Do it for me chooses \"Synthetic tutorial data\". It has no electrodes, so the screen keeps its illustrative recording, culture_01, labelled as such.",
       "standard": "\"Synthetic tutorial data\" simulates its windows directly, so their true parameters are known; it has no probe, no electrodes and no spike detection. The analysis therefore runs on culture_01, a recording made from a fixed seed.",
-      "expert": "\"Synthetic tutorial data\" is the bench generator: 100 simulated neurons, 100 Hz, windows of 180 s, each the pooled smoothed count divided by 100. Nothing of it maps onto electrodes. culture_01 is a seeded signal written to a file, read with SpikeInterface, band-passed and re-referenced, its spikes detected by the package.",
-      "author": "\"Synthetic tutorial data\" is the bench generator: 100 simulated neurons, 100 Hz, windows of 180 s, each the pooled smoothed count divided by 100. Nothing of it maps onto electrodes. culture_01 is a seeded signal written to a file, read with SpikeInterface, band-passed and re-referenced, its spikes detected by the package. The analysis does not depend on the simulated data: there is no compliance page here."
+      "expert": "\"Synthetic tutorial data\" is the bench generator: 100 simulated neurons, 100 Hz, windows of 180 s, each the pooled smoothed count divided by 100. Nothing of it maps onto electrodes. culture_01 is a seeded signal written to a file, read with SpikeInterface, band-passed and re-referenced (300-3000 Hz, order 2; the median of each probe row), its spikes detected by the package.",
+      "author": "\"Synthetic tutorial data\" is the bench generator: 100 simulated neurons, 100 Hz, windows of 180 s, each the pooled smoothed count divided by 100. Nothing of it maps onto electrodes. culture_01 is a seeded signal written to a file, read with SpikeInterface, band-passed and re-referenced (300-3000 Hz, order 2; the median of each probe row), its spikes detected by the package. The analysis does not depend on the simulated data: there is no compliance page here."
      },
      "action": "setupGuided",
      "expect": "guidedReady"
@@ -1091,6 +1091,18 @@
      },
      "action": "explPick",
      "expect": "explPicked"
+    },
+    {
+     "target": "explain-card",
+     "title": "An explanation outside a page",
+     "text": {
+      "guided": "The \"i\" beside the four analyses shows its explanation in a card above the status bar.",
+      "standard": "An \"i\" outside an open page or popover shows its text in the card above the status bar; its Close button or Escape closes it.",
+      "expert": "Every \"i\" shows its explanation somewhere on the screen: the sheet's foot, the popover's foot, or this card.",
+      "author": "The card holds one explanation at a time."
+     },
+     "action": "explBar",
+     "expect": "explBar"
     },
     {
      "target": "explain-switch",
@@ -1249,8 +1261,30 @@
       "expert": "The last button of the rail, at its foot, opens the list of every tour of this screen.",
       "author": "The last button of the rail, at its foot, opens the list of every tour of this screen."
      },
-     "action": "moreClose",
-     "expect": "moreClosed"
+     "action": "pageTours",
+     "expect": "pageTours"
+    },
+    {
+     "target": "tours-links",
+     "title": "Other screens",
+     "text": {
+      "guided": "Under the list: the explainer of preprocessing and the main view.",
+      "standard": "Under the list: the explainer of preprocessing and the main view.",
+      "expert": "Under the list: the explainer of preprocessing and the main view.",
+      "author": "Under the list: the explainer of preprocessing and the main view."
+     }
+    },
+    {
+     "target": "rail",
+     "title": "Close the list",
+     "text": {
+      "guided": "Close the page.",
+      "standard": "Close the page.",
+      "expert": "Close the page.",
+      "author": "Close the page."
+     },
+     "action": "pageClose",
+     "expect": "pageClosed"
     },
     {
      "target": "layers",

@@ -59,10 +59,10 @@ function tokens(src) { const re = /data-tour="([^"]*)"|<(\/?)(sc-for|sc-if)([^>]
   while ((m = re.exec(src)) !== null) { const inTag = src.lastIndexOf('<', m.index) > src.lastIndexOf('>', m.index);
     out.push(m[1] !== undefined ? { dtour: m[1] } : m[5] ? { hole: m[5], inTag } : { close: !!m[2], tag: m[3], attrs: m[4] }); } return out; }
 const TOK = tokens(markup), EXEMPT = new Set(['tourOn', 'isTours']);
-let lastRendered = new Set(), lastTexts = [], lastFns = []; const ariaMarks = new Set();
+let lastRendered = new Set(), lastTexts = [], lastFns = [], lastIbs = []; const ariaMarks = new Set();
 const words = s => (String(s).match(/[A-Za-z]+/g) || []).length;
 function resolveAll(vals, tag, opts) {
-  opts = opts || {}; const unresolved = new Set(), notList = new Set(), rendered = new Set(), texts = [], fns = [];
+  opts = opts || {}; const unresolved = new Set(), notList = new Set(), rendered = new Set(), texts = [], fns = [], ibs = [];
   function look(path, sc) { const parts = path.split('.'); if (parts[0] === 'true') return true; if (parts[0] === 'false') return false;
     let v, found = false; for (let i = sc.length - 1; i >= 0; i--) if (parts[0] in sc[i]) { v = sc[i][parts[0]]; found = true; break; }
     if (!found) v = vals[parts[0]]; for (let i = 1; i < parts.length; i++) v = v == null ? undefined : v[parts[i]]; return v; }
@@ -70,7 +70,7 @@ function resolveAll(vals, tag, opts) {
   function run(a, b, sc, exempt) {
     for (let i = a; i < b; i++) { const t = TOK[i];
       if (t.dtour !== undefined) { rendered.add(t.dtour); continue; }
-      if (t.hole) { const v = look(t.hole, sc); if (v === undefined) unresolved.add(t.hole); else if (typeof v === 'function') fns.push([t.hole, v]); else { scanText(String(v), 'hole ' + t.hole);
+      if (t.hole) { const v = look(t.hole, sc); if (v === undefined) unresolved.add(t.hole); else if (typeof v === 'function') { fns.push([t.hole, v]); if (/\.go$/.test(t.hole)) { const par = look(t.hole.slice(0, -3), sc); if (par && 'aria' in par && 'show' in par) ibs.push([t.hole, par]); } } else { scanText(String(v), 'hole ' + t.hole);
           if (!t.inTag && !exempt) texts.push([t.hole, String(v)]); if (t.inTag && /[_^]\{/.test(String(v))) ariaMarks.add(t.hole + ': ' + String(v).slice(0, 60)); } continue; }
       if (t.close) continue;
       const end = block(i);
@@ -78,7 +78,7 @@ function resolveAll(vals, tag, opts) {
       else { const list = /list="\{\{\s*([^}\s]+)\s*\}\}"/.exec(t.attrs)[1], as = /as="([^"]+)"/.exec(t.attrs)[1], arr = look(list, sc);
         if (!Array.isArray(arr)) notList.add(list); else arr.forEach(it => { const s2 = {}; s2[as] = it; run(i + 1, end, sc.concat([s2]), exempt); }); }
       i = end; } }
-  run(0, TOK.length, [{}], false); lastRendered = rendered; lastTexts = texts; lastFns = fns;
+  run(0, TOK.length, [{}], false); lastRendered = rendered; lastTexts = texts; lastFns = fns; lastIbs = ibs;
   need(unresolved.size === 0 && notList.size === 0, tag + ': unresolved ' + JSON.stringify([...unresolved].slice(0, 6)) + ' not lists ' + JSON.stringify([...notList]));
   if (opts.noRunning) { const long = texts.filter(x => words(x[1]) > 8 && !/^(tTextS|tourDataS|r\.v|r\.k|c\.v|pipeJson|arrJson)$/.test(x[0])); need(long.length === 0, tag + ': explanations off, running text ' + JSON.stringify(long.slice(0, 2))); }
 }
@@ -97,16 +97,31 @@ PALS.order.forEach(k => { const m = new RegExp('\\.pal-' + k + '\\{([^}]*)\\}').
   need(body.indexOf('--seq2-7:' + PALS.palettes[k].seq2[6]) >= 0 && body.indexOf('--accent2:' + PALS.palettes[k].accent2) >= 0, 'palette ' + k + ': read from palettes.json'); });
 need(/@media \(max-width:1100px\)/.test(css) && /prefers-reduced-motion/.test(css), 'the stacking below 1100 px and the reduced motion');
 // ---------------------------------------------------------------- canvases
-const canvasStrings = [];
+const canvasStrings = new Set(); let LOGON = false; const logOn = v => { LOGON = v; };
 function stubCanvas(w, h) { const log = [];
   const ctx = new Proxy({}, { get(t, k) { if (k in t) return t[k]; if (k === 'measureText') return s => ({ width: 7 * String(s).length });
-      return (...a) => { if (k === 'fillText') canvasStrings.push(String(a[0])); log.push(String(k) + JSON.stringify(a)); }; },
-    set(t, k, v) { log.push(String(k) + '=' + v); t[k] = v; return true; } });
+      return (...a) => { if (k === 'fillText') canvasStrings.add(String(a[0])); if (LOGON) log.push(String(k) + JSON.stringify(a)); }; },
+    set(t, k, v) { if (LOGON) log.push(String(k) + '=' + v); t[k] = v; return true; } });
   const L = {}; const el = { width: 0, height: 0, log, L, fns: {}, getContext: () => ctx, getBoundingClientRect: () => ({ left: 0, top: 0, width: w, height: h }),
     addEventListener(t, f) { L[t] = (L[t] || 0) + 1; el.fns[t] = f; }, removeEventListener(t) { L[t]--; } }; return el; }
 const CVK = ['probe', 'map', 'well', 'train', 'raster', 'trace', 'isi', 'status'];
 function mount(c) { const v = c.renderVals(), out = {}; CVK.forEach(k => { out[k] = stubCanvas(k === 'status' ? 16 : 520, k === 'status' ? 16 : 300); v.setCv[k](out[k]); });
   c._panelIds().forEach(p => { out['mark_' + p] = stubCanvas(16, 16); v.pn[p].setMark(out['mark_' + p]); }); return out; }
+// contract C14: press every "i" rendered in the state; its explanation must be on the screen. The first press of each
+// (hole, layer, page, popover) is verified on the resolved markup (the explanation's text among the rendered texts);
+// every press is verified in the logic (the card it lands in is rendered and holds that explanation).
+const pressedFull = new Set(); let pressN = 0, pressFullN = 0;
+function joinSegs(c, t) { return c._segs(t).map(g => g.t).join(''); }
+function pressAll(c, tag) {
+  const ibs = lastIbs.slice(), s0 = Object.assign({}, c.state), rd = c._redraw; c._redraw = () => {};
+  ibs.forEach(([hole, par]) => { par.go(); pressN++; const vv = c.renderVals(), s = c.state, E = c._explain(s.xsel, c._layer()), want = joinSegs(c, E.sections[0].text);
+    const card = vv.hasSheetX ? vv.sheetX : vv.hasBarX ? vv.barX : (Object.values(vv.pn).find(p => p.hasX) || {}).x;
+    const inPop = Object.keys(vv.pn).find(p => vv.pn[p].hasX);
+    need(!!card && card.sections.length && card.sections[0].textS.map(g => g.t).join('') === want && (!inPop || vv.pn[inPop].moreOn) && (!vv.hasSheetX || vv.sheetOn), tag + ': the "i" ' + hole + ' (' + s.xsel + ') shows its explanation');
+    const key = hole + '|' + c._layer() + '|' + c._page() + '|' + s.more;
+    if (!pressedFull.has(key)) { pressedFull.add(key); pressFullN++; resolveAll(vv, tag + ' pressed ' + hole); need(lastTexts.map(x => x[1]).join('').indexOf(want) >= 0, tag + ': the text of ' + s.xsel + ' is on the screen after pressing ' + hole); }
+    c.setState({ xsel: s0.xsel === undefined ? null : s0.xsel, xat: s0.xat }); });
+  c._redraw = rd; resolveAll(c.renderVals(), tag + ' after the presses'); }
 module.exports = { Component, mk, fakeHost, settle, mount, resolveAll, need, stubCanvas };
 // ---------------------------------------------------------------- (1) every state
 const LAYERS = ['guided', 'standard', 'expert', 'author'], MODES = ['Electrode', 'Culture', 'Spikes', 'Bursts'], PAGES = [null, 'meta', 'state', 'settings', 'arrange', 'tours'];
@@ -128,20 +143,23 @@ LAYERS.forEach(L => MODES.forEach(M => PAGES.forEach(P => [false, true].forEach(
   const placed = Object.values(PANELS.presets.analysis[M]); need(placed.every(p => lastRendered.has('p-' + p)) && c._panelIds().filter(p => placed.indexOf(p) < 0).every(p => !lastRendered.has('p-' + p)), tag + ': the preset\'s panels exactly');
   if (ex && P) need(vv.hasSheetX && vv.sheetX.sections.length === [1, 4, 7, 9][LAYERS.indexOf(L)] && vv.sheetX.found, tag + ': the explanation at the layer');
   if (!ex) need(!vv.hasSheetX, tag + ': no explanation when off');
+  if (ex) pressAll(c, tag);
   // every panel's own options
   placed.forEach(p => { c.setState({ more: p, xsel: ex ? c._shownIds()[0] : null, xat: p }); const v2 = c.renderVals(); resolveAll(v2, tag + ' more ' + p, { noRunning: !ex }); states++;
-    need(lastRendered.has('pop-' + p) && v2.pn[p].moreOn, tag + ': the popover of ' + p); });
+    need(lastRendered.has('pop-' + p) && v2.pn[p].moreOn, tag + ': the popover of ' + p); if (ex) pressAll(c, tag + ' more ' + p); });
 }))));
 c.setState({ more: null, page: null, explOn: false });
 PALS.order.forEach(p => { c.setState({ pal: p }); resolveAll(c.renderVals(), 'palette ' + p); c._redraw(); });
 c.setState({ pal: 'rose', layer: 'guided' });
 module.exports.c = c; module.exports.H0 = H0; module.exports.CV0 = CV0;
+logOn(true);
 require(__dirname + '/an_check2.js')({ c, H0, CV0, mk, fakeHost, settle, mount, resolveAll, need, stubCanvas, REF, CASES, DATA, PANELS, PALS, NAMES, IDS, TEXTS, TOURS, MD, markup, LAYERS, MODES, PAGES,
   last: () => ({ rendered: lastRendered, texts: lastTexts, fns: lastFns }), scanText, canvasStrings, PROPS, html });
 c.componentWillUnmount();
 need(docL === 0, 'every visibility listener removed (' + docL + ')');
 need(badSeen.size === 0, 'no project name, decision id or campaign identifier: ' + [...badSeen].slice(0, 4).join(' | '));
 need(ariaMarks.size === 0, 'no attribute carries a raw mark: ' + [...ariaMarks].slice(0, 3));
-console.log('states resolved:', states, '; canvas strings scanned:', canvasStrings.length);
+console.log('"i" pressed:', pressN, '(on the resolved markup:', pressFullN + ')');
+console.log('states resolved:', states, '; distinct canvas strings scanned:', canvasStrings.size);
 console.log((fails ? 'SOME FAILED ' : 'ALL PASS ') + (n - fails) + '/' + n + ' checks');
 process.exit(fails ? 1 : 0);

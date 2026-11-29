@@ -96,7 +96,7 @@ TOURS.append({'id': 'source', 'title': 'Choose the recording and the span', 'abo
 TOURS.append({'id': 'raw', 'title': 'Raw recordings: filter and detect', 'about': 'the proposed filter and reference, the detection threshold, what the panel shows', 'minutes': 3, 'steps': [
     step('centre', 'Start', START('a model being prepared, in the author layer, raw voltage'), 'startAuthor', 'authorReady'),
     step('rail-settings', 'Open Settings', T('Open the Settings page.', 'The settings are editable now.', 'Only while a model is prepared, in the author layer.', 'A loaded model\'s values are read-only.'), 'pageSettings', 'pageSettings'),
-    step('ctl-raw_bandpass_hz', 'A band-pass', T('Choose the 300 to 3000 Hz band-pass.', 'The raw voltage is redrawn, filtered.', 'Proposed: the code applies no filter today.', 'Written under _proposed in the configuration.'), 'bp3000', 'bp3000'),
+    step('ctl-raw_bandpass_hz', 'A band-pass', T('Choose the 300 to 3000 Hz band-pass.', 'The raw voltage is redrawn, filtered: a Butterworth of order 2, forward and backward (the library\'s default order is 5).', 'Proposed: the code applies no filter today.', 'Written under _proposed in the configuration.'), 'bp3000', 'bp3000'),
     step('ctl-raw_reference', 'A reference', T('Choose the median reference.', 'Each sample minus the median of the electrodes of its probe row.', 'Proposed, like the filter.', 'SpikeInterface\'s common_reference with one group per row.'), 'refMedian', 'refMedian'),
     step('ctl-detect_threshold', 'The threshold', T('Set the threshold to 4 times the noise.', 'More peaks are detected.', 'A peak is a sample below minus T times the noise and lowest within the sweep.', 'The detection is SpikeInterface\'s by_channel.'), 'thr4', 'thr4'),
     step('ctl-mfr_max_hz', 'An upper rate', T('Leave out electrodes above 3 Hz.', 'They are ruled out of the regions.', 'Proposed: the code has only the lower threshold.', 'The simulated data would need the same rule.'), 'max3', 'max3'),
@@ -198,7 +198,7 @@ TOURS.append({'id': 'saved', 'title': 'Waiting, saving and applying', 'about': '
     step('apply', 'Apply to the whole recording', T('Apply the settings to the whole recording.', 'Every region\'s windows, with the waiting mark.', 'Saved with its manifest.', 'Read back when nothing changed.'), 'apply', 'applied'),
     step('saved', 'The result', T('What was made and where it is saved.', 'Regions times windows, the windows\' shape.', 'The proposed folder of saved results.', 'Recompute to make it again.')),
     step('group-save', 'Preview and saving', T('The span, the saved results and Apply together.', 'The preview is short; Apply is the whole.', 'Nothing else is computed on the whole recording.', 'Live effects only on the span.')),
-    step('config-block', 'The configuration', T('The configuration these settings produce.', 'The same whether it runs here or on a cluster.', 'The proposed settings apart, under _proposed.', 'Today\'s package ignores that note.')),
+    step('config-block', 'The configuration', T('The configuration these settings produce.', 'The same whether it runs here or on a cluster.', 'Its extraction object is the bundle\'s extraction block; W and _proposed sit beside it.', 'No code reads the block as a whole today; the one call that would take it is proposed.')),
     step('config-copy', 'Copy it', T('Copy the configuration.', 'To paste it into the project\'s file.', 'On a cluster the one call is proposed.', 'python -m sbitool run <project>.json'), 'copy', 'copied'),
     step('status-steps', 'Applied', T('The status bar says it was applied.', 'Its chip opens the State page.', 'Each step says where and when.', 'And whether it is saved.'))],
     'detail': 'Every result is saved and read back when its manifest (the values that produced it) matches; the provenance mark says computed now, saved, or read from the saved results with the date. The waits are simulated, seeded and growing with the size of the request.'})
@@ -230,8 +230,12 @@ TOURS.append({'id': 'layers', 'title': 'Layers, the model and explanations', 'ab
     step('layers', 'Author', T('Choose the author layer.', 'For someone preparing a model.', 'Settings become editable while a model is prepared.', 'And what must match.'), 'layerAuthor', 'isAuthor'),
     step('explain-switch', 'Explanations on', T('Turn the explanations on.', 'An "i" appears beside each setting.', 'Off by default: labels, values and units only.', 'Running text only when asked.'), 'explainOn', 'explainOn'),
     step('rail-settings', 'Open Settings', T('Open the Settings page.', 'Each setting with its i.', 'Pick one.', 'Any page works the same.'), 'pageSettings', 'pageSettings'),
-    step('ctl-w_size_s', 'Explain a setting', T('Open the explanation of the bin width.', 'It appears at the top of the page.', 'At the current layer\'s level of detail.', 'In a panel\'s options, at their foot.'), 'selBin', 'selBin'),
-    step('explain-card', 'The explanation', T('The explanation of the setting.', 'What it does, what it changes, its typical values.', 'Its formula and where the code reads it.', 'What must match.')),
+    step('ctl-w_size_s', 'Explain a setting', T('Open the explanation of the bin width.', 'It appears at the foot of the page.', 'At the current layer\'s level of detail.', 'In a panel\'s options, at their foot.'), 'selBin', 'selBin'),
+    step('explain-card', 'The explanation', T('The explanation of the setting, at the foot of the page.', 'What it does, what it changes, its typical values.', 'Its formula and where the code reads it.', 'What must match.')),
+    step('sheet-foot', 'At the foot of the page', T('A page shows an explanation at its foot.', 'The page scrolls above it.', 'Its own close button, or Escape.', 'One explanation at a time.')),
+    step('workflow', 'An i outside a page', T('Explain the workflow: its i is in the top bar.', 'Its explanation opens in a card above the status bar.', 'An i in a panel\'s options explains at the popover\'s foot.', 'Every i shows its text somewhere on the screen.'), 'explainWf', 'explainWf'),
+    step('bar-card', 'The card above the status bar', T('The explanation of the workflow.', 'Closed by its button or Escape.', 'At the current layer\'s level of detail.', 'The same texts as everywhere.')),
+    step('rail-settings', 'Back to Settings', T('Open the Settings page again.', 'The model\'s mode is in its Source group.', 'Read-only or editable.', 'Depending on the layer.'), 'pageSettings', 'pageSettings'),
     step('ctl-model', 'Preparing a model', T('Say a model is being prepared.', 'The settings become editable here.', 'A loaded model\'s values are read-only.', 'Without simulated data no model is loaded.'), 'modePreparing', 'isPreparing'),
     step('ctl-model', 'A loaded model', T('Say a model is loaded again.', 'Its values come back.', 'Edits are set aside.', 'Read-only.'), 'modeLoaded', 'isLoaded'),
     step('explain-switch', 'Explanations off', T('Turn the explanations off.', 'Labels, values and units only.', 'The default in working layouts.', 'Nothing else changes.'), 'explainOff', 'explainOff'),
@@ -258,7 +262,7 @@ out = {'frame': 'PrepBench.dc.html', 'data': DATA, 'tours': [{k: v for k, v in t
 json.dump(out, open(OUT_JSON, 'w', encoding='utf8'), indent=1, ensure_ascii=True)
 
 L = ['# The preprocessing workbench', '',
-     'A tutorial for the workbench page. It follows the page\'s tours step by step; you can follow it without them.', '',
+     'A tutorial for the workbench page. The tutorials open from the last button of the rail, at its foot (the question mark below the pages). This page follows the tours step by step; you can follow it without them.', '',
      '## Purpose', '',
      'The workbench prepares one recording for a model, from raw voltage (spike detection first) or from spike trains, up to the smoothed '
      'trace and the windows. Its panels show the effect of every setting live on a short part of the recording; its pages hold every '

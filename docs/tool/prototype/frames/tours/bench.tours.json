@@ -611,7 +611,7 @@
      "title": "A band-pass",
      "text": {
       "guided": "Choose the 300 to 3000 Hz band-pass.",
-      "standard": "The raw voltage is redrawn, filtered.",
+      "standard": "The raw voltage is redrawn, filtered: a Butterworth of order 2, forward and backward (the library's default order is 5).",
       "expert": "Proposed: the code applies no filter today.",
       "author": "Written under _proposed in the configuration."
      },
@@ -1690,8 +1690,8 @@
      "text": {
       "guided": "The configuration these settings produce.",
       "standard": "The same whether it runs here or on a cluster.",
-      "expert": "The proposed settings apart, under _proposed.",
-      "author": "Today's package ignores that note."
+      "expert": "Its extraction object is the bundle's extraction block; W and _proposed sit beside it.",
+      "author": "No code reads the block as a whole today; the one call that would take it is proposed."
      }
     },
     {
@@ -2015,7 +2015,7 @@
      "title": "Explain a setting",
      "text": {
       "guided": "Open the explanation of the bin width.",
-      "standard": "It appears at the top of the page.",
+      "standard": "It appears at the foot of the page.",
       "expert": "At the current layer's level of detail.",
       "author": "In a panel's options, at their foot."
      },
@@ -2026,11 +2026,55 @@
      "target": "explain-card",
      "title": "The explanation",
      "text": {
-      "guided": "The explanation of the setting.",
+      "guided": "The explanation of the setting, at the foot of the page.",
       "standard": "What it does, what it changes, its typical values.",
       "expert": "Its formula and where the code reads it.",
       "author": "What must match."
      }
+    },
+    {
+     "target": "sheet-foot",
+     "title": "At the foot of the page",
+     "text": {
+      "guided": "A page shows an explanation at its foot.",
+      "standard": "The page scrolls above it.",
+      "expert": "Its own close button, or Escape.",
+      "author": "One explanation at a time."
+     }
+    },
+    {
+     "target": "workflow",
+     "title": "An i outside a page",
+     "text": {
+      "guided": "Explain the workflow: its i is in the top bar.",
+      "standard": "Its explanation opens in a card above the status bar.",
+      "expert": "An i in a panel's options explains at the popover's foot.",
+      "author": "Every i shows its text somewhere on the screen."
+     },
+     "action": "explainWf",
+     "expect": "explainWf"
+    },
+    {
+     "target": "bar-card",
+     "title": "The card above the status bar",
+     "text": {
+      "guided": "The explanation of the workflow.",
+      "standard": "Closed by its button or Escape.",
+      "expert": "At the current layer's level of detail.",
+      "author": "The same texts as everywhere."
+     }
+    },
+    {
+     "target": "rail-settings",
+     "title": "Back to Settings",
+     "text": {
+      "guided": "Open the Settings page again.",
+      "standard": "The model's mode is in its Source group.",
+      "expert": "Read-only or editable.",
+      "author": "Depending on the layer."
+     },
+     "action": "pageSettings",
+     "expect": "pageSettings"
     },
     {
      "target": "ctl-model",

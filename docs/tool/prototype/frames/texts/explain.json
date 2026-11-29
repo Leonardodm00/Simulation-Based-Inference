@@ -1779,15 +1779,15 @@
    "standard": {
     "interacts": "Would act before the detection: the noise level and the threshold would then be measured on the filtered signal. It would have to be the same as the filter the training data's spikes were detected with.",
     "changes": "Proposed only. If adopted: the noise level, the detected spikes and everything built on them.",
-    "typical": "Proposed only. SpikeInterface's band-pass default is 300 to 6000 Hz."
+    "typical": "Proposed only. SpikeInterface's band-pass defaults are 300 to 6000 Hz, order 5. The prototype's screens use 300 to 3000 Hz, order 2, applied forward and backward, and show the order with the band."
    },
    "expert": {
-    "math": "Textbook (from memory): a Butterworth band-pass of order N with corner frequencies f_{lo} and f_{hi}, applied forward then backward (y = filtfilt(b, a, v)), so that the phase cancels and the magnitude response is |H(f)|^{2}. SpikeInterface's bandpass_filter (read): ftype 'butter', filter_order 5, filter_mode 'sos', direction 'forward-backward' (zero phase; it doubles the effective order), freq_min 300, freq_max 6000, margin_ms 'auto'.",
-    "range": "None in the code today: recordings/si.from_recording calls detect_peaks on the recording as read (no filter). Would use spikeinterface.preprocessing.bandpass_filter (spikeinterface 0.106: preprocessing/filter.py BandpassFilterRecording, freq_min / freq_max, defaults 300.0 / 6000.0).",
+    "math": "Textbook (from memory): a Butterworth band-pass of order N with corner frequencies f_{lo} and f_{hi}, applied forward then backward (y = filtfilt(b, a, v)), so that the phase cancels and the magnitude response is |H(f)|^{2}. SpikeInterface's bandpass_filter (read): ftype 'butter', filter_order 5 by default, filter_mode 'sos', direction 'forward-backward' (zero phase; it doubles the effective order), freq_min 300, freq_max 6000, margin_ms 'auto'. The prototype's screens: N = 2, f_{lo} = 300 Hz, f_{hi} = 3000 Hz, forward and backward (bandpass_filter(recording, freq_min=300, freq_max=3000, filter_order=2)).",
+    "range": "None in the code today: recordings/si.from_recording calls detect_peaks on the recording as read (no filter). Would use spikeinterface.preprocessing.bandpass_filter (spikeinterface 0.106: preprocessing/filter.py BandpassFilterRecording, freq_min / freq_max, defaults 300.0 / 6000.0; FilterRecording filter_order, default 5). freq_max must stay below half the sampling rate: at 10 kHz the default 6000 Hz is refused (checked here).",
     "code": "Proposed; not in the code. Today: sbitool/recordings/si.py: from_recording. Candidate: spikeinterface.preprocessing.bandpass_filter (preprocessing/filter.py)."
    },
    "author": {
-    "bundle": "Proposed, not built: no bundle holds it and the package reads no configuration key for it today. The configuration block writes it under _proposed, a note that today's package ignores; if adopted it would be fixed when the model is prepared, like the extraction.",
+    "bundle": "Proposed, not built: no bundle holds it and no code reads a key for it today. The configuration block writes it under _proposed, following the project file's convention for notes (load_config drops a key that starts with an underscore), so that the block can later be merged into a configuration without being refused; if adopted it would be fixed when the model is prepared, like the extraction.",
     "match": "Proposed: it would have to match the filtering used for the training data's spikes; the simulated data are spike trains, so it has no counterpart there."
    }
   },
@@ -1806,7 +1806,7 @@
     "code": "Proposed; not in the code. Today: sbitool/recordings/si.py: from_recording. Candidate: spikeinterface.preprocessing.common_reference."
    },
    "author": {
-    "bundle": "Proposed, not built: no bundle holds it and the package reads no configuration key for it today. The configuration block writes it under _proposed, a note that today's package ignores; if adopted it would be fixed when the model is prepared, like the extraction.",
+    "bundle": "Proposed, not built: no bundle holds it and no code reads a key for it today. The configuration block writes it under _proposed, following the project file's convention for notes (load_config drops a key that starts with an underscore), so that the block can later be merged into a configuration without being refused; if adopted it would be fixed when the model is prepared, like the extraction.",
     "match": "Proposed: it would have to match the referencing used for the training data's spikes."
    }
   },
@@ -1825,7 +1825,7 @@
     "code": "Proposed; not in the code. Today: sbitool/schema.py EXTRACTION_KEYS; Sbi-extractor extractor/channel_subset_extraction.py: partition_subregions; sbitool/windows.py: subregions (exclude)."
    },
    "author": {
-    "bundle": "Proposed, not built: no bundle holds it and the package reads no configuration key for it today. The configuration block writes it under _proposed, a note that today's package ignores; if adopted it would be fixed when the model is prepared, like the extraction. The simulated bank's extraction would have to apply the same upper threshold.",
+    "bundle": "Proposed, not built: no bundle holds it and no code reads a key for it today. The configuration block writes it under _proposed, following the project file's convention for notes (load_config drops a key that starts with an underscore), so that the block can later be merged into a configuration without being refused; if adopted it would be fixed when the model is prepared, like the extraction. The simulated bank's extraction would have to apply the same upper threshold.",
     "match": "Proposed: the simulated data's extraction would need the same rule; the bank's sidecar records no such threshold today."
    }
   },
@@ -2349,15 +2349,15 @@
    "standard": {
     "interacts": "The first part is read from the recording; the band-pass and the re-referencing are proposed for the tool, which applies neither today, so a recording read by the tool has only the steps it arrived with. The second part follows the settings: detection, spike trains, exclusion (by hand and by the two rate thresholds), regions, binning, smoothing, windows.",
     "changes": "Nothing: it reports.",
-    "typical": "For a raw file read as it is: the reader alone, then detection and the tool's steps. For spike trains: no voltage step and no detection."
+    "typical": "For a raw file read as it is: the reader alone, then detection and the tool's steps. For spike trains: no voltage step and no detection. The prototype's chain, the same in both layouts: a band-pass of order 2, 300 to 3000 Hz, forward and backward, then the re-referencing the workbench shows."
    },
    "expert": {
     "math": "C = (c_{1}, …, c_{L}), innermost first: c_{1} the reader, c_{j+1} applied to the output of c_{j}, each c_{j} = (class, version, arguments).",
-    "range": "SpikeInterface 0.106.0 keeps the chain in the object (checked here on a band-pass then a common reference): get_parent() returns the recording a step was applied to (None for a reader); to_dict(recursive=True) nests each step's description (class, module, version, kwargs, annotations, properties, relative_paths, probegroup) under kwargs['recording']. The form shown, and the one that travels, is a LIST of steps {name, params}, innermost step first, which the library rebuilds from that description and applies with apply_preprocessing_pipeline(recording, list). Passing a dict to apply_preprocessing_pipeline is deprecated in 0.106 (to be removed in 0.107). A step whose arguments are written under another key, such as kwargs, is applied with its defaults, silently. The band-pass and the reference stay proposed for the tool.",
+    "range": "SpikeInterface 0.106.0 keeps the chain in the object (checked here on a band-pass then a common reference): get_parent() returns the recording a step was applied to (None for a reader); to_dict(recursive=True) nests each step's description (class, module, version, kwargs, annotations, properties, relative_paths, probegroup) under kwargs['recording']. The form shown, and the one that travels, is a LIST of steps {name, params}, innermost step first, which the library rebuilds from that description and applies with apply_preprocessing_pipeline(recording, list). Passing a dict to apply_preprocessing_pipeline is deprecated in 0.106 (to be removed in 0.107). A step whose arguments are written under another key, such as kwargs, has them dropped and is built with the library's defaults: silently when the defaults suit the recording (at 25 kHz the band-pass becomes 300 to 6000 Hz), with an error when they do not (at 10 kHz the default upper edge, 6000 Hz, is above the Nyquist frequency, 5000 Hz: ValueError; both checked here). The band-pass and the reference stay proposed for the tool.",
     "code": "spikeinterface core/base.py: BaseExtractor.get_parent, to_dict; preprocessing/pipeline.py: PreprocessingPipeline, apply_preprocessing_pipeline, _make_pipeline_list_from_recording_dict, get_preprocessing_list_from_file. The tool's steps: sbitool/recordings/si.py: from_recording (detection); sbitool/windows.py: subregions, traces, cut."
    },
    "author": {
-    "bundle": "The bundle holds the tool's part (its extraction, with the detection for raw voltage) and no SpikeInterface step today. Proposed: the voltage steps as that list of {name, params}, written under the configuration's note _proposed, applied on the cluster with apply_preprocessing_pipeline.",
+    "bundle": "The bundle holds the tool's part (its extraction, with the detection for raw voltage) and no SpikeInterface step today. Proposed: the voltage steps as that list of {name, params}, written in the configuration block under _proposed (the project file's convention for notes; no code reads it today), to be applied on the cluster with apply_preprocessing_pipeline if adopted.",
     "match": "The voltage steps applied to the recordings would have to be those used before the detection of the training data's spikes; the simulated data are spike trains, so they have no counterpart there."
    }
   },
@@ -2383,20 +2383,20 @@
   "config_block": {
    "name": "Configuration block",
    "unit": "",
-   "guided": "The text of the configuration file that the current settings produce, ready to copy into the project's file. It is the same whether the work then runs on this computer or on a cluster.",
+   "guided": "The text that the current settings produce: the extraction, the window length and, kept apart, the proposed settings. No program reads it as a whole today: it is kept so that it can be added to a project's configuration once the package can take it. It is the same whether the work then runs on this computer or on a cluster.",
    "standard": {
-    "interacts": "Grows as the settings are made. The proposed settings (the band-pass, the re-referencing, the upper activity threshold) are written apart, under a note of their own, because the package reads none of them today.",
-    "changes": "Nothing until it is copied into a file and given to the package.",
-    "typical": "A JSON block with the configuration's own keys, and the proposed settings under the note _proposed."
+    "interacts": "Grows as the settings are made. Its extraction part is a model's extraction block, with the same keys and the same checks; the window length is the simulated bank's. The proposed settings (the band-pass with its order, the re-referencing, the upper activity threshold) are written apart, under _proposed, because the package has none of them.",
+    "changes": "Nothing: no code reads the block as a whole today. The one call that would take it, python -m sbitool run, is proposed, not built.",
+    "typical": "{\"extraction\": {…}, \"W\": …, \"_proposed\": {…}}: the extraction's ten keys, the window length in bins, and the proposed settings."
    },
    "expert": {
-    "math": "No mathematics: a JSON object over the configuration schema's dotted keys, plus the object _proposed.",
-    "range": "The keys are those of the pipeline's configuration schema (every key required) and, for the extraction, the bundle's extraction keys. A key starting with an underscore is a note: load_config drops it before the check, so today's package reads the block and ignores _proposed. A top-level key proposed, without the underscore, would be refused by validate as an unknown key (checked here on the synthetic project's configuration).",
-    "code": "hpc/pipeline/config.py: SCHEMA, load_config, _strip_docs, validate (unknown keys); sbitool/schema.py: EXTRACTION_KEYS, DETECTION_KEYS."
+    "math": "No mathematics: a JSON object with three keys: extraction (exactly the bundle's extraction keys), W (an integer ≥ 1, in bins) and _proposed (the proposed settings).",
+    "range": "extraction is exactly the bundle's extraction block, sbitool.schema.EXTRACTION_KEYS (electrodes_per_subset, n_subsets, mfr_threshold_hz, w_size_s, gaussian_window_s, grid_width, index_base, pitch_um, fs_raw_hz, detection), and validate_extraction accepts it (checked here: no problem for the object; the whole block is refused, its keys not being the extraction's). No code reads the whole block today: hpc/pipeline/config.py has no key extraction or W, and python -m sbitool run is proposed, not built (COMMANDS has no run). _proposed follows the project file's convention for notes: load_config drops a key that starts with an underscore and refuses an unknown key (checked here on the synthetic project's file: with _proposed it loads and the key is dropped; with proposed it is refused, 'proposed.raw_bandpass_hz: unknown key'), so that the block can later be merged into a configuration without being refused.",
+    "code": "sbitool/schema.py: EXTRACTION_KEYS, DETECTION_KEYS, validate_extraction, MANIFEST_KEYS (W); hpc/pipeline/config.py: load_config, _strip_docs, validate (unknown keys); sbitool/__main__.py: COMMANDS."
    },
    "author": {
-    "bundle": "Not a bundle: the configuration from which a model is prepared; with a loaded model the block shows the model's values, read-only.",
-    "match": "Paste it with the schema's keys exactly. Today's package ignores _proposed: those settings take effect only if the package adopts them."
+    "bundle": "Not a bundle, but its extraction object has the form of a bundle's extraction block and its W that of the manifest's W; with a loaded model the block shows the model's values, read-only.",
+    "match": "The extraction and W must be those of the simulated data the model is or was trained on. Keep the underscore of _proposed: a project file holding a key proposed would be refused."
    }
   },
   "analysis_mode": {

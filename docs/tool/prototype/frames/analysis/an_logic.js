@@ -155,7 +155,7 @@ _setZones(z) { this.setState({ zones: z, preset: 'mine', expand: null }); }
 _pickMode(m) { this.setState({ mode: m, preset: m, expand: null, more: null }); }
 _togglePage(p) { this.setState({ page: this._page() === p ? null : p, more: null }); }
 _toggleMore(p) { this.setState({ more: this._s().more === p ? null : p }); }
-_esc() { var s = this._s(); if (s.more) { this.setState({ more: null }); return true; } if (s.wfOpen) { this.setState({ wfOpen: false }); return true; }
+_esc() { var s = this._s(); if (this._xWhere() === 'bar') { this.setState({ xsel: null }); return true; } if (s.more) { this.setState({ more: null }); return true; } if (s.wfOpen) { this.setState({ wfOpen: false }); return true; }
   if (this._page()) { this.setState({ page: null }); return true; } if (this._expand()) { this.setState({ expand: null }); return true; } return false; }
 // ------------------------------------------------------------------ the time view (raster, trace, train share it)
 _V() { var s = this._s(), sp = this._span(); return s.win && typeof s.win === 'object' ? this._core().view.norm(sp, s.win) : this._core().view.fit(sp); }
@@ -271,7 +271,7 @@ _slotOf(p) { return { map: this._mapOpts().mode === 'interp' ? (this._busy('stat
 _panelWait(p) { var sl = this._slotOf(p); return sl ? this._waitOf(sl) : null; }
 _lastS() { var S = this._S(); if (S) { this._LS = S; return S; } return this._LS || null; }
 _redraw() {
-  var CV = this._cv(), D = this._dr(), pal = this._tok(), C = this._core(), self = this, s = this._s(), S = this._lastS(), w = this._win(), th = this._th();
+  var CV = this._cv(), D = this._dr(), pal = this._tok(), C = this._core(), self = this, s = this._s(), S = this._S(), w = this._win(), th = this._th();
   if (!this._hits) this._hits = {};
   var draw = function (kind, f) { var c = CV[kind]; if (!c) return; var z = self._size(c.el), ctx = c.el.getContext('2d'); ctx.setTransform(z.dpr, 0, 0, z.dpr, 0, 0); self._hits[kind] = f(ctx, z.w, z.h); };
   var setOf = function (a) { var o = {}; a.forEach(function (e) { o[e] = true; }); return o; }, sel = setOf(this._sel()), focus = this._focus(), st = this._status();
@@ -292,6 +292,10 @@ _redraw() {
   this._panelIds().forEach(function (p) { draw('mark_' + p, function (ctx, W, H) { D.mark(ctx, W, H, pal, self._panelWait(p)); return null; }); });
   draw('mark_status', function (ctx, W, H) { var j = Object.keys(self._jobs())[0]; D.mark(ctx, W, H, pal, j ? self._waitOf(j) : null); return null; });
   void th; }
+// contract C14: where the selected explanation is shown (null when none is)
+_xWhere() { var s = this._s(), xat = s.xat || 'sheet'; if (!s.explOn || !s.xsel) return null;
+  if (this._panelIds().indexOf(xat) >= 0) return s.more === xat && this._shown(xat) ? xat : 'bar';
+  return xat === 'sheet' && this._page() ? 'sheet' : 'bar'; }
 _panelIds() { return ['probe', 'map', 'well', 'train', 'raster', 'trace', 'isi', 'bursts', 'summary']; }
 // ------------------------------------------------------------------ texts
 _segs(text) { var out = [], re = /([_^])\{([^}]*)\}/g, last = 0, m; text = String(text == null ? '' : text); for (var _k = 0; _k < 4; _k++) { var _f = text.replace(/([_^]\{[^{}]*)([_^])\{([^{}]*)\}/g, '$1$2$3'); if (_f === text) break; text = _f; }
@@ -341,7 +345,7 @@ _tourDo() { var self = this, C = this._core(), set = function (o) { return funct
     burstsPerEl: set({ burstView: 'electrode' }), burstsList: set({ burstView: 'list' }),
     wfOpen: set({ wfOpen: true }), wfPick: set({ wf: 'prepro', wfOpen: false }),
     layerAuthor: set({ layer: 'author' }), layerExpert: set({ layer: 'expert' }), layerStandard: set({ layer: 'standard' }), layerGuided: set({ layer: 'guided' }),
-    explOn: set({ explOn: true }), explPick: set({ explOn: true, xsel: 'stat_burst', xat: 'sheet' }), explOff: set({ explOn: false, xsel: null }),
+    explOn: set({ explOn: true }), explBar: set({ explOn: true, xsel: 'analysis_mode', xat: 'bar', page: null, more: null }), pageTours: set({ page: 'tours', more: null }), explPick: set({ explOn: true, xsel: 'stat_burst', xat: 'sheet' }), explOff: set({ explOn: false, xsel: null }),
     pauseOn: set({ paused: true }), pauseOff: set({ paused: false }), palOlive: set({ pal: 'olive' }), palRose: set({ pal: 'rose' }),
     recompute: function () { self._recompute('stats'); }
   }; }
@@ -376,7 +380,7 @@ _tourOk() { var self = this, S = function () { return self._s(); }, C = this._co
     burstsPerEl: function () { return S().burstView === 'electrode'; }, burstsList: function () { return S().burstView === 'list'; },
     wfOpen: function () { return !!S().wfOpen; }, wfPicked: function () { return S().wf === 'prepro' && !S().wfOpen; },
     isAuthor: L('author'), isExpert: L('expert'), isStandard: L('standard'), isGuided: L('guided'),
-    explOn: function () { return !!S().explOn; }, explPicked: function () { return !!S().explOn && S().xsel === 'stat_burst'; }, explOff: function () { return !S().explOn && S().explOn !== undefined; },
+    explOn: function () { return !!S().explOn; }, explBar: function () { return S().xsel === 'analysis_mode' && self._xWhere() === 'bar'; }, pageTours: function () { return self._page() === 'tours'; }, explPicked: function () { return !!S().explOn && S().xsel === 'stat_burst'; }, explOff: function () { return !S().explOn && S().explOn !== undefined; },
     paused: function () { return !!S().paused; }, notPaused: function () { return S().paused === false; }, palOlive: function () { return self._pal() === 'olive'; }, palRose: function () { return self._pal() === 'rose'; },
     recomputed: function () { var e = self._got('stats', self._statsKey(self._span(), self._th())); return !!e && e.kind === 'computed'; }
   }; }
@@ -413,11 +417,14 @@ _coachSlot(ring) {
 renderVals() {
   var self = this, s = this._s(), C = this._core(), li = this._li(), layer = this._layer(), pal = this._pal(), segs = this._segs.bind(this), N = this._names();
   var explOn = !!s.explOn, xsel = explOn ? (s.xsel || null) : null, xat = s.xat || 'sheet', mode = this._mode(), page = this._page(), sp = this._span(), T = this._T(), th = this._th();
-  var S = this._S(), SL = this._lastS(), st = this._status(), an = this._analysed(), sel = this._sel(), excl = this._excl(), focus = this._focus(), prop = li >= 2, PL = this._pals().palettes, PNL = this._panels();
+  var S = this._S(), SL = S, st = this._status(), an = this._analysed(), sel = this._sel(), excl = this._excl(), focus = this._focus(), prop = li >= 2, PL = this._pals().palettes, PNL = this._panels();
   var chip = function (label, on, pick, dis) { return { label: label, on: !!on, pick: dis ? function () {} : pick, dis: !!dis, bg: on ? 'var(--accent)' : 'transparent', fg: on ? 'var(--on-accent)' : 'var(--ink)', bd: on ? 'var(--accent)' : 'var(--line)', op: dis ? '0.45' : '1' }; };
   var ib = function (id, at) { var E = self._explain(id, layer); return { show: explOn, aria: self._plain('Explain ' + E.name), on: xsel === id && xat === (at || 'sheet'), go: function () { self.setState({ explOn: true, xsel: id, xat: at || 'sheet' }); } }; };
-  var X = function (at) { if (!xsel || xat !== at) return null; var E = self._explain(xsel, layer); return { nameS: segs(E.name), unit: E.unit || '', hasUnit: !!E.unit, sections: E.sections.map(function (q) { return { label: q.label, textS: segs(q.text) }; }), found: E.found }; };
-  var sheetX = X('sheet');
+  // contract C14: an explanation shows where its "i" is -- the open sheet's foot, the open popover's foot -- and
+  // otherwise (the top bar, a panel's body, a setting whose popover is closed) in the card above the status bar
+  var xWhere = this._xWhere();
+  var X = function (at) { if (!xsel || xWhere !== at) return null; var E = self._explain(xsel, layer); return { nameS: segs(E.name), unit: E.unit || '', hasUnit: !!E.unit, sections: E.sections.map(function (q) { return { label: q.label, textS: segs(q.text) }; }), found: E.found }; };
+  var sheetX = X('sheet'), barX = X('bar');
   var f = this._fmt.bind(this), sFmt = function (k, x) { return f(k, x); };
   // ------------------------------------------------------------ the top bar
   var modeChips = this._MODES().map(function (m) { return chip(m, mode === m, function () { self._pickMode(m); }); });
@@ -469,7 +476,7 @@ renderVals() {
   var holesN = C.R.ids.filter(function (e) { return st[e] !== 'ok' || (SL && SL[e][mo.stat] === null); }).length;
   // ------------------------------------------------------------ the whole well
   var Wl = SL ? C.wellOf(an.map(function (e) { return SL[e][mo.stat]; }), 20) : null;
-  var wellLine = Wl ? 'median ' + sFmt(mo.stat, Wl.med) + ' · quartiles ' + sFmt(mo.stat, Wl.q1) + '–' + sFmt(mo.stat, Wl.q3) : '—';
+  var wellLine = Wl && Wl.n ? 'median ' + sFmt(mo.stat, Wl.med) + ' · quartiles ' + sFmt(mo.stat, Wl.q1) + '–' + sFmt(mo.stat, Wl.q3) : '—';
   var wellCount = Wl ? 'defined on ' + Wl.n + ' of ' + an.length : '';
   // ------------------------------------------------------------ the bursts panel
   var scope = this._scope(), bl = [], perEl = [];
@@ -481,10 +488,10 @@ renderVals() {
   var bViewChips = [['list', 'The bursts'], ['electrode', 'Per electrode']].map(function (q) { return chip(q[1], bView === q[0], function () { self.setState({ burstView: q[0] }); }); });
   // ------------------------------------------------------------ the summary of the current analysis
   var sumRows = [], one = mode === 'Electrode';
-  var addOne = function (k, id, label, unit) { var x = SL && focus !== undefined ? SL[focus][k] : null; sumRows.push({ label: label, v: sFmt(k, x), unit: unit, info: ib(id, 'summary') }); };
-  var addMany = function (k, id, label, unit, vals) { var W = C.wellOf(vals, 20); sumRows.push({ label: label, v: W.n ? sFmt(k, W.med) + ' (' + sFmt(k, W.q1) + '–' + sFmt(k, W.q3) + ')' : '—', unit: unit + (W.n ? ' · n ' + W.n : ''), info: ib(id, 'summary') }); };
+  var addOne = function (k, id, label, unit) { var x = SL && focus !== undefined ? SL[focus][k] : null; sumRows.push({ label: label, v: sFmt(k, x), unit: unit, info: ib(id, 'bar') }); };
+  var addMany = function (k, id, label, unit, vals) { var W = C.wellOf(vals, 20); sumRows.push({ label: label, v: W.n ? sFmt(k, W.med) + ' (' + sFmt(k, W.q1) + '–' + sFmt(k, W.q3) + ')' : '—', unit: unit + (W.n ? ' · n ' + W.n : ''), info: ib(id, 'bar') }); };
   var KEYS = { Electrode: ['count', 'rate', 'cv', 'misi', 'bcount', 'brate', 'bshare'], Culture: ['rate', 'cv', 'misi', 'brate', 'bshare'], Spikes: ['count', 'rate', 'cv', 'misi'], Bursts: ['bcount', 'brate', 'bshare'] }[mode];
-  KEYS.forEach(function (k) { var d = self._statDef(k); if (d[5] > li) return; if (one) addOne(k, d[1], d[2], d[3]); else if (SL) addMany(k, d[1], d[2], d[3], scope.map(function (e) { return SL[e][k]; })); else sumRows.push({ label: d[2], v: '…', unit: d[3], info: ib(d[1], 'summary') }); });
+  KEYS.forEach(function (k) { var d = self._statDef(k); if (d[5] > li) return; if (one) addOne(k, d[1], d[2], d[3]); else if (SL) addMany(k, d[1], d[2], d[3], scope.map(function (e) { return SL[e][k]; })); else sumRows.push({ label: d[2], v: '…', unit: d[3], info: ib(d[1], 'bar') }); });
   if (mode === 'Bursts' && SL && li >= 1) { var durs = bl.map(function (b) { return b.duration; }), sizes = bl.map(function (b) { return b.size; });
     addMany('dur', 'burst_duration_s', 'Burst duration', 's', durs); addMany('size', 'burst_size_spikes', 'Spikes per burst', 'spikes', sizes); }
   var sumScope = one ? 'electrode ' + focus + (st[focus] !== 'ok' ? ' · ' + this._holeWord(st[focus]) : '') : (sel.filter(function (e) { return st[e] === 'ok'; }).length ? scope.length + ' selected electrodes' : scope.length + ' analysed electrodes') + ' · median (quartiles)';
@@ -512,10 +519,11 @@ renderVals() {
   // the chain in the LIST form the library accepts (contract C4: [{name, params}], innermost first), exactly as
   // an_build.py verified it (get_preprocessing_list_from_file on the dump, rebuilt by apply_preprocessing_pipeline);
   // is_filtered: the annotation of the recording each step returns (read with get_parent())
-  var D0 = this._data(), chain = D0.state.pipeline_list.map(function (c, i) { var bp = c.name === 'bandpass_filter', cr = c.name === 'common_reference', after = D0.state.chain[i + 1];
-    return { n: String(i + 1), cls: c.name, filt: 'is_filtered ' + (after && after.is_filtered ? 'True' : 'False'), tag: prop && (bp || cr) ? 'proposed for the tool' : '', hasTag: prop && (bp || cr),
-      info: bp ? ib('raw_bandpass_hz') : cr ? ib('raw_reference') : ib('state_chain'), kw: Object.keys(c.params).map(function (k) { return { k: k, v: JSON.stringify(c.params[k]) }; }) }; });
-  var chainInput = D0.state.chain[0].class + ' · is_filtered ' + (D0.state.chain[0].is_filtered ? 'True' : 'False');
+  var D0 = this._data(), chain = D0.state.steps.map(function (c, i) { var bp = c.name === 'bandpass_filter', cr = c.name === 'common_reference', after = D0.state.chain[i + 1];
+    return { n: String(i + 1), cls: c.name, filt: 'is_filtered ' + (after ? after.is_filtered : ''), tag: prop && (bp || cr) ? 'proposed for the tool' : '', hasTag: prop && (bp || cr),
+      info: bp ? ib('raw_bandpass_hz') : cr ? ib('raw_reference') : ib('state_chain'), kw: c.params.map(function (q) { return { k: q[0], v: q[1] }; }) }; });
+  var chainInput = D0.state.chain[0].class + ' · is_filtered ' + D0.state.chain[0].is_filtered;
+  var bandText = D0.band_hz[0] + '–' + D0.band_hz[1] + ' Hz · order ' + D0.filter_order;
   var det = D0.detection, stepsRows = [
     { step: 'Detection', what: 'by_channel · ' + det.peak_sign + ' · ' + det.detect_threshold + ' × noise · ' + det.exclude_sweep_ms + ' ms', where: 'whole recording', saved: 'saved · 2026-11-29 10:12', info: ib('detect_threshold') },
     { step: 'Spike trains', what: C.R.ids.length + ' electrodes · ' + C.R.ids.reduce(function (t, e) { return t + C.R.spikes[e].length; }, 0) + ' spikes', where: 'whole recording', saved: 'saved · 2026-11-29 10:12', info: ib('selected_recording') },
@@ -526,7 +534,7 @@ renderVals() {
   // ------------------------------------------------------------ the arrangement page
   var zones = this._zones(), az = s.azone || null, preset = this._preset();
   var zoneCells = C.ZONES.map(function (z) { var p = zones[z]; return { z: z, label: p ? PNL.panels[p].title : 'empty', has: !!p, on: az === z, bg: az === z ? 'var(--sel)' : 'transparent',
-    pick: function () { self.setState({ azone: az === z ? null : z }); }, clear: function () { self._setZones(C.assign(zones, z, null)); }, aria: 'Empty zone ' + z.slice(1) }; });
+    pick: function () { self.setState({ azone: az === z ? null : z }); }, clear: function () { self._setZones(C.assign(zones, z, null)); }, aria: 'Empty zone ' + z.slice(1), name: 'Zone ' + z.slice(1) + ', ' + (p ? PNL.panels[p].title : 'empty') }; });
   var panelList = this._panelIds().map(function (p) { var where = C.ZONES.filter(function (z) { return zones[z] === p; })[0];
     return Object.assign(chip(PNL.panels[p].title + (where ? ' · ' + where.slice(1) : ''), !!where, function () { if (az) { self._setZones(C.assign(zones, az, p)); self.setState({ azone: null }); } }, !az), { p: p }); });
   var presetChips = this._MODES().map(function (m) { return chip(m, preset === m, function () { self.setState({ preset: m, expand: null }); }); }).concat([chip('My arrangement', preset === 'mine', function () { self.setState({ preset: 'mine', expand: null }); }, !s.zones)]);
@@ -534,7 +542,7 @@ renderVals() {
   // ------------------------------------------------------------ the status bar
   var jobsNow = Object.keys(J).map(function (k) { return J[k].label; });
   var stateChips = [['band-pass', 'BandpassFilterRecording'], ['reference', 'CommonReferenceRecording'], ['detection', null], ['exclusion', null]].map(function (q) {
-    return { label: q[0] === 'exclusion' ? 'exclusion ' + (nHand + nBelow + nAbove) : q[0], go: function () { self.setState({ page: 'state', more: null }); } }; });
+    return { label: q[0] === 'exclusion' ? 'exclusion ' + (nHand + nBelow + nAbove) : q[0] === 'band-pass' ? 'band-pass ' + bandText : q[0], go: function () { self.setState({ page: 'state', more: null }); } }; });
   // ------------------------------------------------------------ the tutorials
   var TR = this._tourRt(), TT = this._tours(), tst = s.tour || null, tv = TR.view(TT, tst, layer, this._tourOkNow());
   var tourItems = TR.list(TT).map(function (t) { return { title: t.title, about: t.about, minutes: t.minutes, steps: t.steps, start: function () { self.setState({ tour: { id: t.id, i: 0 }, page: null, ring: null }); } }; });
@@ -544,8 +552,8 @@ renderVals() {
   return {
     setRoot: this._rootCb, pal: pal, layerName: ['Guided', 'Standard', 'Expert', 'Author'][li], isExpert: li >= 2, isStd: li >= 1, isGuided: li === 0, isAuthor: li === 3,
     // top bar
-    modeChips: modeChips, modeInfo: ib('analysis_mode'), layerChips: layerChips, palettes: palettes,
-    wfLabel: wf[1], wfOpen: !!s.wfOpen, toggleWf: function () { self.setState({ wfOpen: !s.wfOpen }); }, wfItems: wfItems, wfInfo: ib('workflow_kind'),
+    modeChips: modeChips, modeInfo: ib('analysis_mode', 'bar'), layerChips: layerChips, palettes: palettes,
+    wfLabel: wf[1], wfOpen: !!s.wfOpen, toggleWf: function () { self.setState({ wfOpen: !s.wfOpen }); }, wfItems: wfItems, wfInfo: ib('workflow_kind', 'bar'),
     wfNote: 'The analysis is the same in every workflow: it reads the preprocessed recording.',
     linkHover: 'Open the preprocessing workbench. In the application the recording, the span, the selection and the exclusions travel with you; in this prototype each screen starts from the same seeded recording, so the selection is not carried over.',
     explOn: explOn, explLabel: 'Explanations', toggleExpl: function () { self.setState({ explOn: !explOn }); }, explKnob: explOn ? '18px' : '2px', explTrack: explOn ? 'var(--accent)' : 'var(--line)',
@@ -560,7 +568,7 @@ renderVals() {
     // body
     bodyCols: page ? '52px ' + sheetW + 'px minmax(0, 1fr)' : '52px minmax(0, 1fr)', rail: rail, sheetOn: !!page, pageTitle: pageTitle, closePage: function () { self.setState({ page: null }); },
     isMeta: page === 'meta', isState: page === 'state', isSettings: page === 'settings', isArrange: page === 'arrange', isTours: page === 'tours',
-    sheetX: sheetX || { nameS: [], unit: '', hasUnit: false, sections: [] }, hasSheetX: !!sheetX, xClose: function () { self.setState({ xsel: null }); },
+    sheetX: sheetX || { nameS: [], unit: '', hasUnit: false, sections: [] }, hasSheetX: !!sheetX, barX: barX || { nameS: [], unit: '', hasUnit: false, sections: [] }, hasBarX: !!barX, xClose: function () { self.setState({ xsel: null }); },
     pn: pn, setCv: { probe: this._cvRef('probe'), map: this._cvRef('map'), well: this._cvRef('well'), train: this._cvRef('train'), raster: this._cvRef('raster'), trace: this._cvRef('trace'), isi: this._cvRef('isi'), status: this._cvRef('mark_status') },
     // probe
     legend: legend, selAll: function () { self.setState({ sel: C.sel.all(), lastOp: 'all' }); }, selNone: function () { self.setState({ sel: [], lastOp: 'none' }); }, selInvert: function () { self.setState({ sel: C.sel.invert(self._sel()), lastOp: 'invert' }); },
@@ -575,7 +583,7 @@ renderVals() {
     smoothChips: smoothChips, smoothInfo: ib('map_smooth_um', 'map'), rangeChips: rangeChips, rangeInfo: ib('map_color_range', 'map'), isFixed: mo.range === 'fixed',
     mapLo: String(typeof s.mapLo === 'number' ? s.mapLo : ''), mapHi: String(typeof s.mapHi === 'number' ? s.mapHi : ''),
     setMapLo: function (e) { var v = Number(e.target.value); if (isFinite(v)) self.setState({ mapLo: v }); }, setMapHi: function (e) { var v = Number(e.target.value); if (isFinite(v)) self.setState({ mapHi: v }); },
-    scaleBg: scaleBg, scaleLo: sFmt(mo.stat, rg.lo), scaleHi: sFmt(mo.stat, rg.hi), scaleUnit: sd[3], scaleFixed: rg.fixed ? 'fixed' : 'data', holesText: holesN + ' holes',
+    scaleBg: scaleBg, scaleLo: SL ? sFmt(mo.stat, rg.lo) : '…', scaleHi: SL ? sFmt(mo.stat, rg.hi) : '…', scaleUnit: sd[3], scaleFixed: rg.fixed ? 'fixed' : 'data', holesText: SL ? holesN + ' holes' : '…',
     mapAria: 'Map of ' + sd[2] + ' on the probe, ' + (mo.mode === 'interp' ? 'interpolated' : 'per electrode') + '; holes are left blank.',
     // well
     wellLine: wellLine, wellCount: wellCount, wellInfo: ib('stat_well_summary', 'well'), wellStatInfo: ib('map_statistic', 'well'), wellStats: statList.map(function (c) { return { label: c.label, on: c.on, pick: c.pick, bg: c.bg, fg: c.fg, bd: c.bd }; }),
@@ -584,7 +592,7 @@ renderVals() {
     trainNext: function () { var i = an.indexOf(focus); self.setState({ focus: an[(i + 1) % an.length] }); }, trainBChips: [chip('Bursts shown', s.trainBursts !== false, function () { self.setState({ trainBursts: true }); }), chip('Hidden', s.trainBursts === false, function () { self.setState({ trainBursts: false }); })],
     trainStats: SL && focus !== undefined ? SL[focus].count + ' spikes · ' + SL[focus].bcount + ' bursts' : '…',
     // raster and the time view
-    orderChips: orderChips, rselChips: rselChips, orderInfo: ib('raster_order', 'raster'), rselInfo: ib('raster_selection', 'raster'), rasterBChips: [chip('Bursts shown', s.rasterBursts !== false, function () { self.setState({ rasterBursts: true }); }), chip('Hidden', s.rasterBursts === false, function () { self.setState({ rasterBursts: false }); })],
+    orderChips: orderChips, rselChips: rselChips, orderInfo: ib('raster_order', 'raster'), rselInfo: ib('raster_selection', 'raster'), orderInfoS: ib('raster_order'), rselInfoS: ib('raster_selection'), thetaInfoS: ib('mfr_threshold_hz'), maxInfoS: ib('mfr_max_hz'), rasterBChips: [chip('Bursts shown', s.rasterBursts !== false, function () { self.setState({ rasterBursts: true }); }), chip('Hidden', s.rasterBursts === false, function () { self.setState({ rasterBursts: false }); })],
     rasterCount: units.length + ' electrodes', libOrder: 'sort_by_depth', libSel: 'unit_ids', libRange: 'time_range', winText: winText,
     zoomIn: function () { self._zoom(C.BUTTON_STEP); }, zoomOut: function () { self._zoom(1 / C.BUTTON_STEP); }, scrollL: function () { self._scroll(-0.5); }, scrollR: function () { self._scroll(0.5); }, fitT: function () { self._fitT(); },
     tFitOn: zT === 1, tMinOn: w[1] - w[0] <= C.MIN_WIN_S + 1e-9, orderSame: 'ids are row-major here: both orders coincide',
@@ -597,8 +605,8 @@ renderVals() {
     isiWInfo: ib('isi_window_ms', 'isi'), isiBInfo: ib('isi_bin_ms', 'isi'), isiWSInfo: ib('isi_window_ms'), isiBSInfo: ib('isi_bin_ms'), libW: 'window_ms', libB: 'bin_ms',
     isiOf: iu.length > 4 ? '4 of ' + iu.length + ' electrodes' : iu.length + (iu.length === 1 ? ' electrode' : ' electrodes'),
     // bursts
-    bViewChips: bViewChips, isList: bView === 'list', isPerEl: bView === 'electrode', burstRows: burstRows, burstMore: bl.length > BMAX, burstMoreText: (bl.length - BMAX) + ' more', burstNone: !bl.length, burstCount: bl.length + ' bursts · ' + scope.length + ' electrodes',
-    perEl: perEl.slice(0, 144), durInfo: ib('burst_duration_s', 'bursts'), sizeInfo: ib('burst_size_spikes', 'bursts'), bcInfo: ib('stat_burst_count', 'bursts'), brInfo: ib('stat_burst', 'bursts'), bsInfo: ib('stat_burst_spike_fraction', 'bursts'),
+    bViewChips: bViewChips, isList: bView === 'list', isPerEl: bView === 'electrode', burstRows: burstRows, burstMore: bl.length > BMAX, burstMoreText: (bl.length - BMAX) + ' more', burstNone: !!SL && !bl.length, burstWait: !SL, burstCount: bl.length + ' bursts · ' + scope.length + ' electrodes',
+    perEl: perEl.slice(0, 144), durInfo: ib('burst_duration_s', 'bar'), sizeInfo: ib('burst_size_spikes', 'bar'), bcInfo: ib('stat_burst_count', 'bar'), brInfo: ib('stat_burst', 'bar'), bsInfo: ib('stat_burst_spike_fraction', 'bar'),
     notInPackage: 'defined; not yet in the package',
     // summary
     sumRows: sumRows, sumScope: sumScope, copySummary: function () { var t = sumRows.map(function (r) { return r.label + '\t' + r.v + '\t' + r.unit; }).join('\n');
@@ -615,7 +623,7 @@ renderVals() {
     metaGroups: metaGroups, metaQ: String(s.metaQ || ''), setMetaQ: function (e) { self.setState({ metaQ: String(e.target.value || '') }); }, metaVersion: 'spikeinterface ' + D0.versions.spikeinterface + ' · probeinterface ' + D0.versions.probeinterface,
     metaNone: !metaGroups.length,
     // state page
-    chain: chain, chainInput: chainInput, chainInfo: ib('state_chain'), filtInfo: ib('state_is_filtered'), stepsRows: stepsRows, pipeJson: JSON.stringify(D0.state.pipeline_list, null, 1), pipeNote: 'Read by apply_preprocessing_pipeline',
+    chain: chain, chainInput: chainInput, chainInfo: ib('state_chain'), filtInfo: ib('state_is_filtered'), stepsRows: stepsRows, pipeJson: D0.state.pipeline_repr, bandText: bandText, pipeNote: 'Read by apply_preprocessing_pipeline',
     // arrangement page
     zoneCells: zoneCells, zoneTop: zoneCells.slice(0, 4), zoneBottom: zoneCells.slice(4), panelList: panelList, presetChips: presetChips, arrInfo: ib('panel_arrangement'), presetInfo: ib('arrangement_preset'),
     resetArr: function () { self.setState({ preset: mode, zones: null, azone: null, expand: null }); }, arrJson: arrJson, azoneText: az ? 'zone ' + az.slice(1) + ' chosen · pick a panel' : 'choose a zone', keptTag: 'kept for this session (prototype)',
@@ -626,16 +634,12 @@ renderVals() {
 }
 _data() { if (!this._DD) this._DD = /*DATA*/; return this._DD; }
 // the Metadata page's groups: the keys the library returned, verbatim; the values in JSON
-_meta() { if (this._MD) return this._MD; var M = this._data().meta, J = function (v) { return typeof v === 'string' ? v : JSON.stringify(v); };
-  var kv = function (o) { return Object.keys(o).map(function (k) { return { k: k, v: J(o[k]) }; }); };
-  var flat = function (o, pre, out) { Object.keys(o).forEach(function (k) { var v = o[k], key = pre ? pre + '.' + k : k;
-    if (v && typeof v === 'object' && !Array.isArray(v) && Object.keys(v).length) flat(v, key, out); else out.push({ k: key, v: J(v) }); }); return out; };
-  var ch = M.channels, cols = ['get_channel_ids()', 'get_channel_locations()'].concat(ch.property_keys), table = ch.channel_ids.map(function (c, i) { var r = { 'get_channel_ids()': String(c), 'get_channel_locations()': J(ch.location[i]) };
-    ch.property_keys.forEach(function (k) { r[k] = J(ch.properties[k][i]); }); return r; });
+_meta() { if (this._MD) return this._MD; var M = this._data().meta, kv = function (a) { return a.map(function (q) { return { k: q[0], v: q[1] }; }); };
+  var ch = M.channels, table = ch.rows.map(function (r) { var o = {}; ch.cols.forEach(function (c, i) { o[c] = r[i]; }); return o; });
   this._MD = [{ id: 'meta_recording', title: 'Recording', rows: kv(M.recording) },
-    { id: 'meta_channels', title: 'Channels', rows: [{ k: 'get_property_keys()', v: J(ch.property_keys) }], cols: cols, table: table },
+    { id: 'meta_channels', title: 'Channels', rows: kv(ch.calls), cols: ch.cols, table: table },
     { id: 'meta_annotations', title: 'Annotations', rows: kv(M.annotations) },
     { id: 'meta_probe', title: 'Probe', rows: kv(M.probe) },
-    { id: 'meta_provenance', title: 'Provenance', rows: flat(M.provenance, '', []) }];
+    { id: 'meta_provenance', title: 'Provenance', rows: kv(M.provenance) }];
   return this._MD; }
 }

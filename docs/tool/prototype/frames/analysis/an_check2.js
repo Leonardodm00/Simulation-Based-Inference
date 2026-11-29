@@ -95,6 +95,7 @@ module.exports = function (X) {
     const top = markup.slice(markup.indexOf('<header'), markup.indexOf('</header>'));
     need(['Data analysis', 'analyses', 'workflow', 'PrepBench.dc.html', 'layers', 'explain-switch', 'pause', 'palettes'].every(t => top.indexOf(t) >= 0) && (top.match(/data-tour="([^"]+)"/g) || []).length === 8 && top.indexOf('tutorials') < 0 && top.indexOf('Tutorials') < 0, 'the top bar holds the name, the analyses, the workflow, the link, the layers, Explanations, Pause and the palettes, nothing else');
     { const rl = markup.slice(markup.indexOf('<nav class="rail"'), markup.indexOf('</nav>')); need(rl.slice(rl.lastIndexOf('<button')).indexOf('data-tour="tutorials"') > 0 && rl.indexOf('grow') < rl.indexOf('tutorials') && rl.indexOf('rail-arrange') < rl.indexOf('grow'), 'the tutorials: the last button of the rail, at its foot, apart from the pages'); }
+    need(/href="Preprocess\.dc\.html"/.test(markup) && /href="Main\.dc\.html"/.test(markup) && markup.indexOf('tours-links') > markup.indexOf('page-tours'), 'the tours page links the explainer and the main view, under the list');
     vv.rail.tours.go(); need(k._page() === 'tours' && k.renderVals().tourItems.length === TOURS.tours.length, 'the tutorials open as the sheet page tours'); k.renderVals().tourItems[0].start(); need(k.state.tour && k.state.tour.id === TOURS.tours[0].id && !k._page() && k.renderVals().tourOn, 'a tour starts from the page; its step shows in the coach card'); k.setState({ tour: null });
     need(top.indexOf('analyses') < top.indexOf('workflow') && top.indexOf('workflow') < top.indexOf('PrepBench') && top.indexOf('grow') < top.indexOf('layers'), 'the top bar\'s order; the right group after the spacer');
     vv.rail.meta.go(); need(k._page() === 'meta', 'the rail opens a page'); k.renderVals().rail.state.go(); need(k._page() === 'state', 'one page at a time');
@@ -106,13 +107,14 @@ module.exports = function (X) {
     k.renderVals().pn.raster.expand(); vv = k.renderVals(); need(vv.pn.raster.col === '1 / span 4' && vv.pn.raster.row === '1 / span 2' && !vv.pn.map.on && vv.pn.raster.expanded, 'expand: the view takes the whole centre');
     root.k({ key: 'Escape' }); need(!k._expand(), 'Escape restores the arrangement');
     k.renderVals().stateChips[0].go(); need(k._page() === 'state', 'a status chip opens the State page');
-    need(vv.stateChips.map(x => x.label).slice(0, 3).join(',') === 'band-pass,reference,detection' && /^culture_01 · 30\.0 s$/.test(vv.statusRec), 'the status bar: the recording, its duration, the steps');
+    need(vv.stateChips.map(x => x.label).slice(0, 3).join(',') === 'band-pass 300–3000 Hz · order 2,reference,detection' && /^culture_01 · 30\.0 s$/.test(vv.statusRec), 'the status bar: the recording, its duration, the steps');
     k.renderVals().setRoot(null); k.componentWillUnmount(); }
   // workflow
   { const k = mk({}, fakeHost()); k.renderVals().toggleWf(); let vv = k.renderVals(); need(vv.wfOpen && vv.wfItems.length === 5, 'the workflow list'); vv.wfItems[4].pick(); vv = k.renderVals(); need(!vv.wfOpen && vv.wfLabel === 'Preprocess a recording', 'a workflow chosen'); k.componentWillUnmount(); }
   // modes and presets
   MODES.forEach(m => { const k = mk({}, fakeHost()); k.renderVals().modeChips[MODES.indexOf(m)].pick(); need(k._mode() === m && k._preset() === m && JSON.stringify(k._zones()) === JSON.stringify(PANELS.presets.analysis[m]), 'the analysis ' + m + ' takes its default arrangement'); k.componentWillUnmount(); });
   { const k = mk({ mode: 'Bursts', page: 'arrange', layer: 'expert', palette: 'teal' }, fakeHost()); const vv = k.renderVals(); need(k._mode() === 'Bursts' && k._page() === 'arrange' && vv.pal === 'teal' && k._layer() === 'expert', 'the props mode, page, layer, palette');
+    need(vv.zoneCells[0].name === 'Zone 1, Map' && vv.zoneCells[2].name === 'Zone 3, empty' && /aria-label="\{\{ z\.name \}\}"/.test(markup), 'every zone button has an accessible name');
     vv.zoneCells[5].clear(); need(k._preset() === 'mine' && !k._zones().z6, 'a zone emptied with one click; the arrangement becomes the user\'s'); k.renderVals().zoneCells[2].pick(); const pl = k.renderVals().panelList.find(x => x.p === 'well'); pl.pick();
     need(k._zones().z3 === 'well' && !k.state.azone, 'choose a zone, then a panel'); k.renderVals().presetChips[1].pick(); need(k._preset() === 'Culture', 'a preset'); k.renderVals().presetChips[4].pick(); need(k._preset() === 'mine' && k._zones().z3 === 'well', 'My arrangement is kept');
     const j = JSON.parse(k.renderVals().arrJson); need(j.zones.z3 === 'well' && j.layout === 'analysis', 'the arrangement as JSON'); k.renderVals().resetArr(); need(k._preset() === 'Bursts' && !k.state.zones, 'Reset'); k.componentWillUnmount(); }
@@ -160,15 +162,17 @@ module.exports = function (X) {
   // the metadata page shows what the dump holds, verbatim
   { const k = mk({ page: 'meta' }, fakeHost()); let vv = k.renderVals(); const g = vv.metaGroups.map(x => x.title);
     need(JSON.stringify(g) === JSON.stringify(['Recording', 'Channels', 'Annotations', 'Probe', 'Provenance']), 'the metadata groups');
-    const rec = vv.metaGroups[0].rows; need(rec.find(r => r.k === 'get_num_channels()').v === '144' && rec.find(r => r.k === 'get_sampling_frequency()').v === String(DATA.meta.recording['get_sampling_frequency()']), 'the recording\'s values as dumped');
-    const ch = vv.metaGroups[1]; need(ch.table.head.map(h => h.label).join(',') === ['get_channel_ids()', 'get_channel_locations()'].concat(DATA.meta.channels.property_keys).join(',') && ch.table.rows.length === 144, 'the channel table: ids, locations and every property key the recording holds');
-    need(vv.metaGroups[2].rows.find(r => r.k === 'is_filtered').v === 'true' && vv.metaGroups[4].rows.some(r => /file_paths/.test(r.k) && /culture_01\.raw/.test(r.v)), 'the annotation is_filtered and the provenance\'s file');
+    const rec = vv.metaGroups[0].rows; need(rec.find(r => r.k === 'get_num_channels()').v === '144' && rec.find(r => r.k === 'get_sampling_frequency()').v === '10110.09' && rec.find(r => r.k === 'has_scaleable_traces()').v === 'True', 'the recording\'s values as Python prints them');
+    const ch = vv.metaGroups[1]; need(ch.table.head.map(h => h.label).join(',') === DATA.meta.channels.cols.join(',') && DATA.meta.channels.cols.length === 2 + DATA.meta.channels.property_keys.length && ch.table.rows.length === 144, 'the channel table: ids, locations and every property key the recording holds');
+    need(vv.metaGroups[2].rows.find(r => r.k === "get_annotation('is_filtered')").v === 'True' && vv.metaGroups[4].rows.some(r => /file_paths/.test(r.k) && /culture_01\.raw/.test(r.v)), 'the annotation is_filtered and the provenance\'s file');
     k.setState({ metaQ: 'gain' }); vv = k.renderVals(); need(vv.metaGroups.every(x => x.rows.every(r => /gain/i.test(r.k))) && vv.metaGroups.find(x => x.title === 'Channels').table.head.length === 2, 'the filter narrows the keys');
     k.setState({ metaQ: 'zzzz' }); need(k.renderVals().metaNone, 'no key: said so'); k.componentWillUnmount(); }
   // the state page shows the list form verified by an_build.py
   { const k = mk({ page: 'state', layer: 'expert' }, fakeHost()); const vv = k.renderVals();
-    need(vv.chain.map(x => x.cls).join(',') === 'bandpass_filter,common_reference' && JSON.parse(vv.pipeJson).every(s => Object.keys(s).sort().join() === 'name,params') && DATA.state.rebuilt_by_apply_preprocessing_pipeline,
+    need(vv.chain.map(x => x.cls).join(',') === 'bandpass_filter,common_reference' && vv.pipeJson === DATA.state.pipeline_repr && DATA.state.pipeline_list.every(s => Object.keys(s).sort().join() === 'name,params') && DATA.state.rebuilt_by_apply_preprocessing_pipeline,
       'the State page: the list of {name, params}, innermost first, as the script verified it');
+    need(DATA.state.pipeline_list[0].params.filter_order === 2 && DATA.state.pipeline_list[0].params.freq_min === 300 && DATA.state.pipeline_list[0].params.freq_max === 3000 && DATA.state.pipeline_list[1].params.operator === 'median' && DATA.state.pipeline_list[1].params.groups.length === 12 && vv.bandText === '300–3000 Hz · order 2' && vv.chain[0].kw.some(q => q.k === 'filter_order' && q.v === '2'), 'the workbench\'s chain: order 2, 300-3000 Hz, the median of each probe row; the order shown where the band is');
+    need(vv.chain[1].kw.find(q => q.k === 'local_radius').v === '[30.0, 55.0]' && vv.chain[1].kw.find(q => q.k === 'ref_channel_ids').v === 'None', 'the values printed as Python prints them');
     need(vv.chain.every(x => x.hasTag && x.filt === 'is_filtered True') && /BinaryRecordingExtractor · is_filtered False/.test(vv.chainInput), 'the steps proposed for the tool, is_filtered read from the object');
     need(vv.stepsRows.map(r => r.step).join(',') === 'Detection,Spike trains,Exclusion,Regions,Binning and smoothing,Windows', 'the tool\'s steps'); k.componentWillUnmount(); }
   // the raster: order, selection, bursts; the trace follows it
@@ -182,6 +186,7 @@ module.exports = function (X) {
   // ================================================================ (6) waits, provenance, motion
   { const H = fakeHost(), k = mk({}, H), cv = mount(k); settle(k, H); k._setSpan(3, 9);
     need(k._busy('stats') && k.renderVals().pn.map.prov === 'computing' && k.renderVals().statusBusy, 'a new span is computed under the waiting mark');
+    { const w = k.renderVals(); need(w.wellLine === '—' && w.wellCount === '' && w.scaleLo === '…' && w.scaleHi === '…' && w.holesText === '…' && w.sumRows.every(r => r.v === '…') && w.burstWait && !w.burstNone && w.trainStats === '…', 'while computing: no number of the previous request'); }
     need(H.rafs.length === 1, 'the waiting mark animates'); H.frame(); H.t += 400; const a = cv.map.log.length; k._redraw(); const s1 = cv.map.log.slice(a).join('|'); H.t += 500; const b = cv.map.log.length; k._redraw(); const s2 = cv.map.log.slice(b).join('|');
     need(s1 !== s2, 'the mark moves'); k.setState({ paused: true }); H.frame(); need(H.rafs.length === 0, 'paused: the loop stops');
     const c1 = cv.map.log.length; k._redraw(); const p1 = cv.map.log.slice(c1).join('|'); H.t += 700; const c2 = cv.map.log.length; k._redraw(); const p2 = cv.map.log.slice(c2).join('|'); need(p1 === p2, 'paused: nothing moves');
@@ -222,7 +227,7 @@ module.exports = function (X) {
       need(!s.expect || k._tourOk()[s.expect](), w + ': the predicate holds after the action (' + s.expect + ')');
       if (i < t.steps.length - 1) vv.tNext(); else { need(vv.tCanFinish, w + ': Finish'); vv.tEnd(); } });
     need(!k.state.tour, t.id + ': reaches the end'); k.componentWillUnmount(); });
-  const REQUIRED = ['top', 'analyses', 'workflow', 'workflow-list', 'link', 'layers', 'explain-switch', 'pause', 'palettes', 'tutorials', 'rail', 'rail-meta', 'rail-state', 'rail-settings', 'rail-arrange',
+  const REQUIRED = ['top', 'analyses', 'workflow', 'workflow-list', 'link', 'layers', 'explain-switch', 'pause', 'palettes', 'tutorials', 'rail', 'explain-card', 'tours-links', 'rail-meta', 'rail-state', 'rail-settings', 'rail-arrange',
     'sheet-close', 'meta-filter', 'state-list', 'state-steps', 'set-span', 'set-bursts', 'set-isi', 'set-raster', 'set-thresholds', 'zones', 'panel-list', 'presets', 'arrange-json', 'centre',
     'p-probe', 'p-map', 'p-well', 'p-train', 'p-raster', 'p-trace', 'p-isi', 'p-bursts', 'p-summary', 'more-map', 'more-raster', 'more-train', 'more-isi', 'more-probe', 'more-bursts',
     'pop-map', 'pop-raster', 'pop-train', 'pop-isi', 'pop-probe', 'pop-bursts', 'expand-raster', 'map-scale', 'bursts-list', 'bursts-per', 'status', 'status-state', 'status-job'];
@@ -249,6 +254,6 @@ module.exports = function (X) {
   // ================================================================ (8) forbidden names in the tours, the page and the canvas
   X.scanText(MD, 'the page'); X.scanText(TOURS.data, 'tour data'); TOURS.tours.forEach(t => { X.scanText(t.title + ' ' + t.about, 'tour'); t.steps.forEach(st => LAYERS.forEach(L => X.scanText(st.title + ' ' + st.text[L], 'tour ' + t.id))); });
   X.canvasStrings.forEach(s => X.scanText(s, 'canvas'));
-  need(X.canvasStrings.length > 1000, 'canvas text was drawn and scanned');
+  need(X.canvasStrings.size > 100, 'canvas text was drawn and scanned');
   console.log('numbers: statistics cases', nStat, '; bursts', nBurst, '; edge-case trains x thresholds', nT, '; ISI cases', nI, '(+' + nW + ' through the widget); trace sets', REF.traces.length, '; map pixels', nPix, '; wells', REF.wells.length);
 };

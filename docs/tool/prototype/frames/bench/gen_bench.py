@@ -159,6 +159,8 @@ sc-if,sc-for{display:contents}
 .wb-menu{position:absolute;z-index:6;width:380px;max-height:70vh;overflow-y:auto;padding:10px 12px;box-sizing:border-box;background:var(--surface);border:1px solid var(--hair2);border-radius:4px;box-shadow:var(--shadow)}
 .wb-mi{display:grid;grid-template-columns:auto 1fr;gap:2px 10px;text-align:left;width:100%;border:none;border-bottom:1px solid var(--hair);background:transparent;color:var(--ink);font:inherit;padding:6px 4px;min-height:40px;cursor:pointer}
 .wb-ex{border:1px solid var(--accent);border-radius:4px;padding:8px 10px;margin:8px 0}
+.wb-foot{flex:none;max-height:45%;overflow-y:auto;border-top:1px solid var(--line);padding:0 14px}
+.wb-barcard{position:absolute;z-index:7;right:12px;width:420px;max-height:50vh;overflow-y:auto;background:var(--surface);padding:0 10px;border-radius:4px;box-shadow:var(--shadow)}
 .wb-dl{margin:8px 0 2px;font-size:11px;font-weight:600;color:var(--muted)}
 .wb-dp{margin:0;font-size:12.5px;line-height:1.5}
 sub,sup{font-size:.72em;line-height:0}
@@ -286,7 +288,7 @@ COMPLY_PAGE = """<sc-if value="{{ pgComply }}" hint-placeholder-val="{{ false }}
 <div class="wb-opt" data-tour="comply-proto" style="margin-top: 14px"><div class="wb-ih"><span class="wb-in">Reference</span><span class="wb-tag">{{ protoLabel }}</span>@RI@</div><div class="wb-row">@REFS@</div></div>
 </div></sc-if>""".replace('@CI@', ibtn('cInfo')).replace('@FIX@', opt('fixItem')).replace('@CROWS@', crow('codeRowsC', 'cr')).replace('@PROWS@', crow('propRowsC', 'pr2')).replace('@NROWS@', crow('noneRowsC', 'nr')).replace('@RS@', seg('rs.textS', 'rg')).replace('@RI@', ibtn('refInfo')).replace('@REFS@', chips('refChips'))
 
-ZC = """<sc-for list="{{ @L@ }}" as="zc" hint-placeholder-count="4"><button type="button" class="wb-zc" data-tour="{{ zc.tour }}" aria-pressed="{{ zc.on }}" onClick="{{ zc.pick }}" style="border-color: {{ zc.bd }}; background: {{ zc.bg }}"><span class="wb-mut wb-mono">{{ zc.z }}</span><br><span>{{ zc.label }}</span></button></sc-for>"""
+ZC = """<sc-for list="{{ @L@ }}" as="zc" hint-placeholder-count="4"><button type="button" class="wb-zc" data-tour="{{ zc.tour }}" aria-label="{{ zc.aria }}" aria-pressed="{{ zc.on }}" onClick="{{ zc.pick }}" style="border-color: {{ zc.bd }}; background: {{ zc.bg }}"><span class="wb-mut wb-mono">{{ zc.z }}</span><br><span>{{ zc.label }}</span></button></sc-for>"""
 ZX = """<sc-for list="{{ zoneCells }}" as="zx" hint-placeholder-count="8"><sc-if value="{{ zx.has }}" hint-placeholder-val="{{ true }}"><button type="button" class="wb-btn" data-tour="remove-{{ zx.z }}" aria-label="{{ zx.removeAria }}" onClick="{{ zx.remove }}">× {{ zx.z }}</button></sc-if></sc-for>"""
 ARRANGE_PAGE = """<sc-if value="{{ pgArrange }}" hint-placeholder-val="{{ false }}"><div data-tour="page-arrange">
 <div class="wb-ih"><span class="wb-in wb-gt" style="margin: 8px 0 0">Presets</span>@PI@</div>
@@ -365,7 +367,7 @@ MARKUP = """<div class="{{ rootCls }}" ref="{{ setRoot }}" onKeyDown="{{ onKey }
 <span class="wb-grow"></span><button type="button" class="wb-rb" data-tour="tutorials" aria-label="Tutorials" title="Tutorials" aria-pressed="{{ toursOn }}" onClick="{{ toggleMenu }}"><i style="background: {{ toursBar }}"></i><svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 3a7 7 0 1 0 0.01 0z M8 8a2 2 0 1 1 3 1.7c-.8.5-1 .9-1 1.8 M10 14.5v.5" fill="none" stroke="var(--muted)" stroke-width="1.5" stroke-linecap="round"></path></svg></button></nav>
 <sc-if value="{{ sheetOn }}" hint-placeholder-val="{{ false }}"><aside class="wb-sheet" data-tour="sheet" aria-label="{{ sheetTitle }}" style="width: {{ sheetW }}px">
 <div class="wb-sh"><span class="wb-sht">{{ sheetTitle }}</span><span class="wb-grow"></span><button type="button" class="wb-btn wb-quiet" data-tour="sheet-close" aria-label="Close the page" onClick="{{ closeSheet }}">×</button></div>
-<div class="wb-sc"><sc-if value="{{ showExSheet }}" hint-placeholder-val="{{ false }}">@EXS@</sc-if>
+<div class="wb-sc">
 @META@
 @STATE@
 @SETTINGS@
@@ -376,13 +378,14 @@ MARKUP = """<div class="{{ rootCls }}" ref="{{ setRoot }}" onKeyDown="{{ onKey }
 <sc-for list="{{ tourItems }}" as="t" hint-placeholder-count="8"><button type="button" class="wb-mi" onClick="{{ t.start }}"><span class="wb-mono">{{ t.minutes }}</span><span><b>{{ t.title }}</b><br><span class="wb-mut">{{ t.about }} · {{ t.steps }}</span></span></button></sc-for>
 <div class="wb-row" style="margin-top: 8px"><a class="wb-btn" data-tour="link-explainer" href="Preprocess.dc.html">How preprocessing works</a><a class="wb-btn" data-tour="link-main" href="Main.dc.html">Main view</a></div>
 </div></sc-if>
-</div></aside></sc-if>
+</div><sc-if value="{{ showExSheet }}" hint-placeholder-val="{{ false }}"><div class="wb-foot" data-tour="sheet-foot">@EXS@</div></sc-if></aside></sc-if>
 <main class="wb-centre" data-tour="centre" aria-label="Panels">
 <sc-if value="{{ notStack }}" hint-placeholder-val="{{ true }}"><div class="wb-zones" data-tour="zones">@PANELS@
 <sc-if value="{{ noPanels }}" hint-placeholder-val="{{ false }}"><div class="wb-empty"><button type="button" class="wb-btn" onClick="{{ openArrange }}">{{ emptyText }} · Arrangement</button></div></sc-if></div></sc-if>
 @ZOOM@
 </main>
 </div>
+<sc-if value="{{ showExBar }}" hint-placeholder-val="{{ false }}"><div class="wb-barcard" data-tour="bar-card" style="bottom: {{ geo.barH }}px">@EXB@</div></sc-if>
 <footer class="wb-status" data-tour="statusbar" style="height: {{ geo.barH }}px">
 <span class="wb-mono" data-tour="status-rec">{{ sbRec }}</span><span class="wb-mono wb-mut" data-tour="status-span">{{ sbSpan }}</span>
 <span class="wb-row" data-tour="status-steps" style="flex-wrap: nowrap"><sc-for list="{{ stepsChips }}" as="sc" hint-placeholder-count="3"><button type="button" class="wb-sc2" onClick="{{ sc.pick }}">{{ sc.label }}</button></sc-for></span>
@@ -397,7 +400,7 @@ MARKUP = """<div class="{{ rootCls }}" ref="{{ setRoot }}" onKeyDown="{{ onKey }
 <div class="wb-row" style="margin-top: 8px"><sc-if value="{{ tHasAction }}" hint-placeholder-val="{{ false }}"><button type="button" class="wb-btn wb-pri" onClick="{{ tDo }}">Do it for me</button></sc-if><sc-if value="{{ tCanBack }}" hint-placeholder-val="{{ false }}"><button type="button" class="wb-btn" onClick="{{ tBack }}">Back</button></sc-if><sc-if value="{{ tCanNext }}" hint-placeholder-val="{{ true }}"><button type="button" class="wb-btn" onClick="{{ tNext }}">Next</button></sc-if><sc-if value="{{ tCanFinish }}" hint-placeholder-val="{{ false }}"><button type="button" class="wb-btn" onClick="{{ tEnd }}">Finish</button></sc-if><button type="button" class="wb-btn" onClick="{{ tEnd }}">End</button></div>
 </div></sc-if>
 </div>"""
-for tok, val in (('@IWF@', ibtn('wfInfo')), ('@RICON@', RAIL_ICON), ('@EXS@', excard('s')), ('@META@', META_PAGE), ('@STATE@', STATE_PAGE), ('@SETTINGS@', SETTINGS_PAGE),
+for tok, val in (('@IWF@', ibtn('wfInfo')), ('@EXB@', excard('b')), ('@RICON@', RAIL_ICON), ('@EXS@', excard('s')), ('@META@', META_PAGE), ('@STATE@', STATE_PAGE), ('@SETTINGS@', SETTINGS_PAGE),
                  ('@COMPLY@', COMPLY_PAGE), ('@ARRANGE@', ARRANGE_PAGE), ('@PANELS@', PANELS_M), ('@ZOOM@', ZOOM), ('@TDATA@', seg('tourDataS', 'tg')), ('@TTEXT@', seg('tTextS', 'tt'))):
     assert MARKUP.count(tok) == 1, tok
     MARKUP = MARKUP.replace(tok, val)
