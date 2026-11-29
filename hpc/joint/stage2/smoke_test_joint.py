@@ -222,6 +222,124 @@ def test_j4():
 
 
 # ---------------------------------------------------------------------------
+# J4g-J4j -- the metric batch's classes [block 62b, D-216]
+# ---------------------------------------------------------------------------
+
+# The contract commit of block 62b: the batcher as it was before the change
+# (joint_batches.py is the same at a231a68, the commit SPEC block 62 names).
+B62_BASE_COMMIT = "ecb8c3d"
+
+
+def load_batches_at(commit):
+    """joint_batches.py as it is at `commit`, as a module object, or
+    (None, reason) when git or the commit is not available."""
+    import subprocess
+    import types
+    here = os.path.dirname(os.path.abspath(__file__))
+    try:
+        top = subprocess.run(["git", "-C", here, "rev-parse", "--show-toplevel"],
+                             stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    except OSError as exc:
+        return None, "git is not available (%s)" % exc
+    if top.returncode != 0:
+        return None, "not a git work tree: %s" % top.stderr.decode("ascii", "replace").strip()
+    rel = os.path.relpath(os.path.join(here, "joint_batches.py"),
+                          top.stdout.decode("ascii").strip()).replace(os.sep, "/")
+    src = subprocess.run(["git", "-C", here, "show", "%s:%s" % (commit, rel)],
+                         stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    if src.returncode != 0:
+        return None, ("git show %s:%s failed: %s"
+                      % (commit, rel, src.stderr.decode("ascii", "replace").strip()))
+    mod = types.ModuleType("joint_batches_at_%s" % commit)
+    exec(compile(src.stdout.decode("ascii"), "%s:%s" % (commit, rel), "exec"),
+         mod.__dict__)
+    return mod, ""
+
+
+def test_j4_classes():
+    theta, x = make_bank(60, seed=11)
+    # labels {-1, 0, 1, 2}: 12 unlabelled rows, classes of 9, 14 and 20 rows
+    lab = np.array([-1] * 12 + [0] * 9 + [1] * 14 + [2] * 20)
+    n_real = lab.size
+    real_x = torch.rand(n_real, W)
+    cls = torch.as_tensor(lab, dtype=torch.long)
+    donor = np.repeat(np.arange(n_real // 5 + 1), 5)[:n_real]
+    b = ThreeStreamBatcher(theta, x, real_x, cls, donor, None,
+                           BatchSpec(b_sim=4, b_met=30, b_rep=0), seed=5)
+    per_class_ok = True
+    seen = set()
+    sizes = set()
+    for _ in range(200):
+        xm, cm, im = b.met_batch()
+        counts = tuple(int((cm == c).sum()) for c in (0, 1, 2))
+        sizes.add(counts + (int(cm.numel()),))
+        per_class_ok = per_class_ok and counts == (10, 10, 10) and cm.numel() == 30
+        seen.update(im.tolist())
+    unl = set(np.flatnonzero(lab < 0).tolist())
+    ok("J4g class_index holds the labelled classes only",
+       sorted(b.class_index) == [0, 1, 2] and "[0, 1, 2]" in b.report(),
+       "labels {-1, 0, 1, 2} -> keys %s" % sorted(b.class_index))
+    ok("J4h B_met 30 over C = 3 gives 10 rows a class, none unlabelled",
+       per_class_ok and not (seen & unl),
+       "200 batches: (n_0, n_1, n_2, size) in %s; %d distinct rows drawn, "
+       "%d of the %d unlabelled" % (sorted(sizes), len(seen), len(seen & unl),
+                                    len(unl)))
+
+    # Surrogates are still excluded, with unlabelled rows present too.
+    sur = np.zeros(n_real, dtype=bool)
+    sur[[0, 3, 12, 13, 14, 25, 40, 41]] = True      # unlabelled and labelled rows
+    bs = ThreeStreamBatcher(theta, x, real_x, cls, donor, sur,
+                            BatchSpec(b_sim=4, b_met=30, b_rep=0), seed=6)
+    seen_s = set()
+    for _ in range(200):
+        seen_s.update(bs.met_batch()[2].tolist())
+    bad = set(np.flatnonzero(sur | (lab < 0)).tolist())
+    ok("J4i surrogate rows are still excluded from the metric stream",
+       not (seen_s & bad) and sorted(bs.class_index) == [0, 1, 2],
+       "200 batches: %d distinct rows, %d of them surrogates (of %d) or "
+       "unlabelled" % (len(seen_s), len(seen_s & bad), int(sur.sum())))
+
+    # An all-unlabelled source: no class, no metric batch.
+    b0 = ThreeStreamBatcher(theta, x, real_x, -torch.ones(n_real, dtype=torch.long),
+                            donor, None, BatchSpec(b_sim=4, b_met=30, b_rep=0), seed=7)
+    ok("J4j an all-unlabelled metric source gives no metric batch",
+       b0.class_index == {} and b0.met_batch() is None,
+       "labels all -1: class_index %r, met_batch() %s"
+       % (sorted(b0.class_index), "None" if b0.met_batch() is None else "a batch"))
+
+    # Labels {0, 1, 2} only: draw for draw the batches of the class at the
+    # contract commit (block 62b's oracle). Exact equality of the indices.
+    old, why = load_batches_at(B62_BASE_COMMIT)
+    if old is None:
+        report("J4k no negative label: batches unchanged, draw for draw", "SKIP",
+               why)
+        return
+    lab3 = lab[lab >= 0]
+    x3 = real_x[lab >= 0]
+    cls3 = torch.as_tensor(lab3, dtype=torch.long)
+    donor3 = donor[:lab3.size]
+    sur3 = np.zeros(lab3.size, dtype=bool)
+    sur3[[1, 10, 30]] = True
+    sim_cls = torch.as_tensor(np.arange(theta.shape[0]) % 3, dtype=torch.long)
+    same = True
+    n_cmp = 0
+    for seed in range(5):
+        for kw in ({"surrogate": sur3},
+                   {"surrogate": None, "met_x": x, "met_cls": sim_cls}):
+            args = (theta, x, x3, cls3, donor3)
+            spec_new = BatchSpec(b_sim=4, b_met=30, b_rep=0)
+            spec_old = old.BatchSpec(b_sim=4, b_met=30, b_rep=0)
+            bn = ThreeStreamBatcher(*args, spec=spec_new, seed=seed, **kw)
+            bo = old.ThreeStreamBatcher(*args, spec=spec_old, seed=seed, **kw)
+            for _ in range(50):
+                same = same and torch.equal(bn.met_batch()[2], bo.met_batch()[2])
+                n_cmp += 1
+    ok("J4k no negative label: batches unchanged, draw for draw",
+       same, "seeds 0..4, real (with surrogates) and sim sources: %d batches "
+       "identical to %s's class" % (n_cmp, B62_BASE_COMMIT))
+
+
+# ---------------------------------------------------------------------------
 # J5 -- SKIP with a reason
 # ---------------------------------------------------------------------------
 
@@ -577,6 +695,7 @@ def main():
     test_j1_j2()
     test_j3()
     test_j4()
+    test_j4_classes()
     test_j5()
     test_j6()
     test_j6b_frozen()

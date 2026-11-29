@@ -485,6 +485,13 @@ class ThreeStreamBatcher(object):
                                 if surrogate is None
                                 else np.asarray(surrogate, dtype=bool)))
 
+        # [block 62b, D-216] `class_index` holds the labelled classes c >= 0
+        # only. A negative label is an unlabelled row (cls -1: a box arm S;
+        # run_joint_arms.metric_class_count, F-t, counts the classes the same
+        # way): it is in no class and never enters a metric batch. Before, the
+        # unlabelled rows formed a "class" of their own that took a share of
+        # the batch the DSN loss then ignored. With no negative label the
+        # index, and so every draw, is what it was.
         self.class_index = {}
         if self.met_cls is not None:
             cls_np = np.asarray(self.met_cls).ravel()
@@ -494,7 +501,9 @@ class ThreeStreamBatcher(object):
                 raise ValueError("surrogate mask length %d != metric rows %d"
                                  % (met_mask.size, cls_np.size))
             for c in np.unique(cls_np):
-                keep = np.flatnonzero((cls_np == c) & (~met_mask))
+                if c < 0:
+                    continue
+                keep =np.flatnonzero((cls_np == c) & (~met_mask))
                 if keep.size:
                     self.class_index[int(c)] = keep
 
@@ -573,7 +582,10 @@ class ThreeStreamBatcher(object):
         return self
 
     def met_batch(self):
-        """Class-balanced real rows, surrogates excluded from the index."""
+        """Class-balanced rows of the metric source, surrogates excluded from
+        the index: n_c = max(1, floor(b_met / C)) rows from each of the C
+        labelled classes (c >= 0; block 62b), never an unlabelled row. None
+        when b_met is 0 or the source has no labelled row."""
         if self.spec.b_met == 0 or not self.class_index:
             return None
         classes = sorted(self.class_index)
