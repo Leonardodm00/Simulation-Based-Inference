@@ -1600,6 +1600,48 @@ seen rendering in a browser.
 Found on the way: the search's range contains encoders of 214,525,056 parameters (depth 6, multiplier 3, ResNet;
 the real module built and counted), 818 MiB of float32 per member before the optimiser's state.
 
+**The search's space in the model builder (D-200), prototype of 2026-11-29.** The builder's left panel has two
+tabs, "One model" (the drawn model's hyper-parameters, as above) and "The search's space". The second sets, for
+each of the 24 axes of `JOINT_KNOB_ORDER` grouped by block (encoder, metric term, replicate term, flow,
+optimiser), whether the search varies it (a range: two thumbs over the code's range, drawn as a thin line; levels
+for a categorical axis) or holds it at one value; the campaigns' switches `dsn_on` and `rep_on` are shown as the
+campaign sets them, not as ranges. Above the axes: a starting point (Giulia's or LindDUP's configured space, or
+the code's ranges), the searches (one or more of the six campaigns) and the shape anchors (p, d_theta,
+embedding_dim). Each axis shows, for every chosen search, whether it is searched or held and at what value, and
+suggestions applied by a click: the code's range with its provenance (`RANGE_PROVENANCE`); the project's
+configured range; a cost bound computed from the architecture (the depths, or multipliers, that keep the signal
+longer than one step until the last stage and the encoder under 100 M parameters, at the space's largest family,
+E and head); the shape rules (`hidden_features`, the anchor E); a fix for each problem. Under the depth, a map of
+the encoder's parameters over depth 2-7 x multiplier 1.2-3.6 at the drawn model's family, E and head, with the
+space outlined, the drawn model ringed and a dot where the signal reaches one step before the last stage; a
+click on a cell of depth 3-6 and multiplier 1.5-3.0 draws it. Then the settings fixed outside the space and the
+GP's budget (initial points, rounds, trials per round). On the right: the configuration's search keys as JSON,
+with a copy button and how to merge them into the project's file, and the problems that stop it going into a
+configuration -- the schema of `hpc/pipeline/config.py` (`_check_value`, kind `space_overrides`; a searches list
+whose entries carry `max_cores`; `search.flow.conditioner_hidden_layers` an integer of 1 or more, so the drawn
+model's 0 cannot be written), the errors of `apply_overrides`, the canonical values (an override that excludes
+the value canonicalisation writes into a free axis), the draws' hard lower bound 4 d_theta where a chosen search
+can switch the replicate term on, and the one-level categorical hold that the configuration cannot write (D-200).
+Rules taken from the code: the pooling's override is written whenever the pooling is searched, since that is what
+frees the campaigns' pin (D-086), and never when it is held at 1; an axis left at the code's range follows it
+when the anchors change. The drawing shows the space's smallest and largest encoders as outlines; the HUD, the
+searched axes per search, the trials per search and the encoders' sizes.
+Checks, all run on 2026-11-29: the space's port against the real code (286); the architecture's port on the
+panel's whole domain, depth 1-7 x multiplier 1.10-4.00 (506: 413 stage allocations, 38 encoders built as the
+real modules, 50 formula counts, 5 forward passes; the closed form equals the real modules' count at all 38);
+the frame's component (592: every hole of the markup in both tabs, every control of every axis from both
+presets, the two presets against `giulia.json` and `linddup.json` key by key, a map cell under batched
+setState); and 214 of the blocks it wrote, merged into the project's file and run through the real code
+(`config.validate`, `apply_overrides`, and the GP's replay as the tuner runs it: points of each campaign's space
+through `config_from_point`, `point_from_config` and skopt's space), on which the builder's verdict and its
+classes of problem agree in all 214. The engine's check now counts 2,674.
+Found on the way `[CODE sci/tool@491abb2, run 2026-11-29]`: (1) `config.py` and `apply_overrides` accept an
+override that excludes a canonical value. With `margin` [0.3, 0.6] under S-A2 (`dsn_on` searched), or under
+S-A2-only with a loss type that does not read the margin, canonicalisation writes 0.2 and skopt's
+`Optimizer.tell` refuses the replayed point (ValueError; scikit-optimize 0.10.2), so the ledger cannot be
+replayed into the GP; J27 checks only the code's own ranges. (2) `apply_overrides` does not check the draws'
+lower bound 4 d_theta that `default_joint_space` states. Neither is fixed: the code is the pipeline's.
+
 **The logo, second form (D-198).** The clean motion (all points move together), no words under the
 name (the name and one small mark per form stay), a form every 3.0 s, five forms that loop: (1) the
 probe; (2) the raster; (3) the encoder and the flow in one picture, an hourglass -- the encoder's stages
