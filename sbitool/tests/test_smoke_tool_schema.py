@@ -13,6 +13,7 @@ Checks
     test_t40b_recording    Recording.check and duration_s
     test_t40c_sources      the source groups: the modules imported, their digests; SourceError
     test_t40d_cli_static   python3 -m sbitool without a command; the package's imports
+    test_t40e_sweep        the detection's sweep spans a sample (D-216)
 
 Run
     OMP_NUM_THREADS=2 SBIX_CLONE=<Sbi-extractor checkout> \
@@ -609,6 +610,80 @@ def test_t40d_cli_static():
         assert not bad, (fname, sorted(bad))
 
 
+def test_t40e_sweep():
+    """The sweep spans a sample (specs/SPEC.md block 40, T40e; D-216)."""
+    base = _valid_manifest()["extraction"]
+    both = ("extraction.detection.exclude_sweep_ms", "extraction.fs_raw_hz")
+
+    def probs_for(sweep, fs, detection=True):
+        ext = copy.deepcopy(base)
+        ext["fs_raw_hz"] = fs
+        if detection:
+            ext["detection"]["exclude_sweep_ms"] = sweep
+        else:
+            ext["detection"] = None
+        return S.validate_extraction(ext)
+
+    # valid: 1.0 ms at 10 kHz, 20 kHz, 1 kHz; 0.1 ms at 10 kHz is exactly one sample
+    for sweep, fs in ((1.0, 10000.0), (1.0, 20000.0), (1.0, 1000.0), (0.1, 10000.0), (1, 30000)):
+        assert probs_for(sweep, fs) == [], (sweep, fs, probs_for(sweep, fs))
+        assert S.sweep_samples(sweep, fs) >= 1
+    assert S.sweep_samples(0.1, 10000.0) == 1 and S.sweep_samples(1.0, 20000.0) == 20
+    # refused: shorter than one sample -- exactly one problem, naming both keys
+    for sweep, fs in ((0.05, 10000.0), (0.9, 1000.0), (0.0333, 30000.0), (1e-9, 10000.0)):
+        probs = probs_for(sweep, fs)
+        assert len(probs) == 1, (sweep, fs, probs)
+        assert all(k in probs[0] for k in both), probs
+        assert S.sweep_samples(sweep, fs) == 0
+    # the same through the manifest's validator
+    man = _valid_manifest()
+    man["extraction"]["detection"]["exclude_sweep_ms"] = 0.05
+    probs = S.validate_manifest(man)
+    assert len(probs) == 1 and all(k in probs[0] for k in both), probs
+    # no detection: never this problem, whatever the rate
+    for fs in (10.0, 1000.0, 30000.0):
+        assert probs_for(None, fs, detection=False) == [], fs
+    # a wrong or missing value has its own problem and not this one
+    for sweep, fs in ((0.0, 10000.0), (-1.0, 10000.0), ("1", 10000.0), (True, 10000.0),
+                      (float("nan"), 10000.0), (0.05, 0.0), (0.05, "x"), (0.05, float("inf"))):
+        probs = probs_for(sweep, fs)
+        assert len(probs) == 1, (sweep, fs, probs)
+        assert not all(k in probs[0] for k in both), (sweep, fs, probs)
+    ext = copy.deepcopy(base)
+    del ext["detection"]["exclude_sweep_ms"]
+    assert S.validate_extraction(ext) == ["missing key extraction.detection.exclude_sweep_ms"]
+    # a product beyond the float range is not "no sample"
+    assert S.sweep_samples(1e300, 1e300) >= 1
+    assert probs_for(1e300, 1e300) == []
+    # the rule is the library's: its expression in the installed source, and its behaviour
+    try:
+        import spikeinterface
+        from spikeinterface.sortingcomponents.peak_detection import by_channel
+    except ImportError as exc:
+        raise unittest.SkipTest("the rule holds on every case above; SpikeInterface is absent, "
+                                "so its expression was not compared: %s" % exc)
+    src = open(by_channel.__file__, encoding="utf8").read()
+    expr = "int(exclude_sweep_ms * recording.get_sampling_frequency() / 1000.0)"
+    assert expr in src, ("SpikeInterface %s no longer computes the sweep as %s: re-read "
+                         "by_channel.py and sweep_samples" % (spikeinterface.__version__, expr))
+    import numpy as np
+    from spikeinterface.core import NumpyRecording
+    from sbitool.recordings import si as SI
+    rng = np.random.default_rng(0)
+    fs, n = 10000.0, 20000
+    x = rng.normal(0.0, 1.0, size=(n, 2)).astype(np.float32)
+    x[2000::2000, 0] -= 40.0            # nine clear negative peaks on channel 0
+    rec = NumpyRecording([x], sampling_frequency=fs, channel_ids=[0, 1])
+    rec.set_dummy_probe_from_locations(np.array([[0.0, 0.0], [60.0, 0.0]]))
+    found = {}
+    for sweep in (0.05, 0.1, 1.0):
+        det = dict(S.DETECTION_DEFAULT, exclude_sweep_ms=sweep)
+        r = SI.from_recording(rec, det, name="t40e")
+        found[sweep] = int(sum(len(v) for v in r.spikes.values()))
+    assert found[0.05] == 0, found       # what the schema now refuses: no peak, no error
+    assert found[0.1] >= 9 and found[1.0] >= 9, found
+
+
 _FAKE_ARGV = []
 
 
@@ -620,7 +695,8 @@ def _fake_main(argv):
 CHECKS = [("test_t40a_validators", test_t40a_validators),
           ("test_t40b_recording", test_t40b_recording),
           ("test_t40c_sources", test_t40c_sources),
-          ("test_t40d_cli_static", test_t40d_cli_static)]
+          ("test_t40d_cli_static", test_t40d_cli_static),
+          ("test_t40e_sweep", test_t40e_sweep)]
 
 
 def main():

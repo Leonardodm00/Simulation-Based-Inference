@@ -200,6 +200,19 @@ def _iso_time(v):
 
 # ---------------------------------------------------------------- extraction
 
+def sweep_samples(exclude_sweep_ms, fs_raw_hz):
+    """The number of samples SpikeInterface's `by_channel` detector excludes
+    on each side of a candidate peak: int(exclude_sweep_ms * fs / 1000.0),
+    the expression of its source, in floating point as there. With 0 the
+    detector keeps no sample to test and returns no peak, without an error.
+    Both arguments finite and > 0; a product beyond the float range counts
+    as the largest integer a caller needs (it is >= 1)."""
+    x = float(exclude_sweep_ms) * float(fs_raw_hz) / 1000.0
+    if not math.isfinite(x):
+        return 2 ** 62
+    return int(x)
+
+
 def _extraction(probs, path, d):
     if not _keys(probs, path, d, EXTRACTION_KEYS):
         return
@@ -227,6 +240,19 @@ def _extraction(probs, path, d):
             for k in ("detect_threshold", "exclude_sweep_ms"):
                 if k in det:
                     _num(probs, _join(dp, k), det[k], 0.0)
+            # [2026-11-29, D-216; SPEC sec. 2.7, block 40's amendment] the
+            # sweep spans a sample. Checked only when both values are valid
+            # on their own: a missing or wrong one has its own problem.
+            sweep, fs = det.get("exclude_sweep_ms"), d.get("fs_raw_hz")
+            if _is_num(sweep) and _is_num(fs) and sweep > 0 and fs > 0:
+                n = sweep_samples(sweep, fs)
+                if n < 1:
+                    probs.append(
+                        "%s %s at %s %s is %d samples: it must span at least one sample "
+                        "(about %g ms at this rate); with none the detection tests no sample "
+                        "and finds no peak"
+                        % (_join(dp, "exclude_sweep_ms"), _r(sweep), j("fs_raw_hz"), _r(fs), n,
+                           1000.0 / float(fs)))
 
 
 def validate_extraction(data):

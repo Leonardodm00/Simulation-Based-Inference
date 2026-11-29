@@ -1143,7 +1143,7 @@ reads).
 exactly `DETECTION_KEYS` (D-176): `method` "by_channel", `peak_sign`
 "neg", `detect_threshold` (the multiple of the channel's noise level, its
 MAD-based estimate, below which a negative peak is a spike; 5),
-`exclude_sweep_ms` (the least time between two peaks of one channel; 1.0):
+`exclude_sweep_ms` (the least time between two peaks of one channel; 1.0) [2026-11-29, D-216: it must span at least one sample, floor(exclude_sweep_ms fs_raw_hz / 1000) >= 1; SpikeInterface turns it into that many samples on each side of a candidate peak, and with zero it keeps no sample to test and returns no peak, silently; block 40 refuses it]:
 the arguments of SpikeInterface's `detect_peaks`, written by the bundle's
 author). The rule is the extractor's, imported:
 the electrodes are partitioned into `n_subsets` disjoint subregions of
@@ -1422,13 +1422,13 @@ electrode e over a span [t0, t1) of the recording, 0 <= t0 < t1 <= T_rec, with n
 of e at times in [t0, t1): the spike count n_e; the firing rate n_e / (t1 - t0) [Hz]; the coefficient of
 variation of the n_e - 1 inter-spike intervals, their standard deviation (ddof 0) over their mean, for
 n_e >= 4 and undefined otherwise; and a burst statistic whose definition is not yet agreed (to be
-proposed from the literature, then added). The specifics of the IFR (bin width, smoothing width,
+proposed from the literature, then added). [corrected 2026-11-29: defined, D-217; "The burst statistic" below.] The specifics of the IFR (bin width, smoothing width,
 electrodes per region, threshold) are set when a model is prepared, in the author layer, with a live
 preview, and nowhere else: one configuration defines the extraction of the simulated data and of the
 recordings alike, and everything must match (D-190 (4)); with an existing model they are shown and not
 editable (D-176).
 
-**The burst statistic: proposal, not yet confirmed by the user (2026-11-28).** Bursts of one electrode
+**The burst statistic: proposal of 2026-11-28** [corrected 2026-11-29: replaced by the definition of D-217 in the next paragraph, which changes it in one point -- no burst found is a count and a rate of zero, not an undefined value -- and settles the implementation: no Python library has the method]**.** Bursts of one electrode
 are detected with the MaxInterval method: a series of consecutive spikes is a burst when it meets five
 fixed thresholds, the same on every electrode. The method and the values are those of Cotterill et al.
 2016 (J Neurophysiol 116:306-321, doi 10.1152/jn.00093.2016; PubMed, full text read in PMC4969396),
@@ -1447,6 +1447,33 @@ MaxIntervalPy) were seen in a web search and are not yet inspected; one of them 
 installable, separable and agrees with the reference's three phases (detection, merging, quality
 control) on planted trains, and otherwise the three phases are written here and tested against planted
 bursts.
+
+**The burst statistic (D-217, 2026-11-29; by the delegation of D-215; block 64).** For an electrode e and a span
+[t0, t1) of the recording, 0 <= t0 < t1 <= T_rec [s], let s_1 <= ... <= s_n be the spike times of e in [t0, t1),
+n = n_e(t0, t1), and d_i = s_{i+1} - s_i, i = 1, ..., n - 1, the inter-spike intervals [s]. Five thresholds, the
+same for every electrode: a = `max_begin_isi_s` (0.17 s), b = `max_end_isi_s` (0.3 s), g = `min_ibi_s` (0.2 s),
+D_min = `min_duration_s` (0.01 s), m = `min_spikes` (3); 0 < a <= b, g >= 0, D_min >= 0, m an integer >= 2.
+Phase 1, detection: the train is cut at every i with d_i > b into pieces [u, v] of consecutive spikes with
+d_j <= b for u <= j < v; in a piece with v > u, p = min{ i in {u, ..., v - 1} : d_i < a }, and if p exists the
+piece carries one candidate burst, the spikes p, ..., v. Phase 2, merging: for consecutive candidates
+(p_{k-1}, q_{k-1}), (p_k, q_k) with gap G_k = s_{p_k} - s_{q_{k-1}}, candidate k is merged into its predecessor
+iff G_k < g (chains merge into one). Phase 3, quality: a burst (p, q) is kept iff q - p + 1 >= m and
+s_q - s_p >= D_min. The bursts kept are (p_k, q_k), k = 1, ..., K_e(t0, t1). Shown per electrode and span: the
+burst count K_e(t0, t1); the burst rate K_e(t0, t1) / ((t1 - t0) / 60) [bursts per minute]; the share of spikes in
+bursts, (sum over k of (q_k - p_k + 1)) / n_e(t0, t1) in [0, 1], undefined only for n_e(t0, t1) = 0. No burst
+found (always the case for n_e(t0, t1) < m) is a count and a rate of 0. The comparisons are strict as in the
+reference code (< a starts, > b ends, < g merges, < m or < D_min rejects). With g <= b phase 2 never merges
+(G_k >= d_{q_{k-1}} > b), so it is inactive at the defaults. Only the spikes inside the span are used: a burst
+crossing t0 or t1 is seen by its part inside. The thresholds are absolute times: a train whose intervals stay
+below a (regular firing above 1 / a = 5.9 Hz at the default) is one long burst, so the five values are settings
+of the expert layer, shown with the numbers. The statistic describes a recording for inspection; it enters
+neither the extraction, nor the windows, nor the training. Sources and the check are in D-217: the method, its
+values and its recommendation from Cotterill et al. 2016 (J Neurophysiol 116:306-321, doi 10.1152/jn.00093.2016,
+full text read), the three numbers as meaRtools reports them (Gelfman et al. 2018, PLoS Comput Biol 14:e1006506,
+doi 10.1371/journal.pcbi.1006506, full text read), the reference function `mi.find.bursts` of the R package
+sjemea read; `docs/tool/checks/burst_definition_check.py` compares this definition with a port of that function
+(6000 trains, no disagreement). No Python library has the method (elephant 1.2.1, SpikeInterface 0.106 and
+autoMEA 0.0.19 inspected): the three phases are custom code in block 64.
 
 **The settings of a step (D-193).** A step that has settings offers one window for them: it opens from
 the top over the page, animated, the page behind it blurred, and closes the same way. Each setting
@@ -1711,7 +1738,7 @@ recording as given); an upper firing-rate threshold (it changes the regions, so 
 needs the same rule); the noise level and the peak amplitude per electrode (computed by the detector, discarded);
 a check of the window length against the bank (`_extraction_vs_bank` compares the bin width and the electrodes
 per region only; no bank records the smoothing width); saving computed results between sessions; a preview on a
-span (the rates and the partition are defined on the whole recording); the burst statistic (undefined).
+span (the rates and the partition are defined on the whole recording); the burst statistic (undefined). [2026-11-29: the build order is approved (D-213) and outlined as blocks 55 to 61 at the end of sec. 5; the upper threshold is block 63 (D-214), the burst statistic is defined (D-217) and is block 64.]
 Found in the code on the way `[CODE sci/tool@6c28dfb, read 2026-11-29]`, none fixed: `search.flow.num_bins` is
 validated and recorded but never reaches the trainer (trials and best fits train with the space's fixed 10);
 `one_minus_beta2` and `sep_warmup_frac` are never passed to the runner (the trainer's defaults match them); the
@@ -8075,9 +8102,20 @@ plan; Confirmed: yes 2026-11-17]
   - T40d `python3 -m sbitool` without a command exits 2 and lists the
     commands; the package's own modules import nothing outside the
     standard library, numpy and the libraries their block names (static).
+  - T40e [2026-11-29, D-216] the sweep spans a sample: with a `detection` block,
+    `validate_extraction` gives exactly one problem naming `extraction.detection.exclude_sweep_ms` and
+    `extraction.fs_raw_hz` iff int(exclude_sweep_ms * fs_raw_hz / 1000.0) < 1 (the expression of
+    SpikeInterface's `by_channel` detector, in floating point as there); cases: 1.0 ms at 10 kHz, 20 kHz and
+    1 kHz valid; 0.05 ms at 10 kHz and 0.9 ms at 1 kHz refused; 0.1 ms at 10 kHz valid (exactly one
+    sample); `detection` null: no such problem whatever the rate; a key missing or of a wrong type gives its
+    own problem and not this one; the expression is asserted equal to the one in the installed
+    SpikeInterface source (skipped with the reason when the library is absent).
 - Status: smoke-tested 2026-11-27 (4 of 4 checks, `test_smoke_tool_schema.py`;
   six mutations each caught, one of them as a hang: T40a a table of 54
   single faults and a fuzz of more than 5,000 odd values, none raising).
+- Amendment (2026-11-29, D-216): `validate_extraction` and `validate_manifest` refuse a `detection` whose
+  `exclude_sweep_ms` is shorter than one sample at the block's `fs_raw_hz` (sec. 2.7). Before, the schema
+  accepted it and the detection found nothing, without an error.
 - Build notes (2026-11-27, plumbing): the card's `training.members` is the
   integer M; the members' seeds are strictly ascending; `provenance`'s
   `project`, `ensemble`, `search`, `campaign`, `commit` are non-empty
@@ -8410,7 +8448,7 @@ plan; Confirmed: yes 2026-11-17]
   [2026-11-27, wave B's contract, after block 43's report] The grid of a
   recording: its `grid` when it has one (`grid_width`, `index_base` and
   `pitch_um` each equal to the extraction's; a null pitch on either side
-  is not compared); for a recording with positions and no grid (the
+  is not compared) [corrected 2026-11-29, D-216: only the recording's pitch can be null (the `ptrain` adapter without `pitch_um`); the extraction's cannot, block 40 requires a positive number, so that a bundle always states its device's pitch (Q-T2). The code's guard for a null extraction pitch is unreachable through a valid bundle and is left in place.]; for a recording with positions and no grid (the
   `spikeinterface` adapter's), `layout.as_grid(positions_um)` gives the
   linear index of each electrode on the smallest square grid that holds
   them, its pitch must equal the extraction's `pitch_um` within 1 um, and
@@ -9024,6 +9062,136 @@ Planned 2026-11-28 (D-190 (2)); each entry is completed before its wave starts.
   preprocessing layout (one configuration for the simulated data and the recordings, D-190 (4));
   the progress of a simulation, a training and a search at the expert's level (D-192; started by
   the viewer or followed from the jobs' files: not decided). Wave C.
+
+### Blocks 55-64: what the prototypes of 2026-11-29 need (outlines; D-213, D-214, D-217)
+
+Planned 2026-11-29. The order of blocks 55 to 61 is the user's (D-213: "Build order. That's perfect"). Each entry
+below is an outline: its interface is agreed with the user and written here in full before any logic. Block 62
+is on `sci/pipeline` (the pipeline's fixes, D-216). The points under "To agree" are open questions, not choices.
+
+### Block 55: one call that runs a project
+
+- Purpose: `python3 -m sbitool run <project>.json` takes a project from its configuration to its results in
+  three stages run in order, each stopping the next when it fails (D-206): the smoke tests (block 57), a dry
+  run, the whole chain. It wraps the pipeline's sequencer; it does not replace it.
+- Modules: `sbitool/run.py` (new).
+- To agree: what the dry run does -- today's prints the plan and the refusals and trains nothing; the screens
+  show one that trains, which would be a reduced chain (which reduction, on which data); where each stage
+  writes its report; the command's final name (D-206 left it a proposal); what "the whole chain" starts and
+  what it only follows (the open question of block 54).
+- Depends on: 56, 57. Roadmap `tool`, step S5.
+- Status: drafted (outline 2026-11-29).
+
+### Block 56: the local runner
+
+- Purpose: the chain runs on the user's computer as well as on a cluster (D-206): the sequencer hands a job to
+  a runner; today the only runner is PBS. A second runner starts the same job scripts as local processes
+  under the configuration's core cap.
+- Modules: `sbitool/runner_local.py` (new) and the sequencer's hand-over to a runner (in `hpc/pipeline`, on
+  `sci/pipeline`: a block of its own there when the interface is agreed).
+- To agree: which stages may run locally (the simulated bank is the large one); the core rule locally; GPU;
+  what a local run records so that the run sheet and the evaluation read it as they read a cluster run.
+- Depends on: none. Roadmap `tool`, step S5.
+- Status: drafted (outline 2026-11-29).
+
+### Block 57: one command for the smoke tests
+
+- Purpose: `python3 -m sbitool smoke` runs the package's and the pipeline's smoke suites and prints one table
+  (suite, PASS / FAIL / SKIP with the reason, time), exit status 0 only when nothing failed; it is stage 1 of
+  block 55 and what a user runs after an install.
+- Modules: `sbitool/smoke.py` (new).
+- To agree: which suites are in the default set (some need torch, some the extractor's folder, some minutes);
+  the time limit.
+- Depends on: none. Roadmap `tool`, step S5.
+- Status: drafted (outline 2026-11-29).
+
+### Block 58: folders of recordings, and saved results
+
+- Purpose: (a) data are given as folders (D-206): list the recordings a folder holds, per adapter, and let the
+  configuration name folders; today recordings are listed through `real.cohort_config`. (b) Everything
+  computed on a recording is saved and reused (D-207): detected spikes, statistics, traces, windows, an
+  inference's result.
+- Modules: `sbitool/recordings/listing.py`, `sbitool/cache.py` (new).
+- Proposed, to confirm: the saved results live in `sbitool_cache/` inside the recordings' folder, one
+  sub-folder per recording, each result with a manifest (its parameters, the source file's size and
+  modification time, the package's version) and reused only when the manifest matches.
+- To agree: the folder keys of the configuration; what identifies a recording in a folder; file formats; what
+  is never saved.
+- Depends on: 43. Roadmap `tool`, step S4.
+- Status: drafted (outline 2026-11-29).
+
+### Block 59: the raw signal before detection -- band-pass and reference
+
+- Purpose: `si.from_recording` detects on the recording as given. The workbench shows a band-pass and a
+  reference before detection (D-207); they change the spikes, so they are part of the model's detection,
+  recorded in the bundle and applied identically wherever raw voltage is read (D-190 (4), D-176).
+- Modules: `sbitool/recordings/si.py`, `sbitool/schema.py` (`DETECTION_KEYS`).
+- Libraries: SpikeInterface's preprocessing (`bandpass_filter`, `common_reference`); no custom filter.
+- To agree: the keys and their defaults (the band; the reference: none, global, or by probe row as the
+  prototype draws it, D-212); how a bundle written before the keys existed is read (it has none: no filter,
+  no reference, as today).
+- Depends on: 43, 41. Roadmap `tool`, step S4.
+- Status: drafted (outline 2026-11-29).
+
+### Block 60: the noise level and the peak amplitude per electrode
+
+- Purpose: the detector estimates each channel's noise level and finds each peak's amplitude, and the adapter
+  discards both. Keep them with the recording and show them per electrode (D-207: "more statistics").
+- Modules: `sbitool/recordings/si.py`, `sbitool/interfaces.py` (`Recording`), `sbitool/session.py`.
+- To agree: the estimator's name and unit as shown (SpikeInterface's noise level is MAD-based; microvolts
+  need the recording's gain, else the recording's own unit is shown and said); which summary of the peak
+  amplitudes (median, and a spread); what a spike-train recording shows (nothing: it has no voltage).
+- Depends on: 59 (noise and amplitudes are those of the signal the detection saw), 49. Roadmap `tool`, step S6.
+- Status: drafted (outline 2026-11-29).
+
+### Block 61: the window length and the smoothing checked against the bank
+
+- Purpose: `export._extraction_vs_bank` compares the bin width and the electrodes per region with the bank;
+  the window length W and the smoothing width are not compared, and no bank records the smoothing width. A
+  bundle whose extraction differs from its bank's in either must be refused at export, and the workbench's
+  compliance mark (D-207) must rest on a check the code makes.
+- Modules: `sbitool/export.py`; the bank's sidecar on the pipeline side (a block of its own on
+  `sci/pipeline` when the interface is agreed).
+- To agree: what the bank's sidecar records from now on; what export does with a bank that predates the
+  record (refuse, or accept with the card saying it was not checked).
+- Depends on: 41. Roadmap `tool`, step S3.
+- Status: drafted (outline 2026-11-29).
+
+### Block 63: the upper firing-rate threshold in the extraction
+
+- Purpose (D-214): an electrode firing above an upper threshold is left out of the regions, as one below the
+  lower threshold is; the rule is part of the model's extraction: recorded with the model, applied
+  identically to the simulated data and to the recordings.
+- Rule, proposed and awaiting the user's confirmation: for each electrode e, with N_e its number of spikes in
+  the whole recording and T_rec the recording's duration [s], MFR_e = N_e / T_rec [Hz]; e is valid iff
+  theta_lo <= MFR_e <= theta_hi, both ends inclusive (the lower end as the extractor's
+  `partition_subregions` has it, `mfrs[e] >= theta`); the key is `mfr_max_hz`, absent or null meaning no
+  upper threshold, so that every existing bank, bundle and configuration gives what it gives today.
+- Modules: the extractor's `partition_subregions` and its callers (the Sbi-extractor repository);
+  `sbitool/windows.py`, `sbitool/schema.py` (`EXTRACTION_KEYS`), the bundle's manifest; the simulated data's
+  extraction.
+- To agree, beyond the rule: how a bundle without the key is read (`EXTRACTION_KEYS` is exact today); whether
+  the extractor gets the argument or the tool removes the electrodes before the partition, as it does for
+  excluded ones (D-189) -- the two give the same regions; the simulated bank built before the key.
+- Depends on: 44, 41. Roadmap `tool`, step S4.
+- Status: drafted (outline 2026-11-29; the rule to be confirmed).
+
+### Block 64: the burst statistic
+
+- Purpose (D-217): the bursts of an electrode over a span by the MaxInterval method and the three numbers of
+  sec. 2.8, "The burst statistic".
+- Modules: `sbitool/bursts.py` (new: `detect(spike_times_s, params) -> (K, 2) int array of first and last
+  spike indices`, `summary(n_spikes, bursts, t0, t1) -> dict`), `sbitool/session.py` (`statistics` gains
+  `burst_count`, `burst_rate_per_min`, `burst_spike_fraction` and returns the five values used).
+- Custom code: the three phases (no Python library has the method, D-217). Test oracles: a port of the
+  reference function `mi.find.bursts` (sjemea, GPL: in the test only, with its attribution) on seeded trains,
+  exact equality; planted trains with known counts; intervals placed exactly on each threshold; the empty
+  train, one spike, m - 1 spikes; the statement that g <= b never merges; `statistics` unchanged in its
+  existing keys.
+- To agree: nothing in the definition (D-217 stands until the user amends it); where the five values are set
+  in the viewer's settings (block 54).
+- Depends on: 49. Roadmap `tool`, step S6.
+- Status: drafted (outline 2026-11-29).
 
 ## 6. Pipeline entry points
 
