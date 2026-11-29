@@ -240,3 +240,84 @@ implementation:
     needs_theory: []
     needs_hpc: false
     jobs: []
+  - id: I57
+    title: "One command for the smoke tests"
+    summary: "python3 -m sbitool smoke: the package's and the pipeline's smoke suites in one table; stage 1 of the run command."
+    block: 57
+    parent: S5
+    depends_on: []
+    needs_theory: []
+    needs_hpc: false
+    jobs: []
+  - id: I56
+    title: "The local runner"
+    summary: "The chain's jobs run as local processes under the core cap, beside the PBS runner, so that a project can run on the user's computer."
+    block: 56
+    parent: S5
+    depends_on: []
+    needs_theory: []
+    needs_hpc: false
+    jobs: []
+  - id: I55
+    title: "One call that runs a project"
+    summary: "python3 -m sbitool run <project>.json: smoke tests, then a dry run, then the whole chain, each stage stopping the next when it fails."
+    block: 55
+    parent: S5
+    depends_on: [I56, I57]
+    needs_theory: []
+    needs_hpc: false
+    jobs: []
+  - id: I58
+    title: "Folders of recordings and saved results"
+    summary: "List the recordings of a folder and name folders in the configuration; save everything computed on a recording and reuse it only when its manifest matches."
+    block: 58
+    parent: S4
+    depends_on: [I43]
+    needs_theory: []
+    needs_hpc: false
+    jobs: []
+  - id: I59
+    title: "Band-pass and reference before detection"
+    summary: "The raw signal is filtered and referenced with SpikeInterface before the peaks are detected; the settings are part of the bundle's detection."
+    block: 59
+    parent: S4
+    depends_on: [I43, I41]
+    needs_theory: []
+    needs_hpc: false
+    jobs: []
+  - id: I60
+    title: "Noise level and peak amplitude per electrode"
+    summary: "Keep the detector's noise level and the peaks' amplitudes with the recording and show them per electrode."
+    block: 60
+    parent: S6
+    depends_on: [I59, I49]
+    needs_theory: []
+    needs_hpc: false
+    jobs: []
+  - id: I61
+    title: "Window length and smoothing checked against the bank"
+    summary: "Export refuses a bundle whose window length or smoothing width differs from its bank's; the bank records both."
+    block: 61
+    parent: S3
+    depends_on: [I41]
+    needs_theory: []
+    needs_hpc: false
+    jobs: []
+  - id: I63
+    title: "The upper firing-rate threshold in the extraction"
+    summary: "An electrode firing above an upper threshold is left out of the regions, for the simulated data and the recordings alike (rule awaiting confirmation)."
+    block: 63
+    parent: S4
+    depends_on: [I44, I41]
+    needs_theory: []
+    needs_hpc: false
+    jobs: []
+  - id: I64
+    title: "The burst statistic"
+    summary: "MaxInterval bursts per electrode and span: the burst count, the burst rate per minute and the share of spikes in bursts (D-217)."
+    block: 64
+    parent: S6
+    depends_on: [I49]
+    needs_theory: []
+    needs_hpc: false
+    jobs: []
