@@ -28,7 +28,7 @@ import re
 
 __all__ = ["Config", "ConfigError", "load_config", "unhonoured_keys",
            "SCHEMA", "SCHEMA_SYNTHETIC", "is_synthetic", "has_search_list", "NEEDS_CODE",
-           "CONFIG_VERSION"]
+           "CONFIG_VERSION", "FLOW_NUM_BINS"]
 
 CONFIG_VERSION = 11          # v11, 2026-11-17: D-148 (searches, replicate.*, real.cohort_map,
                              # bank.drop_partial_topologies); v10, 2026-10-19: D-101
@@ -117,7 +117,7 @@ SCHEMA = (
     ("search.shape_anchors.embedding_dim", "int>=1"),
     ("search.space_overrides", "space_overrides"),
     ("search.flow.conditioner_hidden_layers", "int>=1"),
-    ("search.flow.num_bins", "int>=1"),
+    ("search.flow.num_bins", "flow_num_bins"),       # block 62c, D-216: FLOW_NUM_BINS only
     ("search.n_initial_points", "int>=1"),
     ("search.gp_rounds", "int>=1"),
     ("search.trials_per_round", "int>=1"),
@@ -215,6 +215,14 @@ ALT_ARMS = {"S-A2": ("A1", "A2"), "S-A5": ("A1", "A5")}
 # configuration sizes (a smaller one would leave that job waiting for ever)
 _SIZED_JOBS = ("search.trial.ncpus", "best_fit.ncpus", "sim.ncpus", "bank.verify.ncpus")
 _SIZED_JOBS_SYNTHETIC = ("search.trial.ncpus", "best_fit.ncpus", "synthetic.bank_job.ncpus")
+
+# [block 62c, D-216] the flow's spline bins: the joint space holds them fixed
+# (joint_space.default_joint_space(...).fixed["num_bins"], plan S5.1) and the
+# tuner passes the space's value to the runner whatever the configuration says
+# (D-038 F-a), so a configuration may only state that value. The constant is
+# this module's own (stdlib only); test_smoke_block62.py asserts it equals the
+# space's.
+FLOW_NUM_BINS = 10
 
 
 def is_synthetic(data):
@@ -361,15 +369,25 @@ def _check_value(key, kind, v):
         return _check_list(bad, v, _REAL_KEYS, _check_real_item)
     elif kind == "synthetic_search_list":
         return _check_list(bad, v, _SEARCH_KEYS, _check_search_item)
+    elif kind == "flow_num_bins":
+        # [block 62c, D-216] the value the joint space holds fixed, and no other
+        if not (_is_int(v) and v == FLOW_NUM_BINS):
+            return bad + ("must be %d, the value the joint space holds fixed (plan S5.1; D-038 F-a: "
+                          "the tuner passes the space's value to the runner whatever the "
+                          "configuration says), got %r" % (FLOW_NUM_BINS, v))
     elif kind == "space_overrides":
+        # [block 62c, D-216] one value is a hold ([level] for a categorical axis, [v, v] for a
+        # numeric one); whether the axis is categorical is apply_overrides' check (the schema
+        # has no table of the axes): the inputs check and the tuner make it
         if not isinstance(v, dict):
             return bad + "must be an object axis -> [lo, hi] or [levels]"
         for axis, rng in v.items():
             if not (isinstance(axis, str) and re.match(r"^[a-z0-9_]+\Z", axis)):
                 return bad + "axis name %r is not [a-z0-9_]+" % (axis,)
-            if not (isinstance(rng, list) and len(rng) >= 2
+            if not (isinstance(rng, list) and len(rng) >= 1
                     and all(_is_num(x) or isinstance(x, str) for x in rng)):
-                return bad + "%s must be a list of at least two values, got %r" % (axis, rng)
+                return bad + ("%s must be a non-empty list of values ([lo, hi], [levels], or one "
+                              "value to hold the axis), got %r" % (axis, rng))
             if len(rng) == 2 and all(_is_num(x) for x in rng) and rng[0] > rng[1]:
                 return bad + "%s: lo > hi in %r" % (axis, rng)
     else:

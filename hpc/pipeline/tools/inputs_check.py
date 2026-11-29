@@ -25,6 +25,16 @@ _resolved_n_workers x n_params_per_worker of the task's job_args.json, f(t, k)
 _failures.jsonl, partial iff f < K, a refusal iff f > K; and a `searches`
 list is named with its core caps.
 
+Block 62c (D-216): one row per search, `search space <name>` (the name of the
+`searches` entry; the campaign for the single search of `searches` null): the
+joint space the tuner will build, from this checkout's
+hpc/joint/stage4/joint_space.py loaded afresh for each search (apply_overrides
+changes the module's campaign table; no bytecode written), with
+default_joint_space(p, embedding_dim, d_theta, overrides=search.space_overrides)
+from search.shape_anchors, then override_problems(spec, campaign): OK with the
+campaign's free axes, FAIL with each problem or with the exception the space
+raises.
+
 Every check prints one line, OK / FAIL / WARN / NOTE: a FAIL means a stage
 would refuse, or run on inputs the configuration does not describe; a WARN
 is for the user to read (above all: the campaign changed recently, so a job
@@ -85,6 +95,9 @@ DISPATCH_KEYS = ("_resolved_n_workers", "n_params_per_worker")   # K(t), their p
 COHORT_MAP_REL = ("export_windows", "cohort_map.py")
 COHORT_MAP_MODULE = "sbix_cohort_map"     # the name it is loaded under (never a cached import)
 PULL_BLOCK9 = "the Sbi-extractor checkout has no Block 9: pull it"
+# [block 62c] the joint space the tuner builds (this checkout's), loaded afresh per search
+JOINT_SPACE_REL = ("joint", "stage4", "joint_space.py")     # under <checkout>/hpc
+JOINT_SPACE_MODULE = "inputs_check_joint_space"   # the name it is loaded under (never a cached import)
 BOX_RTOL = 1e-12            # float64 roundoff on a JSON-read bound (the bank plan's)
 EXIT_FAIL, EXIT_USAGE = 1, 2
 GAP_FILES_CAP = 20000       # iteration files whose times the pace reads, at most
@@ -441,6 +454,88 @@ def check_cohort_map(F, d, man, man_path):
               % (type(cm).__name__, type(exc).__name__, exc))
         return
     F.add("OK", label, text)
+
+
+# --- block 62c: the search's space (joint_space, block 62a's override_problems) ---------
+
+def joint_space_path():
+    """This checkout's hpc/joint/stage4/joint_space.py (the tool's own
+    checkout: the configuration module it validates with is this one's)."""
+    return os.path.join(os.path.dirname(_PIPE), *JOINT_SPACE_REL)
+
+
+def load_joint_space(path=None):
+    """joint_space loaded from its file as a NEW module object (its campaign
+    table as the file defines it: apply_overrides mutates CAMPAIGNS, so one
+    search's overrides must not reach the next one's space); no bytecode
+    written. (module, None) or (None, the reason)."""
+    path = path or joint_space_path()
+    if not os.path.isfile(path):
+        return None, "%s absent" % path
+    spec = importlib.util.spec_from_file_location(JOINT_SPACE_MODULE, path)
+    mod = importlib.util.module_from_spec(spec)
+    sys.modules[JOINT_SPACE_MODULE] = mod                # a dataclass looks its module up by name
+    try:
+        with _no_bytecode():
+            spec.loader.exec_module(mod)
+    except Exception as exc:       # noqa: BLE001 -- reported, never hidden
+        sys.modules.pop(JOINT_SPACE_MODULE, None)
+        return None, "%s cannot be imported: %s: %s" % (path, type(exc).__name__, exc)
+    return mod, None
+
+
+def search_spaces(d):
+    """[(row name, campaign)] of the configuration's searches, in order: each
+    entry of a `searches` list by its name; the single search of `searches`
+    null by its campaign."""
+    qs = d.get("searches")
+    if isinstance(qs, list):
+        return [(q["name"], q["campaign"]) for q in qs]
+    return [(d["search"]["campaign"], d["search"]["campaign"])]
+
+
+def check_search_space(F, d, name, camp):
+    """The `search space <name>` row: the space of `camp` with the
+    configuration's shape anchors and overrides, as the tuner builds it (its
+    default_joint_space), and override_problems' verdict on it (block 62)."""
+    label = "search space %s" % name
+    s = d["search"]
+    sa = s["shape_anchors"]
+    JS, why = load_joint_space()
+    if JS is None:
+        F.add("FAIL", label, "%s: joint_space cannot be loaded: %s" % (camp, why))
+        return
+    try:
+        try:
+            spec = JS.default_joint_space(int(sa["p"]), int(sa["embedding_dim"]), int(sa["d_theta"]),
+                                          overrides=s["space_overrides"])
+        except Exception as exc:   # noqa: BLE001 -- reported, never hidden
+            F.add("FAIL", label, "%s: the space refuses search.space_overrides %s: %s: %s"
+                  % (camp, json.dumps(s["space_overrides"], sort_keys=True),
+                     type(exc).__name__, exc))
+            return
+        try:
+            problems = JS.override_problems(spec, camp)    # read from the module at call time
+        except NotImplementedError as exc:
+            F.add("FAIL", label, "%s: joint_space.override_problems is the contract's stub (%s): "
+                  "this checkout has no block 62a -- pull it" % (camp, exc))
+            return
+        except Exception as exc:   # noqa: BLE001 -- reported, never hidden
+            F.add("FAIL", label, "%s: override_problems raised %s: %s"
+                  % (camp, type(exc).__name__, exc))
+            return
+        if problems:
+            F.add("FAIL", label, "%s: the tuner cannot search this space (block 62): %s"
+                  % (camp, "; ".join("%s: %s" % (a, m) for a, m in problems)))
+            return
+        try:
+            n_free = len(JS.free_axes(camp))      # the campaign table after the overrides' pins
+        except Exception as exc:   # noqa: BLE001 -- reported, never hidden
+            F.add("FAIL", label, "%s: free_axes raised %s: %s" % (camp, type(exc).__name__, exc))
+            return
+        F.add("OK", label, "%s: %d free axes" % (camp, n_free))
+    finally:
+        sys.modules.pop(JOINT_SPACE_MODULE, None)
 
 
 def run_checks(cfg, max_files, quiet_hours, use_qstat, out=None):
@@ -824,6 +919,10 @@ def run_checks(cfg, max_files, quiet_hours, use_qstat, out=None):
                  sum(caps), d["resources"]["max_cores"], d["driver"]["ncpus"],
                  ("; %d search(es) without a cap of their own: the project's cap only" % free)
                  if free else ""))
+
+    # --- block 62c: each search's space, as the tuner builds it ------------------------
+    for name, camp in search_spaces(d):
+        check_search_space(F, d, name, camp)
 
     # --- size and the queue ------------------------------------------------------
     if W:

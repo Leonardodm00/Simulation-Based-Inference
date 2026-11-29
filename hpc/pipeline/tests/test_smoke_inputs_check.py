@@ -82,6 +82,40 @@ Checks (specs/SPEC.md blocks 9 and 32, "Test oracles")
                         FAIL (no map, no manifest, drop_partial_topologies
                         false, searches null, a search without a cap);
                         dispatch_size's refusals
+    test_search_space   block 62c, with a stand-in for joint_space's
+                        override_problems that follows block 62a's contract
+                        (scripted (axis, message) pairs, installed on the
+                        module object the tool loads: STAND-IN below): one row
+                        `search space <name>` per search, OK with the free
+                        axes counted by hand from the campaign table (A1
+                        S-A1 13, A2 S-A2-only 19, A5 S-A5-only 16: the
+                        default pins less head_pool_ops, which the
+                        configuration's [0, 1] frees); a hold [level] and
+                        [v, v] lower the count by one; a scripted problem
+                        (margin [0.3, 0.6] under S-A2-only) is a FAIL of that
+                        row only, naming the axis and the message; an
+                        override naming no axis and a one-value numeric
+                        override are FAILs of every row with the space's own
+                        message; override_problems raising NotImplementedError
+                        (the stub) is a FAIL saying "pull it"; the single
+                        search (searches null) has one row, named by its
+                        campaign; a fresh import per search (a run after one
+                        that freed head_pool_ops counts it pinned again; one
+                        module object per search; nothing left in
+                        sys.modules); a fresh process writes no bytecode of
+                        hpc/joint (sys.pycache_prefix: an empty folder that
+                        would receive it)
+    test_search_space_real  block 62c against block 62a's real
+                        override_problems: the committed configuration's rows
+                        OK, margin [0.3, 0.6] a FAIL of the S-A2-only row only
+                        naming margin, an override naming no axis a FAIL of
+                        every row; SKIP while override_problems is the
+                        contract's stub (NotImplementedError): the
+                        orchestrator runs it after the merge
+
+STAND-IN: every check but test_search_space_real runs the tool with the
+stand-in installed (`use_standin`), the fresh process of test_contract too
+(through `run_fresh`).
 
 Run
     SBIX_CLONE=<Sbi-extractor checkout> python3 hpc/pipeline/tests/test_smoke_inputs_check.py [check ...]
@@ -117,6 +151,47 @@ for _p in (_PIPE, _HERE, os.path.join(_PIPE, "tools")):
 
 import standin as ST            # noqa: E402
 import inputs_check as IC       # noqa: E402
+
+# --- block 62c: the stand-in for joint_space.override_problems (block 62a's contract) ---------
+# The tool reads `override_problems` from the module object load_joint_space returns,
+# at call time; the stand-in wraps the tool's own loader and replaces the function on
+# that object. Contract: (spec, campaign_name) -> [(axis, message)] in JOINT_KNOB_ORDER's
+# order, [] when usable; pure (it reads spec.anchored_to["overrides"], mutates nothing).
+_REAL_LOAD = IC.load_joint_space
+SPACE_SCRIPT = []    # [(axis, override value, campaigns, message)]: what the stand-in reports
+SPACE_CALLS = []     # [(module object, campaign, the spec's recorded overrides)]
+SPACE_RAISE = []     # [an exception]: the stand-in raises it (the stub's NotImplementedError)
+
+
+def _standin_for(JS):
+    order = JS.JOINT_KNOB_ORDER
+
+    def override_problems(spec, campaign_name):
+        if campaign_name not in JS.CAMPAIGNS:
+            raise KeyError("unknown campaign %r" % (campaign_name,))
+        ov = dict(spec.anchored_to.get("overrides") or {})
+        SPACE_CALLS.append((JS, campaign_name, ov))
+        if SPACE_RAISE:
+            raise SPACE_RAISE[0]
+        out = [(a, m) for a, v, camps, m in SPACE_SCRIPT if ov.get(a) == v and campaign_name in camps]
+        return sorted(out, key=lambda am: order.index(am[0]))
+    return override_problems
+
+
+def _standin_load(path=None):
+    mod, why = _REAL_LOAD(path)
+    if mod is not None:
+        mod.override_problems = _standin_for(mod)
+    return mod, why
+
+
+def use_standin(on=True):
+    """The tool loads joint_space with the stand-in (on) or as it is (off)."""
+    IC.load_joint_space = _standin_load if on else _REAL_LOAD
+    del SPACE_SCRIPT[:], SPACE_CALLS[:], SPACE_RAISE[:]
+
+
+use_standin(True)
 
 PROJECT = os.path.join(_PIPE, "projects", "linddup")
 MAP_NAME = "linddup_cohort_map.csv"
@@ -590,6 +665,9 @@ def test_known_answer():
             "3 search(es): A1: S-A1, max_cores 440; A2: S-A2-only, max_cores 148; A5: S-A5-only, "
             "max_cores 148; the caps add up to 736 cores against resources.max_cores 444 (the "
             "sequencer's job takes 4 of them)"), sq    # D-185, 2026-11-28: A1's cap 440
+        # block 62c: one row per search (the stand-in reports nothing for the committed space)
+        assert [(r["check"], r["status"], r["text"]) for r in doc["checks"]
+                if r["check"].startswith("search space ")] == SPACE_OK, doc["checks"][-6:]
     finally:
         cleanup(root)
 
@@ -797,6 +875,29 @@ def _snapshot(root):
     return out
 
 
+FRESH = """import sys
+sys.path.insert(0, %r)
+if %r:
+    sys.pycache_prefix = %r
+import test_smoke_inputs_check as T
+T.use_standin(True)
+sys.exit(T.IC.main(%r))
+"""
+
+
+def run_fresh(root, prefix=None):
+    """The tool in a fresh process (every import a first one; bytecode allowed by the
+    environment) with the stand-in installed; `prefix`: sys.pycache_prefix, a folder that
+    receives every bytecode file the process writes."""
+    env = dict(os.environ)
+    env.pop("PYTHONDONTWRITEBYTECODE", None)
+    code = FRESH % (_HERE, bool(prefix), prefix or "", ["--config", _cfg(root), "--no-qstat",
+                                                         "--quiet-hours", "0"])
+    return subprocess.run([sys.executable, "-c", code], stdout=subprocess.PIPE,
+                          stderr=subprocess.STDOUT, universal_newlines=True, env=env,
+                          cwd=os.path.dirname(root), timeout=300)
+
+
 def test_contract():
     root = fresh()
     try:
@@ -805,12 +906,7 @@ def test_contract():
         assert rc == 0 and _snapshot(root) == before, "the tree changed"
         # a fresh process: every import from the tree is a first one (sbi_labels, the
         # registry's modules, the cohort map's reader); bytecode allowed by the environment
-        env = dict(os.environ)
-        env.pop("PYTHONDONTWRITEBYTECODE", None)
-        r = subprocess.run([sys.executable, os.path.join(_PIPE, "tools", "inputs_check.py"), "--config",
-                            _cfg(root), "--no-qstat", "--quiet-hours", "0"], stdout=subprocess.PIPE,
-                           stderr=subprocess.STDOUT, universal_newlines=True, env=env,
-                           cwd=os.path.dirname(root), timeout=300)
+        r = run_fresh(root)
         lines = r.stdout.splitlines()
         assert r.returncode == 0 and lines[-1] == "INPUTS CHECK: 0 FAIL, 0 WARN", lines[-5:]
         after = _snapshot(root)
@@ -1093,11 +1189,163 @@ def test_edge_cases():
     assert not bad, "\n".join(bad)
 
 
+# --- block 62c: the search's space ---------------------------------------------------------
+
+# the committed configuration's rows; the free axes counted by hand from the campaign table
+# (24 axes; S-A1 pins the 7 DSN, the 4 replicate axes and head_pool_ops: 12 free; S-A2-only
+# pins dsn_on, the 4 replicate axes and head_pool_ops: 18; S-A5-only pins rep_on, the 7 DSN
+# axes and head_pool_ops: 15), plus head_pool_ops, which the configuration's [0, 1] frees
+SPACE_OK = [("search space A1", "OK", "S-A1: 13 free axes"),
+            ("search space A2", "OK", "S-A2-only: 19 free axes"),
+            ("search space A5", "OK", "S-A5-only: 16 free axes")]
+MARGIN = [0.3, 0.6]       # SPEC block 62, oracle (O2): reported under S-A2 and S-A2-only
+
+
+def _space_rows(doc):
+    return [(r["check"], r["status"], r["text"]) for r in doc["checks"]
+            if r["check"].startswith("search space ")]
+
+
+def _override(root, axis, value):
+    edit_json(_cfg(root), lambda d: d["search"]["space_overrides"].__setitem__(axis, value))
+
+
+def test_search_space():
+    root = fresh()
+    try:
+        use_standin(True)
+        rc, out, doc = run(root)
+        assert rc == 0 and _space_rows(doc) == SPACE_OK, _space_rows(doc)
+        # one fresh module object per search, each given the configuration's overrides and its
+        # campaign; none left in sys.modules
+        assert [c for _m, c, _o in SPACE_CALLS] == ["S-A1", "S-A2-only", "S-A5-only"], SPACE_CALLS
+        assert len(set(id(m) for m, _c, _o in SPACE_CALLS)) == 3, "one import per search"
+        want_ov = json.load(open(_cfg(root)))["search"]["space_overrides"]
+        assert all(o == want_ov for _m, _c, o in SPACE_CALLS), SPACE_CALLS
+        assert IC.JOINT_SPACE_MODULE not in sys.modules
+        # a scripted problem (the contract's (axis, message)) fails that search's row only
+        use_standin(True)
+        SPACE_SCRIPT.append(("margin", MARGIN, ("S-A2", "S-A2-only"),
+                             "the canonical 0.2 is written under loss_type triplet, outside [0.3, 0.6]"))
+        _override(root, "margin", MARGIN)
+        rc, out, doc = run(root)
+        rows = _space_rows(doc)
+        assert rc == 1 and fails(doc) == ["search space A2"], (rc, fails(doc))
+        assert rows[0] == SPACE_OK[0] and rows[2] == SPACE_OK[2], rows
+        assert rows[1] == ("search space A2", "FAIL", "S-A2-only: the tuner cannot search this space "
+                           "(block 62): margin: the canonical 0.2 is written under loss_type triplet, "
+                           "outside [0.3, 0.6]"), rows[1]
+        # holds: [level] for a categorical axis, [v, v] for a numeric one, pin the axis (one free
+        # axis fewer in every campaign where it was free; margin is free in S-A2-only only)
+        use_standin(True)
+        edit_json(_cfg(root), lambda d: d["search"]["space_overrides"].update(
+            block_family=[0], margin=[0.3, 0.3]))
+        rc, out, doc = run(root)
+        assert rc == 0 and _space_rows(doc) == [
+            ("search space A1", "OK", "S-A1: 12 free axes"),
+            ("search space A2", "OK", "S-A2-only: 17 free axes"),
+            ("search space A5", "OK", "S-A5-only: 15 free axes")], _space_rows(doc)
+        # the space's own refusals (apply_overrides, called by default_joint_space): every row
+        for axis, value, text in (("no_such_axis", [0, 1], "KeyError: \"space override names no axis "
+                                   "of the joint space: 'no_such_axis'\""),
+                                  ("margin", [0.3], "ValueError: margin: a numeric override is "
+                                   "[lo, hi], got [0.3]")):
+            edit_json(_cfg(root), lambda d: d["search"].update(space_overrides={
+                "head_pool_ops": [0, 1], axis: value}))
+            rc, out, doc = run(root)
+            rows = _space_rows(doc)
+            assert rc == 1 and fails(doc) == [r[0] for r in SPACE_OK], (axis, fails(doc))
+            assert all(r[2].endswith(": the space refuses search.space_overrides %s: %s" % (
+                json.dumps({"head_pool_ops": [0, 1], axis: value}, sort_keys=True), text))
+                for r in rows), rows
+        # the stub (NotImplementedError): a FAIL saying "pull it"
+        edit_json(_cfg(root), lambda d: d["search"].update(space_overrides=want_ov))
+        use_standin(True)
+        SPACE_RAISE.append(NotImplementedError("block 62a"))
+        rc, out, doc = run(root)
+        assert rc == 1 and fails(doc) == [r[0] for r in SPACE_OK], fails(doc)
+        assert _space_rows(doc)[0][2] == ("S-A1: joint_space.override_problems is the contract's stub "
+                                          "(block 62a): this checkout has no block 62a -- pull it"), \
+            _space_rows(doc)[0]
+        # the single search: one row, named by its campaign
+        use_standin(True)
+        _v_single_search(root)
+        rc, out, doc = run(root)
+        assert rc == 0 and _space_rows(doc) == [("search space S-A1", "OK", "S-A1: 13 free axes")], \
+            _space_rows(doc)
+    finally:
+        use_standin(True)
+        cleanup(root)
+    # a fresh import per search: after a run that froze head_pool_ops' pin away ([0, 1]), a run
+    # without the override counts it pinned again (a cached module would keep it freed)
+    root = fresh()
+    try:
+        rc, out, doc = run(root)
+        assert _space_rows(doc) == SPACE_OK, _space_rows(doc)
+        edit_json(_cfg(root), lambda d: d["search"]["space_overrides"].pop("head_pool_ops"))
+        rc, out, doc = run(root)
+        assert rc == 0 and _space_rows(doc) == [
+            ("search space A1", "OK", "S-A1: 12 free axes"),
+            ("search space A2", "OK", "S-A2-only: 18 free axes"),
+            ("search space A5", "OK", "S-A5-only: 15 free axes")], _space_rows(doc)
+        # no bytecode of hpc/joint: a fresh process whose every bytecode file would go to an
+        # empty folder (sys.pycache_prefix, which mirrors the source's absolute path)
+        prefix = os.path.join(os.path.dirname(root), "pycache")
+        os.makedirs(prefix)
+        r = run_fresh(root, prefix)
+        assert r.returncode == 0, r.stdout[-2000:]
+        assert [ln for ln in r.stdout.splitlines() if ln.startswith("OK    search space ")] == [
+            "OK    %-28s %s" % (c, t) for c, _s, t in
+            [("search space A1", 0, "S-A1: 12 free axes"), ("search space A2", 0, "S-A2-only: 18 free axes"),
+             ("search space A5", 0, "S-A5-only: 15 free axes")]], r.stdout[-2000:]
+        joint = os.path.join(os.path.dirname(_PIPE), "joint")
+        written = [os.path.join(dp, n) for dp, _d, fns in os.walk(prefix) for n in fns]
+        mirror = os.path.join(prefix, joint.lstrip(os.sep))
+        assert written, "the prefix received no bytecode at all: the probe would see nothing"
+        assert not [w for w in written if w.startswith(mirror + os.sep)], \
+            [w for w in written if w.startswith(mirror + os.sep)]
+    finally:
+        cleanup(root)
+
+
+def test_search_space_real():
+    JS, why = _REAL_LOAD()
+    assert JS is not None, why
+    try:
+        JS.override_problems(JS.default_joint_space(14, 64, 14), "S-A1")
+    except NotImplementedError as exc:
+        raise unittest.SkipTest("joint_space.override_problems is block 62a's stub (%s): the "
+                                "orchestrator runs this check after the merge" % exc)
+    finally:
+        sys.modules.pop(IC.JOINT_SPACE_MODULE, None)
+    root = fresh()
+    use_standin(False)
+    try:
+        rc, out, doc = run(root)
+        assert rc == 0 and _space_rows(doc) == SPACE_OK, _space_rows(doc)
+        _override(root, "margin", MARGIN)
+        rc, out, doc = run(root)
+        rows = _space_rows(doc)
+        assert rc == 1 and fails(doc) == ["search space A2"], (fails(doc), rows)
+        assert rows[0] == SPACE_OK[0] and rows[2] == SPACE_OK[2], rows
+        assert rows[1][2].startswith("S-A2-only: the tuner cannot search this space (block 62): "
+                                     "margin: "), rows[1]
+        edit_json(_cfg(root), lambda d: d["search"].update(space_overrides={"no_such_axis": [0, 1]}))
+        rc, out, doc = run(root)
+        assert rc == 1 and fails(doc) == [r[0] for r in SPACE_OK], fails(doc)
+        assert all("names no axis of the joint space: 'no_such_axis'" in r[2]
+                   for r in _space_rows(doc)), _space_rows(doc)
+    finally:
+        use_standin(True)
+        cleanup(root)
+
+
 CHECKS = [("test_known_answer", test_known_answer), ("test_partial", test_partial),
           ("test_being_written", test_being_written), ("test_reference", test_reference),
           ("test_convergence", test_convergence), ("test_invariants", test_invariants),
           ("test_contract", test_contract), ("test_determinism", test_determinism),
-          ("test_edge_cases", test_edge_cases)]
+          ("test_edge_cases", test_edge_cases), ("test_search_space", test_search_space),
+          ("test_search_space_real", test_search_space_real)]
 
 
 def main():
