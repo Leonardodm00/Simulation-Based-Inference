@@ -33,6 +33,12 @@ identity test reserved by that handoff, and J21-J25 are new here.
        axes only.
   J27  Every canonical value lies inside its axis's range, so a
        canonicalised config can be replayed into the optimiser.
+  J35  The canonical values agree with DSNLossConfig and the runner.
+  J36-J41  [block 62a, D-216] override_problems, the oracles O1-O6 of the
+       SPEC entry: J36 the brute force (O1) with the guard and skopt's tell
+       on the same cases (O4); J37 the named cases (O2); J38 the default
+       space (O3); J39 the guard's message (O4); J40 purity (O5); J41 the
+       fixed values against the runner and the trainer (O6).
 
 Tests that need the DSN tree (the in-repo hpc/dsn) SKIP with the resolver's
 reason if it is unusable, but the parts that do not touch the DSN loss
@@ -666,6 +672,418 @@ def j35_canonical_values_match_the_loss_builder() -> str:
             % (base["margin"], base["angular_alpha_deg"], base["lambda_sep"]))
 
 
+# ---------------------------------------------------------------------------
+# Block 62a (D-216): the space refuses what it cannot replay. J36-J41 are
+# the test oracles O1-O6 of the SPEC entry.
+# ---------------------------------------------------------------------------
+
+# The test's own list of the axes skopt builds as Categorical (levels, not a
+# range). Kept here rather than read from joint_space, so the brute force of
+# J36 does not share its classification with the code it checks.
+_O_CATEGORICAL = ("block_family", "head_fusion", "head_pool_ops", "dsn_on",
+                  "loss_type", "mining_strategy", "rep_on", "batch_size_npe")
+_O_LOG_AXES = ("lr", "lambda_sep", "one_minus_beta1", "weight_decay",
+               "hidden_features")
+
+
+class _CampaignTable(object):
+    """apply_overrides rewrites JS.CAMPAIGNS (it frees and pins axes in the
+    module's table). Save the table on entry and put it back on exit, so a
+    check that applies overrides leaves the next check the table it found.
+    apply_overrides replaces Campaign objects and never mutates one, so a
+    shallow copy of the dict restores the table exactly."""
+
+    def __enter__(self):
+        self.saved = dict(JS.CAMPAIGNS)
+        return self
+
+    def __exit__(self, *exc):
+        JS.CAMPAIGNS.clear()
+        JS.CAMPAIGNS.update(self.saved)
+        return False
+
+
+def _campaigns_snapshot():
+    return dict((k, v.to_dict()) for k, v in sorted(JS.CAMPAIGNS.items()))
+
+
+def _o_spec(overrides, d_theta=26):
+    return JS.default_joint_space(p=26, embedding_dim=12, d_theta=d_theta,
+                                  n_train=20000,
+                                  overrides=(dict(overrides) if overrides
+                                             else None))
+
+
+def _o_override_sets(n, seed):
+    """n seeded override sets: sub-ranges and super-ranges of numeric axes,
+    some excluding a canonical value, one-value pins [v, v] and [level],
+    subsets of the categorical levels."""
+    rng = np.random.default_rng(seed)
+    with _CampaignTable():
+        base = _o_spec(None)
+    axes = [a for a in JS.JOINT_KNOB_ORDER if a not in ("dsn_on", "rep_on")]
+    # ranges that exclude the axis's canonical value (INACTIVE_CANONICAL);
+    # n_posterior_draws [60, 300] crosses the 4 d_theta floor instead
+    excl = {"log10_lambda_dsn": ([0.5, 1.0], [-3.0, -1.0]),
+            "margin": ([0.3, 0.6], [0.1, 0.15]),
+            "angular_alpha_deg": ([2.0, 10.0], [19.0, 20.0]),
+            "lambda_sep": ([0.2, 1.0], [1e-3, 0.05]),
+            "log10_lambda_rep": ([0.25, 1.0], [-2.0, -0.5]),
+            "warmup_frac_rep": ([0.1, 0.4], [0.05, 0.5]),
+            "n_posterior_draws": ([60, 300], [150, 400])}
+    sets = []
+    for _ in range(n):
+        k = int(rng.integers(1, 5))
+        chosen = [axes[i] for i in rng.choice(len(axes), size=k, replace=False)]
+        ov = {}
+        for axis in chosen:
+            r = base.range_of(axis)
+            if axis in _O_CATEGORICAL:
+                lv = list(r)
+                m = int(rng.integers(1, len(lv) + 1))
+                pick = [lv[i] for i in sorted(rng.choice(len(lv), size=m,
+                                                         replace=False))]
+                ov[axis] = pick
+                continue
+            lo, hi = float(r[0]), float(r[1])
+            mode = str(rng.choice(["sub", "super", "excl", "excl", "pin"]))
+            if mode == "excl" and axis in excl:
+                v = list(excl[axis][int(rng.integers(0, 2))])
+            elif mode == "pin":
+                if axis in JS._INT_AXES:
+                    x = int(rng.integers(int(lo), int(hi) + 1))
+                else:
+                    x = float(rng.uniform(lo, hi))
+                v = [x, x]
+            elif mode == "super":
+                if axis in _O_LOG_AXES:
+                    v = [lo / 2.0, hi * 2.0]
+                elif lo == 0.0:
+                    v = [0.0, hi * 1.5]
+                else:
+                    v = [lo - 0.5 * (hi - lo), hi + 0.5 * (hi - lo)]
+            else:
+                u = sorted(rng.uniform(lo, hi, size=2))
+                v = [float(u[0]), float(u[1])]
+            if axis in JS._INT_AXES:
+                v = [int(round(v[0])), int(round(v[1]))]
+                if v[0] < 1:
+                    v[0] = 1
+                if v[1] < v[0]:
+                    v[1] = v[0]
+            ov[axis] = v
+        sets.append(ov)
+    return sets
+
+
+def _o_rule_ii(spec, name):
+    """Rule (ii) recomputed from its statement, for J36's comparison."""
+    c = JS.campaign(name)
+    free = c.free()
+    pins = JS.resolved_pins(name, spec)
+    can_be_on = ("rep_on" in free) or pins.get("rep_on") == 1
+    lo = pins["n_posterior_draws"] if "n_posterior_draws" in pins \
+        else spec.n_posterior_draws[0]
+    return can_be_on and int(lo) < 4 * int(spec.anchored_to["d_theta"])
+
+
+def _o_brute_force(spec, name):
+    """The axes whose replayed coordinate leaves the space on some probe:
+    every combination of the levels of the free switch and categorical axes,
+    with the numeric axes at their lower ends and again at their upper ends,
+    sent through the real config_from_point / point_from_config round trip.
+    skopt's dimensions are used for membership only."""
+    import itertools
+    dims = JS._build_dimensions(spec, name)
+    free = JS.free_axes(name)
+    check([d.name for d in dims] == list(free), "dims out of order")
+    cat = [a for a in free if a in _O_CATEGORICAL]
+    leaves = set()
+    n_probe = 0
+    for combo in itertools.product(*[list(spec.range_of(a)) for a in cat]):
+        chosen = dict(zip(cat, combo))
+        for end in (0, 1):
+            x = [chosen[a] if a in chosen else spec.range_of(a)[end]
+                 for a in free]
+            r = JS.point_from_config(JS.config_from_point(x, name, spec=spec),
+                                     name)
+            n_probe += 1
+            for axis, v, d in zip(free, r, dims):
+                if v not in d:
+                    leaves.add(axis)
+    return leaves, n_probe
+
+
+def j36_override_problems_brute_force() -> str:
+    """J36 (O1): rule (i) equals a brute force on 200 seeded override sets
+    x six campaigns; with O4 on the same cases: space_dimensions raises
+    exactly when the list is non-empty, naming each axis, and skopt's
+    Optimizer.tell accepts r(x) for 50 seeded x of every case with none."""
+    try:
+        import skopt  # noqa: F401
+        from skopt import Optimizer
+        from skopt.space import Space
+    except ImportError as exc:
+        raise Skip("skopt not installed (%s): the brute force needs its "
+                   "dimensions for membership" % exc)
+    if not _dsn_available():
+        raise Skip("DSN tree unusable (%s): the DSN campaigns need the "
+                   "legality projection" % _dsn_status())
+    names = ("S-A1", "S-A2", "S-A5", "S-A2-only", "S-A5-only", "S-A25")
+    sets = _o_override_sets(200, seed=62)
+    n_cases = n_reported = n_clean = n_told = n_probes = 0
+    axes_seen = set()
+    for i, ov in enumerate(sets):
+        with _CampaignTable():
+            spec = _o_spec(ov)
+            for name in names:
+                n_cases += 1
+                probs = JS.override_problems(spec, name)
+                got = [a for a, _ in probs]
+                order = [JS.JOINT_KNOB_ORDER.index(a) for a in got]
+                check(order == sorted(order),
+                      "set %d %s: problems not in JOINT_KNOB_ORDER: %s"
+                      % (i, name, got))
+                leaves, n_p = _o_brute_force(spec, name)
+                n_probes += n_p
+                want = set(leaves)
+                if _o_rule_ii(spec, name):
+                    want.add("n_posterior_draws")
+                check(set(got) == want,
+                      "set %d %s %r: reported %s, brute force (+ rule ii) %s"
+                      % (i, name, ov, sorted(got), sorted(want)))
+                axes_seen |= set(got)
+                # O4: the guard
+                try:
+                    dims = JS.space_dimensions(spec, name)
+                    raised = None
+                except ValueError as exc:
+                    dims, raised = None, str(exc)
+                check((raised is not None) == bool(probs),
+                      "set %d %s: space_dimensions raised=%s with %d problem(s)"
+                      % (i, name, raised is not None, len(probs)))
+                if probs:
+                    n_reported += 1
+                    for a in got:
+                        check(a in raised, "set %d %s: the guard's message "
+                              "does not name %s: %s" % (i, name, a, raised))
+                    continue
+                n_clean += 1
+                xs = Space(dims).rvs(n_samples=50, random_state=1000 + i)
+                rs = [JS.point_from_config(
+                    JS.config_from_point(x, name, spec=spec), name) for x in xs]
+                # n_initial_points above the 50 told: tell checks membership
+                # (check_x_in_space) without fitting a GP on random ys
+                opt = Optimizer(dims, n_initial_points=1000, random_state=i)
+                opt.tell(rs, [float(k) for k in range(len(rs))])
+                n_told += len(rs)
+    check(n_reported > 0 and n_clean > 0,
+          "both outcomes must be exercised: %d reported, %d clean"
+          % (n_reported, n_clean))
+    return ("%d sets x 6 campaigns = %d cases, %d probes: reported %d, clean "
+            "%d (axes reported: %s); tell accepted %d replayed points"
+            % (len(sets), n_cases, n_probes, n_reported, n_clean,
+               ",".join(a for a in JS.JOINT_KNOB_ORDER if a in axes_seen),
+               n_told))
+
+
+def j37_override_problems_named_cases() -> str:
+    """J37 (O2): the named cases of the SPEC entry."""
+    if not _dsn_available():
+        raise Skip("DSN tree unusable (%s)" % _dsn_status())
+
+    def axes(ov, name, d_theta=26):
+        with _CampaignTable():
+            return [a for a, _ in JS.override_problems(_o_spec(ov, d_theta),
+                                                       name)]
+
+    m = {"margin": [0.3, 0.6]}
+    for name in ("S-A2", "S-A2-only"):
+        check("margin" in axes(m, name), "margin [0.3, 0.6] must be reported "
+              "under %s" % name)
+    mt = {"margin": [0.3, 0.6], "loss_type": ["triplet"]}
+    check("margin" not in axes(mt, "S-A2-only"),
+          "margin with loss_type held at triplet: not reported under S-A2-only")
+    check("margin" not in axes(m, "S-A1"),
+          "margin is pinned under S-A1: not reported")
+    with _CampaignTable():
+        sp = _o_spec(m)
+        msg = dict(JS.override_problems(sp, "S-A2"))["margin"]
+    for bit in ("0.2", "dsn_on = 0", "[0.3, 0.6]"):
+        check(bit in msg, "the message must say %r: %s" % (bit, msg))
+
+    d = {"n_posterior_draws": [60, 300]}
+    for name in ("S-A5-only", "S-A5", "S-A25"):
+        check("n_posterior_draws" in axes(d, name, 30),
+              "draws [60, 300] at d_theta 30 must be reported under %s" % name)
+    for name in ("S-A1", "S-A2", "S-A2-only"):
+        check("n_posterior_draws" not in axes(d, name, 30),
+              "draws [60, 300] at d_theta 30: not reported under %s (rep_on "
+              "pinned at 0)" % name)
+    with _CampaignTable():
+        msg = dict(JS.override_problems(_o_spec(d, 30), "S-A5"))["n_posterior_draws"]
+    check("120" in msg and "60" in msg, "the message must give 60 and the "
+          "bound 120: %s" % msg)
+    return ("margin [0.3, 0.6]: S-A2, S-A2-only yes; +triplet, S-A1 no; draws "
+            "[60, 300] at d_theta 30: S-A5-only, S-A5, S-A25 yes; S-A1, S-A2, "
+            "S-A2-only no")
+
+
+def j38_default_space_has_no_problem() -> str:
+    """J38 (O3): the default space has no problem, d_theta in {10, 26, 40, 90},
+    every campaign."""
+    names = ["S-A1", "S-A5", "S-A5-only"] + (
+        ["S-A2", "S-A2-only", "S-A25"] if _dsn_available() else [])
+    n = 0
+    for d_theta in (10, 26, 40, 90):
+        for n_train in (None, 20000):
+            with _CampaignTable():
+                spec = JS.default_joint_space(p=26, embedding_dim=12,
+                                              d_theta=d_theta, n_train=n_train)
+                for name in names:
+                    got = JS.override_problems(spec, name)
+                    check(got == [], "default space, d_theta %d, %s: %r"
+                          % (d_theta, name, got))
+                    n += 1
+    return "%d (d_theta, n_train, campaign) cases: [] each%s" % (
+        n, "" if _dsn_available() else " [DSN campaigns skipped]")
+
+
+def j39_override_problems_guard_and_skopt() -> str:
+    """J39 (O4, the named cases): space_dimensions raises with every axis in
+    its message, and builds as before when the list is empty. The 200-set
+    part of O4 runs inside J36, on the same cases."""
+    try:
+        import skopt  # noqa: F401
+    except ImportError as exc:
+        raise Skip("skopt not installed (%s)" % exc)
+    if not _dsn_available():
+        raise Skip("DSN tree unusable (%s)" % _dsn_status())
+    ov = {"margin": [0.3, 0.6], "n_posterior_draws": [60, 300],
+          "loss_type": ["joint", "joint_sep"]}
+    with _CampaignTable():
+        spec = _o_spec(ov, 30)
+        probs = JS.override_problems(spec, "S-A25")
+        check([a for a, _ in probs] == ["loss_type", "margin",
+                                         "n_posterior_draws"],
+              "S-A25 problems: %r" % (probs,))
+        try:
+            JS.space_dimensions(spec, "S-A25")
+            raise AssertionError("space_dimensions must refuse the space")
+        except ValueError as exc:
+            for a, _ in probs:
+                check(a in str(exc), "the message must name %s" % a)
+    with _CampaignTable():
+        spec = _o_spec(None)
+        for name in JS.CAMPAIGNS:
+            a = [(d.name, type(d).__name__) for d in JS.space_dimensions(spec, name)]
+            b = [(d.name, type(d).__name__) for d in JS._build_dimensions(spec, name)]
+            check(a == b, "%s: the guard must not change the dimensions" % name)
+    return "3 problems named in the refusal; the default space builds unchanged"
+
+
+def j40_override_problems_is_pure() -> str:
+    """J40 (O5): spec.to_dict() and CAMPAIGNS are identical before and after
+    a call; and the call imports neither skopt nor torch (a fresh process)."""
+    import subprocess
+    names = ["S-A1", "S-A5", "S-A5-only"] + (
+        ["S-A2", "S-A2-only", "S-A25"] if _dsn_available() else [])
+    n = 0
+    for ov in (None, {"margin": [0.3, 0.6], "n_posterior_draws": [60, 300]},
+               {"head_pool_ops": [0, 1], "loss_type": ["joint"]}):
+        with _CampaignTable():
+            spec = _o_spec(ov, 30)
+            for name in names:
+                s0, c0 = json_dump(spec.to_dict()), _campaigns_snapshot()
+                JS.override_problems(spec, name)
+                check(json_dump(spec.to_dict()) == s0,
+                      "%s: override_problems mutated the spec" % name)
+                check(_campaigns_snapshot() == c0,
+                      "%s: override_problems mutated CAMPAIGNS" % name)
+                n += 1
+    code = ("import sys; sys.dont_write_bytecode = True; "
+            "sys.path.insert(0, %r); import joint_space as JS; "
+            "sp = JS.default_joint_space(26, 12, 30, overrides={'margin': [0.3, 0.6]}); "
+            "[JS.override_problems(sp, c) for c in %r]; "
+            "bad = [m for m in ('skopt', 'torch') if m in sys.modules]; "
+            "print('IMPORTED', bad); sys.exit(1 if bad else 0)" % (_HERE, names))
+    p = subprocess.run([sys.executable, "-c", code], stdout=subprocess.PIPE,
+                       stderr=subprocess.STDOUT, universal_newlines=True)
+    check(p.returncode == 0, "a fresh process: %s" % p.stdout.strip())
+    return "%d calls leave spec and CAMPAIGNS unchanged; fresh process: %s" % (
+        n, p.stdout.strip())
+
+
+def json_dump(obj):
+    import json
+    return json.dumps(obj, sort_keys=True)
+
+
+def j41_fixed_values_match_the_runner() -> str:
+    """J41 (O6): the values the space holds fixed and the tuner does not pass
+    equal the runner's own: fixed["sep_warmup_frac"] = the default of
+    run_joint_arms.py --sep-warmup-frac, and 1 - fixed["one_minus_beta2"] =
+    the second Adam coefficient the trainer uses. Both read from the code."""
+    import ast as _ast
+    runner = os.path.abspath(os.path.join(_HERE, "..", "stage3",
+                                          "run_joint_arms.py"))
+    trainer = os.path.abspath(os.path.join(_HERE, "..", "stage2",
+                                           "joint_train.py"))
+    for f in (runner, trainer):
+        if not os.path.isfile(f):
+            raise Skip("%s not found" % f)
+    spec = _spec()
+    rt = _ast.parse(open(runner, encoding="ascii").read())
+
+    # (a) --sep-warmup-frac's default
+    sw = []
+    for n in _ast.walk(rt):
+        if isinstance(n, _ast.Call) and getattr(n.func, "attr", "") == "add_argument" \
+                and n.args and isinstance(n.args[0], _ast.Constant) \
+                and n.args[0].value == "--sep-warmup-frac":
+            sw.extend(_ast.literal_eval(k.value) for k in n.keywords
+                      if k.arg == "default")
+    check(len(sw) == 1, "found %d defaults of --sep-warmup-frac" % len(sw))
+    check(float(spec.fixed["sep_warmup_frac"]) == float(sw[0]),
+          "fixed sep_warmup_frac %r but the runner defaults to %r"
+          % (spec.fixed["sep_warmup_frac"], sw[0]))
+
+    # (b) beta2: TrainConfig's default, unless the runner's TrainConfig calls
+    # pass a literal (a pass-through of another TrainConfig's beta2 is the
+    # same value)
+    tt = _ast.parse(open(trainer, encoding="ascii").read())
+    cls = next(n for n in tt.body if isinstance(n, _ast.ClassDef)
+               and n.name == "TrainConfig")
+    init = next(n for n in cls.body if isinstance(n, _ast.FunctionDef)
+                and n.name == "__init__")
+    names = [a.arg for a in init.args.args][1:]
+    defaults = [_ast.literal_eval(d) for d in init.args.defaults]
+    beta2 = dict(zip(names[len(names) - len(defaults):], defaults))["beta2"]
+    n_calls = 0
+    for n in _ast.walk(rt):
+        if isinstance(n, _ast.Call) and getattr(n.func, "id", "") == "TrainConfig":
+            n_calls += 1
+            for k in n.keywords:
+                if k.arg == "beta2":
+                    if isinstance(k.value, _ast.Attribute) and k.value.attr == "beta2":
+                        continue
+                    beta2 = _ast.literal_eval(k.value)
+    check(n_calls >= 1, "the runner builds no TrainConfig")
+    # the trainer hands cfg.beta2 to AdamW (getattr fallback included)
+    src = open(trainer, encoding="ascii").read()
+    check('getattr(cfg, "beta2"' in src or "cfg.beta2" in src,
+          "the trainer does not pass beta2 to its optimiser")
+    want = 1.0 - float(spec.fixed["one_minus_beta2"])
+    # tolerance: 1 - 1e-3 vs 0.999 differ by float64 roundoff only (~1e-16)
+    check(abs(want - float(beta2)) < 1e-12,
+          "1 - fixed one_minus_beta2 = %r but the trainer uses beta2 = %r"
+          % (want, beta2))
+    return ("sep_warmup_frac %r = runner default; 1 - %r = trainer beta2 %r "
+            "(%d TrainConfig call(s) in the runner, none passes a literal)"
+            % (spec.fixed["sep_warmup_frac"], spec.fixed["one_minus_beta2"],
+               beta2, n_calls))
+
+
 TESTS: Dict[str, Tuple[str, Callable[[], str]]] = {
     "J20": ("control recipe identity + shuffle marginals", j20_recipe_identity),
     "J21": ("point <-> config round trip", j21_point_config_round_trip),
@@ -676,6 +1094,12 @@ TESTS: Dict[str, Tuple[str, Callable[[], str]]] = {
     "J26": ("[needs skopt+SBI_HPC_DIR] GP proposes joint configs", j26_optimiser_adapter),
     "J27": ("canonical values lie inside their searched ranges", j27_canonical_values_are_in_range),
     "J35": ("canonical values match the loss builder and the runner", j35_canonical_values_match_the_loss_builder),
+    "J36": ("[needs skopt] override_problems = brute force on 200 override sets (O1, O4)", j36_override_problems_brute_force),
+    "J37": ("override_problems: the named cases (O2)", j37_override_problems_named_cases),
+    "J38": ("override_problems: the default space has none (O3)", j38_default_space_has_no_problem),
+    "J39": ("[needs skopt] space_dimensions refuses a problem space (O4)", j39_override_problems_guard_and_skopt),
+    "J40": ("override_problems is pure (O5)", j40_override_problems_is_pure),
+    "J41": ("fixed values match the runner and the trainer (O6)", j41_fixed_values_match_the_runner),
 }
 
 

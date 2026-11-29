@@ -74,7 +74,7 @@ import dsn_locate  # noqa: E402
 __all__ = [
     "JOINT_KNOB_ORDER", "BLOCKS", "CAMPAIGNS", "RANGE_PROVENANCE",
     "JointSpaceSpec", "default_joint_space", "Campaign",
-    "campaign", "free_axes", "space_dimensions",
+    "campaign", "free_axes", "space_dimensions", "override_problems",
     "config_from_point", "point_from_config", "canonicalise_config",
     "config_key", "configs_identical", "diff_configs",
     "control_config_from", "assert_control_identity",
@@ -546,8 +546,127 @@ def override_problems(spec: JointSpaceSpec, campaign_name: str) -> List[Tuple[st
 
     Pure: imports neither skopt nor torch; mutates neither `spec` nor
     CAMPAIGNS. Contract: specs/SPEC.md, block 62.
+
+    Why the enumeration is exact: canonicalise_config reads a point only
+    through its switch and categorical coordinates (dsn_on, rep_on,
+    loss_type, mining_strategy; the legality projection moves only
+    strict_semihard, which is fixed) and writes constants (INACTIVE_CANONICAL,
+    or the spec's lower end of n_posterior_draws). A coordinate it does not
+    write is returned as given, hence inside the space. So whether an axis
+    leaves the space depends on the categorical combination alone, and one
+    representative point per combination (numeric axes at their lower ends)
+    decides it. Every free categorical and switch axis is enumerated, not
+    only the four read today, so the result stays exact if the
+    canonicalisation comes to read another one.
     """
-    raise NotImplementedError("block 62a")
+    # Custom: the enumeration of rule (i). Checked: skopt has no notion of
+    # a point's image under a canonicalisation; itertools.product is used
+    # for the combinations.
+    import itertools
+
+    c = campaign(campaign_name)
+    free = c.free()
+    pins = resolved_pins(campaign_name, spec)
+    problems: Dict[str, List[str]] = {}
+
+    # ---- rule (i): the replay ------------------------------------------
+    cat_axes = [a for a in free if _is_categorical_axis(a)]
+    levels = [tuple(spec.range_of(a)) for a in cat_axes]
+    # axis -> {written value -> [conditions]}, insertion-ordered
+    written: Dict[str, Dict[Any, List[str]]] = {}
+    for combo in itertools.product(*levels):
+        chosen = dict(zip(cat_axes, combo))
+        point = []
+        for axis in free:
+            if axis in chosen:
+                point.append(_cast(axis, chosen[axis]))
+            else:
+                point.append(_cast(axis, spec.range_of(axis)[0]))
+        cfg = config_from_point(point, campaign_name, spec=spec)
+        back = point_from_config(cfg, campaign_name)
+        for axis, before, after in zip(free, point, back):
+            if after == before or _in_space(axis, after, spec):
+                continue
+            when = _when_written(axis, cfg, chosen)
+            conds = written.setdefault(axis, {}).setdefault(after, [])
+            if when not in conds:
+                conds.append(when)
+    for axis, by_value in written.items():
+        bits = []
+        for value, conds in by_value.items():
+            bits.append("%r when %s" % (value, " or ".join(conds)))
+        problems.setdefault(axis, []).append(
+            "the replay writes %s, outside its %s in this space; the ledger's "
+            "point would be refused by the optimiser (point_from_config("
+            "config_from_point(x)) leaves the space)"
+            % ("; ".join(bits), _describe_range(axis, spec)))
+
+    # ---- rule (ii): the draws ------------------------------------------
+    rep_can_be_on = ("rep_on" in free) or (int(pins.get("rep_on", 0)) == 1)
+    d_theta = spec.anchored_to.get("d_theta") if spec.anchored_to else None
+    if rep_can_be_on and d_theta is not None:
+        if "n_posterior_draws" in pins:
+            lo = int(pins["n_posterior_draws"])
+        else:
+            lo = int(spec.range_of("n_posterior_draws")[0])
+        bound = 4 * int(d_theta)
+        if lo < bound:
+            problems.setdefault("n_posterior_draws", []).append(
+                "its lower end %d is below 4 * d_theta = %d (d_theta = %d) "
+                "while rep_on can be 1 in campaign %s: below the bound the "
+                "per-culture covariance C_hat_g of eq. (3h) is rank-deficient "
+                "and its Cholesky solve fails"
+                % (lo, bound, int(d_theta), c.name))
+
+    out: List[Tuple[str, str]] = []
+    for axis in JOINT_KNOB_ORDER:
+        for msg in problems.get(axis, []):
+            out.append((axis, msg))
+    return out
+
+
+_CATEGORICAL_AXES = frozenset(("block_family", "head_fusion", "head_pool_ops",
+                               "dsn_on", "rep_on", "batch_size_npe",
+                               "loss_type", "mining_strategy"))
+
+
+def _is_categorical_axis(axis: str) -> bool:
+    """Whether the axis is a switch or a categorical (levels, not a range):
+    the axes space_dimensions builds as Categorical."""
+    return axis in _CATEGORICAL_AXES
+
+
+def _in_space(axis: str, value: Any, spec: JointSpaceSpec) -> bool:
+    """Membership of one coordinate in the axis's range (closed) or levels."""
+    r = spec.range_of(axis)
+    if _is_categorical_axis(axis):
+        return _cast(axis, value) in tuple(_cast(axis, v) for v in r)
+    lo, hi = r[0], r[1]
+    if axis in _INT_AXES:
+        return int(lo) <= int(value) <= int(hi)
+    return float(lo) <= float(value) <= float(hi)
+
+
+def _describe_range(axis: str, spec: JointSpaceSpec) -> str:
+    r = spec.range_of(axis)
+    if _is_categorical_axis(axis):
+        return "levels %r" % (list(r),)
+    return "range [%r, %r]" % (r[0], r[1])
+
+
+def _when_written(axis: str, cfg: Dict[str, Any],
+                  chosen: Dict[str, Any]) -> str:
+    """Which clause of canonicalise_config wrote the axis, in words."""
+    if axis in _DSN_AXES_OFF and int(cfg["dsn_on"]) == 0:
+        return "dsn_on = 0"
+    if axis in _REP_AXES_OFF and int(cfg["rep_on"]) == 0:
+        return "rep_on = 0"
+    if axis in ("margin", "angular_alpha_deg", "lambda_sep") \
+            and int(cfg["dsn_on"]) == 1:
+        return ("loss_type = %r (A(%s) does not read it)"
+                % (cfg["loss_type"], cfg["loss_type"]))
+    return ("the point has %s"
+            % ", ".join("%s = %r" % (a, v) for a, v in sorted(chosen.items())))
 
 
 def space_dimensions(spec: JointSpaceSpec, campaign_name: str):
@@ -556,7 +675,24 @@ def space_dimensions(spec: JointSpaceSpec, campaign_name: str):
     The list is in JOINT_KNOB_ORDER restricted to the free axes, which is the
     same order `config_from_point` reads a point in. skopt is imported lazily
     so this module stays importable (and testable) without it.
+
+    [block 62a, D-216] Refuses a space it cannot replay: when
+    override_problems(spec, campaign_name) is not empty this raises
+    ValueError naming every problem, before skopt is imported, so the tuner
+    stops at its first command and not at the first replay of an inactive
+    axis.
     """
+    problems = override_problems(spec, campaign_name)
+    if problems:
+        raise ValueError(
+            "the search space of campaign %s cannot be used (%d problem(s)):\n%s"
+            % (campaign_name, len(problems),
+               "\n".join("  - %s: %s" % (a, m) for a, m in problems)))
+    return _build_dimensions(spec, campaign_name)
+
+
+def _build_dimensions(spec: JointSpaceSpec, campaign_name: str):
+    """The dimension list itself, without the block-62a guard: D(spec, c)."""
     from skopt.space import Categorical, Integer, Real
 
     c = campaign(campaign_name)
@@ -646,8 +782,8 @@ def canonicalise_config(config: Dict[str, Any],
     under "joint" and "joint_sep" the margin is still READ -- the DSN's
     JointTripletLoss takes margin = 2 * m_cos -- it is simply FIXED at the
     base config's value instead of searched. So an inactive axis must be
-    pinned to the DSN's TrainConfig default (margin 0.3, angular_alpha_deg
-    18.0, lambda_sep 0.1), never to zero: pinning to zero would neutralise
+    pinned to the DSN's TrainConfig default (margin 0.2, DSNLossConfig.margin,
+    angular_alpha_deg 18.0, lambda_sep 0.1), never to zero: pinning to zero would neutralise
     the coordinate for deduplication while silently changing the experiment.
     The base config DEFINES these clamp constants; INACTIVE_CANONICAL copies
     them, and if the DSN's defaults move, these must move with them.
@@ -890,8 +1026,8 @@ def boundary_axes(config: Dict[str, Any],
     campaign that pins anything.
 
     Inactive axes are skipped for the same reason -- under dsn_on = 0 the
-    canonicalisation has already pinned `margin` to 0.3, which is inside its
-    range but is not a search result.
+    canonicalisation has already pinned `margin` to 0.2 (DSNLossConfig.margin),
+    which is inside its range but is not a search result.
     """
     c = campaign(campaign_name) if campaign_name else None
     free = set(c.free()) if c is not None else set(JOINT_KNOB_ORDER)
