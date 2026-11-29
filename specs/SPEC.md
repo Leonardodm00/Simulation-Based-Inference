@@ -5995,7 +5995,14 @@ plan; Confirmed: yes 2026-11-17]
 Findings made while the tool's prototypes were built (the tool's SPEC sec. 2.8 on `sci/tool`, 2026-11-29),
 confirmed on this branch at a231a68 before this entry was written. The user's call is D-216 ("Solve it as you
 prefer"): the fixes below are Claude's choices; none changes what a configuration that is valid today trains, in
-which order, or with which command line. Numbered 62 because 33-61 are taken or planned on `sci/tool`.
+which order, or with which command line. [corrected 2026-11-29 after the independent check (its F2), D-219: true of
+the three committed project files and of every configuration that states `num_bins` 10, keeps the draws' lower
+end at or above 4 d_theta and has no unlabelled row in its metric source. Three kinds of configuration that
+validated before now differ, each by a rule of this block: (a) `search.flow.num_bins` other than 10 is refused
+(nothing trained differently: the tuner always used 10); (b) a lower end of `n_posterior_draws` below
+4 d_theta where the replicate term can be on is refused although the search would have run (60 draws at
+d_theta 30 give a full-rank covariance): the plan's hard bound S5.1 is now enforced on overrides too; (c) a
+metric source with unlabelled rows gets different batches.] Numbered 62 because 33-61 are taken or planned on `sci/tool`.
 [Confirmed: D-216, by delegation, 2026-11-29]
 
 - Modules: `hpc/joint/stage4/joint_space.py`, `hpc/joint/stage2/joint_batches.py`, `hpc/pipeline/config.py`,
@@ -6114,6 +6121,14 @@ which order, or with which command line. Numbered 62 because 33-61 are taken or 
   Python >= 3.7; sec. 4 targets 3.6 for `envs.extract`) is a WARN "not checked here", not a FAIL -- the
   orchestrator's change at the gate, since the tuner makes the same check when it builds its space; sec. 3's
   table says the two rules.
+- Independent check (2026-11-29, an agent on Opus that wrote none of it; `specs/test_reports/
+  2026-11-29_2000_incremental.md`, its tests in `tests/spec/`): PASS WITH ISSUES. Its own brute force of
+  rules (i) and (ii) on 1440 cases, 0 mismatches; `space_dimensions` identical to a231a68's on the 1217 clean
+  cases; 62b's batches identical to a231a68's without unlabelled rows; the four committed project files
+  validate as before. F1 (minor): the inputs check wrote `hpc/dsn/__pycache__` -- the space's functions import
+  `condition_space` when called, outside the bytecode guard: fixed the same day (the calls run under the
+  guard; the suite's probe covers `hpc/dsn`). F2 (note): the opening sentence's three counter-examples, now
+  stated there.
 - Status: drafted 2026-11-29; implemented 2026-11-29 (62a: space suite 16 checks; 62b: stage-2 suite 45 passed,
   1 skipped for CUDA; 62c: `test_smoke_block62.py` and `test_smoke_inputs_check.py`, counts in the report of
   the independent check).

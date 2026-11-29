@@ -513,36 +513,46 @@ def check_search_space(F, d, name, camp):
               % (camp, why))
         return
     try:
-        try:
-            spec = JS.default_joint_space(int(sa["p"]), int(sa["embedding_dim"]), int(sa["d_theta"]),
-                                          overrides=s["space_overrides"])
-        except Exception as exc:   # noqa: BLE001 -- reported, never hidden
-            F.add("FAIL", label, "%s: the space refuses search.space_overrides %s: %s: %s"
-                  % (camp, json.dumps(s["space_overrides"], sort_keys=True),
-                     type(exc).__name__, exc))
-            return
-        try:
-            problems = JS.override_problems(spec, camp)    # read from the module at call time
-        except NotImplementedError as exc:
-            F.add("FAIL", label, "%s: joint_space.override_problems is the contract's stub (%s): "
-                  "this checkout has no block 62a -- pull it" % (camp, exc))
-            return
-        except Exception as exc:   # noqa: BLE001 -- reported, never hidden
-            F.add("FAIL", label, "%s: override_problems raised %s: %s"
-                  % (camp, type(exc).__name__, exc))
-            return
-        if problems:
-            F.add("FAIL", label, "%s: the tuner cannot search this space (block 62): %s"
-                  % (camp, "; ".join("%s: %s" % (a, m) for a, m in problems)))
-            return
-        try:
-            n_free = len(JS.free_axes(camp))      # the campaign table after the overrides' pins
-        except Exception as exc:   # noqa: BLE001 -- reported, never hidden
-            F.add("FAIL", label, "%s: free_axes raised %s: %s" % (camp, type(exc).__name__, exc))
-            return
-        F.add("OK", label, "%s: %d free axes" % (camp, n_free))
+        # [after the independent check of 2026-11-29, F1] joint_space imports modules of the
+        # checkout lazily, when its functions are CALLED (condition_space, under hpc/dsn): the
+        # calls run with bytecode off too, or the check would write __pycache__ there (block 9:
+        # it reads, never writes)
+        with _no_bytecode():
+            _search_space_row(F, JS, label, camp, s, sa)
     finally:
         sys.modules.pop(JOINT_SPACE_MODULE, None)
+
+
+def _search_space_row(F, JS, label, camp, s, sa):
+    """The verdict of check_search_space, with the space module loaded."""
+    try:
+        spec = JS.default_joint_space(int(sa["p"]), int(sa["embedding_dim"]), int(sa["d_theta"]),
+                                      overrides=s["space_overrides"])
+    except Exception as exc:   # noqa: BLE001 -- reported, never hidden
+        F.add("FAIL", label, "%s: the space refuses search.space_overrides %s: %s: %s"
+              % (camp, json.dumps(s["space_overrides"], sort_keys=True),
+                 type(exc).__name__, exc))
+        return
+    try:
+        problems = JS.override_problems(spec, camp)    # read from the module at call time
+    except NotImplementedError as exc:
+        F.add("FAIL", label, "%s: joint_space.override_problems is the contract's stub (%s): "
+              "this checkout has no block 62a -- pull it" % (camp, exc))
+        return
+    except Exception as exc:   # noqa: BLE001 -- reported, never hidden
+        F.add("FAIL", label, "%s: override_problems raised %s: %s"
+              % (camp, type(exc).__name__, exc))
+        return
+    if problems:
+        F.add("FAIL", label, "%s: the tuner cannot search this space (block 62): %s"
+              % (camp, "; ".join("%s: %s" % (a, m) for a, m in problems)))
+        return
+    try:
+        n_free = len(JS.free_axes(camp))      # the campaign table after the overrides' pins
+    except Exception as exc:   # noqa: BLE001 -- reported, never hidden
+        F.add("FAIL", label, "%s: free_axes raised %s: %s" % (camp, type(exc).__name__, exc))
+        return
+    F.add("OK", label, "%s: %d free axes" % (camp, n_free))
 
 
 def run_checks(cfg, max_files, quiet_hours, use_qstat, out=None):

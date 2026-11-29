@@ -1309,11 +1309,15 @@ def test_search_space():
             [("search space A1", 0, "S-A1: 12 free axes"), ("search space A2", 0, "S-A2-only: 18 free axes"),
              ("search space A5", 0, "S-A5-only: 15 free axes")]], r.stdout[-2000:]
         joint = os.path.join(os.path.dirname(_PIPE), "joint")
+        dsn = os.path.join(os.path.dirname(_PIPE), "dsn")
         written = [os.path.join(dp, n) for dp, _d, fns in os.walk(prefix) for n in fns]
-        mirror = os.path.join(prefix, joint.lstrip(os.sep))
         assert written, "the prefix received no bytecode at all: the probe would see nothing"
-        assert not [w for w in written if w.startswith(mirror + os.sep)], \
-            [w for w in written if w.startswith(mirror + os.sep)]
+        # hpc/joint (the module itself) and hpc/dsn (what its functions import when called:
+        # the independent check's F1, 2026-11-29)
+        for folder in (joint, dsn):
+            mirror = os.path.join(prefix, folder.lstrip(os.sep))
+            assert not [w for w in written if w.startswith(mirror + os.sep)], \
+                [w for w in written if w.startswith(mirror + os.sep)]
     finally:
         cleanup(root)
 
