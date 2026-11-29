@@ -1084,6 +1084,37 @@ def j41_fixed_values_match_the_runner() -> str:
                beta2, n_calls))
 
 
+def j42_categorical_axes_agree() -> str:
+    """J42 [added by the orchestrator at the gate of block 62a]: the axes
+    override_problems treats as levels (_is_categorical_axis) are exactly
+    those space_dimensions builds as skopt Categorical, in every campaign.
+    _in_space reads levels for the first and a closed range for the others,
+    so the two lists must not drift apart when an axis is added."""
+    try:
+        import skopt  # noqa: F401
+    except ImportError as exc:
+        raise Skip("skopt not installed (%s)" % exc)
+    from skopt.space import Categorical
+    names = ["S-A1", "S-A5", "S-A5-only"] + (
+        ["S-A2", "S-A2-only", "S-A25"] if _dsn_available() else [])
+    n = 0
+    for d_theta in (10, 26, 40):
+        spec = JS.default_joint_space(23, 64, d_theta)
+        for name in names:
+            free = JS.campaign(name).free()
+            dims = JS._build_dimensions(spec, name)
+            check(len(dims) == len(free), "%s: %d dimensions for %d free axes"
+                  % (name, len(dims), len(free)))
+            built = set(a for a, dim in zip(free, dims)
+                        if isinstance(dim, Categorical))
+            said = set(a for a in free if JS._is_categorical_axis(a))
+            check(built == said,
+                  "%s: built as Categorical %r, treated as levels %r"
+                  % (name, sorted(built), sorted(said)))
+            n += 1
+    return "%d (d_theta, campaign) cases: the two lists agree" % n
+
+
 TESTS: Dict[str, Tuple[str, Callable[[], str]]] = {
     "J20": ("control recipe identity + shuffle marginals", j20_recipe_identity),
     "J21": ("point <-> config round trip", j21_point_config_round_trip),
@@ -1100,6 +1131,7 @@ TESTS: Dict[str, Tuple[str, Callable[[], str]]] = {
     "J39": ("[needs skopt] space_dimensions refuses a problem space (O4)", j39_override_problems_guard_and_skopt),
     "J40": ("override_problems is pure (O5)", j40_override_problems_is_pure),
     "J41": ("fixed values match the runner and the trainer (O6)", j41_fixed_values_match_the_runner),
+    "J42": ("[needs skopt] the level axes of override_problems = the Categorical dimensions", j42_categorical_axes_agree),
 }
 
 

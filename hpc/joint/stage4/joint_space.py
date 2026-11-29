@@ -613,9 +613,10 @@ def override_problems(spec: JointSpaceSpec, campaign_name: str) -> List[Tuple[st
         if lo < bound:
             problems.setdefault("n_posterior_draws", []).append(
                 "its lower end %d is below 4 * d_theta = %d (d_theta = %d) "
-                "while rep_on can be 1 in campaign %s: below the bound the "
-                "per-culture covariance C_hat_g of eq. (3h) is rank-deficient "
-                "and its Cholesky solve fails"
+                "while rep_on can be 1 in campaign %s: it is the plan's hard "
+                "bound (S5.1) -- the per-culture covariance C_hat_g of eq. "
+                "(3h) is singular for S_mc <= d_theta and poorly conditioned "
+                "close to it"
                 % (lo, bound, int(d_theta), c.name))
 
     out: List[Tuple[str, str]] = []

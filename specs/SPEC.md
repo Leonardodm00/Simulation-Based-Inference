@@ -6017,7 +6017,11 @@ Three parts, one implementer each, files disjoint:
   - Rule (ii), the draws: when `rep_on` can be 1 in c (free, or pinned at 1) and the lower end of
     `n_posterior_draws` in `spec` (the pinned value, when an override pins it) is below 4 d_theta, the axis is
     reported with the bound: below it the per-culture covariance C_hat_g of eq. (3h) is rank-deficient
-    (`default_joint_space`'s docstring). Where `rep_on` is pinned at 0 the draws are never read and their canonical
+    (`default_joint_space`'s docstring). [corrected 2026-11-29 at the gate, D-219: 4 d_theta is the plan's hard bound (S5.1), which
+    `default_joint_space` enforces on its own range and the docstring justifies by rank; strictly, C_hat_g is
+    singular only for S_mc <= d_theta, the factor 4 being the plan's margin. The rule is unchanged; the
+    message says it this way. A spec without anchors (`anchored_to` has no `d_theta`: one not built by
+    `default_joint_space`) is not checked under rule (ii).] Where `rep_on` is pinned at 0 the draws are never read and their canonical
     value is the range's own lower end, so nothing is reported.
   - `space_dimensions(spec, campaign_name)`: unchanged when `override_problems` is empty; otherwise it raises
     `ValueError` whose message carries every problem, so the tuner stops at its first command and not at the first
@@ -6091,7 +6095,16 @@ Three parts, one implementer each, files disjoint:
 - Not to be pulled on the cluster while a search is running: 62b changes the metric batches of a source that
   holds unlabelled rows.
 - Confirmed: D-216 (by delegation), 2026-11-29.
-- Status: drafted.
+- Gate notes (2026-11-29, the orchestrator; D-219): 62a -- J36 to J41 are the oracles O1 to O6; J42 added at the
+  gate (the axes `override_problems` treats as levels are exactly those built as skopt Categorical, in every
+  campaign); the building of the dimensions moved, unchanged, into `_build_dimensions`. 62b -- the checks are
+  J4g to J4k; the reference of "unchanged draw for draw" is the contract commit ecb8c3d, whose
+  `joint_batches.py` is a231a68's; the docstring's old parenthesis "a wider C_bar raises p_eff too" had the
+  sign reversed (eq. (9): p_eff = d_theta - tr(Sigma_0^{-1} C_bar) falls when C_bar widens) and the same
+  sentence is marked corrected in `JOINT_DSN_NPE_PLAN_v0_6.md` S2.5e, `METRIC_REPLICATE_v1_1.md` and
+  `docs/P3_REPLICATE_AXES.md`: the brake is that target and statistic move the same way.
+- Status: drafted 2026-11-29; 62a and 62b implemented 2026-11-29 (space suite 16 checks, stage-2 suite 45 passed
+  1 skipped for CUDA); 62c pending.
 
 ## 6. Pipeline entry points
 

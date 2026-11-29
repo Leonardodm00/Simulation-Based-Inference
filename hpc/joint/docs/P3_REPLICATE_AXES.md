@@ -402,6 +402,10 @@ is affine in $\bar C$, hence unbiased for $p_{\rm eff}$ at every $S_{\rm mc}$
 and for any flow (`[KB]` METRIC S3.13.1). It is also detached, so within an
 epoch the target is a constant of the step and the self-limiting effect of
 plan S2.5e (a wider $\bar C$ raises the target as it lowers the statistic)
+[corrected 2026-11-29 (block 62b's report, D-219): a wider $\bar C$ LOWERS the target -- the formula two
+lines above, $\hat p_{\rm eff} = d_\theta - 12\,\mathrm{tr}(\bar C)$, says so -- as it lowers the statistic;
+the brake is that the two move the same way, so a change of $\bar C$ closes less of the gap
+$\log T_{gg'} - \log \hat p_{\rm eff}$ than the statistic's change alone would]
 acts only across steps, when $\bar C$ is recomputed -- the code's docstring
 says "within an epoch", but $\bar C$ is recomputed at every step from fresh
 draws; the detachment is what removes the gradient route, not the epoch

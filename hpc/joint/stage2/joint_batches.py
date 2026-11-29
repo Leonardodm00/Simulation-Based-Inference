@@ -503,7 +503,7 @@ class ThreeStreamBatcher(object):
             for c in np.unique(cls_np):
                 if c < 0:
                     continue
-                keep =np.flatnonzero((cls_np == c) & (~met_mask))
+                keep = np.flatnonzero((cls_np == c) & (~met_mask))
                 if keep.size:
                     self.class_index[int(c)] = keep
 
