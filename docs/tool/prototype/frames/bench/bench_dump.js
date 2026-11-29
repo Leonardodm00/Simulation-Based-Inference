@@ -24,9 +24,11 @@ const DC = [
   { tag: 'average reference, threshold 4', bank: 'illustrative', rk: 3, t0: 10.0, len: 2.5, bp: null, ref: 'average', det: { detect_threshold: 4 } },
   { tag: 'band-pass 300-5000 Hz, sweep 0.5 ms', bank: 'illustrative', rk: 1, t0: 5.0, len: 2.0, bp: [300, 5000], ref: 'none', det: { exclude_sweep_ms: 0.5 } },
   { tag: 'threshold 8, at the recording end', bank: 'illustrative', rk: 5, t0: 25.0, len: 2.0, bp: null, ref: 'none', det: { detect_threshold: 8 } },
-  { tag: 'synthetic recording, band-pass', bank: 'synth', rk: 1, t0: 100.0, len: 2.0, bp: [300, 3000], ref: 'median', det: {} }];
+  { tag: 'synthetic recording, band-pass', bank: 'synth', rk: 1, t0: 100.0, len: 2.0, bp: [300, 3000], ref: 'median', det: {} },
+  { tag: 'a long raw span: 30 s, band-pass', bank: 'synth', rk: 0, t0: 40.0, len: 30.0, bp: [300, 3000], ref: 'none', det: {} },
+  { tag: 'a probe row processed together, median, 10 s', bank: 'illustrative', rk: 0, t0: 5.0, len: 10.0, bp: [300, 3000], ref: 'median', det: {}, row: true }];
 DC.forEach(c => {
-  const rec = recOf(c.bank, c.rk), cfg = cfgOf({ detection: c.det }), part = B.partitionWith(rec, P.rates(rec), cfg, null), mem = part.subs[0].members.slice(0, 5);
+  const rec = recOf(c.bank, c.rk), cfg = cfgOf({ detection: c.det }), part = B.partitionWith(rec, P.rates(rec), cfg, null), mem = c.row ? B.blockOf(rec, part.subs[0].members[0], 'median') : part.subs[0].members.slice(0, 5);
   const a = Math.floor(c.t0 * FS), b = Math.min(rec.n_samples, a + Math.round(c.len * FS)), s = P.sweepSamples(cfg.detection.exclude_sweep_ms, FS);
   const noise = B.noiseLevels(rec, mem, c.bp, c.ref), pr = B.processSpan(rec, mem, a - s, b + s, c.bp, c.ref);
   const m = Math.ceil(0.05 * FS), A = Math.max(0, pr.a - m), Bb = Math.min(rec.n_samples, pr.b + m);
@@ -34,7 +36,8 @@ DC.forEach(c => {
   out.detect.push({ tag: c.tag, fs: FS, det: cfg.detection, bp: c.bp, ref: c.ref, N: B.ORDER, a, b, members: mem, noise,
     rawA: A, raw: mem.map(e => Array.from(B.voltageSpan(rec, e, A, Bb))), procA: pr.a, proc: pr.v.map(v => Array.from(v)),
     peaks: B.detectSpan(rec, mem, a, b, cfg.detection, c.bp, c.ref, noise).trains,
-    chunk0: { a: cs.starts[0], L: cs.L, v: ch0.v.map(v => Array.from(v)) }, chunkMAD: ch0.v.map(v => P.noiseMAD(v)) });
+    chunk0: { a: cs.starts[0], L: cs.L, v: ch0.v.map(v => Array.from(v)) }, chunkMAD: ch0.v.map(v => P.noiseMAD(v)),
+    plan: (() => { const pl = B.blockPlan(rec, mem, a, b, cfg.detection, c.bp, c.ref, null); pl.steps.forEach(f => f()); const r = pl.finish(); return { trains: r.trains, peakV: r.peakV, noise: r.noise }; })() });
 });
 // (4) the traces of a span: trains as given, and the spikes detected in a span; (5) the partition with the upper threshold
 const TC = [
@@ -45,6 +48,7 @@ const TC = [
   { tag: 'trains, upper threshold 1.5 Hz, 4 regions of 9', bank: 'illustrative', rk: 3, o: { n_subsets: 4 }, mfrMax: 1.5, k0: 0, k1: 2100, sub: 3 },
   { tag: 'trains, upper threshold refuses', bank: 'illustrative', rk: 4, o: {}, mfrMax: 0.3, k0: 0, k1: 100, sub: 0 },
   { tag: 'synthetic: bin 0.01 s, smoothing 0.04 s', bank: 'synth', rk: 0, o: { w_size_s: 0.01, gaussian_window_s: 0.04 }, mfrMax: null, k0: 17900, k1: 18300, sub: 0 },
+  { tag: 'a long spike-train span: 300 s of the synthetic recording', bank: 'synth', rk: 0, o: { w_size_s: 0.01, gaussian_window_s: 0.04 }, mfrMax: null, k0: 5000, k1: 35000, sub: 2 },
   { tag: 'synthetic, upper threshold 4 Hz', bank: 'synth', rk: 3, o: { w_size_s: 0.01, gaussian_window_s: 0.04 }, mfrMax: 4, k0: 39500, k1: 39999, sub: 4 },
   { tag: 'raw: detected in the span', bank: 'illustrative', rk: 0, o: {}, mfrMax: null, k0: 200, k1: 350, sub: 0, raw: { bp: [300, 3000], ref: 'median' } },
   { tag: 'raw: detected, threshold 4, at the start', bank: 'illustrative', rk: 2, o: { detection: { detect_threshold: 4 } }, mfrMax: 2, k0: 0, k1: 120, sub: 1, raw: { bp: null, ref: 'none' } }];

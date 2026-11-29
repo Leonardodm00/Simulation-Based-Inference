@@ -31,6 +31,40 @@
      }
     },
     {
+     "target": "dot-legend",
+     "title": "Spikes as dots",
+     "text": {
+      "guided": "Every detected spike is a dot on the trace, at its time and its voltage.",
+      "standard": "Zoomed out, one dot per pixel column.",
+      "expert": "The dots are the peaks of the SpikeInterface rule on the processed voltage.",
+      "author": "The dashed line is the threshold."
+     }
+    },
+    {
+     "target": "tzoom",
+     "title": "Zoom with the wheel",
+     "text": {
+      "guided": "Zoom in: the mouse wheel over any view zooms around the pointer, or use + and -.",
+      "standard": "All the views share one time window.",
+      "expert": "Drag or Shift and wheel to move; double click or Fit to see the whole span.",
+      "author": "Keys + - 0 and the arrows on a focused view."
+     },
+     "action": "zx5",
+     "expect": "zx5"
+    },
+    {
+     "target": "tzoom",
+     "title": "Fit",
+     "text": {
+      "guided": "Press Fit: the whole span again.",
+      "standard": "The window is shown beside the buttons.",
+      "expert": "Limits: 5 ms on raw voltage, the span at most.",
+      "author": "A view choice."
+     },
+     "action": "fit",
+     "expect": "fitted"
+    },
+    {
      "target": "left",
      "title": "The source panel",
      "text": {
@@ -188,13 +222,13 @@
      "target": "span",
      "title": "A longer span",
      "text": {
-      "guided": "Choose a span of 10 s.",
-      "standard": "All the views now show 10 s.",
-      "expert": "Longer spans take longer to compute.",
-      "author": "A few seconds to a minute."
+      "guided": "Choose a span of 20 s.",
+      "standard": "All the views now show 20 s.",
+      "expert": "Raw voltage up to 30 s; spike trains up to 300 s.",
+      "author": "Detection is the cost of a raw span."
      },
-     "action": "span10",
-     "expect": "span10"
+     "action": "span20",
+     "expect": "span20"
     },
     {
      "target": "overview",
@@ -217,6 +251,294 @@
       "expert": "Proposed layout: read back only when the manifest matches.",
       "author": "Nothing is saved by the code today."
      }
+    }
+   ]
+  },
+  {
+   "id": "expand",
+   "title": "Expand a view and choose electrodes",
+   "about": "a view on the whole layout, every electrode stacked, the probe to choose some, returning",
+   "minutes": 4,
+   "steps": [
+    {
+     "target": "view-raw",
+     "title": "Start",
+     "text": {
+      "guided": "The tour starts on the Synthetic tutorial data with a loaded model.",
+      "standard": "A raw recording, the four views.",
+      "expert": "The synthetic data have no raw voltage, no spike detection, no electrodes and no regions: the recordings shown are illustrative, made in the page from a seed, and are cut with the synthetic bank's values.",
+      "author": "Nothing is editable."
+     },
+     "action": "startStandard",
+     "expect": "standardReady"
+    },
+    {
+     "target": "expand",
+     "title": "Expand the raw voltage",
+     "text": {
+      "guided": "Press Expand, or click the view: it takes the whole page.",
+      "standard": "The side panels and the bottom strip give way.",
+      "expert": "Only the expanded view is drawn and computed.",
+      "author": "The values are unchanged."
+     },
+     "action": "expandRaw",
+     "expect": "zoomRaw"
+    },
+    {
+     "target": "zoom",
+     "title": "The whole page",
+     "text": {
+      "guided": "The raw voltage now fills the page.",
+      "standard": "The panels and the strip at the bottom are out of the way.",
+      "expert": "The other views are neither drawn nor computed meanwhile.",
+      "author": "Your values are unchanged."
+     }
+    },
+    {
+     "target": "cap",
+     "title": "How many rows",
+     "text": {
+      "guided": "How many electrodes are chosen and how many rows are drawn.",
+      "standard": "At most 41 rows are drawn at once.",
+      "expert": "Only the rows in view are drawn and detected.",
+      "author": "Scroll for the rest."
+     }
+    },
+    {
+     "target": "stack",
+     "title": "Every electrode, stacked",
+     "text": {
+      "guided": "All the electrodes of the recording, one row each, on the same time axis.",
+      "standard": "Each row has its threshold line and its peaks.",
+      "expert": "Only the rows in view are drawn and detected; scrolling reaches all.",
+      "author": "At most 41 rows are drawn at a time."
+     }
+    },
+    {
+     "target": "stack",
+     "title": "Scroll down",
+     "text": {
+      "guided": "Scroll the stack down.",
+      "standard": "The rows below are detected as they come into view.",
+      "expert": "Each electrode is computed once per set of values, then kept.",
+      "author": "With a reference, its probe row is processed together."
+     },
+     "action": "scrollDown",
+     "expect": "scrolled"
+    },
+    {
+     "target": "hover",
+     "title": "Which electrode",
+     "text": {
+      "guided": "Point at a row: its electrode and its place on the probe are shown here.",
+      "standard": "Row and column, and the position in micrometres.",
+      "expert": "From the grid and the pitch.",
+      "author": "A view aid."
+     }
+    },
+    {
+     "target": "row-height",
+     "title": "Taller rows",
+     "text": {
+      "guided": "Make the rows 48 px tall.",
+      "standard": "Fewer rows per screen, more detail per row.",
+      "expert": "A view choice only.",
+      "author": "The detection is unchanged."
+     },
+     "action": "rowH48",
+     "expect": "rowH48"
+    },
+    {
+     "target": "pick-mode",
+     "title": "Some electrodes",
+     "text": {
+      "guided": "Choose Some: a probe appears beside the stack.",
+      "standard": "The probe is only for choosing electrodes.",
+      "expert": "The stack shows exactly the chosen ones, in probe order.",
+      "author": "It changes nothing that enters the regions."
+     },
+     "action": "pickSome",
+     "expect": "pickSome"
+    },
+    {
+     "target": "probe",
+     "title": "A rectangle on the probe",
+     "text": {
+      "guided": "Drag a rectangle on the probe, or let the tour choose one.",
+      "standard": "Click toggles one electrode; Shift and click chooses a rectangle from the last one.",
+      "expert": "Arrow keys and Space work too.",
+      "author": "The marks are the data inspector's: ring, triangle, cross."
+     },
+     "action": "pickRect",
+     "expect": "pickRect"
+    },
+    {
+     "target": "probe-ops",
+     "title": "This region",
+     "text": {
+      "guided": "Press This region.",
+      "standard": "Exactly the region's electrodes are chosen.",
+      "expert": "All, None and Invert are beside it.",
+      "author": "The region shown is dotted on the probe."
+     },
+     "action": "pickRegion",
+     "expect": "pickRegion"
+    },
+    {
+     "target": "probe-ops",
+     "title": "Invert",
+     "text": {
+      "guided": "Press Invert.",
+      "standard": "Every electrode but the region's.",
+      "expert": "In probe order.",
+      "author": "Still a view choice."
+     },
+     "action": "pickInvert",
+     "expect": "pickInvert"
+    },
+    {
+     "target": "probe-legend",
+     "title": "The marks",
+     "text": {
+      "guided": "Below the lower threshold: a dashed ring. Above the upper one: a triangle.",
+      "standard": "Shape and colour, as in the data inspector.",
+      "expert": "The workbench has no exclusion by hand: none are crossed.",
+      "author": "The upper threshold is proposed."
+     }
+    },
+    {
+     "target": "tzoom-z",
+     "title": "Zoom in time",
+     "text": {
+      "guided": "Zoom in five times: the mouse wheel over the stack does the same, around the pointer.",
+      "standard": "Shift and wheel, or a drag, moves in time; a double click fits.",
+      "expert": "One wheel notch is a factor 1.25; the window stays inside the span, at least 5 ms.",
+      "author": "Nothing is recomputed: a view choice."
+     },
+     "action": "zx5",
+     "expect": "zx5"
+    },
+    {
+     "target": "drawer-toggle",
+     "title": "The settings drawer",
+     "text": {
+      "guided": "Open the settings drawer.",
+      "standard": "The settings stay at hand while expanded.",
+      "expert": "Their effect shows live in the stack.",
+      "author": "Editable in the author layer, preparing."
+     },
+     "action": "drawerOn",
+     "expect": "drawerOn"
+    },
+    {
+     "target": "drawer",
+     "title": "Settings while expanded",
+     "text": {
+      "guided": "The settings, compact, beside the expanded view.",
+      "standard": "Change one and watch the stack follow.",
+      "expert": "The same settings as the right panel.",
+      "author": "Same read-only rule."
+     }
+    },
+    {
+     "target": "zoom-back",
+     "title": "Back to all views",
+     "text": {
+      "guided": "Press Back to all views, or Escape.",
+      "standard": "The page returns as it was.",
+      "expert": "The electrode choice is kept for next time.",
+      "author": "The panels reopen as they were."
+     },
+     "action": "back",
+     "expect": "notZoom"
+    }
+   ]
+  },
+  {
+   "id": "expand2",
+   "title": "Expanded traces and a longer span",
+   "about": "the expanded trace with regions overlaid, the larger preview span",
+   "minutes": 3,
+   "steps": [
+    {
+     "target": "view-ifr",
+     "title": "Start with spike trains",
+     "text": {
+      "guided": "The tour starts with spike trains.",
+      "standard": "Spike trains are cheap to process: spans up to 300 s.",
+      "expert": "Raw voltage up to 30 s: detection is the cost.",
+      "author": "Measured in the page."
+     },
+     "action": "startTrains",
+     "expect": "trainsReady"
+    },
+    {
+     "target": "span",
+     "title": "A minute of recording",
+     "text": {
+      "guided": "Choose a span of 60 s.",
+      "standard": "All the views now show a minute.",
+      "expert": "Spike trains: 2 to 300 s; raw voltage: 1 to 30 s.",
+      "author": "Before, 2 to 60 s for both."
+     },
+     "action": "span60",
+     "expect": "span60"
+    },
+    {
+     "target": "span-entry",
+     "title": "Type the span",
+     "text": {
+      "guided": "Type a start and a length here.",
+      "standard": "Or click the strip above.",
+      "expert": "The limits follow the kind of source.",
+      "author": "A view choice."
+     }
+    },
+    {
+     "target": "expand",
+     "title": "Expand the trace",
+     "text": {
+      "guided": "Expand the smoothed trace.",
+      "standard": "It takes the whole page.",
+      "expert": "With the windows' boundaries.",
+      "author": "Zoom in time as for the raw voltage."
+     },
+     "action": "expandIfr",
+     "expect": "zoomIfr"
+    },
+    {
+     "target": "overlays",
+     "title": "Overlay another region",
+     "text": {
+      "guided": "Overlay the next region.",
+      "standard": "Two traces on one axis.",
+      "expert": "Each region's own trace, the code's rule.",
+      "author": "A view choice."
+     },
+     "action": "ovl2",
+     "expect": "ovl2"
+    },
+    {
+     "target": "zoom-trace",
+     "title": "The large trace",
+     "text": {
+      "guided": "The trace large, with the windows' boundaries.",
+      "standard": "The first region in the accent colour.",
+      "expert": "Spikes per bin per electrode.",
+      "author": "The windows are the model's inputs."
+     }
+    },
+    {
+     "target": "zoom-back",
+     "title": "Back",
+     "text": {
+      "guided": "Return to all views.",
+      "standard": "Escape does the same.",
+      "expert": "The span is kept.",
+      "author": "The layout is as before."
+     },
+     "action": "back",
+     "expect": "notZoom"
     }
    ]
   },

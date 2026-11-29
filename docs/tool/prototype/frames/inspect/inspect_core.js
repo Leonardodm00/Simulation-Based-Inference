@@ -164,6 +164,50 @@ function inspectCore(P, SL) {
     return BASE + r * GW + c; }
   function inRect(R, L, a, b) { var x0 = Math.min(a[0], b[0]), x1 = Math.max(a[0], b[0]), y0 = Math.min(a[1], b[1]), y1 = Math.max(a[1], b[1]);
     return R.ids.filter(function (e) { var rc = R.coords[e], cx = L.x0 + (rc[1] + 0.5) * L.cell, cy = L.y0 + (rc[0] + 0.5) * L.cell; return cx >= x0 && cx <= x1 && cy >= y0 && cy <= y1; }); }
+  // ------------------------------------------------------------------ the time view: zoom and pan (display only)
+  // A view of the span sp = [t0, t1] is V = {z, v0}: its length is L = (t1 - t0) 2^(-z), its start v0. z is kept
+  // on a grid of 1e-9 and v0 on a grid of 1 us, so that a zoom undone by the opposite zoom at the same point gives
+  // back the same view exactly. Limits: 0 <= z <= log2((t1 - t0) / MIN_WIN_S) (a window of at least 5 ms) and
+  // t0 <= v0 <= t1 - L (never beyond the span). Zoom at a time tA keeps tA at the same place in the view, except
+  // where the span's edge stops the view (then the view is pushed back inside).
+  var MIN_WIN_S = 0.005, WHEEL_STEP = 1.25, BUTTON_STEP = 2;
+  function qz(z) { return Math.round(z * 1e9) / 1e9; }
+  function qt(t) { return Math.round(t * 1e6) / 1e6 + 0; }
+  var view = {
+    fit: function (sp) { return { z: 0, v0: sp[0] }; },
+    zmax: function (sp) { return Math.log2((sp[1] - sp[0]) / MIN_WIN_S); },
+    len: function (sp, V) { return V.z === 0 ? sp[1] - sp[0] : (sp[1] - sp[0]) * Math.pow(2, -V.z); },
+    norm: function (sp, V) {
+      var z = Number(V && V.z), v0 = Number(V && V.v0); if (!isFinite(z)) z = 0; if (!isFinite(v0)) v0 = sp[0];
+      z = qz(Math.max(0, Math.min(view.zmax(sp), z))); var W = { z: z, v0: 0 }, L = view.len(sp, W);
+      v0 = qt(v0); if (v0 < sp[0]) v0 = sp[0]; if (v0 + L > sp[1]) v0 = sp[1] - L; if (v0 < sp[0]) v0 = sp[0];
+      W.v0 = v0; return W; },
+    win: function (sp, V) { var W = view.norm(sp, V); return W.z === 0 ? [sp[0], sp[1]] : [W.v0, W.v0 + view.len(sp, W)]; },
+    // f > 1 zooms in, f < 1 out, around the time tA
+    zoomAt: function (sp, V, f, tA) { var W = view.norm(sp, V), L = view.len(sp, W), u = (tA - W.v0) / L;
+      var W2 = { z: qz(Math.max(0, Math.min(view.zmax(sp), W.z + Math.log2(f)))), v0: 0 }, L2 = view.len(sp, W2);
+      W2.v0 = tA - u * L2; return view.norm(sp, W2); },
+    pan: function (sp, V, dt) { var W = view.norm(sp, V); return view.norm(sp, { z: W.z, v0: W.v0 + dt }); },
+    zoomOf: function (sp, V) { return Math.pow(2, view.norm(sp, V).z); },
+    // the wheel: one notch (100 px, 3 lines) = WHEEL_STEP; pixel deltas of a trackpad in proportion, so a gesture is
+    // smooth; a single event is capped at 3 notches
+    wheelFactor: function (dy, mode) { var px = mode === 1 ? dy * 33.333 : mode === 2 ? dy * 800 : dy; px = Math.max(-300, Math.min(300, px)); return Math.pow(WHEEL_STEP, -px / 100); },
+    wheelPx: function (d, mode) { return mode === 1 ? d * 33.333 : mode === 2 ? d * 800 : d; }
+  };
+  // ------------------------------------------------------------------ the probe view: zoom and pan (display only)
+  // P = {k, ox, oy}: a point (x, y) of the fitted probe is drawn at (ox + k x, oy + k y); 1 <= k <= PROBE_MAX_ZOOM;
+  // the zoomed probe always covers the box (ox <= 0, ox + k w >= w, the same for y), so it cannot be lost.
+  var PROBE_MAX_ZOOM = 8;
+  var pview = {
+    fit: function () { return { k: 1, ox: 0, oy: 0 }; },
+    norm: function (P, w, h) { var k = Math.max(1, Math.min(PROBE_MAX_ZOOM, Number(P && P.k) || 1)), ox = Number(P && P.ox) || 0, oy = Number(P && P.oy) || 0;
+      ox = Math.min(0, Math.max(w - k * w, ox)); oy = Math.min(0, Math.max(h - k * h, oy)); if (k === 1) { ox = 0; oy = 0; } return { k: k, ox: ox, oy: oy }; },
+    zoomAt: function (P, f, px, py, w, h) { var A = pview.norm(P, w, h), k2 = Math.max(1, Math.min(PROBE_MAX_ZOOM, A.k * f)), r = k2 / A.k;
+      return pview.norm({ k: k2, ox: px - (px - A.ox) * r, oy: py - (py - A.oy) * r }, w, h); },
+    pan: function (P, dx, dy, w, h) { var A = pview.norm(P, w, h); return pview.norm({ k: A.k, ox: A.ox + dx, oy: A.oy + dy }, w, h); },
+    // the core layout seen through the view: hit() and inRect() work on it unchanged
+    apply: function (L, P) { return { x0: P.ox + P.k * L.x0, y0: P.oy + P.k * L.y0, cell: P.k * L.cell, P: L.P, umPerPx: L.umPerPx / P.k }; }
+  };
   // ------------------------------------------------------------------ the simulated wait (illustrative)
   // A seeded delay that grows with the size of the request: base + per unit of work, times a factor in [0.8, 1.2).
   function rng(seed) { var a = seed >>> 0; return function () { a = (a + 0x6D2B79F5) >>> 0; var t = a;
@@ -173,6 +217,6 @@ function inspectCore(P, SL) {
   return { FS: FS, GW: GW, BASE: BASE, PITCH: PITCH, C: C, E: E, THETA: THETA, DET: DET, CV_MIN: CV_MIN, MAD_K: MAD_K, SI_CHUNKS: SI_CHUNKS,
     SI_CHUNK_S: SI_CHUNK_S, NOISE_SEED: NOISE_SEED, MAX_ROWS: MAX_ROWS, RAW_MAX_VIEW_S: RAW_MAX_VIEW_S, folder: folder, planted: planted,
     reader: reader, read: read, v: v, signal: signal, slices: slices, statistics: statistics, inSpan: inSpan, regions: regions, sel: sel,
-    layout: layout, hit: hit, inRect: inRect, delay: delay, median: median, cv: cv, h32: h32, WSUP: WSUP, mad: mad, refusal: refusal };
+    layout: layout, hit: hit, inRect: inRect, delay: delay, median: median, cv: cv, h32: h32, WSUP: WSUP, mad: mad, refusal: refusal, view: view, pview: pview, MIN_WIN_S: MIN_WIN_S, WHEEL_STEP: WHEEL_STEP, BUTTON_STEP: BUTTON_STEP, PROBE_MAX_ZOOM: PROBE_MAX_ZOOM };
 }
 if (typeof module !== 'undefined') module.exports = inspectCore;

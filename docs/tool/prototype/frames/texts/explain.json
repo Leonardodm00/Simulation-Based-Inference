@@ -149,7 +149,7 @@
    },
    "expert": {
     "math": "With s_{dsn} ∈ {0, 1} the switch and ℓ_{dsn} the searched exponent: λ_{dsn} = 10^{ℓ_{dsn}} if s_{dsn} = 1 and λ_{dsn} = 0 if s_{dsn} = 0; the total loss carries λ_{dsn} ℓ_{DSN}(h_{ψ}(x^{met}), c^{met}) only when λ_{dsn} > 0.",
-    "range": "Campaign switch (plan S5.2): pinned 0 by S-A1, S-A5, S-A5-only; pinned 1 by S-A2-only; free (Categorical [0, 1]) in S-A2 and S-A25. canonicalise_config clause (a) pins the DSN axes when it is 0. apply_overrides refuses it ('a campaign switch, not a range').",
+    "range": "A switch set by the search, not a range (joint_space.CAMPAIGNS): held at 0 in the search of @A1@, in the search of @A5@ and in the variant of @A5@ that also searches its term; held at 1 in the search of @A2@; searched (Categorical [0, 1]) in the variant of @A2@ that also searches its term and in the variant with both terms free. canonicalise_config clause (a) pins the metric-loss axes when it is 0. apply_overrides refuses it ('a campaign switch, not a range').",
     "code": "hpc/joint/stage4/joint_space.py: CAMPAIGNS, _DSN_AXES_OFF, canonicalise_config; hpc/joint/stage4/npe_tune_joint.py: build_argv (--lambda-dsn), arm_for_config."
    },
    "author": {
@@ -282,7 +282,7 @@
    },
    "expert": {
     "math": "With s_{rep} ∈ {0, 1} the switch and ℓ_{rep} the searched exponent: λ_{rep} = 10^{ℓ_{rep}} if s_{rep} = 1 and 0 otherwise; the total loss carries λ_{rep} L_{rep} only when λ_{rep} > 0 and the batch holds replicate pairs.",
-    "range": "Campaign switch (plan S5.2): pinned 0 by S-A1, S-A2, S-A2-only; pinned 1 by S-A5-only; free (Categorical [0, 1]) in S-A5 and S-A25. canonicalise_config clause (b). npe_tune_joint.arm_for_config raises for dsn_on = rep_on = 1.",
+    "range": "A switch set by the search, not a range (joint_space.CAMPAIGNS): held at 0 in the search of @A1@, in the search of @A2@ and in the variant of @A2@ that also searches its term; held at 1 in the search of @A5@; searched (Categorical [0, 1]) in the variant of @A5@ that also searches its term and in the variant with both terms free. canonicalise_config clause (b). npe_tune_joint.arm_for_config raises for dsn_on = rep_on = 1.",
     "code": "hpc/joint/stage4/joint_space.py: CAMPAIGNS, _REP_AXES_OFF, canonicalise_config; hpc/joint/stage4/npe_tune_joint.py: build_argv (--lambda-rep), arm_for_config."
    },
    "author": {
@@ -529,7 +529,7 @@
    },
    "expert": {
     "math": "A search c partitions the axes of the joint space into free axes F_{c}, searched, and pinned axes a, each set to a value v_{c,a}; a trial's configuration is the canonicalisation of x_{F_{c}} together with v_{c}. Its arm is @A1@ when s_{dsn} = s_{rep} = 0, @A2@ when s_{dsn} = 1, @A5@ when s_{rep} = 1 (s the two switches).",
-    "range": "CAMPAIGNS: S-A1 (both off), S-A2 (dsn_on free, rep off), S-A5 (rep_on free, dsn off), S-A2-only (dsn_on = 1), S-A5-only (rep_on = 1), S-A25 (both free). Configuration: search.campaign (one search) or searches[].campaign (a list, config v11); pipeline config _CAMPAIGNS lists the six. arm_for_config raises for dsn_on = rep_on = 1.",
+    "range": "Six values, the keys of joint_space.CAMPAIGNS (config.py _CAMPAIGNS lists the same six): one for @A1@ (both terms off), one for @A2@ with the metric term always on, one for @A5@ with the replicate term always on, one variant of @A2@ and one of @A5@ in which the search also decides whether the term is on, and one with both terms free. Configuration: search.campaign (one search) or searches[].campaign (a list, config v11); the configuration block the builder writes carries the code's value for each. arm_for_config raises for dsn_on = rep_on = 1.",
     "code": "hpc/joint/stage4/joint_space.py: CAMPAIGNS, campaign, free_axes, resolved_pins; hpc/joint/stage4/npe_tune_joint.py: arm_for_config; hpc/pipeline/config.py: _CAMPAIGNS, ALT_ARMS, _RECORDED_SEARCH_KEYS."
    },
    "author": {
@@ -1513,7 +1513,7 @@
    "standard": {
     "interacts": "Checked after each complete round, together with the number of rounds; the search ends at whichever comes first, or when it proposes nothing new. A search ended by the limit can be continued from its recorded trials under a higher limit.",
     "changes": "How many rounds the search actually runs on a busy cluster.",
-    "typical": "400 h in the project configurations in the repository; empty means no time limit."
+    "typical": "400 h in two of the three project configurations in the repository, no limit in the third; empty means no time limit."
    },
    "expert": {
     "math": "After round r completes: stop if r ≥ R or (cap set and elapsed ≥ cap), elapsed the hours since round 0's first submission.",

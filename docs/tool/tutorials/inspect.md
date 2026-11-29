@@ -39,12 +39,19 @@ Click, add, rectangle, all, none, invert, keyboard; zoom and scroll. About 4 min
 6. **All.** "All" selects every electrode of the recording.
 7. **None.** "None" clears it; Escape on the probe does the same.
 8. **From the keyboard.** With the probe focused, the arrow keys move a dotted focus, space selects or deselects it, Escape selects none, ctrl or cmd and A all.
-9. **Zoom in.** Zoom in halves the view; zoom out doubles it; "Span" shows the whole span.
-10. **Scroll.** The arrows move the view by half its length; on the trace area the left and right keys and the mouse wheel do too.
-11. **Voltage only.** "Traces" draws the voltage without the ticks; at most 16 rows are drawn, the lowest ids first.
-12. **The selected electrodes' numbers.** One row per selected electrode: count, rate, CV, noise and peak amplitude over the span.
+9. **Zoom the probe.** The wheel over the probe zooms it around the pointer; when zoomed, drag pans it (shift-drag still draws a selection rectangle).
+10. **Fit the probe.** "Fit" (or a double-click on the probe, or 0 with the probe focused) returns to the whole probe; + and - zoom by 2.
+11. **Zoom in on the time.** "+" halves the window, "-" doubles it, "Fit" shows the whole span; the window and the zoom are written beside them.
+12. **Zoom with the wheel.** One notch of the wheel zooms by 1.25 around the pointer; a trackpad zooms smoothly in proportion. Shift and the wheel, or a sideways swipe, pans in time.
+13. **Drag to pan.** Dragging the traces pans the view; the voltage of the new window is read under the small waiting mark while the old one stays drawn.
+14. **Pan with the arrows.** The arrows move the view by half its length; with the view focused the left and right keys move it by a quarter.
+15. **Voltage only.** "Traces" draws the voltage alone; at most 16 rows are drawn, the lowest ids first.
+16. **Spikes as dots on the trace.** "Both" draws each detected spike as a dot on the voltage, at the spike's sample and the voltage there.
+17. **Several spikes in one dot.** Pointing at a dot shows "n spikes" when it stands for several in one pixel column, or the spike's time.
+18. **Fit.** "Fit", a double-click on the traces or 0 shows the whole span; past 4 s the voltage is not drawn and the spikes become ticks.
+19. **The selected electrodes' numbers.** One row per selected electrode: count, rate, CV, noise and peak amplitude over the span.
 
-**In more detail.** Selection is a sorted set of electrode ids. A drag of more than 4 px is a rectangle that selects the electrodes whose centres lie inside it (added to the selection with shift, ctrl or cmd). The trace view stays inside the span; its length runs from 0.05 s to the span's length; the voltage is read only for views of 4 s or less and drawn as its minimum and maximum per pixel column, at most 16 rows.
+**In more detail.** The time view is kept as a zoom level and a start: the zoom on a grid of 1e-9 and the start on a grid of 1 microsecond, so that zooming in and out again returns to exactly the same window; the window is never shorter than 5 ms and never leaves the span. The wheel zooms by 1.25 per notch around the pointer (trackpad deltas in proportion), shift and the wheel pans; the probe zooms from 1 to 8 times. Selection is a sorted set of electrode ids. A drag of more than 4 px is a rectangle that selects the electrodes whose centres lie inside it (added to the selection with shift, ctrl or cmd). The trace view stays inside the span; its length runs from 0.05 s to the span's length; the voltage is read only for views of 4 s or less and drawn as its minimum and maximum per pixel column, at most 16 rows.
 
 ## Tour 3: The statistics of each electrode
 

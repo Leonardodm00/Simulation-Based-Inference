@@ -196,13 +196,13 @@ need(refusedN >= 10 && refusedN < regCmp, 'refusals and partitions both exercise
   p = at(e1); cv.L.pointerdown({ clientX: p[0], clientY: p[1] }); cv.L.pointerup({ clientX: p[0], clientY: p[1] }); need(JSON.stringify(c._sel()) === JSON.stringify([e1]), 'a pointer click on the canvas selects');
   // the trace view: rows, at most 16, zoom and scroll, keys
   c.setState({ sel: R.ids.slice(0, 40) }); v = c.renderVals(); need(c._rows().length === 16 && /16 of 40 drawn/.test(v.rowNote), 'at most 16 rows, with a note: ' + v.rowNote);
-  const w0 = c._win(); need(Math.abs(w0[1] - w0[0] - 2) < 1e-9 && c._traceOk(), 'raw: 2 s of voltage by default');
-  v.zoomOut(); v = c.renderVals(); need(Math.abs(c._win()[1] - c._win()[0] - 4) < 1e-9, 'zoom out'); v.zoomOut(); need(!c._traceOk() && /4 s or less/.test(c.renderVals().trNote), 'past 4 s the voltage is not read, with a note');
+  const w0 = c._win(); need(Math.abs(w0[1] - w0[0] - 2) < 1e-6 && c._traceOk(), 'raw: 2 s of voltage by default');
+  v.zoomOut(); v = c.renderVals(); need(Math.abs(c._win()[1] - c._win()[0] - 4) < 1e-6, 'zoom out'); v.zoomOut(); need(!c._traceOk() && /4 s or less/.test(c.renderVals().trNote), 'past 4 s the voltage is not read, with a note');
   c.renderVals().zoomIn(); c.renderVals().zoomIn(); const w1 = c._win(); c.renderVals().scrollR(); need(Math.abs(c._win()[0] - w1[0] - (w1[1] - w1[0]) / 2) < 1e-9, 'scroll on by half a view');
   c._cv().traces.L.keydown({ key: 'ArrowLeft', preventDefault() {} }); need(c._win()[0] < w1[0] + (w1[1] - w1[0]) / 2, 'the left key scrolls back');
   c.renderVals().winSpan(); need(c._win()[0] === 0 && Math.abs(c._win()[1] - c._Trec(c._item())) < 1e-9, '"Span" shows the whole span');
   for (let i = 0; i < 20; i++) c._scroll(-1); need(c._win()[0] >= 0, 'the view never leaves the span');
-  settle(c, H0); c.setState({ win: null }); settle(c, H0); need(!!c._env && c._env.key === c._trKey() && c._env.rows.length === 16, 'the voltage of the 16 rows is read for the view');
+  settle(c, H0); c.setState({ win: null }); settle(c, H0); c._redraw(); need(!!c._env && c._env.key === c._trKey() && c._env.rows.length === 16, 'the voltage of the 16 rows is read for the view');
   { const e = c._rows()[3], k0 = Math.floor(c._win()[0] * C.FS), k1 = Math.ceil(c._win()[1] * C.FS); let mn = Infinity, mx = -Infinity; for (let k = k0; k < k1; k++) { const x = C.v(R, e, k); mn = Math.min(mn, x); mx = Math.max(mx, x); }
     need(Math.min(...c._env.rows[3].mins) === mn && Math.max(...c._env.rows[3].maxs) === mx, 'the envelope holds the signal\'s extremes in the view'); }
   c._openRec(1, false); settle(c, H0); c.setState({ sel: [c._R().ids[5]], view: 'traces' }); v = c.renderVals();
@@ -256,6 +256,99 @@ need(refusedN >= 10 && refusedN < regCmp, 'refusals and partitions both exercise
   need(k._isWhole(k._span()) || k.state.pendingSpan === null, 'the span after recomputing');
   const d1 = C.delay('open', 144 * 30, 1), d2 = C.delay('open', 144 * 60, 1), d3 = C.delay('open', 144 * 30, 1); need(d2 > d1 && d1 === d3, 'the simulated delay is seeded and grows with the request: ' + d1 + ', ' + d2);
   k.componentWillUnmount(); }
+// ---------------------------------------------------------------- (12) zoom, wheel, pan; the probe's zoom; spikes as dots
+{ const H = fakeHost(), k = mk({}, H), cv = mount(k); settle(k, H); const R = k._R(), D = k._dr(), sp = k._span(), PW = 700 - D.TL - D.TR;
+  k.setState({ sel: R.ids.slice(60, 76), layer: 'standard' }); settle(k, H);
+  const tUnder = x => k._tAt(x), same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+  // the old faults, now gone: a stored window outside a new span cannot invert; the default is 2 s at the start
+  k.setState({ win: { z: 3, v0: 1e9 } }); let ww = k._win(); need(ww[0] < ww[1] && ww[1] <= sp[1] && ww[0] >= sp[0], 'a stale window is pushed back inside the span: ' + ww);
+  k.setState({ win: null }); const w0 = k._win(); need(w0[0] === 0 && Math.abs(w0[1] - 2) < 1e-6, 'raw: the default view is the first 2 s');
+  // + then - returns exactly; the wheel in then out at one pointer returns exactly; from Fit and back
+  let v1 = k.renderVals(); v1.zoomIn(); v1 = k.renderVals(); v1.zoomOut(); need(same(k._win(), w0), '+ then - returns exactly to the starting window ' + JSON.stringify(k._win()));
+  k._tWheel(D.TL + 0.37 * PW, 0, -100, 0, false); k._tWheel(D.TL + 0.37 * PW, 0, -100, 0, false); k._tWheel(D.TL + 0.37 * PW, 0, 100, 0, false); k._tWheel(D.TL + 0.37 * PW, 0, 100, 0, false);
+  need(same(k._win(), w0), 'two wheel notches in and two out at the same pointer return exactly: ' + JSON.stringify(k._win()));
+  for (let i = 0; i < 9; i++) k._tWheel(D.TL + 0.61 * PW, 0, -3, 0, false); for (let i = 0; i < 9; i++) k._tWheel(D.TL + 0.61 * PW, 0, 3, 0, false);
+  need(same(k._win(), w0), 'nine trackpad steps of 3 px in and out return exactly');
+  k.renderVals().winSpan(); const wf = k._win(); need(wf[0] === sp[0] && wf[1] === sp[1] && /×1\.0 zoom/.test(k.renderVals().winText), 'Fit is the whole span, "(×1.0 zoom)": ' + k.renderVals().winText);
+  for (let i = 0; i < 5; i++) k._tWheel(D.TL + 0.2 * PW, 0, -100, 0, false); for (let i = 0; i < 5; i++) k._tWheel(D.TL + 0.2 * PW, 0, 100, 0, false); need(same(k._win(), wf), 'from Fit, in and out again: the whole span exactly');
+  need(Math.abs(k._core().view.wheelFactor(-100, 0) - 1.25) < 1e-12 && Math.abs(k._core().view.wheelFactor(-3, 1) - 1.25) < 1e-4 && Math.abs(Math.pow(k._core().view.wheelFactor(-10, 0), 10) - 1.25) < 1e-12, 'one notch (100 px or 3 lines) = 1.25; ten 10 px steps = one notch');
+  // the instant under the pointer stays under it (tolerance 1e-6 s: the start is kept on a 1 us grid)
+  let maxDrift = 0; for (let i = 0; i < 60; i++) { k.setState({ win: { z: 2 + (i % 5) * 0.7, v0: 3 + i * 0.2 } }); const x = D.TL + PW * (0.1 + 0.8 * ((i * 0.618) % 1)), t0 = tUnder(x);
+    k._tWheel(x, 0, (i % 2 ? 1 : -1) * (20 + i * 3), 0, false); const t1 = tUnder(x), ws = k._win(); if (ws[0] > sp[0] + 1e-9 && ws[1] < sp[1] - 1e-9) maxDrift = Math.max(maxDrift, Math.abs(t1 - t0)); }
+  need(maxDrift <= 1e-6, 'the instant under the pointer is unchanged by a wheel zoom, within 1e-6 s: max ' + maxDrift.toExponential(2));
+  // shift + wheel and a sideways wheel pan; drag pans; double-click fits; keys
+  k.setState({ win: { z: 4, v0: 10 } }); let a0 = k._win(); k._tWheel(D.TL + 100, 0, 100, 0, true); let a1 = k._win();
+  need(Math.abs((a1[1] - a1[0]) - (a0[1] - a0[0])) < 1e-9 && a1[0] > a0[0], 'shift + wheel pans, keeping the length'); k._tWheel(D.TL + 100, -50, 2, 0, false); need(k._win()[0] < a1[0], 'a sideways wheel pans back');
+  a0 = k._win(); const tc = cv.T.L; need(tc.pointerdown && tc.pointermove && tc.pointerup && tc.dblclick && tc.wheel && tc.keydown, 'the trace view listens to the wheel, the pointer, double-click and keys');
+  const TLs = k._cv().traces.L; TLs.pointerdown({ clientX: 400, clientY: 50 }); TLs.pointermove({ clientX: 300, clientY: 50 }); TLs.pointerup({});
+  a1 = k._win(); need(Math.abs((a1[0] - a0[0]) - 100 / PW * (a0[1] - a0[0])) < 2e-6, 'dragging 100 px to the left pans on by 100 px of time');
+  TLs.dblclick({}); need(same(k._win(), [sp[0], sp[1]]), 'double-click fits');
+  ['+', '+', '+'].forEach(q => TLs.keydown({ key: q, preventDefault() {} })); need(Math.abs((k._win()[1] - k._win()[0]) * 8 - (sp[1] - sp[0])) < 1e-6, '+ from the keyboard zooms by 2');
+  TLs.keydown({ key: 'ArrowRight', preventDefault() {} }); TLs.keydown({ key: '-', preventDefault() {} }); TLs.keydown({ key: '0', preventDefault() {} }); need(same(k._win(), [sp[0], sp[1]]), '- and 0 from the keyboard');
+  // limits: a 5 ms floor, never beyond the span, never inverted, never NaN, under 200 random events
+  for (let i = 0; i < 40; i++) k._tWheel(D.TL + 10, 0, -300, 0, false); need(Math.abs((k._win()[1] - k._win()[0]) - 0.005) < 1e-9 && k.renderVals().tMinOn, 'the smallest window is 5 ms: ' + (k._win()[1] - k._win()[0]));
+  let rs = 12345; const rnd = () => (rs = (rs * 1103515245 + 12345) % 2147483648) / 2147483648; let bad = 0, badP = 0;
+  const PLs = k._cv().probe.L;
+  for (let i = 0; i < 200; i++) { const r = rnd(), x = -50 + rnd() * 800, y = rnd() * 420, ev = { clientX: x, clientY: y, deltaX: (rnd() - 0.5) * 400, deltaY: (rnd() - 0.5) * 900, deltaMode: Math.floor(rnd() * 3), shiftKey: rnd() < 0.2, preventDefault() {} };
+    if (r < 0.3) TLs.wheel(ev); else if (r < 0.45) { TLs.pointerdown(ev); TLs.pointermove({ clientX: x + (rnd() - 0.5) * 2000, clientY: y }); TLs.pointerup({}); }
+    else if (r < 0.55) TLs.keydown({ key: ['+', '-', '0', 'ArrowLeft', 'ArrowRight', '='][Math.floor(rnd() * 6)], preventDefault() {} });
+    else if (r < 0.7) PLs.wheel(ev); else if (r < 0.8) { PLs.pointerdown(ev); PLs.pointermove({ clientX: x + (rnd() - 0.5) * 900, clientY: y + (rnd() - 0.5) * 900 }); PLs.pointerup({ clientX: x, clientY: y }); }
+    else if (r < 0.85) PLs.keydown({ key: ['+', '-', '0'][Math.floor(rnd() * 3)], preventDefault() {} }); else if (r < 0.9) k.renderVals().zoomOut(); else if (r < 0.95) k.renderVals().scrollR(); else k.renderVals().pZoomIn();
+    const q = k._win(), L = q[1] - q[0]; if (!(isFinite(q[0]) && isFinite(q[1]) && q[0] >= sp[0] && q[1] <= sp[1] && L >= 0.005 - 1e-9 && L <= sp[1] - sp[0] + 1e-12)) bad++;
+    const P2 = k._PV(); if (!(isFinite(P2.k) && P2.k >= 1 && P2.k <= 8 && P2.ox <= 0 && P2.ox + P2.k * 700 >= 700 - 1e-9 && P2.oy <= 0 && P2.oy + P2.k * 420 >= 420 - 1e-9)) badP++; }
+  need(bad === 0 && badP === 0, '200 random wheel / drag / key events: the window always inside the span, never inverted or NaN (' + bad + '), the probe never lost (' + badP + ')');
+  resolveAll(k.renderVals(), 'after 200 random events', { noRunning: true });
+  // preventDefault: on the two views only
+  let pd = 0; TLs.wheel({ clientX: 200, clientY: 30, deltaY: 100, preventDefault() { pd++; } }); PLs.wheel({ clientX: 200, clientY: 30, deltaY: 100, preventDefault() { pd++; } });
+  need(pd === 2 && !cv.Hh.L.wheel, 'the wheel over the trace view and the probe calls preventDefault; no wheel listener elsewhere (the histogram, the page): the page scrolls there');
+  need(markup.indexOf('onWheel') < 0, 'no wheel handler in the markup');
+  // the probe: zoom at the pointer keeps the electrode under it; drag pans when zoomed; shift-drag still selects; Fit; double-click; keys
+  PLs.keydown({ key: '0', preventDefault() {} }); need(k._PV().k === 1, '0 fits the probe'); let L0 = k._probeLayout(); const e9 = R.ids[50], at9 = [L0.x0 + (R.coords[e9][1] + 0.5) * L0.cell, L0.y0 + (R.coords[e9][0] + 0.5) * L0.cell];
+  PLs.wheel({ clientX: at9[0], clientY: at9[1], deltaY: -300, deltaMode: 0, preventDefault() {} }); let L1 = k._probeLayout();
+  need(k._PV().k > 1.9 && k._core().hit(R, L1, at9[0], at9[1]) === e9, 'the wheel zooms the probe around the pointer: the electrode under it stays under it (×' + k._PV().k.toFixed(2) + ')');
+  need(Math.abs(L1.cell / L0.cell - k._PV().k) < 1e-9 && /^×/.test(k.renderVals().pZoomText), 'the cells grow by the zoom; the zoom is shown');
+  const before = k._PV(); PLs.pointerdown({ clientX: 300, clientY: 200 }); PLs.pointermove({ clientX: 260, clientY: 170 }); PLs.pointerup({ clientX: 260, clientY: 170 });
+  const after = k._PV(); need(after.k === before.k && (after.ox !== before.ox || after.oy !== before.oy) && !k.state.rect, 'zoomed: a drag pans the probe');
+  const sel0 = k._sel().length; PLs.pointerdown({ clientX: 100, clientY: 100, shiftKey: true }); PLs.pointermove({ clientX: 420, clientY: 330 }); PLs.pointerup({ clientX: 420, clientY: 330 }); need(k._sel().length > sel0, 'zoomed: shift-drag still adds a rectangle');
+  k.renderVals().pFit(); need(k._PV().k === 1 && k.renderVals().pFitOn, 'Fit returns the whole probe'); k.renderVals().pZoomIn(); need(k._PV().k === 2, '+ zooms the probe by 2'); PLs.dblclick({}); need(k._PV().k === 1, 'double-click fits the probe');
+  for (let i = 0; i < 30; i++) k.renderVals().pZoomIn(); need(k._PV().k === 8 && k.renderVals().pZoomMaxOn, 'the probe zooms at most 8 times');
+  resolveAll(k.renderVals(), 'probe zoomed', { noRunning: true }); k.renderVals().pFit();
+  // spikes as dots: every dot at a detected spike's time and at the trace's value there; the count when zoomed in
+  const REFR = REF.recordings[0], FS = C.FS;
+  function dotsNow(tag) { settle(k, H); k._redraw(); const vv = k.renderVals(); resolveAll(vv, tag, { noRunning: true }); return k._lastDots; }
+  function checkDots(dots, tag) { let bad2 = 0; const env = k._env; const w = k._win();
+    dots.forEach(d => { const ok = REFR.spikes[d.e].indexOf(d.s) >= 0 && d.t === d.s / FS && d.t >= w[0] && d.t < w[1] && Math.abs(d.v - REFR.amps[d.e][REFR.spikes[d.e].indexOf(d.s)]) <= 1e-9 * Math.abs(d.v) && d.v === k._core().v(R, d.e, d.s);
+      // the dot's y is the trace's value mapped as the row's line is drawn
+      const er = env.rows[d.row]; let lo = Infinity, hi = -Infinity; const A = er.samples ? er.samples.vals : er.mins, B = er.samples ? er.samples.vals : er.maxs; for (let q = 0; q < A.length; q++) { lo = Math.min(lo, A[q]); hi = Math.max(hi, B[q]); }
+      const rh = (260 - D.TT - D.TB) / k._rows().length, ym = D.TT + d.row * rh + rh / 2, yy = ym - (d.v - (hi + lo) / 2) * (rh * 0.8) / (hi - lo);
+      const xx = D.TL + (d.t - w[0]) / (w[1] - w[0]) * PW; if (!ok || Math.abs(yy - d.y) > 1e-9 || Math.abs(xx - d.x) > 1e-9 || d.v < lo - 1e-9 || d.v > hi + 1e-9) bad2++; });
+    need(bad2 === 0 && dots.length > 0, tag + ': ' + dots.length + ' dots, each at a detected spike (the reference\'s peak), its time s / fs and the trace\'s value at that sample, on the line (' + bad2 + ' wrong)'); }
+  const inView = w => k._rows().reduce((t, e) => t + REFR.spikes[e].filter(s2 => s2 / FS >= w[0] && s2 / FS < w[1]).length, 0);
+  k.setState({ view: 'both', sel: R.ids.slice(0, 144).filter(e => REFR.spikes[e].length > 150).slice(0, 16) }); settle(k, H);
+  // find a 20 ms window with several spikes in the rows: zoomed in, each spike is its own dot
+  const allT = [].concat(...k._rows().map(e => REFR.spikes[e].map(s2 => s2 / FS))).sort((a2, b2) => a2 - b2); const tq = allT[Math.floor(allT.length / 3)];
+  k.setState({ win: { z: Math.log2((sp[1] - sp[0]) / 0.02), v0: tq - 0.005 } }); let dots = dotsNow('zoomed in, dots'); checkDots(dots, '20 ms window');
+  need(k._env.rows[0].samples && dots.length === inView(k._win()) && dots.every(d => d.n === 1), 'zoomed in: one dot per spike in view (' + dots.length + ' of ' + inView(k._win()) + '), the line through every sample');
+  k.setState({ win: { z: Math.log2((sp[1] - sp[0]) / 4), v0: 1 } }); dots = dotsNow('4 s window, dots'); checkDots(dots, '4 s window');
+  const merged = dots.filter(d => d.n > 1); need(merged.length > 0 && dots.reduce((t, d) => t + d.n, 0) === inView(k._win()) && new Set(dots.map(d => d.row + ':' + Math.floor(d.x))).size === dots.length, 'zoomed out: one dot per pixel column and row, ' + merged.length + ' standing for several; they count every spike in view');
+  need(merged.every(d => { const col = Math.floor(d.x); const mine = REFR.spikes[d.e].map((s2, j) => ({ s2, v: REFR.amps[d.e][j], x: D.TL + (s2 / FS - k._win()[0]) / (k._win()[1] - k._win()[0]) * PW })).filter(q => Math.floor(q.x) === col && q.s2 / FS >= k._win()[0] && q.s2 / FS < k._win()[1]); return mine.length === d.n && Math.min(...mine.map(q => q.v)) === d.v; }), 'a merged dot is the column\'s most negative spike, and its count is right');
+  const m0 = merged[0]; k._cv().traces.L.pointermove({ clientX: m0.x + 1, clientY: m0.y }); need(k.state.hover && k.state.hover.text === m0.n + ' spikes', 'pointing at it says "' + m0.n + ' spikes"'); k._redraw();
+  need(canvasStrings.indexOf(m0.n + ' spikes') >= 0, 'the hover text is drawn'); resolveAll(k.renderVals(), 'hover', { noRunning: true }); k._cv().traces.L.pointerleave({}); need(!k.state.hover, 'leaving clears it');
+  let vv = k.renderVals(); need(vv.hasSpikeLegend && vv.spikeLegend === 'detected spike' && lastRendered.has('dot-legend'), 'the legend entry "detected spike"');
+  k.setState({ view: 'traces' }); dots = dotsNow('voltage only'); need(dots.length === 0 && !k.renderVals().hasSpikeLegend, '"Traces": the voltage alone');
+  k.setState({ view: 'spikes' }); dots = dotsNow('spikes only'); need(dots.length === 0 && cv.T.log.some(x => /^lineTo/.test(x)), '"Spikes": raster ticks, no dots');
+  k.setState({ view: 'both', win: null }); k._fitT(); dots = dotsNow('both, whole span'); need(dots.length === 0 && /tick/.test(k.renderVals().spikeLegend), 'past 4 s no voltage is drawn: the spikes become ticks, and the legend says so');
+  // a newer window is read while the older one stays drawn, under a small waiting mark; paused: no motion
+  k.setState({ win: { z: Math.log2((sp[1] - sp[0]) / 1), v0: 2 } }); settle(k, H); k._scroll(0.3); need(k._busy('traces'), 'panning reads the new window');
+  const L5 = cv.T.log.length; k._redraw(); const logA = cv.T.log.slice(L5).join('|'); need(/arc/.test(logA), 'meanwhile the older window\'s voltage and dots stay drawn');
+  k.setState({ paused: true }); H.t += 50; let L6 = cv.T.log.length; k._redraw(); const p1 = cv.T.log.slice(L6).join('|'); H.t += 900; L6 = cv.T.log.length; k._redraw(); const p2 = cv.T.log.slice(L6).join('|');
+  need(p1 === p2 && p1.length > 0, 'paused: the trace view with its dots and mark is identical a second later'); H.frame(); need(H.rafs.length === 0, 'paused: nothing scheduled');
+  k.setState({ paused: false }); settle(k, H);
+  // a spike-train source: dots on a baseline
+  k._openRec(1, false); settle(k, H); k.setState({ sel: k._R().ids.slice(0, 5), view: 'both' }); k.setState({ win: { z: 3, v0: 4 } }); dots = dotsNow('spike trains');
+  const R1 = k._R(), wv = k._win(); need(dots.length > 0 && dots.every(d => d.v === null && R1.spikes[d.e].indexOf(d.s) >= 0) && dots.reduce((t, d) => t + d.n, 0) === k._rows().reduce((t, e) => t + R1.times[e].filter(t2 => t2 >= wv[0] && t2 < wv[1]).length, 0) && k.renderVals().spikeLegend === 'spike', 'spike trains: rows of dots on a baseline, every spike counted');
+  LAYERS.forEach(L => [true, false].forEach(ex => { k.setState({ layer: L, explOn: ex }); resolveAll(k.renderVals(), 'new states ' + L + ' ' + ex, { noRunning: !ex }); }));
+  k.componentWillUnmount(); }
 // ---------------------------------------------------------------- (10) the tutorials
 const TOURS = JSON.parse(fs.readFileSync('/home/claude/work/proto/tours/inspect.tours.json', 'utf8'));
 const MD = fs.readFileSync('/home/claude/work/proto/tours/inspect.md', 'utf8');
@@ -283,7 +376,7 @@ TOURS.tours.forEach(t => { const H = fakeHost(), k = mk({}, H); mount(k);
     else need(vv.tCanNext || vv.tCanFinish, w + ': a reading step can be passed at once');
     if (i < t.steps.length - 1) vv.tNext(); else { need(vv.tCanFinish, w + ': Finish'); vv.tEnd(); } });
   need(!k.state.tour, t.id + ': reaches the end'); k.componentWillUnmount(); });
-const REQUIRED = ['layers', 'modes', 'explain-switch', 'pause', 'tutorials', 'links', 'palettes', 'left-panel', 'left-handle', 'left-show', 'source', 'folder', 'recordings', 'span', 'saved', 'recompute',
+const REQUIRED = ['time-zoom', 'probe-zoom', 'dot-legend', 'layers', 'modes', 'explain-switch', 'pause', 'tutorials', 'links', 'palettes', 'left-panel', 'left-handle', 'left-show', 'source', 'folder', 'recordings', 'span', 'saved', 'recompute',
   'probe-facts', 'stat-chips', 'scale', 'probe', 'legend', 'sel-tools', 'trace-tools', 'traces', 'explain', 'right-panel', 'right-handle', 'right-show', 'table', 'thresholds', 'hist', 'exclusion', 'regions', 'author-line'];
 need(REQUIRED.every(r => visited.has(r)), 'the tours cover every panel, view and control group: missing ' + REQUIRED.filter(r => !visited.has(r)));
 need([...staticTargets].every(r => REQUIRED.indexOf(r) >= 0), 'every target is in the coverage list: ' + [...staticTargets].filter(r => REQUIRED.indexOf(r) < 0));

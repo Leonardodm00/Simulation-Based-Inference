@@ -101,8 +101,10 @@ def main():
         kept = [[q + d["procA"] for q in p if d["a"] <= q + d["procA"] < d["b"]] for p in pk]
         ch = np.asarray(d["chunk0"]["v"], dtype=np.float64)
         mad = np.median(np.abs(ch - np.median(ch, axis=1, keepdims=True)), axis=1) / 0.6744897501960817
+        # the voltage at each peak, from scipy + numpy's own processing (the dots are drawn there)
+        vals = [[float(proc[c][q - d["procA"]]) for q in kept[c]] for c in range(len(kept))]
         R["detect"].append({"tag": d["tag"], "proc_rel": rel(d["proc"], proc), "peaks": kept, "sweep": sweep,
-                            "mad_rel": rel(d["chunkMAD"], mad)})
+                            "mad_rel": rel(d["chunkMAD"], mad), "peak_values": vals})
         print("%-42s processing %.2e, peaks %s (frame %s), chunk MAD %.1e" % (
             d["tag"], R["detect"][-1]["proc_rel"], [len(p) for p in kept], [len(p) for p in d["peaks"]], R["detect"][-1]["mad_rel"]))
     for p in C["parts"]:

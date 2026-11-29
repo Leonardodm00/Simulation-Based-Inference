@@ -142,7 +142,7 @@ _fmt(id, v) {
   return String(v);
 }
 _segs(text) {
-  var out = [], re = /([_^])\{([^}]*)\}/g, last = 0, m; text = String(text == null ? '' : text);
+  var out = [], re = /([_^])\{([^}]*)\}/g, last = 0, m; text = String(text == null ? '' : text); for (var _k = 0; _k < 4; _k++) { var _f = text.replace(/([_^]\{[^{}]*)([_^])\{([^{}]*)\}/g, '$1$2$3'); if (_f === text) break; text = _f; }   // a mark inside a mark is flattened: q_{omega_{m}} -> q_{omega_m}
   while ((m = re.exec(text)) !== null) {
     if (m.index > last) out.push({ t: text.slice(last, m.index), pl: true, sub: false, sup: false });
     out.push({ t: m[2], pl: false, sub: m[1] === '_', sup: m[1] === '^' }); last = re.lastIndex; }

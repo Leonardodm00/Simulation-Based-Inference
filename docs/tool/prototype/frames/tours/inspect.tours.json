@@ -241,25 +241,73 @@
      "expect": "keyMoved"
     },
     {
-     "target": "trace-tools",
-     "title": "Zoom in",
+     "target": "probe",
+     "title": "Zoom the probe",
      "text": {
-      "guided": "Click \"Zoom in\" to see a shorter stretch of time.",
-      "standard": "Zoom in halves the view; zoom out doubles it; \"Span\" shows the whole span.",
-      "expert": "The view stays inside the span, between 0.05 s and the span's length.",
+      "guided": "Turn the mouse wheel over the probe: it zooms in around the pointer, so dense grids can be looked at closely.",
+      "standard": "The wheel over the probe zooms it around the pointer; when zoomed, drag pans it (shift-drag still draws a selection rectangle).",
+      "expert": "Probe zoom from 1 to 8 times; the zoomed probe always covers its box, so it cannot be lost. Clicks and rectangles still select the electrodes under the pointer.",
+      "author": "The probe's zoom is a display only; it changes nothing in what is computed."
+     },
+     "action": "probeZoom",
+     "expect": "probeZoomed"
+    },
+    {
+     "target": "probe-zoom",
+     "title": "Fit the probe",
+     "text": {
+      "guided": "Click \"Fit\" beside the probe to see all of it again.",
+      "standard": "\"Fit\" (or a double-click on the probe, or 0 with the probe focused) returns to the whole probe; + and - zoom by 2.",
+      "expert": "Fit resets the probe view to 1 times.",
+      "author": "A display only."
+     },
+     "action": "probeFit",
+     "expect": "probeFit"
+    },
+    {
+     "target": "time-zoom",
+     "title": "Zoom in on the time",
+     "text": {
+      "guided": "Click \"+\" to see half as much time.",
+      "standard": "\"+\" halves the window, \"-\" doubles it, \"Fit\" shows the whole span; the window and the zoom are written beside them.",
+      "expert": "The window stays inside the span and is never shorter than 5 ms; zoom from the buttons and keys is around the centre.",
       "author": "The view is for looking only; it chooses nothing for the model."
      },
      "action": "zoomIn",
      "expect": "zoomed"
     },
     {
+     "target": "traces",
+     "title": "Zoom with the wheel",
+     "text": {
+      "guided": "Turn the wheel over the traces: they zoom around the pointer, and the moment under the pointer stays under it.",
+      "standard": "One notch of the wheel zooms by 1.25 around the pointer; a trackpad zooms smoothly in proportion. Shift and the wheel, or a sideways swipe, pans in time.",
+      "expert": "The instant under the pointer is kept (within a microsecond), except where the span's edge stops the view. The page does not scroll while the pointer is over the view.",
+      "author": "Zoom is kept on a fine grid, so zooming in and out again returns to exactly the same window."
+     },
+     "action": "wheelZoom",
+     "expect": "wheelZoomed"
+    },
+    {
+     "target": "traces",
+     "title": "Drag to pan",
+     "text": {
+      "guided": "Press on the traces and drag sideways to move in time.",
+      "standard": "Dragging the traces pans the view; the voltage of the new window is read under the small waiting mark while the old one stays drawn.",
+      "expert": "A drag of more than 2 px pans; a shorter press is no drag.",
+      "author": "Panning never leaves the span."
+     },
+     "action": "dragPan",
+     "expect": "dragged"
+    },
+    {
      "target": "trace-tools",
-     "title": "Scroll",
+     "title": "Pan with the arrows",
      "text": {
       "guided": "Click the right arrow to move on in time.",
-      "standard": "The arrows move the view by half its length; on the trace area the left and right keys and the mouse wheel do too.",
-      "expert": "Ctrl and the wheel zoom; plus and minus zoom from the keyboard.",
-      "author": "Scrolling never leaves the span."
+      "standard": "The arrows move the view by half its length; with the view focused the left and right keys move it by a quarter.",
+      "expert": "Every pan is clamped to the span.",
+      "author": "Panning never leaves the span."
      },
      "action": "scrollOn",
      "expect": "scrolled"
@@ -269,12 +317,46 @@
      "title": "Voltage only",
      "text": {
       "guided": "Choose \"Traces\" to see only the voltage.",
-      "standard": "\"Traces\" draws the voltage without the ticks; at most 16 rows are drawn, the lowest ids first.",
+      "standard": "\"Traces\" draws the voltage alone; at most 16 rows are drawn, the lowest ids first.",
       "expert": "Each row is scaled to its own range; with more than 16 selected the note says how many are drawn.",
       "author": "The rows are the selection sorted by id."
      },
      "action": "viewTraces",
      "expect": "isTraces"
+    },
+    {
+     "target": "traces",
+     "title": "Spikes as dots on the trace",
+     "text": {
+      "guided": "Choose \"Both\": each spike found is a dot on the trace, at its peak.",
+      "standard": "\"Both\" draws each detected spike as a dot on the voltage, at the spike's sample and the voltage there.",
+      "expert": "The dot is at t = s / fs and at v(s), the sample the detection chose; when several fall in one pixel column only the most negative is drawn.",
+      "author": "The dots are the spikes every later step uses."
+     },
+     "action": "viewBoth",
+     "expect": "isBoth"
+    },
+    {
+     "target": "dot-legend",
+     "title": "Several spikes in one dot",
+     "text": {
+      "guided": "Zoomed far out, spikes close together share one dot; point at it to read how many.",
+      "standard": "Pointing at a dot shows \"n spikes\" when it stands for several in one pixel column, or the spike's time.",
+      "expert": "One dot per pixel column and row: the extreme value among the spikes in it.",
+      "author": "A display only."
+     }
+    },
+    {
+     "target": "time-zoom",
+     "title": "Fit",
+     "text": {
+      "guided": "Click \"Fit\" to see the whole span again.",
+      "standard": "\"Fit\", a double-click on the traces or 0 shows the whole span; past 4 s the voltage is not drawn and the spikes become ticks.",
+      "expert": "Fit is a zoom of 1: the window is exactly the span.",
+      "author": "A display only."
+     },
+     "action": "fitT",
+     "expect": "isFitT"
     },
     {
      "target": "table",

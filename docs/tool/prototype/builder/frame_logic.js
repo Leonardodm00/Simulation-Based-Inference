@@ -107,7 +107,7 @@ _setHPs(kv) {                 // several settings in one state update: two calls
 _go(path) { if (this._eng) this._eng.focus(path); else { var s = this.state || {}; this.setState({ focus: path, focusN: (s.focusN || 0) + 1 }); } }
 _segs(text) {                // "h_{psi}" and "m^{k}" -> segments with sub / sup flags
   var out = [], re = /([_^])\{([^}]*)\}/g, last = 0, m;
-  text = String(text);
+  text = String(text); for (var _k = 0; _k < 4; _k++) { var _f = text.replace(/([_^]\{[^{}]*)([_^])\{([^{}]*)\}/g, '$1$2$3'); if (_f === text) break; text = _f; }   // a mark inside a mark is flattened: q_{omega_{m}} -> q_{omega_m}
   while ((m = re.exec(text)) !== null) {
     if (m.index > last) out.push({ t: text.slice(last, m.index), pl: true, sub: false, sup: false });
     out.push({ t: m[2], pl: false, sub: m[1] === '_', sup: m[1] === '^' }); last = re.lastIndex;

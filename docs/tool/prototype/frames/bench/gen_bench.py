@@ -129,6 +129,13 @@ sc-if,sc-for{display:contents}
 .wb-menu{position:absolute;z-index:6;top:58px;right:24px;width:420px;max-height:70vh;overflow-y:auto;padding:14px;box-sizing:border-box;background:var(--surface);border:1px solid var(--line);border-radius:4px}
 .wb-mi{display:grid;grid-template-columns:auto 1fr;gap:2px 10px;text-align:left;width:100%;border:none;border-bottom:1px solid var(--line);background:transparent;color:var(--ink);font:inherit;padding:8px 6px;min-height:44px;cursor:pointer}
 sub,sup{font-size:.72em;line-height:0}
+.wb-num{width:72px;min-height:38px;padding:0 6px;font:inherit;font-size:13px;color:var(--ink);background:transparent;border:1px solid var(--line);border-radius:4px}
+.wb-zoom{flex:1;padding:10px 20px 16px;display:flex;flex-direction:column;gap:8px}
+.wb-zrow{display:flex;gap:16px;align-items:flex-start}
+.wb-zmain{flex:1;min-width:0;display:flex;flex-direction:column;gap:8px}
+.wb-zs{overflow-y:auto;border:1px solid var(--line);border-radius:4px;background:var(--surface)}
+.wb-probe{flex:none;border:1px solid var(--line);border-radius:4px;padding:8px;background:var(--surface)}
+.wb-drawer{flex:none;width:300px;max-height:calc(100vh - 140px);overflow-y:auto;border:1px solid var(--line);border-radius:4px;padding:10px 12px;background:var(--surface)}
 .wb-still,.wb-still *{animation:none!important;transition:none!important}
 @media (max-width:1100px){.wb-body{flex-direction:column}.wb-side,.wb-side-r{border:none;border-bottom:1px solid var(--line)}.wb-pane,.wb-side-r .wb-pane{width:auto;flex:1;max-height:none}.wb-top{padding:6px 12px}.wb-foot{padding:10px 12px}}
 @media (prefers-reduced-motion:reduce){.wb,.wb *{transition:none!important}}""".replace('@PALS@', pal_css).replace('@MONO@', MONO)
@@ -170,17 +177,17 @@ ITEM = """<div class="wb-it" data-tour="{{ c.tour }}" style="background: {{ c.bg
 </div>""".replace('@NAME@', seg('c.nameS', 'cg')).replace('@I@', ibtn('c.info')).replace('@OPTS@', chips('c.opts', 'o'))
 
 VIEWM = """<sc-for list="{{ views }}" as="v" hint-placeholder-count="4"><section class="wb-view" data-tour="{{ v.tour }}" aria-label="{{ v.title }}">
-<div class="wb-vh"><span class="wb-vt">{{ v.title }}</span><span class="wb-tag">{{ v.tag }}</span>
+<div class="wb-vh"><span class="wb-vt">{{ v.title }}</span><span class="wb-tag">{{ v.tag }}</span><sc-if value="{{ v.isRawView }}" hint-placeholder-val="{{ false }}"><span class="wb-stat" data-tour="dot-legend"><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><circle cx="6" cy="6" r="3.6" fill="var(--accent)" stroke="var(--surface)" stroke-width="1.4"></circle></svg>{{ dotLegend }}</span></sc-if>
 <sc-for list="{{ v.stats }}" as="x" hint-placeholder-count="2"><span class="wb-stat">{{ x.label }} <b>{{ x.value }}</b>@XI@</span></sc-for>
 <span class="wb-grow"></span>
 <sc-if value="{{ v.has }}" hint-placeholder-val="{{ true }}"><span class="wb-tag" data-tour="view-status" style="border-color: var(--accent); color: var(--ink)">{{ v.how }}</span></sc-if>
-<button type="button" class="wb-btn wb-sm" data-tour="recompute" onClick="{{ v.recompute }}">Recompute</button></div>
-<div class="wb-cw"><canvas class="wb-cv" ref="{{ v.setCanvas }}" data-h="{{ v.h }}" style="height: {{ v.h }}px" role="img" aria-label="{{ v.aria }}"></canvas>
+<button type="button" class="wb-btn wb-sm" data-tour="recompute" onClick="{{ v.recompute }}">Recompute</button><button type="button" class="wb-btn wb-sm" data-tour="expand" aria-label="{{ v.expandAria }}" onClick="{{ v.expand }}">Expand</button></div>
+<div class="wb-cw"><canvas class="wb-cv" ref="{{ v.setCanvas }}" data-h="{{ v.h }}" style="height: {{ v.h }}px; cursor: zoom-in; touch-action: none" tabindex="0" role="img" aria-label="{{ v.aria }}" onPointerDown="{{ v.th.down }}" onPointerMove="{{ v.th.move }}" onPointerUp="{{ v.th.up }}" onDoubleClick="{{ v.th.dbl }}" onKeyDown="{{ v.th.key }}"></canvas>
 <sc-if value="{{ v.waiting }}" hint-placeholder-val="{{ false }}"><span class="wb-wait" role="status">{{ v.waitLabel }} · {{ v.simLabel }}</span></sc-if></div>
 <sc-if value="{{ v.showMath }}" hint-placeholder-val="{{ false }}"><p class="wb-math">@MATH@</p><p class="wb-code">{{ v.code }}</p></sc-if>
 </section></sc-for>""".replace('@XI@', ibtn('x.info')).replace('@MATH@', seg('v.mathS', 'vg'))
 
-MARKUP = """<div class="{{ rootCls }}" ref="{{ setRoot }}">
+MARKUP = """<div class="{{ rootCls }}" ref="{{ setRoot }}" onKeyDown="{{ onKey }}">
 <header class="wb-top">
 <div class="wb-brand">sbitool</div><span class="wb-sub">Preprocessing workbench · {{ layerName }} · {{ modeLabel }}</span>
 <nav class="wb-tabs" aria-label="Layer of use" data-tour="layers"><sc-for list="{{ layerTabs }}" as="ly" hint-placeholder-count="4"><button type="button" class="wb-tab" aria-current="{{ ly.on }}" onClick="{{ ly.pick }}" style="font-weight: {{ ly.weight }}; color: {{ ly.color }}; border-bottom: {{ ly.border }}">{{ ly.label }}</button></sc-for></nav>
@@ -201,6 +208,7 @@ MARKUP = """<div class="{{ rootCls }}" ref="{{ setRoot }}">
 <sc-for list="{{ tourItems }}" as="t" hint-placeholder-count="8"><button type="button" class="wb-mi" onClick="{{ t.start }}"><span class="wb-mono" style="color: var(--accent)">{{ t.minutes }}</span><span><b>{{ t.title }}</b><br><span class="wb-mut">{{ t.about }} · {{ t.steps }}</span></span></button></sc-for>
 <div class="wb-row" style="margin-top: 8px"><button type="button" class="wb-btn" onClick="{{ toggleMenu }}">Close</button></div>
 </div></sc-if>
+<sc-if value="{{ notZoom }}" hint-placeholder-val="{{ true }}">
 <div class="wb-body">
 <aside class="wb-side" aria-label="Source" data-tour="left">
 <sc-if value="{{ leftOpen }}" hint-placeholder-val="{{ true }}"><div class="wb-pane">
@@ -216,7 +224,9 @@ MARKUP = """<div class="{{ rootCls }}" ref="{{ setRoot }}">
 <p class="wb-mut" style="margin: 4px 0">{{ ovWhat }}</p>
 <sc-if value="{{ ovStatus.waiting }}" hint-placeholder-val="{{ false }}"><p class="wb-mut" role="status" style="margin: 0">{{ ovStatus.waitLabel }} · {{ ovStatus.simLabel }}</p></sc-if>
 <sc-if value="{{ ovStatus.has }}" hint-placeholder-val="{{ true }}"><span class="wb-tag">{{ ovStatus.how }}</span></sc-if>
-<div class="wb-row" style="margin-top: 6px">@SPANS@</div></div>
+<div class="wb-row" style="margin-top: 6px">@SPANS@</div>
+<div class="wb-row" data-tour="span-entry" style="margin-top: 6px"><label class="wb-mut">start <input class="wb-num" type="number" min="0" max="{{ spanStartMax }}" step="0.1" value="{{ spanStart }}" onChange="{{ setStart }}"> s</label><label class="wb-mut">length <input class="wb-num" type="number" min="{{ spanMin }}" max="{{ spanMax }}" step="1" value="{{ spanLen }}" onChange="{{ setLen }}"> s</label></div>
+<p class="wb-mut" style="margin: 4px 0 0">{{ spanLimits }}</p></div>
 <div data-tour="cache"><p class="wb-lab">Saved results @ICACHE@</p><p class="wb-mono" style="margin: 0; overflow-wrap: anywhere">{{ cachePath }}</p><span class="wb-tag wb-tagp">{{ cacheTag }}</span></div>
 <sc-if value="{{ explainOn }}" hint-placeholder-val="{{ false }}"><p class="wb-mut" style="margin-top: 12px">{{ illusNote }}</p></sc-if>
 </div></sc-if>
@@ -227,6 +237,7 @@ MARKUP = """<div class="{{ rootCls }}" ref="{{ setRoot }}">
 <sc-if value="{{ hasRegions }}" hint-placeholder-val="{{ true }}"><span class="wb-row" data-tour="region"><button type="button" class="wb-btn wb-sm" aria-label="Previous region" onClick="{{ regionPrev }}">‹</button><span>{{ regionShown }}</span><button type="button" class="wb-btn wb-sm" aria-label="Next region" onClick="{{ regionNext }}">›</button>@IREG@</span></sc-if>
 <sc-if value="{{ isRaw }}" hint-placeholder-val="{{ true }}"><span class="wb-row" data-tour="electrodes"><button type="button" class="wb-btn wb-sm" aria-label="Previous electrodes" onClick="{{ pagePrev }}">‹</button><span>{{ elecShown }}</span><button type="button" class="wb-btn wb-sm" aria-label="Next electrodes" onClick="{{ pageNext }}">›</button>@IEL@</span></sc-if>
 <span class="wb-grow"></span><span class="wb-tag">{{ illusTag }}</span><sc-if value="{{ isRaw }}" hint-placeholder-val="{{ true }}"><span class="wb-tag">{{ standIn }}</span></sc-if></div>
+<div class="wb-bar"><div class="wb-row" data-tour="tzoom" role="group" aria-label="Time window"><span class="wb-mut">window</span><button type="button" class="wb-btn wb-sm" aria-label="Zoom in" onClick="{{ tz.tzIn }}">+</button><button type="button" class="wb-btn wb-sm" aria-label="Zoom out" onClick="{{ tz.tzOut }}">−</button><button type="button" class="wb-btn wb-sm" aria-pressed="{{ tz.tzFitOn }}" onClick="{{ tz.tzFit }}">Fit</button><span class="wb-mono">{{ tz.tzShown }}</span><span class="wb-mut">{{ tz.tzLimits }}</span><sc-if value="{{ explainOn }}" hint-placeholder-val="{{ false }}"><span class="wb-mut">{{ tz.tzNote }}</span></sc-if></div></div>
 <sc-if value="{{ noRegions }}" hint-placeholder-val="{{ false }}"><p class="wb-prob" role="alert">{{ refusedText }}</p></sc-if>
 <sc-if value="{{ isRaw }}" hint-placeholder-val="{{ true }}"><sc-if value="{{ explainOn }}" hint-placeholder-val="{{ false }}"><p class="wb-mut" style="margin: 0">{{ standInNote }}</p></sc-if></sc-if>
 <sc-if value="{{ hasRegions }}" hint-placeholder-val="{{ true }}">@VIEWS@</sc-if>
@@ -266,6 +277,8 @@ MARKUP = """<div class="{{ rootCls }}" ref="{{ setRoot }}">
 <sc-if value="{{ explainOn }}" hint-placeholder-val="{{ false }}"><p class="wb-mut">{{ cfgNote }}</p></sc-if>
 <sc-if value="{{ cfgHasProbs }}" hint-placeholder-val="{{ false }}"><sc-for list="{{ cfgProbs }}" as="pr" hint-placeholder-count="1"><p class="wb-prob">{{ pr.text }}</p></sc-for></sc-if></div></sc-if>
 </footer>
+</sc-if>
+@ZOOM@
 <sc-if value="{{ ringOn }}" hint-placeholder-val="{{ false }}"><div class="wb-ring" aria-hidden="true" style="left: {{ ringX }}px; top: {{ ringY }}px; width: {{ ringW }}px; height: {{ ringH }}px"></div></sc-if>
 <sc-if value="{{ tourOn }}" hint-placeholder-val="{{ false }}"><div class="wb-coach" role="dialog" aria-label="{{ tTitle }}" aria-live="polite" style="left: {{ coachX }}px; top: {{ coachY }}px; width: {{ coachW }}px; max-height: {{ coachH }}px">
 <p class="wb-lab">{{ tTitle }} · {{ tCount }}</p><p class="wb-h" style="margin: 0 0 6px">{{ tStepTitle }}</p><p class="wb-dp">@TTEXT@</p>
@@ -273,7 +286,46 @@ MARKUP = """<div class="{{ rootCls }}" ref="{{ setRoot }}">
 <div class="wb-row" style="margin-top: 8px"><sc-if value="{{ tHasAction }}" hint-placeholder-val="{{ false }}"><button type="button" class="wb-btn wb-pri" onClick="{{ tDo }}">Do it for me</button></sc-if><sc-if value="{{ tCanBack }}" hint-placeholder-val="{{ false }}"><button type="button" class="wb-btn" onClick="{{ tBack }}">Back</button></sc-if><sc-if value="{{ tCanNext }}" hint-placeholder-val="{{ true }}"><button type="button" class="wb-btn" onClick="{{ tNext }}">Next</button></sc-if><sc-if value="{{ tCanFinish }}" hint-placeholder-val="{{ false }}"><button type="button" class="wb-btn" onClick="{{ tEnd }}">Finish</button></sc-if><button type="button" class="wb-btn" onClick="{{ tEnd }}">End</button></div>
 </div></sc-if>
 </div>"""
-for tok, val in (('@MODES@', chips('modeChips', 'q', 'wb-btn')), ('@BANKS@', chips('bankChips')), ('@KINDS@', chips('kindChips')), ('@SPANS@', chips('spanOpts')),
+ZOOM = '''<sc-if value="{{ zoomOn }}" hint-placeholder-val="{{ false }}"><main class="wb-zoom" data-tour="zoom" aria-label="{{ zv.zoomTitle }}, expanded">
+<div class="wb-bar"><button type="button" class="wb-btn wb-pri" data-tour="zoom-back" onClick="{{ zv.zBack }}">Back to all views</button><span class="wb-h">{{ zv.zoomTitle }}</span><span class="wb-mono wb-mut">{{ recName }} · {{ zv.zTimeShown }}</span>
+<span class="wb-grow"></span><span class="wb-tag">{{ illusTag }}</span><button type="button" class="wb-btn" data-tour="drawer-toggle" aria-expanded="{{ zv.drawerOn }}" onClick="{{ zv.toggleDrawer }}">{{ zv.drawerLabel }}</button></div>
+<div class="wb-bar"><div class="wb-row" data-tour="tzoom-z" role="group" aria-label="Time window"><span class="wb-mut">window</span><button type="button" class="wb-btn wb-sm" aria-label="Zoom in" onClick="{{ tz.tzIn }}">+</button><button type="button" class="wb-btn wb-sm" aria-label="Zoom out" onClick="{{ tz.tzOut }}">−</button><button type="button" class="wb-btn wb-sm" aria-pressed="{{ tz.tzFitOn }}" onClick="{{ tz.tzFit }}">Fit</button><span class="wb-mono">{{ tz.tzShown }}</span><span class="wb-mut">{{ tz.tzLimits }}</span><sc-if value="{{ explainOn }}" hint-placeholder-val="{{ false }}"><span class="wb-mut">{{ tz.tzNote }}</span></sc-if></div><span class="wb-stat"><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><circle cx="6" cy="6" r="3.6" fill="var(--accent)" stroke="var(--surface)" stroke-width="1.4"></circle></svg>{{ dotLegend }}</span></div>
+<div class="wb-zrow">
+<div class="wb-zmain">
+<sc-if value="{{ zv.isStack }}" hint-placeholder-val="{{ true }}">
+<div class="wb-bar"><span class="wb-row" data-tour="pick-mode" role="group" aria-label="Electrodes drawn">@PICK@</span>
+<label class="wb-row wb-mut" data-tour="row-height">row <input class="wb-range" style="width: 120px" type="range" min="16" max="80" step="4" value="{{ zv.rowHv }}" onChange="{{ zv.setRowH }}" aria-label="Row height"> <span class="wb-mono">{{ zv.rowHv }} px</span></label>
+<span class="wb-mono" data-tour="hover" role="status">{{ zv.hoverShown }}</span><span class="wb-grow"></span>
+<sc-if value="{{ zv.stackStatus.waiting }}" hint-placeholder-val="{{ false }}"><span role="status">{{ zv.stackStatus.waitLabel }} · simulated wait</span></sc-if>
+<sc-if value="{{ zv.stackStatus.has }}" hint-placeholder-val="{{ false }}"><span class="wb-tag" style="border-color: var(--accent); color: var(--ink)">{{ zv.stackStatus.how }}</span></sc-if></div>
+<sc-if value="{{ explainOn }}" hint-placeholder-val="{{ false }}"><p class="wb-mut" style="margin: 0">{{ zv.pickNote }} {{ zv.rowNote }}</p></sc-if>
+<div class="wb-row" style="align-items: flex-start; flex-wrap: nowrap">
+<sc-if value="{{ zv.showProbe }}" hint-placeholder-val="{{ false }}"><div class="wb-probe" data-tour="probe">
+<canvas ref="{{ zv.probeRef }}" data-h="{{ zv.probeH }}" style="width: {{ zv.probeW }}px; height: {{ zv.probeH }}px; display: block; cursor: crosshair" tabindex="0" role="img" aria-label="{{ zv.probeAria }}" onPointerDown="{{ zv.pDown }}" onPointerMove="{{ zv.pMove }}" onPointerUp="{{ zv.pUp }}" onKeyDown="{{ zv.pKey }}"></canvas>
+<div class="wb-row" data-tour="probe-ops" style="margin-top: 6px"><button type="button" class="wb-btn wb-sm" onClick="{{ zv.pAll }}">All</button><button type="button" class="wb-btn wb-sm" onClick="{{ zv.pNone }}">None</button><button type="button" class="wb-btn wb-sm" onClick="{{ zv.pInvert }}">Invert</button><button type="button" class="wb-btn wb-sm" onClick="{{ zv.pRegion }}">This region</button></div>
+<div data-tour="probe-legend" style="margin-top: 6px"><sc-for list="{{ zv.legend }}" as="lg" hint-placeholder-count="5"><div class="wb-row wb-mut" style="font-size: 12px"><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="{{ lg.svg }}" fill="{{ lg.fill }}" stroke="{{ lg.col }}" stroke-width="1.4" stroke-dasharray="{{ lg.dash }}"></path></svg><span>{{ lg.label }}</span><span class="wb-mono">{{ lg.n }}</span></div></sc-for></div>
+</div></sc-if>
+<div style="flex: 1; min-width: 0"><p class="wb-mut" style="margin: 0 0 4px" data-tour="cap">{{ zv.capShown }}</p>
+<div class="wb-zs" data-tour="stack" style="height: {{ zv.zH }}px" onScroll="{{ zv.zScroll }}"><div style="height: {{ zv.zTotal }}px; position: relative">
+<canvas class="wb-cv" ref="{{ zv.stackRef }}" data-h="{{ zv.zH }}" style="position: sticky; top: 0; height: {{ zv.zH }}px" tabindex="0" role="img" aria-label="{{ zv.capShown }}" onPointerDown="{{ zv.stH.down }}" onPointerMove="{{ zv.stH.move }}" onPointerUp="{{ zv.stH.up }}" onDoubleClick="{{ zv.stH.dbl }}" onKeyDown="{{ zv.stH.key }}" onPointerLeave="{{ zv.sLeave }}"></canvas></div></div></div>
+</div></sc-if>
+<sc-if value="{{ zv.isTrace }}" hint-placeholder-val="{{ false }}">
+<div class="wb-bar" data-tour="overlays"><span class="wb-mut">regions overlaid</span><div class="wb-row">@OVL@</div><sc-if value="{{ explainOn }}" hint-placeholder-val="{{ false }}"><span class="wb-mut">{{ zv.ovlNote }}</span></sc-if><span class="wb-grow"></span>
+<sc-if value="{{ zv.traceStatus.waiting }}" hint-placeholder-val="{{ false }}"><span role="status">{{ zv.traceStatus.waitLabel }} · simulated wait</span></sc-if>
+<sc-if value="{{ zv.traceStatus.has }}" hint-placeholder-val="{{ false }}"><span class="wb-tag" style="border-color: var(--accent); color: var(--ink)">{{ zv.traceStatus.how }}</span></sc-if></div>
+<div class="wb-cw" data-tour="zoom-trace"><canvas class="wb-cv" ref="{{ zv.bigRef }}" data-h="480" style="height: 480px; touch-action: none" tabindex="0" onPointerDown="{{ zv.bgH.down }}" onPointerMove="{{ zv.bgH.move }}" onPointerUp="{{ zv.bgH.up }}" onDoubleClick="{{ zv.bgH.dbl }}" onKeyDown="{{ zv.bgH.key }}" role="img" aria-label="{{ zv.zoomTitle }}, the regions overlaid, the windows' boundaries"></canvas></div>
+</sc-if>
+</div>
+<sc-if value="{{ zv.drawerOn }}" hint-placeholder-val="{{ false }}"><aside class="wb-drawer" data-tour="drawer" aria-label="Settings">
+<p class="wb-lab">Settings <span class="wb-tag">{{ roLabel }}</span></p>
+<sc-if value="{{ showEx }}" hint-placeholder-val="{{ false }}"><div class="wb-ex">@EXT2@<sc-for list="{{ exSections }}" as="x" hint-placeholder-count="2"><p class="wb-dl">{{ x.label }}</p><p class="wb-dp">@EXX2@</p></sc-for></div></sc-if>
+<sc-for list="{{ groups }}" as="g" hint-placeholder-count="6"><section class="wb-grp"><p class="wb-gt">{{ g.title }}</p><sc-for list="{{ g.items }}" as="c" hint-placeholder-count="2">@ITEM@</sc-for></section></sc-for>
+<p class="wb-st" style="color: {{ statusCol }}; font-size: 13px">{{ status }}</p>
+</aside></sc-if>
+</div>
+</main></sc-if>'''
+MARKUP = MARKUP.replace('@ZOOM@', ZOOM)
+for tok, val in (('@PICK@', chips('zv.pickChips')), ('@OVL@', chips('zv.ovlChips')), ('@EXT2@', seg('exTitleS', 'eg2')), ('@EXX2@', seg('x.textS', 'xg2')), ('@MODES@', chips('modeChips', 'q', 'wb-btn')), ('@BANKS@', chips('bankChips')), ('@KINDS@', chips('kindChips')), ('@SPANS@', chips('spanOpts')),
                  ('@IBANK@', ibtn('bankInfo')), ('@IFOLD@', ibtn('folderInfo')), ('@IREC@', ibtn('recInfo')), ('@IKIND@', ibtn('kindInfo')), ('@IFS@', ibtn('fsInfo')),
                  ('@ISPAN@', ibtn('spanInfo')), ('@ICACHE@', ibtn('cacheInfo')), ('@IREG@', ibtn('regionInfo')), ('@IEL@', ibtn('elecInfo')), ('@IAPPLY@', ibtn('applyInfo')),
                  ('@VIEWS@', VIEWM), ('@ITEM@', ITEM), ('@EXT@', seg('exTitleS', 'eg')), ('@EXX@', seg('x.textS', 'xg')),

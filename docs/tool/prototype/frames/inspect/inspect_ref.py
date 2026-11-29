@@ -13,6 +13,7 @@ planted spike trains -- the spans and the region cases) and computes, without th
   - per span [t0, t1): n, n / (t1 - t0), scipy.stats.variation(np.diff(t)) for n >= 4 (sbitool.session's
     CV_MIN_SPIKES) and None otherwise, exactly as Session.statistics; the noise level; the median amplitude of the
     peaks in the span (numpy.median), None without a peak;
+  - the signal's value at every detected peak (the trace's value where the page draws each spike's dot);
   - the regions with the REAL code: sbitool.windows.subregions(recording, extraction, exclude=...) given the
     electrodes excluded by hand and, as extra exclusions, those above the upper threshold (proposed), with the
     lower threshold as mfr_threshold_hz; a spike-train recording on its grid (48, 0, 60 um), a raw one through its
@@ -147,7 +148,8 @@ def main():
         assert not rec.check(), rec.check()
         recs[r["k"]] = (rec, spikes, noise, amps)
         out["recordings"].append({"k": r["k"], "kind": r["kind"], "spikes": {str(e): spikes[e].tolist() for e in ids},
-                                  "noise": None if noise is None else {str(e): noise[e] for e in ids}})
+                                  "noise": None if noise is None else {str(e): noise[e] for e in ids},
+                                  "amps": None if amps is None else {str(e): amps[e].tolist() for e in ids}})
     for sp in cases["spans"]:
         rec, spikes, noise, amps = recs[sp["k"]]
         out["spans"].append({"k": sp["k"], "t0": sp["t0"], "t1": sp["t1"], "stats": stats(spikes, noise, amps, fs, sp["t0"], sp["t1"])})

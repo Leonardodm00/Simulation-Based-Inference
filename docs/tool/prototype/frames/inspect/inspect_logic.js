@@ -122,26 +122,51 @@ _recompute() { var sp = this._span(), key = this._key(this._item()), CA = this._
 // ------------------------------------------------------------------ the trace view
 // the rows: the selected electrodes by id, at most MAX_ROWS drawn; the window: [v0, v1] inside the span
 _rows() { return this._sel().sort(function (a, b) { return a - b; }).slice(0, this._core().MAX_ROWS); }
-_win() { var s = this.state || {}, sp = this._span(), it = this._item();
-  if (s.win) return [Math.max(sp[0], s.win[0]), Math.min(sp[1], s.win[1])];
-  return it.kind === 'raw' && this._view() !== 'spikes' ? [sp[0], Math.min(sp[1], sp[0] + 2)] : [sp[0], sp[1]]; }
-_setWin(v0, v1) { var sp = this._span(), L = Math.max(0.05, Math.min(sp[1] - sp[0], v1 - v0));
-  v0 = Math.max(sp[0], Math.min(sp[1] - L, v0)); this.setState({ win: [v0, v0 + L] }); }
-_zoom(f) { var w = this._win(), c = (w[0] + w[1]) / 2, L = (w[1] - w[0]) * f; this._setWin(c - L / 2, c + L / 2); }
-_scroll(f) { var w = this._win(), L = w[1] - w[0]; this._setWin(w[0] + f * L, w[1] + f * L); }
+// The time view (inspect_core view): state key win = {z, v0} or null for the default view (raw voltage: the span's
+// first 2 s; spike trains or spikes only: the whole span). Always inside the span, at least MIN_WIN_S long.
+_Vdef() { var sp = this._span(), it = this._item(), C = this._core(), len = sp[1] - sp[0];
+  return it.kind === 'raw' && this._view() !== 'spikes' && len > 2 ? C.view.norm(sp, { z: Math.log2(len / 2), v0: sp[0] }) : C.view.fit(sp); }
+_V() { var s = this.state || {}, sp = this._span(); return s.win && typeof s.win === 'object' && !Array.isArray(s.win) ? this._core().view.norm(sp, s.win) : this._Vdef(); }
+_win() { return this._core().view.win(this._span(), this._V()); }
+_setV(V, op) { var o = { win: this._core().view.norm(this._span(), V) }; if (op) o.lastOp = op; this.setState(o); }
+_zoom(f, tA, op) { var w = this._win(); if (tA === undefined || tA === null || !isFinite(tA)) tA = (w[0] + w[1]) / 2;
+  this._setV(this._core().view.zoomAt(this._span(), this._V(), f, tA), op || 'zoom'); }
+_scroll(frac, op) { var w = this._win(); this._setV(this._core().view.pan(this._span(), this._V(), frac * (w[1] - w[0])), op || 'scroll'); }
+_fitT() { this._setV(this._core().view.fit(this._span()), 'fit'); }
+// the time under a pixel of the trace view (inspect_draw: the plot spans [TL, w - TR])
+_tw() { var c = this._cv().traces, r = c && c.el.getBoundingClientRect ? c.el.getBoundingClientRect() : { width: 700 }; return Math.max(60, Math.round(r.width)); }
+_tAt(x) { var D = this._dr(), w = this._win(), pw = this._tw() - D.TL - D.TR; return w[0] + (x - D.TL) / pw * (w[1] - w[0]); }
+// the wheel over the trace view: zoom around the pointer; shift + wheel, or a horizontal wheel, pans in time
+_tWheel(x, dx, dy, mode, shift) { var C = this._core(), D = this._dr(), w = this._win(), pw = this._tw() - D.TL - D.TR;
+  var px = C.view.wheelPx(shift ? (dy || dx) : dx, mode);
+  if (shift || Math.abs(dx) > Math.abs(dy)) { this._setV(C.view.pan(this._span(), this._V(), px / pw * (w[1] - w[0])), 'wheelpan'); return; }
+  this._zoom(C.view.wheelFactor(dy, mode), this._tAt(Math.max(D.TL, Math.min(D.TL + pw, x))), 'wheel'); }
+_tDown(x) { this._tdrag = { x: x, V: this._V(), moved: false }; }
+_tMove(x, y) { var d = this._tdrag, D = this._dr();
+  if (d) { if (Math.abs(x - d.x) > 2) d.moved = true; if (!d.moved) return; var sp = this._span(), C = this._core(), L = C.view.len(sp, d.V), pw = this._tw() - D.TL - D.TR;
+    this._setV(C.view.pan(sp, d.V, -(x - d.x) / pw * L), 'drag'); return; }
+  this._hoverAt(x, y); }
+_tUp() { this._tdrag = null; }
+// "n spikes" under the pointer: the dot drawn last within 5 px
+_hoverAt(x, y) { var g = (this._lastDots || []).filter(function (d) { return Math.abs(d.x - x) <= 5 && Math.abs(d.y - y) <= 7; })[0] || null, s = this.state || {};
+  var hv = g ? { x: g.x, y: g.y, text: g.n > 1 ? g.n + ' spikes' : 'spike at ' + g.t.toFixed(4) + ' s', n: g.n } : null;
+  if (JSON.stringify(hv) !== JSON.stringify(s.hover || null)) this.setState({ hover: hv }); }
 _traceOk() { var it = this._item(), w = this._win(); return it.kind === 'raw' && this._view() !== 'spikes' && w[1] - w[0] <= this._core().RAW_MAX_VIEW_S + 1e-9; }
-_trKey() { var w = this._win(); return this._key(this._item()) + '|' + this._rows().join(',') + '|' + w[0].toFixed(4) + '|' + w[1].toFixed(4); }
+_rowsKey() { return this._key(this._item()) + '|' + this._rows().join(','); }
+_trKey() { var w = this._win(); return this._rowsKey() + '|' + w[0].toFixed(6) + '|' + w[1].toFixed(6); }
 _needTraces() {
   var R = this._R(); if (!R || !this._traceOk() || !this._rows().length) { if (this._busy('traces')) this._cancel('traces'); return; }
   var key = this._trKey(); if (this._env && this._env.key === key) return; if (this._busy('traces') && this._jobs().traces.key === key) return;
-  var self = this, C = this._core(), rows = this._rows(), w = this._win(), FS = C.FS, COLS = 600, i = 0, env = [];
+  var self = this, C = this._core(), rows = this._rows(), w = this._win(), FS = C.FS, COLS = 600, i = 0, env = []; var rk = this._rowsKey(); void rk;
   var work = { total: rows.length, done: function () { return i; }, finished: function () { return i >= rows.length; },
-    step: function () { if (i >= rows.length) return; var e = rows[i], k0 = Math.floor(w[0] * FS), k1 = Math.min(R.n_samples, Math.ceil(w[1] * FS)), mins = new Float64Array(COLS), maxs = new Float64Array(COLS);
+    step: function () { if (i >= rows.length) return; var e = rows[i], k0 = Math.floor(w[0] * FS), k1 = Math.min(R.n_samples, Math.ceil(w[1] * FS)) + 1, mins = new Float64Array(COLS), maxs = new Float64Array(COLS);
+      k1 = Math.min(R.n_samples, k1);
+      if (k1 - k0 <= COLS) { var vals = new Float64Array(k1 - k0); for (var q = k0; q < k1; q++) vals[q - k0] = C.v(R, e, q); env.push({ e: e, samples: { k0: k0, vals: vals }, v0: w[0], v1: w[1] }); i++; return; }
       for (var c = 0; c < COLS; c++) { mins[c] = Infinity; maxs[c] = -Infinity; }
       for (var k = k0; k < k1; k++) { var x = C.v(R, e, k), cc = Math.min(COLS - 1, Math.floor((k - k0) / (k1 - k0) * COLS)); if (x < mins[cc]) mins[cc] = x; if (x > maxs[cc]) maxs[cc] = x; }
       for (c = 0; c < COLS; c++) if (mins[c] === Infinity) { mins[c] = c ? mins[c - 1] : 0; maxs[c] = c ? maxs[c - 1] : 0; }
-      env.push({ e: e, mins: mins, maxs: maxs }); i++; },
-    result: function () { return { key: key, rows: env }; } };
+      env.push({ e: e, mins: mins, maxs: maxs, v0: k0 / FS, v1: k1 / FS }); i++; },
+    result: function () { return { key: key, rowsKey: self._rowsKey(), rows: env, v0: w[0], v1: w[1] }; } };
   this._request('traces', 'traces', rows.length * (w[1] - w[0]), R.seed + rows.length, work, function (E) { self._env = E; }, 'Reading the voltage');
   this._jobs().traces.key = key; }
 // what a change of state needs next (called after every update, as React's componentDidUpdate is)
@@ -174,9 +199,20 @@ _attach(kind, el) {
     L.pointerup = function (ev) { var p = pos(ev); self._pUp(p[0], p[1]); };
     L.keydown = function (ev) { if (self._pKey(ev.key, !!(ev.ctrlKey || ev.metaKey))) { if (ev.preventDefault) ev.preventDefault(); } };
   }
+  if (kind === 'probe') {
+    L.wheel = function (ev) { if (ev.preventDefault) ev.preventDefault(); var p = pos(ev); self._pWheel(p[0], p[1], ev.deltaY || 0, ev.deltaMode || 0); };
+    L.dblclick = function () { self._pFit(); };
+  }
   if (kind === 'traces') {
+    var tpos = function (ev) { var r = el.getBoundingClientRect(); return [ev.clientX - r.left, ev.clientY - r.top]; };
     L.keydown = function (ev) { if (self._tKey(ev.key)) { if (ev.preventDefault) ev.preventDefault(); } };
-    L.wheel = function (ev) { if (ev.preventDefault) ev.preventDefault(); if (ev.ctrlKey) self._zoom(ev.deltaY > 0 ? 1.25 : 0.8); else self._scroll((ev.deltaY || ev.deltaX) > 0 ? 0.2 : -0.2); };
+    // non-passive, on the view only: the page does not scroll while the pointer is over the view, and scrolls elsewhere
+    L.wheel = function (ev) { if (ev.preventDefault) ev.preventDefault(); var p = tpos(ev); self._tWheel(p[0], ev.deltaX || 0, ev.deltaY || 0, ev.deltaMode || 0, !!ev.shiftKey); };
+    L.pointerdown = function (ev) { var p = tpos(ev); if (el.setPointerCapture && ev.pointerId !== undefined) try { el.setPointerCapture(ev.pointerId); } catch (e) {} self._tDown(p[0]); };
+    L.pointermove = function (ev) { var p = tpos(ev); self._tMove(p[0], p[1]); };
+    L.pointerup = function () { self._tUp(); };
+    L.pointerleave = function () { self._tUp(); if ((self.state || {}).hover) self.setState({ hover: null }); };
+    L.dblclick = function () { self._fitT(); };
   }
   Object.keys(L).forEach(function (t) { el.addEventListener(t, L[t], t === 'wheel' ? { passive: false } : false); });
   CV[kind] = { el: el, L: L }; this._redraw(); }
@@ -185,13 +221,19 @@ _size(el) { var r = el.getBoundingClientRect ? el.getBoundingClientRect() : { wi
   var w = Math.max(60, Math.round(r.width)), h = Math.max(60, Math.round(r.height));
   if (el.width !== Math.round(w * dpr)) el.width = Math.round(w * dpr); if (el.height !== Math.round(h * dpr)) el.height = Math.round(h * dpr);
   return { w: w, h: h, dpr: dpr }; }
-_probeLayout() { var c = this._cv().probe, R = this._R() || this._core().planted(this._item()); var sz = c ? (c.el.getBoundingClientRect ? c.el.getBoundingClientRect() : { width: 600, height: 400 }) : { width: 600, height: 400 };
-  return this._core().layout(R, Math.max(60, Math.round(sz.width)), Math.max(60, Math.round(sz.height))); }
+_probeBox() { var c = this._cv().probe, sz = c && c.el.getBoundingClientRect ? c.el.getBoundingClientRect() : { width: 600, height: 400 }; return [Math.max(60, Math.round(sz.width)), Math.max(60, Math.round(sz.height))]; }
+_PV() { var b = this._probeBox(); return this._core().pview.norm((this.state || {}).pv, b[0], b[1]); }
+_probeLayout() { var R = this._R() || this._core().planted(this._item()), b = this._probeBox(), C = this._core(); return C.pview.apply(C.layout(R, b[0], b[1]), this._PV()); }
+_pWheel(x, y, dy, mode) { var b = this._probeBox(), C = this._core(); this.setState({ pv: C.pview.zoomAt(this._PV(), C.view.wheelFactor(dy, mode), x, y, b[0], b[1]) }); }
+_pZoom(f) { var b = this._probeBox(), C = this._core(); this.setState({ pv: C.pview.zoomAt(this._PV(), f, b[0] / 2, b[1] / 2, b[0], b[1]) }); }
+_pFit() { this.setState({ pv: this._core().pview.fit() }); }
 // the probe's pointer: a click selects one, shift / ctrl / cmd-click adds or removes one, a drag draws a rectangle
-_pDown(x, y, multi) { var R = this._R(); if (!R) return; var L = this._probeLayout(); this._drag = { a: [x, y], b: [x, y], multi: multi, e: this._core().hit(R, L, x, y), moved: false }; }
+_pDown(x, y, multi) { var R = this._R(); if (!R) return; var L = this._probeLayout(); this._drag = { a: [x, y], b: [x, y], multi: multi, e: this._core().hit(R, L, x, y), moved: false, pan: this._PV().k > 1 && !multi, pv0: this._PV() }; }
 _pMove(x, y) { var d = this._drag; if (!d) return; d.b = [x, y]; if (Math.abs(x - d.a[0]) + Math.abs(y - d.a[1]) > 4) d.moved = true;
+  if (d.moved && d.pan) { var bx = this._probeBox(); this.setState({ pv: this._core().pview.pan(d.pv0, x - d.a[0], y - d.a[1], bx[0], bx[1]) }); return; }
   if (d.moved) this.setState({ rect: [Math.min(d.a[0], x), Math.min(d.a[1], y), Math.max(d.a[0], x), Math.max(d.a[1], y)] }); }
 _pUp(x, y) { var d = this._drag, R = this._R(), C = this._core(); this._drag = null; if (!d || !R) return; this._pMove(x, y);
+  if (d.moved && d.pan) return;
   if (d.moved) this.setState({ sel: C.sel.rect(this._sel(), C.inRect(R, this._probeLayout(), d.a, [x, y]), d.multi), rect: null });
   else this.setState({ sel: C.sel.click(this._sel(), d.e, d.multi), focus: d.e === null ? (this.state || {}).focus : d.e, rect: null }); }
 // keys on the probe: arrows move the focus, space toggles it, Escape selects none, ctrl / cmd + A selects all
@@ -200,9 +242,10 @@ _pKey(key, mod) { var R = this._R(), C = this._core(); if (!R) return false; var
   if (key === ' ' || key === 'Spacebar') { this.setState({ focus: f, sel: C.sel.click(this._sel(), f, true), keyed: true }); return true; }
   if (key === 'Escape') { this.setState({ sel: [] }); return true; }
   if ((key === 'a' || key === 'A') && mod) { this.setState({ sel: C.sel.all(R) }); return true; }
+  if (key === '+' || key === '=') { this._pZoom(2); return true; } if (key === '-' || key === '_') { this._pZoom(0.5); return true; } if (key === '0') { this._pFit(); return true; }
   return false; }
 _tKey(key) { if (key === 'ArrowLeft') { this._scroll(-0.25); return true; } if (key === 'ArrowRight') { this._scroll(0.25); return true; }
-  if (key === '+' || key === '=') { this._zoom(0.5); return true; } if (key === '-' || key === '_') { this._zoom(2); return true; } return false; }
+  if (key === '+' || key === '=') { this._zoom(2); return true; } if (key === '-' || key === '_') { this._zoom(0.5); return true; } if (key === '0') { this._fitT(); return true; } return false; }
 // ------------------------------------------------------------------ the drawing (and the one loop: the waiting mark)
 _loop() { var self = this, H = this._host(), s = this.state || {};
   if (this._raf || s.paused || this._hidden || !Object.keys(this._jobs()).length) return;
@@ -218,20 +261,23 @@ _probeModel() { var R = this._R(), S = this._S(), C = this._core(), it = this._i
     sel: set(this._sel()), focus: s.focus, rect: s.rect || null, pitchLabel: C.PITCH + ' µm', wait: this._wait('rec') || (R ? this._wait('stats') : null), Rg: Rg }; }
 _redraw() {
   var CV = this._cv(), D = this._dr(), pal = this._pals()[this._pal()], C = this._core();
-  if (CV.probe) { var el = CV.probe.el, z = this._size(el), ctx = el.getContext('2d'), M = this._probeModel(); M.L = C.layout(M.Rg, z.w, z.h);
+  if (CV.probe) { var el = CV.probe.el, z = this._size(el), ctx = el.getContext('2d'), M = this._probeModel(); M.L = C.pview.apply(C.layout(M.Rg, z.w, z.h), C.pview.norm((this.state || {}).pv, z.w, z.h));
     ctx.setTransform(z.dpr, 0, 0, z.dpr, 0, 0); D.probe(ctx, z.w, z.h, pal, M); }
-  if (CV.traces) { var el2 = CV.traces.el, z2 = this._size(el2), c2 = el2.getContext('2d'), R = this._R(), w = this._win(), rows = this._rows(), env = this._env && this._env.key === this._trKey() ? this._env.rows : null, vw = this._view();
-    var TM = { rows: rows.map(function (e, i) { return { e: e, env: env ? env[i] : null, t: R ? R.times[e].filter(function (t) { return t >= w[0] && t < w[1]; }) : [] }; }),
-      v0: w[0], v1: w[1], showTrace: this._traceOk(), showSpikes: vw !== 'traces' || this._item().kind !== 'raw', note: R ? 'Select electrodes on the probe' : '',
-      wait: this._wait('rec') || (this._traceOk() && rows.length ? this._wait('traces') : null) };
-    c2.setTransform(z2.dpr, 0, 0, z2.dpr, 0, 0); D.traces(c2, z2.w, z2.h, pal, TM); }
+  if (CV.traces) { var el2 = CV.traces.el, z2 = this._size(el2), c2 = el2.getContext('2d'), R = this._R(), w = this._win(), rows = this._rows(), vw = this._view(), raw = this._item().kind === 'raw';
+    var E0 = this._env && this._env.rowsKey === this._rowsKey() ? this._env : null, fresh = !!E0 && E0.key === this._trKey(), FS = C.FS;
+    var TM = { rows: rows.map(function (e, i) { var spk = [];
+        if (R) { var tt = R.times[e]; for (var j = 0; j < tt.length; j++) if (tt[j] >= w[0] && tt[j] < w[1]) spk.push({ s: R.spikes[e][j], t: tt[j], v: raw ? R.amps[e][j] : null }); }
+        return { e: e, env: E0 && this._traceOk() ? E0.rows[i] : null, spk: spk }; }, this),
+      v0: w[0], v1: w[1], fs: FS, mode: raw ? vw : 'spikes', raw: raw, note: R ? 'Select electrodes on the probe' : '', hover: (this.state || {}).hover || null,
+      wait: this._wait('rec') || (this._traceOk() && rows.length ? this._wait('traces') : null), small: !this._wait('rec') && !!E0 && !fresh };
+    c2.setTransform(z2.dpr, 0, 0, z2.dpr, 0, 0); var got = D.traces(c2, z2.w, z2.h, pal, TM); this._lastDots = got.dots; this._lastDotsKey = this._trKey() + '|' + vw; }
   if (CV.hist) { var el3 = CV.hist.el, z3 = this._size(el3), c3 = el3.getContext('2d'), R3 = this._R(), P = this._P();
     var mf = R3 ? P.rates(R3) : {}, arr = Object.keys(mf).map(function (k) { return mf[k]; }), xm = Math.max(1, this._theta() * 1.3, (this._max() || 0) * 1.1, Math.max.apply(null, arr.concat([0])) * 1.05);
     c3.setTransform(z3.dpr, 0, 0, z3.dpr, 0, 0); D.hist(c3, z3.w, z3.h, pal, { mfr: arr, theta: this._theta(), max: this._max(), bins: 30, xmax: xm, unitLabel: 'Hz', wait: this._wait('rec') }); }
 }
 _stat() { var s = this.state || {}, K = ['count', 'rate', 'cv', 'noise', 'amp', 'burst']; return this._li() === 0 ? 'rate' : (K.indexOf(s.stat) >= 0 ? s.stat : 'rate'); }
 // ------------------------------------------------------------------ texts
-_segs(text) { var out = [], re = /([_^])\{([^}]*)\}/g, last = 0, m; text = String(text == null ? '' : text);
+_segs(text) { var out = [], re = /([_^])\{([^}]*)\}/g, last = 0, m; text = String(text == null ? '' : text); for (var _k = 0; _k < 4; _k++) { var _f = text.replace(/([_^]\{[^{}]*)([_^])\{([^{}]*)\}/g, '$1$2$3'); if (_f === text) break; text = _f; }   // a mark inside a mark is flattened: q_{omega_{m}} -> q_{omega_m}
   while ((m = re.exec(text)) !== null) { if (m.index > last) out.push({ t: text.slice(last, m.index), pl: true, sub: false, sup: false });
     out.push({ t: m[2], pl: false, sub: m[1] === '_', sup: m[1] === '^' }); last = re.lastIndex; }
   if (last < text.length) out.push({ t: text.slice(last), pl: true, sub: false, sup: false }); return out; }
@@ -264,7 +310,11 @@ _tourDo() { var self = this, C = this._core(), set = function (o) { return funct
     selInvert: function () { var R = self._R(); if (R) self.setState({ sel: C.sel.invert(R, self._sel()), lastOp: 'invert' }); },
     keyMove: function () { self._pKey('ArrowRight', false); self._pKey('ArrowRight', false); self._pKey(' ', false); },
     viewSpikes: set({ view: 'spikes' }), viewBoth: set({ view: 'both' }), viewTraces: set({ view: 'traces' }),
-    zoomIn: function () { self._zoom(0.5); }, scrollOn: function () { self._scroll(0.5); self.setState({ lastOp: 'scroll' }); },
+    zoomIn: function () { self._zoom(C.BUTTON_STEP); }, scrollOn: function () { self._scroll(0.5); },
+    wheelZoom: function () { var D = self._dr(); for (var i = 0; i < 4; i++) self._tWheel(D.TL + 0.3 * (self._tw() - D.TL - D.TR), 0, -100, 0, false); },
+    dragPan: function () { self._tDown(300); self._tMove(200, 50); self._tUp(); }, fitT: function () { self._fitT(); },
+    probeZoom: function () { var b = self._probeBox(); self._pWheel(b[0] * 0.4, b[1] * 0.4, -300, 0); }, probeFit: function () { self._pFit(); },
+    hoverDot: function () { var d = (self._lastDots || [])[0]; if (d) self._hoverAt(d.x, d.y); },
     statCv: set({ stat: 'cv' }), statNoise: set({ stat: 'noise' }), statAmp: set({ stat: 'amp' }), statBurst: set({ stat: 'burst' }), statCount: set({ stat: 'count' }),
     spanShort: function () { self._setSpan(5, 15); }, spanWhole: function () { var T = self._Trec(self._item()); self._setSpan(0, T); },
     exclTop: function () { var b = big().slice(0, 4); self.setState({ sel: b }); self._exclude(b); },
@@ -293,7 +343,11 @@ _tourOk() { var self = this, S = function () { return self.state || {}; }, L = f
     noneSel: function () { return self._sel().length === 0 && S().sel !== undefined; }, invSel: function () { var R = self._R(); return !!R && self._sel().length > 0 && self._sel().length < R.ids.length && S().lastOp === 'invert'; },
     keyMoved: function () { return S().focus !== null && S().focus !== undefined && self._sel().indexOf(S().focus) >= 0 && S().keyed === true; },
     isSpikes: function () { return self._view() === 'spikes'; }, isBoth: function () { return self._view() === 'both'; }, isTraces: function () { return self._view() === 'traces'; },
-    zoomed: function () { var w = self._win(); return !!S().win && w[1] - w[0] <= 1.0001; }, scrolled: function () { return !!S().win && S().lastOp === 'scroll'; },
+    zoomed: function () { var w = self._win(); return !!S().win && S().lastOp === 'zoom' && w[1] - w[0] <= 1.0001; }, scrolled: function () { return !!S().win && S().lastOp === 'scroll'; },
+    wheelZoomed: function () { return S().lastOp === 'wheel' && self._core().view.zoomOf(self._span(), self._V()) > 1; }, dragged: function () { return S().lastOp === 'drag'; },
+    isFitT: function () { return S().lastOp === 'fit' && self._core().view.zoomOf(self._span(), self._V()) === 1; },
+    probeZoomed: function () { return self._PV().k > 1; }, probeFit: function () { return !!S().pv && self._PV().k === 1; },
+    hovering: function () { return !!S().hover; },
     tracesShown: function () { return !!self._env && self._env.key === self._trKey() && self._traceOk() && !self._busy('traces'); },
     isCv: function () { return self._stat() === 'cv'; }, isNoise: function () { return self._stat() === 'noise'; }, isAmp: function () { return self._stat() === 'amp'; }, isBurst: function () { return self._stat() === 'burst'; }, isCount: function () { return self._stat() === 'count'; },
     spanShort: function () { var sp = self._span(); return sp[0] === 5 && sp[1] === 15 && !!self._S(); }, spanWhole: function () { return self._isWhole(self._span()) && !!self._S(); },
@@ -384,7 +438,7 @@ renderVals() {
   var D = this._dr(), PLc = PL[pal], scaleBg = 'linear-gradient(90deg, ' + D.colour(PLc, 0) + ', ' + D.colour(PLc, 0.5) + ', ' + D.colour(PLc, 1) + ')';
   var waitRec = this._progress('rec'), waitStats = this._progress('stats'), waitTr = this._progress('traces');
   // the trace view
-  var w = this._win(), vw = this._view(), raw = it.kind === 'raw', rows = this._rows();
+  var w = this._win(), vw = this._view(), raw = it.kind === 'raw', rows = this._rows(), zT = C.view.zoomOf(sp, this._V()), PV = this._PV();
   var viewChips = [['traces', 'Traces'], ['spikes', 'Spikes'], ['both', 'Both']].map(function (q) { return chip(q[1], vw === q[0] && (raw || q[0] === 'spikes'), function () { self.setState({ view: q[0] }); }, !raw && q[0] !== 'spikes'); });
   var rowNote = sel.length > C.MAX_ROWS ? C.MAX_ROWS + ' of ' + sel.length + ' drawn · lowest ids' : (sel.length ? sel.length + ' drawn' : 'none selected');
   var trNote = !raw ? 'spike trains: no voltage' : (vw !== 'spikes' && w[1] - w[0] > C.RAW_MAX_VIEW_S + 1e-9 ? 'voltage drawn at ' + C.RAW_MAX_VIEW_S + ' s or less' : '');
@@ -440,16 +494,21 @@ renderVals() {
     statChips: statChips, statName: SE.name, statUnit: unit, statInfo: ib(SD[1]), scaleBg: scaleBg, isBurst: st === 'burst',
     scaleLo: nVal ? this._fmt(st, PM.lo) : '—', scaleHi: nVal ? this._fmt(st, PM.hi) : '—', hasScale: nVal > 0, legend: legend,
     statSpan: st === 'noise' ? 'whole recording' : 'span ' + sp[0].toFixed(1) + ' – ' + sp[1].toFixed(1) + ' s',
-    probeAria: 'The probe: ' + nEl + ' electrodes of ' + it.name + ' on a grid of ' + C.PITCH + ' µm pitch, coloured by ' + SE.name + '. Arrow keys move the focus, space selects, Escape selects none, ctrl or cmd and A selects all.',
+    probeAria: 'The probe: ' + nEl + ' electrodes of ' + it.name + ' on a grid of ' + C.PITCH + ' µm pitch, coloured by ' + SE.name + '. Arrow keys move the focus, space selects, Escape selects none, ctrl or cmd and A selects all; the wheel, plus and minus zoom the probe, 0 fits it, drag pans it when zoomed.',
     selAll: function () { if (R) self.setState({ sel: C.sel.all(R), lastOp: 'all' }); }, selNone: function () { self.setState({ sel: [], lastOp: 'none' }); },
     selInvert: function () { if (R) self.setState({ sel: C.sel.invert(R, self._sel()), lastOp: 'invert' }); }, selCount: sel.length + ' of ' + nEl + ' selected',
     probeBusy: !!(waitRec || waitStats), probeWaitText: waitRec ? waitRec.label + ' · ' + waitRec.done + ' of ' + waitRec.total : waitStats ? waitStats.label : '',
     probeHow: 'Click an electrode to select it; shift-, ctrl- or cmd-click adds or removes one; drag a rectangle to select the electrodes inside it. Arrow keys and space do the same from the keyboard.',
     // centre: the traces
-    viewChips: viewChips, rowNote: rowNote, trNote: trNote, hasTrNote: !!trNote, winText: w[0].toFixed(2) + ' – ' + w[1].toFixed(2) + ' s',
-    zoomIn: function () { self._zoom(0.5); }, zoomOut: function () { self._zoom(2); }, scrollL: function () { self._scroll(-0.5); self.setState({ lastOp: 'scroll' }); },
-    scrollR: function () { self._scroll(0.5); self.setState({ lastOp: 'scroll' }); }, winSpan: function () { self.setState({ win: [sp[0], sp[1]] }); },
-    tracesAria: 'The selected electrodes’ ' + (raw ? 'voltage and ' : '') + 'spikes from ' + w[0].toFixed(2) + ' to ' + w[1].toFixed(2) + ' s. Left and right arrows scroll, plus and minus zoom.',
+    viewChips: viewChips, rowNote: rowNote, trNote: trNote, hasTrNote: !!trNote, winText: (function () { var L = w[1] - w[0], d = L < 0.05 ? 4 : L < 1 ? 3 : 2; return w[0].toFixed(d) + ' – ' + w[1].toFixed(d) + ' s (×' + (zT < 10 ? zT.toFixed(1) : zT.toFixed(0)) + ' zoom)'; })(),
+    zoomIn: function () { self._zoom(C.BUTTON_STEP); }, zoomOut: function () { self._zoom(1 / C.BUTTON_STEP); }, scrollL: function () { self._scroll(-0.5); },
+    scrollR: function () { self._scroll(0.5); }, winSpan: function () { self._fitT(); }, tFitOn: zT === 1, tMinOn: w[1] - w[0] <= C.MIN_WIN_S + 1e-9,
+    pZoomIn: function () { self._pZoom(C.BUTTON_STEP); }, pZoomOut: function () { self._pZoom(1 / C.BUTTON_STEP); }, pFit: function () { self._pFit(); },
+    pZoomText: '×' + PV.k.toFixed(1), pFitOn: PV.k === 1, pZoomMaxOn: PV.k >= C.PROBE_MAX_ZOOM,
+    spikeLegend: raw ? (vw === 'both' && this._traceOk() ? 'detected spike' : vw === 'traces' ? '' : 'detected spike (tick)') : 'spike', hasSpikeLegend: !(raw && vw === 'traces'),
+    limitText: 'limits: ' + (C.MIN_WIN_S * 1000) + ' ms to the whole span',
+    zoomHow: 'The wheel over a view zooms around the pointer (shift and the wheel pans in time); drag to pan; double-click, Fit or 0 shows it all; + and - zoom, the arrows pan, when the view has the focus. The probe zooms the same way; drag pans it when zoomed, shift-drag still selects a rectangle.',
+    tracesAria: 'The selected electrodes’ ' + (raw ? 'voltage and ' : '') + 'spikes from ' + w[0].toFixed(2) + ' to ' + w[1].toFixed(2) + ' s. The wheel zooms around the pointer, shift and the wheel pans; drag pans; double-click fits. With the focus: plus and minus zoom, 0 fits, left and right arrows pan.',
     trBusy: !!waitTr, trWaitText: waitTr ? waitTr.label + ' · ' + waitTr.done + ' of ' + waitTr.total : '',
     traceHow: 'Each row is one selected electrode, scaled to its own range; ticks mark its spikes. The voltage is read only for views of ' + C.RAW_MAX_VIEW_S + ' s or less.',
     // centre: the explanation

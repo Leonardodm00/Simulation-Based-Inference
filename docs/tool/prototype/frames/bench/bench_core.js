@@ -146,7 +146,8 @@ function benchCore(P) {
         noise = noise.map(function (x) { return x / cs.starts.length; }); }
       var R = reference(G.map(function (e) { return F[e]; }), ref), v = R.map(function (x) { return x.slice(a0 - A, b0 - A); });
       var trains = v.map(function (x, c) { return P.detect(x, det, rec.fs, noise[c]).peaks.map(function (i) { return i + a0; }).filter(function (q) { return q >= a && q < b; }); });
-      return { noise: noise, trains: trains, proc: { a: a0, v: v }, sweep: s };
+      var peakV = trains.map(function (tr, c) { return tr.map(function (q) { return v[c][q - a0]; }); });   // the processed voltage at each peak's sample
+      return { noise: noise, trains: trains, peakV: peakV, proc: { a: a0, v: v }, sweep: s };
     }
     return { steps: steps, finish: finish };
   }

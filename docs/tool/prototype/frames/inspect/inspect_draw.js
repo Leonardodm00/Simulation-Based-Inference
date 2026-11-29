@@ -42,35 +42,61 @@ function inspectDraw(logoSpinner) {
     if (M.wait) waiting(ctx, w, h, pal, M.wait);
   }
   // ------------------------------------------------------------------ the traces and spike trains
-  // M: { rows: [{e, env: {mins, maxs} | null, t: [spike times in view]}], v0, v1, showTrace, showSpikes, note, wait }
+  // M: { rows: [{e, env, spk: [{s, t, v}]}], v0, v1, mode: 'both' | 'traces' | 'spikes', raw, note, wait, small, hover }
+  //   env: {v0, v1, cols: [{mins, maxs}] | samples: {k0, vals}} -- the voltage read for its own window (it may be an
+  //   older window while a newer one is read: it is drawn where its times fall);
+  //   spk: the row's detected spikes in the view, with their sample, time and the trace's value at that sample.
+  // Returns {dots, groups}: every dot drawn (one per pixel column at most: the extreme of the spikes that fall in it)
+  // with its pixel place, so that the frame can name "n spikes" under the pointer and the check can verify them.
+  var TL = 58, TR = 12, TT = 8, TB = 24;
   function traces(ctx, w, h, pal, M) {
     clear(ctx, w, h, pal);
-    var left = 58, right = 12, top = 8, bottom = 24, n = M.rows.length, rh = n ? (h - top - bottom) / n : 0, span = M.v1 - M.v0;
-    var X = function (t) { return left + (t - M.v0) / span * (w - left - right); };
+    var n = M.rows.length, rh = n ? (h - TT - TB) / n : 0, span = M.v1 - M.v0, pw = w - TL - TR, out = { dots: [], groups: [] };
+    var X = function (t) { return TL + (t - M.v0) / span * pw; };
     M.rows.forEach(function (row, i) {
-      var y0 = top + i * rh, ym = y0 + rh / 2;
-      if (i % 2) { ctx.fillStyle = pal.band; ctx.fillRect(left, y0, w - left - right, rh); }
-      text(ctx, String(row.e), left - 8, ym, pal.muted, 11, 'right');
-      if (M.showTrace && row.env) {          // min / max per column, each row scaled to its own range
-        var a = row.env.mins, b = row.env.maxs, lo = Infinity, hi = -Infinity, k;
-        for (k = 0; k < a.length; k++) { if (a[k] < lo) lo = a[k]; if (b[k] > hi) hi = b[k]; }
-        var sc = hi > lo ? (rh * 0.84) / (hi - lo) : 1, mid = (hi + lo) / 2, cols = a.length, dx = (w - left - right) / cols;
-        ctx.strokeStyle = pal.ink; ctx.lineWidth = 1; ctx.beginPath();
-        for (k = 0; k < cols; k++) { var x = left + (k + 0.5) * dx; ctx.moveTo(x, ym - (b[k] - mid) * sc); ctx.lineTo(x, ym - (a[k] - mid) * sc + 0.5); }
-        ctx.stroke();
+      var y0 = TT + i * rh, ym = y0 + rh / 2, env = row.env, lineOn = M.raw && M.mode !== 'spikes' && !!env, Y = null;
+      if (i % 2) { ctx.fillStyle = pal.band; ctx.fillRect(TL, y0, pw, rh); }
+      text(ctx, String(row.e), TL - 8, ym, pal.muted, 11, 'right');
+      if (lineOn) {                          // the voltage, each row scaled to its own range
+        var lo = Infinity, hi = -Infinity, k, vals = env.samples ? env.samples.vals : null;
+        if (vals) { for (k = 0; k < vals.length; k++) { if (vals[k] < lo) lo = vals[k]; if (vals[k] > hi) hi = vals[k]; } }
+        else for (k = 0; k < env.mins.length; k++) { if (env.mins[k] < lo) lo = env.mins[k]; if (env.maxs[k] > hi) hi = env.maxs[k]; }
+        var sc = hi > lo ? (rh * 0.80) / (hi - lo) : 1, mid = (hi + lo) / 2; Y = function (x) { return ym - (x - mid) * sc; };
+        ctx.save(); ctx.beginPath(); ctx.rect(TL, y0, pw, rh); ctx.clip(); ctx.strokeStyle = pal.ink; ctx.lineWidth = 1; ctx.beginPath();
+        if (vals) { for (k = 0; k < vals.length; k++) { var xs = X((env.samples.k0 + k) / M.fs); if (k) ctx.lineTo(xs, Y(vals[k])); else ctx.moveTo(xs, Y(vals[k])); } }
+        else { var cols = env.mins.length, ew = (env.v1 - env.v0) / cols;
+          for (k = 0; k < cols; k++) { var xc = X(env.v0 + (k + 0.5) * ew); ctx.moveTo(xc, Y(env.maxs[k])); ctx.lineTo(xc, Y(env.mins[k]) + 0.5); } }
+        ctx.stroke(); ctx.restore();
       }
-      if (M.showSpikes) { ctx.strokeStyle = pal.accent; ctx.lineWidth = 1.4; ctx.beginPath();
-        var hgt = M.showTrace && row.env ? rh * 0.18 : rh * 0.36, yy = M.showTrace && row.env ? y0 + rh * 0.08 : ym - hgt / 2;
-        row.t.forEach(function (t) { var x = X(t); ctx.moveTo(x, yy); ctx.lineTo(x, yy + hgt); }); ctx.stroke(); }
+      // the spikes: dots on the trace (raw, "both"), raster ticks (raw, "spikes"), dots on a baseline (spike trains)
+      var dotsOn = M.raw ? (M.mode === 'both' && !!Y) : true, ticks = M.raw && (M.mode === 'spikes' || (M.mode === 'both' && !Y));   // no voltage drawn (too long a view, or still read): ticks
+      if (ticks) { ctx.strokeStyle = pal.accent; ctx.lineWidth = 1.4; ctx.beginPath();
+        row.spk.forEach(function (q) { var x = X(q.t); ctx.moveTo(x, ym - rh * 0.18); ctx.lineTo(x, ym + rh * 0.18); }); ctx.stroke(); }
+      if (dotsOn) {
+        if (!M.raw) { ctx.strokeStyle = pal.line; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(TL, ym); ctx.lineTo(TL + pw, ym); ctx.stroke(); }
+        var byCol = {};                        // one dot per pixel column: the spike of the most extreme value
+        row.spk.forEach(function (q) { var x = X(q.t), c = Math.floor(x), g = byCol[c];
+          if (!g) byCol[c] = { e: row.e, col: c, n: 1, best: q, members: [q] };
+          else { g.n++; g.members.push(q); if (M.raw ? q.v < g.best.v : false) g.best = q; } });
+        Object.keys(byCol).map(Number).sort(function (a2, b2) { return a2 - b2; }).forEach(function (c) { var g = byCol[c], q = g.best, x = X(q.t), y = M.raw ? Y(q.v) : ym;
+          ctx.beginPath(); ctx.arc(x, y, 3.2, 0, 6.283185307); ctx.fillStyle = pal.accent; ctx.fill(); ctx.lineWidth = 1.5; ctx.strokeStyle = pal.surface; ctx.stroke();
+          var d = { e: row.e, s: q.s, t: q.t, v: q.v, x: x, y: y, n: g.n, row: i }; out.dots.push(d); out.groups.push(d); });
+      }
     });
     // the time axis
-    var yA = h - bottom + 6; ctx.strokeStyle = pal.line; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(left, yA); ctx.lineTo(w - right, yA); ctx.stroke();
-    var step = [0.01, 0.02, 0.05, 0.1, 0.2, 0.5, 1, 2, 5, 10, 20, 50].find(function (s) { return span / s <= 8; }) || 100;
+    var yA = h - TB + 6; ctx.strokeStyle = pal.line; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(TL, yA); ctx.lineTo(w - TR, yA); ctx.stroke();
+    var step = [0.0005, 0.001, 0.002, 0.005, 0.01, 0.02, 0.05, 0.1, 0.2, 0.5, 1, 2, 5, 10, 20, 50].find(function (s2) { return span / s2 <= 8; }) || 100;
+    var dig = step < 0.001 ? 4 : step < 0.01 ? 3 : step < 0.1 ? 2 : step < 1 ? 1 : 0;
     for (var t = Math.ceil(M.v0 / step - 1e-9) * step; t <= M.v1 + 1e-9; t += step) { var xt = X(t);
-      ctx.beginPath(); ctx.moveTo(xt, yA); ctx.lineTo(xt, yA + 4); ctx.stroke(); text(ctx, (step < 0.1 ? t.toFixed(2) : step < 1 ? t.toFixed(1) : t.toFixed(0)), xt, yA + 11, pal.muted, 10, 'center'); }
-    text(ctx, 's', w - right, yA - 8, pal.muted, 10, 'right');
+      ctx.beginPath(); ctx.moveTo(xt, yA); ctx.lineTo(xt, yA + 4); ctx.stroke(); text(ctx, t.toFixed(dig), xt, yA + 11, pal.muted, 10, 'center'); }
+    text(ctx, 's', w - TR, yA - 8, pal.muted, 10, 'right');
     if (!n && M.note) text(ctx, M.note, w / 2, h / 2, pal.muted, 13, 'center');
-    if (M.wait) waiting(ctx, w, h, pal, M.wait);
+    if (M.hover) { var hx = Math.min(w - 70, M.hover.x + 8), hy = Math.max(12, M.hover.y - 14);
+      ctx.fillStyle = pal.surface; ctx.fillRect(hx - 4, hy - 9, 8 + 7 * M.hover.text.length, 18); ctx.strokeStyle = pal.line; ctx.strokeRect(hx - 4, hy - 9, 8 + 7 * M.hover.text.length, 18);
+      text(ctx, M.hover.text, hx, hy, pal.ink, 11, 'left'); }
+    if (M.wait) { if (M.small) { logoSpinner(ctx, w - TR - 16, TT + 16, 11, M.wait.t, pal.accent, M.wait.calm); text(ctx, M.wait.label, w - TR - 32, TT + 16, pal.muted, 11, 'right'); }
+      else waiting(ctx, w, h, pal, M.wait); }
+    return out;
   }
   // ------------------------------------------------------------------ the histogram of the rates
   // M: { mfr: [numbers], theta, max (null: off), bins, xmax, unitLabel, wait }
@@ -87,6 +113,6 @@ function inspectDraw(logoSpinner) {
     if (M.max !== null && M.max !== undefined) { ctx.save(); ctx.setLineDash([4, 3]); ctx.strokeStyle = pal.flag; ctx.beginPath(); ctx.moveTo(X(M.max), top); ctx.lineTo(X(M.max), h - bottom); ctx.stroke(); ctx.restore(); }
     if (M.wait) waiting(ctx, w, h, pal, M.wait);
   }
-  return { probe: probe, traces: traces, hist: hist, colour: colour, mix: mix };
+  return { probe: probe, traces: traces, hist: hist, colour: colour, mix: mix, TL: TL, TR: TR, TT: TT, TB: TB };
 }
 if (typeof module !== 'undefined') module.exports = inspectDraw;

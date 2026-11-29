@@ -20,7 +20,7 @@ all.forEach(id => { const p = DB.params[id]; if (!p) return;   // visible fields
   need(!/(^|[^@\w])A(1|2|5|25)(?![\w@])/.test(vis), id + ': an arm named literally (write @A1@, @A2@, @A5@)');
   need(!/S-A\d|Giulia|LindDUP|\bD-\d{2,3}\b/i.test(vis), id + ': an identifier, project name or decision ID in a visible field');
   const every = vis + ' \n ' + Object.values(p.expert || {}).join(' \n ');   // range and code are shown at the expert layer: no decision IDs or project names there either
-  need(!/\bD-\d{2,3}\b|Giulia|LindDUP/i.test(every), id + ': a decision ID or project name in a shown field (expert.range / expert.code included)');
+  need(!/\bD-\d{2,3}\b|Giulia|LindDUP|S-A\d/i.test(every), id + ': a decision ID, project name or campaign identifier in a shown field (expert.range / expert.code included)');
   ids.layers.forEach(l => explainFor(DB, id, l).sections.forEach(x => need(x.text.indexOf('@') < 0, id + ': an unfilled token at ' + l))); });
 Object.keys(DB.params).forEach(id => need(all.indexOf(id) >= 0, id + ': not in explain_ids.json'));
 console.log((fails ? 'SOME FAILED ' : 'ALL PASS ') + (n - fails) + '/' + n); process.exit(fails ? 1 : 0);

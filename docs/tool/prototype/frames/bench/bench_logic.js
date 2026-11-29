@@ -111,7 +111,12 @@ _mfr() { var r = this._rec(); if (this._MF && this._MFk === r) return this._MF; 
 // whole recording, which "Apply to the whole recording" would run; the detection's settings act on the preview span.
 _part() { var c = this._cfg(), pr = this._prop(), r = this._rec(), key = JSON.stringify([r.seed, r.T_rec, c.n_subsets, c.electrodes_per_subset, c.mfr_threshold_hz, pr.mfrMax]);
   if (this._PT && this._PTk === key) return this._PT; this._PTk = key; this._PT = this._core().B.partitionWith(r, this._mfr(), c, pr.mfrMax); return this._PT; }
-_span() { var s = this.state || {}, T = this._rec().T_rec, len = Math.max(2, Math.min(60, s.len || 5, T)), t0 = s.t0 === undefined ? Math.min(10, T - len) : s.t0;
+// The preview span's limits, from what the page computes live (measured in node, bench_check.js prints them): the
+// raster, the counts and the smoothing of spike trains cost ~3 ms per region per 100 s, so spike-train sources go to
+// 300 s; the detection on raw voltage costs 0.5 to 1.2 ms per electrode-second over two runs (plus 26 to 44 ms per electrode once,
+// for its noise level), so raw sources go to 30 s, detected on the electrodes shown only. Before: 2 to 60 s, 5 s.
+_lims() { return this._kind() === 'raw' ? { min: 1, max: 30, def: 10, opts: [2, 5, 10, 20, 30] } : { min: 2, max: 300, def: 60, opts: [10, 30, 60, 120, 300] }; }
+_span() { var s = this.state || {}, T = this._rec().T_rec, Lm = this._lims(), len = Math.max(Math.min(Lm.min, T), Math.min(Lm.max, s.len || Lm.def, T)), t0 = s.t0 === undefined ? Math.min(10, T - len) : s.t0;
   t0 = Math.max(0, Math.min(T - len, t0)); return { t0: Math.round(t0 * 1000) / 1000, len: len, T: T }; }
 _subI() { var s = this.state || {}, n = this._part().subs.length; return n ? Math.max(0, Math.min(n - 1, s.sub | 0)) : 0; }
 _members() { var p = this._part(); return p.subs.length ? p.subs[this._subI()].members : []; }
@@ -158,19 +163,36 @@ _now() { var h = this._hostExtra || {}; if (h.now) return h.now(); var d = new D
   return d.getFullYear() + '-' + z(d.getMonth() + 1) + '-' + z(d.getDate()) + ' ' + z(d.getHours()) + ':' + z(d.getMinutes()); }
 // ------------------------------------------------------------------ the computations of the views
 _M() { return 1.0; }                     // the detection's margin around the span [s]: >= the widest kernel's reach (4 x 0.2 s + one bin)
-_computeRaw(step) {                      // step 0: the noise levels; step 1: band-pass, reference, detection
-  var K = this._core(), B = K.B, rec = this._rec(), mem = this._members(), c = this._cfg(), bp = this._bp(), ref = this._prop().ref, sp = this._span();
-  if (step === 0) { this._noiseTmp = B.noiseLevels(rec, mem, bp, ref); return null; }
-  var noise = this._noiseTmp || B.noiseLevels(rec, mem, bp, ref), fs = rec.fs, a = Math.max(0, Math.floor((sp.t0 - this._M()) * fs)), b = Math.min(rec.n_samples, Math.ceil((sp.t0 + sp.len + this._M()) * fs));
-  var det = B.detectSpan(rec, mem, a, b, c.detection, bp, ref, noise), pr = det.proc;
+// ------------------------------------------------------------------ raw voltage: per electrode, in blocks
+// Each electrode's detection on the span is computed once per set of values and kept (the saved results): the
+// region's view, the expanded stack and the overlays read the same per-electrode results. The electrodes processed
+// together are benchCore blockOf's (the electrode alone, or its probe row with a reference).
+_rawKey() { var r = this._rec(), sp = this._span(), c = this._cfg(); return JSON.stringify([r.seed, r.T_rec, sp.t0, sp.len, this._bp(), this._prop().ref, c.detection]); }
+_ekey(e) { return this._rawKey() + '|' + e; }
+_eGet(e) { return (this._E || {})[this._ekey(e)] || null; }
+_elecSteps(ids, label, read) {           // the steps that compute the missing electrodes of ids, block by block
+  var self = this, B = this._core().B, rec = this._rec(), sp = this._span(), ref = this._prop().ref, bp = this._bp(), det = this._cfg().detection, rk = this._rawKey(), fs = rec.fs;
+  var a = Math.max(0, Math.floor((sp.t0 - this._M()) * fs)), b = Math.min(rec.n_samples, Math.ceil((sp.t0 + sp.len + this._M()) * fs));
   var s0 = Math.floor(sp.t0 * fs), s1 = Math.min(rec.n_samples, Math.ceil((sp.t0 + sp.len) * fs)), bk = Math.max(1, Math.floor(fs / 1000)), nb = Math.ceil((s1 - s0) / bk);
-  var env = pr.v.map(function (v) { var mn = new Float32Array(nb), mx = new Float32Array(nb);
-    for (var j = 0; j < nb; j++) { var lo = Infinity, hi = -Infinity; for (var i = s0 + j * bk; i < Math.min(s1, s0 + (j + 1) * bk); i++) { var x = v[i - pr.a]; if (x < lo) lo = x; if (x > hi) hi = x; } mn[j] = lo; mx[j] = hi; }
-    return { min: mn, max: mx }; });
-  this._noiseTmp = null;
-  return { members: mem.slice(), noise: noise, thr: noise.map(function (n) { return n * c.detection.detect_threshold; }), trains: det.trains, env: env, fs: fs, t0: sp.t0, len: sp.len,
-    sweep: det.sweep, filtered: !!bp, reference: ref, peaksIn: det.trains.map(function (tr) { return tr.filter(function (q) { return q >= s0 && q < s1; }).length; }) };
+  this._E = this._E || {}; this._NZ = this._NZ || {};
+  var todo = [], seen = {}, steps = [], miss = ids.filter(function (e) { return !self._E[rk + '|' + e]; });
+  miss.forEach(function (e) { if (seen[e]) return; var G = B.blockOf(rec, e, ref); G.forEach(function (q) { seen[q] = true; }); todo.push(G); });
+  var total = todo.reduce(function (t, G) { return t + G.length; }, 0), done = 0;
+  todo.forEach(function (G) { var nk = JSON.stringify([rec.seed, bp, ref, G]), plan = null, mk = function () { if (!plan) plan = B.blockPlan(rec, G, a, b, det, bp, ref, self._NZ[nk] || null); return plan; };
+    G.forEach(function (e, i) { done++; var lab = label + ', electrode ' + done + ' of ' + total;
+      steps.push({ ms: read ? 1 : B.delayMs(rk + e, 25, 0.9, sp.len), label: lab, fn: function () { mk().steps[i](); } }); });
+    steps.push({ ms: read ? 1 : B.delayMs(rk + nk, 20, 0.2, sp.len * G.length), label: label + ', detection', fn: function () { var res = mk().finish(); self._NZ[nk] = res.noise;
+      G.forEach(function (e, c) { var v = res.proc.v[c], mn = new Float32Array(nb), mx = new Float32Array(nb);
+        for (var j = 0; j < nb; j++) { var lo = Infinity, hi = -Infinity; for (var t = s0 + j * bk; t < Math.min(s1, s0 + (j + 1) * bk); t++) { var x = v[t - res.proc.a]; if (x < lo) lo = x; if (x > hi) hi = x; } mn[j] = lo; mx[j] = hi; }
+        var tr = res.trains[c]; self._E[rk + '|' + e] = { e: e, noise: res.noise[c], thr: res.noise[c] * det.detect_threshold, trains: tr, peakV: res.peakV[c], env: { min: mn, max: mx, s0: s0, bk: bk },
+          nIn: tr.filter(function (q) { return q >= s0 && q < s1; }).length, date: self._now(), how: read ? 'read' : 'computed' }; }); plan = null; } }); });
+  return steps;
 }
+_composeRaw() { var self = this, mem = this._members(), sp = this._span(), rec = this._rec(), E = mem.map(function (e) { return self._eGet(e); });
+  if (E.some(function (x) { return !x; })) return null;
+  return { members: mem.slice(), noise: E.map(function (x) { return x.noise; }), thr: E.map(function (x) { return x.thr; }), trains: E.map(function (x) { return x.trains; }),
+    env: E.map(function (x) { return x.env; }), peakV: E.map(function (x) { return x.peakV; }), fs: rec.fs, t0: sp.t0, len: sp.len, peaksIn: E.map(function (x) { return x.nIn; }) }; }
+_runSync(steps) { steps.forEach(function (st) { st.fn(); }); }
 _computeRaster() {
   var rec = this._rec(), mem = this._members(), sp = this._span(), fs = rec.fs, a = (sp.t0 - this._M()) * fs, b = (sp.t0 + sp.len + this._M()) * fs, R = (this._R || {}).raw;
   var trains = this._kind() === 'raw' ? (R ? R.data.trains : mem.map(function () { return []; })) : mem.map(function (e) { return rec.spikes[e].filter(function (q) { return q >= a && q < b; }); });
@@ -225,13 +247,13 @@ _land(view, key, data, how, date) {
 }
 _steps(view, key, p, force) {            // the steps that make one view: read back (no wait) or computed (a simulated wait)
   var self = this, S = this._store(), sp = this._span(), B = this._core().B, mem = this._members().length || 1;
+  if (force && view === 'raw') { this._E = this._E || {}; this._members().forEach(function (e) { delete self._E[self._ekey(e)]; }); }
   var saved = !force && S.map[key], whole = !force && this._wholeFor(view, p);
   var fn = { raster: function () { return self._computeRaster(); }, counts: function () { return self._computeCounts(); }, ifr: function () { return self._computeIfr(); } };
   if (saved) return [{ view: view, ms: 0, label: '', fn: function () { self._land(view, key, saved.data, 'read', saved.date); } }];
-  if (whole) return [{ view: view, ms: 0, label: '', fn: function () { self._land(view, key, view === 'raw' ? self._computeRaw(1) : fn[view](), 'read', whole.date); } }];
-  if (view === 'raw') return [
-    { view: view, ms: B.delayMs(key + '#n', 160, 4, mem * 10), label: 'noise levels', fn: function () { self._computeRaw(0); } },
-    { view: view, ms: B.delayMs(key + '#d', 140, 6, mem * sp.len), label: this._bp() ? 'band-pass and detection' : 'detection', fn: function () { self._land(view, key, self._computeRaw(1), 'computed', self._now()); } }];
+  if (whole) return [{ view: view, ms: 0, label: '', fn: function () { if (view === 'raw') self._runSync(self._elecSteps(self._members(), '', true)); self._land(view, key, view === 'raw' ? self._composeRaw() : fn[view](), 'read', whole.date); } }];
+  if (view === 'raw') return this._elecSteps(this._members(), this._bp() ? 'band-pass and detection' : 'detection').map(function (st) { return Object.assign({ view: view }, st); })
+    .concat([{ view: view, ms: 0, label: '', fn: function () { self._land(view, key, self._composeRaw(), 'computed', self._now()); } }]);
   var lab = { raster: 'the spikes of the region', counts: 'the counts per bin', ifr: 'the smoothed trace and the windows' }[view];
   return [{ view: view, ms: B.delayMs(key, 90, 3, sp.len), label: lab, fn: function () { self._land(view, key, fn[view](), 'computed', self._now()); } }];
 }
@@ -266,6 +288,9 @@ _sync() {
           fn: function () { var d = self._computeOverview(q, n); if (d) self._land('overview', w.overview, d, 'computed', self._now()); } }); })(q);
         this._run('overview', st, tok, function () { self._pendOv = null; }); }
     }
+    // while a view is expanded only it is computed (the others are not drawn)
+    if (this._zoom()) { if (this._pend) { this._cancel('preview'); this._pend = null; } if (this._part().subs.length || this._zoom() === 'raw') this._zSync(w); return; }
+    this._cancel('stack'); this._pendSt = null; this._cancel('ztrace'); this._pendZt = null;
     // the views of the preview span, in order; a part already made with the current values is kept
     if (!this._part().subs.length) { this._cancel('preview'); this._pend = null; return; }
     var views = this._views(), first = -1;
@@ -289,12 +314,109 @@ _apply() {                               // "Apply to the whole recording": read
     fn: function () { var d = self._computeWhole(q, n); if (d) { var dt = self._now(); S.whole[w.whole] = { p: w.p, date: dt, summary: d }; self._applied = { key: w.whole, how: 'computed', date: dt, summary: d }; } } }); })(q);
   this._run('apply', steps, tok, null);
 }
+
+// ------------------------------------------------------------------ an expanded view (state key zoom)
+// One view takes the whole layout; the side panels and the bottom strip give way; the settings stay in a drawer.
+// The electrode choice, the row height and the zoom in time are view choices: they change nothing that enters the
+// regions or the windows.
+_zoom() { var z = (this.state || {}).zoom; return z && this._views().indexOf(z) >= 0 ? z : null; }
+_ZH() { return 640; }                    // the stack's height [px]
+_rowH() { var h = (this.state || {}).rowH; return Math.max(16, Math.min(80, h || 32)); }
+_CAP() { return Math.ceil(this._ZH() / 16) + 1; }   // the most rows drawn at once: 41 (640 px at the smallest row, 16 px)
+_allIds() { return this._rec().ids.slice(); }        // the probe's order: row by row (the linear index)
+_pickS() { var p = (this.state || {}).pick; return p && (p.mode === 'some' || p.mode === 'all') ? p : { mode: 'all', ids: [] }; }
+_chosen() { var p = this._pickS(), all = this._allIds(); if (p.mode === 'all') return all; var set = {}; p.ids.forEach(function (e) { set[e] = true; }); return all.filter(function (e) { return set[e]; }); }
+_setPick(mode, ids) { var u = {}; (ids || []).forEach(function (e) { u[e] = true; }); this.setState({ pick: { mode: mode, ids: this._allIds().filter(function (e) { return u[e]; }) } }); }
+_pickToggle(e) { var cur = this._chosen(), i = cur.indexOf(e); if (i >= 0) cur.splice(i, 1); else cur.push(e); this._setPick('some', cur); }
+_pickRect(e1, e2) { var C = this._rec().coords; if (!C[e1] || !C[e2]) return; var r0 = Math.min(C[e1][0], C[e2][0]), r1 = Math.max(C[e1][0], C[e2][0]), c0 = Math.min(C[e1][1], C[e2][1]), c1 = Math.max(C[e1][1], C[e2][1]);
+  var inR = this._allIds().filter(function (e) { return C[e][0] >= r0 && C[e][0] <= r1 && C[e][1] >= c0 && C[e][1] <= c1; }); this._setPick('some', this._chosen().concat(inR)); }
+_pickAll() { this.setState({ pick: { mode: 'all', ids: [] } }); }
+_pickNone() { this._setPick('some', []); }
+_pickInvert() { var cur = this._chosen(); this._setPick('some', this._allIds().filter(function (e) { return cur.indexOf(e) < 0; })); }
+_pickRegion() { this._setPick('some', this._members()); }
+// ------------------------------------------------------------------ the shared time window (state key tw)
+// Every time view, stacked or expanded, draws the same window [a, a + l) inside the preview span. Limits: l from
+// 5 ms (raw voltage; 20 ms for spike trains) to the whole span; the window never leaves the span.
+_twMin() { return this._kind() === 'raw' ? 0.005 : 0.02; }
+_tw() { var s = this.state || {}, sp = this._span(), w = s.tw || {}, l = Math.max(Math.min(this._twMin(), sp.len), Math.min(sp.len, w.l || sp.len)), a = w.a === undefined ? sp.t0 : w.a;
+  a = Math.max(sp.t0, Math.min(sp.t0 + sp.len - l, a)); return { a: a, l: l, min: this._twMin(), fit: Math.abs(l - sp.len) < 1e-12 }; }
+_twClamp(a, l) { var sp = this._span(); l = Math.max(Math.min(this._twMin(), sp.len), Math.min(sp.len, l)); a = Math.max(sp.t0, Math.min(sp.t0 + sp.len - l, a)); return { a: a, l: l }; }
+_twZoom(f, tp) { var w = this._tw(); if (tp === undefined) tp = w.a + w.l / 2; var n = this._twClamp(0, w.l * f), a = tp - (tp - w.a) * n.l / w.l; this.setState({ tw: this._twClamp(a, n.l) }); }
+_twPan(dt) { var w = this._tw(); this.setState({ tw: this._twClamp(w.a + dt, w.l) }); }
+_twFit() { this.setState({ tw: null }); }
+_ztime() { var w = this._tw(); return { ta: w.a, tl: w.l }; }
+// The handlers of a time view's canvas: drag pans, a click without a drag expands (normal views), a double click
+// fits, keys + - 0 and the arrows; the wheel through a native, non-passive listener (_wheel) so that the page is not
+// scrolled while the pointer is over a view, and only then.
+_padOf(view) { return view === 'zstack' ? [92, 12] : [64, 12]; }
+_tAt(view, ev) { var el = ev && ev.currentTarget, r = el && el.getBoundingClientRect ? el.getBoundingClientRect() : { left: 0, width: 800 }, pd = this._padOf(view), w = this._tw();
+  var x = (ev.clientX || 0) - r.left, f = (x - pd[0]) / Math.max(1, r.width - pd[0] - pd[1]); return w.a + Math.max(0, Math.min(1, f)) * w.l; }
+_wheelOf(view) { var self = this; this._WH = this._WH || {};
+  if (!this._WH[view]) this._WH[view] = function (ev) { if (ev.preventDefault) ev.preventDefault(); self._wheelN = (self._wheelN || 0) + 1;
+    if (view === 'zprobe') { var z = (self.state || {}).pz || 1; self.setState({ pz: Math.max(1, Math.min(3, z * Math.pow(1.25, -(ev.deltaY || 0) / (ev.deltaMode === 1 ? 3 : ev.deltaMode === 2 ? 1 : 100)))) }); return; }
+    var u = ev.deltaMode === 1 ? 3 : ev.deltaMode === 2 ? 1 : 100, dx = (ev.deltaX || 0) / u, dy = (ev.deltaY || 0) / u, w = self._tw();
+    if (ev.shiftKey || Math.abs(dx) > Math.abs(dy)) { self._twPan(0.1 * w.l * (Math.abs(dx) > Math.abs(dy) ? dx : dy)); return; }
+    self._twZoom(Math.pow(1.25, dy), self._tAt(view, ev)); };
+  return this._WH[view]; }
+_tH(view) { var self = this; this._TH = this._TH || {};
+  if (this._TH[view]) return this._TH[view];
+  var H = { down: function (ev) { self._drag = { view: view, x: ev.clientX || 0, a: self._tw().a, moved: false }; },
+    move: function (ev) { var d = self._drag; if (d && d.view === view) { var dx = (ev.clientX || 0) - d.x; if (Math.abs(dx) > 3) d.moved = true;
+        if (d.moved) { var el = ev.currentTarget, r = el && el.getBoundingClientRect ? el.getBoundingClientRect() : { width: 800 }, pd = self._padOf(view), w = self._tw();
+          self.setState({ tw: self._twClamp(d.a - dx / Math.max(1, r.width - pd[0] - pd[1]) * w.l, w.l) }); } return; }
+      if (view === 'zstack' && self._hoverMove) self._hoverMove(ev); },
+    up: function () { var d = self._drag; self._drag = null; if (!d || d.moved || view.charAt(0) === 'z') return; var T = self._timer();
+      if (self._clickT) T.clear(self._clickT); self._clickT = T.set(function () { self._clickT = null; self.setState({ zoom: view }); }, 250); },
+    dbl: function () { if (self._clickT) { self._timer().clear(self._clickT); self._clickT = null; } self._twFit(); },
+    key: function (ev) { var k = ev && ev.key, w = self._tw(), hit = true;
+      if (k === '+' || k === '=') self._twZoom(1 / 1.25); else if (k === '-' || k === '_') self._twZoom(1.25); else if (k === '0') self._twFit();
+      else if (k === 'ArrowLeft') self._twPan(-0.1 * w.l); else if (k === 'ArrowRight') self._twPan(0.1 * w.l); else if (k === 'Enter' && view.charAt(0) !== 'z') self.setState({ zoom: view }); else hit = false;
+      if (hit && ev.preventDefault) ev.preventDefault(); } };
+  this._TH[view] = H; return H; }
+_zTop() { var n = this._chosen().length; return Math.max(0, Math.min(Math.max(0, n * this._rowH() - this._ZH()), (this.state || {}).zTop || 0)); }
+_inView() { var ids = this._chosen(), rh = this._rowH(), first = Math.floor(this._zTop() / rh), k = Math.min(this._CAP(), Math.ceil(this._ZH() / rh) + 1);
+  return { first: first, ids: ids.slice(first, first + k) }; }
+_probeGeo() { var P = this._rec().P, pz = (this.state || {}).pz || 1, cs = Math.max(12, Math.floor(264 * pz / P)); return { P: P, cs: cs, x0: 4, y0: 4, w: 8 + P * cs, h: 8 + P * cs + 16 }; }
+_probeAt(x, y) { var g = this._probeGeo(), c = Math.floor((x - g.x0) / g.cs), r = Math.floor((y - g.y0) / g.cs), C = this._rec().coords, hit = null;
+  if (r < 0 || c < 0 || r >= g.P || c >= g.P) return null; this._allIds().forEach(function (e) { if (C[e][0] === r && C[e][1] === c) hit = e; }); return hit; }
+_ovl() { var s = this.state || {}, n = this._part().subs.length, o = (s.ovl || [this._subI()]).filter(function (k) { return k >= 0 && k < n; }); return o.length ? o : (n ? [this._subI()] : []); }
+_zSync(w) {                              // the expanded view's own computations
+  var self = this, z = this._zoom(), kind = this._kind(), R = this._R = this._R || {}, B = this._core().B;
+  if ((z === 'raw' || z === 'raster') && kind === 'raw') {
+    var iv = this._inView(), key = this._rawKey() + '#' + JSON.stringify(iv.ids);
+    if ((R.stack && R.stack.key === key) || this._pendSt === key) return;
+    this._cancel('stack'); this._pendSt = key; var whole = this._wholeFor('raw', w.p), steps = this._elecSteps(iv.ids, this._bp() ? 'band-pass and detection' : 'detection', !!whole).map(function (q) { return Object.assign({ view: 'stack' }, q); });
+    var computed = steps.length > 0 && !whole;
+    steps.push({ view: 'stack', ms: 0, label: '', fn: function () { var E = iv.ids.map(function (e) { return self._eGet(e); }), rd = E.filter(function (x) { return x && x.how === 'read'; });
+      self._land('stack', key, { n: iv.ids.length }, computed ? 'computed' : 'read', computed ? self._now() : (whole ? whole.date : (E[0] ? E[0].date : self._now()))); } });
+    this._run('stack', steps, this._tok.stack, function () { self._pendSt = null; });
+  }
+  if (z === 'counts' || z === 'ifr') {
+    var ov = this._ovl(), part = this._part(), kz = JSON.stringify([w[z], ov]);
+    if ((R.ztrace && R.ztrace.key === kz) || this._pendZt === kz) return;
+    this._cancel('ztrace'); this._pendZt = kz; var mem = [].concat.apply([], ov.map(function (k) { return part.subs[k].members; }));
+    var st = kind === 'raw' ? this._elecSteps(mem, 'detection for the overlays').map(function (q) { return Object.assign({ view: 'ztrace' }, q); }) : [];
+    st.push({ view: 'ztrace', ms: B.delayMs(kz, 80, 1.2, this._span().len), label: 'the traces of the regions overlaid', fn: function () { self._land('ztrace', kz, self._computeZtrace(ov), 'computed', self._now()); } });
+    this._run('ztrace', st, this._tok.ztrace, function () { self._pendZt = null; });
+  }
+}
+_computeZtrace(ov) {
+  var self = this, rec = this._rec(), c = this._cfg(), part = this._part(), bn = this._bins(), sp = this._span(), M = this._M(), fs = rec.fs, P = this._core().P, W = this._W();
+  var series = ov.map(function (k) { var mem = part.subs[k].members, a = (sp.t0 - M) * fs, b = (sp.t0 + sp.len + M) * fs;
+    var tr = self._kind() === 'raw' ? mem.map(function (e) { var x = self._eGet(e); return x ? x.trains : []; }) : mem.map(function (e) { return rec.spikes[e].filter(function (q) { return q >= a && q < b; }); });
+    var T = self._core().B.traceRange(tr, fs, c, bn.K, bn.k0, bn.k1, mem.length);
+    return { k: k, label: 'region ' + (k + 1), counts: self._core().B.countsRange(tr, fs, c.w_size_s, bn.K, bn.k0, bn.k1), x: T.x.slice(bn.k0 - T.kA, bn.k1 - T.kA) }; });
+  var starts = P.windowsOf(bn.K, W), bounds = []; starts.forEach(function (st, j) { if (st >= bn.k0 && st <= bn.k1) bounds.push({ t: st * c.w_size_s, label: 'window ' + (j + 1) }); });
+  return { series: series, bounds: bounds, kt0: bn.k0 * c.w_size_s, dt: c.w_size_s };
+}
 componentDidMount() { this._sync(); }
 componentDidUpdate() { this._sync(); this._drawAll(); this._measure(false); }
-componentWillUnmount() { ['preview', 'overview', 'apply'].forEach(function (k) { this._cancel(k); }, this); this._loopOff(); this._rootOff(); this._unobs(); }
+componentWillUnmount() { ['preview', 'overview', 'apply', 'stack', 'ztrace'].forEach(function (k) { this._cancel(k); }, this); this._loopOff(); this._rootOff(); this._unobs(); }
 // ------------------------------------------------------------------ drawing: one canvas per view, the waiting mark's loop
 _canvasRef(view) { var self = this; this._cvRef = this._cvRef || {};
-  if (!this._cvRef[view]) this._cvRef[view] = function (el) { self._cv = self._cv || {}; if (el) { self._cv[view] = el; self._obs(el); self._sig = {}; self._drawAll(); } else { delete self._cv[view]; } };
+  if (!this._cvRef[view]) this._cvRef[view] = function (el) { self._cv = self._cv || {}; self._wl = self._wl || {};
+    var old = self._wl[view]; if (old && old.removeEventListener) old.removeEventListener('wheel', self._wheelOf(view)); self._wl[view] = null;
+    if (el) { self._cv[view] = el; if (view !== 'overview' && el.addEventListener) { el.addEventListener('wheel', self._wheelOf(view), { passive: false }); self._wl[view] = el; } self._obs(el); self._sig = {}; self._drawAll(); } else { delete self._cv[view]; } };
   return this._cvRef[view]; }
 _obs(el) { var self = this; if (typeof window === 'undefined' || !window.ResizeObserver) return;
   if (!this._ro) { this._ro = new ResizeObserver(function () { self._sig = {}; self._drawAll(); });
@@ -302,23 +424,49 @@ _obs(el) { var self = this; if (typeof window === 'undefined' || !window.ResizeO
     if (typeof document !== 'undefined' && document.addEventListener) document.addEventListener('visibilitychange', this._vis); }
   this._ro.observe(el.parentElement || el); }
 _unobs() { if (this._ro) { this._ro.disconnect(); this._ro = null; } if (this._vis && typeof document !== 'undefined' && document.removeEventListener) document.removeEventListener('visibilitychange', this._vis); this._vis = null; }
-_waitOf(view) { var J = this._job || {}; if (view === 'overview') return !!J.overview; return !!(J.preview && J.preview.views.indexOf(view) >= 0); }
+_waitOf(view) { var J = this._job || {}; if (view === 'overview') return !!J.overview; if (view === 'zstack') return !!J.stack; if (view === 'zbig') return !!J.ztrace; if (view === 'zprobe') return false; return !!(J.preview && J.preview.views.indexOf(view) >= 0); }
 _reduced() { return typeof window !== 'undefined' && window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)').matches : false; }
 _drawAll(t) {
   var self = this, cv = this._cv || {}, L = this._drawLib(), C = this._pals()[this._pal()], R = this._R || {}, now = t === undefined ? this._t || 0 : t, calm = this._paused() || this._reduced();
   this._sig = this._sig || {};
-  Object.keys(cv).forEach(function (view) { var el = cv[view], par = el.parentElement || el, r = par.getBoundingClientRect ? par.getBoundingClientRect() : { width: 800 };
+  var Z = this._zoom(); this._drawn = this._drawn || {};
+  Object.keys(cv).forEach(function (view) { var isZ = view.charAt(0) === 'z'; if (!!Z !== isZ && view !== 'overview') return; if (Z && view === 'overview') return;
+    var el = cv[view], par = el.parentElement || el, r = par.getBoundingClientRect ? par.getBoundingClientRect() : { width: 800 };
+    if (isZ) { self._drawZ(view, el, r, C, L, now, calm); return; }
     var w = Math.max(80, Math.floor(r.width || 800)), h = +(el.getAttribute ? el.getAttribute('data-h') : 0) || 100, dpr = (typeof window !== 'undefined' && window.devicePixelRatio) || 1;
-    var wait = self._waitOf(view), d = R[view] && self._viewOk(view) ? R[view].data : null, sg = [w, h, dpr, self._pal(), R[view] ? R[view].key : '', wait, wait && !calm ? now : 0, self._page(), view === 'overview' ? JSON.stringify(self._span()) : ''].join('|');
-    if (self._sig[view] === sg) return; self._sig[view] = sg;
+    var wait = self._waitOf(view), d = R[view] && self._viewOk(view) ? R[view].data : null, TW = self._tw(), sg = [w, h, dpr, self._pal(), R[view] ? R[view].key : '', wait, wait && !calm ? now : 0, self._page(), view === 'overview' ? JSON.stringify(self._span()) : JSON.stringify(TW)].join('|');
+    if (self._sig[view] === sg) return; self._sig[view] = sg; self._drawn[view] = (self._drawn[view] || 0) + 1;
     if (el.width !== Math.round(w * dpr)) el.width = Math.round(w * dpr); if (el.height !== Math.round(h * dpr)) el.height = Math.round(h * dpr);
     var ctx = el.getContext && el.getContext('2d'); if (!ctx) return;
     if (d && view === 'raw') { var pg = self._page(); d = Object.assign({}, d, { shown: d.members.map(function (m, i) { return i; }).slice(pg * 3, pg * 3 + 3), peaks: d.trains }); }
+    if (d && view !== 'overview') d = Object.assign({}, d, { t0: TW.a, len: TW.l });
     if (d && view === 'overview') { var sp = self._span(); d = Object.assign({}, d, { t0: sp.t0, len: sp.len }); }
-    L.draw(ctx, view, w, h, dpr, d, C, wait ? { t: calm ? 0 : now, calm: calm } : null, L.spin); });
+    L.draw(ctx, view, w, h, dpr, d, C, wait ? { t: calm ? 0 : now, calm: calm } : null, L.spin); self._lastD = self._lastD || {}; self._lastD[view] = d; });
+}
+_drawZ(view, el, r, C, L, now, calm) {
+  var self = this, Z = this._zoom(), s = this.state || {}, rec = this._rec(), wait = this._waitOf(view), dpr = (typeof window !== 'undefined' && window.devicePixelRatio) || 1, d = null, w, h;
+  var zt = this._ztime();
+  if (view === 'zprobe') { var g = this._probeGeo(), ch = {}, mfr = this._mfr(), c = this._cfg(), mx = this._prop().mfrMax, mem = this._members(), reg = {};
+    this._chosen().forEach(function (e) { ch[e] = true; }); mem.forEach(function (e) { reg[e] = true; });
+    w = g.w; h = g.h; d = { as: 'probe', geo: g, P: g.P, pitch: c.pitch_um, drag: s.pdrag || null,
+      cells: this._allIds().map(function (e) { return { e: e, r: rec.coords[e][0], c: rec.coords[e][1], chosen: !!ch[e], below: mfr[e] < c.mfr_threshold_hz, above: mx !== null && mfr[e] > mx, hand: false, region: !!reg[e], focus: s.pf === e }; }) }; }
+  else if (view === 'zstack') { var iv = this._inView(), kind = Z === 'raw' ? 'raw' : 'raster', fs = rec.fs, sp = this._span(), M = this._M();
+    w = Math.max(200, Math.floor(r.width || 900)); h = this._ZH();
+    d = { as: 'stack', kind: kind, first: iv.first, top: this._zTop(), rowH: this._rowH(), ta: zt.ta, tl: zt.tl, fs: fs, hover: s.hover,
+      rows: iv.ids.map(function (e) { var lab = 'e ' + e;
+        if (self._kind() === 'trains') return { e: e, label: lab, trains: rec.spikes[e].filter(function (q) { return q >= (sp.t0 - M) * fs && q < (sp.t0 + sp.len + M) * fs; }) };
+        var x = self._eGet(e); return x ? { e: e, label: lab, trains: x.trains, env: x.env, thr: x.thr, peakV: x.peakV } : { e: e, label: lab, pending: true }; }) }; }
+  else if (view === 'zbig') { var Rz = (this._R || {}).ztrace; w = Math.max(200, Math.floor(r.width || 900)); h = 480;
+    if (Rz) d = { as: 'big', ta: zt.ta, tl: zt.tl, kt0: Rz.data.kt0, dt: Rz.data.dt, bounds: Z === 'ifr' ? Rz.data.bounds : [], series: Rz.data.series.map(function (S) { return { label: S.label, v: Z === 'ifr' ? S.x : S.counts }; }) }; }
+  var sg = JSON.stringify([view, w, h, dpr, this._pal(), Z, s.pick, s.rowH, s.zTop, s.tw, s.pz, s.hover, s.pf, s.pdrag, Object.keys(this._E || {}).length, ((this._R || {}).ztrace || {}).key, this._rawKey(), wait, wait && !calm ? now : 0, this._chosen().length, this._cfg().mfr_threshold_hz, this._prop().mfrMax, this._subI()]);
+  if (this._sig[view] === sg) return; this._sig[view] = sg;
+  if (el.width !== Math.round(w * dpr)) el.width = Math.round(w * dpr); if (el.height !== Math.round(h * dpr)) el.height = Math.round(h * dpr);
+  var ctx = el.getContext && el.getContext('2d'); if (!ctx) return;
+  L.draw(ctx, view, w, h, dpr, d, C, wait ? { t: calm ? 0 : now, calm: calm } : null, L.spin);
+  this._drawn[view] = (this._drawn[view] || 0) + 1; this._lastD = this._lastD || {}; this._lastD[view] = d; if (view === 'zstack' && d) this._rowsDrawn = d.drawn;
 }
 _viewOk(view) { return view === 'overview' || this._views().indexOf(view) >= 0; }
-_anyWait() { var J = this._job || {}; return !!(J.preview || J.overview || J.apply); }
+_anyWait() { var J = this._job || {}; return !!(J.preview || J.overview || J.apply || J.stack || J.ztrace); }
 _raf() { var h = this._hostExtra || {}; return h.raf || (typeof window !== 'undefined' && window.requestAnimationFrame ? window.requestAnimationFrame.bind(window) : null); }
 _caf() { var h = this._hostExtra || {}; return h.caf || (typeof window !== 'undefined' && window.cancelAnimationFrame ? window.cancelAnimationFrame.bind(window) : function () {}); }
 // The loop runs only while something computes, the motion is not paused and the page is visible.
@@ -342,7 +490,7 @@ _tourDo() {                              // the actions behind "Do it for me"
     hideLeft: set({ leftOpen: false }), showLeft: set({ leftOpen: true }), hideRight: set({ rightOpen: false }), showRight: set({ rightOpen: true }),
     pickRec3: set({ rec: 2, sub: 0, page: 0 }), pickRec2: set({ rec: 1, sub: 0, page: 0 }), kindTrains: set({ kind: 'trains' }), kindRaw: set({ kind: 'raw' }),
     bankIll: set({ bank: 'illustrative', rec: 0, t0: 10, ed: null }), bankSynth: set({ bank: 'synth', rec: 0, t0: 10, ed: null }),
-    span10: set({ len: 10 }), spanLater: function () { var s = self._span(); self.setState({ t0: s.t0 + s.len }); },
+    span10: set({ len: 10 }), span20: set({ len: 20 }), spanLater: function () { var s = self._span(); self.setState({ t0: s.t0 + s.len }); },
     region2: set({ sub: 1, page: 0 }), page2: set({ page: 1 }),
     thr4: sp('detect_threshold', 4), bp3000: sp('raw_bandpass_hz', '300-3000'), refMedian: sp('raw_reference', 'median'),
     bin20: sp('w_size_s', 0.02), bin10: sp('w_size_s', 0.01), smooth100: sp('gaussian_window_s', 0.1), w256: sp('window_bins', 256), w18000: sp('window_bins', 18000),
@@ -353,7 +501,11 @@ _tourDo() {                              // the actions behind "Do it for me"
     layerGuided: set({ layer: 'guided' }), layerStandard: set({ layer: 'standard' }), layerExpert: set({ layer: 'expert' }), layerAuthor: set({ layer: 'author' }),
     modeLoaded: set({ mode: 'loaded' }), modePreparing: set({ mode: 'preparing' }),
     pauseOn: function () { self.setState({ paused: true }); self._loopOff(); }, pauseOff: function () { self.setState({ paused: false }); },
-    palOlive: set({ pal: 'olive' }), palRose: set({ pal: 'rose' })
+    palOlive: set({ pal: 'olive' }), palRose: set({ pal: 'rose' }),
+    expandRaw: set({ zoom: 'raw' }), expandIfr: set({ zoom: 'ifr' }), back: set({ zoom: null }), pickSome: function () { self._setPick('some', self._members()); },
+    pickRegion: function () { self._pickRegion(); }, pickInvert: function () { self._pickInvert(); }, pickAll: function () { self._pickAll(); }, pickRect: function () { var ids = self._allIds(); self._pickNone(); self._pickRect(ids[0], ids[26]); },
+    rowH48: set({ rowH: 48 }), drawerOn: set({ drawer: true }), zx5: function () { self.setState({ tw: null }); self._twZoom(1 / 5); }, fit: function () { self._twFit(); }, ovl2: function () { self.setState({ ovl: [self._subI(), (self._subI() + 1) % Math.max(1, self._part().subs.length)] }); },
+    span60: set({ len: 60, t0: 10 }), span30raw: set({ len: 30, t0: 10 }), scrollDown: set({ zTop: 1000 })
   };
 }
 _tourOk() {                              // the predicates: a step is done when its predicate holds
@@ -368,7 +520,7 @@ _tourOk() {                              // the predicates: a step is done when 
     rightHidden: function () { return !self._open('right'); }, rightShown: function () { return self._open('right') && S().rightOpen === true; },
     rec3: function () { return self._recI() === 2; }, rec2: function () { return self._recI() === 1; }, kindTrains: function () { return self._kind() === 'trains'; }, kindRaw: function () { return self._kind() === 'raw' && S().kind === 'raw'; },
     bankIll: function () { return self._bankK() === 'illustrative'; }, bankSynth: function () { return self._bankK() === 'synth' && S().bank === 'synth'; },
-    span10: function () { return self._span().len === 10; }, spanLater: function () { return self._span().t0 >= 20; },
+    span10: function () { return self._span().len === 10; }, span20: function () { return self._span().len === 20; }, spanLater: function () { return self._span().t0 >= 20; },
     region2: function () { return self._subI() === 1; }, page2: function () { return self._page() === 1; },
     thr4: function () { return self._cfg().detection.detect_threshold === 4; }, bp3000: function () { return self._prop().bp === '300-3000'; }, refMedian: function () { return self._prop().ref === 'median'; },
     bin20: function () { return self._cfg().w_size_s === 0.02; }, bin10: function () { return self._cfg().w_size_s === 0.01 && !!S().ed; }, smooth100: function () { return self._cfg().gaussian_window_s === 0.1; },
@@ -382,7 +534,13 @@ _tourOk() {                              // the predicates: a step is done when 
     isGuided: function () { return self._layer() === 'guided'; }, isStandard: function () { return self._layer() === 'standard'; }, isExpert: function () { return self._layer() === 'expert'; }, isAuthor: function () { return self._layer() === 'author'; },
     isLoaded: function () { return self._mode() === 'loaded'; }, isPreparing: function () { return self._mode() === 'preparing'; },
     isPaused: function () { return self._paused(); }, notPaused: function () { return !self._paused() && S().paused === false; },
-    palOlive: function () { return self._pal() === 'olive'; }, palRose: function () { return self._pal() === 'rose' && S().pal === 'rose'; }
+    palOlive: function () { return self._pal() === 'olive'; }, palRose: function () { return self._pal() === 'rose' && S().pal === 'rose'; },
+    zoomRaw: function () { return self._zoom() === 'raw'; }, zoomIfr: function () { return self._zoom() === 'ifr'; }, notZoom: function () { return !self._zoom() && S().zoom === null; },
+    pickSome: function () { return self._pickS().mode === 'some'; }, pickRegion: function () { return self._pickS().mode === 'some' && JSON.stringify(self._chosen()) === JSON.stringify(self._members().slice().sort(function (a, b) { return a - b; })); },
+    pickInvert: function () { return self._pickS().mode === 'some' && self._chosen().length === self._allIds().length - self._members().length; },
+    pickAll: function () { return self._pickS().mode === 'all' && !!S().pick; }, pickRect: function () { var ids = self._allIds(), C = self._rec().coords; return self._pickS().mode === 'some' && JSON.stringify(self._chosen()) === JSON.stringify(ids.filter(function (e) { return C[e][0] <= C[ids[26]][0] && C[e][1] <= C[ids[26]][1] && C[e][0] >= C[ids[0]][0] && C[e][1] >= C[ids[0]][1]; })); },
+    rowH48: function () { return self._rowH() === 48; }, drawerOn: function () { return !!S().drawer; }, zx5: function () { var w = self._tw(); return Math.abs(w.l * 5 - self._span().len) < 1e-9; }, fitted: function () { return self._tw().fit && S().tw === null; }, ovl2: function () { return self._ovl().length === 2; },
+    span60: function () { return self._span().len === 60; }, span30raw: function () { return self._kind() === 'raw' && self._span().len === 30; }, scrolled: function () { return self._zTop() > 0; }
   };
 }
 _tourOkNow() { var st = (this.state || {}).tour, R = this._tourRt(), step = st && R.step(this._tours(), st);
@@ -413,7 +571,7 @@ _coachSlot(ring) {                       // a fixed place for the coach card tha
 }
 // ------------------------------------------------------------------ formatting
 _segs(text) {
-  var out = [], re = /([_^])\{([^}]*)\}/g, last = 0, m; text = String(text == null ? '' : text);
+  var out = [], re = /([_^])\{([^}]*)\}/g, last = 0, m; text = String(text == null ? '' : text); for (var _k = 0; _k < 4; _k++) { var _f = text.replace(/([_^]\{[^{}]*)([_^])\{([^{}]*)\}/g, '$1$2$3'); if (_f === text) break; text = _f; }   // a mark inside a mark is flattened: q_{omega_{m}} -> q_{omega_m}
   while ((m = re.exec(text)) !== null) {
     if (m.index > last) out.push({ t: text.slice(last, m.index), pl: true, sub: false, sup: false });
     out.push({ t: m[2], pl: false, sub: m[1] === '_', sup: m[1] === '^' }); last = re.lastIndex; }
@@ -461,7 +619,8 @@ renderVals() {
   var bankChips = ['synth', 'illustrative'].map(function (k) { return chip(self._banks()[k].label, bankK === k, function () { self.setState({ bank: k, rec: 0, sub: 0, page: 0 }); }); });
   var kindChips = [['raw', 'Raw recording'], ['trains', 'Spike trains']].map(function (q) { return chip(q[1], kind === q[0], function () { self.setState({ kind: q[0], page: 0 }); }); });
   var sp = this._span(), ov = R.overview, rec = this._rec();
-  var spanOpts = [2, 5, 10, 20, 30, 60].filter(function (L) { return L <= sp.T; }).map(function (L) { return chip(L + ' s', sp.len === L, function () { self.setState({ len: L }); }); });
+  var Lm = this._lims(), spanOpts = Lm.opts.filter(function (L) { return L <= sp.T; }).map(function (L) { return chip(L + ' s', sp.len === L, function () { self.setState({ len: L }); }); });
+  var numOf = function (e) { var x = Number(e && e.target ? e.target.value : e); return isFinite(x) ? x : null; };
   var ovClick = function (e) { var el = e && e.currentTarget, r = el && el.getBoundingClientRect ? el.getBoundingClientRect() : { left: 0, width: 280 }, f = Math.max(0, Math.min(1, ((e.clientX || 0) - r.left - 4) / Math.max(1, r.width - 8)));
     self.setState({ t0: Math.round(Math.max(0, Math.min(sp.T - sp.len, f * sp.T - sp.len / 2)) * 10) / 10 }); };
   var ovKey = function (e) { var k = e && e.key; if (k === 'ArrowLeft' || k === 'ArrowRight') { if (e.preventDefault) e.preventDefault(); self.setState({ t0: Math.max(0, Math.min(sp.T - sp.len, sp.t0 + (k === 'ArrowLeft' ? -1 : 1) * sp.len / 2)) }); } };
@@ -495,7 +654,8 @@ renderVals() {
       code: 'scipy.ndimage.gaussian_filter1d in compute_ifr_trace; channel_subset_extraction.py subregion_ifr; bank_real.py windows_of' } };
   var views = this._views().map(function (v) { var V = VIEW[v], st = statusOf(v);
     return Object.assign({ key: v, title: V.title, tour: V.tour, h: V.h, stats: V.stats, tag: V.tag, setCanvas: self._canvasRef(v), mathS: segs(V.math), code: V.code,
-      showMath: ex && li >= 2, aria: V.title + ', drawn on the preview span ' + sp.t0 + ' to ' + (sp.t0 + sp.len) + ' s' }, st); });
+      showMath: ex && li >= 2, aria: V.title + ', drawn on the preview span ' + sp.t0 + ' to ' + (sp.t0 + sp.len) + ' s; click to expand', expand: function () { self.setState({ zoom: v }); }, th: self._tH(v), isRawView: v === 'raw',
+      expandAria: 'Expand ' + V.title }, st); });
   // the right panel: the settings in pipeline order
   var ro = mode === 'loaded' ? 'Read-only: the values came with the loaded model.' : (edit ? '' : 'Read-only in this layer: a model’s values are set in the author layer.');
   var warn = this._core().P.warnings(cfg).filter(function () { return kind === 'raw'; });
@@ -535,8 +695,48 @@ renderVals() {
   var tourItems = TR.list(TT).map(function (t) { return { title: t.title, about: t.about, minutes: t.minutes, steps: t.steps, start: function () { self.setState({ tour: { id: t.id, i: 0 }, tourMenu: false, ring: null }); } }; });
   var ring = tv.on && s.ring && s.ring.key === (tst.id + ':' + tst.i) ? s.ring : null, slot = this._coachSlot(ring), stepNow = tv.on ? TR.step(TT, tst) : null;
   if (!this._rootCb) this._rootCb = function (el) { self._rootRef(el); };
-  var leftOpen = this._open('left'), rightOpen = this._open('right');
+  var leftOpen = this._open('left'), rightOpen = this._open('right'), Z = this._zoom(), zv = {};
+  var TW = this._tw(), tz = { tzIn: function () { self._twZoom(1 / 1.25); }, tzOut: function () { self._twZoom(1.25); }, tzFit: function () { self._twFit(); },
+    tzShown: this._num(Math.round(TW.a * 1000) / 1000) + '–' + this._num(Math.round((TW.a + TW.l) * 1000) / 1000) + ' s', tzFitOn: TW.fit,
+    tzLimits: 'window ' + (TW.min * 1000) + ' ms to the span', tzNote: 'Wheel zooms around the pointer; Shift and wheel, or drag, pans; double click fits; keys + − 0 and arrows.' };
+  if (Z) { var zt = this._ztime(), stackish = Z === 'raw' || Z === 'raster', pk = this._pickS(), chosen = this._chosen(), rh = this._rowH(), allN = this._allIds().length, Rst = R.stack, Rzt = R.ztrace, Jz = J.stack || J.ztrace;
+    var geo = this._probeGeo(), evPos = function (ev) { var el = ev && ev.currentTarget, rr = el && el.getBoundingClientRect ? el.getBoundingClientRect() : { left: 0, top: 0 }; return [(ev.clientX || 0) - rr.left, (ev.clientY || 0) - rr.top]; };
+    var C0 = rec.coords, pitch = cfg.pitch_um, hov = s.hover, hovOk = hov !== undefined && hov !== null && C0[hov];
+    var mfr = this._mfr(), mxx = this._prop().mfrMax, nBelow = this._allIds().filter(function (e) { return mfr[e] < cfg.mfr_threshold_hz; }).length, nAbove = mxx === null ? 0 : this._allIds().filter(function (e) { return mfr[e] > mxx; }).length;
+    zv = { zoomTitle: VIEW[Z].title, isStack: stackish, isTrace: !stackish, zBack: function () { self.setState({ zoom: null }); },
+      pickChips: [chip('All', pk.mode === 'all', function () { self._pickAll(); }), chip('Some', pk.mode === 'some', function () { if (pk.mode !== 'some') self._setPick('some', self._members()); })],
+      showProbe: stackish && pk.mode === 'some', probeRef: this._canvasRef('zprobe'), probeW: geo.w, probeH: geo.h,
+      probeAria: 'The probe, ' + geo.P + ' by ' + geo.P + ' electrodes at ' + pitch + ' µm; ' + chosen.length + ' chosen. Arrow keys move, Space chooses, Shift and Space chooses a rectangle.',
+      pDown: function (ev) { var q = evPos(ev), e = self._probeAt(q[0], q[1]); if (e === null) return; self._pdrag = { e0: e, e1: e, shift: !!(ev && ev.shiftKey) }; self.setState({ pdrag: { r0: C0[e][0], c0: C0[e][1], r1: C0[e][0], c1: C0[e][1] } }); },
+      pMove: function (ev) { if (!self._pdrag) return; var q = evPos(ev), e = self._probeAt(q[0], q[1]); if (e === null || e === self._pdrag.e1) return; self._pdrag.e1 = e; var a = self._pdrag.e0; self.setState({ pdrag: { r0: C0[a][0], c0: C0[a][1], r1: C0[e][0], c1: C0[e][1] } }); },
+      pUp: function () { var d = self._pdrag; self._pdrag = null; if (!d) return; if (d.e1 !== d.e0) self._pickRect(d.e0, d.e1); else if (d.shift && s.pa !== undefined && s.pa !== null) self._pickRect(s.pa, d.e0); else self._pickToggle(d.e0); self.setState({ pdrag: null, pa: d.e0, pf: d.e0 }); },
+      pKey: function (ev) { var k = ev && ev.key, ids = self._allIds(), f = s.pf !== undefined && s.pf !== null && C0[s.pf] ? s.pf : ids[0], rr = C0[f][0], cc = C0[f][1], mv = { ArrowLeft: [0, -1], ArrowRight: [0, 1], ArrowUp: [-1, 0], ArrowDown: [1, 0] }[k];
+        if (mv) { if (ev.preventDefault) ev.preventDefault(); var nx = ids.filter(function (e) { return C0[e][0] === rr + mv[0] && C0[e][1] === cc + mv[1]; })[0]; if (nx !== undefined) self.setState({ pf: nx }); return; }
+        if (k === ' ' || k === 'Enter') { if (ev.preventDefault) ev.preventDefault(); if (ev.shiftKey && s.pa !== undefined && s.pa !== null) self._pickRect(s.pa, f); else self._pickToggle(f); self.setState({ pa: f, pf: f }); } },
+      pAll: function () { self._pickAll(); }, pNone: function () { self._pickNone(); }, pInvert: function () { self._pickInvert(); }, pRegion: function () { self._pickRegion(); },
+      legend: [{ key: 'chosen', label: 'chosen', n: String(chosen.length), svg: 'M3 3H15V15H3z', dash: '', col: 'var(--accent)', fill: 'var(--accent)' },
+        { key: 'region', label: 'the region shown', n: String(this._members().length), svg: 'M7 9a2 2 0 1 0 4 0a2 2 0 1 0-4 0', dash: '', col: 'var(--ink)', fill: 'var(--ink)' },
+        { key: 'below', label: 'below the lower threshold', n: String(nBelow), svg: 'M2 9a7 7 0 1 0 14 0a7 7 0 1 0-14 0', dash: '2 2', col: 'var(--ink)', fill: 'none' },
+        { key: 'above', label: 'above the upper threshold · proposed', n: String(nAbove), svg: 'M9 1.5L16.5 16H1.5z', dash: '', col: 'var(--flag)', fill: 'none' },
+        { key: 'hand', label: 'excluded by hand · none here', n: '0', svg: 'M3 3L15 15M15 3L3 15', dash: '', col: 'var(--flag)', fill: 'none' }],
+      rowHv: rh, setRowH: function (e) { var x = numOf(e); if (x !== null) self.setState({ rowH: Math.max(16, Math.min(80, Math.round(x))) }); },
+      zTimeShown: this._num(Math.round(zt.ta * 1000) / 1000) + '–' + this._num(Math.round((zt.ta + zt.tl) * 1000) / 1000) + ' s',
+      stackRef: this._canvasRef('zstack'), zH: this._ZH(), zTotal: Math.max(this._ZH(), chosen.length * rh),
+      zScroll: function (ev) { var t = ev && ev.currentTarget ? ev.currentTarget.scrollTop : 0; if (t !== s.zTop) self.setState({ zTop: t }); },
+      sMoveX: function (ev) { var q = evPos(ev), i = Math.floor((q[1] + self._zTop()) / rh), e = chosen[i]; if (e !== undefined && e !== s.hover) self.setState({ hover: e }); },
+      sLeave: function () { if (s.hover !== null && s.hover !== undefined) self.setState({ hover: null }); },
+      hoverShown: hovOk ? 'e ' + hov + ' · row ' + C0[hov][0] + ', column ' + C0[hov][1] + ' · x ' + C0[hov][1] * pitch + ' µm, y ' + C0[hov][0] * pitch + ' µm' : 'point at a row',
+      capShown: chosen.length + ' of ' + allN + ' · ' + Math.min(chosen.length, this._inView().ids.length) + ' rows drawn, at most ' + this._CAP() + ' · scroll for all',
+      stackStatus: { waiting: !!J.stack, waitLabel: J.stack ? 'Computing ' + J.stack.label + ' · ' + J.stack.progress + ' %' : '', has: !!Rst && !J.stack && kind === 'raw', how: Rst ? (Rst.how === 'read' ? 'read from the saved results · ' + Rst.date : 'computed now · saved') : '' },
+      ovlChips: part.subs.map(function (q, k) { var on = self._ovl().indexOf(k) >= 0; return chip(String(k + 1), on, function () { var o = self._ovl().slice(), i = o.indexOf(k); if (i >= 0) { if (o.length > 1) o.splice(i, 1); } else o.push(k); self.setState({ ovl: o }); }); }),
+      bigRef: this._canvasRef('zbig'), traceStatus: { waiting: !!J.ztrace, waitLabel: J.ztrace ? 'Computing ' + J.ztrace.label + ' · ' + J.ztrace.progress + ' %' : '', has: !!Rzt && !J.ztrace, how: Rzt ? 'computed now · saved' : '' },
+      drawerOn: !!s.drawer, drawerLabel: s.drawer ? 'Hide the settings' : 'Settings', toggleDrawer: function () { self.setState({ drawer: !s.drawer }); },
+      pickNote: 'Which electrodes are drawn: a view choice; it changes nothing that enters the regions.', rowNote: 'The height of each row: a view choice.', zNote: 'Zoom and scroll in time within the preview span: a view choice.',
+      ovlNote: 'Regions overlaid: a view choice.', stH: this._tH('zstack'), bgH: this._tH('zbig') }; this._hoverMove = zv.sMoveX; }
   return {
+    tz: tz, dotLegend: 'detected spike', zH_: 0,
+    zoomOn: !!Z, notZoom: !Z, onKey: function (ev) { if (ev && ev.key === 'Escape' && self._zoom()) { if (ev.preventDefault) ev.preventDefault(); self.setState({ zoom: null }); } },
+    zoomTitle: '', isStack: false, isTrace: false, showProbe: false,
     setRoot: this._rootCb, rootCls: 'wb pal-' + pal + (this._paused() ? ' wb-still' : ''),
     layerTabs: layerTabs, layerName: ['Guided', 'Standard', 'Expert', 'Author'][li], modeChips: modeChips, palettes: palettes,
     modeLabel: mode === 'loaded' ? 'read-only' : (edit ? 'editable' : 'read-only in this layer'),
@@ -563,6 +763,10 @@ renderVals() {
     refusedText: part.err ? (ex ? 'Refused: ' + part.err : 'Refused · too few electrodes for the regions') : '', isRaw: kind === 'raw',
     elecInfo: info('electrodes_per_subset'), elecShown: mem.length ? 'Electrodes ' + (pg * 3 + 1) + '–' + Math.min(mem.length, pg * 3 + 3) + ' of ' + mem.length : '',
     pagePrev: function () { self.setState({ page: Math.max(0, pg - 1) }); }, pageNext: function () { self.setState({ page: Math.min(Math.max(0, nPg - 1), pg + 1) }); },
+    spanStart: sp.t0, spanLen: sp.len, spanMin: Lm.min, spanMax: Math.min(Lm.max, Math.floor(sp.T)), spanStartMax: Math.floor((sp.T - sp.len) * 10) / 10,
+    spanLimits: 'span ' + Lm.min + '–' + Math.min(Lm.max, Math.floor(sp.T)) + ' s' + (kind === 'raw' ? ' · detected where shown' : ''),
+    setStart: function (e) { var x = numOf(e); if (x !== null) self.setState({ t0: Math.max(0, Math.min(sp.T - sp.len, x)) }); },
+    setLen: function (e) { var x = numOf(e); if (x !== null) self.setState({ len: Math.max(Lm.min, Math.min(Lm.max, sp.T, x)) }); },
     views: views, illusTag: 'Illustrative signal · simulated waits', standIn: kind === 'raw' ? 'regions from the planted spikes (illustrative)' : '',
     standInNote: 'Raw recording: the regions are formed on the rates of the spikes planted in the illustrative voltage, standing in for a detection over the whole recording; the detection settings act on the preview span.',
     // right
@@ -587,6 +791,7 @@ renderVals() {
     tDo: function () { var a = stepNow && stepNow.action && self._tourDo()[stepNow.action]; if (a) a(); },
     tNext: function () { self.setState({ tour: TR.next(TT, tst), ring: null }); }, tBack: function () { self.setState({ tour: TR.prev(TT, tst), ring: null }); },
     tEnd: function () { self.setState({ tour: null, ring: null }); },
+    zv: zv,
     ringOn: !!ring, ringX: ring ? ring.x : 0, ringY: ring ? ring.y : 0, ringW: ring ? ring.w : 0, ringH: ring ? ring.h : 0, coachX: slot.x, coachY: slot.y, coachW: slot.w, coachH: slot.h
   };
 }
