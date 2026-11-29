@@ -52,6 +52,7 @@
 | 2026-10-15 | v1.59. D-086 (the B5 chat, 11:44, `[user]`): `head_pool_ops` becomes a searched axis of the Giulia search (code 0 = mean, code 1 = mean, max and std per encoder stage), replacing for that search the space's fixed code 1 that no flag carried to the runner (F-b). Status lines: D-038 (its `head_pool_ops` fix takes the searched code in the Giulia search), D-085 (config v1 amended: `space_overrides` gains the axis). Index: D-086 added; D-085's cell. Open calls: D-038's open parts annotated; the F-s row's annotation of 2026-10-14 corrected (49-215 M parameters at depth 6, not 74-215 M; the error announced in the pipeline plan v1.2, sec. 4b). Read before this write (a full read to a file: v1.58 of 2026-10-14, unchanged). Next free number D-087. |
 | 2026-10-15 | v1.60. D-087 and D-088 (the B5 chat, 12:44, `[user]`). D-087: the joint loop's early-stopping margin, 1e-6 nats per row, stays as the code has it -- inert, no calibrated threshold for the NLL (the user's answer to Claude's report of 12:27 that no reason for the value is recorded). D-088: the user's values for the Giulia search and best fit -- the split 85/10/5 by donor, 48 cores per trial, one best-fit seed for now, 50 initial points, 20 GP rounds of 10, 20 epochs per trial; config v2 (`giulia.json`) sent. Status lines: D-085 (amended by D-088), D-086 (its open `n_initial_points` settled by D-088). Index: D-087, D-088 added; D-085's cell. Read before this write (a full read to a file: v1.59 of this morning, unchanged). Next free number D-089. |
 | 2026-10-15 | v1.61. D-089 (the B5 chat, 12:56, `[user]`): the finalist is fitted as an ensemble of M_ens = 10 independent (encoder, flow) pairs, combined as the uniform mixture -- the joint plan's Stage 4 ensemble (5 members, D7), never built in the joint driver (F-ap), at 10. Claude's reading, to confirm: the ten members share one donor split (D-088's "one seed"). Config v3 (`giulia.json`) sent; the build moves to a new chat, `claude/HANDOFF_2026-10-15_giulia_pipeline_build.md`. Status line: D-088 ((3) read with D-089). Index: D-089 added; D-088's cell. Read before this write (a full read to a file: v1.60 of 12:44, unchanged). Next free number D-090. |
+| 2026-11-29 | v1.220. Four `[user]` decisions (the tool chat, 17:11), answers to Claude's four questions: D-213 -- the build order of the seven blocks behind the prototypes is approved; D-214 -- the upper firing-rate threshold enters the model's extraction too; D-215 -- the burst statistic is to be defined (by Claude, from the literature); D-216 -- the pipeline findings are to be solved as Claude prefers. Read before this write: v1.219, the top row. Next free number D-217. |
 | 2026-11-29 | v1.219. One `[orchestrator]` entry (the tool chat): D-212 -- what the orchestrator settled while the prototypes of D-202 to D-211 were built by agents and after the independent check (conventions of the screens, corrections of its own briefs against the code). D-202's Status: all screens on the canvas (version 1795957375-0d2a, private), sources and tutorials in `docs/tool/` and SPEC sec. 2.8 on `sci/tool` (782279b), the independent check done. Read before this write: v1.218, the top row. Next free number D-213. |
 | 2026-11-29 | v1.218. One `[user]` decision (the tool chat, 12:18): D-211 -- zooming in and out is controllable and works with the mouse wheel in general; detected spikes are drawn as dots on top of the trace. Read before this write: v1.217, the top row. Next free number D-212. |
 | 2026-11-29 | v1.217. One `[user]` decision (the tool chat, 12:11): D-210 -- in the preprocessing workbench a view opens to the whole layout on a click; the raw voltage then shows all electrodes stacked or some, chosen on a probe; a longer preview span. Read before this write: v1.216, the top row. Next free number D-211. |
@@ -471,6 +472,10 @@ point to where.
 | D-210 | 2026-11-29 | `[user]` The workbench: a view expands to the whole layout; raw voltage with all or chosen electrodes stacked, chosen on a probe; a longer preview span | active |
 | D-211 | 2026-11-29 | `[user]` Zoom in and out controllable and by the mouse wheel, in general; detected spikes as dots on the trace | active |
 | D-212 | 2026-11-29 | `[orchestrator]` The prototypes' fan-out: conventions settled and briefs corrected against the code (builder defaults, the bins rule, what is compared with the bank, what a dry run is, the cores rule, the span's limit, the texts) | active; SPEC sec. 2.8 on `sci/tool` |
+| D-213 | 2026-11-29 | `[user]` The build order approved: run command, local runner, one smoke-test command, folder listing with saved results, raw-signal filtering, noise and amplitude statistics, window-length check | active |
+| D-214 | 2026-11-29 | `[user]` The upper firing-rate threshold enters the model's extraction (recordings and simulated data alike) | active; rule to be confirmed |
+| D-215 | 2026-11-29 | `[user]` The burst statistic: to be defined, by Claude from the literature | active; definition to follow |
+| D-216 | 2026-11-29 | `[user]` The pipeline findings of SPEC sec. 2.8: solve them as Claude prefers | active |
 
 Ideas:
 
@@ -2867,6 +2872,40 @@ Ideas:
   12. The display names' table (D-203): the three main searches are the code's campaign with both terms off, the one with the metric term always on and the one with the replicate term always on; the other three campaigns are variants of the expert and author layers.
 - **Not settled here (the user's):** every item of SPEC sec. 2.8's list of what the screens show that the code does not have; the pipeline findings listed there.
 - **Sources:** as cited; the implementers' reports and the independent check's (its tests in `docs/tool/prototype/final_check/`).
+- **Status:** active.
+
+### D-213 -- `[user]` The build order of the blocks behind the prototypes
+- **Date / by:** 2026-11-29 / `[user]` (the tool chat, 17:11 Europe/Rome), answering Claude's proposal at the end of the prototypes' day.
+- **Binds:** the roadmap `tool` on `sci/tool`; SPEC sec. 2.8's list of what the screens show that the code does not have.
+- **Decision (the user's words):** "Build order. That's perfect"
+- **Statement:** the next blocks, in this order: (1) `sbitool run <project>.json` with the three stages (smoke tests, dry run, the whole chain); (2) a local runner; (3) one command for the smoke tests; (4) listing a folder's recordings, with computed results saved and read back; (5) filtering and referencing of the raw signal before detection; (6) the noise level and the peak amplitude per electrode; (7) the check of the window length against the simulated bank. Each enters the roadmap when its SPEC entry is written (the roadmap directives), and its interface is agreed before its logic (coding directive 3).
+- **What it does not decide:** the interfaces; the one call's final name (D-206 left it a proposal).
+- **Sources:** `[user]`.
+- **Status:** active.
+
+### D-214 -- `[user]` The upper firing-rate threshold enters the model's extraction
+- **Date / by:** 2026-11-29 / `[user]` (the tool chat, 17:11 Europe/Rome), answering Claude's question whether the upper threshold of D-207 should enter the model's extraction or stay a tool of inspection.
+- **Binds:** the extraction of the recordings (`sbitool/windows.py`, `sbitool/schema.py` `EXTRACTION_KEYS`, the bundle's manifest) and of the simulated data (the Sbi-extractor's `partition_subregions` and whatever calls it for the simulations); D-190 (4): one configuration for both.
+- **Decision (the user's words):** "Upper rate threshold. Make it enter also the model extraction"
+- **Statement (Claude's reading):** an electrode whose mean firing rate over the whole recording is above an upper threshold is left out of the regions, as one below the lower threshold is; the rule is part of the model's extraction, so it is recorded with the model and applied identically to the simulated data and to the recordings.
+- **To confirm before any logic is written** `[Claude's proposal]`: valid electrodes are those with theta_lo <= MFR_e <= theta_hi, MFR_e = N_e / T_rec over the whole recording (both ends inclusive); the key is `mfr_max_hz`, absent or null meaning no upper threshold, so that every existing bank, bundle and configuration behaves as before.
+- **Sources:** `[user]`; `[CODE sci/tool@782279b]` `sbitool/windows.py` `subregions`, the extractor's `partition_subregions`.
+- **Status:** active; the rule awaits the user's confirmation.
+
+### D-215 -- `[user]` The burst statistic is to be defined
+- **Date / by:** 2026-11-29 / `[user]` (the tool chat, 17:11 Europe/Rome). Open since D-190 (3).
+- **Binds:** the per-electrode statistics of the session engine and of the data inspector (`sbitool/session.py`; D-190 (3), D-207).
+- **Decision (the user's words):** "Burst statistic Define this"
+- **Statement:** Claude defines the statistic from the literature (full texts read, the project's source rules) and records the definition as an entry of its own, which the user can change.
+- **Sources:** `[user]`.
+- **Status:** active; the definition follows in its own entry.
+
+### D-216 -- `[user]` The pipeline findings: solved as Claude prefers
+- **Date / by:** 2026-11-29 / `[user]` (the tool chat, 17:11 Europe/Rome), on the findings in the pipeline's code listed in SPEC sec. 2.8 (2026-11-29).
+- **Binds:** `hpc/joint/stage4` (`joint_space.py`, `npe_tune_joint.py`), `hpc/pipeline` (`config.py`, the search and best-fit stages), `sbitool/schema.py`, and the docstrings and SPEC texts named in the findings.
+- **Decision (the user's words):** "Pipeline findings, none fixed. Solve it as you prefer."
+- **Statement (Claude's reading):** Claude chooses the fix for each finding and makes it, through the coding directives (SPEC first, tests, an independent check), without asking for each; a fix that would contradict a decision of the user's in this log is still the user's to make (directive 7), and each fix is reported with its evidence.
+- **Sources:** `[user]`.
 - **Status:** active.
 
 ---
