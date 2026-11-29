@@ -143,7 +143,50 @@
    "stat_cv_isi",
    "stat_burst",
    "stat_noise_level",
-   "stat_peak_amplitude"
+   "stat_peak_amplitude",
+   "stat_mean_isi",
+   "stat_burst_count",
+   "stat_burst_spike_fraction"
+  ],
+  "layout": [
+   "workflow_kind",
+   "panel_arrangement",
+   "arrangement_preset",
+   "compliance_status",
+   "reference_simulated_data",
+   "state_chain",
+   "state_is_filtered",
+   "config_block"
+  ],
+  "maps": [
+   "map_statistic",
+   "map_mode",
+   "map_smooth_um",
+   "map_color_range",
+   "stat_well_summary"
+  ],
+  "bursts": [
+   "burst_max_begin_isi_s",
+   "burst_max_end_isi_s",
+   "burst_min_ibi_s",
+   "burst_min_duration_s",
+   "burst_min_spikes"
+  ],
+  "analysis": [
+   "analysis_mode",
+   "isi_window_ms",
+   "isi_bin_ms",
+   "raster_order",
+   "raster_selection",
+   "burst_duration_s",
+   "burst_size_spikes"
+  ],
+  "metadata": [
+   "meta_recording",
+   "meta_channels",
+   "meta_annotations",
+   "meta_probe",
+   "meta_provenance"
   ]
  }
 }

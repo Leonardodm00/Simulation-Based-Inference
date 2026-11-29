@@ -1749,6 +1749,78 @@ from the pipeline; the docstrings of `canonicalise_config` and `boundary_axes` g
 as 0.3 (it is 0.2); the docstring of `joint_losses.py` calls p_eff constant within an epoch (it is recomputed
 every step, without gradient); SPEC sec. 2.4 describes the synthetic label axes as 0-6 with scale 0.6 where
 `synth.json` has 0-7 and 0.562743.
+[corrected 2026-11-29, D-216, D-219: solved the same day. On `sci/pipeline` (its SPEC block 62, pushed at
+f9fce91, checked by an independent agent): a space the tuner cannot replay is refused before the first trial; a
+one-value override holds an axis; `search.flow.num_bins` may only state the space's 10; unlabelled rows leave
+the metric batch; the docstrings and sec. 2.4's note are made true; `one_minus_beta2` and `sep_warmup_frac`
+are asserted equal to the trainer's defaults. Here: `exclude_sweep_ms` below one sample is refused by the
+schema (block 40's amendment). Left on purpose: the runner's own `--num-bins` and `--head-pool-ops` defaults
+(D-038's open part), the campaign with both terms free, and `b_met`, `b_rep`, `grad_clip`.]
+
+**The working layouts reorganised (D-218, 2026-11-29).** The user: the workbench showed too much at once; the
+information stays and is hidden until asked for; each layout has its own submenu with every option of that layout;
+the probe's maps come into the workbench; a data-analysis layout is connected with it; the palettes slightly
+enriched, minimal. Rules, binding on the application's blocks 51 to 54 (`docs/tool/prototype/frames/shared/
+CONTRACT.md`, its D-218 section with the corrections C1 to C11):
+(a) The shell of a working layout. At rest: a top bar of one row (the layout's name, the workflow, the link to
+the connected layout, the layer chips, Explanations, Pause motion, the palette dots), panels, a status bar of one
+row, and a rail of icons on the left edge. A rail button opens one page of the layout's submenu as a side sheet,
+one at a time; the tutorials are the rail's last button. A panel has a one-row header (title, where its data came
+from, its own options, expand) and its drawing. What was taken from where: an editor's workbench (rail, side bar,
+status bar, a layout that is remembered), an image viewer with layers (the controls shown are the selected
+item's), SpikeInterface's GUI (eight zones in two rows of four, a zone stretching into free room downwards first,
+the arrangement a small JSON).
+(b) The workbench's pages: Metadata -- everything the recording object returns through SpikeInterface, under the
+library's key names, nothing expected (0.106 has no `location` property; `is_filtered` is the only annotation and
+a reference alone leaves it false); State -- the chain of preprocessing steps as the object records it, in the
+list form `[{name, params}]` (innermost first) that `apply_preprocessing_pipeline` applies, then the tool's own
+steps with where, when and whether saved; Settings -- every setting, ending with the configuration block the
+settings produce, which is what goes to the cluster when the tool is used only to prepare (D-218: the tool may
+only make the configuration files; a recording can still be loaded to see the preprocessing's effect); Compliance
+-- three states: not activated when the workflow has no inference; "No simulated data given: nothing is checked",
+in the flag colour, when it has inference and no reference; the checks in their three classes when the reference
+is known; Arrangement -- panels assigned to the eight zones, presets and the user's own.
+(c) The proposed settings are written in the configuration block under `_proposed`: `config.validate` refuses an
+unknown key `proposed` and ignores a key that starts with `_`.
+(d) The map: the probe coloured by one per-electrode statistic, per electrode or interpolated. Interpolated is
+BILINEAR between the four electrodes of a cell on a regular grid (reference `scipy.interpolate.
+RegularGridInterpolator`, method "linear") and, on an irregular layout, the library's linear interpolation on the
+contacts' triangulation; it is not SpikeInterface's own activity map, which triangulates on every layout
+(`Probe.to_image`, `scipy.interpolate.griddata`) and so differs inside a cell of a square grid. The optional
+smoothing is a normalised convolution: with V the image (0 where empty) and M its mask, G[V] / G[M] where
+G[M] >= 0.5 and M = 1, G a Gaussian of width `map_smooth_um` (`scipy.ndimage.gaussian_filter`, its defaults), so
+that an electrode without a value is a hole in both modes and never counts as zero. Colour: one sequential ramp
+per family of statistic (rates and counts, bursts, intervals and regularity); a value v on a scale [lo, hi] takes
+the piecewise-linear interpolation between the ramp's seven steps at t = min(1, max(0, (v - lo) / (hi - lo))).
+(e) The statistics on a map and in the analysis: the three the package computes (count, rate, CV of the ISIs),
+the mean ISI, (s_n - s_1) / (n - 1) for n >= 2 spikes s_1 <= ... <= s_n of the electrode in the span, and the three
+burst statistics of D-217 -- computed by the frames, not yet in the package (block 64 for the bursts); the noise
+level and the peak amplitude stay proposed (block 60) and are never drawn. The whole-well panel: the statistic's
+distribution over the electrodes it is defined on and that are neither excluded nor outside the rate thresholds,
+with `numpy.quantile`'s quartiles and the count.
+(f) The data-analysis layout replaces the data inspector: four analyses (Electrode, Culture, Spikes, Bursts),
+each a default arrangement of the same panels (probe, map, whole well, spike train, raster, trace, ISI
+distribution, bursts, summary); pages Metadata, State, Settings, Arrangement. The raster and the ISI view follow
+SpikeInterface's own (`plot_rasters`: one row per unit, `time_range`, `unit_ids`; `plot_isi_distribution`:
+`window_ms` 100, `bin_ms` 1.0, edges `numpy.arange(0, window_ms, bin_ms)`); what is the tool's own is said so:
+ordering by row then column (the library orders by y alone and needs unit locations), restricting the ISI view to
+the span (the library uses the whole train), the trace under the raster on the same time axis (the library has no
+rate view).
+(g) Palettes: each of the four gains two quiet secondary hues, a reserved "in order" colour and three sequential
+ramps of seven steps (`palettes.json`, computed in OKLCH and checked for monotone lightness and contrast by
+`make_palettes.py`).
+Checks, re-run by the orchestrator on the final sources: the workbench 350,334 of 350,334 (statistics against
+`Session.statistics` to 2.2e-15; bursts against the reference, no mismatch; 120 maps against SciPy, interpolation
+exact, smoothing to 1.5e-15; the Metadata and State pages equal to the library's dump item for item; 420 zone
+layouts); the analysis 5,215 of 5,215 (4,542 bursts equal to the reference; ISI histograms equal to NumPy and to
+the library's own bars; the pooled trace equal to `windows.traces` bit for bit; maps to 1e-9); the texts 5,384 of
+5,384 (138 ids, four levels); the viewer 180,653 of 180,653 with its link retargeted. Nothing has been seen
+rendering in a browser. Not built in the prototype: dragging a panel onto a zone (assignment is by choosing the
+zone, then the panel); carrying the selection from one layout to the other; keeping the user's arrangement
+beyond the session.
+Read in the library on the way (SpikeInterface 0.106.0): the example of `apply_preprocessing_pipeline`'s
+docstring, steps written as `{name, kwargs}`, does not do what it says -- the arguments are dropped and the
+defaults used (block 59's note); `detect_peaks` leaves `noise_level_mad_raw` on the recording (block 60's note).
 
 **The logo, second form (D-198).** The clean motion (all points move together), no words under the
 name (the name and one small mark per form stay), a form every 3.0 s, five forms that loop: (1) the
@@ -9127,6 +9199,12 @@ is on `sci/pipeline` (the pipeline's fixes, D-216). The points under "To agree" 
   recorded in the bundle and applied identically wherever raw voltage is read (D-190 (4), D-176).
 - Modules: `sbitool/recordings/si.py`, `sbitool/schema.py` (`DETECTION_KEYS`).
 - Libraries: SpikeInterface's preprocessing (`bandpass_filter`, `common_reference`); no custom filter.
+- Read in the library (SpikeInterface 0.106.0, 2026-11-29): a preprocessed recording rebuilds its chain as a
+  list of steps `{name, params}`, innermost first (`to_dict(recursive=True)`,
+  `get_preprocessing_list_from_file`), which `apply_preprocessing_pipeline` applies; the dict form is
+  deprecated in 0.106 and goes in 0.107; a step whose arguments are written under `kwargs` is applied with
+  its defaults, silently -- the block's tests must refuse that form. A band-pass keeps the recording's dtype;
+  `is_filtered` is an annotation the filter classes set (a reference alone leaves it false).
 - To agree: the keys and their defaults (the band; the reference: none, global, or by probe row as the
   prototype draws it, D-212); how a bundle written before the keys existed is read (it has none: no filter,
   no reference, as today).
@@ -9138,6 +9216,8 @@ is on `sci/pipeline` (the pipeline's fixes, D-216). The points under "To agree" 
 - Purpose: the detector estimates each channel's noise level and finds each peak's amplitude, and the adapter
   discards both. Keep them with the recording and show them per electrode (D-207: "more statistics").
 - Modules: `sbitool/recordings/si.py`, `sbitool/interfaces.py` (`Recording`), `sbitool/session.py`.
+- Read in the library (SpikeInterface 0.106.0, 2026-11-29): `detect_peaks` leaves the noise level it estimated
+  on the recording it was given, as the channel property `noise_level_mad_raw`; the adapter does not read it.
 - To agree: the estimator's name and unit as shown (SpikeInterface's noise level is MAD-based; microvolts
   need the recording's gain, else the recording's own unit is shown and said); which summary of the peak
   amplitudes (median, and a spread); what a spike-train recording shows (nothing: it has no voltage).

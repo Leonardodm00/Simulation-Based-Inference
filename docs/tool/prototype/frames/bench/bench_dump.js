@@ -47,15 +47,16 @@ const TC = [
   { tag: 'trains, upper threshold 3 Hz', bank: 'illustrative', rk: 0, o: {}, mfrMax: 3, k0: 100, k1: 400, sub: 0 },
   { tag: 'trains, upper threshold 1.5 Hz, 4 regions of 9', bank: 'illustrative', rk: 3, o: { n_subsets: 4 }, mfrMax: 1.5, k0: 0, k1: 2100, sub: 3 },
   { tag: 'trains, upper threshold refuses', bank: 'illustrative', rk: 4, o: {}, mfrMax: 0.3, k0: 0, k1: 100, sub: 0 },
+  { tag: 'trains, six excluded by hand and upper 4 Hz', bank: 'illustrative', rk: 0, o: {}, mfrMax: 4, hand: [0, 1, 50, 100, 290, 531], k0: 50, k1: 400, sub: 1 },
   { tag: 'synthetic: bin 0.01 s, smoothing 0.04 s', bank: 'synth', rk: 0, o: { w_size_s: 0.01, gaussian_window_s: 0.04 }, mfrMax: null, k0: 17900, k1: 18300, sub: 0 },
   { tag: 'a long spike-train span: 300 s of the synthetic recording', bank: 'synth', rk: 0, o: { w_size_s: 0.01, gaussian_window_s: 0.04 }, mfrMax: null, k0: 5000, k1: 35000, sub: 2 },
   { tag: 'synthetic, upper threshold 4 Hz', bank: 'synth', rk: 3, o: { w_size_s: 0.01, gaussian_window_s: 0.04 }, mfrMax: 4, k0: 39500, k1: 39999, sub: 4 },
   { tag: 'raw: detected in the span', bank: 'illustrative', rk: 0, o: {}, mfrMax: null, k0: 200, k1: 350, sub: 0, raw: { bp: [300, 3000], ref: 'median' } },
   { tag: 'raw: detected, threshold 4, at the start', bank: 'illustrative', rk: 2, o: { detection: { detect_threshold: 4 } }, mfrMax: 2, k0: 0, k1: 120, sub: 1, raw: { bp: null, ref: 'none' } }];
 TC.forEach(c => {
-  const rec = recOf(c.bank, c.rk), cfg = cfgOf(c.o), mfr = P.rates(rec), part = B.partitionWith(rec, mfr, cfg, c.mfrMax);
+  const rec = recOf(c.bank, c.rk), cfg = cfgOf(c.o), mfr = P.rates(rec), part = B.partitionWith(rec, mfr, cfg, c.mfrMax, c.hand);
   const pc = { tag: c.tag, cfg, mfrMax: c.mfrMax, n_samples: rec.n_samples, spikes: rec.ids.map(e => [e, rec.spikes[e]]),
-    excluded: part.excludedHigh, refused: part.err, subs: part.subs.map(s => ({ center: s.center, members: s.members })) };
+    excluded: [...new Set(part.excludedHigh.concat(part.excludedHand))].sort((a, b) => a - b), hand: part.excludedHand, refused: part.err, subs: part.subs.map(s => ({ center: s.center, members: s.members })) };
   out.parts.push(pc);
   if (!part.subs.length) return;
   const K = P.nBins(rec.T_rec, cfg.w_size_s), sub = part.subs[Math.min(c.sub, part.subs.length - 1)], ne = sub.members.length;
@@ -79,6 +80,38 @@ const ext = o => Object.assign(cfgOf(), o);
  [ext({ w_size_s: 0.00005 }), ILL], [ext({ w_size_s: 0.01 }), { W: 18000 }], [ext({ w_size_s: 0.01, electrodes_per_subset: 3 }), { w_size: 0.01, latent_spec: { n_e: 9 } }],
  [ext({ w_size_s: 0.01 }), { w_size: 0.01, latent_spec: [] }], [ext({ w_size_s: 0.003 }), null], [ext({ w_size_s: 0.1 }), { w_size: 1e-05 }], [ext({ w_size_s: 0.037 }), { w_size: 0.037, latent_spec: { n_e: 9 } }]]
   .forEach(([e, s], i) => out.vs.push({ i, ext: e, sidecar: s, js: B.extractionVsBank(e, s, 'x.json').message }));
+
+// (8) the statistics of the map (sbitool Session.statistics, the mean ISI) and the bursts (shared/bursts.md), per electrode
+out.stats = []; out.maps = []; out.quant = [];
+const PAR2 = { a: 0.1, b: 0.25, g: 0.4, dmin: 0.05, m: 4 }, PAR3 = { a: 0.2, b: 0.2, g: 0.0, dmin: 0.0, m: 2 };
+[{ tag: 'trains, whole recording', bank: 'illustrative', rk: 0, t0: 0, t1: null, par: B.BURST_DEFAULT },
+ { tag: 'trains, a span', bank: 'illustrative', rk: 1, t0: 5.5, t1: 17.25, par: B.BURST_DEFAULT },
+ { tag: 'trains, other thresholds (merging on)', bank: 'illustrative', rk: 2, t0: 0, t1: 24, par: PAR2 },
+ { tag: 'trains, a = b, g = 0, m = 2', bank: 'illustrative', rk: 3, t0: 3, t1: 33, par: PAR3 },
+ { tag: 'synthetic folder, 60 s', bank: 'synth', rk: 0, t0: 10, t1: 70, par: B.BURST_DEFAULT },
+ { tag: 'synthetic folder, 300 s', bank: 'synth', rk: 2, t0: 50, t1: 350, par: B.BURST_DEFAULT }].forEach(c => {
+  const rec = recOf(c.bank, c.rk), t1 = c.t1 === null ? rec.T_rec : Math.min(c.t1, rec.T_rec);
+  out.stats.push({ tag: c.tag, fs: FS, T: rec.T_rec, t0: c.t0, t1, par: c.par, ids: rec.ids, trains: rec.ids.map(e => rec.spikes[e]),
+    js: rec.ids.map(e => { const s = B.statsOf(rec.spikes[e], FS, c.t0, t1, c.par); delete s.times; return s; }) });
+});
+{ // the spikes detected in a raw span, on one probe row with a reference
+  const rec = recOf('illustrative', 0), cfg = cfgOf(), G = rec.ids.filter(e => rec.coords[e][0] === 3), a = Math.floor(6 * FS), b = Math.floor(16 * FS);
+  const noise = B.noiseLevels(rec, G, [300, 3000], 'median'), tr = B.detectSpan(rec, G, a, b, cfg.detection, [300, 3000], 'median', noise).trains;
+  out.stats.push({ tag: 'raw, detected in 6-16 s, band-pass and median reference', fs: FS, T: rec.T_rec, t0: 6, t1: 16, par: B.BURST_DEFAULT, ids: G, trains: tr,
+    js: G.map((e, i) => { const s = B.statsOf(tr[i], FS, 6, 16, B.BURST_DEFAULT); delete s.times; return s; }) });
+}
+// (9) the maps: per electrode, interpolated (RegularGridInterpolator), smoothed (gaussian_filter); (10) the well's quartiles
+out.stats.forEach((S, si) => { if (S.ids.length < 100) return;
+  const rec = recOf(S.tag.indexOf('synthetic') >= 0 ? 'synth' : 'illustrative', 0), Pn = 12;
+  [['rate', null], ['cv', null], ['burstRate', 'thr'], ['burstFrac', 'thr'], ['meanIsi', 'hand']].forEach(([key, holes], j) => {
+    const G = []; for (let r = 0; r < Pn; r++) { const row = []; for (let c = 0; c < Pn; c++) row.push(NaN); G.push(row); }
+    S.ids.forEach((e, i) => { const r = Math.floor(e / 48), c = e % 48; let v = S.js[i][key]; if (v === null) v = NaN;
+      if (holes === 'thr' && S.js[i].rate < 0.3) v = NaN; if (holes === 'hand' && (e % 7 === 0)) v = NaN; G[r][c] = v; });
+    [[8, 0], [8, 1.5], [6, 4.0], [4, 0.7]].forEach(([sub, sig]) => { const img = B.interpMap(G, Pn, sub), smp = sig > 0 ? B.smooth2d(img, sig, true) : null, sm = smp ? smp.out : null;
+      const enc = A => A.map(r => Array.from(r, x => isNaN(x) ? null : x));
+      out.maps.push({ tag: S.tag + ' / ' + key + ' / sub ' + sub + ' / sigma ' + sig, P: Pn, sub, sigma: sig, G: enc(G), img: enc(img), sm: sm ? enc(sm) : null, GV: smp ? enc(smp.GV) : null, GM: smp ? enc(smp.GM) : null }); });
+    const vals = S.js.map(x => x[key]); const sm = B.summary(vals); out.quant.push({ vals: vals.map(x => x === null || !isFinite(x) ? null : x), q1: sm.q1, med: sm.med, q3: sm.q3, n: sm.n });
+  }); });
 fs.writeFileSync(__dirname + '/bench_cases.json', JSON.stringify(out));
 console.log('cases written: filters', out.filters.length, 'refs', out.refs.length, 'detect', out.detect.length, 'traces', out.traces.length, 'partitions', out.parts.length,
-  'windows', out.windows.length, 'bank comparisons', out.vs.length);
+  'windows', out.windows.length, 'bank comparisons', out.vs.length, 'statistics', out.stats.length, 'maps', out.maps.length, 'quartiles', out.quant.length);

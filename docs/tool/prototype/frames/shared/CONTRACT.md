@@ -165,3 +165,237 @@ read its header). Per frame:
 - The effect of a parameter is shown LIVE on a short part of the recording that the user chooses (`preview_span`,
   a few seconds to a minute), never on the whole recording; applying to the whole recording is an explicit action
   with the waiting mark and a saved result.
+
+## The working layouts reorganised (D-218, the user, 2026-11-29 17:36) -- binding, replaces the D-207 layout where they differ
+
+The user's words: "there are too many informations, the informations are ok we just need to hide them and make
+tem available if needed. Get inspire to the main softweres and how they organize the content. Let's make a
+submenu specific for each layout. These submenu takes in all the options that are related to that layout." and
+"Slighly enrich the palettes and rememeber to be MINIMAL."
+
+### The shell of a working layout (the same in every working layout)
+What the programs of reference do, and what is taken from each: an editor's workbench (a narrow rail of icons
+switches the side bar's content; the side bar opens and closes; a status bar of one line; the layout is
+remembered); an image viewer with layers (the centre is the data; the controls shown are those of the selected
+item only); SpikeInterface's own GUI (views placed in eight zones, 2 rows of 4, described by a small JSON file
+and saved; every view refreshes the others; a busy mark while something computes).
+- **Centre: panels only.** At rest the screen shows the top bar (one row), the panels, the status bar (one
+  row) and the rail. No running text, no settings, no tables outside a panel.
+- **Top bar**, one row: the layout's name; the workflow (a quiet chip that opens a list); the link to the
+  connected layout; then, right-aligned: the four layer chips, Explanations (off by default), Pause motion, the
+  palette dots. Nothing else.
+- **The rail and the submenu.** A vertical rail of icon buttons (38 px targets, a label on hover and for
+  screen readers) on the left edge: one button per PAGE of this layout's submenu. A click opens the page as a
+  side sheet beside the rail (width about 360 px; 460 px for the wide pages Metadata and State); the centre
+  takes the remaining room; a second click, Escape or the sheet's close button closes it. One page at a time.
+  State key `page` (null = closed); prop `page` (enum of the page ids plus "none", default "none"). The sheet
+  has a title row and its content scrolls inside it. Every option of the layout lives in a page; nothing that
+  is an option stays on the panels except what belongs to ONE panel (below).
+- **A panel**: a header of one row (its title; the provenance mark -- computed now / saved / read from the
+  saved results; a "more" button; the expand button of D-210) and its drawing. The "more" button opens the
+  panel's OWN options (a small popover: only what concerns that panel, e.g. what the probe shows); state key
+  `more` (panel id or null). A panel has no explanatory text; with Explanations on, selecting one of its
+  options shows that option's explanation in the popover's foot.
+- **Status bar**, one row: the recording's name and duration; the span; the state in a few chips (the steps
+  applied, e.g. "band-pass", "reference", "detection", each opening the State page); the compliance mark (it
+  opens the Compliance page); what is being computed, with the waiting mark.
+- Everything of D-207, D-210 and D-211 stays (live preview on a span, the waiting mark, saved results and
+  their provenance, the whole-layout zoom of a view, the wheel zoom, the spikes as dots on the trace), moved to
+  its place in this shell. The layer still decides which options a page shows (the contract's layers).
+
+### The pages of the preprocessing workbench (`PrepBench.dc.html`, the user's a to e)
+- **`meta` Metadata** -- "ALL the metadata stored in the recording (accessible thorugh spikeinterface)". Every
+  item the recording object exposes, read through SpikeInterface's API, grouped: Recording (class, number of
+  channels, segments, samples, sampling frequency, duration, dtype, memory size, whether the traces can be
+  scaled to microvolts, the times' origin), Channels (ids and every per-channel property the recording holds,
+  as a table: `get_property_keys()` -- location, group, gain and offset to microvolts, names, ...),
+  Annotations (`get_annotation_keys()` with their values, `is_filtered` among them), Probe (the probe or probe
+  group: manufacturer, model, unit, number of contacts, contact shape and size, the planar contour, the
+  device's channel indices, the probe's own annotations), Provenance (the recording's own description,
+  `to_dict()`: the class, the library's version, the arguments -- files and options -- it was built from).
+  Read-only; a filter box narrows the keys; values in the monospace face; a key the recording does not have is
+  not shown as empty, it is absent. The prototype's values are DUMPED BY A PYTHON SCRIPT FROM A REAL
+  SpikeInterface OBJECT built from the same seeded synthetic recording the frame draws (so the page shows
+  what the library returns, not what we think it returns). For a recording that arrives as spike trains the
+  page shows the tool's `Recording` (sbitool/interfaces.py: name, fs_raw_hz, n_samples, the grid, the source
+  and its options) and says that no SpikeInterface object exists for it.
+- **`state` State** -- "State of the recording in the sense of the preprocessing steps done". Two parts.
+  (1) What the recording object itself records: SpikeInterface keeps, in a preprocessed recording, the chain
+  of steps and their arguments (`to_dict()` / `get_parent()`, and the annotation `is_filtered`); the page
+  lists that chain in order, each step with its arguments, as read from the object. (2) The tool's own steps
+  after the voltage: detection, spike trains, exclusion (by hand, by the two rate thresholds), regions,
+  binning, smoothing, windows -- each with whether it was done on the preview span or applied to the whole
+  recording, when, and whether its result is saved. The prototype's chain is dumped from real SpikeInterface
+  objects (`spikeinterface.preprocessing`: `bandpass_filter`, `common_reference`; its
+  `PreprocessingPipeline` / `apply_preprocessing_pipeline` read and apply such a chain from a dict: say so,
+  with the dict shown at the expert and author layers as the form in which the preprocessing travels to the
+  cluster). The band-pass and the reference stay PROPOSED for the tool (its code applies none today).
+- **`settings` Settings** -- every setting of the workbench, grouped (Source; Raw signal; Detection;
+  Electrodes; Trace; Window; Preview and saving), each with its value, unit and "i"; the layer decides which
+  groups and settings are present. These are the controls that the D-207 frame kept in its side panels.
+- **`comply` Compliance with the reference simulated data** -- three states, decided by the workflow and by
+  what the user gave: (i) the workflow has no inference (Preprocess a recording): NOT ACTIVATED -- the page
+  says the check is not part of this workflow, in one line, and the status bar shows no compliance mark;
+  (ii) the workflow has inference but no simulated data were given (no folder of the simulated bank and no
+  model file, i.e. nothing that says what the simulated windows are): HIGHLIGHTED -- the page and the status
+  bar say "No simulated data given: nothing is checked", in the flag colour, with the one field that fixes
+  it; nothing is marked compliant; (iii) the reference is known: the checks of the D-207 frame with their
+  reasons, each in its class (refused by the code / compared by the code / not recorded by the bank).
+  Prop `reference` (enum: "none", "bank") and the workflow decide the state; a control in the page (prototype
+  only, labelled) switches `reference` so that all three states can be seen.
+- **`arrange` Arrangement** -- "a personalized arrangement of the panels in the main layout". Eight zones in
+  2 rows of 4 (SpikeInterface-GUI's scheme: a zone with free room below or to its right stretches into it,
+  downwards first); the page shows the zones as a small grid and the list of panels; a panel is assigned to a
+  zone by choosing the zone and then the panel (and by dragging where the canvas format allows it), removed
+  with one click; presets (the layout's defaults, named) and "My arrangement" (kept; in the prototype, kept
+  for the session and labelled so); "Reset". The arrangement is shown as the small JSON it would be saved as
+  at the expert and author layers. State key `zones` (zone id -> panel id); prop `preset`.
+
+### The tool as a maker of configuration files
+A user may run everything on the cluster and use the tool only to prepare (the user: "this tool will just be
+used to generate the configuration files to the give to the package on the HPC. Data (even 1 recording) should
+be loaded so that the user can preprocess the data and see the effect of the preprocessing"). The Settings
+page therefore ends with "Configuration": the block the current settings produce (the D-207 frame's block,
+with the proposed keys under `proposed`), a copy action, and one line saying where it goes (D-206's two
+routes). It is the same block whether the chain then runs here or on a cluster.
+
+### The panels (`shared/panels.json` is the registry: ids, titles, which layout offers which)
+- The workbench's: `probe` (select electrodes, rule them out; the excluded and the thresholded ones drawn as
+  such), `map` (the probe as a heatmap of one statistic), `well` (the statistic over the whole well: its
+  distribution over the electrodes with the median and the quartiles, and the count of electrodes it is
+  defined on), `raw` (raw voltage with the detected spikes as dots), `raster`, `trace` (the smoothed pooled
+  trace of the regions), `windows`, `checks` (the compliance in one small panel, only in state (iii)).
+- **The map** (the user's f): "the heatmaps on the probe where the electrode specific statisitics is shown
+  (discretized per electrode or interpolated and smoothed across the entire culture) ... alsways a panel that
+  allows to choose what to visualize on the probe." Its own options (the panel's "more"): the statistic
+  (`map_statistic`), the mode (`map_mode`: per electrode | interpolated), the smoothing width of the
+  interpolated map (`map_smooth_um`, 0 = none), the colour range (`map_color_range`: the data's own, or
+  fixed). Per electrode: one cell per electrode, coloured by the value. Interpolated: SpikeInterface's own
+  activity map does it with probeinterface's `Probe.to_image(values, method="linear")` (linear interpolation
+  between the contacts); on the prototype's regular grid this is computed as bilinear interpolation between
+  the electrodes and checked against SciPy (`scipy.interpolate.RegularGridInterpolator`, method "linear");
+  the optional smoothing is a Gaussian of the given width (`scipy.ndimage.gaussian_filter`, checked the same
+  way). Electrodes excluded, below or above the thresholds, or with the statistic undefined are NOT
+  interpolated through: they are drawn as holes in both modes and never coloured as zero. Every map has its
+  colour scale with the unit and the two end values, and a hover that gives the electrode and its value.
+- The statistics a map can show (each an explain id; the layer decides how many are listed): spike count,
+  firing rate (MFR) [Hz], coefficient of variation of the ISIs, mean ISI [s], burst rate (the user's "MBR")
+  [bursts per minute], share of spikes in bursts, burst count; noise level and peak amplitude are PROPOSED
+  (raw voltage only; not computed by the package) and are listed as such in the expert and author layers,
+  never drawn from invented values.
+- Colour: a map uses ONE sequential ramp of the palette, chosen by the statistic's family -- rates and counts
+  `seq1`, bursts `seq2`, intervals and regularity `seq3` -- so that the colour says which kind of quantity is
+  on the probe. Step 1 is the least, step 7 the most; never a rainbow; text never takes a ramp colour.
+
+### The burst statistics (defined 2026-11-29; `shared/bursts.md` has the full statement)
+Bursts per electrode by the MaxInterval method with five thresholds (ids `burst_max_begin_isi_s` 0.17 s,
+`burst_max_end_isi_s` 0.3 s, `burst_min_ibi_s` 0.2 s, `burst_min_duration_s` 0.01 s, `burst_min_spikes` 3);
+the burst count, the burst rate [bursts per minute] and the share of spikes in bursts. They are DEFINED and
+NOT YET IN THE PACKAGE (`Session.statistics` returns n, rate_hz, isi_cv): the frames compute them from the
+definition and say "defined; not yet in the package" at the expert and author layers. The frame's detector
+is checked against the Python reference `/home/claude/tool/docs/tool/checks/burst_definition_check.py`
+(`by_definition` and `ref_port` there) on the frame's own seeded trains, exact equality of the bursts.
+
+### The data-analysis layout (`Analysis.dc.html`; the user's g; it replaces `Inspect.dc.html`)
+"Interconnected with the preprocessing workbench there is also the Data ANALYSIS one in which single
+electrode, whole culture, spike, burst analysis are done (on the preprocessed recordings). Here the
+visualizations are on the probe, spike trains, rasters, IFR. for the latter two use the spike interface
+organization."
+- Four analyses, chosen in the top bar beside the layout's name (state key `mode`, prop `mode`): Electrode
+  (one electrode: its spike train, its ISI distribution, its bursts, its place on the probe), Culture (the
+  whole well: the map, the raster, the pooled trace, the distribution of each statistic over the electrodes),
+  Spikes (counts, rates, ISIs: per electrode and over the well), Bursts (the bursts found, their count, rate,
+  duration and size, on the raster and on the probe). Each analysis is a default arrangement of the same
+  panels; the user's arrangement applies as in the workbench.
+- Its panels: `probe`, `map`, `well`, `train` (one electrode's spike train with its bursts marked), `raster`,
+  `trace`, `isi` (the ISI distribution of the selected electrodes), `bursts` (the list of bursts of the
+  selection: start, duration, spikes), `summary` (the numbers of the current analysis).
+- "The SpikeInterface organisation" for the raster and the trace, as read in the installed source
+  (spikeinterface 0.106.0 `widgets`): the raster is `plot_rasters`' -- one row per unit (here per electrode),
+  time on the horizontal axis, a `time_range`, a choice of units (`unit_ids`), an optional ordering by
+  position (`sort_by_depth`; for a planar array: by row then column); the ISI view is
+  `plot_isi_distribution`'s (`window_ms` 100, `bin_ms` 1.0 by default); that version has no rate view, so the
+  trace sits under the raster on the SAME time axis and follows the same time range and selection. Options
+  carry the library's names in the expert and author layers.
+- Its submenu's pages: `meta`, `state` (which preprocessing produced what is analysed: the same two pages as
+  the workbench's, read-only), `settings` (the span, the five burst thresholds, the ISI view's window and
+  bin, the raster's order and selection), `arrange`. No compliance page: the analysis does not depend on the
+  simulated data.
+- Connected: each layout's top bar links to the other; in the application the recording, the span, the
+  selection and the exclusions travel with the user; in the prototype each frame starts from the same seeded
+  recording and says, once, in the link's hover text, that the selection is not carried over here.
+- It analyses PREPROCESSED recordings: the spike trains after detection and exclusion. Excluding an electrode
+  is done in the workbench (and by the probe panel here); the thresholds are the workbench's.
+
+### Palettes (D-218: "slightly enrich"; `shared/palettes.json`, written by `make_palettes.py`)
+The four palettes keep every token and gain `--accent2`, `--accent3` (two quiet secondary hues for marks),
+`--ok` (the reserved "in order" colour; `--flag` stays the warning; neither is used for anything else) and
+three sequential ramps of seven steps for maps, `--seq1-1` .. `--seq1-7`, `--seq2-*`, `--seq3-*` (one hue
+each, step 1 nearest the ground). Generators read the palettes from `shared/palettes.json` instead of copying
+`PALS`. Minimal stays the rule (D-186): hairlines, one accent at a time, colour only where it carries a
+value or a state; the secondary hues appear in maps and marks, never as decoration.
+
+### Ids and texts
+New ids are in `shared/explain_ids.json` (groups `layout`, `maps`, `bursts`, `analysis`, `metadata`, and
+additions to `statistics`); the texts agent writes them; until then `shared/explain_stub.json`. The metadata
+page explains its GROUPS (ids `meta_recording`, `meta_channels`, `meta_annotations`, `meta_probe`,
+`meta_provenance`), not each key: the keys are the recording's own and are shown verbatim.
+
+### Corrections to the D-218 section (the orchestrator, 2026-11-29, after the texts' report: the libraries were read and run) -- binding, they override the paragraphs above where they differ
+C1. **The interpolated map is not SpikeInterface's computation, and says so.** `Probe.to_image(method="linear")`
+    calls `scipy.interpolate.griddata` (linear on the triangles of a Delaunay triangulation of the contacts). On
+    a regular square grid that triangulation picks one diagonal of each cell arbitrarily, so its result inside a
+    cell is not symmetric. The tool's rule: on a REGULAR grid the map is BILINEAR between the four electrodes of
+    a cell (reference: `scipy.interpolate.RegularGridInterpolator`, method "linear"); on an irregular layout it
+    is the library's linear interpolation on the contacts' triangulation. The prototype's probe is regular, so
+    it is bilinear; the two agree at the electrodes and along the grid's lines and differ inside a cell. Texts
+    and frames say "bilinear on the grid" and, at the expert and author layers, that SpikeInterface's own
+    activity map triangulates instead. A cell with a corner that has no value (a hole) is left empty.
+C2. **Smoothing with holes is a normalised convolution.** A plain `gaussian_filter` spreads a hole (NaN) over
+    4 sigma and, with the hole set to zero, pulls its neighbours down. Rule: with V the interpolated image (0
+    where empty) and M its mask (1 where V is defined, 0 elsewhere), the smoothed map is G[V] / G[M] wherever
+    G[M] >= 0.5 and M = 1, and empty elsewhere; G is `scipy.ndimage.gaussian_filter` with its defaults (mode
+    "reflect", truncate 4.0) and sigma = `map_smooth_um` divided by the pixel size in um. Holes stay holes and
+    never count as zero. Check both G[V] and G[M] against SciPy, then the ratio.
+C3. **The proposed settings go under `_proposed`.** The pipeline's `config.validate` refuses an unknown
+    top-level key `proposed` and ignores a key that starts with `_` (a note). The configuration block
+    therefore writes the proposed settings under `_proposed`, and says, at the expert and author layers, that
+    today's package reads the block and ignores that note.
+C4. **The preprocessing chain's form.** Passing a dict to `apply_preprocessing_pipeline` is deprecated in
+    SpikeInterface 0.106 (to be removed in 0.107); the form the library accepts and rebuilds from
+    `to_dict(recursive=True)` is a LIST of steps, each `{name, params}`, innermost step first. A step whose
+    arguments are written under another key (`kwargs`) is applied with its DEFAULTS, silently. The State page
+    shows the list form, exactly as the frame's own Python script verified it; no other form is shown.
+C5. **Metadata: nothing is expected, everything is dumped.** In 0.106 there is no `location` property
+    (positions come from the probe, `get_channel_locations()`); `get_property_keys()` gives `group` once a
+    probe is set and the gain and offset only when they were given; `is_filtered` is an annotation that the
+    filter classes set (a reference alone leaves it false). The page shows what the dump holds, under the
+    library's own key names.
+C6. **What is the library's and what is the tool's, in the analysis.** `plot_rasters`: `time_range` only sets
+    the axis limits; `sort_by_depth` needs unit locations and orders by the y coordinate alone -- ordering by
+    row then column is the tool's own, said so at the expert and author layers. `plot_isi_distribution`: the
+    argument is `bin_ms`; the edges are `numpy.arange(0, window_ms, bin_ms)` (at the defaults 99 bins, the last
+    edge 99 ms); it draws a density per unit over the unit's WHOLE train -- restricting it to the chosen span
+    is the tool's own, said so.
+C7. **Mean ISI** (id `stat_mean_isi`): for an electrode e and a span [t0, t1) with n = n_e(t0, t1) spikes
+    s_1 <= ... <= s_n, the mean of the n - 1 intervals, (s_n - s_1) / (n - 1) [s], defined for n >= 2. Like the
+    burst statistics it is computed by the frames and is not yet in the package (`Session.statistics` returns
+    n, rate_hz, isi_cv): say so at the expert and author layers.
+C8. **Two small rules, the same in every frame and text.** Colour of a value v on a scale [lo, hi]:
+    t = min(1, max(0, (v - lo) / (hi - lo))), and the colour is the piecewise-linear interpolation, in sRGB,
+    between the ramp's seven steps at t = 0, 1/6, ..., 1; when hi = lo every value takes step 4. The whole-well
+    summary: over the electrodes on which the statistic is defined and that are neither excluded nor outside
+    the rate thresholds; its quartiles are `numpy.quantile`'s default (linear) and it shows how many
+    electrodes it counts.
+C9. **What needs no id.** A position on the recording's time axis (a spike time, the start of a burst, the
+    cursor) is a coordinate of the data, not a parameter: it carries its unit and no "i". The time view of a
+    panel (what SpikeInterface's views call `time_range`) and the zoom are view state: described in place (a
+    label, and the library's name at the expert and author layers), no id. Everything else shown as a value
+    keeps the rule: an id, an "i".
+C10. **Tutorials live on the rail in a working layout.** The top bar of a working layout holds what the D-218
+    section lists and nothing else; the tutorials are the LAST button of the rail, at its foot, apart from the
+    pages, and open as a sheet page `tours` (the list of tours; a running tour shows its step in the same
+    place the earlier frames show it). This replaces, for the working layouts only, the earlier rule that put
+    the Tutorials chip in the top bar.
+C11. **Links to other screens.** The top bar links only to the connected layout. Links to the explainer and to
+    the main view sit in the rail's `tours` page, under the list of tours.

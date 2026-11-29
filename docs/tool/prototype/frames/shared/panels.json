@@ -1,0 +1,143 @@
+{
+ "_note": "The registry of panels of the working layouts (D-218). zones: z1..z8, 2 rows of 4.",
+ "panels": {
+  "probe": {
+   "title": "Probe",
+   "layouts": [
+    "bench",
+    "analysis"
+   ]
+  },
+  "map": {
+   "title": "Map",
+   "layouts": [
+    "bench",
+    "analysis"
+   ]
+  },
+  "well": {
+   "title": "Whole well",
+   "layouts": [
+    "bench",
+    "analysis"
+   ]
+  },
+  "raw": {
+   "title": "Raw voltage",
+   "layouts": [
+    "bench"
+   ]
+  },
+  "raster": {
+   "title": "Raster",
+   "layouts": [
+    "bench",
+    "analysis"
+   ]
+  },
+  "trace": {
+   "title": "Smoothed trace",
+   "layouts": [
+    "bench",
+    "analysis"
+   ]
+  },
+  "windows": {
+   "title": "Windows",
+   "layouts": [
+    "bench"
+   ]
+  },
+  "checks": {
+   "title": "Compliance",
+   "layouts": [
+    "bench"
+   ]
+  },
+  "train": {
+   "title": "Spike train",
+   "layouts": [
+    "analysis"
+   ]
+  },
+  "isi": {
+   "title": "ISI distribution",
+   "layouts": [
+    "analysis"
+   ]
+  },
+  "bursts": {
+   "title": "Bursts",
+   "layouts": [
+    "analysis"
+   ]
+  },
+  "summary": {
+   "title": "Summary",
+   "layouts": [
+    "analysis"
+   ]
+  }
+ },
+ "presets": {
+  "bench": {
+   "Signal": {
+    "z1": "raw",
+    "z5": "raster",
+    "z6": "trace"
+   },
+   "Activity": {
+    "z1": "map",
+    "z2": "raster",
+    "z5": "well",
+    "z6": "trace"
+   },
+   "Window": {
+    "z1": "trace",
+    "z5": "windows",
+    "z4": "probe"
+   },
+   "Everything": {
+    "z1": "probe",
+    "z2": "map",
+    "z3": "raw",
+    "z4": "well",
+    "z5": "raster",
+    "z6": "trace",
+    "z7": "windows",
+    "z8": "checks"
+   }
+  },
+  "analysis": {
+   "Electrode": {
+    "z1": "probe",
+    "z2": "train",
+    "z5": "isi",
+    "z6": "bursts",
+    "z4": "summary"
+   },
+   "Culture": {
+    "z1": "map",
+    "z2": "raster",
+    "z5": "well",
+    "z6": "trace"
+   },
+   "Spikes": {
+    "z1": "map",
+    "z2": "raster",
+    "z5": "isi",
+    "z6": "summary"
+   },
+   "Bursts": {
+    "z1": "map",
+    "z2": "raster",
+    "z5": "bursts",
+    "z6": "summary"
+   }
+  }
+ },
+ "default": {
+  "bench": "Signal",
+  "analysis": "Culture"
+ }
+}

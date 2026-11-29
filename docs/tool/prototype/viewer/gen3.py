@@ -2500,10 +2500,11 @@ def interactive(pal):
     intro = ('<section style="display: {{ dIntro }}; text-align: center; padding: 8px 0 40px">'
              '<h1 style="margin: 0 0 8px; font-size: 30px; font-weight: 600; letter-spacing: -0.01em">From the recording to the posterior</h1>'
              + G.t("{{ introSteps }}", 15, "muted") + "</section>")
-    # the data inspector, offered wherever a data panel is (the probe, the raster, the single electrode, the regions)
+    # the data analysis (D-218: it replaces the data inspector), offered wherever a data panel is (the probe, the raster,
+    # the single electrode, the regions)
     inspect_link = ('<div data-tour="inspect-link" style="order: 999; flex: 1 1 100%; display: {{ dInspect }}; flex-wrap: wrap; align-items: center; gap: 8px 16px">'
-                    + link_button("Open the data inspector", "Inspect.dc.html")
-                    + G.t("Every electrode&rsquo;s traces and statistics, the exclusions and the thresholds, in their own window.", 12, "muted") + '</div>')
+                    + link_button("Open the data analysis", "Analysis.dc.html")
+                    + G.t("One electrode, the whole culture, spikes and bursts: maps on the probe, rasters, traces, in their own window.", 12, "muted") + '</div>')
     regions = ('<section data-tour="regions" style="order: {{ oRegions }}; display: {{ dRegions }}; flex: 999 1 420px; min-width: 0; flex-direction: column; gap: 12px">' + G.label("Regions")
                + G.table(("Region", "Centre", "Electrodes", "Mean rate"), (("1", "el. 10", "9", "2.4 Hz"), ("2", "el. 22", "9", "2.1 Hz"),
                                                                            ("3", "el. 43", "9", "1.8 Hz"), ("4", "el. 55", "9", "1.6 Hz")))

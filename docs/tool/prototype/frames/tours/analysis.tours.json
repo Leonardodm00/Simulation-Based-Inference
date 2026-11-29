@@ -1,0 +1,1282 @@
+{
+ "frame": "Analysis",
+ "data": "Synthetic tutorial data: the synthetic project, whose true parameters are known because its windows are simulated. It has no electrodes, no probe and no spike detection (each window pools 100 simulated neurons), so these tours run on the illustrative recording of this page, made from a fixed seed and labelled as such.",
+ "tours": [
+  {
+   "id": "first",
+   "title": "A first look at the culture",
+   "about": "The four analyses, the panels, the status bar",
+   "minutes": 5,
+   "steps": [
+    {
+     "target": "top",
+     "title": "Start from the tutorial data",
+     "text": {
+      "guided": "Do it for me chooses \"Synthetic tutorial data\". It has no electrodes, so the screen keeps its illustrative recording, culture_01, labelled as such.",
+      "standard": "\"Synthetic tutorial data\" simulates its windows directly, so their true parameters are known; it has no probe, no electrodes and no spike detection. The analysis therefore runs on culture_01, a recording made from a fixed seed.",
+      "expert": "\"Synthetic tutorial data\" is the bench generator: 100 simulated neurons, 100 Hz, windows of 180 s, each the pooled smoothed count divided by 100. Nothing of it maps onto electrodes. culture_01 is a seeded signal written to a file, read with SpikeInterface, band-passed and re-referenced, its spikes detected by the package.",
+      "author": "\"Synthetic tutorial data\" is the bench generator: 100 simulated neurons, 100 Hz, windows of 180 s, each the pooled smoothed count divided by 100. Nothing of it maps onto electrodes. culture_01 is a seeded signal written to a file, read with SpikeInterface, band-passed and re-referenced, its spikes detected by the package. The analysis does not depend on the simulated data: there is no compliance page here."
+     },
+     "action": "setupGuided",
+     "expect": "guidedReady"
+    },
+    {
+     "target": "centre",
+     "title": "Only panels",
+     "text": {
+      "guided": "The middle of the screen holds panels only: each shows one view of the recording.",
+      "standard": "At rest the screen shows the top bar, the rail, the panels and the status bar; every option lives in a page or in a panel's own options.",
+      "expert": "The panels sit in eight zones, two rows of four; a panel stretches into free zones below it first, then to its right.",
+      "author": "The arrangement is a small description of which panel sits in which zone, saved with the session."
+     }
+    },
+    {
+     "target": "p-map",
+     "title": "The map",
+     "text": {
+      "guided": "The map shows the probe from above; each square is an electrode, coloured by how fast it fires.",
+      "standard": "One cell per electrode, coloured by the chosen statistic over the span; electrodes left out are drawn as empty marks, never as zero.",
+      "expert": "The firing rate is n / (t1 - t0) in Hz over the span [t0, t1), as Session.statistics computes it.",
+      "author": "The map is a view only: nothing on it enters the configuration."
+     }
+    },
+    {
+     "target": "map-scale",
+     "title": "The colour scale",
+     "text": {
+      "guided": "Light to dark: least to most. The two numbers are the ends of the scale.",
+      "standard": "The scale gives the statistic, the two end values and the unit; holes are counted beside it.",
+      "expert": "One sequential ramp of seven steps per kind of quantity: rates and counts, bursts, intervals and regularity.",
+      "author": "A value v on [lo, hi] takes t = (v - lo) / (hi - lo), clipped to [0, 1], between the seven steps; hi = lo takes step 4."
+     }
+    },
+    {
+     "target": "p-raster",
+     "title": "The raster",
+     "text": {
+      "guided": "Each row is one electrode; each dot is one spike, in time from left to right.",
+      "standard": "One row per analysed electrode, the first at the bottom, as SpikeInterface's raster draws it; bursts are marked behind the dots.",
+      "expert": "The raster follows plot_rasters: one row per unit (here per electrode) at the index of unit_ids, time_range as the axis limits.",
+      "author": "The spike trains are those the workbench saved: detected by the package on the band-passed, re-referenced recording."
+     }
+    },
+    {
+     "target": "p-trace",
+     "title": "The trace under it",
+     "text": {
+      "guided": "Under the raster, on the same time axis, the activity of all those electrodes together.",
+      "standard": "The pooled trace of the raster's electrodes, smoothed; it follows the raster's time view and selection.",
+      "expert": "The code's region trace: counts in bins of 20 ms summed over the electrodes, Gaussian smoothing of 40 ms, divided by their number.",
+      "author": "It is computed with the code's own rule (windows.traces), here on the raster's electrodes instead of a region."
+     }
+    },
+    {
+     "target": "p-well",
+     "title": "The whole well",
+     "text": {
+      "guided": "How the statistic is spread over the electrodes: a histogram, with the middle value and the middle half marked.",
+      "standard": "The distribution over the analysed electrodes, its median, its quartiles and how many electrodes it counts.",
+      "expert": "Quartiles as numpy.quantile computes them (linear); electrodes where the statistic is undefined are not counted.",
+      "author": "Excluded electrodes and those outside the rate thresholds are never counted."
+     }
+    },
+    {
+     "target": "status",
+     "title": "The status bar",
+     "text": {
+      "guided": "At the bottom: the recording, the part of it analysed, and what is being computed.",
+      "standard": "The recording and its duration, the span, the preprocessing steps applied (each opens the State page) and the current computation.",
+      "expert": "The step chips are read from the recording object; the job on the right shows the waiting mark while it runs.",
+      "author": "No compliance mark here: the analysis does not depend on the simulated data."
+     }
+    },
+    {
+     "target": "analyses",
+     "title": "One electrode",
+     "text": {
+      "guided": "Choose Electrode beside the layout's name.",
+      "standard": "Electrode: one electrode, its spike train, its intervals, its bursts, its place on the probe.",
+      "expert": "Each analysis is a default arrangement of the same panels.",
+      "author": "The arrangement of each analysis comes from the shared panel registry."
+     },
+     "action": "modeElectrode",
+     "expect": "isElectrode"
+    },
+    {
+     "target": "p-train",
+     "title": "Its spike train",
+     "text": {
+      "guided": "Each dot is one spike of this electrode; the shaded bands are its bursts.",
+      "standard": "The spikes are drawn as dots on the electrode's line, the bursts as bands with their start and end.",
+      "expert": "Bursts by the MaxInterval method with five thresholds; the train shares the raster's time view.",
+      "author": "The bursts are defined, not yet in the package: the frame computes them from the definition."
+     }
+    },
+    {
+     "target": "p-isi",
+     "title": "Its intervals",
+     "text": {
+      "guided": "How long the electrode waits between spikes, as a histogram.",
+      "standard": "The distribution of the inter-spike intervals, one row per selected electrode, in ms.",
+      "expert": "As plot_isi_distribution: edges numpy.arange(0, window_ms, bin_ms), a density; at the defaults 99 bins, the last edge 99 ms.",
+      "author": "The library draws each unit's whole train; restricting the intervals to the span is the tool's own."
+     }
+    },
+    {
+     "target": "p-bursts",
+     "title": "Its bursts",
+     "text": {
+      "guided": "The list of bursts: when each starts, how long it lasts, how many spikes.",
+      "standard": "Each row a burst of the selection: electrode, start, duration, spikes. Click a row to see it on the train.",
+      "expert": "Phase 1 cuts at intervals above b, phase 2 merges gaps below g, phase 3 keeps bursts of at least m spikes and D_min seconds.",
+      "author": "With g <= b phase 2 never merges, so it is inactive at the defaults."
+     }
+    },
+    {
+     "target": "p-summary",
+     "title": "The numbers",
+     "text": {
+      "guided": "The numbers of this electrode: spikes, rate, bursts.",
+      "standard": "The summary of the current analysis: one electrode here, the selection or the whole well in the others.",
+      "expert": "Count, rate and CV are Session.statistics'; mean ISI and the burst numbers are computed by the frame.",
+      "author": "Mean ISI and the burst statistics are defined and not yet in the package."
+     }
+    },
+    {
+     "target": "analyses",
+     "title": "The bursts of the culture",
+     "text": {
+      "guided": "Choose Bursts.",
+      "standard": "Bursts: the bursts found, their count, rate, duration and size, on the raster and on the probe.",
+      "expert": "The map shows the burst rate in bursts per minute.",
+      "author": "The burst rate is K / ((t1 - t0) / 60)."
+     },
+     "action": "modeBursts",
+     "expect": "isBursts"
+    },
+    {
+     "target": "analyses",
+     "title": "The spikes",
+     "text": {
+      "guided": "Choose Spikes.",
+      "standard": "Spikes: counts, rates and intervals, per electrode and over the well.",
+      "expert": "The ISI view shows the selected electrodes, or the electrode in focus.",
+      "author": "The span decides every number."
+     },
+     "action": "modeSpikes",
+     "expect": "isSpikes"
+    },
+    {
+     "target": "analyses",
+     "title": "Back to the culture",
+     "text": {
+      "guided": "Choose Culture.",
+      "standard": "Culture: the map, the raster, the pooled trace and the whole well.",
+      "expert": "The raster and the trace share columns, so the trace lies exactly under the raster.",
+      "author": "The default analysis at opening is Culture."
+     },
+     "action": "modeCulture",
+     "expect": "isCulture"
+    }
+   ]
+  },
+  {
+   "id": "panels",
+   "title": "Panels and their options",
+   "about": "A panel's own options, hover, expand, zoom",
+   "minutes": 5,
+   "steps": [
+    {
+     "target": "top",
+     "title": "Start from the tutorial data",
+     "text": {
+      "guided": "Do it for me chooses \"Synthetic tutorial data\". It has no electrodes, so the screen keeps its illustrative recording, culture_01, labelled as such.",
+      "standard": "\"Synthetic tutorial data\" simulates its windows directly, so their true parameters are known; it has no probe, no electrodes and no spike detection. The analysis therefore runs on culture_01, a recording made from a fixed seed.",
+      "expert": "\"Synthetic tutorial data\" is the bench generator: 100 simulated neurons, 100 Hz, windows of 180 s, each the pooled smoothed count divided by 100. Nothing of it maps onto electrodes. culture_01 is a seeded signal written to a file, read with SpikeInterface, band-passed and re-referenced, its spikes detected by the package.",
+      "author": "\"Synthetic tutorial data\" is the bench generator: 100 simulated neurons, 100 Hz, windows of 180 s, each the pooled smoothed count divided by 100. Nothing of it maps onto electrodes. culture_01 is a seeded signal written to a file, read with SpikeInterface, band-passed and re-referenced, its spikes detected by the package. The analysis does not depend on the simulated data: there is no compliance page here."
+     },
+     "action": "setupStandard",
+     "expect": "standardReady"
+    },
+    {
+     "target": "more-map",
+     "title": "Open the map's options",
+     "text": {
+      "guided": "Press the three dots in the map's header.",
+      "standard": "Each panel's three dots open its own options, and only those.",
+      "expert": "The options of one panel never live elsewhere, except the ones the Settings page repeats.",
+      "author": "The options are part of the view, not of the configuration."
+     },
+     "action": "moreMap",
+     "expect": "moreMap"
+    },
+    {
+     "target": "pop-map",
+     "title": "Choose the statistic",
+     "text": {
+      "guided": "Choose CV of the ISIs.",
+      "standard": "The CV of the intervals: how irregular the firing is; it needs at least 4 spikes.",
+      "expert": "scipy.stats.variation(np.diff(t)) for n >= 4, as Session.statistics; the ramp changes to the one of intervals and regularity.",
+      "author": "An electrode with fewer than 4 spikes in the span is a hole for this statistic."
+     },
+     "action": "statCv",
+     "expect": "isCv"
+    },
+    {
+     "target": "pop-map",
+     "title": "Interpolated",
+     "text": {
+      "guided": "Choose Interpolated: the map becomes smooth between electrodes.",
+      "standard": "Between electrodes the value is interpolated; a cell next to a hole stays empty.",
+      "expert": "Bilinear on the grid, checked against RegularGridInterpolator; SpikeInterface's activity map triangulates instead.",
+      "author": "Nothing is interpolated through a hole, so the holes are never filled with invented values."
+     },
+     "action": "mapInterp",
+     "expect": "isInterp"
+    },
+    {
+     "target": "pop-map",
+     "title": "Smoothed",
+     "text": {
+      "guided": "Choose 60 um of smoothing.",
+      "standard": "The map is smoothed with a Gaussian of the chosen width.",
+      "expert": "A normalised convolution G[V] / G[M], kept where G[M] >= 0.5 inside the defined part; G is gaussian_filter.",
+      "author": "The smoothing is for viewing only."
+     },
+     "action": "mapSmooth",
+     "expect": "isSmooth"
+    },
+    {
+     "target": "pop-map",
+     "title": "A fixed colour range",
+     "text": {
+      "guided": "Choose Fixed: the colours keep the same meaning when the data change.",
+      "standard": "Fixed: you set the two ends; values outside are clipped to them.",
+      "expert": "The data's own range is the smallest and largest value among the analysed electrodes.",
+      "author": "Use a fixed range to compare spans or recordings."
+     },
+     "action": "mapFixed",
+     "expect": "isFixed"
+    },
+    {
+     "target": "p-map",
+     "title": "Hover an electrode",
+     "text": {
+      "guided": "Point at an electrode: its number and value appear.",
+      "standard": "The hover names the electrode and its value, or why it is a hole.",
+      "expert": "The value shown is the per-electrode value, also in the interpolated mode.",
+      "author": "The hover reads the same statistics as the map."
+     },
+     "action": "hoverMap",
+     "expect": "hovering"
+    },
+    {
+     "target": "more-map",
+     "title": "Close the options",
+     "text": {
+      "guided": "Press the three dots again.",
+      "standard": "A second press, Escape or another panel's dots close it.",
+      "expert": "One popover at a time.",
+      "author": "Nothing of it is saved."
+     },
+     "action": "moreClose",
+     "expect": "moreClosed"
+    },
+    {
+     "target": "expand-raster",
+     "title": "Expand a view",
+     "text": {
+      "guided": "Press the expand button of the raster: it takes the whole centre.",
+      "standard": "Expand shows one panel over the whole centre; press it again to restore.",
+      "expert": "The arrangement is not changed by an expand.",
+      "author": "Escape restores the arrangement too."
+     },
+     "action": "expandRaster",
+     "expect": "rasterExpanded"
+    },
+    {
+     "target": "expand-raster",
+     "title": "Restore",
+     "text": {
+      "guided": "Press the button again: the arrangement comes back.",
+      "standard": "Press the button again: the arrangement comes back.",
+      "expert": "Press the button again: the arrangement comes back.",
+      "author": "Press the button again: the arrangement comes back."
+     },
+     "action": "collapse",
+     "expect": "collapsed"
+    },
+    {
+     "target": "p-raster",
+     "title": "Zoom with the wheel",
+     "text": {
+      "guided": "Turn the wheel over the raster: it zooms around the pointer.",
+      "standard": "The wheel zooms in time around the pointer; shift and the wheel pans.",
+      "expert": "The trace and the spike train follow the same time view.",
+      "author": "The view never leaves the span; the shortest view is 5 ms."
+     },
+     "action": "wheelZoom",
+     "expect": "wheelZoomed"
+    },
+    {
+     "target": "p-raster",
+     "title": "Drag to pan",
+     "text": {
+      "guided": "Drag the raster sideways to move along the recording.",
+      "standard": "Drag the raster sideways to move along the recording.",
+      "expert": "Drag the raster sideways to move along the recording.",
+      "author": "Drag the raster sideways to move along the recording."
+     },
+     "action": "dragPan",
+     "expect": "dragged"
+    },
+    {
+     "target": "p-raster",
+     "title": "Fit",
+     "text": {
+      "guided": "Double-click to see the whole span again.",
+      "standard": "Double-click, the 0 key or Fit shows the whole span.",
+      "expert": "In plot_rasters this is time_range: it only sets the axis limits.",
+      "author": "The time view is for viewing only."
+     },
+     "action": "fitT",
+     "expect": "isFitT"
+    },
+    {
+     "target": "more-raster",
+     "title": "The raster's options",
+     "text": {
+      "guided": "Open the raster's options.",
+      "standard": "Order, the electrodes shown, the bursts, the time view.",
+      "expert": "The library's names appear beside them in the expert and author layers.",
+      "author": "They are the analysis's settings, not the configuration's."
+     },
+     "action": "moreRaster",
+     "expect": "moreRaster"
+    },
+    {
+     "target": "pop-raster",
+     "title": "Order by position",
+     "text": {
+      "guided": "Choose By position.",
+      "standard": "By position: by row, then by column of the probe.",
+      "expert": "sort_by_depth in the library orders by y alone; row then column is the tool's own. On this grid both orders coincide with the ids.",
+      "author": "The library needs unit locations from a SortingAnalyzer for sort_by_depth; here the positions are the contacts'."
+     },
+     "action": "orderPos",
+     "expect": "orderPos"
+    },
+    {
+     "target": "more-raster",
+     "title": "Close",
+     "text": {
+      "guided": "Close the options.",
+      "standard": "Close the options.",
+      "expert": "Close the options.",
+      "author": "Close the options."
+     },
+     "action": "moreClose",
+     "expect": "moreClosed"
+    }
+   ]
+  },
+  {
+   "id": "electrode",
+   "title": "One electrode",
+   "about": "Choose an electrode, its train, its intervals, exclusion",
+   "minutes": 5,
+   "steps": [
+    {
+     "target": "top",
+     "title": "Start from the tutorial data",
+     "text": {
+      "guided": "Do it for me chooses \"Synthetic tutorial data\". It has no electrodes, so the screen keeps its illustrative recording, culture_01, labelled as such.",
+      "standard": "\"Synthetic tutorial data\" simulates its windows directly, so their true parameters are known; it has no probe, no electrodes and no spike detection. The analysis therefore runs on culture_01, a recording made from a fixed seed.",
+      "expert": "\"Synthetic tutorial data\" is the bench generator: 100 simulated neurons, 100 Hz, windows of 180 s, each the pooled smoothed count divided by 100. Nothing of it maps onto electrodes. culture_01 is a seeded signal written to a file, read with SpikeInterface, band-passed and re-referenced, its spikes detected by the package.",
+      "author": "\"Synthetic tutorial data\" is the bench generator: 100 simulated neurons, 100 Hz, windows of 180 s, each the pooled smoothed count divided by 100. Nothing of it maps onto electrodes. culture_01 is a seeded signal written to a file, read with SpikeInterface, band-passed and re-referenced, its spikes detected by the package. The analysis does not depend on the simulated data: there is no compliance page here."
+     },
+     "action": "setupStandard",
+     "expect": "standardReady"
+    },
+    {
+     "target": "analyses",
+     "title": "Electrode",
+     "text": {
+      "guided": "Choose the Electrode analysis.",
+      "standard": "Choose the Electrode analysis.",
+      "expert": "Choose the Electrode analysis.",
+      "author": "Choose the Electrode analysis."
+     },
+     "action": "modeElectrode",
+     "expect": "isElectrode"
+    },
+    {
+     "target": "p-probe",
+     "title": "Pick an electrode",
+     "text": {
+      "guided": "Click one electrode on the probe.",
+      "standard": "A click selects one electrode and puts it in focus; shift-click adds one, a drag selects a rectangle.",
+      "expert": "Arrow keys move the focus, space toggles it; the wheel zooms the probe.",
+      "author": "Selection is for viewing; it changes nothing by itself."
+     },
+     "action": "pickBusy",
+     "expect": "oneSel"
+    },
+    {
+     "target": "p-train",
+     "title": "Its spike train",
+     "text": {
+      "guided": "Its spikes as dots and its bursts as bands.",
+      "standard": "The train of the electrode in focus over the span.",
+      "expert": "Only spikes inside the span are used: a burst crossing an end is seen by its part inside.",
+      "author": "The thresholds are absolute times."
+     }
+    },
+    {
+     "target": "more-train",
+     "title": "Another electrode",
+     "text": {
+      "guided": "Open the train's options: the arrows move to the next electrode.",
+      "standard": "The arrows step through the analysed electrodes; bursts can be hidden.",
+      "expert": "The time view is shared with the raster and the trace.",
+      "author": "Nothing is saved."
+     },
+     "action": "moreTrain",
+     "expect": "moreTrain"
+    },
+    {
+     "target": "pop-train",
+     "title": "Step through the electrodes",
+     "text": {
+      "guided": "The two arrows move the focus to the previous or the next analysed electrode.",
+      "standard": "The two arrows move the focus to the previous or the next analysed electrode.",
+      "expert": "The two arrows move the focus to the previous or the next analysed electrode.",
+      "author": "The two arrows move the focus to the previous or the next analysed electrode."
+     }
+    },
+    {
+     "target": "more-train",
+     "title": "Close",
+     "text": {
+      "guided": "Close the options.",
+      "standard": "Close the options.",
+      "expert": "Close the options.",
+      "author": "Close the options."
+     },
+     "action": "moreClose",
+     "expect": "moreClosed"
+    },
+    {
+     "target": "more-isi",
+     "title": "The ISI view's options",
+     "text": {
+      "guided": "Open the options of the ISI view.",
+      "standard": "The window and the bin of the histogram, in ms.",
+      "expert": "window_ms 100 and bin_ms 1.0 by default, the library's.",
+      "author": "The same two values are in the Settings page."
+     },
+     "action": "moreIsi",
+     "expect": "moreIsi"
+    },
+    {
+     "target": "pop-isi",
+     "title": "A wider window",
+     "text": {
+      "guided": "Do it for me sets a window of 200 ms with bins of 2 ms.",
+      "standard": "A wider window shows longer intervals; a wider bin smooths the histogram.",
+      "expert": "Intervals at or beyond the last edge are not counted; the density is normalised over those that are.",
+      "author": "Computed under the waiting mark, then saved."
+     },
+     "action": "isiWide",
+     "expect": "isiWide"
+    },
+    {
+     "target": "p-isi",
+     "title": "Close",
+     "text": {
+      "guided": "Close the options.",
+      "standard": "Close the options.",
+      "expert": "Close the options.",
+      "author": "Close the options."
+     },
+     "action": "moreClose",
+     "expect": "moreClosed"
+    },
+    {
+     "target": "more-probe",
+     "title": "The probe's options",
+     "text": {
+      "guided": "Open the probe's options.",
+      "standard": "Selection, exclusion, the ids, the zoom.",
+      "expert": "The thresholds shown there are the workbench's: 0.1 Hz below, none above.",
+      "author": "Excluding here is the same exclusion as in the workbench."
+     },
+     "action": "moreProbe",
+     "expect": "moreProbe"
+    },
+    {
+     "target": "pop-probe",
+     "title": "Leave electrodes out",
+     "text": {
+      "guided": "Do it for me excludes the three busiest electrodes.",
+      "standard": "An excluded electrode leaves the map, the raster, the trace and the well; it becomes a hole.",
+      "expert": "An excluded electrode is treated as one below the lower threshold.",
+      "author": "In the application the exclusions travel to the workbench."
+     },
+     "action": "exclTop",
+     "expect": "exclThree"
+    },
+    {
+     "target": "pop-probe",
+     "title": "Include them again",
+     "text": {
+      "guided": "Press Include all.",
+      "standard": "Press Include all.",
+      "expert": "Press Include all.",
+      "author": "Press Include all."
+     },
+     "action": "inclAll",
+     "expect": "exclNone"
+    },
+    {
+     "target": "pop-probe",
+     "title": "Zoom the probe",
+     "text": {
+      "guided": "Use + or the wheel over the probe to zoom it.",
+      "standard": "Use + or the wheel over the probe to zoom it.",
+      "expert": "Use + or the wheel over the probe to zoom it.",
+      "author": "Use + or the wheel over the probe to zoom it."
+     },
+     "action": "probeZoom",
+     "expect": "probeZoomed"
+    },
+    {
+     "target": "pop-probe",
+     "title": "Fit the probe",
+     "text": {
+      "guided": "Press Fit.",
+      "standard": "Press Fit.",
+      "expert": "Press Fit.",
+      "author": "Press Fit."
+     },
+     "action": "probeFit",
+     "expect": "probeFit"
+    },
+    {
+     "target": "p-summary",
+     "title": "Its numbers",
+     "text": {
+      "guided": "The summary gives the electrode's numbers.",
+      "standard": "Spike count, rate, CV, mean ISI and the burst numbers over the span.",
+      "expert": "Mean ISI is (s_n - s_1) / (n - 1), defined for n >= 2.",
+      "author": "Mean ISI and bursts are computed by the frame, not yet in the package."
+     },
+     "action": "moreClose",
+     "expect": "moreClosed"
+    }
+   ]
+  },
+  {
+   "id": "bursts",
+   "title": "The bursts",
+   "about": "Bursts on the raster, the list, the thresholds",
+   "minutes": 5,
+   "steps": [
+    {
+     "target": "top",
+     "title": "Start from the tutorial data",
+     "text": {
+      "guided": "Do it for me chooses \"Synthetic tutorial data\". It has no electrodes, so the screen keeps its illustrative recording, culture_01, labelled as such.",
+      "standard": "\"Synthetic tutorial data\" simulates its windows directly, so their true parameters are known; it has no probe, no electrodes and no spike detection. The analysis therefore runs on culture_01, a recording made from a fixed seed.",
+      "expert": "\"Synthetic tutorial data\" is the bench generator: 100 simulated neurons, 100 Hz, windows of 180 s, each the pooled smoothed count divided by 100. Nothing of it maps onto electrodes. culture_01 is a seeded signal written to a file, read with SpikeInterface, band-passed and re-referenced, its spikes detected by the package.",
+      "author": "\"Synthetic tutorial data\" is the bench generator: 100 simulated neurons, 100 Hz, windows of 180 s, each the pooled smoothed count divided by 100. Nothing of it maps onto electrodes. culture_01 is a seeded signal written to a file, read with SpikeInterface, band-passed and re-referenced, its spikes detected by the package. The analysis does not depend on the simulated data: there is no compliance page here."
+     },
+     "action": "setupExpert",
+     "expect": "expertReady"
+    },
+    {
+     "target": "analyses",
+     "title": "Bursts",
+     "text": {
+      "guided": "Choose the Bursts analysis.",
+      "standard": "Choose the Bursts analysis.",
+      "expert": "Choose the Bursts analysis.",
+      "author": "Choose the Bursts analysis."
+     },
+     "action": "modeBursts",
+     "expect": "isBursts"
+    },
+    {
+     "target": "p-raster",
+     "title": "Bursts on the raster",
+     "text": {
+      "guided": "The coloured bars behind the dots are bursts.",
+      "standard": "Each burst is a bar from its first to its last spike on the electrode's row.",
+      "expert": "MaxInterval with a = 0.17 s, b = 0.3 s, g = 0.2 s, D_min = 0.01 s, m = 3 by default.",
+      "author": "Defined; not yet in the package."
+     }
+    },
+    {
+     "target": "bursts-list",
+     "title": "The list",
+     "text": {
+      "guided": "Every burst of the electrodes in view, in time order.",
+      "standard": "Start, duration and spikes per burst; the selected electrodes only when some are selected.",
+      "expert": "The list is computed with the statistics of the span.",
+      "author": "The numbers enter neither the extraction, nor the windows, nor the training."
+     }
+    },
+    {
+     "target": "more-bursts",
+     "title": "The panel's options",
+     "text": {
+      "guided": "Open the options of the bursts panel.",
+      "standard": "Open the options of the bursts panel.",
+      "expert": "Open the options of the bursts panel.",
+      "author": "Open the options of the bursts panel."
+     },
+     "action": "moreBursts",
+     "expect": "moreBursts"
+    },
+    {
+     "target": "pop-bursts",
+     "title": "Per electrode",
+     "text": {
+      "guided": "Choose Per electrode.",
+      "standard": "Per electrode: the count, the rate per minute and the share of spikes in bursts.",
+      "expert": "Share = sum of the bursts' spikes / n, undefined only for n = 0.",
+      "author": "No burst is a count and a rate of 0, not an undefined value."
+     },
+     "action": "burstsPerEl",
+     "expect": "burstsPerEl"
+    },
+    {
+     "target": "bursts-per",
+     "title": "The table",
+     "text": {
+      "guided": "One row per electrode of the selection, or of the whole well.",
+      "standard": "One row per electrode of the selection, or of the whole well.",
+      "expert": "One row per electrode of the selection, or of the whole well.",
+      "author": "One row per electrode of the selection, or of the whole well."
+     }
+    },
+    {
+     "target": "pop-bursts",
+     "title": "The list again",
+     "text": {
+      "guided": "Choose The bursts.",
+      "standard": "Choose The bursts.",
+      "expert": "Choose The bursts.",
+      "author": "Choose The bursts."
+     },
+     "action": "burstsList",
+     "expect": "burstsList"
+    },
+    {
+     "target": "rail-settings",
+     "title": "The thresholds",
+     "text": {
+      "guided": "Open Settings from the rail.",
+      "standard": "The five burst thresholds are in the Settings page.",
+      "expert": "Their names in the definition are shown beside them: a, b, g, D_min, m.",
+      "author": "Defined; not yet in the package."
+     },
+     "action": "pageSettings",
+     "expect": "pageSettings"
+    },
+    {
+     "target": "set-bursts",
+     "title": "Let bursts merge",
+     "text": {
+      "guided": "Do it for me sets the smallest gap to 0.4 s.",
+      "standard": "With a gap larger than b, bursts close together merge into one.",
+      "expert": "With g <= b phase 2 never merges; g = 0.4 s > b = 0.3 s makes it active.",
+      "author": "The statistics are recomputed under the waiting mark."
+     },
+     "action": "thMerge",
+     "expect": "thMerge"
+    },
+    {
+     "target": "set-bursts",
+     "title": "A value that is refused",
+     "text": {
+      "guided": "Do it for me sets b below a: the screen says the value is not applied.",
+      "standard": "The five values must satisfy 0 < a <= b, g >= 0, D_min >= 0, m >= 2.",
+      "expert": "A refused set is kept as typed and not applied; the last valid one stays in use.",
+      "author": "Nothing invalid ever reaches the numbers."
+     },
+     "action": "thBad",
+     "expect": "thBad"
+    },
+    {
+     "target": "set-bursts",
+     "title": "Back to the defaults",
+     "text": {
+      "guided": "Press Defaults.",
+      "standard": "Press Defaults.",
+      "expert": "Press Defaults.",
+      "author": "Press Defaults."
+     },
+     "action": "thReset",
+     "expect": "thDefault"
+    },
+    {
+     "target": "p-summary",
+     "title": "The numbers of the bursts",
+     "text": {
+      "guided": "Over the electrodes: bursts, rate, share, duration and size.",
+      "standard": "Medians and quartiles over the analysed electrodes, or the selection.",
+      "expert": "Duration is s_q - s_p of each burst; size is q - p + 1.",
+      "author": "All are computed by the frame from the definition."
+     }
+    },
+    {
+     "target": "sheet-close",
+     "title": "The close button",
+     "text": {
+      "guided": "The close button, Escape or a second click on the rail closes the page.",
+      "standard": "The close button, Escape or a second click on the rail closes the page.",
+      "expert": "The close button, Escape or a second click on the rail closes the page.",
+      "author": "The close button, Escape or a second click on the rail closes the page."
+     }
+    },
+    {
+     "target": "rail",
+     "title": "Close the page",
+     "text": {
+      "guided": "Close the page: the centre takes the room back.",
+      "standard": "Close the page: the centre takes the room back.",
+      "expert": "Close the page: the centre takes the room back.",
+      "author": "Close the page: the centre takes the room back."
+     },
+     "action": "pageClose",
+     "expect": "pageClosed"
+    }
+   ]
+  },
+  {
+   "id": "pages",
+   "title": "The pages of the submenu",
+   "about": "Metadata, State, Settings, Arrangement",
+   "minutes": 7,
+   "steps": [
+    {
+     "target": "top",
+     "title": "Start from the tutorial data",
+     "text": {
+      "guided": "Do it for me chooses \"Synthetic tutorial data\". It has no electrodes, so the screen keeps its illustrative recording, culture_01, labelled as such.",
+      "standard": "\"Synthetic tutorial data\" simulates its windows directly, so their true parameters are known; it has no probe, no electrodes and no spike detection. The analysis therefore runs on culture_01, a recording made from a fixed seed.",
+      "expert": "\"Synthetic tutorial data\" is the bench generator: 100 simulated neurons, 100 Hz, windows of 180 s, each the pooled smoothed count divided by 100. Nothing of it maps onto electrodes. culture_01 is a seeded signal written to a file, read with SpikeInterface, band-passed and re-referenced, its spikes detected by the package.",
+      "author": "\"Synthetic tutorial data\" is the bench generator: 100 simulated neurons, 100 Hz, windows of 180 s, each the pooled smoothed count divided by 100. Nothing of it maps onto electrodes. culture_01 is a seeded signal written to a file, read with SpikeInterface, band-passed and re-referenced, its spikes detected by the package. The analysis does not depend on the simulated data: there is no compliance page here."
+     },
+     "action": "setupExpert",
+     "expect": "expertReady"
+    },
+    {
+     "target": "rail",
+     "title": "The rail",
+     "text": {
+      "guided": "The narrow bar on the left opens the pages of this layout, one at a time.",
+      "standard": "One button per page: Metadata, State, Settings, Arrangement.",
+      "expert": "A second click, Escape or the close button closes the page; the centre takes the room back.",
+      "author": "There is no compliance page here."
+     }
+    },
+    {
+     "target": "rail-meta",
+     "title": "Metadata",
+     "text": {
+      "guided": "Open Metadata.",
+      "standard": "Everything the recording object holds, read through SpikeInterface.",
+      "expert": "Recording, Channels, Annotations, Probe, Provenance, under the library's own key names.",
+      "author": "The values were dumped from a real SpikeInterface object."
+     },
+     "action": "pageMeta",
+     "expect": "pageMeta"
+    },
+    {
+     "target": "meta-filter",
+     "title": "Filter the keys",
+     "text": {
+      "guided": "Type \"gain\" in the filter: only the matching keys stay.",
+      "standard": "Type \"gain\" in the filter: only the matching keys stay.",
+      "expert": "Type \"gain\" in the filter: only the matching keys stay.",
+      "author": "Type \"gain\" in the filter: only the matching keys stay."
+     },
+     "action": "metaFilter",
+     "expect": "metaFiltered"
+    },
+    {
+     "target": "meta-filter",
+     "title": "Clear the filter",
+     "text": {
+      "guided": "Empty the filter.",
+      "standard": "Empty the filter.",
+      "expert": "Empty the filter.",
+      "author": "Empty the filter."
+     },
+     "action": "metaClear",
+     "expect": "metaClear"
+    },
+    {
+     "target": "rail-state",
+     "title": "State",
+     "text": {
+      "guided": "Open State.",
+      "standard": "Which preprocessing produced what is analysed: the chain in the recording object, then the tool's steps.",
+      "expert": "The band-pass and the reference are proposed for the tool; the package applies none today.",
+      "author": "is_filtered is an annotation the filter sets."
+     },
+     "action": "pageState",
+     "expect": "pageState"
+    },
+    {
+     "target": "state-list",
+     "title": "The chain as a list",
+     "text": {
+      "guided": "The steps in the form the library reads back.",
+      "standard": "The list of steps, innermost first, each with its name and its arguments.",
+      "expert": "apply_preprocessing_pipeline rebuilds the chain from this list; the prototype's script checked it.",
+      "author": "This is the form in which the preprocessing travels to the cluster."
+     }
+    },
+    {
+     "target": "state-steps",
+     "title": "The tool's steps",
+     "text": {
+      "guided": "Detection, spike trains, exclusion and the rest: where each was done and whether it is saved.",
+      "standard": "Detection, spike trains, exclusion and the rest: where each was done and whether it is saved.",
+      "expert": "Detection, spike trains, exclusion and the rest: where each was done and whether it is saved.",
+      "author": "Detection, spike trains, exclusion and the rest: where each was done and whether it is saved."
+     }
+    },
+    {
+     "target": "rail-settings",
+     "title": "Settings",
+     "text": {
+      "guided": "Open Settings.",
+      "standard": "Open Settings.",
+      "expert": "Open Settings.",
+      "author": "Open Settings."
+     },
+     "action": "pageSettings",
+     "expect": "pageSettings"
+    },
+    {
+     "target": "set-span",
+     "title": "A shorter span",
+     "text": {
+      "guided": "Do it for me analyses the part from 5 to 15 s.",
+      "standard": "Every number is computed on the spikes with t0 <= t < t1.",
+      "expert": "The thresholds of the workbench use the whole recording's rates.",
+      "author": "The span is the analysis's, not the configuration's."
+     },
+     "action": "spanShort",
+     "expect": "spanShort"
+    },
+    {
+     "target": "set-isi",
+     "title": "The ISI view",
+     "text": {
+      "guided": "The window and the bin of the ISI view, with the library's names.",
+      "standard": "The window and the bin of the ISI view, with the library's names.",
+      "expert": "The window and the bin of the ISI view, with the library's names.",
+      "author": "The window and the bin of the ISI view, with the library's names."
+     }
+    },
+    {
+     "target": "set-raster",
+     "title": "Order of the raster",
+     "text": {
+      "guided": "Choose By position.",
+      "standard": "Choose By position.",
+      "expert": "Choose By position.",
+      "author": "Choose By position."
+     },
+     "action": "orderPos",
+     "expect": "orderPos"
+    },
+    {
+     "target": "set-thresholds",
+     "title": "The workbench's thresholds",
+     "text": {
+      "guided": "Which electrodes the workbench leaves out.",
+      "standard": "Below 0.1 Hz an electrode is not analysed; the upper threshold is proposed and off.",
+      "expert": "MFR_e = N_e / T_rec over the whole recording.",
+      "author": "They are set in the workbench, read-only here."
+     }
+    },
+    {
+     "target": "set-span",
+     "title": "The whole recording",
+     "text": {
+      "guided": "Press Whole recording.",
+      "standard": "Press Whole recording.",
+      "expert": "Press Whole recording.",
+      "author": "Press Whole recording."
+     },
+     "action": "spanWhole",
+     "expect": "spanWhole"
+    },
+    {
+     "target": "rail-arrange",
+     "title": "Arrangement",
+     "text": {
+      "guided": "Open Arrangement.",
+      "standard": "Eight zones, two rows of four; the panels; the presets.",
+      "expert": "A zone with free room below or to its right stretches into it, downwards first.",
+      "author": "Kept for the session in this prototype."
+     },
+     "action": "pageArrange",
+     "expect": "pageArrange"
+    },
+    {
+     "target": "zones",
+     "title": "Empty a zone",
+     "text": {
+      "guided": "Press the cross of zone 6.",
+      "standard": "Press the cross of zone 6.",
+      "expert": "Press the cross of zone 6.",
+      "author": "Press the cross of zone 6."
+     },
+     "action": "zoneEmpty",
+     "expect": "zoneEmpty"
+    },
+    {
+     "target": "zones",
+     "title": "Choose a zone",
+     "text": {
+      "guided": "Click zone 6.",
+      "standard": "Click zone 6.",
+      "expert": "Click zone 6.",
+      "author": "Click zone 6."
+     },
+     "action": "zonePick",
+     "expect": "zonePicked"
+    },
+    {
+     "target": "panel-list",
+     "title": "Put a panel there",
+     "text": {
+      "guided": "Choose Bursts: it goes to zone 6.",
+      "standard": "Choose Bursts: it goes to zone 6.",
+      "expert": "Choose Bursts: it goes to zone 6.",
+      "author": "Choose Bursts: it goes to zone 6."
+     },
+     "action": "zoneAssign",
+     "expect": "zoneAssigned"
+    },
+    {
+     "target": "presets",
+     "title": "A preset",
+     "text": {
+      "guided": "Choose the Culture preset.",
+      "standard": "Choose the Culture preset.",
+      "expert": "Choose the Culture preset.",
+      "author": "Choose the Culture preset."
+     },
+     "action": "presetCulture",
+     "expect": "presetCulture"
+    },
+    {
+     "target": "presets",
+     "title": "My arrangement",
+     "text": {
+      "guided": "Choose My arrangement: yours comes back.",
+      "standard": "Choose My arrangement: yours comes back.",
+      "expert": "Choose My arrangement: yours comes back.",
+      "author": "Choose My arrangement: yours comes back."
+     },
+     "action": "presetMine",
+     "expect": "presetMine"
+    },
+    {
+     "target": "arrange-json",
+     "title": "As it is saved",
+     "text": {
+      "guided": "The arrangement as the small description it would be saved as.",
+      "standard": "The arrangement as the small description it would be saved as.",
+      "expert": "The arrangement as the small description it would be saved as.",
+      "author": "The arrangement as the small description it would be saved as."
+     }
+    },
+    {
+     "target": "presets",
+     "title": "Back to the preset",
+     "text": {
+      "guided": "Choose Culture again.",
+      "standard": "Choose Culture again.",
+      "expert": "Choose Culture again.",
+      "author": "Choose Culture again."
+     },
+     "action": "presetCulture",
+     "expect": "presetCulture"
+    },
+    {
+     "target": "rail",
+     "title": "Close the page",
+     "text": {
+      "guided": "Close the page.",
+      "standard": "Close the page.",
+      "expert": "Close the page.",
+      "author": "Close the page."
+     },
+     "action": "pageClose",
+     "expect": "pageClosed"
+    }
+   ]
+  },
+  {
+   "id": "screen",
+   "title": "Working with the screen",
+   "about": "Layers, explanations, motion, palettes, the workflow, the link",
+   "minutes": 5,
+   "steps": [
+    {
+     "target": "top",
+     "title": "Start from the tutorial data",
+     "text": {
+      "guided": "Do it for me chooses \"Synthetic tutorial data\". It has no electrodes, so the screen keeps its illustrative recording, culture_01, labelled as such.",
+      "standard": "\"Synthetic tutorial data\" simulates its windows directly, so their true parameters are known; it has no probe, no electrodes and no spike detection. The analysis therefore runs on culture_01, a recording made from a fixed seed.",
+      "expert": "\"Synthetic tutorial data\" is the bench generator: 100 simulated neurons, 100 Hz, windows of 180 s, each the pooled smoothed count divided by 100. Nothing of it maps onto electrodes. culture_01 is a seeded signal written to a file, read with SpikeInterface, band-passed and re-referenced, its spikes detected by the package.",
+      "author": "\"Synthetic tutorial data\" is the bench generator: 100 simulated neurons, 100 Hz, windows of 180 s, each the pooled smoothed count divided by 100. Nothing of it maps onto electrodes. culture_01 is a seeded signal written to a file, read with SpikeInterface, band-passed and re-referenced, its spikes detected by the package. The analysis does not depend on the simulated data: there is no compliance page here."
+     },
+     "action": "setupGuided",
+     "expect": "guidedReady"
+    },
+    {
+     "target": "layers",
+     "title": "More detail",
+     "text": {
+      "guided": "Choose Standard.",
+      "standard": "The layer decides which options a page shows and how much an explanation says.",
+      "expert": "Expert adds the library's names and what is the tool's own.",
+      "author": "Author adds what must match."
+     },
+     "action": "layerStandard",
+     "expect": "isStandard"
+    },
+    {
+     "target": "explain-switch",
+     "title": "Explanations",
+     "text": {
+      "guided": "Turn Explanations on: small \"i\" buttons appear.",
+      "standard": "Off by default: then only labels, values and units are shown.",
+      "expert": "An explanation is shown at the current layer's level of detail.",
+      "author": "The texts are shared by every frame."
+     },
+     "action": "explOn",
+     "expect": "explOn"
+    },
+    {
+     "target": "rail-settings",
+     "title": "Open Settings",
+     "text": {
+      "guided": "Open Settings.",
+      "standard": "Open Settings.",
+      "expert": "Open Settings.",
+      "author": "Open Settings."
+     },
+     "action": "pageSettings",
+     "expect": "pageSettings"
+    },
+    {
+     "target": "set-bursts",
+     "title": "Read one explanation",
+     "text": {
+      "guided": "Press an \"i\": the explanation appears at the foot of the page.",
+      "standard": "Press an \"i\": the explanation appears at the foot of the page.",
+      "expert": "Press an \"i\": the explanation appears at the foot of the page.",
+      "author": "Press an \"i\": the explanation appears at the foot of the page."
+     },
+     "action": "explPick",
+     "expect": "explPicked"
+    },
+    {
+     "target": "explain-switch",
+     "title": "Explanations off",
+     "text": {
+      "guided": "Turn Explanations off again.",
+      "standard": "Turn Explanations off again.",
+      "expert": "Turn Explanations off again.",
+      "author": "Turn Explanations off again."
+     },
+     "action": "explOff",
+     "expect": "explOff"
+    },
+    {
+     "target": "pause",
+     "title": "Pause motion",
+     "text": {
+      "guided": "Press Pause motion: the waiting mark stands still.",
+      "standard": "Press Pause motion: the waiting mark stands still.",
+      "expert": "Press Pause motion: the waiting mark stands still.",
+      "author": "Press Pause motion: the waiting mark stands still."
+     },
+     "action": "pauseOn",
+     "expect": "paused"
+    },
+    {
+     "target": "pause",
+     "title": "Resume",
+     "text": {
+      "guided": "Press Resume motion.",
+      "standard": "Press Resume motion.",
+      "expert": "Press Resume motion.",
+      "author": "Press Resume motion."
+     },
+     "action": "pauseOff",
+     "expect": "notPaused"
+    },
+    {
+     "target": "palettes",
+     "title": "Another palette",
+     "text": {
+      "guided": "Choose the olive dot.",
+      "standard": "Choose the olive dot.",
+      "expert": "Choose the olive dot.",
+      "author": "Choose the olive dot."
+     },
+     "action": "palOlive",
+     "expect": "palOlive"
+    },
+    {
+     "target": "palettes",
+     "title": "Back",
+     "text": {
+      "guided": "Choose the rose dot.",
+      "standard": "Choose the rose dot.",
+      "expert": "Choose the rose dot.",
+      "author": "Choose the rose dot."
+     },
+     "action": "palRose",
+     "expect": "palRose"
+    },
+    {
+     "target": "workflow",
+     "title": "The workflow",
+     "text": {
+      "guided": "Press the workflow chip: the list of workflows opens.",
+      "standard": "Press the workflow chip: the list of workflows opens.",
+      "expert": "Press the workflow chip: the list of workflows opens.",
+      "author": "Press the workflow chip: the list of workflows opens."
+     },
+     "action": "wfOpen",
+     "expect": "wfOpen"
+    },
+    {
+     "target": "workflow-list",
+     "title": "The list",
+     "text": {
+      "guided": "Five workflows, the same as in the viewer.",
+      "standard": "Five workflows, the same as in the viewer.",
+      "expert": "Five workflows, the same as in the viewer.",
+      "author": "Five workflows, the same as in the viewer."
+     }
+    },
+    {
+     "target": "workflow",
+     "title": "Choose one",
+     "text": {
+      "guided": "Choose Preprocess a recording.",
+      "standard": "The analysis is the same in every workflow: it reads the preprocessed recording.",
+      "expert": "The workflow decides the steps of the viewer.",
+      "author": "Nothing of the analysis depends on it."
+     },
+     "action": "wfPick",
+     "expect": "wfPicked"
+    },
+    {
+     "target": "link",
+     "title": "The workbench",
+     "text": {
+      "guided": "This button opens the preprocessing workbench.",
+      "standard": "In the application the recording, the span, the selection and the exclusions travel with you.",
+      "expert": "In this prototype each screen starts from the same seeded recording; its hover text says so.",
+      "author": "The two layouts are linked both ways."
+     }
+    },
+    {
+     "target": "status-state",
+     "title": "The steps applied",
+     "text": {
+      "guided": "Each chip opens the State page.",
+      "standard": "Each chip opens the State page.",
+      "expert": "Each chip opens the State page.",
+      "author": "Each chip opens the State page."
+     }
+    },
+    {
+     "target": "status-job",
+     "title": "What is computed",
+     "text": {
+      "guided": "While something computes, the mark turns here and in the panel.",
+      "standard": "The waiting mark, with what is computed; the controls stay usable.",
+      "expert": "The wait is simulated in the prototype and labelled so.",
+      "author": "A newer request replaces an older one."
+     }
+    },
+    {
+     "target": "more-map",
+     "title": "Recompute",
+     "text": {
+      "guided": "Open the map's options.",
+      "standard": "Open the map's options.",
+      "expert": "Open the map's options.",
+      "author": "Open the map's options."
+     },
+     "action": "moreMap",
+     "expect": "moreMap"
+    },
+    {
+     "target": "pop-map",
+     "title": "Recompute it",
+     "text": {
+      "guided": "Press Recompute: the statistics are computed again.",
+      "standard": "Each view says where its numbers come from: computed now, or read from the saved results.",
+      "expert": "Saved results are proposed: a folder beside the recordings, one manifest per result.",
+      "author": "A result is read back only when its manifest matches."
+     },
+     "action": "recompute",
+     "expect": "recomputed"
+    },
+    {
+     "target": "tutorials",
+     "title": "The tutorials",
+     "text": {
+      "guided": "The last button of the rail, at its foot, opens the list of every tour of this screen.",
+      "standard": "The last button of the rail, at its foot, opens the list of every tour of this screen.",
+      "expert": "The last button of the rail, at its foot, opens the list of every tour of this screen.",
+      "author": "The last button of the rail, at its foot, opens the list of every tour of this screen."
+     },
+     "action": "moreClose",
+     "expect": "moreClosed"
+    },
+    {
+     "target": "layers",
+     "title": "Author",
+     "text": {
+      "guided": "Choose Author.",
+      "standard": "Choose Author.",
+      "expert": "Choose Author.",
+      "author": "Choose Author."
+     },
+     "action": "layerAuthor",
+     "expect": "isAuthor"
+    },
+    {
+     "target": "layers",
+     "title": "Guided again",
+     "text": {
+      "guided": "Choose Guided.",
+      "standard": "Choose Guided.",
+      "expert": "Choose Guided.",
+      "author": "Choose Guided."
+     },
+     "action": "layerGuided",
+     "expect": "isGuided"
+    }
+   ]
+  }
+ ]
+}

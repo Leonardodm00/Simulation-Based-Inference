@@ -1,5 +1,6 @@
 // The workbench's drawing: pure Canvas 2-D functions, one per view, on a shared time axis [t0, t0 + len) seconds.
-// Flat and quiet (the viewer's minimal look): hairlines in the palette's line colour, marks in its accent. Every
+// Flat and quiet (the viewer's minimal look): hairlines in the palette's line colour, marks in its accent; a map's
+// colour is its statistic's ramp (benchCore rampColor, contract C8), never a rainbow; text never takes a ramp colour. Every
 // view draws what the frame computed; nothing here computes a value of the chain. No "{{" and no closing script tag.
 function benchDraw() {
   var SANS = 'Inter, system-ui, sans-serif', MONO = "'JetBrains Mono', ui-monospace, monospace";
@@ -153,13 +154,69 @@ function benchDraw() {
     d.bounds.forEach(function (b) { if (b.t < d.ta || b.t > d.ta + d.tl) return; var x = Math.round(X(b.t)) + 0.5; ctx.beginPath(); ctx.moveTo(x, top); ctx.lineTo(x, base); ctx.stroke(); ctx.fillText(b.label, x + 4, base - 14); });
     ctx.restore();
   }
-  var VIEWS = { raw: raw, raster: raster, counts: counts, ifr: ifr, overview: overview, stack: stack, probe: probe, big: big };
+
+  // ---------------------------------------------------------------- the working layout's own panels (D-218)
+  // The map's place: a square of P x P cells, centred, above a strip kept for nothing (the scale is HTML).
+  function mapGeo(w, h, P) { var cs = Math.max(4, Math.floor(Math.min((w - 16) / P, (h - 12) / P))); return { P: P, cs: cs, x0: Math.floor((w - cs * P) / 2), y0: 6 }; }
+  function probeGeo(w, h, P) { var cs = Math.max(4, Math.floor(Math.min((w - 16) / P, (h - 22) / P))); return { P: P, cs: cs, x0: Math.floor((w - cs * P) / 2), y0: 4 }; }
+  var RAMP = function (C, fam) { return C[fam] || C.seq1; };
+  // A hole's mark (the probe's marks): excluded by hand a cross, below the lower threshold a dashed ring, above the
+  // upper one a triangle, the statistic undefined a short dash. Never a fill: a hole is not a value.
+  function holeMark(ctx, why, cx, cy, r, C) {
+    ctx.lineWidth = 1.2;
+    if (why === 'hand') { ctx.strokeStyle = C.flag; ctx.beginPath(); ctx.moveTo(cx - r, cy - r); ctx.lineTo(cx + r, cy + r); ctx.moveTo(cx + r, cy - r); ctx.lineTo(cx - r, cy + r); ctx.stroke(); }
+    else if (why === 'below') { ctx.save(); ctx.setLineDash([2, 2]); ctx.strokeStyle = C.muted; ctx.beginPath(); ctx.arc(cx, cy, r, 0, 6.283185307); ctx.stroke(); ctx.restore(); }
+    else if (why === 'above') { ctx.strokeStyle = C.flag; ctx.beginPath(); ctx.moveTo(cx, cy - r); ctx.lineTo(cx + r, cy + r * 0.8); ctx.lineTo(cx - r, cy + r * 0.8); ctx.closePath(); ctx.stroke(); }
+    else { ctx.strokeStyle = C.muted; ctx.beginPath(); ctx.moveTo(cx - r * 0.6, cy); ctx.lineTo(cx + r * 0.6, cy); ctx.stroke(); }
+  }
+  function map(ctx, w, h, d, C) {
+    var M = d.M, g = mapGeo(w, h, M.P), ramp = RAMP(C, M.stat.fam), col = function (v) { return d.rc(ramp, v, M.lo, M.hi); };
+    d.geo = g; d.drawnCells = 0; d.drawnHoles = 0;
+    if (d.mode === 'interp' && d.img) { var I = d.img.img, N = I.length, px = g.cs * (M.P - 1) / (N - 1), ox = g.x0 + g.cs / 2, oy = g.y0 + g.cs / 2;
+      for (var i = 0; i < N; i++) for (var j = 0; j < N; j++) { var v = I[i][j]; if (v !== v) continue; ctx.fillStyle = col(v); ctx.fillRect(ox + (j - 0.5) * px, oy + (i - 0.5) * px, px + 0.6, px + 0.6); d.drawnCells++; } }
+    M.cells.forEach(function (q) { var x = g.x0 + q.c * g.cs, y = g.y0 + q.r * g.cs, cx = x + g.cs / 2, cy = y + g.cs / 2;
+      if (q.why) { ctx.strokeStyle = C.line; ctx.lineWidth = 1; ctx.strokeRect(x + 0.5, y + 0.5, g.cs - 1, g.cs - 1); holeMark(ctx, q.why, cx, cy, Math.max(2, g.cs * 0.28), C); d.drawnHoles++; return; }
+      if (d.mode !== 'interp') { ctx.fillStyle = col(q.v); ctx.fillRect(x + 1, y + 1, g.cs - 2, g.cs - 2); d.drawnCells++; }
+      else { ctx.fillStyle = C.ink; ctx.globalAlpha = 0.35; ctx.beginPath(); ctx.arc(cx, cy, 1.2, 0, 6.283185307); ctx.fill(); ctx.globalAlpha = 1; } });
+    if (d.hover) { var hq = M.cells.filter(function (q) { return q.e === d.hover.e; })[0]; if (hq) { ctx.strokeStyle = C.ink; ctx.lineWidth = 1.5; ctx.strokeRect(g.x0 + hq.c * g.cs + 1, g.y0 + hq.r * g.cs + 1, g.cs - 2, g.cs - 2); } }
+  }
+  // The statistic over the whole well: one dot per electrode counted (seeded jitter), the quartile box and the median.
+  function well(ctx, w, h, d, C) {
+    var sm = d.M.summary, v = sm.sorted, L = 16, Rr = w - 16, lo = d.M.lo, hi = d.M.hi, X = function (x) { return hi === lo ? (L + Rr) / 2 : L + (Math.min(hi, Math.max(lo, x)) - lo) / (hi - lo) * (Rr - L); };
+    var mid = Math.round(h * 0.45), bh = Math.min(28, h * 0.3);
+    ctx.strokeStyle = C.line; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(L, h - 18.5); ctx.lineTo(Rr, h - 18.5); ctx.stroke();
+    ctx.fillStyle = C.muted; ctx.font = '11px ' + MONO; ctx.textBaseline = 'bottom'; ctx.textAlign = 'left'; ctx.fillText(d.lab ? d.lab.lo : '', L, h - 2); ctx.textAlign = 'right'; ctx.fillText(d.lab ? d.lab.hi : '', Rr, h - 2);
+    ctx.textAlign = 'left'; ctx.textBaseline = 'top'; ctx.fillText(d.lab ? d.lab.n : '', L, 4);
+    if (!v.length) return;
+    ctx.fillStyle = C.ink; ctx.globalAlpha = 0.45;
+    v.forEach(function (x, i) { var j = ((i * 2654435761) % 1000) / 1000 - 0.5; ctx.beginPath(); ctx.arc(X(x), mid + j * bh * 1.6, 2, 0, 6.283185307); ctx.fill(); }); ctx.globalAlpha = 1;
+    ctx.strokeStyle = C.accent; ctx.lineWidth = 1.5; ctx.strokeRect(Math.round(X(sm.q1)) + 0.5, mid - bh / 2, Math.max(1, Math.round(X(sm.q3) - X(sm.q1))), bh);
+    ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(Math.round(X(sm.med)) + 0.5, mid - bh / 2 - 4); ctx.lineTo(Math.round(X(sm.med)) + 0.5, mid + bh / 2 + 4); ctx.stroke();
+    d.xs = { q1: X(sm.q1), med: X(sm.med), q3: X(sm.q3) };
+  }
+  function pprobe(ctx, w, h, d, C) { var g = probeGeo(w, h, d.P); probe(ctx, w, h, { geo: g, cells: d.cells, P: d.P, pitch: d.pitch }, C); d.geo = g; }
+  // The windows of the region over the whole recording: the trace, each window shaded in turn, the bins left out.
+  function windows(ctx, w, h, d, C) {
+    var L = 64, Rr = w - PAD.r, base = h - 18, top = 8, K = d.K, X = function (k) { return L + k / Math.max(1, K) * (Rr - L); }, mx = 0, k;
+    for (k = 0; k < d.x.length; k++) if (d.x[k] > mx) mx = d.x[k]; if (mx <= 0) mx = 1;
+    d.starts.forEach(function (s0, j) { ctx.fillStyle = C.accent; ctx.globalAlpha = j % 2 ? 0.08 : 0.16; ctx.fillRect(X(s0), top, X(s0 + d.W) - X(s0), base - top); }); ctx.globalAlpha = 1;
+    ctx.strokeStyle = C.ink; ctx.lineWidth = 1; ctx.beginPath(); var cols = Math.max(1, Math.floor(Rr - L));
+    for (var c = 0; c < cols; c++) { var a = Math.floor(c / cols * K), b = Math.max(a + 1, Math.floor((c + 1) / cols * K)), hi = 0; for (k = a; k < Math.min(K, b); k++) if (d.x[k] > hi) hi = d.x[k];
+      var y = base - hi / mx * (base - top); if (c) ctx.lineTo(L + c + 0.5, y); else ctx.moveTo(L + 0.5, y); }
+    ctx.stroke();
+    ctx.fillStyle = C.muted; ctx.font = '11px ' + MONO; ctx.textAlign = 'right'; ctx.textBaseline = 'middle'; ctx.fillText(String(Math.round(mx * 1000) / 1000), L - 8, top); ctx.fillText('0', L - 8, base);
+    ctx.textAlign = 'left'; ctx.textBaseline = 'bottom'; ctx.fillText('0 s', L, h - 2); ctx.textAlign = 'right'; ctx.fillText((Math.round(d.T * 10) / 10) + ' s', Rr, h - 2);
+    ctx.textAlign = 'left'; ctx.textBaseline = 'top'; d.starts.forEach(function (s0, j) { ctx.fillStyle = C.muted; ctx.fillText('window ' + (j + 1), X(s0) + 4, top + 2); });
+  }
+  var VIEWS = { raw: raw, raster: raster, counts: counts, ifr: ifr, overview: overview, stack: stack, probe: probe, big: big, map: map, well: well, pprobe: pprobe, windows: windows };
   function draw(ctx, view, w, h, dpr, d, C, wait, spin) {
-    clear(ctx, w * dpr, h * dpr, C); frame(ctx, w, h, dpr, C);
+    clear(ctx, w * dpr, h * dpr, C);
+    if (view === 'spin') { ctx.setTransform(dpr, 0, 0, dpr, 0, 0); if (wait) spin(ctx, w / 2, h / 2, Math.min(w, h) / 2 - 1, wait.t, C.accent, wait.calm); return; }
+    frame(ctx, w, h, dpr, C);
     if (d) VIEWS[d.as || view](ctx, w, h, d, C);
     else { ctx.fillStyle = C.muted; ctx.font = '12px ' + SANS; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(wait ? '' : 'nothing to draw', w / 2, h / 2); }
     if (wait) waiting(ctx, w, h, C, wait.t, wait.calm, spin);
   }
-  return { draw: draw, xOf: xOf, PAD: PAD, PL: 92, BL: 64 };
+  return { draw: draw, xOf: xOf, PAD: PAD, PL: 92, BL: 64, mapGeo: mapGeo, probeGeo: probeGeo };
 }
 if (typeof module !== 'undefined') module.exports = benchDraw;

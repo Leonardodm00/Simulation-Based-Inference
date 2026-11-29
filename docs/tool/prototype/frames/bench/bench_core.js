@@ -165,16 +165,17 @@ function benchCore(P) {
     return { trains: trains, proc: pr, sweep: s };
   }
   // ------------------------------------------------------------------ PROPOSED: the upper firing-rate threshold
-  // Electrodes whose rate is above mfr_max_hz are left out as sbitool/windows.py subregions leaves out an excluded
+  // The electrodes excluded by hand (hand) and those whose rate is above mfr_max_hz are left out as sbitool/windows.py subregions leaves out an excluded
   // electrode: their rates are removed before the extractor's partition_subregions (prep_core partition). Checked
   // against the real subregions(recording, extraction, exclude = the same set).
   function highOut(mfr, mfrMax) { var out = []; if (mfrMax == null) return out;
     Object.keys(mfr).forEach(function (e) { if (mfr[e] > mfrMax) out.push(+e); }); return out.sort(function (a, b) { return a - b; }); }
-  function partitionWith(rec, mfr, cfg, mfrMax) {
-    var excl = highOut(mfr, mfrMax), m2 = {};
-    Object.keys(mfr).forEach(function (e) { if (excl.indexOf(+e) < 0) m2[e] = mfr[e]; });
+  function partitionWith(rec, mfr, cfg, mfrMax, hand) {
+    var excl = highOut(mfr, mfrMax), H = {}, m2 = {};
+    (hand || []).forEach(function (e) { H[e] = true; });
+    Object.keys(mfr).forEach(function (e) { if (excl.indexOf(+e) < 0 && !H[e]) m2[e] = mfr[e]; });
     var part = P.partition(rec.coords, m2, cfg.n_subsets, cfg.electrodes_per_subset, cfg.mfr_threshold_hz);
-    part.excludedHigh = excl;
+    part.excludedHigh = excl; part.excludedHand = Object.keys(H).map(Number).filter(function (e) { return e in mfr; }).sort(function (a, b) { return a - b; });
     return part;
   }
   // ------------------------------------------------------------------ counts on a range of the code's bins
@@ -242,6 +243,114 @@ function benchCore(P) {
     var propOk = prop.every(function (r) { return r.ok !== false; });
     return { codeOk: v.ok, codeRows: v.rows, codeBad: v.bad, codeMessage: v.message, propRows: prop, propOk: propOk, noneRows: none, ok: v.ok && propOk };
   }
+
+  // ------------------------------------------------------------------ the statistics of the map and the whole well
+  // Times in seconds as sbitool/session.py Session holds them (np.asarray(spikes) / fs); a spike is in the span when
+  // t0 <= t < t1 (Session._in_span). Session.statistics: n, n / (t1 - t0) [Hz], scipy.stats.variation(np.diff(t))
+  // (std with ddof 0 over the mean) for n >= CV_MIN_SPIKES = 4, None otherwise. Not in the package: the mean ISI
+  // (contract C7: (s_n - s_1) / (n - 1), defined for n >= 2) and the three burst statistics of shared/bursts.md.
+  var CV_MIN = 4;
+  var BURST_DEFAULT = { a: 0.17, b: 0.3, g: 0.2, dmin: 0.01, m: 3 };
+  // shared/bursts.md, the MaxInterval detector: (1) cut at d_i > b, the candidate of a piece starts at its first
+  // d_i < a and runs to the piece's last spike; (2) a candidate merges into its predecessor iff its gap < g;
+  // (3) kept iff q - p + 1 >= m and s_q - s_p >= D_min. Returns 0-based inclusive [p, q] spike indices.
+  function bursts(s, par) {
+    var n = s.length, out = [], cand = [], a = par.a, b = par.b, i;
+    if (n < 2) return out;
+    var u = 0;
+    for (i = 0; i <= n - 1; i++) {
+      if (i === n - 1 || s[i + 1] - s[i] > b) {             // the piece [u, i]
+        if (i > u) { for (var j = u; j < i; j++) if (s[j + 1] - s[j] < a) { cand.push([j, i]); break; } }
+        u = i + 1; }
+    }
+    var mg = [], prevQ = -1;
+    cand.forEach(function (c) { if (mg.length && (s[c[0]] - s[prevQ]) < par.g) mg[mg.length - 1][1] = c[1]; else mg.push([c[0], c[1]]); prevQ = c[1]; });
+    mg.forEach(function (c) { if (c[1] - c[0] + 1 >= par.m && s[c[1]] - s[c[0]] >= par.dmin) out.push(c); });
+    return out;
+  }
+  function statsOf(samples, fs, t0, t1, par) {
+    var t = [];
+    for (var i = 0; i < samples.length; i++) { var x = samples[i] / fs; if (x >= t0 && x < t1) t.push(x); }
+    var n = t.length, d = [], m = 0, q = 0;
+    for (i = 1; i < n; i++) d.push(t[i] - t[i - 1]);
+    for (i = 0; i < d.length; i++) m += d[i];
+    var mean = d.length ? m / d.length : null;
+    for (i = 0; i < d.length; i++) q += (d[i] - mean) * (d[i] - mean);
+    var B = bursts(t, par || BURST_DEFAULT), inB = 0; B.forEach(function (c) { inB += c[1] - c[0] + 1; });
+    return { n: n, rate: n / (t1 - t0), cv: n >= CV_MIN ? Math.sqrt(q / d.length) / mean : null, meanIsi: n >= 2 ? (t[n - 1] - t[0]) / (n - 1) : null,
+      bursts: B, burstCount: B.length, burstRate: B.length / ((t1 - t0) / 60), burstFrac: n > 0 ? inB / n : null, times: t };
+  }
+  // numpy.quantile's default ("linear"): the value at the fractional rank q (n - 1).
+  function quantile(sorted, q) { var n = sorted.length; if (!n) return null; var h = (n - 1) * q, lo = Math.floor(h), hi = Math.min(n - 1, lo + 1);
+    return sorted[lo] + (h - lo) * (sorted[hi] - sorted[lo]); }
+  function summary(vals) { var v = vals.filter(function (x) { return x !== null && x !== undefined && isFinite(x); }).sort(function (a, b) { return a - b; });
+    return { n: v.length, min: v.length ? v[0] : null, max: v.length ? v[v.length - 1] : null, q1: quantile(v, 0.25), med: quantile(v, 0.5), q3: quantile(v, 0.75), sorted: v }; }
+  // Contract C8: the colour of v on [lo, hi]: t = min(1, max(0, (v - lo) / (hi - lo))), the piecewise-linear
+  // interpolation in sRGB between the ramp's seven steps at t = 0, 1/6, ..., 1; hi = lo gives step 4.
+  function rampColor(ramp, v, lo, hi) {
+    var t = hi === lo ? 0.5 : Math.min(1, Math.max(0, (v - lo) / (hi - lo))), x = t * (ramp.length - 1), k = Math.min(ramp.length - 2, Math.floor(x)), f = x - k;
+    var a = hex(ramp[k]), b = hex(ramp[k + 1]), c = [0, 1, 2].map(function (i) { return Math.round(a[i] + (b[i] - a[i]) * f); });
+    return '#' + c.map(function (q) { return ('0' + q.toString(16)).slice(-2); }).join('').toUpperCase();
+  }
+  function hex(h) { return [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)]; }
+  // ------------------------------------------------------------------ the interpolated map
+  // Contract C1: on a REGULAR grid the map is BILINEAR between the four electrodes of a cell (SpikeInterface's own
+  // activity map, probeinterface Probe.to_image(method="linear"), triangulates the contacts instead: scipy
+  // griddata on a Delaunay triangulation, which agrees at the electrodes and on the grid lines only), as
+  // scipy.interpolate.RegularGridInterpolator
+  // (method "linear") computes it: the cell of a point is j = clip(searchsorted(grid, x, side="right") - 1, 0,
+  // n - 2) on each axis, and the value the weighted sum of its four corners. A hole (an electrode left out or
+  // whose statistic is undefined) is NaN and makes every point whose cell touches it NaN: nothing is
+  // interpolated through a hole. G: values [P][P] (row r, column c), NaN for a hole; sub: points per pitch.
+  function cellOf(x, n) { return Math.max(0, Math.min(n - 2, Math.floor(x))); }   // searchsorted(0 .. n - 1, x, 'right') - 1, clipped
+  function interpMap(G, P, sub) {
+    var N = (P - 1) * sub + 1, img = [];
+    for (var iy = 0; iy < N; iy++) { var row = new Float64Array(N), y = iy / sub, jy = cellOf(y, P), fy = y - jy;
+      for (var ix = 0; ix < N; ix++) { var x = ix / sub, jx = cellOf(x, P), fx = x - jx;
+        row[ix] = G[jy][jx] * (1 - fy) * (1 - fx) + G[jy][jx + 1] * (1 - fy) * fx + G[jy + 1][jx] * fy * (1 - fx) + G[jy + 1][jx + 1] * fy * fx; }
+      img.push(row); }
+    return img;
+  }
+  // The optional smoothing: a Gaussian of sigma = width / step pixels, scipy.ndimage.gaussian_filter (mode
+  // "reflect", truncate 4.0: prep_core smooth along the rows, then the columns). Holes stay holes: the image's
+  // valid values (holes set to 0) and its mask of valid points are filtered alike, and the value is their ratio on
+  // the valid points (normalised convolution), so a hole never smooths in as a zero (contract C2): G[V] / G[M]
+  // where G[M] >= 0.5 and M = 1, empty elsewhere. parts = true also returns G[V] and G[M] (for the check).
+  function smooth2d(img, sigma, parts) {
+    var N = img.length, M = img[0].length;
+    function gf(A) { var R = A.map(function (r) { return P.smooth(r, sigma); }), out = [];
+      for (var i = 0; i < N; i++) out.push(new Float64Array(M));
+      for (var j = 0; j < M; j++) { var col = new Float64Array(N); for (i = 0; i < N; i++) col[i] = R[i][j]; var c2 = P.smooth(col, sigma); for (i = 0; i < N; i++) out[i][j] = c2[i]; }
+      return out; }
+    var V = img.map(function (r) { return Float64Array.from(r, function (x) { return isNaN(x) ? 0 : x; }); }),
+      Mk = img.map(function (r) { return Float64Array.from(r, function (x) { return isNaN(x) ? 0 : 1; }); });
+    var A = gf(V), B = gf(Mk);
+    var out = img.map(function (r, i) { return Float64Array.from(r, function (x, j) { return isNaN(x) || !(B[i][j] >= 0.5) ? NaN : A[i][j] / B[i][j]; }); });
+    return parts ? { out: out, GV: A, GM: B } : out;
+  }
+  // ------------------------------------------------------------------ the arrangement of the panels
+  // Eight zones, 2 rows of 4 (SpikeInterface-GUI's scheme): z1..z4 the top row, z5..z8 the bottom one. In zone
+  // order, a zone holding a panel stretches first downwards (top row only, when the zone below is empty), then to
+  // the right while every cell of the column to its right, in its rows, is empty and not yet taken. Rows and
+  // columns that no panel reaches give their room to the others.
+  function zoneLayout(zones) {
+    var taken = {}, rects = [], has = function (r, c) { return !!zones['z' + (r * 4 + c + 1)]; };
+    for (var z = 0; z < 8; z++) { var id = zones['z' + (z + 1)]; if (!id) continue;
+      var r = Math.floor(z / 4), c = z % 4, rs = 1, cs = 1;
+      if (r === 0 && !has(1, c) && !taken['1,' + c]) rs = 2;
+      for (;;) { var nc = c + cs; if (nc > 3) break; var free = true;
+        for (var rr = r; rr < r + rs; rr++) if (has(rr, nc) || taken[rr + ',' + nc]) free = false;
+        if (!free) break; cs++; }
+      for (var a = r; a < r + rs; a++) for (var b = c; b < c + cs; b++) taken[a + ',' + b] = id;
+      rects.push({ zone: 'z' + (z + 1), panel: id, row: r, col: c, rowSpan: rs, colSpan: cs }); }
+    var colsUsed = [0, 1, 2, 3].filter(function (q) { return [0, 1].some(function (p) { return taken[p + ',' + q]; }); }),
+      rowsUsed = [0, 1].filter(function (p) { return [0, 1, 2, 3].some(function (q) { return taken[p + ',' + q]; }); });
+    var cw = 1 / Math.max(1, colsUsed.length), rh = 1 / Math.max(1, rowsUsed.length);
+    rects.forEach(function (R) { var c0 = colsUsed.filter(function (q) { return q < R.col; }).length, cn = colsUsed.filter(function (q) { return q >= R.col && q < R.col + R.colSpan; }).length;
+      var r0 = rowsUsed.filter(function (q) { return q < R.row; }).length, rn = rowsUsed.filter(function (q) { return q >= R.row && q < R.row + R.rowSpan; }).length;
+      R.x = c0 * cw; R.y = r0 * rh; R.w = cn * cw; R.h = rn * rh; });
+    return { rects: rects, taken: taken, cols: colsUsed, rows: rowsUsed };
+  }
   // ------------------------------------------------------------------ simulated waiting (labelled in the frame)
   // A short delay per step, seeded by the request's key, that grows with the size of the request.
   function delayMs(key, base, perUnit, units) { var hsh = 0; for (var i = 0; i < key.length; i++) hsh = (Math.imul(hsh, 31) + key.charCodeAt(i)) | 0;
@@ -249,6 +358,6 @@ function benchCore(P) {
   return { h32: h32, voltageSpan: voltageSpan, butterBandSOS: butterBandSOS, sosZi: sosZi, sosfilt: sosfilt, sosfiltfilt: sosfiltfilt, reference: reference,
     processSpan: processSpan, chunkStarts: chunkStarts, noiseLevels: noiseLevels, madFast: madFast, blockPlan: blockPlan, blockOf: blockOf, detectSpan: detectSpan, highOut: highOut, partitionWith: partitionWith,
     countsRange: countsRange, traceRange: traceRange, isclose: isclose, pyRepr: pyRepr, extractionVsBank: extractionVsBank, compliance: compliance,
-    delayMs: delayMs, ORDER: ORDER };
+    delayMs: delayMs, ORDER: ORDER, bursts: bursts, statsOf: statsOf, quantile: quantile, summary: summary, interpMap: interpMap, smooth2d: smooth2d, zoneLayout: zoneLayout, rampColor: rampColor, BURST_DEFAULT: BURST_DEFAULT, CV_MIN: CV_MIN };
 }
 if (typeof module !== 'undefined') module.exports = benchCore;

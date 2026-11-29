@@ -82,12 +82,12 @@
    "expand": "fill",
    "is_interactive": true
   },
-  "Inspect.dc.html": {
+  "Analysis.dc.html": {
    "x": 0,
    "y": 2500,
    "w": 1440,
    "h": 900,
-   "title": "Data inspector · probe, electrodes, traces, statistics",
+   "title": "Data analysis · electrode, culture, spikes, bursts",
    "expand": "fill",
    "is_interactive": true
   },
@@ -96,7 +96,7 @@
    "y": 2500,
    "w": 1440,
    "h": 900,
-   "title": "Preprocessing workbench · live, from raw data or spike trains to the windows",
+   "title": "Preprocessing workbench · panels, with its own submenu",
    "expand": "fill",
    "is_interactive": true
   }
@@ -110,7 +110,7 @@
   "Builder.dc.html",
   "Arms.dc.html",
   "Preprocess.dc.html",
-  "Inspect.dc.html",
+  "Analysis.dc.html",
   "PrepBench.dc.html"
  ],
  "notes": {
@@ -131,7 +131,7 @@
   "work": {
    "x": 0,
    "y": 2420,
-   "text": "The working screens: the data inspector and the preprocessing workbench",
+   "text": "The working layouts: data analysis and the preprocessing workbench. Only panels at rest; every option is in the layout’s own submenu, on the left edge.",
    "kind": "title1",
    "maxW": 2960
   }

@@ -1994,6 +1994,633 @@
     "bundle": "STUB bundle text for stat_peak_amplitude",
     "match": "STUB match text for stat_peak_amplitude"
    }
+  },
+  "stat_mean_isi": {
+   "name": "Stat mean isi",
+   "unit": "",
+   "guided": "STUB text for stat_mean_isi (the texts are being written).",
+   "standard": {
+    "interacts": "STUB text for stat_mean_isi (the texts are being written).",
+    "changes": "STUB text for stat_mean_isi (the texts are being written).",
+    "typical": "STUB text for stat_mean_isi (the texts are being written)."
+   },
+   "expert": {
+    "math": "STUB text for stat_mean_isi (the texts are being written).",
+    "range": "STUB text for stat_mean_isi (the texts are being written).",
+    "code": "STUB text for stat_mean_isi (the texts are being written)."
+   },
+   "author": {
+    "bundle": "STUB text for stat_mean_isi (the texts are being written).",
+    "match": "STUB text for stat_mean_isi (the texts are being written)."
+   }
+  },
+  "stat_burst_count": {
+   "name": "Stat burst count",
+   "unit": "",
+   "guided": "STUB text for stat_burst_count (the texts are being written).",
+   "standard": {
+    "interacts": "STUB text for stat_burst_count (the texts are being written).",
+    "changes": "STUB text for stat_burst_count (the texts are being written).",
+    "typical": "STUB text for stat_burst_count (the texts are being written)."
+   },
+   "expert": {
+    "math": "STUB text for stat_burst_count (the texts are being written).",
+    "range": "STUB text for stat_burst_count (the texts are being written).",
+    "code": "STUB text for stat_burst_count (the texts are being written)."
+   },
+   "author": {
+    "bundle": "STUB text for stat_burst_count (the texts are being written).",
+    "match": "STUB text for stat_burst_count (the texts are being written)."
+   }
+  },
+  "stat_burst_spike_fraction": {
+   "name": "Stat burst spike fraction",
+   "unit": "",
+   "guided": "STUB text for stat_burst_spike_fraction (the texts are being written).",
+   "standard": {
+    "interacts": "STUB text for stat_burst_spike_fraction (the texts are being written).",
+    "changes": "STUB text for stat_burst_spike_fraction (the texts are being written).",
+    "typical": "STUB text for stat_burst_spike_fraction (the texts are being written)."
+   },
+   "expert": {
+    "math": "STUB text for stat_burst_spike_fraction (the texts are being written).",
+    "range": "STUB text for stat_burst_spike_fraction (the texts are being written).",
+    "code": "STUB text for stat_burst_spike_fraction (the texts are being written)."
+   },
+   "author": {
+    "bundle": "STUB text for stat_burst_spike_fraction (the texts are being written).",
+    "match": "STUB text for stat_burst_spike_fraction (the texts are being written)."
+   }
+  },
+  "workflow_kind": {
+   "name": "Workflow kind",
+   "unit": "",
+   "guided": "STUB text for workflow_kind (the texts are being written).",
+   "standard": {
+    "interacts": "STUB text for workflow_kind (the texts are being written).",
+    "changes": "STUB text for workflow_kind (the texts are being written).",
+    "typical": "STUB text for workflow_kind (the texts are being written)."
+   },
+   "expert": {
+    "math": "STUB text for workflow_kind (the texts are being written).",
+    "range": "STUB text for workflow_kind (the texts are being written).",
+    "code": "STUB text for workflow_kind (the texts are being written)."
+   },
+   "author": {
+    "bundle": "STUB text for workflow_kind (the texts are being written).",
+    "match": "STUB text for workflow_kind (the texts are being written)."
+   }
+  },
+  "panel_arrangement": {
+   "name": "Panel arrangement",
+   "unit": "",
+   "guided": "STUB text for panel_arrangement (the texts are being written).",
+   "standard": {
+    "interacts": "STUB text for panel_arrangement (the texts are being written).",
+    "changes": "STUB text for panel_arrangement (the texts are being written).",
+    "typical": "STUB text for panel_arrangement (the texts are being written)."
+   },
+   "expert": {
+    "math": "STUB text for panel_arrangement (the texts are being written).",
+    "range": "STUB text for panel_arrangement (the texts are being written).",
+    "code": "STUB text for panel_arrangement (the texts are being written)."
+   },
+   "author": {
+    "bundle": "STUB text for panel_arrangement (the texts are being written).",
+    "match": "STUB text for panel_arrangement (the texts are being written)."
+   }
+  },
+  "arrangement_preset": {
+   "name": "Arrangement preset",
+   "unit": "",
+   "guided": "STUB text for arrangement_preset (the texts are being written).",
+   "standard": {
+    "interacts": "STUB text for arrangement_preset (the texts are being written).",
+    "changes": "STUB text for arrangement_preset (the texts are being written).",
+    "typical": "STUB text for arrangement_preset (the texts are being written)."
+   },
+   "expert": {
+    "math": "STUB text for arrangement_preset (the texts are being written).",
+    "range": "STUB text for arrangement_preset (the texts are being written).",
+    "code": "STUB text for arrangement_preset (the texts are being written)."
+   },
+   "author": {
+    "bundle": "STUB text for arrangement_preset (the texts are being written).",
+    "match": "STUB text for arrangement_preset (the texts are being written)."
+   }
+  },
+  "compliance_status": {
+   "name": "Compliance status",
+   "unit": "",
+   "guided": "STUB text for compliance_status (the texts are being written).",
+   "standard": {
+    "interacts": "STUB text for compliance_status (the texts are being written).",
+    "changes": "STUB text for compliance_status (the texts are being written).",
+    "typical": "STUB text for compliance_status (the texts are being written)."
+   },
+   "expert": {
+    "math": "STUB text for compliance_status (the texts are being written).",
+    "range": "STUB text for compliance_status (the texts are being written).",
+    "code": "STUB text for compliance_status (the texts are being written)."
+   },
+   "author": {
+    "bundle": "STUB text for compliance_status (the texts are being written).",
+    "match": "STUB text for compliance_status (the texts are being written)."
+   }
+  },
+  "reference_simulated_data": {
+   "name": "Reference simulated data",
+   "unit": "",
+   "guided": "STUB text for reference_simulated_data (the texts are being written).",
+   "standard": {
+    "interacts": "STUB text for reference_simulated_data (the texts are being written).",
+    "changes": "STUB text for reference_simulated_data (the texts are being written).",
+    "typical": "STUB text for reference_simulated_data (the texts are being written)."
+   },
+   "expert": {
+    "math": "STUB text for reference_simulated_data (the texts are being written).",
+    "range": "STUB text for reference_simulated_data (the texts are being written).",
+    "code": "STUB text for reference_simulated_data (the texts are being written)."
+   },
+   "author": {
+    "bundle": "STUB text for reference_simulated_data (the texts are being written).",
+    "match": "STUB text for reference_simulated_data (the texts are being written)."
+   }
+  },
+  "state_chain": {
+   "name": "State chain",
+   "unit": "",
+   "guided": "STUB text for state_chain (the texts are being written).",
+   "standard": {
+    "interacts": "STUB text for state_chain (the texts are being written).",
+    "changes": "STUB text for state_chain (the texts are being written).",
+    "typical": "STUB text for state_chain (the texts are being written)."
+   },
+   "expert": {
+    "math": "STUB text for state_chain (the texts are being written).",
+    "range": "STUB text for state_chain (the texts are being written).",
+    "code": "STUB text for state_chain (the texts are being written)."
+   },
+   "author": {
+    "bundle": "STUB text for state_chain (the texts are being written).",
+    "match": "STUB text for state_chain (the texts are being written)."
+   }
+  },
+  "state_is_filtered": {
+   "name": "State is filtered",
+   "unit": "",
+   "guided": "STUB text for state_is_filtered (the texts are being written).",
+   "standard": {
+    "interacts": "STUB text for state_is_filtered (the texts are being written).",
+    "changes": "STUB text for state_is_filtered (the texts are being written).",
+    "typical": "STUB text for state_is_filtered (the texts are being written)."
+   },
+   "expert": {
+    "math": "STUB text for state_is_filtered (the texts are being written).",
+    "range": "STUB text for state_is_filtered (the texts are being written).",
+    "code": "STUB text for state_is_filtered (the texts are being written)."
+   },
+   "author": {
+    "bundle": "STUB text for state_is_filtered (the texts are being written).",
+    "match": "STUB text for state_is_filtered (the texts are being written)."
+   }
+  },
+  "config_block": {
+   "name": "Config block",
+   "unit": "",
+   "guided": "STUB text for config_block (the texts are being written).",
+   "standard": {
+    "interacts": "STUB text for config_block (the texts are being written).",
+    "changes": "STUB text for config_block (the texts are being written).",
+    "typical": "STUB text for config_block (the texts are being written)."
+   },
+   "expert": {
+    "math": "STUB text for config_block (the texts are being written).",
+    "range": "STUB text for config_block (the texts are being written).",
+    "code": "STUB text for config_block (the texts are being written)."
+   },
+   "author": {
+    "bundle": "STUB text for config_block (the texts are being written).",
+    "match": "STUB text for config_block (the texts are being written)."
+   }
+  },
+  "map_statistic": {
+   "name": "Map statistic",
+   "unit": "",
+   "guided": "STUB text for map_statistic (the texts are being written).",
+   "standard": {
+    "interacts": "STUB text for map_statistic (the texts are being written).",
+    "changes": "STUB text for map_statistic (the texts are being written).",
+    "typical": "STUB text for map_statistic (the texts are being written)."
+   },
+   "expert": {
+    "math": "STUB text for map_statistic (the texts are being written).",
+    "range": "STUB text for map_statistic (the texts are being written).",
+    "code": "STUB text for map_statistic (the texts are being written)."
+   },
+   "author": {
+    "bundle": "STUB text for map_statistic (the texts are being written).",
+    "match": "STUB text for map_statistic (the texts are being written)."
+   }
+  },
+  "map_mode": {
+   "name": "Map mode",
+   "unit": "",
+   "guided": "STUB text for map_mode (the texts are being written).",
+   "standard": {
+    "interacts": "STUB text for map_mode (the texts are being written).",
+    "changes": "STUB text for map_mode (the texts are being written).",
+    "typical": "STUB text for map_mode (the texts are being written)."
+   },
+   "expert": {
+    "math": "STUB text for map_mode (the texts are being written).",
+    "range": "STUB text for map_mode (the texts are being written).",
+    "code": "STUB text for map_mode (the texts are being written)."
+   },
+   "author": {
+    "bundle": "STUB text for map_mode (the texts are being written).",
+    "match": "STUB text for map_mode (the texts are being written)."
+   }
+  },
+  "map_smooth_um": {
+   "name": "Map smooth um",
+   "unit": "",
+   "guided": "STUB text for map_smooth_um (the texts are being written).",
+   "standard": {
+    "interacts": "STUB text for map_smooth_um (the texts are being written).",
+    "changes": "STUB text for map_smooth_um (the texts are being written).",
+    "typical": "STUB text for map_smooth_um (the texts are being written)."
+   },
+   "expert": {
+    "math": "STUB text for map_smooth_um (the texts are being written).",
+    "range": "STUB text for map_smooth_um (the texts are being written).",
+    "code": "STUB text for map_smooth_um (the texts are being written)."
+   },
+   "author": {
+    "bundle": "STUB text for map_smooth_um (the texts are being written).",
+    "match": "STUB text for map_smooth_um (the texts are being written)."
+   }
+  },
+  "map_color_range": {
+   "name": "Map color range",
+   "unit": "",
+   "guided": "STUB text for map_color_range (the texts are being written).",
+   "standard": {
+    "interacts": "STUB text for map_color_range (the texts are being written).",
+    "changes": "STUB text for map_color_range (the texts are being written).",
+    "typical": "STUB text for map_color_range (the texts are being written)."
+   },
+   "expert": {
+    "math": "STUB text for map_color_range (the texts are being written).",
+    "range": "STUB text for map_color_range (the texts are being written).",
+    "code": "STUB text for map_color_range (the texts are being written)."
+   },
+   "author": {
+    "bundle": "STUB text for map_color_range (the texts are being written).",
+    "match": "STUB text for map_color_range (the texts are being written)."
+   }
+  },
+  "stat_well_summary": {
+   "name": "Stat well summary",
+   "unit": "",
+   "guided": "STUB text for stat_well_summary (the texts are being written).",
+   "standard": {
+    "interacts": "STUB text for stat_well_summary (the texts are being written).",
+    "changes": "STUB text for stat_well_summary (the texts are being written).",
+    "typical": "STUB text for stat_well_summary (the texts are being written)."
+   },
+   "expert": {
+    "math": "STUB text for stat_well_summary (the texts are being written).",
+    "range": "STUB text for stat_well_summary (the texts are being written).",
+    "code": "STUB text for stat_well_summary (the texts are being written)."
+   },
+   "author": {
+    "bundle": "STUB text for stat_well_summary (the texts are being written).",
+    "match": "STUB text for stat_well_summary (the texts are being written)."
+   }
+  },
+  "burst_max_begin_isi_s": {
+   "name": "Burst max begin isi s",
+   "unit": "",
+   "guided": "STUB text for burst_max_begin_isi_s (the texts are being written).",
+   "standard": {
+    "interacts": "STUB text for burst_max_begin_isi_s (the texts are being written).",
+    "changes": "STUB text for burst_max_begin_isi_s (the texts are being written).",
+    "typical": "STUB text for burst_max_begin_isi_s (the texts are being written)."
+   },
+   "expert": {
+    "math": "STUB text for burst_max_begin_isi_s (the texts are being written).",
+    "range": "STUB text for burst_max_begin_isi_s (the texts are being written).",
+    "code": "STUB text for burst_max_begin_isi_s (the texts are being written)."
+   },
+   "author": {
+    "bundle": "STUB text for burst_max_begin_isi_s (the texts are being written).",
+    "match": "STUB text for burst_max_begin_isi_s (the texts are being written)."
+   }
+  },
+  "burst_max_end_isi_s": {
+   "name": "Burst max end isi s",
+   "unit": "",
+   "guided": "STUB text for burst_max_end_isi_s (the texts are being written).",
+   "standard": {
+    "interacts": "STUB text for burst_max_end_isi_s (the texts are being written).",
+    "changes": "STUB text for burst_max_end_isi_s (the texts are being written).",
+    "typical": "STUB text for burst_max_end_isi_s (the texts are being written)."
+   },
+   "expert": {
+    "math": "STUB text for burst_max_end_isi_s (the texts are being written).",
+    "range": "STUB text for burst_max_end_isi_s (the texts are being written).",
+    "code": "STUB text for burst_max_end_isi_s (the texts are being written)."
+   },
+   "author": {
+    "bundle": "STUB text for burst_max_end_isi_s (the texts are being written).",
+    "match": "STUB text for burst_max_end_isi_s (the texts are being written)."
+   }
+  },
+  "burst_min_ibi_s": {
+   "name": "Burst min ibi s",
+   "unit": "",
+   "guided": "STUB text for burst_min_ibi_s (the texts are being written).",
+   "standard": {
+    "interacts": "STUB text for burst_min_ibi_s (the texts are being written).",
+    "changes": "STUB text for burst_min_ibi_s (the texts are being written).",
+    "typical": "STUB text for burst_min_ibi_s (the texts are being written)."
+   },
+   "expert": {
+    "math": "STUB text for burst_min_ibi_s (the texts are being written).",
+    "range": "STUB text for burst_min_ibi_s (the texts are being written).",
+    "code": "STUB text for burst_min_ibi_s (the texts are being written)."
+   },
+   "author": {
+    "bundle": "STUB text for burst_min_ibi_s (the texts are being written).",
+    "match": "STUB text for burst_min_ibi_s (the texts are being written)."
+   }
+  },
+  "burst_min_duration_s": {
+   "name": "Burst min duration s",
+   "unit": "",
+   "guided": "STUB text for burst_min_duration_s (the texts are being written).",
+   "standard": {
+    "interacts": "STUB text for burst_min_duration_s (the texts are being written).",
+    "changes": "STUB text for burst_min_duration_s (the texts are being written).",
+    "typical": "STUB text for burst_min_duration_s (the texts are being written)."
+   },
+   "expert": {
+    "math": "STUB text for burst_min_duration_s (the texts are being written).",
+    "range": "STUB text for burst_min_duration_s (the texts are being written).",
+    "code": "STUB text for burst_min_duration_s (the texts are being written)."
+   },
+   "author": {
+    "bundle": "STUB text for burst_min_duration_s (the texts are being written).",
+    "match": "STUB text for burst_min_duration_s (the texts are being written)."
+   }
+  },
+  "burst_min_spikes": {
+   "name": "Burst min spikes",
+   "unit": "",
+   "guided": "STUB text for burst_min_spikes (the texts are being written).",
+   "standard": {
+    "interacts": "STUB text for burst_min_spikes (the texts are being written).",
+    "changes": "STUB text for burst_min_spikes (the texts are being written).",
+    "typical": "STUB text for burst_min_spikes (the texts are being written)."
+   },
+   "expert": {
+    "math": "STUB text for burst_min_spikes (the texts are being written).",
+    "range": "STUB text for burst_min_spikes (the texts are being written).",
+    "code": "STUB text for burst_min_spikes (the texts are being written)."
+   },
+   "author": {
+    "bundle": "STUB text for burst_min_spikes (the texts are being written).",
+    "match": "STUB text for burst_min_spikes (the texts are being written)."
+   }
+  },
+  "analysis_mode": {
+   "name": "Analysis mode",
+   "unit": "",
+   "guided": "STUB text for analysis_mode (the texts are being written).",
+   "standard": {
+    "interacts": "STUB text for analysis_mode (the texts are being written).",
+    "changes": "STUB text for analysis_mode (the texts are being written).",
+    "typical": "STUB text for analysis_mode (the texts are being written)."
+   },
+   "expert": {
+    "math": "STUB text for analysis_mode (the texts are being written).",
+    "range": "STUB text for analysis_mode (the texts are being written).",
+    "code": "STUB text for analysis_mode (the texts are being written)."
+   },
+   "author": {
+    "bundle": "STUB text for analysis_mode (the texts are being written).",
+    "match": "STUB text for analysis_mode (the texts are being written)."
+   }
+  },
+  "isi_window_ms": {
+   "name": "Isi window ms",
+   "unit": "",
+   "guided": "STUB text for isi_window_ms (the texts are being written).",
+   "standard": {
+    "interacts": "STUB text for isi_window_ms (the texts are being written).",
+    "changes": "STUB text for isi_window_ms (the texts are being written).",
+    "typical": "STUB text for isi_window_ms (the texts are being written)."
+   },
+   "expert": {
+    "math": "STUB text for isi_window_ms (the texts are being written).",
+    "range": "STUB text for isi_window_ms (the texts are being written).",
+    "code": "STUB text for isi_window_ms (the texts are being written)."
+   },
+   "author": {
+    "bundle": "STUB text for isi_window_ms (the texts are being written).",
+    "match": "STUB text for isi_window_ms (the texts are being written)."
+   }
+  },
+  "isi_bin_ms": {
+   "name": "Isi bin ms",
+   "unit": "",
+   "guided": "STUB text for isi_bin_ms (the texts are being written).",
+   "standard": {
+    "interacts": "STUB text for isi_bin_ms (the texts are being written).",
+    "changes": "STUB text for isi_bin_ms (the texts are being written).",
+    "typical": "STUB text for isi_bin_ms (the texts are being written)."
+   },
+   "expert": {
+    "math": "STUB text for isi_bin_ms (the texts are being written).",
+    "range": "STUB text for isi_bin_ms (the texts are being written).",
+    "code": "STUB text for isi_bin_ms (the texts are being written)."
+   },
+   "author": {
+    "bundle": "STUB text for isi_bin_ms (the texts are being written).",
+    "match": "STUB text for isi_bin_ms (the texts are being written)."
+   }
+  },
+  "raster_order": {
+   "name": "Raster order",
+   "unit": "",
+   "guided": "STUB text for raster_order (the texts are being written).",
+   "standard": {
+    "interacts": "STUB text for raster_order (the texts are being written).",
+    "changes": "STUB text for raster_order (the texts are being written).",
+    "typical": "STUB text for raster_order (the texts are being written)."
+   },
+   "expert": {
+    "math": "STUB text for raster_order (the texts are being written).",
+    "range": "STUB text for raster_order (the texts are being written).",
+    "code": "STUB text for raster_order (the texts are being written)."
+   },
+   "author": {
+    "bundle": "STUB text for raster_order (the texts are being written).",
+    "match": "STUB text for raster_order (the texts are being written)."
+   }
+  },
+  "raster_selection": {
+   "name": "Raster selection",
+   "unit": "",
+   "guided": "STUB text for raster_selection (the texts are being written).",
+   "standard": {
+    "interacts": "STUB text for raster_selection (the texts are being written).",
+    "changes": "STUB text for raster_selection (the texts are being written).",
+    "typical": "STUB text for raster_selection (the texts are being written)."
+   },
+   "expert": {
+    "math": "STUB text for raster_selection (the texts are being written).",
+    "range": "STUB text for raster_selection (the texts are being written).",
+    "code": "STUB text for raster_selection (the texts are being written)."
+   },
+   "author": {
+    "bundle": "STUB text for raster_selection (the texts are being written).",
+    "match": "STUB text for raster_selection (the texts are being written)."
+   }
+  },
+  "burst_duration_s": {
+   "name": "Burst duration s",
+   "unit": "",
+   "guided": "STUB text for burst_duration_s (the texts are being written).",
+   "standard": {
+    "interacts": "STUB text for burst_duration_s (the texts are being written).",
+    "changes": "STUB text for burst_duration_s (the texts are being written).",
+    "typical": "STUB text for burst_duration_s (the texts are being written)."
+   },
+   "expert": {
+    "math": "STUB text for burst_duration_s (the texts are being written).",
+    "range": "STUB text for burst_duration_s (the texts are being written).",
+    "code": "STUB text for burst_duration_s (the texts are being written)."
+   },
+   "author": {
+    "bundle": "STUB text for burst_duration_s (the texts are being written).",
+    "match": "STUB text for burst_duration_s (the texts are being written)."
+   }
+  },
+  "burst_size_spikes": {
+   "name": "Burst size spikes",
+   "unit": "",
+   "guided": "STUB text for burst_size_spikes (the texts are being written).",
+   "standard": {
+    "interacts": "STUB text for burst_size_spikes (the texts are being written).",
+    "changes": "STUB text for burst_size_spikes (the texts are being written).",
+    "typical": "STUB text for burst_size_spikes (the texts are being written)."
+   },
+   "expert": {
+    "math": "STUB text for burst_size_spikes (the texts are being written).",
+    "range": "STUB text for burst_size_spikes (the texts are being written).",
+    "code": "STUB text for burst_size_spikes (the texts are being written)."
+   },
+   "author": {
+    "bundle": "STUB text for burst_size_spikes (the texts are being written).",
+    "match": "STUB text for burst_size_spikes (the texts are being written)."
+   }
+  },
+  "meta_recording": {
+   "name": "Meta recording",
+   "unit": "",
+   "guided": "STUB text for meta_recording (the texts are being written).",
+   "standard": {
+    "interacts": "STUB text for meta_recording (the texts are being written).",
+    "changes": "STUB text for meta_recording (the texts are being written).",
+    "typical": "STUB text for meta_recording (the texts are being written)."
+   },
+   "expert": {
+    "math": "STUB text for meta_recording (the texts are being written).",
+    "range": "STUB text for meta_recording (the texts are being written).",
+    "code": "STUB text for meta_recording (the texts are being written)."
+   },
+   "author": {
+    "bundle": "STUB text for meta_recording (the texts are being written).",
+    "match": "STUB text for meta_recording (the texts are being written)."
+   }
+  },
+  "meta_channels": {
+   "name": "Meta channels",
+   "unit": "",
+   "guided": "STUB text for meta_channels (the texts are being written).",
+   "standard": {
+    "interacts": "STUB text for meta_channels (the texts are being written).",
+    "changes": "STUB text for meta_channels (the texts are being written).",
+    "typical": "STUB text for meta_channels (the texts are being written)."
+   },
+   "expert": {
+    "math": "STUB text for meta_channels (the texts are being written).",
+    "range": "STUB text for meta_channels (the texts are being written).",
+    "code": "STUB text for meta_channels (the texts are being written)."
+   },
+   "author": {
+    "bundle": "STUB text for meta_channels (the texts are being written).",
+    "match": "STUB text for meta_channels (the texts are being written)."
+   }
+  },
+  "meta_annotations": {
+   "name": "Meta annotations",
+   "unit": "",
+   "guided": "STUB text for meta_annotations (the texts are being written).",
+   "standard": {
+    "interacts": "STUB text for meta_annotations (the texts are being written).",
+    "changes": "STUB text for meta_annotations (the texts are being written).",
+    "typical": "STUB text for meta_annotations (the texts are being written)."
+   },
+   "expert": {
+    "math": "STUB text for meta_annotations (the texts are being written).",
+    "range": "STUB text for meta_annotations (the texts are being written).",
+    "code": "STUB text for meta_annotations (the texts are being written)."
+   },
+   "author": {
+    "bundle": "STUB text for meta_annotations (the texts are being written).",
+    "match": "STUB text for meta_annotations (the texts are being written)."
+   }
+  },
+  "meta_probe": {
+   "name": "Meta probe",
+   "unit": "",
+   "guided": "STUB text for meta_probe (the texts are being written).",
+   "standard": {
+    "interacts": "STUB text for meta_probe (the texts are being written).",
+    "changes": "STUB text for meta_probe (the texts are being written).",
+    "typical": "STUB text for meta_probe (the texts are being written)."
+   },
+   "expert": {
+    "math": "STUB text for meta_probe (the texts are being written).",
+    "range": "STUB text for meta_probe (the texts are being written).",
+    "code": "STUB text for meta_probe (the texts are being written)."
+   },
+   "author": {
+    "bundle": "STUB text for meta_probe (the texts are being written).",
+    "match": "STUB text for meta_probe (the texts are being written)."
+   }
+  },
+  "meta_provenance": {
+   "name": "Meta provenance",
+   "unit": "",
+   "guided": "STUB text for meta_provenance (the texts are being written).",
+   "standard": {
+    "interacts": "STUB text for meta_provenance (the texts are being written).",
+    "changes": "STUB text for meta_provenance (the texts are being written).",
+    "typical": "STUB text for meta_provenance (the texts are being written)."
+   },
+   "expert": {
+    "math": "STUB text for meta_provenance (the texts are being written).",
+    "range": "STUB text for meta_provenance (the texts are being written).",
+    "code": "STUB text for meta_provenance (the texts are being written)."
+   },
+   "author": {
+    "bundle": "STUB text for meta_provenance (the texts are being written).",
+    "match": "STUB text for meta_provenance (the texts are being written)."
+   }
   }
  },
  "names": {

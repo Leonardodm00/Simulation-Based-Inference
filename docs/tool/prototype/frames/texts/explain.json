@@ -1787,7 +1787,7 @@
     "code": "Proposed; not in the code. Today: sbitool/recordings/si.py: from_recording. Candidate: spikeinterface.preprocessing.bandpass_filter (preprocessing/filter.py)."
    },
    "author": {
-    "bundle": "Proposed, not built: no bundle or configuration holds it today. If adopted it would be written under the configuration's separate key for proposed settings and fixed when the model is prepared, like the extraction.",
+    "bundle": "Proposed, not built: no bundle holds it and the package reads no configuration key for it today. The configuration block writes it under _proposed, a note that today's package ignores; if adopted it would be fixed when the model is prepared, like the extraction.",
     "match": "Proposed: it would have to match the filtering used for the training data's spikes; the simulated data are spike trains, so it has no counterpart there."
    }
   },
@@ -1806,7 +1806,7 @@
     "code": "Proposed; not in the code. Today: sbitool/recordings/si.py: from_recording. Candidate: spikeinterface.preprocessing.common_reference."
    },
    "author": {
-    "bundle": "Proposed, not built: no bundle or configuration holds it today. If adopted it would be written under the configuration's separate key for proposed settings and fixed when the model is prepared, like the extraction.",
+    "bundle": "Proposed, not built: no bundle holds it and the package reads no configuration key for it today. The configuration block writes it under _proposed, a note that today's package ignores; if adopted it would be fixed when the model is prepared, like the extraction.",
     "match": "Proposed: it would have to match the referencing used for the training data's spikes."
    }
   },
@@ -1825,7 +1825,7 @@
     "code": "Proposed; not in the code. Today: sbitool/schema.py EXTRACTION_KEYS; Sbi-extractor extractor/channel_subset_extraction.py: partition_subregions; sbitool/windows.py: subregions (exclude)."
    },
    "author": {
-    "bundle": "Proposed, not built: no bundle or configuration holds it today. If adopted it would be written under the configuration's separate key for proposed settings and fixed when the model is prepared, like the extraction. The simulated bank's extraction would have to apply the same upper threshold.",
+    "bundle": "Proposed, not built: no bundle holds it and the package reads no configuration key for it today. The configuration block writes it under _proposed, a note that today's package ignores; if adopted it would be fixed when the model is prepared, like the extraction. The simulated bank's extraction would have to apply the same upper threshold.",
     "match": "Proposed: the simulated data's extraction would need the same rule; the bank's sidecar records no such threshold today."
    }
   },
@@ -1944,22 +1944,22 @@
    }
   },
   "stat_burst": {
-   "name": "Burst statistic",
-   "unit": "",
-   "guided": "A measure of the bursts of an electrode. Its definition has not been chosen yet, so it is not computed and nothing is shown for it.",
+   "name": "Burst rate",
+   "unit": "bursts/min",
+   "guided": "How many bursts an electrode has per minute in the chosen span. A burst is a quick run of spikes, found by fixed rules on the gaps between spikes; an electrode with no burst has a rate of 0.",
    "standard": {
-    "interacts": "Not defined yet: the user has not chosen the definition of this statistic. Nothing works with it until a definition is chosen.",
-    "changes": "Not defined yet: the user has not chosen the definition of this statistic. It changes nothing.",
-    "typical": "Not defined yet: the user has not chosen the definition of this statistic. There are no values."
+    "interacts": "Uses the five burst thresholds and the span; it counts the same bursts as the burst count, divided by the span's length in minutes. Only spikes inside the span are used, so a burst crossing an edge of the span is seen by its part inside.",
+    "changes": "Only what is shown: the burst statistics enter neither the extraction, nor the windows, nor the training.",
+    "typical": "0 when no burst is found, which is always so with fewer spikes in the span than the fewest spikes in a burst. At the default thresholds an electrode firing regularly faster than about 5.9 spikes per second is one long burst, so it has one burst over the span."
    },
    "expert": {
-    "math": "Not defined yet: the user has not chosen the definition of this statistic. No formula is given.",
-    "range": "Not defined yet: the user has not chosen the definition of this statistic. No code computes it; a definition is to be proposed and confirmed first.",
-    "code": "Not defined yet: the user has not chosen the definition of this statistic. Nothing in the code reads it."
+    "math": "BR_{e}(t_{0}, t_{1}) = K_{e}(t_{0}, t_{1}) / ((t_{1} − t_{0}) / 60) [bursts per minute], with K_{e}(t_{0}, t_{1}) the number of bursts kept by the MaxInterval method, with the five values used in a published comparison of burst detectors on multi-electrode-array recordings (thresholds a, b, g, D_{min}, m) on the spikes of electrode e in [t_{0}, t_{1}), 0 ≤ t_{0} < t_{1} ≤ T_{rec}; K_{e} = 0 gives 0, never an undefined value.",
+    "range": "≥ 0 bursts per minute. Defined; not yet in the package (Session.statistics returns n, rate_hz, isi_cv): the frames compute it from the definition.",
+    "code": "Not in the package (sbitool/session.py: statistics, STAT_KEYS). The definition's reference: docs/tool/checks/burst_definition_check.py: by_definition and ref_port (a line-by-line port of the reference R implementation of the method), which agree on 6000 random and planted trains; statistics there: rate_per_min = k / ((t1 - t0) / 60)."
    },
    "author": {
-    "bundle": "Not defined yet: the user has not chosen the definition of this statistic. Not part of a bundle.",
-    "match": "Not defined yet: the user has not chosen the definition of this statistic. Nothing has to match it."
+    "bundle": "Not part of a bundle, of the extraction or of any configuration the package reads: the burst statistics describe a recording for inspection and enter neither the extraction, nor the windows, nor the training.",
+    "match": "Compare it only between results made with the same five thresholds. As a rate it can be compared between spans of different length, but a burst cut by an edge of the span is counted from its part inside."
    }
   },
   "stat_noise_level": {
@@ -1977,7 +1977,7 @@
     "code": "Proposed for display. Today: sbitool/recordings/si.py: from_recording (NOISE_SEED); spikeinterface core/recording_tools.py: get_noise_levels, _noise_level_chunk; core/time_series_tools.py: get_random_sample_slices."
    },
    "author": {
-    "bundle": "Not part of a bundle: computed on a recording for display.",
+    "bundle": "Not part of a bundle. Proposed: the package does not compute it today; if adopted, it would be computed on a raw recording for display. The map lists it as proposed and draws no value for it.",
     "match": "It is measured on the whole recording, not on a span; compare it only between recordings in the same units."
    }
   },
@@ -1996,8 +1996,635 @@
     "code": "Proposed for display. Today: sbitool/recordings/si.py: from_recording; spikeinterface sortingcomponents/peak_detection/by_channel.py: compute (amplitude field)."
    },
    "author": {
-    "bundle": "Not part of a bundle: computed on a recording for display.",
+    "bundle": "Not part of a bundle. Proposed: the package does not compute it today; if adopted, it would be computed on a raw recording for display. The map lists it as proposed and draws no value for it.",
     "match": "Only for raw voltage; spike trains carry no amplitudes."
+   }
+  },
+  "burst_max_begin_isi_s": {
+   "name": "Largest interval that starts a burst",
+   "unit": "s",
+   "guided": "The longest gap between two spikes that can start a burst: a burst begins where two successive spikes are closer together than this. The same value is used for every electrode.",
+   "standard": {
+    "interacts": "Works with the largest interval inside a burst, which must be at least as long: the spike train is first cut wherever a gap is longer than that one, and inside each piece the burst starts at the first gap shorter than this one. Shorter is required strictly: a gap exactly this long does not start a burst.",
+    "changes": "Where bursts start and whether a run of spikes is a burst at all; so the burst count, the burst rate, the share of spikes in bursts and the bursts' durations and sizes. Nothing else: the extraction, the windows and the model do not use it.",
+    "typical": "0.17 s by default. Because it is an absolute time, an electrode firing regularly faster than about 5.9 spikes per second (every gap below 0.17 s) is one long burst over the whole span."
+   },
+   "expert": {
+    "math": "With s_{1} ≤ … ≤ s_{n} the spike times of electrode e in the span [t_{0}, t_{1}), 0 ≤ t_{0} < t_{1} ≤ T_{rec} [s], n = n_{e}(t_{0}, t_{1}), and d_{i} = s_{i+1} − s_{i}, i = 1, …, n − 1, the intervals [s]: the train is cut at every i with d_{i} > b into pieces [u, v]; in a piece with v > u, p = min{i ∈ {u, …, v − 1} : d_{i} < a} starts the piece's candidate burst (the spikes p, …, v), and a piece with no such i carries none; a is this threshold. Phase 1 (detection) of the MaxInterval method, with the five values used in a published comparison of burst detectors on multi-electrode-array recordings.",
+    "range": "0 < a ≤ b [s]; default 0.17 s. Defined; not yet in the package (Session.statistics returns n, rate_hz, isi_cv): the frames compute it from the definition.",
+    "code": "Not in the package (sbitool/session.py: statistics, STAT_KEYS). The definition's reference: docs/tool/checks/burst_definition_check.py: by_definition and ref_port (a line-by-line port of the reference R implementation of the method), which agree on 6000 random and planted trains; DEFAULTS a = 0.17."
+   },
+   "author": {
+    "bundle": "Not part of a bundle, of the extraction or of any configuration the package reads: the burst statistics describe a recording for inspection and enter neither the extraction, nor the windows, nor the training.",
+    "match": "Nothing has to match the simulated data. Compare bursts between electrodes or recordings only when they were found with the same five thresholds; a must stay at most b."
+   }
+  },
+  "burst_max_end_isi_s": {
+   "name": "Largest interval inside a burst",
+   "unit": "s",
+   "guided": "The longest gap allowed between two spikes inside a burst: a longer gap ends the burst. The same value is used for every electrode.",
+   "standard": {
+    "interacts": "It must be at least the interval that starts a burst. It also decides whether the smallest gap between bursts does anything: when that gap is not longer than this one, two bursts are always further apart than it, so nothing is ever joined (the case at the defaults). Ending requires a longer gap: a gap exactly this long stays inside the burst.",
+    "changes": "Where bursts end, and so how long they are and how many spikes they hold; with it the burst count, the burst rate and the share of spikes in bursts.",
+    "typical": "0.3 s by default."
+   },
+   "expert": {
+    "math": "With s_{1} ≤ … ≤ s_{n} the spike times of electrode e in the span [t_{0}, t_{1}), 0 ≤ t_{0} < t_{1} ≤ T_{rec} [s], n = n_{e}(t_{0}, t_{1}), and d_{i} = s_{i+1} − s_{i}, i = 1, …, n − 1, the intervals [s]: the train is cut at every i with d_{i} > b, b this threshold: pieces [u, v] of consecutive spikes with d_{j} ≤ b for u ≤ j < v; a candidate burst (p, v) ends at its piece's last spike v. Two consecutive candidates lie in different pieces, so the gap between them, G_{k} = s_{p_{k}} − s_{q_{k−1}}, contains an interval above b: G_{k} > b, and with g ≤ b the merging (G_{k} < g) never acts.",
+    "range": "b ≥ a > 0 [s]; default 0.3 s. Defined; not yet in the package (Session.statistics returns n, rate_hz, isi_cv): the frames compute it from the definition.",
+    "code": "Not in the package (sbitool/session.py: statistics, STAT_KEYS). The definition's reference: docs/tool/checks/burst_definition_check.py: by_definition and ref_port (a line-by-line port of the reference R implementation of the method), which agree on 6000 random and planted trains (by_definition: cuts where d > b); its check (S1) confirms on random trains that g ≤ b never merges."
+   },
+   "author": {
+    "bundle": "Not part of a bundle, of the extraction or of any configuration the package reads: the burst statistics describe a recording for inspection and enter neither the extraction, nor the windows, nor the training.",
+    "match": "Nothing has to match the simulated data. Keep b at least a; compare bursts only between results made with the same five thresholds."
+   }
+  },
+  "burst_min_ibi_s": {
+   "name": "Smallest gap between bursts",
+   "unit": "s",
+   "guided": "Two bursts closer together than this are joined into one. At the default values this never happens, because ending a burst already needs a longer gap.",
+   "standard": {
+    "interacts": "Acts only when it is longer than the largest interval inside a burst; otherwise two bursts are always further apart than it and nothing is joined. Joining requires a gap strictly shorter than it, measured from the last spike of one burst to the first spike of the next; a chain of close bursts becomes one burst.",
+    "changes": "When it acts: fewer and longer bursts with more spikes each. The spikes lying between two joined bursts become part of the joined burst, so the share of spikes in bursts can grow.",
+    "typical": "0.2 s by default; with the default 0.3 s inside a burst it has no effect."
+   },
+   "expert": {
+    "math": "For consecutive candidates (p_{k−1}, q_{k−1}) and (p_{k}, q_{k}) of electrode e in [t_{0}, t_{1}), the gap is G_{k} = s_{p_{k}} − s_{q_{k−1}} [s]; candidate k is merged into its predecessor iff G_{k} < g, g this threshold, giving (p_{k−1}, q_{k}); chains merge into one. Inactive when g ≤ b, since then G_{k} > b ≥ g. Phase 2 (merging) of the MaxInterval method, with the five values used in a published comparison of burst detectors on multi-electrode-array recordings.",
+    "range": "g ≥ 0 [s]; default 0.2 s; g = 0 never merges. Defined; not yet in the package (Session.statistics returns n, rate_hz, isi_cv): the frames compute it from the definition.",
+    "code": "Not in the package (sbitool/session.py: statistics, STAT_KEYS). The definition's reference: docs/tool/checks/burst_definition_check.py: by_definition and ref_port (a line-by-line port of the reference R implementation of the method), which agree on 6000 random and planted trains (ref_port phase 2: merge backwards every burst whose gap to the previous one is < g); the check's control case shows merges for g > b."
+   },
+   "author": {
+    "bundle": "Not part of a bundle, of the extraction or of any configuration the package reads: the burst statistics describe a recording for inspection and enter neither the extraction, nor the windows, nor the training.",
+    "match": "Nothing has to match the simulated data. Compare bursts only between results made with the same five thresholds."
+   }
+  },
+  "burst_min_duration_s": {
+   "name": "Shortest burst",
+   "unit": "s",
+   "guided": "A burst lasting less than this, from its first spike to its last, is not counted. The same value is used for every electrode.",
+   "standard": {
+    "interacts": "Applied after the bursts are found and joined, together with the smallest number of spikes: a burst must pass both. A burst exactly this long is kept: only shorter ones are rejected.",
+    "changes": "Removes very short bursts, such as a few spikes at almost the same moment. As it grows the burst count, the rate and the share of spikes in bursts can only fall.",
+    "typical": "0.01 s by default. Three spikes at the same time last 0 s and are rejected; three spikes over 0.1 s are kept."
+   },
+   "expert": {
+    "math": "A burst (p, q) of electrode e in [t_{0}, t_{1}) is kept iff q − p + 1 ≥ m and s_{q} − s_{p} ≥ D_{min}, D_{min} this threshold [s] and m the smallest number of spikes. Phase 3 (quality) of the MaxInterval method, with the five values used in a published comparison of burst detectors on multi-electrode-array recordings.",
+    "range": "D_{min} ≥ 0 [s]; default 0.01 s. Defined; not yet in the package (Session.statistics returns n, rate_hz, isi_cv): the frames compute it from the definition.",
+    "code": "Not in the package (sbitool/session.py: statistics, STAT_KEYS). The definition's reference: docs/tool/checks/burst_definition_check.py: by_definition and ref_port (a line-by-line port of the reference R implementation of the method), which agree on 6000 random and planted trains (phase 3: rejected when the duration < D_min or the size < m); its edge cases: three equal times rejected, three spikes over 0.1 s kept."
+   },
+   "author": {
+    "bundle": "Not part of a bundle, of the extraction or of any configuration the package reads: the burst statistics describe a recording for inspection and enter neither the extraction, nor the windows, nor the training.",
+    "match": "Nothing has to match the simulated data. Compare bursts only between results made with the same five thresholds."
+   }
+  },
+  "burst_min_spikes": {
+   "name": "Fewest spikes in a burst",
+   "unit": "spikes",
+   "guided": "A burst with fewer spikes than this is not counted. An electrode with fewer spikes than this in the span has no burst.",
+   "standard": {
+    "interacts": "Applied with the shortest duration, after the bursts are found and joined: a burst must pass both. An electrode with fewer spikes in the span than this value has a burst count and a burst rate of 0, and a share of spikes in bursts of 0 when it has any spike: never an undefined value.",
+    "changes": "Fewer and larger bursts as it grows; with it, a lower burst count and rate.",
+    "typical": "3 by default; the smallest value allowed is 2."
+   },
+   "expert": {
+    "math": "A burst (p, q) is kept iff q − p + 1 ≥ m, m this threshold, and s_{q} − s_{p} ≥ D_{min}; for n_{e}(t_{0}, t_{1}) < m no burst is kept, K_{e}(t_{0}, t_{1}) = 0. Phase 3 (quality) of the MaxInterval method, with the five values used in a published comparison of burst detectors on multi-electrode-array recordings.",
+    "range": "Integer m ≥ 2; default 3. Defined; not yet in the package (Session.statistics returns n, rate_hz, isi_cv): the frames compute it from the definition.",
+    "code": "Not in the package (sbitool/session.py: statistics, STAT_KEYS). The definition's reference: docs/tool/checks/burst_definition_check.py: by_definition and ref_port (a line-by-line port of the reference R implementation of the method), which agree on 6000 random and planted trains (phase 3: rejected when the size < m)."
+   },
+   "author": {
+    "bundle": "Not part of a bundle, of the extraction or of any configuration the package reads: the burst statistics describe a recording for inspection and enter neither the extraction, nor the windows, nor the training.",
+    "match": "Nothing has to match the simulated data. Compare bursts only between results made with the same five thresholds."
+   }
+  },
+  "stat_burst_count": {
+   "name": "Burst count",
+   "unit": "bursts",
+   "guided": "How many bursts an electrode has in the chosen span. A burst is a quick run of spikes, found by fixed rules on the gaps between spikes; no burst found is a count of 0.",
+   "standard": {
+    "interacts": "Uses the five burst thresholds and the span; the burst rate is this count divided by the span's length in minutes. Only spikes inside the span are used, so a burst crossing an edge of the span is seen by its part inside.",
+    "changes": "Only what is shown: the burst statistics enter neither the extraction, nor the windows, nor the training.",
+    "typical": "An integer from 0 up; 0 is always so with fewer spikes in the span than the fewest spikes in a burst."
+   },
+   "expert": {
+    "math": "K_{e}(t_{0}, t_{1}) = the number of bursts (p_{k}, q_{k}), k = 1, …, K_{e}, kept by the MaxInterval method, with the five values used in a published comparison of burst detectors on multi-electrode-array recordings (phases 1 to 3, thresholds a, b, g, D_{min}, m) on the spikes of electrode e in [t_{0}, t_{1}), 0 ≤ t_{0} < t_{1} ≤ T_{rec}; a count, 0 when no burst is kept.",
+    "range": "Integer ≥ 0. Defined; not yet in the package (Session.statistics returns n, rate_hz, isi_cv): the frames compute it from the definition.",
+    "code": "Not in the package (sbitool/session.py: statistics, STAT_KEYS). The definition's reference: docs/tool/checks/burst_definition_check.py: by_definition and ref_port (a line-by-line port of the reference R implementation of the method), which agree on 6000 random and planted trains; statistics there: k = len(bursts)."
+   },
+   "author": {
+    "bundle": "Not part of a bundle, of the extraction or of any configuration the package reads: the burst statistics describe a recording for inspection and enter neither the extraction, nor the windows, nor the training.",
+    "match": "Compare it only over spans of the same length and with the same five thresholds."
+   }
+  },
+  "stat_burst_spike_fraction": {
+   "name": "Share of spikes in bursts",
+   "unit": "",
+   "guided": "The part of an electrode's spikes in the span that belong to bursts, from 0 (none) to 1 (all). It is undefined only when the electrode has no spike in the span, and is then shown as a hole, never as 0.",
+   "standard": {
+    "interacts": "Uses the five burst thresholds and the spike count of the span. With spikes but no burst it is 0. When two bursts are joined, the spikes between them count as burst spikes.",
+    "changes": "Only what is shown: the burst statistics enter neither the extraction, nor the windows, nor the training.",
+    "typical": "Between 0 and 1. Near 1 for an electrode that fires almost only in bursts; exactly 1 for one firing regularly faster than about 5.9 spikes per second at the default thresholds (one long burst)."
+   },
+   "expert": {
+    "math": "f_{e}(t_{0}, t_{1}) = (Σ_{k=1}^{K_{e}} (q_{k} − p_{k} + 1)) / n_{e}(t_{0}, t_{1}) ∈ [0, 1], the bursts (p_{k}, q_{k}) kept by the MaxInterval method, with the five values used in a published comparison of burst detectors on multi-electrode-array recordings on the spikes of electrode e in [t_{0}, t_{1}); defined iff n_{e}(t_{0}, t_{1}) ≥ 1.",
+    "range": "[0, 1]; undefined for n_{e}(t_{0}, t_{1}) = 0 (the reference returns NaN there). Defined; not yet in the package (Session.statistics returns n, rate_hz, isi_cv): the frames compute it from the definition.",
+    "code": "Not in the package (sbitool/session.py: statistics, STAT_KEYS). The definition's reference: docs/tool/checks/burst_definition_check.py: by_definition and ref_port (a line-by-line port of the reference R implementation of the method), which agree on 6000 random and planted trains; statistics there: frac = in_burst / n if n > 0."
+   },
+   "author": {
+    "bundle": "Not part of a bundle, of the extraction or of any configuration the package reads: the burst statistics describe a recording for inspection and enter neither the extraction, nor the windows, nor the training.",
+    "match": "Compare it only between results made with the same five thresholds."
+   }
+  },
+  "stat_mean_isi": {
+   "name": "Mean interval between spikes",
+   "unit": "s",
+   "guided": "The average time between successive spikes of an electrode in the chosen span. It needs at least two spikes; with fewer it is undefined and shown as a hole, never as 0.",
+   "standard": {
+    "interacts": "Computed on the spikes inside the span, like the variability of the intervals, which divides the spread of the same intervals by this mean. It is not the inverse of the firing rate: the rate divides the spike count by the whole span, while the intervals cover only the time from the first spike to the last.",
+    "changes": "Only what is shown.",
+    "typical": "In seconds. For a bursting electrode it mixes the short intervals inside bursts with the long pauses between them, so it says little on its own."
+   },
+   "expert": {
+    "math": "μ_{e}(t_{0}, t_{1}) = (1 / (n − 1)) Σ_{i=1}^{n−1} d_{i} = (s_{n} − s_{1}) / (n − 1) [s], with s_{1} ≤ … ≤ s_{n} the spike times of electrode e in the span [t_{0}, t_{1}), 0 ≤ t_{0} < t_{1} ≤ T_{rec} [s], n = n_{e}(t_{0}, t_{1}), and d_{i} = s_{i+1} − s_{i}, i = 1, …, n − 1, the intervals [s]; defined iff n ≥ 2. The variability of the intervals is CV_{e} = sd(d) / μ_{e} (ddof 0).",
+    "range": "> 0 where defined (a train's sample indices strictly increase). Defined; not yet in the package (Session.statistics returns n, rate_hz, isi_cv): the frames compute it from the spike times. The package's CV uses this mean only inside scipy.stats.variation, for n ≥ 4, and does not return it.",
+    "code": "Not in the package: sbitool/session.py: statistics (STAT_KEYS; variation(np.diff(t))); sbitool/interfaces.py: Recording.check (strictly increasing trains)."
+   },
+   "author": {
+    "bundle": "Not part of a bundle: computed on a recording for display. Defined; not yet in the package: the frames compute it.",
+    "match": "Compare it between electrodes only over the same span; with few spikes it is a noisy estimate."
+   }
+  },
+  "map_statistic": {
+   "name": "Statistic on the map",
+   "unit": "",
+   "guided": "Chooses which number per electrode the map colours the probe with: the spike count, the firing rate, the variability of the intervals, the mean interval, the burst rate, the share of spikes in bursts or the burst count.",
+   "standard": {
+    "interacts": "The colour ramp follows the statistic's kind: one ramp for rates and counts, one for the burst statistics, one for intervals and regularity. The whole-well panel shows the same statistic. Each is computed on the span; electrodes excluded, outside the activity thresholds, or where the statistic is undefined are holes.",
+    "changes": "Only what the map and the whole-well panel show.",
+    "typical": "The level of detail decides how many are listed. The noise level and the peak amplitude are listed only at the expert and author levels, as proposed, and are never drawn."
+   },
+   "expert": {
+    "math": "For each electrode e on the probe, v_{e} = S_{e}(t_{0}, t_{1}) with S one of: n_{e} [spikes], r_{e} [Hz], CV_{e}, μ_{e} [s], BR_{e} [bursts/min], f_{e}, K_{e} [bursts]; each over the span [t_{0}, t_{1}). Built in the package: n, r, CV. Defined, not yet in the package: BR, f, K. Not in the package: μ.",
+    "range": "Seven statistics of the spike trains, plus two proposed ones for raw voltage only (noise level, peak amplitude), not computed by the package and never drawn. Session.statistics(t0, t1) returns n, rate_hz and isi_cv per electrode; the burst statistics are defined and not yet in the package.",
+    "code": "sbitool/session.py: statistics, STAT_KEYS, CV_MIN_SPIKES; the burst statistics' reference: docs/tool/checks/burst_definition_check.py. The colour of a value follows the map's colour rule (see the colour range)."
+   },
+   "author": {
+    "bundle": "Not part of a bundle: a choice of display.",
+    "match": "Nothing to match. Compare maps of a count only over spans of the same length, and maps of the burst statistics only with the same five thresholds."
+   }
+  },
+  "map_mode": {
+   "name": "Map mode",
+   "unit": "",
+   "guided": "Shows the statistic either as one coloured cell per electrode, or as a continuous picture interpolated between the electrodes across the culture, which can also be smoothed. Electrodes without a value are empty in both modes and are never coloured as zero.",
+   "standard": {
+    "interacts": "The interpolated picture uses the smoothing width; the per-electrode picture ignores it. Holes are the electrodes excluded, below or above the activity thresholds, or with the statistic undefined; the interpolation never passes through a hole: every part of the picture that would depend on a hole is left empty.",
+    "changes": "Only the picture: the values per electrode and the whole-well summary are the same in both modes. The interpolated picture shows values between electrodes, where nothing was measured: it is a visual aid.",
+    "typical": "Two modes: per electrode, which shows exactly the values computed, and interpolated."
+   },
+   "expert": {
+    "math": "Per electrode: the cell of electrode e coloured by v_{e}. Interpolated, on a regular grid of pitch Δ [µm] with electrode (r, c) at (x_{c}, y_{r}): a point (x, y) of the cell with corners (x_{c}, y_{r}) and (x_{c+1}, y_{r+1}), with α = (x − x_{c}) / Δ and β = (y − y_{r}) / Δ in [0, 1], gets I(x, y) = (1 − α)(1 − β) v_{r,c} + α(1 − β) v_{r,c+1} + (1 − α) β v_{r+1,c} + α β v_{r+1,c+1} (bilinear), and the cell is left empty when any of its four corners is a hole. On an irregular layout: linear interpolation on the triangles of a Delaunay triangulation of the contacts. SpikeInterface's own activity map triangulates on every layout; on a square grid the triangulation picks one diagonal of each cell arbitrarily, so the two agree at the electrodes and along the grid's lines and differ inside a cell.",
+    "range": "'per electrode' | 'interpolated'. Bilinear on a regular grid (the prototype's probe is regular), with SciPy's RegularGridInterpolator, method 'linear', as the reference; on an irregular layout, probeinterface's Probe.to_image(values, method='linear'), which calls scipy.interpolate.griddata(contact_positions, values, …, method='linear') on a pixel grid of pixel_size µm (default 0.5), NaN outside the contacts' hull; SpikeInterface's plot_peak_activity uses it with pixel_size 0.5. Checked here on a 4 × 4 grid: identical at the contacts and on the grid lines, different inside the cells.",
+    "code": "Not in the package: sbitool draws no map of a statistic (sbitool/plotting/device.py draws the electrodes and the subregions). Libraries: scipy.interpolate.RegularGridInterpolator; probeinterface probe.py: Probe.to_image; spikeinterface widgets/peak_activity.py: PeakActivityMapWidget._plot_one_bin."
+   },
+   "author": {
+    "bundle": "Not part of a bundle: a choice of display.",
+    "match": "Nothing to match. A figure made from the interpolated picture should say that it is interpolated (bilinear on the grid, and smoothed with the width when it is), since its values between electrodes are not measurements; it is not SpikeInterface's triangulated map."
+   }
+  },
+  "map_smooth_um": {
+   "name": "Smoothing of the map",
+   "unit": "µm",
+   "guided": "How much the interpolated picture is blurred, given as a distance on the probe: a larger value spreads each electrode's value over its neighbours. Zero means no smoothing. The places of electrodes without a value stay empty.",
+   "standard": {
+    "interacts": "Acts only in the interpolated mode. A width near the spacing between electrodes, or larger, blends neighbouring electrodes together. The holes are kept out of the smoothing: each smoothed value is an average of the defined values around it only, a hole is never counted as a zero, and a place where too little of the surrounding area has a value is left empty.",
+    "changes": "Only the picture; the values per electrode and the whole-well summary do not change.",
+    "typical": "0 means none. It is a distance in micrometres on the probe, whatever the picture's resolution, so it is best read against the spacing between electrodes."
+   },
+   "expert": {
+    "math": "With V the interpolated image (0 where empty) and M its mask (1 where V is defined, 0 elsewhere), the smoothed map is I_{σ} = G_{σ}[V] / G_{σ}[M] wherever G_{σ}[M] ≥ 0.5 and M = 1, and empty elsewhere (a normalised convolution), with G_{σ}[·] the convolution with the two-dimensional Gaussian G_{σ}(x, y) = exp(−(x^{2} + y^{2}) / (2 σ^{2})) / (2π σ^{2}), σ this width [µm], the Gaussian's standard deviation; σ = 0 leaves the image as it is. Holes stay holes and never count as zero.",
+    "range": "σ ≥ 0 µm; 0 = none. G_{σ} is scipy.ndimage.gaussian_filter with its defaults (mode 'reflect', truncate 4.0: the kernel stops at 4 standard deviations) and sigma = σ / δ pixels, δ the pixel size in µm. A plain gaussian_filter of the image with holes would spread each undefined pixel over every pixel within 4 σ (checked here), and filling the holes with 0 would pull their neighbours toward 0: hence the ratio.",
+    "code": "Not in the package. Library: scipy.ndimage.gaussian_filter (sigma, mode, truncate), applied to V and to M."
+   },
+   "author": {
+    "bundle": "Not part of a bundle: a choice of display.",
+    "match": "Nothing to match. A smoothed map should state its width; two maps are comparable by eye only at the same width."
+   }
+  },
+  "map_color_range": {
+   "name": "Colour range of the map",
+   "unit": "the statistic's unit",
+   "guided": "Which values the two ends of the colour scale stand for: the lowest and the highest value on the map, or two values you fix, so that maps of different recordings or spans can be compared by eye.",
+   "standard": {
+    "interacts": "Uses the ramp of the statistic's kind, seven steps from the least to the most. With the data's own range the ends are the smallest and the largest value among the electrodes that have one; holes do not count. The colour scale always shows the unit and the two end values.",
+    "changes": "Only the colours; no value changes.",
+    "typical": "The data's own range, or two fixed values in the statistic's unit. SpikeInterface's activity map uses the data's own range unless a range is given."
+   },
+   "expert": {
+    "math": "Data's own: [lo, hi] = [min_{e ∈ E_{v}} v_{e}, max_{e ∈ E_{v}} v_{e}], E_{v} the electrodes with a value; fixed: [lo, hi] given, lo < hi, in the statistic's unit. A value v is placed at t = min(1, max(0, (v − lo) / (hi − lo))), and its colour is the piecewise-linear interpolation, in sRGB, between the ramp's seven steps at t = 0, 1/6, …, 1 (step 1 the least, step 7 the most); when hi = lo every value takes step 4. Values outside a fixed range take the end colours.",
+    "range": "The data's own range, or fixed (two values, low below high). SpikeInterface's PeakActivityMapWidget: color_range None (the data's minimum and maximum, through imshow's defaults) or a pair (vmin, vmax).",
+    "code": "Not in the package. Library: spikeinterface widgets/peak_activity.py: PeakActivityMapWidget (color_range)."
+   },
+   "author": {
+    "bundle": "Not part of a bundle: a choice of display.",
+    "match": "Nothing to match. Maps compared by eye need the same fixed range and the same statistic."
+   }
+  },
+  "stat_well_summary": {
+   "name": "Whole-well summary",
+   "unit": "the statistic's unit",
+   "guided": "How the statistic chosen for the map is spread over the electrodes of the well: its distribution, its median and its quartiles, and on how many electrodes it is defined.",
+   "standard": {
+    "interacts": "Shows the statistic of the map, on the same span, over the electrodes on which it is defined and that are neither excluded nor outside the rate thresholds; the count says how many electrodes it counts.",
+    "changes": "Only what is shown.",
+    "typical": "The count can be lower than the number of electrodes in use: the variability of the intervals needs four spikes in the span, the mean interval two, the share of spikes in bursts one."
+   },
+   "expert": {
+    "math": "Over E_{v} = {e : e not excluded, θ_{MFR} ≤ MFR_{e} (and below the proposed upper threshold when set), v_{e} defined}, N_{v} = |E_{v}|: the empirical distribution of {v_{e} : e ∈ E_{v}}, its median Q_{0.5} and its quartiles Q_{0.25}, Q_{0.75}, Q_{p} = numpy.quantile(v, p) with its default (linear) rule; undefined when N_{v} = 0.",
+    "range": "N_{v} from 0 to the number of electrodes. Not in the package: Session.statistics gives the values per electrode only. Quartiles: numpy.quantile, method 'linear' (its default).",
+    "code": "Not in the package: sbitool/session.py: statistics (per electrode)."
+   },
+   "author": {
+    "bundle": "Not part of a bundle: computed on a recording for display.",
+    "match": "Compare it between recordings only for the same statistic, span length and, for the burst statistics, the same five thresholds; state the count with it."
+   }
+  },
+  "workflow_kind": {
+   "name": "Workflow",
+   "unit": "",
+   "guided": "The chain of steps chosen for the work, for example preprocessing a recording, or preprocessing and then inferring. In the preprocessing workbench it decides whether the check against the simulated data takes part: a workflow without inference does not need it.",
+   "standard": {
+    "interacts": "With the reference simulated data, it decides the state of the compliance check: not activated without inference; highlighted when there is inference but no simulated data were given; checked when the reference is known.",
+    "changes": "Which steps the application shows and whether the compliance check appears; never how a step computes.",
+    "typical": "Five workflows: Infer from a recording; Preprocess and infer; Full pipeline, with training; Diagnose a model; Preprocess a recording. Preprocess a recording is the one with preprocessing and no inference; Diagnose a model has no preprocessing step."
+   },
+   "expert": {
+    "math": "No mathematics: a choice among named chains of steps.",
+    "range": "The application's list of workflows. The package has no notion of a workflow: its commands are export, bundle-check, card-template, card-check, windows, infer, device-figure, verify.",
+    "code": "Not in the package: sbitool/__main__.py: COMMANDS. The list of workflows is the main frame's."
+   },
+   "author": {
+    "bundle": "Not part of a bundle: a choice of the application.",
+    "match": "In a workflow that infers, the preprocessing set here must be the one of the model's simulated data: the compliance check says where it is not."
+   }
+  },
+  "panel_arrangement": {
+   "name": "Arrangement of the panels",
+   "unit": "",
+   "guided": "Which panel sits where on the screen. There are eight places in two rows of four; you put a panel in a place or take it away with one click, and a panel with free room below it or to its right grows into that room.",
+   "standard": {
+    "interacts": "Starts from a preset of the layout; your own arrangement is kept as My arrangement (in the prototype only for the session), and Reset goes back to the preset. Each panel can also be expanded over the whole layout.",
+    "changes": "Only where the panels are; never what they compute.",
+    "typical": "The presets hold three to eight panels. The analyses of the data-analysis layout are its default arrangements."
+   },
+   "expert": {
+    "math": "No mathematics: a map from zones to panels, zones z1 to z8 in two rows of four, each zone holding at most one panel; a zone with free room below or to its right stretches into it, downwards first.",
+    "range": "State key zones (zone id → panel id), saved as a small JSON object, for example {\"z1\": \"raw\", \"z5\": \"raster\", \"z6\": \"trace\"}. The scheme is that of SpikeInterface's own graphical interface (views in eight zones, described by a small JSON file and saved).",
+    "code": "Not in the package: a setting of the interface, which no module of sbitool reads. The panels and the presets: the prototype's shared registry of panels."
+   },
+   "author": {
+    "bundle": "Not part of a bundle: a choice of display.",
+    "match": "Nothing to match. An arrangement names only panels that the layout offers."
+   }
+  },
+  "arrangement_preset": {
+   "name": "Arrangement preset",
+   "unit": "",
+   "guided": "A ready-made arrangement of the panels, named for what it is for. Choosing one puts its panels in their places; your own arrangement is kept apart.",
+   "standard": {
+    "interacts": "Sets the arrangement of the panels at once; changing a place afterwards makes it your own arrangement. In the data-analysis layout the four analyses are its presets.",
+    "changes": "Only where the panels are.",
+    "typical": "Preprocessing workbench: Signal (the default), Activity, Window, Everything. Data analysis: Electrode, Culture (the default), Spikes, Bursts."
+   },
+   "expert": {
+    "math": "No mathematics: a named map from zones to panels, for example Signal = {z1: raw voltage, z5: raster, z6: smoothed trace}.",
+    "range": "Prop preset; one of the layout's named presets, or My arrangement. The presets are listed in the prototype's shared registry of panels with the default of each layout.",
+    "code": "Not in the package: a setting of the interface, which no module of sbitool reads."
+   },
+   "author": {
+    "bundle": "Not part of a bundle: a choice of display.",
+    "match": "Nothing to match."
+   }
+  },
+  "compliance_status": {
+   "name": "Compliance with the simulated data",
+   "unit": "",
+   "guided": "Whether the recording's preprocessing matches the one of the simulated data the model learnt from. It has three states: not part of this workflow; nothing given to check against, shown in the warning colour; or checked, with the reason of each check.",
+   "standard": {
+    "interacts": "Decided by the workflow and by the reference simulated data: a workflow without inference does not activate it; with inference but neither a folder of the simulated bank nor a model file it says that nothing is checked, and nothing is marked as compliant; with a reference each check is listed in its class: refused by the code, compared by the code, or not recorded by the bank.",
+    "changes": "Only what is reported; it never changes a setting. The code itself refuses, when a model is exported, an extraction whose bin width differs from the simulated bank's.",
+    "typical": "In the checked state: the bin width (refused by the code when it differs); the electrodes per subregion (refused when it differs and the bank records it); the window length (read from the bank by the training, so it is the bank's by construction); the smoothing width (recorded by no bank: not checked)."
+   },
+   "expert": {
+    "math": "No mathematics beyond equalities: Δt (w_size_s) = the bank's w_size, within a relative tolerance of 10^{−12}; electrodes_per_subset = the bank's latent_spec.n_e where the bank records it; the window length W is the bank's W; gaussian_window_s is compared with nothing.",
+    "range": "Three states: not activated | no simulated data given (nothing checked) | checked. Today the code checks only at export: _extraction_vs_bank compares w_size_s with the sidecar's w_size (required: ExportRefused when it is absent or differs; math.isclose, rel_tol 1e-12) and electrodes_per_subset with the sidecar's latent_spec.n_e (only when present); its docstring: gaussian_window_s and the other extraction values are the author's declaration. W is read from the sidecar by the training and compared only between members at export.",
+    "code": "sbitool/export.py: _EXTRACTION_VS_SIDECAR, _EXTRACTION_REL_TOL, _extraction_vs_bank, export (members' W); hpc/joint/stage3/run_joint_arms.py: main (W = int(sim_side['W']))."
+   },
+   "author": {
+    "bundle": "A bundle has passed the check once, at its export: its extraction's bin width is the bank's, and so are its electrodes per subregion where the bank records them. A recording given to the bundle is cut with the bundle's extraction and window length.",
+    "match": "The bin width must equal the bank's; the electrodes per subregion must equal the bank's where the bank records them; the smoothing width, the activity threshold and the detection are recorded by no bank, so only the author can make them match the simulated data's extraction."
+   }
+  },
+  "reference_simulated_data": {
+   "name": "Reference simulated data",
+   "unit": "",
+   "guided": "What tells the tool how the simulated data the model learnt from were cut: the folder of the simulated bank, or a model file. Without either, the preprocessing cannot be checked against them.",
+   "standard": {
+    "interacts": "Decides, with the workflow, the state of the compliance check. A bank carries its description file (the bin width, the window length and, in some banks, the electrodes per subregion); a model file carries the extraction and the window length checked against its bank when it was exported.",
+    "changes": "Only the compliance check, never a setting.",
+    "typical": "None or a bank. In the prototype a control on the Compliance page, labelled as a prototype control, switches between the two so that all three states can be seen; the bank's values are the synthetic tutorial data's or an illustrative bank's, labelled."
+   },
+   "expert": {
+    "math": "No mathematics: R ∈ {none, bank}; with R = none in a workflow that infers, nothing is checked and nothing is marked compliant.",
+    "range": "Prop reference: 'none' | 'bank'. In the code the reference is the bank's sidecar, read by the export (index.sidecar) and by the training (sim_side); a bundle's manifest holds the extraction and W that passed.",
+    "code": "sbitool/export.py: _extraction_vs_bank (index.sidecar), _units (latent_spec.units); hpc/joint/stage3/run_joint_arms.py: main (sim_side['W']); sbitool/schema.py: MANIFEST_KEYS (W, extraction)."
+   },
+   "author": {
+    "bundle": "A bundle records the outcome: its manifest's extraction and W are the values that passed against its bank at export.",
+    "match": "The bank named here must be the one the model was trained on; another bank's description would check the preprocessing against the wrong values."
+   }
+  },
+  "state_chain": {
+   "name": "Preprocessing chain",
+   "unit": "",
+   "guided": "The list, in order, of what has been done to the recording: first the steps SpikeInterface records in the recording itself, such as a filter, then the tool's own steps after the voltage, each with where it was applied and whether its result is saved.",
+   "standard": {
+    "interacts": "The first part is read from the recording; the band-pass and the re-referencing are proposed for the tool, which applies neither today, so a recording read by the tool has only the steps it arrived with. The second part follows the settings: detection, spike trains, exclusion (by hand and by the two rate thresholds), regions, binning, smoothing, windows.",
+    "changes": "Nothing: it reports.",
+    "typical": "For a raw file read as it is: the reader alone, then detection and the tool's steps. For spike trains: no voltage step and no detection."
+   },
+   "expert": {
+    "math": "C = (c_{1}, …, c_{L}), innermost first: c_{1} the reader, c_{j+1} applied to the output of c_{j}, each c_{j} = (class, version, arguments).",
+    "range": "SpikeInterface 0.106.0 keeps the chain in the object (checked here on a band-pass then a common reference): get_parent() returns the recording a step was applied to (None for a reader); to_dict(recursive=True) nests each step's description (class, module, version, kwargs, annotations, properties, relative_paths, probegroup) under kwargs['recording']. The form shown, and the one that travels, is a LIST of steps {name, params}, innermost step first, which the library rebuilds from that description and applies with apply_preprocessing_pipeline(recording, list). Passing a dict to apply_preprocessing_pipeline is deprecated in 0.106 (to be removed in 0.107). A step whose arguments are written under another key, such as kwargs, is applied with its defaults, silently. The band-pass and the reference stay proposed for the tool.",
+    "code": "spikeinterface core/base.py: BaseExtractor.get_parent, to_dict; preprocessing/pipeline.py: PreprocessingPipeline, apply_preprocessing_pipeline, _make_pipeline_list_from_recording_dict, get_preprocessing_list_from_file. The tool's steps: sbitool/recordings/si.py: from_recording (detection); sbitool/windows.py: subregions, traces, cut."
+   },
+   "author": {
+    "bundle": "The bundle holds the tool's part (its extraction, with the detection for raw voltage) and no SpikeInterface step today. Proposed: the voltage steps as that list of {name, params}, written under the configuration's note _proposed, applied on the cluster with apply_preprocessing_pipeline.",
+    "match": "The voltage steps applied to the recordings would have to be those used before the detection of the training data's spikes; the simulated data are spike trains, so they have no counterpart there."
+   }
+  },
+  "state_is_filtered": {
+   "name": "Filtered (SpikeInterface's flag)",
+   "unit": "",
+   "guided": "SpikeInterface's own note on a recording saying whether one of its filters has been applied. It is a label set by those filters, not a test of the signal.",
+   "standard": {
+    "interacts": "Set by SpikeInterface's filter steps (the band-pass among them) and passed on by the steps after them; re-referencing alone does not set it. A file filtered by the acquisition system reads as not filtered unless its reader sets the flag (SpikeInterface's binary reader takes it as an option).",
+    "changes": "Nothing in the tool today. Inside SpikeInterface some steps read it: its detection of bad channels, for example, applies a high-pass filter first when the flag is off.",
+    "typical": "Off for a recording as read; on after a band-pass."
+   },
+   "expert": {
+    "math": "is_filtered(R) = the annotation 'is_filtered' of the recording R (False when absent); every recording is created with it False, and a filter step annotates its output True.",
+    "range": "True | False. Checked here: an in-memory recording and a binary file as read: False; after bandpass_filter: True; after common_reference alone: False; band-pass then common reference: True.",
+    "code": "spikeinterface core/baserecording.py: BaseRecording.__init__ (annotate is_filtered False), is_filtered; preprocessing/filter.py: FilterRecording (annotate is_filtered True); preprocessing/detect_bad_channels.py (the high-pass when not filtered)."
+   },
+   "author": {
+    "bundle": "Not part of a bundle; the tool applies no filter today (the band-pass is proposed).",
+    "match": "If the band-pass is adopted, a recording already filtered elsewhere could be filtered twice: the flag cannot tell a filter applied before the file was written."
+   }
+  },
+  "config_block": {
+   "name": "Configuration block",
+   "unit": "",
+   "guided": "The text of the configuration file that the current settings produce, ready to copy into the project's file. It is the same whether the work then runs on this computer or on a cluster.",
+   "standard": {
+    "interacts": "Grows as the settings are made. The proposed settings (the band-pass, the re-referencing, the upper activity threshold) are written apart, under a note of their own, because the package reads none of them today.",
+    "changes": "Nothing until it is copied into a file and given to the package.",
+    "typical": "A JSON block with the configuration's own keys, and the proposed settings under the note _proposed."
+   },
+   "expert": {
+    "math": "No mathematics: a JSON object over the configuration schema's dotted keys, plus the object _proposed.",
+    "range": "The keys are those of the pipeline's configuration schema (every key required) and, for the extraction, the bundle's extraction keys. A key starting with an underscore is a note: load_config drops it before the check, so today's package reads the block and ignores _proposed. A top-level key proposed, without the underscore, would be refused by validate as an unknown key (checked here on the synthetic project's configuration).",
+    "code": "hpc/pipeline/config.py: SCHEMA, load_config, _strip_docs, validate (unknown keys); sbitool/schema.py: EXTRACTION_KEYS, DETECTION_KEYS."
+   },
+   "author": {
+    "bundle": "Not a bundle: the configuration from which a model is prepared; with a loaded model the block shows the model's values, read-only.",
+    "match": "Paste it with the schema's keys exactly. Today's package ignores _proposed: those settings take effect only if the package adopts them."
+   }
+  },
+  "analysis_mode": {
+   "name": "Analysis",
+   "unit": "",
+   "guided": "Chooses what the data-analysis layout is looking at: one electrode, the whole culture, the spikes, or the bursts. Each is a ready arrangement of the same panels.",
+   "standard": {
+    "interacts": "Each analysis is a preset arrangement; your own arrangement applies as in the workbench. The data are the preprocessed recording: the spike trains after detection and exclusion.",
+    "changes": "Only which panels are shown and where.",
+    "typical": "Electrode (its spike train, its interval distribution, its bursts, its place on the probe); Culture (the map, the raster, the pooled trace, the distribution of each statistic over the electrodes); Spikes (counts, rates, intervals, per electrode and over the well); Bursts (the bursts found, their count, rate, duration and size, on the raster and on the probe). Culture is the default."
+   },
+   "expert": {
+    "math": "No mathematics: a choice among four named arrangements.",
+    "range": "State key and prop mode, one of the four analyses. The package gives the spike times (Session.spikes) and three statistics (Session.statistics); the burst statistics are defined and not yet in the package.",
+    "code": "Not in the package: sbitool/session.py: spikes, statistics (what the panels read)."
+   },
+   "author": {
+    "bundle": "Not part of a bundle: a choice of display.",
+    "match": "Nothing to match: the analysis does not depend on the simulated data."
+   }
+  },
+  "isi_window_ms": {
+   "name": "Interval view: window",
+   "unit": "ms",
+   "guided": "The longest interval between two spikes that the interval distribution shows; longer intervals are left out of the picture.",
+   "standard": {
+    "interacts": "Works with the bin width: the bins start at 0 and step by the bin width while they stay below this window. Intervals beyond the last bin are not counted, and the heights are a density over the intervals that are shown.",
+    "changes": "Only the interval view.",
+    "typical": "100 ms by default, SpikeInterface's default for its interval distribution."
+   },
+   "expert": {
+    "math": "With bin width β and window w [ms]: bin edges e_{k} = k β for every k ≥ 0 with k β < w, i.e. e_{0} = 0, …, e_{K} = (⌈w / β⌉ − 1) β; the intervals d_{i} = (s_{i+1} − s_{i}) · 1000 [ms] inside [e_{0}, e_{K}] are counted and the counts divided by (their number × β), so the heights integrate to 1. With the defaults the last edge is 99 ms: an interval between 99 and 100 ms is not shown.",
+    "range": "w > β > 0 [ms]. SpikeInterface 0.106.0 plot_isi_distribution(sorting, unit_ids=None, window_ms=100.0, bin_ms=1.0): bins = numpy.arange(0, window_ms, bin_ms) (at the defaults 100 edges, 99 bins, the last edge 99 ms), numpy.histogram(isi, bins=bins, density=True), a density per unit over the unit's whole train. Restricting it to the chosen span is the tool's own, not the library's.",
+    "code": "Library: spikeinterface widgets/isi_distribution.py: ISIDistributionWidget.__init__, plot_matplotlib. Not in the package."
+   },
+   "author": {
+    "bundle": "Not part of a bundle: a choice of display.",
+    "match": "Nothing to match. Interval distributions are comparable only with the same window and bin width."
+   }
+  },
+  "isi_bin_ms": {
+   "name": "Interval view: bin width",
+   "unit": "ms",
+   "guided": "The width of each bar of the interval distribution: narrower bars show more detail and more noise.",
+   "standard": {
+    "interacts": "Works with the window: the bars start at 0 and step by this width while they stay below the window.",
+    "changes": "Only the interval view.",
+    "typical": "1 ms by default, SpikeInterface's default."
+   },
+   "expert": {
+    "math": "Bin k covers [k β, (k + 1) β) [ms] (the last bin is closed on the right), β this width; its height is c_{k} / (N β), c_{k} the number of intervals in bin k and N the number of intervals inside all the bins.",
+    "range": "β > 0 [ms], below the window. SpikeInterface 0.106.0 plot_isi_distribution argument bin_ms, default 1.0 (its docstring names it bins_ms and calls it an int; the code's name is bin_ms, used as the float step of numpy.arange). The library uses each unit's whole train; restricting it to the chosen span is the tool's own.",
+    "code": "Library: spikeinterface widgets/isi_distribution.py: ISIDistributionWidget (bin_ms). Not in the package."
+   },
+   "author": {
+    "bundle": "Not part of a bundle: a choice of display.",
+    "match": "Nothing to match. Interval distributions are comparable only with the same window and bin width."
+   }
+  },
+  "raster_order": {
+   "name": "Order of the raster rows",
+   "unit": "",
+   "guided": "The order of the electrodes from the top of the raster to the bottom: by their number, or by their place on the probe, so that neighbouring rows are neighbouring electrodes.",
+   "standard": {
+    "interacts": "Works with the choice of electrodes; the pooled trace below the raster follows the same time range and selection, whatever the order.",
+    "changes": "Only the order of the rows.",
+    "typical": "By electrode number (SpikeInterface draws the units in the order they are listed, by default the sorting's); or by position, row after row of the grid and, within a row, column after column."
+   },
+   "expert": {
+    "math": "Rows ρ(e) for the selected electrodes e ∈ U: by number, ρ(e) the position of e in U as listed; by position, U sorted by (row r_{e}, column c_{e}) of the grid.",
+    "range": "By number or by position. SpikeInterface 0.106.0 plot_rasters(sorting_analyzer_or_sorting, unit_ids=None, time_range=None, sort_by_depth=False): one row per unit, row = the unit's index in unit_ids; sort_by_depth needs a SortingAnalyzer with the unit_locations extension (an AttributeError otherwise) and orders the units by their second coordinate alone (np.argsort of the y location). Ordering by row then column on a planar array is this tool's extension of it.",
+    "code": "Library: spikeinterface widgets/rasters.py: RasterWidget.__init__, BaseRasterWidget.plot_matplotlib. Not in the package."
+   },
+   "author": {
+    "bundle": "Not part of a bundle: a choice of display. Ordering by row then column is the tool's own; SpikeInterface's sort_by_depth orders by the y coordinate alone.",
+    "match": "Nothing to match."
+   }
+  },
+  "raster_selection": {
+   "name": "Electrodes in the raster",
+   "unit": "",
+   "guided": "Which electrodes the raster shows, one row each. The raster and the smoothed trace below it share one time axis and follow the chosen span.",
+   "standard": {
+    "interacts": "The rows follow the order chosen. The analysis works on the spike trains after exclusion, which is done in the workbench or on the probe panel. The time range is the span, shared with the trace under the raster.",
+    "changes": "Only the raster's rows.",
+    "typical": "All electrodes by default, as in SpikeInterface's raster, or a selection on the probe."
+   },
+   "expert": {
+    "math": "Rows for U ⊆ E, E the electrodes of the recording; each row shows the spike times t_{e,j} of e ∈ U with t_{0} ≤ t_{e,j} < t_{1}.",
+    "range": "A set of electrode ids. SpikeInterface 0.106.0 plot_rasters: unit_ids (None: every unit, in the sorting's order) and time_range [start, end] in seconds, which only sets the horizontal axis's limits (x_lim) and drops no spike. Keeping only the spikes of the span is the tool's own (Session.spikes, t0 <= t < t1). That version draws no rate under the raster, so the tool's trace takes that place on the same axis.",
+    "code": "Library: spikeinterface widgets/rasters.py: RasterWidget (unit_ids, time_range → x_lim). The spikes: sbitool/session.py: spikes (t0 <= t < t1, electrodes)."
+   },
+   "author": {
+    "bundle": "Not part of a bundle: a choice of display.",
+    "match": "Nothing to match."
+   }
+  },
+  "burst_duration_s": {
+   "name": "Burst duration",
+   "unit": "s",
+   "guided": "How long a burst lasts, from its first spike to its last.",
+   "standard": {
+    "interacts": "Fixed by the five burst thresholds; a burst shorter than the shortest burst allowed is not kept, so every duration listed is at least that long. A burst crossing an edge of the span is measured on its part inside.",
+    "changes": "Only what is shown.",
+    "typical": "At least 0.01 s at the default thresholds; with the defaults, at most the number of its intervals times 0.3 s."
+   },
+   "expert": {
+    "math": "D_{k} = s_{q_{k}} − s_{p_{k}} [s] for the burst (p_{k}, q_{k}), k = 1, …, K_{e}(t_{0}, t_{1}), of electrode e in [t_{0}, t_{1}); D_{k} ≥ D_{min}. With g ≤ b (no merging) D_{k} ≤ (q_{k} − p_{k}) b.",
+    "range": "D_{k} ≥ D_{min} ≥ 0 [s]. Defined; not yet in the package (Session.statistics returns n, rate_hz, isi_cv): the frames compute it from the definition.",
+    "code": "Not in the package (sbitool/session.py: statistics, STAT_KEYS). The definition's reference: docs/tool/checks/burst_definition_check.py: by_definition and ref_port (a line-by-line port of the reference R implementation of the method), which agree on 6000 random and planted trains (phase 3: durn = s[end] - s[beg])."
+   },
+   "author": {
+    "bundle": "Not part of a bundle, of the extraction or of any configuration the package reads: the burst statistics describe a recording for inspection and enter neither the extraction, nor the windows, nor the training.",
+    "match": "Compare durations only between results made with the same five thresholds."
+   }
+  },
+  "burst_size_spikes": {
+   "name": "Burst size",
+   "unit": "spikes",
+   "guided": "How many spikes a burst holds, its first and last included.",
+   "standard": {
+    "interacts": "Fixed by the five burst thresholds; a burst with fewer spikes than the fewest allowed is not kept. When two bursts are joined, the spikes between them belong to the joined burst.",
+    "changes": "Only what is shown.",
+    "typical": "At least 3 at the default thresholds."
+   },
+   "expert": {
+    "math": "N_{k} = q_{k} − p_{k} + 1 [spikes] for the burst (p_{k}, q_{k}) of electrode e in [t_{0}, t_{1}); N_{k} ≥ m; Σ_{k} N_{k} / n_{e}(t_{0}, t_{1}) is the share of spikes in bursts.",
+    "range": "Integer N_{k} ≥ m ≥ 2. Defined; not yet in the package (Session.statistics returns n, rate_hz, isi_cv): the frames compute it from the definition.",
+    "code": "Not in the package (sbitool/session.py: statistics, STAT_KEYS). The definition's reference: docs/tool/checks/burst_definition_check.py: by_definition and ref_port (a line-by-line port of the reference R implementation of the method), which agree on 6000 random and planted trains (phase 3: length = end - beg + 1)."
+   },
+   "author": {
+    "bundle": "Not part of a bundle, of the extraction or of any configuration the package reads: the burst statistics describe a recording for inspection and enter neither the extraction, nor the windows, nor the training.",
+    "match": "Compare sizes only between results made with the same five thresholds."
+   }
+  },
+  "meta_recording": {
+   "name": "Recording (metadata)",
+   "unit": "",
+   "guided": "What SpikeInterface says about the recording as a whole: its kind, how many channels and samples it has, how fast it was sampled, how long it lasts, the type of its numbers, and whether its values can be turned into microvolts.",
+   "standard": {
+    "interacts": "Read from the recording object; nothing here is computed by the tool. The tool itself uses the sampling rate, the number of samples and the number of segments (it requires one).",
+    "changes": "Nothing: it reports.",
+    "typical": "One segment; a sampling rate in Hz; the duration in seconds; the memory size is what the traces would take in memory, not what has been loaded."
+   },
+   "expert": {
+    "math": "T_{rec} = N_{samples} / f_{s} [s] for one segment without a time vector; memory size = N_{samples} · N_{channels} · (bytes per value).",
+    "range": "SpikeInterface 0.106.0 (checked here on an in-memory recording and a binary file): get_num_channels, get_num_segments, get_num_samples, get_sampling_frequency, get_total_duration, get_dtype, get_total_memory_size (samples × bytes per sample, computed, not loaded), has_scaleable_traces (true only when both gain_to_uV and offset_to_uV are set; false for a recording without them), get_time_info (sampling_frequency, t_start, time_vector; t_start and time_vector None mean the times start at 0 and are sample / f_s). A recording that arrives as spike trains has no SpikeInterface recording: the tool's own record is shown instead (name, fs_raw_hz, n_samples, the grid, the source and its options).",
+    "code": "spikeinterface core/baserecording.py: BaseRecording (the getters above); sbitool/recordings/si.py: from_recording (one segment, get_sampling_frequency, get_num_samples); sbitool/interfaces.py: Recording (name, spikes, fs_raw_hz, n_samples, positions_um, grid, source; duration_s)."
+   },
+   "author": {
+    "bundle": "The bundle's extraction declares the raw sampling rate; a recording at another rate is refused.",
+    "match": "The sampling rate must equal the one the bundle's extraction declares, exactly."
+   }
+  },
+  "meta_channels": {
+   "name": "Channels (metadata)",
+   "unit": "",
+   "guided": "The channels of the recording and every value SpikeInterface stores per channel, shown as a table: their names, the group each belongs to, and, when the file provides them, the factors that turn the raw numbers into microvolts. A value the recording does not store is absent, not shown as empty.",
+   "standard": {
+    "interacts": "The tool uses the channel ids as electrode numbers (they must be whole numbers) and the channel positions, which SpikeInterface reads from the probe.",
+    "changes": "Nothing: it reports.",
+    "typical": "With a probe attached: the group of each channel. With a file that gives gains: the gain and the offset to microvolts."
+   },
+   "expert": {
+    "math": "Per channel c: id_{c} and every property P_{k}(c), k over get_property_keys(); the position (x_{c}, y_{c}) comes from the probe, scaled to µm by the probe's unit.",
+    "range": "SpikeInterface 0.106.0 (checked here): get_channel_ids(); get_property_keys() lists only the properties set: 'group' once a probe is attached, 'gain_to_uV' and 'offset_to_uV' only when given (a binary file read with gains; nothing for an in-memory recording). The location is not a property in this version: get_channel_locations() reads it from the probe. to_dict()'s 'properties' also lists gain_to_physical_unit, offset_to_physical_unit and physical_unit with the value None; the page shows get_property_keys() only.",
+    "code": "spikeinterface core/baserecording.py: get_channel_ids, get_property_keys, get_property, get_channel_locations; sbitool/recordings/si.py: from_recording (integer channel ids, one id per channel), _positions_of (probe unit um or mm, otherwise refused; two coordinates)."
+   },
+   "author": {
+    "bundle": "Not part of a bundle. The bundle's extraction places the electrodes on its grid by their ids and positions (grid width, index base, pitch).",
+    "match": "The channel ids must be the electrode numbers the bundle's grid expects, and the positions must fit its pitch."
+   }
+  },
+  "meta_annotations": {
+   "name": "Annotations (metadata)",
+   "unit": "",
+   "guided": "The notes SpikeInterface keeps on the recording as a whole, each with its value, among them whether one of its filters has been applied.",
+   "standard": {
+    "interacts": "Read from the recording; the tool reads none of them today. The flag of filtering is explained on its own.",
+    "changes": "Nothing: it reports.",
+    "typical": "For a recording as read: often only the flag of filtering, off. Some recordings carry more, such as a name."
+   },
+   "expert": {
+    "math": "The pairs (k, A(k)) for k over get_annotation_keys(), A(k) = get_annotation(k), shown verbatim.",
+    "range": "SpikeInterface 0.106.0 (checked here): an in-memory recording and a binary file: ['is_filtered'] (False); a generated one: ['is_filtered', 'name']; after bandpass_filter: is_filtered True, passed on to the steps after it.",
+    "code": "spikeinterface core/base.py: get_annotation_keys, get_annotation, annotate; core/baserecording.py: is_filtered. sbitool/recordings/si.py reads no annotation."
+   },
+   "author": {
+    "bundle": "Not part of a bundle.",
+    "match": "Nothing to match."
+   }
+  },
+  "meta_probe": {
+   "name": "Probe (metadata)",
+   "unit": "",
+   "guided": "The description of the electrode array attached to the recording: who made it and which model it is, its unit of length, how many contacts it has, their shape and size, its outline, and how its contacts are wired to the channels. A recording without a probe has no such section.",
+   "standard": {
+    "interacts": "The tool reads the contacts' positions through it, in micrometres or millimetres (another unit is refused), and places the electrodes on the bundle's grid.",
+    "changes": "Nothing: it reports.",
+    "typical": "A planar array, in µm. The maker and the model are often empty for a probe built by hand."
+   },
+   "expert": {
+    "math": "For each contact i: position (x_{i}, y_{i}) in the probe's unit, shape and its parameters (for example a square's width), and the device's channel index; plus the planar contour, a polygon of vertices.",
+    "range": "probeinterface 0.5.0 Probe (checked here): manufacturer, model_name, serial_number and name are read from the probe's annotations (None when absent); si_units, ndim, get_contact_count(), contact_shapes, contact_shape_params, probe_planar_contour (an array of vertices), device_channel_indices, contact_ids, contact_annotations, annotations. SpikeInterface: has_probe(), get_probe(), get_probegroup() (several probes in a group).",
+    "code": "probeinterface probe.py: Probe (the attributes above, to_dict); spikeinterface core/baserecording.py: has_probe, get_probe, get_probegroup; sbitool/recordings/si.py: _positions_of."
+   },
+   "author": {
+    "bundle": "Not part of a bundle; the bundle's extraction holds the grid (width, index base, pitch) that the positions must fit.",
+    "match": "The contacts' spacing must be the bundle's pitch (within 1 µm when the spacing is measured from the positions)."
+   }
+  },
+  "meta_provenance": {
+   "name": "Provenance (metadata)",
+   "unit": "",
+   "guided": "The recording's own account of how it was made: which kind of object it is, the version of SpikeInterface, and the files and options it was built from, step by step for a preprocessed recording.",
+   "standard": {
+    "interacts": "The same description holds the preprocessing chain shown on the State page. The tool adds its own record: the file, the reader and its options, the version of SpikeInterface, and for raw voltage the detection and how the noise was estimated.",
+    "changes": "Nothing: it reports.",
+    "typical": "For a file reader: the path of the file and the reading options; for a preprocessed recording, the steps nested inside each other."
+   },
+   "expert": {
+    "math": "The description d = to_dict(): d.class, d.version and d.kwargs, the arguments; for a step, d.kwargs.recording is the description of its input.",
+    "range": "SpikeInterface 0.106.0 (checked here): to_dict() returns class, module, version, kwargs, annotations, properties, relative_paths, probegroup; a binary file's kwargs: file_paths, sampling_frequency, num_channels, dtype, channel_ids, time_axis, file_offset, gain_to_uV, offset_to_uV and others; an in-memory recording's kwargs hold the traces themselves and cannot be written as JSON (check_serializability('json') is False). to_dict() keeps the input of a step as an object unless recursive=True.",
+    "code": "spikeinterface core/base.py: BaseExtractor.to_dict, check_serializability; sbitool/recordings/si.py: read (source: path, reader, reader_options, spikeinterface), from_recording (source: adapter, kind, detection, noise); sbitool/interfaces.py: Recording.source."
+   },
+   "author": {
+    "bundle": "Not part of a bundle; the tool keeps its own record of the source with each recording it reads.",
+    "match": "Nothing to match; keep it to reproduce how a recording was read."
    }
   }
  }

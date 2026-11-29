@@ -119,7 +119,7 @@ function R(c, tag) { const v = c.renderVals(); const info = render(TOK, v); reso
   info.texts.forEach((t) => { if (/[_^]\{/.test(t)) MARKS.add(tag + ': ' + t.slice(0, 80)); });
   Object.keys(v).forEach((k) => { if (/aria|Plain/i.test(k) && typeof v[k] === 'string' && /[_^]\{/.test(v[k])) MARKS.add(tag + ' ' + k + ': ' + v[k]); });
   if (v.appOn) { const has = (href, tr) => info.hrefs.some((h) => h.href === href && (!tr || h.tour === tr)), data = v.dInspect !== 'none';
-    need(data === has('Inspect.dc.html'), tag + ': the data inspector is linked exactly where a data panel is shown');
+    need(data === has('Analysis.dc.html'), tag + ': the data analysis is linked exactly where a data panel is shown');
     if (data) LINKS.inspect++;
     if (v.dPrep !== 'none') { LINKS.prep++; need(has('PrepBench.dc.html', 'prepbench-link') && has('Preprocess.dc.html', 'prep-link'), tag + ': the preprocessing step links to the workbench and to How preprocessing works'); } }
   return { v, info }; }
@@ -486,7 +486,7 @@ c.setState({ src: 'synth', wf: 'infer', stage: 'prep', recSel: 0, layer: 'guided
   { const tk = parse(M.markup), i0 = tk.findIndex((t) => t.attrs && t.attrs['data-tour'] === 'prepbench-link'), i1 = tk.findIndex((t) => t.attrs && t.attrs['data-tour'] === 'prep-link');
     need(i0 >= 0 && i1 > i0 && /var\(--accent\)/.test(tk[i0].attrs.style) && tk[i0].attrs.href === 'PrepBench.dc.html' && tk[i0 + 1].text === 'Open the preprocessing workbench' && tk[i1 + 1].text === 'How preprocessing works',
       'G: the workbench is the primary action of the preprocessing step, before How preprocessing works'); }
-  { const tk = parse(M.markup), k = tk.findIndex((t) => t.attrs && t.attrs.href === 'Inspect.dc.html'); need(k >= 0 && tk[k + 1].text === 'Open the data inspector', 'G: Open the data inspector'); }
+  { const tk = parse(M.markup), k = tk.findIndex((t) => t.attrs && t.attrs.href === 'Analysis.dc.html'); need(k >= 0 && tk[k + 1].text === 'Open the data analysis', 'G: Open the data analysis'); }
   v.recs[1].pick(); v = c.renderVals(); need(v.recNow === 'cohort R3 (gap 0.3)' && v.recs[1].pressed === 'true' && v.recs[0].pressed === 'false', 'G: selecting R3');
   need(v.srcRec.indexOf('R3') >= 0, 'G: the selection changes the recording the screens describe');
   need(v.prepLoaded && !v.prepSetup, 'G: with a loaded model the values are read only'); c.setState({ wf: 'full' }); v = c.renderVals(); need(v.prepSetup, 'G: when setting up, they are set on the selected recording');

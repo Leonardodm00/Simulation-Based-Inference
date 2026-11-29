@@ -294,3 +294,177 @@ Not verified, fifth pass:
 11. The schema accepts any exclude_sweep_ms > 0, but SpikeInterface detects nothing when it is shorter than one sample: a bundle could declare a detection that finds no spike.
 10. b_met and b_rep (32 and 4) and grad_clip (5.0) are not reachable from the pipeline's configuration or the tuner: runner defaults only.
 8. Parameters the code has that have no id (a frame that shows one must stop, by the contract): replicate.pairs and replicate.group_key (--rep-pairs, --rep-group-key); the training budget search.trial.passes / epochs, patience, best_fit.split_seed, best_fit.passes / epochs; search.gp_seed, search.gp_noise_sigma, search.max_concurrent_trials, search.max_total_walltime_h, search.train_seed; the loss's swap (True); head_prenorm (True); l2_normalize (True); z_score_theta ("transform_to_unconstrained") and z_score_x ("none"); the replicate term's jitter (1e-6), t_floor (1e-8), p_eff_min (1e-3), correct_mc (True); encoder_steps (two-stage arms only); in_channels (1); the separate linear weights lambda_dsn / lambda_rep the card records (the ids are their log10).
+
+## Sixth pass: the working layouts reorganised (33 new ids, stat_burst rewritten, two fields corrected)
+
+Libraries as installed: spikeinterface 0.106.0, probeinterface 0.5.0, scipy 1.18.1, numpy 2.5.3
+(`/usr/local/lib/python3.13/site-packages/`). "SI" is spikeinterface. "Checked here" means run in
+`texts/scratch/`: `si_dump.py`, `si_pipe.py` (SpikeInterface objects built and printed), `map_check.py`
+(interpolation and smoothing), and the burst reference `docs/tool/checks/burst_definition_check.py`
+(run: 5 passed, 0 failed). The entries are written by `scratch/new_entries.py` through
+`scratch/apply_entries.py`; `scratch/verify_untouched.py` proves every other entry byte-identical.
+
+### bursts (the five thresholds)
+- burst_max_begin_isi_s, burst_max_end_isi_s, burst_min_ibi_s, burst_min_duration_s, burst_min_spikes:
+  shared/bursts.md (the table, phases 1 to 3, the facts: strict comparisons, g <= b inactive, the span's
+  edges, absolute thresholds and 1 / a = 5.9 Hz, no role in the model); docs/tool/checks/burst_definition_check.py
+  by_definition (cuts = d > b; starts = d < a; merge iff gap < g; keep iff size >= m and duration >= dmin),
+  ref_port (port of the R reference: next_isi > b ends, < a starts; merge backwards ibi < g; reject
+  durn < dmin or length < m), DEFAULTS, main (S1: g <= b never merges, 3806 trains; control g > b merges;
+  edge cases: three equal times rejected, three spikes over 0.1 s kept). "Not yet in the package":
+  sbitool/session.py STAT_KEYS = ("n", "rate_hz", "isi_cv"), statistics. The method's origin in plain words
+  only (bursts.md "Sources").
+- burst_max_end_isi_s expert.math, "G_k > b": reasoning from the definition (the two candidates lie in
+  different pieces, so the gap contains an interval > b), confirmed by the check's S1.
+- burst_min_ibi_s standard.changes, "the spikes lying between two joined bursts become part of the joined
+  burst": from by_definition (merged[-1][1] = q, the burst is (p_{k-1}, q_k)) and phase 3's size q - p + 1.
+
+### statistics
+- stat_burst (rewritten), stat_burst_count, stat_burst_spike_fraction: bursts.md (the three numbers, "no
+  burst is a count and a rate of 0", undefined only for n = 0); burst_definition_check.py statistics
+  (rate_per_min = k / ((t1 - t0) / 60); frac = in_burst / n, NaN for n = 0); session.py statistics.
+- stat_mean_isi: session.py statistics (STAT_KEYS; variation(np.diff(t)) for n >= CV_MIN_SPIKES = 4; the
+  mean is not returned); interfaces.py Recording.check (trains strictly increasing, so intervals > 0).
+  (s_n - s_1) / (n - 1): algebra (telescoping sum).
+- stat_noise_level, stat_peak_amplitude: author.bundle corrected (below); the contract's section on the
+  map statistics ("PROPOSED ... not computed by the package ... listed as such in the expert and author
+  layers, never drawn from invented values").
+
+### maps
+- map_statistic: contract (the seven statistics, the ramps by family, the two proposed); session.py
+  statistics.
+- map_mode: probeinterface probe.py Probe.to_image (scipy.interpolate.griddata(contact_positions, values,
+  (grid_x, grid_y), method); grid np.arange(x0, x1, pixel_size); pixel_size default 0.5); SI
+  widgets/peak_activity.py PeakActivityMapWidget._plot_one_bin (to_image(rates, pixel_size=0.5,
+  method="linear")); scipy RegularGridInterpolator (method "linear" = bilinear on a rectilinear grid).
+  Checked here (map_check.py, 4 x 4 grid, pitch 100 um, 10 um pixels, values in [0, 10]): bilinear vs
+  to_image linear: 0 at the contacts, < 2e-15 on the grid lines, up to 3.04 inside the squares. One hole:
+  bilinear leaves the four squares round it undefined (400 of 900 pixels); griddata with a NaN value leaves
+  the triangles touching it undefined (201 pixels); griddata on the other contacts bridges the hole (0).
+  sbitool/plotting/device.py: fig_device draws electrodes and subregions (no statistic map).
+- map_smooth_um: scipy.ndimage.gaussian_filter signature (order 0, mode 'reflect', cval 0.0, truncate 4.0,
+  sigma in samples). Checked here: one NaN pixel spreads to (2 * 8 + 1)^2 = 289 pixels at sigma 2 px.
+- map_color_range: SI peak_activity.py (color_range None -> vmin, vmax None, imshow's defaults; a pair
+  asserted). The seven-step ramp: contract (palettes).
+- stat_well_summary: contract (the well panel: distribution, median, quartiles, count); session.py
+  statistics (per electrode only).
+
+### layout
+- workflow_kind: /home/claude/work/viewer_mock/gen3.py, const WF (the five workflows and their steps;
+  read-only); sbitool/__main__.py COMMANDS (no workflow); contract (the three compliance states).
+- panel_arrangement, arrangement_preset: shared/panels.json (zones z1..z8, presets per layout, defaults
+  Signal and Culture, three to eight panels per preset); contract (the zone scheme).
+- compliance_status, reference_simulated_data: sbitool/export.py _EXTRACTION_VS_SIDECAR (("w_size_s",
+  ("w_size",), True), ("electrodes_per_subset", ("latent_spec", "n_e"), False)), _EXTRACTION_REL_TOL 1e-12,
+  _extraction_vs_bank (math.isclose, abs_tol 0; required key missing -> refused; docstring on
+  gaussian_window_s), the export loop (members' W compared with member 0's), _units (latent_spec.units);
+  hpc/joint/stage3/run_joint_arms.py main line 778 (W = int(sim_side["W"])); sbitool/schema.py MANIFEST_KEYS.
+- state_chain: SI core/base.py BaseExtractor.get_parent, to_dict (signature: include_annotations,
+  include_properties, include_extra_metadata, relative_to, recursive=False); preprocessing/pipeline.py
+  BasePipeline.__init__ (dict -> [{name, params}]; a missing "params" set to {}), PreprocessingPipeline,
+  apply_preprocessing_pipeline (dict: DeprecationWarning "removed in 0.107.0"),
+  _make_pipeline_list_from_recording_dict, get_preprocessing_list_from_file. Checked here (si_dump.py,
+  si_pipe.py): bandpass_filter -> common_reference: chain CommonReferenceRecording <- BandpassFilterRecording
+  <- NumpyRecording; the list rebuilt from to_dict(recursive=True) re-applies (freq_max 3000, operator
+  average); a step written {"name", "kwargs"} is applied with its defaults (freq_max stayed 6000).
+- state_is_filtered: SI core/baserecording.py (__init__ annotate(is_filtered=False); is_filtered reads the
+  annotation), preprocessing/filter.py lines 118 and 421 (annotate(is_filtered=True)),
+  filter_gaussian.py line 46, detect_bad_channels.py line 257 (high-pass when not filtered). Checked here:
+  raw False; bandpass True; common_reference alone False; bandpass then common_reference True; the binary
+  reader's kwargs include is_filtered (None).
+- config_block: hpc/pipeline/config.py SCHEMA, _strip_docs ('_' keys dropped), validate (unknown keys).
+  Checked here: the synthetic project's configuration validates clean; with a top-level "proposed" object
+  -> ['proposed.raw_bandpass_hz: unknown key (not in the schema of the synthetic kind)']; with "_proposed"
+  -> clean. sbitool/schema.py EXTRACTION_KEYS, DETECTION_KEYS.
+
+### analysis
+- analysis_mode: contract (the four analyses); panels.json presets; session.py spikes, statistics.
+- isi_window_ms, isi_bin_ms: SI widgets/isi_distribution.py ISIDistributionWidget (__init__: window_ms
+  100.0, bin_ms 1.0; docstring "bins_ms : int"; plot_matplotlib: bins = np.arange(0, window_ms, bin_ms),
+  isi = np.diff(spike_train / fs * 1000), np.histogram(isi, bins=bins, density=True), one axis per unit,
+  every segment, no time range). Checked here: np.arange(0, 100, 1) ends at 99; density integrates to 1
+  over the intervals inside the bins.
+- raster_order, raster_selection: SI widgets/rasters.py RasterWidget.__init__ (unit_ids None -> all;
+  time_range -> x_lim; sort_by_depth needs a SortingAnalyzer with unit_locations, AttributeError otherwise;
+  np.argsort(depths[:, 1])), BaseRasterWidget.plot_matplotlib (row = unit index; x_lim -> set_xlim only);
+  widget_list.py (plot_rasters = RasterWidget, plot_isi_distribution, plot_peak_activity); session.py spikes.
+- burst_duration_s, burst_size_spikes: bursts.md phase 3; burst_definition_check.py (durn, length).
+
+### metadata
+- meta_recording, meta_channels, meta_annotations, meta_probe, meta_provenance: SI core/baserecording.py
+  get_memory_size (num_samples * sample size), get_total_memory_size, has_scaleable_traces (gain_to_uV and
+  offset_to_uV not None), get_time_info, get_start_time, set_probe (in place in 0.106, returns None);
+  core/base.py get_annotation_keys, to_dict, check_serializability; probeinterface probe.py Probe
+  (manufacturer, model_name: properties reading annotations). Checked here (si_dump.py): NumpyRecording
+  16 channels, 25 kHz, 2 s, float32: property keys ['group'] once a probe is set, no 'location' property
+  (get_channel_locations from the probe), gains None, has_scaleable_traces False, annotations
+  ['is_filtered'], time_info t_start None, time_vector None, start time 0.0, memory 3200000 bytes;
+  read_binary with gains: property keys ['gain_to_uV', 'offset_to_uV'], scaleable True, to_dict kwargs
+  file_paths, sampling_frequency, t_starts, num_channels, dtype, channel_ids, time_axis, file_offset,
+  gain_to_uV, offset_to_uV, is_filtered, file_timestamps_paths; to_dict properties also list
+  gain_to_physical_unit, offset_to_physical_unit, physical_unit (None); generate_recording annotations
+  ['is_filtered', 'name']; NumpyRecording not JSON-serialisable. Probe: manufacturer, model_name,
+  serial_number, name None; si_units 'um'; contour (5, 2); to_dict keys ndim, si_units, annotations,
+  contact_annotations, contact_positions, contact_plane_axes, contact_shapes, contact_shape_params,
+  probe_planar_contour, device_channel_indices, contact_ids. The tool: sbitool/recordings/si.py read (source
+  path, reader, reader_options, spikeinterface), from_recording (one segment; integer channel ids; source
+  adapter, kind, detection, noise), _positions_of (si_units um or mm, else refused; 2 columns);
+  sbitool/windows.py _check_rate (exact equality of fs_raw_hz), _placement (PITCH_TOL_UM 1.0 for pitch from
+  positions; exact for a grid); sbitool/interfaces.py Recording.
+
+### Changed sentences in the existing entries (read against the contract's reorganised layouts)
+- stat_noise_level author.bundle: "Not part of a bundle: computed on a recording for display." ->
+  "Not part of a bundle. Proposed: the package does not compute it today; if adopted, it would be computed
+  on a raw recording for display. The map lists it as proposed and draws no value for it."
+- stat_peak_amplitude author.bundle: the same sentence, the same correction.
+- raw_bandpass_hz, raw_reference, mfr_max_hz, cache_folder, preview_span, source_kind: read in full; no
+  sentence places a control in a side panel or is otherwise made untrue by the reorganised layouts; not
+  changed.
+
+### Not verified (sixth pass)
+14. panel_arrangement, arrangement_preset: the eight-zone scheme and its stretching rule are the contract's
+    account of SpikeInterface's graphical interface, which is not installed here (not read).
+15. [settled by the contract's correction C2] map_smooth_um / map_mode: the holes stay holes by the normalised
+    convolution G[V] / G[M] (G[M] >= 0.5 and M = 1); the frame's own check of it is the frame's.
+16. [settled by C8] stat_well_summary: electrodes defined, not excluded, inside the rate thresholds;
+    numpy.quantile's default (linear).
+17. [settled by C7] stat_mean_isi: defined for n >= 2, computed by the frames, not yet in the package.
+18. workflow_kind: the list of five is the main frame's (viewer_mock/gen3.py); that the working layouts use
+    the same list is not verified.
+19. state_is_filtered "a file filtered by the acquisition system reads as not filtered unless its reader
+    sets the flag": checked for the binary reader only; the readers of the projects' MEA formats not read.
+20. meta_*: the values were checked on in-memory, binary and generated recordings, not on the readers the
+    projects use; a reader may set more properties and annotations.
+21. [settled by C8] map_color_range: t clipped to [0, 1], piecewise-linear in sRGB between the seven steps;
+    hi = lo gives step 4.
+22. config_block author.bundle "with a loaded model the block shows the model's values, read-only": the
+    contract's rule for a loaded model, not code.
+23. reference_simulated_data "in some banks, the electrodes per subregion": from the export's optional
+    comparison; no bank sidecar was opened.
+
+### Seventh pass: aligned with the contract's corrections C1 to C8 (28 fields of 15 entries)
+Script: scratch/apply_c1c8.py (fields listed in scratch/c1c8_fields.json); byte identity:
+scratch/verify_untouched_c1c8.py (undoing those 28 fields gives the pre-pass backup
+scratch/explain_before_c1c8.json byte for byte).
+- C1 map_mode expert.math, expert.range, author.match: bilinear on a regular grid (RegularGridInterpolator
+  as the reference), the library's triangulated linear interpolation (Probe.to_image -> griddata) on an
+  irregular layout; the two differ inside a cell (map_check.py, sixth pass). That the triangulation picks one
+  diagonal of each square cell arbitrarily: the contract's C1 (Qhull's choice; not re-run here).
+- C2 map_smooth_um standard.interacts, expert.math, expert.range, expert.code: G[V] / G[M] where G[M] >= 0.5
+  and M = 1; gaussian_filter defaults (signature read, sixth pass).
+- C3 raw_bandpass_hz, raw_reference, mfr_max_hz author.bundle; config_block standard.interacts,
+  standard.typical, expert.math, expert.range, author.match; state_chain author.bundle: the key is
+  _proposed; config.py _strip_docs drops it, validate refuses "proposed" (checked, sixth pass).
+  cache_folder: names no key; unchanged.
+- C4 state_chain expert.range: the list {name, params}, innermost first; dict deprecated; kwargs pitfall
+  (si_pipe.py, sixth pass).
+- C5 meta_*: the texts already said what the dumps show; unchanged.
+- C6 isi_window_ms, isi_bin_ms expert.range (99 bins, whole train; the span is the tool's);
+  raster_order author.bundle, raster_selection expert.range (time_range = axis limits; row then column and
+  the span's spikes are the tool's).
+- C7 stat_mean_isi expert.range, author.bundle: "Defined; not yet in the package".
+- C8 map_color_range expert.math (the colour rule), map_statistic expert.code (points to it),
+  stat_well_summary standard.interacts, expert.math, expert.range (the summary's electrodes; numpy.quantile
+  linear).
+- compliance_status, reference_simulated_data: unchanged (as read in sbitool/export.py and
+  run_joint_arms.py).
