@@ -701,8 +701,9 @@ Claude's as the log records (D-085..D-090).
 | `replicate.group_key` | str | v11: the real bank's id array that names a row's group: `rep_group` (the standard; Sbi-extractor block 9), `donor`, `batch` or `well` |
 | `search.{campaign, arm}` | str | `campaign` in {S-A1, S-A2, S-A5, S-A25} [and S-A2-only, S-A5-only since block 26]; `arm` in the runner's arms; [v11] only with `searches` null |
 | `search.shape_anchors.{p, d_theta, embedding_dim}` | int | >= 1 |
-| `search.space_overrides` | object | axis -> [lo, hi] (numeric axes) or [levels] (categorical); axes must exist in the joint space (block 7) |
-| `search.flow.{conditioner_hidden_layers, num_bins}` | int | >= 1 |
+| `search.space_overrides` | object | axis -> [lo, hi] (numeric axes) or [levels] (categorical); axes must exist in the joint space (block 7) [2026-11-29, block 62c, D-216: a list of ONE value holds the axis -- [level] for a categorical axis, [v, v] for a numeric one; an empty list is refused; the space the overrides give must be one the tuner can replay (block 62a), which the inputs check reports per search] |
+| `search.flow.conditioner_hidden_layers` | int | >= 1 |
+| `search.flow.num_bins` | int | [2026-11-29, block 62c, D-216] exactly 10, the value the joint space holds fixed (the tuner passes the space's value to the runner whatever this key says, D-038 F-a); before: >= 1, validated and recorded but never reaching the trainer |
 | `search.{n_initial_points, gp_rounds, trials_per_round, max_concurrent_trials}` | int | >= 1 |
 | `search.{gp_seed, train_seed}` | int | >= 0 |
 | `search.gp_noise_sigma` | float or null | > 0 when given |
@@ -6103,8 +6104,18 @@ Three parts, one implementer each, files disjoint:
   sign reversed (eq. (9): p_eff = d_theta - tr(Sigma_0^{-1} C_bar) falls when C_bar widens) and the same
   sentence is marked corrected in `JOINT_DSN_NPE_PLAN_v0_6.md` S2.5e, `METRIC_REPLICATE_v1_1.md` and
   `docs/P3_REPLICATE_AXES.md`: the brake is that target and statistic move the same way.
-- Status: drafted 2026-11-29; 62a and 62b implemented 2026-11-29 (space suite 16 checks, stage-2 suite 45 passed
-  1 skipped for CUDA); 62c pending.
+  62c -- the row of the single search (`searches` null) is named by its campaign; `joint_space.py` is read
+  from the tool's own checkout (`<checkout>/hpc/joint/stage4`), where the tuner runs from `paths.sbi_dir`:
+  two different checkouts are not compared; the space is built without `n_train` (the split may not exist
+  yet), so an override of `batch_size_npe` is checked against the untrimmed levels; a numeric axis given one
+  value `[v]` passes `validate` and is refused by `apply_overrides` ("a numeric override is [lo, hi]"), which
+  the row and the tuner report; a `joint_space` that cannot be loaded in the tool's environment (it needs
+  Python >= 3.7; sec. 4 targets 3.6 for `envs.extract`) is a WARN "not checked here", not a FAIL -- the
+  orchestrator's change at the gate, since the tuner makes the same check when it builds its space; sec. 3's
+  table says the two rules.
+- Status: drafted 2026-11-29; implemented 2026-11-29 (62a: space suite 16 checks; 62b: stage-2 suite 45 passed,
+  1 skipped for CUDA; 62c: `test_smoke_block62.py` and `test_smoke_inputs_check.py`, counts in the report of
+  the independent check).
 
 ## 6. Pipeline entry points
 

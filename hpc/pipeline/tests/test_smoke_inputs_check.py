@@ -1267,6 +1267,16 @@ def test_search_space():
         assert _space_rows(doc)[0][2] == ("S-A1: joint_space.override_problems is the contract's stub "
                                           "(block 62a): this checkout has no block 62a -- pull it"), \
             _space_rows(doc)[0]
+        # [the orchestrator at the gate, D-219] joint_space cannot be loaded in this environment:
+        # a WARN "not checked here" per search, never a FAIL -- the tuner makes the check itself
+        use_standin(True)
+        IC.load_joint_space = lambda path=None: (None, "SyntaxError: needs Python >= 3.7")
+        rc, out, doc = run(root)
+        assert rc == 0 and fails(doc) == [], (rc, fails(doc))
+        rows = _space_rows(doc)
+        assert [r[1] for r in rows] == ["WARN"] * 3, rows
+        assert all("not checked here" in r[2] and "SyntaxError: needs Python >= 3.7" in r[2]
+                   and "the tuner makes this check" in r[2] for r in rows), rows
         # the single search: one row, named by its campaign
         use_standin(True)
         _v_single_search(root)

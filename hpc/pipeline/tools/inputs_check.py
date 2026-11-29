@@ -33,7 +33,8 @@ changes the module's campaign table; no bytecode written), with
 default_joint_space(p, embedding_dim, d_theta, overrides=search.space_overrides)
 from search.shape_anchors, then override_problems(spec, campaign): OK with the
 campaign's free axes, FAIL with each problem or with the exception the space
-raises.
+raises; WARN ("not checked here") when joint_space cannot be loaded in this
+tool's environment -- the tuner makes the same check when it builds its space.
 
 Every check prints one line, OK / FAIL / WARN / NOTE: a FAIL means a stage
 would refuse, or run on inputs the configuration does not describe; a WARN
@@ -503,7 +504,13 @@ def check_search_space(F, d, name, camp):
     sa = s["shape_anchors"]
     JS, why = load_joint_space()
     if JS is None:
-        F.add("FAIL", label, "%s: joint_space cannot be loaded: %s" % (camp, why))
+        # [the orchestrator at the gate, 2026-11-29, D-219] not a FAIL: this tool's environment
+        # (envs.extract) may not be able to import joint_space (it needs Python >= 3.7), which
+        # says nothing about the space. The tuner makes the same check when it builds its space
+        # (space_dimensions, block 62a), so a bad space still stops at its first command.
+        F.add("WARN", label, "%s: not checked here -- joint_space cannot be loaded in this "
+              "environment (%s); the tuner makes this check when it builds its space (block 62a)"
+              % (camp, why))
         return
     try:
         try:
