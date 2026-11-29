@@ -1676,14 +1676,32 @@ saved, or read from saved results; the inspector: the probe coloured by a statis
 trains, exclusion by hand and by a lower and an upper rate threshold; the workbench: time-aligned live views of
 a span of the recording from raw data or spike trains to the smoothed trace and the windows, each view
 expandable, the checks against the simulated bank).
-Checks, run on 2026-11-29 by the orchestrator after each implementer: texts 4,097; viewer 173,521; builder
-4,620 (with 286, 2,674 and 311 of 311 configuration blocks agreeing with `config.validate`, `apply_overrides` and
-the GP's replay); arms 18,591; preprocessing explained 10,463; workbench 13,276; inspector 9,901. On the same
-seeded signals the detected peaks equal SpikeInterface's, the traces and windows equal `sbitool.windows` and
-NumPy/SciPy, the statistics equal `Session.statistics`, the regions and refusals equal `windows.subregions`, the
-workbench's band-pass equals `scipy.signal.sosfiltfilt` to 1e-14, the cluster block's core rule equals
-`config.validate` on 21 cases. Nothing has been seen rendering in a browser; the final check by an independent
-agent is still to run.
+Checks, run on 2026-11-29 by the orchestrator after each implementer (final state): texts 4,097; viewer
+180,653; builder 4,621 (with 286, 2,674 and 311 of 311 configuration blocks agreeing with `config.validate`,
+`apply_overrides` and the GP's replay); arms 18,591; preprocessing explained 10,623; workbench 15,349; inspector
+10,173. On the same seeded signals the detected peaks equal SpikeInterface's, the traces and windows equal
+`sbitool.windows` and NumPy/SciPy, the statistics equal `Session.statistics`, the regions and refusals equal
+`windows.subregions`, the workbench's band-pass equals `scipy.signal.sosfiltfilt` to 1e-14, the cluster block's
+core rule equals `config.validate`.
+The final check (an independent agent on Opus that wrote none of it, its own tests in
+`docs/tool/prototype/final_check/`): the six frames other than the workbench checked in full, the workbench in
+part (format, holes, names, its tours and page); 51 statements about the code sampled, 47 confirmed, 1 wrong, 3
+about illustrative numbers not checkable; the inspector's statistics identical to `Session.statistics` on 1,296
+cases and the viewer's core rule to `config.validate` on 378. Its findings, all settled by the orchestrator the
+same day: campaign identifiers in three explanation texts shown at the expert layer (reworded; the texts' check
+now refuses them in every field); an arm name taken from the data instead of the names table in the viewer (now
+mapped; a rename test added); a mark nested in a mark rendered with braces (every frame's parser flattens it);
+one wrong typical value (the search's time limit: 400 h in two project configurations, none in the third);
+tour steps whose action removed their own target (retargeted; every check now walks the target after the action);
+raw marks in labels for screen readers; three derived numbers without an explanation in the explainer. Left as
+they are: the viewer keeps its own layout breakpoints and its Forest default. Nothing has been seen rendering in
+a browser.
+Added after the first write-up (D-210, D-211): in the workbench each view opens to the whole layout, the raw
+voltage and the raster then showing all electrodes stacked or those chosen on a probe; the preview span is 1 to 30
+s on raw data (default 10 s; set from the measured cost of detection in the page, about 0.5 to 1.2 ms per
+electrode-second) and 2 to 300 s on spike trains (default 60 s); the mouse wheel zooms around the pointer in every
+time view and on the probes (one notch x1.25, shift to pan), in the workbench, the inspector and the viewer;
+detected spikes are dots on the voltage trace.
 What the screens show that the code does not have ("proposed" in them; each needs a block): one call that runs a
 project (`python -m sbitool run <project>.json`); running on the user's computer (the sequencer talks to PBS
 only); one command for the smoke tests; listing a folder's recordings and folder keys in the configuration

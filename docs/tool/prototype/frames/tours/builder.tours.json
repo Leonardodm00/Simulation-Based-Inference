@@ -467,10 +467,10 @@
      }
     },
     {
-     "target": "excard",
+     "target": "inspector",
      "title": "Close it",
      "text": {
-      "guided": "Press \"Close\".",
+      "guided": "Press \"Close\" at the top of the inspector.",
       "standard": "Press \"Close\".",
       "expert": "Press \"Close\".",
       "author": "Press \"Close\"."

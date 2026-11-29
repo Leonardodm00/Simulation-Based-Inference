@@ -807,7 +807,7 @@
      "expect": "explOff"
     },
     {
-     "target": "left-handle",
+     "target": "left-edge",
      "title": "Hide the left panel",
      "text": {
       "guided": "Click the arrow at the top of the left panel to hide it.",
@@ -819,7 +819,7 @@
      "expect": "leftHidden"
     },
     {
-     "target": "left-show",
+     "target": "left-edge",
      "title": "Show it again",
      "text": {
       "guided": "Click the arrow on the edge to bring it back.",
@@ -831,7 +831,7 @@
      "expect": "leftShown"
     },
     {
-     "target": "right-handle",
+     "target": "right-edge",
      "title": "Hide the right panel",
      "text": {
       "guided": "Hide the right panel too.",
@@ -843,7 +843,7 @@
      "expect": "rightHidden"
     },
     {
-     "target": "right-show",
+     "target": "right-edge",
      "title": "And show it again",
      "text": {
       "guided": "Bring it back.",

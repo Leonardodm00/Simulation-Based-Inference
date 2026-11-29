@@ -116,12 +116,14 @@ const PARAMS = new Set(), NOEX = new Set(), DISPLAYS = new Set();   // parameter
 function R(c, tag) { const v = c.renderVals(); const info = render(TOK, v); resolve(info, tag); scanVals(v); info.texts.forEach((t) => { if (t !== v.clJson.trim()) scan(tag + ' text', t); });
   info.tours.forEach((t) => ALLT.add(t)); info.exIds.forEach((x) => EXSEEN.add(x));
   info.params.forEach((x) => PARAMS.add(x)); info.noExplain.forEach((x) => NOEX.add(tag + ': ' + x)); info.displays.forEach((x) => DISPLAYS.add(x));
+  info.texts.forEach((t) => { if (/[_^]\{/.test(t)) MARKS.add(tag + ': ' + t.slice(0, 80)); });
+  Object.keys(v).forEach((k) => { if (/aria|Plain/i.test(k) && typeof v[k] === 'string' && /[_^]\{/.test(v[k])) MARKS.add(tag + ' ' + k + ': ' + v[k]); });
   if (v.appOn) { const has = (href, tr) => info.hrefs.some((h) => h.href === href && (!tr || h.tour === tr)), data = v.dInspect !== 'none';
     need(data === has('Inspect.dc.html'), tag + ': the data inspector is linked exactly where a data panel is shown');
     if (data) LINKS.inspect++;
     if (v.dPrep !== 'none') { LINKS.prep++; need(has('PrepBench.dc.html', 'prepbench-link') && has('Preprocess.dc.html', 'prep-link'), tag + ': the preprocessing step links to the workbench and to How preprocessing works'); } }
   return { v, info }; }
-const LINKS = { inspect: 0, prep: 0 };
+const LINKS = { inspect: 0, prep: 0 }, MARKS = new Set();
 
 // ================================================================= H: the first page, the logo
 let c = new M.Component({});
@@ -537,7 +539,7 @@ T.tours.forEach((t) => {
 // coverage of the panels, tabs and control groups
 const MUST = ['header-source', 'tutorials', 'tour-list', 'settings-btn', 'pf-btn', 'pf-panel', 'pf-close', 'flow', 'flow-home', 'step-nav', 'step-next', 'step-settings',
   'cfg-sheet', 'cfg-close', 'explain-panel', 'explain-close', 'load', 'load-status', 'load-pfile', 'load-pfile-switch', 'load-model', 'load-recs', 'probe', 'synth-note-rec', 'probe-stat',
-  'legend', 'sel-electrode', 'raster', 'raster-controls', 'single', 'regions', 'regions-exclude', 'regions-excl', 'inspect-link', 'prep', 'prep-recs', 'prepbench-link', 'prep-link', 'job', 'job-link',
+  'legend', 'sel-electrode', 'raster', 'raster-controls', 'single', 'regions', 'regions-exclude', 'regions-excl', 'probe-fit', 'inspect-link', 'prep', 'prep-recs', 'prepbench-link', 'prep-link', 'job', 'job-link',
   'arch', 'arch-drawing', 'arch-hp', 'arch-info', 'arch-explain', 'arch-crumbs', 'arch-tune', 'arch-builder', 'arch-arms', 'route', 'route-choice', 'route-local', 'route-cluster',
   'rs-list', 'rs-smoke', 'rs-dry', 'rs-full', 'rs-progress', 'cl-folders', 'cl-settings', 'cl-max_cores', 'cl-problem', 'cl-file', 'cl-copy', 'cs-list', 'cs-smoke', 'cs-dry', 'cs-full',
   'cl-call', 'model', 'model-calib', 'model-links', 'expert', 'author', 'run-row', 'run-draws', 'run-btn', 'progress', 'result', 'result-gate', 'windows', 'summary',
@@ -569,6 +571,77 @@ c.setState({ src: 'synth', stage: 'flow', wf: 'infer' }); need(c.renderVals().sr
   console.log('display controls (described in place, no id): ' + [...DISPLAYS].join(' | '));
   console.log('settings shown with a value and without an explanation: ' + (NOEX.size ? JSON.stringify([...NOEX].slice(0, 20)) : 'none'));
   need(NOEX.size === 0, 'every parameter shown has its explanation'); }
+
+// ================================================================= the independent check's items: marks, the empty panel, dropout, the wheel
+need(MARKS.size === 0, 'F: no rendered text or aria-label shows a raw mark _{..} / ^{..}: ' + JSON.stringify([...MARKS].slice(0, 4)));
+{ const cc = new M.Component({}); cc.setState({ entered: true, src: 'synth', layer: 'standard', ex: 'electrodes_per_subset' }); let v = cc.renderVals();
+  need(v.exNamePlain === 'Electrodes per subregion n e' && v.exNameSegs.some((q) => q.sub && q.t === 'e') && !v.exNameSegs.some((q) => /[_{}]/.test(q.t)), 'F: the explanation heading renders its marks as segments (' + JSON.stringify(v.exNameSegs) + '), its aria-label plain: ' + v.exNamePlain);
+  need(cc._plain('log_{10} λ_{dsn}') === 'log 10 λ dsn' && cc._plain('1 − β_{1}') === '1 − β 1' && cc._plain('q_{omega_{m}}') === 'q omega_m' && cc._plain('(x)_{i}') === '(x)i', 'F: the plain form of marks: ' + cc._plain('log_{10} λ_{dsn}') + ' | ' + cc._plain('q_{omega_{m}}'));
+  cc.setState({ ex: null }); v = cc.renderVals(); const ti = render(TOK, v).texts.join(' | ');
+  need(v.exSecs.length === 0 && v.exName === '' && !/No explanation is written/.test(ti), 'F: with nothing selected the closed explanation panel holds nothing');
+  cc.setState({ wf: 'full', stage: 'arch' }); v = cc.renderVals(); const dr = v.hpRows.find((q) => q.id === 'dropout');
+  need(dr && dr.value === '0.1', 'C: the illustrative model\'s dropout is 0.1, as the model builder\'s default (' + (dr && dr.value) + ')'); }
+// the mouse wheel (D-211)
+{ const cc = new M.Component({}); cc.setState({ entered: true, src: 'synth', wf: 'infer', stage: 'data', layer: 'guided' }); let v = cc.renderVals(); const T = cc._T;
+  const mk = () => { const L = []; return { L, addEventListener: (k, f, o) => L.push({ k, f, o }), removeEventListener: (k, f) => { const i = L.findIndex((q) => q.k === k && q.f === f); if (i >= 0) L.splice(i, 1); },
+    getBoundingClientRect: () => ({ left: 100, top: 50, width: 600, height: 330 }) }; };
+  const ras = mk(), sgl = mk(), prb = mk(); v.setRasterEl(ras); v.setSingleEl(sgl); v.setProbeEl(prb);
+  need([ras, sgl, prb].every((e) => e.L.length === 1 && e.L[0].k === 'wheel' && e.L[0].o && e.L[0].o.passive === false) && !(LISTEN.win.wheel && LISTEN.win.wheel.size) && !(LISTEN.doc.wheel && LISTEN.doc.wheel.size),
+    'W: one non-passive wheel listener on each view (raster, single electrode, probe) and none on the window or the document');
+  let pd = 0; const wh = (el, o) => { const ev = Object.assign({ deltaX: 0, deltaY: 0, deltaMode: 0, clientX: 400, clientY: 200, shiftKey: false, preventDefault() { pd++; } }, o); el.L[0].f(ev); };
+  const win = () => { const st = cc.state; return [st.v0 == null ? 0 : st.v0, st.v1 == null ? T : st.v1]; };
+  cc.setState({ v0: 20, v1: 40 }); const w0 = win(); wh(ras, { deltaY: -100 }); const w1 = win(); wh(ras, { deltaY: 100 }); const w2 = win();
+  need(Math.abs(w1[1] - w1[0] - 16) < 1e-9 && Math.abs(w2[0] - w0[0]) < 1e-9 && Math.abs(w2[1] - w0[1]) < 1e-9, 'W: one notch in zooms by 1.25 and one notch out returns to the same window (' + w1.map((x) => x.toFixed(3)) + ' -> ' + w2.map((x) => x.toFixed(3)) + ')');
+  let worst = 0; for (const [cx, dy, mode] of [[160, -100, 0], [640, 100, 0], [400, -3, 1], [250, -7.5, 0], [550, 40, 0], [300, -1, 2]]) { cc.setState({ v0: 20, v1: 40 }); const [a0, a1] = win(), f = (cx - 100) / 600, tp = a0 + f * (a1 - a0);
+    wh(ras, { deltaY: dy, deltaMode: mode, clientX: cx }); const [b0, b1] = win(); worst = Math.max(worst, Math.abs(b0 + f * (b1 - b0) - tp)); }
+  need(worst < 1e-9, 'W: the instant under the pointer is unchanged by a wheel zoom (worst ' + worst.toExponential(1) + ' s; tolerance 1e-9 s), for pixel, line and page deltas');
+  cc.setState({ v0: 20, v1: 40 }); wh(sgl, { deltaY: -100, clientX: 100 }); need(Math.abs(win()[0] - 20) < 1e-9 && Math.abs(win()[1] - 36) < 1e-9, 'W: the single-electrode view zooms the same window');
+  cc.setState({ v0: 20, v1: 40 }); wh(ras, { deltaY: 60, shiftKey: true }); const sh = win(); cc.setState({ v0: 20, v1: 40 }); wh(ras, { deltaX: -60 }); const sx = win();
+  need(Math.abs(sh[0] - 22) < 1e-9 && Math.abs(sh[1] - 42) < 1e-9 && Math.abs(sx[0] - 18) < 1e-9, 'W: shift + wheel and a horizontal wheel pan the window (' + sh + ' / ' + sx + ')');
+  cc.setState({ v0: 20, v1: 40 }); wh(ras, { deltaY: -100 }); v = cc.renderVals(); v.zoomIn(); const zw = win(); need(Math.abs(zw[1] - zw[0] - 8) < 1e-9, 'W: the zoom buttons stay in step with the wheel (16 s -> ' + (zw[1] - zw[0]) + ' s)');
+  let rs = 20260417; const rnd = () => { rs = (rs * 1664525 + 1013904223) >>> 0; return rs / 4294967296; }; let bad = 0; const pd0 = pd;
+  for (let k = 0; k < 200; k++) { v = cc.renderVals(); const u = rnd();
+    if (u < 0.6) wh(rnd() < 0.8 ? ras : sgl, { deltaY: (rnd() - 0.5) * 900, deltaX: rnd() < 0.2 ? (rnd() - 0.5) * 400 : 0, deltaMode: rnd() < 0.15 ? 1 : 0, clientX: 60 + rnd() * 700, shiftKey: rnd() < 0.15 });
+    else if (u < 0.9) { const ct = { getBoundingClientRect: () => ({ left: 100, top: 50, width: 600, height: 330 }) }; v.down({ clientX: 100 + rnd() * 600, currentTarget: ct }); v = cc.renderVals();
+      v.move({ clientX: 100 + rnd() * 600, currentTarget: ct }); v = cc.renderVals(); v.up({ clientX: 100 + rnd() * 600, currentTarget: ct }); v = cc.renderVals(); if (rnd() < 0.3) v.zoomSel(); }
+    else (rnd() < 0.5 ? v.zoomIn : v.zoomOut)();
+    const [a0, a1] = win(); if (!(a0 >= -1e-9 && a1 <= T + 1e-9 && a1 - a0 >= Math.min(1, T) - 1e-9 && a1 - a0 <= T + 1e-9)) bad++; }
+  need(bad === 0, 'W: the window stays inside the recording and at least 1 s long (the shortest any control gives) under 200 random wheel, drag and zoom events (' + bad + ' off)');
+  need(pd > pd0 && pd >= 1, 'W: the wheel prevents the page scroll over a view (preventDefault on ' + pd + ' events, all on the views\' own listeners)');
+  const rT = render(TOK, cc.renderVals()); let dbl = 0; for (let i = 0; i < TOK.length; i++) { const t = TOK[i]; if (t.attrs && (t.attrs['data-tour'] === 'raster' || t.attrs['data-tour'] === 'single') && /\{\{\s*fit\s*\}\}/.test(t.attrs.onDoubleClick || '')) dbl++; }
+  v = cc.renderVals(); cc.setState({ v0: 5, v1: 9 }); v = cc.renderVals(); v.fit(); need(dbl === 2 && win()[0] === 0 && win()[1] === T, 'W: double-click on the raster or the single electrode fits the whole recording');
+  // the probe
+  cc.setState({ pzK: 1, pzX: 0, pzY: 0 }); let pw = 0, pbad = 0;
+  for (let k = 0; k < 200; k++) { const st = cc.state, K = st.pzK || 1, ox = st.pzX || 0, oy = st.pzY || 0, cx = 100 + rnd() * 600, cy = 50 + rnd() * 330, fx = (cx - 100) / 600, fy = (cy - 50) / 330;
+    const px = (fx - ox) / K, py = (fy - oy) / K; wh(prb, { deltaY: (rnd() - 0.5) * 300, clientX: cx, clientY: cy }); const s2 = cc.state, K2 = s2.pzK;
+    if (!(K2 >= 1 - 1e-12 && K2 <= 4 + 1e-12 && s2.pzX <= 1e-12 && s2.pzX >= 1 - K2 - 1e-12 && s2.pzY <= 1e-12 && s2.pzY >= 1 - K2 - 1e-12)) pbad++;
+    const clamped = Math.abs(fx - K2 * px - s2.pzX) > 1e-12 || Math.abs(fy - K2 * py - s2.pzY) > 1e-12 || K2 === 1 || K2 === 4;
+    if (!clamped) pw = Math.max(pw, Math.abs(s2.pzX + K2 * px - fx), Math.abs(s2.pzY + K2 * py - fy)); }
+  v = cc.renderVals(); v.probeFit(); const s3 = cc.state;
+  need(pbad === 0 && pw < 1e-9 && s3.pzK === 1 && s3.pzX === 0 && s3.pzY === 0, 'W: the probe zooms around the pointer (point under it kept to ' + pw.toExponential(1) + '), stays within 1x-4x and covers its box under 200 random wheel events; Fit resets');
+  cc.componentWillUnmount(); need([ras, sgl, prb].every((e) => e.L.length === 0), 'W: unmount removes the wheel listeners');
+  v = new M.Component({}); v.setState({ entered: true }); const vv = v.renderVals(); vv.setRasterEl(ras); vv.setRasterEl(null); need(ras.L.length === 0, 'W: a view going away removes its listener'); }
+
+// ================================================================= B: the rename test -- the arms renamed in the names table
+// (A1 -> Alpha, A2 -> Beta, A5 -> Gamma, the campaigns' labels likewise): no rendered text or value, in any source,
+// workflow, layer, step, panel, route or tour step, still shows A1 / A2 / A5 (the configuration JSON block excepted)
+{ const nmJ = /const NAMES = (\{.*?\});\n/s.exec(M.code), N2 = JSON.parse(nmJ[1]), RN = { A1: 'Alpha', A2: 'Beta', A5: 'Gamma' };
+  const ren = (x) => x.replace(/\bA(1|2|5)\b/g, (q) => RN[q]); N2.arms = RN; Object.values(N2.campaigns).forEach((q) => { q.label = ren(q.label); });
+  const sens = (RNx) => { const N3 = JSON.parse(JSON.stringify(N2)); if (RNx) N3.arms = RNx;
+    const C2 = new Function('DCLogic', M.code.replace(nmJ[0], 'const NAMES = ' + JSON.stringify(N3) + ';\n') + '\nreturn Component;')(DCLogic), hits = new Map(); let ns = 0;
+    const sc = (w, str) => { if (/\bA(1|2|5)\b/.test(str) && !hits.has(str)) hits.set(str, w); };
+    const look = (c, w) => { const vv = c.renderVals(), info = render(TOK, vv); ns++;
+      info.texts.forEach((t) => { if (t !== vv.clJson.trim()) sc(w + ' text', t); });
+      const seen = new Set(); (function walk(x, q) { if (x == null) return; if (typeof x === 'string') { sc(q, x); return; } if (typeof x !== 'object' || seen.has(x)) return; seen.add(x);
+        if (Array.isArray(x)) x.forEach((y, i) => walk(y, q + '[' + i + ']')); else Object.keys(x).forEach((k) => { if (k !== 'clJson') walk(x[k], q + '.' + k); }); })(vv, w); };
+    for (const src of ['demo', 'synth']) for (const wf of WFS) for (const layer of LAYERS) { const c = new C2({}); c.setState({ entered: true, src, wf, layer, stage: 'flow' });
+      const picks = c.renderVals().flow.map((f) => f.pick);
+      for (const pk of [null].concat(picks)) { if (pk) pk(); for (const ex of [{}, { cfg: true }, { menu: true }, { pf: true }, { route: 'local' }, { route: 'cluster' }]) { c.setState(ex); look(c, [src, wf, layer, c.state.stage].join('/')); c.setState({ cfg: false, menu: false, pf: false, route: null }); } } }
+    for (const layer of LAYERS) T.tours.forEach((t) => t.steps.forEach((st, i) => { const c = new C2({}); c.setState({ entered: true, src: 'synth', layer, tour: { id: t.id, i } }); look(c, 'tour ' + t.id + '/' + i + '/' + layer); }));
+    return { hits, ns }; };
+  const n0 = n, f0 = fails; const R1 = sens(null), R0 = sens({ A1: 'A1', A2: 'A2', A5: 'A5' }); if (fails === f0) n = n0;   // the markup's own checks were counted already
+  need(R1.hits.size === 0 && R1.ns > 1000, 'B: rename test: with the arms renamed in the names table, no rendered text or value shows A1 / A2 / A5 (' + R1.ns + ' states; ' + JSON.stringify([...R1.hits].slice(0, 4)) + ')');
+  need(R0.hits.size > 0, 'B: rename test is sensitive: with the table unchanged it finds the arms (' + R0.hits.size + ' strings)'); }
 
 // ================================================================= B: the scan's result
 need(VIOL.size === 0, 'B: no code identifier, project name or decision ID in visible text: ' + JSON.stringify([...VIOL].slice(0, 5)));

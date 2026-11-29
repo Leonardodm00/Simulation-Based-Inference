@@ -381,6 +381,16 @@
      }
     },
     {
+     "target": "probe-fit",
+     "title": "Zooming the probe",
+     "text": {
+      "guided": "Turn the mouse wheel over the probe to zoom in on the electrodes under the pointer; Fit shows the whole probe again.",
+      "standard": "The wheel zooms the probe around the pointer, from 1x to 4x; the electrodes stay selectable while zoomed.",
+      "expert": "Display only: the zoom changes nothing in the analysis. One wheel notch is a factor 1.25.",
+      "author": "Use it to pick out one electrode on a dense probe."
+     }
+    },
+    {
      "target": "inspect-link",
      "title": "The data inspector",
      "text": {
@@ -490,6 +500,16 @@
       "standard": "The view returns to 0 to 60 s; the span is kept.",
       "expert": "The view is reset; the span is unchanged.",
       "author": "Show the whole recording."
+     }
+    },
+    {
+     "target": "raster",
+     "title": "Zooming with the wheel",
+     "text": {
+      "guided": "Turn the mouse wheel over the raster or the single electrode to zoom in and out around the moment under the pointer; double-click to see the whole recording.",
+      "standard": "Shift with the wheel, or a sideways wheel, moves the window along the recording; the zoom buttons stay in step with the wheel.",
+      "expert": "One notch is a factor 1.25 of the window's length; trackpad deltas scale smoothly; the window stays inside the recording and is at least 1 s long.",
+      "author": "The page does not scroll while the pointer is over these views, and scrolls as usual everywhere else."
      }
     }
    ]

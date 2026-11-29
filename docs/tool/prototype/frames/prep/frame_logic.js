@@ -141,6 +141,9 @@ _fmt(id, v) {
   if (id === 'window_bins') return v + (this._source() === 'synth' ? ' bins (180 s at 100 Hz)' : ' bins (illustrative)');
   return String(v);
 }
+_plain(t) {                              // a label's plain form for aria-labels: each _{x} / ^{x} as " x", no brackets
+  var s = String(t == null ? '' : t), o; do { o = s; s = s.replace(/[_^]\{([^{}]*)\}/g, ' $1'); } while (s !== o);
+  return s.replace(/[{}]/g, '').replace(/\s+/g, ' ').trim(); }
 _segs(text) {
   var out = [], re = /([_^])\{([^}]*)\}/g, last = 0, m; text = String(text == null ? '' : text); for (var _k = 0; _k < 4; _k++) { var _f = text.replace(/([_^]\{[^{}]*)([_^])\{([^{}]*)\}/g, '$1$2$3'); if (_f === text) break; text = _f; }   // a mark inside a mark is flattened: q_{omega_{m}} -> q_{omega_m}
   while ((m = re.exec(text)) !== null) {
@@ -296,7 +299,7 @@ renderVals() {
     var it = { id: p.id, nameS: segs(E.name), code: p.path ? 'extraction.' + p.path.join('.') : 'manifest W', showCode: li >= 2, shown: self._fmt(p.id, v),
       isRange: edit && p.ctl === 'range', isSeg: edit && p.ctl === 'seg', isRo: !edit, roNote: ro, hasRo: !edit && !!ro,
       changesS: segs(chg || ''), hasChanges: !!chg, rangeText: 'The code accepts ' + p.code + '.', showRange: li >= 2,
-      info: function () { self.setState({ sel: p.id }); }, infoAria: 'Explain ' + E.name, on: sel === p.id,
+      info: function () { self.setState({ sel: p.id }); }, infoAria: 'Explain ' + self._plain(E.name), on: sel === p.id,
       bgSel: sel === p.id ? 'var(--sel)' : 'transparent', min: p.min, max: p.max, step: p.step, v: v,
       set: function (e) { self._setParam(p.id, Number(e.target.value)); }, opts: [],
       isFixed: !!p.fixed, fixedNote: FIXED, hasProb: pw.length > 0, probText: pw.map(function (w) { return w.text; }).join(' ') };
@@ -337,7 +340,14 @@ renderVals() {
     { k: 'Electrodes kept', v: nKept + ' of ' + D.rec.ids.length, s: 'MFR ≥ ' + cfg.mfr_threshold_hz + ' Hz, in the drawn patch', go: function () { self.setState({ sel: 'mfr_threshold_hz' }); } },
     { k: 'Regions', v: refused ? 'refused' : String(D.part.subs.length), s: refused ? 'too few electrodes' : 'of ' + cfg.electrodes_per_subset + ' electrodes', go: function () { self.setState({ sel: 'n_subsets' }); } },
     { k: 'The encoder receives', v: '(' + D.nWin + ', 1, ' + D.W + ')', s: 'float32, spikes per bin per electrode; ' + D.starts.length + ' windows per region', go: function () { self.setState({ sel: null }); self._go(7); } }
-  ].map(function (h) { return { k: h.k, v: h.v, sS: segs(h.s), go: h.go }; });
+  ].map(function (h) { var dv = h.k === 'Kernel width' ? 'gaussian_window_s' : h.k === 'Electrodes kept' ? 'mfr_threshold_hz' : h.k === 'The encoder receives' ? 'window_bins' : null, E1 = dv ? self._explain(dv, layer) : null;
+    return { k: h.k, v: h.v, sS: segs(h.s), go: h.go, hasInfo: !!dv, infoId: dv, infoAria: E1 ? 'Explain ' + self._plain(E1.name) + ', from which ' + h.k.toLowerCase() + ' is derived' : '',
+      info: function () { self.setState({ sel: dv, derived: h.k }); } }; });
+  // the derived numbers of the HUD: the line saying how each is derived from the parameter its "i" opens
+  var DERIV = { 'Kernel width': ['gaussian_window_s', 'Derived from it: the kernel width in bins σ_{b} = σ_{sm} / Δt (the smoothing width over the bin width), radius int(4 σ_{b} + 0.5) bins.'],
+    'Electrodes kept': ['mfr_threshold_hz', 'Derived from it: the electrodes kept are those of the drawn patch with MFR_{e} = N_{e} / T_{rec} ≥ θ, out of all the patch’s electrodes.'],
+    'The encoder receives': ['window_bins', 'Derived from it: the encoder’s input is (n, 1, W), n = ⌊K / W⌋ windows per region times the regions, K = int(T_{rec} / Δt) bins.'] };
+  var dK = s.derived && DERIV[s.derived] && DERIV[s.derived][0] === sel ? DERIV[s.derived] : null;
   // the configuration card (author layer)
   var block = this._block(cfg), probs = this._core().validate(cfg);
   var palettes = [['forest', 'Forest', '#F5EFEA', '#0F4454'], ['teal', 'Teal', '#F5EFEA', '#1A6B67'], ['rose', 'Rose', '#000000', '#E9BCB9'], ['olive', 'Olive', '#000000', '#8A9A5B']]
@@ -351,7 +361,7 @@ renderVals() {
   var recItems = this._recs().map(function (r) { var on = r.k === curRec.k;
     return { name: r.name, meta: r.T + ' s · ' + r.active + ' active electrodes', on: on, bg: on ? 'var(--sel)' : 'transparent',
       pick: function () { self.setState({ rec: r.k, sub: 0 }); } }; });
-  var recInfo = function (id) { var E = self._explain(id, layer); return { aria: 'Explain ' + E.name, on: sel === id, go: function () { self.setState({ sel: id }); } }; };
+  var recInfo = function (id) { var E = self._explain(id, layer); return { aria: 'Explain ' + self._plain(E.name), on: sel === id, go: function () { self.setState({ sel: id }); } }; };
   var sourceChips = ['illustrative', 'synth'].map(function (k) { return chipOf(SRC[k].label, srcK === k, function () { self.setState({ source: k, cfg: null, sub: 0 }); }); });
   var sourceNote = srcK === 'synth' ? 'The synthetic project fixes the bin width (0.01 s, one bin per sample of its 100 Hz trace), the smoothing (0.04 s) and the window (18 000 bins, 180 s). It has no raw voltage, no spike detection, no electrodes and no grid: its spikes are made by a simulator for 100 neurons, pooled together. Stages 1 to 4 and every value without a synthetic counterpart show the page’s illustrative signal and the extractor’s defaults; the drawn recording is 400 s long so that two windows fit.'
     : 'The page’s own signal (illustrative, made from a fixed seed) with the extractor’s default values; the window W = 256 bins is illustrative.';
@@ -383,7 +393,7 @@ renderVals() {
     isGuided: li === 0, notGuided: li > 0, leftNote: leftNote, stageList: stageList, groups: groups,
     insParam: insParam, insStage: insStage, insNone: insNone,
     overviewS: segs('Eight stages turn a recording into the windows the encoder reads. The drawing is a synthetic signal made in this page (illustrative); the rules applied to it are the code’s, so every value changes the drawing as it would change the windows.'),
-    hud: hud, hasRefused: !!refused, hudRefused: refused ? 'Refused: ' + refused : '',
+    hud: hud, hasDerived: !!dK, derivedS: segs(dK ? dK[1] : ''), hasRefused: !!refused, hudRefused: refused ? 'Refused: ' + refused : '',
     showCard: layer === 'author', cardTitle: edit ? 'The configuration you are writing' : 'The model’s configuration (read-only)',
     cfgJson: JSON.stringify(block, null, 2), cfgValid: probs.length === 0,
     cfgValidText: probs.length ? probs.length + ' problem' + (probs.length > 1 ? 's' : '') + ' (the code would refuse this block)' :

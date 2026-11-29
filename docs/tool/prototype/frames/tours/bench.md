@@ -47,25 +47,27 @@ The simulated data, the folder, one recording, the kind of source, the preview s
 
 ## Tour 3: Expand a view and choose electrodes
 
-A view on the whole layout, every electrode stacked, the probe to choose some, returning. About 4 min, 17 steps.
+A view on the whole layout, every electrode stacked, the probe to choose some, returning. About 4 min, 19 steps.
 
 1. **Start.** A raw recording, the four views.
-2. **Expand the raw voltage.** The side panels and the bottom strip give way.
-3. **The whole page.** The panels and the strip at the bottom are out of the way.
-4. **How many rows.** At most 41 rows are drawn at once.
-5. **Every electrode, stacked.** Each row has its threshold line and its peaks.
-6. **Scroll down.** The rows below are detected as they come into view.
-7. **Which electrode.** Row and column, and the position in micrometres.
-8. **Taller rows.** Fewer rows per screen, more detail per row.
-9. **Some electrodes.** The probe is only for choosing electrodes.
-10. **A rectangle on the probe.** Click toggles one electrode; Shift and click chooses a rectangle from the last one.
-11. **This region.** Exactly the region's electrodes are chosen.
-12. **Invert.** Every electrode but the region's.
-13. **The marks.** Shape and colour, as in the data inspector.
-14. **Zoom in time.** Shift and wheel, or a drag, moves in time; a double click fits.
-15. **The settings drawer.** The settings stay at hand while expanded.
-16. **Settings while expanded.** Change one and watch the stack follow.
-17. **Back to all views.** The page returns as it was.
+2. **The Expand button.** A drag on a view moves in time instead.
+3. **Expand the raw voltage.** The side panels and the bottom strip give way.
+4. **The whole page.** The panels and the strip at the bottom are out of the way.
+5. **How many rows.** At most 41 rows are drawn at once.
+6. **Every electrode, stacked.** Each row has its threshold line and its peaks.
+7. **Scroll down.** The rows below are detected as they come into view.
+8. **Which electrode.** Row and column, and the position in micrometres.
+9. **Taller rows.** Fewer rows per screen, more detail per row.
+10. **Some electrodes.** The probe is only for choosing electrodes.
+11. **A rectangle on the probe.** Click toggles one electrode; Shift and click chooses a rectangle from the last one.
+12. **This region.** Exactly the region's electrodes are chosen.
+13. **Invert.** Every electrode but the region's.
+14. **The marks.** Shape and colour, as in the data inspector.
+15. **Zoom in time.** Shift and wheel, or a drag, moves in time; a double click fits.
+16. **The settings drawer.** The settings stay at hand while expanded.
+17. **Settings while expanded.** Change one and watch the stack follow.
+18. **The way back.** The page returns as it was before.
+19. **Back to all views.** The page returns as it was.
 
 **In more detail.** An expanded view takes the whole page; the side panels and the bottom strip give way and the settings stay in a drawer. The raw voltage shows every electrode stacked (All) or those chosen on the probe (Some); only the rows in view, at most 41, are drawn and detected.
 
@@ -132,15 +134,16 @@ The checks the code makes, the checks proposed here, what cannot be compared. Ab
 
 ## Tour 8: Waiting, saving and applying
 
-The waiting mark, where each view comes from, Recompute, the configuration, Apply. About 3 min, 7 steps.
+The waiting mark, where each view comes from, Recompute, the configuration, Apply. About 3 min, 8 steps.
 
 1. **Start.** Each view says where its data came from.
 2. **Recompute.** The waiting mark turns while it computes.
-3. **A recording processed before.** Its views are read back without a wait.
-4. **The configuration.** The block a model is written with.
-5. **Its content.** Proposed settings sit under their own key.
-6. **Apply to the whole recording.** It reads the saved result or computes it.
-7. **The saved result.** Regions times windows: the model's input.
+3. **Where the data came from.** Just recomputed: computed now, and saved.
+4. **A recording processed before.** Its views are read back without a wait.
+5. **The configuration.** The block a model is written with.
+6. **Its content.** Proposed settings sit under their own key.
+7. **Apply to the whole recording.** It reads the saved result or computes it.
+8. **The saved result.** Regions times windows: the model's input.
 
 **In more detail.** Every result is saved and read back when its values match (proposed layout: sbitool_cache/<recording>/ with a manifest). While something computes, its view shows the waiting mark and the progress; a newer request replaces an older one.
 

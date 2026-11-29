@@ -274,6 +274,7 @@ MARKUP = """<div class="mb {{ rootCls }}" ref="{{ setRoot }}">
 <div class="mb-nums"><div class="mb-ctlh" style="padding: 7px 0"><span class="mb-ctln">Value</span><span class="mb-ctlv">{{ pValue }}</span></div></div>
 <sc-if value="{{ hasUnit }}" hint-placeholder-val="{{ false }}"><p class="mb-code">unit: {{ pUnit }}</p></sc-if>
 <p class="mb-ctlnote" style="color: {{ pStatusCol }}">{{ pStatus }}</p>
+<sc-if value="{{ hasDerived }}" hint-placeholder-val="{{ false }}"><p class="mb-ctlnote" style="color: var(--accent)">@DERIV@</p></sc-if>
 <sc-for list="{{ pSections }}" as="x" hint-placeholder-count="4"><p class="mb-dl">{{ x.label }}</p><p class="mb-dp">@XTEXT@</p></sc-for>
 <p class="mb-dl">Drawn in</p>
 <div class="mb-rfoot"><sc-for list="{{ pStages }}" as="q" hint-placeholder-count="2"><button type="button" class="mb-chip" onClick="{{ q.go }}">{{ q.label }}</button></sc-for><button type="button" class="mb-chip" onClick="{{ pBack }}">Back</button></div>
@@ -294,7 +295,7 @@ MARKUP = """<div class="mb {{ rootCls }}" ref="{{ setRoot }}">
 <p class="mb-draft">The signal is synthetic and made in this page from a fixed seed (illustrative). The rules applied to it are the code’s (sbitool/windows.py, the extractor’s channel_subset_extraction.py, hpc/dsn/generate_burst_data.py, SpikeInterface’s by_channel detection), ported to this page and compared with the code on the same signal.</p>
 </aside>
 <footer class="glass mb-hud" aria-label="Live numbers" data-tour="hud">
-<sc-for list="{{ hud }}" as="h" hint-placeholder-count="5"><button type="button" class="mb-hb" onClick="{{ h.go }}"><span class="mb-hk">{{ h.k }}</span><span class="mb-hv">{{ h.v }}</span><span class="mb-hs">@HS@</span></button></sc-for>
+<sc-for list="{{ hud }}" as="h" hint-placeholder-count="5"><span style="display: inline-flex; align-items: center; gap: 4px"><button type="button" class="mb-hb" onClick="{{ h.go }}"><span class="mb-hk">{{ h.k }}</span><span class="mb-hv">{{ h.v }}</span><span class="mb-hs">@HS@</span></button><sc-if value="{{ h.hasInfo }}" hint-placeholder-val="{{ false }}"><button type="button" class="mb-info" aria-label="{{ h.infoAria }}" onClick="{{ h.info }}">i</button></sc-if></span></sc-for>
 <sc-if value="{{ hasRefused }}" hint-placeholder-val="{{ false }}"><span class="mb-hprob">{{ hudRefused }}</span></sc-if>
 </footer>
 <sc-if value="{{ ringOn }}" hint-placeholder-val="{{ false }}"><div class="mb-ring" aria-hidden="true" style="left: {{ ringX }}px; top: {{ ringY }}px; width: {{ ringW }}px; height: {{ ringH }}px"></div></sc-if>
@@ -309,7 +310,7 @@ MARKUP = """<div class="mb {{ rootCls }}" ref="{{ setRoot }}">
 for tok, val in (('@MARK@', MARK), ('@TOPQ@', TOPCHIP.replace('@V@', 'q')), ('@PLAY@', PLAY), ('@TCAP@', seg('t.captionS')),
                  ('@CHEV@', CHEV), ('@ITEMC@', item('c', 'ctl')), ('@ITEMR@', item('r', 'read')), ('@OVER@', seg('overviewS')),
                  ('@PTITLE@', seg('pTitleS')), ('@XTEXT@', seg('x.textS')), ('@SPLAIN@', seg('sPlainS')), ('@SNOTE@', seg('sNoteS')),
-                 ('@CHIPQ@', CHIP.replace('@V@', 'q')), ('@TDATA@', seg('tourDataS')), ('@TTEXT@', seg('tTextS')), ('@MATH@', seg('m.s')), ('@HS@', seg('h.sS'))):
+                 ('@CHIPQ@', CHIP.replace('@V@', 'q')), ('@TDATA@', seg('tourDataS')), ('@TTEXT@', seg('tTextS')), ('@MATH@', seg('m.s')), ('@HS@', seg('h.sS')), ('@DERIV@', seg('derivedS', 'dg'))):
     MARKUP = MARKUP.replace(tok, val)
 assert '@' not in MARKUP.replace('aria-label', ''), 'a token was left'
 

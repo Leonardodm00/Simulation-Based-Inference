@@ -65,8 +65,9 @@ def synth_source():
         cohorts.append({"name": r["name"], "pi": r["pi"], "donors": donors, "wells": donors * wpd, "per_well": int(r["n_windows"]),
                         "windows": donors * wpd * int(r["n_windows"]), "gap": "no gap" if not r["pi"] else "gap " + ("%g" % r["pi"])})
     camp = NAMES["campaigns"]
-    searches = [{"arm": NAMES["arms"][camp[q["campaign"]]["arm"]], "cohort": q["real"]} for q in syn["searches"]]
-    model = [q for q in searches if q["arm"] == NAMES["arms"]["A2"]][0]
+    # the arm is kept as its key (A1, A2, A5): the frame shows it through the names table, arm(k)
+    searches = [{"arm": camp[q["campaign"]]["arm"], "cohort": q["real"]} for q in syn["searches"]]
+    model = [q for q in searches if q["arm"] == "A2"][0]
     s = cfg["search"]
     out = {
         "label": NAMES["presets"]["synth"],
@@ -806,11 +807,15 @@ __TOUR_METHODS__
 _ex(id) { this._exF = this._exF || {}; if (!this._exF[id]) { const f = () => this.setState({ ex: id, tourList: false, menu: false, pf: false }); f.exId = id; this._exF[id] = f; } return this._exF[id]; }
 _exAll() { if (!this._exM) { this._exM = {}; Object.keys(EXIDS).forEach((g) => (EXIDS[g] || []).forEach((id) => { this._exM[id] = this._ex(id); })); } return this._exM; }
 _segs(text) {                // "h_{psi}" and "m^{k}" -> segments with sub / sup flags (the builder's pattern)
-  const out = [], re = /([_^])\{([^}]*)\}/g; let last = 0, m; text = String(text);
+  const out = [], re = /([_^])\{([^}]*)\}/g; let last = 0, m; text = String(text); for (var _k = 0; _k < 4; _k++) { var _f = text.replace(/([_^]\{[^{}]*)([_^])\{([^{}]*)\}/g, '$1$2$3'); if (_f === text) break; text = _f; }   // a mark inside a mark is flattened: q_{omega_{m}} -> q_{omega_m}
   while ((m = re.exec(text)) !== null) { if (m.index > last) out.push({ t: text.slice(last, m.index), pl: true, sub: false, sup: false });
     out.push({ t: m[2], pl: false, sub: m[1] === '_', sup: m[1] === '^' }); last = re.lastIndex; }
   if (last < text.length) out.push({ t: text.slice(last), pl: true, sub: false, sup: false });
   return out; }
+// a plain form of a text with marks, for aria-labels: each _{x} or ^{x} becomes x, after a space when it follows a letter
+// or a digit and starts with one ("n_{e}" -> "n e", "log_{10} λ_{dsn}" -> "log 10 λ dsn", "1 − β_{1}" -> "1 − β 1")
+_plain(text) { text = String(text == null ? '' : text); for (let k = 0; k < 4; k++) { const f = text.replace(/([_^]\{[^{}]*)([_^])\{([^{}]*)\}/g, '$1$2$3'); if (f === text) break; text = f; }
+  return text.replace(/([_^])\{([^}]*)\}/g, (q, mk, x, at, all) => (at > 0 && /[\p{L}\p{N}]/u.test(all[at - 1]) && /^[\p{L}\p{N}]/u.test(x) ? ' ' : '') + x); }
 _lb(a, v) { let l = 0, h = a.length; while (l < h) { const m = (l + h) >> 1; if (a[m] < v) l = m + 1; else h = m; } return l; }
 _count(a, t0, t1) { return this._lb(a, t1 * 100) - this._lb(a, t0 * 100); }
 _cv(a, t0, t1) {
@@ -822,7 +827,31 @@ const m = s / n; const v = q / n - m * m;
 return m > 0 ? Math.sqrt(Math.max(0, v)) / m : NaN;
 }
 __LOGO_METHODS__
-componentWillUnmount() { if (this._timer) clearInterval(this._timer); if (this._run) clearInterval(this._run); if (this._rsT) clearInterval(this._rsT);
+// the mouse wheel (D-211): on the raster and the single-electrode view it zooms the time window around the pointer's time
+// (one notch, 100 px of delta, = x1.25; line and page deltas scaled to it, pixel deltas from a trackpad scale smoothly);
+// shift + wheel or a horizontal wheel pans; the window stays inside the recording and at least 1 s long (the shortest the
+// zoom to the selected span gives); on the probe it zooms the probe around the pointer (1x to 4x; Fit resets).
+// The listener is the element's own, non-passive, so the page scroll is prevented only while the pointer is over a view.
+_wheelRef(kind) { this._wr = this._wr || {}; this._wel = this._wel || {};
+if (!this._wr[kind]) this._wr[kind] = (el) => { const old = this._wel[kind]; if (old && old.el === el) return;
+  if (old && old.el.removeEventListener) old.el.removeEventListener('wheel', old.f); this._wel[kind] = null;
+  if (!el || !el.addEventListener) return; const f = (ev) => this._onWheel(kind, ev, el); el.addEventListener('wheel', f, { passive: false }); this._wel[kind] = { el, f }; };
+return this._wr[kind]; }
+_wheelOff() { Object.keys(this._wel || {}).forEach((k) => { const o = this._wel[k]; if (o && o.el.removeEventListener) o.el.removeEventListener('wheel', o.f); this._wel[k] = null; }); }
+_onWheel(kind, ev, el) {
+if (ev.preventDefault) ev.preventDefault();
+const r = el.getBoundingClientRect(), cl = (v, a, b) => Math.min(b, Math.max(a, v));
+const fx = cl((ev.clientX - r.left) / Math.max(1, r.width), 0, 1), fy = cl((ev.clientY - r.top) / Math.max(1, r.height), 0, 1);
+const unit = ev.deltaMode === 1 ? 100 / 3 : ev.deltaMode === 2 ? 100 : 1, dy = (ev.deltaY || 0) * unit, dx = (ev.deltaX || 0) * unit, st = this.state || {};
+if (kind === 'probe') { const k = st.pzK || 1, ox = st.pzX || 0, oy = st.pzY || 0, k2 = cl(k * Math.pow(1.25, -dy / 100), 1, 4);
+  const px = (fx - ox) / k, py = (fy - oy) / k;                                       // the probe's point under the pointer
+  this.setState({ pzK: k2, pzX: cl(fx - k2 * px, 1 - k2, 0), pzY: cl(fy - k2 * py, 1 - k2, 0) }); return; }
+const T = this._T, v0 = st.v0 == null ? 0 : st.v0, v1 = st.v1 == null ? T : st.v1, w = v1 - v0;
+if (ev.shiftKey || Math.abs(dx) > Math.abs(dy)) { const d = Math.abs(dx) > Math.abs(dy) ? dx : dy, n0 = cl(v0 + d / Math.max(1, r.width) * w, 0, T - w);
+  this.setState({ v0: n0, v1: n0 + w }); return; }
+const tp = v0 + fx * w, w2 = cl(w * Math.pow(1.25, dy / 100), Math.min(1, T), T), n0 = cl(tp - fx * w2, 0, T - w2);
+this.setState({ v0: n0, v1: n0 + w2 }); }
+componentWillUnmount() { this._wheelOff(); if (this._timer) clearInterval(this._timer); if (this._run) clearInterval(this._run); if (this._rsT) clearInterval(this._rsT);
   this._lgStop(); this._lgCv = null; this._keyOff(); this._tourStop(); }
 _keyOff() { if (this._onKey && typeof window !== 'undefined' && window.removeEventListener) window.removeEventListener('keydown', this._onKey); this._onKey = null; }
 // the first page: the logo alone, played once; then the interface (the end of the loop, Skip, a key; Start under reduced motion)
@@ -924,32 +953,32 @@ const layer = s.layer || this.props.layer || 'guided';
 // the data the screens show: the illustrative example (every name and number a placeholder) or the synthetic
 // tutorial data, whose values are the synthetic project's (gen3.py synth_source, from synth.json, synth_rec_eval.json
 // and bench_burst_provider.py); what the synthetic project has no counterpart for stays illustrative and is labelled
-const syn = s.src === 'synth', SY = SYNTH, arm = (k) => NAMES.arms[k];
+const syn = s.src === 'synth', SY = SYNTH, arm = (k) => NAMES.arms[k] || k;   // every arm shown: its display name (names.json)
 // the recordings of the folder: one selected at a time (the synthetic project's cohorts stand in for recordings)
 const DEMO_RECS = ['culture_B2_div21.h5', 'culture_B3_div21.h5', 'culture_C1_div28.h5'];
 const recNames = syn ? SY.cohorts.map((q) => 'cohort ' + q.name + ' (' + q.gap + ')') : DEMO_RECS;
 const recSel = Math.min(s.recSel || 0, recNames.length - 1), coh = SY.cohorts[syn ? recSel : 0];
 const nfmt = (x) => String(x).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
 const SRC = syn ? {
-  label: SY.label, model: SY.model.arm + ' ensemble of ' + SY.members + ' networks, searched with cohort ' + SY.model.cohort,
+  label: SY.label, model: arm(SY.model.arm) + ' ensemble of ' + SY.members + ' networks, searched with cohort ' + SY.model.cohort,
   rec: 'cohort ' + coh.name + ' (' + coh.gap + '): ' + coh.wells + ' wells, ' + coh.windows + ' windows',
   recTitle: 'Cohort ' + coh.name + ', read as a recording',
   bin: SY.bin_ms + ' ms (1 / ' + SY.fs + ' Hz)', smooth: SY.smooth_ms + ' ms (Gaussian sd)', win: SY.T_win + ' s (' + nfmt(SY.W) + ' bins)',
   binS: '' + SY.bin_ms / 1000, smoothS: '' + SY.smooth_ms / 1000, ne: 'none: ' + SY.neurons + ' neurons pooled', nsub: 'one trace per well', thr: 'none',
   draws: '' + SY.n_post, seed: '' + SY.seed, batch: '' + SY.batch_rows,
-  modelTitle: 'Synthetic bursts, arm ' + SY.model.arm,
+  modelTitle: 'Synthetic bursts, arm ' + arm(SY.model.arm),
   modelQ: 'A test with known answers: do the networks recover the ' + SY.p + ' burst parameters of simulated wells, whose true values are recorded?',
   infers: SY.params.map((q) => q[0] + (q[1] ? ' [' + q[1] + ']' : '')).join(' · '),
   trained: nfmt(SY.sim_windows) + ' windows of the bench burst generator (' + nfmt(SY.sim_theta) + ' parameter vectors drawn uniformly on the box, '
-    + SY.wells_per_donor + ' wells each, one window per well) · ' + SY.members + ' networks · arm ' + SY.model.arm,
+    + SY.wells_per_donor + ' wells each, one window per well) · ' + SY.members + ' networks · arm ' + arm(SY.model.arm),
   reads: 'one trace per well: ' + SY.neurons + ' simulated neurons pooled, ' + SY.bin_ms + '-ms bins, smoothing sd ' + SY.smooth_ms + ' ms, windows of '
     + SY.T_win + ' s (' + nfmt(SY.W) + ' bins)',
   authors: 'not part of the synthetic project',
-  fileName: 'synthetic ' + SY.model.arm + ' ensemble (illustrative name)', sha: 'illustrative',
+  fileName: 'synthetic ' + arm(SY.model.arm) + ' ensemble (illustrative name)', sha: 'illustrative',
   binsSmooth: SY.bin_ms / 1000 + ' s, ' + SY.smooth_ms / 1000 + ' s', drawsSeed: SY.n_post + ', ' + SY.seed,
   sumRec: 'cohort ' + coh.name + ' (' + coh.gap + ') · ' + coh.donors + ' donors · ' + coh.wells + ' wells', sumExcl: 'no counterpart (no electrodes)',
-  sumReg: 'no counterpart: one pooled trace per well', cfgPath: 'projects/synth/synth.json', ens: SY.model.arm + ' · ' + SY.members + ' networks',
-  cardTitle: 'Synthetic bursts, arm ' + SY.model.arm, flagOf: 'of ' + coh.windows, flagN: '5',
+  sumReg: 'no counterpart: one pooled trace per well', cfgPath: 'projects/synth/synth.json', ens: arm(SY.model.arm) + ' · ' + SY.members + ' networks',
+  cardTitle: 'Synthetic bursts, arm ' + arm(SY.model.arm), flagOf: 'of ' + coh.windows, flagN: '5',
 } : {
   label: 'Illustrative example', model: 'Cortical culture', rec: DEMO_RECS[recSel], recTitle: DEMO_RECS[recSel].replace('.h5', ''),
   bin: '10 ms', smooth: '50 ms', win: '2.56 s (256 bins)', binS: '0.01', smoothS: '0.05', ne: '9', nsub: '4', thr: '0.1',
@@ -1032,13 +1061,13 @@ const layOpen = !!s.layoutOpen;
 const jobText = (syn ? { sim: 'The simulated arm of the synthetic project: ' + nfmt(SY.sim_theta) + ' parameter vectors drawn uniformly on the box, '
     + SY.wells_per_donor + ' wells each, one window of ' + SY.T_win + ' s per well: ' + nfmt(SY.sim_windows) + ' windows.',
   search: SY.trials + ' trials per search (' + SY.n_initial + ' initial points, then ' + SY.gp_rounds + ' rounds of ' + SY.per_round + '); '
-    + SY.searches.length + ' searches: ' + SY.searches.map((q) => q.arm + ' with cohort ' + q.cohort).join(', ') + '.',
+    + SY.searches.length + ' searches: ' + SY.searches.map((q) => arm(q.arm) + ' with cohort ' + q.cohort).join(', ') + '.',
   train: 'The best trial of each search refitted as an ensemble of ' + SY.members + ' networks, one seed each.' }
   : { sim: 'Simulations of the model across its parameter ranges.', search: 'Trials of the hyper-parameter search.',
   train: 'The final networks, one curve each.' })[stage] || '';
 // the values the job steps state, each with its explanation (the simulated arm's counts have no id: see the report)
 const jobEx = (({ sim: [['Window length', 'window_bins']], search: [['Initial points', 'n_initial_points'], ['Rounds', 'gp_rounds'], ['Trials per round', 'trials_per_round']],
-  train: [['Networks', 'members']] })[stage] || []).map((q) => ({ label: q[0], id: q[1], ex: this._ex(q[1]), aria: 'Explain: ' + q[0] }));
+  train: [['Networks', 'members']] })[stage] || []).map((q) => ({ label: q[0], id: q[1], ex: this._ex(q[1]), aria: 'Explain: ' + this._plain(q[0]) }));
 const layers = [['guided', 'Guided', 'the essentials'], ['standard', 'Standard', 'each window'], ['expert', 'Expert', 'every number'], ['author', 'Author', 'building a model']].map((l) => ({
   desc: l[2], mark: l[0] === layer ? 'var(--accent)' : 'transparent', pressed: l[0] === layer ? 'true' : 'false',
   label: l[1], weight: l[0] === layer ? 600 : 400, color: l[0] === layer ? 'var(--ink)' : 'var(--muted)',
@@ -1066,7 +1095,7 @@ const LIST = syn ? { sims: { path: '<banks folder>/' + SY.dataset + '_sim', item
 const loadItems = loadKeys.map((k) => { const L = LOADS[k], on = !!loaded[k], folder = L[2] === 'folder';
   return { label: L[0], hint: L[1], kind: folder ? 'Folder' : 'File', status: on ? (folder ? LIST[k].path : 'chosen') : (folder ? 'click to name the folder' : 'click to choose the file'),
     mark: on ? 'var(--accent)' : 'transparent', line: on ? 'solid' : 'dashed', listOn: on && folder, list: folder ? LIST[k].items.map((t) => ({ t })) : [],
-    exOn: !!L[3], ex: L[3] ? this._ex(L[3]) : () => {}, exAria: 'Explain: ' + L[0], tour: 'load-' + k, id: L[3], exLabel: folder ? 'What this folder is' : 'What this file is',
+    exOn: !!L[3], ex: L[3] ? this._ex(L[3]) : () => {}, exAria: 'Explain: ' + this._plain(L[0]), tour: 'load-' + k, id: L[3], exLabel: folder ? 'What this folder is' : 'What this file is',
     pick: () => { const o = Object.assign({}, (this.state || {}).loaded || {}); o[k] = !o[k]; this.setState({ loaded: o }); } }; });
 const loadText = pfile ? 'project file loaded' : loadKeys.filter((k) => loaded[k]).length + ' of ' + loadKeys.length + ' chosen';
 const dataSet = pfile || loadKeys.every((k) => loaded[k]);
@@ -1113,7 +1142,7 @@ const rsStart = (k) => () => { const st = this.state || {}, dn = st.rsDone || {}
     if (f >= 1) { clearInterval(this._rsT); this._rsT = null; const d2 = Object.assign({}, (this.state || {}).rsDone || {}); d2[k] = true; this.setState({ rsRun: null, rsDone: d2 }); }
     else this.setState({ rsRun: { key: k, f } }); }, 150); };
 const rsItems = RS.map((q, i) => { const done = !!rsDone[q[0]], open = i === 0 || !!rsDone[RS[i - 1][0]], running = !!rsRun && rsRun.key === q[0];
-  return { num: i + 1, label: q[1], id: q[2], desc: RDESC[q[0]], ex: this._ex(q[2]), exAria: 'Explain: ' + q[1], start: rsStart(q[0]), tour: 'rs-' + q[0],
+  return { num: i + 1, label: q[1], id: q[2], desc: RDESC[q[0]], ex: this._ex(q[2]), exAria: 'Explain: ' + this._plain(q[1]), start: rsStart(q[0]), tour: 'rs-' + q[0],
     state: done ? 'passed' : running ? 'running' : open ? 'ready to start' : 'locked until ' + RS[i - 1][1].toLowerCase() + ' have passed',
     btn: done ? 'Passed' : running ? 'Running' : 'Start', dis: done || running || !open || (!!rsRun && !running) ? 'true' : 'false',
     o: open ? 1 : 0.5, mark: done ? 'var(--accent)' : 'transparent' }; });
@@ -1142,7 +1171,7 @@ const clDef = [['max_cores', 'Cores in total', cl.max_cores + ' cores', stepInt(
   ['max_total_walltime_h', 'Search time limit', cl.totwall + ' h', stepInt('totwall', 10, 10)], ['best_fit_ncpus', 'Cores per best-fit member', cl.bfn + ' cores', stepInt('bfn', 2, 1)]];
 const capRows = syn ? [] : [['capA1', 'A1'], ['capA2', 'A2'], ['capA5', 'A5']].map((q) => ({ id: q[0], label: 'Own cap of the search ' + arm(q[1]),
   pid: 'search_max_cores', value: cl[q[0]] == null ? 'none' : cl[q[0]] + ' cores', exOn: true, ex: this._ex('search_max_cores'), exAria: 'Explain: own cap of a search', tour: 'cl-' + q[0], ...cyc(q[0], CAPS) }));
-const clRows = clDef.map((q) => Object.assign({ pid: q[0], id: q[0], label: q[1], value: q[2], exOn: true, ex: this._ex(q[0]), exAria: 'Explain: ' + q[1], tour: 'cl-' + q[0] }, q[3])).concat(capRows);
+const clRows = clDef.map((q) => Object.assign({ pid: q[0], id: q[0], label: q[1], value: q[2], exOn: true, ex: this._ex(q[0]), exAria: 'Explain: ' + this._plain(q[1]), tour: 'cl-' + q[0] }, q[3])).concat(capRows);
 // config.validate's cross rule (hpc/pipeline/config.py validate): max_cores >= driver.ncpus + the largest sized job
 // (_SIZED_JOBS: search.trial.ncpus, best_fit.ncpus, sim.ncpus, bank.verify.ncpus; _SIZED_JOBS_SYNTHETIC: trial, best fit,
 // synthetic.bank_job.ncpus); and _recorded_cross_checks: each search's own cap holds max(trial, best fit) and fits in
@@ -1183,12 +1212,12 @@ const clFolders = (syn ? [['data_folder_simulations', 'Folder of the simulations
   : [['data_folder_simulations', 'Folder of the simulations', P_.simMain, 'sim.sim_main, sim.out_root'], ['data_folder_recordings', 'Folder of the recordings', P_.recs, 'real.extract_root, real.cohort_config']])
   .concat([['work_folder', 'Work folders', P_.work + ' · ' + P_.runs + ' · ' + P_.tune, 'paths.work_root, runs_root, tune_root'],
     ['python_environment', 'Python environments', ENVS.extract + ' (the sequencer, the banks) · ' + ENVS.train + ' (the training)', 'envs.extract, envs.train']])
-  .map((q) => ({ id: q[0], label: q[1], value: q[2], keys: q[3], ex: this._ex(q[0]), exAria: 'Explain: ' + q[1], tour: 'clf-' + q[0] }));
+  .map((q) => ({ id: q[0], label: q[1], value: q[2], keys: q[3], ex: this._ex(q[0]), exAria: 'Explain: ' + this._plain(q[1]), tour: 'clf-' + q[0] }));
 const clDone = s.clDone || {};
 const CLCMD = { smoke: 'python3 hpc/pipeline/tests/test_smoke_pipeline.py   (and the other smoke tests of that folder, one file each: no single command yet)',
   dry: 'python3 hpc/pipeline/pipeline.py run --config <project>.json --dry-run', full: 'python3 hpc/pipeline/pipeline.py submit --config <project>.json' };
 const clStages = RS.map((q, i) => { const done = !!clDone[q[0]], open = (i === 0 || !!clDone[RS[i - 1][0]]) && !clProbs.length;
-  return { num: i + 1, label: q[1], id: q[2], desc: RDESC[q[0]], cmd: CLCMD[q[0]], ex: this._ex(q[2]), exAria: 'Explain: ' + q[1], tour: 'cs-' + q[0],
+  return { num: i + 1, label: q[1], id: q[2], desc: RDESC[q[0]], cmd: CLCMD[q[0]], ex: this._ex(q[2]), exAria: 'Explain: ' + this._plain(q[1]), tour: 'cs-' + q[0],
     state: done ? 'passed' : open ? 'run it there, then mark it' : clProbs.length ? 'locked: the settings have a problem' : 'locked until ' + RS[i - 1][1].toLowerCase() + ' have passed',
     btn: done ? 'Passed' : 'Mark as passed', dis: done || !open ? 'true' : 'false', o: open || done ? 1 : 0.5, mark: done ? 'var(--accent)' : 'transparent',
     mark2: () => { const st = this.state || {}, dn = Object.assign({}, st.clDone || {}); if (dn[q[0]] || !open) return; dn[q[0]] = true; this.setState({ clDone: dn }); } }; });
@@ -1196,7 +1225,7 @@ const copy = () => { if (clProbs.length) return; try { if (typeof navigator !== 
 
 // the model builder (D-195): the joint encoder and flow, drawn from their hyper-parameters
 const pyround = (x) => { const f = Math.floor(x), r = x - f; return r > 0.5 ? f + 1 : r < 0.5 ? f : (f % 2 === 0 ? f : f + 1); };
-const hp = Object.assign({ d: 4, wm: 2, fam: 0, E: 16, fus: 0, pool: 1, drop: 0, K: 6, hf: 128, hl: 2 }, s.hp || {});
+const hp = Object.assign({ d: 4, wm: 2, fam: 0, E: 16, fus: 0, pool: 1, drop: 0.1, K: 6, hf: 128, hl: 2 }, s.hp || {});
 const W0 = 16, GW = 16, WIN = syn ? SY.W : 256, BINS = 10;
 const nBlocks = Math.pow(2, hp.d);
 const bwid = [];
@@ -1418,18 +1447,18 @@ const tourItems = tourList(TOURS).map((q) => Object.assign({}, q, { title: nm(q.
 const cfgOpen = !!s.cfg && cfgList.length > 0;
 const exStd = (id, k) => { const q = explainFor(XDB, id, 'standard').sections; return (q[k] || {}).text || ''; };
 const cfgItems = cfgList.map((it, i) => ({ name: it[0], value: it[1], state: it[2], what: it[3] || exStd(it[6], 0), withs: it[4] || exStd(it[6], 1), affects: it[5] || exStd(it[6], 2),
-  id: it[6], ex: this._ex(it[6]), exAria: 'Explain: ' + it[0], whatSegs: this._segs(it[3] || exStd(it[6], 0)),
+  id: it[6], ex: this._ex(it[6]), exAria: 'Explain: ' + this._plain(it[0]), whatSegs: this._segs(it[3] || exStd(it[6], 0)),
   o: cfgOpen ? 1 : 0, y: cfgOpen ? '0px' : '-12px', delay: cfgOpen ? (140 + i * 80) + 'ms' : '0ms',
   h: s.info === i ? '420px' : '0px', io: s.info === i ? 1 : 0, more: s.info === i ? 'Hide' : 'How it works', exp: s.info === i ? 'true' : 'false',
   toggle: () => this.setState({ info: s.info === i ? null : i }) }));
-const exv = explainFor(XDB, s.ex || '', layer);
+const exv = s.ex ? explainFor(XDB, s.ex, layer) : { name: '', unit: '', sections: [] };   // nothing selected: nothing in the closed panel
 const out = {
   // the first page (the logo alone) and the interface
   splashOn: !s.entered, appOn: !!s.entered, setLogo: this._setLogoFn(), skip: (ev) => { if (ev && ev.stopPropagation) ev.stopPropagation(); this._enter(); },
   startD: s.lgCalm ? 'inline-flex' : 'none', skipD: s.lgCalm ? 'none' : 'inline-flex', replay: () => { this._lgClock = 0; this.setState({ entered: false, menu: false, lgCalm: false }); },
   // the explanations (shared/explain_rt.js explainFor at the current layer) in the inspector
   ex: this._exAll(), exOn: !!s.ex, exX: s.ex ? '0%' : '108%', exO: s.ex ? 1 : 0, exHidden: s.ex ? 'false' : 'true', closeEx: () => this.setState({ ex: null }),
-  exName: exv.name, exUnit: exv.unit ? 'unit: ' + exv.unit : '', exLayer: layer.charAt(0).toUpperCase() + layer.slice(1) + ' level of detail',
+  exName: exv.name, exNameSegs: this._segs(exv.name), exNamePlain: this._plain(exv.name), exUnit: exv.unit ? 'unit: ' + exv.unit : '', exLayer: layer.charAt(0).toUpperCase() + layer.slice(1) + ' level of detail',
   exSecs: exv.sections.map((q) => ({ label: q.label, segs: this._segs(q.text) })),
   // the Load step: folders, the optional project file, the project-file panel
   pfile, pfileOff: !pfile, pfileChecked: pfile ? 'true' : 'false', pfileKnob: pfile ? '18px' : '2px', pfileTrack: pfile ? 'var(--accent)' : 'transparent',
@@ -1491,7 +1520,7 @@ const out = {
   fO: scFlow.o, fS: scFlow.sc, fPE: scFlow.pe, fOr: flowOrigin, pO: scParts.o, pS: scParts.sc, pPE: scParts.pe,
   goEnc: goP(['enc']), goFlow: goP(['flow']), goStem: goP(['enc', 'stem']), goHead: goP(['enc', 'head']), goUp: goP(apath.slice(0, comp ? apath.length : Math.max(0, apath.length === 3 ? 1 : apath.length - 1))),
   archParamOn: !!s.archEx, archPartOn: !s.archEx, archSecs: s.archEx ? explainFor(XDB, s.archEx, layer).sections.map((q) => ({ label: q.label, segs: this._segs(q.text) })) : [],
-  dUp: adepth > 0 ? 'block' : 'none', infoTitle: s.archEx ? explainFor(XDB, s.archEx, layer).name : dsc[0], infoWhat: dsc[1], infoHere: dsc[2], infoWhy: dsc[3], dHere: dsc[2] ? 'block' : 'none', dWhy: dsc[3] ? 'block' : 'none',
+  dUp: adepth > 0 ? 'block' : 'none', infoTitle: s.archEx ? explainFor(XDB, s.archEx, layer).name : dsc[0], infoSegs: this._segs(s.archEx ? explainFor(XDB, s.archEx, layer).name : dsc[0]), infoPlain: this._plain(s.archEx ? explainFor(XDB, s.archEx, layer).name : dsc[0]), infoWhat: dsc[1], infoHere: dsc[2], infoWhy: dsc[3], dHere: dsc[2] ? 'block' : 'none', dWhy: dsc[3] ? 'block' : 'none',
   headText: '→ ' + hp.E + ' numbers', stemText: W0 + ' ch · len ' + L0, layerName: layer.charAt(0).toUpperCase() + layer.slice(1), dJob: d('job', 'flex'), jobTitle: big ? '' : (stageDefs[idx] || [])[1], jobText,
   oProbe: pos('probe'), oRegions: pos('regions'), oRight: Math.min(pos('raster'), pos('single')),
   oRow: Math.min(pos('probe'), pos('regions'), pos('raster'), pos('single')), oPrep: pos('prep'), oModel: pos('model'), oRun: pos('run'),
@@ -1509,6 +1538,8 @@ const out = {
   selLeft: (100 * s0 / T).toFixed(3), selWidth: (100 * (s1 - s0) / T).toFixed(3), selO: (hasSel || this._drag) ? 1 : 0,
   curLeft: (100 * t / T).toFixed(3), rowTop: (100 * sel / 64).toFixed(3),
   down, move, up, leave, zoomIn: zoom(0.5), zoomOut: zoom(2), zoomSel, fit, togglePlay,
+  setRasterEl: this._wheelRef('raster'), setSingleEl: this._wheelRef('single'), setProbeEl: this._wheelRef('probe'),
+  pzK: s.pzK || 1, pzX: (100 * (s.pzX || 0)).toFixed(3), pzY: (100 * (s.pzY || 0)).toFixed(3), probeFit: () => this.setState({ pzK: 1, pzX: 0, pzY: 0 }),
   playLabel: s.playing ? 'Pause' : 'Play', timeText: f1(t) + ' s', slower, faster, speedText: speeds[si] + '\u00d7',
   spanText: syn ? 'cohort ' + coh.name + ': ' + coh.wells + ' wells, ' + coh.per_well + ' windows of ' + SY.T_win + ' s each'
     : hasSel ? f1(s0) + ' s to ' + f1(s1) + ' s' : 'the whole recording, 0 to ' + Math.round(T) + ' s',
@@ -1766,6 +1797,13 @@ def icon_button(d, label, handler, tour=None):
             'border-radius: 50%%; cursor: pointer">%s</button>' % ((' data-tour="%s"' % tour) if tour else "", handler, label, label, icon(d, label)))
 
 
+def segs_markup(lst, var):
+    """A text with marks, rendered from its _segs segments (plain, sub, sup)."""
+    return ('<sc-for list="{{ %s }}" as="%s" hint-placeholder-count="1"><sc-if value="{{ %s.pl }}" hint-placeholder-val="{{ true }}">{{ %s.t }}</sc-if>'
+            '<sc-if value="{{ %s.sub }}" hint-placeholder-val="{{ false }}"><sub>{{ %s.t }}</sub></sc-if>'
+            '<sc-if value="{{ %s.sup }}" hint-placeholder-val="{{ false }}"><sup>{{ %s.t }}</sup></sc-if></sc-for>' % (lst, var, var, var, var, var, var, var))
+
+
 def text_button(hole, handler, primary=False, width="", tour=None, extra=""):
     return ('<button type="button"%s%s onClick="{{ %s }}" class="ib" style="min-height: 44px; %s padding: 10px 20px; font-size: 14px; font-weight: 500; '
             'font-family: %s; border-radius: 22px; cursor: pointer; color: var(--%s); background: %s; border: 1px solid var(--%s)">%s</button>'
@@ -1917,7 +1955,7 @@ def interactive(pal):
     inspector = ('<aside class="menu" data-tour="explain-panel" aria-label="Explanation" aria-hidden="{{ exHidden }}" style="position: absolute; top: 61px; right: 0; bottom: 0; '
                  'width: 380px; max-width: 92%; z-index: 8; box-sizing: border-box; overflow-y: auto; padding: 22px 26px 28px; background: var(--surface); '
                  'border-left: 1px solid var(--line); transform: translateX({{ exX }}); opacity: {{ exO }}; display: flex; flex-direction: column; gap: 10px">'
-                 '<div style="display: flex; align-items: center"><h2 style="margin: 0; font-size: 18px; font-weight: 600">{{ exName }}</h2>'
+                 '<div style="display: flex; align-items: center"><h2 aria-label="{{ exNamePlain }}" style="margin: 0; font-size: 18px; font-weight: 600">' + segs_markup("exNameSegs", "hs") + '</h2>'
                  '<div style="flex-grow: 1"></div>' + icon_button(ICONS["close"], "Close the explanation", "closeEx", tour="explain-close") + '</div>'
                  + G.t("{{ exUnit }}", 12, "muted") + G.t("{{ exLayer }}", 12, "muted")
                  + '<sc-for list="{{ exSecs }}" as="xs" hint-placeholder-count="4"><div style="padding-top: 8px; border-top: 1px solid var(--line)">'
@@ -2100,7 +2138,7 @@ def interactive(pal):
             '<div data-tour="arch-drawing" style="position: relative; height: 380px; overflow: hidden; border: 1px solid var(--line); border-radius: 20px; background: var(--surface)">'
             + scene_top + scene_enc + scene_flow + scene_parts + '</div>'
             '<div data-tour="arch-info" style="display: flex; flex-wrap: wrap; align-items: center; gap: 14px 28px">'
-            '<h2 style="flex: 1 1 auto; margin: 0; font-size: 20px; font-weight: 600; letter-spacing: -0.01em">{{ infoTitle }}</h2>'
+            '<h2 aria-label="{{ infoPlain }}" style="flex: 1 1 auto; margin: 0; font-size: 20px; font-weight: 600; letter-spacing: -0.01em">' + segs_markup("infoSegs", "is") + '</h2>'
             # the explanations of the selected part, shown or hidden by the user (2026-11-29 10:18); title, drawing and numbers stay
             '<button type="button" role="switch" data-tour="arch-explain" aria-checked="{{ archExpChecked }}" onClick="{{ toggleExp }}" class="ib" '
             'style="flex: none; min-height: 44px; padding: 0 12px; display: flex; align-items: center; gap: 10px; border: none; border-radius: 22px; '
@@ -2221,13 +2259,14 @@ def interactive(pal):
            '<button type="button" onClick="{{ st.pick }}" style="position: relative; flex: 1 1 0; min-height: 38px; padding: 0 6px; font-size: 13px; '
            'font-family: %s; font-weight: {{ st.weight }}; color: {{ st.color }}; background: transparent; border: none; cursor: pointer; '
            'transition: color .3s ease">{{ st.label }}</button></sc-for></div>' % G.SANS)
-    probe = ('<div style="position: relative; width: 100%%; max-width: 400px; margin-top: 14px">'
+    probe = ('<div ref="{{ setProbeEl }}" style="position: relative; width: 100%%; max-width: 400px; margin-top: 14px; overflow: hidden">'
+             '<div style="transform: translate({{ pzX }}%%, {{ pzY }}%%) scale({{ pzK }}); transform-origin: 0 0">'
              '<div style="display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 6px">'
              '<sc-for list="{{ electrodes }}" as="e" hint-placeholder-count="64">'
              '<button type="button" onClick="{{ e.pick }}" aria-label="Electrode {{ e.id }}: {{ e.text }}" title="Electrode {{ e.id }}: {{ e.text }}" '
              'style="position: relative; aspect-ratio: 1; min-width: 0; padding: 0; border-radius: 50%%; border: {{ e.border }}; background: transparent; cursor: pointer">'
              '<span class="dot" style="position: absolute; inset: 3px; border-radius: 50%%; background: var(--mark); opacity: {{ e.o }}; '
-             'transform: scale({{ e.s }})"></span></button></sc-for></div>%s</div>' % frames())
+             'transform: scale({{ e.s }})"></span></button></sc-for></div>%s</div></div>' % frames())
     legend = ('<div data-tour="legend" style="display: flex; flex-direction: column; gap: 4px; max-width: 400px">'
               '<div style="height: 6px; border-radius: 3px; border: 1px solid var(--line); background: linear-gradient(90deg, transparent, var(--mark))"></div>'
               '<div style="display: flex; justify-content: space-between; font-size: 12px; color: var(--muted)"><span>0</span><span>{{ legendTitle }}</span>'
@@ -2239,6 +2278,8 @@ def interactive(pal):
     left = ('<section data-tour="probe" style="flex: 1 1 320px; max-width: 400px; min-width: 0; order: {{ oProbe }}; display: {{ dProbe }}; flex-direction: column; gap: 14px">'
             + G.label("Probe") + synth_note + seg
             + G.t("Display only: the statistic that colours the electrodes; it changes nothing in the analysis.", 12, "muted") + probe
+            + '<div data-tour="probe-fit" style="display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px">' + text_button("Fit", "probeFit")
+            + G.t("Display only: the mouse wheel zooms the probe around the pointer; Fit shows it whole.", 12, "muted") + '</div>'
             + legend + '<div data-tour="sel-electrode"><p style="margin: 0; font-size: 15px; font-weight: 600">{{ selTitle }}</p>'
             '<p style="margin: 0; font-size: 13px; color: var(--muted)">{{ selText }}</p></div></section>')
     controls = ('<div data-tour="raster-controls" style="display: flex; flex-wrap: wrap; align-items: center; gap: 4px">'
@@ -2251,7 +2292,7 @@ def interactive(pal):
                 + icon_button("M3 7V3h4M17 7V3h-4M3 13v4h4M17 13v4h-4", "Zoom to the selected span", "zoomSel")
                 + icon_button("M3 10h14M6 7l-3 3 3 3M14 7l3 3-3 3", "Show the whole recording", "fit")
                 + '<span style="flex: 1 1 100%; font-size: 12px; color: var(--muted)">Display only: the speed of the playback, in times real time, and the zoom of the view.</span></div>')
-    raster = ('<div style="display: {{ dRaster }}"><div data-tour="raster" onMouseDown="{{ down }}" onMouseMove="{{ move }}" '
+    raster = ('<div style="display: {{ dRaster }}"><div data-tour="raster" ref="{{ setRasterEl }}" onDoubleClick="{{ fit }}" onMouseDown="{{ down }}" onMouseMove="{{ move }}" '
               'onMouseUp="{{ up }}" onMouseLeave="{{ leave }}" style="position: relative; overflow: hidden; height: 330px; cursor: crosshair; user-select: none; '
               'border-top: 1px solid var(--line); border-bottom: 1px solid var(--line)">'
               '<div class="zoom" style="position: absolute; top: 0; bottom: 0; left: {{ rasterLeft }}%%; width: {{ rasterWidth }}%%">'
@@ -2266,7 +2307,7 @@ def interactive(pal):
     axis = ('<div aria-hidden="true" style="position: relative; height: 18px; font-size: 11px; color: var(--muted); overflow: hidden">'
             '<sc-for list="{{ ticks }}" as="tk" hint-placeholder-count="6"><span style="position: absolute; left: {{ tk.left }}%%; transform: translateX(-50%%); '
             'white-space: nowrap">{{ tk.label }}</span></sc-for></div>')
-    single = ('<div data-tour="single" style="display: {{ dSingle }}; flex-direction: column; gap: 6px; margin-top: 10px">'
+    single = ('<div data-tour="single" ref="{{ setSingleEl }}" onDoubleClick="{{ fit }}" style="display: {{ dSingle }}; flex-direction: column; gap: 6px; margin-top: 10px">'
               '<p style="margin: 0; font-size: 12px; color: var(--muted)">{{ selTitle }}: its spikes, and their count per bin of the view</p>'
               '<div aria-hidden="true" style="position: relative; height: 26px; overflow: hidden">'
               '<sc-for list="{{ train }}" as="sp" hint-placeholder-count="0"><span style="position: absolute; top: 0; bottom: 0; left: {{ sp.l }}%%; width: 1.5px; '

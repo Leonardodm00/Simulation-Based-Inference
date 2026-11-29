@@ -1,0 +1,14 @@
+const H=require('./harness.js'); const fs=require('fs');
+const [,,name,tf,tid,si,lay]=process.argv;
+const fr=H.loadFrame(name); fr.needsThree= name==='Builder';
+const T=JSON.parse(fs.readFileSync(tf,'utf8')); const tour=T.tours.find(t=>t.id===tid);
+const c=H.makeComponent(fr,{layer:lay}); let v=c.renderVals();
+if(v.skip) v.skip(H.fakeEvent());
+if(name==='Main') c._tourStart(tid); else c.setState({tour:{id:tid,i:0}});
+c.setState({tour:Object.assign({},c.state.tour,{i:+si})});
+v=c.renderVals(); const R=H.render(fr.tree,v);
+const step=tour.steps[+si];
+console.log('WANT:',step.text[lay]);
+const cand=R.texts.filter(x=>x.anc.join('>').match(/coach|tour|card/i)||x.t.length>40).map(x=>x.t);
+console.log('TEXTS with 2+ words near:', cand.filter(t=>t.slice(0,15)===step.text[lay].slice(0,15)||t.includes(step.text[lay].slice(0,20))));
+console.log(Object.keys(v).filter(k=>/^t[cv]|^coach|^tText|^tour/.test(k)).map(k=>k+'='+String(typeof v[k]==='function'?'fn':JSON.stringify(v[k])).slice(0,200)).join('\n'));

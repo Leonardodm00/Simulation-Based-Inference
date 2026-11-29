@@ -51,7 +51,7 @@ function tokens(src) { const re = /data-tour="([^"]*)"|<(\/?)(sc-for|sc-if)([^>]
   while ((m = re.exec(src)) !== null) { const inTag = src.lastIndexOf('<', m.index) > src.lastIndexOf('>', m.index);
     out.push(m[1] !== undefined ? { dtour: m[1] } : m[5] ? { hole: m[5], inTag } : { close: !!m[2], tag: m[3], attrs: m[4] }); } return out; }
 const TOK = tokens(markup), EXEMPT = new Set(['tourOn', 'tourMenuOn']);
-let lastRendered = new Set(), lastTexts = [];
+let lastRendered = new Set(), lastTexts = []; const ariaMarks = new Set();
 const words = s => (String(s).match(/[A-Za-z]+/g) || []).length;
 function resolveAll(vals, tag, opts) {
   opts = opts || {}; const unresolved = new Set(), notList = new Set(), rendered = new Set(), texts = [];
@@ -62,7 +62,7 @@ function resolveAll(vals, tag, opts) {
   function run(a, b, sc, exempt) {
     for (let i = a; i < b; i++) { const t = TOK[i];
       if (t.dtour !== undefined) { rendered.add(t.dtour); continue; }
-      if (t.hole) { const v = look(t.hole, sc); if (v === undefined) unresolved.add(t.hole); else if (typeof v !== 'function') { scanText(String(v), 'hole ' + t.hole); if (!t.inTag && !exempt) texts.push([t.hole, String(v)]); } continue; }
+      if (t.hole) { const v = look(t.hole, sc); if (v === undefined) unresolved.add(t.hole); else if (typeof v !== 'function') { scanText(String(v), 'hole ' + t.hole); if (!t.inTag && !exempt) texts.push([t.hole, String(v)]); if (t.inTag && /[_^]\{/.test(String(v))) ariaMarks.add(t.hole + ': ' + String(v).slice(0, 60)); } continue; }
       if (t.close) continue;
       const end = block(i);
       if (t.tag === 'sc-if') { const cond = /value="\{\{\s*([^}\s]+)\s*\}\}"/.exec(t.attrs)[1], cv = look(cond, sc); if (cv === undefined) unresolved.add(cond); if (cv) run(i + 1, end, sc, exempt || EXEMPT.has(cond)); }
@@ -106,7 +106,7 @@ kinds.forEach(k => { c._openRec(k, false); settle(c, H0);
     c.setState({ layer: L, modelMode: M, stat: st, leftOpen: lo, rightOpen: ro, explOn: ex, xsel: ex ? 'stat_firing_rate' : null, sel: c._R().ids.slice(0, 20) });
     const vv = c.renderVals(); states++; const tag = [k, L, M, st, lo, ro, ex].join(' ');
     resolveAll(vv, tag, { noRunning: !ex });
-    need(lastRendered.has(lo ? 'left-panel' : 'left-show') && lastRendered.has(ro ? 'right-panel' : 'right-show') && lastRendered.has('probe') && lastRendered.has('traces'), tag + ': panels and handles');
+    need(lastRendered.has('left-edge') && lastRendered.has('right-edge') && lastRendered.has('left-panel') === lo && lastRendered.has('right-panel') === ro && lastRendered.has('probe') && lastRendered.has('traces'), tag + ': panels and handles');
     if (lo !== ro) need(vv.gridCols.indexOf(lo ? '300px' : '40px') === 0, tag + ': the centre takes the room');
     if (!ex) need(!lastRendered.has('explain'), tag + ': no explanation card when off');
     else need(vv.xOn && vv.xSections.length === [1, 4, 7, 9][LAYERS.indexOf(L)], tag + ': the explanation at the layer');
@@ -372,12 +372,12 @@ TOURS.tours.forEach(t => { const H = fakeHost(), k = mk({}, H); mount(k);
       need(vl.tTextS.map(g => g.t).join('') === st.text[L], w + ': the ' + L + ' text'); }); k.state = Object.assign({}, k.state, { layer: lay });
     if (st.expect) { need(!k._tourOk()[st.expect](), w + ': not passed before its action'); vv = k.renderVals(); need(vv.tWaiting && vv.tHasAction && !vv.tCanNext && !vv.tCanFinish, w + ': waiting, with Do it for me');
       vv.tDo(); settle(k, H); vv = k.renderVals(); need(k._tourOk()[st.expect](), w + ': done after its action'); need(!vv.tWaiting && !vv.tHasAction, w + ': no longer waiting');
-      resolveAll(vv, w + ' after its action'); if (!/^(hide|show)(Left|Right)$/.test(st.action)) need(lastRendered.has(st.target), w + ': target still rendered after the action'); }
-    else need(vv.tCanNext || vv.tCanFinish, w + ': a reading step can be passed at once');
+      resolveAll(vv, w + ' after its action'); need(lastRendered.has(st.target), w + ': target ' + st.target + ' still rendered after the action'); }
+    else { need(lastRendered.has(st.target), w + ': target rendered (a reading step)'); need(vv.tCanNext || vv.tCanFinish, w + ': a reading step can be passed at once'); }
     if (i < t.steps.length - 1) vv.tNext(); else { need(vv.tCanFinish, w + ': Finish'); vv.tEnd(); } });
   need(!k.state.tour, t.id + ': reaches the end'); k.componentWillUnmount(); });
-const REQUIRED = ['time-zoom', 'probe-zoom', 'dot-legend', 'layers', 'modes', 'explain-switch', 'pause', 'tutorials', 'links', 'palettes', 'left-panel', 'left-handle', 'left-show', 'source', 'folder', 'recordings', 'span', 'saved', 'recompute',
-  'probe-facts', 'stat-chips', 'scale', 'probe', 'legend', 'sel-tools', 'trace-tools', 'traces', 'explain', 'right-panel', 'right-handle', 'right-show', 'table', 'thresholds', 'hist', 'exclusion', 'regions', 'author-line'];
+const REQUIRED = ['time-zoom', 'probe-zoom', 'dot-legend', 'layers', 'modes', 'explain-switch', 'pause', 'tutorials', 'links', 'palettes', 'left-panel', 'left-edge', 'source', 'folder', 'recordings', 'span', 'saved', 'recompute',
+  'probe-facts', 'stat-chips', 'scale', 'probe', 'legend', 'sel-tools', 'trace-tools', 'traces', 'explain', 'right-panel', 'right-edge', 'table', 'thresholds', 'hist', 'exclusion', 'regions', 'author-line'];
 need(REQUIRED.every(r => visited.has(r)), 'the tours cover every panel, view and control group: missing ' + REQUIRED.filter(r => !visited.has(r)));
 need([...staticTargets].every(r => REQUIRED.indexOf(r) >= 0), 'every target is in the coverage list: ' + [...staticTargets].filter(r => REQUIRED.indexOf(r) < 0));
 // Back and End; the ring and the coach card
@@ -407,6 +407,8 @@ scanText(MD, 'the page'); scanText(TOURS.data, 'tour data'); TOURS.tours.forEach
 c._redraw(); canvasStrings.forEach(s => scanText(s, 'canvas'));
 need(canvasStrings.length > 100, 'canvas text was drawn and scanned: ' + canvasStrings.length);
 need(badSeen.size === 0, 'no project name, decision id or campaign identifier: ' + [...badSeen].slice(0, 4).join(' | '));
+need(ariaMarks.size === 0 && !/aria-label="[^"]*[_^]\{/.test(markup), 'no attribute (aria-label and the rest) carries a raw mark, in any state resolved: ' + [...ariaMarks].slice(0, 3));
+{ const q = new Component({}); need(q._plain('Mean rate N_{e} / T_{rec}') === 'Mean rate N e / T rec' && q._plain('q_{omega_{m}}') === 'q omega m', 'the plain form: ' + q._plain('q_{omega_{m}}')); }
 c.componentWillUnmount(); need(docL === 0, 'every visibility listener removed (' + docL + ')');
 console.log('states resolved:', states, '; canvas strings scanned:', canvasStrings.length, '; spikes compared:', spikesCmp, '(electrodes:', REF.recordings.length * 144, ')',
   '; noise levels:', noiseCmp, '; statistics cases:', statsCmp, '; max relative difference:', maxRel.toExponential(2), '; region cases:', regCmp, '(' + refusedN + ' refused)');

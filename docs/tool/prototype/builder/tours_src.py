@@ -212,7 +212,7 @@ TOURS = [
       'The card says what it does, what it works with, what it changes and its typical values.',
       'The card adds the formula, the range in the code and where the code reads it.',
       'The card adds what the bundle records and what must match.'),
-   st('excard', 'Close it', 'Press "Close".', 'Press "Close".', 'Press "Close".', 'Press "Close".', expect='paramClosed'),
+   st('inspector', 'Close it', 'Press "Close" at the top of the inspector.', 'Press "Close".', 'Press "Close".', 'Press "Close".', expect='paramClosed'),
   ]},
  {'id': 'data', 'title': 'The synthetic tutorial data', 'minutes': 3,
   'about': 'What the synthetic data are, why their true parameters are known, and the search set up on them.',

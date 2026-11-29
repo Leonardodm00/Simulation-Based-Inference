@@ -570,6 +570,9 @@ _coachSlot(ring) {                       // a fixed place for the coach card tha
   return slots[slots.length - 1];
 }
 // ------------------------------------------------------------------ formatting
+_plain(t) {                              // a label's plain form for aria-labels: each _{x} / ^{x} as " x", no brackets
+  var s = String(t == null ? '' : t), o; do { o = s; s = s.replace(/[_^]\{([^{}]*)\}/g, ' $1'); } while (s !== o);
+  return s.replace(/[{}]/g, '').replace(/\s+/g, ' ').trim(); }
 _segs(text) {
   var out = [], re = /([_^])\{([^}]*)\}/g, last = 0, m; text = String(text == null ? '' : text); for (var _k = 0; _k < 4; _k++) { var _f = text.replace(/([_^]\{[^{}]*)([_^])\{([^{}]*)\}/g, '$1$2$3'); if (_f === text) break; text = _f; }   // a mark inside a mark is flattened: q_{omega_{m}} -> q_{omega_m}
   while ((m = re.exec(text)) !== null) {
@@ -605,7 +608,7 @@ renderVals() {
   var self = this, s = this.state || {}, layer = this._layer(), li = this._li(), mode = this._mode(), pal = this._pal(), edit = this._editable(), ex = this._explainOn();
   var segs = this._segs.bind(this), cfg = this._cfg(), kind = this._kind(), bank = this._bank(), bankK = this._bankK(), R = this._R || {}, J = this._job || {}, sel = s.sel || null;
   var chip = function (label, on, pick, extra) { return Object.assign({ label: label, on: on, pick: pick, bg: on ? 'var(--accent)' : 'transparent', fg: on ? 'var(--on-accent)' : 'var(--ink)', bd: on ? 'var(--accent)' : 'var(--line)' }, extra || {}); };
-  var info = function (id) { var E = self._explain(id, layer); return { id: id, aria: 'Explain ' + E.name, on: sel === id, show: ex, found: E.found, go: function () { self.setState({ sel: sel === id ? null : id, rightOpen: true }); } }; };
+  var info = function (id) { var E = self._explain(id, layer); return { id: id, aria: 'Explain ' + self._plain(E.name), on: sel === id, show: ex, found: E.found, go: function () { self.setState({ sel: sel === id ? null : id, rightOpen: true }); } }; };
   // the top bar
   var layerTabs = [['guided', 'Guided'], ['standard', 'Standard'], ['expert', 'Expert'], ['author', 'Author']].map(function (q) { var on = layer === q[0];
     return { label: q[1], on: on, pick: function () { self.setState({ layer: q[0] }); }, weight: on ? 600 : 400, color: on ? 'var(--ink)' : 'var(--muted)', border: on ? '2px solid var(--accent)' : '2px solid transparent' }; });

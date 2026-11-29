@@ -274,6 +274,16 @@
     },
     {
      "target": "expand",
+     "title": "The Expand button",
+     "text": {
+      "guided": "Each view has an Expand button; a click on the view does the same.",
+      "standard": "A drag on a view moves in time instead.",
+      "expert": "A double click fits the time window.",
+      "author": "Enter on a focused view expands it."
+     }
+    },
+    {
+     "target": "workspace",
      "title": "Expand the raw voltage",
      "text": {
       "guided": "Press Expand, or click the view: it takes the whole page.",
@@ -442,9 +452,19 @@
     },
     {
      "target": "zoom-back",
+     "title": "The way back",
+     "text": {
+      "guided": "Back to all views is at the top left; Escape does the same.",
+      "standard": "The page returns as it was before.",
+      "expert": "Nothing is recomputed that was kept.",
+      "author": "The electrode choice is kept."
+     }
+    },
+    {
+     "target": "workspace",
      "title": "Back to all views",
      "text": {
-      "guided": "Press Back to all views, or Escape.",
+      "guided": "Press Back to all views at the top left, or Escape.",
       "standard": "The page returns as it was.",
       "expert": "The electrode choice is kept for next time.",
       "author": "The panels reopen as they were."
@@ -495,7 +515,7 @@
      }
     },
     {
-     "target": "expand",
+     "target": "workspace",
      "title": "Expand the trace",
      "text": {
       "guided": "Expand the smoothed trace.",
@@ -529,10 +549,10 @@
      }
     },
     {
-     "target": "zoom-back",
+     "target": "workspace",
      "title": "Back",
      "text": {
-      "guided": "Return to all views.",
+      "guided": "Return to all views with the button at the top left.",
       "standard": "Escape does the same.",
       "expert": "The span is kept.",
       "author": "The layout is as before."
@@ -863,7 +883,7 @@
    "minutes": 3,
    "steps": [
     {
-     "target": "view-status",
+     "target": "view-raster",
      "title": "Start",
      "text": {
       "guided": "The tour starts on the Synthetic tutorial data with a loaded model.",
@@ -885,6 +905,16 @@
      },
      "action": "recompute",
      "expect": "recomputed"
+    },
+    {
+     "target": "view-status",
+     "title": "Where the data came from",
+     "text": {
+      "guided": "The label says computed now, or read from the saved results with its date.",
+      "standard": "Just recomputed: computed now, and saved.",
+      "expert": "A result is read back only when its values match.",
+      "author": "The proposed manifest decides."
+     }
     },
     {
      "target": "recordings",

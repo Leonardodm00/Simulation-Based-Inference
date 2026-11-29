@@ -42,7 +42,9 @@ function tokens(src) { const re = /data-tour="([^"]*)"|<(\/?)(sc-for|sc-if)([^>]
 const TOK = tokens(markup);
 // a hole's value is TEXT when the hole is not inside an attribute
 function isAttr(at) { const before = markup.slice(Math.max(0, at - 300), at), lt = before.lastIndexOf('<'), gt = before.lastIndexOf('>'); return lt > gt; }
-TOK.forEach(t => { if (t.hole) t.attr = isAttr(t.at); });
+function attrNameAt(at) { const before = markup.slice(Math.max(0, at - 400), at), lt = before.lastIndexOf('<'), gt = before.lastIndexOf('>'); if (lt <= gt) return null; const m = /([\w-]+)="[^"]*$/.exec(before.slice(lt)); return m ? m[1] : null; }
+TOK.forEach(t => { if (t.hole) { t.attr = isAttr(t.at); t.attrName = attrNameAt(t.at); } });
+const ariaBad = new Set(); let ariaSeen = 0;
 let lastRendered = new Set(), lastTexts = [];
 function resolveAll(vals, tag) {
   const unresolved = new Set(), notList = new Set(), rendered = new Set(), texts = [];
@@ -56,7 +58,8 @@ function resolveAll(vals, tag) {
     for (let i = a; i < b; i++) { const t = TOK[i];
       if (t.el) continue;
       if (t.dtour !== undefined) { rendered.add(t.dtour.replace(/\{\{\s*([^}\s]+)\s*\}\}/g, (m0, h) => { const v = look(h, sc); if (v === undefined) unresolved.add(h); return String(v); })); continue; }
-      if (t.hole) { const v = look(t.hole, sc); if (v === undefined) unresolved.add(t.hole); else if (typeof v !== 'function') { scanText(String(v), 'hole ' + t.hole); if (!t.attr) texts.push({ h: t.hole, v: String(v) }); } continue; }
+      if (t.hole) { const v = look(t.hole, sc); if (v === undefined) unresolved.add(t.hole); else if (typeof v !== 'function') { scanText(String(v), 'hole ' + t.hole); if (!t.attr) texts.push({ h: t.hole, v: String(v) });
+        if (t.attrName === 'aria-label') { ariaSeen++; if (/[_^]\{/.test(String(v))) ariaBad.add(t.hole + '=' + String(v)); } } continue; }
       if (t.close) continue;
       const end = block(i);
       if (t.tag === 'sc-if') { const cond = /value="\{\{\s*([^}\s]+)\s*\}\}"/.exec(t.attrs)[1], cv = look(cond, sc); if (cv === undefined) unresolved.add(cond); if (cv) run(i + 1, end, sc); }
@@ -368,14 +371,15 @@ TOURS.tours.forEach(t => {
     resolveAll(k.renderVals(), w + ' (reached)'); need(lastRendered.has(st.target), w + ': target ' + st.target + ' rendered at the step'); visited.add(st.target);
     if (st.expect) { need(!OK[st.expect].call ? true : !k._tourOk()[st.expect](), w + ': not passed before its action');
       vv = k.renderVals(); need(vv.tWaiting && vv.tHasAction && !vv.tCanNext && !vv.tCanFinish, w + ': waiting, with Do it for me');
-      vv.tDo(); k._ck.flush(); vv = k.renderVals(); need(k._tourOk()[st.expect](), w + ': done after its action'); need(!vv.tWaiting, w + ': no longer waiting'); }
+      vv.tDo(); k._ck.flush(); vv = k.renderVals(); need(k._tourOk()[st.expect](), w + ': done after its action'); need(!vv.tWaiting, w + ': no longer waiting');
+      resolveAll(vv, w + ' (after its action)'); need(lastRendered.has(st.target), w + ': target ' + st.target + ' still rendered after the action'); }
     vv = k.renderVals();
     LAYERS.forEach(L => { const s0 = k.state.layer; k._noDU = true; k.state = Object.assign({}, k.state, { layer: L }); const vl = k.renderVals(); resolveAll(vl, w + ' at ' + L);
       need(vl.tTextS.map(g => g.t).join('') === st.text[L], w + ': the ' + L + ' text'); k.state = Object.assign({}, k.state, { layer: s0 }); k._noDU = false; });
     resolveAll(k.renderVals(), w);
     if (i < t.steps.length - 1) { need(vv.tCanNext, w + ': Next'); vv.tNext(); } else { need(vv.tCanFinish, w + ': Finish'); vv.tEnd(); } });
   need(!k.state.tour, t.id + ': reaches the end'); });
-const REQUIRED = ['expand', 'zoom', 'zoom-back', 'tzoom', 'tzoom-z', 'dot-legend', 'drawer-toggle', 'drawer', 'pick-mode', 'probe', 'probe-ops', 'probe-legend', 'row-height', 'hover', 'cap', 'stack', 'overlays', 'zoom-trace', 'span-entry', 'layers', 'modes', 'explain-switch', 'pause', 'tutorials', 'link-explainer', 'link-inspect', 'link-main', 'palettes', 'left', 'left-handle', 'right', 'right-handle', 'centre',
+const REQUIRED = ['workspace', 'expand', 'zoom', 'zoom-back', 'tzoom', 'tzoom-z', 'dot-legend', 'drawer-toggle', 'drawer', 'pick-mode', 'probe', 'probe-ops', 'probe-legend', 'row-height', 'hover', 'cap', 'stack', 'overlays', 'zoom-trace', 'span-entry', 'layers', 'modes', 'explain-switch', 'pause', 'tutorials', 'link-explainer', 'link-inspect', 'link-main', 'palettes', 'left', 'left-handle', 'right', 'right-handle', 'centre',
   'bank', 'folder', 'recordings', 'kind', 'fs', 'span', 'overview', 'cache', 'region', 'electrodes', 'view-raw', 'view-raster', 'view-counts', 'view-ifr', 'view-status', 'recompute',
   'group-raw', 'group-det', 'group-elec', 'group-reg', 'group-bin', 'group-smooth', 'group-win', 'explain-card', 'compliance', 'checks-code', 'checks-proposed', 'checks-none', 'config', 'config-block', 'apply', 'saved'];
 const covered = t => visited.has(t) || (t.indexOf('group-') === 0 && [...visited].some(x => x.indexOf('ctl-') === 0 && cT._params().find(p => 'ctl-' + p.id === x && 'group-' + p.group === t)));
@@ -397,12 +401,25 @@ const mdT = MD.split(/^## Tour \d+: /m).slice(1); need(mdT.length === TOURS.tour
 TOURS.tours.forEach((t, k) => { const sec = mdT[k] || '', steps = (sec.match(/^\d+\. \*\*([^*]+)\.\*\*/mg) || []).map(x => x.replace(/^\d+\. \*\*/, '').replace(/\.\*\*$/, ''));
   need(sec.split('\n')[0] === t.title && steps.length === t.steps.length && steps.every((x, i) => x === t.steps[i].title) && sec.indexOf('**In more detail.**') >= 0, 'page tour ' + t.id + ': title, steps one to one, In more detail'); });
 need(MD.indexOf(NAMES.presets.synth) >= 0 && /no raw voltage/.test(MD), 'the page says what the synthetic data are and lack');
+need(ariaSeen > 1000 && ariaBad.size === 0, 'no aria-label carries a mark _{ or ^{ (' + ariaSeen + ' seen): ' + [...ariaBad].slice(0, 3).join(' | '));
 // ---------------------------------------------------------------- (12) display names
 scanText(MD, 'the page'); TOURS.tours.forEach(t => { scanText(t.title + ' ' + t.about, 'tour'); t.steps.forEach(st => LAYERS.forEach(L => scanText(st.title + ' ' + st.text[L], 'tour ' + t.id))); }); scanText(TOURS.data, 'tour data');
 canvasStrings.forEach(s => scanText(s, 'canvas'));
 need(canvasStrings.length > 100, 'canvas text was drawn and scanned: ' + canvasStrings.length);
 need(badSeen.size === 0, 'no project name, decision id or campaign identifier in visible text: ' + [...badSeen].slice(0, 5).join(' | '));
+// ---------------------------------------------------------------- (14) the tour "saved" walked with the frame's own timers (setTimeout), not the fake clock
+(async () => {
+  const k = new Component({}); k._hostExtra = { raf: () => 1, caf: () => {} }; mount(k);
+  const idle = async () => { for (let i = 0; i < 400 && k._anyWait(); i++) await new Promise(r => setTimeout(r, 25)); };
+  await idle(); k.setState({ tour: { id: 'saved', i: 0 } }); const T = TOURS.tours.find(x => x.id === 'saved'), log = [];
+  for (let i = 0; i < 3; i++) { const st = T.steps[i], w = 'saved step ' + (i + 1) + ' (real timers)'; let vv = k.renderVals(); resolveAll(vv, w); need(lastRendered.has(st.target), w + ': target ' + st.target + ' before the action');
+    if (st.action) { need(!vv.tCanNext || !st.expect, w + ': not passable before its action'); vv.tDo(); vv = k.renderVals(); resolveAll(vv, w + ' just after'); need(lastRendered.has(st.target), w + ': target still rendered while the wait runs');
+      const during = k._anyWait(); await idle(); vv = k.renderVals(); resolveAll(vv, w + ' after the wait'); need(lastRendered.has(st.target) && vv.tCanNext && !vv.tWaiting, w + ': rendered and passable when the wait ends');
+      log.push(st.target + (during ? ' (waited)' : '')); }
+    vv.tNext(); }
+  console.log('tour "saved" with real timers, steps 1-3 passable after the waits:', log.join(', '));
 console.log('states resolved:', states, '; explanations opened:', shownIds.size * 4, '; canvas strings scanned:', canvasStrings.length, '; reference: filters', REF.filters.length,
   'detections', REF.detect.length, 'traces', REF.traces.length, 'partitions', REF.parts.length, 'bank comparisons', REF.vs.length, '; max band-pass difference vs scipy', Math.max(...REF.filters.map(r => r.rel)).toExponential(2));
 console.log((fails ? 'SOME FAILED ' : 'ALL PASS ') + (n - fails) + '/' + n + ' checks');
 process.exit(fails ? 1 : 0);
+})();

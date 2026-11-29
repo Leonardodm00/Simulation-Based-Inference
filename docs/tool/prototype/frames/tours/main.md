@@ -62,7 +62,8 @@ The probe with a statistic per electrode, its colour scale and the selected elec
 4. **The colour scale.** Darker means a larger value. The scale ends at the largest value on the probe. The scale names the statistic and its largest value; an electrode with too few spikes shows none.
 5. **Select an electrode.** Click any electrode other than the one selected. The selected electrode has a dark ring; its row is marked on the raster and its spikes appear below it.
 6. **The selected electrode.** Below the probe: its rate, its number of spikes and, when it has one, its region. The values are over the span chosen on the raster, or the whole recording when none is chosen.
-7. **The data inspector.** Open the data inspector to look at any electrode closely: its traces, its statistics, whether it is excluded. The inspector shows the probe, the selected electrodes' traces and statistics, the exclusions and the thresholds.
+7. **Zooming the probe.** Turn the mouse wheel over the probe to zoom in on the electrodes under the pointer; Fit shows the whole probe again. The wheel zooms the probe around the pointer, from 1x to 4x; the electrodes stay selectable while zoomed.
+8. **The data inspector.** Open the data inspector to look at any electrode closely: its traces, its statistics, whether it is excluded. The inspector shows the probe, the selected electrodes' traces and statistics, the exclusions and the thresholds.
 
 In more detail: Rate is n / (t1 - t0) over the span; Regularity is the CV of the inter-spike intervals, shown with at least 4 spikes. In the synthetic project each window is the Gaussian-smoothed population count per bin divided by the 100 neurons (the per-unit mean), the analogue of a recording's per-electrode mean; there is no probe, so this panel is illustrative.
 
@@ -78,6 +79,7 @@ Choosing a span, zooming, playing the activity at different speeds, and the sing
 6. **Pause.** Press Pause. The cursor stays where it stopped.
 7. **The single electrode.** Under the raster: the selected electrode's spikes and how many fall in each bin of the view. The bars count the spikes in 60 bins of the visible window.
 8. **Show the whole recording.** Press the double-headed arrow to see the whole recording again. The view returns to 0 to 60 s; the span is kept.
+9. **Zooming with the wheel.** Turn the mouse wheel over the raster or the single electrode to zoom in and out around the moment under the pointer; double-click to see the whole recording. Shift with the wheel, or a sideways wheel, moves the window along the recording; the zoom buttons stay in step with the wheel.
 
 In more detail: A drag shorter than 0.3 s is a click that moves the cursor. Zoom in stops at a view of 2 s; playback advances the cursor by 0.06 s times the speed every 60 ms and loops over the span. With the synthetic data the inference uses every window of the cohort, so the span applies to the illustrative raster only.
 

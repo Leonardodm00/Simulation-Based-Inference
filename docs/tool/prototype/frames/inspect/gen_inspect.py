@@ -83,6 +83,7 @@ sc-if,sc-for{display:contents}
 .ins-body{flex:1;display:grid;min-height:0}
 .side{border-right:1px solid var(--line);background:var(--surface);overflow-y:auto;padding:12px 14px 18px;box-sizing:border-box;max-height:calc(100vh - 56px)}
 .side.r{border-right:0;border-left:1px solid var(--line)}
+.col{display:flex;min-width:0;min-height:0}.col>.side,.col>.handle{flex:1;min-width:0}
 .handle{background:var(--surface);border-right:1px solid var(--line);display:flex;justify-content:center;padding-top:10px}
 .handle.r{border-right:0;border-left:1px solid var(--line)}
 .sh{display:flex;align-items:center;gap:6px;margin:14px 0 6px}
@@ -167,8 +168,8 @@ TOP = """<header class="ins-top">
 <div class="ins-grp" role="group" aria-label="Palette" data-tour="palettes"><sc-for list="{{ palettes }}" as="p" hint-placeholder-count="4"><button type="button" class="dot" aria-label="{{ p.name }} palette" aria-pressed="{{ p.on }}" onClick="{{ p.pick }}" style="background: {{ p.ground }}; box-shadow: 0 0 0 2px {{ p.ring }}"><span style="background: {{ p.accent }}"></span></button></sc-for></div>
 </header>""".replace('@LAYERS@', chips('layerChips', 'q', 'layers', 'Layer of use')).replace('@MODES@', chips('modeChips', 'q', 'modes', 'Model'))
 
-LEFT = """<sc-if value="{{ leftOpen }}" hint-placeholder-val="{{ true }}"><aside class="side" aria-label="The folder and its recordings" data-tour="left-panel">
-<div class="sh"><span class="k">Data</span><button type="button" class="hb" data-tour="left-handle" aria-label="Hide the left panel" onClick="{{ hideLeft }}">‹</button></div>
+LEFT = """<div class="col" data-tour="left-edge"><sc-if value="{{ leftOpen }}" hint-placeholder-val="{{ true }}"><aside class="side" aria-label="The folder and its recordings" data-tour="left-panel">
+<div class="sh"><span class="k">Data</span><button type="button" class="hb" aria-label="Hide the left panel" onClick="{{ hideLeft }}">‹</button></div>
 <div data-tour="source">@SOURCE@
 <sc-if value="{{ isSynth }}" hint-placeholder-val="{{ false }}"><p class="m">{{ synthLabel }}</p>@SYNTHNOTE@</sc-if></div>
 <div data-tour="folder"><div class="sh"><span class="k">Folder</span>@FOLDERI@</div><div class="row"><span class="v">{{ folder }}</span><span class="tag">{{ folderTag }}</span></div>@FOLDERNOTE@</div>
@@ -186,7 +187,7 @@ LEFT = """<sc-if value="{{ leftOpen }}" hint-placeholder-val="{{ true }}"><aside
 <div data-tour="probe-facts"><div class="sh"><span class="k">Probe</span></div>
 <div class="row"><span>Grid width</span><span class="v">{{ gridText }}</span>@GRIDI@</div><div class="row"><span>Pitch</span><span class="v">{{ pitchText }}</span>@PITCHI@</div></div>
 </aside></sc-if>
-<sc-if value="{{ leftClosed }}" hint-placeholder-val="{{ false }}"><div class="handle"><button type="button" class="hb" data-tour="left-show" aria-label="Show the left panel" onClick="{{ showLeft }}">›</button></div></sc-if>"""
+<sc-if value="{{ leftClosed }}" hint-placeholder-val="{{ false }}"><div class="handle"><button type="button" class="hb" aria-label="Show the left panel" onClick="{{ showLeft }}">›</button></div></sc-if></div>"""
 for tok, val in (('@SOURCE@', chips('sourceChips', 'q', None, 'Data source')), ('@SYNTHNOTE@', expl('synthNote')), ('@FOLDERI@', ib('folderInfo')),
                  ('@FOLDERNOTE@', expl('folderNote')), ('@RECI@', ib('recInfo')), ('@KINDI@', ib('kindInfo')), ('@SPANI@', ib('spanInfo')),
                  ('@SPANNOTE@', expl('spanNote')), ('@CACHEI@', ib('cacheInfo')), ('@CACHENOTE@', expl('cacheNote')), ('@GRIDI@', ib('gridInfo')), ('@PITCHI@', ib('pitchInfo'))):
@@ -213,8 +214,8 @@ for tok, val in (('@STATTAG@', STATTAG), ('@STATI@', ib('statInfo')), ('@PROBEHO
                  ('@TRACEHOW@', expl('traceHow')), ('@XNAME@', seg('xNameS')), ('@XTEXT@', seg('x.textS')), ('@ILLUSNOTE@', expl('illusNote'))):
     CENTRE = CENTRE.replace(tok, val)
 
-RIGHT = """<sc-if value="{{ rightOpen }}" hint-placeholder-val="{{ true }}"><aside class="side r" aria-label="The selected electrodes and the regions" data-tour="right-panel">
-<div class="sh"><button type="button" class="hb" data-tour="right-handle" aria-label="Hide the right panel" onClick="{{ hideRight }}">›</button><span class="k">Selected electrodes</span><span class="m">{{ statsSpanText }}</span></div>
+RIGHT = """<div class="col" data-tour="right-edge"><sc-if value="{{ rightOpen }}" hint-placeholder-val="{{ true }}"><aside class="side r" aria-label="The selected electrodes and the regions" data-tour="right-panel">
+<div class="sh"><button type="button" class="hb" aria-label="Hide the right panel" onClick="{{ hideRight }}">›</button><span class="k">Selected electrodes</span><span class="m">{{ statsSpanText }}</span></div>
 <div data-tour="table"><div class="tw"><table class="tbl"><thead><tr><th>Electrode</th><sc-for list="{{ colHead }}" as="h" hint-placeholder-count="5"><th>{{ h.label }}@HI@</th></sc-for></tr></thead>
 <tbody><sc-for list="{{ tRows }}" as="t" hint-placeholder-count="3"><tr style="background: {{ t.bg }}"><td>{{ t.id }}</td><sc-for list="{{ t.cells }}" as="c" hint-placeholder-count="5"><td>{{ c.v }}</td></sc-for></tr></sc-for></tbody></table></div>
 <sc-if value="{{ tEmpty }}" hint-placeholder-val="{{ false }}"><p class="m">none selected</p></sc-if><sc-if value="{{ tMore }}" hint-placeholder-val="{{ false }}"><p class="m">{{ tMoreText }}</p></sc-if>
@@ -236,7 +237,7 @@ RIGHT = """<sc-if value="{{ rightOpen }}" hint-placeholder-val="{{ true }}"><asi
 <sc-if value="{{ regRefused }}" hint-placeholder-val="{{ false }}"><p class="m flag" role="alert">{{ refusalShort }}</p>@REFUSAL@</sc-if>@REGNOTE@</div>
 <sc-if value="{{ isAuthor }}" hint-placeholder-val="{{ false }}"><div data-tour="author-line"><div class="sh"><span class="k">Configuration</span></div><p class="m" style="color: var(--ink)">{{ authorShort }}</p><sc-if value="{{ explOn }}" hint-placeholder-val="{{ false }}"><p class="note" style="color: var(--ink)">{{ authorLine }}</p></sc-if></div></sc-if>
 </aside></sc-if>
-<sc-if value="{{ rightClosed }}" hint-placeholder-val="{{ false }}"><div class="handle r"><button type="button" class="hb" data-tour="right-show" aria-label="Show the right panel" onClick="{{ showRight }}">‹</button></div></sc-if>"""
+<sc-if value="{{ rightClosed }}" hint-placeholder-val="{{ false }}"><div class="handle r"><button type="button" class="hb" aria-label="Show the right panel" onClick="{{ showRight }}">‹</button></div></sc-if></div>"""
 for tok, val in (('@HI@', ib('h.info')), ('@BURSTI@', ib('burstInfo')), ('@THETAI@', ib('thetaInfo')), ('@MAXI@', ib('maxInfo')),
                  ('@MAXCHIPS@', chips('maxChips', 'q', None, 'Upper threshold')), ('@HISTNOTE@', expl('histNote').replace('{{ histNote }}', seg('histNoteS'))),
                  ('@THRNOTE@', expl('thrNote')), ('@EXCLI@', ib('exclInfo')), ('@EXCLNOTE@', expl('exclNote')), ('@REGIN@', ib('regInfoN')), ('@REGIT@', ib('regInfoT')), ('@REGIE@', ib('regInfoE')),

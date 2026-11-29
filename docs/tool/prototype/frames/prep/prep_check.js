@@ -35,7 +35,11 @@ scanText(staticText, 'markup text');
 (markup.match(/aria-label="[^"{]*"/g) || []).forEach(a => scanText(a, 'markup aria'));
 // ---------------------------------------------------------------- the markup evaluated as the runtime would
 function tokens(src) { const re = /data-tour="([^"]*)"|<(\/?)(sc-for|sc-if)([^>]*)>|\{\{\s*([^}\s]+)\s*\}\}/g; const out = []; let m;
-  while ((m = re.exec(src)) !== null) out.push(m[1] !== undefined ? { dtour: m[1] } : m[5] ? { hole: m[5] } : { close: !!m[2], tag: m[3], attrs: m[4] }); return out; }
+  while ((m = re.exec(src)) !== null) out.push(m[1] !== undefined ? { dtour: m[1] } : m[5] ? { hole: m[5], attrName: attrNameAt(src, m.index) } : { close: !!m[2], tag: m[3], attrs: m[4] }); return out; }
+// the attribute a hole sits in (null for text): the last name="... before it inside the tag
+function attrNameAt(src, at) { const before = src.slice(Math.max(0, at - 400), at), lt = before.lastIndexOf('<'), gt = before.lastIndexOf('>'); if (lt <= gt) return null;
+  const m = /([\w-]+)="[^"]*$/.exec(before.slice(lt)); return m ? m[1] : null; }
+const ariaBad = new Set(); let ariaSeen = 0;
 let lastRendered = new Set();
 const TOK = tokens(markup);
 function resolveAll(vals, tag) {
@@ -49,7 +53,8 @@ function resolveAll(vals, tag) {
   function run(a, b, sc) {
     for (let i = a; i < b; i++) { const t = TOK[i];
       if (t.dtour !== undefined) { rendered.add(t.dtour.replace(/\{\{\s*([^}\s]+)\s*\}\}/g, (m0, h) => { const v = look(h, sc); if (v === undefined) unresolved.add(h); return String(v); })); continue; }
-      if (t.hole) { const v = look(t.hole, sc); if (v === undefined) unresolved.add(t.hole); else if (typeof v !== 'function') scanText(String(v), 'hole ' + t.hole); continue; }
+      if (t.hole) { const v = look(t.hole, sc); if (v === undefined) unresolved.add(t.hole); else if (typeof v !== 'function') { scanText(String(v), 'hole ' + t.hole);
+          if (t.attrName === 'aria-label') { ariaSeen++; if (/[_^]\{/.test(String(v))) ariaBad.add(t.hole + '=' + String(v)); } } continue; }
       if (t.close) continue;
       const end = block(i);
       if (t.tag === 'sc-if') { const cond = /value="\{\{\s*([^}\s]+)\s*\}\}"/.exec(t.attrs)[1], cv = look(cond, sc);
@@ -307,6 +312,7 @@ TOURS.tours.forEach(t => {
       vv = k.renderVals(); need(vv.tWaiting && vv.tHasAction && !vv.tCanNext && !vv.tCanFinish, w + ': waiting, with Do it for me');
       vv.tDo(); for (let z = 0; z < 3 && k._eng; z++) k._eng._t.tick(0.05);
       vv = k.renderVals(); need(k._tourOk()[st.expect](), w + ': done after its action'); need(!vv.tWaiting && !vv.tHasAction, w + ': no longer waiting');
+      resolveAll(vv, w + ' (after its action)'); need(lastRendered.has(st.target), w + ': target ' + st.target + ' still rendered after the action');
       resolveAll(vv, w + ' after its action'); }
     else need(vv.tCanNext || vv.tCanFinish, w + ': a reading step can be passed at once');
     if (i < t.steps.length - 1) { need(vv.tCanNext, w + ': Next'); vv.tNext(); }
@@ -377,6 +383,14 @@ scanText(MD, 'the page'); TOURS.tours.forEach(t => { scanText(t.title + ' ' + t.
   k.setState({ source: 'synth', cfg: null }); vv = k.renderVals(); need(/synth_real_R0/.test(vv.recFolder) && /already traces/.test(vv.recFolderNote) && vv.recItems.length === 6, 'synthetic: the cohort folder, windows already traces');
   need(k._data().starts.length === 2, 'synthetic recording 5: two windows'); resolveAll(vv, 'synthetic recordings');
   need(CASES.filter(cs => cs.rec > 0).length >= 2 && new Set(CASES.map(cs => cs.seed)).size >= 4, 'the reference covers several recordings of the folder'); }
+// ---------------------------------------------------------------- the derived numbers of the HUD: an i each, to the parameter they derive from
+{ const k = new Component({}); LAYERS.forEach((L, li) => { k.setState({ layer: L, sel: null, derived: null, stage: null }); const hv = k.renderVals().hud;
+    [['Kernel width', 'gaussian_window_s', /σ_\{b\} = σ_\{sm\} \/ Δt/], ['Electrodes kept', 'mfr_threshold_hz', /MFR_\{e\}/], ['The encoder receives', 'window_bins', /\(n, 1, W\)/]].forEach(([key, id, re]) => {
+      const h = hv.find(x => x.k === key); need(h && h.hasInfo && h.infoId === id && !/[_^]\{/.test(h.infoAria), key + ': an i to ' + id + ' at ' + L);
+      h.info(); const vv = k.renderVals(); resolveAll(vv, key + ' i at ' + L); need(vv.insParam && k.state.sel === id && vv.pFound && vv.pSections.length === [1, 4, 7, 9][li] && vv.hasDerived && re.test(vv.derivedS.map(g => (g.sub ? '_{' + g.t + '}' : g.t)).join('')), key + ': explained, with how it is derived, at ' + L);
+      k.setState({ sel: id, derived: null }); need(!k.renderVals().hasDerived, key + ': the derivation line only when opened from the derived number'); }); });
+  need(k.renderVals().hud.filter(h => h.hasInfo).length === 3, 'exactly the three derived numbers carry an i'); }
+need(ariaSeen > 1000 && ariaBad.size === 0, 'no aria-label carries a mark _{ or ^{ (' + ariaSeen + ' seen): ' + [...ariaBad].slice(0, 3).join(' | '));
 // ---------------------------------------------------------------- (6) display names, over every string seen
 canvasStrings.forEach(s => scanText(s, 'canvas'));
 need(badSeen.size === 0, 'no project name, decision id or campaign identifier in visible text: ' + [...badSeen].slice(0, 5).join(' | '));

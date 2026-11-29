@@ -281,6 +281,8 @@ _segs(text) { var out = [], re = /([_^])\{([^}]*)\}/g, last = 0, m; text = Strin
   while ((m = re.exec(text)) !== null) { if (m.index > last) out.push({ t: text.slice(last, m.index), pl: true, sub: false, sup: false });
     out.push({ t: m[2], pl: false, sub: m[1] === '_', sup: m[1] === '^' }); last = re.lastIndex; }
   if (last < text.length) out.push({ t: text.slice(last), pl: true, sub: false, sup: false }); return out; }
+// the plain form of a text for an aria-label: each _{x} / ^{x} becomes ' x', double spaces collapsed
+_plain(t) { var u = String(t == null ? '' : t), v; do { v = u; u = u.replace(/[_^]\{([^{}]*)\}/g, ' $1'); } while (u !== v); return u.replace(/\s{2,}/g, ' ').trim(); }
 _fmt(st, x) { if (x === null || x === undefined) return '—';
   if (st === 'count') return String(x); if (st === 'rate') return (x >= 10 ? x.toFixed(1) : x >= 1 ? x.toFixed(2) : x.toFixed(3));
   if (st === 'cv') return x.toFixed(2); return x.toFixed(1); }
@@ -404,11 +406,11 @@ renderVals() {
   var prop = li >= 2, st = this._stat(), sel = this._sel(), excl = this._excl(), theta = this._theta(), max = this._max(), editThr = this._editThr();
   var chipC = function (on) { return { bg: on ? 'var(--accent)' : 'transparent', fg: on ? 'var(--on-accent)' : 'var(--ink)', bd: on ? 'var(--accent)' : 'var(--line)' }; };
   var chip = function (label, on, pick, dis) { var c = chipC(on); return { label: label, on: on, pick: dis ? function () {} : pick, bg: c.bg, fg: c.fg, bd: c.bd, dis: !!dis, op: dis ? '0.45' : '1' }; };
-  var ib = function (id) { var E = self._explain(id, layer); return { show: explOn, aria: 'Explain ' + E.name, on: xsel === id, go: function () { self.setState({ explOn: true, xsel: id }); } }; };
+  var ib = function (id) { var E = self._explain(id, layer); return { show: explOn, aria: self._plain('Explain ' + E.name), on: xsel === id, go: function () { self.setState({ explOn: true, xsel: id }); } }; };
   // the top bar
   var layerChips = [['guided', 'Guided'], ['standard', 'Standard'], ['expert', 'Expert'], ['author', 'Author']].map(function (q) { return chip(q[1], layer === q[0], function () { self.setState({ layer: q[0] }); }); });
   var modeChips = [['loaded', 'A loaded model'], ['preparing', 'Preparing a model']].map(function (q) { return chip(q[1], mode === q[0], function () { self.setState({ modelMode: q[0] }); }); });
-  var PL = this._pals(), palettes = ['forest', 'teal', 'rose', 'olive'].map(function (k) { return { name: PL[k].label, ground: PL[k].ground, accent: PL[k].accent, ring: pal === k ? 'var(--ink)' : 'transparent', on: pal === k, pick: function () { self.setState({ pal: k }); } }; });
+  var PL = this._pals(), palettes = ['forest', 'teal', 'rose', 'olive'].map(function (k) { return { name: self._plain(PL[k].label), ground: PL[k].ground, accent: PL[k].accent, ring: pal === k ? 'var(--ink)' : 'transparent', on: pal === k, pick: function () { self.setState({ pal: k }); } }; });
   // the left panel: source, folder, recordings, span, saved results, the probe's facts
   var srcK = this._source(), synthName = (N.presets && N.presets.synth) || 'Synthetic tutorial data';
   var sourceChips = [['illustrative', 'Illustrative recordings'], ['synth', synthName]].map(function (q) { return chip(q[1], srcK === q[0], function () { self.setState({ source: q[0] }); }); });
@@ -469,7 +471,7 @@ renderVals() {
     explKnob: explOn ? '18px' : '2px', explTrack: explOn ? 'var(--accent)' : 'var(--line)',
     paused: !!s.paused, pauseLabel: s.paused ? 'Resume motion' : 'Pause motion', togglePause: function () { self.setState({ paused: !s.paused }); },
     tourMenuOn: !!s.tourMenu && !tv.on, toggleMenu: function () { self.setState({ tourMenu: !s.tourMenu }); }, tourItems: tourItems, tourDataS: segs(TT.data || ''),
-    tourOn: tv.on, tTitle: tv.title, tCount: tv.on ? 'Step ' + tv.count : '', tStepTitle: tv.stepTitle, tTextS: segs(tv.text),
+    tourOn: tv.on, tTitle: this._plain(tv.title), tCount: tv.on ? 'Step ' + tv.count : '', tStepTitle: tv.stepTitle, tTextS: segs(tv.text),
     tHasAction: tv.hasAction, tWaiting: tv.waiting, tCanNext: tv.canNext && !tv.isLast, tCanFinish: tv.canNext && tv.isLast, tCanBack: tv.on && !tv.isFirst,
     tDo: function () { var a = stepNow && stepNow.action && self._tourDo()[stepNow.action]; if (a) a(); },
     tNext: function () { self.setState({ tour: TR.next(TT, tst), ring: null }); }, tBack: function () { self.setState({ tour: TR.prev(TT, tst), ring: null }); },
@@ -494,7 +496,7 @@ renderVals() {
     statChips: statChips, statName: SE.name, statUnit: unit, statInfo: ib(SD[1]), scaleBg: scaleBg, isBurst: st === 'burst',
     scaleLo: nVal ? this._fmt(st, PM.lo) : '—', scaleHi: nVal ? this._fmt(st, PM.hi) : '—', hasScale: nVal > 0, legend: legend,
     statSpan: st === 'noise' ? 'whole recording' : 'span ' + sp[0].toFixed(1) + ' – ' + sp[1].toFixed(1) + ' s',
-    probeAria: 'The probe: ' + nEl + ' electrodes of ' + it.name + ' on a grid of ' + C.PITCH + ' µm pitch, coloured by ' + SE.name + '. Arrow keys move the focus, space selects, Escape selects none, ctrl or cmd and A selects all; the wheel, plus and minus zoom the probe, 0 fits it, drag pans it when zoomed.',
+    probeAria: 'The probe: ' + nEl + ' electrodes of ' + it.name + ' on a grid of ' + C.PITCH + ' µm pitch, coloured by ' + this._plain(SE.name) + '. Arrow keys move the focus, space selects, Escape selects none, ctrl or cmd and A selects all; the wheel, plus and minus zoom the probe, 0 fits it, drag pans it when zoomed.',
     selAll: function () { if (R) self.setState({ sel: C.sel.all(R), lastOp: 'all' }); }, selNone: function () { self.setState({ sel: [], lastOp: 'none' }); },
     selInvert: function () { if (R) self.setState({ sel: C.sel.invert(R, self._sel()), lastOp: 'invert' }); }, selCount: sel.length + ' of ' + nEl + ' selected',
     probeBusy: !!(waitRec || waitStats), probeWaitText: waitRec ? waitRec.label + ' · ' + waitRec.done + ' of ' + waitRec.total : waitStats ? waitStats.label : '',

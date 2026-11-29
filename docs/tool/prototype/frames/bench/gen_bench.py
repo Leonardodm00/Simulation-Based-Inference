@@ -130,6 +130,7 @@ sc-if,sc-for{display:contents}
 .wb-mi{display:grid;grid-template-columns:auto 1fr;gap:2px 10px;text-align:left;width:100%;border:none;border-bottom:1px solid var(--line);background:transparent;color:var(--ink);font:inherit;padding:8px 6px;min-height:44px;cursor:pointer}
 sub,sup{font-size:.72em;line-height:0}
 .wb-num{width:72px;min-height:38px;padding:0 6px;font:inherit;font-size:13px;color:var(--ink);background:transparent;border:1px solid var(--line);border-radius:4px}
+.wb-work{flex:1;display:flex;flex-direction:column;min-height:0}
 .wb-zoom{flex:1;padding:10px 20px 16px;display:flex;flex-direction:column;gap:8px}
 .wb-zrow{display:flex;gap:16px;align-items:flex-start}
 .wb-zmain{flex:1;min-width:0;display:flex;flex-direction:column;gap:8px}
@@ -208,6 +209,7 @@ MARKUP = """<div class="{{ rootCls }}" ref="{{ setRoot }}" onKeyDown="{{ onKey }
 <sc-for list="{{ tourItems }}" as="t" hint-placeholder-count="8"><button type="button" class="wb-mi" onClick="{{ t.start }}"><span class="wb-mono" style="color: var(--accent)">{{ t.minutes }}</span><span><b>{{ t.title }}</b><br><span class="wb-mut">{{ t.about }} · {{ t.steps }}</span></span></button></sc-for>
 <div class="wb-row" style="margin-top: 8px"><button type="button" class="wb-btn" onClick="{{ toggleMenu }}">Close</button></div>
 </div></sc-if>
+<div class="wb-work" data-tour="workspace">
 <sc-if value="{{ notZoom }}" hint-placeholder-val="{{ true }}">
 <div class="wb-body">
 <aside class="wb-side" aria-label="Source" data-tour="left">
@@ -323,7 +325,8 @@ ZOOM = '''<sc-if value="{{ zoomOn }}" hint-placeholder-val="{{ false }}"><main c
 <p class="wb-st" style="color: {{ statusCol }}; font-size: 13px">{{ status }}</p>
 </aside></sc-if>
 </div>
-</main></sc-if>'''
+</main></sc-if>
+</div>'''
 MARKUP = MARKUP.replace('@ZOOM@', ZOOM)
 for tok, val in (('@PICK@', chips('zv.pickChips')), ('@OVL@', chips('zv.ovlChips')), ('@EXT2@', seg('exTitleS', 'eg2')), ('@EXX2@', seg('x.textS', 'xg2')), ('@MODES@', chips('modeChips', 'q', 'wb-btn')), ('@BANKS@', chips('bankChips')), ('@KINDS@', chips('kindChips')), ('@SPANS@', chips('spanOpts')),
                  ('@IBANK@', ibtn('bankInfo')), ('@IFOLD@', ibtn('folderInfo')), ('@IREC@', ibtn('recInfo')), ('@IKIND@', ibtn('kindInfo')), ('@IFS@', ibtn('fsInfo')),

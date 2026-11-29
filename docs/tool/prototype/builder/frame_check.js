@@ -22,9 +22,9 @@ function stubCanvas() {
 // --- evaluate the markup as the runtime would: sc-if by its value, sc-for over every item; report unresolved holes.
 // Since the layers (D-184): events (onClick / onChange) and <input> are tokens too, so a state's rendered controls can be
 // listed; the "i" buttons are the events named ex; every rendered value is scanned for the code's identifiers (D-203).
-function tokens(src) { const re = /data-tour="\{\{\s*([^}\s]+)\s*\}\}"|data-tour="([^"{]+)"|(onClick|onChange)="\{\{\s*([^}\s]+)\s*\}\}"|<(input)\b|<(\/?)(sc-for|sc-if)([^>]*)>|\{\{\s*([^}\s]+)\s*\}\}/g; const out = []; let m;
-  while ((m = re.exec(src)) !== null) out.push(m[1] ? { hole: m[1], tourHole: true } : m[2] ? { tourStatic: m[2] } : m[3] ? { hole: m[4], ev: m[3] } : m[5] ? { input: true } : m[9] ? { hole: m[9] } : { close: !!m[6], tag: m[7], attrs: m[8] }); return out; }
-const VIOL = new Set();
+function tokens(src) { const re = /aria-label="([^"]*\{\{[^"]*)"|data-tour="\{\{\s*([^}\s]+)\s*\}\}"|data-tour="([^"{]+)"|(onClick|onChange)="\{\{\s*([^}\s]+)\s*\}\}"|<(input)\b|<(\/?)(sc-for|sc-if)([^>]*)>|\{\{\s*([^}\s]+)\s*\}\}/g; const out = []; let m;
+  while ((m = re.exec(src)) !== null) out.push(m[1] ? { aria: m[1] } : m[2] ? { hole: m[2], tourHole: true } : m[3] ? { tourStatic: m[3] } : m[4] ? { hole: m[5], ev: m[4] } : m[6] ? { input: true } : m[10] ? { hole: m[10] } : { close: !!m[7], tag: m[8], attrs: m[9] }); return out; }
+const VIOL = new Set(), ARIA_BAD = new Set(), ARIA_N = { n: 0 };
 function scanVals(vals) { const seen = new Set();
   (function walk(v, path) { if (v == null) return; if (typeof v === 'string') { if (/S-A\d/.test(v) || /Giulia|LindDUP/i.test(v) || /\bD-\d{2,3}\b/.test(v)) VIOL.add(path + ': ' + v.slice(0, 120)); return; }
     if (typeof v !== 'object' || seen.has(v)) return; seen.add(v);
@@ -39,12 +39,14 @@ function resolveAll(vals, tag) {
     let v, found = false; for (let i = sc.length - 1; i >= 0; i--) if (parts[0] in sc[i]) { v = sc[i][parts[0]]; found = true; break; }
     if (!found) v = vals[parts[0]];
     for (let i = 1; i < parts.length; i++) v = v == null ? undefined : v[parts[i]]; return v; }
-  function block(i) { let depth = 0; for (let k = i; k < TOK.length; k++) { const t = TOK[k]; if (t.hole || t.input || t.tourStatic) continue;
+  function block(i) { let depth = 0; for (let k = i; k < TOK.length; k++) { const t = TOK[k]; if (t.hole || t.input || t.tourStatic || t.aria) continue;
       if (!t.close) depth++; else { depth--; if (depth === 0) return k; } } return TOK.length - 1; }
   function run(a, b, sc) {
     for (let i = a; i < b; i++) { const t = TOK[i];
       if (t.input) { info.inputs++; info.inputB.push(scopeB(sc)); continue; }
       if (t.tourStatic) { info.tours.add(t.tourStatic); continue; }
+      if (t.aria) { const txt = t.aria.replace(/\{\{\s*([^}\s]+)\s*\}\}/g, (mm, h) => { const hv = look(h, sc); if (hv === undefined) unresolved.add(h); return String(hv); });
+        ARIA_N.n++; if (/[_^]\{/.test(txt)) ARIA_BAD.add(txt); continue; }
       if (t.hole) { const hv = look(t.hole, sc); if (hv === undefined) unresolved.add(t.hole);
         if (t.tourHole && typeof hv === 'string') info.tours.add(hv);
         if (t.ev) { info.events.push(t.hole); info.evs.push({ h: t.hole, b: scopeB(sc) }); if (/(^|\.)ex$/.test(t.hole)) { const op = t.hole.split('.').slice(0, -1).join('.'), owner = op ? look(op, sc) : vals;
@@ -446,6 +448,7 @@ function settle(w) { for (let k = 0; k < 3; k++) { if (w._hpT && w._hpT._onTimeo
       v.tvDo(); settle(w); v = w.renderVals();
       if (!v.tvCanNext || v.tvWaiting) walkBad.push(tg + ': the action did not satisfy ' + s.expect);
       resolveAll(v, tg + ' done');
+      if (!LAST.tours.has(s.target)) walkBad.push(tg + ': target ' + s.target + ' gone after the action');
     } else if (!v.tvCanNext || v.tvHasAction) walkBad.push(tg + ': a reading step must pass at once');
     v.tvNext(); settle(w); });
   if (w.state.tour !== null) walkBad.push(tag0 + ': the tour did not end');
@@ -457,6 +460,8 @@ console.log('tour targets visited: ' + visited.size + '; required not visited: '
 // the tours' texts and the page pass the identifier scan of the rendered values too
 need(VIOL.size === 0, 'no code identifier, project name or decision ID in any rendered value: ' + [...VIOL].slice(0, 8).join(' | '));
 console.log('identifiers found in rendered values: ' + VIOL.size);
+need(ARIA_N.n > 1000 && ARIA_BAD.size === 0 && !/aria-label="[^"{]*[_^]\{/.test(markup), 'no aria-label carries a _{ } or ^{ } mark (' + ARIA_N.n + ' read): ' + [...ARIA_BAD].slice(0, 6).join(' | '));
+console.log('aria-labels read: ' + ARIA_N.n + ', with a mark: ' + ARIA_BAD.size);
 console.log('layer, purpose and tour checks: ' + ((fails - f0) ? 'SOME FAILED ' : 'ALL PASS ') + (n - n0 - (fails - f0)) + '/' + (n - n0));
 console.log((fails ? 'SOME FAILED ' : 'ALL PASS ') + (n - fails) + '/' + n + ' checks');
 process.exit(fails ? 1 : 0);
