@@ -1642,6 +1642,69 @@ S-A2-only with a loss type that does not read the margin, canonicalisation write
 replayed into the GP; J27 checks only the code's own ranges. (2) `apply_overrides` does not check the draws'
 lower bound 4 d_theta that `default_joint_space` states. Neither is fixed: the code is the pipeline's.
 
+**The interface's prototypes of 2026-11-29 (D-202 to D-210).** Canvas prototypes, not the application: their
+sources, checks, texts and written tutorials are in `docs/tool/prototype/` and `docs/tool/tutorials/`; the
+application's blocks take them over. Rules that every screen follows (`docs/tool/prototype/frames/shared/CONTRACT.md`):
+(a) Display names (D-203): the arms are shown as A1, A2, A5; no campaign identifier, project name or decision ID in
+any visible text; every name of an arm, a search or a preset comes from one table (`names.json`), which the
+publication's names will replace; the code's identifiers appear only inside a configuration block that is pasted
+into a file. The three main searches are A1, A2 (the metric term always on) and A5 (the replicate term always
+on); the code's other three campaigns are variants of the expert and author layers.
+(b) Explanations (D-202): every parameter shown has an explanation at four levels -- guided: what it does, in
+plain words, no formula; standard: plus what it works with, what it changes, typical values; expert: plus the
+definition in full notation, the code's range and where the code reads it; author: plus what it fixes in a
+bundle and what must match. 105 parameters, written from the code (`frames/texts/explain.json`, sources and the
+sentences not verified in `SOURCES.md`); claims about libraries read in the installed sources (pytorch-metric-
+learning 2.9.0, zuko 1.6.0, torch 2.15, scikit-optimize 0.10.2, scipy 1.18, spikeinterface 0.106).
+(c) Layers (D-184) change which controls a screen shows and how much detail an explanation has; explanations
+exist in every layer. In the working screens (below) the user switches explanations on or off (D-204, D-207).
+(d) Tutorials (D-202): each screen has tours that ring one control at a time and wait for the user, with a
+written page beside them, on the synthetic project's data, saying what those data are and what they lack.
+The screens: the viewer (D-204 to D-206, D-208: the first page shows the logo alone, in four forms -- probe,
+raster, network, posterior -- the network's structure in neutral points, the forward pass in coloured points
+stage by stage, projected to the side while the structure shifts away, the posterior then filling in place;
+Load by folders, the project file optional and otherwise built step by step, with a panel showing its parts; the
+architecture layout read-only, with an Explanations switch and the route to the model builder; a Run step with
+the two routes and the three stages in order); the model builder (D-205: two purposes, a loaded model, inspected
+only in every layer, and setting up a training, where the search's space opens by layer -- guided: the starting
+point and the arms searched; standard: plus the encoder's and the flow's axes; expert and author: everything);
+the three arms (one training step animated in eight stages per arm, a table of what differs); preprocessing
+explained (the chain in eight stages, its transforms the real ones on an illustrative signal); the data
+inspector and the preprocessing workbench (D-207, D-210: working screens -- minimal, side panels hideable,
+motion pausable, a waiting mark of the logo's points, each view saying whether its data were computed now,
+saved, or read from saved results; the inspector: the probe coloured by a statistic, selection, traces and spike
+trains, exclusion by hand and by a lower and an upper rate threshold; the workbench: time-aligned live views of
+a span of the recording from raw data or spike trains to the smoothed trace and the windows, each view
+expandable, the checks against the simulated bank).
+Checks, run on 2026-11-29 by the orchestrator after each implementer: texts 4,097; viewer 173,521; builder
+4,620 (with 286, 2,674 and 311 of 311 configuration blocks agreeing with `config.validate`, `apply_overrides` and
+the GP's replay); arms 18,591; preprocessing explained 10,463; workbench 13,276; inspector 9,901. On the same
+seeded signals the detected peaks equal SpikeInterface's, the traces and windows equal `sbitool.windows` and
+NumPy/SciPy, the statistics equal `Session.statistics`, the regions and refusals equal `windows.subregions`, the
+workbench's band-pass equals `scipy.signal.sosfiltfilt` to 1e-14, the cluster block's core rule equals
+`config.validate` on 21 cases. Nothing has been seen rendering in a browser; the final check by an independent
+agent is still to run.
+What the screens show that the code does not have ("proposed" in them; each needs a block): one call that runs a
+project (`python -m sbitool run <project>.json`); running on the user's computer (the sequencer talks to PBS
+only); one command for the smoke tests; listing a folder's recordings and folder keys in the configuration
+(recordings are listed through `real.cohort_config`); a dry run that trains (today's prints the plan and the
+refusals); band-pass and reference of the raw signal before detection (`si.from_recording` detects on the
+recording as given); an upper firing-rate threshold (it changes the regions, so the simulated data's extraction
+needs the same rule); the noise level and the peak amplitude per electrode (computed by the detector, discarded);
+a check of the window length against the bank (`_extraction_vs_bank` compares the bin width and the electrodes
+per region only; no bank records the smoothing width); saving computed results between sessions; a preview on a
+span (the rates and the partition are defined on the whole recording); the burst statistic (undefined).
+Found in the code on the way `[CODE sci/tool@6c28dfb, read 2026-11-29]`, none fixed: `search.flow.num_bins` is
+validated and recorded but never reaches the trainer (trials and best fits train with the space's fixed 10);
+`one_minus_beta2` and `sep_warmup_frac` are never passed to the runner (the trainer's defaults match them); the
+campaign with both terms free cannot evaluate a trial with both on (`arm_for_config` raises); the runner's own
+`--head-pool-ops` default (0) differs from what every campaign pins (1); `exclude_sweep_ms` below one sample
+makes the detection find nothing while the schema accepts it; `b_met`, `b_rep` and `grad_clip` cannot be set
+from the pipeline; the docstrings of `canonicalise_config` and `boundary_axes` give the margin's canonical value
+as 0.3 (it is 0.2); the docstring of `joint_losses.py` calls p_eff constant within an epoch (it is recomputed
+every step, without gradient); SPEC sec. 2.4 describes the synthetic label axes as 0-6 with scale 0.6 where
+`synth.json` has 0-7 and 0.562743.
+
 **The logo, second form (D-198).** The clean motion (all points move together), no words under the
 name (the name and one small mark per form stay), a form every 3.0 s, five forms that loop: (1) the
 probe; (2) the raster; (3) the encoder and the flow in one picture, an hourglass -- the encoder's stages
