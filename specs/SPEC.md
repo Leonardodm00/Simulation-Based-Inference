@@ -5998,7 +5998,8 @@ prefer"): the fixes below are Claude's choices; none changes what a configuratio
 which order, or with which command line. Numbered 62 because 33-61 are taken or planned on `sci/tool`.
 [Confirmed: D-216, by delegation, 2026-11-29]
 
-Three parts, one implementer each, files disjoint:
+- Modules: `hpc/joint/stage4/joint_space.py`, `hpc/joint/stage2/joint_batches.py`, `hpc/pipeline/config.py`,
+  `hpc/pipeline/tools/inputs_check.py`; in three parts, one implementer each, files disjoint:
 
 - **62a -- the space.** Modules: `hpc/joint/stage4/joint_space.py`,
   `hpc/joint/stage4/smoke_test_joint_space.py`.
