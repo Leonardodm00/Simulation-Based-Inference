@@ -52,6 +52,7 @@
 | 2026-10-15 | v1.59. D-086 (the B5 chat, 11:44, `[user]`): `head_pool_ops` becomes a searched axis of the Giulia search (code 0 = mean, code 1 = mean, max and std per encoder stage), replacing for that search the space's fixed code 1 that no flag carried to the runner (F-b). Status lines: D-038 (its `head_pool_ops` fix takes the searched code in the Giulia search), D-085 (config v1 amended: `space_overrides` gains the axis). Index: D-086 added; D-085's cell. Open calls: D-038's open parts annotated; the F-s row's annotation of 2026-10-14 corrected (49-215 M parameters at depth 6, not 74-215 M; the error announced in the pipeline plan v1.2, sec. 4b). Read before this write (a full read to a file: v1.58 of 2026-10-14, unchanged). Next free number D-087. |
 | 2026-10-15 | v1.60. D-087 and D-088 (the B5 chat, 12:44, `[user]`). D-087: the joint loop's early-stopping margin, 1e-6 nats per row, stays as the code has it -- inert, no calibrated threshold for the NLL (the user's answer to Claude's report of 12:27 that no reason for the value is recorded). D-088: the user's values for the Giulia search and best fit -- the split 85/10/5 by donor, 48 cores per trial, one best-fit seed for now, 50 initial points, 20 GP rounds of 10, 20 epochs per trial; config v2 (`giulia.json`) sent. Status lines: D-085 (amended by D-088), D-086 (its open `n_initial_points` settled by D-088). Index: D-087, D-088 added; D-085's cell. Read before this write (a full read to a file: v1.59 of this morning, unchanged). Next free number D-089. |
 | 2026-10-15 | v1.61. D-089 (the B5 chat, 12:56, `[user]`): the finalist is fitted as an ensemble of M_ens = 10 independent (encoder, flow) pairs, combined as the uniform mixture -- the joint plan's Stage 4 ensemble (5 members, D7), never built in the joint driver (F-ap), at 10. Claude's reading, to confirm: the ten members share one donor split (D-088's "one seed"). Config v3 (`giulia.json`) sent; the build moves to a new chat, `claude/HANDOFF_2026-10-15_giulia_pipeline_build.md`. Status line: D-088 ((3) read with D-089). Index: D-089 added; D-088's cell. Read before this write (a full read to a file: v1.60 of 12:44, unchanged). Next free number D-090. |
+| 2026-11-29 | v1.217. One `[user]` decision (the tool chat, 12:11): D-210 -- in the preprocessing workbench a view opens to the whole layout on a click; the raw voltage then shows all electrodes stacked or some, chosen on a probe; a longer preview span. Read before this write: v1.216, the top row. Next free number D-211. |
 | 2026-11-29 | v1.216. No new decision (the tool chat). D-208 refined a third time by the user (12:00): no rearrangement of the white points; the posterior is enriched in place. Read before this write: v1.215, the top row. Next free number D-210. |
 | 2026-11-29 | v1.215. No new decision (the tool chat). D-208 refined again by the user (11:45): a patterned, smoother pass; the coloured points projected to the side while the structure shifts the other way, the posterior ending at the centre. Read before this write: v1.214, the top row. Next free number D-210. |
 | 2026-11-29 | v1.214. One `[user]` decision (the tool chat, 11:29): D-209 -- agents are never stopped on purpose by the user's messages: a stop that comes with a new message is accidental, and Claude restarts the work without asking. Read before this write: v1.213, the top row. Next free number D-210. |
@@ -465,6 +466,7 @@ point to where.
 | D-207 | 2026-11-29 | `[user]` A minimal preprocessing workbench and a data inspector; panels hideable, explanations optional, animations stoppable; an upper rate threshold; a logo waiting mark; computed results saved and reused | active |
 | D-208 | 2026-11-29 | `[user]` The logo: the last form dropped (four forms); the network's structure in white dots, a forward pass in coloured dots | active; supersedes D-198's fifth form and closes its open ending |
 | D-209 | 2026-11-29 | `[user]` Agents keep going: a stop that arrives with a new message of the user's is accidental; Claude restarts the work without asking | active |
+| D-210 | 2026-11-29 | `[user]` The workbench: a view expands to the whole layout; raw voltage with all or chosen electrodes stacked, chosen on a probe; a longer preview span | active |
 
 Ideas:
 
@@ -2825,6 +2827,15 @@ Ideas:
 - **Statement (Claude's reading):** the user writes new ideas while agents work; a new message is never a request to stop them. When agents are reported stopped at the time a message arrives, the stop is accidental: Claude restarts the same work at once (resuming the agent where possible, otherwise a new agent taking over what was left) and says so, without asking. An explicit instruction to stop ("stop the agents", "cancel that") is the only thing that stops work.
 - **Sources:** `[user]`.
 - **Status:** active.
+
+### D-210 -- `[user]` The workbench: a view expands to the whole layout; electrodes stacked, chosen on a probe; a longer preview span
+- **Date / by:** 2026-11-29 / `[user]` (the tool chat, 12:11 Europe/Rome), looking at the preprocessing workbench of D-207.
+- **Binds:** the preprocessing workbench (D-207); SPEC sec. 2.8 on `sci/tool`.
+- **Decision (the user's words):** "IN the preprocessing workbench allow to zoom in the windows for example when i clickl on the raw voltage the entire layout opens and i can inspect all the electrodes staked or just some of them (show also the probe just to choose the electrodes). enlarge the preview span as well."
+- **Statement (Claude's reading):** (1) each of the workbench's views (raw voltage, spike raster, binned counts, smoothed IFR) can be opened to take the whole layout, by a click on it, and closed again; (2) opened, the raw voltage shows the electrodes stacked and time-aligned, all of them or a chosen subset, the subset chosen on a small probe shown for that purpose only (choosing there changes the view, not what enters the regions); (3) the preview span can be longer, with a larger default `[Claude's implementation]` within what can be computed live, the detection being the cost on raw data.
+- **What it does not decide:** the span's limits (set from measured costs in the prototype; the application's depend on the session engine).
+- **Sources:** `[user]`.
+- **Status:** active; prototype in progress.
 
 ---
 
