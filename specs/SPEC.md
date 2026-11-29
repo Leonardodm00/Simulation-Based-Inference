@@ -365,6 +365,7 @@ and standard deviation tau truncated to (0, 1) and renormalised, tau =
 tau_ov = 0.10, and the condition centres are (D-120)
 
     mu_c = 0.5 * 1_7 + s (m_c - 0.5 * 1_7),   s = 0.6,
+    [2026-11-29: the committed `synth.json` (v4) has eight label axes, 0-7, and s = 0.562743: block 25.]
 
 with 1_7 the all-ones vector of R^7 and m_c in [0, 1]^7 the DSN generator's
 regular simplex centres for three classes on seven axes
@@ -5987,6 +5988,110 @@ plan; Confirmed: yes 2026-11-17]
   `<s> simulations` counts the partial topologies' iter_*.npz; the module
   is loaded from its file with no bytecode written into the checkouts.
   Not run on davinci.
+
+### Block 62: the search's space refuses what it cannot replay; a one-value override; the metric batch's classes (added 2026-11-29; D-216, D-200, D-212)
+
+Findings made while the tool's prototypes were built (the tool's SPEC sec. 2.8 on `sci/tool`, 2026-11-29),
+confirmed on this branch at a231a68 before this entry was written. The user's call is D-216 ("Solve it as you
+prefer"): the fixes below are Claude's choices; none changes what a configuration that is valid today trains, in
+which order, or with which command line. Numbered 62 because 33-61 are taken or planned on `sci/tool`.
+[Confirmed: D-216, by delegation, 2026-11-29]
+
+Three parts, one implementer each, files disjoint:
+
+- **62a -- the space.** Modules: `hpc/joint/stage4/joint_space.py`,
+  `hpc/joint/stage4/smoke_test_joint_space.py`.
+  - Public API (new): `override_problems(spec: JointSpaceSpec, campaign_name: str) -> List[Tuple[str, str]]`,
+    each item (axis, message), in `JOINT_KNOB_ORDER`'s order, `[]` when the space is usable. Pure: it imports
+    neither skopt nor torch, mutates neither `spec` nor `CAMPAIGNS`, and needs nothing but what
+    `canonicalise_config` already needs.
+  - Definitions. For a campaign c and a spec, D(spec, c) is the product over the free axes of c of their ranges
+    or levels (what `space_dimensions(spec, c)` builds). For x in D(spec, c),
+    r(x) = `point_from_config(config_from_point(x, c, spec), c)`: the point the ledger's replay tells the
+    optimiser. d_theta = `spec.anchored_to["d_theta"]`.
+  - Rule (i), the replay: a free axis a of c is reported iff there is an x in D(spec, c) whose r(x) has its
+    a-coordinate outside a's range or levels in `spec`. The implementation is exact, not sampled: the
+    canonicalisation and the legality projection depend on the point only through its switch and categorical
+    coordinates and write constants, so it enumerates those. The message says which value is written, when, and
+    the range it falls outside.
+  - Rule (ii), the draws: when `rep_on` can be 1 in c (free, or pinned at 1) and the lower end of
+    `n_posterior_draws` in `spec` (the pinned value, when an override pins it) is below 4 d_theta, the axis is
+    reported with the bound: below it the per-culture covariance C_hat_g of eq. (3h) is rank-deficient
+    (`default_joint_space`'s docstring). Where `rep_on` is pinned at 0 the draws are never read and their canonical
+    value is the range's own lower end, so nothing is reported.
+  - `space_dimensions(spec, campaign_name)`: unchanged when `override_problems` is empty; otherwise it raises
+    `ValueError` whose message carries every problem, so the tuner stops at its first command and not at the first
+    replay of an inactive axis.
+  - Docstrings corrected: `canonicalise_config` and `boundary_axes` give the margin's canonical value as 0.2
+    (`DSNLossConfig.margin`), as `INACTIVE_CANONICAL` has it since its correction.
+  - Custom code: the enumeration of rule (i); no library has it.
+  - Test oracles (new checks J36.. in `smoke_test_joint_space.py`; the existing ones unchanged and passing):
+    (O1) brute force -- for at least 200 seeded override sets (sub-ranges and super-ranges of numeric axes, some
+    excluding a canonical value; one-value pins `[v, v]` and `[level]`; subsets of the levels of the categorical
+    axes) on each of the six campaigns, the set of axes reported under rule (i) equals the set of axes a for which
+    some probe point leaves the space, the probes being every combination of the levels of the free switch and
+    categorical axes with the numeric axes at their lower ends and again at their upper ends; equality exact.
+    (O2) named cases -- `margin` [0.3, 0.6]: reported under S-A2 and under S-A2-only, not reported under
+    S-A2-only when `loss_type` is also held at "triplet" (`["triplet"]`), not reported under S-A1 (the axis is
+    pinned there); `n_posterior_draws` [60, 300] at d_theta 30: reported under S-A5-only, S-A5 and S-A25, not under
+    S-A1, S-A2, S-A2-only. (O3) the default space, d_theta in {10, 26, 40, 90}, each campaign: `[]`. (O4)
+    `space_dimensions` raises exactly when the list is non-empty and its message names each axis; with skopt
+    present, `Optimizer.tell` accepts r(x) for 50 seeded x of every case of (O1) that has no problem (skipped
+    with the reason when skopt is absent). (O5) `spec.to_dict()` and `CAMPAIGNS` are identical before and after a
+    call. (O6) the values the space holds fixed but the tuner does not pass equal the runner's own defaults:
+    `fixed["sep_warmup_frac"]` = the default of `run_joint_arms.py --sep-warmup-frac`, and 1 -
+    `fixed["one_minus_beta2"]` = the second Adam coefficient the trainer uses (read from the code, not typed).
+- **62b -- the metric batch's classes.** Modules: `hpc/joint/stage2/joint_batches.py`,
+  `hpc/joint/stage2/joint_losses.py` (one docstring), `hpc/joint/stage2/smoke_test_joint.py`.
+  - `ThreeStreamBatcher`: `class_index` holds the classes c >= 0 only. A row with a negative label is unlabelled
+    (`run_joint_arms.metric_class_count`, F-t, already counts the classes that way), so `met_batch` draws
+    n_c = max(1, floor(B_met / C)) rows from each of the C = |{c >= 0}| labelled classes and never an unlabelled
+    row. Before, an unlabelled "class" took a share of the batch (n_c = floor(B_met / (C + 1))) that the DSN loss
+    then ignored. With no negative label in the metric source the batches are unchanged, draw for draw.
+  - `joint_losses.py`: the docstring that calls p_eff constant within an epoch says what the code does: p_hat_eff
+    is recomputed at every step from that step's draws and carries no gradient.
+  - Custom code: none.
+  - Test oracles (new checks in `smoke_test_joint.py`): labels {-1, 0, 1, 2} with B_met = 30: `class_index` has
+    keys {0, 1, 2}, each class gives 10 rows, no index of an unlabelled row in 200 batches; labels {0, 1, 2}
+    only: for seeds 0..4, 50 batches each are identical (indices, exactly) to those of the class as it is at
+    a231a68 (loaded from `git show` into the test, or the indices recorded from it); surrogate rows still
+    excluded; an all-unlabelled source gives `met_batch() is None`.
+- **62c -- the configuration and the inputs check.** Modules: `hpc/pipeline/config.py`,
+  `hpc/pipeline/tools/inputs_check.py`, `hpc/pipeline/tests/test_smoke_inputs_check.py`,
+  `hpc/pipeline/tests/test_smoke_block62.py` (new).
+  - `config.py`, `search.space_overrides`: a list of ONE value is accepted (a hold: `[level]` for a categorical
+    axis, as `apply_overrides` reads it; a numeric axis is held with `[v, v]`, as before); an empty list is
+    refused. The schema stays without the axes' table: whether a one-value list names a categorical axis is
+    `apply_overrides`' check, made by the inputs check below and by the tuner.
+  - `config.py`, `search.flow.num_bins`: must equal `FLOW_NUM_BINS = 10`, the value the joint space holds fixed
+    (plan S5.1; D-038 F-a: the tuner passes the space's value to the runner whatever the configuration says).
+    Another value is refused with that reason. `config.py` keeps importing the standard library only: the
+    constant is its own, and `test_smoke_block62.py` asserts it equals
+    `joint_space.default_joint_space(...).fixed["num_bins"]`.
+  - `inputs_check.py`, one row per search, `search space <name>`: `joint_space` imported from
+    `hpc/joint/stage4` without writing bytecode; for each search, on a fresh import (`apply_overrides` changes
+    the module's campaign table), `default_joint_space(p, embedding_dim, d_theta, overrides=space_overrides)`
+    from `search.shape_anchors`, then `override_problems(spec, campaign)`: OK `<campaign>: <n> free axes`; FAIL
+    with each problem; FAIL with the message of an exception of `default_joint_space` / `apply_overrides`.
+  - Custom code: none.
+  - Test oracles: `validate` accepts `{"block_family": [0]}` and `{"margin": [0.3, 0.3]}` and refuses `{"margin":
+    []}`; refuses `num_bins` 12 naming the key and 10; every committed project file under
+    `hpc/pipeline/projects/` validates as before (the same problems list, compared with a231a68's for each
+    file); nothing that reads `space_overrides` downstream of `validate` (the search stage's identity and
+    command lines) changes for a list of two or more values (the existing suites pass unchanged); the inputs
+    check on its fixture prints the OK row for the committed configuration, a FAIL row for `margin` [0.3, 0.6]
+    with a campaign in which rule (i) reports it, and a FAIL row for an override naming no axis.
+- Data flow: 62c calls 62a's `override_problems`; 62b is independent. Blocks 7 (the tuner builds its space
+  through `space_dimensions`), 9 and 32 (the inputs check), 14 and 31 (the batcher) are the neighbours.
+- Left as they are, on purpose: the runner's own defaults for `--num-bins` (8) and `--head-pool-ops` (0), which
+  the tuner overrides and whose change is D-038's open part (i), the user's; the campaign with both terms free,
+  which cannot evaluate a point with both switches on (`arm_for_config` raises: by design until an arm with
+  both terms exists); the metric and replicate batch sizes and the gradient clip, which are the runner's
+  defaults and not configuration keys.
+- Not to be pulled on the cluster while a search is running: 62b changes the metric batches of a source that
+  holds unlabelled rows.
+- Confirmed: D-216 (by delegation), 2026-11-29.
+- Status: drafted.
 
 ## 6. Pipeline entry points
 

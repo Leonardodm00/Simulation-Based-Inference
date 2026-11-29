@@ -531,6 +531,25 @@ def resolved_pins(campaign_name: str,
 # skopt dimensions
 # ---------------------------------------------------------------------------
 
+def override_problems(spec: JointSpaceSpec, campaign_name: str) -> List[Tuple[str, str]]:
+    """[block 62a, D-216] What makes the space of `campaign_name` unusable,
+    as (axis, message) pairs in JOINT_KNOB_ORDER's order; [] when usable.
+
+    Rule (i), the replay: a free axis a of the campaign is reported iff some
+    point x of the campaign's space has r(x) = point_from_config(
+    config_from_point(x, campaign_name, spec), campaign_name) with its
+    a-coordinate outside a's range or levels in `spec`. Exact, not sampled.
+    Rule (ii), the draws: when rep_on can be 1 in the campaign (free, or
+    pinned at 1) and the lower end of n_posterior_draws (its pinned value,
+    when an override pins it) is below 4 * spec.anchored_to["d_theta"], the
+    axis is reported.
+
+    Pure: imports neither skopt nor torch; mutates neither `spec` nor
+    CAMPAIGNS. Contract: specs/SPEC.md, block 62.
+    """
+    raise NotImplementedError("block 62a")
+
+
 def space_dimensions(spec: JointSpaceSpec, campaign_name: str):
     """Build the scikit-optimize dimension list over the campaign's FREE axes.
 
