@@ -14,6 +14,7 @@ Checks
     test_t40c_sources      the source groups: the modules imported, their digests; SourceError
     test_t40d_cli_static   python3 -m sbitool without a command; the package's imports
     test_t40e_sweep        the detection's sweep spans a sample (D-216)
+    test_t40f_mfr_max      the optional upper rate threshold (D-214, D-225; block 63)
 
 Run
     OMP_NUM_THREADS=2 SBIX_CLONE=<Sbi-extractor checkout> \
@@ -684,6 +685,42 @@ def test_t40e_sweep():
     assert found[0.1] >= 9 and found[1.0] >= 9, found
 
 
+def test_t40f_mfr_max():
+    """The optional key mfr_max_hz of the extraction (specs/SPEC.md block 63; D-214, D-225)."""
+    base = _valid_manifest()["extraction"]
+    assert "mfr_max_hz" not in base and S.validate_extraction(base) == []     # absent: as before
+    assert "mfr_max_hz" in S.EXTRACTION_OPTIONAL_KEYS and "mfr_max_hz" not in S.EXTRACTION_KEYS
+    lo = float(base["mfr_threshold_hz"])
+
+    def probs_for(hi, lo_v=lo):
+        ext = copy.deepcopy(base)
+        ext["mfr_threshold_hz"] = lo_v
+        ext["mfr_max_hz"] = hi
+        return S.validate_extraction(ext)
+
+    # valid: None (no upper end), a number above the lower end, a number EQUAL to it (both
+    # ends inclusive: the interval is then one point), an int
+    for hi in (None, lo + 1.0, lo, lo + 50, 1e6):
+        assert probs_for(hi) == [], (hi, probs_for(hi))
+    assert probs_for(0.0, 0.0) == []
+    # refused, one problem each, naming the key: not a number, not finite, negative
+    for hi in ("5", True, float("nan"), float("inf"), -1.0, [5.0]):
+        probs = probs_for(hi)
+        assert len(probs) == 1 and "extraction.mfr_max_hz" in probs[0], (hi, probs)
+    # refused: below the lower end -- one problem naming both keys
+    probs = probs_for(1.0, 2.0)
+    assert len(probs) == 1 and "mfr_max_hz" in probs[0] and "mfr_threshold_hz" in probs[0], probs
+    # another unknown key is still refused; the manifest's validator sees the same
+    ext = copy.deepcopy(base); ext["mfr_min_hz"] = 1.0
+    assert any("unknown key" in q and "mfr_min_hz" in q for q in S.validate_extraction(ext))
+    man = _valid_manifest(); man["extraction"]["mfr_max_hz"] = lo + 3.0
+    assert S.validate_manifest(man) == [], S.validate_manifest(man)
+    man["extraction"]["mfr_max_hz"] = -2.0
+    assert any("mfr_max_hz" in q for q in S.validate_manifest(man))
+    print("[T40f] mfr_max_hz: absent and None valid; 5 valid values; 6 bad values and an "
+          "upper end below the lower one refused; through the manifest too")
+
+
 _FAKE_ARGV = []
 
 
@@ -696,7 +733,8 @@ CHECKS = [("test_t40a_validators", test_t40a_validators),
           ("test_t40b_recording", test_t40b_recording),
           ("test_t40c_sources", test_t40c_sources),
           ("test_t40d_cli_static", test_t40d_cli_static),
-          ("test_t40e_sweep", test_t40e_sweep)]
+          ("test_t40e_sweep", test_t40e_sweep),
+          ("test_t40f_mfr_max", test_t40f_mfr_max)]
 
 
 def main():

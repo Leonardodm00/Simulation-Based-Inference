@@ -9320,22 +9320,43 @@ is on `sci/pipeline` (the pipeline's fixes, D-216). The points under "To agree" 
 
 ### Block 63: the upper firing-rate threshold in the extraction
 
-- Purpose (D-214): an electrode firing above an upper threshold is left out of the regions, as one below the
-  lower threshold is; the rule is part of the model's extraction: recorded with the model, applied
-  identically to the simulated data and to the recordings.
-- Rule, proposed and awaiting the user's confirmation: for each electrode e, with N_e its number of spikes in
-  the whole recording and T_rec the recording's duration [s], MFR_e = N_e / T_rec [Hz]; e is valid iff
-  theta_lo <= MFR_e <= theta_hi, both ends inclusive (the lower end as the extractor's
-  `partition_subregions` has it, `mfrs[e] >= theta`); the key is `mfr_max_hz`, absent or null meaning no
-  upper threshold, so that every existing bank, bundle and configuration gives what it gives today.
-- Modules: the extractor's `partition_subregions` and its callers (the Sbi-extractor repository);
-  `sbitool/windows.py`, `sbitool/schema.py` (`EXTRACTION_KEYS`), the bundle's manifest; the simulated data's
-  extraction.
-- To agree, beyond the rule: how a bundle without the key is read (`EXTRACTION_KEYS` is exact today); whether
-  the extractor gets the argument or the tool removes the electrodes before the partition, as it does for
-  excluded ones (D-189) -- the two give the same regions; the simulated bank built before the key.
-- Depends on: 44, 41. Roadmap `tool`, step S4.
-- Status: drafted (outline 2026-11-29; the rule to be confirmed).
+- Purpose (D-214; the rule confirmed by the user, D-225): an electrode firing above an upper threshold is left
+  out of the regions, as one below the lower threshold is; the rule is part of the model's extraction.
+- Rule: for each electrode e, with N_e its number of spikes in the whole recording and T_rec the recording's
+  duration [s], MFR_e = N_e / T_rec [Hz] (the extractor's `mean_firing_rates`); e is valid iff
+  theta_lo <= MFR_e <= theta_hi, both ends inclusive, theta_lo = `mfr_threshold_hz` and theta_hi =
+  `mfr_max_hz` [Hz]. `mfr_max_hz` absent or null: no upper end, so that every existing bank, bundle and
+  configuration gives what it gave before.
+- Module: `sbitool/schema.py`, `sbitool/windows.py`, `sbitool/card.py`.
+- Public API:
+  - `schema.EXTRACTION_OPTIONAL_KEYS = ("mfr_max_hz",)`; `EXTRACTION_KEYS` is unchanged. An extraction block
+    holds exactly `EXTRACTION_KEYS` and possibly keys of `EXTRACTION_OPTIONAL_KEYS`; any other key is refused
+    as before.
+  - `schema.validate_extraction`: `mfr_max_hz` is None or a finite number >= 0; when both thresholds are
+    numbers, `mfr_max_hz >= mfr_threshold_hz` (one problem naming both keys otherwise: the interval would
+    hold no rate).
+  - `windows.subregions(recording, extraction, exclude=())`: after the excluded electrodes, every electrode
+    with MFR_e > `mfr_max_hz` is removed from the rates passed to the extractor's `partition_subregions`
+    (the way block 49 removes an excluded one; the two routes named in the outline give the same regions, and
+    this one leaves the extractor untouched). Everything downstream (`traces`, `cut`, `windows`, the session,
+    the bundle's export) reads the regions and needs no change.
+  - `card`: the optional key keeps its place after the extraction's keys.
+- Not compared with the simulated bank: as for `mfr_threshold_hz`, no bank's sidecar holds a rate threshold,
+  so the export cannot check that the simulated data were cut with the same upper end; it is the author's
+  declaration. NOT DONE HERE: the simulated data's own extraction (the Sbi-extractor's `partition_subregions`
+  and its callers on the cluster, branch `sci/pipeline`) has no upper end yet; until it has one, a bundle
+  with `mfr_max_hz` set describes recordings cut with a rule the simulated bank was not cut with.
+- Custom code: none (a comparison and a deletion from a dict).
+- Test oracles (`test_t40f_mfr_max`, `test_t44f_mfr_max`): the validator on absent, None, valid, 6 bad values
+  and an upper end below the lower one, also through the manifest; the regions with the threshold equal the
+  extractor's regions on a copy of the recording in which the electrodes above it have no spike (MFR computed
+  by its definition in the test), at every distinct rate of the fixture where a partition exists; an
+  electrode whose rate equals the threshold stays; None, absent and a threshold at or above the largest rate
+  change nothing; together with an exclusion.
+- Depends on: 44, 41, 49. Roadmap `tool`, step S4.
+- Status: implemented 2026-11-30 (inline, one block); verified: schema 6 of 6, windows 6 of 6 (T44f at 12 of 23
+  distinct rates), card 6 of 6, bundle 5 of 5, session 5 of 5, recordings 4 of 4, verify 4 of 4, infer 5 of 5.
+  Confirmed: the rule by the user (D-225); the placement in the tool rather than in the extractor is Claude's.
 
 ### Block 64: the burst statistic
 

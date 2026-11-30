@@ -111,7 +111,7 @@ _ORDER = {
     (): schema.CARD_KEYS,
     ("simulator",): schema.CARD_SIMULATOR_KEYS,
     ("training",): schema.CARD_TRAINING_KEYS,
-    ("extraction",): schema.EXTRACTION_KEYS,
+    ("extraction",): schema.EXTRACTION_KEYS + schema.EXTRACTION_OPTIONAL_KEYS,
     ("extraction", "detection"): schema.DETECTION_KEYS,
     ("authors", "*"): schema.CARD_AUTHOR_KEYS,
     ("data",): schema.CARD_DATA_KEYS,

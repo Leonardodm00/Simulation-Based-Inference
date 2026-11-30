@@ -12,6 +12,7 @@ Checks
     test_t44c_windows        the windows' count, order, start times and dtype
     test_t44d_refusals       another rate, grid or pitch; a bundle without extraction
     test_t44e_exclude        block 49's `exclude`: an excluded electrode as a silent one
+    test_t44f_mfr_max        block 63's upper rate threshold: an electrode above it as a silent one
 
 Run
     SBIX_CLONE=<the Sbi-extractor's checkout> PYTHONDONTWRITEBYTECODE=1 \
@@ -730,11 +731,63 @@ def test_t44e_exclude():
           "partition; 5 bad exclusions refused" % (len(cases), off))
 
 
+def test_t44f_mfr_max():
+    """block 63's upper threshold (specs/SPEC.md block 63; D-214, D-225): with MFR_e = N_e /
+    T_rec, an electrode with MFR_e > mfr_max_hz is in no subregion, and the partition equals
+    the extractor's on a copy of the recording in which those electrodes have no spike; an
+    electrode with MFR_e == mfr_max_hz stays; None and an absent key change nothing."""
+    _need_extractor()
+    W = _W()
+    fx = _fixture()
+    rec, ext = fx["rec"], _grid_ext()
+    base = _parts(W.subregions(rec, ext))
+    assert _parts(W.subregions(rec, _grid_ext(mfr_max_hz=None))) == base
+    T = float(rec.n_samples) / float(rec.fs_raw_hz)
+    mfr = {int(e): len(t) / T for e, t in rec.spikes.items()}        # by the definition
+    rates = sorted(set(v for v in mfr.values() if v >= THR))
+    assert len(rates) >= 3, rates
+    n_cut = 0
+    for hi in rates[:-1]:                            # every distinct rate but the largest
+        above = [e for e, v in mfr.items() if v > hi]
+        assert above
+        try:
+            want = _parts(W.subregions(_silenced(rec, above), ext))
+        except W.WindowsError:
+            # too few valid electrodes left: the same refusal with the threshold
+            _refused(lambda: W.subregions(rec, _grid_ext(mfr_max_hz=hi)), ["partition"])
+            continue
+        got = _parts(W.subregions(rec, _grid_ext(mfr_max_hz=hi)))
+        assert got == want, (hi, got, want)
+        members = set(m for s in got for m in s[1])
+        assert not set(above) & members, (hi, above)
+        # inclusive: an electrode AT the threshold is still valid (it may be a member)
+        at = [e for e, v in mfr.items() if v == hi]
+        assert at and all(mfr[m] <= hi for m in members), (hi, at)
+        n_cut += 1
+    assert n_cut >= 1
+    # at or above the largest rate nothing is removed
+    for hi in (rates[-1], rates[-1] + 1.0, 1e9):
+        assert _parts(W.subregions(rec, _grid_ext(mfr_max_hz=hi))) == base, hi
+    # with exclusions too: both removals together
+    ex = [base[0][0]]
+    hi = rates[-2]
+    above = [e for e, v in mfr.items() if v > hi]
+    try:
+        want = _parts(W.subregions(_silenced(rec, above + ex), ext))
+        assert _parts(W.subregions(rec, _grid_ext(mfr_max_hz=hi), exclude=ex)) == want
+    except W.WindowsError:
+        _refused(lambda: W.subregions(rec, _grid_ext(mfr_max_hz=hi), exclude=ex), ["partition"])
+    print("[T44f] upper threshold at %d of %d distinct rates: the silenced copies' partition; "
+          "equal rates kept; None, absent and a threshold at or above the largest rate change "
+          "nothing; with an exclusion" % (n_cut, len(rates) - 1))
+
+
 CHECKS = [("test_t44a_ifr", test_t44a_ifr),
           ("test_t44b_partition", test_t44b_partition),
           ("test_t44c_windows", test_t44c_windows),
           ("test_t44d_refusals", test_t44d_refusals),
-          ("test_t44e_exclude", test_t44e_exclude)]
+          ("test_t44e_exclude", test_t44e_exclude),
+          ("test_t44f_mfr_max", test_t44f_mfr_max)]
 
 
 def main():

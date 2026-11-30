@@ -33,6 +33,12 @@ PARAMETER_KEYS = ("names", "units", "bounds")
 EXTRACTION_KEYS = (
     "electrodes_per_subset", "n_subsets", "mfr_threshold_hz", "w_size_s", "gaussian_window_s",
     "grid_width", "index_base", "pitch_um", "fs_raw_hz", "detection")
+# [2026-11-30, D-214, D-225; SPEC block 63] keys an extraction block MAY hold. A block
+# without them is valid and means what it meant before they existed.
+# mfr_max_hz: the upper firing-rate threshold [Hz], None or absent = none; an electrode e
+# is valid iff mfr_threshold_hz <= MFR_e <= mfr_max_hz, MFR_e = N_e / T_rec over the
+# whole recording, both ends inclusive.
+EXTRACTION_OPTIONAL_KEYS = ("mfr_max_hz",)
 # extraction["detection"]: None, or exactly these (D-176; SpikeInterface's detect_peaks)
 DETECTION_KEYS = ("method", "peak_sign", "detect_threshold", "exclude_sweep_ms")
 DETECTION_DEFAULT = {"method": "by_channel", "peak_sign": "neg", "detect_threshold": 5.0,
@@ -117,10 +123,10 @@ def _is_hex64(v):
     return isinstance(v, str) and _HEX64.fullmatch(v) is not None
 
 
-def _keys(probs, path, d, keys):
-    """d must be a dict with exactly `keys`; one problem per missing or
-    unknown key. True when d is a dict (the caller then checks the values of
-    the keys present)."""
+def _keys(probs, path, d, keys, optional=()):
+    """d must be a dict with exactly `keys`, and possibly some of `optional`;
+    one problem per missing or unknown key. True when d is a dict (the caller
+    then checks the values of the keys present)."""
     if not isinstance(d, dict):
         probs.append("%s must be an object with exactly the keys %s, got %s"
                      % (path or "the value", ", ".join(keys), _r(d)))
@@ -128,7 +134,7 @@ def _keys(probs, path, d, keys):
     for k in keys:
         if k not in d:
             probs.append("missing key %s" % _join(path, k))
-    for k in sorted((k for k in d if k not in keys), key=_r):
+    for k in sorted((k for k in d if k not in keys and k not in optional), key=_r):
         probs.append("unknown key %s" % _join(path, k))
     return True
 
@@ -214,7 +220,7 @@ def sweep_samples(exclude_sweep_ms, fs_raw_hz):
 
 
 def _extraction(probs, path, d):
-    if not _keys(probs, path, d, EXTRACTION_KEYS):
+    if not _keys(probs, path, d, EXTRACTION_KEYS, EXTRACTION_OPTIONAL_KEYS):
         return
     j = lambda k: _join(path, k)  # noqa: E731
     has = d.__contains__
@@ -223,6 +229,14 @@ def _extraction(probs, path, d):
             _int(probs, j(k), d[k], 1)
     if has("mfr_threshold_hz"):
         _num(probs, j("mfr_threshold_hz"), d["mfr_threshold_hz"], 0.0, None, lo_open=False)
+    if has("mfr_max_hz") and d["mfr_max_hz"] is not None:
+        hi = d["mfr_max_hz"]
+        _num(probs, j("mfr_max_hz"), hi, 0.0, None, lo_open=False)
+        lo = d.get("mfr_threshold_hz")
+        # an interval [lo, hi] with hi < lo holds no rate: no electrode would be valid
+        if _is_num(hi) and _is_num(lo) and lo >= 0 and 0 <= hi < lo:
+            probs.append("%s %s is below %s %s: no electrode could be valid"
+                         % (j("mfr_max_hz"), _r(hi), j("mfr_threshold_hz"), _r(lo)))
     for k in ("w_size_s", "gaussian_window_s", "pitch_um", "fs_raw_hz"):
         if has(k):
             _num(probs, j(k), d[k], 0.0)

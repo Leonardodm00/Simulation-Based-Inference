@@ -181,7 +181,12 @@ def subregions(recording, extraction, exclude=()):
     the partition draws from (its rate is not passed to
     partition_subregions), so that it is the centre of no subregion and a
     member of none; the partition is otherwise the extractor's.
-    WindowsError for an id the recording does not hold."""
+    WindowsError for an id the recording does not hold.
+
+    extraction["mfr_max_hz"] (optional; block 63, D-214): with MFR_e = N_e /
+    T_rec [Hz] the extractor's mean firing rate of electrode e over the whole
+    recording, e is valid iff mfr_threshold_hz <= MFR_e <= mfr_max_hz; None
+    or absent: no upper end."""
     import dataclasses
     coords_id, key = _placement(recording, extraction)
     left_out = _excluded_ids(recording, exclude)
@@ -192,6 +197,14 @@ def subregions(recording, extraction, exclude=()):
     mfrs = cse.mean_firing_rates(inv, inv.T_rec)
     for e in left_out:
         del mfrs[key[e]]
+    # [D-214, D-225; SPEC block 63] the upper threshold: an electrode whose mean
+    # firing rate over the whole recording is ABOVE mfr_max_hz is left out as an
+    # excluded one is (its rate is not passed on); a rate equal to it stays.
+    # The lower end is the extractor's own (mfrs[e] >= mfr_threshold).
+    hi = extraction.get("mfr_max_hz")
+    if hi is not None:
+        for k in [k for k, v in mfrs.items() if float(v) > float(hi)]:
+            del mfrs[k]
     try:
         subs, _discarded = cse.partition_subregions(
             coords, mfrs, n_subsets=int(extraction["n_subsets"]),
