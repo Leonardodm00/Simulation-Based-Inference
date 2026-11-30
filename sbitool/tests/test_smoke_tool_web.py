@@ -253,8 +253,11 @@ def test_t51b_node():
     path = os.path.join(d, "cases.json")
     with open(path, "w") as fh:
         json.dump(cases, fh, allow_nan=False)
-    files = sorted(n for n in os.listdir(TESTS) if n.endswith(".test.mjs"))
-    assert files == ["codec.test.mjs", "data.test.mjs", "runtime.test.mjs"], files
+    # block 51's own three files, by name: other blocks keep their unit checks in this folder
+    # too (block 72's draw.test.mjs), each run by its own suite [amended 2026-12-01, SPEC block 72]
+    files = ["codec.test.mjs", "data.test.mjs", "runtime.test.mjs"]
+    missing = [n for n in files if not os.path.isfile(os.path.join(TESTS, n))]
+    assert not missing, missing
     summary, failures = [], []
     for name in files:
         code, lines, err = _run_node(os.path.join(TESTS, name), *([path] if name.startswith("codec") else []))
