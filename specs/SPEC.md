@@ -9436,8 +9436,22 @@ is on `sci/pipeline` (the pipeline's fixes, D-216). The points under "To agree" 
   the docstring says so); `clear`; the listing
   on a temporary ptrain folder equals what `recordings.read` can then open, entry by entry; the listing with
   the spikeinterface adapter and a pattern; duplicate names refused.
+- Settled at the gate (2026-11-30, the implementer's report): a ptrain entry is each immediate sub-folder
+  of `folder` holding at least one name the extractor's compiled name pattern matches (loose files in
+  `folder` itself are not a recording); the size and mtime of a folder recording run over every regular
+  file under it, recursively, by one function shared by the listing and the store (a changed side file is
+  a miss: the safe direction); a spikeinterface match may be a file or a folder; `path` is absolute and
+  `options` a copy of the keyword options, so that `recordings.read(e["path"], e["adapter"],
+  **e["options"])` opens entry e; parameters and `meta` must be plain JSON types exactly (a tuple, a numpy
+  scalar, a NaN are refused, not converted); the array names "file" and "allow_pickle" are refused
+  (`numpy.savez`'s own arguments); an older manifest is removed before a result is overwritten. KNOWN: the
+  extractor has no discovery function of its own, so the listing repeats its two-line match with the
+  extractor's own compiled pattern, reached through `recordings.ptrain._extractor()`.
 - Depends on: 43. Roadmap `tool`, step S4.
-- Status: drafted (interface 2026-11-30; wave G).
+- Status: implemented 2026-11-30 (wave G, an implementer agent; `1a1c339`, `1deb8ec` after the gate's
+  correction of the naming rule); verified: its suite 8 of 8 and the recordings suite 4 of 4 (the
+  implementer's runs; the suite again by the orchestrator at the gate, 8 of 8); seven mutations of the code
+  each caught by the suite (the implementer's). NOT DONE: the session does not use the store yet.
 
 ### Block 59: the raw signal before detection -- band-pass and reference
 
