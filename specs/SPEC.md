@@ -10434,6 +10434,58 @@ the session engine (block 49). The definitions are those the prototypes were che
   gate (97 s; the "Computing" screenshot looked at); six deliberate faults each caught; the server's
   suite 7 of 7 with the new index.
 
+### Block 72: the panels' drawings
+
+- Purpose: the drawings of the two working layouts' panels as one script both pages use (blocks 52 and
+  53), ported from the approved prototypes' drawing code (`docs/tool/prototype/frames/analysis/an_draw.js`,
+  `frames/bench/bench_draw.js`; the rules: `frames/shared/CONTRACT.md`, the sections of D-221, D-223 and
+  their rounds, which override the earlier ones, and `docs/tool/prototype/PRESENTATION_RULES.md`). A
+  drawing function takes a 2-D canvas context, a rectangle, the DATA AS THE SERVER GIVES IT (block 70's
+  and block 68's return values, typed arrays included) and the palette's colours; it computes nothing but
+  geometry (a scale, a pixel position, a ramp step) and returns the hit regions a page needs for the
+  pointer.
+- Files: `sbitool/web/draw.js` (a classic script that defines `window.SbiDraw`; `index.html` loads it
+  before the pages -- the one line added to `index.html` is this block's), `sbitool/web/tests/draw.test.mjs`
+  and `sbitool/web/tests/draw_gallery.html` + `draw_gallery.mjs` (a page that draws every panel from
+  synthetic data, for the browser check), `sbitool/tests/test_smoke_tool_draw.py`.
+- `SbiDraw` (each function `(ctx, rect, data, opt)`; `opt.colors` the palette's values, `opt.view` the
+  time view [v0, v1] where there is a time axis):
+  - scales: `time(rect, v0, v1)`, `linear(lo, hi, a, b)`, `ticks(lo, hi, n)` (round steps 1, 2, 5 x 10^k),
+    `ramp(colors, name, t)` (the sequential and the diverging ramps of `palettes.json`; the diverging
+    one neutral at 0);
+  - `raster`: one row per electrode, a spike a dot (never a bar; D-223 V3), the bursts as bands on their
+    rows (`--accent3`), the windows as shades across all rows with their numbers (V4), the excluded
+    rows dimmed; rows thinned by the rule of the prototype when there are more rows than pixels;
+  - `rawLines` (at most 64 electrodes: one common voltage scale, pitch 1.5 A, the scale bar, the
+    detection threshold as a dashed line per row when asked, the peaks as dots; from a view's min and
+    max per pixel column) and `rawMap` (more: the mid-range per cell on the diverging ramp with scale
+    +-c; the bursts as a 1 px overline) -- D-224;
+  - `trace` (the pooled smoothed traces of the regions, the window shades), `isiRows` (a row per
+    electrode, counts scaled per row, n and max; a single row gets a count axis; S5), `boxes` (per
+    statistic a small multiple: box = quartiles, line = median, whiskers 1.5 IQR, every electrode a
+    dot in its own strip under the box at a fixed offset that is a deterministic function of its id,
+    n beside each box, one axis over the compared recordings; V6, S1, S4), `density` (the whole-well
+    curve of block 67's `kde` with its rug), `probe` (the electrodes at their positions, excluded and
+    region marks), `map` (block 67's `map_fields`: the colour field through the ramp, the opacity
+    field as alpha; the removed electrodes' places stay visible as the rule of D-224 says), `legend`
+    pieces (a ramp with its ticks, a scale bar);
+  - text is drawn in the palette's ink and muted ink with the shell's fonts, never in a series colour
+    (P-rules); no title inside a drawing (the panel's header has it).
+- Custom code: the drawings (they are the approved designs; block 51's entry says why no charting
+  library). Marked as a port, each function naming the prototype function it comes from.
+- Test oracles: (1) with node, on a recording canvas context (a stub that records calls): the scales and
+  ticks by hand; a raster draws exactly one dot per spike in view at the pixel the scale gives, none
+  outside the view, bands at the bursts' and windows' pixels; raw lines share one scale (the largest
+  |value| maps to 1 / 1.5 of the pitch); box plots place q1, median, q3, the whiskers and each dot's
+  value at the scale's pixels and the same electrode at the same offset in every statistic; the ISI
+  rows' tallest bar reaches its row's height; the map writes the ramp's colour for the field's value
+  and alpha for the opacity; hit regions return the electrode and time under a point; (2) in headless
+  Chrome (as block 51's suite drives it): the gallery page draws every panel in the four palettes with
+  no console error, no blank canvas, no text overlapping text (the harness's audit rule, or its
+  equivalent, stated), screenshots saved and looked at.
+- Depends on: 51, 67, 70. Roadmap `tool`, step S6.
+- Status: drafted (interface 2026-12-01; wave V6).
+
 ## 6. Pipeline entry points
 
 | Command | Purpose | Minimal configuration for testing | Expected runtime |
