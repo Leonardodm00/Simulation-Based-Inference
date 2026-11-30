@@ -3,6 +3,7 @@
 | Date | Change |
 |---|---|
 | 2026-11-30 | v1. Written at the start of the work, after wave G's first merges. Waves G, H, I (the package), P (the pipeline side), V (the viewer). |
+| 2026-11-30 | v2. State after the merges of 55, 56, 59, 61, 64, 65, 67, 69; the viewer split into waves V1 to V5 (blocks 67 to 71, 50, 51-54); the server's framework. |
 
 Reader: a later session that picks the work up. The contract of every block is its entry in
 `specs/SPEC.md` (section 5); this file only says in which order the blocks are built, what state each is
@@ -16,19 +17,26 @@ passed.
 | Wave | Block | What | Files | State | Commit |
 |---|---|---|---|---|---|
 | - | 63 | upper rate threshold in the extraction | schema, windows, card | impl (inline) | 1702cda |
-| G | 57 | `python3 -m sbitool smoke` | smoke.py | impl | bbc2cff, merge de0abc4 |
-| G | 58 | folders of recordings; saved results | recordings/listing.py, cache.py | impl | 1deb8ec, merge 9088582 |
-| G | 59 | band-pass and reference before detection | recordings/si.py, schema.py | implementer running | - |
-| G | 64 | burst statistic | bursts.py, session.py | implementer running (two issues settled, SPEC 2f5a43d) | - |
-| H | 56 | local runner (qsub, qstat, qselect, qdel over local processes) | runner_local.py | implementer running | - |
-| H | 60 | noise level and peak amplitude per electrode | si.py, interfaces.py, session.py | SPEC written; starts after 59 and 64 merge | - |
-| H | 61 | W and smoothing checked against the bank | export.py, schema.py | SPEC written; starts after 59 merges | - |
-| H | 65 | the bundle's preprocessing reaches the reader | windows.py, infer.py | SPEC written; starts after 59 merges | - |
-| I | 55 | `python3 -m sbitool run` | run.py | SPEC written; starts after 56 merges | - |
-| I | 66 | the session uses the store (block 58) | session.py | no SPEC entry yet | - |
-| P | P1 | `mfr_max` on the real arm of the Sbi-extractor (cohort field, fragment, manifest; recorded on the sim arm) | Sbi-extractor repo; `hpc/dsn/cohort.py` on `sci/pipeline` | no SPEC entry yet | - |
-| P | P2 | the banks' sidecars record `provenance.extraction` (smoothing width, rate thresholds, `rate_rule`) | Sbi-extractor `export_windows/bank_export.py`, `bank_real.py`; `hpc/joint/stage1/build_latent_bank.py` on `sci/pipeline` | no SPEC entry yet | - |
-| V | 50-54 + new | the viewer application | server.py, web/, a workbench engine | outlines only (SPEC sec. 2.9 and "Blocks 50-54") | - |
+| G | 57 | `python3 -m sbitool smoke` | smoke.py | impl | bbc2cff |
+| G | 58 | folders of recordings; saved results | recordings/listing.py, cache.py | impl | 1a1c339, 1deb8ec |
+| G | 59 | band-pass and reference before detection | recordings/si.py, schema.py | impl | 3bd1389, ef07a92 |
+| G | 64 | burst statistic | bursts.py, session.py | impl | bb5a31f, fb56eec |
+| H | 56 | local runner (qsub, qstat, qselect, qdel over local processes) | runner_local.py | impl | 1512f50, 102ff62 |
+| H | 60 | noise level and peak amplitude per electrode | si.py, interfaces.py, session.py | implementer running | - |
+| H | 61 | W and smoothing checked against the bank | export.py, schema.py | impl | 88d6d6d |
+| H | 65 | the bundle's preprocessing reaches the reader | windows.py, infer.py | impl, except the session's part (T65s: the orchestrator's, after 60) | 8689e8e |
+| I | 55 | `python3 -m sbitool run` | run.py | impl | 867f46a |
+| V1 | 67 | the computations of the working layouts | analysis.py | impl | 03effd4 |
+| V1 | 69 | what a recording object records about itself | recmeta.py | impl | b5b67df |
+| V1 | 71 | the progress record | progress.py | implementer running | - |
+| V2 | 70 | the panels' numbers from a recording (one statistics code for both engines) | panels.py, session.py, export.py | SPEC written; starts after 60 merges and T65s | - |
+| V3 | 68 | the workbench engine | workbench.py, si.py | SPEC written; starts after 70 | - |
+| V4 | 50 | the server and the command `view` | server.py | no full SPEC entry yet (Flask chosen: see below) | - |
+| V5 | 51-54 | the front end | sbitool/web/ | outlines only | - |
+| - | - | the session uses the store (block 58) and the progress record (block 71) | session.py | no SPEC entry yet | - |
+| P | P1 | `mfr_max` on the real arm of the Sbi-extractor (cohort field, fragment, manifest; recorded on the sim arm, D-227) | Sbi-extractor repo (branch feat/real-arm-parity); `hpc/dsn/cohort.py` on `sci/pipeline` | no SPEC entry yet | - |
+| P | P2 | the banks' sidecars record `provenance.extraction` (smoothing width, rate thresholds, `rate_rule`; read by block 61) | Sbi-extractor `export_windows/bank_export.py`, `bank_real.py`; `hpc/joint/stage1/build_latent_bank.py` on `sci/pipeline` | no SPEC entry yet | - |
+| - | - | the independent check of the package's waves G, H, I, V1 (an Opus agent that wrote none of it) | - | not run yet | - |
 
 ## Procedure (the coding directives, in short)
 
@@ -66,7 +74,10 @@ detection, statistics, ISI, box plots, maps across cultures). So the viewer need
    (`docs/tool/prototype/frames/`), which are checked against `shared/CONTRACT.md`.
 
 Installed here (2026-11-30, `pip list`): Flask 3.1.3, Werkzeug 3.1.9, Starlette 1.7.0, uvicorn 0.54.0.
-The framework is chosen at the wave's contract, with what it was compared with (SPEC sec. 2.9).
+Choice for block 50 (to be written in its entry): Flask. Compared with Starlette + uvicorn: both serve static
+files and JSON on 127.0.0.1; the engines are synchronous and not thread-safe, so async handlers buy nothing;
+Flask's test client needs no extra package (Starlette's needs httpx, not installed), so the server is tested
+without a socket. Long calls: one worker thread and a polled job record (block 71), no websocket.
 
 ## Open with the user
 

@@ -330,3 +330,48 @@ implementation:
     needs_theory: []
     needs_hpc: false
     jobs: []
+  - id: I67
+    title: "The computations of the working layouts"
+    summary: "ISI histogram, density, box plot, map fill, raw-trace views as pure functions"
+    block: 67
+    parent: S6
+    depends_on: []
+    needs_theory: []
+    needs_hpc: false
+    jobs: []
+  - id: I69
+    title: "What a recording object records about itself"
+    summary: "metadata and the chain of steps read through SpikeInterface"
+    block: 69
+    parent: S6
+    depends_on: [I59]
+    needs_theory: []
+    needs_hpc: false
+    jobs: []
+  - id: I71
+    title: "The progress record"
+    summary: "one record for every operation that does not return at once (D-192)"
+    block: 71
+    parent: S6
+    depends_on: []
+    needs_theory: []
+    needs_hpc: false
+    jobs: []
+  - id: I70
+    title: "The panels' numbers from a recording"
+    summary: "one statistics code for the session and the workbench; maps, boxes, regions, compliance"
+    block: 70
+    parent: S6
+    depends_on: [I60, I61, I64, I67]
+    needs_theory: []
+    needs_hpc: false
+    jobs: []
+  - id: I68
+    title: "The workbench engine"
+    summary: "a folder of recordings without a bundle: settings, raw views, detection, panels, store"
+    block: 68
+    parent: S6
+    depends_on: [I58, I59, I60, I69, I70]
+    needs_theory: []
+    needs_hpc: false
+    jobs: []
