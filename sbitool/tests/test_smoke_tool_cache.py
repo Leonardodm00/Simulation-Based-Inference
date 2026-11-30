@@ -19,11 +19,13 @@ Checks
     test_t58e_entries_clear  entries with "valid"; clear by kind and all, the counts
     test_t58f_list_ptrain    the listing on a temporary ptrain folder equals what
                              recordings.read opens, entry by entry; sizes and mtimes;
-                             the cache's source stat equals the listing's
+                             the cache's source stat equals the listing's; a folder
+                             whose name holds a dot keeps it, as recordings.read names it
     test_t58g_list_si        the spikeinterface adapter with a pattern (files listed,
                              options kept; a sorting saved by the library opens)
-    test_t58h_list_refusals  duplicate names; missing folder; unknown adapter; missing
-                             pattern; missing reader
+    test_t58h_list_refusals  duplicate names (two files of one stem); missing folder;
+                             unknown adapter; missing pattern; missing reader; dotted
+                             folders keep their whole base names
 
 Run
     PYTHONDONTWRITEBYTECODE=1 SBIX_CLONE=/path/to/Sbi-extractor \
@@ -399,6 +401,12 @@ def test_t58f_list_ptrain():
         with open(c.save("spikes", {"ok": 1}, e["path"], {"x": np.arange(2)})[:-4] + ".json") as f:
             s = json.load(f)["source"]
         assert (s["size_bytes"], s["mtime_ns"]) == (e["size_bytes"], e["mtime_ns"]), (s, e)
+    # a ptrain folder whose name holds a dot: listed under the name recordings.read gives
+    dotted = _tmpdir("t58f_dot")
+    _write_raster(os.path.join(dotted, "well.A1.v2"), trains["well_A1"])
+    es_d = listing.list_recordings(dotted, "ptrain", **opts)
+    rec_d = recordings.read(es_d[0]["path"], "ptrain", **es_d[0]["options"])
+    assert [e["name"] for e in es_d] == ["well.A1.v2"] == [rec_d.name], (es_d, rec_d.name)
     # the cache's own folder inside the recordings' folder is not listed
     assert [e["name"] for e in listing.list_recordings(top, "ptrain", **opts)] == \
         ["well_A1", "well_B2", "well_C3"]
@@ -482,13 +490,19 @@ def test_t58h_list_refusals():
              lambda: listing.list_recordings(top, "spikeinterface", "*.npz"), "reader")
     _refused(listing.ListingError, lambda: listing.list_recordings(top, "ptrain", "*.mat"),
              "pattern")
-    # duplicate names with the ptrain adapter: two folders of one stem
+    # duplicate names: two files of one stem matched by one glob
+    dup = _tmpdir("t58h_dup")
+    for n in ("a.npz", "a.other"):
+        with open(os.path.join(dup, n), "wb") as f:
+            f.write(b"x")
+    _refused(listing.ListingError,
+             lambda: listing.list_recordings(dup, "spikeinterface", "a.*", reader="npz"), "'a'")
+    # folders holding a dot are named by their whole base name: no clash
     _need_extractor()
     for sub in ("well.1", "well.2"):
         _write_raster(os.path.join(top, sub), {1: np.array([3])})
-    _refused(listing.ListingError,
-             lambda: listing.list_recordings(top, "ptrain", fs_raw_hz=FS, grid_width=GW,
-                                             index_base=BASE), "well")
+    es = listing.list_recordings(top, "ptrain", fs_raw_hz=FS, grid_width=GW, index_base=BASE)
+    assert [e["name"] for e in es] == ["well.1", "well.2"], es
 
 
 CHECKS = [("test_t58a_roundtrip", test_t58a_roundtrip),

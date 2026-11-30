@@ -57,11 +57,14 @@ def _stat_source(path):
     return size, mtime
 
 
-def _stem(path):
-    """The file's or folder's stem: its base name without the last suffix."""
+def _name(path):
+    """A recording's name: for a file its stem (the base name without the last
+    suffix), for a folder its whole base name (the name ptrain.read gives it;
+    SPEC block 58, corrected 2026-11-30)."""
     base = os.path.basename(os.path.normpath(path))
-    stem, _ext = os.path.splitext(base)
-    return stem
+    if os.path.isdir(path):
+        return base
+    return os.path.splitext(base)[0]
 
 
 def _ptrain_paths(folder, options):
@@ -104,8 +107,8 @@ def list_recordings(folder, adapter, pattern=None, **options):
 
     `path` is absolute; `options` is a copy of the keyword options, so that
     `recordings.read(e["path"], e["adapter"], **e["options"])` opens entry e.
-    `name` is the stem of the file or folder (for a folder whose name holds a
-    dot, this differs from the name `ptrain.read` gives, its base name).
+    `name` is, for a file, its stem; for a folder, its whole base name (so a
+    ptrain folder "well.1" is named "well.1", as `recordings.read` names it).
     ListingError (a ValueError) for an unknown adapter, a folder that does not
     exist, a missing `pattern` or `reader` (spikeinterface), a `pattern` given
     to "ptrain" (its files are named by the option `ptrain_name_pattern`), a
@@ -126,7 +129,7 @@ def list_recordings(folder, adapter, pattern=None, **options):
     entries, seen = [], {}
     for p in paths:
         p = os.path.abspath(p)
-        name = _stem(p)
+        name = _name(p)
         if name in seen:
             raise ListingError("two recordings of one name %r: %s and %s"
                                % (name, seen[name], p))
