@@ -9805,8 +9805,18 @@ is on `sci/pipeline` (the pipeline's fixes, D-216). The points under "To agree" 
   `preprocessing_applied`; the same manifest without the key finds what today's code finds and reports
   None; a spike-train file reports None whatever the manifest holds; the user's `preprocessing` option is
   refused by the function and by both commands; the existing windows, infer and session suites pass.
+- Settled at the gate (2026-11-30, the implementer's report): `windows.BUNDLE_OPTIONS = ("detection",
+  "preprocessing")`, `windows.refused_option(options)` and `windows.refusal_sentence(key)` give the one
+  sentence both commands print; an extraction with `preprocessing: []` on raw voltage reports
+  `preprocessing_applied == []` (the spikes are those of None). KNOWN: the `device-figure` command
+  (`sbitool/plotting/device.py`) meets the option only through `from_file`'s WindowsError, with whatever
+  exit status it gives one.
 - Depends on: 59, 44. Roadmap `tool`, step S4.
-- Status: drafted (interface 2026-11-30; wave H).
+- Status: implemented 2026-11-30 (wave H, an implementer agent; `8689e8e`), except the session's part (T65s, the
+  orchestrator's, after block 60); verified: its suite 4 of 4 checks that exist (90 planted peaks found
+  with the bundle's steps and none without; a spike-train file never reports steps; the refusals with
+  their exact sentences), the windows suite 6 of 6, infer 5 of 5, session 5 of 5 (the implementer's runs);
+  three deliberate faults each caught.
 
 ### Blocks 67-69 and 50-54: the viewer application (wave V; D-190, D-213, D-218, D-221, D-223, D-224, D-226)
 
@@ -9956,8 +9966,18 @@ the session engine (block 49). The definitions are those the prototypes were che
   operator and the groups), of the raw recording []; of a recording read back from a folder saved by the
   library, whatever the library records (state what it does record); `is_filtered` False, True after the
   band-pass; an `interfaces.Recording` gives the tool's fields; another object is refused.
+- Settled at the gate (2026-11-30, the implementer's report; SpikeInterface 0.106.0): the provenance is
+  `to_dict(recursive=True)` (the default leaves the parents as objects); `memory_bytes` is
+  `get_total_memory_size()`; `duration_s` is the library's `get_duration(0)`, which differs from n / fs by
+  rounding; the origin is read with `get_time_info(0)`; the registry of step names is
+  `spikeinterface.preprocessing.pipeline.preprocessor_dict`; a step's `class` is the short class name; a
+  channel slice also keeps its parent under `recording` and so appears as a step. READ IN THE LIBRARY: a
+  recording saved to a folder and read back is a `BinaryFolderRecording` whose only argument is the
+  folder: its chain is [] (the steps are not recorded in what is read back), while its `is_filtered`
+  annotation, probe and properties come back.
 - Depends on: 59 (for its test only). Roadmap `tool`, step S6.
-- Status: drafted (interface 2026-11-30; wave V1).
+- Status: implemented 2026-11-30 (wave V1, an implementer agent; `b5b67df`); verified: its suite 5 of 5 (the
+  implementer's run); seven deliberate faults each caught.
 
 ## 6. Pipeline entry points
 
