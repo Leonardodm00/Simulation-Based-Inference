@@ -10005,6 +10005,162 @@ the session engine (block 49). The definitions are those the prototypes were che
 - Status: implemented 2026-11-30 (wave V1, an implementer agent; `b5b67df`); verified: its suite 5 of 5 (the
   implementer's run); seven deliberate faults each caught.
 
+### Block 70: the panels' numbers from a recording
+
+- Purpose: every number a panel of the two working layouts shows about one recording's spikes, as functions
+  of an `interfaces.Recording` (no bundle, no file, no state), so that the session engine (block 49) and the
+  workbench engine (block 68) compute them with ONE code: the session's statistics move here unchanged.
+- Modules: `sbitool/panels.py` (new); `sbitool/session.py` (`statistics` and `bursts` call it; values bit
+  for bit); `sbitool/export.py` (one public function, below); test `sbitool/tests/test_smoke_tool_panels.py`.
+- Conventions: a spike of electrode e is at t = sample / fs_raw_hz [s]; it is in the span [t0, t1) when
+  t0 <= t < t1; a span must satisfy 0 <= t0 < t1 <= `recording.duration_s` (the session's rule), else
+  `PanelsError` (a ValueError). `electrodes=None` means all of the recording's, in increasing id.
+- Public API:
+  - `STAT_KEYS = session.STAT_KEYS + session.BURST_STAT_KEYS + session.SIGNAL_STAT_KEYS + ("mean_isi_s",)`
+    (the constants move here; `session` keeps its three names as aliases).
+  - `statistics(recording, t0=None, t1=None, bursts=None, electrodes=None) -> {e: dict}` with the keys of
+    `STAT_KEYS` in that order: block 49's n, rate_hz, isi_cv (`scipy.stats.variation`, n >= 4); block 64's
+    three (`sbitool.bursts`, `bursts` None = its DEFAULTS, validated); block 60's five (None for a
+    recording without `signal`); `mean_isi_s` = `analysis.mean_isi` of the spikes in the span.
+    `Session.statistics` returns the same dict without `mean_isi_s` (its documented keys).
+  - `spike_times(recording, t0=None, t1=None, electrodes=None) -> {e: (n,) float64}`.
+  - `bursts(recording, t0=None, t1=None, bursts=None, electrodes=None) -> {e: (K, 2) float64}`: first and
+    last spike time [s] of each burst (block 64).
+  - `isi(recording, electrodes, t0=None, t1=None, window_ms=100.0, bin_ms=1.0) -> {e: dict}`:
+    `analysis.isi_histogram` of the electrode's spike samples in the span.
+  - `grid(recording) -> {"rows", "cols", "pitch_um", "cell": {e: [r, c]}}`: from `recording.grid`
+    (grid_width, index_base, pitch_um): the linear index i = e - index_base, r, c = divmod(i, grid_width),
+    cols = grid_width, rows = 1 + the largest r; else from `positions_um` when the distinct x and the
+    distinct y values are each equally spaced with one common pitch (relative tolerance 1e-6): c and r are
+    the ranks of x and y; `PanelsError` when the recording has neither.
+  - `map(recording, values, excluded=(), px_per_pitch=8, smooth_um=0.0) -> dict | None`: `values` {e: number
+    or None}; V[r, c] = the value, M[r, c] = 1 where the cell holds an electrode of the recording that is
+    not in `excluded` and whose value is defined (not None, not NaN), 0 elsewhere; returns
+    `analysis.map_fields(V, M, pitch_um, px_per_pitch, smooth_um)` with `"grid"`, `"V"`, `"M"` added (None
+    as that function); a grid without a pitch is refused.
+  - `boxes(recordings, t0, t1, stats, bursts=None, excluded=None) -> dict`: `recordings` a list of
+    Recordings, the open one first; `excluded` {name: ids} or None. For recording r of duration T_r the
+    span is [t0, min(t1, T_r)) (D-224: cultures compared over the same span, clipped), and r is left out
+    when T_r <= t0. Returns `{"spans": {name: [t0, t1_r] or None}, "stats": {stat: {"lo", "hi", "rows":
+    [{"recording": name, "values": {e: value or None}, "box": analysis.box(...) or None}]}}}`; lo and hi
+    are the smallest and largest defined value over all the rows of that stat (None when there is none);
+    `stats` a list of names of `STAT_KEYS`.
+  - `regions(recording, extraction, excluded=()) -> list[{"center", "members"}]` (`windows.subregions`) and
+    `trace(recording, extraction, excluded=()) -> {"fs_hz", "regions", "x": (n_regions, K) float32}`
+    (`windows.traces`); `window_bands(duration_s, w_size_s, W) -> {"n", "window_s", "bands": (n, 2)
+    float64}`: with K the number of bins `windows.traces` gives a recording of that duration (take it
+    from that code, do not restate it) and the starts `windows.windows_of(K, W)`, band i = [start_i
+    w_size_s, (start_i + W) w_size_s].
+  - `configuration(recording, settings) -> dict`: the extraction block the settings produce --
+    `electrodes_per_subset`, `n_subsets`, `mfr_threshold_hz`, `w_size_s`, `gaussian_window_s` from
+    `settings["extraction"]`; `grid_width`, `index_base`, `pitch_um` from the recording's grid;
+    `fs_raw_hz` from the recording; `detection` = `settings["detection"]` when the recording has a
+    `signal` (raw voltage), None otherwise; `mfr_max_hz` and `preprocessing` only when not None (the
+    latter only for raw voltage) -- valid by `schema.validate_extraction`, else `PanelsError` with its
+    problems.
+  - `compliance(extraction, W, sidecar, active=True) -> dict`: `{"state": "off"}` when not `active` (the
+    workflow has no inference); `{"state": "none"}` when `sidecar` is None (no simulated data given:
+    nothing is checked); else `{"state": "known", "ok": bool, "problems": [...], "rows": [{"name",
+    "mine", "bank", "outcome"}]}` from `export.compare_with_bank`.
+  - `export.compare_with_bank(ext, sidecar, W=None) -> {"outcomes": {name: outcome}, "values": {name:
+    [mine, bank or None]}, "problems": [str]}`: block 61's comparison without raising; a value that
+    differs has the outcome `schema.VS_BANK_DIFFERS` = "differs" (a fourth outcome, never written in a
+    manifest: `_extraction_vs_bank` and `_w_vs_bank` raise on it as today, with today's messages).
+- Custom code: none.
+- Test oracles: `Session.statistics` and `Session.bursts` unchanged (the session, burst and signal suites
+  pass unedited, and on their fixture `panels.statistics(session's recording)` equals the session's dict
+  key by key plus `mean_isi_s`); each function against the direct library call on seeded Recordings (a
+  grid recording and one with positions only); `grid` from a grid and from lattice positions agree, a
+  non-lattice is refused; `map`'s M is 0 exactly at the excluded, absent and undefined cells; `boxes` with
+  a second recording shorter than t1 (clipped span, rate over the clipped span) and one shorter than t0
+  (left out), lo and hi over both; `window_bands` equal to the windows `windows.cut` makes of the same
+  recording's traces (count and start times); `configuration` valid for a spike-train and a raw recording
+  and refused for a bad setting; `compliance` in its three states, "differs" for a changed bin width with
+  the problem's text equal to the export's refusal; the export and bank-check suites pass unedited.
+- Depends on: 49, 60, 61, 64, 67, 44. Roadmap `tool`, step S6.
+- Status: drafted (interface 2026-11-30; wave V2).
+
+### Block 68: the workbench engine
+
+- Purpose: what the two working layouts need from a folder of recordings without a bundle (D-218, D-221,
+  D-223): the recordings, one open at a time and others beside it for comparison; the settings being
+  prepared (the extraction of a future model); raw voltage for the view; detection on a span or on the
+  whole recording; every panel's numbers (block 70); results kept in the store (block 58). Plain data in
+  and out, no network: block 50 serves it.
+- Modules: `sbitool/workbench.py` (new); `sbitool/recordings/si.py` (one addition, `open_raw`); test
+  `sbitool/tests/test_smoke_tool_workbench.py`.
+- `si.open_raw(path, reader, **reader_options) -> spikeinterface BaseRecording`: the reading part of
+  `si.read` for raw voltage (one segment, integer channel ids, as `from_recording` requires), refused for
+  a sorting; `si.read` uses it (no change of behaviour).
+- `Workbench(folder, adapter, pattern=None, options=None, use_store=True)`; every refusal is a
+  `WorkbenchError` (a ValueError) with one line.
+  - `recordings() -> list[dict]`: block 58's listing, each with `"open": bool`.
+  - `open(name) -> dict`: makes the recording current and returns `describe()`. Kind "raw" when the
+    adapter gives a SpikeInterface recording (opened lazily with `open_raw`; nothing is read), "spikes"
+    when it gives spike trains (read at once). Recordings opened before stay open (for `boxes`).
+  - `describe() -> {"name", "kind", "fs_hz", "n_samples", "duration_s", "electrodes", "positions_um",
+    "grid", "signal_unit", "detected": {"scope": "whole" | "span" | None, "span": [t0, t1] | None},
+    "settings"}`; `metadata()` and `chain()`: block 69 on the current object (the chain of the object
+    WITH the settings' preprocessing applied).
+  - Settings: `SETTINGS_DEFAULT = {"preprocessing": None, "detection": schema.DETECTION_DEFAULT, "bursts":
+    bursts.DEFAULTS, "excluded": [], "extraction": {"electrodes_per_subset": 9, "n_subsets": 9,
+    "mfr_threshold_hz": 0.1, "mfr_max_hz": None, "w_size_s": 0.02, "gaussian_window_s": 0.04}, "W":
+    None}` (the extraction's values are the extractor's own defaults; W has none: the windows need it
+    set). `settings() -> dict` (a copy); `set_settings(changes) -> list[str]`: `changes` a dict of some of
+    these keys (for `extraction`, some of its keys); the whole is validated (`schema.validate_preprocessing`,
+    the detection's keys and values as the schema validates them, `bursts.validate`, the extraction's
+    values through `panels.configuration`'s validation, `excluded` ids of the recording, W None or an
+    integer >= 1) and applied only when valid; returns the names of what it made stale, among "spikes"
+    (preprocessing or detection changed: the detection in force is dropped), "statistics", "regions",
+    "trace", "windows". Settings are the engine's, shared by its recordings.
+  - `raw_view(t0, t1, n_px, electrodes=None, processed=True, progress=None) -> {"electrodes", "min", "max"
+    ((n_e, n_px) float32), "unit", "exact": bool, "noise_level": {e: float} | None, "threshold":
+    {e: float} | None}`: kind "raw" only. The signal is the recording with the settings' preprocessing
+    (`si.preprocess`) when `processed`, as given otherwise, in microvolts when the recording has gains
+    (`get_traces(..., return_in_uV=True)`; say in the docstring what this version of the library calls the
+    argument). When the span holds at most `MAX_VIEW_VALUES` = 16,000,000 values (samples x electrodes)
+    it is read and `analysis.view_from_samples` gives the view (`exact` True); otherwise the view comes
+    from the envelope of the whole recording (`analysis.envelope` with `ENVELOPE_COLS` = 8192 columns,
+    computed once in chunks of 1 s of signal, `progress` called per chunk, kept in the store under the
+    kind "envelope" with the preprocessing and the column count as parameters) through
+    `analysis.view_from_envelope` (`exact` False). `noise_level` and `threshold` (= `detect_threshold` x
+    noise level, with the detection's sign) come from the detection in force, None when there is none.
+  - `detect(t0=None, t1=None, name=None, progress=None) -> dict` (`describe()["detected"]` and the spike
+    count per electrode): kind "raw" only. Whole recording when both are None, else the span [t0, t1) (a
+    preview): the span is cut from the recording first (`frame_slice`) and `si.from_recording(cut,
+    detection, preprocessing=...)` runs on it, so a preview's noise levels are the span's own and its
+    filter starts at the span's edge (say so in the docstring); spike samples are stored in the
+    recording's own sample index. The whole recording's detection is kept in the store (kind "spikes";
+    parameters: the preprocessing and the detection) and read back from it by `open` when present; a
+    preview is not stored. `name`: another open recording (for a comparison).
+  - The detection in force, for a kind "raw" recording: the whole's when it exists, else the preview's
+    (then every span asked must lie inside the preview's, else refused naming it), else none ("not
+    detected: call detect"). For kind "spikes": the file's trains.
+  - `spikes`, `statistics`, `bursts`, `isi`, `map(stat, t0, t1, ...)`, `boxes(stats, names=None, t0, t1)`,
+    `regions`, `trace`, `window_bands`, `configuration`, `compliance(sidecar=None, active=True)`: block
+    70's functions on the Recording of the detection in force, with the settings (`bursts`, `excluded`,
+    the extraction, W); each takes `t0`, `t1` where block 70's does. `boxes` over the open recordings
+    named (default: the current one), each needing its own detection in force over the span asked.
+    `kde(stat, t0, t1, c=1.0)`: `analysis.kde` of that statistic over the electrodes not excluded.
+  - `state() -> {"object_chain": chain(), "steps": [{"name", "scope", "when_utc", "saved"}]}` for the
+    tool's steps "detection", "exclusion", "regions", "trace", "windows": scope "whole", "span" or None
+    (not done); `saved` whether the store holds it.
+- Custom code: none (the views and the statistics are blocks 67 and 70).
+- Test oracles: on a temporary folder with two small raw recordings saved in a format the adapter reads
+  (planted peaks on a probe of two rows; the second shorter) and one spike-train recording: the listing
+  and `open`; `raw_view` exact against `get_traces` of the processed recording reduced by plain loops,
+  and, with `MAX_VIEW_VALUES` patched small, from the envelope -- containing the exact view; the unit
+  with and without gains; `detect` whole equal to `si.read(path, detection=..., preprocessing=...)`'s
+  spikes; a preview's spikes inside its span and in the recording's sample index; a second engine on the
+  same folder reads the whole detection from the store without detecting (the adapter's detection
+  patched to raise) and detects again after a settings change; `set_settings` refusals leave the
+  settings unchanged and its stale list is as written; statistics, bursts, isi, map, boxes (two
+  recordings, the shorter clipped), regions, trace, window bands, configuration and compliance equal to
+  block 70 called directly on the same Recording; a span outside a preview is refused; a spike-train
+  recording refuses `raw_view` and `detect` and serves everything else; `state` before and after.
+- Depends on: 58, 59, 60, 69, 70. Roadmap `tool`, step S6.
+- Status: drafted (interface 2026-11-30; wave V3).
+
 ## 6. Pipeline entry points
 
 | Command | Purpose | Minimal configuration for testing | Expected runtime |
