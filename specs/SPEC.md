@@ -9471,7 +9471,13 @@ is on `sci/pipeline` (the pipeline's fixes, D-216). The points under "To agree" 
   a list (possibly empty = none) of steps, applied in the order written, each `{"name": ..., "params":
   {...}}` with exactly these two keys:
   - `{"name": "bandpass_filter", "params": {"freq_min": f_lo, "freq_max": f_hi, "filter_order": n}}` -- all
-    three required, nothing else allowed: 0 < f_lo < f_hi [Hz] finite, n an integer >= 1. (The library's
+    three required, nothing else allowed: `BANDPASS_MIN_FREQ_HZ` <= f_lo < f_hi [Hz] finite, n an integer
+    >= 1. `schema.BANDPASS_MIN_FREQ_HZ = 100.0` [added 2026-11-30, the implementer's finding (a):
+    SpikeInterface 0.106.0 refuses a band-pass whose low cut is below its `HIGHPASS_ERROR_THRESHOLD_HZ` =
+    100 Hz when the recording is read (its margin at the chunks' edges would be too short for the filter's
+    transient); the entry allowed any f_lo > 0, so an extraction could be declared that no recording could
+    be read with. The validator now refuses it at declaration, and the suite asserts that the constant
+    equals the library's, so that a change of the library is seen.] (The library's
     defaults, 300 to 6000 Hz and order 5, are never taken silently.) Applied as the library applies it
     (Butterworth, second-order sections, forward-backward); f_hi below the Nyquist frequency of the
     recording is checked when the recording is read (`RecordingError` otherwise).
@@ -9508,8 +9514,25 @@ is on `sci/pipeline` (the pipeline's fixes, D-216). The points under "To agree" 
   refusal of the validator (unknown name, `kwargs`, a missing or extra parameter, f_lo >= f_hi, order 0, two
   band-passes, a wrong `by`) with its path; f_hi above Nyquist, positions missing and a one-channel row
   refused at read time; None, absent and [] give the same spikes as today's call.
+- Known limits (the implementer's measurements, 2026-11-30, SpikeInterface 0.106.0; fixture: 12 channels in
+  two rows of 6, 3 s at 20 kHz):
+  (1) The detector reads the signal in chunks of 1 s (the library's default), and the library filters each
+  chunk with a margin of int(5 / f_lo * fs) samples; the band-passed signal it sees therefore differs from
+  the whole-signal `sosfiltfilt` by the filter's transient truncated at each inner chunk edge: 3.8e-08
+  relative for 300 to 3000 Hz of order 2, 2.3e-05 for 300 to 6000 Hz of order 5, 1.9e-06 for 500 to 2000 Hz
+  of order 3 (one read of the whole signal: below 4e-08 for all three). The spikes are those of the
+  chunked signal; the chunking is fixed by `si.JOB_KWARGS` and the library's default, so the result is
+  reproducible, not chunk-free.
+  (2) A MEDIAN reference over few channels over-detects: the residual x_c - median over 6 channels is not
+  Gaussian (MAD / SD = 0.83; P(below -5 MAD) about 1.1e-4 against 2.9e-7 for a Gaussian), which gave 64
+  spurious peaks on pure noise (12 channels, 3 s, threshold 5); with rows of 3 the channel that is the
+  median is exactly 0 at that sample and the noise level collapses (about 800 crossings per channel). An
+  average reference by row gave 0 spurious and 0 missed of 180 planted. The code refuses only a row of
+  one channel; a model that declares the median by probe row on a device with short rows over-detects,
+  and block 60's noise level is the one after the reference. On rows of tens of channels (the devices of
+  D-212) the effect is expected small `[own reasoning, not measured]`.
 - Depends on: 43, 41. Roadmap `tool`, step S4.
-- Status: drafted (interface 2026-11-30; wave G).
+- Status: drafted (interface 2026-11-30; wave G); implemented `3bd1389`, at the gate.
 
 ### Block 60: the noise level and the peak amplitude per electrode
 
