@@ -3099,7 +3099,7 @@ Ideas:
   3. *One recording for the two prototypes (question 1).* Left to Claude; not important for the prototype. Claude's choice `[own reasoning]`: not done; the contract's T2 stays the stated limit, and the application reads one recording in both layouts.
 - **What it does not decide:** how the upper threshold reaches the simulated data's extraction on the cluster (the Sbi-extractor's callers on `sci/pipeline`); the value of theta_hi.
 - **Sources:** `[user]` the message quoted above.
-- **Status:** active.
+- **Status:** active. [2026-11-30 23:10: point 1 built in the tool as SPEC block 63 (`sci/tool`): the optional key `mfr_max_hz`, the regions, smoke tests T40f and T44f. Not built: the simulated data's extraction on `sci/pipeline`, which has no upper end yet.]
 
 ---
 
