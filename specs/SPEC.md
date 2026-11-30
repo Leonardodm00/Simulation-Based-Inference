@@ -9243,12 +9243,20 @@ is on `sci/pipeline` (the pipeline's fixes, D-216). The points under "To agree" 
   - Stage "dry": `bash hpc/pipeline/run_pipeline.sh --config <config> --dry-run` (plus `passthrough`);
     PASS when the exit status is 0 AND no output line starts with `REFUSE` (the entry point's own pass
     line). It trains nothing: it prints the stage table, every submission line and every refusal.
+    [corrected 2026-11-30, the implementer's issue (a), verified in `hpc/pipeline/pipeline.py` `Log.__call__`:
+    the sequencer's lines carry a time prefix `YYYY-MM-DD HH:MM:SS `, so its refusals never START a line;
+    the rule is: no line that starts with `REFUSE` after that optional prefix (`run._REFUSE_LINE`).]
   - Stage "chain": the same call without `--dry-run`; PASS when the exit status is 0 and the output holds
     `SUBMITTED the sequencer: job <id>` (the id is kept in `detail`). The sequencer then runs as its own
     chain of jobs: `run` starts it and returns. With `follow`, it then polls `run_pipeline.sh --config
     <config> --status` every `poll_s` seconds (at most `timeout_s`) until the status says the sequencer
     ended, and the stage's result is PASS only for `PIPELINE DONE` (the implementer reads in
     `hpc/pipeline/pipeline.py` how `--status` reports the end and states it in the docstring).
+    [corrected 2026-11-30, the implementer's issue (b), verified in `cmd_status`: `--status` never prints
+    `PIPELINE DONE`; it reports the end through the chain-end record of D-111, the line `chain: ended on
+    purpose at <utc> by <job>: <why> (exit <rc>) (D-111)`, whose <why> is "done" exactly when the sequencer
+    logged `PIPELINE DONE`, and which every new submission removes. The rule is: the sequencer has ended
+    when that line appears, and the stage is PASS only when its <why> starts with "done".]
   - `local`: every call of the entry point runs with `runner_local.environment(<spool>/bin, <spool>,
     cores)` added to its environment, after `runner_local.install(<spool>/bin)`; `spool` defaults to
     `<out_dir>/local_scheduler`. Without `local` the environment is the caller's (a cluster's scheduler).
@@ -9277,8 +9285,17 @@ is on `sci/pipeline` (the pipeline's fixes, D-216). The points under "To agree" 
   `--follow` with a stub status that says running twice and then done, and one that never ends under a
   small timeout; the arguments after `--` reach the entry point; a missing configuration gives 3; the
   logs and `report.json` exist and the report parses.
+- Settled at the gate (2026-11-30, the implementer's report): a stage named in `skip` is SKIPPED whatever
+  comes before it; with no stage asked for the result is PASS; `follow` polls at once and then every
+  `poll_s`, a status call that fails is logged and the polling goes on; when a local follow reaches its
+  timeout the stage is FAIL and the sequencer is LEFT RUNNING (its process id is in `sequencer.pid`); the
+  runner is installed only before the first call of the entry point; `--status` takes no arguments after
+  `--`; two calls in the same second with the default `--out` share one folder.
 - Depends on: 56, 57. Roadmap `tool`, step S5.
-- Status: drafted (interface 2026-11-30; wave I).
+- Status: implemented 2026-11-30 (wave I, an implementer agent; `867f46a`); verified: its suite 9 of 9 with a
+  stub entry point (the implementer's run and the orchestrator's at the gate), `python3 -m sbitool run`
+  on a missing configuration gives 3; seven deliberate faults each caught. NOT RUN: the real entry point
+  (a dry run, a chain, a local run of a real project).
 
 ### Block 56: the local runner
 
@@ -9676,8 +9693,17 @@ is on `sci/pipeline` (the pipeline's fixes, D-216). The points under "To agree" 
   equivalent builds; find it) holds `extraction_vs_bank` with the outcomes expected and still validates; a
   manifest without the key validates; a key with an unknown name or outcome is refused by the validator;
   the existing export, bundle, card and verify suites still pass.
+- Settled at the gate (2026-11-30, the implementer's report): W is compared on every export, with or without
+  an extraction (a refusal writes nothing); under "applied" an extraction without `mfr_max_hz` (or null)
+  and a bank value of null are equal, null against a number is refused; a sidecar that holds a rate
+  threshold with a `rate_rule` that is missing or neither of the two values is refused; a key the sidecar
+  holds with a value that is not a number is refused as not equal; a bool never equals a number.
 - Depends on: 41. Roadmap `tool`, step S3.
-- Status: drafted (interface 2026-11-30; wave H).
+- Status: implemented 2026-11-30 (wave H, an implementer agent; `88d6d6d`); verified: its suite 6 of 6 (on the
+  export fixture the outcomes are `w_size_s` and `W` "equal" and the four others "not recorded by the
+  bank"; with a recorded smoothing that differs the export is refused and nothing is written), schema 6 of
+  6, bundle 5 of 5, card 6 of 6, verify 4 of 4, infer 5 of 5, session 5 of 5, training 4 of 4 (the
+  implementer's runs). NOT DONE: no bank writes the record yet (wave P).
 
 ### Block 63: the upper firing-rate threshold in the extraction
 
