@@ -12,8 +12,11 @@ simulated bank's index (the one place a checkpoint, a .pt, is read); block
 35's <stem>_sample.json and <stem>_sim.npz (the gate's sets: the rows of `z`
 at the roles 1, 2, 3 of `gate_role`, in row order); block 36's
 <stem>_sim.json and METRICS.json. An --extraction whose w_size_s (and, where
-the bank's sidecar holds latent_spec.n_e, electrodes_per_subset) is not the
-simulated bank's is refused. The model's training (block 48: each member's
+the bank's sidecar holds latent_spec.n_e, electrodes_per_subset; where its
+provenance.extraction holds them, gaussian_window_s, and mfr_threshold_hz and
+mfr_max_hz under rate_rule "applied") is not the simulated bank's is refused,
+and so are members whose W is not the sidecar's (block 61); what was and was
+not compared is the manifest's provenance.extraction_vs_bank. The model's training (block 48: each member's
 curve from its record's history, the search's trials) is packed unless
 --no-training is given (then the manifest's training is null). Every refusal (exit 3) comes before
 anything is written; the bundle is written to a temporary name, re-read,
@@ -204,49 +207,121 @@ def _metrics_left_out(P, ecfg, e, sample_json):
 
 # the extraction's values compared with the simulated bank's sidecar (block 41,
 # fix round of 2026-11-28, D-180 (4)): --extraction key -> the sidecar's key;
-# w_size always, the other two where the sidecar holds them
+# w_size always, the other where the sidecar holds it
 # (D-182: the sidecar's key as a path; electrodes_per_subset against latent_spec.n_e,
-# which the Sbi-extractor's banks hold; gaussian_window_s against nothing: no bank's
-# sidecar holds the smoothing width)
+# which the Sbi-extractor's banks hold)
 _EXTRACTION_VS_SIDECAR = (("w_size_s", ("w_size",), True),
                           ("electrodes_per_subset", ("latent_spec", "n_e"), False))
+# block 61: the smoothing width, compared where the sidecar's provenance holds it
+_SMOOTHING_VS_SIDECAR = (("gaussian_window_s", ("provenance", "extraction", "gaussian_window_s")),)
+# block 61: the rate thresholds, compared where the sidecar's provenance holds them and its
+# rate_rule is _RATE_APPLIED (a real bank); a simulated bank records them, _RATE_NOT_APPLIED (D-005)
+_RATES_VS_SIDECAR = (("mfr_threshold_hz", ("provenance", "extraction", "mfr_threshold_hz")),
+                     ("mfr_max_hz", ("provenance", "extraction", "mfr_max_hz")))
+_RATE_RULE = ("provenance", "extraction", "rate_rule")
+_RATE_APPLIED = "applied"
+_RATE_NOT_APPLIED = "recorded, not applied"
 _EXTRACTION_REL_TOL = 1e-12
 
 
-def _extraction_vs_bank(ext, sidecar, where):
-    """ExportRefused when --extraction's w_size_s is not the simulated bank's
-    sidecar w_size (math.isclose, rel_tol 1e-12; the bin width the networks
-    were trained on), or, where the sidecar's latent_spec holds n_e, when
-    electrodes_per_subset is not it (D-182). gaussian_window_s and the other
-    extraction values are the author's declaration: no sidecar holds them."""
+def _at(sidecar, path):
+    """(True, value) where the sidecar holds the key path, else (False, None)."""
+    node = sidecar
+    for key in path:
+        if isinstance(node, dict) and key in node:
+            node = node[key]
+        else:
+            return False, None
+    return True, node
+
+
+def _same(a, b):
+    """The values equal: math.isclose (rel_tol 1e-12, abs_tol 0) on two
+    numbers, True on two None (mfr_max_hz absent or null: no upper end,
+    block 63), False otherwise (a value that is not a number included)."""
     import math
+    if a is None or b is None:
+        return a is None and b is None
+    if isinstance(a, bool) or isinstance(b, bool):
+        return False
+    try:
+        return math.isclose(float(a), float(b), rel_tol=_EXTRACTION_REL_TOL, abs_tol=0.0)
+    except (TypeError, ValueError, OverflowError):
+        return False
+
+
+def _w_vs_bank(W, sidecar):
+    """ExportRefused when the members' W (samples) is not the simulated
+    bank's sidecar W (integers, exact; block 61)."""
+    found, sw = _at(sidecar or {}, ("W",))
+    if not found:
+        raise ExportRefused("the simulated bank's sidecar has no W to compare the members' "
+                            "W = %r with" % (W,))
+    if isinstance(sw, bool) or not isinstance(sw, int) or isinstance(W, bool) \
+            or not isinstance(W, int) or sw != W:
+        raise ExportRefused("the members' networks have W = %r samples but the simulated "
+                            "bank's sidecar W is %r (the window the networks were trained "
+                            "on)" % (W, sw))
+
+
+def _extraction_vs_bank(ext, sidecar, where, W=None):
+    """Compares --extraction with the simulated bank's sidecar (blocks 41
+    and 61) and returns {name: outcome} (schema.EXTRACTION_VS_BANK_NAMES in
+    their order; "W" only when the members' W is given); ExportRefused
+    naming every value that differs.
+    w_size_s against the sidecar's w_size (always; refused when absent);
+    electrodes_per_subset against latent_spec.n_e where held (D-182);
+    gaussian_window_s against provenance.extraction.gaussian_window_s where
+    held; mfr_threshold_hz and mfr_max_hz against provenance.extraction's
+    where held and its rate_rule is "applied" (not compared under "recorded,
+    not applied"); W (when given) against the sidecar's W, exactly. Numbers
+    by math.isclose (rel_tol 1e-12, abs_tol 0). The other extraction values
+    are the author's declaration: no sidecar holds them."""
     side = sidecar or {}
     bad = []
-    for ek, path, required in _EXTRACTION_VS_SIDECAR:
-        node, found = side, True
-        for key in path:
-            if isinstance(node, dict) and key in node:
-                node = node[key]
-            else:
-                found = False
-                break
+    out = {}
+
+    def compare(ek, path, mine):
+        found, node = _at(side, path)
         sk = ".".join(path)
         if not found:
+            return False
+        if not _same(mine, node):
+            bad.append("%s is %r but the simulated bank's sidecar %s is %r (the value the "
+                       "networks were trained on)" % (ek, mine, sk, node))
+        out[ek] = S.VS_BANK_EQUAL
+        return True
+
+    for ek, path, required in _EXTRACTION_VS_SIDECAR:
+        if not compare(ek, path, ext[ek]):
             if required:
                 bad.append("the simulated bank's sidecar has no %s to compare %s with"
-                           % (sk, ek))
-            continue
-        try:
-            same = math.isclose(float(ext[ek]), float(node), rel_tol=_EXTRACTION_REL_TOL,
-                                abs_tol=0.0)
-        except (TypeError, ValueError):
-            same = False
-        if not same:
-            bad.append("%s is %r but the simulated bank's sidecar %s is %r (the value the "
-                       "networks were trained on)" % (ek, ext[ek], sk, node))
+                           % (".".join(path), ek))
+            out[ek] = S.VS_BANK_NOT_RECORDED
+    for ek, path in _SMOOTHING_VS_SIDECAR:
+        if not compare(ek, path, ext[ek]):
+            out[ek] = S.VS_BANK_NOT_RECORDED
+    rule_found, rule = _at(side, _RATE_RULE)
+    for ek, path in _RATES_VS_SIDECAR:
+        held, _v = _at(side, path)
+        if not held:
+            out[ek] = S.VS_BANK_NOT_RECORDED
+        elif rule_found and rule == _RATE_NOT_APPLIED:
+            out[ek] = S.VS_BANK_NOT_APPLIED
+        elif rule_found and rule == _RATE_APPLIED:
+            compare(ek, path, ext.get(ek))
+        else:
+            bad.append("the simulated bank's sidecar holds %s but its %s is %r, neither %r "
+                       "nor %r" % (".".join(path), ".".join(_RATE_RULE),
+                                   rule if rule_found else None, _RATE_APPLIED,
+                                   _RATE_NOT_APPLIED))
     if bad:
         raise ExportRefused("--extraction %s does not match the simulated bank: %s"
                             % (where, "; ".join(bad)))
+    if W is not None:
+        _w_vs_bank(W, side)
+        out["W"] = S.VS_BANK_EQUAL
+    return dict((k, out[k]) for k in S.EXTRACTION_VS_BANK_NAMES if k in out)
 
 
 def _gate_sets(P, npz_path, sim_gate):
@@ -356,8 +431,9 @@ def run(cfg_path, ecfg_path, name, out, extraction=None, card=None, bundle_name=
 
     # ---- the members, by the pipeline's rebuild (the one place a .pt is read)
     index, _paths = P.ev_rec_data.sim_index(view)
-    if ext is not None:
-        _extraction_vs_bank(ext, index.sidecar, extraction)
+    vs_bank = None
+    if ext is not None:      # the extraction's values first: a refusal before any rebuild
+        vs_bank = _extraction_vs_bank(ext, index.sidecar, extraction)
     states, members, records, arch = [], [], [], None
     p = W = None
     for k, rpath in enumerate(e.records):
@@ -384,6 +460,10 @@ def run(cfg_path, ecfg_path, name, out, extraction=None, card=None, bundle_name=
         log("  member %d: seed %d, %s backbone, state %s" % (k, info["seed"], info["backbone"],
                                                              members[-1]["state_sha256"][:12]))
     M = len(members)
+    _w_vs_bank(W, index.sidecar)            # block 61: the networks' window, with or without
+    if vs_bank is not None:                 # an extraction
+        vs_bank = dict((k, S.VS_BANK_EQUAL if k == "W" else vs_bank[k])
+                       for k in S.EXTRACTION_VS_BANK_NAMES)
     if int(prov["p"]) != p:
         raise ExportRefused("the sample has p = %s, the members' networks %d" % (prov["p"], p))
     axes = prov.get("axes") or {}
@@ -423,6 +503,8 @@ def run(cfg_path, ecfg_path, name, out, extraction=None, card=None, bundle_name=
         "software": _software(),
         "training": None if tr is None else {"members": M, "search": tr[1] is not None},
         "files": {}}
+    if vs_bank is not None:                 # block 61: absent from a bundle without extraction
+        manifest["provenance"]["extraction_vs_bank"] = vs_bank
     probs = S.validate_manifest(_placeholder(manifest))
     if probs:
         raise ExportRefused("the manifest would not be valid: %s" % "; ".join(probs))
