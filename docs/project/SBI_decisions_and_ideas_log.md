@@ -3020,7 +3020,7 @@ Ideas:
 - **Claude's choices where the message leaves room, to be corrected if wrong** `[own reasoning]`: three analyses remain (Culture, Spikes, Bursts) and the one-electrode panels follow the electrode picked on the probe; the removed electrodes' own values never enter the map -- the field under the fade is filled from their neighbours (each removed electrode takes the mean of its four neighbours, solved jointly) and the opacity is the bilinear interpolation of a mask that is 1 on analysed electrodes and 0 on removed ones; "smoothed histogram" is a Gaussian kernel density estimate drawn at the histogram's scale; the box plots follow Tukey's rule (box at the quartiles, whiskers to the most extreme value within 1.5 interquartile ranges, the rest as points), one small plot per statistic with its own scale; Lato is the default and the working layouts carry a switch to Lora so that the two can be compared; the general points (font, names, no illustrative source, the map's rule, the arrangement page) are applied to the workbench too, and the font to every frame.
 - **What it does not decide:** the two sentences cut short; the panels of the workbench beyond the general points.
 - **Sources:** `[user]`.
-- **Status:** active; the prototype is being rebuilt.
+- **Status:** active; the prototype is being rebuilt. [2026-11-30 11:20, the user, on the two sentences cut short: "The 'if and the 'in the' you can drop them" -- points 1 and 11 are complete as written; nothing is missing.]
 
 ---
 
