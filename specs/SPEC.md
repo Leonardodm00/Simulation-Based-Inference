@@ -9224,16 +9224,55 @@ is on `sci/pipeline` (the pipeline's fixes, D-216). The points under "To agree" 
 
 ### Block 55: one call that runs a project
 
-- Purpose: `python3 -m sbitool run <project>.json` takes a project from its configuration to its results in
-  three stages run in order, each stopping the next when it fails (D-206): the smoke tests (block 57), a dry
-  run, the whole chain. It wraps the pipeline's sequencer; it does not replace it.
-- Modules: `sbitool/run.py` (new).
-- To agree: what the dry run does -- today's prints the plan and the refusals and trains nothing; the screens
-  show one that trains, which would be a reduced chain (which reduction, on which data); where each stage
-  writes its report; the command's final name (D-206 left it a proposal); what "the whole chain" starts and
-  what it only follows (the open question of block 54).
+- Purpose: `python3 -m sbitool run <configuration>.json` takes a project from its configuration to its
+  results in three stages run in order, each stopping the next when it fails (D-206): the smoke tests
+  (block 57), the dry run, the whole chain. It wraps the pipeline's own entry point
+  (`hpc/pipeline/run_pipeline.sh`); it does not replace it and adds no rule of its own to it.
+- Module: `sbitool/run.py` (new); test `sbitool/tests/test_smoke_tool_run.py`. The command's entry in
+  `sbitool/__main__.py` `COMMANDS` (`"run": "sbitool.run:main"`) is the contract commit's.
+- Public API:
+  - `stages() -> ("smoke", "dry", "chain")`.
+  - `run(config, out_dir, local=False, cores=None, spool=None, until="chain", skip=(), follow=False,
+    poll_s=60.0, timeout_s=None, with_pipeline=False, passthrough=(), log=print) -> dict`: the report
+    `{"config", "started_utc", "local", "stages": [{"name", "result", "seconds", "log", "detail"}],
+    "result"}`; result of a stage: "PASS", "FAIL", "SKIPPED" (named in `skip`), "NOT RUN" (an earlier
+    stage failed, or after `until`); the overall result is "PASS" only when every stage that was asked
+    for passed. Written as `<out_dir>/report.json` (atomic); each stage's whole output as
+    `<out_dir>/<k>_<name>.log`.
+  - Stage "smoke": `smoke.run(with_pipeline=with_pipeline)`; PASS when no suite is FAIL or TIMEOUT.
+  - Stage "dry": `bash hpc/pipeline/run_pipeline.sh --config <config> --dry-run` (plus `passthrough`);
+    PASS when the exit status is 0 AND no output line starts with `REFUSE` (the entry point's own pass
+    line). It trains nothing: it prints the stage table, every submission line and every refusal.
+  - Stage "chain": the same call without `--dry-run`; PASS when the exit status is 0 and the output holds
+    `SUBMITTED the sequencer: job <id>` (the id is kept in `detail`). The sequencer then runs as its own
+    chain of jobs: `run` starts it and returns. With `follow`, it then polls `run_pipeline.sh --config
+    <config> --status` every `poll_s` seconds (at most `timeout_s`) until the status says the sequencer
+    ended, and the stage's result is PASS only for `PIPELINE DONE` (the implementer reads in
+    `hpc/pipeline/pipeline.py` how `--status` reports the end and states it in the docstring).
+  - `local`: every call of the entry point runs with `runner_local.environment(<spool>/bin, <spool>,
+    cores)` added to its environment, after `runner_local.install(<spool>/bin)`; `spool` defaults to
+    `<out_dir>/local_scheduler`. Without `local` the environment is the caller's (a cluster's scheduler).
+  - `main(argv) -> int`: `run <config> [--out DIR] [--local] [--cores N] [--spool DIR] [--until STAGE]
+    [--skip STAGE ...] [--follow] [--poll-seconds S] [--timeout S] [--with-pipeline] [-- <arguments for
+    the entry point>]`; `--out` defaults to `<the configuration's folder>/sbitool_run/<UTC stamp>`; exit
+    0 for an overall PASS, 1 otherwise, 2 on the arguments, 3 when the configuration or the entry point
+    is not found.
+- Settled (Claude's, under D-226; the outline's "to agree"): the dry run is the entry point's own (the
+  plan and the refusals; it trains nothing) -- a reduced chain that trains would be a new object (which
+  reduction, on which data) and is not invented here; the command is named `run`; "the whole chain" is
+  started and, only on request (`--follow`), followed; the reports go to one folder per call.
+- Custom code: none (subprocess).
+- Test oracles: with a stub entry point (a temporary `run_pipeline.sh` the test writes, selected through
+  the module's one private hook for its path; the real one is never started by this suite) and a stub of
+  the smoke stage: the three stages in order and the report; a smoke failure leaves the two others NOT
+  RUN; a dry run that exits 0 but prints a `REFUSE` line fails and the chain is NOT RUN; a chain without
+  the `SUBMITTED` line fails; `--until dry`; `--skip smoke`; `--local` puts the runner's folder first on
+  the PATH the entry point sees and sets the spool and the cap (the stub prints its environment);
+  `--follow` with a stub status that says running twice and then done, and one that never ends under a
+  small timeout; the arguments after `--` reach the entry point; a missing configuration gives 3; the
+  logs and `report.json` exist and the report parses.
 - Depends on: 56, 57. Roadmap `tool`, step S5.
-- Status: drafted (outline 2026-11-29).
+- Status: drafted (interface 2026-11-30; wave I).
 
 ### Block 56: the local runner
 
@@ -9357,8 +9396,11 @@ is on `sci/pipeline` (the pipeline's fixes, D-216). The points under "To agree" 
     recording that `recordings.ptrain` would read in `folder` (use that module's own discovery of files and
     its `ptrain_name_pattern`; one recording may be one file or one sub-folder, as that adapter defines it --
     read it, do not re-implement its rule); adapter "spikeinterface": the files of `folder` matching the glob
-    `pattern` (required: the format is never guessed), `options` holding at least `reader`. `name`: the
-    file's or folder's stem; two entries with one name raise `ListingError`. `size_bytes`, `mtime_ns`: of
+    `pattern` (required: the format is never guessed), `options` holding at least `reader`. `name`: for a
+    file its stem, for a folder its whole base name [corrected 2026-11-30 at the gate: the entry said "the
+    file's or folder's stem", which gave "well" for a folder "well.1" while `ptrain.read` names that
+    recording "well.1"; the listing's name of a ptrain recording must be the name `recordings.read` gives
+    it]; two entries with one name raise `ListingError`. `size_bytes`, `mtime_ns`: of
     the file, or the sum of sizes and the largest mtime over the files of a folder recording. Nothing is
     read beyond `os.stat` and the adapter's discovery; `ListingError` (a ValueError) for a folder that does
     not exist, an unknown adapter, a missing `pattern`.
