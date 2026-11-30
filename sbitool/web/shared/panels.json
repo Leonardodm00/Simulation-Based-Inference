@@ -1,0 +1,188 @@
+{
+ "_note": "The registry of panels of the working layouts (D-218, D-221, D-223). An arrangement is an id of arrangements.json. shape: 'wide' = the drawing has a time axis and the panel goes only into a wide slot (width fraction >= arrangements.json's wide_min); 'square' = the drawing keeps the probe's aspect (G7; 'aspect': 'probe'); 'free' = any slot. D-223: the workbench has no Raw voltage panel (the raster panel switches between Raster and Raw traces), no Windows panel (the windows are shades on the raster panel and the trace) and no Whole well panel (spike count and firing rate are in the box plots). A preset may carry 'views': the state of the raster panel it opens with (raster_view 'raster' | 'raw', show_windows, show_bursts).",
+ "panels": {
+  "probe": {
+   "title": "Probe",
+   "layouts": [
+    "bench",
+    "analysis"
+   ],
+   "aspect": "probe",
+   "shape": "square"
+  },
+  "map": {
+   "title": "Map",
+   "layouts": [
+    "bench",
+    "analysis"
+   ],
+   "aspect": "probe",
+   "shape": "square"
+  },
+  "well": {
+   "title": "Whole well",
+   "layouts": [
+    "analysis"
+   ],
+   "shape": "free"
+  },
+  "stats": {
+   "title": "Statistics",
+   "layouts": [
+    "bench",
+    "analysis"
+   ],
+   "shape": "free"
+  },
+  "raster": {
+   "title": "Raster",
+   "layouts": [
+    "bench",
+    "analysis"
+   ],
+   "shape": "wide"
+  },
+  "trace": {
+   "title": "Smoothed trace",
+   "layouts": [
+    "bench",
+    "analysis"
+   ],
+   "shape": "wide"
+  },
+  "checks": {
+   "title": "Compliance",
+   "layouts": [
+    "bench"
+   ],
+   "shape": "free"
+  },
+  "train": {
+   "title": "Spike train",
+   "layouts": [
+    "analysis"
+   ],
+   "shape": "wide"
+  },
+  "isi": {
+   "title": "ISI distribution",
+   "layouts": [
+    "analysis"
+   ],
+   "shape": "free"
+  },
+  "bursts": {
+   "title": "Bursts",
+   "layouts": [
+    "analysis"
+   ],
+   "shape": "free"
+  },
+  "summary": {
+   "title": "Summary",
+   "layouts": [
+    "analysis"
+   ],
+   "shape": "free"
+  }
+ },
+ "presets": {
+  "bench": {
+   "Signal": {
+    "arrangement": "main-strip",
+    "slots": {
+     "s1": "raster",
+     "s2": "trace"
+    },
+    "views": {
+     "raster_view": "raw",
+     "show_windows": false
+    }
+   },
+   "Activity": {
+    "arrangement": "side2-strip",
+    "slots": {
+     "s1": "map",
+     "s2": "stats",
+     "s3": "raster",
+     "s4": "trace"
+    },
+    "views": {
+     "raster_view": "raster",
+     "show_windows": false
+    }
+   },
+   "Windows": {
+    "arrangement": "main-strip",
+    "slots": {
+     "s1": "raster",
+     "s2": "trace"
+    },
+    "views": {
+     "raster_view": "raster",
+     "show_windows": true
+    }
+   },
+   "Everything": {
+    "arrangement": "top4-strip",
+    "slots": {
+     "s1": "probe",
+     "s2": "map",
+     "s3": "stats",
+     "s4": "checks",
+     "s5": "raster",
+     "s6": "trace"
+    },
+    "views": {
+     "raster_view": "raster",
+     "show_windows": false
+    }
+   }
+  },
+  "analysis": {
+   "Culture": {
+    "arrangement": "side2-strip",
+    "slots": {
+     "s1": "map",
+     "s2": "stats",
+     "s3": "raster",
+     "s4": "trace"
+    },
+    "views": {
+     "raster_view": "raster",
+     "show_bursts": false
+    }
+   },
+   "Spikes": {
+    "arrangement": "side2-two",
+    "slots": {
+     "s1": "map",
+     "s2": "well",
+     "s3": "raster",
+     "s4": "isi"
+    },
+    "views": {
+     "raster_view": "raster",
+     "show_bursts": false
+    }
+   },
+   "Bursts": {
+    "arrangement": "side2-two",
+    "slots": {
+     "s1": "map",
+     "s2": "stats",
+     "s3": "raster",
+     "s4": "bursts"
+    },
+    "views": {
+     "raster_view": "raster",
+     "show_bursts": true
+    }
+   }
+  }
+ },
+ "default": {
+  "bench": "Signal",
+  "analysis": "Culture"
+ }
+}
