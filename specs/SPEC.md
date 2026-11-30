@@ -9252,6 +9252,12 @@ is on `sci/pipeline` (the pipeline's fixes, D-216). The points under "To agree" 
   - `local`: every call of the entry point runs with `runner_local.environment(<spool>/bin, <spool>,
     cores)` added to its environment, after `runner_local.install(<spool>/bin)`; `spool` defaults to
     `<out_dir>/local_scheduler`. Without `local` the environment is the caller's (a cluster's scheduler).
+    [added 2026-11-30, block 56's known limit (1)] With `local`, stage "chain" does not submit the
+    sequencer as a job: it starts `run_pipeline.sh --config <config> --foreground` as a detached process
+    (its own session; its output to `<out_dir>/3_chain.log`; its process id in `detail` and in
+    `<out_dir>/sequencer.pid`), and PASS means that process started and was still alive, or had ended
+    with status 0, after `start_wait_s` = 5 s. With `follow`, `run` waits for that process (at most
+    `timeout_s`) and the result is PASS only for exit status 0 with `PIPELINE DONE` in its log.
   - `main(argv) -> int`: `run <config> [--out DIR] [--local] [--cores N] [--spool DIR] [--until STAGE]
     [--skip STAGE ...] [--follow] [--poll-seconds S] [--timeout S] [--with-pipeline] [-- <arguments for
     the entry point>]`; `--out` defaults to `<the configuration's folder>/sbitool_run/<UTC stamp>`; exit
@@ -9302,6 +9308,21 @@ is on `sci/pipeline` (the pipeline's fixes, D-216). The points under "To agree" 
     depend=afterok|afterany:<id>[:<id>...]`, `-l select=1:ncpus=<c>[:mem=...][:ngpus=...]`, `-l
     walltime=`. Recorded and not enforced: `-q`, `mem`, `ngpus` (the computer has no queues; memory and GPUs
     are whatever it has).
+  - `#PBS` directives [added 2026-11-30, the implementer's issue: the job scripts of the pipeline and of the
+    Sbi-extractor's launchers carry `#PBS -l select=...`, `-l walltime=`, `-N`, `-j`, `-o`, `-e`, `-J`, `-k`,
+    `-S` (counted at sci/tool 8b22e0a and Sbi-extractor 0ff531d), several launchers pass no `-l` on the
+    qsub line, and `hpc/pipeline/stages/common.py` `pbs_header_ncpus` reads the header for the pipeline's
+    own core budget (D-099); the pipeline's test scheduler ignores them, so no test had met the case]: at
+    qsub the script's `#PBS` lines are read as PBS Pro reads them -- the lines starting with `#PBS` before
+    the first line that is neither blank nor a comment -- each as the options it holds; an option on the
+    command line takes precedence over the same option in the script. The options honoured are the
+    command line's, plus `-e` (the error file when `-j oe` is absent), `-S` (accepted for `/bin/bash`
+    only), `-k` (accepted and recorded: the runner writes a job's files at their final place while it
+    runs, which is what `-k` asks of PBS); any other directive is refused as an option would be.
+  - `qstat -u <user>` [added 2026-11-30, the same report: `hpc/pipeline/tools/inputs_check.py` runs it and
+    shows its lines as a NOTE]: one line per job of the user that has not finished, with its id, name and
+    state, under a two-line header as PBS prints; exit status 0, and no line beyond the header when there
+    is none.
   - When a job starts: its dependencies and holds are met AND the cores of the running jobs plus its own
     `ncpus` do not exceed the cap; among the jobs that may start, the lowest job number first. A job that
     asks more cores than the cap counts as the whole cap (it runs alone); its record says so. The elements
@@ -9334,8 +9355,22 @@ is on `sci/pipeline` (the pipeline's fixes, D-216). The points under "To agree" 
   equivalent), with the runner's folder first on PATH instead of the test scheduler's, reaching the end
   state its own test expects (if no existing test can be driven this way without the fault switches, say
   so in the report rather than writing a new pipeline test).
+- Settled at the gate (2026-11-30, the implementer's report): a job that fits starts even when an earlier,
+  larger one is still waiting (among the jobs that may start the lowest number goes first; a large job can
+  wait as long as small ones keep arriving); without `-l`, one core; a job runs in the folder qsub was
+  called from with qsub's environment (so that it finds the runner's commands); without `-o` the output
+  goes to `<folder>/<name>.o<n>`; the script is copied into the spool at qsub; a process killed by signal
+  s reports 256 + s; `-J a-b%c` runs at most c elements at once; `-l select=...,walltime=...` in one
+  option is accepted.
+- Known limits: (1) a job that holds cores while it waits for jobs it submitted itself -- the sequencer's
+  driver job (D-098) -- can stop a small computer for ever: under a cap of 1, or whenever a stage asks at
+  least the cap (it then counts as the whole cap and waits for the driver to end). So a local run does
+  not use the driver chain: block 55 runs the sequencer in the foreground (`run_pipeline.sh
+  --foreground`), outside the runner, and only the stages' jobs go through it. (2) On one computer the
+  avoid list of D-102 holds one host name: a host put on it holds back every job. (3) A job whose
+  manager process dies (the computer restarts) stays in state R; it is not recovered.
 - Depends on: none. Roadmap `tool`, step S5.
-- Status: drafted (interface 2026-11-30; wave H).
+- Status: drafted (interface 2026-11-30; wave H); implemented `1512f50`, at the gate (the directives).
 
 ### Block 57: one command for the smoke tests
 
