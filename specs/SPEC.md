@@ -10121,7 +10121,8 @@ the session engine (block 49). The definitions are those the prototypes were che
     argument). When the span holds at most `MAX_VIEW_VALUES` = 16,000,000 values (samples x electrodes)
     it is read and `analysis.view_from_samples` gives the view (`exact` True); otherwise the view comes
     from the envelope of the whole recording (`analysis.envelope` with `ENVELOPE_COLS` = 8192 columns,
-    computed once in chunks of 1 s of signal, `progress` called per chunk, kept in the store under the
+    computed once in chunks of 1 s of signal, `progress` (a callable given block 71's record at each
+    chunk, operation "envelope") called per chunk, kept in the store under the
     kind "envelope" with the preprocessing and the column count as parameters) through
     `analysis.view_from_envelope` (`exact` False). `noise_level` and `threshold` (= `detect_threshold` x
     noise level, with the detection's sign) come from the detection in force, None when there is none.
@@ -10160,6 +10161,48 @@ the session engine (block 49). The definitions are those the prototypes were che
   recording refuses `raw_view` and `detect` and serves everything else; `state` before and after.
 - Depends on: 58, 59, 60, 69, 70. Roadmap `tool`, step S6.
 - Status: drafted (interface 2026-11-30; wave V3).
+
+### Block 71: the progress record
+
+- Purpose: sec. 2.8, "Progress while something runs" (D-192): one record for every operation that does not
+  return at once, built in one place, so that the two engines (blocks 49 and 68) report alike and the
+  server (block 50) serves what they report. (Block 49's amendment 2, planned 2026-11-28, is this block
+  and the engines' use of it.)
+- Module: `sbitool/progress.py` (new); test `sbitool/tests/test_smoke_tool_progress.py`.
+- Public API:
+  - `RECORD_KEYS = ("operation", "stage", "stage_index", "n_stages", "done", "total", "total_is_bound",
+    "elapsed_s", "remaining_s", "detail")` -- the record of sec. 2.8, JSON-serialisable.
+  - `Reporter(operation, stages, callback=None, min_interval_s=0.2, clock=time.monotonic)`: `stages` the
+    ordered names of the operation's stages (at least one). `callback` None: nothing is called, the
+    record is still kept.
+    - `start(stage, total=None, total_is_bound=False)`: enters the stage (it must be the next one in
+      `stages`, or the first), `done` = 0; `total` None (unknown) or an integer >= 0.
+    - `update(done=None, advance=None, detail=None)`: sets `done` or adds `advance` to it (exactly one of
+      the two; `done` never decreases and never exceeds a `total` that is not a bound), merges `detail`
+      into the stage's detail dict.
+    - `finish()`: ends the last stage (`done` = `total` when the total is known).
+    - `record() -> dict` with exactly `RECORD_KEYS`: `stage_index` counts from 1; `elapsed_s` since the
+      first `start`; `remaining_s` = (total - done) / rate for the CURRENT stage, None when `total` is
+      None, when fewer than `MIN_UNITS` = 2 units are done or no time has passed; the rate is the smoothed
+      rate tqdm computes (its `EMA` of the units and of the seconds between updates, smoothing 0.3, as
+      `tqdm.std.tqdm` does -- use the library's class, do not restate its formula); 0.0 when the stage
+      is complete. It is the current stage's remaining time, not the operation's: later stages are not
+      estimated (say so in the docstring).
+    - The callback receives a copy of the record: at every `start` and `finish`, and at an `update` only
+      when at least `min_interval_s` passed since the last call (so that a tight loop does not flood a
+      reader); an exception raised by the callback is not swallowed.
+    - Every misuse is a `ProgressError` (a ValueError): an unknown or out-of-order stage, both or neither
+      of `done` and `advance`, a `done` that decreases or passes the total, an update before `start`.
+  - `null() -> Reporter`-like object whose methods do nothing (for a call made without `progress`).
+- Custom code: none beyond the record's assembly.
+- Test oracles: with an injected clock: the record's keys and values through two stages; the callback's
+  calls (always at start and finish; rate-limited between); `remaining_s` None before two units, then
+  equal to (total - done) divided by the rate a `tqdm.std.EMA` pair gives the same updates (compute the
+  oracle with the library's class directly), 0.0 at completion, None without a total; a bound total keeps
+  `total_is_bound` True and lets `finish` end below it; `json.dumps(record, allow_nan=False)` succeeds;
+  every misuse refused; `null()` accepts every call.
+- Depends on: none. Roadmap `tool`, step S6.
+- Status: drafted (interface 2026-11-30; wave V1).
 
 ## 6. Pipeline entry points
 
