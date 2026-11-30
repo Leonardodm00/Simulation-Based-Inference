@@ -16,6 +16,7 @@ Pure ASCII, LF only.
 """
 
 import argparse
+import copy
 import json
 import os
 import sys
@@ -319,7 +320,7 @@ def _jsonable(v):
     return str(v)
 
 
-def _read_recording(path, adapter, options, detection):
+def _read_recording(path, adapter, options, detection, preprocessing=None):
     """(recording, detection_applied) for the command (amendment 2 of wave B).
     The bundle's detection goes to the spikeinterface adapter only, and only
     when the file is raw voltage: the file is first read without it, which
@@ -327,7 +328,14 @@ def _read_recording(path, adapter, options, detection):
     voltage; then, on that refusal, with it. detection_applied is the
     bundle's detection when it was applied, None for spike trains. Without a
     detection (or for another adapter) one read, the adapter's refusals
-    standing. RecordingError naming both reads when neither succeeds."""
+    standing. RecordingError naming both reads when neither succeeds.
+
+    preprocessing (block 65): the bundle's extraction.preprocessing (None or
+    a list of steps, block 59); it goes to the adapter together with the
+    detection, in the second read only (raw voltage), never in the first
+    (si.read refuses it for a sorting). The return is unchanged: the steps
+    were applied exactly when detection_applied is not None and
+    `preprocessing` is not None."""
     from sbitool import recordings
     if adapter != "spikeinterface" or detection is None:
         return recordings.read(path, adapter, **options), None
@@ -335,7 +343,8 @@ def _read_recording(path, adapter, options, detection):
         return recordings.read(path, adapter, **options), None
     except recordings.RecordingError as first:
         try:
-            rec = recordings.read(path, adapter, detection=dict(detection), **options)
+            rec = recordings.read(path, adapter, detection=dict(detection),
+                                  preprocessing=copy.deepcopy(preprocessing), **options)
         except recordings.RecordingError as second:
             raise recordings.RecordingError(
                 "neither as spike trains (%s) nor as raw voltage with the bundle's detection "
@@ -353,6 +362,27 @@ class NoWindow(WindowsError):
 
 parse_option = _option      # the command line's KEY=VALUE, for the other commands
 
+# the options that are the bundle's, never the user's (block 44's detection; block 65's
+# preprocessing, D-190 (4)): the one sentence every refusal of them uses
+BUNDLE_OPTIONS = ("detection", "preprocessing")
+
+
+def refused_option(options):
+    """The first of BUNDLE_OPTIONS among `options` (a dict or the keys of
+    one), None when there is none."""
+    for key in BUNDLE_OPTIONS:
+        if key in options:
+            return key
+    return None
+
+
+def refusal_sentence(key):
+    """"--option <key> is refused: the <key> is the bundle's (its
+    extraction.<key>), never the user's" -- block 44's sentence for the
+    detection, block 65's for the preprocessing."""
+    return ("--option %s is refused: the %s is the bundle's (its extraction.%s), never the "
+            "user's" % (key, key, key))
+
 
 def from_file(manifest, path, adapter, options):
     """A recording file cut into the windows of a bundle: the command's
@@ -361,16 +391,20 @@ def from_file(manifest, path, adapter, options):
     manifest: the bundle's (its `extraction` not None, its `W`); path,
     adapter: the recording's file or folder and its adapter's name;
     options: dict of the adapter's options (never `detection`: the caller
-    refuses it before).
+    refuses it before; never `preprocessing`: refused here, WindowsError,
+    block 65).
 
     Returns a dict: `recording` (interfaces.Recording), `detection_applied`
     (the bundle's detection when the file was raw voltage, None for spike
-    trains), `subregions` (list, as subregions()), `x` ((n_sub, K) float32
+    trains), `preprocessing_applied` (block 65: the bundle's
+    extraction.preprocessing, a copy, when it was applied -- raw voltage
+    read with the detection and the key not None -- None otherwise),
+    `subregions` (list, as subregions()), `x` ((n_sub, K) float32
     traces [spikes per bin per electrode], as traces()), `fs_ifr_hz`
     (float, [Hz]), `windows` ((n, W) float32, the same unit as x),
     `ids` (dict of (n,) arrays subregion, window_idx, t_start_s, as cut()),
     `meta` (JSON-able dict: recording, extraction, detection,
-    detection_applied, subregions).
+    detection_applied, preprocessing_applied, subregions).
 
     Raises WindowsError (no extraction in the bundle; a recording that
     does not fit it; NoWindow), recordings.RecordingError,
@@ -380,9 +414,16 @@ def from_file(manifest, path, adapter, options):
     if extraction is None:
         raise WindowsError("the bundle has no extraction (null): it accepts windows only, not "
                            "a recording")
+    if "preprocessing" in options:
+        raise WindowsError(refusal_sentence("preprocessing"))
     W = manifest.get("W")
     detection = extraction.get("detection")
-    recording, applied = _read_recording(path, adapter, dict(options), detection)
+    preprocessing = extraction.get("preprocessing")
+    recording, applied = _read_recording(path, adapter, dict(options), detection,
+                                         preprocessing=preprocessing)
+    # [block 65] the steps were applied exactly when the detection was and they are not None
+    pre_applied = (copy.deepcopy(preprocessing)
+                   if applied is not None and preprocessing is not None else None)
     # extract()'s three steps, called one by one to keep the extractor's fs_ifr
     _checked_extraction(extraction)
     subs = subregions(recording, extraction)
@@ -394,10 +435,12 @@ def from_file(manifest, path, adapter, options):
     meta = {"recording": {"name": recording.name, "source": _jsonable(recording.source)},
             "extraction": _jsonable(extraction),
             "detection": _jsonable(detection), "detection_applied": _jsonable(applied),
+            "preprocessing_applied": _jsonable(pre_applied),
             "subregions": [{"center": int(s.center), "members": [int(m) for m in s.members],
                             "mean_mfr": float(s.mean_mfr), "center_mfr": float(s.center_mfr)}
                            for s in subs]}
-    return {"recording": recording, "detection_applied": applied, "subregions": subs, "x": x,
+    return {"recording": recording, "detection_applied": applied,
+            "preprocessing_applied": pre_applied, "subregions": subs, "x": x,
             "fs_ifr_hz": float(fs_ifr), "windows": windows, "ids": ids, "meta": meta}
 
 
@@ -411,9 +454,9 @@ def main(argv=None):
     except SystemExit as exc:
         return 0 if exc.code == 0 else EXIT_ARGS
     options = dict(args.option)
-    if "detection" in options:
-        sys.stderr.write("sbitool windows: --option detection is refused: the detection is the "
-                         "bundle's (its extraction.detection), never the user's\n")
+    key = refused_option(options)
+    if key is not None:
+        sys.stderr.write("sbitool windows: %s\n" % refusal_sentence(key))
         return EXIT_ARGS
     from sbitool import bundle as bundle_mod
     from sbitool import recordings
