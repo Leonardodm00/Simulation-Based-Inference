@@ -201,7 +201,7 @@ T.append({'id': 'pages', 'title': 'The pages of the rail', 'about': 'Metadata, S
       'Open State.', 'Which preprocessing produced what is analysed: the band-pass and the reference, then the steps after the voltage.',
       'The band-pass and the reference are proposed for the tool; the package applies none today.', 'The list below is the form in which the preprocessing travels to the cluster.'),
     S('state-list', 'The chain as a list', None, None, *same('The steps in the form the library reads back and rebuilds the preprocessing from.')),
-    S('state-steps', 'After the voltage', None, None, *same('Detection, spike trains, exclusion, binning and smoothing: where each was done and whether it is saved.')),
+    S('state-steps', 'The tool\'s steps', None, None, *same('Detection, spike trains, exclusion, binning and smoothing: where each was done and whether it is saved.')),
     S('rail-settings', 'Settings', 'pageSettings', 'pageSettings', *same('Open Settings: the recording, the span, the saved results.')),
     S('set-rec', 'The recording', None, None, *same('The folder of your recordings and, when there are several, the chooser; the same chooser sits beside the layout\'s name.')),
     S('set-span', 'A shorter span', 'spanShort', 'spanShort',

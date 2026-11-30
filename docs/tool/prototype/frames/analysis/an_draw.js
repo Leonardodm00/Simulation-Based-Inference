@@ -29,8 +29,11 @@ function analysisDraw(logoSpinner) {
   function tfmt(t, d) { return d < 0.1 ? t.toFixed(3) : d < 2 ? t.toFixed(2) : d < 20 ? t.toFixed(1) : t.toFixed(0); }
   function timeAxis(ctx, w, h, pal, v0, v1) { var pw = w - TL - TR, X = function (t) { return TL + (t - v0) / (v1 - v0) * pw; };
     ctx.strokeStyle = pal.line; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(TL, h - TB + 0.5); ctx.lineTo(w - TR, h - TB + 0.5); ctx.stroke();
-    nice(v0, v1, Math.max(2, Math.min(6, Math.floor(pw / 48)))).forEach(function (t) { var x = X(t); if (x < TL - 0.5 || x > w - TR + 0.5) return; ctx.beginPath(); ctx.moveTo(x, h - TB); ctx.lineTo(x, h - TB + 4); ctx.stroke(); text(ctx, tfmt(t, v1 - v0), x, h - TB + 11, pal.muted, 10, 'center'); });
-    text(ctx, 's', TL - 8, h - TB + 11, pal.muted, 10, 'right'); return X; }   // the unit at the axis's left end, never over a tick label
+    // T4: the unit stands after the LAST tick ("30 s"); nothing before the first
+    var tk = nice(v0, v1, Math.max(2, Math.min(6, Math.floor(pw / 48)))).filter(function (t) { var x = X(t); return x >= TL - 0.5 && x <= w - TR + 0.5; });
+    tk.forEach(function (t, i) { var x = X(t), last = i === tk.length - 1, lab = tfmt(t, v1 - v0) + (last ? ' s' : ''); ctx.beginPath(); ctx.moveTo(x, h - TB); ctx.lineTo(x, h - TB + 4); ctx.stroke();
+      var half = lab.length * 3.1; text(ctx, lab, last && x + half > w - 2 ? w - 2 : x, h - TB + 11, pal.muted, 10, last && x + half > w - 2 ? 'right' : 'center'); });
+    return X; }
   // G9: the OUTLINE of an electrode says its status -- analysed --ok solid; excluded by hand --flag solid with a
   // diagonal stroke; below the rate threshold --muted dashed; above the upper threshold --accent3 dotted. The selected
   // electrodes carry a second, thicker ring in --ink.
@@ -76,7 +79,7 @@ function analysisDraw(logoSpinner) {
   // ------------------------------------------------------------------ the whole well
   // M: {W (core wellOf), unit, fmt, wait}. Bars of the histogram, then the quartile box and the median under them.
   function well(ctx, w, h, pal, M) {
-    clear(ctx, w, h, pal); var W = M.W, out = { bars: [], curve: [], axes: { x: M.qty + (M.unit ? ' (' + M.unit + ')' : ''), y: 'electrodes' } }, L0 = 14, R0 = 14, top = 22, base = h - 54, pw = w - L0 - R0;
+    clear(ctx, w, h, pal); var W = M.W, out = { bars: [], curve: [], axes: { x: M.qty + (M.unit ? ' [' + M.unit + ']' : ''), y: 'electrodes' } }, L0 = 14, R0 = 14, top = 22, base = h - 54, pw = w - L0 - R0;
     if (W && W.n) { var lo = W.edges[0], hi = W.edges[W.edges.length - 1], X = function (x) { return L0 + (x - lo) / (hi - lo) * pw; }, mx = Math.max.apply(null, W.counts.concat(M.curveMax || 0));
       ctx.save(); if (M.K) ctx.globalAlpha = 0.45;
       W.counts.forEach(function (k, j) { var x0 = X(W.edges[j]), x1 = X(W.edges[j + 1]), bh = mx ? k / mx * (base - top) : 0;
@@ -102,43 +105,60 @@ function analysisDraw(logoSpinner) {
   // meaning: a fixed offset per electrode, jit(e) = frac(e x 0.6180339887) - 0.5 times 0.7 of the row's band, so within
   // +-0.35 of it. R3: the name with its unit on its own line above, never cut.
   function jit(e) { var x = (Number(e) * 0.6180339887498949) % 1; return (x - 0.5) * 0.7; }
-  function stats(ctx, w, h, pal, M) {
-    clear(ctx, w, h, pal); var out = { boxes: [], axes: [], dots: 0, ns: [] }, n = M.items.length; if (!n) { text(ctx, M.empty, w / 2, h / 2, pal.muted, 11, 'center'); return out; }
-    var labs = M.items.map(function (it) { return it.label + (it.unit ? ' (' + it.unit + ')' : ''); }); ctx.font = '10.5px ' + FONT;
-    var lmax = Math.max.apply(null, labs.map(function (t) { return ctx.measureText(t).width; })), k = M.items[0].rows.length;
-    var rnW = M.compare ? Math.max.apply(null, M.items[0].rows.map(function (r) { ctx.font = '10px ' + FONT; return ctx.measureText(r.name).width; })) + 8 : 0;
-    // the number of columns: those whose cells hold the names and a plot of at least 60 px; among them the one that
-    // gives each recording's row the most height (a comparison needs rows of 12 px or more), the fewest on a tie
-    var okW = function (c) { return c === 1 || (lmax <= w / c - 20 && w / c - 20 - rnW - 44 >= 60); }, rowH = function (c) { return (h / Math.ceil(n / c) - 34) / k; }, cols = 1;
-    for (var c = 2; c <= Math.min(n, 4); c++) if (okW(c) && (rowH(cols) < 12 ? rowH(c) > rowH(cols) : false)) cols = c;
-    if (k === 1) { cols = w >= 560 ? Math.min(n, 4) : w >= 300 ? Math.min(n, 2) : 1; while (cols > 1 && !okW(cols)) cols--; }
-    var rows = Math.ceil(n / cols), cw = w / cols, rh = h / rows, fs = lmax > cw - 20 ? Math.max(7, 10.5 * (cw - 20) / lmax) : 10.5, rfs = Math.max(7, Math.min(10, (rh - 18) / k - 1));
-    M.items.forEach(function (it, i) { var cx = (i % cols) * cw, cy = Math.floor(i / cols) * rh;
-      text(ctx, labs[i], cx + 10, cy + 10, pal.ink, fs, 'left'); out.axes.push(labs[i]);
-      // the two ends of the axis under the rows when the cell has room for them; the rows never leave the cell
-      var ends = rh >= 34 + 12 * k, x0 = cx + 10 + rnW, x1 = cx + cw - 10 - 44, top = cy + 17, bot = cy + rh - (ends ? 13 : 6), rr = (bot - top) / k;
+  // T3: the least heights, the same estimate in the logic (the scroller's height) and here (the layout): a name in
+  // lines of 14 px (Lato 10.5 px at 6.2 px a character, generous), a recording's row of 24 px (a box lane of 12, a dot
+  // strip of 8, 4 between rows), the axis's two ends 12 px. When the cells need more than the panel, the drawing is as
+  // tall as they need and the panel scrolls; otherwise the cells share the panel's height.
+  function wrapEst(t, room) { var words = String(t).split(' '), L = [], cur = ''; words.forEach(function (wd) { var nx = cur ? cur + ' ' + wd : wd; if (cur && nx.length * 6.2 > room) { L.push(cur); cur = wd; } else cur = nx; }); if (cur) L.push(cur); return L; }
+  function statsGeo(w, labs, k, rnW) { var n = labs.length, cols = w >= 560 ? Math.min(n, 4) : w >= 300 ? Math.min(n, 2) : 1;
+    var fitW = function (c) { var cw = w / c; return c === 1 || (cw - 20 - rnW - 44 >= 60 && labs.every(function (t) { return wrapEst(t, cw - 20).length <= 2; })); };
+    while (cols > 1 && !fitW(cols)) cols--;
+    var cw = w / cols, lines = labs.map(function (t) { return wrapEst(t, cw - 20); }), rowsC = Math.ceil(n / cols), cellMin = [];
+    // too narrow for a recording's name beside its row: the name stands on its own line above the row (12 px more)
+    var above = rnW > 0 && cw - 20 - rnW - 44 < 60, rowMin = above ? 36 : 24;
+    for (var r = 0; r < rowsC; r++) { var m = 0; for (var c = 0; c < cols; c++) { var i = r * cols + c; if (i < n) m = Math.max(m, lines[i].length); } cellMin.push(4 + 14 * m + rowMin * k + 12); }
+    return { cols: cols, cw: cw, lines: lines, rowsC: rowsC, cellMin: cellMin, above: above, need: cellMin.reduce(function (t, x) { return t + x; }, 0) + 2 }; }
+  function statsNeed(w, labs, k, rnames) { var rnW = k > 1 ? Math.max.apply(null, rnames.map(function (t) { return t.length * 6.2; })) + 8 : 0; return statsGeo(w, labs, k, rnW).need; }
+  // M: {items: [{label, unit, fmt, rows: [{name, B, pts: [{e, v}]}]}], compare, empty, wait}. A7, V6, S1, T3: each
+  // statistic a small multiple: its name (with its unit in brackets) on its own lines, never cut; per recording a row
+  // in two lanes -- the box (quartiles), the median line, the whiskers (1.5 IQR) above, its electrodes as dots in a
+  // strip below; in a comparison the recording's name begins the row; n beside the box; the rows of one statistic on
+  // ONE axis, its two ends under them. A dot's place across its strip carries no meaning: jit(e) within +-0.35.
+  // T3: the drawing may be taller than the canvas (its scroller): laid out at the full height M.full, drawn at the offset
+  // M.off, a text written only when it lies whole inside the canvas (the canvas is the visible part, sticky in the scroller)
+  function stats(ctx, w, h0, pal, M) {
+    var hv = h0, off = M.off || 0, h = Math.max(h0, M.full || h0); clear(ctx, w, hv, pal); var out = { boxes: [], axes: [], dots: 0, ns: [], texts: [] }, n = M.items.length; if (!n) { text(ctx, M.empty, w / 2, h / 2, pal.muted, 11, 'center'); return out; }
+    var labs = M.items.map(function (it) { return it.label + (it.unit ? ' [' + it.unit + ']' : ''); }), k = M.items[0].rows.length;
+    var rnW = M.compare ? Math.max.apply(null, M.items[0].rows.map(function (r) { return r.name.length * 6.2; })) + 8 : 0;
+    var G = statsGeo(w, labs, k, rnW), above = G.above, cols = G.cols, cw = G.cw, stretch = h >= G.need ? (h - 2) / (G.need - 2) : 1, yOf = [0];
+    G.cellMin.forEach(function (x, r) { yOf.push(yOf[r] + x * stretch); }); out.need = G.need; out.cols = cols;
+    var T = function (t, x, y, col, size, align) { if (y - off - size * 0.6 < 0 || y - off + size * 0.6 > hv) return; text(ctx, t, x, y, col, size, align); out.texts.push({ t: String(t), x: x, y: y, size: size, align: align || 'left' }); };
+    ctx.save(); ctx.translate(0, -off); out.off = off; out.full = h;
+    M.items.forEach(function (it, i) { var ri0 = Math.floor(i / cols), cx = (i % cols) * cw, cy = yOf[ri0], ch = yOf[ri0 + 1] - cy, L = G.lines[i];
+      L.forEach(function (ln, li) { T(ln, cx + 10, cy + 10 + li * 14, pal.ink, 10.5, 'left'); }); out.axes.push(labs[i]);
+      var nl = Math.max.apply(null, G.lines.slice(ri0 * cols, ri0 * cols + cols).map(function (q) { return q.length; }));
+      var x0 = cx + 10 + (above ? 0 : rnW), x1 = cx + cw - 10 - 44, top = cy + 4 + 14 * nl, bot = cy + ch - 12, rr = (bot - top) / k;
       var all = it.rows.filter(function (r) { return r.B; }), lo = Infinity, hi = -Infinity;
       all.forEach(function (r) { lo = Math.min(lo, r.B.min, r.B.whislo); hi = Math.max(hi, r.B.max, r.B.whishi); });
-      var box = { label: it.label, x0: cx, y0: cy, x1: cx + cw, y1: cy + rh, B: it.rows[0] ? it.rows[0].B : null, rows: [] };
-      if (!all.length) { text(ctx, M.empty, (x0 + x1) / 2, top + rr / 2, pal.muted, 10, 'center'); out.boxes.push(box); return; }
+      var box = { label: it.label, lines: L, x0: cx, y0: cy, x1: cx + cw, y1: cy + ch, B: it.rows[0] ? it.rows[0].B : null, rows: [] };
+      if (!all.length) { T(M.wait ? '' : M.empty, (x0 + x1) / 2, top + rr / 2, pal.muted, 10, 'center'); out.boxes.push(box); return; }
       var sp = hi > lo ? hi - lo : 1, X = function (x) { return x0 + (x - lo) / sp * (x1 - x0); };
-      // S1: a row in two lanes -- the box (whiskers, median) in the upper 55 %, the dots in a strip below it, never one
-      // over the other; a dot's offset jit(e) is within +-0.35 of the strip's height
-      it.rows.forEach(function (r, ri) { var ry = top + ri * rr, yc = ry + rr * 0.3, B = r.B, bh = Math.max(2, Math.min(12, rr * 0.4)), sy = ry + rr * 0.55, sh = rr * 0.45, ys = sy + sh / 2;
-        if (M.compare) text(ctx, r.name, cx + 10, yc, pal.ink, rfs, 'left');
-        if (!B) { text(ctx, M.wait ? '' : M.empty, (x0 + x1) / 2, yc, pal.muted, 10, 'center'); return; }
-        var dTop = Infinity, dBot = -Infinity; ctx.save(); ctx.globalAlpha = 0.5; ctx.fillStyle = pal.muted; r.pts.forEach(function (q) { var dy = ys + jit(q.e) * sh * (sh - 2.4) / sh; ctx.beginPath(); ctx.arc(X(q.v), dy, 1.2, 0, 6.283185307); ctx.fill(); out.dots++; dTop = Math.min(dTop, dy - 1.2); dBot = Math.max(dBot, dy + 1.2); }); ctx.restore();
+      it.rows.forEach(function (r, ri) { var ry0 = top + ri * rr, ry = ry0 + (above ? 12 : 0), rr2 = rr - (above ? 12 : 0), lane = (rr2 - 4) * 0.6, strip = (rr2 - 4) * 0.4, yc = ry + lane / 2, B = r.B, bh = Math.max(6, Math.min(12, lane - 2)), sy = ry + lane, ys = sy + strip / 2;
+        if (M.compare) T(r.name, cx + 10, above ? ry0 + 5 : yc, pal.ink, 10, 'left');
+        if (!B) { T(M.wait ? '' : M.empty, (x0 + x1) / 2, yc, pal.muted, 10, 'center'); return; }
+        var dTop = Infinity, dBot = -Infinity; ctx.save(); ctx.globalAlpha = 0.5; ctx.fillStyle = pal.muted;
+        r.pts.forEach(function (q) { var dy = ys + jit(q.e) * (strip - 2.4); ctx.beginPath(); ctx.arc(X(q.v), dy, 1.2, 0, 6.283185307); ctx.fill(); out.dots++; dTop = Math.min(dTop, dy - 1.2); dBot = Math.max(dBot, dy + 1.2); }); ctx.restore();
         ctx.strokeStyle = pal.muted; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(X(B.whislo), yc); ctx.lineTo(X(B.q1), yc); ctx.moveTo(X(B.q3), yc); ctx.lineTo(X(B.whishi), yc);
         ctx.moveTo(X(B.whislo), yc - bh / 3); ctx.lineTo(X(B.whislo), yc + bh / 3); ctx.moveTo(X(B.whishi), yc - bh / 3); ctx.lineTo(X(B.whishi), yc + bh / 3); ctx.stroke();
         ctx.save(); ctx.globalAlpha = 0.5; ctx.fillStyle = pal.sel; ctx.fillRect(X(B.q1), yc - bh / 2, Math.max(1, X(B.q3) - X(B.q1)), bh); ctx.restore();
         ctx.strokeStyle = pal.ink; ctx.lineWidth = 1.2; ctx.strokeRect(X(B.q1), yc - bh / 2, Math.max(1, X(B.q3) - X(B.q1)), bh);
         ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(X(B.med), yc - bh / 2); ctx.lineTo(X(B.med), yc + bh / 2); ctx.stroke();
-        mono(ctx, 'n ' + B.n, x1 + 8, yc, pal.muted, Math.min(9.5, rfs), 'left'); out.ns.push(B.n);
-        var bx = { name: r.name, n: B.n, y: yc, boxTop: yc - bh / 2, boxBot: yc + bh / 2, dotTop: dTop, dotBot: dBot, X: { q1: X(B.q1), med: X(B.med), q3: X(B.q3), whislo: X(B.whislo), whishi: X(B.whishi) }, dots: r.pts.length };
+        if (yc - off - 6 >= 0 && yc - off + 6 <= hv) mono(ctx, 'n ' + B.n, x1 + 8, yc, pal.muted, 9.5, 'left'); out.texts.push({ t: 'n ' + B.n, x: x1 + 8, y: yc, size: 9.5, align: 'left', mono: true }); out.ns.push(B.n);
+        var bx = { name: r.name, n: B.n, y: yc, boxTop: yc - bh / 2, boxBot: yc + bh / 2, dotTop: dTop, dotBot: dBot, laneTop: ry, laneBot: ry + lane, X: { q1: X(B.q1), med: X(B.med), q3: X(B.q3), whislo: X(B.whislo), whishi: X(B.whishi) }, dots: r.pts.length };
         box.rows.push(bx); if (ri === 0) box.X = bx.X; });
-      if (ends) { text(ctx, it.fmt(lo), x0, cy + rh - 6, pal.muted, 9.5, 'left'); text(ctx, it.fmt(hi), x1, cy + rh - 6, pal.muted, 9.5, 'right'); }
+      T(it.fmt(lo), x0, cy + ch - 6, pal.muted, 9.5, 'left'); T(it.fmt(hi), x1, cy + ch - 6, pal.muted, 9.5, 'right');
       out.boxes.push(box); });
-    if (M.wait) waiting(ctx, w, h, pal, M.wait);
+    ctx.restore(); if (M.wait) waiting(ctx, w, hv, pal, M.wait);
     return out; }
   // ------------------------------------------------------------------ the spike train of one electrode
   // M: {v0, v1, e, spk: [{t}], bursts: [{start, end, size}], showBursts, wait}. The spikes are DOTS on the line.
@@ -198,7 +218,7 @@ function analysisDraw(logoSpinner) {
       ctx.save(); ctx.beginPath(); ctx.rect(TL, TT - 1, R1 - TL, h - TT - TB + 2); ctx.clip();
       ctx.strokeStyle = pal.accent2; ctx.lineWidth = 1.6; ctx.beginPath(); for (k = k0; k <= k1; k++) { var xx = X((k + 0.5) * O.dt); if (k === k0) ctx.moveTo(xx, OY(O.x[k])); else ctx.lineTo(xx, OY(O.x[k])); } ctx.stroke(); ctx.restore();
       ctx.strokeStyle = pal.accent2; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(R1 + 4.5, TT); ctx.lineTo(R1 + 4.5, h - TB); ctx.stroke();
-      text(ctx, (om / 1.08).toPrecision(2), R1 + 8, OY(om / 1.08), pal.muted, 9.5, 'left'); text(ctx, '0', R1 + 8, h - TB, pal.muted, 9.5, 'left'); out.overlay = { max: om / 1.08 }; }
+      text(ctx, (om / 1.08).toPrecision(2), R1 + 8, OY(om / 1.08), pal.muted, 9.5, 'left'); text(ctx, '0', R1 + 8, h - TB, pal.muted, 9.5, 'left'); text(ctx, 'spikes per bin per electrode', w - 2, 9, pal.accent2, 10, 'right'); out.overlay = { max: om / 1.08, name: 'spikes per bin per electrode' }; }   // T8: the right-hand scale named at its top
     if (!n) text(ctx, M.empty, w / 2, h / 2, pal.muted, 11, 'center');
     if (M.wait) waiting(ctx, w, h, pal, M.wait);
     return out; }
@@ -237,10 +257,10 @@ function analysisDraw(logoSpinner) {
       H.counts.forEach(function (k, j) { var x0 = X(H.edges[j]), x1 = X(H.edges[j + 1]), bh = sc(k);
         if (k) { ctx.fillStyle = pal.muted; ctx.fillRect(x0, y1 - bh, Math.max(0.8, x1 - x0 - (x1 - x0 > 3 ? 1 : 0)), bh); }
         out.bars.push({ e: row.e, j: j, x0: x0, x1: x1, y0: y0, y1: y1, d: H.density[j], k: k, bh: bh, a: H.edges[j], b: H.edges[j + 1] }); }); });
-    ctx.fillStyle = pal.muted; [0, M.window_ms / 2, M.window_ms].forEach(function (ms) { text(ctx, ms, X(ms), h - base + 10, pal.muted, 10, 'center'); });
-    text(ctx, 'ms', L0 - 8, h - base + 10, pal.muted, 10, 'right');
+    ctx.fillStyle = pal.muted; [0, M.window_ms / 2, M.window_ms].forEach(function (ms, i) { var last = i === 2, lab = ms + (last ? ' ms' : ''), x = X(ms), half = String(lab).length * 3.1;
+      text(ctx, lab, last && x + half > w - 2 ? w - 2 : x, h - base + 10, pal.muted, 10, last && x + half > w - 2 ? 'right' : 'center'); });   // T4: the unit after the last tick
     if (M.wait) waiting(ctx, w, h, pal, M.wait);
     return out; }
-  return { TL: TL, TR: TR, TT: TT, TB: TB, setFont: setFont, setVeil: setVeil, ramp: ramp, probe: probe, map: map, well: well, stats: stats, train: train, raster: raster, trace: trace, isi: isi, mark: mark, waiting: waiting };
+  return { TL: TL, TR: TR, TT: TT, TB: TB, setFont: setFont, setVeil: setVeil, ramp: ramp, probe: probe, map: map, well: well, stats: stats, statsNeed: statsNeed, train: train, raster: raster, trace: trace, isi: isi, mark: mark, waiting: waiting };
 }
 if (typeof module !== 'undefined') module.exports = analysisDraw;

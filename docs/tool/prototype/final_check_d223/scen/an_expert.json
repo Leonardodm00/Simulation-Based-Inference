@@ -1,0 +1,227 @@
+{
+"frame": "Analysis",
+"sizes": [
+"1440x900",
+"1280x800",
+"1100x760"
+],
+"props": {
+"layer": "expert"
+},
+"steps": [
+{
+"name": "rest",
+"screenshot": true,
+"audit": true,
+"wait": "idle",
+"texts": true
+},
+{
+"name": "page_meta",
+"screenshot": true,
+"audit": true,
+"click": "tour:rail-meta",
+"texts": true
+},
+{
+"name": "close_meta",
+"key": "Escape"
+},
+{
+"name": "page_state",
+"screenshot": true,
+"audit": true,
+"click": "tour:rail-state",
+"texts": true
+},
+{
+"name": "close_state",
+"key": "Escape"
+},
+{
+"name": "page_settings",
+"screenshot": true,
+"audit": true,
+"click": "tour:rail-settings",
+"texts": true
+},
+{
+"name": "close_settings",
+"key": "Escape"
+},
+{
+"name": "page_params",
+"screenshot": true,
+"audit": true,
+"click": "tour:rail-params",
+"texts": true
+},
+{
+"name": "close_params",
+"key": "Escape"
+},
+{
+"name": "page_arrange",
+"screenshot": true,
+"audit": true,
+"click": "tour:rail-arrange",
+"texts": true
+},
+{
+"name": "close_arrange",
+"key": "Escape"
+},
+{
+"name": "page_tours",
+"screenshot": true,
+"audit": true,
+"click": "tour:tutorials",
+"texts": true
+},
+{
+"name": "close_t",
+"key": "Escape"
+},
+{
+"name": "mode_Culture",
+"screenshot": true,
+"audit": true,
+"eval": "(function(){var I=window.__dc.inst; I.setState({mode:'Culture',preset:'Culture',arr:null,slots:null,more:null,page:null}); return 1})()",
+"texts": true
+},
+{
+"name": "more_Culture_map",
+"screenshot": true,
+"audit": true,
+"click": "tour:more-map"
+},
+{
+"name": "esc",
+"key": "Escape"
+},
+{
+"name": "more_Culture_stats",
+"screenshot": true,
+"audit": true,
+"click": "tour:more-stats"
+},
+{
+"name": "esc",
+"key": "Escape"
+},
+{
+"name": "more_Culture_raster",
+"screenshot": true,
+"audit": true,
+"click": "tour:more-raster"
+},
+{
+"name": "esc",
+"key": "Escape"
+},
+{
+"name": "more_Culture_trace",
+"screenshot": true,
+"audit": true,
+"click": "tour:more-trace"
+},
+{
+"name": "esc",
+"key": "Escape"
+},
+{
+"name": "mode_Spikes",
+"screenshot": true,
+"audit": true,
+"eval": "(function(){var I=window.__dc.inst; I.setState({mode:'Spikes',preset:'Spikes',arr:null,slots:null,more:null,page:null}); return 1})()",
+"texts": true
+},
+{
+"name": "more_Spikes_map",
+"screenshot": true,
+"audit": true,
+"click": "tour:more-map"
+},
+{
+"name": "esc",
+"key": "Escape"
+},
+{
+"name": "more_Spikes_well",
+"screenshot": true,
+"audit": true,
+"click": "tour:more-well"
+},
+{
+"name": "esc",
+"key": "Escape"
+},
+{
+"name": "more_Spikes_raster",
+"screenshot": true,
+"audit": true,
+"click": "tour:more-raster"
+},
+{
+"name": "esc",
+"key": "Escape"
+},
+{
+"name": "more_Spikes_isi",
+"screenshot": true,
+"audit": true,
+"click": "tour:more-isi"
+},
+{
+"name": "esc",
+"key": "Escape"
+},
+{
+"name": "mode_Bursts",
+"screenshot": true,
+"audit": true,
+"eval": "(function(){var I=window.__dc.inst; I.setState({mode:'Bursts',preset:'Bursts',arr:null,slots:null,more:null,page:null}); return 1})()",
+"texts": true
+},
+{
+"name": "more_Bursts_map",
+"screenshot": true,
+"audit": true,
+"click": "tour:more-map"
+},
+{
+"name": "esc",
+"key": "Escape"
+},
+{
+"name": "more_Bursts_stats",
+"screenshot": true,
+"audit": true,
+"click": "tour:more-stats"
+},
+{
+"name": "esc",
+"key": "Escape"
+},
+{
+"name": "more_Bursts_raster",
+"screenshot": true,
+"audit": true,
+"click": "tour:more-raster"
+},
+{
+"name": "esc",
+"key": "Escape"
+},
+{
+"name": "more_Bursts_bursts",
+"screenshot": true,
+"audit": true,
+"click": "tour:more-bursts"
+},
+{
+"name": "esc",
+"key": "Escape"
+}
+]
+}

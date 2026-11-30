@@ -91,7 +91,7 @@ const PAR2 = { a: 0.1, b: 0.25, g: 0.4, dmin: 0.05, m: 4 }, PAR3 = { a: 0.2, b: 
  { tag: 'trains, a = b, g = 0, m = 2', bank: 'illustrative', rk: 3, t0: 3, t1: 33, par: PAR3 },
  { tag: 'synthetic folder, 60 s', bank: 'synth', rk: 0, t0: 10, t1: 70, par: B.BURST_DEFAULT },
  { tag: 'synthetic folder, 300 s', bank: 'synth', rk: 2, t0: 50, t1: 350, par: B.BURST_DEFAULT },
- { tag: 'culture_02 as compared (V6d), 10-20 s', bank: 'illustrative', rk: 2, t0: 10, t1: 20, par: B.BURST_DEFAULT }].forEach(c => {
+ { tag: 'culture_03 as compared (V6d), 10-20 s', bank: 'illustrative', rk: 2, t0: 10, t1: 20, par: B.BURST_DEFAULT }].forEach(c => {
   const rec = recOf(c.bank, c.rk), t1 = c.t1 === null ? rec.T_rec : Math.min(c.t1, rec.T_rec);
   out.stats.push({ tag: c.tag, fs: FS, T: rec.T_rec, t0: c.t0, t1, par: c.par, ids: rec.ids, trains: rec.ids.map(e => rec.spikes[e]),
     js: rec.ids.map(e => { const s = B.statsOf(rec.spikes[e], FS, c.t0, t1, c.par); delete s.times; return s; }) });

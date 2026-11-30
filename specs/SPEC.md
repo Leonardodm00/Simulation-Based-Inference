@@ -1782,7 +1782,7 @@ in the flag colour, when it has inference and no reference; the checks in their 
 is known; Arrangement -- panels assigned to the eight zones, presets and the user's own.
 (c) The proposed settings are written in the configuration block under `_proposed`: `config.validate` refuses an
 unknown key `proposed` and ignores a key that starts with `_`.
-(d) The map: the probe coloured by one per-electrode statistic, per electrode or interpolated. Interpolated is
+(d) [The treatment of electrodes without a value below -- holes, a normalised convolution -- is replaced by (c) of the paragraph "after the user's two reviews", 2026-11-30.] The map: the probe coloured by one per-electrode statistic, per electrode or interpolated. Interpolated is
 BILINEAR between the four electrodes of a cell on a regular grid (reference `scipy.interpolate.
 RegularGridInterpolator`, method "linear") and, on an irregular layout, the library's linear interpolation on the
 contacts' triangulation; it is not SpikeInterface's own activity map, which triangulates on every layout
@@ -1798,7 +1798,7 @@ burst statistics of D-217 -- computed by the frames, not yet in the package (blo
 level and the peak amplitude stay proposed (block 60) and are never drawn. The whole-well panel: the statistic's
 distribution over the electrodes it is defined on and that are neither excluded nor outside the rate thresholds,
 with `numpy.quantile`'s quartiles and the count.
-(f) The data-analysis layout replaces the data inspector: four analyses (Electrode, Culture, Spikes, Bursts),
+(f) [Since 2026-11-30 three analyses and other panels: (a) of the paragraph "after the user's two reviews".] The data-analysis layout replaces the data inspector: four analyses (Electrode, Culture, Spikes, Bursts),
 each a default arrangement of the same panels (probe, map, whole well, spike train, raster, trace, ISI
 distribution, bursts, summary); pages Metadata, State, Settings, Arrangement. The raster and the ISI view follow
 SpikeInterface's own (`plot_rasters`: one row per unit, `time_range`, `unit_ids`; `plot_isi_distribution`:
@@ -1836,6 +1836,72 @@ beyond the session; submenus for the viewer's other layouts.
 Read in the library on the way (SpikeInterface 0.106.0): the example of `apply_preprocessing_pipeline`'s
 docstring, steps written as `{name, kwargs}`, does not do what it says -- the arguments are dropped and the
 defaults used (block 59's note); `detect_peaks` leaves `noise_level_mad_raw` on the recording (block 60's note).
+
+**The working layouts after the user's two reviews (D-221 and D-223, 2026-11-30; the settlements: D-224).** The
+user reviewed the data-analysis layout (eleven points) and then the workbench of the interim build (eight points).
+Rules, binding on the application's blocks 51 to 54, 60 and 64 (`docs/tool/prototype/frames/shared/CONTRACT.md`,
+its sections "after the user's review (D-221)", Round 3, Round 4, "after the user's second review (D-223)",
+"Presentation rules from the literature" and Round 6). Where they differ from the paragraph above, they replace it.
+(a) Panels and arrangements. Three analyses (Culture, Spikes, Bursts; no single-electrode analysis: the panels of
+one electrode follow the electrode picked on the map). One raster panel in both layouts, switched between the
+raster (a spike is a dot) and the raw traces; the workbench has no Raw voltage, Windows or Whole well panel. The
+eight zones are replaced by twelve predefined arrangements (`arrangements.json`), each a list of columns of rows or
+of bands of columns; a slot is wide when its width is at least half the main view; a panel with a time axis
+(raster, trace, spike train) goes only into a wide slot; a panel is as large as its content (a probe or a map keeps
+the probe's aspect, and the height it leaves goes to the panel below). The Arrangement page shows a miniature of the
+main view; presets: Signal, Activity, Windows, Everything (workbench), the three analyses (analysis).
+(b) The status of an electrode is its outline: analysed, excluded by hand, below the rate threshold, above an upper
+threshold (proposed), each with its own colour AND stroke style; a legend with the counts.
+(c) The map across removed electrodes (it replaces (d)'s holes and normalised convolution). M_e = 1 on the
+electrodes that are neither excluded, nor outside the rate thresholds, nor without a value, 0 on the removed ones.
+The filled field V* is the statistic where M_e = 1 and, on the removed electrodes, the harmonic fill: each removed
+electrode the mean of V* over its grid neighbours, all solved jointly. Interpolated mode: colour = the colour rule
+on the bilinear interpolation of V*; OPACITY = the bilinear interpolation of M, so that the map fades to the ground
+at each removed electrode. Smoothing: the colour from G[bilinear V*] (`scipy.ndimage.gaussian_filter`, sigma =
+`map_smooth_um` over the pixel size); the opacity is never smoothed. The scale's ends are those of the values on
+the electrodes with M_e = 1.
+(d) Raw traces. Lines when at most 64 electrodes are shown and a map otherwise: SpikeInterface 0.106.0's own rule
+(`widgets/traces.py`, mode "auto", `len(channel_ids) <= 64`; its docstring says "less than 64"). Lines share ONE
+voltage scale, a row's pitch standing for 1.5 A, A the largest |voltage| among the rows shown (the library's
+`vspacing = max_channel_amp * 1.5`), with a scale bar; the detected spikes are dots on the trace; the workbench
+draws each row's detection threshold. Map: a cell is the MID-RANGE (min + max) / 2 of the samples it covers (the
+sample itself where a cell is one sample), coloured on a diverging ramp between -c and +c, c = detect_threshold x
+the mean noise level (`noise_level_mad_raw`, uV) of the electrodes shown; the library's fixed limits of +-200 are
+not used. Bursts: a band on the electrode's row from the burst's first spike to its last (an overline over the
+map); windows (workbench): window i = 0 .. floor(K / W) - 1, K = int(T_rec / dt), a shade across all rows from
+i W dt to (i + 1) W dt. The pooled trace can be laid over the raster with its own scale.
+(e) Statistics. A panel of box plots, one small multiple per statistic with its own scale and unit (spike count,
+firing rate, CV of the ISIs, mean ISI, burst rate, share of spikes in bursts, burst count): quartiles by
+`numpy.quantile` (linear), whiskers at the most extreme values within 1.5 interquartile ranges, every counted
+electrode a dot in a strip under its box, n beside each box, a caption saying what each mark is. With several
+recordings loaded, the recordings chosen are compared row by row on ONE axis per statistic, every recording over
+the same span as the open one clipped to its own length, the burst thresholds shared; no test. The whole well's
+histogram (analysis) can carry a Gaussian kernel density estimate, h = c n^(-1/5) sd (Scott's rule times c), drawn
+at the histogram's scale (`scipy.stats.gaussian_kde`). The ISI view: one row per electrode, bars the counts per
+bin scaled to the row's largest count, n and that count written per row; a single row has a count axis.
+(f) Metadata and State. Every key the recording object returns has a plain name (`meta_labels.json`: 116 items,
+names for keys inside a dictionary, a rule for the nested provenance of a preprocessed recording); rows with the
+same plain name and value are shown once; a value is written as a person would write it. The library's own names
+and Python's own printing appear at the expert and author layers only. State: the steps' titles (guided), plus
+their arguments (standard), plus the library's names, the chain of classes and the `[{name, params}]` list (expert,
+author). Settings keeps the recording, the span (one slider with two handles) and the saved results; the analysis
+parameters have a page of their own.
+(g) Words. Lato for the interface (Lora through a prop of the two layouts), the monospace face for values; no
+remark about the implementation on a screen outside the explanations; the recordings are the user's (the tutorial's
+data only while a tour runs); "Computing" is the only word shown while waiting.
+(h) Presentation rules from the literature (`docs/tool/prototype/PRESENTATION_RULES.md`; five papers read in full
+text): show the data and not only its summary; compare on one labelled axis; every drawing says what is plotted,
+in which unit, and n; one hue with monotone lightness for magnitudes and two hues around a neutral centre for
+signed values, with even steps (measured: `docs/tool/checks/ramp_steps_check.py`); no ink without information;
+overview first, details on demand; a drawing must hold at the data's size; what a mark means is said where it is
+drawn.
+Checks, re-run by the orchestrator on the final sources: the data-analysis layout 13,017 of 13,017 (4,320 electrode cases of statistics and 4,976 bursts equal to the reference; 36 maps to 1e-9, the opacity with smoothing equal to the opacity without it exactly; 406,080 cells of the raw-trace map with no mismatch; 268 ISI cases; the second recording as compared, 4,320 cases with no mismatch; 134 of 134 controls driven; the built file 2,366,697 bytes against a budget of 2.5 MB); the workbench 215,022 of 215,022 (35 fills against `numpy.linalg.solve` to 6.7e-15 with the opacity field exact, 109 density curves within 1e-9 of `gaussian_kde`, 39 box plots equal to NumPy and to `matplotlib.cbook.boxplot_stats`, the windows against the extractor's own, 445 arrangement layouts, no metadata key needing a fallback name); the texts 5,540 of 5,540 (142 ids, four levels); after the change of font, the viewer 180,653 of 180,653, the three arms 18,591, preprocessing explained 10,623, the builder 4,621 + 286 + 2,674.
+The independent check (an agent on Opus that wrote none of it; `docs/tool/prototype/final_check_d223/`): FAIL on its one pass, though every number it recomputed from the built files with its own code agreed with the frames: largest relative difference 1.5e-14 over 2,592 electrode cases of statistics and bursts, 28 map cases, 56 box-plot rows, 18 ISI histograms, the raw-trace cells and colours, the lines' scale, the windows, and 1,500 random arrangement operations per frame; `detect_peaks` re-run on the analysis's saved recording gave the same trains on 144 of 144 channels; of 48 sampled statements of the texts 47 were confirmed and 1 was incomplete (completed since). Its three reasons, and what was done (the contract's Round 7): (1) the workbench opened on the file as read while the analysis showed a band-passed, re-referenced recording -- fixed, the workbench opens with the same chain (band-pass 300-3000 Hz of order 2, median reference per probe row); (2) recordings of the same name are not the same data in the two layouts -- NOT fixed: the two prototypes share the planted spike trains only, each synthesises its own voltage and runs its own detection, so the detected trains differ; the contract now says so, and the workbench's spike-train recording is renamed `culture_03` so that no name stands for two kinds; (3) words overlapped on screens a user can reach (box plots comparing two recordings in small slots, a time axis's unit against its first tick, the workbench's top bar at 1,100 px with Lora) -- fixed: the box plots keep least heights and scroll under their caption, the unit stands after the last tick, the top bar collapses below 1,380 px. Also fixed: the map kept under the waiting mark, Escape on the recording menu, the overlaid trace's scale named, one wording for the statistics, the axes, the map's foot and the State page in both layouts. The fixes were checked by the frames' own checks, re-run by the orchestrator, and by looking at the rendered screens; the independent check was not run a second time. Its report: `docs/tool/prototype/final_check_d223/REPORT.md`.
+Seen in a browser for the first time (`docs/tool/prototype/render/`: headless Chrome, a stand-in for the canvas
+runtime, screenshots at 1440 x 900, 1280 x 800 and 1100 x 760, an audit of overlapping and clipped text). Known
+limits of the prototype: the two layouts each generate their own recordings, so `culture_01` is not the same data
+in both; no dragging of panels; the user's arrangement is not kept beyond the session; no statistical test for the
+comparison of cultures; the builder's 3-D view cannot be rendered in the harness (no WebGL there).
 
 **The logo, second form (D-198).** The clean motion (all points move together), no words under the
 name (the name and one small mark per form stay), a form every 3.0 s, five forms that loop: (1) the

@@ -12,7 +12,7 @@ function benchDraw() {
     var step = [0.1, 0.2, 0.5, 1, 2, 5, 10, 20, 30, 60].filter(function (s) { return len / s <= 8; })[0] || 60;
     ctx.strokeStyle = C.line; ctx.lineWidth = 1; ctx.fillStyle = C.muted; ctx.font = '11px ' + MONO; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
     for (var t = Math.ceil(t0 / step) * step; t <= t0 + len + 1e-9; t += step) { var x = Math.round(xOf(t, t0, len, w)) + 0.5;
-      ctx.beginPath(); ctx.moveTo(x, PAD.t); ctx.lineTo(x, h - (labels ? 16 : PAD.b)); ctx.stroke();
+      var yb = h - (labels ? 16 : PAD.b); ctx.beginPath(); ctx.moveTo(x, yb - 4); ctx.lineTo(x, yb); ctx.stroke();   // T9: a tick at the axis, no grid line
       if (labels) { var last = t + step > t0 + len + 1e-9, lb = String(Math.round(t * 100) / 100) + (last ? ' s' : ''), tw = ctx.measureText(lb).width; ctx.fillText(lb, Math.max(tw / 2 + 1, Math.min(w - tw / 2 - 1, x)), h - 2); } }
   }
   // P3 (D-223): an axis's quantity and unit, once, at its end; the drawing lists its axes in d.axes for the check
@@ -71,7 +71,7 @@ function benchDraw() {
     var SC = rowH / (1.5 * A); d.top = TOP; d.scale = { A: A, P: rowH, sc: SC, rows: [] };
     d.shown.forEach(function (ci, r) {
       var y0 = TOP + r * rowH + rowH / 2, amp = A, sc = SC; d.scale.rows.push({ ci: ci, sc: sc, own: envAbsMax(d.env[ci], d.fs, d.t0, d.len), y0: y0 });
-      label(ctx, 'e ' + d.members[ci], y0, C);
+      label(ctx, String(d.members[ci]), y0, C);   // T9: the id alone; the axis is named "electrode"
       trace(ctx, d.env[ci], d.fs, d.t0, d.len, PAD.l, w - PAD.r, y0, sc, amp, C);
       if (d.showThr !== false) { ctx.strokeStyle = C.flag; ctx.setLineDash([4, 3]); ctx.beginPath(); var yt = Math.round(y0 + d.thr[ci] * sc) + 0.5;   // V2: "Show threshold"
         ctx.moveTo(PAD.l, yt); ctx.lineTo(w - PAD.r, yt); ctx.stroke(); ctx.setLineDash([]); d.thrDrawn = (d.thrDrawn || 0) + 1; }
@@ -88,15 +88,16 @@ function benchDraw() {
     ctx.fillStyle = C.muted; ctx.font = '10px ' + SANS; ctx.textAlign = 'right'; ctx.textBaseline = 'top'; ctx.fillText('electrode', PAD.l - 8, 1);
     d.dotSide = r; d.nDots = 0; var step = Math.max(1, Math.ceil(12 / Math.max(rowH, 0.01)));
     d.members.forEach(function (e, k) { var y = TOP + k * rowH + rowH / 2;
-      if (k % step === 0) label(ctx, 'e ' + e, y, C);
+      if (k % step === 0) label(ctx, String(e), y, C);
       ctx.fillStyle = C.ink; d.trains[k].forEach(function (q) { var t = q / d.fs; if (t < d.t0 || t >= d.t0 + d.len) return; var x = xOf(t, d.t0, d.len, w); ctx.fillRect(x - r / 2, y - r / 2, r, r); d.nDots++; }); });
   }
   // bars of the counts per bin, or a line once the bins are thinner than a pixel
   function bars(ctx, w, h, d, C, vals, line, labels) {
     var mx = 0; for (var k = 0; k < vals.length; k++) if (vals[k] > mx) mx = vals[k]; if (mx <= 0) mx = 1;
-    var base = h - (labels ? 18 : PAD.b), top = PAD.t + 4, sc = (base - top) / mx;
-    winShades(ctx, w, h, d, C, false, PAD.t, base);   // V4: the same bands on the trace, without numbers
-    grid(ctx, w, h, d.t0, d.len, C, labels); d.axes = [{ axis: 'x', label: 's' }]; axisY(ctx, d.yName || '', h, top, base, C, d);
+    var base = h - (labels ? 18 : PAD.b), top = PAD.t + 4 + (d.yName ? 12 : 0), sc = (base - top) / mx; d.top = top;
+    winShades(ctx, w, h, d, C, false, top, base);   // V4: the same bands on the trace, without numbers
+    grid(ctx, w, h, d.t0, d.len, C, labels); d.axes = [{ axis: 'x', label: 's' }];
+    if (d.yName) { ctx.fillStyle = C.muted; ctx.font = '10px ' + SANS; ctx.textAlign = 'left'; ctx.textBaseline = 'top'; ctx.fillText(d.yName, 4, 2); d.axes.push({ axis: 'y', label: d.yName }); }   // T9: horizontal, at the top of the axis
     label(ctx, String(Math.round(mx * 1000) / 1000), top, C); label(ctx, '0', base, C);
     // bin k covers [kt0 + k dt, kt0 + (k + 1) dt) seconds, drawn on the views' common time axis
     var pw = d.dt / d.len * (w - PAD.l - PAD.r), xk = function (k) { return xOf(d.kt0 + k * d.dt, d.t0, d.len, w); };
@@ -113,8 +114,8 @@ function benchDraw() {
   function ifr(ctx, w, h, d, C) {
     d.yName = 'spikes per bin per electrode'; bars(ctx, w, h, d, C, d.x, true, true);
     ctx.strokeStyle = C.flag; ctx.lineWidth = 1.5; ctx.fillStyle = C.flag; ctx.font = '11px ' + SANS; ctx.textAlign = 'left'; ctx.textBaseline = 'top';
-    d.bounds.forEach(function (b) { var x = Math.round(xOf(b.t, d.t0, d.len, w)) + 0.5; ctx.beginPath(); ctx.moveTo(x, PAD.t); ctx.lineTo(x, h - 18); ctx.stroke();
-      ctx.fillText(b.label, x + 4, PAD.t); });
+    d.bounds.forEach(function (b) { var x = Math.round(xOf(b.t, d.t0, d.len, w)) + 0.5; ctx.beginPath(); ctx.moveTo(x, d.top); ctx.lineTo(x, h - 18); ctx.stroke();
+      ctx.fillText(b.label, x + 4, d.top); });
   }
   // the overview strip of the whole recording, the preview span shaded
   function overview(ctx, w, h, d, C) {
@@ -137,7 +138,7 @@ function benchDraw() {
     var drawn = 0, PL = 92; d.dotList = []; var X = function (t) { return PL + (t - d.ta) / d.tl * (w - PL - PAD.r); };
     var step = [0.01, 0.02, 0.05, 0.1, 0.2, 0.5, 1, 2, 5, 10, 20, 30, 60].filter(function (q) { return d.tl / q <= 10; })[0] || 60;
     ctx.strokeStyle = C.line; ctx.lineWidth = 1; ctx.fillStyle = C.muted; ctx.font = '11px ' + MONO; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
-    for (var t = Math.ceil(d.ta / step) * step; t <= d.ta + d.tl + 1e-9; t += step) { var gx = Math.round(X(t)) + 0.5; ctx.beginPath(); ctx.moveTo(gx, 0); ctx.lineTo(gx, h - 14); ctx.stroke(); ctTxt(ctx, (Math.round(t * 1000) / 1000) + (t + step > d.ta + d.tl + 1e-9 ? ' s' : ''), gx, h - 1, w); }
+    for (var t = Math.ceil(d.ta / step) * step; t <= d.ta + d.tl + 1e-9; t += step) { var gx = Math.round(X(t)) + 0.5; ctx.beginPath(); ctx.moveTo(gx, h - 18); ctx.lineTo(gx, h - 14); ctx.stroke(); ctTxt(ctx, (Math.round(t * 1000) / 1000) + (t + step > d.ta + d.tl + 1e-9 ? ' s' : ''), gx, h - 1, w); }
     d.axes = [{ axis: 'x', label: 's' }, { axis: 'y', label: 'electrode' }];
     var A = 0; if (d.kind === 'raw') d.rows.forEach(function (row, k) { var y = (d.first + k) * d.rowH - d.top; if (y + d.rowH < 0 || y > h - 14 || row.pending || !row.env) return; A = Math.max(A, envAbsMax(row.env, d.fs, d.ta, d.tl)); });
     if (!(A > 0)) A = 1; var SC = d.rowH / (1.5 * A); d.scale = d.kind === 'raw' && d.mode !== 'map' ? { A: A, P: d.rowH, sc: SC, rows: [] } : null; d.mapRows = [];
@@ -247,12 +248,12 @@ function benchDraw() {
   // name (or on a line of their own when they do not fit), then one row per recording compared (V6d), each P px tall
   // (22, less down to 13 when the panel is short).
   function statsGeo(w, h, n, lines, k, endsLine) { var LH = 13, y0 = 4, Ls = lines || [], kk = k || 1, E = endsLine || [], text = 0, i;
-    for (i = 0; i < n; i++) text += (Ls[i] || 1) * LH + 6;
+    for (i = 0; i < n; i++) text += (Ls[i] || 1) * LH + (E[i] ? 12 : 0) + 6;
     var P = Math.max(22, Math.min(30, (h - 8 - text) / Math.max(1, n * kk))), ys = [], hs = [], y = y0, extra;   // S1: a box lane (12 px at least) and a dot strip
-    var need = []; for (i = 0; i < n; i++) need.push((Ls[i] || 1) * LH + 6 + kk * P);
+    var need = []; for (i = 0; i < n; i++) need.push((Ls[i] || 1) * LH + (E[i] ? 12 : 0) + 6 + kk * P);
     extra = Math.max(0, (h - 8 - need.reduce(function (t, x) { return t + x; }, 0)) / Math.max(1, n));
     for (i = 0; i < n; i++) { ys.push(y); hs.push(need[i] + extra); y += need[i] + extra; }
-    return { y0: y0, ys: ys, hs: hs, n: n, LH: LH, P: P, k: kk, rh: hs[0] || 35, RX: w - 8 }; }
+    return { y0: y0, ys: ys, hs: hs, n: n, LH: LH, P: P, k: kk, E: E, rh: hs[0] || 35, RX: w - 8 }; }
   // V6a: an electrode's offset across its row, a fixed function of its id that carries no meaning: the fractional part
   // of e times the golden ratio, mapped to -0.35 .. +0.35 of the row's band
   function jitter(e) { var f = (e * 0.6180339887498949) % 1; return (f - 0.5) * 0.7; }
@@ -262,12 +263,14 @@ function benchDraw() {
     // the two ends of a statistic's axis, beside its name's last line, as bare numbers (the unit is in the name), else not written
     // (they are in the hover)
     ctx.font = '11px ' + SANS; var lines = names.map(function (t) { return wrapAll(ctx, t, w - 12); });
-    var ends = d.boxes.map(function (b, i) { if (b.lo === '') return ''; var last = lines[i][lines[i].length - 1]; ctx.font = '11px ' + SANS; var room = w - 12 - ctx.measureText(last).width - 12; ctx.font = '10px ' + MONO;
-      var t2 = String(b.lo).split(/[ \u00a0]/)[0] + ' – ' + String(b.hi).split(/[ \u00a0]/)[0]; return ctx.measureText(t2).width <= room ? t2 : ''; });   // the unit is in the name (P3: once)
+    // T3: the axis's two ends are never dropped: beside the name's last line when they fit, else on a line of their own
+    var endsOwn = [], ends = d.boxes.map(function (b, i) { if (b.lo === '') { endsOwn.push(false); return ''; } var last = lines[i][lines[i].length - 1]; ctx.font = '11px ' + SANS; var room = w - 12 - ctx.measureText(last).width - 12; ctx.font = '10px ' + MONO;
+      var t2 = String(b.lo).split(/[ \u00a0]/)[0] + ' – ' + String(b.hi).split(/[ \u00a0]/)[0]; endsOwn.push(ctx.measureText(t2).width > room); return t2; });   // the unit is in the name (P3: once)
     // the full drawing may be taller than the canvas (its scroller): laid out at its full height, drawn at the offset
     // d.stTop, a line drawn only when it lies whole inside the canvas
-    var g0 = statsGeo(w, h, nb, lines.map(function (L) { return L.length; }), k), full = g0.ys.length ? g0.ys[g0.n - 1] + g0.hs[g0.n - 1] + 4 : h, off = Math.max(0, Math.min(d.stTop || 0, full - h));
-    var g = full > h + 0.5 ? statsGeo(w, full, nb, lines.map(function (L) { return L.length; }), k) : g0; d.geo = g; g.off = off; d.axes = []; d.off = off; d.full = Math.max(full, h);
+    d.ends = ends; d.endsOwn = endsOwn;
+    var g0 = statsGeo(w, h, nb, lines.map(function (L) { return L.length; }), k, endsOwn), full = g0.ys.length ? g0.ys[g0.n - 1] + g0.hs[g0.n - 1] + 4 : h, off = Math.max(0, Math.min(d.stTop || 0, full - h));
+    var g = full > h + 0.5 ? statsGeo(w, full, nb, lines.map(function (L) { return L.length; }), k, endsOwn) : g0; d.geo = g; g.off = off; d.axes = []; d.off = off; d.full = Math.max(full, h);
     var inV = function (yy, hh) { return yy - off - hh / 2 >= 0 && yy - off + hh / 2 <= h; };
     ctx.save(); ctx.translate(0, -off);
     ctx.font = '10px ' + MONO; var nW = ctx.measureText('n 9999').width + 6;
@@ -277,8 +280,8 @@ function benchDraw() {
       ctx.font = '11px ' + SANS; ctx.textBaseline = 'middle'; ctx.fillStyle = C.ink; ctx.textAlign = 'left'; L.forEach(function (t, q) { if (inV(y + 9 + q * g.LH, 12)) ctx.fillText(t, 6, y + 9 + q * g.LH); });
       d.axes.push({ axis: 'x', label: names[i] });
       if (i) { ctx.strokeStyle = C.hair || C.line; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(4, Math.round(y) + 0.5); ctx.lineTo(w - 4, Math.round(y) + 0.5); ctx.stroke(); }
-      var yr = y + L.length * g.LH + 4;
-      if (ends[i]) { ctx.font = '10px ' + MONO; ctx.fillStyle = C.muted; ctx.textAlign = 'right'; if (inV(y + 9 + (L.length - 1) * g.LH, 12)) ctx.fillText(ends[i], w - 8, y + 9 + (L.length - 1) * g.LH); }
+      var yr = y + L.length * g.LH + (endsOwn[i] ? 12 : 0) + 4;
+      if (ends[i]) { ctx.font = '10px ' + MONO; ctx.fillStyle = C.muted; ctx.textAlign = 'right'; var ye = y + 9 + (L.length - 1 + (endsOwn[i] ? 1 : 0)) * g.LH; if (inV(ye, 12)) ctx.fillText(ends[i], w - 8, ye); }
       var lo = b.vlo, hi = b.vhi; if (lo === null) { ctx.fillStyle = C.muted; ctx.textAlign = 'left'; if (inV(yr + g.P / 2, 12)) ctx.fillText('—', x0, yr + g.P / 2); return; } if (hi === lo) hi = lo + 1;
       var X = function (v) { return x0 + (v - lo) / (hi - lo) * (x1 - x0); };
       // S1 (round 6): each recording's row in two lanes: the box above (its whiskers and median), the dots in a strip
@@ -298,6 +301,8 @@ function benchDraw() {
         rec.x0 = x0; rec.x1 = x1; rec.X = { lo: lo, hi: hi }; d.drawn.push(rec); }); });
     if (d.hover && d.boxes[d.hover.i]) { ctx.strokeStyle = C.line; ctx.lineWidth = 1; ctx.strokeRect(2.5, Math.round(g.ys[d.hover.i]) + 0.5, w - 5, Math.round(g.hs[d.hover.i]) - 1); }
     ctx.restore();
+    // T3: a 12 px fade at the lower edge while more rows lie below (the caption stays at the panel's foot)
+    d.more = d.full > h + 0.5 && off < d.full - h - 0.5; if (d.more) { var gr = ctx.createLinearGradient ? ctx.createLinearGradient(0, h - 12, 0, h) : null; if (gr) { gr.addColorStop(0, 'rgba(0,0,0,0)'); gr.addColorStop(1, C.surface); ctx.fillStyle = gr; } else ctx.fillStyle = C.surface; ctx.fillRect(0, h - 12, w, 12); }
   }
   // a name on two lines: as many words as fit on the first, the rest (cut with an ellipsis) on the second
   function wrap2(ctx, t, wmax) { var w = String(t).split(' '), a = w[0], i = 1; while (i < w.length && ctx.measureText(a + ' ' + w[i]).width <= wmax) { a += ' ' + w[i]; i++; } return [fit(ctx, a, wmax), w.slice(i).join(' ')]; }

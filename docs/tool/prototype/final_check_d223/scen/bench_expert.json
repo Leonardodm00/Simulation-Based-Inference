@@ -1,0 +1,236 @@
+{
+"frame": "PrepBench",
+"sizes": [
+"1440x900",
+"1280x800",
+"1100x760"
+],
+"props": {
+"layer": "expert"
+},
+"steps": [
+{
+"name": "rest",
+"screenshot": true,
+"audit": true,
+"wait": "idle",
+"texts": true
+},
+{
+"name": "page_meta",
+"screenshot": true,
+"audit": true,
+"eval": "(function(){var I=window.__dc.inst; I.setState({page:'meta',more:null}); return 1})()",
+"texts": true
+},
+{
+"name": "page_state",
+"screenshot": true,
+"audit": true,
+"eval": "(function(){var I=window.__dc.inst; I.setState({page:'state',more:null}); return 1})()",
+"texts": true
+},
+{
+"name": "page_settings",
+"screenshot": true,
+"audit": true,
+"eval": "(function(){var I=window.__dc.inst; I.setState({page:'settings',more:null}); return 1})()",
+"texts": true
+},
+{
+"name": "page_comply",
+"screenshot": true,
+"audit": true,
+"eval": "(function(){var I=window.__dc.inst; I.setState({page:'comply',more:null}); return 1})()",
+"texts": true
+},
+{
+"name": "page_arrange",
+"screenshot": true,
+"audit": true,
+"eval": "(function(){var I=window.__dc.inst; I.setState({page:'arrange',more:null}); return 1})()",
+"texts": true
+},
+{
+"name": "page_tours",
+"screenshot": true,
+"audit": true,
+"eval": "(function(){var I=window.__dc.inst; I.setState({page:'tours'}); return 1})()",
+"texts": true
+},
+{
+"name": "close",
+"screenshot": true,
+"audit": true,
+"eval": "(function(){var I=window.__dc.inst; I.setState({page:null}); return 1})()"
+},
+{
+"name": "preset_Signal",
+"screenshot": true,
+"audit": true,
+"eval": "(function(){var I=window.__dc.inst; I._pickPreset('Signal'); I.setState({page:null,more:null}); return 1})()",
+"texts": true
+},
+{
+"name": "more_Signal_raster",
+"screenshot": true,
+"audit": true,
+"eval": "(function(){var I=window.__dc.inst; I.setState({more:'raster'}); return 1})()"
+},
+{
+"name": "nomore",
+"eval": "(function(){var I=window.__dc.inst; I.setState({more:null}); return 1})()"
+},
+{
+"name": "more_Signal_trace",
+"screenshot": true,
+"audit": true,
+"eval": "(function(){var I=window.__dc.inst; I.setState({more:'trace'}); return 1})()"
+},
+{
+"name": "nomore",
+"eval": "(function(){var I=window.__dc.inst; I.setState({more:null}); return 1})()"
+},
+{
+"name": "preset_Activity",
+"screenshot": true,
+"audit": true,
+"eval": "(function(){var I=window.__dc.inst; I._pickPreset('Activity'); I.setState({page:null,more:null}); return 1})()",
+"texts": true
+},
+{
+"name": "more_Activity_map",
+"screenshot": true,
+"audit": true,
+"eval": "(function(){var I=window.__dc.inst; I.setState({more:'map'}); return 1})()"
+},
+{
+"name": "nomore",
+"eval": "(function(){var I=window.__dc.inst; I.setState({more:null}); return 1})()"
+},
+{
+"name": "more_Activity_stats",
+"screenshot": true,
+"audit": true,
+"eval": "(function(){var I=window.__dc.inst; I.setState({more:'stats'}); return 1})()"
+},
+{
+"name": "nomore",
+"eval": "(function(){var I=window.__dc.inst; I.setState({more:null}); return 1})()"
+},
+{
+"name": "more_Activity_raster",
+"screenshot": true,
+"audit": true,
+"eval": "(function(){var I=window.__dc.inst; I.setState({more:'raster'}); return 1})()"
+},
+{
+"name": "nomore",
+"eval": "(function(){var I=window.__dc.inst; I.setState({more:null}); return 1})()"
+},
+{
+"name": "more_Activity_trace",
+"screenshot": true,
+"audit": true,
+"eval": "(function(){var I=window.__dc.inst; I.setState({more:'trace'}); return 1})()"
+},
+{
+"name": "nomore",
+"eval": "(function(){var I=window.__dc.inst; I.setState({more:null}); return 1})()"
+},
+{
+"name": "preset_Windows",
+"screenshot": true,
+"audit": true,
+"eval": "(function(){var I=window.__dc.inst; I._pickPreset('Windows'); I.setState({page:null,more:null}); return 1})()",
+"texts": true
+},
+{
+"name": "more_Windows_raster",
+"screenshot": true,
+"audit": true,
+"eval": "(function(){var I=window.__dc.inst; I.setState({more:'raster'}); return 1})()"
+},
+{
+"name": "nomore",
+"eval": "(function(){var I=window.__dc.inst; I.setState({more:null}); return 1})()"
+},
+{
+"name": "more_Windows_trace",
+"screenshot": true,
+"audit": true,
+"eval": "(function(){var I=window.__dc.inst; I.setState({more:'trace'}); return 1})()"
+},
+{
+"name": "nomore",
+"eval": "(function(){var I=window.__dc.inst; I.setState({more:null}); return 1})()"
+},
+{
+"name": "preset_Everything",
+"screenshot": true,
+"audit": true,
+"eval": "(function(){var I=window.__dc.inst; I._pickPreset('Everything'); I.setState({page:null,more:null}); return 1})()",
+"texts": true
+},
+{
+"name": "more_Everything_probe",
+"screenshot": true,
+"audit": true,
+"eval": "(function(){var I=window.__dc.inst; I.setState({more:'probe'}); return 1})()"
+},
+{
+"name": "nomore",
+"eval": "(function(){var I=window.__dc.inst; I.setState({more:null}); return 1})()"
+},
+{
+"name": "more_Everything_map",
+"screenshot": true,
+"audit": true,
+"eval": "(function(){var I=window.__dc.inst; I.setState({more:'map'}); return 1})()"
+},
+{
+"name": "nomore",
+"eval": "(function(){var I=window.__dc.inst; I.setState({more:null}); return 1})()"
+},
+{
+"name": "more_Everything_stats",
+"screenshot": true,
+"audit": true,
+"eval": "(function(){var I=window.__dc.inst; I.setState({more:'stats'}); return 1})()"
+},
+{
+"name": "nomore",
+"eval": "(function(){var I=window.__dc.inst; I.setState({more:null}); return 1})()"
+},
+{
+"name": "more_Everything_checks",
+"screenshot": true,
+"audit": true,
+"eval": "(function(){var I=window.__dc.inst; I.setState({more:'checks'}); return 1})()"
+},
+{
+"name": "nomore",
+"eval": "(function(){var I=window.__dc.inst; I.setState({more:null}); return 1})()"
+},
+{
+"name": "more_Everything_raster",
+"screenshot": true,
+"audit": true,
+"eval": "(function(){var I=window.__dc.inst; I.setState({more:'raster'}); return 1})()"
+},
+{
+"name": "nomore",
+"eval": "(function(){var I=window.__dc.inst; I.setState({more:null}); return 1})()"
+},
+{
+"name": "more_Everything_trace",
+"screenshot": true,
+"audit": true,
+"eval": "(function(){var I=window.__dc.inst; I.setState({more:'trace'}); return 1})()"
+},
+{
+"name": "nomore",
+"eval": "(function(){var I=window.__dc.inst; I.setState({more:null}); return 1})()"
+}
+]
+}

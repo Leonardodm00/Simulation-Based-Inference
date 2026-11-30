@@ -1,0 +1,2 @@
+{ "frame": "Analysis", "sizes": ["1440x900"], "props": {"layer":"expert"}, "steps": [
+ { "name": "rest", "wait": "idle", "screenshot": true, "audit": true, "texts": true, "eval": "Array.from(document.querySelectorAll('[data-tour]')).map(e => e.getAttribute('data-tour')).join(' ')" } ] }

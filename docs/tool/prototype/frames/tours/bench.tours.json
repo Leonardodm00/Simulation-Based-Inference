@@ -179,6 +179,62 @@
      }
     },
     {
+     "target": "layer-menu-btn",
+     "title": "On a narrow window",
+     "text": {
+      "guided": "Below 1380 px the layers become one menu.",
+      "standard": "This button opens it.",
+      "expert": "The palettes too, at the right end.",
+      "author": "The link then reads Analysis."
+     },
+     "action": "layerMenu",
+     "expect": "layerMenu"
+    },
+    {
+     "target": "layer-menu",
+     "title": "The layers",
+     "text": {
+      "guided": "The four layers of use.",
+      "standard": "Guided, Standard, Expert, Author.",
+      "expert": "Escape closes the menu.",
+      "author": "The same as the tabs on a wide window."
+     }
+    },
+    {
+     "target": "pal-menu-btn",
+     "title": "The palettes",
+     "text": {
+      "guided": "The palette menu.",
+      "standard": "Four palettes, light and dark.",
+      "expert": "Escape closes it.",
+      "author": "A view choice."
+     },
+     "action": "palMenu",
+     "expect": "palMenu"
+    },
+    {
+     "target": "pal-menu",
+     "title": "Choose a palette",
+     "text": {
+      "guided": "One palette for the whole frame.",
+      "standard": "Ramps and marks follow.",
+      "expert": "Choosing one closes the menu.",
+      "author": "Nothing is recomputed."
+     }
+    },
+    {
+     "target": "pal-menu-btn",
+     "title": "Close the menu",
+     "text": {
+      "guided": "Close the menu again.",
+      "standard": "Escape, or this button.",
+      "expert": "The page is as it was.",
+      "author": "One menu at a time."
+     },
+     "action": "menusClosed",
+     "expect": "menusClosed"
+    },
+    {
      "target": "statusbar",
      "title": "The status bar",
      "text": {
@@ -214,7 +270,7 @@
      "text": {
       "guided": "The steps applied so far.",
       "standard": "Each chip opens the State page.",
-      "expert": "Filter and reference appear only when set.",
+      "expert": "Band-pass, reference and detection: the chain at rest.",
       "author": "They are proposed for the tool."
      }
     },
@@ -361,7 +417,7 @@
      "title": "The object's chain",
      "text": {
       "guided": "The steps the recording object records, in order.",
-      "standard": "With no filter or reference, only the raw recording.",
+      "standard": "The file as read, the band-pass, the median reference.",
       "expert": "Each step with its arguments and is_filtered, read from the object.",
       "author": "Filter and reference are proposed for the tool."
      }
@@ -668,27 +724,27 @@
     },
     {
      "target": "ctl-raw_bandpass_hz",
-     "title": "A band-pass",
+     "title": "The band-pass",
      "text": {
-      "guided": "Choose the 300 to 3000 Hz band-pass.",
-      "standard": "The raw voltage is redrawn, filtered: a Butterworth of order 2, forward and backward.",
+      "guided": "The chain starts with a 300 to 3000 Hz band-pass; choose 300 to 5000 Hz.",
+      "standard": "The raw traces are redrawn: a Butterworth of order 2, forward and backward.",
       "expert": "Proposed: the code applies no filter today.",
-      "author": "Written under _proposed in the configuration."
+      "author": "Written under _proposed in the configuration; Off switches it off."
      },
-     "action": "bp3000",
-     "expect": "bp3000"
+     "action": "bp5000",
+     "expect": "bp5000"
     },
     {
      "target": "ctl-raw_reference",
-     "title": "A reference",
+     "title": "The reference",
      "text": {
-      "guided": "Choose the median reference.",
-      "standard": "Each sample minus the median of the electrodes of its probe row.",
+      "guided": "The chain then takes the median reference; choose the average.",
+      "standard": "Each sample minus the mean of the electrodes of its probe row.",
       "expert": "Proposed, like the filter.",
-      "author": "SpikeInterface's common_reference with one group per row."
+      "author": "SpikeInterface's common_reference with one group per row; None switches it off."
      },
-     "action": "refMedian",
-     "expect": "refMedian"
+     "action": "refAverage",
+     "expect": "refAverage"
     },
     {
      "target": "ctl-detect_threshold",
@@ -728,7 +784,7 @@
      "target": "status-steps",
      "title": "The steps",
      "text": {
-      "guided": "The status bar now lists band-pass and reference.",
+      "guided": "The status bar lists band-pass, reference and detection.",
       "standard": "Each opens the State page.",
       "expert": "Their chain is the one the State page shows.",
       "author": "Proposed for the tool."
@@ -980,6 +1036,16 @@
       "standard": "Light is little, dark is much (or the reverse on black).",
       "expert": "Colours interpolated between seven steps of one hue.",
       "author": "Never a rainbow."
+     }
+    },
+    {
+     "target": "map-removed",
+     "title": "Removed electrodes",
+     "text": {
+      "guided": "The count of electrodes left out of the map.",
+      "standard": "Excluded by hand, below or above the thresholds, or undefined.",
+      "expert": "Never coloured as zero.",
+      "author": "Hover one to see why."
      }
     },
     {

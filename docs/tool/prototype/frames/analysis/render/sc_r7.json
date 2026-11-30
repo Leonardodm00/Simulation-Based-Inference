@@ -1,0 +1,193 @@
+{
+ "frame": "Analysis",
+ "sizes": [
+  "1280x800",
+  "1100x760"
+ ],
+ "props": {
+  "layer": "standard",
+  "font": "Lato"
+ },
+ "steps": [
+  {
+   "name": "rest",
+   "wait": "idle"
+  },
+  {
+   "name": "so",
+   "click": "tour:more-stats"
+  },
+  {
+   "name": "c2",
+   "click": "text:culture_02"
+  },
+  {
+   "name": "cmp",
+   "key": "Escape",
+   "screenshot": true,
+   "audit": true
+  },
+  {
+   "name": "arr",
+   "click": "tour:rail-arrange"
+  },
+  {
+   "name": "r-one",
+   "click": "text:Reset"
+  },
+  {
+   "name": "a-one",
+   "click": "name:One",
+   "screenshot": true,
+   "audit": true
+  },
+  {
+   "name": "r-main-strip",
+   "click": "text:Reset"
+  },
+  {
+   "name": "a-main-strip",
+   "click": "name:Main and strip",
+   "screenshot": true,
+   "audit": true
+  },
+  {
+   "name": "r-two-rows",
+   "click": "text:Reset"
+  },
+  {
+   "name": "a-two-rows",
+   "click": "name:Two rows",
+   "screenshot": true,
+   "audit": true
+  },
+  {
+   "name": "r-rows-three",
+   "click": "text:Reset"
+  },
+  {
+   "name": "a-rows-three",
+   "click": "name:Main and two strips",
+   "screenshot": true,
+   "audit": true
+  },
+  {
+   "name": "r-two-columns",
+   "click": "text:Reset"
+  },
+  {
+   "name": "a-two-columns",
+   "click": "name:Two columns",
+   "screenshot": true,
+   "audit": true
+  },
+  {
+   "name": "r-side-main",
+   "click": "text:Reset"
+  },
+  {
+   "name": "a-side-main",
+   "click": "name:Side and main",
+   "screenshot": true,
+   "audit": true
+  },
+  {
+   "name": "r-side-two",
+   "click": "text:Reset"
+  },
+  {
+   "name": "a-side-two",
+   "click": "name:Side, main and strip",
+   "screenshot": true,
+   "audit": true
+  },
+  {
+   "name": "r-side2-two",
+   "click": "text:Reset"
+  },
+  {
+   "name": "a-side2-two",
+   "click": "name:Two and two",
+   "screenshot": true,
+   "audit": true
+  },
+  {
+   "name": "r-side2-strip",
+   "click": "text:Reset"
+  },
+  {
+   "name": "a-side2-strip",
+   "click": "name:Two, main and strip",
+   "screenshot": true,
+   "audit": true
+  },
+  {
+   "name": "r-side3-strip",
+   "click": "text:Reset"
+  },
+  {
+   "name": "a-side3-strip",
+   "click": "name:Three, main and strip",
+   "screenshot": true,
+   "audit": true
+  },
+  {
+   "name": "r-top3-main",
+   "click": "text:Reset"
+  },
+  {
+   "name": "a-top3-main",
+   "click": "name:Three above a main",
+   "screenshot": true,
+   "audit": true
+  },
+  {
+   "name": "r-top4-strip",
+   "click": "text:Reset"
+  },
+  {
+   "name": "a-top4-strip",
+   "click": "name:Four above a main and strip",
+   "screenshot": true,
+   "audit": true
+  },
+  {
+   "name": "close",
+   "click": "tour:sheet-close"
+  },
+  {
+   "name": "reset2",
+   "eval": "1"
+  },
+  {
+   "name": "settings",
+   "click": "tour:rail-settings"
+  },
+  {
+   "name": "span",
+   "eval": "(async()=>{const h=document.querySelector('.hd[data-h=\"0\"]'); if(!h) return 'no handle'; h.focus(); for(let i=0;i<10;i++){ h.dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowRight',shiftKey:true,bubbles:true})); await new Promise(z=>setTimeout(z,60)); } return 'ok';})()"
+  },
+  {
+   "name": "span-shot",
+   "screenshot": true,
+   "audit": true
+  },
+  {
+   "name": "close2",
+   "click": "tour:sheet-close",
+   "screenshot": true,
+   "audit": true
+  },
+  {
+   "name": "mo",
+   "click": "tour:more-map"
+  },
+  {
+   "name": "wait",
+   "click": "text:Recompute",
+   "waitMax": 60,
+   "screenshot": true,
+   "audit": true
+  }
+ ]
+}

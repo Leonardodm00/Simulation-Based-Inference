@@ -84,6 +84,8 @@ sc-if,sc-for{display:contents}
 .wb-top{flex:none;display:flex;align-items:center;gap:10px;padding:0 10px;border-bottom:1px solid var(--line);white-space:nowrap;min-width:0}
 .wb-name{font-size:14px;font-weight:var(--bold)}
 @media (max-width:1279px){.wb-top .wb-btn{padding:0 7px}.wb-name{font-size:13px}}
+.wb-narrow{display:none!important}
+@media (max-width:1379px){.wb-wide{display:none!important}.wb-narrow{display:inline-flex!important}}
 .wb-grow{flex-grow:1}
 .wb-row{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
 .wb-tabs{display:flex;gap:10px}
@@ -124,10 +126,11 @@ sc-if,sc-for{display:contents}
 .wb-wait{position:absolute;left:50%;bottom:6px;transform:translateX(-50%);font-size:11.5px;background:var(--surface);padding:2px 8px;border-radius:4px;white-space:nowrap}
 .wb-empty{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:var(--muted);font-size:12px}
 .wb-tip{position:absolute;pointer-events:none;font-family:@MONO@;font-size:11px;background:var(--surface);border:1px solid var(--line);border-radius:4px;padding:2px 6px;white-space:nowrap}
-.wb-scale{flex:none;display:flex;align-items:center;gap:6px;padding:0 8px;font-size:11px;color:var(--muted);white-space:nowrap;overflow:hidden}
+.wb-scale{flex:none;display:flex;flex-wrap:wrap;align-items:center;align-content:center;gap:0 6px;padding:0 8px;font-size:11px;line-height:22px;color:var(--muted);white-space:nowrap;overflow:hidden;box-sizing:border-box}
+.wb-sgrp{display:inline-flex;align-items:center;gap:6px;flex:1 1 auto;min-width:0;max-width:260px}
 .wb-kn{font-family:var(--sans);font-size:12px;color:var(--muted)}
 .wb-lib{display:inline-block;margin:0;font-family:@MONO@;font-size:10.5px;color:var(--muted);opacity:.75;overflow-wrap:anywhere}
-.wb-wrap{min-width:0;padding:4px 0;line-height:1.35;overflow-wrap:break-word}
+.wb-wrap{min-width:0;padding:4px 0;line-height:1.35;overflow-wrap:normal;hyphens:auto}
 .wb-ell{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;padding:3px 0;line-height:1.4}
 .wb-pc{flex:1;position:relative;min-height:0}
 .wb-legend{flex:none;display:flex;flex-wrap:wrap;align-content:center;align-items:center;gap:0 12px;padding:0 8px;font-size:11.5px;color:var(--ink);white-space:nowrap;overflow:hidden;box-sizing:border-box}
@@ -145,13 +148,14 @@ sc-if,sc-for{display:contents}
 .wb-thumb i{position:absolute;box-sizing:border-box;border:1px solid var(--hair2);border-radius:1px}
 
 .wb-ramp{display:flex;flex:1 0 24px;max-width:160px;height:8px}
+.wb-phn{gap:2px;padding:0 0 0 6px}.wb-phn .wb-quiet{min-width:26px;padding:0 3px}
 .wb-scalen{flex:none;display:flex;align-items:flex-end;padding:0 8px;font-size:11px;line-height:1.3;color:var(--muted);overflow-wrap:break-word;box-sizing:border-box}
 .wb-ramp span{flex:1}
 .wb-pop{position:absolute;z-index:5;right:4px;width:300px;max-width:calc(100vw - 80px);overflow-y:auto;padding:4px 12px 10px;box-sizing:border-box;background:var(--surface);border:1px solid var(--hair2);border-radius:4px;box-shadow:var(--shadow)}
 .wb-opt{padding:4px 4px 6px;border-bottom:1px solid var(--hair);border-radius:2px}
 .wb-ih{display:flex;align-items:center;gap:8px;min-height:38px}
-.wb-in{flex:1;min-width:0;font-size:12.5px}
-.wb-iv{font-family:@MONO@;font-size:12px;text-align:right;overflow-wrap:anywhere}
+.wb-in{flex:1 1 40%;min-width:30%;font-size:12.5px}
+.wb-iv{flex:0 1 auto;min-width:0;font-family:@MONO@;font-size:12px;text-align:right;overflow-wrap:anywhere}
 .wb-code{margin:0;font-family:@MONO@;font-size:11px;color:var(--muted);overflow-wrap:anywhere}
 .wb-note{margin:2px 0 0;font-size:11.5px;color:var(--muted)}
 .wb-tag{display:inline-block;font-size:11px;padding:0 5px;border:1px solid var(--line);border-radius:3px;color:var(--muted);white-space:nowrap}
@@ -184,7 +188,7 @@ sc-if,sc-for{display:contents}
 .wb-pre{margin:4px 0;padding:8px 10px;border:1px solid var(--line);border-radius:4px;font-family:@MONO@;font-size:11px;line-height:1.45;white-space:pre;overflow:auto;max-height:280px}
 .wb-step{border-left:2px solid var(--line);padding:4px 0 6px 10px;margin:6px 0}
 .wb-crow{display:grid;grid-template-columns:16px minmax(0,1.3fr) minmax(0,.9fr) minmax(0,.9fr) auto;align-items:center;gap:6px;min-height:34px;font-size:12px;border-bottom:1px solid var(--hair)}
-.wb-crow2{display:grid;grid-template-columns:16px minmax(0,1fr) auto auto;align-items:center;gap:6px;min-height:34px;font-size:12px;border-bottom:1px solid var(--hair)}
+.wb-crow2{display:grid;grid-template-columns:16px minmax(min-content,1fr) auto auto;align-items:center;gap:6px;min-height:34px;font-size:12px;border-bottom:1px solid var(--hair)}
 .wb-cls{margin:12px 0 2px;font-size:12px;font-weight:var(--bold);color:var(--muted);display:flex;gap:8px;align-items:center}
 .wb-flag{color:var(--flag);font-weight:var(--bold)}
 .wb-prob{margin:2px 0;font-size:11.5px;color:var(--flag)}
@@ -344,14 +348,14 @@ ARRANGE_PAGE = """<sc-if value="{{ pgArrange }}" hint-placeholder-val="{{ false 
 LEGEND = """<div class="wb-legend" data-tour="legend" style="height: {{ @LH@ }}px"><sc-for list="{{ @L@ }}" as="lg" hint-placeholder-count="3"><span class="wb-lgi" data-tour="{{ lg.tour }}"><svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><rect x="2" y="2" width="12" height="12" fill="none" stroke="{{ lg.col }}" stroke-width="{{ lg.sw }}" stroke-dasharray="{{ lg.dash }}"></rect><path d="{{ lg.cross }}" stroke="{{ lg.col }}" stroke-width="1.4"></path></svg><span>{{ lg.label }}</span></span></sc-for></div>"""
 
 PANELS_M = """<sc-for list="{{ panels }}" as="p" hint-placeholder-count="3"><section class="wb-panel" data-tour="{{ p.tour }}" aria-label="{{ p.title }}" style="left: {{ p.l }}px; top: {{ p.t }}px; width: {{ p.w }}px; height: {{ p.h }}px"><div class="wb-pi">
-<div class="wb-ph" style="height: {{ geo.hdrH }}px"><span class="wb-pt">{{ p.title }}</span><sc-if value="{{ p.hasView }}" hint-placeholder-val="{{ false }}"><span class="wb-row wb-hv" data-tour="raster-view" role="group" aria-label="Raster or raw traces">@VCH@</span></sc-if><sc-if value="{{ p.hasProv }}" hint-placeholder-val="{{ true }}"><span class="wb-prov" data-tour="prov">{{ p.how }}</span></sc-if><span class="wb-grow"></span>
+<div class="{{ p.hdrCls }}" style="height: {{ geo.hdrH }}px"><span class="wb-pt">{{ p.title }}</span><sc-if value="{{ p.hasView }}" hint-placeholder-val="{{ false }}"><span class="wb-row wb-hv" data-tour="raster-view" role="group" aria-label="Raster or raw traces">@VCH@</span></sc-if><sc-if value="{{ p.hasProv }}" hint-placeholder-val="{{ true }}"><span class="wb-prov" data-tour="prov">{{ p.how }}</span></sc-if><span class="wb-grow"></span>
 <button type="button" class="wb-btn wb-quiet" data-tour="{{ p.moreTour }}" aria-label="{{ p.moreAria }}" aria-expanded="{{ p.moreOn }}" onClick="{{ p.more }}">⋯</button><button type="button" class="wb-btn wb-quiet" data-tour="{{ p.expTour }}" aria-label="{{ p.expandAria }}" onClick="{{ p.expand }}">{{ p.expLabel }}</button></div>
 <div class="wb-pb"><div class="wb-pc" style="overflow-y: {{ p.pcOver }}" onScroll="{{ p.pcScroll }}"><sc-if value="{{ p.isCanvas }}" hint-placeholder-val="{{ true }}"><div class="wb-cvw" style="height: {{ p.cvH }}"><canvas class="wb-cv" ref="{{ p.setCanvas }}" data-h="160" style="cursor: {{ p.cursor }}; touch-action: none; position: {{ p.cvPos }}; height: {{ p.cvCH }}" tabindex="0" role="img" aria-label="{{ p.aria }}" onPointerDown="{{ p.th.down }}" onPointerMove="{{ p.th.move }}" onPointerUp="{{ p.th.up }}" onPointerLeave="{{ p.leave }}" onDoubleClick="{{ p.th.dbl }}" onKeyDown="{{ p.th.key }}"></canvas></div></sc-if>
 <sc-if value="{{ p.isChecks }}" hint-placeholder-val="{{ false }}"><div style="padding: 0 8px; overflow-y: auto; height: 100%"><sc-for list="{{ p.checkRows }}" as="kr" hint-placeholder-count="5"><div class="wb-crow2" data-tour="{{ kr.tour }}"><span style="color: {{ kr.col }}; font-weight: var(--bold)">{{ kr.mark }}</span><span class="wb-wrap">@KRL@</span><span class="wb-mono">{{ kr.mine }}</span>@KRI@</div></sc-for></div></sc-if>
 <sc-if value="{{ p.hasHover }}" hint-placeholder-val="{{ false }}"><span class="wb-tip" role="status" style="left: {{ p.hoverX }}px; top: {{ p.hoverY }}px">{{ p.hoverText }}</span></sc-if>
 <sc-if value="{{ p.hasEmpty }}" hint-placeholder-val="{{ false }}"><span class="wb-empty">{{ p.empty }}</span></sc-if>
 <sc-if value="{{ p.waiting }}" hint-placeholder-val="{{ false }}"><span class="wb-wait" role="status">{{ p.waitLabel }}</span></sc-if></div>
-<sc-if value="{{ p.hasScale }}" hint-placeholder-val="{{ false }}"><sc-if value="{{ p.scaleTwo }}" hint-placeholder-val="{{ false }}"><div class="wb-scalen" data-tour="map-scale-name" style="height: {{ p.scaleNameH }}px">{{ p.scaleName }}</div></sc-if><div class="wb-scale" data-tour="map-scale" style="height: {{ p.scaleH }}px"><span class="wb-mono">{{ p.scaleLo }}</span><span class="wb-ramp" aria-hidden="true"><sc-for list="{{ p.scaleSteps }}" as="sw" hint-placeholder-count="7"><span style="background: {{ sw.c }}"></span></sc-for></span><span class="wb-mono">{{ p.scaleHi }}</span><sc-if value="{{ p.scaleOne }}" hint-placeholder-val="{{ true }}"><span>{{ p.scaleName }}</span></sc-if></div></sc-if>
+<sc-if value="{{ p.hasScale }}" hint-placeholder-val="{{ false }}"><div class="wb-scale" data-tour="map-scale" style="height: {{ p.scaleBoxH }}px"><span data-tour="map-scale-name">{{ p.scaleName }}</span><span class="wb-sgrp"><span class="wb-mono">{{ p.scaleLo }}</span><span class="wb-ramp" aria-hidden="true"><sc-for list="{{ p.scaleSteps }}" as="sw" hint-placeholder-count="7"><span style="background: {{ sw.c }}"></span></sc-for></span><span class="wb-mono">{{ p.scaleHi }}</span></span><span class="wb-mut" data-tour="map-removed">{{ p.scaleRemoved }}</span></div></sc-if>
 <sc-if value="{{ p.hasCap }}" hint-placeholder-val="{{ false }}"><div class="wb-cap" data-tour="stats-caption" style="height: {{ p.capH }}px"><span>{{ p.capText }}</span><sc-if value="{{ p.hasCapSpan }}" hint-placeholder-val="{{ false }}"><br><span class="wb-mono">{{ p.capSpan }}</span></sc-if></div></sc-if>
 <sc-if value="{{ p.hasLegend }}" hint-placeholder-val="{{ false }}">@LEG@</sc-if></div>
 <sc-if value="{{ p.moreOn }}" hint-placeholder-val="{{ false }}"><div class="wb-pop" data-tour="popover" role="dialog" aria-label="{{ p.moreAria }}" style="top: {{ p.popTop }}; bottom: {{ p.popBottom }}; max-height: {{ p.popMax }}px"><sc-for list="{{ p.opts }}" as="o" hint-placeholder-count="3">@OPTO@</sc-for>
@@ -399,14 +403,16 @@ MARKUP = """<div class="{{ rootCls }}" ref="{{ setRoot }}" onKeyDown="{{ onKey }
 <span class="wb-name" data-tour="layout-name">Preprocessing workbench</span>
 <sc-if value="{{ recMany }}" hint-placeholder-val="{{ true }}"><button type="button" class="wb-btn wb-quiet wb-mono" data-tour="rec-chooser" aria-haspopup="listbox" aria-expanded="{{ recMenuOn }}" onClick="{{ toggleRec }}">{{ recName }} ▾</button></sc-if><sc-if value="{{ recOne }}" hint-placeholder-val="{{ false }}"><span class="wb-mono" data-tour="rec-chooser">{{ recName }}</span></sc-if>
 <button type="button" class="wb-btn wb-quiet" data-tour="workflow" aria-haspopup="listbox" aria-expanded="{{ wfMenuOn }}" onClick="{{ toggleWf }}">{{ wfLabel }} ▾</button>@IWF@
-<a class="wb-btn wb-quiet" data-tour="link-analysis" href="Analysis.dc.html" title="{{ analysisHover }}">Data analysis</a>
+<a class="wb-btn wb-quiet" data-tour="link-analysis" href="Analysis.dc.html" title="{{ analysisHover }}" aria-label="Data analysis"><span class="wb-wide">Data analysis</span><span class="wb-narrow">Analysis</span></a>
 <span class="wb-grow"></span>
-<nav class="wb-tabs" aria-label="Layer of use" data-tour="layers"><sc-for list="{{ layerTabs }}" as="ly" hint-placeholder-count="4"><button type="button" class="wb-tab" aria-current="{{ ly.on }}" onClick="{{ ly.pick }}" style="font-weight: {{ ly.weight }}; color: {{ ly.color }}; border-bottom: {{ ly.border }}">{{ ly.label }}</button></sc-for></nav>
+<button type="button" class="wb-btn wb-quiet wb-narrow" data-tour="layer-menu-btn" aria-haspopup="listbox" aria-expanded="{{ layerMenuOn }}" aria-label="Layer of use: {{ layerNow }}" onClick="{{ toggleLayer }}">{{ layerNow }} ▾</button><nav class="wb-tabs wb-wide" aria-label="Layer of use" data-tour="layers"><sc-for list="{{ layerTabs }}" as="ly" hint-placeholder-count="4"><button type="button" class="wb-tab" aria-current="{{ ly.on }}" onClick="{{ ly.pick }}" style="font-weight: {{ ly.weight }}; color: {{ ly.color }}; border-bottom: {{ ly.border }}">{{ ly.label }}</button></sc-for></nav>
 <button type="button" class="wb-btn" data-tour="explain-switch" role="switch" aria-checked="{{ explainOn }}" onClick="{{ toggleExplain }}">{{ explainLabel }}</button>
 <button type="button" class="wb-btn" data-tour="pause" aria-pressed="{{ paused }}" onClick="{{ togglePause }}">{{ pauseLabel }}</button>
-<div class="wb-row" role="group" aria-label="Palette" data-tour="palettes" style="gap: 0; flex-wrap: nowrap"><sc-for list="{{ palettes }}" as="pp" hint-placeholder-count="4"><button type="button" class="wb-sw" aria-label="Palette {{ pp.label }}" aria-pressed="{{ pp.on }}" onClick="{{ pp.pick }}"><span style="background: {{ pp.ground }}; border: 1px solid {{ pp.line }}; box-shadow: {{ pp.ring }}"><span style="display: block; width: 8px; height: 16px; margin-left: 8px; background: {{ pp.accent }}"></span></span></button></sc-for></div>
+<button type="button" class="wb-sw wb-narrow" data-tour="pal-menu-btn" aria-haspopup="listbox" aria-expanded="{{ palMenuOn }}" aria-label="Palette {{ palNow.label }}: choose another" onClick="{{ togglePal }}"><span style="background: {{ palNow.ground }}; border: 1px solid {{ palNow.line }}"><span style="display: block; width: 8px; height: 16px; margin-left: 8px; background: {{ palNow.accent }}"></span></span></button><div class="wb-row wb-wide" role="group" aria-label="Palette" data-tour="palettes" style="gap: 0; flex-wrap: nowrap"><sc-for list="{{ palettes }}" as="pp" hint-placeholder-count="4"><button type="button" class="wb-sw" aria-label="Palette {{ pp.label }}" aria-pressed="{{ pp.on }}" onClick="{{ pp.pick }}"><span style="background: {{ pp.ground }}; border: 1px solid {{ pp.line }}; box-shadow: {{ pp.ring }}"><span style="display: block; width: 8px; height: 16px; margin-left: 8px; background: {{ pp.accent }}"></span></span></button></sc-for></div>
 </header>
 <sc-if value="{{ wfMenuOn }}" hint-placeholder-val="{{ false }}"><div class="wb-menu" data-tour="workflow-menu" role="listbox" aria-label="Workflow" style="left: 190px; top: {{ geo.topH }}px"><sc-for list="{{ wfItems }}" as="wi" hint-placeholder-count="4"><button type="button" class="wb-mi" role="option" aria-selected="{{ wi.on }}" onClick="{{ wi.pick }}"><span class="wb-mono">{{ wi.mark }}</span><span>{{ wi.label }}</span></button></sc-for></div></sc-if>
+<sc-if value="{{ layerMenuOn }}" hint-placeholder-val="{{ false }}"><div class="wb-menu" data-tour="layer-menu" role="listbox" aria-label="Layer of use" style="right: 150px; top: {{ geo.topH }}px"><sc-for list="{{ layerItems }}" as="li2" hint-placeholder-count="4"><button type="button" class="wb-mi" role="option" aria-selected="{{ li2.on }}" onClick="{{ li2.pick }}"><span class="wb-mono">{{ li2.mark }}</span><span>{{ li2.label }}</span></button></sc-for></div></sc-if>
+<sc-if value="{{ palMenuOn }}" hint-placeholder-val="{{ false }}"><div class="wb-menu" data-tour="pal-menu" role="listbox" aria-label="Palette" style="right: 8px; top: {{ geo.topH }}px"><sc-for list="{{ palItems }}" as="pi2" hint-placeholder-count="4"><button type="button" class="wb-mi" role="option" aria-selected="{{ pi2.on }}" aria-label="Palette {{ pi2.label }}" onClick="{{ pi2.pick }}"><span class="wb-sw" style="pointer-events: none"><span style="background: {{ pi2.ground }}; border: 1px solid {{ pi2.line }}; box-shadow: {{ pi2.ring }}"><span style="display: block; width: 8px; height: 16px; margin-left: 8px; background: {{ pi2.accent }}"></span></span></span><span>{{ pi2.label }}</span></button></sc-for></div></sc-if>
 <sc-if value="{{ recMenuOn }}" hint-placeholder-val="{{ false }}"><div class="wb-menu" data-tour="rec-menu" role="listbox" aria-label="Recordings" style="left: 200px; top: {{ geo.topH }}px"><sc-for list="{{ recList }}" as="rl" hint-placeholder-count="2"><button type="button" class="wb-rec" role="option" aria-selected="{{ rl.on }}" onClick="{{ rl.pick }}" style="background: {{ rl.bg }}"><span class="wb-mono">{{ rl.name }}</span><span class="wb-row"><sc-if value="{{ rl.saved }}" hint-placeholder-val="{{ false }}"><span class="wb-tag">{{ rl.savedLabel }}</span></sc-if><span class="wb-mono wb-mut">{{ rl.dur }}</span></span></button></sc-for></div></sc-if>
 <div class="wb-main">
 <nav class="wb-rail" data-tour="rail" aria-label="Pages of the workbench" style="width: {{ geo.railW }}px"><sc-for list="{{ railItems }}" as="r" hint-placeholder-count="5"><button type="button" class="wb-rb" data-tour="{{ r.tour }}" aria-label="{{ r.label }}" title="{{ r.label }}" aria-pressed="{{ r.on }}" onClick="{{ r.pick }}"><i style="background: {{ r.bar }}"></i>@RICON@</button></sc-for>

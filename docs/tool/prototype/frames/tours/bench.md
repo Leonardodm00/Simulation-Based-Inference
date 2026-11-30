@@ -8,7 +8,7 @@ The workbench prepares one recording for a model, from raw voltage (spike detect
 
 ## The recordings in this page
 
-The page works on the recordings found at the path the user gives. In this page they are two generated files: culture_01 (voltage, 30 s, 144 electrodes on a 12 x 12 patch at 60 um) and culture_02 (spike trains, 24 s, another seed), written by the frame's script bench_signal.js and read back through SpikeInterface by bench_meta.py; the Metadata page names the file and the script in its provenance. While a tutorial runs, the page switches to the tutorial's two recordings and the status bar says "tutorial data".
+The page works on the recordings found at the path the user gives. In this page they are two generated files: culture_01 (voltage, 30 s, 144 electrodes on a 12 x 12 patch at 60 um) and culture_03 (spike trains, 24 s, another seed), written by the frame's script bench_signal.js and read back through SpikeInterface by bench_meta.py; the Metadata page names the file and the script in its provenance. While a tutorial runs, the page switches to the tutorial's two recordings and the status bar says "tutorial data".
 
 ## How the screen is organised
 
@@ -20,7 +20,7 @@ The Synthetic tutorial data are the synthetic project's simulated cultures: a si
 
 ## Tour 1: The workbench at a glance
 
-The panels, a panel's options, expanding a panel, the rail, the status bar. About 4 min, 21 steps.
+The panels, a panel's options, expanding a panel, the rail, the status bar. About 4 min, 26 steps.
 
 1. **Start.** The Synthetic tutorial data are the synthetic project's simulated cultures: a simulator of 100 neurons draws their spikes from known parameters, so the true parameters are known. Its simulated bank records a bin width of 0.01 s, windows of W = 18000 bins and T_win = 180 s, and no number of electrodes.
 2. **The layout.** It prepares one recording for a model, from raw voltage or spike trains to the windows.
@@ -38,11 +38,16 @@ The panels, a panel's options, expanding a panel, the rail, the status bar. Abou
 14. **Back to the panels.** The arrangement is as it was.
 15. **The rail.** Metadata, State, Settings, Compliance, Arrangement: one page at a time, beside the rail.
 16. **The workflow.** Four workflows contain a preprocessing step; it decides whether the compliance is checked.
-17. **The status bar.** One row; each chip opens its page.
-18. **The recording.** One recording at a time.
-19. **The span.** Every panel draws this preview span.
-20. **The steps.** Each chip opens the State page.
-21. **The compliance mark.** It opens the Compliance page.
+17. **On a narrow window.** This button opens it.
+18. **The layers.** Guided, Standard, Expert, Author.
+19. **The palettes.** Four palettes, light and dark.
+20. **Choose a palette.** Ramps and marks follow.
+21. **Close the menu.** Escape, or this button.
+22. **The status bar.** One row; each chip opens its page.
+23. **The recording.** One recording at a time.
+24. **The span.** Every panel draws this preview span.
+25. **The steps.** Each chip opens the State page.
+26. **The compliance mark.** It opens the Compliance page.
 
 **In more detail.** The shell is the same in every working layout: a top bar of one row, a rail whose buttons open one page at a time as a side sheet, the panels in an arrangement of columns and slots (each panel as tall as its content needs), and a status bar of one row. A panel's header holds its name, its provenance mark, its options and its expand button.
 
@@ -61,7 +66,7 @@ The Metadata page, the filter, the State page, closing a page. About 4 min, 17 s
 9. **Provenance.** What it was built from: the file and its options.
 10. **Open State.** Which preprocessing steps were done.
 11. **The State page.** The object's chain, then the tool's steps.
-12. **The object's chain.** With no filter or reference, only the raw recording.
+12. **The object's chain.** The file as read, the band-pass, the median reference.
 13. **Filtered or not.** The annotation the filter sets.
 14. **As a pipeline list.** The form the preprocessing travels in to the cluster.
 15. **The tool's steps.** Detection, spike trains, exclusion, regions, binning, smoothing, windows.
@@ -102,8 +107,8 @@ The proposed filter and reference, the detection threshold, what the panel shows
 
 1. **Start.** The Synthetic tutorial data are the synthetic project's simulated cultures: a simulator of 100 neurons draws their spikes from known parameters, so the true parameters are known. Its simulated bank records a bin width of 0.01 s, windows of W = 18000 bins and T_win = 180 s, and no number of electrodes.
 2. **Open Settings.** The settings are editable now.
-3. **A band-pass.** The raw voltage is redrawn, filtered: a Butterworth of order 2, forward and backward.
-4. **A reference.** Each sample minus the median of the electrodes of its probe row.
+3. **The band-pass.** The raw traces are redrawn: a Butterworth of order 2, forward and backward.
+4. **The reference.** Each sample minus the mean of the electrodes of its probe row.
 5. **The threshold.** More peaks are detected.
 6. **An upper rate.** They are ruled out of the regions.
 7. **What changed.** Computed again on the preview span only.
@@ -137,24 +142,25 @@ The raster, counts and smoothed trace, the region, the bin, the smoothing, the w
 
 ## Tour 6: The map and the box plots
 
-A statistic on the probe, per electrode or interpolated, smoothing, the colour range, the distributions. About 4 min, 16 steps.
+A statistic on the probe, per electrode or interpolated, smoothing, the colour range, the distributions. About 4 min, 17 steps.
 
 1. **Start.** The Synthetic tutorial data are the synthetic project's simulated cultures: a simulator of 100 neurons draws their spikes from known parameters, so the true parameters are known. Its simulated bank records a bin width of 0.01 s, windows of W = 18000 bins and T_win = 180 s, and no number of electrodes.
 2. **The map.** One cell per electrode, coloured by its value on the span.
 3. **The colour scale.** Light is little, dark is much (or the reverse on black).
-4. **The map's options.** The statistic, the mode, the smoothing, the colour range.
-5. **Burst rate.** Bursts per minute on each electrode.
-6. **Interpolated.** A continuous map of the culture.
-7. **Smoothing.** A Gaussian over the map.
-8. **A fixed range.** The ends stay while you change settings.
-9. **Close the options.** The map keeps them.
-10. **The box plots.** Each electrode a dot, the box its quartiles, the line its median, n beside it.
-11. **What the marks mean.** Box, line, whiskers, dots.
-12. **Their options.** The dots, and Compare.
-13. **Compare.** One row per recording under each statistic, on one axis.
-14. **Close them.** The comparison stays.
-15. **Expand the map.** It takes the whole middle.
-16. **Back.** The arrangement as it was.
+4. **Removed electrodes.** Excluded by hand, below or above the thresholds, or undefined.
+5. **The map's options.** The statistic, the mode, the smoothing, the colour range.
+6. **Burst rate.** Bursts per minute on each electrode.
+7. **Interpolated.** A continuous map of the culture.
+8. **Smoothing.** A Gaussian over the map.
+9. **A fixed range.** The ends stay while you change settings.
+10. **Close the options.** The map keeps them.
+11. **The box plots.** Each electrode a dot, the box its quartiles, the line its median, n beside it.
+12. **What the marks mean.** Box, line, whiskers, dots.
+13. **Their options.** The dots, and Compare.
+14. **Compare.** One row per recording under each statistic, on one axis.
+15. **Close them.** The comparison stays.
+16. **Expand the map.** It takes the whole middle.
+17. **Back.** The arrangement as it was.
 
 **In more detail.** Seven statistics: spike count, firing rate, CV of the ISIs (those three are the package's Session.statistics), mean ISI and three burst statistics (defined, computed here, not yet in the package). Noise level and peak amplitude are proposed and listed only. The colour is the statistic's ramp; holes are left out of both modes and of the summary.
 

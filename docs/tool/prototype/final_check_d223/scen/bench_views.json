@@ -1,0 +1,210 @@
+{
+"frame": "PrepBench",
+"sizes": [
+"1440x900",
+"1280x800",
+"1100x760"
+],
+"props": {
+"layer": "expert"
+},
+"steps": [
+{
+"name": "rest",
+"screenshot": true,
+"audit": true,
+"wait": "idle"
+},
+{
+"name": "activity",
+"screenshot": true,
+"audit": true,
+"eval": "(function(){var I=window.__dc.inst; I._pickPreset('Activity'); return 1})()"
+},
+{
+"name": "map_interp",
+"screenshot": true,
+"audit": true,
+"eval": "(function(){var I=window.__dc.inst; I.setState({mapMode:'interp',mapSmooth:0}); return 1})()"
+},
+{
+"name": "map_interp_s30",
+"screenshot": true,
+"audit": true,
+"eval": "(function(){var I=window.__dc.inst; I.setState({mapMode:'interp',mapSmooth:30}); return 1})()"
+},
+{
+"name": "map_interp_hand",
+"screenshot": true,
+"audit": true,
+"eval": "(function(){var I=window.__dc.inst; I.setState({hand:[248,249,250,296,297,298]}); return 1})()"
+},
+{
+"name": "box_compare",
+"screenshot": true,
+"audit": true,
+"eval": "(function(){var I=window.__dc.inst; I.setState({hand:[],statsCompare:['culture_02']}); return 1})()"
+},
+{
+"name": "box_beyond",
+"screenshot": true,
+"audit": true,
+"eval": "(function(){var I=window.__dc.inst; I.setState({statsPoints:'beyond'}); return 1})()"
+},
+{
+"name": "windows",
+"screenshot": true,
+"audit": true,
+"eval": "(function(){var I=window.__dc.inst; I._pickPreset('Windows'); return 1})()"
+},
+{
+"name": "windows_whole",
+"screenshot": true,
+"audit": true,
+"eval": "(function(){var I=window.__dc.inst; I.setState({t0:0,len:30}); return 1})()"
+},
+{
+"name": "signal_raw",
+"screenshot": true,
+"audit": true,
+"eval": "(function(){var I=window.__dc.inst; I._pickPreset('Signal'); I.setState({t0:10,len:10}); return 1})()"
+},
+{
+"name": "signal_raw_win",
+"screenshot": true,
+"audit": true,
+"eval": "(function(){var I=window.__dc.inst; I.setState({showWin:true}); return 1})()"
+},
+{
+"name": "signal_raw_nothr",
+"screenshot": true,
+"audit": true,
+"eval": "(function(){var I=window.__dc.inst; I.setState({showWin:false,showThr:false}); return 1})()"
+},
+{
+"name": "rec_culture02",
+"screenshot": true,
+"audit": true,
+"eval": "(function(){var I=window.__dc.inst; I.setState({showThr:true,rec:1}); return 1})()"
+},
+{
+"name": "rec_chooser",
+"screenshot": true,
+"audit": true,
+"click": "tour:rec-chooser"
+},
+{
+"name": "esc",
+"key": "Escape"
+},
+{
+"name": "wait",
+"screenshot": true,
+"audit": true,
+"eval": "(function(){var I=window.__dc.inst; I.setState({rec:0,t0:3}); return 1})()",
+"waitMax": 150
+},
+{
+"name": "wait_settled",
+"screenshot": true,
+"audit": true,
+"wait": "idle"
+},
+{
+"name": "zoom_raw",
+"screenshot": true,
+"audit": true,
+"eval": "(function(){var I=window.__dc.inst; I.setState({zoom:'raw'}); return 1})()"
+},
+{
+"name": "zoom_raster",
+"screenshot": true,
+"audit": true,
+"eval": "(function(){var I=window.__dc.inst; I.setState({zoom:'raster'}); return 1})()"
+},
+{
+"name": "font_lora",
+"screenshot": true,
+"audit": true,
+"eval": "(function(){var I=window.__dc.inst; I.setState({zoom:null,font:'Lora'}); return 1})()"
+},
+{
+"name": "everything",
+"screenshot": true,
+"audit": true,
+"eval": "(function(){var I=window.__dc.inst; I.setState({font:'Lato'}); I._pickPreset('Everything'); return 1})()"
+},
+{
+"name": "arr_one",
+"screenshot": true,
+"audit": true,
+"eval": "(function(){var I=window.__dc.inst; I._pickPreset('Everything'); I._pickArr('one'); return 1})()"
+},
+{
+"name": "arr_main-strip",
+"screenshot": true,
+"audit": true,
+"eval": "(function(){var I=window.__dc.inst; I._pickPreset('Everything'); I._pickArr('main-strip'); return 1})()"
+},
+{
+"name": "arr_two-rows",
+"screenshot": true,
+"audit": true,
+"eval": "(function(){var I=window.__dc.inst; I._pickPreset('Everything'); I._pickArr('two-rows'); return 1})()"
+},
+{
+"name": "arr_rows-three",
+"screenshot": true,
+"audit": true,
+"eval": "(function(){var I=window.__dc.inst; I._pickPreset('Everything'); I._pickArr('rows-three'); return 1})()"
+},
+{
+"name": "arr_two-columns",
+"screenshot": true,
+"audit": true,
+"eval": "(function(){var I=window.__dc.inst; I._pickPreset('Everything'); I._pickArr('two-columns'); return 1})()"
+},
+{
+"name": "arr_side-main",
+"screenshot": true,
+"audit": true,
+"eval": "(function(){var I=window.__dc.inst; I._pickPreset('Everything'); I._pickArr('side-main'); return 1})()"
+},
+{
+"name": "arr_side-two",
+"screenshot": true,
+"audit": true,
+"eval": "(function(){var I=window.__dc.inst; I._pickPreset('Everything'); I._pickArr('side-two'); return 1})()"
+},
+{
+"name": "arr_side2-two",
+"screenshot": true,
+"audit": true,
+"eval": "(function(){var I=window.__dc.inst; I._pickPreset('Everything'); I._pickArr('side2-two'); return 1})()"
+},
+{
+"name": "arr_side2-strip",
+"screenshot": true,
+"audit": true,
+"eval": "(function(){var I=window.__dc.inst; I._pickPreset('Everything'); I._pickArr('side2-strip'); return 1})()"
+},
+{
+"name": "arr_side3-strip",
+"screenshot": true,
+"audit": true,
+"eval": "(function(){var I=window.__dc.inst; I._pickPreset('Everything'); I._pickArr('side3-strip'); return 1})()"
+},
+{
+"name": "arr_top3-main",
+"screenshot": true,
+"audit": true,
+"eval": "(function(){var I=window.__dc.inst; I._pickPreset('Everything'); I._pickArr('top3-main'); return 1})()"
+},
+{
+"name": "arr_top4-strip",
+"screenshot": true,
+"audit": true,
+"eval": "(function(){var I=window.__dc.inst; I._pickPreset('Everything'); I._pickArr('top4-strip'); return 1})()"
+}
+]
+}

@@ -868,7 +868,7 @@
     },
     {
      "target": "state-steps",
-     "title": "After the voltage",
+     "title": "The tool's steps",
      "text": {
       "guided": "Detection, spike trains, exclusion, binning and smoothing: where each was done and whether it is saved.",
       "standard": "Detection, spike trains, exclusion, binning and smoothing: where each was done and whether it is saved.",

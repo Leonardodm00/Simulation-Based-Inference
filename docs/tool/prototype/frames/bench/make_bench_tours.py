@@ -53,10 +53,15 @@ TOURS.append({'id': 'glance', 'title': 'The workbench at a glance', 'about': 'th
     step('centre', 'Back to the panels', T('Go back to the panels.', 'The arrangement is as it was.', 'The time window is kept.', 'A view choice only.'), 'back', 'notZoom'),
     step('rail', 'The rail', T('The icons on the left open the pages of this layout.', 'Metadata, State, Settings, Compliance, Arrangement: one page at a time, beside the rail.', 'A second click, Escape or the close button closes it.', 'The page is a state of the layout, remembered.')),
     step('workflow', 'The workflow', T('This chip names what you are doing.', 'Four workflows contain a preprocessing step; it decides whether the compliance is checked.', 'Preprocess a recording has no inference, so no check.', 'Diagnose a model has no preprocessing and is not offered here.')),
+    step('layer-menu-btn', 'On a narrow window', T('Below 1380 px the layers become one menu.', 'This button opens it.', 'The palettes too, at the right end.', 'The link then reads Analysis.'), 'layerMenu', 'layerMenu'),
+    step('layer-menu', 'The layers', T('The four layers of use.', 'Guided, Standard, Expert, Author.', 'Escape closes the menu.', 'The same as the tabs on a wide window.')),
+    step('pal-menu-btn', 'The palettes', T('The palette menu.', 'Four palettes, light and dark.', 'Escape closes it.', 'A view choice.'), 'palMenu', 'palMenu'),
+    step('pal-menu', 'Choose a palette', T('One palette for the whole frame.', 'Ramps and marks follow.', 'Choosing one closes the menu.', 'Nothing is recomputed.')),
+    step('pal-menu-btn', 'Close the menu', T('Close the menu again.', 'Escape, or this button.', 'The page is as it was.', 'One menu at a time.'), 'menusClosed', 'menusClosed'),
     step('statusbar', 'The status bar', T('The bottom row: the recording, the span, the steps, the compliance, what is computing.', 'One row; each chip opens its page.', 'The spinner and the word Computing show while anything computes.', 'Nothing else is written while it waits.')),
     step('status-rec', 'The recording', T('The recording\'s name and length.', 'One recording at a time.', 'Chosen in the Settings page.', 'From the folder named there.')),
     step('status-span', 'The span', T('The part of it being shown.', 'Every panel draws this preview span.', 'Raw voltage: up to 30 s; spike trains: up to 300 s.', 'Applying to the whole recording is a separate action.')),
-    step('status-steps', 'The steps', T('The steps applied so far.', 'Each chip opens the State page.', 'Filter and reference appear only when set.', 'They are proposed for the tool.')),
+    step('status-steps', 'The steps', T('The steps applied so far.', 'Each chip opens the State page.', 'Band-pass, reference and detection: the chain at rest.', 'They are proposed for the tool.')),
     step('status-comply', 'The compliance mark', T('Whether the values fit the simulated data.', 'It opens the Compliance page.', 'Absent when the workflow has no inference.', 'Flagged when no simulated data were given.'))],
     'detail': 'The shell is the same in every working layout: a top bar of one row, a rail whose buttons open one page at a time as a side sheet, the panels in an arrangement of columns and slots (each panel as tall as its content needs), and a status bar of one row. A panel\'s header holds its name, its provenance mark, its options and its expand button.'})
 TOURS.append({'id': 'pages', 'title': 'Metadata and state of the recording', 'about': 'the Metadata page, the filter, the State page, closing a page', 'minutes': 4, 'steps': [
@@ -71,7 +76,7 @@ TOURS.append({'id': 'pages', 'title': 'Metadata and state of the recording', 'ab
     step('page-meta', 'Provenance', T('At the end: how the object was built.', 'What it was built from: the file and its options.', 'to_dict() of the object.', 'What a saved recording would carry.')),
     step('rail-state', 'Open State', T('Open the State page.', 'Which preprocessing steps were done.', 'Two parts: the object\'s chain, the tool\'s steps.', 'Both read, not assumed.'), 'pageState', 'pageState'),
     step('page-state', 'The State page', T('What has been done to the recording.', 'The object\'s chain, then the tool\'s steps.', 'Read from the objects.', 'Nothing assumed.')),
-    step('state-chain', 'The object\'s chain', T('The steps the recording object records, in order.', 'With no filter or reference, only the raw recording.', 'Each step with its arguments and is_filtered, read from the object.', 'Filter and reference are proposed for the tool.')),
+    step('state-chain', 'The object\'s chain', T('The steps the recording object records, in order.', 'The file as read, the band-pass, the median reference.', 'Each step with its arguments and is_filtered, read from the object.', 'Filter and reference are proposed for the tool.')),
     step('state-filtered', 'Filtered or not', T('Whether the recording is filtered.', 'The annotation the filter sets.', 'A reference alone leaves it false.', 'is_filtered() of the last step.')),
     step('state-pipeline', 'As a pipeline list', T('The same chain as a list.', 'The form the preprocessing travels in to the cluster.', 'SpikeInterface rebuilds it from the object and applies it back; checked here to give the same traces.', 'The list form only: the dict form is deprecated.')),
     step('state-tool', 'The tool\'s steps', T('The tool\'s steps after the voltage.', 'Detection, spike trains, exclusion, regions, binning, smoothing, windows.', 'Each says whether it was done on the span or the whole recording, and when.', 'And whether its result is saved.')),
@@ -102,12 +107,12 @@ TOURS.append({'id': 'source', 'title': 'Choose the recording and the span', 'abo
 TOURS.append({'id': 'raw', 'title': 'Raw recordings: filter and detect', 'about': 'the proposed filter and reference, the detection threshold, what the panel shows', 'minutes': 3, 'steps': [
     step('centre', 'Start', START('a model being prepared, in the author layer, raw voltage'), 'startAuthor', 'authorReady'),
     step('rail-settings', 'Open Settings', T('Open the Settings page.', 'The settings are editable now.', 'Only while a model is prepared, in the author layer.', 'A loaded model\'s values are read-only.'), 'pageSettings', 'pageSettings'),
-    step('ctl-raw_bandpass_hz', 'A band-pass', T('Choose the 300 to 3000 Hz band-pass.', 'The raw voltage is redrawn, filtered: a Butterworth of order 2, forward and backward.', 'Proposed: the code applies no filter today.', 'Written under _proposed in the configuration.'), 'bp3000', 'bp3000'),
-    step('ctl-raw_reference', 'A reference', T('Choose the median reference.', 'Each sample minus the median of the electrodes of its probe row.', 'Proposed, like the filter.', 'SpikeInterface\'s common_reference with one group per row.'), 'refMedian', 'refMedian'),
+    step('ctl-raw_bandpass_hz', 'The band-pass', T('The chain starts with a 300 to 3000 Hz band-pass; choose 300 to 5000 Hz.', 'The raw traces are redrawn: a Butterworth of order 2, forward and backward.', 'Proposed: the code applies no filter today.', 'Written under _proposed in the configuration; Off switches it off.'), 'bp5000', 'bp5000'),
+    step('ctl-raw_reference', 'The reference', T('The chain then takes the median reference; choose the average.', 'Each sample minus the mean of the electrodes of its probe row.', 'Proposed, like the filter.', 'SpikeInterface\'s common_reference with one group per row; None switches it off.'), 'refAverage', 'refAverage'),
     step('ctl-detect_threshold', 'The threshold', T('Set the threshold to 4 times the noise.', 'More peaks are detected.', 'A peak is a sample below minus T times the noise and lowest within the sweep.', 'The detection is SpikeInterface\'s by_channel.'), 'thr4', 'thr4'),
     step('ctl-mfr_max_hz', 'An upper rate', T('Leave out electrodes above 3 Hz.', 'They are ruled out of the regions.', 'Proposed: the code has only the lower threshold.', 'The simulated data would need the same rule.'), 'max3', 'max3'),
     step('panel-raster', 'What changed', T('The raw traces show the processed voltage and its peaks.', 'Computed again on the preview span only.', 'The noise level comes from 20 chunks of 0.5 s.', 'Applying to the whole recording is a separate action.')),
-    step('status-steps', 'The steps', T('The status bar now lists band-pass and reference.', 'Each opens the State page.', 'Their chain is the one the State page shows.', 'Proposed for the tool.'))],
+    step('status-steps', 'The steps', T('The status bar lists band-pass, reference and detection.', 'Each opens the State page.', 'Their chain is the one the State page shows.', 'Proposed for the tool.'))],
     'detail': 'The band-pass (order 2, forward and backward) and the reference (median or average over each probe row) are proposed: the package detects peaks on the recording as given. The detection uses the extraction\'s detection block.'})
 TOURS.append({'id': 'chain', 'title': 'From spikes to the trace and the windows', 'about': 'the raster, counts and smoothed trace, the region, the bin, the smoothing, the window', 'minutes': 4, 'steps': [
     step('centre', 'Start', START('a model being prepared, spike trains'), 'startComply', 'complyReady'),
@@ -132,6 +137,7 @@ TOURS.append({'id': 'map', 'title': 'The map and the box plots', 'about': 'a sta
     step('centre', 'Start', START('raw voltage, the arrangement "Activity", a 10-s span'), 'startActivity', 'activityReady'),
     step('panel-map', 'The map', T('The probe as a map of one statistic.', 'One cell per electrode, coloured by its value on the span.', 'Holes: electrodes left out, or where the statistic is undefined; never coloured as zero.', 'One ramp per kind of quantity.')),
     step('map-scale', 'The colour scale', T('The two end values and the unit.', 'Light is little, dark is much (or the reverse on black).', 'Colours interpolated between seven steps of one hue.', 'Never a rainbow.')),
+    step('map-removed', 'Removed electrodes', T('The count of electrodes left out of the map.', 'Excluded by hand, below or above the thresholds, or undefined.', 'Never coloured as zero.', 'Hover one to see why.')),
     step('more-map', 'The map\'s options', T('Open the options of the map.', 'The statistic, the mode, the smoothing, the colour range.', 'The burst thresholds are listed at the expert layer.', 'All for this panel only.'), 'moreMap', 'moreMap'),
     step('opt-mstat', 'Burst rate', T('Show the burst rate.', 'Bursts per minute on each electrode.', 'MaxInterval bursts at the default thresholds.', 'Defined; not yet in the package.'), 'statBurst', 'statBurst'),
     step('opt-mmode', 'Interpolated', T('Interpolate between the electrodes.', 'A continuous map of the culture.', 'Bilinear on the grid; a cell touching a hole stays empty.', 'SpikeInterface\'s own map triangulates instead.'), 'modeInterp', 'modeInterp'),
@@ -286,7 +292,7 @@ L = ['# The preprocessing workbench', '',
      'result is saved.', '',
      '## The recordings in this page', '',
      'The page works on the recordings found at the path the user gives. In this page they are two generated files: culture_01 '
-     '(voltage, 30 s, 144 electrodes on a 12 x 12 patch at 60 um) and culture_02 (spike trains, 24 s, another seed), written by the '
+     '(voltage, 30 s, 144 electrodes on a 12 x 12 patch at 60 um) and culture_03 (spike trains, 24 s, another seed), written by the '
      'frame\'s script bench_signal.js and read back through SpikeInterface by bench_meta.py; the Metadata page names the file and the '
      'script in its provenance. While a tutorial runs, the page switches to the tutorial\'s two recordings and the status bar says '
      '"tutorial data".', '',

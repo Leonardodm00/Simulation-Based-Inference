@@ -93,6 +93,8 @@ _isiKey() { var I = this._isi(), sp = this._span(); return this._isiUnits().slic
 _mapKey() { var M = this._mapOpts(); return this._statsKey(this._span(), this._th()) + '|' + M.stat + '|' + M.smooth + '|' + this._excl().join(','); }
 _jobKey(slot, key) { return this._recKey() + '#' + key; }
 _got(kind, key) { var e = this._cache()[kind][key]; return e || null; }
+// T6, V7: while the statistics are recomputed, the last values stay (drawn dimmed under the waiting mark) until the new ones arrive
+_Sshow() { var S = this._S(), rk = this._recKey(); if (!this._LS) this._LS = {}; if (S) { this._LS[rk] = S; return S; } return this._busy('stats') && this._LS[rk] ? this._LS[rk] : null; }
 _S() { var e = this._got('stats', this._statsKey(this._span(), this._th())); return e ? e.v : null; }
 _stamp() { var d = new Date(this._host().now()), p = function (x) { return (x < 10 ? '0' : '') + x; };
   return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + ' ' + p(d.getHours()) + ':' + p(d.getMinutes()); }
@@ -171,11 +173,22 @@ _shown(p) { var x = this._expand(); return x ? x === p : !!this._placed()[p]; }
 _computed() { var c = this._s().computed; return Array.isArray(c) ? c : this._STATS().map(function (d) { return d[0]; }); }
 // ------------------------------------------------------------------ the map's options and values
 _STATS() { return [   // key, id, label, unit, ramp (rates and counts seq1, bursts seq2, intervals and regularity seq3), first layer
+  // T9: the names and units are those of texts/explain.json ('share' marks a unitless share)
   ['count', 'stat_spike_count', 'Spike count', 'spikes', 'seq1', 0], ['rate', 'stat_firing_rate', 'Firing rate', 'Hz', 'seq1', 0],
-  ['cv', 'stat_cv_isi', 'CV of the ISIs', '', 'seq3', 1], ['misi', 'stat_mean_isi', 'Mean ISI', 's', 'seq3', 1],
-  ['brate', 'stat_burst', 'Burst rate', 'per min', 'seq2', 0], ['bcount', 'stat_burst_count', 'Burst count', 'bursts', 'seq2', 1],
-  ['bshare', 'stat_burst_spike_fraction', 'Spikes in bursts', 'share', 'seq2', 1]]; }
+  ['cv', 'stat_cv_isi', 'Variability of the intervals (CV)', '', 'seq3', 1], ['misi', 'stat_mean_isi', 'Mean interval between spikes', 's', 'seq3', 1],
+  ['brate', 'stat_burst', 'Burst rate', 'bursts/min', 'seq2', 0], ['bcount', 'stat_burst_count', 'Burst count', 'bursts', 'seq2', 1],
+  ['bshare', 'stat_burst_spike_fraction', 'Share of spikes in bursts', 'share', 'seq2', 1]]; }
 _PROPOSED_STATS() { return [['noise', 'stat_noise_level', 'Noise level'], ['amp', 'stat_peak_amplitude', 'Peak amplitude']]; }
+// T3: the box plots keep their least heights; taller than their place, the drawing is as tall as it needs and the panel scrolls
+// under the caption (a 12 px fade at the lower edge while there is more below)
+_statsAvail() { var g = this._placed().stats || (this._expand() === 'stats' ? { w: this._geo().W, h: this._geo().H } : null); if (!g) return null; var w = Math.round(g.w) - 2;
+  var cap = 'box: quartiles · line: median · whiskers: 1.5 IQR · dots: electrodes', spans = this._cmpOn() ? 'culture_01 00–00 s · culture_02 00–00 s' : '', lines = Math.ceil(cap.length * 6.2 / Math.max(60, w - 20)) + (spans ? Math.ceil(spans.length * 7 / Math.max(60, w - 20)) : 0);
+  return { w: w, h: Math.round(g.h) - 2 - 38 - (10 + 16 * lines) }; }
+_statsNeed(w) { var self = this, SM = this._STATS().filter(function (d) { return self._computed().indexOf(d[0]) >= 0; }), labs = SM.map(function (d) { return self._statLabel(d); }), rn = this._cmpNames().filter(function (n) { var r = self._statsRows(n); return !r.out; });
+  return this._dr().statsNeed(w, labs, rn.length, rn); }
+_statsScrolls() { var A = this._statsAvail(); return !!A && this._statsNeed(A.w) > A.h; }
+_statsCvH() { var A = this._statsAvail(); return A && this._statsNeed(A.w) > A.h ? this._statsNeed(A.w) + 'px' : '100%'; }
+_statLabel(d) { var u = d[3] === 'share' ? '' : d[3]; return d[2] + (u ? ' [' + u + ']' : ''); }   // T9: the unit after the name in square brackets
 _statDef(k) { return this._STATS().filter(function (d) { return d[0] === k; })[0]; }
 _mapOpts() { var s = this._s(), li = this._li(), cp = this._computed(), ok = this._STATS().filter(function (d) { return d[5] <= li && cp.indexOf(d[0]) >= 0; }).map(function (d) { return d[0]; });
   var dflt = this._mode() === 'Bursts' && ok.indexOf('brate') >= 0 ? 'brate' : ok.indexOf('rate') >= 0 ? 'rate' : ok[0];
@@ -275,10 +288,10 @@ _hoverAt(kind, x, y) { var s = this._s(), H = (this._hits || {})[kind], text = n
     else if (kind === 'raster') { var e2 = this._rowAt(y); if (e2 !== null) text = 'electrode ' + e2 + ' · t = ' + this._tAt('raster', x).toFixed(3) + ' s'; }
     else if (kind === 'train') { var b = H.bands.filter(function (q) { return x >= q.x0 && x <= q.x1; })[0], dt = H.dots.filter(function (q) { return Math.abs(q.x - x) <= 5 && Math.abs(q.y - y) <= 7; })[0];
       if (dt) text = 'spike at ' + dt.t.toFixed(4) + ' s'; else if (b) text = 'burst · ' + b.b.start.toFixed(3) + ' s · ' + this._fmt('dur', b.b.duration) + ' s · ' + b.b.size + ' spikes'; }
-    else if (kind === 'trace') { var p = H.pts.filter(function (q) { return Math.abs(q.x - x) <= 3; })[0]; if (p) text = 'bin ' + p.k + ' · ' + p.v.toPrecision(3) + ' spikes / bin / electrode'; }
+    else if (kind === 'trace') { var p = H.pts.filter(function (q) { return Math.abs(q.x - x) <= 3; })[0]; if (p) text = 'bin ' + p.k + ' · ' + p.v.toPrecision(3) + ' spikes per bin per electrode'; }
     else if (kind === 'isi') { var q = H.bars.filter(function (r) { return x >= r.x0 && x < r.x1 && y >= r.y0 && y <= r.y1; })[0];
       if (q) text = 'electrode ' + q.e + ' · ' + q.a.toPrecision(3) + '–' + q.b.toPrecision(3) + ' ms · ' + q.k + ' intervals' + (q.d !== null ? ' · density ' + q.d.toPrecision(3) + ' per ms' : ''); }
-    else if (kind === 'stats') { var bx = H.boxes.filter(function (q) { return x >= q.x0 && x < q.x1 && y >= q.y0 && y < q.y1; })[0], self2 = this, k2 = bx && this._STATS().filter(function (d) { return d[2] === bx.label; })[0];
+    else if (kind === 'stats') { var yo = y + (H.off || 0), bx = H.boxes.filter(function (q) { return x >= q.x0 && x < q.x1 && yo >= q.y0 && yo < q.y1; })[0], self2 = this, k2 = bx && this._STATS().filter(function (d) { return d[2] === bx.label; })[0];
       if (bx && bx.B) { var F2 = function (v) { return self2._fmt(k2 ? k2[0] : '', v); }; text = bx.label + ' · min ' + F2(bx.B.min) + ' · q1 ' + F2(bx.B.q1) + ' · median ' + F2(bx.B.med) + ' · q3 ' + F2(bx.B.q3) + ' · max ' + F2(bx.B.max) + ' · n ' + bx.B.n; } }
     else if (kind === 'well') { var r2 = H.bars.filter(function (r) { return x >= r.x0 && x < r.x1; })[0]; if (r2) text = r2.k + ' electrodes · ' + r2.a.toPrecision(3) + '–' + r2.b.toPrecision(3); }
   }
@@ -365,7 +378,7 @@ _statsModel(S) { var self = this, cp = this._computed(), pm = this._points(), RS
 _redraw() {
   var CV = this._cv(), D = this._dr(), pal = this._tok(), C = this._core(), self = this, s = this._s(), S = this._S(), w = this._win(), rk0 = this._recKey();
   // V7: while the statistics are computed, the panels keep their previous drawing, dimmed under the waiting mark (the page's numbers stay blank)
-  if (!this._LS) this._LS = {}; if (S) this._LS[rk0] = S; else if (this._busy('stats') && this._LS[rk0]) S = this._LS[rk0];
+  S = this._Sshow();
   if (!this._hits) this._hits = {}; D.setFont(this._font());
   var draw = function (kind, f) { var c = CV[kind]; if (!c) return; var z = self._size(c.el), ctx = c.el.getContext('2d'); ctx.setTransform(z.dpr, 0, 0, z.dpr, 0, 0);
     D.setVeil(s.more === kind ? { x0: Math.max(0, z.w - 312), y0: 0, y1: z.h } : null); self._hits[kind] = f(ctx, z.w, z.h); D.setVeil(null); };
@@ -377,7 +390,8 @@ _redraw() {
       F: F && S ? F.v : null, pxPerPitch: C.PX_PER_PITCH, sel: sel, focus: focus, wait: self._panelWait('map') || (S ? null : self._waitOf('stats')) }); });
   draw('well', function (ctx, W, H) { var mo = self._mapOpts(), d = self._statDef(mo.stat), M = self._wellModel(S), mx = M.K ? Math.max.apply(null, M.K.y) : 0;
     return D.well(ctx, W, H, pal, { W: M.W, K: M.K, curveMax: mx, qty: d[2], unit: d[3] === 'share' ? '' : d[3], fmt: function (x) { return self._fmt(mo.stat, x); }, empty: 'no electrode with a value', wait: self._panelWait('well') }); });
-  draw('stats', function (ctx, W, H) { return D.stats(ctx, W, H, pal, { items: self._statsModel(S), compare: self._cmpOn(), empty: S ? 'no value' : '', wait: self._panelWait('stats') || self._waitOf('cmp') }); });
+  draw('stats', function (ctx, W, H) { var A = self._statsAvail(), full = A && self._statsNeed(A.w) > H ? self._statsNeed(A.w) : H, off = Math.max(0, Math.min(s.statsTop || 0, full - H));
+    return D.stats(ctx, W, H, pal, { full: full, off: off, items: self._statsModel(S), compare: self._cmpOn(), empty: S ? 'no value' : '', wait: self._panelWait('stats') || self._waitOf('cmp') }); });
   draw('train', function (ctx, W, H) { var e = focus, ts = [], B = []; if (e !== undefined && e !== null) { C.inSpan(e, self._span()[0], self._span()[1]).forEach(function (j) { ts.push({ t: C.R.times[e][j] }); }); B = S ? S[e].bursts : []; }
     return D.train(ctx, W, H, pal, { v0: w[0], v1: w[1], e: e, spk: ts, bursts: B, showBursts: self._showBursts(), empty: 'no electrode', wait: self._panelWait('train') }); });
   draw('raster', function (ctx, W, H) { var units = self._rasterUnits(), spk = {}, bu = {}, sp = self._span(), raw = self._rView() === 'raw', cols = null, T = self._overlay() ? self._got('trace', self._traceKey()) : null;
@@ -387,7 +401,7 @@ _redraw() {
       else { cols = {}; units.forEach(function (e) { cols[e] = C.columns(e, w[0], w[1], nc); }); } }
     return D.raster(ctx, W, H, pal, { v0: w[0], v1: w[1], units: units, spk: spk, bursts: bu, showBursts: self._showBursts(), view: raw ? 'raw' : 'raster', cols: cols, rawMap: rmap, selAll: s.rSel === 'selected',
       overlay: T ? { x: T.v.x, dt: C.W_SIZE } : null, sel: sel, focus: focus, empty: 'no electrode selected', wait: S || !self._showBursts() ? null : self._panelWait('raster') }); });
-  draw('trace', function (ctx, W, H) { var T = self._got('trace', self._traceKey()); return D.trace(ctx, W, H, pal, { yTitle: 'spikes / bin / electrode', v0: w[0], v1: w[1], x: T ? T.v.x : null, dt: C.W_SIZE, empty: 'no electrode in the raster', wait: self._panelWait('trace') }); });
+  draw('trace', function (ctx, W, H) { var T = self._got('trace', self._traceKey()); return D.trace(ctx, W, H, pal, { yTitle: 'spikes per bin per electrode', v0: w[0], v1: w[1], x: T ? T.v.x : null, dt: C.W_SIZE, empty: 'no electrode in the raster', wait: self._panelWait('trace') }); });
   draw('isi', function (ctx, W, H) { var I = self._got('isi', self._isiKey()); return D.isi(ctx, W, H, pal, { rows: I ? I.v : [], window_ms: self._isi().window_ms, none: 'no interval inside the window', wait: self._panelWait('isi') }); });
   this._panelIds().forEach(function (p) { draw('mark_' + p, function (ctx, W, H) { D.mark(ctx, W, H, pal, self._panelWait(p)); return null; }); });
   draw('mark_status', function (ctx, W, H) { var j = Object.keys(self._jobs())[0]; D.mark(ctx, W, H, pal, j ? self._waitOf(j) : null); return null; }); }
@@ -534,7 +548,7 @@ _coachSlot(ring) {
 renderVals() {
   var self = this, s = this._s(), C = this._core(), li = this._li(), layer = this._layer(), pal = this._pal(), segs = this._segs.bind(this);
   var explOn = !!s.explOn, xsel = explOn ? (s.xsel || null) : null, xat = s.xat || 'sheet', mode = this._mode(), page = this._page(), sp = this._span(), T = this._T(), th = this._th();
-  var S = this._S(), st = this._status(), an = this._analysed(), sel = this._sel(), excl = this._excl(), focus = this._focus(), exp = li >= 2, PL = this._pals().palettes, PNL = this._panels(), D0 = this._data();
+  var S = this._Sshow(), st = this._status(), an = this._analysed(), sel = this._sel(), excl = this._excl(), focus = this._focus(), exp = li >= 2, PL = this._pals().palettes, PNL = this._panels(), D0 = this._data();
   var chip = function (label, on, pick, dis) { return { label: label, on: !!on, pick: dis ? function () {} : pick, dis: !!dis, bg: on ? 'var(--sel)' : 'transparent', fg: 'var(--ink)', bd: on ? 'var(--accent)' : 'var(--line)', op: dis ? '0.45' : '1' }; };
   // a tab (the analyses, the layers): plain text, the chosen one bold with an underline (as the workbench's layers)
   var tab = function (label, on, pick) { return { label: label, on: !!on, pick: pick, weight: on ? 'var(--wb)' : '400', color: on ? 'var(--ink)' : 'var(--muted)', border: on ? '2px solid var(--accent)' : '2px solid transparent' }; };
@@ -588,8 +602,8 @@ renderVals() {
   var PV = this._PV();
   // ------------------------------------------------------------ the map and the statistics
   var cp = this._computed(), statOk = this._STATS().filter(function (d) { return d[5] <= li && cp.indexOf(d[0]) >= 0; });
-  var statList = statOk.map(function (d) { return Object.assign(chip(d[2], mo.stat === d[0], function () { self.setState({ mapStat: d[0] }); }), { info: ib(d[1], 'map') }); });
-  var statListP = statOk.map(function (d) { return Object.assign(chip(d[2], mo.stat === d[0], function () { self.setState({ mapStat: d[0] }); }), { info: ib(d[1]) }); });
+  var statList = statOk.map(function (d) { return Object.assign(chip(self._statLabel(d), mo.stat === d[0], function () { self.setState({ mapStat: d[0] }); }), { info: ib(d[1], 'map') }); });
+  var statListP = statOk.map(function (d) { return Object.assign(chip(self._statLabel(d), mo.stat === d[0], function () { self.setState({ mapStat: d[0] }); }), { info: ib(d[1]) }); });
   var propStats = exp ? this._PROPOSED_STATS().map(function (d) { return { label: d[2], tag: 'proposed', info: ib(d[1]) }; }) : [];
   var sd = this._statDef(mo.stat), rg = S ? this._range(S, mo.stat) : { lo: 0, hi: 1, fixed: false, dlo: 0, dhi: 1 }, ramp = PL[pal][sd[4]];
   var mapModes = function (at) { return [['cells', 'Per electrode'], ['interp', 'Interpolated']].map(function (q) { return chip(q[1], mo.mode === q[0], function () { self.setState({ mapMode: q[0] }); }); }); };
@@ -605,7 +619,7 @@ renderVals() {
   // ------------------------------------------------------------ the bursts and the summary
   var scope = this._scope(), fb = S && focus !== undefined && focus !== null ? S[focus].bursts : [], perEl = [];
   if (S) scope.forEach(function (e) { perEl.push({ e: String(e), count: String(S[e].bcount), rate: sFmt('brate', S[e].brate), share: sFmt('bshare', S[e].bshare) }); });
-  var burstRows = fb.slice(0, 200).map(function (b) { return { e: String(b.e), start: b.start.toFixed(3), dur: sFmt('dur', b.duration), size: String(b.size),
+  var burstRows = fb.slice(0, 200).map(function (b) { return { e: String(b.e), start: b.start.toFixed(3), dur: b.duration.toFixed(3), size: String(b.size),
     go: function () { var V = C.view.norm(sp, { z: Math.log2((sp[1] - sp[0]) / Math.max(C.MIN_WIN_S, b.duration + 1)), v0: b.start - 0.5 }); self.setState({ win: V }); } }; });
   var bView = s.burstView === 'electrode' ? 'electrode' : 'list';
   var bViewChips = [['list', 'The bursts'], ['electrode', 'Per electrode']].map(function (q) { return chip(q[1], bView === q[0], function () { self.setState({ burstView: q[0] }); }); });
@@ -632,7 +646,7 @@ renderVals() {
   var burstSet = BUR.map(function (q) { var v = draft[q[0]]; return { label: q[2], sym: { a: 'a', b: 'b', g: 'g', dmin: 'D_min', m: 'm' }[q[0]], value: isFinite(v) ? String(v) : '', text: isFinite(v) ? String(v) : '—', unit: q[3], step: String(q[4]),
     set: function (e) { self._setTh(q[0], e.target.value); }, info: ib(q[1]) }; });
   var computedChips = this._STATS().filter(function (d) { return d[5] <= li; }).map(function (d) { var on = cp.indexOf(d[0]) >= 0;
-    return Object.assign(chip(d[2], on, function () { var c2 = self._computed().slice(); if (on) { if (c2.length > 1) c2 = c2.filter(function (k) { return k !== d[0]; }); } else c2.push(d[0]); self.setState({ computed: c2 }); }), { info: ib(d[1]) }); });
+    return Object.assign(chip(self._statLabel(d), on, function () { var c2 = self._computed().slice(); if (on) { if (c2.length > 1) c2 = c2.filter(function (k) { return k !== d[0]; }); } else c2.push(d[0]); self.setState({ computed: c2 }); }), { info: ib(d[1]) }); });
   // ------------------------------------------------------------ the metadata and the state (G4: plain names; the library's at expert and author)
   var q = String(s.metaQ || '').toLowerCase(), MDg = this._meta();
   // G4b: at the guided and standard layers a value as a person writes it (_pv, as the workbench); at the expert and author
@@ -739,10 +753,10 @@ renderVals() {
     mapAria: 'Map of ' + sd[2] + ' on the probe, ' + (mo.mode === 'interp' ? 'interpolated, fading towards the removed electrodes' : 'one cell per electrode') + '; the outline of each electrode says its status.',
     // well and statistics
     wellLine: S ? wellLine : '…', wellCount: S && Wl ? Wl.n + ' of ' + an.length + ' electrodes' : '', wellInfo: ib('stat_well_summary', 'well'), wellInfoP: ib('stat_well_summary'),
-    binChips: binChips, kdeChips: kdeChips, kdeInfo: ib('well_smooth', 'well'), kdeInfoP: ib('well_smooth'), statsInfo: ib('stats_boxplot', 'stats'), statsCount: S ? an.length + ' electrodes' : '…', pointsChips: [['all', 'All'], ['beyond', 'Beyond the whiskers']].map(function (q) { return chip(q[1], self._points() === q[0], function () { self.setState({ stats_points: q[0] }); }); }),
+    binChips: binChips, kdeChips: kdeChips, kdeInfo: ib('well_smooth', 'well'), kdeInfoP: ib('well_smooth'), statsInfo: ib('stats_boxplot', 'stats'), statsCount: S ? an.length + ' electrodes' : '…', statsCvH: this._statsCvH(), statsVisH: this._statsAvail() ? Math.max(40, this._statsAvail().h) + 'px' : '100%', statsFade: this._statsScrolls() && !this._s().statsEnd, statsScroll: function (ev) { var el = ev && ev.currentTarget, top = el ? el.scrollTop : 0, end = !el || top + el.clientHeight >= el.scrollHeight - 2; if (end !== !!self._s().statsEnd || top !== (self._s().statsTop || 0)) self.setState({ statsEnd: end, statsTop: top }); }, pointsChips: [['all', 'All'], ['beyond', 'Beyond the whiskers']].map(function (q) { return chip(q[1], self._points() === q[0], function () { self.setState({ stats_points: q[0] }); }); }),
     cmpOffered: this._userRecs().length > 1 && !s.tour && this._userRecs().some(function (r) { return r.name === self._recKey(); }), cmpOnNow: this._cmpOn(), cmpInfo: ib('stats_compare', 'stats'), cmpInfoP: ib('stats_compare'),
     cmpChips: this._userRecs().map(function (r) { var on = self._cmpNames().indexOf(r.name) >= 0, open = r.name === self._recKey(); return chip(r.name, on, function () { if (open) return; var L = self._cmpNames().filter(function (n) { return n !== r.name; }); if (!on) L.push(r.name); self.setState({ stats_compare: L }); }, open); }),
-    cmpSpans: this._cmpNames().map(function (n) { var r = self._statsRows(n); return r.out ? n + ' left out: shorter than ' + self._n(self._span()[0]) + ' s' : n + ' ' + self._n(r.span[0]) + '–' + self._n(r.span[1]) + ' s'; }).join(' · '),
+    cmpSpans: this._cmpNames().map(function (n) { var r = self._statsRows(n); return (r.out ? n + ' left out: shorter than ' + self._n(self._span()[0]) + ' s' : n + ' ' + self._n(r.span[0]) + '–' + self._n(r.span[1]) + ' s').replace(/ /g, '\u00a0'); }).join(' · '),   // S2: an item never parts
     // train, raster, trace, isi
     trainTitle: focus !== undefined && focus !== null ? 'electrode ' + focus : '—', trainPrev: function () { var i = an.indexOf(focus); self.setState({ focus: an[(i - 1 + an.length) % an.length] }); },
     trainNext: function () { var i = an.indexOf(focus); self.setState({ focus: an[(i + 1) % an.length] }); }, trainStats: S && focus !== undefined ? S[focus].count + ' spikes · ' + S[focus].bcount + ' bursts' : '…',
@@ -756,7 +770,7 @@ renderVals() {
     tFitOn: zT === 1, tMinOn: w[1] - w[0] <= C.MIN_WIN_S + 1e-9 || (this._rView() === 'raw' && !(C.fullRes() && w[0] >= C.fullRes()[0] - 1e-5 && w[1] <= C.fullRes()[1] + 1e-5) && w[1] - w[0] <= Math.min(this._span()[1] - this._span()[0], this._rawMin()) + 1e-9),
     rasterAria: (this._rView() === 'raw' ? 'Raw traces' : 'Raster') + ' of ' + units.length + ' electrodes, one row each, the first at the bottom, from ' + w[0].toFixed(2) + ' to ' + w[1].toFixed(2) + ' s. The wheel zooms, drag pans, double-click fits; click a row to pick its electrode.',
     timeAria: 'From ' + w[0].toFixed(2) + ' to ' + w[1].toFixed(2) + ' s. The wheel zooms around the pointer, shift and the wheel pans, drag pans, double-click fits.',
-    traceUnit: 'spikes / bin / electrode', traceDt: (C.W_SIZE * 1000) + ' ms', traceSigma: (C.GAUSS_W * 1000) + ' ms', wInfo: ib('w_size_s', 'trace'), gInfo: ib('gaussian_window_s', 'trace'), traceOf: units.length + ' electrodes',
+    traceUnit: 'spikes per bin per electrode', traceDt: (C.W_SIZE * 1000) + ' ms', traceSigma: (C.GAUSS_W * 1000) + ' ms', wInfo: ib('w_size_s', 'trace'), gInfo: ib('gaussian_window_s', 'trace'), traceOf: units.length + ' electrodes',
     isiW: String(I.window_ms), isiB: String(I.bin_ms), setIsiW: function (e) { self._setIsi('window_ms', e.target.value); }, setIsiB: function (e) { self._setIsi('bin_ms', e.target.value); },
     isiWInfo: ib('isi_window_ms', 'isi'), isiBInfo: ib('isi_bin_ms', 'isi'), isiWInfoP: ib('isi_window_ms'), isiBInfoP: ib('isi_bin_ms'), isiOf: (function () { var u = self._isiUnits(); return u.length > 1 ? 'electrodes ' + u.join(', ') : u.length ? 'electrode ' + u[0] : '—'; })(),
     // bursts and summary

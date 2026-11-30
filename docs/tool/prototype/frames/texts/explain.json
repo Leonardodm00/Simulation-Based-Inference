@@ -2467,7 +2467,7 @@
    },
    "expert": {
     "math": "Rows ρ(e) for the selected electrodes e ∈ U: by number, ρ(e) the position of e in U as listed; by position, U sorted by (row r_{e}, column c_{e}) of the grid.",
-    "range": "By number or by position. SpikeInterface 0.106.0 plot_rasters(sorting_analyzer_or_sorting, unit_ids=None, time_range=None, sort_by_depth=False): one row per unit, row = the unit's index in unit_ids; sort_by_depth needs a SortingAnalyzer with the unit_locations extension (an AttributeError otherwise) and orders the units by their second coordinate alone (np.argsort of the y location). Ordering by row then column on a planar array is this tool's extension of it.",
+    "range": "By number or by position. SpikeInterface 0.106.0 plot_rasters(sorting_analyzer_or_sorting=None, segment_indices=None, unit_ids=None, time_range=None, color='k', backend=None, sort_by_depth=False): one row per unit, row = the unit's index in unit_ids; sort_by_depth needs a SortingAnalyzer with the unit_locations extension (an AttributeError otherwise) and orders the units by their second coordinate alone (np.argsort of the y location). Ordering by row then column on a planar array is this tool's extension of it.",
     "code": "Library: spikeinterface widgets/rasters.py: RasterWidget.__init__, BaseRasterWidget.plot_matplotlib. Not in the package."
    },
    "author": {

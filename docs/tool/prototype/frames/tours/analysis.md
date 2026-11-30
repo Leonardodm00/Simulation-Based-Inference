@@ -112,7 +112,7 @@ Metadata, State, Settings, Analysis, Arrangement (7 minutes).
 5. **Clear the filter.** Empty the filter.
 6. **State.** Which preprocessing produced what is analysed: the band-pass and the reference, then the steps after the voltage.
 7. **The chain as a list.** The steps in the form the library reads back and rebuilds the preprocessing from.
-8. **After the voltage.** Detection, spike trains, exclusion, binning and smoothing: where each was done and whether it is saved.
+8. **The tool's steps.** Detection, spike trains, exclusion, binning and smoothing: where each was done and whether it is saved.
 9. **Settings.** Open Settings: the recording, the span, the saved results.
 10. **The recording.** The folder of your recordings and, when there are several, the chooser; the same chooser sits beside the layout's name.
 11. **A shorter span.** One slider with two handles: every number is computed on the spikes with t0 <= t < t1.

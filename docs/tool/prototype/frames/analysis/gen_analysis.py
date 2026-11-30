@@ -157,6 +157,10 @@ pre.js{font-family:@MONO@;font-size:11px;white-space:pre-wrap;word-break:break-a
 .pb{position:relative;flex:1;min-height:0}
 .pb.s{overflow:auto;padding:6px 10px}
 .cv{position:absolute;inset:0;width:100%;height:100%;display:block;outline:none;touch-action:none}
+.scv{position:absolute;inset:0;overflow-y:auto;overflow-x:hidden}
+.scs{position:relative;min-height:100%}
+.cv.sct{position:sticky;top:0;inset:auto;touch-action:pan-y}
+.fade{position:absolute;left:0;right:0;bottom:0;height:12px;pointer-events:none;background:linear-gradient(to bottom, transparent, var(--surface))}
 .cv:focus-visible{outline:2px solid var(--accent);outline-offset:-3px}
 .foot{display:flex;align-items:center;gap:8px;height:28px;padding:0 10px;font-size:11px;color:var(--muted);flex:none;white-space:nowrap;overflow:hidden;border-top:1px solid var(--hair)}
 .foot>*{flex:none}.foot>.fill{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -299,13 +303,13 @@ META = ('<div data-tour="page-meta"><input class="txt" type="search" data-tour="
         + iff('g.hasTable', '<div class="tw"><table class="tbl"><thead><tr><sc-for list="{{ g.table.head }}" as="h" hint-placeholder-count="4"><th title="{{ h.lib }}">{{ h.name }}' + lib('h.lib') + '</th></sc-for></tr></thead>'
               '<tbody><sc-for list="{{ g.table.rows }}" as="t" hint-placeholder-count="4"><tr><sc-for list="{{ t.cells }}" as="c" hint-placeholder-count="4"><td>{{ c.v }}</td></sc-for></tr></sc-for></tbody></table></div>')
         + '</sc-for></div>')
-STATE = ('<div data-tour="page-state"><div class="gh"><span>The preprocessing</span>' + ib('chainInfo') + ib('filtInfo') + '</div>'
+STATE = ('<div data-tour="page-state"><div class="gh"><span>The recording’s steps</span>' + ib('chainInfo') + ib('filtInfo') + '</div>'
          + iff('isExpert', '<div class="row"><span class="lab">{{ chainInput }}' + lib('chainInputLib') + '</span></div>') +
          '<sc-for list="{{ chain }}" as="c" hint-placeholder-count="2"><div class="row"><span class="lab"><strong>{{ c.n }}. {{ c.title }}</strong>' + lib('c.lib') + '</span>'
          + iff('c.hasTag', '<span class="tag">{{ c.tag }}</span>') + '<span class="m">{{ c.filt }}</span>' + ib('c.info') + '</div>'
          + iff('isStd', KV % 'c.kw') + '</sc-for>'
          + iff('isExpert', '<div data-tour="state-list"><div class="gh"><span>As the library reads it</span></div><pre class="js">{{ pipeJson }}</pre></div>')
-         + '<div class="gh" data-tour="state-steps"><span>After the voltage</span></div>'
+         + '<div class="gh" data-tour="state-steps"><span>The tool’s steps</span></div>'
          '<sc-for list="{{ stepsRows }}" as="sr" hint-placeholder-count="4"><div class="row"><span class="lab"><strong>{{ sr.n }}. {{ sr.step }}</strong></span>' + ib('sr.info') + '</div>'
          + iff('isStd', KV % 'sr.rows') + '</sc-for></div>')
 SETTINGS = ('<div data-tour="page-settings"><div data-tour="set-rec"><div class="gh"><span>Recording</span>' + ib('recInfo') + '</div>'
@@ -399,9 +403,10 @@ P_MAP = panel('map', '', ('<div class="gh"><span>Statistic</span>' + ib('statInf
 WELLFOOT = '<div class="foot" data-tour="well-line"><span class="fill">{{ statName }} · {{ wellLine }}</span><span class="m">{{ wellCount }}</span></div>'
 P_WELL = panel('well', '', ('<div class="gh"><span>Bins</span>' + ib('wellInfo') + '</div>' + chips('binChips', aria='Bins', small=True)
     + '<div class="gh"><span>Smoothing</span>' + ib('kdeInfo') + '</div>' + chips('kdeChips', aria='Smoothing of the histogram', small=True)), canvas='The distribution of the statistic over the analysed electrodes', foot=WELLFOOT)
-P_STATS = panel('stats', '', ('<div class="gh"><span>One box per statistic</span>' + ib('statsInfo') + '</div><p class="m">{{ statsCount }}</p>'
+STATSCV = ('<div class="scv" data-tour="stats-scroll" onScroll="{{ statsScroll }}"><div class="scs" style="height: {{ statsCvH }}"><canvas class="cv sct" ref="{{ setCv.stats }}" tabindex="0" role="img" aria-label="Box plots of every statistic computed, each with its own scale and unit" style="height: {{ statsVisH }}"></canvas></div></div>'
+           + iff('statsFade', '<div class="fade" aria-hidden="true"></div>'))
+P_STATS = panel('stats', STATSCV, ('<div class="gh"><span>One box per statistic</span>' + ib('statsInfo') + '</div><p class="m">{{ statsCount }}</p>'
     + '<div class="gh"><span>Dots</span></div>' + chips('pointsChips', aria='Dots', small=True) + iff('cmpOffered', '<div class="gh"><span>Compare</span>' + ib('cmpInfo') + '</div>' + chips('cmpChips', aria='Compare the recordings', small=True))),
-    canvas='Box plots of every statistic computed, each with its own scale and unit',
     foot='<div class="foot capw" data-tour="stats-caption"><span>box: quartiles · line: median · whiskers: 1.5 IQR · dots: electrodes</span>' + iff('cmpOnNow', '<span class="m">{{ cmpSpans }}</span>') + '</div>')
 TIMEMORE = ('<div class="gh"><span>Time view</span></div>' + lib('libRange') + '<div class="grp"><button type="button" class="ch s" aria-label="Pan back" onClick="{{ scrollL }}">‹</button><button type="button" class="ch s" aria-label="Pan on" onClick="{{ scrollR }}">›</button>'
             '<button type="button" class="ch s" aria-label="Zoom in" aria-disabled="{{ tMinOn }}" onClick="{{ zoomIn }}">+</button><button type="button" class="ch s" aria-label="Zoom out" aria-disabled="{{ tFitOn }}" onClick="{{ zoomOut }}">−</button><button type="button" class="ch s" aria-pressed="{{ tFitOn }}" onClick="{{ fitT }}">Fit</button></div><p class="m">{{ winText }}</p>')
@@ -420,7 +425,7 @@ P_ISI = panel('isi', '', ('<div class="gh"><span>Of</span><span class="m">{{ isi
     '<div class="row"><span class="lab">Bin' + lib('libB') + '</span><input class="num" type="number" min="0.1" step="0.5" value="{{ isiB }}" onChange="{{ setIsiB }}" aria-label="ISI bin, ms"><span class="m">ms</span>' + ib('isiBInfo') + '</div>'),
     canvas='The ISI distribution of the electrode picked')
 P_BURSTS = panel('bursts', ('<p class="m" data-tour="bursts-count">{{ burstCount }}</p>'
-    + iff('isList', '<table class="tbl" data-tour="bursts-list"><thead><tr><th>Start, s</th><th>Duration, s' + ib('durInfo') + '</th><th>Spikes' + ib('sizeInfo') + '</th></tr></thead><tbody>'
+    + iff('isList', '<table class="tbl" data-tour="bursts-list"><thead><tr><th>Start [s]</th><th>Duration [s]' + ib('durInfo') + '</th><th>Spikes' + ib('sizeInfo') + '</th></tr></thead><tbody>'
           '<sc-for list="{{ burstRows }}" as="b" hint-placeholder-count="4"><tr onClick="{{ b.go }}" style="cursor: pointer"><td>{{ b.start }}</td><td>{{ b.dur }}</td><td>{{ b.size }}</td></tr></sc-for></tbody></table>'
           + iff('burstMore', '<p class="m">{{ burstMoreText }}</p>') + iff('burstNone', '<p class="m">no burst</p>') + iff('burstWait', '<p class="m">computing</p>'), 'true')
     + iff('isPerEl', '<table class="tbl" data-tour="bursts-per"><thead><tr><th>Electrode</th><th>Count' + ib('bcInfo') + '</th><th>Per min' + ib('brInfo') + '</th><th>Share' + ib('bsInfo') + '</th></tr></thead><tbody>'

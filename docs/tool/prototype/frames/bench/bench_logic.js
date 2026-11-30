@@ -130,9 +130,10 @@ _natural(panel, w) { var g = this._GEO(), R = this._panelsReg().panels[panel]; i
 // R2a (round 4): the map's foot: lower end, ramp (at least 48 px), upper end and the statistic's name on one line when
 // they fit (Lato 11 px about 6.2 px a character, the mono ends 6.7 px); else the name on its own line(s) above the scale
 _scaleText() { var st = this._stat(), self = this, M = this._mapCells(), nm = this._explain(st.id, this._layer()).name + (st.unit ? ' [' + st.unit + ']' : '');
-  return { name: nm, lo: M && M.lo !== null ? self._fmtStat(st, M.lo) : '', hi: M && M.hi !== null ? self._fmtStat(st, M.hi) : '' }; }
-_scaleRows(w) { var T = this._scaleText(), inner = w - 2 * this._GEO().pad - 2 - 16, nameW = T.name.length * 6.2, ends = (T.lo.length + T.hi.length) * 6.7 + 24 + 3 * 6;
-  if (ends + 6 + nameW <= inner) return 1; return 1 + Math.max(1, Math.ceil(nameW / Math.max(40, inner))); }
+  // T9: the foot in the order name, low end (bare), ramp, high end with its unit, the count of removed electrodes
+  return { name: nm, lo: M && M.lo !== null ? self._fmtStat(st, M.lo).split('\u00a0')[0] : '', hi: M && M.hi !== null ? self._fmtStat(st, M.hi) : '', removed: M ? M.cells.filter(function (q) { return q.why; }).length + '\u00a0removed' : '' }; }
+_scaleRows(w) { var T = this._scaleText(), inner = w - 2 * this._GEO().pad - 2 - 16, items = [T.name.length * 6.4, (T.lo.length + T.hi.length) * 7 + 24 + 12, T.removed.length * 6.4], L = 1, x = 0;   // the foot's items packed (Lato 11 px, generous): a line each when they do not fit
+  items.forEach(function (wd) { if (x && x + 6 + wd > inner) { L++; x = wd; } else x += (x ? 6 : 0) + wd; }); return L; }
 _legendRows(w) { var L = this._legendItems(this._statusCounts()), need = L.reduce(function (t, q) { return t + 22 + q.label.length * 6.2 + 12; }, 16); return need <= w - 8 ? 1 : need <= 2 * (w - 8) ? 2 : 3; }
 _panelBoxes(vw, vh) { var g = this._GEO(), C = this._centreBox(vw, vh), W = C.w - 2 * g.inset, H = C.h - 2 * g.inset, self = this;
   return this._arrRects(W, H).map(function (r) { var x = C.x + g.inset + r.x, y = C.y + g.inset + r.y;
@@ -145,7 +146,9 @@ _base() { var D = this._core().P.DEFAULTS, c = Object.assign({}, D, this._ref() 
 _ed() { var s = this.state || {}; return this._mode() === 'preparing' ? (s.ed || {}) : {}; }
 _cfg() { var B = this._base(), e = this._ed(), c = Object.assign({}, B, e.cfg || {}); c.detection = Object.assign({}, B.detection, (e.cfg || {}).detection || {}); return c; }
 _W() { var e = this._ed(); return e.W != null ? e.W : (this._ref() === 'bank' ? this._bank().W : this._core().P.W_DEFAULT); }
-_prop() { var e = this._ed(), p = e.prop || {}; return { bp: p.bp === undefined ? null : p.bp, ref: p.ref || 'none', mfrMax: p.mfrMax === undefined ? null : p.mfrMax }; }
+// T1 (round 7): one chain in both layouts, at rest: band-pass 300-3000 Hz of order 2, the median reference per probe
+// row, then the detection; a loaded model shows them, a model being prepared can change them or switch them off
+_prop() { var e = this._ed(), p = e.prop || {}; return { bp: p.bp === undefined ? '300-3000' : p.bp, ref: p.ref || 'median', mfrMax: p.mfrMax === undefined ? null : p.mfrMax }; }
 _bp() { var b = this._prop().bp; return b ? b.split('-').map(Number) : null; }
 _get(p) { var c = this._cfg(), pr = this._prop();
   if (p.path === 'W') return this._W(); if (p.path === 'prop.bp') return pr.bp; if (p.path === 'prop.ref') return pr.ref; if (p.path === 'prop.mfrMax') return pr.mfrMax; if (p.path === 'hand') return this._hand();
@@ -202,8 +205,8 @@ _pickPreset(name) { var P = this._presets()[name], v = P && P.views ? P.views : 
   if (P) { o.rView = v.raster_view === 'raw' ? 'raw' : 'raster'; o.showWin = !!v.show_windows; } this.setState(o); }   // V8: a preset's views set the raster panel's view
 // ------------------------------------------------------------------ the recording (illustrative folder)
 // The recordings found at the path (G3): the user's two (bench_meta.py writes them: culture_01 with voltage, 30 s;
-// culture_02 of spike trains, 24 s, another seed), or, while a tour runs, the tutorial's two. Seeds from prep_core folder.
-_RECDEF() { return { user: [['culture_01', 'illustrative', 0, 'raw'], ['culture_02', 'illustrative', 2, 'trains']], tour: [['tutorial_voltage', 'synth', 0, 'raw'], ['tutorial_trains', 'synth', 1, 'trains']] }; }
+// culture_03 of spike trains, 24 s, another seed), or, while a tour runs, the tutorial's two. Seeds from prep_core folder.
+_RECDEF() { return { user: [['culture_01', 'illustrative', 0, 'raw'], ['culture_03', 'illustrative', 2, 'trains']], tour: [['tutorial_voltage', 'synth', 0, 'raw'], ['tutorial_trains', 'synth', 1, 'trains']] }; }
 _recPath() { return this._tourOn() ? '<sbitool>/tutorial/' : '/home/claude/work/proto/bench/data/'; }
 _recs() { var k = this._tourOn() ? 'tour' : 'user', P = this._core().P; if (!this._RL || this._RLk !== k) { this._RLk = k;
     this._RL = this._RECDEF()[k].map(function (q) { var f = P.folder(q[1])[q[2]]; return { name: q[0], T: f.T, seed: f.seed, kind: q[3] }; }); } return this._RL; }
@@ -278,7 +281,7 @@ _store() {                               // the saved results (proposed: sbitool
   if (this._S) return this._S;
   var self = this, S = { map: {}, whole: {} }, B = this._banks(), D = this._core().P.DEFAULTS;
   // The second recording of each list was processed before, with the model's values of its bank.
-  [['user', 'culture_02', 'trains'], ['synth', 'tutorial_trains', 'trains']].forEach(function (q) { var c = Object.assign({}, D, B[q[0]].fix);
+  [['user', 'culture_03', 'trains'], ['synth', 'tutorial_trains', 'trains']].forEach(function (q) { var c = Object.assign({}, D, B[q[0]].fix);
     var p = { bank: q[0], kind: q[2], rec: q[1], part: [c.n_subsets, c.electrodes_per_subset, c.mfr_threshold_hz, null, []], raw: null, bin: c.w_size_s, smooth: c.gaussian_window_s, W: B[q[0]].W };
     S.whole[JSON.stringify(['whole'].concat(self._subset('whole', p)))] = { p: p, date: '2026-11-27 16:42', summary: null }; });
   this._S = S; return S;
@@ -662,7 +665,7 @@ _drawZ(view, el, r, C, L, now, calm) {
   else if (view === 'zstack') { var iv = this._inView(), kind = Z === 'raw' ? 'raw' : 'raster', fs = rec.fs, sp = this._span(), M = this._M();
     w = Math.max(200, Math.floor(r.width || 900)); h = this._ZH();
     var TMd = this._traceMode(), Bc = this._core().B; d = { as: 'stack', kind: kind, mode: kind === 'raw' ? TMd.mode : 'line', mid: Bc.midrangeCells, rc: Bc.rampColor, div: this._pals()[this._pal()].div, c: this._rawMapC() || 1, first: iv.first, top: this._zTop(), rowH: this._rowH(), ta: zt.ta, tl: zt.tl, fs: fs, hover: s.hover,
-      rows: iv.ids.map(function (e) { var lab = 'e ' + e;
+      rows: iv.ids.map(function (e) { var lab = String(e);
         if (self._kind() === 'trains') return { e: e, label: lab, trains: rec.spikes[e].filter(function (q) { return q >= (sp.t0 - M) * fs && q < (sp.t0 + sp.len + M) * fs; }) };
         var x = self._eGet(e); return x ? { e: e, label: lab, trains: x.trains, env: x.env, thr: x.thr, peakV: x.peakV } : { e: e, label: lab, pending: true }; }) }; }
   else if (view === 'zbig') { var Rz = (this._R || {}).ztrace; w = Math.max(200, Math.floor(r.width || 900)); h = 480;
@@ -706,13 +709,13 @@ _tourDo() {                              // the actions behind "Do it for me"
     expandRaw: set({ rView: 'raw', zoom: 'raw', more: null }), expandTrace: set({ zoom: 'trace', more: null }), expandMap: set({ zoom: 'map', more: null }), back: set({ zoom: null }),
     recTrains: set({ trec: 1, sub: 0, epage: 0, recMenu: false }), recRaw: set({ trec: 0, sub: 0, epage: 0, recMenu: false }), recMenu: set({ recMenu: true }), span20: function () { self.setState({ t0: 10, len: 20 }); }, spanLater: function () { var s = self._span(); self.setState({ t0: s.t0 + s.len }); },
     region2: set({ sub: 1, epage: 0 }),
-    thr4: sp('detect_threshold', 4), bp3000: sp('raw_bandpass_hz', '300-3000'), refMedian: sp('raw_reference', 'median'),
+    thr4: sp('detect_threshold', 4), bp3000: sp('raw_bandpass_hz', '300-3000'), refMedian: sp('raw_reference', 'median'), bp5000: sp('raw_bandpass_hz', '300-5000'), refAverage: sp('raw_reference', 'average'),
     bin20: sp('w_size_s', 0.02), smooth100: sp('gaussian_window_s', 0.1), w256: sp('window_bins', 256), max3: sp('mfr_max_hz', 3),
     counts: set({ traceShow: 'counts' }), smoothed: set({ traceShow: 'ifr' }), presetWindow: function () { self._pickPreset('Windows'); }, presetActivity: function () { self._pickPreset('Activity'); }, presetEverything: function () { self._pickPreset('Everything'); },
     statBurst: set({ mapStat: 'stat_burst' }), modeInterp: set({ mapMode: 'interp' }), smooth60: set({ mapSmooth: 60 }), rangeFixed: function () { self._fixRange(true); },
     toolExclude: set({ probeTool: 'exclude' }), excludeOne: function () { self._toggleHand(self._members()[0]); }, clearHand: set({ hand: [] }), toolChoose: set({ probeTool: 'choose' }),
     wfMenu: set({ wfMenu: true }), wfPrepro: set({ workflow: 'prepro', wfMenu: false }), wfFull: set({ workflow: 'full', wfMenu: false }), refNone: set({ reference: 'none' }), refBank: set({ reference: 'bank', bank: 'synth' }),
-    arrSideTwo: function () { self._pickArr('side-two'); }, slotSel3: set({ slotSel: 's3' }), slotSel1: set({ slotSel: 's1' }), assignStats: function () { self._assign('s1', 'stats'); }, assignMap: function () { self._assign('s3', 'map'); }, removeS3: function () { self._assign('s3', null); }, cmpOn: function () { var A = self._cmpAvail(); self.setState({ statsCompare: A }); }, dotsBeyond: set({ statsPoints: 'beyond' }), moreStats: set({ more: 'stats' }), presetMine: function () { self._pickPreset('mine'); }, reset: function () { self._pickPreset(self._panelsReg()['default'].bench); },
+    arrSideTwo: function () { self._pickArr('side-two'); }, slotSel3: set({ slotSel: 's3' }), slotSel1: set({ slotSel: 's1' }), assignStats: function () { self._assign('s1', 'stats'); }, assignMap: function () { self._assign('s3', 'map'); }, removeS3: function () { self._assign('s3', null); }, cmpOn: function () { var A = self._cmpAvail(); self.setState({ statsCompare: A }); }, layerMenu: set({ layerMenu: true, palMenu: false }), palMenu: set({ palMenu: true, layerMenu: false }), menusClosed: set({ layerMenu: false, palMenu: false }), dotsBeyond: set({ statsPoints: 'beyond' }), moreStats: set({ more: 'stats' }), presetMine: function () { self._pickPreset('mine'); }, reset: function () { self._pickPreset(self._panelsReg()['default'].bench); },
     recompute: function () { self._nRe = (self._nRe || 0) + 1; self._force = self._kind() === 'raw' ? 'raw' : 'raster'; self._bump(); },
     apply: function () { self._apply(); }, copy: function () { self._copy(); },
     explainOn: set({ explain: true }), explainOff: set({ explain: false, sel: null }), explainWf: set({ sel: 'workflow_kind', selAt: 'bar', page: null }), selBin: set({ sel: 'w_size_s', page: 'settings' }),
@@ -739,7 +742,7 @@ _tourOk() {                              // the predicates: a step is done when 
     zoomRaw: function () { return self._zoomP() === 'raw'; }, zoomTrace: function () { return self._zoomP() === 'trace'; }, zoomMap: function () { return self._zoomP() === 'map'; }, notZoom: function () { return !self._zoomP() && S().zoom === null; },
     recMenu: function () { return !!S().recMenu; }, recTrains: function () { return self._kind() === 'trains'; }, recRaw: function () { return self._kind() === 'raw' && S().trec === 0; },
     span20: function () { return self._span().len === 20; }, spanLater: function () { return self._span().t0 >= 15; }, region2: function () { return self._subI() === 1; },
-    thr4: function () { return self._cfg().detection.detect_threshold === 4; }, bp3000: function () { return self._prop().bp === '300-3000'; }, refMedian: function () { return self._prop().ref === 'median'; },
+    thr4: function () { return self._cfg().detection.detect_threshold === 4; }, bp3000: function () { return self._prop().bp === '300-3000'; }, refMedian: function () { return self._prop().ref === 'median'; }, bp5000: function () { return self._prop().bp === '300-5000'; }, refAverage: function () { return self._prop().ref === 'average'; },
     bin20: function () { return self._cfg().w_size_s === 0.02; }, smooth100: function () { return self._cfg().gaussian_window_s === 0.1; }, w256: function () { return self._W() === 256; }, max3: function () { return self._prop().mfrMax === 3; },
     counts: function () { return self._traceShow() === 'counts'; }, smoothed: function () { return self._traceShow() === 'ifr' && S().traceShow === 'ifr'; },
     presetWindow: function () { return self._presetK() === 'Windows'; }, presetActivity: function () { return self._presetK() === 'Activity'; }, presetEverything: function () { return self._presetK() === 'Everything'; },
@@ -748,7 +751,7 @@ _tourOk() {                              // the predicates: a step is done when 
     wfMenu: function () { return !!S().wfMenu; }, wfPrepro: function () { return self._wf() === 'prepro'; }, wfFull: function () { return self._wf() === 'full' && S().workflow === 'full'; },
     refNone: function () { return self._ref() === 'none'; }, refBank: function () { return self._ref() === 'bank' && S().reference === 'bank'; },
     refusedByCode: function () { return self._cstate() === 'known' && !self._compliance().codeOk; },
-    arrSideTwo: function () { return self._arrNow().arr === 'side-two'; }, slotSel3: at({ slotSel: 's3' }), slotSel1: at({ slotSel: 's1' }), assignStats: function () { return self._arrNow().slots.s1 === 'stats'; }, assignMap: function () { return self._arrNow().slots.s3 === 'map'; }, cmpOn: function () { return self._cmpList().length > 1; }, dotsBeyond: function () { return self._statsPoints() === 'beyond'; }, moreStats: at({ more: 'stats' }), removeS3: function () { return !self._arrNow().slots.s3 && self._presetK() === 'mine'; }, presetMine: function () { return self._presetK() === 'mine'; },
+    arrSideTwo: function () { return self._arrNow().arr === 'side-two'; }, slotSel3: at({ slotSel: 's3' }), slotSel1: at({ slotSel: 's1' }), assignStats: function () { return self._arrNow().slots.s1 === 'stats'; }, assignMap: function () { return self._arrNow().slots.s3 === 'map'; }, cmpOn: function () { return self._cmpList().length > 1; }, layerMenu: function () { return !!S().layerMenu; }, palMenu: function () { return !!S().palMenu; }, menusClosed: function () { return !S().layerMenu && !S().palMenu; }, dotsBeyond: function () { return self._statsPoints() === 'beyond'; }, moreStats: at({ more: 'stats' }), removeS3: function () { return !self._arrNow().slots.s3 && self._presetK() === 'mine'; }, presetMine: function () { return self._presetK() === 'mine'; },
     reset: function () { return self._presetK() === self._panelsReg()['default'].bench && S().preset === self._panelsReg()['default'].bench; },
     recomputed: function () { return !!self._nRe && landed() && R(self._views()[0]).how === 'computed'; }, viewsLanded: landed,
     applied: function () { return !!self._applied && self._applied.key === self._want().whole && !(self._job || {}).apply; }, copied: function () { return !!self._copied; },
@@ -951,7 +954,7 @@ _capH(w, span) { var inner = Math.max(60, w - 2 * this._GEO().pad - 2 - 16);
   // the lines the caption takes: its words packed at about 6 px a character (Lato 10.5 px, generous); the spans line packed by
   // its items (a number never parts from its unit, S2), about 7 px a character (the monospace face, generous)
   var pack = function (items, cw, sep) { var L = 1, x = 0; items.forEach(function (t) { var wd = t.length * cw; if (x && x + sep + wd > inner) { L++; x = wd; } else x += (x ? sep : 0) + wd; }); return L; };
-  var L = pack('box: quartiles · line: median · whiskers: 1.5 IQR · dots below: electrodes'.split(' '), 6.0, 3) + (span ? pack(span.split(' ').filter(Boolean), 7.0, 7.0) : 0); return 13 * L + 9; }
+  var L = pack('box: quartiles · line: median · whiskers: 1.5 IQR · dots: electrodes'.split(' '), 6.0, 3) + (span ? pack(span.split(' ').filter(Boolean), 7.0, 7.0) : 0); return 13 * L + 9; }
 // the box plots' least height: per statistic its name's lines (13 px; Lato 11 px about 6 px a character), 2 px, and a
 // row of 13 px per recording compared; when the panel is shorter, its drawing scrolls (V6: nothing is cut)
 _statsNeed(w, k) { var self = this, inner = Math.max(60, w - 2 * this._GEO().pad - 2 - 12); return 8 + this._STATS7().reduce(function (t, st) { var nm = self._explain(st.id, self._layer()).name + (st.unit ? ' [' + st.unit + ']' : ''); return t + 13 * Math.max(1, Math.ceil(nm.length * 6 / inner)) + 6 + 22 * k; }, 0); }
@@ -1025,7 +1028,7 @@ renderVals() {
     // D-223 V2: the raster panel's options: its view, "Show threshold" (raw traces), "Show windows" (V4), the counts
     raster: function () { var rv = self._rView(), o = [];
       if (kind === 'raw') o.push(opt({ key: 'rview', tour: 'opt-rview', name: 'View', shown: rv === 'raw' ? 'raw traces' : 'raster', isChips: true, chips: [chip('Raster', rv === 'raster', function () { self.setState({ rView: 'raster' }); }), chip('Raw traces', rv === 'raw', function () { self.setState({ rView: 'raw' }); })] }));
-      o.push(opt({ at: 'more', id: 'show_windows', key: 'swin', tour: 'opt-swin', shown: self._showWin() ? 'shown' : 'hidden', isChips: true, chips: [chip('Off', !self._showWin(), function () { self.setState({ showWin: false }); }), chip('On', self._showWin(), function () { self.setState({ showWin: true }); })] }));
+      o.push(opt({ at: 'more', id: 'show_windows', name: 'Show windows', key: 'swin', tour: 'opt-swin', shown: self._showWin() ? 'shown' : 'hidden', isChips: true, chips: [chip('Off', !self._showWin(), function () { self.setState({ showWin: false }); }), chip('On', self._showWin(), function () { self.setState({ showWin: true }); })] }));
       if (rv === 'raw') { o.push(opt({ at: 'more', id: 'detect_threshold', name: 'Show threshold', key: 'sthr', tour: 'opt-sthr', shown: self._showThr() ? 'a dashed line on each row' : 'hidden', isChips: true, chips: [chip('Off', !self._showThr(), function () { self.setState({ showThr: false }); }), chip('On', self._showThr(), function () { self.setState({ showThr: true }); })] }));
         if (Rr) o.push(ro('stat_noise_level', 'noise σ · e ' + Rr.members[0], self._num(Rr.noise[0], 1) + ' µV'), ro('detect_threshold', 'threshold · e ' + Rr.members[0], '−' + self._num(Rr.thr[0], 1) + ' µV'), ro('stat_spike_count', 'peaks in the span', String(Rr.peaksIn.reduce(function (a, b) { return a + b; }, 0))));
         o.push(opt({ key: 'dots', tour: 'dot-legend', name: 'A dot', shown: 'a detected spike' }), opt({ key: 'proc', tour: 'opt-proc', name: 'Signal', hasNote: !!self._bp(), note: 'order 2', shown: (self._bp() ? 'band-pass ' + self._prop().bp.replace('-', '–') + ' Hz' : 'no filter') + ' · ' + (self._prop().ref === 'none' ? 'no reference' : self._prop().ref + ' reference') + (li >= 2 && (self._bp() || self._prop().ref !== 'none') ? ' · proposed' : '') })); }
@@ -1075,7 +1078,7 @@ renderVals() {
   var statsHov = s.statsHover || null, statsHovText = this._statsHoverText(statsHov), hov = s.mapHover, M0 = M, hovCell = M0 && hov !== undefined && hov !== null ? M0.cells.filter(function (q) { return q.e === hov.e; })[0] : null;
   var WHY = { hand: 'excluded by hand', below: 'below the lower threshold', above: 'above the upper threshold', undefined: 'undefined here' };
   // V6c: the box plots' caption, at the panel's foot; with Compare, each recording's span once under it
-  var CAP = 'box: quartiles · line: median · whiskers: 1.5 IQR · dots below: electrodes', cmpL = this._cmpList(), cmpOn = cmpL.length > 1, BXc = cmpOn ? this._boxes() : null;
+  var CAP = 'box: quartiles · line: median · whiskers: 1.5 IQR · dots: electrodes', cmpL = this._cmpList(), cmpOn = cmpL.length > 1, BXc = cmpOn ? this._boxes() : null;
   // S4: every recording over the same span as the open one, clipped to its own length; one left out is named.
   // S2: a span is one item (no-break spaces before its unit, word joiners around its dash)
   var NB = '\u00a0', capSpan = BXc ? 'same span, clipped to each: ' + BXc[0].rows.map(function (r) { return r.rec + ' ' + self._num(r.t0, 1) + '\u2060–\u2060' + self._num(r.t1, 1) + NB + 's'; }).concat(this._cmpLeftOut().map(function (nm) { return nm + ' left out (shorter than ' + self._num(self._span().t0, 1) + NB + 's)'; })).join(' · ') : '';
@@ -1092,7 +1095,7 @@ renderVals() {
       cvPos: id === 'stats' ? 'sticky' : 'absolute', cvCH: id === 'stats' ? Math.max(40, Math.floor(Rt.h - GG.hdrH - 2 * GG.pad - 3 - self._capH(Rt.w, cmpOn ? capSpan : ''))) + 'px' : '100%',
       pcScroll: id === 'stats' ? function (ev) { var t = ev && ev.currentTarget ? ev.currentTarget.scrollTop : 0; if (t !== ((self.state || {}).statsTop || 0)) self.setState({ statsTop: t }); } : null,
       hasCap: id === 'stats', capText: CAP, hasCapSpan: id === 'stats' && cmpOn, capSpan: capSpan, capH: id === 'stats' ? self._capH(Rt.w, cmpOn ? capSpan : '') : 0,
-      hasLegend: id === 'probe' || id === 'map', legend: legend, legendH: GG.legendH * self._legendRows(Rt.w), scaleH: GG.scaleH, scaleRows: id === 'map' ? self._scaleRows(Rt.w) : 1, scaleOne: id !== 'map' || self._scaleRows(Rt.w) === 1, scaleTwo: id === 'map' && self._scaleRows(Rt.w) > 1, scaleNameH: id === 'map' ? GG.scaleH * (self._scaleRows(Rt.w) - 1) : 0,
+      hasLegend: id === 'probe' || id === 'map', legend: legend, legendH: GG.legendH * self._legendRows(Rt.w), scaleH: GG.scaleH, scaleRows: id === 'map' ? self._scaleRows(Rt.w) : 1, scaleBoxH: id === 'map' ? GG.scaleH * self._scaleRows(Rt.w) : 0, hdrCls: Rt.w < 210 ? 'wb-ph wb-phn' : 'wb-ph',
       popTop: popBelow ? GG.hdrH + 'px' : 'auto', popBottom: popBelow ? 'auto' : (Rt.h - 2) + 'px', popMax: Math.max(160, Math.floor((popBelow ? CB.h - Rt.y - GG.hdrH : Rt.y + 2) - 12)),
       isCanvas: isCanvas, isChecks: id === 'checks', checkRows: id === 'checks' ? checkRows('bar') : [], setCanvas: isCanvas ? self._canvasRef(id) : null,
       th: timeV ? self._tH(id) : { down: id === 'map' || id === 'stats' ? null : id === 'probe' ? function (ev) { var e = self._probeHit(ev); if (e === null) return; if (s.probeTool === 'exclude') self._toggleHand(e); else if (self._pickS().mode === 'all') self._setPick('some', [e]); else self._pickToggle(e); } : null, move: id === 'map' ? function (ev) { var h = self._mapHit(ev); if (JSON.stringify(h) !== JSON.stringify(s.mapHover || null)) self.setState({ mapHover: h }); } : id === 'stats' ? function (ev) { var h = self._statsHit(ev); if (JSON.stringify(h) !== JSON.stringify(s.statsHover || null)) self.setState({ statsHover: h }); } : null, up: null, dbl: null, key: null },
@@ -1103,7 +1106,7 @@ renderVals() {
       recompute: st.recompute, canRecompute: isCanvas && id !== 'probe',
       hasHover: !st.waiting && (id === 'map' && !!hovCell || id === 'stats' && !!statsHov), hoverText: id === 'stats' ? statsHovText : hovCell ? 'e ' + hovCell.e + ' · row ' + hovCell.r + ', column ' + hovCell.c + ' · ' + (hovCell.why ? WHY[hovCell.why] : self._fmtStat(stNow, hovCell.v)) : '',
       hoverX: id === 'stats' ? (statsHov ? Math.round(Math.min(statsHov.x + 12, Rt.w - 240)) : 0) : hov ? Math.round(Math.min(hov.x + 12, Rt.w - 240)) : 0, hoverY: id === 'stats' ? (statsHov ? Math.round(statsHov.y + 12) : 0) : hov ? Math.round(hov.y + 12) : 0,
-      hasScale: id === 'map' && !!M && M.lo !== null && !st.waiting, scaleLo: M && M.lo !== null ? self._fmtStat(stNow, M.lo) : '', scaleHi: M && M.hi !== null ? self._fmtStat(stNow, M.hi) : '',
+      hasScale: id === 'map' && !!M && M.lo !== null && !st.waiting, scaleLo: id === 'map' ? self._scaleText().lo : '', scaleHi: id === 'map' ? self._scaleText().hi : '', scaleRemoved: id === 'map' ? self._scaleText().removed : '',
       scaleName: nameOf(stNow.id) + (stNow.unit ? ' [' + stNow.unit + ']' : ''), scaleSteps: (self._pals()[pal][stNow.fam] || []).map(function (c) { return { c: c }; }) }; });
   // ---------------------------------------------------------------- the pages
   var pageDef = this._PAGES().filter(function (q) { return q[0] === page; })[0];
@@ -1120,7 +1123,7 @@ renderVals() {
     if (p.ctl === 'hand') it.chips = [chip('Clear', false, function () { self.setState({ hand: [] }); })];
     return it; };
   var PRm = this._params().filter(function (p) { return li >= p.min && (!p.rawOnly || kind === 'raw'); });
-  var recList = recs.map(function (r, k) { var on = k === ri; return { name: r.name, dur: self._num(r.T) + ' s', saved: savedRec(r), savedLabel: 'saved', on: on, bg: on ? 'var(--sel)' : 'transparent', pick: function () { var o = { sub: 0, epage: 0, recMenu: false }; o[self._recKey()] = k; self.setState(o); } }; });
+  var recList = recs.map(function (r, k) { var on = k === ri; return { name: r.name, dur: r.T.toFixed(3) + '\u00a0s', saved: savedRec(r), savedLabel: 'saved', on: on, bg: on ? 'var(--sel)' : 'transparent', pick: function () { var o = { sub: 0, epage: 0, recMenu: false }; o[self._recKey()] = k; self.setState(o); } }; });
   var srcItems = [opt({ key: 'mode', tour: 'ctl-model', name: 'Model', shown: mode === 'loaded' ? 'loaded · read-only' : (edit ? 'being prepared · editable' : 'being prepared · read-only in this layer'), isChips: this._ref() === 'bank',
       chips: [chip('A loaded model', mode === 'loaded', function () { self.setState({ mode: 'loaded' }); }), chip('Preparing a model', mode === 'preparing', function () { self.setState({ mode: 'preparing' }); })] }),
     opt(Object.assign({ id: 'data_folder_simulations', key: 'bank', tour: 'ctl-bank', shown: this._ref() === 'bank' ? '' : 'not given', isPath: this._ref() === 'bank', isChips: this._ref() !== 'bank',
@@ -1206,7 +1209,7 @@ renderVals() {
   var panelList = this._benchPanels().map(function (p) { var fit = !slotSel || self._fits(AN.arr, slotSel, p); return { id: p, tour: 'plist-' + p, title: REG[p].title, at: where[p] ? 'slot ' + where[p].slice(1) : 'not placed', note: p === 'checks' ? 'when the reference is known' : '', hasNote: p === 'checks' && li >= 1,
     dis: !slotSel || !fit, dim: !!slotSel && !fit, op: !!slotSel && !fit ? '0.4' : '1', tip: !fit ? 'needs a wide place' : '', pick: function () { if (slotSel && fit) self._assign(slotSel, p); } }; });
   var pk = this._presetK(), presetChips = Object.keys(this._presets()).map(function (n) { return chip(n, pk === n, function () { self._pickPreset(n); }); })
-    .concat(s.mine ? [chip('My arrangement', pk === 'mine', function () { self._pickPreset('mine'); })] : []);
+    .concat([chip('My arrangement', pk === 'mine', s.mine ? function () { self._pickPreset('mine'); } : null, { dis: !s.mine })]);   // T9: shown, disabled until it exists
   var arrJson = JSON.stringify({ layout: 'bench', arrangement: AN.arr, slots: Object.keys(AN.slots).sort(function (p, q) { return +p.slice(1) - +q.slice(1); }).reduce(function (o, k) { o[k] = AN.slots[k]; return o; }, {}) }, null, 1);
   // the explanation of the selected setting: in the open popover's foot, else at the top of the sheet
   var E0 = sel ? this._explain(sel, layer) : null, showEx = ex && !!sel, exInMore = showEx && selAt === 'more' && !!more && !stackZ && panels.some(function (p) { return p.moreOn; });
@@ -1265,12 +1268,18 @@ renderVals() {
   return Object.assign({
     tz: tz, zv: zv, dotLegend: 'detected spike', zoomOn: !!Z, notStack: !Z,
     geo: this._GEO(),
-    onKey: function (ev) { if (!ev || ev.key !== 'Escape') return; var hit = true;
-      if (self.state && self.state.sel && self._explainOn()) self.setState({ sel: null }); else if (self.state && self.state.more) self.setState({ more: null }); else if (self._zoomP()) self.setState({ zoom: null }); else if (self._page()) self.setState({ page: null }); else hit = false;
+    onKey: function (ev) { if (!ev || ev.key !== 'Escape') return; var hit = true, S0 = self.state || {};
+      if (S0.recMenu || S0.wfMenu || S0.layerMenu || S0.palMenu) self.setState({ recMenu: false, wfMenu: false, layerMenu: false, palMenu: false });   // T7: Escape closes an open menu first
+      else if (self.state && self.state.sel && self._explainOn()) self.setState({ sel: null }); else if (self.state && self.state.more) self.setState({ more: null }); else if (self._zoomP()) self.setState({ zoom: null }); else if (self._page()) self.setState({ page: null }); else hit = false;
       if (hit && ev.preventDefault) ev.preventDefault(); },
     setRoot: this._rootCb, rootCls: 'wb pal-' + pal + ' font-' + this._font().toLowerCase() + (this._paused() ? ' wb-still' : ''),
     // top bar
-    layerTabs: layerTabs, palettes: palettes, wfLabel: wfLabel, wfInfo: info('workflow_kind', 'bar'), wfMenuOn: !!s.wfMenu, wfItems: wfItems, toggleWf: function () { self.setState({ wfMenu: !s.wfMenu }); },
+    layerTabs: layerTabs, palettes: palettes,
+    // T5: below 1380 px the layers and the palettes collapse into two menus (the analysis frame's rule)
+    layerNow: layerTabs.filter(function (q) { return q.on; })[0].label, layerMenuOn: !!s.layerMenu, toggleLayer: function () { self.setState({ layerMenu: !s.layerMenu, palMenu: false, recMenu: false, wfMenu: false }); },
+    layerItems: layerTabs.map(function (q) { return { label: q.label, on: q.on, mark: q.on ? '✓' : '', pick: function () { q.pick(); self.setState({ layerMenu: false }); } }; }),
+    palNow: palettes.filter(function (q) { return q.on; })[0], palMenuOn: !!s.palMenu, togglePal: function () { self.setState({ palMenu: !s.palMenu, layerMenu: false, recMenu: false, wfMenu: false }); },
+    palItems: palettes.map(function (q) { return Object.assign({}, q, { pick: function () { q.pick(); self.setState({ palMenu: false }); } }); }), wfLabel: wfLabel, wfInfo: info('workflow_kind', 'bar'), wfMenuOn: !!s.wfMenu, wfItems: wfItems, toggleWf: function () { self.setState({ wfMenu: !s.wfMenu }); },
     analysisHover: 'Open the data-analysis layout. The selection is not carried over.',
     explainOn: ex, explainLabel: ex ? 'Explanations on' : 'Explanations off', toggleExplain: function () { self.setState({ explain: !ex, sel: ex ? null : sel }); },
     paused: this._paused(), pauseLabel: this._paused() ? 'Resume motion' : 'Pause motion', togglePause: function () { var v = !self._paused(); self.setState({ paused: v }); if (v) self._loopOff(); },

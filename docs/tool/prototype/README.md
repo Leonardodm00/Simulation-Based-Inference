@@ -33,3 +33,5 @@ addons, as `builder/gen_builder.py` describes), the generated reference data (`*
 the dump, build and reference scripts) and the generated frames themselves (on the design canvas). The paths inside the
 scripts are those of the session that wrote them (`/home/claude/work/...`, the repository at `/home/claude/tool`,
 the extractor at `/home/claude/sbix`): adjust them before running elsewhere.
+
+Known limit of the two working layouts (the independent check of 2026-11-30, contract T2): they share the PLANTED spike trains of each recording (`frames/prep/prep_core.js`, the same seeds), but each synthesises its own voltage and runs its own detection -- the workbench in the browser, the analysis through SpikeInterface when it is built -- so `culture_01` does not hold the same detected spikes in both. In the application both layouts read one recording.

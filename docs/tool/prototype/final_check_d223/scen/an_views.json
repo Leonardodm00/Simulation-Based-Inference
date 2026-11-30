@@ -1,0 +1,217 @@
+{
+"frame": "Analysis",
+"sizes": [
+"1440x900",
+"1280x800",
+"1100x760"
+],
+"props": {
+"layer": "expert"
+},
+"steps": [
+{
+"name": "rest",
+"screenshot": true,
+"audit": true,
+"wait": "idle"
+},
+{
+"name": "map_interp",
+"screenshot": true,
+"audit": true,
+"eval": "(function(){var I=window.__dc.inst; I.setState({mapMode:'interp',mapSmooth:0}); return 1})()"
+},
+{
+"name": "map_interp_s30",
+"screenshot": true,
+"audit": true,
+"eval": "(function(){var I=window.__dc.inst; I.setState({mapMode:'interp',mapSmooth:30}); return 1})()"
+},
+{
+"name": "map_interp_excl",
+"screenshot": true,
+"audit": true,
+"eval": "(function(){var I=window.__dc.inst; I.setState({mapMode:'interp',mapSmooth:0,excl:[0,1,48,49,250,251,252,298,299,300]}); return 1})()"
+},
+{
+"name": "raw_all_map",
+"screenshot": true,
+"audit": true,
+"eval": "(function(){var I=window.__dc.inst; I.setState({excl:[],rView:'raw',showBursts:true}); return 1})()"
+},
+{
+"name": "raw_all_map_zoom",
+"screenshot": true,
+"audit": true,
+"eval": "(function(){var I=window.__dc.inst; I.setState({win:{z:5,v0:26.07}}); return 1})()"
+},
+{
+"name": "raw_few_lines",
+"screenshot": true,
+"audit": true,
+"eval": "(function(){var I=window.__dc.inst; I.setState({win:null,sel:[0,1,2,48,49,50,96,97],rSel:'selected',showBursts:true}); return 1})()"
+},
+{
+"name": "raw_few_lines_zoom",
+"screenshot": true,
+"audit": true,
+"eval": "(function(){var I=window.__dc.inst; I.setState({win:{z:6,v0:26.07}}); return 1})()"
+},
+{
+"name": "overlay",
+"screenshot": true,
+"audit": true,
+"eval": "(function(){var I=window.__dc.inst; I.setState({win:null,rView:'raster',rSel:null,sel:[],overlay:true,showBursts:true}); return 1})()"
+},
+{
+"name": "well_smooth",
+"screenshot": true,
+"audit": true,
+"eval": "(function(){var I=window.__dc.inst; I.setState({overlay:false,mode:'Spikes',preset:'Spikes',arr:null,slots:null,wellSmooth:1}); return 1})()"
+},
+{
+"name": "isi_three",
+"screenshot": true,
+"audit": true,
+"eval": "(function(){var I=window.__dc.inst; I.setState({sel:[49,293,388]}); return 1})()"
+},
+{
+"name": "isi_one",
+"screenshot": true,
+"audit": true,
+"eval": "(function(){var I=window.__dc.inst; I.setState({sel:[49]}); return 1})()"
+},
+{
+"name": "box_compare",
+"screenshot": true,
+"audit": true,
+"eval": "(function(){var I=window.__dc.inst; I.setState({sel:[],mode:'Culture',preset:'Culture',arr:null,slots:null,stats_compare:['culture_01','culture_02']}); return 1})()"
+},
+{
+"name": "box_compare_beyond",
+"screenshot": true,
+"audit": true,
+"eval": "(function(){var I=window.__dc.inst; I.setState({stats_points:'beyond'}); return 1})()"
+},
+{
+"name": "box_compare_span",
+"screenshot": true,
+"audit": true,
+"eval": "(function(){var I=window.__dc.inst; I.setState({stats_points:'all',span:[20,28]}); return 1})()"
+},
+{
+"name": "rec_chooser",
+"screenshot": true,
+"audit": true,
+"click": "tour:rec"
+},
+{
+"name": "esc",
+"key": "Escape"
+},
+{
+"name": "wait",
+"screenshot": true,
+"audit": true,
+"eval": "(function(){var I=window.__dc.inst; I.setState({span:[1.5,19.5]}); return 1})()",
+"waitMax": 150
+},
+{
+"name": "wait_settled",
+"screenshot": true,
+"audit": true,
+"wait": "idle"
+},
+{
+"name": "expand_raster",
+"screenshot": true,
+"audit": true,
+"eval": "(function(){var I=window.__dc.inst; I.setState({span:null,expand:'raster'}); return 1})()"
+},
+{
+"name": "font_lora",
+"screenshot": true,
+"audit": true,
+"eval": "(function(){var I=window.__dc.inst; I.setState({expand:null,font:'Lora'}); return 1})()"
+},
+{
+"name": "explain_on",
+"screenshot": true,
+"audit": true,
+"eval": "(function(){var I=window.__dc.inst; I.setState({font:'Lato',explOn:true}); return 1})()",
+"click": "tour:more-map"
+},
+{
+"name": "arr_one",
+"screenshot": true,
+"audit": true,
+"eval": "(function(){var I=window.__dc.inst; var A=I._ARRS().arrangements['one']; I.setState({page:null,more:null,arr:'one',slots:I._core().reflow({s1:'map',s2:'raster',s3:'stats',s4:'trace',s5:'probe',s6:'isi'},A,I._shape.bind(I))}); return 1})()"
+},
+{
+"name": "arr_main-strip",
+"screenshot": true,
+"audit": true,
+"eval": "(function(){var I=window.__dc.inst; var A=I._ARRS().arrangements['main-strip']; I.setState({page:null,more:null,arr:'main-strip',slots:I._core().reflow({s1:'map',s2:'raster',s3:'stats',s4:'trace',s5:'probe',s6:'isi'},A,I._shape.bind(I))}); return 1})()"
+},
+{
+"name": "arr_two-rows",
+"screenshot": true,
+"audit": true,
+"eval": "(function(){var I=window.__dc.inst; var A=I._ARRS().arrangements['two-rows']; I.setState({page:null,more:null,arr:'two-rows',slots:I._core().reflow({s1:'map',s2:'raster',s3:'stats',s4:'trace',s5:'probe',s6:'isi'},A,I._shape.bind(I))}); return 1})()"
+},
+{
+"name": "arr_rows-three",
+"screenshot": true,
+"audit": true,
+"eval": "(function(){var I=window.__dc.inst; var A=I._ARRS().arrangements['rows-three']; I.setState({page:null,more:null,arr:'rows-three',slots:I._core().reflow({s1:'map',s2:'raster',s3:'stats',s4:'trace',s5:'probe',s6:'isi'},A,I._shape.bind(I))}); return 1})()"
+},
+{
+"name": "arr_two-columns",
+"screenshot": true,
+"audit": true,
+"eval": "(function(){var I=window.__dc.inst; var A=I._ARRS().arrangements['two-columns']; I.setState({page:null,more:null,arr:'two-columns',slots:I._core().reflow({s1:'map',s2:'raster',s3:'stats',s4:'trace',s5:'probe',s6:'isi'},A,I._shape.bind(I))}); return 1})()"
+},
+{
+"name": "arr_side-main",
+"screenshot": true,
+"audit": true,
+"eval": "(function(){var I=window.__dc.inst; var A=I._ARRS().arrangements['side-main']; I.setState({page:null,more:null,arr:'side-main',slots:I._core().reflow({s1:'map',s2:'raster',s3:'stats',s4:'trace',s5:'probe',s6:'isi'},A,I._shape.bind(I))}); return 1})()"
+},
+{
+"name": "arr_side-two",
+"screenshot": true,
+"audit": true,
+"eval": "(function(){var I=window.__dc.inst; var A=I._ARRS().arrangements['side-two']; I.setState({page:null,more:null,arr:'side-two',slots:I._core().reflow({s1:'map',s2:'raster',s3:'stats',s4:'trace',s5:'probe',s6:'isi'},A,I._shape.bind(I))}); return 1})()"
+},
+{
+"name": "arr_side2-two",
+"screenshot": true,
+"audit": true,
+"eval": "(function(){var I=window.__dc.inst; var A=I._ARRS().arrangements['side2-two']; I.setState({page:null,more:null,arr:'side2-two',slots:I._core().reflow({s1:'map',s2:'raster',s3:'stats',s4:'trace',s5:'probe',s6:'isi'},A,I._shape.bind(I))}); return 1})()"
+},
+{
+"name": "arr_side2-strip",
+"screenshot": true,
+"audit": true,
+"eval": "(function(){var I=window.__dc.inst; var A=I._ARRS().arrangements['side2-strip']; I.setState({page:null,more:null,arr:'side2-strip',slots:I._core().reflow({s1:'map',s2:'raster',s3:'stats',s4:'trace',s5:'probe',s6:'isi'},A,I._shape.bind(I))}); return 1})()"
+},
+{
+"name": "arr_side3-strip",
+"screenshot": true,
+"audit": true,
+"eval": "(function(){var I=window.__dc.inst; var A=I._ARRS().arrangements['side3-strip']; I.setState({page:null,more:null,arr:'side3-strip',slots:I._core().reflow({s1:'map',s2:'raster',s3:'stats',s4:'trace',s5:'probe',s6:'isi'},A,I._shape.bind(I))}); return 1})()"
+},
+{
+"name": "arr_top3-main",
+"screenshot": true,
+"audit": true,
+"eval": "(function(){var I=window.__dc.inst; var A=I._ARRS().arrangements['top3-main']; I.setState({page:null,more:null,arr:'top3-main',slots:I._core().reflow({s1:'map',s2:'raster',s3:'stats',s4:'trace',s5:'probe',s6:'isi'},A,I._shape.bind(I))}); return 1})()"
+},
+{
+"name": "arr_top4-strip",
+"screenshot": true,
+"audit": true,
+"eval": "(function(){var I=window.__dc.inst; var A=I._ARRS().arrangements['top4-strip']; I.setState({page:null,more:null,arr:'top4-strip',slots:I._core().reflow({s1:'map',s2:'raster',s3:'stats',s4:'trace',s5:'probe',s6:'isi'},A,I._shape.bind(I))}); return 1})()"
+}
+]
+}

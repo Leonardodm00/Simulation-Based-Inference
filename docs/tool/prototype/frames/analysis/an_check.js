@@ -166,5 +166,6 @@ need(badSeen.size === 0, 'no project name, decision id or campaign identifier: '
 need(ariaMarks.size === 0, 'no attribute carries a raw mark: ' + [...ariaMarks].slice(0, 3));
 console.log('"i" pressed:', pressN, '(on the resolved markup:', pressFullN + ')');
 console.log('states resolved:', states, '; distinct canvas strings scanned:', canvasStrings.size);
+{ const bytes = fs.statSync('/home/claude/work/viewer_mock/project/Analysis.dc.html').size; need(bytes <= 2.5e6, 'T10: the built file is at most 2.5 MB: ' + bytes + ' bytes'); console.log('frame size: ' + bytes + ' bytes'); }
 console.log((fails ? 'SOME FAILED ' : 'ALL PASS ') + (n - fails) + '/' + n + ' checks');
 process.exit(fails ? 1 : 0);

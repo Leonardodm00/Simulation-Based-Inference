@@ -47,7 +47,7 @@ BANDS = {"off": None, "300-3000": (300.0, 3000.0), "300-5000": (300.0, 5000.0)}
 REFS = ("none", "median", "average")
 # The recordings of the workbench (D-221, G3): two of the user's (the first with voltage, the second, shorter and from
 # another seed, of spike trains) and the tutorial's two, each written by bench_signal.js from prep_core's folders.
-RECS = [("culture_01", "illustrative", 0, "raw"), ("culture_02", "illustrative", 2, "trains"),
+RECS = [("culture_01", "illustrative", 0, "raw"), ("culture_03", "illustrative", 2, "trains"),
         ("tutorial_voltage", "synth", 0, "raw"), ("tutorial_trains", "synth", 1, "trains")]
 TUTORIAL_PATH = "<sbitool>/tutorial/"
 

@@ -837,3 +837,54 @@ S5. **The ISI view's axes say the truth** (analysis). Each row is one electrode:
     per bin scaled to that row's largest count; each row writes at its right end "n <intervals> . max <its
     largest count per bin>". With a single row the vertical axis is a count axis instead: ticks at 0 and at
     the largest count, the axis's name "intervals per bin".
+
+### Round 7 (the orchestrator, 2026-11-30, after the independent check of the two layouts) -- binding
+The independent check recomputed every number (largest relative difference 1.5e-14, no count, burst list, colour
+or arrangement differing) and returned FAIL for three reasons: the two layouts do not show the same
+preprocessing chain (C15), the recordings of the same name are not the same data in the two layouts, and G8
+fails on screens a user can reach. Settled:
+T1. **One chain in both layouts, at rest** (C15 enforced). The workbench opens with the chain the analysis layout
+    shows: band-pass 300-3000 Hz of order 2, then the median reference per probe row, then the detection. Its
+    State page lists the same steps, its status bar the same chips, its raster's options the same signal line.
+    In "A loaded model" they are shown and not editable; in "Preparing a model" they can be changed and
+    switched off, as before. Every number of the workbench follows from that chain.
+T2. **What "the same recording" means in the prototypes** (it replaces the D-218 sentence "each frame starts
+    from the same seeded recording"). The two prototypes share the PLANTED spike trains of each recording (the
+    generator `prep/prep_core.js`, the same seeds); each synthesises its own voltage and runs its own
+    detection (the workbench in the browser, the analysis through SpikeInterface when it is built), so the
+    detected trains, and every count that follows, differ between the two (culture_01: 4018 and 4176 spikes).
+    This is a limit of the prototypes, stated in the README and to the user; in the application both layouts
+    read one recording. Not changed in this round. The workbench's second recording keeps spike trains only
+    (so that both kinds are seen) and is named `culture_03` from now on, so that no name stands for a voltage
+    recording in one layout and a spike-train recording in the other.
+T3. **The box plots never draw one text over another, at any size** (M1, L5; it completes S1 and R3). A row
+    keeps its least height: a recording's row its two lanes (box lane at least 12 px, dot strip at least 8
+    px), a statistic its name line. When the rows are taller than the panel, the panel SCROLLS (both frames
+    the same): the rows scroll under a caption that stays at the foot, nothing is drawn under the caption,
+    and a 12 px fade at the lower edge shows that there is more. No shrinking of rows below the least
+    height, no dropping of axis ends.
+T4. **The unit of a time axis stands after its last tick** ("30 s"), in both frames (M2, L3); nothing stands
+    before the first tick.
+T5. **The workbench's top bar collapses like the analysis's** below 1380 px of width: the layers and the
+    palettes into two menus, the link reading "Analysis" (M3); with the Lora font nothing overlaps at 1100 px.
+T6. **While a panel waits, its previous drawing stays, dimmed** (V7) -- the analysis's map lost its colours and
+    its scale read "... Hz ..." (M4): keep the last drawn values until the new ones arrive.
+T7. **Escape closes the recording menu** in the workbench, as every other menu (M5).
+T8. **The trace laid over the raster names its scale**: "spikes per bin per electrode" at the top of the
+    right-hand scale (M6, P3).
+T9. **One wording in both layouts** (L1, L2, L4, L6):
+    - a statistic's name and unit are those of `texts/explain.json` (`stat_spike_count` ... : "Spike count",
+      "Firing rate", "Variability of the intervals (CV)", "Mean interval between spikes", "Burst rate", "Share
+      of spikes in bursts", "Burst count"), the unit after the name in square brackets ("Firing rate [Hz]");
+    - the trace's vertical axis: "spikes per bin per electrode", horizontal, at the top of the axis;
+    - a raster's row label is the electrode's id alone ("297"): the axis is named "electrode";
+    - the map's foot: the statistic's name, the low end, the ramp, the high end with its unit, then the
+      count of removed electrodes ("14 removed") -- in this order, in both;
+    - "My arrangement" is shown, disabled, until it exists;
+    - the State page's two headings: "The recording's steps" and "The tool's steps";
+    - no grid lines: a time tick is a tick at the axis, in both;
+    - the box plots' caption: "box: quartiles . line: median . whiskers: 1.5 IQR . dots: electrodes" (middle
+      dots); the windows option is labelled "Show windows";
+    - a column of durations or times in a list has one number of decimals (three, for seconds).
+T10. **The analysis frame's built file is at most 2.5 MB** (the budget given to its agent on 2026-11-30 when the
+    raw traces were embedded; the independent check found it written nowhere). Its check asserts it.

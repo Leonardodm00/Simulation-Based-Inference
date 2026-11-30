@@ -192,22 +192,22 @@ module.exports = function (X) {
     let vv = k.renderVals(); need(vv.cmpOffered && vv.cmpChips.map(x => x.label).join() === 'culture_01,culture_02' && vv.cmpChips[0].dis && !vv.cmpOnNow, 'V6d: Compare offered (two recordings), the open one always in');
     vv.cmpChips[1].pick(); settle(k, H); k._redraw(); vv = k.renderVals(); SM = k._statsModel(k._S()); hs = k._hits.stats;
     const C2 = k._coreAt(1), S2 = C2.statistics(0, C2.T_REC, k._th()), an2 = C2.analysed(C2.status([], C2.THETA, C2.MAXHZ));
-    need(k.state.stats_compare.join() === 'culture_01,culture_02' && SM.every(it => it.rows.map(r => r.name).join() === 'culture_01,culture_02' && JSON.stringify(it.rows[1].B) === JSON.stringify(C2.boxStats(an2.map(e => S2[e][it.key])))) && vv.cmpSpans === 'culture_01 0–30.0000 s · culture_02 0–24.0000 s'.replace(/30\.0000/, k._n(k._T())).replace(/24\.0000/, k._n(C2.T_REC)),
+    need(k.state.stats_compare.join() === 'culture_01,culture_02' && SM.every(it => it.rows.map(r => r.name).join() === 'culture_01,culture_02' && JSON.stringify(it.rows[1].B) === JSON.stringify(C2.boxStats(an2.map(e => S2[e][it.key])))) && vv.cmpSpans.replace(/\u00a0/g, ' ') === 'culture_01 0–30.0000 s · culture_02 0–24.0000 s'.replace(/30\.0000/, k._n(k._T())).replace(/24\.0000/, k._n(C2.T_REC)),
       'V6d: culture_02 computed over its own span with the shared thresholds, one row per recording, the spans written once: ' + vv.cmpSpans);
     need(hs.boxes.every(b => b.rows.length === 2 && b.rows[0].y < b.rows[1].y) && hs.ns.length === 2 * SM.length, 'V6d: each statistic\'s rows on one axis, labelled by name, n beside each');
     k.setState({ stats_compare: ['culture_02'] }); need(k._cmpNames().join() === 'culture_01,culture_02', 'the open recording is always in the comparison');
     need(hs.boxes.every(b => b.rows.every(r => r.dots === 0 || r.dotTop > r.boxBot)), 'S1: the dots in their own strip under the box: no dot meets a box');
     k._setSpan(10, 28); settle(k, H); k._finishNow(); settle(k, H); k._finishNow(); settle(k, H); k._redraw(); { const SMc = k._statsModel(k._S()), S2c = C2.statistics(10, Math.min(28, C2.T_REC), k._th()); vv = k.renderVals();
-      need(SMc.every(it => JSON.stringify(it.rows[1].B) === JSON.stringify(C2.boxStats(an2.map(e => S2c[e][it.key])))) && vv.cmpSpans === 'culture_01 10–28 s · culture_02 10–24 s', 'S4: the partner over the open span clipped to its length: ' + vv.cmpSpans); }
+      need(SMc.every(it => JSON.stringify(it.rows[1].B) === JSON.stringify(C2.boxStats(an2.map(e => S2c[e][it.key])))) && vv.cmpSpans.replace(/\u00a0/g, ' ') === 'culture_01 10–28 s · culture_02 10–24 s', 'S4: the partner over the open span clipped to its length: ' + vv.cmpSpans); }
     k._setSpan(25, 30); settle(k, H); k._finishNow(); settle(k, H); k._redraw(); vv = k.renderVals();
-    need(k._statsModel(k._S()).every(it => it.rows.length === 1) && /culture_02 left out: shorter than 25 s/.test(vv.cmpSpans), 'S4: a recording shorter than t0 is left out and named: ' + vv.cmpSpans);
+    need(k._statsModel(k._S()).every(it => it.rows.length === 1) && /culture_02 left out: shorter than 25 s/.test(vv.cmpSpans.replace(/\u00a0/g, ' ')), 'S4: a recording shorter than t0 is left out and named: ' + vv.cmpSpans);
     k._setSpan(0, k._T()); settle(k, H); k._finishNow(); settle(k, H);
     // P3: every axis says its quantity and unit
     k.setState({ mode: 'Spikes', preset: 'Spikes', arr: null, slots: null, focus: k._analysed()[0] }); settle(k, H); k._redraw(); const hh = k._hits;
-    need(hh.raster.axes.x === 's' && hh.raster.axes.y === 'electrode' && hh.isi.axes.y === 'intervals per bin' && hh.isi.axes.x === 'ms' && /\(Hz\)$/.test(hh.well.axes.x) && hh.well.axes.y === 'electrodes' && (hh.isi.ns || []).length > 0,
+    need(hh.raster.axes.x === 's' && hh.raster.axes.y === 'electrode' && hh.isi.axes.y === 'intervals per bin' && hh.isi.axes.x === 'ms' && /\[Hz\]$/.test(hh.well.axes.x) && hh.well.axes.y === 'electrodes' && (hh.isi.ns || []).length > 0,
       'P3: the raster (electrode, s), the ISI view (count, ms), the whole well (the statistic with its unit, electrodes); P4: n in the ISI view and the whole well');
     k.setState({ mode: 'Culture', preset: 'Culture', arr: null, slots: null }); settle(k, H); k._redraw();
-    need(k._hits.trace.axes.y === 'spikes / bin / electrode' && k._hits.trace.axes.x === 's' && k._hits.stats.axes.every(t => /\(.+\)$/.test(t) || /Spikes in bursts|CV of the ISIs/.test(t)), 'P3: the trace (spikes / bin / electrode, s); the box plots their unit after the name (a share and the CV unitless, named)');
+    need(k._hits.trace.axes.y === 'spikes per bin per electrode' && k._hits.trace.axes.x === 's' && k._hits.stats.axes.every(t => /\[.+\]$/.test(t) || /^Share of spikes in bursts$|^Variability of the intervals \(CV\)$/.test(t)), 'P3, T9: the trace (spikes per bin per electrode, s); the box plots their unit in brackets after the name (a share and the CV unitless, named)');
     { k.setState({ mode: 'Spikes', preset: 'Spikes', arr: null, slots: null }); const e1 = k._focus(), I0 = REF.isi[0], cnt = I0.res[String(e1)].counts; k.setState({ isiW: CASES.isi[0].window_ms, isiB: CASES.isi[0].bin_ms }); settle(k, H); k._finishNow(); settle(k, H); k._redraw(); const h1 = k._hits.isi, q = h1.rows[0];
       need(h1.rows.length === 1 && h1.axes.y === 'intervals per bin' && q.n === cnt.reduce((t, x) => t + x, 0) && q.max === Math.max(...cnt) && JSON.stringify(h1.ticks) === JSON.stringify([0, Math.max(...cnt)]) && q.label === 'n ' + q.n + ' · max ' + q.max,
         'S5: one electrode: a count axis (0 and ' + q.max + ', intervals per bin); n and max against numpy\'s counts');
@@ -215,6 +215,12 @@ module.exports = function (X) {
       need(h3.rows.length === 3 && h3.axes.y === 'electrode' && h3.rows.every(r => { const c = I0.res[String(r.e)].counts; return r.n === c.reduce((t, x) => t + x, 0) && r.max === Math.max(...c); }) && h3.bars.every(b => Math.abs(b.bh - (b.k / h3.rows.find(r => r.e === b.e).max) * (b.y1 - (b.y0 + 14))) < 1e-9),
         'S5: several electrodes: the axis named electrode, each row its counts scaled to its own largest count, n and max against numpy\'s counts'); k.setState({ sel: [], mode: 'Culture', preset: 'Culture' }); }
     need(/\{\{ scaleHiU \}\}/.test(markup) && /\\u00a0| /.test(k.renderVals().scaleHiU), 'S2: the number and its unit one item, bound by a no-break space: ' + k.renderVals().scaleHiU);
+    { const got = []; const ctx = new Proxy({}, { get(t, kk) { if (kk in t) return t[kk]; if (kk === 'measureText') return x => ({ width: 6 * String(x).length }); return (...a2) => { if (kk === 'fillText') got.push(String(a2[0])); }; }, set(t, kk, v) { t[kk] = v; return true; } });
+      const PALr = { ink: '#000', muted: '#888', sel: '#ccc', surface: '#fff', ground: '#fff', line: '#ccc', accent: '#f00', accent2: '#0f0' }; k._dr().trace(ctx, 600, 200, PALr, { yTitle: 'spikes per bin per electrode', v0: 20, v1: 30, x: [1, 2, 3], dt: 0.02, empty: '' });
+      const ticks = got.filter(t => /^\d/.test(t) && !/^0\.|^1\.|^2\.|^3\./.test(t) || / s$/.test(t));
+      need(got.filter(t => / s$/.test(t)).length === 1 && /^30(\.0)? s$/.test(got.find(t => / s$/.test(t))) && got.indexOf('s') < 0 && got.indexOf('20.0') >= 0 || got.indexOf('20') >= 0, 'T4: the time axis\'s unit after the last tick (' + got.find(t => / s$/.test(t)) + '), nothing before the first, on a span from 20 s'); }
+    k.setState({ overlay: true }); settle(k, H); k._finishNow(); settle(k, H); k._redraw(); need(!!k._hits.raster.overlay && k._hits.raster.overlay.name === 'spikes per bin per electrode', 'T8: the trace over the raster names its right-hand scale'); k.setState({ overlay: false });
+    need(/<th>Start \[s\]<\/th><th>Duration \[s\]/.test(markup) && /The recording’s steps/.test(markup) && /The tool’s steps/.test(markup), 'T9: the bursts list Start [s] and Duration [s] (three decimals), the State headings');
     // V8: the presets' views
     k.setState({ mode: 'Bursts', preset: 'Bursts', arr: null, slots: null, showBursts: null, rView: null }); need(k._showBursts() && k._rView() === 'raster', 'V8: Bursts opens with the bursts shown');
     k.renderVals().presetChips.find(x => x.label === 'Culture').pick(); need(!k._showBursts(), 'V8: Culture opens without them');
@@ -262,8 +268,18 @@ module.exports = function (X) {
     need(SM.length === 7 && k._hits.stats.boxes.length === 7 && SM.every(it => it.B && it.B.n > 0), 'A7: one box plot per statistic computed');
     { const got = []; const ctx = new Proxy({}, { get(t, kk) { if (kk in t) return t[kk]; if (kk === 'measureText') return x => ({ width: 6 * String(x).length }); return (...a2) => { if (kk === 'fillText') got.push(String(a2[0])); }; }, set(t, kk, v) { t[kk] = v; return true; } });
       const labs = SM.map(it => it.label + (it.unit ? ' (' + it.unit + ')' : '')), PALr = { ink: '#000', muted: '#888', sel: '#ccc', surface: '#fff', ground: '#fff', line: '#ccc' };
-      const DR = k._dr(); const okAt = [160, 240, 330, 620].every(w => { got.length = 0; DR.stats(ctx, w, 420, PALr, { items: SM, empty: '' }); return labs.every(t => got.indexOf(t) >= 0) && !got.some(t => /…/.test(t)); });
-      need(okAt, 'R3: every box plot\'s name with its unit drawn in full on its own line, at 160, 240, 330 and 620 px'); }
+      const DR = k._dr(); const labsB = SM.map(it => it.label + (it.unit ? ' [' + it.unit + ']' : '')); let why3 = '';
+      // T3: at every width and with one and two recordings: the names whole (on one or two lines, no ellipsis), no text over another, rows at their least height (box lane >= 12, dot strip >= 8)
+      const overl = T => { for (let i = 0; i < T.length; i++) for (let j = i + 1; j < T.length; j++) { const a = T[i], b = T[j], wa = a.t.length * a.size * 0.56, wb = b.t.length * b.size * 0.56, xa = a.align === 'right' ? a.x - wa : a.align === 'center' ? a.x - wa / 2 : a.x, xb = b.align === 'right' ? b.x - wb : b.align === 'center' ? b.x - wb / 2 : b.x;
+        if (a.t && b.t && xa < xb + wb && xb < xa + wa && Math.abs(a.y - b.y) < (a.size + b.size) / 2) return a.t + ' / ' + b.t; } return ''; };
+      const okAt = [160, 240, 330, 620].every(w => [false, true].every(two => { const items = two ? SM.map(it => Object.assign({}, it, { rows: [it.rows[0], Object.assign({}, it.rows[0], { name: 'culture_02' })] })) : SM;
+        const need = DR.statsNeed(w, labsB, two ? 2 : 1, two ? ['culture_01', 'culture_02'] : ['culture_01']); return [120, need].every(h0 => { got.length = 0; const hh = Math.max(h0, need), o = DR.stats(ctx, w, hh, PALr, { items, compare: two, empty: '' });
+          const names = o.boxes.every((b, i) => b.lines.join(' ') === labsB[i] && b.lines.length <= 3) && !got.some(t => /…/.test(t)), ov = overl(o.texts), lanes = o.boxes.every(b => b.rows.every(r => r.laneBot - r.laneTop >= 12 - 1e-9 && r.dotTop >= r.laneBot - 1e-9 && r.dotTop > r.boxBot));
+          if (!(names && !ov && lanes)) why3 = w + ' px, ' + (two ? 2 : 1) + ' rec: ' + (!names ? 'names' : ov ? 'overlap ' + ov : 'lanes'); return names && !ov && lanes; }); }));
+      { const items2 = SM.map(it => Object.assign({}, it, { rows: [it.rows[0], Object.assign({}, it.rows[0], { name: 'culture_02' })] })), need2b = DR.statsNeed(240, labsB, 2, ['culture_01', 'culture_02']); got.length = 0;
+        const o2 = DR.stats(ctx, 240, 150, PALr, { items: items2, compare: true, full: need2b, off: 60 }), drawn = o2.texts.filter(t => got.indexOf(t.t) >= 0);
+        need(need2b > 150 && o2.full === need2b && o2.off === 60 && o2.texts.filter(t => !t.mono).every(t => t.y - 60 >= 0 && t.y - 60 <= 150), 'T3: taller than its place, the drawing is laid out at its least height (' + need2b + ' px) and drawn at the scroll offset, a text only when it lies whole inside the visible part'); }
+      need(okAt, 'R3, T3: every box plot\'s name with its unit in full, no text over another, rows at their least height, at 160, 240, 330 and 620 px, one and two recordings' + (why3 ? ': ' + why3 : '')); }
     k.setState({ computed: ['rate', 'brate'] }); k._redraw(); need(k._hits.stats.boxes.length === 2 && k.renderVals().statList.length <= 2, 'the statistics computed decide the boxes and the map\'s choices');
     k.setState({ computed: null }); k._redraw(); const bx = k._hits.stats.boxes[1]; k._hoverAt('stats', (bx.x0 + bx.x1) / 2, (bx.y0 + bx.y1) / 2);
     need(k.state.hover && /median .* · n \d+$/.test(k.state.hover.text), 'the box plot\'s hover: the five numbers and n: ' + (k.state.hover || {}).text);
@@ -283,7 +299,7 @@ module.exports = function (X) {
         try { f({ target: { value: name.indexOf('Meta') >= 0 ? 'rate' : '0.25' }, preventDefault() {} }); settle(k, H, 50); k.renderVals(); } catch (e) { errs.push(name + ': ' + e.message); } });
       k.componentWillUnmount(); });
     need(!errs.length, 'every control runs without error: ' + errs.slice(0, 3));
-    const allFns = new Set((markup.match(/on(Click|Change)="\{\{\s*([^}\s]+)\s*\}\}"/g) || []).map(s => /\{\{\s*([^}\s]+)/.exec(s)[1]));
+    const allFns = new Set((markup.match(/on(Click|Change|Scroll)="\{\{\s*([^}\s]+)\s*\}\}"/g) || []).map(s => /\{\{\s*([^}\s]+)/.exec(s)[1]));
     need([...allFns].every(f => seen.has(f)), 'every control of the markup driven: missing ' + [...allFns].filter(f => !seen.has(f)));
     console.log('controls driven:', seen.size, 'of', allFns.size); }
   { const k = mk({}, fakeHost()); const ids = k._shownIds(), all = new Set(Object.values(IDS.groups).flat()), used = new Set();
@@ -368,7 +384,8 @@ module.exports = function (X) {
   // ================================================================ (6) waits, provenance, no number of a previous request (C16)
   { const H = fakeHost(), k = mk({ mode: 'Spikes' }, H), cv = mount(k); settle(k, H); k._setSpan(3, 9);
     need(k._busy('stats') && k.renderVals().pn.map.prov === 'Computing' && k.renderVals().statusBusy && k.renderVals().statusJob === 'Computing' && ['stats', 'map', 'well', 'raster'].every(p => !k._panelWait(p) || k._panelWait(p).label === 'Computing'), 'a new span is computed under the waiting mark; V7: the one word Computing, in the panels, the header and the status bar');
-    { const w = k.renderVals(); need(w.wellLine === '…' && w.wellCount === '' && w.scaleLo === '…' && w.removedText === '…' && w.trainStats === '…' && w.statsCount === '…', 'while computing: no number of the previous request'); }
+    { const w = k.renderVals(); k._redraw(); const hm = k._hits.map; need(w.scaleLo !== '…' && w.scaleHiU.indexOf('…') < 0 && w.removedText !== '…' && w.statsCount !== '…' && k._Sshow() === k._LS[k._recKey()] && !k._S() && hm && hm.pixels > 0,
+      'T6: while computing, the last values stay -- the map keeps its colours and its scale (' + w.scaleLo + ' .. ' + w.scaleHiU + '), drawn dimmed under the waiting mark'); }
     need(H.rafs.length === 1, 'the waiting mark animates'); H.frame(); H.t += 400; const a = cv.map.log.length; k._redraw(); const s1 = cv.map.log.slice(a).join('|'); H.t += 500; const b = cv.map.log.length; k._redraw(); const s2 = cv.map.log.slice(b).join('|');
     need(s1 !== s2, 'the mark moves'); k.setState({ paused: true }); H.frame(); need(H.rafs.length === 0, 'paused: the loop stops');
     const c1 = cv.map.log.length; k._redraw(); const p1 = cv.map.log.slice(c1).join('|'); H.t += 700; const c2 = cv.map.log.length; k._redraw(); need(p1 === cv.map.log.slice(c2).join('|'), 'paused: nothing moves');
