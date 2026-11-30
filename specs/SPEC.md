@@ -9249,48 +9249,152 @@ is on `sci/pipeline` (the pipeline's fixes, D-216). The points under "To agree" 
 
 ### Block 57: one command for the smoke tests
 
-- Purpose: `python3 -m sbitool smoke` runs the package's and the pipeline's smoke suites and prints one table
-  (suite, PASS / FAIL / SKIP with the reason, time), exit status 0 only when nothing failed; it is stage 1 of
-  block 55 and what a user runs after an install.
-- Modules: `sbitool/smoke.py` (new).
-- To agree: which suites are in the default set (some need torch, some the extractor's folder, some minutes);
-  the time limit.
+- Purpose: `python3 -m sbitool smoke` runs smoke suites and prints one table; exit status 0 only when nothing
+  failed; it is stage 1 of block 55 and what a user runs after an install (D-206; built under D-226).
+- Module: `sbitool/smoke.py` (new); test `sbitool/tests/test_smoke_tool_smoke.py`. The command's entry in
+  `sbitool/__main__.py` `COMMANDS` (`"smoke": "sbitool.smoke:main"`) is the contract commit's.
+- Public API:
+  - `suites(with_pipeline=False, root=None) -> list[dict]`: `{"name", "path", "group"}`, sorted by group then
+    name. group "package": every `sbitool/tests/test_smoke_tool_*.py` except `test_smoke_tool_smoke.py`; group
+    "pipeline" (only with `with_pipeline`): every `test_smoke_*.py` and `smoke_test_*.py` under `hpc/`. `name`
+    is the file's stem; `root` the repository's folder (default: the parent of the package's folder).
+  - `run_suite(suite, timeout_s=900.0, env=None) -> dict`: the suite run as `[sys.executable, path]` from
+    `root`, with the caller's environment plus `PYTHONDONTWRITEBYTECODE=1` (and `env`, when given, on top);
+    returns `{"name", "group", "result", "passed", "total", "skipped": [(check, reason)], "seconds",
+    "tail"}`. result: "PASS" (exit status 0), "FAIL" (any other status), "TIMEOUT" (killed after
+    `timeout_s` [s]). `passed`, `total`, `skipped` are read from the suite's own table (rows
+    `| <check> | PASS/FAIL/ERROR/TODO/SKIP | <seconds> |`, the format of the package's suites) and are None /
+    [] when the output holds no such table; a SKIP's reason is the text the suite prints for it, "" when it
+    prints none. `tail`: the last 20 lines of the output, kept for a FAIL or a TIMEOUT only.
+  - `run(names=None, with_pipeline=False, timeout_s=900.0, out=None) -> list[dict]`: the suites named (all of
+    the default set when None; an unknown name raises `SmokeError` listing the names), one after the other;
+    writes to `out` (default `sys.stdout`) one table `| suite | group | result | checks | skipped | seconds |`
+    and, under it, the tail of every failed suite and every skip with its reason.
+  - `main(argv) -> int`: `smoke [--list] [--with-pipeline] [--timeout S] [SUITE ...]`; 0 when no suite is
+    FAIL or TIMEOUT, 1 otherwise, 2 on the arguments, 3 on `SmokeError`.
+- Settled (Claude's, under D-226; the outline's "to agree"): the default set is the package's suites; the
+  pipeline's are opt-in, because several need the cluster's data or minutes each; 900 s per suite. A suite
+  that needs something absent (torch, the extractor's folder) reports its own SKIPs and still counts as PASS:
+  the table shows the skips, so a PASS with skips is visible as such.
+- Custom code: none (subprocess, a table parser).
+- Test oracles: on a temporary folder of four tiny fake suites written by the test (all pass; one check
+  fails; one sleeps past a 1 s timeout; one prints a table with a SKIP and a reason): the result, the counts,
+  the skip's reason, the exit status of `main`, the table's rows; `--list`; an unknown suite refused naming
+  the known ones; the default set of this repository lists every `test_smoke_tool_*.py` but its own; the
+  suite never runs itself.
 - Depends on: none. Roadmap `tool`, step S5.
-- Status: drafted (outline 2026-11-29).
+- Status: drafted (interface 2026-11-30; wave G).
 
 ### Block 58: folders of recordings, and saved results
 
-- Purpose: (a) data are given as folders (D-206): list the recordings a folder holds, per adapter, and let the
-  configuration name folders; today recordings are listed through `real.cohort_config`. (b) Everything
-  computed on a recording is saved and reused (D-207): detected spikes, statistics, traces, windows, an
-  inference's result.
-- Modules: `sbitool/recordings/listing.py`, `sbitool/cache.py` (new).
-- Proposed, to confirm: the saved results live in `sbitool_cache/` inside the recordings' folder, one
-  sub-folder per recording, each result with a manifest (its parameters, the source file's size and
-  modification time, the package's version) and reused only when the manifest matches.
-- To agree: the folder keys of the configuration; what identifies a recording in a folder; file formats; what
-  is never saved.
+- Purpose: (a) data are given as folders (D-206): list the recordings a folder holds. (b) Everything computed
+  on a recording is saved and reused (D-207): a store keyed by what was computed and with which parameters.
+  The store only; wiring it into the session is a later block (it edits `session.py`).
+- Modules: `sbitool/recordings/listing.py`, `sbitool/cache.py` (new); test
+  `sbitool/tests/test_smoke_tool_cache.py`.
+- Public API, listing:
+  - `list_recordings(folder, adapter, pattern=None, **options) -> list[dict]`, sorted by `name`:
+    `{"name", "path", "adapter", "size_bytes", "mtime_ns", "options"}`. adapter "ptrain": one entry per
+    recording that `recordings.ptrain` would read in `folder` (use that module's own discovery of files and
+    its `ptrain_name_pattern`; one recording may be one file or one sub-folder, as that adapter defines it --
+    read it, do not re-implement its rule); adapter "spikeinterface": the files of `folder` matching the glob
+    `pattern` (required: the format is never guessed), `options` holding at least `reader`. `name`: the
+    file's or folder's stem; two entries with one name raise `ListingError`. `size_bytes`, `mtime_ns`: of
+    the file, or the sum of sizes and the largest mtime over the files of a folder recording. Nothing is
+    read beyond `os.stat` and the adapter's discovery; `ListingError` (a ValueError) for a folder that does
+    not exist, an unknown adapter, a missing `pattern`.
+- Public API, cache:
+  - `Cache(root)`: `root` a folder, created on the first save. `default_root(recordings_folder,
+    recording_name) -> str` = `<recordings_folder>/sbitool_cache/<recording_name>`.
+  - `key(kind, params) -> str`: sha256 hex of the canonical JSON (`sort_keys`, separators `(",", ":")`,
+    `allow_nan=False`) of `{"kind": kind, "params": params}`; params must be JSON-serialisable (dict, list,
+    str, int, float, bool, None), else `CacheError`.
+  - `save(kind, params, source, arrays, meta=None) -> str`: writes `<root>/<kind>-<key[:16]>.npz`
+    (`numpy.savez`, the arrays of the dict `arrays`, no pickled object: an object array is refused) and
+    beside it `<same stem>.json`, the manifest `{"kind", "params", "key", "source": {"path", "size_bytes",
+    "mtime_ns"}, "sbitool_version", "created_utc", "meta"}`; `source`: the recording's file or folder
+    (stat as in the listing). Written to a temporary name and renamed, the manifest last, so that a result
+    without its manifest is never read.
+  - `load(kind, params, source) -> dict[str, numpy.ndarray] | None`: the arrays when a manifest exists whose
+    `key`, `sbitool_version` and `source` size and mtime all equal the present ones exactly; None otherwise
+    (also for a manifest or an npz that cannot be read: a damaged result is a miss, never an error).
+    `numpy.load(..., allow_pickle=False)`.
+  - `entries() -> list[dict]`: the manifests of the folder, each with `"valid": bool` (the npz exists);
+    `clear(kind=None) -> int`: removes the results (of one kind), returns how many.
+  - `kind`: a non-empty string of `[a-z0-9_]`; the kinds in use are "spikes", "statistics", "traces",
+    "windows", "inference", but the store does not restrict them. Never saved: raw voltage (the caller's
+    rule; the store refuses an array above `MAX_ARRAY_BYTES` = 2**30).
+- Settled (Claude's, under D-226): the location, the manifest and the exact-match rule as proposed in the
+  outline; a recording is identified by its path, size and modification time (no content hash: a recording
+  can be gigabytes); the version compared is `sbitool.__version__` (any change of version is a miss).
+- Custom code: none.
+- Test oracles: save then load returns arrays equal bit for bit, dtypes kept; a changed parameter, kind,
+  version (patched), source size or mtime is a miss; a truncated npz and a manifest that is not JSON are a
+  miss; no manifest, no read; an object array and a non-serialisable parameter are refused; `key` is equal
+  for dicts with keys in another order, and differs between the parameters 1 and 1.0 (their JSON differs:
+  the docstring says so); `clear`; the listing
+  on a temporary ptrain folder equals what `recordings.read` can then open, entry by entry; the listing with
+  the spikeinterface adapter and a pattern; duplicate names refused.
 - Depends on: 43. Roadmap `tool`, step S4.
-- Status: drafted (outline 2026-11-29).
+- Status: drafted (interface 2026-11-30; wave G).
 
 ### Block 59: the raw signal before detection -- band-pass and reference
 
-- Purpose: `si.from_recording` detects on the recording as given. The workbench shows a band-pass and a
-  reference before detection (D-207); they change the spikes, so they are part of the model's detection,
-  recorded in the bundle and applied identically wherever raw voltage is read (D-190 (4), D-176).
-- Modules: `sbitool/recordings/si.py`, `sbitool/schema.py` (`DETECTION_KEYS`).
-- Libraries: SpikeInterface's preprocessing (`bandpass_filter`, `common_reference`); no custom filter.
-- Read in the library (SpikeInterface 0.106.0, 2026-11-29): a preprocessed recording rebuilds its chain as a
-  list of steps `{name, params}`, innermost first (`to_dict(recursive=True)`,
-  `get_preprocessing_list_from_file`), which `apply_preprocessing_pipeline` applies; the dict form is
-  deprecated in 0.106 and goes in 0.107; a step whose arguments are written under `kwargs` is applied with
-  its defaults, silently -- the block's tests must refuse that form. A band-pass keeps the recording's dtype;
-  `is_filtered` is an annotation the filter classes set (a reference alone leaves it false).
-- To agree: the keys and their defaults (the band; the reference: none, global, or by probe row as the
-  prototype draws it, D-212); how a bundle written before the keys existed is read (it has none: no filter,
-  no reference, as today).
+- Purpose: `si.from_recording` detects on the recording as given. A band-pass and a reference before detection
+  (D-207) change the spikes, so they are part of the model's extraction: recorded in the bundle and applied
+  identically wherever raw voltage is read (D-190 (4), D-176).
+- Modules: `sbitool/recordings/si.py`, `sbitool/schema.py`; test `sbitool/tests/test_smoke_tool_preproc.py`.
+  NOT in this block: passing the bundle's value to the adapter in `session.py`, `infer.py` and `windows.py`
+  (the next wave: those files have other owners in this one).
+- Libraries: SpikeInterface's `bandpass_filter`, `common_reference`, applied through its
+  `apply_preprocessing_pipeline`; no custom filter.
+- Read in the library (SpikeInterface 0.106.0): as in the outline of 2026-11-29 -- the chain is a list of
+  steps `{name, params}`, innermost first; the dict form is deprecated; a step whose arguments are written
+  under `kwargs` is applied with its defaults, silently; a band-pass keeps the dtype; `is_filtered` is set by
+  the filter classes only.
+- The key: `schema.EXTRACTION_OPTIONAL_KEYS` gains `"preprocessing"`. Absent or None: no step, as today. Else
+  a list (possibly empty = none) of steps, applied in the order written, each `{"name": ..., "params":
+  {...}}` with exactly these two keys:
+  - `{"name": "bandpass_filter", "params": {"freq_min": f_lo, "freq_max": f_hi, "filter_order": n}}` -- all
+    three required, nothing else allowed: 0 < f_lo < f_hi [Hz] finite, n an integer >= 1. (The library's
+    defaults, 300 to 6000 Hz and order 5, are never taken silently.) Applied as the library applies it
+    (Butterworth, second-order sections, forward-backward); f_hi below the Nyquist frequency of the
+    recording is checked when the recording is read (`RecordingError` otherwise).
+  - `{"name": "common_reference", "params": {"operator": "median" | "average", "by": "all" | "probe_row"}}`
+    -- both required, nothing else. "all": `common_reference(reference="global", operator=...)`.
+    "probe_row": the same with `groups` = the channels grouped by equal y position of the probe (the rows of
+    the device, D-212), each group referenced to its own median or average; a recording without positions
+    is refused; a row of one channel is refused (its reference would be itself, leaving zeros).
+  At most one step of each name; any other name is refused.
+- Public API:
+  - `schema.validate_preprocessing(steps) -> list[str]` (every problem, as the other validators), called by
+    `validate_extraction` under the path `extraction.preprocessing`.
+  - `si.preprocess(recording, steps) -> recording`: the SpikeInterface recording with the steps applied
+    (the same object when `steps` is None or empty); the list handed to `apply_preprocessing_pipeline` is the
+    library's own form, built here from the tool's steps (the tool's `by` becomes the library's `reference`
+    and `groups`).
+  - `si.from_recording(recording, detection, name=None, source=None, preprocessing=None)`: detects on
+    `preprocess(recording, preprocessing)`; the Recording's `source` gains `"preprocessing"` (the steps as
+    given, a copy) and `"is_filtered"` (the processed recording's annotation). `si.read(...,
+    preprocessing=None)` passes it on for a raw recording and refuses it for a sorting.
+- Settled (Claude's, under D-226): the key lives in the extraction block, not inside `detection` (whose four
+  keys stay exact); the reference "by probe row" as the prototype draws it; no default band (the prototype's
+  300 to 3000 Hz of order 2 is a value a model declares, not a default of the code); a bundle written before
+  the key has none.
+- Custom code: the grouping of channels by equal y (a dict of lists); nothing numerical.
+- Test oracles: on a seeded synthetic `NumpyRecording` (a few channels on a probe with two rows, noise plus
+  planted negative peaks plus a slow drift and a common-mode sine): `preprocess` with the band-pass equals
+  `scipy.signal.sosfiltfilt` of `scipy.signal.butter(n, [f_lo, f_hi], "bandpass", fs=fs, output="sos")` on the
+  same samples, away from the two ends by the library's margin, to 1e-6 relative of the signal's scale (state
+  the measured difference); with the reference "all" / "probe_row" it equals the samples minus the median
+  (average) over all channels / over the channels of the same row, exactly up to float rounding; the order of
+  the steps matters and is kept; `from_recording` with the steps finds the planted peaks that the drift and
+  the common mode hide without them (counts stated); `source` holds the steps and `is_filtered`; every
+  refusal of the validator (unknown name, `kwargs`, a missing or extra parameter, f_lo >= f_hi, order 0, two
+  band-passes, a wrong `by`) with its path; f_hi above Nyquist, positions missing and a one-channel row
+  refused at read time; None, absent and [] give the same spikes as today's call.
 - Depends on: 43, 41. Roadmap `tool`, step S4.
-- Status: drafted (outline 2026-11-29).
+- Status: drafted (interface 2026-11-30; wave G).
 
 ### Block 60: the noise level and the peak amplitude per electrode
 
@@ -9361,19 +9465,38 @@ is on `sci/pipeline` (the pipeline's fixes, D-216). The points under "To agree" 
 ### Block 64: the burst statistic
 
 - Purpose (D-217): the bursts of an electrode over a span by the MaxInterval method and the three numbers of
-  sec. 2.8, "The burst statistic".
-- Modules: `sbitool/bursts.py` (new: `detect(spike_times_s, params) -> (K, 2) int array of first and last
-  spike indices`, `summary(n_spikes, bursts, t0, t1) -> dict`), `sbitool/session.py` (`statistics` gains
-  `burst_count`, `burst_rate_per_min`, `burst_spike_fraction` and returns the five values used).
-- Custom code: the three phases (no Python library has the method, D-217). Test oracles: a port of the
-  reference function `mi.find.bursts` (sjemea, GPL: in the test only, with its attribution) on seeded trains,
-  exact equality; planted trains with known counts; intervals placed exactly on each threshold; the empty
-  train, one spike, m - 1 spikes; the statement that g <= b never merges; `statistics` unchanged in its
-  existing keys.
-- To agree: nothing in the definition (D-217 stands until the user amends it); where the five values are set
-  in the viewer's settings (block 54).
+  sec. 2.8, "The burst statistic" -- that paragraph is the definition; this entry adds only the interface.
+- Modules: `sbitool/bursts.py` (new), `sbitool/session.py`; test `sbitool/tests/test_smoke_tool_bursts.py`.
+- Public API:
+  - `bursts.DEFAULTS = {"max_begin_isi_s": 0.17, "max_end_isi_s": 0.3, "min_ibi_s": 0.2, "min_duration_s":
+    0.01, "min_spikes": 3}` and `bursts.validate(params) -> list[str]`: exactly these five keys; the four
+    times finite and > 0 [s]; `min_spikes` an integer >= 2.
+  - `bursts.detect(spike_times_s, params=None) -> numpy.ndarray`, shape (K, 2), int64: for each burst k, in
+    time order, the indices (p_k, q_k) of its first and last spike in `spike_times_s` (0-based, both
+    inclusive). `spike_times_s`: 1-D, float, seconds, non-decreasing (refused otherwise: `BurstError`);
+    `params` None = `DEFAULTS`. K = 0 gives shape (0, 2). The three phases exactly as sec. 2.8 writes them
+    (the comparisons strict where it writes them strict).
+  - `bursts.summary(n_spikes, bursts, t0, t1) -> dict`: `{"burst_count": K, "burst_rate_per_min": K / ((t1 -
+    t0) / 60), "burst_spike_fraction": sum_k (q_k - p_k + 1) / n_spikes}`; the fraction is None when
+    `n_spikes` is 0 and 0.0 when there are spikes and no burst; t1 > t0 [s].
+  - `Session.statistics(t0=None, t1=None, bursts=None) -> {electrode id: {...}}`: the keys "n", "rate_hz",
+    "isi_cv" exactly as today (values bit for bit), plus "burst_count", "burst_rate_per_min",
+    "burst_spike_fraction", computed on the electrode's spikes in [t0, t1) (the same spikes the three
+    existing values use), with `bursts` (None = `DEFAULTS`; validated, `SessionError` otherwise).
+  - `Session.bursts(t0=None, t1=None, bursts=None) -> {electrode id: numpy.ndarray (K_e, 2) float64}`: the
+    first and the last spike time [s] of each burst (what a raster draws as a band).
+- Custom code: the three phases (no Python library has the method, D-217); marked `# Custom:` at the
+  definition.
+- Test oracles: a port of the reference function `mi.find.bursts` (sjemea, GPL: in the test only, with its
+  attribution; `docs/tool/checks/burst_definition_check.py` holds one, `ref_port`, and a second
+  implementation written from the definition, `by_definition`) on seeded trains of several rates and
+  regimes, exact equality of the index pairs; planted trains with known counts; an interval placed exactly on
+  each of the five thresholds, on each side; the empty train, one spike, `min_spikes` - 1 spikes; the
+  statement that `min_ibi_s` <= `max_end_isi_s` never merges; `summary` by hand on a small case; `statistics`
+  unchanged in its three existing keys against the values of the commit before; unsorted times and bad
+  parameters refused.
 - Depends on: 49. Roadmap `tool`, step S6.
-- Status: drafted (outline 2026-11-29).
+- Status: drafted (interface 2026-11-30; wave G).
 
 ## 6. Pipeline entry points
 
