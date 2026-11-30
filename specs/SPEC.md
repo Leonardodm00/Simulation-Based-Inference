@@ -10376,8 +10376,43 @@ the session engine (block 49). The definitions are those the prototypes were che
   "Computing" and then its result; a busy call is retried after the job; the palette and the layer
   change and survive a reload; no error on the console; no request to another host; one screenshot per
   palette saved to a temporary folder and its path printed.
+- Settled at the gate (2026-12-01, the implementer's report):
+  - A key's family, for `previous()`, is the key up to its first "?".
+  - A page receives the props `layer`, `palette`, `colors` (the palette's values, for canvas drawing),
+    `explain`, `paused`, `calm`, `route`, `engine`, `info`, `api`, `data` (one data layer shared by the
+    pages), `marks` = {waiting, spinner, word} (a page's logic is classic JS and cannot import).
+  - The routes workbench and analysis use the engine "workbench", session the engine "session"; the top
+    bar links the two working layouts to each other; with no route the first whose engine is open is
+    shown. The defaults are the layer guided and the palette rose (the frames'); the layer, the palette
+    and the motion are kept across reloads, Explanations is not.
+  - The waiting mark is in a one-row status bar at the shell's foot (the contract's place); the pages
+    have no slot in the top bar or the status bar yet (the workflow chip and the recording chooser need
+    one: blocks 52 and 53).
+  - `mount()` also takes `{markup, Component, helmet, schema}`; a helmet's link to another host is not
+    loaded and is recorded as a warning.
+  - Fonts bundled: Lato 400 and 700, Lora 400, 500, 600, JetBrains Mono 400, latin subsets (woff2 of
+    @fontsource 5.3.0), each family's SIL OFL 1.1 licence beside it; `shared/explain.json` is UTF-8.
+  - The browser check looks for puppeteer in `docs/tool/prototype/render/node_modules`, then in
+    `/home/claude/work/proto/render/node_modules`, then in `$SBITOOL_WEB_NODE_MODULES`, and otherwise
+    drives Chrome over the DevTools protocol itself (`SBITOOL_WEB_DRIVER=cdp`).
+  - How a layout page is written (for blocks 52 to 54): a file `sbitool/web/pages/<name>.dc.html` in the
+    prototypes' format, registered as `ROUTES[i].page` in `shell.js`; in `renderVals`, `var e =
+    this.props.data.get("<family>?<params>", function () { return api.call(engine, method, args); })`
+    gives `{state, value, error}` and the page re-renders when the answer arrives; the LONG methods go
+    through `api.job(engine, method, args, onProgress)`; while a panel waits it draws
+    `data.previous(key)` dimmed and `marks.waiting(ctx, w, h, colors, t, calm)`; after a change of
+    settings `data.invalidate("<prefix>")`; arrays arrive as typed arrays with `.shape`, small ones as
+    lists with NaN as null; the shared tables are at `/web/shared/*.json`.
+  - NOT BUILT: the top bar's collapse below 1380 px; no layout audit at 1280 and 1100 px.
 - Depends on: 50. Roadmap `tool`, step S6.
-- Status: drafted (interface 2026-11-30; wave V5).
+- Status: implemented 2026-12-01 (wave V5, an implementer agent; `a268165`); verified: its suite 3 of 3 (the
+  files; with node the codec on arrays `server.encode` wrote, bit for bit, the data layer and the runtime
+  on a DOM stand-in; in headless Chrome against block 50's server on fake engines: 33 requests, all to
+  127.0.0.1, the token gone from the address bar and on every `/api/` request, a job showing "Computing"
+  then its result, a busy call answered after it with the engine called once, the four palettes, the
+  layer kept through a reload) -- the implementer's runs with both drivers and the orchestrator's at the
+  gate (97 s; the "Computing" screenshot looked at); six deliberate faults each caught; the server's
+  suite 7 of 7 with the new index.
 
 ## 6. Pipeline entry points
 
