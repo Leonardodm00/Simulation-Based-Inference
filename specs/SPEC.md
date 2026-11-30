@@ -10095,8 +10095,28 @@ the session engine (block 49). The definitions are those the prototypes were che
   recording's traces (count and start times); `configuration` valid for a spike-train and a raw recording
   and refused for a bad setting; `compliance` in its three states, "differs" for a changed bin width with
   the problem's text equal to the export's refusal; the export and bank-check suites pass unedited.
+- Settled at the gate (2026-12-01, the implementer's report): `panels.SPIKE_STAT_KEYS` names block 49's
+  three keys (`session.STAT_KEYS` is its alias) and `panels.STAT_KEYS` the twelve; a list of electrodes
+  comes back sorted, each once; block 67's and block 44's refusals become `PanelsError` with their
+  message; `grid` from positions needs every spacing within 1e-6 relative of the first, rows count up
+  with y; in `map`, V is NaN where M is 0 and an electrode absent from `values` is undefined; in `boxes`
+  an excluded electrode is absent from a row's values and a recording left out has no row;
+  `window_bands` takes K from the extractor's own functions (`_ifr_params`, `compute_ifr_trace` on an
+  empty train: the chain `subregion_ifr` uses); `configuration` for a recording with positions and no
+  grid takes the width from `grid()`'s columns and the base 0; `compare_with_bank` with a W and a
+  sidecar without one gives "not recorded by the bank" and `_w_vs_bank`'s sentence as a problem. Block
+  65's session part: `describe()` gains `detection_applied` and `preprocessing_applied` after
+  `signal_unit` (one assertion of block 60's suite lists the two new keys).
 - Depends on: 49, 60, 61, 64, 67, 44. Roadmap `tool`, step S6.
-- Status: drafted (interface 2026-11-30; wave V2).
+- Status: implemented 2026-12-01 (wave V2, an implementer agent; `631af17` the session's part of block 65 and
+  T64h's assertion, `5cdcb9e` the block); verified: its suite 8 of 8 (376 electrode-spans on which
+  `panels.statistics`, `Session.statistics` and the session's code before are equal bit for bit, 1125
+  bursts; window bands within 3.6e-15 s of `windows.cut`'s start times in 28 cases; the three states of
+  the compliance, "differs" with the export's own sentence) -- the implementer's run and the
+  orchestrator's at the gate; wiring 5 of 5 (T65s: with the bundle's steps the session's spikes are those
+  of `recordings.read`, 160 planted, 162 found, none missed; without the key none found), session 5 of 5,
+  bursts 8 of 8, signal 6 of 6, bank check 6 of 6, bundle 5 of 5, schema 6 of 6 (the implementer's runs);
+  nine deliberate faults each caught (one only after a spike was placed exactly on t1).
 
 ### Block 68: the workbench engine
 
