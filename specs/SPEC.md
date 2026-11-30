@@ -10317,6 +10317,68 @@ the session engine (block 49). The definitions are those the prototypes were che
   fake engines, once on a real socket (the implementer's runs, six times, and the orchestrator's at the
   gate); six deliberate faults each caught. NOT RUN: with the real engines (block 68 did not exist).
 
+### Block 51: the application's frame (full entry; the outline of 2026-11-28 above is replaced)
+
+- Purpose: what every page of the viewer stands on (sec. 2.9; D-190, D-218): a page runtime, the client
+  of block 50's server, the data layer with the waiting mark, and the shell (the top bar, the routes to
+  the layouts, palettes, layers of use). The layouts themselves are blocks 52 to 54. No number is computed
+  in the browser beyond what a figure needs to draw.
+- Decision on the browser side (coding directive 1): the pages are written in the format of the approved
+  prototypes (markup with holes, `sc-if`, `sc-for`, a logic class with `renderVals`), on the project's own
+  runtime -- `docs/tool/prototype/render/support.js`, written for the render harness, 303 lines, exercised
+  on every frame of the prototype -- and drawn on canvas with the prototypes' drawing code. Compared with
+  a component library plus a charting library: the two working layouts exist, were reviewed twice by the
+  user (D-221, D-223) and are checked against Python references (D-224); re-expressing their drawings
+  through a chart library's extension points would change what was approved and need the same checks
+  again; a framework would add a build step and vendored third-party code to a Python package. So:
+  nothing vendored, no build step, plain ES modules served as files.
+- Files (all under `sbitool/web/`; the server sends them as they are):
+  - `runtime.js`: the page runtime, made from the harness's `support.js` without its test hooks: the
+    markup's holes, `sc-if`, `sc-for`, events, callback refs, batched `setState` with the positional
+    diff that keeps DOM nodes, `componentDidMount` / `componentDidUpdate`; exports `mount(pageSource,
+    element, props)` and the base class. A diagnostics object `window.__app` (mounted, renders, errors)
+    for the checks.
+  - `api.js`: `token()` -- read once from `?token=` in the address, kept in `sessionStorage`, removed
+    from the address bar (`history.replaceState`); `info()`; `call(engine, method, args)` -> a promise
+    of the decoded value (an `__ndarray__` object becomes a typed array with `.shape`: Float32Array for
+    "<f4", Float64Array for "<f8", Float64Array of the exact integers for "<i8" -- refused when a value
+    exceeds 2^53 --, Uint8Array for "|u1"), rejecting with `{status, error, busy, job}` on a refusal;
+    `job(engine, method, args, onProgress)` -> a promise of the result: `POST /api/jobs`, then `GET
+    /api/jobs/<id>` every `POLL_MS` = 400 until done, failed or cancelled, `onProgress(record)` at each
+    poll that has one.
+  - `data.js`: the pages' data layer: `get(key, fetch)` returns at once `{state: "ready" | "computing" |
+    "error", value, error}` and starts `fetch()` (a function returning a promise) when the key is new;
+    when it settles the page is re-rendered (a callback given at construction); `previous(key)` the
+    last ready value of the same key family (so that a panel keeps its drawing, dimmed, while it
+    waits: D-223 V7); `invalidate(prefix)`; a call refused as busy is retried when the running job
+    ends; never two requests for one key.
+  - `shell.js`, `index.html`, `shell.css`: the shell: reads `/api/info`; routes `#/workbench`,
+    `#/analysis`, `#/session` (a route whose engine is not open says so in one line; block 51 mounts a
+    placeholder page for each: the real pages are blocks 52 to 54); the top bar of the contract's
+    shell (the layout's name; the four layer chips guided, standard, expert, author; Explanations, off
+    by default; Pause motion; the palette dots); the palettes as CSS custom properties from
+    `shared/palettes.json`; the waiting mark with the single word "Computing" (D-223 V7); the chosen
+    layer, palette and motion kept in `localStorage`. Fonts: the three faces of the prototypes from
+    files in `web/fonts/` when present, else the system's (`font-family` fallbacks); the page makes
+    no request to any other host.
+  - `shared/`: `palettes.json`, `panels.json`, `arrangements.json`, `meta_labels.json`, `names.json`,
+    `explain.json` (from `docs/tool/prototype/frames/texts/`), copied from the prototypes' sources as
+    they are; from this block on the application's copies are the ones the application reads.
+- Test: `sbitool/tests/test_smoke_tool_web.py`, in two parts, each SKIP with its reason when its tool
+  is absent: (1) with `node`: the unit checks `sbitool/web/tests/*.test.mjs` (the codec against arrays
+  the Python `server.encode` produced -- the test writes them to a temporary file --, the data layer's
+  states with a fake fetch, the runtime's holes, `sc-if`, `sc-for` and diff on a minimal DOM stand-in
+  or, if none can be had without installing a package, moved to part 2); (2) with headless Chrome
+  (the harness's puppeteer under `docs/tool/prototype/render/node_modules` when installed, else
+  `google-chrome --headless` driven through the DevTools protocol by a small script; say which): the
+  shell against block 50's server on fake engines: the token leaves the address bar and the calls
+  carry it; the three routes; a call's typed array equal to what the engine returned; a job shows
+  "Computing" and then its result; a busy call is retried after the job; the palette and the layer
+  change and survive a reload; no error on the console; no request to another host; one screenshot per
+  palette saved to a temporary folder and its path printed.
+- Depends on: 50. Roadmap `tool`, step S6.
+- Status: drafted (interface 2026-11-30; wave V5).
+
 ## 6. Pipeline entry points
 
 | Command | Purpose | Minimal configuration for testing | Expected runtime |
