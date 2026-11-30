@@ -32,7 +32,7 @@ function prepDraw(host) {
   // --------------------------------------------------------------- text and frames
   function text(s, x, y, size, col, weight, align, mono) {
     ctx.fillStyle = col; ctx.textAlign = align || 'left'; ctx.textBaseline = 'alphabetic';
-    ctx.font = (weight || 400) + ' ' + size + 'px ' + (mono ? "'JetBrains Mono',monospace" : 'Inter,system-ui,sans-serif');
+    ctx.font = (weight || 400) + ' ' + size + 'px ' + (mono ? "'JetBrains Mono',monospace" : 'Lato,system-ui,sans-serif');
     ctx.fillText(s, x, y);
   }
   function rrect(x, y, w, h, r) { ctx.beginPath(); ctx.moveTo(x + r, y); ctx.lineTo(x + w - r, y); ctx.quadraticCurveTo(x + w, y, x + w, y + r);
@@ -61,7 +61,7 @@ function prepDraw(host) {
     wrap(msg, x + w / 2, y + h / 2 + 22, w - 80, 15, P.flag, 'center');
   }
   function wrap(s, x, y, maxw, size, col, align) {
-    ctx.font = '400 ' + size + 'px Inter,system-ui,sans-serif'; var words = String(s).split(' '), line = '', yy = y;
+    ctx.font = '400 ' + size + 'px Lato,system-ui,sans-serif'; var words = String(s).split(' '), line = '', yy = y;
     for (var i = 0; i < words.length; i++) { var test = line ? line + ' ' + words[i] : words[i];
       if (ctx.measureText(test).width > maxw && line) { text(line, x, yy, size, col, 400, align); line = words[i]; yy += size * 1.4; } else line = test; }
     if (line) text(line, x, yy, size, col, 400, align);

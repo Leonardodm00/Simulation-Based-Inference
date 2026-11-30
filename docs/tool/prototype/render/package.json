@@ -1,0 +1,21 @@
+{
+  "name": "render",
+  "version": "1.0.0",
+  "description": "Renders .dc.html frames in headless Chrome with a stand-in runtime and audits them (see README.md)",
+  "main": "render.js",
+  "scripts": {
+    "shoot": "./shoot.sh",
+    "render": "flock /tmp/heavy.lock node render.js",
+    "compare": "node compare_texts.js"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "dependencies": {
+    "@fontsource/inter": "^5.3.0",
+    "@fontsource/jetbrains-mono": "^5.3.0",
+    "@fontsource/lato": "^5.3.0",
+    "@fontsource/lora": "^5.3.0",
+    "puppeteer-core": "^25.19.0"
+  }
+}

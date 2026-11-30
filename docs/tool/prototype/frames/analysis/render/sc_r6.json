@@ -1,0 +1,120 @@
+{
+ "frame": "Analysis",
+ "sizes": [
+  "1440x900",
+  "1280x800",
+  "1100x760"
+ ],
+ "props": {
+  "layer": "standard"
+ },
+ "steps": [
+  {
+   "name": "rest",
+   "wait": "idle"
+  },
+  {
+   "name": "so",
+   "click": "tour:more-stats"
+  },
+  {
+   "name": "c2",
+   "click": "text:culture_02"
+  },
+  {
+   "name": "narrow-cmp",
+   "key": "Escape",
+   "screenshot": true,
+   "audit": true
+  },
+  {
+   "name": "arr",
+   "click": "tour:rail-arrange"
+  },
+  {
+   "name": "one",
+   "click": "name:One"
+  },
+  {
+   "name": "slot",
+   "click": "name:Slot 1, Raster"
+  },
+  {
+   "name": "pst",
+   "click": "text:Statistics"
+  },
+  {
+   "name": "close",
+   "click": "tour:sheet-close"
+  },
+  {
+   "name": "wide-cmp",
+   "screenshot": true,
+   "audit": true
+  },
+  {
+   "name": "so2",
+   "click": "tour:more-stats"
+  },
+  {
+   "name": "beyond",
+   "click": "text:Beyond the whiskers"
+  },
+  {
+   "name": "wide-beyond",
+   "key": "Escape",
+   "screenshot": true,
+   "audit": true
+  },
+  {
+   "name": "so3",
+   "click": "tour:more-stats"
+  },
+  {
+   "name": "c1only",
+   "click": "text:culture_02"
+  },
+  {
+   "name": "all",
+   "click": "text:All"
+  },
+  {
+   "name": "wide-one",
+   "key": "Escape",
+   "screenshot": true,
+   "audit": true
+  },
+  {
+   "name": "bursts",
+   "click": "text:Bursts"
+  },
+  {
+   "name": "raw",
+   "click": "text:Raw traces",
+   "screenshot": true,
+   "audit": true
+  },
+  {
+   "name": "spikes",
+   "click": "text:Spikes",
+   "screenshot": true,
+   "audit": true
+  },
+  {
+   "name": "pick",
+   "eval": "(async()=>{const c=document.querySelector('[data-tour=p-map] canvas.cv'); if(!c) return 'no map'; for (const f of [0.4,0.5,0.6]) { const r=c.getBoundingClientRect(); const o={clientX:r.left+r.width*f, clientY:r.top+r.height*0.42, bubbles:true, shiftKey:true, pointerId:1}; c.dispatchEvent(new PointerEvent('pointerdown',o)); c.dispatchEvent(new PointerEvent('pointerup',o)); await new Promise(z=>setTimeout(z,150)); } return 'ok';})()",
+   "screenshot": true,
+   "audit": true
+  },
+  {
+   "name": "culture",
+   "click": "text:Culture"
+  },
+  {
+   "name": "meta",
+   "click": "tour:rail-meta",
+   "screenshot": true,
+   "audit": true
+  }
+ ]
+}

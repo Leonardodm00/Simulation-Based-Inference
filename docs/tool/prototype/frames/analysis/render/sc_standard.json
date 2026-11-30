@@ -1,0 +1,163 @@
+{
+ "frame": "Analysis",
+ "sizes": [
+  "1440x900",
+  "1280x800",
+  "1100x760"
+ ],
+ "props": {
+  "layer": "standard"
+ },
+ "steps": [
+  {
+   "name": "rest",
+   "wait": "idle",
+   "screenshot": true,
+   "audit": true
+  },
+  {
+   "name": "page-meta",
+   "click": "tour:rail-meta",
+   "screenshot": true,
+   "audit": true
+  },
+  {
+   "name": "close-meta",
+   "click": "tour:rail-meta"
+  },
+  {
+   "name": "page-state",
+   "click": "tour:rail-state",
+   "screenshot": true,
+   "audit": true
+  },
+  {
+   "name": "close-state",
+   "click": "tour:rail-state"
+  },
+  {
+   "name": "page-settings",
+   "click": "tour:rail-settings",
+   "screenshot": true,
+   "audit": true
+  },
+  {
+   "name": "close-settings",
+   "click": "tour:rail-settings"
+  },
+  {
+   "name": "page-params",
+   "click": "tour:rail-params",
+   "screenshot": true,
+   "audit": true
+  },
+  {
+   "name": "close-params",
+   "click": "tour:rail-params"
+  },
+  {
+   "name": "page-arrange",
+   "click": "tour:rail-arrange",
+   "screenshot": true,
+   "audit": true
+  },
+  {
+   "name": "close-arrange",
+   "click": "tour:rail-arrange"
+  },
+  {
+   "name": "page-tutorials",
+   "click": "tour:tutorials",
+   "screenshot": true,
+   "audit": true
+  },
+  {
+   "name": "close-tutorials",
+   "click": "tour:tutorials"
+  },
+  {
+   "name": "more-map",
+   "click": "tour:more-map",
+   "screenshot": true,
+   "audit": true
+  },
+  {
+   "name": "shut-map",
+   "key": "Escape"
+  },
+  {
+   "name": "more-stats",
+   "click": "tour:more-stats",
+   "screenshot": true,
+   "audit": true
+  },
+  {
+   "name": "shut-stats",
+   "key": "Escape"
+  },
+  {
+   "name": "more-raster",
+   "click": "tour:more-raster",
+   "screenshot": true,
+   "audit": true
+  },
+  {
+   "name": "shut-raster",
+   "key": "Escape"
+  },
+  {
+   "name": "more-trace",
+   "click": "tour:more-trace",
+   "screenshot": true,
+   "audit": true
+  },
+  {
+   "name": "shut-trace",
+   "key": "Escape"
+  },
+  {
+   "name": "raw",
+   "click": "text:Raw traces",
+   "screenshot": true,
+   "audit": true
+  },
+  {
+   "name": "spikes",
+   "click": "text:Spikes",
+   "screenshot": true,
+   "audit": true
+  },
+  {
+   "name": "more-well",
+   "click": "tour:more-well",
+   "screenshot": true,
+   "audit": true
+  },
+  {
+   "name": "shut-well",
+   "key": "Escape"
+  },
+  {
+   "name": "more-isi",
+   "click": "tour:more-isi",
+   "screenshot": true,
+   "audit": true
+  },
+  {
+   "name": "shut-isi",
+   "key": "Escape"
+  },
+  {
+   "name": "bursts",
+   "click": "text:Bursts",
+   "screenshot": true,
+   "audit": true
+  },
+  {
+   "name": "more-bursts",
+   "click": "tour:more-bursts",
+   "screenshot": true,
+   "audit": true
+  }
+ ]
+}

@@ -7,13 +7,13 @@
 const fs = require('fs'), P = require('../prep/prep_core.js')(), B = require('./bench_core.js')(P);
 const [bank, k, out, procOut] = process.argv.slice(2), D = P.DEFAULTS;
 const m = P.folder(bank === 'synth' ? 'synth' : 'illustrative')[+k], rec = P.recording(D.fs_raw_hz, D.grid_width, D.index_base, m.T, m.seed);
-const C = rec.ids.length, step = Math.round(rec.fs), fd = fs.openSync(out, 'w');
-for (let a = 0; a < rec.n_samples; a += step) {
+const C = rec.ids.length, step = Math.round(rec.fs), fd = out === '-' ? null : fs.openSync(out, 'w');
+for (let a = 0; fd !== null && a < rec.n_samples; a += step) {
   const b = Math.min(rec.n_samples, a + step), L = b - a, buf = new Float32Array(L * C);
   rec.ids.forEach((e, c) => { const v = B.voltageSpan(rec, e, a, b); for (let i = 0; i < L; i++) buf[i * C + c] = v[i]; });
   fs.writeSync(fd, Buffer.from(buf.buffer));
 }
-fs.closeSync(fd);
+if (fd !== null) fs.closeSync(fd);
 if (procOut) {
   const row = rec.ids.filter(e => rec.coords[e][0] === 0), a = Math.round(4.0 * rec.fs), b = a + Math.round(0.5 * rec.fs), res = [];
   [[null, 'none'], [[300, 3000], 'none'], [null, 'median'], [[300, 3000], 'median'], [[300, 5000], 'average']].forEach(([bp, ref]) => {

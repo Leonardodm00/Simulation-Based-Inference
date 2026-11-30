@@ -1,5 +1,5 @@
 {
- "_note": "Written by make_palettes.py; do not edit by hand. D-186, D-187, D-195 (the four palettes) and D-218 (accent2, accent3, ok, seq1-3). CSS variables: --ground --surface --line --ink --muted --accent --on-accent --flag --glass --hair --hair2 --sel --shadow --accent2 --accent3 --ok and --seq1-1 .. --seq1-7, --seq2-1 .. --seq2-7, --seq3-1 .. --seq3-7.",
+ "_note": "Written by make_palettes.py; do not edit by hand. D-186, D-187, D-195 (the four palettes) and D-218 (accent2, accent3, ok, seq1-3). CSS variables: --ground --surface --line --ink --muted --accent --on-accent --flag --glass --hair --hair2 --sel --shadow --accent2 --accent3 --ok and --seq1-1 .. --seq1-7, --seq2-1 .. --seq2-7, --seq3-1 .. --seq3-7; round 3 of D-221: the diverging ramp --div-1 .. --div-7 (1 most negative, 4 neutral, 7 most positive).",
  "order": [
   "forest",
   "teal",
@@ -12,6 +12,15 @@
    "accent2": "#7F5C25",
    "accent3": "#6A5988",
    "dark": false,
+   "div": [
+    "#034F8A",
+    "#5286BB",
+    "#9CC0E6",
+    "#F8F8F8",
+    "#DEB193",
+    "#AF7246",
+    "#763B06"
+   ],
    "flag": "#A6461C",
    "glass": "rgba(251,248,245,.82)",
    "ground": "#F5EFEA",
@@ -58,6 +67,15 @@
    "accent2": "#C4A76B",
    "accent3": "#78B4D1",
    "dark": true,
+   "div": [
+    "#71B6FC",
+    "#467AAE",
+    "#234363",
+    "#121212",
+    "#5C371C",
+    "#A3663A",
+    "#F0995B"
+   ],
    "flag": "#E27D60",
    "glass": "rgba(14,14,14,.70)",
    "ground": "#000000",
@@ -104,6 +122,15 @@
    "accent2": "#B39FD9",
    "accent3": "#6EB9BD",
    "dark": true,
+   "div": [
+    "#71B6FC",
+    "#467AAE",
+    "#234363",
+    "#121212",
+    "#5C371C",
+    "#A3663A",
+    "#F0995B"
+   ],
    "flag": "#ED9E59",
    "glass": "rgba(14,14,14,.70)",
    "ground": "#000000",
@@ -150,6 +177,15 @@
    "accent2": "#86572D",
    "accent3": "#76557E",
    "dark": false,
+   "div": [
+    "#034F8A",
+    "#5286BB",
+    "#9CC0E6",
+    "#F8F8F8",
+    "#DEB193",
+    "#AF7246",
+    "#763B06"
+   ],
    "flag": "#AE3F2C",
    "glass": "rgba(251,248,245,.82)",
    "ground": "#F5EFEA",

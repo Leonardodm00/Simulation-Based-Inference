@@ -69,7 +69,8 @@ TC.forEach(c => {
     x: Array.from(tr.x.subarray(c.k0 - tr.kA, c.k1 - tr.kA)), counts: Array.from(tr.C.subarray(c.k0 - tr.kA, c.k1 - tr.kA)) });
 });
 // (6) the windows' starts, against the real bank's windows_of
-[[40000, 18000], [39999, 18000], [17999, 18000], [18000, 18000], [1500, 256], [1499, 256], [256, 256], [255, 256], [1, 1], [7, 3]].forEach(([K, W]) =>
+// D-223 V4: also the frame's own recordings' K = int(T_rec / dt) at the bins and W it offers (the shaded windows)
+[[40000, 18000], [39999, 18000], [17999, 18000], [18000, 18000], [1500, 256], [1499, 256], [256, 256], [255, 256], [1, 1], [7, 3], [1200, 256], [3000, 256], [2400, 256], [1500, 128], [1500, 512], [3000, 512]].forEach(([K, W]) =>
   out.windows.push({ K, W, starts: P.windowsOf(K, W) }));
 // (7) the code's comparison with the bank's sidecar, ported (sbitool/export.py _extraction_vs_bank)
 const SYN = { w_size: 0.01, W: 18000, T_win: 180.0, fs: 100.0, latent_spec: { n_latent: 10, n_neurons: 100, T_win: 180.0, fs: 100.0 } };
@@ -89,7 +90,8 @@ const PAR2 = { a: 0.1, b: 0.25, g: 0.4, dmin: 0.05, m: 4 }, PAR3 = { a: 0.2, b: 
  { tag: 'trains, other thresholds (merging on)', bank: 'illustrative', rk: 2, t0: 0, t1: 24, par: PAR2 },
  { tag: 'trains, a = b, g = 0, m = 2', bank: 'illustrative', rk: 3, t0: 3, t1: 33, par: PAR3 },
  { tag: 'synthetic folder, 60 s', bank: 'synth', rk: 0, t0: 10, t1: 70, par: B.BURST_DEFAULT },
- { tag: 'synthetic folder, 300 s', bank: 'synth', rk: 2, t0: 50, t1: 350, par: B.BURST_DEFAULT }].forEach(c => {
+ { tag: 'synthetic folder, 300 s', bank: 'synth', rk: 2, t0: 50, t1: 350, par: B.BURST_DEFAULT },
+ { tag: 'culture_02 as compared (V6d), 10-20 s', bank: 'illustrative', rk: 2, t0: 10, t1: 20, par: B.BURST_DEFAULT }].forEach(c => {
   const rec = recOf(c.bank, c.rk), t1 = c.t1 === null ? rec.T_rec : Math.min(c.t1, rec.T_rec);
   out.stats.push({ tag: c.tag, fs: FS, T: rec.T_rec, t0: c.t0, t1, par: c.par, ids: rec.ids, trains: rec.ids.map(e => rec.spikes[e]),
     js: rec.ids.map(e => { const s = B.statsOf(rec.spikes[e], FS, c.t0, t1, c.par); delete s.times; return s; }) });
@@ -107,11 +109,42 @@ out.stats.forEach((S, si) => { if (S.ids.length < 100) return;
     const G = []; for (let r = 0; r < Pn; r++) { const row = []; for (let c = 0; c < Pn; c++) row.push(NaN); G.push(row); }
     S.ids.forEach((e, i) => { const r = Math.floor(e / 48), c = e % 48; let v = S.js[i][key]; if (v === null) v = NaN;
       if (holes === 'thr' && S.js[i].rate < 0.3) v = NaN; if (holes === 'hand' && (e % 7 === 0)) v = NaN; G[r][c] = v; });
-    [[8, 0], [8, 1.5], [6, 4.0], [4, 0.7]].forEach(([sub, sig]) => { const img = B.interpMap(G, Pn, sub), smp = sig > 0 ? B.smooth2d(img, sig, true) : null, sm = smp ? smp.out : null;
+    [[8, 0], [6, 0], [4, 0]].forEach(([sub, sig]) => { const img = B.interpMap(G, Pn, sub), smp = null, sm = null; // round 3: no G[bilinear M] case
       const enc = A => A.map(r => Array.from(r, x => isNaN(x) ? null : x));
       out.maps.push({ tag: S.tag + ' / ' + key + ' / sub ' + sub + ' / sigma ' + sig, P: Pn, sub, sigma: sig, G: enc(G), img: enc(img), sm: sm ? enc(sm) : null, GV: smp ? enc(smp.GV) : null, GM: smp ? enc(smp.GM) : null }); });
     const vals = S.js.map(x => x[key]); const sm = B.summary(vals); out.quant.push({ vals: vals.map(x => x === null || !isFinite(x) ? null : x), q1: sm.q1, med: sm.med, q3: sm.q3, n: sm.n });
   }); });
+
+// (11) the map across removed electrodes (D-221): the harmonic fill, the bilinear colour and opacity fields, smoothed;
+// on the contract's cases: one removed electrode, a block, a removed corner, a removed whole row, all but one removed
+out.fills = [];
+{ const S = out.stats[0], Pn = 12, base = []; for (let r = 0; r < Pn; r++) { const row = []; for (let c = 0; c < Pn; c++) row.push(NaN); base.push(row); }
+  S.ids.forEach((e, i) => { base[Math.floor(e / 48)][e % 48] = S.js[i].rate; });
+  const cases = [['one removed', (r, c) => r === 5 && c === 6], ['a block', (r, c) => r >= 3 && r <= 6 && c >= 2 && c <= 5], ['a corner', (r, c) => r <= 2 && c <= 2],
+    ['a whole row', (r, c) => r === 7], ['all but one', (r, c) => !(r === 4 && c === 9)], ['the thresholds of culture_01', (r, c) => S.js[S.ids.indexOf(r * 48 + c)].rate < 0.3], ['none', () => false]];
+  cases.forEach(([tag, rm]) => { const G = base.map((row, r) => row.map((v, c) => rm(r, c) ? NaN : v));
+    [[8, 0], [8, 2.5], [8, 7.5], [6, 0], [6, 1.0]].forEach(([sub, sig]) => { const F = B.mapFields(G, Pn, sub, sig), enc = A => A.map(r => Array.from(r, x => isNaN(x) ? null : x));
+      out.fills.push({ tag: tag + ' / sub ' + sub + ' / sigma ' + sig, P: Pn, sub, sigma: sig, G: enc(G), V: enc(F.fill.V), color: enc(F.color), alpha: enc(F.alpha) }); }); });
+}
+// (12) the whole well's density and histogram, the box plots
+out.kdes = []; out.boxes = [];
+out.stats.slice(0, 6).forEach(S => ['rate', 'cv', 'meanIsi', 'burstRate', 'burstFrac', 'n'].forEach(key => { const x = S.js.map(q => q[key]).filter(v => v !== null && isFinite(v));
+  [1, 0.5, 2].forEach(c => { const H = B.histogram(x), ts = H ? Array.from({ length: 41 }, (_, i) => H.lo + (H.hi - H.lo) * i / 40) : [], K = H ? B.kde(x, c, ts) : null;
+    out.kdes.push({ x, c, ts, f: K ? K.f : null, counts: H ? H.counts : null, nb: H ? H.nb : 0 }); });
+  out.boxes.push({ x, box: B.boxStats(x) }); }));
+out.boxes.push({ x: [1, 2, 3, 4, 100, -50], box: B.boxStats([1, 2, 3, 4, 100, -50]) }, { x: [5], box: B.boxStats([5]) }, { x: [2, 2, 2, 7], box: B.boxStats([2, 2, 2, 7]) });
+out.kdes.push({ x: [3, 3, 3], c: 1, ts: [3], f: (B.kde([3, 3, 3], 1, [3]) || {}).f || null, counts: B.histogram([3, 3, 3]).counts, nb: 1 });
+// (13) R6a: the raw-trace map's cells, the mid-range per pixel column, from envelopes of 1-ms buckets (noise with
+// negative and positive peaks, seeded), at windows from the whole span to a few ms (a column under one bucket)
+out.mids = [];
+{ let sd = 12345; const rnd = () => { sd = (sd * 1103515245 + 12345) % 2147483648; return sd / 2147483648; }, gauss = () => Math.sqrt(-2 * Math.log(rnd() + 1e-12)) * Math.cos(2 * Math.PI * rnd());
+  const fs2 = 10110.09, s0 = 101100, bk = 10, nb = 10000;
+  for (let e = 0; e < 4; e++) { const mn = new Float32Array(nb), mx = new Float32Array(nb), noise = 6 + 4 * e;
+    for (let j = 0; j < nb; j++) { let lo = Infinity, hi = -Infinity; for (let q = 0; q < bk; q++) { let v = noise * gauss(); if (rnd() < 0.0004) v -= 12 * noise; if (rnd() < 0.0002) v += 9 * noise; lo = Math.min(lo, v); hi = Math.max(hi, v); } mn[j] = lo; mx[j] = hi; }
+    const env = { min: mn, max: mx, s0, bk };
+    [[10, 10, 900], [12, 1, 700], [14.2, 0.005, 640], [9.5, 2, 333], [19.9, 0.5, 900]].forEach(([ta, tl, cols]) => { const u = B.midrangeCells(env, fs2, ta, tl, cols);
+      out.mids.push({ e, fs: fs2, ta, tl, cols, env: { min: Array.from(mn), max: Array.from(mx), s0, bk }, u: Array.from(u, x => isNaN(x) ? null : x) }); }); } }
+out.modes = [0, 1, 9, 63, 64, 65, 144].map(n => ({ n, auto: B.traceMode(n, 'auto'), line: B.traceMode(n, 'line'), map: B.traceMode(n, 'map') }));
 fs.writeFileSync(__dirname + '/bench_cases.json', JSON.stringify(out));
 console.log('cases written: filters', out.filters.length, 'refs', out.refs.length, 'detect', out.detect.length, 'traces', out.traces.length, 'partitions', out.parts.length,
-  'windows', out.windows.length, 'bank comparisons', out.vs.length, 'statistics', out.stats.length, 'maps', out.maps.length, 'quartiles', out.quant.length);
+  'windows', out.windows.length, 'bank comparisons', out.vs.length, 'statistics', out.stats.length, 'maps', out.maps.length, 'quartiles', out.quant.length, 'fills', out.fills.length, 'densities', out.kdes.length, 'box plots', out.boxes.length, 'map cells', out.mids.length);

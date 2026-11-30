@@ -1,0 +1,132 @@
+{
+ "frame": "Analysis",
+ "sizes": [
+  "1440x900",
+  "1100x760"
+ ],
+ "props": {
+  "layer": "standard"
+ },
+ "steps": [
+  {
+   "name": "rest",
+   "wait": "idle"
+  },
+  {
+   "name": "interp",
+   "click": "tour:more-map"
+  },
+  {
+   "name": "interp2",
+   "click": "text:Interpolated",
+   "screenshot": true,
+   "audit": true
+  },
+  {
+   "name": "smooth",
+   "click": "text:60 \u00b5m",
+   "screenshot": true,
+   "audit": true
+  },
+  {
+   "name": "shutmap",
+   "key": "Escape"
+  },
+  {
+   "name": "exclude",
+   "click": "tour:more-raster"
+  },
+  {
+   "name": "bursts-on",
+   "click": "text:Shown"
+  },
+  {
+   "name": "overlay",
+   "click": "text:Overlay",
+   "screenshot": true,
+   "audit": true
+  },
+  {
+   "name": "shut",
+   "key": "Escape"
+  },
+  {
+   "name": "raw",
+   "click": "text:Raw traces"
+  },
+  {
+   "name": "open-r",
+   "click": "tour:more-raster"
+  },
+  {
+   "name": "fullres",
+   "click": "text:Show it",
+   "screenshot": true,
+   "audit": true
+  },
+  {
+   "name": "shut2",
+   "key": "Escape",
+   "screenshot": true,
+   "audit": true
+  },
+  {
+   "name": "spikes",
+   "click": "text:Spikes"
+  },
+  {
+   "name": "wellopt",
+   "click": "tour:more-well"
+  },
+  {
+   "name": "kde",
+   "click": "text:\u00d7 1",
+   "screenshot": true,
+   "audit": true
+  },
+  {
+   "name": "shut3",
+   "key": "Escape",
+   "screenshot": true,
+   "audit": true
+  },
+  {
+   "name": "compact",
+   "click": "text:Bursts",
+   "screenshot": true,
+   "audit": true
+  },
+  {
+   "name": "arr",
+   "click": "tour:rail-arrange"
+  },
+  {
+   "name": "three",
+   "click": "name:Three above a main",
+   "screenshot": true,
+   "audit": true
+  },
+  {
+   "name": "grid8",
+   "click": "name:Four above a main and strip",
+   "screenshot": true,
+   "audit": true
+  },
+  {
+   "name": "tours",
+   "click": "tour:tutorials",
+   "screenshot": true,
+   "audit": true
+  },
+  {
+   "name": "tour",
+   "click": "text:A first look at the culture",
+   "screenshot": true,
+   "audit": true
+  },
+  {
+   "name": "explon",
+   "click": "tour:explain-switch"
+  }
+ ]
+}

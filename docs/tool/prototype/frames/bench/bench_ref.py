@@ -78,6 +78,107 @@ def recording_of(p):
                      grid=(int(cfg["grid_width"]), int(cfg["index_base"]), float(cfg["pitch_um"]))), spikes
 
 
+# G4b: a dumped value as a person would write it (guided and standard layers). Written here independently of the
+# frame, from Python's own reading of the value (ast.literal_eval), so that the check compares two derivations.
+THIN = "\u2009"
+DT = {"<f4": "float32", "<f8": "float64", "<f2": "float16", "<i2": "int16", "<i4": "int32", "<i8": "int64", "<u2": "uint16", "<u4": "uint32", "|u1": "uint8", "|i1": "int8"}
+
+
+def pnum(x):
+    if isinstance(x, bool):
+        return "yes" if x else "no"
+    if isinstance(x, int):
+        return "{:,}".format(x).replace(",", THIN) if abs(x) >= 1000 else str(x)
+    if float("%.6g" % x) == x:
+        r = repr(x)
+        return r[:-2] if r.endswith(".0") else r
+    return "%#.6g" % x
+
+
+def is_path(v):
+    return isinstance(v, str) and (v.startswith("/") or v.startswith("<sbitool>")) and "/" in v
+
+
+def pscalar(v):
+    if v is None:
+        return "—"
+    if isinstance(v, (bool, int, float)):
+        return pnum(v)
+    if isinstance(v, tuple) and len(v) == 2 and v[0] == "__dtype__":
+        return v[1]
+    if isinstance(v, str):
+        if v in DT:
+            return DT[v]
+        if v.startswith("<U"):
+            return "text"
+        return v
+    return None
+
+
+def plain_value(key, raw):
+    """{'t': text} or {'path': path} or {'rows': [[key, text], ...]}"""
+    import ast
+    import re
+    m = re.match(r"^ndarray, shape \((\d+),\), dtype (\S+)$", raw)
+    if m:
+        return {"t": pnum(int(m.group(1))) + (" times" if "times" in key else " values")}
+    m = re.match(r"^list of (\d+) \(list of (\d+) ", raw)
+    if m:
+        return {"t": "%s lists of %s values" % (m.group(1), m.group(2))}
+    m = re.match(r"^dict of (\d+) keys$", raw)
+    if m:
+        return {"t": pnum(int(m.group(1))) + " entries"}
+    m = re.match(r"^\[dict of (\d+) keys\]$", raw)
+    if m:
+        return {"t": "1 entry of %s fields" % m.group(1)}
+    v = ast.literal_eval(re.sub(r"dtype\('([^']*)'\)", r"('__dtype__', '\1')", raw))
+
+    def inner(x):
+        s1 = pscalar(x)
+        if s1 is not None:
+            return s1
+        if isinstance(x, (list, tuple)):
+            if not x:
+                return "—"
+            if all(pscalar(y) is not None for y in x) and len(x) <= 4:
+                return ", ".join(pscalar(y) for y in x)
+            if all(isinstance(y, (list, tuple)) for y in x):
+                return "%s points" % pnum(len(x))
+            return "%s values" % pnum(len(x))
+        if isinstance(x, dict):
+            return "—" if not x else "%s entries" % pnum(len(x))
+        raise ValueError(raw)
+    if is_path(v):
+        return {"path": v}
+    if isinstance(v, (list, tuple)) and len(v) == 1 and is_path(v[0]):
+        return {"path": v[0]}
+    if isinstance(v, dict) and v:
+        return {"rows": [[str(k), inner(x)] for k, x in v.items()]}
+    if isinstance(v, tuple) and "shape" in key and v and v[0] != "__dtype__":
+        return {"t": " × ".join(pscalar(y) for y in v)}
+    return {"t": inner(v)}
+
+
+def plain_table(M):
+    out = {}
+    for name, r in M["recs"].items():
+        T = out[name] = {"items": {}, "args": {}}
+        if r["kind"] == "raw":
+            for g in ("recording", "annotations", "probe", "provenance"):
+                for it in r["raw"][g]:
+                    T["items"][g + "|" + it["key"]] = plain_value(it["key"], it["value"])
+            for it in r["raw"]["channels"]["calls"]:
+                T["items"]["channels|" + it["key"]] = plain_value(it["key"], it["value"])
+            for ch in r["chains"].values():
+                for st in ch["steps"]:
+                    for a in st["args"]:
+                        T["args"][a["key"] + "|" + a["value"]] = plain_value(a["key"], a["value"])
+        else:
+            for it in r["trains"]:
+                T["items"]["recording|" + it["key"]] = plain_value(it["key"], it["value"])
+    return out
+
+
 def main():
     C = json.load(open(os.path.join(HERE, "bench_cases.json")))
     R = {"filters": [], "refs": [], "detect": [], "traces": [], "parts": [], "windows": [], "vs": []}
@@ -219,15 +320,105 @@ def main():
             holes_s = bool(np.array_equal(np.isnan(sm), np.isnan(jss)))
             o2 = ~np.isnan(sm)
             rel_s = float(np.max(np.abs(sm[o2] - jss[o2]) / np.maximum(np.abs(sm[o2]), 1e-300))) if o2.any() else 0.0
-        R["maps"].append({"tag": M["tag"], "interp_rel": rel_i, "smooth_rel": rel_s, "gvgm_rel": rel_g, "holes": same_holes and holes_s,
+        R["maps"].append({"tag": M["tag"], "interp_rel": rel_i, "holes": same_holes and holes_s,
                           "n_holes": int(np.isnan(img).sum()), "n": int(img.size)})
-    print("maps: %d cases, interpolation max rel %.2e, G[V] and G[M] max rel %.2e, smoothed ratio max rel %.2e, holes identical in all: %s"
-          % (len(R["maps"]), max(m["interp_rel"] for m in R["maps"]), max(m["gvgm_rel"] for m in R["maps"]), max(m["smooth_rel"] for m in R["maps"]), all(m["holes"] for m in R["maps"])))
+    print("maps: %d cases, interpolation vs RegularGridInterpolator max rel %.2e, holes identical in all: %s"
+          % (len(R["maps"]), max(m["interp_rel"] for m in R["maps"]), all(m["holes"] for m in R["maps"])))
     R["quant"] = []
     for Q in C.get("quant", []):
         v = np.array([x for x in Q["vals"] if x is not None], dtype=np.float64)
         q = np.percentile(v, [25, 50, 75]) if v.size else [None] * 3
         R["quant"].append({"n": int(v.size), "rel": max(abs(a - b) / max(abs(a), 1e-300) for a, b in zip(q, (Q["q1"], Q["med"], Q["q3"]))) if v.size else 0.0})
+
+    # the map across removed electrodes: the fill against numpy.linalg.solve of the linear system, the bilinear colour
+    # and opacity fields against RegularGridInterpolator, the smoothed ones against gaussian_filter
+    R["fills"] = []
+    for F in C.get("fills", []):
+        P, sub = F["P"], F["sub"]
+        G = np.array([[np.nan if v is None else v for v in row] for row in F["G"]], dtype=np.float64)
+        rem = [(r, c) for r in range(P) for c in range(P) if np.isnan(G[r, c])]
+        ix = {q: i for i, q in enumerate(rem)}
+        A = np.zeros((len(rem), len(rem))); b = np.zeros(len(rem))
+        for (r, c), i in ix.items():
+            for dr, dc in ((-1, 0), (1, 0), (0, -1), (0, 1)):
+                y, x = r + dr, c + dc
+                if 0 <= y < P and 0 <= x < P:
+                    A[i, i] += 1
+                    if np.isnan(G[y, x]):
+                        A[i, ix[(y, x)]] -= 1
+                    else:
+                        b[i] += G[y, x]
+        V = G.copy()
+        if rem:
+            sol = np.linalg.solve(A, b)
+            for (r, c), i in ix.items():
+                V[r, c] = sol[i]
+        M = (~np.isnan(G)).astype(np.float64)
+        ax = np.arange(P, dtype=np.float64); N = (P - 1) * sub + 1
+        pts = np.stack(np.meshgrid(np.arange(N) / sub, np.arange(N) / sub, indexing="ij"), axis=-1).reshape(-1, 2)
+        col = RegularGridInterpolator((ax, ax), V, method="linear")(pts).reshape(N, N)
+        alp = RegularGridInterpolator((ax, ax), M, method="linear")(pts).reshape(N, N)
+        if F["sigma"] > 0:
+            col = gaussian_filter(col, F["sigma"])   # round 3, R1: the opacity is never smoothed
+        jsV, jsC, jsA = (np.array(F[k], dtype=np.float64) for k in ("V", "color", "alpha"))
+        rr = lambda a, b2: float(np.max(np.abs(a - b2)) / max(np.max(np.abs(b2)), 1e-300))
+        R["fills"].append({"tag": F["tag"], "fill_rel": rr(jsV, V), "color_rel": rr(jsC, col), "alpha_rel": rr(jsA, alp), "removed": len(rem),
+                           "within": bool(np.all(V[np.isnan(G)] >= np.nanmin(G) - 1e-12) and np.all(V[np.isnan(G)] <= np.nanmax(G) + 1e-12)) if rem else True})
+    print("fills: %d cases, fill vs numpy.linalg.solve max rel %.2e, colour field %.2e, opacity field %.2e"
+          % (len(R["fills"]), max(f["fill_rel"] for f in R["fills"]), max(f["color_rel"] for f in R["fills"]), max(f["alpha_rel"] for f in R["fills"])))
+    # the density against scipy.stats.gaussian_kde; the histogram against numpy.histogram (sturges); the box plots
+    # against numpy.quantile and matplotlib.cbook.boxplot_stats
+    from scipy.stats import gaussian_kde
+    R["kdes"] = []
+    for K in C.get("kdes", []):
+        x = np.asarray(K["x"], dtype=np.float64); out = {"n": int(x.size)}
+        if K["f"] is None:
+            out["ok"] = x.size < 2 or np.unique(x).size < 2
+        else:
+            f = gaussian_kde(x, bw_method=K["c"] * x.size ** (-1 / 5))(np.asarray(K["ts"]))
+            out["rel"] = float(np.max(np.abs(f - np.asarray(K["f"]))) / max(np.max(np.abs(f)), 1e-300)); out["ok"] = out["rel"] <= 1e-9
+        if x.size:
+            h = np.histogram(x, bins="sturges")[0].tolist()
+            out["hist_ok"] = h == K["counts"]
+        R["kdes"].append(out)
+    try:
+        from matplotlib.cbook import boxplot_stats
+        mpl = True
+    except ImportError:
+        mpl = False
+    R["boxes"] = []
+    for Bx in C.get("boxes", []):
+        x = np.asarray(Bx["x"], dtype=np.float64); b = Bx["box"]; q1, med, q3 = np.quantile(x, [0.25, 0.5, 0.75])
+        ok = abs(q1 - b["q1"]) <= 1e-12 * max(1, abs(q1)) and abs(med - b["med"]) <= 1e-12 * max(1, abs(med)) and abs(q3 - b["q3"]) <= 1e-12 * max(1, abs(q3))
+        if mpl:
+            s = boxplot_stats(x, whis=1.5)[0]
+            ok = ok and abs(s["whislo"] - b["whislo"]) <= 1e-12 * max(1, abs(s["whislo"])) and abs(s["whishi"] - b["whishi"]) <= 1e-12 * max(1, abs(s["whishi"])) \
+                and sorted(np.asarray(s["fliers"]).tolist()) == sorted(b["fliers"]) and abs(s["med"] - b["med"]) <= 1e-12 * max(1, abs(med))
+        R["boxes"].append({"ok": bool(ok), "n": int(x.size)})
+    R["matplotlib"] = mpl
+    print("densities %d (all within 1e-9 of gaussian_kde: %s; histograms equal numpy's: %s); box plots %d equal numpy%s: %s"
+          % (len(R["kdes"]), all(k["ok"] for k in R["kdes"]), all(k.get("hist_ok", True) for k in R["kdes"]), len(R["boxes"]), " and matplotlib.cbook.boxplot_stats" if mpl else "", all(b["ok"] for b in R["boxes"])))
+    # R6a: the raw-trace map's cells: the mid-range (min + max) / 2 of the envelope buckets each pixel column covers
+    R["mids"] = []
+    for Q in C.get("mids", []):
+        env, fs2, ta, tl, cols = Q["env"], Q["fs"], Q["ta"], Q["tl"], Q["cols"]
+        mn, mx = np.array(env["min"], dtype=np.float64), np.array(env["max"], dtype=np.float64)
+        ref = []
+        for c in range(cols):
+            ja = int(np.floor(((ta + c / cols * tl) * fs2 - env["s0"]) / env["bk"]))
+            jb = max(ja + 1, int(np.floor(((ta + (c + 1) / cols * tl) * fs2 - env["s0"]) / env["bk"])))
+            a, b = max(0, ja), min(len(mn), jb)
+            ref.append((mn[a:b].min() + mx[a:b].max()) / 2 if b > a else None)
+        js = Q["u"]
+        same_holes = all((x is None) == (y is None) for x, y in zip(ref, js))
+        err = max([abs(x - y) / max(abs(x), 1e-300) for x, y in zip(ref, js) if x is not None and y is not None] or [0.0])
+        R["mids"].append({"n": cols, "rel": err, "holes": same_holes, "multi": bool(tl * fs2 / cols > env["bk"])})
+    modes_ok = all(m["auto"] == ("line" if m["n"] <= 64 else "map") and m["line"] == "line" and m["map"] == "map" for m in C.get("modes", []))
+    R["modes_ok"] = modes_ok
+    print("map cells (R6a): %d rows, mid-range vs numpy max rel %.2e, holes identical: %s; the mode by SpikeInterface's rule (<= 64 lines): %s"
+          % (len(R["mids"]), max([m["rel"] for m in R["mids"]] or [0]), all(m["holes"] for m in R["mids"]), modes_ok))
+    R["plain"] = plain_table(json.load(open(os.path.join(HERE, "bench_meta.json"))))
+    print("plain values (G4b): %d items and %d arguments read with ast.literal_eval" % (sum(len(t["items"]) for t in R["plain"].values()), sum(len(t["args"]) for t in R["plain"].values())))
     json.dump(R, open(os.path.join(HERE, "bench_ref.json"), "w"))
     print("reference written: filters %d, refs %d, detect %d, traces %d, partitions %d, windows %d, bank comparisons %d"
           % tuple(len(R[k]) for k in ("filters", "refs", "detect", "traces", "parts", "windows", "vs")))

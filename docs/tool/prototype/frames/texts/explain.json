@@ -1779,10 +1779,10 @@
    "standard": {
     "interacts": "Would act before the detection: the noise level and the threshold would then be measured on the filtered signal. It would have to be the same as the filter the training data's spikes were detected with.",
     "changes": "Proposed only. If adopted: the noise level, the detected spikes and everything built on them.",
-    "typical": "Proposed only. SpikeInterface's band-pass defaults are 300 to 6000 Hz, order 5. The prototype's screens use 300 to 3000 Hz, order 2, applied forward and backward, and show the order with the band."
+    "typical": "Proposed only. SpikeInterface's band-pass defaults are 300 to 6000 Hz, order 5. The workbench's band-pass is 300 to 3000 Hz, order 2, applied forward and backward, and its order is shown with the band."
    },
    "expert": {
-    "math": "Textbook (from memory): a Butterworth band-pass of order N with corner frequencies f_{lo} and f_{hi}, applied forward then backward (y = filtfilt(b, a, v)), so that the phase cancels and the magnitude response is |H(f)|^{2}. SpikeInterface's bandpass_filter (read): ftype 'butter', filter_order 5 by default, filter_mode 'sos', direction 'forward-backward' (zero phase; it doubles the effective order), freq_min 300, freq_max 6000, margin_ms 'auto'. The prototype's screens: N = 2, f_{lo} = 300 Hz, f_{hi} = 3000 Hz, forward and backward (bandpass_filter(recording, freq_min=300, freq_max=3000, filter_order=2)).",
+    "math": "Textbook (from memory): a Butterworth band-pass of order N with corner frequencies f_{lo} and f_{hi}, applied forward then backward (y = filtfilt(b, a, v)), so that the phase cancels and the magnitude response is |H(f)|^{2}. SpikeInterface's bandpass_filter (read): ftype 'butter', filter_order 5 by default, filter_mode 'sos', direction 'forward-backward' (zero phase; it doubles the effective order), freq_min 300, freq_max 6000, margin_ms 'auto'. The workbench's: N = 2, f_{lo} = 300 Hz, f_{hi} = 3000 Hz, forward and backward (bandpass_filter(recording, freq_min=300, freq_max=3000, filter_order=2)).",
     "range": "None in the code today: recordings/si.from_recording calls detect_peaks on the recording as read (no filter). Would use spikeinterface.preprocessing.bandpass_filter (spikeinterface 0.106: preprocessing/filter.py BandpassFilterRecording, freq_min / freq_max, defaults 300.0 / 6000.0; FilterRecording filter_order, default 5). freq_max must stay below half the sampling rate: at 10 kHz the default 6000 Hz is refused (checked here).",
     "code": "Proposed; not in the code. Today: sbitool/recordings/si.py: from_recording. Candidate: spikeinterface.preprocessing.bandpass_filter (preprocessing/filter.py)."
    },
@@ -1870,11 +1870,11 @@
   "source_kind": {
    "name": "Kind of source",
    "unit": "",
-   "guided": "Whether a recording arrives as raw voltage, in which case the tool finds the spikes itself with the model's detection settings, or as spike trains already detected elsewhere, which are used as they are.",
+   "guided": "Whether a recording holds raw voltage, in which case the tool finds the spikes itself with the model's detection settings, or spike trains already detected elsewhere, which are used as they are. It is read from the file, not chosen, and shown with the recording's metadata.",
    "standard": {
     "interacts": "Raw voltage uses the detection settings (method, peak sign, threshold, isolation window) the model declares; spike trains use none of them. A model without an extraction accepts neither and takes windows only.",
     "changes": "Whether the model's detection is applied, and so which spikes build the traces.",
-    "typical": "Two kinds: raw voltage read by a SpikeInterface reader, or spike trains (a SpikeInterface sorting, or the extractor's per-electrode spike files)."
+    "typical": "Two kinds, read from the file through the reader that opens it: raw voltage (a SpikeInterface recording), or spike trains (a SpikeInterface sorting, or the extractor's per-electrode spike files)."
    },
    "expert": {
     "math": "Raw: the spikes of electrode e are the detected peaks {s : v_{e}(s) < −κ σ̂_{e}, v_{e}(s) the lowest within ±n_{δ}}; spike trains: the given sample indices s_{e,j}, used as they are; in both, t_{e,j} = s_{e,j} / f_{s,raw}.",
@@ -2117,7 +2117,7 @@
   "stat_burst_spike_fraction": {
    "name": "Share of spikes in bursts",
    "unit": "",
-   "guided": "The part of an electrode's spikes in the span that belong to bursts, from 0 (none) to 1 (all). It is undefined only when the electrode has no spike in the span, and is then shown as a hole, never as 0.",
+   "guided": "The part of an electrode's spikes in the span that belong to bursts, from 0 (none) to 1 (all). It is undefined only when the electrode has no spike in the span, and the electrode is then removed from the map, never shown as 0.",
    "standard": {
     "interacts": "Uses the five burst thresholds and the spike count of the span. With spikes but no burst it is 0. When two bursts are joined, the spikes between them count as burst spikes.",
     "changes": "Only what is shown: the burst statistics enter neither the extraction, nor the windows, nor the training.",
@@ -2136,7 +2136,7 @@
   "stat_mean_isi": {
    "name": "Mean interval between spikes",
    "unit": "s",
-   "guided": "The average time between successive spikes of an electrode in the chosen span. It needs at least two spikes; with fewer it is undefined and shown as a hole, never as 0.",
+   "guided": "The average time between successive spikes of an electrode in the chosen span. It needs at least two spikes; with fewer it is undefined and the electrode is removed from the map, never shown as 0.",
    "standard": {
     "interacts": "Computed on the spikes inside the span, like the variability of the intervals, which divides the spread of the same intervals by this mean. It is not the inverse of the firing rate: the rate divides the spike count by the whole span, while the intervals cover only the time from the first spike to the last.",
     "changes": "Only what is shown.",
@@ -2157,12 +2157,12 @@
    "unit": "",
    "guided": "Chooses which number per electrode the map colours the probe with: the spike count, the firing rate, the variability of the intervals, the mean interval, the burst rate, the share of spikes in bursts or the burst count.",
    "standard": {
-    "interacts": "The colour ramp follows the statistic's kind: one ramp for rates and counts, one for the burst statistics, one for intervals and regularity. The whole-well panel shows the same statistic. Each is computed on the span; electrodes excluded, outside the activity thresholds, or where the statistic is undefined are holes.",
+    "interacts": "The colour ramp follows the statistic's kind: one ramp for rates and counts, one for the burst statistics, one for intervals and regularity. The whole-well panel and the box plots show the same statistics. Each is computed on the span; electrodes excluded, outside the activity thresholds, or where the statistic is undefined are removed from the map: an empty cell, or the picture fading to the ground there.",
     "changes": "Only what the map and the whole-well panel show.",
     "typical": "The level of detail decides how many are listed. The noise level and the peak amplitude are listed only at the expert and author levels, as proposed, and are never drawn."
    },
    "expert": {
-    "math": "For each electrode e on the probe, v_{e} = S_{e}(t_{0}, t_{1}) with S one of: n_{e} [spikes], r_{e} [Hz], CV_{e}, μ_{e} [s], BR_{e} [bursts/min], f_{e}, K_{e} [bursts]; each over the span [t_{0}, t_{1}). Built in the package: n, r, CV. Defined, not yet in the package: BR, f, K. Not in the package: μ.",
+    "math": "For each electrode e on the probe, v_{e} = S_{e}(t_{0}, t_{1}) with S one of: n_{e} [spikes], r_{e} [Hz], CV_{e}, μ_{e} [s], BR_{e} [bursts/min], f_{e}, K_{e} [bursts]; each over the span [t_{0}, t_{1}). Built in the package: n, r, CV. Defined, not yet in the package: μ, BR, f, K.",
     "range": "Seven statistics of the spike trains, plus two proposed ones for raw voltage only (noise level, peak amplitude), not computed by the package and never drawn. Session.statistics(t0, t1) returns n, rate_hz and isi_cv per electrode; the burst statistics are defined and not yet in the package.",
     "code": "sbitool/session.py: statistics, STAT_KEYS, CV_MIN_SPIKES; the burst statistics' reference: docs/tool/checks/burst_definition_check.py. The colour of a value follows the map's colour rule (see the colour range)."
    },
@@ -2174,35 +2174,35 @@
   "map_mode": {
    "name": "Map mode",
    "unit": "",
-   "guided": "Shows the statistic either as one coloured cell per electrode, or as a continuous picture interpolated between the electrodes across the culture, which can also be smoothed. Electrodes without a value are empty in both modes and are never coloured as zero.",
+   "guided": "Shows the statistic either as one coloured cell per electrode, or as a continuous picture across the culture, interpolated between the electrodes. Removed electrodes (excluded, outside the activity thresholds, or without a value) have an empty cell in the first mode; in the second the picture fades out towards them and the ground shows there. They are never coloured as zero.",
    "standard": {
-    "interacts": "The interpolated picture uses the smoothing width; the per-electrode picture ignores it. Holes are the electrodes excluded, below or above the activity thresholds, or with the statistic undefined; the interpolation never passes through a hole: every part of the picture that would depend on a hole is left empty.",
-    "changes": "Only the picture: the values per electrode and the whole-well summary are the same in both modes. The interpolated picture shows values between electrodes, where nothing was measured: it is a visual aid.",
+    "interacts": "The interpolated picture uses the smoothing width. Across a removed electrode the picture is carried by a fill computed from its neighbours, which only colours the surroundings: the opacity falls to nothing at the removed electrode itself. Every electrode keeps its status outline in both modes.",
+    "changes": "Only the picture: the values per electrode, the colour scale's ends and the whole-well summary are the same in both modes. Values between electrodes, and the fill, were never measured: the interpolated picture is a visual aid.",
     "typical": "Two modes: per electrode, which shows exactly the values computed, and interpolated."
    },
    "expert": {
-    "math": "Per electrode: the cell of electrode e coloured by v_{e}. Interpolated, on a regular grid of pitch Δ [µm] with electrode (r, c) at (x_{c}, y_{r}): a point (x, y) of the cell with corners (x_{c}, y_{r}) and (x_{c+1}, y_{r+1}), with α = (x − x_{c}) / Δ and β = (y − y_{r}) / Δ in [0, 1], gets I(x, y) = (1 − α)(1 − β) v_{r,c} + α(1 − β) v_{r,c+1} + (1 − α) β v_{r+1,c} + α β v_{r+1,c+1} (bilinear), and the cell is left empty when any of its four corners is a hole. On an irregular layout: linear interpolation on the triangles of a Delaunay triangulation of the contacts. SpikeInterface's own activity map triangulates on every layout; on a square grid the triangulation picks one diagonal of each cell arbitrarily, so the two agree at the electrodes and along the grid's lines and differ inside a cell.",
-    "range": "'per electrode' | 'interpolated'. Bilinear on a regular grid (the prototype's probe is regular), with SciPy's RegularGridInterpolator, method 'linear', as the reference; on an irregular layout, probeinterface's Probe.to_image(values, method='linear'), which calls scipy.interpolate.griddata(contact_positions, values, …, method='linear') on a pixel grid of pixel_size µm (default 0.5), NaN outside the contacts' hull; SpikeInterface's plot_peak_activity uses it with pixel_size 0.5. Checked here on a 4 × 4 grid: identical at the contacts and on the grid lines, different inside the cells.",
-    "code": "Not in the package: sbitool draws no map of a statistic (sbitool/plotting/device.py draws the electrodes and the subregions). Libraries: scipy.interpolate.RegularGridInterpolator; probeinterface probe.py: Probe.to_image; spikeinterface widgets/peak_activity.py: PeakActivityMapWidget._plot_one_bin."
+    "math": "M_{e} = 1 on the electrodes not removed and 0 on the removed ones; v_{e} the value where M_{e} = 1. The filled field V*: V*_{e} = v_{e} where M_{e} = 1, and on the removed electrodes V*_{e} = (1 / |N(e)|) Σ_{e' ∈ N(e)} V*_{e'}, N(e) the grid neighbours of e (up, down, left, right, those that exist), all removed electrodes solved jointly as one linear system (their own values never enter); nothing is drawn when no M_{e} = 1. Bilinear interpolation of a grid field F at a point (x, y) of the cell with corners (x_{c}, y_{r}) and (x_{c+1}, y_{r+1}), pitch Δ, α = (x − x_{c}) / Δ, β = (y − y_{r}) / Δ: B[F](x, y) = (1 − α)(1 − β) F_{r,c} + α(1 − β) F_{r,c+1} + (1 − α) β F_{r+1,c} + α β F_{r+1,c+1}. Interpolated: colour = the colour rule applied to B[V*](x, y), opacity = B[M](x, y) ∈ [0, 1], drawn over the ground. Per electrode: the cell of e coloured by v_{e} where M_{e} = 1, empty where M_{e} = 0.",
+    "range": "'per electrode' | 'interpolated'. B is SciPy's RegularGridInterpolator, method 'linear', on the regular grid of a multi-electrode array. Checked here by solving the linear system with NumPy: a single removed electrode takes the mean of its four neighbours (of its two at a corner); on 500 random masks the fill stays within the minimum and the maximum of the analysed values, so it never widens the colour scale; a removed electrode's own value does not enter; with all but one removed the fill is that one value; B[M] is 0 at a removed electrode, 1 at an analysed one and 0.5 half-way. SpikeInterface's own activity map instead interpolates linearly on a Delaunay triangulation of the contacts (probeinterface's Probe.to_image with method 'linear', through scipy.interpolate.griddata), with no fill and no opacity; on a square grid the two agree at the electrodes and along the grid's lines and differ inside a cell.",
+    "code": "Not in the package. Libraries: numpy.linalg.solve (the fill); scipy.interpolate.RegularGridInterpolator; for comparison, probeinterface probe.py: Probe.to_image, and spikeinterface widgets/peak_activity.py: PeakActivityMapWidget._plot_one_bin."
    },
    "author": {
     "bundle": "Not part of a bundle: a choice of display.",
-    "match": "Nothing to match. A figure made from the interpolated picture should say that it is interpolated (bilinear on the grid, and smoothed with the width when it is), since its values between electrodes are not measurements; it is not SpikeInterface's triangulated map."
+    "match": "Nothing to match. A figure made from the interpolated picture should say that it is interpolated (bilinear on the grid, carried across removed electrodes by a fill from their neighbours, smoothed with the width when it is): its values between electrodes and on removed electrodes are not measurements."
    }
   },
   "map_smooth_um": {
    "name": "Smoothing of the map",
    "unit": "µm",
-   "guided": "How much the interpolated picture is blurred, given as a distance on the probe: a larger value spreads each electrode's value over its neighbours. Zero means no smoothing. The places of electrodes without a value stay empty.",
+   "guided": "How much the interpolated picture is blurred, given as a distance on the probe: a larger value spreads each electrode's value over its neighbours. Zero means no smoothing. The fading towards removed electrodes is not blurred: a removed electrode stays empty at every width.",
    "standard": {
-    "interacts": "Acts only in the interpolated mode. A width near the spacing between electrodes, or larger, blends neighbouring electrodes together. The holes are kept out of the smoothing: each smoothed value is an average of the defined values around it only, a hole is never counted as a zero, and a place where too little of the surrounding area has a value is left empty.",
-    "changes": "Only the picture; the values per electrode and the whole-well summary do not change.",
+    "interacts": "Acts only in the interpolated mode. Only the colour is smoothed; the opacity is the same as without smoothing, so the picture fades to nothing at each removed electrode whatever the width. A width near the spacing between electrodes, or larger, blends neighbouring electrodes together.",
+    "changes": "Only the picture; the values per electrode, the colour scale's ends and the whole-well summary do not change.",
     "typical": "0 means none. It is a distance in micrometres on the probe, whatever the picture's resolution, so it is best read against the spacing between electrodes."
    },
    "expert": {
-    "math": "With V the interpolated image (0 where empty) and M its mask (1 where V is defined, 0 elsewhere), the smoothed map is I_{σ} = G_{σ}[V] / G_{σ}[M] wherever G_{σ}[M] ≥ 0.5 and M = 1, and empty elsewhere (a normalised convolution), with G_{σ}[·] the convolution with the two-dimensional Gaussian G_{σ}(x, y) = exp(−(x^{2} + y^{2}) / (2 σ^{2})) / (2π σ^{2}), σ this width [µm], the Gaussian's standard deviation; σ = 0 leaves the image as it is. Holes stay holes and never count as zero.",
-    "range": "σ ≥ 0 µm; 0 = none. G_{σ} is scipy.ndimage.gaussian_filter with its defaults (mode 'reflect', truncate 4.0: the kernel stops at 4 standard deviations) and sigma = σ / δ pixels, δ the pixel size in µm. A plain gaussian_filter of the image with holes would spread each undefined pixel over every pixel within 4 σ (checked here), and filling the holes with 0 would pull their neighbours toward 0: hence the ratio.",
-    "code": "Not in the package. Library: scipy.ndimage.gaussian_filter (sigma, mode, truncate), applied to V and to M."
+    "math": "With B[V*] the bilinear interpolation of the filled field and B[M] that of the mask (see the map mode): the colour comes from G_{σ}[B[V*]] and the opacity is B[M], not smoothed; G_{σ}[·] is the convolution with the two-dimensional Gaussian G_{σ}(x, y) = exp(−(x^{2} + y^{2}) / (2 σ^{2})) / (2π σ^{2}), σ this width [µm], the Gaussian's standard deviation; σ = 0 leaves the colour as it is.",
+    "range": "σ ≥ 0 µm; 0 = none. G_{σ} is scipy.ndimage.gaussian_filter with its defaults (mode 'reflect', truncate 4.0: the kernel stops at 4 standard deviations) and sigma = σ / δ pixels, δ the pixel size in µm. The filled field is defined everywhere (the fill leaves no undefined value), so nothing undefined is spread. The opacity B[M] ∈ [0, 1] is 0 at a removed electrode and 1 at an analysed one for every σ: smoothing it too would hide the removed electrodes once σ nears the spacing.",
+    "code": "Not in the package. Library: scipy.ndimage.gaussian_filter (sigma, mode, truncate), applied to B[V*] only."
    },
    "author": {
     "bundle": "Not part of a bundle: a choice of display.",
@@ -2214,12 +2214,12 @@
    "unit": "the statistic's unit",
    "guided": "Which values the two ends of the colour scale stand for: the lowest and the highest value on the map, or two values you fix, so that maps of different recordings or spans can be compared by eye.",
    "standard": {
-    "interacts": "Uses the ramp of the statistic's kind, seven steps from the least to the most. With the data's own range the ends are the smallest and the largest value among the electrodes that have one; holes do not count. The colour scale always shows the unit and the two end values.",
+    "interacts": "Uses the ramp of the statistic's kind, seven steps from the least to the most. With the data's own range the ends are the smallest and the largest value among the analysed electrodes; removed electrodes do not count, and the fill that carries the interpolated map across them never widens the scale (it stays within its neighbours' range). The colour scale always shows the unit and the two end values.",
     "changes": "Only the colours; no value changes.",
     "typical": "The data's own range, or two fixed values in the statistic's unit. SpikeInterface's activity map uses the data's own range unless a range is given."
    },
    "expert": {
-    "math": "Data's own: [lo, hi] = [min_{e ∈ E_{v}} v_{e}, max_{e ∈ E_{v}} v_{e}], E_{v} the electrodes with a value; fixed: [lo, hi] given, lo < hi, in the statistic's unit. A value v is placed at t = min(1, max(0, (v − lo) / (hi − lo))), and its colour is the piecewise-linear interpolation, in sRGB, between the ramp's seven steps at t = 0, 1/6, …, 1 (step 1 the least, step 7 the most); when hi = lo every value takes step 4. Values outside a fixed range take the end colours.",
+    "math": "Data's own: [lo, hi] = [min_{e : M_{e} = 1} v_{e}, max_{e : M_{e} = 1} v_{e}], over the analysed electrodes (M_{e} = 1: not excluded, inside the rate thresholds, value defined); fixed: [lo, hi] given, lo < hi, in the statistic's unit. A value v is placed at t = min(1, max(0, (v − lo) / (hi − lo))), and its colour is the piecewise-linear interpolation, in sRGB, between the ramp's seven steps at t = 0, 1/6, …, 1 (step 1 the least, step 7 the most); when hi = lo every value takes step 4. Values outside a fixed range take the end colours.",
     "range": "The data's own range, or fixed (two values, low below high). SpikeInterface's PeakActivityMapWidget: color_range None (the data's minimum and maximum, through imshow's defaults) or a pair (vmin, vmax).",
     "code": "Not in the package. Library: spikeinterface widgets/peak_activity.py: PeakActivityMapWidget (color_range)."
    },
@@ -2269,16 +2269,16 @@
   "panel_arrangement": {
    "name": "Arrangement of the panels",
    "unit": "",
-   "guided": "Which panel sits where on the screen. There are eight places in two rows of four; you put a panel in a place or take it away with one click, and a panel with free room below it or to its right grows into that room.",
+   "guided": "Which panel sits where on the screen. A small picture of the screen shows the places of the current arrangement, each with its panel's name, or a plus sign when it is empty. You choose one of the predefined arrangements, then pick a place and a panel to put there, or empty a place with its own button. A panel with a time axis, such as the raster or the smoothed trace, goes only into a wide place.",
    "standard": {
-    "interacts": "Starts from a preset of the layout; your own arrangement is kept as My arrangement (in the prototype only for the session), and Reset goes back to the preset. Each panel can also be expanded over the whole layout.",
+    "interacts": "Picking another arrangement keeps the panels already placed: those with a time axis take the wide places in order, the others the remaining places in order; a panel that finds no place is listed as not placed. A preset sets a whole arrangement at once; your last own arrangement is kept as My arrangement, and Reset returns to the layout's default. Each panel can also be expanded over the whole layout.",
     "changes": "Only where the panels are; never what they compute.",
-    "typical": "The presets hold three to eight panels. The analyses of the data-analysis layout are its default arrangements."
+    "typical": "Twelve predefined arrangements, from one panel to six: one; a main panel with a strip; two rows; a main panel with two strips; two columns; a side column with one, two or three panels beside a main panel, alone or with a strip; three or four small panels above a main panel, alone or with a strip. Every arrangement has at least one wide place."
    },
    "expert": {
-    "math": "No mathematics: a map from zones to panels, zones z1 to z8 in two rows of four, each zone holding at most one panel; a zone with free room below or to its right stretches into it, downwards first.",
-    "range": "State key zones (zone id → panel id), saved as a small JSON object, for example {\"z1\": \"raw\", \"z5\": \"raster\", \"z6\": \"trace\"}. The scheme is that of SpikeInterface's own graphical interface (views in eight zones, described by a small JSON file and saved).",
-    "code": "Not in the package: a setting of the interface, which no module of sbitool reads. The panels and the presets: the prototype's shared registry of panels."
+    "math": "No mathematics: an arrangement is either a list of columns, each a width fraction and the height fractions of its rows (slots s1, s2, … numbered column by column, top to bottom), or a list of bands, each a height fraction and the width fractions of its columns (slots numbered band by band, left to right). A slot is wide when its width fraction is at least 0.5; each slot holds at most one panel.",
+    "range": "State keys arr (the arrangement's id) and slots (slot → panel). Saved as {\"layout\", \"arrangement\", \"slots\"}, for example {\"layout\": \"analysis\", \"arrangement\": \"side2-strip\", \"slots\": {\"s1\": \"map\", \"s2\": \"stats\", \"s3\": \"raster\", \"s4\": \"trace\"}}. A panel with a time axis in a slot narrower than half the main view is refused.",
+    "code": "Not in the package: a setting of the interface, which no module of sbitool reads. The arrangements, the panels and the presets: the interface's shared arrangements and panels files."
    },
    "author": {
     "bundle": "Not part of a bundle: a choice of display.",
@@ -2288,16 +2288,16 @@
   "arrangement_preset": {
    "name": "Arrangement preset",
    "unit": "",
-   "guided": "A ready-made arrangement of the panels, named for what it is for. Choosing one puts its panels in their places; your own arrangement is kept apart.",
+   "guided": "A ready-made arrangement of the panels, named for what it is for. Choosing one lays the screen out and puts its panels in their places; your own last arrangement is kept apart as My arrangement.",
    "standard": {
-    "interacts": "Sets the arrangement of the panels at once; changing a place afterwards makes it your own arrangement. In the data-analysis layout the four analyses are its presets.",
+    "interacts": "Each preset is one of the predefined arrangements with a panel in each place, and the view the raster panel opens with (the raster or the raw traces, the windows or the bursts shaded). Changing a place afterwards makes the arrangement your own; Reset returns to the layout's default. In the data-analysis layout the three analyses are its presets.",
     "changes": "Only where the panels are.",
-    "typical": "Preprocessing workbench: Signal (the default), Activity, Window, Everything. Data analysis: Electrode, Culture (the default), Spikes, Bursts."
+    "typical": "Preprocessing workbench: Signal (the default: the raw traces above the smoothed trace), Activity, Windows (the raster with the windows shaded), Everything. Data analysis: Culture (the default), Spikes, Bursts."
    },
    "expert": {
-    "math": "No mathematics: a named map from zones to panels, for example Signal = {z1: raw voltage, z5: raster, z6: smoothed trace}.",
-    "range": "Prop preset; one of the layout's named presets, or My arrangement. The presets are listed in the prototype's shared registry of panels with the default of each layout.",
-    "code": "Not in the package: a setting of the interface, which no module of sbitool reads."
+    "math": "No mathematics: a named arrangement with the panel of each slot, for example Culture = {arrangement: two, main and strip; s1: map, s2: box plots, s3: raster, s4: trace}.",
+    "range": "Prop preset: one of the layout's named presets, or My arrangement. Saved, like any arrangement, as {\"layout\", \"arrangement\", \"slots\": {\"s1\": \"map\", …}}.",
+    "code": "Not in the package: a setting of the interface, which no module of sbitool reads. The presets: the interface's shared panels file, with the default of each layout."
    },
    "author": {
     "bundle": "Not part of a bundle: a choice of display.",
@@ -2330,7 +2330,7 @@
    "standard": {
     "interacts": "Decides, with the workflow, the state of the compliance check. A bank carries its description file (the bin width, the window length and, in some banks, the electrodes per subregion); a model file carries the extraction and the window length checked against its bank when it was exported.",
     "changes": "Only the compliance check, never a setting.",
-    "typical": "None or a bank. In the prototype a control on the Compliance page, labelled as a prototype control, switches between the two so that all three states can be seen; the bank's values are the synthetic tutorial data's or an illustrative bank's, labelled."
+    "typical": "None or a bank. A control on the Compliance page switches between the two, worded as the choice it stands for, so that each state can be seen; the bank's values come from the bank folder or the model file given."
    },
    "expert": {
     "math": "No mathematics: R ∈ {none, bank}; with R = none in a workflow that infers, nothing is checked and nothing is marked compliant.",
@@ -2349,7 +2349,7 @@
    "standard": {
     "interacts": "The first part is read from the recording; the band-pass and the re-referencing are proposed for the tool, which applies neither today, so a recording read by the tool has only the steps it arrived with. The second part follows the settings: detection, spike trains, exclusion (by hand and by the two rate thresholds), regions, binning, smoothing, windows.",
     "changes": "Nothing: it reports.",
-    "typical": "For a raw file read as it is: the reader alone, then detection and the tool's steps. For spike trains: no voltage step and no detection. The prototype's chain, the same in both layouts: a band-pass of order 2, 300 to 3000 Hz, forward and backward, then the re-referencing the workbench shows."
+    "typical": "For a raw file read as it is: the reader alone, then detection and the tool's steps. For spike trains: no voltage step and no detection. The chain the screens apply, the same in both layouts: a band-pass of order 2, 300 to 3000 Hz, forward and backward, then the re-referencing the workbench shows."
    },
    "expert": {
     "math": "C = (c_{1}, …, c_{L}), innermost first: c_{1} the reader, c_{j+1} applied to the output of c_{j}, each c_{j} = (class, version, arguments).",
@@ -2402,15 +2402,15 @@
   "analysis_mode": {
    "name": "Analysis",
    "unit": "",
-   "guided": "Chooses what the data-analysis layout is looking at: one electrode, the whole culture, the spikes, or the bursts. Each is a ready arrangement of the same panels.",
+   "guided": "Chooses what the data-analysis layout is looking at: the whole culture, the spikes, or the bursts. Each is a ready arrangement of the panels. The panels of one electrode (its spike train, its interval distribution, its bursts) follow the electrode you pick on the probe or the map.",
    "standard": {
-    "interacts": "Each analysis is a preset arrangement; your own arrangement applies as in the workbench. The data are the preprocessed recording: the spike trains after detection and exclusion.",
+    "interacts": "Each analysis is a preset arrangement; your own arrangement applies as in the workbench, and the panels of one electrode can be placed in any arrangement. The data are the preprocessed recording: the spike trains after detection and exclusion. Its parameters are on the page named Analysis.",
     "changes": "Only which panels are shown and where.",
-    "typical": "Electrode (its spike train, its interval distribution, its bursts, its place on the probe); Culture (the map, the raster, the pooled trace, the distribution of each statistic over the electrodes); Spikes (counts, rates, intervals, per electrode and over the well); Bursts (the bursts found, their count, rate, duration and size, on the raster and on the probe). Culture is the default."
+    "typical": "Culture (the default: the map and the box plots, the raster and the trace strip); Spikes (the map, the whole well, the raster, the interval distribution); Bursts (the map, the box plots, the raster with the bursts shown, the list of bursts)."
    },
    "expert": {
-    "math": "No mathematics: a choice among four named arrangements.",
-    "range": "State key and prop mode, one of the four analyses. The package gives the spike times (Session.spikes) and three statistics (Session.statistics); the burst statistics are defined and not yet in the package.",
+    "math": "No mathematics: a choice among three named arrangements.",
+    "range": "State key and prop mode, one of the three analyses. The package gives the spike times (Session.spikes) and three statistics (Session.statistics); the mean interval and the burst statistics are defined and not yet in the package.",
     "code": "Not in the package: sbitool/session.py: spikes, statistics (what the panels read)."
    },
    "author": {
@@ -2478,16 +2478,16 @@
   "raster_selection": {
    "name": "Electrodes in the raster",
    "unit": "",
-   "guided": "Which electrodes the raster shows, one row each. The raster and the smoothed trace below it share one time axis and follow the chosen span.",
+   "guided": "Which electrodes the raster shows, one row each. The raster and the smoothed trace share one time axis and follow the chosen span. The panel can switch to the raw traces of the same electrodes when the recording holds voltage (as lines for up to 64 electrodes, as a coloured map for more), show the bursts as shaded stripes, and draw the trace over the raster.",
    "standard": {
-    "interacts": "The rows follow the order chosen. The analysis works on the spike trains after exclusion, which is done in the workbench or on the probe panel. The time range is the span, shared with the trace under the raster.",
-    "changes": "Only the raster's rows.",
+    "interacts": "The rows follow the order chosen. The analysis works on the spike trains after exclusion, which is done in the workbench or on the probe panel. The time range is the span. Three view options of the panel: Raw traces (the preprocessed voltage of the same rows, offered only for a voltage recording; up to 64 electrodes each row is a line with the detected spikes as dots, all rows on one voltage scale, with a scale bar; above 64 the rows become a map whose colour is the voltage, blue below zero and orange above -- over a long time view each cell shows the middle between the lowest and the highest voltage it covers, so noise stays neutral and a spike tints its cell; \"Traces as\" forces lines or the map); Show bursts (each burst a shaded band on its electrode's row from its first spike to its last; off by default, on in the Bursts preset); Overlay the trace (the pooled trace over the raster on the same time axis, with its own scale at the right edge).",
+    "changes": "Only the raster's rows and what is drawn on them.",
     "typical": "All electrodes by default, as in SpikeInterface's raster, or a selection on the probe."
    },
    "expert": {
-    "math": "Rows for U ⊆ E, E the electrodes of the recording; each row shows the spike times t_{e,j} of e ∈ U with t_{0} ≤ t_{e,j} < t_{1}.",
-    "range": "A set of electrode ids. SpikeInterface 0.106.0 plot_rasters: unit_ids (None: every unit, in the sorting's order) and time_range [start, end] in seconds, which only sets the horizontal axis's limits (x_lim) and drops no spike. Keeping only the spikes of the span is the tool's own (Session.spikes, t0 <= t < t1). That version draws no rate under the raster, so the tool's trace takes that place on the same axis.",
-    "code": "Library: spikeinterface widgets/rasters.py: RasterWidget (unit_ids, time_range → x_lim). The spikes: sbitool/session.py: spikes (t0 <= t < t1, electrodes)."
+    "math": "Rows for U ⊆ E, E the electrodes of the recording; each row shows the spike times t_{e,j} of e ∈ U with t_{0} ≤ t_{e,j} < t_{1}. Show bursts: the burst (p_{k}, q_{k}) of e is the band [s_{p_{k}}, s_{q_{k}}] on the row of e. Raw traces, lines (|U| ≤ 64): per pixel column, the minimum and the maximum of the samples it covers. Raw traces, lines: every row is drawn with one scale, its pitch standing for 1.5 A, A the largest |voltage| among the rows shown in the time view. Raw traces, map (|U| > 64): the cell (e, column) takes the mid-range u = (min + max) / 2 of the samples it covers (the sample itself where a cell is one sample), coloured on a two-hue scale from −c to +c with a neutral colour at 0, c = k · (1/|U|) Σ_{e ∈ U} σ_{e}, σ_{e} the noise level of e [µV] and k the detection threshold in units of it (c is the mean detection threshold over the rows shown). Noise alone gives a mid-range near 0; a peak pulls it to its own side, so a negative peak of depth d against a positive extreme m shows as (m − d) / 2.",
+    "range": "A set of electrode ids. SpikeInterface 0.106.0 plot_rasters: unit_ids (None: every unit, in the sorting's order) and time_range [start, end] in seconds, which only sets the horizontal axis's limits (x_lim) and drops no spike. Keeping only the spikes of the span is the tool's own (Session.spikes, t0 <= t < t1). That version draws no rate and no burst bands: the trace strip, its overlay and the stripes are the tool's own. The choice between lines and a map is SpikeInterface's plot_traces rule (mode 'auto': 'line' when len(channel_ids) <= 64, 'map' otherwise; its docstring says 'less than 64', its code '<='). Its map uses the colour map RdBu_r between fixed limits of −200 and 200; the limits ±c from the noise levels, and the mid-range per cell at a long time view (the library draws the samples of a short chunk), are the tool's own. Its lines share one spacing, vspacing = max_channel_amp · vspacing_factor with vspacing_factor = 1.5, which the lines here follow.",
+    "code": "Library: spikeinterface widgets/rasters.py: RasterWidget (unit_ids, time_range → x_lim); spikeinterface widgets/traces.py: TracesWidget (mode 'auto', cmap, clim). The spikes: sbitool/session.py: spikes (t0 <= t < t1, electrodes)."
    },
    "author": {
     "bundle": "Not part of a bundle: a choice of display.",
@@ -2625,6 +2625,82 @@
    "author": {
     "bundle": "Not part of a bundle; the tool keeps its own record of the source with each recording it reads.",
     "match": "Nothing to match; keep it to reproduce how a recording was read."
+   }
+  },
+  "stats_boxplot": {
+   "name": "Box plots of the statistics",
+   "unit": "each statistic's own",
+   "guided": "One small box plot per statistic, over the electrodes that are analysed: the box spans the middle half of the values, the line inside it is the median, and the whiskers reach the most extreme values that are not far out. Under each box every electrode is also drawn as a faint dot, so that the shape of the distribution shows and not only its summary. Each plot has its own scale and unit.",
+   "standard": {
+    "interacts": "Uses the span, the five burst thresholds for the burst statistics, and the electrodes counted: those on which the statistic is defined and that are neither excluded nor outside the rate thresholds. Each statistic is counted on its own electrodes, so the counts can differ between plots; the count stands beside each box, and hovering a box gives its five numbers. The dots can be limited to the values beyond the whiskers. With several recordings loaded, the boxes of the recordings chosen stand one under the other on a shared scale.",
+    "changes": "Only what is shown.",
+    "typical": "Seven plots: spike count, firing rate, variability of the intervals, mean interval, burst rate, share of spikes in bursts, burst count; never one axis for quantities of different units. Dots: all electrodes."
+   },
+   "expert": {
+    "math": "For a statistic over its counted electrodes E_{v}, N_{v} = |E_{v}|: Q_{1} = Q_{0.25}, the median Q_{0.5} and Q_{3} = Q_{0.75} by numpy.quantile (linear rule), IQR = Q_{3} − Q_{1}; the whiskers end at min{v_{e} : e ∈ E_{v}, v_{e} ≥ Q_{1} − 1.5 IQR} and max{v_{e} : e ∈ E_{v}, v_{e} ≤ Q_{3} + 1.5 IQR}. Dots, in a strip under the box: every v_{e}, e ∈ E_{v}, at its value along the axis and, across the strip, at a fixed offset per electrode that carries no meaning (it only keeps equal values apart); with the dots limited, only the values outside [Q_{1} − 1.5 IQR, Q_{3} + 1.5 IQR]. Nothing is drawn when N_{v} = 0.",
+    "range": "Whisker factor 1.5. Checked here: matplotlib 3.11.2's matplotlib.cbook.boxplot_stats (whis 1.5) gives the same quartiles, whiskers and outlying points as NumPy with this rule. Not in the package: Session.statistics gives n, rate_hz and isi_cv per electrode; the mean interval and the burst statistics are defined and not yet in the package.",
+    "code": "Not in the package. References: numpy.quantile (method 'linear'); matplotlib.cbook.boxplot_stats; sbitool/session.py: statistics."
+   },
+   "author": {
+    "bundle": "Not part of a bundle: computed on a recording for display.",
+    "match": "Compare box plots between recordings only over spans of the same length and with the same burst thresholds, and read each with its count."
+   }
+  },
+  "well_smooth": {
+   "name": "Smoothing of the whole-well histogram",
+   "unit": "",
+   "guided": "Draws a smooth curve over the whole-well histogram: an estimate of how the statistic is spread over the electrodes, without the steps of the bars. A larger factor gives a smoother curve. The bars stay, lighter, under it.",
+   "standard": {
+    "interacts": "Uses the electrodes the whole-well summary counts and the histogram's bin width, which sets the curve's scale so that it sits on the bars. With fewer than two distinct values there is no curve.",
+    "changes": "Only the drawing; the median, the quartiles and the count of the summary do not change.",
+    "typical": "Factor 1 by default (Scott's rule); below 1 the curve follows the values more closely, above 1 it is smoother."
+   },
+   "expert": {
+    "math": "f(x) = (1 / (n h)) Σ_{i=1}^{n} φ((x − x_{i}) / h), φ the standard normal density, x_{1}, …, x_{n} the values on the counted electrodes, h = c n^{−1/5} sd(x), sd with n − 1 in the denominator, c this factor; drawn at the histogram's scale as f(x) n w, w the bin width, so that its area equals the bars' area n w.",
+    "range": "c > 0; default 1. Reference: scipy.stats.gaussian_kde(x, bw_method=c * n ** (-1 / 5)); with a scalar bw_method the kernel's standard deviation is that factor times the standard deviation of x with ddof 1 (checked here: equal to h within 3e-16 relative for n = 5, 37, 130 and c = 1, 0.5; the densities equal the formula within 1.1e-15). With a single distinct value gaussian_kde raises (a singular covariance; checked), hence no curve below two distinct values.",
+    "code": "Not in the package. Reference: scipy.stats.gaussian_kde (bw_method, covariance, evaluate)."
+   },
+   "author": {
+    "bundle": "Not part of a bundle: a choice of display.",
+    "match": "Nothing to match. Curves compared by eye need the same factor and the same bin width."
+   }
+  },
+  "show_windows": {
+   "name": "Windows on the time axis",
+   "unit": "",
+   "guided": "Shades the windows the recording is cut into, over the raster or the raw traces, each with its number. A window is the stretch of activity the networks read at once. Off by default.",
+   "standard": {
+    "interacts": "The windows follow the bin width and the window length of the extraction: each lasts the window length times the bin width, they follow one another from the start of the recording without gaps, and what is left after the last whole window belongs to none. A window's shade crosses every row; a burst's band lies on its own electrode's row and has another colour, so the two can be shown together. The smoothed trace shows the same shades.",
+    "changes": "Only what is drawn. The windows themselves are set by the extraction's settings.",
+    "typical": "Off. With a bin width of 0.02 s and a window length of 256 bins a window lasts 5.12 s."
+   },
+   "expert": {
+    "math": "With Δt the bin width [s], W the window length [bins] and K = int(T_{rec} / Δt) the number of bins of a recording of duration T_{rec}: window i, i = 0, …, floor(K / W) − 1, covers the bins [i W, (i + 1) W), that is the times [i W Δt, (i + 1) W Δt), and is numbered i + 1 on the screen. Its shade is drawn from i W Δt to (i + 1) W Δt, clipped to the time view.",
+    "range": "On or off. floor(K / W) windows; the time from floor(K / W) W Δt to T_{rec} is in no window and is not shaded.",
+    "code": "The windows: sbitool/windows.py: traces, cut. The shading is not in the package: a display of the interface."
+   },
+   "author": {
+    "bundle": "Not part of a bundle: a choice of display. The bin width it draws is the bundle's extraction block's; the window length is the simulated bank's.",
+    "match": "Nothing to match: the shades show the windows that the extraction's settings give."
+   }
+  },
+  "stats_compare": {
+   "name": "Cultures compared",
+   "unit": "",
+   "guided": "Which of the loaded recordings the box plots show. With more than one chosen, each statistic gets one box per recording on a shared scale, so the cultures can be compared at a glance. Offered when more than one recording is loaded.",
+   "standard": {
+    "interacts": "Every recording is summarised over its own analysed electrodes and over the same span as the open recording, as far as its own length allows, with the same burst thresholds for all; its name and its count stand beside its box and the spans are written under the plots. The scale of a statistic covers the values of every recording shown. The recording open in the layout is always among them.",
+    "changes": "Only what is shown.",
+    "typical": "The open recording alone. Read a difference between two boxes with their counts and spans: recordings of different length give different spike counts and burst counts for the same activity, while the rates and the interval statistics are per unit of time or per interval."
+   },
+   "expert": {
+    "math": "For the recordings r ∈ R chosen and a statistic v: E_{v}^{(r)} the counted electrodes of r (the rule of the box plots), N_{v}^{(r)} = |E_{v}^{(r)}|; one box per r from the quartiles of {v_{e}^{(r)} : e ∈ E_{v}^{(r)}}, all drawn on the one axis [min_{r} min_{e} v_{e}^{(r)}, max_{r} max_{e} v_{e}^{(r)}]. No test is computed.",
+    "range": "A non-empty subset of the loaded recordings that contains the open one. With [t_{0}, t_{1}) the open recording's span and T_{r} the duration of recording r, r is analysed over [t_{0}, min(t_{1}, T_{r})); a recording with T_{r} ≤ t_{0} is left out and named. The burst thresholds are shared.",
+    "code": "Not in the package: sbitool/session.py: statistics gives the per-electrode values of one recording; the comparison is a display of the interface."
+   },
+   "author": {
+    "bundle": "Not part of a bundle: computed on recordings for display.",
+    "match": "Compare only recordings preprocessed the same way (the same band-pass, reference, detection threshold and rate thresholds); the State page of each recording says how it was preprocessed."
    }
   }
  }

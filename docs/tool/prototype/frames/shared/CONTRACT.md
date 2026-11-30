@@ -429,3 +429,411 @@ C16. **Small rules.** While a panel computes, it shows the waiting mark and no n
     are printed as Python prints them (the library's own representation: `(30.0, 55.0)`, `None`, `True`), in
     both layouts. Each written tutorial page says, in its first lines, that the tutorials open from the last
     button of the rail.
+
+## The working layouts after the user's review (D-221, the user, 2026-11-30 09:39) -- binding; it overrides the D-218 section and C1-C16 wherever they differ
+
+The user's words, on the data-analysis frame: "1) analysed130excluded0below threshold14 (probe panel). Color coded
+is better. so the electrode's outline is colored based on its status. The window must fit just the probe not
+empty spaces below. 2) Drop the single electrode window thus everything goes in the Culture window. The colored
+outline is kept. 3) The bilinear interpolation must be done also across the removed electrodes. To render the
+exclusion make a transparent gradient towards the removed electrodes leaving that region black / white. 4) The
+raster plot is perfect, allow to switch to the raw traces if present. 5) In the whole well allow to smooth the
+histograms 6) Reduce the smoothed trace panel (allow also to superimpose it to the raster. 7) Metadata: fields
+(get_num_channels()) shouldn't be displayed and named as code's functions. Keep it neat. Use in general as font
+the one called 'lato' or 'lora'. the font of the metadata is perfect. now the key approach to name the metadata
+can be visualized in author and expert modes. The same holds for the state 8) In settings: too verbose (library:
+y alone . row, column: the tool's / ids are row-major here: both orders coincide -- this is not important thus
+remove everything like this). A single slider for the span. In general Illustrative recording and Synthetic
+tutorial data must be drop out. We would have one recording (or more depending on how many are uploaded (path
+provided)). The tutorial with synthetic data when the tutorial is required. 9) I need another panel (not
+settings) that handles all the data analysis parameters (from single electrode spike trains to the whole culture
+one (included the burst statistics). If the user wants the identified bursts can be visualized with shaded
+stripes on the Raster / raw traces panel 10) Control the words that are superimposing with the elements in the
+panel. In the panel there should be a small window that represents the main view window and there there are
+different predefined arrangements where to put the panels 10) Add a window with boxplots with all the type of
+statistics computed".
+
+### General rules (both working layouts; G1 also every other frame)
+G1. **Font.** The interface's text is set in Lato (Google Fonts; weights 400 and 700 ONLY -- Lato has no 500
+    or 600, so every medium or semibold becomes 400 or 700 by design, never by the browser's guess). Values,
+    keys and code stay in the monospace face (JetBrains Mono), unchanged: the user called the metadata's font
+    "perfect". The two working layouts carry a prop `font` (enum "Lato", "Lora"; default "Lato") that swaps the
+    interface family (Lora: weights 400, 500, 600), so that the user can compare the two on the canvas. The
+    helmet's link: `https://fonts.googleapis.com/css2?family=Lato:wght@400;700&family=Lora:wght@400;500;600&family=JetBrains+Mono:wght@400&display=swap`.
+G2. **Neat: no remark about the implementation on the screen.** Nothing like "library: y alone . row, column:
+    the tool's", "ids are row-major here: both orders coincide", "(prototype)", "kept for this session
+    (prototype)", "prototype only", "illustrative", "simulated wait". What the library does and what is the
+    tool's own is said in the explanations (the "i"), nowhere else: C6's on-screen tags, and every label of
+    that kind in C1 to C16, are withdrawn. A control that exists only so that the prototype can show a state
+    (the compliance page's switch of the reference) stays, without the word "prototype", worded as the choice
+    it stands for.
+G3. **The user's recordings, and nothing called illustrative or synthetic.** A layout works on the recordings
+    found at the path, or paths, the user gave: one or several. Where there are several, a recording chooser
+    (a quiet chip beside the layout's name: the file's name; it opens the list) switches between them; with one
+    it is the name alone. No source is named "Illustrative recording" or "Synthetic tutorial data", and the
+    words do not appear on a working screen. The kind of a recording (voltage, or spike trains) is a property
+    of the file, read from it and shown in Metadata; it is not a choice. The tutorial's data appear only while
+    a tutorial runs: starting a tour switches to the tutorial recording (bundled with the tool), the status
+    bar says "tutorial data" while it runs, and ending the tour returns to the user's recording. The
+    prototype's recordings are generated by the frame's own scripts; they are named like files (`culture_01`,
+    `culture_02`: build TWO, the second shorter and from another seed, so that the chooser is real); the
+    probe's manufacturer is left unset; that they are generated is said in the written tutorial page and in
+    the Metadata's provenance (the file and the script that wrote it), not by labels.
+G4. **Metadata and State with plain names.** `shared/meta_labels.json` gives each item a plain name, a group
+    and, where it has one, a unit. At the guided and standard layers a row is the plain name on the left and
+    the value on the right, in the monospace face; no call syntax, no key syntax. A key the table does not
+    hold is shown prettified (underscores to spaces, first letter upper case). At the expert and author layers
+    the library's own name (`get_num_channels()`, the property key, the class) appears as a second, muted
+    line under the plain name; nothing else changes. State: each step has a plain title ("Band-pass 300-3000
+    Hz, order 2", "Reference: median per probe row", "Detection", ...) and its arguments as rows of plain name
+    and value; class names, the `[{name, params}]` list and `to_dict` are shown at the expert and author
+    layers only. The channel table's columns take plain names too. Everything the dump holds is still there:
+    plain names change the label, never the content.
+G5. **The span is one slider** with two handles (start and end), the two times beside it in the monospace
+    face. No other control of the span.
+G6. **Arrangement: a miniature and predefined arrangements** (this replaces the eight zones and their
+    stretching rule). `shared/arrangements.json` holds the arrangements: each is a list of columns (a width
+    fraction and its rows' height fractions); slots are numbered column by column, top to bottom. The page
+    shows (1) a MINIATURE of the main view, with the centre's aspect, drawn with the current arrangement's
+    slots, each carrying its panel's title (clipped with an ellipsis, never overflowing its slot) or a quiet
+    plus sign when empty; (2) the arrangements as small thumbnails in a grid; (3) the list of panels.
+    Picking a thumbnail lays the centre out in that arrangement, keeping the panels already placed in slot
+    order; a slot is filled by picking it in the miniature and then a panel, emptied by its own small button;
+    the named presets of the layout (`panels.json`) and "My arrangement" (the user's last own one) sit above
+    the thumbnails; Reset returns to the layout's default. The saved form is shown at the expert and author
+    layers only: `{"layout", "arrangement", "slots": {"s1": "map", ...}}`. State keys `arr` (arrangement id)
+    and `slots`; prop `preset`.
+G7. **A panel is as large as its content.** A panel whose drawing has a fixed aspect (the probe, the map: the
+    probe's own aspect) is as tall as its header plus its drawing at the slot's width; if that exceeds the
+    slot, the drawing is scaled to the slot's height and centred. In a column, the height a panel does not
+    use goes to the slot below it; under the last panel of a column it is ground, never an empty band inside
+    a panel. Geometry is computed in the logic and asserted in the check, as before.
+G8. **No word overlaps anything.** Every frame is rendered in a real browser by the render harness
+    (`/home/claude/work/proto/render/`, its README says how) at 1440 x 900, 1280 x 800 and 1100 x 760, in
+    every layer, with each page of the rail open and with each panel's options open, and audited: no two
+    text boxes of different elements intersect, no text is clipped without an ellipsis, no text leaves its
+    container, no control is covered by another. The audit's findings are fixed, not listed.
+G9. **Status colours of an electrode** (the probe and the map): the OUTLINE of an electrode says its status --
+    analysed: `--ok`, solid; excluded by hand: `--flag`, solid with a diagonal stroke through the cell; below
+    the rate threshold: `--muted`, dashed; above the upper threshold (proposed, only when one is set):
+    `--accent3`, dotted. Colour is never alone: the stroke's style differs too. The selected electrodes carry
+    a second, thicker ring in `--ink`. The legend is a single row of small marks, each with its count and its
+    word ("130 analysed", "0 excluded", "14 below threshold"), in the panel's header or at its foot; it never
+    wraps over the drawing. The run of words and counts of the earlier frame is gone.
+
+### The map across removed electrodes (replaces C1's last sentence and C2)
+An electrode is REMOVED from a map when it is excluded, outside the rate thresholds, or the statistic is
+undefined on it. With the electrodes on a regular grid, M_e = 1 on the electrodes that are not removed and 0 on
+the removed ones, and v_e the statistic's value where M_e = 1:
+- The filled field V*: V*_e = v_e where M_e = 1; on the removed electrodes V* is the harmonic fill -- each
+  removed electrode takes the mean of V* over its grid neighbours (up, down, left, right, those that exist),
+  all removed electrodes solved jointly (a linear system; the values of the removed electrodes themselves
+  never enter). If no electrode has M_e = 1 nothing is drawn.
+- Interpolated mode: the colour at a point is the colour rule C8 applied to the bilinear interpolation of V*
+  (reference `scipy.interpolate.RegularGridInterpolator`, method "linear"), and its OPACITY is the bilinear
+  interpolation of M, a number in [0, 1]: 1 at an analysed electrode, 0 at a removed one, a gradient between.
+  The map is drawn with that opacity over the ground, so that it fades towards each removed electrode and
+  the ground shows there (black in the dark palettes, the light ground in the others).
+- Smoothing (`map_smooth_um` > 0): the colour comes from G[bilinear V*] and the opacity from G[bilinear M],
+  G being `scipy.ndimage.gaussian_filter` with its defaults and sigma = `map_smooth_um` over the pixel size.
+- Per-electrode mode: an analysed electrode's cell takes its value's colour; a removed electrode's cell is
+  empty. In both modes every electrode keeps its status outline (G9).
+- The colour scale's ends are those of the values v_e on the electrodes with M_e = 1 (the fill never widens
+  the scale: a harmonic fill stays within its neighbours' range).
+- The checks compare the fill with a NumPy solution of the linear system, the two bilinear fields and the two
+  smoothed fields with SciPy, to 1e-9 relative, on the frame's own cases (a single removed electrode, a block
+  of them, a removed corner, a removed whole row, all but one removed).
+
+### The data-analysis layout (`Analysis.dc.html`)
+A1. **Three analyses: Culture (the default), Spikes, Bursts.** The single-electrode analysis is gone. The
+    panels of one electrode (`train`, `isi`, `bursts`) follow the electrode picked on the probe or the map
+    and can be placed in any arrangement.
+A2. **The raster panel has two views**, switched in its header: Raster, and Raw traces (offered only when the
+    recording has voltage): the preprocessed voltage of the raster's electrodes, one row each, on the same
+    time axis and selection, with the detected spikes as dots on the trace. A long time view draws, per pixel
+    column, the minimum and the maximum of the samples it covers. The traces are real: slices of the
+    recording the frame's script builds, embedded at the resolution the largest view needs.
+A3. **Bursts as shaded stripes.** An option "Show bursts" (the analysis-parameters page, and the raster's own
+    options): on the raster and on the raw traces, each burst of an electrode is a shaded band on that
+    electrode's row from the burst's first spike to its last. Off by default; on in the Bursts preset.
+A4. **The whole well's histogram can be smoothed** (the panel's own options, and the parameters page; id
+    `well_smooth`): a Gaussian kernel density estimate of the statistic over the counted electrodes,
+    f(x) = (1 / (n h)) sum_i phi((x - x_i) / h), h = c n^(-1/5) sd(x) (Scott's rule times the factor c,
+    default c = 1; sd with n - 1), drawn as a curve at the histogram's scale (f(x) n w, w the bin width);
+    reference `scipy.stats.gaussian_kde(x, bw_method=c * n ** (-1 / 5))`. Fewer than two distinct values: no
+    curve. The bars stay, lighter, under the curve.
+A5. **The trace is a strip, and can ride on the raster.** The trace panel's default slot is a low strip (the
+    arrangements have one). An option of the raster, "Overlay the trace", draws the pooled trace over the
+    raster on the same time axis with its own scale at the right edge (in `--accent2`, the scale's text in the
+    text inks); with the overlay on, the separate trace panel is not needed.
+A6. **A page for the analysis parameters** (`params`, on the rail, named "Analysis"; it is not Settings):
+    every parameter of the analysis, in groups -- Electrode (the ISI view's window and bin), Culture (the
+    map's statistic, mode, smoothing and colour range; the whole well's bins and smoothing; the raster's
+    order and selection), Spikes (which statistics are computed), Bursts (the five thresholds; "Show
+    bursts"). Settings keeps only: Recording (the path and the chooser), Span (G5), Saved results. A
+    parameter appears in one page only; a panel's own options repeat the two or three that concern that
+    panel.
+A7. **A panel of box plots** (`stats`, "Statistics"; id `stats_boxplot`): one box plot per statistic computed
+    (spike count, firing rate, CV of the ISIs, mean ISI, burst rate, share of spikes in bursts, burst count)
+    over the counted electrodes (C8's rule for which electrodes count). Box: the quartiles
+    (`numpy.quantile`, linear); line: the median; whiskers: the most extreme values within 1.5 interquartile
+    ranges of the box; values beyond: points. Small multiples, one per statistic, each with ITS OWN scale and
+    unit (never one axis for quantities of different units); a hover gives the five numbers and n. Reference:
+    NumPy, and `matplotlib.cbook.boxplot_stats` where matplotlib is installed.
+A8. **Default arrangements** (`panels.json`): Culture -- the map and the box plots in the left column, the
+    raster and the trace strip in the right one; Spikes -- the map, the whole well, the raster, the ISI
+    distribution; Bursts -- the map (burst rate), the box plots, the raster with the bursts shown, the list of
+    bursts.
+
+### The workbench (`PrepBench.dc.html`): the general rules G1 to G9, the map's new rule, and its Source
+The Source group of its Settings no longer offers "Illustrative recording" or "Synthetic tutorial data" (G3):
+it shows the path, the recording chooser and, read from the file, whether it holds voltage or spike trains
+(build one recording of each kind so that both are seen); the choice between "A loaded model" and "Preparing a
+model" stays. Its presets are restated as arrangements (G6). Its probe panel follows G9, its map the new rule.
+Its tags of the kind G2 withdraws go ("bilinear on the grid . SpikeInterface's map triangulates", "order 2,
+forward-backward . the library's default order is 5" becomes "order 2", "simulated wait", "prototype only").
+
+### Ids
+New: `stats_boxplot`, `well_smooth`. Changed in meaning: `arrangement_preset` (a predefined arrangement),
+`panel_arrangement`, `map_mode`, `map_smooth_um`, `map_color_range`, `analysis_mode` (three analyses),
+`source_kind` (read from the file, not chosen). The texts agent rewrites them.
+G4a. **Equal plain names** (settled 2026-11-30 after the workbench's report). Two calls of the library can state
+    the same fact (`is_filtered()` and the annotation `is_filtered`; `has_scaled()` and
+    `has_scaleable_traces()`). At the guided and standard layers, rows of one group that carry the same plain
+    name and the same value are shown ONCE; if their values differ, each is shown, its plain name followed by
+    the library's name in brackets. At the expert and author layers every row is shown, as before. In State
+    the chain of classes is an expert and author view: the guided and standard layers show the list of steps
+    alone, so that "Band-pass" and "Reference" appear once.
+G4b. **Values read plainly at the guided and standard layers** (the orchestrator, 2026-11-30, after seeing the
+    rendered Metadata page; it narrows C16, which now holds for the expert and author layers only). At the
+    guided and standard layers a value is shown as a person would write it: a string without quotes
+    (`BinaryRecordingExtractor`, not `'BinaryRecordingExtractor'`); a number format as its name (`float32`,
+    not `dtype('float32')`); a real number with at most six significant digits (`30.0000 s`, `10110.1 Hz`);
+    a count with thin spaces between thousands (`303 303`); true and false as "yes" and "no"; nothing as a
+    dash; a size in bytes also in its natural unit (`174.7 MB`); a dictionary as indented rows of plain name
+    and value; a long list by what it is (`144 values`, `303 303 times`) and never a wrapped fragment of code;
+    a path on its own line with a middle ellipsis if it does not fit. At the expert and author layers the
+    value stays as Python prints it, under the library's name, as C16 says. The check asserts that every
+    plain value is derived from the dumped one by these rules and by nothing else.
+
+### Round 3 (the orchestrator, 2026-11-30, after the gate of the D-221 frames: both checks re-run, every screen looked at) -- binding; it overrides the paragraphs above where they differ
+R1. **The map's opacity is never smoothed** (this replaces the Smoothing bullet of "The map across removed
+    electrodes"). With `map_smooth_um` > 0 the COLOUR comes from G[bilinear V*], as before; the OPACITY is the
+    bilinear interpolation of M, the same field as without smoothing. Reason, seen on the rendered frame: with
+    a width near the pitch, G[bilinear M] is about 0.9 everywhere and the removed electrodes no longer show,
+    against the user's words ("make a transparent gradient towards the removed electrodes leaving that region
+    black / white"). So a removed electrode is fully transparent at its centre at every width. The checks: the
+    opacity field with smoothing equals the one without, exactly; the colour field against SciPy as before; the
+    case "G[bilinear M]" leaves the reference and the cases.
+R2. **The status legend never cuts a count or a word** (G9). When the panel is narrow its items wrap onto a
+    second or a third line; the panel's height counts the lines it takes (G7's geometry). No ellipsis in it.
+R3. **A box plot's name is never cut** (A7): the name, with its unit, stands on its own line above its plot in
+    every layout of the panel, one column or two.
+R4. **A panel's header, when narrow, keeps in this order**: the title in full (never an ellipsis), the
+    panel's own view switch (Raster | Raw traces), "Expand" and the options button. The provenance text gives
+    way first: an ellipsis, then nothing.
+R5. **State by layer, the same in both layouts** (it settles G4a's "the list of steps alone").
+    Guided: the steps by their plain titles alone, one line each, in order -- the preprocessing, then the steps
+    after the voltage -- with the mark "filtered" where it applies; nothing else.
+    Standard: under each title its arguments as rows of plain name and value (G4, G4b); each step after the
+    voltage as a block with the rows What, Where and Saved, the values wrapping -- never a table whose cells
+    are cut.
+    Expert and author: as standard, plus the library's names, the chain of classes and the `[{name, params}]`
+    list.
+    No line that is not content (the stray "the step's explanation" of the analysis frame goes).
+R6. **Raw traces as lines or as a map, by SpikeInterface's rule** (it extends A2). Read in the installed
+    SpikeInterface 0.106.0, `spikeinterface/widgets/traces.py`: `mode="auto"` gives `"line"` when
+    `len(channel_ids) <= 64` and `"map"` otherwise (the docstring says "less than 64"; the code is `<=`, and
+    the code is followed); the map is an image with `cmap="RdBu_r"` and, when `clim` is not given,
+    `[-200, 200]`. The raw-trace view does the same:
+    - at most 64 electrodes shown: lines, as now (the spikes as dots, the bursts as bands);
+    - more than 64: a MAP -- an image, x the time, y the electrodes' rows in the raster's order, the colour of
+      a cell the voltage there, by the colour rule C8 on the diverging ramp `--div-1` .. `--div-7`
+      (`shared/palettes.json`, key `div`: 1 the most negative, 4 neutral at zero, 7 the most positive) between
+      -c and +c. A cell's value: where the view is wider than the stored full-resolution window, per pixel
+      column and electrode, the envelope's extreme of larger magnitude (the minimum if |min| >= |max|, else the
+      maximum), in uV; inside the full-resolution window, the sample (nearest sample to the pixel's centre).
+      c, the tool's own default (the library's fixed 200 is not used: it knows nothing of the recording):
+      c = detect_threshold x mean over the shown electrodes of their noise level (the property
+      `noise_level_mad_raw`, in uV), that is the mean detection threshold, so that a peak that crosses the
+      threshold reaches the pole's colour. No dots in the map (the cells show the peaks); "Show bursts" draws
+      the same bands over the map, at the same opacity.
+    - the raster's options, while Raw traces is chosen: "Traces as" -- Auto (the default) | Lines | Map; the
+      state key `raw_mode`; explanation id `raster_selection` (its text says the rule).
+    - a small scale under the map: the ramp between "-c uV" and "+c uV" (c with three significant digits).
+    - the check: the choice of the mode at 64 and 65 electrodes; every cell's value against a reference written
+      in Python from the same stored envelope and samples; c against the reference; the colours by C8.
+    The workbench's Raw voltage panel follows the same rule if it can show more than 64 electrodes; if it
+    cannot, its agent says so and changes nothing there.
+R7. **Every key has a plain name** (`shared/meta_labels.json`, rewritten in round 3): all the keys the two
+    frames' dumps hold are in `items` (a key ending in `(segment_index=0)` is looked up as `()`); `subkeys`
+    names the keys INSIDE a dictionary value; `nesting` gives the rule for the nested provenance of a
+    preprocessed recording (G4c): the plain name of `kwargs.recording.<tail>` is that of its tail, and its rows
+    stand under a quiet sub-heading for their depth ("Its input", "The input before that"); G4a merges within
+    one group and one depth. With one segment the segment's figure and the total now carry the same plain name
+    ("Samples", "Duration", "Size in memory") and G4a shows them once. A frame's own prettifier stays only as
+    the fallback for a key the table does not hold; the check asserts that no key of the frame's dumps needs
+    it.
+R8. **One way to write a number** (G4b everywhere a read-only value is shown, Settings included): a real
+    number with at most six significant digits and no grouping (`10110.1 Hz`), a count with thin spaces.
+R9. **The explanations are not scanned for G2's words.** "simulated data", "the synthetic configuration" and
+    "Library: ..." in an explanation are the science and the place G2 names for such remarks; G2 binds the
+    screen outside the explanations. The analysis check's separate scan of the explanation texts goes.
+Small: the analysis layout's gap between panels is the workbench's (6 px).
+
+### Round 4 (the orchestrator, 2026-11-30, after the gate of round 3: the new screens looked at) -- binding; it amends R2 and R6
+R6a. **A cell of the raw-trace map is the MID-RANGE of its samples** (it replaces R6's "the envelope's extreme of
+    larger magnitude"). A cell that covers the samples v_1 .. v_n of its electrode takes
+    u = (min_i v_i + max_i v_i) / 2, in uV: from the stored envelope, the smallest minimum and the largest
+    maximum of the envelope columns the cell covers; inside the full-resolution window a cell is one sample and
+    u is that sample (the same definition with n = 1). Reason, seen on the rendered map at the whole span: with
+    hundreds of samples in a cell, noise alone has an extreme of about three noise levels whose sign is a coin
+    toss, so the "larger extreme" paints every cell blue or orange at random and the spikes do not stand out.
+    The mid-range of symmetric noise is near 0 (neutral), and a peak pulls it to its own side: a negative peak
+    of depth k noise levels against a positive extreme m gives (m - k) / 2. The scale stays -c .. +c, with c as
+    R6 defines it; the scale's caption says what a cell is: "voltage, mid-range per cell" when cells cover
+    more than one sample, "voltage" when a cell is one sample. The check: every cell against a Python
+    reference of the mid-range from the same stored envelope and samples.
+R6b. **Lines share ONE voltage scale** (SpikeInterface's traces view in line mode: one spacing for all channels,
+    `vspacing = max_channel_amp * vspacing_factor`, `vspacing_factor` 1.5, read in 0.106.0
+    `widgets/traces.py`). With A the largest |voltage| among the rows shown in the time view (from the same
+    envelope or samples that are drawn), the vertical scale is the same for every row: a row's pitch P [px]
+    stands for 1.5 A [uV], so a voltage v is drawn at v P / (1.5 A) px from its row's baseline. No row is
+    scaled by its own range (the first build did, and a row of noise looked as large as a row of spikes). A
+    small scale bar at the plot's edge gives the scale: a vertical bar of a round value (1, 2 or 5 times a
+    power of ten, the largest that is at most 0.6 P) with its label ("50 uV" written with the micro sign). The
+    check: the scale against A recomputed in the reference; two rows of different amplitude drawn with the
+    same px per uV; the bar's value and length.
+R2a. **The map's foot wraps too**: when the statistic's name, the scale and the count of removed electrodes do
+    not fit one line, the name stands on its own line above the scale; nothing in the foot ends in an
+    ellipsis. The panel's height counts the foot's lines (G7).
+R7a. `shared/meta_labels.json` now also holds `get_channel_gains()`, `get_channel_offsets()` and
+    `get_channel_groups()`; the workbench check's exception for them and the analysis frame's alias are removed
+    (by the orchestrator, in the two files).
+
+## The working layouts after the user's second review (D-223, the user, 2026-11-30 14:40) -- binding; it overrides everything above wherever they differ
+The user's words, looking at the workbench of the interim build: "Arrangement: Here we have some problems. THe Raw
+voltage, Smoothed trace must be wide horizontally. No bars for the raster put dots. For the statistics add the
+possibility to comapre more coltures if present. AS statistics keep the spike counts and firing rate but do not
+visualize in a panel and iclude them in the box statistics visualization. Remove also the 'Windows' panel. and
+add it as a visualization option on the raster plot / raw traces plot where the windows are super imposed with a
+colored shade as done for the detected bursts. Moreover put raw voltage traces plot and the raster plot in the
+same window allowing the user to choose which to visualize. In general when loading that there is the spiral the
+loading writings messy things up so just a single writing (such as computing or whatsoever). Can you also study
+in the literature how to present informations? so that we leverage on a minimal and scientific approach".
+
+### What changes (both layouts unless a rule names one)
+V1. **Time panels are wide.** `shared/panels.json` gives every panel a `shape`: `wide` (a time axis: raster,
+    trace, train), `square` (the probe's aspect: probe, map) or `free`. `shared/arrangements.json` is rewritten:
+    twelve arrangements in two forms -- `columns` as before, and `bands` = [[height fraction, [column width
+    fractions]], ...] with slots numbered band by band, left to right -- each with its `n_slots` and its
+    `wide_slots` (width fraction >= `wide_min` = 0.5). A wide panel goes ONLY into a wide slot. On the
+    Arrangement page: with a slot picked, the panels that do not fit it are dimmed and cannot be chosen (their
+    title attribute says "needs a wide place"); the miniature marks nothing else. Picking another arrangement
+    keeps the panels placed: the wide panels take the wide slots in slot order, the others the remaining slots
+    in slot order; a panel that finds no slot becomes "not placed" in the Panels list. G7 in a band: a band is
+    as tall as its fraction, except that when every panel in it has a fixed aspect and they need less, the band
+    is as tall as the tallest of them and the height freed goes to the band below. The check: every
+    arrangement at the three sizes and 300 random fillings that respect the rule; no wide panel ever in a
+    narrow slot, by any route (preset, picking, switching arrangement, My arrangement, Reset).
+V2. **One panel for the raster and the raw traces, in both layouts.** The workbench's Raw voltage panel is gone:
+    its raster panel has the switch Raster | Raw traces of the analysis layout (A2, R4, R6, R6a, R6b). The
+    workbench's raw traces show the raster's electrodes; at most 64, so lines (R6b: one voltage scale, the
+    scale bar); its detection threshold is drawn on each row as a dashed line when "Show threshold" is on (the
+    panel's options; on by default in the workbench, absent in the analysis); the peaks stay dots on the trace.
+    The pager of three electrodes goes.
+V3. **The workbench's raster draws a spike as a dot**, never a bar: the analysis frame's rule (read its
+    `an_draw.js`), so that the two rasters look the same at the same row height.
+V4. **No Windows panel: the windows are shades** (workbench). An option "Show windows" (the raster panel's
+    options; state key `show_windows`; explanation id `show_windows`): window i, i = 0 .. floor(K / W) - 1,
+    K = int(T_rec / dt), is a band over the full height of the plot from i W dt to (i + 1) W dt, clipped to the
+    time view, in `--accent2`, at two alternating low opacities so that neighbours can be told apart, with its
+    number i + 1 at the top edge inside the band (direct label, the muted text ink, shown when the band is at
+    least 22 px wide). The same bands, without numbers, on the smoothed-trace panel while the option is on;
+    the two marked window lines of that panel stay. Windows and bursts can be shown together: a burst's band
+    lies on its row (`--accent3`), a window's band crosses all rows. The time after the last whole window is
+    not shaded. The check: the bands' ends against the reference (the windows of `sbitool/windows.py`), the
+    count, the labels, both views of the panel.
+V5. **No Whole well panel in the workbench.** Spike count and firing rate stay statistics and are shown in the
+    box plots; the map keeps its statistic chooser. The analysis layout keeps its Whole well panel (D-221's
+    smoothed histogram).
+V6. **The box plots show the data, and can compare cultures.**
+    (a) Every counted electrode is a dot: at its value along the axis and, across the row, at a fixed offset
+    per electrode that carries no meaning (a deterministic function of the electrode's id, within +-0.35 of
+    the row's plot band; state it in a comment), radius 1.5 px, the muted ink at 0.45 opacity, under the box.
+    Option "Dots: All | Beyond the whiskers" (the panel's options; default All; state key `stats_points`).
+    (b) n beside each box (the count N_v), in the monospace face.
+    (c) A caption line at the panel's foot, quiet, wrapping: "box: quartiles . line: median . whiskers: 1.5
+    IQR . dots: electrodes" (with the middle dot).
+    (d) "Compare" (the panel's options and, in the analysis, the Analysis page; state key `stats_compare`, a
+    list of recording names that always holds the open one; explanation id `stats_compare`; offered only when
+    more than one recording is loaded): with k recordings chosen, each statistic's small multiple holds k
+    rows, one box per recording, on ONE axis that covers the values of all k; each row starts with the
+    recording's name (direct label, no colour key), then its box and dots, then its n; the span of each
+    recording is its own and is written once under the panel's caption ("culture_01 0-30 s . culture_02
+    0-24 s"). The burst thresholds are shared. No test is computed. The frames must really compute the other
+    recording's statistics (the analysis has culture_02's trains; the workbench has its spike-train recording
+    culture_02): reference and check as for the open recording.
+V7. **One word while waiting, in every frame.** Beside the waiting spiral the single word "Computing" and
+    nothing else: no step's name, no percentage, no "Queued after ...", no text that changes while the wait
+    lasts. The panel's previous drawing stays under it, dimmed. Every waiting label of the two frames follows
+    this (the panels, the expanded views, Apply, the status bar).
+V8. **Presets** (`panels.json`): workbench -- Signal (main-strip: the raster panel in its Raw traces view above
+    the trace; the default), Activity (side2-strip: map, box plots | raster, trace), Windows (main-strip:
+    raster with the windows shown, trace), Everything (top4-strip: probe, map, box plots, compliance above the
+    raster and the trace). Analysis -- unchanged, with the Bursts preset showing the bursts. A preset's
+    `views` object sets the raster panel's view when the preset is chosen.
+
+### Presentation rules from the literature (the orchestrator's reading, 2026-11-30; full texts read) -- binding
+P1. **Show the data, not only its summary.** A distribution is drawn with its points or its shape, never as a
+    bar with an error bar (V6a). [Weissgerber et al. 2015, PLoS Biol, doi:10.1371/journal.pbio.1002128; Allen,
+    Erhardt, Calhoun 2012, Neuron, doi:10.1016/j.neuron.2012.05.001]
+P2. **Compare on one labelled axis; position before colour.** What is compared stands on a common scale with
+    direct labels (V6d); colour is kept for what position cannot carry (a map). [Allen et al. 2012]
+P3. **Every drawing says what is plotted and in which unit; every colour scale has its bar with the quantity,
+    the unit and its ends.** Each axis of each panel carries its quantity and unit once, at the axis's end:
+    the raster's vertical axis "electrode", its time axis "s"; the trace's vertical axis its quantity and
+    unit; the ISI view "count" and "ms"; the box plots their unit after the name. A frame's check lists every
+    axis and asserts a quantity and a unit (or "count", or none for a unitless quantity that is named).
+    [Allen et al. 2012, Table 1; Crameri, Shephard, Heron 2020, Nat Commun, doi:10.1038/s41467-020-19160-7]
+P4. **n is shown wherever a distribution or a summary is drawn** (V6b; the whole well; the ISI view).
+    [Allen et al. 2012, Table 1; Weissgerber et al. 2015]
+P5. **Colour maps: one hue with monotone lightness for a magnitude, two hues around a neutral centre for a
+    signed value, even steps, no rainbow, no red against green.** Met by `palettes.json` (measured here: the
+    adjacent steps of every ramp differ by 10.4 to 11.4 units of OKLab x 100, largest over smallest at most
+    1.08). A per-electrode map keeps gaps between its cells. [Crameri et al. 2020; Rougier, Droettboom, Bourne
+    2014, PLoS Comput Biol, doi:10.1371/journal.pcbi.1003833, rule 6]
+P6. **No ink without information; the simplest drawing that carries the message.** No grid beyond the time
+    ticks, no decorative fill, no legend where a direct label does. [Rougier et al. 2014, rules 7 and 8]
+P7. **Overview first, zoom and filter, details on demand.** Panels at rest; the time view and the selection;
+    options and explanations only when asked. [Shneiderman's phrase as quoted in Durant et al. 2022, PLoS
+    Comput Biol, doi:10.1371/journal.pcbi.1010622, rule 5]
+P8. **A drawing must hold at the data's size.** Lines up to 64 electrodes and a map above; dots in a raster;
+    a smoothed curve over a histogram. [Durant et al. 2022, rule 3]
+P9. **What a mark means is said where it is drawn** (V6c: what the box, the line, the whiskers and the dots
+    are). [Rougier et al. 2014, rule 4; Allen et al. 2012: define the type of uncertainty shown]
+
+### Ids
+New: `show_windows`, `stats_compare` (in `explain_ids.json` and `texts/explain.json`). Rewritten: `stats_boxplot`,
+`panel_arrangement`, `arrangement_preset`. The ids that only the removed panels used are no longer shown by the
+workbench; say which in the report.
+
+### Round 6 (the orchestrator, 2026-11-30, after the gate of the D-223 build: the new screens looked at) -- binding
+S1. **The dots have their own lane** (it amends V6a). A box-plot row is split in two lanes: the box (with its
+    whiskers and median) above, the dots in a strip below it, never one over the other; the dots' offset is
+    within the strip. Dots: radius 1.2 px, the muted ink at 0.5 opacity. With "Beyond the whiskers" the strip
+    holds only those values. Reason, seen on the rendered frames: 130 dots over a small box make a blob in
+    which neither the box nor the dots can be read. In a comparison each recording's row keeps both lanes.
+    The check: no dot's vertical extent meets the box's.
+S2. **A number and its unit never part** (the map's foot, every wrapping line): "7.27 Hz" is one item.
+S3. **Over the raw-trace MAP a burst is an overline**, not a fill: a 1 px line in the ink colour at 0.7
+    opacity along the top of its row from its first spike to its last. Over lines and over the raster the
+    filled band stays. Reason: a tint over cells that are themselves coloured can hardly be seen.
+S4. **In a comparison every recording is analysed over the SAME span** as the open one, clipped to its own
+    length: [t0, min(t1, T_r)); a recording shorter than t0 is left out and named as left out. (It replaces
+    "its own span" in V6d; the two frames did it differently.) The spans line shows each.
+S5. **The ISI view's axes say the truth** (analysis). Each row is one electrode: its label on the vertical axis
+    is the electrode's id, and the axis's name is "electrode", not "count". The bars of a row are the counts
+    per bin scaled to that row's largest count; each row writes at its right end "n <intervals> . max <its
+    largest count per bin>". With a single row the vertical axis is a count axis instead: ticks at 0 and at
+    the largest count, the axis's name "intervals per bin".

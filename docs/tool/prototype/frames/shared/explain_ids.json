@@ -135,7 +135,8 @@
    "mfr_max_hz",
    "preview_span",
    "cache_folder",
-   "source_kind"
+   "source_kind",
+   "show_windows"
   ],
   "statistics": [
    "stat_spike_count",
@@ -146,7 +147,9 @@
    "stat_peak_amplitude",
    "stat_mean_isi",
    "stat_burst_count",
-   "stat_burst_spike_fraction"
+   "stat_burst_spike_fraction",
+   "stats_boxplot",
+   "stats_compare"
   ],
   "layout": [
    "workflow_kind",
@@ -163,7 +166,8 @@
    "map_mode",
    "map_smooth_um",
    "map_color_range",
-   "stat_well_summary"
+   "stat_well_summary",
+   "well_smooth"
   ],
   "bursts": [
    "burst_max_begin_isi_s",

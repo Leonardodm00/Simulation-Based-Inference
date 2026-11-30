@@ -1,0 +1,93 @@
+{
+ "frame": "Analysis",
+ "sizes": [
+  "1440x900",
+  "1280x800",
+  "1100x760"
+ ],
+ "props": {
+  "layer": "standard"
+ },
+ "steps": [
+  {
+   "name": "rest",
+   "wait": "idle"
+  },
+  {
+   "name": "raw",
+   "click": "text:Raw traces",
+   "screenshot": true,
+   "audit": true
+  },
+  {
+   "name": "open1",
+   "click": "tour:more-raster"
+  },
+  {
+   "name": "bursts",
+   "click": "text:Shown",
+   "screenshot": true,
+   "audit": true
+  },
+  {
+   "name": "shut1",
+   "key": "Escape",
+   "screenshot": true,
+   "audit": true
+  },
+  {
+   "name": "open2",
+   "click": "tour:more-raster"
+  },
+  {
+   "name": "fullres",
+   "click": "text:Show it"
+  },
+  {
+   "name": "shut2",
+   "key": "Escape",
+   "screenshot": true,
+   "audit": true
+  },
+  {
+   "name": "pick",
+   "eval": "(async()=>{const c=document.querySelector('[data-tour=p-map] canvas.cv'); if(!c) return 'no map'; for (const f of [0.36,0.44,0.52,0.6,0.68]) { const r=c.getBoundingClientRect(); const o={clientX:r.left+r.width*f, clientY:r.top+r.height*0.42, bubbles:true, shiftKey:true, pointerId:1}; c.dispatchEvent(new PointerEvent('pointerdown',o)); c.dispatchEvent(new PointerEvent('pointerup',o)); await new Promise(z=>setTimeout(z,150)); } return 'ok';})()"
+  },
+  {
+   "name": "open3",
+   "click": "tour:more-raster"
+  },
+  {
+   "name": "selected",
+   "click": "text:Selected",
+   "screenshot": true,
+   "audit": true
+  },
+  {
+   "name": "shut3",
+   "key": "Escape",
+   "screenshot": true,
+   "audit": true
+  },
+  {
+   "name": "interp",
+   "click": "tour:more-map"
+  },
+  {
+   "name": "interp2",
+   "click": "text:Interpolated"
+  },
+  {
+   "name": "smooth60",
+   "click": "text:60 \u00b5m",
+   "screenshot": true,
+   "audit": true
+  },
+  {
+   "name": "shut4",
+   "key": "Escape",
+   "screenshot": true,
+   "audit": true
+  }
+ ]
+}

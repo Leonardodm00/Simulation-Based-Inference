@@ -1,0 +1,9 @@
+{
+  "frame": "Main",
+  "sizes": ["1440x900"],
+  "steps": [
+    { "name": "rest", "wait": "idle", "screenshot": true, "audit": true, "texts": true },
+    { "name": "skip", "click": "text:Skip", "check": { "exists": ["tour:flow"] }, "screenshot": true, "audit": true, "texts": true },
+    { "name": "load", "click": "text:Load", "screenshot": true, "audit": true, "texts": true }
+  ]
+}

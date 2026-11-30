@@ -36,16 +36,20 @@ import probeinterface  # noqa: E402
 import spikeinterface  # noqa: E402
 import spikeinterface.preprocessing as spre  # noqa: E402
 from probeinterface import Probe  # noqa: E402
-from spikeinterface.core import NumpyRecording  # noqa: E402
+from spikeinterface.core import BinaryRecordingExtractor  # noqa: E402
 from spikeinterface.preprocessing.pipeline import _make_pipeline_list_from_recording_dict  # noqa: E402
 
 from sbitool.interfaces import Recording  # noqa: E402
 
-SCRATCH = "/tmp/bench_meta_signal.f32"
+DATA = os.path.join(HERE, "data")
 PITCH, GRID_W, BASE, CONTACT_UM = 60.0, 48, 0, 30.0
 BANDS = {"off": None, "300-3000": (300.0, 3000.0), "300-5000": (300.0, 5000.0)}
 REFS = ("none", "median", "average")
-REC_PATH = {"synth": "/data/recordings/synth_tutorial/", "illustrative": "/data/recordings/"}
+# The recordings of the workbench (D-221, G3): two of the user's (the first with voltage, the second, shorter and from
+# another seed, of spike trains) and the tutorial's two, each written by bench_signal.js from prep_core's folders.
+RECS = [("culture_01", "illustrative", 0, "raw"), ("culture_02", "illustrative", 2, "trains"),
+        ("tutorial_voltage", "synth", 0, "raw"), ("tutorial_trains", "synth", 1, "trains")]
+TUTORIAL_PATH = "<sbitool>/tutorial/"
 
 
 def fmt(v, depth=0):
@@ -97,7 +101,7 @@ def call(rec, name, *a, **kw):
 
 
 def probe_of(ids, coords):
-    pr = Probe(ndim=2, si_units="um", name="illustrative 12 x 12 patch")
+    pr = Probe(ndim=2, si_units="um")   # the manufacturer and the model left unset (G3)
     pos = np.array([[c * PITCH, r * PITCH] for r, c in coords], dtype=np.float64)
     pr.set_contacts(positions=pos, shapes="square", shape_params={"width": CONTACT_UM})
     pr.set_device_channel_indices(np.arange(len(ids)))
@@ -105,13 +109,14 @@ def probe_of(ids, coords):
     return pr
 
 
-def raw_recording(desc):
-    n, C = desc["n_samples"], len(desc["ids"])
-    traces = np.memmap(SCRATCH, dtype=np.float32, mode="r", shape=(n, C))
-    rec = NumpyRecording([traces], sampling_frequency=desc["fs"], channel_ids=np.asarray(desc["ids"], dtype=np.int64))
+def raw_recording(desc, path):
+    C = len(desc["ids"])
+    rec = BinaryRecordingExtractor(file_paths=[path], sampling_frequency=desc["fs"], dtype="float32", num_channels=C,
+                                   channel_ids=np.asarray(desc["ids"], dtype=np.int64), time_axis=0)
     rec.set_probe(probe_of(desc["ids"], desc["coords"]))
     rec.set_channel_gains(1.0)
     rec.set_channel_offsets(0.0)
+    rec.annotate(written_by="bench_signal.js")
     return rec
 
 
@@ -226,14 +231,13 @@ def verify(raw, chains_objs, proc):
     return out, cmp
 
 
-def trains_recording(bank, desc):
+def trains_recording(name, folder, desc):
     spikes = {int(e): np.asarray(s, dtype=np.int64) for e, s in zip(desc["ids"], desc["spikes"])}
     pos = {int(e): (float(c * PITCH), float(r * PITCH)) for e, (r, c) in zip(desc["ids"], desc["coords"])}
-    folder = REC_PATH[bank] + desc["name"]
-    src = {"adapter": "ptrain", "path": folder,
+    src = {"adapter": "ptrain", "path": folder + name, "written_by": "bench_signal.js",
            "options": {"fs_raw_hz": desc["fs"], "ptrain_format": "raster", "ptrain_varname": "ptrain", "ptrain_name_pattern": None,
                        "grid_width": GRID_W, "index_base": BASE, "pitch_um": PITCH}}
-    r = Recording(name=desc["name"], spikes=spikes, fs_raw_hz=float(desc["fs"]), n_samples=int(desc["n_samples"]),
+    r = Recording(name=name, spikes=spikes, fs_raw_hz=float(desc["fs"]), n_samples=int(desc["n_samples"]),
                   positions_um=pos, grid=(GRID_W, BASE, PITCH), source=src)
     probs = r.check()
     items = [{"key": "type(recording).__name__", "value": repr(type(r).__name__)}, {"key": "name", "value": fmt(r.name)},
@@ -253,30 +257,35 @@ def main():
          "recs": {}, "verify": None, "frame_vs_si": None}
     from spikeinterface.core import set_global_job_kwargs
     set_global_job_kwargs(n_jobs=1, progress_bar=False)
-    for bank in ("illustrative", "synth"):
-        for k in range(6):
-            proc_path = "/tmp/bench_meta_proc.json" if (bank, k) == ("illustrative", 0) else None
-            args = ["node", os.path.join(HERE, "bench_signal.js"), bank, str(k), SCRATCH] + ([proc_path] if proc_path else [])
-            desc = json.loads(subprocess.run(args, check=True, capture_output=True, text=True, cwd=HERE).stdout)
-            assert os.path.getsize(SCRATCH) == desc["n_samples"] * len(desc["ids"]) * 4
-            raw = raw_recording(desc)
-            entry = {"name": desc["name"], "raw": {"recording": recording_group(raw), "channels": channels_group(raw),
-                                                   "annotations": annotations_group(raw), "probe": probe_group(raw),
-                                                   "provenance": flat(raw.to_dict(recursive=False))}, "chains": {}}
+    os.makedirs(DATA, exist_ok=True)
+    for name, bank, k, kind in RECS:
+        folder = DATA + "/" if bank == "illustrative" else TUTORIAL_PATH
+        path = os.path.join(DATA, name + ".raw")
+        proc_path = "/tmp/bench_meta_proc.json" if name == "culture_01" else None
+        args = ["node", os.path.join(HERE, "bench_signal.js"), bank, str(k), path if kind == "raw" else "-"] + ([proc_path] if proc_path else [])
+        desc = json.loads(subprocess.run(args, check=True, capture_output=True, text=True, cwd=HERE).stdout)
+        entry = {"name": name, "kind": kind, "T": desc["T"]}
+        if kind == "raw":
+            assert os.path.getsize(path) == desc["n_samples"] * len(desc["ids"]) * 4
+            raw = raw_recording(desc, path)
+            entry["raw"] = {"recording": recording_group(raw), "channels": channels_group(raw), "annotations": annotations_group(raw),
+                            "probe": probe_group(raw), "provenance": flat(raw.to_dict(recursive=False))}
+            entry["chains"] = {}
             objs = {}
             for bk, band in BANDS.items():
                 for ref in REFS:
                     top, ch = chain_of(raw, band, ref, desc["ids"], desc["coords"], desc["order"])
                     objs[bk + "|" + ref] = (top, ch)
                     entry["chains"][bk + "|" + ref] = {k2: v for k2, v in ch.items() if k2 != "pipeline_obj"}
-            entry["trains"], probs = trains_recording(bank, desc)
-            assert probs == [], probs
             if proc_path:
                 D["verify"], D["frame_vs_si"] = verify(raw, objs, json.load(open(proc_path)))
-            D["recs"]["%s:%d" % (bank, k)] = entry
             del raw, objs
-            os.remove(SCRATCH)
-            print("%-13s %d  %-18s %7.1f s  %d channels  chains %d" % (bank, k, desc["name"], desc["T"], len(desc["ids"]), len(entry["chains"])), flush=True)
+            os.remove(path)          # the file was read; it is not kept (the provenance names it)
+        else:
+            entry["trains"], probs = trains_recording(name, folder if bank == "synth" else DATA + "/", desc)
+            assert probs == [], probs
+        D["recs"][name] = entry
+        print("%-17s %-6s %7.1f s  %d channels" % (name, kind, desc["T"], len(desc["ids"])), flush=True)
     for v in D["verify"]:
         print("apply_preprocessing_pipeline %-18s list form %.3g, dict form %.3g (%s), docstring form: %s"
               % (v["setting"], v["list_form_max_abs_diff"], v["dict_form_max_abs_diff"], "warns" if v["dict_form_warning"] else "no warning", v["docstring_form"]))

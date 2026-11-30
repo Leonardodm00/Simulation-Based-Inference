@@ -43,7 +43,7 @@ for k, v in PALS.items():
 
 MONO = "'JetBrains Mono',ui-monospace,monospace"
 CSS = BASE_CSS + """
-.ar{position:relative;width:100%;min-height:100vh;background:var(--ground);color:var(--ink);font-family:Inter,system-ui,sans-serif;-webkit-font-smoothing:antialiased;transition:background .5s,color .5s;box-sizing:border-box;padding:14px}
+.ar{position:relative;width:100%;min-height:100vh;background:var(--ground);color:var(--ink);font-family:Lato,system-ui,sans-serif;-webkit-font-smoothing:antialiased;transition:background .5s,color .5s;box-sizing:border-box;padding:14px}
 .ar-top{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px}
 .ar-grow{flex:1}
 .ar-back{display:inline-flex;align-items:center;gap:7px;text-decoration:none;color:var(--ink);border:1px solid var(--hair2);font-size:13px;font-weight:500;padding:0 13px;min-height:38px;border-radius:11px}
@@ -224,7 +224,7 @@ HTML = """<!doctype html>
 <body>
 <x-dc>
 <helmet>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lato:wght@400;700&family=Lora:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
 <style>
 %s
 </style>

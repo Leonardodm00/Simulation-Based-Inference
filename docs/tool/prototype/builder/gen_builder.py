@@ -70,7 +70,7 @@ MONO = "'JetBrains Mono',ui-monospace,monospace"
 CSS = """body{margin:0}
 a{color:var(--accent)}a:hover{color:var(--ink)}
 %s
-.mb{position:relative;width:100%%;height:100vh;min-height:720px;background:var(--ground);color:var(--ink);font-family:Inter,system-ui,sans-serif;overflow:hidden;-webkit-font-smoothing:antialiased;transition:background .5s,color .5s}
+.mb{position:relative;width:100%%;height:100vh;min-height:720px;background:var(--ground);color:var(--ink);font-family:Lato,system-ui,sans-serif;overflow:hidden;-webkit-font-smoothing:antialiased;transition:background .5s,color .5s}
 .mb-stage{position:absolute;inset:0}
 .mb-canvas{position:absolute;inset:0;width:100%%;height:100%%;display:block;touch-action:none;cursor:grab;outline:none}
 .glass{background:var(--glass);backdrop-filter:blur(18px) saturate(1.25);-webkit-backdrop-filter:blur(18px) saturate(1.25);border:1px solid var(--hair);box-shadow:var(--shadow);border-radius:16px}
@@ -125,7 +125,7 @@ a{color:var(--accent)}a:hover{color:var(--ink)}
 .mb-numk{color:var(--muted)}
 .mb-numv{font-family:%s;text-align:right}
 .mb-list{display:flex;flex-direction:column;gap:2px}
-.mb-item{display:grid;grid-template-columns:1fr auto;gap:2px 10px;align-items:center;text-align:left;width:100%%;border:0;border-radius:10px;padding:8px 10px;color:var(--ink);font:inherit;cursor:pointer;min-height:42px;transition:background .2s}
+.mb-item{display:grid;grid-template-columns:1fr auto;gap:2px 10px;align-items:center;text-align:left;width:100%%;border:0;background:transparent;border-radius:10px;padding:8px 10px;color:var(--ink);font:inherit;cursor:pointer;min-height:42px;transition:background .2s}
 .mb-item:hover{background:var(--sel)}
 .mb-itn{font-size:13px;font-weight:500}
 .mb-its{grid-column:1/2;font-size:11.5px;color:var(--muted);font-family:%s}
@@ -503,7 +503,7 @@ HTML = """<!doctype html>
 <body>
 <x-dc>
 <helmet>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lato:wght@400;700&family=Lora:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
 <style>
 %s
 </style>

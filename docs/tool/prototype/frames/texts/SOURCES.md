@@ -422,8 +422,8 @@ Libraries as installed: spikeinterface 0.106.0, probeinterface 0.5.0, scipy 1.18
   changed.
 
 ### Not verified (sixth pass)
-14. panel_arrangement, arrangement_preset: the eight-zone scheme and its stretching rule are the contract's
-    account of SpikeInterface's graphical interface, which is not installed here (not read).
+14. [withdrawn by the user's review, 2026-11-30] the eight zones are gone; the arrangements are the
+    interface's own (shared/arrangements.json), not SpikeInterface's GUI.
 15. [settled by the contract's correction C2] map_smooth_um / map_mode: the holes stay holes by the normalised
     convolution G[V] / G[M] (G[M] >= 0.5 and M = 1); the frame's own check of it is the frame's.
 16. [settled by C8] stat_well_summary: electrodes defined, not excluded, inside the rate thresholds;
@@ -494,3 +494,56 @@ byte identity: scratch/verify_untouched_c12.py (against scratch/explain_before_c
   that is was not read here (not verified).
 - Not verified (new): 24. load_config was run on the synthetic project's file only; the two recorded
   projects' files were not loaded (their paths point to a cluster).
+
+### Ninth pass: the user's review of 2026-11-30 (the contract's last section; 2 new entries, 47 fields of 13 entries)
+Script: scratch/apply_d221.py (new ids and fields in scratch/d221_fields.json); checks run:
+scratch/d221_check.py; byte identity: scratch/verify_untouched_d221.py (against scratch/explain_before_d221.json).
+- stats_boxplot (new): contract A7 and C8; numpy.quantile (linear); checked here: matplotlib 3.11.2
+  matplotlib.cbook.boxplot_stats(x) (whis 1.5) equals NumPy's q1, median, q3, whiskers (most extreme values
+  within 1.5 IQR) and fliers on a sample with two far points.
+- well_smooth (new): contract A4; scipy.stats.gaussian_kde (scalar bw_method = covariance factor; kernel
+  covariance = data covariance with ddof 1 times factor^2). Checked here: sqrt(kde.covariance) equals
+  c n^(-1/5) sd(x, ddof 1) within 3e-16 relative (n = 5, 37, 130; c = 1, 0.5); kde(x) equals the written
+  formula within 1.1e-15; three equal values raise LinAlgError. "Area n w": f integrates to 1 and the bars'
+  area is (number of counted values in the bins) x w, equal to n w when every value falls in a bin (reasoning).
+- map_mode (all fields but name, unit, typical, bundle), map_smooth_um (guided, standard.interacts, changes,
+  expert.math, range, code): the contract's "The map across removed electrodes". The harmonic fill checked
+  here with NumPy (numpy.linalg.solve of the neighbour-mean system): one interior removed electrode = the mean
+  of its four neighbours; a corner = the mean of its two; on 500 random masks of an 8 x 8 grid the fill stays
+  within [min, max] of the analysed values; a removed electrode's own value does not enter; all but one removed
+  gives a constant; B[M] (RegularGridInterpolator) is 0, 1 and 0.5 at a removed, an analysed and a half-way
+  point. "The smoothed opacity stays in [0, 1]": a Gaussian filter with mode 'reflect' is a weighted average
+  with non-negative weights (reasoning). The C2 normalised convolution and the hole rule are withdrawn
+  [corrected 2026-11-30].
+- map_color_range (standard.interacts, expert.math): the scale's ends over the analysed electrodes only;
+  the fill never widens it (the check above).
+- map_statistic (standard.interacts, expert.math): removed electrodes; mu is "defined, not yet in the
+  package" (C7). stat_mean_isi, stat_burst_spike_fraction (guided): "removed from the map" for "a hole".
+- panel_arrangement, arrangement_preset: contract G6; shared/arrangements.json (12 arrangements, 1 to 8 slots,
+  slots numbered column by column); shared/panels.json presets (Culture = side2-strip: map, stats, raster,
+  trace; the bench's Signal, Activity, Window, Everything); the saved form {"layout", "arrangement", "slots"}.
+- analysis_mode: contract A1, A8; panels.json presets Culture, Spikes, Bursts, default Culture.
+- source_kind (guided, standard.typical): contract G3 and the workbench's Source; the reader decides the
+  kind (sbitool/recordings/si.py read: recording or sorting lists; expert.range unchanged).
+- raster_selection (guided, standard.interacts, changes, expert.math, range): contract A2, A3, A5 (Raw traces,
+  Show bursts, Overlay the trace, the min-max per pixel column); plot_rasters as read in the sixth pass.
+- reference_simulated_data, raw_bandpass_hz, state_chain: "prototype", "synthetic tutorial data",
+  "illustrative bank" removed (G2, G3); the band-pass values as C15.
+- Not verified (new):
+  25. That the twelve arrangements' short descriptions in panel_arrangement's typical values match their
+      thumbnails: read from the arrangements file's titles and column structure, not seen on screen.
+  26. The frames' own implementation of the fill, the opacity and the KDE: the texts state the contract's rule
+      and the checks run here on independent code; the frames' code was not read.
+
+## Round 3 of D-221 (the orchestrator, 2026-11-30)
+- map_smooth_um (guided, standard.interacts, expert.math, range, code): contract R1 -- the opacity is the
+  bilinear mask, not smoothed; scipy.ndimage.gaussian_filter applied to the filled field only. Reason seen on
+  the rendered frame (60 um smoothing on a grid whose pitch is of that order: the removed electrodes vanished).
+- raster_selection (guided, standard.interacts, expert.math, range, code): contract R6 -- lines up to 64
+  electrodes, a map above. Library read here, installed SpikeInterface 0.106.0, spikeinterface/widgets/traces.py
+  (inspect.getsource): `if mode == "auto": if len(channel_ids) <= 64: mode = "line" else: mode = "map"`; the
+  docstring says "line if less than 64 channels"; `cmap="RdBu_r"`; `clim` None gives [-200, 200] per layer.
+  The limits +-c from the noise levels are the tool's own (stated so in the text).
+- Not verified (new):
+  27. That the frames compute c as the text says: the text states the contract's rule; the frames' checks
+      compare c with a Python reference.

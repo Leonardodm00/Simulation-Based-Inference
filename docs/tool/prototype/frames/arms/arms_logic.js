@@ -184,7 +184,7 @@ _paint() {
     ctx.quadraticCurveTo(x, y + h, x, y + h - r); ctx.lineTo(x, y + r); ctx.quadraticCurveTo(x, y, x + r, y); ctx.closePath(); }
   function text(str, x, y, size, col, weight, align) {    // _{sub} and ^{sup} drawn smaller, shifted
     var sg = self._segs(str), wsum = 0, i;
-    var font = function (sz) { return (weight || 400) + ' ' + sz + 'px Inter, system-ui, sans-serif'; };
+    var font = function (sz) { return (weight || 400) + ' ' + sz + 'px Lato, system-ui, sans-serif'; };
     for (i = 0; i < sg.length; i++) { ctx.font = font(sg[i].pl ? size : size * 0.72); wsum += ctx.measureText(sg[i].t).width; }
     var cx = align === 'left' ? x : align === 'right' ? x - wsum : x - wsum / 2;
     ctx.fillStyle = col; ctx.textBaseline = 'alphabetic';

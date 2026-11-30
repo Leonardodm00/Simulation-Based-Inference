@@ -2621,6 +2621,82 @@
     "bundle": "STUB text for meta_provenance (the texts are being written).",
     "match": "STUB text for meta_provenance (the texts are being written)."
    }
+  },
+  "stats_boxplot": {
+   "name": "Stats boxplot",
+   "unit": "",
+   "guided": "STUB text for stats_boxplot (the texts are being written).",
+   "standard": {
+    "interacts": "STUB text for stats_boxplot (the texts are being written).",
+    "changes": "STUB text for stats_boxplot (the texts are being written).",
+    "typical": "STUB text for stats_boxplot (the texts are being written)."
+   },
+   "expert": {
+    "math": "STUB text for stats_boxplot (the texts are being written).",
+    "range": "STUB text for stats_boxplot (the texts are being written).",
+    "code": "STUB text for stats_boxplot (the texts are being written)."
+   },
+   "author": {
+    "bundle": "STUB text for stats_boxplot (the texts are being written).",
+    "match": "STUB text for stats_boxplot (the texts are being written)."
+   }
+  },
+  "well_smooth": {
+   "name": "Well smooth",
+   "unit": "",
+   "guided": "STUB text for well_smooth (the texts are being written).",
+   "standard": {
+    "interacts": "STUB text for well_smooth (the texts are being written).",
+    "changes": "STUB text for well_smooth (the texts are being written).",
+    "typical": "STUB text for well_smooth (the texts are being written)."
+   },
+   "expert": {
+    "math": "STUB text for well_smooth (the texts are being written).",
+    "range": "STUB text for well_smooth (the texts are being written).",
+    "code": "STUB text for well_smooth (the texts are being written)."
+   },
+   "author": {
+    "bundle": "STUB text for well_smooth (the texts are being written).",
+    "match": "STUB text for well_smooth (the texts are being written)."
+   }
+  },
+  "show_windows": {
+   "name": "show_windows",
+   "unit": "",
+   "guided": "STUB explanation of show_windows for the guided layer.",
+   "standard": {
+    "interacts": "STUB interacts text for show_windows",
+    "changes": "STUB changes text for show_windows",
+    "typical": "STUB typical text for show_windows"
+   },
+   "expert": {
+    "math": "STUB math text for show_windows",
+    "range": "STUB range text for show_windows",
+    "code": "STUB code text for show_windows"
+   },
+   "author": {
+    "bundle": "STUB bundle text for show_windows",
+    "match": "STUB match text for show_windows"
+   }
+  },
+  "stats_compare": {
+   "name": "stats_compare",
+   "unit": "",
+   "guided": "STUB explanation of stats_compare for the guided layer.",
+   "standard": {
+    "interacts": "STUB interacts text for stats_compare",
+    "changes": "STUB changes text for stats_compare",
+    "typical": "STUB typical text for stats_compare"
+   },
+   "expert": {
+    "math": "STUB math text for stats_compare",
+    "range": "STUB range text for stats_compare",
+    "code": "STUB code text for stats_compare"
+   },
+   "author": {
+    "bundle": "STUB bundle text for stats_compare",
+    "match": "STUB match text for stats_compare"
+   }
   }
  },
  "names": {

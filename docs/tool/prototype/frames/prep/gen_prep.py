@@ -72,7 +72,7 @@ CSS = """body{margin:0}
 a{color:var(--accent)}a:hover{color:var(--ink)}
 @PALS@
 sc-if,sc-for{display:contents}
-.mb{position:relative;width:100%;height:100vh;min-height:720px;background:var(--ground);color:var(--ink);font-family:Inter,system-ui,sans-serif;overflow:hidden;-webkit-font-smoothing:antialiased;transition:background .5s,color .5s}
+.mb{position:relative;width:100%;height:100vh;min-height:720px;background:var(--ground);color:var(--ink);font-family:Lato,system-ui,sans-serif;overflow:hidden;-webkit-font-smoothing:antialiased;transition:background .5s,color .5s}
 .mb-stage{position:absolute;inset:0}
 .mb-canvas{position:absolute;inset:0;width:100%;height:100%;display:block;cursor:pointer;outline:none}
 .mb-canvas:focus-visible{outline:2px solid var(--accent);outline-offset:-4px}
@@ -328,7 +328,7 @@ HTML = """<!doctype html>
 <body>
 <x-dc>
 <helmet>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lato:wght@400;700&family=Lora:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
 <style>
 %s
 </style>

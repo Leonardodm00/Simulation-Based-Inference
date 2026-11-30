@@ -120,6 +120,24 @@ def ramp(h, dark, n=7):
     return out
 
 
+# Diverging ramp for a signed quantity (the voltage map of the raw traces): two fixed hues, a cool one for
+# negative values and a warm one for positive ones (the direction of matplotlib's RdBu_r, which SpikeInterface's
+# traces map uses), and a neutral midpoint at the surface's lightness. The pair is the same in every palette:
+# blue against orange stays apart under the common colour-vision deficiencies, which a pair taken from a
+# palette's own accents does not promise.
+DIV_NEG_HUE, DIV_POS_HUE = 250.0, 55.0
+
+
+def diverging(surface, dark, n_arm=3):
+    """7 steps: 1 = most negative, 4 = neutral (no hue), 7 = most positive; the arms mirror each other in lightness."""
+    L_mid = rgb_to_oklab(hex_to_rgb(surface))[0]
+    L_pole = 0.76 if dark else 0.42
+    arm = lambda h: [oklch_to_hex(L_mid + (k / float(n_arm)) * (L_pole - L_mid), 0.035 + 0.095 * (k / float(n_arm)), h)
+                     for k in range(1, n_arm + 1)]
+    neg, pos = arm(DIV_NEG_HUE), arm(DIV_POS_HUE)
+    return neg[::-1] + [oklch_to_hex(L_mid, 0.0, 0.0)] + pos
+
+
 def main():
     out, report = {}, []
     for name, base in BASE.items():
@@ -140,6 +158,14 @@ def main():
             assert contrast(r[-1], base['ground']) >= 3.0, (name, key, r[-1], contrast(r[-1], base['ground']))
             pal[key] = r
             report.append('%-6s %s  h=%5.1f  %s  step7:ground %.1f' % (name, key, h, ' '.join(r), contrast(r[-1], base['ground'])))
+        dv = diverging(base['surface'], dark)
+        Ld = [rgb_to_oklab(hex_to_rgb(c))[0] for c in dv]
+        for k in range(1, 4):                                  # the arms mirror each other, and leave the midpoint steadily
+            assert abs(Ld[3 - k] - Ld[3 + k]) <= 0.02, (name, 'div', k, Ld)
+            assert abs(Ld[3 - k] - Ld[3]) > abs(Ld[3 - k + 1] - Ld[3]), (name, 'div', k, Ld)
+        assert contrast(dv[0], base['surface']) >= 3.0 and contrast(dv[6], base['surface']) >= 3.0, (name, dv)
+        pal['div'] = dv
+        report.append('%-6s div   %s  poles:surface %.1f %.1f' % (name, ' '.join(dv), contrast(dv[0], base['surface']), contrast(dv[6], base['surface'])))
         for key in ('accent2', 'accent3', 'ok'):
             c = contrast(pal[key], base['ground'])
             assert c >= 3.0, (name, key, pal[key], c)
@@ -149,13 +175,14 @@ def main():
     doc = {'_note': 'Written by make_palettes.py; do not edit by hand. D-186, D-187, D-195 (the four palettes) and '
                     'D-218 (accent2, accent3, ok, seq1-3). CSS variables: --ground --surface --line --ink --muted '
                     '--accent --on-accent --flag --glass --hair --hair2 --sel --shadow --accent2 --accent3 --ok and '
-                    '--seq1-1 .. --seq1-7, --seq2-1 .. --seq2-7, --seq3-1 .. --seq3-7.',
+                    '--seq1-1 .. --seq1-7, --seq2-1 .. --seq2-7, --seq3-1 .. --seq3-7; round 3 of D-221: the diverging ramp '
+                    '--div-1 .. --div-7 (1 most negative, 4 neutral, 7 most positive).',
            'order': ['forest', 'teal', 'rose', 'olive'], 'palettes': out}
     with open(os.path.join(here, 'palettes.json'), 'w', encoding='ascii', newline='\n') as f:
         json.dump(doc, f, indent=1, sort_keys=True)
         f.write('\n')
     print('\n'.join(report))
-    print('palettes.json written: 4 palettes, 3 ramps of 7 each, all checks passed')
+    print('palettes.json written: 4 palettes, 3 sequential ramps and 1 diverging ramp of 7 each, all checks passed')
 
 
 if __name__ == '__main__':

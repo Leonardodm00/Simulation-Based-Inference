@@ -287,6 +287,17 @@ function benchCore(P) {
     return { n: v.length, min: v.length ? v[0] : null, max: v.length ? v[v.length - 1] : null, q1: quantile(v, 0.25), med: quantile(v, 0.5), q3: quantile(v, 0.75), sorted: v }; }
   // Contract C8: the colour of v on [lo, hi]: t = min(1, max(0, (v - lo) / (hi - lo))), the piecewise-linear
   // interpolation in sRGB between the ramp's seven steps at t = 0, 1/6, ..., 1; hi = lo gives step 4.
+  // R6a (round 4): the raw-trace map's cell value, per pixel column of [ta, ta + tl) split in cols: the MID-RANGE of the
+  // samples the column covers, (min + max) / 2, read from the stored 1-ms envelope: the smallest minimum and the
+  // largest maximum of the envelope's buckets in the column (the same buckets the line view draws; at least one).
+  // NaN where the column covers no bucket.
+  function midrangeCells(env, fs, ta, tl, cols) { var out = new Float64Array(cols);
+    for (var c = 0; c < cols; c++) { var ja = Math.floor(((ta + c / cols * tl) * fs - env.s0) / env.bk), jb = Math.max(ja + 1, Math.floor(((ta + (c + 1) / cols * tl) * fs - env.s0) / env.bk)), lo = Infinity, hi = -Infinity;
+      for (var j = Math.max(0, ja); j < Math.min(env.min.length, jb); j++) { if (env.min[j] < lo) lo = env.min[j]; if (env.max[j] > hi) hi = env.max[j]; }
+      out[c] = lo === Infinity ? NaN : (lo + hi) / 2; }
+    return out; }
+  // R6: SpikeInterface's rule (widgets/traces.py, mode "auto"): lines when len(channel_ids) <= 64, else a map
+  function traceMode(n, choice) { return choice === 'line' || choice === 'map' ? choice : (n <= 64 ? 'line' : 'map'); }
   function rampColor(ramp, v, lo, hi) {
     var t = hi === lo ? 0.5 : Math.min(1, Math.max(0, (v - lo) / (hi - lo))), x = t * (ramp.length - 1), k = Math.min(ramp.length - 2, Math.floor(x)), f = x - k;
     var a = hex(ramp[k]), b = hex(ramp[k + 1]), c = [0, 1, 2].map(function (i) { return Math.round(a[i] + (b[i] - a[i]) * f); });
@@ -351,6 +362,104 @@ function benchCore(P) {
       R.x = c0 * cw; R.y = r0 * rh; R.w = cn * cw; R.h = rn * rh; });
     return { rects: rects, taken: taken, cols: colsUsed, rows: rowsUsed };
   }
+
+  // ------------------------------------------------------------------ the map across removed electrodes (D-221)
+  // M_e = 1 on the electrodes analysed, 0 on the removed ones (excluded, outside the rate thresholds, statistic
+  // undefined). The filled field V*: v_e where M_e = 1; on the removed electrodes the harmonic fill, each the mean of
+  // V* over its grid neighbours (up, down, left, right, those that exist), all solved jointly (Gaussian elimination
+  // with partial pivoting; the removed electrodes' own values never enter). G: [P][P] values (NaN = removed).
+  // Returns null when no electrode is analysed.
+  function harmonicFill(G, P) {
+    var idx = {}, unk = [], r, c, known = 0;
+    for (r = 0; r < P; r++) for (c = 0; c < P; c++) { if (isNaN(G[r][c])) { idx[r + ',' + c] = unk.length; unk.push([r, c]); } else known++; }
+    if (!known) return null;
+    var n = unk.length, A = [], b = new Float64Array(n);
+    for (var i = 0; i < n; i++) { var row = new Float64Array(n), rr = unk[i][0], cc = unk[i][1], deg = 0;
+      [[-1, 0], [1, 0], [0, -1], [0, 1]].forEach(function (d) { var y = rr + d[0], x = cc + d[1]; if (y < 0 || x < 0 || y >= P || x >= P) return; deg++;
+        if (isNaN(G[y][x])) row[idx[y + ',' + x]] -= 1; else b[i] += G[y][x]; });
+      row[i] += deg; A.push(row); }
+    for (var k = 0; k < n; k++) { var p = k; for (i = k + 1; i < n; i++) if (Math.abs(A[i][k]) > Math.abs(A[p][k])) p = i;
+      if (p !== k) { var t = A[k]; A[k] = A[p]; A[p] = t; var tb = b[k]; b[k] = b[p]; b[p] = tb; }
+      for (i = k + 1; i < n; i++) { var f = A[i][k] / A[k][k]; if (f === 0) continue; for (var j = k; j < n; j++) A[i][j] -= f * A[k][j]; b[i] -= f * b[k]; } }
+    var x = new Float64Array(n); for (i = n - 1; i >= 0; i--) { var sm = b[i]; for (j = i + 1; j < n; j++) sm -= A[i][j] * x[j]; x[i] = sm / A[i][i]; }
+    var V = G.map(function (row) { return Float64Array.from(row); }), M = G.map(function (row) { return Float64Array.from(row, function (v) { return isNaN(v) ? 0 : 1; }); });
+    unk.forEach(function (q, i2) { V[q[0]][q[1]] = x[i2]; });
+    return { V: V, M: M };
+  }
+  // The colour field and the opacity field: the bilinear interpolation (interpMap) of V* and of M; with smoothing,
+  // each passed through gaussian_filter (gf2d: prep_core smooth along the rows, then the columns).
+  function gf2d(A, sigma) { var N = A.length, Mn = A[0].length, R = A.map(function (r) { return P.smooth(r, sigma); }), out = [], i;
+    for (i = 0; i < N; i++) out.push(new Float64Array(Mn));
+    for (var j = 0; j < Mn; j++) { var col = new Float64Array(N); for (i = 0; i < N; i++) col[i] = R[i][j]; var c2 = P.smooth(col, sigma); for (i = 0; i < N; i++) out[i][j] = c2[i]; }
+    return out; }
+  function mapFields(G, Pn, sub, sigma) { var F = harmonicFill(G, Pn); if (!F) return null;
+    var V = interpMap(F.V, Pn, sub), A = interpMap(F.M, Pn, sub);
+    if (sigma > 0) V = gf2d(V, sigma); // R1 (round 3): the opacity is never smoothed: bilinear M at every width
+    return { fill: F, color: V, alpha: A }; }
+  // ------------------------------------------------------------------ the whole well's smoothing (A4) and the box plots (A7)
+  // A Gaussian kernel density estimate of x (scipy.stats.gaussian_kde with bw_method = c n^(-1/5)): the kernel's
+  // standard deviation h = c n^(-1/5) sd(x), sd with n - 1; f(t) = (1 / (n h)) sum phi((t - x_i) / h). Fewer than two
+  // distinct values: null.
+  function kde(x, c, ts) { var n = x.length; if (n < 2) return null; var m = 0, i; for (i = 0; i < n; i++) m += x[i]; m /= n;
+    var q = 0; for (i = 0; i < n; i++) q += (x[i] - m) * (x[i] - m); var sd = Math.sqrt(q / (n - 1)); if (!(sd > 0)) return null;
+    var h = c * Math.pow(n, -0.2) * sd, k = 1 / (n * h * Math.sqrt(2 * Math.PI));
+    return { h: h, f: ts.map(function (t) { var s = 0; for (var j = 0; j < n; j++) { var z = (t - x[j]) / h; s += Math.exp(-0.5 * z * z); } return k * s; }) }; }
+  // numpy.histogram_bin_edges(x, 'sturges'): ceil(log2 n) + 1 equal bins over [min, max] (one bin of width 1 around
+  // a single value).
+  function histogram(x) { var n = x.length; if (!n) return null; var lo = Math.min.apply(null, x), hi = Math.max.apply(null, x);
+    var one = lo === hi; if (one) { lo -= 0.5; hi += 0.5; } var nb = one ? 1 : Math.ceil(Math.log2(n)) + 1, w = (hi - lo) / nb, cnt = new Array(nb).fill(0);
+    var ed = []; for (var e = 0; e <= nb; e++) ed.push(lo + e * w); ed[nb] = hi;
+    x.forEach(function (v) { var k = Math.floor((v - lo) / w); if (k >= nb) k = nb - 1; if (k < 0) k = 0; while (k > 0 && v < ed[k]) k--; while (k < nb - 1 && v >= ed[k + 1]) k++; cnt[k]++; });
+    return { lo: lo, hi: hi, nb: nb, w: w, edges: ed, counts: cnt }; }
+  // A box plot (matplotlib.cbook.boxplot_stats, whis 1.5): quartiles by numpy.quantile (linear), the median, the
+  // whiskers at the most extreme data within 1.5 IQR of the box, the values beyond.
+  function boxStats(vals) { var v = vals.filter(function (x) { return x !== null && x !== undefined && isFinite(x); }).sort(function (a, b) { return a - b; }), n = v.length;
+    if (!n) return null; var q1 = quantile(v, 0.25), med = quantile(v, 0.5), q3 = quantile(v, 0.75), iqr = q3 - q1, lo = q1 - 1.5 * iqr, hi = q3 + 1.5 * iqr;
+    var inside = v.filter(function (x) { return x >= lo && x <= hi; });
+    var wlo = inside.length ? inside[0] : q1, whi = inside.length ? inside[inside.length - 1] : q3;
+    if (wlo > q1) wlo = q1; if (whi < q3) whi = q3;
+    return { n: n, q1: q1, med: med, q3: q3, whislo: wlo, whishi: whi, fliers: v.filter(function (x) { return x < wlo || x > whi; }), min: v[0], max: v[n - 1] }; }
+  // ------------------------------------------------------------------ the arrangements (D-221, G6, G7)
+  // def.columns = [[width fraction, [row fractions]], ...]; slots s1, s2, ... column by column, top to bottom. W x H
+  // the centre's content box [px]. natural(panel, w): the height a panel needs at width w (its header plus a
+  // drawing of fixed aspect), or null when it takes its slot. In a column the height a panel does not use goes to
+  // the slot below; under the last panel it is ground. A drawing taller than its slot is scaled to it (the panel
+  // takes the whole slot).
+  function arrLayout(def, slots, W, H, natural, gap) {
+    gap = gap || 0; var out = [], x = 0, k = 0;
+    if (def.bands) return bandLayout(def, slots, W, H, natural, gap);
+    def.columns.forEach(function (col, ci) { var w = col[0] * W, carry = 0, y = 0;
+      col[1].forEach(function (fr, ri) { k++; var sid = 's' + k, nom = fr * H, avail = nom + carry, p = slots[sid] || null, used = 0, nat = null;
+        if (p) { nat = natural ? natural(p, w - gap) : null; used = nat === null ? avail : Math.min(nat, avail); }
+        out.push({ slot: sid, col: ci, row: ri, panel: p, x: x, y: y, w: w, h: used, slotH: avail, natural: nat, scaled: nat !== null && nat > avail, wf: col[0] });
+        y += used; carry = avail - used; });
+      x += w; });
+    return out; }
+  // D-223 V1, G7 in a band: def.bands = [[height fraction, [column width fractions]], ...], slots band by band, left to
+  // right. A band is as tall as its fraction (plus what the band above freed), except that when every slot of it holds
+  // a panel of fixed aspect and they all need less, it is as tall as the tallest of them and the height freed goes to
+  // the band below. A panel of fixed aspect takes its natural height (scaled to the band when taller); the others the band's.
+  function bandLayout(def, slots, W, H, natural, gap) {
+    var out = [], y = 0, carry = 0, k = 0;
+    def.bands.forEach(function (band, bi) { var avail = band[0] * H + carry, cells = [], x = 0;
+      band[1].forEach(function (wf, ci) { k++; var sid = 's' + k, p = slots[sid] || null, w = wf * W, nat = p && natural ? natural(p, w - gap) : null; cells.push({ sid: sid, p: p, x: x, w: w, nat: nat, wf: wf, ci: ci }); x += w; });
+      var fixed = cells.every(function (c) { return c.p && c.nat !== null; }), need = fixed ? Math.max.apply(null, cells.map(function (c) { return c.nat; })) : avail, bh = fixed ? Math.min(avail, need) : avail;
+      cells.forEach(function (c) { var used = c.p ? (c.nat === null ? bh : Math.min(c.nat, bh)) : bh;
+        out.push({ slot: c.sid, col: c.ci, row: bi, band: bi, panel: c.p, x: c.x, y: y, w: c.w, h: c.p ? used : bh, slotH: bh, natural: c.nat, scaled: c.nat !== null && c.nat > bh, wf: c.wf }); });
+      y += bh; carry = avail - bh; });
+    return out; }
+  // the slots of an arrangement as fractions of the centre: {slot, x, y, w, h, wf} (either form), for the miniature,
+  // the thumbnails and the wide rule (a slot is wide when its width fraction >= wide_min)
+  function slotFracs(def) { var out = [], k = 0;
+    if (def.bands) { var y = 0; def.bands.forEach(function (b) { var x = 0; b[1].forEach(function (wf) { k++; out.push({ slot: 's' + k, x: x, y: y, w: wf, h: b[0], wf: wf }); x += wf; }); y += b[0]; }); return out; }
+    var x = 0; def.columns.forEach(function (c) { var y = 0; c[1].forEach(function (hf) { k++; out.push({ slot: 's' + k, x: x, y: y, w: c[0], h: hf, wf: c[0] }); y += hf; }); x += c[0]; }); return out; }
+  function wideSlotsOf(def, wideMin) { return slotFracs(def).filter(function (q) { return q.wf >= wideMin - 1e-9; }).map(function (q) { return q.slot; }); }
+  // V1: keep the panels placed when the arrangement changes: the wide panels take the wide slots in slot order, the
+  // others the remaining slots in slot order; returns {slots, unplaced}
+  function placeKeep(def, panels, isWide, wideMin) { var F = slotFracs(def), wide = wideSlotsOf(def, wideMin), z = {}, used = {}, un = [];
+    panels.filter(isWide).forEach(function (p) { var s2 = wide.filter(function (q) { return !used[q]; })[0]; if (s2) { z[s2] = p; used[s2] = 1; } else un.push(p); });
+    panels.filter(function (p) { return !isWide(p); }).forEach(function (p) { var s2 = F.map(function (q) { return q.slot; }).filter(function (q) { return !used[q]; })[0]; if (s2) { z[s2] = p; used[s2] = 1; } else un.push(p); });
+    return { slots: z, unplaced: un }; }
   // ------------------------------------------------------------------ simulated waiting (labelled in the frame)
   // A short delay per step, seeded by the request's key, that grows with the size of the request.
   function delayMs(key, base, perUnit, units) { var hsh = 0; for (var i = 0; i < key.length; i++) hsh = (Math.imul(hsh, 31) + key.charCodeAt(i)) | 0;
@@ -358,6 +467,6 @@ function benchCore(P) {
   return { h32: h32, voltageSpan: voltageSpan, butterBandSOS: butterBandSOS, sosZi: sosZi, sosfilt: sosfilt, sosfiltfilt: sosfiltfilt, reference: reference,
     processSpan: processSpan, chunkStarts: chunkStarts, noiseLevels: noiseLevels, madFast: madFast, blockPlan: blockPlan, blockOf: blockOf, detectSpan: detectSpan, highOut: highOut, partitionWith: partitionWith,
     countsRange: countsRange, traceRange: traceRange, isclose: isclose, pyRepr: pyRepr, extractionVsBank: extractionVsBank, compliance: compliance,
-    delayMs: delayMs, ORDER: ORDER, bursts: bursts, statsOf: statsOf, quantile: quantile, summary: summary, interpMap: interpMap, smooth2d: smooth2d, zoneLayout: zoneLayout, rampColor: rampColor, BURST_DEFAULT: BURST_DEFAULT, CV_MIN: CV_MIN };
+    delayMs: delayMs, midrangeCells: midrangeCells, traceMode: traceMode, ORDER: ORDER, bursts: bursts, statsOf: statsOf, quantile: quantile, summary: summary, interpMap: interpMap, smooth2d: smooth2d, zoneLayout: zoneLayout, rampColor: rampColor, harmonicFill: harmonicFill, mapFields: mapFields, gf2d: gf2d, kde: kde, histogram: histogram, boxStats: boxStats, arrLayout: arrLayout, slotFracs: slotFracs, wideSlotsOf: wideSlotsOf, placeKeep: placeKeep, BURST_DEFAULT: BURST_DEFAULT, CV_MIN: CV_MIN };
 }
 if (typeof module !== 'undefined') module.exports = benchCore;

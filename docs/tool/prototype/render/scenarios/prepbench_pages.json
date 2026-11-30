@@ -1,0 +1,11 @@
+{
+  "frame": "PrepBench",
+  "sizes": ["1440x900"],
+  "steps": [
+    { "name": "rest", "wait": "idle", "screenshot": true, "audit": true, "texts": true },
+    { "name": "arrangement", "click": "tour:rail-arrange", "check": { "exists": ["tour:page-arrange"] }, "screenshot": true, "audit": true, "texts": true },
+    { "name": "metadata", "click": "tour:rail-meta", "check": { "exists": ["tour:page-meta"], "absent": ["tour:page-arrange"] }, "screenshot": true, "audit": true },
+    { "name": "expert", "click": "text:Expert", "screenshot": true, "audit": true },
+    { "name": "escape", "key": "Escape", "screenshot": true }
+  ]
+}

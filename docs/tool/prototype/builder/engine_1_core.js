@@ -176,7 +176,7 @@ function segs(text) {                // "h_{psi}(x)" -> [{t: "h"}, {t: "psi", su
 }
 function drawLabel(sp) {
   var L = sp.userData.label, o = L.opts, cv = sp.userData.cv, ctx = cv.getContext('2d');
-  var px = 64, fam = o.mono ? "'JetBrains Mono', ui-monospace, monospace" : "Inter, system-ui, sans-serif";
+  var px = 64, fam = o.mono ? "'JetBrains Mono', ui-monospace, monospace" : "Lato, system-ui, sans-serif";
   var text = o.caps ? L.text.toUpperCase() : L.text, sg = segs(text), spacing = o.caps ? 0.16 * px : 0;
   function font(sub) { return (o.weight || 500) + ' ' + Math.round(sub ? px * 0.68 : px) + 'px ' + fam; }
   var w = 28;

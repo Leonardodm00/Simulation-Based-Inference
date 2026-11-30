@@ -1,22 +1,24 @@
-"""Builds the recording the data-analysis layout (Analysis.dc.html) analyses, with the REAL libraries, and dumps what
-they return.  Usage: node an_planted.js; python3 an_build.py   (writes data/culture_01.raw and an_data.json)
+"""Builds the recordings the data-analysis layout (Analysis.dc.html) works on, with the REAL libraries, and dumps what
+they return (D-221).  Usage: node an_planted.js; python3 an_build.py   (writes data/<name>.raw, data/<name>_preprocessed/
+and an_data.json)
 
-1. The raw voltage: the data inspector's illustrative signal of culture_01 (inspect/inspect_ref.py signal(): a NumPy
-   port of inspect_core.js v / signal, seeded Gaussian noise plus a biphasic waveform at each planted spike), here
-   written as float32 microvolts (gain 1.0, as the workbench) to a binary file, the way a device's file holds a recording.
-2. SpikeInterface 0.106: BinaryRecordingExtractor on that file (channel ids = the electrode ids, gain_to_uV 0.1),
-   a probeinterface Probe of the 12 x 12 patch (x = column * 60 um, y = row * 60 um, square contacts 30 um wide),
-   then the workbench's chain: bandpass_filter(300, 3000 Hz, filter_order=2) -> common_reference(global, median, one group
-   per probe row) (contract C15).
-   These two steps are PROPOSED for the tool (sbitool applies none; raw_bandpass_hz, raw_reference): here they are
-   the preprocessing that produced what the analysis reads.
-3. The spike trains: sbitool.recordings.si.from_recording(chain, schema.DETECTION_DEFAULT) -- the package's own
-   detection (detect_peaks by_channel, noise on SpikeInterface's random chunks, seed NOISE_SEED) on the chain.
-4. The Metadata page: what the chain's last recording exposes through SpikeInterface's API (recording, channels with
-   get_property_keys(), annotations, probe, to_dict()); the State page: the chain read back with get_parent(), the
-   annotation is_filtered at each level, and the list form of the chain (dump_to_json ->
-   spikeinterface.preprocessing.get_preprocessing_list_from_file), checked by apply_preprocessing_pipeline on the raw
-   recording giving the same chain.
+For each recording of data/planted.json -- culture_01 and culture_02 (the user's recordings of the prototype) and
+tutorial (the recording bundled for the tutorials) -- this script:
+1. writes the voltage: the data inspector's seeded signal (inspect/inspect_ref.py signal(): seeded Gaussian noise plus
+   a biphasic waveform at each planted spike), float32 microvolts, to a binary file (the way a device's file holds a
+   recording); the file's annotation says which script wrote it and from which seed;
+2. reads it with SpikeInterface 0.106 (BinaryRecordingExtractor, gain 1.0, a probeinterface Probe of the 12 x 12
+   patch: x = column * 60 um, y = row * 60 um, square contacts 30 um wide, manufacturer left unset) and applies the
+   workbench's chain (contract C15; bench/bench_meta.py chain_of): bandpass_filter(300, 3000 Hz, filter_order=2),
+   then common_reference(global, median, one group per probe row);
+3. detects the spikes with the package (sbitool.recordings.si.from_recording, schema.DETECTION_DEFAULT) on the chain;
+4. saves the preprocessed recording with SpikeInterface's own save (binary, chunks of 1 s): these are "the recording's
+   own samples" the raw-traces view shows; embeds, frugally (the frame must stay under 2.5 MB), per electrode the
+   minimum and maximum of ENV_COLS columns over the whole span and, for culture_01 and the tutorial recording, the
+   samples of one window of WIN_S at full resolution (the deepest zoom), all as 16-bit integers with one scale per
+   electrode, base64 (D-221 A2);
+5. dumps the Metadata and the State of the chain, each value as Python prints it (contract C16), each key under the
+   library's own name (the frame shows plain names from shared/meta_labels.json).
 """
 import json
 import os
@@ -30,7 +32,9 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, "/home/claude/tool")
 os.environ.setdefault("SBIX_DIR", "/home/claude/sbix")
 M = 0xFFFFFFFF
-NAME = "culture_01"
+ENV_COLS = 560                  # columns of the embedded envelope over the whole span (the frame's size budget: 2.5 MB)
+WIN_S = 0.06                    # s, the one stored window at full resolution (the deepest zoom)
+WINDOW_RECS = ("culture_01", "tutorial")
 ORDER = 2                       # the band-pass order (contract C15; the library's default is 5)
 BAND = (300.0, 3000.0)          # Hz, the band-pass of the chain (illustrative choice; below Nyquist 5055 Hz)
 
@@ -113,17 +117,11 @@ def plain(o, depth=0):
     return str(o)
 
 
-def main():
-    import probeinterface as pi
-    import spikeinterface
-    import spikeinterface.preprocessing as spre
-    from spikeinterface.core import BinaryRecordingExtractor
-    from sbitool import schema
-    from sbitool.recordings import si as sbsi
-    t_start = time.time()
-    P = json.load(open(os.path.join(HERE, "data", "planted.json")))
-    fs, n, ids = float(P["fs"]), int(P["n_samples"]), [int(e) for e in P["ids"]]
-    raw_path = os.path.join(HERE, "data", "culture_01.raw")
+def build_one(P, spre, pi, BinaryRecordingExtractor, schema, sbsi):
+    import base64
+    from spikeinterface.preprocessing.pipeline import _make_pipeline_list_from_recording_dict
+    name, fs, n, ids = P["name"], float(P["fs"]), int(P["n_samples"]), [int(e) for e in P["ids"]]
+    raw_path = os.path.join(HERE, "data", name + ".raw")
     X = np.empty((n, len(ids)), dtype=np.float32)            # microvolts, float32, gain 1.0: the workbench's choices (bench_meta.py)
     for ci, e in enumerate(ids):
         X[:, ci] = signal(P["seed"], e, n, P["planted"][ci], fs).astype(np.float32)
@@ -131,24 +129,52 @@ def main():
     del X
     rec = BinaryRecordingExtractor([raw_path], sampling_frequency=fs, dtype="float32", num_channels=len(ids),
                                    channel_ids=ids, gain_to_uV=1.0, offset_to_uV=0.0, time_axis=0, is_filtered=False)
-    probe = pi.Probe(ndim=2, si_units="um", manufacturer="illustrative", model_name="12 x 12 patch, pitch 60 um")
+    rec.annotate(written_by="an_build.py, generated from seed %d" % int(P["seed"]))
+    probe = pi.Probe(ndim=2, si_units="um")
     pos = np.array([[float(c[1]) * P["pitch_um"], float(c[0]) * P["pitch_um"]] for c in P["coords"]])
     probe.set_contacts(positions=pos, shapes="square", shape_params={"width": 30.0})
     probe.create_auto_shape(probe_type="rect", margin=30.0)
     probe.set_device_channel_indices(np.arange(len(ids)))
     probe.set_contact_ids([str(e) for e in ids])
-    probe.annotate(note="illustrative probe of the prototype")
     rec.set_probe(probe)
-    # contract C15: the workbench's chain (bench/bench_meta.py chain_of): bandpass_filter(300, 3000, filter_order=2), then
-    # common_reference(reference="global", operator="median", groups=one per probe row)
     bp = spre.bandpass_filter(rec, freq_min=BAND[0], freq_max=BAND[1], filter_order=ORDER)
     rows = sorted(set(int(r) for r, _ in P["coords"]))
     groups = [[int(e) for e, (r, _) in zip(ids, P["coords"]) if r == q] for q in rows]
     cmr = spre.common_reference(bp, reference="global", operator="median", groups=groups)
-    got = sbsi.from_recording(cmr, dict(schema.DETECTION_DEFAULT), name=NAME)
+    got = sbsi.from_recording(cmr, dict(schema.DETECTION_DEFAULT), name=name)
     assert not got.check(), got.check()
     spikes = [got.spikes[e].astype(int).tolist() for e in ids]
-    # ---------------------------------------------------------------- the Metadata page: what the object exposes, as Python prints it
+    # the preprocessed recording, saved by the library: the raw-traces view's samples, and their envelope
+    folder = os.path.join(HERE, "data", name + "_preprocessed")
+    saved = cmr.save(folder=folder, format="binary", chunk_duration="1s", n_jobs=1, progress_bar=False, overwrite=True)
+    tr = saved.get_traces().astype(np.float32)                        # (n, channels): the recording's own samples
+    # the envelope: ENV_COLS columns over the whole span, column j = samples [floor(j n / C), floor((j + 1) n / C)),
+    # its minimum and maximum, as 16-bit integers with one scale per electrode (scale = max |v| / 32767)
+    bnd = [(j * n) // ENV_COLS for j in range(ENV_COLS + 1)]
+    env = np.empty((len(ids), ENV_COLS, 2), dtype=np.float32)
+    for j in range(ENV_COLS):
+        blk = tr[bnd[j]:bnd[j + 1]]
+        env[:, j, 0], env[:, j, 1] = blk.min(axis=0), blk.max(axis=0)
+    esc = np.maximum(np.abs(env.astype(np.float64)).max(axis=(1, 2)), 1e-12) / 32767.0   # float64 throughout (NumPy keeps float32 otherwise)
+    envq = np.round(env.astype(np.float64) / esc[:, None, None]).astype("<i2")
+    # the deepest zoom: full resolution only in one stored window of WIN_S around the culture's strongest burst
+    win = None
+    if name in WINDOW_RECS:
+        allspk = np.concatenate([np.asarray(s_, dtype=np.int64) for s_ in spikes])
+        cnt = np.bincount(allspk // int(0.02 * fs), minlength=n // int(0.02 * fs) + 1)
+        centre = int((np.argmax(cnt) + 0.5) * int(0.02 * fs))
+        L = int(round(WIN_S * fs))
+        k0 = max(0, min(n - L, centre - L // 2))
+        ws = tr[k0:k0 + L].T.astype(np.float64)                      # (channels, L)
+        wsc = np.maximum(np.abs(ws).max(axis=1), 1e-12) / 32767.0
+        wq = np.round(ws / wsc[:, None]).astype("<i2")
+        win = {"k0": k0, "L": L, "scale": wsc.tolist(), "b64": base64.b64encode(wq.tobytes()).decode("ascii")}
+    # R6: the noise level the detection used (detect_peaks' get_noise_levels, cached by SpikeInterface as the property
+    # noise_level_mad_raw, in the recording's units: uV, the gain is 1) and the detection's threshold, for the map's c
+    noise = [float(x) for x in cmr.get_property("noise_level_mad_raw")]
+    assert [int(c) for c in cmr.get_channel_ids()] == ids and len(noise) == len(ids)
+    env_d = {"cols": ENV_COLS, "bounds_rule": "floor(j n / C)", "scale": esc.tolist(), "b64": base64.b64encode(envq.tobytes()).decode("ascii"), "win": win, "folder": folder, "noise": noise, "thr": float(schema.DETECTION_DEFAULT["detect_threshold"])}
+    del tr
     R = cmr
     kv = lambda pairs: [[k, fmt(v)] for k, v in pairs]
     keys = list(R.get_property_keys())
@@ -161,14 +187,13 @@ def main():
     pr = R.get_probe()
     probe_d = kv([("type(get_probe()).__name__", type(pr).__name__), ("get_probe().manufacturer", pr.manufacturer), ("get_probe().model_name", pr.model_name),
                   ("get_probe().si_units", pr.si_units), ("get_probe().ndim", pr.ndim), ("get_probe().get_contact_count()", pr.get_contact_count()),
-                  ("get_probe().contact_shapes (distinct)", sorted(set(str(x) for x in pr.contact_shapes))), ("get_probe().contact_shape_params[0]", pr.contact_shape_params[0]),
+                  ("get_probe().contact_shapes", sorted(set(str(x) for x in pr.contact_shapes))), ("get_probe().contact_shape_params", pr.contact_shape_params[0]),
                   ("get_probe().probe_planar_contour", pr.probe_planar_contour.tolist()), ("get_probe().device_channel_indices", pr.device_channel_indices),
-                  ("get_probe().contact_ids", pr.contact_ids), ("get_probe().annotations", dict(pr.annotations)), ("len(get_probes())", len(R.get_probes()))])
+                  ("get_probe().annotations", dict(pr.annotations))])
     recd = kv([("type(recording).__name__", type(R).__name__), ("get_num_channels()", R.get_num_channels()), ("get_num_segments()", R.get_num_segments()),
                ("get_num_samples()", R.get_num_samples()), ("get_sampling_frequency()", R.get_sampling_frequency()), ("get_total_duration()", R.get_total_duration()),
                ("get_dtype()", R.get_dtype()), ("get_total_memory_size()", R.get_total_memory_size()), ("has_scaleable_traces()", R.has_scaleable_traces()),
-               ("get_start_time()", R.get_start_time()), ("has_time_vector()", R.has_time_vector()), ("has_probe()", R.has_probe()),
-               ("is_filtered()", R.is_filtered()), ("is_binary_compatible()", R.is_binary_compatible())])
+               ("get_start_time()", R.get_start_time()), ("has_time_vector()", R.has_time_vector()), ("is_filtered()", R.is_filtered())])
     ann = kv([("get_annotation(%r)" % k, R.get_annotation(k)) for k in R.get_annotation_keys()])
 
     def flat(o, pre, out):
@@ -180,18 +205,15 @@ def main():
                 out.append([key, fmt(v)])
         return out
     prov = flat(R.to_dict(include_annotations=True, include_properties=False, recursive=True, relative_to=None), "", [])
-    # ---------------------------------------------------------------- the State page: the chain, read from the object
     chain, node = [], R
     while node is not None:
         d = node.to_dict(include_annotations=False, include_properties=False, recursive=False)
-        kw = [[k, fmt(v)] for k, v in d["kwargs"].items() if k not in ("recording", "parent_recording")]
-        chain.append({"class": type(node).__name__, "module": d["class"], "kwargs": kw, "is_filtered": fmt(node.get_annotation("is_filtered"))})
+        chain.append({"class": type(node).__name__, "module": d["class"], "is_filtered": fmt(node.get_annotation("is_filtered"))})
         node = node.get_parent()
     chain.reverse()
-    jpath = os.path.join(HERE, "data", "chain.json")
+    jpath = os.path.join(HERE, "data", name + "_chain.json")
     R.dump_to_json(jpath)
     pp = spre.get_preprocessing_list_from_file(jpath)
-    from spikeinterface.preprocessing.pipeline import _make_pipeline_list_from_recording_dict
     assert json.dumps(plain(pp)) == json.dumps(plain(_make_pipeline_list_from_recording_dict(R.to_dict(recursive=True)))), "two readings of the chain differ"
     # contract C4: the list form, [{name, params}], innermost step first, as the library accepts it
     assert isinstance(pp, list) and [q["name"] for q in pp] == ["bandpass_filter", "common_reference"], pp
@@ -202,19 +224,36 @@ def main():
     diff = float(np.max(np.abs(again.get_traces(start_frame=a0, end_frame=a1) - cmr.get_traces(start_frame=a0, end_frame=a1))))
     assert diff == 0.0, "the list form does not rebuild the chain: %g" % diff
     steps = [{"name": q["name"], "params": [[k, fmt(v)] for k, v in q["params"].items()]} for q in pp]
-    out = {"recording": {"name": NAME, "file": os.path.basename(raw_path), "seed": P["seed"], "fs": fs, "n_samples": n, "T_rec": n / fs, "ids": ids,
-                         "coords": P["coords"], "spikes": spikes, "grid_width": P["grid_width"], "index_base": P["index_base"],
-                         "pitch_um": P["pitch_um"], "P": P["P"]},
-           "detection": dict(schema.DETECTION_DEFAULT), "band_hz": list(BAND), "filter_order": ORDER, "gain_to_uV": 1.0,
-           "meta": {"recording": recd, "channels": chan, "annotations": ann, "probe": probe_d, "provenance": prov},
-           "state": {"chain": [{"class": c["class"], "is_filtered": c["is_filtered"]} for c in chain], "steps": steps, "pipeline_list": plain(pp),
-                     "pipeline_repr": pprint.pformat(pp, width=110, compact=True, sort_dicts=False), "rebuilt_by_apply_preprocessing_pipeline": diff == 0.0},
-           "versions": {"spikeinterface": spikeinterface.__version__, "probeinterface": pi.__version__, "numpy": np.__version__},
-           "raw_path": raw_path}
+    return {"recording": {"name": name, "file": os.path.basename(raw_path), "path": os.path.dirname(raw_path), "seed": P["seed"], "fs": fs, "n_samples": n,
+                          "T_rec": n / fs, "ids": ids, "coords": P["coords"], "spikes": spikes, "grid_width": P["grid_width"], "index_base": P["index_base"],
+                          "pitch_um": P["pitch_um"], "P": P["P"], "kind": "voltage"},
+            "env": env_d,
+            "meta": {"recording": recd, "channels": chan, "annotations": ann, "probe": probe_d, "provenance": prov},
+            "state": {"chain": chain, "steps": steps, "pipeline_list": plain(pp), "pipeline_repr": pprint.pformat(pp, width=110, compact=True, sort_dicts=False),
+                      "rebuilt_by_apply_preprocessing_pipeline": diff == 0.0}}
+
+
+def main():
+    import probeinterface as pi
+    import spikeinterface
+    import spikeinterface.preprocessing as spre
+    from spikeinterface.core import BinaryRecordingExtractor
+    from sbitool import schema
+    from sbitool.recordings import si as sbsi
+    t_start = time.time()
+    PL = json.load(open(os.path.join(HERE, "data", "planted.json")))
+    recs = []
+    for P in PL:
+        r = build_one(P, spre, pi, BinaryRecordingExtractor, schema, sbsi)
+        recs.append(r)
+        w = r["env"]["win"]
+        print("an_build: %s, %d electrodes, %d spikes detected on the chain %s (planted %d); envelope %d columns (int16); full resolution %s"
+              % (r["recording"]["name"], len(r["recording"]["ids"]), sum(len(s) for s in r["recording"]["spikes"]), " -> ".join(c["class"] for c in r["state"]["chain"]),
+                 sum(len(s) for s in P["planted"]), ENV_COLS, "samples %d to %d" % (w["k0"], w["k0"] + w["L"]) if w else "none"))
+    out = {"recordings": recs, "detection": dict(schema.DETECTION_DEFAULT), "band_hz": list(BAND), "filter_order": ORDER, "gain_to_uV": 1.0,
+           "versions": {"spikeinterface": spikeinterface.__version__, "probeinterface": pi.__version__, "numpy": np.__version__}}
     json.dump(out, open(os.path.join(HERE, "an_data.json"), "w"))
-    print("an_data.json: %s, %d electrodes, %d spikes detected on the chain %s (planted %d); %.1f s"
-          % (NAME, len(ids), sum(len(s) for s in spikes), " -> ".join(c["class"] for c in chain),
-             sum(len(s) for s in P["planted"]), time.time() - t_start))
+    print("an_data.json: %d recordings; %.1f s" % (len(recs), time.time() - t_start))
 
 
 if __name__ == "__main__":
