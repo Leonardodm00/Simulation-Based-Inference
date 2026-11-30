@@ -250,18 +250,100 @@ def _same(a, b):
         return False
 
 
+def _w_problem(W, side):
+    """(outcome, bank value or None, problem or None) of the members' W
+    against the sidecar's W (integers, exact; block 61): the problem is the
+    sentence _w_vs_bank raises."""
+    found, sw = _at(side, ("W",))
+    if not found:
+        return (S.VS_BANK_NOT_RECORDED, None,
+                "the simulated bank's sidecar has no W to compare the members' W = %r with"
+                % (W,))
+    if isinstance(sw, bool) or not isinstance(sw, int) or isinstance(W, bool) \
+            or not isinstance(W, int) or sw != W:
+        return (S.VS_BANK_DIFFERS, sw,
+                "the members' networks have W = %r samples but the simulated bank's sidecar W "
+                "is %r (the window the networks were trained on)" % (W, sw))
+    return S.VS_BANK_EQUAL, sw, None
+
+
 def _w_vs_bank(W, sidecar):
     """ExportRefused when the members' W (samples) is not the simulated
     bank's sidecar W (integers, exact; block 61)."""
-    found, sw = _at(sidecar or {}, ("W",))
-    if not found:
-        raise ExportRefused("the simulated bank's sidecar has no W to compare the members' "
-                            "W = %r with" % (W,))
-    if isinstance(sw, bool) or not isinstance(sw, int) or isinstance(W, bool) \
-            or not isinstance(W, int) or sw != W:
-        raise ExportRefused("the members' networks have W = %r samples but the simulated "
-                            "bank's sidecar W is %r (the window the networks were trained "
-                            "on)" % (W, sw))
+    problem = _w_problem(W, sidecar or {})[2]
+    if problem is not None:
+        raise ExportRefused(problem)
+
+
+def _compare(ext, side, W):
+    """(outcomes, values, problems of the extraction, problem of W or None):
+    block 61's comparison (see _extraction_vs_bank), without raising; a
+    value that differs has the outcome S.VS_BANK_DIFFERS."""
+    bad = []
+    out = {}
+    values = {}
+
+    def compare(ek, path, mine):
+        found, node = _at(side, path)
+        sk = ".".join(path)
+        values[ek] = [mine, node if found else None]
+        if not found:
+            return False
+        if not _same(mine, node):
+            bad.append("%s is %r but the simulated bank's sidecar %s is %r (the value the "
+                       "networks were trained on)" % (ek, mine, sk, node))
+            out[ek] = S.VS_BANK_DIFFERS
+        else:
+            out[ek] = S.VS_BANK_EQUAL
+        return True
+
+    for ek, path, required in _EXTRACTION_VS_SIDECAR:
+        if not compare(ek, path, ext[ek]):
+            if required:
+                bad.append("the simulated bank's sidecar has no %s to compare %s with"
+                           % (".".join(path), ek))
+            out[ek] = S.VS_BANK_NOT_RECORDED
+    for ek, path in _SMOOTHING_VS_SIDECAR:
+        if not compare(ek, path, ext[ek]):
+            out[ek] = S.VS_BANK_NOT_RECORDED
+    rule_found, rule = _at(side, _RATE_RULE)
+    for ek, path in _RATES_VS_SIDECAR:
+        held, v = _at(side, path)
+        values[ek] = [ext.get(ek), v if held else None]
+        if not held:
+            out[ek] = S.VS_BANK_NOT_RECORDED
+        elif rule_found and rule == _RATE_NOT_APPLIED:
+            out[ek] = S.VS_BANK_NOT_APPLIED
+        elif rule_found and rule == _RATE_APPLIED:
+            compare(ek, path, ext.get(ek))
+        else:
+            bad.append("the simulated bank's sidecar holds %s but its %s is %r, neither %r "
+                       "nor %r" % (".".join(path), ".".join(_RATE_RULE),
+                                   rule if rule_found else None, _RATE_APPLIED,
+                                   _RATE_NOT_APPLIED))
+    w_problem = None
+    if W is not None:
+        out["W"], bank_w, w_problem = _w_problem(W, side)
+        values["W"] = [W, bank_w]
+    names = [k for k in S.EXTRACTION_VS_BANK_NAMES if k in out]
+    return (dict((k, out[k]) for k in names), dict((k, values[k]) for k in names), bad,
+            w_problem)
+
+
+def compare_with_bank(ext, sidecar, W=None):
+    """Block 61's comparison of an extraction (and the members' W, when
+    given) with the simulated bank's sidecar, without raising (block 70):
+    {"outcomes": {name: outcome}, "values": {name: [mine, bank or None]},
+    "problems": [str]}, the names of schema.EXTRACTION_VS_BANK_NAMES in their
+    order ("W" only when W is given; a rate threshold whose sidecar holds a
+    rate_rule neither "applied" nor "recorded, not applied" has no outcome,
+    only its problem). A value that differs has the outcome
+    schema.VS_BANK_DIFFERS; the problems are the sentences the export's
+    refusal names (_extraction_vs_bank joins those of the extraction with
+    "; ", _w_vs_bank raises that of W), the extraction's first."""
+    outcomes, values, bad, w_problem = _compare(ext, sidecar or {}, W)
+    return {"outcomes": outcomes, "values": values,
+            "problems": bad + ([] if w_problem is None else [w_problem])}
 
 
 def _extraction_vs_bank(ext, sidecar, where, W=None):
@@ -276,52 +358,15 @@ def _extraction_vs_bank(ext, sidecar, where, W=None):
     where held and its rate_rule is "applied" (not compared under "recorded,
     not applied"); W (when given) against the sidecar's W, exactly. Numbers
     by math.isclose (rel_tol 1e-12, abs_tol 0). The other extraction values
-    are the author's declaration: no sidecar holds them."""
-    side = sidecar or {}
-    bad = []
-    out = {}
-
-    def compare(ek, path, mine):
-        found, node = _at(side, path)
-        sk = ".".join(path)
-        if not found:
-            return False
-        if not _same(mine, node):
-            bad.append("%s is %r but the simulated bank's sidecar %s is %r (the value the "
-                       "networks were trained on)" % (ek, mine, sk, node))
-        out[ek] = S.VS_BANK_EQUAL
-        return True
-
-    for ek, path, required in _EXTRACTION_VS_SIDECAR:
-        if not compare(ek, path, ext[ek]):
-            if required:
-                bad.append("the simulated bank's sidecar has no %s to compare %s with"
-                           % (".".join(path), ek))
-            out[ek] = S.VS_BANK_NOT_RECORDED
-    for ek, path in _SMOOTHING_VS_SIDECAR:
-        if not compare(ek, path, ext[ek]):
-            out[ek] = S.VS_BANK_NOT_RECORDED
-    rule_found, rule = _at(side, _RATE_RULE)
-    for ek, path in _RATES_VS_SIDECAR:
-        held, _v = _at(side, path)
-        if not held:
-            out[ek] = S.VS_BANK_NOT_RECORDED
-        elif rule_found and rule == _RATE_NOT_APPLIED:
-            out[ek] = S.VS_BANK_NOT_APPLIED
-        elif rule_found and rule == _RATE_APPLIED:
-            compare(ek, path, ext.get(ek))
-        else:
-            bad.append("the simulated bank's sidecar holds %s but its %s is %r, neither %r "
-                       "nor %r" % (".".join(path), ".".join(_RATE_RULE),
-                                   rule if rule_found else None, _RATE_APPLIED,
-                                   _RATE_NOT_APPLIED))
+    are the author's declaration: no sidecar holds them. The comparison is
+    compare_with_bank's (block 70)."""
+    outcomes, _values, bad, w_problem = _compare(ext, sidecar or {}, W)
     if bad:
         raise ExportRefused("--extraction %s does not match the simulated bank: %s"
                             % (where, "; ".join(bad)))
-    if W is not None:
-        _w_vs_bank(W, side)
-        out["W"] = S.VS_BANK_EQUAL
-    return dict((k, out[k]) for k in S.EXTRACTION_VS_BANK_NAMES if k in out)
+    if w_problem is not None:
+        raise ExportRefused(w_problem)
+    return outcomes
 
 
 def _gate_sets(P, npz_path, sim_gate):

@@ -77,6 +77,10 @@ VS_BANK_EQUAL = "equal"
 VS_BANK_NOT_RECORDED = "not recorded by the bank"
 VS_BANK_NOT_APPLIED = "recorded by the bank, not applied to simulated data"
 EXTRACTION_VS_BANK_OUTCOMES = (VS_BANK_EQUAL, VS_BANK_NOT_RECORDED, VS_BANK_NOT_APPLIED)
+# [2026-11-30; SPEC block 70] a fourth outcome of export.compare_with_bank: the value differs
+# from the bank's. Never written in a manifest (the export refuses such a bundle), so it is not
+# one of EXTRACTION_VS_BANK_OUTCOMES and the validator refuses it.
+VS_BANK_DIFFERS = "differs"
 SOFTWARE_KEYS = ("python", "torch", "sbi", "zuko", "numpy", "safetensors")
 # manifest["training"]: None, or exactly these (block 48): the members' curves
 # training/member_<k>.json, k = 0..members-1, and training/search.json when search
