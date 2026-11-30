@@ -10197,8 +10197,40 @@ the session engine (block 49). The definitions are those the prototypes were che
   recordings, the shorter clipped), regions, trace, window bands, configuration and compliance equal to
   block 70 called directly on the same Recording; a span outside a preview is refused; a spike-train
   recording refuses `raw_view` and `detect` and serves everything else; `state` before and after.
+- Settled at the gate (2026-12-01, the implementer's report; SpikeInterface 0.106.0, read and run):
+  - Kind: the ptrain adapter gives "spikes"; the spikeinterface adapter gives "raw" when its reader is a
+    recording reader (a name in both lists included), else "spikes". The options `detection`,
+    `preprocessing` and `name` are refused at construction: they are the engine's.
+  - `set_settings` needs an open recording (its validation needs a device and a rate) and validates
+    against every open one, the preprocessing included (so a band above Nyquist or a one-channel row is
+    refused when set). What a change makes stale: preprocessing or detection -- everything; bursts --
+    statistics; excluded -- statistics, regions, trace; the four region settings -- regions, trace;
+    `w_size_s` -- trace, windows; `gaussian_window_s` -- trace; W -- windows. After a change that makes
+    the spikes stale the store is asked again for the new settings.
+  - A preview: `t0` None is 0, `t1` None the end; a panel asked without a span takes the preview's own;
+    regions and the trace need the WHOLE detection; `window_bands` needs none. `raw_view` serves any
+    span; its noise levels and thresholds are None where no detection in force covers the span.
+  - The envelope has min(ENVELOPE_COLS, n_samples) columns, built from 1 s chunks merged by the minimum
+    of the minima and the maximum of the maxima: equal bit for bit to one read of the whole signal
+    without preprocessing, within 1.2e-7 uV with a band-pass and a reference (the chunks' margins).
+  - The microvolt argument of `get_traces` is `return_in_uV`; a preview cuts first and filters after, so
+    its filter has no samples outside the span (the whole detection's filter does).
+  - The engine passes the preprocessing to `panels.configuration` inside the extraction block;
+    `describe()["grid"]` is `panels.grid`'s dict (None without a lattice); `metadata()` is of the object
+    as opened, `chain()` of the processed one; detection reports one stage "detect" of total 1 (the
+    library gives no hook per chunk).
 - Depends on: 58, 59, 60, 69, 70. Roadmap `tool`, step S6.
-- Status: drafted (interface 2026-11-30; wave V3).
+- Status: implemented 2026-12-01 (wave V3, an implementer agent, resumed once after a restart of the session's
+  server; `24a7e91`); verified: its suite 8 of 8 (exact views equal to plain loops over `get_traces`;
+  envelope views containing the exact ones; the whole detection equal to `si.read`'s spikes and signal
+  bit for bit, read back from the store by a second engine with the detector patched to raise; 33 panel
+  calls equal to blocks 70 and 67 called directly; 17 refused settings leaving them unchanged) -- the
+  implementer's run and the orchestrator's at the gate; recordings 4 of 4, preproc 6 of 6, signal 6 of
+  6, cache 8 of 8, panels 8 of 8, server 7 of 7, recmeta 5 of 5 unedited (the implementer's); the REAL
+  server on this engine by hand: info, recordings, open, set_settings, raw_view (float32 arrays
+  encoded), statistics refused before detection, a detect job to done with its record, statistics and
+  state after; four deliberate faults each caught (two only after the chunk length was patched off the
+  column bounds).
 
 ### Block 71: the progress record
 
@@ -10483,8 +10515,30 @@ the session engine (block 49). The definitions are those the prototypes were che
   Chrome (as block 51's suite drives it): the gallery page draws every panel in the four palettes with
   no console error, no blank canvas, no text overlapping text (the harness's audit rule, or its
   equivalent, stated), screenshots saved and looked at.
+- Settled at the gate (2026-12-01, the implementer's report):
+  - ORIENTATION, where the two prototypes disagreed: the analysis frame's is taken -- grid row 0 at the
+    bottom of the probe and the map (block 46's convention), the first electrode of a list at the bottom
+    of the raster, the raw lines and the raw map (D-223 V3 names the analysis frame's rule for the
+    raster); the ISI rows run top down. The workbench prototype drew both the other way.
+  - The raster draws every row and every spike; only the row labels are thinned. In the raw lines a
+    spike's dot sits on its pixel column's minimum (maximum for a positive threshold): the view carries
+    no peak voltage. The raw map's c is `opt.c`, else the mean |threshold| of the electrodes shown, else
+    (no detection) the largest |value|.
+  - `density` draws the curve and a rug; the prototype's histogram bars are NOT drawn: no server method
+    gives a histogram (to add with block 52: D-221 A4 keeps the bars).
+  - The box plots' caption, the spans line and the map's foot text are the page's (HTML), not the
+    canvas's; texts that the prototypes drew in a series colour are in the muted ink.
+  - The call of each function, for the pages: the implementer's list, kept in the module's head comment.
+  - [corrected 2026-12-01, the implementer's issue: block 51's T51b asserted that `web/tests/` holds
+    exactly its own three `*.test.mjs` files; it now runs its own three, by name.]
 - Depends on: 51, 67, 70. Roadmap `tool`, step S6.
-- Status: drafted (interface 2026-12-01; wave V6).
+- Status: implemented 2026-12-01 (wave V6, an implementer agent, resumed once after a restart; `5b7b48d`);
+  verified: its suite 3 of 3 (with node, 11 checks on data that `panels` and `analysis` produced and the
+  server's codec carried: 120 electrodes, 12928 spikes; in headless Chrome the gallery in the four
+  palettes: 56 canvases, none blank, 183 text boxes per palette with no overlap, no request off
+  127.0.0.1, no console message) -- the implementer's run with both drivers and the orchestrator's at the
+  gate, the forest gallery looked at; six deliberate faults each caught. SEEN at the gate: the trace's
+  region labels sit over the first peak when shown.
 
 ## 6. Pipeline entry points
 
