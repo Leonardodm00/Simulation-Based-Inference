@@ -21,11 +21,15 @@ Checks
     test_t64e_no_merge      min_ibi_s <= max_end_isi_s never merges (and merges happen otherwise)
     test_t64f_summary       summary by hand on a small case; fraction None / 0.0
     test_t64g_refusals      unsorted times and bad parameters refused (BurstError)
-    test_t64h_session       Session.statistics / Session.bursts (TODO: see the block's report)
+    test_t64h_session       Session.statistics (3 + 3 keys) and Session.bursts on block 49's
+                            planted case; bad parameters give SessionError
 
 Run
-    PYTHONDONTWRITEBYTECODE=1 python3 sbitool/tests/test_smoke_tool_bursts.py [check ...]
-        Needs numpy only. Prints a PASS / FAIL / ERROR / TODO / SKIP table,
+    SBIX_CLONE=<Sbi-extractor checkout> PYTHONDONTWRITEBYTECODE=1 \
+        python3 sbitool/tests/test_smoke_tool_bursts.py [check ...]
+        Needs numpy only, except T64h: scipy, SBIX_CLONE (or SBIX_DIR) and
+        the training environment of block 49's suite, whose planted case it
+        reuses (SKIP without SBIX_CLONE / SBIX_DIR). Prints a PASS / FAIL / ERROR / TODO / SKIP table,
         then the full message of every failure. Exit 1 if any check failed,
         errored or is still TODO.
 
@@ -86,7 +90,7 @@ def _with(**kw):
 def test_t64a_reference():
     """T64a: detect against ref_port and by_definition, exact equality of the pairs."""
     rng = np.random.default_rng(64001)
-    n_trains, n_bursts, n_merge_runs = 0, 0, 0
+    n_trains, n_bursts, n_merge_runs, n_zero = 0, 0, 0, 0
     for trial in range(4000):
         kind = ("poisson", "gamma", "bursty", "grid")[trial % 4]
         s = CHK.random_train(rng, kind)
@@ -96,8 +100,8 @@ def test_t64a_reference():
             a = float(rng.choice([0.05, 0.1, 0.17, 0.2, 0.3]))
             b = a + float(rng.choice([0.0, 0.05, 0.13, 0.3]))
             p = {"max_begin_isi_s": a, "max_end_isi_s": b,
-                 "min_ibi_s": float(rng.choice([0.1, 0.2, 0.3, 0.5, 1.0, 2.0])),
-                 "min_duration_s": float(rng.choice([0.001, 0.01, 0.05, 0.2])),
+                 "min_ibi_s": float(rng.choice([0.0, 0.1, 0.2, 0.3, 0.5, 1.0, 2.0])),
+                 "min_duration_s": float(rng.choice([0.0, 0.001, 0.01, 0.05, 0.2])),
                  "min_spikes": int(rng.choice([2, 3, 4, 6]))}
         got = B.detect(s, p)
         _shape_ok(got)
@@ -108,12 +112,14 @@ def test_t64a_reference():
         if got.shape[0] > 1:
             assert np.all(got[1:, 0] > got[:-1, 1]), "bursts not in time order"
         n_trains += 1
+        n_zero += int(p["min_ibi_s"] == 0.0 or p["min_duration_s"] == 0.0)
         n_bursts += got.shape[0]
         n_merge_runs += int(n_merge > 0)
-    assert n_bursts > 1000 and n_merge_runs > 50, (n_bursts, n_merge_runs)
+    assert n_bursts > 1000 and n_merge_runs > 50 and n_zero > 300, (n_bursts, n_merge_runs,
+                                                                    n_zero)
     print("[T64a] %d trains (Poisson, gamma, bursty, threshold grid): %d bursts, all equal to "
-          "the R port and the definition; %d trains with merges" % (n_trains, n_bursts,
-                                                                    n_merge_runs))
+          "the R port and the definition; %d trains with merges; %d with g = 0 or D_min = 0"
+          % (n_trains, n_bursts, n_merge_runs, n_zero))
 
 
 # ------------------------------------------------------------ T64b
@@ -287,8 +293,11 @@ def test_t64g_refusals():
             raise AssertionError("detect accepted %r" % (bad,))
     faults = [("missing", {k: v for k, v in B.DEFAULTS.items() if k != "min_ibi_s"}),
               ("extra", _with(foo=1)),
-              ("zero time", _with(max_begin_isi_s=0.0)),
-              ("negative time", _with(min_duration_s=-0.01)),
+              ("a = 0", _with(max_begin_isi_s=0.0)),
+              ("a < 0", _with(max_begin_isi_s=-0.1)),
+              ("g < 0", _with(min_ibi_s=-0.2)),
+              ("D_min < 0", _with(min_duration_s=-0.01)),
+              ("b < 0", _with(max_end_isi_s=-0.3)),
               ("inf time", _with(max_end_isi_s=float("inf"))),
               ("nan time", _with(min_ibi_s=float("nan"))),
               ("string time", _with(max_end_isi_s="0.3")),
@@ -306,17 +315,95 @@ def test_t64g_refusals():
         else:
             raise AssertionError("detect accepted the parameters %s" % name)
     assert B.validate(_with(min_spikes=np.int64(4))) == []
+    # the bounds of sec. 2.8: g = 0, D_min = 0 and a = b accepted; a > b refused,
+    # one problem naming both keys
+    for p in (_with(min_ibi_s=0.0), _with(min_duration_s=0.0), _with(max_end_isi_s=0.17),
+              _with(min_ibi_s=0, min_duration_s=0)):
+        assert B.validate(p) == [], (p, B.validate(p))
+        B.detect([0.0, 0.01, 0.02], p)
+    probs = B.validate(_with(max_begin_isi_s=0.3, max_end_isi_s=0.2))
+    assert len(probs) == 1 and "max_begin_isi_s" in probs[0] and "max_end_isi_s" in probs[0], \
+        probs
+    try:
+        B.detect([0.0, 0.01, 0.02], _with(max_begin_isi_s=0.3, max_end_isi_s=0.2))
+    except B.BurstError:
+        pass
+    else:
+        raise AssertionError("detect accepted a > b")
     assert len(B.validate("x")) == 1
-    print("[T64g] 4 bad trains and %d single parameter faults refused, each named once"
-          % len(faults))
+    print("[T64g] 4 bad trains and %d single parameter faults refused, each named once; "
+          "g = 0, D_min = 0, a = b accepted; a > b refused naming both keys" % len(faults))
 
 
 # ------------------------------------------------------------ T64h
 
+def _session_suite():
+    """Block 49's suite as a module, for its planted case (the bundle and the
+    Session); needs the Sbi-extractor's checkout."""
+    if not (os.environ.get("SBIX_CLONE") or os.environ.get("SBIX_DIR")):
+        raise unittest.SkipTest("needs SBIX_CLONE or SBIX_DIR (the session's planted case)")
+    path = os.path.join(HERE, "test_smoke_tool_session.py")
+    spec = importlib.util.spec_from_file_location("_t49_suite", path)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
 def test_t64h_session():
-    """T64h: Session.statistics with the three burst keys and Session.bursts."""
-    raise NotImplementedError("Session not extended: the contract conflicts with "
-                              "test_smoke_tool_session.py T49b (see the block's ISSUE report)")
+    """T64h: Session.statistics keeps block 49's three keys and values and adds
+    the three burst keys; Session.bursts; bad parameters give SessionError."""
+    from scipy.stats import variation
+    from sbitool import session
+    assert session.STAT_KEYS == ("n", "rate_hz", "isi_cv")
+    assert session.BURST_STAT_KEYS == ("burst_count", "burst_rate_per_min",
+                                       "burst_spike_fraction")
+    T49 = _session_suite()
+    try:
+        c = T49._case()
+        S = c["S"]
+        T = c["n_samples"] / T49.FS
+        times = T49._times(c)
+        dense = {"max_begin_isi_s": 2.0, "max_end_isi_s": 3.0, "min_ibi_s": 0.0,
+                 "min_duration_s": 0.0, "min_spikes": 2}
+        n_el, n_burst = 0, 0
+        for par in (None, dense):
+            for a, b, t0, t1 in ((None, None, 0.0, T), (2.5, 17.25, 2.5, 17.25),
+                                 (0.0, 1.6, 0.0, 1.6)):
+                st = S.statistics(a, b, bursts=par)
+                bt = S.bursts(a, b, bursts=par)
+                assert sorted(st) == sorted(times) == sorted(bt)
+                for e, t in times.items():
+                    v = st[e]
+                    assert tuple(v) == session.STAT_KEYS + session.BURST_STAT_KEYS, tuple(v)
+                    tt = t[(t >= t0) & (t < t1)]
+                    # block 49's three keys, the same computation as the session's
+                    assert v["n"] == tt.size and isinstance(v["n"], int)
+                    assert v["rate_hz"] == tt.size / (t1 - t0)
+                    cv = float(variation(np.diff(tt))) if tt.size >= 4 else None
+                    assert v["isi_cv"] == cv, (e, v["isi_cv"], cv)
+                    # the three new keys: bursts.detect / summary on the same spikes
+                    idx = B.detect(tt, par)
+                    sm = B.summary(int(tt.size), idx, t0, t1)
+                    assert {k: v[k] for k in session.BURST_STAT_KEYS} == sm, (e, v, sm)
+                    assert isinstance(bt[e], np.ndarray) and bt[e].dtype == np.float64
+                    assert bt[e].shape == (idx.shape[0], 2), (bt[e].shape, idx.shape)
+                    assert np.array_equal(bt[e], tt[idx].reshape(-1, 2))
+                    n_el += 1
+                    n_burst += idx.shape[0]
+        assert n_burst > 0, "no burst in the planted case: the comparison is vacuous"
+        # None = DEFAULTS
+        assert S.statistics() == S.statistics(bursts=dict(B.DEFAULTS))
+        # bad parameters, bad spans
+        for bad in (_with(min_spikes=1), _with(max_begin_isi_s=0.3, max_end_isi_s=0.2),
+                    {"min_spikes": 3}, "x", _with(foo=1)):
+            T49._refused(lambda: S.statistics(bursts=bad))
+            T49._refused(lambda: S.bursts(bursts=bad))
+        T49._refused(lambda: S.bursts(2.0, 1.0))
+    finally:
+        T49._cleanup()
+    print("[T64h] %d electrode-spans (defaults and a dense setting): block 49's 3 keys as "
+          "computed by it, the 3 burst keys equal to detect/summary, %d bursts' times equal; "
+          "5 bad parameter sets refused by both methods" % (n_el, n_burst))
 
 
 CHECKS = [("test_t64a_reference", test_t64a_reference),

@@ -27,9 +27,10 @@ class BurstError(ValueError):
 
 
 def validate(params):
-    """Every problem of a burst-parameter dict (exactly the keys of DEFAULTS;
-    the four times finite and > 0 [s]; min_spikes an integer >= 2), as a list
-    of strings."""
+    """Every problem of a burst-parameter dict, as a list of strings: exactly
+    the keys of DEFAULTS; the four times finite [s], with the bounds of sec.
+    2.8: max_begin_isi_s > 0, max_end_isi_s >= max_begin_isi_s, min_ibi_s >= 0,
+    min_duration_s >= 0; min_spikes an integer >= 2."""
     if not isinstance(params, dict):
         return ["the burst parameters must be a dict, got %r" % (type(params).__name__,)]
     problems = []
@@ -39,14 +40,25 @@ def validate(params):
         problems.append("missing burst parameter(s): %s" % ", ".join(missing))
     if extra:
         problems.append("unknown burst parameter(s): %s" % ", ".join(repr(k) for k in extra))
+    ok = {}
     for k in _TIME_KEYS:
         if k not in params:
             continue
         v = params[k]
         if isinstance(v, (bool, np.bool_)) or not isinstance(v, numbers.Real):
             problems.append("%s must be a number [s], got %r" % (k, v))
-        elif not (np.isfinite(float(v)) and float(v) > 0.0):
-            problems.append("%s must be finite and > 0 [s], got %r" % (k, v))
+        elif not np.isfinite(float(v)):
+            problems.append("%s must be finite [s], got %r" % (k, v))
+        elif k == "max_begin_isi_s" and not float(v) > 0.0:
+            problems.append("max_begin_isi_s must be > 0 [s], got %r" % (v,))
+        elif k in ("min_ibi_s", "min_duration_s") and not float(v) >= 0.0:
+            problems.append("%s must be >= 0 [s], got %r" % (k, v))
+        else:
+            ok[k] = float(v)
+    if "max_begin_isi_s" in ok and "max_end_isi_s" in ok \
+            and not ok["max_end_isi_s"] >= ok["max_begin_isi_s"]:
+        problems.append("max_end_isi_s (%r) must be >= max_begin_isi_s (%r) [s]"
+                        % (params["max_end_isi_s"], params["max_begin_isi_s"]))
     if "min_spikes" in params:
         v = params["min_spikes"]
         if isinstance(v, (bool, np.bool_)) or not isinstance(v, numbers.Integral):
