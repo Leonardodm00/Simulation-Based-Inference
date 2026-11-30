@@ -10201,8 +10201,16 @@ the session engine (block 49). The definitions are those the prototypes were che
   oracle with the library's class directly), 0.0 at completion, None without a total; a bound total keeps
   `total_is_bound` True and lets `finish` end below it; `json.dumps(record, allow_nan=False)` succeeds;
   every misuse refused; `null()` accepts every call.
+- Settled at the gate (2026-11-30, the implementer's report; tqdm 4.70.1): the rate is `ema_dn() / ema_dt()`
+  of two `tqdm.std.EMA(0.3)` per stage, fed at an update only when units were added AND time passed
+  (tqdm's own condition), the reference point moving only then; after `finish` with an unknown total
+  `remaining_s` stays None; `elapsed_s` stops at `finish`; before the first `start` the record has stage
+  None and index 0; a `detail` that is not JSON-serialisable is refused at the update; with a bound total
+  `done` may pass the bound.
 - Depends on: none. Roadmap `tool`, step S6.
-- Status: drafted (interface 2026-11-30; wave V1).
+- Status: implemented 2026-11-30 (wave V1, an implementer agent; `c4589f8`); verified: its suite 7 of 7 (eight
+  values of `remaining_s` equal to the library's class fed the same updates; 32 misuses refused) -- the
+  implementer's run and the orchestrator's at the gate. NOT DONE: no engine reports with it yet.
 
 ## 6. Pipeline entry points
 
