@@ -10303,8 +10303,19 @@ the session engine (block 49). The definitions are those the prototypes were che
   a traversal refused; `encode`'s refusals and `decode(encode(x))` on arrays of the four dtypes; `main`'s
   argument errors (2) and an engine's refusal (3, with a patched constructor); once on a real socket:
   `serve` on port 0, `urllib.request` on `/api/info` with the token, a wrong Host refused, shutdown.
+- Settled at the gate (2026-11-30, the implementer's report; Flask 3.1.3, Werkzeug 3.1.9, verified by
+  running): `serve` gives the app the port it bound for the Host check (so `--port 0` is checked too);
+  busy is global: a call is refused while ANY job is queued or running, whichever engine it is on, and two
+  short calls are made one after the other under one lock; `GET /api/jobs` returns `{"jobs": [...]}`;
+  DELETE returns `{"job", "state": "cancelled"}` or `{"job", "forgotten": true}`, 404 for an unknown id;
+  job ids are "1", "2", ...; `args` may be absent and may not hold `progress`; the token is checked before
+  the Host and both before routing; every TypeError of an engine's method is a 400 (an argument error
+  cannot be told from an internal one); `decode` turns "|u1" back into a bool array; `--recording-adapter`
+  defaults to `--adapter`; a port that cannot be bound exits 2.
 - Depends on: 49, 68 (their methods' names only), 71. Roadmap `tool`, step S6.
-- Status: drafted (interface 2026-11-30; wave V4).
+- Status: implemented 2026-11-30 (wave V4, an implementer agent; `c0a9e84`); verified: its suite 7 of 7 with
+  fake engines, once on a real socket (the implementer's runs, six times, and the orchestrator's at the
+  gate); six deliberate faults each caught. NOT RUN: with the real engines (block 68 did not exist).
 
 ## 6. Pipeline entry points
 
