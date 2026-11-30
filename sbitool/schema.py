@@ -49,6 +49,13 @@ PREPROCESSING_PARAMS = {
     "bandpass_filter": ("freq_min", "freq_max", "filter_order"),
     "common_reference": ("operator", "by"),
 }
+# [2026-11-30; SPEC block 59] the lowest band-pass low cut freq_min [Hz] accepted: SpikeInterface
+# 0.106.0's HIGHPASS_ERROR_THRESHOLD_HZ (spikeinterface/preprocessing/filter.py), below which its
+# bandpass_filter refuses to run (a lower cut needs a margin longer than its chunks, leaving
+# artefacts at the chunk edges) unless ignore_low_freq_error, which the tool never passes. Refused
+# at declaration so that a valid extraction is never refused at read time; the suite asserts it
+# equals the library's.
+BANDPASS_MIN_FREQ_HZ = 100.0
 PREPROCESSING_OPERATORS = ("median", "average")
 PREPROCESSING_BY = ("all", "probe_row")
 # extraction["detection"]: None, or exactly these (D-176; SpikeInterface's detect_peaks)
@@ -273,6 +280,10 @@ def _preprocessing(probs, path, steps):
             if "filter_order" in par:
                 _int(probs, _join(pp, "filter_order"), par["filter_order"], 1)
             lo, hi = par.get("freq_min"), par.get("freq_max")
+            if _is_num(lo) and 0 < lo < BANDPASS_MIN_FREQ_HZ:
+                probs.append("%s %s is below %g Hz, the lowest low cut SpikeInterface's "
+                             "band-pass accepts (a lower one leaves artefacts at its chunk "
+                             "edges)" % (_join(pp, "freq_min"), _r(lo), BANDPASS_MIN_FREQ_HZ))
             # compared only when both are valid on their own (each has its own problem)
             if _is_num(lo) and _is_num(hi) and lo > 0 and hi > 0 and not lo < hi:
                 probs.append("%s %s is not below %s %s: the band is empty"

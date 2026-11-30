@@ -186,8 +186,16 @@ def test_t59a_validator():
     assert "preprocessing" in S.EXTRACTION_OPTIONAL_KEYS
     assert "preprocessing" not in S.EXTRACTION_KEYS
     assert S.EXTRACTION_OPTIONAL_KEYS[0] == "mfr_max_hz"     # block 63's key keeps its place
+    # the lower bound of the low cut is the library's own (a change of the library is seen here)
+    try:
+        from spikeinterface.preprocessing.filter import HIGHPASS_ERROR_THRESHOLD_HZ
+    except ImportError as exc:
+        raise unittest.SkipTest("spikeinterface not installed (%s)" % exc)
+    assert S.BANDPASS_MIN_FREQ_HZ == float(HIGHPASS_ERROR_THRESHOLD_HZ), (
+        S.BANDPASS_MIN_FREQ_HZ, HIGHPASS_ERROR_THRESHOLD_HZ)
     valid = [None, [], [BAND], [CMR_ALL], [CAR_ROW], [BAND, CMR_ROW], [CMR_ALL, BAND],
-             [dict(BAND, params=dict(BAND["params"], freq_min=1, freq_max=2, filter_order=8))]]
+             [dict(BAND, params=dict(BAND["params"], freq_min=100, freq_max=200, filter_order=8))],
+             [dict(BAND, params=dict(BAND["params"], freq_min=100.0))]]
     for v in valid:
         assert S.validate_preprocessing(v) == [], (v, S.validate_preprocessing(v))
 
@@ -216,6 +224,9 @@ def test_t59a_validator():
         ([bp(margin_ms=10.0)], ["unknown key preprocessing[0].params.margin_ms"], 1),
         ([bp(freq_min=3000.0)], ["preprocessing[0].params.freq_min", "freq_max", "empty"], 1),
         ([bp(freq_min=4000.0)], ["preprocessing[0].params.freq_min", "freq_max", "empty"], 1),
+        ([bp(freq_min=99.9)], ["preprocessing[0].params.freq_min", "below 100 Hz",
+                               "SpikeInterface"], 1),
+        ([bp(freq_min=1.0, freq_max=2.0)], ["preprocessing[0].params.freq_min", "100"], 1),
         ([bp(freq_min=0.0)], ["preprocessing[0].params.freq_min"], 1),
         ([bp(freq_min=-5.0)], ["preprocessing[0].params.freq_min"], 1),
         ([bp(freq_max=float("inf"))], ["preprocessing[0].params.freq_max"], 1),
@@ -517,12 +528,13 @@ def test_t59f_read_time():
         _refused(lambda: si.preprocess(rec, [step]), "Nyquist")
         _refused(lambda: si.from_recording(rec, det, preprocessing=[step]), "Nyquist")
         n += 1
-    # spikeinterface itself refuses a freq_min below its HIGHPASS_ERROR_THRESHOLD_HZ (100 Hz
-    # in 0.106.0; not stated in SPEC block 59): passed on as a RecordingError
+    # a freq_min below schema.BANDPASS_MIN_FREQ_HZ (the library's own bound) is refused by the
+    # validator through preprocess: it never reaches the library
     low = {"name": "bandpass_filter",
            "params": {"freq_min": 50.0, "freq_max": 3000.0, "filter_order": 2}}
-    _refused(lambda: si.from_recording(rec, det, preprocessing=[low]), "refused by the library",
-             "too low")
+    msg = _refused(lambda: si.from_recording(rec, det, preprocessing=[low]),
+                   "the preprocessing is refused", "preprocessing[0].params.freq_min", "100 Hz")
+    assert "refused by the library" not in msg, msg
     n += 1
     # just below Nyquist is accepted
     ok = {"name": "bandpass_filter",
@@ -572,7 +584,7 @@ def test_t59f_read_time():
         n += 1
     srt = recordings.read(spath, "spikeinterface", reader="npz", n_samples=N, preprocessing=None)
     assert sorted(srt.spikes) == [0, 1]
-    print("[T59f] %d read-time refusals (Nyquist x3, the library's freq_min below 100 Hz, "
+    print("[T59f] %d read-time refusals (Nyquist x3, freq_min below the library's 100 Hz, "
           "positions missing x2, a one-channel row, invalid steps x2, a sorting x2); si.read "
           "on a raw folder equals from_recording's %d peaks"
           % (n, sum(v.size for v in r_read.spikes.values())))
