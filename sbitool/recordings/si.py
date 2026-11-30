@@ -329,6 +329,61 @@ def _signal(processed, ids, amplitude):
                           .astype(np.float32) for i, e in enumerate(ids)}}
 
 
+def _construct(cls, reader, path, reader_options):
+    """cls(path, **reader_options), any reader's failure as RecordingError."""
+    try:
+        return cls(path, **reader_options)
+    except Exception as exc:   # any reader's failure, named and passed on
+        raise RecordingError("spikeinterface: reader %r cannot read %r: %s: %s"
+                             % (reader, path, type(exc).__name__, exc)) from exc
+
+
+def open_raw(path, reader=None, **reader_options):
+    """The SpikeInterface raw recording (a BaseRecording) of the file at
+    `path`, opened by the recording extractor named `reader`, as
+    from_recording requires it: one segment, integer channel ids, each
+    once (specs/SPEC.md block 68). Opening is lazy: the library reads the
+    header, not the traces. RecordingError for a missing or unknown reader,
+    a reader that is a sorting's only, an object that is not a recording
+    (a sorting), several segments, channel ids that are not distinct
+    integers, and any failure of the reader."""
+    from spikeinterface.core import BaseRecording
+    from spikeinterface.extractors import (recording_extractor_full_dict,
+                                           sorting_extractor_full_dict)
+    if reader is None:
+        raise RecordingError("spikeinterface: `reader` not given; the format is never guessed: "
+                             "name a SpikeInterface extractor")
+    if reader not in recording_extractor_full_dict:
+        if reader in sorting_extractor_full_dict:
+            raise RecordingError("spikeinterface: reader %r reads spike trains (a sorting), not "
+                                 "raw voltage" % (reader,))
+        raise RecordingError("spikeinterface: unknown reader %r; the readers are the keys of "
+                             "spikeinterface.extractors' recording_extractor_full_dict and "
+                             "sorting_extractor_full_dict" % (reader,))
+    obj = _construct(recording_extractor_full_dict[reader], reader, path, reader_options)
+    if not isinstance(obj, BaseRecording):
+        raise RecordingError("spikeinterface: reader %r gave a %s, not a raw recording"
+                             % (reader, type(obj).__name__))
+    _check_raw(obj)
+    return obj
+
+
+def _check_raw(recording):
+    """RecordingError unless the recording has one segment and distinct
+    integer channel ids (what from_recording requires); returns the ids."""
+    if recording.get_num_segments() != 1:
+        raise RecordingError("spikeinterface: the recording has %d segments; a Recording is one "
+                             "segment" % recording.get_num_segments())
+    chans = list(recording.get_channel_ids())
+    ids = [_as_int(c) for c in chans]
+    if any(e is None for e in ids):
+        raise RecordingError("spikeinterface: channel ids %r are not all integers"
+                             % ([c for c, e in zip(chans, ids) if e is None],))
+    if len(set(ids)) != len(ids):
+        raise RecordingError("spikeinterface: two channels have one electrode id: %r" % (chans,))
+    return ids
+
+
 def read(path, reader=None, detection=None, name=None, preprocessing=None, **reader_options):
     """The Recording of the file at `path`, read by the SpikeInterface
     extractor named `reader` (a key of its recording or sorting extractor
@@ -362,11 +417,12 @@ def read(path, reader=None, detection=None, name=None, preprocessing=None, **rea
     if kind == "sorting" and preprocessing is not None:
         raise RecordingError("spikeinterface: preprocessing given for a sorting (reader %r); a "
                              "band-pass or a reference applies to raw voltage only" % (reader,))
-    try:
-        obj = cls(path, **reader_options)
-    except Exception as exc:   # any reader's failure, named and passed on
-        raise RecordingError("spikeinterface: reader %r cannot read %r: %s: %s"
-                             % (reader, path, type(exc).__name__, exc)) from exc
+    if kind == "recording":
+        # the reading part for raw voltage (block 68): one segment and integer channel ids
+        # are checked here, before the detection's own checks in from_recording
+        obj = open_raw(path, reader, **reader_options)
+    else:
+        obj = _construct(cls, reader, path, reader_options)
     if name is None:
         name = os.path.basename(os.path.normpath(str(path)))
     source = {"path": os.path.abspath(str(path)), "reader": reader,
