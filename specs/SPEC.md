@@ -10212,6 +10212,82 @@ the session engine (block 49). The definitions are those the prototypes were che
   values of `remaining_s` equal to the library's class fed the same updates; 32 misuses refused) -- the
   implementer's run and the orchestrator's at the gate. NOT DONE: no engine reports with it yet.
 
+### Block 50: the server and the command `view` (full entry; the outline of 2026-11-28 above is replaced)
+
+- Purpose: the engines over HTTP on the user's own machine (sec. 2.9, D-190 (1)): the session engine (block
+  49) and the workbench engine (block 68). Thin: it calls an engine's method with the arguments it was
+  sent and returns what it returned; no number is computed here.
+- Modules: `sbitool/server.py` (new); test `sbitool/tests/test_smoke_tool_server.py`. The contract commit
+  adds the command (`"view": "sbitool.server:main"` in `COMMANDS`) and `sbitool/web/index.html` (a
+  placeholder page; the front end is blocks 51 to 54).
+- Library: Flask 3 (its application object and test client; served by Werkzeug's `make_server(...,
+  threaded=True)`). Compared with Starlette + uvicorn (also installed): both serve static files and JSON on
+  127.0.0.1; the engines are synchronous and not thread-safe, so asynchronous handlers buy nothing; Flask's
+  test client needs no further package (Starlette's needs httpx, not installed), so the server is tested
+  without a socket. Long calls: one worker thread and a polled record (block 71); no websocket.
+- Public API:
+  - `encode(obj)` -> a JSON-serialisable value (`json.dumps(..., allow_nan=False)` succeeds on it): dict
+    keys become str; tuples become lists; numpy scalars become Python numbers; a float that is NaN or
+    infinite becomes None; a numpy array of at most `INLINE_MAX` = 64 elements becomes nested lists (same
+    rule for its NaN); a larger array becomes `{"__ndarray__": true, "dtype": d, "shape": [...], "b64":
+    <base64 of its C-order little-endian bytes>}` with d "<f4" for float32, "<f8" for other floats, "<i8"
+    for integers, "|u1" for bool (NaN kept in the bytes); None, bool, int, str unchanged; anything else is
+    refused (`ServerError`, a ValueError). `decode(obj)` -> the same value with every such dict turned back
+    into a numpy array of that dtype and shape (the inverse on arrays; for Python clients and the tests).
+  - `METHODS`: the methods a client may call, per engine -- `"workbench"`: recordings, open, describe,
+    metadata, chain, settings, set_settings, raw_view, detect, spikes, statistics, bursts, isi, kde, map,
+    boxes, regions, trace, window_bands, configuration, compliance, state; `"session"`: describe, spikes,
+    statistics, bursts, set_excluded, excluded, subregions, traces, windows, infer. `LONG`: those a client
+    should run as a job -- workbench: detect, raw_view; session: windows, infer.
+  - `create_app(engines, token, web_root=None, port=None) -> flask.Flask`: `engines` = {"workbench": object
+    or None, "session": object or None}.
+    - `GET /` (the index) and `GET /web/<path>`: files of `web_root` (default: the package's `web/`
+      folder), without the token (they hold no data); a path outside the folder is refused (404).
+    - Every `/api/` request needs the header `X-Sbitool-Token` equal to `token` (`hmac.compare_digest`),
+      else 401; and, when `port` is given, a `Host` header equal to `127.0.0.1:<port>` or
+      `localhost:<port>`, else 403 (a page of another origin cannot reach the engines through a name it
+      controls). A POST body must be a JSON object, else 400.
+    - `GET /api/info` -> `{"version", "engines": {name: bool}, "methods": METHODS, "long": LONG}`.
+    - `POST /api/call/<engine>/<method>`, body = the keyword arguments -> 200 `{"result":
+      encode(value)}`. A method outside `METHODS[engine]` (a private one included) -> 404; an engine
+      that is None -> 409 `{"error": "no <engine> is open"}`; while a job runs -> 409 `{"error": "busy",
+      "job": id}` (an engine is used by one thread at a time; the client shows its waiting mark and
+      asks again); a ValueError (the engines' refusals are ValueErrors) or a TypeError from the
+      arguments -> 400 `{"error": <its first line>}`; any other exception -> 500 `{"error": "<type>:
+      <first line>"}` and the traceback on the server's stderr.
+    - `POST /api/jobs`, body `{"engine", "method", "args"}` -> 202 `{"job": id}`: the call is queued for
+      ONE worker thread and made with `progress=` a callable that keeps the latest record it is given
+      (block 71's) on the job. `GET /api/jobs/<id>` -> `{"job", "engine", "method", "state": "queued" |
+      "running" | "done" | "failed" | "cancelled", "progress": record or None, "result" (done) or "error"
+      (failed)}`; `GET /api/jobs` -> the jobs without their results; `DELETE /api/jobs/<id>`: a queued
+      job is cancelled (200), a running one cannot be interrupted (409, saying so), a finished one is
+      forgotten (200). The last `KEEP_JOBS` = 32 finished jobs are kept. The same refusals as a call
+      (404, 409 no engine) are given at once, at the POST.
+  - `serve(app, host="127.0.0.1", port=0) -> (server, url)`: the Werkzeug server (not yet serving:
+    `server.serve_forever()` is the caller's) and its base URL; the host is 127.0.0.1 or localhost,
+    anything else is refused (a cluster is reached through an SSH tunnel, sec. 2.9).
+  - `main(argv) -> int`: `view [--recordings FOLDER --adapter NAME [--pattern GLOB] [--option KEY=VALUE
+    ...]] [--bundle FILE --recording PATH [--recording-adapter NAME] [--recording-option KEY=VALUE ...]]
+    [--port N] [--no-browser]`: at least one of the two engines; builds them (`workbench.Workbench`,
+    `session.Session`; imported only here), makes a token (`secrets.token_urlsafe(32)`), prints `sbitool
+    view: <url>/?token=<token>` and opens it with `webbrowser.open` unless `--no-browser`; serves until
+    interrupted. 0 at a normal end, 2 on the arguments, 3 when an engine refuses what it was given. The
+    `KEY=VALUE` options are parsed as the `windows` command parses them (use its function).
+- Custom code: none (routing, a queue, a codec).
+- Test oracles (Flask's test client, fake engines defined in the test -- plain objects with a few
+  methods; no real engine is needed): a missing and a wrong token 401; a foreign Host 403; info; a call's
+  result through `decode(json)` equal to the engine's value (a float32 array of 1000 values bit for bit, a
+  small array inline, NaN to None, int keys to str, nested); the 404s, the 409 without an engine, a
+  ValueError to 400 with its line, a TypeError to 400, another error to 500; a job seen queued, running
+  with its progress records in order (the fake method calls `progress` and waits on events the test
+  sets), done with its result; a second job queued behind the first and cancelled; deleting the running
+  one refused; a call during a job 409 busy with the job's id; the index without a token, `/web/` files,
+  a traversal refused; `encode`'s refusals and `decode(encode(x))` on arrays of the four dtypes; `main`'s
+  argument errors (2) and an engine's refusal (3, with a patched constructor); once on a real socket:
+  `serve` on port 0, `urllib.request` on `/api/info` with the token, a wrong Host refused, shutdown.
+- Depends on: 49, 68 (their methods' names only), 71. Roadmap `tool`, step S6.
+- Status: drafted (interface 2026-11-30; wave V4).
+
 ## 6. Pipeline entry points
 
 | Command | Purpose | Minimal configuration for testing | Expected runtime |

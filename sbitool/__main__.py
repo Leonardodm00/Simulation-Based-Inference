@@ -23,6 +23,7 @@ COMMANDS = {
     "verify": "sbitool.verify:main",                 # block 47
     "smoke": "sbitool.smoke:main",                   # block 57
     "run": "sbitool.run:main",                       # block 55
+    "view": "sbitool.server:main",                   # block 50
 }
 
 
