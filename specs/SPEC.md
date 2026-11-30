@@ -9237,15 +9237,66 @@ is on `sci/pipeline` (the pipeline's fixes, D-216). The points under "To agree" 
 
 ### Block 56: the local runner
 
-- Purpose: the chain runs on the user's computer as well as on a cluster (D-206): the sequencer hands a job to
-  a runner; today the only runner is PBS. A second runner starts the same job scripts as local processes
-  under the configuration's core cap.
-- Modules: `sbitool/runner_local.py` (new) and the sequencer's hand-over to a runner (in `hpc/pipeline`, on
-  `sci/pipeline`: a block of its own there when the interface is agreed).
-- To agree: which stages may run locally (the simulated bank is the large one); the core rule locally; GPU;
-  what a local run records so that the run sheet and the evaluation read it as they read a cluster run.
+- Purpose: the chain runs on the user's computer as well as on a cluster (D-206). The sequencer talks to its
+  scheduler through four commands only -- `qsub`, `qstat -x -f`, `qselect`, `qdel` (`hpc/pipeline/pbs.py`:
+  the executables are the first on PATH, or those named by PIPELINE_QSUB, PIPELINE_QSTAT, PIPELINE_QSELECT,
+  PIPELINE_QDEL; read 2026-11-30 at sci/pipeline 23c17ad) -- so the hand-over to a runner already exists:
+  the local runner is those four commands, answering as PBS Pro does and running each job script as a local
+  process. The sequencer is not changed.
+- Module: `sbitool/runner_local.py` (new); test `sbitool/tests/test_smoke_tool_runner_local.py`.
+- Public API:
+  - `install(folder) -> list[str]`: writes four executable files `qsub`, `qstat`, `qselect`, `qdel` in
+    `folder` (created), each a two-line bash script that execs `<sys.executable> -m sbitool.runner_local
+    <command> "$@"` with the package's parent folder on PYTHONPATH; returns their paths. LF only.
+  - `environment(folder, spool, cores=None) -> dict`: the variables to add to a process's environment so
+    that the sequencer uses the runner: PATH with `folder` first, SBITOOL_LOCAL_SPOOL = `spool`,
+    SBITOOL_LOCAL_CORES = the cap (None: `os.cpu_count()`).
+  - `main(argv) -> int`: `<command> <the command's own arguments>`; the module runs as
+    `python3 -m sbitool.runner_local`.
+- The commands (the subset the pipeline uses; an option outside it is refused with exit status 2 and a
+  message naming it, never ignored silently -- enumerate what `hpc/pipeline` and the launchers it starts
+  pass, and state the list in the docstring):
+  - `qsub [options] script [-- args]`: records the job in the spool, prints its id `<n>.local` (arrays
+    `<n>[].local`), starts a detached process that runs the script with bash when the job may start. Honoured:
+    `-N`, `-o` (with `^array_index^`), `-j oe`, `-v` (the variables, and PBS_JOBID, PBS_O_WORKDIR,
+    PBS_ARRAY_INDEX, NCPUS in the job's environment), `-J a-b[:s]`, `-h`, `-a`, `-W
+    depend=afterok|afterany:<id>[:<id>...]`, `-l select=1:ncpus=<c>[:mem=...][:ngpus=...]`, `-l
+    walltime=`. Recorded and not enforced: `-q`, `mem`, `ngpus` (the computer has no queues; memory and GPUs
+    are whatever it has).
+  - When a job starts: its dependencies and holds are met AND the cores of the running jobs plus its own
+    `ncpus` do not exceed the cap; among the jobs that may start, the lowest job number first. A job that
+    asks more cores than the cap counts as the whole cap (it runs alone); its record says so. The elements
+    of an array each count their own `ncpus` and start under the same rule.
+  - As PBS Pro: `afterok` on a plain job that failed ends the dependent unrun (state F, Exit_status -1... as
+    the pipeline's test scheduler `hpc/pipeline/tests/fake_pbs/fake_pbs.py` models it, which was written
+    against davinci's measured behaviour: follow that file's documented semantics for dependencies, arrays,
+    `-h`, `-a`, qdel, and the leftover processes of a finished job; none of its fault switches).
+    A job past its walltime is killed (its process group) and finishes with Exit_status 271.
+  - `qstat -x -f <id>`: a record in PBS Pro's layout with the fields `pbs.parse_qstat` reads (job_state,
+    Exit_status, resources_used.walltime, array_state_count, Output_Path, exec_host =
+    `<hostname>/0*<ncpus>`, Variable_List, comment); an unknown id: `qstat: Unknown Job Id <id>`, exit
+    status 153.
+  - `qselect [-u user] [-N name] [-s states] [-x]`, `qdel <id>`: as the test scheduler documents them.
+- Settled (Claude's, under D-226; the outline's "to agree"): every stage may run locally (nothing is
+  refused for its size: the cap and the user's patience decide); the core rule is the cap above; no GPU
+  scheduling; a local run records what a cluster run records because the sequencer reads the same qstat
+  fields, so the run sheet and the evaluation need no change.
+- Custom code: the queue (a spool folder, a lock with `fcntl.flock`, detached processes); no library
+  offers PBS's command line over local processes. Marked `# Custom:`.
+- Test oracles: with a cap of 2 and a temporary spool: three one-core jobs that each write their start and
+  end time -- never more than two run at once, and they start in submission order; a 4-core job under a
+  cap of 2 runs alone; `afterok` after a failed job ends unrun and after a passed one runs; `afterany` runs
+  after both; an array `-J 0-3` runs every element with its PBS_ARRAY_INDEX and its own output file, and
+  its qstat record holds array_state_count; `-v` variables and PBS_JOBID reach the script; a job past a 1 s
+  walltime finishes with 271; `-h` then `qdel` ends it unrun; `qselect -N`; `qstat` of an unknown id; every
+  record parsed by the pipeline's own `pbs.parse_qstat` (imported from `hpc/pipeline`) into the state and
+  exit status expected; an unsupported option refused; and one end-to-end run: the pipeline's sequencer on
+  the synthetic graph its own tests use (`hpc/pipeline/tests/synthetic_graph.py` or the smallest existing
+  equivalent), with the runner's folder first on PATH instead of the test scheduler's, reaching the end
+  state its own test expects (if no existing test can be driven this way without the fault switches, say
+  so in the report rather than writing a new pipeline test).
 - Depends on: none. Roadmap `tool`, step S5.
-- Status: drafted (outline 2026-11-29).
+- Status: drafted (interface 2026-11-30; wave H).
 
 ### Block 57: one command for the smoke tests
 
@@ -9282,8 +9333,16 @@ is on `sci/pipeline` (the pipeline's fixes, D-216). The points under "To agree" 
   the skip's reason, the exit status of `main`, the table's rows; `--list`; an unknown suite refused naming
   the known ones; the default set of this repository lists every `test_smoke_tool_*.py` but its own; the
   suite never runs itself.
+- Settled at the gate (2026-11-30, the implementer's report): `run_suite` takes the suite's working folder
+  from its path (three levels up for a package suite, the parent of the enclosing `hpc` for a pipeline one);
+  two pipeline files may share a stem (`hpc/dsn/smoke_test_loss_type_wiring.py` and its copy under
+  `Smoke_Tests/`): both are listed and the name runs both; the checks cell reads "passed/total", "-" when
+  the suite prints no table; a named suite outside the listed set (a pipeline suite without
+  `--with-pipeline`, the command's own suite) is refused with 3.
 - Depends on: none. Roadmap `tool`, step S5.
-- Status: drafted (interface 2026-11-30; wave G).
+- Status: implemented 2026-11-30 (wave G, an implementer agent; `bbc2cff`); verified: its suite 4 of 4 (the
+  implementer's run and the orchestrator's at the gate); on this repository `--list` gives 10 package
+  suites and 104 pipeline ones. NOT RUN: the pipeline group as a whole through the command.
 
 ### Block 58: folders of recordings, and saved results
 
@@ -9398,29 +9457,94 @@ is on `sci/pipeline` (the pipeline's fixes, D-216). The points under "To agree" 
 
 ### Block 60: the noise level and the peak amplitude per electrode
 
-- Purpose: the detector estimates each channel's noise level and finds each peak's amplitude, and the adapter
-  discards both. Keep them with the recording and show them per electrode (D-207: "more statistics").
-- Modules: `sbitool/recordings/si.py`, `sbitool/interfaces.py` (`Recording`), `sbitool/session.py`.
-- Read in the library (SpikeInterface 0.106.0, 2026-11-29): `detect_peaks` leaves the noise level it estimated
-  on the recording it was given, as the channel property `noise_level_mad_raw`; the adapter does not read it.
-- To agree: the estimator's name and unit as shown (SpikeInterface's noise level is MAD-based; microvolts
-  need the recording's gain, else the recording's own unit is shown and said); which summary of the peak
-  amplitudes (median, and a spread); what a spike-train recording shows (nothing: it has no voltage).
-- Depends on: 59 (noise and amplitudes are those of the signal the detection saw), 49. Roadmap `tool`, step S6.
-- Status: drafted (outline 2026-11-29).
+- Purpose: the detector estimates each channel's noise level and each peak's amplitude, and the adapter
+  discards both. Keep them with the recording and give them per electrode (D-207: "more statistics").
+- Modules: `sbitool/recordings/si.py`, `sbitool/interfaces.py`, `sbitool/session.py`; test
+  `sbitool/tests/test_smoke_tool_signal.py`.
+- Verified by running (SpikeInterface 0.106.0, 2026-11-30, a 4-channel `NumpyRecording`): `detect_peaks`
+  (method "by_channel") returns a structured array with the fields `sample_index`, `channel_index`,
+  `amplitude`, `segment_index`; `amplitude` is the trace's value at the peak in the recording's own unit
+  (negative for a negative peak); it leaves on the recording the channel property `noise_level_mad_raw`
+  (float32, one value per channel, the recording's own unit); a recording with gains has
+  `has_scaleable_traces()` True and `get_channel_gains()`; `bandpass_filter` keeps the gains.
+- `interfaces.Recording` gains one field, `signal: Optional[dict] = None` (after `source`). None for spike
+  trains. For raw voltage, with E the electrode ids of `spikes`:
+  - `"unit"`: "uV" when the recording has gains (every value below multiplied by its channel's gain; the
+    offset is not applied: amplitudes and noise levels are differences from the baseline the detector
+    used), else "raw" (the file's own unit, said as such wherever it is shown);
+  - `"noise_level"`: {e: float}, e in E -- the detector's noise level of the channel, i.e. SpikeInterface's
+    `get_noise_levels` (method "mad": the median absolute deviation scaled to a standard deviation under
+    normality, on random chunks with seed `NOISE_SEED`), on the signal the detection saw (after block 59's
+    steps);
+  - `"amplitude"`: {e: (n_e,) float32}, e in E -- the amplitude of each spike of `spikes[e]`, in the same
+    order (signed: negative for a negative peak).
+  `Recording.check` validates it (keys, the same electrodes, lengths equal to the trains', finite values,
+  noise levels >= 0).
+- `si.from_recording` fills `signal`; `from_sorting` and the ptrain adapter leave None.
+- `Session.statistics(...)` (block 49, as extended by block 64) gains, per electrode, `"noise_level"`,
+  `"amp_median"`, `"amp_q25"`, `"amp_q75"` (`numpy.quantile`, method "linear", of the signed amplitudes of
+  the spikes in [t0, t1); None when the span holds no spike of the electrode) and `"snr"` =
+  |amp_median| / noise_level (None when either is None or the noise level is 0); all five None for a
+  spike-train recording. `Session.info()` gains `"signal_unit"` ("uV", "raw" or None). The existing keys
+  keep their values bit for bit.
+- Settled (Claude's, under D-226): the estimator is named as the library names it ("noise level, MAD"),
+  the unit is microvolts when the file gives gains and the file's own unit otherwise; the summary of the
+  amplitudes is the median and the two quartiles (the box plots' convention, D-224); a spike-train
+  recording shows nothing.
+- Custom code: none (a selection by channel, `numpy.quantile`).
+- Test oracles: on a seeded synthetic recording with planted negative peaks of known amplitudes on known
+  channels and Gaussian noise of known standard deviation per channel: each planted spike's amplitude is the
+  trace's value at its sample (exact), the noise level is within 10 % of the planted standard deviation
+  (state the measured ratio) and equals `spikeinterface.core.get_noise_levels` called with the same seed
+  and method; with gains 0.5 the unit is "uV" and every value is half the raw one; without gains "raw";
+  the amplitudes align with `spikes[e]` after the sort; `statistics` over a span that holds k planted
+  spikes gives their median and quartiles (numpy by hand), None in an empty span, and the three keys of
+  block 49 and the three of block 64 unchanged; a sorting and a ptrain recording have `signal` None and
+  the five values None; `check` refuses a `signal` with a missing electrode, a length that differs, a NaN.
+- Depends on: 59 (the signal the detection saw), 64, 49. Roadmap `tool`, step S6.
+- Status: drafted (interface 2026-11-30; wave H).
 
 ### Block 61: the window length and the smoothing checked against the bank
 
-- Purpose: `export._extraction_vs_bank` compares the bin width and the electrodes per region with the bank;
-  the window length W and the smoothing width are not compared, and no bank records the smoothing width. A
-  bundle whose extraction differs from its bank's in either must be refused at export, and the workbench's
-  compliance mark (D-207) must rest on a check the code makes.
-- Modules: `sbitool/export.py`; the bank's sidecar on the pipeline side (a block of its own on
-  `sci/pipeline` when the interface is agreed).
-- To agree: what the bank's sidecar records from now on; what export does with a bank that predates the
-  record (refuse, or accept with the card saying it was not checked).
+- Purpose: `export._extraction_vs_bank` compares the bin width and the electrodes per region with the
+  simulated bank; the window length W and the smoothing width are not compared. A bundle whose networks or
+  extraction differ from its bank's in either is refused at export, and what was and was not compared is
+  written in the manifest, so that the workbench's compliance mark (D-207) rests on a check the code made.
+- Modules: `sbitool/export.py`, `sbitool/schema.py`; test `sbitool/tests/test_smoke_tool_bankcheck.py`.
+- Read in the code (2026-11-30): the bank's sidecar (`hpc/joint/stage1/latent_bank.py`, `CONTRACT_FIELDS`)
+  always holds `W` (int, samples) and `w_size` [s]; no sidecar holds the smoothing width; the sidecar's
+  `provenance` dict is outside the contract digest, so a key added there changes no existing bank's
+  digest. The networks' W is the checkpoints' `meta["W"]`, already required equal across the members.
+- Rule:
+  - W: the members' W must equal the sidecar's `W` (integers, exact); refused otherwise.
+  - smoothing: where the sidecar holds `provenance.extraction.gaussian_window_s` [s] (the record the
+    pipeline's bank writers add from 2026-11-30: its own block on `sci/pipeline` and in the Sbi-extractor),
+    the extraction's `gaussian_window_s` must equal it (`math.isclose`, rel_tol 1e-12, abs_tol 0); refused
+    otherwise. Where the sidecar holds no such record (every bank written before): accepted, and recorded
+    as not compared.
+  - the same for `mfr_threshold_hz` and `mfr_max_hz` against `provenance.extraction.mfr_threshold_hz` /
+    `.mfr_max_hz` where the sidecar holds them AND `provenance.extraction.rate_rule` is "applied" (a real
+    bank); a simulated bank holds them with `rate_rule` "recorded, not applied" (D-005: the simulated tile
+    has no electrode-level rate rule), and then nothing is compared and the manifest says so.
+  - the manifest's `provenance` gains the optional key `extraction_vs_bank`: {name: outcome} for the names
+    `w_size_s`, `W`, `electrodes_per_subset`, `gaussian_window_s`, `mfr_threshold_hz`, `mfr_max_hz`, each
+    outcome one of "equal", "not recorded by the bank", "recorded by the bank, not applied to simulated
+    data"; absent from a bundle without extraction and from every bundle exported before. `schema`
+    validates the key when present (exactly those names and outcomes); `validate_manifest` accepts its
+    absence.
+- Settled (Claude's, under D-226): a bank that predates the record is accepted and the manifest says what
+  was not compared (refusing would make every existing bank unexportable); the record lives in the
+  sidecar's provenance, not in its contract (the digests of the existing banks stay valid).
+- Custom code: none.
+- Test oracles: on stub sidecars: W equal passes and differing is refused naming both values; the
+  smoothing equal, differing (refused), absent (accepted, "not recorded by the bank"); the rate thresholds
+  under "applied" (equal / refused) and under "recorded, not applied" (never refused, outcome says so);
+  the manifest of an export made by the existing export fixture (the one `test_smoke_tool_export.py` or its
+  equivalent builds; find it) holds `extraction_vs_bank` with the outcomes expected and still validates; a
+  manifest without the key validates; a key with an unknown name or outcome is refused by the validator;
+  the existing export, bundle, card and verify suites still pass.
 - Depends on: 41. Roadmap `tool`, step S3.
-- Status: drafted (outline 2026-11-29).
+- Status: drafted (interface 2026-11-30; wave H).
 
 ### Block 63: the upper firing-rate threshold in the extraction
 
@@ -9497,6 +9621,29 @@ is on `sci/pipeline` (the pipeline's fixes, D-216). The points under "To agree" 
   parameters refused.
 - Depends on: 49. Roadmap `tool`, step S6.
 - Status: drafted (interface 2026-11-30; wave G).
+
+### Block 65: the bundle's preprocessing reaches the reader
+
+- Purpose: block 59 gave the adapter the band-pass and the reference; this block passes the bundle's
+  `extraction.preprocessing` to it wherever the tool reads raw voltage for a bundle, as it passes
+  `extraction.detection`, and refuses the user's own (D-190 (4): the extraction is the model's).
+- Modules: `sbitool/windows.py`, `sbitool/infer.py`; test `sbitool/tests/test_smoke_tool_wiring.py`.
+- Rule: in `windows._read_recording` / `windows.from_file`, the bundle's `extraction.get("preprocessing")`
+  goes to the spikeinterface adapter together with the detection, and only when the file is raw voltage
+  (the existing two-step read: as spike trains first, then with the detection); `from_file`'s result and its
+  `meta` gain `preprocessing_applied` (the steps when they were applied, None otherwise). An option named
+  `preprocessing` in the user's options is refused by `from_file` (WindowsError) and by the `infer` and
+  `windows` commands (EXIT_ARGS), with the sentence used for `detection`. The session reads through
+  `from_file` and needs no change.
+- Custom code: none.
+- Test oracles: on a small synthetic raw recording saved to a temporary folder in a format the adapter
+  reads, with a common-mode sine that hides planted peaks: `from_file` with a bundle manifest whose
+  extraction holds the band-pass and the reference finds the planted peaks and reports
+  `preprocessing_applied`; the same manifest without the key finds what today's code finds and reports
+  None; a spike-train file reports None whatever the manifest holds; the user's `preprocessing` option is
+  refused by the function and by both commands; the existing windows, infer and session suites pass.
+- Depends on: 59, 44. Roadmap `tool`, step S4.
+- Status: drafted (interface 2026-11-30; wave H).
 
 ## 6. Pipeline entry points
 
