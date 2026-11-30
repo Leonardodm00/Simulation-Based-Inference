@@ -7,6 +7,7 @@ CONTRACT (wave A): the signatures are fixed.
 Pure ASCII, LF only.
 """
 
+import copy
 import math
 import os
 
@@ -14,7 +15,7 @@ import numpy as np
 
 from sbitool.interfaces import Recording
 from sbitool.recordings import RecordingError, _checked
-from sbitool.schema import DETECTION_KEYS
+from sbitool.schema import DETECTION_KEYS, validate_preprocessing
 
 # The seed of the random chunks on which spikeinterface's get_noise_levels
 # estimates each channel's MAD-based noise level (detect_peaks' default
@@ -159,11 +160,93 @@ def _positions_of(recording):
     return out
 
 
-def from_recording(recording, detection, name=None, source=None):
+def _row_groups(recording):
+    """The recording's channel ids grouped by equal y position of its probe
+    (the rows of the device, D-212), the rows in increasing y, each row's
+    channels in the recording's order. RecordingError without positions or
+    with a row of one channel."""
+    # Custom: a grouping of channel ids by an exact coordinate (a dict of
+    # lists); nothing numerical. Checked: common_reference takes `groups` but
+    # builds none from positions; its "local" reference is an annulus, not a row.
+    if not recording.has_probe():   # spikeinterface keeps the positions with the probe
+        raise RecordingError("spikeinterface: the reference by probe_row needs the channels' "
+                             "positions, and the recording has none (no probe)")
+    loc = np.asarray(recording.get_channel_locations(), dtype=np.float64)
+    if loc.ndim != 2 or loc.shape[1] < 2:
+        raise RecordingError("spikeinterface: the probe's positions have shape %r; the "
+                             "reference by probe_row needs a y position" % (loc.shape,))
+    rows = {}
+    for cid, y in zip(recording.get_channel_ids(), loc[:, 1]):
+        rows.setdefault(float(y), []).append(cid)
+    single = [(y, r[0]) for y, r in sorted(rows.items()) if len(r) == 1]
+    if single:
+        raise RecordingError("spikeinterface: the reference by probe_row leaves a row of one "
+                             "channel (y = %g: channel %s); its reference would be itself, "
+                             "leaving zeros" % single[0])
+    return [list(rows[y]) for y in sorted(rows)]
+
+
+def _library_steps(recording, steps):
+    """The list of steps {name, params} that spikeinterface's
+    apply_preprocessing_pipeline takes, built from the tool's steps (the
+    tool's `by` becomes the library's `reference` and `groups`)."""
+    fs = float(recording.get_sampling_frequency())
+    out = []
+    for step in steps:
+        par = step["params"]
+        if step["name"] == "bandpass_filter":
+            if not float(par["freq_max"]) < fs / 2.0:
+                raise RecordingError("spikeinterface: the band-pass's freq_max %g Hz is not "
+                                     "below the Nyquist frequency %g Hz of the recording "
+                                     "(sampled at %g Hz)"
+                                     % (float(par["freq_max"]), fs / 2.0, fs))
+            out.append({"name": "bandpass_filter",
+                        "params": {"freq_min": float(par["freq_min"]),
+                                   "freq_max": float(par["freq_max"]),
+                                   "filter_order": int(par["filter_order"])}})
+        else:
+            params = {"reference": "global", "operator": par["operator"]}
+            if par["by"] == "probe_row":
+                params["groups"] = _row_groups(recording)
+            out.append({"name": "common_reference", "params": params})
+    return out
+
+
+def preprocess(recording, steps):
+    """The SpikeInterface recording with the steps applied, in the order
+    written (specs/SPEC.md block 59): a band-pass (Butterworth, second-order
+    sections, forward-backward, as spikeinterface's bandpass_filter applies
+    it) and/or a common median or average reference over all channels or
+    over each row of the probe; through apply_preprocessing_pipeline. The
+    same object when `steps` is None or empty. RecordingError for steps that
+    schema.validate_preprocessing refuses, a freq_max at or above the
+    Nyquist frequency, a reference by row without positions or with a row
+    of one channel, and any argument spikeinterface itself refuses."""
+    if steps is None:
+        return recording
+    probs = validate_preprocessing(steps)
+    if probs:
+        raise RecordingError("spikeinterface: the preprocessing is refused: %s"
+                             % "; ".join(probs))
+    if not steps:
+        return recording
+    from spikeinterface.preprocessing import apply_preprocessing_pipeline
+    lib = _library_steps(recording, steps)
+    try:
+        return apply_preprocessing_pipeline(recording, lib)
+    except (ValueError, AssertionError) as exc:   # spikeinterface's (and scipy's) refusals
+        raise RecordingError("spikeinterface: the preprocessing %r is refused by the library: "
+                             "%s" % (steps, exc)) from exc
+
+
+def from_recording(recording, detection, name=None, source=None, preprocessing=None):
     """A SpikeInterface raw recording as a Recording: the peaks detected per
     channel by spikeinterface's detect_peaks with exactly the arguments of
     `detection` (schema.DETECTION_KEYS; None is refused: raw voltage needs
-    a declared detection); the positions are the probe's [um]."""
+    a declared detection), on preprocess(recording, preprocessing) (block
+    59; None or [] = the recording as given); the positions are the
+    probe's [um]. The source holds the steps as given (a copy) and the
+    processed recording's is_filtered annotation."""
     if detection is None:
         raise RecordingError("spikeinterface: a raw recording needs `detection` (the keys %s); "
                              "none was given" % ", ".join(DETECTION_KEYS))
@@ -183,13 +266,14 @@ def from_recording(recording, detection, name=None, source=None):
                              % ([c for c, e in zip(chans, ids) if e is None],))
     if len(set(ids)) != len(ids):
         raise RecordingError("spikeinterface: two channels have one electrode id: %r" % (chans,))
+    processed = preprocess(recording, preprocessing)
     from spikeinterface.sortingcomponents.peak_detection import detect_peaks
     method_kwargs = {"peak_sign": detection["peak_sign"],
                      "detect_threshold": detection["detect_threshold"],
                      "exclude_sweep_ms": detection["exclude_sweep_ms"],
                      "random_slices_kwargs": {"seed": NOISE_SEED}}
     try:
-        peaks = detect_peaks(recording, method=detection["method"], method_kwargs=method_kwargs,
+        peaks = detect_peaks(processed, method=detection["method"], method_kwargs=method_kwargs,
                              job_kwargs=dict(JOB_KWARGS))
     except AssertionError as exc:   # spikeinterface asserts on its arguments
         raise RecordingError("spikeinterface: detect_peaks refuses the detection %r: %s"
@@ -201,7 +285,9 @@ def from_recording(recording, detection, name=None, source=None):
         name = "recording"
     src = {"adapter": "spikeinterface", "kind": "recording", "detection": dict(detection),
            "noise": "spikeinterface get_noise_levels, method mad, random chunks seed %d"
-                    % NOISE_SEED}
+                    % NOISE_SEED,
+           "preprocessing": copy.deepcopy(preprocessing),
+           "is_filtered": bool(processed.is_filtered())}
     src.update(source or {})
     rec = Recording(name=name, spikes=spikes, fs_raw_hz=float(recording.get_sampling_frequency()),
                     n_samples=int(recording.get_num_samples(segment_index=0)),
@@ -209,11 +295,12 @@ def from_recording(recording, detection, name=None, source=None):
     return _checked(rec)
 
 
-def read(path, reader=None, detection=None, name=None, **reader_options):
+def read(path, reader=None, detection=None, name=None, preprocessing=None, **reader_options):
     """The Recording of the file at `path`, read by the SpikeInterface
     extractor named `reader` (a key of its recording or sorting extractor
     lists; required). A sorting goes through from_sorting, a raw recording
-    through from_recording."""
+    through from_recording with `preprocessing` (block 59); preprocessing
+    other than None is refused for a sorting."""
     import spikeinterface
     from spikeinterface.core import BaseRecording, BaseSorting
     from spikeinterface.extractors import (recording_extractor_full_dict,
@@ -238,6 +325,9 @@ def read(path, reader=None, detection=None, name=None, **reader_options):
     if kind == "sorting" and detection is not None:
         raise RecordingError("spikeinterface: detection given for a sorting (reader %r); a "
                              "detection applies to raw voltage only" % (reader,))
+    if kind == "sorting" and preprocessing is not None:
+        raise RecordingError("spikeinterface: preprocessing given for a sorting (reader %r); a "
+                             "band-pass or a reference applies to raw voltage only" % (reader,))
     try:
         obj = cls(path, **reader_options)
     except Exception as exc:   # any reader's failure, named and passed on
@@ -254,6 +344,7 @@ def read(path, reader=None, detection=None, name=None, **reader_options):
         return from_sorting(obj, n_samples, positions_um=own.get("positions_um"),
                             grid=own.get("grid"), name=name, source=source)
     if isinstance(obj, BaseRecording):
-        return from_recording(obj, detection, name=name, source=source)
+        return from_recording(obj, detection, name=name, source=source,
+                              preprocessing=preprocessing)
     raise RecordingError("spikeinterface: reader %r gave a %s, neither a recording nor a sorting"
                          % (reader, type(obj).__name__))
