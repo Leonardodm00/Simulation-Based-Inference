@@ -9651,8 +9651,26 @@ is on `sci/pipeline` (the pipeline's fixes, D-216). The points under "To agree" 
   spikes gives their median and quartiles (numpy by hand), None in an empty span, and the three keys of
   block 49 and the three of block 64 unchanged; a sorting and a ptrain recording have `signal` None and
   the five values None; `check` refuses a `signal` with a missing electrode, a length that differs, a NaN.
+- Settled at the gate (2026-11-30, the implementer's report; SpikeInterface 0.106.0, read and run): the
+  session has no `info()`: `signal_unit` is a key of `Session.describe()`; `session.SIGNAL_STAT_KEYS` =
+  the five names, after `STAT_KEYS` and `BURST_STAT_KEYS`; the noise level is read with
+  `get_noise_levels(processed, return_in_uV=False, method="mad", seed NOISE_SEED)` after `detect_peaks`,
+  which returns the value the detector cached on the recording it was given (a recording that already
+  carries a cached noise level from elsewhere gives that one to both); `amplitude` is the raw trace value
+  at the peak whatever the gains (the tool multiplies by the gain); `has_scaleable_traces()` needs both
+  the gains and the offsets; a negative gain would give a negative noise level, which `check` refuses.
+  [corrected 2026-11-30, the implementer's issue: block 64's T64h compared each dict with exactly six keys
+  (`tuple(v) == STAT_KEYS + BURST_STAT_KEYS`), the same fault block 64 found in T49b; that assertion now
+  compares the first six keys, and nothing else of that suite changes.]
 - Depends on: 59 (the signal the detection saw), 64, 49. Roadmap `tool`, step S6.
-- Status: drafted (interface 2026-11-30; wave H).
+- Status: implemented 2026-11-30 (wave H, an implementer agent; `a85ccec`); verified: its suite 6 of 6 (80
+  planted spikes found, each amplitude exactly the trace's value at its sample; noise level over planted
+  standard deviation 0.990 to 1.010 and equal to `get_noise_levels` with the same seed; with gains 0.5
+  every value exactly half; a band-passed signal's noise level about 0.69 of the unfiltered one's; on a
+  raw-voltage session 1185 planted peaks found and 45 electrode-spans equal to numpy's quantiles; the six
+  earlier keys bit for bit those of the code before on 282 electrode-spans), recordings 4 of 4, preproc 6
+  of 6, session 5 of 5 (the implementer's runs); the burst suite 7 of 8 until T64h's assertion is amended
+  (with block 70's first part).
 
 ### Block 61: the window length and the smoothing checked against the bank
 
