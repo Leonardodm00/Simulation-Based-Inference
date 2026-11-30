@@ -29,6 +29,14 @@ Checks
     test_t56k_refused          unsupported options refused with exit 2, naming them; nothing recorded
     test_t56l_exec_time        -a: state W until its time, then runs (fake_pbs.py's semantics)
     test_t56m_leftovers        a finished job's leftover processes are killed (fake_pbs.py)
+    test_t56o_directives       #PBS lines: a header ncpus=2 under a cap of 2 keeps a one-core
+                               job waiting; a header walltime of 1 s kills with 271; the
+                               command line's -N, -o, -l select override the header's (its
+                               walltime kept); a header -J runs an array; -e the error file;
+                               -S /bin/bash and -k eo accepted; `#PBS -m abe` refused (2,
+                               naming it); a #PBS line after the first command not read
+    test_t56p_qstat_user       qstat -u lists a running and a held job, not a finished one;
+                               the two-line header alone when there is none
     test_t56n_end_to_end       the sequencer on the synthetic graph (hpc/pipeline/tests/
                                synthetic_graph.py), the runner first on PATH: test_smoke_pipeline's
                                test_contract run, to its end state (A, B done, C skipped, 2 jobs);
@@ -455,7 +463,8 @@ def test_t56k_refused():
                        (["qsub", "-W", "depend=afternotok:1.local", sc], "afternotok"),
                        (["qsub", "-j", "eo", sc], "-j eo"),
                        (["qsub", "-V", sc], "-V"),
-                       (["qstat", "-u", "me"], "-u"),
+                       (["qstat", "-B"], "-B"),
+                       (["qstat", "-u", "me", "-f", "1.local"], "-u"),
                        (["qselect", "-q", "cpu"], "-q"),
                        (["qdel", "-W", "force", "1.local"], "-W")):
         rc, out, err = r.run(*argv)
@@ -495,6 +504,89 @@ def test_t56m_leftovers():
     except OSError:
         alive = False
     assert not alive, "the job's leftover sleep %d survived its end" % pid
+
+
+def test_t56o_directives():
+    r = Runner("dir")
+    # the cap counts the header's cores: a 2-core header job keeps a 1-core job waiting
+    big = r.script("big.sh", "#PBS -l select=1:ncpus=2:mem=1gb\n#PBS -j oe\n"
+                             "#PBS -o %s\n\n" % os.path.join(r.root, "big.log")
+                   + _timing_body("0.6"))
+    a = r.qsub(big)
+    b = r.qsub("-j", "oe", "-o", os.path.join(r.root, "one.log"),
+               r.script("one.sh", _timing_body("0.2")))
+    ja, raw = r.wait(a)
+    r.wait(b)
+    assert re.search(r"exec_host = \S+/0\*2", raw) and ja.exit_status == 0, raw
+    assert ja.output_path == os.path.join(r.root, "big.log"), raw
+    ia, ib = _times(os.path.join(r.root, "big.log")), _times(os.path.join(r.root, "one.log"))
+    assert ib[0] >= ia[1] - 0.05, ("the one-core job ran beside the 2-core header job", ia, ib)
+    # a header walltime of 1 s kills with 271
+    w = r.qsub(r.script("w.sh", "#!/bin/bash\n#PBS -l walltime=00:00:01\nsleep 20\n"))
+    js, raw = r.wait(w, timeout=15)
+    assert js.exit_status == 271, raw
+    # the command line's -N, -o and -l select override the header's; its walltime stays
+    hdr = r.script("h.sh", "#PBS -N hdrname\n#PBS -o %s\n#PBS -l select=1:ncpus=2\n"
+                           "#PBS -l walltime=00:00:01\n#PBS -j oe\nsleep 20\n"
+                   % os.path.join(r.root, "hdr.log"))
+    c = r.qsub("-N", "cliname", "-o", os.path.join(r.root, "cli.log"),
+               "-l", "select=1:ncpus=1", hdr)
+    js, raw = r.wait(c, timeout=15)
+    assert "Job_Name = cliname" in raw and js.output_path == os.path.join(r.root, "cli.log"), raw
+    assert re.search(r"exec_host = \S+/0\*1", raw), raw
+    assert js.exit_status == 271, ("the header's walltime is kept", raw)
+    assert os.path.isfile(os.path.join(r.root, "cli.log"))
+    assert not os.path.exists(os.path.join(r.root, "hdr.log"))
+    assert r.run("qselect", "-N", "cliname", "-x")[1].split() == [c]
+    # a header -J runs as an array; -e gives the error file; -S /bin/bash and -k eo accepted
+    arr = r.script("arr.sh", "#!/bin/bash\n# a comment\n\n#PBS -J 0-2\n#PBS -S /bin/bash\n"
+                             "#PBS -k eo\n#PBS -o %s\n#PBS -e %s\n"
+                             "echo out $PBS_ARRAY_INDEX\necho err $PBS_ARRAY_INDEX >&2\n"
+                   % (os.path.join(r.root, "ao_^array_index^.log"),
+                      os.path.join(r.root, "ae_^array_index^.log")))
+    j = r.qsub(arr)
+    assert j.endswith("[].local"), j
+    js, raw = r.wait(j)
+    assert js.exit_status == 0 and js.array_counts.get("Finished") == 3, raw
+    assert "Keep_Files = eo" in raw, raw
+    for k in range(3):
+        with open(os.path.join(r.root, "ao_%d.log" % k)) as fh:
+            assert fh.read() == "out %d\n" % k
+        with open(os.path.join(r.root, "ae_%d.log" % k)) as fh:
+            assert fh.read() == "err %d\n" % k
+    # refused directives, named; nothing recorded
+    n0 = r.counter()
+    for body, word in (("#PBS -m abe\n", "-m"), ("#PBS -S /bin/sh\n", "-S /bin/sh"),
+                       ("#PBS -l place=scatter\n", "place=scatter")):
+        rc, _, err = r.run("qsub", r.script("bad.sh", "#!/bin/bash\n" + body + "exit 0\n"))
+        assert rc == 2 and word in err, (body, rc, err)
+    assert r.counter() == n0
+    # a #PBS line after the first command is not read
+    late = r.qsub(r.script("late.sh", "#!/bin/bash\necho hi\n#PBS -m abe\n#PBS -N late\n"))
+    js, raw = r.wait(late)
+    assert js.exit_status == 0 and "Job_Name = late.sh\n" in raw, raw
+
+
+def test_t56p_qstat_user():
+    import getpass
+    r = Runner("qsu")
+    me = getpass.getuser()
+    rc, out, err = r.run("qstat", "-u", me)
+    lines = out.splitlines()
+    assert rc == 0 and len(lines) == 2 and lines[0].startswith("Job id"), (rc, out, err)
+    assert set(lines[1].replace(" ", "")) == {"-"}, lines
+    done = r.qsub("-N", "done", r.script("d.sh", "exit 0\n"))
+    r.wait(done)
+    run = r.qsub("-N", "running", "-q", "cpu", r.script("r.sh", "sleep 20\n"))
+    held = r.qsub("-h", "-N", "held", "-q", "cpu", r.script("h.sh", "exit 0\n"))
+    r.wait_state(run, "R")
+    rc, out, err = r.run("qstat", "-u", me)
+    rows = [ln.split() for ln in out.splitlines()[2:]]
+    assert rc == 0, err
+    got = sorted((x[0], x[1], x[-2]) for x in rows)
+    assert got == sorted([(run, "running", "R"), (held, "held", "H")]), out
+    assert r.run("qstat", "-u", "nobody_else")[1].count("\n") == 2
+    r.run("qdel", run, held)
 
 
 def test_t56n_end_to_end():

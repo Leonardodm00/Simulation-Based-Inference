@@ -71,14 +71,30 @@ launchers the pipeline starts:
     -h                   the block's own oracles (not passed by the pipeline)
     script [-- args]     the script is copied into the spool at submission,
                          as PBS Pro does; the args after `--` are passed to it
+  #PBS directives        read at qsub as PBS Pro reads them: the lines starting
+                         with `#PBS` before the first line that is neither
+                         blank nor a comment, each as the options it holds; an
+                         option on the command line takes precedence over the
+                         same option in the script, `-l` by resource (a
+                         command-line walltime does not hide the script's
+                         select; a command-line -v hides the script's -v).
+                         Every option above, plus:
+    -e <path>            the error file when -j oe is absent (default
+                         <workdir>/<name>.e<n>[.<index>])
+    -S /bin/bash         accepted for /bin/bash only (sim_reextract/run_mea_task.pbs)
+    -k <eo|...>          accepted and recorded: the files are written at their
+                         final place while the job runs (run_mea_task.pbs)
+                         Counted at sci/tool 8b22e0a and Sbi-extractor 0ff531d:
+                         hpc/ and the launchers' scripts carry -l select, -l
+                         walltime, -N, -j, -o, -e, -J, -k, -S; any other
+                         directive (`#PBS -m abe`) is refused as an option is.
   qstat -x -f <id>...    pbs.status
+  qstat -u <user>        tools/inputs_check.py (a NOTE): one line per job of the
+                         user not finished, its id, name and state, under PBS's
+                         two-line header; exit 0
   qselect [-u <user>] [-N <name>] [-s <states>] [-x]
                          pbs.select (-u, -N), jobs/chain.sh (-u, -N, -s)
   qdel <id>...           pbs.delete
-
-Not supported: `#PBS` directives inside a job script are not read (see the
-block's report: the launchers' scripts carry some); `qstat -u <user>`
-(tools/inputs_check.py prints it as a NOTE) is refused with exit 2.
 
 The job's environment: the environment of the qsub that submitted it (so a
 job finds this runner first on PATH, as the chain's jobs need), then the -v
@@ -385,18 +401,88 @@ def _parse_depend(value):
     return m.group(1), ids
 
 
+_TAKES = ("-N", "-q", "-l", "-J", "-j", "-a", "-o", "-e", "-v", "-W", "-S", "-k")
+
+
+def _options(tokens, where):
+    """[(option, value or None)] of a run of qsub options; the index where
+    they stop (the script, on the command line)."""
+    out, i = [], 0
+    while i < len(tokens):
+        a = tokens[i]
+        if a == "--":
+            raise Refused("qsub: `-- executable`: the local runner runs a script "
+                          "(qsub [options] script [-- args])")
+        if not a.startswith("-"):
+            break
+        if a == "-h":
+            out.append((a, None))
+            i += 1
+            continue
+        if a not in _TAKES:
+            raise Refused("qsub: option %s%s is not supported by the local runner" % (a, where))
+        if i + 1 >= len(tokens):
+            raise Invalid("qsub: option %s needs a value%s" % (a, where))
+        out.append((a, tokens[i + 1]))
+        i += 2
+    return out, i
+
+
+def _directives(script):
+    """The options of a script's `#PBS` lines, read as PBS Pro reads them:
+    the lines starting with `#PBS` before the first line that is neither
+    blank nor a comment."""
+    out = []
+    with open(script, "rb") as fh:
+        text = fh.read().decode("ascii", "replace")
+    for line in text.splitlines():
+        st = line.strip()
+        if st and not st.startswith("#"):
+            break
+        if not line.startswith("#PBS"):
+            continue
+        try:
+            tokens = shlex.split(line[len("#PBS"):], comments=False)
+        except ValueError:
+            raise Refused("qsub: the directive %r cannot be read" % line)
+        opts, k = _options(tokens, " (a #PBS directive of %s)" % script)
+        if k != len(tokens):
+            raise Refused("qsub: the directive %r: %s is not an option" % (line, tokens[k]))
+        out += opts
+    return out
+
+
+def _merge(header, cli):
+    """The effective options: an option on the command line takes precedence
+    over the same option in the script; `-l` by resource (a command-line
+    walltime does not hide the script's select). Command-line -l values are
+    applied after the script's, so a resource named in both is the command
+    line's."""
+    cli_opts = set(o for o, _ in cli if o != "-l")
+    return [(o, v) for o, v in header if o == "-l" or o not in cli_opts] + list(cli)
+
+
 def _parse_qsub(argv, environ):
-    """The record fields of a qsub command line."""
-    o = {"name": None, "queue": "", "out": "", "join": False, "vars": {}, "depend_kind": None,
-         "depend": [], "array_spec": None, "indices": None, "array_limit": None,
-         "held": False, "exec_time": None, "res": {}, "script": None, "args": []}
-    i = 0
-    while i < len(argv):
-        a = argv[i]
-        takes = a in ("-N", "-q", "-l", "-J", "-j", "-a", "-o", "-v", "-W")
-        if takes and i + 1 >= len(argv):
-            raise Invalid("qsub: option %s needs a value" % a)
-        v = argv[i + 1] if takes else None
+    """The record fields of a qsub command line and its script's `#PBS`
+    directives."""
+    o = {"name": None, "queue": "", "out": "", "err": "", "join": False, "vars": {},
+         "depend_kind": None, "depend": [], "array_spec": None, "indices": None,
+         "array_limit": None, "held": False, "exec_time": None, "res": {}, "script": None,
+         "args": [], "keep": None, "shell": None}
+    cli, k = _options(list(argv), "")
+    if k >= len(argv):
+        raise Refused("qsub: no script: the local runner does not read a script from stdin")
+    o["script"] = argv[k]
+    rest = argv[k + 1:]
+    if rest and rest[0] == "--":
+        o["args"] = rest[1:]
+    elif rest:
+        raise Refused("qsub: arguments after the script must follow `--`: %s" % " ".join(rest))
+    if not os.path.isfile(o["script"]):
+        raise Invalid("qsub: script file:: No such file or directory: %s" % o["script"])
+    opts = _merge(_directives(o["script"]), cli)
+    vs = []
+    for a, v in opts:
         if a == "-N":
             o["name"] = v
         elif a == "-q":
@@ -428,34 +514,26 @@ def _parse_qsub(argv, environ):
             o["exec_time"] = t
         elif a == "-o":
             o["out"] = v
+        elif a == "-e":
+            o["err"] = v
+        elif a == "-S":
+            if v != "/bin/bash":
+                raise Refused("qsub: -S %s: the local runner runs scripts with bash "
+                              "(-S /bin/bash only)" % v)
+            o["shell"] = v
+        elif a == "-k":
+            o["keep"] = v                # recorded: the files are written in place anyway
         elif a == "-v":
-            for kv in v.split(","):
-                if "=" in kv:
-                    k, val = kv.split("=", 1)
-                    o["vars"][k] = val
-                elif kv:
-                    o["vars"][kv] = environ.get(kv, "")
+            vs.append(v)
         elif a == "-W":
             o["depend_kind"], o["depend"] = _parse_depend(v)
-        elif a == "--":
-            raise Refused("qsub: `-- executable`: the local runner runs a script "
-                          "(qsub [options] script [-- args])")
-        elif a.startswith("-"):
-            raise Refused("qsub: option %s is not supported by the local runner" % a)
-        else:
-            o["script"] = a
-            rest = argv[i + 1:]
-            if rest and rest[0] == "--":
-                o["args"] = rest[1:]
-            elif rest:
-                raise Refused("qsub: arguments after the script must follow `--`: %s"
-                              % " ".join(rest))
-            break
-        i += 2 if takes else 1
-    if o["script"] is None:
-        raise Refused("qsub: no script: the local runner does not read a script from stdin")
-    if not os.path.isfile(o["script"]):
-        raise Invalid("qsub: script file:: No such file or directory: %s" % o["script"])
+    for v in vs:
+        for kv in v.split(","):
+            if "=" in kv:
+                key, val = kv.split("=", 1)
+                o["vars"][key] = val
+            elif kv:
+                o["vars"][kv] = environ.get(kv, "")
     return o
 
 
@@ -500,7 +578,8 @@ def cmd_qsub(argv):
                "owner": getpass.getuser(), "host": socket.gethostname(),
                "script": copy, "script_submitted": script, "args": o["args"], "cwd": cwd,
                "pythonpath": _submitter_pythonpath(),
-               "out": o["out"], "join": o["join"], "vars": o["vars"],
+               "out": o["out"], "err": o["err"], "join": o["join"], "vars": o["vars"],
+               "keep": o["keep"], "shell": o["shell"],
                "depend_kind": o["depend_kind"], "depend": o["depend"], "dep_ok": not o["depend"],
                "indices": o["indices"], "array_spec": o["array_spec"],
                "array_limit": o["array_limit"],
@@ -641,7 +720,13 @@ def _output_paths(rec, index):
         out = out if os.path.isabs(out) else os.path.join(cwd, out)
     else:
         out = os.path.join(cwd, "%s.o%d%s" % (rec["name"], num, suffix))
-    err = None if rec["join"] else os.path.join(cwd, "%s.e%d%s" % (rec["name"], num, suffix))
+    err = None
+    if not rec["join"]:
+        if rec.get("err"):
+            err = rec["err"].replace("^array_index^", sub)
+            err = err if os.path.isabs(err) else os.path.join(cwd, err)
+        else:
+            err = os.path.join(cwd, "%s.e%d%s" % (rec["name"], num, suffix))
     return out, err
 
 
@@ -938,6 +1023,10 @@ def _record_text(rec, index=None):
     if err:
         lines.append(_wrapped("Error_Path", "%s:%s" % (rec["host"], err)))
     lines.append("    Join_Path = %s" % ("oe" if rec["join"] else "n"))
+    if rec.get("keep"):
+        lines.append("    Keep_Files = %s" % rec["keep"])
+    if rec.get("shell"):
+        lines.append("    Shell_Path_List = %s" % rec["shell"])
     lines.append("    Resource_List.ncpus = %d" % int(rec["ncpus"]))
     if rec["select"]:
         lines.append("    Resource_List.select = %s" % rec["select"])
@@ -966,20 +1055,50 @@ def _record_text(rec, index=None):
     return "\n".join(lines) + "\n"
 
 
+def _qstat_user(spool, user):
+    """`qstat -u <user>`: the user's jobs not finished, one line each, under
+    the two-line header PBS Pro's qstat prints."""
+    lines = ["%-17s %-16s %-16s  %-8s %s %s" % ("Job id", "Name", "User", "Time Use", "S", "Queue"),
+             "%s  %s %s  %s %s %s" % ("-" * 16, "-" * 16, "-" * 16, "-" * 8, "-", "-" * 5)]
+    with _Lock(spool):
+        recs = _active(spool)
+    for rec in recs:
+        if rec["owner"] != user.split("@")[0] or rec["state"] == "F":
+            continue
+        used = _hms(time.time() - rec["started"]) if rec["started"] else "0"
+        lines.append("%-17s %-16s %-16s  %8s %s %s" % (rec["id"][:17], rec["name"][:16],
+                                                        rec["owner"][:16], used, rec["state"],
+                                                        rec["queue"]))
+    sys.stdout.write("\n".join(lines) + "\n")
+    return 0
+
+
 def cmd_qstat(argv):
     spool = _spool()
-    ids, flags = [], set()
-    for a in argv:
+    ids, flags, user, i = [], set(), None, 0
+    while i < len(argv):
+        a = argv[i]
+        if a == "-u":
+            if i + 1 >= len(argv):
+                raise Refused("qstat: option -u needs a user")
+            user, i = argv[i + 1], i + 2
+            continue
         if a.startswith("-"):
             for ch in a[1:]:
                 if ch not in "xf":
                     raise Refused("qstat: option %s is not supported by the local runner "
-                                  "(qstat -x -f <id>)" % a)
+                                  "(qstat -x -f <id>, qstat -u <user>)" % a)
                 flags.add(ch)
         else:
             ids.append(a)
+        i += 1
+    if user is not None:
+        if ids or flags:
+            raise Refused("qstat: the local runner answers `qstat -u <user>` alone")
+        return _qstat_user(spool, user)
     if "f" not in flags or not ids:
-        raise Refused("qstat: the local runner answers `qstat -x -f <id>` only")
+        raise Refused("qstat: the local runner answers `qstat -x -f <id>` or "
+                      "`qstat -u <user>` only")
     rc, texts = 0, []
     with _Lock(spool):
         for job_id in ids:
