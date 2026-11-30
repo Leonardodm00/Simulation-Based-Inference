@@ -375,3 +375,21 @@ implementation:
     needs_theory: []
     needs_hpc: false
     jobs: []
+  - id: I72
+    title: "The panels' drawings"
+    summary: "window.SbiDraw: the drawings of the working layouts' panels"
+    block: 72
+    parent: S6
+    depends_on: [I67, I70]
+    needs_theory: []
+    needs_hpc: false
+    jobs: []
+  - id: I73
+    title: "Two additions to the engine"
+    summary: "the whole-well histogram; a compliance reference by its path"
+    block: 73
+    parent: S6
+    depends_on: [I68]
+    needs_theory: []
+    needs_hpc: false
+    jobs: []

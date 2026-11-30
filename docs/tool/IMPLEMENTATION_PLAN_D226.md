@@ -3,6 +3,7 @@
 | Date | Change |
 |---|---|
 | 2026-11-30 | v1. Written at the start of the work, after wave G's first merges. Waves G, H, I (the package), P (the pipeline side), V (the viewer). |
+| 2026-12-01 | v4. Blocks 68 and 72 merged; block 73 running; the independent check running; SPEC entries of 52, 53, 73 written. |
 | 2026-12-01 | v3. Blocks 50, 51, 60, 61, 65 (with the session), 70, 71 merged; 68 and 72 running; the front end's pages split into 52, 53, 54 over the drawings of block 72. Decisions logged: D-226, D-227, D-228. |
 | 2026-11-30 | v2. State after the merges of 55, 56, 59, 61, 64, 65, 67, 69; the viewer split into waves V1 to V5 (blocks 67 to 71, 50, 51-54); the server's framework. |
 
@@ -31,17 +32,18 @@ passed.
 | V1 | 69 | what a recording object records about itself | recmeta.py | impl | b5b67df |
 | V1 | 71 | the progress record | progress.py | impl | c4589f8 |
 | V2 | 70 | the panels' numbers from a recording | panels.py, session.py, export.py | impl | 5cdcb9e |
-| V3 | 68 | the workbench engine | workbench.py, si.py | implementer running (worktree wt-v-68 at e15b9e8) | - |
+| V3 | 68 | the workbench engine | workbench.py, si.py | impl (the real server run on it by hand) | 24a7e91 |
 | V4 | 50 | the server and the command `view` | server.py | impl (fake engines only) | c0a9e84 |
 | V5 | 51 | the application's frame (runtime, client, data layer, shell) | sbitool/web/ | impl | a268165 |
-| V6 | 72 | the panels' drawings (`window.SbiDraw`) | web/draw.js | implementer running (worktree wt-v-72 at fd1eec0) | - |
-| V7 | 52 | the data-analysis layout on recordings | web/pages/analysis.dc.html | no SPEC entry yet; after 68 and 72 | - |
-| V7 | 53 | the preprocessing workbench on recordings | web/pages/workbench.dc.html | no SPEC entry yet; after 68 and 72 | - |
+| V6 | 72 | the panels' drawings (`window.SbiDraw`) | web/draw.js | impl | 5b7b48d |
+| V7 | 73 | two additions to the engine (the whole-well histogram; the compliance sidecar by its path) | analysis.py, workbench.py, server.py, web/draw.js | implementer running (worktree wt-v-73 at 55be4a9) | - |
+| V7 | 52 | the data-analysis layout on recordings | web/pages/analysis.dc.html | SPEC written; starts after 73 merges | - |
+| V7 | 53 | the preprocessing workbench on recordings | web/pages/workbench.dc.html | SPEC written; starts after 73 merges | - |
 | V8 | 54 | the session's pages (result, windows, model; the expert's and author's panels) | web/pages/session.dc.html | outline only | - |
 | - | - | the engines use the store (58) and the progress record (71) in the session; the builder, the arms, the guided flows of the prototypes | - | not planned in detail yet | - |
 | P | P1 | `mfr_max` on the real arm of the Sbi-extractor (cohort field, fragment, manifest; recorded on the sim arm, D-227) | Sbi-extractor repo (branch feat/real-arm-parity); `hpc/dsn/cohort.py` on `sci/pipeline` | no SPEC entry yet | - |
 | P | P2 | the banks' sidecars record `provenance.extraction` (read by block 61) | Sbi-extractor `export_windows/bank_export.py`, `bank_real.py`; `hpc/joint/stage1/build_latent_bank.py` on `sci/pipeline` | no SPEC entry yet | - |
-| - | - | the independent check of the package (an Opus agent that wrote none of it; scientific-coding skill sec. 8, `references/integration_tester_prompt.md`) | - | to run once block 68 is merged | - |
+| - | - | the independent check of the package (an Opus agent that wrote none of it; scientific-coding skill sec. 8) | worktree wt-tester-d226, branch tester/2026-12-01_d226; prompt /home/claude/work/tester_prompt_d226.md | running on 34981c8 (incremental since 85ca1b1; blocks 40-45, 47-51, 55-61, 63-65, 67-72); report to specs/test_reports/2026-12-01_0052_incremental.md | - |
 
 ## Procedure (the coding directives, in short)
 
