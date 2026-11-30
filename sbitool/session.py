@@ -22,6 +22,7 @@ GATE_KEYS = ("alpha", "n_flagged", "share_flagged", "flag", "p")
 WINDOW_KEYS = ("subregion", "window_idx", "t_start_s")
 STAT_KEYS = ("n", "rate_hz", "isi_cv")
 BURST_STAT_KEYS = ("burst_count", "burst_rate_per_min", "burst_spike_fraction")   # block 64
+SIGNAL_STAT_KEYS = ("noise_level", "amp_median", "amp_q25", "amp_q75", "snr")       # block 60
 CV_MIN_SPIKES = 4        # the CV of the inter-spike intervals needs n >= 4 spikes
 
 
@@ -92,6 +93,8 @@ class Session:
         # spike times [s] = sample index / fs_raw_hz (sec. 2.7, "A recording")
         self._times = {e: np.asarray(rec.spikes[e], dtype=np.float64) / self._fs
                        for e in self._ids}
+        # block 60: the noise level and the spikes' amplitudes (raw voltage), None otherwise
+        self._signal = rec.signal
         self._W = int(b.manifest["W"])
         self._excluded = frozenset()
         self._cache = {}
@@ -118,6 +121,27 @@ class Session:
     def _in_span(self, e, t0, t1):
         t = self._times[e]
         return t[(t >= t0) & (t < t1)]
+
+    def _signal_stats(self, e, t0, t1):
+        """Block 60's SIGNAL_STAT_KEYS of electrode e over [t0, t1): its noise
+        level; the median and the quartiles (numpy.quantile, method "linear")
+        of the signed amplitudes of its spikes in the span (the same spikes
+        as _in_span), None when there is none; snr = |amp_median| /
+        noise_level, None when either is None or the noise level is 0. All
+        None for a recording without `signal` (spike trains)."""
+        out = dict.fromkeys(SIGNAL_STAT_KEYS)
+        if self._signal is None:
+            return out
+        noise = float(self._signal["noise_level"][e])
+        out["noise_level"] = noise
+        t = self._times[e]
+        amp = np.asarray(self._signal["amplitude"][e])[(t >= t0) & (t < t1)]
+        if amp.size:
+            q25, q50, q75 = np.quantile(amp, (0.25, 0.5, 0.75), method="linear")
+            out["amp_median"], out["amp_q25"], out["amp_q75"] = float(q50), float(q25), float(q75)
+            if noise > 0:
+                out["snr"] = abs(out["amp_median"]) / noise
+        return out
 
     def _fs_ifr(self):
         return self._traces()[1]
@@ -165,8 +189,10 @@ class Session:
     # ------------------------------------------------------------ the API
 
     def describe(self):
-        """{"bundle": {...}, "recording": {...}, "W": int, "window_s": float}
-        as SPEC block 49 lists them; JSON-serialisable."""
+        """{"bundle": {...}, "recording": {...}, "W": int, "window_s": float,
+        "signal_unit": "uV" | "raw" | None} as SPEC block 49 lists them, with
+        block 60's unit of the noise levels and amplitudes (None for spike
+        trains); JSON-serialisable."""
         from sbitool import card as CARD
         from sbitool.plotting import device
         man = self._bundle.manifest
@@ -188,7 +214,8 @@ class Session:
                "recording": {"name": rec.name, "duration_s": self._duration,
                              "fs_raw_hz": self._fs, "n_electrodes": len(self._ids),
                              "position_unit": unit, "electrodes": electrodes},
-               "W": self._W, "window_s": self._W / self._fs_ifr()}
+               "W": self._W, "window_s": self._W / self._fs_ifr(),
+               "signal_unit": None if self._signal is None else self._signal["unit"]}
         return _jsonable(out)
 
     def spikes(self, t0=None, t1=None, electrodes=None):
@@ -228,14 +255,17 @@ class Session:
 
     def statistics(self, t0=None, t1=None, bursts=None):
         """{electrode id: {"n", "rate_hz", "isi_cv", "burst_count",
-        "burst_rate_per_min", "burst_spike_fraction"}} over [t0, t1): the
+        "burst_rate_per_min", "burst_spike_fraction", "noise_level",
+        "amp_median", "amp_q25", "amp_q75", "snr"}} over [t0, t1): the
         spike count, n / (t1 - t0) [Hz], and the coefficient of variation of
         the n - 1 inter-spike intervals, scipy.stats.variation (std with
         ddof 0 over the mean), for n >= CV_MIN_SPIKES, None otherwise. The
         intervals are positive (a train's sample indices strictly increase),
         so the mean is never 0. Then block 64's burst statistic
         (BURST_STAT_KEYS, sbitool.bursts.summary) on the same spikes, with
-        the burst parameters `bursts` (None = bursts.DEFAULTS)."""
+        the burst parameters `bursts` (None = bursts.DEFAULTS). Then block
+        60's SIGNAL_STAT_KEYS (_signal_stats), in the unit
+        describe()["signal_unit"] names."""
         from scipy.stats import variation
         from sbitool import bursts as BU
         t0, t1 = self._span(t0, t1)
@@ -249,6 +279,7 @@ class Session:
             sm = BU.summary(n, self._detect(t, params), t0, t1)
             for k in BURST_STAT_KEYS:
                 out[e][k] = sm[k]
+            out[e].update(self._signal_stats(e, t0, t1))
         return out
 
     def bursts(self, t0=None, t1=None, bursts=None):

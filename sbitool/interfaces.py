@@ -15,6 +15,10 @@ from typing import Dict, Optional, Protocol, Tuple
 
 import numpy as np
 
+# Recording.signal (block 60): its keys and the units it may state
+SIGNAL_KEYS = ("unit", "noise_level", "amplitude")
+SIGNAL_UNITS = ("uV", "raw")
+
 
 @dataclass(frozen=True)
 class Recording:
@@ -32,6 +36,16 @@ class Recording:
                   square grid on which an electrode's id is its linear index
                   (pitch_um None when the pitch is not known)
     source        what was read and how (adapter, path, options)
+    signal        None (spike trains), or for raw voltage (block 60) a dict
+                  "unit"         "uV" (the channels' gains applied, not the
+                                 offsets) or "raw" (the file's own unit)
+                  "noise_level"  electrode id -> float >= 0, the detector's
+                                 noise level of the channel (MAD, as
+                                 spikeinterface's get_noise_levels gives it)
+                  "amplitude"    electrode id -> (n_e,) float32, the signed
+                                 amplitude of each spike of spikes[e], in
+                                 the same order
+                  with exactly the electrodes of `spikes`
     """
     name: str
     spikes: Dict[int, np.ndarray]
@@ -40,6 +54,7 @@ class Recording:
     positions_um: Optional[Dict[int, Tuple[float, float]]] = None
     grid: Optional[Tuple[int, int, float]] = None
     source: dict = field(default_factory=dict)
+    signal: Optional[dict] = None
 
     @property
     def duration_s(self):
@@ -51,7 +66,9 @@ class Recording:
         valid): a non-positive or non-finite rate, n_samples < 1, a train
         that is not int64, not sorted or out of [0, n_samples), positions
         for other electrodes than the spikes', a grid that is not three
-        valid values."""
+        valid values, a `signal` that is not None and not as the class
+        docstring states it (keys, unit, the same electrodes as `spikes`,
+        an amplitude per spike, finite values, noise levels >= 0)."""
         probs = []
         fs = self.fs_raw_hz
         if isinstance(fs, bool) or not isinstance(fs, (int, float)) or not np.isfinite(fs) or fs <= 0:
@@ -93,6 +110,50 @@ class Recording:
             if not ok:
                 probs.append("grid must be (grid_width >= 1, index_base 0 or 1, pitch_um > 0 or "
                              "None), got %r" % (g,))
+        if self.signal is not None:
+            probs.extend(self._signal_problems())
+        return probs
+
+    def _signal_problems(self):
+        """The problems of `signal` (block 60); [] when valid."""
+        sig = self.signal
+        if not isinstance(sig, dict) or set(sig) != set(SIGNAL_KEYS):
+            return ["signal must be None or a dict with exactly the keys %s, got %r"
+                    % (", ".join(SIGNAL_KEYS), sorted(sig) if isinstance(sig, dict) else sig)]
+        probs = []
+        if sig["unit"] not in SIGNAL_UNITS:
+            probs.append("signal.unit must be one of %s, got %r"
+                         % (", ".join(SIGNAL_UNITS), sig["unit"]))
+        ids = set(self.spikes)
+        for key in ("noise_level", "amplitude"):
+            d = sig[key]
+            if not isinstance(d, dict):
+                probs.append("signal.%s must be a dict electrode id -> value" % key)
+                continue
+            missing = sorted(ids - set(d), key=repr)
+            extra = sorted(set(d) - ids, key=repr)
+            if missing or extra:
+                probs.append("signal.%s must hold exactly the electrodes of spikes (missing %s, "
+                             "extra %s)" % (key, missing[:10], extra[:10]))
+        if probs:
+            return probs
+        for e in sorted(ids, key=repr):
+            v = sig["noise_level"][e]
+            if (isinstance(v, (bool, np.bool_)) or not isinstance(v, (int, float, np.integer,
+                                                                       np.floating))
+                    or not np.isfinite(v) or v < 0):
+                probs.append("signal.noise_level[%r] must be a finite number >= 0, got %r"
+                             % (e, v))
+            a = sig["amplitude"][e]
+            t = self.spikes[e]
+            if not isinstance(a, np.ndarray) or a.ndim != 1 or a.dtype != np.float32:
+                probs.append("signal.amplitude[%r] must be a 1-D float32 array" % (e,))
+                continue
+            if isinstance(t, np.ndarray) and a.shape != t.shape:
+                probs.append("signal.amplitude[%r] has %d values for %d spikes"
+                             % (e, a.size, t.size))
+            if not np.all(np.isfinite(a)):
+                probs.append("signal.amplitude[%r] holds a value that is not finite" % (e,))
         return probs
 
 

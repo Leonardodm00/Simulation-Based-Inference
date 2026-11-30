@@ -246,7 +246,8 @@ def from_recording(recording, detection, name=None, source=None, preprocessing=N
     a declared detection), on preprocess(recording, preprocessing) (block
     59; None or [] = the recording as given); the positions are the
     probe's [um]. The source holds the steps as given (a copy) and the
-    processed recording's is_filtered annotation."""
+    processed recording's is_filtered annotation; `signal` the noise
+    level and the peaks' amplitudes per electrode (block 60, _signal)."""
     if detection is None:
         raise RecordingError("spikeinterface: a raw recording needs `detection` (the keys %s); "
                              "none was given" % ", ".join(DETECTION_KEYS))
@@ -279,8 +280,13 @@ def from_recording(recording, detection, name=None, source=None, preprocessing=N
         raise RecordingError("spikeinterface: detect_peaks refuses the detection %r: %s"
                              % (detection, exc)) from exc
     spikes = {}
+    amplitude = {}
     for i, e in enumerate(ids):
-        spikes[e] = np.sort(peaks["sample_index"][peaks["channel_index"] == i]).astype(np.int64)
+        mine = peaks[peaks["channel_index"] == i]
+        order = np.argsort(mine["sample_index"], kind="stable")
+        spikes[e] = mine["sample_index"][order].astype(np.int64)
+        amplitude[e] = mine["amplitude"][order]
+    signal = _signal(processed, ids, amplitude)
     if name is None:
         name = "recording"
     src = {"adapter": "spikeinterface", "kind": "recording", "detection": dict(detection),
@@ -291,8 +297,36 @@ def from_recording(recording, detection, name=None, source=None, preprocessing=N
     src.update(source or {})
     rec = Recording(name=name, spikes=spikes, fs_raw_hz=float(recording.get_sampling_frequency()),
                     n_samples=int(recording.get_num_samples(segment_index=0)),
-                    positions_um=_positions_of(recording), grid=None, source=src)
+                    positions_um=_positions_of(recording), grid=None, source=src,
+                    signal=signal)
     return _checked(rec)
+
+
+def _signal(processed, ids, amplitude):
+    """Recording.signal of block 60 for the recording the detection saw:
+    the detector's noise level of each channel (spikeinterface's
+    get_noise_levels, method "mad", on the raw values, with the random
+    chunks of seed NOISE_SEED: the value detect_peaks computed and cached
+    on `processed`) and the peaks' amplitudes (detect_peaks' field, the
+    trace's raw value at the peak), both multiplied by the channel's gain
+    when the recording has gains (unit "uV"; the offset is not applied:
+    both are differences from the detector's baseline), else as read (unit
+    "raw"). ids: the electrode id of each channel index; amplitude: {e:
+    the raw amplitudes of spikes[e], in its order}."""
+    from spikeinterface.core import get_noise_levels
+    noise = np.asarray(get_noise_levels(processed, return_in_uV=False, method="mad",
+                                        random_slices_kwargs={"seed": NOISE_SEED},
+                                        **JOB_KWARGS), dtype=np.float64)
+    if processed.has_scaleable_traces():
+        unit = "uV"
+        gains = np.asarray(processed.get_channel_gains(), dtype=np.float64)
+    else:
+        unit = "raw"
+        gains = np.ones(len(ids), dtype=np.float64)
+    return {"unit": unit,
+            "noise_level": {e: float(noise[i] * gains[i]) for i, e in enumerate(ids)},
+            "amplitude": {e: (np.asarray(amplitude[e], dtype=np.float64) * gains[i])
+                          .astype(np.float32) for i, e in enumerate(ids)}}
 
 
 def read(path, reader=None, detection=None, name=None, preprocessing=None, **reader_options):
