@@ -1,0 +1,267 @@
+{
+ "_note": "Predefined arrangements of the working layouts (D-221 G6, revised for D-223: time panels need wide slots). Two forms. 'columns' = [[width fraction, [row height fractions]], ...]: slots numbered column by column, top to bottom. 'bands' = [[height fraction, [column width fractions]], ...]: slots numbered band by band, left to right. A slot is WIDE when its width fraction is at least 0.5; a panel of shape 'wide' (panels.json) goes only into a wide slot. Every arrangement has at least one wide slot.",
+ "wide_min": 0.5,
+ "arrangements": {
+  "one": {
+   "title": "One",
+   "columns": [
+    [
+     1.0,
+     [
+      1.0
+     ]
+    ]
+   ],
+   "n_slots": 1,
+   "wide_slots": [
+    "s1"
+   ]
+  },
+  "main-strip": {
+   "title": "Main and strip",
+   "columns": [
+    [
+     1.0,
+     [
+      0.72,
+      0.28
+     ]
+    ]
+   ],
+   "n_slots": 2,
+   "wide_slots": [
+    "s1",
+    "s2"
+   ]
+  },
+  "two-rows": {
+   "title": "Two rows",
+   "columns": [
+    [
+     1.0,
+     [
+      0.5,
+      0.5
+     ]
+    ]
+   ],
+   "n_slots": 2,
+   "wide_slots": [
+    "s1",
+    "s2"
+   ]
+  },
+  "rows-three": {
+   "title": "Main and two strips",
+   "columns": [
+    [
+     1.0,
+     [
+      0.5,
+      0.25,
+      0.25
+     ]
+    ]
+   ],
+   "n_slots": 3,
+   "wide_slots": [
+    "s1",
+    "s2",
+    "s3"
+   ]
+  },
+  "two-columns": {
+   "title": "Two columns",
+   "columns": [
+    [
+     0.5,
+     [
+      1.0
+     ]
+    ],
+    [
+     0.5,
+     [
+      1.0
+     ]
+    ]
+   ],
+   "n_slots": 2,
+   "wide_slots": [
+    "s1",
+    "s2"
+   ]
+  },
+  "side-main": {
+   "title": "Side and main",
+   "columns": [
+    [
+     0.38,
+     [
+      1.0
+     ]
+    ],
+    [
+     0.62,
+     [
+      1.0
+     ]
+    ]
+   ],
+   "n_slots": 2,
+   "wide_slots": [
+    "s2"
+   ]
+  },
+  "side-two": {
+   "title": "Side, main and strip",
+   "columns": [
+    [
+     0.38,
+     [
+      1.0
+     ]
+    ],
+    [
+     0.62,
+     [
+      0.72,
+      0.28
+     ]
+    ]
+   ],
+   "n_slots": 3,
+   "wide_slots": [
+    "s2",
+    "s3"
+   ]
+  },
+  "side2-two": {
+   "title": "Two and two",
+   "columns": [
+    [
+     0.38,
+     [
+      0.6,
+      0.4
+     ]
+    ],
+    [
+     0.62,
+     [
+      0.5,
+      0.5
+     ]
+    ]
+   ],
+   "n_slots": 4,
+   "wide_slots": [
+    "s3",
+    "s4"
+   ]
+  },
+  "side2-strip": {
+   "title": "Two, main and strip",
+   "columns": [
+    [
+     0.38,
+     [
+      0.6,
+      0.4
+     ]
+    ],
+    [
+     0.62,
+     [
+      0.72,
+      0.28
+     ]
+    ]
+   ],
+   "n_slots": 4,
+   "wide_slots": [
+    "s3",
+    "s4"
+   ]
+  },
+  "side3-strip": {
+   "title": "Three, main and strip",
+   "columns": [
+    [
+     0.34,
+     [
+      0.4,
+      0.3,
+      0.3
+     ]
+    ],
+    [
+     0.66,
+     [
+      0.72,
+      0.28
+     ]
+    ]
+   ],
+   "n_slots": 5,
+   "wide_slots": [
+    "s4",
+    "s5"
+   ]
+  },
+  "top3-main": {
+   "title": "Three above a main",
+   "bands": [
+    [
+     0.46,
+     [
+      0.3333333333333333,
+      0.3333333333333333,
+      0.33333333333333337
+     ]
+    ],
+    [
+     0.54,
+     [
+      1.0
+     ]
+    ]
+   ],
+   "n_slots": 4,
+   "wide_slots": [
+    "s4"
+   ]
+  },
+  "top4-strip": {
+   "title": "Four above a main and strip",
+   "bands": [
+    [
+     0.4,
+     [
+      0.25,
+      0.25,
+      0.25,
+      0.25
+     ]
+    ],
+    [
+     0.38,
+     [
+      1.0
+     ]
+    ],
+    [
+     0.22,
+     [
+      1.0
+     ]
+    ]
+   ],
+   "n_slots": 6,
+   "wide_slots": [
+    "s5",
+    "s6"
+   ]
+  }
+ }
+}

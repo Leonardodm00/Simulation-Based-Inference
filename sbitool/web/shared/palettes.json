@@ -1,0 +1,231 @@
+{
+ "_note": "Written by make_palettes.py; do not edit by hand. D-186, D-187, D-195 (the four palettes) and D-218 (accent2, accent3, ok, seq1-3). CSS variables: --ground --surface --line --ink --muted --accent --on-accent --flag --glass --hair --hair2 --sel --shadow --accent2 --accent3 --ok and --seq1-1 .. --seq1-7, --seq2-1 .. --seq2-7, --seq3-1 .. --seq3-7; round 3 of D-221: the diverging ramp --div-1 .. --div-7 (1 most negative, 4 neutral, 7 most positive).",
+ "order": [
+  "forest",
+  "teal",
+  "rose",
+  "olive"
+ ],
+ "palettes": {
+  "forest": {
+   "accent": "#0F4454",
+   "accent2": "#7F5C25",
+   "accent3": "#6A5988",
+   "dark": false,
+   "div": [
+    "#034F8A",
+    "#5286BB",
+    "#9CC0E6",
+    "#F8F8F8",
+    "#DEB193",
+    "#AF7246",
+    "#763B06"
+   ],
+   "flag": "#A6461C",
+   "glass": "rgba(251,248,245,.82)",
+   "ground": "#F5EFEA",
+   "hair": "rgba(15,68,84,.10)",
+   "hair2": "rgba(15,68,84,.24)",
+   "ink": "#0F4454",
+   "line": "#DCCFC5",
+   "muted": "#47656E",
+   "ok": "#266739",
+   "on": "#F5EFEA",
+   "sel": "rgba(15,68,84,.08)",
+   "seq1": [
+    "#D0EEF9",
+    "#94D0E6",
+    "#59B2D0",
+    "#1992B4",
+    "#0D718C",
+    "#055166",
+    "#013442"
+   ],
+   "seq2": [
+    "#F6E5CF",
+    "#E0C094",
+    "#C89C5E",
+    "#AB7A2E",
+    "#895C02",
+    "#644100",
+    "#3F2902"
+   ],
+   "seq3": [
+    "#EBE3FC",
+    "#CCBCED",
+    "#AE97D8",
+    "#8F75BC",
+    "#70569A",
+    "#513C72",
+    "#332648"
+   ],
+   "shadow": "0 12px 40px rgba(15,68,84,.10)",
+   "surface": "#FBF8F5"
+  },
+  "olive": {
+   "accent": "#8A9A5B",
+   "accent2": "#C4A76B",
+   "accent3": "#78B4D1",
+   "dark": true,
+   "div": [
+    "#71B6FC",
+    "#467AAE",
+    "#234363",
+    "#121212",
+    "#5C371C",
+    "#A3663A",
+    "#F0995B"
+   ],
+   "flag": "#E27D60",
+   "glass": "rgba(14,14,14,.70)",
+   "ground": "#000000",
+   "hair": "rgba(236,233,226,.09)",
+   "hair2": "rgba(236,233,226,.24)",
+   "ink": "#ECE9E2",
+   "line": "#2C2C2C",
+   "muted": "#BDB7AB",
+   "ok": "#88CA95",
+   "on": "#000000",
+   "sel": "rgba(138,154,91,.16)",
+   "seq1": [
+    "#222713",
+    "#3A4416",
+    "#54631D",
+    "#728432",
+    "#91A455",
+    "#B3C583",
+    "#D8E5B8"
+   ],
+   "seq2": [
+    "#2C2310",
+    "#4F3B0A",
+    "#745704",
+    "#98741C",
+    "#B99545",
+    "#D6B877",
+    "#F1DCB1"
+   ],
+   "seq3": [
+    "#112731",
+    "#08455C",
+    "#0C6485",
+    "#1A85AE",
+    "#48A6D0",
+    "#7CC7EA",
+    "#B8E6FD"
+   ],
+   "shadow": "0 12px 48px rgba(0,0,0,.55)",
+   "surface": "#121212"
+  },
+  "rose": {
+   "accent": "#E9BCB9",
+   "accent2": "#B39FD9",
+   "accent3": "#6EB9BD",
+   "dark": true,
+   "div": [
+    "#71B6FC",
+    "#467AAE",
+    "#234363",
+    "#121212",
+    "#5C371C",
+    "#A3663A",
+    "#F0995B"
+   ],
+   "flag": "#ED9E59",
+   "glass": "rgba(14,14,14,.70)",
+   "ground": "#000000",
+   "hair": "rgba(244,236,236,.09)",
+   "hair2": "rgba(244,236,236,.24)",
+   "ink": "#F4ECEC",
+   "line": "#2C2C2C",
+   "muted": "#BBAAC0",
+   "ok": "#88CA95",
+   "on": "#000000",
+   "sel": "rgba(233,188,185,.12)",
+   "seq1": [
+    "#331D1C",
+    "#5E2F2E",
+    "#894442",
+    "#B25E5C",
+    "#D47F7B",
+    "#F0A5A1",
+    "#FED2CF"
+   ],
+   "seq2": [
+    "#262032",
+    "#45365E",
+    "#644E89",
+    "#846AB1",
+    "#A48BD3",
+    "#C4AFED",
+    "#E3D6FE"
+   ],
+   "seq3": [
+    "#0C292A",
+    "#00484C",
+    "#0B696D",
+    "#028B91",
+    "#2CAEB4",
+    "#6FCDD2",
+    "#AFEBEE"
+   ],
+   "shadow": "0 12px 48px rgba(0,0,0,.55)",
+   "surface": "#121212"
+  },
+  "teal": {
+   "accent": "#1A6B67",
+   "accent2": "#86572D",
+   "accent3": "#76557E",
+   "dark": false,
+   "div": [
+    "#034F8A",
+    "#5286BB",
+    "#9CC0E6",
+    "#F8F8F8",
+    "#DEB193",
+    "#AF7246",
+    "#763B06"
+   ],
+   "flag": "#AE3F2C",
+   "glass": "rgba(251,248,245,.82)",
+   "ground": "#F5EFEA",
+   "hair": "rgba(63,56,56,.10)",
+   "hair2": "rgba(63,56,56,.24)",
+   "ink": "#3F3838",
+   "line": "#DCCFC5",
+   "muted": "#5F5A57",
+   "ok": "#266739",
+   "on": "#FFFFFF",
+   "sel": "rgba(26,107,103,.10)",
+   "seq1": [
+    "#CFF0ED",
+    "#90D5D0",
+    "#51B8B2",
+    "#119892",
+    "#047671",
+    "#015551",
+    "#043633"
+   ],
+   "seq2": [
+    "#FAE3D2",
+    "#E8BC99",
+    "#D19666",
+    "#B4743B",
+    "#92551A",
+    "#6B3B08",
+    "#442509"
+   ],
+   "seq3": [
+    "#F2E1F6",
+    "#DAB8E2",
+    "#BF91CA",
+    "#A26EAD",
+    "#81508C",
+    "#5E3767",
+    "#3B2341"
+   ],
+   "shadow": "0 12px 40px rgba(63,56,56,.10)",
+   "surface": "#FBF8F5"
+  }
+ }
+}

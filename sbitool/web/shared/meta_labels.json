@@ -1,0 +1,459 @@
+{
+ "_note": "Plain names for the Metadata and State pages (D-221, G4). Keys are the library's own names as the dumps hold them; a key not listed is shown prettified. 'unit' is appended to the value where given. Rule for equal names (2026-11-30): at the guided and standard layers, rows of one group that carry the same plain name AND the same value are shown once; with different values each is shown under its plain name followed by the library's name in brackets. At the expert and author layers every row is shown. In State, the chain of classes ('BandpassFilterRecording', ...) is shown at the expert and author layers only; the guided and standard layers show the list of steps alone. Round 3 (2026-11-30): every key the two frames' dumps hold has a plain name here; a key ending in '(segment_index=0)' is looked up as '()'; 'subkeys' names the keys inside a dictionary value. With one segment the segment's figure and the total carry the same plain name and are merged by the rule above. 'nesting' gives the rule for the nested keys of a preprocessed recording's provenance.",
+ "groups": {
+  "recording": "Recording",
+  "channels": "Channels",
+  "annotations": "Annotations",
+  "probe": "Probe",
+  "provenance": "Provenance"
+ },
+ "items": {
+  "type(recording).__name__": {
+   "name": "Kind of recording"
+  },
+  "get_num_channels()": {
+   "name": "Channels"
+  },
+  "get_num_segments()": {
+   "name": "Segments"
+  },
+  "get_num_samples()": {
+   "name": "Samples"
+  },
+  "get_sampling_frequency()": {
+   "name": "Sampling rate",
+   "unit": "Hz"
+  },
+  "get_total_duration()": {
+   "name": "Duration",
+   "unit": "s"
+  },
+  "get_duration()": {
+   "name": "Duration",
+   "unit": "s"
+  },
+  "get_dtype()": {
+   "name": "Number format"
+  },
+  "get_total_memory_size()": {
+   "name": "Size in memory",
+   "unit": "bytes"
+  },
+  "get_memory_size()": {
+   "name": "Size in memory",
+   "unit": "bytes"
+  },
+  "has_scaleable_traces()": {
+   "name": "Can be scaled to microvolts"
+  },
+  "has_scaled()": {
+   "name": "Can be scaled to microvolts"
+  },
+  "get_time_info()": {
+   "name": "Time base"
+  },
+  "has_time_vector()": {
+   "name": "Own time vector"
+  },
+  "get_start_time()": {
+   "name": "Start time",
+   "unit": "s"
+  },
+  "get_end_time()": {
+   "name": "End time",
+   "unit": "s"
+  },
+  "is_filtered()": {
+   "name": "Filtered"
+  },
+  "get_annotation('is_filtered')": {
+   "name": "Filtered"
+  },
+  "get_binary_description()": {
+   "name": "Binary file layout"
+  },
+  "get_channel_ids()": {
+   "name": "Channel"
+  },
+  "get_channel_locations()": {
+   "name": "Position",
+   "unit": "um"
+  },
+  "get_property('gain_to_uV')": {
+   "name": "Gain",
+   "unit": "uV per unit"
+  },
+  "get_property('offset_to_uV')": {
+   "name": "Offset",
+   "unit": "uV"
+  },
+  "get_property('group')": {
+   "name": "Group"
+  },
+  "get_property('noise_level_mad_raw')": {
+   "name": "Noise level (MAD)"
+  },
+  "get_property_keys()": {
+   "name": "Per-channel properties"
+  },
+  "get_annotation_keys()": {
+   "name": "Annotations"
+  },
+  "type(get_probe()).__name__": {
+   "name": "Kind of probe"
+  },
+  "get_probe().manufacturer": {
+   "name": "Manufacturer"
+  },
+  "get_probe().model_name": {
+   "name": "Model"
+  },
+  "get_probe().si_units": {
+   "name": "Unit of length"
+  },
+  "get_probe().ndim": {
+   "name": "Dimensions"
+  },
+  "get_probe().get_contact_count()": {
+   "name": "Contacts"
+  },
+  "get_probe().contact_shapes": {
+   "name": "Contact shape"
+  },
+  "get_probe().contact_shape_params": {
+   "name": "Contact size"
+  },
+  "get_probe().contact_positions": {
+   "name": "Contact positions",
+   "unit": "um"
+  },
+  "get_probe().device_channel_indices": {
+   "name": "Device channel of each contact"
+  },
+  "get_probe().probe_planar_contour": {
+   "name": "Outline of the probe"
+  },
+  "get_probe().annotations": {
+   "name": "Probe annotations"
+  },
+  "class": {
+   "name": "Built as"
+  },
+  "module": {
+   "name": "Library"
+  },
+  "version": {
+   "name": "Library version"
+  },
+  "kwargs": {
+   "name": "Built from"
+  },
+  "relative_paths": {
+   "name": "Relative paths"
+  },
+  "annotations": {
+   "name": "Stored annotations"
+  },
+  "properties": {
+   "name": "Stored per-channel properties"
+  },
+  "get_total_samples()": {
+   "name": "Samples"
+  },
+  "get_shape()": {
+   "name": "Shape (samples x channels)"
+  },
+  "get_sample_size_in_bytes()": {
+   "name": "Bytes per time sample",
+   "unit": "bytes"
+  },
+  "get_times()": {
+   "name": "Time stamps"
+  },
+  "has_probe()": {
+   "name": "Probe attached"
+  },
+  "get_parent()": {
+   "name": "Derived from"
+  },
+  "is_binary_compatible()": {
+   "name": "Readable as a flat binary file"
+  },
+  "get_preferred_mp_context()": {
+   "name": "Preferred way to start parallel workers"
+  },
+  "get_annotation('written_by')": {
+   "name": "Written by"
+  },
+  "get_probe().contact_shapes (distinct)": {
+   "name": "Contact shape"
+  },
+  "get_probe().contact_shape_params (distinct)": {
+   "name": "Contact size"
+  },
+  "get_probe().device_channel_indices (first, last)": {
+   "name": "Device channels (first, last)"
+  },
+  "get_probe().contact_ids": {
+   "name": "Contact ids"
+  },
+  "get_probe().contact_annotations": {
+   "name": "Contact annotations"
+  },
+  "len(get_probes())": {
+   "name": "Probes"
+  },
+  "get_probegroup().to_dict() keys": {
+   "name": "Fields of the probe group"
+  },
+  "kwargs.file_paths": {
+   "name": "File"
+  },
+  "kwargs.sampling_frequency": {
+   "name": "Sampling rate given",
+   "unit": "Hz"
+  },
+  "kwargs.t_starts": {
+   "name": "Start times given"
+  },
+  "kwargs.num_channels": {
+   "name": "Channels given"
+  },
+  "kwargs.dtype": {
+   "name": "Number format"
+  },
+  "kwargs.channel_ids": {
+   "name": "Channel ids given"
+  },
+  "kwargs.time_axis": {
+   "name": "Axis of time"
+  },
+  "kwargs.file_offset": {
+   "name": "Offset in the file",
+   "unit": "bytes"
+  },
+  "kwargs.gain_to_uV": {
+   "name": "Gain given"
+  },
+  "kwargs.offset_to_uV": {
+   "name": "Offset given"
+  },
+  "kwargs.is_filtered": {
+   "name": "Filtered, as given"
+  },
+  "kwargs.file_timestamps_paths": {
+   "name": "Time-stamp files"
+  },
+  "annotations.is_filtered": {
+   "name": "Filtered, as stored"
+  },
+  "properties.group": {
+   "name": "Group of each channel"
+  },
+  "properties.gain_to_uV": {
+   "name": "Gain of each channel"
+  },
+  "properties.offset_to_uV": {
+   "name": "Offset of each channel"
+  },
+  "properties.gain_to_physical_unit": {
+   "name": "Gain to the physical unit"
+  },
+  "properties.offset_to_physical_unit": {
+   "name": "Offset to the physical unit"
+  },
+  "properties.physical_unit": {
+   "name": "Physical unit"
+  },
+  "probegroup.probes": {
+   "name": "Probes stored"
+  },
+  "probegroup.probe_ids": {
+   "name": "Probe ids"
+  },
+  "name": {
+   "name": "Name"
+  },
+  "fs_raw_hz": {
+   "name": "Sampling rate",
+   "unit": "Hz"
+  },
+  "n_samples": {
+   "name": "Samples"
+  },
+  "duration_s": {
+   "name": "Duration",
+   "unit": "s"
+  },
+  "len(spikes)": {
+   "name": "Electrodes with a spike train"
+  },
+  "grid": {
+   "name": "Grid (width, first index, pitch)"
+  },
+  "positions_um": {
+   "name": "Positions",
+   "unit": "um"
+  },
+  "check()": {
+   "name": "Problems found"
+  },
+  "source.adapter": {
+   "name": "Reader"
+  },
+  "source.path": {
+   "name": "Path"
+  },
+  "source.written_by": {
+   "name": "Written by"
+  },
+  "source.options.fs_raw_hz": {
+   "name": "Sampling rate given",
+   "unit": "Hz"
+  },
+  "source.options.ptrain_format": {
+   "name": "Format of the spike trains"
+  },
+  "source.options.ptrain_varname": {
+   "name": "Variable holding the trains"
+  },
+  "source.options.ptrain_name_pattern": {
+   "name": "Pattern of the file names"
+  },
+  "source.options.grid_width": {
+   "name": "Grid width given"
+  },
+  "source.options.index_base": {
+   "name": "First electrode index"
+  },
+  "source.options.pitch_um": {
+   "name": "Pitch given",
+   "unit": "um"
+  },
+  "annotations.written_by": {
+   "name": "Written by"
+  },
+  "kwargs.groups": {
+   "name": "Groups"
+  },
+  "kwargs.local_radius": {
+   "name": "Local radius",
+   "unit": "um"
+  },
+  "kwargs.min_local_neighbors": {
+   "name": "Fewest local neighbours"
+  },
+  "kwargs.operator": {
+   "name": "Combined by"
+  },
+  "kwargs.ref_channel_ids": {
+   "name": "Reference channels"
+  },
+  "kwargs.reference": {
+   "name": "Reference over"
+  },
+  "kwargs.filter_order": {
+   "name": "Order"
+  },
+  "kwargs.freq_max": {
+   "name": "Upper edge",
+   "unit": "Hz"
+  },
+  "kwargs.freq_min": {
+   "name": "Lower edge",
+   "unit": "Hz"
+  },
+  "kwargs.ignore_low_freq_error": {
+   "name": "Accept a very low lower edge"
+  },
+  "kwargs.margin_ms": {
+   "name": "Margin",
+   "unit": "ms"
+  },
+  "get_channel_gains()": {
+   "name": "Gain of each channel",
+   "unit": "uV per unit"
+  },
+  "get_channel_offsets()": {
+   "name": "Offset of each channel",
+   "unit": "uV"
+  },
+  "get_channel_groups()": {
+   "name": "Group of each channel"
+  }
+ },
+ "steps": {
+  "bandpass_filter": {
+   "name": "Band-pass",
+   "params": {
+    "freq_min": "Lower edge [Hz]",
+    "freq_max": "Upper edge [Hz]",
+    "filter_order": "Order",
+    "margin_ms": "Margin [ms]",
+    "dtype": "Number format",
+    "ignore_low_freq_error": "Accept a very low lower edge",
+    "ftype": "Filter family",
+    "filter_mode": "Filter form",
+    "direction": "Direction"
+   }
+  },
+  "common_reference": {
+   "name": "Reference",
+   "params": {
+    "reference": "Reference over",
+    "operator": "Combined by",
+    "groups": "Groups",
+    "ref_channel_ids": "Reference channels",
+    "local_radius": "Local radius [um]",
+    "dtype": "Number format"
+   }
+  },
+  "BinaryRecordingExtractor": {
+   "name": "File as read"
+  },
+  "NumpyRecording": {
+   "name": "Recording in memory"
+  },
+  "BandpassFilterRecording": {
+   "name": "Band-pass"
+  },
+  "CommonReferenceRecording": {
+   "name": "Reference"
+  }
+ },
+ "tool_steps": {
+  "detection": "Detection",
+  "spike_trains": "Spike trains",
+  "exclusion": "Exclusion",
+  "regions": "Regions",
+  "binning": "Binning",
+  "smoothing": "Smoothing",
+  "windows": "Windows"
+ },
+ "subkeys": {
+  "_note": "Plain names for the keys INSIDE a dictionary value (the indented rows of G4b); a key not listed is prettified.",
+  "sampling_frequency": "Sampling rate",
+  "t_start": "Start time",
+  "time_vector": "Time vector",
+  "file_paths": "File",
+  "dtype": "Number format",
+  "num_channels": "Channels",
+  "time_axis": "Axis of time",
+  "file_offset": "Offset in the file",
+  "width": "Width",
+  "height": "Height",
+  "radius": "Radius",
+  "probes": "Probes",
+  "probe_ids": "Probe ids"
+ },
+ "nesting": {
+  "_note": "Provenance of a preprocessed recording nests: a key 'kwargs.recording.<tail>' belongs to the INPUT of the recording, 'kwargs.recording.kwargs.recording.<tail>' to the input of that input, and so on. The plain name of such a key is the plain name of its tail (the key with every leading 'kwargs.recording.' removed); its rows stand under a quiet sub-heading for their depth, taken from 'headings' (depth 0 has none); deeper than the list: the last heading with the depth after it. Equal names are merged (G4a) within one group AND one depth only.",
+  "prefix": "kwargs.recording.",
+  "headings": [
+   "",
+   "Its input",
+   "The input before that",
+   "The input before those"
+  ]
+ }
+}
