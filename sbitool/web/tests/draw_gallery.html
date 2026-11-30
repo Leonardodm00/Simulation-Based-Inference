@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>draw.js gallery</title>
+<link rel="icon" href="data:,">
+<!-- The gallery of block 72 (specs/SPEC.md): every drawing of sbitool/web/draw.js on one page, from the data in
+     ?fixture= (block 67's and 70's return values on a seeded recording, encoded by server.encode; decoded here by
+     block 51's api.js), in the palette ?palette=. It audits each canvas: not blank, no text box over another text
+     box, no text outside its canvas; the result is window.__gallery. Served by sbitool/tests/test_smoke_tool_draw.py.
+     Pure ASCII, LF only. -->
+<link rel="stylesheet" href="/web/shell.css">
+<style>
+  body { margin: 0; padding: 12px; }
+  .g { display: grid; grid-template-columns: 900px 500px; gap: 10px; }
+  .c { background: var(--surface); border: 1px solid var(--line); }
+  .c .t { font-size: 11px; color: var(--muted); padding: 2px 6px; }
+  canvas { display: block; }
+</style>
+<script src="/web/draw.js"></script>
+</head>
+<body>
+<div class="g" id="g"></div>
+<script type="module">
+import { decode } from '/web/api.js';
+const Q = new URLSearchParams(location.search);
+const out = { done: false, errors: [], canvases: [], palette: Q.get('palette') };
+window.__gallery = out;
+window.addEventListener('error', function (e) { out.errors.push(String(e.message)); });
+const PANELS = [
+  // [id, css width, css height, column]
+  ['raster', 900, 260], ['probe', 500, 260],
+  ['raw_lines', 900, 260], ['map', 500, 260],
+  ['raw_map', 900, 230], ['map_cells', 500, 230],
+  ['raw_map_scale', 900, 34], ['map_scale', 500, 34],
+  ['trace', 900, 150], ['density', 500, 150],
+  ['isi', 900, 190], ['isi_one', 500, 190],
+  ['raster_thin', 900, 110], ['boxes', 500, 360]
+];
+function audit(id, cv, texts, C) {
+  const ctx = cv.getContext('2d'), W = cv.width, H = cv.height, img = ctx.getImageData(0, 0, W, H).data;
+  const s = C.surface.replace('#', ''), sr = parseInt(s.slice(0, 2), 16), sg = parseInt(s.slice(2, 4), 16), sb = parseInt(s.slice(4, 6), 16);
+  let ink = 0; for (let i = 0; i < img.length; i += 4) if (Math.abs(img[i] - sr) + Math.abs(img[i + 1] - sg) + Math.abs(img[i + 2] - sb) > 24) ink++;
+  const w = cv.clientWidth, h = cv.clientHeight, over = [], outside = [];
+  for (let i = 0; i < texts.length; i++) {
+    const a = texts[i];
+    if (a.x0 < -0.5 || a.y0 < -0.5 || a.x1 > w + 0.5 || a.y1 > h + 0.5) outside.push(a.t);
+    for (let j = i + 1; j < texts.length; j++) { const b = texts[j];
+      const ix = Math.min(a.x1, b.x1) - Math.max(a.x0, b.x0), iy = Math.min(a.y1, b.y1) - Math.max(a.y0, b.y0);
+      if (ix > 0.5 && iy > 0.5) over.push([a.t, b.t]); }
+  }
+  return { id: id, inkShare: ink / (W * H), texts: texts.length, overlaps: over, outside: outside };
+}
+async function main() {
+  const pal = await (await fetch('/web/shared/palettes.json')).json();
+  const name = Q.get('palette') || 'rose', C = pal.palettes[name];
+  document.documentElement.style.setProperty('--surface', C.surface); document.documentElement.style.setProperty('--line', C.line);
+  document.documentElement.style.setProperty('--muted', C.muted); document.body.style.background = C.ground;
+  const F = decode(await (await fetch(Q.get('fixture') || '/fixture.json')).json());
+  await document.fonts.ready;
+  const D = window.SbiDraw, dpr = window.devicePixelRatio || 1, g = document.getElementById('g'), v = F.view;
+  const labels = { n: { name: 'Spike count', unit: 'spikes' }, rate_hz: { name: 'Firing rate', unit: 'Hz' }, isi_cv: 'Variability of the intervals (CV)',
+    mean_isi_s: { name: 'Mean interval between spikes', unit: 's' }, burst_rate_per_min: { name: 'Burst rate', unit: 'bursts/min' },
+    burst_spike_fraction: 'Share of spikes in bursts', burst_count: { name: 'Burst count', unit: 'bursts' } };
+  const status = {}; F.excluded.forEach(function (e) { status[e] = 'hand'; }); F.below.forEach(function (e) { status[e] = 'below'; });
+  const draws = {
+    raster: function (c, r) { return D.raster(c, r, { spikes: F.spikes, bursts: F.bursts, windows: F.windows, trace: F.trace }, { colors: C, view: v, excluded: F.excluded, selected: [F.focus], showBursts: true, showWindows: true, overlay: 0 }); },
+    probe: function (c, r) { return D.probe(c, r, F.grid, { colors: C, status: status, selected: [F.focus], focus: F.focus, regions: F.trace.regions }); },
+    raw_lines: function (c, r) { return D.raw(c, r, F.raw_lines, { colors: C, view: v, spikes: F.spikes, bursts: F.bursts, windows: F.windows, showThreshold: true, showBursts: true, showWindows: true }); },
+    map: function (c, r) { return D.map(c, r, F.map, { colors: C, ramp: 'seq1', status: status, selected: [F.focus] }); },
+    raw_map: function (c, r) { return D.raw(c, r, F.raw_map, { colors: C, view: v, bursts: F.bursts, showBursts: true }); },
+    map_cells: function (c, r) { return D.map(c, r, F.map, { colors: C, ramp: 'seq2', mode: 'cells', status: status }); },
+    raw_map_scale: function (c, r) { return D.legend.ramp(c, { x: r.x + 46, y: r.y, w: 260, h: r.h }, { colors: C, name: 'div', lo: -F.raw_c, hi: F.raw_c, unit: '\u00b5V' }); },
+    map_scale: function (c, r) { const m = F.map_ends; return D.legend.ramp(c, { x: r.x + 10, y: r.y, w: 300, h: r.h }, { colors: C, name: 'seq1', lo: m[0], hi: m[1], unit: 'Hz', ticks: true }); },
+    trace: function (c, r) { return D.trace(c, r, F.trace, { colors: C, view: v, windows: F.windows, showWindows: true, labels: F.trace.regions.map(function (q) { return 'centre ' + q.center; }), marks: [{ t: F.windows.bands[1][0], label: 'window 2' }] }); },
+    density: function (c, r) { return D.density(c, r, { kde: F.kde, statistics: F.statistics }, { colors: C, stat: 'rate_hz', excluded: F.excluded, label: 'Firing rate [Hz]' }); },
+    isi: function (c, r) { return D.isiRows(c, r, F.isi, { colors: C }); },
+    isi_one: function (c, r) { const one = {}; one[F.focus] = F.isi[F.focus]; return D.isiRows(c, r, one, { colors: C }); },
+    raster_thin: function (c, r) { return D.raster(c, r, { spikes: F.spikes }, { colors: C, view: [0, F.duration] }); },
+    boxes: function (c, r) { return D.boxes(c, r, F.boxes, { colors: C, labels: labels, full: D.boxesNeed(r.w, F.boxes, { labels: labels }) }); }
+  };
+  for (const p of PANELS) {
+    const box = document.createElement('div'); box.className = 'c';
+    const cv = document.createElement('canvas'); cv.width = Math.round(p[1] * dpr); cv.height = Math.round(p[2] * dpr);
+    cv.style.width = p[1] + 'px'; cv.style.height = p[2] + 'px'; cv.dataset.panel = p[0]; box.appendChild(cv); g.appendChild(box);
+    const ctx = cv.getContext('2d'); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    // the text audit (the harness's G8 rule, on canvas): every fillText's box from the browser's own metrics
+    const texts = [], ft = ctx.fillText.bind(ctx);
+    ctx.fillText = function (t, x, y) { const m = ctx.measureText(t); const T = ctx.getTransform(); const sx = T.a / dpr, sy = T.d / dpr, ox = T.e / dpr, oy = T.f / dpr;
+      texts.push({ t: String(t), x0: ox + sx * (x - m.actualBoundingBoxLeft), x1: ox + sx * (x + m.actualBoundingBoxRight), y0: oy + sy * (y - m.actualBoundingBoxAscent), y1: oy + sy * (y + m.actualBoundingBoxDescent) });
+      return ft(t, x, y); };
+    try {
+      const res = draws[p[0]](ctx, { x: 0, y: 0, w: p[1], h: p[2] });
+      const a = audit(p[0], cv, texts, C); a.summary = res ? { dots: res.dots, cells: res.cells, pixels: res.pixels, mode: res.mode } : null; out.canvases.push(a);
+    } catch (e) { out.errors.push(p[0] + ': ' + (e && e.stack ? e.stack : e)); }
+  }
+  out.done = true;
+}
+main().catch(function (e) { out.errors.push(String(e && e.stack ? e.stack : e)); out.done = true; });
+</script>
+</body>
+</html>
