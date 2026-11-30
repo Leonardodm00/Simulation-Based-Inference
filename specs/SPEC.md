@@ -9632,11 +9632,16 @@ is on `sci/pipeline` (the pipeline's fixes, D-216). The points under "To agree" 
 
 - Purpose (D-217): the bursts of an electrode over a span by the MaxInterval method and the three numbers of
   sec. 2.8, "The burst statistic" -- that paragraph is the definition; this entry adds only the interface.
-- Modules: `sbitool/bursts.py` (new), `sbitool/session.py`; test `sbitool/tests/test_smoke_tool_bursts.py`.
+- Modules: `sbitool/bursts.py` (new), `sbitool/session.py`; test `sbitool/tests/test_smoke_tool_bursts.py`;
+  and the two assertions of T49b in `sbitool/tests/test_smoke_tool_session.py` named below.
 - Public API:
   - `bursts.DEFAULTS = {"max_begin_isi_s": 0.17, "max_end_isi_s": 0.3, "min_ibi_s": 0.2, "min_duration_s":
     0.01, "min_spikes": 3}` and `bursts.validate(params) -> list[str]`: exactly these five keys; the four
-    times finite and > 0 [s]; `min_spikes` an integer >= 2.
+    times finite [s], with the bounds of sec. 2.8: `max_begin_isi_s` > 0, `max_end_isi_s` >=
+    `max_begin_isi_s`, `min_ibi_s` >= 0, `min_duration_s` >= 0; `min_spikes` an integer >= 2. [corrected
+    2026-11-30, the implementer's issue 2: the entry said "the four times finite and > 0", which refused
+    g = 0 and D_min = 0, both allowed by the definition, and accepted a > b, which it forbids; the
+    definition of sec. 2.8 (D-217) is the authority.]
   - `bursts.detect(spike_times_s, params=None) -> numpy.ndarray`, shape (K, 2), int64: for each burst k, in
     time order, the indices (p_k, q_k) of its first and last spike in `spike_times_s` (0-based, both
     inclusive). `spike_times_s`: 1-D, float, seconds, non-decreasing (refused otherwise: `BurstError`);
@@ -9649,6 +9654,13 @@ is on `sci/pipeline` (the pipeline's fixes, D-216). The points under "To agree" 
     "isi_cv" exactly as today (values bit for bit), plus "burst_count", "burst_rate_per_min",
     "burst_spike_fraction", computed on the electrode's spikes in [t0, t1) (the same spikes the three
     existing values use), with `bursts` (None = `DEFAULTS`; validated, `SessionError` otherwise).
+    `session.STAT_KEYS` keeps its three keys; `session.BURST_STAT_KEYS = ("burst_count",
+    "burst_rate_per_min", "burst_spike_fraction")`; each electrode's dict holds the keys of `STAT_KEYS`
+    then those of `BURST_STAT_KEYS`, in that order. [added 2026-11-30, the implementer's issue 1: block
+    49's T49b compared each dict with exactly the three keys (`tuple(v) == session.STAT_KEYS`, and one
+    dict equality), which no extension could satisfy; those two assertions now compare the three keys of
+    block 49 only -- `tuple(v)[:3] == session.STAT_KEYS` and the dict restricted to `STAT_KEYS` -- and
+    nothing else of that suite changes. Block 49's entry is amended by this note.]
   - `Session.bursts(t0=None, t1=None, bursts=None) -> {electrode id: numpy.ndarray (K_e, 2) float64}`: the
     first and the last spike time [s] of each burst (what a raster draws as a band).
 - Custom code: the three phases (no Python library has the method, D-217); marked `# Custom:` at the
