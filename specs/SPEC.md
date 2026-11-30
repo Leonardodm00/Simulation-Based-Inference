@@ -9745,8 +9745,15 @@ is on `sci/pipeline` (the pipeline's fixes, D-216). The points under "To agree" 
   (the existing two-step read: as spike trains first, then with the detection); `from_file`'s result and its
   `meta` gain `preprocessing_applied` (the steps when they were applied, None otherwise). An option named
   `preprocessing` in the user's options is refused by `from_file` (WindowsError) and by the `infer` and
-  `windows` commands (EXIT_ARGS), with the sentence used for `detection`. The session reads through
-  `from_file` and needs no change.
+  `windows` commands (EXIT_ARGS), with the sentence used for `detection`. [corrected 2026-11-30, read in
+  the code after the wave started: the entry said "The session reads through `from_file` and needs no
+  change"; `Session.__init__` calls `windows._read_recording(path, adapter, options, detection)` itself.
+  So: `_read_recording` gains the keyword `preprocessing=None` and keeps returning `(recording,
+  detection_applied)` -- the preprocessing was applied exactly when the detection was (raw voltage) and
+  `preprocessing` is not None -- so that the session's call still works unchanged. The session's own use
+  of it (passing `extraction.get("preprocessing")`, refusing the user's option, `describe()` saying what
+  was applied) is a change to `session.py` made by the orchestrator after blocks 60 and 65 are merged,
+  with its oracle added to this block's suite then (T65s).]
 - Custom code: none.
 - Test oracles: on a small synthetic raw recording saved to a temporary folder in a format the adapter
   reads, with a common-mode sine that hides planted peaks: `from_file` with a bundle manifest whose
