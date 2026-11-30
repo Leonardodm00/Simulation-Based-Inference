@@ -9764,6 +9764,94 @@ is on `sci/pipeline` (the pipeline's fixes, D-216). The points under "To agree" 
 - Depends on: 59, 44. Roadmap `tool`, step S4.
 - Status: drafted (interface 2026-11-30; wave H).
 
+### Blocks 67-69 and 50-54: the viewer application (wave V; D-190, D-213, D-218, D-221, D-223, D-224, D-226)
+
+Read 2026-11-30: the session engine (block 49) needs a bundle, and the two working layouts the user reviewed
+(the preprocessing workbench and the data analysis; `docs/tool/prototype/frames/shared/CONTRACT.md`) work on
+recordings without one. The viewer therefore rests on three Python layers below its server: the pure
+computations of the two layouts (block 67), the workbench engine over a folder of recordings (block 68), and
+the session engine (block 49). The definitions are those the prototypes were checked against
+(`frames/analysis/an_ref.py`, `frames/bench/bench_ref.py`; D-224); the blocks below make them package code.
+
+### Block 67: the computations of the working layouts
+
+- Purpose: the numbers the two working layouts draw, as pure functions (arrays in, arrays out; no file, no
+  state, no network), each made with the library call the prototypes' reference used (D-224).
+- Module: `sbitool/analysis.py` (new); test `sbitool/tests/test_smoke_tool_analysis.py`.
+- Public API (every function refuses with `AnalysisError`, a ValueError, what it cannot compute; values that
+  are None or NaN in a list of per-electrode values mean "not defined for this electrode" and are dropped
+  before any statistic):
+  - `mean_isi(times_s) -> float | None`: (s_n - s_1) / (n - 1) [s] for the n >= 2 sorted spike times s_1 <=
+    ... <= s_n; None for n < 2.
+  - `isi_histogram(spike_samples, fs_hz, window_ms=100.0, bin_ms=1.0) -> dict`: as SpikeInterface 0.106.0's
+    `plot_isi_distribution` computes it: `bins = numpy.arange(0, window_ms, bin_ms)`, the intervals
+    `numpy.diff(spike_samples / fs_hz * 1000.0)` [ms]; returns `{"edges_ms": bins (B + 1 values),
+    "counts": (B,) int64 (numpy.histogram), "density": (B,) float64 (numpy.histogram, density=True) or None
+    when no interval falls in the bins, "n_intervals": int, "n_in_window": int}`. window_ms > bin_ms > 0.
+  - `kde(values, c=1.0, n_points=31) -> dict | None`: `scipy.stats.gaussian_kde(v, bw_method=c *
+    n ** (-1 / 5))` over the n defined values v (Scott's factor times c; the kernel's standard deviation is
+    h = c n^(-1/5) sd(v), sd with ddof 1); `{"xs": numpy.linspace(min v, max v, n_points), "f": the density
+    at xs, "h": h, "n": n}`; None when n < 2 or all values are equal. c > 0, n_points >= 2.
+  - `box(values, whis=1.5) -> dict | None`: over the n defined values: `q1, med, q3 = numpy.quantile(v,
+    [0.25, 0.5, 0.75])` (method "linear"), iqr = q3 - q1, `whislo` = the smallest value >= q1 - whis iqr,
+    `whishi` = the largest value <= q3 + whis iqr (matplotlib's `boxplot_stats` rule, including its fallback
+    to q1 / q3 when no value lies in the range), `fliers` = the values outside [whislo, whishi], sorted;
+    plus `"n"`. None for n = 0.
+  - `harmonic_fill(V, M) -> numpy.ndarray | None`: V, M of shape (R, C); M[r, c] = 1 where the electrode is
+    present and its value V[r, c] is used, 0 where it is removed or undefined (V is ignored there). Returns
+    V*, equal to V where M = 1 and, on the cells with M = 0, the solution of: each such cell equals the mean
+    of its grid neighbours (up, down, left, right; those inside the grid), all solved jointly (one linear
+    system; `scipy.sparse.linalg.spsolve`). None when M has no 1. (D-224: the map across removed
+    electrodes.)
+  - `map_fields(V, M, pitch_um, px_per_pitch, smooth_um=0.0) -> dict | None`: with V* = `harmonic_fill(V,
+    M)`, the pixel size ps = pitch_um / px_per_pitch and (R - 1) px_per_pitch by (C - 1) px_per_pitch pixels
+    whose centres are at ((i + 0.5) ps, (j + 0.5) ps) from electrode (0, 0): `"colour"` = the bilinear field
+    of V* at the pixel centres (`scipy.interpolate.RegularGridInterpolator`, method "linear"), smoothed
+    when smooth_um > 0 by `scipy.ndimage.gaussian_filter(sigma = smooth_um / ps, mode="reflect",
+    truncate=4.0)`; `"opacity"` = the bilinear field of M, never smoothed; `"filled"` = V*; `"pixel_um"` =
+    ps. None when M has no 1. R, C >= 2; px_per_pitch an integer >= 1.
+  - `column_bounds(n_samples, n_cols) -> (n_cols + 1,) int64`: b_j = (j n_samples) // n_cols; 1 <= n_cols
+    <= n_samples.
+  - `envelope(traces, n_cols) -> (n_channels, n_cols, 2) float32`: traces (n_samples, n_channels); for
+    each channel and column j the minimum and the maximum of the samples [b_j, b_{j+1}).
+  - `view_columns(n_samples, fs_hz, v0, v1, n_px) -> (n_px, 2) int64`: the sample range [sa_j, sb_j) that
+    pixel column j of a view of the time span [v0, v1) [s] covers: sa_j = floor((v0 + (v1 - v0) j / n_px)
+    fs_hz), sb_j = max(sa_j + 1, floor((v0 + (v1 - v0) (j + 1) / n_px) fs_hz)), then sa_j clipped to [0,
+    n_samples - 1] and sb_j to [sa_j + 1, n_samples]. v1 > v0, n_px >= 1.
+  - `view_from_samples(traces, k0, n_samples, fs_hz, v0, v1, n_px) -> (n_channels, n_px, 2) float32`:
+    traces (L, n_channels) holding the samples [k0, k0 + L) of the recording; the minimum and the maximum
+    of the samples [sa_j, sb_j) of each pixel column; refused when a column's range is not inside [k0,
+    k0 + L).
+  - `view_from_envelope(env, n_samples, fs_hz, v0, v1, n_px) -> (n_channels, n_px, 2) float32`: env as
+    `envelope` returns it for the whole recording; for pixel column j, over the envelope columns c0 .. c1
+    (c0 the last column that starts at or before sa_j, c1 the last column that starts before sb_j, c1 >=
+    c0): the minimum of their minima and the maximum of their maxima. (So the envelope's view always
+    contains the samples' view of the same column.)
+  - `mid_range(view) -> (n_channels, n_px) float32`: (min + max) / 2 (the cell of the raw-traces map,
+    D-224).
+  - `voltage_scale(noise_levels, detect_threshold) -> float`: c = detect_threshold times the mean of the
+    noise levels (the map's scale is +-c, D-224); `line_amplitude(view) -> float`: A = the largest
+    |value| in a view (the lines' common scale; their pitch is 1.5 A, as SpikeInterface's `vspacing`).
+- Custom code: the assembly of the harmonic system (no library function fills a grid by the discrete
+  Laplace equation with a mask: `scipy.interpolate` has no such method and scikit-image's `inpaint` is
+  biharmonic, which is another definition); the pixel-column ranges. Marked `# Custom:`.
+- Test oracles: `isi_histogram` equal to the bars `spikeinterface.widgets.plot_isi_distribution` draws
+  (backend matplotlib, Agg) on a `NumpySorting` of the same trains, for three (window, bin) pairs, and the
+  empty and one-spike trains; `kde` equal to `gaussian_kde` called directly, h equal to c n^(-1/5)
+  numpy.std(v, ddof=1) to 1e-12 relative, and its None cases; `box` equal to
+  `matplotlib.cbook.boxplot_stats(v, whis=1.5)` (q1, med, q3, whislo, whishi, fliers) on 200 seeded samples
+  of sizes 1 to 300 including ties and heavy tails; `harmonic_fill`: every filled cell equals the mean of
+  its neighbours to 1e-10, the known cells unchanged bit for bit, equal to a dense `numpy.linalg.solve` of
+  the same system on 50 random masks of grids up to 12 x 9, a field a + b r + c c with interior holes
+  reproduced to 1e-10 (a linear field is harmonic), a full mask returns V, an empty one None; `map_fields`:
+  a linear field without holes is reproduced at the pixel centres, the opacity is 1 where no hole is within
+  one pitch and below 1 around a hole, a constant field stays constant under smoothing, the shapes;
+  `envelope` and the two views against plain loops; the envelope's view contains the samples' view for 200
+  random views and equals it when the pixel columns coincide with envelope columns; `view_columns` at the
+  recording's two ends; every refusal.
+- Depends on: none. Roadmap `tool`, step S6.
+- Status: drafted (interface 2026-11-30; wave V1).
+
 ## 6. Pipeline entry points
 
 | Command | Purpose | Minimal configuration for testing | Expected runtime |
