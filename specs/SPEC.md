@@ -9370,7 +9370,16 @@ is on `sci/pipeline` (the pipeline's fixes, D-216). The points under "To agree" 
   avoid list of D-102 holds one host name: a host put on it holds back every job. (3) A job whose
   manager process dies (the computer restarts) stays in state R; it is not recovered.
 - Depends on: none. Roadmap `tool`, step S5.
-- Status: drafted (interface 2026-11-30; wave H); implemented `1512f50`, at the gate (the directives).
+- Status: implemented 2026-11-30 (wave H, an implementer agent; `1512f50`, `102ff62` after its issue on the
+  scripts' directives); verified: its suite 16 of 16 (the cap and the order, a job above the cap alone,
+  the dependencies, arrays, the variables, the walltime kill, hold and delete, qselect, the refusals, the
+  leftover processes, the directives, `qstat -u`; and end to end: the pipeline's sequencer on its
+  synthetic graph, as its own test `test_contract` runs it and through the driver chain of
+  `test_smoke_block1b`'s project, with the runner's folder first on PATH: `PIPELINE DONE`, every synthetic
+  stage run once) -- the implementer's run and the orchestrator's at the gate, no process left; nine
+  deliberate faults put in the code one at a time, each caught by its check (the implementer's). In the
+  directives a `-v` on the command line hides the script's whole `-v` (only `-l` merges per resource).
+  NOT RUN: a real project's chain through the runner.
 
 ### Block 57: one command for the smoke tests
 
@@ -9884,8 +9893,19 @@ the session engine (block 49). The definitions are those the prototypes were che
   `envelope` and the two views against plain loops; the envelope's view contains the samples' view for 200
   random views and equals it when the pixel columns coincide with envelope columns; `view_columns` at the
   recording's two ends; every refusal.
+- Settled at the gate (2026-11-30, the implementer's report): among per-electrode values only None and NaN
+  mean "not defined"; an infinity is refused; `mean_isi` refuses times that are not finite or decrease,
+  `isi_histogram` takes its samples as given (as the library's widget does); `box` also returns `iqr`; the
+  mask must hold 0 and 1 only and V be finite where M = 1; a NaN inside traces is not refused and stays
+  visible in the view.
 - Depends on: none. Roadmap `tool`, step S6.
-- Status: drafted (interface 2026-11-30; wave V1).
+- Status: implemented 2026-11-30 (wave V1, an implementer agent; `03effd4`); verified: its suite 8 of 8 (the
+  ISI histogram equal bit for bit to the 1,662 bars `plot_isi_distribution` draws; the density equal to
+  `gaussian_kde`, h within 5.3e-16 relative of c n^(-1/5) sd; the box plot equal to `boxplot_stats` on 200
+  samples with 1,852 fliers; the harmonic fill within 3.6e-15 of the neighbours' mean and 2.5e-14 of the
+  dense solve on 50 masks, a linear field reproduced exactly; the views equal to plain loops on 200 random
+  views, the envelope's view containing the samples' in every one; 51 refusals) -- the implementer's run
+  and the orchestrator's at the gate.
 
 ### Block 69: what a recording object records about itself
 
