@@ -9532,7 +9532,17 @@ is on `sci/pipeline` (the pipeline's fixes, D-216). The points under "To agree" 
   and block 60's noise level is the one after the reference. On rows of tens of channels (the devices of
   D-212) the effect is expected small `[own reasoning, not measured]`.
 - Depends on: 43, 41. Roadmap `tool`, step S4.
-- Status: drafted (interface 2026-11-30; wave G); implemented `3bd1389`, at the gate.
+- Settled at the gate (2026-11-30, the implementer's report): `si.read` refuses for a sorting any
+  preprocessing that is not None ([] included, as for the detection); "equal y" is exact equality of the
+  probe's y coordinate, rows in increasing y, channels in the recording's order; a recording "without
+  positions" is one without a probe; `is_filtered` is True after a band-pass and False after a reference
+  alone (the library sets it in its filter classes only).
+- Status: implemented 2026-11-30 (wave G, an implementer agent; `3bd1389`, `ef07a92` after the gate's bound on
+  the low cut); verified: its suite 6 of 6 (29 then 31 refusals of the validator with their paths; the
+  band-pass against `scipy.signal.sosfiltfilt` at 3.8e-08, 3.6e-08 and 4.0e-08 relative on one read; the
+  reference exact, 2 float32 ulps for the average over all channels; with None, absent and [] the spikes of
+  the contract commit's code), schema 6 of 6, card 6 of 6, recordings 4 of 4 (the implementer's runs and the
+  orchestrator's at the gate). NOT DONE: the bundle's value does not reach the adapter yet (block 65).
 
 ### Block 60: the noise level and the peak amplitude per electrode
 
@@ -9710,8 +9720,19 @@ is on `sci/pipeline` (the pipeline's fixes, D-216). The points under "To agree" 
   statement that `min_ibi_s` <= `max_end_isi_s` never merges; `summary` by hand on a small case; `statistics`
   unchanged in its three existing keys against the values of the commit before; unsorted times and bad
   parameters refused.
+- Settled at the gate (2026-11-30, the implementer's report): `detect` also refuses spike times that are not
+  finite, and `summary` refuses a count that is not an integer >= 0, a span that is not finite, and index
+  pairs outside [0, n_spikes) or with q < p (BurstError); when `max_begin_isi_s` is itself not valid the
+  comparison with `max_end_isi_s` is not reported a second time.
 - Depends on: 49. Roadmap `tool`, step S6.
-- Status: drafted (interface 2026-11-30; wave G).
+- Status: implemented 2026-11-30 (wave G, an implementer agent; `bb5a31f`, `fb56eec` after its two issues);
+  verified: its suite 8 of 8 (4000 seeded trains, 31089 bursts, every index pair equal to the port of the
+  reference and to the second implementation written from the definition, 981 trains with merges and 828
+  with g = 0 or D_min = 0; 15 trains on and beside the five thresholds; on the session, 96 electrode-spans,
+  242 bursts) and the session suite 5 of 5 (the implementer's runs; the burst suite again by the
+  orchestrator at the gate, 8 of 8). KNOWN: the session's check finds its bursts with a dense setting
+  (a = 2 s, b = 3 s, m = 2) together with the defaults; that the defaults alone find a burst on that
+  fixture was not checked.
 
 ### Block 65: the bundle's preprocessing reaches the reader
 
