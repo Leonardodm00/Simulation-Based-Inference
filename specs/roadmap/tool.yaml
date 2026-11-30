@@ -321,3 +321,12 @@ implementation:
     needs_theory: []
     needs_hpc: false
     jobs: []
+  - id: I65
+    title: "The bundle's preprocessing reaches the reader"
+    summary: "extraction.preprocessing passed to the adapter with the detection; the user's own refused"
+    block: 65
+    parent: S4
+    depends_on: [I59]
+    needs_theory: []
+    needs_hpc: false
+    jobs: []
