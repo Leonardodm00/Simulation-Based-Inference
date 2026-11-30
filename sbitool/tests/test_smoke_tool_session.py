@@ -242,7 +242,7 @@ def test_t49b_statistics():
         assert sorted(st) == sorted(times)
         for e, t in times.items():
             v = st[e]
-            assert tuple(v) == session.STAT_KEYS, tuple(v)
+            assert tuple(v)[:3] == session.STAT_KEYS, tuple(v)
             tt = t[(t >= t0) & (t < t1)]
             assert v["n"] == tt.size and isinstance(v["n"], int), (e, v, tt.size)
             assert v["rate_hz"] == tt.size / (t1 - t0), (e, v["rate_hz"])
@@ -261,7 +261,8 @@ def test_t49b_statistics():
     cv_eq = st[EQUAL_ID]["isi_cv"]
     assert abs(cv_eq) <= 1e-9, cv_eq
     # exactly 3 of electrode FOUR_ID's spikes in a span: None
-    assert S.statistics(0.0, 10.0)[FOUR_ID] == {"n": 3, "rate_hz": 0.3, "isi_cv": None}
+    assert {k: S.statistics(0.0, 10.0)[FOUR_ID][k] for k in session.STAT_KEYS} == \
+        {"n": 3, "rate_hz": 0.3, "isi_cv": None}
     for a, b in ((-0.1, 1.0), (1.0, 1.0), (2.0, 1.0), (0.0, T + 0.5), (float("nan"), 1.0),
                  (0.0, float("inf")), ("0", 1.0)):
         _refused(lambda: S.statistics(a, b))

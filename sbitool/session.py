@@ -21,6 +21,7 @@ POOLED_KEYS = ("q05", "q50", "q95")
 GATE_KEYS = ("alpha", "n_flagged", "share_flagged", "flag", "p")
 WINDOW_KEYS = ("subregion", "window_idx", "t_start_s")
 STAT_KEYS = ("n", "rate_hz", "isi_cv")
+BURST_STAT_KEYS = ("burst_count", "burst_rate_per_min", "burst_spike_fraction")   # block 64
 CV_MIN_SPIKES = 4        # the CV of the inter-spike intervals needs n >= 4 spikes
 
 
@@ -208,21 +209,59 @@ class Session:
             ids = sorted(set(int(e) for e in ids))
         return {e: self._in_span(e, t0, t1).tolist() for e in ids}
 
-    def statistics(self, t0=None, t1=None):
-        """{electrode id: {"n", "rate_hz", "isi_cv"}} over [t0, t1): the
+    def _burst_params(self, bursts):
+        """The burst parameters (block 64): None = bursts.DEFAULTS; validated,
+        SessionError otherwise."""
+        from sbitool import bursts as BU
+        params = dict(BU.DEFAULTS) if bursts is None else bursts
+        problems = BU.validate(params)
+        if problems:
+            raise SessionError("the burst parameters are not valid: %s" % "; ".join(problems))
+        return params
+
+    def _detect(self, t, params):
+        from sbitool import bursts as BU
+        try:
+            return BU.detect(t, params)
+        except BU.BurstError as exc:
+            raise SessionError(_one_line(exc)) from exc
+
+    def statistics(self, t0=None, t1=None, bursts=None):
+        """{electrode id: {"n", "rate_hz", "isi_cv", "burst_count",
+        "burst_rate_per_min", "burst_spike_fraction"}} over [t0, t1): the
         spike count, n / (t1 - t0) [Hz], and the coefficient of variation of
         the n - 1 inter-spike intervals, scipy.stats.variation (std with
         ddof 0 over the mean), for n >= CV_MIN_SPIKES, None otherwise. The
         intervals are positive (a train's sample indices strictly increase),
-        so the mean is never 0."""
+        so the mean is never 0. Then block 64's burst statistic
+        (BURST_STAT_KEYS, sbitool.bursts.summary) on the same spikes, with
+        the burst parameters `bursts` (None = bursts.DEFAULTS)."""
         from scipy.stats import variation
+        from sbitool import bursts as BU
         t0, t1 = self._span(t0, t1)
+        params = self._burst_params(bursts)
         out = {}
         for e in self._ids:
             t = self._in_span(e, t0, t1)
             n = int(t.size)
             cv = float(variation(np.diff(t))) if n >= CV_MIN_SPIKES else None
             out[e] = {"n": n, "rate_hz": n / (t1 - t0), "isi_cv": cv}
+            sm = BU.summary(n, self._detect(t, params), t0, t1)
+            for k in BURST_STAT_KEYS:
+                out[e][k] = sm[k]
+        return out
+
+    def bursts(self, t0=None, t1=None, bursts=None):
+        """{electrode id: (K_e, 2) float64}: the first and the last spike time
+        [s] of each burst of the electrode's spikes in [t0, t1) (block 64),
+        with the burst parameters `bursts` (None = bursts.DEFAULTS)."""
+        t0, t1 = self._span(t0, t1)
+        params = self._burst_params(bursts)
+        out = {}
+        for e in self._ids:
+            t = self._in_span(e, t0, t1)
+            idx = self._detect(t, params)
+            out[e] = np.ascontiguousarray(t[idx].reshape(-1, 2), dtype=np.float64)
         return out
 
     def set_excluded(self, ids):
