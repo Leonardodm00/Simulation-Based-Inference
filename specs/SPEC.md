@@ -10540,6 +10540,110 @@ the session engine (block 49). The definitions are those the prototypes were che
   gate, the forest gallery looked at; six deliberate faults each caught. SEEN at the gate: the trace's
   region labels sit over the first peak when shown.
 
+### Blocks 52 and 53: the two working layouts on recordings (full entries; the outlines of 2026-11-28 are replaced)
+
+Common to both (each block owns one page; they are built in parallel):
+- What is built: the layout the user reviewed twice, on live data. The binding description of what a
+  layout shows and how it behaves is `docs/tool/prototype/frames/shared/CONTRACT.md` -- "The shell of a
+  working layout", the layout's own sections of D-218, D-221 with its rounds 3 and 4, D-223 with V1 to V8,
+  P1 to P9 and rounds 6 and 7 (a later section overrides an earlier one) -- and the approved built frame
+  (`Analysis.dc.html`, `PrepBench.dc.html`, at `/home/claude/work/viewer_mock/project/`; their sources
+  `frames/analysis/an_logic.js`, `frames/bench/bench_logic.js`). The page keeps the frame's state, pages,
+  panels, arrangements (V1; `shared/arrangements.json`, `shared/panels.json`), layers of use, names
+  (`shared/meta_labels.json`, `shared/names.json`) and explanations (`shared/explain.json`).
+- What changes from the prototype: (1) NO data and NO computation in the page: every number comes from the
+  workbench engine through block 51's data layer (`props.data.get`, `props.api.job` for `detect` and for a
+  `raw_view` that may build the envelope), every drawing is block 72's (`window.SbiDraw`); (2) the
+  recordings are the folder's (`recordings`, `open`), not two built-in ones; (3) a panel that waits keeps
+  its last drawing dimmed under the waiting mark with the one word "Computing" (V7), and a refusal of the
+  engine is shown in the panel as its one line (never an empty panel, never an alert); (4) the settings
+  the page offers are the engine's (`settings`, `set_settings`): a change is sent, the stale names it
+  returns invalidate the data layer's keys, and what the engine refuses is shown beside the control,
+  which goes back to the value in force; (5) the status row (the recording's name and duration, the
+  span, the state chips, what is being computed) is drawn by the page at its foot, above the shell's
+  status bar.
+- Not built in these blocks (said in the page's Source or Settings page where the frame had them): the
+  tours of D-202; saving the user's arrangement beyond `localStorage`; dragging panels; the workflow
+  chooser's other workflows.
+- Files: the page (`sbitool/web/pages/<name>.dc.html`, in the prototypes' format: markup, style, a logic
+  class; the logic may be split into classic scripts beside it, `pages/<name>_*.js`, loaded by the page's
+  own `<script src>` lines if block 51's runtime loads them, else kept in the one file -- the block's
+  implementer checks and says which); its browser check `sbitool/web/tests/<name>_check.mjs`; its suite
+  `sbitool/tests/test_smoke_tool_page_<name>.py`.
+- Test (the suite; SKIP with its reason when node, Chrome or the Sbi-extractor's checkout is absent): a
+  temporary folder with two small raw recordings (planted bursts on a probe grid, the second shorter)
+  and one spike-train recording; block 50's REAL server on a REAL `Workbench` over it; headless Chrome as
+  block 51's suite drives it. Oracles: the page mounts with no console error and no request off
+  127.0.0.1; every panel of every preset is drawn (no blank canvas) at 1440 x 900, 1280 x 800 and 1100 x
+  760 with no text over text and none clipped (the render harness's audit rule, or its equivalent,
+  stated); for at least three panels a number read from the page (a statistic of a chosen electrode, a
+  box's n, a window count) equals what the engine returns for the same call made directly in Python;
+  changing the span, excluding an electrode, switching Raster | Raw traces, choosing another statistic
+  for the map, comparing two cultures and changing the arrangement each change the page AND the requests
+  sent as the contract says; a refused setting shows the engine's line and restores the control; while a
+  detection runs the panels show "Computing" over their last drawing; the four layers show and hide
+  what the contract's layers say; the four palettes. Screenshots are saved and LOOKED AT, and compared
+  with the approved frame's (the harness can shoot it): what differs is listed in the report.
+
+### Block 52: the data-analysis layout
+
+- Page `sbitool/web/pages/analysis.dc.html`, route `#/analysis`. Panels (the registry's, layout
+  "analysis"): Probe, Map, Whole well, Statistics, Raster (with its Raw traces view), Smoothed trace,
+  Spike train, ISI distribution, Bursts, Summary.
+- Data: `describe`, `spikes`, `bursts`, `statistics`, `isi`, `kde`, `map`, `boxes`, `regions`, `trace`,
+  `window_bands`, `raw_view`, `state`, `metadata`. A recording of kind "raw" without a detection in force
+  shows, in its panels, the one action "Detect spikes" (the settings' detection; a job) instead of an
+  empty drawing; the preprocessing and the detection are CHANGED in the workbench layout, which the top
+  bar links to.
+- The whole-well panel keeps its histogram bars beside the density (D-221 A4): `histogram` of block 73.
+- Depends on: 51, 68, 72, 73. Roadmap `tool`, step S6.
+- Status: drafted (interface 2026-12-01; wave V7).
+
+### Block 53: the preprocessing workbench
+
+- Page `sbitool/web/pages/workbench.dc.html`, route `#/workbench`. Panels (layout "bench"): Probe, Map,
+  Statistics, Raster (with its Raw traces view, the threshold lines, the windows as shades), Smoothed
+  trace, Compliance. Pages of the rail: Metadata (`metadata`), State (`chain`, `state`), Settings (every
+  setting of the engine: the raw signal's band-pass and reference, the detection, the excluded
+  electrodes and the two rate thresholds, the regions, the bin and the smoothing, the window; then
+  "Configuration", the block `configuration` returns, with a copy action), Compliance (`compliance`:
+  its three states; the reference is a bank's sidecar file whose path the user types: the browser reads
+  no file of the user's computer, the engine reads it -- `sidecar_path` of block 73), Arrangement.
+- The live preview (D-207, D-210): a change of the band-pass, the reference or the detection is tried
+  on the span in view first -- `set_settings`, then `detect(t0, t1)` on the view's span as a job --
+  and "Apply to the whole recording" runs `detect()`; the status row says which is in force (`state`).
+  The raw view asks `raw_view` for the span and pixel width in view (`SbiDraw.timePlot(rect).px`).
+- Depends on: 51, 68, 72, 73. Roadmap `tool`, step S6.
+- Status: drafted (interface 2026-12-01; wave V7).
+
+### Block 73: two additions to the engine that the pages need
+
+- Purpose: found while writing blocks 52 and 53: the whole-well panel's histogram bars (D-221 A4; no method
+  gave a histogram), and a compliance reference named by its path (a browser page cannot read a file of
+  the user's computer; the engine can).
+- Modules and their suites (one check added to each): `sbitool/analysis.py`, `sbitool/workbench.py`,
+  `sbitool/server.py`, `sbitool/web/draw.js`; `test_smoke_tool_analysis.py`, `test_smoke_tool_workbench.py`,
+  `test_smoke_tool_server.py`, `sbitool/web/tests/draw.test.mjs` (and the gallery, which shows the bars).
+- Public API:
+  - `analysis.histogram(values, bins=20) -> {"counts": (bins,) int64, "edges": (bins + 1,) float64, "n":
+    int} | None`: `numpy.histogram(v, bins=bins)` of the n defined values (None and NaN dropped, as the
+    module's other functions); None when n = 0; bins an integer >= 1.
+  - `Workbench.histogram(stat, t0=None, t1=None, bins=20)`: that function on the statistic over the
+    electrodes not excluded (the values `kde` takes); `"histogram"` joins `server.METHODS["workbench"]`.
+  - `SbiDraw.density`: when `data.histogram` is given, its bars are drawn under the curve on the curve's
+    axes as a density, each bar's height count / (n x its bin's width); without it, as today.
+  - `Workbench.compliance(sidecar=None, active=True, sidecar_path=None)`: with `sidecar_path` the JSON
+    file at that path is read as the sidecar (a `shard_*.json` beside a bank's shard, or any file
+    holding one sidecar object); both given, or a path that cannot be read or is not a JSON object:
+    `WorkbenchError`.
+- Custom code: none.
+- Test oracles: the histogram equal to `numpy.histogram` called directly, its None and refusal cases; the
+  engine's method equal to the function on `kde`'s values; the server lists and calls it (fake engine);
+  the drawn bars' pixel heights equal to count / (n x width) on the density's scale, and nothing drawn
+  without the key; `sidecar_path` gives what `sidecar=` gives for the same object, and its refusals.
+- Depends on: 67, 68, 50, 72. Roadmap `tool`, step S6.
+- Status: drafted (interface 2026-12-01; wave V7).
+
 ## 6. Pipeline entry points
 
 | Command | Purpose | Minimal configuration for testing | Expected runtime |
