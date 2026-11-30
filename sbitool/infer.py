@@ -269,8 +269,9 @@ def main(argv=None):
     """`python3 -m sbitool infer --bundle FILE (--windows windows.npz |
     --recording PATH --adapter NAME [--option KEY=VALUE ...]) --out DIR
     [--n-post N] [--seed S]`: 0 with `INFER OK: <n> window(s), <k> flagged
-    by the gate`; EXIT_ARGS for the arguments (--option detection
-    included); EXIT_REFUSE with one `REFUSED:` line, nothing written."""
+    by the gate`; EXIT_ARGS for the arguments (--option detection and,
+    block 65, --option preprocessing included); EXIT_REFUSE with one
+    `REFUSED:` line, nothing written."""
     argv = list(sys.argv[1:] if argv is None else argv)
     ap = _parser()
     try:
@@ -285,13 +286,13 @@ def main(argv=None):
                          "--windows\n")
         return EXIT_ARGS
     options = dict(args.option)
-    if "detection" in options:
-        sys.stderr.write("sbitool infer: --option detection is refused: the detection is the "
-                         "bundle's (its extraction.detection), never the user's\n")
+    from sbitool import windows as WIN
+    key = WIN.refused_option(options)     # detection (block 44), preprocessing (block 65)
+    if key is not None:
+        sys.stderr.write("sbitool infer: %s\n" % WIN.refusal_sentence(key))
         return EXIT_ARGS
     from sbitool import bundle as bundle_mod
     from sbitool import recordings
-    from sbitool import windows as WIN
     refusals = (InferRefused, bundle_mod.BundleError, WIN.WindowsError,
                 recordings.RecordingError, _sources.SourceError)
     try:
