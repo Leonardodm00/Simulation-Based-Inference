@@ -9887,6 +9887,58 @@ the session engine (block 49). The definitions are those the prototypes were che
 - Depends on: none. Roadmap `tool`, step S6.
 - Status: drafted (interface 2026-11-30; wave V1).
 
+### Block 69: what a recording object records about itself
+
+- Purpose: the workbench's Metadata page ("ALL the metadata stored in the recording (accessible through
+  spikeinterface)", D-218 a) and the first part of its State page (the chain of preprocessing steps the
+  recording object itself keeps), as plain data read from the object through the library's API -- what the
+  library returns, not what the tool believes.
+- Module: `sbitool/recmeta.py` (new); test `sbitool/tests/test_smoke_tool_recmeta.py`.
+- Public API (every returned value is JSON-serialisable with `json.dumps(..., allow_nan=False)`: numpy
+  scalars become Python numbers, a NaN or an infinity becomes None, an array becomes a list when it has at
+  most `MAX_ITEMS` = 4096 elements and otherwise `{"shape": [...], "dtype": "...", "first": [the first 16
+  elements, flattened]}`; a value of another type becomes `repr(value)`):
+  - `metadata(obj) -> dict`. For a SpikeInterface `BaseRecording`, exactly these groups, each key present
+    only when the object has it (never an empty placeholder):
+    - `"spikeinterface": True`;
+    - `"recording"`: `class` (the class's name), `n_channels`, `n_segments`, `n_samples` (segment 0;
+      `samples_per_segment` a list when there are several), `sampling_frequency_hz`, `duration_s`, `dtype`,
+      `memory_bytes` (the library's `get_memory_size`-equivalent: samples x channels x item size over the
+      segments), `scaleable_to_uV` (`has_scaleable_traces()`), `t_start_s` (the times' origin of segment 0,
+      when the object holds one);
+    - `"channels"`: `ids` and `properties` = {key: the per-channel values} for every key of
+      `get_property_keys()`;
+    - `"annotations"`: {key: value} for every key of `get_annotation_keys()`;
+    - `"probe"` (when `has_probe()`): a list with, per probe of the probe group: `manufacturer`,
+      `model_name`, `si_units`, `ndim`, `n_contacts`, `contact_shapes` (the distinct shapes),
+      `contact_shape_params` (the distinct parameter sets), `planar_contour` (when set),
+      `device_channel_indices`, `annotations` (the probe's own);
+    - `"provenance"`: the object's `to_dict()` (class, module, version, kwargs), nested recordings
+      included, made serialisable by the rule above.
+    For an `interfaces.Recording`: `"spikeinterface": False`, `"recording"` = {`name`, `fs_raw_hz`,
+    `n_samples`, `duration_s`, `n_electrodes`, `grid`, `has_positions`, `signal_unit` (None when `signal` is
+    None)}, `"source"` = its `source`. Any other object: `RecMetaError` (a ValueError).
+  - `chain(recording) -> list[dict]`: the preprocessing steps a SpikeInterface recording was built through,
+    innermost first, each `{"class", "name", "params"}`: read from the object's own record (its
+    `to_dict()`: each preprocessed recording holds its parent under its `recording` argument); `name` is
+    the library's function name for the class where the library's `pp_names_to_functions` /
+    `preprocessor_dict` gives one, else the class's name; `params` are the step's arguments without the
+    parent recording, serialisable by the rule above. A recording that is not preprocessed gives []. The
+    list never claims a step the object does not record.
+  - `is_filtered(recording) -> bool`: the object's own annotation.
+- Custom code: none (reads and conversions).
+- Test oracles: on a seeded `NumpyRecording` with a probe (two rows), gains, an extra property and an
+  annotation: every group and key of the entry is present with the value the library returns for it,
+  `json.dumps(..., allow_nan=False)` succeeds, a property holding a NaN gives None, an array above
+  `MAX_ITEMS` is summarised; without a probe there is no `"probe"` key, without gains `scaleable_to_uV` is
+  False; `chain` of `sbitool.recordings.si.preprocess(rec, [band-pass, reference by probe_row])` gives the
+  two steps in the order applied with the arguments given (the band's two frequencies and its order; the
+  operator and the groups), of the raw recording []; of a recording read back from a folder saved by the
+  library, whatever the library records (state what it does record); `is_filtered` False, True after the
+  band-pass; an `interfaces.Recording` gives the tool's fields; another object is refused.
+- Depends on: 59 (for its test only). Roadmap `tool`, step S6.
+- Status: drafted (interface 2026-11-30; wave V1).
+
 ## 6. Pipeline entry points
 
 | Command | Purpose | Minimal configuration for testing | Expected runtime |
