@@ -22,6 +22,7 @@ COMMANDS = {
     "device-figure": "sbitool.plotting.device:main",  # block 46
     "verify": "sbitool.verify:main",                 # block 47
     "smoke": "sbitool.smoke:main",                   # block 57
+    "run": "sbitool.run:main",                       # block 55
 }
 
 
