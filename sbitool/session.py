@@ -12,6 +12,8 @@ amendment 1 of wave A).
 Pure ASCII, LF only.
 """
 
+import copy
+
 import numpy as np
 
 RESULT_KEYS = ("n", "n_post", "seed", "batch_rows", "span", "excluded", "parameters", "coordinate",
@@ -61,9 +63,12 @@ class Session:
         from sbitool import bundle as bundle_mod
         from sbitool import windows as WIN
         options = dict(options or {})
-        if "detection" in options:
-            raise SessionError("the option detection is refused: the detection is the bundle's "
-                               "(its extraction.detection), never the user's")
+        # the options that are the bundle's, never the user's (block 49's detection; block
+        # 65's preprocessing, D-190 (4)): one sentence, the name changed
+        for key in ("detection", "preprocessing"):
+            if key in options:
+                raise SessionError("the option %s is refused: the %s is the bundle's (its "
+                                   "extraction.%s), never the user's" % (key, key, key))
         try:
             try:
                 b = bundle_mod.read(bundle_path)
@@ -76,7 +81,8 @@ class Session:
                                        "only, not a recording")
             try:
                 rec, applied = WIN._read_recording(recording_path, adapter, options,
-                                                   extraction.get("detection"))
+                                                   extraction.get("detection"),
+                                                   preprocessing=extraction.get("preprocessing"))
             except (OSError, TypeError) as exc:
                 raise SessionError("the recording %s cannot be read with the adapter %r: %s"
                                    % (recording_path, adapter, _one_line(exc)))
@@ -87,6 +93,11 @@ class Session:
         self._extraction = extraction
         self._recording = rec
         self._detection_applied = applied
+        # [block 65] the bundle's steps were applied exactly when the detection was (raw
+        # voltage) and the key is not None (windows._read_recording's rule)
+        pre = extraction.get("preprocessing")
+        self._preprocessing_applied = (copy.deepcopy(pre)
+                                       if applied is not None and pre is not None else None)
         self._fs = float(rec.fs_raw_hz)
         self._duration = float(rec.duration_s)
         self._ids = sorted(int(e) for e in rec.spikes)
@@ -190,9 +201,13 @@ class Session:
 
     def describe(self):
         """{"bundle": {...}, "recording": {...}, "W": int, "window_s": float,
-        "signal_unit": "uV" | "raw" | None} as SPEC block 49 lists them, with
-        block 60's unit of the noise levels and amplitudes (None for spike
-        trains); JSON-serialisable."""
+        "signal_unit": "uV" | "raw" | None, "detection_applied",
+        "preprocessing_applied"} as SPEC block 49 lists them, with block 60's
+        unit of the noise levels and amplitudes (None for spike trains) and
+        block 65's two keys: the bundle's detection when the file was read as
+        raw voltage, else None; a copy of the bundle's preprocessing steps
+        when they were applied (raw voltage and the key not None), else None.
+        JSON-serialisable."""
         from sbitool import card as CARD
         from sbitool.plotting import device
         man = self._bundle.manifest
@@ -215,7 +230,9 @@ class Session:
                              "fs_raw_hz": self._fs, "n_electrodes": len(self._ids),
                              "position_unit": unit, "electrodes": electrodes},
                "W": self._W, "window_s": self._W / self._fs_ifr(),
-               "signal_unit": None if self._signal is None else self._signal["unit"]}
+               "signal_unit": None if self._signal is None else self._signal["unit"],
+               "detection_applied": copy.deepcopy(self._detection_applied),
+               "preprocessing_applied": copy.deepcopy(self._preprocessing_applied)}
         return _jsonable(out)
 
     def spikes(self, t0=None, t1=None, electrodes=None):

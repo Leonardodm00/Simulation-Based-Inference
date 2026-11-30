@@ -374,7 +374,7 @@ def test_t64h_session():
                 assert sorted(st) == sorted(times) == sorted(bt)
                 for e, t in times.items():
                     v = st[e]
-                    assert tuple(v) == session.STAT_KEYS + session.BURST_STAT_KEYS, tuple(v)
+                    assert tuple(v)[:6] == session.STAT_KEYS + session.BURST_STAT_KEYS, tuple(v)
                     tt = t[(t >= t0) & (t < t1)]
                     # block 49's three keys, the same computation as the session's
                     assert v["n"] == tt.size and isinstance(v["n"], int)

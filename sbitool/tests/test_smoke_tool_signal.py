@@ -545,7 +545,8 @@ def test_t60f_unchanged():
                         assert _same(so[e][kk], sn[e][kk]), (k, e, kk, so[e][kk], sn[e][kk])
                     n += 1
         do, dn = So.describe(), Sn.describe()
-        assert list(dn) == list(do) + ["signal_unit"], list(dn)
+        assert list(dn) == list(do) + ["signal_unit", "detection_applied",
+                                       "preprocessing_applied"], list(dn)
         assert {kk: dn[kk] for kk in do} == do, k
     print("[T60f] %d electrode-spans (raw voltage, ptrain, sorting; 3 spans; default and dense "
           "burst parameters): the 6 keys of blocks 49 and 64 bit for bit those of %s's "

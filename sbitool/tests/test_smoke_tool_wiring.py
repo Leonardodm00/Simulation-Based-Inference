@@ -30,8 +30,14 @@ Checks
                             the windows and infer commands (exit 2, nothing written) with the
                             sentence of `detection`; `detection`'s refusal unchanged; the
                             windows command with the steps writes preprocessing_applied in meta
-    test_t65s_session       TODO: the session's oracle (block 65's entry: added by the
-                            orchestrator after blocks 60 and 65 are merged)
+    test_t65s_session       a raw-voltage session (block 49's 4 x 4 device and bundle, as T60e
+                            builds it, at 10 kHz with T65a's common mode) whose bundle's
+                            extraction holds the steps: its spikes equal recordings.read with the
+                            detection and the steps, the planted peaks found; describe() reports
+                            both applied; without the key the spikes of the code before
+                            (9ec954f's session.py), preprocessing_applied None; a spike-train
+                            session reports None for both; the user's option refused with the
+                            sentence
 
 The existing windows, infer and session suites are run on their own (they take
 minutes): test_smoke_tool_windows.py, test_smoke_tool_infer.py,
@@ -431,10 +437,155 @@ def test_t65d_refusals():
           "the windows command writes preprocessing_applied")
 
 
+S_FS = 10000.0                   # T65s: T65a's rate, so that T65a's steps and common mode apply
+S_CONTRACT = "9ec954f"           # T65s: the session.py of "the code before" (block 70's contract)
+S_REFUSAL = ("the option preprocessing is refused: the preprocessing is the bundle's (its "
+             "extraction.preprocessing), never the user's")
+S_REFUSAL_DET = ("the option detection is refused: the detection is the bundle's (its "
+                 "extraction.detection), never the user's")
+
+
+def _session_contract():
+    """sbitool/session.py of S_CONTRACT (before the session passed the steps)."""
+    try:
+        src = subprocess.run(["git", "-C", _REPO, "show", S_CONTRACT + ":sbitool/session.py"],
+                             check=True, capture_output=True, text=True).stdout
+    except (OSError, subprocess.CalledProcessError) as exc:
+        raise unittest.SkipTest("the commit %s is not readable here: %s" % (S_CONTRACT, exc))
+    path = os.path.join(_tmpdir("t65s_old"), "session_contract.py")
+    with open(path, "w") as f:
+        f.write(src)
+    spec = importlib.util.spec_from_file_location("session_contract", path)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def _session_raw(T49, n_samples):
+    """(raw folder, planted {id: samples}, ids): block 49's 4 x 4 device (ids
+    BASE.., electrode e at ((e - BASE) % GW, (e - BASE) // GW) x PITCH) at
+    S_FS: white noise of SD 1, N_PEAKS planted negative peaks of PEAK_SD per
+    channel at distinct slots (T65a's shape), and T65a's common-mode sine."""
+    import probeinterface
+    from spikeinterface.core import NumpyRecording
+    rng = np.random.default_rng(SEED + 65)
+    ids = list(range(T49.BASE, T49.BASE + T49.GW * T49.GW))
+    nc = len(ids)
+    t = np.arange(n_samples) / S_FS
+    x = rng.normal(0.0, 1.0, size=(n_samples, nc))
+    shape = np.array([0.3, 0.7, 1.0, 0.7, 0.3])
+    n_slots = (n_samples - 1000) // 150
+    assert n_slots >= N_PEAKS * nc, (n_slots, N_PEAKS * nc)
+    slots = rng.permutation(n_slots)[:N_PEAKS * nc].reshape(nc, N_PEAKS)
+    planted = {}
+    for c, e in enumerate(ids):
+        s = 500 + np.sort(slots[c]) * 150 + rng.integers(0, 40, size=N_PEAKS)
+        for k in s:
+            x[k - 2:k + 3, c] -= PEAK_SD * shape
+        planted[e] = s.astype(np.int64)
+    x += CM_AMP * np.sin(2 * np.pi * CM_HZ * t)[:, None]
+    rec = NumpyRecording([x.astype(np.float32)], sampling_frequency=S_FS,
+                         channel_ids=np.asarray(ids))
+    pos = np.array([[((e - T49.BASE) % T49.GW) * T49.PITCH, ((e - T49.BASE) // T49.GW) * T49.PITCH]
+                    for e in ids])
+    probe = probeinterface.Probe(ndim=2, si_units="um")
+    probe.set_contacts(positions=pos, shapes="circle", shape_params={"radius": 5})
+    probe.set_device_channel_indices(np.arange(nc))
+    rec.set_probe(probe)
+    raw = os.path.join(_tmpdir("t65s_raw"), "raw")
+    rec.save(folder=raw, n_jobs=1, progress_bar=False, verbose=False)
+    return raw, planted, ids
+
+
 def test_t65s_session():
     """the session's use of the bundle's steps (block 65's entry, 2026-11-30)."""
-    raise NotImplementedError("the session's oracle is added by the orchestrator after blocks "
-                              "60 and 65 are merged (session.py's change; SPEC block 65)")
+    _need()
+    from sbitool import recordings, session
+    from sbitool.tests import test_smoke_tool_session as T49
+    try:
+        T45 = T49._t45()
+        side = T45._sim_sidecar()
+        # block 49's duration (T45's n_samples at its 1 kHz), at S_FS
+        n_samples = int(round(T45._n_samples(side) * S_FS / T49.FS))
+        base = dict(T45._extraction(side), grid_width=T49.GW, index_base=T49.BASE,
+                    pitch_um=T49.PITCH, fs_raw_hz=S_FS, mfr_threshold_hz=0.0,
+                    detection=dict(S.DETECTION_DEFAULT))
+        # a rate threshold of 0: every electrode is valid, also where the common mode hides
+        # every peak (describe() needs the subregions for window_s)
+        ext_pre = dict(base, preprocessing=copy.deepcopy(STEPS))
+        assert not S.validate_extraction(ext_pre), S.validate_extraction(ext_pre)
+        b_pre = T45._bundle_with_extraction(ext_pre)
+        b_abs = T45._bundle_with_extraction(base)
+        raw, planted, ids = _session_raw(T49, n_samples)
+        # the session with the bundle's steps: the spikes of a direct read with them
+        Sp = session.Session(b_pre, raw, "spikeinterface", dict(RAW_OPTS))
+        direct = recordings.read(raw, "spikeinterface", detection=dict(S.DETECTION_DEFAULT),
+                                 preprocessing=copy.deepcopy(STEPS), **RAW_OPTS)
+        _same_spikes(Sp._recording, direct, "session vs a direct read with the steps")
+        assert Sp._recording.source["preprocessing"] == STEPS, Sp._recording.source
+        cp = _counts(Sp._recording, planted)
+        # every planted peak found; spurious: P(Gaussian < -5 SD) = 2.9e-7 per sample (T65a),
+        # 1.4 expected over 16 x 2.98e5 channel-samples; allowed 2 + 1e-6 per channel-sample
+        assert cp[2] == 0 and cp[3] <= 2 + 1e-6 * n_samples * len(ids), cp
+        sp = Sp.spikes()
+        for e in ids:
+            want = (np.asarray(direct.spikes.get(e, np.zeros(0, np.int64)), np.float64)
+                    / S_FS).tolist()
+            assert sp[e] == want, e
+        d = Sp.describe()
+        assert list(d)[-3:] == ["signal_unit", "detection_applied", "preprocessing_applied"]
+        assert d["detection_applied"] == S.DETECTION_DEFAULT, d["detection_applied"]
+        assert d["preprocessing_applied"] == STEPS, d["preprocessing_applied"]
+        json.dumps(d)
+        # describe() hands out copies: a caller's change does not reach the session
+        d["preprocessing_applied"].append("x")
+        assert Sp.describe()["preprocessing_applied"] == STEPS
+        # without the key: the spikes of the code before, preprocessing_applied None
+        old = _session_contract()
+        Sa = session.Session(b_abs, raw, "spikeinterface", dict(RAW_OPTS))
+        So = old.Session(b_abs, raw, "spikeinterface", dict(RAW_OPTS))
+        _same_spikes(Sa._recording, So._recording, "without the key vs %s" % S_CONTRACT)
+        assert Sa.spikes() == So.spikes()
+        ca = _counts(Sa._recording, planted)
+        assert ca[2] >= 0.9 * ca[0], ca          # the common mode hides the planted peaks
+        da = Sa.describe()
+        assert da["preprocessing_applied"] is None, da["preprocessing_applied"]
+        assert da["detection_applied"] == S.DETECTION_DEFAULT, da["detection_applied"]
+        assert {k: da[k] for k in So.describe()} == So.describe()
+        # spike trains: None for both, whatever the bundle holds
+        tfolder = T49._write_folder(os.path.join(_tmpdir("t65s_p"), "rec"), planted, n_samples)
+        topt = T49._options(fs_raw_hz=S_FS)
+        n_tr = 0
+        for bp in (b_pre, b_abs):
+            St = session.Session(bp, tfolder, "ptrain", dict(topt))
+            dt = St.describe()
+            assert dt["detection_applied"] is None and dt["preprocessing_applied"] is None, bp
+            for e in ids:
+                assert np.array_equal(St._recording.spikes[e], planted[e]), e
+            n_tr += 1
+        # the user's option: refused with the sentence (any value, None included)
+        n_ref = 0
+        for key, val, sentence in (("preprocessing", [BAND], S_REFUSAL),
+                                   ("preprocessing", None, S_REFUSAL),
+                                   ("preprocessing", [], S_REFUSAL),
+                                   ("detection", dict(S.DETECTION_DEFAULT), S_REFUSAL_DET)):
+            for bp in (b_pre, b_abs):
+                try:
+                    session.Session(bp, raw, "spikeinterface", dict(RAW_OPTS, **{key: val}))
+                except session.SessionError as exc:
+                    assert str(exc) == sentence, str(exc)
+                else:
+                    raise AssertionError("the session accepted the user's %s %r" % (key, val))
+                n_ref += 1
+    finally:
+        T49._cleanup()
+    print("[T65s] a raw-voltage session (16 channels, %d samples at %g Hz) with the bundle's "
+          "steps: spikes = recordings.read with the detection and the steps; planted %d, found "
+          "%d, missed %d, spurious %d; describe() reports both applied. Without the key: the "
+          "spikes of %s's session (planted %d, found %d, missed %d, spurious %d), "
+          "preprocessing_applied None. %d spike-train sessions: None for both. %d refusals with "
+          "the sentence" % (n_samples, S_FS, cp[0], cp[1], cp[2], cp[3], S_CONTRACT, ca[0], ca[1],
+                            ca[2], ca[3], n_tr, n_ref))
 
 
 CHECKS = [("test_t65a_applied", test_t65a_applied),
