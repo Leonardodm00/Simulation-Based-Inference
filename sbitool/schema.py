@@ -38,7 +38,19 @@ EXTRACTION_KEYS = (
 # mfr_max_hz: the upper firing-rate threshold [Hz], None or absent = none; an electrode e
 # is valid iff mfr_threshold_hz <= MFR_e <= mfr_max_hz, MFR_e = N_e / T_rec over the
 # whole recording, both ends inclusive.
-EXTRACTION_OPTIONAL_KEYS = ("mfr_max_hz",)
+# [2026-11-30, D-207, D-226; SPEC block 59] preprocessing: the steps applied to raw voltage
+# before detection (si.preprocess), None or absent = none, [] = none; else a list of
+# {"name", "params"}, applied in the order written, at most one step of each name.
+EXTRACTION_OPTIONAL_KEYS = ("mfr_max_hz", "preprocessing")
+# extraction["preprocessing"][i]: exactly these keys
+PREPROCESSING_STEP_KEYS = ("name", "params")
+# the steps' names and, for each, exactly the keys of its "params" (SPEC block 59)
+PREPROCESSING_PARAMS = {
+    "bandpass_filter": ("freq_min", "freq_max", "filter_order"),
+    "common_reference": ("operator", "by"),
+}
+PREPROCESSING_OPERATORS = ("median", "average")
+PREPROCESSING_BY = ("all", "probe_row")
 # extraction["detection"]: None, or exactly these (D-176; SpikeInterface's detect_peaks)
 DETECTION_KEYS = ("method", "peak_sign", "detect_threshold", "exclude_sweep_ms")
 DETECTION_DEFAULT = {"method": "by_channel", "peak_sign": "neg", "detect_threshold": 5.0,
@@ -219,11 +231,78 @@ def sweep_samples(exclude_sweep_ms, fs_raw_hz):
     return int(x)
 
 
+def _preprocessing(probs, path, steps):
+    """The problems of a preprocessing list (SPEC block 59) under `path`;
+    None is valid (no step)."""
+    if steps is None:
+        return
+    if not isinstance(steps, list):
+        probs.append("%s must be null or a list of steps {name, params}, got %s"
+                     % (path, _r(steps)))
+        return
+    names = list(PREPROCESSING_PARAMS)
+    seen = {}
+    for i, step in enumerate(steps):
+        sp = "%s[%d]" % (path, i)
+        if not _keys(probs, sp, step, PREPROCESSING_STEP_KEYS):
+            continue
+        name = step.get("name")
+        known = isinstance(name, str) and name in PREPROCESSING_PARAMS
+        if "name" in step and not known:
+            _choice(probs, _join(sp, "name"), name, names)
+        if known:
+            if name in seen:
+                probs.append("%s is a second %s step (the first is %s[%d]); at most one step "
+                             "of each name" % (_join(sp, "name"), name, path, seen[name]))
+            else:
+                seen[name] = i
+        if "params" not in step:
+            continue
+        pp = _join(sp, "params")
+        par = step["params"]
+        if not known:
+            if not isinstance(par, dict):
+                probs.append("%s must be an object, got %s" % (pp, _r(par)))
+            continue
+        if not _keys(probs, pp, par, PREPROCESSING_PARAMS[name]):
+            continue
+        if name == "bandpass_filter":
+            for k in ("freq_min", "freq_max"):
+                if k in par:
+                    _num(probs, _join(pp, k), par[k], 0.0)
+            if "filter_order" in par:
+                _int(probs, _join(pp, "filter_order"), par["filter_order"], 1)
+            lo, hi = par.get("freq_min"), par.get("freq_max")
+            # compared only when both are valid on their own (each has its own problem)
+            if _is_num(lo) and _is_num(hi) and lo > 0 and hi > 0 and not lo < hi:
+                probs.append("%s %s is not below %s %s: the band is empty"
+                             % (_join(pp, "freq_min"), _r(lo), _join(pp, "freq_max"), _r(hi)))
+        else:
+            if "operator" in par:
+                _choice(probs, _join(pp, "operator"), par["operator"], PREPROCESSING_OPERATORS)
+            if "by" in par:
+                _choice(probs, _join(pp, "by"), par["by"], PREPROCESSING_BY)
+
+
+def validate_preprocessing(steps):
+    """Every problem of a preprocessing list (specs/SPEC.md block 59), as a
+    list of strings naming the step and key under the path "preprocessing";
+    [] when valid (None and [] are). Never raises on a JSON value."""
+    probs = []
+    try:
+        _preprocessing(probs, "preprocessing", steps)
+    except RecursionError:
+        probs.append("preprocessing: too deeply nested to check")
+    return probs
+
+
 def _extraction(probs, path, d):
     if not _keys(probs, path, d, EXTRACTION_KEYS, EXTRACTION_OPTIONAL_KEYS):
         return
     j = lambda k: _join(path, k)  # noqa: E731
     has = d.__contains__
+    if has("preprocessing"):
+        _preprocessing(probs, j("preprocessing"), d["preprocessing"])
     for k in ("electrodes_per_subset", "n_subsets", "grid_width"):
         if has(k):
             _int(probs, j(k), d[k], 1)
@@ -271,8 +350,10 @@ def _extraction(probs, path, d):
 
 def validate_extraction(data):
     """Every problem of an extraction block (a dict with exactly
-    EXTRACTION_KEYS; detection None or exactly DETECTION_KEYS), as a list of
-    strings naming the key; [] when valid. Never raises on a JSON value."""
+    EXTRACTION_KEYS and possibly EXTRACTION_OPTIONAL_KEYS; detection None or
+    exactly DETECTION_KEYS; preprocessing as validate_preprocessing, under
+    extraction.preprocessing), as a list of strings naming the key; [] when
+    valid. Never raises on a JSON value."""
     probs = []
     try:
         _extraction(probs, "extraction", data)
