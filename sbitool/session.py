@@ -16,16 +16,19 @@ import copy
 
 import numpy as np
 
+from sbitool import panels
+
 RESULT_KEYS = ("n", "n_post", "seed", "batch_rows", "span", "excluded", "parameters", "coordinate",
                "gate", "windows", "files")
 PARAMETER_KEYS = ("name", "unit", "bounds", "pooled", "windows_q50")
 POOLED_KEYS = ("q05", "q50", "q95")
 GATE_KEYS = ("alpha", "n_flagged", "share_flagged", "flag", "p")
 WINDOW_KEYS = ("subregion", "window_idx", "t_start_s")
-STAT_KEYS = ("n", "rate_hz", "isi_cv")
-BURST_STAT_KEYS = ("burst_count", "burst_rate_per_min", "burst_spike_fraction")   # block 64
-SIGNAL_STAT_KEYS = ("noise_level", "amp_median", "amp_q25", "amp_q75", "snr")       # block 60
-CV_MIN_SPIKES = 4        # the CV of the inter-spike intervals needs n >= 4 spikes
+# the statistics' keys live in sbitool.panels since block 70; these names are its aliases
+STAT_KEYS = panels.SPIKE_STAT_KEYS                  # block 49
+BURST_STAT_KEYS = panels.BURST_STAT_KEYS            # block 64
+SIGNAL_STAT_KEYS = panels.SIGNAL_STAT_KEYS          # block 60
+CV_MIN_SPIKES = panels.CV_MIN_SPIKES
 
 
 class SessionError(ValueError):
@@ -132,27 +135,6 @@ class Session:
     def _in_span(self, e, t0, t1):
         t = self._times[e]
         return t[(t >= t0) & (t < t1)]
-
-    def _signal_stats(self, e, t0, t1):
-        """Block 60's SIGNAL_STAT_KEYS of electrode e over [t0, t1): its noise
-        level; the median and the quartiles (numpy.quantile, method "linear")
-        of the signed amplitudes of its spikes in the span (the same spikes
-        as _in_span), None when there is none; snr = |amp_median| /
-        noise_level, None when either is None or the noise level is 0. All
-        None for a recording without `signal` (spike trains)."""
-        out = dict.fromkeys(SIGNAL_STAT_KEYS)
-        if self._signal is None:
-            return out
-        noise = float(self._signal["noise_level"][e])
-        out["noise_level"] = noise
-        t = self._times[e]
-        amp = np.asarray(self._signal["amplitude"][e])[(t >= t0) & (t < t1)]
-        if amp.size:
-            q25, q50, q75 = np.quantile(amp, (0.25, 0.5, 0.75), method="linear")
-            out["amp_median"], out["amp_q25"], out["amp_q75"] = float(q50), float(q25), float(q75)
-            if noise > 0:
-                out["snr"] = abs(out["amp_median"]) / noise
-        return out
 
     def _fs_ifr(self):
         return self._traces()[1]
@@ -263,13 +245,6 @@ class Session:
             raise SessionError("the burst parameters are not valid: %s" % "; ".join(problems))
         return params
 
-    def _detect(self, t, params):
-        from sbitool import bursts as BU
-        try:
-            return BU.detect(t, params)
-        except BU.BurstError as exc:
-            raise SessionError(_one_line(exc)) from exc
-
     def statistics(self, t0=None, t1=None, bursts=None):
         """{electrode id: {"n", "rate_hz", "isi_cv", "burst_count",
         "burst_rate_per_min", "burst_spike_fraction", "noise_level",
@@ -281,36 +256,28 @@ class Session:
         so the mean is never 0. Then block 64's burst statistic
         (BURST_STAT_KEYS, sbitool.bursts.summary) on the same spikes, with
         the burst parameters `bursts` (None = bursts.DEFAULTS). Then block
-        60's SIGNAL_STAT_KEYS (_signal_stats), in the unit
-        describe()["signal_unit"] names."""
-        from scipy.stats import variation
-        from sbitool import bursts as BU
+        60's SIGNAL_STAT_KEYS, in the unit describe()["signal_unit"] names.
+        Computed by panels.statistics (block 70), without its mean_isi_s."""
         t0, t1 = self._span(t0, t1)
         params = self._burst_params(bursts)
-        out = {}
-        for e in self._ids:
-            t = self._in_span(e, t0, t1)
-            n = int(t.size)
-            cv = float(variation(np.diff(t))) if n >= CV_MIN_SPIKES else None
-            out[e] = {"n": n, "rate_hz": n / (t1 - t0), "isi_cv": cv}
-            sm = BU.summary(n, self._detect(t, params), t0, t1)
-            for k in BURST_STAT_KEYS:
-                out[e][k] = sm[k]
-            out[e].update(self._signal_stats(e, t0, t1))
-        return out
+        try:
+            st = panels.statistics(self._recording, t0, t1, bursts=params)
+        except panels.PanelsError as exc:
+            raise SessionError(_one_line(exc)) from exc
+        keys = STAT_KEYS + BURST_STAT_KEYS + SIGNAL_STAT_KEYS
+        return {e: {k: v[k] for k in keys} for e, v in st.items()}
 
     def bursts(self, t0=None, t1=None, bursts=None):
         """{electrode id: (K_e, 2) float64}: the first and the last spike time
         [s] of each burst of the electrode's spikes in [t0, t1) (block 64),
-        with the burst parameters `bursts` (None = bursts.DEFAULTS)."""
+        with the burst parameters `bursts` (None = bursts.DEFAULTS); computed
+        by panels.bursts (block 70)."""
         t0, t1 = self._span(t0, t1)
         params = self._burst_params(bursts)
-        out = {}
-        for e in self._ids:
-            t = self._in_span(e, t0, t1)
-            idx = self._detect(t, params)
-            out[e] = np.ascontiguousarray(t[idx].reshape(-1, 2), dtype=np.float64)
-        return out
+        try:
+            return panels.bursts(self._recording, t0, t1, bursts=params)
+        except panels.PanelsError as exc:
+            raise SessionError(_one_line(exc)) from exc
 
     def set_excluded(self, ids):
         """The electrodes left out of the algorithm (D-189)."""
