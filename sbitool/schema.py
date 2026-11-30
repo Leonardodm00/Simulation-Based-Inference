@@ -67,6 +67,16 @@ GATE_KEYS = ("factors", "alpha", "n_ref", "n_rank", "n_null", "k_gate", "size_me
 SAMPLE_KEYS = ("n_post", "seed", "batch_rows")
 PROVENANCE_KEYS = ("project", "ensemble", "search", "campaign", "best_fit_complete_sha256",
                    "sample_json_sha256", "commit", "sources")
+# manifest["provenance"]["extraction_vs_bank"] (block 61): optional; when present, exactly these
+# names, each with one of these outcomes (what the export compared with the simulated bank's
+# sidecar); absent from a bundle without extraction and from every bundle exported before
+PROVENANCE_OPTIONAL_KEYS = ("extraction_vs_bank",)
+EXTRACTION_VS_BANK_NAMES = ("w_size_s", "W", "electrodes_per_subset", "gaussian_window_s",
+                            "mfr_threshold_hz", "mfr_max_hz")
+VS_BANK_EQUAL = "equal"
+VS_BANK_NOT_RECORDED = "not recorded by the bank"
+VS_BANK_NOT_APPLIED = "recorded by the bank, not applied to simulated data"
+EXTRACTION_VS_BANK_OUTCOMES = (VS_BANK_EQUAL, VS_BANK_NOT_RECORDED, VS_BANK_NOT_APPLIED)
 SOFTWARE_KEYS = ("python", "torch", "sbi", "zuko", "numpy", "safetensors")
 # manifest["training"]: None, or exactly these (block 48): the members' curves
 # training/member_<k>.json, k = 0..members-1, and training/search.json when search
@@ -475,6 +485,18 @@ def _gate(probs, g):
             _int(probs, "gate." + k, g[k], 1)
 
 
+def _extraction_vs_bank(probs, path, v):
+    """Block 61: exactly EXTRACTION_VS_BANK_NAMES, each one of
+    EXTRACTION_VS_BANK_OUTCOMES."""
+    if not _keys(probs, path, v, EXTRACTION_VS_BANK_NAMES):
+        return
+    for k in EXTRACTION_VS_BANK_NAMES:
+        if k in v and not (isinstance(v[k], str) and v[k] in EXTRACTION_VS_BANK_OUTCOMES):
+            probs.append("%s must be one of %s, got %s"
+                         % (_join(path, k), ", ".join(repr(o) for o in
+                                                      EXTRACTION_VS_BANK_OUTCOMES), _r(v[k])))
+
+
 def _manifest(probs, d):
     if not _keys(probs, "", d, MANIFEST_KEYS):
         return
@@ -514,8 +536,11 @@ def _manifest(probs, d):
             _int(probs, "sample.seed", s["seed"])
         if "batch_rows" in s:
             _int(probs, "sample.batch_rows", s["batch_rows"], 1)
-    if has("provenance") and _keys(probs, "provenance", d["provenance"], PROVENANCE_KEYS):
+    if has("provenance") and _keys(probs, "provenance", d["provenance"], PROVENANCE_KEYS,
+                                   PROVENANCE_OPTIONAL_KEYS):
         pv = d["provenance"]
+        if "extraction_vs_bank" in pv:
+            _extraction_vs_bank(probs, "provenance.extraction_vs_bank", pv["extraction_vs_bank"])
         for k in ("project", "ensemble", "search", "campaign", "commit"):
             if k in pv:
                 _str(probs, "provenance." + k, pv[k])
