@@ -10767,8 +10767,34 @@ Common to both (each block owns one page; they are built in parallel):
   whole window) shows the engine's line; three sizes and four palettes with no blank canvas and no
   text over text; screenshots saved, looked at and compared with the approved frames, the differences
   listed.
-- Depends on: 49, 50, 51, 72, 75. Roadmap `tool`, step S6.
-- Status: drafted (interface 2026-12-01; wave V8).
+- Settled at the gate (2026-12-01, the implementer's report):
+  - Steps Recording, Regions, Model, Inference, Posterior, Summary (and Windows from the standard layer),
+    switched by dots in the page's bar; the page calls `describe` first and asks nothing more unless the
+    answer is a session's description.
+  - DEFECT FOUND, NOT FIXED HERE: `Session.excluded` is a property and `server.METHODS["session"]` lists
+    it, so the server answers 404 for it; the page keeps its own exclusion list (sessionStorage) and
+    sends it with `set_excluded` at mount. To fix in the engine (a method, or the name dropped).
+  - New drawings in `draw.js` (appended; none of block 72's changed): `interval`, `marginal`, `pairs`,
+    `windowGrid`, `members`, `curves`, `trials`, `device`, `axisOf`; their gallery panels show with
+    `?session=1` only (block 72's suite counts the default gallery's canvases).
+  - NOT GIVEN BY THE ENGINE, so not shown: the embeddings z (expert); results as files other than
+    through the command's `--out`; the reader's options before an inference.
+  - DIFFERENT FROM THE APPROVED FRAMES: no Load and no Preprocessing step (the command loads both); no
+    flowchart overview, playback, probe zoom, tutorials or project-file button; the marginals are the
+    draws as dots, not histograms; the windows' table has no "flagged per subregion" column (it would
+    be counted in the page); "Computing" can show twice; the waiting spiral is large on thin strips.
+- Depends on: 49, 50, 51, 72, 75, 76. Roadmap `tool`, step S6.
+- Status: implemented 2026-12-01 (wave V8, an implementer agent, resumed after the session's server stopped
+  for three and a half hours; wip commits to `f06ffbc`, `dfecdc5`); verified: its suite 3 of 3 (the
+  implementer's run, 409 s, and the orchestrator's at the gate under the lock, 415 s): against the real
+  server on a real Session, in headless Chrome: 857 requests, all to 127.0.0.1; the headline (10
+  parameters, 4 windows, 0 flagged) equal to `Session.infer` for the same call; the windows' list, two
+  windows' posteriors, the networks' values and the reproducing command equal to block 76's answers;
+  each layer's items present and the higher layers' absent on every step; a held inference showing its
+  progress at each layer's level and "Computing"; a span without a whole window showing the engine's
+  line; an exclusion sent and the result dropped; 86 audits clean at three sizes. The suites of blocks
+  51 and 72 and of the two other pages pass with it (the implementer's). The orchestrator looked at the
+  guided Posterior screenshot at 1440 x 900.
 
 ### Block 76: what the session gives of an inference and of its model
 
