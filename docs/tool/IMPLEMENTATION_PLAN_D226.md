@@ -3,6 +3,7 @@
 | Date | Change |
 |---|---|
 | 2026-11-30 | v1. Written at the start of the work, after wave G's first merges. Waves G, H, I (the package), P (the pipeline side), V (the viewer). |
+| 2026-12-01 | v7. The independent check returned (PASS WITH ISSUES); its findings settled as SPEC block 75, running; S1, S3, S4 corrected in the SPEC text. Blocks 73 and 74 were merged after the tested commit and are smoke-tested only. |
 | 2026-12-01 | v6. Block 74 merged (de2f5f3), on the five issues block 52's implementer raised before writing (D-229); the two pages told to merge sci/tool and finish; the cloud environment restarted once (agents told to re-read their files). |
 | 2026-12-01 | v5. Block 73 merged; blocks 52 and 53 running in parallel (each owns its page and its own line of shell.js); the independent check still running. Next after them: gate and merge, settle the check's findings (directive 7), block 54 (the session's pages), the pipeline side (P1, P2), then the change report. |
 | 2026-12-01 | v4. Blocks 68 and 72 merged; block 73 running; the independent check running; SPEC entries of 52, 53, 73 written. |
@@ -46,7 +47,8 @@ passed.
 | - | - | the engines use the store (58) and the progress record (71) in the session; the builder, the arms, the guided flows of the prototypes | - | not planned in detail yet | - |
 | P | P1 | `mfr_max` on the real arm of the Sbi-extractor (cohort field, fragment, manifest; recorded on the sim arm, D-227) | Sbi-extractor repo (branch feat/real-arm-parity); `hpc/dsn/cohort.py` on `sci/pipeline` | no SPEC entry yet | - |
 | P | P2 | the banks' sidecars record `provenance.extraction` (read by block 61) | Sbi-extractor `export_windows/bank_export.py`, `bank_real.py`; `hpc/joint/stage1/build_latent_bank.py` on `sci/pipeline` | no SPEC entry yet | - |
-| - | - | the independent check of the package (an Opus agent that wrote none of it; scientific-coding skill sec. 8) | worktree wt-tester-d226, branch tester/2026-12-01_d226; prompt /home/claude/work/tester_prompt_d226.md | running on 34981c8 (incremental since 85ca1b1; blocks 40-45, 47-51, 55-61, 63-65, 67-72); report to specs/test_reports/2026-12-01_0052_incremental.md | - |
+| - | - | the independent check of the package (an Opus agent that wrote none of it) | report specs/test_reports/2026-12-01_0052_incremental.md; its spec tests on branch tester/2026-12-01_d226 | DONE at 34981c8: PASS WITH ISSUES (F1 MAJOR: session jobs fail, no `progress` argument; F2-F4 MINOR; F5-F7 NOTE; S1-S6) | 9aa579e |
+| V7 | 75 | the fixes after that check (F1, F2, F3, F5, S5, F7, F4) | session.py, listing.py, cache.py, panels.py, requirements.txt, two suites' lock and table | implementer running (worktree wt-v-75 at b37b6cc) | - |
 
 ## Procedure (the coding directives, in short)
 
