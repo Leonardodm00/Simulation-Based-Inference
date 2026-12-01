@@ -999,3 +999,119 @@ the end's colour), labelled with its settings and parameter count; hidden layers
 configuration's values, the same at both ends ("held"). OPEN (reported at the gate, with the user): at
 1100 x 760 the largest end's flow runs under the right panel at rest, because the camera frames the model
 (D-234) and the range sits in front of it; at 1440 x 900 and 1280 x 800 it fits.
+
+## The frames' second review (D-236, the user, 2026-12-01 16:42) -- binding; it overrides V2 to V4 wherever they differ
+
+The user's own words are in D-236 of the decision log; read them there before the rules below, which render
+them. Everything of V1 to V4 (with the two amendments of V4) that a rule below does not change still holds.
+
+### V5 -- Processing (`frames/processing/`)
+1. Regions are COLOURED DOTS, not shapes ("The markers must be elegant not shapes just dotted colors"). V2.6's
+   marker shapes are withdrawn everywhere (probe window, picker, expanded view, legends). An electrode of
+   subregion j carries a small filled dot in colour c_j; electrodes in no subregion keep the plain neutral dot;
+   the marks of excluded and below- or above-threshold electrodes stay. Nine colours are needed and the
+   palettes have three accents: derive, per palette, nine dot colours that sit with it (same lightness band and
+   chroma family as the accents, evenly spread in hue), check that neighbours in the list are told apart on the
+   panel's surface (compute the differences; do not judge by eye alone), and keep them in ONE table in the
+   frame. Identity never rests on colour alone: the subregion's number is in the concealed regions panel
+   (rule 2) and in the hover and focus text of every electrode ("electrode 148 - subregion 3").
+2. The regions' list is NOT shown under the probe, in the main page and in the expanded view alike. A button
+   that is always present on the probe panel (an icon of its own, drawn for it -- for example overlapping dots
+   or layered regions --, with the name "Regions" for assistive technology and on hover; id `regions-open`)
+   opens a concealed panel (id `regions-panel`) that lists the subregions with their dots, numbers and counts
+   ("Subregion 3 - 9 electrodes"), then "N in no subregion". A click on a subregion there selects it as the
+   picker's subregion gesture did (Shift adds, Alt removes); it closes on Escape, on the button and on a click
+   outside. The counts line (analysed, excluded, below threshold) may stay under the probe if it fits on one
+   line.
+3. The expanded raster / traces view: the raster / traces panel is the main panel and is as WIDE AS THE WHOLE
+   WINDOW (no probe column beside it). The probe is a concealed panel there too, opened by the same probe icon
+   as in the main page, over the panel, with the same gestures (click, drag a rectangle, Shift, Alt, All,
+   Clear) and with the SUBREGION choice of rule 2 inside it (the same `regions-open` button and panel).
+4. The time navigator replaces, in the expanded view, the row "window + - Fit 10-20 s window 5 ms to the span".
+   Directly below the panel, as wide as it: a strip showing the WHOLE recording's time axis with a light
+   summary of the activity along it (the population rate already computed for the smoothed trace, or the
+   spike-count profile; nothing new computed beyond what the frame has), and on it a selection window that
+   IS the range shown above. The user drags the window to move it, drags either edge to resize it, drags on
+   the empty strip to draw a new one, scrolls over it to zoom about the pointer, and double-clicks to fit the
+   whole span. Its two ends are shown as times and can be typed (start, end, with units); the shortest window
+   allowed is the old control's (5 ms) and the limits are stated when hit. Keyboard: the window is a focusable
+   two-thumb range (arrows move, Shift+arrows resize, Home/End to the span's ends), with ARIA values in
+   seconds. The extraction's windows and, once detected, the bursts appear on the strip as faint marks in
+   their own hues so that the user can aim. Reduced motion: no animated easing. Ids `timenav`,
+   `timenav-window`, `timenav-start`, `timenav-end`.
+5. The same navigator's compact form (the strip without the typed ends) may sit under the main page's
+   raster / traces panel in place of its own span control if the panel has one; if it does not fit at
+   1100 x 760, leave the main page as it is and say so.
+
+### V6 -- the front page (`viewer/`, Main and the three palette variants)
+1. The workflows' menu. The title block ("From the recording to the posterior", the count of steps and the
+   sentence under it), the workflows' tabs and the row of destinations (Processing layout, Model builder, How
+   preprocessing works, the four "not built yet") leave the page's body and go into ONE drop-down menu in the
+   top bar, opened by a control with its own icon (a flow / branching mark drawn for it) and the current
+   workflow's name beside it (ids `workflows-open`, `workflows-menu`). The menu lists every workflow with its
+   number of steps (one selected), then, under a divider, the destinations; the ones not built stay marked
+   "not built yet" and are not links. Same closing and keyboard behaviour as the settings menu (V1).
+2. The steps in the middle. The flow of steps (circles, names, the line under each name) is centred in the
+   page, vertically and horizontally, with room around it. The legend of the four states stays under it; the
+   phrase "example states, illustrative: point at a step for its reason" is REMOVED (the phrase only).
+3. Substeps on the circle. Each step has a short list of substeps (2 to 6), each with one of the four states.
+   When the pointer is over a step's circle, or the circle has keyboard focus, the circle grows slightly (a
+   scale of about 1.08 to 1.12; no growth with motion off) and small dots appear ON ITS OUTLINE, equally
+   spaced around it starting at the top and going clockwise in the substeps' order; each dot is drawn in the
+   SAME code as the steps' own state marks (the same four renderings, reduced to dot size: the frame's own
+   mark for done, needs attention, blocked, not started -- told apart by form as well as hue), and each
+   carries its substep's brief name beside it, outside the circle, placed radially so that names do not
+   overlap each other, the step's own name or the neighbouring steps (if a name would collide at 1100 x 760,
+   the names go in a small list beside the circle keyed to the dots in order; say which you did). The step's
+   one-line reason stays. The substeps and their states follow from the same example state the steps use: a
+   step is done iff all its substeps are done, needs attention iff one of them does, blocked iff it cannot
+   start. Take each step's substeps from what its own window holds (for Processing: recording, regions,
+   preprocessing, detection; and so on), naming nothing the windows do not have. Touch and keyboard users get
+   the same by focus / tap.
+4. The search step. In "Full pipeline, with training" the step `search` is removed from the workflow (the
+   model builder is where the search is set: D-236 item 3); `train` and `run` stay. Whatever the search step's
+   window showed that the builder does not is listed in your report, not silently dropped.
+5. The architecture window gains, read-only and in every workflow that searches and trains: "The GP's search"
+   (initial points, rounds, trials per round, and the other GP / tuner parameters the configuration holds --
+   in ALL layers the three budget numbers, the rest from Expert up) and "Training" information COMPUTED from
+   the configuration: the total number of trials (initial points + rounds x trials per round), the trials per
+   search and the number of searches, the ensemble's members and so the number of final trainings, the
+   epochs' bound and the early-stopping patience, the batch size, and the optimisation steps per epoch where
+   the number of training rows is known (steps = ceil(rows / batch size)); each computed number shows its
+   formula on hover and focus. Use only values the configuration or the builder's space holds; where a value
+   is not available say "not set", never a guess.
+
+### V7 -- the builder (`builder/`)
+1. Removed from the left panel: the whole "Start from" block (Project 1, Project 2, Synthetic tutorial data,
+   Code's ranges, and the sentence under it), and every "Suggested" row of chips (Project, Code, Cost ...).
+   The thin bar under each slider that marks the code's own range STAYS (with its accessible description).
+   The frame starts from the code's default ranges for the example's shape; the choice of searches stays.
+2. One button "Reset to the defaults" (id `ranges-reset`) at the head of the ranges: it puts every range,
+   held value and "search this" switch back to the code's defaults (the space's own, `space.js` `defaults`),
+   after one confirmation line; it is disabled when nothing differs from them. Per-row state that differs
+   from the default is marked discreetly (a dot beside the name) so the user sees what the reset would undo.
+3. Training information: the same computed block as V6.5 ("The GP's search", "Training"), in the
+   configuration card or the panel below the drawing, if not already shown; one source of truth for the
+   formulas, shared in words with the front page's (same names, same formulas).
+4. The problems section. The configuration card's validity text becomes a section of its own, "Problems"
+   (id `problems`), with a count in its heading and, when there is none, one line saying the configuration is
+   valid. Each problem is one row: a severity mark (told apart by form: "cannot be written" for what the code
+   refuses, "advice" for what it accepts), a brief name (a few words) and one line. Clicking or pressing
+   Enter on a row opens it in place: what it means, which control causes it (a link that scrolls to and
+   focuses that control), why the code refuses it or why it matters, and "How to handle it" -- one to three
+   concrete ways, with a button where the fix is mechanical ("Search both families", "Hold at ResNet through
+   the command line instead" with the exact flag) -- never a silent change.
+   The catalogue: enumerate EVERY refusal the code can raise for a search configuration -- read the
+   pipeline's own validation (the worktree /home/claude/wt-pipeline, read-only: `hpc/dsn/config.py`, the joint
+   space and the tuner, `npe_tune_joint.py --space-overrides`, the draws' bound, the canonical values) and
+   `space.js`, which mirrors it -- and write one catalogue entry per distinct refusal (id, name, line,
+   description, causes, handling), keyed so that the message the space returns maps to its entry; a message
+   with no entry falls back to a generic row that shows the code's text, and the check fails if any message
+   the 311 space cases produce has no entry. Then add the ADVICE entries the code does not enforce but a
+   search can run into, each labelled as advice and with the reasoning it rests on stated in its text: for
+   instance a searched axis whose two heads coincide, a budget whose initial points are fewer than the free
+   axes, a largest architecture whose length through the encoder reaches 1 before the last block, a largest
+   end far above the memory the configuration states (only if it states one), ranges narrowed to a single
+   level on a categorical axis, a flow smaller than the embedding it conditions on. Do not present advice as a
+   rule of the code, and do not invent a refusal the code does not raise: for each catalogue entry your report
+   names the file and function it comes from, or says "advice".
