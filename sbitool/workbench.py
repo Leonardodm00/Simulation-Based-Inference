@@ -58,8 +58,10 @@ STALE_NAMES = ("spikes", "statistics", "regions", "trace", "windows")
 # what a change of each setting makes stale (the engine's reading of what each panel uses):
 # the spikes feed everything; the burst parameters only the statistics; the exclusion the
 # statistics' comparisons (maps, densities, boxes), the regions and their traces; the
-# extraction's rate thresholds and subset sizes the regions and traces, its bin width the
-# traces and the windows, its smoothing the traces; W the windows.
+# extraction's rate thresholds the statistics (block 74: they decide which electrodes the map,
+# the whole well, the box plots and the summary count) and the regions and traces, its subset
+# sizes the regions and traces, its bin width the traces and the windows, its smoothing the
+# traces; W the windows.
 _STALE_OF = {
     "preprocessing": ("spikes", "statistics", "regions", "trace", "windows"),
     "detection": ("spikes", "statistics", "regions", "trace", "windows"),
@@ -70,8 +72,8 @@ _STALE_OF = {
 _STALE_OF_EXTRACTION = {
     "electrodes_per_subset": ("regions", "trace"),
     "n_subsets": ("regions", "trace"),
-    "mfr_threshold_hz": ("regions", "trace"),
-    "mfr_max_hz": ("regions", "trace"),
+    "mfr_threshold_hz": ("statistics", "regions", "trace"),     # block 74: "statistics" too
+    "mfr_max_hz": ("statistics", "regions", "trace"),           # block 74: "statistics" too
     "w_size_s": ("trace", "windows"),
     "gaussian_window_s": ("trace",),
 }

@@ -582,7 +582,9 @@ def test_t68e_settings():
              ({"extraction": {"w_size_s": 0.01}}, ["trace", "windows"]),
              ({"extraction": {"gaussian_window_s": 0.05}}, ["trace"]),
              ({"extraction": {"n_subsets": 2}}, ["regions", "trace"]),
-             ({"extraction": {"mfr_max_hz": 100.0}}, ["regions", "trace"]),
+             # [block 74 corrects block 68: the two rate thresholds also make "statistics" stale]
+             ({"extraction": {"mfr_max_hz": 100.0}}, ["statistics", "regions", "trace"]),
+             ({"extraction": {"mfr_threshold_hz": 0.2}}, ["statistics", "regions", "trace"]),
              ({"preprocessing": [BAND]}, ["spikes", "statistics", "regions", "trace",
                                           "windows"]),
              ({"preprocessing": [BAND]}, []),
