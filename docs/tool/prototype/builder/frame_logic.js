@@ -97,7 +97,8 @@ _boot(el) {
     var r = par.getBoundingClientRect(), wide = r.width >= 1100;
     self._eng.resize(r.width, r.height);
     var lw = r.width >= 1280 ? 404 : 384, rw = r.width >= 1280 ? 368 : 334;   // the side panels' widths, as the CSS sets them
-    if (wide) self._eng.setInsets(lw, rw, 140, 104); else self._eng.setInsets(0, 0, 48, 0);
+    var tp = r.width >= 1280 ? 140 : 166;   // below 1280 the bar above the drawing takes two rows
+    if (wide) self._eng.setInsets(lw, rw, tp, 104); else self._eng.setInsets(0, 0, 48, 0);
   };
   this._fit();
   if (window.ResizeObserver) { this._ro = new ResizeObserver(this._fit); this._ro.observe(par); }
