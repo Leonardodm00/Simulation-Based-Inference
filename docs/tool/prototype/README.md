@@ -8,9 +8,10 @@ are not in the package's code.
 
 | Frame | Sources | Generate and check |
 |---|---|---|
-| The viewer (workflow, Load, Run, architecture layout, logo) | `viewer/gen3.py` (it imports `viewer/gen2.py`), `viewer/main_check.js` | `python3 gen3.py <explain.json>`; `node main_check.js` |
+| The viewer (the front page: the workflows' steps and their states, Run, the architecture window with the search's ranges, logo; reworked 2026-12-01 for D-232: no Load step, one Processing step) | `viewer/gen3.py` (it imports `viewer/gen2.py`), `viewer/main_check.js` | `python3 gen3.py <explain.json>`; `node main_check.js` |
+| The Processing layout (D-232, 2026-12-01: the visualization windows always present, the preprocessing and the analysis drawn on them; it replaces the workbench and the data-analysis layout, whose sources stay) | `frames/processing/` | its README |
 | The model builder (3-D, layers, the search's space) | `builder/` | `python3 tours_src.py; python3 gen_builder.py; node frame_check.js; node space_check.js; node engine_check.js; python3 space_frame_oracle.py <repo>` |
-| The three training arms | `frames/arms/` | `python3 gen_arms.py; node arms_check.js` |
+| The three training arms (off the canvas since D-232, 2026-12-01: the comparison is not implemented; sources kept) | `frames/arms/` | `python3 gen_arms.py; node arms_check.js` |
 | Preprocessing explained | `frames/prep/` | `node prep_dump.js; python3 prep_ref.py; python3 make_tours.py; python3 gen_prep.py; node prep_check.js` |
 | The preprocessing workbench (D-218; rebuilt 2026-11-30 for D-221 and D-223: one raster panel with raw traces, windows as shades, box plots, arrangements with wide slots) | `frames/bench/` | `python3 bench_meta.py; node bench_dump.js; python3 bench_ref.py; python3 make_bench_tours.py; python3 gen_bench.py; node --max-old-space-size=3500 bench_check.js` |
 | The data-analysis layout (D-218; rebuilt 2026-11-30 for D-221 and D-223: culture, spikes, bursts) | `frames/analysis/` | `node an_planted.js; python3 an_build.py; node an_dump.js; python3 an_ref.py; python3 make_tours.py; python3 gen_analysis.py; node --max-old-space-size=3000 an_check.js` (its render scenarios: `frames/analysis/render/`) |
@@ -35,3 +36,5 @@ scripts are those of the session that wrote them (`/home/claude/work/...`, the r
 the extractor at `/home/claude/sbix`): adjust them before running elsewhere.
 
 Known limit of the two working layouts (the independent check of 2026-11-30, contract T2): they share the PLANTED spike trains of each recording (`frames/prep/prep_core.js`, the same seeds), but each synthesises its own voltage and runs its own detection -- the workbench in the browser, the analysis through SpikeInterface when it is built -- so `culture_01` does not hold the same detected spikes in both. In the application both layouts read one recording.
+
+[2026-12-01, D-232] WebGL does render in headless Chrome with SwiftShader: the builder's copy of the render tool launches Chrome with `--use-angle=swiftshader --enable-unsafe-swiftshader` when `DC_GL=1` (the builder implementer's report); the notes above and `render/README.md` that say it cannot are superseded. The settings menu (rule V1 of `frames/shared/CONTRACT.md`) is implemented once per frame.

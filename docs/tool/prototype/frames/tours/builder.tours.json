@@ -3,19 +3,269 @@
  "data": "The synthetic tutorial data: windows made by the pipeline's own bench generator from parameters it drew itself, so the true parameters behind every window are known.",
  "tours": [
   {
-   "id": "drawing",
-   "title": "The 3-D drawing",
-   "minutes": 3,
-   "about": "Turn the model, open a part and one of its operations, and come back up.",
+   "id": "ranges",
+   "title": "Setting the search's ranges",
+   "minutes": 6,
+   "about": "Start from, searches, a range with its two heads, the switch \"Search this\", a problem and its fix, the GP's budget, the anchors, the block and copying it.",
    "steps": [
+    {
+     "target": "mode",
+     "title": "Open the search ranges",
+     "text": {
+      "guided": "Press \"Do it for me\": this tour needs the Expert layer and a search being set up.",
+      "standard": "\"Search ranges\" is where the search is set up: every value the search tries is a range. The tour opens it in the Expert layer, where every group can be changed.",
+      "expert": "Mode \"Search ranges\"; the tour sets the layer to Expert so that every axis is editable (the Standard layer edits the encoder's and the flow's ranges only).",
+      "author": "As the expert text."
+     },
+     "action": "rangesSetup",
+     "expect": "rangesSetup"
+    },
+    {
+     "target": "sp-presets",
+     "title": "Start from",
+     "text": {
+      "guided": "Press \"Synthetic tutorial data\".",
+      "standard": "A starting point fills every range at once: a project's own configuration, the code's ranges, or the synthetic tutorial data. Press \"Synthetic tutorial data\".",
+      "expert": "A preset is the project file's search.space_overrides and shape_anchors applied over default_joint_space (joint_space.py); \"Code's ranges\" clears every override.",
+      "author": "As the expert text."
+     },
+     "action": "presetSynth",
+     "expect": "presetSynth"
+    },
+    {
+     "target": "sp-searches",
+     "title": "Which arms are searched",
+     "text": {
+      "guided": "Switch the search of @A5@ off.",
+      "standard": "Each chip is one search of the GP, one arm of the model. Press @A5@ to leave it out.",
+      "expert": "Each search is a campaign of CAMPAIGNS: the pins it puts on the axes decide which are free. A synthetic project runs each search with a term once per cohort.",
+      "author": "As the expert text."
+     },
+     "action": "searchesCh",
+     "expect": "searchesCh"
+    },
+    {
+     "target": "ax-embedding_size",
+     "title": "A range has two heads",
+     "text": {
+      "guided": "Embedding size is searched between two values. Drag the right head to 32, or type 32 in the box on the right and press Enter.",
+      "standard": "The left head is the smallest value the search tries, the right head the largest; the boxes beside the slider are the same two numbers and can be typed. The heads cannot cross. Set the maximum to 32.",
+      "expert": "One slider, two heads: the minimum and the maximum over the axis's allowed interval, on a log scale where the axis is log-scaled, in whole steps where it is an integer; typed numbers are clamped into the interval and never past the other head.",
+      "author": "As the expert text."
+     },
+     "action": "embHi",
+     "expect": "embHi"
+    },
+    {
+     "target": "ax-dropout",
+     "title": "Search this",
+     "text": {
+      "guided": "Turn \"Search this\" off for the dropout: it is then held at one value.",
+      "standard": "A value that is not searched is held at one value; the switch \"Search this\" changes between the two. Turn it off for the dropout.",
+      "expert": "Held, a numeric axis is written as [v, v] in space_overrides and pinned in every campaign (apply_overrides).",
+      "author": "As the expert text."
+     },
+     "action": "dropHeld",
+     "expect": "dropHeld"
+    },
+    {
+     "target": "ax-dropout",
+     "title": "A suggestion",
+     "text": {
+      "guided": "Press the suggestion \"Code\" under the dropout: it is searched again over the code's range.",
+      "standard": "Under a row, the suggestions set its range in one press: the code's range, the project's, or a fix. Press \"Code\".",
+      "expert": "The suggestions are computed from the space's rules: Code (default_joint_space), the preset's own value, Cost (the encoder under 100 M parameters), Rule (the flow's width rule) and Fix (a canonical value the range must contain).",
+      "author": "As the expert text."
+     },
+     "action": "dropSearched",
+     "expect": "dropSearched"
+    },
+    {
+     "target": "grp-training",
+     "title": "A range in the training group",
+     "text": {
+      "guided": "Open \"Training\" and narrow the margin to 0.3 - 0.6.",
+      "standard": "The training group holds the two extra terms and the optimiser. The tour opens it and narrows the margin of the metric term to 0.3 - 0.6.",
+      "expert": "Margin [0.3, 0.6] while the loss type is searched: under \"joint\" the margin is not read and canonicalise_config writes 0.2 into it.",
+      "author": "As the expert text."
+     },
+     "action": "marginCh",
+     "expect": "marginCh"
+    },
+    {
+     "target": "ax-margin",
+     "title": "A problem and its fix",
+     "text": {
+      "guided": "A red line says the range cannot be used as it is. Press the suggestion \"Fix\".",
+      "standard": "The check says the margin must contain 0.2: when the loss type does not use the margin, the code writes 0.2 into it, and a range without 0.2 could not be replayed. Press \"Fix\".",
+      "expert": "The invariant of canonicalise_config (INACTIVE_CANONICAL): a value written into a free axis must lie in its range, or point_from_config cannot replay the ledger into the GP. The fix widens the range to contain it.",
+      "author": "As the expert text."
+     },
+     "action": "marginFixed",
+     "expect": "marginFixed"
+    },
+    {
+     "target": "grp-gp",
+     "title": "The GP's budget",
+     "text": {
+      "guided": "Open \"The GP's budget\" and press its suggestion.",
+      "standard": "How many trials each search makes: random points first, then rounds proposed by the GP. The suggestion keeps about 3.8 random points per free axis.",
+      "expert": "n_initial_points + gp_rounds x trials_per_round trials per search; the reference ratio is the project's 50 initial points over 13 free axes.",
+      "author": "As the expert text."
+     },
+     "action": "gpCh",
+     "expect": "gpCh"
+    },
+    {
+     "target": "grp-tuner",
+     "title": "The anchors",
+     "text": {
+      "guided": "Change p.",
+      "standard": "The anchors size the search for the problem: p and the embedding anchor set the flow's width rule, d_{theta} the draws' lower bound.",
+      "expert": "shape_anchors {p, d_theta, embedding_dim}: default_joint_space resolves hidden_features at about [2, 8] x max(p, E) and the draws at 4 d_{theta}; a range left at the code's follows a new anchor.",
+      "author": "As the expert text."
+     },
+     "action": "anchorsCh",
+     "expect": "anchorsCh"
+    },
+    {
+     "target": "cfg",
+     "title": "The checks",
+     "text": {
+      "guided": "The card says whether the configuration is ready.",
+      "standard": "The card on the right checks the ranges with the configuration's own rules and lists every problem.",
+      "expert": "config.py's schema, apply_overrides, the canonical values of canonicalise_config and the draws' bound 4 d_{theta}, ported and compared with the code.",
+      "author": "As the expert text."
+     }
+    },
+    {
+     "target": "cfg-json",
+     "title": "The configuration block",
+     "text": {
+      "guided": "This is the text for the project's file.",
+      "standard": "The search's keys as the project's configuration writes them.",
+      "expert": "search.shape_anchors, search.space_overrides, search.flow, the GP's budget, and the searches (or synthetic.searches).",
+      "author": "As the expert text."
+     }
+    },
+    {
+     "target": "cfg-copy",
+     "title": "Copy it",
+     "text": {
+      "guided": "Press \"Copy the block\".",
+      "standard": "Copy the block.",
+      "expert": "Copy the block to the clipboard.",
+      "author": "As the expert text."
+     },
+     "action": "copied",
+     "expect": "copied"
+    }
+   ]
+  },
+  {
+   "id": "render",
+   "title": "The ranges in the drawing",
+   "minutes": 3,
+   "about": "The smallest and the largest architecture of the ranges, moving a head, an instance drawn from the ranges, another, and back.",
+   "steps": [
+    {
+     "target": "mode",
+     "title": "Open the search ranges",
+     "text": {
+      "guided": "Press \"Do it for me\" to open \"Search ranges\" (in the Expert layer, where the heads can be moved).",
+      "standard": "The drawing follows the mode: in \"Search ranges\" it shows the ranges, in \"Model\" one model. The tour opens the ranges in the Expert layer.",
+      "expert": "Mode \"Search ranges\": the drawing's range scene (engine view.scene = \"range\"); layer Expert, so that every head can be moved.",
+      "author": "As the expert text."
+     },
+     "action": "rangesSetup",
+     "expect": "rangesSetup"
+    },
+    {
+     "target": "render-legend",
+     "title": "The smallest and the largest",
+     "text": {
+      "guided": "The drawing shows two outlines: the smallest model the search can make, on top, and the largest, below. The bar names them with their number of parameters.",
+      "standard": "The two ends of the current ranges, drawn alone: the smallest on top in grey, the largest below in the accent colour, each labelled with its blocks, its multiplier, E, its transforms and its parameters.",
+      "expert": "Each end takes every searched axis at its low end (or at its high end), with the categorical levels that give fewer (more) parameters; the outlines are arch.js's layout of those two models.",
+      "author": "As the expert text."
+     }
+    },
+    {
+     "target": "ax-depth_exponent",
+     "title": "Move a head",
+     "text": {
+      "guided": "Move a head of the depth: the outlines follow.",
+      "standard": "Move a head of the depth exponent: the outline of that end changes as the head moves.",
+      "expert": "The range drawing is re-laid out from the new ends a fraction of a second after a head moves.",
+      "author": "As the expert text."
+     },
+     "action": "depthHi",
+     "expect": "depthHi"
+    },
+    {
+     "target": "render-bar",
+     "title": "Show an instance",
+     "text": {
+      "guided": "Press \"Show an instance\" above the drawing.",
+      "standard": "An instance is one model the search could train, drawn at random from the ranges. The outlines are hidden while it is shown.",
+      "expert": "Each searched axis drawn uniformly over its range (log-uniformly where its prior is log), held axes at their value, pinned axes at their pin, for the first search chosen.",
+      "author": "As the expert text."
+     },
+     "action": "instOn",
+     "expect": "instOn"
+    },
+    {
+     "target": "inst-another",
+     "title": "Another",
+     "text": {
+      "guided": "Press \"Another\" for a new draw.",
+      "standard": "Each press draws another model from the same ranges.",
+      "expert": "A new seed, the same ranges.",
+      "author": "As the expert text."
+     },
+     "action": "instAgain",
+     "expect": "instAgain"
+    },
+    {
+     "target": "left",
+     "title": "Back to the ranges",
+     "text": {
+      "guided": "Press \"Back to the ranges\" on the left.",
+      "standard": "The outlines come back and the ranges can be changed again.",
+      "expert": "Mode \"Search ranges\" again; the instance is kept until the next draw.",
+      "author": "As the expert text."
+     },
+     "action": "rangesBack",
+     "expect": "rangesBack"
+    }
+   ]
+  },
+  {
+   "id": "drawing",
+   "title": "One model in 3-D",
+   "minutes": 4,
+   "about": "Open one model, turn it, open a part and one of its operations, come back up, and read its values.",
+   "steps": [
+    {
+     "target": "mode",
+     "title": "Open \"Model\"",
+     "text": {
+      "guided": "Press \"Do it for me\": the drawing shows one model.",
+      "standard": "\"Model\" shows one model: the loaded one, or an instance drawn from the ranges while a search is set up.",
+      "expert": "Mode \"Model\": the drawing's model scene, the values read only in the left panel.",
+      "author": "As the expert text."
+     },
+     "action": "modelOpen",
+     "expect": "modelOpen"
+    },
     {
      "target": "drawing",
      "title": "Turn and zoom",
      "text": {
       "guided": "The middle of the window is a drawing of the model. Drag to turn it, scroll to zoom.",
-      "standard": "The drawing is built from the settings in \"One model\": the window x on the left, the encoder, the embedding z on its sphere, the flow and the posterior on the right. Drag to turn, scroll to zoom.",
-      "expert": "The drawing is the architecture of h_{psi} and q_{omega} as arch.js computes it from the settings (a port of hpc/dsn/backbone.py and of sbi/zuko's NSF). Cell values, the trace and the particles are illustrative. Drag to orbit, scroll to zoom.",
-      "author": "As the expert text. A shared model fixes this architecture: what is drawn is what a bundle would have to reproduce, layer for layer."
+      "standard": "The window x on the left, the encoder, the embedding z on its sphere, the flow and the posterior on the right. Drag to turn, scroll to zoom.",
+      "expert": "The drawing is the architecture of h_{psi} and q_{omega} as arch.js computes it (a port of hpc/dsn/backbone.py and of sbi/zuko's NSF). Cell values, the trace and the particles are illustrative.",
+      "author": "As the expert text; a shared model fixes this architecture layer for layer."
      }
     },
     {
@@ -24,8 +274,8 @@
      "text": {
       "guided": "Click a part of the drawing, for example the encoder. Or press \"Do it for me\".",
       "standard": "Click a part: the encoder, a stage, the head, the embedding or the flow. The camera moves to it and the inspector on the right describes it.",
-      "expert": "Click any element; the engine focuses it (engine_4_loop.js focus) and the inspector shows _desc for its path, with its shapes and parameter counts.",
-      "author": "As the expert text; the parameter counts in the inspector are the ones a shared model must match."
+      "expert": "Click any element; the engine focuses it and the inspector shows its description, shapes and parameter counts.",
+      "author": "As the expert text."
      },
      "action": "partOpen",
      "expect": "partOpen"
@@ -34,9 +284,9 @@
      "target": "crumbs",
      "title": "Where you are",
      "text": {
-      "guided": "The path at the top shows where you are in the model. Click a name to go back to it.",
-      "standard": "The breadcrumbs show the path from the whole model down to the part you opened; each name is a button back to that level.",
-      "expert": "The breadcrumbs are the parents of the focused path (model / encoder / stage / block / operation); each is a focus target.",
+      "guided": "The path at the top of the inspector shows where you are in the model. Click a name to go back to it.",
+      "standard": "The path goes from the whole model down to the part you opened; each name is a button back to that level.",
+      "expert": "The parents of the focused path (model / encoder / stage / block / operation); each is a focus target.",
       "author": "As the expert text."
      }
     },
@@ -44,10 +294,10 @@
      "target": "inspector",
      "title": "Open an operation",
      "text": {
-      "guided": "Open one operation inside a block: a convolution, a normalisation, an activation. Press \"Do it for me\" to open the first block's second operation.",
-      "standard": "A block opens into its operations in order. In the Expert layer they are also listed in the inspector; in every layer you can click one in the drawing.",
-      "expert": "An operation path is block:k/c i; the inspector gives its role, its shape and its parameter count, and the Expert layer lists the operations in order with their counts.",
-      "author": "As the expert text; the operations and their order are part of what a shared model fixes."
+      "guided": "Open one operation inside a block. Press \"Do it for me\" to open the first block's second operation.",
+      "standard": "A block opens into its operations in order; in the Expert layer they are also listed in the inspector.",
+      "expert": "An operation path is block:k/c i; the inspector gives its role, its shape and its parameter count.",
+      "author": "As the expert text."
      },
      "action": "opOpen",
      "expect": "opOpen"
@@ -65,12 +315,62 @@
      "expect": "upDone"
     },
     {
-     "target": "inspector",
-     "title": "Read the inspector",
+     "target": "model-values",
+     "title": "The values",
      "text": {
-      "guided": "The inspector says what the part is and why it is there, in plain words.",
-      "standard": "The inspector says what the part is, what it is in this model, with its numbers, and why it is there.",
-      "expert": "The inspector adds the numbers table and, for a block, the operations list. The descriptions are drafts written from the code, cited at the bottom.",
+      "guided": "On the left, the model's values. They are read here, not changed.",
+      "standard": "Every value of the model, grouped as in the code: encoder, flow, ensemble, training objective, optimiser. Read only.",
+      "expert": "The hyper-parameters of the drawn model; for an instance, the draw from the ranges mapped onto the drawing's settings.",
+      "author": "As the expert text."
+     }
+    },
+    {
+     "target": "sec-enc",
+     "title": "The encoder's values",
+     "text": {
+      "guided": "The encoder's values, with an \"i\" for each.",
+      "standard": "Depth, multiplier, family, embedding, head and dropout of this model.",
+      "expert": "h_{psi}'s settings as backbone.py reads them.",
+      "author": "As the expert text."
+     }
+    },
+    {
+     "target": "sec-flow",
+     "title": "The flow's values",
+     "text": {
+      "guided": "The flow's values.",
+      "standard": "Transforms, hidden features, hidden layers and bins.",
+      "expert": "q_{omega}'s settings as zuko's NSF reads them.",
+      "author": "As the expert text."
+     }
+    },
+    {
+     "target": "sec-ens",
+     "title": "The ensemble",
+     "text": {
+      "guided": "How many models are trained and averaged.",
+      "standard": "Members trained from different seeds, averaged with equal weights.",
+      "expert": "M members, an equal-weight mixture.",
+      "author": "As the expert text."
+     }
+    },
+    {
+     "target": "sec-loss",
+     "title": "The training objective",
+     "text": {
+      "guided": "The extra terms of the training.",
+      "standard": "The metric term and the replicate term, with their weights.",
+      "expert": "lambda_{dsn}, the margin and mining; lambda_{rep}, the draws and the warm-up.",
+      "author": "As the expert text."
+     }
+    },
+    {
+     "target": "sec-opt",
+     "title": "The optimiser",
+     "text": {
+      "guided": "How the training steps.",
+      "standard": "Learning rate, beta_{1}, weight decay and batch size.",
+      "expert": "Adam's settings and the NPE batch size.",
       "author": "As the expert text."
      }
     }
@@ -83,12 +383,24 @@
    "about": "Run a window through the model and switch the drawing's views on and off.",
    "steps": [
     {
+     "target": "mode",
+     "title": "Open \"Model\"",
+     "text": {
+      "guided": "Press \"Do it for me\": the views belong to one model.",
+      "standard": "The views are those of the model drawing.",
+      "expert": "Mode \"Model\".",
+      "author": "As the expert text."
+     },
+     "action": "modelOpen",
+     "expect": "modelOpen"
+    },
+    {
      "target": "play",
      "title": "Run the forward pass",
      "text": {
-      "guided": "Press \"Forward pass\": a window travels through the model, from the recording to the parameters.",
-      "standard": "\"Forward pass\" animates one window through the encoder into the embedding and through the flow into the posterior.",
-      "expert": "The pass follows the order of evaluation: x, the stem, the stages, the head, z = h_{psi}(x), then the flow's transforms from noise u to theta. It is illustrative: nothing is computed from data.",
+      "guided": "Press \"Forward pass\": a window travels through the model, layer by layer.",
+      "standard": "The forward pass follows one window through the stem, each stage, the head, the embedding and the flow. It needs \"Motion\" on in the settings.",
+      "expert": "The pulse moves through the tensors in order; the particles then travel through the flow's transforms into the box. Illustrative values.",
       "author": "As the expert text."
      },
      "action": "played",
@@ -98,33 +410,21 @@
      "target": "chip-loss",
      "title": "Training objective",
      "text": {
-      "guided": "This switch shows how the model is trained: the parts of the score it learns from.",
-      "standard": "\"Training objective\" draws the three terms of the joint loss: the NPE term and, when they are on, the metric term and the replicate term.",
-      "expert": "The objective is -log q_{omega}(theta | h_{psi}(x)) + lambda_{dsn} l_{DSN} + lambda_{rep} L_{rep}; the drawing shows which parameters each term's gradient reaches (omega and psi, psi only, psi only).",
+      "guided": "Show the training objective.",
+      "standard": "Where each term of the objective attaches: the NPE term at the posterior, the metric term on the sphere, the replicate term across the flow.",
+      "expert": "The three terms and their gradients' targets.",
       "author": "As the expert text; which terms are on is what distinguishes the arms @A1@, @A2@ and @A5@."
      },
      "action": "viewLoss",
      "expect": "viewLoss"
     },
     {
-     "target": "chip-range",
-     "title": "Search range",
-     "text": {
-      "guided": "This switch shows the smallest and the largest encoder the search can try.",
-      "standard": "\"Search range\" draws the two corners of the search's box over depth and width multiplier, with their parameter counts.",
-      "expert": "The corners are the space's (depth, multiplier) bounds at the largest family, E and head; they follow the space tab.",
-      "author": "As the expert text."
-     },
-     "action": "viewRange",
-     "expect": "viewRange"
-    },
-    {
      "target": "chip-ghosts",
      "title": "Ensemble",
      "text": {
-      "guided": "This switch shows or hides the other members of the ensemble behind the model.",
-      "standard": "\"Ensemble\" draws the M members trained from different seeds; their posteriors are averaged with equal weights.",
-      "expert": "The mixture is (1/M) sum_{m} q_{omega_{m}}(theta | h_{psi_{m}}(x)).",
+      "guided": "Show or hide the other members.",
+      "standard": "The other members of the ensemble, behind the first.",
+      "expert": "M - 1 ghosts of the same architecture.",
       "author": "As the expert text."
      },
      "action": "viewGhosts",
@@ -134,9 +434,9 @@
      "target": "chip-labels",
      "title": "Labels",
      "text": {
-      "guided": "This switch shows or hides the names on the drawing.",
-      "standard": "\"Labels\" shows or hides the names of the parts.",
-      "expert": "\"Labels\" toggles the text sprites of the drawing.",
+      "guided": "Show or hide the labels.",
+      "standard": "The names and shapes written in the drawing.",
+      "expert": "Sprite labels.",
       "author": "As the expert text."
      },
      "action": "viewLabels",
@@ -146,9 +446,9 @@
      "target": "view-tools",
      "title": "Reset the view",
      "text": {
-      "guided": "\"Reset view\" brings the whole model back into view.",
-      "standard": "\"Reset view\" returns to the whole model.",
-      "expert": "\"Reset view\" focuses the path \"model\".",
+      "guided": "\"Reset view\" returns to the whole model.",
+      "standard": "\"Reset view\" returns the camera to the whole model.",
+      "expert": "focus(\"model\").",
       "author": "As the expert text."
      }
     },
@@ -156,182 +456,38 @@
      "target": "hud",
      "title": "The live numbers",
      "text": {
-      "guided": "The bar at the bottom counts the model's parameters and shows how the window shrinks inside the encoder.",
-      "standard": "The bottom bar gives the parameters per member and for all members, the length through the encoder and the receptive field; a warning appears when the settings make the signal too short.",
-      "expert": "The counts are arch.js's, checked against the code (arch_check); the length sequence is W, ceil(W / 4), then halved per stage.",
-      "author": "As the expert text; these counts are what a shared model must reproduce."
+      "guided": "At the bottom, the size of the model.",
+      "standard": "Parameters per member and in all, and the length of the signal through the encoder.",
+      "expert": "Counts from arch.js, checked against the code.",
+      "author": "As the expert text."
      }
     }
    ]
   },
   {
-   "id": "model",
-   "title": "One model",
+   "id": "settings",
+   "title": "The settings",
    "minutes": 3,
-   "about": "Each section of \"One model\": encoder, flow, ensemble, training objective, optimiser.",
+   "about": "The gear: the four layers, the explanations, the motion and the palettes.",
    "steps": [
     {
-     "target": "tab-model",
-     "title": "Open \"One model\"",
+     "target": "settings-open",
+     "title": "Open the settings",
      "text": {
-      "guided": "Open the tab \"One model\". The tour sets the builder to \"Setting up a training\", where the drawing can change.",
-      "standard": "Open \"One model\" while setting up a training: its sliders change the model that is drawn.",
-      "expert": "Open \"One model\" in a set-up. The settings are the drawn model's hyper-parameters; the band on a slider is the search's range.",
+      "guided": "Press \"Settings\" at the top right.",
+      "standard": "The gear opens the settings: the layer, the explanations, the motion and the palette. Escape, a click outside or the gear close it.",
+      "expert": "One menu; every item is reachable by keyboard, the arrows move between them.",
       "author": "As the expert text."
      },
-     "action": "modelOpen",
-     "expect": "modelOpen"
+     "action": "menuOpen",
+     "expect": "menuOpen"
     },
     {
-     "target": "sec-enc",
-     "title": "The encoder",
-     "text": {
-      "guided": "The encoder reads a window and turns it into a short summary. Change its depth (in this layer, press \"Do it for me\"): the drawing rebuilds.",
-      "standard": "Encoder: depth (2^{d} blocks), width multiplier, block family, embedding size E, what the head reads, the pooling and the dropout. Change the depth and watch the stages change.",
-      "expert": "h_{psi}: stem, 2^{d} residual blocks in stages of widths w_{j} = w_{0} m^{k_{j}} (RegNet's quantised rule), the head and the L2 normalisation onto the unit sphere of R^{E}.",
-      "author": "As the expert text; every value here is fixed in a shared model."
-     },
-     "action": "depthCh",
-     "expect": "depthCh"
-    },
-    {
-     "target": "sec-flow",
-     "title": "The flow",
-     "text": {
-      "guided": "The flow turns the summary into the probable values of the parameters. Change its number of steps.",
-      "standard": "Flow: the number of transforms, the hidden features and layers of the conditioners, the spline bins (10, fixed by the code).",
-      "expert": "q_{omega}: a neural spline flow of K masked autoregressive transforms, each a monotonic rational-quadratic spline per parameter, conditioned on z.",
-      "author": "As the expert text."
-     },
-     "action": "transformsCh",
-     "expect": "transformsCh"
-    },
-    {
-     "target": "sec-ens",
-     "title": "The ensemble",
-     "text": {
-      "guided": "Several copies of the model are trained and their answers averaged. Change how many.",
-      "standard": "Members: models trained from different seeds, averaged with equal weights.",
-      "expert": "M members; the posterior is the equal-weight mixture of the members' flows.",
-      "author": "As the expert text."
-     },
-     "action": "membersCh",
-     "expect": "membersCh"
-    },
-    {
-     "target": "sec-loss",
-     "title": "The training objective",
-     "text": {
-      "guided": "What the model learns from. Change the weight of the replicate term.",
-      "standard": "The metric term and the replicate term, their weights and settings; the arm decides which are on.",
-      "expert": "lambda_{dsn} and lambda_{rep} in log_{10}, the margin and the mining of l_{DSN}, the draws and the warm-up of L_{rep}.",
-      "author": "As the expert text."
-     },
-     "action": "lamRepCh",
-     "expect": "lamRepCh"
-    },
-    {
-     "target": "sec-opt",
-     "title": "The optimiser",
-     "text": {
-      "guided": "How fast the model learns. Change the learning rate.",
-      "standard": "The learning rate, 1 - beta_{1}, the weight decay and the batch size of the NPE term.",
-      "expert": "lr, 1 - beta_{1} and the weight decay on log_{10} scales; 1 - beta_{2} is fixed by the plan.",
-      "author": "As the expert text."
-     },
-     "action": "lrCh",
-     "expect": "lrCh"
-    },
-    {
-     "target": "hud",
-     "title": "The numbers follow",
-     "text": {
-      "guided": "The counts at the bottom follow every change.",
-      "standard": "The parameter counts and lengths at the bottom follow the settings.",
-      "expert": "The counts are recomputed from the architecture on every change.",
-      "author": "As the expert text."
-     }
-    }
-   ]
-  },
-  {
-   "id": "purpose",
-   "title": "Setting up or loaded",
-   "minutes": 2,
-   "about": "The two purposes of the builder: setting up a training, or looking at a loaded model.",
-   "steps": [
-    {
-     "target": "tab-space",
-     "title": "Open the search's space",
-     "text": {
-      "guided": "Open the tab \"The search's space\" while setting up a training.",
-      "standard": "Open \"The search's space\" in a set-up.",
-      "expert": "Open the space tab with the purpose \"Setting up a training\".",
-      "author": "As the expert text."
-     },
-     "action": "spaceOpen",
-     "expect": "spaceOpen"
-    },
-    {
-     "target": "purpose",
-     "title": "A loaded model",
-     "text": {
-      "guided": "Press \"A loaded model\". Now the model is only shown, nothing can be changed.",
-      "standard": "\"A loaded model\" makes every control read only, in every layer: the model is inspected, not changed.",
-      "expert": "With the purpose \"loaded\" the setters of the settings and of the space refuse every change.",
-      "author": "As the expert text."
-     },
-     "action": "loadedOn",
-     "expect": "loadedOn"
-    },
-    {
-     "target": "sp-summary",
-     "title": "What a loaded model shows",
-     "text": {
-      "guided": "The search the model came from is summarised here, each value with its explanation. \"One model\" lists its settings the same way.",
-      "standard": "A loaded model shows its search as a summary and its settings as read-only values; the drawing, the views and the explanations all still work.",
-      "expert": "The summary gives the searches, the free axes per search and the GP's budget; no configuration block is written for a loaded model.",
-      "author": "As the expert text."
-     }
-    },
-    {
-     "target": "purpose",
-     "title": "Back to setting up",
-     "text": {
-      "guided": "Press \"Setting up a training\" to change things again.",
-      "standard": "Back to \"Setting up a training\".",
-      "expert": "Back to the purpose \"setup\".",
-      "author": "As the expert text."
-     },
-     "action": "setupOn",
-     "expect": "setupOn"
-    }
-   ]
-  },
-  {
-   "id": "layers",
-   "title": "The four layers",
-   "minutes": 3,
-   "about": "Guided, Standard, Expert and Author: what each shows and lets you change.",
-   "steps": [
-    {
-     "target": "tab-space",
-     "title": "Open the search's space",
-     "text": {
-      "guided": "Open the tab \"The search's space\" while setting up a training: it is where the layers differ most.",
-      "standard": "Open the space tab in a set-up.",
-      "expert": "Open the space tab in a set-up.",
-      "author": "As the expert text."
-     },
-     "action": "spaceOpen",
-     "expect": "spaceOpen"
-    },
-    {
-     "target": "layers",
+     "target": "settings-menu",
      "title": "Guided",
      "text": {
       "guided": "Press \"Guided\".",
-      "standard": "Press \"Guided\": the simplest layer.",
+      "standard": "Press \"Guided\".",
       "expert": "Press \"Guided\".",
       "author": "Press \"Guided\"."
      },
@@ -339,17 +495,17 @@
      "expect": "layerGuided"
     },
     {
-     "target": "sp-summary",
+     "target": "grp-encoder",
      "title": "The guided view",
      "text": {
-      "guided": "Guided lets you choose where the search starts and which arms it searches; everything else is a short summary.",
-      "standard": "In Guided only the starting point and the main searches can be changed; the rest is summarised and every value has its explanation.",
-      "expert": "Guided: presets and the main searches only; no slider; explanations of one section.",
+      "guided": "In Guided the ranges are shown, not changed: choose where the search starts and which arms it searches.",
+      "standard": "Guided shows every range as text; only the starting point and the main searches can be changed.",
+      "expert": "Guided: the presets and the three main searches only.",
       "author": "As the expert text."
      }
     },
     {
-     "target": "layers",
+     "target": "settings-menu",
      "title": "Standard",
      "text": {
       "guided": "Press \"Standard\".",
@@ -361,17 +517,17 @@
      "expect": "layerStandard"
     },
     {
-     "target": "sp-blocks",
+     "target": "grp-encoder",
      "title": "The standard view",
      "text": {
-      "guided": "Standard also lets you set the encoder's and the flow's ranges; the other blocks are shown.",
-      "standard": "Standard adds searched or held, the ranges and the suggestions for the encoder and the flow, and the map; the other blocks, the anchors and the GP's budget are read only; no configuration block.",
-      "expert": "Standard: the encoder and flow blocks editable, the rest read-only; explanations with four sections.",
+      "guided": "Standard changes the encoder's and the flow's ranges.",
+      "standard": "Standard changes the encoder's and the flow's ranges; the training group is read only.",
+      "expert": "Standard: the encoder's and the flow's axes.",
       "author": "As the expert text."
      }
     },
     {
-     "target": "layers",
+     "target": "settings-menu",
      "title": "Expert",
      "text": {
       "guided": "Press \"Expert\".",
@@ -386,14 +542,14 @@
      "target": "cfg-json",
      "title": "The expert view",
      "text": {
-      "guided": "Expert shows everything, including the block to paste into a configuration.",
-      "standard": "Expert opens every block, the anchors, the GP's budget and the configuration block.",
-      "expert": "Expert: every axis, the anchors, the GP, the JSON block; explanations with formulas, ranges and where the code reads each value.",
+      "guided": "Expert changes everything and shows the configuration block.",
+      "standard": "Expert changes every range, the GP's budget and the tuner, and shows the block for the configuration.",
+      "expert": "Expert: every axis, the anchors, the budget and the JSON.",
       "author": "As the expert text."
      }
     },
     {
-     "target": "layers",
+     "target": "settings-menu",
      "title": "Author",
      "text": {
       "guided": "Press \"Author\".",
@@ -409,20 +565,58 @@
      "title": "The author view",
      "text": {
       "guided": "Author adds what a shared model fixes.",
-      "standard": "Author adds, under the configuration, what a shared model fixes.",
-      "expert": "Author adds the bundle's view: what a shared model fixes and what must match.",
-      "author": "This is your layer: each fixed setting, with what the bundle records about it."
+      "standard": "Author adds, for each value the plan fixes, what a shared model has to keep.",
+      "expert": "The bundle's fixed settings, from the explanations' author sections.",
+      "author": "As the expert text."
      }
     },
     {
-     "target": "layers",
-     "title": "Choose your layer",
+     "target": "settings-menu",
+     "title": "Explanations off",
      "text": {
-      "guided": "Pick the layer you want to work in; the explanations follow it.",
-      "standard": "Pick your layer; explanations and the tours' texts follow it.",
-      "expert": "Pick your layer; the explanations and the tours follow it.",
-      "author": "Pick your layer."
-     }
+      "guided": "Turn \"Explanations\" off: only names, values and units remain.",
+      "standard": "With the explanations off there is no running text and no \"i\": names, values and units only.",
+      "expert": "The notes, the \"i\" buttons and the inspector's prose are hidden.",
+      "author": "As the expert text."
+     },
+     "action": "explainOff",
+     "expect": "explainOff"
+    },
+    {
+     "target": "settings-menu",
+     "title": "Explanations on",
+     "text": {
+      "guided": "Turn them on again.",
+      "standard": "Turn the explanations on again.",
+      "expert": "Back on.",
+      "author": "As the expert text."
+     },
+     "action": "explainOn",
+     "expect": "explainOn"
+    },
+    {
+     "target": "settings-menu",
+     "title": "Motion",
+     "text": {
+      "guided": "Turn \"Motion\" off or on.",
+      "standard": "With motion off nothing moves: the drawing changes at once and the forward pass is off.",
+      "expert": "Tweens end at once, the shimmer and the pulse stop.",
+      "author": "As the expert text."
+     },
+     "action": "motionCh",
+     "expect": "motionCh"
+    },
+    {
+     "target": "settings-menu",
+     "title": "A palette",
+     "text": {
+      "guided": "Pick another palette.",
+      "standard": "Four palettes, two light and two dark.",
+      "expert": "Pick a palette.",
+      "author": "Pick a palette."
+     },
+     "action": "palCh",
+     "expect": "palCh"
     }
    ]
   },
@@ -430,27 +624,27 @@
    "id": "explain",
    "title": "An explanation card",
    "minutes": 1,
-   "about": "Open the explanation of a setting with its \"i\" button, read it and close it.",
+   "about": "Open the explanation of one parameter and close it.",
    "steps": [
     {
-     "target": "tab-model",
-     "title": "Open \"One model\"",
+     "target": "mode",
+     "title": "Open the search ranges",
      "text": {
-      "guided": "Open \"One model\".",
-      "standard": "Open \"One model\" in a set-up.",
-      "expert": "Open \"One model\" in a set-up.",
+      "guided": "Press \"Do it for me\".",
+      "standard": "Open \"Search ranges\".",
+      "expert": "Mode \"Search ranges\".",
       "author": "As the expert text."
      },
-     "action": "modelOpen",
-     "expect": "modelOpen"
+     "action": "rangesOpen",
+     "expect": "rangesOpen"
     },
     {
-     "target": "sec-enc",
+     "target": "ax-embedding_size",
      "title": "Press an \"i\"",
      "text": {
-      "guided": "Press the \"i\" beside \"Embedding size E\".",
-      "standard": "Press the \"i\" beside \"Embedding size E\": every setting, axis and fixed value has one.",
-      "expert": "Press the \"i\" of the embedding size: it selects the parameter and the inspector shows its card.",
+      "guided": "Press the \"i\" of \"Embedding size E\".",
+      "standard": "Every value has an \"i\": it opens its explanation in the inspector, at the detail of your layer.",
+      "expert": "explainFor(DB, \"embedding_size\", layer): the sections of texts/explain.json for this layer.",
       "author": "As the expert text."
      },
      "action": "paramEmb",
@@ -460,10 +654,10 @@
      "target": "excard",
      "title": "Read the card",
      "text": {
-      "guided": "The card says what the setting does.",
-      "standard": "The card says what it does, what it works with, what it changes and its typical values.",
-      "expert": "The card adds the formula, the range in the code and where the code reads it.",
-      "author": "The card adds what the bundle records and what must match."
+      "guided": "The card says what the value is and what it does.",
+      "standard": "What it is, its unit, and what it changes, at the standard level.",
+      "expert": "The expert sections: the formula and the code that reads it.",
+      "author": "The author section: what a shared model fixes."
      }
     },
     {
@@ -487,16 +681,16 @@
    "about": "What the synthetic data are, why their true parameters are known, and the search set up on them.",
    "steps": [
     {
-     "target": "tab-space",
-     "title": "Open the search's space",
+     "target": "mode",
+     "title": "Open the search ranges",
      "text": {
-      "guided": "Press \"Do it for me\": the tour opens the search's space in a set-up, in the Expert layer.",
-      "standard": "The tour opens the search's space in a set-up and switches to Expert, where every part of the space is shown.",
-      "expert": "The space tab, purpose setup, layer Expert (author stays Author).",
+      "guided": "Press \"Do it for me\": the tour opens \"Search ranges\" in the Expert layer.",
+      "standard": "The tour opens \"Search ranges\" and switches to Expert, where every group of the ranges is shown.",
+      "expert": "Mode \"Search ranges\", a search being set up, layer Expert (Author stays Author).",
       "author": "As the expert text."
      },
-     "action": "spaceSetup",
-     "expect": "spaceSetup"
+     "action": "rangesSetup",
+     "expect": "rangesSetup"
     },
     {
      "target": "sp-presets",
@@ -521,7 +715,7 @@
      }
     },
     {
-     "target": "sp-anchors",
+     "target": "grp-tuner",
      "title": "The anchors",
      "text": {
       "guided": "The search is sized for the ten parameters of the generator.",
@@ -543,210 +737,18 @@
    ]
   },
   {
-   "id": "space",
-   "title": "The search's space",
-   "minutes": 6,
-   "about": "Start from, searches, anchors, searched or held, ranges, a suggestion, a problem and its fix, the map, the GP's budget, the block and copying it.",
-   "steps": [
-    {
-     "target": "tab-space",
-     "title": "Open the search's space",
-     "text": {
-      "guided": "Press \"Do it for me\": this tour needs the Expert layer and a set-up.",
-      "standard": "The tour opens the space in a set-up and switches to Expert.",
-      "expert": "The space tab, purpose setup, layer Expert (author stays Author).",
-      "author": "As the expert text."
-     },
-     "action": "spaceSetup",
-     "expect": "spaceSetup"
-    },
-    {
-     "target": "sp-presets",
-     "title": "Start from",
-     "text": {
-      "guided": "Press \"Synthetic tutorial data\".",
-      "standard": "A starting point fills every axis; start from the synthetic tutorial data.",
-      "expert": "A preset sets the anchors, the overrides, the flow and the budget of a project file.",
-      "author": "As the expert text."
-     },
-     "action": "presetSynth",
-     "expect": "presetSynth"
-    },
-    {
-     "target": "sp-searches",
-     "title": "Which arms are searched",
-     "text": {
-      "guided": "Turn @A5@ off (or press \"Do it for me\"). You can turn it back on later.",
-      "standard": "Each chip is a search; switching one off removes its searches on both cohorts.",
-      "expert": "Campaigns of the joint space (joint_space.py CAMPAIGNS); variants appear only in Expert and Author.",
-      "author": "As the expert text."
-     },
-     "action": "searchesCh",
-     "expect": "searchesCh"
-    },
-    {
-     "target": "sp-anchors",
-     "title": "The anchors",
-     "text": {
-      "guided": "Change p.",
-      "standard": "p and the embedding anchor set the flow's width rule; d_{theta} sets the draws' lower bound.",
-      "expert": "default_joint_space(p, embedding_dim, d_theta): ranges left at the code's follow the anchors.",
-      "author": "As the expert text."
-     },
-     "action": "anchorsCh",
-     "expect": "anchorsCh"
-    },
-    {
-     "target": "ax-dropout",
-     "title": "Searched or held",
-     "text": {
-      "guided": "Hold the dropout at one value.",
-      "standard": "Each axis is searched over a range or held at one value; hold the dropout.",
-      "expert": "A held numeric axis is written [v, v] and pinned by apply_overrides.",
-      "author": "As the expert text."
-     },
-     "action": "dropHeld",
-     "expect": "dropHeld"
-    },
-    {
-     "target": "ax-dropout",
-     "title": "A suggestion",
-     "text": {
-      "guided": "Press the suggestion \"Code\" under the dropout.",
-      "standard": "Suggestions offer the code's range, the project's, a cost limit or a fix; apply the code's range.",
-      "expert": "The \"Code\" suggestion restores config.SearchConfig.dropout_range.",
-      "author": "As the expert text."
-     },
-     "action": "dropSearched",
-     "expect": "dropSearched"
-    },
-    {
-     "target": "blk-dsn_loss",
-     "title": "A range",
-     "text": {
-      "guided": "Open the metric term's block and narrow the margin to 0.3 - 0.6.",
-      "standard": "Narrow the margin's range to 0.3 - 0.6.",
-      "expert": "Set margin [0.3, 0.6] under the @A2@ search, whose loss type is free.",
-      "author": "As the expert text."
-     },
-     "action": "marginCh",
-     "expect": "marginCh"
-    },
-    {
-     "target": "ax-margin",
-     "title": "A problem and its fix",
-     "text": {
-      "guided": "A warning appears: press the suggestion \"Fix\".",
-      "standard": "The margin must contain 0.2, the value it takes when the loss type does not read it; apply \"Fix\".",
-      "expert": "canonicalise_config writes margin 0.2 for loss types that do not read it; outside the range the ledger cannot be replayed into the GP. \"Fix\" widens the range to contain it.",
-      "author": "As the expert text."
-     },
-     "action": "marginFixed",
-     "expect": "marginFixed"
-    },
-    {
-     "target": "sp-map",
-     "title": "The map",
-     "text": {
-      "guided": "Click a square of the map to draw that encoder.",
-      "standard": "The map colours the encoder's size over depth and width multiplier; your space is outlined; click a cell to draw it.",
-      "expert": "Cells at depth 3-6 and multiplier 1.5-3.0 set (d, m) in one update; a dot marks a signal one step long before the last stage.",
-      "author": "As the expert text."
-     },
-     "action": "mapPicked",
-     "expect": "mapPicked"
-    },
-    {
-     "target": "sp-blocks",
-     "title": "The other blocks",
-     "text": {
-      "guided": "The other blocks hold the training terms, the flow and the optimiser.",
-      "standard": "Open the replicate term, the flow and the optimiser blocks the same way.",
-      "expert": "The five blocks follow JOINT_KNOB_ORDER; switches are set by the campaign.",
-      "author": "As the expert text."
-     }
-    },
-    {
-     "target": "sp-fixed",
-     "title": "Fixed by the plan",
-     "text": {
-      "guided": "These values never change.",
-      "standard": "These settings are fixed by the plan, outside the space.",
-      "expert": "FIXED: stem and group width, GroupNorm, kernels and strides, the bins, strict semi-hard mining, the separation warm-up, 1 - beta_{2}.",
-      "author": "As the expert text: a shared model carries them as they are."
-     }
-    },
-    {
-     "target": "sp-gp",
-     "title": "The GP's budget",
-     "text": {
-      "guided": "Press the suggestion under the budget.",
-      "standard": "Initial random points, GP rounds and trials per round; the suggestion gives 3.8 initial points per free axis.",
-      "expert": "About n_initial + rounds x trials per round trials per search.",
-      "author": "As the expert text."
-     },
-     "action": "gpCh",
-     "expect": "gpCh"
-    },
-    {
-     "target": "cfg",
-     "title": "The checks",
-     "text": {
-      "guided": "The card says whether the configuration is ready.",
-      "standard": "The card checks the configuration with the code's rules and lists every problem.",
-      "expert": "config.py's schema, apply_overrides, the canonical values and the draws' bound, ported and compared with the code.",
-      "author": "As the expert text."
-     }
-    },
-    {
-     "target": "cfg-json",
-     "title": "The configuration block",
-     "text": {
-      "guided": "This is the text for the project's file.",
-      "standard": "The search keys for the project's file.",
-      "expert": "Replace these keys and keep the others.",
-      "author": "As the expert text."
-     }
-    },
-    {
-     "target": "cfg-copy",
-     "title": "Copy it",
-     "text": {
-      "guided": "Press \"Copy the block\".",
-      "standard": "Copy the block.",
-      "expert": "Copy the block to the clipboard.",
-      "author": "As the expert text."
-     },
-     "action": "copied",
-     "expect": "copied"
-    }
-   ]
-  },
-  {
    "id": "look",
-   "title": "Palettes and the other windows",
+   "title": "The other windows",
    "minutes": 1,
-   "about": "The colour palettes, the links to the other windows and this list.",
+   "about": "The links to the other windows and the list of tours.",
    "steps": [
-    {
-     "target": "palettes",
-     "title": "A palette",
-     "text": {
-      "guided": "Pick another palette.",
-      "standard": "Four palettes, two light and two dark.",
-      "expert": "Pick a palette.",
-      "author": "Pick a palette."
-     },
-     "action": "palCh",
-     "expect": "palCh"
-    },
     {
      "target": "links",
      "title": "The other windows",
      "text": {
-      "guided": "\"The three arms\" and \"Preprocessing\" open the other windows of the tool.",
-      "standard": "\"The three arms\" compares @A1@, @A2@ and @A5@; \"Preprocessing\" shows how windows are cut from recordings.",
-      "expert": "Links to Arms.dc.html and Preprocess.dc.html.",
+      "guided": "Two other windows: how preprocessing works, and the processing layout where your recordings are prepared.",
+      "standard": "\"How preprocessing works\" explains how a recording becomes windows; \"Processing layout\" is where the recordings are looked at, preprocessed and analysed.",
+      "expert": "Links to Preprocess.dc.html (the explainer) and Processing.dc.html (the working layout).",
       "author": "As the expert text."
      }
     },
