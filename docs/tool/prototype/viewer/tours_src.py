@@ -11,7 +11,9 @@ import json
 import os
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-OLD = json.load(io.open(os.path.join(HERE, "..", "frames", "tours", "main.tours.json"), encoding="utf-8"))
+# the D-202 tours, as committed before D-232 (frames/tours/main.tours.json has since become this script's output)
+import subprocess
+OLD = json.loads(subprocess.check_output(["git", "show", "782279b:docs/tool/prototype/frames/tours/main.tours.json"], cwd=HERE).decode("utf-8"))
 L4 = ("guided", "standard", "expert", "author")
 
 
@@ -61,11 +63,11 @@ TOURS.append(tour("start", "Getting started",
                "are read from the synthetic project's configuration when this frame is generated."),
     old("start", "What the tutorial data are"),
     S("flow", "The flowchart",
-      "The analysis is a chain of steps, from the recording to the posterior. This workflow has 5 steps.",
-      "Each circle is a step with its own window; the workflow, chosen under the flowchart, decides which steps appear and in which order.",
-      "The steps of Infer from a recording: Processing, Model, Inference, Posterior, Summary. The full pipeline adds Simulation, Architecture, Optimisation, "
-      "Training and Run.",
-      "A model author mostly works in Full pipeline, with training, which has all 10 steps; the others use a model file."),
+      "The analysis is a chain of steps, from the recording to the results. This workflow has 3 steps.",
+      "Each circle is a step with its own window; the workflow, chosen in the workflows' menu at the top, decides which steps appear and in which order.",
+      "The steps of Infer from a recording: Processing, Results, Summary. The full pipeline adds Simulation, Architecture and Run; the search and the "
+      "training are the architecture step's, and set in the model builder.",
+      "A model author mostly works in Full pipeline, with training, which has 6 steps; the others use a model file."),
     S("flow-states", "The state of each step",
       "The small mark on each circle says where the step stands: a tick when it is done, an exclamation mark when it needs you, a padlock when another step "
       "must come first, a dashed ring when it has not started.",
@@ -73,28 +75,36 @@ TOURS.append(tour("start", "Getting started",
       "run the stages, run the inference.",
       "Four states: done, needs attention, blocked (always with the step that blocks it), not started. The line under the flowchart lists them.",
       "A step is blocked only by a step of the same workflow; the reason names it."),
-    S("step-model", "Why a step needs attention",
-      "Point at Model (or move the focus to it with the Tab key): its reason appears under the flowchart.",
-      "One line gives the step's state and its reason; the same line is the button's title and is read out with its name.",
-      "Here the model's card has fields left to fill, so the bundle is a draft.",
-      "Point at each step in turn to read the whole project's state.", "hovModel", "hovModel"),
-    S("workflows", "The workflows",
-      "Choose Full pipeline, with training, under the flowchart.",
-      "A workflow is a chain of steps, as long as the analysis needs: from 1 step to 10.",
-      "Infer from a recording 5, Full pipeline 10, Diagnose a model 3, Process a recording 1.",
-      "Choose the full pipeline.", "wfFull", "wfFull"),
+    S("step-results", "Its substeps",
+      "Point at Results (or move the focus to it with the Tab key): the circle grows a little and a dot appears on its outline for each of its substeps, "
+      "listed above it with their icons; the step's reason appears under the flowchart.",
+      "Results has three substeps, each opening a layout of its own: the network diagnostics, the posteriors and the embeddings. Each dot uses the same marks "
+      "as the steps.",
+      "The dots start at the top and go clockwise in the substeps' order. A step is done when all its substeps are, needs attention when one of them does, "
+      "and is blocked when it cannot start.",
+      "Point at each step in turn to read the whole project's state.", "hovResults", "hovResults"),
+    S("workflows-open", "The workflows' menu",
+      "Press the workflow's name at the top left: the menu of the workflows opens.",
+      "It lists every workflow with its number of steps, then the layouts this page leads to.",
+      "It closes on Escape, on a click outside and on its own button, as the settings do.",
+      "Open it.", "openWf", "wfOpen"),
     S("dests", "Where the page leads",
-      "The layouts this page opens: the Processing layout, the model builder and the explanation of preprocessing. The others are marked not built yet.",
-      "Posterior results, embeddings, and the diagnostics of the encoder and of the NPE are planned layouts: they are named here and open nothing yet.",
-      "Built layouts are links to their frames (Processing, Builder, Preprocess); the rest are labels, never links.",
+      "The layouts this page opens: the Processing layout, the model builder, the explanation of preprocessing, and the results' three layouts.",
+      "The network diagnostics, the posteriors and the embeddings each have a layout of their own, also opened from the Results step.",
+      "Each is a link to its frame: Processing, Builder, Preprocess, Diagnostics, Posteriors, Embeddings.",
       "Each step also leads to its own layout: Processing to the Processing layout, Architecture to the model builder."),
+    S("workflows", "The workflows",
+      "Choose Full pipeline, with training.",
+      "A workflow is a chain of steps, as long as the analysis needs: from 1 step to 6.",
+      "Infer from a recording 3, Full pipeline 6, Diagnose a model 3, Process a recording 1.",
+      "Choose the full pipeline.", "wfFull", "wfFull"),
     S("step-proc", "Open the first step",
       "Click the first circle, Processing.",
       "Opening a step condenses the flowchart into a row of dots at the top, so the step's window has the room. Each dot keeps its state's mark.",
       "A step is opened by setting the step key; the dots keep their order and the current one is filled.",
       "Open Processing: the recording, its regions and its preprocessing are one step.", "go_proc", "at_proc"),
     old("start", "The step bar",
-        expert="The title reads 'i of n' and the step's name; Settings appears only for the steps that have settings (Processing, Inference, Posterior)."),
+        expert="The title reads 'i of n' and the step's name; Settings appears only for the steps that have settings (Processing)."),
     old("start", "Go to the next step", action="next", expect="at_sim",
         standard="Next opens the following step of the workflow: here, Simulation.", author="Press Next to reach Simulation."),
     old("start", "Back to the whole flow"),
@@ -180,40 +190,9 @@ TOURS.append(tour("proc", "The Processing step",
     S("prep-link", "How preprocessing works", "It explains each stage of the preprocessing.", "A separate screen.", "A link to the frame Preprocess.", "Open it."),
 ]))
 
-# ---------------------------------------------------------------- 3. the raster of the Inference step
-rs = [x for x in OLD["tours"] if x["id"] == "raster"][0]
-TOURS.append(tour("raster", "The raster of the Inference step",
-                  "Choosing the span the inference reads, zooming, and playing the activity at different speeds.", 4, [
-    S("raster", "Open the raster",
-      "Press Do it for me to open Inference with the whole raster in view.",
-      "Opens Inference with no span, the whole 60 s of the illustrative recording in view and normal speed.",
-      "Sets step infer, no span, view 0 to 60 s, speed 1x, cursor at 0.",
-      "Opens the raster.", "setup_raster", "ready_raster"),
-    S("synth-note-rec", "An illustrative signal",
-      "The synthetic project has no probe and no spikes: this raster is the viewer's own drawing.",
-      "Its windows are simulated directly, one pooled trace per well.",
-      "The inference uses every window of the cohort; the span applies to this raster only.",
-      "The real recordings are shown in the Processing layout."),
-    old("raster", "Choose a span",
-        standard="The span sets which part of a recording is cut into windows. A click without dragging moves the cursor."),
-    old("raster", "Zoom to the span"),
-    old("raster", "Play the activity",
-        guided="Press Play. The cursor runs through the span.", standard="Playback loops over the span. With Motion off in the settings, nothing plays."),
-    old("raster", "Change the speed"),
-    old("raster", "Pause"),
-    old("raster", "Show the whole recording"),
-    old("raster", "Zooming with the wheel",
-        guided="Turn the mouse wheel over the raster to zoom in and out around the moment under the pointer; double-click to see the whole recording."),
-    S("inspect-link", "The Processing layout",
-      "Open the Processing layout shows the recording with its probe and its traces.",
-      "There the spikes, the bursts and the windows are drawn on the data.",
-      "A link to the frame Processing, wherever a data panel is shown.",
-      "Open it to look at the recording itself."),
-]))
-
 # ---------------------------------------------------------------- 4. simulation, search, training
-TOURS.append(tour("jobs", "Simulation, search and training",
-                  "The folder of the simulations, the simulation, the search and the training of the full pipeline, with the synthetic project's numbers.", 3, [
+TOURS.append(tour("jobs", "Simulation",
+                  "The folder of the simulations and the simulated data of the full pipeline, with the synthetic project's numbers.", 2, [
     old("jobs", "Open the Simulation step",
         standard="Switches to the workflow Full pipeline, with training, and opens Simulation, with no folder named yet.",
         expert="Sets workflow full, step sim, no folder named."),
@@ -223,15 +202,6 @@ TOURS.append(tour("jobs", "Simulation, search and training",
       "The simulations are a folder too: the tool lists them and reads them on demand.",
       "With the @synth@ it is the simulated bank: 20 shards, each with its record, and the bank's record.",
       "Naming it sets the step's state to done in this example.", "pickSims", "loadedSims"),
-    old("jobs", "The search", action="go_search", expect="at_search"),
-    old("jobs", "Trials of the search",
-        author="The search's ranges are set in the model builder; the searches of the three arms differ by their loss terms."),
-    old("jobs", "Training", action="go_train", expect="at_train"),
-    S("job", "The final networks",
-      "Each search's best trial becomes an ensemble of 5 networks.",
-      "The ensemble's 5 networks share one split and differ by their seed.",
-      "Best fit: 5 members, seeds 1 to 5, 40 epochs with patience 10.",
-      "These steps are blocked until the Run step has run the whole chain."),
 ]))
 
 # ---------------------------------------------------------------- 5. the architecture
@@ -253,11 +223,21 @@ TOURS.append(tour("arch", "The model's architecture",
       "Every line is a button that shows its explanation, nothing else.",
       "Click a range.", "pickRange", "pickedRange"),
     menu_layer("expert", "model", "The expert level"),
-    S("arch-ranges", "The GP and the tuner",
-      "At the expert layer the column adds the loss terms of the training, the GP's budget and the tuner's anchors.",
-      "The metric term is searched by @A2@ only and the replicate term by @A5@ only; the GP draws 20 random trials, then 4 rounds of 10.",
-      "The tuner's anchors p, d_theta and the E anchor set the flow's width rule and the draws' lower bound.",
+    S("arch-ranges", "The loss terms",
+      "At the expert layer the column adds the ranges of the training's two loss terms.",
+      "The metric term is searched by @A2@ only and the replicate term by @A5@ only.",
+      "Their ranges come from the same space, with the campaigns' pins.",
       "They are the values the search's configuration block writes."),
+    S("arch-gp", "The GP's search",
+      "Under the drawing: the GP's budget, 20 trials at random, then 4 rounds of 10.",
+      "At the expert layer also the trials at once, the time limit, the seeds and the tuner's anchors.",
+      "Every row is a key of the configuration, named on hover; a key the project leaves empty reads not set.",
+      "Read only: the search is set in the model builder."),
+    S("arch-training", "Training, computed",
+      "Point at Trials per search: its formula appears under the two blocks.",
+      "Trials per search, searches, trials in all, members, final trainings, epochs, patience and batch size, all from the configuration.",
+      "Trials per search = initial points + rounds x trials per round; trials in all = trials per search x searches; final trainings = members x searches.",
+      "The steps per epoch are not shown: the configuration does not hold the number of training rows.", "fxTps", "fxTps"),
     old("arch", "Go inside the encoder"),
     old("arch", "Inside a stage"),
     old("arch", "The explanation of a part"),
@@ -293,43 +273,50 @@ for tid in ("runlocal", "runcluster"):
             st["text"]["guided"] = "Open Settings at the top right, choose %s under Layer, then close the menu." % name.capitalize()
     TOURS.append(t)
 
-# ---------------------------------------------------------------- 8. the model
-TOURS.append(tour("model", "The model and its layers of detail",
-                  "The model file, what the model is, its calibration, the layouts it leads to, and the expert and author panels.", 3, [
-    S("model", "Open the Model step",
-      "Press Do it for me to open Model, with no model file chosen yet.",
-      "Opens Model with the @synth@, at the guided layer.",
-      "Sets step model, layer guided, no model file.",
-      "Opens Model.", "setup_model", "ready_model"),
+# ---------------------------------------------------------------- 8. the results (D-238, V9)
+TOURS.append(tour("results", "Results",
+                  "The model file, and the results' three layouts: the network diagnostics, the posteriors, the embeddings.", 3, [
+    S("results", "Open the Results step",
+      "Press Do it for me to open Results, with no model file chosen yet.",
+      "Opens Results in Infer from a recording, the recording processed, no model file.",
+      "Sets step results, workflow infer, the folder of the recordings named, no model file.",
+      "Opens Results.", "setup_results", "ready_results"),
     S("file-model", "Choose the model file",
       "Click the card to choose the model file.",
-      "A model file is one bundle: the trained networks, their card and their checks.",
+      "A model file is one bundle: the trained networks, their card and their checks. In the full pipeline the networks come from the Run step instead.",
       "Every file of the bundle is checked by its digest when it is read.",
       "Choose it.", "pickModel", "loadedModel"),
-    old("model", "What the model is"),
-    old("model", "Calibration"),
-    S("model-links", "The other layouts",
-      "Two buttons open the model builder and the explanation of preprocessing. The diagnostics of the encoder and of the NPE are not built yet.",
-      "Each built layout has its own tutorials.",
-      "Links to the frames Builder and Preprocess; the diagnostics are labels, never links.",
-      "Use them to see how the model was built."),
-    menu_layer("expert", "model", "The expert level"),
-    old("model", "Expert details"),
-    menu_layer("author", "model", "The author level"),
-    old("model", "Model preparation"),
+    S("res-rdiag", "Network diagnostics",
+      "The diagnostics of the encoder and of the NPE need only the networks: its layout can be opened now.",
+      "Its own layout, a separate screen.",
+      "A link to the frame Diagnostics.",
+      "What the layout shows is grounded in the literature by its own implementer."),
+    S("res-rpost", "Posteriors",
+      "The posteriors need the networks and a processed recording. The inference's span and draws are set in their layout.",
+      "Its own layout, a separate screen.",
+      "A link to the frame Posteriors.",
+      "The recording's windows go through the networks there."),
+    S("res-remb", "Embeddings",
+      "Where the recording's windows fall in the encoder's embedding: the same needs as the posteriors.",
+      "Its own layout, a separate screen.",
+      "A link to the frame Embeddings.",
+      "Compared there with the simulated windows."),
+    S("res-cards", "Without a recording",
+      "Press Do it for me: the workflow becomes Diagnose a model, which has no Processing step.",
+      "The diagnostics stay open; the posteriors and the embeddings are blocked and say what they wait for.",
+      "Sets workflow diag and step results.",
+      "A blocked substep names the step it waits for.", "wfDiagRes", "diagRes"),
+    S("step-next", "Go to the summary",
+      "Press Next: the summary comes after the results.",
+      "Summary is the last step of every workflow that has results.",
+      "Next moves one step along the workflow's list.",
+      "Press Next.", "next", "at_summary"),
+    S("summary", "Everything on one page",
+      "The data, the networks and their settings, and the results, on one page to export.",
+      "It is ready once the networks are there.",
+      "Its figures are illustrative in this prototype.",
+      "Export it when the results are read."),
 ]))
-
-# ---------------------------------------------------------------- 9, 10. inference, posterior
-for tid in ("infer", "post"):
-    t = json.loads(json.dumps([x for x in OLD["tours"] if x["id"] == tid][0]))
-    for st in t["steps"]:
-        if st["target"] == "settings-btn":
-            st["target"] = "settings-open"
-            name = st["action"].split("_")[1]
-            st["text"]["guided"] = "Open Settings at the top right, choose %s under Layer, then close the menu." % name.capitalize()
-        if tid == "post" and st["target"] == "result-gate":
-            st["text"]["standard"] = (st["text"]["standard"] + " Posterior results and Embeddings, below, are layouts not built yet.").strip()
-    TOURS.append(t)
 
 # ---------------------------------------------------------------- 11. the settings menu
 TOURS.append(tour("settings", "Settings",
@@ -388,11 +375,11 @@ TOURS.append(tour("settings", "Settings",
 t = json.loads(json.dumps([x for x in OLD["tours"] if x["id"] == "layouts"][0]))
 for st in t["steps"]:
     for L in L4:
-        st["text"][L] = (st["text"][L].replace("Single electrode", "Windows and posterior").replace("general settings", "settings menu")
-                         .replace("Inference", "Posterior").replace("the raster and the run", "the result"))
+        st["text"][L] = (st["text"][L].replace("Single electrode", "Progress of the job").replace("general settings", "settings menu")
+                         .replace("Inference", "Run").replace("the raster and the run", "the route"))
     if st.get("action") == "layInfer":
-        st["action"], st["expect"] = "layPost", "layPost"
-        st["text"]["guided"] = "Choose Posterior on the left."
+        st["action"], st["expect"] = "layRun", "layRun"
+        st["text"]["guided"] = "Choose Run on the left."
 t["about"] = "The layouts editor: what each step shows and in which order."
 TOURS.append(t)
 
