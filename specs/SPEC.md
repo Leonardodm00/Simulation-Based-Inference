@@ -6133,6 +6133,30 @@ metric source with unlabelled rows gets different batches.] Numbered 62 because 
   1 skipped for CUDA; 62c: `test_smoke_block62.py` and `test_smoke_inputs_check.py`, counts in the report of
   the independent check).
 
+### Block 77: the cohort's upper rate threshold `mfr_max` (added 2026-12-01; D-214, D-225, D-227, D-226; wave P of the tool's plan)
+
+The cohort class's part of the Sbi-extractor's Block 11 (its `specs/SPEC.md`, branch `wip/mfr-max` then
+`feat/real-arm-parity`), which states the rule, the compatibility constraint and the validation. Numbered 77
+because 33 to 76 are taken on `sci/tool`.
+
+- Module: `hpc/dsn/cohort.py`.
+- Interface: `CohortConfig.mfr_max: Optional[float] = None` [Hz], declared after `mfr_threshold`. With
+  MFR_e = N_e / T_rec over the whole recording, an electrode e of the real arm is valid iff
+  `mfr_threshold` <= MFR_e and (`mfr_max` is None or MFR_e <= `mfr_max`), both ends inclusive; None is the
+  rule as it was. `__post_init__` raises `ValueError` naming both values when `mfr_max` is not None and is
+  not finite or is below `mfr_threshold`. The class applies nothing itself: the Sbi-extractor does (real
+  arm); the simulated arm records the value and never applies it (D-227, as D-005).
+- Compatibility: a configuration file without the key loads as before, and nothing that serialises a
+  `CohortConfig` whose `mfr_max` is None may write the key where a consumer would refuse an unknown one;
+  the implementer lists every place in `hpc/` that iterates the class's fields or writes a cohort block and
+  reports what each does with the new field.
+- Not changed: `hpc/gate_run.py`'s `--min_rate` (a selection of simulated rows; D-227 does not decide it);
+  `hpc/joint/stage1/build_latent_bank.py` (the bench bank has no extraction: the Sbi-extractor's Block 12).
+- Validation: the Sbi-extractor's T11f (None accepted; below `mfr_threshold`, NaN, inf refused), plus here:
+  every committed configuration under `hpc/` that holds a cohort block loads unchanged, and the DSN's
+  existing suites that construct a `CohortConfig` pass.
+- Status: drafted (interface 2026-12-01; wave P, block P1).
+
 ## 6. Pipeline entry points
 
 | Command | Purpose | Minimal configuration for testing | Expected runtime |
