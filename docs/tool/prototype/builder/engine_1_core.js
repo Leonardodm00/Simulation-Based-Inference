@@ -214,9 +214,9 @@ function label(text, opts) {
 function redrawLabels() { labels.forEach(function (sp) { if (sp.parent) drawLabel(sp); }); }
 
 // ---------- tweens ----------
-var tweens = [];
+var tweens = [], motion = host.motion !== false, motionT = 0;   // motion off (D-232 V1): every tween ends at once
 function tween(dur, fn, done, delay) {
-  var tw = { t0: now + (delay || 0), dur: Math.max(1e-3, dur), fn: fn, done: done, dead: false };
+  var tw = { t0: now + (motion ? (delay || 0) : 0), dur: motion ? Math.max(1e-3, dur) : 1e-3, fn: fn, done: done, dead: false };
   tweens.push(tw); return tw;
 }
 function stepTweens() {
@@ -257,10 +257,18 @@ function setOpacity(o, a) {          // multiplies every material's base opacity
   });
   o.userData.alpha = a;
 }
-function fade(o, from, to, dur, done, delay) {
+function fade(o, from, to, dur, done, delay) {   // a new fade of an object replaces the one still running (a scene switch
+  // right after a change of the model must not be undone by the change's own, delayed, fade)
+  if (o.userData.fadeTw && !o.userData.fadeTw.keep) o.userData.fadeTw.dead = true;
   setOpacity(o, from); o.visible = true;
-  return tween(dur, function (u) { setOpacity(o, from + (to - from) * ease(u)); },
+  var tw = tween(dur, function (u) { setOpacity(o, from + (to - from) * ease(u)); },
     function () { if (to <= 0.001) o.visible = false; if (done) done(); }, delay);
+  if (done) tw.keep = true;          // a retirement's fade ends in the disposal: never cancelled
+  o.userData.fadeTw = tw; o.userData.fadeTo = to; return tw;
+}
+function alphaGoal(o) {              // where an object's opacity is going: the running fade's end, else where it is
+  var f = o.userData.fadeTw; if (f && !f.dead) return o.userData.fadeTo;
+  return o.userData.alpha == null ? 1 : o.userData.alpha;
 }
 
 // shared geometries

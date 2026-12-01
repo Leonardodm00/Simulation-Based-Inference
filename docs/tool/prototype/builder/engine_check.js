@@ -1,6 +1,6 @@
 // node engine_check.js : the model builder's engine with three.js and a stub renderer (logic only, nothing is drawn).
 global.window = global;
-require('./bundle/three-bundle.js');
+require(process.env.THREE_BUNDLE || '/home/claude/work/builder/bundle/three-bundle.js');   // not in the repository (README)
 const THREE = window.THREE, fs = require('fs'), builderArch = require('./arch.js');
 const body = ['engine_1_core.js', 'engine_2_parts.js', 'engine_3_model.js', 'engine_4_loop.js']
   .map(f => fs.readFileSync(__dirname + '/' + f, 'utf8')).join('\n');
@@ -95,7 +95,7 @@ need(E._t.comps().length === E._t.compsOf('tr:3').length, 'its operations rebuil
 ['forest', 'teal', 'olive', 'rose'].forEach(p => { E.setPalette(p); settle(1.8); checkScene('palette ' + p);
   need(E._t.tweens() === 0, 'palette ' + p + ' settled'); });
 E.focus('model'); settle(1.6);
-[{ loss: true }, { range: true }, { ghosts: false }, { labels: false }, { loss: false, range: false, ghosts: true, labels: true }].forEach(v => {
+[{ loss: true }, { ghosts: false }, { labels: false }, { loss: false, range: false, ghosts: true, labels: true }].forEach(v => {
   E.setView(v); settle(0.8);
   const reg = E._t.reg; let on = 0;
   Object.keys(reg).forEach(k => { const it = reg[k].it; if (it.layer === 'loss' && reg[k].obj.visible) on++; });
@@ -111,15 +111,28 @@ for (let i = 0; i < 260; i++) { E._t.tick(0.05); const r = E._t.scene.getObjectB
 need(!E._t.playing(), 'the forward pass ends by itself');
 need(events.some(e => e[0] === 'play' && e[1] === true) && events.some(e => e[0] === 'play' && e[1] === false), 'play events sent');
 checkScene('after the forward pass');
-// the search's configured box drives the range outlines; a problem with 23 parameters draws (capped at 6)
-E.setView({ range: true }); settle(1);
-E.setRangeBox({ lo: { d: 3, wm: 1.5, fam: 1 }, hi: { d: 5, wm: 2.5, fam: 0 }, loText: 'smallest', hiText: 'largest' }); settle(2);
-const rr = E._t.reg; need(rr.rgmin && rr.rgmax && rr['lab:rgmin'] && rr['lab:rgmin'].it.sig.indexOf('smallest') >= 0, 'range box applied');
-const nmax = rr.rgmax.obj.children.length; need(nmax === 1 + builderArch(Object.assign({}, base, { d: 5, wm: 2.5, fam: 0 })).nb, 'largest outline has stem + 32 blocks (' + nmax + ')');
+// the search's ranges (D-232 V4.3): the range scene draws ONLY the two ends; the model scene never draws them
+const visibleOf = layer => { const reg = E._t.reg; let on = 0; Object.keys(reg).forEach(k => { const r = reg[k]; if (r.it.layer === layer && r.obj.visible && (r.obj.userData.alpha == null || r.obj.userData.alpha > 0.01)) on++; }); return on; };
+E.setView({ scene: 'range' }); settle(1.5);
+E.setRangeBox({ lo: { d: 3, wm: 1.5, fam: 1, E: 8, fus: 0, pool: 0, K: 4, hf: 64 }, hi: { d: 5, wm: 2.5, fam: 0, E: 16, fus: 1, pool: 1, K: 12, hf: 256 }, loText: 'smallest', hiText: 'largest' }); settle(2);
+const rr = E._t.reg; need(rr.rgmin && rr.rgmax && rr['lab:rgmin'] && rr['lab:rgmin'].it.sig.indexOf('smallest') >= 0 && rr['lab:rgmax'].it.sig.indexOf('largest') >= 0, 'range box applied, both ends labelled');
+const Ahi = builderArch(Object.assign({}, base, { d: 5, wm: 2.5, fam: 0, E: 16, fus: 1, pool: 1, K: 12, hf: 256 }));
+const nmax = rr.rgmax.obj.children.length, wantMax = 1 + Ahi.nb + Ahi.stages.length * 3 + 2 + 12;   // stem, blocks, the head's slices (3 ops x every stage), cat and z, 12 transforms
+need(nmax === wantMax, 'largest outline: encoder, head and the flow\'s 12 transforms (' + nmax + ' vs ' + wantMax + ')');
+need(rr.rgmin.obj.position.y > rr.rgmax.obj.position.y + 1, 'the smallest drawn above the largest');
+need(visibleOf('range') === 4 && visibleOf('main') === 0 && visibleOf('label') === 0 && visibleOf('ghost') === 0 && visibleOf('loss') === 0, 'range scene: only the two ends and their labels (' + ['range', 'main', 'label', 'ghost', 'loss'].map(visibleOf).join(', ') + ')');
+E.play(); need(!E._t.playing(), 'no forward pass in the range scene');
 checkScene('range box');
+E.setView({ scene: 'model' }); settle(1.5);
+need(visibleOf('range') === 0 && visibleOf('main') > 10, 'model scene: the model, never the range (' + visibleOf('range') + ', ' + visibleOf('main') + ')');
+// motion off: tweens end at once, no forward pass, no shimmer
+E.setMotion(false); E.setArch(builderArch(Object.assign({}, base, { d: 3 }))); E._t.tick(0.05); E._t.tick(0.05);
+need(E._t.tweens() === 0, 'motion off: the change is applied at once (' + E._t.tweens() + ' tweens left)');
+E.play(); need(!E._t.playing(), 'motion off: no forward pass');
+E.setMotion(true); E.setArch(builderArch(base)); settle(2.5);
 E.setArch(builderArch(Object.assign({}, base, { D: 23 }))); settle(2.5); checkScene('D = 23');
 E.focus('tr:2'); settle(1.5); need(E._t.comps().length === 4, 'transform 2 opens with D = 23');
-E.setArch(builderArch(base)); settle(2.5); E.setView({ range: false }); E.focus('model'); settle(1.5);
+E.setArch(builderArch(base)); settle(2.5); E.focus('model'); settle(1.5);
 // a pick from the overview
 settle(2);
 const hit = E._t.pickAt(600, 375); log.push('pick at the centre of the overview: ' + hit);

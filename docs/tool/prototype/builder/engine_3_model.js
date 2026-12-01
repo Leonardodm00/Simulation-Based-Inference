@@ -3,7 +3,8 @@ var root = new T.Group(); scene.add(root);
 var LAYERS = { main: new T.Group(), ghost: new T.Group(), range: new T.Group(), loss: new T.Group(), label: new T.Group(),
                comp: new T.Group(), run: new T.Group() };
 for (var lk in LAYERS) root.add(LAYERS[lk]);
-var reg = {}, cur = { A: null, P: null }, view = { loss: false, range: false, ghosts: true, labels: true };
+var reg = {}, cur = { A: null, P: null }, view = { loss: false, range: false, ghosts: true, labels: true, scene: 'model' };
+// view.scene (D-232 V4): 'range' draws ONLY the two ends of the search's ranges; 'model' draws the model (and never the range)
 var focusPath = 'model', selComp = -1, comps = [], play = null, hoverKey = null;
 function f3(v) { return (Math.round(v * 1000) / 1000).toString(); }
 
@@ -92,17 +93,19 @@ function items(A, P) {
     obj('gh' + m, 'gh' + m + '/' + A.M + '/' + [A.hp.d, A.hp.wm, A.hp.fam, A.hp.fus, A.hp.pool, A.hp.E, A.flow.K].join(),
         'ghost', 'ghost', null, new T.Vector3(0, 0, -6.5 * m), function () { return makeGhost(P, m, A.M); });
   })(m);
-  // the search's range: the smallest and largest encoders of the configured box, as outlines in front
+  // the search's range (D-232 V4.3): the smallest and the largest architecture of the current ranges, two outlines one
+  // above the other (smallest on top), each labelled; shown alone, in the range scene, never with the model
   var rbLo = rangeBox.lo, rbHi = rangeBox.hi, sigLo = JSON.stringify(rbLo), sigHi = JSON.stringify(rbHi);
-  var Plo = rangePlan(rbLo), Phi = rangePlan(rbHi), zHi = 6.2 + Math.max(4.5, rangeDepth(Plo) / 2 + rangeDepth(Phi) / 2 + 1.2);
-  obj('rgmin', 'rgmin' + sigLo, 'range', 'range', null, new T.Vector3(0, 0, 6.2), function () {
-    return makeRange(Plo, 'min', pal.dark ? col(pal.muted) : col(pal.muted)); });
-  obj('rgmax', 'rgmax' + sigHi + f3(zHi), 'range', 'range', null, new T.Vector3(0, 0, zHi), function () {
-    return makeRange(Phi, 'max', pal.dark ? col(pal.flag) : col(pal.flag)); });
-  lab('rgmin', rangeBox.loText, new T.Vector3(P.stem.x - 1, YC + rangeHeight(Plo) / 2 + 0.7, 6.2),
-      { size: 0.36, color: 'muted', align: 'left' }, 'range', null, { layer: 'range' });
-  lab('rgmax', rangeBox.hiText, new T.Vector3(P.stem.x - 1, YC + rangeHeight(Phi) / 2 + 0.7, zHi),
-      { size: 0.36, color: 'flag', align: 'left' }, 'range', null, { layer: 'range' });
+  var Plo = rangePlan(rbLo), Phi = rangePlan(rbHi), hLo = rangeHeight(Plo), hHi = rangeHeight(Phi);
+  var yLo = hHi / 2 + hLo / 2 + 2.4;
+  obj('rgmin', 'rgmin' + sigLo + f3(yLo), 'range', 'range', null, new T.Vector3(0, yLo, 0), function () {
+    return makeRange(Plo, 'min', pal.dark ? hdr(col(pal.muted), 1.1) : col(pal.muted)); });
+  obj('rgmax', 'rgmax' + sigHi, 'range', 'range', null, new T.Vector3(0, 0, 0), function () {
+    return makeRange(Phi, 'max', pal.dark ? hdr(col(pal.accent), 1.3) : col(pal.accent)); });
+  lab('rgmin', rangeBox.loText, new T.Vector3(Math.min(P.stem.x, Plo.stem.x) - 1, YC + yLo + hLo / 2 + 0.75, 0),
+      { size: 0.42, color: 'muted', align: 'left' }, 'range', null, { layer: 'range' });
+  lab('rgmax', rangeBox.hiText, new T.Vector3(Math.min(P.stem.x, Phi.stem.x) - 1, YC + hHi / 2 + 0.75, 0),
+      { size: 0.42, color: 'accent', align: 'left' }, 'range', null, { layer: 'range' });
   // the training objective: where each of its three terms attaches (a term switched off is not drawn)
   var hp = A.hp, dsnOn = hp.dsnOn !== 0, repOn = hp.repOn !== 0;
   function fmtw(v) { return Number(Math.pow(10, v).toPrecision(2)).toString(); }
@@ -128,14 +131,15 @@ function items(A, P) {
 }
 var rangeCache = {};
 var rangeBox = { lo: { d: 3, wm: 1.5 }, hi: { d: 6, wm: 3.0 },
-  loText: 'search’s smallest · depth 3, ×1.5', hiText: 'search’s largest · depth 6, ×3' };
+  loText: 'smallest · depth 3, ×1.5', hiText: 'largest · depth 6, ×3' };
 function rangePlan(patch) {           // the layout of the encoder at the drawn model's settings, patched
   var k = JSON.stringify(patch);
   if (!rangeCache[k]) rangeCache[k] = plan(host.arch(Object.assign({}, cur.A.hp, patch)));
   return rangeCache[k];
 }
 function rangeDepth(Pr) { var m = 0; Pr.bricks.forEach(function (b) { if (b.zone === 'enc') m = Math.max(m, b.d.sz); }); return m; }
-function rangeHeight(Pr) { var m = 0; Pr.bricks.forEach(function (b) { if (b.zone === 'enc') m = Math.max(m, b.d.sy); }); return m; }
+function rangeHeight(Pr) { var m = (Pr.tr && Pr.tr.length) ? FS * 0.8 : 0;
+  Pr.bricks.forEach(function (b) { if (b.zone === 'enc' || b.zone === 'head') m = Math.max(m, b.d.sy); }); return m; }
 function makeTraj(A, P) {            // a few particles' paths through the frames: the flow's transport
   var g = new T.Group(), xs = [P.base.x].concat(P.tr.map(function (f) { return f.x; })).concat([P.box.x]);
   var sc = FS / 2 / 3.3, b = FS * 0.78, c = pal.dark ? col(pal.accent) : col(pal.muted);
@@ -170,8 +174,9 @@ function alphaOf(it) {
   return inFocus(it) ? 1 : (it.layer === 'label' ? 0.12 : 0.16);
 }
 function layerOn(name) {
+  if (name === 'range') return view.scene === 'range';
+  if (view.scene === 'range') return false;
   if (name === 'ghost') return view.ghosts && cur.A && cur.A.M > 1;
-  if (name === 'range') return view.range;
   if (name === 'loss') return view.loss;
   return true;
 }
@@ -197,7 +202,7 @@ function apply(first) {
           null, first ? 0 : Math.min(0.3, idx * 0.004));
       } else if (p0.distanceTo(p1) > 1e-6) tween(dur, function (u) { o.position.lerpVectors(p0, p1, ease(u)); });
       r.it = it; o.userData.it = it;
-      if (Math.abs((o.userData.alpha == null ? 1 : o.userData.alpha) - target) > 0.01) fade(o, o.userData.alpha == null ? 1 : o.userData.alpha, target, 0.5);
+      if (Math.abs(alphaGoal(o) - target) > 0.01) fade(o, o.userData.alpha == null ? 1 : o.userData.alpha, target, 0.5);
     } else {
       if (r) retire(r);
       var o2 = it.make(); o2.position.copy(it.pos); o2.userData.it = it; o2.userData.key = it.key;
@@ -221,7 +226,7 @@ function apply(first) {
 function refreshAlphas(dur) {
   for (var k in reg) {
     var r = reg[k], target = layerOn(r.it.layer) ? alphaOf(r.it) : 0, a = r.obj.userData.alpha == null ? 1 : r.obj.userData.alpha;
-    if (Math.abs(a - target) > 0.01) fade(r.obj, a, target, dur == null ? 0.45 : dur);
+    if (Math.abs(alphaGoal(r.obj) - target) > 0.01) fade(r.obj, a, target, dur == null ? 0.45 : dur);
   }
 }
 
@@ -256,7 +261,10 @@ function boxOf(filter) {
     b.expandByObject(r.obj); any = true; }
   return any ? b : null;
 }
-function overview() { var b = boxOf(function (it) { return it.layer === 'main'; }); return b ? fitView(b, VIEW_DIR, 1.02) : null; }
+function overview() {
+  if (view.scene === 'range') { var br = boxOf(function (it) { return it.layer === 'range'; }); return br ? fitView(br, RANGE_DIR, 1.04) : null; }
+  var b = boxOf(function (it) { return it.layer === 'main'; }); return b ? fitView(b, VIEW_DIR, 1.02) : null; }
+var RANGE_DIR = new T.Vector3(-0.12, 0.2, 0.97);   // the range is read side on: lengths and heights compare directly
 
 // ---------- components: an element opened into its row of operations ----------
 function isExploded(p) { return p === 'stem' || p === 'head' || p.indexOf('block:') === 0 || p.indexOf('tr:') === 0; }

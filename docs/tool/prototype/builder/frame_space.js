@@ -60,15 +60,17 @@ _setSp(sp, rebuildModel) {
   this.setState({ sp: sp });
   var self = this;
   clearTimeout(this._spT);
-  this._spT = setTimeout(function () { self._syncSpace(sp, rebuildModel); }, 120);
+  this._spT = setTimeout(function () { self._syncSpace(sp); }, 60);   // the range drawing follows a moving head
 }
-_syncSpace(sp, rebuildModel) {
+_syncSpace(sp) {
   if (!this._eng) return;
-  var D = this._spDerived(sp);
-  this._eng.setRangeBox({ lo: { d: D.box.dLo, wm: D.box.wmLo }, hi: { d: D.box.dHi, wm: D.box.wmHi },
-    loText: 'smallest of the space · depth ' + D.box.dLo + ', ×' + D.box.wmLo.toFixed(2) + ' · ' + this._n(D.box.pLo),
-    hiText: 'largest of the space · depth ' + D.box.dHi + ', ×' + D.box.wmHi.toFixed(2) + ' · ' + this._n(D.box.pHi) });
-  if (rebuildModel) this._eng.setArch(this._arch(this._hp()));
+  var R = this._rangeEnds(sp);
+  this._eng.setRangeBox({ lo: R.lo, hi: R.hi, loText: R.loText, hiText: R.hiText });
+}
+_rangeEnds(sp) {             // the two ends of the current ranges, as drawn (D-232 V4.3) and as the legend names them
+  var D = this._spDerived(sp), b = D.box, n = this._n.bind(this);
+  var txt = function (w, h, A) { return w + ' · ' + Math.pow(2, h.d) + ' blocks, ×' + h.wm.toFixed(2) + ', E ' + h.E + ' · ' + h.K + ' transforms of ' + h.hf + ' · ' + n(A) + ' parameters'; };
+  return { lo: b.lo, hi: b.hi, loText: txt('smallest', b.lo, b.tLo), hiText: txt('largest', b.hi, b.tHi), tLo: b.tLo, tHi: b.tHi, D: D };
 }
 _round(a, v) {
   if (a.kind === 'int') return Math.round(v);
@@ -76,11 +78,17 @@ _round(a, v) {
   var st = a.ui[2], dec = Math.max(0, Math.ceil(-Math.log10(st) - 1e-9));
   return Number((Math.round(v / st) * st).toFixed(dec));
 }
+_dom(a) { return a.logUI ? [Math.pow(10, a.ui[0]), Math.pow(10, a.ui[1])] : [a.ui[0], a.ui[1]]; }   // the allowed interval
 _fmtV(a, v) {
   if (typeof v === 'string') return v;
   if (a.kind === 'cat') { var l = (a.levels || []).filter(function (x) { return x[0] === v; })[0]; return l ? l[1] : String(v); }
   if (a.kind === 'int') return String(Math.round(v));
   if (a.logUI) return v < 1e-3 ? v.toExponential(0).replace('e-', 'e−') : String(Number(v.toPrecision(2)));
+  return String(Number(v.toFixed(3)));
+}
+_fmtIn(a, v) {               // a value as it is typed in a number field: plain ASCII, enough digits to round-trip
+  if (a.kind === 'int') return String(Math.round(v));
+  if (a.logUI) return v < 1e-3 ? Number(v.toPrecision(3)).toExponential() : String(Number(v.toPrecision(3)));
   return String(Number(v.toFixed(3)));
 }
 _fmtR(a, r) {
@@ -115,15 +123,17 @@ _spDerived(sp) {
   inv.forEach(function (x) { probs.push({ text: x.text, axis: x.axis, sev: 'err', fix: x }); });
   dd.problems.forEach(function (t) { probs.push({ text: t, axis: 'n_posterior_draws', sev: 'err' }); });
   catHolds.forEach(function (k) { probs.push({ axis: k, sev: 'gap', text: S.BY[k].label + ' held: the configuration cannot write a one-level list; only npe_tune_joint.py --space-overrides takes it.' }); });
-  if (this._hp().bins !== 10) probs.push({ text: 'search.flow.num_bins is recorded but does not reach the trainer: every trial and best fit trains with 10 bins, the space’s fixed value (npe_tune_joint.py passes --num-bins from joint_space.py). Set the spline bins to 10 in “One model”, or the configuration would say ' + this._hp().bins + ' and train 10.', axis: null, sev: 'err' });
-  if (!(this._hp().hl >= 1)) probs.push({ text: 'search.flow.conditioner_hidden_layers must be an integer of 1 or more (config.py); the drawn flow has 0 (sbi’s default: as many layers as transforms), which the configuration cannot write. Set the conditioners’ hidden layers in “One model”.', axis: null, sev: 'err' });
+  if (this._hp().bins !== 10) probs.push({ text: 'search.flow.num_bins is recorded but does not reach the trainer: every trial and best fit trains with 10 bins, the space’s fixed value (npe_tune_joint.py passes --num-bins from joint_space.py). Set the spline bins to 10, or the configuration would say ' + this._hp().bins + ' and train 10.', axis: 'num_bins', sev: 'err' });
+  if (!(this._hp().hl >= 1)) probs.push({ text: 'search.flow.conditioner_hidden_layers must be an integer of 1 or more (config.py); 0 (sbi’s default: as many layers as transforms) cannot be written in the configuration.', axis: 'conditioner_hidden_layers', sev: 'err' });
   var camps = ap.errors.length ? S.campaigns() : ap.camps;
   var free = sp.searches.map(function (n) { return { name: n, arm: camps[n].arm, free: S.free(camps[n]).length }; });
-  // the encoder's corners and how much of the (depth, multiplier) box drives the signal to one step
+  // the two ends of the ranges (D-232 V4.3): every searched axis that shapes the drawing at its low end and at its high
+  // end; for the categorical ones the level with fewer parameters at the low end (ResNeXt's grouped convolutions, the last
+  // stage only, the mean alone) and the other at the high end
   var hp = this._hp(), cd = cur.depth_exponent, cw = cur.width_multiplier, fams = cur.block_family, Es = cur.embedding_size;
-  var fus = cur.head_fusion, pools = cur.head_pool_ops;
-  var lo = { d: cd[0], wm: cw[0], fam: fams.indexOf(1) >= 0 ? 1 : fams[0], E: Es[0], fus: fus.indexOf(0) >= 0 ? 0 : fus[0], pool: pools.indexOf(0) >= 0 ? 0 : pools[0] };
-  var hi = { d: cd[cd.length - 1], wm: cw[cw.length - 1], fam: fams.indexOf(0) >= 0 ? 0 : fams[0], E: Es[Es.length - 1], fus: fus.indexOf(1) >= 0 ? 1 : fus[0], pool: pools.indexOf(1) >= 0 ? 1 : pools[0] };
+  var fus = cur.head_fusion, pools = cur.head_pool_ops, Ks = cur.num_transforms, hfs = cur.hidden_features;
+  var lo = { d: cd[0], wm: cw[0], fam: fams.indexOf(1) >= 0 ? 1 : fams[0], E: Es[0], fus: fus.indexOf(0) >= 0 ? 0 : fus[0], pool: pools.indexOf(0) >= 0 ? 0 : pools[0], K: Ks[0], hf: hfs[0] };
+  var hi = { d: cd[cd.length - 1], wm: cw[cw.length - 1], fam: fams.indexOf(0) >= 0 ? 0 : fams[0], E: Es[Es.length - 1], fus: fus.indexOf(1) >= 0 ? 1 : fus[0], pool: pools.indexOf(1) >= 0 ? 1 : pools[0], K: Ks[Ks.length - 1], hf: hfs[hfs.length - 1] };
   var aLo = this._arch(Object.assign({}, hp, lo)), aHi = this._arch(Object.assign({}, hp, hi));
   var nC = 0, nAll = 0;
   for (var d = lo.d; d <= hi.d; d++) for (var w = lo.wm; w <= hi.wm + 1e-9; w += 0.05) {
@@ -131,7 +141,7 @@ _spDerived(sp) {
     nAll++; if (k >= 0 && k < A.stages.length - 1) nC++;
   }
   return { S: S, def: def, rule: dd.rule, cur: cur, ov: ov, probs: probs, free: free, camps: camps, ap: ap,
-           box: { dLo: lo.d, dHi: hi.d, wmLo: lo.wm, wmHi: hi.wm, pLo: aLo.enc, pHi: aHi.enc, lo: lo, hi: hi, collapse: nAll ? nC / nAll : 0 },
+           box: { dLo: lo.d, dHi: hi.d, wmLo: lo.wm, wmHi: hi.wm, pLo: aLo.enc, pHi: aHi.enc, tLo: aLo.total, tHi: aHi.total, lo: lo, hi: hi, collapse: nAll ? nC / nAll : 0 },
            valid: !probs.length };
 }
 _spSugg(a, sp, D) {
@@ -201,102 +211,156 @@ _spJson(sp, D) {
   }
   return pp(top, '');
 }
+_numField(id, shown, aria, commit) {
+  // a number typed beside a slider or as a held value: the text is kept as typed (state draft) and committed on Enter or
+  // on leaving the field; Escape drops it. commit(number) applies the space's rules; a text that is not a number is dropped.
+  var self = this, s = this.state || {}, dr = s.draft && s.draft.id === id ? s.draft : null;
+  var go = function (txt) { var t = String(txt).replace(/−/g, '-').replace(/,/g, '.').trim(), v = Number(t);
+    self.setState({ draft: null }); if (t !== '' && isFinite(v)) commit(v); };
+  return { id: id, t: dr ? dr.t : shown, aria: aria, editing: !!dr,
+    input: function (e) { self.setState({ draft: { id: id, t: String(e.target.value) } }); },
+    commit: function (e) { var d2 = (self.state || {}).draft; if (d2 && d2.id === id) go(d2.t); else if (e && e.target && String(e.target.value) !== shown) go(e.target.value); },
+    key: function (e) { if (e.key === 'Enter') { if (e.preventDefault) e.preventDefault(); var d2 = (self.state || {}).draft; go(d2 && d2.id === id ? d2.t : e.target.value); }
+      else if (e.key === 'Escape') self.setState({ draft: null }); } };
+}
 _spVals() {
   var self = this, s = this.state || {}, sp = this._sp(), D = this._spDerived(sp), S = D.S, hp = this._hp(), segs = this._segs.bind(this);
-  var dark = this._pal() === 'rose' || this._pal() === 'olive';
+  var dark = this._pal() === 'rose' || this._pal() === 'olive', exOn = this._explainOn();
   var N = this._names(), lab = function (n) { return N.campaigns[n] ? N.campaigns[n].label : n; }, vis = this._visText.bind(this);
-  // what can be changed (D-205): only while a training is set up; guided: the starting point and the main searches;
-  // standard: plus the encoder's and the flow's axes and the map; expert and author: everything
+  // who changes what (D-184, D-205): only while a search is set up; guided: the starting point and the main searches;
+  // standard: also the encoder's and the flow's ranges; expert and author: everything, and the GP's and the tuner's groups
   var ly = this._layer(), setup = this._purpose() === 'setup', ex = this._exB.bind(this);
-  var edit = setup && (ly === 'expert' || ly === 'author'), ro = setup && ly === 'standard';
-  var blockEdit = function (b) { return edit || (ro && (b === 'encoder' || b === 'flow')); };
+  var edit = setup && (ly === 'expert' || ly === 'author'), std = setup && ly === 'standard', deep = ly === 'expert' || ly === 'author';
+  var blockEdit = function (b) { return edit || (std && (b === 'encoder' || b === 'flow')); };
   function chipC(on) { return { bg: on ? 'var(--accent)' : 'transparent', fg: on ? 'var(--on-accent)' : 'var(--ink)', bd: on ? 'var(--accent)' : 'var(--hair2)' }; }
-  function upd(fn, rebuild) { return function (e) { var n = JSON.parse(JSON.stringify(sp)); fn(n, e); self._setSp(n, rebuild); }; }
+  function upd(fn) { return function (e) { var n = JSON.parse(JSON.stringify(self._sp())); fn(n, e); self._setSp(n); }; }
   var presets = Object.keys(this._presets()).map(function (k) { var c = chipC(sp.preset === k);
-    return { label: self._presets()[k].label, on: sp.preset === k, bg: c.bg, fg: c.fg, bd: c.bd,
-      pick: function () { self._pickPreset(k); } }; });
+    return { label: self._presets()[k].label, on: sp.preset === k, bg: c.bg, fg: c.fg, bd: c.bd, pick: function () { self._pickPreset(k); } }; });
   presets.push({ label: N.presets.code, on: false, bg: 'transparent', fg: 'var(--ink)', bd: 'var(--hair2)', pick: function () {
     var n = JSON.parse(JSON.stringify(sp)), def = S.defaults(sp.shape).ranges;
     S.AXES.forEach(function (a) { if (a.kind === 'switch') return; var st = n.ax[a.key];
       if (a.key === 'head_pool_ops') { st.mode = 'hold'; st.value = 1; return; }
       if (a.kind === 'cat') { st.mode = 'search'; st.levels = def[a.key].slice(); } else { st.mode = 'search'; st.lo = def[a.key][0]; st.hi = def[a.key][1]; } });
-    self._setSp(n, true); } });
+    self._setSp(n); } });
   var campNames = Object.keys(D.camps);
   // the three main searches in every layer; the variants only in the expert and author layers (D-203)
-  var campChips = campNames.filter(function (n) { return edit || (N.campaigns[n] && N.campaigns[n].main); }).map(function (n) { var on = sp.searches.indexOf(n) >= 0, c = chipC(on);
+  var campChips = campNames.filter(function (n) { return deep || (N.campaigns[n] && N.campaigns[n].main); }).map(function (n) { var on = sp.searches.indexOf(n) >= 0, c = chipC(on);
     return { label: lab(n), on: on, bg: c.bg, fg: c.fg, bd: c.bd, pick: upd(function (x) {
       var i = x.searches.indexOf(n); if (i >= 0) { if (x.searches.length > 1) x.searches.splice(i, 1); } else x.searches.push(n);
       x.searches.sort(function (a, b) { return campNames.indexOf(a) - campNames.indexOf(b); });
-      if (x.synth) x.synth.runs = self._synthRuns(x.searches, x.synth.real); }, false) }; });
+      if (x.synth) x.synth.runs = self._synthRuns(x.searches, x.synth.real); }) }; });
   var runsText = sp.synth ? sp.synth.runs.map(function (r) { return lab(r.campaign) + ' on ' + r.real; }).join(', ') : '';
   var campNote = sp.searches.map(function (n) { return lab(n) + ': ' + (N.campaigns[n] ? N.campaigns[n].note : ''); }).join(' ') +
     (sp.synth ? ' On the synthetic cohorts: ' + runsText + '. R0 has no simulation gap (π = 0), R3 a gap of severity π = 0.3.' : '');
-  var anchors = [['p', 'p'], ['d_theta', 'd_θ'], ['embedding_dim', 'E anchor']].map(function (q) {
-    return Object.assign(ex('shape_anchor_' + q[0], q[1]), { label: q[1], v: sp.shape[q[0]], set: upd(function (x, e) { var v = Math.max(1, Math.round(Number(e.target.value) || 1));
-      var was = S.defaults(x.shape).ranges; x.shape[q[0]] = v; var now = S.defaults(x.shape).ranges;
-      S.AXES.forEach(function (a) { var st = x.ax[a.key]; if (a.kind === 'switch' || !st || st.mode !== 'search') return;   // left at the code's range: follow it
-        if (a.kind === 'cat') { if (JSON.stringify(st.levels) === JSON.stringify(was[a.key])) st.levels = now[a.key].slice(); }
-        else if (st.lo === was[a.key][0] && st.hi === was[a.key][1]) { st.lo = now[a.key][0]; st.hi = now[a.key][1]; } });
-    }, q[0] === 'd_theta') }); });
-  var BL = [['encoder', 'Encoder'], ['dsn_loss', 'Metric term (DSN loss)'], ['replicate', 'Replicate term'], ['flow', 'Flow'], ['optimiser', 'Optimiser']];
-  var open = sp.open || {};
-  var blocks = BL.map(function (bq) {
-    var axes = S.AXES.filter(function (a) { return a.block === bq[0]; });
-    var nSearch = 0;
-    var items = axes.map(function (a) {
-      var st = sp.ax[a.key] || {}, cur = D.cur[a.key], def = D.def[a.key];
-      var status = sp.searches.map(function (n) { var c = D.camps[n], pin = c.pinned[a.key];
-        return lab(n) + (pin === undefined ? ': searched' : ': ' + (a.kind === 'switch' ? (pin ? 'on' : 'off') : 'held at ' + self._fmtV(a, pin === null ? (def[0]) : pin))); });
-      var pinnedAll = a.key !== 'head_pool_ops' && sp.searches.every(function (n) { return D.camps[n].pinned[a.key] !== undefined && !(a.key in D.ov); });
-      if (!pinnedAll && a.kind !== 'switch' && st.mode === 'search') nSearch++;
-      var base = { key: a.key, pid: a.key, ex: ex(a.key, a.label).ex, exAria: ex(a.key, a.label).exAria, so: ex('searched_or_held', 'searched or held'), labelS: segs(a.label), plain: a.label.replace(/[_^]\{([^}]*)\}/g, '$1'), isLog: a.prior === 'log', status: status.join(' · '),
-        isSwitch: a.kind === 'switch', switchNote: 'Set by the campaign: a switch, not a range (apply_overrides refuses it).',
-        canEdit: a.kind !== 'switch' && !pinnedAll, pinnedNote: pinnedAll && a.kind !== 'switch', hasMap: a.key === 'depth_exponent',
-        shown: a.kind === 'switch' ? '' : self._fmtR(a, cur) };
-      base.editOn = base.canEdit && blockEdit(a.block); base.roOn = !blockEdit(a.block) && a.kind !== 'switch'; base.tour = 'ax-' + a.key; base.roMode = st.mode === 'search' ? 'Searched' : 'Held'; base.roSoOn = base.roOn && base.canEdit;
-      if (a.kind === 'switch') return Object.assign(base, { dualOn: false, singleOn: false, levelsOn: false, hasSugg: false, hasProb: false, catHoldNote: false, sOn: false, hOn: false, roNum: false, roCat: false });
-      var cS = chipC(st.mode === 'search'), cH = chipC(st.mode === 'hold');
-      Object.assign(base, { sOn: st.mode === 'search', hOn: st.mode === 'hold', sBg: cS.bg, sFg: cS.fg, sBd: cS.bd, hBg: cH.bg, hFg: cH.fg, hBd: cH.bd,
-        toSearch: upd(function (x) { x.ax[a.key].mode = 'search'; if (a.kind !== 'cat' && !(x.ax[a.key].lo < x.ax[a.key].hi)) { x.ax[a.key].lo = def[0]; x.ax[a.key].hi = def[1]; } }, a.key === 'depth_exponent' || a.key === 'width_multiplier'),
-        toHold: upd(function (x) { var y = x.ax[a.key]; y.mode = 'hold'; if (y.value === undefined || y.value === null) y.value = a.kind === 'cat' ? def[0] : def[0]; }, a.key === 'depth_exponent' || a.key === 'width_multiplier') });
-      var ui = a.ui, toU = function (v) { return a.logUI ? Math.log10(v) : v; }, fromU = function (u) { return self._round(a, a.logUI ? Math.pow(10, Number(u)) : Number(u)); };
-      var pct = function (v) { return ui ? Math.max(0, Math.min(100, (toU(v) - ui[0]) / (ui[1] - ui[0]) * 100)) : 0; };
-      if (a.kind === 'cat') {
-        base.levelsOn = true; base.dualOn = false; base.singleOn = false;
-        base.levels = a.levels.map(function (l) {
-          var on = st.mode === 'hold' ? st.value === l[0] : (st.levels || []).indexOf(l[0]) >= 0, c = chipC(on);
-          return { label: l[1], on: on, bg: c.bg, fg: c.fg, bd: c.bd, pick: upd(function (x) { var y = x.ax[a.key];
-            if (y.mode === 'hold') y.value = l[0];
-            else { var i = y.levels.indexOf(l[0]); if (i >= 0) { if (y.levels.length > 1) y.levels.splice(i, 1); } else y.levels.push(l[0]); } }, false) }; });
-        base.catHoldNote = st.mode === 'hold'; base.roCat = true; base.roNum = false;
+  var D2 = this._dom.bind(this);
+  // one row per parameter (D-232 V4.2): a searched number has ONE slider with two heads and its two ends as numbers; a held
+  // one its single value and the switch "Search this"; a categorical one its levels; a row that cannot be changed here
+  // (the layer, a campaign's pin, a switch the campaign sets) reads as text
+  function axisRow(a) {
+    var st = sp.ax[a.key] || {}, cur = D.cur[a.key], def = D.def[a.key], X = ex(a.key, a.label);
+    var pinnedAll = a.kind !== 'switch' && a.key !== 'head_pool_ops' && sp.searches.every(function (n) { return D.camps[n].pinned[a.key] !== undefined && !(a.key in D.ov); });
+    var pins = sp.searches.map(function (n) { var pin = D.camps[n].pinned[a.key]; return pin === undefined ? null : lab(n) + ' ' + (a.kind === 'switch' ? (pin ? 'on' : 'off') : 'at ' + self._fmtV(a, pin === null ? def[0] : pin)); }).filter(Boolean);
+    var row = { key: a.key, tour: 'ax-' + a.key, labelS: segs(a.label), plain: a.label.replace(/[_^]\{([^}]*)\}/g, '$1'), pid: a.key, ex: X.ex, exAria: X.exAria,
+      scale: a.logUI ? 'log scale' : '', hasScale: !!a.logUI, isRO: false, roText: '', swOn: false, swChecked: false, rangeOn: false, valOn: false, catOn: false,
+      searched: a.kind !== 'switch' && st.mode === 'search', status: '', hasStatus: false, probs: [], hasProb: false, sugg: [], hasSugg: false };
+    if (a.kind === 'switch') {
+      var swTxt = sp.searches.map(function (n) { var pin = D.camps[n].pinned[a.key]; return (sp.searches.length > 1 ? lab(n) + ' ' : '') + (pin === undefined ? 'searched' : (pin ? 'on' : 'off')); });
+      return Object.assign(row, { isRO: true, roText: swTxt.join(' · '), searched: false });
+    }
+    if (pinnedAll) return Object.assign(row, { isRO: true, roText: 'held by the searches: ' + self._fmtV(a, D.camps[sp.searches[0]].pinned[a.key] === null ? def[0] : D.camps[sp.searches[0]].pinned[a.key]), searched: false });
+    if (pins.length && deep) { row.status = 'Held by ' + pins.join(', ') + '; searched by the others.'; row.hasStatus = sp.searches.length > pins.length; }
+    row.probs = D.probs.filter(function (p) { return p.axis === a.key; }).map(function (p) { return { text: vis(p.text), col: p.sev === 'gap' ? 'var(--muted)' : 'var(--flag)' }; });
+    row.hasProb = row.probs.length > 0;
+    if (!blockEdit(a.block)) return Object.assign(row, { isRO: true, roText: (st.mode === 'search' ? '' : 'one value: ') + self._fmtR(a, cur) });
+    var swap = a.key === 'depth_exponent' || a.key === 'width_multiplier';
+    Object.assign(row, { swOn: true, swChecked: st.mode === 'search', swAria: 'Search ' + row.plain,
+      swToggle: upd(function (x) { var y = x.ax[a.key];
+        if (y.mode === 'search') { y.mode = 'hold'; if (y.value === undefined || y.value === null || (a.kind !== 'cat' && !(y.value >= y.lo - 1e-12 && y.value <= y.hi + 1e-12))) y.value = a.kind === 'cat' ? (y.levels && y.levels.length ? y.levels[0] : def[0]) : y.lo; }
+        else { y.mode = 'search'; if (a.kind === 'cat') { if (!y.levels || y.levels.length < 2) y.levels = def.slice(); }
+               else if (!(y.lo < y.hi)) { y.lo = Math.min(def[0], y.value == null ? def[0] : y.value); y.hi = Math.max(def[1], y.value == null ? def[1] : y.value); } } }),
+      toSearch: upd(function (x) { var y = x.ax[a.key]; y.mode = 'search'; if (a.kind !== 'cat' && !(y.lo < y.hi)) { y.lo = def[0]; y.hi = def[1]; } }),
+      toHold: upd(function (x) { var y = x.ax[a.key]; y.mode = 'hold'; if (y.value === undefined || y.value === null) y.value = def[0]; }) });
+    if (a.kind === 'cat') {
+      row.catOn = true;
+      row.levels = a.levels.map(function (l) {
+        var on = st.mode === 'hold' ? st.value === l[0] : (st.levels || []).indexOf(l[0]) >= 0, c = chipC(on);
+        return { label: l[1], on: on, bg: c.bg, fg: c.fg, bd: c.bd, pick: upd(function (x) { var y = x.ax[a.key];
+          if (y.mode === 'hold') y.value = l[0];
+          else { var i = y.levels.indexOf(l[0]); if (i >= 0) { if (y.levels.length > 1) y.levels.splice(i, 1); } else y.levels.push(l[0]); } }) }; });
+      row.catAria = row.plain + (st.mode === 'search' ? ': the levels searched' : ': its one level');
+    } else {
+      var ui = a.ui, dom = D2(a), toU = function (v) { return a.logUI ? Math.log10(v) : v; };
+      var fromU = function (u) { return self._round(a, a.logUI ? Math.pow(10, Number(u)) : Number(u)); };
+      var clampV = function (v) { return Math.min(dom[1], Math.max(dom[0], self._round(a, v))); };
+      var pct = function (v) { return Math.max(0, Math.min(100, (toU(v) - ui[0]) / (ui[1] - ui[0]) * 100)); };
+      row.min = ui[0]; row.max = ui[1]; row.step = ui[2];
+      row.codeL = pct(def[0]).toFixed(2); row.codeW = (pct(def[1]) - pct(def[0])).toFixed(2);
+      var dom2 = ' (allowed ' + self._fmtV(a, dom[0]) + ' to ' + self._fmtV(a, dom[1]) + ')';
+      if (st.mode === 'search') {
+        row.rangeOn = true;
+        row.uLo = toU(st.lo); row.uHi = toU(st.hi); row.bandL = pct(st.lo).toFixed(2); row.bandW = (pct(st.hi) - pct(st.lo)).toFixed(2);
+        // the head nearer the end it could be trapped at lies on top, so two heads at one place can always be separated
+        row.zLo = pct(st.lo) > 50 ? '3' : '2'; row.zHi = pct(st.lo) > 50 ? '2' : '3';
+        row.vtLo = self._fmtV(a, st.lo); row.vtHi = self._fmtV(a, st.hi);
+        row.ariaLo = row.plain + ', minimum'; row.ariaHi = row.plain + ', maximum';
+        row.setLo = upd(function (x, e) { var y = x.ax[a.key]; y.lo = Math.min(fromU(e.target.value), y.hi); });
+        row.setHi = upd(function (x, e) { var y = x.ax[a.key]; y.hi = Math.max(fromU(e.target.value), y.lo); });
+        row.fLo = self._numField(a.key + '/lo', self._fmtIn(a, st.lo), row.plain + ', minimum' + dom2, upd(function (x, v) { var y = x.ax[a.key]; y.lo = Math.min(clampV(v), y.hi); }));
+        row.fHi = self._numField(a.key + '/hi', self._fmtIn(a, st.hi), row.plain + ', maximum' + dom2, upd(function (x, v) { var y = x.ax[a.key]; y.hi = Math.max(clampV(v), y.lo); }));
+        // the commits receive the typed number in place of an event: upd passes it on as its second argument
       } else {
-        base.roCat = false; base.roNum = true;
-        base.levelsOn = false; base.catHoldNote = false;
-        base.min = ui[0]; base.max = ui[1]; base.step = ui[2];
-        base.codeL = pct(def[0]).toFixed(2); base.codeW = (pct(def[1]) - pct(def[0])).toFixed(2);
-        if (st.mode === 'search') {
-          base.dualOn = true; base.singleOn = false;
-          base.uLo = toU(st.lo); base.uHi = toU(st.hi); base.bandL = pct(st.lo).toFixed(2); base.bandW = (pct(st.hi) - pct(st.lo)).toFixed(2);
-          base.setLo = upd(function (x, e) { var y = x.ax[a.key]; y.lo = Math.min(fromU(e.target.value), y.hi); }, a.key === 'depth_exponent' || a.key === 'width_multiplier');
-          base.setHi = upd(function (x, e) { var y = x.ax[a.key]; y.hi = Math.max(fromU(e.target.value), y.lo); }, a.key === 'depth_exponent' || a.key === 'width_multiplier');
-        } else {
-          base.dualOn = false; base.singleOn = true;
-          base.uV = toU(st.value); base.bandL = pct(st.value).toFixed(2); base.bandW = '0.00';
-          base.setV = upd(function (x, e) { x.ax[a.key].value = fromU(e.target.value); }, a.key === 'depth_exponent' || a.key === 'width_multiplier');
-        }
+        row.valOn = true; row.valNote = 'one value, not searched';
+        row.fV = self._numField(a.key + '/v', self._fmtIn(a, st.value), row.plain + ', its one value' + dom2, upd(function (x, v) { x.ax[a.key].value = clampV(v); }));
+        row.setV = upd(function (x, e) { x.ax[a.key].value = clampV(Number(e.target.value)); });
       }
-      var sg = self._spSugg(a, sp, D);
-      base.sugg = sg.map(function (g) { return { kind: g.kind, label: g.label, why: g.why, apply: g.apply }; }); base.hasSugg = sg.length > 0;
-      base.probs = D.probs.filter(function (p) { return p.axis === a.key; }).map(function (p) { return { text: vis(p.text), col: p.sev === 'gap' ? 'var(--muted)' : 'var(--flag)' }; });
-      base.hasProb = base.probs.length > 0;
-      return base;
-    });
-    var isOpen = !!open[bq[0]];
-    return { key: bq[0], tour: 'blk-' + bq[0], title: bq[1], count: nSearch + ' searched of ' + axes.filter(function (a) { return a.kind !== 'switch'; }).length,
-      open: isOpen, chev: isOpen ? 'rotate(90deg)' : 'rotate(0deg)', axes: items,
-      toggle: upd(function (x) { x.open = x.open || {}; x.open[bq[0]] = !isOpen; }, false) };
+      if (swap) { /* depth and multiplier also move the map's outline */ }
+    }
+    var sg = self._spSugg(a, sp, D);
+    row.sugg = sg.map(function (g) { return { kind: g.kind, label: g.label, why: g.why, apply: g.apply }; }); row.hasSugg = sg.length > 0; row.suggWhy = exOn;
+    return row;
+  }
+  // a value of the configuration that is not an axis of the space: one number, or text where the layer cannot change it
+  function valRow(id, label, v, canEdit, lim, apply, unit, tour) {
+    var X = ex(id, label);
+    var row = { key: id, tour: tour || 'val-' + id, labelS: segs(label), plain: label.replace(/[_^]\{([^}]*)\}/g, '$1'), pid: id, ex: X.ex, exAria: X.exAria,
+      scale: unit || '', hasScale: !!unit, isRO: !canEdit, roText: String(v), swOn: false, swChecked: false, rangeOn: false, valOn: !!canEdit, catOn: false, searched: false,
+      status: '', hasStatus: false, sugg: [], hasSugg: false, valNote: 'not an axis of the space' };
+    row.probs = D.probs.filter(function (p) { return p.axis === id; }).map(function (p) { return { text: vis(p.text), col: 'var(--flag)' }; }); row.hasProb = row.probs.length > 0;
+    if (canEdit) row.fV = self._numField('val/' + id, String(v), label.replace(/[_^]\{([^}]*)\}/g, '$1') + ' (' + lim[0] + ' to ' + lim[1] + ')', function (x) {
+      apply(Math.min(lim[1], Math.max(lim[0], Math.round(x)))); });
+    return row;
+  }
+  var byBlock = function (b) { return S.AXES.filter(function (a) { return a.block === b; }).map(axisRow); };
+  var gp = sp.gp, total = gp.n_initial_points + gp.gp_rounds * gp.trials_per_round, maxFree = Math.max.apply(null, D.free.map(function (f) { return f.free; }).concat([1]));
+  var GROUPS = [
+    { key: 'encoder', title: 'Encoder', subs: [{ title: '', rows: byBlock('encoder') }], map: deep },
+    { key: 'flow', title: 'Flow', subs: [{ title: '', rows: byBlock('flow').concat([
+        valRow('conditioner_hidden_layers', 'Hidden layers per conditioner', hp.hl, blockEdit('flow'), [1, 4], function (v) { self._setHP('hl', v); }, '', 'val-hl'),
+        valRow('num_bins', 'Spline bins', hp.bins, false, [10, 10], null, '', 'val-bins')]) }] },
+    { key: 'training', title: 'Training', subs: [{ title: 'Metric term', rows: byBlock('dsn_loss') }, { title: 'Replicate term', rows: byBlock('replicate') }, { title: 'Optimiser', rows: byBlock('optimiser') }] }
+  ];
+  if (deep) {
+    GROUPS.push({ key: 'gp', title: 'The GP’s budget', subs: [{ title: '', rows: [['n_initial_points', 'Initial random points', [5, 200]], ['gp_rounds', 'GP rounds', [1, 60]], ['trials_per_round', 'Trials per round', [1, 40]]].map(function (q) {
+      return valRow(q[0], q[1], gp[q[0]], edit, q[2], function (v) { var n = JSON.parse(JSON.stringify(self._sp())); n.gp[q[0]] = v; self._setSp(n); }, '', 'gp-' + q[0]); }) }], gpNote: true });
+    GROUPS.push({ key: 'tuner', title: 'The tuner', subs: [{ title: 'Shape anchors', rows: [['p', 'p', 'shape_anchor_p'], ['d_theta', 'd_{θ}', 'shape_anchor_d_theta'], ['embedding_dim', 'E anchor', 'shape_anchor_embedding_dim']].map(function (q) {
+      return valRow(q[2], q[1], sp.shape[q[0]], edit, [1, 512], function (v) {
+        var x = JSON.parse(JSON.stringify(self._sp())), was = S.defaults(x.shape).ranges; x.shape[q[0]] = v; var now = S.defaults(x.shape).ranges;
+        S.AXES.forEach(function (a) { var st = x.ax[a.key]; if (a.kind === 'switch' || !st || st.mode !== 'search') return;   // left at the code's range: follow it
+          if (a.kind === 'cat') { if (JSON.stringify(st.levels) === JSON.stringify(was[a.key])) st.levels = now[a.key].slice(); }
+          else if (st.lo === was[a.key][0] && st.hi === was[a.key][1]) { st.lo = now[a.key][0]; st.hi = now[a.key][1]; } });
+        self._setSp(x); }, '', 'anc-' + q[0]); }) }], fixed: true });
+  }
+  var open = Object.assign({ encoder: true, flow: true, training: false, gp: false, tuner: false }, sp.open || {});
+  var groups = GROUPS.map(function (G) {
+    var rows = [].concat.apply([], G.subs.map(function (q) { return q.rows; })), axes = rows.filter(function (r) { return S.BY[r.key]; });
+    var nS = axes.filter(function (r) { return r.searched; }).length, isOpen = !!open[G.key];
+    return { key: G.key, tour: 'grp-' + G.key, title: G.title, count: axes.length ? nS + ' of ' + axes.length + ' searched' : rows.length + ' values', open: isOpen,
+      chev: isOpen ? 'rotate(90deg)' : 'rotate(0deg)', toggle: function () { var n = JSON.parse(JSON.stringify(self._sp())); n.open = Object.assign({}, open); n.open[G.key] = !isOpen;
+        self.setState({ sp: n }); },
+      subs: G.subs.map(function (q) { return { title: q.title, hasTitle: !!q.title, rows: q.rows }; }),
+      hasMap: !!G.map && isOpen, hasGpNote: !!G.gpNote && isOpen, hasFixed: !!G.fixed && isOpen };
   });
-  // the encoder's size over depth x multiplier, at the drawn model's family, embedding and head
+  // the encoder's size over depth x multiplier (expert and author): outlined, the current ranges; read only
   var key = [hp.fam, hp.E, hp.fus, hp.pool, hp.D, this._pal()].join('/');
   if (this._mapKey !== key) {
     this._mapKey = key; this._map = [];
@@ -308,47 +372,26 @@ _spVals() {
   var mapRows = this._map.map(function (row) { return { d: String(row[0].d), cells: row.map(function (c) {
     var t = Math.max(0, Math.min(1, (Math.log10(c.enc) - 5) / 4)), rgb = lowC.map(function (v, i) { return Math.round(v + (acc[i] - v) * t); });
     var inBox = c.d >= D.box.dLo && c.d <= D.box.dHi && c.wm >= D.box.wmLo - 1e-9 && c.wm <= D.box.wmHi + 1e-9;
-    var isCur = c.d === hp.d && Math.abs(c.wm - Math.round(hp.wm * 10 + 1e-9) / 10) < 1e-9;
-    var canDraw = c.d >= 3 && c.d <= 6 && c.wm >= 1.5 - 1e-9 && c.wm <= 3.0 + 1e-9;   // the drawing's controls: depth 3-6, multiplier 1.5-3.0
-    return { bg: 'rgb(' + rgb.join(',') + ')', dot: c.collapse, dotC: flag,
-      ring: isCur ? '0 0 0 2px var(--ink)' : (inBox ? 'inset 0 0 0 1.5px var(--ink)' : 'none'), op: inBox || isCur ? '1' : '0.55',
-      cur: canDraw ? 'pointer' : 'default',
-      aria: 'depth ' + c.d + ', multiplier ' + c.wm.toFixed(1) + ': ' + self._n(c.enc) + ' parameters' + (c.collapse ? ', signal one step long before the last stage' : '') + (inBox ? ', inside the space' : '') + (canDraw ? '' : ', outside what the drawing shows'),
-      pick: canDraw ? function () { self._setHPs({ d: c.d, wm: c.wm }); } : function () {} }; }) }; });
-  var mapNote = 'Encoder parameters (colour, 0.1 M to 1 G) over depth × multiplier, at the drawn model’s family, E and head; outlined: your space; ringed: the drawn model; dot: the signal reaches one step before the last stage (' + Math.round(D.box.collapse * 100) + ' % of your box). Click a cell at depth 3–6 and ×1.5–3.0 to draw it.';
-  // the GP's budget
-  var gp = sp.gp, maxFree = Math.max.apply(null, D.free.map(function (f) { return f.free; }).concat([1]));
-  var gpItems = [['n_initial_points', 'Initial random points', 5, 200, 1], ['gp_rounds', 'GP rounds', 1, 60, 1], ['trials_per_round', 'Trials per round', 1, 40, 1]].map(function (q) {
-    return Object.assign(ex(q[0], q[1]), { name: q[1], min: q[2], max: q[3], step: q[4], v: gp[q[0]], shown: String(gp[q[0]]), id: 'gp-' + q[0],
-      set: upd(function (x, e) { x.gp[q[0]] = Math.round(Number(e.target.value)); }, false) }); });
-  var total = gp.n_initial_points + gp.gp_rounds * gp.trials_per_round;
+    return { bg: 'rgb(' + rgb.join(',') + ')', dot: c.collapse, dotC: flag, ring: inBox ? 'inset 0 0 0 1.5px var(--ink)' : 'none', op: inBox ? '1' : '0.55' }; }) }; });
+  var mapNote = 'Encoder parameters (colour, 0.1 M to 1 G) over depth × multiplier, at the smallest end’s family, E and head; outlined: your ranges; dot: the signal reaches one step before the last stage (' + Math.round(D.box.collapse * 100) + ' % of your ranges).';
+  var gpSugg = Math.round(3.8 * maxFree);
   var gpNote = 'About ' + total + ' trials per search: ' + gp.n_initial_points + ' random, then ' + gp.gp_rounds + ' × ' + gp.trials_per_round + ' proposed by the GP. Initial points per free axis: ' +
     D.free.map(function (f) { return lab(f.name) + ' ' + (gp.n_initial_points / Math.max(1, f.free)).toFixed(1) + ' (' + f.free + ' free)'; }).join(', ') + '. Reference ratio: 50 initial points over 13 free axes, about 3.8 per free axis.';
-  var gpSugg = Math.round(3.8 * maxFree);
   // ids of the fixed settings (shared/explain_ids.json, group "fixed"), keyed by space.js FIXED's labels
   var FIXID = { stem_width: 'stem_width', group_width: 'group_width', GroupNorm: 'groupnorm', 'kernels, strides': 'kernels_strides', num_bins: 'num_bins',
                 strict_semihard: 'strict_semihard', sep_warmup_frac: 'sep_warmup_frac', one_minus_beta2: 'one_minus_beta2' };
-  // the guided layer's summary: which searches, how many axes each searches, the trials
-  var spSum = [['Searches', sp.synth ? runsText : sp.searches.map(lab).join(', '), 'campaign', 'the searches'],
-               ['Axes searched', D.free.map(function (f) { return lab(f.name) + ': ' + f.free + ' of ' + S.AXES.length; }).join(' · '), 'searched_or_held', 'searched or held'],
-               ['Initial random points', String(gp.n_initial_points), 'n_initial_points', 'Initial random points'],
-               ['GP rounds', String(gp.gp_rounds), 'gp_rounds', 'GP rounds'], ['Trials per round', String(gp.trials_per_round), 'trials_per_round', 'Trials per round']]
-    .map(function (r) { return Object.assign(ex(r[2], r[3]), { k: r[0], v: r[1] }); });
-  // the author layer: what a shared model fixes, from the texts' author sections ("In the bundle") of the fixed settings
   var spAuthor = S.FIXED.map(function (f) { var id = FIXID[f[0]], X = self._explain(id, 'author'), b = X.sections.filter(function (q) { return q.label === 'In the bundle'; })[0];
     return Object.assign(ex(id, f[0]), { k: f[0], tS: segs(b ? b.text : '') }); });
-  var json = this._spJson(sp, D), V = D.valid;
+  var json = this._spJson(sp, D), V = D.valid, R = this._rangeEnds(sp);
   var cfgProbs = D.probs.map(function (p) { return { text: vis(p.text), col: p.sev === 'gap' ? 'var(--muted)' : 'var(--flag)' }; });
   return {
     spPresets: presets, spPresetNote: (this._presets()[sp.preset] || {}).note || '', spCamps: campChips, spCampNote: campNote,
-    spAnchors: anchors, spAnchorNote: 'p and the E anchor set the flow’s width rule; d_θ sets the draws’ lower bound (4 d_θ) and the flow’s dimension.',
-    spBlocks: blocks, spFixed: S.FIXED.map(function (f) { return Object.assign(ex(FIXID[f[0]], f[0]), { k: f[0], v: f[1] }); }),
-    spCampI: ex('campaign', 'the searches'), spEdit: edit, spRO: ro, spFull: setup && ly !== 'guided', spSumOn: !setup || ly === 'guided',
-    spGuidedPick: setup && ly === 'guided', spLoaded: !setup, cfgJsonOn: edit, anchorEdit: edit, anchorRO: ro, gpEdit: edit, gpRO: ro,
-    spAuthorOn: setup && ly === 'author', spAuthor: spAuthor, spSum: spSum, spSumNote: 'About ' + total + ' trials per search: ' + gp.n_initial_points + ' at random, then ' + gp.gp_rounds + ' rounds of ' + gp.trials_per_round + ' proposed by the GP.' + (setup ? ' Open “Standard” or “Expert” to see the ranges.' : ''),
-    spPresetName: (this._presets()[sp.preset] || {}).label || '', spSearchesText: sp.searches.map(lab).join(', '),
-    mapRows: mapRows, mapNote: mapNote, gpItems: gpItems, gpNote: gpNote, gpSuggLabel: '3.8 initial points per free axis: ' + gpSugg,
-    gpSugg: upd(function (x) { x.gp.n_initial_points = gpSugg; }, false),
+    spCampI: ex('campaign', 'the searches'), rgGroups: groups, mapRows: mapRows, mapNote: mapNote,
+    spFixed: S.FIXED.map(function (f) { return Object.assign(ex(FIXID[f[0]], f[0]), { k: f[0], v: f[1] }); }),
+    gpNote: gpNote, gpSuggLabel: 'Suggest: 3.8 initial points per free axis (' + gpSugg + ')', gpEdit: edit,
+    gpSugg: upd(function (x) { x.gp.n_initial_points = gpSugg; }),
+    spEdit: edit, spStd: std, whyOn: exOn && deep, cfgJsonOn: edit, spAuthorOn: setup && ly === 'author', spAuthor: spAuthor,
+    spSearchesText: sp.searches.map(lab).join(', '),
     cfgValid: V, cfgValidText: V ? 'Valid: config.py’s schema, apply_overrides, the canonical values and the draws’ bound all pass.' : D.probs.length + ' problem' + (D.probs.length > 1 ? 's' : '') + ' before this can go into a configuration:',
     cfgValidCol: V ? 'var(--accent)' : 'var(--flag)', cfgProbs: cfgProbs, cfgJson: json,
     cfgMergeNote: 'Replace these keys in the project’s file and keep the others (the trial, the seeds, the budget gate).' + (sp.synth
@@ -358,20 +401,47 @@ _spVals() {
       : ' searches null: the one search of search.campaign.'),
     cfgNums: [['Searches', sp.synth ? runsText : D.free.map(function (f) { return lab(f.name); }).join(', ')], ['Free axes', D.free.map(function (f) { return lab(f.name) + ' ' + f.free; }).join(' · ')],
               ['Overrides', String(Object.keys(D.ov).length)], ['Trials per search', String(total)],
-              ['Encoders', this._n(D.box.pLo) + ' – ' + this._n(D.box.pHi)], ['Signal at one step', Math.round(D.box.collapse * 100) + ' % of the box']]
+              ['Parameters', this._n(D.box.tLo) + ' – ' + this._n(D.box.tHi)], ['Signal at one step', Math.round(D.box.collapse * 100) + ' % of the ranges']]
       .map(function (r) { return { k: segs(r[0]), v: segs(r[1]) }; }),
     copyLabel: s.copied ? 'Copied' : (s.copyFail ? 'Select the text to copy' : 'Copy the block'),
     copyCfg: function () { self._copyCfg(); },
+    rgLoText: R.loText, rgHiText: R.hiText, rgLoN: this._n(R.tLo), rgHiN: this._n(R.tHi),
     hudSpace: [['Searched axes', D.free.map(function (f) { return lab(f.name) + ' ' + f.free; }).join(' · ')], ['Trials per search', String(total)],
-               ['Encoders in the space', this._n(D.box.pLo) + ' – ' + this._n(D.box.pHi)]].map(function (r) { return { k: r[0], v: r[1] }; }),
+               ['Parameters, smallest to largest', this._n(R.tLo) + ' – ' + this._n(R.tHi)]].map(function (r) { return { k: r[0], v: r[1] }; }),
     hudProb: D.probs.length ? D.probs.length + ' problem' + (D.probs.length > 1 ? 's' : '') : '', hasHudProb: D.probs.length > 0
   };
+}
+_drawInstance(sp, seed) {
+  // one model drawn at random from the current ranges (D-232 V4.4): each searched axis uniformly over its range (on a
+  // log scale where its prior is log), a held axis at its value, an axis a campaign pins at the pin; for the first of the
+  // searches chosen. Mapped onto the drawing's settings (arch.js hp); the configuration's own flow values are kept.
+  var S = this._space(), D = this._spDerived(sp), c = D.camps[sp.searches[0]], hp = this._hp(), self = this;
+  var a = seed | 0, rnd = function () { a |= 0; a = a + 0x6D2B79F5 | 0; var t = Math.imul(a ^ a >>> 15, 1 | a);
+    t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+  var v = {};
+  S.AXES.forEach(function (x) {
+    var pin = c.pinned[x.key];
+    if (pin !== undefined) { v[x.key] = pin === null ? D.def[x.key][0] : pin; return; }
+    if (x.kind === 'switch') { v[x.key] = rnd() < 0.5 ? 0 : 1; return; }
+    var r = D.cur[x.key];
+    if (x.kind === 'cat') { v[x.key] = r[Math.min(r.length - 1, Math.floor(rnd() * r.length))]; return; }
+    var u = rnd(), lg = x.prior === 'log' || x.logUI;
+    var val = lg ? Math.pow(10, Math.log10(r[0]) + u * (Math.log10(r[1]) - Math.log10(r[0]))) : r[0] + u * (r[1] - r[0]);
+    v[x.key] = Math.min(r[1], Math.max(r[0], self._round(x, val)));
+  });
+  var lv = function (k, val) { return S.BY[k].levels.map(function (l) { return l[0]; }).indexOf(val); };
+  return Object.assign({}, hp, { d: v.depth_exponent, wm: v.width_multiplier, fam: v.block_family, E: v.embedding_size, fus: v.head_fusion,
+    pool: v.head_pool_ops, drop: v.dropout, K: v.num_transforms, hf: v.hidden_features, dsnOn: v.dsn_on, lamDsn: v.log10_lambda_dsn,
+    margin: v.margin, mining: Math.max(0, lv('mining_strategy', v.mining_strategy)), ltype: Math.max(0, lv('loss_type', v.loss_type)),
+    alpha: v.angular_alpha_deg, lsep: v.lambda_sep, repOn: v.rep_on, lamRep: v.log10_lambda_rep, draws: v.n_posterior_draws, warm: v.warmup_frac_rep,
+    lr: Math.log10(v.lr), b1: Math.log10(v.one_minus_beta1), wd: Math.log10(v.weight_decay), bs: v.batch_size_npe,
+    D: sp.shape.d_theta, _search: sp.searches[0], _seed: seed });
 }
 _pickPreset(k) {           // a starting point: the preset's space, and the flow's settings it fixes
   if (this._purpose() === 'loaded') return;
   var P = this._presets()[k], s = this.state || {}, n = this._spFrom(k);
   var hpn = Object.assign({}, s.hp || {}, { hl: P.hl, bins: P.bins });
-  this.setState({ hp: hpn, presetN: (s.presetN || 0) + 1 }); this._setSp(n, true);
+  this.setState({ hp: hpn, presetN: (s.presetN || 0) + 1 }); this._setSp(n);
 }
 _copyCfg() {
   var self = this, sp = this._sp(), json = this._spJson(sp, this._spDerived(sp));

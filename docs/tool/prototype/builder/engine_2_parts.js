@@ -394,12 +394,17 @@ function makeGhost(P, m, M) {        // another member of the ensemble: the same
   ring.position.set(P.sph.x, YC, 0); g.add(ring);
   return g;
 }
-function makeRange(Pr, label2, colr) {   // the outline of one end of the search's range
+function makeRange(Pr, label2, colr) {   // one end of the search's range, as an outline: the encoder's tensors, the
+  // head's, and the flow's transforms (one rounded square each) -- the whole architecture at that corner of the ranges
   var g = new T.Group();
   Pr.bricks.forEach(function (b) {
-    if (b.zone !== 'enc') return;
-    var e = new T.LineSegments(GEO.edges, lineMat(colr, 0.55)); e.scale.set(b.d.sx, b.d.sy, b.d.sz);
-    e.position.set(b.x, YC, 0); g.add(e);
+    if (b.zone !== 'enc' && b.zone !== 'head') return;
+    var e = new T.LineSegments(GEO.edges, lineMat(colr, 0.7)); e.scale.set(b.d.sx, b.d.sy, b.d.sz);
+    e.position.set(b.x, YC, b.z || 0); g.add(e);
+  });
+  (Pr.tr || []).forEach(function (f) {
+    var ol = new T.LineLoop(new T.BufferGeometry().setFromPoints(roundedSquare(FS * 0.8, 0.25, 4)), lineMat(colr, 0.7));
+    ol.position.set(f.x, YC, 0); g.add(ol);
   });
   return g;
 }

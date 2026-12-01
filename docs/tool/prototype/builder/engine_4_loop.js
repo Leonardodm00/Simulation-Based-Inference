@@ -29,7 +29,7 @@ function setHover(path, v) {
   comps.forEach(function (q, i) { if (q.obj && base + '/c' + i === path && i !== selComp) q.obj.userData.mat.uniforms.uHover.value = v; });
 }
 function onMove(e) {
-  if (down) return;
+  if (down || view.scene === 'range') return;
   var t = performance.now(); if (t - lastMove < 35) return; lastMove = t;
   var p = pickAt(e.clientX, e.clientY), rc = rectOf();
   if (p !== hoverKey) {
@@ -42,14 +42,15 @@ on(canvas, 'pointerdown', function (e) { down = { x: e.clientX, y: e.clientY, t:
 on(canvas, 'pointerup', function (e) {
   if (!down) return;
   var dx = e.clientX - down.x, dy = e.clientY - down.y, quick = performance.now() - down.t < 500; down = null;
-  if (dx * dx + dy * dy > 30 || !quick) return;
+  if (dx * dx + dy * dy > 30 || !quick || view.scene === 'range') return;
   var p = pickAt(e.clientX, e.clientY);
   if (p) { if (p !== focusPath) focus(p); }
   else if (focusPath !== 'model') focus(parentOf(focusPath));
 });
 on(canvas, 'pointermove', onMove);
 on(canvas, 'pointerleave', function () { setHover(hoverKey, 0); hoverKey = null; if (host.onHover) host.onHover(null, 0, 0); });
-if (controls) controls.addEventListener('start', function () { if (play) play.follow = false; if (flight) { flight.dead = true; flight = null; } });
+var userMoved = false;   // the user turned the camera: a new range no longer re-frames the view until the scene changes
+if (controls) controls.addEventListener('start', function () { userMoved = true; if (play) play.follow = false; if (flight) { flight.dead = true; flight = null; } });
 
 function resize(w, h) {
   size.w = Math.max(50, Math.round(w)); size.h = Math.max(50, Math.round(h));
@@ -101,18 +102,26 @@ function frame() {
 }
 function tick(dtOverride) {
   now = dtOverride == null ? clock() : now + dtOverride;
-  stepTweens(); stepPlay(); stepComps();
-  for (var i = 0; i < tensorMats.length; i++) tensorMats[i].uniforms.uTime.value = now;
+  stepTweens(); stepPlay(); if (motion) stepComps();
+  if (motion) { motionT = now; for (var i = 0; i < tensorMats.length; i++) tensorMats[i].uniforms.uTime.value = motionT; }
   if (controls) controls.update();
   if (composer) composer.render(); else if (renderer.render) renderer.render(scene, camera);
 }
 paletteBasics();
 var api = {
   setArch: setArch, setPalette: setPalette,
-  setView: function (v) { Object.assign(view, v); refreshAlphas(0.5); },
+  setView: function (v) {
+    var was = view.scene; Object.assign(view, v);
+    if (view.scene !== was) { userMoved = false; if (play) stopPlay(); if (view.scene === 'range' && focusPath !== 'model') { focusPath = 'model'; LAYERS.comp.children.slice().forEach(disposeObj); comps = []; }
+      refreshAlphas(0.5); if (cur.A) flyTo(overview(), 0.9); }
+    else refreshAlphas(0.5); },
+  setMotion: function (on) {           // D-232 V1 "Motion": off = no animation at all (tweens jump to their end, no shimmer, no forward pass)
+    motion = !!on; if (!motion && play) stopPlay(); },
+  motion: function () { return motion; },
+  scene: function () { return view.scene; },
   focus: function (p) { focus(p); }, back: function () { focus(parentOf(focusPath)); }, parentOf: parentOf,
   path: function () { return focusPath; },
-  play: function () { if (focusPath !== 'model') { focusPath = 'model'; LAYERS.comp.children.slice().forEach(disposeObj); comps = []; refreshAlphas(0.4); } startPlay(); },
+  play: function () { if (!motion || view.scene === 'range') return; if (focusPath !== 'model') { focusPath = 'model'; LAYERS.comp.children.slice().forEach(disposeObj); comps = []; refreshAlphas(0.4); } startPlay(); },
   stop: function () { stopPlay(); flyTo(overview(), 1.2); },
   resize: resize, setVisible: function (v) { visible = !!v; },
   setInsets: function (l, r, t, b) { var ch = l !== insets.l || r !== insets.r || t !== insets.t || b !== insets.b;
@@ -121,7 +130,7 @@ var api = {
   setRangeBox: function (box) {        // the search's configured box: { lo: hp patch, hi: hp patch, loText, hiText }
     var nb = Object.assign({}, rangeBox, box || {});
     if (JSON.stringify(nb) === JSON.stringify(rangeBox)) return;
-    rangeBox = nb; rangeCache = {}; if (cur.A) apply(false); },
+    rangeBox = nb; rangeCache = {}; if (cur.A) { apply(false); if (view.scene === 'range' && !userMoved) flyTo(overview(), 0.6); } },
   dispose: function () {
     alive = false; if (raf && typeof cancelAnimationFrame !== 'undefined') cancelAnimationFrame(raf);
     listeners.forEach(function (l) { l[0].removeEventListener(l[1], l[2]); });

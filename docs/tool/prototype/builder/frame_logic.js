@@ -24,6 +24,35 @@ _purpose() {                 // D-205: "setup" (a training is set up: the space 
   if (s.purpose === 'setup' || s.purpose === 'loaded') return s.purpose;
   return this.props.purpose === 'loaded' ? 'loaded' : 'setup';
 }
+_mode() {                    // D-232 V4.1: "ranges" (a search is set up) or "model" (a loaded model, or one instance of the ranges)
+  var s = this.state || {};
+  if (this._purpose() === 'loaded') return 'model';
+  return s.mode === 'model' ? 'model' : 'ranges';
+}
+_drawHp() {                  // the model the drawing shows in the model scene: the loaded one, or the instance drawn from the ranges
+  var s = this.state || {};
+  if (this._purpose() === 'setup' && s.inst) return s.inst;
+  return this._hp();
+}
+_explainOn() { var s = this.state || {}; return s.explain !== false; }   // D-232 V1 "Explanations": on by default here (not a working screen)
+_motionOn() {                // D-232 V1 "Motion": on unless the user turned it off or the system asks for reduced motion
+  var s = this.state || {};
+  if (s.motion === true || s.motion === false) return s.motion;
+  return !(typeof window !== 'undefined' && window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+}
+_showInstance(again) {       // D-232 V4.4: one model drawn from the current ranges; the range drawing is hidden while it is shown
+  if (this._purpose() === 'loaded') return;
+  var s = this.state || {}, seed = again || !s.inst ? (s.instSeed || 0) + 1 : s.instSeed, inst = again || !s.inst ? this._drawInstance(this._sp(), 7919 * seed + 17) : s.inst;
+  var v = Object.assign({}, this._view(), { scene: 'model' });
+  this.setState({ mode: 'model', inst: inst, instSeed: seed, instN: (s.instN || 0) + 1, view: v, focus: 'model', ops: [], draft: null });
+  if (this._eng) { this._eng.setArch(this._arch(inst)); this._eng.setView(v); }
+}
+_showRanges() {
+  if (this._purpose() === 'loaded') return;
+  var s = this.state || {}, v = Object.assign({}, this._view(), { scene: 'range' });
+  this.setState({ mode: 'ranges', view: v, focus: 'model', ops: [], rangesN: (s.rangesN || 0) + 1, hov: null });
+  if (this._eng) { this._eng.setView(v); this._syncSpace(this._sp()); }
+}
 _names() {                   // shared/names.json (D-203): the only source of the arms', searches' and presets' display names
   if (!this._NM) this._NM = /*NAMES*/;
   return this._NM;
@@ -51,7 +80,7 @@ _boot(el) {
     this._bootT = setTimeout(function () { self._boot(el); }, 100); return;
   }
   var host = {
-    palette: this._pal(),
+    palette: this._pal(), motion: this._motionOn(),
     arch: function (hp) { return self._arch(hp); },
     onFocus: function (path, info) { var s = self.state || {}; self.setState({ focus: path, ops: info.comps, focusN: (s.focusN || 0) + 1 }); },
     onHover: function (path, x, y) { self.setState({ hov: path ? { path: path, x: x, y: y } : null }); },
@@ -59,16 +88,16 @@ _boot(el) {
   };
   try { this._eng = this._engine(window.THREE, el, host); }
   catch (e) { this.setState({ err: 'The 3-D view could not start: ' + (e && e.message ? e.message : e) }); return; }
-  var s = this.state || {};
-  this._eng.setArch(this._arch(this._hp()));
-  if (s.view) this._eng.setView(s.view);
-  this._syncSpace(this._sp(), false);
+  this._eng.setArch(this._arch(this._drawHp()));
+  this._syncSpace(this._sp());
+  this._eng.setView(this._view());
   var par = el.parentElement;
   this._fit = function () {
     if (!self._eng || !par) return;
     var r = par.getBoundingClientRect(), wide = r.width >= 1100;
     self._eng.resize(r.width, r.height);
-    if (wide) self._eng.setInsets(348, 388, 84, 104); else self._eng.setInsets(0, 0, 0, 0);
+    var lw = r.width >= 1280 ? 404 : 384, rw = r.width >= 1280 ? 368 : 334;   // the side panels' widths, as the CSS sets them
+    if (wide) self._eng.setInsets(lw, rw, 140, 104); else self._eng.setInsets(0, 0, 48, 0);
   };
   this._fit();
   if (window.ResizeObserver) { this._ro = new ResizeObserver(this._fit); this._ro.observe(par); }
@@ -80,7 +109,7 @@ _boot(el) {
   document.addEventListener('visibilitychange', this._vis);
 }
 _teardown() {
-  clearTimeout(this._bootT); clearTimeout(this._hpT); clearTimeout(this._spT); clearTimeout(this._cpT);
+  clearTimeout(this._bootT); clearTimeout(this._hpT); clearTimeout(this._spT); clearTimeout(this._cpT); this._menuListen(false);
   if (this._ro) this._ro.disconnect(); if (this._io) this._io.disconnect();
   if (this._vis) document.removeEventListener('visibilitychange', this._vis);
   if (this._eng) { this._eng.dispose(); this._eng = null; }
@@ -100,7 +129,7 @@ _setHPs(kv) {                 // several settings in one state update: two calls
   });
   if (!any) return;
   this.setState({ hp: hp });
-  if (!redraw) return;
+  if (!redraw || (this.state || {}).inst) return;   // the drawing shows the instance, which keeps its own values
   clearTimeout(this._hpT);
   this._hpT = setTimeout(function () { if (self._eng) self._eng.setArch(self._arch(hp)); }, 140);
 }
@@ -213,8 +242,52 @@ _desc(path, A, hp) {
   if (base === 'loss:rep') return { what: 'λ_{rep} L_{rep}: posteriors of replicate windows should agree; computed from reparameterised posterior draws.', here: hp.repOn ? 'λ_{rep} = ' + this._w(hp.lamRep) + '; ' + hp.draws + ' draws; warm-up over ' + Math.round(hp.warm * 100) + ' % of training.' : 'Switched off.', why: 'With a stop-gradient on ω, agreement can only improve by moving z (ψ), not by flattening the flow.', nums: [['Weight', hp.repOn ? this._w(hp.lamRep) : 'off'], ['Gradient to', 'ψ only']] };
   return { what: '', here: '', why: '', nums: [] };
 }
-_pickPal(p) { this.setState({ pal: p }); if (this._eng) this._eng.setPalette(p); }
-_view() { var s = this.state || {}; return s.view || { loss: false, range: false, ghosts: true, labels: true }; }
+_pickPal(p) { var s = this.state || {}; this.setState({ pal: p, palN: (s.palN || 0) + 1 }); if (this._eng) this._eng.setPalette(p); }
+_setMotion(on) { var s = this.state || {}; this.setState({ motion: !!on, motionN: (s.motionN || 0) + 1 }); if (this._eng) this._eng.setMotion(!!on); }
+// ---------------------------------------------------------------- the settings menu (D-232 V1): the gear opens it; Escape,
+// a click outside and the gear close it; the focus returns to the gear; arrows move between its items
+_menuSet(open, refocus) {
+  var s = this.state || {};
+  this.setState({ menu: !!open, menuN: (s.menuN || 0) + (open ? 1 : 0) });
+  this._menuFocus = open ? 'first' : (refocus ? 'gear' : null);
+  this._menuListen(!!open);
+}
+_menuListen(on) {
+  var self = this;
+  if (typeof document === 'undefined' || !document.addEventListener) return;
+  if (on && !this._menuDoc) {
+    this._menuDoc = function (e) { var t = e.target, inside = function (el) { return !!(el && el.contains && el.contains(t)); };
+      if (inside(self._menuEl) || inside(self._gearEl) || inside(self._cardEl)) return;   // the tutorial's card is not "outside"
+      self._menuSet(false, false); };
+    document.addEventListener('pointerdown', this._menuDoc, true);
+  } else if (!on && this._menuDoc) { document.removeEventListener('pointerdown', this._menuDoc, true); this._menuDoc = null; }
+}
+_menuKey(e) {
+  if (e.key === 'Escape') { if (e.preventDefault) e.preventDefault(); this._menuSet(false, true); return; }
+  if (['ArrowDown', 'ArrowUp', 'Home', 'End'].indexOf(e.key) < 0 || !this._menuEl || !this._menuEl.querySelectorAll) return;
+  var items = Array.prototype.slice.call(this._menuEl.querySelectorAll('[data-mi]')), i = items.indexOf(document.activeElement);
+  if (!items.length) return;
+  if (e.preventDefault) e.preventDefault();
+  var j = e.key === 'Home' ? 0 : e.key === 'End' ? items.length - 1 : e.key === 'ArrowDown' ? (i + 1) % items.length : (i - 1 + items.length) % items.length;
+  items[j].focus();
+}
+_menuAfter() {                // after a render: move the focus as the last open or close asked
+  var f = this._menuFocus; if (!f) return; this._menuFocus = null;
+  if (f === 'gear' && this._gearEl && this._gearEl.focus) this._gearEl.focus();
+  if (f === 'first' && this._menuEl && this._menuEl.querySelector) { var el = this._menuEl.querySelector('[aria-checked="true"][data-mi]') || this._menuEl.querySelector('[data-mi]'); if (el && el.focus) el.focus(); }
+}
+_refs() {
+  var self = this;
+  if (!this._refFns) this._refFns = {
+    gear: function (el) { self._gearEl = el || null; },
+    menu: function (el) { self._menuEl = el || null; },
+    menuKey: function (e) { self._menuKey(e); },
+    gearClick: function () { self._menuSet(!(self.state || {}).menu, true); }
+  };
+  return this._refFns;
+}
+_view() { var s = this.state || {}, v = s.view || { loss: false, ghosts: true, labels: true };
+  return Object.assign({}, v, { scene: this._mode() === 'ranges' ? 'range' : 'model' }); }
 // ---------------------------------------------------------------- the tutorials (D-202, wave 2): shared/tour_rt.js and
 // tours/builder.tours.json; state key tour = null | { id, i, at }, at = what the frame was when the step began, so a step's
 // predicate asks whether the user did the step since then (never true before it is done)
@@ -235,88 +308,96 @@ _tours() {                   // the tours, the arms' names filled in from names.
 _tourSnap() {
   var s = this.state || {};
   return { focus: s.focus || 'model', focusN: s.focusN || 0, playN: s.playN || 0, view: Object.assign({}, this._view()), hp: this._hp(),
-           layer: this._layer(), lyN: s.lyN || 0, tabN: s.tabN || 0, presetN: s.presetN || 0, paramN: s.paramN || 0, copyN: s.copyN || 0,
-           purN: s.purN || 0, pal: this._pal(), sp: JSON.parse(JSON.stringify(this._sp())) };
+           layer: this._layer(), lyN: s.lyN || 0, rangesN: s.rangesN || 0, instN: s.instN || 0, instSeed: s.instSeed || 0, menuN: s.menuN || 0,
+           presetN: s.presetN || 0, paramN: s.paramN || 0, copyN: s.copyN || 0, palN: s.palN || 0, motionN: s.motionN || 0,
+           explain: this._explainOn(), motion: this._motionOn(), pal: this._pal(), sp: JSON.parse(JSON.stringify(this._sp())) };
 }
 _tourAx(sp, k) { return sp.ax[k] || {}; }
 _tourOk() {                  // the steps' predicates: (state, the snapshot at the step's start) -> done?
-  var self = this, deep = function () { var L = self._layer(); return L === 'expert' || L === 'author'; };
-  var mode = function (s) { return s.mode || 'model'; }, J = JSON.stringify;
-  var hpCh = function (k) { return function (s, at) { return self._hp()[k] !== at.hp[k]; }; };
+  var self = this, J = JSON.stringify;
+  var deep = function () { var L = self._layer(); return L === 'expert' || L === 'author'; };
   var axCh = function (k) { return function (s, at) { return J(self._tourAx(self._sp(), k)) !== J(self._tourAx(at.sp, k)); }; };
   var view = function (k) { return function (s, at) { return self._view()[k] !== at.view[k]; }; };
   var lay = function (L) { return function (s, at) { return self._layer() === L && (s.lyN || 0) > at.lyN; }; };
+  var model = function () { return self._mode() === 'model'; };
   return {
-    spaceSetup: function (s, at) { return mode(s) === 'space' && deep() && self._purpose() === 'setup' && (s.tabN || 0) > at.tabN; },
-    spaceOpen: function (s, at) { return mode(s) === 'space' && self._purpose() === 'setup' && (s.tabN || 0) > at.tabN; },
-    modelOpen: function (s, at) { return mode(s) === 'model' && self._purpose() === 'setup' && (s.tabN || 0) > at.tabN; },
+    rangesSetup: function (s, at) { return self._mode() === 'ranges' && deep() && (s.rangesN || 0) > at.rangesN; },
+    rangesOpen: function (s, at) { return self._mode() === 'ranges' && (s.rangesN || 0) > at.rangesN; },
+    modelOpen: function (s, at) { return model() && (s.instN || 0) > at.instN; },
+    instOn: function (s, at) { return model() && !!s.inst && (s.instN || 0) > at.instN; },
+    instAgain: function (s, at) { return model() && !!s.inst && (s.instSeed || 0) > at.instSeed; },
+    rangesBack: function (s, at) { return self._mode() === 'ranges' && (s.rangesN || 0) > at.rangesN; },
     partOpen: function (s, at) { return (s.focusN || 0) > at.focusN && !!s.focus && s.focus !== 'model' && s.focus.indexOf('/c') < 0; },
     opOpen: function (s, at) { return (s.focusN || 0) > at.focusN && !!s.focus && s.focus.indexOf('/c') > 0; },
     upDone: function (s, at) { return (s.focusN || 0) > at.focusN && !!s.focus && s.focus.indexOf('/c') < 0; },
     played: function (s, at) { return (s.playN || 0) > at.playN; },
-    viewLoss: view('loss'), viewRange: view('range'), viewGhosts: view('ghosts'), viewLabels: view('labels'),
-    depthCh: hpCh('d'), transformsCh: hpCh('K'), membersCh: hpCh('M'), lamRepCh: hpCh('lamRep'), lrCh: hpCh('lr'),
+    viewLoss: view('loss'), viewGhosts: view('ghosts'), viewLabels: view('labels'),
+    menuOpen: function (s, at) { return !!s.menu && (s.menuN || 0) > at.menuN; },
     layerGuided: lay('guided'), layerStandard: lay('standard'), layerExpert: lay('expert'), layerAuthor: lay('author'),
+    explainOff: function (s, at) { return !self._explainOn() && at.explain; },
+    explainOn: function (s, at) { return self._explainOn() && !at.explain; },
+    motionCh: function (s, at) { return self._motionOn() !== at.motion; },
+    palCh: function (s, at) { return self._pal() !== at.pal; },
     paramEmb: function (s, at) { return s.param === 'embedding_size' && (s.paramN || 0) > at.paramN; },
     paramClosed: function (s, at) { return !s.param && (s.paramN || 0) > at.paramN; },
     presetSynth: function (s, at) { return self._sp().preset === 'synth' && (s.presetN || 0) > at.presetN; },
     searchesCh: function (s, at) { return J(self._sp().searches) !== J(at.sp.searches); },
-    anchorsCh: function (s, at) { return J(self._sp().shape) !== J(at.sp.shape); },
+    embHi: function (s, at) { var y = self._tourAx(self._sp(), 'embedding_size'), z = self._tourAx(at.sp, 'embedding_size'); return y.mode === 'search' && y.hi !== z.hi; },
+    depthHi: function (s, at) { var y = self._tourAx(self._sp(), 'depth_exponent'), z = self._tourAx(at.sp, 'depth_exponent'); return y.mode === 'search' && (y.hi !== z.hi || y.lo !== z.lo); },
     dropHeld: function (s, at) { return self._tourAx(self._sp(), 'dropout').mode === 'hold' && axCh('dropout')(s, at); },
     dropSearched: function (s, at) { return self._tourAx(self._sp(), 'dropout').mode === 'search' && axCh('dropout')(s, at); },
     marginCh: axCh('margin'),
     marginFixed: function (s, at) { var D = self._spDerived(self._sp());
       return axCh('margin')(s, at) && !D.probs.some(function (p) { return p.axis === 'margin'; }); },
-    mapPicked: function (s, at) { var h = self._hp(); return h.d !== at.hp.d || h.wm !== at.hp.wm; },
+    anchorsCh: function (s, at) { return J(self._sp().shape) !== J(at.sp.shape); },
     gpCh: function (s, at) { return J(self._sp().gp) !== J(at.sp.gp); },
-    copied: function (s, at) { return (s.copyN || 0) > at.copyN; },
-    palCh: function (s, at) { return self._pal() !== at.pal; },
-    loadedOn: function (s, at) { return self._purpose() === 'loaded' && (s.purN || 0) > at.purN; },
-    setupOn: function (s, at) { return self._purpose() === 'setup' && (s.purN || 0) > at.purN; }
+    copied: function (s, at) { return (s.copyN || 0) > at.copyN; }
   };
 }
 _tourDo() {                  // "Do it for me": each performs its step as the user would, through the frame's own handlers
   var self = this, V = function () { return self.renderVals(); };
-  var openSec = function (k) { var s = self.state || {}, o = Object.assign({ enc: true, flow: true, ens: true, loss: false, opt: false }, s.open || {}); o[k] = true; self.setState({ open: o }); };
-  var spEdit = function (fn, rebuild) { var n = JSON.parse(JSON.stringify(self._sp())); fn(n); self._setSp(n, rebuild); };
+  var row = function (k) { var r = null; (V().rgGroups || []).forEach(function (g) { g.subs.forEach(function (q) { q.rows.forEach(function (x) { if (x.key === k) r = x; }); }); }); return r; };
+  var openGrp = function (k) { var n = JSON.parse(JSON.stringify(self._sp())); n.open = Object.assign({}, n.open || {}); n.open[k] = true; self.setState({ sp: n }); };
+  var spEdit = function (fn) { var n = JSON.parse(JSON.stringify(self._sp())); fn(n); self._setSp(n); };
   var sugg = function (key, kind) { var sp = self._sp(), D = self._spDerived(sp), S = D.S;
     var g = self._spSugg(S.BY[key], sp, D).filter(function (x) { return x.kind === kind; })[0]; if (g) g.apply(); };
-  var setupSpace = function (needDeep) { var s = self.state || {}, L = self._layer(), deep = L === 'expert' || L === 'author';
-    var v = Object.assign({}, self._view(), { range: true }), up = { mode: 'space', view: v, purpose: 'setup', tabN: (s.tabN || 0) + 1 };
-    if (needDeep && !deep) { up.layer = 'expert'; up.lyN = (s.lyN || 0) + 1; }
-    self.setState(up); if (self._eng) { self._eng.setView(v); self._syncSpace(self._sp(), false); } };
+  var ranges = function (needDeep) { var s = self.state || {}, L = self._layer(), up = { purpose: 'setup' };
+    if (needDeep && L !== 'expert' && L !== 'author') { up.layer = 'expert'; up.lyN = (s.lyN || 0) + 1; }
+    if (!self._explainOn()) up.explain = true;
+    self.setState(up); self._showRanges(); };
+  var model = function () { var s = self.state || {}; self.setState({ purpose: s.purpose === 'loaded' || self.props.purpose === 'loaded' ? 'loaded' : 'setup' });
+    if (self._purpose() === 'loaded') { self.setState({ instN: (s.instN || 0) + 1 }); return; } self._showInstance(false); };
   return {
-    spaceSetup: function () { setupSpace(true); },
-    spaceOpen: function () { setupSpace(false); },
-    modelOpen: function () { var s = self.state || {}; self.setState({ mode: 'model', purpose: 'setup', tabN: (s.tabN || 0) + 1 }); if (self._eng) self._syncSpace(self._sp(), false); },
+    rangesSetup: function () { ranges(true); }, rangesOpen: function () { ranges(false); }, rangesBack: function () { V().instBack(); },
+    modelOpen: model, instOn: function () { var s = self.state || {}; self.setState({ purpose: 'setup' }); self._showInstance(!s.inst); }, instAgain: function () { V().instAnother(); },
     partOpen: function () { self._go('enc'); },
     opOpen: function () { self._go('block:0/c1'); },
     upDone: function () { V().up(); },
-    played: function () { if (self._eng && !(self.state || {}).playing) self._eng.play(); },
-    viewLoss: function () { V().tLoss(); }, viewRange: function () { V().tRange(); }, viewGhosts: function () { V().tGhosts(); }, viewLabels: function () { V().tLabels(); },
-    depthCh: function () { openSec('enc'); self._setHP('d', self._hp().d === 4 ? 5 : 4); },
-    transformsCh: function () { openSec('flow'); self._setHP('K', self._hp().K === 8 ? 6 : 8); },
-    membersCh: function () { openSec('ens'); self._setHP('M', self._hp().M === 3 ? 5 : 3); },
-    lamRepCh: function () { openSec('loss'); self._setHP('lamRep', self._hp().lamRep === -1 ? -2 : -1); },
-    lrCh: function () { openSec('opt'); self._setHP('lr', self._hp().lr === -3 ? -3.5 : -3); },
-    layerGuided: function () { V().layers[0].pick(); }, layerStandard: function () { V().layers[1].pick(); },
-    layerExpert: function () { V().layers[2].pick(); }, layerAuthor: function () { V().layers[3].pick(); },
-    paramEmb: function () { openSec('enc'); var s = self.state || {}; self.setState({ param: 'embedding_size', paramN: (s.paramN || 0) + 1 }); },
+    played: function () { if (!self._motionOn()) self._setMotion(true); if (self._eng && !(self.state || {}).playing) self._eng.play(); else { var s = self.state || {}; if (!self._eng) self.setState({ playN: (s.playN || 0) + 1 }); } },
+    viewLoss: function () { V().tLoss(); }, viewGhosts: function () { V().tGhosts(); }, viewLabels: function () { V().tLabels(); },
+    menuOpen: function () { var s = self.state || {}; if (self._mode() !== 'ranges') { self.setState({ purpose: 'setup' }); self._showRanges(); } if (s.menu) self.setState({ menuN: (s.menuN || 0) + 1 }); else self._menuSet(true); },
+    layerGuided: function () { V().setLayers[0].pick(); }, layerStandard: function () { V().setLayers[1].pick(); },
+    layerExpert: function () { V().setLayers[2].pick(); }, layerAuthor: function () { V().setLayers[3].pick(); },
+    explainOff: function () { V().setExplain(); }, explainOn: function () { V().setExplain(); },
+    motionCh: function () { V().setMotionT(); },
+    palCh: function () { var P = ['forest', 'teal', 'rose', 'olive']; V().setPals[(P.indexOf(self._pal()) + 1) % 4].pick(); },
+    paramEmb: function () { openGrp('encoder'); var s = self.state || {}; self.setState({ param: 'embedding_size', paramN: (s.paramN || 0) + 1, explain: true }); },
     paramClosed: function () { V().exClose(); },
     presetSynth: function () { self._pickPreset('synth'); },
     searchesCh: function () { var c = V().spCamps.filter(function (q) { return q.label === self._names().campaigns['S-A5-only'].label; })[0]; if (c) c.pick(); },
-    anchorsCh: function () { spEdit(function (x) { x.shape.p = x.shape.p === 12 ? 10 : 12; }, false); },
-    dropHeld: function () { spEdit(function (x) { x.open = Object.assign({}, x.open, { encoder: true }); var y = x.ax.dropout; y.mode = 'hold'; if (y.value === undefined || y.value === null) y.value = 0; }, false); },
+    embHi: function () { openGrp('encoder'); var x = row('embedding_size'); if (x && !x.searched) x.swToggle(); x = row('embedding_size');
+      var y = self._tourAx(self._sp(), 'embedding_size'); if (x && x.fHi) x.fHi.key({ key: 'Enter', target: { value: String(y.hi === 32 ? 24 : 32) } }); },
+    depthHi: function () { openGrp('encoder'); var y = self._tourAx(self._sp(), 'depth_exponent'); var x = row('depth_exponent'); if (x && !x.searched) { x.swToggle(); x = row('depth_exponent'); y = self._tourAx(self._sp(), 'depth_exponent'); }
+      if (x && x.setHi) x.setHi({ target: { value: String(y.hi > y.lo + 1 ? y.hi - 1 : y.hi + 1) } }); },
+    dropHeld: function () { openGrp('encoder'); spEdit(function (x) { var y = x.ax.dropout; y.mode = 'hold'; if (y.value === undefined || y.value === null) y.value = 0; }); },
     dropSearched: function () { sugg('dropout', 'Code'); },
-    marginCh: function () { spEdit(function (x) { x.open = Object.assign({}, x.open, { dsn_loss: true }); x.ax.margin.mode = 'search'; x.ax.margin.lo = 0.3; x.ax.margin.hi = 0.6; }, false); },
+    marginCh: function () { spEdit(function (x) { x.open = Object.assign({}, x.open, { training: true }); x.ax.margin.mode = 'search'; x.ax.margin.lo = 0.3; x.ax.margin.hi = 0.6; }); },
     marginFixed: function () { sugg('margin', 'Fix'); },
-    mapPicked: function () { var h = self._hp(); self._setHPs({ d: h.d === 5 ? 4 : 5, wm: 2.5 }); },
-    gpCh: function () { V().gpSugg(); },
-    copied: function () { self._copyCfg(); },
-    palCh: function () { var P = ['forest', 'teal', 'rose', 'olive']; self._pickPal(P[(P.indexOf(self._pal()) + 1) % 4]); },
-    loadedOn: function () { V().purposes[1].pick(); },
-    setupOn: function () { V().purposes[0].pick(); }
+    anchorsCh: function () { spEdit(function (x) { x.open = Object.assign({}, x.open, { tuner: true }); x.shape.p = x.shape.p === 12 ? 10 : 12; }); },
+    gpCh: function () { openGrp('gp'); var n = JSON.parse(JSON.stringify(self._sp())); var b = V().gpSugg; if (b) b(); if (J2(self._sp().gp) === J2(n.gp)) spEdit(function (x) { x.gp.n_initial_points += 1; }); },
+    copied: function () { self._copyCfg(); }
   };
+  function J2(o) { return JSON.stringify(o); }
 }
 _tourVals(segs) {
   var self = this, s = this.state || {}, T = this._tours(), R = this._tr(), st = s.tour || null;
@@ -352,7 +433,7 @@ _rootCb() {                  // the frame's root: the ring and the card are plac
   return this._rootFn;
 }
 _cardCb() { var self = this; if (!this._cardFn) this._cardFn = function (el) { self._cardEl = el || null; }; return this._cardFn; }
-componentDidUpdate() { this._tourMeasure(); }
+componentDidUpdate() { this._tourMeasure(); this._menuAfter(); }
 _cardPlace(t, c, v) {
   // where the coach card goes (viewport coordinates): the first corner of the visible frame v whose card rectangle does
   // not meet the target t (both padded by 10 px); else the one that covers least of it
@@ -381,87 +462,58 @@ _tourMeasure() {             // the ring round the step's target and the card's 
   var card = { x: Math.round(pos.x - R.left), y: Math.round(pos.y - R.top) }, o = s.ring, oc = s.card || {};
   if (!o || o.x !== ring.x || o.y !== ring.y || o.w !== ring.w || o.h !== ring.h || oc.x !== card.x || oc.y !== card.y) this.setState({ ring: ring, card: card });
 }
-_controls(hp) {
-  var self = this, P = this._pal(), dark = P === 'rose' || P === 'olive';
-  function seg(key, name, opts, note) {
-    return { isSeg: true, isRange: false, id: 'c-' + key, name: name, note: note || '', shown: '',
-      opts: opts.map(function (o) { var on = hp[key] === o[0]; return { label: o[1], on: on,
-        bg: on ? 'var(--accent)' : 'transparent', fg: on ? 'var(--on-accent)' : 'var(--ink)', bd: on ? 'var(--accent)' : 'var(--hair2)',
-        pick: function () { self._setHP(key, o[0]); } }; }) };
-  }
-  function rng(key, name, min, max, step, band, shown, note) {
-    var b0 = band ? (band[0] - min) / (max - min) * 100 : 0, b1 = band ? (band[1] - min) / (max - min) * 100 : 0;
-    return { isSeg: false, isRange: true, id: 'c-' + key, name: name, min: min, max: max, step: step, v: hp[key],
-      shown: shown, note: note || '', bandL: b0.toFixed(2), bandW: (b1 - b0).toFixed(2), bandOn: !!band,
-      set: function (e) { self._setHP(key, Number(e.target.value)); } };
-  }
-  var lam = function (v) { return self._w(v); };
+_controls(hp) {               // the model's values, read only (D-232 V4.5): a loaded model, or the instance drawn from the ranges
+  var self = this, lam = function (v) { return self._w(v); }, L = function (lv, v) { var q = lv.filter(function (x) { return x[0] === v; })[0]; return q ? q[1] : String(v); };
+  var MIN = [[0, 'hard'], [1, 'easy positive'], [2, 'easy pos., semi-hard neg.']];
   return [
     { key: 'enc', title: 'Encoder · DSN', sub: 'h_{ψ}', items: [
-      seg('d', 'Depth: blocks = 2^{d}', [[3, '8'], [4, '16'], [5, '32'], [6, '64']], 'Search: 3 to 6.'),
-      rng('wm', 'Width multiplier m', 1.5, 3.0, 0.05, [1.5, 3.0], hp.wm.toFixed(2), 'Widths grow by m from stage to stage.'),
-      seg('fam', 'Block family', [[0, 'ResNet'], [1, 'ResNeXt']], 'Search: both.'),
-      rng('E', 'Embedding size E', 4, 32, 1, [8, 16], String(hp.E), 'Search: 8 to 16.'),
-      seg('fus', 'The head reads', [[0, 'last stage'], [1, 'every stage']], 'Search: both.'),
-      seg('pool', 'Pooling over time', [[0, 'mean'], [1, 'mean, max, std']], 'Pinned to mean, max, std by every campaign unless the space frees it.'),
-      rng('drop', 'Dropout', 0, 0.5, 0.01, [0, 0.3], hp.drop.toFixed(2), 'Search: 0 to 0.3.') ] },
+      ['d', 'Depth exponent d (2^{d} blocks)', hp.d + '  (' + Math.pow(2, hp.d) + ' blocks)'],
+      ['wm', 'Width multiplier m', Number(hp.wm).toFixed(2)],
+      ['fam', 'Block family', L([[0, 'ResNet'], [1, 'ResNeXt']], hp.fam)],
+      ['E', 'Embedding size E', String(hp.E)],
+      ['fus', 'The head reads', L([[0, 'last stage'], [1, 'every stage']], hp.fus)],
+      ['pool', 'Pooling over time', L([[0, 'mean'], [1, 'mean + max + std']], hp.pool)],
+      ['drop', 'Dropout', String(Number(Number(hp.drop).toFixed(3)))] ] },
     { key: 'flow', title: 'Flow · NPE', sub: 'q_{ω}', items: [
-      rng('K', 'Transforms', 1, 16, 1, [4, 12], String(hp.K), 'Search: 4 to 12.'),
-      rng('hf', 'Hidden features', 32, 512, 16, [64, 256], String(hp.hf), 'Search: 64 to 256.'),
-      seg('hl', 'Hidden layers', [[0, 'sbi default'], [1, '1'], [2, '2'], [3, '3'], [4, '4']], 'Not searched. sbi’s default gives each conditioner as many layers as there are transforms.'),
-      rng('bins', 'Spline bins', 4, 16, 1, null, String(hp.bins), 'Fixed at 10 by the code; not searched.') ] },
-    { key: 'ens', title: 'Ensemble', sub: '', items: [
-      rng('M', 'Members', 1, 10, 1, null, String(hp.M), 'Trained from different seeds; equal weights.') ] },
+      ['K', 'Transforms', String(hp.K)], ['hf', 'Hidden features', String(hp.hf)],
+      ['hl', 'Hidden layers per conditioner', hp.hl > 0 ? String(hp.hl) : 'sbi default'], ['bins', 'Spline bins', String(hp.bins)] ] },
+    { key: 'ens', title: 'Ensemble', sub: '', items: [['M', 'Members', String(hp.M)]] },
     { key: 'loss', title: 'Training objective', sub: '', items: [
-      seg('dsnOn', 'Encoder’s metric term', [[1, 'on'], [0, 'off']], ''),
-      rng('lamDsn', 'λ_{dsn} (log_{10})', -3, 1, 0.1, [-3, 1], lam(hp.lamDsn), 'Search: 0.001 to 10.'),
-      rng('margin', 'Margin', 0.1, 1.0, 0.01, [0.1, 1.0], hp.margin.toFixed(2), ''),
-      seg('mining', 'Mining', [[0, 'hard'], [1, 'easy positive'], [2, 'easy pos., semi-hard neg.']], ''),
-      seg('repOn', 'Replicate term', [[1, 'on'], [0, 'off']], ''),
-      rng('lamRep', 'λ_{rep} (log_{10})', -3, 1, 0.1, [-3, 1], lam(hp.lamRep), 'Search: 0.001 to 10.'),
-      rng('draws', 'Posterior draws', 100, 400, 10, [100, 400], String(hp.draws), ''),
-      rng('warm', 'Warm-up (share of training)', 0, 0.5, 0.01, [0, 0.5], hp.warm.toFixed(2), '') ] },
+      ['dsnOn', 'Metric term', hp.dsnOn ? 'on' : 'off'], ['lamDsn', 'λ_{dsn}', lam(hp.lamDsn)], ['margin', 'Margin', String(Number(Number(hp.margin).toFixed(3)))],
+      ['mining', 'Mining', L(MIN, hp.mining)], ['repOn', 'Replicate term', hp.repOn ? 'on' : 'off'], ['lamRep', 'λ_{rep}', lam(hp.lamRep)],
+      ['draws', 'Posterior draws', String(hp.draws)], ['warm', 'Warm-up (share of training)', String(Number(Number(hp.warm).toFixed(3)))] ] },
     { key: 'opt', title: 'Optimiser', sub: '', items: [
-      rng('lr', 'Learning rate (log_{10})', -4, -2.7, 0.05, [-4, -2.7], lam(hp.lr), 'Search: 1e-4 to 2e-3.'),
-      rng('b1', '1 − β_{1} (log_{10})', -2, -1, 0.05, [-2, -1], lam(hp.b1), 'Search: 0.01 to 0.1.'),
-      rng('wd', 'Weight decay (log_{10})', -5, -2, 0.1, [-5, -2], lam(hp.wd), 'Search: 1e-5 to 1e-2.'),
-      seg('bs', 'Batch size (NPE)', [[256, '256'], [512, '512'], [1024, '1024']], 'Search: all three.') ] }
+      ['lr', 'Learning rate', lam(hp.lr)], ['b1', '1 − β_{1}', lam(hp.b1)], ['wd', 'Weight decay', lam(hp.wd)], ['bs', 'Batch size (NPE)', String(hp.bs)] ] }
   ];
 }
 /*SPACEMETHODS*/
 renderVals() {
-  var self = this, s = this.state || {}, hp = this._hp(), A = this._arch(hp), pal = this._pal();
-  var mode = s.mode || 'model';   // the space's values are computed only while its tab is open (they cost a few hundred architectures)
-  var layer = this._layer(), deep = layer === 'expert' || layer === 'author';
-  var purpose = this._purpose(), setup = purpose === 'setup';
-  var spKey = mode === 'space' ? JSON.stringify([s.sp || null, s.hp || null, pal, !!s.copied, !!s.copyFail, layer, purpose]) : 'model';
-  if (this._spKey !== spKey) { this._spKey = spKey; this._spV = mode === 'space' ? this._spVals() : {}; }
+  var self = this, s = this.state || {}, pal = this._pal(), layer = this._layer(), deep = layer === 'expert' || layer === 'author';
+  var purpose = this._purpose(), setup = purpose === 'setup', mode = this._mode(), ranges = mode === 'ranges', exOn = this._explainOn(), motion = this._motionOn();
+  var dhp = this._drawHp(), A = this._arch(dhp);
+  // the ranges' values are computed only while the ranges are shown (they cost a few hundred architectures)
+  var spKey = ranges ? JSON.stringify([s.sp || null, s.hp || null, pal, !!s.copied, !!s.copyFail, layer, purpose, exOn, s.draft || null]) : 'model';
+  if (this._spKey !== spKey) { this._spKey = spKey; this._spV = ranges ? this._spVals() : {}; }
   var SV = this._spV;
   if (!this._refCb) this._refCb = function (el) { if (el) self._boot(el); else self._teardown(); };
   var path = s.focus || 'model', base = path.split('/')[0], open = s.open || { enc: true, flow: true, ens: true, loss: false, opt: false };
-  var view = s.view || { loss: false, range: false, ghosts: true, labels: true };
-  var setView = function (k) { return function () { var v = Object.assign({}, view); v[k] = !v[k]; self.setState({ view: v });
+  var view = this._view(), R = this._refs();
+  var setView = function (k) { return function () { var v = Object.assign({}, self._view()); v[k] = !v[k]; self.setState({ view: v });
     if (self._eng) self._eng.setView(v); }; };
-  var D = this._desc(path, A, hp), title = this._titleOf(path, A);
+  var D = this._desc(path, A, dhp), title = this._titleOf(path, A);
   var segs = this._segs.bind(this);
   // the controls' explanation ids (shared/explain_ids.json)
   var CID = { d: 'depth_exponent', wm: 'width_multiplier', fam: 'block_family', E: 'embedding_size', fus: 'head_fusion', pool: 'head_pool_ops',
     drop: 'dropout', K: 'num_transforms', hf: 'hidden_features', hl: 'conditioner_hidden_layers', bins: 'num_bins', M: 'members',
     dsnOn: 'dsn_on', lamDsn: 'log10_lambda_dsn', margin: 'margin', mining: 'mining_strategy', ltype: 'loss_type', repOn: 'rep_on',
     lamRep: 'log10_lambda_rep', draws: 'n_posterior_draws', warm: 'warmup_frac_rep', lr: 'lr', b1: 'one_minus_beta1', wd: 'weight_decay', bs: 'batch_size_npe' };
-  // which sections can be edited: standard edits the encoder, the flow and the ensemble; guided edits nothing
-  var EDIT = { guided: {}, standard: { enc: 1, flow: 1, ens: 1 } };   // and nothing at all for a loaded model (D-205)
-  var sections = this._controls(hp).map(function (sec) {
+  var sections = mode === 'model' ? this._controls(dhp).map(function (sec) {
     var isOpen = open[sec.key] !== false && open[sec.key] !== undefined ? open[sec.key] : false;
-    var ed = setup && (deep || !!(EDIT[layer] || {})[sec.key]);
     return { title: sec.title, tour: 'sec-' + sec.key, subS: segs(sec.sub), open: isOpen, chev: isOpen ? 'rotate(90deg)' : 'rotate(0deg)',
       toggle: function () { var o = Object.assign({}, open); o[sec.key] = !isOpen; self.setState({ open: o }); },
-      items: sec.items.map(function (c) { var key = c.id.slice(2), sel = c.isSeg ? c.opts.filter(function (o) { return o.on; })[0] : null;
-        var gt = layer === 'guided' || !setup ? self._explain(CID[key], 'guided').sections[0].text : '';
-        return Object.assign({}, c, self._exB(CID[key], c.name), { nameS: segs(c.name), hasNote: !!c.note, edit: ed,
-        editRange: c.isRange && ed, editSeg: c.isSeg && ed, shownAll: c.isSeg ? (ed ? '' : (sel ? sel.label : '')) : c.shown,
-        hasGt: !!gt, gtS: segs(gt), plain: c.name.replace(/[_^]\{([^}]*)\}/g, '$1') }); }) };
-  });
+      items: sec.items.map(function (c) { var gt = exOn && layer === 'guided' ? self._explain(CID[c[0]], 'guided').sections[0].text : '';
+        return Object.assign({ id: 'c-' + c[0], nameS: segs(c[1]), value: c[2], hasGt: !!gt, gtS: segs(gt) }, self._exB(CID[c[0]], c[1])); }) };
+  }) : [];
   // breadcrumbs
   var trail = [], p = path, guard = 0, parentOf = function (q) {
     if (q.indexOf('/c') > 0) return q.split('/')[0];
@@ -472,7 +524,7 @@ renderVals() {
   };
   while (guard++ < 8) { trail.unshift(p); if (p === 'model') break; p = parentOf(p); }
   var crumbs = trail.map(function (q, i) { return { titleS: segs(self._titleOf(q, A)), go: function () { self._go(q); },
-    last: i === trail.length - 1, sep: i === 0 ? 'none' : 'inline', weight: i === trail.length - 1 ? 600 : 400 }; });
+    last: i === trail.length - 1, sep: i === 0 ? 'none' : 'inline', weight: i === trail.length - 1 ? 700 : 400 }; });
   // what can be opened from here
   var kids = [];
   if (base === 'model') kids = [['win', 'The window x'], ['enc', 'The encoder h_{ψ}'], ['emb', 'The embedding z'], ['flow', 'The flow q_{ω}'], ['post', 'The posterior']];
@@ -482,53 +534,65 @@ renderVals() {
   var ops = (s.ops || []).map(function (o, i) { var q = base + '/c' + i; return { name: o.name, subS: segs(o.sub), lane: o.lane === 'short' ? 'shortcut' : '',
     params: o.params == null ? '' : self._n(o.params), on: path === q, go: function () { self._go(q); },
     bg: path === q ? 'var(--sel)' : 'transparent' }; });
-  var notes = (base === 'model' || base === 'enc' || base.indexOf('stage:') === 0 || base === 'flow') ?
+  var notes = exOn && (base === 'model' || base === 'enc' || base.indexOf('stage:') === 0 || base === 'flow') ?
     A.warn.map(function (w) { return { text: w.text, col: 'var(--flag)', mark: 'Warning.' }; }).concat(A.info.map(function (w) { return { text: w.text, col: 'var(--muted)', mark: 'Note.' }; })) : [];
-  var hov = s.hov, tip = hov ? this._titleOf(hov.path, A) : '';
-  var palettes = [['forest', 'Forest', '#F5EFEA', '#0F4454'], ['teal', 'Teal', '#F5EFEA', '#1A6B67'], ['rose', 'Rose', '#000000', '#E9BCB9'], ['olive', 'Olive', '#000000', '#8A9A5B']]
-    .map(function (q) { return { name: q[1], ground: q[2], accent: q[3], ring: pal === q[0] ? 'var(--ink)' : 'transparent', on: pal === q[0],
-      pick: function () { self._pickPal(q[0]); } }; });
+  var hov = mode === 'model' ? s.hov : null, tip = hov ? this._titleOf(hov.path, A) : '';
   var chip = function (on) { return { bg: on ? 'var(--accent)' : 'transparent', fg: on ? 'var(--on-accent)' : 'var(--ink)', bd: on ? 'var(--accent)' : 'var(--hair2)' }; };
-  var cv = chip(view.loss), cr = chip(view.range), cg = chip(view.ghosts), cl = chip(view.labels), cp = chip(!!s.playing);
-  var toMode = function (m) { return function () {
-    var v = Object.assign({}, view, m === 'space' ? { range: true } : {});
-    self.setState({ mode: m, view: v, tabN: (s.tabN || 0) + 1 }); if (self._eng) { self._eng.setView(v); self._syncSpace(self._sp(), false); } }; };
-  var tabC = function (on) { return on ? 'var(--accent)' : 'transparent'; };
+  var cv = chip(view.loss), cg = chip(view.ghosts), cl = chip(view.labels), cp = chip(!!s.playing);
+  // the mode switch (D-232 V4.1): one control, two modes; with a loaded model there is no search to set
+  var MODES = [['ranges', 'Search ranges'], ['model', 'Model']];
+  var modes = MODES.map(function (q) { var on = mode === q[0], c = chip(on), dis = q[0] === 'ranges' && !setup;
+    return { label: q[1], on: on, bg: dis ? 'transparent' : c.bg, fg: dis ? 'var(--muted)' : c.fg, bd: c.bd, dis: dis, id: 'mode-' + q[0],
+      pick: function () { if (dis) return; if (q[0] === 'ranges') self._showRanges(); else if (mode !== 'model') self._showInstance(false); } }; });
+  // the settings menu (D-232 V1)
   var LN = [['guided', 'Guided'], ['standard', 'Standard'], ['expert', 'Expert'], ['author', 'Author']];
-  var layers = LN.map(function (q) { var c = chip(layer === q[0]); return { label: q[1], on: layer === q[0], bg: c.bg, fg: c.fg, bd: c.bd,
+  var setLayers = LN.map(function (q) { return { id: 'settings-layer-' + q[0], label: q[1], on: layer === q[0],
     pick: function () { var s2 = self.state || {}; self.setState({ layer: q[0], lyN: (s2.lyN || 0) + 1 }); } }; });
-  var PN = [['setup', 'Setting up a training'], ['loaded', 'A loaded model']];
-  var purposes = PN.map(function (q) { var c = chip(purpose === q[0]); return { label: q[1], on: purpose === q[0], bg: c.bg, fg: c.fg, bd: c.bd,
-    pick: function () { var s2 = self.state || {}; self.setState({ purpose: q[0], purN: (s2.purN || 0) + 1 }); } }; });
+  var PL = [['forest', 'Forest', '#F5EFEA', '#0F4454'], ['teal', 'Teal', '#F5EFEA', '#1A6B67'], ['rose', 'Rose', '#000000', '#E9BCB9'], ['olive', 'Olive', '#000000', '#8A9A5B']];
+  var setPals = PL.map(function (q) { return { id: 'settings-palette-' + q[0], label: q[1], on: pal === q[0], ground: q[2], accent: q[3],
+    pick: function () { self._pickPal(q[0]); } }; });
   var TV = this._tourVals(segs);
-  // the explanation of the selected parameter, at this layer's detail
-  var X = s.param ? this._explain(s.param, layer) : null;
+  // the explanation of the selected parameter, at this layer's detail (shown only with explanations on)
+  var X = s.param && exOn ? this._explain(s.param, layer) : null;
+  var inst = setup && !!s.inst && mode === 'model';
+  var instFrom = inst && s.inst._search ? (this._names().campaigns[s.inst._search] || {}).label || '' : '';
   return Object.assign({}, SV, TV, {
-    layers: layers, layerSub: LN.filter(function (q) { return q[0] === layer; })[0][1] + ' layer', layer: layer,
+    layer: layer, layerName: LN.filter(function (q) { return q[0] === layer; })[0][1],
+    // the settings menu
+    menuOn: !!s.menu, menuAria: s.menu ? 'true' : 'false', setGear: R.gear, setMenu: R.menu, menuKey: R.menuKey, gearClick: R.gearClick,
+    setLayers: setLayers, setPals: setPals, explainOn: exOn, motionOn: motion,
+    setExplain: function () { var s2 = self.state || {}; self.setState({ explain: !self._explainOn(), explainN: (s2.explainN || 0) + 1 }); },
+    setMotionT: function () { self._setMotion(!self._motionOn()); },
+    stillCls: motion ? '' : ' mb-still',
+    // the two modes
+    modes: modes, modeRanges: ranges, modeModel: mode === 'model', loaded: !setup, instOn: inst,
+    modelTitle: !setup ? 'A loaded model' : 'An instance of the ranges',
+    instNote: inst ? 'Drawn at random from the current ranges' + (instFrom ? ', for the search ' + instFrom : '') + '. Each draw is one model the search could train.' : '',
+    instAnother: function () { self._showInstance(true); }, instBack: function () { self._showRanges(); },
+    showInstance: function () { self._showInstance(false); },
+    loadedNote: 'This model is loaded: its values are read here, not changed. The search’s ranges are set when a training is set up.',
     exOn: !!X, exFound: !!(X && X.found), exNameS: segs(X ? X.name : ''), exUnit: X ? X.unit : '', exHasUnit: !!(X && X.unit),
     exSecs: X ? X.sections.map(function (q) { return { label: q.label, textS: segs(q.text) }; }) : [], exN: X ? X.sections.length : 0,
     exClose: function () { var s2 = self.state || {}; self.setState({ param: null, paramN: (s2.paramN || 0) + 1 }); },
-    purposes: purposes, purpose: purpose, showNums: deep && (D.nums || []).length > 0,
-    tabModel: mode === 'model', tabSpace: mode === 'space', toModel: toMode('model'), toSpace: toMode('space'),
-    tmLine: tabC(mode === 'model'), tsLine: tabC(mode === 'space'),
+    purpose: purpose, showNums: deep && (D.nums || []).length > 0,
     pal: pal, setCanvas: this._refCb, err: s.err || '', hasErr: !!s.err,
     sections: sections, crumbs: crumbs,
-    titleS: segs(title), whatS: segs(D.what), hereS: segs(D.here), whyS: segs(D.why), hasWhy: !!D.why, hasHere: !!D.here && layer !== 'guided',
+    titleS: segs(title), whatS: segs(D.what), hereS: segs(D.here), whyS: segs(D.why), hasWhat: exOn && !!D.what, hasWhy: exOn && !!D.why, hasHere: exOn && !!D.here && layer !== 'guided',
     nums: (D.nums || []).map(function (r) { return { k: segs(r[0]), v: segs(r[1]) }; }),
     kids: kids.map(function (q) { return { titleS: segs(q[1]), go: function () { self._go(q[0]); } }; }), hasKids: kids.length > 0,
     ops: ops, hasOps: ops.length > 0 && deep, notes: notes, hasNotes: notes.length > 0,
     canUp: path !== 'model', up: function () { if (self._eng) self._eng.back(); else self._go(parentOf(path)); },
     tipOn: !!hov, tipX: hov ? Math.round(hov.x + 16) : 0, tipY: hov ? Math.round(hov.y + 14) : 0, tipS: segs(tip),
-    playLabel: s.playing ? 'Stop' : 'Forward pass', play: function () { if (!self._eng) return; if (s.playing) self._eng.stop(); else self._eng.play(); },
+    playLabel: s.playing ? 'Stop' : 'Forward pass', playDis: !motion, playTitle: motion ? 'Run one window through the model' : 'Motion is off in the settings',
+    play: function () { if (!self._eng || !self._motionOn()) return; if (s.playing) self._eng.stop(); else self._eng.play(); },
     cpBg: cp.bg, cpFg: cp.fg, cpBd: cp.bd, playing: !!s.playing,
-    vLoss: view.loss, vRange: view.range, vGhosts: view.ghosts, vLabels: view.labels,
-    tLoss: setView('loss'), tRange: setView('range'), tGhosts: setView('ghosts'), tLabels: setView('labels'),
-    cvBg: cv.bg, cvFg: cv.fg, cvBd: cv.bd, crBg: cr.bg, crFg: cr.fg, crBd: cr.bd, cgBg: cg.bg, cgFg: cg.fg, cgBd: cg.bd, clBg: cl.bg, clFg: cl.fg, clBd: cl.bd,
+    vLoss: view.loss, vGhosts: view.ghosts, vLabels: view.labels,
+    tLoss: setView('loss'), tGhosts: setView('ghosts'), tLabels: setView('labels'),
+    cvBg: cv.bg, cvFg: cv.fg, cvBd: cv.bd, cgBg: cg.bg, cgFg: cg.fg, cgBd: cg.bd, clBg: cl.bg, clFg: cl.fg, clBd: cl.bd,
     reset: function () { self._go('model'); },
-    palettes: palettes,
     hudEnc: this._n(A.enc), hudFlow: this._n(A.flow.params), hudTot: this._n(A.total), hudAll: this._n(A.totalM), hudM: String(A.M),
     hudLen: A.lengths.join(' → '), hudRf: this._int(A.rf), hudWarn: A.warn.length ? A.warn.length + ' warning' + (A.warn.length > 1 ? 's' : '') : '',
-    hasWarn: A.warn.length > 0, showWarn: function () { self._go('model'); }
+    hasWarn: mode === 'model' && A.warn.length > 0, showWarn: function () { self._go('model'); }
   });
 }
 }
