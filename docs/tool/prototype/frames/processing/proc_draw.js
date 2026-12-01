@@ -1,7 +1,7 @@
 // The Processing layout's drawing: a copy of frames/bench/bench_draw.js with the overlays of D-232 (V2.2: the spikes
 // as a layer that can be switched off, the bursts as shaded intervals on their electrode's row, the windows as before),
 // the traces of any stage of the chain, the traces as a map above 64 electrodes in the panel too (R6), and the
-// subregions on the probe by marker shape and hue (V2.6).
+// subregions on the probe as coloured dots (D-236 V5.1), and the time navigator of the expanded view (V5.4).
 // The workbench's drawing: pure Canvas 2-D functions, one per view, on a shared time axis [t0, t0 + len) seconds.
 // Flat and quiet (the viewer's minimal look): hairlines in the palette's line colour, marks in its accent; a map's
 // colour is its statistic's ramp (benchCore rampColor, contract C8), never a rainbow; text never takes a ramp colour. Every
@@ -25,6 +25,19 @@ function procDraw() {
       while (fs > 8 && Math.max.apply(null, L.map(function (q) { return ctx.measureText(q).width; })) > room) { fs -= 0.5; ctx.font = fs + 'px ' + SANS; } }
     ctx.translate(L.length > 1 ? 6 : 9, (top + bottom) / 2); ctx.rotate(-Math.PI / 2); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; L.forEach(function (q, i) { ctx.fillText(q, 0, i * (fs + 1)); });
     ctx.restore(); if (d) (d.axes = d.axes || []).push({ axis: 'y', label: txt }); }
+  // D-238 V8.1: at least three tick labels on a value axis from 0 to mx: the largest step of 1, 2 or 5 times a power of
+  // ten that still gives 0, s, 2s (or more) inside [0, mx]; the labels are bare numbers (the quantity and unit are named
+  // once, on the axis)
+  function ticks3(mx) { var best = null; for (var e = -4; e <= 7; e++) [1, 2, 5].forEach(function (m) { var st = m * Math.pow(10, e); if (Math.floor(mx / st + 1e-9) >= 2 && (!best || st > best)) best = st; });
+    var out = []; if (!best) return [0, mx / 2, mx]; for (var t = 0; t <= mx + 1e-9 * Math.max(1, mx); t += best) out.push(Number(t.toPrecision(6))); return out; }
+  function num(v) { var a = Math.abs(v); return String(a >= 100 || a === 0 ? Math.round(v * 10) / 10 : Number(v.toPrecision(3))); }
+  // a left value axis: its line, a tick and a label at each tick value, the quantity rotated at the far left; recorded in
+  // d.axes with its tick labels for the check
+  function valueAxisY(ctx, L, top, base, mx, name, C, d, h) { var T = ticks3(mx), Y = function (v) { return base - v / mx * (base - top); };
+    ctx.save(); ctx.strokeStyle = C.line; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(L + 0.5, top); ctx.lineTo(L + 0.5, base); ctx.stroke();
+    ctx.fillStyle = C.muted; ctx.font = '10px ' + MONO; ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
+    T.forEach(function (v) { var y = Math.round(Y(v)) + 0.5; ctx.beginPath(); ctx.moveTo(L - 3, y); ctx.lineTo(L + 0.5, y); ctx.stroke(); ctx.fillText(num(v), L - 5, Math.max(top + 4, Math.min(base - 1, y))); });
+    ctx.restore(); axisY(ctx, name, h, top, base, C, null); (d.axes = d.axes || []).push({ axis: 'y', label: name, ticks: T.map(num) }); return T; }
   // V4 (D-223): the windows as shades over the plot's full height, --accent2 at two alternating low opacities, the
   // number i + 1 at the top edge inside the band when it is at least 22 px wide; the time after the last whole
   // window is not shaded
@@ -75,24 +88,6 @@ function procDraw() {
       if (over) { ctx.save(); ctx.globalAlpha = 0.7; ctx.strokeStyle = d.C.ink; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(x0, Math.round(y0 - rowH / 2) + 0.5); ctx.lineTo(x0 + wd, Math.round(y0 - rowH / 2) + 0.5); ctx.stroke(); ctx.restore(); }
       else { ctx.save(); ctx.globalAlpha = 0.3; ctx.fillStyle = d.C.accent3 || d.C.accent; ctx.fillRect(x0, y0 - rowH * 0.45, wd, rowH * 0.9); ctx.restore(); }
       if (out) out.push({ row: row, t0: b[0], t1: b[1], x0: x0, x1: x0 + wd, over: !!over }); }); }
-  // D-232 V2.6: subregion j's marker, shape j of a fixed order (circle, square, triangle, diamond, inverted triangle,
-  // cross, plus, hexagon, star) in its hue; an electrode in no subregion keeps the plain dot (j < 0).
-  var SHAPES = ['circle', 'square', 'triangle', 'diamond', 'invtriangle', 'cross', 'plus', 'hexagon', 'star'];
-  function regionMark(ctx, j, cx, cy, r, col) {
-    ctx.save(); ctx.fillStyle = col; ctx.strokeStyle = col; ctx.lineWidth = Math.max(1.2, r * 0.45);
-    var poly = function (pts) { ctx.beginPath(); pts.forEach(function (p, i) { if (i) ctx.lineTo(cx + p[0] * r, cy + p[1] * r); else ctx.moveTo(cx + p[0] * r, cy + p[1] * r); }); ctx.closePath(); ctx.fill(); };
-    var sh = j < 0 ? 'dot' : SHAPES[j % SHAPES.length];
-    if (sh === 'dot') { ctx.beginPath(); ctx.arc(cx, cy, Math.max(1.2, r * 0.35), 0, 6.283185307); ctx.fill(); }
-    else if (sh === 'circle') { ctx.beginPath(); ctx.arc(cx, cy, r * 0.9, 0, 6.283185307); ctx.fill(); }
-    else if (sh === 'square') ctx.fillRect(cx - r * 0.8, cy - r * 0.8, r * 1.6, r * 1.6);
-    else if (sh === 'triangle') poly([[0, -1], [0.95, 0.75], [-0.95, 0.75]]);
-    else if (sh === 'diamond') poly([[0, -1], [0.9, 0], [0, 1], [-0.9, 0]]);
-    else if (sh === 'invtriangle') poly([[0, 1], [0.95, -0.75], [-0.95, -0.75]]);
-    else if (sh === 'cross') { ctx.beginPath(); ctx.moveTo(cx - r * 0.8, cy - r * 0.8); ctx.lineTo(cx + r * 0.8, cy + r * 0.8); ctx.moveTo(cx + r * 0.8, cy - r * 0.8); ctx.lineTo(cx - r * 0.8, cy + r * 0.8); ctx.stroke(); }
-    else if (sh === 'plus') { ctx.beginPath(); ctx.moveTo(cx, cy - r); ctx.lineTo(cx, cy + r); ctx.moveTo(cx - r, cy); ctx.lineTo(cx + r, cy); ctx.stroke(); }
-    else if (sh === 'hexagon') { var hx = []; for (var k = 0; k < 6; k++) hx.push([0.95 * Math.cos(Math.PI / 3 * k), 0.95 * Math.sin(Math.PI / 3 * k)]); poly(hx); }
-    else if (sh === 'star') { var st = []; for (var q = 0; q < 10; q++) { var rr = q % 2 ? 0.45 : 1.05, a = -Math.PI / 2 + Math.PI / 5 * q; st.push([rr * Math.cos(a), rr * Math.sin(a)]); } poly(st); }
-    ctx.restore(); return sh; }
   // the raw voltage of up to three electrodes on the shared window: the trace, the threshold line -thr, the spikes as dots
   function raw(ctx, w, h, d, C) {
     var TOP = 16, BOT = 18 + (d.mode === 'map' ? 14 : 0), n = d.shown.length, rowH = (h - TOP - BOT) / Math.max(1, n), X = function (t) { return xOf(t, d.t0, d.len, w); };
@@ -156,7 +151,8 @@ function procDraw() {
     winShades(ctx, w, h, d, C, false, top, base);   // V4: the same bands on the trace, without numbers
     grid(ctx, w, h, d.t0, d.len, C, labels); d.axes = [{ axis: 'x', label: 's' }];
     if (d.yName) { ctx.fillStyle = C.muted; ctx.font = '10px ' + SANS; ctx.textAlign = 'left'; ctx.textBaseline = 'top'; ctx.fillText(d.yName, 4, 2); d.axes.push({ axis: 'y', label: d.yName }); }   // T9: horizontal, at the top of the axis
-    label(ctx, String(Math.round(mx * 1000) / 1000), top, C); label(ctx, '0', base, C);
+    label(ctx, String(Math.round(mx * 1000) / 1000), top, C); label(ctx, String(Math.round(mx * 500) / 1000), (top + base) / 2, C); label(ctx, '0', base, C);   // V8.1: three tick labels
+    if (d.yName) d.axes[d.axes.length - 1].ticks = ['0', String(Math.round(mx * 500) / 1000), String(Math.round(mx * 1000) / 1000)];
     // bin k covers [kt0 + k dt, kt0 + (k + 1) dt) seconds, drawn on the views' common time axis
     var pw = d.dt / d.len * (w - PAD.l - PAD.r), xk = function (k) { return xOf(d.kt0 + k * d.dt, d.t0, d.len, w); };
     ctx.save(); ctx.beginPath(); ctx.rect(PAD.l, 0, w - PAD.l - PAD.r, h); ctx.clip();
@@ -172,8 +168,9 @@ function procDraw() {
   function ifr(ctx, w, h, d, C) {
     d.yName = 'spikes per bin per electrode'; bars(ctx, w, h, d, C, d.x, true, true);
     ctx.strokeStyle = C.flag; ctx.lineWidth = 1.5; ctx.fillStyle = C.flag; ctx.font = '11px ' + SANS; ctx.textAlign = 'left'; ctx.textBaseline = 'top';
-    d.bounds.forEach(function (b) { var x = Math.round(xOf(b.t, d.t0, d.len, w)) + 0.5; ctx.beginPath(); ctx.moveTo(x, d.top); ctx.lineTo(x, h - 18); ctx.stroke();
-      ctx.fillText(b.label, x + 4, d.top); });
+    d.bounds.forEach(function (b) { if (b.t < d.t0 || b.t > d.t0 + d.len) return;   // D-236: a boundary outside the time shown is not drawn (the navigator can narrow it)
+      var x = Math.round(xOf(b.t, d.t0, d.len, w)) + 0.5; ctx.beginPath(); ctx.moveTo(x, d.top); ctx.lineTo(x, h - 18); ctx.stroke();
+      var tw = ctx.measureText(b.label).width; ctx.fillText(b.label, x + 4 + tw > w - 2 ? x - 4 - tw : x + 4, d.top); });
   }
   // the overview strip of the whole recording, the preview span shaded
   function overview(ctx, w, h, d, C) {
@@ -225,8 +222,8 @@ function procDraw() {
     d.drawn = drawn; return drawn;
   }
   // The probe: the drawn patch of the grid at its pitch, used only to choose electrodes. Marks as in the data
-  // inspector: chosen a filled square, below the lower threshold a dashed ring, above the upper one a triangle,
-  // excluded by hand a cross; the region shown a small dot; the keyboard's focus a ring.
+  // inspector's, as the probe window's: each electrode's status outline (G9), the chosen ones' ring, its subregion's dot (V5.1),
+  // the keyboard's focus a ring.
   function probe(ctx, w, h, d, C) {
     var g = d.geo; ctx.font = '10px ' + MONO; d.marks = [];
     d.cells.forEach(function (q) { var x = g.x0 + q.c * g.cs, y = g.y0 + q.r * g.cs;
@@ -286,16 +283,22 @@ function procDraw() {
   // The whole well: the histogram of the statistic over the electrodes counted (numpy's Sturges bins); with
   // smoothing, the kernel density at the histogram's scale (f(x) n w) over lighter bars.
   function well(ctx, w, h, d, C) {
-    var Hh = d.hist, L = 16, Rr = w - 16, base = h - 28, top = 22; ctx.font = '11px ' + MONO;
+    var Hh = d.hist, L = 50, Rr = w - 16, base = h - 30, top = 22; ctx.font = '11px ' + MONO; d.axes = [];
     ctx.strokeStyle = C.line; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(L, base + 0.5); ctx.lineTo(Rr, base + 0.5); ctx.stroke();
     ctx.fillStyle = C.muted; ctx.textBaseline = 'top'; ctx.textAlign = 'left'; ctx.fillText(d.lab.n, L, 4);
-    ctx.textBaseline = 'bottom'; ctx.fillText(d.lab.lo, L, h - 2); ctx.textAlign = 'right'; ctx.fillText(d.lab.hi, Rr, h - 2);
     if (!Hh) return; var mx = Math.max.apply(null, Hh.counts); if (d.kde) mx = Math.max(mx, Math.max.apply(null, d.kde.f) * d.kde.scale); if (mx <= 0) mx = 1;
+    // V8.1 (D-238): the y axis, the count of electrodes per bin (the density, when smoothed, at the same scale: f(x) n w),
+    // with at least three tick labels; the x axis, the statistic in its unit, with three ticks (its two ends and the middle)
+    valueAxisY(ctx, L, top, base, mx, 'electrodes per bin', C, d, h);
     var X = function (x) { return L + (x - Hh.lo) / (Hh.hi - Hh.lo) * (Rr - L); }, Y = function (c) { return base - c / mx * (base - top); };
+    ctx.font = '11px ' + MONO; ctx.fillStyle = C.muted; ctx.strokeStyle = C.line; ctx.textBaseline = 'bottom';
+    [[Hh.lo, d.lab.lo, 'left'], [(Hh.lo + Hh.hi) / 2, d.lab.mid, 'center'], [Hh.hi, d.lab.hi, 'right']].forEach(function (q) { var x = Math.round(X(q[0])) + 0.5; ctx.beginPath(); ctx.moveTo(x, base); ctx.lineTo(x, base + 4); ctx.stroke(); ctx.textAlign = q[2]; ctx.fillText(q[1], x, h - 13); });
+    ctx.font = '10px ' + SANS; ctx.textAlign = 'center'; ctx.fillText(d.lab.q, (L + Rr) / 2, h - 1);
+    d.axes.push({ axis: 'x', label: d.lab.q, ticks: [d.lab.lo, d.lab.mid, d.lab.hi] });
     ctx.fillStyle = C.accent; ctx.globalAlpha = d.kde ? 0.3 : 0.75;
     Hh.counts.forEach(function (c, k) { if (!c) return; var x0 = X(Hh.edges[k]), x1 = X(Hh.edges[k + 1]); ctx.fillRect(x0 + 1, Y(c), Math.max(1, x1 - x0 - 2), base - Y(c)); }); ctx.globalAlpha = 1;
     if (d.kde) { ctx.strokeStyle = C.accent; ctx.lineWidth = 2; ctx.beginPath(); d.kde.t.forEach(function (t, k) { var y = Y(d.kde.f[k] * d.kde.scale); if (k) ctx.lineTo(X(t), y); else ctx.moveTo(X(t), y); }); ctx.stroke(); }
-    var sm = d.M.summary; if (sm.n) { ctx.strokeStyle = C.ink; ctx.lineWidth = 1.5; [sm.q1, sm.med, sm.q3].forEach(function (v, k) { var x = Math.round(X(v)) + 0.5; ctx.beginPath(); ctx.moveTo(x, base + 2); ctx.lineTo(x, base + (k === 1 ? 10 : 6)); ctx.stroke(); }); }
+    var sm = d.M.summary; if (sm.n) { ctx.strokeStyle = C.ink; ctx.lineWidth = 1.5; [sm.q1, sm.med, sm.q3].forEach(function (v, k) { var x = Math.round(X(v)) + 0.5; ctx.beginPath(); ctx.moveTo(x, base - (k === 1 ? 8 : 4)); ctx.lineTo(x, base); ctx.stroke(); }); }
   }
   // The box plots: one row per statistic, each with its own scale (its two ends written in its unit), the box from
   // Q1 to Q3, the median, the whiskers, the values beyond as points.
@@ -322,8 +325,9 @@ function procDraw() {
     // (they are in the hover)
     ctx.font = '11px ' + SANS; var lines = names.map(function (t) { return wrapAll(ctx, t, w - 12); });
     // T3: the axis's two ends are never dropped: beside the name's last line when they fit, else on a line of their own
-    var endsOwn = [], ends = d.boxes.map(function (b, i) { if (b.lo === '') { endsOwn.push(false); return ''; } var last = lines[i][lines[i].length - 1]; ctx.font = '11px ' + SANS; var room = w - 12 - ctx.measureText(last).width - 12; ctx.font = '10px ' + MONO;
-      var t2 = String(b.lo).split(/[ \u00a0]/)[0] + ' – ' + String(b.hi).split(/[ \u00a0]/)[0]; endsOwn.push(ctx.measureText(t2).width > room); return t2; });   // the unit is in the name (P3: once)
+    // V8.1 (D-238): each statistic's value axis is a line under its rows with three tick labels (its two ends and the
+    // middle, bare numbers: the quantity and its unit are the block's name above), 12 px reserved for it
+    var bare = function (t) { return String(t).split(/[ \u00a0]/)[0]; }, endsOwn = d.boxes.map(function (b) { return b.lo !== ''; }), ends = d.boxes.map(function (b) { return b.lo === '' ? '' : bare(b.lo) + ' – ' + bare(b.hi); });
     // the full drawing may be taller than the canvas (its scroller): laid out at its full height, drawn at the offset
     // d.stTop, a line drawn only when it lies whole inside the canvas
     d.ends = ends; d.endsOwn = endsOwn;
@@ -338,8 +342,14 @@ function procDraw() {
       ctx.font = '11px ' + SANS; ctx.textBaseline = 'middle'; ctx.fillStyle = C.ink; ctx.textAlign = 'left'; L.forEach(function (t, q) { if (inV(y + 9 + q * g.LH, 12)) ctx.fillText(t, 6, y + 9 + q * g.LH); });
       d.axes.push({ axis: 'x', label: names[i] });
       if (i) { ctx.strokeStyle = C.hair || C.line; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(4, Math.round(y) + 0.5); ctx.lineTo(w - 4, Math.round(y) + 0.5); ctx.stroke(); }
-      var yr = y + L.length * g.LH + (endsOwn[i] ? 12 : 0) + 4;
-      if (ends[i]) { ctx.font = '10px ' + MONO; ctx.fillStyle = C.muted; ctx.textAlign = 'right'; var ye = y + 9 + (L.length - 1 + (endsOwn[i] ? 1 : 0)) * g.LH; if (inV(ye, 12)) ctx.fillText(ends[i], w - 8, ye); }
+      var yr = y + L.length * g.LH + 4;
+      var narrow = false; if (b.vlo !== null) { var hi0 = b.vhi === b.vlo ? b.vlo + 1 : b.vhi, xa = function (v) { return x0 + (v - b.vlo) / (hi0 - b.vlo) * (x1 - x0); }, ya = yr + g.k * g.P + 1, tk = [[b.vlo, bare(b.lo), 'left'], [(b.vlo + hi0) / 2, bare(b.mid), 'center'], [hi0, bare(b.vhi === b.vlo ? '' : b.hi), 'right']];
+        if (inV(ya + 6, 12)) { ctx.strokeStyle = C.line; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(x0, Math.round(ya) + 0.5); ctx.lineTo(x1, Math.round(ya) + 0.5); ctx.stroke(); ctx.font = '10px ' + MONO; ctx.fillStyle = C.muted; ctx.textBaseline = 'top';
+          // the middle label only where it clears the two ends by 8 px (a narrow panel keeps its tick mark and the ends)
+          var wl = ctx.measureText(tk[0][1]).width, wm = ctx.measureText(tk[1][1]).width, wr = ctx.measureText(tk[2][1]).width, xm = xa(tk[1][0]);
+          narrow = xm - wm / 2 < x0 + wl + 8 || xm + wm / 2 > x1 - wr - 8;
+          tk.forEach(function (q, j) { var xx = Math.round(xa(q[0])) + 0.5; ctx.beginPath(); ctx.moveTo(xx, ya); ctx.lineTo(xx, ya + 3); ctx.stroke(); if (j === 1 && narrow) return; ctx.textAlign = q[2]; ctx.fillText(q[1], xx, ya + 2); }); }
+        d.axes[d.axes.length - 1].ticks = tk.filter(function (q, j) { return !(j === 1 && narrow); }).map(function (q) { return q[1]; }).filter(function (t) { return t !== ''; }); d.axes[d.axes.length - 1].narrow = narrow; }
       var lo = b.vlo, hi = b.vhi; if (lo === null) { ctx.fillStyle = C.muted; ctx.textAlign = 'left'; if (inV(yr + g.P / 2, 12)) ctx.fillText('—', x0, yr + g.P / 2); return; } if (hi === lo) hi = lo + 1;
       var X = function (v) { return x0 + (v - lo) / (hi - lo) * (x1 - x0); };
       // S1 (round 6): each recording's row in two lanes: the box above (its whiskers and median), the dots in a strip
@@ -365,10 +375,16 @@ function procDraw() {
   // a name on two lines: as many words as fit on the first, the rest (cut with an ellipsis) on the second
   function wrap2(ctx, t, wmax) { var w = String(t).split(' '), a = w[0], i = 1; while (i < w.length && ctx.measureText(a + ' ' + w[i]).width <= wmax) { a += ' ' + w[i]; i++; } return [fit(ctx, a, wmax), w.slice(i).join(' ')]; }
   function fit(ctx, t, wmax) { if (ctx.measureText(t).width <= wmax) return t; while (t.length > 1 && ctx.measureText(t + '…').width > wmax) t = t.slice(0, -1); return t + '…'; }
-  // V2.6: an electrode's subregion mark (its shape and hue, d.hues[j % 3]), or the plain dot; the marks drawn are kept
-  // in d.marks for the check
-  function regMark(ctx, q, x, y, cs, d, C) { var j = q.reg === undefined || q.reg === null ? -1 : q.reg, col = j < 0 ? C.muted : (d.hues ? d.hues[j % d.hues.length] : C.ink);
-    var sh = regionMark(ctx, j, x + cs / 2, y + cs / 2, Math.max(2, cs * 0.2), col); (d.marks = d.marks || []).push({ e: q.e, reg: j, shape: sh, col: col }); }
+  // D-236 V5.1: an electrode's subregion is a small filled dot in the subregion's colour (d.regCols[j], the frame's one
+  // table, region_colors.json); an electrode in no subregion keeps the plain neutral dot. No shapes. The marks drawn
+  // are kept in d.marks for the check.
+  // While a row of the regions panel is hovered or focused (d.hiReg), that subregion's dots are ringed in ink and every
+  // other dot is dimmed, so that the list and the drawing read together.
+  function regMark(ctx, q, x, y, cs, d, C) { var j = q.reg === undefined || q.reg === null ? -1 : q.reg, col = j < 0 ? C.muted : d.regCols[j % d.regCols.length], r = j < 0 ? Math.max(1.1, cs * 0.08) : Math.max(2, cs * 0.21);
+    var hi = d.hiReg !== null && d.hiReg !== undefined, on = hi && j === d.hiReg;
+    ctx.save(); ctx.globalAlpha = hi && !on ? 0.28 : 1; ctx.fillStyle = col; ctx.beginPath(); ctx.arc(x + cs / 2, y + cs / 2, r, 0, 6.283185307); ctx.fill();
+    if (on) { ctx.globalAlpha = 1; ctx.strokeStyle = C.ink; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.arc(x + cs / 2, y + cs / 2, r + 2.2, 0, 6.283185307); ctx.stroke(); }
+    ctx.restore(); (d.marks = d.marks || []).push({ e: q.e, reg: j, kind: 'dot', r: r, col: col, dim: hi && !on, ring: on }); }
   // The probe panel: every electrode's status outline (G9), the selected ones' ring, its subregion's mark (V2.6); while
   // a rectangle is dragged, its outline.
   function pprobe(ctx, w, h, d, C) { var g = probeGeo(w, h, d.P); d.geo = g; d.marks = [];
@@ -392,7 +408,44 @@ function procDraw() {
     d.starts.forEach(function (s0, j) { var lb = (X(s0 + d.W) - X(s0) > 70 ? 'window ' : '') + (j + 1), tw = ctx.measureText(lb).width, x = X(s0) + 4;   // a label only where it fits
       if (x > lastEnd + 4 && x + tw <= Math.min(Rr, X(s0 + d.W)) - 2) { ctx.fillText(lb, x, top + 2); lastEnd = x + tw; } });
   }
-  var VIEWS = { raw: raw, raster: raster, counts: counts, ifr: ifr, overview: overview, stack: stack, probe: probe, big: big, map: map, well: well, pprobe: pprobe, windows: windows, stats: stats };
+  // D-236 V5.4: the time navigator's strip. The whole recording [0, T] across the width; the activity profile (the
+  // frame's per-second overview) as a soft filled curve, quiet outside the preview span and in ink inside it; the
+  // extraction's windows as faint bands along the top (--accent2, alternating) and the bursts, once detected, as short
+  // marks along the bottom (--accent3); time ticks with the unit after the last; the pointer's time on hover. The
+  // selection window itself is DOM (focusable, with its handles), laid over this strip.
+  // Fritsch-Carlson monotone slopes for the points (x_k, y_k): secant slopes; a slope is 0 where the secants change sign
+  // or one is 0; otherwise their harmonic-type mean, limited so that the cubic does not overshoot (alpha^2 + beta^2 <= 9)
+  function monoSlopes(x, y) { var n = x.length, dl = [], m = []; for (var k = 0; k < n - 1; k++) dl.push((y[k + 1] - y[k]) / Math.max(1e-9, x[k + 1] - x[k]));
+    for (k = 0; k < n; k++) m.push(k === 0 ? (dl[0] || 0) : k === n - 1 ? dl[n - 2] : (dl[k - 1] * dl[k] <= 0 ? 0 : (dl[k - 1] + dl[k]) / 2));
+    for (k = 0; k < n - 1; k++) { if (dl[k] === 0) { m[k] = 0; m[k + 1] = 0; continue; } var al = m[k] / dl[k], be = m[k + 1] / dl[k], t2 = al * al + be * be; if (t2 > 9) { var tt = 3 / Math.sqrt(t2); m[k] = tt * al * dl[k]; m[k + 1] = tt * be * dl[k]; } }
+    return m; }
+  function tnav(ctx, w, h, d, C) {
+    var top = 3, base = h - 17, X = function (t) { return t / d.T * w; }, a = X(d.span[0]), b = X(d.span[1]); d.axes = [{ axis: 'x', label: 's' }];
+    ctx.fillStyle = C.ground; ctx.globalAlpha = 0.55; ctx.fillRect(0, top, a, base - top); ctx.fillRect(b, top, w - b, base - top); ctx.globalAlpha = 1;   // outside the span: the ground, dimmed
+    (d.wins || []).forEach(function (q, i) { var x0 = X(q[0]), x1 = X(q[1]); ctx.fillStyle = C.accent2 || C.accent; ctx.globalAlpha = i % 2 ? 0.28 : 0.5; ctx.fillRect(x0, top, Math.max(1, x1 - x0 - 1), 3); }); ctx.globalAlpha = 1;
+    d.drawnWins = (d.wins || []).length;
+    // the gate of D-236: the same per-second points, joined by a MONOTONE cubic (Fritsch and Carlson 1980): between two
+    // points the curve stays between their values, so it never overshoots, and never goes below zero; a filled area,
+    // a hairline top edge, the part under the selection window in the ink colour
+    if (d.ov && d.ov.length) { var n = d.ov.length, mx = 0; d.ov.forEach(function (v) { if (v > mx) mx = v; }); if (mx <= 0) mx = 1; var Y = function (v) { return base - 2 - v / mx * (base - top - 10); };
+      var px = [], py = []; for (var k = 0; k < n; k++) { px.push(X(Math.min(d.T, k + 0.5))); py.push(Y(Math.max(0, d.ov[k]))); }
+      var m = monoSlopes(px, py);
+      var curve = function () { for (var k = 0; k < n - 1; k++) { var hh = px[k + 1] - px[k]; ctx.bezierCurveTo(px[k] + hh / 3, py[k] + m[k] * hh / 3, px[k + 1] - hh / 3, py[k + 1] - m[k + 1] * hh / 3, px[k + 1], py[k + 1]); } };
+      var area = function () { ctx.beginPath(); ctx.moveTo(0, base); ctx.lineTo(0, py[0]); ctx.lineTo(px[0], py[0]); curve(); ctx.lineTo(w, py[n - 1]); ctx.lineTo(w, base); ctx.closePath(); };
+      ctx.save(); area(); ctx.fillStyle = C.muted; ctx.globalAlpha = 0.16; ctx.fill(); ctx.restore();
+      var sa = X(d.sel[0]), sb = X(d.sel[1]); ctx.save(); ctx.beginPath(); ctx.rect(sa, 0, Math.max(1, sb - sa), h); ctx.clip(); area(); ctx.fillStyle = C.ink; ctx.globalAlpha = 0.3; ctx.fill(); ctx.restore();
+      ctx.save(); ctx.strokeStyle = C.muted; ctx.globalAlpha = 0.55; ctx.lineWidth = 0.8; ctx.beginPath(); ctx.moveTo(0, py[0]); ctx.lineTo(px[0], py[0]); curve(); ctx.lineTo(w, py[n - 1]); ctx.stroke(); ctx.restore(); d.profile = n; d.slopes = m; d.py = py; }
+    ctx.strokeStyle = C.line; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(0, base + 0.5); ctx.lineTo(w, base + 0.5); ctx.stroke();
+    ctx.strokeStyle = C.hair2 || C.line; ctx.beginPath(); ctx.moveTo(Math.round(a) + 0.5, top); ctx.lineTo(Math.round(a) + 0.5, base); ctx.moveTo(Math.round(b) - 0.5, top); ctx.lineTo(Math.round(b) - 0.5, base); ctx.stroke();
+    d.drawnBursts = 0; ctx.fillStyle = C.accent3 || C.accent; (d.bursts || []).forEach(function (q) { var x0 = X(q[0]), x1 = X(q[1]); ctx.globalAlpha = 0.85; ctx.fillRect(x0, base - 5, Math.max(1.5, x1 - x0), 4); d.drawnBursts++; }); ctx.globalAlpha = 1;
+    var step = [0.5, 1, 2, 5, 10, 20, 30, 60, 120, 300].filter(function (q) { return d.T / q <= Math.max(4, Math.floor(w / 70)); })[0] || 600;
+    ctx.fillStyle = C.muted; ctx.font = '10px ' + MONO; ctx.textBaseline = 'top';
+    for (var t = 0; t <= d.T + 1e-9; t += step) { var x = Math.round(X(t)) + 0.5; ctx.strokeStyle = C.line; ctx.beginPath(); ctx.moveTo(x, base); ctx.lineTo(x, base + 3); ctx.stroke();
+      var last = t + step > d.T + 1e-9, lb = String(Math.round(t * 100) / 100) + (last ? ' s' : ''), tw = ctx.measureText(lb).width; ctx.textAlign = 'left'; ctx.fillText(lb, Math.max(1, Math.min(w - tw - 1, x - tw / 2)), base + 4); }
+    if (d.hover !== null && d.hover !== undefined && !d.drag) { var xh = Math.round(X(d.hover)) + 0.5; ctx.strokeStyle = C.ink; ctx.globalAlpha = 0.55; ctx.setLineDash([2, 2]); ctx.beginPath(); ctx.moveTo(xh, top); ctx.lineTo(xh, base); ctx.stroke(); ctx.setLineDash([]); ctx.globalAlpha = 1;
+      d.hoverX = xh; }
+  }
+  var VIEWS = { tnav: tnav, raw: raw, raster: raster, counts: counts, ifr: ifr, overview: overview, stack: stack, probe: probe, big: big, map: map, well: well, pprobe: pprobe, windows: windows, stats: stats };
   function draw(ctx, view, w, h, dpr, d, C, wait, spin) {
     if (C.sans) SANS = C.sans;
     clear(ctx, w * dpr, h * dpr, C);
@@ -402,6 +455,6 @@ function procDraw() {
     // nothing to draw: the panel's own line (HTML) says why (D-232: before a step is run); the canvas stays blank
     if (wait) waiting(ctx, w, h, C, wait.t, wait.calm, spin);
   }
-  return { SHAPES: SHAPES, regionMark: regionMark, draw: draw, envAbsMax: envAbsMax, barValue: barValue, xOf: xOf, PAD: PAD, PL: 92, BL: 64, mapGeo: mapGeo, probeGeo: probeGeo, statsGeo: statsGeo, jitter: jitter };
+  return { monoSlopes: monoSlopes, draw: draw, envAbsMax: envAbsMax, barValue: barValue, xOf: xOf, PAD: PAD, PL: 92, BL: 64, mapGeo: mapGeo, probeGeo: probeGeo, statsGeo: statsGeo, jitter: jitter };
 }
 if (typeof module !== 'undefined') module.exports = procDraw;

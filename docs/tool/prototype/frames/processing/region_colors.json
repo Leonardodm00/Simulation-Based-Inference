@@ -1,0 +1,213 @@
+{
+ "_note": "Nine subregion dot colours per palette (make_regions.js; contract V5.1). colors: the list as drawn, subregion 1 first. minAdjacent: the smallest OKLab distance x 100 between neighbours in the list, normal vision; minAdjacentCvd: the same, the worst of normal, protan, deutan; minPair: over every pair, normal vision.",
+ "palettes": {
+  "forest": {
+   "mode": "light",
+   "surface": "#FBF8F5",
+   "colors": [
+    "#0A87A8",
+    "#AF6609",
+    "#AD588F",
+    "#8C2C2F",
+    "#069486",
+    "#613C8D",
+    "#726803",
+    "#5078C7",
+    "#478D43"
+   ],
+   "L": 0.51,
+   "minAdjacent": 16.7,
+   "minAdjacentCvd": 14.9,
+   "minPair": 7.5,
+   "chroma": [
+    0.106,
+    0.13,
+    0.13,
+    0.13,
+    0.106,
+    0.131,
+    0.106,
+    0.13,
+    0.129
+   ],
+   "lightness": [
+    0.579,
+    0.58,
+    0.58,
+    0.439,
+    0.599,
+    0.44,
+    0.511,
+    0.581,
+    0.58
+   ],
+   "hue": [
+    223,
+    63,
+    342,
+    23,
+    183,
+    302,
+    103,
+    263,
+    143
+   ]
+  },
+  "teal": {
+   "mode": "light",
+   "surface": "#FBF8F5",
+   "colors": [
+    "#079A94",
+    "#842D5C",
+    "#7F8002",
+    "#0886B0",
+    "#865400",
+    "#9262B3",
+    "#02642B",
+    "#384B99",
+    "#BB584A"
+   ],
+   "L": 0.51,
+   "minAdjacent": 20.7,
+   "minAdjacentCvd": 17.2,
+   "minPair": 8.4,
+   "chroma": [
+    0.106,
+    0.13,
+    0.126,
+    0.113,
+    0.106,
+    0.13,
+    0.121,
+    0.129,
+    0.131
+   ],
+   "lightness": [
+    0.62,
+    0.44,
+    0.58,
+    0.581,
+    0.491,
+    0.58,
+    0.44,
+    0.441,
+    0.58
+   ],
+   "hue": [
+    190,
+    350,
+    110,
+    229,
+    70,
+    310,
+    150,
+    270,
+    30
+   ]
+  },
+  "rose": {
+   "mode": "dark",
+   "surface": "#121212",
+   "colors": [
+    "#B14E4D",
+    "#D3873A",
+    "#02ACD4",
+    "#7E7305",
+    "#AB86DE",
+    "#A44F86",
+    "#68B063",
+    "#476FBD",
+    "#079486"
+   ],
+   "L": 0.62,
+   "minAdjacent": 15.9,
+   "minAdjacentCvd": 13.6,
+   "minPair": 8.9,
+   "chroma": [
+    0.13,
+    0.13,
+    0.128,
+    0.114,
+    0.131,
+    0.131,
+    0.131,
+    0.13,
+    0.105
+   ],
+   "lightness": [
+    0.551,
+    0.689,
+    0.69,
+    0.549,
+    0.689,
+    0.551,
+    0.691,
+    0.551,
+    0.599
+   ],
+   "hue": [
+    23,
+    63,
+    222,
+    103,
+    302,
+    343,
+    143,
+    262,
+    183
+   ]
+  },
+  "olive": {
+   "mode": "dark",
+   "surface": "#121212",
+   "colors": [
+    "#687C04",
+    "#089CA3",
+    "#936906",
+    "#41A5E4",
+    "#AC4C6E",
+    "#BF7FCD",
+    "#DE7D5A",
+    "#6566BB",
+    "#3FB480"
+   ],
+   "L": 0.62,
+   "minAdjacent": 16.6,
+   "minAdjacentCvd": 15.8,
+   "minPair": 8.4,
+   "chroma": [
+    0.13,
+    0.106,
+    0.112,
+    0.13,
+    0.13,
+    0.131,
+    0.13,
+    0.13,
+    0.131
+   ],
+   "lightness": [
+    0.551,
+    0.63,
+    0.55,
+    0.691,
+    0.549,
+    0.69,
+    0.689,
+    0.55,
+    0.691
+   ],
+   "hue": [
+    120,
+    201,
+    80,
+    240,
+    0,
+    320,
+    40,
+    281,
+    161
+   ]
+  }
+ }
+}
