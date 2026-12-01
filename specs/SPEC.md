@@ -110,7 +110,9 @@ for the tester.
   31 checks); tested by the integration tester at 39e6f66 (report 2026-11-28_0013);
   nothing run on davinci. [2026-11-28] Also block 47 (`sbitool/verify.py`) and block 48
   (`sbitool/training_info.py`, the bundle's format 2): block 47 tested at 85ca1b1 (reports
-  2026-11-28_0151 and 2026-11-28_1330); block 48 smoke-tested, not yet seen by a tester.
+  2026-11-28_0151 and 2026-11-28_1330); block 48 smoke-tested, not yet seen by a tester. [2026-12-01, the tester's S1: blocks 49 to 51, 55 to 61, 63 to 65 and 67 to 72
+  (every module under `sbitool/`, `sbitool/web/` included) are covered and were seen by the tester of
+  2026-12-01_0052 at 34981c8; blocks 73 and 74 are smoke-tested only; blocks 52 to 54 are being built.]
 
 ## 1. Scientific goal
 
@@ -9933,7 +9935,8 @@ the session engine (block 49). The definitions are those the prototypes were che
 - Custom code: the assembly of the harmonic system (no library function fills a grid by the discrete
   Laplace equation with a mask: `scipy.interpolate` has no such method and scikit-image's `inpaint` is
   biharmonic, which is another definition); the pixel-column ranges. Marked `# Custom:`.
-- Test oracles: `isi_histogram` equal to the bars `spikeinterface.widgets.plot_isi_distribution` draws
+- Test oracles: `isi_histogram`'s `density` (not its `counts`: the library's widget draws `numpy.histogram(...,
+  density=True)`; the tester's S3, 2026-12-01) equal to the bars `spikeinterface.widgets.plot_isi_distribution` draws
   (backend matplotlib, Agg) on a `NumpySorting` of the same trains, for three (window, bin) pairs, and the
   empty and one-spike trains; `kde` equal to `gaussian_kde` called directly, h equal to c n^(-1/5)
   numpy.std(v, ddof=1) to 1e-12 relative, and its None cases; `box` equal to
@@ -10741,6 +10744,48 @@ Common to both (each block owns one page; they are built in parallel):
   `density` (the implementer's permission check refused the command; not run on its behalf; with the
   user).
 
+### Block 75: the fixes after the independent check of 2026-12-01
+
+- Purpose: the findings of `specs/test_reports/2026-12-01_0052_incremental.md` (at 34981c8: PASS WITH ISSUES),
+  settled by the orchestrator as issues (coding directive 7). The report's reproducers are on the branch
+  `tester/2026-12-01_d226` under `tests/spec/` (read there, not merged).
+- F1 (MAJOR; S2). Block 49's amendment 2 is built now: `Session.windows(t0=None, t1=None, progress=None)`
+  and `Session.infer(..., progress=None)` report with block 71's record through a `progress.Reporter`
+  (`progress.null()` when None): operation "windows" with the stages "regions", "trace", "cut" (each of
+  total 1); operation "infer" with one stage per member network, "member k of M", whose units are the
+  windows sampled when the inference code gives a hook per window or per batch, else total 1 per
+  member (the implementer reads `sbitool/infer.py` and says which); the values returned are unchanged
+  bit for bit. `Session.statistics` stays without it (it returns at once; block 50 does not list it as
+  long). File: `sbitool/session.py`; oracle in `test_smoke_tool_session.py` (one added check: the
+  records' operation, stages and order; a job through block 50's app on the real session ends "done"
+  with the result a direct call gives).
+- F2 (MINOR; S6). The listing never lists the store: `recordings.listing.list_recordings` leaves out a
+  path whose base name is `cache.STORE_DIR` = "sbitool_cache" (the constant moves to `cache.py`, used by
+  `default_root`), for both adapters. Files: `sbitool/recordings/listing.py`, `sbitool/cache.py`; one
+  added check in `test_smoke_tool_cache.py` (a folder with a store beside two recordings, a glob `*`).
+- F3 (MINOR). The package's suites do not take a machine's lock themselves: `_heavy` in
+  `test_smoke_tool_web.py` wraps a command in `flock <file>` only when the environment variable
+  `SBITOOL_TEST_LOCK` names the file, and never when `SBITOOL_TEST_LOCK_HELD` is set (the caller holds
+  it); without the variable, no lock. (On this machine a caller runs a suite under `flock
+  /tmp/heavy.lock`; the suite then starts Chrome inside the lock the caller holds.) Files:
+  `test_smoke_tool_web.py`, and `test_smoke_tool_draw.py` where it relies on it.
+- F5 (NOTE). `test_smoke_tool_draw.py` prints its table in the package's format (`| check | result |
+  seconds |` with the `|---|---|---|` row and the line "N of M checks pass in S s"), so that `sbitool
+  smoke` reads its counts.
+- S5. `panels.grid` from positions refuses two electrodes at one position (PanelsError naming both); from
+  a grid, two ids in one cell cannot happen. File `sbitool/panels.py`; one added case in its suite.
+- F7 (NOTE). `sbitool/requirements.txt`: the packages the modules import -- numpy, scipy, torch,
+  safetensors, PyYAML, spikeinterface, probeinterface, flask, tqdm, matplotlib, and whichever else an
+  import in `sbitool/` names (the implementer greps the imports) -- one per line, each with the version
+  installed here as a comment ("tested with"), no pin.
+- F4 (MINOR). `hpc/pipeline/README.md` line 1352: the schema suite's pass line is "6 of 6 checks pass".
+- F6 (NOTE): recorded as known in block 65; not changed.
+- Test: the suites named; and, read from the tester's branch, its four failing reproducers pass against
+  the fixed code when run from a scratch copy (`git show tester/2026-12-01_d226:tests/spec/<file>`): say
+  which were run and their result.
+- Depends on: 49, 50, 71, 58, 70, 51, 72. Roadmap `tool`, step S6.
+- Status: drafted (2026-12-01).
+
 ## 6. Pipeline entry points
 
 | Command | Purpose | Minimal configuration for testing | Expected runtime |
@@ -10775,6 +10820,9 @@ Common to both (each block owns one page; they are built in parallel):
 | `python3 -m sbitool windows --bundle FILE --recording PATH --adapter ptrain\|spikeinterface [--option KEY=VALUE] --out windows.npz`; `infer --bundle FILE (--windows windows.npz \| --recording PATH --adapter NAME) --out DIR [--n-post N] [--seed S]`; `device-figure --bundle FILE --recording PATH --adapter NAME --out DIR [--subregion j --window i]` | blocks 43 to 46 (2026-11-27/28): a recording cut into a bundle's windows, the inference, the device and one window as figures | the Sbi-extractor's checkout (`SBIX_DIR` or `SBIX_CLONE`); spikeinterface for its adapter; the training environment for `infer` | seconds |
 | `python3 -m sbitool verify --bundle FILE --config <tag>.json --eval-config <tag>_rec_eval.json --ensemble <name> [--bank NAME] [--max-rows N] [--out DIR]`; `python3 sbitool/tests/test_smoke_tool_verify.py` | block 47 (2026-11-28, D-181): a bundle's inference on the project's recording banks compared with the evaluation's files; the tool's check on davinci | the training environment, safetensors; blocks 35 and 36's outputs of the project; torch's threads set to the evaluation's | the recording banks' sampling again (seconds on the fixture; with `--max-rows`, a few batches) |
 | `python3 sbitool/tests/test_smoke_tool_schema.py`, `test_smoke_tool_recordings.py`, `test_smoke_tool_card.py`, `test_smoke_tool_windows.py`, `test_smoke_tool_bundle.py`, `test_smoke_tool_infer.py`, `test_smoke_tool_figures.py` | blocks 40 to 46: the tool's smoke tests (4, 4, 6, 4, 5, 5, 3 checks) | `SBIX_CLONE=<the Sbi-extractor's checkout>`; the training environment; the fixture of blocks 33-38 (`REC_FIXTURE` to reuse a kept one) | about a minute in all |
+| `python3 -m sbitool smoke [--list] [--with-pipeline] [--timeout S] [SUITE ...]` | block 57: every package suite (`sbitool/tests/test_smoke_tool_*.py`, 27 on 2026-12-01: blocks 40 to 74) one after the other, one table | the Sbi-extractor's checkout (SBIX_CLONE) for the suites that cut recordings; node and Chrome for the web and draw suites (each SKIPs with its reason without them) | about twenty minutes for all |
+| `python3 -m sbitool run <configuration>.json [--local] [--until STAGE] [--skip STAGE ...] [--follow]` | block 55: the smoke tests, the pipeline's dry run, the chain; `--local` through block 56's runner | a project's configuration; on a computer without conda, `SKIP_CONDA=1` for the dry run | the dry run: seconds |
+| `python3 -m sbitool view [--recordings FOLDER --adapter NAME [--pattern GLOB] [--option KEY=VALUE ...]] [--bundle FILE --recording PATH] [--port N] [--no-browser]` | blocks 50 to 54: the viewer's server on 127.0.0.1 and its pages | a folder of recordings, or a bundle and a recording; Flask | serves until interrupted |
 
 ## 7. Not executable in the sandbox
 
