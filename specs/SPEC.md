@@ -6155,7 +6155,17 @@ because 33 to 76 are taken on `sci/tool`.
 - Validation: the Sbi-extractor's T11f (None accepted; below `mfr_threshold`, NaN, inf refused), plus here:
   every committed configuration under `hpc/` that holds a cohort block loads unchanged, and the DSN's
   existing suites that construct a `CohortConfig` pass.
-- Status: drafted (interface 2026-12-01; wave P, block P1).
+- Settled at the gate (2026-12-01; D-231): the check also runs on an empty cohort; the module imports `math`.
+  The implementer's list: `ExperimentConfig.to_dict` / `to_json` (`hpc/dsn/config.py`, dataclasses.asdict)
+  writes `"mfr_max": null` into every serialised cohort block (through `analysis/make_refit_batch.py`,
+  `analysis/config_from_trial.py`, `checkpoint.py`, `search.py`); `config_from_dict` reads it; nothing else
+  in `hpc/` iterates the class's fields. No consumer refuses the key with matched versions; an Sbi-extractor
+  paired with a DSN tree older than this block refuses a file written by the new `to_json`: deliver the two
+  repositories together.
+- Status: implemented 2026-12-01 (an implementer agent; `c29be7e`); verified: the Sbi-extractor's T11f; the 10
+  committed configurations under `hpc/` with a cohort block load unchanged (through `load_cohort` and through
+  `ExperimentConfig.from_json`); `Smoke_Tests/smoke_test_cohort_fields.py` passes. `smoke_test_mea_specs.py`
+  fails its check G identically before this block (not caused by it, not fixed).
 
 ## 6. Pipeline entry points
 
