@@ -1,0 +1,180 @@
+{
+ "frame": "/home/claude/work/frames_d232/diag/Diagnostics.dc.html",
+ "sizes": [
+  "1440x900",
+  "1280x800",
+  "1100x760"
+ ],
+ "props": {
+  "layer": "standard"
+ },
+ "steps": [
+  {
+   "name": "rest",
+   "screenshot": true,
+   "audit": true,
+   "wait": "idle"
+  },
+  {
+   "name": "settings",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:settings-open",
+   "check": {
+    "exists": [
+     "tour:settings-menu"
+    ]
+   }
+  },
+  {
+   "name": "settings-close",
+   "key": "Escape",
+   "check": {
+    "absent": [
+     "tour:settings-menu"
+    ]
+   }
+  },
+  {
+   "name": "overconfident",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:ex-overconfident"
+  },
+  {
+   "name": "biased",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:ex-biased"
+  },
+  {
+   "name": "calibrated",
+   "click": "tour:ex-calibrated"
+  },
+  {
+   "name": "info",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:info-sbc",
+   "check": {
+    "exists": [
+     "tour:popover-info"
+    ]
+   }
+  },
+  {
+   "name": "info-close",
+   "key": "Escape",
+   "check": {
+    "absent": [
+     "tour:popover-info"
+    ]
+   }
+  },
+  {
+   "name": "more",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:more-sbc",
+   "check": {
+    "exists": [
+     "tour:popover"
+    ]
+   }
+  },
+  {
+   "name": "more-close",
+   "key": "Escape"
+  },
+  {
+   "name": "model",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:rail-model",
+   "check": {
+    "exists": [
+     "tour:page-model"
+    ]
+   }
+  },
+  {
+   "name": "arrange",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:rail-arrange",
+   "check": {
+    "exists": [
+     "tour:page-arrange"
+    ]
+   }
+  },
+  {
+   "name": "settings-page",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:rail-settings",
+   "check": {
+    "exists": [
+     "tour:page-settings"
+    ]
+   }
+  },
+  {
+   "name": "tutorials",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:tutorials",
+   "check": {
+    "exists": [
+     "tour:tour-list"
+    ]
+   }
+  },
+  {
+   "name": "close-page",
+   "click": "tour:sheet-close",
+   "check": {
+    "absent": [
+     "tour:sheet"
+    ]
+   }
+  },
+  {
+   "name": "compute",
+   "click": "tour:compute"
+  },
+  {
+   "name": "computed",
+   "screenshot": true,
+   "audit": true,
+   "wait": 1600
+  },
+  {
+   "name": "expand",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:expand-sbc"
+  },
+  {
+   "name": "back",
+   "click": "tour:expand-sbc"
+  },
+  {
+   "name": "collapsed",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:rmenu-collapse"
+  },
+  {
+   "name": "reopen",
+   "click": "tour:rmenu-expand"
+  },
+  {
+   "name": "scrolled",
+   "screenshot": true,
+   "audit": true,
+   "eval": "document.querySelector('[data-tour=scroll]').scrollTop = 100000",
+   "wait": 300
+  }
+ ]
+}
