@@ -35,9 +35,9 @@
      "title": "The flowchart",
      "text": {
       "guided": "The analysis is a chain of steps, from the recording to the posterior. This workflow has 5 steps.",
-      "standard": "Each circle is a step with its own window; the workflow, chosen under the flowchart, decides which steps appear and in which order.",
-      "expert": "The steps of Infer from a recording: Processing, Model, Inference, Posterior, Summary. The full pipeline adds Simulation, Architecture, Optimisation, Training and Run.",
-      "author": "A model author mostly works in Full pipeline, with training, which has all 10 steps; the others use a model file."
+      "standard": "Each circle is a step with its own window; the workflow, chosen in the workflows' menu at the top, decides which steps appear and in which order.",
+      "expert": "The steps of Infer from a recording: Processing, Model, Inference, Posterior, Summary. The full pipeline adds Simulation, Architecture, Training and Run; the search itself is set in the model builder.",
+      "author": "A model author mostly works in Full pipeline, with training, which has all 9 steps; the others use a model file."
      }
     },
     {
@@ -52,27 +52,27 @@
     },
     {
      "target": "step-model",
-     "title": "Why a step needs attention",
+     "title": "Its substeps",
      "text": {
-      "guided": "Point at Model (or move the focus to it with the Tab key): its reason appears under the flowchart.",
-      "standard": "One line gives the step's state and its reason; the same line is the button's title and is read out with its name.",
-      "expert": "Here the model's card has fields left to fill, so the bundle is a draft.",
+      "guided": "Point at Model (or move the focus to it with the Tab key): the circle grows a little and a dot appears on its outline for each of its substeps, listed by name above it; the step's reason appears under the flowchart.",
+      "standard": "Each dot uses the same marks as the steps. Here the model file is chosen and its calibration is there, but its card has fields left to fill: the card needs attention, so the step does.",
+      "expert": "The dots start at the top and go clockwise in the substeps' order. A step is done when all its substeps are, needs attention when one of them does, and is blocked when it cannot start.",
       "author": "Point at each step in turn to read the whole project's state."
      },
      "action": "hovModel",
      "expect": "hovModel"
     },
     {
-     "target": "workflows",
-     "title": "The workflows",
+     "target": "workflows-open",
+     "title": "The workflows' menu",
      "text": {
-      "guided": "Choose Full pipeline, with training, under the flowchart.",
-      "standard": "A workflow is a chain of steps, as long as the analysis needs: from 1 step to 10.",
-      "expert": "Infer from a recording 5, Full pipeline 10, Diagnose a model 3, Process a recording 1.",
-      "author": "Choose the full pipeline."
+      "guided": "Press the workflow's name at the top left: the menu of the workflows opens.",
+      "standard": "It lists every workflow with its number of steps, then the layouts this page leads to.",
+      "expert": "It closes on Escape, on a click outside and on its own button, as the settings do.",
+      "author": "Open it."
      },
-     "action": "wfFull",
-     "expect": "wfFull"
+     "action": "openWf",
+     "expect": "wfOpen"
     },
     {
      "target": "dests",
@@ -83,6 +83,18 @@
       "expert": "Built layouts are links to their frames (Processing, Builder, Preprocess); the rest are labels, never links.",
       "author": "Each step also leads to its own layout: Processing to the Processing layout, Architecture to the model builder."
      }
+    },
+    {
+     "target": "workflows",
+     "title": "The workflows",
+     "text": {
+      "guided": "Choose Full pipeline, with training.",
+      "standard": "A workflow is a chain of steps, as long as the analysis needs: from 1 step to 9.",
+      "expert": "Infer from a recording 5, Full pipeline 9, Diagnose a model 3, Process a recording 1.",
+      "author": "Choose the full pipeline."
+     },
+     "action": "wfFull",
+     "expect": "wfFull"
     },
     {
      "target": "step-proc",
@@ -518,34 +530,12 @@
     },
     {
      "target": "flow",
-     "title": "The search",
-     "action": "go_search",
-     "expect": "at_search",
-     "text": {
-      "guided": "Click the dot Optimisation.",
-      "standard": "The search tries settings of the networks and keeps the best.",
-      "expert": "Optimisation is two dots after Simulation; Architecture lies between them.",
-      "author": "Open Optimisation."
-     }
-    },
-    {
-     "target": "job",
-     "title": "Trials of the search",
-     "text": {
-      "guided": "Each search tries 60 settings of the networks.",
-      "standard": "60 trials per search: 20 initial points, then 4 rounds of 10. The synthetic project runs 5 searches: @A1@ once, @A2@ and @A5@ with each cohort.",
-      "expert": "A Gaussian-process search over the agreed space; each trial trains for 20 epochs on the simulated arm.",
-      "author": "The search's ranges are set in the model builder; the searches of the three arms differ by their loss terms."
-     }
-    },
-    {
-     "target": "flow",
      "title": "Training",
      "action": "go_train",
      "expect": "at_train",
      "text": {
       "guided": "Click the dot Training.",
-      "standard": "The best trial of each search is trained again, several times.",
+      "standard": "The best trial of each search is trained again, several times. The search itself is set in the model builder; its numbers are in the Architecture step.",
       "expert": "Training is the step after Optimisation.",
       "author": "Open Training."
      }
@@ -626,13 +616,35 @@
     },
     {
      "target": "arch-ranges",
-     "title": "The GP and the tuner",
+     "title": "The loss terms",
      "text": {
-      "guided": "At the expert layer the column adds the loss terms of the training, the GP's budget and the tuner's anchors.",
-      "standard": "The metric term is searched by @A2@ only and the replicate term by @A5@ only; the GP draws 20 random trials, then 4 rounds of 10.",
-      "expert": "The tuner's anchors p, d_theta and the E anchor set the flow's width rule and the draws' lower bound.",
+      "guided": "At the expert layer the column adds the ranges of the training's two loss terms.",
+      "standard": "The metric term is searched by @A2@ only and the replicate term by @A5@ only.",
+      "expert": "Their ranges come from the same space, with the campaigns' pins.",
       "author": "They are the values the search's configuration block writes."
      }
+    },
+    {
+     "target": "arch-gp",
+     "title": "The GP's search",
+     "text": {
+      "guided": "Under the drawing: the GP's budget, 20 trials at random, then 4 rounds of 10.",
+      "standard": "At the expert layer also the trials at once, the time limit, the seeds and the tuner's anchors.",
+      "expert": "Every row is a key of the configuration, named on hover; a key the project leaves empty reads not set.",
+      "author": "Read only: the search is set in the model builder."
+     }
+    },
+    {
+     "target": "arch-training",
+     "title": "Training, computed",
+     "text": {
+      "guided": "Point at Trials per search: its formula appears under the two blocks.",
+      "standard": "Trials per search, searches, trials in all, members, final trainings, epochs, patience and batch size, all from the configuration.",
+      "expert": "Trials per search = initial points + rounds x trials per round; trials in all = trials per search x searches; final trainings = members x searches.",
+      "author": "The steps per epoch are not shown: the configuration does not hold the number of training rows."
+     },
+     "action": "fxTps",
+     "expect": "fxTps"
     },
     {
      "target": "arch-drawing",

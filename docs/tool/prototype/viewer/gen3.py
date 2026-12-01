@@ -88,6 +88,11 @@ def synth_source():
         # window shows its ranges through the model builder's own space.js (D-232, V3.4)
         "space": {"shape": s["shape_anchors"], "ov": s["space_overrides"], "flow": s["flow"]},
         "campaigns": sorted(set(q["campaign"] for q in syn["searches"]), key=lambda c: list(camp).index(c)),
+        # the GP's other keys (config.py SCHEMA: search.gp_seed, .train_seed, .gp_noise_sigma) for the architecture window
+        # (D-236, V6.5); the illustrative example takes the repository's project 1 (giulia.json) for them
+        "gpx": {k: s[k] for k in ("gp_seed", "train_seed", "gp_noise_sigma")},
+        "demo_gpx": {k: json.loads(_read(os.path.join(TOOL, "hpc", "pipeline", "projects", "giulia", "giulia.json")))["search"][k]
+                     for k in ("gp_seed", "train_seed", "gp_noise_sigma")},
         "members": len(cfg["best_fit"]["member_seeds"]), "n_post": int(rec["n_post"]), "seed": int(rec["seed"]),
         "batch_rows": int(rec["batch_rows"]), "alpha": float(rec["gate"]["alpha"]),
         # the banks' folders: stages/synthetic.py bank_dir (<banks_root>/<dataset>_sim, <dataset>_real_<name>), the shards
@@ -200,6 +205,8 @@ ICONS = {
     "gear": _c(10, 10, 2.6) + "".join("M%.2f %.2fL%.2f %.2f" % (10 + 4.6 * c, 10 + 4.6 * sn, 10 + 7.2 * c, 10 + 7.2 * sn)
                                        for c, sn in [(1, 0), (0.7071, 0.7071), (0, 1), (-0.7071, 0.7071), (-1, 0), (-0.7071, -0.7071), (0, -1), (0.7071, -0.7071)])
             + _c(10, 10, 5.2),
+    # the workflows' menu (D-236, V6.1): a flow that branches
+    "branch": _c(4, 10, 1.8) + _c(16, 5, 1.8) + _c(16, 15, 1.8) + "M5.8 10h2.700c1.500 0 2-5 3.500-5h2.200M8.500 10c1.500 0 2 5 3.500 5h2.200",
     # the Processing step (D-232): a trace over bars
     "proc": "M2.500 8h3l1.500-4.500 2.500 9 2-6.500 1.500 2h4.500M4 17v-2.500M8 17v-4M12 17v-3M16 17v-5",
     "layout": "M3.500 3.500h13v13h-13zM3.500 8.500h13M9 8.500v8",
@@ -892,19 +899,28 @@ _keyOff() { if (this._onKey && typeof window !== 'undefined' && window.removeEve
 // on the gear) and the arrow keys move between its items; on opening, the focus goes to the menu's checked layer
 _gearFn() { if (!this._gearF) this._gearF = (el) => { this._gearEl = el; }; return this._gearF; }
 _menuFn() { if (!this._menuF) this._menuF = (el) => { this._menuEl = el; }; return this._menuF; }
+// the two drop-down menus of the top bar share this behaviour (V1; D-236 V6.1 for the workflows' menu): while one is open,
+// Escape closes it (the focus back on its control) and the arrow keys move between its items; on opening, the focus goes
+// to its checked item
+_wfBtnFn() { if (!this._wfBtnF) this._wfBtnF = (el) => { this._wfBtnEl = el; }; return this._wfBtnF; }
+_wfMenuFn() { if (!this._wfMenuF) this._wfMenuF = (el) => { this._wfMenuEl = el; }; return this._wfMenuF; }
+_menuRefs(which) { return which === 'wf' ? [this._wfBtnEl, this._wfMenuEl, 'wfOpen'] : [this._gearEl, this._menuEl, 'setOpen']; }
 _setKeys() {
-const open = !!(this.state || {}).setOpen, has = typeof window !== 'undefined' && window.addEventListener;
-if (open && !this._onSetKey && has) {
-  this._onSetKey = (ev) => { const k = ev && ev.key;
-    if (k === 'Escape') { if (ev.preventDefault) ev.preventDefault(); this.setState({ setOpen: false }); if (this._gearEl && this._gearEl.focus) this._gearEl.focus(); return; }
-    if ((k === 'ArrowDown' || k === 'ArrowUp') && this._menuEl && this._menuEl.querySelectorAll) {
-      const items = Array.prototype.slice.call(this._menuEl.querySelectorAll('button')), doc = typeof document !== 'undefined' ? document : null;
+const st = this.state || {}, which = st.setOpen ? 'set' : st.wfOpen ? 'wf' : null, has = typeof window !== 'undefined' && window.addEventListener;
+if (this._onSetKey && which !== this._keyWhich) { if (window.removeEventListener) window.removeEventListener('keydown', this._onSetKey); this._onSetKey = null; this._keyWhich = null; }
+if (which && !this._onSetKey && has) {
+  const [btn, menu, key] = this._menuRefs(which);
+  this._keyWhich = which;
+  this._onSetKey = (ev) => { const k = ev && ev.key, [b2, m2] = this._menuRefs(which);
+    if (k === 'Escape') { if (ev.preventDefault) ev.preventDefault(); this.setState({ [key]: false }); if (b2 && b2.focus) b2.focus(); return; }
+    if ((k === 'ArrowDown' || k === 'ArrowUp') && m2 && m2.querySelectorAll) {
+      const items = Array.prototype.slice.call(m2.querySelectorAll('button, a')), doc = typeof document !== 'undefined' ? document : null;
       if (!items.length) return; if (ev.preventDefault) ev.preventDefault();
       const i = doc ? items.indexOf(doc.activeElement) : -1, n = items.length, j = k === 'ArrowDown' ? (i + 1) % n : (i <= 0 ? n - 1 : i - 1);
       if (items[j].focus) items[j].focus(); } };
   window.addEventListener('keydown', this._onSetKey);
-  if (this._menuEl && this._menuEl.querySelector) { const f = this._menuEl.querySelector('[aria-checked="true"]') || this._menuEl.querySelector('button'); if (f && f.focus) f.focus(); }
-} else if (!open && this._onSetKey) { if (window.removeEventListener) window.removeEventListener('keydown', this._onSetKey); this._onSetKey = null; }
+  if (menu && menu.querySelector) { const f = menu.querySelector('[aria-checked="true"]') || menu.querySelector('button'); if (f && f.focus) f.focus(); }
+}
 }
 // the first page: the logo alone, played once; then the interface (the end of the loop, Skip, a key; Start under reduced motion)
 _enter() { this._lgStop(); this._keyOff(); this.setState({ entered: true }); }
@@ -1052,13 +1068,14 @@ const ICON = __ICONS__, PREV = __PREV__;
 // simulations in Simulation, the model file in Model, the project file in its own panel)
 const ALL = [['proc', 'Processing', 'Recording, regions, preprocessing'], ['sim', 'Simulation', 'The simulated data the model learns from'],
   ['arch', 'Architecture', 'The two networks and the search’s ranges'],
-  ['search', 'Optimisation', 'The search for the best networks'], ['train', 'Training', 'The final networks and their curves'],
+  ['train', 'Training', 'The final networks and their curves'],
   ['run', 'Run', 'Where the search and the training run'],
   ['model', 'Model', 'What it is, how well it is calibrated'],
   ['infer', 'Inference', 'Span, draws, run'], ['post', 'Posterior', 'Parameters and their checks'], ['summary', 'Summary', 'Everything on one page']];
 // the workflows (D-194; D-232: "Infer from a recording" and "Preprocess and infer" are one)
 const WF = [['infer', 'Infer from a recording', ['proc', 'model', 'infer', 'post', 'summary']],
-  ['full', 'Full pipeline, with training', ['proc', 'sim', 'arch', 'search', 'train', 'run', 'model', 'infer', 'post', 'summary']],
+  // D-236 (V6.4): no Optimisation step: the search is set in the model builder
+  ['full', 'Full pipeline, with training', ['proc', 'sim', 'arch', 'train', 'run', 'model', 'infer', 'post', 'summary']],
   ['diag', 'Diagnose a model', ['model', 'arch', 'summary']],
   ['prepro', 'Process a recording', ['proc']]];
 const wf = WF.some((w) => w[0] === s.wf) ? s.wf : 'infer';
@@ -1081,11 +1098,11 @@ const pos = (k) => { const i = cur.indexOf(k); return i < 0 ? 99 : i; };
 const idx = stageDefs.findIndex((q) => q[0] === stage);
 const go = (k) => () => this.setState({ stage: k, cfg: false, info: null, seen: Object.assign({}, (this.state || {}).seen || {}, { [k]: true }) });
 // the flowchart's nodes (with each step's state) are built further down, once the states are known (flowNodes)
-// the workflows are chosen on the front page itself (D-232: the page is where everything is reached from)
+// the workflows are chosen in the workflows' menu of the top bar (D-236, V6.1)
 const workflows = WF.map((w) => ({ label: w[1], count: w[2].length + (w[2].length === 1 ? ' step' : ' steps'), weight: w[0] === wf ? 600 : 400,
   mark: w[0] === wf ? 'var(--accent)' : 'transparent', current: w[0] === wf ? 'true' : 'false', tour: 'wf-' + w[0],
   border: w[0] === wf ? '2px solid var(--accent)' : '2px solid transparent', color: w[0] === wf ? 'var(--ink)' : 'var(--muted)',
-  pick: () => this.setState({ wf: w[0], stage: 'flow', cfg: false, info: null, hov: null }) }));
+  pick: () => { this.setState({ wf: w[0], stage: 'flow', cfg: false, info: null, hov: null, wfOpen: false }); if (this._wfBtnEl && this._wfBtnEl.focus) this._wfBtnEl.focus(); } }));
 
 // the layout window (D-194): every step of the workflow, what it shows and in which order
 const ls = stageDefs.some((q) => q[0] === s.layStage) ? s.layStage : stageDefs[0][0];
@@ -1497,7 +1514,7 @@ const cfgList = CFG[stage] || [];
 // model for inspection; the one that sets up a training sends the user to the model builder to tune the search
 const archLoaded = loadKeys.indexOf('model') >= 0;
 // the settings menu (D-232, V1): the layer, the explanations, the motion and the palette, behind one gear in the top bar
-const xpOn = s.xp !== false, motionOn = s.motion !== false, setOpen = !!s.setOpen;
+const xpOn = s.xp !== false, motionOn = s.motion !== false, setOpen = !!s.setOpen && !s.wfOpen;
 this._still = !motionOn;
 const archExpOn = xpOn;
 // ---- the search's ranges (D-232, V3.4). In a workflow where the architecture is searched and trained the window shows
@@ -1544,13 +1561,44 @@ axesOf('optimiser').forEach((a, i) => rangeRows.push(axisRow(a, i === 0 ? 'Train
 if (lvlA) {
   axesOf('dsn_loss').forEach((a, i) => rangeRows.push(axisRow(a, '', i === 0 ? 'Metric term' : '')));
   axesOf('replicate').forEach((a, i) => rangeRows.push(axisRow(a, '', i === 0 ? 'Replicate term' : '')));
-  [['n_initial_points', SPX.gp.n_initial_points], ['gp_rounds', SPX.gp.gp_rounds], ['trials_per_round', SPX.gp.trials_per_round]]
-    .forEach((q, i) => rangeRows.push(oneRow(q[0], q[1], i === 0 ? 'The GP' : '')));
-  [['shape_anchor_p', SPX.shape.p], ['shape_anchor_d_theta', SPX.shape.d_theta], ['shape_anchor_embedding_dim', SPX.shape.embedding_dim]]
-    .forEach((q, i) => rangeRows.push(oneRow(q[0], q[1], i === 0 ? 'The tuner' : '')));
 }
-const rangesNote = (syn ? 'The synthetic project’s search: its shape, its overrides and its budget.' : 'Illustrative: the code’s default ranges for a model of this shape.')
-  + ' Read only: ranges are set in the model builder.' + (lvlA ? '' : ' Expert and Author also show the loss terms, the GP and the tuner.');
+// ---- D-236 (V6.5): "The GP's search" and "Training", read only, in the workflow that searches and trains. Every value is a
+// key of the configuration as hpc/pipeline/config.py (sci/pipeline) declares it, with the example project's value; the
+// computed ones show their formula on hover and focus; a key the example leaves empty reads "not set"; a quantity with no
+// key (the training rows, hence the steps per epoch) is not shown
+const GPX = syn ? SY.gpx : SY.demo_gpx, TRX = syn ? SY.cluster.trial : TR0, BFX = syn ? SY.cluster.best_fit : BF0;
+const nSearch = syn ? SY.searches.length : 3, searchKey = syn ? 'synthetic.searches' : 'searches';
+const conc = syn ? SY.cluster.max_concurrent_trials : CL0.conc, totw = syn ? SY.cluster.max_total_walltime_h : CL0.totwall;
+const tps = SPX.gp.n_initial_points + SPX.gp.gp_rounds * SPX.gp.trials_per_round, nMem = BFX.member_seeds.length;
+const fxRow = (fid, label, value, key, formula, exid) => { const enter = () => { if ((this.state || {}).fx !== fid) this.setState({ fx: fid }); };
+  const leave = () => { if ((this.state || {}).fx === fid) this.setState({ fx: null }); };
+  const pick = exid ? (() => { const f = () => this.setState({ archEx: exid, comp: null }); f.exId = exid; return f; })() : enter;
+  return { fid, label: this._plain(label), labelSegs: this._segs(label), value: value == null ? 'not set' : String(value), key, formula: formula || '', id: exid || '', exOn: !!exid, noEx: !exid, pick, enter, leave,
+    tip: (formula ? this._plain(label) + ' = ' + formula + ' = ' + value + ' · ' : '') + 'key: ' + key, fxW: s.fx === fid ? 600 : 400 }; };
+const gpRows = [fxRow('n0', 'Initial points', SPX.gp.n_initial_points, 'search.n_initial_points', '', 'n_initial_points'),
+  fxRow('rounds', 'Rounds', SPX.gp.gp_rounds, 'search.gp_rounds', '', 'gp_rounds'),
+  fxRow('per', 'Trials per round', SPX.gp.trials_per_round, 'search.trials_per_round', '', 'trials_per_round')]
+  .concat(lvlA ? [fxRow('conc', 'Trials at once', conc, 'search.max_concurrent_trials', '', 'max_concurrent_trials'),
+    fxRow('totw', 'Search time limit (h)', totw, 'search.max_total_walltime_h', '', 'max_total_walltime_h'),
+    fxRow('gpseed', 'GP seed', GPX.gp_seed, 'search.gp_seed'), fxRow('trseed', 'Training seed', GPX.train_seed, 'search.train_seed'),
+    fxRow('noise', 'GP noise sigma', GPX.gp_noise_sigma, 'search.gp_noise_sigma'),
+    fxRow('ap', 'Anchor: number of parameters', SPX.shape.p, 'search.shape_anchors.p', '', 'shape_anchor_p'),
+    fxRow('ad', 'Anchor: d_{θ}', SPX.shape.d_theta, 'search.shape_anchors.d_theta', '', 'shape_anchor_d_theta'),
+    fxRow('ae', 'Anchor: embedding dimension', SPX.shape.embedding_dim, 'search.shape_anchors.embedding_dim', '', 'shape_anchor_embedding_dim')] : []);
+const bsA = SPC.BY.batch_size_npe, bsR = spR.batch_size_npe;
+const trRows = [fxRow('tps', 'Trials per search', tps, 'search.n_initial_points, search.gp_rounds, search.trials_per_round',
+    'initial points + rounds × trials per round = ' + SPX.gp.n_initial_points + ' + ' + SPX.gp.gp_rounds + ' × ' + SPX.gp.trials_per_round),
+  fxRow('ns', 'Searches', nSearch, searchKey, 'the entries of ' + searchKey),
+  fxRow('tall', 'Trials in all', tps * nSearch, 'search.n_initial_points, search.gp_rounds, search.trials_per_round, ' + searchKey, 'trials per search × searches = ' + tps + ' × ' + nSearch),
+  fxRow('mem', 'Members of each ensemble', nMem, 'best_fit.member_seeds', 'the seeds of best_fit.member_seeds', 'members'),
+  fxRow('fin', 'Final trainings', nMem * nSearch, 'best_fit.member_seeds, ' + searchKey, 'members × searches = ' + nMem + ' × ' + nSearch),
+  fxRow('tep', 'Epochs of a trial', TRX.epochs, 'search.trial.epochs'), fxRow('tpa', 'Passes of a trial', TRX.passes, 'search.trial.passes'),
+  fxRow('mep', 'Epochs of a member (bound)', BFX.epochs, 'best_fit.epochs'), fxRow('mpa', 'Passes of a member', BFX.passes, 'best_fit.passes'),
+  fxRow('pat', 'Early-stopping patience (epochs)', BFX.patience_epochs, 'best_fit.patience_epochs'),
+  fxRow('bs', 'Batch size', bsR.map((v) => fmtV(bsA, v)).join(', ').replace(/, ([^,]*)$/, ' or $1') + ' (searched)', 'search.space_overrides: batch_size_npe', '', 'batch_size_npe')];
+const fxAll = gpRows.concat(trRows), fxCur = fxAll.filter((r) => r.fid === s.fx)[0];
+const rangesNote = (syn ? 'The synthetic project’s search: its shape and its overrides.' : 'Illustrative: the code’s default ranges for a model of this shape.')
+  + ' Read only: ranges are set in the model builder.' + (lvlA ? '' : ' Expert and Author also show the loss terms.');
 
 // ---- each step's state (D-232, V3.1): done, needs attention, blocked (with the step that blocks it), not started. The
 // frame shows an example project (illustrative), whose states follow what is done in the frame: the folders and the
@@ -1564,8 +1612,7 @@ ST.proc = loaded.recs || pfile ? ['done', syn ? 'Cohort ' + coh.name + ' read as
 ST.sim = loaded.sims || pfile ? ['done', 'The simulations are named and listed: ' + (syn ? SY.shards + ' shards.' : '12 campaigns.')] : ['todo', 'Name the folder of the simulations.'];
 ST.run = runDone ? ['done', 'The smoke tests, the dry runs and the whole chain have passed.'] : dryDone ? ['attn', 'The dry runs have passed: start the whole chain.']
   : smokeDone ? ['attn', 'The smoke tests have passed: start the dry runs.'] : ['todo', 'Choose a route, then start the smoke tests.'];
-ST.search = runDone ? ['done', (syn ? SY.trials : 60) + ' trials per search, finished.'] : ['blocked', 'It runs from the Run step, after the smoke tests and the dry runs.', 'run'];
-ST.train = runDone ? ['done', 'Refitted as ensembles of ' + (syn ? SY.members : 5) + ' networks.'] : ['blocked', 'The final networks are refitted from the search’s best trial.', 'search'];
+ST.train = runDone ? ['done', 'Refitted as ensembles of ' + (syn ? SY.members : 5) + ' networks.'] : ['blocked', 'The searches and the final networks run from the Run step, after the smoke tests and the dry runs.', 'run'];
 ST.model = inWf('run') ? (runDone ? ['attn', CARD] : ['blocked', 'The model file is written when the training ends.', 'train'])
   : loaded.model ? ['attn', CARD] : ['todo', 'Choose the model file.'];
 ST.arch = inWf('run') ? ['attn', 'The search’s ranges are the defaults: review them in the model builder before the dry runs.']
@@ -1580,10 +1627,38 @@ const SWORD = { done: 'done', attn: 'needs attention', blocked: 'blocked', todo:
 const GLYPH = { done: 'M3.2 6.4l1.9 1.9 3.8-4.6', attn: 'M6 2.8v4M6 9.1v.05', blocked: 'M3.6 5.9h4.8v3.6H3.6zM4.6 5.9V4.7a1.4 1.4 0 012.8 0v1.2', todo: '' };
 const BADGE = { done: ['var(--accent)', 'solid var(--accent)', 'var(--on-accent)'], attn: ['var(--flag)', 'solid var(--flag)', 'var(--ground)'],
   blocked: ['var(--ground)', 'solid var(--ink)', 'var(--ink)'], todo: ['var(--ground)', 'dashed var(--muted)', 'var(--muted)'] };
-const stOf = (k) => { const q = ST[k] || ['todo', '']; const by = q[0] === 'blocked' ? nameOf(q[2]) : '';
-  return { code: q[0], word: q[0] === 'blocked' ? 'blocked by ' + by : SWORD[q[0]], reason: q[1], by }; };
+// ---- the substeps (D-236, V6.3): each step's short list, taken from what its own window holds, each with a state of the
+// same four; the step's state follows from them: blocked iff it cannot start (its first substep is blocked), else needs
+// attention iff one of them does, else done iff all are done, else not started
+const B_ = (names) => names.map((n) => [n, 'blocked']);
+const procOn = !!(loaded.recs || pfile), simOn = !!(loaded.sims || pfile), routeOn = !!route || smokeDone;
+const SUB = {
+  proc: procOn ? [['Recording', 'done'], ['Detection', 'done'], ['Regions', 'done'], ['Preprocessing', 'done']]
+    : [['Recording', 'todo'], ['Detection', 'blocked'], ['Regions', 'blocked'], ['Preprocessing', 'blocked']],
+  sim: [['Folder', simOn ? 'done' : 'todo'], ['Listing', simOn ? 'done' : 'blocked']],
+  arch: inWf('run') ? [['Ranges', 'attn'], ['GP’s search', 'done'], ['Training', 'done']]
+    : loaded.model ? [['Encoder', 'todo'], ['Flow', 'todo']] : B_(['Encoder', 'Flow']),
+  train: runDone ? [['Best trials', 'done'], ['Ensembles', 'done']] : B_(['Best trials', 'Ensembles']),
+  run: [['Route', routeOn ? 'done' : 'todo'], ['Smoke tests', smokeDone ? 'done' : routeOn ? 'todo' : 'blocked'],
+    ['Dry runs', dryDone ? 'done' : smokeDone ? 'attn' : 'blocked'], ['Whole chain', runDone ? 'done' : dryDone ? 'attn' : 'blocked']],
+  model: ST.model[0] === 'blocked' ? B_(['Model file', 'Card', 'Calibration'])
+    : loaded.model || inWf('run') ? [['Model file', 'done'], ['Card', 'attn'], ['Calibration', 'done']] : [['Model file', 'todo'], ['Card', 'blocked'], ['Calibration', 'blocked']],
+  infer: ST.infer[0] === 'blocked' ? B_(['Span', 'Draws', 'Run']) : [['Span', 'done'], ['Draws', 'done'], ['Run', ran ? 'done' : 'todo']],
+  post: ran ? [['Pooled posterior', 'done'], ['Flagged windows', 'attn']] : B_(['Pooled posterior', 'Flagged windows']),
+  summary: inWf('infer') ? (ran ? [['Data', 'done'], ['Model', 'done'], ['Posterior', 'done'], ['Export', 'todo']] : B_(['Data', 'Model', 'Posterior', 'Export']))
+    : loaded.model ? [['Model', 'done'], ['Checks', 'done'], ['Export', 'todo']] : B_(['Model', 'Checks', 'Export']) };
+const fromSub = (sub) => sub[0][1] === 'blocked' ? 'blocked' : sub.some((q) => q[1] === 'attn') ? 'attn' : sub.every((q) => q[1] === 'done') ? 'done' : 'todo';
+const stOf = (k) => { const q = ST[k] || ['todo', ''], code = fromSub(SUB[k]); const by = code === 'blocked' ? nameOf(q[2]) : '';
+  return { code, def: q[0], word: code === 'blocked' ? 'blocked by ' + by : SWORD[code], reason: q[1], by }; };
 const hovK = stageDefs.some((q) => q[0] === s.hov) ? s.hov : null, hovS = hovK ? stOf(hovK) : null;
-const flowNodes = stageDefs.map((q, i) => { const S2 = stOf(q[0]), b = BADGE[S2.code], k = q[0];
+// a substep's dot on the circle's outline: equally spaced from the top, clockwise, in the substeps' order (angle in degrees,
+// 0 = up); drawn as the steps' own marks at dot size
+const DOT = 12, RAD = 30;
+const subsOf = (k) => SUB[k].map((q, j, all) => { const ang = 360 * j / all.length, th = (ang - 90) * Math.PI / 180, b = BADGE[q[1]];
+  return { name: q[0], st: q[1], word: SWORD[q[1]], ang, x: (RAD + RAD * Math.cos(th) - DOT / 2).toFixed(2) + 'px', y: (RAD + RAD * Math.sin(th) - DOT / 2).toFixed(2) + 'px',
+    glyph: GLYPH[q[1]], gOn: !!GLYPH[q[1]], bBg: b[0], bBd: b[1], bFg: b[2] }; });
+const hovSubs = hovK ? subsOf(hovK) : [];
+const flowNodes = stageDefs.map((q, i) => { const S2 = stOf(q[0]), b = BADGE[S2.code], k = q[0], on = hovK === k;
   const enter = () => { if ((this.state || {}).hov !== k) this.setState({ hov: k }); };
   const leave = () => { if ((this.state || {}).hov === k) this.setState({ hov: null }); };
   return { num: i + 1, label: q[1], desc: q[2], pick: go(k), icon: ICON[k], icoW: big ? '26px' : '0px', key: k,
@@ -1594,13 +1669,19 @@ const flowNodes = stageDefs.map((q, i) => { const S2 = stOf(q[0]), b = BADGE[S2.
     bSize: big ? '20px' : '12px', bTop: big ? '-3px' : '-6px', bRight: big ? '-5px' : '-8px', gSize: big ? '14px' : '10px',
     aria: 'Step ' + (i + 1) + ': ' + q[1] + '. ' + S2.word.charAt(0).toUpperCase() + S2.word.slice(1) + ': ' + S2.reason,
     tip: S2.word.charAt(0).toUpperCase() + S2.word.slice(1) + ': ' + S2.reason, enter, leave, tour: 'step-' + k,
-    hovW: hovK === k ? 600 : 400 }; });
+    hovW: on ? 600 : 400, stDef: S2.def, subs: subsOf(k),
+    // on hover or focus (the whole flow): the circle grows a little (not with Motion off), its own mark gives way to the
+    // substeps' dots, and their names are listed above the circle, in the dots' order
+    subOn: big && on, sc: big && on && motionOn ? 1.1 : 1, markO: big && on ? 0 : 1 }; });
 const stLegend = ['done', 'attn', 'blocked', 'todo'].map((k) => ({ word: SWORD[k], glyph: GLYPH[k], gOn: !!GLYPH[k], bBg: BADGE[k][0], bBd: BADGE[k][1], bFg: BADGE[k][2] }));
 const stCount = ['done', 'attn', 'blocked', 'todo'].map((k) => flowNodes.filter((f) => f.st === k).length + ' ' + SWORD[k]).filter((t) => !/^0 /.test(t)).join(' · ');
 // the settings menu's handlers: the gear opens and closes it; Escape, a click outside and the gear close it, and the focus
 // returns to the gear
 const closeSettings = () => { this.setState({ setOpen: false }); if (this._gearEl && this._gearEl.focus) this._gearEl.focus(); };
-const toggleSettings = () => { if ((this.state || {}).setOpen) closeSettings(); else this.setState({ setOpen: true, tourList: false, pf: false, ex: null }); };
+const toggleSettings = () => { if ((this.state || {}).setOpen) closeSettings(); else this.setState({ setOpen: true, wfOpen: false, tourList: false, pf: false, ex: null }); };
+// the workflows' menu (D-236, V6.1): the same behaviour as the settings menu
+const closeWf = () => { this.setState({ wfOpen: false }); if (this._wfBtnEl && this._wfBtnEl.focus) this._wfBtnEl.focus(); };
+const toggleWf = () => { if ((this.state || {}).wfOpen) closeWf(); else this.setState({ wfOpen: true, setOpen: false, tourList: false, pf: false, ex: null }); };
 const setLayers = layers.map((l, i) => Object.assign({}, l, { id: 'settings-layer-' + ['guided', 'standard', 'expert', 'author'][i], checked: l.pressed }));
 const setPalettes = palettes.map((p, i) => { const k = ['forest', 'teal', 'rose', 'olive'][i]; return Object.assign({}, p, { id: 'settings-palette-' + k, checked: k === pal ? 'true' : 'false' }); });
 const toggleXp = () => this.setState({ xp: !xpOn });
@@ -1662,17 +1743,20 @@ const out = {
       pressed: on ? 'true' : 'false', pick: () => this.setState({ src: q[0] }) }; }),
   dArchLoaded: archLoaded ? 'block' : 'none', dArchSetup: archLoaded ? 'none' : 'block', archExpOn,
   // the search's ranges (read only) where the architecture is searched and trained; the model's values where one is loaded
-  rangesOn, valuesOn: !rangesOn, rangeRows, rangesNote, rangesTitle: lvlA ? 'The search’s ranges, with the GP and the tuner' : 'The search’s ranges',
+  rangesOn, valuesOn: !rangesOn, rangeRows, rangesNote, gpRows, trRows,
+  fxLine: fxCur ? (fxCur.formula ? this._plain(fxCur.label) + ' = ' + fxCur.formula + ' = ' + fxCur.value : this._plain(fxCur.label) + ' = ' + fxCur.value) : 'Point at a number for its formula and its key.',
+  fxKey: fxCur ? 'key: ' + fxCur.key : '', rangesTitle: 'The search’s ranges',
   drawNote: rangesOn ? 'The drawing is one model of the space, illustrative; the model builder shows the smallest and the largest.' : '',
   // the settings menu (V1) and what it switches
-  setOpen, setClosed: !setOpen, hdrZ: setOpen ? 20 : 'auto', setExpanded: setOpen ? 'true' : 'false', toggleSettings, closeSettings, setLayers, setPalettes,
+  setOpen, setClosed: !setOpen, hdrZ: setOpen || !!s.wfOpen ? 20 : 'auto',
+  wfOpen: !!s.wfOpen, wfExpanded: s.wfOpen ? 'true' : 'false', toggleWf, closeWf, setWfBtn: this._wfBtnFn(), setWfMenu: this._wfMenuFn(), setExpanded: setOpen ? 'true' : 'false', toggleSettings, closeSettings, setLayers, setPalettes,
   xpOn, xpChecked: xpOn ? 'true' : 'false', xpKnob: xpOn ? '18px' : '2px', xpTrack: xpOn ? 'var(--accent)' : 'transparent', xpLabel: xpOn ? 'on' : 'off', toggleXp,
   motionOn, motionChecked: motionOn ? 'true' : 'false', motionKnob: motionOn ? '18px' : '2px', motionTrack: motionOn ? 'var(--accent)' : 'transparent',
   motionLabel: motionOn ? 'on' : 'off', toggleMotion, toggleXpDot: xpOn ? 'var(--on-accent)' : 'var(--ink)', toggleMotionDot: motionOn ? 'var(--on-accent)' : 'var(--ink)',
   togglePfileDot: pfile ? 'var(--on-accent)' : 'var(--ink)', setGear: this._gearFn(), setMenuEl: this._menuFn(),
   playDis: motionOn ? 'false' : 'true', playO: motionOn ? 1 : 0.45,
   // the steps' states (V3.1)
-  flow: flowNodes, stLegend, stCount, hovOn: !!hovS, hovOff: !hovS, hovStep: hovK ? nameOf(hovK) : '', hovWord: hovS ? hovS.word : '', hovReason: hovS ? hovS.reason : '',
+  flow: flowNodes, stLegend, stCount, hovSubs, hovOn: !!hovS, hovOff: !hovS, hovStep: hovK ? nameOf(hovK) : '', hovWord: hovS ? hovS.word : '', hovReason: hovS ? hovS.reason : '',
   hovCompact: !!hovS && !big, hovBig: !!hovS && big, legendBig: !hovS && big,
   tourItems, tourData: nm(TOURS.data), toggleTours: () => this.setState({ tourList: !s.tourList, setOpen: false }), closeTours: () => this.setState({ tourList: false }),
   tlX: s.tourList ? '0%' : '108%', tlO: s.tourList ? 1 : 0, tlHidden: s.tourList ? 'false' : 'true', tlPressed: s.tourList ? 'true' : 'false',
@@ -1707,7 +1791,8 @@ const out = {
   dRun: d('run', 'flex'), dResult: d('result', 'block'), dWindows: d('windows', 'flex'), dExpert: d('expert', 'flex'),
   dAuthor: d('author', 'flex'), dModel: d('model', 'flex'),
   dSummary: d('summary', 'flex'), dRight: shown('raster') ? 'flex' : 'none',
-  dInspect: shown('raster') ? 'flex' : 'none', dIntro: big ? 'block' : 'none', stepUi, flowPad: big ? '40px 40px 28px' : '4px 40px',
+  dInspect: shown('raster') ? 'flex' : 'none', dIntro: big ? 'block' : 'none', stepUi, flowPad: big ? '150px 40px 40px' : '4px 40px', flowMinH: big ? 'calc(100vh - 62px)' : '0', flowBorder: big ? 'none' : '1px solid var(--line)',
+  flowGap: big ? '150px 2px' : '2px', mainPad: big ? '0 40px' : '32px 40px 48px',
   flowAlign: big ? 'flex-start' : 'center', stageTitle: big ? '' : (idx + 1) + ' of ' + stageDefs.length + ' \u00b7 ' + stageDefs[idx][1],
   home: go('flow'), prev: go(stageDefs[Math.max(0, idx - 1)][0]), next: go(stageDefs[Math.min(stageDefs.length - 1, Math.max(0, idx) + (big ? 0 : 1))][0]),
   electrodes, stats, thumbX, legendTitle, legendMax, palettes,
@@ -1754,16 +1839,16 @@ const SET = { start: { layer: 'guided', wf: 'infer', stage: 'flow', hov: null, l
   post: { layer: 'guided', wf: 'infer', stage: 'post', prog: 1, ran: true, loaded: null }, settings: { layer: 'guided', wf: 'infer', stage: 'flow', xp: true, motion: true },
   layouts: { layer: 'guided', wf: 'infer', stage: 'flow', lay: null, layStage: null, setOpen: true } };
 const norm = (x) => x == null || (typeof x === 'object' && Object.keys(x).length === 0) ? null : JSON.stringify(x);
-const ready = (id) => (s) => s.src === 'synth' && !!s.entered && !s.cfg && !s.layoutOpen && !s.tourList && !s.playing && !s.ex && !s.pf && !!s.setOpen === !!SET[id].setOpen
+const ready = (id) => (s) => s.src === 'synth' && !!s.entered && !s.cfg && !s.layoutOpen && !s.tourList && !s.playing && !s.ex && !s.pf && !s.wfOpen && !!s.setOpen === !!SET[id].setOpen
   && Object.keys(SET[id]).every((k) => k === 'setOpen' || norm(s[k]) === norm(SET[id][k]));
 const setup = (id) => () => { stopRuns(); const st = S();
-  this.setState(Object.assign({ src: 'synth', entered: true, setOpen: false, cfg: false, info: null, layoutOpen: false, tourList: false, playing: false, ex: null, pf: false,
+  this.setState(Object.assign({ src: 'synth', entered: true, setOpen: false, wfOpen: false, fx: null, cfg: false, info: null, layoutOpen: false, tourList: false, playing: false, ex: null, pf: false,
     tMark: { pal: st.pal || this.props.palette || 'forest' } }, SET[id])); };
 const lay = (s) => ((s.lay || {}).post) || null;
 const DO = {}, OK = {};
 Object.keys(SET).forEach((id) => { DO['setup_' + id] = setup(id); OK['ready_' + id] = ready(id); });
 const stage = (k) => { DO['go_' + k] = () => this.setState({ stage: k, cfg: false, info: null, hov: null, seen: Object.assign({}, S().seen || {}, { [k]: true }) }); OK['at_' + k] = (s) => s.stage === k; };
-['proc', 'sim', 'model', 'flow', 'search', 'train', 'summary', 'arch'].forEach(stage);
+['proc', 'sim', 'model', 'flow', 'train', 'summary', 'arch'].forEach(stage);
 const layer = (k) => { DO['layer_' + k] = () => this.setState({ layer: k, lay: {}, setOpen: false });
   OK['layer_' + k] = (s) => s.layer === k && !s.setOpen; DO['menuLayer_' + k] = () => this.setState({ layer: k, lay: {} }); OK['menuLayer_' + k] = (s) => s.layer === k; };
 ['standard', 'expert', 'author'].forEach(layer);
@@ -1797,7 +1882,8 @@ Object.assign(DO, {
   run: () => L().run(), finishRun: () => { if (this._run) { clearInterval(this._run); this._run = null; } this.setState({ prog: 1, ran: true }); },
   openMenu: () => this.setState({ setOpen: true, tourList: false, pf: false, ex: null }), closeMenu: () => this.setState({ setOpen: false }),
   nextPal: () => { const P = ['forest', 'teal', 'rose', 'olive'], cur = S().pal || this.props.palette || 'forest'; this.setState({ pal: P[(P.indexOf(cur) + 1) % 4] }); },
-  wfFull: () => this.setState({ wf: 'full', stage: 'flow', cfg: false, info: null, hov: null }),
+  wfFull: () => this.setState({ wf: 'full', stage: 'flow', cfg: false, info: null, hov: null, wfOpen: false }),
+  openWf: () => this.setState({ wfOpen: true, setOpen: false, tourList: false, pf: false, ex: null }), fxTps: () => this.setState({ fx: 'tps' }),
   openLayout: () => L().openLayout(), layPost: () => this.setState({ layStage: 'post' }),
   layAdd: () => { const it = (L().layPalette || []).filter((q) => q.label === 'Windows and posterior')[0]; if (it && it.pressed === 'false') it.pick(); },
   layUp: () => { const it = placed(); if (it) it.up(); }, layRemove: () => { const it = placed(); if (it) it.remove(); },
@@ -1817,12 +1903,12 @@ Object.assign(OK, {
   routeLocal: (s) => s.route === 'local', routeCluster: (s) => s.route === 'cluster',
   clBad: (s) => (s.cl || {}).max_cores === 10, clOk: (s) => (s.cl || {}).max_cores == null, copied: (s) => !!s.copied,
   running: (s) => s.prog != null, ran: (s) => !!s.ran, menuOpen: (s) => !!s.setOpen, menuClosed: (s) => !s.setOpen,
-  palChanged: (s) => (s.pal || this.props.palette || 'forest') !== ((s.tMark || {}).pal), wfFull: (s) => s.wf === 'full',
+  palChanged: (s) => (s.pal || this.props.palette || 'forest') !== ((s.tMark || {}).pal), wfFull: (s) => s.wf === 'full' && !s.wfOpen,
   layoutOpen: (s) => !!s.layoutOpen, layPost: (s) => !!s.layoutOpen && s.layStage === 'post',
   layAdded: (s) => !!lay(s) && lay(s).indexOf('windows') >= 0 && lay(s).indexOf('windows') === lay(s).length - 1,
   layUp: (s) => !!lay(s) && lay(s).indexOf('windows') >= 0 && lay(s).indexOf('windows') < lay(s).length - 1,
   layRemoved: (s) => !!lay(s) && lay(s).indexOf('windows') < 0, layReset: (s) => !lay(s), layoutClosed: (s) => !s.layoutOpen,
-  toursOpen: (s) => !!s.tourList,
+  toursOpen: (s) => !!s.tourList, wfOpen: (s) => !!s.wfOpen, fxTps: (s) => s.fx === 'tps',
 });
 this._tourDo = DO; this._tourOk = OK;
 }
@@ -2081,9 +2167,17 @@ def interactive(pal):
             'font-family: %s; font-size: 14px">%s<span>Settings</span></button>'
             % (G.SANS, '<svg aria-hidden="true" viewBox="0 0 20 20" style="width: 18px; height: 18px; display: block"><path d="%s" class="f-none s-ink" '
                'stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>' % ICONS["gear"]))
+    # the workflows' control (D-236, V6.1): its own icon (a branching flow) and the current workflow's name
+    wfbtn = ('<button type="button" id="workflows-open" data-tour="workflows-open" ref="{{ setWfBtn }}" onClick="{{ toggleWf }}" aria-haspopup="true" '
+             'aria-expanded="{{ wfExpanded }}" aria-controls="workflows-menu" class="ib" style="flex: none; min-height: 44px; padding: 0 14px 0 10px; display: flex; '
+             'align-items: center; gap: 8px; border: 1px solid var(--line); border-radius: 22px; background: transparent; color: var(--ink); cursor: pointer; '
+             'font-family: %s; font-size: 14px">%s<span>{{ wfName }}</span><svg aria-hidden="true" viewBox="0 0 12 12" style="width: 10px; height: 10px; display: block">'
+             '<path d="M2.5 4.5L6 8l3.5-3.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></button>'
+             % (G.SANS, '<svg aria-hidden="true" viewBox="0 0 20 20" style="width: 18px; height: 18px; display: block"><path d="%s" class="f-none s-ink" '
+                'stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>' % ICONS["branch"]))
     header = ('<header style="position: relative; z-index: {{ hdrZ }}; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 24px; padding: 8px 40px; border-bottom: 1px solid var(--line)">'
               '<div style="font-size: 15px; font-weight: 600; letter-spacing: 0.01em">sbitool</div>'
-              '<span style="font-size: 13px; color: var(--muted)">{{ wfName }} &middot; '
+              + wfbtn + '<span style="font-size: 13px; color: var(--muted)">&middot; '
               '<span data-tour="header-source" style="color: var(--ink)">{{ srcLabel }}</span></span><div style="flex-grow: 1"></div>'
               '%s<span id="settings-layer-name" style="font-size: 13px; color: var(--muted)">{{ layerName }}</span>%s</header>'
               % (text_button("Project file", "togglePf", tour="pf-btn", extra=' aria-pressed="{{ pfPressed }}"')
@@ -2143,6 +2237,34 @@ def interactive(pal):
             + '<button type="button" data-tour="menu-logo" onClick="{{ replay }}" class="ib" style="' + rowbtn + '; border-radius: 22px; padding-left: 14px">Play the opening logo again</button>'
             + '</div></sc-if>')
 
+    # the workflows' menu (D-236, V6.1): the title, every workflow with its steps (one selected), then the layouts the
+    # page leads to, those not built yet marked so and never links
+    def dest(text, href):
+        return ('<a href="%s" class="ib" style="%s; border-radius: 22px; padding-left: 14px; text-decoration: none">%s</a>' % (href, rowbtn, text))
+    nbrow = "".join('<span data-dest="%s" aria-disabled="true" style="display: flex; align-items: center; gap: 10px; min-height: 36px; padding-left: 14px; '
+                    'font-size: 14px; color: var(--muted)">%s<span style="font-size: 10px; letter-spacing: 0.05em; text-transform: uppercase; padding: 2px 7px; '
+                    'border: 1px dashed var(--muted); border-radius: 10px">not built yet</span></span>' % (k, t)
+                    for t, k in [("Posterior results", "dest-posterior"), ("Embeddings", "dest-embeddings"), ("Encoder diagnostics", "dest-diag-encoder"),
+                                 ("NPE diagnostics", "dest-diag-npe")])
+    wfmenu = ('<sc-if value="{{ wfOpen }}" hint-placeholder-val="{{ false }}"><div onClick="{{ closeWf }}" aria-hidden="true" data-role="workflows-outside" '
+              'style="position: absolute; inset: 0; z-index: 18; background: transparent"></div>'
+              '<div id="workflows-menu" ref="{{ setWfMenu }}" role="dialog" aria-label="Workflows" style="position: absolute; top: 58px; left: 96px; '
+              'z-index: 19; width: 340px; max-width: calc(100% - 48px); max-height: calc(100vh - 80px); overflow-y: auto; box-sizing: border-box; padding: 14px 10px 12px; '
+              'display: flex; flex-direction: column; gap: 2px; background: var(--surface); border: 1px solid var(--line); border-radius: 18px; '
+              'box-shadow: 0 12px 40px color-mix(in srgb, var(--ink) 14%, transparent)">'
+              '<p style="margin: 0 10px; font-size: 16px; font-weight: 600; letter-spacing: -0.01em">From the recording to the posterior</p>'
+              '<p style="margin: 2px 10px 6px; font-size: 12px; line-height: 1.45; color: var(--muted)">{{ introSteps }}</p>'
+              + mlabel("Workflows")
+              + '<div role="radiogroup" aria-label="Workflows" data-tour="workflows" style="display: flex; flex-direction: column"><sc-for list="{{ workflows }}" as="wk" hint-placeholder-count="4">'
+              '<button type="button" role="radio" data-tour="{{ wk.tour }}" aria-checked="{{ wk.current }}" onClick="{{ wk.pick }}" class="ib" style="' + rowbtn + '; border-radius: 22px">'
+              '<span aria-hidden="true" class="dot" style="flex: none; width: 8px; height: 8px; margin-left: 14px; border-radius: 50%; background: {{ wk.mark }}; '
+              'border: 1.5px solid var(--accent)"></span>'
+              '<span style="flex: 1 1 auto; font-weight: {{ wk.weight }}">{{ wk.label }}</span>'
+              '<span style="font-size: 12px; color: var(--muted); padding-right: 8px">{{ wk.count }}</span></button></sc-for></div>'
+              '<div style="height: 1px; margin: 6px 10px; background: var(--line)"></div>' + mlabel("Layouts")
+              + '<div data-tour="dests" style="display: flex; flex-direction: column">'
+              + dest("Processing layout", "Processing.dc.html") + dest("Model builder", "Builder.dc.html") + dest("How preprocessing works", "Preprocess.dc.html")
+              + nbrow + '</div></div></sc-if>')
     tours = ('<aside class="menu" data-tour="tour-list" aria-label="Tutorials" aria-hidden="{{ tlHidden }}" style="position: absolute; top: 61px; right: 0; bottom: 0; '
              'width: 360px; max-width: 92%; z-index: 8; box-sizing: border-box; overflow-y: auto; padding: 22px 26px 28px; background: var(--surface); '
              'border-left: 1px solid var(--line); transform: translateX({{ tlX }}); opacity: {{ tlO }}; display: flex; flex-direction: column; gap: 10px">'
@@ -2320,6 +2442,22 @@ def interactive(pal):
         return ('<div style="flex: 1 1 220px; min-width: 0' + ('; display: {{ ' + disp + ' }}' if disp else '') + '">'
                 '<p style="margin: 0 0 4px; font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted)">' + label + '</p>'
                 '<p class="fade" style="margin: 0; font-size: 14px; line-height: 1.55">{{ ' + hole + ' }}</p></div>')
+    def fxblock(title, lst, tour):
+        return ('<div data-tour="%s" style="flex: 1 1 260px; min-width: 0; display: flex; flex-direction: column">'
+                '<p style="margin: 0 0 4px; font-size: 14px; font-weight: 600">%s</p>'
+                '<sc-for list="{{ %s }}" as="fr" hint-placeholder-count="6">'
+                '<sc-if value="{{ fr.exOn }}" hint-placeholder-val="{{ true }}">%s</sc-if>'
+                '<sc-if value="{{ fr.exOn }}" hint-placeholder-val="{{ true }}"></sc-if></sc-for></div>' % (tour, title, lst, "{{ROW_P}}")
+                ).replace("{{ROW_P}}", fxbtn('data-param="{{ fr.id }}"')) .replace('<sc-if value="{{ fr.exOn }}" hint-placeholder-val="{{ true }}"></sc-if>',
+                '<sc-if value="{{ fr.noEx }}" hint-placeholder-val="{{ false }}">' + fxbtn('data-display="{{ fr.label }}: a value of the configuration, read only"') + '</sc-if>')
+
+    def fxbtn(attr):
+        return ('<button type="button" %s onClick="{{ fr.pick }}" onMouseEnter="{{ fr.enter }}" onMouseLeave="{{ fr.leave }}" onFocus="{{ fr.enter }}" onBlur="{{ fr.leave }}" '
+                'title="{{ fr.tip }}" class="ib" style="display: flex; align-items: baseline; gap: 8px; width: 100%%; min-height: 32px; padding: 2px 4px; border: none; '
+                'border-radius: 8px; background: transparent; color: var(--ink); cursor: pointer; text-align: left; font-family: %s">'
+                '<span style="flex: 1 1 auto; min-width: 0; font-size: 13px; font-weight: {{ fr.fxW }}">%s</span>'
+                '<span style="flex: 0 1 auto; text-align: right; font-family: %s; font-size: 12px">{{ fr.value }}</span></button>'
+                % (attr, G.SANS, segs_markup("fr.labelSegs", "fs2"), G.MONO))
     arch = ('<section data-tour="arch" style="order: {{ oArch }}; display: {{ dArch }}; flex-direction: column; gap: 16px">'
             '<div data-tour="arch-crumbs" style="display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px">'
             '<sc-for list="{{ crumbs }}" as="cr" hint-placeholder-count="2"><span aria-hidden="true" style="display: {{ cr.sep }}; color: var(--muted)">&rsaquo;</span>'
@@ -2376,7 +2514,14 @@ def interactive(pal):
             '<div style="flex: 1 1 220px; min-width: 0"><p style="margin: 0 0 4px; font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted)">{{ xs.label }}</p>'
             '<p class="fade" style="margin: 0; font-size: 14px; line-height: 1.55">' + seg_render + '</p></div></sc-for></sc-if></sc-if></div>'
             '<sc-if value="{{ xpOn }}" hint-placeholder-val="{{ true }}">'
-            + G.t("Click a part to go inside it; click a value or a range on the left for its explanation.", 12, "muted") + '</sc-if></div></div></section>')
+            + G.t("Click a part to go inside it; click a value or a range on the left for its explanation.", 12, "muted") + '</sc-if>'
+            # D-236 (V6.5): the GP's search and the training, read only, from the configuration's keys; each computed number's
+            # formula, and each row's key, on hover and focus
+            + '<sc-if value="{{ rangesOn }}" hint-placeholder-val="{{ false }}"><div style="display: flex; flex-wrap: wrap; gap: 8px 40px; padding-top: 14px; border-top: 1px solid var(--line)">'
+            + fxblock("The GP’s search", "gpRows", "arch-gp") + fxblock("Training", "trRows", "arch-training")
+            + '<p id="arch-formula" role="status" aria-live="polite" style="flex: 1 1 100%; margin: 0; min-height: 20px; font-size: 13px">{{ fxLine }} '
+            '<span style="font-family: ' + G.MONO + '; font-size: 11px; color: var(--muted)">{{ fxKey }}</span></p></div></sc-if>'
+            + '</div></div></section>')
     # a folder or a file, named where it is used (D-206; D-232: no Load step): a card that names it, its "i", the listing
     def filecard(lst, var):
         return ('<sc-for list="{{ %s }}" as="%s" hint-placeholder-count="1">' % (lst, var)
@@ -2669,10 +2814,23 @@ def interactive(pal):
                 '<sc-if value="{{ %s.gOn }}" hint-placeholder-val="{{ true }}"><svg viewBox="0 0 12 12" style="width: %s; height: %s; display: block">'
                 '<path d="{{ %s.glyph }}" fill="none" stroke="{{ %s.bFg }}" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></sc-if></span>'
                 % (top, right, size, size, v, v, v, gsize, gsize, v, v))
-    flowbar = ('<nav aria-label="Steps from the recording to the posterior" data-tour="flow" class="flowbar" style="position: relative; display: flex; flex-wrap: wrap; align-items: center; '
-               'justify-content: center; gap: 8px 16px; padding: {{ flowPad }}; border-bottom: 1px solid var(--line)">'
+    # a substep's mark (D-236, V6.3): the steps' own four renderings at dot size, inline (lists) or placed on the outline
+    def minimark(v, size="12px", gsize="9px", pos=""):
+        return ('<span aria-hidden="true" style="%sflex: none; box-sizing: border-box; width: %s; height: %s; border-radius: 50%%; background: {{ %s.bBg }}; '
+                'border: 1.3px {{ %s.bBd }}; display: inline-flex; align-items: center; justify-content: center">'
+                '<sc-if value="{{ %s.gOn }}" hint-placeholder-val="{{ true }}"><svg viewBox="0 0 12 12" style="width: %s; height: %s; display: block">'
+                '<path d="{{ %s.glyph }}" fill="none" stroke="{{ %s.bFg }}" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></sc-if></span>'
+                % (pos, size, size, v, v, v, gsize, gsize, v, v))
+    sublist_t = ('<sc-for list="{{ LIST }}" as="sb" hint-placeholder-count="4"><span data-sub="{{ sb.st }}" style="display: flex; align-items: center; gap: 7px; '
+               'line-height: 18px; white-space: nowrap">' + minimark("sb") + '<span>{{ sb.name }}</span>'
+               '<span style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%)">: {{ sb.word }}</span></span></sc-for>')
+    def sublist(lst):
+        return sublist_t.replace("{{ LIST }}", "{{ %s }}" % lst)
+    flowbar = ('<nav aria-label="Steps from the recording to the posterior" data-tour="flow" class="flowbar" style="position: relative; box-sizing: border-box; min-height: {{ flowMinH }}; '
+               'display: flex; flex-wrap: wrap; align-items: center; align-content: center; '
+               'justify-content: center; gap: 8px 16px; padding: {{ flowPad }}; border-bottom: {{ flowBorder }}">'
                '<div style="display: {{ stepUi }}; align-items: center">' + icon_button("M4 5h5v5H4zM11 10h5v5h-5zM9 7.5h4.5V10", "Show the whole flow", "home", tour="flow-home") + '</div>'
-               '<div style="display: flex; flex-wrap: wrap; align-items: {{ flowAlign }}; justify-content: center; gap: 2px">'
+               '<div style="display: flex; flex-wrap: wrap; align-items: {{ flowAlign }}; justify-content: center; gap: {{ flowGap }}">'
                '<sc-for list="{{ flow }}" as="fl" hint-placeholder-count="7">'
                '<span aria-hidden="true" class="node" style="display: {{ fl.conn }}; width: {{ fl.connW }}; height: 1px; margin-top: {{ fl.connTop }}; background: var(--muted)"></span>'
                # the step's state: its mark on the node, its word and reason in the button's name and title, and on hover and focus in the
@@ -2682,11 +2840,22 @@ def interactive(pal):
                'align-items: center; justify-content: center; gap: 8px; min-width: 30px; min-height: 44px; padding: 6px 2px; background: transparent; border: none; '
                'cursor: pointer; font-family: ' + G.SANS + '; color: var(--ink)">'
                '<span style="position: relative; display: block">'
+               '<span class="grow" style="position: relative; display: block; transform: scale({{ fl.sc }}); transition: transform .25s ease">'
                '<span class="node" style="box-sizing: border-box; width: {{ fl.size }}; height: {{ fl.size }}; border-radius: 50%; border: 1.5px solid var(--accent); '
                'background: {{ fl.bg }}; opacity: {{ fl.dotO }}; display: flex; align-items: center; justify-content: center; font-size: 20px; font-weight: 600; '
                'color: var(--accent)"><svg class="node" aria-hidden="true" viewBox="0 0 20 20" style="width: {{ fl.icoW }}; height: {{ fl.icoW }}; opacity: {{ fl.numO }}; display: block">'
                '<path d="{{ fl.icon }}" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg></span>'
-               + badge("fl", "{{ fl.bSize }}", "{{ fl.gSize }}", "{{ fl.bTop }}", "{{ fl.bRight }}") + '</span>'
+               + '<span style="opacity: {{ fl.markO }}; transition: opacity .2s ease">' + badge("fl", "{{ fl.bSize }}", "{{ fl.gSize }}", "{{ fl.bTop }}", "{{ fl.bRight }}") + '</span>'
+               # the substeps' dots on the outline (D-236, V6.3), equally spaced from the top, clockwise
+               '<sc-if value="{{ fl.subOn }}" hint-placeholder-val="{{ false }}"><sc-for list="{{ fl.subs }}" as="sd" hint-placeholder-count="4">'
+               + minimark("sd", "12px", "9px", "position: absolute; left: {{ sd.x }}; top: {{ sd.y }}; ").replace('aria-hidden="true"', 'aria-hidden="true" data-dot="{{ sd.st }}" data-ang="{{ sd.ang }}"')
+               + '</sc-for></sc-if></span>'
+               # their names, listed above the circle in the dots' order (names placed radially would meet the step's own name
+               # under the circle; above it there is room in every layout)
+               '<sc-if value="{{ fl.subOn }}" hint-placeholder-val="{{ false }}"><span data-role="sub-list" style="position: absolute; z-index: 15; bottom: calc(100% + 14px); left: 50%; '
+               'transform: translateX(-50%); box-sizing: border-box; padding: 6px 12px; display: flex; flex-direction: column; align-items: flex-start; '
+               'font-size: 12px; text-align: left; color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-radius: 12px; pointer-events: none">'
+               + sublist("fl.subs") + '</span></sc-if></span>'
                '<span class="node" style="display: block; overflow: hidden; max-width: {{ fl.textW }}; max-height: {{ fl.textH }}; opacity: {{ fl.textO }}; text-align: center">'
                '<span style="display: block; width: 150px; font-size: 14px; font-weight: 600">{{ fl.label }}</span>'
                '<span style="display: block; width: 150px; font-size: 12px; line-height: 1.4; color: var(--muted)">{{ fl.desc }}</span></span>'
@@ -2700,30 +2869,16 @@ def interactive(pal):
                '<sc-if value="{{ legendBig }}" hint-placeholder-val="{{ true }}"><div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 4px 18px; '
                'min-height: 24px; font-size: 12px; color: var(--muted)"><sc-for list="{{ stLegend }}" as="sl" hint-placeholder-count="4">'
                '<span style="display: inline-flex; align-items: center; gap: 6px"><span style="position: relative; display: inline-block; width: 16px; height: 16px">'
-               + badge("sl", "16px", "11px", "0", "0") + '</span>{{ sl.word }}</span></sc-for>'
-               '<span>&middot; example states, illustrative: point at a step for its reason</span></div></sc-if>'
+               + badge("sl", "16px", "11px", "0", "0") + '</span>{{ sl.word }}</span></sc-for></div></sc-if>'
                '<sc-if value="{{ hovBig }}" hint-placeholder-val="{{ false }}"><p style="margin: 0; min-height: 24px; font-size: 13px; line-height: 24px; text-align: center">'
                '<span style="font-weight: 600">{{ hovStep }}</span> &middot; {{ hovWord }} &middot; <span style="color: var(--muted)">{{ hovReason }}</span></p></sc-if>'
                '<sc-if value="{{ hovCompact }}" hint-placeholder-val="{{ false }}"><p role="tooltip" style="position: absolute; z-index: 12; top: 100%; left: 50%; transform: translateX(-50%); '
                'margin: 6px 0 0; padding: 8px 14px; max-width: min(720px, 92%); box-sizing: border-box; font-size: 13px; line-height: 1.45; text-align: center; '
                'background: var(--surface); border: 1px solid var(--line); border-radius: 14px; box-shadow: 0 8px 24px color-mix(in srgb, var(--ink) 12%, transparent)">'
-               '<span style="font-weight: 600">{{ hovStep }}</span> &middot; {{ hovWord }} &middot; <span style="color: var(--muted)">{{ hovReason }}</span></p></sc-if>'
+               '<span style="font-weight: 600">{{ hovStep }}</span> &middot; {{ hovWord }} &middot; <span style="color: var(--muted)">{{ hovReason }}</span>'
+               # in the row of dots the circles are too small for the substeps' dots: they are listed in the bubble
+               '<span style="display: flex; flex-wrap: wrap; justify-content: center; gap: 2px 14px; margin-top: 4px; font-size: 12px">' + sublist("hovSubs") + '</span></p></sc-if>'
                '</div></nav>')
-    # the front page (D-232: kept as it is; it is where everything is reached from): the workflows, the steps with their
-    # states, and the layouts, those not built yet marked so
-    intro = ('<section style="display: {{ dIntro }}; text-align: center; padding: 8px 0 40px">'
-             '<h1 style="margin: 0 0 8px; font-size: 30px; font-weight: 600; letter-spacing: -0.01em">From the recording to the posterior</h1>'
-             + G.t("{{ introSteps }}", 15, "muted")
-             + '<nav aria-label="Workflows" data-tour="workflows" style="display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 24px; margin-top: 18px">'
-             '<sc-for list="{{ workflows }}" as="wk" hint-placeholder-count="4">'
-             '<button type="button" data-tour="{{ wk.tour }}" onClick="{{ wk.pick }}" aria-pressed="{{ wk.current }}" style="min-height: 44px; padding: 0 2px; font-size: 14px; '
-             'font-family: ' + G.SANS + '; font-weight: {{ wk.weight }}; color: {{ wk.color }}; background: transparent; border: none; border-bottom: {{ wk.border }}; '
-             'cursor: pointer; transition: color .3s ease, border-color .3s ease">{{ wk.label }}</button></sc-for></nav>'
-             '<div data-tour="dests" style="display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 8px; margin-top: 28px">'
-             + link_button("Processing layout", "Processing.dc.html") + link_button("Model builder", "Builder.dc.html")
-             + link_button("How preprocessing works", "Preprocess.dc.html")
-             + notbuilt([("Posterior results", "dest-posterior"), ("Embeddings", "dest-embeddings"), ("Encoder diagnostics", "dest-diag-encoder"), ("NPE diagnostics", "dest-diag-npe")])
-             + '</div></section>')
     # the Processing layout (D-232: it replaces the workbench and the data analysis), offered wherever a data panel is
     inspect_link = ('<div data-tour="inspect-link" style="order: 999; flex: 1 1 100%; display: {{ dInspect }}; flex-wrap: wrap; align-items: center; gap: 8px 16px">'
                     + link_button("Open the Processing layout", "Processing.dc.html")
@@ -2777,9 +2932,9 @@ def interactive(pal):
               '<button type="button" onClick="{{ skip }}" class="ib" style="display: {{ startD }}; min-height: 44px; padding: 0 22px; border: 1px solid var(--accent); border-radius: 22px; '
               'background: var(--accent); color: var(--on-accent); font-family: ' + G.SANS + '; font-size: 14px; cursor: pointer">Start</button></div></div></sc-if>')
     body = (splash + '<sc-if value="{{ appOn }}" hint-placeholder-val="{{ true }}"><div class="viewer {{ palClass }}" ref="{{ setRoot }}" style="position: relative; overflow: hidden; font-family: %s; background: var(--ground); color: var(--ink); min-height: 100vh">'
-            '%s%s%s<main style="padding: 32px 40px 48px; max-width: 1240px; margin: 0 auto; box-sizing: border-box; display: flex; flex-direction: column; gap: 28px">'
+            '%s%s%s<main style="padding: {{ mainPad }}; max-width: 1240px; margin: 0 auto; box-sizing: border-box; display: flex; flex-direction: column; gap: 28px">'
             '%s<div style="order: {{ oRow }}; display: flex; flex-wrap: wrap; gap: 36px 56px">%s%s</div>%s%s%s%s%s%s%s%s</main></div></sc-if>'
-            % (G.SANS, header, menu + tours + inspector + pfpanel + sheet + layoutwin + ring + coach, flowbar + topbar, intro, right, inspect_link, proc, model, runrow, result, windows, expert, author,
+            % (G.SANS, header, menu + wfmenu + tours + inspector + pfpanel + sheet + layoutwin + ring + coach, flowbar + topbar, "", right, inspect_link, proc, model, runrow, result, windows, expert, author,
                summary + job + arch + route))
     props = json.dumps({"palette": {"editor": "enum", "options": list(G.ORDER), "default": pal},
                         "layer": {"editor": "enum", "options": ["guided", "standard", "expert", "author"], "default": "guided"},
@@ -2814,7 +2969,7 @@ PAGE_DETAIL = {
              "3 conditions x 9 donors x 2 wells x 6 windows, one theta per donor drawn from its condition's distribution, recorded with the bank but withheld from training; "
              "R3 adds a range shift of the free axes, a drift and a contamination at gap severity pi = 0.3. The states of the steps are an example project's "
              "(illustrative): Processing is done when the folder of the recordings is named, Simulation when the folder of the simulations is, Run when its "
-             "three stages have passed; Optimisation and Training are blocked by Run until then, Model by Training, Inference by Model or Processing, "
+             "three stages have passed; Training is blocked by Run until then, Model by Training, Inference by Model or Processing, "
              "Posterior and Summary by Inference until the inference has run.",
     "proc": "The Processing step replaces the Recording, Regions and Preprocessing steps: the recording, its electrodes and regions, and its "
             "preprocessing are set in one layout, the Processing layout, where the data are always shown and the results of the preprocessing and of "
@@ -2832,7 +2987,11 @@ PAGE_DETAIL = {
             "together. The layout is read only in every layer and workflow. Where the architecture is searched and trained, its left column shows the "
             "search's ranges, computed by the model builder's own space (default_joint_space for the shape p = d_theta = 10 and the E anchor 64, then "
             "the synthetic project's overrides: depth 3 to 5, embedding 16 to 64, both poolings); the expert and author layers add the loss terms' "
-            "ranges (searched only by the arm that has the term), the GP's budget (20 initial trials, then 4 rounds of 10) and the tuner's anchors. "
+            "ranges (searched only by the arm that has the term). Under the drawing, \"The GP's search\" gives the budget (20 initial trials, then 4 rounds "
+            "of 10; from the expert layer also the trials at once, the time limit, the seeds, the noise and the tuner's anchors) and \"Training\" the "
+            "computed numbers: 60 trials per search, 5 searches, 300 trials in all, 5 members, 25 final trainings; epochs 20 per trial and 40 per member, "
+            "patience 10, the batch size searched among 256, 512 and 1024. Each row names its configuration key; the steps per epoch are not shown, "
+            "because the configuration has no key for the number of training rows. "
             "Where a model is loaded, it shows that model's values. Explanations, in the settings menu, hides the three texts of the selected part and "
             "keeps the drawing, its numbers and the part's title.",
     "model": "The calibration figures are coverage of the intervals, SBC and TARP on held-out simulations, as the evaluation computes them; in "
@@ -2847,7 +3006,7 @@ PAGE_DETAIL = {
             "results and embeddings are layouts not built yet.",
     "settings": "The settings menu is common to every layout: Layer, Explanations, Motion and Palette, in this order. The layer sets which panels "
                 "each step shows, how much each explanation says and which text of each tutorial step is shown. The workflows, chosen on the page, "
-                "have 5, 10, 3 and 1 steps. The data source switches every value the synthetic project fixes.",
+                "have 5, 9, 3 and 1 steps; they are chosen in the workflows' menu of the top bar, with the layouts the page leads to. The data source switches every value the synthetic project fixes.",
     "runlocal": "The order is fixed on both routes: smoke tests, dry runs, the whole chain. A dry run (today pipeline.py run --dry-run) prints the "
                 "plan and the refusals -- the stage table, every job and command line it would submit, the cores -- and submits or trains nothing. With "
                 "the synthetic project the whole chain is its graph: the simulated bank (20 shards), the two cohorts' banks, five searches of 60 trials "
