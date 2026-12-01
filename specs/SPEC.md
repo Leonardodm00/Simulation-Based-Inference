@@ -10705,6 +10705,11 @@ Common to both (each block owns one page; they are built in parallel):
     author layers); and `"reprs"`: {dotted key: `repr` of the value as the library returned it} for the
     scalar values (the contract's "as Python prints it"). Both for a SpikeInterface recording only.
   - `server.METHODS["workbench"]` gains `status` and `burst_sizes`.
+  - [added 2026-12-01, the implementer's point 9] `set_settings`: a change of `mfr_threshold_hz` or
+    `mfr_max_hz` now also makes "statistics" stale (it returned "regions" and "trace" only): the two
+    thresholds decide which electrodes the map, the whole well, the box plots and the summary count, and
+    a page refreshes those panels by the name "statistics", as it does for `excluded`. Block 68's stale
+    table is corrected by this line; its check T68e asserts the new list.
 - Custom code: none.
 - Test oracles: `status` against the rates `windows.subregions` uses (the extractor's function called
   directly) on a recording with electrodes placed just below, on and just above each threshold, with and
