@@ -3,6 +3,7 @@
 | Date | Change |
 |---|---|
 | 2026-11-30 | v1. Written at the start of the work, after wave G's first merges. Waves G, H, I (the package), P (the pipeline side), V (the viewer). |
+| 2026-12-01 | v8. Block 52 merged (eb0e648): the data-analysis page on a live engine. Running: block 53 (the workbench page), block 75 (the fixes after the check). |
 | 2026-12-01 | v7. The independent check returned (PASS WITH ISSUES); its findings settled as SPEC block 75, running; S1, S3, S4 corrected in the SPEC text. Blocks 73 and 74 were merged after the tested commit and are smoke-tested only. |
 | 2026-12-01 | v6. Block 74 merged (de2f5f3), on the five issues block 52's implementer raised before writing (D-229); the two pages told to merge sci/tool and finish; the cloud environment restarted once (agents told to re-read their files). |
 | 2026-12-01 | v5. Block 73 merged; blocks 52 and 53 running in parallel (each owns its page and its own line of shell.js); the independent check still running. Next after them: gate and merge, settle the check's findings (directive 7), block 54 (the session's pages), the pipeline side (P1, P2), then the change report. |
@@ -41,7 +42,7 @@ passed.
 | V6 | 72 | the panels' drawings (`window.SbiDraw`) | web/draw.js | impl | 5b7b48d |
 | V7 | 73 | two additions to the engine (the whole-well histogram; the compliance sidecar by its path) | analysis.py, workbench.py, server.py, web/draw.js | impl | 2dfce5d |
 | V7 | 74 | the electrodes' status (hand, below, above; D-224, D-229) and four additions the pages need | panels.py, workbench.py, server.py, recmeta.py, web/draw.js | impl; the drawings' browser check T72c NOT RUN after it (with the user) | b035587, e271ef3 |
-| V7 | 52 | the data-analysis layout on recordings | web/pages/analysis.dc.html | implementer running (worktree wt-v-52 at be9ae01, branch wip/tool-block-52) | - |
+| V7 | 52 | the data-analysis layout on recordings | web/pages/analysis.dc.html, web/pages/src/analysis/ | impl (its suite 3 of 3: the implementer's run; the orchestrator looked at one screenshot and ran the file check only) | 458c85b, 53c5465 |
 | V7 | 53 | the preprocessing workbench on recordings | web/pages/workbench.dc.html | implementer running (worktree wt-v-53 at be9ae01, branch wip/tool-block-53) | - |
 | V8 | 54 | the session's pages (result, windows, model; the expert's and author's panels) | web/pages/session.dc.html | outline only | - |
 | - | - | the engines use the store (58) and the progress record (71) in the session; the builder, the arms, the guided flows of the prototypes | - | not planned in detail yet | - |
