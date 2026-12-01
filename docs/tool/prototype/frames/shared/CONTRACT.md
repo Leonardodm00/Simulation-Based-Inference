@@ -1225,3 +1225,16 @@ may be left out only with the reason in the report.
 6. Colour: series are told apart by the palette's accents plus form (line style, marker) -- members of the
    ensemble, real against simulated -- and density by one sequential ramp; never a rainbow; identity never
    by colour alone.
+
+### V4 framing in Search ranges ([orchestrator], 2026-12-01, at the gate of V7) -- binding
+With "Start from" removed (V7.1) the builder starts from the code's default ranges, whose largest end is much
+longer than the earlier example's: at 1440 x 900 the largest end's flow now runs under the right panel at rest
+(before, only at 1100 x 760; the open point of D-235). A range that is cut off defeats what the user asked
+the range drawing for ("the smallest and larger architecures are shown", D-232). So, in Search ranges ONLY:
+the camera keeps the previous drawing's view direction, elevation and style (D-234) and changes only its
+distance and target so that both ends, encoder and flow with their labels, lie inside the free view (between
+the side panels, under the bar, above the bottom panel) with a small margin, at every size, re-framed when
+the ranges or the view's size change (no easing with motion off). The Model view (a loaded model, an
+instance) is NOT touched: its camera, framing and orbit limits stay the previous ones. Offered to the user
+on 2026-12-01 13:06 as option 2 and not answered; applied by the orchestrator because the default state at
+the canvas size is otherwise wrong; reported to the user.
