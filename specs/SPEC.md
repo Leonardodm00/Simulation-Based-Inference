@@ -10838,8 +10838,33 @@ Common to both (each block owns one page; they are built in parallel):
   bundle's batch size; after `set_excluded` the inference
   kept is gone; the refusals; the server lists and calls the five methods on the real session; T49a to
   T49f pass unedited.
+- Settled at the gate (2026-12-01, the implementer's report; the keys the page reads):
+  - `inferred()` -> None or {span [t0, t1] s, n_post, seed, batch (the bundle's), excluded, n}.
+  - `window_posteriors()` -> {windows: {subregion, window_idx, t_start_s} as lists of n; parameters:
+    [{name, unit}]; q05, q50, q95: (n, p) float64 in the result's coordinate (the quantiles `infer.run`
+    stores, mapped as `_summary` maps them: q50 equals `windows_q50` bit for bit); contraction: (n, p)
+    float32 as stored (dimensionless, 1 - sigma^2 / (1/12) in the unit box, unchanged by the affine
+    map); gate_T, gate_p: (n,) float64; flag: (n,) bool}.
+  - `window_posterior(row, max_draws=2000)` -> that row's values, `row`, `window`, `draws` (m, p) float32
+    (mapped in float64, then cast), `n_draws_total`, `members`: [{member, gate_t, gate_r, gate_p,
+    n_draws, mean_logq_own [nats] or None}].
+  - `model()` -> {bundle: {path, name, sha256, schema, size_bytes}, manifest, card: {header, body},
+    evaluation, training: {members, search} or None, check: [str], software: {manifest, running}}; read
+    from the file at call time (a member that no longer reads comes back None and `check` names it).
+  - `reproduce(out_dir="OUT")` -> {argv (python3, absolute paths, the options sorted, each `--option
+    KEY=<json>`), line, covers, not_expressed}: a span other than the whole recording and excluded
+    electrodes are NOT expressed by the command (it has no option for them) and are named there.
+  - A refused `infer` leaves the inference kept as it was; only a new one replaces it and only a change
+    of the exclusion drops it. None of the five methods is a long call.
 - Depends on: 49, 46, 41, 48, 50, 75. Roadmap `tool`, step S6.
-- Status: drafted (interface 2026-12-01; wave V8).
+- Status: implemented 2026-12-01 (wave V8, an implementer agent; `a10eb0a`, `a7972fe`, `2ffb83d`); verified:
+  session 10 of 10 (T49a to T49f unedited; the quantiles equal to the inference's file bit for bit in
+  three cases of bounds; the draws the file's first m; the per-network values the file's; the argv of
+  `reproduce`, run as a subprocess, writing a posterior equal to the session's on 26 arrays bit for
+  bit; the batch finding kept as a check: at batch 2 of 4 windows the draws differ by up to 0.833, at
+  batches 4, 5, 16 every array is the default's) and server 10 of 10 (the five methods through the API
+  on the real session) -- the implementer's runs and the orchestrator's at the gate, under the lock
+  (94 s and 85 s); eight deliberate faults each caught.
 
 ### Block 73: two additions to the engine that the pages need
 

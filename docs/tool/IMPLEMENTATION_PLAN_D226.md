@@ -3,6 +3,7 @@
 | Date | Change |
 |---|---|
 | 2026-11-30 | v1. Written at the start of the work, after wave G's first merges. Waves G, H, I (the package), P (the pipeline side), V (the viewer). |
+| 2026-12-01 | v14. Block 76 merged; block 54's agent told to merge sci/tool and finish the standard, expert and author layers. D-230 logged (no batch-size setting). |
 | 2026-12-01 | v13. Block 54's implementer stopped before writing: the session engine gave only the pooled result; settled as block 76 (running), block 54 building what does not need it. When 76 returns: gate, merge, message block 54's agent to `git merge sci/tool` and finish. |
 | 2026-12-01 | v12. Block 54's SPEC entry written and its implementer launched. The second tester's report and tests: branch tester/2026-12-01_d226b. Next for the orchestrator while it runs: wave P's SPEC entries. |
 | 2026-12-01 | v11. The second independent check returned (report 2026-12-01_0246, at 9b11836: PASS WITH ISSUES; all 28 suites pass through `sbitool smoke`; every finding of the first check fixed but the known F6). Its one MAJOR (the analysis page drew stale values after a setting was changed in the workbench) is fixed in the shell by the orchestrator and its reproducer passes; its notes are settled in the SPEC. Step (1) of v10's list is done; next is (2) block 54, then (3) wave P. |
@@ -49,7 +50,7 @@ passed.
 | V7 | 74 | the electrodes' status (hand, below, above; D-224, D-229) and four additions the pages need | panels.py, workbench.py, server.py, recmeta.py, web/draw.js | impl; the drawings' browser check T72c NOT RUN after it (with the user) | b035587, e271ef3 |
 | V7 | 52 | the data-analysis layout on recordings | web/pages/analysis.dc.html, web/pages/src/analysis/ | impl (its suite 3 of 3: the implementer's run; the orchestrator looked at one screenshot and ran the file check only) | 458c85b, 53c5465 |
 | V7 | 53 | the preprocessing workbench on recordings | web/pages/workbench.dc.html, web/pages/src/workbench/ | impl | f5aeb36 |
-| V8 | 76 | what the session gives of an inference and of its model (per-window posteriors, the gate per window, per-network values, the model's evaluation, training, card, check, the reproducing command) | session.py, server.py METHODS | implementer running (worktree wt-v-76 at 6340e52) | - |
+| V8 | 76 | what the session gives of an inference and of its model | session.py, server.py METHODS | impl; no batch setting (D-230: the batch size changes the draws) | a10eb0a, a7972fe |
 | V8 | 54 | the session's page (sec. 2.8's layers on a live Session) | web/pages/session.dc.html, web/pages/src/session/, new functions of web/draw.js | its implementer stopped before writing (the engine lacked the standard, expert and author layers' numbers: block 76); now building the guided layer and the rest of the page; finishes after 76 merges (worktree wt-v-54, branch wip/tool-block-54) | - |
 | - | - | the engines use the store (58) and the progress record (71) in the session; the builder, the arms, the guided flows of the prototypes | - | not planned in detail yet | - |
 | P | P1 | `mfr_max` on the real arm of the Sbi-extractor (cohort field, fragment, manifest; recorded on the sim arm, D-227) | Sbi-extractor repo (branch feat/real-arm-parity); `hpc/dsn/cohort.py` on `sci/pipeline` | no SPEC entry yet | - |
