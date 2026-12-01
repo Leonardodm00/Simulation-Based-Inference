@@ -10774,6 +10774,11 @@ Common to both (each block owns one page; they are built in parallel):
   - DEFECT FOUND, NOT FIXED HERE: `Session.excluded` is a property and `server.METHODS["session"]` lists
     it, so the server answers 404 for it; the page keeps its own exclusion list (sessionStorage) and
     sends it with `set_excluded` at mount. To fix in the engine (a method, or the name dropped).
+    [FIXED 2026-12-01, the orchestrator, f55f77e: block 50's server reads a name of METHODS that is a value
+    on the engine (`_invoke`: no argument allowed, 400 otherwise; T76e extended), and the page reads the
+    engine's `excluded` at mount instead of sending its own list, so a page opened in another tab no longer
+    resets the engine's exclusion and drops its kept inference. Suites on that commit, under the lock:
+    page_session 3/3 (425 s), server 10/10.]
   - New drawings in `draw.js` (appended; none of block 72's changed): `interval`, `marginal`, `pairs`,
     `windowGrid`, `members`, `curves`, `trials`, `device`, `axisOf`; their gallery panels show with
     `?session=1` only (block 72's suite counts the default gallery's canvases).
