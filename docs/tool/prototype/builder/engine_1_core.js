@@ -45,7 +45,7 @@ var controls = null;
 if (!host.noControls) {
   controls = new T.OrbitControls(camera, canvas);
   controls.enableDamping = true; controls.dampingFactor = 0.08; controls.minDistance = 2.5;
-  controls.maxDistance = 700; controls.maxPolarAngle = Math.PI * 0.495; controls.screenSpacePanning = true;   // 700: the largest end of a range is framed from about 350
+  controls.maxDistance = 220; controls.maxPolarAngle = Math.PI * 0.495; controls.screenSpacePanning = true;
   controls.zoomSpeed = 0.9; controls.rotateSpeed = 0.65;
 }
 var composer = null, bloom = null;
@@ -214,7 +214,7 @@ function label(text, opts) {
 function redrawLabels() { labels.forEach(function (sp) { if (sp.parent) drawLabel(sp); }); }
 
 // ---------- tweens ----------
-var tweens = [], motion = host.motion !== false, motionT = 0;   // motion off (D-232 V1): every tween ends at once
+var tweens = [], motion = host.motion !== false;   // motion off (D-232 V1): every tween ends at once
 function tween(dur, fn, done, delay) {
   var tw = { t0: now + (motion ? (delay || 0) : 0), dur: motion ? Math.max(1e-3, dur) : 1e-3, fn: fn, done: done, dead: false };
   tweens.push(tw); return tw;

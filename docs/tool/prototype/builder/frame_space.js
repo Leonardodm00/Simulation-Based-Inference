@@ -65,12 +65,13 @@ _setSp(sp, rebuildModel) {
 _syncSpace(sp) {
   if (!this._eng) return;
   var R = this._rangeEnds(sp);
-  this._eng.setRangeBox({ lo: R.lo, hi: R.hi, loText: R.loText, hiText: R.hiText });
+  this._eng.setRangeBox({ lo: { d: R.lo.d, wm: R.lo.wm }, hi: { d: R.hi.d, wm: R.hi.wm }, loText: R.loText, hiText: R.hiText });
 }
-_rangeEnds(sp) {             // the two ends of the current ranges, as drawn (D-232 V4.3) and as the legend names them
+_rangeEnds(sp) {             // the two ends of the current ranges, drawn as the builder always drew the search's range (D-234:
+  // the previous drawing): the encoders of the lowest and the highest depth and multiplier, as outlines, with these labels
   var D = this._spDerived(sp), b = D.box, n = this._n.bind(this);
-  var txt = function (w, h, A) { return w + ' · ' + n(A) + ' parameters | ' + Math.pow(2, h.d) + ' blocks, ×' + h.wm.toFixed(2) + ', E ' + h.E + ' · ' + h.K + ' transforms of ' + h.hf; };
-  return { lo: b.lo, hi: b.hi, loText: txt('smallest', b.lo, b.tLo), hiText: txt('largest', b.hi, b.tHi), tLo: b.tLo, tHi: b.tHi, D: D };
+  return { lo: b.lo, hi: b.hi, loText: 'smallest of the space · depth ' + b.dLo + ', ×' + b.wmLo.toFixed(2) + ' · ' + n(b.pLo),
+           hiText: 'largest of the space · depth ' + b.dHi + ', ×' + b.wmHi.toFixed(2) + ' · ' + n(b.pHi), tLo: b.tLo, tHi: b.tHi, pLo: b.pLo, pHi: b.pHi, D: D };
 }
 _round(a, v) {
   if (a.kind === 'int') return Math.round(v);
@@ -405,7 +406,7 @@ _spVals() {
       .map(function (r) { return { k: segs(r[0]), v: segs(r[1]) }; }),
     copyLabel: s.copied ? 'Copied' : (s.copyFail ? 'Select the text to copy' : 'Copy the block'),
     copyCfg: function () { self._copyCfg(); },
-    rgLoText: R.loText, rgHiText: R.hiText, rgLoN: this._n(R.tLo), rgHiN: this._n(R.tHi),
+    rgLoText: R.loText, rgHiText: R.hiText, rgLoN: 'encoder ' + this._n(R.pLo), rgHiN: 'encoder ' + this._n(R.pHi),
     hudSpace: [['Searched axes', D.free.map(function (f) { return lab(f.name) + ' ' + f.free; }).join(' · ')], ['Trials per search', String(total)],
                ['Parameters', this._n(R.tLo) + ' – ' + this._n(R.tHi)]].map(function (r) { return { k: r[0], v: r[1] }; }),
     hudProb: D.probs.length ? D.probs.length + ' problem' + (D.probs.length > 1 ? 's' : '') : '', hasHudProb: D.probs.length > 0

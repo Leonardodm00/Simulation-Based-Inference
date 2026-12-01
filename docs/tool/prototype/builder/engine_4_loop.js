@@ -49,8 +49,7 @@ on(canvas, 'pointerup', function (e) {
 });
 on(canvas, 'pointermove', onMove);
 on(canvas, 'pointerleave', function () { setHover(hoverKey, 0); hoverKey = null; if (host.onHover) host.onHover(null, 0, 0); });
-var userMoved = false, lastAspect = 0;   // the user turned the camera: a new range no longer re-frames the view until the scene changes
-if (controls) controls.addEventListener('start', function () { userMoved = true; if (play) play.follow = false; if (flight) { flight.dead = true; flight = null; } });
+if (controls) controls.addEventListener('start', function () { if (play) play.follow = false; if (flight) { flight.dead = true; flight = null; } });
 
 function resize(w, h) {
   size.w = Math.max(50, Math.round(w)); size.h = Math.max(50, Math.round(h));
@@ -60,9 +59,7 @@ function resize(w, h) {
 }
 function paletteBasics() {
   scene.background = col(pal.ground); scene.fog.color = col(pal.ground); FOG_U.uFogColor.value = col(pal.ground);
-  var bare = view.scene === 'range';   // the range is drawn on an empty ground: no grid, no shadows
-  floor.material.opacity = pal.dark || bare ? 0 : 0.1; grid.visible = pal.dark && !bare;
-  floor.visible = !bare;   // the shadow floor writes depth: in the range scene it would hide what lies below y = 0
+  floor.material.opacity = pal.dark ? 0 : 0.1; grid.visible = pal.dark;
   gridMat.uniforms.uColor.value = pal.dark ? mixc(pal.ground, pal.ink, 0.22) : col(pal.line);
   hemi.intensity = pal.dark ? 0.45 : 0.8; sun.intensity = pal.dark ? 0.9 : 1.6;
   scene.environmentIntensity = pal.dark ? 0.35 : 0.85;
@@ -105,7 +102,7 @@ function frame() {
 function tick(dtOverride) {
   now = dtOverride == null ? clock() : now + dtOverride;
   stepTweens(); stepPlay(); if (motion) stepComps();
-  if (motion) { motionT = now; for (var i = 0; i < tensorMats.length; i++) tensorMats[i].uniforms.uTime.value = motionT; }
+  if (motion) for (var i = 0; i < tensorMats.length; i++) tensorMats[i].uniforms.uTime.value = now;
   if (controls) controls.update();
   if (composer) composer.render(); else if (renderer.render) renderer.render(scene, camera);
 }
@@ -114,11 +111,10 @@ var api = {
   setArch: setArch, setPalette: setPalette,
   setView: function (v) {
     var was = view.scene; Object.assign(view, v);
-    if (view.scene !== was) { userMoved = false; if (play) stopPlay(); if (view.scene === 'range' && focusPath !== 'model') { focusPath = 'model'; LAYERS.comp.children.slice().forEach(disposeObj); comps = []; }
-      paletteBasics(); if (cur.A && view.scene === 'range') { lastAspect = rangeAspect(); apply(false); }
-      refreshAlphas(0.5); if (cur.A) flyTo(overview(), 0.9); }
-    else refreshAlphas(0.5); },
-  setMotion: function (on) {           // D-232 V1 "Motion": off = no animation at all (tweens jump to their end, no shimmer, no forward pass)
+    if (view.scene !== was) { if (play) stopPlay();
+      if (focusPath !== 'model') { focusPath = 'model'; LAYERS.comp.children.slice().forEach(disposeObj); comps = []; refreshAlphas(0.5); flyTo(overview(), 0.9); return; } }
+    refreshAlphas(0.5); },
+  setMotion: function (on) {           // D-232 V1 "Motion": off = no animation (tweens end at once, no shimmer, no forward pass)
     motion = !!on; if (!motion && play) stopPlay(); },
   motion: function () { return motion; },
   scene: function () { return view.scene; },
@@ -128,14 +124,12 @@ var api = {
   stop: function () { stopPlay(); flyTo(overview(), 1.2); },
   resize: resize, setVisible: function (v) { visible = !!v; },
   setInsets: function (l, r, t, b) { var ch = l !== insets.l || r !== insets.r || t !== insets.t || b !== insets.b;
-    insets = { l: l, r: r, t: t, b: b }; applyInsets();
-    var asp = rangeAspect(); if (cur.A && view.scene === 'range' && Math.abs(asp - lastAspect) > 0.02) { lastAspect = asp; apply(false); ch = true; }
-    if (ch && cur.A && focusPath === 'model' && !play) flyTo(overview(), 0.6); },
+    insets = { l: l, r: r, t: t, b: b }; applyInsets(); if (ch && cur.A && focusPath === 'model' && !play) flyTo(overview(), 0.6); },
   redrawLabels: redrawLabels,
   setRangeBox: function (box) {        // the search's configured box: { lo: hp patch, hi: hp patch, loText, hiText }
     var nb = Object.assign({}, rangeBox, box || {});
     if (JSON.stringify(nb) === JSON.stringify(rangeBox)) return;
-    rangeBox = nb; rangeCache = {}; if (cur.A) { apply(false); if (view.scene === 'range' && !userMoved) flyTo(overview(), 0.6); } },
+    rangeBox = nb; rangeCache = {}; if (cur.A) apply(false); },
   dispose: function () {
     alive = false; if (raf && typeof cancelAnimationFrame !== 'undefined') cancelAnimationFrame(raf);
     listeners.forEach(function (l) { l[0].removeEventListener(l[1], l[2]); });
