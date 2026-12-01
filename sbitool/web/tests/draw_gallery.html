@@ -64,11 +64,66 @@ function wellHistogram(F, stat, bins) {
   v.forEach(function (x) { counts[Math.min(bins - 1, Math.floor((x - lo) / (hi - lo) * bins))]++; });
   return { counts: counts, edges: edges, n: v.length };
 }
+// block 54: the session page's drawings, on synthetic data written here (the session engine's shapes: describe(),
+// subregions(), infer(), windows(), window_posterior(), model()["training"]); shown INSTEAD of block 72's panels when
+// the address has ?session=1, so that block 72's gallery (and its count of canvases) stays as it is. The session's
+// page suite (sbitool/tests/test_smoke_tool_page_session.py) audits these.
+const SESSION_PANELS = [
+  ['s_device', 500, 260], ['s_device_plain', 500, 260],
+  ['s_interval', 520, 64], ['s_interval_unit', 520, 64],
+  ['s_marginal', 300, 64], ['s_pairs', 300, 300],
+  ['s_window_grid', 620, 140], ['s_members', 420, 160],
+  ['s_curves', 420, 150], ['s_trials', 420, 150]
+];
+function sessionData() {
+  const E = []; for (let i = 0; i < 16; i++) E.push({ id: i + 1, x: 60 * (i % 4), y: 60 * Math.floor(i / 4) });
+  const vals = {}; E.forEach(function (e, i) { vals[e.id] = i === 2 ? null : 0.4 + ((i * 7) % 11) * 0.37; });
+  const regions = [{ index: 0, center: 6, members: [6, 5, 7, 10] }, { index: 1, center: 11, members: [11, 12, 15, 8] }];
+  const sub = [], idx = [], ts = [], flag = []; for (let s = 0; s < 2; s++) for (let k = 0; k < 12; k++) { sub.push(s); idx.push(k); ts.push(2.56 * k); flag.push((s * 12 + k) % 7 === 3); }
+  const wq = []; for (let i = 0; i < 24; i++) wq.push(1.6 + 0.4 * Math.sin(i * 1.7));
+  const draws = [], dy = []; for (let i = 0; i < 400; i++) { const a = Math.sin(i * 12.9898) * 43758.5453, u = a - Math.floor(a), b = Math.sin(i * 78.233) * 12543.1, v = b - Math.floor(b); draws.push(1.2 + 1.1 * u * v + 0.3 * u); dy.push(3 + 3 * v * (0.5 + 0.5 * u)); }
+  const members = []; for (let m = 0; m < 5; m++) { const ep = [], vl = []; for (let e = 0; e <= 40; e++) { ep.push(e); vl.push(e === 17 && m === 3 ? null : 0.18 + 0.72 * Math.exp(-e / (7 + m)) + 0.01 * Math.sin(e * (m + 1))); } members.push({ epoch: ep, val_npe: vl }); }
+  const trials = []; for (let i = 0; i < 60; i++) trials.push({ trial_id: 't' + i, status: i === 7 ? 'failed' : 'ok', nll: i === 7 ? null : 0.25 + 0.6 * Math.exp(-i / 25) * Math.abs(Math.sin(i * 3.1)) + 0.1 * Math.abs(Math.cos(i)) });
+  return { E: E, vals: vals, regions: regions, win: { subregion: sub, window_idx: idx, t_start_s: ts, flag: flag, n_sub: 2 }, wq: wq, draws: draws, dy: dy,
+    members: [{ member: 0, gate_p: 0.27 }, { member: 1, gate_p: 0.35 }, { member: 2, gate_p: 0.04 }, { member: 3, gate_p: 0.41 }, { member: 4, gate_p: 0.3 }], training: members,
+    search: { objective: 'nll', chosen: 't41', trials: trials } };
+}
+async function sessionGallery(D, C, g, dpr) {
+  const S = sessionData();
+  const draws = {
+    s_device: function (c, r) { return D.device(c, r, { electrodes: S.E, values: S.vals, regions: S.regions }, { colors: C, excluded: [9], selected: 6, region: 0 }); },
+    s_device_plain: function (c, r) { return D.device(c, r, { electrodes: S.E, values: null, regions: S.regions }, { colors: C, excluded: [9, 13] }); },
+    s_interval: function (c, r) { return D.interval(c, r, { name: 'Excitatory strength', unit: 'nS', bounds: [0, 4], pooled: { q05: 1.2, q50: 1.7, q95: 2.3 }, windows_q50: S.wq, flag: S.win.flag }, { colors: C }); },
+    s_interval_unit: function (c, r) { return D.interval(c, r, { name: 'phi0', unit: '1', bounds: null, pooled: { q05: 0.08, q50: 0.37, q95: 0.76 }, windows_q50: [0.41, 0.32, 0.41, 0.35], flag: [false, true, false, false] }, { colors: C }); },
+    s_marginal: function (c, r) { return D.marginal(c, r, { values: S.draws, q05: 1.3, q50: 1.75, q95: 2.4, bounds: [0, 4], unit: 'nS' }, { colors: C }); },
+    s_pairs: function (c, r) { return D.pairs(c, r, { x: S.draws, y: S.dy, xb: [0, 4], yb: [0, 8], xname: 'Excitatory strength', yname: 'Inhibitory strength', xunit: 'nS', yunit: 'nS' }, { colors: C }); },
+    s_window_grid: function (c, r) { return D.windowGrid(c, r, S.win, { colors: C, selected: 16 }); },
+    s_members: function (c, r) { return D.members(c, r, { members: S.members, alpha: 0.05 }, { colors: C }); },
+    s_curves: function (c, r) { return D.curves(c, r, { members: S.training }, { colors: C }); },
+    s_trials: function (c, r) { return D.trials(c, r, S.search, { colors: C }); }
+  };
+  for (const p of SESSION_PANELS) {
+    const box = document.createElement('div'); box.className = 'c';
+    const cv = document.createElement('canvas'); cv.width = Math.round(p[1] * dpr); cv.height = Math.round(p[2] * dpr);
+    cv.style.width = p[1] + 'px'; cv.style.height = p[2] + 'px'; cv.dataset.panel = p[0]; box.appendChild(cv); g.appendChild(box);
+    const ctx = cv.getContext('2d'); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const texts = [], ft = ctx.fillText.bind(ctx);
+    ctx.fillText = function (t, x, y) { const m = ctx.measureText(t); const T = ctx.getTransform(); const sx = T.a / dpr, sy = T.d / dpr, ox = T.e / dpr, oy = T.f / dpr;
+      texts.push({ t: String(t), x0: ox + sx * (x - m.actualBoundingBoxLeft), x1: ox + sx * (x + m.actualBoundingBoxRight), y0: oy + sy * (y - m.actualBoundingBoxAscent), y1: oy + sy * (y + m.actualBoundingBoxDescent) });
+      return ft(t, x, y); };
+    try {
+      const res = draws[p[0]](ctx, { x: 0, y: 0, w: p[1], h: p[2] });
+      const a = audit(p[0], cv, texts, C); a.summary = res ? { dots: res.dots ? (res.dots.length !== undefined ? res.dots.length : res.dots) : null, cells: res.cells ? res.cells.length : null, n: res.n } : null; out.canvases.push(a);
+    } catch (e) { out.errors.push(p[0] + ': ' + (e && e.stack ? e.stack : e)); }
+  }
+  out.done = true;
+}
 async function main() {
   const pal = await (await fetch('/web/shared/palettes.json')).json();
   const name = Q.get('palette') || 'rose', C = pal.palettes[name];
   document.documentElement.style.setProperty('--surface', C.surface); document.documentElement.style.setProperty('--line', C.line);
   document.documentElement.style.setProperty('--muted', C.muted); document.body.style.background = C.ground;
+  if (Q.get('session')) { await document.fonts.ready; return sessionGallery(window.SbiDraw, C, document.getElementById('g'), window.devicePixelRatio || 1); }
   const F = decode(await (await fetch(Q.get('fixture') || '/fixture.json')).json());
   await document.fonts.ready;
   const D = window.SbiDraw, dpr = window.devicePixelRatio || 1, g = document.getElementById('g'), v = F.view;

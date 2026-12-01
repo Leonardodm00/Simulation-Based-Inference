@@ -702,4 +702,277 @@
     density: density, probe: probe, map: map,
     legend: { ramp: legendRamp, scaleBar: legendBar }
   };
+  // ==================================================================== block 54: the session's page
+  // The drawings the session's page needs and block 72 does not have (SPEC block 54). Each is a PORT of the approved
+  // frames of the first canvas (docs/tool/prototype/viewer/gen2.py: device_svg, strip_svg, hist_svg, timeline_svg,
+  // curves_svg, trials_svg; gen3.py: the guided screen's probe and its posterior rows) from SVG to the canvas, on the
+  // data the session engine returns (blocks 49 and 76). They compute nothing but geometry, as block 72's.
+
+  // the ends of a parameter's axis: its bounds when the bundle declares them, else the unit box [0, 1] (sec. 2.8,
+  // "Display of a parameter")
+  function axisOf(bounds) {
+    if (bounds && bounds.length === 2 && isFinite(num(bounds[0])) && isFinite(num(bounds[1])) && num(bounds[1]) > num(bounds[0])) return [num(bounds[0]), num(bounds[1])];
+    return [0, 1];
+  }
+  // the strip shared by `interval` and `marginal` (gen2.py strip_svg: a hairline axis, the 90 % interval as a
+  // rounded bar of the accent at 0.3, the median a 2 px mark of the accent, the values as dots above it); the axis's
+  // two ends under it, the unit after the last (P3)
+  function strip(ctx, F, rect, C, ax, Q, vals, flags, opt) {
+    var xL = rect.x + 8, xR = rect.x + rect.w - 8, X = linear(ax[0], ax[1], xL, xR), h = rect.h;
+    var sTop = rect.y + 3, sBot = rect.y + Math.max(10, Math.round(h * 0.42)), yb = rect.y + Math.round(h * 0.62), labY = rect.y + h - 6;
+    var out = { X: X, lo: ax[0], hi: ax[1], dots: [], bar: null };
+    ctx.strokeStyle = C.line; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(xL, yb + 0.5); ctx.lineTo(xR, yb + 0.5); ctx.stroke();
+    var q05 = num(Q.q05), q50 = num(Q.q50), q95 = num(Q.q95);
+    if (isFinite(q05) && isFinite(q95)) {
+      var a = Math.max(xL, X(q05)), b = Math.min(xR, X(q95)), bh = Math.max(4, Math.min(8, h * 0.16));
+      ctx.save(); ctx.globalAlpha = 0.3; ctx.fillStyle = C.accent; ctx.beginPath();
+      if (ctx.roundRect) ctx.roundRect(a, yb - bh / 2, Math.max(1, b - a), bh, bh / 2); else ctx.rect(a, yb - bh / 2, Math.max(1, b - a), bh);
+      ctx.fill(); ctx.restore(); out.bar = { x05: a, x95: b };
+    }
+    if (isFinite(q50)) { var xm = X(q50), mh = Math.max(10, Math.min(20, h * 0.38)); ctx.fillStyle = C.accent; ctx.fillRect(xm - 1, yb - mh / 2, 2, mh); if (out.bar) out.bar.x50 = xm; }
+    var S = seq(vals), mid = (sTop + sBot) / 2, half = (sBot - sTop) / 2, rr = opt.r || 1.8;
+    for (var i = 0; i < S.n; i++) {
+      var v = S.get(i); if (!isFinite(v)) continue;
+      var x = Math.max(xL, Math.min(xR, X(v))), y = mid + jit(i + 1) / 0.35 * half * 0.9, fl = !!(flags && flags[i]);
+      if (fl) {   // a flagged window: a hollow triangle in the attention colour (sec. 2.8: never by colour alone)
+        ctx.strokeStyle = C.flag; ctx.lineWidth = 1.3; ctx.beginPath(); ctx.moveTo(x, y - 3.6); ctx.lineTo(x + 3.4, y + 2.6); ctx.lineTo(x - 3.4, y + 2.6); ctx.lineTo(x, y - 3.6); ctx.stroke();
+      } else { ctx.save(); ctx.globalAlpha = opt.alpha || 0.55; ctx.fillStyle = C.ink; ctx.beginPath(); ctx.arc(x, y, rr, 0, TAU); ctx.fill(); ctx.restore(); }
+      out.dots.push({ i: i, v: v, x: x, y: y, flag: fl });
+    }
+    var fmt = opt.fmt || fmt3, unit = opt.unit && opt.unit !== '1' ? ' ' + opt.unit : '';
+    text(ctx, F, fmt(ax[0]), xL, labY, C.muted, 10, 'left', true);
+    text(ctx, F, fmt(ax[1]) + unit, xR, labY, C.muted, 10, 'right', true);
+    out.at = function (px, py) { var best = null, bd = 6; out.dots.forEach(function (d) { var dd = Math.max(Math.abs(d.x - px), Math.abs(d.y - py)); if (dd <= bd) { bd = dd; best = d; } });
+      return best ? { i: best.i, v: best.v, flag: best.flag } : null; };
+    return out;
+  }
+
+  // interval: the guided layer's headline of one parameter (sec. 2.8, D-184 (4); PORT of gen2.py strip_svg as the
+  // guided screen of gen3.py draws it): the pooled 90 % interval as a bar and the pooled median as a mark on the
+  // parameter's axis (its bounds, else [0, 1]), the windows' own medians as dots in a strip above, the windows the
+  // gate flags as hollow triangles in the attention colour. The caption ("Bar: 90% interval . mark: median . dots:
+  // each window's median") is the page's (P9).
+  // data: one entry of infer()["parameters"] {name, unit, bounds, pooled {q05, q50, q95}, windows_q50 [n]} and,
+  //       optionally, flag: infer()["gate"]["flag"] [n] (true where the window is flagged)
+  // opt:  {colors, fmt (the axis's ends), r}
+  // returns {X, lo, hi, bar {x05, x50, x95}, dots [{i, v, x, y, flag}], at(x, y) -> {i, v, flag} | null}
+  function interval(ctx, rect, data, opt) {
+    var C = opt.colors, F = fonts(opt); clear(ctx, rect, C); data = data || {};
+    return strip(ctx, F, rect, C, axisOf(data.bounds), data.pooled || {}, data.windows_q50, data.flag || null, { unit: data.unit, fmt: opt.fmt, r: opt.r });
+  }
+
+  // marginal: one window's posterior of one parameter (sec. 2.8, the standard layer's "each window's posterior";
+  // PORT of gen2.py hist_svg, drawn as the draws themselves (P1: the data, not a summary of it) with the window's
+  // 90 % interval and median under them, on the same axis as the headline).
+  // data: {values: the window's draws of the parameter [m] (window_posterior()["draws"][:, j]), q05, q50, q95,
+  //       bounds, unit}
+  // opt:  {colors, fmt}
+  // returns as interval's, the dots being the draws
+  function marginal(ctx, rect, data, opt) {
+    var C = opt.colors, F = fonts(opt); clear(ctx, rect, C); data = data || {};
+    return strip(ctx, F, rect, C, axisOf(data.bounds), data, data.values, null, { unit: data.unit, fmt: opt.fmt, r: 1.3, alpha: 0.4 });
+  }
+
+  // pairs: two parameters' draws of one window against each other (sec. 2.8, "marginals and pairs"; the frames'
+  // "Pairs" button): every draw a dot; each axis the parameter's bounds (else [0, 1]) with its ends and, at its end,
+  // the parameter's name and unit (P3).
+  // data: {x [m], y [m], xb, yb (bounds or null), xname, yname, xunit, yunit}
+  // opt:  {colors, fmt}
+  // returns {n, X, Y, at(x, y) -> {k, x, y} | null}
+  function pairs(ctx, rect, data, opt) {
+    var C = opt.colors, F = fonts(opt), fmt = opt.fmt || fmt3; clear(ctx, rect, C); data = data || {};
+    var ax = axisOf(data.xb), ay = axisOf(data.yb), side = Math.max(20, Math.min(rect.w - 56, rect.h - 40));
+    var x0 = rect.x + 44, y0 = rect.y + 14, X = linear(ax[0], ax[1], x0, x0 + side), Y = linear(ay[0], ay[1], y0 + side, y0);
+    ctx.strokeStyle = C.line; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(x0 - 0.5, y0); ctx.lineTo(x0 - 0.5, y0 + side + 0.5); ctx.lineTo(x0 + side, y0 + side + 0.5); ctx.stroke();
+    var u = function (s) { return s && s !== '1' ? ' [' + s + ']' : ''; };
+    text(ctx, F, fmt(ax[0]), x0, y0 + side + 10, C.muted, 10, 'left', true); text(ctx, F, fmt(ax[1]), x0 + side, y0 + side + 10, C.muted, 10, 'right', true);
+    text(ctx, F, (data.xname || '') + u(data.xunit), x0 + side / 2, y0 + side + 24, C.muted, 10, 'center');
+    text(ctx, F, fmt(ay[0]), x0 - 6, y0 + side - 4, C.muted, 10, 'right', true); text(ctx, F, fmt(ay[1]), x0 - 6, y0 + 4, C.muted, 10, 'right', true);
+    text(ctx, F, (data.yname || '') + u(data.yunit), x0 + 4, rect.y + 5, C.muted, 10, 'left');
+    var Sx = seq(data.x), Sy = seq(data.y), n = Math.min(Sx.n, Sy.n), pts = [];
+    ctx.save(); ctx.globalAlpha = 0.45; ctx.fillStyle = C.ink;
+    for (var k = 0; k < n; k++) { var a = Sx.get(k), b = Sy.get(k); if (!isFinite(a) || !isFinite(b)) continue; var px = X(a), py = Y(b); ctx.beginPath(); ctx.arc(px, py, 1.4, 0, TAU); ctx.fill(); pts.push({ k: k, x: px, y: py }); }
+    ctx.restore();
+    return { n: pts.length, X: X, Y: Y, at: function (px, py) { for (var i = 0; i < pts.length; i++) if (Math.abs(pts[i].x - px) <= 3 && Math.abs(pts[i].y - py) <= 3) return { k: pts[i].k, x: Sx.get(pts[i].k), y: Sy.get(pts[i].k) }; return null; } };
+  }
+
+  // windowGrid: the windows of a span, one row per subregion (PORT of gen2.py timeline_svg): a window a rounded cell
+  // of the accent at 0.3 placed by its index within its subregion; a flagged window a cell of the attention colour
+  // at full opacity with a triangle above it (never by colour alone); the selected window framed in the ink; each
+  // row's subregion number (index + 1) at its left.
+  // data: windows() {subregion [n], window_idx [n], t_start_s [n]} (or infer()["windows"]), optionally flag [n] and
+  //       n_sub (the number of subregions; else the largest index + 1)
+  // opt:  {colors, selected (a row of the list, or null)}
+  // returns {cells [{i, sub, idx, t, x, y, w, h, flag}], rows, cols, at(x, y) -> cell | null}
+  function windowGrid(ctx, rect, data, opt) {
+    var C = opt.colors, F = fonts(opt); clear(ctx, rect, C); data = data || {};
+    var Su = seq(data.subregion), Wi = seq(data.window_idx), Ts = seq(data.t_start_s), n = Su.n, i, rows = num(data.n_sub), cols = 0;
+    if (!isFinite(rows)) { rows = 0; for (i = 0; i < n; i++) rows = Math.max(rows, Su.get(i) + 1); }
+    for (i = 0; i < n; i++) cols = Math.max(cols, Wi.get(i) + 1);
+    var out = { cells: [], rows: rows, cols: cols };
+    if (!n || !rows) { text(ctx, F, opt.empty || 'no window', rect.x + rect.w / 2, rect.y + rect.h / 2, C.muted, 11, 'center'); out.at = function () { return null; }; return out; }
+    var left = rect.x + 24, top = rect.y + 10, rowh = Math.max(14, Math.min(30, (rect.h - 12) / rows)), ch = Math.max(6, Math.min(12, rowh - 10));
+    var cw = Math.max(2, (rect.x + rect.w - 6 - left) / Math.max(1, cols)), gap = cw > 8 ? 3 : cw > 4 ? 1 : 0;
+    for (var r = 0; r < rows; r++) text(ctx, F, r + 1, rect.x + 4, top + r * rowh + ch / 2, C.ink, 11, 'left');
+    for (i = 0; i < n; i++) {
+      var s = Su.get(i), k = Wi.get(i), x = left + k * cw, y = top + s * rowh, w = Math.max(1, cw - gap), fl = !!(data.flag && data.flag[i]);
+      ctx.save(); ctx.globalAlpha = fl ? 1 : 0.3; ctx.fillStyle = fl ? C.flag : C.accent; ctx.beginPath();
+      if (ctx.roundRect && w > 4) ctx.roundRect(x, y, w, ch, 2); else ctx.rect(x, y, w, ch); ctx.fill(); ctx.restore();
+      if (fl) { ctx.fillStyle = C.flag; ctx.beginPath(); ctx.moveTo(x + w / 2 - 4, y - 2); ctx.lineTo(x + w / 2, y - 8); ctx.lineTo(x + w / 2 + 4, y - 2); ctx.fill(); }
+      if (opt.selected === i) { ctx.strokeStyle = C.ink; ctx.lineWidth = 1.5; ctx.strokeRect(x - 2.5, y - 2.5, w + 5, ch + 5); }
+      out.cells.push({ i: i, sub: s, idx: k, t: Ts.get(i), x: x, y: y, w: w, h: ch, flag: fl });
+    }
+    out.at = function (px, py) { for (var j = 0; j < out.cells.length; j++) { var q = out.cells[j]; if (px >= q.x - gap / 2 && px <= q.x + q.w + gap / 2 && py >= q.y - 4 && py <= q.y + q.h + 4) return q; } return null; };
+    return out;
+  }
+
+  // members: the per-network values of one window (sec. 2.8's expert row "per member: the gate's values"; the
+  // Expert frame's "This window, by network"): one row per network, its gate p a dot on a common axis [0, 1] (P2),
+  // the gate's alpha a dashed vertical line; the network's number at the row's left; the axis's ends under it and
+  // its quantity "gate p" at its end (P3). The table of the numbers is the page's.
+  // data: {members: window_posterior()["members"] [{member, gate_p, ...}], alpha}
+  // opt:  {colors}
+  // returns {rows [{member, p, x, y}], at(x, y) -> row | null}
+  function members(ctx, rect, data, opt) {
+    var C = opt.colors, F = fonts(opt); clear(ctx, rect, C); data = data || {};
+    var M = data.members || [], x0 = rect.x + 58, x1 = rect.x + rect.w - 10, X = linear(0, 1, x0, x1), out = { rows: [] };
+    if (!M.length) { text(ctx, F, opt.empty || 'no network', rect.x + rect.w / 2, rect.y + rect.h / 2, C.muted, 11, 'center'); out.at = function () { return null; }; return out; }
+    var top = rect.y + 8, bot = rect.y + rect.h - 22, rh = (bot - top) / M.length;
+    var al = num(data.alpha);
+    if (isFinite(al)) { ctx.save(); ctx.strokeStyle = C.flag; ctx.setLineDash([3, 3]); ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(X(al) + 0.5, top); ctx.lineTo(X(al) + 0.5, bot); ctx.stroke(); ctx.restore(); }
+    M.forEach(function (m, k) {
+      var y = top + (k + 0.5) * rh, p = num(m.gate_p);
+      ctx.strokeStyle = C.line; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(x0, y + 0.5); ctx.lineTo(x1, y + 0.5); ctx.stroke();
+      text(ctx, F, 'network ' + (num(m.member) + 1), rect.x + 4, y, C.ink, 11, 'left');
+      if (isFinite(p)) { ctx.fillStyle = C.ink; ctx.beginPath(); ctx.arc(X(p), y, 3.2, 0, TAU); ctx.fill(); }
+      out.rows.push({ member: m.member, p: p, x: isFinite(p) ? X(p) : null, y: y });
+    });
+    ctx.strokeStyle = C.line; ctx.beginPath(); ctx.moveTo(x0, bot + 0.5); ctx.lineTo(x1, bot + 0.5); ctx.stroke();
+    text(ctx, F, '0', x0, bot + 10, C.muted, 10, 'left', true); text(ctx, F, '1 gate p', x1, bot + 10, C.muted, 10, 'right', true);
+    if (isFinite(al)) { var la = 'alpha ' + fmt3(al), wl = textW(ctx, F, la, 10, true), xa = X(al); if (xa - wl / 2 > x0 + 12 && xa + wl / 2 < x1 - 58) text(ctx, F, la, xa, bot + 10, C.muted, 10, 'center', true); }
+    out.at = function (px, py) { for (var j = 0; j < out.rows.length; j++) if (Math.abs(out.rows[j].y - py) <= rh / 2) return out.rows[j]; return null; };
+    return out;
+  }
+
+  // the axes of a curve plot (curves, trials): x and y ends under and beside the plot, the quantities at the ends
+  function xyAxes(ctx, F, C, P, xl, xr, yl, yh, xname, yname) {
+    ctx.strokeStyle = C.line; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(P.x0 - 0.5, P.y0); ctx.lineTo(P.x0 - 0.5, P.y1 + 0.5); ctx.lineTo(P.x1, P.y1 + 0.5); ctx.stroke();
+    text(ctx, F, xl, P.x0, P.y1 + 10, C.muted, 10, 'left', true); text(ctx, F, xr + ' ' + xname, P.x1, P.y1 + 10, C.muted, 10, 'right', true);
+    text(ctx, F, yh, P.x0 - 5, P.y0 + 4, C.muted, 10, 'right', true); text(ctx, F, yl, P.x0 - 5, P.y1 - 4, C.muted, 10, 'right', true);
+    text(ctx, F, yname, P.x0 + 4, P.y0 - 8, C.muted, 10, 'left');
+  }
+  function rangeOf(lists) { var lo = Infinity, hi = -Infinity; lists.forEach(function (L) { var S = seq(L); for (var i = 0; i < S.n; i++) { var v = S.get(i); if (isFinite(v)) { if (v < lo) lo = v; if (v > hi) hi = v; } } }); return isFinite(lo) ? [lo, hi] : null; }
+
+  // curves: each network's training curve (sec. 2.8's expert row "the model's training: each network's training
+  // curve"; PORT of gen2.py curves_svg): one line per network against the epoch, the networks told apart by their
+  // dash (never by colour alone), in the ink at 0.8; a missing value (null) breaks the line. The y axis spans the
+  // values drawn.
+  // data: {members: [{epoch [K], <key> [K]}] (block 48's training/member_<k>.json, as model()["training"]["members"]),
+  //       key (default "val_npe"), yname}
+  // opt:  {colors, fmt}
+  // returns {lines [{member, points}], lo, hi, at(x, y) -> {member, epoch, v} | null}
+  function curves(ctx, rect, data, opt) {
+    var C = opt.colors, F = fonts(opt), fmt = opt.fmt || fmt3; clear(ctx, rect, C); data = data || {};
+    var key = data.key || 'val_npe', M = data.members || [], out = { lines: [] };
+    var ys = M.map(function (m) { return m[key]; }), xs = M.map(function (m) { return m.epoch; }), ry = rangeOf(ys), rx = rangeOf(xs);
+    if (!ry || !rx) { text(ctx, F, opt.empty || 'no curve', rect.x + rect.w / 2, rect.y + rect.h / 2, C.muted, 11, 'center'); out.at = function () { return null; }; return out; }
+    var P = { x0: rect.x + 46, x1: rect.x + rect.w - 10, y0: rect.y + 20, y1: rect.y + rect.h - 20 };
+    var X = linear(rx[0], rx[1], P.x0, P.x1), Y = linear(ry[0], ry[1], P.y1, P.y0);
+    xyAxes(ctx, F, C, P, fmt(rx[0]), fmt(rx[1]), fmt(ry[0]), fmt(ry[1]), 'epoch', data.yname || 'validation loss');
+    var dash = [[], [6, 3], [2, 3], [8, 3, 2, 3], [1, 4]];
+    M.forEach(function (m, k) {
+      var Ex = seq(m.epoch), Vy = seq(m[key]), pts = [], on = false;
+      ctx.save(); ctx.strokeStyle = C.ink; ctx.globalAlpha = 0.8; ctx.lineWidth = 1.2; ctx.setLineDash(dash[k % dash.length]); ctx.beginPath();
+      for (var i = 0; i < Math.min(Ex.n, Vy.n); i++) { var e = Ex.get(i), v = Vy.get(i); if (!isFinite(e) || !isFinite(v)) { on = false; continue; }
+        var px = X(e), py = Y(v); if (on) ctx.lineTo(px, py); else ctx.moveTo(px, py); on = true; pts.push({ e: e, v: v, x: px, y: py }); }
+      ctx.stroke(); ctx.restore();
+      if (pts.length === 1) { ctx.fillStyle = C.ink; ctx.beginPath(); ctx.arc(pts[0].x, pts[0].y, 2, 0, TAU); ctx.fill(); }
+      out.lines.push({ member: k, points: pts.length });
+      out['_' + k] = pts;
+    });
+    out.lo = ry[0]; out.hi = ry[1];
+    out.at = function (px, py) { var best = null, bd = 6; M.forEach(function (m, k) { (out['_' + k] || []).forEach(function (q) { var d = Math.max(Math.abs(q.x - px), Math.abs(q.y - py)); if (d <= bd) { bd = d; best = { member: k, epoch: q.e, v: q.v }; } }); }); return best; };
+    return out;
+  }
+
+  // trials: the hyper-parameter search's trials (sec. 2.8's expert row "the search's trials"; PORT of gen2.py
+  // trials_svg): each trial a dot at its objective in the order the search lists them; the trial the networks were
+  // refitted from (search.json's "chosen", the search's own record) a diamond in the attention colour; a trial
+  // without a value is not drawn (its count is the page's).
+  // data: block 48's training/search.json {objective, trials [{trial_id, status, nll}], chosen}
+  // opt:  {colors, fmt}
+  // returns {dots, chosen {x, y} | null, at(x, y) -> {trial_id, v, status} | null}
+  function trials(ctx, rect, data, opt) {
+    var C = opt.colors, F = fonts(opt), fmt = opt.fmt || fmt3; clear(ctx, rect, C); data = data || {};
+    var T = data.trials || [], key = data.objective || 'nll', out = { dots: 0, chosen: null }, pts = [];
+    var vals = T.map(function (t) { return t ? num(t[key]) : NaN; }), r = rangeOf([vals]);
+    if (!r) { text(ctx, F, opt.empty || 'no trial', rect.x + rect.w / 2, rect.y + rect.h / 2, C.muted, 11, 'center'); out.at = function () { return null; }; return out; }
+    var P = { x0: rect.x + 46, x1: rect.x + rect.w - 10, y0: rect.y + 20, y1: rect.y + rect.h - 20 };
+    var X = linear(1, Math.max(2, T.length), P.x0 + 4, P.x1 - 4), Y = linear(r[0], r[1], P.y1 - 4, P.y0 + 4);
+    xyAxes(ctx, F, C, P, '1', String(T.length), fmt(r[0]), fmt(r[1]), 'trial', key === 'nll' ? 'validation loss of the trial' : key);
+    T.forEach(function (t, i) {
+      var v = vals[i]; if (!isFinite(v)) return; var x = X(i + 1), y = Y(v), ch = data.chosen !== undefined && data.chosen !== null && t.trial_id === data.chosen;
+      if (ch) { ctx.fillStyle = C.flag; ctx.beginPath(); ctx.moveTo(x, y - 5.5); ctx.lineTo(x + 5.5, y); ctx.lineTo(x, y + 5.5); ctx.lineTo(x - 5.5, y); ctx.fill(); out.chosen = { x: x, y: y }; }
+      else { ctx.save(); ctx.globalAlpha = 0.55; ctx.fillStyle = C.ink; ctx.beginPath(); ctx.arc(x, y, 2.2, 0, TAU); ctx.fill(); ctx.restore(); }
+      out.dots++; pts.push({ x: x, y: y, t: t, v: v });
+    });
+    out.at = function (px, py) { for (var i = 0; i < pts.length; i++) if (Math.abs(pts[i].x - px) <= 4 && Math.abs(pts[i].y - py) <= 4) return { trial_id: pts[i].t.trial_id, v: pts[i].v, status: pts[i].t.status }; return null; };
+    return out;
+  }
+
+  // device: the electrodes at their positions (sec. 2.8, "the device with its electrodes, those used, the
+  // subregions"; PORT of gen2.py device_svg and of the guided screen's probe in gen3.py): each electrode a disc whose
+  // colour is a statistic's on the sequential ramp seq1 (P5; its bar is the page's legend), or, without a
+  // statistic, the accent for a member of a subregion and the muted ink, smaller, for the others; each subregion's
+  // members framed by a rounded rectangle numbered index + 1 (the selected one in the ink, thicker); an electrode
+  // excluded by hand outlined in the attention colour with a diagonal stroke (G9); the selected electrode a ring in
+  // the ink. Positions are block 46's (describe()["recording"]["electrodes"]), y upward; the drawing keeps their
+  // aspect.
+  // data: {electrodes [{id, x, y}], values {id: v} | null, regions: subregions() | null}
+  // opt:  {colors, lo, hi (the ramp's ends; default the values' range), excluded [id], selected id, region (index
+  //        framed in the ink), showIds}
+  // returns {cells [{e, x, y, r}], lo, hi, at(x, y) -> {e, x, y, r} | null}
+  function device(ctx, rect, data, opt) {
+    var C = opt.colors, F = fonts(opt); clear(ctx, rect, C); data = data || {};
+    var E = data.electrodes || [], out = { cells: [], lo: null, hi: null };
+    if (!E.length) { text(ctx, F, opt.empty || 'no electrode', rect.x + rect.w / 2, rect.y + rect.h / 2, C.muted, 11, 'center'); out.at = function () { return null; }; return out; }
+    var xs = E.map(function (e) { return num(e.x); }), ys = E.map(function (e) { return num(e.y); });
+    var x0 = Math.min.apply(null, xs), x1 = Math.max.apply(null, xs), y0 = Math.min.apply(null, ys), y1 = Math.max.apply(null, ys);
+    // the pitch: the smallest positive distance between two electrodes' coordinates along an axis (the disc's size)
+    var pitch = Infinity; [xs, ys].forEach(function (L) { var u = L.slice().sort(function (a, b) { return a - b; }); for (var i = 1; i < u.length; i++) { var d = u[i] - u[i - 1]; if (d > 1e-9 && d < pitch) pitch = d; } });
+    if (!isFinite(pitch)) pitch = Math.max(x1 - x0, y1 - y0, 1);
+    var spanX = x1 - x0 + pitch, spanY = y1 - y0 + pitch, k = Math.min((rect.w - 8) / spanX, (rect.h - 8) / spanY);
+    var ox = rect.x + (rect.w - spanX * k) / 2 + pitch * k / 2, oy = rect.y + (rect.h - spanY * k) / 2 + pitch * k / 2;
+    var PX = function (x) { return ox + (x - x0) * k; }, PY = function (y) { return oy + (y1 - y) * k; }, R = Math.max(2, pitch * k * 0.36);
+    var V = data.values || null, lo = num(opt.lo), hi = num(opt.hi);
+    if (V && (!isFinite(lo) || !isFinite(hi))) { var a = Infinity, b = -Infinity; E.forEach(function (e) { var v = num(byId(V, e.id)); if (isFinite(v)) { if (v < a) a = v; if (v > b) b = v; } }); if (!isFinite(lo)) lo = a; if (!isFinite(hi)) hi = b; }
+    out.lo = isFinite(lo) ? lo : null; out.hi = isFinite(hi) ? hi : null;
+    var member = {}; (data.regions || []).forEach(function (q) { (q.members || []).forEach(function (m) { member[String(m)] = q.index; }); });
+    (data.regions || []).forEach(function (q) {
+      var ms = E.filter(function (e) { return (q.members || []).some(function (m) { return +m === +e.id; }); }); if (!ms.length) return;
+      var ax = Math.min.apply(null, ms.map(function (e) { return PX(num(e.x)); })) - R - 3, bx = Math.max.apply(null, ms.map(function (e) { return PX(num(e.x)); })) + R + 3;
+      var ay = Math.min.apply(null, ms.map(function (e) { return PY(num(e.y)); })) - R - 3, by = Math.max.apply(null, ms.map(function (e) { return PY(num(e.y)); })) + R + 3;
+      var sel = opt.region === q.index; ctx.strokeStyle = sel ? C.ink : C.hair2 || C.line; ctx.lineWidth = sel ? 1.5 : 1; ctx.beginPath();
+      if (ctx.roundRect) ctx.roundRect(ax, ay, bx - ax, by - ay, 4); else ctx.rect(ax, ay, bx - ax, by - ay); ctx.stroke();
+      text(ctx, F, q.index + 1, ax + 3, ay + 7, C.ink, 10, 'left');
+    });
+    E.forEach(function (e) {
+      var x = PX(num(e.x)), y = PY(num(e.y)), id = e.id, ex = inList(opt.excluded, id), inR = member[String(id)] !== undefined, col;
+      if (V) { var v = num(byId(V, id)); col = isFinite(v) ? ramp(C, 'seq1', hi > lo ? (v - lo) / (hi - lo) : 0.5) : null; }
+      else col = inR ? C.accent : null;
+      if (col) { ctx.fillStyle = col; ctx.beginPath(); ctx.arc(x, y, inR || V ? R : R * 0.6, 0, TAU); ctx.fill(); }
+      else { ctx.save(); ctx.globalAlpha = 0.45; ctx.fillStyle = C.muted; ctx.beginPath(); ctx.arc(x, y, R * 0.55, 0, TAU); ctx.fill(); ctx.restore(); }
+      if (ex) { ctx.strokeStyle = C.flag; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.arc(x, y, R, 0, TAU); ctx.stroke(); ctx.beginPath(); ctx.moveTo(x - R * 0.7, y + R * 0.7); ctx.lineTo(x + R * 0.7, y - R * 0.7); ctx.stroke(); }
+      if (opt.selected !== undefined && opt.selected !== null && +opt.selected === +id) { ctx.strokeStyle = C.ink; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(x, y, R + 2.5, 0, TAU); ctx.stroke(); }
+      if (opt.showIds && R >= 9) text(ctx, F, id, x, y, C.ink, Math.min(10, R), 'center');
+      out.cells.push({ e: id, x: x, y: y, r: R });
+    });
+    out.at = function (px, py) { for (var i = 0; i < out.cells.length; i++) { var q = out.cells[i]; if (Math.abs(q.x - px) <= q.r + 2 && Math.abs(q.y - py) <= q.r + 2) return q; } return null; };
+    return out;
+  }
+
+  // block 54's functions join window.SbiDraw (the object above is block 72's and stays as it is)
+  var SD54 = root.SbiDraw;
+  SD54.interval = interval; SD54.marginal = marginal; SD54.pairs = pairs; SD54.windowGrid = windowGrid;
+  SD54.members = members; SD54.curves = curves; SD54.trials = trials; SD54.device = device; SD54.axisOf = axisOf;
 })(typeof window !== 'undefined' ? window : globalThis);
