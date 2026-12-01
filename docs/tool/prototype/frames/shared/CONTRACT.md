@@ -1115,3 +1115,23 @@ them. Everything of V1 to V4 (with the two amendments of V4) that a rule below d
    level on a categorical axis, a flow smaller than the embedding it conditions on. Do not present advice as a
    rule of the code, and do not invent a refusal the code does not raise: for each catalogue entry your report
    names the file and function it comes from, or says "advice".
+
+### V7.4 and V6.5 corrected ([orchestrator], 2026-12-01, D-237; the builder implementer's stop-and-report) -- binding
+- The builder's `space.js` mirrors the validation of this branch's old copy of `hpc/` ("must be a list of at
+  least two values"). The pipeline that runs (`sci/pipeline`, block 62, D-216 / D-219; the read-only checkout
+  /home/claude/wt-pipeline) has since changed three rules: a ONE-VALUE override holds an axis
+  (`hpc/pipeline/config.py` `_check_value`, kind `space_overrides`: "a non-empty list of values"; a numeric
+  hold stays [v, v] because `apply_overrides` still wants two); `search.flow.num_bins` must equal
+  `FLOW_NUM_BINS` = 10; the tuner refuses an unusable space before it starts
+  (`hpc/joint/stage4/joint_space.py` `override_problems`). The builder must mirror the code that runs: the
+  earlier instruction that `space.js`'s rules must not change in substance is LIFTED for exactly this --
+  `space.js` and the frame's own rows are brought up to `sci/pipeline`'s rules and messages, the frame's row
+  "held: the configuration cannot write a one-level list" is dropped, the oracle (`space_frame_oracle`) is
+  pointed at /home/claude/wt-pipeline and its cases regenerated, and the catalogue of V7.4 is written from that
+  code alone. Every verdict that changes is listed in the report (which cases, old and new).
+- The training information of V6.5 / V7.3 takes its values from the configuration's own keys as
+  `hpc/pipeline/config.py` of `sci/pipeline` declares them (for instance `search.trial.epochs`,
+  `best_fit.epochs`, `best_fit.patience_epochs`, the GP's budget keys, the batch-size axis, the ensemble's
+  members where a key holds them) with the example project's values; a quantity whose key the schema does not
+  have is not shown at all (not "not set" for a thing the configuration cannot say); "not set" is for a key
+  the schema has and the example leaves empty. Each row names its key on hover.
