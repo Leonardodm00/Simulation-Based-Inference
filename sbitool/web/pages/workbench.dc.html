@@ -599,10 +599,12 @@ _panelSpec(p, rect) {
   }
   if (p === 'trace') {
     var wd4 = waitDet(); if (wd4) return wd4; if (!ready) return { state: 'computing', prev: null };
-    var qt = this._q(this._k('trace', { r: r }), 'trace', {}), qw = winQ();
-    var tres = this._combine([qt, qw], function (v) { var n = v[0] && v[0].x && v[0].x.shape ? v[0].x.shape[0] : 0, lab = [];
+    // the marked window lines (V4 keeps them): the start of each window of block 70's window_bands, when W is set
+    var qt = this._q(this._k('trace', { r: r }), 'trace', {}), qw = st && st.W !== null ? this._q(this._k('win', { r: r }), 'window_bands', {}, false, true) : null;
+    var tres = this._combine([qt, qw], function (v) { var n = v[0] && v[0].x && v[0].x.shape ? v[0].x.shape[0] : 0, lab = [], marks = [], B = v[1] && v[1].bands ? v[1].bands : null;
       for (var i = 0; i < n; i++) lab.push('region ' + (i + 1));
-      return { fn: 'trace', data: v[0], opt: { colors: C, view: [tw.a, tw.b], labels: lab, windows: qw ? v[1] : null, showWindows: winOn } }; });
+      if (B && !winOn) { var nb = B.shape ? B.shape[0] : B.length; for (var j = 0; j < nb; j++) { var t = B.shape ? B[2 * j] : B[j][0]; if (t >= tw.a && t <= tw.b) marks.push({ t: t, label: 'window ' + (j + 1) }); } if (marks.length > 6) marks = []; }
+      return { fn: 'trace', data: v[0], opt: { colors: C, view: [tw.a, tw.b], labels: lab, windows: winOn ? v[1] : null, showWindows: winOn, marks: marks } }; });
     if (tres.state === 'error' && d.kind === 'raw' && (d.detected || {}).scope !== 'whole') tres.action = { label: 'Apply to the whole recording', go: this.applyNow };
     return tres;
   }
@@ -960,7 +962,7 @@ renderVals() {
       panels.push({ id: id, title: PR[id].title, l: rc.x, t: rc.y, w: rc.w, h: rc.h, state: spec.state,
         hasView: id === 'raster' && d.kind === 'raw', viewChips: [['raster', 'Raster'], ['raw', 'Raw traces']].map(function (q) { return { id: q[0], label: q[1], on: self._rView() === q[0], pick: function () { self.setState({ rView: q[0] }); } }; }),
         prov: self._prov(id, spec), more: function () { self.setState({ more: moreOn ? null : id, sel: null, selAt: null }); }, moreOn: moreOn, moreAria: title + ': options', opts: moreOn ? self._opts(id) : [],
-        expand: function () { self.setState({ zoom: s.zoom === id ? null : id, more: null }); }, expandAria: s.zoom === id ? 'Back to the panels' : 'Expand ' + title, expLabel: s.zoom === id ? '\u2199' : '\u2197',
+        expand: function () { self.setState({ zoom: s.zoom === id ? null : id, more: null }); }, expandAria: s.zoom === id ? 'Back to the panels' : 'Expand ' + title, expLabel: s.zoom === id ? 'Back' : 'Expand',
         isCanvas: isCanvas, scroll: scroll, noScroll: !scroll, fullH: fullH, setCanvas: self._canvasRef(id), onScroll: null, aria: title,
         cursor: id === 'probe' || id === 'map' ? 'pointer' : id === 'raster' || id === 'trace' ? 'grab' : 'default',
         down: self._ptr(id).down, move: self._ptr(id).move, up: self._ptr(id).up, leave: self._ptr(id).leave, dbl: self._ptr(id).dbl,
