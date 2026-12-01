@@ -447,3 +447,21 @@ implementation:
     needs_theory: []
     needs_hpc: false
     jobs: []
+  - id: I54
+    title: "The session's page"
+    summary: "a model and a recording together: the layers of use on a live session"
+    block: 54
+    parent: S6
+    depends_on: [I51, I72, I75]
+    needs_theory: []
+    needs_hpc: false
+    jobs: []
+  - id: I76
+    title: "What the session gives of an inference and of its model"
+    summary: "per-window posteriors, the gate per window, per-network values, the model's evaluation, training, card and check, the reproducing command"
+    block: 76
+    parent: S6
+    depends_on: [I75]
+    needs_theory: []
+    needs_hpc: false
+    jobs: []

@@ -10740,6 +10740,12 @@ Common to both (each block owns one page; they are built in parallel):
   functions of `sbitool/web/draw.js` (`SbiDraw.interval`, and what else the frames draw; each a port of
   the frame's drawing, named in its comment), with node checks in `sbitool/web/tests/draw.test.mjs` and
   panels added to the gallery.
+- Settled 2026-12-01 on this block's implementer's report (it stopped before writing): the standard,
+  expert and author layers take their numbers from block 76 (`inferred`, `window_posteriors`,
+  `window_posterior`, `model`, `reproduce`); the page computes none of them. The batch size is shown
+  as the bundle's value, not as a setting (block 76's correction: it changes the draws).
+  The frames' "Compare" tab is NOT built: a session holds one recording; the page says in one line that
+  comparing recordings needs one session per recording.
 - What is NOT built here, and said in the page where the frames had it: exporting, checking and
   verifying a bundle from the page (the commands exist: the page shows the command line the author's
   layer reproduces); the held-out calibration's figures beyond what the bundle's card and gate record;
@@ -10763,6 +10769,102 @@ Common to both (each block owns one page; they are built in parallel):
   listed.
 - Depends on: 49, 50, 51, 72, 75. Roadmap `tool`, step S6.
 - Status: drafted (interface 2026-12-01; wave V8).
+
+### Block 76: what the session gives of an inference and of its model
+
+- Purpose: block 54's implementer stopped before writing (its report, 2026-12-01; verified by the
+  orchestrator in `sbitool/session.py`, `infer.py` `ARRAYS`, `bundle.py`): sec. 2.8's standard, expert and
+  author layers show per-window posteriors, the gate per window, per-network values, the model's
+  held-out evaluation and training, the card, the model file and the reproducing command, and the
+  session engine gave none of them: `Session._summary` keeps the pooled values and the windows' medians
+  only, although `infer.run` computes the rest, and the bundle's evaluation, training and check are not
+  reachable from a session. The page computes nothing itself, so the engine must give them.
+- Modules: `sbitool/session.py`, `sbitool/server.py` (`METHODS["session"]` only); added checks in
+  `test_smoke_tool_session.py` and `test_smoke_tool_server.py`. `infer.py` and `bundle.py` are read, not
+  changed.
+- Public API (every array in the result's own coordinate: physical where the manifest has bounds, by the
+  map `_summary` uses, else the unit box; `RESULT_KEYS` and what `infer` returns stay as they are):
+  - `Session.infer(...)` takes NO `batch` argument [corrected 2026-12-01, the implementer's issue 1, measured on
+    block 49's fixture: the batch size changes the draws whenever it is smaller than the number of
+    windows -- `ev_sample.draws_of` seeds once per member and then samples batch by batch, so another
+    split of the windows consumes the random stream differently: the same distribution, other samples
+    (largest difference 0.83 in the unit box at batch 1 and 2 with n = 4; bit for bit equal for every
+    batch >= n). An inference is therefore reproducible only with its batch size, the command line has
+    no option for one, and a setting that silently changes the draws is not offered: the session always
+    uses the bundle's `sample.batch_rows`, which the result already records. The page shows it as a
+    value, not a control.] The session KEEPS the arrays of its last inference (everything `infer.ARRAYS` names)
+    with the settings it was run with, until the next inference or a change that makes it stale
+    (`set_excluded`); `Session.inferred() -> dict | None`: the settings of the inference kept (span,
+    n_post, seed, batch (the bundle's), excluded, n windows), None when there is none.
+  - `Session.window_posteriors() -> dict`: for the n windows of the inference kept, in the order of the
+    result's `windows`: `{"windows": [...WINDOW_KEYS...], "parameters": [{"name", "unit"}], "q05",
+    "q50", "q95", "contraction" ((n, p) arrays: the quantiles `infer.run` stores or, where it stores
+    only draws, `numpy.quantile` of the window's draws at 0.05, 0.5, 0.95 -- say which in the docstring;
+    the contraction as `infer.run` defines it), "gate_T", "gate_p" ((n,)), "flag" ((n,) bool)}`.
+  - `Session.window_posterior(row, max_draws=2000) -> dict`: one window, row in [0, n): its entry of the
+    arrays above; `"draws"`: its posterior draws, (m, p) float32 with m = min(n_post, max_draws), the
+    first m in stored order (said in the result as `"n_draws_total"`); `"members"`: one dict per
+    network k: `{"member": k, "gate_t", "gate_r", "gate_p", "n_draws" (the draws of this window that
+    network k drew), "mean_logq_own" (the mean of the network's own log-density at its draws; None
+    when it drew none)}`, each value read from the array `infer.run` computed for it.
+  - `Session.model() -> dict` (JSON-serialisable; no inference needed): `"bundle"`: {path, name, sha256,
+    schema, size_bytes}; `"manifest"`: the manifest; `"card"`: {"header", "body" (the card's Markdown
+    text)}; `"evaluation"`: the bundle's held-out evaluation, `Bundle.sim_metrics()` (its `evaluation/sim.json`;
+    always present in a valid bundle) [corrected 2026-12-01, the implementer's issue 2: the entry named a
+    method `Bundle.evaluation()` that does not exist];
+    `"training"`: what `Bundle.training()` gives (each member's curve, the search's summary), or None;
+    `"check"`: the problems `bundle.check(path)` finds ([] when none); `"software"`: the manifest's
+    software record and, beside it, the versions running now (the same keys).
+  - `Session.reproduce(out_dir="OUT") -> {"argv": [...], "line": str, "covers": [...], "not_expressed":
+    [...]}`: the command line of `python3 -m sbitool infer` that repeats the inference kept: the
+    bundle's and the recording's paths, the adapter and its options, `--n-post`, `--seed`, `--out`; the
+    line quoted for a shell (`shlex.join`); `not_expressed` names what the interface did that the
+    command has no option for (a span, excluded electrodes, a batch size, if the command lacks them:
+    the implementer reads `infer.main` and lists them; nothing is invented). SessionError without an
+    inference kept.
+  - Refusals: every method above that needs an inference raises SessionError "no inference: run infer
+    first" when none is kept; a row out of range; `max_draws` < 1.
+  - `server.METHODS["session"]` gains `inferred`, `window_posteriors`, `window_posterior`, `model`,
+    `reproduce`.
+- Custom code: none (reads of arrays the inference computed; `numpy.quantile` where the entry says).
+- Test oracles (on block 49's fixture): the arrays of `window_posteriors` equal those `infer.run` wrote
+  to `posterior.npz` for the same call (`Session.infer(out_dir=...)`), mapped to the result's
+  coordinate, and its `q50` equals the result's `windows_q50` bit for bit; `window_posterior`'s draws
+  are the file's first m, its members' values the file's, `n_draws` sums to n_post, `mean_logq_own` by
+  hand; the flags sum to the result's `n_flagged`; `model()` equal to the bundle's own reads, its
+  check [] on the fixture and non-empty on a damaged copy; `reproduce`'s argv, run as a subprocess into
+  a temporary folder when nothing is `not_expressed`, writes a posterior equal to the session's
+  (else the test states what is not expressed and compares what can be); `inferred()` reports the
+  bundle's batch size; after `set_excluded` the inference
+  kept is gone; the refusals; the server lists and calls the five methods on the real session; T49a to
+  T49f pass unedited.
+- Settled at the gate (2026-12-01, the implementer's report; the keys the page reads):
+  - `inferred()` -> None or {span [t0, t1] s, n_post, seed, batch (the bundle's), excluded, n}.
+  - `window_posteriors()` -> {windows: {subregion, window_idx, t_start_s} as lists of n; parameters:
+    [{name, unit}]; q05, q50, q95: (n, p) float64 in the result's coordinate (the quantiles `infer.run`
+    stores, mapped as `_summary` maps them: q50 equals `windows_q50` bit for bit); contraction: (n, p)
+    float32 as stored (dimensionless, 1 - sigma^2 / (1/12) in the unit box, unchanged by the affine
+    map); gate_T, gate_p: (n,) float64; flag: (n,) bool}.
+  - `window_posterior(row, max_draws=2000)` -> that row's values, `row`, `window`, `draws` (m, p) float32
+    (mapped in float64, then cast), `n_draws_total`, `members`: [{member, gate_t, gate_r, gate_p,
+    n_draws, mean_logq_own [nats] or None}].
+  - `model()` -> {bundle: {path, name, sha256, schema, size_bytes}, manifest, card: {header, body},
+    evaluation, training: {members, search} or None, check: [str], software: {manifest, running}}; read
+    from the file at call time (a member that no longer reads comes back None and `check` names it).
+  - `reproduce(out_dir="OUT")` -> {argv (python3, absolute paths, the options sorted, each `--option
+    KEY=<json>`), line, covers, not_expressed}: a span other than the whole recording and excluded
+    electrodes are NOT expressed by the command (it has no option for them) and are named there.
+  - A refused `infer` leaves the inference kept as it was; only a new one replaces it and only a change
+    of the exclusion drops it. None of the five methods is a long call.
+- Depends on: 49, 46, 41, 48, 50, 75. Roadmap `tool`, step S6.
+- Status: implemented 2026-12-01 (wave V8, an implementer agent; `a10eb0a`, `a7972fe`, `2ffb83d`); verified:
+  session 10 of 10 (T49a to T49f unedited; the quantiles equal to the inference's file bit for bit in
+  three cases of bounds; the draws the file's first m; the per-network values the file's; the argv of
+  `reproduce`, run as a subprocess, writing a posterior equal to the session's on 26 arrays bit for
+  bit; the batch finding kept as a check: at batch 2 of 4 windows the draws differ by up to 0.833, at
+  batches 4, 5, 16 every array is the default's) and server 10 of 10 (the five methods through the API
+  on the real session) -- the implementer's runs and the orchestrator's at the gate, under the lock
+  (94 s and 85 s); eight deliberate faults each caught.
 
 ### Block 73: two additions to the engine that the pages need
 

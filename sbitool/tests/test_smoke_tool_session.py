@@ -14,6 +14,15 @@ Checks
     test_t49f_progress       T49f (block 75, F1): the progress records of windows and infer
                              (operation, stages, order); jobs through block 50's app end done
                              with the direct call's result
+    test_t76a_windows        T76a (block 76): window_posteriors and window_posterior against the
+                             session's posterior.npz; inferred(); stale after set_excluded;
+                             the refusals
+    test_t76b_model          T76b: model() equal to the bundle's own reads; check [] on the
+                             fixture, non-empty on a damaged copy
+    test_t76c_reproduce      T76c: reproduce()'s argv run as a subprocess writes the session's
+                             posterior; what is not expressed (a span, excluded electrodes)
+    test_t76d_batch          T76d: a stated fact, not a setting: a batch below n changes the
+                             draws; every batch >= n gives the default's arrays bit for bit
 
 Run
     SBIX_CLONE=<the Sbi-extractor's checkout> PYTHONDONTWRITEBYTECODE=1 \
@@ -647,12 +656,268 @@ def test_t49f_progress():
           % (stages_of(recs2), members))
 
 
+# ------------------------------------------------------------ T76 (block 76)
+
+def _kept_case(S, c, t0, t1, n_post=None, seed=None, tag="76"):
+    """S.infer on [t0, t1] written to a folder; (summary, the npz's arrays)."""
+    out = _tmpdir("s76_" + tag)
+    got = S.infer(t0, t1, n_post=n_post, seed=seed, out_dir=out)
+    with np.load(os.path.join(out, "posterior.npz")) as z:
+        A = {k: z[k] for k in z.files}
+    return got, A, out
+
+
+def test_t76a_windows():
+    """T76a: window_posteriors and window_posterior against the session's
+    posterior.npz (mapped to the result's coordinate); inferred(); the
+    inference kept is gone after set_excluded; the refusals (SPEC block 76)."""
+    from sbitool import session
+    c = _case()
+    T = c["n_samples"] / FS
+    S = _session()
+    M = int(S._bundle.manifest["M"])
+    # nothing kept yet: every method that needs an inference refuses
+    assert S.inferred() is None
+    for fn in (S.window_posteriors, lambda: S.window_posterior(0), S.reproduce):
+        _refused(fn, ["no inference: run infer first"])
+    # bounds with lo != 0 on every axis set by the test (the fixture's all start at 0), and none
+    cases = []
+    S2 = _session()
+    par = S2._bundle.manifest["parameters"]
+    par["bounds"] = [[-1.0 - j, 2.0 + 3.0 * j] for j in range(len(par["names"]))]
+    S3 = _session()
+    S3._bundle.manifest["parameters"]["bounds"] = None
+    n_rows, n_draw_cmp = 0, 0
+    for SS, t0, t1, n_post, seed in ((S, 0.0, T, None, None), (S2, 0.0, T, 4 * M, 11),
+                                     (S3, c["W"] / S.traces()["fs_ifr_hz"], T, None, 3)):
+        got, A, _out = _kept_case(SS, c, t0, t1, n_post=n_post, seed=seed)
+        bounds = SS._bundle.manifest["parameters"]["bounds"]
+        p = A["draws"].shape[2]
+        n, NP = A["draws"].shape[0], A["draws"].shape[1]
+        inf = SS.inferred()
+        assert inf == {"span": [t0, t1], "n_post": NP, "seed": got["seed"],
+                       "batch": int(SS._bundle.manifest["sample"]["batch_rows"]),
+                       "excluded": [], "n": n}, inf
+        wp = SS.window_posteriors()
+        assert wp["windows"] == got["windows"]
+        assert wp["parameters"] == [{"name": a["name"], "unit": a["unit"]}
+                                    for a in got["parameters"]]
+        for q in ("q05", "q50", "q95"):
+            want = np.stack([_phys(A[q][:, j], bounds, j) for j in range(p)], axis=1)
+            assert _bits_equal(wp[q], want), q
+        for j in range(p):
+            assert wp["q50"][:, j].tolist() == got["parameters"][j]["windows_q50"], j
+        assert _bits_equal(wp["contraction"], A["contraction"])
+        assert _bits_equal(wp["gate_T"], A["gate_T"]) and _bits_equal(wp["gate_p"], A["gate_p"])
+        assert _bits_equal(wp["flag"], A["gate_flag"])
+        assert int(wp["flag"].sum()) == got["gate"]["n_flagged"]
+        for row in range(n):
+            for md in (1, 3, NP, 10 * NP):
+                one = SS.window_posterior(row, max_draws=md)
+                m = min(NP, md)
+                want = np.stack([_phys(A["draws"][row, :m, j], bounds, j) for j in range(p)],
+                                axis=1).astype(np.float32)
+                assert _bits_equal(one["draws"], want) and one["draws"].shape == (m, p), (row, md)
+                n_draw_cmp += 1
+            one = SS.window_posterior(row)
+            assert one["n_draws_total"] == NP and one["row"] == row
+            assert one["window"] == {k: got["windows"][k][row] for k in WINDOW_KEYS76}
+            for q in ("q05", "q50", "q95", "contraction"):
+                assert _bits_equal(one[q], wp[q][row]), q
+            assert one["gate_T"] == A["gate_T"][row] and one["gate_p"] == A["gate_p"][row]
+            assert one["flag"] == bool(A["gate_flag"][row])
+            assert [mm["member"] for mm in one["members"]] == list(range(M))
+            total = 0
+            for mm in one["members"]:
+                k = mm["member"]
+                assert mm["gate_t"] == A["gate_t"][k, row] and mm["gate_r"] == A["gate_r"][k, row]
+                assert mm["gate_p"] == A["gate_p_member"][k, row]
+                mine = [i for i in range(NP) if int(A["draw_member"][i]) == k]
+                assert mm["n_draws"] == len(mine)
+                total += mm["n_draws"]
+                if mine:
+                    by_hand = sum(float(A["logq_draws_own"][row, i]) for i in mine) / len(mine)
+                    assert abs(mm["mean_logq_own"] - by_hand) <= 1e-9 * max(1.0, abs(by_hand)), \
+                        (mm["mean_logq_own"], by_hand)
+                else:
+                    assert mm["mean_logq_own"] is None
+            assert total == NP, (total, NP)
+            n_rows += 1
+        cases.append((got["coordinate"], n, NP))
+        # refusals
+        for bad in (-1, n, True, 0.5, "0"):
+            _refused(lambda: SS.window_posterior(bad))
+        for bad in (0, -3, 2.0, False):
+            _refused(lambda: SS.window_posterior(0, max_draws=bad))
+    # the same arrays through the codec of block 50 (JSON-serialisable after encoding)
+    from sbitool import server as SV
+    json.dumps(SV.encode(S.window_posteriors()), allow_nan=False)
+    json.dumps(SV.encode(S.window_posterior(0)), allow_nan=False)
+    # stale: set_excluded with a change drops the inference kept; without a change it stays
+    before = S.inferred()
+    S.set_excluded([])
+    assert S.inferred() == before
+    # a refused inference leaves the one kept as it was
+    _refused(lambda: S.infer(0.1, 0.2), ["no window"])
+    assert S.inferred() == before
+    S.set_excluded([S.subregions()[0]["center"]])
+    assert S.inferred() is None
+    _refused(S.window_posteriors, ["no inference: run infer first"])
+    _refused(S.reproduce, ["no inference: run infer first"])
+    print("[T76a] %s: the quantiles mapped as windows_q50 (q50 bit for bit), contraction, gate "
+          "and flags equal the npz; %d windows' members (n_draws sum to n_post, mean_logq_own by "
+          "hand), %d draw slices bit for bit; refusals; stale after set_excluded, kept after a "
+          "refused infer" % (cases, n_rows, n_draw_cmp))
+
+
+WINDOW_KEYS76 = ("subregion", "window_idx", "t_start_s")
+
+
+def test_t76b_model():
+    """T76b: model() equal to the bundle's own reads; check [] on the
+    fixture and non-empty on a damaged copy (SPEC block 76)."""
+    from sbitool import bundle, card, infer, schema
+    c = _case()
+    S = _session()
+    b = bundle.read(c["bpath"])
+    mo = S.model()
+    text = json.dumps(mo, allow_nan=False)
+    assert json.loads(text) == mo
+    assert set(mo) == {"bundle", "manifest", "card", "evaluation", "training", "check",
+                       "software"}, sorted(mo)
+    assert mo["bundle"] == {"path": b.path, "name": b.manifest["name"], "sha256": b.sha256,
+                            "schema": b.manifest["schema"],
+                            "size_bytes": os.path.getsize(c["bpath"])}, mo["bundle"]
+    assert mo["bundle"]["schema"] == schema.BUNDLE_SCHEMA
+
+    def js(v):
+        return json.loads(json.dumps(v))
+    assert mo["manifest"] == js(b.manifest)
+    h, body = card.parse(b.card)
+    assert mo["card"] == {"header": js(h), "body": body}
+    assert mo["evaluation"] == js(b.sim_metrics())
+    tr = b.training()
+    assert tr is not None and mo["training"] == js(tr)
+    assert mo["check"] == [] == bundle.check(c["bpath"])
+    sw = mo["software"]
+    assert sw["manifest"] == js(b.manifest["software"])
+    assert set(sw["running"]) == set(sw["manifest"]) == set(schema.SOFTWARE_KEYS)
+    assert sw["running"] == infer._software()
+    # a damaged copy: opened intact, then rewritten with evaluation/sim.json one byte longer
+    d = _tmpdir("s76b")
+    cp = os.path.join(d, "copy.sbibundle")
+    shutil.copyfile(c["bpath"], cp)
+    from sbitool import session
+    Sc = session.Session(cp, c["folder"], "ptrain", _options())
+    import zipfile
+    with zipfile.ZipFile(cp) as zf:
+        members = [(i, zf.read(i.filename)) for i in zf.infolist()]
+    with zipfile.ZipFile(cp, "w") as zf:      # the same members, sim.json one byte longer
+        for i, data in members:
+            zf.writestr(i, data + b" " if i.filename == "evaluation/sim.json" else data)
+    md = Sc.model()
+    json.dumps(md, allow_nan=False)
+    assert md["check"] == bundle.check(cp) and md["check"], md["check"]
+    assert md["evaluation"] is None, "a damaged member was read"
+    assert md["manifest"] == mo["manifest"] and md["bundle"]["sha256"] == mo["bundle"]["sha256"]
+    print("[T76b] model() equals the bundle's reads (manifest, card header and body, sim.json, "
+          "training of %d members, software %s); check [] on the fixture; on a damaged copy: %r"
+          % (len(tr["members"]), sorted(sw["running"]), md["check"][0][:100]))
+
+
+def test_t76c_reproduce():
+    """T76c: reproduce()'s argv, run as a subprocess into a temporary folder
+    when nothing is not_expressed, writes the session's posterior; with a
+    span and an exclusion it says so (SPEC block 76)."""
+    import shlex
+    import subprocess
+    c = _case()
+    T = c["n_samples"] / FS
+    S = _session()
+    M = int(S._bundle.manifest["M"])
+    got, A, _out = _kept_case(S, c, None, None, n_post=2 * M, seed=5, tag="76c")
+    out = os.path.join(_tmpdir("s76c_cmd"), "OUT")
+    r = S.reproduce(out_dir=out)
+    assert set(r) == {"argv", "line", "covers", "not_expressed"}, sorted(r)
+    assert r["not_expressed"] == [], r["not_expressed"]
+    assert shlex.split(r["line"]) == r["argv"] and r["line"] == shlex.join(r["argv"])
+    argv = r["argv"]
+    assert argv[:4] == ["python3", "-m", "sbitool", "infer"], argv
+    assert argv[argv.index("--bundle") + 1] == S._bundle.path
+    assert argv[argv.index("--recording") + 1] == os.path.abspath(c["folder"])
+    assert argv[argv.index("--adapter") + 1] == "ptrain"
+    assert argv[argv.index("--n-post") + 1] == str(2 * M) and argv[argv.index("--seed") + 1] == "5"
+    assert argv[argv.index("--out") + 1] == out
+    opts = [argv[i + 1] for i, a in enumerate(argv) if a == "--option"]
+    assert sorted(opts) == sorted("%s=%s" % (k, json.dumps(v)) for k, v in _options().items())
+    # run it (the interpreter of this test for "python3": the same environment)
+    p = subprocess.run([sys.executable] + argv[1:], cwd=_REPO, capture_output=True, text=True,
+                       timeout=600)
+    assert p.returncode == 0, (p.returncode, p.stdout[-2000:], p.stderr[-2000:])
+    assert "INFER OK" in p.stdout, p.stdout
+    with np.load(os.path.join(out, "posterior.npz")) as z:
+        B = {k: z[k] for k in z.files}
+    assert sorted(B) == sorted(A), (sorted(B), sorted(A))
+    for k in A:
+        assert _bits_equal(A[k], B[k]), "the command's %s is not the session's" % k
+    # a span and an exclusion: named, nothing invented
+    S.infer(1.0, T, n_post=M)
+    ne = S.reproduce()["not_expressed"]
+    assert len(ne) == 1 and ne[0].startswith("span [1.0, "), ne
+    ex = [S.subregions()[0]["center"]]
+    S.set_excluded(ex)
+    S.infer(n_post=M)
+    ne = S.reproduce()["not_expressed"]
+    assert len(ne) == 1 and ne[0].startswith("excluded electrodes %s" % ex), ne
+    assert S.reproduce()["argv"][-1] == "OUT"
+    print("[T76c] %r: the command's posterior.npz equals the session's (%d arrays bit for bit); "
+          "a span and an exclusion are named in not_expressed" % (r["line"][:120], len(A)))
+
+
+def test_t76d_batch():
+    """T76d: a stated fact, not a setting (SPEC block 76, issue 1): infer.run
+    with a batch below n gives other draws; every batch >= n gives the
+    default's arrays bit for bit. The session always uses the bundle's batch."""
+    import inspect
+    from sbitool import infer, session
+    c = _case()
+    S = c["S"]
+    assert "batch" not in inspect.signature(session.Session.infer).parameters
+    w, ids, _fs, _n = _block44(c)
+    n = int(w.shape[0])
+    default = int(S._bundle.manifest["sample"]["batch_rows"])
+    A0 = infer.run(S._bundle, w, log=_quiet)["arrays"]
+    Ab = infer.run(S._bundle, w, batch=default, log=_quiet)["arrays"]
+    assert all(_bits_equal(Ab[k], A0[k]) for k in infer.ARRAYS)
+    if n < 2:
+        raise unittest.SkipTest("the fixture has %d window: no batch below n" % n)
+    below = infer.run(S._bundle, w, batch=max(1, n // 2), log=_quiet)["arrays"]
+    assert not _bits_equal(below["draws"], A0["draws"]), \
+        "a batch below n left the draws as they were"
+    big = [n, n + 1, 4 * n]
+    if default >= n:
+        for b in big:
+            Ax = infer.run(S._bundle, w, batch=b, log=_quiet)["arrays"]
+            same = [k for k in infer.ARRAYS if _bits_equal(Ax[k], A0[k])]
+            assert same == list(infer.ARRAYS), ("batch %d" % b,
+                                                sorted(set(infer.ARRAYS) - set(same)))
+        note = "batches %s >= n: every array bit for bit the default's" % big
+    else:
+        note = "the bundle's batch %d < n %d: the batches >= n not compared with it" % (default, n)
+    print("[T76d] n %d, the bundle's batch %d; batch %d: draws differ (largest %.3g); %s"
+          % (n, default, max(1, n // 2), float(np.abs(below["draws"] - A0["draws"]).max()), note))
+
+
 CHECKS = [("test_t49a_describe", test_t49a_describe),
           ("test_t49b_statistics", test_t49b_statistics),
           ("test_t49c_exclusion", test_t49c_exclusion),
           ("test_t49d_windows", test_t49d_windows),
           ("test_t49e_record", test_t49e_record),
-          ("test_t49f_progress", test_t49f_progress)]
+          ("test_t49f_progress", test_t49f_progress),
+          ("test_t76a_windows", test_t76a_windows),
+          ("test_t76b_model", test_t76b_model),
+          ("test_t76c_reproduce", test_t76c_reproduce),
+          ("test_t76d_batch", test_t76d_batch)]
 
 
 def main():
