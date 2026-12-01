@@ -10613,8 +10613,38 @@ Common to both (each block owns one page; they are built in parallel):
   empty drawing; the preprocessing and the detection are CHANGED in the workbench layout, which the top
   bar links to.
 - The whole-well panel keeps its histogram bars beside the density (D-221 A4): `histogram` of block 73.
-- Depends on: 51, 68, 72, 73. Roadmap `tool`, step S6.
-- Status: drafted (interface 2026-12-01; wave V7).
+- Settled at the gate (2026-12-01, the implementer's report):
+  - Every engine call of the page goes through one queue that first opens the recording the call is
+    about (the engine has one current recording); a comparison opens the other recordings, then the
+    current one again. `raw_view` always runs as a job, 250 ms after the time view settles. A change of
+    the burst thresholds sends all five. The stale names invalidate the page's data by one table:
+    spikes -- everything; statistics -- status, statistics, map, density, histogram, boxes, bursts and
+    their sizes; regions -- status and trace; trace -- trace.
+  - What the page works out itself (presentation only): a burst's duration (last minus first spike
+    time); the raw view's rows in the raster's order; the map's ends and removed count and the raw
+    map's scale, read back from the drawing's result.
+  - DIFFERENT FROM THE APPROVED FRAME: the analyses tabs, the recording chooser and the workflow chip
+    are in the page's own bar under the shell's top bar; the smoothed trace draws the engine's regions
+    (one curve each), where the frame pooled over the raster's electrodes; "Overlay the trace" draws
+    region 0; the spike train is a one-row raster (square dots of at most 2 px, the frame's were 3.2 px
+    circles); the provenance marks come from `state()`.
+  - NOT BUILT: the probe's zoom (wheel, + and -, Fit) and its keyboard selection; the font switch; the
+    tutorials; the other workflows of the workflow menu (one line says so).
+  - The page is assembled by `sbitool/web/pages/src/analysis/gen.py` from `logic.js` beside it; T52a
+    checks that it gives the committed page byte for byte.
+- Depends on: 51, 68, 72, 73, 74. Roadmap `tool`, step S6.
+- Status: implemented 2026-12-01 (wave V7, an implementer agent, resumed after two restarts; `458c85b`,
+  `53c5465`); verified: its suite 3 of 3 in 208 s (the implementer's run): against the real server on a
+  real workbench over two raw recordings (a 4 x 5 grid, two silent electrodes) and one spike-train
+  recording, in headless Chrome: 442 requests, all to 127.0.0.1; the legend equal to `status()` (18
+  analysed, 0 excluded, 2 below threshold); the map's ends, the box plots' n with a second culture
+  clipped to its length, the spike train's counts, the ISI rows and the summary equal to the engine
+  called directly; "Detect spikes" where nothing is detected, "Computing" over the last drawing while a
+  detection is held; a refused setting showing the engine's line and restoring the control; the four
+  layers and palettes; 28 audits at 1440 x 900, 1280 x 800 and 1100 x 760 with no blank canvas and no
+  text over text. Block 51's suite 3 of 3 and block 72's 3 of 3 with it (the implementer's; this is the
+  first run of the drawings' browser check after block 74). At the gate the orchestrator looked at the
+  Culture screenshot at 1440 x 900 and ran T52a; it did not re-run the browser checks.
 
 ### Block 53: the preprocessing workbench
 
