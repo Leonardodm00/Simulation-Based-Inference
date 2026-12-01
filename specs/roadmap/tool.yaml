@@ -411,3 +411,39 @@ implementation:
     needs_theory: []
     needs_hpc: false
     jobs: []
+  - id: I50
+    title: "The server and the command view"
+    summary: "the engines over HTTP on 127.0.0.1; jobs with a polled progress record"
+    block: 50
+    parent: S6
+    depends_on: [I71]
+    needs_theory: []
+    needs_hpc: false
+    jobs: []
+  - id: I51
+    title: "The application's frame"
+    summary: "page runtime, the server's client, the data layer, the shell"
+    block: 51
+    parent: S6
+    depends_on: [I50]
+    needs_theory: []
+    needs_hpc: false
+    jobs: []
+  - id: I52
+    title: "The data-analysis layout"
+    summary: "the approved layout on live recordings"
+    block: 52
+    parent: S6
+    depends_on: [I51, I68, I72, I74]
+    needs_theory: []
+    needs_hpc: false
+    jobs: []
+  - id: I53
+    title: "The preprocessing workbench"
+    summary: "the approved layout on live recordings, with the live preview"
+    block: 53
+    parent: S6
+    depends_on: [I51, I68, I72, I74]
+    needs_theory: []
+    needs_hpc: false
+    jobs: []
