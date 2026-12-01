@@ -331,6 +331,85 @@ check('block 74: the bars alone (no curve) on the histogram\'s own axes, count /
   });
 });
 
+// ------------------------------------------------------------------ block 54: the session page's drawings
+const R54 = { x: 0, y: 0, w: 516, h: 60 };
+function fills(ctx, color) { return ctx.ops.filter(function (o) { return o.op === 'fill' && o.s.fillStyle === color; }); }
+check('block 54 interval: the pooled bar and median on the bounds, the windows\' medians as dots, the flagged ones as triangles', function () {
+  const ctx = recorder();
+  const r = D.interval(ctx, R54, { name: 'g_E', unit: 'nS', bounds: [0, 10], pooled: { q05: 2, q50: 5, q95: 8 }, windows_q50: [4, 5, 6], flag: [false, true, false] }, { colors: C });
+  const X = function (v) { return 8 + v / 10 * (516 - 16); };
+  near(r.bar.x05, X(2)); near(r.bar.x50, X(5)); near(r.bar.x95, X(8));
+  const med = ctx.ops.filter(function (o) { return o.op === 'fillRect' && o.s.fillStyle === C.accent; });
+  ok(med.length === 1 && Math.abs(med[0].x + 1 - X(5)) < 1e-9 && med[0].w === 2, 'the median mark at X(q50)');
+  const bar = ctx.ops.filter(function (o) { return o.op === 'fill' && o.s.fillStyle === C.accent && Math.abs(o.s.globalAlpha - 0.3) < 1e-9; });
+  ok(bar.length === 1 && Math.abs(bar[0].path[0][1] - X(2)) < 1e-9 && Math.abs(bar[0].path[0][3] - (X(8) - X(2))) < 1e-9, 'the bar from X(q05) to X(q95)');
+  const dots = fills(ctx, C.ink).filter(function (o) { return o.path[0][0] === 'A'; });
+  eqList(dots.map(function (o) { return o.path[0][1]; }), [X(4), X(6)], 'two dots at the unflagged medians');
+  const tri = ctx.ops.filter(function (o) { return o.op === 'stroke' && o.s.strokeStyle === C.flag; });
+  ok(tri.length === 1 && Math.abs(tri[0].path[0][1] - X(5)) < 1e-9 && tri[0].path.length === 4, 'one hollow triangle at the flagged median');
+  eqList(r.dots.map(function (d) { return [d.i, d.flag]; }), [[0, false], [1, true], [2, false]], 'the dots in order');
+  const lab = ctx.ops.filter(function (o) { return o.op === 'fillText'; }).map(function (o) { return o.t; });
+  eqList(lab, ['0', '10 nS'], 'the axis\'s ends, the unit after the last');
+  const hit = r.at(r.dots[2].x, r.dots[2].y); ok(hit && hit.i === 2 && hit.v === 6, 'at() a dot');
+  const u = D.interval(recorder(), R54, { unit: '1', bounds: null, pooled: { q05: 0.1, q50: 0.5, q95: 0.9 }, windows_q50: f64([0.2, 0.3], [2]) }, { colors: C });
+  ok(u.lo === 0 && u.hi === 1 && u.dots.length === 2, 'no bounds: the unit box; a typed array of medians');
+});
+check('block 54 marginal and pairs: one dot per draw at the scale\'s pixel', function () {
+  const ctx = recorder(), vals = [0.1, 0.5, 0.9, 0.25];
+  const m = D.marginal(ctx, R54, { values: vals, q05: 0.1, q50: 0.4, q95: 0.9, bounds: [0, 1] }, { colors: C });
+  ok(m.dots.length === 4, 'four draws'); m.dots.forEach(function (d, i) { near(d.x, 8 + vals[i] * 500); });
+  const c2 = recorder(), P = D.pairs(c2, { x: 0, y: 0, w: 300, h: 300 }, { x: [0, 1, 0.5], y: [0, 1, 0.25], xb: [0, 1], yb: [0, 2], xname: 'a', yname: 'b', yunit: 'Hz' }, { colors: C });
+  ok(P.n === 3, 'three points'); const side = Math.min(300 - 56, 300 - 48);
+  near(P.X(1), 44 + side); near(P.Y(0), 14 + side); near(P.Y(2), 14);
+  const pts = fills(c2, C.ink).map(function (o) { return [o.path[0][1], o.path[0][2]]; });
+  eqList(pts, [[P.X(0), P.Y(0)], [P.X(1), P.Y(1)], [P.X(0.5), P.Y(0.25)]], 'the points');
+  ok(c2.ops.some(function (o) { return o.op === 'fillText' && o.t === 'b [Hz]'; }), 'the y quantity with its unit');
+});
+check('block 54 windowGrid: a cell per window at its subregion\'s row and its index, flagged cells and the selection', function () {
+  const ctx = recorder(), W = { subregion: [0, 0, 1, 1, 1], window_idx: [0, 1, 0, 1, 2], t_start_s: [0, 2, 0, 2, 4], flag: [false, true, false, false, false], n_sub: 2 };
+  const g = D.windowGrid(ctx, { x: 0, y: 0, w: 330, h: 80 }, W, { colors: C, selected: 3 });
+  ok(g.cells.length === 5 && g.rows === 2 && g.cols === 3, 'cells, rows, cols');
+  const cw = (330 - 6 - 24) / 3, rowh = Math.min(30, (80 - 12) / 2);
+  g.cells.forEach(function (q) { near(q.x, 24 + W.window_idx[q.i] * cw); near(q.y, 10 + W.subregion[q.i] * rowh); });
+  ok(g.cells[1].flag && !g.cells[0].flag, 'flag');
+  const fl = fills(ctx, C.flag); ok(fl.length === 2, 'a flagged cell and its triangle: ' + fl.length);
+  const sel = ctx.ops.filter(function (o) { return o.op === 'strokeRect' && o.s.strokeStyle === C.ink; });
+  ok(sel.length === 1 && Math.abs(sel[0].x - (g.cells[3].x - 2.5)) < 1e-9, 'the selection framed');
+  const h = g.at(g.cells[4].x + 2, g.cells[4].y + 2); ok(h && h.i === 4 && h.t === 4, 'at() a cell');
+  eqList(fills(ctx, C.ink), [], 'nothing else filled in the ink');
+  ok(D.windowGrid(recorder(), R54, { subregion: [], window_idx: [], t_start_s: [] }, { colors: C }).cells.length === 0, 'no window');
+});
+check('block 54 members, curves, trials: dots and lines at the scale\'s pixels', function () {
+  const ctx = recorder(), rc = { x: 0, y: 0, w: 400, h: 120 };
+  const m = D.members(ctx, rc, { members: [{ member: 0, gate_p: 0.2 }, { member: 1, gate_p: 0.9 }], alpha: 0.05 }, { colors: C });
+  const X = function (p) { return 58 + p * (400 - 10 - 58); };
+  eqList(m.rows.map(function (r) { return r.x; }), [X(0.2), X(0.9)], 'gate p on [0, 1]');
+  ok(ctx.ops.some(function (o) { return o.op === 'stroke' && o.s.strokeStyle === C.flag && o.s.dash.length === 2 && Math.abs(o.path[0][1] - X(0.05) - 0.5) < 1e-9; }), 'alpha dashed');
+  const c2 = recorder(), cv = D.curves(c2, rc, { members: [{ epoch: [0, 1, 2], val_npe: [3, 2, 1] }, { epoch: [0, 1, 2], val_npe: [4, null, 2] }] }, { colors: C });
+  ok(cv.lo === 1 && cv.hi === 4 && cv.lines[0].points === 3 && cv.lines[1].points === 2, 'curves: range and points');
+  const ln = c2.ops.filter(function (o) { return o.op === 'stroke' && o.s.strokeStyle === C.ink && Math.abs(o.s.globalAlpha - 0.8) < 1e-9; });
+  ok(ln.length === 2 && JSON.stringify(ln[0].s.dash) !== JSON.stringify(ln[1].s.dash), 'two lines, two dashes');
+  ok(ln[1].path.filter(function (q) { return q[0] === 'M'; }).length === 2, 'a null breaks the line');
+  near(ln[0].path[0][1], 46); near(ln[0].path[0][2], 20 + (120 - 40) * (1 - (3 - 1) / 3));
+  const c3 = recorder(), tr = D.trials(c3, rc, { objective: 'nll', chosen: 'b', trials: [{ trial_id: 'a', nll: 2 }, { trial_id: 'b', nll: 1 }, { trial_id: 'c', nll: null, status: 'failed' }] }, { colors: C });
+  ok(tr.dots === 2 && tr.chosen, 'two dots, the chosen one');
+  const Xt = D.linear(1, 3, 50, 386); near(tr.chosen.x, Xt(2));
+  ok(fills(c3, C.flag).length === 1, 'the diamond in the attention colour');
+});
+check('block 54 device: the electrodes at their positions (aspect kept), the statistic on seq1, regions, exclusion, selection', function () {
+  const ctx = recorder(), E = [{ id: 1, x: 0, y: 0 }, { id: 2, x: 60, y: 0 }, { id: 3, x: 0, y: 60 }, { id: 4, x: 60, y: 60 }];
+  const d = D.device(ctx, { x: 0, y: 0, w: 248, h: 128 }, { electrodes: E, values: { '1': 0, '2': 1, '3': 2, '4': null }, regions: [{ index: 0, center: 1, members: [1, 2] }] },
+    { colors: C, excluded: [3], selected: 2, region: 0 });
+  const k = Math.min(240 / 120, 120 / 120), ox = (248 - 120 * k) / 2 + 30 * k, oy = (128 - 120 * k) / 2 + 30 * k;
+  eqList(d.cells.map(function (q) { return [q.e, q.x, q.y]; }), [[1, ox, oy + 60 * k], [2, ox + 60 * k, oy + 60 * k], [3, ox, oy], [4, ox + 60 * k, oy]], 'y upward, aspect kept');
+  ok(d.lo === 0 && d.hi === 2, 'the values\' range');
+  ok(fills(ctx, D.ramp(C, 'seq1', 0)).length === 1 && fills(ctx, D.ramp(C, 'seq1', 1)).length === 1 && fills(ctx, D.ramp(C, 'seq1', 0.5)).length === 1, 'ramp colours');
+  ok(ctx.ops.some(function (o) { return o.op === 'stroke' && o.s.strokeStyle === C.flag; }), 'excluded outlined in the attention colour');
+  ok(ctx.ops.some(function (o) { return o.op === 'stroke' && o.s.strokeStyle === C.ink && o.s.lineWidth === 2 && Math.abs(o.path[0][1] - (ox + 60 * k)) < 1e-9; }), 'selected ring');
+  ok(ctx.ops.some(function (o) { return o.op === 'fillText' && o.t === '1'; }), 'the region numbered');
+  const h = d.at(ox, oy); ok(h && h.e === 3, 'at() an electrode');
+});
+
 // ------------------------------------------------------------------ the server's own data (optional fixture)
 const fixture = process.argv[2];
 if (fixture) {

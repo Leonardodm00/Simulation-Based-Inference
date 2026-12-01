@@ -1,0 +1,340 @@
+<x-dc><helmet><style>
+.ssp{position:absolute;inset:0;display:flex;flex-direction:column;background:var(--ground);color:var(--ink);font-family:var(--font-ui);font-size:13px;overflow:hidden}
+.ssp-bar{flex:none;display:flex;align-items:center;gap:6px;height:48px;padding:0 12px;border-bottom:1px solid var(--line);white-space:nowrap;overflow:hidden;box-sizing:border-box}
+.ssp-steps{display:flex;align-items:center;gap:2px;flex:0 1 auto;min-width:0;overflow:hidden}
+.ssp-step{display:inline-flex;align-items:center;gap:6px;min-height:38px;padding:0 8px;border:none;border-radius:19px;background:transparent;color:var(--muted);font:inherit;font-size:12.5px;cursor:pointer;flex:none}
+.ssp-step:hover{color:var(--ink)}
+.ssp-step[aria-current=step]{color:var(--ink);font-weight:var(--wb)}
+.ssp-dot{width:9px;height:9px;border-radius:50%;border:1.5px solid var(--accent);box-sizing:border-box;flex:none}
+.ssp-step[aria-current=step] .ssp-dot{background:var(--accent)}
+.ssp-link{width:10px;height:1px;background:var(--line);flex:none}
+.ssp-grow{flex:1 1 auto;min-width:0}
+.ssp-btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:38px;min-width:38px;padding:0 14px;font:inherit;font-size:13px;border-radius:19px;border:1px solid var(--line);background:transparent;color:var(--ink);cursor:pointer;white-space:nowrap;box-sizing:border-box;flex:none}
+.ssp-btn:hover{border-color:var(--hair2)}
+.ssp-btn[disabled]{opacity:.45;cursor:default}
+.ssp-btn[aria-pressed=true]{border-color:var(--accent)}
+.ssp-pri{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
+.ssp-pri:hover{border-color:var(--accent)}
+.ssp-sm{min-height:32px;padding:0 10px;font-size:12px}
+.ssp-i{width:30px;height:30px;min-width:30px;border-radius:50%;border:1px solid var(--line);background:transparent;color:var(--ink);font-family:Lora,Georgia,serif;font-style:italic;font-size:13px;cursor:pointer;flex:none;padding:0}
+.ssp-i[aria-pressed=true]{border-color:var(--accent)}
+.ssp-mini{display:inline-flex;align-items:center;gap:8px;flex:0 1 auto;min-width:0;max-width:300px;font-size:12px;color:var(--muted);overflow:hidden}
+.ssp-mini span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.ssp-track{position:relative;height:3px;border-radius:2px;background:var(--line);overflow:hidden}
+.ssp-track i{position:absolute;left:0;top:0;bottom:0;background:var(--accent)}
+.ssp-minitrack{width:70px;flex:none}
+.ssp-scroll{flex:1;min-height:0;overflow-y:auto;position:relative}
+.ssp-main{max-width:1160px;margin:0 auto;padding:24px 40px 40px;box-sizing:border-box}
+.ssp-sec{display:flex;flex-direction:column;gap:18px}
+.ssp-sub{padding-top:22px;border-top:1px solid var(--line);display:flex;flex-direction:column;gap:14px}
+.ssp-row{display:flex;flex-wrap:wrap;gap:28px 40px;align-items:flex-start}
+.ssp-col{display:flex;flex-direction:column;gap:10px;min-width:0}
+.ssp-left{flex:1 1 300px;max-width:380px}
+.ssp-right{flex:3 1 480px}
+.ssp-half{flex:1 1 380px}
+.ssp-third{flex:1 1 260px}
+.ssp-label{font-size:11.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.ssp-h1{margin:0;font-size:24px;font-weight:var(--wb);line-height:1.2;overflow-wrap:anywhere}
+.ssp-h2{margin:0;font-size:18px;font-weight:var(--wb);line-height:1.3;overflow-wrap:anywhere}
+.ssp-head{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 14px}
+.ssp-muted{color:var(--muted)}
+.ssp-note{margin:0;font-size:12px;line-height:1.5;color:var(--muted);overflow-wrap:anywhere}
+.ssp-text{margin:0;font-size:14px;line-height:1.5;overflow-wrap:anywhere}
+.ssp-line{margin:0;font-size:12.5px;line-height:1.5;color:var(--flag);overflow-wrap:anywhere}
+.ssp-mono{font-family:var(--font-mono);font-size:12px}
+.ssp-seg{display:flex;padding:3px;border:1px solid var(--line);border-radius:22px;gap:2px;align-items:center}
+.ssp-seg button{flex:1 1 0;min-height:34px;padding:0 8px;border:none;border-radius:18px;background:transparent;color:var(--ink);font:inherit;font-size:12.5px;cursor:pointer;white-space:nowrap}
+.ssp-seg button[aria-pressed=true]{background:var(--accent);color:var(--on-accent);font-weight:var(--wb)}
+.ssp-cv{position:relative;width:100%}
+.ssp-cv canvas{display:block;width:100%;height:100%}
+.ssp-probe{height:280px}
+.ssp-raster{height:300px}
+.ssp-one{height:64px}
+.ssp-strip{height:64px}
+.ssp-grid{height:120px}
+.ssp-win{height:180px}
+.ssp-trace{height:130px}
+.ssp-pairs{height:300px;max-width:330px}
+.ssp-memb{height:170px}
+.ssp-curve{height:160px}
+.ssp-legend{display:flex;flex-direction:column;gap:4px;max-width:380px}
+.ssp-ramp{height:8px;border-radius:4px;border:1px solid var(--line)}
+.ssp-ends{display:flex;justify-content:space-between;gap:8px;font-size:12px;color:var(--muted)}
+.ssp-ends span{min-width:0;overflow-wrap:anywhere}
+.ssp-tools{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px}
+.ssp-tbl{width:100%;border-collapse:collapse;font-size:12.5px}
+.ssp-tbl th{text-align:right;font-weight:400;color:var(--muted);padding:6px 6px;border-bottom:1px solid var(--line);white-space:nowrap}
+.ssp-tbl td{text-align:right;padding:5px 6px;border-bottom:1px solid var(--hair);font-family:var(--font-mono);font-size:12px;white-space:nowrap}
+.ssp-tbl th:first-child,.ssp-tbl td:first-child{text-align:left}
+.ssp-tbl tr[aria-selected=true] td{background:var(--sel)}
+.ssp-tbl button{font:inherit;color:inherit;background:transparent;border:none;cursor:pointer;padding:0;min-height:22px;text-decoration:underline;text-decoration-color:var(--line)}
+.ssp-tw{max-height:260px;overflow-y:auto}
+.ssp-kv{display:grid;grid-template-columns:minmax(110px,1fr) minmax(0,2fr);gap:4px 16px;font-size:13px}
+.ssp-kv>span:nth-child(odd){color:var(--muted)}
+.ssp-kv>span{overflow-wrap:anywhere;min-width:0}
+.ssp-kvm>span:nth-child(even){font-family:var(--font-mono);font-size:12px}
+.ssp-card{display:flex;flex-direction:column;gap:2px;font-size:12.5px}
+.ssp-crow{display:grid;grid-template-columns:minmax(120px,1fr) minmax(0,2.2fr);gap:4px 14px;padding:3px 0;border-bottom:1px solid var(--hair)}
+.ssp-crow span{overflow-wrap:anywhere;min-width:0}
+.ssp-crow span:first-child{color:var(--muted)}
+.ssp-pre{margin:0;padding:12px 14px;background:var(--surface);border:1px solid var(--line);border-radius:4px;font-family:var(--font-mono);font-size:12px;line-height:1.6;white-space:pre-wrap;overflow-wrap:anywhere;max-height:360px;overflow-y:auto}
+.ssp-prow{display:flex;flex-wrap:wrap;align-items:center;gap:6px 28px;padding:12px 0;border-top:1px solid var(--line)}
+.ssp-pname{flex:1 1 170px;min-width:0;display:flex;flex-direction:column;gap:2px}
+.ssp-pdraw{flex:3 1 280px;min-width:0}
+.ssp-pval{flex:1 1 120px;min-width:0;text-align:right;display:flex;flex-direction:column;gap:2px}
+.ssp-big{font-size:20px;font-weight:var(--wb);font-family:var(--font-mono)}
+.ssp-flagn{font-size:30px;font-weight:var(--wb);color:var(--flag);font-family:var(--font-mono)}
+.ssp-side{flex:1 1 220px;max-width:300px;display:flex;flex-direction:column;gap:6px}
+.ssp-wpost{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:14px 18px}
+.ssp-wp{display:flex;flex-direction:column;gap:2px;min-width:0}
+.ssp-runrow{display:flex;flex-wrap:wrap;align-items:center;gap:14px 24px;padding:16px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.ssp-field{display:flex;flex-direction:column;gap:4px}
+.ssp-field span{font-size:12px;color:var(--muted)}
+.ssp-num{width:110px;min-height:38px;padding:0 10px;font-family:var(--font-mono);font-size:13px;color:var(--ink);background:transparent;border:1px solid var(--line);border-radius:4px;box-sizing:border-box}
+.ssp-sel{min-height:34px;padding:0 8px;font:inherit;font-size:12.5px;color:var(--ink);background:var(--surface);border:1px solid var(--line);border-radius:4px;max-width:220px}
+.ssp-prog{display:flex;flex-direction:column;gap:8px;padding:14px 0}
+.ssp-prog .ssp-track{height:4px}
+.ssp-stages{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:12px;color:var(--muted)}
+.ssp-stages span[aria-current=step]{color:var(--ink);font-weight:var(--wb)}
+.ssp-dual{position:relative;height:38px;touch-action:none}
+.ssp-trk{position:absolute;left:19px;right:19px;top:17px;height:4px;border-radius:2px;background:var(--line)}
+.ssp-trk i{position:absolute;top:0;bottom:0;background:var(--accent);border-radius:2px}
+.ssp-hd{position:absolute;top:0;width:38px;height:38px;margin-left:-19px;border:0;background:transparent;padding:0;cursor:grab;display:grid;place-items:center}
+.ssp-hd::after{content:'';width:16px;height:16px;border-radius:50%;background:var(--accent);border:2px solid var(--surface);box-sizing:border-box}
+.ssp-span{position:absolute;top:20px;bottom:20px;background:var(--accent);opacity:.14;pointer-events:none}
+.ssp-exp{position:absolute;z-index:6;right:16px;bottom:12px;width:420px;max-width:calc(100% - 32px);max-height:55%;overflow-y:auto;background:var(--surface);border:1px solid var(--hair2);border-radius:6px;box-shadow:var(--shadow);padding:6px 14px 12px;box-sizing:border-box}
+.ssp-exh{display:flex;align-items:center;gap:8px;min-height:38px}
+.ssp-dl{margin:8px 0 2px;font-size:11px;font-weight:var(--wb);color:var(--muted)}
+.ssp-dp{margin:0;font-size:12.5px;line-height:1.5;overflow-wrap:anywhere}
+.ssp-status{flex:none;display:flex;align-items:center;gap:14px;height:30px;padding:0 14px;border-top:1px solid var(--line);font-size:11.5px;color:var(--muted);white-space:nowrap;overflow:hidden;box-sizing:border-box}
+.ssp-status span{overflow:hidden;text-overflow:ellipsis;min-width:0;flex:0 1 auto}
+.ssp-status .ssp-busy{color:var(--ink);flex:none}
+.ssp-status canvas{width:16px;height:16px;display:block;flex:none}
+</style></helmet>
+<div class="ssp" data-page="session" data-layer="{{ layer }}" ref="{{ setRoot }}" onKeyDown="{{ onKey }}">
+<div class="ssp-bar" data-tour="page-bar">
+<nav class="ssp-steps" data-tour="step-nav" aria-label="Steps"><sc-for list="{{ steps }}" as="st" hint-placeholder-count="7"><sc-if value="{{ st.link }}" hint-placeholder-val="{{ true }}"><span class="ssp-link" aria-hidden="true"></span></sc-if><button type="button" class="ssp-step" data-step="{{ st.id }}" aria-current="{{ st.cur }}" onClick="{{ st.go }}"><span class="ssp-dot" aria-hidden="true"></span>{{ st.label }}</button></sc-for></nav>
+<span class="ssp-grow"></span>
+<sc-if value="{{ mini.on }}" hint-placeholder-val="{{ false }}"><span class="ssp-mini" data-tour="run-summary" role="status"><span>{{ mini.text }}</span><span class="ssp-track ssp-minitrack"><i style="width: {{ mini.pct }}"></i></span></span></sc-if>
+<button type="button" class="ssp-btn" data-tour="step-back" onClick="{{ back }}" disabled="{{ backOff }}">Back</button>
+<button type="button" class="ssp-btn ssp-pri" data-tour="step-next" onClick="{{ next }}" disabled="{{ nextOff }}">Next</button>
+</div>
+<div class="ssp-scroll" data-tour="scroll" ref="{{ setScroll }}"><div class="ssp-main">
+<sc-if value="{{ descErr }}" hint-placeholder-val="{{ false }}"><p class="ssp-line" data-tour="desc-error">{{ descErr }}</p></sc-if>
+
+<sc-if value="{{ show.recording }}" hint-placeholder-val="{{ true }}"><section class="ssp-sec" data-tour="sec-recording">
+<div class="ssp-head"><h1 class="ssp-h1" data-tour="rec-name">{{ rec.name }}</h1><span class="ssp-muted" data-tour="rec-line">{{ rec.line }}</span></div>
+<div class="ssp-row">
+<div class="ssp-col ssp-left" data-tour="probe">
+<div class="ssp-label">Probe</div>
+<div class="ssp-tools"><div class="ssp-seg" role="group" aria-label="Statistic shown on the probe" data-tour="probe-stat" style="flex: 1 1 auto"><sc-for list="{{ stats }}" as="sb" hint-placeholder-count="3"><button type="button" data-stat="{{ sb.key }}" aria-pressed="{{ sb.on }}" onClick="{{ sb.pick }}">{{ sb.label }}</button></sc-for></div><sc-if value="{{ statInfo.show }}" hint-placeholder-val="{{ false }}"><button type="button" class="ssp-i" aria-label="{{ statInfo.aria }}" aria-pressed="{{ statInfo.on }}" onClick="{{ statInfo.go }}">i</button></sc-if></div>
+<p class="ssp-note">Display only: the statistic that colours the electrodes, over the span chosen for the inference; it changes nothing in the analysis.</p>
+<div class="ssp-cv ssp-probe"><canvas data-cv="probe" aria-label="The device's electrodes coloured by the statistic" ref="{{ cv.probe }}" onClick="{{ probeClick }}"></canvas></div>
+<div class="ssp-legend" data-tour="legend"><div class="ssp-ramp" style="background: {{ legend.grad }}"></div><div class="ssp-ends"><span class="ssp-mono" data-tour="legend-lo">{{ legend.lo }}</span><span>{{ legend.name }}</span><span class="ssp-mono" data-tour="legend-hi">{{ legend.hi }}</span></div></div>
+<p class="ssp-text" data-tour="sel-electrode">{{ selLine }}</p>
+</div>
+<div class="ssp-col ssp-right" data-tour="raster">
+<div class="ssp-tools"><span class="ssp-label">Raster</span><span class="ssp-grow"></span><button type="button" class="ssp-btn ssp-sm" data-tour="zoom-out" aria-label="Zoom out" onClick="{{ zoomOut }}">&minus;</button><button type="button" class="ssp-btn ssp-sm" data-tour="zoom-in" aria-label="Zoom in" onClick="{{ zoomIn }}">+</button><button type="button" class="ssp-btn ssp-sm" data-tour="zoom-fit" onClick="{{ zoomFit }}">Fit</button></div>
+<div class="ssp-cv ssp-raster"><canvas data-cv="raster" aria-label="Spikes of every electrode" ref="{{ cv.raster }}" onClick="{{ rasterClick }}"></canvas></div>
+<p class="ssp-note">Each spike a dot, one row per electrode; a click on a row selects its electrode. The view: {{ viewText }}.</p>
+<div class="ssp-label" data-tour="single">{{ oneTitle }}</div>
+<div class="ssp-cv ssp-one"><canvas data-cv="one" aria-label="The selected electrode's spikes" ref="{{ cv.one }}"></canvas></div>
+</div>
+</div>
+</section></sc-if>
+
+<sc-if value="{{ show.regions }}" hint-placeholder-val="{{ false }}"><section class="ssp-sec" data-tour="sec-regions">
+<div class="ssp-row">
+<div class="ssp-col ssp-left" data-tour="regions-probe">
+<div class="ssp-label">Device</div>
+<div class="ssp-cv ssp-probe"><canvas data-cv="regions" aria-label="The device's electrodes and the subregions" ref="{{ cv.regions }}" onClick="{{ regionsClick }}"></canvas></div>
+<p class="ssp-note">Filled: an electrode of a subregion, framed with the subregion's number. Small: an electrode in no subregion. Crossed: excluded by you.</p>
+</div>
+<div class="ssp-col ssp-right" data-tour="regions">
+<div class="ssp-label">Subregions</div>
+<sc-if value="{{ subsErr }}" hint-placeholder-val="{{ false }}"><p class="ssp-line" data-tour="subs-error">{{ subsErr }}</p></sc-if>
+<table class="ssp-tbl" data-tour="regions-table"><thead><tr><th>Subregion</th><th>Centre</th><th>Electrodes</th><th>Mean rate</th><sc-if value="{{ isExp }}" hint-placeholder-val="{{ false }}"><th>Centre&#8217;s rate</th></sc-if></tr></thead>
+<tbody><sc-for list="{{ subRows }}" as="sr" hint-placeholder-count="2"><tr><td>{{ sr.n }}</td><td>el. {{ sr.center }}</td><td>{{ sr.members }}</td><td>{{ sr.rate }}</td><sc-if value="{{ isExp }}" hint-placeholder-val="{{ false }}"><td>{{ sr.crate }}</td></sc-if></tr></sc-for></tbody></table>
+<div class="ssp-tools"><p class="ssp-text" data-tour="excluded-line">{{ exclLine }}</p><sc-if value="{{ exclInfo.show }}" hint-placeholder-val="{{ false }}"><button type="button" class="ssp-i" aria-label="{{ exclInfo.aria }}" aria-pressed="{{ exclInfo.on }}" onClick="{{ exclInfo.go }}">i</button></sc-if></div>
+<p class="ssp-note">An excluded electrode enters no subregion; the subregions are then formed again from the others.</p>
+<div class="ssp-tools"><button type="button" class="ssp-btn" data-tour="exclude" onClick="{{ exclude }}" disabled="{{ excludeOff }}">{{ excludeLabel }}</button><button type="button" class="ssp-btn" data-tour="exclude-reset" onClick="{{ exclReset }}" disabled="{{ resetOff }}">Include all</button></div>
+<sc-if value="{{ exclErr }}" hint-placeholder-val="{{ false }}"><p class="ssp-line" data-tour="exclude-error">{{ exclErr }}</p></sc-if>
+<sc-if value="{{ isStd }}" hint-placeholder-val="{{ false }}"><div class="ssp-col" data-tour="extraction">
+<div class="ssp-label">How the trace is computed &middot; set by the model</div>
+<div class="ssp-card"><sc-for list="{{ extRows }}" as="er" hint-placeholder-count="5"><div class="ssp-crow" data-key="{{ er.key }}"><span>{{ er.name }}</span><span class="ssp-mono">{{ er.value }}<sc-if value="{{ er.info.show }}" hint-placeholder-val="{{ false }}"> <button type="button" class="ssp-i" aria-label="{{ er.info.aria }}" aria-pressed="{{ er.info.on }}" onClick="{{ er.info.go }}">i</button></sc-if></span></div></sc-for></div>
+</div></sc-if>
+</div>
+</div>
+</section></sc-if>
+
+<sc-if value="{{ show.model }}" hint-placeholder-val="{{ false }}"><section class="ssp-sec" data-tour="sec-model">
+<div class="ssp-label">Model</div>
+<h2 class="ssp-h1" data-tour="model-title">{{ model.title }}</h2>
+<p class="ssp-text" data-tour="model-question">{{ model.question }}</p>
+<div class="ssp-kv" data-tour="model-kv"><sc-for list="{{ model.rows }}" as="mr" hint-placeholder-count="4"><span>{{ mr.k }}</span><span>{{ mr.v }}</span></sc-for></div>
+<div class="ssp-tools"><sc-for list="{{ model.infos }}" as="mi" hint-placeholder-count="3"><sc-if value="{{ mi.info.show }}" hint-placeholder-val="{{ false }}"><span class="ssp-note">{{ mi.label }}</span><button type="button" class="ssp-i" aria-label="{{ mi.info.aria }}" aria-pressed="{{ mi.info.on }}" onClick="{{ mi.info.go }}">i</button></sc-if></sc-for></div>
+<sc-if value="{{ isStd }}" hint-placeholder-val="{{ false }}"><div class="ssp-sub" data-tour="model-calib">
+<div class="ssp-label">Model calibration, held-out simulations</div>
+<sc-if value="{{ calib.line }}" hint-placeholder-val="{{ false }}"><p class="ssp-note">{{ calib.line }}</p></sc-if>
+<div class="ssp-kv"><sc-for list="{{ calib.rows }}" as="cr" hint-placeholder-count="3"><span>{{ cr.k }}</span><span>{{ cr.v }}</span></sc-for></div>
+<sc-if value="{{ isExp }}" hint-placeholder-val="{{ false }}"><div class="ssp-tw" data-tour="calib-axes"><table class="ssp-tbl"><thead><tr><th>Parameter</th><th>Contraction</th><th>RMSE</th><th>90% coverage</th><th>SBC KS p</th></tr></thead><tbody><sc-for list="{{ calib.axes }}" as="ca" hint-placeholder-count="3"><tr><td>{{ ca.a }}</td><td>{{ ca.c }}</td><td>{{ ca.r }}</td><td>{{ ca.v }}</td><td>{{ ca.s }}</td></tr></sc-for></tbody></table></div></sc-if>
+</div>
+<div class="ssp-sub" data-tour="model-card">
+<div class="ssp-label">The model&#8217;s card</div>
+<sc-if value="{{ cardLine }}" hint-placeholder-val="{{ false }}"><p class="ssp-note">{{ cardLine }}</p></sc-if>
+<div class="ssp-card"><sc-for list="{{ cardRows }}" as="cd" hint-placeholder-count="6"><div class="ssp-crow"><span style="padding-left: {{ cd.indent }}px">{{ cd.k }}</span><span>{{ cd.v }}</span></div></sc-for></div>
+</div></sc-if>
+<sc-if value="{{ isExp }}" hint-placeholder-val="{{ false }}"><div class="ssp-sub" data-tour="model-file">
+<div class="ssp-row">
+<div class="ssp-col ssp-half"><div class="ssp-tools"><span class="ssp-label">Model file</span><sc-if value="{{ fileInfo.show }}" hint-placeholder-val="{{ false }}"><button type="button" class="ssp-i" aria-label="{{ fileInfo.aria }}" aria-pressed="{{ fileInfo.on }}" onClick="{{ fileInfo.go }}">i</button></sc-if></div>
+<div class="ssp-kv ssp-kvm"><sc-for list="{{ fileRows }}" as="fr" hint-placeholder-count="5"><span>{{ fr.k }}</span><span data-key="{{ fr.key }}">{{ fr.v }}</span></sc-for></div>
+<sc-if value="{{ checkLine }}" hint-placeholder-val="{{ false }}"><p class="ssp-note" data-tour="model-check">{{ checkLine }}</p></sc-if>
+<sc-for list="{{ checkRows }}" as="ck" hint-placeholder-count="0"><p class="ssp-line">{{ ck }}</p></sc-for>
+</div>
+<div class="ssp-col ssp-half" data-tour="model-software"><span class="ssp-label">Software</span>
+<table class="ssp-tbl"><thead><tr><th>Package</th><th>In the bundle</th><th>Running now</th></tr></thead><tbody><sc-for list="{{ softRows }}" as="sw" hint-placeholder-count="4"><tr><td>{{ sw.k }}</td><td>{{ sw.a }}</td><td>{{ sw.b }}</td></tr></sc-for></tbody></table>
+</div>
+</div>
+<div class="ssp-row">
+<div class="ssp-col ssp-half" data-tour="model-training"><div class="ssp-tools"><span class="ssp-label">{{ trainTitle }}</span><sc-if value="{{ membInfo.show }}" hint-placeholder-val="{{ false }}"><button type="button" class="ssp-i" aria-label="{{ membInfo.aria }}" aria-pressed="{{ membInfo.on }}" onClick="{{ membInfo.go }}">i</button></sc-if></div>
+<div class="ssp-cv ssp-curve"><canvas data-cv="curves" aria-label="Each network's validation loss against the epoch" ref="{{ cv.curves }}"></canvas></div>
+<p class="ssp-note">Validation loss per epoch, one line per network (told apart by the dash).</p></div>
+<div class="ssp-col ssp-half" data-tour="model-search"><span class="ssp-label">{{ searchTitle }}</span>
+<div class="ssp-cv ssp-curve"><canvas data-cv="trials" aria-label="The search's trials" ref="{{ cv.trials }}"></canvas></div>
+<p class="ssp-note">Each trial a dot at its validation loss; the diamond: the trial the networks were refitted from.</p></div>
+</div>
+</div></sc-if>
+<sc-if value="{{ isAuth }}" hint-placeholder-val="{{ false }}"><div class="ssp-sub" data-tour="model-author">
+<div class="ssp-label">Prepare a model for others</div>
+<p class="ssp-note">Exporting a bundle, writing and checking its card and verifying it are commands of the tool, not built into this page. The commands, for this model file:</p>
+<pre class="ssp-pre" data-tour="author-commands">{{ authorCmds }}</pre>
+<div class="ssp-label">The command that repeats the inference</div>
+<sc-if value="{{ cmd.none }}" hint-placeholder-val="{{ false }}"><p class="ssp-text">{{ cmd.none }}</p></sc-if><sc-if value="{{ cmd.err }}" hint-placeholder-val="{{ false }}"><p class="ssp-line">{{ cmd.err }}</p></sc-if>
+<sc-if value="{{ cmd.line }}" hint-placeholder-val="{{ false }}"><pre class="ssp-pre" data-tour="author-command">{{ cmd.line }}</pre><sc-if value="{{ cmd.hasNot }}" hint-placeholder-val="{{ false }}"><div class="ssp-col" data-tour="author-not-expressed"><span class="ssp-label">What this command does not repeat</span><sc-for list="{{ cmd.notExp }}" as="ne" hint-placeholder-count="1"><p class="ssp-line">{{ ne }}</p></sc-for></div></sc-if><sc-if value="{{ cmd.allIn }}" hint-placeholder-val="{{ false }}"><p class="ssp-note">The command repeats everything this inference did.</p></sc-if></sc-if>
+<div class="ssp-label">The card&#8217;s text</div>
+<pre class="ssp-pre" data-tour="card-body">{{ cardBody }}</pre>
+</div></sc-if>
+</section></sc-if>
+
+<sc-if value="{{ show.inference }}" hint-placeholder-val="{{ false }}"><section class="ssp-sec" data-tour="sec-inference">
+<div class="ssp-head"><h1 class="ssp-h1">{{ rec.name }}</h1><span class="ssp-muted">{{ rec.line }}</span></div>
+<div class="ssp-cv ssp-raster" data-tour="span-raster"><canvas data-cv="spanraster" aria-label="Spikes of every electrode; drag to choose the span" ref="{{ cv.spanraster }}" onPointerDown="{{ dragDown }}" onPointerMove="{{ dragMove }}" onPointerUp="{{ dragUp }}"></canvas><div class="ssp-span" data-tour="span-shade" style="left: {{ shade.l }}; width: {{ shade.w }}"></div></div>
+<div class="ssp-tools"><span class="ssp-label" style="flex: none">Span</span><sc-if value="{{ spanInfo.show }}" hint-placeholder-val="{{ false }}"><button type="button" class="ssp-i" aria-label="{{ spanInfo.aria }}" aria-pressed="{{ spanInfo.on }}" onClick="{{ spanInfo.go }}">i</button></sc-if>
+<div class="ssp-dual" data-tour="span-slider" ref="{{ setTrack }}" style="flex: 1 1 300px"><div class="ssp-trk"><i style="left: {{ slider.selL }}; width: {{ slider.selW }}"></i></div>
+<button type="button" class="ssp-hd" role="slider" data-tour="span-start" data-h="0" aria-label="Start of the span, s" aria-valuemin="0" aria-valuemax="{{ slider.max }}" aria-valuenow="{{ slider.t0 }}" style="left: {{ slider.l0 }}"></button>
+<button type="button" class="ssp-hd" role="slider" data-tour="span-end" data-h="1" aria-label="End of the span, s" aria-valuemin="0" aria-valuemax="{{ slider.max }}" aria-valuenow="{{ slider.t1 }}" style="left: {{ slider.l1 }}"></button></div>
+<span class="ssp-mono" data-tour="span-t0">{{ slider.t0Text }}</span><span class="ssp-mono" data-tour="span-t1">{{ slider.t1Text }}</span></div>
+<div class="ssp-runrow" data-tour="run-row">
+<div class="ssp-col" style="flex: 1 1 260px"><span class="ssp-label">Draw from</span><span class="ssp-h2" data-tour="span-text">{{ spanText }}</span><span class="ssp-note" data-tour="win-count">{{ winCount }}</span></div>
+<label class="ssp-field"><span>Draws per window</span><input class="ssp-num" type="number" min="1" step="1" data-tour="run-draws" value="{{ drafts.n_post }}" onChange="{{ setNpost }}"></label>
+<sc-if value="{{ npostInfo.show }}" hint-placeholder-val="{{ false }}"><button type="button" class="ssp-i" aria-label="{{ npostInfo.aria }}" aria-pressed="{{ npostInfo.on }}" onClick="{{ npostInfo.go }}">i</button></sc-if>
+<sc-if value="{{ isExp }}" hint-placeholder-val="{{ false }}"><label class="ssp-field" data-tour="run-seed-f"><span>Seed</span><input class="ssp-num" type="number" step="1" data-tour="run-seed" value="{{ drafts.seed }}" onChange="{{ setSeed }}"></label>
+<sc-if value="{{ seedInfo.show }}" hint-placeholder-val="{{ false }}"><button type="button" class="ssp-i" aria-label="{{ seedInfo.aria }}" aria-pressed="{{ seedInfo.on }}" onClick="{{ seedInfo.go }}">i</button></sc-if>
+<div class="ssp-field" data-tour="run-batch-f"><span>Batch</span><span class="ssp-mono" data-tour="run-batch" style="min-height: 38px; display: flex; align-items: center; font-size: 13px; color: var(--ink)">{{ batchText }}</span></div>
+<sc-if value="{{ batchInfo.show }}" hint-placeholder-val="{{ false }}"><button type="button" class="ssp-i" aria-label="{{ batchInfo.aria }}" aria-pressed="{{ batchInfo.on }}" onClick="{{ batchInfo.go }}">i</button></sc-if></sc-if>
+<button type="button" class="ssp-btn ssp-pri" data-tour="run-btn" onClick="{{ run }}" disabled="{{ runOff }}">Run</button>
+</div>
+<sc-if value="{{ runErr }}" hint-placeholder-val="{{ false }}"><p class="ssp-line" data-tour="run-error">{{ runErr }}</p></sc-if>
+<sc-if value="{{ prog.on }}" hint-placeholder-val="{{ false }}"><div class="ssp-prog" data-tour="progress" role="status">
+<div class="ssp-tools"><span class="ssp-h2" data-tour="prog-sentence">{{ prog.sentence }}</span><span class="ssp-grow"></span><span class="ssp-muted" data-tour="prog-time">{{ prog.time }}</span></div>
+<div class="ssp-track"><i style="width: {{ prog.pct }}"></i></div>
+<sc-if value="{{ isStd }}" hint-placeholder-val="{{ false }}"><div class="ssp-stages" data-tour="prog-stages"><sc-for list="{{ prog.stages }}" as="ps" hint-placeholder-count="3"><span aria-current="{{ ps.cur }}">{{ ps.label }}</span></sc-for></div>
+<p class="ssp-note" data-tour="prog-counts">{{ prog.counts }}</p></sc-if>
+<sc-if value="{{ isExp }}" hint-placeholder-val="{{ false }}"><div class="ssp-col" data-tour="prog-detail"><div class="ssp-kv ssp-kvm"><sc-for list="{{ prog.detail }}" as="pd" hint-placeholder-count="2"><span>{{ pd.k }}</span><span>{{ pd.v }}</span></sc-for></div><p class="ssp-note">{{ prog.detailNote }}</p></div></sc-if>
+</div></sc-if>
+<div class="ssp-sub" data-tour="example-window"><div class="ssp-label">{{ exampleTitle }}</div>
+<div class="ssp-cv ssp-win"><canvas data-cv="xraster" aria-label="The spikes of one window on its subregion's electrodes" ref="{{ cv.xraster }}"></canvas></div>
+<div class="ssp-cv ssp-trace"><canvas data-cv="xtrace" aria-label="The subregion's trace x over the window" ref="{{ cv.xtrace }}"></canvas></div>
+<p class="ssp-note">{{ exampleNote }}</p></div>
+</section></sc-if>
+
+<sc-if value="{{ show.posterior }}" hint-placeholder-val="{{ false }}"><section class="ssp-sec" data-tour="sec-posterior">
+<sc-if value="{{ post.none }}" hint-placeholder-val="{{ false }}"><p class="ssp-text" data-tour="post-none">{{ post.none }}</p><div><button type="button" class="ssp-btn" data-tour="go-inference" onClick="{{ goInference }}">Go to the inference</button></div></sc-if>
+<sc-if value="{{ post.has }}" hint-placeholder-val="{{ true }}"><div class="ssp-row" data-tour="result">
+<div class="ssp-col" style="flex: 999 1 520px">
+<p class="ssp-note" data-tour="post-lead">{{ post.lead }}</p>
+<sc-for list="{{ post.rows }}" as="pr" hint-placeholder-count="4"><div class="ssp-prow" data-tour="post-row" data-param="{{ pr.name }}">
+<div class="ssp-pname"><span style="font-size: 14px; font-weight: var(--wb)">{{ pr.name }}</span><span class="ssp-note">{{ pr.unit }}</span></div>
+<div class="ssp-pdraw"><div class="ssp-cv ssp-strip"><canvas data-cv="{{ pr.cvId }}" aria-label="{{ pr.aria }}" ref="{{ pr.ref }}"></canvas></div></div>
+<div class="ssp-pval"><span class="ssp-big" data-tour="post-median">{{ pr.med }}</span><span class="ssp-note ssp-mono" data-tour="post-interval">{{ pr.iv }}</span></div>
+</div></sc-for>
+<p class="ssp-note" data-tour="post-caption">Bar: 90% interval &middot; mark: median &middot; dots: each window&#8217;s median &middot; triangles: the windows the gate flags</p>
+<sc-if value="{{ isExp }}" hint-placeholder-val="{{ false }}"><div class="ssp-tools" data-tour="post-coordinate"><p class="ssp-note">{{ post.coord }}</p><sc-if value="{{ coordInfo.show }}" hint-placeholder-val="{{ false }}"><button type="button" class="ssp-i" aria-label="{{ coordInfo.aria }}" aria-pressed="{{ coordInfo.on }}" onClick="{{ coordInfo.go }}">i</button></sc-if></div></sc-if>
+</div>
+<div class="ssp-side" data-tour="result-gate">
+<div class="ssp-label">Flagged windows</div>
+<div class="ssp-tools"><span class="ssp-flagn" data-tour="flag-n">{{ post.flagN }}</span><span style="font-size: 15px" data-tour="flag-of">{{ post.flagOf }}</span></div>
+<span class="ssp-note ssp-mono" data-tour="flag-share">{{ post.share }}</span>
+<p class="ssp-note">Unlike the simulations the model was tested on. Reported as it is; no verdict is drawn.</p>
+<sc-if value="{{ isStd }}" hint-placeholder-val="{{ false }}"><div><button type="button" class="ssp-btn ssp-sm" data-tour="see-windows" onClick="{{ goWindows }}">See the windows</button></div></sc-if>
+</div>
+</div></sc-if>
+</section></sc-if>
+
+<sc-if value="{{ show.windows }}" hint-placeholder-val="{{ false }}"><section class="ssp-sec" data-tour="sec-windows">
+<div class="ssp-row">
+<div class="ssp-col ssp-left" data-tour="win-device">
+<div class="ssp-label">Device</div>
+<div class="ssp-cv ssp-probe" style="height: 230px"><canvas data-cv="wdevice" aria-label="The subregions; the selected window's subregion framed" ref="{{ cv.wdevice }}"></canvas></div>
+<table class="ssp-tbl" data-tour="win-per-sub"><thead><tr><th>Subregion</th><th>Windows</th></tr></thead><tbody><sc-for list="{{ perSub }}" as="ps" hint-placeholder-count="2"><tr><td>{{ ps.n }}</td><td>{{ ps.count }}</td></tr></sc-for></tbody></table>
+<p class="ssp-note">{{ winSubNote }}</p>
+</div>
+<div class="ssp-col ssp-right" data-tour="win-view">
+<div class="ssp-label">Windows</div>
+<div class="ssp-cv ssp-grid"><canvas data-cv="wgrid" aria-label="The windows of the span, one row per subregion" ref="{{ cv.wgrid }}" onClick="{{ gridClick }}"></canvas></div>
+<div class="ssp-tools"><span class="ssp-h2" data-tour="win-title">{{ wsel.title }}</span><span class="ssp-muted ssp-mono" data-tour="win-span">{{ wsel.span }}</span><span class="ssp-grow"></span><button type="button" class="ssp-btn ssp-sm" data-tour="win-prev" onClick="{{ winPrev }}" disabled="{{ wsel.prevOff }}">Previous</button><button type="button" class="ssp-btn ssp-sm" data-tour="win-next" onClick="{{ winNext }}" disabled="{{ wsel.nextOff }}">Next</button></div>
+<div class="ssp-cv ssp-win"><canvas data-cv="wraster" aria-label="The window's spikes on its subregion's electrodes" ref="{{ cv.wraster }}"></canvas></div>
+<div class="ssp-cv ssp-trace"><canvas data-cv="wtrace" aria-label="The subregion's trace x over the window" ref="{{ cv.wtrace }}"></canvas></div>
+<p class="ssp-note">{{ wsel.caption }}</p>
+</div>
+</div>
+<div class="ssp-sub" data-tour="win-posterior">
+<div class="ssp-label">Posterior of this window</div>
+<sc-if value="{{ wpost.none }}" hint-placeholder-val="{{ false }}"><p class="ssp-text" data-tour="wpost-none">{{ wpost.none }}</p></sc-if>
+<sc-if value="{{ wpost.err }}" hint-placeholder-val="{{ false }}"><p class="ssp-line" data-tour="wpost-error">{{ wpost.err }}</p></sc-if>
+<sc-if value="{{ wpost.has }}" hint-placeholder-val="{{ false }}">
+<div class="ssp-wpost"><sc-for list="{{ wpost.rows }}" as="wr" hint-placeholder-count="4"><div class="ssp-wp" data-tour="wpost-row" data-param="{{ wr.name }}"><span style="font-size: 12.5px">{{ wr.name }}</span><div class="ssp-cv ssp-strip"><canvas data-cv="{{ wr.cvId }}" aria-label="{{ wr.aria }}" ref="{{ wr.ref }}"></canvas></div><span class="ssp-mono" style="font-size: 14px; font-weight: var(--wb)">{{ wr.med }}</span><span class="ssp-note ssp-mono">{{ wr.iv }}</span><span class="ssp-note ssp-mono">{{ wr.contr }}</span></div></sc-for></div>
+<p class="ssp-note">Dots: the window&#8217;s draws ({{ wpost.drawsNote }}) &middot; bar: 90% interval &middot; mark: median; contraction: how much narrower the posterior is than the prior.</p>
+<div class="ssp-tools" data-tour="wpost-gate"><span class="ssp-h2">{{ wpost.gate }}</span><span class="ssp-muted">{{ wpost.flagText }}</span></div>
+<div class="ssp-row"><div class="ssp-col" style="flex: 0 1 340px" data-tour="pairs"><div class="ssp-tools"><span class="ssp-label">Pairs</span><select class="ssp-sel" aria-label="Parameter on the horizontal axis" data-tour="pair-x" onChange="{{ setPairX }}"><sc-for list="{{ pairOpts }}" as="po" hint-placeholder-count="3"><option value="{{ po.j }}" selected="{{ po.x }}">{{ po.name }}</option></sc-for></select><select class="ssp-sel" aria-label="Parameter on the vertical axis" data-tour="pair-y" onChange="{{ setPairY }}"><sc-for list="{{ pairOpts }}" as="po" hint-placeholder-count="3"><option value="{{ po.j }}" selected="{{ po.y }}">{{ po.name }}</option></sc-for></select></div>
+<div class="ssp-cv ssp-pairs"><canvas data-cv="pairs" aria-label="The window's draws of two parameters" ref="{{ cv.pairs }}"></canvas></div></div>
+<sc-if value="{{ isExp }}" hint-placeholder-val="{{ false }}"><div class="ssp-col" style="flex: 1 1 360px" data-tour="by-network"><div class="ssp-tools"><span class="ssp-label">This window, by network</span><sc-if value="{{ membInfo.show }}" hint-placeholder-val="{{ false }}"><button type="button" class="ssp-i" aria-label="{{ membInfo.aria }}" aria-pressed="{{ membInfo.on }}" onClick="{{ membInfo.go }}">i</button></sc-if></div>
+<table class="ssp-tbl" data-tour="members-table"><thead><tr><th>Network</th><th>Gate t</th><th>Gate r</th><th>Gate p</th><th>Draws</th><th>Mean log q</th></tr></thead><tbody><sc-for list="{{ wpost.members }}" as="mm" hint-placeholder-count="2"><tr><td>{{ mm.n }}</td><td>{{ mm.t }}</td><td>{{ mm.r }}</td><td>{{ mm.p }}</td><td>{{ mm.d }}</td><td>{{ mm.q }}</td></tr></sc-for></tbody></table>
+<div class="ssp-cv ssp-memb"><canvas data-cv="members" aria-label="Each network's gate p for this window" ref="{{ cv.members }}"></canvas></div>
+<p class="ssp-note">Dot: the network&#8217;s own gate p; dashed: the gate&#8217;s alpha. The window&#8217;s p comes from the networks&#8217; ranks averaged, not from these values.</p></div></sc-if>
+</div>
+</sc-if>
+</div>
+<div class="ssp-sub" data-tour="win-list">
+<div class="ssp-label">The windows of the span</div>
+<div class="ssp-tw"><table class="ssp-tbl" data-tour="windows-table"><thead><tr><th>Window</th><th>Subregion</th><th>Index</th><th>Start [s]</th><sc-if value="{{ winHasGate }}" hint-placeholder-val="{{ false }}"><th>Gate p</th><th>Flagged</th></sc-if><sc-if value="{{ winHasT }}" hint-placeholder-val="{{ false }}"><th>Gate T</th></sc-if></tr></thead>
+<tbody><sc-for list="{{ winRows }}" as="wl" hint-placeholder-count="4"><tr aria-selected="{{ wl.on }}" data-row="{{ wl.i }}"><td><button type="button" onClick="{{ wl.pick }}">{{ wl.n }}</button></td><td>{{ wl.sub }}</td><td>{{ wl.idx }}</td><td>{{ wl.t }}</td><sc-if value="{{ winHasGate }}" hint-placeholder-val="{{ false }}"><td>{{ wl.p }}</td><td>{{ wl.flag }}</td></sc-if><sc-if value="{{ winHasT }}" hint-placeholder-val="{{ false }}"><td>{{ wl.T }}</td></sc-if></tr></sc-for></tbody></table></div>
+<p class="ssp-note">Comparing recordings needs one session per recording: this page holds one.</p>
+</div>
+</section></sc-if>
+
+<sc-if value="{{ show.summary }}" hint-placeholder-val="{{ false }}"><section class="ssp-sec" data-tour="sec-summary">
+<h1 class="ssp-h1">Summary</h1>
+<div class="ssp-row">
+<div class="ssp-col ssp-third" data-tour="sum-data"><span class="ssp-label">Data</span><div class="ssp-kv"><sc-for list="{{ sum.data }}" as="sd" hint-placeholder-count="5"><span>{{ sd.k }}</span><span>{{ sd.v }}</span></sc-for></div></div>
+<div class="ssp-col ssp-third" data-tour="sum-model"><span class="ssp-label">Model and settings</span><div class="ssp-kv"><sc-for list="{{ sum.model }}" as="sm" hint-placeholder-count="5"><span>{{ sm.k }}</span><span>{{ sm.v }}</span></sc-for></div></div>
+</div>
+<div class="ssp-sub" data-tour="sum-posterior"><span class="ssp-label">Posterior, pooled over the windows</span>
+<sc-if value="{{ sum.none }}" hint-placeholder-val="{{ false }}"><p class="ssp-text">{{ sum.none }}</p></sc-if>
+<sc-if value="{{ sum.has }}" hint-placeholder-val="{{ true }}"><p class="ssp-note">{{ post.lead }}</p>
+<table class="ssp-tbl" data-tour="sum-table"><thead><tr><th>Parameter</th><th>Unit</th><th>Median</th><th>90% interval</th></tr></thead><tbody><sc-for list="{{ post.rows }}" as="sp" hint-placeholder-count="4"><tr><td>{{ sp.name }}</td><td>{{ sp.unit }}</td><td>{{ sp.med }}</td><td>{{ sp.iv }}</td></tr></sc-for></tbody></table>
+<p class="ssp-text" data-tour="sum-flag">{{ sum.flag }}</p></sc-if>
+</div>
+<sc-if value="{{ isExp }}" hint-placeholder-val="{{ false }}"><div class="ssp-sub" data-tour="command">
+<div class="ssp-tools"><span class="ssp-label">Command</span><span class="ssp-grow"></span><button type="button" class="ssp-btn ssp-sm" data-tour="copy-command" onClick="{{ copyCmd }}" disabled="{{ cmd.off }}">{{ cmd.copyLabel }}</button></div>
+<sc-if value="{{ cmd.none }}" hint-placeholder-val="{{ false }}"><p class="ssp-text">{{ cmd.none }}</p></sc-if>
+<sc-if value="{{ cmd.err }}" hint-placeholder-val="{{ false }}"><p class="ssp-line">{{ cmd.err }}</p></sc-if>
+<sc-if value="{{ cmd.line }}" hint-placeholder-val="{{ false }}"><pre class="ssp-pre" data-tour="command-line">{{ cmd.line }}</pre><p class="ssp-note">{{ cmd.note }}</p><sc-if value="{{ cmd.hasNot }}" hint-placeholder-val="{{ false }}"><div class="ssp-col" data-tour="not-expressed"><span class="ssp-label">What this command does not repeat</span><sc-for list="{{ cmd.notExp }}" as="ne" hint-placeholder-count="1"><p class="ssp-line">{{ ne }}</p></sc-for></div></sc-if></sc-if>
+</div></sc-if>
+</section></sc-if>
+</div></div>
+<sc-if value="{{ ex.on }}" hint-placeholder-val="{{ false }}"><aside class="ssp-exp" data-tour="explain-card" aria-label="{{ ex.title }}"><div class="ssp-exh"><span style="font-weight: var(--wb)">{{ ex.title }}</span><span class="ssp-muted">{{ ex.unit }}</span><span class="ssp-grow"></span><button type="button" class="ssp-btn ssp-sm" data-tour="explain-close" aria-label="Close the explanation" onClick="{{ exClose }}">&times;</button></div>
+<sc-for list="{{ ex.sections }}" as="es" hint-placeholder-count="2"><p class="ssp-dl">{{ es.label }}</p><p class="ssp-dp">{{ es.text }}</p></sc-for></aside></sc-if>
+<div class="ssp-status" data-tour="status-row"><span data-tour="status-rec">{{ status.rec }}</span><span data-tour="status-span">{{ status.span }}</span><span data-tour="status-model">{{ status.model }}</span><span class="ssp-grow"></span><sc-if value="{{ status.busy }}" hint-placeholder-val="{{ false }}"><canvas aria-hidden="true" ref="{{ setSpin }}"></canvas><span class="ssp-busy" data-tour="status-busy">{{ status.busy }}</span></sc-if></div>
+</div>
+</x-dc>
