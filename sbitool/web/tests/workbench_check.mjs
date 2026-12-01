@@ -14,7 +14,7 @@
  * last drawing, Apply, the configuration block, the compliance in its three states), "trains" (a spike-train
  * recording). Every step's observation is a plain JSON value.
  * The text audit (G8; the render harness's rule, restated here because its runtime is the harness's stand-in, not
- * this application's): every visible text node's client rectangles; two of different elements that intersect by
+ * this application's): every visible text node's client rectangles, clipped by every ancestor that clips; two of different elements that intersect by
  * more than 1 px in both directions are an overlap, unless an opaque element of one of them (a popover, a menu, a
  * sheet) lies above the other; an element that clips (overflow hidden or clip, not a scroller) and cuts its text
  * (scrollWidth > clientWidth + 1, or scrollHeight > clientHeight + 1) without text-overflow: ellipsis is a clip.
@@ -150,7 +150,11 @@ const AUDIT = '(' + function () {
     if (!n.nodeValue.trim()) continue;
     const el = n.parentElement; if (!el || !vis(el) || el.closest('canvas,svg,script,style,noscript')) continue;
     const r = document.createRange(); r.selectNodeContents(n);
-    Array.from(r.getClientRects()).forEach(function (q) { if (q.width > 0.5 && q.height > 0.5) boxes.push({ el: el, t: n.nodeValue.trim().slice(0, 40), x0: q.left, y0: q.top, x1: q.right, y1: q.bottom }); });
+    Array.from(r.getClientRects()).forEach(function (q) {
+      // the text box clipped by every ancestor that clips (overflow other than visible), as the harness's audit does
+      let x0 = q.left, y0 = q.top, x1 = q.right, y1 = q.bottom, a = el;
+      while (a && a !== document.body) { const st = getComputedStyle(a); if (st.overflowX !== 'visible' || st.overflowY !== 'visible') { const b = a.getBoundingClientRect(); x0 = Math.max(x0, b.left); y0 = Math.max(y0, b.top); x1 = Math.min(x1, b.right); y1 = Math.min(y1, b.bottom); } a = a.parentElement; }
+      if (x1 - x0 > 0.5 && y1 - y0 > 0.5) boxes.push({ el: el, t: n.nodeValue.trim().slice(0, 40), x0: x0, y0: y0, x1: x1, y1: y1 }); });
   }
   out.texts = boxes.length;
   const cover = function (el) { let e = el; while (e && e !== document.body) { const st = getComputedStyle(e); if ((st.position === 'absolute' || st.position === 'fixed') && +st.zIndex > 0) return e; e = e.parentElement; } return null; };

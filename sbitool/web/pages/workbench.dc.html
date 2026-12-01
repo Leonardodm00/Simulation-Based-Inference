@@ -603,7 +603,8 @@ _panelSpec(p, rect) {
     var qt = this._q(this._k('trace', { r: r }), 'trace', {}), qw = st && st.W !== null ? this._q(this._k('win', { r: r }), 'window_bands', {}, false, true) : null;
     var tres = this._combine([qt, qw], function (v) { var n = v[0] && v[0].x && v[0].x.shape ? v[0].x.shape[0] : 0, lab = [], marks = [], B = v[1] && v[1].bands ? v[1].bands : null;
       for (var i = 0; i < n; i++) lab.push('region ' + (i + 1));
-      if (B && !winOn) { var nb = B.shape ? B.shape[0] : B.length; for (var j = 0; j < nb; j++) { var t = B.shape ? B[2 * j] : B[j][0]; if (t >= tw.a && t <= tw.b) marks.push({ t: t, label: 'window ' + (j + 1) }); } if (marks.length > 6) marks = []; }
+      // (the first tenth of the view is left to the regions' direct labels)
+      if (B && !winOn) { var nb = B.shape ? B.shape[0] : B.length; for (var j = 0; j < nb; j++) { var t = B.shape ? B[2 * j] : B[j][0]; if (t >= tw.a + 0.1 * (tw.b - tw.a) && t <= tw.b) marks.push({ t: t, label: 'window ' + (j + 1) }); } if (marks.length > 6) marks = []; }
       return { fn: 'trace', data: v[0], opt: { colors: C, view: [tw.a, tw.b], labels: lab, windows: winOn ? v[1] : null, showWindows: winOn, marks: marks } }; });
     if (tres.state === 'error' && d.kind === 'raw' && (d.detected || {}).scope !== 'whole') tres.action = { label: 'Apply to the whole recording', go: this.applyNow };
     return tres;
@@ -678,7 +679,10 @@ _summary(id, dr, hit) { if (!hit) return { fn: dr ? dr.fn : null };
 _busy() { var api = this.props.api, d = this.props.data; return (d && d.pending() > 0) || (api && api.running && api.running() > 0) || this.state.applyBusy; }
 _loop() { var self = this; if (this._raf || this.props.calm) return;
   this._raf = requestAnimationFrame(function () { self._raf = 0; if (!self._mounted) return; if (self._drawAll(true)) self._loop(); }); }
-componentDidMount() { var self = this; this._mounted = true; this._t0 = (typeof performance !== 'undefined' ? performance.now() : 0) / 1000;
+componentDidMount() { var self = this; this._mounted = true;
+  // the data layer is the shell's, shared with the other layout, which may have changed the settings or the
+  // engine's current recording meanwhile: nothing this page kept is trusted at its mount
+  this.props.data.invalidate('wb-'); this._t0 = (typeof performance !== 'undefined' ? performance.now() : 0) / 1000;
   document.addEventListener('keydown', this._docKey);
   var get = function (n) { return fetch('/web/shared/' + n + '.json', { cache: 'no-store' }).then(function (r) { if (!r.ok) throw new Error(n + '.json: HTTP ' + r.status); return r.json(); }); };
   Promise.all(['panels', 'arrangements', 'meta_labels', 'explain', 'names'].map(get)).then(function (J) {
