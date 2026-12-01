@@ -199,6 +199,20 @@ def bursts(recording, t0=None, t1=None, bursts=None, electrodes=None):
     return out
 
 
+def burst_sizes(recording, t0=None, t1=None, bursts=None, electrodes=None):
+    """{e: (K_e,) int64}: the number of spikes of each burst, q_k - p_k + 1,
+    with (p_k, q_k) block 64's index pairs (bursts.detect) of the
+    electrode's spikes in [t0, t1), in the order of bursts() (block 74)."""
+    t0, t1 = _span(recording, t0, t1)
+    params = _burst_params(bursts)
+    out = {}
+    for e in _ids(recording, electrodes):
+        t = _times(recording, e)
+        idx = np.asarray(_detect(t[(t >= t0) & (t < t1)], params), dtype=np.int64).reshape(-1, 2)
+        out[e] = np.ascontiguousarray(idx[:, 1] - idx[:, 0] + 1, dtype=np.int64)
+    return out
+
+
 def isi(recording, electrodes, t0=None, t1=None, window_ms=100.0, bin_ms=1.0):
     """{e: analysis.isi_histogram(...)} of the electrode's spike samples in
     [t0, t1) at the recording's fs_raw_hz (window_ms, bin_ms [ms]);
@@ -387,6 +401,78 @@ def boxes(recordings, t0, t1, stats, bursts=None, excluded=None):
         out[s] = {"lo": min(defined) if defined else None,
                   "hi": max(defined) if defined else None, "rows": rows}
     return {"spans": spans, "stats": out}
+
+
+# ------------------------------------------------------------ the electrodes' status
+
+STATUSES = ("ok", "hand", "below", "above")
+
+
+def _threshold(extraction, key, optional):
+    v = extraction.get(key) if optional else extraction[key]
+    if v is None and optional:
+        return None
+    if isinstance(v, (bool, np.bool_)) or not isinstance(v, numbers.Real) \
+            or not np.isfinite(float(v)) or float(v) < 0:
+        raise PanelsError("%s must be a finite number >= 0 [Hz], got %r" % (key, v))
+    return float(v)
+
+
+def status(recording, extraction, excluded=(), t0=None, t1=None):
+    """The status of each electrode (D-224 (b), (c); block 74): {"scope",
+    "span": [t0, t1], "status": {e: "ok" | "hand" | "below" | "above"},
+    "rate_hz": {e: MFR_e}, "counts": {status: number of electrodes}}.
+
+    MFR_e = N_e / T [Hz]. Both t0 and t1 None: scope "whole", over the whole
+    recording, the rate windows.subregions uses -- the extractor's own
+    mean_firing_rates on the recording's inventory, T = T_rec = n_samples /
+    fs_raw_hz; span [0, T_rec]. Else scope "span": N_e the spikes in [t0,
+    t1) (t0 None = 0, t1 None = the end), T = t1 - t0.
+    An electrode in `excluded` is "hand"; else "below" when MFR_e <
+    mfr_threshold_hz; else "above" when mfr_max_hz is not None and MFR_e >
+    mfr_max_hz; else "ok" (both thresholds inclusive, block 63).
+    extraction: a dict holding "mfr_threshold_hz" and possibly "mfr_max_hz"
+    (an extraction block, or the workbench's settings' extraction); only
+    these two keys are read. PanelsError for an id the recording does not
+    hold, a bad span or threshold."""
+    if not isinstance(extraction, dict) or "mfr_threshold_hz" not in extraction:
+        raise PanelsError("extraction must be a dict holding mfr_threshold_hz, got %r"
+                          % (extraction,))
+    lo = _threshold(extraction, "mfr_threshold_hz", False)
+    hi = _threshold(extraction, "mfr_max_hz", True)
+    if hi is not None and hi < lo:
+        raise PanelsError("mfr_max_hz %r is below mfr_threshold_hz %r: the interval holds no "
+                          "rate" % (hi, lo))
+    hand = set(_ids(recording, excluded if excluded is not None else (),
+                    "electrode(s) to exclude"))
+    ids = _ids(recording, None)
+    if t0 is None and t1 is None:
+        from sbitool import windows as WIN
+        cse = WIN._cse()
+        inv = WIN._inventory(recording, WIN._base_of(recording))   # keyed by electrode id
+        rates = {int(e): float(v) for e, v in cse.mean_firing_rates(inv, inv.T_rec).items()}
+        scope, span = "whole", [0.0, float(inv.T_rec)]
+    else:
+        a, b = _span(recording, t0, t1)
+        rates = {}
+        for e in ids:
+            t = _times(recording, e)
+            rates[e] = int(np.count_nonzero((t >= a) & (t < b))) / (b - a)
+        scope, span = "span", [a, b]
+    st = {}
+    for e in ids:
+        r = rates[e]
+        if e in hand:
+            st[e] = "hand"
+        elif r < lo:
+            st[e] = "below"
+        elif hi is not None and r > hi:
+            st[e] = "above"
+        else:
+            st[e] = "ok"
+    counts = {k: sum(1 for v in st.values() if v == k) for k in STATUSES}
+    return {"scope": scope, "span": span, "status": st, "rate_hz": {e: rates[e] for e in ids},
+            "counts": counts}
 
 
 # ------------------------------------------------------------ the extraction
