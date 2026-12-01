@@ -154,8 +154,9 @@ function procDraw() {
   function ifr(ctx, w, h, d, C) {
     d.yName = 'spikes per bin per electrode'; bars(ctx, w, h, d, C, d.x, true, true);
     ctx.strokeStyle = C.flag; ctx.lineWidth = 1.5; ctx.fillStyle = C.flag; ctx.font = '11px ' + SANS; ctx.textAlign = 'left'; ctx.textBaseline = 'top';
-    d.bounds.forEach(function (b) { var x = Math.round(xOf(b.t, d.t0, d.len, w)) + 0.5; ctx.beginPath(); ctx.moveTo(x, d.top); ctx.lineTo(x, h - 18); ctx.stroke();
-      ctx.fillText(b.label, x + 4, d.top); });
+    d.bounds.forEach(function (b) { if (b.t < d.t0 || b.t > d.t0 + d.len) return;   // D-236: a boundary outside the time shown is not drawn (the navigator can narrow it)
+      var x = Math.round(xOf(b.t, d.t0, d.len, w)) + 0.5; ctx.beginPath(); ctx.moveTo(x, d.top); ctx.lineTo(x, h - 18); ctx.stroke();
+      var tw = ctx.measureText(b.label).width; ctx.fillText(b.label, x + 4 + tw > w - 2 ? x - 4 - tw : x + 4, d.top); });
   }
   // the overview strip of the whole recording, the preview span shaded
   function overview(ctx, w, h, d, C) {
