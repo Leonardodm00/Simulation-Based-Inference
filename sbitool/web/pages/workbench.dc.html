@@ -715,21 +715,31 @@ _metaVals() {
   if (!d) return { line: '', groups: [], table: { has: false, columns: [], rows: [] } };
   var e = this._get(this._k('meta', { r: d.name }), 'metadata', {}); if (e.state !== 'ready') return { line: e.state === 'error' ? this._line(e.error) : 'Computing', groups: [], table: { has: false, columns: [], rows: [] } };
   var M = e.value, calls = M.calls || {}, reprs = M.reprs || {}, items = LB.items || {}, sub = LB.subkeys || {};
-  var lab = function (path, k) { var c = calls[path], it = c ? (items[c] || items[String(c).replace(/\(segment_index=0\)/, '()')]) : null; if (!it && items[k]) it = items[k];
-    return { name: it ? it.name : (sub[k] || self._pretty(k)), unit: it && it.unit ? it.unit : '', lib: c || path }; };
+  // a value's plain name (G4, R7): through the library call the engine read it with (block 74's calls) in the
+  // labels' table; in the provenance (to_dict), through its key relative to the provenance, the nested input's
+  // "kwargs.recording." prefixes removed (the table's nesting rule); else the sub-keys' table; else prettified
+  var NS = LB.nesting || {}, pre = NS.prefix || 'kwargs.recording.';
+  var lab = function (path, k) { var c = calls[path], it = c ? (items[c] || items[String(c).replace(/\(segment_index=0\)/, '()')]) : null, lib = c || path;
+    if (!it && path.indexOf('provenance.') === 0) { var rel = path.slice(11); while (rel.indexOf(pre) === 0) rel = rel.slice(pre.length); it = items[rel] || null; lib = path.slice(11); }
+    if (!it && path === 'channels.property_keys') { it = items['get_property_keys()']; lib = 'get_property_keys()'; }
+    if (!it && items[k]) it = items[k];
+    return { name: it ? it.name : (sub[k] || self._pretty(k)), unit: it && it.unit ? it.unit : '', lib: lib }; };
+  var depthOf = function (path) { if (path.indexOf('provenance.') !== 0) return 0; var rel = path.slice(11), n = 0; while (rel.indexOf(pre) === 0) { rel = rel.slice(pre.length); n++; } return n; };
+  var heads = NS.headings || [];
   var rowsOf = function (obj, base, out, depth) { Object.keys(obj).forEach(function (k) { var v = obj[k], path = base ? base + '.' + k : k;
-      if (v && typeof v === 'object' && !Array.isArray(v) && !v.shape && depth < 3 && Object.keys(v).length) { rowsOf(v, path, out, depth + 1); return; }
-      var L = lab(path, k), val = li >= 2 ? (reprs[path] !== undefined ? reprs[path] : self._py(v)) : self._plain(v, L.unit);
-      out.push({ key: path, name: L.name, lib: li >= 2 ? L.lib : '', value: val, head: '' }); }); return out; };
+      if (v && typeof v === 'object' && !Array.isArray(v) && !v.shape && (depth < 3 || path.indexOf('provenance.') === 0) && Object.keys(v).length) { rowsOf(v, path, out, depth + 1); return; }
+      var L = lab(path, k), val = li >= 2 ? (reprs[path] !== undefined ? reprs[path] : self._py(v)) : self._plain(v, L.unit), dp = depthOf(path);
+      out.push({ key: path, name: L.name, lib: li >= 2 ? L.lib : '', value: val, head: '', depth: dp }); }); return out; };
   var groups = [], G = LB.groups || {}, info = { recording: 'meta_recording', channels: 'meta_channels', annotations: 'meta_annotations', probe: 'meta_probe', provenance: 'meta_provenance', source: 'meta_provenance' };
   ['recording', 'channels', 'annotations', 'probe', 'provenance', 'source'].forEach(function (g) { if (M[g] === undefined) return; var v = M[g], rows = [];
     if (g === 'channels') rowsOf({ ids: v.ids, property_keys: Object.keys(v.properties || {}) }, 'channels', rows, 1);
     else if (g === 'probe' && Array.isArray(v)) v.forEach(function (pr, i) { var r2 = rowsOf(pr, 'probe.' + i, [], 1); if (v.length > 1 && r2.length) r2[0].head = 'Probe ' + (i + 1); rows = rows.concat(r2); });
     else if (v && typeof v === 'object') rowsOf(v, g, rows, 1); else rows.push({ key: g, name: self._pretty(g), lib: '', value: self._plain(v), head: '' });
     // G4a: at the guided and standard layers, rows of one group with the same plain name and value are shown once
-    if (li < 2) { var seen = {}; rows = rows.filter(function (r) { var k2 = r.name + '\u0000' + r.value; if (seen[k2]) return false; seen[k2] = 1; return true; }); }
+    if (li < 2) { var seen = {}; rows = rows.filter(function (r) { var k2 = r.depth + '\u0000' + r.name + '\u0000' + r.value; if (seen[k2]) return false; seen[k2] = 1; return true; }); }
     if (q) rows = rows.filter(function (r) { return (r.name + ' ' + r.key + ' ' + r.value).toLowerCase().indexOf(q) >= 0; });
     if (!rows.length && q) return;
+    rows.forEach(function (r, i) { var last = i ? rows[i - 1].depth : 0; if (r.depth > 0 && r.depth !== last) r.head = (heads[Math.min(r.depth, heads.length - 1)] || 'Its input') + (r.depth > heads.length - 1 ? ' ' + r.depth : ''); });
     groups.push({ tour: 'meta-' + g, title: G[g] || self._pretty(g), count: String(rows.length), items: rows, info: self._info(info[g], 'sheet') }); });
   var table = { has: false, columns: [], rows: [] };
   if (M.channels && M.channels.ids) { var P = M.channels.properties || {}, keys = Object.keys(P);
