@@ -13,6 +13,8 @@ Pure ASCII, LF only.
 """
 
 import copy
+import os
+import shlex
 
 import numpy as np
 
@@ -130,6 +132,11 @@ class Session:
         self._W = int(b.manifest["W"])
         self._excluded = frozenset()
         self._cache = {}
+        # block 76: what reproduce() writes, and the inference kept (None until one is run)
+        self._recording_path = os.path.abspath(recording_path)
+        self._adapter = adapter
+        self._options = copy.deepcopy(options)
+        self._kept = None
 
     # ------------------------------------------------------------ helpers
 
@@ -314,6 +321,7 @@ class Session:
         if new != self._excluded:
             self._excluded = new
             self._cache = {}
+            self._kept = None        # block 76: the inference kept is stale
 
     @property
     def excluded(self):
@@ -399,21 +407,29 @@ class Session:
             rep.start(stage, total=1)
         rep.update(done=1)
         out = self._summary(res, t0, t1, files)
+        # block 76: the inference is kept (replacing the one before) only when it succeeded
+        self._kept = {"arrays": res["arrays"], "json": res["json"], "span": [t0, t1],
+                      "excluded": self.excluded, "views": None}
         rep.finish()
         return out
+
+    def _phys(self, j, u):
+        """Axis j's values u (block 35's unit box) in the result's
+        coordinate: lo_j + u (hi_j - lo_j) in float64 where the manifest
+        declares bounds, u as float64 otherwise (block 49's map)."""
+        bounds = self._bundle.manifest["parameters"]["bounds"]
+        u = np.asarray(u, dtype=np.float64)
+        if bounds is None:
+            return u
+        lo, hi = float(bounds[j][0]), float(bounds[j][1])
+        return lo + u * (hi - lo)
 
     def _summary(self, res, t0, t1, files):
         A, js = res["arrays"], res["json"]
         par = self._bundle.manifest["parameters"]
         bounds = par["bounds"]
         p = len(par["names"])
-
-        def phys(j, u):
-            u = np.asarray(u, dtype=np.float64)
-            if bounds is None:
-                return u
-            lo, hi = float(bounds[j][0]), float(bounds[j][1])
-            return lo + u * (hi - lo)
+        phys = self._phys
 
         params = []
         for j in range(p):
@@ -433,3 +449,189 @@ class Session:
                "files": files}
         assert tuple(out) == RESULT_KEYS
         return out
+
+    # ------------------------------------------------------------ block 76
+
+    def _need_kept(self):
+        if self._kept is None:
+            raise SessionError("no inference: run infer first")
+        return self._kept
+
+    def inferred(self):
+        """The settings of the inference kept, None when there is none:
+        {"span": [t0, t1] s, "n_post", "seed", "batch" (the bundle's
+        sample.batch_rows, which the session always uses: SPEC block 76),
+        "excluded": [ids], "n": the number of windows}. An inference is kept
+        from a successful infer() until the next successful one, or until
+        set_excluded changes the exclusion (a refused infer() leaves the one
+        kept as it was)."""
+        if self._kept is None:
+            return None
+        k, js = self._kept, self._kept["json"]
+        return {"span": list(k["span"]), "n_post": int(js["n_post"]), "seed": int(js["seed"]),
+                "batch": int(js["batch_rows"]), "excluded": list(k["excluded"]),
+                "n": int(js["n"])}
+
+    def _views(self):
+        """The arrays of window_posteriors, computed once per inference kept."""
+        k = self._need_kept()
+        if k["views"] is None:
+            A = k["arrays"]
+            p = int(k["json"]["p"])
+            v = {}
+            for q in ("q05", "q50", "q95"):
+                v[q] = np.stack([self._phys(j, A[q][:, j]) for j in range(p)], axis=1) \
+                    if A[q].shape[0] else np.zeros((0, p), dtype=np.float64)
+            v["contraction"] = A["contraction"]
+            k["views"] = v
+        return k["views"]
+
+    def window_posteriors(self):
+        """The per-window posteriors of the inference kept (SPEC block 76),
+        in the order of the result's `windows`:
+        {"windows": {subregion, window_idx, t_start_s: lists (n)},
+         "parameters": [{"name", "unit"}],
+         "q05", "q50", "q95": (n, p) float64, the quantiles infer.run STORES
+             (block 36's window_summary, kept as float32 in the arrays), each
+             mapped to the result's coordinate exactly as the summary's
+             windows_q50 (so q50[:, j] equals windows_q50 of axis j bit for
+             bit); numpy.quantile is not called here,
+         "contraction": (n, p) float32 as infer.run stores it: 1 - sigma^2 /
+             (1/12) in block 35's unit box, dimensionless and unchanged by
+             the affine map to physical values, so it is not mapped,
+         "gate_T", "gate_p": (n,) float64, "flag": (n,) bool (gate_flag)}.
+        SessionError when no inference is kept."""
+        k = self._need_kept()
+        A = k["arrays"]
+        par = self._bundle.manifest["parameters"]
+        v = self._views()
+        return {"windows": {w: A[w].tolist() for w in WINDOW_KEYS},
+                "parameters": [{"name": n, "unit": u} for n, u in zip(par["names"], par["units"])],
+                "q05": v["q05"], "q50": v["q50"], "q95": v["q95"], "contraction": v["contraction"],
+                "gate_T": A["gate_T"], "gate_p": A["gate_p"], "flag": A["gate_flag"]}
+
+    def window_posterior(self, row, max_draws=2000):
+        """One window of the inference kept, row in [0, n) (the order of the
+        result's `windows`): {"row", "window": {subregion, window_idx,
+        t_start_s}, "q05", "q50", "q95": (p,) float64, "contraction": (p,)
+        float32 (as window_posteriors), "gate_T", "gate_p": float, "flag":
+        bool, "draws": (m, p) float32, its first m = min(n_post, max_draws)
+        posterior draws in stored order, mapped to the result's coordinate in
+        float64 (as the quantiles) then cast to float32, "n_draws_total":
+        n_post, "members": [{"member": k, "gate_t", "gate_r", "gate_p" (the
+        gate's gate_t, gate_r, gate_p_member of network k at this window),
+        "n_draws": the draws of the window network k drew (draw_member ==
+        k), "mean_logq_own": the mean in float64 of logq_draws_own [nats] at
+        those draws, None when it drew none}]}.
+        SessionError when no inference is kept, for a row out of range, or
+        max_draws < 1."""
+        k = self._need_kept()
+        A, js = k["arrays"], k["json"]
+        n, n_post, M, p = int(js["n"]), int(js["n_post"]), int(js["M"]), int(js["p"])
+        for name, v, lo in (("row", row, 0), ("max_draws", max_draws, 1)):
+            if isinstance(v, (bool, np.bool_)) or not isinstance(v, (int, np.integer)):
+                raise SessionError("%s must be an integer, got %r" % (name, v))
+        row, max_draws = int(row), int(max_draws)
+        if not 0 <= row < n:
+            raise SessionError("row %d is out of range: the inference kept has %d window(s), "
+                               "rows 0 to %d" % (row, n, n - 1))
+        if max_draws < 1:
+            raise SessionError("max_draws must be >= 1, got %d" % max_draws)
+        v = self._views()
+        m = min(n_post, max_draws)
+        d = A["draws"][row, :m, :]
+        draws = np.stack([self._phys(j, d[:, j]) for j in range(p)], axis=1).astype(np.float32)
+        dm = A["draw_member"]
+        members = []
+        for mk in range(M):
+            own = A["logq_draws_own"][row, dm == mk]
+            members.append({"member": mk, "gate_t": float(A["gate_t"][mk, row]),
+                            "gate_r": float(A["gate_r"][mk, row]),
+                            "gate_p": float(A["gate_p_member"][mk, row]),
+                            "n_draws": int(own.size),
+                            "mean_logq_own": (float(np.mean(own, dtype=np.float64))
+                                              if own.size else None)})
+        return {"row": row, "window": {w: A[w][row].item() for w in WINDOW_KEYS},
+                "q05": v["q05"][row], "q50": v["q50"][row], "q95": v["q95"][row],
+                "contraction": v["contraction"][row], "gate_T": float(A["gate_T"][row]),
+                "gate_p": float(A["gate_p"][row]), "flag": bool(A["gate_flag"][row]),
+                "draws": draws, "n_draws_total": n_post, "members": members}
+
+    def model(self):
+        """The model as its bundle holds it (no inference needed; SPEC block
+        76), JSON-serialisable: {"bundle": {path, name, sha256, schema,
+        size_bytes}, "manifest", "card": {"header" (None when the card does
+        not parse), "body" (its Markdown; the whole text when it does not
+        parse)}, "evaluation": Bundle.sim_metrics() (evaluation/sim.json,
+        the held-out evaluation), "training": Bundle.training() or None,
+        "check": bundle.check(path) ([] when none), "software": {"manifest":
+        the manifest's software record, "running": the versions running now,
+        the same keys}}. The members are read from the file now: when the
+        file has changed since the session opened it, a member that cannot
+        be read is None and check() names the problem."""
+        from sbitool import bundle as bundle_mod
+        from sbitool import card as CARD
+        from sbitool import infer as INF
+        b = self._bundle
+        man = b.manifest
+        try:
+            header, body = CARD.parse(b.card)
+        except CARD.CardError:
+            header, body = None, b.card
+        problems = bundle_mod.check(b.path)
+        reads = {}
+        for key, fn in (("evaluation", b.sim_metrics), ("training", b.training)):
+            try:
+                reads[key] = fn()
+            except bundle_mod.BundleError:
+                reads[key] = None
+        size = os.path.getsize(b.path) if os.path.isfile(b.path) else None
+        out = {"bundle": {"path": b.path, "name": man["name"], "sha256": b.sha256,
+                          "schema": man["schema"], "size_bytes": size},
+               "manifest": copy.deepcopy(man),
+               "card": {"header": header, "body": body},
+               "evaluation": reads["evaluation"], "training": reads["training"],
+               "check": list(problems),
+               "software": {"manifest": copy.deepcopy(man["software"]),
+                            "running": INF._software()}}
+        return _jsonable(out)
+
+    def reproduce(self, out_dir="OUT"):
+        """The command line of `python3 -m sbitool infer` that repeats the
+        inference kept (SPEC block 76): {"argv": [...], "line":
+        shlex.join(argv), "covers": [...], "not_expressed": [...]}. The
+        command (infer.main) takes the bundle, the recording with its
+        adapter and options (each --option KEY=<JSON of the value>), --n-post,
+        --seed and --out; it always cuts the whole recording with no
+        electrode excluded and samples with the bundle's batch size, as the
+        session does. So not_expressed names the span when it is not the
+        whole recording [0, duration_s], the excluded electrodes when there
+        are any, and an option whose value has no JSON form; nothing else.
+        SessionError when no inference is kept."""
+        import json
+        k = self._need_kept()
+        js = k["json"]
+        argv = ["python3", "-m", "sbitool", "infer", "--bundle", self._bundle.path,
+                "--recording", self._recording_path, "--adapter", str(self._adapter)]
+        covers = ["bundle", "recording", "adapter"]
+        not_expressed = []
+        for key in sorted(self._options or {}):
+            try:
+                text = json.dumps(self._options[key], allow_nan=False)
+            except (TypeError, ValueError):
+                not_expressed.append("option %s = %r (no JSON form)" % (key, self._options[key]))
+                continue
+            argv += ["--option", "%s=%s" % (key, text)]
+            covers.append("option " + key)
+        argv += ["--n-post", str(int(js["n_post"])), "--seed", str(int(js["seed"])),
+                 "--out", str(out_dir)]
+        covers += ["n_post", "seed", "batch (the bundle's, the command's default)", "out"]
+        t0, t1 = k["span"]
+        if not (t0 == 0.0 and t1 == self._duration):
+            not_expressed.append("span [%r, %r] s (the command cuts the whole recording, "
+                                 "[0, %r] s)" % (t0, t1, self._duration))
+        if k["excluded"]:
+            not_expressed.append("excluded electrodes %s (the command excludes none)"
+                                 % (k["excluded"],))
+        return {"argv": argv, "line": shlex.join(argv), "covers": covers,
+                "not_expressed": not_expressed}
