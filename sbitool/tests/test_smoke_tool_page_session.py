@@ -328,7 +328,7 @@ def test_t54c_page():
     assert st["load"]["steps"] == ["recording", "regions", "model", "inference", "posterior", "summary"], st["load"]
     assert st["load"]["rec"] == oracle.describe()["recording"]["name"], st["load"]
     calls = st["calls"]
-    assert calls[0]["method"] == "set_excluded" and calls[0]["args"] == {"ids": []}, calls[0]
+    assert calls[0]["method"] == "describe" and calls[1]["method"] == "set_excluded" and calls[1]["args"] == {"ids": []}, calls[:2]
 
     # the windows of the span (a job) equal the engine's
     W = oracle.windows()

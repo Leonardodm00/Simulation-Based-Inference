@@ -458,7 +458,9 @@ _get(key, method, args, job) { var self = this; if (!this.state.exclReady) retur
   return this.props.data.get(key, function () { return job ? self._job(method, args) : self._call(method, args); }); }
 _val(e) { return e && e.state === 'ready' ? e.value : null; }
 _inv(list) { var d = this.props.data; list.forEach(function (p) { d.invalidate(p); }); }
-_desc() { var e = this._get('ss-desc?', 'describe', {}); return this._val(e) || this.props.data.previous('ss-desc?') || null; }
+// describe() as block 49 gives it (a value of another form is not used: the page then says so)
+_desc() { if (!this.state.exclReady) return null; var e = this._get('ss-desc?', 'describe', {}), v = this._val(e) || this.props.data.previous('ss-desc?') || null;
+  return v && v.recording && v.bundle && v.recording.electrodes && v.bundle.parameters ? v : null; }
 _T() { var d = this._desc(); return d ? d.recording.duration_s : null; }
 _ids() { var d = this._desc(); return d ? d.recording.electrodes.map(function (e) { return e.id; }) : []; }
 _span() { var T = this._T(); if (T === null) return null; var s = this.state.span; if (!s) return [0, T]; return [Math.max(0, Math.min(T, s[0])), Math.max(0, Math.min(T, s[1]))]; }
@@ -595,7 +597,11 @@ componentDidMount() { var self = this; this._mounted = true; this._t0 = (typeof 
   var get = function (n) { return fetch('/web/shared/' + n + '.json', { cache: 'no-store' }).then(function (r) { if (!r.ok) throw new Error(n + '.json: HTTP ' + r.status); return r.json(); }); };
   Promise.all(['explain', 'names'].map(get)).then(function (J) { self.setState({ shared: { explain: J[0], names: J[1] } }); },
     function (err) { self.setState({ sharedErr: String(err && err.message ? err.message : err) }); });
-  this._setExcluded(this.state.excl); }
+  // the engine is first asked what it is (describe, once): only a session's description lets the page ask for
+  // anything else (a stand-in engine of another form gets one call and the page's one line)
+  this._call('describe', {}).then(function (v) { if (!self._mounted) return; if (v && v.recording && v.bundle && v.recording.electrodes && v.bundle.parameters) self._setExcluded(self.state.excl);
+    else self.setState({ formErr: 'The session engine\u2019s description is not of the form this page reads (block 49\u2019s describe()).' }); },
+    function (err) { if (self._mounted) self.setState({ formErr: self._line(err) }); }); }
 componentDidUpdate() { if (this._drawAll(false)) this._loop(); }
 componentWillUnmount() { this._mounted = false; document.removeEventListener('keydown', this._docKey); if (this._raf) cancelAnimationFrame(this._raf); }
 _copy() { var self = this, c = this._val(this._reproE()); if (!c || !c.line) return;
@@ -606,7 +612,7 @@ _reproE() { var R = this.state.result; if (!R || this._li() < 2) return null; re
 // ------------------------------------------------------------------ the values of the markup
 renderVals() {
   var self = this, s = this.state, li = this._li(), step = this._step(), d = this._desc(), C = this._C(), T = this._T(), sp = this._span();
-  var descE = this._get('ss-desc?', 'describe', {}), rec = d ? d.recording : null, B = d ? d.bundle : null, card = B && B.card ? B.card : {};
+  var descE = s.exclReady ? this._get('ss-desc?', 'describe', {}) : { state: 'computing' }, rec = d ? d.recording : null, B = d ? d.bundle : null, card = B && B.card ? B.card : {};
   var steps = this._STEPS(), si = steps.map(function (q) { return q[0]; }).indexOf(step);
   var show = { recording: false, regions: false, model: false, inference: false, posterior: false, windows: false, summary: false }; steps.forEach(function (q) { show[q[0]] = q[0] === step; });
   var subs = this._subs(), subsE = this._subsE(), ids = this._ids(), excl = s.excl, R = s.result, model = li >= 1 ? this._model() : null, modelE = li >= 1 ? this._modelE() : null;
@@ -770,7 +776,7 @@ renderVals() {
     isStd: li >= 1, isExp: li >= 2, isAuth: li >= 3,
     steps: steps.map(function (q, k) { return { id: q[0], label: q[1], cur: q[0] === step ? 'step' : 'false', link: k > 0, go: function () { self._go(q[0]); } }; }),
     back: this.back, next: this.next, backOff: si <= 0, nextOff: si >= steps.length - 1, mini: mini,
-    descErr: descE.state === 'error' ? this._line(descE.error) : '', show: show,
+    descErr: s.formErr ? s.formErr : descE.state === 'error' ? this._line(descE.error) : '', show: show,
     rec: { name: rec ? rec.name : '', line: rec ? this._s(rec.duration_s) + ' \u00b7 ' + rec.n_electrodes + ' electrodes \u00b7 sampled at ' + this._f6(rec.fs_raw_hz) + ' Hz' + (li >= 1 && rec.position_unit ? ' \u00b7 positions in ' + (rec.position_unit === 'um' ? '\u00b5m' : rec.position_unit) : '') : '' },
     stats: Object.keys(stat).map(function (k) { return { key: k, label: stat[k][0], on: k === sk, pick: function () { self.setState({ stat: k }); } }; }), statInfo: this._info(stat[sk][1]),
     legend: { grad: grad, lo: statsE && statsE.state === 'computing' ? '' : this._f3(lo), hi: statsE && statsE.state === 'computing' ? '' : this._f3(hi) + (stK[3] && hi !== null ? ' ' + stK[3] : ''), name: stK[2] },
