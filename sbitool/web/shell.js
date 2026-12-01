@@ -25,7 +25,7 @@ import { DataLayer, spinner, waiting, WORD } from './data.js';
 
 /** The layouts. page: null (the placeholder) or the URL of the page's source, e.g. '/web/pages/x.dc.html'. */
 export const ROUTES = [
-  { id: 'workbench', engine: 'workbench', name: 'Preprocessing workbench', link: 'analysis', page: null,
+  { id: 'workbench', engine: 'workbench', name: 'Preprocessing workbench', link: 'analysis', page: '/web/pages/workbench.dc.html',
     start: 'python3 -m sbitool view --recordings FOLDER --adapter NAME' },
   { id: 'analysis', engine: 'workbench', name: 'Data analysis', link: 'workbench', page: null,
     start: 'python3 -m sbitool view --recordings FOLDER --adapter NAME' },
