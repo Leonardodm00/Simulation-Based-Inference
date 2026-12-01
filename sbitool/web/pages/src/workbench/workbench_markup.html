@@ -1,0 +1,226 @@
+<x-dc><helmet><style>
+.wbp{position:absolute;inset:0;display:flex;flex-direction:column;background:var(--ground);color:var(--ink);font-family:var(--font-ui);font-size:13px;overflow:hidden}
+.wbp-bar{flex:none;display:flex;align-items:center;gap:8px;height:40px;padding:0 10px;border-bottom:1px solid var(--line);white-space:nowrap;overflow:hidden;box-sizing:border-box}
+.wbp-grow{flex:1 1 auto;min-width:0}
+.wbp-row{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.wbp-btn{display:inline-flex;align-items:center;gap:6px;min-height:38px;min-width:38px;padding:0 10px;font:inherit;font-size:12.5px;border-radius:4px;border:1px solid var(--line);background:transparent;color:var(--ink);cursor:pointer;text-decoration:none;box-sizing:border-box;justify-content:center;white-space:nowrap}
+.wbp-btn:hover{border-color:var(--hair2)}
+.wbp-btn[disabled]{opacity:.4;cursor:default}
+.wbp-btn[aria-pressed=true]{border-color:var(--accent)}
+.wbp-quiet{border-color:transparent;color:var(--muted)}
+.wbp-quiet:hover{color:var(--ink)}
+.wbp-pri{border-color:var(--accent)}
+.wbp-sm{min-height:28px;min-width:0;padding:0 7px;font-size:11.5px}
+.wbp-main{flex:1;display:flex;min-height:0}
+.wbp-rail{flex:none;width:52px;display:flex;flex-direction:column;align-items:center;gap:4px;padding:8px 0;border-right:1px solid var(--line);box-sizing:border-box}
+.wbp-rb{position:relative;width:38px;height:38px;border:none;border-radius:4px;background:transparent;cursor:pointer;display:flex;align-items:center;justify-content:center;padding:0}
+.wbp-rb:hover{background:var(--sel)}
+.wbp-rb i{position:absolute;left:-7px;top:9px;width:2px;height:20px;border-radius:1px}
+.wbp-sheet{flex:none;display:flex;flex-direction:column;border-right:1px solid var(--line);background:var(--surface);min-height:0;box-sizing:border-box}
+.wbp-sh{flex:none;display:flex;align-items:center;gap:8px;height:44px;padding:0 6px 0 14px;border-bottom:1px solid var(--line)}
+.wbp-sht{font-size:13.5px;font-weight:var(--wb)}
+.wbp-sc{flex:1;overflow-y:auto;padding:4px 14px 20px;min-height:0}
+.wbp-foot{flex:none;max-height:45%;overflow-y:auto;border-top:1px solid var(--line);padding:0 14px}
+.wbp-centre{flex:1;position:relative;min-width:0;min-height:0}
+.wbp-zones{position:absolute;inset:6px}
+.wbp-panel{position:absolute;box-sizing:border-box;padding:3px;display:flex}
+.wbp-pi{flex:1;display:flex;flex-direction:column;min-width:0;min-height:0;border:1px solid var(--line);border-radius:4px;background:var(--surface);position:relative}
+.wbp-ph{flex:none;display:flex;align-items:center;gap:6px;height:34px;padding:0 2px 0 10px;border-bottom:1px solid var(--hair);white-space:nowrap;overflow:hidden}
+.wbp-pt{font-size:12.5px;font-weight:var(--wb);flex:none;white-space:nowrap}
+.wbp-prov{font-size:11px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:0 100 auto;min-width:0}
+.wbp-ph .wbp-quiet{min-width:30px;padding:0 6px;min-height:32px}
+.wbp-pb{flex:1;position:relative;min-height:0;overflow:hidden;display:flex;flex-direction:column}
+.wbp-pc{flex:1;position:relative;min-height:0}
+.wbp-cv{position:absolute;left:0;top:0;display:block;width:100%;height:100%}
+.wbp-scroll{position:absolute;inset:0;overflow-y:auto}
+.wbp-scroll canvas{display:block;width:100%}
+.wbp-fade{position:absolute;left:0;right:0;bottom:0;height:12px;pointer-events:none;background:linear-gradient(transparent,var(--surface))}
+.wbp-line{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:0 16px;text-align:center;color:var(--muted);font-size:12px;white-space:normal;overflow-wrap:anywhere}
+.wbp-tip{position:absolute;pointer-events:none;font-family:var(--font-mono);font-size:11px;background:var(--surface);border:1px solid var(--line);border-radius:4px;padding:2px 6px;white-space:nowrap;z-index:3}
+.wbp-legend{flex:none;display:flex;flex-wrap:wrap;align-content:center;align-items:center;gap:0 12px;padding:0 8px;font-size:11.5px;line-height:22px;color:var(--ink);white-space:nowrap;overflow:hidden;box-sizing:border-box}
+.wbp-lgi{display:inline-flex;align-items:center;gap:4px}
+.wbp-scale{flex:none;display:flex;flex-wrap:wrap;align-items:center;align-content:center;gap:0 6px;padding:0 8px;font-size:11px;line-height:22px;color:var(--muted);white-space:nowrap;overflow:hidden;box-sizing:border-box}
+.wbp-sgrp{display:inline-flex;align-items:center;gap:6px;flex:0 1 auto;min-width:0}
+.wbp-ramp{display:flex;width:90px;flex:0 1 90px;min-width:24px;height:8px}
+.wbp-ramp span{flex:1}
+.wbp-cap{flex:none;padding:3px 8px;font-size:10.5px;line-height:13px;color:var(--muted);box-sizing:border-box;white-space:normal}
+.wbp-checks{position:absolute;inset:0;overflow-y:auto;padding:0 8px}
+.wbp-crow{display:grid;grid-template-columns:16px minmax(0,1.3fr) minmax(0,.9fr) minmax(0,.9fr) minmax(0,1.2fr);align-items:center;gap:6px;min-height:30px;font-size:12px;border-bottom:1px solid var(--hair)}
+.wbp-crow span{overflow-wrap:break-word;min-width:0}
+.wbp-crow .wbp-mono{white-space:nowrap}
+.wbp-crow2{display:grid;grid-template-columns:16px minmax(0,1.4fr) minmax(0,.8fr) minmax(0,1fr);align-items:center;gap:6px;min-height:30px;font-size:12px;line-height:1.3;border-bottom:1px solid var(--hair)}
+.wbp-crow2 span{overflow-wrap:break-word;min-width:0}
+.wbp-pop{position:absolute;z-index:5;right:4px;top:36px;width:300px;max-width:calc(100% - 8px);max-height:calc(100% - 40px);overflow-y:auto;padding:4px 12px 10px;box-sizing:border-box;background:var(--surface);border:1px solid var(--hair2);border-radius:4px;box-shadow:var(--shadow)}
+.wbp-opt{padding:4px 2px 6px;border-bottom:1px solid var(--hair)}
+.wbp-ih{display:flex;align-items:center;gap:8px;min-height:38px}
+.wbp-in{flex:1 1 40%;min-width:30%;font-size:12.5px}
+.wbp-iv{flex:0 1 auto;min-width:0;font-family:var(--font-mono);font-size:12px;text-align:right;overflow-wrap:anywhere}
+.wbp-num{width:84px;min-height:34px;padding:0 6px;font-family:var(--font-mono);font-size:12px;color:var(--ink);background:transparent;border:1px solid var(--line);border-radius:4px;box-sizing:border-box}
+.wbp-num[disabled]{opacity:.6}
+.wbp-text{flex:1;min-width:0;min-height:36px;padding:0 8px;font-family:var(--font-mono);font-size:11.5px;color:var(--ink);background:transparent;border:1px solid var(--line);border-radius:4px;box-sizing:border-box}
+.wbp-code{margin:0;font-family:var(--font-mono);font-size:11px;color:var(--muted);overflow-wrap:anywhere}
+.wbp-note{margin:2px 0 0;font-size:11.5px;color:var(--muted)}
+.wbp-prob{margin:2px 0;font-size:11.5px;color:var(--flag);overflow-wrap:anywhere}
+.wbp-tag{display:inline-block;font-size:11px;padding:0 5px;border:1px solid var(--line);border-radius:3px;color:var(--muted);white-space:nowrap}
+.wbp-i{flex:none;width:30px;height:30px;border-radius:50%;border:1px solid var(--line);background:transparent;color:var(--ink);font:italic 600 12px Georgia,serif;cursor:pointer;padding:0}
+.wbp-i[aria-pressed=true]{border-color:var(--accent)}
+.wbp-range{width:100%;accent-color:var(--accent);min-height:26px;margin:0}
+.wbp-span{position:relative;height:30px;margin-top:4px}
+.wbp-r2{position:absolute;left:0;right:0;top:0;pointer-events:none;background:transparent}
+.wbp-r2::-webkit-slider-thumb{pointer-events:auto}
+.wbp-gt{margin:16px 0 2px;font-size:12px;font-weight:var(--wb);color:var(--muted)}
+.wbp-gt:first-child{margin-top:8px}
+.wbp-rec{display:flex;justify-content:space-between;align-items:center;gap:8px;width:100%;min-height:38px;padding:0 6px;border:none;border-bottom:1px solid var(--hair);background:transparent;color:var(--ink);font:inherit;font-size:12.5px;cursor:pointer;text-align:left}
+.wbp-rec[disabled]{cursor:default}
+.wbp-mono{font-family:var(--font-mono);font-size:11.5px}
+.wbp-mut{color:var(--muted)}
+.wbp-q{width:100%;min-height:36px;padding:0 8px;box-sizing:border-box;font:inherit;color:var(--ink);background:transparent;border:1px solid var(--line);border-radius:4px;margin:8px 0 4px}
+.wbp-kv{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:2px 10px;padding:3px 0;border-bottom:1px solid var(--hair);font-family:var(--font-mono);font-size:11px;line-height:1.45}
+.wbp-kv span{overflow-wrap:anywhere}
+.wbp-kn{font-family:var(--font-ui);font-size:12px;color:var(--muted)}
+.wbp-lib{display:inline-block;font-family:var(--font-mono);font-size:10.5px;color:var(--muted);opacity:.8;overflow-wrap:anywhere}
+.wbp-tw{max-height:240px;overflow:auto;border:1px solid var(--hair);border-radius:4px}
+.wbp-tbl{width:100%;border-collapse:collapse;font-family:var(--font-mono);font-size:10.5px}
+.wbp-tbl th{position:sticky;top:0;background:var(--surface);text-align:left;font-weight:400;color:var(--muted);border-bottom:1px solid var(--line);padding:3px 4px}
+.wbp-tbl td{padding:2px 4px;border-bottom:1px solid var(--hair)}
+.wbp-pre{margin:4px 0;padding:8px 10px;border:1px solid var(--line);border-radius:4px;font-family:var(--font-mono);font-size:11px;line-height:1.45;white-space:pre;overflow:auto;max-height:300px}
+.wbp-step{border-left:2px solid var(--line);padding:4px 0 6px 10px;margin:6px 0}
+.wbp-mini{position:relative;width:100%;height:0;border:1px solid var(--line);border-radius:4px;margin:6px 0;box-sizing:border-box}
+.wbp-ms{position:absolute;box-sizing:border-box;padding:2px}
+.wbp-msb{width:100%;height:100%;border:1px solid var(--line);border-radius:3px;background:transparent;color:var(--ink);font:inherit;font-size:11px;cursor:pointer;padding:0 4px;display:flex;align-items:center;justify-content:center;min-width:0}
+.wbp-ell{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.wbp-msx{position:absolute;right:2px;top:2px;width:22px;height:22px;border:none;background:transparent;color:var(--muted);cursor:pointer;font-size:13px;padding:0}
+.wbp-thumbs{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.wbp-thumb{position:relative;height:38px;border:1px solid var(--line);border-radius:3px;background:transparent;cursor:pointer;padding:0}
+.wbp-thumb i{position:absolute;box-sizing:border-box;border:1px solid var(--hair2);border-radius:1px}
+.wbp-status{flex:none;display:flex;align-items:center;gap:10px;height:30px;padding:0 10px;border-top:1px solid var(--line);font-size:12px;white-space:nowrap;overflow:hidden;box-sizing:border-box}
+.wbp-chip{min-height:24px;padding:0 8px;font:inherit;font-size:11.5px;border:1px solid var(--line);border-radius:12px;background:transparent;color:var(--ink);cursor:pointer;white-space:nowrap;flex:none}
+.wbp-mark{border:none;background:transparent;font:inherit;font-size:12px;cursor:pointer;padding:0 4px;flex:none}
+.wbp-menu{position:absolute;z-index:6;width:340px;max-height:60vh;overflow-y:auto;padding:8px 10px;box-sizing:border-box;background:var(--surface);border:1px solid var(--hair2);border-radius:4px;box-shadow:var(--shadow)}
+.wbp-mi{display:grid;grid-template-columns:18px 1fr auto;gap:2px 8px;align-items:center;text-align:left;width:100%;border:none;border-bottom:1px solid var(--hair);background:transparent;color:var(--ink);font:inherit;padding:6px 4px;min-height:38px;cursor:pointer}
+.wbp-mi[disabled]{cursor:default;opacity:.45}
+.wbp-ex{border:1px solid var(--accent);border-radius:4px;padding:8px 10px;margin:8px 0}
+.wbp-card{position:absolute;z-index:7;right:12px;bottom:36px;width:420px;max-width:calc(100% - 24px);max-height:50%;overflow-y:auto;background:var(--surface);padding:0 10px;border-radius:4px;box-shadow:var(--shadow)}
+.wbp-dl{margin:8px 0 2px;font-size:11px;font-weight:var(--wb);color:var(--muted)}
+.wbp-dp{margin:0;font-size:12.5px;line-height:1.5}
+.wbp sub,.wbp sup{font-size:.72em;line-height:0}
+.wbp-spin{width:16px;height:16px;display:block;flex:none}
+</style></helmet>
+<div class="wbp" data-page="workbench" data-layer="{{ layer }}" ref="{{ setRoot }}" onKeyDown="{{ onKey }}">
+<div class="wbp-bar" data-tour="page-bar">
+<sc-if value="{{ recMany }}" hint-placeholder-val="{{ true }}"><button type="button" class="wbp-btn wbp-quiet wbp-mono" data-tour="rec-chooser" aria-haspopup="listbox" aria-expanded="{{ recMenuOn }}" onClick="{{ toggleRec }}">{{ recName }} &#9662;</button></sc-if>
+<sc-if value="{{ recOne }}" hint-placeholder-val="{{ false }}"><span class="wbp-mono" data-tour="rec-chooser">{{ recName }}</span></sc-if>
+<button type="button" class="wbp-btn wbp-quiet" data-tour="workflow" aria-haspopup="listbox" aria-expanded="{{ wfMenuOn }}" onClick="{{ toggleWf }}">{{ wfLabel }} &#9662;</button>
+<sc-if value="{{ wfInfo.show }}" hint-placeholder-val="{{ false }}"><button type="button" class="wbp-i" aria-label="{{ wfInfo.aria }}" aria-pressed="{{ wfInfo.on }}" onClick="{{ wfInfo.go }}">i</button></sc-if>
+<span class="wbp-grow"></span>
+<span class="wbp-mut" data-tour="kind">{{ kindLabel }}</span>
+</div>
+<sc-if value="{{ recMenuOn }}" hint-placeholder-val="{{ false }}"><div class="wbp-menu" data-tour="rec-menu" role="listbox" aria-label="Recordings" style="left: 8px; top: 40px"><sc-for list="{{ recList }}" as="rl" hint-placeholder-count="2"><button type="button" class="wbp-mi" role="option" aria-selected="{{ rl.on }}" data-rec="{{ rl.name }}" onClick="{{ rl.pick }}"><span class="wbp-mono">{{ rl.mark }}</span><span class="wbp-mono">{{ rl.name }}</span><span class="wbp-mono wbp-mut">{{ rl.size }}</span></button></sc-for></div></sc-if>
+<sc-if value="{{ wfMenuOn }}" hint-placeholder-val="{{ false }}"><div class="wbp-menu" data-tour="workflow-menu" role="listbox" aria-label="Workflow" style="left: 120px; top: 40px"><sc-for list="{{ wfItems }}" as="wi" hint-placeholder-count="2"><button type="button" class="wbp-mi" role="option" aria-selected="{{ wi.on }}" data-wf="{{ wi.id }}" onClick="{{ wi.pick }}"><span class="wbp-mono">{{ wi.mark }}</span><span>{{ wi.label }}</span><span></span></button></sc-for></div></sc-if>
+<div class="wbp-main">
+<nav class="wbp-rail" data-tour="rail" aria-label="Pages of the workbench"><sc-for list="{{ railItems }}" as="r" hint-placeholder-count="5"><button type="button" class="wbp-rb" data-tour="{{ r.tour }}" aria-label="{{ r.label }}" title="{{ r.label }}" aria-pressed="{{ r.on }}" onClick="{{ r.pick }}"><i style="background: {{ r.bar }}"></i><svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="{{ r.icon }}" fill="none" stroke="{{ r.col }}" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"></path></svg></button></sc-for></nav>
+<sc-if value="{{ sheetOn }}" hint-placeholder-val="{{ false }}"><aside class="wbp-sheet" data-tour="sheet" aria-label="{{ sheetTitle }}" style="width: {{ sheetW }}px">
+<div class="wbp-sh"><span class="wbp-sht">{{ sheetTitle }}</span><span class="wbp-grow"></span><button type="button" class="wbp-btn wbp-quiet" data-tour="sheet-close" aria-label="Close the page" onClick="{{ closeSheet }}">&times;</button></div>
+<div class="wbp-sc">
+<sc-if value="{{ pgMeta }}" hint-placeholder-val="{{ false }}"><div data-tour="page-meta">
+<input class="wbp-q" type="search" data-tour="meta-filter" placeholder="Filter" aria-label="Filter the items" value="{{ metaQ }}" onChange="{{ setMetaQ }}">
+<sc-if value="{{ meta.line }}" hint-placeholder-val="{{ false }}"><p class="wbp-note" data-tour="meta-line">{{ meta.line }}</p></sc-if>
+<sc-for list="{{ meta.groups }}" as="mg" hint-placeholder-count="5"><section data-tour="{{ mg.tour }}"><div class="wbp-ih"><span class="wbp-in wbp-gt" style="margin: 8px 0 0">{{ mg.title }}</span><span class="wbp-mono wbp-mut">{{ mg.count }}</span><sc-if value="{{ mg.info.show }}" hint-placeholder-val="{{ false }}"><button type="button" class="wbp-i" aria-label="{{ mg.info.aria }}" aria-pressed="{{ mg.info.on }}" onClick="{{ mg.info.go }}">i</button></sc-if></div>
+<sc-for list="{{ mg.items }}" as="it" hint-placeholder-count="4"><sc-if value="{{ it.head }}" hint-placeholder-val="{{ false }}"><p class="wbp-note">{{ it.head }}</p></sc-if><div class="wbp-kv" data-key="{{ it.key }}"><span class="wbp-kn">{{ it.name }}<sc-if value="{{ it.lib }}" hint-placeholder-val="{{ false }}"><br><span class="wbp-lib">{{ it.lib }}</span></sc-if></span><span>{{ it.value }}</span></div></sc-for>
+</section></sc-for>
+<sc-if value="{{ meta.table.has }}" hint-placeholder-val="{{ true }}"><div data-tour="meta-table"><p class="wbp-gt">Per channel</p><div class="wbp-tw"><table class="wbp-tbl"><thead><tr><sc-for list="{{ meta.table.columns }}" as="th" hint-placeholder-count="5"><th>{{ th.t }}<sc-if value="{{ th.lib }}" hint-placeholder-val="{{ false }}"><br><span class="wbp-lib">{{ th.lib }}</span></sc-if></th></sc-for></tr></thead>
+<tbody><sc-for list="{{ meta.table.rows }}" as="tr" hint-placeholder-count="4"><tr><sc-for list="{{ tr.cells }}" as="td" hint-placeholder-count="5"><td>{{ td.t }}</td></sc-for></tr></sc-for></tbody></table></div></div></sc-if>
+</div></sc-if>
+<sc-if value="{{ pgState }}" hint-placeholder-val="{{ false }}"><div data-tour="page-state">
+<div class="wbp-ih"><span class="wbp-in wbp-gt" style="margin: 8px 0 0">The recording&#8217;s steps</span><sc-if value="{{ st.info.show }}" hint-placeholder-val="{{ false }}"><button type="button" class="wbp-i" aria-label="{{ st.info.aria }}" aria-pressed="{{ st.info.on }}" onClick="{{ st.info.go }}">i</button></sc-if></div>
+<sc-if value="{{ st.line }}" hint-placeholder-val="{{ false }}"><p class="wbp-note">{{ st.line }}</p></sc-if>
+<div data-tour="state-chain"><sc-for list="{{ st.chain }}" as="cs" hint-placeholder-count="2"><div class="wbp-step" data-tour="state-step"><div class="wbp-ih"><span class="wbp-mono wbp-mut">{{ cs.n }}</span><span class="wbp-in" style="font-weight: var(--wb)">{{ cs.title }}</span><span class="wbp-mut">{{ cs.filt }}</span></div>
+<sc-if value="{{ cs.lib }}" hint-placeholder-val="{{ false }}"><p class="wbp-lib">{{ cs.lib }}</p></sc-if><sc-for list="{{ cs.args }}" as="ca" hint-placeholder-count="2"><div class="wbp-kv"><span class="wbp-kn">{{ ca.name }}<sc-if value="{{ ca.lib }}" hint-placeholder-val="{{ false }}"><br><span class="wbp-lib">{{ ca.lib }}</span></sc-if></span><span>{{ ca.value }}</span></div></sc-for></div></sc-for></div>
+<sc-if value="{{ st.pipe }}" hint-placeholder-val="{{ false }}"><div data-tour="state-pipeline"><p class="wbp-gt">As a pipeline list</p><pre class="wbp-pre">{{ st.pipe }}</pre></div></sc-if>
+<p class="wbp-gt">The tool&#8217;s steps</p>
+<div data-tour="state-tool"><sc-for list="{{ st.tool }}" as="ts" hint-placeholder-count="5"><div class="wbp-step" data-step="{{ ts.id }}"><div class="wbp-ih"><span class="wbp-in" style="font-weight: var(--wb)">{{ ts.name }}</span></div>
+<sc-for list="{{ ts.rows }}" as="tr2" hint-placeholder-count="3"><div class="wbp-kv"><span class="wbp-kn">{{ tr2.name }}</span><span>{{ tr2.value }}</span></div></sc-for></div></sc-for></div>
+</div></sc-if>
+<sc-if value="{{ pgSettings }}" hint-placeholder-val="{{ false }}"><div data-tour="page-settings">
+<p class="wbp-note" data-tour="settings-ro">{{ roLabel }}</p>
+<sc-for list="{{ groups }}" as="g" hint-placeholder-count="5"><section data-tour="{{ g.tour }}"><p class="wbp-gt">{{ g.title }}</p>
+<sc-for list="{{ g.items }}" as="c" hint-placeholder-count="2"><div class="wbp-opt" data-set="{{ c.id }}" style="background: {{ c.bg }}">
+<div class="wbp-ih"><span class="wbp-in">{{ c.name }}<sc-if value="{{ c.unit }}" hint-placeholder-val="{{ false }}"> <span class="wbp-mut">[{{ c.unit }}]</span></sc-if></span><span class="wbp-iv" data-shown="{{ c.id }}">{{ c.shown }}</span><sc-if value="{{ c.info.show }}" hint-placeholder-val="{{ false }}"><button type="button" class="wbp-i" aria-label="{{ c.info.aria }}" aria-pressed="{{ c.info.on }}" onClick="{{ c.info.go }}">i</button></sc-if></div>
+<sc-if value="{{ c.lib }}" hint-placeholder-val="{{ false }}"><p class="wbp-code">{{ c.lib }}</p></sc-if>
+<sc-if value="{{ c.chips.length }}" hint-placeholder-val="{{ false }}"><div class="wbp-row"><sc-for list="{{ c.chips }}" as="q" hint-placeholder-count="2"><button type="button" class="wbp-btn wbp-sm" data-chip="{{ q.id }}" aria-pressed="{{ q.on }}" disabled="{{ q.dis }}" onClick="{{ q.pick }}">{{ q.label }}</button></sc-for></div></sc-if>
+<sc-if value="{{ c.nums.length }}" hint-placeholder-val="{{ false }}"><div class="wbp-row"><sc-for list="{{ c.nums }}" as="nm" hint-placeholder-count="1"><label class="wbp-row wbp-mut" style="gap: 4px">{{ nm.label }}<input class="wbp-num" type="number" data-num="{{ nm.id }}" step="{{ nm.step }}" value="{{ nm.v }}" disabled="{{ nm.dis }}" aria-label="{{ nm.aria }}" onChange="{{ nm.set }}" onKeyDown="{{ nm.key }}"></label></sc-for></div></sc-if>
+<sc-if value="{{ c.err }}" hint-placeholder-val="{{ false }}"><p class="wbp-prob" role="alert" data-err="{{ c.id }}">{{ c.err }}</p></sc-if>
+<sc-if value="{{ c.note }}" hint-placeholder-val="{{ false }}"><p class="wbp-note">{{ c.note }}</p></sc-if>
+</div></sc-for></section></sc-for>
+<section data-tour="group-save"><p class="wbp-gt">Preview and saving</p>
+<div class="wbp-opt" data-tour="span"><div class="wbp-ih"><span class="wbp-in">{{ spanName }}</span><span class="wbp-iv">{{ spanShown }}</span><sc-if value="{{ spanInfo.show }}" hint-placeholder-val="{{ false }}"><button type="button" class="wbp-i" aria-label="{{ spanInfo.aria }}" aria-pressed="{{ spanInfo.on }}" onClick="{{ spanInfo.go }}">i</button></sc-if></div>
+<div class="wbp-span" data-tour="span-slider"><input class="wbp-range wbp-r2" type="range" data-span="a" min="0" max="{{ spanT }}" step="{{ spanStep }}" value="{{ spanA }}" onChange="{{ setA }}" aria-label="Start of the span"><input class="wbp-range wbp-r2" type="range" data-span="b" min="0" max="{{ spanT }}" step="{{ spanStep }}" value="{{ spanB }}" onChange="{{ setB }}" aria-label="End of the span"></div>
+<div class="wbp-row" style="justify-content: space-between"><span class="wbp-mono">{{ spanAShown }}</span><span class="wbp-mono">{{ spanBShown }}</span></div></div>
+<sc-if value="{{ applyShow }}" hint-placeholder-val="{{ true }}"><div class="wbp-opt" data-tour="apply-box"><div class="wbp-row"><button type="button" class="wbp-btn wbp-pri" data-tour="apply" disabled="{{ applyBusy }}" onClick="{{ applyNow }}">Apply to the whole recording</button></div>
+<p class="wbp-note" data-tour="apply-state">{{ applyState }}</p>
+<sc-if value="{{ applyErr }}" hint-placeholder-val="{{ false }}"><p class="wbp-prob" role="alert">{{ applyErr }}</p></sc-if></div></sc-if>
+</section>
+<section data-tour="config-block"><div class="wbp-ih"><span class="wbp-in wbp-gt" style="margin: 14px 0 0">Configuration</span><button type="button" class="wbp-btn" data-tour="config-copy" onClick="{{ cfgCopy }}">{{ cfgCopyLabel }}</button><sc-if value="{{ cfgInfo.show }}" hint-placeholder-val="{{ false }}"><button type="button" class="wbp-i" aria-label="{{ cfgInfo.aria }}" aria-pressed="{{ cfgInfo.on }}" onClick="{{ cfgInfo.go }}">i</button></sc-if></div>
+<sc-if value="{{ cfgJson }}" hint-placeholder-val="{{ true }}"><pre class="wbp-pre" data-tour="config-json">{{ cfgJson }}</pre></sc-if>
+<sc-if value="{{ cfgErr }}" hint-placeholder-val="{{ false }}"><p class="wbp-prob">{{ cfgErr }}</p></sc-if>
+<p class="wbp-note">{{ cfgWhere }}</p></section>
+</div></sc-if>
+<sc-if value="{{ pgComply }}" hint-placeholder-val="{{ false }}"><div data-tour="page-comply">
+<div class="wbp-ih" data-tour="comply-status"><span class="wbp-in" role="status" data-cstate="{{ cp.state }}" style="color: {{ cp.col }}; font-weight: var(--wb)">{{ cp.title }}</span><sc-if value="{{ cp.info.show }}" hint-placeholder-val="{{ false }}"><button type="button" class="wbp-i" aria-label="{{ cp.info.aria }}" aria-pressed="{{ cp.info.on }}" onClick="{{ cp.info.go }}">i</button></sc-if></div>
+<sc-if value="{{ cp.active }}" hint-placeholder-val="{{ true }}"><div class="wbp-opt" data-tour="comply-fix"><div class="wbp-ih"><span class="wbp-in">{{ cp.fieldName }}</span></div>
+<div class="wbp-row" style="flex-wrap: nowrap"><input class="wbp-text" type="text" data-tour="sidecar-path" placeholder="/path/to/shard_0000.json" aria-label="{{ cp.fieldName }}" value="{{ cp.path }}" onChange="{{ cp.setPath }}" onKeyDown="{{ cp.pathKey }}"><button type="button" class="wbp-btn" data-tour="sidecar-read" onClick="{{ cp.read }}">Read</button><sc-if value="{{ cp.hasRef }}" hint-placeholder-val="{{ false }}"><button type="button" class="wbp-btn wbp-quiet" aria-label="Forget the reference" onClick="{{ cp.forget }}">&times;</button></sc-if></div>
+<sc-if value="{{ cp.err }}" hint-placeholder-val="{{ false }}"><p class="wbp-prob" role="alert" data-tour="comply-err">{{ cp.err }}</p></sc-if></div></sc-if>
+<sc-if value="{{ cp.known }}" hint-placeholder-val="{{ false }}"><div data-tour="comply-checks"><sc-for list="{{ cp.rows }}" as="kr" hint-placeholder-count="4"><div class="wbp-crow" data-check="{{ kr.key }}"><span style="color: {{ kr.col }}; font-weight: var(--wb)">{{ kr.mark }}</span><span>{{ kr.name }}</span><span class="wbp-mono">{{ kr.mine }}</span><span class="wbp-mono wbp-mut">bank {{ kr.bank }}</span><span class="wbp-mut">{{ kr.outcome }}</span></div></sc-for>
+<sc-for list="{{ cp.problems }}" as="pr" hint-placeholder-count="1"><p class="wbp-prob">{{ pr.text }}</p></sc-for></div></sc-if>
+</div></sc-if>
+<sc-if value="{{ pgArrange }}" hint-placeholder-val="{{ false }}"><div data-tour="page-arrange">
+<div class="wbp-ih"><span class="wbp-in wbp-gt" style="margin: 8px 0 0">The main view</span><span class="wbp-mut">{{ ar.selLabel }}</span><sc-if value="{{ ar.info.show }}" hint-placeholder-val="{{ false }}"><button type="button" class="wbp-i" aria-label="{{ ar.info.aria }}" aria-pressed="{{ ar.info.on }}" onClick="{{ ar.info.go }}">i</button></sc-if></div>
+<div class="wbp-mini" data-tour="arr-mini" style="padding-top: {{ ar.aspect }}%"><sc-for list="{{ ar.mini }}" as="ms" hint-placeholder-count="4"><div class="wbp-ms" style="left: {{ ms.l }}%; top: {{ ms.t }}%; width: {{ ms.w }}%; height: {{ ms.h }}%"><button type="button" class="wbp-msb" data-slot="{{ ms.slot }}" aria-label="{{ ms.aria }}" aria-pressed="{{ ms.on }}" onClick="{{ ms.pick }}" style="border-color: {{ ms.bd }}; background: {{ ms.bg }}"><span class="wbp-ell">{{ ms.label }}</span></button><sc-if value="{{ ms.has }}" hint-placeholder-val="{{ true }}"><button type="button" class="wbp-msx" aria-label="{{ ms.removeAria }}" onClick="{{ ms.remove }}">&times;</button></sc-if></div></sc-for></div>
+<p class="wbp-gt">Presets</p>
+<div class="wbp-row" data-tour="arr-presets"><sc-for list="{{ ar.presets }}" as="pq" hint-placeholder-count="5"><button type="button" class="wbp-btn wbp-sm" data-preset="{{ pq.id }}" aria-pressed="{{ pq.on }}" disabled="{{ pq.dis }}" onClick="{{ pq.pick }}">{{ pq.label }}</button></sc-for></div>
+<p class="wbp-gt">Arrangements</p>
+<div class="wbp-thumbs" data-tour="arr-thumbs"><sc-for list="{{ ar.thumbs }}" as="tb" hint-placeholder-count="12"><button type="button" class="wbp-thumb" data-arr="{{ tb.id }}" aria-label="{{ tb.aria }}" title="{{ tb.aria }}" aria-pressed="{{ tb.on }}" onClick="{{ tb.pick }}" style="border-color: {{ tb.bd }}"><sc-for list="{{ tb.cells }}" as="tc" hint-placeholder-count="4"><i style="left: {{ tc.l }}%; top: {{ tc.t }}%; width: {{ tc.w }}%; height: {{ tc.h }}%"></i></sc-for></button></sc-for></div>
+<p class="wbp-gt">Panels</p>
+<div data-tour="arr-panels"><sc-for list="{{ ar.panels }}" as="pl" hint-placeholder-count="6"><button type="button" class="wbp-rec" data-panel="{{ pl.id }}" disabled="{{ pl.dis }}" title="{{ pl.tip }}" style="opacity: {{ pl.op }}" onClick="{{ pl.pick }}"><span>{{ pl.title }}</span><span class="wbp-mono wbp-mut">{{ pl.at }}</span></button></sc-for></div>
+<div class="wbp-row" style="margin-top: 8px"><button type="button" class="wbp-btn" data-tour="arr-reset" onClick="{{ ar.reset }}">Reset</button></div>
+<sc-if value="{{ ar.json }}" hint-placeholder-val="{{ false }}"><pre class="wbp-pre" data-tour="arr-json">{{ ar.json }}</pre></sc-if>
+<p class="wbp-note">{{ ar.kept }}</p>
+</div></sc-if>
+</div>
+<sc-if value="{{ exSheet.on }}" hint-placeholder-val="{{ false }}"><div class="wbp-foot" data-tour="sheet-foot"><div class="wbp-ex" data-tour="explain-card"><div class="wbp-ih"><span class="wbp-in" style="font-weight: var(--wb)">{{ exSheet.title }}</span><button type="button" class="wbp-btn wbp-quiet" aria-label="Close the explanation" onClick="{{ exClose }}">&times;</button></div>
+<sc-if value="{{ exSheet.unit }}" hint-placeholder-val="{{ false }}"><p class="wbp-code">unit: {{ exSheet.unit }}</p></sc-if><sc-for list="{{ exSheet.sections }}" as="xs" hint-placeholder-count="3"><p class="wbp-dl">{{ xs.label }}</p><p class="wbp-dp">{{ xs.text }}</p></sc-for></div></div></sc-if>
+</aside></sc-if>
+<main class="wbp-centre" data-tour="centre" aria-label="Panels" ref="{{ setCentre }}">
+<div class="wbp-zones" data-tour="zones"><sc-for list="{{ panels }}" as="p" hint-placeholder-count="2"><section class="wbp-panel" data-panel="{{ p.id }}" data-state="{{ p.state }}" aria-label="{{ p.title }}" style="left: {{ p.l }}px; top: {{ p.t }}px; width: {{ p.w }}px; height: {{ p.h }}px"><div class="wbp-pi">
+<div class="wbp-ph"><span class="wbp-pt">{{ p.title }}</span><sc-if value="{{ p.hasView }}" hint-placeholder-val="{{ false }}"><span class="wbp-row" style="gap: 2px; flex: none" data-tour="raster-view" role="group" aria-label="Raster or raw traces"><sc-for list="{{ p.viewChips }}" as="vq" hint-placeholder-count="2"><button type="button" class="wbp-btn wbp-sm" data-view="{{ vq.id }}" aria-pressed="{{ vq.on }}" onClick="{{ vq.pick }}">{{ vq.label }}</button></sc-for></span></sc-if><span class="wbp-prov" data-tour="prov">{{ p.prov }}</span><span class="wbp-grow"></span>
+<button type="button" class="wbp-btn wbp-quiet" data-more="{{ p.id }}" aria-label="{{ p.moreAria }}" aria-expanded="{{ p.moreOn }}" onClick="{{ p.more }}">&#8943;</button><button type="button" class="wbp-btn wbp-quiet" data-expand="{{ p.id }}" aria-label="{{ p.expandAria }}" onClick="{{ p.expand }}">{{ p.expLabel }}</button></div>
+<div class="wbp-pb"><div class="wbp-pc">
+<sc-if value="{{ p.isCanvas }}" hint-placeholder-val="{{ true }}"><sc-if value="{{ p.scroll }}" hint-placeholder-val="{{ false }}"><div class="wbp-scroll" onScroll="{{ p.onScroll }}"><canvas data-cv="{{ p.id }}" ref="{{ p.setCanvas }}" role="img" aria-label="{{ p.aria }}" style="height: {{ p.fullH }}px"></canvas></div><div class="wbp-fade"></div></sc-if>
+<sc-if value="{{ p.noScroll }}" hint-placeholder-val="{{ true }}"><canvas class="wbp-cv" data-cv="{{ p.id }}" ref="{{ p.setCanvas }}" tabindex="0" role="img" aria-label="{{ p.aria }}" style="cursor: {{ p.cursor }}; touch-action: none" onPointerDown="{{ p.down }}" onPointerMove="{{ p.move }}" onPointerUp="{{ p.up }}" onPointerLeave="{{ p.leave }}" onDoubleClick="{{ p.dbl }}"></canvas></sc-if></sc-if>
+<sc-if value="{{ p.isChecks }}" hint-placeholder-val="{{ false }}"><div class="wbp-checks"><sc-for list="{{ p.checkRows }}" as="kr" hint-placeholder-count="4"><div class="wbp-crow2" data-check="{{ kr.key }}"><span style="color: {{ kr.col }}; font-weight: var(--wb)">{{ kr.mark }}</span><span>{{ kr.name }}</span><span class="wbp-mono">{{ kr.mine }}</span><span class="wbp-mut">{{ kr.outcome }}</span></div></sc-for></div></sc-if>
+<sc-if value="{{ p.line }}" hint-placeholder-val="{{ false }}"><div class="wbp-line" data-line="{{ p.id }}"><span>{{ p.line }}</span><sc-if value="{{ p.action }}" hint-placeholder-val="{{ false }}"><button type="button" class="wbp-btn" style="margin-left: 8px" onClick="{{ p.action.go }}">{{ p.action.label }}</button></sc-if></div></sc-if>
+<sc-if value="{{ p.tip }}" hint-placeholder-val="{{ false }}"><span class="wbp-tip" role="status" style="left: {{ p.tip.x }}px; top: {{ p.tip.y }}px">{{ p.tip.text }}</span></sc-if>
+</div>
+<sc-if value="{{ p.scale }}" hint-placeholder-val="{{ false }}"><div class="wbp-scale" data-tour="map-scale" style="height: {{ p.scale.h }}px"><span data-tour="map-scale-name">{{ p.scale.name }}</span><span class="wbp-sgrp"><span class="wbp-mono">{{ p.scale.lo }}</span><span class="wbp-ramp" aria-hidden="true"><sc-for list="{{ p.scale.steps }}" as="sw" hint-placeholder-count="7"><span style="background: {{ sw.c }}"></span></sc-for></span><span class="wbp-mono">{{ p.scale.hi }}</span></span><span class="wbp-mut" data-tour="map-removed">{{ p.scale.removed }}</span></div></sc-if>
+<sc-if value="{{ p.cap }}" hint-placeholder-val="{{ false }}"><div class="wbp-cap" data-tour="stats-caption" style="min-height: {{ p.cap.h }}px"><span>{{ p.cap.text }}</span><sc-if value="{{ p.cap.spans }}" hint-placeholder-val="{{ false }}"><br><span class="wbp-mono">{{ p.cap.spans }}</span></sc-if></div></sc-if>
+<sc-if value="{{ p.legend }}" hint-placeholder-val="{{ false }}"><div class="wbp-legend" data-tour="legend" style="height: {{ p.legend.h }}px"><sc-for list="{{ p.legend.items }}" as="lg" hint-placeholder-count="3"><span class="wbp-lgi" data-legend="{{ lg.id }}"><svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><rect x="2" y="2" width="12" height="12" fill="none" stroke="{{ lg.col }}" stroke-width="1.4" stroke-dasharray="{{ lg.dash }}"></rect><path d="{{ lg.cross }}" stroke="{{ lg.col }}" stroke-width="1.4"></path></svg><span>{{ lg.label }}</span></span></sc-for></div></sc-if>
+</div>
+<sc-if value="{{ p.moreOn }}" hint-placeholder-val="{{ false }}"><div class="wbp-pop" data-tour="popover" role="dialog" aria-label="{{ p.moreAria }}"><sc-for list="{{ p.opts }}" as="o" hint-placeholder-count="3"><div class="wbp-opt" data-opt="{{ o.id }}"><div class="wbp-ih"><span class="wbp-in">{{ o.name }}</span><span class="wbp-iv">{{ o.shown }}</span><sc-if value="{{ o.info.show }}" hint-placeholder-val="{{ false }}"><button type="button" class="wbp-i" aria-label="{{ o.info.aria }}" aria-pressed="{{ o.info.on }}" onClick="{{ o.info.go }}">i</button></sc-if></div>
+<div class="wbp-row"><sc-for list="{{ o.chips }}" as="oq" hint-placeholder-count="2"><button type="button" class="wbp-btn wbp-sm" data-chip="{{ oq.id }}" aria-pressed="{{ oq.on }}" disabled="{{ oq.dis }}" onClick="{{ oq.pick }}">{{ oq.label }}</button></sc-for></div></div></sc-for>
+<sc-if value="{{ exPop.on }}" hint-placeholder-val="{{ false }}"><div class="wbp-ex"><p class="wbp-dl" style="margin-top: 0">{{ exPop.title }}</p><sc-for list="{{ exPop.sections }}" as="xp" hint-placeholder-count="2"><p class="wbp-dl">{{ xp.label }}</p><p class="wbp-dp">{{ xp.text }}</p></sc-for></div></sc-if></div></sc-if>
+</div></section></sc-for>
+<sc-if value="{{ noPanels }}" hint-placeholder-val="{{ false }}"><div class="wbp-line"><button type="button" class="wbp-btn" onClick="{{ openArrange }}">No panel is placed &#183; Arrangement</button></div></sc-if>
+<sc-if value="{{ pageLine }}" hint-placeholder-val="{{ false }}"><div class="wbp-line" data-tour="page-line">{{ pageLine }}</div></sc-if>
+</div>
+</main>
+</div>
+<sc-if value="{{ exBar.on }}" hint-placeholder-val="{{ false }}"><div class="wbp-card" data-tour="bar-card"><div class="wbp-ex"><div class="wbp-ih"><span class="wbp-in" style="font-weight: var(--wb)">{{ exBar.title }}</span><button type="button" class="wbp-btn wbp-quiet" aria-label="Close the explanation" onClick="{{ exClose }}">&times;</button></div><sc-for list="{{ exBar.sections }}" as="xb" hint-placeholder-count="2"><p class="wbp-dl">{{ xb.label }}</p><p class="wbp-dp">{{ xb.text }}</p></sc-for></div></div></sc-if>
+<footer class="wbp-status" data-tour="statusbar">
+<span class="wbp-mono" data-tour="status-rec">{{ sb.rec }}</span><span class="wbp-mono wbp-mut" data-tour="status-span">{{ sb.span }}</span>
+<span class="wbp-row" data-tour="status-steps" style="flex-wrap: nowrap"><sc-for list="{{ sb.chips }}" as="sc" hint-placeholder-count="3"><button type="button" class="wbp-chip" data-chipstep="{{ sc.id }}" onClick="{{ sc.pick }}">{{ sc.label }}</button></sc-for></span>
+<sc-if value="{{ sb.mark }}" hint-placeholder-val="{{ true }}"><button type="button" class="wbp-mark" data-tour="status-comply" onClick="{{ sb.openComply }}" style="color: {{ sb.markCol }}">{{ sb.mark }}</button></sc-if>
+<span class="wbp-grow"></span>
+<span class="wbp-row" data-tour="status-busy" style="flex-wrap: nowrap"><canvas class="wbp-spin" ref="{{ setSpin }}" width="16" height="16" style="visibility: {{ sb.spinVis }}" aria-hidden="true"></canvas><sc-if value="{{ sb.busy }}" hint-placeholder-val="{{ false }}"><span role="status" data-tour="status-computing">{{ sb.word }}</span></sc-if></span>
+</footer>
+</div>
+</x-dc>
