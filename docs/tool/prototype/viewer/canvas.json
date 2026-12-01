@@ -101,29 +101,29 @@
    "is_interactive": true
   },
   "Diagnostics.dc.html": {
-   "x": 3040,
+   "x": 0,
    "y": 3520,
    "w": 1440,
    "h": 900,
-   "title": "Network diagnostics · the encoder and the NPE (to be built)",
+   "title": "Network diagnostics · the NPE and the encoder, on held-out simulations",
    "expand": "fill",
    "is_interactive": true
   },
   "Posteriors.dc.html": {
-   "x": 4560,
+   "x": 1520,
    "y": 3520,
    "w": 1440,
    "h": 900,
-   "title": "Posteriors · a processed recording's windows (to be built)",
+   "title": "Posteriors · the misspecification check, marginals, structure, the windows along the recording",
    "expand": "fill",
    "is_interactive": true
   },
   "Embeddings.dc.html": {
-   "x": 6080,
+   "x": 3040,
    "y": 3520,
    "w": 1440,
    "h": 900,
-   "title": "Embeddings · the recording beside the simulations (to be built)",
+   "title": "Embeddings · the recording on the cloud of simulated embeddings",
    "expand": "fill",
    "is_interactive": true
   }
@@ -162,6 +162,13 @@
    "x": 0,
    "y": 2420,
    "text": "The working layouts: the data analysis, the preprocessing workbench and the Processing layout that replaces them both. Every option is in the layout’s own menus.",
+   "kind": "title1",
+   "maxW": 4480
+  },
+  "results": {
+   "x": 0,
+   "y": 3440,
+   "text": "The results layouts, reached from the front page's Results step: network diagnostics, posteriors, embeddings. Illustrative data.",
    "kind": "title1",
    "maxW": 4480
   }
