@@ -62,9 +62,10 @@ function procDraw() {
     for (var j = ja; j < jb; j++) { var a = Math.max(Math.abs(env.min[j]), Math.abs(env.max[j])); if (a > A) A = a; } return A; }
   // the scale bar: the largest 1, 2 or 5 times a power of ten whose length is at most 0.6 P, with its label
   function barValue(sc, P) { var lim = 0.6 * P / sc, best = null; for (var k = -3; k <= 6; k++) [1, 2, 5].forEach(function (m) { var v = m * Math.pow(10, k); if (v <= lim * (1 + 1e-12) && (best === null || v > best)) best = v; }); return best; }
+  // D-232: the bar's label under the plot (in the time axis's strip, left of its first tick), never beside a row's label
   function scaleBar(ctx, x, yb, sc, P, C) { var V = barValue(sc, P); if (!V) return null; var L = V * sc, lab = (V >= 1 ? String(Math.round(V)) : String(Number(V.toPrecision(3)))) + ' µV';
     ctx.strokeStyle = C.ink; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(x + 0.5, yb); ctx.lineTo(x + 0.5, yb - L); ctx.stroke();
-    ctx.fillStyle = C.muted; ctx.font = '10px ' + MONO; ctx.textAlign = 'left'; ctx.textBaseline = 'bottom'; ctx.fillText(lab, x + 5, yb); return { V: V, len: L, label: lab }; }
+    ctx.fillStyle = C.muted; ctx.font = '10px ' + MONO; ctx.textAlign = 'left'; ctx.textBaseline = 'top'; ctx.fillText(lab, x - 2, yb + 3); return { V: V, len: L, label: lab }; }
   // D-232 V2.2: a burst [t_start, t_end] of an electrode as a shaded interval on that electrode's row, in --accent3 (the
   // palette's secondary hue that is not the windows' --accent2) at a low opacity, under the row's marks so that it never
   // hides one; over a map row (R6) an overline instead (round 6, S3). Returns the bands drawn (for the check).
@@ -398,7 +399,7 @@ function procDraw() {
     if (view === 'spin') { ctx.setTransform(dpr, 0, 0, dpr, 0, 0); if (wait) spin(ctx, w / 2, h / 2, Math.min(w, h) / 2 - 1, wait.t, C.accent, wait.calm); return; }
     frame(ctx, w, h, dpr, C);
     if (d) VIEWS[d.as || view](ctx, w, h, d, C);
-    else { ctx.fillStyle = C.muted; ctx.font = '12px ' + SANS; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(wait ? '' : 'nothing to draw', w / 2, h / 2); }
+    // nothing to draw: the panel's own line (HTML) says why (D-232: before a step is run); the canvas stays blank
     if (wait) waiting(ctx, w, h, C, wait.t, wait.calm, spin);
   }
   return { SHAPES: SHAPES, regionMark: regionMark, draw: draw, envAbsMax: envAbsMax, barValue: barValue, xOf: xOf, PAD: PAD, PL: 92, BL: 64, mapGeo: mapGeo, probeGeo: probeGeo, statsGeo: statsGeo, jitter: jitter };

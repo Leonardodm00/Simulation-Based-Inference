@@ -797,14 +797,13 @@
     },
     {
      "target": "view-windows",
-     "title": "Show the whole well",
+     "title": "The windows shown",
      "text": {
-      "guided": "Visualization lists the windows: tick Whole well.",
-      "standard": "A window goes into the first free place that fits it.",
-      "expert": "A window goes into the first free place that fits it.",
-      "author": "A window goes into the first free place that fits it."
+      "guided": "Visualization lists the windows; the whole well is ticked: running the histograms showed it.",
+      "standard": "A window goes into the first free place that fits it; with none free, the first arrangement that holds it is chosen.",
+      "expert": "A window goes into the first free place that fits it; with none free, the first arrangement that holds it is chosen.",
+      "author": "A window goes into the first free place that fits it; with none free, the first arrangement that holds it is chosen."
      },
-     "action": "winWell",
      "expect": "wellShown"
     },
     {

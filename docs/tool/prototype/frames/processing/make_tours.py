@@ -126,7 +126,7 @@ TOURS.append({'id': 'analysis', 'title': 'The analyses', 'about': 'firing rates,
     step('an-bursts', 'Run again', T('Run the bursts again.', 'The bands and statistics follow the new threshold.'), 'runBursts', 'burstsDone'),
     step('an-hist', 'Histograms', T('The histogram can be smoothed.', 'A Gaussian kernel density, Scott\'s rule times c.')),
     step('an-hist', 'Run the histograms', T('Run the histograms: the whole well\'s distribution of the map\'s statistic.', 'It needs a free place; the tour uses the arrangement "Summaries".'), 'runHist', 'histDone'),
-    step('view-windows', 'Show the whole well', T('Visualization lists the windows: tick Whole well.', 'A window goes into the first free place that fits it.'), 'winWell', 'wellShown'),
+    step('view-windows', 'The windows shown', T('Visualization lists the windows; the whole well is ticked: running the histograms showed it.', 'A window goes into the first free place that fits it; with none free, the first arrangement that holds it is chosen.'), None, 'wellShown'),
     step('panel-well', 'Whole well', T('The distribution of the statistic over the counted electrodes, with n.', 'Bins by Sturges\' rule.'))]})
 TOURS.append({'id': 'probe', 'title': 'The probe and the selection', 'about': 'the probe window, the subregions, the picker, excluding by hand', 'minutes': 3, 'steps': [
     step('centre', 'Start', START('the tutorial recording of spike trains, the arrangement "Everything"'), 'startPanels', 'panelsReady'),

@@ -285,7 +285,8 @@ for (const [ri, k] of RECK.entries()) {
   need(M.length === 144 && M.every(m => RG[m.e] === undefined ? m.shape === 'dot' && m.reg === -1 : m.shape === SH[RG[m.e]] && m.col === H[RG[m.e] % H.length]), 'V2.6: every electrode of subregion j drawn with shape j and its hue; the others a plain dot');
   need(new Set(part.subs.map((q, j) => SH[j])).size === part.subs.length && part.subs.length === 9, 'V2.6: nine subregions, nine shapes');
   const vv = k.renderVals(); resolveAll(vv, 'F'); const rl = vv.panels.find(p => p.id === 'probe').regItems;
-  need(rl.filter(q => q.isBtn).map(q => q.label).join() === part.subs.map((q, j) => 'Subregion ' + (j + 1)).join() && rl.filter(q => q.isBtn).every((q, j) => q.d === k._shapeSvg(j).d) && lastRendered.has('reg-legend'), 'V2.6: the legend "Subregion 1 ... C", each with its marker');
+  const wide = k._regLegend(400), narrow = k._regLegend(200);
+  need(wide.filter(q => q.isBtn).map(q => q.label).join() === part.subs.map((q, j) => 'Subregion ' + (j + 1)).join() && narrow.filter(q => q.isBtn).every((q, j) => q.label === String(j + 1) && q.aria.indexOf('subregion ' + (j + 1) + ',') >= 0) && rl.filter(q => q.isBtn).every((q, j) => q.d === k._shapeSvg(j).d) && lastRendered.has('reg-legend'), 'V2.6: the legend "Subregion 1 ... C", each with its marker (in a narrow panel the number alone, the name in its accessible name)');
   need(k._lastD.probe.cells.filter(q => q.status !== 'ok').every(q => M.find(m => m.e === q.e)), 'V2.6: the excluded and thresholded electrodes keep their outline (G9) and their mark');
   need(markup.indexOf('data-tour="reg-legend"') > markup.indexOf('data-tour="legend"'), 'V2.6: the subregions\' legend under the status legend'); }
 // ---------------------------------------------------------------- (G) V2.7 the numbers: the workbench's computations and references
