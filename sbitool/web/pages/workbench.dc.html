@@ -244,6 +244,9 @@ constructor(props) {
     copied: false, cw: 0, ch: 0, mine: this._loadMine(), shared: null, sharedErr: null, mapLH: null, boxTop: {} };
   this._cv = {}; this._hits = {}; this._refs = {}; this._timers = {}; this._raf = 0; this._t0 = 0; this._wheel = {};
   this._diag = { drawn: {}, panels: {}, sets: [], jobs: [] };
+  // for the checks: the client point of electrode e's cell on the probe or the map (the hit regions of the drawing)
+  this._diag.cellXY = function (panel, e) { var h = self._hits[panel], el = self._cv[panel]; if (!h || !h.cells || !el) return null;
+    var q = h.cells.filter(function (c) { return +c.e === +e; })[0]; if (!q) return null; var r = el.getBoundingClientRect(), cs = h.geo.cs; return { x: r.left + q.x + cs / 2, y: r.top + q.y + cs / 2 }; };
   if (typeof window !== 'undefined') { window.__app = window.__app || {}; window.__app.workbench = this._diag; }
   this.setRoot = function (el) { self._root = el; };
   this.setCentre = function (el) {
