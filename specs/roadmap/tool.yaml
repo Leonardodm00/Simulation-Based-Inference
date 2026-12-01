@@ -393,3 +393,12 @@ implementation:
     needs_theory: []
     needs_hpc: false
     jobs: []
+  - id: I74
+    title: "The electrodes' status and four more things the layouts need"
+    summary: "status by hand exclusion and the two rate thresholds; burst sizes; a selection for the boxes; the metadata's calls"
+    block: 74
+    parent: S6
+    depends_on: [I68, I70]
+    needs_theory: []
+    needs_hpc: false
+    jobs: []
