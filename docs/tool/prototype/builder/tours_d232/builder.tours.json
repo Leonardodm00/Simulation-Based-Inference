@@ -746,9 +746,9 @@
      "target": "links",
      "title": "The other windows",
      "text": {
-      "guided": "The three arms and the preprocessing have windows of their own.",
-      "standard": "\"The three arms\" compares the arms; \"Preprocessing\" explains how a recording becomes windows.",
-      "expert": "Links to Arms.dc.html and Preprocess.dc.html.",
+      "guided": "Two other windows: how preprocessing works, and the processing layout where your recordings are prepared.",
+      "standard": "\"How preprocessing works\" explains how a recording becomes windows; \"Processing layout\" is where the recordings are looked at, preprocessed and analysed.",
+      "expert": "Links to Preprocess.dc.html (the explainer) and Processing.dc.html (the working layout).",
       "author": "As the expert text."
      }
     },

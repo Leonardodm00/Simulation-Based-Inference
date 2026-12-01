@@ -7,6 +7,7 @@ const WORK = process.env.BUILDER_OUT || '/home/claude/work/frames_d232/build', P
 const html = fs.readFileSync(WORK + '/project/Builder.dc.html', 'utf8');
 const NAMES = JSON.parse(fs.readFileSync(PROTO + 'frames/shared/names.json', 'utf8'));
 const IDS = JSON.parse(fs.readFileSync(PROTO + 'frames/shared/explain_ids.json', 'utf8'));
+const TJ0 = JSON.parse(fs.readFileSync(WORK + '/tours/builder.tours.json', 'utf8')), MD0 = fs.readFileSync(WORK + '/tours/builder.md', 'utf8');
 const markup = html.slice(html.indexOf('<x-dc>'), html.indexOf('</x-dc>'));
 const script = html.slice(html.indexOf('data-props=') , html.lastIndexOf('</script>'));
 const code = script.slice(script.indexOf('>') + 1);
@@ -296,7 +297,17 @@ if (c._eng) {
   const last = calls[calls.length - 1];
   need(calls.length >= 1 && last.hi.d === 4 && /^largest · .* \| 16 blocks/.test(last.hiText), 'V4.3: a head moved, the largest end follows: ' + JSON.stringify(last && last.hi) + ' ' + (last && last.hiText));
   row('embedding_size').setLo(ev(10)); flushT(); tickE(30); need(calls[calls.length - 1].lo.E === 10, 'V4.3: the smallest end follows the embedding\'s low head');
+  // V4.3 framing: at 1440 x 900 with the panels' insets, the pair fills most of the free view and stays inside it
+  const T3 = window.THREE, aw = [404, 1440 - 368], ah = [140, 900 - 104];
+  const scr = layer => { const cam = c._eng._t.camera; cam.updateMatrixWorld(); const reg = c._eng._t.reg; let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
+    Object.keys(reg).forEach(k => { const r = reg[k]; if (r.it.layer !== layer || k.indexOf('lab:') === 0 || !r.obj.visible) return; const b = new T3.Box3().expandByObject(r.obj);
+      [b.min.x, b.max.x].forEach(x => [b.min.y, b.max.y].forEach(y => [b.min.z, b.max.z].forEach(z => { const v = new T3.Vector3(x, y, z).project(cam);
+        const px = (v.x + 1) / 2 * 1440, py = (1 - v.y) / 2 * 900; x0 = Math.min(x0, px); x1 = Math.max(x1, px); y0 = Math.min(y0, py); y1 = Math.max(y1, py); }))); });
+    return { x0, x1, y0, y1, fw: (x1 - x0) / (aw[1] - aw[0]), fh: (y1 - y0) / (ah[1] - ah[0]) }; };
+  tickE(60); { const q = scr('range');
+    need(q.fw > 0.8 && q.fh > 0.6 && q.x0 >= aw[0] - 2 && q.x1 <= aw[1] + 2 && q.y0 >= ah[0] - 2 && q.y1 <= ah[1] + 2, 'V4.3: the two outlines fill the free view (' + JSON.stringify(q) + ')'); }
   V().showInstance(); tickE(60);
+  { const q = scr('main'); need(Math.max(q.fw, q.fh) > 0.75 && q.x0 >= aw[0] - 4 && q.x1 <= aw[1] + 4 && q.y0 >= ah[0] - 4 && q.y1 <= ah[1] + 4, 'V4.5: the instance at rest fills the free view (' + JSON.stringify(q) + ')'); }
   need(c._eng.scene() === 'model' && shown('range') === 0 && shown('main') > 10, 'V4.4: the instance alone (' + shown('range') + ' range, ' + shown('main') + ' model)');
   need(c._eng._t.cur.A.hp.d === c.state.inst.d && c._eng._t.cur.A.hp.E === c.state.inst.E, 'V4.4: the drawing is the instance');
   V().instAnother(); tickE(60); need(c._eng._t.cur.A.hp._seed === c.state.inst._seed && shown('range') === 0, 'V4.4: another instance drawn, still alone');
@@ -330,7 +341,8 @@ const isEx = h => /(^|\.)ex$/.test(h);
 const noI = [], exBad = [];
 need(/\.mb-i\{[^}]*width:38px;height:38px/.test(html), 'the "i" button is a 38 px target');
 { const stat = markup.replace(/<style>[\s\S]*?<\/style>/, '').match(/S-A\d[\w-]*|Giulia|LindDUP|\bD-\d{2,3}\b/gi); need(!stat, 'the static markup names no search identifier, project or decision: ' + JSON.stringify(stat)); }
-need(html.indexOf('<a class="mb-chip" href="Arms.dc.html">The three arms</a>') > 0 && html.indexOf('<a class="mb-chip" href="Preprocess.dc.html">Preprocessing</a>') > 0, 'the two links');
+need(html.indexOf('<a class="mb-chip" href="Preprocess.dc.html">How preprocessing works</a>') > 0 && html.indexOf('<a class="mb-chip" href="Processing.dc.html">Processing layout</a>') > 0, 'the two links: How preprocessing works, Processing layout');
+need(!/Arms\.dc|>\s*The three arms\s*<|"The three arms"|Compare the (three )?arms/i.test(html) && !/Arms\.dc|"The three arms"|\\"The three arms\\"|Compare the (three )?arms/i.test(JSON.stringify(TJ0) + MD0), 'no link or text sends to the Arms frame (markup, logic, tours, page)');
 need(/"layer":\{"editor":"enum","options":\["guided","standard","expert","author"\],"default":"expert"\}/.test(html), 'prop layer, default expert');
 need(!/font-weight:\s*(500|600)/.test(html.slice(html.indexOf('<style>'), html.indexOf('</style>'))), 'G1: Lato at 400 and 700 only');
 const cl = new Component({});

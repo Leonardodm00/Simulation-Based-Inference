@@ -468,7 +468,7 @@ MARKUP = """<div class="mb pal-{{ pal }}{{ stillCls }}" ref="{{ setRoot }}">
 <div class="glass mb-tools" role="group" aria-label="Mode" data-tour="mode"><sc-for list="{{ modes }}" as="md" hint-placeholder-count="2"><button type="button" class="mb-chip" id="{{ md.id }}" aria-pressed="{{ md.on }}" aria-disabled="{{ md.dis }}" onClick="{{ md.pick }}" style="background: {{ md.bg }}; color: {{ md.fg }}; border-color: {{ md.bd }}">{{ md.label }}</button></sc-for></div>
 <div class="mb-grow"></div>
 <div class="glass mb-tools"><button type="button" class="mb-chip" data-tour="tutorials" aria-expanded="{{ tourMenuOn }}" onClick="{{ tourMenu }}">Tutorials</button></div>
-<nav class="glass mb-tools" aria-label="Other windows" data-tour="links"><a class="mb-chip" href="Arms.dc.html">The three arms</a><a class="mb-chip" href="Preprocess.dc.html">Preprocessing</a></nav>
+<nav class="glass mb-tools" aria-label="Other windows" data-tour="links"><a class="mb-chip" href="Preprocess.dc.html">How preprocessing works</a><a class="mb-chip" href="Processing.dc.html">Processing layout</a></nav>
 @SETTINGS@
 </header>
 <aside class="glass mb-left" aria-label="The search's ranges, or the model's values" data-tour="left" ref="{{ setLeft }}">

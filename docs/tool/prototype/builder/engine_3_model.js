@@ -93,23 +93,23 @@ function items(A, P) {
     obj('gh' + m, 'gh' + m + '/' + A.M + '/' + [A.hp.d, A.hp.wm, A.hp.fam, A.hp.fus, A.hp.pool, A.hp.E, A.flow.K].join(),
         'ghost', 'ghost', null, new T.Vector3(0, 0, -6.5 * m), function () { return makeGhost(P, m, A.M); });
   })(m);
-  // the search's range (D-232 V4.3): the smallest and the largest architecture of the current ranges, two outlines one
-  // above the other (smallest on top), each labelled; shown alone, in the range scene, never with the model
-  var rbLo = rangeBox.lo, rbHi = rangeBox.hi, sigLo = JSON.stringify(rbLo), sigHi = JSON.stringify(rbHi);
-  var Plo = rangePlan(rbLo), Phi = rangePlan(rbHi), hLo = rangeHeight(Plo), hHi = rangeHeight(Phi);
-  var xEnd = Math.max(Plo.end || 0, Phi.end || 0, 20), lsz = Math.max(0.42, xEnd / 36), yLo = hHi / 2 + hLo / 2 + 2.4 + 3.2 * lsz;   // labels sized to the drawing's length
-  obj('rgmin', 'rgmin' + sigLo + f3(yLo), 'range', 'range', null, new T.Vector3(0, yLo, 0), function () {
-    return makeRange(Plo, 'min', pal.dark ? hdr(col(pal.muted), 1.1) : col(pal.muted)); });
-  obj('rgmax', 'rgmax' + sigHi, 'range', 'range', null, new T.Vector3(0, 0, 0), function () {
-    return makeRange(Phi, 'max', pal.dark ? hdr(col(pal.accent), 1.3) : col(pal.accent)); });
-  // each end: its name and size on one line, its settings on a second, smaller one ("name · size | settings" in the box's texts)
-  var x0 = Math.min(Plo.stem.x, Phi.stem.x) - 1;
-  [['rgmin', rangeBox.loText, YC + yLo + hLo / 2, 'muted'], ['rgmax', rangeBox.hiText, YC + hHi / 2, 'accent']].forEach(function (q) {
-    var parts = String(q[1]).split(' | '), y = q[2] + 0.9 * lsz;
-    if (parts[1]) { lab(q[0] + 'b', parts[1], new T.Vector3(x0, y, 0), { size: 0.72 * lsz, color: 'muted', align: 'left' }, 'range', null,
-                        { layer: 'range', isLab: true, wEst: 0.36 * lsz * parts[1].length }); y += 1.25 * lsz; }
-    lab(q[0], parts[0], new T.Vector3(x0, y, 0), { size: lsz, color: q[3], align: 'left', weight: 700 }, 'range', null,
-        { layer: 'range', isLab: true, wEst: 0.5 * lsz * parts[0].length, hEst: lsz });
+  // the search's range (D-232 V4.3): the smallest and the largest architecture of the current ranges, drawn alone in the
+  // range scene as two flat diagrams seen from the front, the smallest above, each with its label just above its outline.
+  // ONE scale for both: lengths as in the model (time steps), heights (the drawing's channel cells) multiplied by one
+  // factor ky, the same for both, chosen with the gap so that the pair has the shape of the free view and fills it.
+  var rbLo = rangeBox.lo, rbHi = rangeBox.hi, Plo = rangePlan(rbLo), Phi = rangePlan(rbHi), L = rangeLayout(Plo, Phi);
+  var sigL = [L.ky, L.yLo, L.t, L.x0].map(f3).join();
+  obj('rgmin', 'rgmin' + JSON.stringify(rbLo) + sigL, 'range', 'range', null, new T.Vector3(0, L.yLo, 0), function () {
+    return makeRange(Plo, L, pal.dark ? hdr(col(pal.muted), 1.15) : col(pal.muted)); });
+  obj('rgmax', 'rgmax' + JSON.stringify(rbHi) + sigL, 'range', 'range', null, new T.Vector3(0, 0, 0), function () {
+    return makeRange(Phi, L, pal.dark ? hdr(col(pal.accent), 1.3) : col(pal.accent)); });
+  // each end: its name and size on one line, its settings on a second, smaller one ("name · size | settings")
+  [['rgmin', rangeBox.loText, YC + L.yLo + L.ky * L.hLo / 2, 'muted'], ['rgmax', rangeBox.hiText, YC + L.ky * L.hHi / 2, 'accent']].forEach(function (q) {
+    var parts = String(q[1]).split(' | '), y = q[2] + L.t + 0.75 * L.lsz;
+    if (parts[1]) { lab(q[0] + 'b', parts[1], new T.Vector3(L.x0, y, 0), { size: 0.72 * L.lsz, color: 'muted', align: 'left' }, 'range', null,
+                        { layer: 'range', isLab: true, wEst: 0.36 * L.lsz * parts[1].length }); y += 1.3 * L.lsz; }
+    lab(q[0], parts[0], new T.Vector3(L.x0, y, 0), { size: L.lsz, color: q[3], align: 'left', weight: 700 }, 'range', null,
+        { layer: 'range', isLab: true, wEst: 0.5 * L.lsz * parts[0].length, hEst: L.lsz });
   });
   // the training objective: where each of its three terms attaches (a term switched off is not drawn)
   var hp = A.hp, dsnOn = hp.dsnOn !== 0, repOn = hp.repOn !== 0;
@@ -143,6 +143,24 @@ function rangePlan(patch) {           // the layout of the encoder at the drawn 
   return rangeCache[k];
 }
 function rangeDepth(Pr) { var m = 0; Pr.bricks.forEach(function (b) { if (b.zone === 'enc') m = Math.max(m, b.d.sz); }); return m; }
+var rangeExt = null;   // the range drawing's extent (world units) for the framing: { x0, x1, y0, y1 }
+function rangeAspect() { return Math.max(0.3, (size.w - insets.l - insets.r) / Math.max(50, size.h - insets.t - insets.b)); }
+function rangeXs(Pr) {      // left and right ends of an end's diagram
+  var a = Infinity, b = -Infinity;
+  Pr.bricks.forEach(function (q) { if (q.zone !== 'enc' && q.zone !== 'head') return; a = Math.min(a, q.x - q.d.sx / 2); b = Math.max(b, q.x + q.d.sx / 2); });
+  (Pr.tr || []).forEach(function (f) { b = Math.max(b, f.x + 0.6); });
+  return [a, b];
+}
+function rangeLayout(Plo, Phi) {
+  var xl = rangeXs(Plo), xh = rangeXs(Phi), x0 = Math.min(xl[0], xh[0]), x1 = Math.max(xl[1], xh[1]), Wd = x1 - x0;
+  var hLo = rangeHeight(Plo), hHi = rangeHeight(Phi), lsz = Wd / 30, Lh = 2.4 * lsz, t = Wd / 170, g0 = 1.6 * lsz;
+  var Ht = Wd / rangeAspect();                       // the height the pair needs to have the view's shape
+  var ky = Math.max(1, Math.min(7, (Ht - 2 * Lh - g0 - 4 * t) / Math.max(1e-6, hLo + hHi)));
+  var g = Math.max(g0, Ht - 2 * Lh - 4 * t - ky * (hLo + hHi) + g0);
+  var yLo = ky * hHi / 2 + t + Lh + g + ky * hLo / 2 + t;
+  rangeExt = { x0: x0 - t, x1: x1 + t, y0: YC - ky * hHi / 2 - t, y1: YC + yLo + ky * hLo / 2 + t + Lh };
+  return { x0: x0, x1: x1, ky: ky, t: t, lsz: lsz, hLo: hLo, hHi: hHi, yLo: yLo };
+}
 function rangeHeight(Pr) { var m = (Pr.tr && Pr.tr.length) ? FS * 0.8 : 0;
   Pr.bricks.forEach(function (b) { if (b.zone === 'enc' || b.zone === 'head') m = Math.max(m, b.d.sy); }); return m; }
 function makeTraj(A, P) {            // a few particles' paths through the frames: the flow's transport
@@ -269,9 +287,33 @@ function boxOf(filter) {
   return any ? b : null;
 }
 function overview() {
-  if (view.scene === 'range') { var br = boxOf(function (it) { return it.layer === 'range'; }); return br ? fitView(br, RANGE_DIR, 1.1) : null; }
-  var b = boxOf(function (it) { return it.layer === 'main'; }); return b ? fitView(b, VIEW_DIR, 1.02) : null; }
-var RANGE_DIR = new T.Vector3(-0.05, 0.1, 0.99);   // the range is read side on: lengths and heights compare directly
+  if (view.scene === 'range') { if (!rangeExt) return null;
+    return fitView(new T.Box3(new T.Vector3(rangeExt.x0, rangeExt.y0, -0.5), new T.Vector3(rangeExt.x1, rangeExt.y1, 0.5)), RANGE_DIR, 1.05); }
+  var b = boxOf(function (it) { return it.layer === 'main'; }); return b ? fitTight(b, MODEL_DIR, 0.9) : null; }
+function fitTight(box, dir, fill) {  // fitView, then the projected corners of every part centred in the free view and scaled to
+  // fill the given share of it (perspective makes the near end larger than the box's centre assumes)
+  var v = fitView(box, dir, 1.02), pts = [];
+  for (var k in reg) { var r = reg[k]; if (r.it.layer !== 'main') continue; var bb = new T.Box3().expandByObject(r.obj); if (bb.isEmpty()) continue;
+    [bb.min.x, bb.max.x].forEach(function (x) { [bb.min.y, bb.max.y].forEach(function (y) { [bb.min.z, bb.max.z].forEach(function (z) { pts.push(new T.Vector3(x, y, z)); }); }); }); }
+  if (!pts.length || !camera.clone) return v;
+  var cam = camera.clone(), aw = Math.max(50, size.w - insets.l - insets.r), ah = Math.max(50, size.h - insets.t - insets.b);
+  for (var it = 0; it < 3; it++) {
+    cam.position.copy(v.pos); cam.lookAt(v.target); cam.updateMatrixWorld(); cam.updateProjectionMatrix();
+    var x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+    pts.forEach(function (p) { var q = p.clone().project(cam), px = (q.x + 1) / 2 * size.w, py = (1 - q.y) / 2 * size.h;
+      x0 = Math.min(x0, px); x1 = Math.max(x1, px); y0 = Math.min(y0, py); y1 = Math.max(y1, py); });
+    var cx = insets.l + aw / 2, cy = insets.t + ah / 2, dx = (x0 + x1) / 2 - cx, dy = (y0 + y1) / 2 - cy;
+    var d = v.pos.distanceTo(v.target), wpp = 2 * d * Math.tan(cam.fov * Math.PI / 360) / size.h;   // world units per pixel at the target
+    var right = new T.Vector3().setFromMatrixColumn(cam.matrixWorld, 0), up = new T.Vector3().setFromMatrixColumn(cam.matrixWorld, 1);
+    var shift = right.multiplyScalar(dx * wpp).add(up.multiplyScalar(-dy * wpp));
+    var k2 = Math.max((x1 - x0) / aw, (y1 - y0) / ah) / fill, back = v.pos.clone().sub(v.target);
+    var tgt = v.target.clone().add(shift);
+    v = { target: tgt, pos: tgt.clone().add(back.multiplyScalar(k2)) };
+  }
+  return v;
+}
+var RANGE_DIR = new T.Vector3(0, 0, 1);              // the range is a flat diagram read from the front
+var MODEL_DIR = new T.Vector3(-0.6, 0.66, 0.45);     // the model at rest: three-quarter view, its length across the view's diagonal
 
 // ---------- components: an element opened into its row of operations ----------
 function isExploded(p) { return p === 'stem' || p === 'head' || p.indexOf('block:') === 0 || p.indexOf('tr:') === 0; }

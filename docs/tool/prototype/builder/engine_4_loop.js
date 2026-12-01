@@ -49,7 +49,7 @@ on(canvas, 'pointerup', function (e) {
 });
 on(canvas, 'pointermove', onMove);
 on(canvas, 'pointerleave', function () { setHover(hoverKey, 0); hoverKey = null; if (host.onHover) host.onHover(null, 0, 0); });
-var userMoved = false;   // the user turned the camera: a new range no longer re-frames the view until the scene changes
+var userMoved = false, lastAspect = 0;   // the user turned the camera: a new range no longer re-frames the view until the scene changes
 if (controls) controls.addEventListener('start', function () { userMoved = true; if (play) play.follow = false; if (flight) { flight.dead = true; flight = null; } });
 
 function resize(w, h) {
@@ -114,7 +114,8 @@ var api = {
   setView: function (v) {
     var was = view.scene; Object.assign(view, v);
     if (view.scene !== was) { userMoved = false; if (play) stopPlay(); if (view.scene === 'range' && focusPath !== 'model') { focusPath = 'model'; LAYERS.comp.children.slice().forEach(disposeObj); comps = []; }
-      paletteBasics(); refreshAlphas(0.5); if (cur.A) flyTo(overview(), 0.9); }
+      paletteBasics(); if (cur.A && view.scene === 'range') { lastAspect = rangeAspect(); apply(false); }
+      refreshAlphas(0.5); if (cur.A) flyTo(overview(), 0.9); }
     else refreshAlphas(0.5); },
   setMotion: function (on) {           // D-232 V1 "Motion": off = no animation at all (tweens jump to their end, no shimmer, no forward pass)
     motion = !!on; if (!motion && play) stopPlay(); },
@@ -126,7 +127,9 @@ var api = {
   stop: function () { stopPlay(); flyTo(overview(), 1.2); },
   resize: resize, setVisible: function (v) { visible = !!v; },
   setInsets: function (l, r, t, b) { var ch = l !== insets.l || r !== insets.r || t !== insets.t || b !== insets.b;
-    insets = { l: l, r: r, t: t, b: b }; applyInsets(); if (ch && cur.A && focusPath === 'model' && !play) flyTo(overview(), 0.6); },
+    insets = { l: l, r: r, t: t, b: b }; applyInsets();
+    var asp = rangeAspect(); if (cur.A && view.scene === 'range' && Math.abs(asp - lastAspect) > 0.02) { lastAspect = asp; apply(false); ch = true; }
+    if (ch && cur.A && focusPath === 'model' && !play) flyTo(overview(), 0.6); },
   redrawLabels: redrawLabels,
   setRangeBox: function (box) {        // the search's configured box: { lo: hp patch, hi: hp patch, loText, hiText }
     var nb = Object.assign({}, rangeBox, box || {});

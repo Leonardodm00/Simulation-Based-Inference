@@ -117,7 +117,7 @@ E.setView({ scene: 'range' }); settle(1.5);
 E.setRangeBox({ lo: { d: 3, wm: 1.5, fam: 1, E: 8, fus: 0, pool: 0, K: 4, hf: 64 }, hi: { d: 5, wm: 2.5, fam: 0, E: 16, fus: 1, pool: 1, K: 12, hf: 256 }, loText: 'smallest', hiText: 'largest' }); settle(2);
 const rr = E._t.reg; need(rr.rgmin && rr.rgmax && rr['lab:rgmin'] && rr['lab:rgmin'].it.sig.indexOf('smallest') >= 0 && rr['lab:rgmax'].it.sig.indexOf('largest') >= 0, 'range box applied, both ends labelled');
 const Ahi = builderArch(Object.assign({}, base, { d: 5, wm: 2.5, fam: 0, E: 16, fus: 1, pool: 1, K: 12, hf: 256 }));
-const nmax = rr.rgmax.obj.children.length, wantMax = 1 + Ahi.nb + Ahi.stages.length * 3 + 2 + 12;   // stem, blocks, the head's slices (3 ops x every stage), cat and z, 12 transforms
+const nmax = rr.rgmax.obj.children.length, wantMax = 5 * (1 + Ahi.nb + Ahi.stages.length * 3 + 2 + 12);   // a fill and a 4-sided frame for: stem, blocks, the head's slices (3 ops x every stage), cat and z, 12 transforms
 need(nmax === wantMax, 'largest outline: encoder, head and the flow\'s 12 transforms (' + nmax + ' vs ' + wantMax + ')');
 need(rr.rgmin.obj.position.y > rr.rgmax.obj.position.y + 1, 'the smallest drawn above the largest');
 need(visibleOf('range') === 4 && visibleOf('main') === 0 && visibleOf('label') === 0 && visibleOf('ghost') === 0 && visibleOf('loss') === 0, 'range scene: only the two ends and their labels (' + ['range', 'main', 'label', 'ghost', 'loss'].map(visibleOf).join(', ') + ')');

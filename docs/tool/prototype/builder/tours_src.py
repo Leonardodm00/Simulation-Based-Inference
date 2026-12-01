@@ -229,9 +229,9 @@ TOURS = [
   'about': 'The links to the other windows and the list of tours.',
   'steps': [
    st('links', 'The other windows',
-      'The three arms and the preprocessing have windows of their own.',
-      '"The three arms" compares the arms; "Preprocessing" explains how a recording becomes windows.',
-      'Links to Arms.dc.html and Preprocess.dc.html.', 'As the expert text.'),
+      'Two other windows: how preprocessing works, and the processing layout where your recordings are prepared.',
+      '"How preprocessing works" explains how a recording becomes windows; "Processing layout" is where the recordings are looked at, preprocessed and analysed.',
+      'Links to Preprocess.dc.html (the explainer) and Processing.dc.html (the working layout).', 'As the expert text.'),
    st('tutorials', 'The tutorials', 'This button lists every tour.', 'Every tour, with what it covers and how long it takes.', 'The list of tours.', 'The list of tours.'),
   ]},
 ]

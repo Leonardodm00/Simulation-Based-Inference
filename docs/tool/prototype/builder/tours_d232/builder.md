@@ -123,7 +123,7 @@ In more detail: Mode "Search ranges", a search being set up, layer Expert (Autho
 
 The links to the other windows and the list of tours.
 
-1. **The other windows**: "The three arms" compares the arms; "Preprocessing" explains how a recording becomes windows.
+1. **The other windows**: "How preprocessing works" explains how a recording becomes windows; "Processing layout" is where the recordings are looked at, preprocessed and analysed.
 2. **The tutorials**: Every tour, with what it covers and how long it takes.
 
-In more detail: Links to Arms.dc.html and Preprocess.dc.html. The list of tours.
+In more detail: Links to Preprocess.dc.html (the explainer) and Processing.dc.html (the working layout). The list of tours.
