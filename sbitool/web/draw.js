@@ -781,7 +781,7 @@
   // returns {n, X, Y, at(x, y) -> {k, x, y} | null}
   function pairs(ctx, rect, data, opt) {
     var C = opt.colors, F = fonts(opt), fmt = opt.fmt || fmt3; clear(ctx, rect, C); data = data || {};
-    var ax = axisOf(data.xb), ay = axisOf(data.yb), side = Math.max(20, Math.min(rect.w - 56, rect.h - 40));
+    var ax = axisOf(data.xb), ay = axisOf(data.yb), side = Math.max(20, Math.min(rect.w - 56, rect.h - 48));
     var x0 = rect.x + 44, y0 = rect.y + 14, X = linear(ax[0], ax[1], x0, x0 + side), Y = linear(ay[0], ay[1], y0 + side, y0);
     ctx.strokeStyle = C.line; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(x0 - 0.5, y0); ctx.lineTo(x0 - 0.5, y0 + side + 0.5); ctx.lineTo(x0 + side, y0 + side + 0.5); ctx.stroke();
     var u = function (s) { return s && s !== '1' ? ' [' + s + ']' : ''; };

@@ -359,7 +359,7 @@ check('block 54 marginal and pairs: one dot per draw at the scale\'s pixel', fun
   const m = D.marginal(ctx, R54, { values: vals, q05: 0.1, q50: 0.4, q95: 0.9, bounds: [0, 1] }, { colors: C });
   ok(m.dots.length === 4, 'four draws'); m.dots.forEach(function (d, i) { near(d.x, 8 + vals[i] * 500); });
   const c2 = recorder(), P = D.pairs(c2, { x: 0, y: 0, w: 300, h: 300 }, { x: [0, 1, 0.5], y: [0, 1, 0.25], xb: [0, 1], yb: [0, 2], xname: 'a', yname: 'b', yunit: 'Hz' }, { colors: C });
-  ok(P.n === 3, 'three points'); const side = Math.min(300 - 56, 300 - 40);
+  ok(P.n === 3, 'three points'); const side = Math.min(300 - 56, 300 - 48);
   near(P.X(1), 44 + side); near(P.Y(0), 14 + side); near(P.Y(2), 14);
   const pts = fills(c2, C.ink).map(function (o) { return [o.path[0][1], o.path[0][2]]; });
   eqList(pts, [[P.X(0), P.Y(0)], [P.X(1), P.Y(1)], [P.X(0.5), P.Y(0.25)]], 'the points');
