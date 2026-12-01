@@ -10721,8 +10721,25 @@ Common to both (each block owns one page; they are built in parallel):
   call spelled as in `meta_labels.json` where the table has it (the test lists the calls the table
   lacks), `reprs` equal to `repr` of the library's own return values; the server lists and calls the
   two methods; every suite of the files touched still passes.
+- Settled at the gate (2026-12-01, the implementer's report): the status the panels use is the whole
+  recording's (or the preview's) even when a panel is asked over a sub-span; `panels.status` reads only
+  the two thresholds from the dict it is given, so `kde` and `histogram` work on a recording without a
+  grid; a panel that returns None carries no `status_scope`; an empty selection for `boxes` gives empty
+  rows; in `calls` a list element's key is its index (`probe.0.manufacturer`) and several probes are
+  read as `get_probegroup().probes[i].<attr>`; `reprs` covers the values that are not containers.
+  CALLS THE LABELS TABLE LACKS (so they are shown by the call itself): the user's own properties and
+  annotations, `to_dict(recursive=True)`, the samples per segment, every call on a probe group's
+  probes. Three checks of blocks 68 and 73 (T68f, T68g, T73b) and block 69's list of groups now assert
+  what this block corrects.
 - Depends on: 68, 70, 69, 72, 73, 63. Roadmap `tool`, step S6.
-- Status: drafted (interface 2026-12-01; wave V7).
+- Status: implemented 2026-12-01 (wave V7, an implementer agent; `b035587`, `e271ef3`); verified: panels 10 of
+  10 (2,921 threshold cases, each rate used as a threshold and one ulp either side, equal to the rule on
+  the extractor's `mean_firing_rates`; 324 bursts' sizes), workbench 10 of 10, server 9 of 9, recmeta 6 of
+  6 (108 calls on four recordings, 67 reprs), the drawings' node checks 13 of 13 (the implementer's
+  runs; workbench, server, recmeta and the node checks again by the orchestrator at the gate); fourteen
+  deliberate faults each caught. NOT RUN: the drawings' browser check T72c after this block's change to
+  `density` (the implementer's permission check refused the command; not run on its behalf; with the
+  user).
 
 ## 6. Pipeline entry points
 
