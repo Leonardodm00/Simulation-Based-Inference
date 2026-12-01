@@ -114,13 +114,23 @@ checkScene('after the forward pass');
 // the search's ranges (D-232 V4.3): the range scene draws ONLY the two ends; the model scene never draws them
 const visibleOf = layer => { const reg = E._t.reg; let on = 0; Object.keys(reg).forEach(k => { const r = reg[k]; if (r.it.layer === layer && r.obj.visible && (r.obj.userData.alpha == null || r.obj.userData.alpha > 0.01)) on++; }); return on; };
 E.setView({ scene: 'range' }); settle(1.5);
-E.setRangeBox({ lo: { d: 3, wm: 1.5, fam: 1, E: 8, fus: 0, pool: 0, K: 4, hf: 64 }, hi: { d: 5, wm: 2.5, fam: 0, E: 16, fus: 1, pool: 1, K: 12, hf: 256 }, loText: 'smallest', hiText: 'largest' }); settle(2);
+E.setRangeBox({ lo: { d: 3, wm: 1.5, fam: 1, E: 8, fus: 0, pool: 0, K: 4, hf: 64 }, hi: { d: 5, wm: 2.5, fam: 0, E: 16, fus: 1, pool: 1, K: 12, hf: 256 }, loText: 'smallest', hiText: 'largest', loFlowText: 'smallest flow', hiFlowText: 'largest flow' }); settle(2);
 const rr = E._t.reg; need(rr.rgmin && rr.rgmax && rr['lab:rgmin'] && rr['lab:rgmin'].it.sig.indexOf('smallest') >= 0 && rr['lab:rgmax'].it.sig.indexOf('largest') >= 0, 'range box applied, both ends labelled');
 const Ahi = builderArch(Object.assign({}, base, { d: 5, wm: 2.5, fam: 0, E: 16, fus: 1, pool: 1, K: 12, hf: 256 }));
-const nmax = rr.rgmax.obj.children.length, wantMax = 1 + Ahi.nb;   // the previous drawing: the encoder's stem and blocks as outlines   // a fill and a 4-sided frame for: stem, blocks, the head's slices (3 ops x every stage), cat and z, 12 transforms
+const nmax = rr.rgmax.obj.children.length, wantMax = 1 + Ahi.nb;   // the previous drawing: the encoder's stem and blocks as outlines
 need(nmax === wantMax, 'largest outline: the stem and the 32 blocks (' + nmax + ' vs ' + wantMax + ')');
 need(rr.rgmax.obj.position.z > rr.rgmin.obj.position.z + 1 && rr.rgmin.obj.position.z === 6.2, 'the two outlines where the previous drawing put them: in front of the model, the largest further forward');
-need(visibleOf('range') === 4 && visibleOf('main') === 0 && visibleOf('label') === 0 && visibleOf('ghost') === 0 && visibleOf('loss') === 0, 'range scene: only the two ends and their labels (' + ['range', 'main', 'label', 'ghost', 'loss'].map(visibleOf).join(', ') + ')');
+// the flow of each end (D-235): frames of the noise, the K transforms and the box, each transform's conditioner and spline,
+// built from the end's own transforms; on the end's row (same z as its encoder), after its own embedding
+const fmin = rr.rgfmin, fmax = rr.rgfmax;
+need(fmin && fmax && fmin.obj.children.length === (4 + 2) + 2 * 4 && fmax.obj.children.length === (12 + 2) + 2 * 12, 'flow outlines of both ends: 4 and 12 transforms (' + (fmin && fmin.obj.children.length) + ', ' + (fmax && fmax.obj.children.length) + ')');
+need(fmin.obj.position.z === rr.rgmin.obj.position.z && fmax.obj.position.z === rr.rgmax.obj.position.z, 'each end\'s flow on its end\'s row');
+{ const xs = o => { const b = new THREE.Box3().expandByObject(o); return [b.min.x, b.max.x]; };
+  need(xs(fmin.obj)[0] > xs(rr.rgmin.obj)[1] && xs(fmax.obj)[0] > xs(rr.rgmax.obj)[1], 'each end reads encoder then flow, left to right'); }
+need(rr['lab:rgfmin'] && rr['lab:rgfmax'] && rr['lab:rgfmax'].it.sig.indexOf('largest flow') >= 0, 'the flows labelled');
+{ const lines = o => { let n2 = 0; o.traverse(q => { if (q.isLineSegments && q.geometry.attributes.position) n2 += q.geometry.attributes.position.count; }); return n2; };
+  need(lines(fmax.obj) / 12 > lines(fmin.obj) / 4, 'the larger hidden features draw more conditioner connections per transform'); }
+need(visibleOf('range') === 8 && visibleOf('main') === 0 && visibleOf('label') === 0 && visibleOf('ghost') === 0 && visibleOf('loss') === 0, 'range scene: only the two ends (encoder and flow) and their labels (' + ['range', 'main', 'label', 'ghost', 'loss'].map(visibleOf).join(', ') + ')');
 E.play(); need(!E._t.playing(), 'no forward pass in the range scene');
 checkScene('range box');
 E.setView({ scene: 'model' }); settle(1.5);
