@@ -159,7 +159,7 @@ async function main() {
     await sleep(500);
     // a new span: the panels' keys change while the engine is busy
     await click('[data-tour=rail-settings]'); await sleep(200);
-    await ev("(function(){var h=document.querySelector('[data-tour=span-end]');h.focus();for(var i=0;i<10;i++)h.dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowLeft',bubbles:true}));})()");
+    for (let i = 0; i < 10; i++) { await ev("(function(){var h=document.querySelector('[data-tour=span-end]');h.focus();h.dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowLeft',bubbles:true}));})()"); await sleep(80); }
     await sleep(1500);
     obs.steps.held = { job: jobId, panels: (await diag()).panels, statusJob: await text('[data-tour=status-job]'), span: await text('[data-tour=status-span]') };
     await shot('04_held');
@@ -194,8 +194,9 @@ async function main() {
       const ok = await ev("(function(){var L=Array.from(document.querySelectorAll('[data-tour=panel-list] button'));var b=L.filter(function(x){return x.firstChild&&x.firstChild.textContent.trim()===" + JSON.stringify(q[1]) + "})[0];if(!b)return false;b.click();return true})()");
       if (!ok) throw new Error('no panel ' + q[1] + ' in the list'); await sleep(120); }
     await click('[data-tour=sheet-close]'); await idle(120000);
+    await click('[data-tour=more-train]'); await sleep(150); const trainStats = await text('[data-tour=train-stats]'); await click('[data-tour=more-train]');
     obs.steps.arranged = { calls: await callsSince(n1), shown: await ev("Array.from(document.querySelectorAll('section.pnl')).map(function(s){return s.getAttribute('data-tour')})"),
-      panels: (await diag()).panels, trainStats: await text('[data-tour=train-stats]'), sum: await texts('[data-tour=sum-row]'), sumScope: await text('[data-tour=summary-scope]') };
+      panels: (await diag()).panels, trainStats: trainStats, sum: await texts('[data-tour=sum-row]'), sumScope: await text('[data-tour=summary-scope]') };
     await shot('07_own');
 
     // ---------------------------------------------------------------- 5. exclude an electrode (picked on the probe), then include it again
@@ -204,6 +205,7 @@ async function main() {
       "var o={bubbles:true,clientX:r.left+q.x+q.cs/2,clientY:r.top+q.y+q.cs/2,pointerId:1};c.dispatchEvent(new PointerEvent('pointerdown',o));c.dispatchEvent(new PointerEvent('pointerup',o));})()");
     await sleep(200);
     obs.steps.picked = await ev("window.__app.analysis.sel");
+    obs.steps.pickDebug = await ev("JSON.stringify({cells: (window.__app.analysis.probeCells || []).slice(0, 2), shown: Array.from(document.querySelectorAll('section.pnl')).map(function(s){return s.getAttribute('data-tour')}), cv: !!document.querySelector('canvas[data-cv=probe]'), more: window.__app.shell.page().instance.state.more, hover: window.__app.shell.page().instance.state.hover})");
     await click('[data-tour=more-probe]'); await sleep(150);
     await click('[data-tour=exclude]'); await idle(120000);
     obs.steps.excluded = { calls: await callsSince(n1), legend: await texts('[data-tour=probe-legend] .lg span'), status: await texts('[data-tour=status-state] button') };

@@ -319,8 +319,10 @@ def _common(obs, expected_net=()):
     for m in obs["console"]:
         if m["type"] not in ("error", "pageerror", "assert", "warning", "warn"):
             continue
+        if m.get("url", "").startswith("pptr:"):
+            continue                   # the driver's own evaluation (its audit reads the canvases' pixels)
         st = re.search(r"status of (\d+)", m["text"])
-        if st and st.group(1) in expected_net:
+        if st and (st.group(1), m.get("url", "")[len(base):]) in expected_net:
             continue
         problems.append(m)
     assert not problems, problems[:5]
@@ -363,7 +365,9 @@ def test_t52b_raw():
     held = _Held(wb, hold, [rel, rel2])
     obs = _serve_and_drive(wb, "raw", pdir, {"hold": hold, "release": rel, "release2": rel2, "other": "rec_B"})
     wb.detect = held.orig
-    _common(obs, expected_net=("409",))
+    # the refusals the scenario provokes: the engine busy with the held detection (409, any call), the burst setting refused (400)
+    busy = set(("409", q["url"][len(obs["_base"]):]) for q in obs["requests"] if "/api/call/" in q["url"])
+    _common(obs, expected_net=busy | {("400", "/api/call/workbench/set_settings")})
     st = obs["steps"]
     fin = st["final"]
     assert fin["app"] == {"errors": [], "warnings": [], "missing": []}, fin["app"]
@@ -453,7 +457,7 @@ def test_t52b_raw():
     # 5. excluding the electrode picked: the setting sent, the legend from the engine, then included again
     ex = st["excluded"]
     picked = st["picked"]
-    assert len(picked) == 1, picked
+    assert len(picked) == 1, (picked, st.get("pickDebug"))
     sc = _calls(ex["calls"], "set_settings")
     assert sc and sc[0]["args"] == {"changes": {"excluded": picked}}, sc
     assert "1 excluded" in ex["legend"], ex["legend"]
@@ -462,9 +466,10 @@ def test_t52b_raw():
     # 6. a refused setting: the engine's line, the control back to the value in force
     rf = st["refused"]
     sc = _calls(rf["calls"], "set_settings")
-    assert sc and sc[-1]["args"] == {"changes": {"bursts": {"min_spikes": 1}}}, sc
+    sent = dict(wb.settings()["bursts"], min_spikes=1)       # the five thresholds, one changed
+    assert sc and sc[-1]["args"] == {"changes": {"bursts": sent}}, sc
     try:
-        wb.set_settings({"bursts": {"min_spikes": 1}})
+        wb.set_settings({"bursts": sent})
         raise AssertionError("the engine accepted min_spikes 1")
     except ValueError as err:
         line = str(err)
@@ -516,6 +521,8 @@ def test_t52b_raw():
 def test_t52c_trains():
     pdir = _need_browser()
     wb = _trains_engine()
+    wb.open("trains_C")
+    wb.set_settings({"extraction": dict(TWB.EXTRACTION), "W": 25})     # the extractor's 9 x 9 subsets need more electrodes
     obs = _serve_and_drive(wb, "trains", pdir)
     _common(obs)
     st = obs["steps"]
@@ -553,7 +560,8 @@ def main():
                 rows.append((name, "SKIP", str(exc), time.time() - t1))
             except AssertionError as exc:
                 bad += 1
-                rows.append((name, "FAIL", str(exc)[:4000], time.time() - t1))
+                where = traceback.extract_tb(exc.__traceback__)[-1]
+                rows.append((name, "FAIL", ("line %d: " % where.lineno) + str(exc)[:4000], time.time() - t1))
             except Exception:
                 bad += 1
                 rows.append((name, "ERROR", traceback.format_exc()[-4000:], time.time() - t1))

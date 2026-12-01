@@ -212,6 +212,7 @@ _recList() { var self = this, e = this._data().get('recs?', function () { self._
 // the recording: the one chosen here, else the engine's current one (the recording travels between the two layouts), else the first
 _rec() { var self = this, L = this._recList(), r = this.state.rec; if (!L || !L.length) return null;
   if (L.some(function (x) { return x.name === r; })) return r;
+  var open = L.filter(function (x) { return x.open; }); if (!open.length) return L[0].name; if (open.length === 1) return open[0].name;
   var c = this._data().get('cur?', function () { self._log('describe', {}); return self._q(function () { return self._api().call(self._eng(), 'describe', {}); }); });
   if (c.state === 'computing') return null;
   var nm = c.state === 'ready' && c.value ? c.value.name : null; return L.some(function (x) { return x.name === nm; }) ? nm : L[0].name; }
@@ -522,8 +523,8 @@ _esc() { var s = this.state; if (s.wfOpen || s.recOpen) { this.setState({ wfOpen
   if (s.more) { this.setState({ more: null }); return true; } if (s.page) { this.setState({ page: null }); return true; } if (s.expand) { this.setState({ expand: null }); return true; } return false; }
 // ------------------------------------------------------------------ metadata and state (G4, G4a, G4b, R5, R7; block 69 with block 74's calls and reprs)
 _pretty(k) { var t = String(k).replace(/^get_/, '').replace(/[_]+/g, ' ').replace(/\(\)$/, '').trim(); return t.charAt(0).toUpperCase() + t.slice(1); }
-_plainName(dotted, leaf, calls) { var L = this._T().labels, call = calls && calls[dotted], it = call ? (L.items[call] || L.items[String(call).replace(/\(segment_index=0\)/, '()')]) : null;
-  if (it) return { name: it.name, unit: it.unit || '', lib: call };
+_plainName(dotted, leaf, calls, tail) { var L = this._T().labels, call = calls && calls[dotted], it = call ? (L.items[call] || L.items[String(call).replace(/\(segment_index=0\)/, '()')]) : tail ? L.items[tail] || null : null;
+  if (it) return { name: it.name, unit: it.unit || '', lib: call || tail };
   var sk = (L.subkeys || {})[leaf]; return { name: sk || this._pretty(leaf), unit: '', lib: call || leaf }; }
 _plainVal(v, unit, key) { var THIN = '\u2009', self = this, num = function (x) { if (Number.isInteger(x)) return Math.abs(x) >= 1000 ? (x < 0 ? '-' : '') + String(Math.abs(x)).replace(/\B(?=(\d{3})+(?!\d))/g, THIN) : String(x); return String(Number(x.toPrecision(6))); };
   if (v === null || v === undefined) return '\u2014'; if (v === true) return 'yes'; if (v === false) return 'no';
@@ -535,7 +536,7 @@ _plainVal(v, unit, key) { var THIN = '\u2009', self = this, num = function (x) {
   if (typeof v === 'object') { var k = Object.keys(v); return k.length ? num(k.length) + ' entries' : '\u2014'; }
   return String(v); }
 _metaGroups(M) { var self = this, exp = this._li() >= 2, calls = M.calls || {}, reprs = M.reprs || {}, q = String(this.state.metaQ || '').toLowerCase(), G = [];
-  var rowOf = function (dotted, leaf, v, depth, head) { var P = self._plainName(dotted, leaf, calls), sub = [];
+  var rowOf = function (dotted, leaf, v, depth, head, tail) { var P = self._plainName(dotted, leaf, calls, tail), sub = [];
     if (!exp && v && typeof v === 'object' && !Array.isArray(v) && !v.shape && Object.keys(v).length && Object.keys(v).length <= 12 && Object.keys(v).every(function (k) { return v[k] === null || typeof v[k] !== 'object'; }))
       sub = Object.keys(v).map(function (k) { var P2 = self._plainName(dotted + '.' + k, k, calls); return { name: P2.name, v: self._plainVal(v[k], P2.unit, k) }; });
     var val = exp ? (reprs[dotted] !== undefined ? String(reprs[dotted]) : JSON.stringify(v)) : sub.length ? '' : self._plainVal(v, P.unit, leaf);
@@ -556,11 +557,13 @@ _metaGroups(M) { var self = this, exp = this._li() >= 2, calls = M.calls || {}, 
   simple('meta_annotations', 'Annotations', M.annotations, 'annotations.');
   (M.probe || []).forEach(function (p, i) { simple('meta_probe', 'Probe' + ((M.probe || []).length > 1 ? ' ' + (i + 1) : ''), p, 'probe.' + i + '.'); });
   if (M.source) simple('meta_recording', 'Source', M.source, 'source.');
-  if (M.provenance) { var N = this._T().labels.nesting, rows = [], walk = function (o, pre, depth) { Object.keys(o).forEach(function (k) { var v = o[k], dotted = pre + k;
+  // R7, G4c: the provenance's nesting -- each "kwargs.recording." is one step back into the input; a key's plain name is its tail's
+  if (M.provenance) { var N = this._T().labels.nesting, rows = [], hd = function (depth) { return depth < N.headings.length ? N.headings[depth] : N.headings[N.headings.length - 1] + ' ' + depth; };
+    var walk = function (o, pre, depth) { Object.keys(o).forEach(function (k) { var v = o[k], dotted = pre + k;
       if (k === 'kwargs' && v && typeof v === 'object') { Object.keys(v).forEach(function (k2) { var v2 = v[k2];
         if (k2 === 'recording' && v2 && typeof v2 === 'object' && !Array.isArray(v2)) walk(v2, dotted + '.recording.', depth + 1);
-        else rows.push(rowOf(dotted + '.' + k2, k2, v2, depth, N.headings[Math.min(depth, N.headings.length - 1)])); }); }
-      else rows.push(rowOf(dotted, k, v, depth, N.headings[Math.min(depth, N.headings.length - 1)])); }); };
+        else rows.push(rowOf(dotted + '.' + k2, k2, v2, depth, hd(depth), 'kwargs.' + k2)); }); }
+      else rows.push(rowOf(dotted, k, v, depth, hd(depth), k)); }); };
     walk(M.provenance, 'provenance.', 0); rows.sort(function (a, b) { return a.depth - b.depth; });
     rows = heads(filt(g4a(rows))); if (rows.length) G.push({ id: 'meta_provenance', title: 'Provenance', rows: rows, hasRows: true, hasTable: false, table: { head: [], rows: [] } }); }
   return G.filter(function (g) { return g.hasRows || g.hasTable; }); }
@@ -662,8 +665,8 @@ renderVals() {
   var bset = (d.settings && d.settings.bursts) || {}, burstSet = BUR.map(function (q) { var ctl = 'bursts.' + q[0], dr = s.drafts[ctl], v = dr !== undefined ? dr : String(bset[q[0]]);
     return { label: q[2], sym: q[5], value: v, text: String(bset[q[0]]), unit: q[3], step: q[4], ctl: ctl, err: s.setErr[ctl] || '', hasErr: !!s.setErr[ctl],
       input: function (ev) { var dd = Object.assign({}, self.state.drafts); dd[ctl] = String(ev.target.value); self.setState({ drafts: dd }); },
-      commit: function (ev) { if (ev && ev.type === 'keydown' && ev.key !== 'Enter') return; var raw = self.state.drafts[ctl]; if (raw === undefined) return; var num = Number(raw), ch = {};
-        ch[q[0]] = raw === '' || !isFinite(num) ? raw : num; self._setSettings(ctl, { bursts: ch }); }, info: ib(q[1]) }; });
+      commit: function (ev) { if (ev && ev.type === 'keydown' && ev.key !== 'Enter') return; var raw = ev && ev.target && ev.target.value !== undefined ? String(ev.target.value) : self.state.drafts[ctl]; if (raw === undefined || raw === String(bset[q[0]])) return; var num = Number(raw), ch = {};
+        ch[q[0]] = raw === '' || !isFinite(num) ? raw : num; self._setSettings(ctl, { bursts: Object.assign({}, bset, ch) }); }   // the engine takes the five together, info: ib(q[1]) }; });
   var computedChips = this._STATS().filter(function (dd) { return dd[5] <= li; }).map(function (dd) { var on = cp.indexOf(dd[0]) >= 0;
     return Object.assign(chip(self._statLabel(dd), on, function () { var c2 = self._computed().slice(); if (on) { if (c2.length > 1) c2 = c2.filter(function (k) { return k !== dd[0]; }); } else c2 = self._STATS().map(function (x) { return x[0]; }).filter(function (k) { return c2.indexOf(k) >= 0 || k === dd[0]; }); self.setState({ computed: c2 }); }), { info: ib(dd[1]) }); });
   var cmpOffered = L.length > 1, cmpChips = L.map(function (r) { var on = names.indexOf(r.name) >= 0, open = r.name === rec;
