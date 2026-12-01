@@ -129,7 +129,7 @@ function idsOk(vv, tag) { infosIn(vv).forEach(x => { shownIds.add(x.id); need(x.
 // card above the status bar
 let pressed = 0;
 function pressAll(k, tag) { const vv0 = k.renderVals(); if (!vv0.explainOn) return; resolveAll(vv0, tag); const shown = renderedInfos.slice();
-  need(shown.length > 0, tag + ': some i rendered');
+  need(shown.length > 0 || k._page() === 'tours' || !!k._zoomP() || !k._rmShown() || !(k._rm().prep || k._rm().an || k._rm().view), tag + ': some i rendered');   // none where no parameter is in view: the tutorials' list, an expanded trace, the right menu as a strip or with every pane collapsed
   shown.forEach(inf => { if (!inf.show) return; const st0 = k.state; inf.go(); const vv = k.renderVals(); resolveAll(vv, tag + ' i ' + inf.id); pressed++;
     const E = k._explain(inf.id, k._layer()), where = vv.showExSheet ? 'sheet' : vv.showExBar ? 'bar' : vv.panels.some(p => p.exOn) ? 'more' : vv.pkExOn ? 'pick' : null;
     need(lastRendered.has('explain-card') && vv.exTitleS.map(g => g.t).join('') === k._segs(E.name).map(g => g.t).join('') && vv.exSections.length > 0 && where !== null
@@ -161,6 +161,7 @@ for (const [ri, k] of RECK.entries()) {
   const nm = ri ? 'culture_03' : 'culture_01';
   [['nothing run', () => {}], ['preprocessed', () => { if (k._kind() === 'raw') { k._runPre(); settle(k); } }], ['every analysis', () => { runAll(k); }]].forEach(([lab, act]) => { act();
     PAGES.forEach(pg => sweep(k, nm + ' ' + lab + ' page ' + pg, { page: pg }));
+    k.setState({ page: null });
     PRESETS.forEach(ps => { k._pickPreset(ps); settle(k); sweep(k, nm + ' ' + lab + ' ' + ps);
       k.renderVals().panels.forEach(p => { k.setState({ more: p.id }); canv(k); const vv = k.renderVals(); resolveAll(vv, nm + ' ' + lab + ' ' + ps + ' more ' + p.id); idsOk(vv, 'more ' + p.id); states.n++; }); k.setState({ more: null }); });
     k._pickPreset('Traces'); settle(k);
