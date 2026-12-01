@@ -65,12 +65,20 @@ _setSp(sp, rebuildModel) {
 _syncSpace(sp) {
   if (!this._eng) return;
   var R = this._rangeEnds(sp);
-  this._eng.setRangeBox({ lo: { d: R.lo.d, wm: R.lo.wm }, hi: { d: R.hi.d, wm: R.hi.wm }, loText: R.loText, hiText: R.hiText });
+  this._eng.setRangeBox({ lo: R.patchLo, hi: R.patchHi, loText: R.loText, hiText: R.hiText, loFlowText: R.loFlowText, hiFlowText: R.hiFlowText });
 }
 _rangeEnds(sp) {             // the two ends of the current ranges, drawn as the builder always drew the search's range (D-234:
   // the previous drawing): the encoders of the lowest and the highest depth and multiplier, as outlines, with these labels
-  var D = this._spDerived(sp), b = D.box, n = this._n.bind(this);
-  return { lo: b.lo, hi: b.hi, loText: 'smallest of the space · depth ' + b.dLo + ', ×' + b.wmLo.toFixed(2) + ' · ' + n(b.pLo),
+  var D = this._spDerived(sp), b = D.box, n = this._n.bind(this), hp = this._hp();
+  // the flow's ends (D-235): transforms and hidden features at the low and the high end of their ranges, as the side panel
+  // shows them ("held" when not searched); the conditioners' hidden layers and the spline bins are values of the
+  // configuration, not axes of the space: held by every search, the same at both ends
+  var hold = function (k) { return (sp.ax[k] || {}).mode !== 'search' ? ' (held)' : ''; };
+  var flowTxt = function (w, h, F) { return w + ' of the space · ' + h.K + ' transforms' + hold('num_transforms') + ', ' + h.hf + ' hidden features' + hold('hidden_features') +
+    ', ' + (hp.hl > 0 ? hp.hl : 'sbi default') + ' hidden layers (held), ' + hp.bins + ' bins (held) · flow ' + n(F); };
+  var patch = function (h) { return { d: h.d, wm: h.wm, K: h.K, hf: h.hf, hl: hp.hl, bins: hp.bins }; };
+  return { lo: b.lo, hi: b.hi, patchLo: patch(b.lo), patchHi: patch(b.hi), loFlowText: flowTxt('smallest', b.lo, b.fLo), hiFlowText: flowTxt('largest', b.hi, b.fHi),
+           fLo: b.fLo, fHi: b.fHi, loText: 'smallest of the space · depth ' + b.dLo + ', ×' + b.wmLo.toFixed(2) + ' · ' + n(b.pLo),
            hiText: 'largest of the space · depth ' + b.dHi + ', ×' + b.wmHi.toFixed(2) + ' · ' + n(b.pHi), tLo: b.tLo, tHi: b.tHi, pLo: b.pLo, pHi: b.pHi, D: D };
 }
 _round(a, v) {
@@ -142,7 +150,7 @@ _spDerived(sp) {
     nAll++; if (k >= 0 && k < A.stages.length - 1) nC++;
   }
   return { S: S, def: def, rule: dd.rule, cur: cur, ov: ov, probs: probs, free: free, camps: camps, ap: ap,
-           box: { dLo: lo.d, dHi: hi.d, wmLo: lo.wm, wmHi: hi.wm, pLo: aLo.enc, pHi: aHi.enc, tLo: aLo.total, tHi: aHi.total, lo: lo, hi: hi, collapse: nAll ? nC / nAll : 0 },
+           box: { dLo: lo.d, dHi: hi.d, wmLo: lo.wm, wmHi: hi.wm, pLo: aLo.enc, pHi: aHi.enc, fLo: aLo.flow.params, fHi: aHi.flow.params, tLo: aLo.total, tHi: aHi.total, lo: lo, hi: hi, collapse: nAll ? nC / nAll : 0 },
            valid: !probs.length };
 }
 _spSugg(a, sp, D) {
@@ -406,9 +414,9 @@ _spVals() {
       .map(function (r) { return { k: segs(r[0]), v: segs(r[1]) }; }),
     copyLabel: s.copied ? 'Copied' : (s.copyFail ? 'Select the text to copy' : 'Copy the block'),
     copyCfg: function () { self._copyCfg(); },
-    rgLoText: R.loText, rgHiText: R.hiText, rgLoN: 'encoder ' + this._n(R.pLo), rgHiN: 'encoder ' + this._n(R.pHi),
+    rgLoText: R.loText, rgHiText: R.hiText, rgLoN: 'encoder ' + this._n(R.pLo) + ' · flow ' + this._n(R.fLo), rgHiN: 'encoder ' + this._n(R.pHi) + ' · flow ' + this._n(R.fHi),
     hudSpace: [['Searched axes', D.free.map(function (f) { return lab(f.name) + ' ' + f.free; }).join(' · ')], ['Trials per search', String(total)],
-               ['Parameters', this._n(R.tLo) + ' – ' + this._n(R.tHi)]].map(function (r) { return { k: r[0], v: r[1] }; }),
+               ['Encoder', this._n(R.pLo) + ' – ' + this._n(R.pHi)], ['Flow', this._n(R.fLo) + ' – ' + this._n(R.fHi)]].map(function (r) { return { k: r[0], v: r[1] }; }),
     hudProb: D.probs.length ? D.probs.length + ' problem' + (D.probs.length > 1 ? 's' : '') : '', hasHudProb: D.probs.length > 0
   };
 }

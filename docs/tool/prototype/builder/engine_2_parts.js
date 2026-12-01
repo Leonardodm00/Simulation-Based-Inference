@@ -273,11 +273,8 @@ function makeFrame(kind, k, K) {      // kind: 'base' | 'tr' | 'box'
   g.userData.points = pts; g.userData.xy = xy; g.userData.scale = scale;
   return g;
 }
-function makeCond(k, A) {            // the conditioner: a masked MLP, drawn in the frame's plane.  Degrees as in MADE
-  // (Germain et al. 2015): parameter p has the degree of its place in this transform's order; a hidden unit of degree
-  // h hears inputs of degree <= h and the context (the embedding) always; the output of parameter p hears hidden units
-  // of degree < its own.  Degree-0 units hear the context alone, so the first parameter's spline depends on z only.
-  var g = new T.Group(), D = Math.min(A.flow.D, 6), nl = Math.min(A.flow.hlEff, 6), nh = Math.max(4, Math.min(9, Math.round(A.flow.hf / 28)));
+function condLayout(k, A) {         // the conditioner's nodes and connections (used by makeCond and by the range's flow)
+  var D = Math.min(A.flow.D, 6), nl = Math.min(A.flow.hlEff, 6), nh = Math.max(4, Math.min(9, Math.round(A.flow.hf / 28)));
   var order = []; for (var q = 0; q < D; q++) order.push(q);          // at most 6 parameters drawn
   if (k % 2 === 0) order.reverse();
   var degIn = []; order.forEach(function (p, pos) { degIn[p] = pos + 1; });
@@ -300,6 +297,13 @@ function makeCond(k, A) {            // the conditioner: a masked MLP, drawn in 
     }
   }
   var ci;
+  return { D: D, cols: cols, nodePos: nodePos, seg: seg, y0: y0, y1: y1, z0: z0, z1: z1 };
+}
+function makeCond(k, A) {            // the conditioner: a masked MLP, drawn in the frame's plane.  Degrees as in MADE
+  // (Germain et al. 2015): parameter p has the degree of its place in this transform's order; a hidden unit of degree
+  // h hears inputs of degree <= h and the context (the embedding) always; the output of parameter p hears hidden units
+  // of degree < its own.  Degree-0 units hear the context alone, so the first parameter's spline depends on z only.
+  var g = new T.Group(), C = condLayout(k, A), D = C.D, cols = C.cols, nodePos = C.nodePos, seg = C.seg, y0 = C.y0, y1 = C.y1, z0 = C.z0, z1 = C.z1;
   var geo = new T.BufferGeometry(); geo.setAttribute('position', new T.Float32BufferAttribute(seg, 3));
   var lines = new T.LineSegments(geo, lineMat(pal.dark ? col(pal.accent) : col(pal.muted), pal.dark ? 0.3 : 0.35));
   g.add(lines);
@@ -320,10 +324,14 @@ function makeCond(k, A) {            // the conditioner: a masked MLP, drawn in 
   g.userData.lines = lines; g.userData.inst = inst;
   return g;
 }
-function makeSpline(k, bins) {       // the transform's spline, drawn below its frame
-  var g = new T.Group(), sp = rqs(bins, 100 + k), s = 1.5, yb = YC - FS / 2 - 0.4 - s, zc = 0, pts = [];
+function splinePts(k, bins) {        // the spline's curve (used by makeSpline and by the range's flow)
+  var sp = rqs(bins, 100 + k), s = 1.5, yb = YC - FS / 2 - 0.4 - s, zc = 0, pts = [];
   for (var i = 0; i <= 120; i++) { var x = -sp.B * 1.15 + i / 120 * 2.3 * sp.B, y = sp.f(x);
     pts.push(new T.Vector3(0, yb + (y / sp.B / 1.15 + 1) / 2 * s, zc + (x / sp.B / 1.15) * s / 2)); }
+  return { sp: sp, s: s, yb: yb, zc: zc, pts: pts };
+}
+function makeSpline(k, bins) {       // the transform's spline, drawn below its frame
+  var g = new T.Group(), L = splinePts(k, bins), sp = L.sp, s = L.s, yb = L.yb, zc = L.zc, pts = L.pts, i;
   g.add(new T.Line(new T.BufferGeometry().setFromPoints(pts), lineMat(pal.dark ? hdr(col(pal.accent), 1.3) : col(pal.accent), 1)));
   var ax = new T.LineSegments(new T.BufferGeometry().setFromPoints([new T.Vector3(0, yb, -s / 2), new T.Vector3(0, yb, s / 2),
     new T.Vector3(0, yb, -s / 2), new T.Vector3(0, yb + s, -s / 2)]), lineMat(col(pal.muted), 0.5));
@@ -400,6 +408,20 @@ function makeRange(Pr, label2, colr) {   // the outline of one end of the search
     if (b.zone !== 'enc') return;
     var e = new T.LineSegments(GEO.edges, lineMat(colr, 0.55)); e.scale.set(b.d.sx, b.d.sy, b.d.sz);
     e.position.set(b.x, YC, 0); g.add(e);
+  });
+  return g;
+}
+function makeRangeFlow(Pr, A, colr) {   // the flow of one end of the search's range, as an outline: the frames of the
+  // noise, of each transform and of the box (the model view's rounded squares), each transform's conditioner (its MLP's
+  // connections, which follow the hidden layers and features) and its spline (which follows the bins); lines only
+  var g = new T.Group(), xs = [Pr.base.x].concat(Pr.tr.map(function (f) { return f.x; })).concat([Pr.box.x]);
+  xs.forEach(function (x) {
+    var ol = new T.LineLoop(new T.BufferGeometry().setFromPoints(roundedSquare(FS, 0.3, 6)), lineMat(colr, 0.55));
+    ol.position.set(x, YC, 0); g.add(ol); });
+  Pr.tr.forEach(function (f) {
+    var C = condLayout(f.k, A), geo = new T.BufferGeometry(); geo.setAttribute('position', new T.Float32BufferAttribute(C.seg, 3));
+    var ln = new T.LineSegments(geo, lineMat(colr, 0.3)); ln.position.set(f.x, 0, 0); g.add(ln);
+    var sl = new T.Line(new T.BufferGeometry().setFromPoints(splinePts(f.k, A.flow.bins).pts), lineMat(colr, 0.55)); sl.position.set(f.x, 0, 0); g.add(sl);
   });
   return g;
 }

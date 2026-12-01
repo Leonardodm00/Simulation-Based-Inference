@@ -161,7 +161,11 @@ NUM.forEach(k => { const a = S0.BY[k], dom = c._dom(a);
 // the range render follows the heads; the instance and the range are never shown together
 need(c._view().scene === 'range', 'V4.3: the drawing\'s scene in Search ranges is the range');
 const RE = c._rangeEnds(c._sp()); need(/^smallest of the space · depth \d, ×/.test(RE.loText) && /^largest of the space · depth \d, ×/.test(RE.hiText) && RE.tLo <= RE.tHi, 'V4.3: the two ends labelled smallest and largest ' + RE.loText + ' | ' + RE.hiText);
-need(V().rgLoN === 'encoder ' + c._n(RE.pLo) && V().rgHiN === 'encoder ' + c._n(RE.pHi), 'V4.3: the legend names the two ends');
+need(V().rgLoN === 'encoder ' + c._n(RE.pLo) + ' · flow ' + c._n(RE.fLo) && V().rgHiN === 'encoder ' + c._n(RE.pHi) + ' · flow ' + c._n(RE.fHi), 'V4.3: the legend names the two ends, encoder and flow');
+{ const D9 = c._spDerived(c._sp()); need(RE.patchLo.K === D9.cur.num_transforms[0] && RE.patchHi.K === D9.cur.num_transforms[D9.cur.num_transforms.length - 1] && RE.patchLo.hf === D9.cur.hidden_features[0] && RE.patchHi.hf === D9.cur.hidden_features[D9.cur.hidden_features.length - 1]
+    && RE.patchLo.hl === c._hp().hl && RE.patchHi.bins === c._hp().bins && /^smallest of the space · \d+ transforms, \d+ hidden features, .* hidden layers \(held\), \d+ bins \(held\) · flow /.test(RE.loFlowText),
+  'D-235: the flow\'s ends are the ranges\' ends as the panel shows them ' + RE.loFlowText);
+  need(V().hudSpace.some(h => h.k === 'Flow' && h.v === c._n(RE.fLo) + ' – ' + c._n(RE.fHi)) && V().hudSpace.some(h => h.k === 'Encoder'), 'D-235: the panel below names the flow\'s parameters beside the encoder\'s'); }
 // "Show an instance"
 c.setState({ sp: null }); v = V(); v.showInstance(); v = V(); resolveAll(v, 'instance');
 need(c._mode() === 'model' && v.modeModel && !v.modeRanges && v.instOn && c._view().scene === 'model' && !v.rgGroups, 'V4.4: the instance replaces the range: model scene, ranges hidden');
@@ -291,14 +295,17 @@ function flushT() { [c._hpT, c._spT].forEach(t => { if (t && t._onTimeout) t._on
 function shown(layer) { const reg = c._eng._t.reg; let on = 0; Object.keys(reg).forEach(k => { const r = reg[k]; if (r.it.layer === layer && r.obj.visible && (r.obj.userData.alpha == null || r.obj.userData.alpha > 0.01)) on++; }); return on; }
 if (c._eng) {
   tickE(60); flushT(); tickE(40);
-  need(c._eng.scene() === 'range' && shown('range') === 4 && shown('main') === 0 && shown('label') === 0, 'V4.3: Search ranges draws only the two ends (' + shown('range') + ' range, ' + shown('main') + ' model)');
+  need(c._eng.scene() === 'range' && shown('range') === 8 && shown('main') === 0 && shown('label') === 0, 'V4.3: Search ranges draws only the two ends (' + shown('range') + ' range, ' + shown('main') + ' model)');
   const calls = []; const sr = c._eng.setRangeBox; c._eng.setRangeBox = function (b) { calls.push(b); return sr.apply(this, arguments); };
   openAll(c); row('depth_exponent').setHi(ev(4)); flushT(); tickE(30);
   const last = calls[calls.length - 1];
   need(calls.length >= 1 && last.hi.d === 4 && /^largest of the space · depth 4,/.test(last.hiText), 'V4.3: a head moved, the largest end follows: ' + JSON.stringify(last && last.hi) + ' ' + (last && last.hiText));
+  row('num_transforms').setHi(ev(9)); flushT(); tickE(30); need(calls[calls.length - 1].hi.K === 9 && /^largest of the space · 9 transforms/.test(calls[calls.length - 1].hiFlowText) && c._eng._t.reg.rgfmax.obj.children.length === (9 + 2) + 2 * 9, 'D-235: a flow head moved, the largest flow follows (' + calls[calls.length - 1].hiFlowText + ')');
+  row('hidden_features').swToggle(); flushT(); tickE(30); { const q = calls[calls.length - 1]; need(q.lo.hf === q.hi.hf && /hidden features \(held\)/.test(q.loFlowText) && /hidden features \(held\)/.test(q.hiFlowText), 'D-235: hidden features held: the same at both ends, said "held"'); }
+  row('hidden_features').swToggle(); flushT(); tickE(30);
   row('width_multiplier').setLo(ev(1.8)); flushT(); tickE(30); need(Math.abs(calls[calls.length - 1].lo.wm - 1.8) < 1e-9 && /×1\.80/.test(calls[calls.length - 1].loText), 'V4.3: the smallest end follows the multiplier\'s low head (the previous drawing outlines the encoder by depth and multiplier)');
   V().showInstance(); tickE(60);
-  need(c._eng.scene() === 'model' && shown('range') === 0 && shown('main') > 10, 'V4.4: the instance alone (' + shown('range') + ' range, ' + shown('main') + ' model)');
+  need(c._eng.scene() === 'model' && shown('range') === 0 && shown('main') > 10, 'V4.4: the instance alone, no flow outline either (' + shown('range') + ' range, ' + shown('main') + ' model)');
   need(c._eng._t.cur.A.hp.d === c.state.inst.d && c._eng._t.cur.A.hp.E === c.state.inst.E, 'V4.4: the drawing is the instance');
   V().instAnother(); tickE(60); need(c._eng._t.cur.A.hp._seed === c.state.inst._seed && shown('range') === 0, 'V4.4: another instance drawn, still alone');
   // in Model: parts, operations, up, the forward pass
@@ -310,7 +317,7 @@ if (c._eng) {
   c.renderVals().play(); need(c.state.playing === true, 'forward pass started'); tickE(300); need(c.state.playing === false, 'forward pass ended');
   V().setMotionT(); need(c._eng.motion() === false, 'V1: Motion off reaches the engine'); c.renderVals().play(); need(!c.state.playing && V().playDis === true, 'V1: no forward pass with motion off'); V().setMotionT();
   V().instBack(); tickE(60);
-  need(c._eng.scene() === 'range' && shown('range') === 4 && shown('main') === 0, 'V4.4: back: the range alone again (' + shown('range') + ', ' + shown('main') + ')');
+  need(c._eng.scene() === 'range' && shown('range') === 8 && shown('main') === 0, 'V4.4: back: the range alone again (' + shown('range') + ', ' + shown('main') + ')');
   c.renderVals().setCanvas(null); need(!c._eng, 'unmount disposes the engine');
 }
 console.log('original and V1/V4 checks (expert layer, set-up): ' + (fails ? 'SOME FAILED ' : 'ALL PASS ') + (n - fails) + '/' + n);

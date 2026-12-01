@@ -104,6 +104,16 @@ function items(A, P) {
       { size: 0.36, color: 'muted', align: 'left' }, 'range', null, { layer: 'range' });
   lab('rgmax', rangeBox.hiText, new T.Vector3(P.stem.x - 1, YC + rangeHeight(Phi) / 2 + 0.7, zHi),
       { size: 0.36, color: 'flag', align: 'left' }, 'range', null, { layer: 'range' });
+  // the flow of each end (D-235), on its end's row, where that end's own flow sits along the line: the same outlines' means
+  var Alo = rangeArch(rbLo), Ahi = rangeArch(rbHi);
+  obj('rgfmin', 'rgfmin' + sigLo, 'range', 'range', null, new T.Vector3(0, 0, 6.2), function () {
+    return makeRangeFlow(Plo, Alo, pal.dark ? col(pal.muted) : col(pal.muted)); });
+  obj('rgfmax', 'rgfmax' + sigHi + f3(zHi), 'range', 'range', null, new T.Vector3(0, 0, zHi), function () {
+    return makeRangeFlow(Phi, Ahi, pal.dark ? col(pal.flag) : col(pal.flag)); });
+  if (rangeBox.loFlowText) lab('rgfmin', rangeBox.loFlowText, new T.Vector3(Plo.base.x - FS / 2, YC + FS / 2 + 2.7, 6.2),
+      { size: 0.36, color: 'muted', align: 'left' }, 'range', null, { layer: 'range' });
+  if (rangeBox.hiFlowText) lab('rgfmax', rangeBox.hiFlowText, new T.Vector3(Phi.base.x - FS / 2, YC + FS / 2 + 2.7, zHi),
+      { size: 0.36, color: 'flag', align: 'left' }, 'range', null, { layer: 'range' });
   // the training objective: where each of its three terms attaches (a term switched off is not drawn)
   var hp = A.hp, dsnOn = hp.dsnOn !== 0, repOn = hp.repOn !== 0;
   function fmtw(v) { return Number(Math.pow(10, v).toPrecision(2)).toString(); }
@@ -130,6 +140,11 @@ function items(A, P) {
 var rangeCache = {};
 var rangeBox = { lo: { d: 3, wm: 1.5 }, hi: { d: 6, wm: 3.0 },
   loText: 'search’s smallest · depth 3, ×1.5', hiText: 'search’s largest · depth 6, ×3' };
+function rangeArch(patch) {          // the architecture of one end: the drawn model's settings, patched by the end's
+  var k = 'A' + JSON.stringify(patch);
+  if (!rangeCache[k]) rangeCache[k] = host.arch(Object.assign({}, cur.A.hp, patch));
+  return rangeCache[k];
+}
 function rangePlan(patch) {           // the layout of the encoder at the drawn model's settings, patched
   var k = JSON.stringify(patch);
   if (!rangeCache[k]) rangeCache[k] = plan(host.arch(Object.assign({}, cur.A.hp, patch)));
