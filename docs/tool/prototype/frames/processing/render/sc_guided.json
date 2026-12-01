@@ -1,0 +1,211 @@
+{
+ "frame": "/home/claude/work/frames_d232/proc/Processing.dc.html",
+ "sizes": [
+  "1440x900",
+  "1280x800",
+  "1100x760"
+ ],
+ "props": {
+  "layer": "guided"
+ },
+ "steps": [
+  {
+   "name": "rest",
+   "wait": "idle",
+   "screenshot": true,
+   "audit": true
+  },
+  {
+   "name": "settings",
+   "click": "tour:settings-open",
+   "screenshot": true,
+   "audit": true,
+   "check": {
+    "exists": [
+     "tour:settings-menu"
+    ]
+   }
+  },
+  {
+   "name": "close",
+   "key": "Escape",
+   "check": {
+    "absent": [
+     "tour:settings-menu"
+    ]
+   }
+  },
+  {
+   "name": "run",
+   "click": "tour:prep-run",
+   "waitMax": 90000
+  },
+  {
+   "name": "ran",
+   "wait": "idle",
+   "waitMax": 90000,
+   "screenshot": true,
+   "audit": true
+  },
+  {
+   "name": "collapse-prep",
+   "click": "tour:rmenu-prep-head",
+   "screenshot": true,
+   "audit": true
+  },
+  {
+   "name": "open-prep",
+   "click": "tour:rmenu-prep-head"
+  },
+  {
+   "name": "collapse-analysis",
+   "click": "tour:rmenu-analysis-head",
+   "screenshot": true,
+   "audit": true
+  },
+  {
+   "name": "open-analysis",
+   "click": "tour:rmenu-analysis-head"
+  },
+  {
+   "name": "collapse-view",
+   "click": "tour:rmenu-view-head",
+   "screenshot": true,
+   "audit": true
+  },
+  {
+   "name": "open-view",
+   "click": "tour:rmenu-view-head"
+  },
+  {
+   "name": "more",
+   "click": "tour:more-raster",
+   "screenshot": true,
+   "audit": true
+  },
+  {
+   "name": "esc",
+   "key": "Escape"
+  },
+  {
+   "name": "summ",
+   "click": "text:Summaries",
+   "waitMax": 60000
+  },
+  {
+   "name": "rates",
+   "click": "tour:an-rates",
+   "waitMax": 180000
+  },
+  {
+   "name": "stats",
+   "click": "tour:an-stats",
+   "waitMax": 180000
+  },
+  {
+   "name": "hist",
+   "click": "tour:an-hist",
+   "waitMax": 180000
+  },
+  {
+   "name": "bursts",
+   "click": "tour:an-bursts",
+   "waitMax": 180000
+  },
+  {
+   "name": "summaries",
+   "wait": "idle",
+   "waitMax": 180000,
+   "screenshot": true,
+   "audit": true
+  },
+  {
+   "name": "every",
+   "click": "text:Everything",
+   "waitMax": 60000,
+   "screenshot": true,
+   "audit": true
+  },
+  {
+   "name": "more-probe",
+   "click": "tour:more-probe",
+   "screenshot": true,
+   "audit": true
+  },
+  {
+   "name": "esc2",
+   "key": "Escape"
+  },
+  {
+   "name": "picker",
+   "click": "tour:pick-raster",
+   "screenshot": true,
+   "audit": true
+  },
+  {
+   "name": "esc3",
+   "key": "Escape"
+  },
+  {
+   "name": "page-arrange",
+   "click": "tour:rail-arrange",
+   "screenshot": true,
+   "audit": true
+  },
+  {
+   "name": "page-settings",
+   "click": "tour:rail-settings",
+   "screenshot": true,
+   "audit": true
+  },
+  {
+   "name": "page-state",
+   "click": "tour:rail-state",
+   "screenshot": true,
+   "audit": true
+  },
+  {
+   "name": "page-meta",
+   "click": "tour:rail-meta",
+   "screenshot": true,
+   "audit": true
+  },
+  {
+   "name": "page-comply",
+   "click": "tour:rail-comply",
+   "screenshot": true,
+   "audit": true
+  },
+  {
+   "name": "page-tours",
+   "click": "tour:tutorials",
+   "screenshot": true,
+   "audit": true
+  },
+  {
+   "name": "close-page",
+   "click": "tour:tutorials"
+  },
+  {
+   "name": "strip",
+   "click": "tour:rmenu-collapse",
+   "screenshot": true,
+   "audit": true
+  },
+  {
+   "name": "unstrip",
+   "click": "tour:rmenu-expand"
+  },
+  {
+   "name": "c03",
+   "click": "tour:rec-chooser"
+  },
+  {
+   "name": "c03b",
+   "click": "text:culture_03",
+   "waitMax": 90000,
+   "screenshot": true,
+   "audit": true
+  }
+ ]
+}
