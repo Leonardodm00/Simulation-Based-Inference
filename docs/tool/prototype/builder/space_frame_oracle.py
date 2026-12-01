@@ -17,7 +17,8 @@ from skopt import Optimizer
 from skopt.space import Space, Categorical
 
 PROJ = {n: json.load(open(root + '/hpc/pipeline/projects/%s/%s.json' % (n, n))) for n in ('giulia', 'linddup', 'synth')}
-cases = json.load(open('/home/claude/work/builder/space_cases.json'))
+import os
+cases = json.load(open(os.environ.get('BUILDER_OUT', '/home/claude/work/frames_d232/build') + '/space_cases.json'))   # written by frame_check.js
 
 
 def merged(project, block):

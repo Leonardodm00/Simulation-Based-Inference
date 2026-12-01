@@ -45,7 +45,7 @@ var controls = null;
 if (!host.noControls) {
   controls = new T.OrbitControls(camera, canvas);
   controls.enableDamping = true; controls.dampingFactor = 0.08; controls.minDistance = 2.5;
-  controls.maxDistance = 220; controls.maxPolarAngle = Math.PI * 0.495; controls.screenSpacePanning = true;
+  controls.maxDistance = 700; controls.maxPolarAngle = Math.PI * 0.495; controls.screenSpacePanning = true;   // 700: the largest end of a range is framed from about 350
   controls.zoomSpeed = 0.9; controls.rotateSpeed = 0.65;
 }
 var composer = null, bloom = null;
@@ -178,7 +178,7 @@ function drawLabel(sp) {
   var L = sp.userData.label, o = L.opts, cv = sp.userData.cv, ctx = cv.getContext('2d');
   var px = 64, fam = o.mono ? "'JetBrains Mono', ui-monospace, monospace" : "Lato, system-ui, sans-serif";
   var text = o.caps ? L.text.toUpperCase() : L.text, sg = segs(text), spacing = o.caps ? 0.16 * px : 0;
-  function font(sub) { return (o.weight || 500) + ' ' + Math.round(sub ? px * 0.68 : px) + 'px ' + fam; }
+  function font(sub) { return (o.weight || 400) + ' ' + Math.round(sub ? px * 0.68 : px) + 'px ' + fam; }
   var w = 28;
   sg.forEach(function (g) { ctx.font = font(g.sub); g.w = ctx.measureText(g.t).width + spacing * g.t.length; w += g.w; });
   w = Math.ceil(w); var h = 104;
@@ -214,9 +214,9 @@ function label(text, opts) {
 function redrawLabels() { labels.forEach(function (sp) { if (sp.parent) drawLabel(sp); }); }
 
 // ---------- tweens ----------
-var tweens = [];
+var tweens = [], motion = host.motion !== false, motionT = 0;   // motion off (D-232 V1): every tween ends at once
 function tween(dur, fn, done, delay) {
-  var tw = { t0: now + (delay || 0), dur: Math.max(1e-3, dur), fn: fn, done: done, dead: false };
+  var tw = { t0: now + (motion ? (delay || 0) : 0), dur: motion ? Math.max(1e-3, dur) : 1e-3, fn: fn, done: done, dead: false };
   tweens.push(tw); return tw;
 }
 function stepTweens() {
@@ -257,10 +257,18 @@ function setOpacity(o, a) {          // multiplies every material's base opacity
   });
   o.userData.alpha = a;
 }
-function fade(o, from, to, dur, done, delay) {
+function fade(o, from, to, dur, done, delay) {   // a new fade of an object replaces the one still running (a scene switch
+  // right after a change of the model must not be undone by the change's own, delayed, fade)
+  if (o.userData.fadeTw && !o.userData.fadeTw.keep) o.userData.fadeTw.dead = true;
   setOpacity(o, from); o.visible = true;
-  return tween(dur, function (u) { setOpacity(o, from + (to - from) * ease(u)); },
+  var tw = tween(dur, function (u) { setOpacity(o, from + (to - from) * ease(u)); },
     function () { if (to <= 0.001) o.visible = false; if (done) done(); }, delay);
+  if (done) tw.keep = true;          // a retirement's fade ends in the disposal: never cancelled
+  o.userData.fadeTw = tw; o.userData.fadeTo = to; return tw;
+}
+function alphaGoal(o) {              // where an object's opacity is going: the running fade's end, else where it is
+  var f = o.userData.fadeTw; if (f && !f.dead) return o.userData.fadeTo;
+  return o.userData.alpha == null ? 1 : o.userData.alpha;
 }
 
 // shared geometries

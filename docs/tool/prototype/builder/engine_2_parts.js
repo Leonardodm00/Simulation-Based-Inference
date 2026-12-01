@@ -394,13 +394,19 @@ function makeGhost(P, m, M) {        // another member of the ensemble: the same
   ring.position.set(P.sph.x, YC, 0); g.add(ring);
   return g;
 }
-function makeRange(Pr, label2, colr) {   // the outline of one end of the search's range
-  var g = new T.Group();
-  Pr.bricks.forEach(function (b) {
-    if (b.zone !== 'enc') return;
-    var e = new T.LineSegments(GEO.edges, lineMat(colr, 0.55)); e.scale.set(b.d.sx, b.d.sy, b.d.sz);
-    e.position.set(b.x, YC, 0); g.add(e);
-  });
+function makeRange(Pr, L, colr) {   // one end of the search's range, flat, seen from the front: each tensor of the encoder
+  // and the head a lightly filled rectangle (its length in time steps by its height in cells, the height times L.ky) with a
+  // frame L.t thick, each transform of the flow a narrow rectangle of the same height factor
+  var g = new T.Group(), t = L.t, fillM = basic(colr, pal.dark ? 0.16 : 0.12, { depthWrite: false, fog: false }), lineM = basic(colr, 1, { fog: false });
+  fillM.userData.noDepth = true;
+  function rect(cx, w, h) {
+    var t = Math.min(L.t, Math.max(w, 0.15) / 3);   // a narrow tensor keeps a thinner frame, so a stage of short blocks stays readable
+    var f = new T.Mesh(GEO.plane, fillM); f.scale.set(w, h, 1); f.position.set(cx, YC, -0.05); g.add(f);
+    [[cx, YC + h / 2, w + t, t], [cx, YC - h / 2, w + t, t], [cx - w / 2, YC, t, h + t], [cx + w / 2, YC, t, h + t]].forEach(function (q) {
+      var m = new T.Mesh(GEO.box, lineM); m.scale.set(q[2], q[3], t); m.position.set(q[0], q[1], 0); g.add(m); });
+  }
+  Pr.bricks.forEach(function (b) { if (b.zone === 'enc' || b.zone === 'head') rect(b.x, Math.max(b.d.sx, t), b.d.sy * L.ky); });
+  (Pr.tr || []).forEach(function (f) { rect(f.x, 0.8, FS * 0.8 * L.ky); });
   return g;
 }
 function makeTriplet(P) {            // the encoder's loss on the sphere: anchor, positive, negative
