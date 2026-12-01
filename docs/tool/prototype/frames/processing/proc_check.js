@@ -263,7 +263,7 @@ for (const [ri, k] of RECK.entries()) {
 { const k = mk({ preset: 'Traces' }); mount(k); settle(k); k._runPre(); settle(k); let vv = k.renderVals(); resolveAll(vv, 'E');
   need(lastRendered.has('pick-traces') && !lastRendered.has('pick-raster'), 'V2.5: the traces carry the picker pick-traces'); k.setState({ rView: 'raster' }); vv = k.renderVals(); resolveAll(vv, 'E raster');
   need(lastRendered.has('pick-raster') && /id="\{\{ p\.pickId \}\}"/.test(markup) && markup.indexOf('data-tour="{{ p.pickId }}"') < markup.indexOf('data-tour="{{ p.moreTour }}"'), 'V2.5: the raster carries pick-raster, beside the three dots');
-  vv.panels.find(p => p.id === 'raster').togglePick(); canv(k); vv = k.renderVals(); resolveAll(vv, 'E open'); need(vv.pkOn && lastRendered.has('picker') && lastRendered.has('pick-probe') && lastRendered.has('pick-all') && lastRendered.has('pick-clear') && lastRendered.has('pick-regions'), 'V2.5: the picker opens the probe in a popover');
+  vv.panels.find(p => p.id === 'raster').togglePick(); canv(k); vv = k.renderVals(); resolveAll(vv, 'E open'); need(vv.pkOn && lastRendered.has('picker') && lastRendered.has('pick-probe') && lastRendered.has('pick-all') && lastRendered.has('pick-clear') && lastRendered.has('regions-open-pick') && !lastRendered.has('regions-panel'), 'V2.5: the picker opens the probe in a popover');
   vv.pkRef(stubCanvas()); k._sig = {}; k._drawAll(); vv = k.renderVals(); need(!!k._geo.ppick && !!k._geo.probe, 'the picker and the probe window drawn');
   const ids = k._allIds(), C = k._rec().coords, at = (r, c2) => ids.find(e => C[e][0] === r && C[e][1] === c2), count = () => k._chosen().length;
   const title = () => k.renderVals().panels.find(p => p.id === 'raster').title;
@@ -276,8 +276,10 @@ for (const [ri, k] of RECK.entries()) {
   drag(at(5, 5), at(5, 6), { shiftKey: true }); need(count() === 14, 'V2.5: Shift adds a rectangle');
   drag(at(1, 1), at(1, 4), { altKey: true }); need(count() === 10 && !k._chosen().some(e => C[e][0] === 1), 'V2.5: Alt removes a rectangle');
   drag(at(0, 0), at(0, 1)); need(count() === 2, 'V2.5: a plain drag replaces the selection');
-  const reg = k.renderVals().pkReg; need(reg.filter(q => q.isBtn).length === k._part().subs.length && /^Subregion 1$/.test(reg[0].label), 'V2.5, V2.6: the subregions\' markers in the picker\'s legend');
-  reg[3].pick(); need(JSON.stringify(k._chosen().slice().sort((a, b) => a - b)) === JSON.stringify(k._part().subs[3].members.slice().sort((a, b) => a - b)), 'V2.5: a click on a region\'s marker selects that subregion');
+  vv = k.renderVals(); vv.pkRegToggle(); vv = k.renderVals(); resolveAll(vv, 'E picker regions'); const reg = vv.pkRegList;
+  need(lastRendered.has('regions-panel') && reg.length === k._part().subs.length && reg[0].label === 'Subregion 1', 'V5.2: the picker\'s regions button opens the subregions\' panel');
+  reg[3].pick({}); need(JSON.stringify(k._chosen().slice().sort((a, b) => a - b)) === JSON.stringify(k._part().subs[3].members.slice().sort((a, b) => a - b)), 'V5.2: a click on a subregion there selects it');
+  k.setState({ regOpen: null });
   // keyboard: arrows move over the electrodes, Space toggles
   k.setState({ pf: at(4, 4) }); G.key({ key: 'ArrowRight', preventDefault() {} }); need(k.state.pf === at(4, 5), 'V2.5: an arrow moves over the electrodes'); G.key({ key: 'ArrowDown', preventDefault() {} }); need(k.state.pf === at(5, 5), 'V2.5: down');
   const had = k._chosen().indexOf(at(5, 5)) >= 0; G.key({ key: ' ', preventDefault() {} }); need((k._chosen().indexOf(at(5, 5)) >= 0) !== had, 'V2.5: Space toggles the electrode');
@@ -292,16 +294,79 @@ for (const [ri, k] of RECK.entries()) {
   settle(k); k._sig = {}; k._drawAll(); need(k._lastD.raster.members.join() === k._chosen().join(), 'V2.5: the raster shows exactly the selection');
   k.setState({ rView: 'raw' }); settle(k); k._sig = {}; k._drawAll(); need(k._lastD.raster.members.join() === k._chosen().join() && k._lastD.raster.mode === 'line', 'V2.5: the traces too (lines, at most 64)');
   k._pickAll(); settle(k); k._sig = {}; k._drawAll(); const D = k._lastD.raster; need(D.members.length === 144 && D.mode === 'map' && D.mapRows.length === 144 && !(D.dotList || []).length && /^−\d/.test(D.mapScale.lo), 'R6 in the panel: more than 64 electrodes are a map, with its scale'); }
-// ---------------------------------------------------------------- (F) V2.6 the subregions on the probe by shape and hue
-{ const k = mk({ preset: 'Everything' }); mount(k); k.setState({ rec: 1 }); settle(k); k._sig = {}; k._drawAll(); const M = k._lastD.probe.marks, part = k._part(), H = k._regHues(), SH = k._drawLib().geo.SHAPES, RG = k._regOf();
-  need(SH.join() === 'circle,square,triangle,diamond,invtriangle,cross,plus,hexagon,star', 'V2.6: the fixed order of shapes');
-  need(M.length === 144 && M.every(m => RG[m.e] === undefined ? m.shape === 'dot' && m.reg === -1 : m.shape === SH[RG[m.e]] && m.col === H[RG[m.e] % H.length]), 'V2.6: every electrode of subregion j drawn with shape j and its hue; the others a plain dot');
-  need(new Set(part.subs.map((q, j) => SH[j])).size === part.subs.length && part.subs.length === 9, 'V2.6: nine subregions, nine shapes');
-  const vv = k.renderVals(); resolveAll(vv, 'F'); const rl = vv.panels.find(p => p.id === 'probe').regItems;
-  const wide = k._regLegend(400), narrow = k._regLegend(200);
-  need(wide.filter(q => q.isBtn).map(q => q.label).join() === part.subs.map((q, j) => 'Subregion ' + (j + 1)).join() && narrow.filter(q => q.isBtn).every((q, j) => q.label === String(j + 1) && q.aria.indexOf('subregion ' + (j + 1) + ',') >= 0) && rl.filter(q => q.isBtn).every((q, j) => q.d === k._shapeSvg(j).d) && lastRendered.has('reg-legend'), 'V2.6: the legend "Subregion 1 ... C", each with its marker (in a narrow panel the number alone, the name in its accessible name)');
-  need(k._lastD.probe.cells.filter(q => q.status !== 'ok').every(q => M.find(m => m.e === q.e)), 'V2.6: the excluded and thresholded electrodes keep their outline (G9) and their mark');
-  need(markup.indexOf('data-tour="reg-legend"') > markup.indexOf('data-tour="legend"'), 'V2.6: the subregions\' legend under the status legend'); }
+// ---------------------------------------------------------------- (F) D-236 V5.1, V5.2: coloured dots, the concealed regions panel
+{ const RC = JSON.parse(fs.readFileSync(__dirname + '/region_colors.json', 'utf8')), PD = fs.readFileSync(__dirname + '/proc_draw.js', 'utf8');
+  need(!/SHAPES|regionMark|triangle|diamond|hexagon|star'|invtriangle/.test(PD) && !/_shapeSvg|_regLegend|SHAPES/.test(code) && !/data-tour="reg-legend"/.test(markup), 'V5.1: no marker shape is left anywhere (drawing, logic, legends)');
+  // the nine colours per palette: one table, measured (OKLab distance x 100, normal and Machado protan and deutan)
+  ['forest', 'teal', 'rose', 'olive'].forEach(pk => { const q = RC.palettes[pk]; need(q && q.colors.length === 9 && new Set(q.colors).size === 9 && q.colors.every(c => /^#[0-9A-F]{6}$/.test(c)), pk + ': nine distinct colours');
+    need(q.minAdjacent >= 15 && q.minAdjacentCvd >= 13 && Math.min(...q.chroma) >= 0.1, pk + ': neighbours in the list apart (normal ' + q.minAdjacent + ', with colour-vision deficiency ' + q.minAdjacentCvd + '); chroma at least 0.10'); });
+  const k = mk({ preset: 'Everything' }); mount(k); k.setState({ rec: 1 }); settle(k); k._sig = {}; k._drawAll(); const M = k._lastD.probe.marks, part = k._part(), RG = k._regOf();
+  ['rose', 'forest'].forEach(pk => { k.setState({ pal: pk }); k._sig = {}; k._drawAll(); const M2 = k._lastD.probe.marks, cols = RC.palettes[pk].colors;
+    need(M2.length === 144 && M2.every(m => m.kind === 'dot' && (RG[m.e] === undefined ? m.reg === -1 && m.col === k._pals()[pk].muted : m.col === cols[RG[m.e]] && m.r > 1.9)), pk + ': every electrode of subregion j a dot in colour j; the others the plain neutral dot'); });
+  k.setState({ pal: 'rose' });
+  need(k._lastD.probe.cells.filter(q => q.status !== 'ok').every(q => M.find(m => m.e === q.e)) && part.subs.length === 9, 'V5.1: the excluded and thresholded electrodes keep their outline (G9) and their dot');
+  // the hover and focus text
+  let vv = k.renderVals(); const G = k._pg('probe'), C = k._rec().coords, e0 = part.subs[2].members[0]; G.move(pev(k, 'probe', e0)); vv = k.renderVals(); resolveAll(vv, 'F hover');
+  let pp = vv.panels.find(p => p.id === 'probe'); need(pp.hasHover && pp.hoverText === 'electrode ' + e0 + ' · subregion 3', 'V5.1: the hover text names the electrode and its subregion: ' + pp.hoverText);
+  G.leave(); k.setState({ pf: e0 }); G.key({ key: 'ArrowRight', preventDefault() {} }); vv = k.renderVals(); pp = vv.panels.find(p => p.id === 'probe'); const e1 = k.state.pf;
+  need(pp.hasHover && pp.hoverText === k._elecText(e1) && /^electrode \d+ · (subregion \d|no subregion)$/.test(pp.hoverText), 'V5.1: the focus text too: ' + pp.hoverText); G.blur(); need(!k.renderVals().panels.find(p => p.id === 'probe').hasHover, 'the focus text goes with the focus');
+  // V5.2: the regions panel
+  vv = k.renderVals(); resolveAll(vv, 'F closed'); pp = vv.panels.find(p => p.id === 'probe');
+  need(pp.hasRegBtn && lastRendered.has('regions-open') && !lastRendered.has('regions-panel') && /id="regions-open"[^>]*aria-label="Regions" title="Regions"/.test(markup) && /<circle/.test(markup.slice(markup.indexOf('id="regions-open"'), markup.indexOf('id="regions-open"') + 900)), 'V5.2: an always-present button "Regions" with its own icon (overlapping dots); the list concealed');
+  pp.regToggle(); vv = k.renderVals(); resolveAll(vv, 'F open'); pp = vv.panels.find(p => p.id === 'probe');
+  need(lastRendered.has('regions-panel') && pp.regList.map(q => q.label + ' - ' + q.count).join() === part.subs.map((q, j) => 'Subregion ' + (j + 1) + ' - ' + q.members.length + (q.members.length === 1 ? ' electrode' : ' electrodes')).join() && pp.regHasNone && /^\d+ in no subregion$/.test(pp.regNone) && pp.regList.every((q, j) => q.col === RC.palettes.rose.colors[j]), 'V5.2: the subregions with their dots, numbers and counts, then those in none');
+  pp.regList[4].pick({}); need(k._chosen().join() === k._allIds().filter(e => part.subs[4].members.indexOf(e) >= 0).join(), 'V5.2: a click selects the subregion');
+  k.renderVals().panels.find(p => p.id === 'probe').regList[6].pick({ shiftKey: true }); need(k._chosen().length === part.subs[4].members.length + part.subs[6].members.length, 'V5.2: Shift adds');
+  k.renderVals().panels.find(p => p.id === 'probe').regList[4].pick({ altKey: true }); need(k._chosen().join() === k._allIds().filter(e => part.subs[6].members.indexOf(e) >= 0).join(), 'V5.2: Alt removes');
+  k.renderVals().onKey({ key: 'Escape', preventDefault() {} }); need(!k.state.regOpen, 'V5.2: Escape closes it');
+  k.renderVals().panels.find(p => p.id === 'probe').regToggle(); need(k.state.regOpen === 'probe', 'open again'); k.renderVals().panels.find(p => p.id === 'probe').regToggle(); need(!k.state.regOpen, 'V5.2: the button closes it');
+  k.renderVals().panels.find(p => p.id === 'probe').regToggle(); const keep = { getAttribute: a => a === 'data-reg-keep' ? '1' : null, parentNode: null }; k._regOutside({ target: { getAttribute: () => null, parentNode: keep } }); need(k.state.regOpen === 'probe', 'a click inside the panel keeps it open');
+  k._regOutside({ target: { getAttribute: () => null, parentNode: { getAttribute: () => null, parentNode: null } } }); need(!k.state.regOpen, 'V5.2: a click outside closes it');
+  need(/id="regions-panel"/.test(markup) && markup.split('id="regions-panel"').length - 1 === 3, 'V5.2: one regions panel at each of its three places (probe window, picker, expanded probe), one shown at a time');
+  // the counts line only on one line
+  [400, 250, 160].forEach(w => need((k._legendRows(w) === 1) === (k._natural('probe', w) - (w - 2 * k._GEO().pad - 2) - k._GEO().hdrH - 1 - 2 * k._GEO().pad - 2 === k._GEO().legendH), 'V5.2: the counts line under the probe only when it fits one line (' + w + ' px)')); }
+// ---------------------------------------------------------------- (F2) D-236 V5.3: the expanded view; V5.4: the time navigator
+{ const k = mk(); mount(k); settle(k); k._runPre(); settle(k); k.setState({ zoom: 'raw' }); settle(k); let vv = k.renderVals(); resolveAll(vv, 'F2 zoom');
+  const Z0 = markup.slice(markup.indexOf('data-tour="zoom"'), markup.indexOf('data-tour="timenav"'));
+  need(!/class="wb-probe"/.test(Z0) && /class="wb-zwide"[^>]*>\s*<div class="wb-zs" data-tour="stack"/.test(Z0) && /\.wb-zwide\{position:relative;width:100%/.test(html) && !k._rmShown() && k._centreBox(1440, 900).w === 1440 - 52 - 52, 'V5.3: the panel as wide as the view: no probe column; the right menu stands as its strip while expanded');
+  need(lastRendered.has('zpick') && !lastRendered.has('zprobe') && !vv.zv.zpOn, 'V5.3: the probe concealed, behind the probe icon');
+  vv.zv.zpToggle(); vv = k.renderVals(); resolveAll(vv, 'F2 probe'); need(lastRendered.has('zprobe') && lastRendered.has('regions-open-zoom') && lastRendered.has('probe-ops'), 'V5.3: the probe over the panel, with All, Clear and its regions button');
+  canv(k); const zc = stubCanvas(); vv.zv.probeRef(zc); k._sig = {}; k._drawAll(); need(!!k._geo.zprobe, 'the expanded probe drawn');
+  const G = k._pg('zprobe'), ids = k._allIds(), C = k._rec().coords, at = (r, c2) => ids.find(e => C[e][0] === r && C[e][1] === c2);
+  G.down(pev(k, 'zprobe', at(2, 2))); G.move(pev(k, 'zprobe', at(3, 4))); G.up(pev(k, 'zprobe', at(3, 4))); need(k._chosen().length === 6, 'V5.3: a rectangle on the expanded probe'); G.down(pev(k, 'zprobe', at(5, 5), { shiftKey: true })); G.move(pev(k, 'zprobe', at(5, 6), { shiftKey: true })); G.up(pev(k, 'zprobe', at(5, 6), { shiftKey: true })); need(k._chosen().length === 8, 'V5.3: Shift adds');
+  vv = k.renderVals(); vv.zv.regToggle(); vv = k.renderVals(); resolveAll(vv, 'F2 regions'); need(lastRendered.has('regions-panel') && vv.zv.regList.length === 9, 'V5.3: the subregions\' panel inside the expanded probe'); vv.zv.regList[1].pick({}); need(k._chosen().length === k._part().subs[1].members.length, 'V5.3: a subregion chosen there');
+  k.renderVals().onKey({ key: 'Escape', preventDefault() {} }); need(!k.state.regOpen && k.state.zpick, 'Escape: the regions first'); k.renderVals().onKey({ key: 'Escape', preventDefault() {} }); need(!k.state.zpick && k._zoomP(), 'then the probe; the view stays expanded');
+  // V5.4: the navigator. A fake strip 600 px wide for the whole recording: x = t / T * 600
+  need(!/data-tour="tzoom-z"/.test(markup) && ['timenav', 'timenav-window', 'timenav-start', 'timenav-end'].every(t => lastRendered.has(t)) && ['id="timenav"', 'id="timenav-window"', 'id="timenav-start"', 'id="timenav-end"'].every(x => markup.indexOf(x) > 0), 'V5.4: the navigator in place of the old row, with its ids');
+  const T = k._rec().T_rec, sp = k._span(), W = 600, X = t => t / T * W, strip = { getBoundingClientRect: () => ({ left: 0, top: 0, width: W, height: 58 }) }; k._tnEl = strip;
+  const H = k._tnH(), ev = (t, o) => Object.assign({ clientX: X(t), currentTarget: strip, preventDefault() {} }, o || {});
+  const same = (tag) => { const v2 = k.renderVals().zv.tn, w = k._tw(); need(Math.abs(v2.winL - Math.round(w.a / T * 100000) / 1000) < 1e-9 && Math.abs(v2.winW - Math.max(0.2, Math.round(w.l / T * 100000) / 1000)) < 1e-9 && v2.startText === (Math.round(w.a * 1000) / 1000).toFixed(3) + ' s' && v2.endText === (Math.round((w.a + w.l) * 1000) / 1000).toFixed(3) + ' s' && v2.vnow === Math.round(w.a * 1000) / 1000 && Math.abs(w.a - k._ztime().ta) < 1e-12 && Math.abs(w.l - k._ztime().tl) < 1e-12, 'V5.4 ' + tag + ': the window IS the range shown (' + v2.startText + ' to ' + v2.endText + ')'); return w; };
+  let w = same('at rest'); need(w.a === sp.t0 && w.l === sp.len, 'at rest: the whole span');
+  k._tnApply(16, 1); H.down(ev(12)); H.move(ev(14)); H.up(ev(14)); w = same('a new window drawn'); need(Math.abs(w.a - 12) < 1e-9 && Math.abs(w.l - 2) < 1e-9, 'V5.4: drawing on the empty strip draws a new window: ' + w.a.toFixed(3) + ' + ' + w.l.toFixed(3));
+  const a0 = w.a, l0 = w.l; H.down(ev(a0 + l0 / 2)); H.move(ev(a0 + l0 / 2 + 3)); H.up(ev(a0 + l0 / 2 + 3)); w = same('after a drag'); need(Math.abs(w.a - (a0 + 3)) < 1e-6 && Math.abs(w.l - l0) < 1e-9, 'V5.4: a drag moves it, its length kept');
+  H.down(ev(w.a + w.l)); H.move(ev(w.a + w.l + 1)); H.up(ev(w.a + w.l + 1)); const w2 = same('after an edge drag'); need(Math.abs(w2.a - w.a) < 1e-9 && Math.abs(w2.l - (l0 + 1)) < 1e-6, 'V5.4: the right edge resizes it');
+  H.down(ev(w2.a)); H.move(ev(w2.a - 0.5)); H.up(ev(w2.a - 0.5)); const w3 = same('after a left-edge drag'); need(Math.abs(w3.a - (w2.a - 0.5)) < 1e-6 && Math.abs(w3.a + w3.l - (w2.a + w2.l)) < 1e-6, 'V5.4: the left edge resizes it, the right end staying');
+  H.down(ev(w3.a + w3.l / 2)); H.move(ev(w3.a + w3.l / 2 + 30)); H.up(ev(w3.a + w3.l / 2 + 30)); const w4 = same('dragged past the span'); need(Math.abs(w4.a + w4.l - (sp.t0 + sp.len)) < 1e-9 && /^Inside the preview span/.test(k.state.tnMsg), 'V5.4: the limit stated when hit: ' + k.state.tnMsg);
+  k._tnType('start', '12.5 s'); let w5 = same('a typed start'); need(Math.abs(w5.a - 12.5) < 1e-9 && Math.abs(w5.a + w5.l - (w4.a + w4.l)) < 1e-9 && !k.state.tnMsg, 'V5.4: a typed start, the end kept');
+  k._tnType('end', '13000 ms'); w5 = same('a typed end in ms'); need(Math.abs(w5.a + w5.l - 13) < 1e-9, 'V5.4: a typed end in milliseconds');
+  k._tnType('end', '12.501'); w5 = same('too short'); need(Math.abs(w5.l - 0.005) < 1e-9 && k.state.tnMsg === 'At least 5 ms', 'V5.4: the shortest window is 5 ms, said when hit: ' + k.state.tnMsg);
+  k._tnType('start', 'abc'); need(k.state.tnMsg === 'Type a time in s or ms, as 12.5 s', 'V5.4: a typed end that is not a time is refused, in words');
+  k._tnApply(12, 2); const ww = k._tw(); H.wheel(ev(12.5, { deltaY: -100, deltaMode: 0 })); const w6 = same('after a wheel step'); need(Math.abs(w6.l - ww.l / 1.25) < 1e-9 && Math.abs((12.5 - w6.a) / w6.l - (12.5 - ww.a) / ww.l) < 1e-9, 'V5.4: the wheel zooms about the pointer (the pointer\'s place in the window kept)');
+  const kk = key => H.key(Object.assign({ key: key.replace('S+', ''), shiftKey: key.indexOf('S+') === 0, preventDefault() {} }));
+  const b0 = k._tw(); kk('ArrowRight'); let w7 = same('ArrowRight'); need(Math.abs(w7.a - (b0.a + 0.1 * b0.l)) < 1e-9 && Math.abs(w7.l - b0.l) < 1e-9, 'V5.4: an arrow moves it by a tenth of its length');
+  kk('S+ArrowRight'); const w8 = same('Shift+ArrowRight'); need(Math.abs(w8.a - w7.a) < 1e-9 && Math.abs(w8.l - 1.1 * w7.l) < 1e-9, 'V5.4: Shift and an arrow resize it');
+  kk('Home'); let w9 = same('Home'); need(Math.abs(w9.a - sp.t0) < 1e-9, 'V5.4: Home: the span\'s start'); kk('End'); w9 = same('End'); need(Math.abs(w9.a + w9.l - sp.t0 - sp.len) < 1e-9, 'V5.4: End: the span\'s end');
+  H.dbl(); const w10 = same('after a double click'); need(w10.fit, 'V5.4: a double click fits the span');
+  vv = k.renderVals(); need(vv.zv.tn.vmin === sp.t0 && vv.zv.tn.vmax === sp.t0 + sp.len && /from \d+\.\d{3} s to/.test(vv.zv.tn.aria) && /role="slider"[^>]*aria-valuemin="\{\{ zv\.tn\.vmin \}\}"[^>]*aria-valuetext/.test(markup) && /id="timenav-window"[^>]*tabindex="0"/.test(markup), 'V5.4: a focusable range with its ARIA values in seconds');
+  // the strip's drawing: the whole recording, the activity profile already computed (the overview), the windows and, once detected, the bursts
+  const tc = stubCanvas(); vv.zv.tn.canvas(tc); k._sig = {}; k._drawAll(); let TD = k._lastD.ztnav; const P = k._core().P, cfg = k._cfg(), K0 = P.nBins(T, cfg.w_size_s);
+  need(TD && TD.T === T && TD.profile === k._R.overview.data.vals.length && TD.drawnWins === P.windowsOf(K0, k._W()).length && TD.drawnBursts === 0 && TD.span[0] === sp.t0, 'V5.4: the strip: the whole recording, its activity profile (the overview), the extraction\'s windows; no bursts before they are detected');
+  k.setState({ zoom: null }); settle(k); k._runAn('bursts'); settle(k); k.setState({ zoom: 'raw' }); settle(k); k.renderVals().zv.tn.canvas(stubCanvas()); k._sig = {}; k._drawAll(); TD = k._lastD.ztnav; const SL = k._statsLanded(), nb = k._shown().reduce((t, e) => t + ((SL.data.per[e] || {}).biv || []).length, 0);
+  need(nb > 0 && TD.drawnBursts === nb, 'V5.4: once detected, the bursts of the electrodes shown marked on the strip: ' + nb);
+  k.setState({ tnHover: { t: 15, zone: 'new' } }); vv = k.renderVals(); need(vv.zv.tn.hoverOn && vv.zv.tn.hoverText === '15.000 s', 'V5.4: the hover state: the pointer\'s time');
+  need(/\.wb-tnh\{/.test(html) && /prefers-reduced-motion:reduce\)\{\.wb-tnw/.test(html) && !/\.wb-tn[a-z]*(:[a-z-]+)?\{[^}]*transition:(?!none)/.test(html), 'V5.4: handles drawn; no animated easing');
+  // V5.5: the main page's panel has no span control of its own: the compact form is not placed there
+  need(!/data-tour="timenav"/.test(markup.slice(markup.indexOf('PANELS_M'), markup.indexOf('data-tour="zoom"'))), 'V5.5: the main page left as it is'); }
 // ---------------------------------------------------------------- (G) V2.7 the numbers: the workbench's computations and references
 { const BC = fs.readFileSync(__dirname + '/../bench/bench_core.js', 'utf8'), PC = fs.readFileSync(__dirname + '/proc_core.js', 'utf8');
   // every function of the workbench's core is in this core character for character, except blockPlan (which also returns
@@ -361,8 +426,8 @@ for (const [ri, k] of RECK.entries()) {
   // the tours together cover every panel, section and control group of the page
   const GROUPS = ['topbar', 'layout-name', 'rec-chooser', 'link-viewer', 'an-params', 'layer-name', 'settings-open', 'settings-menu', 'settings-explain', 'settings-motion', 'rail', 'rail-meta', 'rail-state', 'rail-settings', 'rail-comply', 'rail-arrange', 'tutorials',
     'rmenu', 'rmenu-prep', 'rmenu-prep-head', 'rmenu-collapse', 'rmenu-strip', 'prep-run', 'group-raw', 'group-det', 'group-elec', 'group-trace', 'group-win', 'an-icons', 'an-rates', 'an-bursts', 'an-stats', 'an-hist', 'view-windows', 'view-stage', 'view-overlays',
-    'panel-raster', 'panel-probe', 'panel-map', 'panel-stats', 'panel-well', 'raster-view', 'ov-legend', 'ov-spikes', 'ov-bursts', 'reg-legend', 'pick-raster', 'pick-probe', 'pick-all', 'more-raster', 'more-map', 'more-probe', 'popover',
-    'meta-filter', 'state-tool', 'span-slider', 'config-block', 'arr-presets', 'expand-raster', 'tzoom-z', 'zoom-back', 'statusbar'];
+    'panel-raster', 'panel-probe', 'panel-map', 'panel-stats', 'panel-well', 'raster-view', 'ov-legend', 'ov-spikes', 'ov-bursts', 'pick-raster', 'pick-probe', 'pick-all', 'more-raster', 'more-map', 'more-probe', 'popover',
+    'meta-filter', 'state-tool', 'span-slider', 'config-block', 'arr-presets', 'expand-raster', 'timenav', 'timenav-window', 'timenav-start', 'timenav-fit', 'zpick', 'regions-open', 'regions-panel', 'regions-open-zoom', 'zoom-back', 'statusbar'];
   const miss = GROUPS.filter(g => !visited.has(g)); need(miss.length === 0, 'H: the tours visit every panel, section and control group; missing: ' + miss.join());
   const md = fs.readFileSync(__dirname + '/processing.md', 'utf8'); TT.tours.forEach(t => { need(md.indexOf('## ' + t.title) >= 0, 'the written page has the tour ' + t.title); t.steps.forEach((s2, i) => need(md.indexOf((i + 1) + '. **' + s2.title + '.**') >= 0, 'the page has ' + t.id + ' step ' + (i + 1))); });
   need(/^[\x00-\x7F]*$/.test(md) && md.indexOf('last button of the rail') >= 0, 'the written page: ASCII; it says where the tutorials open');

@@ -833,26 +833,50 @@
      }
     },
     {
-     "target": "reg-legend",
-     "title": "Subregions",
+     "target": "regions-open",
+     "title": "Regions",
      "text": {
-      "guided": "Each subregion has its own marker shape and hue; electrodes in none keep a plain dot.",
-      "standard": "Shape and hue together, so they are told apart without colour.",
-      "expert": "Shape and hue together, so they are told apart without colour.",
-      "author": "Shape and hue together, so they are told apart without colour."
+      "guided": "Each subregion is a coloured dot on the probe. This button opens the list of the subregions.",
+      "standard": "Point at an electrode, or move to it with the arrows: its number and its subregion's are written beside it, so colour is never needed alone.",
+      "expert": "Point at an electrode, or move to it with the arrows: its number and its subregion's are written beside it, so colour is never needed alone.",
+      "author": "Point at an electrode, or move to it with the arrows: its number and its subregion's are written beside it, so colour is never needed alone."
+     },
+     "action": "regOpenProbe",
+     "expect": "regOpenProbe"
+    },
+    {
+     "target": "regions-panel",
+     "title": "The subregions",
+     "text": {
+      "guided": "Each with its colour, its number and how many electrodes it holds; then those in none.",
+      "standard": "Nine colours, one per subregion, derived from the palette and checked to stay apart.",
+      "expert": "Nine colours, one per subregion, derived from the palette and checked to stay apart.",
+      "author": "Nine colours, one per subregion, derived from the palette and checked to stay apart."
      }
     },
     {
      "target": "reg-2",
      "title": "Choose a subregion",
      "text": {
-      "guided": "A click on a marker in the legend chooses that subregion.",
+      "guided": "A click on a subregion chooses its electrodes; Shift adds them, Alt removes them.",
       "standard": "The raster shows those electrodes.",
       "expert": "The raster shows those electrodes.",
       "author": "The raster shows those electrodes."
      },
      "action": "pickSub2",
      "expect": "pickSub2"
+    },
+    {
+     "target": "regions-open",
+     "title": "Close the list",
+     "text": {
+      "guided": "The button, Escape or a click outside closes it.",
+      "standard": "The list stays out of the way until asked for.",
+      "expert": "The list stays out of the way until asked for.",
+      "author": "The list stays out of the way until asked for."
+     },
+     "action": "regClose",
+     "expect": "regClosed"
     },
     {
      "target": "pick-raster",
@@ -1243,28 +1267,98 @@
      "expect": "zoomRaw"
     },
     {
-     "target": "tzoom-z",
-     "title": "Zoom in time",
+     "target": "timenav",
+     "title": "The time navigator",
      "text": {
-      "guided": "Zoom in five times.",
-      "standard": "The wheel zooms around the pointer; Shift and wheel pans.",
-      "expert": "The wheel zooms around the pointer; Shift and wheel pans.",
-      "author": "The wheel zooms around the pointer; Shift and wheel pans."
+      "guided": "Under the panel, the whole recording; the light curve is its activity; the bright part is the preview span.",
+      "standard": "The coloured bands along its top are the extraction's windows; once the bursts are detected they show as short marks along its foot.",
+      "expert": "The coloured bands along its top are the extraction's windows; once the bursts are detected they show as short marks along its foot.",
+      "author": "The coloured bands along its top are the extraction's windows; once the bursts are detected they show as short marks along its foot."
+     }
+    },
+    {
+     "target": "timenav-window",
+     "title": "The window",
+     "text": {
+      "guided": "The framed part is the range shown above. Zoom in five times.",
+      "standard": "Drag it to move it, drag an edge to resize it, drag on the empty strip to draw a new one; the wheel zooms about the pointer.",
+      "expert": "Drag it to move it, drag an edge to resize it, drag on the empty strip to draw a new one; the wheel zooms about the pointer.",
+      "author": "Drag it to move it, drag an edge to resize it, drag on the empty strip to draw a new one; the wheel zooms about the pointer."
      },
      "action": "zx5",
      "expect": "zx5"
     },
     {
-     "target": "tzoom-z",
+     "target": "timenav-start",
+     "title": "Type a start",
+     "text": {
+      "guided": "Type the start: 12.6 s.",
+      "standard": "The ends take seconds or milliseconds (\"12.5 s\", \"12500 ms\"); the range stays inside the preview span and lasts at least 5 ms, and says so when it would not.",
+      "expert": "The ends take seconds or milliseconds (\"12.5 s\", \"12500 ms\"); the range stays inside the preview span and lasts at least 5 ms, and says so when it would not.",
+      "author": "The ends take seconds or milliseconds (\"12.5 s\", \"12500 ms\"); the range stays inside the preview span and lasts at least 5 ms, and says so when it would not."
+     },
+     "action": "tnStart12",
+     "expect": "tnStart12"
+    },
+    {
+     "target": "timenav-window",
+     "title": "From the keyboard",
+     "text": {
+      "guided": "With the window focused, the arrows move it.",
+      "standard": "Shift and the arrows resize it; Home and End take it to the span's ends.",
+      "expert": "Shift and the arrows resize it; Home and End take it to the span's ends.",
+      "author": "Shift and the arrows resize it; Home and End take it to the span's ends."
+     },
+     "action": "tnShift",
+     "expect": "tnShifted"
+    },
+    {
+     "target": "timenav-fit",
      "title": "Fit",
      "text": {
       "guided": "Fit the span again.",
-      "standard": "A double click fits too.",
-      "expert": "A double click fits too.",
-      "author": "A double click fits too."
+      "standard": "A double click on the strip fits too.",
+      "expert": "A double click on the strip fits too.",
+      "author": "A double click on the strip fits too."
      },
      "action": "fit",
      "expect": "fitted"
+    },
+    {
+     "target": "zpick",
+     "title": "The probe",
+     "text": {
+      "guided": "The probe button opens the probe over the panel.",
+      "standard": "The same gestures as in the main page: click, drag a rectangle, Shift, Alt, All, Clear.",
+      "expert": "The same gestures as in the main page: click, drag a rectangle, Shift, Alt, All, Clear.",
+      "author": "The same gestures as in the main page: click, drag a rectangle, Shift, Alt, All, Clear."
+     },
+     "action": "zpOpen",
+     "expect": "zpOpen"
+    },
+    {
+     "target": "regions-open-zoom",
+     "title": "Its regions",
+     "text": {
+      "guided": "Its regions button lists the subregions.",
+      "standard": "A click chooses one.",
+      "expert": "A click chooses one.",
+      "author": "A click chooses one."
+     },
+     "action": "regOpenZoom",
+     "expect": "regOpenZoom"
+    },
+    {
+     "target": "zpick",
+     "title": "Close the probe",
+     "text": {
+      "guided": "Close the probe.",
+      "standard": "The panel keeps the whole width.",
+      "expert": "The panel keeps the whole width.",
+      "author": "The panel keeps the whole width."
+     },
+     "action": "zpClose",
+     "expect": "zpClosed"
     },
     {
      "target": "zoom-back",

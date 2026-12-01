@@ -78,6 +78,102 @@
    "click": "tour:rmenu-view-head"
   },
   {
+   "name": "regions",
+   "click": "tour:regions-open",
+   "screenshot": true,
+   "audit": true,
+   "check": {
+    "exists": [
+     "tour:regions-panel"
+    ]
+   }
+  },
+  {
+   "name": "regions-esc",
+   "key": "Escape",
+   "check": {
+    "absent": [
+     "tour:regions-panel"
+    ]
+   }
+  },
+  {
+   "name": "probe-hover",
+   "eval": "(() => { const cv = document.querySelector('[data-tour=\"panel-probe\"] canvas'); const r = cv.getBoundingClientRect(); const P = 12, cs = Math.max(4, Math.floor(Math.min((r.width - 4) / P, (r.height - 4) / P))), x0 = Math.floor((r.width - cs * P) / 2), y0 = Math.floor((r.height - cs * P) / 2); cv.dispatchEvent(new PointerEvent('pointermove', { clientX: r.left + x0 + 5.5 * cs, clientY: r.top + y0 + 6.5 * cs, bubbles: true })); return 'ok'; })()",
+   "screenshot": true,
+   "audit": true
+  },
+  {
+   "name": "expand",
+   "click": "tour:expand-raster",
+   "waitMax": 90000,
+   "screenshot": true,
+   "audit": true,
+   "eval": "(() => { const z = document.querySelector('[data-tour=\"zoom\"]').getBoundingClientRect(), s = document.querySelector('[data-tour=\"stack\"]').getBoundingClientRect(), n = document.querySelector('[data-tour=\"timenav\"]').getBoundingClientRect(); return [Math.round(z.width), Math.round(s.width), Math.round(n.width)].join(' '); })()",
+   "check": {
+    "exists": [
+     "tour:timenav",
+     "tour:timenav-window"
+    ],
+    "absent": [
+     "tour:zprobe"
+    ]
+   }
+  },
+  {
+   "name": "nav-zoom",
+   "eval": "(() => { const s = document.querySelector('[data-tour=\"timenav-strip\"]'), w = document.querySelector('[data-tour=\"timenav-window\"]'), q = w.getBoundingClientRect(), r = s.getBoundingClientRect(); for (let i = 0; i < 6; i++) s.dispatchEvent(new WheelEvent('wheel', { clientX: q.left + q.width * 0.4, clientY: r.top + 25, deltaY: -100, bubbles: true, cancelable: true })); return 'wheel'; })()",
+   "waitMax": 90000,
+   "screenshot": true,
+   "audit": true
+  },
+  {
+   "name": "nav-middrag",
+   "eval": "(() => { const s = document.querySelector('[data-tour=\"timenav-strip\"]'), w = document.querySelector('[data-tour=\"timenav-window\"]'), r = s.getBoundingClientRect(), q = w.getBoundingClientRect(); const x = q.left + q.width / 2, y = r.top + 25; s.dispatchEvent(new PointerEvent('pointerdown', { clientX: x, clientY: y, bubbles: true })); s.dispatchEvent(new PointerEvent('pointermove', { clientX: x - 60, clientY: y, bubbles: true })); s.dispatchEvent(new PointerEvent('pointermove', { clientX: x - 120, clientY: y, bubbles: true })); return document.querySelector('#timenav-start').value + ' / ' + document.querySelector('#timenav-end').value; })()",
+   "screenshot": true,
+   "audit": true
+  },
+  {
+   "name": "nav-up",
+   "eval": "(() => { const s = document.querySelector('[data-tour=\"timenav-strip\"]'), r = s.getBoundingClientRect(); s.dispatchEvent(new PointerEvent('pointerup', { clientX: r.left + r.width * 0.45, clientY: r.top + 25, bubbles: true })); return 'up'; })()",
+   "waitMax": 90000
+  },
+  {
+   "name": "zprobe",
+   "click": "tour:zpick",
+   "screenshot": true,
+   "audit": true,
+   "check": {
+    "exists": [
+     "tour:zprobe"
+    ]
+   }
+  },
+  {
+   "name": "zregions",
+   "click": "tour:regions-open-zoom",
+   "screenshot": true,
+   "audit": true,
+   "check": {
+    "exists": [
+     "tour:regions-panel"
+    ]
+   }
+  },
+  {
+   "name": "zesc1",
+   "key": "Escape"
+  },
+  {
+   "name": "zesc2",
+   "key": "Escape"
+  },
+  {
+   "name": "zback",
+   "click": "tour:zoom-back",
+   "waitMax": 90000
+  },
+  {
    "name": "more",
    "click": "tour:more-raster",
    "screenshot": true,
