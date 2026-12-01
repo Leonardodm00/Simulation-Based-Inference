@@ -227,11 +227,10 @@ MODEL_PAGE = """<sc-if value="{{ pgModel }}" hint-placeholder-val="{{ false }}">
 </div></sc-if>""".replace('@MI@', ibtn('modelInfo')).replace('@NI@', ibtn('membersInfo')).replace('@FILE@', kv('fileRows', 'fr')).replace('@AUTH@', kv('authRows', 'ar'))
 
 ARRANGE_PAGE = """<sc-if value="{{ pgArrange }}" hint-placeholder-val="{{ false }}"><div data-tour="page-arrange">
-<div class="wb-ih"><span class="wb-in wb-gt" style="margin-top: 8px">Presets</span>@PI@</div>
+<div class="wb-ih"><span class="wb-in wb-gt" style="margin-top: 8px">Presets</span>@PI@<button type="button" class="wb-btn wb-quiet" data-tour="arr-reset" onClick="{{ resetArr }}">Reset</button></div>
 <div class="wb-row" data-tour="arr-presets">@PRESETS@</div>
 <p class="wb-gt">Panels</p><p class="wb-note">{{ arrNote }}</p>
 <div data-tour="arr-panels"><sc-for list="{{ panelList }}" as="pl" hint-placeholder-count="9"><button type="button" class="wb-wt" data-tour="{{ pl.tour }}" role="switch" aria-checked="{{ pl.on }}" disabled="{{ pl.dis }}" title="{{ pl.tip }}" onClick="{{ pl.pick }}"><span class="wb-box {{ pl.cls }}">{{ pl.tick }}</span><span>{{ pl.title }}</span><span class="wb-grow"></span><span class="wb-mut" style="font-size: 11.5px">{{ pl.group }}</span></button></sc-for></div>
-<div class="wb-row" style="margin-top: 8px"><button type="button" class="wb-btn" data-tour="arr-reset" onClick="{{ resetArr }}">Reset</button></div>
 <sc-if value="{{ showArrJson }}" hint-placeholder-val="{{ false }}"><pre class="wb-pre" data-tour="arr-json">{{ arrJson }}</pre></sc-if>
 </div></sc-if>""".replace('@PI@', ibtn('presetInfo')).replace('@PRESETS@', chips('presetChips', 'pc'))
 
@@ -245,14 +244,14 @@ TOURS_PAGE = """<sc-if value="{{ pgTours }}" hint-placeholder-val="{{ false }}">
 <div class="wb-row" style="margin-top: 8px"><a class="wb-btn" data-tour="link-main" href="Main.dc.html">Main view</a></div>
 </div></sc-if>"""
 
-LEG = """<sc-if value="{{ p.hasLegend }}" hint-placeholder-val="{{ true }}"><div class="dg-leg" data-tour="legend" style="height: {{ p.legH }}px"><sc-for list="{{ p.legend }}" as="lg" hint-placeholder-count="3"><span class="dg-li"><svg width="18" height="10" viewBox="0 0 18 10" aria-hidden="true">
+LEG = """<sc-if value="{{ p.hasLegend }}" hint-placeholder-val="{{ true }}"><div class="dg-leg" data-tour="legend" style="height: {{ p.legH }}px"><sc-for list="{{ p.legend }}" as="lg" hint-placeholder-count="3"><span class="dg-li"><sc-if value="{{ lg.hasSvg }}" hint-placeholder-val="{{ true }}"><svg width="18" height="10" viewBox="0 0 18 10" aria-hidden="true">
 <sc-if value="{{ lg.isLine }}" hint-placeholder-val="{{ true }}"><line x1="1" y1="5" x2="17" y2="5" stroke="{{ lg.col }}" stroke-width="2" stroke-dasharray="{{ lg.dash }}"></line></sc-if>
 <sc-if value="{{ lg.isBand }}" hint-placeholder-val="{{ false }}"><rect x="1" y="1" width="16" height="8" fill="{{ lg.col }}" fill-opacity="0.25"></rect></sc-if>
 <sc-if value="{{ lg.isDot }}" hint-placeholder-val="{{ false }}"><circle cx="9" cy="5" r="3.2" fill="{{ lg.col }}"></circle></sc-if>
 <sc-if value="{{ lg.isSquare }}" hint-placeholder-val="{{ false }}"><rect x="6" y="2" width="6" height="6" fill="{{ lg.col }}"></rect></sc-if>
 <sc-if value="{{ lg.isTri }}" hint-placeholder-val="{{ false }}"><path d="M9 1.5L12.5 8.5H5.5z" fill="{{ lg.col }}"></path></sc-if>
 <sc-if value="{{ lg.isDiamond }}" hint-placeholder-val="{{ false }}"><path d="M9 1L12.5 5 9 9 5.5 5z" fill="{{ lg.col }}"></path></sc-if>
-</svg><sc-if value="{{ lg.isRamp }}" hint-placeholder-val="{{ false }}"><span class="dg-ramp" aria-hidden="true"><sc-for list="{{ p.ramp }}" as="rp" hint-placeholder-count="7"><span style="background: {{ rp.c }}"></span></sc-for></span></sc-if><span>{{ lg.label }}</span></span></sc-for></div></sc-if>"""
+</svg></sc-if><sc-if value="{{ lg.isRamp }}" hint-placeholder-val="{{ false }}"><span class="dg-ramp" aria-hidden="true"><sc-for list="{{ p.ramp }}" as="rp" hint-placeholder-count="7"><span style="background: {{ rp.c }}"></span></sc-for></span></sc-if><sc-if value="{{ lg.isN }}" hint-placeholder-val="{{ false }}"><span class="wb-mono wb-mut">{{ lg.label }}</span></sc-if><sc-if value="{{ lg.notN }}" hint-placeholder-val="{{ true }}"><span>{{ lg.label }}</span></sc-if></span></sc-for></div></sc-if>"""
 
 POP = """<sc-if value="{{ p.infoOn }}" hint-placeholder-val="{{ false }}"><div class="wb-pop" data-tour="popover-info" role="dialog" aria-label="{{ p.infoAria }}" style="top: {{ p.popTop }}; max-height: {{ p.popMax }}px">
 <p class="dg-ph">Why</p><p class="dg-pp">{{ p.why }}</p><p class="dg-ph">Source</p><p class="dg-pp">{{ p.src }}</p><p class="dg-ph">In our code today</p><p class="dg-pp">{{ p.code }}</p><p class="dg-pp wb-mut">{{ p.stateLine }}</p>

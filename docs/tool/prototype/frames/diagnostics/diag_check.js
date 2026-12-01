@@ -144,6 +144,14 @@ sec('C groups and availability');
   need(v.cardRows.filter(r => r.todo).length === 3 && v.cardRows.filter(r => r.value === 'TODO').every(r => r.todo) && v.cardCount === '10 of 13 fields', 'the card: TODO fields shown as written and counted as not filled');
   need(v.netRows.length === 5 && v.netRows.every(r => /^\d\.\d\d$/.test(r.gate) && isFinite(+r.lq)), 'the table by network: gate p and mean log q');
   v.checkAgain(); v = m.renderVals(); need(v.checkBusy && v.busy, 'Check again: computing'); m._ck.flush(); v = m.renderVals(); need(v.checkDone && v.checkLines.length === 3, 'Check again: done, the three lines');
+  // C14: every rendered "i" of a setting shows its explanation, in the sheet's foot
+  LAYERS.forEach(L => ['model', 'arrange', 'settings'].forEach(pg => { const k = mk({ layer: L, explanations: true }); k.setState({ page: pg }); let vv = canv(k);
+    const infos = []; (function walk(o, seen) { if (!o || typeof o !== 'object' || seen.has(o)) return; seen.add(o); if (typeof o.found === 'boolean' && typeof o.go === 'function' && o.show) infos.push(o); (Array.isArray(o) ? o : Object.values(o)).forEach(x => walk(x, seen)); })(vv, new Set());
+    need(infos.length > 0, L + ' ' + pg + ': some "i" rendered with Explanations on');
+    infos.forEach(inf => { need(inf.found && ALLIDS.indexOf(inf.id) >= 0, inf.id + ' has an id and a text'); inf.go(); const v3 = k.renderVals(); resolveAll(v3, 'i ' + inf.id); need(v3.showExSheet && lastRendered.has('sheet-foot') && lastRendered.has('explain-card') && v3.exSections.length > 0, L + ' ' + pg + ': the "i" of ' + inf.id + ' shows its explanation in the sheet\'s foot'); k.setState({ exId: null }); });
+    const k2 = mk({ layer: L }); k2.setState({ page: pg }); const v4 = canv(k2); resolveAll(v4, 'no i'); need(!JSON.stringify(Object.keys(v4)).length || !lastTexts.some(t => t.v === 'i'), L + ' ' + pg + ': no "i" of a setting with Explanations off'); }));
+  // P4: n beside every distribution or summary drawn
+  { const k = mk({ layer: 'expert' }); const vv = canv(k); vv.panels.forEach(p => need(p.legend.some(l => l.isN && /^(n = \d+|\d+ networks|\d+ trials)/.test(l.label)), 'n shown on ' + p.id)); }
   const g = mk({ layer: 'standard' }); g.setState({ page: 'model' }); v = canv(g); resolveAll(v, 'model standard'); need(!lastRendered.has('model-networks') && !lastRendered.has('model-author'), 'the table by network from Expert, the checks at Author');
 }
 
@@ -232,7 +240,7 @@ SPLITS.forEach(sp => { const R = RAW.splits[sp], ts = f64(R.theta_star), ys = f6
     need(JSON.stringify(picks) === JSON.stringify(cs.loc.obs.map(o => o.obs)), tag + ' local: the three observations');
     picks.forEach((o, j) => { const dist = zemb.map((zz, i) => [Math.hypot(...zz.map((v, k) => v - zemb[o][k])), i]).sort((a, b) => a[0] - b[0] || a[1] - b[1]).slice(0, RAW.lct_k).map(x => x[1]);
       arrClose(cs.loc.obs[j].rhat, RAW.lct_grid.map(a => dist.filter(i => hpd[i] <= a).length / RAW.lct_k), tag + ' local coverage at observation ' + (o + 1), 1e-9, 1e-9); });
-    arrClose(cs.loc.lo, RAW.lct_grid.map(a => binomPpf(0.025, RAW.lct_k, a) / RAW.lct_k), tag + ' local band, low', 1e-9, 1e-9); arrClose(cs.loc.hi, RAW.lct_grid.map(a => binomPpf(0.975, RAW.lct_k, a) / RAW.lct_k), tag + ' local band, high', 1e-9, 1e-9);
+    const qq = 0.05 / 2 / RAW.lct_grid.length; arrClose(cs.loc.lo, RAW.lct_grid.map(a => binomPpf(qq, RAW.lct_k, a) / RAW.lct_k), tag + ' local band, low', 1e-9, 1e-9); arrClose(cs.loc.hi, RAW.lct_grid.map(a => binomPpf(1 - qq, RAW.lct_k, a) / RAW.lct_k), tag + ' local band, high', 1e-9, 1e-9);
     // held-out log-probability
     const lpm = []; for (let j = 0; j < M; j++) { const v = []; for (let i = 0; i < N; i++) v.push(lmem(i, j, (p) => Y(i, p)) - lphi((p) => Y(i, p))); lpm.push(v); }
     const lpe = []; for (let i = 0; i < N; i++) lpe.push(lens(i, (p) => Y(i, p)));
@@ -296,6 +304,8 @@ SPLITS.forEach(sp => {
   const others = [...Array(P).keys()].filter(k => !BIASED.some(x => x[0] === k));
   need(others.every(k => b.mf[k] > 0.4 && b.mf[k] < 0.6), sp + ' biased: the unbiased parameters\' ranks are centred');
   need(c.inside.every(v => Math.abs(v - 0.8) <= 0.1), sp + ' well calibrated: every 80% interval holds 70 to 90% of the truths');
+  const locIn = (e) => cs(e).loc.obs.map(ob => ob.rhat.every((r, i) => r >= cs(e).loc.lo[i] - 1e-12 && r <= cs(e).loc.hi[i] + 1e-12));
+  need(locIn('calibrated').every(x => x) && !locIn('overconfident').some(x => x) && !locIn('biased').some(x => x), sp + ' local calibration: inside the band when calibrated, outside at every chosen observation in the two failures');
   need(o.inside.every(v => v < 0.8) && o.con.every((v, k) => v >= c.con[k] - 1e-9), sp + ' overconfident: intervals hold too few truths; contraction inflated');
 });
 // the verdicts name the signature in words

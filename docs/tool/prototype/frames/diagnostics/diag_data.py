@@ -226,8 +226,9 @@ def compute(S, ex, ei):
         nn = np.argsort(np.linalg.norm(Z - Z[o], axis=1), kind='stable')[:LCT_K]
         rhat = [float(np.mean(hpd[nn] <= a)) for a in LCT_GRID]
         loc.append({'obs': o, 'rhat': nested(rhat), 'nn': nn.tolist()})
-    blo = [stats.binom.ppf(0.025, LCT_K, a) / LCT_K for a in LCT_GRID]
-    bhi = [stats.binom.ppf(0.975, LCT_K, a) / LCT_K for a in LCT_GRID]
+    qq = 0.05 / 2 / len(LCT_GRID)                                  # 95% for all the levels together (Bonferroni over the grid)
+    blo = [stats.binom.ppf(qq, LCT_K, a) / LCT_K for a in LCT_GRID]
+    bhi = [stats.binom.ppf(1 - qq, LCT_K, a) / LCT_K for a in LCT_GRID]
     out['loc'] = {'grid': nested(LCT_GRID), 'k': LCT_K, 'obs': loc, 'lo': nested(blo), 'hi': nested(bhi)}
     # ---- held-out log-probability per member and of the ensemble: log q(theta* | x) per observation
     lp = [lq_member(j, ys) for j in range(M)]

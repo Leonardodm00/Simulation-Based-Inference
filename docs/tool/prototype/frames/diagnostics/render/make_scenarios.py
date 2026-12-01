@@ -41,6 +41,18 @@ def scenario(layer):
     return {'frame': FRAME, 'sizes': ['1440x900', '1280x800', '1100x760'], 'props': {'layer': layer}, 'steps': steps}
 
 
+def walk():
+    steps = [{'name': 'list', 'click': 'tour:tutorials'}, S('start', click='text:Reading the checks')]
+    for i in range(3):
+        steps.append({'name': 'next%d' % i, 'click': 'text:Next'})
+    steps += [S('info-step'), {'name': 'do', 'click': 'text:Do it for me'}, S('done'), {'name': 'end', 'click': 'text:End'},
+              {'name': 'list2', 'click': 'tour:tutorials'}, {'name': 'start2', 'click': 'text:Seeing a failure'}, {'name': 'do2', 'click': 'text:Do it for me'}, S('failure')]
+    return {'frame': FRAME, 'sizes': ['1440x900', '1280x800', '1100x760'], 'props': {'layer': 'guided'}, 'steps': steps}
+
+
+with open(HERE + 'sc_walk.json', 'w') as fh:
+    json.dump(walk(), fh, indent=1)
+    fh.write('\n')
 for L in ('guided', 'standard', 'expert', 'author'):
     with open(HERE + 'sc_%s.json' % L, 'w') as fh:
         json.dump(scenario(L), fh, indent=1)

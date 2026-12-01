@@ -179,6 +179,9 @@ _geo() {
       for (;; r++) { for (c = 0; c + sp <= cols; c++) if (free(r, c, sp)) break; if (c + sp <= cols) break; }
       grid[r] = grid[r] || []; for (var i = 0; i < sp; i++) grid[r][c + i] = p.id;
       out.panels.push({ id: p.id, l: pad + c * (colW + gap), t: y + r * (unit + gap), w: sp * colW + (sp - 1) * gap, h: unit }); });
+    grid.forEach(function (row) {                                   // a row left with empty cells at its end: its last panel takes them
+      var last = -1; for (var c2 = 0; c2 < cols; c2++) if (row[c2]) last = c2; if (last < 0 || last === cols - 1) return;
+      var id = row[last], pg = out.panels.filter((q) => q.id === id)[0]; for (var c3 = last + 1; c3 < cols; c3++) row[c3] = id; var c0 = Math.round((pg.l - pad) / (colW + gap)); pg.w = (cols - c0) * colW + (cols - c0 - 1) * gap; });
     var rows = grid.length; if (!rows) { out.groups[out.groups.length - 1].empty = true; y += 24; }
     y += rows * (unit + gap) + 10;
   });
@@ -196,13 +199,16 @@ _legendOf(p) {
     else out.push({ kind: 'ramp', col: '', dash: '', label: this._th(this._param()) + ' from 0 to 1' });
   }
   if (p.id === 'sbc' || p.id === 'sbcgrid') out.push({ kind: 'band', col: C.muted, dash: '', label: '99% band' });
-  if (p.id === 'local') out.push({ kind: 'band', col: C.muted, dash: '', label: 'band: 95% of a calibrated estimate from ' + this._case().loc.k + ' neighbours' });
+  var D = this._data(), nOf = { coverage: 'n = ' + D.N, tarp: 'n = ' + D.N, sbc: 'n = ' + D.N, sbcgrid: 'n = ' + D.N + ' per parameter', recovery: 'n = ' + D.N, contraction: 'n = ' + D.N + ' per parameter',
+    logprob: 'n = ' + D.N + ' per row', local: 'n = ' + this._case().loc.k + ' per plot', spectrum: 'n = ' + D.N, embedding: 'n = ' + D.N, info: 'n = ' + D.N, replicate: 'n = ' + D.NT + ' pairs', curves: D.M + ' networks', trials: D.trials.obj.length + ' trials' }[p.id];
+  if (nOf) out.push({ kind: 'n', col: '', dash: '', label: nOf });     // P4: n wherever a distribution or a summary is drawn
+  if (p.id === 'local') out.push({ kind: 'band', col: C.muted, dash: '', label: 'band: 95% of a calibrated estimate from ' + this._case().loc.k + ' neighbours, all levels together' });
   return out;
 }
 _layoutPanel(g) {
   var p = this._PANELS().filter((q) => q.id === g.id)[0], leg = this._legendOf(p), w = g.w - 8;
   var lines = 1, x = 0, avail = Math.max(100, w - 20);
-  leg.forEach((l) => { var iw = 23 + l.label.length * 6.4 + (l.kind === 'ramp' ? 74 : 0); if (x > 0 && x + iw > avail) { lines++; x = 0; } x += iw + 12; });
+  leg.forEach((l) => { var iw = (l.kind === 'n' ? 0 : 23) + l.label.length * 6.4 + (l.kind === 'ramp' ? 74 : 0); if (x > 0 && x + iw > avail) { lines++; x = 0; } x += iw + 12; });
   var legH = leg.length ? lines * 18 + 4 : 0;
   var vt = this._V()[p.id].text, vh = Math.min(6, Math.ceil((vt.length * 6.6 + 24) / Math.max(120, w - 30))) * 15 + 8, keyH = this._li() === 3 ? 16 : 0;
   var cvH = Math.max(60, g.h - 8 - this._HEAD() - legH - vh - keyH);
@@ -239,7 +245,7 @@ _drawSpec(id, W, H) {
     rows.forEach((r) => { r.meanLabel = this._f(r.mean, 1); });
     return ['strips', { rows: rows, lo: lo, hi: hi, xlab: 'log q(\u03b8* | x), nats', ylab: 'network' }, { dots: this._opt('logprob', 'dots', true) }]; }
   if (id === 'curves') { var lo2 = Infinity, hi2 = -Infinity, showT = this._opt('curves', 'train', true);
-    cs.curves.members.forEach((m) => { m.val.concat(showT ? m.train : []).slice(3).forEach((v) => { lo2 = Math.min(lo2, v); hi2 = Math.max(hi2, v); }); });
+    cs.curves.members.forEach((m) => { m.val.slice(7).concat(showT ? m.train.slice(7) : []).forEach((v) => { lo2 = Math.min(lo2, v); hi2 = Math.max(hi2, v); }); });
     return ['curves', { epochs: cs.curves.epochs, lo: lo2, hi: hi2, xlab: 'epoch', ylab: 'loss, nats per observation', members: cs.curves.members.map((m, j) => ({ train: m.train, val: m.val, best: m.best, col: M[j].col, dash: M[j].dash })) }, { train: showT }]; }
   if (id === 'trials') { var T = D.trials; return ['trials', { obj: T.obj, refit: T.refit, lo: Math.min.apply(null, T.obj), hi: Math.max.apply(null, T.obj), xlab: 'trial', ylab: 'held-out loss, nats per observation' }, {}]; }
   if (id === 'spectrum') return ['spectrum', { ev: cs.enc.ev, reff: cs.enc.reff, reffLabel: 'effective rank ' + this._f(cs.enc.reff, 1), xlab: 'principal direction', ylab: 'share of the variance' }, { cumulative: this._opt('spectrum', 'cumulative', true) }];
@@ -384,7 +390,7 @@ renderVals() {
         ((r && r.hits) || []).forEach(function (h) { if (x >= h.x && x <= h.x + h.w && y >= h.y && y <= h.y + h.h) self.setState({ param: h.k }); }); },
       hasEmpty: na, emptyTitle: 'Not available yet', emptyText: 'TARP is not among the cluster\'s results (whether the pipeline computes it is not verified). It needs only the model and the held-out simulations.',
       waiting: wait, waitLabel: 'Computing',
-      hasLegend: Lp.legH > 0 && !na, legH: Lp.legH, legend: self._legendOf(p).map(function (l) { return { label: l.label, isLine: l.kind === 'line', isBand: l.kind === 'band', isDot: l.kind === 'dot', isSquare: l.kind === 'square', isTri: l.kind === 'tri', isDiamond: l.kind === 'diamond', isRamp: l.kind === 'ramp', col: l.col, dash: l.dash }; }),
+      hasLegend: Lp.legH > 0 && !na, legH: Lp.legH, legend: self._legendOf(p).map(function (l) { return { label: l.label, hasSvg: l.kind !== 'n' && l.kind !== 'ramp', isN: l.kind === 'n', notN: l.kind !== 'n', isLine: l.kind === 'line', isBand: l.kind === 'band', isDot: l.kind === 'dot', isSquare: l.kind === 'square', isTri: l.kind === 'tri', isDiamond: l.kind === 'diamond', isRamp: l.kind === 'ramp', col: l.col, dash: l.dash }; }),
       ramp: C.seq.map((c) => ({ c: c })),
       vH: Lp.vH, verdict: v.text, vMark: na ? '\u00b7' : mark(v.ok), vCol: na ? 'var(--muted)' : markCol(v.ok), vTour: 'verdict-' + p.id,
       hasKey: li === 3, key: 'In the code: ' + p.key,
@@ -516,7 +522,7 @@ _detailOf(id) {
     recovery: 'Median and 10th to 90th percentile of the ' + (D.M * D.L) + ' draws (linear quantiles), one dot per held-out observation.',
     contraction: '1 - mean posterior variance / variance of the true values, per parameter; the line spans the 10th to 90th percentile over the observations. A square: below ' + cs.con.thr + '.',
     logprob: 'log q(\u03b8* | x) of each observation under each network and under the ensemble mixture; the bar is the mean.',
-    local: 'k-NN estimate (k = ' + cs.loc.k + ') of the share of neighbours whose HPD level is at most the level, at three observations chosen as the most central of each class in the embedding. The null test of the pipeline is not run here.',
+    local: 'k-NN estimate (k = ' + cs.loc.k + ') of the share of neighbours whose HPD level is at most the level, at three observations chosen as the most central of each class in the embedding. The band holds 95% of a calibrated estimate at all eleven levels together (binomial, Bonferroni); the null test of the pipeline is not run here.',
     curves: 'Loss per epoch of each network; early stopping with patience ' + cs.curves.patience + ' of at most ' + cs.curves.epochs + ' epochs. The diamond: the lowest validation loss.',
     trials: 'Objective of each trial of the search (held-out loss); the diamond: the trial the networks were refitted from.',
     spectrum: 'Eigenvalues of the covariance of the ' + D.E + '-dimensional embedding, as shares; effective rank = (sum of eigenvalues)^2 / sum of squares.',
