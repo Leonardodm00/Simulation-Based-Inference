@@ -18,7 +18,9 @@ same call. Each part SKIPs with its reason when node, Chrome, SpikeInterface
 or the Sbi-extractor's checkout (SBIX_CLONE) is absent.
 
 Checks
-    test_t53a_files    the page, its check and the route: pure ASCII with LF;
+    test_t53a_files    the page, its generator and parts (sbitool/web/pages/src/
+                       workbench/), its check and the route: pure ASCII with LF;
+                       the generator gives the committed page byte for byte;
                        the format's parts (<x-dc>, helmet style only, one
                        data-dc-script whose logic has no "{{" and no closing
                        script tag); no URL of another host; ROUTES' workbench
@@ -94,6 +96,7 @@ TOKEN = "t0ken-of-the-workbench-page_" + "y" * 16
 WEB = os.path.join(_REPO, "sbitool", "web")
 PAGE = os.path.join(WEB, "pages", "workbench.dc.html")
 CHECK = os.path.join(WEB, "tests", "workbench_check.mjs")
+SRC = os.path.join(WEB, "pages", "src", "workbench")
 SIZES = [[1440, 900], [1280, 800], [1100, 760]]
 PRESETS = ("Signal", "Activity", "Windows", "Everything")
 PHASE_TIMEOUT_S = 1800     # a phase takes one to three minutes; the lock may make it wait for others
@@ -218,7 +221,8 @@ def _panel(st, pid):
 # ------------------------------------------------------------------ checks
 
 def test_t53a_files():
-    for path in (PAGE, CHECK, __file__):
+    srcs = [os.path.join(SRC, n) for n in ("gen_workbench.py", "workbench_markup.html", "workbench_logic.js")]
+    for path in [PAGE, CHECK, __file__] + srcs:
         raw = open(path, "rb").read()
         assert all(b < 128 for b in raw), "%s is not pure ASCII" % path
         assert b"\r" not in raw, "%s has CR line endings" % path
@@ -234,6 +238,13 @@ def test_t53a_files():
     for path in (PAGE, CHECK):
         hosts = re.findall(r"(?:https?:)?//([a-zA-Z0-9.-]+\.[a-zA-Z]{2,})", open(path).read())
         assert not hosts, (path, hosts)
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("gen_workbench", srcs[0])
+    gen = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(gen)
+    assert gen.build() == src, "the generator does not give the committed page byte for byte"
+    for path in srcs:
+        assert "/home/" not in open(path).read() and "/tmp/" not in open(path).read(), path
     shell = open(os.path.join(WEB, "shell.js")).read()
     assert "{ id: 'workbench', engine: 'workbench', name: 'Preprocessing workbench', link: 'analysis', " \
            "page: '/web/pages/workbench.dc.html'," in shell
