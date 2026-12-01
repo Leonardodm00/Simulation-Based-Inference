@@ -400,6 +400,7 @@ function makeRange(Pr, L, colr) {   // one end of the search's range, flat, seen
   var g = new T.Group(), t = L.t, fillM = basic(colr, pal.dark ? 0.16 : 0.12, { depthWrite: false, fog: false }), lineM = basic(colr, 1, { fog: false });
   fillM.userData.noDepth = true;
   function rect(cx, w, h) {
+    var t = Math.min(L.t, Math.max(w, 0.15) / 3);   // a narrow tensor keeps a thinner frame, so a stage of short blocks stays readable
     var f = new T.Mesh(GEO.plane, fillM); f.scale.set(w, h, 1); f.position.set(cx, YC, -0.05); g.add(f);
     [[cx, YC + h / 2, w + t, t], [cx, YC - h / 2, w + t, t], [cx - w / 2, YC, t, h + t], [cx + w / 2, YC, t, h + t]].forEach(function (q) {
       var m = new T.Mesh(GEO.box, lineM); m.scale.set(q[2], q[3], t); m.position.set(q[0], q[1], 0); g.add(m); });
