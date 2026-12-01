@@ -141,8 +141,7 @@ _winList() { var R = this.state.result, w = this._val(this._winE());
   return { n: 0, subregion: [], window_idx: [], t_start_s: [], flag: null, p: null, from: null }; }
 
 // ------------------------------------------------------------------ the excluded electrodes (set_excluded, D-189)
-// The engine's `excluded` is a property, which the server cannot call (block 50 calls methods only): the page keeps
-// the list it sent (sessionStorage, for this tab) and sends it when it mounts, so that what it shows is in force.
+// The page keeps the list for its first drawing only (sessionStorage); the engine's list replaces it at mount.
 _loadExcl() { try { var v = JSON.parse(sessionStorage.getItem('sbitool.session.excluded') || '[]'); return Array.isArray(v) ? v.map(Number) : []; } catch (e) { return []; } }
 _saveExcl(L) { try { sessionStorage.setItem('sbitool.session.excluded', JSON.stringify(L)); } catch (e) { /* storage refused */ } }
 _setExcluded(L) { var self = this; L = L.slice().sort(function (a, b) { return a - b; }); this.setState({ exclBusy: true });
@@ -152,6 +151,11 @@ _setExcluded(L) { var self = this; L = L.slice().sort(function (a, b) { return a
     self.setState({ excl: L, exclErr: null, exclBusy: false, exclReady: true, result: null, prog: had ? null : self.state.prog, finished: had ? null : self.state.finished,
       staleNote: had ? 'The excluded electrodes changed since the inference: run it again.' : self.state.staleNote });
   }, function (err) { self.setState({ exclErr: self._line(err), exclBusy: false, exclReady: true }); }); }
+// at mount the engine's own list is read (its `excluded`, a value the server reads): the engine, not this tab, says
+// what is in force, so a page opened in another tab changes nothing on the engine
+_readExcluded() { var self = this; return this._call('excluded', {}).then(function (L) { if (!self._mounted) return;
+    L = (Array.isArray(L) ? L : []).map(Number); self._saveExcl(L); self.setState({ excl: L, exclErr: null, exclReady: true }); },
+  function (err) { if (self._mounted) self.setState({ exclErr: self._line(err), exclReady: true }); }); }
 _toggleExclude() { var e = this.state.sel; if (e === null || e === undefined) return; var L = this.state.excl.slice(), i = L.indexOf(e);
   if (i >= 0) L.splice(i, 1); else L.push(e); this._setExcluded(L); }
 
@@ -258,7 +262,7 @@ componentDidMount() { var self = this; this._mounted = true; this._t0 = (typeof 
     function (err) { self.setState({ sharedErr: String(err && err.message ? err.message : err) }); });
   // the engine is first asked what it is (describe, once): only a session's description lets the page ask for
   // anything else (a stand-in engine of another form gets one call and the page's one line)
-  this._call('describe', {}).then(function (v) { if (!self._mounted) return; if (v && v.recording && v.bundle && v.recording.electrodes && v.bundle.parameters) self._setExcluded(self.state.excl);
+  this._call('describe', {}).then(function (v) { if (!self._mounted) return; if (v && v.recording && v.bundle && v.recording.electrodes && v.bundle.parameters) self._readExcluded();
     else self.setState({ formErr: 'The session engine\u2019s description is not of the form this page reads (block 49\u2019s describe()).' }); },
     function (err) { if (self._mounted) self.setState({ formErr: self._line(err) }); }); }
 componentDidUpdate() { if (this._drawAll(false)) this._loop(); }

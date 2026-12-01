@@ -244,10 +244,12 @@ class _State:
                 with self.lock:
                     _job["progress"] = rec
 
-            fn = getattr(self.engines[job["engine"]], job["method"])
+            obj = self.engines[job["engine"]]
+            if callable(getattr(obj, job["method"])):
+                args = dict(args, progress=progress)
             with self.engine_lock:
                 try:
-                    value = encode(fn(**dict(args, progress=progress)))
+                    value = encode(_invoke(obj, job["method"], args))
                     state, key = "done", "result"
                 except Exception as exc:      # every outcome is the job's, reported on it
                     value = _outcome(exc)[1]
@@ -275,9 +277,22 @@ def _target(state, engine, method):
     obj = state.engines.get(engine)
     if obj is None:
         return 409, {"error": "no %s is open" % engine}
-    if not callable(getattr(obj, method, None)):
+    if not hasattr(obj, method):
         return 404, {"error": "the %s has no method %r" % (engine, method)}
     return None
+
+
+def _invoke(obj, method, args):
+    """What the engine's `method` returns for the keyword arguments `args`;
+    a name of METHODS that is a value on the engine (a property, e.g. the
+    session's `excluded`) is read, and takes no argument (TypeError)."""
+    attr = getattr(obj, method)
+    if callable(attr):
+        return attr(**args)
+    if args:
+        raise TypeError("%r is a value and takes no argument (got %s)"
+                        % (method, ", ".join(sorted(args))))
+    return attr
 
 
 def create_app(engines, token, web_root=None, port=None):
@@ -349,7 +364,7 @@ def create_app(engines, token, web_root=None, port=None):
             if state.engine_lock.acquire(timeout=_POLL_S):
                 break
         try:
-            value = encode(getattr(engines[engine], method)(**args))
+            value = encode(_invoke(engines[engine], method, args))
         except Exception as exc:     # every outcome is mapped to a status (SPEC block 50)
             status, text = _outcome(exc)
             return _json({"error": text}, status)

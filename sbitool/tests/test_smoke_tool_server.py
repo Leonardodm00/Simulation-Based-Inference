@@ -815,6 +815,11 @@ def test_t76e_session_methods():
             r = _post(c, "/api/call/session/" + m, args)
             assert r.status_code == 400, (m, r.status_code)
             assert "no inference: run infer first" in _body(r)["error"], _body(r)
+        # `excluded` is a property of the session: read as a value, no argument
+        r = _post(c, "/api/call/session/excluded", {})
+        assert r.status_code == 200 and S.decode(_body(r))["result"] == sess.excluded == [], _body(r)
+        r = _post(c, "/api/call/session/excluded", {"ids": [1]})
+        assert r.status_code == 400 and "takes no argument" in _body(r)["error"], (r.status_code, _body(r))
         M = int(sess._bundle.manifest["M"])
         sess.infer(n_post=2 * M, seed=3)
         calls = (("inferred", {}, sess.inferred),
