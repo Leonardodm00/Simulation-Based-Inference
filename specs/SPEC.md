@@ -10574,6 +10574,11 @@ Common to both (each block owns one page; they are built in parallel):
   `burst_sizes`; the summary over a selection from `boxes(..., electrodes=...)`; the Metadata page's
   plain names through `metadata()["calls"]` and `shared/meta_labels.json`, its expert values from
   `metadata()["reprs"]`; (d) the Spike train panel is `SbiDraw.raster` on the one focused row.
+- Settled 2026-12-01 at block 52's gate (binding on both pages): a page that is assembled by a script
+  keeps that script and its parts in the repository, under `sbitool/web/pages/src/<name>/` (the
+  generator and the logic it assembles), and the page's suite checks that running the generator gives
+  the committed `.dc.html` byte for byte. The served file stays the committed page: nothing is built at
+  install or at start.
 - Not built in these blocks (said in the page's Source or Settings page where the frame had them): the
   tours of D-202; saving the user's arrangement beyond `localStorage`; dragging panels; the workflow
   chooser's other workflows.
