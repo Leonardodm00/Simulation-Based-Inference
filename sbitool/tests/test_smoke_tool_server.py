@@ -35,6 +35,12 @@ Checks
                          /api/info (not long); calls to a fake workbench give its results
                          (the sizes as an int64 array bit for bit) with the arguments sent;
                          a refusal 400
+    test_t76e_session_methods
+                         block 76: the five new session methods in METHODS["session"] and
+                         /api/info (not long), called through the API on block 49's REAL
+                         session (its fixture; the one check that opens a real engine,
+                         skipped without the Sbi-extractor's checkout): each result the
+                         direct call's through the codec; the refusals 400
 
 Run
     PYTHONDONTWRITEBYTECODE=1 python3 sbitool/tests/test_smoke_tool_server.py [check ...]
@@ -761,6 +767,79 @@ def test_t74d_methods():
           "a refusal 400")
 
 
+def _same(a, b, where="result"):
+    """a and b equal: arrays by dtype, shape and bytes; dicts and lists
+    element by element; everything else by ==."""
+    if isinstance(a, np.ndarray) or isinstance(b, np.ndarray):
+        a, b = np.asarray(a), np.asarray(b)
+        assert a.dtype == b.dtype and a.shape == b.shape and a.tobytes() == b.tobytes(), where
+    elif isinstance(a, dict):
+        assert isinstance(b, dict) and sorted(map(str, a)) == sorted(map(str, b)), where
+        bb = {str(k): v for k, v in b.items()}
+        for k, v in a.items():
+            _same(v, bb[str(k)], "%s.%s" % (where, k))
+    elif isinstance(a, (list, tuple)):
+        assert isinstance(b, (list, tuple)) and len(a) == len(b), where
+        for i, (u, v) in enumerate(zip(a, b)):
+            _same(u, v, "%s[%d]" % (where, i))
+    else:
+        assert a == b, (where, a, b)
+
+
+def test_t76e_session_methods():
+    """T76e (block 76): the five methods in METHODS["session"] and
+    /api/info (not long), called through the API on the real session of
+    block 49's fixture: each result is the direct call's through the codec;
+    without an inference 400 with the session's refusal."""
+    new = ("inferred", "window_posteriors", "window_posterior", "model", "reproduce")
+    for m in new:
+        assert m in S.METHODS["session"] and m not in S.LONG["session"], m
+    from sbitool import _sources
+    try:
+        _sources.extractor_dir()
+    except _sources.SourceError as exc:
+        raise unittest.SkipTest("the Sbi-extractor's checkout is absent (set SBIX_DIR or "
+                                "SBIX_CLONE): %s" % exc)
+    from sbitool.tests import test_smoke_tool_session as T49
+    try:
+        sess = T49._session()
+        app = S.create_app({"workbench": None, "session": sess}, TOKEN, port=PORT)
+        c = app.test_client()
+        info = _body(_get(c, "/api/info"))
+        for m in new:
+            assert m in info["methods"]["session"], info["methods"]
+        r = _post(c, "/api/call/session/inferred", {})
+        assert r.status_code == 200 and S.decode(_body(r))["result"] is None, _body(r)
+        for m, args in (("window_posteriors", {}), ("window_posterior", {"row": 0}),
+                        ("reproduce", {})):
+            r = _post(c, "/api/call/session/" + m, args)
+            assert r.status_code == 400, (m, r.status_code)
+            assert "no inference: run infer first" in _body(r)["error"], _body(r)
+        M = int(sess._bundle.manifest["M"])
+        sess.infer(n_post=2 * M, seed=3)
+        calls = (("inferred", {}, sess.inferred),
+                 ("window_posteriors", {}, sess.window_posteriors),
+                 ("window_posterior", {"row": 1, "max_draws": 3},
+                  lambda: sess.window_posterior(1, max_draws=3)),
+                 ("model", {}, sess.model),
+                 ("reproduce", {"out_dir": "X"}, lambda: sess.reproduce(out_dir="X")))
+        for m, args, direct in calls:
+            r = _post(c, "/api/call/session/" + m, args)
+            assert r.status_code == 200, (m, r.status_code, r.get_data(as_text=True)[:500])
+            got = S.decode(_body(r))["result"]
+            want = S.decode(json.loads(json.dumps(S.encode(direct()))))
+            _same(got, want, m)
+        r = _post(c, "/api/call/session/window_posterior", {"row": 99})
+        assert r.status_code == 400 and "99" in _body(r)["error"], _body(r)
+        _no_threads()
+    finally:
+        T49._cleanup()
+    print("[T76e] inferred, window_posteriors, window_posterior, model, reproduce listed in "
+          "METHODS and /api/info (not long); on block 49's real session each call through the "
+          "API equals the direct call through the codec; without an inference and for a bad "
+          "row: 400 with the session's refusal")
+
+
 CHECKS = [("test_t50a_codec", test_t50a_codec),
           ("test_t50b_access", test_t50b_access),
           ("test_t50c_calls", test_t50c_calls),
@@ -769,7 +848,8 @@ CHECKS = [("test_t50a_codec", test_t50a_codec),
           ("test_t50f_main", test_t50f_main),
           ("test_t50g_socket", test_t50g_socket),
           ("test_t73c_histogram", test_t73c_histogram),
-          ("test_t74d_methods", test_t74d_methods)]
+          ("test_t74d_methods", test_t74d_methods),
+          ("test_t76e_session_methods", test_t76e_session_methods)]
 
 
 def main():
