@@ -10693,8 +10693,10 @@ Common to both (each block owns one page; they are built in parallel):
   "Apply" leaves the whole detection in force and saved; the Configuration block equal to
   `Workbench.configuration()`; the compliance in its three states with a sidecar file the test wrote;
   a spike-train recording without raw view or Apply. Blocks 51's and 72's suites 3 of 3 each. At the
-  gate the orchestrator ran T53a and looked at the "Everything" screenshot at 1440 x 900; it did not
-  re-run the browser checks.
+  gate the orchestrator ran T53a and looked at the "Everything" screenshot at 1440 x 900; after the
+  merge, on the tree that holds both pages, it ran both pages' suites, the web suite and the draw suite
+  through `sbitool smoke` under the machine's lock: all pass (this page's in 61 s; its table is not in
+  the format `sbitool smoke` reads, so its counts show as "-").
 
 ### Block 73: two additions to the engine that the pages need
 
