@@ -1,0 +1,111 @@
+{
+ "frame": "/home/claude/work/frames_d232/proc/Processing.dc.html",
+ "sizes": [
+  "1440x900",
+  "1280x800",
+  "1100x760"
+ ],
+ "props": {
+  "layer": "standard"
+ },
+ "steps": [
+  {
+   "name": "s1-raw",
+   "wait": "idle",
+   "screenshot": true,
+   "audit": true,
+   "check": {
+    "absent": [
+     "tour:ov-spikes",
+     "tour:ov-bursts"
+    ]
+   }
+  },
+  {
+   "name": "s2-run",
+   "click": "tour:prep-run",
+   "waitMax": 90000
+  },
+  {
+   "name": "s3-dots",
+   "wait": "idle",
+   "waitMax": 90000,
+   "screenshot": true,
+   "audit": true,
+   "check": {
+    "exists": [
+     "tour:ov-spikes"
+    ],
+    "absent": [
+     "tour:ov-bursts"
+    ]
+   }
+  },
+  {
+   "name": "s4-raster",
+   "click": "text:Raster",
+   "waitMax": 90000,
+   "screenshot": true,
+   "audit": true
+  },
+  {
+   "name": "s5-bursts",
+   "click": "tour:an-bursts",
+   "waitMax": 180000
+  },
+  {
+   "name": "s6-bursts",
+   "wait": "idle",
+   "waitMax": 180000,
+   "screenshot": true,
+   "audit": true,
+   "check": {
+    "exists": [
+     "tour:ov-bursts"
+    ]
+   }
+  },
+  {
+   "name": "s7-picker",
+   "click": "tour:pick-raster",
+   "screenshot": true,
+   "audit": true,
+   "check": {
+    "exists": [
+     "tour:picker"
+    ]
+   }
+  },
+  {
+   "name": "s8-drag",
+   "eval": "(() => { const cv = document.querySelector('[data-tour=\"pick-probe\"]'); const r = cv.getBoundingClientRect(); const P = 12, w = r.width, cs = Math.max(4, Math.floor(Math.min((w - 4) / P, (w - 4) / P))), x0 = Math.floor((w - cs * P) / 2), y0 = x0; const at = (row, col) => ({ clientX: r.left + x0 + (col + 0.5) * cs, clientY: r.top + y0 + (row + 0.5) * cs, bubbles: true, pointerId: 1 }); cv.dispatchEvent(new PointerEvent('pointerdown', at(2, 2))); cv.dispatchEvent(new PointerEvent('pointermove', at(4, 4))); cv.dispatchEvent(new PointerEvent('pointermove', at(5, 6))); cv.dispatchEvent(new PointerEvent('pointerup', at(5, 6))); return document.querySelector('[data-tour=\"pick-count\"]').textContent; })()",
+   "waitMax": 90000,
+   "screenshot": true,
+   "audit": true
+  },
+  {
+   "name": "s9-closed",
+   "key": "Escape",
+   "waitMax": 90000,
+   "screenshot": true,
+   "audit": true,
+   "check": {
+    "absent": [
+     "tour:picker"
+    ]
+   }
+  },
+  {
+   "name": "s10-traces",
+   "click": "text:Traces",
+   "waitMax": 90000
+  },
+  {
+   "name": "s11-filtered",
+   "click": "tour:stage-filtered",
+   "waitMax": 90000,
+   "screenshot": true,
+   "audit": true
+  }
+ ]
+}
