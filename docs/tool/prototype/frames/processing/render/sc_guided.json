@@ -293,6 +293,26 @@
    "click": "tour:rmenu-expand"
   },
   {
+   "name": "run-panel",
+   "click": "tour:route-open",
+   "screenshot": true,
+   "audit": true
+  },
+  {
+   "name": "run-hpc",
+   "click": "tour:route-hpc",
+   "screenshot": true,
+   "audit": true
+  },
+  {
+   "name": "run-local",
+   "click": "tour:route-local"
+  },
+  {
+   "name": "run-close",
+   "key": "Escape"
+  },
+  {
    "name": "c03",
    "click": "tour:rec-chooser"
   },

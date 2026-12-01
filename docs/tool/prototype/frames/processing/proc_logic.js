@@ -144,8 +144,8 @@ _natural(panel, w) { var g = this._GEO(), R = this._panelsReg().panels[panel]; i
 // they fit (Lato 11 px about 6.2 px a character, the mono ends 6.7 px); else the name on its own line(s) above the scale
 _scaleText() { var st = this._stat(), self = this, M = this._mapCells(), nm = this._explain(st.id, this._layer()).name + (st.unit ? ' [' + st.unit + ']' : '');
   // T9: the foot in the order name, low end (bare), ramp, high end with its unit, the count of removed electrodes
-  return { name: nm, lo: M && M.lo !== null ? self._fmtStat(st, M.lo).split('\u00a0')[0] : '', hi: M && M.hi !== null ? self._fmtStat(st, M.hi) : '', removed: M ? M.cells.filter(function (q) { return q.why; }).length + '\u00a0removed' : '' }; }
-_scaleRows(w) { var T = this._scaleText(), inner = w - 2 * this._GEO().pad - 2 - 16, items = [T.name.length * 6.4, (T.lo.length + T.hi.length) * 7 + 24 + 12, T.removed.length * 6.4], L = 1, x = 0;   // the foot's items packed (Lato 11 px, generous): a line each when they do not fit
+  return { name: nm, lo: M && M.lo !== null ? self._fmtStat(st, M.lo).split('\u00a0')[0] : '', hi: M && M.hi !== null ? self._fmtStat(st, M.hi) : '', mid: M && M.lo !== null ? self._fmtStat(st, (M.lo + M.hi) / 2).split('\u00a0')[0] : '', removed: M ? M.cells.filter(function (q) { return q.why; }).length + '\u00a0removed' : '' }; }
+_scaleRows(w) { var T = this._scaleText(), inner = w - 2 * this._GEO().pad - 2 - 16, items = [T.name.length * 6.4, (T.lo.length + T.mid.length + T.hi.length) * 7 + 24 + 18, T.removed.length * 6.4], L = 1, x = 0;   // the foot's items packed (Lato 11 px, generous): a line each when they do not fit
   items.forEach(function (wd) { if (x && x + 6 + wd > inner) { L++; x = wd; } else x += (x ? 6 : 0) + wd; }); return L; }
 _legendRows(w) { var L = this._legendItems(this._statusCounts()), need = L.reduce(function (t, q) { return t + 22 + q.label.length * 6.2 + 12; }, 16); return need <= w - 8 ? 1 : need <= 2 * (w - 8) ? 2 : 3; }
 _panelBoxes(vw, vh) { var g = this._GEO(), C = this._centreBox(vw, vh), W = C.w - 2 * g.inset, H = C.h - 2 * g.inset, self = this;
@@ -717,7 +717,7 @@ _wellData() { if (!this._anDone('hist')) return null; var M = this._mapCells(); 
   var H = B.histogram(vals), c = this._wellSmooth(), K = null;
   if (H && c !== null) { var ts = []; for (var i = 0; i <= 120; i++) ts.push(H.lo + (H.hi - H.lo) * i / 120); var k = B.kde(vals, c, ts); if (k) K = { t: ts, f: k.f, h: k.h, scale: vals.length * H.w }; }
   var nm = this._explain(st.id, this._layer()).name + (st.unit ? ' [' + st.unit + ']' : '');
-  return { vk: JSON.stringify([this._want().stats, st.id, c, vals.length]), d: { as: 'well', hist: H, kde: K, M: M, lab: { n: nm + ' \u00b7 n ' + vals.length, lo: H ? this._fmtStat(st, H.lo) : '', hi: H ? this._fmtStat(st, H.hi) : '' } } }; }
+  return { vk: JSON.stringify([this._want().stats, st.id, c, vals.length]), d: { as: 'well', hist: H, kde: K, M: M, lab: { n: nm + ' \u00b7 n ' + vals.length, q: nm, lo: H ? this._fmtStat(st, H.lo).split('\u00a0')[0] : '', mid: H ? this._fmtStat(st, (H.lo + H.hi) / 2).split('\u00a0')[0] : '', hi: H ? this._fmtStat(st, H.hi).split('\u00a0')[0] : '' } } }; }
 // What the raster panel draws (D-232): the traces of the selection at the stage shown, or its raster; the overlays that
 // exist and are switched on: the spikes (dots on the traces at (t_spike, v(t_spike)) of the stage shown; the raster's
 // marks), the bursts (shaded intervals on their electrode's row), the windows (shades across the rows).
@@ -759,7 +759,7 @@ _drawAll(t) {
     else if (view === 'stats') { var Bx = self._boxes(); if (Bx) { var cmp = Bx[0].rows.length > 1;
         var stTop = (self.state || {}).statsTop || 0;
         d = { as: 'stats', compare: cmp, points: self._statsPoints(), top: 0, fullH: 0, stTop: stTop, boxes: Bx.map(function (b) { var okr = b.rows.filter(function (r) { return r.box; }), lo = okr.length ? Math.min.apply(null, okr.map(function (r) { return Math.min(r.box.min, r.box.whislo); })) : null, hi = okr.length ? Math.max.apply(null, okr.map(function (r) { return r.box.max; })) : null;
-          return { name: b.name, unit: b.st.unit, box: b.box, vlo: lo, vhi: hi, lo: lo !== null ? self._fmtStat(b.st, lo) : '', hi: hi !== null ? self._fmtStat(b.st, hi) : '', rows: b.rows.map(function (r) { return { label: r.rec, box: r.box, pts: r.pts, n: r.n }; }) }; }), hover: (self.state || {}).statsHover };
+          return { name: b.name, unit: b.st.unit, box: b.box, vlo: lo, vhi: hi, lo: lo !== null ? self._fmtStat(b.st, lo) : '', hi: hi !== null ? self._fmtStat(b.st, hi) : '', mid: lo !== null ? self._fmtStat(b.st, (lo + (hi === lo ? lo + 1 : hi)) / 2) : '', rows: b.rows.map(function (r) { return { label: r.rec, box: r.box, pts: r.pts, n: r.n }; }) }; }), hover: (self.state || {}).statsHover };
         vk = JSON.stringify([R.stats.key, self._statusCounts(), d.hover, d.points, self._cmpList(), stTop]); } }
     else if (view === 'probe' || view === 'ppick') { var pdr = (self.state || {}).pdrag; d = { as: 'pprobe', cells: self._probeCells(), P: self._rec().P, pitch: self._cfg().pitch_um, regCols: self._regCols(), drag: pdr && pdr.view === view ? pdr : null, hiReg: self._regHi() }; vk = JSON.stringify([d.cells.map(function (q) { return [q.chosen, q.status, q.reg, q.focus]; }), d.drag, d.hiReg]); }
     else if (view === 'well') { var Wd = self._wellData(); if (Wd) { d = Wd.d; vk = Wd.vk; } }
@@ -801,6 +801,81 @@ _regHi() { var s = this.state || {}; return s.regOpen && s.regHi !== undefined &
 _regDoc() { var self = this, on = !!(this.state || {}).regOpen;
   if (on && !this._RD && typeof document !== 'undefined' && document.addEventListener) { this._RD = function (ev) { self._regOutside(ev); }; document.addEventListener('pointerdown', this._RD, true); }
   if (!on && this._RD) { if (typeof document !== 'undefined' && document.removeEventListener) document.removeEventListener('pointerdown', this._RD, true); this._RD = null; } }
+// D-238 V8.2: the route. Processing runs on this computer (the frame computes, as before) or on the HPC (the frame
+// writes the job as text and submits nothing; the overlays appear once the results are loaded back). ONE Run panel,
+// opened from the "Run on ..." control of the Preprocessing and the Analysis cards' heads, holds (a) the route, (b) the
+// steps to perform in the chain's order (the frame's chain, proc_core: band-pass, then the reference, then the
+// detection), each with what it needs (a step checked checks what it needs; a step unchecked unchecks what needs it),
+// (c) the parameters of the steps checked, read from the two cards, and (d) what will be run.
+// The cluster's fields are the front page's (viewer/gen3.py, read-only), for a recordings project: real.extract_root,
+// paths.work_root, envs.extract, the submission settings' queue and max_resubmits, the driver's mem and walltime,
+// sim.ncpus (the window-extraction job's cores), and the command line of its "Full run". None is new.
+_RUNSTEPS() { return [
+  ['filt', 'Filtering', 'pre', [], ['raw_bandpass_hz']], ['ref', 'Referencing', 'pre', ['filt'], ['raw_reference']],
+  ['det', 'Detection', 'pre', ['ref'], ['detect_method', 'detect_peak_sign', 'detect_threshold', 'detect_exclude_sweep_ms']],
+  ['win', 'Subregions and windows', 'pre', ['det'], ['mfr_threshold_hz', 'mfr_max_hz', 'excluded_electrodes', 'n_subsets', 'electrodes_per_subset', 'w_size_s', 'gaussian_window_s', 'window_bins']],
+  ['rates', 'Firing rates', 'an', ['win'], []], ['bursts', 'Bursts', 'an', ['win'], []], ['stats', 'Statistics', 'an', ['win'], []], ['hist', 'Histograms', 'an', ['win'], []]]; }
+_HPC() { return { recs: '/home/you/recordings/cortex_div21', work: '/home/you/projects/cortical', env: 'sbi_export', queue: 'cpu', ncpus: 8, mem: '16gb', walltime: '24:00:00', resub: 2,
+  cmd: 'python3 hpc/pipeline/pipeline.py submit --config <project>.json' }; }   // gen3.py P_ (recs, work), ENVS.extract, CL0 (queue, resub), DRV0 (mem, walltime), bankN (sim.ncpus), CLCMD.full
+_route() { return (this.state || {}).route === 'hpc' ? 'hpc' : 'local'; }
+_stepDone(k) { if (['filt', 'ref', 'det', 'win'].indexOf(k) >= 0) return this._kind() === 'raw' && this._preDone(); return this._anDone(k); }
+_stepApplies(k) { return this._kind() === 'raw' || ['filt', 'ref', 'det'].indexOf(k) < 0; }
+_runChecked() { var s = this.state || {}, self = this, RS = this._RUNSTEPS(); if (s.runSteps) return s.runSteps.filter(function (k) { return self._stepApplies(k); });
+  return RS.filter(function (q) { return self._stepApplies(q[0]) && !self._stepDone(q[0]); }).map(function (q) { return q[0]; }); }
+_runToggle(k) { var RS = this._RUNSTEPS(), self = this, on = this._runChecked().slice(), needs = {}, i;
+  RS.forEach(function (q) { needs[q[0]] = q[3].filter(function (n) { return self._stepApplies(n); }); });
+  var add = function (x) { if (on.indexOf(x) < 0 && self._stepApplies(x)) { on.push(x); needs[x].forEach(add); } };
+  var drop = function (x) { var j = on.indexOf(x); if (j >= 0) { on.splice(j, 1); RS.forEach(function (q) { if (needs[q[0]].indexOf(x) >= 0) drop(q[0]); }); } };
+  if (on.indexOf(k) >= 0) drop(k); else add(k);
+  var order = RS.map(function (q) { return q[0]; }); on.sort(function (a, b) { return order.indexOf(a) - order.indexOf(b); }); this.setState({ runSteps: on, jobCopied: false }); }
+_runLocal() { var on = this._runChecked(), pre = on.some(function (k) { return ['filt', 'ref', 'det', 'win'].indexOf(k) >= 0; }), ans = on.filter(function (k) { return ['rates', 'bursts', 'stats', 'hist'].indexOf(k) >= 0; });
+  var pk = this._preKey(), ak = this._anKey(), ok = pre || this._preDone();   // one update: the analyses need the windows, checked with them or already there
+  this._setRun(function (r) { if (pre) r.pre = pk; if (ok) ans.forEach(function (k) { r.an[k] = ak; }); }); this.setState({ runSteps: null }); }
+// on the HPC: "Load results" reads the job's results back (here, the frame computes them, as the local run does)
+_loadResults() { this._runLocal(); this.setState({ hpcLoaded: (this.state || {}).hpcJob || null }); }
+_runParams() { var self = this, layer = this._layer(), on = this._runChecked(), BP = this._burstPar(), P = this._params(), out = [];
+  var nm = function (id) { return self._explain(id, layer).name; };
+  this._RUNSTEPS().forEach(function (q) { if (on.indexOf(q[0]) < 0) return; var rows = [];
+    q[4].forEach(function (id) { var p = P.filter(function (x) { return x.id === id; })[0]; if (!p || (p.rawOnly && self._kind() !== 'raw')) return; var v = self._get(p);
+      rows.push({ name: nm(id), value: p.ctl === 'hand' ? v.length + (v.length === 1 ? ' electrode' : ' electrodes') + (v.length ? ' (' + v.join(', ') + ')' : '') : self._fmt(id, v), key: id }); });
+    if (q[0] === 'bursts') self._BURSTPAR().forEach(function (b) { rows.push({ name: nm(b[0]), value: BP[b[1]] + (b[2] ? ' ' + b[2] : ''), key: b[0] }); });
+    if (q[0] === 'rates') rows.push({ name: 'Map statistic', value: nm(self._stat().id) + (self._stat().unit ? ' [' + self._stat().unit + ']' : ''), key: 'map_statistic' });
+    if (q[0] === 'hist') { var c = self._wellSmooth(); rows.push({ name: nm('well_smooth'), value: c === null ? 'off' : 'c = ' + c, key: 'well_smooth' }); }
+    if (q[0] === 'stats') rows.push({ name: 'Statistics', value: self._statAvail().map(function (st) { return nm(st.id); }).join(', '), key: 'stats' });
+    out.push({ step: q[1], rows: rows, none: !rows.length }); });
+  return out; }
+_jobText() { var H = this._HPC(), r = this._recMeta(), on = this._runChecked(), self = this, RS = this._RUNSTEPS(), T = this._rec().T_rec, PR = this._runParams();
+  var lines = ['# The job, as the frame would write it. The frame submits nothing: copy it, submit it on the cluster, then "Load results".',
+    '# Proposed: no stage of hpc/pipeline reads a "processing" section yet (the nearest is real_extraction).',
+    '# written to: <project>.json, its "processing" section (the project file the front page\'s Run step writes)', '',
+    '$ ' + H.cmd, '', 'processing:', '  recordings_folder: ' + H.recs + '        # real.extract_root', '  recording: ' + r.name,
+    '  span_s: [0, ' + (Math.round(T * 1000) / 1000) + ']        # the whole recording (the preview span is only what this frame shows)',
+    '  steps: [' + RS.filter(function (q) { return on.indexOf(q[0]) >= 0; }).map(function (q) { return q[1].toLowerCase(); }).join(', ') + ']', '  parameters:'];
+  PR.forEach(function (g) { lines.push('    ' + g.step.toLowerCase() + ':' + (g.none ? ' {}' : '')); g.rows.forEach(function (x) { lines.push('      ' + x.key + ': ' + String(x.value).replace(/ /g, ' ')); }); });
+  lines.push('  results_folder: ' + H.work + '/processing/' + r.name + '        # under paths.work_root');
+  lines.push('job:', '  env: ' + H.env + '        # envs.extract', '  queue: ' + H.queue, '  ncpus: ' + H.ncpus + '        # sim.ncpus, the window-extraction job', '  mem: ' + H.mem + '        # driver.mem',
+    '  walltime: ' + H.walltime + '        # driver.walltime', '  max_resubmits: ' + H.resub);
+  return lines.join('\n'); }
+_runPanel() { var s = this.state || {}, self = this, route = this._route(), on = this._runChecked(), RS = this._RUNSTEPS(), nameOf = {};
+  RS.forEach(function (q) { nameOf[q[0]] = q[1]; });
+  var steps = RS.map(function (q) { var ap = self._stepApplies(q[0]), ck = on.indexOf(q[0]) >= 0, done = self._stepDone(q[0]), nd = q[3].filter(function (n) { return self._stepApplies(n); });
+    return { k: q[0], id: 'run-step-' + q[0], label: q[1], on: ck, box: ck ? '✓' : '', cls: ck ? 'on' : '', dis: !ap, group: q[2] === 'pre' ? 'Preprocessing' : 'Analysis',
+      state: !ap ? 'spike trains as given: nothing to do' : done ? 'done' + (ck ? ', run again' : '') : '',
+      needs: nd.length ? 'needs ' + nd.map(function (n) { return nameOf[n].toLowerCase(); }).join(', ') + (ck ? ' (checked with it)' : '') : '', go: function () { if (ap) self._runToggle(q[0]); } }; });
+  var job = this._jobText(), wait = !!(s.jobCopied || s.hpcJob);
+  return { runOpen: !!s.runOpen, right: this._rmW() + 8, top: this._GEO().topH + 8, routeLabel: route === 'hpc' ? 'Run on the HPC' : 'Run on this computer', routeAria: 'Route: ' + (route === 'hpc' ? 'the HPC' : 'this computer') + '. Open the Run panel',
+    routeOpen: function () { self.setState({ runOpen: !s.runOpen, regOpen: null }); }, runClose: function () { self.setState({ runOpen: false }); },
+    routeChips: [['local', 'This computer', 'The steps run here, in this window; their overlays appear as each one finishes.'], ['hpc', 'The HPC', 'The frame writes the job as text for you to submit on the cluster; nothing runs here, and the overlays appear only when you load the results back.']].map(function (q) {
+      return { k: q[0], tour: 'route-' + q[0], dtour: 'route-diff-' + q[0], label: q[1], on: route === q[0], bg: route === q[0] ? 'var(--sel)' : 'transparent', bd: route === q[0] ? 'var(--accent)' : 'var(--line)', diff: q[2], pick: function () { self.setState({ route: q[0], jobCopied: false }); } }; }),
+    routeDiff: route === 'hpc' ? 'The HPC: the frame writes the job as text for you to submit on the cluster; nothing runs here, and the overlays appear only when you load the results back.' : 'This computer: the steps run here, in this window; their overlays appear as each one finishes.',
+    runSteps: steps, runParams: this._runParams(), runNone: !on.length, runNoneText: 'No step checked: nothing to run.',
+    isLocal: route === 'local', isHpc: route === 'hpc', runGo2: function () { if (on.length) self._runLocal(); }, runGoDis: !on.length,
+    runGoLabel: 'Run ' + on.length + (on.length === 1 ? ' step' : ' steps') + ' here', runProg: this._runProgText(),
+    jobText: job, jobCopy: function () { try { if (typeof navigator !== 'undefined' && navigator.clipboard) navigator.clipboard.writeText(job); } catch (e) {} self.setState({ jobCopied: true, hpcJob: JSON.stringify(on) }); },
+    jobCopyLabel: s.jobCopied ? 'Copied' : 'Copy', jobFile: '<project>.json, its "processing" section', jobNote: 'The frame submits nothing: copy the job, submit it on the cluster, then load the results back.',
+    loadDis: !on.length || !wait, loadGo: function () { if (on.length && wait) self._loadResults(); }, loadNote: wait ? 'When the job has finished on the cluster, load its results: the overlays appear then.' : 'Copy the job first; load its results once it has run on the cluster.' }; }
+_runProgText() { var self = this, pre = this._kind() === 'raw' ? (this._preDone() ? 'preprocessing done' : 'preprocessing not run') : 'spike trains as given';
+  var an = ['rates', 'bursts', 'stats', 'hist'].filter(function (k) { return self._anDone(k); }).length; return pre + ' · ' + an + ' of 4 analyses done'; }
 _regOutside(ev) { var t = ev && ev.target; while (t) { if (t.getAttribute && t.getAttribute('data-reg-keep') === '1') return; t = t.parentNode; } if ((this.state || {}).regOpen) this.setState({ regOpen: null, regHi: null }); }
 _chosenSet() { return this._pickS().mode === 'some' ? this._chosen() : []; }
 _drawZ(view, el, r, C, L, now, calm) {
@@ -1396,8 +1471,8 @@ renderVals() {
       hasHover: !st.waiting && (id === 'map' && !!hovCell || id === 'stats' && !!statsHov) || id === 'probe' && self._tipOf('probe').on, hoverText: id === 'probe' ? self._tipOf('probe').text : id === 'stats' ? statsHovText : hovCell ? 'e ' + hovCell.e + ' · row ' + hovCell.r + ', column ' + hovCell.c + ' · ' + (hovCell.why ? WHY[hovCell.why] : self._fmtStat(stNow, hovCell.v)) : '',
       tipMax: id === 'probe' ? Math.max(60, Math.floor(Rt.w - 16)) + 'px' : 'calc(100% - 16px)', tipWrap: id === 'probe' ? 'normal' : 'nowrap',
       hoverX: id === 'probe' ? Math.max(4, Math.min(self._tipOf('probe').x, Math.floor(Rt.w - 12 - Math.min(Rt.w - 16, 7 * self._tipOf('probe').text.length + 14)))) : id === 'stats' ? (statsHov ? Math.round(Math.min(statsHov.x + 12, Rt.w - 240)) : 0) : hov ? Math.round(Math.min(hov.x + 12, Rt.w - 240)) : 0, hoverY: id === 'probe' ? self._tipOf('probe').y : id === 'stats' ? (statsHov ? Math.round(statsHov.y + 12) : 0) : hov ? Math.round(hov.y + 12) : 0,
-      hasScale: id === 'map' && !!M && M.lo !== null && !st.waiting, scaleLo: id === 'map' ? self._scaleText().lo : '', scaleHi: id === 'map' ? self._scaleText().hi : '', scaleRemoved: id === 'map' ? self._scaleText().removed : '',
-      scaleName: nameOf(stNow.id) + (stNow.unit ? ' [' + stNow.unit + ']' : ''), scaleSteps: (self._pals()[pal][stNow.fam] || []).map(function (c) { return { c: c }; }) }; });
+      hasScale: id === 'map' && !!M && M.lo !== null && !st.waiting, scaleLo: id === 'map' ? self._scaleText().lo : '', scaleHi: id === 'map' ? self._scaleText().hi : '', scaleMid: id === 'map' ? self._scaleText().mid : '', scaleRemoved: id === 'map' ? self._scaleText().removed : '',
+      scaleName: nameOf(stNow.id) + (stNow.unit ? ' [' + stNow.unit + ']' : ''), scaleSteps: (self._pals()[pal][stNow.fam] || []).map(function (c) { return { c: c }; }), scaleStepsA: (function (L) { return L.slice(0, Math.ceil(L.length / 2)); })((self._pals()[pal][stNow.fam] || []).map(function (c) { return { c: c }; })), scaleStepsB: (function (L) { return L.slice(Math.floor(L.length / 2)); })((self._pals()[pal][stNow.fam] || []).map(function (c) { return { c: c }; })) }; });
   // ---------------------------------------------------------------- the pages
   var pageDef = this._PAGES().filter(function (q) { return q[0] === page; })[0];
   // Settings: Source, then the setting groups, then Preview and saving, then Configuration
@@ -1578,7 +1653,7 @@ renderVals() {
   var AN = [['rates', 'Firing rates', 'stat_firing_rate', 'M3 15l4-6 3 3 4-7 3 4'], ['bursts', 'Bursts', 'stat_burst', 'M2 14h2v-8h2v8h1 M10 14h1v-8h2v8h1v-8h2v8h2'], ['stats', 'Statistics', 'stats_boxplot', 'M5 4v3 M5 13v3 M3 7h4v6H3z M3 10h4 M14 3v4 M14 12v5 M12 7h4v5h-4z M12 9h4'], ['hist', 'Histograms', 'stat_well_summary', 'M3 16V11h3v5 M8 16V5h3v11 M13 16V8h3v8 M2 16.5h16']];
   var anIcons = AN.map(function (q) { var done = self._anDone(q[0]), stale = self._anStale(q[0]), computing = done && waitStats;
     return { k: q[0], id: 'an-' + q[0], tour: 'an-' + q[0], label: q[1], icon: q[3], on: done, dis: !pre || kind === 'trains' && false, state: computing ? 'Computing' : done ? 'done' : stale ? 'run again' : pre ? '' : 'after the detection',
-      aria: q[1] + (done ? ', done' : pre ? ', run it' : ', needs the detection'), info: info(q[2], 'bar'), col: done ? 'var(--accent)' : 'var(--muted)', go: function () { self.setState({ anSel: q[0] }); if (self._runAn(q[0])) { var ex2 = { rates: 'map', bursts: 'raster', stats: 'stats', hist: 'well' }[q[0]]; self._ensureShown(ex2); } } }; });
+      aria: q[1] + (done ? ', done' : pre ? ', run it' : ', needs the detection'), info: info(q[2], 'bar'), col: done ? 'var(--accent)' : 'var(--muted)', go: function () { self.setState({ anSel: q[0] }); if (self._route() === 'hpc') { if (!done && self._runChecked().indexOf(q[0]) < 0) self._runToggle(q[0]); self.setState({ runOpen: true, regOpen: null }); return; } if (self._runAn(q[0])) { var ex2 = { rates: 'map', bursts: 'raster', stats: 'stats', hist: 'well' }[q[0]]; self._ensureShown(ex2); } } }; });
   var BP = this._burstPar(), BPDEF = this._core().B.BURST_DEFAULT;
   var bparItems = this._BURSTPAR().map(function (q) { var v = BP[q[1]], rng = { a: [0.01, 1, 0.01], b: [0.01, 1, 0.01], g: [0.01, 1, 0.01], dmin: [0, 0.5, 0.01], m: [2, 10, 1] }[q[1]];
     return opt({ id: q[0], at: 'bar', key: 'bp-' + q[1], tour: 'ctl-' + q[0], shown: String(v) + (q[2] ? ' ' + q[2] : ''), isRange: true, min: rng[0], max: rng[1], step: rng[2], v: v,
@@ -1604,7 +1679,7 @@ renderVals() {
   var regMain = { on: !!RLm, x: Math.round(rX), y: prR ? Math.round(prR.t + GG.hdrH) : 0, w: RW, maxH: prR ? Math.max(160, Math.floor(CB.h - prR.t - GG.hdrH - 4)) : 300, list: RLm ? RLm.items : [], none: RLm ? RLm.none : '', hasNone: !!RLm && RLm.hasNone,
     side: prR && rX >= prR.l + prR.w ? 'right' : 'left' };
   return Object.assign({
-    regMain: regMain,
+    regMain: regMain, rp: this._runPanel(),
     regIcon: { a: this._regCols()[0], b: this._regCols()[1], c: this._regCols()[2] },
     // the settings menu (V1)
     layerName: layerTabs.filter(function (q) { return q.on; })[0].label, setOn: setOn, toggleSet: function () { self._setMenu(!setOn); }, closeSet: closeSet, setGear: this._gearRef(),
@@ -1614,7 +1689,7 @@ renderVals() {
     rmOpen: this._rmShown(), rmClosed: !this._rmShown(), rmW: this._rmW(), rmToggle: function () { if (!RM.open || !page) rmSet('open')(); if (page) self.setState({ page: null }); }, rmStrip: rmStrip, rmToggleAria: self._rmShown() ? 'Collapse the menu to its icons' : 'Open the menu',
     rmPrepOn: RM.prep, rmAnOn: RM.an, rmViewOn: RM.view, rmPrepChev: RM.prep ? '−' : '+', rmAnChev: RM.an ? '−' : '+', rmViewChev: RM.view ? '−' : '+', rmPrepT: rmSet('prep'), rmAnT: rmSet('an'), rmViewT: rmSet('view'), rmIcon: RMICON,
     prepGroups: prepGroups, prepRo: mode === 'loaded' ? 'read-only · loaded model' : edit ? 'editable' : 'read-only in this layer', isRawRec: kind === 'raw', notRawRec: kind !== 'raw',
-    runLabel: pre && !preStale ? 'Run again' : 'Run', runGo: function () { if (pre) { self._force = 'raw'; self._nRe = (self._nRe || 0) + 1; self._bump(); } else self._runPre(); }, runInfo: runInfo, runInfoCol: preStale ? 'var(--flag)' : 'var(--muted)', runDis: kind !== 'raw' || waitPre,
+    runLabel: self._route() === 'hpc' ? 'Prepare the job…' : pre && !preStale ? 'Run again' : 'Run', runGo: function () { if (self._route() === 'hpc') { self.setState({ runOpen: true, regOpen: null }); return; } if (pre) { self._force = 'raw'; self._nRe = (self._nRe || 0) + 1; self._bump(); } else self._runPre(); }, runInfo: runInfo, runInfoCol: preStale ? 'var(--flag)' : 'var(--muted)', runDis: kind !== 'raw' || waitPre,
     // the analyses' parameters from the standard layer (the guided layer: the icons alone)
     anIcons: anIcons, bparItems: bparItems, wellItem: wellItem, anParams: li >= 1, anPHas: anPHas, anPTitle: anPTitle, anPItems: anPItems,
     // V2.3, three stacked panes all in view: each open pane takes its share of the height (Preprocessing 5, Analysis 3,
@@ -1633,6 +1708,7 @@ renderVals() {
     onKey: function (ev) { if (!ev || ev.key !== 'Escape') return; var hit = true, S0 = self.state || {};
       if (S0.setMenu) self._setMenu(false);   // V1: Escape closes the settings menu; the focus returns to the gear
       else if (S0.recMenu || S0.wfMenu || S0.layerMenu || S0.palMenu) self.setState({ recMenu: false, wfMenu: false, layerMenu: false, palMenu: false });   // T7: Escape closes an open menu first
+      else if (S0.runOpen) self.setState({ runOpen: false });   // V8.2: Escape closes the Run panel
       else if (S0.regOpen) self.setState({ regOpen: null });   // V5.2: Escape closes the regions panel
       else if (S0.zpick && self._zoomP()) self.setState({ zpick: false });
       else if (S0.picker) self.setState({ picker: null });

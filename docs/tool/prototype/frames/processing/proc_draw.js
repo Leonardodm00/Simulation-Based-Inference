@@ -25,6 +25,19 @@ function procDraw() {
       while (fs > 8 && Math.max.apply(null, L.map(function (q) { return ctx.measureText(q).width; })) > room) { fs -= 0.5; ctx.font = fs + 'px ' + SANS; } }
     ctx.translate(L.length > 1 ? 6 : 9, (top + bottom) / 2); ctx.rotate(-Math.PI / 2); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; L.forEach(function (q, i) { ctx.fillText(q, 0, i * (fs + 1)); });
     ctx.restore(); if (d) (d.axes = d.axes || []).push({ axis: 'y', label: txt }); }
+  // D-238 V8.1: at least three tick labels on a value axis from 0 to mx: the largest step of 1, 2 or 5 times a power of
+  // ten that still gives 0, s, 2s (or more) inside [0, mx]; the labels are bare numbers (the quantity and unit are named
+  // once, on the axis)
+  function ticks3(mx) { var best = null; for (var e = -4; e <= 7; e++) [1, 2, 5].forEach(function (m) { var st = m * Math.pow(10, e); if (Math.floor(mx / st + 1e-9) >= 2 && (!best || st > best)) best = st; });
+    var out = []; if (!best) return [0, mx / 2, mx]; for (var t = 0; t <= mx + 1e-9 * Math.max(1, mx); t += best) out.push(Number(t.toPrecision(6))); return out; }
+  function num(v) { var a = Math.abs(v); return String(a >= 100 || a === 0 ? Math.round(v * 10) / 10 : Number(v.toPrecision(3))); }
+  // a left value axis: its line, a tick and a label at each tick value, the quantity rotated at the far left; recorded in
+  // d.axes with its tick labels for the check
+  function valueAxisY(ctx, L, top, base, mx, name, C, d, h) { var T = ticks3(mx), Y = function (v) { return base - v / mx * (base - top); };
+    ctx.save(); ctx.strokeStyle = C.line; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(L + 0.5, top); ctx.lineTo(L + 0.5, base); ctx.stroke();
+    ctx.fillStyle = C.muted; ctx.font = '10px ' + MONO; ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
+    T.forEach(function (v) { var y = Math.round(Y(v)) + 0.5; ctx.beginPath(); ctx.moveTo(L - 3, y); ctx.lineTo(L + 0.5, y); ctx.stroke(); ctx.fillText(num(v), L - 5, Math.max(top + 4, Math.min(base - 1, y))); });
+    ctx.restore(); axisY(ctx, name, h, top, base, C, null); (d.axes = d.axes || []).push({ axis: 'y', label: name, ticks: T.map(num) }); return T; }
   // V4 (D-223): the windows as shades over the plot's full height, --accent2 at two alternating low opacities, the
   // number i + 1 at the top edge inside the band when it is at least 22 px wide; the time after the last whole
   // window is not shaded
@@ -138,7 +151,8 @@ function procDraw() {
     winShades(ctx, w, h, d, C, false, top, base);   // V4: the same bands on the trace, without numbers
     grid(ctx, w, h, d.t0, d.len, C, labels); d.axes = [{ axis: 'x', label: 's' }];
     if (d.yName) { ctx.fillStyle = C.muted; ctx.font = '10px ' + SANS; ctx.textAlign = 'left'; ctx.textBaseline = 'top'; ctx.fillText(d.yName, 4, 2); d.axes.push({ axis: 'y', label: d.yName }); }   // T9: horizontal, at the top of the axis
-    label(ctx, String(Math.round(mx * 1000) / 1000), top, C); label(ctx, '0', base, C);
+    label(ctx, String(Math.round(mx * 1000) / 1000), top, C); label(ctx, String(Math.round(mx * 500) / 1000), (top + base) / 2, C); label(ctx, '0', base, C);   // V8.1: three tick labels
+    if (d.yName) d.axes[d.axes.length - 1].ticks = ['0', String(Math.round(mx * 500) / 1000), String(Math.round(mx * 1000) / 1000)];
     // bin k covers [kt0 + k dt, kt0 + (k + 1) dt) seconds, drawn on the views' common time axis
     var pw = d.dt / d.len * (w - PAD.l - PAD.r), xk = function (k) { return xOf(d.kt0 + k * d.dt, d.t0, d.len, w); };
     ctx.save(); ctx.beginPath(); ctx.rect(PAD.l, 0, w - PAD.l - PAD.r, h); ctx.clip();
@@ -269,16 +283,22 @@ function procDraw() {
   // The whole well: the histogram of the statistic over the electrodes counted (numpy's Sturges bins); with
   // smoothing, the kernel density at the histogram's scale (f(x) n w) over lighter bars.
   function well(ctx, w, h, d, C) {
-    var Hh = d.hist, L = 16, Rr = w - 16, base = h - 28, top = 22; ctx.font = '11px ' + MONO;
+    var Hh = d.hist, L = 50, Rr = w - 16, base = h - 30, top = 22; ctx.font = '11px ' + MONO; d.axes = [];
     ctx.strokeStyle = C.line; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(L, base + 0.5); ctx.lineTo(Rr, base + 0.5); ctx.stroke();
     ctx.fillStyle = C.muted; ctx.textBaseline = 'top'; ctx.textAlign = 'left'; ctx.fillText(d.lab.n, L, 4);
-    ctx.textBaseline = 'bottom'; ctx.fillText(d.lab.lo, L, h - 2); ctx.textAlign = 'right'; ctx.fillText(d.lab.hi, Rr, h - 2);
     if (!Hh) return; var mx = Math.max.apply(null, Hh.counts); if (d.kde) mx = Math.max(mx, Math.max.apply(null, d.kde.f) * d.kde.scale); if (mx <= 0) mx = 1;
+    // V8.1 (D-238): the y axis, the count of electrodes per bin (the density, when smoothed, at the same scale: f(x) n w),
+    // with at least three tick labels; the x axis, the statistic in its unit, with three ticks (its two ends and the middle)
+    valueAxisY(ctx, L, top, base, mx, 'electrodes per bin', C, d, h);
     var X = function (x) { return L + (x - Hh.lo) / (Hh.hi - Hh.lo) * (Rr - L); }, Y = function (c) { return base - c / mx * (base - top); };
+    ctx.font = '11px ' + MONO; ctx.fillStyle = C.muted; ctx.strokeStyle = C.line; ctx.textBaseline = 'bottom';
+    [[Hh.lo, d.lab.lo, 'left'], [(Hh.lo + Hh.hi) / 2, d.lab.mid, 'center'], [Hh.hi, d.lab.hi, 'right']].forEach(function (q) { var x = Math.round(X(q[0])) + 0.5; ctx.beginPath(); ctx.moveTo(x, base); ctx.lineTo(x, base + 4); ctx.stroke(); ctx.textAlign = q[2]; ctx.fillText(q[1], x, h - 13); });
+    ctx.font = '10px ' + SANS; ctx.textAlign = 'center'; ctx.fillText(d.lab.q, (L + Rr) / 2, h - 1);
+    d.axes.push({ axis: 'x', label: d.lab.q, ticks: [d.lab.lo, d.lab.mid, d.lab.hi] });
     ctx.fillStyle = C.accent; ctx.globalAlpha = d.kde ? 0.3 : 0.75;
     Hh.counts.forEach(function (c, k) { if (!c) return; var x0 = X(Hh.edges[k]), x1 = X(Hh.edges[k + 1]); ctx.fillRect(x0 + 1, Y(c), Math.max(1, x1 - x0 - 2), base - Y(c)); }); ctx.globalAlpha = 1;
     if (d.kde) { ctx.strokeStyle = C.accent; ctx.lineWidth = 2; ctx.beginPath(); d.kde.t.forEach(function (t, k) { var y = Y(d.kde.f[k] * d.kde.scale); if (k) ctx.lineTo(X(t), y); else ctx.moveTo(X(t), y); }); ctx.stroke(); }
-    var sm = d.M.summary; if (sm.n) { ctx.strokeStyle = C.ink; ctx.lineWidth = 1.5; [sm.q1, sm.med, sm.q3].forEach(function (v, k) { var x = Math.round(X(v)) + 0.5; ctx.beginPath(); ctx.moveTo(x, base + 2); ctx.lineTo(x, base + (k === 1 ? 10 : 6)); ctx.stroke(); }); }
+    var sm = d.M.summary; if (sm.n) { ctx.strokeStyle = C.ink; ctx.lineWidth = 1.5; [sm.q1, sm.med, sm.q3].forEach(function (v, k) { var x = Math.round(X(v)) + 0.5; ctx.beginPath(); ctx.moveTo(x, base - (k === 1 ? 8 : 4)); ctx.lineTo(x, base); ctx.stroke(); }); }
   }
   // The box plots: one row per statistic, each with its own scale (its two ends written in its unit), the box from
   // Q1 to Q3, the median, the whiskers, the values beyond as points.
@@ -305,8 +325,9 @@ function procDraw() {
     // (they are in the hover)
     ctx.font = '11px ' + SANS; var lines = names.map(function (t) { return wrapAll(ctx, t, w - 12); });
     // T3: the axis's two ends are never dropped: beside the name's last line when they fit, else on a line of their own
-    var endsOwn = [], ends = d.boxes.map(function (b, i) { if (b.lo === '') { endsOwn.push(false); return ''; } var last = lines[i][lines[i].length - 1]; ctx.font = '11px ' + SANS; var room = w - 12 - ctx.measureText(last).width - 12; ctx.font = '10px ' + MONO;
-      var t2 = String(b.lo).split(/[ \u00a0]/)[0] + ' – ' + String(b.hi).split(/[ \u00a0]/)[0]; endsOwn.push(ctx.measureText(t2).width > room); return t2; });   // the unit is in the name (P3: once)
+    // V8.1 (D-238): each statistic's value axis is a line under its rows with three tick labels (its two ends and the
+    // middle, bare numbers: the quantity and its unit are the block's name above), 12 px reserved for it
+    var bare = function (t) { return String(t).split(/[ \u00a0]/)[0]; }, endsOwn = d.boxes.map(function (b) { return b.lo !== ''; }), ends = d.boxes.map(function (b) { return b.lo === '' ? '' : bare(b.lo) + ' – ' + bare(b.hi); });
     // the full drawing may be taller than the canvas (its scroller): laid out at its full height, drawn at the offset
     // d.stTop, a line drawn only when it lies whole inside the canvas
     d.ends = ends; d.endsOwn = endsOwn;
@@ -321,8 +342,11 @@ function procDraw() {
       ctx.font = '11px ' + SANS; ctx.textBaseline = 'middle'; ctx.fillStyle = C.ink; ctx.textAlign = 'left'; L.forEach(function (t, q) { if (inV(y + 9 + q * g.LH, 12)) ctx.fillText(t, 6, y + 9 + q * g.LH); });
       d.axes.push({ axis: 'x', label: names[i] });
       if (i) { ctx.strokeStyle = C.hair || C.line; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(4, Math.round(y) + 0.5); ctx.lineTo(w - 4, Math.round(y) + 0.5); ctx.stroke(); }
-      var yr = y + L.length * g.LH + (endsOwn[i] ? 12 : 0) + 4;
-      if (ends[i]) { ctx.font = '10px ' + MONO; ctx.fillStyle = C.muted; ctx.textAlign = 'right'; var ye = y + 9 + (L.length - 1 + (endsOwn[i] ? 1 : 0)) * g.LH; if (inV(ye, 12)) ctx.fillText(ends[i], w - 8, ye); }
+      var yr = y + L.length * g.LH + 4;
+      if (b.vlo !== null) { var hi0 = b.vhi === b.vlo ? b.vlo + 1 : b.vhi, xa = function (v) { return x0 + (v - b.vlo) / (hi0 - b.vlo) * (x1 - x0); }, ya = yr + g.k * g.P + 1, tk = [[b.vlo, bare(b.lo), 'left'], [(b.vlo + hi0) / 2, bare(b.mid), 'center'], [hi0, bare(b.vhi === b.vlo ? '' : b.hi), 'right']];
+        if (inV(ya + 6, 12)) { ctx.strokeStyle = C.line; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(x0, Math.round(ya) + 0.5); ctx.lineTo(x1, Math.round(ya) + 0.5); ctx.stroke(); ctx.font = '10px ' + MONO; ctx.fillStyle = C.muted; ctx.textBaseline = 'top';
+          tk.forEach(function (q) { var xx = Math.round(xa(q[0])) + 0.5; ctx.beginPath(); ctx.moveTo(xx, ya); ctx.lineTo(xx, ya + 3); ctx.stroke(); ctx.textAlign = q[2]; ctx.fillText(q[1], xx, ya + 2); }); }
+        d.axes[d.axes.length - 1].ticks = tk.map(function (q) { return q[1]; }).filter(function (t) { return t !== ''; }); }
       var lo = b.vlo, hi = b.vhi; if (lo === null) { ctx.fillStyle = C.muted; ctx.textAlign = 'left'; if (inV(yr + g.P / 2, 12)) ctx.fillText('—', x0, yr + g.P / 2); return; } if (hi === lo) hi = lo + 1;
       var X = function (v) { return x0 + (v - lo) / (hi - lo) * (x1 - x0); };
       // S1 (round 6): each recording's row in two lanes: the box above (its whiskers and median), the dots in a strip
