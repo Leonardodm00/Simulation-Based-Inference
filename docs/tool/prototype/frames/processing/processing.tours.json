@@ -205,38 +205,14 @@
      "expect": "recMenu"
     },
     {
-     "target": "workflow",
-     "title": "The workflow",
+     "target": "link-viewer",
+     "title": "Back to the Viewer",
      "text": {
-      "guided": "The workflow this page is part of.",
-      "standard": "Without inference in the workflow, the compliance check is off.",
-      "expert": "Without inference in the workflow, the compliance check is off.",
-      "author": "Without inference in the workflow, the compliance check is off."
-     },
-     "action": "wfMenu",
-     "expect": "wfMenu"
-    },
-    {
-     "target": "workflow-menu",
-     "title": "Workflows",
-     "text": {
-      "guided": "The workflows; the tour keeps the full pipeline.",
-      "standard": "The compliance follows the workflow.",
-      "expert": "The compliance follows the workflow.",
-      "author": "The compliance follows the workflow."
+      "guided": "This link returns to the front page, from which every step is reached.",
+      "standard": "The front page shows which steps are done, which need attention and which are blocked.",
+      "expert": "The front page shows which steps are done, which need attention and which are blocked.",
+      "author": "The front page shows which steps are done, which need attention and which are blocked."
      }
-    },
-    {
-     "target": "workflow",
-     "title": "Keep it",
-     "text": {
-      "guided": "Choose the full pipeline.",
-      "standard": "The menu closes.",
-      "expert": "The menu closes.",
-      "author": "The menu closes."
-     },
-     "action": "wfFull",
-     "expect": "wfFull"
     },
     {
      "target": "layer-name",
@@ -296,10 +272,10 @@
      "target": "rmenu",
      "title": "The right menu",
      "text": {
-      "guided": "Preprocessing, Analysis, Visualization, top to bottom.",
-      "standard": "Each section collapses to its heading; the whole menu collapses to a strip of icons.",
-      "expert": "Each section collapses to its heading; the whole menu collapses to a strip of icons.",
-      "author": "Each section collapses to its heading; the whole menu collapses to a strip of icons."
+      "guided": "Three panes, all in view: Preprocessing, Analysis, Visualization, top to bottom.",
+      "standard": "Each pane scrolls on its own; a pane collapses to its heading and gives its room to the others; the whole menu collapses to a strip of icons.",
+      "expert": "Each pane scrolls on its own; a pane collapses to its heading and gives its room to the others; the whole menu collapses to a strip of icons.",
+      "author": "Each pane scrolls on its own; a pane collapses to its heading and gives its room to the others; the whole menu collapses to a strip of icons."
      }
     },
     {
@@ -750,6 +726,16 @@
      "expect": "burstsDone"
     },
     {
+     "target": "an-params",
+     "title": "Its parameters",
+     "text": {
+      "guided": "The parameters of the analysis chosen open under the icons: here the five burst thresholds.",
+      "standard": "MaxInterval: begin and end intervals, the gap that merges, the shortest duration, the fewest spikes.",
+      "expert": "MaxInterval: begin and end intervals, the gap that merges, the shortest duration, the fewest spikes.",
+      "author": "MaxInterval: begin and end intervals, the gap that merges, the shortest duration, the fewest spikes."
+     }
+    },
+    {
      "target": "ctl-burst_max_begin_isi_s",
      "title": "A threshold",
      "text": {
@@ -777,7 +763,7 @@
      "target": "an-hist",
      "title": "Histograms",
      "text": {
-      "guided": "The histogram can be smoothed.",
+      "guided": "The whole well's histogram; once chosen, its smoothing opens under the icons.",
       "standard": "A Gaussian kernel density, Scott's rule times c.",
       "expert": "A Gaussian kernel density, Scott's rule times c.",
       "author": "A Gaussian kernel density, Scott's rule times c."

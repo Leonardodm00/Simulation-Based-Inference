@@ -831,8 +831,8 @@ _tourDo() {                              // the actions behind "Do it for me"
   // nothing is run at its start (D-232: the steps are the tour's to run).
   var start = function (o) { var kind = o.kind || 'raw'; delete o.kind; return function () { self.setState(Object.assign({ tstart: (o.layer || 'standard') + ':' + kind + ':' + (o.preset || 'Traces'), trec: kind === 'trains' ? 1 : 0, t0: 10, len: 5, sub: 0, epage: 0,
     layer: 'standard', mode: 'loaded', ed: null, sel: null, explain: false, page: null, more: null, zoom: null, preset: 'Traces', arr: null, slots: null, slotSel: null, workflow: 'full', reference: 'bank', wfMenu: false, recMenu: false, setMenu: false, wellSmooth: null, rView: null, showWin: null, showThr: null, statsCompare: null, statsPoints: null,
-    hand: [], pick: null, picker: null, probeTool: 'choose', mapStat: 'stat_firing_rate', mapMode: 'cells', mapSmooth: 0, mapRange: null, traceShow: 'ifr', paused: false, metaQ: '', tw: null, runs: {}, stage: null, ov: null, bpar: null, rm: null, pdrag: null, pf: null }, o)); }; };
-  var run = function (k) { return function () { self._runAn(k); var ex2 = { rates: 'map', bursts: 'raster', stats: 'stats', hist: 'well' }[k]; self._ensureShown(ex2); }; };
+    hand: [], pick: null, picker: null, probeTool: 'choose', mapStat: 'stat_firing_rate', mapMode: 'cells', mapSmooth: 0, mapRange: null, traceShow: 'ifr', paused: false, metaQ: '', tw: null, runs: {}, stage: null, ov: null, bpar: null, rm: null, pdrag: null, pf: null, anSel: null }, o)); }; };
+  var run = function (k) { return function () { self.setState({ anSel: k }); self._runAn(k); var ex2 = { rates: 'map', bursts: 'raster', stats: 'stats', hist: 'well' }[k]; self._ensureShown(ex2); }; };
   return {
     startScenario: start({}), startGlance: start({}), startPages: start({ kind: 'trains' }), startPanels: start({ preset: 'Everything', kind: 'trains', len: 10 }), startPrep: start({ layer: 'author', mode: 'preparing' }), startSettings: start({}), startExpand: start({ len: 5 }),
     runPre: function () { self._runPre(); }, runRates: run('rates'), runBursts: run('bursts'), runStats: run('stats'), runHist: run('hist'),
@@ -1111,6 +1111,12 @@ _pg(view) { var self = this; this._PG = this._PG || {}; if (this._PG[view]) retu
   this._PG[view] = H; return H; }
 // V1: the settings menu opens and closes (state key setMenu); on closing, by any route, the focus returns to the gear
 _setMenu(on) { this._focusAfter = on ? 'menu' : 'gear'; this.setState({ setMenu: !!on, recMenu: false, wfMenu: false }); }
+// V1: the arrows, Home and End move through the menu's items (Tab too), in the order they stand
+_setKey(ev) { var k = ev && ev.key, root = this._root; if (!root || !root.querySelectorAll || ['ArrowDown', 'ArrowUp', 'Home', 'End'].indexOf(k) < 0) return;
+  var L = Array.prototype.slice.call(root.querySelectorAll('#settings-menu [role^="menuitem"]')); if (!L.length) return;
+  var cur = typeof document !== 'undefined' ? L.indexOf(document.activeElement) : -1, n = L.length;
+  var nx = k === 'Home' ? 0 : k === 'End' ? n - 1 : k === 'ArrowDown' ? (cur + 1) % n : (cur <= 0 ? n - 1 : cur - 1);
+  if (ev.preventDefault) ev.preventDefault(); if (L[nx] && L[nx].focus) L[nx].focus(); this._setFocusI = nx; }
 _gearRef() { var self = this; if (!this._GR) this._GR = function (el) { self._gear = el || null; }; return this._GR; }
 _focusNow() { var f = this._focusAfter; this._focusAfter = null; if (!f) return;
   if (f === 'gear' && this._gear && this._gear.focus) this._gear.focus();
@@ -1480,12 +1486,18 @@ renderVals() {
   var AN = [['rates', 'Firing rates', 'stat_firing_rate', 'M3 15l4-6 3 3 4-7 3 4'], ['bursts', 'Bursts', 'stat_burst', 'M2 14h2v-8h2v8h1 M10 14h1v-8h2v8h1v-8h2v8h2'], ['stats', 'Statistics', 'stats_boxplot', 'M5 4v3 M5 13v3 M3 7h4v6H3z M3 10h4 M14 3v4 M14 12v5 M12 7h4v5h-4z M12 9h4'], ['hist', 'Histograms', 'stat_well_summary', 'M3 16V11h3v5 M8 16V5h3v11 M13 16V8h3v8 M2 16.5h16']];
   var anIcons = AN.map(function (q) { var done = self._anDone(q[0]), stale = self._anStale(q[0]), computing = done && waitStats;
     return { k: q[0], id: 'an-' + q[0], tour: 'an-' + q[0], label: q[1], icon: q[3], on: done, dis: !pre || kind === 'trains' && false, state: computing ? 'Computing' : done ? 'done' : stale ? 'run again' : pre ? '' : 'after the detection',
-      aria: q[1] + (done ? ', done' : pre ? ', run it' : ', needs the detection'), info: info(q[2], 'bar'), col: done ? 'var(--accent)' : 'var(--muted)', go: function () { if (self._runAn(q[0])) { var ex2 = { rates: 'map', bursts: 'raster', stats: 'stats', hist: 'well' }[q[0]]; self._ensureShown(ex2); } } }; });
+      aria: q[1] + (done ? ', done' : pre ? ', run it' : ', needs the detection'), info: info(q[2], 'bar'), col: done ? 'var(--accent)' : 'var(--muted)', go: function () { self.setState({ anSel: q[0] }); if (self._runAn(q[0])) { var ex2 = { rates: 'map', bursts: 'raster', stats: 'stats', hist: 'well' }[q[0]]; self._ensureShown(ex2); } } }; });
   var BP = this._burstPar(), BPDEF = this._core().B.BURST_DEFAULT;
   var bparItems = this._BURSTPAR().map(function (q) { var v = BP[q[1]], rng = { a: [0.01, 1, 0.01], b: [0.01, 1, 0.01], g: [0.01, 1, 0.01], dmin: [0, 0.5, 0.01], m: [2, 10, 1] }[q[1]];
     return opt({ id: q[0], at: 'bar', key: 'bp-' + q[1], tour: 'ctl-' + q[0], shown: String(v) + (q[2] ? ' ' + q[2] : ''), isRange: true, min: rng[0], max: rng[1], step: rng[2], v: v,
       set: function (e) { var x = numOf(e); if (x === null) return; var o = Object.assign({}, s.bpar || {}); o[q[1]] = q[1] === 'm' ? Math.round(x) : Math.round(x * 100) / 100; self.setState({ bpar: o }); } }); });
   var wsm = this._wellSmooth(), wellItem = opt({ id: 'well_smooth', at: 'bar', key: 'wsm', tour: 'ctl-well_smooth', shown: wsm === null ? 'off' : 'c = ' + wsm, isChips: true, chips: [chip('Off', wsm === null, function () { self.setState({ wellSmooth: null }); }), chip('c = 1', wsm === 1, function () { self.setState({ wellSmooth: 1 }); }), chip('c = 0.5', wsm === 0.5, function () { self.setState({ wellSmooth: 0.5 }); })] });
+  // the parameters of the analysis chosen (its icon pressed last), under the icons, from the standard layer
+  var anSel = s.anSel || null, LST = this._statAvail(), PTS = this._statsPoints();
+  var anPItems = !anSel || li < 1 ? [] : anSel === 'bursts' ? bparItems : anSel === 'hist' ? [wellItem]
+    : anSel === 'rates' ? (LST.length ? [opt({ at: 'bar', id: 'map_statistic', key: 'anstat', tour: 'ctl-map_statistic', shown: nameOf(stNow.id), isChips: true, chips: LST.map(function (q) { return chip(nameOf(q.id), q.id === stNow.id, function () { self.setState({ mapStat: q.id }); }); }) })] : [])
+    : [opt({ at: 'bar', id: 'stats_boxplot', name: 'Dots', key: 'andots', tour: 'ctl-stats_points', shown: PTS === 'all' ? 'every electrode' : 'beyond the whiskers', isChips: true, chips: [chip('All', PTS === 'all', function () { self.setState({ statsPoints: 'all' }); }), chip('Beyond the whiskers', PTS === 'beyond', function () { self.setState({ statsPoints: 'beyond' }); })] })];
+  var anPHas = anPItems.length > 0, anPTitle = anSel ? { rates: 'Firing rates', bursts: 'Bursts', stats: 'Statistics', hist: 'Histograms' }[anSel] : '';
   var shownP = this._vis(), ANf = this._arrNow();
   var winToggles = this._procPanels().filter(function (p) { return p !== 'checks' || cs === 'known'; }).map(function (p) { var on = shownP.indexOf(p) >= 0, free = self._freeSlot(p);
     return { id: p, tour: 'win-' + p, label: REG[p].title + (p === 'raster' ? ' and traces' : ''), on: on, cls: on ? 'on' : '', tick: on ? '✓' : '', dis: !on && !free, tip: !on && !free ? 'no free place: choose another arrangement' : '', go: function () { if (on) { var k = Object.keys(ANf.slots).filter(function (q2) { return ANf.slots[q2] === p; })[0]; if (k) self._assign(k, null); } else if (free) self._assign(free, p); } }; });
@@ -1506,7 +1518,12 @@ renderVals() {
     prepGroups: prepGroups, prepRo: mode === 'loaded' ? 'read-only · loaded model' : edit ? 'editable' : 'read-only in this layer', isRawRec: kind === 'raw', notRawRec: kind !== 'raw',
     runLabel: pre && !preStale ? 'Run again' : 'Run', runGo: function () { if (pre) { self._force = 'raw'; self._nRe = (self._nRe || 0) + 1; self._bump(); } else self._runPre(); }, runInfo: runInfo, runInfoCol: preStale ? 'var(--flag)' : 'var(--muted)', runDis: kind !== 'raw' || waitPre,
     // the analyses' parameters from the standard layer (the guided layer: the icons alone)
-    anIcons: anIcons, bparItems: bparItems, wellItem: wellItem, anParams: li >= 1, anNeedsPre: !pre, anNeedText: 'Run the detection first',
+    anIcons: anIcons, bparItems: bparItems, wellItem: wellItem, anParams: li >= 1, anPHas: anPHas, anPTitle: anPTitle, anPItems: anPItems,
+    // V2.3, three stacked panes all in view: each open pane takes its share of the height (Preprocessing 5, Analysis 3,
+    // Visualization 3) and never less than its heading and a usable body; a collapsed pane is its heading alone
+    rmPrepFlex: RM.prep ? '5 1 0px' : '0 0 auto', rmAnFlex: RM.an ? '3 1 0px' : '0 0 auto', rmViewFlex: RM.view ? '3 1 0px' : '0 0 auto',
+    rmPrepMin: RM.prep ? 150 : 0, rmAnMin: RM.an ? 140 : 0, rmViewMin: RM.view ? 130 : 0,
+    setKey: function (ev) { self._setKey(ev); }, anNeedsPre: !pre, anNeedText: 'Run the detection first',
     winToggles: winToggles, presetChipsV: presetChipsV, openArrange2: function () { self.setState({ page: 'arrange' }); }, stageChips: stageChips, stageNowLabel: STN[stageNow], hasStages: kind === 'raw', ovSwitches: OVK.filter(function (k) { return self._ovExists(k); }).map(function (k) { return ovOpt(k, 'bar'); }), stageInfo: info('state_chain', 'bar'),
     // the picker (V2.5)
     pkOn: pkP, pkX: pkRect ? Math.round(pkRect.l + pkRect.w - pkW0 - 4) : 0, pkY: pkRect ? Math.round(pkRect.t + GG.hdrH + 4) : 0, pkW: pkW0, pkMaxH: pkRect ? Math.round(pkRect.h - GG.hdrH - 10) : 400, pkSize: pkSize, pkRef: this._canvasRef('ppick'),

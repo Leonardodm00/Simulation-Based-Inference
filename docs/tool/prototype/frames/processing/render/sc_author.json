@@ -48,6 +48,36 @@
    "audit": true
   },
   {
+   "name": "collapse-prep",
+   "click": "tour:rmenu-prep-head",
+   "screenshot": true,
+   "audit": true
+  },
+  {
+   "name": "open-prep",
+   "click": "tour:rmenu-prep-head"
+  },
+  {
+   "name": "collapse-analysis",
+   "click": "tour:rmenu-analysis-head",
+   "screenshot": true,
+   "audit": true
+  },
+  {
+   "name": "open-analysis",
+   "click": "tour:rmenu-analysis-head"
+  },
+  {
+   "name": "collapse-view",
+   "click": "tour:rmenu-view-head",
+   "screenshot": true,
+   "audit": true
+  },
+  {
+   "name": "open-view",
+   "click": "tour:rmenu-view-head"
+  },
+  {
    "name": "more",
    "click": "tour:more-raster",
    "screenshot": true,

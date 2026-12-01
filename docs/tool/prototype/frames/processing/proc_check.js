@@ -174,6 +174,7 @@ for (const [ri, k] of RECK.entries()) {
   // the ONE control at the top bar's right end: after the grow, only the layer's name (text) and the gear
   const bar = markup.slice(markup.indexOf('<header class="wb-top"'), markup.indexOf('</header>')), right = bar.slice(bar.indexOf('wb-grow'));
   need((right.match(/<button/g) || []).length === 1 && (right.match(/<a /g) || []).length === 0, 'V1: one control at the right end of the top bar (the gear); the layer\'s name is text');
+  need(!/data-tour="workflow"/.test(bar) && /<a class="wb-btn wb-quiet" data-tour="link-viewer" href="Main\.dc\.html"[^>]*>Viewer<\/a>/.test(bar), 'top bar: no workflow chip; a link "Viewer" back to Main.dc.html in its place');
   const order = ['settings-layer-', 'settings-explain', 'settings-motion', 'settings-palette-'].map(x => markup.indexOf(x === 'settings-explain' || x === 'settings-motion' ? 'id="' + x + '"' : 'id="{{ ' + (x === 'settings-layer-' ? 'sl' : 'sp') + '.id }}"'));
   need(order.every((x, i) => x > 0 && (i === 0 || x > order[i - 1])), 'V1: the menu in the order Layer, Explanations, Motion, Palette');
   let focused = 0; vv.setGear({ focus() { focused++; } });
@@ -185,6 +186,12 @@ for (const [ri, k] of RECK.entries()) {
   vv.setExplain(); vv = k.renderVals(); need(k._explainOn() && vv.setExplainOn, 'V1: Explanations switched on'); vv.setExplain(); vv = k.renderVals(); need(!k._explainOn(), 'V1: and off');
   vv.setMotion(); vv = k.renderVals(); need(k._paused() && !vv.setMotionOn, 'V1: Motion switched off (paused)'); vv.setMotion(); need(!k._paused(), 'V1: and on');
   vv = k.renderVals(); vv.setPals.filter(q => q.id === 'settings-palette-olive')[0].pick(); need(k._pal() === 'olive', 'V1: a palette chosen in the menu');
+  // the arrows, Home and End move through the items (V1: every item reachable by keyboard)
+  { const items = Array.from({ length: 10 }, (x, i) => ({ i, focus() { global.document.activeElement = this; } })); const root0 = k._root; k._root = { querySelectorAll: () => items, querySelector: root0.querySelector };
+    global.document.activeElement = items[0]; const kd = key => k.renderVals().setKey({ key, preventDefault() {} }), at = () => items.indexOf(global.document.activeElement);
+    kd('ArrowDown'); const a1 = at(); kd('ArrowDown'); const a2 = at(); kd('End'); const a3 = at(); kd('ArrowDown'); const a4 = at(); kd('ArrowUp'); const a5 = at(); kd('Home'); const a6 = at(); kd('ArrowUp'); const a7 = at();
+    need([a1, a2, a3, a4, a5, a6, a7].join() === '1,2,9,0,9,0,9', 'V1: ArrowDown, ArrowUp (wrapping), Home and End move through the menu\'s items: ' + [a1, a2, a3, a4, a5, a6, a7].join());
+    need(/id="settings-menu"[^>]*onKeyDown="\{\{ setKey \}\}"/.test(markup), 'V1: the keys are handled on the menu'); k._root = root0; }
   const f0 = focused; k.renderVals().onKey({ key: 'Escape', preventDefault() {} }); vv = k.renderVals(); need(!vv.setOn && focused === f0 + 1, 'V1: Escape closes the menu; the focus returns to the gear');
   vv.toggleSet(); vv = k.renderVals(); vv.closeSet(); vv = k.renderVals(); need(!vv.setOn && focused === f0 + 2, 'V1: a click outside (the backdrop) closes it; the focus returns to the gear');
   vv.toggleSet(); vv = k.renderVals(); vv.toggleSet(); vv = k.renderVals(); need(!vv.setOn && focused === f0 + 3, 'V1: the gear closes it; the focus returns to the gear');
@@ -196,7 +203,9 @@ for (const [ri, k] of RECK.entries()) {
   const k = mk(); mount(k); settle(k); let vv = k.renderVals(); resolveAll(vv, 'C rest');
   ['rmenu', 'rmenu-prep', 'rmenu-analysis', 'rmenu-view', 'prep-run', 'an-icons', 'view-windows', 'view-stage', 'view-overlays'].forEach(t => need(lastRendered.has(t), 'V2.3: ' + t + ' rendered'));
   const P0 = JSON.stringify(vv.panels.map(p => [p.id, p.l, p.t, p.w, p.h]));
-  vv.rmPrepT(); vv = k.renderVals(); resolveAll(vv, 'C prep closed'); need(!lastRendered.has('prep-run') && lastRendered.has('rmenu-prep-head') && lastRendered.has('an-icons'), 'V2.3: a section collapses to its heading'); vv.rmPrepT();
+  need(vv.rmPrepFlex === '5 1 0px' && vv.rmAnFlex === '3 1 0px' && vv.rmViewFlex === '3 1 0px' && vv.rmPrepMin >= 150 && vv.rmAnMin >= 140 && vv.rmViewMin >= 130 && /\.wb-rms>\.wb-rmb\{[^}]*overflow-y:auto/.test(html) && /\.wb-rmc\{[^}]*overflow:hidden/.test(html), 'V2.3: three panes in view at once, shares 5:3:3, each scrolling on its own');
+  { const avail = 760 - 48 - 1 - 40 - 1 - 40 - 6 - 2 * 6; need(150 + 140 + 130 <= avail, 'V2.3: at 1100 x 760 the three open panes\' least heights fit the menu: ' + avail); }
+  vv.rmPrepT(); vv = k.renderVals(); resolveAll(vv, 'C prep closed'); need(!lastRendered.has('prep-run') && lastRendered.has('rmenu-prep-head') && lastRendered.has('an-icons') && vv.rmPrepFlex === '0 0 auto' && vv.rmPrepMin === 0, 'V2.3: a pane collapses to its heading and gives its height to the others'); vv.rmPrepT();
   vv = k.renderVals(); vv.rmToggle(); vv = k.renderVals(); resolveAll(vv, 'C strip'); need(lastRendered.has('rmenu-strip') && !lastRendered.has('rmenu-prep') && ['rmenu-strip-prep', 'rmenu-strip-an', 'rmenu-strip-view'].every(t => lastRendered.has(t)) && vv.rmW === 52, 'V2.3: the menu collapses to a strip of icons');
   vv.rmStrip[1].pick(); vv = k.renderVals(); need(vv.rmOpen && vv.rmAnOn && vv.rmW === 280, 'V2.3: an icon of the strip opens the menu at its section');
   need(vv.prepGroups.map(g => g.key).join() === 'raw,det,elec,trace,win' && vv.groups.map(g => g.key).join() === 'src', 'V2.3: every option of the workbench\'s chain in Preprocessing; Settings keeps the source');
@@ -216,8 +225,11 @@ for (const [ri, k] of RECK.entries()) {
   rp.ovItems[0].toggle(); k._sig = {}; k._drawAll(); vv = k.renderVals(); rp = vv.panels.find(p => p.id === 'raster'); need(!rp.ovItems[0].on && k._lastD.raster.peaks === null && rp.ovItems[0].label.indexOf('Spikes') === 0, 'V2.2: the switch hides the layer; its entry stays'); rp.ovItems[0].toggle();
   need(!vv.panels.find(p => p.id === 'raster').ovItems.some(o => o.k === 'bursts'), 'V2.2: no bursts entry before the bursts are run');
   vv = k.renderVals(); need(vv.anIcons.every(a => !a.dis), 'V2.3: the analyses are offered once the detection exists');
+  need(!vv.anPHas, 'V2.3: no analysis chosen, no parameters under the icons');
   k.setState({ rView: 'raster' }); settle(k); vv = k.renderVals(); vv.anIcons.find(a => a.k === 'bursts').go(); settle(k); vv = k.renderVals(); resolveAll(vv, 'C bursts'); rp = vv.panels.find(p => p.id === 'raster');
   need(rp.ovItems.map(o => o.k).join() === 'spikes,bursts,windows' && /^Bursts \d+$/.test(rp.ovItems[1].label), 'V2.2: after the bursts are run: their entry: ' + rp.ovItems.map(o => o.label).join());
+  k.setState({ layer: 'standard' }); vv = k.renderVals(); resolveAll(vv, 'C an params'); need(vv.anPHas && vv.anPTitle === 'Bursts' && vv.anPItems.length === 5 && lastRendered.has('an-params') && lastRendered.has('ctl-burst_min_spikes'), 'V2.3: the parameters of the analysis chosen open under the icons, in its pane');
+  vv.anIcons.find(a => a.k === 'hist').go(); settle(k); vv = k.renderVals(); need(vv.anPTitle === 'Histograms' && vv.anPItems[0].tour === 'ctl-well_smooth', 'V2.3: another icon, its own parameters'); k.setState({ layer: 'guided', anSel: 'bursts' });
   k._sig = {}; k._drawAll(); D = k._lastD.raster; const SL = k._statsLanded(), B = k._core().B, rec = k._rec(), sp = k._span();
   need(D.bandList.length > 0 && D.bandList.every(b => { const iv = SL.data.per[D.members[b.row]].biv; return iv.some(q => q[0] === b.t0 && q[1] === b.t1); }), 'V2.2: every band drawn is a burst [t_start, t_end] of its own row\'s electrode: ' + D.bandList.length);
   need(D.members.every(e => { const tr = (k._eGet(e) || {}).trains || [], t = tr.map(q => q / rec.fs).filter(x => x >= sp.t0 && x < sp.t0 + sp.len), bb = B.bursts(t, k._burstPar()); return JSON.stringify(bb.map(c2 => [t[c2[0]], t[c2[1]]])) === JSON.stringify(SL.data.per[e].biv); }), 'V2.2: the burst intervals are MaxInterval\'s (shared/bursts.md) on the detected spikes, first to last spike');
@@ -346,7 +358,7 @@ for (const [ri, k] of RECK.entries()) {
       LAYERS.forEach(L => { k.setState({ layer: L }); resolveAll(k.renderVals(), 'tour ' + t.id + ' ' + i + ' ' + L); forbidOk('tour ' + t.id, true); }); k.setState({ layer: k._layer() }); }
     need(ok, 'the tour ' + t.id + ' walks to its end'); k.renderVals().tEnd(); need(!k._tourOn(), t.id + ': ended, back to the user\'s recording'); }
   // the tours together cover every panel, section and control group of the page
-  const GROUPS = ['topbar', 'layout-name', 'rec-chooser', 'workflow', 'layer-name', 'settings-open', 'settings-menu', 'settings-explain', 'settings-motion', 'rail', 'rail-meta', 'rail-state', 'rail-settings', 'rail-comply', 'rail-arrange', 'tutorials',
+  const GROUPS = ['topbar', 'layout-name', 'rec-chooser', 'link-viewer', 'an-params', 'layer-name', 'settings-open', 'settings-menu', 'settings-explain', 'settings-motion', 'rail', 'rail-meta', 'rail-state', 'rail-settings', 'rail-comply', 'rail-arrange', 'tutorials',
     'rmenu', 'rmenu-prep', 'rmenu-prep-head', 'rmenu-collapse', 'rmenu-strip', 'prep-run', 'group-raw', 'group-det', 'group-elec', 'group-trace', 'group-win', 'an-icons', 'an-rates', 'an-bursts', 'an-stats', 'an-hist', 'view-windows', 'view-stage', 'view-overlays',
     'panel-raster', 'panel-probe', 'panel-map', 'panel-stats', 'panel-well', 'raster-view', 'ov-legend', 'ov-spikes', 'ov-bursts', 'reg-legend', 'pick-raster', 'pick-probe', 'pick-all', 'more-raster', 'more-map', 'more-probe', 'popover',
     'meta-filter', 'state-tool', 'span-slider', 'config-block', 'arr-presets', 'expand-raster', 'tzoom-z', 'zoom-back', 'statusbar'];

@@ -233,13 +233,16 @@ sub,sup{font-size:.72em;line-height:0}
 .wb-seti:hover,.wb-rmh:hover,.wb-anb:hover{background:var(--sel)}
 .wb-seti .wb-mk{width:14px;flex:none;color:var(--accent);font-size:10px}
 .wb-tg{margin-left:auto;font-family:@MONO@;font-size:11.5px;color:var(--muted)}
-.wb-rm{flex:none;display:flex;flex-direction:column;border-left:1px solid var(--line);background:var(--surface);min-height:0;box-sizing:border-box}
-.wb-rmt{flex:none;display:flex;align-items:center;gap:6px;height:44px;padding:0 6px 0 12px;border-bottom:1px solid var(--line);box-sizing:border-box}
-.wb-rmc{flex:1;overflow-y:auto;overflow-x:hidden;min-height:0}
-.wb-rms{border-bottom:1px solid var(--line)}
+.wb-rm{flex:none;display:flex;flex-direction:column;border-left:1px solid var(--line);background:var(--ground);min-height:0;box-sizing:border-box}
+.wb-rmt{flex:none;display:flex;align-items:center;gap:6px;height:40px;padding:0 4px 0 12px;box-sizing:border-box}
+.wb-rmc{flex:1;display:flex;flex-direction:column;gap:6px;padding:0 6px 6px;overflow:hidden;min-height:0}
+.wb-rms{display:flex;flex-direction:column;min-height:0;border:1px solid var(--line);border-radius:4px;background:var(--surface);overflow:hidden;box-sizing:border-box}
+.wb-rms>.wb-rmh{flex:none;border-bottom:1px solid var(--hair)}
+.wb-rms>.wb-rmb{flex:1 1 auto;min-height:0;overflow-y:auto;overflow-x:hidden}
+.wb-anp{margin:2px 0 0;padding:0 0 4px;border-top:1px solid var(--hair)}
 .wb-rmh{display:flex;align-items:center;gap:8px;width:100%;min-height:40px;padding:0 10px;border:none;background:transparent;color:var(--ink);font:inherit;font-size:13px;font-weight:var(--bold);cursor:pointer;text-align:left;box-sizing:border-box}
 .wb-rmh .wb-chev{margin-left:auto;color:var(--muted);font-weight:400}
-.wb-rmb{padding:0 12px 12px}
+.wb-rmb{padding:0 10px 10px}
 .wb-rmstrip{display:flex;flex-direction:column;align-items:center;gap:4px;padding:8px 0}
 .wb-ang{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin:4px 0 6px}
 .wb-anb{position:relative;display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-height:56px;padding:6px 8px;border:1px solid var(--line);border-radius:4px;background:transparent;color:var(--ink);font:inherit;font-size:12.5px;cursor:pointer;text-align:left;box-sizing:border-box;min-width:0}
@@ -263,7 +266,7 @@ span.wb-regb{cursor:default;color:var(--muted)}
 .wb-pk{position:absolute;z-index:6;padding:6px 12px 10px;box-sizing:border-box;background:var(--surface);border:1px solid var(--hair2);border-radius:4px;box-shadow:var(--shadow);overflow-y:auto}
 .wb-pkc{display:block;margin:4px 0;cursor:crosshair;touch-action:none}
 .wb-pkreg{display:flex;flex-wrap:wrap;gap:0 2px;margin:2px 0 4px}
-@media (max-width:1099px){.wb-rm{width:auto!important;border-left:none;border-top:1px solid var(--line)}.wb-rmc{max-height:none}}
+@media (max-width:1099px){.wb-rm{width:auto!important;border-left:none;border-top:1px solid var(--line)}.wb-rmc{max-height:none;overflow:visible}.wb-rms{flex:none!important}.wb-rms>.wb-rmb{overflow:visible}}
 @media (max-width:1099px){.wb{height:auto;overflow:visible}.wb-main{flex-direction:column}.wb-rail{flex-direction:row;border-right:none;border-bottom:1px solid var(--line);padding:0 8px}.wb-sheet{width:auto!important;border-right:none;border-bottom:1px solid var(--line);max-height:70vh}
 .wb-zones{position:static;display:flex;flex-direction:column;gap:6px;padding:6px}.wb-panel{position:static!important;width:auto!important;height:340px!important}.wb-top{flex-wrap:wrap;height:auto!important;padding:4px 10px}.wb-status{flex-wrap:wrap;height:auto!important}}
 @media (prefers-reduced-motion:reduce){.wb,.wb *{transition:none!important}}""".replace('@PALS@', PAL_CSS).replace('@MONO@', MONO)
@@ -462,12 +465,12 @@ MARKUP = """<div class="{{ rootCls }}" ref="{{ setRoot }}" onKeyDown="{{ onKey }
 <header class="wb-top" data-tour="topbar" style="height: {{ geo.topH }}px">
 <span class="wb-name" data-tour="layout-name">Processing</span>
 <sc-if value="{{ recMany }}" hint-placeholder-val="{{ true }}"><button type="button" class="wb-btn wb-quiet wb-mono" data-tour="rec-chooser" aria-haspopup="listbox" aria-expanded="{{ recMenuOn }}" onClick="{{ toggleRec }}">{{ recName }} ▾</button></sc-if><sc-if value="{{ recOne }}" hint-placeholder-val="{{ false }}"><span class="wb-mono" data-tour="rec-chooser">{{ recName }}</span></sc-if>
-<button type="button" class="wb-btn wb-quiet" data-tour="workflow" aria-haspopup="listbox" aria-expanded="{{ wfMenuOn }}" onClick="{{ toggleWf }}">{{ wfLabel }} ▾</button>@IWF@
+<a class="wb-btn wb-quiet" data-tour="link-viewer" href="Main.dc.html" title="Back to the front page">Viewer</a>
 <span class="wb-grow"></span>
 <span class="wb-lname" data-tour="layer-name">{{ layerName }}</span>
 <button type="button" class="wb-btn wb-quiet wb-gear" id="settings-open" data-tour="settings-open" aria-haspopup="menu" aria-expanded="{{ setOn }}" aria-controls="settings-menu" ref="{{ setGear }}" onClick="{{ toggleSet }}"><svg width="18" height="18" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 7a3 3 0 1 0 0.01 0z M10 1.8v2.4 M10 15.8v2.4 M1.8 10h2.4 M15.8 10h2.4 M4.2 4.2l1.7 1.7 M14.1 14.1l1.7 1.7 M4.2 15.8l1.7-1.7 M14.1 5.9l1.7-1.7" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"></path></svg><span>Settings</span></button>
 </header>
-<sc-if value="{{ setOn }}" hint-placeholder-val="{{ false }}"><div class="wb-back" aria-hidden="true" onClick="{{ closeSet }}"></div><div class="wb-set" id="settings-menu" data-tour="settings-menu" role="menu" aria-label="Settings" style="top: {{ geo.topH }}px">
+<sc-if value="{{ setOn }}" hint-placeholder-val="{{ false }}"><div class="wb-back" aria-hidden="true" onClick="{{ closeSet }}"></div><div class="wb-set" id="settings-menu" data-tour="settings-menu" role="menu" aria-label="Settings" style="top: {{ geo.topH }}px" onKeyDown="{{ setKey }}">
 <p class="wb-seth">Layer</p><sc-for list="{{ setLayers }}" as="sl" hint-placeholder-count="4"><button type="button" class="wb-seti" id="{{ sl.id }}" data-tour="{{ sl.id }}" role="menuitemradio" aria-checked="{{ sl.on }}" onClick="{{ sl.pick }}"><span class="wb-mk">{{ sl.mark }}</span><span>{{ sl.label }}</span></button></sc-for>
 <p class="wb-seth">Explanations</p><button type="button" class="wb-seti" id="settings-explain" data-tour="settings-explain" role="menuitemcheckbox" aria-checked="{{ setExplainOn }}" onClick="{{ setExplain }}"><span class="wb-mk"></span><span>Explanations</span><span class="wb-tg">{{ setExplainLabel }}</span></button>
 <p class="wb-seth">Motion</p><button type="button" class="wb-seti" id="settings-motion" data-tour="settings-motion" role="menuitemcheckbox" aria-checked="{{ setMotionOn }}" onClick="{{ setMotion }}"><span class="wb-mk"></span><span>Motion</span><span class="wb-tg">{{ setMotionLabel }}</span></button>
@@ -526,21 +529,20 @@ MARKUP = """<div class="{{ rootCls }}" ref="{{ setRoot }}" onKeyDown="{{ onKey }
 RM = """<aside class="wb-rm" id="rmenu" data-tour="rmenu" aria-label="Processing menu" style="width: {{ rmW }}px">
 <sc-if value="{{ rmOpen }}" hint-placeholder-val="{{ true }}"><div class="wb-rmt"><span class="wb-sht">Processing</span><span class="wb-grow"></span><button type="button" class="wb-btn wb-quiet" data-tour="rmenu-collapse" aria-label="{{ rmToggleAria }}" aria-expanded="{{ rmOpen }}" onClick="{{ rmToggle }}">⇥</button></div>
 <div class="wb-rmc">
-<section class="wb-rms" id="rmenu-prep" data-tour="rmenu-prep"><button type="button" class="wb-rmh" data-tour="rmenu-prep-head" aria-expanded="{{ rmPrepOn }}" onClick="{{ rmPrepT }}"><svg width="18" height="18" viewBox="0 0 20 20" aria-hidden="true"><path d="{{ rmIcon.prep }}" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"></path></svg><span>Preprocessing</span><span class="wb-chev">{{ rmPrepChev }}</span></button>
+<section class="wb-rms" id="rmenu-prep" data-tour="rmenu-prep" style="flex: {{ rmPrepFlex }}; min-height: {{ rmPrepMin }}px"><button type="button" class="wb-rmh" data-tour="rmenu-prep-head" aria-expanded="{{ rmPrepOn }}" onClick="{{ rmPrepT }}"><svg width="18" height="18" viewBox="0 0 20 20" aria-hidden="true"><path d="{{ rmIcon.prep }}" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"></path></svg><span>Preprocessing</span><span class="wb-chev">{{ rmPrepChev }}</span></button>
 <sc-if value="{{ rmPrepOn }}" hint-placeholder-val="{{ true }}"><div class="wb-rmb">
 <sc-if value="{{ notRawRec }}" hint-placeholder-val="{{ false }}"><p class="wb-note" data-tour="prep-trains">{{ runInfo }}</p></sc-if>
 <sc-if value="{{ isRawRec }}" hint-placeholder-val="{{ true }}"><div class="wb-run" data-tour="prep-run"><button type="button" class="wb-btn wb-pri" id="prep-run" disabled="{{ runDis }}" onClick="{{ runGo }}">{{ runLabel }}</button><span class="wb-mut" role="status" style="color: {{ runInfoCol }}; font-size: 11.5px">{{ runInfo }}</span></div></sc-if>
 <p class="wb-note">{{ prepRo }}</p>
 <sc-for list="{{ prepGroups }}" as="g" hint-placeholder-count="5"><section data-tour="{{ g.tour }}"><p class="wb-gt">{{ g.title }}</p><sc-for list="{{ g.items }}" as="c" hint-placeholder-count="2">@OPTC@</sc-for></section></sc-for>
 </div></sc-if></section>
-<section class="wb-rms" id="rmenu-analysis" data-tour="rmenu-analysis"><button type="button" class="wb-rmh" data-tour="rmenu-analysis-head" aria-expanded="{{ rmAnOn }}" onClick="{{ rmAnT }}"><svg width="18" height="18" viewBox="0 0 20 20" aria-hidden="true"><path d="{{ rmIcon.an }}" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"></path></svg><span>Analysis</span><span class="wb-chev">{{ rmAnChev }}</span></button>
+<section class="wb-rms" id="rmenu-analysis" data-tour="rmenu-analysis" style="flex: {{ rmAnFlex }}; min-height: {{ rmAnMin }}px"><button type="button" class="wb-rmh" data-tour="rmenu-analysis-head" aria-expanded="{{ rmAnOn }}" onClick="{{ rmAnT }}"><svg width="18" height="18" viewBox="0 0 20 20" aria-hidden="true"><path d="{{ rmIcon.an }}" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"></path></svg><span>Analysis</span><span class="wb-chev">{{ rmAnChev }}</span></button>
 <sc-if value="{{ rmAnOn }}" hint-placeholder-val="{{ true }}"><div class="wb-rmb">
 <sc-if value="{{ anNeedsPre }}" hint-placeholder-val="{{ false }}"><p class="wb-note" data-tour="an-needs">{{ anNeedText }}</p></sc-if>
 <div class="wb-ang" data-tour="an-icons"><sc-for list="{{ anIcons }}" as="ai" hint-placeholder-count="4"><div class="wb-anw"><button type="button" class="wb-anb" id="{{ ai.id }}" data-tour="{{ ai.tour }}" aria-label="{{ ai.aria }}" aria-pressed="{{ ai.on }}" disabled="{{ ai.dis }}" onClick="{{ ai.go }}"><span class="wb-ani"><svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="{{ ai.icon }}" fill="none" stroke="{{ ai.col }}" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"></path></svg><span>{{ ai.label }}</span></span><span class="wb-ans">{{ ai.state }}</span></button>@AII@</div></sc-for></div>
-<sc-if value="{{ anParams }}" hint-placeholder-val="{{ true }}"><section data-tour="an-bursts"><p class="wb-gt">Bursts</p><sc-for list="{{ bparItems }}" as="c" hint-placeholder-count="5">@OPTC@</sc-for></section>
-<section data-tour="an-hist"><p class="wb-gt">Histograms</p>@WELLI@</section></sc-if>
+<sc-if value="{{ anPHas }}" hint-placeholder-val="{{ false }}"><section class="wb-anp" data-tour="an-params" aria-label="{{ anPTitle }}"><p class="wb-gt" style="margin-top: 8px">{{ anPTitle }}</p><sc-for list="{{ anPItems }}" as="c" hint-placeholder-count="5">@OPTC@</sc-for></section></sc-if>
 </div></sc-if></section>
-<section class="wb-rms" id="rmenu-view" data-tour="rmenu-view"><button type="button" class="wb-rmh" data-tour="rmenu-view-head" aria-expanded="{{ rmViewOn }}" onClick="{{ rmViewT }}"><svg width="18" height="18" viewBox="0 0 20 20" aria-hidden="true"><path d="{{ rmIcon.view }}" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"></path></svg><span>Visualization</span><span class="wb-chev">{{ rmViewChev }}</span></button>
+<section class="wb-rms" id="rmenu-view" data-tour="rmenu-view" style="flex: {{ rmViewFlex }}; min-height: {{ rmViewMin }}px"><button type="button" class="wb-rmh" data-tour="rmenu-view-head" aria-expanded="{{ rmViewOn }}" onClick="{{ rmViewT }}"><svg width="18" height="18" viewBox="0 0 20 20" aria-hidden="true"><path d="{{ rmIcon.view }}" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"></path></svg><span>Visualization</span><span class="wb-chev">{{ rmViewChev }}</span></button>
 <sc-if value="{{ rmViewOn }}" hint-placeholder-val="{{ true }}"><div class="wb-rmb">
 <p class="wb-gt" style="margin-top: 4px">Windows</p><div data-tour="view-windows"><sc-for list="{{ winToggles }}" as="wt" hint-placeholder-count="7"><button type="button" class="wb-wt" data-tour="{{ wt.tour }}" role="switch" aria-checked="{{ wt.on }}" disabled="{{ wt.dis }}" title="{{ wt.tip }}" onClick="{{ wt.go }}"><span class="wb-box {{ wt.cls }}">{{ wt.tick }}</span><span>{{ wt.label }}</span></button></sc-for></div>
 <p class="wb-gt">Arrangement</p><div class="wb-row" data-tour="view-presets">@PRV@<button type="button" class="wb-btn wb-quiet" data-tour="view-arrange" onClick="{{ openArrange2 }}">More…</button></div>
@@ -550,8 +552,8 @@ RM = """<aside class="wb-rm" id="rmenu" data-tour="rmenu" aria-label="Processing
 </div></sc-if>
 <sc-if value="{{ rmClosed }}" hint-placeholder-val="{{ false }}"><div class="wb-rmstrip" data-tour="rmenu-strip"><button type="button" class="wb-rb" data-tour="rmenu-expand" aria-label="{{ rmToggleAria }}" aria-expanded="{{ rmOpen }}" onClick="{{ rmToggle }}">⇤</button><sc-for list="{{ rmStrip }}" as="rs" hint-placeholder-count="3"><button type="button" class="wb-rb" id="{{ rs.id }}" data-tour="{{ rs.id }}" aria-label="{{ rs.label }}" title="{{ rs.label }}" onClick="{{ rs.pick }}"><svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="{{ rs.icon }}" fill="none" stroke="var(--muted)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"></path></svg></button></sc-for></div></sc-if>
 </aside>"""
-RM = RM.replace('@OPTC@', opt('c')).replace('@AII@', ibtn('ai.info')).replace('@WELLI@', opt('wellItem')).replace('@PRV@', chips('presetChipsV', 'pv')).replace('@STG@', CHT).replace('@STI2@', ibtn('stageInfo'))
-for tok, val in (('@RMENU@', RM), ('@PKI@', ibtn('pkInfo')), ('@EXP@', excard('p')), ('@IWF@', ibtn('wfInfo')), ('@EXB@', excard('b')), ('@RICON@', RAIL_ICON), ('@EXS@', excard('s')), ('@META@', META_PAGE), ('@STATE@', STATE_PAGE), ('@SETTINGS@', SETTINGS_PAGE),
+RM = RM.replace('@OPTC@', opt('c')).replace('@AII@', ibtn('ai.info')).replace('@PRV@', chips('presetChipsV', 'pv')).replace('@STG@', CHT).replace('@STI2@', ibtn('stageInfo'))
+for tok, val in (('@RMENU@', RM), ('@PKI@', ibtn('pkInfo')), ('@EXP@', excard('p')), ('@EXB@', excard('b')), ('@RICON@', RAIL_ICON), ('@EXS@', excard('s')), ('@META@', META_PAGE), ('@STATE@', STATE_PAGE), ('@SETTINGS@', SETTINGS_PAGE),
                  ('@COMPLY@', COMPLY_PAGE), ('@ARRANGE@', ARRANGE_PAGE), ('@PANELS@', PANELS_M), ('@ZOOM@', ZOOM), ('@TTEXT@', seg('tTextS', 'tt'))):
     assert MARKUP.count(tok) == 1, tok
     MARKUP = MARKUP.replace(tok, val)
