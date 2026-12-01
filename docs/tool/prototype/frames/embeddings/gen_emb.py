@@ -106,7 +106,7 @@ sc-if,sc-for{display:contents}
 .wb-pb{flex:1;position:relative;min-height:0;overflow:hidden;display:flex;flex-direction:column}
 .wb-pc{flex:1;position:relative;min-height:0}
 .wb-cv{display:block;position:absolute;left:0;top:0;width:100%;height:100%}
-.wb-empty{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);max-width:calc(100% - 40px);text-align:center;color:var(--muted);font-size:12px;pointer-events:none;background:var(--surface);padding:2px 6px}
+.wb-empty{position:absolute;left:60px;right:60px;top:50%;transform:translateY(-50%);text-align:center;color:var(--muted);font-size:12px;pointer-events:none}
 .wb-tip{position:absolute;pointer-events:none;font-family:@MONO@;font-size:11px;background:var(--surface);border:1px solid var(--line);border-radius:4px;padding:2px 6px;white-space:nowrap;z-index:3}
 .wb-sgrp{display:inline-flex;align-items:center;gap:6px;flex:0 1 auto;min-width:0}
 .wb-legend{flex:none;display:flex;flex-wrap:wrap;align-content:center;align-items:center;gap:0 14px;padding:0 10px;font-size:11.5px;line-height:22px;color:var(--ink);white-space:nowrap;overflow:hidden;box-sizing:border-box;border-top:1px solid var(--hair)}
@@ -326,7 +326,7 @@ MARKUP = """<div class="{{ rootCls }}" ref="{{ setRoot }}" onKeyDown="{{ onKey }
 </main>
 @RMENU@
 </div>
-<sc-if value="{{ showExBar }}" hint-placeholder-val="{{ false }}"><div class="wb-barcard" data-tour="bar-card" aria-live="polite" style="bottom: {{ barBottom }}px">@CARD@</div></sc-if>
+<sc-if value="{{ showExBar }}" hint-placeholder-val="{{ false }}"><div class="wb-barcard" data-tour="bar-card" role="dialog" aria-label="{{ cardTitle }}" aria-live="polite" style="bottom: {{ barBottom }}px">@CARD@</div></sc-if>
 <footer class="wb-status" data-tour="statusbar" style="height: {{ geo.barH }}px">
 <span class="wb-mono" data-tour="status-rec">{{ sbRec }}</span><span class="wb-tag" data-tour="status-data">{{ sbData }}</span><span class="wb-mut" data-tour="status-example">{{ sbEx }}</span>
 <span class="wb-grow"></span><sc-if value="{{ hasNotPlaced }}" hint-placeholder-val="{{ false }}"><span class="wb-mut em-np" data-tour="status-notplaced" title="{{ notPlacedText }}">{{ notPlacedText }}</span></sc-if>

@@ -121,7 +121,7 @@ function embDraw() {
   function test(ctx, w, h, C, d) {
     clear(ctx, w, h, C); var boxes = [], all = d.nul.concat(d.rug.map(function (r) { return r.t; })).concat([d.T]), lo = Math.min.apply(null, all), hi = Math.max.apply(null, all), pad = (hi - lo) * 0.04; lo -= pad; hi += pad;
     var nb = d.nBins || 30, bw = (hi - lo) / nb, cnt = []; for (var i = 0; i < nb; i++) cnt.push(0); d.nul.forEach(function (v) { cnt[Math.min(nb - 1, Math.floor((v - lo) / bw))]++; });
-    var cmax = Math.max.apply(null, cnt), X0 = 46, X1 = w - 14, Yb = h - 66, Yt = 22, rugY = Yb + 24;
+    var cmax = Math.max.apply(null, cnt), X0 = 46, X1 = w - 14, Yb = h - 72, Yt = 22, rugY = Yb + 38;
     var sy = yAxis(ctx, C, boxes, Yb, Yt, X0, 0, cmax * 1.3, 'count, simulated windows', 3, X0 + 4);
     var sx = function (v) { return X0 + (v - lo) / (hi - lo) * (X1 - X0); };
     ctx.fillStyle = withA(C.muted, 0.32); ctx.strokeStyle = withA(C.muted, 0.7);
@@ -136,9 +136,9 @@ function embDraw() {
     var tR = xt + 5 + wt <= X1, cR = xc + 5 + wc <= X1;
     ctx.fillStyle = C.ink; place(ctx, boxes, lt, tR ? xt + 5 : xt - 5, Yt - 2, tR ? 'left' : 'right', 'top');
     ctx.fillStyle = C.muted; if (!place(ctx, boxes, lc, cR ? xc + 5 : xc - 5, Yt - 2, cR ? 'left' : 'right', 'top')) place(ctx, boxes, lc, cR ? xc + 5 : xc - 5, Yt + 12, cR ? 'left' : 'right', 'top');
-    xAxis(ctx, C, boxes, X0, X1, Yb, lo, hi, '', null, Math.max(3, Math.floor((X1 - X0) / 80)));
+    xAxis(ctx, C, boxes, X0, X1, Yb, lo, hi, '', d.lab.x, Math.max(3, Math.floor((X1 - X0) / 80)));
     ctx.strokeStyle = C.hair; ctx.beginPath(); ctx.moveTo(X0, rugY - 2.5); ctx.lineTo(X1, rugY - 2.5); ctx.stroke();
-    setFont(ctx, C, 10.5, false); ctx.fillStyle = C.muted; place(ctx, boxes, d.lab.x, X1, h - 15, 'right', 'top'); place(ctx, boxes, d.lab.rug, X0, h - 15, 'left', 'top');
+    setFont(ctx, C, 10.5, false); ctx.fillStyle = C.muted; place(ctx, boxes, d.lab.rug, X0, rugY + 13, 'left', 'top');
     return { sx: sx, axes: [{ q: d.lab.x, unit: '' }, { q: 'count, simulated windows', unit: 'count' }] }; }
 
   // ---------------------------------------------------------------- the spectrum: cumulative explained variance, simulated against real

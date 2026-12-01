@@ -22,10 +22,6 @@
    "audit": true
   },
   {
-   "name": "read-00-do",
-   "click": "text:Do it for me"
-  },
-  {
    "name": "read-00",
    "click": "text:Next",
    "screenshot": true,
@@ -98,10 +94,6 @@
    "click": "text:Where the difference lies",
    "screenshot": true,
    "audit": true
-  },
-  {
-   "name": "where-00-do",
-   "click": "text:Do it for me"
   },
   {
    "name": "where-00",
@@ -184,10 +176,6 @@
    "click": "text:Can the picture be believed",
    "screenshot": true,
    "audit": true
-  },
-  {
-   "name": "trust-00-do",
-   "click": "text:Do it for me"
   },
   {
    "name": "trust-00",
@@ -296,10 +284,6 @@
    "click": "text:Settings, pages and menus",
    "screenshot": true,
    "audit": true
-  },
-  {
-   "name": "shell-00-do",
-   "click": "text:Do it for me"
   },
   {
    "name": "shell-00",

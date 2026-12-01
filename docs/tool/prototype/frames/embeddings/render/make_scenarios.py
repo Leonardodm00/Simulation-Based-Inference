@@ -57,7 +57,7 @@ for t in T['tours']:
     walk.append(st(t['id'] + '-open', click='tour:tutorials'))
     walk.append(st(t['id'] + '-start', click='text:' + t['title'], **SA))
     for i, s in enumerate(t['steps']):
-        if s.get('action'):
+        if s.get('action') and i > 0:   # the first step's action runs when the tour starts
             walk.append(st('%s-%02d-do' % (t['id'], i), click='text:Do it for me'))
         walk.append(st('%s-%02d' % (t['id'], i), click='text:Next' if i < len(t['steps']) - 1 else 'text:Finish', **({'screenshot': True, 'audit': True} if i % 3 == 0 else {})))
 json.dump({'frame': FRAME, 'sizes': ['1440x900'], 'props': {'layer': 'guided'}, 'steps': walk}, open(HERE + 'sc_tours.json', 'w'), indent=1)
