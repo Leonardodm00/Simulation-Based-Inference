@@ -983,3 +983,11 @@ Processing: overlays absent before and present after their step, the selection i
 window, stage switch, shapes per subregion; for Main: no removed step or workflow or arms link, states with
 reasons, ranges read-only; for Builder: heads cannot cross, the range render and the instance never both
 visible), then screenshots at 1440 x 900, 1280 x 800 and 1100 x 760 with the audit clean, in every layer.
+
+### V4 amended (D-234, the user, 2026-12-01 12:11) -- binding; it overrides V4.3 and V4.4 where they differ
+"In the model builder the visualization of the architecture MUST be the previous one. The side menus are ok
+instead". The 3-D drawing is the builder's engine as it was before D-232 (commit 8e1e7f9): scene, materials,
+camera, framing, view chips, the panel below. In Search ranges the drawing shows the previous "Search range"
+outlines (the encoder of the smallest and of the largest end, wireframe, labelled) WITHOUT the model beneath;
+"Show an instance" switches to the previous model view and hides the outlines; never both. No other style of
+drawing is introduced. The side panels of V4.1, V4.2, V4.5 and the settings menu stay as built.
