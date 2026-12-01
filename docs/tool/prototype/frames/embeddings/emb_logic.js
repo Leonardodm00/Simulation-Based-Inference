@@ -272,7 +272,8 @@ _shapePath(s) { return s === 'square' ? 'M3 3h8v8h-8z' : s === 'triangle' ? 'M7 
 _witLegend() { var C = this._pals()[this._pal()], W = this._wit(), F = this._D().meta.factors, X = this._X(); if (!W) return [];
   var st = C.div.map(function (c) { return { c: c }; }), d = this._witData();
   if (this._wView() === 'z') return [{ ramp: true, name: 'observed, null sd units', lo: '\u2212' + this._sig(d.m, 3), hi: '+' + this._sig(d.m, 3), steps: st },
-    { ramp: false, label: 'beyond the real-dense threshold', line: true, dash: '' }, { ramp: false, label: 'beyond the simulation-dense threshold', line: true, dash: '4 3' }];
+    { ramp: false, label: 'beyond the real-dense threshold', line: true, dash: '' }, { ramp: false, label: 'beyond the simulation-dense threshold', line: true, dash: '4 3' },
+    { ramp: false, label: 'no colour: null sd below its 5\u00a0% quantile', text: true }];
   return [{ ramp: true, name: 'witness g (no unit)', lo: '\u2212' + this._sig(d.m, 3), hi: '+' + this._sig(d.m, 3), steps: st }, { ramp: false, label: '\u2212 real-dense, + simulation-dense', text: true, plain: true }, { ramp: false, label: 'g = 0', line: true, dash: '' },
     { ramp: false, label: 'bandwidths ' + F.join(', ') + ' \u00d7 ' + this._f(X.med, 3), text: true }]; }
 // the rows a foot needs at width w (items packed as the CSS packs them: about 6.2 px a character, 22 px a mark, 110 px a ramp)
