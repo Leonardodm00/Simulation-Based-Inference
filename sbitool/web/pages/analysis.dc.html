@@ -662,11 +662,12 @@ renderVals() {
   // ------------------------------------------------------------ the analysis parameters (A6): the burst thresholds, the engine's (block 68 settings)
   var BUR = [['max_begin_isi_s', 'burst_max_begin_isi_s', 'Largest interval to start', 's', '0.01', 'a'], ['max_end_isi_s', 'burst_max_end_isi_s', 'Largest interval inside', 's', '0.01', 'b'],
     ['min_ibi_s', 'burst_min_ibi_s', 'Smallest gap between bursts', 's', '0.01', 'g'], ['min_duration_s', 'burst_min_duration_s', 'Smallest duration', 's', '0.005', 'D_min'], ['min_spikes', 'burst_min_spikes', 'Fewest spikes', 'spikes', '1', 'm']];
+  // the engine takes the five burst thresholds together: a change sends all five, one changed
   var bset = (d.settings && d.settings.bursts) || {}, burstSet = BUR.map(function (q) { var ctl = 'bursts.' + q[0], dr = s.drafts[ctl], v = dr !== undefined ? dr : String(bset[q[0]]);
     return { label: q[2], sym: q[5], value: v, text: String(bset[q[0]]), unit: q[3], step: q[4], ctl: ctl, err: s.setErr[ctl] || '', hasErr: !!s.setErr[ctl],
       input: function (ev) { var dd = Object.assign({}, self.state.drafts); dd[ctl] = String(ev.target.value); self.setState({ drafts: dd }); },
       commit: function (ev) { if (ev && ev.type === 'keydown' && ev.key !== 'Enter') return; var raw = ev && ev.target && ev.target.value !== undefined ? String(ev.target.value) : self.state.drafts[ctl]; if (raw === undefined || raw === String(bset[q[0]])) return; var num = Number(raw), ch = {};
-        ch[q[0]] = raw === '' || !isFinite(num) ? raw : num; self._setSettings(ctl, { bursts: Object.assign({}, bset, ch) }); }   // the engine takes the five together, info: ib(q[1]) }; });
+        ch[q[0]] = raw === '' || !isFinite(num) ? raw : num; self._setSettings(ctl, { bursts: Object.assign({}, bset, ch) }); }, info: ib(q[1]) }; });
   var computedChips = this._STATS().filter(function (dd) { return dd[5] <= li; }).map(function (dd) { var on = cp.indexOf(dd[0]) >= 0;
     return Object.assign(chip(self._statLabel(dd), on, function () { var c2 = self._computed().slice(); if (on) { if (c2.length > 1) c2 = c2.filter(function (k) { return k !== dd[0]; }); } else c2 = self._STATS().map(function (x) { return x[0]; }).filter(function (k) { return c2.indexOf(k) >= 0 || k === dd[0]; }); self.setState({ computed: c2 }); }), { info: ib(dd[1]) }); });
   var cmpOffered = L.length > 1, cmpChips = L.map(function (r) { var on = names.indexOf(r.name) >= 0, open = r.name === rec;
