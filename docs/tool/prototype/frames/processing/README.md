@@ -39,3 +39,17 @@ box plots, histogram and density. The recordings are the workbench's: `culture_0
 (spike trains, 24 s), from the planted trains of `../prep/prep_core.js` (the same seeds as the analysis layout's
 `culture_01` and `culture_02`). The analysis layout's voltage files (built with SpikeInterface) are not carried over:
 here, as in the workbench, the voltage is synthesised in the page from the planted trains.
+
+## Choices and limits (see also the build report)
+
+- The raster and the traces are one window with a switch (D-223 V2), so it carries one probe button whose id follows
+  the view: `pick-raster` on the raster, `pick-traces` on the traces. One selection serves the page: the picker, the
+  probe window and the expanded view's probe set it with the same gestures.
+- The stages are those the chain produces, in its order: raw, band-passed ("Filtered"), referenced. No layout computes
+  a whitening, so none is offered (the contract's V2.4 names it; V2.7 forbids computing anything new).
+- The subregions' hues: the palette's two secondary hues and its accent, in turn; the shape alone tells the nine apart.
+- Before the preprocessing is run, the traces shown as a map (more than 64 electrodes) use SpikeInterface's default
+  colour range of +-200 uV: the noise levels that set the tool's range come with the detection.
+- While a page of the rail is open, the right menu stands as its strip.
+- Not built here: the analysis layout's ISI distribution, its list of bursts and its one-electrode spike train, and its
+  voltage files built through SpikeInterface (the voltage is synthesised in the page, as in the workbench).
