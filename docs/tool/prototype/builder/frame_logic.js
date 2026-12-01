@@ -72,6 +72,7 @@ _exB(id, label) {            // an "i" button: selects the parameter; the inspec
   return { pid: id, exAria: 'Explain ' + String(label).replace(/[_^]\{([^}]*)\}/g, '$1'), ex: function () { var s = self.state || {}; self.setState({ param: id, paramN: (s.paramN || 0) + 1 }); } };
 }
 _boot(el) {
+  this._canvasEl = el;
   var self = this;
   if (this._eng || !el) return;
   if (typeof window === 'undefined' || !window.THREE || !window.THREE.OrbitControls) {
@@ -98,6 +99,7 @@ _boot(el) {
     self._eng.resize(r.width, r.height);
     var lw = r.width >= 1280 ? 404 : 384, rw = r.width >= 1280 ? 368 : 334;   // the side panels' widths, as the CSS sets them
     if (wide) self._eng.setInsets(lw, rw, 84, 104); else self._eng.setInsets(0, 0, 0, 0);   // as before D-234, for the side panels' widths
+    self._rangeFree();
   };
   this._fit();
   if (window.ResizeObserver) { this._ro = new ResizeObserver(this._fit); this._ro.observe(par); }
@@ -314,7 +316,7 @@ _tourSnap() {
   var s = this.state || {};
   return { focus: s.focus || 'model', focusN: s.focusN || 0, playN: s.playN || 0, view: Object.assign({}, this._view()), hp: this._hp(),
            layer: this._layer(), lyN: s.lyN || 0, rangesN: s.rangesN || 0, instN: s.instN || 0, instSeed: s.instSeed || 0, menuN: s.menuN || 0,
-           presetN: s.presetN || 0, paramN: s.paramN || 0, copyN: s.copyN || 0, palN: s.palN || 0, motionN: s.motionN || 0,
+           presetN: s.presetN || 0, paramN: s.paramN || 0, probN: s.probN || 0, resetN: s.resetN || 0, copyN: s.copyN || 0, palN: s.palN || 0, motionN: s.motionN || 0,
            explain: this._explainOn(), motion: this._motionOn(), pal: this._pal(), sp: JSON.parse(JSON.stringify(this._sp())) };
 }
 _tourAx(sp, k) { return sp.ax[k] || {}; }
@@ -356,7 +358,9 @@ _tourOk() {                  // the steps' predicates: (state, the snapshot at t
       return axCh('margin')(s, at) && !D.probs.some(function (p) { return p.axis === 'margin'; }); },
     anchorsCh: function (s, at) { return J(self._sp().shape) !== J(at.sp.shape); },
     gpCh: function (s, at) { return J(self._sp().gp) !== J(at.sp.gp); },
-    copied: function (s, at) { return (s.copyN || 0) > at.copyN; }
+    copied: function (s, at) { return (s.copyN || 0) > at.copyN; },
+    probOpened: function (s, at) { return (s.probN || 0) > at.probN && !!s.probOpen && Object.keys(s.probOpen).some(function (k) { return s.probOpen[k] && /^tu-replay\|margin\|/.test(k); }); },
+    resetDone: function (s, at) { return (s.resetN || 0) > at.resetN; }
   };
 }
 _tourDo() {                  // "Do it for me": each performs its step as the user would, through the frame's own handlers
@@ -389,7 +393,7 @@ _tourDo() {                  // "Do it for me": each performs its step as the us
     paramEmb: function () { openGrp('encoder'); var s = self.state || {}; self.setState({ param: 'embedding_size', paramN: (s.paramN || 0) + 1, explain: true }); },
     paramClosed: function () { V().exClose(); },
     presetSynth: function () { self._pickPreset('synth'); },
-    searchesCh: function () { var c = V().spCamps.filter(function (q) { return q.label === self._names().campaigns['S-A5-only'].label; })[0]; if (c) c.pick(); },
+    searchesCh: function () { var c = V().spCamps.filter(function (q) { return q.label === self._names().campaigns['S-A2-only'].label; })[0]; if (c) c.pick(); },
     embHi: function () { openGrp('encoder'); var x = row('embedding_size'); if (x && !x.searched) x.swToggle(); x = row('embedding_size');
       var y = self._tourAx(self._sp(), 'embedding_size'); if (x && x.fHi) x.fHi.key({ key: 'Enter', target: { value: String(y.hi === 32 ? 24 : 32) } }); },
     depthHi: function () { openGrp('encoder'); var y = self._tourAx(self._sp(), 'depth_exponent'); var x = row('depth_exponent'); if (x && !x.searched) { x.swToggle(); x = row('depth_exponent'); y = self._tourAx(self._sp(), 'depth_exponent'); }
@@ -397,7 +401,11 @@ _tourDo() {                  // "Do it for me": each performs its step as the us
     dropHeld: function () { openGrp('encoder'); spEdit(function (x) { var y = x.ax.dropout; y.mode = 'hold'; if (y.value === undefined || y.value === null) y.value = 0; }); },
     dropSearched: function () { sugg('dropout', 'Code'); },
     marginCh: function () { spEdit(function (x) { x.open = Object.assign({}, x.open, { training: true }); x.ax.margin.mode = 'search'; x.ax.margin.lo = 0.3; x.ax.margin.hi = 0.6; }); },
-    marginFixed: function () { sugg('margin', 'Fix'); },
+    marginFixed: function () { var r = (V().probRows || []).filter(function (q) { return /^tu-replay\|margin\|/.test(q.id); })[0];
+      if (r && r.hows[0] && r.hows[0].hasBtn) r.hows[0].apply(); else sugg('margin', 'Fix'); },
+    probOpened: function () { var r = (V().probRows || []).filter(function (q) { return /^tu-replay\|margin\|/.test(q.id); })[0];
+      if (r && !r.open) r.toggle(); else if (r) { var s2 = self.state || {}; self.setState({ probN: (s2.probN || 0) + 1 }); } },
+    resetDone: function () { var v = V(); if (!v.resetDis) { v.resetGo(); V().resetYes(); } else { var s2 = self.state || {}; self.setState({ resetN: (s2.resetN || 0) + 1 }); } },
     anchorsCh: function () { spEdit(function (x) { x.open = Object.assign({}, x.open, { tuner: true }); x.shape.p = x.shape.p === 12 ? 10 : 12; }); },
     gpCh: function () { openGrp('gp'); var n = JSON.parse(JSON.stringify(self._sp())); var b = V().gpSugg; if (b) b(); if (J2(self._sp().gp) === J2(n.gp)) spEdit(function (x) { x.gp.n_initial_points += 1; }); },
     copied: function () { self._copyCfg(); }
@@ -442,6 +450,33 @@ componentDidUpdate() {
   this._tourMeasure(); this._menuAfter();
   var m = this._mode();   // a new mode starts the left panel at its top (its header: the title, Another, Back to the ranges)
   if (this._seenMode !== m) { if (this._seenMode && this._leftEl) this._leftEl.scrollTop = 0; this._seenMode = m; }
+  this._focusAfter(); this._rangeFree();
+}
+_rangeFree() {               // the free view of Search ranges (contract, "V4 framing in Search ranges"): the canvas less the side
+  // panels, the bars at the top and the panel at the bottom, as they lie over it; sent to the engine when it changes
+  var eng = this._eng, root = this._rootEl, cv = this._canvasEl;
+  if (!eng || !eng.setRangeFree || !root || !root.querySelector || !cv || !cv.getBoundingClientRect) return;
+  var C = cv.getBoundingClientRect(); if (!(C.width > 0 && C.height > 0)) return;
+  var f = { l: 0, r: 0, t: 0, b: 0 }, over = function (R) { return R && R.width > 0 && R.height > 0 && R.right > C.left && R.left < C.right && R.bottom > C.top && R.top < C.bottom; };
+  var rect = function (q) { var e = root.querySelector(q); return e && e.getBoundingClientRect ? e.getBoundingClientRect() : null; };
+  var L = rect('.mb-left'), Rr = rect('.mb-right'), H = rect('.mb-hud');
+  if (over(L) && L.right < C.left + C.width / 2) f.l = Math.round(L.right - C.left);
+  if (over(Rr) && Rr.left > C.left + C.width / 2) f.r = Math.round(C.right - Rr.left);
+  ['[data-tour="render-legend"]', '[data-tour="mode"]', '[data-tour="links"]', '[data-tour="settings"]'].forEach(function (q) {
+    var R = rect(q); if (over(R) && R.top < C.top + C.height / 2) f.t = Math.max(f.t, Math.round(R.bottom - C.top)); });
+  if (over(H) && H.top > C.top + C.height / 2) f.b = Math.round(C.bottom - H.top);
+  eng.setRangeFree(f);
+}
+_focusAfter() {              // V7.4: a problem's "which control" link scrolls to the control and gives it the focus
+  var t = this._focusReq, root = this._rootEl; if (!t || !root || !root.querySelector) return;
+  this._focusReq = null;
+  var el = root.querySelector('[data-tour="' + t + '"]'); if (!el) return;
+  if (el.scrollIntoView) el.scrollIntoView({ block: 'center', inline: 'nearest' });
+  var f = null;   // the value itself first (a typed field, a slider's head, a level), the switch last
+  if (el.querySelector) ['input:not([type="range"])', 'input', '.rg-chips button', 'button.mb-seg', 'button[role="switch"]'].some(function (q) { f = el.querySelector(q); return !!f; });
+  if (!f) { if (el.setAttribute) el.setAttribute('tabindex', '-1'); f = el; }
+  if (f && f.focus) f.focus();
+  this._focused = t;
 }
 _cardPlace(t, c, v) {
   // where the coach card goes (viewport coordinates): the first corner of the visible frame v whose card rectangle does
@@ -501,7 +536,8 @@ renderVals() {
   var purpose = this._purpose(), setup = purpose === 'setup', mode = this._mode(), ranges = mode === 'ranges', exOn = this._explainOn(), motion = this._motionOn();
   var dhp = this._drawHp(), A = this._arch(dhp);
   // the ranges' values are computed only while the ranges are shown (they cost a few hundred architectures)
-  var spKey = ranges ? JSON.stringify([s.sp || null, s.hp || null, pal, !!s.copied, !!s.copyFail, layer, purpose, exOn, s.draft || null]) : 'model';
+  var spKey = ranges ? JSON.stringify([s.sp || null, s.hp || null, pal, !!s.copied, !!s.copyFail, layer, purpose, exOn, s.draft || null,
+    s.probOpen || null, !!s.resetAsk, s.trTip || null]) : 'model';
   if (this._spKey !== spKey) { this._spKey = spKey; this._spV = ranges ? this._spVals() : {}; }
   var SV = this._spV;
   if (!this._refCb) this._refCb = function (el) { if (el) self._boot(el); else self._teardown(); };

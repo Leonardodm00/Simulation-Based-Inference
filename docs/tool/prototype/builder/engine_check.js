@@ -11,6 +11,7 @@ function stubCanvas() {
   return { width: 64, height: 64, getContext: () => ctx, style: {}, addEventListener() {}, removeEventListener() {},
            getBoundingClientRect: () => ({ left: 0, top: 0, width: 1200, height: 750 }) };
 }
+const deq = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 let fails = 0, n = 0, log = [];
 function need(c, m) { n++; if (!c) { fails++; if (fails < 25) console.log('FAIL', m); } }
 const events = [];
@@ -146,6 +147,24 @@ E.setArch(builderArch(base)); settle(2.5); E.focus('model'); settle(1.5);
 // a pick from the overview
 settle(2);
 const hit = E._t.pickAt(600, 375); log.push('pick at the centre of the overview: ' + hit);
+// the framing of Search ranges (contract, "V4 framing in Search ranges"): Model keeps its camera; the range is framed in the free view
+{ const vec = v => [v.x, v.y, v.z].map(x => +x.toFixed(6));
+  E.resize(1440, 900); E.setInsets(404, 368, 84, 104); E.setView({ scene: 'model' }); E.focus('model'); settle(2);
+  const m0 = vec(E._t.camera.position);
+  need(deq(m0, vec(E._t.overview().pos)), 'Model: the camera is overview(), as in the previous engine');
+  E.setRangeBox({ hi: { d: 6, wm: 3.0, K: 12, hf: 256 } }); E.setRangeFree({ l: 404, r: 368, t: 152, b: 104 }); settle(2);
+  need(deq(vec(E._t.camera.position), m0), 'Model: the range\'s box and free view do not move the camera');
+  E.setView({ scene: 'range' }); settle(2);
+  const b = E._t.rangeScreenBox(), F = E._t.freeRect();
+  need(E._t.scene.fog.far >= 260 && E._t.scene.fog.far > E._t.camera.position.distanceTo(E._t.rangeView().target), 'Search ranges: the fog follows the camera\'s distance (the drawing is not fogged out)');
+  need(b.x0 >= F.x0 - 0.5 && b.x1 <= F.x1 + 0.5 && b.y0 >= F.y0 - 0.5 && b.y1 <= F.y1 + 0.5, 'Search ranges: both ends inside the free view');
+  E.resize(1100, 760); E.setInsets(384, 334, 84, 104); E.setRangeFree({ l: 384, r: 334, t: 172, b: 104 }); settle(2);
+  const b2 = E._t.rangeScreenBox(), F2 = E._t.freeRect();
+  need(b2.x0 >= F2.x0 - 0.5 && b2.x1 <= F2.x1 + 0.5 && b2.y0 >= F2.y0 - 0.5 && b2.y1 <= F2.y1 + 0.5, 'Search ranges: re-framed at 1100 x 760');
+  E.resize(1440, 900); E.setInsets(404, 368, 84, 104); settle(1); E.setView({ scene: 'model' }); settle(2);
+  need(deq(vec(E._t.camera.position), m0), 'Model: back from Search ranges, the camera as it was (' + vec(E._t.camera.position) + ' vs ' + m0 + ')');
+  need(E._t.scene.fog.near === 90 && E._t.scene.fog.far === 260 && E._t.camera.far === 700, 'Model: the fog and the far plane are the previous ones again');
+  log.push('range framing at 1440: box ' + [b.x0, b.x1, b.y0, b.y1].map(x => x.toFixed(0)) + ' in ' + [F.x0, F.x1, F.y0, F.y1].map(x => x.toFixed(0))); }
 E.dispose();
 console.log(log.join('\n'));
 console.log((fails ? 'SOME FAILED ' : 'ALL PASS ') + (n - fails) + '/' + n + ' checks');
