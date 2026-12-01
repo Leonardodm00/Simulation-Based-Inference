@@ -351,9 +351,13 @@ function procDraw() {
   // D-236 V5.1: an electrode's subregion is a small filled dot in the subregion's colour (d.regCols[j], the frame's one
   // table, region_colors.json); an electrode in no subregion keeps the plain neutral dot. No shapes. The marks drawn
   // are kept in d.marks for the check.
+  // While a row of the regions panel is hovered or focused (d.hiReg), that subregion's dots are ringed in ink and every
+  // other dot is dimmed, so that the list and the drawing read together.
   function regMark(ctx, q, x, y, cs, d, C) { var j = q.reg === undefined || q.reg === null ? -1 : q.reg, col = j < 0 ? C.muted : d.regCols[j % d.regCols.length], r = j < 0 ? Math.max(1.1, cs * 0.08) : Math.max(2, cs * 0.21);
-    ctx.save(); ctx.fillStyle = col; ctx.beginPath(); ctx.arc(x + cs / 2, y + cs / 2, r, 0, 6.283185307); ctx.fill(); ctx.restore();
-    (d.marks = d.marks || []).push({ e: q.e, reg: j, kind: 'dot', r: r, col: col }); }
+    var hi = d.hiReg !== null && d.hiReg !== undefined, on = hi && j === d.hiReg;
+    ctx.save(); ctx.globalAlpha = hi && !on ? 0.28 : 1; ctx.fillStyle = col; ctx.beginPath(); ctx.arc(x + cs / 2, y + cs / 2, r, 0, 6.283185307); ctx.fill();
+    if (on) { ctx.globalAlpha = 1; ctx.strokeStyle = C.ink; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.arc(x + cs / 2, y + cs / 2, r + 2.2, 0, 6.283185307); ctx.stroke(); }
+    ctx.restore(); (d.marks = d.marks || []).push({ e: q.e, reg: j, kind: 'dot', r: r, col: col, dim: hi && !on, ring: on }); }
   // The probe panel: every electrode's status outline (G9), the selected ones' ring, its subregion's mark (V2.6); while
   // a rectangle is dragged, its outline.
   function pprobe(ctx, w, h, d, C) { var g = probeGeo(w, h, d.P); d.geo = g; d.marks = [];
@@ -382,16 +386,28 @@ function procDraw() {
   // extraction's windows as faint bands along the top (--accent2, alternating) and the bursts, once detected, as short
   // marks along the bottom (--accent3); time ticks with the unit after the last; the pointer's time on hover. The
   // selection window itself is DOM (focusable, with its handles), laid over this strip.
+  // Fritsch-Carlson monotone slopes for the points (x_k, y_k): secant slopes; a slope is 0 where the secants change sign
+  // or one is 0; otherwise their harmonic-type mean, limited so that the cubic does not overshoot (alpha^2 + beta^2 <= 9)
+  function monoSlopes(x, y) { var n = x.length, dl = [], m = []; for (var k = 0; k < n - 1; k++) dl.push((y[k + 1] - y[k]) / Math.max(1e-9, x[k + 1] - x[k]));
+    for (k = 0; k < n; k++) m.push(k === 0 ? (dl[0] || 0) : k === n - 1 ? dl[n - 2] : (dl[k - 1] * dl[k] <= 0 ? 0 : (dl[k - 1] + dl[k]) / 2));
+    for (k = 0; k < n - 1; k++) { if (dl[k] === 0) { m[k] = 0; m[k + 1] = 0; continue; } var al = m[k] / dl[k], be = m[k + 1] / dl[k], t2 = al * al + be * be; if (t2 > 9) { var tt = 3 / Math.sqrt(t2); m[k] = tt * al * dl[k]; m[k + 1] = tt * be * dl[k]; } }
+    return m; }
   function tnav(ctx, w, h, d, C) {
     var top = 3, base = h - 17, X = function (t) { return t / d.T * w; }, a = X(d.span[0]), b = X(d.span[1]); d.axes = [{ axis: 'x', label: 's' }];
     ctx.fillStyle = C.ground; ctx.globalAlpha = 0.55; ctx.fillRect(0, top, a, base - top); ctx.fillRect(b, top, w - b, base - top); ctx.globalAlpha = 1;   // outside the span: the ground, dimmed
     (d.wins || []).forEach(function (q, i) { var x0 = X(q[0]), x1 = X(q[1]); ctx.fillStyle = C.accent2 || C.accent; ctx.globalAlpha = i % 2 ? 0.28 : 0.5; ctx.fillRect(x0, top, Math.max(1, x1 - x0 - 1), 3); }); ctx.globalAlpha = 1;
     d.drawnWins = (d.wins || []).length;
+    // the gate of D-236: the same per-second points, joined by a MONOTONE cubic (Fritsch and Carlson 1980): between two
+    // points the curve stays between their values, so it never overshoots, and never goes below zero; a filled area,
+    // a hairline top edge, the part under the selection window in the ink colour
     if (d.ov && d.ov.length) { var n = d.ov.length, mx = 0; d.ov.forEach(function (v) { if (v > mx) mx = v; }); if (mx <= 0) mx = 1; var Y = function (v) { return base - 2 - v / mx * (base - top - 10); };
-      var path = function () { ctx.beginPath(); ctx.moveTo(0, base); for (var k = 0; k < n; k++) { var xm = X(Math.min(d.T, k + 0.5)); ctx.lineTo(xm, Y(d.ov[k])); } ctx.lineTo(w, base); ctx.closePath(); };
-      ctx.save(); path(); ctx.fillStyle = C.muted; ctx.globalAlpha = 0.22; ctx.fill(); ctx.restore();
-      ctx.save(); ctx.beginPath(); ctx.rect(a, 0, b - a, h); ctx.clip(); path(); ctx.fillStyle = C.ink; ctx.globalAlpha = 0.32; ctx.fill(); ctx.restore();
-      ctx.save(); ctx.strokeStyle = C.muted; ctx.globalAlpha = 0.7; ctx.lineWidth = 1; ctx.beginPath(); for (var k2 = 0; k2 < n; k2++) { var xm2 = X(Math.min(d.T, k2 + 0.5)); if (k2) ctx.lineTo(xm2, Y(d.ov[k2])); else ctx.moveTo(xm2, Y(d.ov[k2])); } ctx.stroke(); ctx.restore(); d.profile = n; }
+      var px = [], py = []; for (var k = 0; k < n; k++) { px.push(X(Math.min(d.T, k + 0.5))); py.push(Y(Math.max(0, d.ov[k]))); }
+      var m = monoSlopes(px, py);
+      var curve = function () { ctx.moveTo(px[0], py[0]); for (var k = 0; k < n - 1; k++) { var hh = px[k + 1] - px[k]; ctx.bezierCurveTo(px[k] + hh / 3, py[k] + m[k] * hh / 3, px[k + 1] - hh / 3, py[k + 1] - m[k + 1] * hh / 3, px[k + 1], py[k + 1]); } };
+      var area = function () { ctx.beginPath(); ctx.moveTo(0, base); ctx.lineTo(0, py[0]); ctx.lineTo(px[0], py[0]); curve(); ctx.lineTo(w, py[n - 1]); ctx.lineTo(w, base); ctx.closePath(); };
+      ctx.save(); area(); ctx.fillStyle = C.muted; ctx.globalAlpha = 0.16; ctx.fill(); ctx.restore();
+      var sa = X(d.sel[0]), sb = X(d.sel[1]); ctx.save(); ctx.beginPath(); ctx.rect(sa, 0, Math.max(1, sb - sa), h); ctx.clip(); area(); ctx.fillStyle = C.ink; ctx.globalAlpha = 0.3; ctx.fill(); ctx.restore();
+      ctx.save(); ctx.strokeStyle = C.muted; ctx.globalAlpha = 0.55; ctx.lineWidth = 0.8; ctx.beginPath(); ctx.moveTo(0, py[0]); ctx.lineTo(px[0], py[0]); curve(); ctx.lineTo(w, py[n - 1]); ctx.stroke(); ctx.restore(); d.profile = n; d.slopes = m; d.py = py; }
     ctx.strokeStyle = C.line; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(0, base + 0.5); ctx.lineTo(w, base + 0.5); ctx.stroke();
     ctx.strokeStyle = C.hair2 || C.line; ctx.beginPath(); ctx.moveTo(Math.round(a) + 0.5, top); ctx.lineTo(Math.round(a) + 0.5, base); ctx.moveTo(Math.round(b) - 0.5, top); ctx.lineTo(Math.round(b) - 0.5, base); ctx.stroke();
     d.drawnBursts = 0; ctx.fillStyle = C.accent3 || C.accent; (d.bursts || []).forEach(function (q) { var x0 = X(q[0]), x1 = X(q[1]); ctx.globalAlpha = 0.85; ctx.fillRect(x0, base - 5, Math.max(1.5, x1 - x0), 4); d.drawnBursts++; }); ctx.globalAlpha = 1;
@@ -412,6 +428,6 @@ function procDraw() {
     // nothing to draw: the panel's own line (HTML) says why (D-232: before a step is run); the canvas stays blank
     if (wait) waiting(ctx, w, h, C, wait.t, wait.calm, spin);
   }
-  return { draw: draw, envAbsMax: envAbsMax, barValue: barValue, xOf: xOf, PAD: PAD, PL: 92, BL: 64, mapGeo: mapGeo, probeGeo: probeGeo, statsGeo: statsGeo, jitter: jitter };
+  return { monoSlopes: monoSlopes, draw: draw, envAbsMax: envAbsMax, barValue: barValue, xOf: xOf, PAD: PAD, PL: 92, BL: 64, mapGeo: mapGeo, probeGeo: probeGeo, statsGeo: statsGeo, jitter: jitter };
 }
 if (typeof module !== 'undefined') module.exports = procDraw;

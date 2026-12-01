@@ -619,7 +619,11 @@ _tH(view) { var self = this; this._TH = this._TH || {};
 _zTop() { var n = this._chosen().length; return Math.max(0, Math.min(Math.max(0, n * this._rowH() - this._ZH()), (this.state || {}).zTop || 0)); }
 _inView() { var ids = this._chosen(), rh = this._rowH(), first = Math.floor(this._zTop() / rh), k = Math.min(this._CAP(), Math.ceil(this._ZH() / rh) + 1);
   return { first: first, ids: ids.slice(first, first + k) }; }
-_probeGeo() { var P = this._rec().P, pz = (this.state || {}).pz || 1, cs = Math.max(12, Math.floor(264 * pz / P)); return { P: P, cs: cs, x0: 4, y0: 4, w: 8 + P * cs, h: 8 + P * cs + 16 }; }
+// the gate of D-236: the expanded view's probe panel stands whole and unscrolled inside the view: its cell size is the
+// largest (at most 22 px, at least 10) with which the panel's height, _zpH(cs), fits the view's height less 16 px
+_ZPFIX() { return 160; }   // the panel's height beside its cells: paddings 16 and borders 2, heading 38, count 17, the canvas's margins 8 and its own 24 (insets and the pitch line), All / Clear / Invert 38: 143, with room to spare
+_zpH(cs) { return this._ZPFIX() + this._rec().P * cs; }
+_probeGeo() { var P = this._rec().P, pz = (this.state || {}).pz || 1, fit = Math.floor((this._ZH() - 16 - this._ZPFIX()) / P), cs = Math.max(10, Math.min(Math.floor(264 * pz / P), fit)); return { P: P, cs: cs, x0: 4, y0: 4, w: 8 + P * cs, h: 8 + P * cs + 16 }; }
 _probeAt(x, y) { var g = this._probeGeo(), c = Math.floor((x - g.x0) / g.cs), r = Math.floor((y - g.y0) / g.cs), C = this._rec().coords, hit = null;
   if (r < 0 || c < 0 || r >= g.P || c >= g.P) return null; this._allIds().forEach(function (e) { if (C[e][0] === r && C[e][1] === c) hit = e; }); return hit; }
 _ovl() { var s = this.state || {}, n = this._part().subs.length, o = (s.ovl || [this._subI()]).filter(function (k) { return k >= 0 && k < n; }); return o.length ? o : (n ? [this._subI()] : []); }
@@ -757,7 +761,7 @@ _drawAll(t) {
         d = { as: 'stats', compare: cmp, points: self._statsPoints(), top: 0, fullH: 0, stTop: stTop, boxes: Bx.map(function (b) { var okr = b.rows.filter(function (r) { return r.box; }), lo = okr.length ? Math.min.apply(null, okr.map(function (r) { return Math.min(r.box.min, r.box.whislo); })) : null, hi = okr.length ? Math.max.apply(null, okr.map(function (r) { return r.box.max; })) : null;
           return { name: b.name, unit: b.st.unit, box: b.box, vlo: lo, vhi: hi, lo: lo !== null ? self._fmtStat(b.st, lo) : '', hi: hi !== null ? self._fmtStat(b.st, hi) : '', rows: b.rows.map(function (r) { return { label: r.rec, box: r.box, pts: r.pts, n: r.n }; }) }; }), hover: (self.state || {}).statsHover };
         vk = JSON.stringify([R.stats.key, self._statusCounts(), d.hover, d.points, self._cmpList(), stTop]); } }
-    else if (view === 'probe' || view === 'ppick') { var pdr = (self.state || {}).pdrag; d = { as: 'pprobe', cells: self._probeCells(), P: self._rec().P, pitch: self._cfg().pitch_um, regCols: self._regCols(), drag: pdr && pdr.view === view ? pdr : null }; vk = JSON.stringify([d.cells.map(function (q) { return [q.chosen, q.status, q.reg, q.focus]; }), d.drag]); }
+    else if (view === 'probe' || view === 'ppick') { var pdr = (self.state || {}).pdrag; d = { as: 'pprobe', cells: self._probeCells(), P: self._rec().P, pitch: self._cfg().pitch_um, regCols: self._regCols(), drag: pdr && pdr.view === view ? pdr : null, hiReg: self._regHi() }; vk = JSON.stringify([d.cells.map(function (q) { return [q.chosen, q.status, q.reg, q.focus]; }), d.drag, d.hiReg]); }
     else if (view === 'well') { var Wd = self._wellData(); if (Wd) { d = Wd.d; vk = Wd.vk; } }
     var sg = [w, h, dpr, self._pal(), vk, wait, wait && !calm ? now : 0, '', view === 'overview' ? JSON.stringify(self._span()) : JSON.stringify(TW)].join('|');
     if (self._sig[view] === sg) return; self._sig[view] = sg; self._drawn[view] = (self._drawn[view] || 0) + 1;
@@ -784,16 +788,20 @@ _elecText(e) { var RG = this._regOf(); return 'electrode ' + e + ' · ' + (RG[e]
 // selects the subregion (Shift adds it, Alt removes it), as the picker's subregion gesture did.
 _regList() { var self = this, cols = this._regCols(), part = this._part(), RG = this._regOf(), none = this._rec().ids.filter(function (e) { return RG[e] === undefined; }).length;
   return { items: part.subs.map(function (q, j) { var n = q.members.length; return { j: j, tour: 'reg-' + (j + 1), label: 'Subregion ' + (j + 1), count: n + (n === 1 ? ' electrode' : ' electrodes'), col: cols[j % cols.length],
-      aria: 'Subregion ' + (j + 1) + ', ' + n + ' electrodes: choose', pick: function (ev) { self._pickSubHow(j, ev && ev.shiftKey ? 'add' : ev && ev.altKey ? 'remove' : 'set'); } }; }),
+      aria: 'Subregion ' + (j + 1) + ', ' + n + ' electrodes: choose', pick: function (ev) { self._pickSubHow(j, ev && ev.shiftKey ? 'add' : ev && ev.altKey ? 'remove' : 'set'); },
+      // the gate of D-236: a row hovered or focused highlights its subregion on the probe; leaving it restores the drawing
+      hi: function () { if ((self.state || {}).regHi !== j) self.setState({ regHi: j }); }, lo: function () { if ((self.state || {}).regHi === j) self.setState({ regHi: null }); } }; }),
     none: none + ' in no subregion', hasNone: part.subs.length > 0 && none > 0 }; }
 _pickSubHow(k, how) { var p = this._part(); if (!p.subs[k]) return; var m = p.subs[k].members, cur = this._chosen();
   if (how === 'add') this._setPick('some', cur.concat(m)); else if (how === 'remove') this._setPick('some', cur.filter(function (e) { return m.indexOf(e) < 0; })); else this._setPick('some', m); }
 // the regions panel is open at one place at a time (state regOpen: 'probe' | 'pick' | 'zoom'); a click outside closes it
-_regToggle(at) { var o = (this.state || {}).regOpen; this.setState({ regOpen: o === at ? null : at }); }
+_regToggle(at) { var o = (this.state || {}).regOpen; this.setState({ regOpen: o === at ? null : at, regHi: null }); }
+// the highlighted subregion (a row of the regions panel hovered or focused), while the panel is open
+_regHi() { var s = this.state || {}; return s.regOpen && s.regHi !== undefined && s.regHi !== null ? s.regHi : null; }
 _regDoc() { var self = this, on = !!(this.state || {}).regOpen;
   if (on && !this._RD && typeof document !== 'undefined' && document.addEventListener) { this._RD = function (ev) { self._regOutside(ev); }; document.addEventListener('pointerdown', this._RD, true); }
   if (!on && this._RD) { if (typeof document !== 'undefined' && document.removeEventListener) document.removeEventListener('pointerdown', this._RD, true); this._RD = null; } }
-_regOutside(ev) { var t = ev && ev.target; while (t) { if (t.getAttribute && t.getAttribute('data-reg-keep') === '1') return; t = t.parentNode; } if ((this.state || {}).regOpen) this.setState({ regOpen: null }); }
+_regOutside(ev) { var t = ev && ev.target; while (t) { if (t.getAttribute && t.getAttribute('data-reg-keep') === '1') return; t = t.parentNode; } if ((this.state || {}).regOpen) this.setState({ regOpen: null, regHi: null }); }
 _chosenSet() { return this._pickS().mode === 'some' ? this._chosen() : []; }
 _drawZ(view, el, r, C, L, now, calm) {
   var self = this, Z = this._zoom(), s = this.state || {}, rec = this._rec(), wait = this._waitOf(view), dpr = (typeof window !== 'undefined' && window.devicePixelRatio) || 1, d = null, w, h;
@@ -801,7 +809,7 @@ _drawZ(view, el, r, C, L, now, calm) {
   if (view === 'zprobe') { var g = this._probeGeo(), ch = {}, mfr = this._mfr(), c = this._cfg(), mx = this._prop().mfrMax, mem = this._members(), reg = {};
     this._chosen().forEach(function (e) { ch[e] = true; }); mem.forEach(function (e) { reg[e] = true; });
     var RGz = this._regOf(); this._geo = this._geo || {}; this._geo.zprobe = g;
-    w = g.w; h = g.h; d = { as: 'probe', geo: g, P: g.P, pitch: c.pitch_um, drag: s.pdrag && s.pdrag.view === 'zprobe' ? s.pdrag : null, regCols: this._regCols(),
+    w = g.w; h = g.h; d = { as: 'probe', geo: g, P: g.P, pitch: c.pitch_um, drag: s.pdrag && s.pdrag.view === 'zprobe' ? s.pdrag : null, regCols: this._regCols(), hiReg: this._regHi(),
       cells: this._allIds().map(function (e) { return { e: e, r: rec.coords[e][0], c: rec.coords[e][1], chosen: !!ch[e], status: self._statusOf(e), region: !!reg[e], reg: RGz[e] === undefined ? -1 : RGz[e], focus: s.pf === e }; }) }; }
   else if (view === 'zstack') { var iv = this._inView(), kind = Z === 'raw' ? 'raw' : 'raster', fs = rec.fs, sp = this._span(), M = this._M();
     w = Math.max(200, Math.floor(r.width || 900)); h = this._ZH();
@@ -816,7 +824,7 @@ _drawZ(view, el, r, C, L, now, calm) {
       wins: P0.windowsOf(K0, W0).map(function (a) { return [a * cfg0.w_size_s, (a + W0) * cfg0.w_size_s]; }), bursts: SLb ? [].concat.apply([], this._shown().map(function (e) { return (SLb.data.per[e] || {}).biv || []; })) : [] }; }
   else if (view === 'zbig') { var Rz = (this._R || {}).ztrace; w = Math.max(200, Math.floor(r.width || 900)); h = 480;
     if (Rz) d = { as: 'big', ta: zt.ta, tl: zt.tl, kt0: Rz.data.kt0, dt: Rz.data.dt, bounds: Z === 'ifr' ? Rz.data.bounds : [], series: Rz.data.series.map(function (S) { return { label: S.label, v: Z === 'ifr' ? S.x : S.counts }; }) }; }
-  var sg = JSON.stringify([view, w, h, dpr, this._pal(), Z, s.pick, s.tnHover, s.tnDrag, ((this._R || {}).overview || {}).key, this._ovExists('bursts'), this._W(), this._cfg().w_size_s, this._span(), s.rawMode, s.rowH, s.zTop, s.tw, s.pz, s.hover, s.pf, s.pdrag, Object.keys(this._E || {}).length, ((this._R || {}).ztrace || {}).key, this._rawKey(), wait, wait && !calm ? now : 0, this._chosen().length, this._cfg().mfr_threshold_hz, this._prop().mfrMax, this._subI()]);
+  var sg = JSON.stringify([view, w, h, dpr, this._pal(), Z, s.pick, this._regHi(), s.tnHover, s.tnDrag, ((this._R || {}).overview || {}).key, this._ovExists('bursts'), this._W(), this._cfg().w_size_s, this._span(), s.rawMode, s.rowH, s.zTop, s.tw, s.pz, s.hover, s.pf, s.pdrag, Object.keys(this._E || {}).length, ((this._R || {}).ztrace || {}).key, this._rawKey(), wait, wait && !calm ? now : 0, this._chosen().length, this._cfg().mfr_threshold_hz, this._prop().mfrMax, this._subI()]);
   if (this._sig[view] === sg) return; this._sig[view] = sg;
   if (el.width !== Math.round(w * dpr)) el.width = Math.round(w * dpr); if (el.height !== Math.round(h * dpr)) el.height = Math.round(h * dpr);
   var ctx = el.getContext && el.getContext('2d'); if (!ctx) return;
@@ -1551,6 +1559,7 @@ renderVals() {
       ovlNote: 'Regions overlaid: a view choice.', stH: this._tH('zstack'), bgH: this._tH('zbig'),
       // D-236 V5.3: the panel as wide as the view; the probe a concealed panel over it, opened by the probe icon, with the
       // same gestures and the subregions' panel inside it
+      zpW: geo.w + 26, zpHeight: this._zpH(geo.cs), regRight: 8 + geo.w + 26 + 8, regMaxH: Math.max(160, this._ZH() - 16),
       zpOn: stackish && !!s.zpick, zpId: Z === 'raw' ? 'pick-traces' : 'pick-raster', zpAria: 'Choose the electrodes on the probe', zpToggle: function () { self.setState({ zpick: !s.zpick, regOpen: null }); },
       zpClose: function () { self.setState({ zpick: false, regOpen: null }); }, zpBlur: this._pg('zprobe').blur, zpCount: chosen.length + ' of ' + allN + ' electrodes',
       zTip: this._tipOf('zprobe'), regOn: (s.regOpen || null) === 'zoom', regToggle: function () { self._regToggle('zoom'); }, regList: (s.regOpen || null) === 'zoom' ? this._regList().items : [], regNone: this._regList().none, regHasNone: this._regList().hasNone,
@@ -1590,7 +1599,12 @@ renderVals() {
   // the picker stays inside the raster panel: its probe as large as the panel leaves room for (the legend's lines, the
   // buttons, the header), scrolled when the panel is short
   var pkW0 = pkRect ? Math.min(pkRect.w - 8, 300) : 300, pkSize = pkRect ? Math.max(150, Math.min(264, Math.floor(pkW0 - 26), Math.floor(pkRect.h - GG.hdrH - 12 - 46 - 38 - 18))) : 240;
+  var prR = panels.filter(function (p) { return p.id === 'probe'; })[0], RLm = prR && s.regOpen === 'probe' ? this._regList() : null, RW = 250, rX = 0;
+  if (prR) { rX = prR.l + prR.w + 4; if (rX + RW > CB.w) rX = Math.max(0, prR.l - RW - 4); }
+  var regMain = { on: !!RLm, x: Math.round(rX), y: prR ? Math.round(prR.t + GG.hdrH) : 0, w: RW, maxH: prR ? Math.max(160, Math.floor(CB.h - prR.t - GG.hdrH - 4)) : 300, list: RLm ? RLm.items : [], none: RLm ? RLm.none : '', hasNone: !!RLm && RLm.hasNone,
+    side: prR && rX >= prR.l + prR.w ? 'right' : 'left' };
   return Object.assign({
+    regMain: regMain,
     regIcon: { a: this._regCols()[0], b: this._regCols()[1], c: this._regCols()[2] },
     // the settings menu (V1)
     layerName: layerTabs.filter(function (q) { return q.on; })[0].label, setOn: setOn, toggleSet: function () { self._setMenu(!setOn); }, closeSet: closeSet, setGear: this._gearRef(),

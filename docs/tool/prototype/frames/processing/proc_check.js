@@ -364,9 +364,39 @@ for (const [ri, k] of RECK.entries()) {
   k.setState({ zoom: null }); settle(k); k._runAn('bursts'); settle(k); k.setState({ zoom: 'raw' }); settle(k); k.renderVals().zv.tn.canvas(stubCanvas()); k._sig = {}; k._drawAll(); TD = k._lastD.ztnav; const SL = k._statsLanded(), nb = k._shown().reduce((t, e) => t + ((SL.data.per[e] || {}).biv || []).length, 0);
   need(nb > 0 && TD.drawnBursts === nb, 'V5.4: once detected, the bursts of the electrodes shown marked on the strip: ' + nb);
   k.setState({ tnHover: { t: 15, zone: 'new' } }); vv = k.renderVals(); need(vv.zv.tn.hoverOn && vv.zv.tn.hoverText === '15.000 s', 'V5.4: the hover state: the pointer\'s time');
-  need(/\.wb-tnh\{/.test(html) && /prefers-reduced-motion:reduce\)\{\.wb-tnw/.test(html) && !/\.wb-tn[a-z]*(:[a-z-]+)?\{[^}]*transition:(?!none)/.test(html), 'V5.4: handles drawn; no animated easing');
+  need(/\.wb-tnh\{/.test(html) && /prefers-reduced-motion:reduce\)\{\.wb-tnw/.test(html) && /@media \(prefers-reduced-motion:reduce\)\{\.wb-tnw,\.wb-tnh\{transition:none!important\}/.test(html), 'V5.4: handles drawn; no animated easing');
   // V5.5: the main page's panel has no span control of its own: the compact form is not placed there
   need(!/data-tour="timenav"/.test(markup.slice(markup.indexOf('PANELS_M'), markup.indexOf('data-tour="zoom"'))), 'V5.5: the main page left as it is'); }
+// ---------------------------------------------------------------- (F3) the gate of D-236: the regions panel beside the probe, the highlight, the expanded probe whole
+{ const k = mk(); mount(k); k.setState({ rec: 1 }); settle(k); const GG = k._GEO(), inter = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+  [[1440, 900], [1280, 800], [1100, 760]].forEach(([W, H]) => { k._cmeas = null; const CBx = k._centreBox(W, H); k._cmeas = { w: CBx.w, h: CBx.h };
+    PRESETS.concat(['side-main']).forEach(ps => { if (ps === 'side-main') k._assign && k.setState({ preset: 'mine', mine: { arrangement: 'side-main', slots: { s1: 'raster', s2: 'probe' } }, arr: 'side-main', slots: { s1: 'trace', s2: 'probe' } }); else k._pickPreset(ps);
+      k.setState({ regOpen: 'probe' }); const vv = k.renderVals(); const pr = vv.panels.find(p => p.id === 'probe'); if (!pr) { k.setState({ regOpen: null }); return; }
+      const R = vv.regMain, RH = Math.min(R.maxH, 28 + 32 * R.list.length + 22 + 10), CB2 = k._cbox();
+      need(R.on && !inter({ x: R.x, y: R.y, w: R.w, h: RH }, { x: pr.l, y: pr.t, w: pr.w, h: pr.h }) && R.x >= 0 && R.x + R.w <= CB2.w + 1e-6, 'gate 1 ' + ps + ' at ' + W + ': the regions panel beside the probe (' + R.side + '), never over its drawing');
+      if (ps === 'side-main') need(R.side === 'left', 'gate 1: the probe the rightmost window: the panel opens to its left');
+      k.setState({ regOpen: null }); }); });
+  k._cmeas = null; k._pickPreset('Traces'); k.setState({ regOpen: 'probe' }); settle(k); k._sig = {}; k._drawAll(); let vv = k.renderVals(), RL = vv.regMain.list;
+  RL[2].hi(); k._sig = {}; k._drawAll(); let M = k._lastD.probe.marks, part = k._part(), inS = e => part.subs[2].members.indexOf(e) >= 0;
+  need(k.state.regHi === 2 && M.every(m => inS(m.e) ? m.ring && !m.dim : m.dim && !m.ring), 'gate 1: hovering a row rings that subregion\'s electrodes and dims the others');
+  RL[2].lo(); k._sig = {}; k._drawAll(); M = k._lastD.probe.marks; need(k.state.regHi === null && M.every(m => !m.ring && !m.dim), 'gate 1: leaving the row restores the drawing');
+  need(/onPointerEnter="\{\{ rg\.hi \}\}" onPointerLeave="\{\{ rg\.lo \}\}" onFocus="\{\{ rg\.hi \}\}" onBlur="\{\{ rg\.lo \}\}"/.test(markup) && markup.split('onFocus="{{ rg.hi }}"').length - 1 === 3, 'gate 1: hover and focus on every row, at the three places');
+  // the expanded view: the probe panel whole and unscrolled; the regions list its own panel to its left
+  k.setState({ rec: 0 }); settle(k); k._runPre(); settle(k);
+  [[1440, 900], [1280, 800], [1100, 760]].forEach(([W, H]) => { k._cmeas = null; k.setState({ zoom: 'raw', zpick: true, regOpen: 'zoom' }); const CBx = k._centreBox(W, H); k._cmeas = { w: CBx.w, h: CBx.h };
+    const v2 = k.renderVals(), g = k._probeGeo(), ZH = k._ZH(), Wz = k._cbox().w - 24, zp = { x: Wz - 8 - v2.zv.zpW, y: 8, w: v2.zv.zpW, h: v2.zv.zpHeight }, rg = { x: Wz - v2.zv.regRight - 250, y: 8, w: 250, h: Math.min(v2.zv.regMaxH, 28 + 32 * 9 + 22 + 10) };
+    const draw = { x: zp.x + 13 + 4, y: zp.y + 6 + 38 + 17 + 4, w: g.w, h: g.h };
+    need(zp.h <= ZH - 16 && draw.y + draw.h <= zp.y + zp.h && draw.x + draw.w <= zp.x + zp.w, 'gate 2 at ' + W + ': the probe panel (' + zp.h + ' px) stands whole in the view (' + ZH + ' px), its drawing inside it, unscrolled');
+    need(!inter(rg, zp) && rg.x >= 0, 'gate 2 at ' + W + ': the regions list its own panel, left of the probe panel'); });
+  need(!/wb-rpk/.test(markup.slice(markup.indexOf('data-tour="zoom"'))) && /\.wb-zp\{[^}]*overflow:visible/.test(html), 'gate 2: the probe panel holds no list; it does not scroll');
+  k._cmeas = null; vv = k.renderVals(); vv.zv.regList[4].hi(); k.renderVals().zv.probeRef(stubCanvas()); k._sig = {}; k._drawAll(); M = k._lastD.zprobe.marks;
+  need(M.some(m => m.ring) && M.filter(m => m.ring).every(m => part.subs[4].members.indexOf(m.e) >= 0 || k._part().subs[4].members.indexOf(m.e) >= 0), 'gate 2: the highlight on the expanded probe too');
+  // gate 3: the profile a monotone cubic through the same points: no segment leaves the range of its two points
+  k.renderVals().zv.tn.canvas(stubCanvas()); k._sig = {}; k._drawAll(); const TD = k._lastD.ztnav;
+  { const xs = [0, 1, 2, 3, 4, 5, 6], ys = [10, 10, 2, 9, 9, 30, 0], ms = k._drawLib().geo.monoSlopes(xs, ys); let bad = 0;
+    for (let i = 0; i < 6; i++) { const hh = 1, p0 = ys[i], p3 = ys[i + 1], c1 = p0 + ms[i] * hh / 3, c2 = p3 - ms[i + 1] * hh / 3; for (let u = 0; u <= 1.0001; u += 0.02) { const y = Math.pow(1 - u, 3) * p0 + 3 * Math.pow(1 - u, 2) * u * c1 + 3 * (1 - u) * u * u * c2 + u * u * u * p3; if (y < Math.min(p0, p3) - 1e-9 || y > Math.max(p0, p3) + 1e-9) bad++; } }
+    need(bad === 0 && TD.profile === k._R.overview.data.vals.length, 'gate 3: the profile\'s curve is monotone between its points (no overshoot, never below zero), through the same per-second points'); }
+  need(/\.wb-tnw:hover \.wb-tnh,\.wb-tnw:focus-visible \.wb-tnh,\.wb-tnw\.on \.wb-tnh\{width:8px/.test(html) && /\.wb-tnh\{[^}]*cursor:ew-resize/.test(html), 'gate 3: the handles widen on hover and focus, with the resize cursor'); }
 // ---------------------------------------------------------------- (G) V2.7 the numbers: the workbench's computations and references
 { const BC = fs.readFileSync(__dirname + '/../bench/bench_core.js', 'utf8'), PC = fs.readFileSync(__dirname + '/proc_core.js', 'utf8');
   // every function of the workbench's core is in this core character for character, except blockPlan (which also returns
