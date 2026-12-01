@@ -10713,6 +10713,57 @@ Common to both (each block owns one page; they are built in parallel):
   through `sbitool smoke` under the machine's lock: all pass (this page's in 61 s; its table is not in
   the format `sbitool smoke` reads, so its counts show as "-").
 
+### Block 54: the session's page (full entry; the outlines of blocks 53 and 54 of 2026-11-28 are replaced)
+
+- What is built: the viewer's page for a model and a recording opened together (`python3 -m sbitool view
+  --bundle FILE --recording PATH --adapter NAME`; route `#/session`; the engine "session", block 49):
+  what sec. 2.8, "The layers of use", says each layer shows and does (its tables and paragraphs are the
+  binding description: the guided layer's headline per parameter -- the pooled median and 90 % interval
+  over the windows --, the share of windows the gate flags as a number with no verdict, the standard
+  layer's windows and their own posteriors, the expert's per-network values and sampling settings, the
+  author's card, model file and reproducing command; "Progress while something runs"), in the look and
+  the behaviour of the approved frames of the first canvas (`Guided-*.dc.html`, `Standard.dc.html`,
+  `Expert.dc.html`, `Author.dc.html` at `/home/claude/work/viewer_mock/project/`; their sources under
+  `docs/tool/prototype/viewer/`; the rules of `frames/shared/CONTRACT.md` that bind every frame: Look,
+  Layers of use, Explanations, Truth, Display names, the font and text rules G1 to G4, the one word
+  "Computing" of V7 while a panel waits, the presentation rules P1 to P9).
+- As blocks 52 and 53 (their common entry binds this page too: no data and no computation in the page;
+  every number from the engine through block 51's data layer; `windows` and `infer` as jobs through
+  `props.api.job`, the job's progress record shown at the layer's level as sec. 2.8's table says; the
+  drawings of block 72 for the probe, the raster and the smoothed trace, with `Session.subregions` and
+  `Session.traces`; a refusal shown as the engine's line; the page's own bar and status row; a page
+  assembled by a script keeps its generator under `sbitool/web/pages/src/session/` with the byte-for-byte
+  check).
+- The drawings this page needs and block 72 does not have (the posterior of a parameter -- its pooled
+  interval and median on the parameter's bounds, the windows' own medians as a strip under it, the
+  flagged windows marked --, the per-window list, the per-network values) are this block's: new
+  functions of `sbitool/web/draw.js` (`SbiDraw.interval`, and what else the frames draw; each a port of
+  the frame's drawing, named in its comment), with node checks in `sbitool/web/tests/draw.test.mjs` and
+  panels added to the gallery.
+- What is NOT built here, and said in the page where the frames had it: exporting, checking and
+  verifying a bundle from the page (the commands exist: the page shows the command line the author's
+  layer reproduces); the held-out calibration's figures beyond what the bundle's card and gate record;
+  the progress of a simulation, a training or a search (they run on the cluster; D-192's open question);
+  the tours.
+- Files: `sbitool/web/pages/session.dc.html`, `sbitool/web/pages/src/session/`, the `page:` value of the
+  route 'session' in `sbitool/web/shell.js` (one line), `sbitool/web/draw.js` (the new functions only),
+  `sbitool/web/tests/draw.test.mjs` and the gallery (their additions), `sbitool/web/tests/session_check.mjs`,
+  `sbitool/tests/test_smoke_tool_page_session.py`.
+- Test: block 50's real server on a REAL `Session` (a bundle and a recording built as block 49's suite
+  builds its fixture; SKIP with its reason without the Sbi-extractor's checkout, torch, node or Chrome),
+  headless Chrome: the page mounts with no console error and no request off 127.0.0.1; at each of the
+  four layers what sec. 2.8 lists for the layer is present and what it lists for a higher layer is
+  absent; the headline numbers (each parameter's pooled median and interval, the number of windows, the
+  flagged share) equal `Session.infer`'s result for the same call made in Python; the windows' list
+  equals `Session.windows`; an inference started in the page runs as a job, shows its progress at the
+  layer's level and "Computing" over the panels, then the result; excluding an electrode sends
+  `set_excluded` and invalidates what depends on it; a changed span is sent; a refusal (a span without a
+  whole window) shows the engine's line; three sizes and four palettes with no blank canvas and no
+  text over text; screenshots saved, looked at and compared with the approved frames, the differences
+  listed.
+- Depends on: 49, 50, 51, 72, 75. Roadmap `tool`, step S6.
+- Status: drafted (interface 2026-12-01; wave V8).
+
 ### Block 73: two additions to the engine that the pages need
 
 - Purpose: found while writing blocks 52 and 53: the whole-well panel's histogram bars (D-221 A4; no method
