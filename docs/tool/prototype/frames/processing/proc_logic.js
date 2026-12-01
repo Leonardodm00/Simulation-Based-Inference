@@ -1505,7 +1505,8 @@ renderVals() {
     rmPrepOn: RM.prep, rmAnOn: RM.an, rmViewOn: RM.view, rmPrepChev: RM.prep ? '−' : '+', rmAnChev: RM.an ? '−' : '+', rmViewChev: RM.view ? '−' : '+', rmPrepT: rmSet('prep'), rmAnT: rmSet('an'), rmViewT: rmSet('view'), rmIcon: RMICON,
     prepGroups: prepGroups, prepRo: mode === 'loaded' ? 'read-only · loaded model' : edit ? 'editable' : 'read-only in this layer', isRawRec: kind === 'raw', notRawRec: kind !== 'raw',
     runLabel: pre && !preStale ? 'Run again' : 'Run', runGo: function () { if (pre) { self._force = 'raw'; self._nRe = (self._nRe || 0) + 1; self._bump(); } else self._runPre(); }, runInfo: runInfo, runInfoCol: preStale ? 'var(--flag)' : 'var(--muted)', runDis: kind !== 'raw' || waitPre,
-    anIcons: anIcons, bparItems: bparItems, wellItem: wellItem, anParams: li >= 1,   // the analyses' parameters from the standard layer (the guided layer: the icons alone) anNeedsPre: !pre, anNeedText: 'Run the detection first',
+    // the analyses' parameters from the standard layer (the guided layer: the icons alone)
+    anIcons: anIcons, bparItems: bparItems, wellItem: wellItem, anParams: li >= 1, anNeedsPre: !pre, anNeedText: 'Run the detection first',
     winToggles: winToggles, presetChipsV: presetChipsV, openArrange2: function () { self.setState({ page: 'arrange' }); }, stageChips: stageChips, stageNowLabel: STN[stageNow], hasStages: kind === 'raw', ovSwitches: OVK.filter(function (k) { return self._ovExists(k); }).map(function (k) { return ovOpt(k, 'bar'); }), stageInfo: info('state_chain', 'bar'),
     // the picker (V2.5)
     pkOn: pkP, pkX: pkRect ? Math.round(pkRect.l + pkRect.w - pkW0 - 4) : 0, pkY: pkRect ? Math.round(pkRect.t + GG.hdrH + 4) : 0, pkW: pkW0, pkMaxH: pkRect ? Math.round(pkRect.h - GG.hdrH - 10) : 400, pkSize: pkSize, pkRef: this._canvasRef('ppick'),
