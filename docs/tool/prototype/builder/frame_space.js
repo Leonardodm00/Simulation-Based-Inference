@@ -390,7 +390,7 @@ _spVals() {
     spFixed: S.FIXED.map(function (f) { return Object.assign(ex(FIXID[f[0]], f[0]), { k: f[0], v: f[1] }); }),
     gpNote: gpNote, gpSuggLabel: 'Suggest: 3.8 initial points per free axis (' + gpSugg + ')', gpEdit: edit,
     gpSugg: upd(function (x) { x.gp.n_initial_points = gpSugg; }),
-    spEdit: edit, spStd: std, whyOn: exOn && deep, cfgJsonOn: edit, spAuthorOn: setup && ly === 'author', spAuthor: spAuthor,
+    spEdit: edit, spStd: std, whyOn: exOn && ly === 'author', cfgJsonOn: edit, spAuthorOn: setup && ly === 'author', spAuthor: spAuthor,
     spSearchesText: sp.searches.map(lab).join(', '),
     cfgValid: V, cfgValidText: V ? 'Valid: config.py’s schema, apply_overrides, the canonical values and the draws’ bound all pass.' : D.probs.length + ' problem' + (D.probs.length > 1 ? 's' : '') + ' before this can go into a configuration:',
     cfgValidCol: V ? 'var(--accent)' : 'var(--flag)', cfgProbs: cfgProbs, cfgJson: json,
@@ -407,7 +407,7 @@ _spVals() {
     copyCfg: function () { self._copyCfg(); },
     rgLoText: R.loText, rgHiText: R.hiText, rgLoN: this._n(R.tLo), rgHiN: this._n(R.tHi),
     hudSpace: [['Searched axes', D.free.map(function (f) { return lab(f.name) + ' ' + f.free; }).join(' · ')], ['Trials per search', String(total)],
-               ['Parameters, smallest to largest', this._n(R.tLo) + ' – ' + this._n(R.tHi)]].map(function (r) { return { k: r[0], v: r[1] }; }),
+               ['Parameters', this._n(R.tLo) + ' – ' + this._n(R.tHi)]].map(function (r) { return { k: r[0], v: r[1] }; }),
     hudProb: D.probs.length ? D.probs.length + ' problem' + (D.probs.length > 1 ? 's' : '') : '', hasHudProb: D.probs.length > 0
   };
 }

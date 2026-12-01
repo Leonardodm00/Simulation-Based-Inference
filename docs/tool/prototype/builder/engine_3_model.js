@@ -97,15 +97,15 @@ function items(A, P) {
   // above the other (smallest on top), each labelled; shown alone, in the range scene, never with the model
   var rbLo = rangeBox.lo, rbHi = rangeBox.hi, sigLo = JSON.stringify(rbLo), sigHi = JSON.stringify(rbHi);
   var Plo = rangePlan(rbLo), Phi = rangePlan(rbHi), hLo = rangeHeight(Plo), hHi = rangeHeight(Phi);
-  var yLo = hHi / 2 + hLo / 2 + 2.4;
+  var xEnd = Math.max(Plo.end || 0, Phi.end || 0, 20), lsz = Math.max(0.42, xEnd / 46), yLo = hHi / 2 + hLo / 2 + 2.4 + 2.6 * lsz;   // labels sized to the drawing's length
   obj('rgmin', 'rgmin' + sigLo + f3(yLo), 'range', 'range', null, new T.Vector3(0, yLo, 0), function () {
     return makeRange(Plo, 'min', pal.dark ? hdr(col(pal.muted), 1.1) : col(pal.muted)); });
   obj('rgmax', 'rgmax' + sigHi, 'range', 'range', null, new T.Vector3(0, 0, 0), function () {
     return makeRange(Phi, 'max', pal.dark ? hdr(col(pal.accent), 1.3) : col(pal.accent)); });
-  lab('rgmin', rangeBox.loText, new T.Vector3(Math.min(P.stem.x, Plo.stem.x) - 1, YC + yLo + hLo / 2 + 0.75, 0),
-      { size: 0.42, color: 'muted', align: 'left' }, 'range', null, { layer: 'range' });
-  lab('rgmax', rangeBox.hiText, new T.Vector3(Math.min(P.stem.x, Phi.stem.x) - 1, YC + hHi / 2 + 0.75, 0),
-      { size: 0.42, color: 'accent', align: 'left' }, 'range', null, { layer: 'range' });
+  lab('rgmin', rangeBox.loText, new T.Vector3(Math.min(Plo.stem.x, Phi.stem.x) - 1, YC + yLo + hLo / 2 + 1.1 * lsz, 0),
+      { size: lsz, color: 'muted', align: 'left' }, 'range', null, { layer: 'range' });
+  lab('rgmax', rangeBox.hiText, new T.Vector3(Math.min(Plo.stem.x, Phi.stem.x) - 1, YC + hHi / 2 + 1.1 * lsz, 0),
+      { size: lsz, color: 'accent', align: 'left' }, 'range', null, { layer: 'range' });
   // the training objective: where each of its three terms attaches (a term switched off is not drawn)
   var hp = A.hp, dsnOn = hp.dsnOn !== 0, repOn = hp.repOn !== 0;
   function fmtw(v) { return Number(Math.pow(10, v).toPrecision(2)).toString(); }
@@ -264,7 +264,7 @@ function boxOf(filter) {
 function overview() {
   if (view.scene === 'range') { var br = boxOf(function (it) { return it.layer === 'range'; }); return br ? fitView(br, RANGE_DIR, 1.04) : null; }
   var b = boxOf(function (it) { return it.layer === 'main'; }); return b ? fitView(b, VIEW_DIR, 1.02) : null; }
-var RANGE_DIR = new T.Vector3(-0.12, 0.2, 0.97);   // the range is read side on: lengths and heights compare directly
+var RANGE_DIR = new T.Vector3(-0.05, 0.1, 0.99);   // the range is read side on: lengths and heights compare directly
 
 // ---------- components: an element opened into its row of operations ----------
 function isExploded(p) { return p === 'stem' || p === 'head' || p.indexOf('block:') === 0 || p.indexOf('tr:') === 0; }

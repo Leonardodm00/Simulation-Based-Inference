@@ -115,6 +115,8 @@ V().setPals[0].pick(); need(c._pal() === 'forest', 'V1: a palette'); V().setPals
   handler({ target: items[1] }); need(V().menuOn, 'V1: a click inside keeps it open');
   handler({ target: { id: 'elsewhere' } }); need(!V().menuOn && handler === null, 'V1: a click outside closes it');
   V().gearClick(); V().gearClick(); c._menuAfter(); need(!V().menuOn && focused === gear, 'V1: the gear closes it, the focus on the gear');
+  V().gearKey({ key: 'ArrowDown', preventDefault() {} }); need(V().menuOn, 'V1: ArrowDown on the gear opens the menu');
+  V().gearKey({ key: 'Escape', preventDefault() {} }); c._menuAfter(); need(!V().menuOn && focused === gear, 'V1: Escape on the gear closes it');
   global.document.addEventListener = DA; global.document.removeEventListener = DR; c._refs().gear(null); c._refs().menu(null); }
 // ================================================================ V4: the two modes
 need(c._mode() === 'ranges' && v.modes.map(q => q.label).join() === 'Search ranges,Model', 'V4.1: one control, two modes; a set-up opens on the ranges');
@@ -323,7 +325,7 @@ const RANGE_IDS = ['campaign', 'conditioner_hidden_layers', 'num_bins'].concat(A
 const DEEP_IDS = RANGE_IDS.concat(['shape_anchor_p', 'shape_anchor_d_theta', 'shape_anchor_embedding_dim', 'n_initial_points', 'gp_rounds', 'trials_per_round',
   'stem_width', 'group_width', 'groupnorm', 'kernels_strides', 'strict_semihard', 'sep_warmup_frac', 'one_minus_beta2']);
 const NAV = new Set(['sec.toggle', 'g.toggle', 'c.go', 'o.go', 'k.go', 'up', 'reset', 'play', 'tLoss', 'tGhosts', 'tLabels', 'md.pick', 'sl.pick', 'sp.pick',
-  'setExplain', 'setMotionT', 'gearClick', 'menuKey', 'exClose', 'showWarn', 'tourMenu', 'ti.pick', 'tvDo', 'tvNext', 'tvBack', 'tvEnd', 'showInstance', 'instAnother', 'instBack', 'copyCfg']);
+  'setExplain', 'setMotionT', 'gearClick', 'menuKey', 'gearKey', 'exClose', 'showWarn', 'tourMenu', 'ti.pick', 'tvDo', 'tvNext', 'tvBack', 'tvEnd', 'showInstance', 'instAnother', 'instBack', 'copyCfg']);
 const isEx = h => /(^|\.)ex$/.test(h);
 const noI = [], exBad = [];
 need(/\.mb-i\{[^}]*width:38px;height:38px/.test(html), 'the "i" button is a 38 px target');

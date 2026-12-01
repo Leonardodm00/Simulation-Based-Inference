@@ -60,7 +60,8 @@ function resize(w, h) {
 }
 function paletteBasics() {
   scene.background = col(pal.ground); scene.fog.color = col(pal.ground); FOG_U.uFogColor.value = col(pal.ground);
-  floor.material.opacity = pal.dark ? 0 : 0.1; grid.visible = pal.dark;
+  var bare = view.scene === 'range';   // the range is drawn on an empty ground: no grid, no shadows
+  floor.material.opacity = pal.dark || bare ? 0 : 0.1; grid.visible = pal.dark && !bare;
   gridMat.uniforms.uColor.value = pal.dark ? mixc(pal.ground, pal.ink, 0.22) : col(pal.line);
   hemi.intensity = pal.dark ? 0.45 : 0.8; sun.intensity = pal.dark ? 0.9 : 1.6;
   scene.environmentIntensity = pal.dark ? 0.35 : 0.85;
@@ -113,7 +114,7 @@ var api = {
   setView: function (v) {
     var was = view.scene; Object.assign(view, v);
     if (view.scene !== was) { userMoved = false; if (play) stopPlay(); if (view.scene === 'range' && focusPath !== 'model') { focusPath = 'model'; LAYERS.comp.children.slice().forEach(disposeObj); comps = []; }
-      refreshAlphas(0.5); if (cur.A) flyTo(overview(), 0.9); }
+      paletteBasics(); refreshAlphas(0.5); if (cur.A) flyTo(overview(), 0.9); }
     else refreshAlphas(0.5); },
   setMotion: function (on) {           // D-232 V1 "Motion": off = no animation at all (tweens jump to their end, no shimmer, no forward pass)
     motion = !!on; if (!motion && play) stopPlay(); },

@@ -280,8 +280,13 @@ _refs() {
   var self = this;
   if (!this._refFns) this._refFns = {
     gear: function (el) { self._gearEl = el || null; },
+    left: function (el) { self._leftEl = el || null; },
     menu: function (el) { self._menuEl = el || null; },
     menuKey: function (e) { self._menuKey(e); },
+    gearKey: function (e) {           // on the gear: Escape closes an open menu; ArrowDown opens it (or enters it)
+      var open = !!(self.state || {}).menu;
+      if (e.key === 'Escape' && open) { if (e.preventDefault) e.preventDefault(); self._menuSet(false, true); }
+      else if (e.key === 'ArrowDown') { if (e.preventDefault) e.preventDefault(); if (!open) self._menuSet(true); else self._menuKey({ key: 'Home', preventDefault: function () {} }); } },
     gearClick: function () { self._menuSet(!(self.state || {}).menu, true); }
   };
   return this._refFns;
@@ -433,7 +438,11 @@ _rootCb() {                  // the frame's root: the ring and the card are plac
   return this._rootFn;
 }
 _cardCb() { var self = this; if (!this._cardFn) this._cardFn = function (el) { self._cardEl = el || null; }; return this._cardFn; }
-componentDidUpdate() { this._tourMeasure(); this._menuAfter(); }
+componentDidUpdate() {
+  this._tourMeasure(); this._menuAfter();
+  var m = this._mode();   // a new mode starts the left panel at its top (its header: the title, Another, Back to the ranges)
+  if (this._seenMode !== m) { if (this._seenMode && this._leftEl) this._leftEl.scrollTop = 0; this._seenMode = m; }
+}
 _cardPlace(t, c, v) {
   // where the coach card goes (viewport coordinates): the first corner of the visible frame v whose card rectangle does
   // not meet the target t (both padded by 10 px); else the one that covers least of it
@@ -559,7 +568,7 @@ renderVals() {
   return Object.assign({}, SV, TV, {
     layer: layer, layerName: LN.filter(function (q) { return q[0] === layer; })[0][1],
     // the settings menu
-    menuOn: !!s.menu, menuAria: s.menu ? 'true' : 'false', setGear: R.gear, setMenu: R.menu, menuKey: R.menuKey, gearClick: R.gearClick,
+    menuOn: !!s.menu, menuAria: s.menu ? 'true' : 'false', setGear: R.gear, setLeft: R.left, setMenu: R.menu, menuKey: R.menuKey, gearKey: R.gearKey, gearClick: R.gearClick,
     setLayers: setLayers, setPals: setPals, explainOn: exOn, motionOn: motion,
     setExplain: function () { var s2 = self.state || {}; self.setState({ explain: !self._explainOn(), explainN: (s2.explainN || 0) + 1 }); },
     setMotionT: function () { self._setMotion(!self._motionOn()); },

@@ -94,7 +94,7 @@ a.mb-chip{text-decoration:none}
 .mb-set{position:relative;display:flex;align-items:center;gap:8px;padding:5px 5px 5px 13px;flex:none}
 .mb-lyr{font-size:13px;color:var(--muted);white-space:nowrap}
 .mb-lyr b{color:var(--ink);font-weight:700}
-.mb-menu{position:absolute;top:calc(100% + 8px);right:0;width:250px;padding:8px;box-sizing:border-box;z-index:12;display:flex;flex-direction:column;gap:2px;animation:mbIn .18s ease both}
+.mb-menu{position:absolute;top:calc(100% + 8px);right:0;width:250px;padding:8px;box-sizing:border-box;z-index:12;background:var(--surface);backdrop-filter:none;-webkit-backdrop-filter:none;border-color:var(--hair2);display:flex;flex-direction:column;gap:2px;animation:mbIn .18s ease both}
 .mb-mh{margin:6px 8px 4px;font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
 .mb-mg{display:flex;flex-direction:column;gap:2px}
 .mb-mi{display:flex;align-items:center;gap:10px;width:100%;min-height:38px;padding:0 10px;border:0;border-radius:10px;background:transparent;color:var(--ink);font:inherit;font-size:13.5px;text-align:left;cursor:pointer;box-sizing:border-box}
@@ -114,7 +114,7 @@ a.mb-chip{text-decoration:none}
 .mb-msep{height:1px;background:var(--hair);margin:6px 4px}
 .mb-left{position:absolute;top:80px;left:14px;bottom:112px;width:var(--lw);overflow-y:auto;padding:14px 16px 10px;box-sizing:border-box;z-index:2}
 .mb-right{position:absolute;top:80px;right:14px;bottom:112px;width:var(--rw);overflow-y:auto;padding:16px 18px 14px;box-sizing:border-box;z-index:2}
-.mb-hud{position:absolute;left:calc(var(--lw) + 28px);right:calc(var(--rw) + 28px);bottom:14px;min-height:84px;display:flex;align-items:center;gap:22px;padding:10px 20px;flex-wrap:wrap;box-sizing:border-box;z-index:2}
+.mb-hud{position:absolute;left:calc(var(--lw) + 28px);right:calc(var(--rw) + 28px);bottom:14px;min-height:84px;display:flex;align-items:center;gap:8px 20px;padding:10px 18px;flex-wrap:wrap;box-sizing:border-box;z-index:2}
 .mb-rbar{position:absolute;top:80px;left:calc(var(--lw) + 28px);right:calc(var(--rw) + 28px);display:flex;justify-content:center;pointer-events:none;z-index:3}
 .mb-rbar>*{pointer-events:auto}
 .mb-rleg{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:4px 14px;padding:5px 5px 5px 14px;max-width:100%;box-sizing:border-box}
@@ -189,6 +189,7 @@ button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .rg-grp{border-top:1px solid var(--hair)}
 .rg-sub{margin:10px 0 0;font-size:11px;font-weight:700;letter-spacing:.07em;text-transform:uppercase;color:var(--muted)}
 .rg-row{padding:8px 0 10px;border-top:1px dashed var(--hair)}
+.rg-row:has(.rg-rov){padding:3px 0}
 .rg-sub+.rg-row,.rg-rows>.rg-row:first-child{border-top:0}
 .rg-head{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;column-gap:8px;min-height:34px}
 .rg-name{font-size:13px;line-height:1.3;min-width:0}
@@ -255,7 +256,7 @@ button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .mb-titn{font-size:13.5px;font-weight:700}
 .mb-tits{font-size:12px;color:var(--muted);line-height:1.4}
 .mb-still *,.mb-still *::before,.mb-still *::after{animation:none!important;transition:none!important}
-@media (max-width:1279px){.mb{--lw:370px;--rw:320px}.mb-sub{display:none}}
+@media (max-width:1279px){.mb{--lw:370px;--rw:320px}.mb-sub{display:none}.mb-hv{font-size:19px}.mb-hud{gap:6px 14px;padding:10px 14px}.mb-hwide{display:none}}
 @media (max-width:1099px){
 .mb{height:auto;min-height:0;overflow:visible;display:flex;flex-direction:column}
 .mb-top{position:relative;top:auto;left:auto;right:auto;padding:12px;order:0;box-sizing:border-box;flex-wrap:wrap}
@@ -328,7 +329,7 @@ ROW = """<div class="rg-row" data-tour="{{ x.tour }}">
 <sc-if value="{{ x.valOn }}" hint-placeholder-val="{{ false }}"><div class="rg-body rg-body1">@FV@<span class="rg-held">{{ x.valNote }}</span></div></sc-if>
 <sc-if value="{{ x.catOn }}" hint-placeholder-val="{{ false }}"><div class="rg-chips" role="group" aria-label="{{ x.catAria }}"><sc-for list="{{ x.levels }}" as="l" hint-placeholder-count="2">@CHIPL@</sc-for></div></sc-if>
 <sc-if value="{{ x.hasProb }}" hint-placeholder-val="{{ false }}"><sc-for list="{{ x.probs }}" as="pr" hint-placeholder-count="1"><p class="mb-prob" style="color: {{ pr.col }}">{{ pr.text }}</p></sc-for></sc-if>
-<sc-if value="{{ x.hasSugg }}" hint-placeholder-val="{{ false }}"><div class="rg-sugg"><span class="rg-sgt">Suggested</span><sc-for list="{{ x.sugg }}" as="g3" hint-placeholder-count="1"><button type="button" class="rg-sg" onClick="{{ g3.apply }}"><span class="rg-sgk">{{ g3.kind }}</span><span class="rg-sgl">{{ g3.label }}</span></button></sc-for></div>
+<sc-if value="{{ x.hasSugg }}" hint-placeholder-val="{{ false }}"><div class="rg-sugg"><span class="rg-sgt">Suggested</span><sc-for list="{{ x.sugg }}" as="g3" hint-placeholder-count="1"><button type="button" class="rg-sg" title="{{ g3.why }}" onClick="{{ g3.apply }}"><span class="rg-sgk">{{ g3.kind }}</span><span class="rg-sgl">{{ g3.label }}</span></button></sc-for></div>
 <sc-if value="{{ whyOn }}" hint-placeholder-val="{{ false }}"><sc-for list="{{ x.sugg }}" as="g9" hint-placeholder-count="1"><p class="rg-why">{{ g9.kind }}: {{ g9.why }}</p></sc-for></sc-if></sc-if>
 </div>"""
 ROW = (ROW.replace('@XLABEL@', seg('x.labelS')).replace('@IX@', ibtn('x')).replace('@FLO@', num('x.fLo')).replace('@FHI@', num('x.fHi'))
@@ -428,7 +429,7 @@ INSPECTOR = """<sc-if value="{{ modeModel }}" hint-placeholder-val="{{ false }}"
 </sc-if>""".replace('@CRUMB@', seg('c.titleS')).replace('@TITLE@', seg('titleS')).replace('@WHAT@', seg('whatS')).replace('@HERE@', seg('hereS')).replace('@WHY@', seg('whyS')).replace('@NK@', seg('r.k', 'g1')).replace('@NV@', seg('r.v', 'g2')).replace('@OSUB@', seg('o.subS')).replace('@KT@', seg('k.titleS')).replace('@ARROW@', ARROW)
 SETTINGS = """<div class="glass mb-set" data-tour="settings">
 <span class="mb-lyr">Layer <b>{{ layerName }}</b></span>
-<button type="button" class="mb-chip" id="settings-open" data-tour="settings-open" aria-haspopup="menu" aria-expanded="{{ menuAria }}" aria-controls="settings-menu" ref="{{ setGear }}" onClick="{{ gearClick }}">@GEAR@<span>Settings</span></button>
+<button type="button" class="mb-chip" id="settings-open" data-tour="settings-open" aria-haspopup="menu" aria-expanded="{{ menuAria }}" aria-controls="settings-menu" ref="{{ setGear }}" onClick="{{ gearClick }}" onKeyDown="{{ gearKey }}">@GEAR@<span>Settings</span></button>
 <sc-if value="{{ menuOn }}" hint-placeholder-val="{{ false }}"><div class="glass mb-menu" id="settings-menu" data-tour="settings-menu" role="menu" aria-label="Settings" ref="{{ setMenu }}" onKeyDown="{{ menuKey }}">
 <p class="mb-mh" id="settings-h-layer">Layer</p>
 <div class="mb-mg" role="group" aria-labelledby="settings-h-layer"><sc-for list="{{ setLayers }}" as="sl" hint-placeholder-count="4"><button type="button" class="mb-mi" role="menuitemradio" data-mi="1" id="{{ sl.id }}" aria-checked="{{ sl.on }}" onClick="{{ sl.pick }}"><span class="mb-rad" aria-hidden="true"></span><span class="mb-mil">{{ sl.label }}</span></button></sc-for></div>
@@ -470,7 +471,7 @@ MARKUP = """<div class="mb pal-{{ pal }}{{ stillCls }}" ref="{{ setRoot }}">
 <nav class="glass mb-tools" aria-label="Other windows" data-tour="links"><a class="mb-chip" href="Arms.dc.html">The three arms</a><a class="mb-chip" href="Preprocess.dc.html">Preprocessing</a></nav>
 @SETTINGS@
 </header>
-<aside class="glass mb-left" aria-label="The search's ranges, or the model's values" data-tour="left">
+<aside class="glass mb-left" aria-label="The search's ranges, or the model's values" data-tour="left" ref="{{ setLeft }}">
 @LEFTR@
 @LEFTM@
 </aside>
