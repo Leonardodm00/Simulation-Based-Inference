@@ -22,7 +22,8 @@ Checks
                             bursts.detect / summary, analysis.mean_isi, analysis.isi_histogram
                             and numpy.histogram; spans and electrodes refused
     test_t70c_grid          grid from a grid and from lattice positions agree; a non-lattice,
-                            a missing column and a recording with neither are refused
+                            a missing column, a recording with neither and two electrodes at
+                            one position are refused
     test_t70d_map           M is 0 exactly at the excluded, absent and undefined cells; the
                             fields equal analysis.map_fields on the same V and M; the
                             positions recording gives the same map; refusals
@@ -428,9 +429,15 @@ def test_t70c_grid():
     ok[4] = (35.0 * (1 + 1e-8), 0.0)
     P.grid(Recording("ok", tr6, FS, 100, positions_um=ok))
     _refused(lambda: P.grid(Recording("none", tr6, FS, 100)), "neither a grid nor")
+    # two electrodes at one position (block 75, S5): one cell, refused naming both
+    dup = dict(pos)
+    dup[5] = pos[2]
+    _refused(lambda: P.grid(Recording("dup", tr6, FS, 100, positions_um=dup)),
+             "electrodes 2 and 5", "one position")
     print("[T70c] a 4 x 4 grid and its lattice positions (offset origin) give the same 16 cells; "
           "a 5-wide grid with base 0, a 3 x 2 lattice of pitch 17.5 um in shuffled order, a "
-          "single electrode as stated; %d non-lattices and a recording with neither refused; a "
+          "single electrode as stated; %d non-lattices, a recording with neither and two electrodes "
+          "at one position refused; a "
           "spacing off by 1e-8 relative accepted" % n)
 
 

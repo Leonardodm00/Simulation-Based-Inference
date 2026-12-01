@@ -29,6 +29,8 @@ STAT_KEYS = panels.SPIKE_STAT_KEYS                  # block 49
 BURST_STAT_KEYS = panels.BURST_STAT_KEYS            # block 64
 SIGNAL_STAT_KEYS = panels.SIGNAL_STAT_KEYS          # block 60
 CV_MIN_SPIKES = panels.CV_MIN_SPIKES
+# block 49's amendment 2 (block 75, F1): the stages of block 71's record
+_WINDOWS_STAGES = ("regions", "trace", "cut")
 
 
 class SessionError(ValueError):
@@ -54,6 +56,22 @@ def _jsonable(v):
 
 def _quiet(*_a, **_k):
     return None
+
+
+def _reporter(operation, stages, callback):
+    """Block 71's record through a progress.Reporter, given to `callback`;
+    progress.null() when callback is None (block 49's amendment 2)."""
+    from sbitool import progress as PG
+    if callback is None:
+        return PG.null()
+    if not callable(callback):
+        raise SessionError("progress must be a callable or None, got %r" % (callback,))
+    return PG.Reporter(operation, stages, callback=callback)
+
+
+def _member_stages(M):
+    """The stages of the operation "infer": "member k of M", k = 1..M."""
+    return tuple("member %d of %d" % (k, M) for k in range(1, M + 1))
 
 
 class Session:
@@ -314,39 +332,75 @@ class Session:
         x, fs_ifr = self._traces()
         return {"fs_ifr_hz": float(fs_ifr), "x": x}
 
-    def windows(self, t0=None, t1=None):
+    def windows(self, t0=None, t1=None, progress=None):
         """{"n", "per_subregion", "subregion", "window_idx", "t_start_s"}:
         the windows of the whole recording's traces with t0 <= t_start_s
         and t_start_s + window_s <= t1. per_subregion: the number of those
         windows of each subregion, in subregion order; the three ids as
-        lists, in the cut's order."""
+        lists, in the cut's order.
+
+        progress: None, or a callable given block 71's record (operation
+        "windows"; the stages _WINDOWS_STAGES "regions", "trace", "cut", each
+        of total 1: block 44's subregions, traces and cut, each done once
+        per exclusion and kept, so a stage already computed ends at once).
+        The value returned does not depend on it."""
+        rep = _reporter("windows", _WINDOWS_STAGES, progress)
+        self._span(t0, t1)                       # a bad span is refused before any record
+        rep.start("regions", total=1)
+        self._subs()
+        rep.update(done=1)
+        rep.start("trace", total=1)
+        self._traces()
+        rep.update(done=1)
+        rep.start("cut", total=1)
         _t0, _t1, sel = self._selected(t0, t1)
         _w, ids = self._cut()
         n_sub = len(self._subs())
         sub = ids["subregion"][sel]
-        return {"n": int(sel.sum()),
-                "per_subregion": np.bincount(sub, minlength=n_sub).astype(int).tolist(),
-                "subregion": sub.tolist(), "window_idx": ids["window_idx"][sel].tolist(),
-                "t_start_s": ids["t_start_s"][sel].tolist()}
+        out = {"n": int(sel.sum()),
+               "per_subregion": np.bincount(sub, minlength=n_sub).astype(int).tolist(),
+               "subregion": sub.tolist(), "window_idx": ids["window_idx"][sel].tolist(),
+               "t_start_s": ids["t_start_s"][sel].tolist()}
+        rep.finish()
+        return out
 
-    def infer(self, t0=None, t1=None, n_post=None, seed=None, out_dir=None, log=None):
+    def infer(self, t0=None, t1=None, n_post=None, seed=None, out_dir=None, log=None,
+              progress=None):
         """Block 45's inference on the windows of the span; the summary,
-        exactly RESULT_KEYS. SessionError when the span holds no window."""
+        exactly RESULT_KEYS. SessionError when the span holds no window.
+
+        progress: None, or a callable given block 71's record (operation
+        "infer"; one stage per member network, _member_stages(M): "member k
+        of M", each of total 1). Block 45's infer.run samples every member
+        in one call and gives no hook per member, per window or per batch
+        (its `log` is called once, after every member's draws), so the
+        member stages end together when the call returns; the record says
+        that the inference is running and, at its end, that it is done. The
+        value returned does not depend on it."""
         from sbitool import infer as INF
         t0, t1, sel = self._selected(t0, t1)
         windows, ids = self._cut()
         if not sel.any():
             raise SessionError("no window: the span [%r, %r) s holds no whole window of %r s"
                                % (t0, t1, self._W / self._fs_ifr()))
+        stages = _member_stages(int(self._bundle.manifest["M"]))
+        rep = _reporter("infer", stages, progress)
         x = windows[sel]
         wids = {k: ids[k][sel] for k in WINDOW_KEYS}
+        rep.start(stages[0], total=1)
         try:
             res = INF.run(self._bundle, x, ids=wids, n_post=n_post, seed=seed,
                           log=_quiet if log is None else log)
             files = None if out_dir is None else [str(p) for p in INF.write(res, out_dir)]
         except _refusals() as exc:
             raise SessionError(_one_line(exc)) from exc
-        return self._summary(res, t0, t1, files)
+        for stage in stages[1:]:
+            rep.update(done=1)
+            rep.start(stage, total=1)
+        rep.update(done=1)
+        out = self._summary(res, t0, t1, files)
+        rep.finish()
+        return out
 
     def _summary(self, res, t0, t1, files):
         A, js = res["arrays"], res["json"]

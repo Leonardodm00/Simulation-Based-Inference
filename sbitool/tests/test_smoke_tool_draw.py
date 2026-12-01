@@ -38,8 +38,10 @@ Run
     SBIX_CLONE=<checkout> PYTHONDONTWRITEBYTECODE=1 python3 sbitool/tests/test_smoke_tool_draw.py [check ...]
         Prints a PASS / FAIL / ERROR / TODO / SKIP table, then the full
         message of every failure. Exit 1 if any check failed, errored or
-        is still TODO. Chrome runs under `flock /tmp/heavy.lock`; the
-        screenshots are kept and their paths printed.
+        is still TODO. Chrome runs under `flock $SBITOOL_TEST_LOCK` only
+        when that variable names a lock file and SBITOOL_TEST_LOCK_HELD is
+        not set (test_smoke_tool_web._heavy); the screenshots are kept and
+        their paths printed.
 
 Pure ASCII, LF only.
 """
@@ -316,6 +318,7 @@ CHECKS = [("test_t72a_files", test_t72a_files),
 
 def main():
     rows, bad = [], 0
+    t0 = time.time()
     only = set(sys.argv[1:])
     try:
         for name, fn in CHECKS:
@@ -339,14 +342,16 @@ def main():
     finally:
         for d in _TMP:
             shutil.rmtree(d, ignore_errors=True)
-    print()
-    print("%-22s %-6s %8s" % ("check", "result", "seconds"))
+    # the package's table (block 57 reads its counts and its skips' reasons)
+    print("| check | result | seconds |")
+    print("|---|---|---|")
     for name, res, _msg, dt in rows:
-        print("%-22s %-6s %8.1f" % (name, res, dt))
+        print("| %s | %s | %.1f |" % (name, res, dt))
     for name, res, msg, _dt in rows:
-        if res not in ("PASS",):
-            print("\n--- %s %s\n%s" % (name, res, msg))
-    print("\n%d of %d checks pass" % (sum(1 for r in rows if r[1] == "PASS"), len(rows)))
+        if msg:
+            print("\n== %s: %s\n%s" % (name, res, msg))
+    print("\n%d of %d checks pass in %.0f s" % (sum(1 for r in rows if r[1] == "PASS"), len(rows),
+                                               time.time() - t0))
     return 1 if bad else 0
 
 
