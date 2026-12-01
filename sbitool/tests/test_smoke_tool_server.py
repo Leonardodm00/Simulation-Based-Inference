@@ -28,6 +28,9 @@ Checks
                          normal start and stop (0)
     test_t50g_socket     serve on port 0: urllib on /api/info with the token, a wrong Host
                          and no token refused, a host other than 127.0.0.1 refused, shutdown
+    test_t73c_histogram  block 73: "histogram" in METHODS["workbench"] and /api/info; a
+                         call to a fake workbench's histogram gives block 67's result
+                         (inline and as an int64 array), its refusal 400
 
 Run
     PYTHONDONTWRITEBYTECODE=1 python3 sbitool/tests/test_smoke_tool_server.py [check ...]
@@ -651,13 +654,59 @@ def test_t50g_socket():
           "closed, no thread left" % port)
 
 
+def test_t73c_histogram():
+    from sbitool import analysis as AN
+    rng = np.random.default_rng([SEED, 73])
+    values = list(rng.lognormal(0.0, 1.0, size=500)) + [None]
+
+    class FakeHistWorkbench:
+        """A workbench's stand-in for the histogram: block 67's function on fixed values."""
+        def __init__(self):
+            self.calls = []
+
+        def histogram(self, stat, t0=None, t1=None, bins=20):
+            self.calls.append((stat, t0, t1, bins))
+            if stat != "rate_hz":
+                raise ValueError("unknown statistic %r\nsecond line" % (stat,))
+            return AN.histogram(values, bins=bins)
+
+    assert "histogram" in S.METHODS["workbench"] and "histogram" not in S.LONG["workbench"]
+    fake = FakeHistWorkbench()
+    app = S.create_app({"workbench": fake, "session": None}, TOKEN, port=PORT)
+    c = app.test_client()
+    info = _body(_get(c, "/api/info"))
+    assert "histogram" in info["methods"]["workbench"], info["methods"]
+    sent = []
+    for body in ({"stat": "rate_hz"}, {"stat": "rate_hz", "t0": 0.5, "t1": 2.0, "bins": 100}):
+        r = _post(c, "/api/call/workbench/histogram", body)
+        assert r.status_code == 200, r.get_data(as_text=True)
+        got = S.decode(_body(r))["result"]
+        want = AN.histogram(values, bins=body.get("bins", 20))
+        assert got["n"] == want["n"] == 500
+        if body.get("bins", 20) > S.INLINE_MAX:       # sent as arrays: bit for bit
+            assert got["counts"].dtype == np.int64 and got["edges"].dtype == np.float64
+            assert got["counts"].tobytes() == want["counts"].tobytes()
+            assert got["edges"].tobytes() == want["edges"].tobytes()
+        else:                                          # inline: JSON numbers, equal values
+            assert got["counts"] == want["counts"].tolist()
+            assert got["edges"] == want["edges"].tolist()
+        sent.append(len(want["counts"]))
+    assert fake.calls == [("rate_hz", None, None, 20), ("rate_hz", 0.5, 2.0, 100)], fake.calls
+    r = _post(c, "/api/call/workbench/histogram", {"stat": "nope"})
+    assert r.status_code == 400 and _body(r) == {"error": "unknown statistic 'nope'"}, _body(r)
+    _no_threads()
+    print("[T73c] histogram listed in METHODS and /api/info; called with %s bins equal to block "
+          "67's (inline, then int64 / float64 bit for bit); its ValueError 400" % sent)
+
+
 CHECKS = [("test_t50a_codec", test_t50a_codec),
           ("test_t50b_access", test_t50b_access),
           ("test_t50c_calls", test_t50c_calls),
           ("test_t50d_jobs", test_t50d_jobs),
           ("test_t50e_static", test_t50e_static),
           ("test_t50f_main", test_t50f_main),
-          ("test_t50g_socket", test_t50g_socket)]
+          ("test_t50g_socket", test_t50g_socket),
+          ("test_t73c_histogram", test_t73c_histogram)]
 
 
 def main():

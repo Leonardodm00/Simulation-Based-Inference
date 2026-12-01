@@ -252,6 +252,41 @@ check('probe, trace, density, legend', function () {
   const lb = D.legend.scaleBar(recorder(), 10, 100, { colors: C, value: 50, ppu: 0.5, unit: 'uV' }); ok(lb.len === 25 && lb.label === '50 \u00b5V', 'bar');
 });
 
+check('block 73: the histogram under the density, its bars count / (n x width) on the density\'s scale', function () {
+  const K = { xs: [0, 1, 2], f: [0.2, 0.5, 0.1], h: 0.3, n: 3 }, top = RECT.y + 22, base = RECT.y + RECT.h - 40;
+  const X = D.linear(0, 2, RECT.x + 14, RECT.x + RECT.w - 14);
+  const cases = [
+    { counts: [1, 0, 2], edges: [0, 0.5, 1.5, 2], n: 3 },                       // a bar above the curve's peak
+    { counts: Int32Array.from([3, 5, 2, 0]), edges: Float64Array.from([0, 0.5, 1, 1.5, 2]), n: 40 }  // all under it
+  ];
+  cases.forEach(function (H, ci) {
+    const ctx = recorder(), r = D.density(ctx, RECT, { kde: K, histogram: H }, { colors: C });
+    const k = Array.from(H.counts), e = Array.from(H.edges), d = k.map(function (c, j) { return c / (H.n * (e[j + 1] - e[j])); });
+    const fm = Math.max(0.5, Math.max.apply(null, d)), ppu = (base - top) / fm;
+    near(r.fmax, fm, 1e-12, 'scale top ' + ci);
+    ok(r.bars.length === k.length, 'one bar per bin ' + ci);
+    const rects = ctx.ops.filter(function (o) { return o.op === 'fillRect' && o.s.fillStyle === C.accent3; });
+    ok(rects.length === k.filter(function (c) { return c > 0; }).length, 'a rectangle per non-empty bin ' + ci);
+    let q = 0;
+    r.bars.forEach(function (b, j) {
+      near(base - b.y0, d[j] * ppu, 1e-9, 'bar height ' + ci + '/' + j); near(b.y1, base); near(b.x0, X(e[j]), 1e-9); near(b.x1, X(e[j + 1]), 1e-9);
+      if (!k[j]) return; const o = rects[q++];
+      near(o.h, d[j] * ppu, 1e-9, 'drawn height ' + ci + '/' + j); near(o.y + o.h, base, 1e-9, 'on the base line'); ok(o.x >= X(e[j]) && o.x + o.w <= X(e[j + 1]), 'inside its bin');
+    });
+    // the curve on the same scale, drawn after the bars (above them)
+    r.curve.forEach(function (p, i) { near(p.y, base - K.f[i] * ppu, 1e-9, 'curve on the scale ' + ci); });
+    const iBar = ctx.ops.findIndex(function (o) { return o.op === 'fillRect' && o.s.fillStyle === C.accent3; });
+    const iCurve = ctx.ops.findIndex(function (o) { return o.op === 'stroke' && o.s.strokeStyle === C.ink && o.path.length === 3; });
+    ok(iBar >= 0 && iCurve > iBar, 'the bars under the curve ' + iBar + ' ' + iCurve);
+  });
+  // without the key: no bar, the curve's peak at the top as before
+  [{ kde: K }, { kde: K, histogram: null }].forEach(function (data) {
+    const ctx = recorder(), r = D.density(ctx, RECT, data, { colors: C });
+    ok(r.bars.length === 0 && !ctx.ops.some(function (o) { return o.op === 'fillRect' && o.s.fillStyle === C.accent3; }), 'nothing drawn');
+    near(r.curve[1].y, top); near(r.fmax, 0.5);
+  });
+});
+
 // ------------------------------------------------------------------ the server's own data (optional fixture)
 const fixture = process.argv[2];
 if (fixture) {

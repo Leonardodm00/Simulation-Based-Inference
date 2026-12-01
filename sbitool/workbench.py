@@ -28,8 +28,10 @@ Pure ASCII, LF only.
 import copy
 import dataclasses
 import datetime
+import json
 import math
 import numbers
+import os
 
 import numpy as np
 
@@ -109,6 +111,22 @@ def _guard(fn):
         except _refusals() as exc:
             raise WorkbenchError(_one_line(exc)) from exc
     return wrapped
+
+
+def _read_sidecar(path):
+    """The JSON object in the file at path; WorkbenchError when the path is
+    not a path, the file cannot be read or decoded, or it holds no object."""
+    if isinstance(path, (bool, np.bool_)) or not isinstance(path, (str, os.PathLike)):
+        raise WorkbenchError("sidecar_path must be a path, got %r" % (path,))
+    try:
+        with open(path, "r", encoding="utf-8") as fh:
+            obj = json.load(fh)
+    except (OSError, UnicodeDecodeError, ValueError) as exc:
+        raise WorkbenchError("the sidecar %r cannot be read: %s" % (str(path), _one_line(exc)))
+    if not isinstance(obj, dict):
+        raise WorkbenchError("the sidecar %r holds a JSON %s, not an object"
+                             % (str(path), type(obj).__name__))
+    return obj
 
 
 def _is_num(v):
@@ -806,6 +824,16 @@ class Workbench:
         return analysis.kde([v for e, v in sorted(vals.items()) if e not in left_out], c=c)
 
     @_guard
+    def histogram(self, stat, t0=None, t1=None, bins=20):
+        """analysis.histogram of the statistic over the electrodes not
+        excluded (the values kde takes)."""
+        rec, t0, t1 = self._in_force(self._cur(), t0, t1)
+        vals = self._stat_values(rec, stat, t0, t1)
+        left_out = set(self._excluded(rec))
+        return analysis.histogram([v for e, v in sorted(vals.items()) if e not in left_out],
+                                  bins=bins)
+
+    @_guard
     def map(self, stat, t0=None, t1=None, px_per_pitch=8, smooth_um=0.0):
         """panels.map of the statistic on the device, the excluded left out."""
         rec, t0, t1 = self._in_force(self._cur(), t0, t1)
@@ -897,8 +925,16 @@ class Workbench:
         return self._extraction(self._any_in_force(self._cur()))
 
     @_guard
-    def compliance(self, sidecar=None, active=True):
-        """panels.compliance of configuration() and the settings' W."""
+    def compliance(self, sidecar=None, active=True, sidecar_path=None):
+        """panels.compliance of configuration() and the settings' W. With
+        sidecar_path, the JSON file at that path is read as the sidecar (a
+        shard_*.json beside a bank's shard, or any file holding one sidecar
+        object); both sidecar and sidecar_path given, or a path that cannot
+        be read or does not hold a JSON object: WorkbenchError."""
+        if sidecar_path is not None:
+            if sidecar is not None:
+                raise WorkbenchError("give the sidecar or its path (sidecar_path), not both")
+            sidecar = _read_sidecar(sidecar_path)
         if not active:
             return panels.compliance(None, self._settings["W"], sidecar, active=False)
         return panels.compliance(self.configuration(), self._settings["W"], sidecar,

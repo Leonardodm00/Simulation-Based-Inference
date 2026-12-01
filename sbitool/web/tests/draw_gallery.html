@@ -51,6 +51,19 @@ function audit(id, cv, texts, C) {
   }
   return { id: id, inkShare: ink / (W * H), texts: texts.length, overlaps: over, outside: outside };
 }
+// block 73: the histogram's bars under the density. The fixture (test_smoke_tool_draw.py) holds no histogram, so the
+// gallery makes one from the values kde took (the electrodes neither excluded nor below the rate threshold), as
+// numpy.histogram(v, bins) does: equal bins over [min v, max v], the last one closed. For the picture only; the
+// engine's histogram is block 67's analysis.histogram.
+function wellHistogram(F, stat, bins) {
+  const v = []; Object.keys(F.statistics).forEach(function (e) { const n = Number(e); if (F.excluded.indexOf(n) >= 0 || F.below.indexOf(n) >= 0) return;
+    const x = F.statistics[e][stat]; if (x !== null && x !== undefined && isFinite(x)) v.push(+x); });
+  if (!v.length) return null;
+  let lo = Math.min.apply(null, v), hi = Math.max.apply(null, v); if (lo === hi) { lo -= 0.5; hi += 0.5; }
+  const edges = [], counts = []; for (let j = 0; j <= bins; j++) edges.push(lo + (hi - lo) * j / bins); for (let j = 0; j < bins; j++) counts.push(0);
+  v.forEach(function (x) { counts[Math.min(bins - 1, Math.floor((x - lo) / (hi - lo) * bins))]++; });
+  return { counts: counts, edges: edges, n: v.length };
+}
 async function main() {
   const pal = await (await fetch('/web/shared/palettes.json')).json();
   const name = Q.get('palette') || 'rose', C = pal.palettes[name];
@@ -73,7 +86,7 @@ async function main() {
     raw_map_scale: function (c, r) { return D.legend.ramp(c, { x: r.x + 46, y: r.y, w: 260, h: r.h }, { colors: C, name: 'div', lo: -F.raw_c, hi: F.raw_c, unit: '\u00b5V' }); },
     map_scale: function (c, r) { const m = F.map_ends; return D.legend.ramp(c, { x: r.x + 10, y: r.y, w: 300, h: r.h }, { colors: C, name: 'seq1', lo: m[0], hi: m[1], unit: 'Hz', ticks: true }); },
     trace: function (c, r) { return D.trace(c, r, F.trace, { colors: C, view: v, windows: F.windows, showWindows: true, labels: F.trace.regions.map(function (q) { return 'centre ' + q.center; }), marks: [{ t: F.windows.bands[1][0], label: 'window 2' }] }); },
-    density: function (c, r) { return D.density(c, r, { kde: F.kde, statistics: F.statistics }, { colors: C, stat: 'rate_hz', excluded: F.excluded, label: 'Firing rate [Hz]' }); },
+    density: function (c, r) { return D.density(c, r, { kde: F.kde, statistics: F.statistics, histogram: F.histogram || wellHistogram(F, 'rate_hz', 20) }, { colors: C, stat: 'rate_hz', excluded: F.excluded, label: 'Firing rate [Hz]' }); },
     isi: function (c, r) { return D.isiRows(c, r, F.isi, { colors: C }); },
     isi_one: function (c, r) { const one = {}; one[F.focus] = F.isi[F.focus]; return D.isiRows(c, r, one, { colors: C }); },
     raster_thin: function (c, r) { return D.raster(c, r, { spikes: F.spikes }, { colors: C, view: [0, F.duration] }); },
