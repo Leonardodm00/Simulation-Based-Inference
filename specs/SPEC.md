@@ -10562,6 +10562,15 @@ Common to both (each block owns one page; they are built in parallel):
   which goes back to the value in force; (5) the status row (the recording's name and duration, the
   span, the state chips, what is being computed) is drawn by the page at its foot, above the shell's
   status bar.
+- Settled 2026-12-01 on block 52's report (binding on both pages): (a) a page's logic stays in its one
+  `.dc.html` file (the runtime's helmet loads style and link only); (b) the page draws, as its own first
+  row, a one-row page bar for what the contract puts in the top bar and the shell has no slot for (the
+  analyses tabs or the workflow chip, the recording chooser); (c) the electrodes' outlines, the legend's
+  counts and every panel's set of electrodes come from block 74 (`status`; the engine's `map`, `kde`,
+  `histogram`, `boxes` already leave out what is not analysed); the bursts list's sizes from
+  `burst_sizes`; the summary over a selection from `boxes(..., electrodes=...)`; the Metadata page's
+  plain names through `metadata()["calls"]` and `shared/meta_labels.json`, its expert values from
+  `metadata()["reprs"]`; (d) the Spike train panel is `SbiDraw.raster` on the one focused row.
 - Not built in these blocks (said in the page's Source or Settings page where the frame had them): the
   tours of D-202; saving the user's arrangement beyond `localStorage`; dragging panels; the workflow
   chooser's other workflows.
@@ -10651,6 +10660,64 @@ Common to both (each block owns one page; they are built in parallel):
   cases equal to `numpy.histogram` bit for bit), workbench 9 of 9, server 8 of 8, the drawings' node
   checks 12 of 12 and the gallery 3 of 3 (the implementer's runs; analysis, server and the node checks
   again by the orchestrator at the gate).
+
+### Block 74: the electrodes' status and four more things the layouts need
+
+- Purpose: block 52's implementer stopped before writing, on five gaps between what D-224 and the
+  contract require of the layouts and what the engine and the drawings give (its report, 2026-12-01;
+  each verified by the orchestrator in the code). The first is a fault of blocks 68 and 70 as specified:
+  D-224 (b) and (c) -- an electrode's outline says analysed / excluded by hand / below the rate threshold
+  / above the upper threshold, and the map, the whole well, the box plots and the summary count only the
+  electrodes that are neither excluded nor outside the rate thresholds -- and the engine left out only the
+  electrodes excluded by hand.
+- Modules: `sbitool/panels.py`, `sbitool/workbench.py`, `sbitool/server.py`, `sbitool/recmeta.py`,
+  `sbitool/web/draw.js`; one added check (or more) in each one's suite: `test_smoke_tool_panels.py`,
+  `test_smoke_tool_workbench.py`, `test_smoke_tool_server.py`, `test_smoke_tool_recmeta.py`,
+  `sbitool/web/tests/draw.test.mjs`.
+- Public API:
+  - (1) `panels.status(recording, extraction, excluded=(), t0=None, t1=None) -> {"scope", "span": [t0,
+    t1], "status": {e: "ok" | "hand" | "below" | "above"}, "rate_hz": {e: float}, "counts": {"ok",
+    "hand", "below", "above"}}`: the rate of electrode e is MFR_e = N_e / T over the span -- the whole
+    recording when t0 and t1 are None (`scope` "whole": T = T_rec, the rate `windows.subregions` uses,
+    taken from the same extractor function), else the span given (`scope` "span": N_e the spikes in
+    [t0, t1), T = t1 - t0). An electrode in `excluded` is "hand"; else "below" when MFR_e <
+    `mfr_threshold_hz`; else "above" when `mfr_max_hz` is not None and MFR_e > it; else "ok" (both
+    thresholds inclusive, as block 63).
+    `Workbench.status()`: that function with the settings, over the whole recording when the whole
+    detection is in force, over the preview's span when only a preview is (the scope says which).
+    `Workbench.map`, `kde`, `histogram` and `boxes` leave out every electrode whose status is not "ok"
+    (they pass that set where they passed the hand-excluded one; for `boxes`, each recording by its own
+    status), and `map`, `kde` and `histogram` add `"status_scope"` to what they return. [This corrects
+    block 68: its entry said these panels use the settings' `excluded`.]
+  - (2) `SbiDraw.density` with `data.kde` null and `data.histogram` given draws the bars alone, on axes
+    taken from the histogram's edges and its largest density (the whole well with smoothing "Off", the
+    frame's default); with neither, its "no value" line as today.
+  - (3) `panels.burst_sizes(recording, t0=None, t1=None, bursts=None, electrodes=None) -> {e: (K_e,)
+    int64}`: the number of spikes of each burst, q_k - p_k + 1, in the order of `panels.bursts`;
+    `Workbench.burst_sizes(t0=None, t1=None, electrodes=None)`.
+  - (4) `Workbench.boxes(stats, names=None, t0=None, t1=None, electrodes=None)`: with `electrodes`, each
+    recording's row holds only those ids (among its analysed electrodes; an id a recording does not
+    have is ignored; an id that no named recording has is refused).
+  - (5) `recmeta.metadata(obj)` gains `"calls"`: {dotted key of the result: the library call the value
+    was read with}, e.g. `"recording.n_channels": "get_num_channels()"`, written with the spelling
+    `sbitool/web/shared/meta_labels.json` uses for its `items` keys wherever that table has the call (so
+    that a page finds a value's plain name by its call, and shows the call itself at the expert and
+    author layers); and `"reprs"`: {dotted key: `repr` of the value as the library returned it} for the
+    scalar values (the contract's "as Python prints it"). Both for a SpikeInterface recording only.
+  - `server.METHODS["workbench"]` gains `status` and `burst_sizes`.
+- Custom code: none.
+- Test oracles: `status` against the rates `windows.subregions` uses (the extractor's function called
+  directly) on a recording with electrodes placed just below, on and just above each threshold, with and
+  without an upper threshold, hand exclusion winning; the span scope by hand; the engine's map M is 0
+  and its kde, histogram and boxes leave out exactly the electrodes that are not "ok" (compared with
+  block 70 called with that set), `status_scope` present; the bars alone drawn at count / (n x width)
+  on the histogram's own scale; burst sizes equal to block 64's index pairs; `boxes` with a selection
+  equal to block 70 on that selection, its refusals; every key of `calls` is a key of the metadata, every
+  call spelled as in `meta_labels.json` where the table has it (the test lists the calls the table
+  lacks), `reprs` equal to `repr` of the library's own return values; the server lists and calls the
+  two methods; every suite of the files touched still passes.
+- Depends on: 68, 70, 69, 72, 73, 63. Roadmap `tool`, step S6.
+- Status: drafted (interface 2026-12-01; wave V7).
 
 ## 6. Pipeline entry points
 
