@@ -10818,8 +10818,22 @@ Common to both (each block owns one page; they are built in parallel):
 - Test: the suites named; and, read from the tester's branch, its four failing reproducers pass against
   the fixed code when run from a scratch copy (`git show tester/2026-12-01_d226:tests/spec/<file>`): say
   which were run and their result.
+- Settled at the gate (2026-12-01, the implementer's report): `sbitool/infer.py` `run` offers no hook per
+  window, per batch or per member (its one callback is called once, after every member's draws), so an
+  inference reports one stage per member of total 1, and the stages after the first all end together
+  when the inference returns: the record says which operation runs, not how far it is (a hook in
+  `infer.run` would be its own block). A refused span emits no record. `requirements.txt` also lists sbi,
+  zuko and Werkzeug (imported directly in `sbitool/`); the pipeline's modules the package loads keep
+  their list in `hpc/requirements.txt`. The draw suite also prints its messages as the package's `==
+  name: RESULT` sections.
 - Depends on: 49, 50, 71, 58, 70, 51, 72. Roadmap `tool`, step S6.
-- Status: drafted (2026-12-01).
+- Status: implemented 2026-12-01 (an implementer agent; `9fa1025`); verified: session 6 of 6 (T49f: both long
+  methods as jobs through the server on the real session end "done" with the direct call's result),
+  panels 10 of 10, cache 9 of 9, web 3 of 3, draw 3 of 3, server 9 of 9, workbench 10 of 10 (the
+  implementer's runs); the tester's four failing reproducers, run from a scratch copy: 4 passed with the
+  fix, 4 failed with the code before swapped back in; three deliberate faults each caught. At the gate
+  the orchestrator ran the cache suite (9 of 9) and, UNDER the machine's lock, `sbitool smoke` on the
+  draw, web and server suites: 3 of 3 suites, no deadlock, the draw suite's counts read (3/3).
 
 ## 6. Pipeline entry points
 
