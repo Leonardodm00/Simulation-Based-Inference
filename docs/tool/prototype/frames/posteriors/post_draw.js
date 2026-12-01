@@ -180,7 +180,7 @@ function postDraw() {
     var L = 46, pw = 74, R = w - pw - 10, y0 = 34, y1 = h - 26, ta = d.view[0], tb = d.view[1], X = function (t) { return L + (t - ta) / (tb - ta) * (R - L); }, Y = function (v) { return y1 - v * (y1 - y0); };
     ctx.save(); ctx.beginPath(); ctx.rect(L, 0, R - L, h); ctx.clip();
     d.bands.forEach(function (b) { var xa = X(b.t0), xb = X(b.t0 + d.tw); if (xb < L || xa > R) return; ctx.fillStyle = C.accent2; ctx.globalAlpha = b.i % 2 ? 0.07 : 0.14; ctx.fillRect(xa, y0, xb - xa, y1 - y0); ctx.globalAlpha = 1;
-      if (b.flag) line(ctx, xa, y0 + 0.5, xb, y0 + 0.5, C.flag, 2); if (xb - xa >= 22) text(ctx, String(b.i + 1), (xa + xb) / 2, y0 - 6, { font: font(C, 10.5, true), col: C.muted, align: 'center' }); });
+      if (b.flag) line(ctx, xa, y0 + 0.5, xb, y0 + 0.5, C.flag, 2); var bc = (xa + xb) / 2; if (xb - xa >= 22 && bc > L + 6 && bc < R - 6) text(ctx, String(b.i + 1), (xa + xb) / 2, y0 - 6, { font: font(C, 10.5, true), col: C.muted, align: 'center' }); });
     d.pts.forEach(function (q) { var x = X(q.t0 + d.tw * (0.2 + 0.2 * q.c)), col = q.flag ? C.flag : d.cols[q.c]; if (q.w === d.selW) { ctx.strokeStyle = C.ink; ctx.lineWidth = 1; ctx.strokeRect(x - 6, Y(q.q95) - 4, 12, Y(q.q05) - Y(q.q95) + 8); }
       line(ctx, x + 0.5, Y(q.q05), x + 0.5, Y(q.q95), col, 1.6); marker(ctx, SHAPES[q.c], x + 0.5, Y(q.q50), 3.4, q.flag ? null : col, q.flag ? col : null, 1.5);
       if (q.flag) cross(ctx, x + 0.5, Y(q.q95) - 7, 3, C.flag);

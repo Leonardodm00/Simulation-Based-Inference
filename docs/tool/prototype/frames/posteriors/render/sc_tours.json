@@ -460,15 +460,6 @@
    "click": "tour:tour-next"
   },
   {
-   "name": "menu-12-do",
-   "click": "tour:tour-do",
-   "waitMax": 20000
-  },
-  {
-   "name": "menu-12-wait",
-   "wait": 1500
-  },
-  {
    "name": "menu-12",
    "check": {
     "exists": [

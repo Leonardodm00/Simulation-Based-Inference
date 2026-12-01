@@ -339,7 +339,7 @@ _tourOk() { var self = this, s = function () { return self.state || {}; };
     arrange: function () { return self._page() === 'arrange'; }, closed: function () { return !self._page(); }, zoom: function () { return s().zoom === 'sloppy'; }, unzoom: function () { return !s().zoom; },
     corrAoe: function () { return s().corrOrder === 'aoe'; }, more: function () { return s().more === 'corr'; }, info: function () { return s().info === 'misspec'; }, verdict: function () { return self._presetK() === 'verdict'; } }; }
 _tourOkNow() { var st = (this.state || {}).tour, R = this._tourRt(), step = st && R.step(this._tours(), st); if (!step || !step.expect) return true; var f = this._tourOk()[step.expect]; return f ? !!f() : false; }
-_tourGo(st) { var R = this._tourRt(), step = st && R.step(this._tours(), st); this.setState({ tour: st, setMenu: false, more: null, info: null }); if (step && step.enter) { var a = this._tourDo()[step.enter]; if (a) a(); } }
+_tourGo(st) { var R = this._tourRt(), step = st && R.step(this._tours(), st); this.setState({ tour: st }); if (step && step.enter) { var a = this._tourDo()[step.enter]; if (a) a(); } }
 // the ring round the tour's target, measured after each render that changes it
 _ring() { var st = (this.state || {}).tour, R = this._tourRt(), step = st && R.step(this._tours(), st), want = null;
   if (step && this._root && this._root.querySelector) { var el = this._root.querySelector('[data-tour="' + step.target + '"]'); if (el && el.getBoundingClientRect) { var b = el.getBoundingClientRect(); want = { x: Math.round(b.left - 3), y: Math.round(b.top - 3), w: Math.round(b.width + 6), h: Math.round(b.height + 6) }; } }

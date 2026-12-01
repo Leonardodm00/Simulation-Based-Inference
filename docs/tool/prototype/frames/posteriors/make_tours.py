@@ -76,7 +76,7 @@ TOURS = [
          st('load-results', 'Load the results', 'When the job is done, load its results: the panels say they come from the cluster.',
             'Every panel computed from the draws then reads "loaded from the cluster\'s results".', 'Nothing else changes in the pictures.', 'load', 'loaded'),
          st('route-open', 'Back to this computer', 'Choose this computer again.', 'The card\'s head follows.', 'So does the Run button.', 'local', 'local'),
-         st('rmenu-view', 'The View card', 'The example, the coordinates and the arrangement.', 'The marginal in focus can be chosen here too.', 'The presets differ by layer.', 'viewCard'),
+         st('rmenu-view', 'The View card', 'The example, the coordinates and the arrangement.', 'The marginal in focus can be chosen here too.', 'The presets differ by layer.'),
          st('coordinates', 'Coordinates', 'This model\'s file declares no ranges for its parameters, so they are shown from 0 to 1.',
             'With ranges declared, physical units could be chosen here.', 'The choice changes the display only, never the inference.'),
          st('rmenu-strip', 'Collapse the menu', 'The menu folds into a strip of icons to give the panels more room.', 'Each icon opens its card again.', 'Each card also folds to its heading.', 'collapse', 'collapsed'),
