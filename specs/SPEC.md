@@ -10660,8 +10660,41 @@ Common to both (each block owns one page; they are built in parallel):
   on the span in view first -- `set_settings`, then `detect(t0, t1)` on the view's span as a job --
   and "Apply to the whole recording" runs `detect()`; the status row says which is in force (`state`).
   The raw view asks `raw_view` for the span and pixel width in view (`SbiDraw.timePlot(rect).px`).
-- Depends on: 51, 68, 72, 73. Roadmap `tool`, step S6.
-- Status: drafted (interface 2026-12-01; wave V7).
+- Settled at the gate (2026-12-01, the implementer's report):
+  - A RACE FOUND AND CLOSED IN THE PAGE: the engine has one current recording; opening another one while
+    requests were in flight served a second recording's data under the first one's keys (seen once, in a
+    comparison). Now an `open` that changes the current recording waits until the data layer and the
+    jobs are idle, the page sends nothing else meanwhile, and a comparison uses `detect(name=...)`, which
+    does not change the current recording. KNOWN LIMIT: the two pages share one engine and its one
+    current recording; each page serialises its own calls; a method that took the recording's name would
+    remove the limit (not built).
+  - Settings can be changed at the Author layer only (the approved frame's rule); excluding an electrode
+    is allowed at every layer. The engine starts with no preprocessing; turning the band-pass on offers
+    300 to 3000 Hz of order 2 as starting values. Two workflows are offered: "Preprocess and infer" and
+    "Preprocess a recording" (compliance off). The burst thresholds are set in the analysis layout.
+  - The live preview: when the detection in force does not cover the span in view the page runs
+    `detect(t0, t1)` on it as a job; "Apply to the whole recording" runs `detect()`.
+  - DIFFERENT FROM THE APPROVED FRAME: the recording chooser and the workflow chip in the page's own bar;
+    the raster's rows bottom-up and the scale bar at the upper right (block 72's orientation); the
+    status chips with full titles; no Tutorials button. SEEN: in the read-only layers the Settings page
+    shows empty disabled number boxes beside the values; "Computing" can show twice (the page's status
+    row and the shell's bar); the box plots' last cell is cut at the panel's foot until it is scrolled.
+  - NOT RUN: a recording with more than 64 electrodes (the raw map's path); the DevTools-protocol driver.
+  - The page is assembled by `sbitool/web/pages/src/workbench/gen_workbench.py` from the markup and the
+    logic beside it; T53a checks that it gives the committed page byte for byte.
+- Depends on: 51, 68, 72, 73, 74. Roadmap `tool`, step S6.
+- Status: implemented 2026-12-01 (wave V7, an implementer agent, resumed after three restarts; the commits
+  "wip block 53: ..." up to `f5aeb36`); verified: its suite 4 of 4 (the implementer's run, under the
+  machine's lock): against the real server on a real workbench, in headless Chrome: every panel of the
+  four presets at three sizes, none blank, a clean audit; the map's values, the box plots' n and the
+  window count equal to the engine called directly; a band-pass and a reference set in the page change
+  the raw view's scale (16.72 to 4.014) and the spikes in view (0 to 96); a 50 Hz band refused with the
+  engine's line, the control back to 300; "Computing" over the last drawing while a detection runs;
+  "Apply" leaves the whole detection in force and saved; the Configuration block equal to
+  `Workbench.configuration()`; the compliance in its three states with a sidecar file the test wrote;
+  a spike-train recording without raw view or Apply. Blocks 51's and 72's suites 3 of 3 each. At the
+  gate the orchestrator ran T53a and looked at the "Everything" screenshot at 1440 x 900; it did not
+  re-run the browser checks.
 
 ### Block 73: two additions to the engine that the pages need
 
