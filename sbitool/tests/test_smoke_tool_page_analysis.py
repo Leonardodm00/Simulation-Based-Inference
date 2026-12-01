@@ -16,7 +16,8 @@ wrapped so that a call made while the driver's hold file exists waits for the dr
 detection can be seen running.
 
 Checks
-    test_t52a_files      the page and the check: ASCII, LF, in the prototypes' format (runtime.parsePage, the logic
+    test_t52a_files      the page equal byte for byte to what sbitool/web/pages/src/analysis/gen.py writes;
+                         the page and the check: ASCII, LF, in the prototypes' format (runtime.parsePage, the logic
                          compiles), registered as the analysis route's page in shell.js (the one line), no URL of
                          another host; the server sends it
     test_t52b_raw        the page on the two raw recordings, in this order: not detected (the one action "Detect
@@ -81,6 +82,7 @@ TOKEN = "t0ken-of-the-analysis-test_" + "y" * 16
 WEB = os.path.join(_REPO, "sbitool", "web")
 PAGE = os.path.join(WEB, "pages", "analysis.dc.html")
 CHECK = os.path.join(WEB, "tests", "analysis_check.mjs")
+GEN_DIR = os.path.join(WEB, "pages", "src", "analysis")
 SIZES = ["1440x900", "1280x800", "1100x760"]
 TIMEOUT_S = 1800          # the browser run takes minutes; the lock may make it wait for other agents
 _TMP = []
@@ -224,6 +226,15 @@ def test_t52a_files():
         bad = [i for i, b in enumerate(raw) if b > 127]
         assert not bad, "non-ASCII byte in %s at %d" % (path, bad[0])
     src = open(PAGE).read()
+    # the page is the generator's output, byte for byte (sbitool/web/pages/src/analysis/: gen.py and the logic it assembles)
+    for name in sorted(os.listdir(GEN_DIR)):
+        raw = open(os.path.join(GEN_DIR, name), "rb").read()
+        assert b"\r" not in raw and all(b < 128 for b in raw), "not ASCII + LF: %s" % name
+        assert b"/home/" not in raw, "a path of this machine in %s" % name
+    out = os.path.join(_tmpdir("an52_gen"), "analysis.dc.html")
+    r = subprocess.run([sys.executable, os.path.join(GEN_DIR, "gen.py"), out], capture_output=True, text=True, timeout=120)
+    assert r.returncode == 0, r.stderr[-2000:]
+    assert open(out, "rb").read() == open(PAGE, "rb").read(), "the generator's output differs from the committed page"
     for url in re.findall(r"""(?:https?:)?//[A-Za-z0-9.-]+\.[A-Za-z]{2,}[^\s'")]*""", src):
         assert url == "http://www.w3.org/2000/svg", "the page names %s" % url
     shell = open(os.path.join(WEB, "shell.js")).read()
@@ -251,8 +262,9 @@ def test_t52a_files():
     r = c.get("/web/pages/analysis.dc.html")
     assert r.status_code == 200 and r.get_data(as_text=True) == src
     r.close()
-    print("[T52a] the page (%d bytes) and its check: ASCII + LF, no foreign URL; %s; the analysis route's page in "
-          "shell.js; served as it is" % (len(src), parsed))
+    print("[T52a] the page (%d bytes) equal byte for byte to its generator's output (src/analysis/); the page and "
+          "its check: ASCII + LF, no foreign URL; %s; the analysis route's page in shell.js; served as it is"
+          % (len(src), parsed))
 
 
 class _Held:
