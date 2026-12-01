@@ -10787,7 +10787,9 @@ Common to both (each block owns one page; they are built in parallel):
     `window_posterior` return COPIES of the session's arrays. F4 NOTE, not changed: `model()["bundle"]`
     gives the file's size now beside the sha256 taken when the session opened it. The check's reproducers
     for F1 to F3 pass on the fixed tree (below). Section 0 and section 6 corrected (29 suites; the `view`
-    row's `--recording-option`).
+    row's `--recording-option`). On the fixed tree, under the lock: page_session 3/3 (415 s), session 10/10; the check's
+    reproducers for F1, F2 (its precondition changed to the fixed behaviour: the page sends nothing at
+    mount) and F3: 6 of 6.
   - New drawings in `draw.js` (appended; none of block 72's changed): `interval`, `marginal`, `pairs`,
     `windowGrid`, `members`, `curves`, `trials`, `device`, `axisOf`; their gallery panels show with
     `?session=1` only (block 72's suite counts the default gallery's canvases).
