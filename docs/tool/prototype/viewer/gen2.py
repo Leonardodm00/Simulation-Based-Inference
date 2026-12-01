@@ -432,11 +432,13 @@ def standard_columns():
     return left, mid, right
 
 
-def calibration_line():
+def calibration_line(details=True):
+    """details: the link "Details" to the old Expert frame of D-186; the front page of D-232 has no such frame (False)."""
     return ('<div style="display: flex; flex-wrap: wrap; gap: 6px 28px; align-items: baseline; padding-top: 16px; '
-            'border-top: 1px solid var(--line)">%s%s%s%s<a href="Expert.dc.html" style="font-size: 13px">Details</a></div>'
+            'border-top: 1px solid var(--line)">%s%s%s%s%s</div>'
             % (t("Model calibration, held-out simulations", 13, "muted"), t("90% intervals cover 0.89", 13),
-               t("SBC uniform on 4 of 4", 13), t("TARP not rejected", 13)))
+               t("SBC uniform on 4 of 4", 13), t("TARP not rejected", 13),
+               '<a href="Expert.dc.html" style="font-size: 13px">Details</a>' if details else ""))
 
 
 def standard(pal):

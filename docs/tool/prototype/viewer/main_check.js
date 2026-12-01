@@ -1,9 +1,14 @@
 // node main_check.js : the viewer (Main.dc.html) and the logo (Logo.dc.html), run with a stand-in for the canvas runtime's DCLogic.
 // Resolves every hole of the markup (inside its loops and conditions, with what display:none hides) in every layer, workflow, step,
-// route and panel, and at every step of every tour; drives the controls; checks the brief's items A-H. Logic only: nothing is rendered.
+// route and panel, and at every step of every tour; drives the controls; checks the brief's items A-H and, since D-232, the rules V1
+// (the settings menu) and V3 (the front page: the steps' states, one Processing step, the merged workflow, the search's ranges read
+// only, no arms, the layouts not built yet). Logic only: nothing is rendered.
+// The frames are read from MAIN_DIR (default: the D-232 build folder); the shared sources from this repository.
 'use strict';
 const fs = require('fs'), cp = require('child_process'), path = require('path');
-const DIR = '/home/claude/work/viewer_mock', PROTO = '/home/claude/work/proto', TOOL = '/home/claude/tool';
+const HERE = __dirname, PROTO = path.join(HERE, '..', 'frames'), TOOL = '/home/claude/tool';
+const DIR = process.env.MAIN_DIR || '/home/claude/work/frames_d232/main/build';
+const SPACE = require(path.join(HERE, '..', 'builder', 'space.js'))();
 let fails = 0, n = 0;
 const FL = [];
 function need(c, m) { n++; if (!c) { fails++; if (FL.length < 60) FL.push(m); } return !!c; }
@@ -78,7 +83,7 @@ function render(TOK, vals) {
       if (t.tag === 'input' || t.tag === 'textarea' || t.tag === 'select') { if (!hid) info.inputs++; if (arch) info.archInputs++;
         if (!hid && !pscope && !at['data-param'] && !at['data-display']) info.noExplain.push('input ' + (at.id || '?')); }
       if (at['data-display'] && !hid) info.displays.add(at['data-display']);
-      if (t.tag === 'a' && !hid) info.hrefs.push({ href: at.href, tour, arch });
+      if (t.tag === 'a' && !hid) info.hrefs.push({ href: at.href, tour, arch, text: (TOK[i + 1] && TOK[i + 1].text) || '' });
       Object.keys(t.attrs).forEach((k) => { if (/^on[A-Z]/.test(k)) { const h = /\{\{\s*([^}\s]+)\s*\}\}/.exec(t.attrs[k])[1], fn = look(h, sc);
         if (typeof fn !== 'function') info.unresolved.add(h + ' (not a function)');
         if (!hid) { info.events.push({ h, fn, k }); if (arch) info.archEvents.push(h); } } });
@@ -96,14 +101,14 @@ function render(TOK, vals) {
 function resolve(info, tag) { return need(info.unresolved.size === 0 && info.notList.size === 0, tag + ': unresolved ' + JSON.stringify([...info.unresolved].slice(0, 8)) + ' not lists ' + JSON.stringify([...info.notList])); }
 
 // ---------------------------------------------------------------- the frames and their data
-const M = load(DIR + '/project/Main.dc.html'), TOK = parse(M.markup);
+const M = load(DIR + '/Main.dc.html'), TOK = parse(M.markup);
 const NAMES = JSON.parse(fs.readFileSync(PROTO + '/shared/names.json', 'utf8'));
-const TOURS = JSON.parse(fs.readFileSync(PROTO + '/tours/main.tours.json', 'utf8'));
+const TOURS = JSON.parse(fs.readFileSync(HERE + '/main.tours.json', 'utf8'));
 const IDS = JSON.parse(fs.readFileSync(PROTO + '/shared/explain_ids.json', 'utf8'));
 const EXIDS = IDS.groups.run.concat(IDS.groups.viewer);
 const explainFor = require(PROTO + '/shared/explain_rt.js');
 const STUB = JSON.parse(fs.readFileSync(PROTO + '/shared/explain_stub.json', 'utf8'));
-const PAGE = fs.readFileSync(PROTO + '/tours/main.md', 'utf8');
+const PAGE = fs.readFileSync(HERE + '/main.md', 'utf8');
 const nm = (x) => String(x || '').replace(/@synth@/g, NAMES.presets.synth).replace(/@(A1|A2|A5)@/g, (q, k) => NAMES.arms[k]);
 const VIOL = new Set();
 function scan(where, s) { if (/\bS-[A-Z0-9]/.test(s) || /Giulia|LindDUP|ldellamea|davinci/i.test(s) || /\bD-\d{2,3}\b/.test(s)) VIOL.add(where + ': ' + s.slice(0, 140)); }
@@ -119,11 +124,19 @@ function R(c, tag) { const v = c.renderVals(); const info = render(TOK, v); reso
   info.texts.forEach((t) => { if (/[_^]\{/.test(t)) MARKS.add(tag + ': ' + t.slice(0, 80)); });
   Object.keys(v).forEach((k) => { if (/aria|Plain/i.test(k) && typeof v[k] === 'string' && /[_^]\{/.test(v[k])) MARKS.add(tag + ' ' + k + ': ' + v[k]); });
   if (v.appOn) { const has = (href, tr) => info.hrefs.some((h) => h.href === href && (!tr || h.tour === tr)), data = v.dInspect !== 'none';
-    need(data === has('Analysis.dc.html'), tag + ': the data analysis is linked exactly where a data panel is shown');
+    need(!data || info.hrefs.some((h) => h.href === 'Processing.dc.html' && !h.tour), tag + ': the Processing layout is linked where a data panel is shown');
     if (data) LINKS.inspect++;
-    if (v.dPrep !== 'none') { LINKS.prep++; need(has('PrepBench.dc.html', 'prepbench-link') && has('Preprocess.dc.html', 'prep-link'), tag + ': the preprocessing step links to the workbench and to How preprocessing works'); } }
+    if (v.dProc !== 'none') { LINKS.prep++; need(has('Processing.dc.html', 'proc-link') && has('Preprocess.dc.html', 'prep-link'), tag + ': the Processing step links to the Processing layout and to How preprocessing works'); }
+    // V3.5 and the retired frames: no link to the arms, the workbench, the data analysis or the old layer frames, in any state
+    const bad = info.hrefs.filter((h) => /^(Arms|PrepBench|Analysis|Inspect|Standard|Expert|Author)\.dc\.html$/.test(h.href));
+    need(bad.length === 0, tag + ': no link to a retired frame (V3.5): ' + JSON.stringify(bad.slice(0, 3)));
+    need(!info.texts.some((t) => /Compare the three arms/.test(t)), tag + ': no "Compare the three arms" (V3.5)');
+    // V3.6: a layout not built yet is never a link
+    need(!info.hrefs.some((h) => NB.some((nb) => (h.text || '').indexOf(nb) >= 0)), tag + ': a layout not built yet is never a link');
+    NB.forEach((nb) => { if (info.texts.includes(nb)) NBSEEN.add(nb); }); }
   return { v, info }; }
 const LINKS = { inspect: 0, prep: 0 }, MARKS = new Set();
+const NB = ['Posterior results', 'Embeddings', 'Encoder diagnostics', 'NPE diagnostics'], NBSEEN = new Set();
 
 // ================================================================= H: the first page, the logo
 let c = new M.Component({});
@@ -284,7 +297,7 @@ const isPerm = (p, N) => p.length === N && new Set(p).size === N && p.every((x) 
   need(RAF.size === 0 && c7.state.lgCalm && v7.startD === 'inline-flex' && v7.skipD === 'none' && !c7.state.entered && cv7.calls.arc === 512, 'H: reduced motion: one still frame drawn, no animation, Start');
   v7.skip({ stopPropagation() {} }); need(c7.state.entered, 'H: Start opens the interface'); window.calm = false; LISTEN.win.keydown = new Set(); }
 // the Logo frame itself: it just plays (no range input, no pause, no dots, no click), loops, stops on unmount
-{ const LF = load(DIR + '/project/Logo.dc.html'), LT = parse(LF.markup);
+{ const LF = load(DIR + '/Logo.dc.html'), LT = parse(LF.markup);
   need(!('logoEnding' in LF.props), 'H: Logo.dc.html has no prop logoEnding');
   need(!/<input\b/i.test(LF.markup) && !/type="range"/i.test(LF.markup) && !/<button\b/i.test(LF.markup) && !/Pause|Play\b/.test(LF.markup) && !/\bon[A-Z]\w*=/.test(LF.markup), 'H: Logo.dc.html: no range input, no pause control, no click handler');
   const lc = new LF.Component({}); let lv = lc.renderVals(); const li = render(LT, lv); resolve(li, 'Logo');
@@ -298,27 +311,130 @@ const isPerm = (p, N) => p.length === N && new Set(p).size === N && p.every((x) 
 
 // ================================================================= every state: layers, workflows, steps, sources, routes, panels
 c = new M.Component({}); c.setState({ entered: true });
-const WFS = ['infer', 'quick', 'full', 'diag', 'prepro'], LAYERS = ['guided', 'standard', 'expert', 'author'];
-const STEPS = { infer: 8, quick: 4, full: 13, diag: 4, prepro: 4 };
+// D-232 (V3.2, V3.3): four workflows; "Infer from a recording" and "Preprocess and infer" are one; Processing is one step
+const WFS = ['infer', 'full', 'diag', 'prepro'], LAYERS = ['guided', 'standard', 'expert', 'author'];
+const STEPS = { infer: 5, full: 10, diag: 3, prepro: 1 };
+const GONE = ['Load', 'Recording', 'Regions', 'Preprocessing'], CODES = ['done', 'attn', 'blocked', 'todo'];
 let states = 0;
+const UNION = {};
+function checkStates(v, tag, wf) {
+  const labels = v.flow.map((f) => f.label);
+  need(!labels.some((l) => GONE.indexOf(l) >= 0), tag + ': no Load, Recording, Regions or Preprocessing step (V3.2): ' + labels.join(','));
+  need(wf === 'diag' || labels[0] === 'Processing', tag + ': the workflow starts with the one Processing step (V3.2)');
+  v.flow.forEach((f) => { UNION[wf] = UNION[wf] || new Set(); UNION[wf].add(f.st);
+    need(CODES.indexOf(f.st) >= 0 && typeof f.stReason === 'string' && f.stReason.length > 8 && !/\n/.test(f.stReason), tag + ': step ' + f.label + ' has a state and a one-line reason');
+    need(f.aria.indexOf(f.stReason) >= 0 && f.aria.toLowerCase().indexOf(f.stWord.toLowerCase()) >= 0 && f.tip.indexOf(f.stReason) >= 0, tag + ': ' + f.label + ': the state and its reason are in the name and the title');
+    need(typeof f.enter === 'function' && typeof f.leave === 'function', tag + ': ' + f.label + ': hover and focus handlers');
+    if (f.st === 'blocked') { const by = f.stWord.replace(/^blocked by /, ''); need(labels.indexOf(by) >= 0 && by !== f.label, tag + ': ' + f.label + ' is blocked by a step of its workflow, named (' + f.stWord + ')'); }
+    need(f.st === 'todo' ? !f.gOn : f.gOn && f.glyph.length > 4, tag + ': ' + f.label + ': its mark has the state\'s shape'); });
+}
 for (const src of ['demo', 'synth']) for (const wf of WFS) for (const layer of LAYERS) {
-  c.setState({ src, wf, layer, stage: 'flow', lay: {}, cfg: false, route: null });
+  c.setState({ src, wf, layer, stage: 'flow', lay: {}, cfg: false, route: null, hov: null });
   let v = R(c, [src, wf, layer, 'flow'].join('/')).v; states++;
   need(v.flow.length === STEPS[wf], 'workflow ' + wf + ' has ' + STEPS[wf] + ' steps (' + v.flow.length + ')');
+  checkStates(v, [src, wf, layer].join('/'), wf);
   v.flow.forEach((f, i) => { f.pick(); const tag = [src, wf, layer, i].join('/'); let rr = R(c, tag); states++;
+    checkStates(rr.v, tag, wf);
     if (rr.v.dCfgBtn === 'block') { rr.v.openCfg(); rr = R(c, tag + ' settings'); rr.v.cfgItems.forEach((it) => { it.toggle(); R(c, tag + ' info'); }); rr.v.closeCfg(); }
     if (c.state.stage === 'run') for (const route of ['local', 'cluster']) { c.setState({ route }); R(c, tag + ' ' + route); states++; }
+    // hover and focus show the step's reason: in the line under the flowchart (whole flow) or in the bubble under the dots
+    rr.v.flow[i].enter(); const rh = R(c, tag + ' hover'); need(rh.v.hovOn && rh.v.hovReason === rr.v.flow[i].stReason && rh.v.hovCompact && rh.info.texts.includes(rr.v.flow[i].stReason),
+      tag + ': hovering a dot shows its reason'); rh.v.flow[i].leave(); need(!c.renderVals().hovOn, tag + ': leaving it hides it');
     c.setState({ route: null }); });
 }
-// panels and windows: the general settings, the tutorials, the project file, the inspector, the layouts
+// the workflows by name (V3.3): one "Infer from a recording", no "Preprocess and infer"
+{ const wn = c.renderVals().workflows.map((w) => w.label); need(wn.filter((x) => x === 'Infer from a recording').length === 1 && wn.indexOf('Preprocess and infer') < 0 && wn.length === 4,
+    'V3.3: the workflows are ' + wn.join(', ')); }
+// the example states show all four (V3.1), in Infer from a recording and in the full pipeline
+need(['infer', 'full'].every((w) => CODES.every((k) => UNION[w].has(k))), 'V3.1: the example states show done, needs attention, blocked and not started: ' + JSON.stringify(Object.keys(UNION).map((k) => k + ':' + [...UNION[k]].join('/'))));
+// the states follow the frame: a folder taken back, the stages passed, the inference run
+{ const cs = new M.Component({}); cs.setState({ entered: true, src: 'synth', wf: 'full', layer: 'guided', stage: 'flow' });
+  const st = () => { const o = {}; cs.renderVals().flow.forEach((f) => { o[f.label] = f.stWord; }); return o; };
+  let a = st(); need(a.Optimisation === 'blocked by Run' && a.Training === 'blocked by Optimisation' && a.Run === 'not started' && a.Model === 'blocked by Training', 'V3.1: before the run: ' + JSON.stringify(a));
+  cs.setState({ rsDone: { smoke: true } }); a = st(); need(a.Run === 'needs attention', 'V3.1: the smoke tests passed: Run needs attention (' + a.Run + ')');
+  cs.setState({ rsDone: { smoke: true, dry: true, full: true } }); a = st();
+  need(a.Run === 'done' && a.Optimisation === 'done' && a.Training === 'done' && a.Model === 'needs attention' && a.Inference === 'not started', 'V3.1: after the run: ' + JSON.stringify(a));
+  cs.setState({ ran: true }); a = st(); need(a.Inference === 'done' && a.Posterior === 'needs attention' && a.Summary === 'not started', 'V3.1: after the inference: ' + JSON.stringify(a));
+  cs.setState({ loaded: { model: true, recs: false, sims: false }, ran: false }); a = st(); need(a.Processing === 'not started' && a.Simulation === 'not started' && a.Inference === 'blocked by Processing', 'V3.1: no folders named: ' + JSON.stringify(a));
+  cs.setState({ wf: 'infer', loaded: { recs: true } }); a = st(); need(a.Model === 'not started' && a.Inference === 'blocked by Model', 'V3.1: no model file: ' + JSON.stringify(a)); }
+// the marks do not rely on colour alone: four different shapes (three glyphs and the empty dashed ring) and four words
+{ const v = c.renderVals(), lg = v.stLegend; need(lg.length === 4 && new Set(lg.map((q) => q.glyph)).size === 4 && new Set(lg.map((q) => q.word)).size === 4 && lg.filter((q) => !q.gOn).length === 1
+    && lg.filter((q) => /dashed/.test(q.bBd)).length === 1, 'V3.1: four marks of four shapes and four words, the legend under the flowchart');
+  const tk = parse(M.markup), bi = tk.findIndex((t) => t.attrs && t.attrs['data-state'] === '{{ fl.st }}');
+  need(bi >= 0 && /\{\{\s*fl\.enter\s*\}\}/.test(tk[bi].attrs.onMouseEnter || '') && /\{\{\s*fl\.enter\s*\}\}/.test(tk[bi].attrs.onFocus || '') && /fl\.leave/.test(tk[bi].attrs.onBlur || '')
+    && /fl\.tip/.test(tk[bi].attrs.title || '') && /fl\.aria/.test(tk[bi].attrs['aria-label'] || ''), 'V3.1: the reason on hover and on focus (mouseenter, focus, blur, title, aria-label)'); }
+// panels and windows: the settings menu, the tutorials, the project file, the inspector, the layouts
 c.setState({ src: 'synth', wf: 'full', layer: 'guided', stage: 'flow' });
-for (const st of [{ menu: true }, { tourList: true }, { pf: true }, { layoutOpen: true, layStage: 'load' }]) { c.setState(st); R(c, 'panel ' + JSON.stringify(st)); c.setState({ menu: false, tourList: false, pf: false, layoutOpen: false }); }
+for (const st of [{ setOpen: true }, { tourList: true }, { pf: true }, { layoutOpen: true, layStage: 'proc' }]) { c.setState(st); R(c, 'panel ' + JSON.stringify(st)); c.setState({ setOpen: false, tourList: false, pf: false, layoutOpen: false }); }
 // the layouts editor in every step of the full pipeline
 { let v = c.renderVals(); v.openLayout(); v = c.renderVals(); v.laySteps.forEach((ls) => { ls.pick(); let w = c.renderVals(); R(c, 'layouts ' + ls.label);
-  w.layPalette.forEach((p) => { p.pick(); R(c, 'layout pick'); }); c.renderVals().resetLay(); }); c.renderVals().closeLayout(); }
-need(states > 300, 'states visited: ' + states);
-need(LINKS.inspect > 50 && LINKS.prep > 10, 'G: the links checked in ' + LINKS.inspect + ' states with data panels and ' + LINKS.prep + ' with the preprocessing step');
-console.log('links: inspector checked in ' + LINKS.inspect + ' states, preprocessing step in ' + LINKS.prep);
+  need(GONE.indexOf(ls.label) < 0, 'V3.2: no Load, Regions or Preprocessing in the layouts editor (' + ls.label + ')');
+  w.layPalette.forEach((p) => { need(['Probe', 'Single electrode', 'Regions', 'Preprocessing', 'Inputs to load'].indexOf(p.label) < 0, 'V3.2: no step window of the old steps can be placed (' + p.label + ')'); p.pick(); R(c, 'layout pick'); });
+  c.renderVals().resetLay(); }); c.renderVals().closeLayout(); }
+need(states > 150, 'states visited: ' + states);
+need(LINKS.inspect > 20 && LINKS.prep > 10, 'G: the links checked in ' + LINKS.inspect + ' states with data panels and ' + LINKS.prep + ' with the Processing step');
+console.log('links: the Processing layout checked in ' + LINKS.inspect + ' states with the raster, the Processing step in ' + LINKS.prep);
+// V3.2 and V3.5 in the markup itself: no window of the old steps, no arms
+need(!/data-tour="(load|regions|prep|probe|single)"/.test(M.markup) && !/Arms\.dc\.html|PrepBench\.dc\.html|Analysis\.dc\.html/.test(M.markup) && !/Compare the three arms/.test(M.markup),
+  'V3.2, V3.5: no Load, Regions or Preprocessing window, no link to the arms, the workbench or the data analysis in the markup');
+// V3.6: the four layouts not built yet appear on the front page, marked, never as a link or a control
+{ const cv = new M.Component({}); cv.setState({ entered: true, src: 'synth', wf: 'infer', layer: 'guided', stage: 'flow' }); const r = R(cv, 'front page');
+  const tk = parse(M.markup);
+  NB.forEach((nb) => { const k = tk.findIndex((t) => t.text !== undefined && t.text === nb);
+    let ok = k > 0; for (let j = k - 1; ok && j >= Math.max(0, k - 1); j--) { const t = tk[j]; if (!t.attrs || t.tag !== 'span' || t.attrs['aria-disabled'] !== 'true' || Object.keys(t.attrs).some((a) => /^on[A-Z]/.test(a))) ok = false; }
+    need(ok && tk[k + 2] && /not built yet/.test(tk[k + 2].text || ''), 'V3.6: ' + nb + ' is a label marked not built yet, never a link');
+    need(r.info.texts.includes(nb), 'V3.6: ' + nb + ' shown on the front page'); });
+  need(r.info.hrefs.some((h) => h.href === 'Processing.dc.html') && r.info.hrefs.some((h) => h.href === 'Builder.dc.html') && r.info.hrefs.some((h) => h.href === 'Preprocess.dc.html'),
+    'V3: the front page leads to the Processing layout and to the model builder');
+  need(r.info.tours.has('workflows') && r.info.tours.has('dests') && r.info.tours.has('flow-states'), 'V3: the workflows, the destinations and the states line on the front page'); }
+
+// ================================================================= V1: the settings menu
+{ const cm = new M.Component({}); cm.setState({ entered: true, src: 'synth', wf: 'full', layer: 'guided', stage: 'flow' }); let r = R(cm, 'V1 closed');
+  // the top bar: its last control is the gear "Settings"; no layer chips, no Explanations or Motion switch, no palette dots in it
+  const tk = parse(M.markup), h0 = tk.findIndex((t) => t.tag === 'header' && !t.close), h1 = tk.findIndex((t, i) => i > h0 && t.tag === 'header' && t.close);
+  const hdr = tk.slice(h0, h1), ctl = hdr.filter((t) => !t.close && (t.tag === 'button' || t.tag === 'a'));
+  need(ctl.length === 3 && ctl[2].attrs.id === 'settings-open' && hdr.some((t) => t.text === 'Settings') && /toggleSettings/.test(ctl[2].attrs.onClick || ''),
+    'V1: the top bar\'s right end holds one control, the gear Settings (id settings-open): ' + ctl.map((t) => t.attrs.id || t.attrs['data-tour']).join(','));
+  need(!hdr.some((t) => t.text !== undefined && /Guided|Standard|Expert|Author|Explanations|Pause motion|Motion|Palette/.test(t.text)) && !hdr.some((t) => /palettes|layers/.test(JSON.stringify(t.attrs || {}))),
+    'V1: no layer switch, Explanations, motion or palette in the top bar');
+  const ln = hdr.findIndex((t) => t.attrs && t.attrs.id === 'settings-layer-name'); need(ln >= 0 && /layerName/.test((hdr[ln + 1] || {}).text || '') && hdr.indexOf(ctl[2]) > ln, 'V1: the current layer\'s name, text only, beside the gear');
+  need(r.v.layerName === 'Guided' && !r.info.tours.has('settings-menu'), 'V1: the menu is closed at first');
+  // open: the items in their order
+  const gear = { f: 0, focus() { this.f++; } }; r.v.setGear(gear);
+  r.v.toggleSettings(); r = R(cm, 'V1 open'); need(r.info.tours.has('settings-menu'), 'V1: the gear opens the menu (id settings-menu)');
+  const ids = []; tk.forEach((t) => { if (t.attrs && t.attrs.id) ids.push(t.attrs.id); });
+  const order = ['settings-layer-', 'settings-explain', 'settings-motion', 'settings-palette-'].map((p) => ids.findIndex((x) => x === p || x === '{{ ly.id }}' && p === 'settings-layer-' || x === '{{ p.id }}' && p === 'settings-palette-'));
+  need(order.every((x) => x >= 0) && order.every((x, i) => i === 0 || x > order[i - 1]), 'V1: Layer, Explanations, Motion, Palette, in this order: ' + order.join(','));
+  need(r.v.setLayers.map((q) => q.id).join() === 'settings-layer-guided,settings-layer-standard,settings-layer-expert,settings-layer-author'
+    && r.v.setPalettes.map((q) => q.id).join() === 'settings-palette-forest,settings-palette-teal,settings-palette-rose,settings-palette-olive'
+    && r.v.setLayers.filter((q) => q.checked === 'true').length === 1 && r.v.setPalettes.filter((q) => q.checked === 'true').length === 1, 'V1: the four layers (one selected) and the four palettes (one selected), with their ids');
+  // every item is a button (keyboard-reachable)
+  const m0 = tk.findIndex((t) => t.attrs && t.attrs.id === 'settings-menu'); let depth = 0, m1 = m0; for (let i = m0; i < tk.length; i++) { const t = tk[i]; if (!t.tag || t.self) continue; if (!t.close) depth++; else { depth--; if (depth === 0) { m1 = i; break; } } }
+  const mctl = tk.slice(m0, m1).filter((t) => t.attrs && !t.close && Object.keys(t.attrs).some((a) => /^on[A-Z]/.test(a)));
+  need(mctl.length > 0 && mctl.every((t) => t.tag === 'button'), 'V1: every item of the menu is a button, reachable by keyboard (' + mctl.length + ' controls)');
+  // the switches and the choices act
+  r.v.setLayers[2].pick(); need(cm.state.layer === 'expert' && cm.renderVals().layerName === 'Expert' && cm.state.setOpen, 'V1: a layer chosen in the menu; the bar\'s name follows');
+  r.v.setPalettes[2].pick(); need(cm.renderVals().palClass.indexOf('pal-rose') === 0, 'V1: a palette chosen in the menu');
+  cm.setState({ stage: 'arch' }); let v = cm.renderVals(); const ri = R(cm, 'V1 arch xp on'); need(ri.info.holes.has('infoWhat') && ri.info.holes.has('rangesNote'), 'V1: Explanations on: the texts are shown');
+  v.toggleXp(); const ro = R(cm, 'V1 arch xp off'); need(cm.state.xp === false && !ro.info.holes.has('infoWhat') && !ro.info.holes.has('rangesNote') && ro.info.texts.includes(ro.v.infoTitle) && ro.v.xpChecked === 'false',
+    'V1: Explanations off hides the running texts and keeps the titles, the values and the units');
+  ro.v.toggleXp(); cm.setState({ stage: 'infer' }); v = cm.renderVals(); v.togglePlay(); need(cm.state.playing && INTERVALS.size >= 1, 'V1: Motion on: playback runs');
+  v.toggleMotion(); v = cm.renderVals(); need(cm.state.motion === false && !cm.state.playing && v.palClass.indexOf('still') > 0 && v.playDis === 'true' && cm._lgCalm(), 'V1: Motion off stops the playback, the transitions and the logo');
+  const nIv = INTERVALS.size; v.togglePlay(); need(!cm.state.playing && INTERVALS.size === nIv, 'V1: with Motion off nothing plays');
+  need(/\.still,\.still \*\{transition:none !important;animation:none !important\}/.test(M.html), 'V1: the CSS that stops every transition and animation');
+  v.toggleMotion(); need(cm.renderVals().motionOn, 'V1: Motion on again');
+  // closing: Escape, a click outside, the gear; the focus returns to the gear
+  cm.setState({ setOpen: true }); const menuItems = [0, 1, 2].map((k) => ({ k, focused: 0, focus() { this.focused++; document.activeElement = this; } }));
+  cm.renderVals().setMenuEl({ querySelectorAll: () => menuItems, querySelector: () => menuItems[0] }); document.activeElement = null;
+  cm.componentDidUpdate(); const keys = [...(LISTEN.win.keydown || [])]; need(keys.length === 1 && menuItems[0].focused === 1, 'V1: open, the menu listens for keys and the focus is in it');
+  keys[0]({ key: 'ArrowDown', preventDefault() {} }); need(document.activeElement === menuItems[1], 'V1: the arrow keys move through the items');
+  keys[0]({ key: 'ArrowUp', preventDefault() {} }); keys[0]({ key: 'ArrowUp', preventDefault() {} }); need(document.activeElement === menuItems[2], 'V1: and wrap round');
+  let f0 = gear.f; keys[0]({ key: 'Escape', preventDefault() {} }); need(!cm.state.setOpen && gear.f === f0 + 1, 'V1: Escape closes the menu and the focus returns to the gear');
+  cm.componentDidUpdate(); need(!(LISTEN.win.keydown || new Set()).size, 'V1: closed, the key listener is removed');
+  cm.setState({ setOpen: true }); r = R(cm, 'V1 open again'); const out = r.info.events.filter((e) => e.k === 'onClick' && e.h === 'closeSettings');
+  need(out.length >= 1, 'V1: a click outside the menu has a handler'); f0 = gear.f; out[0].fn(); need(!cm.state.setOpen && gear.f === f0 + 1, 'V1: a click outside closes it, the focus to the gear');
+  cm.setState({ setOpen: true }); f0 = gear.f; cm.renderVals().toggleSettings(); need(!cm.state.setOpen && gear.f === f0 + 1, 'V1: the gear closes it, the focus stays on the gear');
+  cm.componentWillUnmount(); LISTEN.win.keydown = new Set(); INTERVALS.clear(); }
 
 // ================================================================= B: display names
 need(NAMES.arms.A1 && NAMES.arms.A2 && NAMES.arms.A5, 'B: the arms named in names.json');
@@ -326,22 +442,63 @@ TOURS.tours.forEach((t) => { scan('tour ' + t.id, nm(t.title) + ' ' + nm(t.about
 scan('tours data', nm(TOURS.data)); PAGE.split('\n').forEach((l, i) => scan('page line ' + (i + 1), l));
 need(!/@(synth|A\d)@/.test(PAGE), 'B: the page has its names filled');
 
-// ================================================================= C: the architecture layout
+// ================================================================= C: the architecture layout (V3.4, V3.5)
 const XR0 = new Function('DCLogic', M.code + '\nreturn XDB;')(DCLogic);
-const ARCH_OK = new Set(['cr.pick', 'goUp', 'goEnc', 'goFlow', 'goStem', 'goHead', 'es.pick', 'ft.pick', 'pt.pick', 'toggleExp', 'hr.pick']);
+const ARCH_OK = new Set(['cr.pick', 'goUp', 'goEnc', 'goFlow', 'goStem', 'goHead', 'es.pick', 'ft.pick', 'pt.pick', 'hr.pick', 'rr.pick']);
+// the search's ranges as the model builder's space.js gives them, independently of the frame: default_joint_space for the
+// shape, the overrides through apply_overrides; the synthetic project's from synth.json
+const SYNJ = JSON.parse(fs.readFileSync(TOOL + '/hpc/pipeline/projects/synth/synth.json', 'utf8'));
+const fmtC = (a, v) => { if (a.kind === 'cat') { const l = (a.levels || []).filter((x) => x[0] === v)[0]; return l ? l[1] : String(v); }
+  if (a.kind === 'int') return String(Math.round(v)); if (a.logUI) return v < 1e-3 ? v.toExponential(0).replace('e-', 'e\u2212') : String(Number(v.toPrecision(2)));
+  return String(Number(Number(v).toFixed(3))); };
+function expectRanges(src) {
+  const shape = src === 'synth' ? SYNJ.search.shape_anchors : { p: 4, d_theta: 4, embedding_dim: 64 }, ov = src === 'synth' ? SYNJ.search.space_overrides : {};
+  const ap = SPACE.applyOverrides(SPACE.defaults(shape).ranges, ov, SPACE.campaigns()); need(ap.errors.length === 0, 'C: the overrides apply (' + src + ')'); return ap; }
 // the layout in the workflows that show it: the full pipeline (setting up a training), Diagnose a model, and Infer from a recording
 // (there the layout is placed in the Model step through the layouts editor: that workflow has no Architecture step)
-for (const [wf, stage, lay] of [['full', 'arch', {}], ['diag', 'arch', {}], ['infer', 'model', { model: ['model', 'arch'] }]]) for (const layer of LAYERS) for (const p of [[], ['enc'], ['enc', 'block', 0], ['enc', 'stem'], ['enc', 'head'], ['flow'], ['flow', 'tr', 2]]) {
-  c.setState({ wf, layer, stage, lay, path: p, comp: null, archExpOff: false, menu: false });
-  const { v, info } = R(c, 'arch ' + wf + '/' + layer + '/' + p.join('.'));
+for (const src of ['synth', 'demo']) for (const [wf, stage, lay] of [['full', 'arch', {}], ['diag', 'arch', {}], ['infer', 'model', { model: ['model', 'arch'] }]]) for (const layer of LAYERS) for (const p of [[], ['enc'], ['enc', 'block', 0], ['enc', 'stem'], ['enc', 'head'], ['flow'], ['flow', 'tr', 2]]) {
+  c.setState({ src, wf, layer, stage, lay, path: p, comp: null, archEx: null, xp: true, setOpen: false });
+  const { v, info } = R(c, 'arch ' + src + '/' + wf + '/' + layer + '/' + p.join('.'));
   need(info.archInputs === 0, 'C: no input in the architecture layout (' + wf + ', ' + layer + ')');
-  need(info.archEvents.every((h) => ARCH_OK.has(h)), 'C: only navigation and the switch act in the layout: ' + info.archEvents.filter((h) => !ARCH_OK.has(h)).join(','));
-  need(v.hpRows.every((h) => Object.keys(h).every((k) => typeof h[k] !== 'function' || k === 'pick')), 'C: the values are read only (no stepper)');
-  if (!p.length) { const hp0 = JSON.stringify(c.state.hp || null);
+  need(info.archEvents.every((h) => ARCH_OK.has(h)), 'C: only navigation and the explanations act in the layout: ' + info.archEvents.filter((h) => !ARCH_OK.has(h)).join(','));
+  need(v.hpRows.every((h) => Object.keys(h).every((k) => typeof h[k] !== 'function' || k === 'pick')) && v.rangeRows.every((h) => Object.keys(h).every((k) => typeof h[k] !== 'function' || k === 'pick')),
+    'C, V3.4: the values and the ranges are read only (no stepper, no slider)');
+  const searched = wf === 'full';
+  need(info.holes.has('rangeRows') === searched && info.holes.has('hpRows') === !searched && info.tours.has('arch-ranges') === searched,
+    'V3.4: the ranges where the architecture is searched and trained, the values where a model is loaded (' + wf + ')');
+  if (searched && !p.length) {
+    // grouped Encoder, Flow, Training; Standard and below the main ones, Expert and Author also the GP's and the tuner's
+    const heads = v.rangeRows.filter((r) => r.head).map((r) => r.head), subs = v.rangeRows.filter((r) => r.sub).map((r) => r.sub), hi = layer === 'expert' || layer === 'author';
+    need(JSON.stringify(heads) === JSON.stringify(hi ? ['Encoder', 'Flow', 'Training', 'The GP', 'The tuner'] : ['Encoder', 'Flow', 'Training']), 'V3.4: the groups at ' + layer + ': ' + heads.join(', '));
+    need(!hi || JSON.stringify(subs) === JSON.stringify(['Optimiser', 'Metric term', 'Replicate term']), 'V3.4: the training\'s loss terms at ' + layer + ': ' + subs.join(', '));
+    const ap = expectRanges(src), ids = v.rangeRows.map((r) => r.id);
+    const want = SPACE.AXES.filter((a) => a.kind !== 'switch' && (hi || ['encoder', 'flow', 'optimiser'].indexOf(a.block) >= 0)).map((a) => a.key);
+    need(want.every((k) => ids.indexOf(k) >= 0) && ['conditioner_hidden_layers', 'num_bins'].every((k) => ids.indexOf(k) >= 0)
+      && (!hi || ['n_initial_points', 'gp_rounds', 'trials_per_round', 'shape_anchor_p', 'shape_anchor_d_theta', 'shape_anchor_embedding_dim'].every((k) => ids.indexOf(k) >= 0))
+      && (hi || !ids.some((k) => /lambda|margin|loss_type|n_initial|shape_anchor|n_posterior/.test(k))), 'V3.4: the parameters shown at ' + layer + ' (' + ids.length + ')');
+    v.rangeRows.forEach((r) => { const a = SPACE.BY[r.id], X = explainFor(XR0, r.id, layer);
+      need(X.found, 'V3.4: ' + r.id + ' has its explanation');
+      if (a) { const rr = ap.ranges[a.key], heldAll = (src === 'synth' ? ['S-A1', 'S-A2-only', 'S-A5-only'] : ['S-A1', 'S-A2-only', 'S-A5-only']).every((cn) => ap.camps[cn].pinned[a.key] !== undefined);
+        const exp = heldAll ? 'held at ' + fmtC(a, ap.camps['S-A1'].pinned[a.key] == null ? rr[0] : ap.camps['S-A1'].pinned[a.key])
+          : a.kind === 'cat' ? rr.map((x) => fmtC(a, x)).join(' or ') : rr[0] === rr[1] ? fmtC(a, rr[0]) : fmtC(a, rr[0]) + ' to ' + fmtC(a, rr[1]);
+        need(r.value === exp, 'V3.4: ' + a.key + ' "name: min to max" from space.js: ' + r.value + ' (expected ' + exp + ')');
+        need(a.kind === 'cat' || heldAll || /log scale|integers|linear scale/.test(r.note), 'V3.4: ' + a.key + ' with its unit or scale (' + r.note + ')');
+        if (X.unit && !heldAll) need(r.note.indexOf(X.unit) === 0, 'V3.4: ' + a.key + ' carries its unit ' + X.unit); } });
+    if (src === 'synth') { const g = (id) => (v.rangeRows.filter((r) => r.id === id)[0] || {}).value;
+      need(!hi || (g('n_initial_points') === String(SYNJ.search.n_initial_points) && g('gp_rounds') === String(SYNJ.search.gp_rounds) && g('trials_per_round') === String(SYNJ.search.trials_per_round)
+        && g('shape_anchor_p') === String(SYNJ.search.shape_anchors.p) && g('shape_anchor_embedding_dim') === String(SYNJ.search.shape_anchors.embedding_dim)),
+        'V3.4: the GP\'s budget and the tuner\'s anchors are synth.json\'s');
+      need(g('depth_exponent') === '3 to 5' && g('embedding_size') === '16 to 64' && g('head_pool_ops') === 'mean or mean + max + std', 'V3.4: the synthetic project\'s overrides (depth 3 to 5, embedding 16 to 64, both poolings)'); }
+    need(info.hrefs.some((h) => h.arch && h.href === 'Builder.dc.html' && h.tour === 'arch-tune') && info.archTexts.some((t) => /set in the model builder, and only there/.test(t)),
+      'V3.4: the link "Tune the search in the model builder" stays; ranges are set there only');
+    // selecting a range shows its explanation and changes nothing
+    const r0 = v.rangeRows.filter((r) => r.id === 'lr')[0]; r0.pick(); const rp = R(c, 'arch range lr'); need(rp.v.infoTitle === explainFor(XR0, 'lr', layer).name && rp.v.archSecs.length > 0 && rp.v.rangeRows.filter((r) => r.id === 'lr')[0].value === r0.value, 'V3.4: a range opens its explanation, unchanged');
+    c.setState({ archEx: null }); }
+  if (!searched && !p.length) { const hp0 = JSON.stringify(c.state.hp || null);
     v.hpRows.forEach((h) => { h.pick(); const rp = R(c, 'arch value ' + h.id); const X = explainFor(XR0, h.id, layer);
       need(JSON.stringify(c.state.hp || null) === hp0 && rp.v.infoTitle === X.name && rp.v.archSecs.length === X.sections.length && rp.info.holes.has('archSecs'),
         'C: selecting ' + h.id + ' shows its explanation in the layout\'s panel and changes nothing');
-      rp.v.toggleExp(); const ro = R(c, 'arch value off'); need(!ro.info.holes.has('archSecs') && ro.v.infoTitle === X.name, 'C: the Explanations switch hides it'); ro.v.toggleExp(); });
+      c.setState({ xp: false }); const ro = R(c, 'arch value off'); need(!ro.info.holes.has('archSecs') && ro.v.infoTitle === X.name, 'C: Explanations off (settings) hides it'); c.setState({ xp: true }); });
     c.setState({ archEx: null }); }
   need(info.tours.has('arch'), 'C: the layout is shown in ' + wf);
   const loadedWf = wf !== 'full', txt = info.archTexts.join(' | ');
@@ -349,37 +506,40 @@ for (const [wf, stage, lay] of [['full', 'arch', {}], ['diag', 'arch', {}], ['in
   need(loadedWf === info.hrefs.some((h) => h.arch && h.href === 'Builder.dc.html' && h.tour === 'arch-builder'), 'C: Open the model builder (expert) in ' + wf);
   need(!loadedWf === info.hrefs.some((h) => h.arch && h.href === 'Builder.dc.html' && h.tour === 'arch-tune'), 'C: Tune the search in the model builder in ' + wf);
   need(txt.includes('This layout is the simple view of the model; the builder is the full, explorable one.'), 'C: the simple-view line');
-  need(info.hrefs.some((h) => h.arch && h.href === 'Arms.dc.html'), 'C/G: the architecture links to the arms');
+  need(!info.hrefs.some((h) => h.arch && h.href === 'Arms.dc.html') && !/arch-arms/.test(M.markup), 'V3.5: no "Compare the three arms" in the architecture window');
   need(info.holes.has('infoWhat') && txt.includes(v.infoTitle), 'C: explanations on by default, with the title');
-  v.toggleExp(); const off = R(c, 'arch explanations off');
-  need(!off.info.archTexts.includes(v.infoWhat) && off.info.archTexts.includes(v.infoTitle) && !off.info.holes.has('infoWhy') && off.v.archExpChecked === 'false',
-    'C: Explanations off hides the three texts and keeps the title');
-  off.v.toggleExp(); need(c.renderVals().archExpOn === true, 'C: on again');
 }
-need(/>Explanations<span/.test(M.markup) || M.markup.includes('Explanations<span'), 'C: the switch is labelled Explanations');
-{ c.setState({ wf: 'infer', stage: 'model' }); const ri = R(c, 'model links').info; need(ri.hrefs.some((h) => h.href === 'Arms.dc.html') && ri.hrefs.some((h) => h.href === 'Builder.dc.html'), 'G: the Model step links to the arms and the builder'); }
+need(!/data-tour="arch-explain"/.test(M.markup), 'V1: the architecture window has no Explanations switch of its own: it is the settings menu\'s');
+{ c.setState({ wf: 'infer', stage: 'model', lay: {} }); const ri = R(c, 'model links').info; need(!ri.hrefs.some((h) => h.href === 'Arms.dc.html') && ri.hrefs.some((h) => h.href === 'Builder.dc.html')
+  && ri.texts.includes('Encoder diagnostics') && ri.texts.includes('NPE diagnostics'), 'G, V3.6: the Model step links to the builder, not to the arms; the diagnostics not built yet'); }
 
 // ================================================================= D: folders, the optional project file, the project-file panel
-c.setState({ src: 'synth', layer: 'guided', wf: 'infer', stage: 'load', loaded: {}, pfile: false, seen: {}, route: null });
-{ let { v, info } = R(c, 'load infer');
-  need(v.loadItems.map((x) => x.label).join() === 'Model file,Folder of the recordings', 'D: infer starts from a model file and a folder');
-  need(info.texts.some((t) => t.startsWith('No file needed: it is built as you go through the steps')), 'D: the line on the project file being built');
+// D-232: no Load step; the recordings' folder is named in Processing, the simulations' in Simulation, the model file in Model,
+// the project file in its panel
+c.setState({ src: 'synth', layer: 'guided', wf: 'infer', stage: 'proc', loaded: {}, pfile: false, seen: {}, route: null });
+{ let { v, info } = R(c, 'proc infer');
+  need(info.tours.has('file-recs') && v.fileRecs[0].label === 'Folder of the recordings' && v.fileRecs[0].kind === 'Folder' && v.fileRecs[0].pressed === 'false', 'D: the Processing step names the folder of the recordings');
   need(v.pfParts.map((p) => p.label).join() === 'Data,Preprocessing,Architecture and search,Training,Where it runs' && v.pfParts.every((p) => p.state !== 'set'), 'D: five parts, none set');
-  v.loadItems[1].pick(); ({ v, info } = R(c, 'load listing'));
+  v.fileRecs[0].pick(); ({ v, info } = R(c, 'proc listing'));
   need(info.texts.some((t) => /synth_real_R0\/: one shard, 324 windows/.test(t)) && info.texts.some((t) => /illustrative listing/.test(t)), 'D: the folder is listed, labelled illustrative');
-  v.loadItems[0].pick(); v = c.renderVals();
+  c.setState({ stage: 'model' }); ({ v, info } = R(c, 'model file')); need(info.tours.has('file-model') && v.fileModel[0].label === 'Model file', 'D: the Model step chooses the model file');
+  v.fileModel[0].pick(); v = c.renderVals();
   need(v.pfParts.map((p) => p.state).join() === 'set,set,set,set,not needed', 'D: a loaded model sets data, preprocessing, architecture, training: ' + v.pfParts.map((p) => p.state).join());
-  c.setState({ wf: 'full', loaded: {}, seen: {} }); v = c.renderVals();
-  need(v.loadItems.map((x) => x.label + ':' + x.kind).join() === 'Folder of the simulations:Folder,Folder of the recordings:Folder', 'D: the full pipeline starts from two folders');
+  c.setState({ wf: 'full', loaded: {}, seen: {}, stage: 'sim' }); ({ v, info } = R(c, 'sim folder'));
+  need(info.tours.has('file-sims') && v.fileSims[0].label === 'Folder of the simulations', 'D: the Simulation step names the folder of the simulations');
   need(v.pfParts.every((p) => p.state === 'open'), 'D: full pipeline, every part open');
-  v.loadItems.forEach((x) => x.pick()); v = c.renderVals(); need(v.pfParts[0].state === 'set', 'D: data set once both folders are named');
-  ['prep', 'arch', 'train'].forEach((st) => { c.renderVals().flow.filter((f) => f.label === { prep: 'Preprocessing', arch: 'Architecture', train: 'Training' }[st])[0].pick(); });
+  v.fileSims[0].pick(); v = c.renderVals(); need(v.pfParts[0].state === 'open', 'D: data still open with one folder of two');
+  v.fileRecs[0].pick(); v = c.renderVals(); need(v.pfParts[0].state === 'set', 'D: data set once both folders are named');
+  ['Processing', 'Architecture', 'Training'].forEach((l) => { c.renderVals().flow.filter((f) => f.label === l)[0].pick(); });
   c.setState({ route: 'cluster' }); v = c.renderVals(); need(v.pfParts.every((p) => p.state === 'set'), 'D: each step writes its part: ' + v.pfParts.map((p) => p.state).join());
-  c.setState({ loaded: {}, seen: {}, route: null, pfile: false, stage: 'load' }); v = c.renderVals(); v.togglePfile(); v = c.renderVals();
+  c.setState({ loaded: {}, seen: {}, route: null, pfile: false, stage: 'flow', pf: true }); ({ v, info } = R(c, 'pf panel'));
+  need(info.tours.has('pf-switch') && info.texts.includes('I already have a project file'), 'D: loading a project file is offered in its panel');
+  v.togglePfile(); v = c.renderVals();
   need(v.pfile && v.pfParts.every((p) => p.state === 'set' && p.from === 'from your project file'), 'D: a project file sets every part');
-  c.setState({ pfile: false });
+  c.setState({ pfile: false, pf: false });
   for (const wf of WFS) { c.setState({ wf, stage: 'flow' }); const vv = c.renderVals(); need(typeof vv.togglePf === 'function', 'D: the panel opens from ' + wf);
-    vv.flow.forEach((f) => { f.pick(); const ii = R(c, 'pf-btn ' + wf).info; need(ii.tours.has('pf-btn'), 'D: the Project file button in every step'); }); } }
+    vv.flow.forEach((f) => { f.pick(); const ii = R(c, 'pf-btn ' + wf).info; need(ii.tours.has('pf-btn'), 'D: the Project file button in every step'); }); }
+  c.setState({ loaded: null }); }
 
 // ================================================================= E: the Run step
 c.setState({ src: 'synth', wf: 'full', layer: 'guided', stage: 'run', route: 'local', rsDone: {}, rsRun: null });
@@ -456,7 +616,7 @@ print(json.dumps(out))
     need(pass >= 3 && fail >= 8, 'E: passing (' + pass + ') and failing (' + fail + ') cases'); console.log('cross rule vs config.validate: ' + res.length + ' cases, ' + pass + ' passing, ' + fail + ' failing'); } }
 
 // ================================================================= F: every setting's explanation, through explainFor at the current layer
-{ const STUBDIR = '/tmp/main_check_stub'; cp.execFileSync('python3', [DIR + '/gen3.py', PROTO + '/shared/explain_stub.json', STUBDIR], { cwd: DIR, encoding: 'utf8' });
+{ const STUBDIR = '/tmp/main_check_stub_d232'; cp.execFileSync('python3', [HERE + '/gen3.py', PROTO + '/shared/explain_stub.json', STUBDIR], { cwd: HERE, encoding: 'utf8' });
   const MS = load(STUBDIR + '/Main.dc.html'); const XS = new Function('DCLogic', MS.code + '\nreturn XDB;')(DCLogic), XR = new Function('DCLogic', M.code + '\nreturn XDB;')(DCLogic);
   const TEXTS = JSON.parse(fs.readFileSync(PROTO + '/texts/explain.json', 'utf8'));
   EXIDS.forEach((id) => {
@@ -465,28 +625,32 @@ print(json.dumps(out))
     need(TEXTS.params[id] ? JSON.stringify(XR.params[id]) === JSON.stringify(TEXTS.params[id]) : XR.params[id] === undefined || XR.params[id].guided.startsWith('STUB'), 'F: ' + id + ' from texts/explain.json where it has it'); });
   // every id has a rendered "i" whose handler opens it in the inspector, at every layer
   const OPENED = new Set();
-  const visit = [{ wf: 'full', stage: 'load' }, { wf: 'infer', stage: 'load' }, { wf: 'full', stage: 'run', route: 'local' }, { wf: 'full', stage: 'run', route: 'cluster' },
-    { wf: 'infer', stage: 'infer' }, { wf: 'infer', stage: 'regions' }, { wf: 'infer', stage: 'prep' }, { wf: 'full', stage: 'run', route: 'cluster', src: 'demo' },
-    { wf: 'infer', stage: 'post', cfg: true }, { wf: 'infer', stage: 'infer', cfg: true }, { wf: 'infer', stage: 'data', cfg: true }, { wf: 'infer', stage: 'prep', cfg: true },
-    { wf: 'infer', stage: 'regions', cfg: true }, { wf: 'infer', stage: 'model' }, { wf: 'infer', stage: 'summary' }, { wf: 'full', stage: 'search' }, { wf: 'full', stage: 'train' },
-    { wf: 'full', stage: 'sim' }, { wf: 'prepro', stage: 'load' }];
-  for (const L of LAYERS) for (const st of visit) { c.setState(Object.assign({ src: 'synth', layer: L, ex: null, route: null, cl: null, cfg: false }, st)); const rr = R(c, 'F ' + JSON.stringify(st));
+  const visit = [{ wf: 'full', stage: 'sim' }, { wf: 'infer', stage: 'proc' }, { wf: 'full', stage: 'run', route: 'local' }, { wf: 'full', stage: 'run', route: 'cluster' },
+    { wf: 'infer', stage: 'infer' }, { wf: 'full', stage: 'run', route: 'cluster', src: 'demo' },
+    { wf: 'infer', stage: 'post', cfg: true }, { wf: 'infer', stage: 'infer', cfg: true }, { wf: 'infer', stage: 'proc', cfg: true },
+    { wf: 'infer', stage: 'model' }, { wf: 'infer', stage: 'summary' }, { wf: 'full', stage: 'search' }, { wf: 'full', stage: 'train' },
+    { wf: 'prepro', stage: 'proc' }, { wf: 'full', stage: 'arch', pf: true }, { wf: 'full', stage: 'arch' }, { wf: 'diag', stage: 'arch' }];
+  for (const L of LAYERS) for (const st of visit) { c.setState(Object.assign({ src: 'synth', layer: L, ex: null, route: null, cl: null, cfg: false, pf: false, loaded: null }, st)); const rr = R(c, 'F ' + JSON.stringify(st));
     rr.info.events.forEach((e) => { const id = Object.keys(c._exF || {}).filter((k) => c._exF[k] === e.fn)[0]; if (!id) return;
       e.fn(); const r2 = R(c, 'F open ' + id + ' ' + L); OPENED.add(id + '/' + L);
       need(r2.v.exOn && r2.info.tours.has('explain-panel') && r2.v.exSecs.length === explainFor(XR, id, L).sections.length && r2.v.exName === explainFor(XR, id, L).name, 'F: ' + id + ' shown at ' + L);
-      c.setState({ ex: null, cfg: !!st.cfg }); }); }
+      c.setState({ ex: null, cfg: !!st.cfg, pf: !!st.pf }); }); }
   EXIDS.forEach((id) => LAYERS.forEach((L) => need(OPENED.has(id + '/' + L), 'F: an i opens ' + id + ' at ' + L)));
   // sub- and superscripts rendered as segments
   const sg = c._segs('h_{psi}(x) and m^{k}'); need(sg.length === 4 && sg[1].sub && sg[3].sup, 'F: _{sub} and ^{sup} as segments'); }
 
-// ================================================================= G: one recording at a time; the preprocessing window
-c.setState({ src: 'synth', wf: 'infer', stage: 'prep', recSel: 0, layer: 'guided' });
-{ let { v, info } = R(c, 'prep'); need(v.recs.length === 2 && v.recs.filter((q) => q.pressed === 'true').length === 1, 'G: one of the cohorts selected');
+// ================================================================= G: one recording at a time; the Processing step
+c.setState({ src: 'synth', wf: 'infer', stage: 'proc', recSel: 0, layer: 'guided', loaded: null });
+{ let { v, info } = R(c, 'proc'); need(v.recs.length === 2 && v.recs.filter((q) => q.pressed === 'true').length === 1, 'G: one of the cohorts selected');
   need(info.hrefs.some((h) => h.href === 'Preprocess.dc.html'), 'G: the link to How preprocessing works');
-  { const tk = parse(M.markup), i0 = tk.findIndex((t) => t.attrs && t.attrs['data-tour'] === 'prepbench-link'), i1 = tk.findIndex((t) => t.attrs && t.attrs['data-tour'] === 'prep-link');
-    need(i0 >= 0 && i1 > i0 && /var\(--accent\)/.test(tk[i0].attrs.style) && tk[i0].attrs.href === 'PrepBench.dc.html' && tk[i0 + 1].text === 'Open the preprocessing workbench' && tk[i1 + 1].text === 'How preprocessing works',
-      'G: the workbench is the primary action of the preprocessing step, before How preprocessing works'); }
-  { const tk = parse(M.markup), k = tk.findIndex((t) => t.attrs && t.attrs.href === 'Analysis.dc.html'); need(k >= 0 && tk[k + 1].text === 'Open the data analysis', 'G: Open the data analysis'); }
+  { const tk = parse(M.markup), i0 = tk.findIndex((t) => t.attrs && t.attrs['data-tour'] === 'proc-link'), i1 = tk.findIndex((t) => t.attrs && t.attrs['data-tour'] === 'prep-link');
+    need(i0 >= 0 && i1 > i0 && /var\(--accent\)/.test(tk[i0].attrs.style) && tk[i0].attrs.href === 'Processing.dc.html' && tk[i0 + 1].text === 'Open the Processing layout' && tk[i1 + 1].text === 'How preprocessing works',
+      'V3.2: the Processing step opens the Processing layout (a link naming Processing.dc.html), its primary action'); }
+  { const tk = parse(M.markup), k = tk.findIndex((t, i) => t.attrs && t.attrs.href === 'Processing.dc.html' && !t.attrs['data-tour'] && tk[i + 1].text === 'Open the Processing layout');
+    need(k >= 0 && tk.slice(Math.max(0, k - 3), k).some((t) => t.attrs && t.attrs['data-tour'] === 'inspect-link'), 'G: Open the Processing layout beside the raster'); }
+  need(c.renderVals().dCfgBtn === 'block', 'G: the Processing step has its settings window');
+  v.openCfg(); v = c.renderVals(); need(v.cfgItems.map((q) => q.id).join() === 'detect_method,detect_peak_sign,detect_threshold,detect_exclude_sweep_ms,excluded_electrodes,mfr_threshold_hz,electrodes_per_subset,w_size_s,gaussian_window_s,window_bins',
+    'G: the Processing step\'s settings: the detection, the regions and the preprocessing, read only (' + v.cfgItems.length + ')'); v.closeCfg();
   v.recs[1].pick(); v = c.renderVals(); need(v.recNow === 'cohort R3 (gap 0.3)' && v.recs[1].pressed === 'true' && v.recs[0].pressed === 'false', 'G: selecting R3');
   need(v.srcRec.indexOf('R3') >= 0, 'G: the selection changes the recording the screens describe');
   need(v.prepLoaded && !v.prepSetup, 'G: with a loaded model the values are read only'); c.setState({ wf: 'full' }); v = c.renderVals(); need(v.prepSetup, 'G: when setting up, they are set on the selected recording');
@@ -534,16 +698,17 @@ T.tours.forEach((t) => {
 // the ring is measured from the target (the DOM stand-in)
 { const cc = new M.Component({}); cc.setState({ entered: true }); let v = cc.renderVals(); const el = { getBoundingClientRect: () => ({ left: 100, top: 200, right: 300, bottom: 260, width: 200, height: 60 }), scrollIntoView() {} };
   const root = { querySelector: (q) => /data-tour="tutorials"/.test(q) ? el : null, getBoundingClientRect: () => ({ left: 0, top: 0 }) };
-  v.setRoot(root); cc.setState({ tour: { id: 'start', i: 10 } }); cc.componentDidUpdate(); v = cc.renderVals();
+  v.setRoot(root); cc.setState({ tour: { id: 'start', i: 15 } }); cc.componentDidUpdate(); v = cc.renderVals();
   need(v.ringD === 'block' && v.ringL === 94 && v.ringW === 212, 'A: the ring round the target (' + v.ringL + ',' + v.ringW + ')'); v.setRoot(null); }
 // coverage of the panels, tabs and control groups
-const MUST = ['header-source', 'tutorials', 'tour-list', 'settings-btn', 'pf-btn', 'pf-panel', 'pf-close', 'flow', 'flow-home', 'step-nav', 'step-next', 'step-settings',
-  'cfg-sheet', 'cfg-close', 'explain-panel', 'explain-close', 'load', 'load-status', 'load-pfile', 'load-pfile-switch', 'load-model', 'load-recs', 'probe', 'synth-note-rec', 'probe-stat',
-  'legend', 'sel-electrode', 'raster', 'raster-controls', 'single', 'regions', 'regions-exclude', 'regions-excl', 'probe-fit', 'inspect-link', 'prep', 'prep-recs', 'prepbench-link', 'prep-link', 'job', 'job-link',
-  'arch', 'arch-drawing', 'arch-hp', 'arch-info', 'arch-explain', 'arch-crumbs', 'arch-tune', 'arch-builder', 'arch-arms', 'route', 'route-choice', 'route-local', 'route-cluster',
+const MUST = ['header-source', 'tutorials', 'tour-list', 'settings-open', 'settings-menu', 'settings-layer', 'settings-explain', 'settings-motion', 'settings-palette',
+  'menu-data', 'menu-logo', 'menu-layouts', 'pf-btn', 'pf-panel', 'pf-switch', 'pf-close', 'flow', 'flow-home', 'flow-states', 'workflows', 'dests', 'step-nav', 'step-next', 'step-settings',
+  'cfg-sheet', 'cfg-close', 'explain-panel', 'explain-close', 'proc', 'proc-recs', 'proc-link', 'prep-link', 'file-recs', 'file-sims', 'file-model', 'step-model', 'step-proc',
+  'synth-note-rec', 'raster', 'raster-controls', 'inspect-link', 'job',
+  'arch', 'arch-drawing', 'arch-hp', 'arch-ranges', 'arch-info', 'arch-crumbs', 'arch-tune', 'arch-builder', 'route', 'route-choice', 'route-local', 'route-cluster',
   'rs-list', 'rs-smoke', 'rs-dry', 'rs-full', 'rs-progress', 'cl-folders', 'cl-settings', 'cl-max_cores', 'cl-problem', 'cl-file', 'cl-copy', 'cs-list', 'cs-smoke', 'cs-dry', 'cs-full',
   'cl-call', 'model', 'model-calib', 'model-links', 'expert', 'author', 'run-row', 'run-draws', 'run-btn', 'progress', 'result', 'result-gate', 'windows', 'summary',
-  'menu-style', 'menu-logo', 'menu-layer', 'menu-workflow', 'menu-data', 'menu-close', 'menu-layouts', 'lay-steps', 'lay-palette', 'lay-placed', 'lay-reset', 'lay-done'];
+  'lay-steps', 'lay-palette', 'lay-placed', 'lay-reset', 'lay-done'];
 const missing = MUST.filter((t) => !VISITED.has(t));
 need(missing.length === 0, 'A: the tours cover every panel, tab and control group; missing ' + JSON.stringify(missing));
 const staticNotVisited = [...ALLTARGETS].filter((t) => !VISITED.has(t) && !MUST.includes(t));
@@ -564,7 +729,7 @@ c.setState({ src: 'synth', stage: 'flow', wf: 'infer' }); need(c.renderVals().sr
   // the list items that show a parameter with a value: each must name a found id
   for (const src of ['synth', 'demo']) for (const wf of WFS) { c.setState({ src, wf, layer: 'author', route: 'cluster', stage: 'flow', cfg: false });
     c.renderVals().flow.forEach((f) => { f.pick(); const v = c.renderVals();
-      [['cfgItems', 'name'], ['clRows', 'label'], ['loadItems', 'label'], ['hpRows', 'label'], ['clFolders', 'label'], ['rsItems', 'label'], ['clStages', 'label'], ['jobEx', 'label']]
+      [['cfgItems', 'name'], ['clRows', 'label'], ['fileRecs', 'label'], ['fileSims', 'label'], ['fileModel', 'label'], ['hpRows', 'label'], ['rangeRows', 'plain'], ['clFolders', 'label'], ['rsItems', 'label'], ['clStages', 'label'], ['jobEx', 'label']]
         .forEach(([k, lab]) => (v[k] || []).forEach((it) => { const id = it.pid || it.id; if (!id || !explainFor(XR1, id, 'guided').found) NOEX.add(k + ': ' + it[lab]); else PARAMS.add(id); })); }); }
   [...PARAMS].forEach((id) => { if (!explainFor(XR1, id, 'guided').found) NOEX.add('param ' + id + ' not in the texts'); });
   console.log('parameters shown with an explanation: ' + PARAMS.size + ' ids: ' + [...PARAMS].sort().join(', '));
@@ -582,7 +747,7 @@ need(MARKS.size === 0, 'F: no rendered text or aria-label shows a raw mark _{..}
   cc.setState({ wf: 'full', stage: 'arch' }); v = cc.renderVals(); const dr = v.hpRows.find((q) => q.id === 'dropout');
   need(dr && dr.value === '0.1', 'C: the illustrative model\'s dropout is 0.1, as the model builder\'s default (' + (dr && dr.value) + ')'); }
 // the mouse wheel (D-211)
-{ const cc = new M.Component({}); cc.setState({ entered: true, src: 'synth', wf: 'infer', stage: 'data', layer: 'guided' }); let v = cc.renderVals(); const T = cc._T;
+{ const cc = new M.Component({}); cc.setState({ entered: true, src: 'synth', wf: 'infer', stage: 'infer', layer: 'guided' }); let v = cc.renderVals(); const T = cc._T;
   const mk = () => { const L = []; return { L, addEventListener: (k, f, o) => L.push({ k, f, o }), removeEventListener: (k, f) => { const i = L.findIndex((q) => q.k === k && q.f === f); if (i >= 0) L.splice(i, 1); },
     getBoundingClientRect: () => ({ left: 100, top: 50, width: 600, height: 330 }) }; };
   const ras = mk(), sgl = mk(), prb = mk(); v.setRasterEl(ras); v.setSingleEl(sgl); v.setProbeEl(prb);
@@ -609,7 +774,7 @@ need(MARKS.size === 0, 'F: no rendered text or aria-label shows a raw mark _{..}
   need(bad === 0, 'W: the window stays inside the recording and at least 1 s long (the shortest any control gives) under 200 random wheel, drag and zoom events (' + bad + ' off)');
   need(pd > pd0 && pd >= 1, 'W: the wheel prevents the page scroll over a view (preventDefault on ' + pd + ' events, all on the views\' own listeners)');
   const rT = render(TOK, cc.renderVals()); let dbl = 0; for (let i = 0; i < TOK.length; i++) { const t = TOK[i]; if (t.attrs && (t.attrs['data-tour'] === 'raster' || t.attrs['data-tour'] === 'single') && /\{\{\s*fit\s*\}\}/.test(t.attrs.onDoubleClick || '')) dbl++; }
-  v = cc.renderVals(); cc.setState({ v0: 5, v1: 9 }); v = cc.renderVals(); v.fit(); need(dbl === 2 && win()[0] === 0 && win()[1] === T, 'W: double-click on the raster or the single electrode fits the whole recording');
+  v = cc.renderVals(); cc.setState({ v0: 5, v1: 9 }); v = cc.renderVals(); v.fit(); need(dbl === 1 && win()[0] === 0 && win()[1] === T, 'W: double-click on the raster fits the whole recording');
   // the probe
   cc.setState({ pzK: 1, pzX: 0, pzY: 0 }); let pw = 0, pbad = 0;
   for (let k = 0; k < 200; k++) { const st = cc.state, K = st.pzK || 1, ox = st.pzX || 0, oy = st.pzY || 0, cx = 100 + rnd() * 600, cy = 50 + rnd() * 330, fx = (cx - 100) / 600, fy = (cy - 50) / 330;
@@ -636,7 +801,7 @@ need(MARKS.size === 0, 'F: no rendered text or aria-label shows a raw mark _{..}
         if (Array.isArray(x)) x.forEach((y, i) => walk(y, q + '[' + i + ']')); else Object.keys(x).forEach((k) => { if (k !== 'clJson') walk(x[k], q + '.' + k); }); })(vv, w); };
     for (const src of ['demo', 'synth']) for (const wf of WFS) for (const layer of LAYERS) { const c = new C2({}); c.setState({ entered: true, src, wf, layer, stage: 'flow' });
       const picks = c.renderVals().flow.map((f) => f.pick);
-      for (const pk of [null].concat(picks)) { if (pk) pk(); for (const ex of [{}, { cfg: true }, { menu: true }, { pf: true }, { route: 'local' }, { route: 'cluster' }]) { c.setState(ex); look(c, [src, wf, layer, c.state.stage].join('/')); c.setState({ cfg: false, menu: false, pf: false, route: null }); } } }
+      for (const pk of [null].concat(picks)) { if (pk) pk(); for (const ex of [{}, { cfg: true }, { setOpen: true }, { pf: true }, { route: 'local' }, { route: 'cluster' }]) { c.setState(ex); look(c, [src, wf, layer, c.state.stage].join('/')); c.setState({ cfg: false, setOpen: false, pf: false, route: null }); } } }
     for (const layer of LAYERS) T.tours.forEach((t) => t.steps.forEach((st, i) => { const c = new C2({}); c.setState({ entered: true, src: 'synth', layer, tour: { id: t.id, i } }); look(c, 'tour ' + t.id + '/' + i + '/' + layer); }));
     return { hits, ns }; };
   const n0 = n, f0 = fails; const R1 = sens(null), R0 = sens({ A1: 'A1', A2: 'A2', A5: 'A5' }); if (fails === f0) n = n0;   // the markup's own checks were counted already
