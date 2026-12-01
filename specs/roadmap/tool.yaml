@@ -402,3 +402,12 @@ implementation:
     needs_theory: []
     needs_hpc: false
     jobs: []
+  - id: I75
+    title: "The fixes after the independent check of 2026-12-01"
+    summary: "session jobs report progress; the listing skips the store; suites take no machine lock"
+    block: 75
+    parent: S6
+    depends_on: [I71]
+    needs_theory: []
+    needs_hpc: false
+    jobs: []
