@@ -199,7 +199,7 @@
 <sc-if value="{{ p.tip }}" hint-placeholder-val="{{ false }}"><span class="wbp-tip" role="status" style="left: {{ p.tip.x }}px; top: {{ p.tip.y }}px">{{ p.tip.text }}</span></sc-if>
 </div>
 <sc-if value="{{ p.scale }}" hint-placeholder-val="{{ false }}"><div class="wbp-scale" data-tour="map-scale" style="height: {{ p.scale.h }}px"><span data-tour="map-scale-name">{{ p.scale.name }}</span><span class="wbp-sgrp"><span class="wbp-mono">{{ p.scale.lo }}</span><span class="wbp-ramp" aria-hidden="true"><sc-for list="{{ p.scale.steps }}" as="sw" hint-placeholder-count="7"><span style="background: {{ sw.c }}"></span></sc-for></span><span class="wbp-mono">{{ p.scale.hi }}</span></span><span class="wbp-mut" data-tour="map-removed">{{ p.scale.removed }}</span></div></sc-if>
-<sc-if value="{{ p.cap }}" hint-placeholder-val="{{ false }}"><div class="wbp-cap" data-tour="stats-caption" style="height: {{ p.cap.h }}px"><span>{{ p.cap.text }}</span><sc-if value="{{ p.cap.spans }}" hint-placeholder-val="{{ false }}"><br><span class="wbp-mono">{{ p.cap.spans }}</span></sc-if></div></sc-if>
+<sc-if value="{{ p.cap }}" hint-placeholder-val="{{ false }}"><div class="wbp-cap" data-tour="stats-caption" style="min-height: {{ p.cap.h }}px"><span>{{ p.cap.text }}</span><sc-if value="{{ p.cap.spans }}" hint-placeholder-val="{{ false }}"><br><span class="wbp-mono">{{ p.cap.spans }}</span></sc-if></div></sc-if>
 <sc-if value="{{ p.legend }}" hint-placeholder-val="{{ false }}"><div class="wbp-legend" data-tour="legend" style="height: {{ p.legend.h }}px"><sc-for list="{{ p.legend.items }}" as="lg" hint-placeholder-count="3"><span class="wbp-lgi" data-legend="{{ lg.id }}"><svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><rect x="2" y="2" width="12" height="12" fill="none" stroke="{{ lg.col }}" stroke-width="1.4" stroke-dasharray="{{ lg.dash }}"></rect><path d="{{ lg.cross }}" stroke="{{ lg.col }}" stroke-width="1.4"></path></svg><span>{{ lg.label }}</span></span></sc-for></div></sc-if>
 </div>
 <sc-if value="{{ p.moreOn }}" hint-placeholder-val="{{ false }}"><div class="wbp-pop" data-tour="popover" role="dialog" aria-label="{{ p.moreAria }}"><sc-for list="{{ p.opts }}" as="o" hint-placeholder-count="3"><div class="wbp-opt" data-opt="{{ o.id }}"><div class="wbp-ih"><span class="wbp-in">{{ o.name }}</span><span class="wbp-iv">{{ o.shown }}</span><sc-if value="{{ o.info.show }}" hint-placeholder-val="{{ false }}"><button type="button" class="wbp-i" aria-label="{{ o.info.aria }}" aria-pressed="{{ o.info.on }}" onClick="{{ o.info.go }}">i</button></sc-if></div>
@@ -350,9 +350,24 @@ _py(v) { if (v === null || v === undefined) return 'None'; if (v === true) retur
 _pretty(k) { var s = String(k).replace(/_/g, ' '); return s.charAt(0).toUpperCase() + s.slice(1); }
 
 // ------------------------------------------------------------------ the data layer (block 51)
+// The engine has ONE current recording (block 68): an open() that changes it is made only when nothing else is in
+// flight, and no other request is sent until it is done (the gate), so that no answer is ever of another recording.
+_quiet() { var d = this.props.data, api = this.props.api; return d.pending() === 0 && !(api.running && api.running() > 0) && !this.state.applyBusy; }
+_gateNow() { var r = this._recName(); if (!r) return false; var need = this._engineCur !== r || this._cmpList().some(function (n) { return !(this._opened || {})[n]; }, this);
+  if (!need) return false;
+  if (!this._switching) { if (this._quiet()) this._switch(r); else { var self = this; if (!this._timers.gate) this._timers.gate = setTimeout(function () { self._timers.gate = 0; self.forceUpdate(); }, 120); } }
+  return true; }
+_switch(r) { var self = this, api = this.props.api, todo = this._cmpList().filter(function (n) { return n !== r && !(self._opened || {})[n]; }), chain = Promise.resolve();
+  this._switching = true; this._opened = this._opened || {};
+  this._otherDesc = this._otherDesc || {};
+  todo.forEach(function (n) { chain = chain.then(function () { return api.call('workbench', 'open', { name: n }); }).then(function (dn) { self._opened[n] = true; self._otherDesc[n] = dn; }); });
+  chain.then(function () { return api.call('workbench', 'open', { name: r }); }).then(function () { self._engineCur = r; self._opened[r] = true; },
+    function (err) { self._switchErr = self._line(err && err.error ? err.error : err); self._engineCur = r; })
+    .then(function () { self._switching = false; self._inv(['wb-desc?']); self.forceUpdate(); }); }
 _get(key, method, args, job) { var api = this.props.api, self = this;
+  if (this._gate && key !== 'wb-recs?') return { state: 'computing', value: undefined, error: null };
   return this.props.data.get(key, function () { self._diag.jobs.push(method); return job ? api.job('workbench', method, args || {}) : api.call('workbench', method, args || {}); }); }
-_getF(key, fetch) { return this.props.data.get(key, fetch); }
+_getF(key, fetch) { if (this._gate) return { state: 'computing', value: undefined, error: null }; return this.props.data.get(key, fetch); }
 _prev(key) { return this.props.data.previous(key); }
 _inv(list) { var d = this.props.data; list.forEach(function (p) { d.invalidate(p); }); }
 _k(fam, o) { return 'wb-' + fam + '?' + JSON.stringify(o); }
@@ -362,7 +377,8 @@ _line(err) { return String(err || '').split('\n')[0]; }
 _recs() { var e = this._get('wb-recs?', 'recordings', {}); return e.state === 'ready' ? e.value : (this._prev('wb-recs?') || null); }
 _recName() { var R = this._recs(), s = this.state; if (!R || !R.length) return null; if (s.rec && R.some(function (r) { return r.name === s.rec; })) return s.rec; return R[0].name; }
 // describe() of the current recording, through open (which makes it the engine's current one and answers describe)
-_descE() { var r = this._recName(); if (!r) return null; return this._get(this._k('desc', { r: r }), 'open', { name: r }); }
+_descE() { var r = this._recName(); if (!r) return null; if (this._switchErr && this._engineCur === r) return { state: 'error', error: this._switchErr };
+  return this._get(this._k('desc', { r: r }), 'describe', {}); }
 // the description: the fresh answer, else (while it is asked again after a change) the last one of this recording
 _desc() { var e = this._descE(), r = this._recName(); if (e && e.state === 'ready' && e.value && e.value.name === r) return e.value;
   var p = this._prev(this._k('desc', {})); return p && p.name === r ? p : null; }
@@ -491,7 +507,8 @@ _complyE() { var d = this._desc(); if (!d || !this.state.shared) return null; va
   var args = { active: act }; if (act && p) args.sidecar_path = p; if (act && !this._ready()) return null;
   return this._get(this._k('comply', { r: d.name, a: act, p: act ? p : null }), 'compliance', args); }
 _cstate() { var e = this._complyE(); if (this.state.workflow === 'prepro') return 'off'; if (!e || e.state !== 'ready') return this.state.sidecar ? 'pending' : 'none'; return e.value.state; }
-_statusE() { var d = this._desc(); if (!d || !this._ready()) return null; return this._get(this._k('status', { r: d.name }), 'status', {}); }
+_has(m) { var I = this.props.info; return !!(I && I.methods && I.methods.workbench && I.methods.workbench.indexOf(m) >= 0); }
+_statusE() { var d = this._desc(); if (!d || !this._ready() || !this._has('status')) return null; return this._get(this._k('status', { r: d.name }), 'status', {}); }
 _statusV() { var e = this._statusE(); if (e && e.state === 'ready') return e.value; return this._prev(this._k('status', {})) || null; }
 _statusOf() { var st = this._statusV(), s = this._settings(), out = {}; if (st && st.status) return st.status;
   (s && s.excluded ? s.excluded : []).forEach(function (e) { out[e] = 'hand'; }); return out; }
@@ -599,13 +616,12 @@ _fmtStat(k, v) { if (v === null || v === undefined || !isFinite(v)) return '\u20
 _cmpList() { var R = this._recs() || [], s = this.state; return (s.cmp || []).filter(function (n) { return R.some(function (x) { return x.name === n; }); }); }
 // boxes over several recordings (block 68): each must be open and have its own detection in force over [t0,
 // min(t1, T_r)); a raw one is detected on that span first (a preview), the open one made current again after
-_boxesFetch(names, stats, sp) { var api = this.props.api, cur = names[0], others = names.slice(1), self = this;
-  var chain = Promise.resolve();
-  others.forEach(function (n) { chain = chain.then(function () { return api.call('workbench', 'open', { name: n }); }).then(function (dn) {
-    return api.call('workbench', 'open', { name: cur }).then(function () {
-      var T = dn.duration_s, det = dn.detected || {}, t1 = Math.min(sp.t1, T);
-      if (dn.kind !== 'raw' || T <= sp.t0 || det.scope === 'whole' || (det.scope === 'span' && det.span[0] <= sp.t0 + 1e-9 && t1 <= det.span[1] + 1e-9)) return null;
-      self._diag.jobs.push('detect-' + n); return api.job('workbench', 'detect', { t0: sp.t0, t1: t1, name: n }); }); }); });
+// boxes over several recordings (block 68): each must be open (done under the gate, _switch) and have its own
+// detection in force over [t0, min(t1, T_r)): a raw one is detected on that span first (a preview; detect(name)
+// changes nothing of the current recording), one shorter than t0 is left out by the engine
+_boxesFetch(names, stats, sp) { var api = this.props.api, self = this, chain = Promise.resolve();
+  names.slice(1).forEach(function (n) { var dn = (self._otherDesc || {})[n]; if (!dn || dn.kind !== 'raw' || dn.duration_s <= sp.t0) return;
+    chain = chain.then(function () { self._diag.jobs.push('detect-' + n); return api.job('workbench', 'detect', { t0: sp.t0, t1: Math.min(sp.t1, dn.duration_s), name: n }); }); });
   return chain.then(function () { self._diag.jobs.push('boxes'); return api.call('workbench', 'boxes', { stats: stats, names: names, t0: sp.t0, t1: sp.t1 }); }); }
 _mapFoot() { var q = this._stat(), u = q ? this._statUnit(q) : '', L = this.state.mapLH;
   return { name: q ? this._name(q.id) + (u ? ' [' + u + ']' : '') : '', lo: L && L.lo !== null ? this._fmtStat(q.key, L.lo) : '', hi: L && L.hi !== null ? this._fmtStat(q.key, L.hi) + (u ? '\u00a0' + u : '') : '',
@@ -721,7 +737,7 @@ _metaVals() {
 }
 _stepTitle(step) { var LB = this.state.shared.labels.steps || {}, n = step.name, p = step.params || {}, L = LB[n] || LB[step['class']] || {};
   if (n === 'bandpass_filter') return 'Band-pass ' + this._f6(p.freq_min) + '\u2013' + this._f6(p.freq_max) + ' Hz, order ' + p.filter_order;
-  if (n === 'common_reference') { var by = Array.isArray(p.groups) && p.groups.length ? 'per probe row' : 'over all channels'; return 'Reference: ' + (p.operator || '') + ' ' + by; }
+  if (n === 'common_reference') { var by = p.by === 'probe_row' || (Array.isArray(p.groups) && p.groups.length) ? 'per probe row' : 'over all channels'; return 'Reference: ' + (p.operator || '') + ' ' + by; }
   return L.name || this._pretty(n); }
 _stateVals() {
   var self = this, d = this._desc(), li = this._li(), LB = this.state.shared.labels;
@@ -751,7 +767,7 @@ _settingsVals() {
   G.push({ tour: 'group-source', title: 'Source', items: [
     item('selected_recording', { shown: d.name, chips: R.length > 1 ? R.map(function (x) { return chip('rec:' + x.name, x.name, x.name === d.name, function () { self._pickRec(x.name); }, false); }) : [],
       note: li >= 1 ? (R.filter(function (x) { return x.name === d.name; })[0] || {}).path || '' : '' }),
-    item('source_kind', { shown: raw ? 'voltage' : 'spike trains' }) ] });
+    item('source_kind', { shown: raw ? 'voltage' : 'spike trains', note: 'Not in this version: the tutorials, dragging panels, the other workflows; My arrangement is kept in this browser only.' }) ] });
   if (raw) {
     var bpOn = !!bp, B = bp ? bp.params : { freq_min: 300, freq_max: 3000, filter_order: 2 };
     var bpBuild = function (k) { return function (x) { var p = Object.assign({}, B); p[k] = x; return { preprocessing: self._chainWith({ name: 'bandpass_filter', params: p }, ref) }; }; };
@@ -862,7 +878,7 @@ renderVals() {
     railItems: [], sheetOn: false, panels: [], noPanels: false, exBar: { on: false }, exSheet: { on: false }, sb: { rec: '', span: '', chips: [], mark: '', busy: false, word: '', spinVis: 'hidden' } };
   if (s.sharedErr) return Object.assign(base, empty, { pageLine: 'The shared tables cannot be read: ' + s.sharedErr });
   if (!s.shared || !this.props.colors) return Object.assign(base, empty, { pageLine: 'Computing' });
-  var recsE = this._get('wb-recs?', 'recordings', {});
+  this._gate = false; var recsE = this._get('wb-recs?', 'recordings', {}); this._gate = this._gateNow();
   if (recsE.state === 'error') return Object.assign(base, empty, { pageLine: this._line(recsE.error) });
   var R = this._recs() || [], rname = this._recName(), de = this._descE(), d = this._desc();
   if (recsE.state === 'ready' && !R.length) return Object.assign(base, empty, { pageLine: 'The folder holds no recording the adapter reads.' });
@@ -916,7 +932,7 @@ renderVals() {
       if (id === 'map') { var F = self._mapFoot(), sr = self._scaleRows(body.w), q = self._stat(), C = self._C();
         scale = { h: g.scaleH * sr, name: F.name, lo: F.lo, hi: F.hi, removed: F.removed, steps: (C[q.fam] || []).map(function (c) { return { c: c }; }) }; foot = scale.h; }
       var spec = { state: 'empty' }, isCanvas = id !== 'checks';
-      if (id === 'stats') { var bx = self._boxesFoot(); cap = bx; foot = cap.h; }
+      if (id === 'stats') { var bx = self._boxesFoot(body.w); cap = bx; foot = cap.h; }
       var drawH = body.h - foot;
       if (isCanvas) spec = self._panelSpec(id, { w: body.w, h: Math.max(40, drawH) });
       var scroll = false, fullH = drawH;
@@ -953,16 +969,19 @@ renderVals() {
   void li;
   return vals;
 }
-_boxesFoot() { var self = this, d = this._desc(), sp = this._span(), L = this._cmpList(), txt = 'box: quartiles \u00b7 line: median \u00b7 whiskers: 1.5 IQR \u00b7 dots: electrodes', spans = '';
+_boxesFoot(bw) { var self = this, d = this._desc(), sp = this._span(), L = this._cmpList(), txt = 'box: quartiles \u00b7 line: median \u00b7 whiskers: 1.5 IQR \u00b7 dots: electrodes', spans = '';
   if (d && sp && L.filter(function (n) { return n !== d.name; }).length) { var key = this._k('boxes', { r: d.name, t0: sp.t0, t1: sp.t1, n: [d.name].concat(L.filter(function (n) { return n !== d.name; })), st: this._boxStats() });
     var e = this.props.data.get(key, function () { return self._boxesFetch([d.name].concat(L.filter(function (n) { return n !== d.name; })), self._boxStats(), sp); });
     if (e.state === 'ready' && e.value.spans) spans = Object.keys(e.value.spans).map(function (n) { var q = e.value.spans[n]; return n + ' ' + (q ? self._f6(q[0]) + '\u2013' + self._f6(q[1]) + ' s' : 'left out'); }).join(' \u00b7 '); }
-  var w = this.state.cw, lines = 1 + (spans ? 1 : 0) + ((txt.length * 5.6 > Math.max(200, w / 2.6)) ? 1 : 0);
+  // the caption's lines at the panel's width (Lato 10.5 px: about 5.6 px a character, mono 6.4), so that the panel's
+  // height counts them (G7) and nothing is cut
+  var room = Math.max(60, bw - 16), lines = Math.ceil(txt.length * 5.6 / room) + (spans ? Math.ceil(spans.length * 6.4 / room) : 0);
   return { text: txt, spans: spans, h: 6 + 13 * lines }; }
 _prov(id, spec) { var d = this._desc(); if (!d || id === 'checks' || id === 'probe') return '';
   if (spec.state === 'computing') return ''; if (spec.state !== 'ready') return '';
   if (id === 'raster' && this._rView() === 'raw') { var dt = spec.draw.data; return dt && dt.exact === false ? 'from the saved envelope' : 'computed now'; }
   var det = d.detected || {}; if (d.kind !== 'raw') return 'read from the file';
-  return det.scope === 'whole' ? 'whole recording' : 'preview of the span'; }
+  var se = this._get(this._k('state', { r: d.name }), 'state', {}), saved = se.state === 'ready' && se.value.steps[0] && se.value.steps[0].saved;
+  return det.scope === 'whole' ? (saved ? 'whole recording \u00b7 saved' : 'whole recording \u00b7 computed now') : 'preview of the span \u00b7 computed now'; }
 }
 </script>

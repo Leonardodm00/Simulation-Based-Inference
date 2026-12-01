@@ -170,6 +170,8 @@ def _clean_console(obs):
     for m in obs["console"]:
         if m["type"] not in ("error", "pageerror", "assert", "warning", "warn"):
             continue
+        if m["text"].startswith("Canvas2D: Multiple readback operations using getImageData"):
+            continue      # the check's own audit reads the canvases' pixels back (getImageData), not the page
         st = re.search(r"Failed to load resource: the server responded with a status of (\d+)", m["text"])
         path = m.get("url", "")[len(obs["base"]):]
         if st and st.group(1) in ("400", "409") and (path.startswith("/api/call/workbench/")
@@ -346,8 +348,8 @@ def test_t53c_work():
     assert "Band-pass 300" in pre["chain"] and "Reference: average per probe row" in pre["chain"], pre["chain"]
     # the refused band
     rf = st["refused"]
-    try:
-        wb.set_settings({"preprocessing": [{"name": "bandpass_filter", "params": {"freq_min": 50.0, "freq_max": 3000.0, "filter_order": 2}},
+    try:   # the same call the page made: the typed number travels as the JSON number 50
+        wb.set_settings({"preprocessing": [{"name": "bandpass_filter", "params": {"freq_min": 50, "freq_max": 3000.0, "filter_order": 2}},
                                            {"name": "common_reference", "params": {"operator": "average", "by": "probe_row"}}]})
         raise AssertionError("the engine accepts a band below 100 Hz")
     except ValueError as exc:
@@ -433,6 +435,8 @@ def test_t53c_work():
 def test_t53d_trains():
     _need_browser()
     wb = _engine("trains")
+    wb.open("trains_C")
+    wb.set_settings({"extraction": dict(T68.EXTRACTION), "W": 25})   # regions the 8 electrodes can form
     obs = _phase("trains", wb)
     _clean_console(obs)
     st = obs["steps"]

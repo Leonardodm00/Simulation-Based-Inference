@@ -220,6 +220,7 @@ async function phaseRest(D) {
   obs.steps.numbers = { everything: (await state(D)).wb.panels, span: await D.evaluate(text('[data-tour=status-span]')) };
   await click(D, '[data-tour=rail-arrange]'); await click(D, '[data-preset=Windows]'); await click(D, '[data-tour=sheet-close]'); await idle(D);
   obs.steps.numbers.windows = (await state(D)).wb.panels;
+  await click(D, '[data-tour=rail-arrange]'); await click(D, '[data-preset=Everything]'); await click(D, '[data-tour=sheet-close]'); await idle(D);
   // the four layers: what each shows and hides
   obs.steps.layers = {};
   for (const L of ['guided', 'standard', 'expert', 'author']) {
