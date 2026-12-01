@@ -11,6 +11,9 @@ Checks
     test_t49c_exclusion      T49c: excluded electrodes as silent ones for the partition
     test_t49d_windows        T49d: the windows of a span; infer equals block 45's on them
     test_t49e_record         T49e: refusals; the result's keys; JSON-serialisable
+    test_t49f_progress       T49f (block 75, F1): the progress records of windows and infer
+                             (operation, stages, order); jobs through block 50's app end done
+                             with the direct call's result
 
 Run
     SBIX_CLONE=<the Sbi-extractor's checkout> PYTHONDONTWRITEBYTECODE=1 \
@@ -558,11 +561,98 @@ def test_t49e_record():
           % (no_ext, len(res), res["excluded"], T, ws))
 
 
+# ------------------------------------------------------------ T49f
+
+def _poll_job(cl, h, jid, limit_s=600.0):
+    t_end = time.time() + limit_s
+    while True:
+        st = cl.get("/api/jobs/" + jid, headers=h).get_json()
+        if st["state"] in ("done", "failed", "cancelled") or time.time() > t_end:
+            return st
+        time.sleep(0.1)
+
+
+def test_t49f_progress():
+    """T49f: block 49's amendment 2 (block 75, F1): windows and infer report
+    block 71's record (operation, stages, order); their values do not depend
+    on it; as jobs through block 50's app on the real session they end done
+    with the result a direct call gives."""
+    from sbitool import progress as PG
+    from sbitool import server as SV
+    from sbitool import session
+    c = _case()
+    S = _session()
+    T = c["n_samples"] / FS
+    M = int(S._bundle.manifest["M"])
+    members = ["member %d of %d" % (k, M) for k in range(1, M + 1)]
+
+    def stages_of(recs):
+        seen = []
+        for r in recs:
+            if not seen or seen[-1] != r["stage"]:
+                seen.append(r["stage"])
+        return seen
+
+    def check(recs, op, stages):
+        assert recs, "no record given to progress"
+        for r in recs:
+            assert tuple(r) == PG.RECORD_KEYS, tuple(r)
+            assert r["operation"] == op and r["n_stages"] == len(stages), r
+            assert r["stage"] == stages[r["stage_index"] - 1], r
+            assert r["total"] == 1 and r["done"] in (0, 1), r
+            json.dumps(r, allow_nan=False)
+        idx = [r["stage_index"] for r in recs]
+        assert idx == sorted(idx), idx
+        assert stages_of(recs) == list(stages), (stages_of(recs), stages)
+        assert recs[-1]["done"] == 1 and recs[-1]["remaining_s"] == 0.0, recs[-1]
+
+    # windows: three stages, the first call computes them, the second finds them kept
+    recs = []
+    w = S.windows(0.0, T, progress=recs.append)
+    check(recs, "windows", ("regions", "trace", "cut"))
+    assert w == S.windows(0.0, T) == _session().windows(0.0, T)
+    recs2 = []
+    S.windows(0.0, T, progress=recs2.append)
+    check(recs2, "windows", ("regions", "trace", "cut"))
+    # a refused span: refused before any record
+    recs3 = []
+    _refused(lambda: S.windows(0.0, T + 1.0, progress=recs3.append))
+    assert recs3 == [], recs3
+    _refused(lambda: S.windows(progress=5), ["progress"])
+    # infer: one stage per member, the values unchanged
+    recs = []
+    got = S.infer(0.0, T, n_post=M, progress=recs.append)
+    check(recs, "infer", members)
+    assert got == S.infer(0.0, T, n_post=M)
+    # as jobs through block 50's app (the worker passes progress=)
+    app = SV.create_app({"session": S}, "tok")
+    cl = app.test_client()
+    h = {SV.TOKEN_HEADER: "tok"}
+    for method, args, direct in (("windows", {"t0": 0.0, "t1": T}, w),
+                                 ("infer", {"t0": 0.0, "t1": T, "n_post": M}, got)):
+        r = cl.post("/api/jobs", data=json.dumps({"engine": "session", "method": method,
+                                                  "args": args}),
+                    headers=h, content_type="application/json")
+        assert r.status_code == 202, (r.status_code, r.get_data(as_text=True))
+        st = _poll_job(cl, h, r.get_json()["job"])
+        assert st["state"] == "done", st
+        assert st["result"] == json.loads(json.dumps(SV.encode(direct))), method
+        last = st["progress"]
+        assert last["operation"] == method and last["stage_index"] == last["n_stages"], last
+        assert last["done"] == 1, last
+    assert session.RESULT_KEYS == tuple(got)
+    print("[T49f] windows: stages %s (twice; a bad span refused with no record); infer: %s, "
+          "each of total 1 (infer.run has no hook per member, window or batch); values "
+          "unchanged; both as jobs through block 50's app: done, results equal to direct calls"
+          % (stages_of(recs2), members))
+
+
 CHECKS = [("test_t49a_describe", test_t49a_describe),
           ("test_t49b_statistics", test_t49b_statistics),
           ("test_t49c_exclusion", test_t49c_exclusion),
           ("test_t49d_windows", test_t49d_windows),
-          ("test_t49e_record", test_t49e_record)]
+          ("test_t49e_record", test_t49e_record),
+          ("test_t49f_progress", test_t49f_progress)]
 
 
 def main():

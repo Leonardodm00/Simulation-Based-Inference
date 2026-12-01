@@ -1,0 +1,17 @@
+# The packages the modules of sbitool/ import (specs/SPEC.md block 75, F7),
+# one per line, not pinned; the comment is the version tested here (Python 3.13.18).
+# The pipeline's modules that sbitool loads from hpc/ (the evaluation, the model)
+# keep their own list in hpc/requirements.txt.
+numpy  # tested with 2.5.3
+scipy  # tested with 1.18.1
+torch  # tested with 2.15.0
+sbi  # tested with 0.27.0
+zuko  # tested with 1.6.0
+safetensors  # tested with 0.8.0
+PyYAML  # tested with 6.0.3
+spikeinterface  # tested with 0.106.0
+probeinterface  # tested with 0.5.0
+Flask  # tested with 3.1.3
+Werkzeug  # tested with 3.1.9
+tqdm  # tested with 4.70.1
+matplotlib  # tested with 3.11.2

@@ -17,6 +17,10 @@ finds there; nothing is read beyond `os.stat` and the adapter's own discovery.
   (required: the format is never guessed), a file or a folder (a SpikeInterface
   recording may be saved as a folder); `options` must hold `reader`.
 
+The store's folder is never listed (block 75, F2): a path whose base name is
+`sbitool.cache.STORE_DIR` ("sbitool_cache", where `cache.default_root` puts a
+recording's saved results) is left out, for both adapters.
+
 `size_bytes`, `mtime_ns`: of a file, its own; of a folder, the sum of the sizes
 and the largest mtime over the regular files under it (recursively), as
 `_stat_source` computes them; the cache (block 58, `sbitool.cache`) identifies a
@@ -112,7 +116,8 @@ def list_recordings(folder, adapter, pattern=None, **options):
     ListingError (a ValueError) for an unknown adapter, a folder that does not
     exist, a missing `pattern` or `reader` (spikeinterface), a `pattern` given
     to "ptrain" (its files are named by the option `ptrain_name_pattern`), a
-    name pattern the extractor refuses, and two entries of one name."""
+    name pattern the extractor refuses, and two entries of one name. A path
+    whose base name is cache.STORE_DIR (the store's folder) is never listed."""
     if adapter not in ADAPTERS:
         raise ListingError("unknown recording adapter %r; the adapters are %s"
                            % (adapter, ", ".join(ADAPTERS)))
@@ -126,6 +131,8 @@ def list_recordings(folder, adapter, pattern=None, **options):
         paths = _ptrain_paths(folder, options)
     else:
         paths = _si_paths(folder, pattern, options)
+    from sbitool.cache import STORE_DIR     # here: sbitool.cache imports this module
+    paths = [p for p in paths if os.path.basename(os.path.normpath(p)) != STORE_DIR]
     entries, seen = [], {}
     for p in paths:
         p = os.path.abspath(p)

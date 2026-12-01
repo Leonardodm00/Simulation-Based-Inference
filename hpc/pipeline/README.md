@@ -1349,7 +1349,7 @@ cd ~/SBI && eval "$(conda shell.bash hook)" && conda activate sbi_export && { mo
 #     prints an ImportError instead, stop and paste it (nothing is installed by this line)
 cd ~/SBI && eval "$(conda shell.bash hook)" && conda activate sbi_env && python3 -c "import sys, safetensors, yaml; print('packages ok', sys.version.split()[0], safetensors.__version__, yaml.__version__)"
 
-# T3. the cluster-side check of the tool (no training; a few seconds); pass line: "4 of 4 checks pass". Paste
+# T3. the cluster-side check of the tool (no training; a few seconds); pass line: "6 of 6 checks pass". Paste
 #     the table if it differs (a SKIP names what is missing)
 cd ~/SBI && python3 sbitool/tests/test_smoke_tool_schema.py 2>&1 | tail -8
 

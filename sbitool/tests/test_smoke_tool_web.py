@@ -131,8 +131,17 @@ def _puppeteer_dir():
 
 
 def _heavy(cmd):
-    """`cmd` under the machine's lock for heavy work, when flock exists."""
-    return (["flock", "/tmp/heavy.lock"] + cmd) if shutil.which("flock") else cmd
+    """`cmd`, wrapped in `flock <file>` only when the environment variable
+    SBITOOL_TEST_LOCK names a lock file (a machine's lock for heavy work) and
+    SBITOOL_TEST_LOCK_HELD is not set (when it is, the caller already holds
+    the lock, and taking it again would wait on the caller forever). Without
+    SBITOOL_TEST_LOCK, no lock: the package's suites never take a lock of
+    their own (block 75, F3). As before, no lock either when `flock` is not
+    on the PATH."""
+    lock = os.environ.get("SBITOOL_TEST_LOCK")
+    if not lock or os.environ.get("SBITOOL_TEST_LOCK_HELD") or not shutil.which("flock"):
+        return list(cmd)
+    return ["flock", lock] + list(cmd)
 
 
 # ------------------------------------------------------------------ checks
