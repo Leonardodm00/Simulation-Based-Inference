@@ -47,7 +47,8 @@ METHODS = {
                   "kde", "histogram", "map", "boxes", "regions", "trace", "window_bands",
                   "configuration", "compliance", "state", "status", "burst_sizes"),
     "session": ("describe", "spikes", "statistics", "bursts", "set_excluded", "excluded",
-                "subregions", "traces", "windows", "infer"),
+                "subregions", "traces", "windows", "infer",
+                "inferred", "window_posteriors", "window_posterior", "model", "reproduce"),
 }
 LONG = {"workbench": ("detect", "raw_view"), "session": ("windows", "infer")}
 
