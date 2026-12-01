@@ -388,7 +388,7 @@ renderVals() {
       setCanvas: self._cvRef(p.id), cvW: Lp.cvW, cvH: Lp.cvH, aria: p.title + '. ' + v.text, showCv: !na, canClick: p.id === 'sbcgrid' ? 'pointer' : 'default',
       click: function (e) { if (p.id !== 'sbcgrid') return; var r = (self._recs || {}).sbcgrid, bb = e.currentTarget.getBoundingClientRect(), x = e.clientX - bb.left, y = e.clientY - bb.top;
         ((r && r.hits) || []).forEach(function (h) { if (x >= h.x && x <= h.x + h.w && y >= h.y && y <= h.y + h.h) self.setState({ param: h.k }); }); },
-      hasEmpty: na, emptyTitle: 'Not available yet', emptyText: 'TARP is not among the cluster\'s results (whether the pipeline computes it is not verified). It needs only the model and the held-out simulations.',
+      hasEmpty: na, emptyTitle: 'Not available yet', emptyText: 'TARP is not among the cluster\'s results loaded here (the pipeline has the function, npe_diagnostics.tarp; whether its runs record the curve is not verified). It needs only the model and the held-out simulations.',
       waiting: wait, waitLabel: 'Computing',
       hasLegend: Lp.legH > 0 && !na, legH: Lp.legH, legend: self._legendOf(p).map(function (l) { return { label: l.label, hasSvg: l.kind !== 'n' && l.kind !== 'ramp', isN: l.kind === 'n', notN: l.kind !== 'n', isLine: l.kind === 'line', isBand: l.kind === 'band', isDot: l.kind === 'dot', isSquare: l.kind === 'square', isTri: l.kind === 'tri', isDiamond: l.kind === 'diamond', isRamp: l.kind === 'ramp', col: l.col, dash: l.dash }; }),
       ramp: C.seq.map((c) => ({ c: c })),
