@@ -1,0 +1,266 @@
+{
+ "frame": "/home/claude/work/frames_d232/post/Posteriors.dc.html",
+ "sizes": [
+  "1440x900",
+  "1280x800",
+  "1100x760"
+ ],
+ "props": {
+  "layer": "guided"
+ },
+ "steps": [
+  {
+   "name": "rest",
+   "wait": "idle",
+   "screenshot": true,
+   "audit": true
+  },
+  {
+   "name": "settings",
+   "click": "tour:settings-open",
+   "check": {
+    "exists": [
+     "tour:settings-menu"
+    ]
+   },
+   "screenshot": true,
+   "audit": true
+  },
+  {
+   "name": "close",
+   "key": "Escape",
+   "check": {
+    "absent": [
+     "tour:settings-menu"
+    ]
+   }
+  },
+  {
+   "name": "running",
+   "click": "tour:infer-run",
+   "wait": 1200,
+   "screenshot": true,
+   "audit": true
+  },
+  {
+   "name": "ran",
+   "wait": 3500,
+   "check": {
+    "exists": [
+     "tour:verdict-misspec"
+    ]
+   },
+   "screenshot": true,
+   "audit": true
+  },
+  {
+   "name": "runpanel",
+   "click": "tour:route-open",
+   "check": {
+    "exists": [
+     "tour:run-panel"
+    ]
+   },
+   "screenshot": true,
+   "audit": true
+  },
+  {
+   "name": "hpc",
+   "click": "tour:route-hpc",
+   "check": {
+    "exists": [
+     "tour:run-job"
+    ]
+   },
+   "screenshot": true,
+   "audit": true
+  },
+  {
+   "name": "local",
+   "click": "tour:route-local"
+  },
+  {
+   "name": "closerp",
+   "key": "Escape",
+   "check": {
+    "absent": [
+     "tour:run-panel"
+    ]
+   }
+  },
+  {
+   "name": "verdict-info-misspec",
+   "click": "tour:info-misspec",
+   "check": {
+    "exists": [
+     "tour:info-card"
+    ]
+   },
+   "screenshot": true,
+   "audit": true
+  },
+  {
+   "name": "x",
+   "key": "Escape"
+  },
+  {
+   "name": "verdict-info-marginals",
+   "click": "tour:info-marginals",
+   "check": {
+    "exists": [
+     "tour:info-card"
+    ]
+   },
+   "screenshot": true,
+   "audit": true
+  },
+  {
+   "name": "x",
+   "key": "Escape"
+  },
+  {
+   "name": "verdict-more-marginals",
+   "click": "tour:more-marginals",
+   "check": {
+    "exists": [
+     "tour:popover"
+    ]
+   },
+   "screenshot": true,
+   "audit": true
+  },
+  {
+   "name": "x",
+   "key": "Escape"
+  },
+  {
+   "name": "verdict-info-windows",
+   "click": "tour:info-windows",
+   "check": {
+    "exists": [
+     "tour:info-card"
+    ]
+   },
+   "screenshot": true,
+   "audit": true
+  },
+  {
+   "name": "x",
+   "key": "Escape"
+  },
+  {
+   "name": "verdict-more-windows",
+   "click": "tour:more-windows",
+   "check": {
+    "exists": [
+     "tour:popover"
+    ]
+   },
+   "screenshot": true,
+   "audit": true
+  },
+  {
+   "name": "x",
+   "key": "Escape"
+  },
+  {
+   "name": "verdict-expand",
+   "click": "tour:expand-windows",
+   "screenshot": true,
+   "audit": true
+  },
+  {
+   "name": "x",
+   "key": "Escape"
+  },
+  {
+   "name": "verdict-again",
+   "click": "tour:preset-verdict"
+  },
+  {
+   "name": "window-open",
+   "eval": "(function(){var c=document.querySelector('[data-tour=\"panel-windows\"] canvas.wb-cv');var r=c.getBoundingClientRect();var x=r.left+46+(2*2.56+0.512)/30*(r.width-46-84);for(var y=r.top+30;y<r.bottom-20;y+=3){c.dispatchEvent(new MouseEvent('click',{clientX:x,clientY:y,bubbles:true}));if(document.querySelector('[data-tour=\"window-card\"]'))return 'opened at '+Math.round(y-r.top);}return 'none';})()"
+  },
+  {
+   "name": "window",
+   "wait": "idle",
+   "check": {
+    "exists": [
+     "tour:window-card"
+    ]
+   },
+   "screenshot": true,
+   "audit": true
+  },
+  {
+   "name": "x",
+   "key": "Escape"
+  },
+  {
+   "name": "mis",
+   "click": "tour:example-mis",
+   "check": {
+    "exists": [
+     "tour:flagmark-marginals"
+    ]
+   },
+   "screenshot": true,
+   "audit": true
+  },
+  {
+   "name": "arrange",
+   "click": "tour:rail-arrange",
+   "check": {
+    "exists": [
+     "tour:page-arrange"
+    ]
+   },
+   "screenshot": true,
+   "audit": true
+  },
+  {
+   "name": "tours",
+   "click": "tour:tutorials",
+   "check": {
+    "exists": [
+     "tour:tour-list"
+    ]
+   },
+   "screenshot": true,
+   "audit": true
+  },
+  {
+   "name": "closepage",
+   "click": "tour:sheet-close"
+  },
+  {
+   "name": "collapse",
+   "click": "tour:rmenu-collapse",
+   "check": {
+    "exists": [
+     "tour:rmenu-strip"
+    ]
+   },
+   "screenshot": true,
+   "audit": true
+  },
+  {
+   "name": "expandmenu",
+   "click": "tour:rmenu-expand"
+  },
+  {
+   "name": "explain",
+   "click": "tour:settings-open"
+  },
+  {
+   "name": "explain-on",
+   "click": "tour:settings-explain"
+  },
+  {
+   "name": "explained",
+   "key": "Escape",
+   "screenshot": true,
+   "audit": true
+  }
+ ]
+}

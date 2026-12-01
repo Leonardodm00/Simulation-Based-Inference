@@ -1,0 +1,1003 @@
+{
+ "frame": "/home/claude/work/frames_d232/post/Posteriors.dc.html",
+ "sizes": [
+  "1440x900",
+  "1100x760"
+ ],
+ "props": {
+  "layer": "guided"
+ },
+ "steps": [
+  {
+   "name": "read-list",
+   "click": "tour:tutorials"
+  },
+  {
+   "name": "read-start",
+   "click": "tour:tour-read",
+   "check": {
+    "exists": [
+     "tour:coach"
+    ]
+   }
+  },
+  {
+   "name": "read-00",
+   "check": {
+    "exists": [
+     "tour:centre"
+    ]
+   },
+   "screenshot": true,
+   "audit": true
+  },
+  {
+   "name": "read-00-next",
+   "click": "tour:tour-next"
+  },
+  {
+   "name": "read-01-do",
+   "click": "tour:tour-do",
+   "waitMax": 20000
+  },
+  {
+   "name": "read-01-wait",
+   "wait": 1500
+  },
+  {
+   "name": "read-01",
+   "check": {
+    "exists": [
+     "tour:infer-run"
+    ]
+   },
+   "screenshot": true,
+   "audit": true
+  },
+  {
+   "name": "read-01-next",
+   "click": "tour:tour-next"
+  },
+  {
+   "name": "read-02",
+   "check": {
+    "exists": [
+     "tour:panel-misspec"
+    ]
+   },
+   "screenshot": true,
+   "audit": true
+  },
+  {
+   "name": "read-02-next",
+   "click": "tour:tour-next"
+  },
+  {
+   "name": "read-03-do",
+   "click": "tour:tour-do",
+   "waitMax": 20000
+  },
+  {
+   "name": "read-03-wait",
+   "wait": 1500
+  },
+  {
+   "name": "read-03",
+   "check": {
+    "exists": [
+     "tour:info-misspec"
+    ]
+   },
+   "screenshot": true,
+   "audit": true
+  },
+  {
+   "name": "read-03-next",
+   "click": "tour:tour-next"
+  },
+  {
+   "name": "read-04-do",
+   "click": "tour:tour-do",
+   "waitMax": 20000
+  },
+  {
+   "name": "read-04-wait",
+   "wait": 1500
+  },
+  {
+   "name": "read-04",
+   "check": {
+    "exists": [
+     "tour:panel-marginals"
+    ]
+   },
+   "screenshot": true,
+   "audit": true
+  },
+  {
+   "name": "read-04-next",
+   "click": "tour:tour-next"
+  },
+  {
+   "name": "read-05",
+   "check": {
+    "exists": [
+     "tour:panel-windows"
+    ]
+   },
+   "screenshot": true,
+   "audit": true
+  },
+  {
+   "name": "read-05-next",
+   "click": "tour:tour-next"
+  },
+  {
+   "name": "read-06-do",
+   "click": "tour:tour-do",
+   "waitMax": 20000
+  },
+  {
+   "name": "read-06-wait",
+   "wait": 1500
+  },
+  {
+   "name": "read-06",
+   "check": {
+    "exists": [
+     "tour:timenav"
+    ]
+   },
+   "screenshot": true,
+   "audit": true
+  },
+  {
+   "name": "read-06-next",
+   "click": "tour:tour-next"
+  },
+  {
+   "name": "read-07-do",
+   "click": "tour:tour-do",
+   "waitMax": 20000
+  },
+  {
+   "name": "read-07-wait",
+   "wait": 1500
+  },
+  {
+   "name": "read-07",
+   "check": {
+    "exists": [
+     "tour:example-switch"
+    ]
+   },
+   "screenshot": true,
+   "audit": true
+  },
+  {
+   "name": "read-07-next",
+   "click": "tour:tour-next"
+  },
+  {
+   "name": "read-08",
+   "check": {
+    "exists": [
+     "tour:flagmark-marginals"
+    ]
+   },
+   "screenshot": true,
+   "audit": true
+  },
+  {
+   "name": "read-08-next",
+   "click": "tour:tour-next"
+  },
+  {
+   "name": "read-09-do",
+   "click": "tour:tour-do",
+   "waitMax": 20000
+  },
+  {
+   "name": "read-09-wait",
+   "wait": 1500
+  },
+  {
+   "name": "read-09",
+   "check": {
+    "exists": [
+     "tour:example-switch"
+    ]
+   },
+   "screenshot": true,
+   "audit": true
+  },
+  {
+   "name": "read-end",
+   "click": "text:End"
+  },
+  {
+   "name": "menu-list",
+   "click": "tour:tutorials"
+  },
+  {
+   "name": "menu-start",
+   "click": "tour:tour-menu",
+   "check": {
+    "exists": [
+     "tour:coach"
+    ]
+   }
+  },
+  {
+   "name": "menu-00",
+   "check": {
+    "exists": [
+     "tour:rmenu-infer"
+    ]
+   },
+   "screenshot": true,
+   "audit": true
+  },
+  {
+   "name": "menu-00-next",
+   "click": "tour:tour-next"
+  },
+  {
+   "name": "menu-01-do",
+   "click": "tour:tour-do",
+   "waitMax": 20000
+  },
+  {
+   "name": "menu-01-wait",
+   "wait": 1500
+  },
+  {
+   "name": "menu-01",
+   "check": {
+    "exists": [
+     "tour:span-nav"
+    ]
+   },
+   "screenshot": true,
+   "audit": true
+  },
+  {
+   "name": "menu-01-next",
+   "click": "tour:tour-next"
+  },
+  {
+   "name": "menu-02",
+   "check": {
+    "exists": [
+     "tour:link-processing"
+    ]
+   },
+   "screenshot": true,
+   "audit": true
+  },
+  {
+   "name": "menu-02-next",
+   "click": "tour:tour-next"
+  },
+  {
+   "name": "menu-03-do",
+   "click": "tour:tour-do",
+   "waitMax": 20000
+  },
+  {
+   "name": "menu-03-wait",
+   "wait": 1500
+  },
+  {
+   "name": "menu-03",
+   "check": {
+    "exists": [
+     "tour:draws"
+    ]
+   },
+   "screenshot": true,
+   "audit": true
+  },
+  {
+   "name": "menu-03-next",
+   "click": "tour:tour-next"
+  },
+  {
+   "name": "menu-04",
+   "check": {
+    "exists": [
+     "tour:seed"
+    ]
+   },
+   "screenshot": true,
+   "audit": true
+  },
+  {
+   "name": "menu-04-next",
+   "click": "tour:tour-next"
+  },
+  {
+   "name": "menu-05-do",
+   "click": "tour:tour-do",
+   "waitMax": 20000
+  },
+  {
+   "name": "menu-05-wait",
+   "wait": 1500
+  },
+  {
+   "name": "menu-05",
+   "check": {
+    "exists": [
+     "tour:infer-run"
+    ]
+   },
+   "screenshot": true,
+   "audit": true
+  },
+  {
+   "name": "menu-05-next",
+   "click": "tour:tour-next"
+  },
+  {
+   "name": "menu-06",
+   "check": {
+    "exists": [
+     "tour:progress"
+    ]
+   },
+   "screenshot": true,
+   "audit": true
+  },
+  {
+   "name": "menu-06-next",
+   "click": "tour:tour-next"
+  },
+  {
+   "name": "menu-07-do",
+   "click": "tour:tour-do",
+   "waitMax": 20000
+  },
+  {
+   "name": "menu-07-wait",
+   "wait": 1500
+  },
+  {
+   "name": "menu-07",
+   "check": {
+    "exists": [
+     "tour:route-open"
+    ]
+   },
+   "screenshot": true,
+   "audit": true
+  },
+  {
+   "name": "menu-07-next",
+   "click": "tour:tour-next"
+  },
+  {
+   "name": "menu-08-do",
+   "click": "tour:tour-do",
+   "waitMax": 20000
+  },
+  {
+   "name": "menu-08-wait",
+   "wait": 1500
+  },
+  {
+   "name": "menu-08",
+   "check": {
+    "exists": [
+     "tour:run-panel"
+    ]
+   },
+   "screenshot": true,
+   "audit": true
+  },
+  {
+   "name": "menu-08-next",
+   "click": "tour:tour-next"
+  },
+  {
+   "name": "menu-09",
+   "check": {
+    "exists": [
+     "tour:run-job"
+    ]
+   },
+   "screenshot": true,
+   "audit": true
+  },
+  {
+   "name": "menu-09-next",
+   "click": "tour:tour-next"
+  },
+  {
+   "name": "menu-10-do",
+   "click": "tour:tour-do",
+   "waitMax": 20000
+  },
+  {
+   "name": "menu-10-wait",
+   "wait": 1500
+  },
+  {
+   "name": "menu-10",
+   "check": {
+    "exists": [
+     "tour:load-results"
+    ]
+   },
+   "screenshot": true,
+   "audit": true
+  },
+  {
+   "name": "menu-10-next",
+   "click": "tour:tour-next"
+  },
+  {
+   "name": "menu-11-do",
+   "click": "tour:tour-do",
+   "waitMax": 20000
+  },
+  {
+   "name": "menu-11-wait",
+   "wait": 1500
+  },
+  {
+   "name": "menu-11",
+   "check": {
+    "exists": [
+     "tour:route-open"
+    ]
+   },
+   "screenshot": true,
+   "audit": true
+  },
+  {
+   "name": "menu-11-next",
+   "click": "tour:tour-next"
+  },
+  {
+   "name": "menu-12",
+   "check": {
+    "exists": [
+     "tour:rmenu-view"
+    ]
+   },
+   "screenshot": true,
+   "audit": true
+  },
+  {
+   "name": "menu-12-next",
+   "click": "tour:tour-next"
+  },
+  {
+   "name": "menu-13",
+   "check": {
+    "exists": [
+     "tour:coordinates"
+    ]
+   },
+   "screenshot": true,
+   "audit": true
+  },
+  {
+   "name": "menu-13-next",
+   "click": "tour:tour-next"
+  },
+  {
+   "name": "menu-14-do",
+   "click": "tour:tour-do",
+   "waitMax": 20000
+  },
+  {
+   "name": "menu-14-wait",
+   "wait": 1500
+  },
+  {
+   "name": "menu-14",
+   "check": {
+    "exists": [
+     "tour:rmenu-strip"
+    ]
+   },
+   "screenshot": true,
+   "audit": true
+  },
+  {
+   "name": "menu-14-next",
+   "click": "tour:tour-next"
+  },
+  {
+   "name": "menu-15-do",
+   "click": "tour:tour-do",
+   "waitMax": 20000
+  },
+  {
+   "name": "menu-15-wait",
+   "wait": 1500
+  },
+  {
+   "name": "menu-15",
+   "check": {
+    "exists": [
+     "tour:rmenu-infer"
+    ]
+   },
+   "screenshot": true,
+   "audit": true
+  },
+  {
+   "name": "menu-end",
+   "click": "text:End"
+  },
+  {
+   "name": "layers-list",
+   "click": "tour:tutorials"
+  },
+  {
+   "name": "layers-start",
+   "click": "tour:tour-layers",
+   "check": {
+    "exists": [
+     "tour:coach"
+    ]
+   }
+  },
+  {
+   "name": "layers-00-do",
+   "click": "tour:tour-do",
+   "waitMax": 20000
+  },
+  {
+   "name": "layers-00-wait",
+   "wait": 1500
+  },
+  {
+   "name": "layers-00",
+   "check": {
+    "exists": [
+     "tour:infer-run"
+    ]
+   },
+   "screenshot": true,
+   "audit": true
+  },
+  {
+   "name": "layers-00-next",
+   "click": "tour:tour-next"
+  },
+  {
+   "name": "layers-01-do",
+   "click": "tour:tour-do",
+   "waitMax": 20000
+  },
+  {
+   "name": "layers-01-wait",
+   "wait": 1500
+  },
+  {
+   "name": "layers-01",
+   "check": {
+    "exists": [
+     "tour:settings-open"
+    ]
+   },
+   "screenshot": true,
+   "audit": true
+  },
+  {
+   "name": "layers-01-next",
+   "click": "tour:tour-next"
+  },
+  {
+   "name": "layers-02-do",
+   "click": "tour:tour-do",
+   "waitMax": 20000
+  },
+  {
+   "name": "layers-02-wait",
+   "wait": 1500
+  },
+  {
+   "name": "layers-02",
+   "check": {
+    "exists": [
+     "tour:settings-menu"
+    ]
+   },
+   "screenshot": true,
+   "audit": true
+  },
+  {
+   "name": "layers-02-next",
+   "click": "tour:tour-next"
+  },
+  {
+   "name": "layers-03-do",
+   "click": "tour:tour-do",
+   "waitMax": 20000
+  },
+  {
+   "name": "layers-03-wait",
+   "wait": 1500
+  },
+  {
+   "name": "layers-03",
+   "check": {
+    "exists": [
+     "tour:view-presets"
+    ]
+   },
+   "screenshot": true,
+   "audit": true
+  },
+  {
+   "name": "layers-03-next",
+   "click": "tour:tour-next"
+  },
+  {
+   "name": "layers-04",
+   "check": {
+    "exists": [
+     "tour:panel-corr"
+    ]
+   },
+   "screenshot": true,
+   "audit": true
+  },
+  {
+   "name": "layers-04-next",
+   "click": "tour:tour-next"
+  },
+  {
+   "name": "layers-05-do",
+   "click": "tour:tour-do",
+   "waitMax": 20000
+  },
+  {
+   "name": "layers-05-wait",
+   "wait": 1500
+  },
+  {
+   "name": "layers-05",
+   "check": {
+    "exists": [
+     "tour:more-corr"
+    ]
+   },
+   "screenshot": true,
+   "audit": true
+  },
+  {
+   "name": "layers-05-next",
+   "click": "tour:tour-next"
+  },
+  {
+   "name": "layers-06-do",
+   "click": "tour:tour-do",
+   "waitMax": 20000
+  },
+  {
+   "name": "layers-06-wait",
+   "wait": 1500
+  },
+  {
+   "name": "layers-06",
+   "check": {
+    "exists": [
+     "tour:corr-aoe"
+    ]
+   },
+   "screenshot": true,
+   "audit": true
+  },
+  {
+   "name": "layers-06-next",
+   "click": "tour:tour-next"
+  },
+  {
+   "name": "layers-07",
+   "check": {
+    "exists": [
+     "tour:panel-pairs"
+    ]
+   },
+   "screenshot": true,
+   "audit": true
+  },
+  {
+   "name": "layers-07-next",
+   "click": "tour:tour-next"
+  },
+  {
+   "name": "layers-08",
+   "check": {
+    "exists": [
+     "tour:panel-cond"
+    ]
+   },
+   "screenshot": true,
+   "audit": true
+  },
+  {
+   "name": "layers-08-next",
+   "click": "tour:tour-next"
+  },
+  {
+   "name": "layers-09",
+   "check": {
+    "exists": [
+     "tour:panel-sloppy"
+    ]
+   },
+   "screenshot": true,
+   "audit": true
+  },
+  {
+   "name": "layers-09-next",
+   "click": "tour:tour-next"
+  },
+  {
+   "name": "layers-10-do",
+   "click": "tour:tour-do",
+   "waitMax": 20000
+  },
+  {
+   "name": "layers-10-wait",
+   "wait": 1500
+  },
+  {
+   "name": "layers-10",
+   "check": {
+    "exists": [
+     "tour:expand-sloppy"
+    ]
+   },
+   "screenshot": true,
+   "audit": true
+  },
+  {
+   "name": "layers-10-next",
+   "click": "tour:tour-next"
+  },
+  {
+   "name": "layers-11-do",
+   "click": "tour:tour-do",
+   "waitMax": 20000
+  },
+  {
+   "name": "layers-11-wait",
+   "wait": 1500
+  },
+  {
+   "name": "layers-11",
+   "check": {
+    "exists": [
+     "tour:expand-sloppy"
+    ]
+   },
+   "screenshot": true,
+   "audit": true
+  },
+  {
+   "name": "layers-11-next",
+   "click": "tour:tour-next"
+  },
+  {
+   "name": "layers-12-do",
+   "click": "tour:tour-do",
+   "waitMax": 20000
+  },
+  {
+   "name": "layers-12-wait",
+   "wait": 1500
+  },
+  {
+   "name": "layers-12",
+   "check": {
+    "exists": [
+     "tour:layer-name"
+    ]
+   },
+   "screenshot": true,
+   "audit": true
+  },
+  {
+   "name": "layers-12-next",
+   "click": "tour:tour-next"
+  },
+  {
+   "name": "layers-13-do",
+   "click": "tour:tour-do",
+   "waitMax": 20000
+  },
+  {
+   "name": "layers-13-wait",
+   "wait": 1500
+  },
+  {
+   "name": "layers-13",
+   "check": {
+    "exists": [
+     "tour:view-presets"
+    ]
+   },
+   "screenshot": true,
+   "audit": true
+  },
+  {
+   "name": "layers-13-next",
+   "click": "tour:tour-next"
+  },
+  {
+   "name": "layers-14",
+   "check": {
+    "exists": [
+     "tour:panel-local"
+    ]
+   },
+   "screenshot": true,
+   "audit": true
+  },
+  {
+   "name": "layers-14-next",
+   "click": "tour:tour-next"
+  },
+  {
+   "name": "layers-15",
+   "check": {
+    "exists": [
+     "tour:panel-ppc"
+    ]
+   },
+   "screenshot": true,
+   "audit": true
+  },
+  {
+   "name": "layers-15-next",
+   "click": "tour:tour-next"
+  },
+  {
+   "name": "layers-16-do",
+   "click": "tour:tour-do",
+   "waitMax": 20000
+  },
+  {
+   "name": "layers-16-wait",
+   "wait": 1500
+  },
+  {
+   "name": "layers-16",
+   "check": {
+    "exists": [
+     "tour:view-presets"
+    ]
+   },
+   "screenshot": true,
+   "audit": true
+  },
+  {
+   "name": "layers-16-next",
+   "click": "tour:tour-next"
+  },
+  {
+   "name": "layers-17",
+   "check": {
+    "exists": [
+     "tour:panel-members"
+    ]
+   },
+   "screenshot": true,
+   "audit": true
+  },
+  {
+   "name": "layers-17-next",
+   "click": "tour:tour-next"
+  },
+  {
+   "name": "layers-18",
+   "check": {
+    "exists": [
+     "tour:batch"
+    ]
+   },
+   "screenshot": true,
+   "audit": true
+  },
+  {
+   "name": "layers-18-next",
+   "click": "tour:tour-next"
+  },
+  {
+   "name": "layers-19",
+   "check": {
+    "exists": [
+     "tour:command"
+    ]
+   },
+   "screenshot": true,
+   "audit": true
+  },
+  {
+   "name": "layers-19-next",
+   "click": "tour:tour-next"
+  },
+  {
+   "name": "layers-20-do",
+   "click": "tour:tour-do",
+   "waitMax": 20000
+  },
+  {
+   "name": "layers-20-wait",
+   "wait": 1500
+  },
+  {
+   "name": "layers-20",
+   "check": {
+    "exists": [
+     "tour:rail-arrange"
+    ]
+   },
+   "screenshot": true,
+   "audit": true
+  },
+  {
+   "name": "layers-20-next",
+   "click": "tour:tour-next"
+  },
+  {
+   "name": "layers-21",
+   "check": {
+    "exists": [
+     "tour:page-arrange"
+    ]
+   },
+   "screenshot": true,
+   "audit": true
+  },
+  {
+   "name": "layers-21-next",
+   "click": "tour:tour-next"
+  },
+  {
+   "name": "layers-22-do",
+   "click": "tour:tour-do",
+   "waitMax": 20000
+  },
+  {
+   "name": "layers-22-wait",
+   "wait": 1500
+  },
+  {
+   "name": "layers-22",
+   "check": {
+    "exists": [
+     "tour:rail-arrange"
+    ]
+   },
+   "screenshot": true,
+   "audit": true
+  },
+  {
+   "name": "layers-22-next",
+   "click": "tour:tour-next"
+  },
+  {
+   "name": "layers-23",
+   "check": {
+    "exists": [
+     "tour:tutorials"
+    ]
+   },
+   "screenshot": true,
+   "audit": true
+  },
+  {
+   "name": "layers-end",
+   "click": "text:End"
+  }
+ ]
+}
