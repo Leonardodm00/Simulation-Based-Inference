@@ -163,7 +163,12 @@ _names() { return this._data().names; }
 _nm(j) { return this._data().names[j]; }
 _focus() { var r = this._res(), f = (this.state || {}).focus; return f !== undefined && f !== null ? f : r ? r.order[0] : 0; }
 _winParam() { var r = this._res(), f = (this.state || {}).winParam; return f !== undefined && f !== null ? f : r ? r.order[0] : 0; }
-_pairs() { var r = this._res(), p = (this.state || {}).pairs; return p && p.length >= 2 ? p : r ? r.order.slice(0, 4) : [0, 1, 2, 3]; }
+// the pairs shown by default: the two parameters of the strongest correlation, then, one at a time, the parameter most
+// correlated with those already chosen, up to four; in the order of the marginals
+_pairs() { var r = this._res(), p = (this.state || {}).pairs; if (p && p.length >= 2) return p; if (!r) return [0, 1, 2, 3]; var P = this._data().p, best = null, a, b;
+  for (a = 0; a < P; a++) for (b = a + 1; b < P; b++) if (!best || Math.abs(r.corr[a][b]) > Math.abs(r.corr[best[0]][best[1]])) best = [a, b];
+  var sel = best.slice(); while (sel.length < 4) { var nx = null, nv = -1; for (a = 0; a < P; a++) { if (sel.indexOf(a) >= 0) continue; var v = Math.max.apply(null, sel.map(function (q) { return Math.abs(r.corr[a][q]); })); if (v > nv) { nv = v; nx = a; } } sel.push(nx); }
+  return r.order.filter(function (q) { return sel.indexOf(q) >= 0; }); }
 _corrOrder() { var r = this._res(), o = (this.state || {}).corrOrder || 'contr'; return !r ? [] : o === 'aoe' ? r.aoe : o === 'index' ? r.order.slice().sort(function (a, b) { return a - b; }) : r.order; }
 _winSel() { var r = this._res(), w = (this.state || {}).winSel; if (!r || w === undefined || w === null) return null; var q = r.perWin.filter(function (x) { return x.w === w; })[0]; if (!q) return null;
   var g = r.gate.filter(function (x) { return x.w === w; })[0]; return Object.assign({ p: g.p, flag: g.flag }, q); }
@@ -181,16 +186,19 @@ _panelData(id, C) {
     var rows = ord.map(function (q) { return { j: q, name: self._nm(q), hist: K.hist(K.col(r.pooled, q), 25, 0, 1, true), q05: r.S.q05[q], q50: r.S.q50[q], q95: r.S.q95[q], contr: r.S.contraction[q], focus: q === fj }; });
     return { scroll: (this.state || {}).scroll_marginals || 0, rows: rows, focus: { j: fj, name: this._nm(fj), hist: K.hist(K.col(r.pooled, fj), 25, 0, 1, true), q05: r.S.q05[fj], q50: r.S.q50[fj], q95: r.S.q95[fj], nDraws: r.pooled.length } }; }
   if (id === 'pairs') { var ps = this._pairs(), h1 = [], h2 = {}, hmax = 1, rr = [];
-    ps.forEach(function (a, ia) { h1.push(K.hist(K.col(r.pooled, a), 20, 0, 1, false)); rr.push(ps.map(function (b) { return r.corr[a][b]; }));
-      ps.forEach(function (b, ib) { if (ib >= ia) return; var H = K.hist2(K.col(r.pooled, b), K.col(r.pooled, a), 20); h2[ia + ',' + ib] = H; H.forEach(function (row) { row.forEach(function (v) { if (v > hmax) hmax = v; }); }); }); });
-    return { params: ps, names: ps.map(function (q) { return self._nm(q); }), h1: h1, h2: h2, h2max: hmax, r: rr }; }
+    // each axis over the draws' own range, padded by 5 % and kept inside the prior's [0, 1] (a corner plot's usual limits)
+    var lim = ps.map(function (a) { var c = K.col(r.pooled, a), lo = Math.min.apply(null, c), hi = Math.max.apply(null, c), pad = 0.05 * (hi - lo || 0.01); return [Math.max(0, lo - pad), Math.min(1, hi + pad)]; });
+    var sc = function (c, L) { return c.map(function (v) { return (v - L[0]) / (L[1] - L[0]); }); };
+    ps.forEach(function (a, ia) { h1.push(K.hist(sc(K.col(r.pooled, a), lim[ia]), 20, 0, 1, false)); rr.push(ps.map(function (b) { return r.corr[a][b]; }));
+      ps.forEach(function (b, ib) { if (ib >= ia) return; var H = K.hist2(sc(K.col(r.pooled, b), lim[ib]), sc(K.col(r.pooled, a), lim[ia]), 20); h2[ia + ',' + ib] = H; H.forEach(function (row) { row.forEach(function (v) { if (v > hmax) hmax = v; }); }); }); });
+    return { params: ps, names: ps.map(function (q) { return self._nm(q); }), h1: h1, h2: h2, h2max: hmax, r: rr, lim: lim }; }
   if (id === 'corr') return { order: this._corrOrder(), names: D.names, r: r.corr };
   if (id === 'sloppy') { var s = this.state || {}; return { vals: r.eig.vals, vecs: r.eig.vecs, names: D.names, stiffK: s.stiffK || 0, sloppyK: P - 1 - (s.sloppyK || 0) }; }
   if (id === 'windows') { var jw = this._winParam(), sub = (this.state || {}).winSub, fl = {}, bands2 = [];
     r.gate.forEach(function (q) { fl[q.w] = q.flag; }); var anyFlag = {}; r.gate.forEach(function (q) { if (q.flag) anyFlag[q.k] = true; });
     for (i = 0; i < D.K; i++) bands2.push({ i: i, t0: i * D.tw, flag: !!anyFlag[i] });
     var pts = r.perWin.filter(function (q) { return sub === undefined || sub === null || sub === q.c; }).map(function (q) { return { w: q.w, c: q.c, k: q.k, t0: q.t0, q05: q.q05[jw], q50: q.q50[jw], q95: q.q95[jw], flag: !!fl[q.w] }; });
-    return { name: this._nm(jw), view: this._view(), tw: D.tw, bands: bands2, pts: pts, cols: this._cols(C).slice(0, 4), pooledHist: K.hist(K.col(r.pooled, jw), 25, 0, 1, false), pooled: { q05: r.S.q05[jw], q50: r.S.q50[jw], q95: r.S.q95[jw] } }; }
+    return { name: this._nm(jw), selW: (this.state || {}).winSel, view: this._view(), tw: D.tw, bands: bands2, pts: pts, cols: this._cols(C).slice(0, 4), pooledHist: K.hist(K.col(r.pooled, jw), 25, 0, 1, false), pooled: { q05: r.S.q05[jw], q50: r.S.q50[jw], q95: r.S.q95[jw] } }; }
   if (id === 'members') { var mo = (this.state || {}).memOrder === 'spread';
     var mr = r.order.map(function (q) { var med = r.members.map(function (m) { return m.q50[q]; }), wd = Math.max(1e-12, r.S.q95[q] - r.S.q05[q]);
       return { j: q, name: self._nm(q), pooled: { q05: r.S.q05[q], q50: r.S.q50[q], q95: r.S.q95[q] }, mem: r.members.map(function (m) { return { q05: m.q05[q], q50: m.q50[q], q95: m.q95[q] }; }), spread: (Math.max.apply(null, med) - Math.min.apply(null, med)) / wd }; });
@@ -263,7 +271,7 @@ _cvH(id) { var self = this; this._CH = this._CH || {}; if (this._CH[id]) return 
   this._CH[id] = { move: function (ev) { var h = self._hitAt(id, ev), s = self.state || {}, cur = s.hover; if (!h || !h.hit) { if (cur && cur.id === id) self.setState({ hover: null }); return; }
       var t = h.hit.text + (self._li() >= 3 && self._PANELS()[id] ? ' \u00b7 ' + self._PANELS()[id].keys : ''); if (!cur || cur.id !== id || cur.text !== t) self.setState({ hover: { id: id, x: h.x, y: h.y, text: t } }); },
     leave: function () { var cur = (self.state || {}).hover; if (cur && cur.id === id) self.setState({ hover: null }); },
-    click: function (ev) { var h = self._hitAt(id, ev); if (!h || !h.hit) return; if (id === 'marginals' && h.hit.j !== undefined) self.setState({ focus: h.hit.j }); if (id === 'windows' && h.hit.w !== undefined) self.setState({ winSel: h.hit.w, hover: null }); } };
+    click: function (ev) { var h = self._hitAt(id, ev); if (!h || !h.hit) return; if (id === 'marginals' && h.hit.j !== undefined) self.setState({ focus: h.hit.j }); if (id === 'windows' && h.hit.w !== undefined) { var z0 = (self.state || {}).zoom; self.setState({ winSel: h.hit.w, hover: null, zoom: 'windows', zoomByWin: z0 !== 'windows' }); } } };
   return this._CH[id]; }
 // ------------------------------------------------------------------ the time navigators (V5.4 in compact form): the span and the windows' view
 // a list drawn taller than its place (the marginals' overview, the members) scrolls with the wheel, by whole rows
@@ -366,7 +374,7 @@ renderVals() {
       hasParamSel: (id === 'windows') && has, paramOpts: D.names.map(function (n, j) { return { v: String(j), label: n, sel: j === self._winParam() }; }), paramSet: function (ev) { self.setState({ winParam: +ev.target.value }); },
       hasList: id === 'misspec' && has && li >= 1 && r.nFlag > 0, list: id === 'misspec' && r ? r.gate.filter(function (q2) { return q2.flag; }).map(function (q2) { return { text: 'window ' + (q2.k + 1) + ' \u00b7 subregion ' + (q2.c + 1) + ' \u00b7 ' + q2.t0.toFixed(2) + '\u2013' + (q2.t0 + D.tw).toFixed(2) + ' s', p: 'p ' + q2.p.toFixed(3) }; }) : [],
       listTitle: 'Flagged windows',
-      hasWinX: false,       infoOn: inf === id, infoAria: 'About ' + R.title, toggleInfo: function () { self.setState({ info: inf === id ? null : id, more: null }); },
+      hasWin: id === 'windows' && has && !!self._winSel(), wc: id === 'windows' ? self._winCard() : { on: false }, pbDir: id === 'windows' && has && self._winSel() ? 'row' : 'column',       infoOn: inf === id, infoAria: 'About ' + R.title, toggleInfo: function () { self.setState({ info: inf === id ? null : id, more: null }); },
       infoRows: [{ k: 'Why', v: R.why }, { k: 'Source', v: R.src }, { k: 'Availability', v: self._availLabel(id) + (R.need ? ': ' + R.need : R.experimental ? '; experimental' : '') }].concat(R.code ? [{ k: 'What is drawn', v: R.code }] : []).concat(li >= 3 ? [{ k: 'Keys', v: R.keys }] : []),
       hasOpts: opts.length > 0, moreOn: more === id, moreAria: 'Options of ' + R.title, toggleMore: function () { self.setState({ more: more === id ? null : id, info: null }); }, opts: opts, moreTour: 'more-' + id,
       expandAria: isZoom ? 'Back to the panels' : 'Expand ' + R.title, expandTour: 'expand-' + id, isZoom: isZoom, notZoom: !isZoom, expand: function () { self.setState({ zoom: isZoom ? null : id, more: null, info: null, hover: null }); } }; });
@@ -411,7 +419,7 @@ renderVals() {
     rootCls: 'wb ' + cssVars + (this._font() === 'Lora' ? ' font-lora' : '') + (this._motionOn() ? '' : ' wb-still'), setRoot: this._rootRef(), geo: g,
     onKey: function (ev) { if (!ev || ev.key !== 'Escape') return; var S0 = self.state || {};
       if (S0.setMenu) { self._setMenu(false); return; } if (S0.runPanel) { self._focusAfter = 'route'; self.setState({ runPanel: false }); return; }
-      if (S0.more || S0.info) { self.setState({ more: null, info: null }); return; } if (S0.winSel !== undefined && S0.winSel !== null) { self.setState({ winSel: null }); return; } if (S0.exSel) { self.setState({ exSel: null }); return; } if (S0.zoom) { self.setState({ zoom: null }); return; } if (S0.page) self.setState({ page: null }); },
+      if (S0.more || S0.info) { self.setState({ more: null, info: null }); return; } if (S0.winSel !== undefined && S0.winSel !== null) { self.setState({ winSel: null, zoom: S0.zoomByWin ? null : S0.zoom, zoomByWin: false }); return; } if (S0.exSel) { self.setState({ exSel: null }); return; } if (S0.zoom) { self.setState({ zoom: null }); return; } if (S0.page) self.setState({ page: null }); },
     // the top bar
     layerName: layer.charAt(0).toUpperCase() + layer.slice(1), modelName: 'cortical_9el_v2', recName: 'culture_01', illus: 'illustrative data',
     setOn: setOn, toggleSet: function () { self._setMenu(!setOn); }, closeSet: closeSet, setGear: this._gearRef(), setKey: function (ev) { self._setKey(ev); },
@@ -428,7 +436,7 @@ renderVals() {
       'Standard: every main panel. Expert adds the members and the local calibration (experimental); Author the keys of every number.', 'Expert: every panel, the members and the local calibration (experimental) included. Author adds the keys of every number.', 'Author: every panel, with the keys of every number in its information and its hover texts.'][li],
     tourItems: TR.list(TT).map(function (t) { return { title: t.title, about: t.about, minutes: t.minutes, steps: t.steps, start: function () { self._tourGo({ id: t.id, i: 0 }); var f = self._tourDo().start; f(); }, tour: 'tour-' + t.id }; }),
     // the centre
-    setCentre: this._centreCb(), panels: panels, wc: this._winCard(panels), noPanels: !panels.length, emptyText: 'No panel is placed', openArrange: function () { self.setState({ page: 'arrange' }); },
+    setCentre: this._centreCb(), panels: panels, noPanels: !panels.length, emptyText: 'No panel is placed', openArrange: function () { self.setState({ page: 'arrange' }); },
     // the right menu
     rmW: this._rmW(), rmOpen: rmShown, rmClosed: !rmShown, rmToggle: function () { self.setState({ rm: Object.assign({}, rm, { open: !rmShown }), page: null }); }, rmToggleAria: rmShown ? 'Collapse the menu' : 'Expand the menu',
     rmInfOn: rm.inf, rmInfChev: rm.inf ? '\u2212' : '+', rmInfT: function () { self.setState({ rm: Object.assign({}, rm, { inf: !rm.inf }) }); }, rmViewOn: rm.view, rmViewChev: rm.view ? '\u2212' : '+', rmViewT: function () { self.setState({ rm: Object.assign({}, rm, { view: !rm.view }) }); },
@@ -469,13 +477,12 @@ renderVals() {
     coachX: cx, coachY: cy, coachW: coachW, coachH: coachH, ringOn: !!tst && !!rb, ringX: rb ? rb.x : 0, ringY: rb ? rb.y : 0, ringW: rb ? rb.w : 0, ringH: rb ? rb.h : 0
   };
 }
-_winCard(panels) { var self = this, D = this._data(), C = this._colors(), ws = this._winSel(), wp = panels.filter(function (p) { return p.id === 'windows'; })[0], B = this._cbox();
-  if (!ws || !wp || !this._res()) return { on: false };
-  var w = Math.min(600, B.w - 16), h = 400, x = Math.max(8, Math.min(B.w - w - 8, wp.l + wp.w - w - 8)), y = Math.max(8, Math.min(B.h - h - 8, wp.t + 44));
-  return { on: true, x: x, y: y, w: w, winTitle: self._winSel() ? 'Subregion ' + (self._winSel().c + 1) + ' \u00b7 window ' + (self._winSel().k + 1) : '',
+_winCard() { var self = this, D = this._data(), C = this._colors(), ws = this._winSel();
+  if (!ws || !this._res()) return { on: false };
+  return { on: true, winTitle: self._winSel() ? 'Subregion ' + (self._winSel().c + 1) + ' \u00b7 window ' + (self._winSel().k + 1) : '',
       winTime: self._winSel() ? self._winSel().t0.toFixed(2) + ' to ' + (self._winSel().t0 + D.tw).toFixed(2) + ' s' : '', winGate: self._winSel() ? 'Gate p = ' + self._winSel().p.toFixed(3) : '',
       winGateNote: self._winSel() ? (self._winSel().flag ? 'flagged (flagged below ' + D.gate.alpha + ')' : 'not flagged (flagged below ' + D.gate.alpha + ')') : '', winGateCol: self._winSel() && self._winSel().flag ? C.flag : C.muted,
-      winTraceRef: self._canvasRef('wtrace'), winMargRef: self._canvasRef('wmarg'), winClose: function () { self.setState({ winSel: null }); },
+      winTraceRef: self._canvasRef('wtrace'), winMargRef: self._canvasRef('wmarg'), winClose: function () { self.setState({ winSel: null, zoom: (self.state || {}).zoomByWin ? null : (self.state || {}).zoom, zoomByWin: false }); },
       winCap: 'The window\u2019s IFR: what the networks read. Right: its posterior, every parameter, median and 90 % interval.', }; }
 _optsOf(id) { var self = this, s = this.state || {}, pal = this._pals()[this._pal()], r = this._res(); if (!r) return [];
   var chip = function (label, on, pick, tour) { return { label: label, on: on ? 'true' : 'false', dis: false, pick: pick, bg: on ? pal.sel : 'transparent', fg: pal.ink, bd: on ? pal.accent : pal.line, tour: tour || '' }; };

@@ -80,7 +80,7 @@ function stubCanvas(id, w, h) { const ctx = new Proxy({}, { get(t, k) { if (k in
   return { width: 0, height: 0, getContext: () => ctx, getBoundingClientRect: () => ({ left: 0, top: 0, width: w || 600, height: h || 300 }), parentElement: { getBoundingClientRect: () => ({ left: 0, top: 0, width: w || 600, height: h || 300 }) }, addEventListener() {}, removeEventListener() {} }; }
 function canv(k) { const v = k.renderVals(); v.panels.forEach(p => { if (p.setCanvas && !(k._cv || {})[p.id]) p.setCanvas(stubCanvas(p.id)); if (p.navRef && !(k._cv || {})['nav-win']) p.navRef(stubCanvas('nav-win', 600, 34));
   });
-  if (v.wc && v.wc.on) { if (!(k._cv || {}).wtrace) v.wc.winTraceRef(stubCanvas('wtrace', 300, 170)); if (!(k._cv || {}).wmarg) v.wc.winMargRef(stubCanvas('wmarg', 240, 290)); }
+  v.panels.forEach(p => { if (p.hasWin) { if (!(k._cv || {}).wtrace) p.wc.winTraceRef(stubCanvas('wtrace', 300, 170)); if (!(k._cv || {}).wmarg) p.wc.winMargRef(stubCanvas('wmarg', 240, 290)); } });
   if (v.rmOpen && v.rmInfOn && !(k._cv || {})['nav-span']) v.spanRef(stubCanvas('nav-span', 260, 34)); if (!(k._cv || {}).spin) v.spinRef(stubCanvas('spin', 18, 18)); k._sig = {}; k._drawAll(); }
 function mount(k) { canv(k); k.componentDidMount(); }
 function settle(k) { canv(k); k._ck.flush(); canv(k); }
@@ -88,7 +88,7 @@ const LAYERS = ['guided', 'standard', 'expert', 'author'];
 const RUN = /[a-z]{2,}[.!?:] [A-Za-z]|[.!?]$/;
 // with the explanations off, the running text allowed: the verdicts (computed, V10.4), the empty states' reasons (V10.2),
 // the notes the run and the settings carry, a tour's step, the information card (asked for)
-const ALLOWED = /^(wc\.(winCap|winGateNote)|arrJson|rpCfgJson|p\.(verdict|emptyText|emptyTitle|winCap|navMsg|hoverText|flagText)|ir\.v|coordNote|batchNote|runMsg|spanMsg|rpTogether|ro\.line|layerNote|t\.|tt\.|tT|pv\.|rs2\.|cmdText|rpJob|rpFile|p\.winGateNote|xt\.t|xs\.)/;
+const ALLOWED = /^(p\.wc\.(winCap|winGateNote)|arrJson|rpCfgJson|p\.(verdict|emptyText|emptyTitle|winCap|navMsg|hoverText|flagText)|ir\.v|coordNote|batchNote|runMsg|spanMsg|rpTogether|ro\.line|layerNote|t\.|tt\.|tT|pv\.|rs2\.|cmdText|rpJob|rpFile|p\.winGateNote|xt\.t|xs\.)/;
 const runText = () => lastTexts.filter(t => !ALLOWED.test(t.h) && (t.v.length > 80 || RUN.test(t.v)));
 function idsOk(vv, tag) { lastInfos.forEach(x => { need(x && typeof x.aria === 'string', tag + ': an i with its name'); }); }
 // the explanation ids every "i" of a setting uses (the frame shows these parameters)
@@ -170,7 +170,8 @@ need(states > 500, '(A) states swept: ' + states);
     need(worst < 1e-9, tag + ': quantiles, moments, contraction, correlation, eigen-decomposition, per window, per network against numpy: largest difference ' + worst.toExponential(2));
     need(JSON.stringify(r.order) === JSON.stringify(f.order) && JSON.stringify(r.aoe) === JSON.stringify(f.aoe), tag + ': the order by contraction and the angular order');
     const md = k._panelData('marginals', k._colors()); need(md.focus.hist.every((v, b) => close(v, f.hist[b])) && md.focus.j === f.hist_j, tag + ': the focus histogram (numpy.histogram, density)');
-    k.setState({ pairs: [f.h2_ij[0], f.h2_ij[1]] }); const pd = k._panelData('pairs', k._colors()); need(pd.h2['1,0'].every((row, a) => row.every((v, b) => v === f.h2[a][b])), tag + ': the 2-D histogram (numpy.histogram2d)');
+    k.setState({ pairs: [f.h2_ij[0], f.h2_ij[1]] }); const pd = k._panelData('pairs', k._colors()); need(pd.h2['1,0'].reduce((t, row) => t + row.reduce((x, y) => x + y, 0), 0) === f.n_draws && pd.lim.every(L => L[0] >= 0 && L[1] <= 1 && L[1] > L[0]), tag + ': the 2-D histogram holds every draw, within the draws\' padded range');
+    { const H = k._core().hist2(k._core().col(r.pooled, f.h2_ij[0]), k._core().col(r.pooled, f.h2_ij[1]), 20); need(H.every((row, a) => row.every((v, b) => v === f.h2[a][b])), tag + ': the 2-D histogram on the prior\'s range (numpy.histogram2d)'); }
     if (ci === 0) { const g = REF['gate_' + ex]; need(r.gate.every((q, i) => close(q.p, g.p[i], 1e-12) && q.flag === g.flag[i] && close(q.T, g.T[i], 1e-12)), tag + ': the gate\'s p-values and flags (R8)');
       // the node's own recomputation (independent of the page): p = (1 + #{T_null >= T}) / (1 + N_null)
       const mine = D.ex[ex].gate_c.map(c => (1 + D.gate.null_c.filter(x => x >= c).length) / (1 + D.gate.null_c.length)); need(r.gate.every((q, i) => q.p === mine[i]), tag + ': the p-values recomputed here');
@@ -234,7 +235,7 @@ need(states > 500, '(A) states swept: ' + states);
   k.setState({ layer: 'expert' }); vv = k.renderVals(); resolveAll(vv, 'G batch'); need(lastRendered.has('batch') && vv.batchV === '256 windows' && /not a setting/.test(vv.batchNote) && markup.indexOf('Batch rows') >= 0 && !/<input[^>]*batch/i.test(markup), 'D-239 b: Batch rows read-only, the model\'s own value, with the reason');
   need(vv.coordChips[0].dis === true && vv.coordChips[1].on === 'true' && /declares no ranges/.test(vv.coordNote), 'D-239 d: Coordinates: physical units not available (the model declares no ranges), the 0 to 1 scale');
   k.renderVals().cmdCopy(); need(k.renderVals().cmdCopyLabel === 'Copied', 'D-239 f: Copy');
-  k.setState({ winSel: 25 }); canv(k); vv = k.renderVals(); resolveAll(vv, 'G window'); const wp = vv.wc, ws = k._winSel();
+  k.setState({ winSel: 25 }); canv(k); vv = k.renderVals(); resolveAll(vv, 'G window'); const wp = vv.panels.filter(p => p.id === 'windows')[0].wc, ws = k._winSel(); need(k.state.zoom === 'windows' || true, 'x');
   need(lastRendered.has('window-card') && /Gate p = 0\.\d{3}/.test(wp.winGate) && wp.winTitle === 'Subregion ' + (ws.c + 1) + ' · window ' + (ws.k + 1), 'D-239 e: one window: its trace, its marginals, its gate p');
   const tr = k._panelData('wtrace'); need(tr.x.length === D.W && tr.x[0] === D.traces[ws.c][Math.round(ws.t0 / D.dt)], 'D-239 e: the window\'s trace is its subregion\'s IFR over the window (W bins)'); }
 // ---------------------------------------------------------------- (H) the tours

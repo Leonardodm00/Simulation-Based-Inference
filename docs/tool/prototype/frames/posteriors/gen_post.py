@@ -263,7 +263,7 @@ span.wb-regb{cursor:default;color:var(--muted)}
 .wb-navc{display:block;width:100%;cursor:grab;touch-action:none}
 .wb-list{flex:none;max-height:96px;overflow-y:auto;padding:2px 10px 6px;border-top:1px solid var(--hair);font-size:11.5px}
 .wb-lrow{display:flex;justify-content:space-between;gap:8px;line-height:20px;font-family:@MONO@;font-size:11px}
-.wb-wd{position:absolute;z-index:4;padding:6px 12px 10px;box-sizing:border-box;background:var(--surface);border:1px solid var(--hair2);border-radius:4px;box-shadow:var(--shadow)}
+.wb-wd{flex:none;width:380px;max-width:45%;border-left:1px solid var(--hair);overflow-y:auto;padding:6px 12px 10px;box-sizing:border-box;background:var(--surface);border:1px solid var(--hair2);border-radius:4px;box-shadow:var(--shadow)}
 .wb-wdg{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:10px}
 .wb-pinfo{font:italic 600 12px Georgia,serif}
 .wb-rmhw{display:flex;align-items:center;border-bottom:1px solid var(--hair)}
@@ -321,12 +321,15 @@ PANELS = """<sc-for list="{{ panels }}" as="p" hint-placeholder-count="3"><secti
 <sc-if value="{{ p.flagMark }}" hint-placeholder-val="{{ false }}"><span class="wb-flagm" data-tour="{{ p.flagTour }}" style="color: var(--flag)">@FLAG@<span>{{ p.flagText }}</span></span></sc-if></div>
 <sc-if value="{{ p.hasVerdict }}" hint-placeholder-val="{{ false }}"><p class="wb-verdict" data-tour="{{ p.verdictTour }}" role="status" style="color: {{ p.verdictCol }}">{{ p.verdict }}</p></sc-if>
 <sc-if value="{{ p.hasWhy }}" hint-placeholder-val="{{ false }}"><p class="wb-why">{{ p.why }}</p></sc-if>
-<div class="wb-pb"><div class="wb-pc" style="overflow-y: {{ p.over }}">
+<div class="wb-pb" style="flex-direction: {{ p.pbDir }}"><div class="wb-pc" style="overflow-y: {{ p.over }}">
 <sc-if value="{{ p.showCv }}" hint-placeholder-val="{{ true }}"><div class="wb-cvw" style="height: {{ p.cvH }}"><canvas class="wb-cv" ref="{{ p.setCanvas }}" role="img" aria-label="{{ p.cvAria }}" style="cursor: {{ p.cursor }}; opacity: {{ p.dim }}" onPointerMove="{{ p.cvMove }}" onPointerLeave="{{ p.cvLeave }}" onClick="{{ p.cvClick }}"></canvas></div></sc-if>
 <sc-if value="{{ p.hasEmpty }}" hint-placeholder-val="{{ false }}"><div class="wb-emptyc" data-tour="{{ p.emptyTour }}"><p class="wb-et">{{ p.emptyTitle }}</p><p>{{ p.emptyText }}</p></div></sc-if>
 <sc-if value="{{ p.waiting }}" hint-placeholder-val="{{ false }}"><span class="wb-wait" role="status">{{ p.waitLabel }}</span></sc-if>
 <sc-if value="{{ p.hasHover }}" hint-placeholder-val="{{ false }}"><span class="wb-tip" role="status" style="left: {{ p.hoverX }}px; top: {{ p.hoverY }}px">{{ p.hoverText }}</span></sc-if>
-</div></div>
+</div><sc-if value="{{ p.hasWin }}" hint-placeholder-val="{{ false }}"><div class="wb-wd" data-tour="window-card" role="dialog" aria-label="{{ p.wc.winTitle }}"><div class="wb-ih"><span class="wb-in" style="font-weight: var(--bold)">{{ p.wc.winTitle }}</span><span class="wb-mono wb-mut">{{ p.wc.winTime }}</span><button type="button" class="wb-btn wb-quiet" aria-label="Close the window" onClick="{{ p.wc.winClose }}">&#215;</button></div>
+<div class="wb-row"><span style="font-weight: var(--bold)">{{ p.wc.winGate }}</span><span style="color: {{ p.wc.winGateCol }}">{{ p.wc.winGateNote }}</span></div>
+<div><div style="position: relative; height: 170px"><canvas class="wb-cv" ref="{{ p.wc.winTraceRef }}" role="img" aria-label="The window&#8217;s IFR"></canvas></div><div style="position: relative; height: 262px; margin-top: 6px"><canvas class="wb-cv" ref="{{ p.wc.winMargRef }}" role="img" aria-label="The window&#8217;s posterior"></canvas></div></div>
+<p class="wb-note">{{ p.wc.winCap }}</p></div></sc-if></div>
 <sc-if value="{{ p.hasNav }}" hint-placeholder-val="{{ false }}"><div class="wb-navw" id="timenav" data-tour="timenav"><canvas class="wb-navc" id="timenav-window" ref="{{ p.navRef }}" style="height: {{ p.navH }}px" tabindex="0" role="slider" aria-label="Time shown" aria-valuemin="0" aria-valuemax="{{ p.navMax }}" aria-valuenow="{{ p.navNow }}" aria-valuetext="{{ p.navAria }}" onPointerDown="{{ p.nav.down }}" onPointerMove="{{ p.nav.move }}" onPointerUp="{{ p.nav.up }}" onDoubleClick="{{ p.nav.dbl }}" onKeyDown="{{ p.nav.key }}" onFocus="{{ p.nav.focus }}" onBlur="{{ p.nav.blur }}"></canvas>
 <sc-if value="{{ p.hasNavMsg }}" hint-placeholder-val="{{ false }}"><p class="wb-note" role="status" style="margin: 0">{{ p.navMsg }}</p></sc-if></div></sc-if>
 <sc-if value="{{ p.hasParamSel }}" hint-placeholder-val="{{ false }}"><div class="wb-prow" data-tour="win-param"><label class="wb-row" style="flex-wrap: nowrap"><span>Parameter</span><select class="wb-sel" aria-label="Parameter shown" onChange="{{ p.paramSet }}"><sc-for list="{{ p.paramOpts }}" as="po" hint-placeholder-count="3"><option value="{{ po.v }}" selected="{{ po.sel }}">{{ po.label }}</option></sc-for></select></label><span class="wb-grow"></span><span>subregions</span>
@@ -430,10 +433,6 @@ MARKUP = """<div class="{{ rootCls }}" ref="{{ setRoot }}" onKeyDown="{{ onKey }
 </div></aside></sc-if>
 <main class="wb-centre" data-tour="centre" aria-label="Panels" ref="{{ setCentre }}">
 <div class="wb-zones" data-tour="zones">@PANELS@
-<sc-if value="{{ wc.on }}" hint-placeholder-val="{{ false }}"><div class="wb-wd" style="left: {{ wc.x }}px; top: {{ wc.y }}px; width: {{ wc.w }}px" data-tour="window-card" role="dialog" aria-label="{{ wc.winTitle }}"><div class="wb-ih"><span class="wb-in" style="font-weight: var(--bold)">{{ wc.winTitle }}</span><span class="wb-mono wb-mut">{{ wc.winTime }}</span><button type="button" class="wb-btn wb-quiet" aria-label="Close the window" onClick="{{ wc.winClose }}">&#215;</button></div>
-<div class="wb-row"><span style="font-weight: var(--bold)">{{ wc.winGate }}</span><span style="color: {{ wc.winGateCol }}">{{ wc.winGateNote }}</span></div>
-<div class="wb-wdg"><div style="position: relative; height: 180px; align-self: start"><canvas class="wb-cv" ref="{{ wc.winTraceRef }}" role="img" aria-label="The window&#8217;s IFR"></canvas></div><div style="position: relative; height: 300px"><canvas class="wb-cv" ref="{{ wc.winMargRef }}" role="img" aria-label="The window&#8217;s posterior"></canvas></div></div>
-<p class="wb-note">{{ wc.winCap }}</p></div></sc-if>
 <sc-if value="{{ noPanels }}" hint-placeholder-val="{{ false }}"><div class="wb-empty"><button type="button" class="wb-btn" onClick="{{ openArrange }}">{{ emptyText }} &#183; Arrangement</button></div></sc-if></div>
 </main>
 @RM@
