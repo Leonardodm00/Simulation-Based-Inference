@@ -46,7 +46,9 @@
 .wbp-cap{flex:none;padding:3px 8px;font-size:10.5px;line-height:13px;color:var(--muted);box-sizing:border-box;white-space:normal}
 .wbp-checks{position:absolute;inset:0;overflow-y:auto;padding:0 8px}
 .wbp-crow{display:grid;grid-template-columns:16px minmax(0,1.3fr) minmax(0,.9fr) minmax(0,.9fr) minmax(0,1.2fr);align-items:center;gap:6px;min-height:30px;font-size:12px;border-bottom:1px solid var(--hair)}
-.wbp-crow span{overflow-wrap:anywhere}
+.wbp-crow span{overflow-wrap:break-word;min-width:0}
+.wbp-crow2{display:grid;grid-template-columns:16px minmax(0,1.4fr) minmax(0,.8fr) minmax(0,1fr);align-items:center;gap:6px;min-height:30px;font-size:12px;line-height:1.3;border-bottom:1px solid var(--hair)}
+.wbp-crow2 span{overflow-wrap:break-word;min-width:0}
 .wbp-pop{position:absolute;z-index:5;right:4px;top:36px;width:300px;max-width:calc(100% - 8px);max-height:calc(100% - 40px);overflow-y:auto;padding:4px 12px 10px;box-sizing:border-box;background:var(--surface);border:1px solid var(--hair2);border-radius:4px;box-shadow:var(--shadow)}
 .wbp-opt{padding:4px 2px 6px;border-bottom:1px solid var(--hair)}
 .wbp-ih{display:flex;align-items:center;gap:8px;min-height:38px}
@@ -194,7 +196,7 @@
 <div class="wbp-pb"><div class="wbp-pc">
 <sc-if value="{{ p.isCanvas }}" hint-placeholder-val="{{ true }}"><sc-if value="{{ p.scroll }}" hint-placeholder-val="{{ false }}"><div class="wbp-scroll" onScroll="{{ p.onScroll }}"><canvas data-cv="{{ p.id }}" ref="{{ p.setCanvas }}" role="img" aria-label="{{ p.aria }}" style="height: {{ p.fullH }}px"></canvas></div><div class="wbp-fade"></div></sc-if>
 <sc-if value="{{ p.noScroll }}" hint-placeholder-val="{{ true }}"><canvas class="wbp-cv" data-cv="{{ p.id }}" ref="{{ p.setCanvas }}" tabindex="0" role="img" aria-label="{{ p.aria }}" style="cursor: {{ p.cursor }}; touch-action: none" onPointerDown="{{ p.down }}" onPointerMove="{{ p.move }}" onPointerUp="{{ p.up }}" onPointerLeave="{{ p.leave }}" onDoubleClick="{{ p.dbl }}"></canvas></sc-if></sc-if>
-<sc-if value="{{ p.isChecks }}" hint-placeholder-val="{{ false }}"><div class="wbp-checks"><sc-for list="{{ p.checkRows }}" as="kr" hint-placeholder-count="4"><div class="wbp-crow" data-check="{{ kr.key }}"><span style="color: {{ kr.col }}; font-weight: var(--wb)">{{ kr.mark }}</span><span>{{ kr.name }}</span><span class="wbp-mono">{{ kr.mine }}</span><span class="wbp-mono wbp-mut">{{ kr.bank }}</span><span class="wbp-mut">{{ kr.outcome }}</span></div></sc-for></div></sc-if>
+<sc-if value="{{ p.isChecks }}" hint-placeholder-val="{{ false }}"><div class="wbp-checks"><sc-for list="{{ p.checkRows }}" as="kr" hint-placeholder-count="4"><div class="wbp-crow2" data-check="{{ kr.key }}"><span style="color: {{ kr.col }}; font-weight: var(--wb)">{{ kr.mark }}</span><span>{{ kr.name }}</span><span class="wbp-mono">{{ kr.mine }}</span><span class="wbp-mut">{{ kr.outcome }}</span></div></sc-for></div></sc-if>
 <sc-if value="{{ p.line }}" hint-placeholder-val="{{ false }}"><div class="wbp-line" data-line="{{ p.id }}"><span>{{ p.line }}</span><sc-if value="{{ p.action }}" hint-placeholder-val="{{ false }}"><button type="button" class="wbp-btn" style="margin-left: 8px" onClick="{{ p.action.go }}">{{ p.action.label }}</button></sc-if></div></sc-if>
 <sc-if value="{{ p.tip }}" hint-placeholder-val="{{ false }}"><span class="wbp-tip" role="status" style="left: {{ p.tip.x }}px; top: {{ p.tip.y }}px">{{ p.tip.text }}</span></sc-if>
 </div>
