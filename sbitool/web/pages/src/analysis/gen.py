@@ -1,0 +1,344 @@
+"""Writes the data-analysis page (specs/SPEC.md block 52) from logic.js beside this file to the path given.
+The committed sbitool/web/pages/analysis.dc.html is this script's output; its suite checks that byte for byte.
+Markup and style ported from docs/tool/prototype/frames/analysis/gen_analysis.py.
+Usage: python3 sbitool/web/pages/src/analysis/gen.py OUT.dc.html
+Pure ASCII, LF only."""
+import json
+import os
+import sys
+
+OUT = sys.argv[1]
+HERE = os.path.dirname(os.path.abspath(__file__))
+logic = open(os.path.join(HERE, 'logic.js'), encoding='ascii').read()
+for bad in ('{{', '</script'):
+    assert bad not in logic, bad
+
+CSS = """
+.an{position:absolute;inset:0;display:flex;flex-direction:column;background:var(--ground);color:var(--ink);font-size:13px;overflow:hidden}
+.an .grow{flex:1;min-width:0}
+.pbar{display:flex;align-items:center;gap:10px;height:40px;padding:0 10px;border-bottom:1px solid var(--line);flex:none;white-space:nowrap;overflow:hidden;box-sizing:border-box}
+.an .tabs{display:flex;gap:10px;flex:none}
+.an .tab{min-height:38px;padding:0 2px;font:inherit;font-size:13px;background:transparent;border:none;border-bottom:2px solid transparent;color:var(--muted);cursor:pointer;flex:none}
+.an .tab[aria-pressed=true]{color:var(--ink);font-weight:var(--wb);border-bottom-color:var(--accent)}
+.an .btn{display:inline-flex;align-items:center;gap:6px;min-height:38px;min-width:38px;padding:0 10px;font:inherit;font-size:12.5px;border-radius:4px;border:1px solid var(--line);background:transparent;color:var(--ink);cursor:pointer;text-decoration:none;box-sizing:border-box;justify-content:center;white-space:nowrap;flex:none}
+.an .btn:hover{border-color:var(--hair2)}
+.an .btn.quiet{border-color:transparent;color:var(--muted)}
+.an .btn.quiet:hover,.an .btn.quiet[aria-expanded=true],.an .btn.quiet[aria-pressed=true]{color:var(--ink)}
+.an .mono{font-family:var(--font-mono);font-size:11.5px}
+.mut{color:var(--muted)}
+.an .grp{display:flex;gap:3px;align-items:center;flex-wrap:wrap;min-width:0}
+.ch{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:transparent;color:var(--ink);font:inherit;font-size:12.5px;padding:0 10px;min-height:38px;min-width:38px;border-radius:4px;cursor:pointer;box-sizing:border-box;white-space:nowrap;flex:none}
+.ch:hover{border-color:var(--hair2)}
+.ch.s{min-height:28px;padding:0 8px;font-size:11.5px}
+.ch.act{background:var(--accent);color:var(--on-accent);border-color:var(--accent);min-height:38px}
+.body{flex:1;display:grid;min-height:0}
+.rail{display:flex;flex-direction:column;gap:4px;align-items:center;padding:8px 0;border-right:1px solid var(--line);box-sizing:border-box;min-height:0}
+.rb{position:relative;width:38px;height:38px;border:none;border-radius:4px;background:transparent;cursor:pointer;display:flex;align-items:center;justify-content:center;padding:0;flex:none}
+.rb:hover{background:var(--sel)}
+.rb i{position:absolute;left:-7px;top:9px;width:2px;height:20px;border-radius:1px}
+.sheet{border-right:1px solid var(--line);background:var(--surface);display:flex;flex-direction:column;min-height:0;min-width:0}
+.sh-t{display:flex;align-items:center;gap:8px;height:44px;padding:0 6px 0 14px;border-bottom:1px solid var(--line);flex:none;box-sizing:border-box}
+.sht{font-size:13.5px;font-weight:var(--wb)}
+.sh-b{flex:1;overflow-y:auto;overflow-x:hidden;padding:4px 14px 20px;min-height:0}
+.sfoot{flex:none;max-height:45%;overflow-y:auto;border-top:1px solid var(--line);padding:0 14px 10px}
+.prow{display:flex;justify-content:space-between;align-items:center;gap:8px;width:100%;min-height:38px;padding:0 6px;border:none;border-bottom:1px solid var(--hair);background:transparent;color:var(--ink);font:inherit;font-size:12.5px;cursor:pointer;text-align:left}
+.prow[aria-disabled=true]{cursor:default}
+.gh{display:flex;align-items:center;gap:6px;margin:16px 0 4px;font-size:12px;font-weight:var(--wb);color:var(--muted);min-width:0}
+.gh>span:first-child{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.row{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:30px;min-width:0}
+.row>.lab{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis}
+.lib{display:block;font-family:var(--font-mono);font-size:10.5px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.v{font-family:var(--font-mono);font-size:12px;color:var(--ink);overflow-wrap:anywhere}
+.m{font-family:var(--font-mono);font-size:11px;color:var(--muted);overflow-wrap:anywhere}
+.err{font-size:11.5px;color:var(--flag);margin:2px 0 6px;overflow-wrap:anywhere}
+.note{margin:4px 0 6px;font-size:12px;line-height:1.45;color:var(--muted)}
+.num{width:84px;min-height:30px;box-sizing:border-box;border:1px solid var(--line);border-radius:4px;background:transparent;color:var(--ink);font-family:var(--font-mono);font-size:12px;padding:0 6px;flex:none}
+.txt{width:100%;min-height:38px;box-sizing:border-box;border:1px solid var(--line);border-radius:4px;margin:8px 0 4px;background:transparent;color:var(--ink);font:inherit;padding:0 10px}
+.ib{flex:none;width:38px;height:38px;border-radius:50%;border:1px solid var(--line);background:transparent;color:var(--ink);font:italic 700 12px Georgia,serif;cursor:pointer;padding:0}
+.ib[aria-pressed=true]{border-color:var(--accent)}
+.kv{margin:0}
+.kvr{display:grid;grid-template-columns:minmax(0,46%) minmax(0,1fr);gap:0 10px;padding:3px 0;border-bottom:1px solid var(--hair)}
+.kvr>dt{font-size:12px;min-width:0;overflow-wrap:anywhere}
+.kvr>dd{margin:0;font-family:var(--font-mono);font-size:11.5px;min-width:0;overflow-wrap:anywhere}
+.kvw{grid-column:1/-1;margin:0}
+.kvh{margin:10px 0 2px;font-size:11.5px;color:var(--muted)}
+.kvs{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:1px 10px;padding:0 0 0 12px;font-family:var(--font-mono);font-size:11px}
+.kvs>span:nth-child(odd){font-family:var(--font-ui);color:var(--muted)}
+.path{display:flex;min-width:0;margin:4px 0;font-family:var(--font-mono);font-size:11px;line-height:1.45;color:var(--muted)}
+.path .pth{flex:0 1 auto;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.path .ptl{flex:none;white-space:nowrap}
+.tbl{width:100%;border-collapse:collapse;font-size:11px;font-family:var(--font-mono);table-layout:fixed}
+.tbl th{font-weight:var(--wb);color:var(--muted);text-align:left;vertical-align:bottom;padding:2px 4px;border-bottom:1px solid var(--line);font-family:var(--font-ui);white-space:normal;overflow-wrap:anywhere}
+.tbl td{padding:2px 4px;border-bottom:1px solid var(--hair);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tw{max-height:260px;overflow:auto}
+pre.js{font-family:var(--font-mono);font-size:11px;white-space:pre-wrap;word-break:break-all;margin:4px 0;padding:8px 10px;border:1px solid var(--line);border-radius:4px}
+.ctr{position:relative;min-height:0;min-width:0;overflow:hidden}
+.pnl{position:absolute;display:flex;flex-direction:column;min-height:0;min-width:0;border:1px solid var(--line);border-radius:4px;background:var(--surface);overflow:hidden;box-sizing:border-box;container-type:inline-size}
+.ph{display:flex;align-items:center;gap:8px;height:38px;padding:0 2px 0 10px;border-bottom:1px solid var(--hair);flex:none;min-width:0;white-space:nowrap;overflow:hidden;box-sizing:border-box}
+.pt{font-size:12.5px;font-weight:var(--wb);white-space:nowrap;flex:none}
+.pv{font-size:11px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;flex:0 100 auto}
+.ph .grp{flex-wrap:nowrap}.ph .hv{flex:none}
+.pb{position:relative;flex:1;min-height:0}
+.pb.s{overflow:auto;padding:6px 10px}
+.cv{position:absolute;inset:0;width:100%;height:100%;display:block;outline:none;touch-action:none}
+.scv{position:absolute;inset:0;overflow-y:auto;overflow-x:hidden}
+.scs{position:relative;min-height:100%}
+.cv.sct{position:sticky;top:0;inset:auto;touch-action:pan-y}
+.fade{position:absolute;left:0;right:0;bottom:0;height:12px;pointer-events:none;background:linear-gradient(to bottom, transparent, var(--surface))}
+.cv:focus-visible{outline:2px solid var(--accent);outline-offset:-3px}
+.cover{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:10px;box-sizing:border-box;text-align:center;background:var(--surface)}
+.cover.thin{background:transparent;pointer-events:none;justify-content:flex-end}
+.cover.thin p{pointer-events:auto;background:var(--surface);border:1px solid var(--hair2);border-radius:4px;padding:3px 8px;margin:0 0 24px}
+.foot{display:flex;align-items:center;gap:8px;height:28px;padding:0 10px;font-size:11px;color:var(--muted);flex:none;white-space:nowrap;overflow:hidden;border-top:1px solid var(--hair)}
+.foot>*{flex:none}.foot>.fill{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.scale{width:72px;height:8px;border-radius:4px}
+.hv-p{display:none}
+@container (max-width:439px){.ph .pv{display:none}}
+@container (max-width:339px){.ph .hv{display:none}.hv-p{display:block}}
+@container (max-width:200px){.foot .scale{width:36px}}
+@container (max-width:239px){.ph{gap:2px;padding-left:8px}.ph .btn{padding:0 6px}}
+.rawsc .scale{flex:0 1 72px;min-width:12px}
+.mf{flex-wrap:wrap;row-gap:2px;column-gap:8px;line-height:18px;padding-top:5px;padding-bottom:5px;box-sizing:border-box}
+.capw{height:auto;flex-wrap:wrap;white-space:normal;column-gap:10px;row-gap:0;line-height:16px;padding-top:5px;padding-bottom:5px}
+.capw>*{flex:0 1 auto !important;min-width:0;white-space:normal}
+.lgw{flex-wrap:wrap;align-content:center;row-gap:2px;column-gap:12px;line-height:18px;padding-top:5px;padding-bottom:5px;box-sizing:border-box;font-size:11.5px;color:var(--ink)}
+.lg{display:inline-flex;align-items:center;gap:4px;flex:none !important}
+.pop{position:absolute;z-index:4;top:38px;right:4px;width:300px;max-width:calc(100% - 8px);max-height:calc(100% - 44px);overflow-y:auto;overflow-x:hidden;padding:4px 12px 10px;box-sizing:border-box;background:var(--surface);border:1px solid var(--hair2);border-radius:4px;box-shadow:var(--shadow)}
+.tip{position:absolute;z-index:3;pointer-events:none;padding:3px 7px;font-size:11px;border-radius:6px;background:var(--surface);border:1px solid var(--hair2);color:var(--ink);white-space:nowrap;max-width:calc(100% - 16px);overflow:hidden;text-overflow:ellipsis}
+.srow{display:flex;align-items:center;gap:12px;height:40px;padding:0 10px;border-top:1px solid var(--line);flex:none;font-size:12px;white-space:nowrap;overflow:hidden;box-sizing:border-box}
+.srow>span{flex:none}
+.sc{min-height:30px;padding:0 8px;font:inherit;font-size:11.5px;border:1px solid var(--line);border-radius:12px;background:transparent;color:var(--ink);cursor:pointer;white-space:nowrap;flex:none}
+.wt{display:inline-flex;align-items:center;gap:6px}
+.dual{position:relative;height:38px;margin:2px 0;touch-action:none;cursor:pointer}
+.dual .trk{position:absolute;left:19px;right:19px;top:17px;height:4px;border-radius:2px;background:var(--line);pointer-events:none}
+.dual .sel{position:absolute;top:0;height:4px;border-radius:2px;background:var(--accent)}
+.hd{position:absolute;top:0;width:38px;height:38px;margin-left:-19px;border:0;background:transparent;padding:0;cursor:grab;display:grid;place-items:center}
+.hd::after{content:'';width:16px;height:16px;border-radius:50%;background:var(--accent);border:2px solid var(--surface);box-sizing:border-box}
+.mini{position:relative;width:100%;border:1px solid var(--line);border-radius:4px;box-sizing:border-box;margin:6px 0}
+.ms{position:absolute;box-sizing:border-box;padding:2px}
+.msb{position:absolute;inset:2px;border:1px solid var(--line);border-radius:3px;background:transparent;color:var(--ink);font:inherit;font-size:11px;cursor:pointer;padding:0 22px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:center;min-height:0}
+.msx{position:absolute;top:3px;right:3px;width:22px;height:22px;border:0;border-radius:50%;background:transparent;color:var(--muted);cursor:pointer;padding:0;font-size:13px;line-height:22px}
+.thg{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:4px 0}
+.th{position:relative;height:38px;border:1px solid var(--line);border-radius:3px;background:transparent;cursor:pointer;padding:0;min-width:0}
+.th i{position:absolute;box-sizing:border-box;border:1px solid var(--hair2);border-radius:1px}
+.xcard{margin-top:8px;padding-top:2px}
+.barx{flex:none;max-height:34vh;overflow-y:auto;padding:0 16px 8px;border-top:1px solid var(--line);background:var(--surface)}
+.xl{margin:8px 0 2px;font-size:11px;font-weight:var(--wb);color:var(--muted)}
+.xp{margin:0;font-size:12.5px;line-height:1.5}
+.menu{position:absolute;z-index:6;top:40px;width:300px;max-height:70vh;overflow-y:auto;padding:10px 12px;box-sizing:border-box;background:var(--surface);border:1px solid var(--hair2);border-radius:4px;box-shadow:var(--shadow)}
+.titem{display:grid;grid-template-columns:minmax(0,1fr);gap:2px 10px;text-align:left;width:100%;border:0;border-bottom:1px solid var(--hair);border-radius:0;padding:8px;color:var(--ink);font:inherit;cursor:pointer;min-height:42px;background:transparent}
+.titem:hover{background:var(--sel)}
+.loading{padding:24px 20px;color:var(--muted)}
+sub,sup{font-size:.72em;line-height:0}
+.an button:focus-visible,.an input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+"""
+
+
+def seg(lst, var='g'):
+    return ('<sc-for list="{{ %s }}" as="%s" hint-placeholder-count="1"><sc-if value="{{ %s.pl }}" hint-placeholder-val="{{ true }}">'
+            '<span>{{ %s.t }}</span></sc-if><sc-if value="{{ %s.sub }}" hint-placeholder-val="{{ false }}"><sub>{{ %s.t }}</sub></sc-if>'
+            '<sc-if value="{{ %s.sup }}" hint-placeholder-val="{{ false }}"><sup>{{ %s.t }}</sup></sc-if></sc-for>' % (lst, var, var, var, var, var, var, var))
+
+
+def iff(cond, html, hint='false'):
+    return '<sc-if value="{{ %s }}" hint-placeholder-val="{{ %s }}">%s</sc-if>' % (cond, hint, html)
+
+
+def ib(v):
+    return iff(v + '.show', '<button type="button" class="ib" aria-label="{{ %s.aria }}" aria-pressed="{{ %s.on }}" onClick="{{ %s.go }}">i</button>' % (v, v, v))
+
+
+def chips(lst, aria='', small=True, tour=None):
+    t = ' data-tour="%s"' % tour if tour else ''
+    return ('<div class="grp" role="group" aria-label="%s"%s><sc-for list="{{ %s }}" as="q" hint-placeholder-count="3">'
+            '<button type="button" class="ch%s" aria-pressed="{{ q.on }}" aria-disabled="{{ q.dis }}" onClick="{{ q.pick }}" '
+            'style="background: {{ q.bg }}; border-color: {{ q.bd }}; opacity: {{ q.op }}">{{ q.label }}</button></sc-for></div>'
+            % (aria, t, lst, ' s' if small else ''))
+
+
+def lib(hole):
+    return iff('isExpert', '<span class="lib">{{ %s }}</span>' % hole)
+
+
+def xcard(x):
+    return ('<section class="xcard" aria-live="polite"><div class="row"><strong>%s</strong>%s<button type="button" class="ch" onClick="{{ xClose }}">Close</button></div>'
+            '<sc-for list="{{ %s.sections }}" as="x" hint-placeholder-count="3"><p class="xl">{{ x.label }}</p><p class="xp">%s</p></sc-for></section>'
+            % (seg(x + '.nameS'), iff(x + '.hasUnit', '<span class="m">unit: {{ %s.unit }}</span>' % x), x, seg('x.textS')))
+
+
+def row(label, value, info, extra=''):
+    return '<div class="row"><span class="lab">%s</span>%s<span class="v">%s</span>%s</div>' % (label, extra, value, ib(info) if info else '')
+
+
+# ---------------------------------------------------------------- the page bar (block 52's settled (b))
+PBAR = ('<div class="pbar" data-tour="pagebar"><nav class="tabs" data-tour="analyses" aria-label="Analysis"><sc-for list="{{ modeTabs }}" as="q" hint-placeholder-count="3">'
+        '<button type="button" class="tab" aria-pressed="{{ q.on }}" onClick="{{ q.pick }}">{{ q.label }}</button></sc-for></nav>' + ib('modeInfo')
+        + '<span data-tour="rec" style="display: contents">' + iff('recMany', '<button type="button" class="btn quiet mono" aria-expanded="{{ recOpen }}" aria-label="Recording {{ recLabel }}: choose another" onClick="{{ toggleRec }}">{{ recLabel }} &#9662;</button>')
+        + iff('recOne', '<span class="mono">{{ recLabel }}</span>') + '</span>'
+        + '<button type="button" class="btn quiet" data-tour="workflow" aria-expanded="{{ wfOpen }}" onClick="{{ toggleWf }}">{{ wfLabel }} &#9662;</button><span class="grow"></span></div>')
+RECMENU = iff('recOpen', '<div class="menu" role="dialog" aria-label="Recordings" data-tour="rec-list" style="left: 250px"><div class="gh"><span>Recordings</span></div>'
+              '<sc-for list="{{ recItems }}" as="q" hint-placeholder-count="2"><button type="button" class="titem" aria-pressed="{{ q.on }}" onClick="{{ q.pick }}" style="background: {{ q.bg }}"><span class="v">{{ q.label }}</span></button></sc-for></div>')
+WFMENU = iff('wfOpen', '<div class="menu" role="dialog" aria-label="Workflow" data-tour="workflow-list" style="left: 330px"><div class="gh"><span>Workflow</span>' + ib('wfInfo') + '</div>'
+             '<button type="button" class="titem" aria-pressed="true" style="background: var(--sel)">{{ wfLabel }}</button><p class="note">The other workflows come in a later version.</p></div>')
+
+
+def rbtn(p):
+    return ('<button type="button" class="rb" data-tour="rail-%s" aria-label="{{ rail.%s.label }}" title="{{ rail.%s.label }}" aria-pressed="{{ rail.%s.on }}" onClick="{{ rail.%s.go }}"><i style="background: {{ rail.%s.bar }}"></i>'
+            '<svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="{{ rail.%s.path }}" fill="none" stroke="{{ rail.%s.col }}" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"></path></svg></button>' % ((p,) * 8))
+
+
+RAIL = '<nav class="rail" aria-label="Pages" data-tour="rail">' + ''.join(rbtn(p) for p in ('meta', 'state', 'settings', 'params', 'arrange')) + '</nav>'
+
+# ---------------------------------------------------------------- the pages
+KV = ('<dl class="kv"><sc-for list="{{ %s }}" as="r" hint-placeholder-count="6"><sc-if value="{{ r.hasHead }}" hint-placeholder-val="{{ false }}"><p class="kvh">{{ r.head }}</p></sc-if><div class="kvr"><dt>{{ r.name }}' + lib('r.lib') + '</dt><dd>{{ r.v }}</dd>'
+      '<sc-if value="{{ r.hasRows }}" hint-placeholder-val="{{ false }}"><div class="kvw kvs"><sc-for list="{{ r.rows }}" as="rr" hint-placeholder-count="3"><span>{{ rr.name }}</span><span>{{ rr.v }}</span></sc-for></div></sc-if></div></sc-for></dl>')
+META = ('<div data-tour="page-meta"><input class="txt" type="search" data-tour="meta-filter" placeholder="Filter" aria-label="Filter the items" value="{{ metaQ }}" onChange="{{ setMetaQ }}">'
+        + iff('isTrains', '<p class="note">No SpikeInterface object exists for a recording that arrives as spike trains.</p>')
+        + iff('metaWait', '<p class="m">&hellip;</p>') + iff('metaErr', '<p class="err">{{ metaErr }}</p>') + iff('metaNone', '<p class="m">no item matches</p>')
+        + '<sc-for list="{{ metaGroups }}" as="g" hint-placeholder-count="5"><div class="gh"><span>{{ g.title }}</span>' + ib('g.info') + '</div>'
+        + iff('g.hasRows', KV % 'g.rows', 'true')
+        + iff('g.hasTable', '<div class="tw"><table class="tbl"><thead><tr><sc-for list="{{ g.table.head }}" as="h" hint-placeholder-count="4"><th title="{{ h.lib }}">{{ h.name }}' + lib('h.lib') + '</th></sc-for></tr></thead>'
+              '<tbody><sc-for list="{{ g.table.rows }}" as="t" hint-placeholder-count="4"><tr><sc-for list="{{ t.cells }}" as="c" hint-placeholder-count="4"><td>{{ c.v }}</td></sc-for></tr></sc-for></tbody></table></div>')
+        + '</sc-for></div>')
+STATE = ('<div data-tour="page-state"><div class="gh"><span>The recording&rsquo;s steps</span>' + ib('chainInfo') + ib('filtInfo') + '</div>'
+         + iff('hasChain', '<sc-for list="{{ chain }}" as="c" hint-placeholder-count="2"><div class="row"><span class="lab"><strong>{{ c.n }}. {{ c.title }}</strong>' + lib('c.lib') + '</span>'
+               '<span class="m">{{ c.filt }}</span>' + ib('c.info') + '</div>' + iff('isStd', KV % 'c.kw') + '</sc-for>')
+         + iff('isExpert', '<div data-tour="state-list"><div class="gh"><span>As the library reads it</span></div><pre class="js">{{ pipeJson }}</pre></div>')
+         + '<div class="gh" data-tour="state-steps"><span>The tool&rsquo;s steps</span></div>'
+         '<sc-for list="{{ stepRows }}" as="sr" hint-placeholder-count="3"><div class="row"><span class="lab"><strong>{{ sr.n }}. {{ sr.step }}</strong></span>' + ib('sr.info') + '</div>'
+         + iff('isStd', KV % 'sr.rows') + '</sc-for></div>')
+SETTINGS = ('<div data-tour="page-settings"><div data-tour="set-rec"><div class="gh"><span>Recording</span>' + ib('recInfo') + '</div>'
+            '<p class="path" title="{{ recPath.full }}" aria-label="{{ recPath.full }}"><span class="pth">{{ recPath.head }}</span><span class="ptl">{{ recPath.tail }}</span></p>' + iff('recMany', chips('recItemsS', aria='Recordings'))
+            + '<div class="row"><span class="lab">Kind</span><span class="v">{{ recKind }}</span>' + ib('kindInfo') + '</div>'
+            '<div class="row"><span class="lab">Duration</span><span class="v">{{ recDur }}</span></div></div>'
+            '<div data-tour="set-span"><div class="gh"><span>Span</span>' + ib('spanInfo') + '</div>'
+            '<div class="dual" ref="{{ setSpanTrack }}"><div class="trk"><div class="sel" style="left: {{ spanSelL }}; width: {{ spanWidth }}"></div></div>'
+            '<button type="button" class="hd" role="slider" data-tour="span-start" data-h="0" aria-label="Start of the span, s" aria-valuemin="0" aria-valuemax="{{ spanMax }}" aria-valuenow="{{ t0 }}" style="left: {{ spanLeft }}"></button>'
+            '<button type="button" class="hd" role="slider" data-tour="span-end" data-h="1" aria-label="End of the span, s" aria-valuemin="0" aria-valuemax="{{ spanMax }}" aria-valuenow="{{ t1 }}" style="left: {{ spanRight }}"></button></div>'
+            '<div class="row"><span class="v" data-tour="span-t0">{{ t0Text }}</span><span class="v" data-tour="span-t1">{{ t1Text }}</span></div></div>'
+            '<div data-tour="set-saved"><div class="gh"><span>Saved results</span>' + ib('cacheInfo') + '</div><p class="path" title="{{ cachePath.full }}" aria-label="{{ cachePath.full }}"><span class="pth">{{ cachePath.head }}</span><span class="ptl">{{ cachePath.tail }}</span></p></div>'
+            '<p class="note">Not in this version: the tutorials, keeping your arrangement beyond this browser, dragging panels, and the workflows other than this one.</p></div>')
+PARAMS = ('<div data-tour="page-params">'
+          '<div data-tour="set-electrode"><div class="gh"><span>Electrode</span></div>'
+          '<div class="row"><span class="lab">ISI window' + lib('libW') + '</span><input class="num" type="number" min="1" step="10" value="{{ isiW }}" onChange="{{ setIsiW }}" aria-label="ISI window, ms"><span class="m">ms</span>' + ib('isiWInfoP') + '</div>'
+          '<div class="row"><span class="lab">ISI bin' + lib('libB') + '</span><input class="num" type="number" min="0.1" step="0.5" value="{{ isiB }}" onChange="{{ setIsiB }}" aria-label="ISI bin, ms"><span class="m">ms</span>' + ib('isiBInfoP') + '</div></div>'
+          '<div data-tour="set-culture"><div class="gh"><span>Culture</span></div>'
+          '<div class="row"><span class="lab">Map statistic</span>' + ib('statInfoP') + '</div>' + chips('statListP', 'Map statistic', tour='p-stat')
+          + '<div class="row"><span class="lab">Map</span>' + ib('modeInfoMapP') + '</div>' + chips('mapModes', 'Map mode')
+          + iff('isStd', '<div class="row"><span class="lab">Map smoothing</span>' + ib('smoothInfoP') + '</div>' + chips('smoothChips', 'Map smoothing')
+                + '<div class="row"><span class="lab">Colour range</span>' + ib('rangeInfo') + '</div>' + chips('rangeChips', 'Colour range')
+                + iff('isFixed', '<div class="row"><span class="lab">from</span><input class="num" type="number" value="{{ mapLo }}" onChange="{{ setMapLo }}" aria-label="Lowest value of the colour range"><span class="lab">to</span><input class="num" type="number" value="{{ mapHi }}" onChange="{{ setMapHi }}" aria-label="Highest value of the colour range"></div>'))
+          + '<div class="row"><span class="lab">Whole well: bins</span>' + ib('wellInfoP') + '</div>' + chips('binChips', 'Bins')
+          + '<div class="row"><span class="lab">Whole well: smoothing</span>' + ib('kdeInfoP') + '</div>' + chips('kdeChips', 'Smoothing of the histogram')
+          + iff('isStd', '<div class="row"><span class="lab">Raster order' + lib('libOrder') + '</span>' + ib('orderInfoP') + '</div>' + chips('orderChips', 'Raster order')
+                + '<div class="row"><span class="lab">Raster electrodes' + lib('libSel') + '</span>' + ib('rselInfoP') + '</div>' + chips('rselChips', 'Raster electrodes')) + '</div>'
+          '<div data-tour="set-spikes"><div class="gh"><span>Spikes</span></div><div class="row"><span class="lab">Statistics computed</span></div>'
+          '<div class="grp" role="group" aria-label="Statistics computed"><sc-for list="{{ computedChips }}" as="q" hint-placeholder-count="4"><button type="button" class="ch s" aria-pressed="{{ q.on }}" onClick="{{ q.pick }}" style="background: {{ q.bg }}; border-color: {{ q.bd }}">{{ q.label }}</button>' + ib('q.info') + '</sc-for></div>'
+          + iff('cmpOffered', '<div class="row"><span class="lab">Compare</span>' + ib('cmpInfoP') + '</div>' + chips('cmpChips', 'Compare the recordings')) + '</div>'
+          '<div data-tour="set-bursts"><div class="gh"><span>Bursts</span></div>'
+          '<sc-for list="{{ burstSet }}" as="b" hint-placeholder-count="5"><div class="row"><span class="lab">{{ b.label }}' + iff('isExpert', '<span class="lib">{{ b.sym }}</span>') + '</span>'
+          + iff('thEdit', '<input class="num" type="number" min="0" data-ctl="{{ b.ctl }}" step="{{ b.step }}" value="{{ b.value }}" onChange="{{ b.input }}" onBlur="{{ b.commit }}" onKeyDown="{{ b.commit }}" aria-label="{{ b.label }}, {{ b.unit }}">', 'true')
+          + iff('thRo', '<span class="v">{{ b.text }}</span>') + '<span class="m">{{ b.unit }}</span>' + ib('b.info') + '</div>'
+          + iff('b.hasErr', '<p class="err" role="alert" data-tour="set-err">{{ b.err }}</p>') + '</sc-for>'
+          + '<div class="row"><span class="lab">Show bursts</span>' + ib('showBInfoP') + '</div>' + chips('showBChips', 'Show bursts') + '</div></div>')
+ARRANGE = ('<div data-tour="page-arrange"><div class="gh"><span>The main view</span><span class="mut" style="font-weight: 400">{{ azoneText }}</span>' + ib('arrInfo') + '</div>'
+           '<div class="mini" data-tour="mini" style="padding-bottom: {{ miniPad }}"><sc-for list="{{ miniSlots }}" as="z" hint-placeholder-count="4">'
+           '<div class="ms" style="left: {{ z.l }}; top: {{ z.t }}; width: {{ z.w }}; height: {{ z.h }}"><button type="button" class="msb" data-slot="{{ z.id }}" aria-label="{{ z.name }}" aria-pressed="{{ z.on }}" onClick="{{ z.pick }}" style="background: {{ z.bg }}; border-color: {{ z.bd }}">{{ z.label }}</button>'
+           + iff('z.has', '<button type="button" class="msx" aria-label="{{ z.clearName }}" onClick="{{ z.clear }}">&times;</button>') + '</div></sc-for></div>'
+           '<div class="gh"><span>Presets</span>' + ib('presetInfo') + '</div><div data-tour="presets">' + chips('presetChips', aria='Presets', small=False) + '</div>'
+           '<div class="gh"><span>Arrangements</span></div>'
+           '<div class="thg" data-tour="thumbs"><sc-for list="{{ thumbs }}" as="a" hint-placeholder-count="12"><button type="button" class="th" data-arr="{{ a.id }}" aria-label="{{ a.title }}" title="{{ a.title }}" aria-pressed="{{ a.on }}" onClick="{{ a.pick }}" style="border-color: {{ a.bd }}">'
+           '<sc-for list="{{ a.rects }}" as="r" hint-placeholder-count="3"><i style="left: {{ r.l }}; top: {{ r.t }}; width: {{ r.w }}; height: {{ r.h }}"></i></sc-for></button></sc-for></div>'
+           '<div class="gh"><span>Panels</span></div><div data-tour="panel-list" role="group" aria-label="Panels"><sc-for list="{{ panelList }}" as="q" hint-placeholder-count="9"><button type="button" class="prow" aria-disabled="{{ q.dis }}" title="{{ q.why }}" onClick="{{ q.pick }}" style="opacity: {{ q.dimOp }}"><span>{{ q.label }}</span><span class="mono mut">{{ q.at }}</span></button></sc-for></div>'
+           '<div class="grp" style="margin-top: 8px"><button type="button" class="ch" onClick="{{ resetArr }}">Reset</button></div>'
+           + iff('isExpert', '<div data-tour="arrange-json"><div class="gh"><span>As saved</span></div><pre class="js">{{ arrJson }}</pre></div>') + '</div>')
+SHEET = iff('sheetOn', '<aside class="sheet" data-tour="sheet" aria-label="{{ pageTitle }}"><div class="sh-t"><span class="sht">{{ pageTitle }}</span><span class="grow"></span>'
+            '<button type="button" class="btn quiet" data-tour="sheet-close" aria-label="Close the page" onClick="{{ closePage }}">&times;</button></div><div class="sh-b">'
+            + iff('isMeta', META) + iff('isState', STATE) + iff('isSettings', SETTINGS) + iff('isParams', PARAMS) + iff('isArrange', ARRANGE)
+            + '</div>' + iff('hasSheetX', '<div class="sfoot" data-tour="sheet-foot">' + xcard('sheetX') + '</div>') + '</aside>')
+
+
+# ---------------------------------------------------------------- the panels (placed by the logic: G6, G7)
+def panel(p, inner, more, canvas=None, scroll=False, foot='', head=''):
+    q = 'pn.' + p
+    cv = ('<canvas class="cv" data-cv="%s" ref="{{ %s.cv }}" tabindex="0" role="img" aria-label="%s"></canvas>' % (p, q, canvas)) if canvas else ''
+    covers = (iff(q + '.needDetect', '<div class="cover" data-tour="detect-%s"><button type="button" class="ch act" onClick="{{ detect }}">Detect spikes</button>' % p
+                  + iff('hasDetectErr', '<p class="err">{{ detectErr }}</p>') + '</div>')
+              + iff(q + '.hasErr', '<div class="cover thin" data-tour="err-%s"><p class="err" role="status">{{ %s.err }}</p></div>' % (p, q)))
+    return iff(q + '.on', ('<section class="pnl" data-tour="p-%s" aria-label="{{ %s.title }}" style="left: {{ %s.left }}; top: {{ %s.top }}; width: {{ %s.width }}; height: {{ %s.height }}">'
+        '<div class="ph"><span class="pt">{{ %s.title }}</span>%s<sc-if value="{{ %s.hasProv }}" hint-placeholder-val="{{ true }}"><span class="pv" title="{{ %s.prov }}">{{ %s.prov }}</span></sc-if><span class="grow"></span>'
+        '<button type="button" class="btn quiet" data-tour="more-%s" aria-label="Options of the panel" aria-expanded="{{ %s.moreOn }}" onClick="{{ %s.more }}">&#8943;</button>'
+        '<button type="button" class="btn quiet" data-tour="expand-%s" aria-label="{{ %s.expandLabel }}" aria-pressed="{{ %s.expanded }}" onClick="{{ %s.expand }}">{{ %s.expWord }}</button></div>'
+        '<div class="pb%s">%s%s%s%s</div>%s'
+        '<sc-if value="{{ %s.moreOn }}" hint-placeholder-val="{{ false }}"><div class="pop" data-tour="pop-%s" role="dialog" aria-label="Options">%s'
+        '<div class="row"><span class="lab m" title="{{ %s.prov }}">{{ %s.prov }}</span><button type="button" class="ch s" onClick="{{ %s.recompute }}">Recompute</button></div>'
+        '<sc-if value="{{ %s.hasX }}" hint-placeholder-val="{{ false }}">%s</sc-if></div></sc-if></section>')
+        % (p, q, q, q, q, q, q, head, q, q, q, p, q, q, p, q, q, q, q, ' s' if scroll else '', cv, inner,
+           iff(q + '.hasHover', '<div class="tip" role="status" style="left: {{ %s.hoverX }}px; top: {{ %s.hoverY }}px">{{ %s.hoverText }}</div>' % (q, q, q)), covers,
+           foot, q, p, more, q, q, q, q, xcard(q + '.x')))
+
+
+LEG = ('<div class="foot lgw" data-tour="probe-legend" style="height: {{ pn.probe.legH }}px"><sc-for list="{{ legend }}" as="l" hint-placeholder-count="3"><span class="lg"><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true">'
+       '<rect x="1.5" y="1.5" width="9" height="9" fill="none" stroke="{{ l.col }}" stroke-width="1.4" stroke-dasharray="{{ l.dash }}"></rect>'
+       + iff('l.diag', '<path d="M1.5 10.5L10.5 1.5" stroke="{{ l.col }}" stroke-width="1.4"></path>') + '</svg><span>{{ l.label }}</span></span></sc-for></div>')
+P_PROBE = panel('probe', '', ('<div class="gh"><span>Selection</span><span class="m">{{ selCount }}</span></div><div class="grp"><button type="button" class="ch s" onClick="{{ selAll }}">All</button><button type="button" class="ch s" onClick="{{ selNone }}">None</button><button type="button" class="ch s" onClick="{{ selInvert }}">Invert</button></div>'
+    '<div class="gh"><span>Exclusion</span>' + ib('exclInfo') + '</div><div class="grp"><button type="button" class="ch s" data-tour="exclude" aria-disabled="{{ excludeDis }}" onClick="{{ exclude }}">Exclude selected</button><button type="button" class="ch s" data-tour="include" onClick="{{ include }}">Include selected</button></div>'
+    '<div class="row"><span class="m">{{ exclCount }}</span><button type="button" class="ch s" data-tour="include-all" onClick="{{ includeAll }}">Include all</button></div>' + iff('hasExclErr', '<p class="err" role="alert">{{ exclErr }}</p>')
+    + '<div class="gh"><span>Shown</span></div>' + chips('idsChips', aria='Electrode ids')
+    + iff('isExpert', '<div class="gh"><span>Thresholds</span></div>' + row('Lower', '{{ thetaText }}', 'thetaInfo') + row('Upper', '{{ maxText }}', 'maxInfo'))),
+    canvas='{{ probeAria }}', foot=LEG)
+MAPFOOT = ('<div class="foot mf" data-tour="map-scale" style="height: {{ pn.map.footH }}px"><span>{{ statName }}</span><span class="m" data-tour="map-lo">{{ scaleLo }}</span><span class="scale" style="background: {{ scaleBg }}"></span><span class="m" data-tour="map-hi">{{ scaleHiU }}</span>'
+           '<span class="m" data-tour="map-removed">{{ removedText }}</span></div>')
+MAPLEG = LEG.replace('data-tour="probe-legend" style="height: {{ pn.probe.legH }}px"', 'data-tour="map-legend" style="height: {{ pn.map.legH }}px"')
+P_MAP = panel('map', '', ('<div class="gh"><span>Statistic</span>' + ib('statInfo') + '</div>' + chips('statList', aria='Statistic', tour='map-stat')
+    + '<div class="gh"><span>Map</span>' + ib('modeInfoMap') + '</div>' + chips('mapModes', aria='Map mode')
+    + iff('isStd', '<div class="gh"><span>Smoothing</span>' + ib('smoothInfo') + '</div>' + chips('smoothChips', aria='Smoothing'))), canvas='{{ mapAria }}', foot=MAPFOOT + MAPLEG)
+WELLFOOT = '<div class="foot" data-tour="well-line"><span class="fill">{{ statName }} &middot; {{ wellLine }}</span><span class="m" data-tour="well-count">{{ wellCount }}</span></div>'
+P_WELL = panel('well', '', ('<div class="gh"><span>Bins</span>' + ib('wellInfo') + '</div>' + chips('binChips', aria='Bins')
+    + '<div class="gh"><span>Smoothing</span>' + ib('kdeInfo') + '</div>' + chips('kdeChips', aria='Smoothing of the histogram')), canvas='The distribution of the statistic over the analysed electrodes', foot=WELLFOOT)
+STATSCV = ('<div class="scv" data-tour="stats-scroll" ref="{{ setScv }}" onScroll="{{ statsScroll }}"><div class="scs" style="height: {{ statsCvH }}"><canvas class="cv sct" data-cv="stats" ref="{{ pn.stats.cv }}" tabindex="0" role="img" aria-label="Box plots of every statistic computed, each with its own scale and unit" style="height: {{ statsVisH }}"></canvas></div></div>'
+           + iff('statsFade', '<div class="fade" aria-hidden="true"></div>'))
+P_STATS = panel('stats', STATSCV, ('<div class="gh"><span>One box per statistic</span>' + ib('statsInfo') + '</div><p class="m">{{ statsCount }}</p>'
+    + '<div class="gh"><span>Dots</span></div>' + chips('pointsChips', aria='Dots') + iff('cmpOffered', '<div class="gh"><span>Compare</span>' + ib('cmpInfo') + '</div>' + chips('cmpChips', aria='Compare the recordings', tour='cmp'))),
+    foot='<div class="foot capw" data-tour="stats-caption"><span>box: quartiles &middot; line: median &middot; whiskers: 1.5 IQR &middot; dots: electrodes</span>' + iff('hasCmpSpans', '<span class="m" data-tour="cmp-spans">{{ cmpSpans }}</span>') + '</div>')
+TIMEMORE = ('<div class="gh"><span>Time view</span></div>' + lib('libRange') + '<div class="grp"><button type="button" class="ch s" aria-label="Pan back" onClick="{{ scrollL }}">&#8249;</button><button type="button" class="ch s" aria-label="Pan on" onClick="{{ scrollR }}">&#8250;</button>'
+            '<button type="button" class="ch s" aria-label="Zoom in" onClick="{{ zoomIn }}">+</button><button type="button" class="ch s" aria-label="Zoom out" aria-disabled="{{ tFitOn }}" onClick="{{ zoomOut }}">&minus;</button><button type="button" class="ch s" aria-pressed="{{ tFitOn }}" onClick="{{ fitT }}">Fit</button></div><p class="m">{{ winText }}</p>')
+P_TRAIN = panel('train', '', ('<div class="gh"><span>Electrode</span><span class="v">{{ trainTitle }}</span></div><div class="grp"><button type="button" class="ch s" aria-label="The previous analysed electrode" onClick="{{ trainPrev }}">&#8249;</button><button type="button" class="ch s" aria-label="The next analysed electrode" onClick="{{ trainNext }}">&#8250;</button><span class="m" data-tour="train-stats">{{ trainStats }}</span></div>'
+    + TIMEMORE), canvas='{{ timeAria }}')
+P_RASTER = panel('raster', '', ('<div class="hv-p"><div class="gh"><span>View</span></div>' + chips('rViewChips', aria='Raster or raw traces') + '</div><div class="gh"><span>Order</span>' + ib('orderInfo') + '</div>' + lib('libOrder') + chips('orderChips', aria='Raster order')
+    + '<div class="gh"><span>Electrodes</span>' + ib('rselInfo') + '</div>' + lib('libSel') + chips('rselChips', aria='Raster electrodes') + '<p class="m">{{ rasterCount }}</p>'
+    + '<div class="gh"><span>Show bursts</span>' + ib('showBInfo') + '</div>' + chips('showBChips', aria='Show bursts', tour='show-bursts')
+    + '<div class="gh"><span>The trace</span>' + ib('ovInfo') + '</div>' + chips('ovChips', aria='Overlay the trace') + TIMEMORE
+    + iff('isRawView', '<div class="gh"><span>Traces as</span>' + ib('rawModeInfo') + '</div>' + chips('rawModeChips', aria='Traces as'))),
+    canvas='{{ rasterAria }}', foot=iff('hasRawScale', '<div class="foot rawsc" data-tour="raw-scale"><span class="m">{{ rawLo }}</span><span class="scale" style="background: {{ rawRamp }}"></span><span class="m">{{ rawHi }}</span><span class="mut">{{ rawCap }}</span></div>'),
+    head='<span class="hv" data-tour="raster-view">' + chips('rViewChips', aria='Raster or raw traces') + '</span>')
+P_TRACE = panel('trace', '', ('<div class="gh"><span>Pooled over</span><span class="m">{{ traceOf }}</span></div><p class="m">{{ traceUnit }}</p>'
+    + row('Bin width', '{{ traceDt }}', 'wInfo') + row('Smoothing width', '{{ traceSigma }}', 'gInfo') + TIMEMORE), canvas='{{ timeAria }}')
+P_ISI = panel('isi', '', ('<div class="gh"><span>Of</span><span class="m">{{ isiOf }}</span></div>'
+    '<div class="row"><span class="lab">Window' + lib('libW') + '</span><input class="num" type="number" min="1" step="10" value="{{ isiW }}" onChange="{{ setIsiW }}" aria-label="ISI window, ms"><span class="m">ms</span>' + ib('isiWInfo') + '</div>'
+    '<div class="row"><span class="lab">Bin' + lib('libB') + '</span><input class="num" type="number" min="0.1" step="0.5" value="{{ isiB }}" onChange="{{ setIsiB }}" aria-label="ISI bin, ms"><span class="m">ms</span>' + ib('isiBInfo') + '</div>'),
+    canvas='The ISI distribution of the electrode picked')
+P_BURSTS = panel('bursts', ('<p class="m" data-tour="bursts-count">{{ burstCount }}</p>'
+    + iff('isList', '<table class="tbl" data-tour="bursts-list"><thead><tr><th>Start [s]</th><th>Duration [s]' + ib('durInfo') + '</th><th>Spikes' + ib('sizeInfo') + '</th></tr></thead><tbody>'
+          '<sc-for list="{{ burstRows }}" as="b" hint-placeholder-count="4"><tr onClick="{{ b.go }}" style="cursor: pointer"><td>{{ b.start }}</td><td>{{ b.dur }}</td><td>{{ b.size }}</td></tr></sc-for></tbody></table>'
+          + iff('burstMore', '<p class="m">{{ burstMoreText }}</p>') + iff('burstNone', '<p class="m">no burst</p>') + iff('burstWait', '<p class="m">&hellip;</p>'), 'true')
+    + iff('isPerEl', '<table class="tbl" data-tour="bursts-per"><thead><tr><th>Electrode</th><th>Count' + ib('bcInfo') + '</th><th>Per min' + ib('brInfo') + '</th><th>Share' + ib('bsInfo') + '</th></tr></thead><tbody>'
+          '<sc-for list="{{ perEl }}" as="b" hint-placeholder-count="4"><tr><td>{{ b.e }}</td><td>{{ b.count }}</td><td>{{ b.rate }}</td><td>{{ b.share }}</td></tr></sc-for></tbody></table>')),
+    ('<div class="gh"><span>Show</span></div>' + chips('bViewChips', aria='Bursts view')), scroll=True)
+P_SUMMARY = panel('summary', ('<p class="m" data-tour="summary-scope">{{ sumScope }}</p><sc-for list="{{ sumRows }}" as="r" hint-placeholder-count="5"><div class="row" data-tour="sum-row"><span class="lab">{{ r.label }}</span><span class="v">{{ r.v }}</span><span class="m">{{ r.unit }}</span>' + ib('r.info') + '</div></sc-for>'),
+    '<div class="grp"><button type="button" class="ch s" onClick="{{ copySummary }}">Copy the numbers</button><span class="m">{{ copiedText }}</span></div>', scroll=True)
+CENTRE = '<main class="ctr" data-tour="centre" ref="{{ setCentre }}">' + P_PROBE + P_MAP + P_WELL + P_STATS + P_RASTER + P_TRACE + P_TRAIN + P_ISI + P_BURSTS + P_SUMMARY + '</main>'
+SROW = ('<footer class="srow" data-tour="status"><span class="mono" data-tour="status-rec">{{ statusRec }}</span><span class="mono mut" data-tour="status-span">{{ statusSpan }}</span>'
+        '<div class="grp" data-tour="status-state" style="flex-wrap: nowrap"><sc-for list="{{ stateChips }}" as="c" hint-placeholder-count="4"><button type="button" class="sc" onClick="{{ c.go }}">{{ c.label }}</button></sc-for></div>'
+        '<span class="grow"></span><span data-tour="status-job" role="status">{{ statusJob }}</span></footer>')
+BARX = iff('hasBarX', '<div class="barx" data-tour="explain-card" role="region" aria-label="Explanation">' + xcard('barX') + '</div>')
+MARKUP = ('<div class="an" data-page="analysis" ref="{{ setRoot }}">' + iff('loading', '<p class="loading" data-tour="loading">{{ loading }}</p>')
+          + iff('ready', PBAR + RECMENU + WFMENU + '<div class="body" style="grid-template-columns: {{ bodyCols }}">' + RAIL + SHEET + CENTRE + '</div>' + BARX + SROW) + '</div>')
+for ch in MARKUP + CSS:
+    assert ord(ch) < 128, repr(ch)
+PROPS = {"layer": {"editor": "enum", "options": ["guided", "standard", "expert", "author"], "default": "guided"}}
+HTML = ("<x-dc>\n<helmet>\n<style>\n/* analysis.dc.html -- block 52: the data-analysis layout (specs/SPEC.md blocks 52, 74). Pure ASCII, LF only. */%s</style>\n</helmet>\n%s\n</x-dc>\n"
+        "<script type=\"text/x-dc\" data-dc-script data-props='%s'>\n%s</script>\n") % (CSS, MARKUP, json.dumps(PROPS, separators=(',', ':')), logic)
+HTML = HTML.replace('\r', '')
+open(OUT, 'w', encoding='ascii', newline='\n').write(HTML)
+print('written', OUT, len(HTML), 'bytes')

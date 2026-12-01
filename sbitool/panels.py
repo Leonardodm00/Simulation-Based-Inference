@@ -243,7 +243,9 @@ def grid(recording):
     equally spaced with one common pitch (relative tolerance GRID_REL_TOL):
     c and r the ranks of x and y among them, cols and rows their numbers,
     pitch_um that spacing (None for a single electrode). PanelsError when
-    the recording has neither, or its positions are not such a lattice."""
+    the recording has neither, its positions are not such a lattice, or two
+    electrodes are at one position (one cell; the error names both). From a
+    grid two ids cannot share a cell (distinct ids, distinct indices)."""
     ids = sorted(int(e) for e in recording.spikes)
     if recording.grid is not None:
         width, base, pitch = recording.grid
@@ -284,7 +286,15 @@ def grid(recording):
         pitch = float(np.mean(steps))
     col = np.searchsorted(ux, xy[:, 0])
     row = np.searchsorted(uy, xy[:, 1])
-    cell = {e: [int(row[k]), int(col[k])] for k, e in enumerate(ids)}
+    cell, at = {}, {}
+    for k, e in enumerate(ids):
+        rc = (int(row[k]), int(col[k]))
+        if rc in at:      # two electrodes at one position (block 75, S5): one cell, refused
+            raise PanelsError("the recording %r: electrodes %d and %d are at one position "
+                              "(%.9g, %.9g) um, so they would share one cell of the grid"
+                              % (recording.name, at[rc], e, float(xy[k, 0]), float(xy[k, 1])))
+        at[rc] = e
+        cell[e] = [rc[0], rc[1]]
     return {"rows": int(uy.size), "cols": int(ux.size), "pitch_um": pitch, "cell": cell}
 
 

@@ -31,6 +31,9 @@ import numpy as np
 from sbitool.recordings.listing import _stat_source
 
 MAX_ARRAY_BYTES = 2 ** 30
+# the store's folder in a recordings folder (default_root); the listing never
+# lists a path of this base name (block 75, F2)
+STORE_DIR = "sbitool_cache"
 
 _KIND_RE = re.compile(r"[a-z0-9_]+")
 _RESULT_RE = re.compile(r"([a-z0-9_]+)-([0-9a-f]{16})\.(npz|json)")
@@ -42,8 +45,9 @@ class CacheError(ValueError):
 
 
 def default_root(recordings_folder, recording_name):
-    """<recordings_folder>/sbitool_cache/<recording_name>."""
-    return os.path.join(recordings_folder, "sbitool_cache", recording_name)
+    """<recordings_folder>/STORE_DIR/<recording_name>, STORE_DIR =
+    "sbitool_cache"."""
+    return os.path.join(recordings_folder, STORE_DIR, recording_name)
 
 
 def _check_kind(kind):

@@ -26,6 +26,8 @@ Checks
     test_t58h_list_refusals  duplicate names (two files of one stem); missing folder;
                              unknown adapter; missing pattern; missing reader; dotted
                              folders keep their whole base names
+    test_t58i_store_not_listed  the store's folder (cache.STORE_DIR) beside two
+                             recordings is not listed: a glob *, and ptrain (block 75)
 
 Run
     PYTHONDONTWRITEBYTECODE=1 SBIX_CLONE=/path/to/Sbi-extractor \
@@ -505,6 +507,45 @@ def test_t58h_list_refusals():
     assert [e["name"] for e in es] == ["well.1", "well.2"], es
 
 
+def test_t58i_store_not_listed():
+    """Block 75, F2: the store's folder (cache.STORE_DIR, where default_root
+    puts a recording's results) is never listed, for both adapters."""
+    from sbitool import cache
+    from sbitool.recordings import listing
+    assert cache.STORE_DIR == "sbitool_cache"
+    top = _tmpdir("t58i")
+    assert cache.default_root(top, "rec_a") == os.path.join(top, cache.STORE_DIR, "rec_a")
+    # two recordings: a folder (as SpikeInterface saves one) and a file
+    os.makedirs(os.path.join(top, "rec_a"))
+    with open(os.path.join(top, "rec_a", "traces.raw"), "wb") as f:
+        f.write(b"x" * 8)
+    with open(os.path.join(top, "rec_b.npz"), "wb") as f:
+        f.write(b"z" * 4)
+    # the store beside them, with one saved result
+    src = os.path.join(top, "rec_a")
+    cache.Cache(cache.default_root(top, "rec_a")).save("spikes", {"a": 1}, src,
+                                                       {"x": np.arange(2)})
+    assert os.path.isdir(os.path.join(top, cache.STORE_DIR))
+    es = listing.list_recordings(top, "spikeinterface", "*", reader="binary_folder")
+    assert [e["name"] for e in es] == ["rec_a", "rec_b"], es
+    # the pattern naming the store itself lists nothing
+    assert listing.list_recordings(top, "spikeinterface", "sbitool_*", reader="r") == []
+    # ptrain: a store holding a name the default pattern matches is still not listed
+    _need_extractor()
+    pt = _tmpdir("t58i_pt")
+    for name in ("well_1", "well_2"):
+        _write_raster(os.path.join(pt, name), {BASE: np.array([3])})
+    store = os.path.join(pt, cache.STORE_DIR)
+    os.makedirs(store)
+    with open(os.path.join(store, "ptrain_%d.mat" % BASE), "wb") as f:
+        f.write(b"x")
+    es = listing.list_recordings(pt, "ptrain", fs_raw_hz=FS, grid_width=GW, index_base=BASE)
+    assert [e["name"] for e in es] == ["well_1", "well_2"], es
+    print("[T58i] a folder recording, a file recording and the store beside them: the glob * "
+          "lists %s; ptrain with a ptrain-named file in the store lists %s"
+          % (["rec_a", "rec_b"], [e["name"] for e in es]))
+
+
 CHECKS = [("test_t58a_roundtrip", test_t58a_roundtrip),
           ("test_t58b_misses", test_t58b_misses),
           ("test_t58c_refusals", test_t58c_refusals),
@@ -512,7 +553,8 @@ CHECKS = [("test_t58a_roundtrip", test_t58a_roundtrip),
           ("test_t58e_entries_clear", test_t58e_entries_clear),
           ("test_t58f_list_ptrain", test_t58f_list_ptrain),
           ("test_t58g_list_si", test_t58g_list_si),
-          ("test_t58h_list_refusals", test_t58h_list_refusals)]
+          ("test_t58h_list_refusals", test_t58h_list_refusals),
+          ("test_t58i_store_not_listed", test_t58i_store_not_listed)]
 
 
 def main():

@@ -3,6 +3,9 @@
 | Date | Change |
 |---|---|
 | 2026-11-30 | v1. Written at the start of the work, after wave G's first merges. Waves G, H, I (the package), P (the pipeline side), V (the viewer). |
+| 2026-12-01 | v9. Block 75 merged: the independent check's findings are fixed (F6 left as known). Running: block 53. Machine rule from now on: run a suite as `flock /tmp/heavy.lock <command>`; the suites take no lock themselves. |
+| 2026-12-01 | v8. Block 52 merged (eb0e648): the data-analysis page on a live engine. Running: block 53 (the workbench page), block 75 (the fixes after the check). |
+| 2026-12-01 | v7. The independent check returned (PASS WITH ISSUES); its findings settled as SPEC block 75, running; S1, S3, S4 corrected in the SPEC text. Blocks 73 and 74 were merged after the tested commit and are smoke-tested only. |
 | 2026-12-01 | v6. Block 74 merged (de2f5f3), on the five issues block 52's implementer raised before writing (D-229); the two pages told to merge sci/tool and finish; the cloud environment restarted once (agents told to re-read their files). |
 | 2026-12-01 | v5. Block 73 merged; blocks 52 and 53 running in parallel (each owns its page and its own line of shell.js); the independent check still running. Next after them: gate and merge, settle the check's findings (directive 7), block 54 (the session's pages), the pipeline side (P1, P2), then the change report. |
 | 2026-12-01 | v4. Blocks 68 and 72 merged; block 73 running; the independent check running; SPEC entries of 52, 53, 73 written. |
@@ -40,13 +43,14 @@ passed.
 | V6 | 72 | the panels' drawings (`window.SbiDraw`) | web/draw.js | impl | 5b7b48d |
 | V7 | 73 | two additions to the engine (the whole-well histogram; the compliance sidecar by its path) | analysis.py, workbench.py, server.py, web/draw.js | impl | 2dfce5d |
 | V7 | 74 | the electrodes' status (hand, below, above; D-224, D-229) and four additions the pages need | panels.py, workbench.py, server.py, recmeta.py, web/draw.js | impl; the drawings' browser check T72c NOT RUN after it (with the user) | b035587, e271ef3 |
-| V7 | 52 | the data-analysis layout on recordings | web/pages/analysis.dc.html | implementer running (worktree wt-v-52 at be9ae01, branch wip/tool-block-52) | - |
+| V7 | 52 | the data-analysis layout on recordings | web/pages/analysis.dc.html, web/pages/src/analysis/ | impl (its suite 3 of 3: the implementer's run; the orchestrator looked at one screenshot and ran the file check only) | 458c85b, 53c5465 |
 | V7 | 53 | the preprocessing workbench on recordings | web/pages/workbench.dc.html | implementer running (worktree wt-v-53 at be9ae01, branch wip/tool-block-53) | - |
 | V8 | 54 | the session's pages (result, windows, model; the expert's and author's panels) | web/pages/session.dc.html | outline only | - |
 | - | - | the engines use the store (58) and the progress record (71) in the session; the builder, the arms, the guided flows of the prototypes | - | not planned in detail yet | - |
 | P | P1 | `mfr_max` on the real arm of the Sbi-extractor (cohort field, fragment, manifest; recorded on the sim arm, D-227) | Sbi-extractor repo (branch feat/real-arm-parity); `hpc/dsn/cohort.py` on `sci/pipeline` | no SPEC entry yet | - |
 | P | P2 | the banks' sidecars record `provenance.extraction` (read by block 61) | Sbi-extractor `export_windows/bank_export.py`, `bank_real.py`; `hpc/joint/stage1/build_latent_bank.py` on `sci/pipeline` | no SPEC entry yet | - |
-| - | - | the independent check of the package (an Opus agent that wrote none of it; scientific-coding skill sec. 8) | worktree wt-tester-d226, branch tester/2026-12-01_d226; prompt /home/claude/work/tester_prompt_d226.md | running on 34981c8 (incremental since 85ca1b1; blocks 40-45, 47-51, 55-61, 63-65, 67-72); report to specs/test_reports/2026-12-01_0052_incremental.md | - |
+| - | - | the independent check of the package (an Opus agent that wrote none of it) | report specs/test_reports/2026-12-01_0052_incremental.md; its spec tests on branch tester/2026-12-01_d226 | DONE at 34981c8: PASS WITH ISSUES (F1 MAJOR: session jobs fail, no `progress` argument; F2-F4 MINOR; F5-F7 NOTE; S1-S6) | 9aa579e |
+| V7 | 75 | the fixes after that check (F1, F2, F3, F5, S5, F7, F4) | session.py, listing.py, cache.py, panels.py, requirements.txt, two suites' lock and table | impl; the tester's four failing reproducers pass | 9fa1025 |
 
 ## Procedure (the coding directives, in short)
 
@@ -55,7 +59,7 @@ SPEC entry with the full interface -> contract commit with stubs -> one worktree
 implementer per block, launched together -> issues settled by the orchestrator, SPEC corrected first ->
 gate (only its own files; the orchestrator re-reads the diff against the entry and runs the suite) ->
 merge `--no-ff` -> an independent Opus check of the whole wave -> statuses, roadmap, decision log, change
-report to the user. Heavy commands under `flock /tmp/heavy.lock` (2 cores, 7 GB).
+report to the user. Heavy commands under `flock /tmp/heavy.lock` (2 cores, 7 GB); since block 75 no suite takes that lock itself.
 
 ## Settled on the way (each also in its SPEC entry; the science ones in the decision log)
 
