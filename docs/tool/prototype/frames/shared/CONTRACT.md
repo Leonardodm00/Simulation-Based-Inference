@@ -888,3 +888,98 @@ T9. **One wording in both layouts** (L1, L2, L4, L6):
     - a column of durations or times in a list has one number of decimals (three, for seconds).
 T10. **The analysis frame's built file is at most 2.5 MB** (the budget given to its agent on 2026-11-30 when the
     raw traces were embedded; the independent check found it written nowhere). Its check asserts it.
+
+## The viewer reworked (D-232, the user, 2026-12-01 08:31; frames first: D-233) -- binding; it overrides everything above wherever they differ
+
+Three frames are built or rebuilt, one implementer each, files disjoint: `Processing.dc.html` (new; sources
+`frames/processing/`, taking what it needs from `frames/bench/` and `frames/analysis/`, which stay as they are),
+`Main.dc.html` with its three palette variants (`viewer/`), `Builder.dc.html` (`builder/`). Everything above that a
+rule below does not change still holds (G1 to G9, the presentation rules, the ids' form, the four palettes, the
+checks in node and the screenshots with their audit).
+
+### V1 -- the settings menu (every frame)
+The layer switch (Guided, Standard, Expert, Author), "Explanations on/off", "Pause motion" and the palette leave
+the top bar. The top bar's right end holds ONE control, a gear with the label "Settings" (id `settings-open`),
+which opens a drop-down menu (id `settings-menu`) with, in this order: Layer (the four, one selected; ids
+`settings-layer-<name>`), Explanations (a switch, `settings-explain`), Motion (a switch, `settings-motion`),
+Palette (the four, `settings-palette-<name>`). It closes on Escape, on a click outside and on the gear; the focus
+returns to the gear; every item is reachable by keyboard. The current layer's name stays readable in the bar
+beside the gear (text only). Each frame implements this from this paragraph (frames are self-contained); in the
+application the shell owns it once.
+
+### V2 -- the Processing layout (`Processing.dc.html`): visualization is the base
+1. One layout replaces the Preprocessing workbench and the data-analysis layout. Its panels are DATA
+   VISUALIZATION windows -- voltage traces, raster, probe, and the summaries already drawn by the two layouts --
+   and they are present at every moment. Preprocessing and analysis do not open pages of their own: their
+   results are drawn ON the visualization windows.
+2. Overlays, each a layer with its entry in the panel's legend and a switch: detected spikes as dots on the
+   voltage traces at (t_spike, v(t_spike)) and as the raster's marks; detected bursts as shaded time intervals
+   [t_start, t_end] over the raster and over the traces, in one hue of the palette's secondary ramp at reduced
+   opacity (never the series' own colour: the shade must not hide a mark); the windows of the extraction as the
+   shades they already are (D-223), distinguishable from bursts by hue and by the legend. Before a step is run
+   its overlay does not exist (no empty legend entry); after it, it appears without the panel being redrawn
+   elsewhere.
+3. The left menu is kept as it is. A RIGHT menu in the same graphics, in three stacked sections, top to bottom:
+   "Preprocessing" (every option of the workbench: reference, filter, whitening, detection and their
+   parameters, with Run), "Analysis" (one icon with its name per analysis built: firing rates, bursts, the
+   statistics and their histograms -- D-233: only what is built), "Visualization" (which windows are shown,
+   the arrangement, the traces' stage, the overlays' switches). Each section collapses to its heading; the menu
+   collapses to a strip of icons; ids `rmenu`, `rmenu-prep`, `rmenu-analysis`, `rmenu-view`.
+4. The traces' stage: a control in Visualization and in the trace panel's own menu, with the stages that exist
+   for the recording in the order they are applied (raw, referenced, filtered, whitened); the panel's title
+   names the stage shown; spikes are drawn on whichever stage is shown at the same times.
+5. The probe picker: the raster panel and the trace panel each carry a small probe icon at the top right, beside
+   the three dots (ids `pick-raster`, `pick-traces`), that opens the probe in a popover. There the user selects
+   the electrodes the panel shows: a click toggles one electrode; a press-and-drag selects the electrodes
+   inside the rectangle (Shift adds, Alt removes); a click on a region's marker in the legend selects that
+   subregion; "All" selects the whole probe; "Clear" none. The selection is shown as a count in the panel's
+   title ("12 of 60 electrodes"). When the probe WINDOW is open in the page, the same gestures there set the
+   same selection (one selection for the page; the picker and the window stay in step). Keyboard: arrows move
+   over electrodes, Space toggles.
+6. Regions on the probe: where subregions exist, every electrode of subregion j is drawn with marker shape j
+   (a fixed order of shapes: circle, square, triangle, diamond, inverted triangle, cross, plus, hexagon, star)
+   as well as its hue, with a legend "Subregion 1 ... C"; electrodes in no subregion keep the plain dot;
+   excluded and below- or above-threshold electrodes keep their existing marks. Shape and hue together, so
+   that the regions are told apart without colour.
+7. Data: the frame keeps the planted recordings of the two layouts it replaces and computes nothing new in the
+   page beyond what they did; numbers shown are checked against the same references.
+
+### V3 -- the front page (`Main.dc.html` and the palette variants)
+1. The page's look is kept. It is the place from which everything is reached: each workflow's steps show a
+   state -- done, needs attention, blocked (with the step that blocks it named), not started -- by a mark
+   that does not rely on colour alone and a one-line reason on hover and focus.
+2. Recording, Regions and Preprocessing of real data are ONE step, "Processing", which opens the Processing
+   layout (in the frame: a link that names `Processing.dc.html`). No Load, Regions or Preprocessing step
+   remains in any workflow.
+3. The workflows "Infer from a recording" and "Preprocess and infer" are one, named "Infer from a recording".
+4. The architecture step keeps its two layers: the step's window, and the model builder reached from the
+   window's link ("Tune the search in the model builder"). In a workflow where the architecture is searched
+   and trained, the window shows the search's ranges, read-only, grouped Encoder, Flow, Training (Standard and
+   below: the main ones; Expert and Author: also the GP's and the tuner's parameters), each as "name: min to
+   max" with its unit or scale; where a model is loaded it shows the values as now. Ranges are NOT editable
+   here.
+5. "Compare the three arms" is removed from the architecture window and no link to the Arms frame remains.
+6. The layouts not yet built (posterior results, embeddings, diagnostics of the encoder and of the NPE) appear
+   as destinations marked "not built yet", never as working links.
+
+### V4 -- the model builder (`Builder.dc.html`)
+1. Two modes, switched by one control, never mixed: "Search ranges" (a search is being set up) and "Model" (a
+   model is loaded, or one instance is looked at).
+2. Search ranges: every searched hyperparameter has ONE slider with two heads, the minimum and the maximum,
+   over the allowed interval, with the two values editable as numbers beside it; the heads cannot cross;
+   integer and log-scaled parameters step accordingly; a parameter that is not searched shows its single
+   value and a switch "search this". The fixed label "Search: a to b" with a single-head slider between is
+   removed everywhere. Validation messages are the space's own (the builder's `space.js` rules).
+3. The render in Search ranges shows ONLY the range: the smallest and the largest architecture of the current
+   ranges, side by side or as two outlines, labelled "smallest" and "largest", updating as a head moves.
+4. "Show an instance": a control that switches the render to one model drawn from the ranges (with "another"
+   to redraw); while it is shown the range render is hidden, and back. The two are never superimposed.
+5. Model mode (a loaded model): the values as today, read-only, the render of that model.
+6. Ranges are set only here (V3.4).
+
+### Checks (each frame)
+Its node check extended to the rules above (ids present per layer; the settings menu's behaviour; for
+Processing: overlays absent before and present after their step, the selection in step between picker and
+window, stage switch, shapes per subregion; for Main: no removed step or workflow or arms link, states with
+reasons, ranges read-only; for Builder: heads cannot cross, the range render and the instance never both
+visible), then screenshots at 1440 x 900, 1280 x 800 and 1100 x 760 with the audit clean, in every layer.
