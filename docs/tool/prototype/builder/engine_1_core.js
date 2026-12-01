@@ -45,7 +45,7 @@ var controls = null;
 if (!host.noControls) {
   controls = new T.OrbitControls(camera, canvas);
   controls.enableDamping = true; controls.dampingFactor = 0.08; controls.minDistance = 2.5;
-  controls.maxDistance = 220; controls.maxPolarAngle = Math.PI * 0.495; controls.screenSpacePanning = true;
+  controls.maxDistance = 700; controls.maxPolarAngle = Math.PI * 0.495; controls.screenSpacePanning = true;   // 700: the largest end of a range is framed from about 350
   controls.zoomSpeed = 0.9; controls.rotateSpeed = 0.65;
 }
 var composer = null, bloom = null;
@@ -178,7 +178,7 @@ function drawLabel(sp) {
   var L = sp.userData.label, o = L.opts, cv = sp.userData.cv, ctx = cv.getContext('2d');
   var px = 64, fam = o.mono ? "'JetBrains Mono', ui-monospace, monospace" : "Lato, system-ui, sans-serif";
   var text = o.caps ? L.text.toUpperCase() : L.text, sg = segs(text), spacing = o.caps ? 0.16 * px : 0;
-  function font(sub) { return (o.weight || 500) + ' ' + Math.round(sub ? px * 0.68 : px) + 'px ' + fam; }
+  function font(sub) { return (o.weight || 400) + ' ' + Math.round(sub ? px * 0.68 : px) + 'px ' + fam; }
   var w = 28;
   sg.forEach(function (g) { ctx.font = font(g.sub); g.w = ctx.measureText(g.t).width + spacing * g.t.length; w += g.w; });
   w = Math.ceil(w); var h = 104;

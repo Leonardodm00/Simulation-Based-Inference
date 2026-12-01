@@ -69,7 +69,7 @@ _syncSpace(sp) {
 }
 _rangeEnds(sp) {             // the two ends of the current ranges, as drawn (D-232 V4.3) and as the legend names them
   var D = this._spDerived(sp), b = D.box, n = this._n.bind(this);
-  var txt = function (w, h, A) { return w + ' · ' + Math.pow(2, h.d) + ' blocks, ×' + h.wm.toFixed(2) + ', E ' + h.E + ' · ' + h.K + ' transforms of ' + h.hf + ' · ' + n(A) + ' parameters'; };
+  var txt = function (w, h, A) { return w + ' · ' + n(A) + ' parameters | ' + Math.pow(2, h.d) + ' blocks, ×' + h.wm.toFixed(2) + ', E ' + h.E + ' · ' + h.K + ' transforms of ' + h.hf; };
   return { lo: b.lo, hi: b.hi, loText: txt('smallest', b.lo, b.tLo), hiText: txt('largest', b.hi, b.tHi), tLo: b.tLo, tHi: b.tHi, D: D };
 }
 _round(a, v) {

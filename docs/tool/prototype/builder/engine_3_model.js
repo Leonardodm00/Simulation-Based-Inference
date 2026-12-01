@@ -85,9 +85,9 @@ function items(A, P) {
   lab('post', 'q_{ω}(θ | h_{ψ}(x)) · ' + A.M + ' member' + (A.M > 1 ? 's' : ''),
       new T.Vector3(P.cube.x, YC + CS / 2 + 1.2, 0), lb, 'post', 'post');
   lab('enc', 'encoder h_{ψ}', new T.Vector3((P.stem.x + P.encEnd) / 2, YC + 5.6, 0),
-      { size: 0.62, caps: true, weight: 600, color: 'muted' }, 'enc', 'enc');
+      { size: 0.62, caps: true, weight: 700, color: 'muted' }, 'enc', 'enc');
   lab('flowT', 'flow q_{ω}', new T.Vector3((P.flowX0 + P.flowX1) / 2, YC + 5.6, 0),
-      { size: 0.62, caps: true, weight: 600, color: 'muted' }, 'flow', 'flow');
+      { size: 0.62, caps: true, weight: 700, color: 'muted' }, 'flow', 'flow');
   // the other members of the ensemble
   for (var m = 1; m < A.M; m++) (function (m) {
     obj('gh' + m, 'gh' + m + '/' + A.M + '/' + [A.hp.d, A.hp.wm, A.hp.fam, A.hp.fus, A.hp.pool, A.hp.E, A.flow.K].join(),
@@ -97,15 +97,20 @@ function items(A, P) {
   // above the other (smallest on top), each labelled; shown alone, in the range scene, never with the model
   var rbLo = rangeBox.lo, rbHi = rangeBox.hi, sigLo = JSON.stringify(rbLo), sigHi = JSON.stringify(rbHi);
   var Plo = rangePlan(rbLo), Phi = rangePlan(rbHi), hLo = rangeHeight(Plo), hHi = rangeHeight(Phi);
-  var xEnd = Math.max(Plo.end || 0, Phi.end || 0, 20), lsz = Math.max(0.42, xEnd / 46), yLo = hHi / 2 + hLo / 2 + 2.4 + 2.6 * lsz;   // labels sized to the drawing's length
+  var xEnd = Math.max(Plo.end || 0, Phi.end || 0, 20), lsz = Math.max(0.42, xEnd / 36), yLo = hHi / 2 + hLo / 2 + 2.4 + 3.2 * lsz;   // labels sized to the drawing's length
   obj('rgmin', 'rgmin' + sigLo + f3(yLo), 'range', 'range', null, new T.Vector3(0, yLo, 0), function () {
     return makeRange(Plo, 'min', pal.dark ? hdr(col(pal.muted), 1.1) : col(pal.muted)); });
   obj('rgmax', 'rgmax' + sigHi, 'range', 'range', null, new T.Vector3(0, 0, 0), function () {
     return makeRange(Phi, 'max', pal.dark ? hdr(col(pal.accent), 1.3) : col(pal.accent)); });
-  lab('rgmin', rangeBox.loText, new T.Vector3(Math.min(Plo.stem.x, Phi.stem.x) - 1, YC + yLo + hLo / 2 + 1.1 * lsz, 0),
-      { size: lsz, color: 'muted', align: 'left' }, 'range', null, { layer: 'range' });
-  lab('rgmax', rangeBox.hiText, new T.Vector3(Math.min(Plo.stem.x, Phi.stem.x) - 1, YC + hHi / 2 + 1.1 * lsz, 0),
-      { size: lsz, color: 'accent', align: 'left' }, 'range', null, { layer: 'range' });
+  // each end: its name and size on one line, its settings on a second, smaller one ("name · size | settings" in the box's texts)
+  var x0 = Math.min(Plo.stem.x, Phi.stem.x) - 1;
+  [['rgmin', rangeBox.loText, YC + yLo + hLo / 2, 'muted'], ['rgmax', rangeBox.hiText, YC + hHi / 2, 'accent']].forEach(function (q) {
+    var parts = String(q[1]).split(' | '), y = q[2] + 0.9 * lsz;
+    if (parts[1]) { lab(q[0] + 'b', parts[1], new T.Vector3(x0, y, 0), { size: 0.72 * lsz, color: 'muted', align: 'left' }, 'range', null,
+                        { layer: 'range', isLab: true, wEst: 0.36 * lsz * parts[1].length }); y += 1.25 * lsz; }
+    lab(q[0], parts[0], new T.Vector3(x0, y, 0), { size: lsz, color: q[3], align: 'left', weight: 700 }, 'range', null,
+        { layer: 'range', isLab: true, wEst: 0.5 * lsz * parts[0].length, hEst: lsz });
+  });
   // the training objective: where each of its three terms attaches (a term switched off is not drawn)
   var hp = A.hp, dsnOn = hp.dsnOn !== 0, repOn = hp.repOn !== 0;
   function fmtw(v) { return Number(Math.pow(10, v).toPrecision(2)).toString(); }
@@ -258,11 +263,13 @@ function boxOf(filter) {
   var b = new T.Box3(), any = false;
   for (var k in reg) { var r = reg[k];
     if (r.it.layer === 'label' || r.it.layer === 'loss' || !filter(r.it)) continue;
+    if (r.it.isLab) {                  // a left-aligned label: its anchor, its estimated width and height (a sprite's box is centred)
+      b.expandByPoint(r.it.pos); b.expandByPoint(r.it.pos.clone().add(new T.Vector3(r.it.wEst || 0, r.it.hEst || 0, 0))); any = true; continue; }
     b.expandByObject(r.obj); any = true; }
   return any ? b : null;
 }
 function overview() {
-  if (view.scene === 'range') { var br = boxOf(function (it) { return it.layer === 'range'; }); return br ? fitView(br, RANGE_DIR, 1.04) : null; }
+  if (view.scene === 'range') { var br = boxOf(function (it) { return it.layer === 'range'; }); return br ? fitView(br, RANGE_DIR, 1.1) : null; }
   var b = boxOf(function (it) { return it.layer === 'main'; }); return b ? fitView(b, VIEW_DIR, 1.02) : null; }
 var RANGE_DIR = new T.Vector3(-0.05, 0.1, 0.99);   // the range is read side on: lengths and heights compare directly
 

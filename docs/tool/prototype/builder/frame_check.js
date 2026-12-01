@@ -159,7 +159,7 @@ NUM.forEach(k => { const a = S0.BY[k], dom = c._dom(a);
   row(k).swToggle(); need(c._sp().ax[k].mode === 'search' && row(k).rangeOn && c._sp().ax[k].lo <= 0.25 && c._sp().ax[k].hi >= 0.25, 'V4.2: on again: a range that contains the value'); }
 // the range render follows the heads; the instance and the range are never shown together
 need(c._view().scene === 'range', 'V4.3: the drawing\'s scene in Search ranges is the range');
-const RE = c._rangeEnds(c._sp()); need(/^smallest · /.test(RE.loText) && /^largest · /.test(RE.hiText) && RE.tLo <= RE.tHi, 'V4.3: the two ends labelled smallest and largest ' + RE.loText + ' | ' + RE.hiText);
+const RE = c._rangeEnds(c._sp()); need(/^smallest · [^|]+ \| \d+ blocks/.test(RE.loText) && /^largest · [^|]+ \| \d+ blocks/.test(RE.hiText) && RE.tLo <= RE.tHi, 'V4.3: the two ends labelled smallest and largest ' + RE.loText + ' | ' + RE.hiText);
 need(V().rgLoN === c._n(RE.tLo) && V().rgHiN === c._n(RE.tHi), 'V4.3: the legend names the two ends');
 // "Show an instance"
 c.setState({ sp: null }); v = V(); v.showInstance(); v = V(); resolveAll(v, 'instance');
@@ -290,11 +290,11 @@ function flushT() { [c._hpT, c._spT].forEach(t => { if (t && t._onTimeout) t._on
 function shown(layer) { const reg = c._eng._t.reg; let on = 0; Object.keys(reg).forEach(k => { const r = reg[k]; if (r.it.layer === layer && r.obj.visible && (r.obj.userData.alpha == null || r.obj.userData.alpha > 0.01)) on++; }); return on; }
 if (c._eng) {
   tickE(60); flushT(); tickE(40);
-  need(c._eng.scene() === 'range' && shown('range') === 4 && shown('main') === 0 && shown('label') === 0, 'V4.3: Search ranges draws only the two ends (' + shown('range') + ' range, ' + shown('main') + ' model)');
+  need(c._eng.scene() === 'range' && shown('range') === 6 && shown('main') === 0 && shown('label') === 0, 'V4.3: Search ranges draws only the two ends (' + shown('range') + ' range, ' + shown('main') + ' model)');
   const calls = []; const sr = c._eng.setRangeBox; c._eng.setRangeBox = function (b) { calls.push(b); return sr.apply(this, arguments); };
   openAll(c); row('depth_exponent').setHi(ev(4)); flushT(); tickE(30);
   const last = calls[calls.length - 1];
-  need(calls.length >= 1 && last.hi.d === 4 && /^largest · 16 blocks/.test(last.hiText), 'V4.3: a head moved, the largest end follows: ' + JSON.stringify(last && last.hi) + ' ' + (last && last.hiText));
+  need(calls.length >= 1 && last.hi.d === 4 && /^largest · .* \| 16 blocks/.test(last.hiText), 'V4.3: a head moved, the largest end follows: ' + JSON.stringify(last && last.hi) + ' ' + (last && last.hiText));
   row('embedding_size').setLo(ev(10)); flushT(); tickE(30); need(calls[calls.length - 1].lo.E === 10, 'V4.3: the smallest end follows the embedding\'s low head');
   V().showInstance(); tickE(60);
   need(c._eng.scene() === 'model' && shown('range') === 0 && shown('main') > 10, 'V4.4: the instance alone (' + shown('range') + ' range, ' + shown('main') + ' model)');
@@ -309,7 +309,7 @@ if (c._eng) {
   c.renderVals().play(); need(c.state.playing === true, 'forward pass started'); tickE(300); need(c.state.playing === false, 'forward pass ended');
   V().setMotionT(); need(c._eng.motion() === false, 'V1: Motion off reaches the engine'); c.renderVals().play(); need(!c.state.playing && V().playDis === true, 'V1: no forward pass with motion off'); V().setMotionT();
   V().instBack(); tickE(60);
-  need(c._eng.scene() === 'range' && shown('range') === 4 && shown('main') === 0, 'V4.4: back: the range alone again (' + shown('range') + ', ' + shown('main') + ')');
+  need(c._eng.scene() === 'range' && shown('range') === 6 && shown('main') === 0, 'V4.4: back: the range alone again (' + shown('range') + ', ' + shown('main') + ')');
   c.renderVals().setCanvas(null); need(!c._eng, 'unmount disposes the engine');
 }
 console.log('original and V1/V4 checks (expert layer, set-up): ' + (fails ? 'SOME FAILED ' : 'ALL PASS ') + (n - fails) + '/' + n);
