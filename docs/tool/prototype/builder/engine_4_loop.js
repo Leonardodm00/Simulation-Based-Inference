@@ -52,10 +52,18 @@ on(canvas, 'pointerleave', function () { setHover(hoverKey, 0); hoverKey = null;
 if (controls) controls.addEventListener('start', function () { if (play) play.follow = false; if (flight) { flight.dead = true; flight = null; } });
 
 function resize(w, h) {
+  var ch = Math.max(50, Math.round(w)) !== size.w || Math.max(50, Math.round(h)) !== size.h;
   size.w = Math.max(50, Math.round(w)); size.h = Math.max(50, Math.round(h));
   if (renderer.setSize) renderer.setSize(size.w, size.h, false);
   if (composer) composer.setSize(size.w, size.h);
   camera.aspect = size.w / size.h; applyInsets();
+  if (ch && view.scene === 'range') frameRange(0.6);
+}
+function leaveRange() {      // back to the Model view: its camera and orbit limits where the previous engine would have left them
+  if (controls) controls.maxDistance = 220;
+  setDepthScale(1);
+  var m = modelCam; modelCam = null; if (!m) return;
+  flyTo({ pos: m.pos, target: m.target || overview().target }, 0.9);
 }
 function paletteBasics() {
   scene.background = col(pal.ground); scene.fog.color = col(pal.ground); FOG_U.uFogColor.value = col(pal.ground);
@@ -84,6 +92,7 @@ function setArch(A) {
     if (v) { camera.position.copy(v.pos); if (controls) { controls.target.copy(v.target); controls.update(); } else camera.lookAt(v.target); }
     return;
   }
+  if (view.scene === 'range') frameRange(0.9);
   var base = focusPath.split('/')[0], exists = base === 'model' || base === 'enc' || base === 'flow' || base === 'win' ||
     base === 'emb' || base === 'post' || base === 'head' || base === 'stem' || base === 'base' || base === 'box' ||
     base.indexOf('loss:') === 0 || (base.indexOf('block:') === 0 && +base.slice(6) < A.nb) ||
@@ -111,9 +120,12 @@ var api = {
   setArch: setArch, setPalette: setPalette,
   setView: function (v) {
     var was = view.scene; Object.assign(view, v);
+    if (view.scene !== was && view.scene === 'range')   // the Model view's camera, kept to be given back
+      modelCam = { pos: (flight && flight.end ? flight.end.pos : camera.position).clone(), target: flight && flight.end ? flight.end.target.clone() : (controls ? controls.target.clone() : null) };
     if (view.scene !== was) { if (play) stopPlay();
-      if (focusPath !== 'model') { focusPath = 'model'; LAYERS.comp.children.slice().forEach(disposeObj); comps = []; refreshAlphas(0.5); flyTo(overview(), 0.9); return; } }
-    refreshAlphas(0.5); },
+      if (was === 'range') leaveRange();
+      if (focusPath !== 'model') { focusPath = 'model'; LAYERS.comp.children.slice().forEach(disposeObj); comps = []; refreshAlphas(0.5); if (view.scene === 'range') { var ov0 = overview(); if (ov0) modelCam = { pos: ov0.pos, target: ov0.target }; frameRange(0.9); } else flyTo(overview(), 0.9); return; } }
+    refreshAlphas(0.5); if (view.scene !== was && view.scene === 'range') frameRange(0.9); },
   setMotion: function (on) {           // D-232 V1 "Motion": off = no animation (tweens end at once, no shimmer, no forward pass)
     motion = !!on; if (!motion && play) stopPlay(); },
   motion: function () { return motion; },
@@ -124,12 +136,19 @@ var api = {
   stop: function () { stopPlay(); flyTo(overview(), 1.2); },
   resize: resize, setVisible: function (v) { visible = !!v; },
   setInsets: function (l, r, t, b) { var ch = l !== insets.l || r !== insets.r || t !== insets.t || b !== insets.b;
-    insets = { l: l, r: r, t: t, b: b }; applyInsets(); if (ch && cur.A && focusPath === 'model' && !play) flyTo(overview(), 0.6); },
+    insets = { l: l, r: r, t: t, b: b }; applyInsets();
+    if (view.scene === 'range') {      // the Model view's camera follows as the previous engine moved it (to the overview), unseen
+      if (ch && cur.A && focusPath === 'model' && !play && modelCam) { var ov = overview(); if (ov) modelCam = { pos: ov.pos, target: ov.target }; }
+      if (ch) frameRange(0.6); return; }
+    if (ch && cur.A && focusPath === 'model' && !play) flyTo(overview(), 0.6); },
+  setRangeFree: function (f) {         // the free view of Search ranges, in canvas pixels from each edge (the panels, the bar)
+    var nf = f ? { l: f.l, r: f.r, t: f.t, b: f.b } : null; if (JSON.stringify(nf) === JSON.stringify(rangeFree)) return;
+    rangeFree = nf; frameRange(0.6); },
   redrawLabels: redrawLabels,
   setRangeBox: function (box) {        // the search's configured box: { lo: hp patch, hi: hp patch, loText, hiText }
     var nb = Object.assign({}, rangeBox, box || {});
     if (JSON.stringify(nb) === JSON.stringify(rangeBox)) return;
-    rangeBox = nb; rangeCache = {}; if (cur.A) apply(false); },
+    rangeBox = nb; rangeCache = {}; if (cur.A) { apply(false); frameRange(0.9); } },
   dispose: function () {
     alive = false; if (raf && typeof cancelAnimationFrame !== 'undefined') cancelAnimationFrame(raf);
     listeners.forEach(function (l) { l[0].removeEventListener(l[1], l[2]); });
@@ -139,7 +158,9 @@ var api = {
     if (renderer.dispose) renderer.dispose();
   },
   _t: { reg: reg, items: items, plan: plan, compsOf: compsOf, cur: cur, scene: scene, tick: tick, view: view,
-        camera: camera, tweens: function () { return tweens.length; }, focusPath: function () { return focusPath; },
+        camera: camera, tweens: function () { return tweens.length; }, rangeView: rangeView, freeRect: freeRect, modelCam: function () { return modelCam; },
+        rangeScreenBox: function () { camera.updateMatrixWorld(true); return projBox(camera, rangePoints(camera)); },
+        controls: function () { return controls; }, focusPath: function () { return focusPath; },
         comps: function () { return comps; }, playing: function () { return !!play; }, pickAt: pickAt, overview: overview }
 };
 if (!host.noLoop) frame();

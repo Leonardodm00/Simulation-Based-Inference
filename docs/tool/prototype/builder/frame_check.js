@@ -227,6 +227,19 @@ V().modes[1].pick(); need(c._mode() === 'model' && c._view().scene === 'model', 
   const CAT = c7._catalogue(), msgs = new Set();
   need(CAT.every(e => e.id && e.name && e.means && e.why && (e.sev === 'advice' ? e.src === 'advice' : (e.re instanceof RegExp && /\.py, /.test(e.src)))), 'V7.4: every entry has a name, a meaning, its reasoning and its source (a file and function, or "advice")');
   global.__V7_CAT = CAT; global.__V7_c7 = c7;
+  { const REF = JSON.parse(fs.readFileSync(WORK + '/space_ref.json', 'utf8')), M = REF.cat_msgs || {}, off = CAT.filter(e => e.sev === 'refusal' && !e.reach);
+    const bad = off.filter(e => !M[e.id] || !c7._catOf(M[e.id]) || c7._catOf(M[e.id]).id !== e.id).map(e => e.id + ': ' + (M[e.id] ? (c7._catOf(M[e.id]) || {}).id : 'no message'));
+    need(bad.length === 0, 'V7.4: every file/CLI-only entry maps the message the code itself raises (space_check.py) to that entry: ' + bad.join(' | ')); }
+  { const g = new Component({ layer: 'guided' }).renderVals(), x = new Component({ layer: 'expert' }).renderVals();
+    need(!/drag|type its number/.test(g.rgIntro) && /two ends/.test(g.rgIntro) && /drag either head/.test(x.rgIntro), 'Guided: its own sentence over the ranges, no dragging or typing named'); }
+  // "reachable" is true only for what the controls can produce: each such entry made to happen through the controls here
+  { const got = new Set(), mk = L => { const cx = new Component({ layer: L || 'expert' }); openAll(cx); return cx; }, cats = cx => cx.renderVals().probRows.map(q => q.cat);
+    const q = (cx, k) => rows(cx.renderVals()).find(x => x.key === k), chip = (cx, id) => cx.renderVals().spCamps.find(c => c.label === NAMES.campaigns[id].label).pick();
+    { const cx = mk(); chip(cx, 'S-A2-only'); q(cx, 'margin').setLo(ev(0.3)); cats(cx).forEach(x => got.add(x)); }
+    { const cx = mk(); chip(cx, 'S-A5-only'); const r = q(cx, 'n_posterior_draws'); r.setLo(ev(r.min)); cats(cx).forEach(x => got.add(x)); }
+    { const cx = mk(); typeIn(q(cx, 'shape_anchor_d_theta').fV, 400); cats(cx).forEach(x => got.add(x)); }
+    const reach = CAT.filter(e => e.reach).map(e => e.id).sort(), made = [...got].filter(x => CAT.some(e => e.id === x && e.sev === 'refusal')).sort();
+    need(deq(reach, made), 'V7.4: the entries marked reachable are exactly those the controls produce: marked ' + JSON.stringify(reach) + ', produced ' + JSON.stringify(made)); }
   // each advice, made to happen
   const fresh = () => { const cx = new Component({}); openAll(cx); return cx; };
   const advIds = cx => cx.renderVals().probRows.filter(q => q.sevAdvice).map(q => q.cat);
@@ -405,6 +418,55 @@ if (c._eng) {
   V().instBack(); tickE(60);
   need(c._eng.scene() === 'range' && shown('range') === 8 && shown('main') === 0, 'V4.4: back: the range alone again (' + shown('range') + ', ' + shown('main') + ')');
   c.renderVals().setCanvas(null); need(!c._eng, 'unmount disposes the engine');
+}
+// ================================================================ V4 framing in Search ranges (contract, 2026-12-01)
+{
+  const SIZES = [[1440, 900, 404, 368, 152], [1280, 800, 404, 368, 152], [1100, 760, 384, 334, 172]];   // the top: the range legend's bottom
+  const fr = new Component({ layer: 'expert' }); fr._engine = stubEngine; fr.setState({ mode: 'ranges' }); fr.renderVals().setCanvas(stubCanvas());
+  const E = fr._eng, tk = k => { for (let i = 0; i < (k || 40); i++) E._t.tick(0.05); }, fl = () => [fr._hpT, fr._spT].forEach(t => { if (t && t._onTimeout) t._onTimeout(); });
+  const vec = v => [v.x, v.y, v.z].map(x => +x.toFixed(6));
+  function inside(tag) {
+    const out = [];
+    SIZES.forEach(([W, H, lw, rw, top]) => {
+      E.resize(W, H); E.setInsets(lw, rw, 84, 104); E.setRangeFree({ l: lw, r: rw, t: top, b: 104 }); tk(40);
+      const b = E._t.rangeScreenBox(), F = E._t.freeRect(), ok = b.x0 >= F.x0 - 0.5 && b.x1 <= F.x1 + 0.5 && b.y0 >= F.y0 - 0.5 && b.y1 <= F.y1 + 0.5;
+      const fill = Math.max((b.x1 - b.x0) / (F.x1 - F.x0), (b.y1 - b.y0) / (F.y1 - F.y0));
+      need(ok && fill > 0.9, tag + ' at ' + W + 'x' + H + ': the range layer, labels included, inside the free view and filling it (box ' +
+        [b.x0, b.x1, b.y0, b.y1].map(x => x.toFixed(0)).join(',') + ' in ' + [F.x0, F.x1, F.y0, F.y1].map(x => x.toFixed(0)).join(',') + ', fill ' + fill.toFixed(3) + ')');
+      console.log('framing ' + tag + ' ' + W + 'x' + H + ': box ' + [b.x0, b.x1, b.y0, b.y1].map(x => x.toFixed(0)).join(',') + ' in ' + [F.x0, F.x1, F.y0, F.y1].map(x => x.toFixed(0)).join(',') + ', fill ' + fill.toFixed(3));
+      out.push({ W, H, b, F, dir: vec(E._t.camera.position.clone().sub(E._t.rangeView().target).normalize()) });
+    });
+    return out;
+  }
+  if (E) {
+    tk(60); fl(); tk(40);
+    // the Model view's camera before Search ranges, at the first size (as the previous engine left it: overview())
+    E.resize(1440, 900); E.setInsets(404, 368, 84, 104); fr.setState({ mode: 'model' }); fr._eng.setView(fr._view()); tk(60);
+    const m0 = { pos: vec(E._t.camera.position), ov: vec(E._t.overview().pos) };
+    need(deq(m0.pos, m0.ov), 'Model: the camera is the overview, as before (' + m0.pos + ' vs ' + m0.ov + ')');
+    fr.setState({ mode: 'ranges' }); fr._eng.setView(fr._view()); tk(60);
+    const a = inside('default ranges');
+    const D0 = [-0.2, 0.42, 0.885], n0 = Math.hypot(...D0), dir0 = D0.map(x => +(x / n0).toFixed(6));
+    need(a.every(q => q.dir.every((x, i) => Math.abs(x - dir0[i]) < 1e-4)), 'Search ranges keeps the drawing\'s view direction and elevation: ' + JSON.stringify(a.map(q => q.dir)));
+    // the widest ranges the controls allow: every searched number over its slider's whole interval, every level of every categorical
+    openAll(fr); const rr = () => rows(fr.renderVals());
+    rr().filter(x => x.rangeOn).forEach(x0 => { const k = x0.key; rows(fr.renderVals()).find(x => x.key === k).setLo(ev(x0.min)); rows(fr.renderVals()).find(x => x.key === k).setHi(ev(x0.max)); });
+    rr().filter(x => x.catOn).forEach(x0 => x0.levels.forEach((l, i) => { const now = rows(fr.renderVals()).find(x => x.key === x0.key).levels[i]; if (!now.on) now.pick(); }));
+    fl(); tk(60);
+    const wd = fr._sp().ax.depth_exponent, ww = fr._sp().ax.width_multiplier;
+    need(wd.lo === 1 && wd.hi === 7 && Math.abs(ww.hi - 4) < 1e-9, 'the widest ranges set: depth ' + wd.lo + '-' + wd.hi + ', multiplier ' + ww.lo + '-' + ww.hi);
+    inside('widest ranges');
+    // back to the defaults with the view's size changed on the way: re-framed
+    fr.renderVals().resetGo(); fr.renderVals().resetYes(); fl(); tk(60); inside('after the reset');
+    // Model again: the camera as before Search ranges, at the size it was left at
+    E.resize(1440, 900); E.setInsets(404, 368, 84, 104); tk(10);
+    fr.setState({ mode: 'model' }); fr._eng.setView(fr._view()); tk(60);
+    need(deq(vec(E._t.camera.position), vec(E._t.overview().pos)), 'Model: back from Search ranges, the camera is the Model view\'s own again (' + vec(E._t.camera.position) + ')');
+    // and the Model view is never re-framed by the range: a moved head while in Model leaves its camera alone
+    const before = vec(E._t.camera.position); E.setRangeBox({ hi: { d: 5, wm: 2.2 } }); E.setRangeFree({ l: 1, r: 2, t: 3, b: 4 }); tk(40);
+    need(deq(vec(E._t.camera.position), before), 'Model: a change of the ranges or of the free view does not move the camera');
+    fr.renderVals().setCanvas(null);
+  }
 }
 console.log('original and V1/V4 checks (expert layer, set-up): ' + (fails ? 'SOME FAILED ' : 'ALL PASS ') + (n - fails) + '/' + n);
 const n0 = n, f0 = fails;

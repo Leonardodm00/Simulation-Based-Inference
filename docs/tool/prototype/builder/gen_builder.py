@@ -369,7 +369,7 @@ ROW = (ROW.replace('@XLABEL@', seg('x.labelS')).replace('@IX@', ibtn('x')).repla
        .replace('@FV@', num('x.fV')).replace('@CHIPL@', CHIPBTN.replace('@V@', 'l')))
 LEFT_RANGES = """<sc-if value="{{ modeRanges }}" hint-placeholder-val="{{ true }}">
 <p class="mb-kicker">Search ranges</p>
-<sc-if value="{{ explainOn }}" hint-placeholder-val="{{ true }}"><p class="mb-note">Each searched value is a range: drag either head, or type its number and press Enter. The thin line under a slider is the code&#8217;s own range.</p></sc-if>
+<sc-if value="{{ explainOn }}" hint-placeholder-val="{{ true }}"><p class="mb-note">{{ rgIntro }}</p></sc-if>
 <sc-if value="{{ resetOn }}" hint-placeholder-val="{{ true }}"><div class="rg-reset" data-tour="ranges-reset-bar">
 <button type="button" class="mb-chip" id="ranges-reset" data-tour="ranges-reset" disabled="{{ resetDis }}" aria-disabled="{{ resetDis }}" onClick="{{ resetGo }}">{{ resetLabel }}</button><span class="rg-resetn">{{ resetNote }}</span>
 <sc-if value="{{ resetAsk }}" hint-placeholder-val="{{ false }}"><div class="rg-ask" role="group" aria-label="Confirm the reset"><span>{{ resetAskText }}</span><button type="button" class="mb-chip" id="ranges-reset-yes" onClick="{{ resetYes }}">Reset</button><button type="button" class="mb-chip" onClick="{{ resetNo }}">Keep them</button></div></sc-if>

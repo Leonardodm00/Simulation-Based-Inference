@@ -265,6 +265,7 @@ function flyTo(v, dur) {
     var e = ease(u); camera.position.lerpVectors(p0, p1, e); camera.position.y += Math.sin(Math.PI * e) * lift;
     if (controls) controls.target.lerpVectors(q0, q1, e); else camera.lookAt(q1);
   }, function () { flight = null; });
+  flight.end = { pos: p1.clone(), target: q1.clone() };
 }
 function boxOf(filter) {
   var b = new T.Box3(), any = false;
@@ -274,6 +275,72 @@ function boxOf(filter) {
   return any ? b : null;
 }
 function overview() { var b = boxOf(function (it) { return it.layer === 'main'; }); return b ? fitView(b, VIEW_DIR, 1.02) : null; }
+// ---------- the framing of the search's range (contract, "V4 framing in Search ranges") ----------
+// In Search ranges only: the view direction, elevation and style stay the drawing's (VIEW_DIR); the camera's distance and
+// target are chosen so that both ends, encoder and flow with their labels, project inside the free view (the rectangle the
+// frame reports, in pixels of the canvas) with a small margin. The Model view keeps overview() and its own limits.
+var rangeFree = null, RANGE_MARGIN = 14;
+function freeRect() {
+  var f = rangeFree || { l: insets.l, r: insets.r, t: insets.t, b: insets.b };
+  return { x0: f.l + RANGE_MARGIN, x1: size.w - f.r - RANGE_MARGIN, y0: f.t + RANGE_MARGIN, y1: size.h - f.b - RANGE_MARGIN };
+}
+function rangePoints(cam) {   // the corners of the range layer's drawings and of its labels (sprites face the camera)
+  var pts = [], q = cam.quaternion, R = new T.Vector3(1, 0, 0).applyQuaternion(q), U = new T.Vector3(0, 1, 0).applyQuaternion(q);
+  for (var k in reg) { var r = reg[k]; if (r.it.layer !== 'range') continue;
+    var o = r.obj, shift = r.it.pos.clone().sub(o.position), bx = new T.Box3(), any = false;
+    o.updateMatrixWorld(true);
+    o.traverse(function (c) {
+      if (c.isSprite) { var w = c.getWorldPosition(new T.Vector3()).add(shift), sx = c.scale.x, sy = c.scale.y;
+        [-c.center.x * sx, (1 - c.center.x) * sx].forEach(function (a) { [-c.center.y * sy, (1 - c.center.y) * sy].forEach(function (b) {
+          pts.push(w.clone().addScaledVector(R, a).addScaledVector(U, b)); }); });
+        return; }
+      if (c.geometry && c.geometry.attributes && c.geometry.attributes.position) {
+        if (!c.geometry.boundingBox) c.geometry.computeBoundingBox();
+        bx.union(c.geometry.boundingBox.clone().applyMatrix4(c.matrixWorld)); any = true; } });
+    if (any) { bx.translate(shift); [bx.min.x, bx.max.x].forEach(function (x) { [bx.min.y, bx.max.y].forEach(function (y) { [bx.min.z, bx.max.z].forEach(function (z) {
+      pts.push(new T.Vector3(x, y, z)); }); }); }); }
+  }
+  return pts;
+}
+function projBox(cam, pts) {
+  var b = { x0: Infinity, x1: -Infinity, y0: Infinity, y1: -Infinity }, v = new T.Vector3();
+  pts.forEach(function (p) { v.copy(p).project(cam); var x = (v.x + 1) / 2 * size.w, y = (1 - v.y) / 2 * size.h;
+    b.x0 = Math.min(b.x0, x); b.x1 = Math.max(b.x1, x); b.y0 = Math.min(b.y0, y); b.y1 = Math.max(b.y1, y); });
+  return b;
+}
+function rangeView() {
+  var cam = camera.clone(), d = VIEW_DIR.clone().normalize();
+  cam.updateMatrixWorld(true); var pts0 = rangePoints(cam); if (!pts0.length) return null;
+  var bb = new T.Box3().setFromPoints(pts0), v0 = fitView(bb, d, 1.0), tgt = v0.target.clone(), dist = v0.pos.distanceTo(v0.target);
+  var F = freeRect(), fw = Math.max(40, F.x1 - F.x0), fh = Math.max(40, F.y1 - F.y0);
+  function place() { cam.position.copy(tgt).addScaledVector(d, dist); cam.lookAt(tgt); cam.updateMatrixWorld(true); cam.updateProjectionMatrix(); }
+  var b = null;
+  for (var i = 0; i < 24; i++) {
+    place(); var pts = rangePoints(cam); b = projBox(cam, pts);
+    var s = Math.max((b.x1 - b.x0) / fw, (b.y1 - b.y0) / fh), wpp = 2 * dist * Math.tan(cam.fov * Math.PI / 360) / size.h;
+    var R = new T.Vector3(1, 0, 0).applyQuaternion(cam.quaternion), U = new T.Vector3(0, 1, 0).applyQuaternion(cam.quaternion);
+    var dx = (b.x0 + b.x1) / 2 - (F.x0 + F.x1) / 2, dy = (b.y0 + b.y1) / 2 - (F.y0 + F.y1) / 2;
+    tgt.addScaledVector(R, dx * wpp).addScaledVector(U, -dy * wpp);
+    if (Math.abs(s - 1) < 0.004 && Math.abs(dx) < 0.5 && Math.abs(dy) < 0.5) break;
+    dist *= Math.max(0.5, Math.min(2, s));
+  }
+  for (var j = 0; j < 40; j++) { place(); b = projBox(cam, rangePoints(cam));
+    if (b.x0 >= F.x0 && b.x1 <= F.x1 && b.y0 >= F.y0 && b.y1 <= F.y1) break; dist *= 1.01; }
+  return { target: tgt, pos: cam.position.clone(), dist: dist };
+}
+var modelCam = null;   // the Model view's camera when Search ranges was opened, given back when it closes
+function setDepthScale(k) {  // the fog and the far plane in proportion to the camera's distance, so that a farther camera
+  // sees the drawing as the Model view's camera sees the model (the same style); 1 is the Model view's own
+  scene.fog.near = 90 * k; scene.fog.far = 260 * k; FOG_U.uFogNear.value = 90 * k; FOG_U.uFogFar.value = 260 * k;
+  camera.far = 700 * k; camera.updateProjectionMatrix();
+}
+function frameRange(dur) {
+  if (view.scene !== 'range' || !cur.A) return;
+  var v = rangeView(); if (!v) return;
+  setDepthScale(Math.max(1, v.dist / 175));   // 175: the Model view's distance to the example's model at 1440 x 900
+  if (controls) controls.maxDistance = Math.max(220, v.dist * 1.25);
+  flyTo(v, dur);
+}
 
 // ---------- components: an element opened into its row of operations ----------
 function isExploded(p) { return p === 'stem' || p === 'head' || p.indexOf('block:') === 0 || p.indexOf('tr:') === 0; }

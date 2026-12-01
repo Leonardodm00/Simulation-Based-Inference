@@ -72,6 +72,7 @@ _exB(id, label) {            // an "i" button: selects the parameter; the inspec
   return { pid: id, exAria: 'Explain ' + String(label).replace(/[_^]\{([^}]*)\}/g, '$1'), ex: function () { var s = self.state || {}; self.setState({ param: id, paramN: (s.paramN || 0) + 1 }); } };
 }
 _boot(el) {
+  this._canvasEl = el;
   var self = this;
   if (this._eng || !el) return;
   if (typeof window === 'undefined' || !window.THREE || !window.THREE.OrbitControls) {
@@ -98,6 +99,7 @@ _boot(el) {
     self._eng.resize(r.width, r.height);
     var lw = r.width >= 1280 ? 404 : 384, rw = r.width >= 1280 ? 368 : 334;   // the side panels' widths, as the CSS sets them
     if (wide) self._eng.setInsets(lw, rw, 84, 104); else self._eng.setInsets(0, 0, 0, 0);   // as before D-234, for the side panels' widths
+    self._rangeFree();
   };
   this._fit();
   if (window.ResizeObserver) { this._ro = new ResizeObserver(this._fit); this._ro.observe(par); }
@@ -448,7 +450,22 @@ componentDidUpdate() {
   this._tourMeasure(); this._menuAfter();
   var m = this._mode();   // a new mode starts the left panel at its top (its header: the title, Another, Back to the ranges)
   if (this._seenMode !== m) { if (this._seenMode && this._leftEl) this._leftEl.scrollTop = 0; this._seenMode = m; }
-  this._focusAfter();
+  this._focusAfter(); this._rangeFree();
+}
+_rangeFree() {               // the free view of Search ranges (contract, "V4 framing in Search ranges"): the canvas less the side
+  // panels, the bars at the top and the panel at the bottom, as they lie over it; sent to the engine when it changes
+  var eng = this._eng, root = this._rootEl, cv = this._canvasEl;
+  if (!eng || !eng.setRangeFree || !root || !root.querySelector || !cv || !cv.getBoundingClientRect) return;
+  var C = cv.getBoundingClientRect(); if (!(C.width > 0 && C.height > 0)) return;
+  var f = { l: 0, r: 0, t: 0, b: 0 }, over = function (R) { return R && R.width > 0 && R.height > 0 && R.right > C.left && R.left < C.right && R.bottom > C.top && R.top < C.bottom; };
+  var rect = function (q) { var e = root.querySelector(q); return e && e.getBoundingClientRect ? e.getBoundingClientRect() : null; };
+  var L = rect('.mb-left'), Rr = rect('.mb-right'), H = rect('.mb-hud');
+  if (over(L) && L.right < C.left + C.width / 2) f.l = Math.round(L.right - C.left);
+  if (over(Rr) && Rr.left > C.left + C.width / 2) f.r = Math.round(C.right - Rr.left);
+  ['[data-tour="render-legend"]', '[data-tour="mode"]', '[data-tour="links"]', '[data-tour="settings"]'].forEach(function (q) {
+    var R = rect(q); if (over(R) && R.top < C.top + C.height / 2) f.t = Math.max(f.t, Math.round(R.bottom - C.top)); });
+  if (over(H) && H.top > C.top + C.height / 2) f.b = Math.round(C.bottom - H.top);
+  eng.setRangeFree(f);
 }
 _focusAfter() {              // V7.4: a problem's "which control" link scrolls to the control and gives it the focus
   var t = this._focusReq, root = this._rootEl; if (!t || !root || !root.querySelector) return;
