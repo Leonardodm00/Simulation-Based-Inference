@@ -10641,8 +10641,16 @@ Common to both (each block owns one page; they are built in parallel):
   engine's method equal to the function on `kde`'s values; the server lists and calls it (fake engine);
   the drawn bars' pixel heights equal to count / (n x width) on the density's scale, and nothing drawn
   without the key; `sidecar_path` gives what `sidecar=` gives for the same object, and its refusals.
+- Settled at the gate (2026-12-01, the implementer's report): with a histogram the density's vertical scale
+  tops at the larger of the curve's peak and the tallest bar (the prototype's rule), so a curve can sit
+  lower than without bars; without a curve (fewer than two values, or all equal) the bars are not drawn;
+  a `sidecar_path` is read, and refused when bad, before `active` is looked at; `bins` must be an
+  integer (2.0 is refused).
 - Depends on: 67, 68, 50, 72. Roadmap `tool`, step S6.
-- Status: drafted (interface 2026-12-01; wave V7).
+- Status: implemented 2026-12-01 (wave V7, an implementer agent; `2dfce5d`); verified: analysis 9 of 9 (40
+  cases equal to `numpy.histogram` bit for bit), workbench 9 of 9, server 8 of 8, the drawings' node
+  checks 12 of 12 and the gallery 3 of 3 (the implementer's runs; analysis, server and the node checks
+  again by the orchestrator at the gate).
 
 ## 6. Pipeline entry points
 
