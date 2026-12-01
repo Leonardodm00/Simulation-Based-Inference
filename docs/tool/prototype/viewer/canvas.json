@@ -15,7 +15,7 @@
    "y": 0,
    "w": 1360,
    "h": 1360,
-   "title": "Viewer · Forest · interactive, all four layers",
+   "title": "Viewer · Forest · the front page: steps and their states, all four layers",
    "expand": "fill",
    "is_interactive": true
   },
@@ -24,7 +24,7 @@
    "y": 0,
    "w": 1360,
    "h": 1360,
-   "title": "Viewer · Teal · interactive, all four layers",
+   "title": "Viewer · Teal · the front page: steps and their states, all four layers",
    "expand": "fill",
    "is_interactive": true
   },
@@ -33,7 +33,7 @@
    "y": 0,
    "w": 1360,
    "h": 1360,
-   "title": "Viewer · Rose · interactive, all four layers",
+   "title": "Viewer · Rose · the front page: steps and their states, all four layers",
    "expand": "fill",
    "is_interactive": true
   },
@@ -42,7 +42,7 @@
    "y": 0,
    "w": 1360,
    "h": 1360,
-   "title": "Viewer · Olive · interactive, all four layers",
+   "title": "Viewer · Olive · the front page: steps and their states, all four layers",
    "expand": "fill",
    "is_interactive": true
   },
@@ -61,15 +61,6 @@
    "w": 1440,
    "h": 900,
    "title": "Model builder · layers, the search’s space, tutorials",
-   "expand": "fill",
-   "is_interactive": true
-  },
-  "Arms.dc.html": {
-   "x": 2500,
-   "y": 1480,
-   "w": 1440,
-   "h": 900,
-   "title": "The three training arms · one step, animated",
    "expand": "fill",
    "is_interactive": true
   },
@@ -99,6 +90,15 @@
    "title": "Preprocessing workbench · panels, with its own submenu",
    "expand": "fill",
    "is_interactive": true
+  },
+  "Processing.dc.html": {
+   "x": 3040,
+   "y": 2500,
+   "w": 1440,
+   "h": 900,
+   "title": "Processing · the recording shown, with the preprocessing and the analysis drawn on it",
+   "expand": "fill",
+   "is_interactive": true
   }
  },
  "order": [
@@ -108,10 +108,10 @@
   "Guided-Olive.dc.html",
   "Logo.dc.html",
   "Builder.dc.html",
-  "Arms.dc.html",
   "Preprocess.dc.html",
   "Analysis.dc.html",
-  "PrepBench.dc.html"
+  "PrepBench.dc.html",
+  "Processing.dc.html"
  ],
  "notes": {
   "title": {
@@ -124,16 +124,16 @@
   "logo": {
    "x": 0,
    "y": 1400,
-   "text": "The logo, the model builder, the three arms and the preprocessing window",
+   "text": "The logo, the model builder and how preprocessing works",
    "kind": "title1",
    "maxW": 5460
   },
   "work": {
    "x": 0,
    "y": 2420,
-   "text": "The working layouts: data analysis and the preprocessing workbench. Only panels at rest; every option is in the layout’s own submenu, on the left edge.",
+   "text": "The working layouts: the data analysis, the preprocessing workbench and the Processing layout that replaces them both. Every option is in the layout’s own menus.",
    "kind": "title1",
-   "maxW": 2960
+   "maxW": 4480
   }
  },
  "designSystems": []
