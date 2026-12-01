@@ -17,16 +17,18 @@ config.py re-exports CohortConfig so ExperimentConfig.cohort is unchanged in
 type and behaviour; make_mea_specs.py re-imports the helpers so MMS.expand
 etc. keep working. There is still exactly ONE definition of each.
 
-Imports: dataclasses, typing, os, fnmatch. Nothing else. Keep it that way.
+Imports: dataclasses, typing, os, math, fnmatch. Nothing else. Keep it that
+way. (math since 2026-12-01, Block 77: the finiteness check of mfr_max.)
 Pure ASCII, LF only (hpc-python-compat).
 """
 
 from __future__ import annotations
 
+import math
 import os
 import warnings
 from dataclasses import dataclass, field
-from typing import Dict, List
+from typing import Dict, List, Optional
 
 __all__ = [
     "CohortConfig",
@@ -102,6 +104,27 @@ def validate_ptrain_fields(ptrain_format, ptrain_varname, ptrain_name_pattern):
             % (ptrain_name_pattern, rx.groups))
 
 
+def _check_mfr_max(mfr_max, mfr_threshold):
+    """Raise ValueError unless mfr_max is None or a finite number
+    theta_hi [Hz] with theta_hi >= mfr_threshold (theta_lo [Hz]); the message
+    names both values. Returns None. [2026-12-01, Block 77]"""
+    if mfr_max is None:
+        return
+    try:
+        hi = float(mfr_max)
+    except (TypeError, ValueError):
+        raise ValueError("CohortConfig.mfr_max must be None or a number [Hz], "
+                         "got %r (mfr_threshold = %r)" % (mfr_max, mfr_threshold))
+    if not math.isfinite(hi):
+        raise ValueError("CohortConfig.mfr_max = %r is not finite; give a "
+                         "finite upper rate [Hz] >= mfr_threshold = %r, or "
+                         "None for no upper threshold" % (mfr_max, mfr_threshold))
+    if hi < float(mfr_threshold):
+        raise ValueError("CohortConfig.mfr_max = %r is below mfr_threshold = "
+                         "%r; the valid set mfr_threshold <= MFR_e <= mfr_max "
+                         "would be empty" % (mfr_max, mfr_threshold))
+
+
 @dataclass
 class CohortConfig:
     """Declares WHERE the real MEA cohort lives on disk, per class.
@@ -169,6 +192,16 @@ class CohortConfig:
     grid_width: int = 48
     index_base: int = 0
     mfr_threshold: float = 0.1
+    # [2026-12-01, Block 77; D-214, D-225, D-227] the UPPER rate threshold
+    # theta_hi [Hz], or None. For a well recorded for T_rec seconds, with
+    # N_e the spike count of electrode e over the WHOLE recording and
+    # MFR_e = N_e / T_rec [Hz], electrode e is VALID iff
+    #     mfr_threshold <= MFR_e  and  (mfr_max is None or MFR_e <= mfr_max),
+    # both ends inclusive. None is the rule as it was (no upper end). This
+    # class applies nothing: the Sbi-extractor applies the rule on the real
+    # arm; the simulated arm records the value and never applies it (D-227,
+    # as D-005). Optional: a config file without the key loads as before.
+    mfr_max: Optional[float] = None
     w_size: float = 0.02
     gaussian_window: float = 0.04
 
@@ -206,7 +239,11 @@ class CohortConfig:
 
     def __post_init__(self):
         if not self.class_roots:
-            return                      # empty cohort: synthetic/latent configs
+            # empty cohort: synthetic/latent configs. mfr_max is still
+            # checked (Block 77): a value set here is refused at once, never
+            # carried silently; None, the default, passes as before.
+            _check_mfr_max(self.mfr_max, self.mfr_threshold)
+            return
 
         keys = []
         for k in self.class_roots.keys():
@@ -275,6 +312,7 @@ class CohortConfig:
                 "O1: both fit the 48x48 grid, so this is an assumption)")
         if float(self.mfr_threshold) < 0.0:
             raise ValueError("CohortConfig.mfr_threshold must be >= 0")
+        _check_mfr_max(self.mfr_max, self.mfr_threshold)
         if float(self.w_size) <= 0.0:
             raise ValueError("CohortConfig.w_size must be > 0")
         if float(self.gaussian_window) < 0.0:
