@@ -530,20 +530,25 @@
   // Block 73: when data.histogram is given, its bars are drawn under the curve on the curve's axes as a density,
   // bar j's height counts[j] / (n x (edges[j+1] - edges[j])); the vertical scale's top is then the larger of the
   // curve's and the bars' largest density (an_draw.js well: one max over both), so both stay inside the plot.
-  // Without data.histogram, or with no curve, the drawing is as before block 73.
+  // Without data.histogram the drawing is as before block 73.
+  // Block 74: with data.kde null and data.histogram given (the whole well with smoothing "Off", the frame's default)
+  // the bars are drawn alone, on axes taken from the histogram: the horizontal one from its first to its last edge,
+  // the vertical one topping at its largest density; with neither, the "no value" line as before.
   // data: {kde: kde() {xs, f, h, n} | null, statistics: statistics() {e: {stat: v}},
   //        histogram: histogram() {counts, edges, n} | null (optional)}
   // opt:  {colors, stat (the key whose values form the rug), excluded [e], label ("Firing rate [Hz]"), fmt(v)}
   // returns {curve [{x, y}], rug [{e, v, x}], bars [{j, a, b, k, d, x0, x1, y0, y1}], fmax, n,
-  //          at(x, y) -> {x (the value), f}}
+  //          at(x, y) -> {x (the value), f (the curve's density nearest x; with the bars alone, the density of the
+  //          bar holding x)}}
   function density(ctx, rect, data, opt) {
     var C = opt.colors, F = fonts(opt); clear(ctx, rect, C); data = data || {};
-    var K = data.kde, out = { curve: [], rug: [], bars: [], n: 0 }, fmt = opt.fmt || fmt3;
+    var K = data.kde, Hg = data.histogram, out = { curve: [], rug: [], bars: [], n: 0 }, fmt = opt.fmt || fmt3;
     var L0 = rect.x + 14, R0 = rect.x + rect.w - 14, top = rect.y + 22, base = rect.y + rect.h - 40;
-    if (!K) { text(ctx, F, opt.empty || 'no curve: fewer than two distinct values', rect.x + rect.w / 2, rect.y + rect.h / 2, C.muted, 11, 'center'); out.at = function () { return null; }; return out; }
-    var xs = seq(K.xs), f = seq(K.f), lo = xs.get(0), hi = xs.get(xs.n - 1), fm = 0, i;
+    if (!K && !Hg) { text(ctx, F, opt.empty || 'no curve: fewer than two distinct values', rect.x + rect.w / 2, rect.y + rect.h / 2, C.muted, 11, 'center'); out.at = function () { return null; }; return out; }
+    var xs = K ? seq(K.xs) : seq([]), f = K ? seq(K.f) : seq([]), fm = 0, i, lo, hi;
+    if (K) { lo = xs.get(0); hi = xs.get(xs.n - 1); } else { var He0 = seq(Hg.edges); lo = He0.get(0); hi = He0.get(He0.n - 1); }
     for (i = 0; i < f.n; i++) if (f.get(i) > fm) fm = f.get(i);
-    var Hg = data.histogram, hb = [];
+    var hb = [];
     if (Hg) { var Hk = seq(Hg.counts), He = seq(Hg.edges), hn = num(Hg.n);
       for (i = 0; i < Hk.n; i++) { var ha = He.get(i), hz = He.get(i + 1), hk = Hk.get(i), hd = hn > 0 && hz > ha ? hk / (hn * (hz - ha)) : 0;
         hb.push({ j: i, a: ha, b: hz, k: hk, d: hd }); if (hd > fm) fm = hd; } }
@@ -555,18 +560,20 @@
         if (q.k) ctx.fillRect(x0 + 1, y0, Math.max(1, x1 - x0 - 2), base - y0); out.bars.push(q); });
       ctx.restore(); }
     ctx.strokeStyle = C.line; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(L0, base + 0.5); ctx.lineTo(R0, base + 0.5); ctx.stroke();
-    ctx.strokeStyle = C.ink; ctx.lineWidth = 1.6; ctx.beginPath();
-    for (i = 0; i < xs.n; i++) { var px = X(xs.get(i)), py = Y(f.get(i)); if (i) ctx.lineTo(px, py); else ctx.moveTo(px, py); out.curve.push({ x: px, y: py }); }
-    ctx.stroke();
+    if (K) { ctx.strokeStyle = C.ink; ctx.lineWidth = 1.6; ctx.beginPath();
+      for (i = 0; i < xs.n; i++) { var px = X(xs.get(i)), py = Y(f.get(i)); if (i) ctx.lineTo(px, py); else ctx.moveTo(px, py); out.curve.push({ x: px, y: py }); }
+      ctx.stroke(); }
     if (data.statistics && opt.stat) { ctx.save(); ctx.strokeStyle = C.muted; ctx.globalAlpha = 0.6; ctx.lineWidth = 1; ctx.beginPath();
       idsOf(data.statistics).forEach(function (e) { if (inList(opt.excluded, e)) return; var s = byId(data.statistics, e), v = s ? num(s[opt.stat]) : NaN; if (!isFinite(v)) return;
         var x = X(v); ctx.moveTo(x, base + 3); ctx.lineTo(x, base + 9); out.rug.push({ e: e, v: v, x: x }); });
       ctx.stroke(); ctx.restore(); }
-    out.n = K.n;
+    out.n = K ? K.n : num(Hg.n);
     text(ctx, F, fmt(lo), L0, base + 18, C.muted, 10, 'left'); text(ctx, F, fmt(hi), R0, base + 18, C.muted, 10, 'right');
-    text(ctx, F, 'n ' + K.n, L0, rect.y + rect.h - 9, C.muted, 9.5, 'left', true);
+    text(ctx, F, 'n ' + out.n, L0, rect.y + rect.h - 9, C.muted, 9.5, 'left', true);
     if (opt.label) text(ctx, F, opt.label, R0, rect.y + rect.h - 9, C.muted, 10, 'right');
-    out.at = function (x, y) { if (x < L0 || x > R0 || y < top || y > base + 10) return null; var v = X.inv(x), j = 0; for (i = 0; i < xs.n; i++) if (Math.abs(xs.get(i) - v) < Math.abs(xs.get(j) - v)) j = i; return { x: v, f: f.get(j) }; };
+    out.at = function (x, y) { if (x < L0 || x > R0 || y < top || y > base + 10) return null; var v = X.inv(x), j = 0;
+      if (!K) { for (i = 0; i < hb.length; i++) if (v >= hb[i].a && (v < hb[i].b || i === hb.length - 1)) return { x: v, f: hb[i].d }; return { x: v, f: 0 }; }
+      for (i = 0; i < xs.n; i++) if (Math.abs(xs.get(i) - v) < Math.abs(xs.get(j) - v)) j = i; return { x: v, f: f.get(j) }; };
     return out;
   }
 

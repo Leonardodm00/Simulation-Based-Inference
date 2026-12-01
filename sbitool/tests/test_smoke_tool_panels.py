@@ -39,6 +39,15 @@ Checks
                             problem's text equal to the export's refusal; W; the outcomes
                             equal _extraction_vs_bank's when equal; "differs" refused by the
                             manifest's validator
+    test_t74a_status        block 74: status against the extractor's mean_firing_rates called
+                            directly, on electrodes with rates just below, on and just above
+                            each threshold (thresholds moved by one ulp around each rate), with
+                            and without an upper threshold, hand exclusion winning; the regions
+                            drawn only from "ok" electrodes; the span scope by hand (a spike on
+                            t0 counted, one on t1 not); refusals
+    test_t74b_burst_sizes   block 74: burst_sizes equal to q - p + 1 of block 64's index pairs
+                            (bursts.detect on the span's spikes), in the order of bursts(),
+                            whose first and last times are t[p] and t[q]; electrodes; refusals
 
 The session, burst, signal, wiring, bundle and bank-check suites are run on
 their own (they take minutes).
@@ -772,6 +781,157 @@ def test_t70h_compliance():
           "by the manifest's validator")
 
 
+def _status_rec():
+    """A 4 x 4 grid recording (ids 1..16, 1 kHz, 10 s): electrode 1 + k has
+    COUNTS[k] spikes, spread over the recording, so that its whole-recording
+    rate is COUNTS[k] / 10 Hz."""
+    from sbitool.interfaces import Recording
+    n = 10000
+    rng = np.random.default_rng([SEED, 74])
+    counts = [0, 4, 5, 6, 19, 20, 21, 40, 5, 20, 3, 30, 12, 1, 7, 25]
+    tr = {}
+    for k, c in enumerate(counts):
+        tr[BASE + k] = np.sort(rng.choice(n, size=c, replace=False)).astype(np.int64)
+    rec = Recording("st", tr, FS, n, grid=(GW, BASE, PITCH))
+    assert rec.check() == []
+    return rec
+
+
+def _rule(rate, hand, lo, hi):
+    if hand:
+        return "hand"
+    if rate < lo:
+        return "below"
+    if hi is not None and rate > hi:
+        return "above"
+    return "ok"
+
+
+def test_t74a_status():
+    """status: the extractor's rates, both thresholds inclusive, hand first (block 74)."""
+    _need_extractor()
+    from sbitool import windows as WIN
+    P = _P()
+    rec = _status_rec()
+    cse = WIN._cse()
+    T = rec.n_samples / rec.fs_raw_hz
+    inv = cse.PtrainInventory(spikes={e: v.copy() for e, v in rec.spikes.items()},
+                              n_samples=rec.n_samples, fs_raw=rec.fs_raw_hz, T_rec=T,
+                              index_base=BASE)
+    want_rate = cse.mean_firing_rates(inv, T)             # the extractor, called directly
+    ids = sorted(rec.spikes)
+    n_cases = 0
+    edges = sorted(set(float(v) for v in want_rate.values()))
+    for hand in ((), (6, 2), (7,)):
+        for lo_r in edges:
+            for lo in (lo_r, float(np.nextafter(lo_r, np.inf)), float(np.nextafter(lo_r, -np.inf))):
+                lo = max(lo, 0.0)
+                his = [None, "absent"] + [h for hr in edges if hr >= lo
+                                          for h in (hr, float(np.nextafter(hr, np.inf)),
+                                                    float(np.nextafter(hr, -np.inf))) if h >= lo]
+                for hi in his:
+                    ext = {"mfr_threshold_hz": lo}
+                    if hi != "absent":
+                        ext["mfr_max_hz"] = hi
+                    hv = None if hi == "absent" else hi
+                    st = P.status(rec, ext, excluded=list(hand))
+                    assert st["scope"] == "whole" and st["span"] == [0.0, T], st["span"]
+                    assert sorted(st["rate_hz"]) == ids and sorted(st["status"]) == ids
+                    for e in ids:
+                        assert _same(st["rate_hz"][e], float(want_rate[e])), (e, st["rate_hz"][e])
+                        want = _rule(want_rate[e], e in hand, lo, hv)
+                        assert st["status"][e] == want, (e, want_rate[e], lo, hv, hand,
+                                                         st["status"][e], want)
+                    assert st["counts"] == {k: sum(1 for v in st["status"].values() if v == k)
+                                            for k in ("ok", "hand", "below", "above")}
+                    assert sum(st["counts"].values()) == len(ids)
+                    if hv is None:
+                        assert st["counts"]["above"] == 0
+                    n_cases += 1
+    # the named cases: rates 0.5 and 2.0 Hz exactly on the thresholds stay, one ulp outside go
+    st = P.status(rec, {"mfr_threshold_hz": 0.5, "mfr_max_hz": 2.0}, excluded=[7])
+    assert [st["status"][e] for e in (2, 3, 4, 5, 6, 7, 9, 10)] == \
+        ["below", "ok", "ok", "ok", "ok", "hand", "ok", "ok"], st["status"]
+    assert st["status"][8] == "above" and st["rate_hz"][7] == 2.1
+    st = P.status(rec, {"mfr_threshold_hz": float(np.nextafter(0.5, 1)),
+                        "mfr_max_hz": float(np.nextafter(2.0, 0))})
+    assert st["status"][3] == "below" and st["status"][6] == "above", st["status"]
+    # the regions are drawn only from "ok" electrodes (windows.subregions applies the same rule)
+    full = _extraction(electrodes_per_subset=2, n_subsets=2, mfr_threshold_hz=0.5,
+                       mfr_max_hz=2.0)
+    st = P.status(rec, full, excluded=[16])
+    subs = WIN.subregions(rec, full, exclude=[16])
+    members = set(int(m) for sub in subs for m in sub.members)
+    assert members and members <= {e for e, v in st["status"].items() if v == "ok"}, members
+    # the span scope, by hand: [t0, t1), a spike on t0 counted, one on t1 not
+    from sbitool.interfaces import Recording
+    tr = {e: v.copy() for e, v in rec.spikes.items()}
+    tr[1] = np.array([2000, 2500, 6000], dtype=np.int64)      # 2.0 s (on t0), 2.5 s, 6.0 s (on t1)
+    r2 = Recording("st2", tr, FS, rec.n_samples, grid=(GW, BASE, PITCH))
+    for (t0, t1) in ((2.0, 6.0), (0.0, 10.0), (0.0, 0.001), (2.0, None), (None, 6.0)):
+        st = P.status(r2, {"mfr_threshold_hz": 0.6, "mfr_max_hz": 3.0}, t0=t0, t1=t1)
+        a = 0.0 if t0 is None else t0
+        b = 10.0 if t1 is None else t1
+        assert st["scope"] == "span" and st["span"] == [a, b]
+        for e in ids:
+            tt = r2.spikes[e] / FS
+            r = int(np.sum((tt >= a) & (tt < b))) / (b - a)
+            assert st["rate_hz"][e] == r, (e, st["rate_hz"][e], r)
+            assert st["status"][e] == _rule(r, False, 0.6, 3.0)
+        n_cases += 1
+    st = P.status(r2, {"mfr_threshold_hz": 0.5}, t0=2.0, t1=6.0)
+    assert st["rate_hz"][1] == 2 / 4.0 and st["status"][1] == "ok"
+    # refusals
+    _refused(lambda: P.status(rec, {"mfr_threshold_hz": 0.1}, excluded=[99]), "to exclude")
+    _refused(lambda: P.status(rec, {"mfr_threshold_hz": 1.0, "mfr_max_hz": 0.5}), "below")
+    _refused(lambda: P.status(rec, {"mfr_threshold_hz": -1.0}), "mfr_threshold_hz")
+    _refused(lambda: P.status(rec, {"mfr_threshold_hz": 0.1, "mfr_max_hz": float("nan")}),
+             "mfr_max_hz")
+    _refused(lambda: P.status(rec, {}), "mfr_threshold_hz")
+    _refused(lambda: P.status(rec, {"mfr_threshold_hz": 0.1}, t0=5.0, t1=5.0), "span")
+    _refused(lambda: P.status(rec, {"mfr_threshold_hz": 0.1}, t0=0.0, t1=11.0), "span")
+    print("[T74a] %d threshold cases (each rate of 16 electrodes as a threshold, one ulp either "
+          "side, upper end None / absent / set, three hand sets) equal to the rule on the "
+          "extractor's mean_firing_rates bit for bit; 0.5 and 2.0 Hz on the thresholds stay, an "
+          "ulp outside go; %d region members all ok; 5 spans by hand; 7 refusals"
+          % (n_cases, len(members)))
+
+
+def test_t74b_burst_sizes():
+    """burst_sizes = q - p + 1 of bursts.detect's pairs (block 74)."""
+    from sbitool import bursts as BU
+    P = _P()
+    g, p = _recs()
+    n_b = 0
+    for rec in (g, p):
+        for (t0, t1), params in (((None, None), None), ((3.0, 21.5), DENSE),
+                                 ((0.0, 30.0), DENSE), ((12.0, 12.5), None)):
+            got = P.burst_sizes(rec, t0, t1, bursts=params)
+            bt = P.bursts(rec, t0, t1, bursts=params)
+            a = 0.0 if t0 is None else t0
+            b = rec.duration_s if t1 is None else t1
+            assert sorted(got) == sorted(rec.spikes)
+            for e, v in got.items():
+                t = rec.spikes[e] / FS
+                t = t[(t >= a) & (t < b)]
+                idx = BU.detect(t, params)
+                assert v.dtype == np.int64 and v.shape == (idx.shape[0],), (v.dtype, v.shape)
+                assert np.array_equal(v, idx[:, 1] - idx[:, 0] + 1)
+                assert np.all(v >= (BU.DEFAULTS if params is None else params)["min_spikes"])
+                assert bt[e].shape[0] == v.size
+                assert np.array_equal(bt[e][:, 0], t[idx[:, 0]]) \
+                    and np.array_equal(bt[e][:, 1], t[idx[:, 1]])
+                n_b += int(v.size)
+    sel = P.burst_sizes(g, bursts=DENSE, electrodes=[5, 1, 5])
+    assert list(sel) == [1, 5]
+    _refused(lambda: P.burst_sizes(g, electrodes=[99]), "99")
+    _refused(lambda: P.burst_sizes(g, 5.0, 4.0), "span")
+    _refused(lambda: P.burst_sizes(g, bursts={"min_spikes": 0}), "burst")
+    print("[T74b] %d bursts over 8 (recording, span, parameters) cases: sizes = q - p + 1 of "
+          "bursts.detect, int64, in bursts()'s order (its times t[p], t[q]); electrodes sorted "
+          "once; 3 refusals" % n_b)
+
+
 CHECKS = [("test_t70a_session", test_t70a_session),
           ("test_t70b_functions", test_t70b_functions),
           ("test_t70c_grid", test_t70c_grid),
@@ -779,7 +939,9 @@ CHECKS = [("test_t70a_session", test_t70a_session),
           ("test_t70e_boxes", test_t70e_boxes),
           ("test_t70f_extraction", test_t70f_extraction),
           ("test_t70g_configuration", test_t70g_configuration),
-          ("test_t70h_compliance", test_t70h_compliance)]
+          ("test_t70h_compliance", test_t70h_compliance),
+          ("test_t74a_status", test_t74a_status),
+          ("test_t74b_burst_sizes", test_t74b_burst_sizes)]
 
 
 def main():

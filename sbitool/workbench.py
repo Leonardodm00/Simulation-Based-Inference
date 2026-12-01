@@ -58,8 +58,10 @@ STALE_NAMES = ("spikes", "statistics", "regions", "trace", "windows")
 # what a change of each setting makes stale (the engine's reading of what each panel uses):
 # the spikes feed everything; the burst parameters only the statistics; the exclusion the
 # statistics' comparisons (maps, densities, boxes), the regions and their traces; the
-# extraction's rate thresholds and subset sizes the regions and traces, its bin width the
-# traces and the windows, its smoothing the traces; W the windows.
+# extraction's rate thresholds the statistics (block 74: they decide which electrodes the map,
+# the whole well, the box plots and the summary count) and the regions and traces, its subset
+# sizes the regions and traces, its bin width the traces and the windows, its smoothing the
+# traces; W the windows.
 _STALE_OF = {
     "preprocessing": ("spikes", "statistics", "regions", "trace", "windows"),
     "detection": ("spikes", "statistics", "regions", "trace", "windows"),
@@ -70,8 +72,8 @@ _STALE_OF = {
 _STALE_OF_EXTRACTION = {
     "electrodes_per_subset": ("regions", "trace"),
     "n_subsets": ("regions", "trace"),
-    "mfr_threshold_hz": ("regions", "trace"),
-    "mfr_max_hz": ("regions", "trace"),
+    "mfr_threshold_hz": ("statistics", "regions", "trace"),     # block 74: "statistics" too
+    "mfr_max_hz": ("statistics", "regions", "trace"),           # block 74: "statistics" too
     "w_size_s": ("trace", "windows"),
     "gaussian_window_s": ("trace",),
 }
@@ -650,6 +652,35 @@ class Workbench:
     def _excluded(self, rec):
         return [e for e in self._settings["excluded"] if e in rec.spikes]
 
+    def _status(self, o):
+        """panels.status of the open recording o with the settings (the
+        hand-excluded ids it holds, the extraction's two rate thresholds):
+        over the whole recording when the whole detection is in force (or
+        the file's trains), over the preview's span when only a preview is;
+        refused when nothing is detected."""
+        if o.kind == "spikes" or o.whole is not None:
+            rec = o.trains if o.kind == "spikes" else o.whole
+            return panels.status(rec, self._settings["extraction"],
+                                 excluded=self._excluded(rec))
+        if o.preview is not None:
+            p0, p1 = o.preview_span
+            return panels.status(o.preview, self._settings["extraction"],
+                                 excluded=self._excluded(o.preview), t0=p0, t1=p1)
+        raise WorkbenchError("the recording %r is not detected: call detect" % (o.name,))
+
+    @staticmethod
+    def _not_ok(st):
+        """The electrodes whose status is not "ok" (sorted)."""
+        return sorted(e for e, v in st["status"].items() if v != "ok")
+
+    @_guard
+    def status(self):
+        """panels.status of the current recording with the settings (block
+        74; D-224 (b), (c)): scope "whole" when the whole detection is in
+        force (or the recording is spike trains), scope "span" over the
+        preview's span when only a preview is."""
+        return self._status(self._cur())
+
     # ------------------------------------------------------------ raw voltage
 
     @_guard
@@ -803,6 +834,14 @@ class Workbench:
                              electrodes=electrodes)
 
     @_guard
+    def burst_sizes(self, t0=None, t1=None, electrodes=None):
+        """panels.burst_sizes on the detection in force, with the settings'
+        burst parameters (block 74)."""
+        rec, t0, t1 = self._in_force(self._cur(), t0, t1)
+        return panels.burst_sizes(rec, t0, t1, bursts=self._settings["bursts"],
+                                  electrodes=electrodes)
+
+    @_guard
     def isi(self, electrodes, t0=None, t1=None, window_ms=100.0, bin_ms=1.0):
         """panels.isi on the detection in force."""
         rec, t0, t1 = self._in_force(self._cur(), t0, t1)
@@ -815,40 +854,63 @@ class Workbench:
         st = panels.statistics(rec, t0, t1, bursts=self._settings["bursts"])
         return {e: v[stat] for e, v in st.items()}
 
+    @staticmethod
+    def _scoped(out, st):
+        """`out` with "status_scope" (the scope of the status that chose its
+        electrodes) added; None stays None (nothing to describe)."""
+        if out is not None:
+            out["status_scope"] = st["scope"]
+        return out
+
     @_guard
     def kde(self, stat, t0=None, t1=None, c=1.0):
-        """analysis.kde of the statistic over the electrodes not excluded."""
-        rec, t0, t1 = self._in_force(self._cur(), t0, t1)
+        """analysis.kde of the statistic over the electrodes whose status()
+        is "ok" (block 74: neither excluded by hand nor outside the rate
+        thresholds), with "status_scope"; None as analysis.kde."""
+        o = self._cur()
+        rec, t0, t1 = self._in_force(o, t0, t1)
         vals = self._stat_values(rec, stat, t0, t1)
-        left_out = set(self._excluded(rec))
-        return analysis.kde([v for e, v in sorted(vals.items()) if e not in left_out], c=c)
+        st = self._status(o)
+        left_out = set(self._not_ok(st))
+        return self._scoped(analysis.kde([v for e, v in sorted(vals.items())
+                                          if e not in left_out], c=c), st)
 
     @_guard
     def histogram(self, stat, t0=None, t1=None, bins=20):
-        """analysis.histogram of the statistic over the electrodes not
-        excluded (the values kde takes)."""
-        rec, t0, t1 = self._in_force(self._cur(), t0, t1)
+        """analysis.histogram of the statistic over the electrodes whose
+        status() is "ok" (the values kde takes), with "status_scope"; None
+        as analysis.histogram."""
+        o = self._cur()
+        rec, t0, t1 = self._in_force(o, t0, t1)
         vals = self._stat_values(rec, stat, t0, t1)
-        left_out = set(self._excluded(rec))
-        return analysis.histogram([v for e, v in sorted(vals.items()) if e not in left_out],
-                                  bins=bins)
+        st = self._status(o)
+        left_out = set(self._not_ok(st))
+        return self._scoped(analysis.histogram([v for e, v in sorted(vals.items())
+                                                if e not in left_out], bins=bins), st)
 
     @_guard
     def map(self, stat, t0=None, t1=None, px_per_pitch=8, smooth_um=0.0):
-        """panels.map of the statistic on the device, the excluded left out."""
-        rec, t0, t1 = self._in_force(self._cur(), t0, t1)
+        """panels.map of the statistic on the device, every electrode whose
+        status() is not "ok" left out (M = 0 there; block 74, D-224 (c)),
+        with "status_scope"; None as panels.map."""
+        o = self._cur()
+        rec, t0, t1 = self._in_force(o, t0, t1)
         vals = self._stat_values(rec, stat, t0, t1)
-        return panels.map(rec, vals, excluded=self._excluded(rec), px_per_pitch=px_per_pitch,
-                          smooth_um=smooth_um)
+        st = self._status(o)
+        return self._scoped(panels.map(rec, vals, excluded=self._not_ok(st),
+                                       px_per_pitch=px_per_pitch, smooth_um=smooth_um), st)
 
     @_guard
-    def boxes(self, stats, names=None, t0=None, t1=None):
+    def boxes(self, stats, names=None, t0=None, t1=None, electrodes=None):
         """panels.boxes over the open recordings named (default: the current
         one; the current one first when named), each with its own detection
         in force over [t0, min(t1, T_r)) (t0 None = 0, t1 None = the first
         recording's duration); a recording with T_r <= t0 is left out by
-        panels.boxes and needs no detection. The excluded electrodes each
-        recording holds are left out of its values."""
+        panels.boxes and needs no detection. Each recording's electrodes
+        whose own status() is not "ok" are left out of its values (block
+        74). electrodes (block 74): a list of ids; each row then holds only
+        those of its analysed electrodes; an id a recording does not hold is
+        ignored for it, an id that no named recording holds is refused."""
         cur = self._cur()
         if names is None:
             names = [cur.name]
@@ -864,15 +926,37 @@ class Workbench:
         if not (_is_num(t0) and _is_num(t1)):
             raise WorkbenchError("t0 and t1 must be finite numbers [s], got %r, %r" % (t0, t1))
         t0, t1 = float(t0), float(t1)
+        sel = None
+        if electrodes is not None:
+            if isinstance(electrodes, (str, bytes, dict)) \
+                    or not isinstance(electrodes, (list, tuple)):
+                raise WorkbenchError("electrodes must be a list of electrode ids, got %r"
+                                     % (electrodes,))
+            bad = [e for e in electrodes if isinstance(e, (bool, np.bool_))
+                   or not isinstance(e, numbers.Integral)]
+            if bad:
+                raise WorkbenchError("electrodes must be integer ids, got %r" % (bad[:10],))
+            sel = set(int(e) for e in electrodes)
+            held = set()
+            for o in opens:
+                held.update(int(e) for e in o.ids)
+            stray = sorted(sel - held)
+            if stray:
+                raise WorkbenchError("no recording named (%s) has electrode(s) %s"
+                                     % (", ".join(names), stray[:10]))
         recs, excl = [], {}
         for o in opens:
             T = self._duration(o)
             if T <= t0:
                 rec = self._skeleton(o)
+                left = set(self._excluded(rec))
             else:
                 rec, _a, _b = self._in_force(o, t0, min(t1, T))
+                left = set(self._not_ok(self._status(o)))
+            if sel is not None:
+                left.update(int(e) for e in rec.spikes if int(e) not in sel)
             recs.append(rec)
-            excl[o.name] = self._excluded(rec)
+            excl[o.name] = sorted(left)
         return panels.boxes(recs, t0, t1, stats, bursts=self._settings["bursts"], excluded=excl)
 
     def _extraction(self, rec):

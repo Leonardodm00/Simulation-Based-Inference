@@ -31,6 +31,10 @@ Checks
     test_t73c_histogram  block 73: "histogram" in METHODS["workbench"] and /api/info; a
                          call to a fake workbench's histogram gives block 67's result
                          (inline and as an int64 array), its refusal 400
+    test_t74d_methods    block 74: "status" and "burst_sizes" in METHODS["workbench"] and
+                         /api/info (not long); calls to a fake workbench give its results
+                         (the sizes as an int64 array bit for bit) with the arguments sent;
+                         a refusal 400
 
 Run
     PYTHONDONTWRITEBYTECODE=1 python3 sbitool/tests/test_smoke_tool_server.py [check ...]
@@ -699,6 +703,64 @@ def test_t73c_histogram():
           "67's (inline, then int64 / float64 bit for bit); its ValueError 400" % sent)
 
 
+def test_t74d_methods():
+    rng = np.random.default_rng([SEED, 74])
+    sizes = {e: rng.integers(3, 30, size=k).astype(np.int64) for e, k in ((1, 4), (2, 0), (5, 300))}
+    status = {"scope": "span", "span": [0.5, 2.0], "status": {1: "ok", 2: "hand", 5: "above"},
+              "rate_hz": {1: 2.0, 2: 0.0, 5: 40.5}, "counts": {"ok": 1, "hand": 1, "below": 0,
+                                                              "above": 1}}
+
+    class FakeStatusWorkbench:
+        """A workbench's stand-in for block 74's two methods."""
+        def __init__(self):
+            self.calls = []
+
+        def status(self):
+            self.calls.append(("status",))
+            return {k: (dict(v) if isinstance(v, dict) else v) for k, v in status.items()}
+
+        def burst_sizes(self, t0=None, t1=None, electrodes=None):
+            self.calls.append(("burst_sizes", t0, t1, electrodes))
+            if electrodes == [99]:
+                raise ValueError("the recording 'r' has no electrode(s) [99]")
+            return {e: v for e, v in sizes.items() if electrodes is None or e in electrodes}
+
+    for m in ("status", "burst_sizes"):
+        assert m in S.METHODS["workbench"] and m not in S.LONG["workbench"], m
+    fake = FakeStatusWorkbench()
+    app = S.create_app({"workbench": fake, "session": None}, TOKEN, port=PORT)
+    c = app.test_client()
+    info = _body(_get(c, "/api/info"))
+    for m in ("status", "burst_sizes"):
+        assert m in info["methods"]["workbench"], info["methods"]
+    r = _post(c, "/api/call/workbench/status", {})
+    assert r.status_code == 200, r.get_data(as_text=True)
+    got = S.decode(_body(r))["result"]
+    want = S.decode(json.loads(json.dumps(S.encode(status))))
+    assert got == want, (got, want)
+    assert got["scope"] == "span" and got["span"] == [0.5, 2.0] and got["counts"]["above"] == 1
+    assert {str(k): v for k, v in got["status"].items()} == {"1": "ok", "2": "hand",
+                                                              "5": "above"}, got["status"]
+    r = _post(c, "/api/call/workbench/burst_sizes", {"t0": 0.5, "t1": 2.0})
+    assert r.status_code == 200, r.get_data(as_text=True)
+    got = {str(k): v for k, v in S.decode(_body(r))["result"].items()}
+    assert set(got) == {"1", "2", "5"}, got
+    for e, v in sizes.items():
+        g = got[str(e)]
+        if v.size > S.INLINE_MAX:
+            assert g.dtype == np.int64 and g.tobytes() == v.tobytes()
+        else:
+            assert list(g) == v.tolist()
+    r = _post(c, "/api/call/workbench/burst_sizes", {"electrodes": [99]})
+    assert r.status_code == 400 and "99" in _body(r)["error"], _body(r)
+    assert fake.calls == [("status",), ("burst_sizes", 0.5, 2.0, None),
+                          ("burst_sizes", None, None, [99])], fake.calls
+    _no_threads()
+    print("[T74d] status and burst_sizes listed in METHODS and /api/info (not long); called "
+          "through the API with their arguments, results as sent (300 sizes int64 bit for bit); "
+          "a refusal 400")
+
+
 CHECKS = [("test_t50a_codec", test_t50a_codec),
           ("test_t50b_access", test_t50b_access),
           ("test_t50c_calls", test_t50c_calls),
@@ -706,7 +768,8 @@ CHECKS = [("test_t50a_codec", test_t50a_codec),
           ("test_t50e_static", test_t50e_static),
           ("test_t50f_main", test_t50f_main),
           ("test_t50g_socket", test_t50g_socket),
-          ("test_t73c_histogram", test_t73c_histogram)]
+          ("test_t73c_histogram", test_t73c_histogram),
+          ("test_t74d_methods", test_t74d_methods)]
 
 
 def main():
