@@ -10742,7 +10742,8 @@ Common to both (each block owns one page; they are built in parallel):
   panels added to the gallery.
 - Settled 2026-12-01 on this block's implementer's report (it stopped before writing): the standard,
   expert and author layers take their numbers from block 76 (`inferred`, `window_posteriors`,
-  `window_posterior`, `model`, `reproduce`; `infer(..., batch=...)`); the page computes none of them.
+  `window_posterior`, `model`, `reproduce`); the page computes none of them. The batch size is shown
+  as the bundle's value, not as a setting (block 76's correction: it changes the draws).
   The frames' "Compare" tab is NOT built: a session holds one recording; the page says in one line that
   comparing recordings needs one session per recording.
 - What is NOT built here, and said in the page where the frames had it: exporting, checking and
@@ -10783,11 +10784,18 @@ Common to both (each block owns one page; they are built in parallel):
   changed.
 - Public API (every array in the result's own coordinate: physical where the manifest has bounds, by the
   map `_summary` uses, else the unit box; `RESULT_KEYS` and what `infer` returns stay as they are):
-  - `Session.infer(..., batch=None, progress=None)`: `batch` goes to `infer.run`'s batch argument (None =
-    its default); the session KEEPS the arrays of its last inference (everything `infer.ARRAYS` names)
+  - `Session.infer(...)` takes NO `batch` argument [corrected 2026-12-01, the implementer's issue 1, measured on
+    block 49's fixture: the batch size changes the draws whenever it is smaller than the number of
+    windows -- `ev_sample.draws_of` seeds once per member and then samples batch by batch, so another
+    split of the windows consumes the random stream differently: the same distribution, other samples
+    (largest difference 0.83 in the unit box at batch 1 and 2 with n = 4; bit for bit equal for every
+    batch >= n). An inference is therefore reproducible only with its batch size, the command line has
+    no option for one, and a setting that silently changes the draws is not offered: the session always
+    uses the bundle's `sample.batch_rows`, which the result already records. The page shows it as a
+    value, not a control.] The session KEEPS the arrays of its last inference (everything `infer.ARRAYS` names)
     with the settings it was run with, until the next inference or a change that makes it stale
     (`set_excluded`); `Session.inferred() -> dict | None`: the settings of the inference kept (span,
-    n_post, seed, batch, excluded, n windows), None when there is none.
+    n_post, seed, batch (the bundle's), excluded, n windows), None when there is none.
   - `Session.window_posteriors() -> dict`: for the n windows of the inference kept, in the order of the
     result's `windows`: `{"windows": [...WINDOW_KEYS...], "parameters": [{"name", "unit"}], "q05",
     "q50", "q95", "contraction" ((n, p) arrays: the quantiles `infer.run` stores or, where it stores
@@ -10801,7 +10809,9 @@ Common to both (each block owns one page; they are built in parallel):
     when it drew none)}`, each value read from the array `infer.run` computed for it.
   - `Session.model() -> dict` (JSON-serialisable; no inference needed): `"bundle"`: {path, name, sha256,
     schema, size_bytes}; `"manifest"`: the manifest; `"card"`: {"header", "body" (the card's Markdown
-    text)}; `"evaluation"`: the bundle's held-out evaluation as `Bundle.evaluation()` gives it, or None;
+    text)}; `"evaluation"`: the bundle's held-out evaluation, `Bundle.sim_metrics()` (its `evaluation/sim.json`;
+    always present in a valid bundle) [corrected 2026-12-01, the implementer's issue 2: the entry named a
+    method `Bundle.evaluation()` that does not exist];
     `"training"`: what `Bundle.training()` gives (each member's curve, the search's summary), or None;
     `"check"`: the problems `bundle.check(path)` finds ([] when none); `"software"`: the manifest's
     software record and, beside it, the versions running now (the same keys).
@@ -10824,8 +10834,8 @@ Common to both (each block owns one page; they are built in parallel):
   hand; the flags sum to the result's `n_flagged`; `model()` equal to the bundle's own reads, its
   check [] on the fixture and non-empty on a damaged copy; `reproduce`'s argv, run as a subprocess into
   a temporary folder when nothing is `not_expressed`, writes a posterior equal to the session's
-  (else the test states what is not expressed and compares what can be); `batch` reaches `infer.run`
-  and does not change the draws (or, if it does, that is an ISSUE); after `set_excluded` the inference
+  (else the test states what is not expressed and compares what can be); `inferred()` reports the
+  bundle's batch size; after `set_excluded` the inference
   kept is gone; the refusals; the server lists and calls the five methods on the real session; T49a to
   T49f pass unedited.
 - Depends on: 49, 46, 41, 48, 50, 75. Roadmap `tool`, step S6.
