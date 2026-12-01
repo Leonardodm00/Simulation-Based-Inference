@@ -1135,3 +1135,50 @@ them. Everything of V1 to V4 (with the two amendments of V4) that a rule below d
   members where a key holds them) with the example project's values; a quantity whose key the schema does not
   have is not shown at all (not "not set" for a thing the configuration cannot say); "not set" is for a key
   the schema has and the example leaves empty. Each row names its key on hover.
+
+## The user's message of 17:16 (D-238, 2026-12-01) -- binding; it overrides V5 to V7 wherever they differ
+
+### V6.4 corrected -- the front page's workflow
+In "Full pipeline, with training" BOTH the step `search` ("Optimisation") AND the step `train` ("Training") are
+removed: their content is the architecture step's (the GP's search and the Training information of V6.5).
+The Run step keeps the route (this computer / a cluster) and the launching, and its text no longer refers to
+removed steps.
+
+### V9 -- the front page: one results step with three substeps
+1. The steps `model` ("Model"), `infer` ("Inference") and `post` ("Posterior") are removed from every workflow.
+   In their place ONE main step, named "Results" (id `results`), available once the joint DSN and NPE is
+   there (trained by the workflow, or loaded): blocked, naming what blocks it, until then.
+2. It has exactly three substeps, each with ITS OWN ICON (drawn for it) and each opening a layout of its own
+   (as the model builder and the Processing layout are): "Network diagnostics" (the encoder and the NPE;
+   needs only the model; frame `Diagnostics.dc.html`), "Posteriors" (needs real traces processed into the
+   IFR, that is the Processing step; frame `Posteriors.dc.html`), "Embeddings" (same need; frame
+   `Embeddings.dc.html`). On the step's circle the three substeps are the three dots of V6.3, with their
+   icons; the step's window shows the three as three cards (icon, name, one line, state, the link). A
+   substep whose need is not met is blocked and says which step it waits for.
+3. The three frames are built by other implementers after the literature is read (they do not exist yet):
+   the links name them; the earlier destinations "Posterior results", "Embeddings", "Encoder diagnostics",
+   "NPE diagnostics" in the workflows' menu become these three.
+4. The inference's own settings (span, draws, run) move with the Posteriors layout; the front page keeps
+   none. The Summary step stays, after Results. "Diagnose a model" becomes Architecture, Results (the
+   diagnostics substep available, the two others blocked until a recording is processed), Summary; "Infer
+   from a recording" becomes Processing, Results, Summary.
+
+### V8 -- Processing
+1. Every statistics graph (box plots, histograms, densities, the map's scale, the whole-well summaries, any
+   panel the Statistics and Histograms analyses draw) has a y axis: a line or ticks, at least three tick
+   labels, and the quantity with its unit ("spikes per second", "count", "density, 1/Hz"); the x axis
+   likewise where it was missing. The check asserts an axis record for every such drawing.
+2. The route. Processing can be performed on this computer or on the HPC, as the Run step of the front page
+   offers for the pipeline. A control in the Preprocessing card's head and in the Analysis card's head ("Run
+   on ..." with the current route; id `route-open`) opens ONE "Run" panel (id `run-panel`): (a) the route:
+   "This computer" / "The HPC"; (b) WHICH STEPS to perform, as a checklist in the chain's order
+   (referencing, filtering, detection, the subregions and windows, then each analysis built: firing rates,
+   bursts, statistics, histograms), a step that needs an earlier one checks it too and says so; (c) the
+   PARAMETERS of the checked steps, read from the two cards (editable there, summarised here, each with its
+   value and unit); (d) what will be run: on this computer, a "Run" button and the progress as today; on the
+   HPC, the job as text -- the command line and the job script's settings (recordings folder, span, steps,
+   parameters, resources), with "Copy", the file it would be written to, and the statement that the frame
+   submits nothing. With the HPC route the overlays appear when results are loaded back ("Load results"),
+   not at once. Explain in one line each what differs between the two routes. Invent no cluster detail: take
+   the fields from what the front page's Run step already shows for the cluster route (viewer/gen3.py,
+   read-only) and say which you reused.
