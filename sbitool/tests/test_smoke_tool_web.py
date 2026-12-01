@@ -39,7 +39,9 @@ Run
     PYTHONDONTWRITEBYTECODE=1 python3 sbitool/tests/test_smoke_tool_web.py [check ...]
         Prints a PASS / FAIL / ERROR / TODO / SKIP table, then the full
         message of every failure. Exit 1 if any check failed, errored or
-        is still TODO. Chrome runs under `flock /tmp/heavy.lock`.
+        is still TODO. The suite takes no lock of its own (block 75): Chrome runs
+        under `flock $SBITOOL_TEST_LOCK` only when that variable names a file and
+        SBITOOL_TEST_LOCK_HELD is not set.
     Environment: SBITOOL_WEB_DRIVER=cdp forces the DevTools-protocol driver;
     SBITOOL_WEB_NODE_MODULES=<dir> names a node_modules holding
     puppeteer-core; SBITOOL_CHROME=<path> names Chrome.

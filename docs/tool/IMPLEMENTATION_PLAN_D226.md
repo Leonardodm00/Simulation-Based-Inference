@@ -3,6 +3,7 @@
 | Date | Change |
 |---|---|
 | 2026-11-30 | v1. Written at the start of the work, after wave G's first merges. Waves G, H, I (the package), P (the pipeline side), V (the viewer). |
+| 2026-12-01 | v9. Block 75 merged: the independent check's findings are fixed (F6 left as known). Running: block 53. Machine rule from now on: run a suite as `flock /tmp/heavy.lock <command>`; the suites take no lock themselves. |
 | 2026-12-01 | v8. Block 52 merged (eb0e648): the data-analysis page on a live engine. Running: block 53 (the workbench page), block 75 (the fixes after the check). |
 | 2026-12-01 | v7. The independent check returned (PASS WITH ISSUES); its findings settled as SPEC block 75, running; S1, S3, S4 corrected in the SPEC text. Blocks 73 and 74 were merged after the tested commit and are smoke-tested only. |
 | 2026-12-01 | v6. Block 74 merged (de2f5f3), on the five issues block 52's implementer raised before writing (D-229); the two pages told to merge sci/tool and finish; the cloud environment restarted once (agents told to re-read their files). |
@@ -49,7 +50,7 @@ passed.
 | P | P1 | `mfr_max` on the real arm of the Sbi-extractor (cohort field, fragment, manifest; recorded on the sim arm, D-227) | Sbi-extractor repo (branch feat/real-arm-parity); `hpc/dsn/cohort.py` on `sci/pipeline` | no SPEC entry yet | - |
 | P | P2 | the banks' sidecars record `provenance.extraction` (read by block 61) | Sbi-extractor `export_windows/bank_export.py`, `bank_real.py`; `hpc/joint/stage1/build_latent_bank.py` on `sci/pipeline` | no SPEC entry yet | - |
 | - | - | the independent check of the package (an Opus agent that wrote none of it) | report specs/test_reports/2026-12-01_0052_incremental.md; its spec tests on branch tester/2026-12-01_d226 | DONE at 34981c8: PASS WITH ISSUES (F1 MAJOR: session jobs fail, no `progress` argument; F2-F4 MINOR; F5-F7 NOTE; S1-S6) | 9aa579e |
-| V7 | 75 | the fixes after that check (F1, F2, F3, F5, S5, F7, F4) | session.py, listing.py, cache.py, panels.py, requirements.txt, two suites' lock and table | implementer running (worktree wt-v-75 at b37b6cc) | - |
+| V7 | 75 | the fixes after that check (F1, F2, F3, F5, S5, F7, F4) | session.py, listing.py, cache.py, panels.py, requirements.txt, two suites' lock and table | impl; the tester's four failing reproducers pass | 9fa1025 |
 
 ## Procedure (the coding directives, in short)
 
@@ -58,7 +59,7 @@ SPEC entry with the full interface -> contract commit with stubs -> one worktree
 implementer per block, launched together -> issues settled by the orchestrator, SPEC corrected first ->
 gate (only its own files; the orchestrator re-reads the diff against the entry and runs the suite) ->
 merge `--no-ff` -> an independent Opus check of the whole wave -> statuses, roadmap, decision log, change
-report to the user. Heavy commands under `flock /tmp/heavy.lock` (2 cores, 7 GB).
+report to the user. Heavy commands under `flock /tmp/heavy.lock` (2 cores, 7 GB); since block 75 no suite takes that lock itself.
 
 ## Settled on the way (each also in its SPEC entry; the science ones in the decision log)
 
