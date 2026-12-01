@@ -1,0 +1,220 @@
+{
+ "frame": "/home/claude/work/frames_d232/emb/Embeddings.dc.html",
+ "sizes": [
+  "1440x900",
+  "1280x800",
+  "1100x760"
+ ],
+ "props": {
+  "layer": "standard"
+ },
+ "steps": [
+  {
+   "name": "rest",
+   "wait": "idle",
+   "screenshot": true,
+   "audit": true
+  },
+  {
+   "name": "settings",
+   "click": "tour:settings-open",
+   "check": {
+    "exists": [
+     "tour:settings-menu"
+    ]
+   },
+   "screenshot": true,
+   "audit": true
+  },
+  {
+   "name": "close",
+   "key": "Escape",
+   "check": {
+    "absent": [
+     "tour:settings-menu"
+    ]
+   }
+  },
+  {
+   "name": "info",
+   "click": "tour:info-map",
+   "check": {
+    "exists": [
+     "tour:bar-card"
+    ]
+   },
+   "screenshot": true,
+   "audit": true
+  },
+  {
+   "name": "info-close",
+   "key": "Escape",
+   "check": {
+    "absent": [
+     "tour:bar-card"
+    ]
+   }
+  },
+  {
+   "name": "more",
+   "click": "tour:more-map",
+   "check": {
+    "exists": [
+     "tour:popover"
+    ]
+   },
+   "screenshot": true,
+   "audit": true
+  },
+  {
+   "name": "more-close",
+   "key": "Escape"
+  },
+  {
+   "name": "bulk",
+   "click": "tour:chip-bulk",
+   "screenshot": true,
+   "audit": true
+  },
+  {
+   "name": "support",
+   "click": "tour:chip-support",
+   "screenshot": true,
+   "audit": true
+  },
+  {
+   "name": "collapsed",
+   "click": "tour:chip-collapsed",
+   "screenshot": true,
+   "audit": true
+  },
+  {
+   "name": "well",
+   "click": "tour:chip-well"
+  },
+  {
+   "name": "contrast",
+   "click": "tour:chip-contrast",
+   "screenshot": true,
+   "audit": true
+  },
+  {
+   "name": "flag",
+   "click": "tour:chip-flag",
+   "screenshot": true,
+   "audit": true
+  },
+  {
+   "name": "page-settings",
+   "click": "tour:rail-settings",
+   "check": {
+    "exists": [
+     "tour:page-settings"
+    ]
+   },
+   "screenshot": true,
+   "audit": true
+  },
+  {
+   "name": "page-arrange",
+   "click": "tour:rail-arrange",
+   "check": {
+    "exists": [
+     "tour:page-arrange"
+    ]
+   },
+   "screenshot": true,
+   "audit": true
+  },
+  {
+   "name": "page-tours",
+   "click": "tour:tutorials",
+   "check": {
+    "exists": [
+     "tour:tour-list"
+    ]
+   },
+   "screenshot": true,
+   "audit": true
+  },
+  {
+   "name": "page-close",
+   "click": "tour:sheet-close"
+  },
+  {
+   "name": "rm-strip",
+   "click": "tour:rmenu-collapse",
+   "check": {
+    "exists": [
+     "tour:rmenu-strip"
+    ]
+   },
+   "screenshot": true,
+   "audit": true
+  },
+  {
+   "name": "rm-open",
+   "click": "tour:rmenu-expand"
+  },
+  {
+   "name": "expand",
+   "click": "tour:expand-map",
+   "screenshot": true,
+   "audit": true
+  },
+  {
+   "name": "back",
+   "click": "tour:expand-map"
+  },
+  {
+   "name": "neighbours",
+   "click": "tour:preset-neighbours",
+   "screenshot": true,
+   "audit": true
+  },
+  {
+   "name": "ov-nbrs",
+   "click": "tour:ov-nbrs",
+   "screenshot": true,
+   "audit": true
+  },
+  {
+   "name": "structure",
+   "click": "tour:preset-structure",
+   "screenshot": true,
+   "audit": true
+  },
+  {
+   "name": "overview",
+   "click": "tour:preset-overview",
+   "screenshot": true,
+   "audit": true
+  },
+  {
+   "name": "expand-path",
+   "click": "tour:expand-path",
+   "screenshot": true,
+   "audit": true
+  },
+  {
+   "name": "back-path",
+   "click": "tour:expand-path"
+  },
+  {
+   "name": "support2",
+   "click": "tour:chip-support",
+   "screenshot": true,
+   "audit": true
+  },
+  {
+   "name": "expand-test",
+   "click": "tour:expand-test",
+   "screenshot": true,
+   "audit": true
+  },
+  {
+   "name": "back-test",
+   "click": "tour:expand-test"
+  }
+ ]
+}

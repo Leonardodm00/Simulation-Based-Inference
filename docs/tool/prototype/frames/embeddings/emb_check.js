@@ -84,7 +84,10 @@ LAYERS.forEach(L => EXS.forEach(ex => ['pca', 'contrast', 'tsne'].forEach(pj => 
       if (c._PANELS()[p].opts) { c.setState({ more: p }); resolveAll(c.renderVals(), 'B more ' + p); states++; } });
     c.setState({ zoom: null, more: null, info: null });
     c._presetNames().forEach(k => { c._pickPreset(k); attach(c); resolveAll(c.renderVals(), 'B preset ' + k + ' ' + L); states++; });
-    ['time', 'culture', 'cond', 'flag'].forEach(cb => { c.setState({ colorBy: cb, other: cb !== 'cond' }); resolveAll(c.renderVals(), 'B colour ' + cb); states++; });
+    { const L = c._drawLib(); let seed2 = 3, bad = 0; const r2 = () => { seed2 = (seed2 * 16807) % 2147483647; return seed2 / 2147483647; };
+    for (let t = 0; t < 2000; t++) { const lo = (r2() - 0.5) * Math.pow(10, Math.floor(r2() * 6) - 2), hi = lo + Math.pow(10, Math.floor(r2() * 6) - 3) * (0.1 + r2() * 9.9), T = L.ticks(lo, hi, 1 + Math.floor(r2() * 5)); if (T.length < 3 || T.some(v => v < lo - 1e-9 * Math.abs(hi - lo) || v > hi + 1e-6 * Math.abs(hi - lo))) bad++; }
+    need(bad === 0, 'I: V8.1 every axis has at least three ticks inside its range (2000 random ranges): ' + bad + ' failed'); }
+  ['time', 'culture', 'cond', 'flag'].forEach(cb => { c.setState({ colorBy: cb, other: cb !== 'cond' }); resolveAll(c.renderVals(), 'B colour ' + cb); states++; });
     c.setState({ rm: { open: false } }); resolveAll(c.renderVals(), 'B menu strip'); c.setState({ rm: { open: true, map: false, view: false } }); resolveAll(c.renderVals(), 'B cards folded');
     c.setState({ rm: null, setOn: true, recMenu: true, wView: 'z', ov: { path: true, nbrs: true } }); resolveAll(c.renderVals(), 'B menus open'); states += 3;
   } })))));
@@ -198,7 +201,7 @@ EXS.forEach(ex => [0, 1].forEach(r => { const c = mk({ layer: 'expert', example:
   const want = st.p_group < M.alpha ? 'Discrepant' : st.k_flag > st.k_crit ? 'support failure' : 'Consistent'; need(v.indexOf(want) >= 0, 'E ' + ex + ' r' + r + ' test verdict says ' + want + ': ' + v);
   need(v.indexOf(c._pv(st.p_group)) >= 0, 'E the verdict prints the p-value');
   need((ex === 'collapsed') === (v.indexOf('weak evidence') >= 0), 'E ' + ex + ': a collapsed embedding makes a pass weak evidence');
-  ['pca', 'contrast', 'tsne'].forEach(pk => { const tl = c._trustLine(pk); need((ex === 'collapsed') === /collapsed/.test(tl), 'E ' + ex + ' ' + pk + ': the trust line names the collapse'); }); }));
+  ['pca', 'contrast', 'tsne'].forEach(pk => { const tl = c._trustLine(pk); need((ex === 'collapsed') === /ollapsed/.test(tl), 'E ' + ex + ' ' + pk + ': the trust line names the collapse'); }); }));
 need(mk({ example: 'bulk' })._testVerdict(0).indexOf('Discrepant') === 0, 'E: the bulk example fails the test');
 need(/support failure/.test(mk({ example: 'support' })._testVerdict(0)), 'E: the support example is a support failure');
 need(/Consistent/.test(mk({ example: 'well' })._testVerdict(0)), 'E: the well-specified example passes');
@@ -252,7 +255,7 @@ need(DATA.ex.collapsed.rank_sim < 2 && DATA.ex.well.rank_sim > 2, 'E: the collap
     for (let k = 0; k < 4; k++) c._assign(sl[Math.floor(rnd() * sl.length)], pan[Math.floor(rnd() * pan.length)]);
     const a = c._arrNow(); Object.keys(a.slots).forEach(s => { if (!c._fits(a.arr, s, a.slots[s])) bad++; }); attach(c); resolveAll(c.renderVals(), 'H random ' + t); }
   need(bad === 0, 'H: no wide panel in a narrow slot, by any route (' + bad + ')');
-  c._pickPreset('Overview'); c._togglePanel('rank'); need(c._vis().indexOf('rank') < 0, 'H: a panel is hidden from the View card'); c._togglePanel('rank'); need(c._vis().indexOf('rank') >= 0, 'H: and shown again');
+  c._pickPreset('Overview'); c._togglePanel('map'); need(c._vis().indexOf('map') < 0, 'H: a panel is hidden from the View card'); c._togglePanel('map'); need(c._vis().indexOf('map') >= 0, 'H: and shown again');
   c.setState({ zoom: 'map' }); need(JSON.stringify(c._vis()) === '["map"]', 'H: Expand gives the panel the centre'); c.renderVals().onKey({ key: 'Escape' }); need(!c._zoomP(), 'H: Escape returns');
   const g = mk({ layer: 'guided' }); need(g._presetK() === 'Map and test' && JSON.stringify(g._vis().sort()) === '["map","test"]', 'H: Guided shows the map and the test');
   need(mk({ layer: 'guided' })._panelIds().indexOf('witness') < 0 && mk({ layer: 'expert' })._panelIds().indexOf('witness') >= 0, 'H: the witness from Expert up');
@@ -261,10 +264,13 @@ need(DATA.ex.collapsed.rank_sim < 2 && DATA.ex.well.rank_sim > 2, 'E: the collap
 { const c = mk({ layer: 'author' }); const want = { map: 2, test: 2, rank: 2, pairs: 5, path: 3, nbrs: 2, witness: 2, nav: 1 };
   ['Overview', 'Structure', 'Neighbours', 'Witness'].forEach(k => { c._pickPreset(k); attach(c); Object.keys(c._geo).forEach(view => { const g = c._geo[view]; if (!g) return; need(g.axes && g.axes.length >= want[view], 'I: ' + view + ' declares its axes');
       (g.axes || []).forEach(a => need(a.q && a.q.length > 1, 'I: ' + view + ' axis named')); }); });
-  const words = (function () { c._pickPreset('Overview'); return attach(c); })();
+  const words = Object.assign((function () { c._pickPreset('Structure'); return attach(c); })(), (function () { c._pickPreset('Overview'); return attach(c); })());
   need(words.test.indexOf('count, simulated windows') >= 0 && words.test.some(w => /^\d/.test(w)), 'I: the test has its y axis (count) with tick labels');
   need(words.rank.indexOf('cumulative share of variance') >= 0 && words.rank.filter(w => /^[0-9.]+$/.test(w)).length >= 3, 'I: the spectrum has its y axis and at least three ticks');
   need(words.path.some(w => / s$/.test(w)), 'I: a time axis carries its unit after its last tick');
+  { const L = c._drawLib(); let seed2 = 3, bad = 0; const r2 = () => { seed2 = (seed2 * 16807) % 2147483647; return seed2 / 2147483647; };
+    for (let t = 0; t < 2000; t++) { const lo = (r2() - 0.5) * Math.pow(10, Math.floor(r2() * 6) - 2), hi = lo + Math.pow(10, Math.floor(r2() * 6) - 3) * (0.1 + r2() * 9.9), T = L.ticks(lo, hi, 1 + Math.floor(r2() * 5)); if (T.length < 3 || T.some(v => v < lo - 1e-9 * Math.abs(hi - lo) || v > hi + 1e-6 * Math.abs(hi - lo))) bad++; }
+    need(bad === 0, 'I: V8.1 every axis has at least three ticks inside its range (2000 random ranges): ' + bad + ' failed'); }
   ['time', 'culture', 'cond', 'flag'].forEach(cb => { c.setState({ colorBy: cb }); const a = c._markOf(0, 0), b = c._markOf(1, 0); need(cb === 'flag' || a.shape !== b.shape, 'I: ' + cb + ': the recordings differ by form');
     if (cb === 'flag') { const ex = mk({ example: 'bulk' }); ex.setState({ colorBy: 'flag' }); const wl = mk({ example: 'well' }); wl.setState({ colorBy: 'flag' }); need(ex._markOf(0, 0).shape === 'diamond' && wl._markOf(0, 0).hollow && wl._markOf(0, 0).col !== ex._markOf(0, 0).col, 'I: flagged and not flagged differ by form'); } }); }
 // ---------------------------------------------------------------- (J) the tours and the written page
@@ -291,7 +297,7 @@ need(badSeen.size === 0, 'K: no project names, decision ids or code identifiers:
 { const c = mk({ layer: 'author', explanations: true, page: 'settings' }); ['embedding_size', 'members', 'model_file', 'selected_recording'].forEach(id => { need(ALLIDS.indexOf(id) >= 0, 'K: id in explain_ids: ' + id); need(c._explain(id, 'author').found, 'K: explanation found: ' + id); });
   let v = c.renderVals(); const rows = [].concat(...v.setGroups.map(g => g.rows)).filter(r => r.hasInfo); need(rows.length >= 6, 'K: the Settings page\'s values have their "i"');
   rows.forEach(r => { r.info.go(); v = c.renderVals(); need(v.showExSheet && v.cardSections.length > 0, 'K: an "i" in the sheet shows its text in the sheet\'s foot (C14): ' + r.name); resolveAll(v, 'K sheet'); need(lastTexts.some(t => t.h === 'cardTitle' && t.v.length), 'K: the text is on the screen'); r.info.go(); });
-  c.setState({ page: null }); c._panelIds().forEach(p => { c._pickPreset(p === 'witness' ? 'Witness' : p === 'nbrs' ? 'Neighbours' : p === 'pairs' ? 'Structure' : 'Overview'); attach(c); v = c.renderVals(); const pp = v.panels.filter(q => q.id === p)[0]; if (!pp) { need(false, 'K: panel shown ' + p); return; }
+  c.setState({ page: null }); c._panelIds().forEach(p => { c._pickPreset(p === 'witness' ? 'Witness' : p === 'nbrs' ? 'Neighbours' : (p === 'pairs' || p === 'rank') ? 'Structure' : 'Overview'); attach(c); v = c.renderVals(); const pp = v.panels.filter(q => q.id === p)[0]; if (!pp) { need(false, 'K: panel shown ' + p); return; }
     pp.info(); v = c.renderVals(); need(v.showExBar && v.cardTitle === c._PANELS()[p].title && v.cardSections.some(s => s.label === 'Why') && v.cardSections.some(s => s.label === 'Source') && v.cardSections.some(s => s.label === 'Arrays and keys'), 'K: the "i" of ' + p + ' shows its Why, Source and keys'); v.cardClose(); }); }
 console.log(states + ' states resolved; ' + n + ' checks, ' + fails + ' failed');
 process.exit(fails ? 1 : 0);

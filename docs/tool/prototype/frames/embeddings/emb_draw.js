@@ -15,16 +15,18 @@ function embDraw() {
   function withA(col, al) { var c = hex(col); return rgb(c, al); }
   // ticks: 1, 2 or 5 times a power of ten, at least three inside [lo, hi] when the range allows
   function ticks(lo, hi, n) { if (!(hi > lo)) return [lo]; var raw = (hi - lo) / Math.max(2, n || 4), p = Math.pow(10, Math.floor(Math.log10(raw))), st = [1, 2, 5, 10].map(function (k) { return k * p; }).filter(function (s) { return s >= raw; })[0] || 10 * p;
-    var out = [], a = Math.ceil(lo / st - 1e-9) * st; for (var v = a; v <= hi + st * 1e-6; v += st) out.push(Math.abs(v) < st * 1e-9 ? 0 : v);
-    if (out.length < 3) { st = st / 2; out = []; a = Math.ceil(lo / st - 1e-9) * st; for (var u = a; u <= hi + st * 1e-6; u += st) out.push(Math.abs(u) < st * 1e-9 ? 0 : u); }
+    var make = function (s) { var o = [], a = Math.ceil(lo / s - 1e-9); for (var k = a; k * s <= hi + s * 1e-6; k++) { var v = Number((k * s).toPrecision(12)); o.push(Math.abs(v) < s * 1e-9 ? 0 : v); } return o; };
+    var out = make(st), g = 0;
+    while (out.length < 3 && g++ < 6) { var e = Math.pow(10, Math.floor(Math.log10(st) + 1e-9)), m = Math.round(st / e); st = m === 1 ? e / 2 : m === 2 ? e : 2 * e; out = make(st); }   // the next nicer step down: 1, 5, 2, 1 ...
     return out; }
   function fmt(v, step) { var d = step >= 1 ? 0 : Math.min(4, Math.ceil(-Math.log10(step) - 1e-9)); var s = v.toFixed(d); return s === '-0' || /^-0\.0*$/.test(s) ? s.slice(1) : s; }
   function setFont(ctx, C, px, mono) { ctx.font = px + 'px ' + (mono ? MONO : C.sans); }
   // a text that is never drawn over another: the caller keeps a list of boxes; returns false when it would overlap
   function place(ctx, boxes, s, x, y, align, base) { var w = ctx.measureText(s).width, h = 12, x0 = align === 'right' ? x - w : align === 'center' ? x - w / 2 : x, y0 = base === 'top' ? y : base === 'middle' ? y - h / 2 : y - h + 2;
+    var W = ctx._w || 1e9; if (w > W - 4) return false; if (x0 < 2) { x += 2 - x0; x0 = 2; } if (x0 + w > W - 2) { x -= x0 + w - (W - 2); x0 = W - 2 - w; }   // never past the canvas's edge
     for (var i = 0; i < boxes.length; i++) { var b = boxes[i]; if (x0 < b[0] + b[2] + 3 && b[0] < x0 + w + 3 && y0 < b[1] + b[3] && b[1] < y0 + h) return false; }
     boxes.push([x0, y0, w, h]); ctx.textAlign = align || 'left'; ctx.textBaseline = base || 'alphabetic'; ctx.fillText(s, x, y); return true; }
-  function clear(ctx, w, h, C) { ctx.setTransform(ctx._dpr || 1, 0, 0, ctx._dpr || 1, 0, 0); ctx.clearRect(0, 0, w, h); ctx.fillStyle = C.surface; ctx.fillRect(0, 0, w, h); }
+  function clear(ctx, w, h, C) { ctx._w = w; ctx.setTransform(ctx._dpr || 1, 0, 0, ctx._dpr || 1, 0, 0); ctx.clearRect(0, 0, w, h); ctx.fillStyle = C.surface; ctx.fillRect(0, 0, w, h); }
   // an x axis along y = Y from X0 to X1 for [lo, hi]; the unit after the last tick (T4) when unit is given; name at the right end below
   function xAxis(ctx, C, boxes, X0, X1, Y, lo, hi, unit, name, n) {
     var T = ticks(lo, hi, n || Math.max(3, Math.floor((X1 - X0) / 70))), st = T.length > 1 ? T[1] - T[0] : 1, sx = function (v) { return X0 + (v - lo) / (hi - lo) * (X1 - X0); };
@@ -151,12 +153,12 @@ function embDraw() {
     ctx.strokeStyle = C.accent; ctx.lineWidth = 1.6; ctx.beginPath(); cs.forEach(function (v, i) { var x = sx(i + 1), y = sy(v); if (i) ctx.lineTo(x, y); else ctx.moveTo(x, y); }); ctx.stroke();
     ctx.save(); ctx.strokeStyle = C.accent2; ctx.setLineDash([5, 3]); ctx.lineWidth = 1.6; ctx.beginPath(); cr.forEach(function (v, i) { var x = sx(i + 1), y = sy(v); if (i) ctx.lineTo(x, y); else ctx.moveTo(x, y); }); ctx.stroke(); ctx.restore(); ctx.lineWidth = 1;
     cr.slice(0, 8).forEach(function (v, i) { mark(ctx, 'square', sx(i + 1), sy(v), 2.4, C.accent2, null); });
-    // direct labels at the curves (no legend box): placed where the two curves are apart
-    setFont(ctx, C, 10.5, false); var k = Math.min(E - 1, 3);
-    var ys = sy(cs[k]), yr = sy(cr[k]), up = ys <= yr;
-    ctx.fillStyle = C.accent; place(ctx, boxes, d.lab.sim, sx(k + 1) + 8, up ? ys - 6 : ys + 14, 'left', 'alphabetic') || place(ctx, boxes, d.lab.sim, sx(k + 1) + 8, ys - 20, 'left', 'alphabetic');
-    ctx.fillStyle = C.ink; place(ctx, boxes, d.lab.real, sx(k + 1) + 8, up ? yr + 14 : yr - 6, 'left', 'alphabetic') || place(ctx, boxes, d.lab.real, sx(k + 1) + 8, yr + 28, 'left', 'alphabetic');
-    ctx.fillStyle = C.muted; place(ctx, boxes, d.lab.iso, sx(E) - 4, sy(1) + 14, 'right', 'alphabetic');
+    // the key in the empty corner under the diagonal, each series by its own line style (no box)
+    setFont(ctx, C, 10.5, false); var kx = sx(1 + (E - 1) * 0.55), ky2 = Yb - 12, ky1 = Yb - 27, ky3 = Yb - 42;
+    ctx.strokeStyle = C.accent; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.moveTo(kx, ky1); ctx.lineTo(kx + 20, ky1); ctx.stroke();
+    ctx.save(); ctx.strokeStyle = C.accent2; ctx.setLineDash([5, 3]); ctx.beginPath(); ctx.moveTo(kx, ky2); ctx.lineTo(kx + 20, ky2); ctx.stroke(); ctx.restore(); mark(ctx, 'square', kx + 10, ky2, 2.4, C.accent2, null);
+    ctx.save(); ctx.strokeStyle = C.hair2 || C.line; ctx.setLineDash([2, 3]); ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(kx, ky3); ctx.lineTo(kx + 20, ky3); ctx.stroke(); ctx.restore(); ctx.lineWidth = 1;
+    ctx.fillStyle = C.ink; place(ctx, boxes, d.lab.sim, kx + 26, ky1, 'left', 'middle'); place(ctx, boxes, d.lab.real, kx + 26, ky2, 'left', 'middle'); ctx.fillStyle = C.muted; place(ctx, boxes, d.lab.iso, kx + 26, ky3, 'left', 'middle');
     return { axes: [{ q: 'number of directions', unit: 'count' }, { q: 'cumulative share of variance', unit: '' }] }; }
 
   // ---------------------------------------------------------------- the pair plots of the leading coordinates (a corner plot)
@@ -190,17 +192,20 @@ function embDraw() {
   // ---------------------------------------------------------------- the path: the window's coordinates on the plane against time
   // d: { a, b (time view, s), rows: [{name, pts: [{t, v, col, shape, hollow, sel, dim}]}], T }
   function path(ctx, w, h, C, d) {
-    clear(ctx, w, h, C); var boxes = [], X0 = 58, X1 = w - 16, nR = d.rows.length, Yt = 8, Yb = h - 34, rh = (Yb - Yt) / nR;
+    // two rows when each has at least 48 px, else one (the first coordinate), else none: the strip below still holds the time
+    clear(ctx, w, h, C); var tight = h < 72, boxes = [], X0 = 58, X1 = w - 16, Yt = 4, Yb = h - (tight ? 18 : 30), nR = (Yb - Yt) / 2 >= 48 ? 2 : (Yb - Yt) >= 24 ? 1 : 0, rh = nR ? (Yb - Yt) / nR : 0;
+    if (!nR) return { sx: function () { return 0; }, axes: [{ q: 'time', unit: 's' }] };
+    d = Object.assign({}, d, { rows: d.rows.slice(0, nR) });
     var sx = function (t) { return X0 + (t - d.a) / (d.b - d.a) * (X1 - X0); };
-    d.rows.forEach(function (row, ri) { var y0 = Yt + ri * rh + 14, y1 = Yt + (ri + 1) * rh - 6, vs = row.pts.map(function (p) { return p.v; }), lo = Math.min.apply(null, vs), hi = Math.max.apply(null, vs), pd = (hi - lo) * 0.1 || 0.1; lo -= pd; hi += pd;
+    d.rows.forEach(function (row, ri) { var y0 = Yt + ri * rh + (nR === 1 && rh < 60 ? 4 : 14), y1 = Yt + (ri + 1) * rh - 6, vs = row.pts.map(function (p) { return p.v; }), lo = Math.min.apply(null, vs), hi = Math.max.apply(null, vs), pd = (hi - lo) * 0.1 || 0.1; lo -= pd; hi += pd;
       var sy = yAxis(ctx, C, boxes, y1, y0, X0, lo, hi, null, 2);
-      setFont(ctx, C, 10.5, false); ctx.fillStyle = C.muted; place(ctx, boxes, row.name, X0 + 6, y0 - 6, 'left', 'top');
+      setFont(ctx, C, 10.5, false); ctx.fillStyle = C.muted; if (nR === 1 && rh < 60) place(ctx, boxes, row.name, X0 - 30, y0 - 2, 'right', 'top') || place(ctx, boxes, row.name, X1, y0 - 4, 'right', 'top'); else place(ctx, boxes, row.name, X0 + 6, y0 - 6, 'left', 'top');
       ctx.save(); ctx.beginPath(); ctx.rect(X0, y0 - 4, X1 - X0, y1 - y0 + 8); ctx.clip();
       ctx.strokeStyle = withA(C.ink, 0.4); ctx.lineWidth = 1; ctx.beginPath(); row.pts.forEach(function (p, i) { if (i) ctx.lineTo(sx(p.t), sy(p.v)); else ctx.moveTo(sx(p.t), sy(p.v)); }); ctx.stroke();
       row.pts.forEach(function (p) { if (p.t < d.a - 3 || p.t > d.b + 3) return; ctx.globalAlpha = p.dim ? 0.3 : 1; mark(ctx, p.shape, sx(p.t), sy(p.v), 2.8, p.hollow ? C.surface : p.col, p.hollow ? p.col : null, 1.3); if (p.sel) { ctx.globalAlpha = 1; mark(ctx, 'circle', sx(p.t), sy(p.v), 5.6, null, C.ink, 1.1); } ctx.globalAlpha = 1; });
       ctx.restore(); });
     xAxis(ctx, C, boxes, X0, X1, Yb, d.a, d.b, 's', null, Math.max(3, Math.floor((X1 - X0) / 80)));
-    setFont(ctx, C, 10.5, false); ctx.fillStyle = C.muted; place(ctx, boxes, 'window centre, time in the recording', X0, Yb + 20, 'left', 'top');
+    if (!tight) { setFont(ctx, C, 10.5, false); ctx.fillStyle = C.muted; place(ctx, boxes, 'window centre', X0, Yb + 18, 'left', 'top'); }
     return { sx: sx, axes: d.rows.map(function (r) { return { q: r.name, unit: '' }; }).concat([{ q: 'time', unit: 's' }]) }; }
 
   // ---------------------------------------------------------------- the compact time navigator (V5.4 compact form)
@@ -228,7 +233,7 @@ function embDraw() {
     setFont(ctx, C, 10.5, false); ctx.fillStyle = C.muted; var lr = d.lab.ref, wr = ctx.measureText(lr).width; place(ctx, boxes, lr, sx(d.ref) + 5 + wr <= X1 ? sx(d.ref) + 5 : sx(d.ref) - 5, top + 4, sx(d.ref) + 5 + wr <= X1 ? 'left' : 'right', 'top');
     xAxis(ctx, C, boxes, X0, X1, y + 14, 0, hi, '', d.lab.x, 4);
     // parameters: one row per parameter, its prior range as the axis [0, 1], the neighbours' values as dots
-    var p0 = top + dh + 34, n = d.params.length, rh = Math.max(9, Math.min(16, (h - p0 - 36) / n)), px = function (u) { return X0 + u * (X1 - X0); };
+    var p0 = top + dh + 46, n = d.params.length, rh = Math.max(9, Math.min(16, (h - p0 - 36) / n)), px = function (u) { return X0 + u * (X1 - X0); };
     setFont(ctx, C, 10.5, false); ctx.fillStyle = C.muted; place(ctx, boxes, d.lab.params, X0, p0 - 16, 'left', 'alphabetic');
     d.params.forEach(function (row, i) { var yy = p0 + i * rh + rh / 2; ctx.strokeStyle = C.hair; ctx.beginPath(); ctx.moveTo(X0, Math.round(yy) + 0.5); ctx.lineTo(X1, Math.round(yy) + 0.5); ctx.stroke();
       if (i % 2 === 0 || rh >= 12) { setFont(ctx, C, 9.5, true); ctx.fillStyle = C.muted; place(ctx, boxes, d.names[i], X0 - 6, yy, 'right', 'middle'); }

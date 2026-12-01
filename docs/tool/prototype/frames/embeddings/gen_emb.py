@@ -98,6 +98,10 @@ sc-if,sc-for{display:contents}
 .wb-pt{font-size:12.5px;font-weight:var(--bold);flex:none;white-space:nowrap}
 .wb-hv{flex:none;gap:2px;flex-wrap:nowrap}
 .wb-sm{padding:2px 7px;font-size:11.5px;min-height:0}
+.wb-ph .wb-btn{flex:none}
+.em-av{flex:0 1 auto;min-width:0}
+.em-np{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.wb-status .wb-mark,.wb-status .wb-tag{flex:none}
 .wb-prov{font-size:11px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:0 100 auto;min-width:0}
 .wb-pb{flex:1;position:relative;min-height:0;overflow:hidden;display:flex;flex-direction:column}
 .wb-pc{flex:1;position:relative;min-height:0}
@@ -182,7 +186,7 @@ sub,sup{font-size:.72em;line-height:0}
 .em-hint{display:block;font-size:11px;color:var(--muted);white-space:normal;line-height:1.3}
 .em-lab{display:flex;flex-direction:column;align-items:flex-start;padding:4px 0}
 .em-ckline{display:flex;align-items:center;gap:6px;min-width:0;flex:0 1 auto;overflow:hidden}
-@media (max-width:1279px){.wb-top{gap:8px}.wb-name{font-size:13px}.em-ckpt{max-width:300px}}
+@media (max-width:1279px){.wb-top{gap:4px}.wb-top .wb-btn{padding:0 6px}.wb-name{font-size:13px}.em-ckline{gap:4px}}
 @media (max-width:1099px){.wb{height:auto;overflow:visible}.wb-main{flex-direction:column}.wb-rail{flex-direction:row;border-right:none;border-bottom:1px solid var(--line);padding:0 8px}.wb-sheet{width:auto!important;border-right:none;border-bottom:1px solid var(--line);max-height:70vh}
 .wb-zones{position:static;display:flex;flex-direction:column;gap:6px;padding:6px}.wb-panel{position:static!important;width:auto!important;height:420px!important}.wb-top{flex-wrap:wrap;height:auto!important;padding:4px 10px}.wb-status{flex-wrap:wrap;height:auto!important}
 .wb-rm{width:auto!important;border-left:none;border-top:1px solid var(--line)}.wb-rmc{overflow:visible}.wb-rms{flex:none!important}.wb-rms>.wb-rmb{overflow:visible}}
@@ -223,13 +227,12 @@ CANVAS_MAP = ('<canvas class="wb-cv" data-tour="{{ p.cvTour }}" ref="{{ p.setCan
               'onPointerDown="{{ p.mapH.down }}" onPointerMove="{{ p.mapH.move }}" onPointerUp="{{ p.mapH.up }}" onPointerLeave="{{ p.mapH.leave }}" onKeyDown="{{ p.mapH.key }}"></canvas>')
 CANVAS = '<canvas class="wb-cv" data-tour="{{ p.cvTour }}" ref="{{ p.setCanvas }}" role="img" aria-label="{{ p.cvAria }}"></canvas>'
 NAV = ('<sc-if value="{{ p.isPath }}" hint-placeholder-val="{{ false }}"><div class="em-nav" data-tour="timenav" style="height: {{ p.navH }}px">'
-       '<div class="em-navh"><span>time window</span><span class="wb-mono" style="color: var(--ink)">{{ navText }}</span><sc-if value="{{ hasNavLimit }}" hint-placeholder-val="{{ false }}"><span role="status" style="color: var(--flag)">{{ navLimit }}</span></sc-if></div>'
        '<div class="em-navc"><canvas data-tour="timenav-window" ref="{{ navRef }}" tabindex="0" role="slider" aria-label="{{ navAria }}" aria-valuemin="{{ navMin }}" aria-valuemax="{{ navMax }}" aria-valuenow="{{ navA }}" aria-valuetext="{{ navText }}" '
        'onPointerDown="{{ navH.down }}" onPointerMove="{{ navH.move }}" onPointerUp="{{ navH.up }}" onDoubleClick="{{ navH.dbl }}" onKeyDown="{{ navH.key }}" onFocus="{{ navH.focus }}" onBlur="{{ navH.blur }}"></canvas></div></div></sc-if>')
 
 PANELS_M = """<sc-for list="{{ panels }}" as="p" hint-placeholder-count="2"><section class="wb-panel" data-tour="{{ p.tour }}" aria-label="{{ p.title }}" style="left: {{ p.l }}px; top: {{ p.t }}px; width: {{ p.w }}px; height: {{ p.h }}px"><div class="wb-pi">
 <div class="{{ p.hdrCls }}" style="height: {{ geo.hdrH }}px"><span class="wb-pt">{{ p.title }}</span><sc-if value="{{ p.hasView }}" hint-placeholder-val="{{ false }}"><span class="wb-row wb-hv" data-tour="wview" role="group" aria-label="Field shown">@VCH@</span></sc-if>
-<span class="em-chip" data-tour="fid-{{ p.id }}" title="{{ p.chip }}">{{ p.chip }}</span><span class="wb-prov" data-tour="{{ p.provTour }}" style="color: {{ p.availCol }}">{{ p.prov }}</span><span class="wb-grow"></span>
+<sc-if value="{{ p.hasChip }}" hint-placeholder-val="{{ true }}"><span class="em-chip" data-tour="fid-{{ p.id }}" title="{{ p.chip }}">{{ p.chip }}</span></sc-if><sc-if value="{{ p.hasProv }}" hint-placeholder-val="{{ true }}"><span class="wb-prov em-av" data-tour="{{ p.provTour }}" title="{{ p.provFull }}" style="color: {{ p.availCol }}">{{ p.prov }}</span></sc-if><span class="wb-grow"></span>
 <button type="button" class="wb-btn wb-quiet em-ib" data-tour="{{ p.infoTour }}" aria-label="{{ p.infoAria }}" aria-pressed="{{ p.infoOn }}" onClick="{{ p.info }}">i</button>
 <sc-if value="{{ p.hasOpts }}" hint-placeholder-val="{{ false }}"><button type="button" class="wb-btn wb-quiet" data-tour="{{ p.moreTour }}" aria-label="{{ p.moreAria }}" aria-expanded="{{ p.moreOn }}" onClick="{{ p.more }}">\u22ef</button></sc-if>
 <button type="button" class="wb-btn wb-quiet" data-tour="{{ p.expTour }}" aria-label="{{ p.expandAria }}" onClick="{{ p.expand }}">{{ p.expLabel }}</button></div>
@@ -282,7 +285,7 @@ RM = """<aside class="wb-rm" id="rmenu" data-tour="rmenu" aria-label="Embeddings
 </div></sc-if>
 <sc-if value="{{ rmClosed }}" hint-placeholder-val="{{ false }}"><div class="wb-rmstrip" data-tour="rmenu-strip"><button type="button" class="wb-rb" data-tour="rmenu-expand" aria-label="{{ rmToggleAria }}" aria-expanded="{{ rmOpen }}" onClick="{{ rmToggle }}">\u21e4</button><sc-for list="{{ rmStrip }}" as="rs" hint-placeholder-count="2"><button type="button" class="wb-rb" id="{{ rs.id }}" data-tour="{{ rs.id }}" aria-label="{{ rs.label }}" title="{{ rs.label }}" onClick="{{ rs.pick }}"><svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="{{ rs.icon }}" fill="none" stroke="var(--muted)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"></path></svg></button></sc-for></div></sc-if>
 </aside>""".replace('@PROJ@', chips('projChips', 'pj', 'wb-btn wb-sm')).replace('@COL@', chips('colChips', 'cb', 'wb-btn wb-sm')).replace('@RECS@', toggles('recToggles', 'rt')).replace('@OVS@', toggles('ovToggles', 'ot')) \
-    .replace('@EX@', chips('exChips', 'ec', 'wb-btn wb-sm')).replace('@PAN@', toggles('panelToggles', 'pt')).replace('@PRV@', chips('presetChipsV', 'pv', 'wb-btn wb-sm', False))
+    .replace('@EX@', chips('exChips', 'ec', 'wb-btn wb-sm')).replace('@PAN@', toggles('panelToggles', 'pt')).replace('@PRV@', chips('presetChipsV', 'pv', 'wb-btn wb-sm'))
 
 GEAR = ('<svg width="18" height="18" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 7a3 3 0 1 0 0.01 0z M10 1.8v2.4 M10 15.8v2.4 M1.8 10h2.4 M15.8 10h2.4 M4.2 4.2l1.7 1.7 M14.1 14.1l1.7 1.7 M4.2 15.8l1.7-1.7 M14.1 5.9l1.7-1.7" '
         'fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"></path></svg>')
@@ -326,7 +329,7 @@ MARKUP = """<div class="{{ rootCls }}" ref="{{ setRoot }}" onKeyDown="{{ onKey }
 <sc-if value="{{ showExBar }}" hint-placeholder-val="{{ false }}"><div class="wb-barcard" data-tour="bar-card" aria-live="polite" style="bottom: {{ barBottom }}px">@CARD@</div></sc-if>
 <footer class="wb-status" data-tour="statusbar" style="height: {{ geo.barH }}px">
 <span class="wb-mono" data-tour="status-rec">{{ sbRec }}</span><span class="wb-tag" data-tour="status-data">{{ sbData }}</span><span class="wb-mut" data-tour="status-example">{{ sbEx }}</span>
-<span class="wb-grow"></span><sc-if value="{{ hasNotPlaced }}" hint-placeholder-val="{{ false }}"><span class="wb-mut" data-tour="status-notplaced">{{ notPlacedText }}</span></sc-if>
+<span class="wb-grow"></span><sc-if value="{{ hasNotPlaced }}" hint-placeholder-val="{{ false }}"><span class="wb-mut em-np" data-tour="status-notplaced" title="{{ notPlacedText }}">{{ notPlacedText }}</span></sc-if>
 <button type="button" class="wb-mark" data-tour="status-test" onClick="{{ openTest }}" style="color: {{ sbVerdictCol }}">{{ sbVerdict }}</button>
 </footer>
 <sc-if value="{{ ringOn }}" hint-placeholder-val="{{ false }}"><div class="wb-ring" aria-hidden="true" style="left: {{ ringX }}px; top: {{ ringY }}px; width: {{ ringW }}px; height: {{ ringH }}px"></div></sc-if>

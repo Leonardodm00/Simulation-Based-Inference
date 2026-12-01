@@ -40,7 +40,7 @@ The layout's own illustrative arrays (a seeded script makes them: 800 held-out s
 6. **The chosen windows on the map.** The selection is one for the layout: the map, the path and the test's ticks show it.
 7. **Select on the map.** A rectangle on the map selects windows; their times are shaded on the navigator.
 8. **Which windows are shown.** The open recording is always shown; another recording's windows can be added to compare cultures.
-9. **The pair plots.** Presets lay the panels out for a question; "Structure" puts the pair plots beside the map.
+9. **The pair plots.** Presets lay the panels out for a question; "Structure" puts the pair plots beside the effective rank.
 10. **Four directions, pair by pair.** The four leading directions pair by pair, simulations as dots, windows as marks; the diagonal compares the two densities.
 11. **Colour by flag.** Windows can be coloured by time, culture, condition or flag; the shape always tells the recordings apart.
 
@@ -59,13 +59,13 @@ The layout's own illustrative arrays (a seeded script makes them: 800 held-out s
 7. **Against the null.** The observed field in null standard deviations; the lines are the 95 % thresholds for the whole plane.
 8. **A collapsed embedding.** In this example the encoder squeezes everything onto about one direction.
 9. **Maps that agree for no reason.** When the embedding has collapsed, PCA, contrast and t-SNE agree because there is only one direction left, and the test passes for the same reason.
-10. **The effective rank.** Overview shows the test, the effective rank, the map and the path.
+10. **The effective rank.** Structure shows the pair plots and the effective rank.
 11. **How many directions.** Cumulative share of variance against the number of directions, simulations and this recording; the dashed line is an isotropic embedding.
 12. **The neighbours.** The nearest simulations of one window.
 13. **On the map.** The chosen window (a ring) and its five nearest simulations (diamonds) are drawn on the map.
 14. **How near is near.** The neighbours' distances against the simulations' own nearest distance, and where their parameters sit in the prior's range.
 
-**In more detail.** Expert: the witness and its null map, t-SNE, the per-bandwidth scope. Perplexity 30, PCA initialisation, seed fixed; no inverse map, so no witness on it. sklearn.manifold.trustworthiness on the pooled cloud and its layout. A linear plane has an exact lift back into the embedding. g = mean kernel to the reference simulations minus mean kernel to the windows, on the lifted plane. A slice, not a marginal: the discarded coordinates are held at the pooled mean. Faithful iff rho >= 0.9 and some bandwidth resolves the data. Family-wise thresholds from the maximum over the plane in each of 200 null draws; separate negative and positive thresholds. Effective rank near 1. A collapsed embedding makes a pass weak evidence while a rejection stays decisive. Overview. Effective rank: (sum of eigenvalues) squared over the sum of their squares, the participation ratio. Neighbours. Euclidean distance in all 32 dimensions; their traces are not available yet: the model file does not hold the simulated windows. The parameters are shown in prior units (0 lower bound, 1 upper); their names are the model file's.
+**In more detail.** Expert: the witness and its null map, t-SNE, the per-bandwidth scope. Perplexity 30, PCA initialisation, seed fixed; no inverse map, so no witness on it. sklearn.manifold.trustworthiness on the pooled cloud and its layout. A linear plane has an exact lift back into the embedding. g = mean kernel to the reference simulations minus mean kernel to the windows, on the lifted plane. A slice, not a marginal: the discarded coordinates are held at the pooled mean. Faithful iff rho >= 0.9 and some bandwidth resolves the data. Family-wise thresholds from the maximum over the plane in each of 200 null draws; separate negative and positive thresholds. Effective rank near 1. A collapsed embedding makes a pass weak evidence while a rejection stays decisive. Structure. Effective rank: (sum of eigenvalues) squared over the sum of their squares, the participation ratio. Neighbours. Euclidean distance in all 32 dimensions; their traces are not available yet: the model file does not hold the simulated windows. The parameters are shown in prior units (0 lower bound, 1 upper); their names are the model file's.
 
 ## Settings, pages and menus
 

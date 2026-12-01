@@ -226,8 +226,8 @@
      "target": "view-presets",
      "title": "The pair plots",
      "text": {
-      "guided": "Choose the \"Structure\" arrangement: the map beside the pair plots.",
-      "standard": "Presets lay the panels out for a question; \"Structure\" puts the pair plots beside the map.",
+      "guided": "Choose the \"Structure\" arrangement: the pair plots beside the effective rank.",
+      "standard": "Presets lay the panels out for a question; \"Structure\" puts the pair plots beside the effective rank.",
       "expert": "The presets are this layout's own.",
       "author": "The presets are this layout's own."
      },
@@ -370,12 +370,12 @@
      "target": "view-presets",
      "title": "The effective rank",
      "text": {
-      "guided": "Choose the \"Overview\" arrangement.",
-      "standard": "Overview shows the test, the effective rank, the map and the path.",
-      "expert": "Overview.",
-      "author": "Overview."
+      "guided": "Choose the \"Structure\" arrangement.",
+      "standard": "Structure shows the pair plots and the effective rank.",
+      "expert": "Structure.",
+      "author": "Structure."
      },
-     "action": "presetOverview",
+     "action": "presetStructureR",
      "expect": "hasRank"
     },
     {

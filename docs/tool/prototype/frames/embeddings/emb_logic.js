@@ -26,7 +26,7 @@ _ARRS() { if (!this._AR) this._AR = /*ARRS*/; return this._AR; }
 // The model file is a .sbibundle (sbitool/bundle.py EXTENSION); its members are members/member_<k>.safetensors
 // (sbitool/schema.py MEMBER_FILE); the inference returns z of shape (M, n, d_z) (sbitool/infer.py ARRAYS). The layout
 // shows ONE member's encoder: every embedding figure is conditional on it (the note, sec. 3; HPC_PATHS.md sec. 5b).
-_MODEL() { return { file: 'cortical_9el_v2.sbibundle', member: 0, M: 5, results: '/data/results/cortical_9el_v2/' }; }
+_MODEL() { return { file: 'cortical_9el_v2.sbibundle', member: 0, M: 5, results: '/data/results/' }; }
 _ckpt() { return 'members/member_' + this._MODEL().member + '.safetensors'; }
 _EXAMPLES() { return [['well', 'Well specified'], ['bulk', 'Displaced in bulk'], ['support', 'Outside the support'], ['collapsed', 'Collapsed embedding']]; }
 _ex() { var s = this.state || {}, e = s.ex || this.props.example || 'well'; return this._D().ex[e] ? e : 'well'; }
@@ -58,10 +58,10 @@ _PANELS() { return {
 _AVAIL() { return { here: 'computed here', cluster: 'loaded from the cluster\u2019s results', none: 'not available yet' }; }
 _panelIds() { var li = this._li(), P = this._PANELS(); return Object.keys(P).filter(function (k) { return li >= P[k].min; }); }
 _presets() { return {
-  'Map and test': { arrangement: 'main-strip', slots: { s1: 'map', s2: 'test' }, min: 0 },
-  Overview: { arrangement: 'side2-two', slots: { s1: 'test', s2: 'rank', s3: 'map', s4: 'path' }, min: 1 },
-  Structure: { arrangement: 'two-columns', slots: { s1: 'map', s2: 'pairs' }, min: 1 },
-  Neighbours: { arrangement: 'side-two', slots: { s1: 'nbrs', s2: 'map', s3: 'path' }, min: 1 },
+  'Map and test': { arrangement: 'side-main', slots: { s1: 'test', s2: 'map' }, min: 0 },
+  Overview: { arrangement: 'side-two', slots: { s1: 'test', s2: 'map', s3: 'path' }, min: 1 },
+  Structure: { arrangement: 'two-columns', slots: { s1: 'pairs', s2: 'rank' }, min: 1 },
+  Neighbours: { arrangement: 'side-main', slots: { s1: 'nbrs', s2: 'map' }, min: 1 },
   Witness: { arrangement: 'two-columns', slots: { s1: 'map', s2: 'witness' }, min: 2 } }; }
 _presetNames() { var li = this._li(), P = this._presets(); return Object.keys(P).filter(function (k) { return li >= P[k].min; }); }
 _defPreset() { return this._li() === 0 ? 'Map and test' : 'Overview'; }
@@ -79,10 +79,17 @@ _vis() { var Z = this._zoomP(); if (Z) return [Z]; var a = this._arrNow().slots;
 _slotFracs(def) { var out = [], k = 0;
   if (def.bands) { var y = 0; def.bands.forEach(function (b) { var x = 0; b[1].forEach(function (wf) { k++; out.push({ slot: 's' + k, x: x, y: y, w: wf, h: b[0] }); x += wf; }); y += b[0]; }); return out; }
   var x = 0; def.columns.forEach(function (c) { var y = 0; c[1].forEach(function (hf) { k++; out.push({ slot: 's' + k, x: x, y: y, w: c[0], h: hf }); y += hf; }); x += c[0]; }); return out; }
-// G7: a column's height that a panel does not use goes to the slot below. The panels here have no fixed aspect (the
-// map keeps equal scales INSIDE its drawing), so every panel takes its slot.
-_rects(W, H) { var Z = this._zoomP(); if (Z) return [{ panel: Z, slot: 's1', x: 0, y: 0, w: W, h: H }];
-  var a = this._arrNow(); return this._slotFracs(this._ARRS().arrangements[a.arr]).filter(function (q) { return a.slots[q.slot]; }).map(function (q) { return { panel: a.slots[q.slot], slot: q.slot, x: q.x * W, y: q.y * H, w: q.w * W, h: q.h * H }; }); }
+// G7: a panel is as large as its content. The test's histogram and the spectrum have a natural height (a statistics
+// graph needs no more); in a column the height a panel does not use goes to the slot below it, and under the last
+// panel it is ground. The other panels take their slot (the map keeps equal scales INSIDE its drawing).
+_natural(p) { return p === 'test' ? 430 : p === 'rank' ? 400 : null; }
+_rects(W, H) { var Z = this._zoomP(), self = this; if (Z) return [{ panel: Z, slot: 's1', x: 0, y: 0, w: W, h: H }];
+  var a = this._arrNow(), def = this._ARRS().arrangements[a.arr], F = this._slotFracs(def), out = [];
+  if (def.bands) return F.filter(function (q) { return a.slots[q.slot]; }).map(function (q) { return { panel: a.slots[q.slot], slot: q.slot, x: q.x * W, y: q.y * H, w: q.w * W, h: q.h * H }; });
+  var carry = 0, lastX = null, y = 0;
+  F.forEach(function (q) { if (q.x !== lastX) { carry = 0; y = q.y * H; lastX = q.x; } var avail = q.h * H + carry, p = a.slots[q.slot], nat = p ? self._natural(p) : null, used = p ? (nat === null ? avail : Math.min(nat, avail)) : avail;
+    if (p) out.push({ panel: p, slot: q.slot, x: q.x * W, y: y, w: q.w * W, h: used }); y += used; carry = avail - used; });
+  return out; }
 _assign(slot, panel) { var a = this._arrNow(), z = Object.assign({}, a.slots); if (panel && !this._fits(a.arr, slot, panel)) return;
   Object.keys(z).forEach(function (k) { if (z[k] === panel) delete z[k]; }); if (panel) z[slot] = panel; else delete z[slot];
   this.setState({ arr: a.arr, slots: z, mine: { arrangement: a.arr, slots: z }, preset: 'mine', slotSel: null }); }
@@ -98,7 +105,7 @@ _togglePanel(p) { var a = this._arrNow(), self = this, at = Object.keys(a.slots)
   var free = this._slotFracs(this._ARRS().arrangements[a.arr]).map(function (q) { return q.slot; }).filter(function (k) { return !a.slots[k] && self._fits(a.arr, k, p); })[0];
   if (free) this._assign(free, p); }
 // ------------------------------------------------------------------ geometry
-_GEO() { return { topH: 48, barH: 36, railW: 52, hdrH: 40, inset: 6, pad: 3, rmW: 284, rmStrip: 52, lineH: 17, footRow: 22, navH: 64 }; }
+_GEO() { return { topH: 48, barH: 36, railW: 52, hdrH: 40, inset: 6, pad: 3, rmW: 284, rmStrip: 52, lineH: 17, footRow: 22, navH: 46 }; }
 _PAGES() { return [['settings', 'Settings', 360], ['arrange', 'Arrangement', 360]]; }
 _page() { var s = this.state || {}, p = s.page === undefined ? this.props.page : s.page; return p === 'tours' || this._PAGES().some(function (q) { return q[0] === p; }) ? p : null; }
 _sheetW() { var p = this._page(); return !p ? 0 : 360; }
@@ -148,14 +155,14 @@ _chosen() { var s = this.state || {}, r = this._recI(), R = this._R(); if (s.cho
   var best = 0; R.t.forEach(function (v, j) { if (v > R.t[best]) best = j; }); return best; }
 // ------------------------------------------------------------------ the verdicts, computed from the stored numbers
 _collapsed() { return this._X().rank_sim < 2; }
-_planeFid(p) { var P = this._X().planes[p]; return p === 'tsne' ? { chip: 't-SNE, non-linear \u00b7 trustworthiness ' + this._f(P.trust, 2) + ' at k\u00a0' + this._D().meta.k_trust, v: P.trust } : { chip: (p === 'pca' ? 'PCA' : 'contrast') + ' plane \u00b7 holds ' + this._pct(P.var_frac) + ' of the variance', v: P.var_frac }; }
+_planeFid(p) { var P = this._X().planes[p]; return p === 'tsne' ? { chip: 't-SNE, non-linear \u00b7 trustworthiness ' + this._f(P.trust, 2), v: P.trust } : { chip: (p === 'pca' ? 'PCA' : 'contrast') + ' \u00b7 ' + this._pct(P.var_frac) + ' of variance', v: P.var_frac }; }
 _trustLine(p) { var X = this._X(), P = X.planes[p];
-  if (this._collapsed()) return 'The embedding has collapsed onto about one direction (effective rank ' + this._f(X.rank_sim, 1) + ' of ' + this._D().meta.E + '): every map shows the same line, and their agreement is no evidence.';
-  if (p === 'tsne') return P.trust >= 0.9 ? 'Neighbourhoods are mostly kept: read which windows group together; distances between groups and the sizes of groups mean nothing here.' : 'Neighbourhoods are partly invented by the map: read only the tightest groups, and check them on a linear plane.';
-  var v = P.var_frac, base = v >= 0.7 ? 'This plane holds most of the spread: what is far apart here is far apart in the embedding; what looks close may still differ along the directions left out.'
-    : v >= 0.4 ? 'This plane holds part of the spread: windows that look close here may be far apart along the directions left out; windows far apart here are far apart.'
-    : 'This plane holds little of the spread: most of the structure is elsewhere; do not read closeness here.';
-  return p === 'contrast' ? base + ' Its first axis is the difference of the means, so a shift between simulations and recordings shows by construction.' : base; }
+  if (this._collapsed()) return 'Collapsed onto about one direction (effective rank ' + this._f(X.rank_sim, 1) + ' of ' + this._D().meta.E + '): every map shows the same line, and their agreement is no evidence.';
+  if (p === 'tsne') return P.trust >= 0.9 ? 'Neighbourhoods are kept: read which windows group together, not distances or the sizes of groups.' : 'Neighbourhoods are partly invented: read only the tightest groups, and check them on a linear plane.';
+  var v = P.var_frac, base = v >= 0.7 ? 'Holds most of the spread: far apart here is far apart in the embedding; close here may still differ in the directions left out.'
+    : v >= 0.4 ? 'Holds part of the spread: windows close here may be far apart in the directions left out.'
+    : 'Holds little of the spread: do not read closeness here.';
+  return p === 'contrast' ? base + ' Axis 1 is the difference of the means: a shift shows by construction.' : base; }
 _testVerdict(r) { var R = this._X().recs[r], a = this._D().meta.alpha, n = R.t.length, self = this, fl = []; R.flag.forEach(function (f, j) { if (f) fl.push(j); });
   var s; if (R.p_group < a) s = 'Discrepant: p\u00a0=\u00a0' + this._pv(R.p_group) + ' < ' + a + '. The recording as a whole sits away from the simulations (a displacement in bulk); ' + R.k_flag + ' of ' + n + ' windows flagged.';
   else if (R.k_flag > R.k_crit) s = 'Passes as a whole (p\u00a0=\u00a0' + this._pv(R.p_group) + '), but ' + R.k_flag + ' of ' + n + ' windows are flagged, more than the ' + R.k_crit + ' that chance allows at ' + a + ': a support failure, in windows ' + this._runs(fl) + ' (' + this._f(fl[0] * this._winS(), 1) + '\u2013' + this._f((fl[fl.length - 1] + 1) * this._winS(), 1) + '\u00a0s).';
@@ -183,9 +190,10 @@ _nbrVerdict() { var j = this._chosen(), R = this._R(), d = R.nn[j][0][1], ref = 
   if (q > 1.4) return 'Its nearest simulation is ' + this._f(q, 1) + ' times the simulations\u2019 own nearest distance: close to the edge of what was simulated.';
   return 'Its nearest simulations are as close as simulations are to each other (' + this._f(q, 1) + ' times): the encoder has seen windows like it.'; }
 _pathVerdict() { var R = this._R(), fl = [], self = this; R.flag.forEach(function (f, j) { if (f) fl.push(j); }); var S = this._selRows(), o = this._off(this._recI()), n = this._recs()[this._recI()].n;
-  var s = fl.length ? 'Flagged windows: ' + this._runs(fl) + '.' : 'No window of this recording is flagged.';
-  if (S) { var mine = S.filter(function (q) { return q >= o && q < o + n; }).map(function (q) { return q - o; }); s += ' Selected: ' + mine.length + ' window' + (mine.length === 1 ? '' : 's') + (mine.length ? ' (' + this._runs(mine) + ')' : '') + '.'; }
-  return s; }
+  var N = this._navRange(), T = this._recs()[this._recI()].T, whole = N.a <= 1e-9 && N.b >= T - 1e-9, lim = (this.state || {}).navLimit;
+  var s = this._f(N.a, 1) + '\u2013' + this._f(N.b, 1) + '\u00a0s' + (whole ? ', the whole recording' : '') + (lim ? ' (' + lim + ')' : '');
+  if (S) { var mine = S.filter(function (q) { return q >= o && q < o + n; }).map(function (q) { return q - o; }); s += '; selected ' + (mine.length ? this._runs(mine) : 'none'); }
+  return s + '; ' + (fl.length ? 'flagged ' + this._runs(fl) : 'no window flagged') + '.'; }
 // ------------------------------------------------------------------ the panels' information ("i"): the note's "Why" and source
 _INFO() { var M = this._D().meta; return {
   map: { why: 'Where the recording sits in what the networks were trained on.', src: 'Schmitt et al., Fig. 1 and Fig. 3 (knowledge base, full text); the project\u2019s witness guide. Fidelity: non-linear maps can create false neighbourhoods, and a map without its fidelity invites over-reading: Zhao et al. 2024, doi:10.1016/j.compbiomed.2024.109105 (PubMed, abstract only); the witness guide, sec. 10.',
@@ -223,7 +231,7 @@ _mapData() { var X = this._X(), p = this._proj(), P = X.planes[p], self = this, 
   return { ext: P.ext, dens: P.dens, dn: M.dens_grid, dHi: hi, real: real, path: path, ends: path ? ['0 s', this._f(this._recs()[r0].T, 0) + ' s'] : null, chosen: ch, nbrs: nb, rect: rect, ax: this._axNames(p), equal: p !== 'tsne', noTicks: p === 'tsne' }; }
 _testData() { var R = this._R(), S = this._selRows(), o = this._off(this._recI());
   return { nul: R.null, T: R.T, crit: R.crit, rug: R.t.map(function (t, j) { return { t: t, flag: R.flag[j], sel: S ? S.indexOf(o + j) >= 0 : false }; }), nBins: 32,
-    lab: { x: 'squared MMD, one window against the simulations (no unit)', T: 'this recording (median)', crit: '95\u00a0% of the null', rug: 'ticks: its windows (long, red: flagged)' } }; }
+    lab: { x: 'squared MMD (no unit)', T: 'this recording (median)', crit: '95\u00a0% of the null', rug: 'ticks: its windows, red: flagged' } }; }
 _rankData() { var X = this._X(), R = this._R(); return { sim: X.ev_sim, real: R.ev_real, E: this._D().meta.E, lab: { sim: 'simulations', real: this._recs()[this._recI()].name, iso: 'isotropic' } }; }
 _pairsData() { var X = this._X(), self = this, real = [], S = this._selRows(); this._recs().forEach(function (rec, r) { if (!self._showRec(r)) return; var o = self._off(r); for (var j = 0; j < rec.n; j++) { var m = self._markOf(r, j); real.push({ v: X.pcs.real[o + j], col: m.col, shape: m.shape, hollow: m.hollow, dim: S ? S.indexOf(o + j) < 0 : false }); } });
   return { sim: X.pcs.sim, real: real, k: 4, names: X.pcs.frac.map(function (f, i) { return 'PC ' + (i + 1) + ' (' + Math.round(100 * f) + '\u00a0%)'; }) }; }
@@ -243,9 +251,9 @@ _witData() { var W = this._wit(); if (!W) return null; var P = this._plane(), M 
   return { ext: P.ext, F: W.g, n: M.grid, m: mg, real: real, ax: this._axNames(this._proj()), levels: [{ segs: L.contour(W.g, M.grid, P.ext, 0), dash: [] }] }; }
 _nbrData() { var j = this._chosen(), R = this._R(), th = this._D().theta, p = this._D().meta.p, rows = [];
   for (var k = 0; k < p; k++) rows.push(R.nn[j].map(function (q) { return th[q[0]][k]; }));
-  var names = []; for (var i = 0; i < p; i++) names.push('\u03b8' + (i + 1));
+  var names = []; for (var i = 0; i < p; i++) names.push(String(i + 1));
   return { dist: R.nn[j].map(function (q) { return q[1]; }), ref: this._X().nn_ref, params: rows, names: names,
-    lab: { x: 'distance in the embedding (no unit)', ref: 'simulations\u2019 nearest distance (median)', params: 'their parameters, illustrative: position in the prior\u2019s range', u: 'position in the prior\u2019s range (0 = lower bound, 1 = upper)' } }; }
+    lab: { x: 'distance in the embedding (no unit)', ref: 'simulations\u2019 nearest distance (median)', params: 'their parameters (illustrative)', u: 'parameter index; position in the prior\u2019s range' } }; }
 // ------------------------------------------------------------------ legends (the panels' feet: what each mark means, where it is drawn: P9)
 _legendItems(withDens) { var C = this._pals()[this._pal()], by = this._colorBy(), self = this, out = [], R = this._recs(), r0 = this._recI(), L = this._drawLib();
   var shown = [0, 1].filter(function (r) { return self._showRec(r); });
@@ -257,15 +265,15 @@ _legendItems(withDens) { var C = this._pals()[this._pal()], by = this._colorBy()
   else { var X = this._X(), kf = 0, kn = 0; shown.forEach(function (r) { X.recs[r].flag.forEach(function (f) { if (f) kf++; else kn++; }); });
     out.push({ ramp: false, label: kf + ' flagged', d: self._shapePath('diamond'), fill: C.flag, stroke: 'none' }); out.push({ ramp: false, label: kn + ' not flagged', d: self._shapePath('circle'), fill: 'none', stroke: C.ink }); }
   if (withDens) { var ds = [C.surface].concat(C.seq1).map(function (c) { return { c: c }; }), P = this._plane(), hi = Math.max.apply(null, P.dens);
-    out.push({ ramp: true, name: 'simulations, density', lo: '0', hi: this._sig(hi, 3) + '\u00a0per unit area', steps: ds }); }
+    out.push({ ramp: true, name: 'simulations', lo: '0', hi: this._sig(hi, 3) + '\u00a0per unit area', steps: ds }); }
   if (withDens && this._ov('nbrs')) out.push({ ramp: false, label: 'nearest simulations', d: self._shapePath('diamond'), fill: 'none', stroke: C.accent3 });
   return out; }
 _shapePath(s) { return s === 'square' ? 'M3 3h8v8h-8z' : s === 'triangle' ? 'M7 2l5.5 9.5h-11z' : s === 'diamond' ? 'M7 1.5l5 5.5-5 5.5-5-5.5z' : 'M7 3a4 4 0 1 0 0.01 0z'; }
 _witLegend() { var C = this._pals()[this._pal()], W = this._wit(), F = this._D().meta.factors, X = this._X(); if (!W) return [];
   var st = C.div.map(function (c) { return { c: c }; }), d = this._witData();
-  if (this._wView() === 'z') return [{ ramp: true, name: 'observed in null standard deviations', lo: '\u2212' + this._sig(d.m, 3), hi: '+' + this._sig(d.m, 3), steps: st },
+  if (this._wView() === 'z') return [{ ramp: true, name: 'observed, null sd units', lo: '\u2212' + this._sig(d.m, 3), hi: '+' + this._sig(d.m, 3), steps: st },
     { ramp: false, label: 'beyond the real-dense threshold', line: true, dash: '' }, { ramp: false, label: 'beyond the simulation-dense threshold', line: true, dash: '4 3' }];
-  return [{ ramp: true, name: 'witness g (no unit): real-dense', lo: '\u2212' + this._sig(d.m, 3), hi: '+' + this._sig(d.m, 3) + ' simulation-dense', steps: st }, { ramp: false, label: 'g = 0', line: true, dash: '' },
+  return [{ ramp: true, name: 'witness g (no unit)', lo: '\u2212' + this._sig(d.m, 3), hi: '+' + this._sig(d.m, 3), steps: st }, { ramp: false, label: '\u2212 real-dense, + simulation-dense', text: true, plain: true }, { ramp: false, label: 'g = 0', line: true, dash: '' },
     { ramp: false, label: 'bandwidths ' + F.join(', ') + ' \u00d7 ' + this._f(X.med, 3), text: true }]; }
 // the rows a foot needs at width w (items packed as the CSS packs them: about 6.2 px a character, 22 px a mark, 110 px a ramp)
 _footRows(items, w) { var x = 0, L = items.length ? 1 : 0, inner = w - 24; items.forEach(function (it) { var wd = it.ramp ? (it.name.length + it.lo.length + it.hi.length) * 6.3 + 90 : 24 + (it.label || '').length * 6.3; if (x && x + 14 + wd > inner) { L++; x = wd; } else x += (x ? 14 : 0) + wd; }); return L; }
@@ -303,7 +311,7 @@ _sizeAll() { var cv = this._cv || {}, self = this, L = this._drawLib(), C = this
     else if (view === 'path') g = L.path(ctx, w, h, C, self._pathData());
     else if (view === 'nav') g = L.nav(ctx, w, h, C, self._navData());
     else if (view === 'nbrs') g = L.nbrs(ctx, w, h, C, self._nbrData());
-    else if (view === 'witness') { var wd = self._witData(); if (wd) g = L.witness(ctx, w, h, C, wd); else { ctx.fillStyle = C.surface; ctx.fillRect(0, 0, w, h); } }
+    else if (view === 'witness') { var wd = self._witData(); if (wd) g = L.witness(ctx, w, h, C, wd); else { ctx.fillStyle = C.surface; ctx.fillRect(0, 0, w, h); ctx.strokeStyle = C.line; if (ctx.setLineDash) ctx.setLineDash([4, 4]); ctx.strokeRect(46.5, 18.5, Math.max(10, w - 60), Math.max(10, h - 54)); if (ctx.setLineDash) ctx.setLineDash([]); } }   // no plane to lift: the empty frame
     self._geo[view] = g; }); }
 // ------------------------------------------------------------------ the map's pointer: hover, click (choose a window), drag (a rectangle)
 _xy(ev) { var el = ev && ev.currentTarget, r = el && el.getBoundingClientRect ? el.getBoundingClientRect() : { left: 0, top: 0 }; return [(ev.clientX || 0) - r.left, (ev.clientY || 0) - r.top]; }
@@ -362,6 +370,7 @@ _tourDo() { var self = this; return {
   presetStructure: function () { self.setState({ preset: 'Structure', arr: null, slots: null }); },
   presetWitness: function () { self.setState({ layer: self._li() < 2 ? 'expert' : self._layer(), preset: 'Witness', arr: null, slots: null }); },
   presetOverview: function () { self.setState({ preset: 'Overview', arr: null, slots: null }); },
+  presetStructureR: function () { self.setState({ preset: 'Structure', arr: null, slots: null }); },
   moreMap: function () { self.setState({ more: 'map' }); }, moreClose: function () { self.setState({ more: null }); },
   presetNeighbours: function () { self.setState({ preset: 'Neighbours', arr: null, slots: null }); },
   witnessNull: function () { self.setState({ wView: 'z' }); },
@@ -424,17 +433,24 @@ renderVals() {
     else if (id === 'test') { var RR = self._R(); chip = 'p\u00a0' + self._pv(RR.p_group) + ' \u00b7 ' + RR.k_flag + ' of ' + RR.t.length + ' flagged'; line = self._testVerdict(r0); }
     else if (id === 'rank') { chip = 'effective rank ' + self._f(X.rank_sim, 1) + ' / ' + self._f(self._R().rank_real, 1) + ' of ' + M.E; line = self._rankVerdict(); }
     else if (id === 'pairs') { var fr = X.pcs.frac.reduce(function (a, b) { return a + b; }, 0); chip = 'four leading directions \u00b7 ' + self._pct(fr); line = self._pairsVerdict(); items = self._legendItems(false); }
-    else if (id === 'path') { chip = self._planeFid(self._proj()).chip; line = self._pathVerdict(); items = self._vis().indexOf('map') < 0 ? self._legendItems(false) : []; }
+    else if (id === 'path') { var pp0 = self._proj(), PP0 = X.planes[pp0]; chip = pp0 === 'tsne' ? 't-SNE, non-linear' : (pp0 === 'pca' ? 'PCA' : 'contrast') + ' \u00b7 ' + self._pct(PP0.var_frac); line = self._pathVerdict(); items = self._vis().indexOf('map') < 0 ? self._legendItems(false) : []; }
     else if (id === 'nbrs') { var jj = self._chosen(); chip = 'window ' + (jj + 1) + ' \u00b7 ' + self._tw(jj); line = self._nbrVerdict() + ' Traces: not available yet: they need the simulated bank\u2019s windows, which the model file does not hold.'; }
     else if (id === 'witness') { var W = self._wit(); if (W) { chip = 'slice fidelity ' + self._f(W.rho, 2); line = self._witVerdict(); items = self._witLegend(); } else { chip = 't-SNE has no inverse map'; empty = 'The witness is evaluated on a linear plane lifted back into the embedding; t-SNE has none. Choose the PCA or the contrast plane.'; }
       view = [['g', 'Witness'], ['z', 'Against the null']].map(function (q) { var on = self._wView() === q[0]; return { label: q[1], on: on, dis: !W, tour: 'wview-' + q[0], pick: function () { self.setState({ wView: q[0] }); }, bg: on ? 'var(--sel)' : 'transparent', fg: 'var(--ink)', bd: on ? 'var(--accent)' : 'var(--line)' }; }); }
     items = items.map(function (it) { return Object.assign({ isRamp: !!it.ramp, isMark: !it.ramp && !it.line && !it.text, isLine: !!it.line, isText: !!it.text, d: '', fill: 'none', stroke: 'none', dash: '', label: '', name: '', lo: '', hi: '', steps: [] }, it); });
-    var lineH = g.lineH * self._lines(line, w) + 6, footH = items.length ? g.footRow * self._footRows(items, w) + 2 : 0, navH = id === 'path' ? g.navH : 0;
-    var narrow = w < 470, moreOn = s.more === id;
+    var lineH0 = 0, footH = items.length ? g.footRow * self._footRows(items, w) + 2 : 0, navH = id === 'path' ? g.navH : 0;
+    // the head (R4, V10.2): the title in full, the view switch, "i", the options and Expand always; the availability
+    // always, in its short form when the head is narrow; the number (fidelity or verdict) in full when it fits, else cut
+    // with an ellipsis on the panels whose fidelity belongs in the head (the maps), else left to the verdict line
+    var narrow = w < 470, moreOn = s.more === id, room = w - (14 + R0.title.length * 7.4 + (view ? 178 : 0) + 32 + (R0.opts ? 32 : 0) + 62 + 6 * (narrow ? 4 : 8));
+    var SHORT = { here: 'computed here', cluster: 'from the cluster', none: 'not available yet' }, needChip = chip.length * 6.65 + 8;
+    var hasProv = room >= needChip + AV[avail].length * 5.8 + 8;
+    if (!hasProv && room < needChip + SHORT[avail].length * 5.8 + 8) { if (chip && id !== 'test' && id !== 'rank' && id !== 'nbrs' && id !== 'pairs') line = chip + '. ' + line; chip = ''; }   // the number moves to the line under the head
+    var lineH = g.lineH * self._lines(line, w) + 6;
     var opts = [];
     if (moreOn && id === 'map') opts = [{ title: 'Projection', chips: self._chips(self._PROJ().filter(function (q) { return q[0] !== 'tsne' || li >= 2; }), self._proj(), function (v) { self.setState({ proj: v }); }) }, { title: 'Colour by', chips: self._chips(self._COLOR(), self._colorBy(), function (v) { self.setState({ colorBy: v }); }) }];
     if (moreOn && id === 'witness') opts = [{ title: 'Field', chips: self._chips([['g', 'Witness'], ['z', 'Against the null']], self._wView(), function (v) { self.setState({ wView: v }); }) }, { title: 'Projection', chips: self._chips(self._PROJ().filter(function (q) { return q[0] !== 'tsne'; }), self._proj(), function (v) { self.setState({ proj: v }); }) }];
-    return { id: id, tour: 'panel-' + id, title: R0.title, l: r.x + g.inset, t: r.y + g.inset, w: r.w, h: r.h, hdrCls: narrow ? 'wb-ph wb-phn' : 'wb-ph', chip: chip, prov: AV[avail], provTour: 'avail-' + id, availCol: avail === 'none' ? 'var(--flag)' : 'var(--muted)',
+    return { id: id, tour: 'panel-' + id, title: R0.title, l: r.x + g.inset, t: r.y + g.inset, w: r.w, h: r.h, hdrCls: narrow ? 'wb-ph wb-phn' : 'wb-ph', chip: chip, hasChip: !!chip, prov: hasProv ? AV[avail] : SHORT[avail], provFull: AV[avail], hasProv: true, provTour: 'avail-' + id, availCol: avail === 'none' ? 'var(--flag)' : 'var(--muted)',
       line: line, lineH: lineH, lineTour: 'verdict-' + id, hasView: !!view, viewChips: view || [], items: items, hasFoot: items.length > 0, footH: footH, footTour: 'foot-' + id,
       isPath: id === 'path', navH: navH, hasEmpty: !!empty, empty: empty, setCanvas: self._cvRef(id), cvTour: 'cv-' + id, cvAria: R0.title + '. ' + line,
       hasOpts: R0.opts, moreOn: moreOn, moreTour: 'more-' + id, moreAria: 'Options of ' + R0.title, more: function () { self.setState({ more: moreOn ? null : id, info: null }); }, opts: opts,
@@ -450,7 +466,7 @@ renderVals() {
   var recToggles = this._recs().map(function (q, r) { var on = self._showRec(r), dis = r === r0; return { label: q.name + (r === r0 ? ' (open)' : ''), sub: q.n + ' windows \u00b7 ' + q.cond, on: on, dis: dis, tour: 'arr-rec-' + (r + 1), cls: on ? 'on' : '', tick: on ? '\u2713' : '', go: function () { if (!dis) self.setState({ other: !on }); } }; });
   var ovToggles = li >= 1 ? [['path', 'Path in time (the open recording)'], ['nbrs', 'Nearest simulations of the chosen window']].map(function (q) { var on = self._ov(q[0]); return { label: q[1], on: on, dis: false, tour: 'ov-' + q[0], cls: on ? 'on' : '', tick: on ? '\u2713' : '', go: function () { var o = Object.assign({}, (self.state || {}).ov || {}); o[q[0]] = !on; self.setState({ ov: o }); } }; }) : [];
   var panelToggles = this._panelIds().map(function (p) { var on = self._vis().indexOf(p) >= 0; return { label: P[p].title, on: on, dis: !!zoom, tour: 'show-' + p, cls: on ? 'on' : '', tick: on ? '\u2713' : '', go: function () { self._togglePanel(p); } }; });
-  var presetChips = this._presetNames().map(function (k) { var on = self._presetK() === k; return { label: k, on: on, dis: false, pick: function () { self._pickPreset(k); }, bg: on ? 'var(--sel)' : 'transparent', fg: 'var(--ink)', bd: on ? 'var(--accent)' : 'var(--line)' }; });
+  var presetChips = this._presetNames().map(function (k) { var on = self._presetK() === k; return { label: k, tour: 'preset-' + k.toLowerCase().replace(/ /g, '-'), on: on, dis: false, pick: function () { self._pickPreset(k); }, bg: on ? 'var(--sel)' : 'transparent', fg: 'var(--ink)', bd: on ? 'var(--accent)' : 'var(--line)' }; });
   var exChips = this._chips(this._EXAMPLES(), this._ex(), function (v) { self.setState({ ex: v, sel: null, chosen: null, rect: null }); });
   var projChips = this._chips(this._PROJ().filter(function (q) { return q[0] !== 'tsne' || li >= 2; }), this._proj(), function (v) { self.setState({ proj: v, sel: null }); }, function (q) { return q[0] === 'tsne' ? { label: 't-SNE (non-linear)' } : {}; });
   var colChips = this._chips(this._COLOR(), this._colorBy(), function (v) { self.setState({ colorBy: v }); });

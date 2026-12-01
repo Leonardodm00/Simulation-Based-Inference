@@ -1,0 +1,429 @@
+{
+ "frame": "/home/claude/work/frames_d232/emb/Embeddings.dc.html",
+ "sizes": [
+  "1440x900"
+ ],
+ "props": {
+  "layer": "guided"
+ },
+ "steps": [
+  {
+   "name": "rest",
+   "wait": "idle"
+  },
+  {
+   "name": "read-open",
+   "click": "tour:tutorials"
+  },
+  {
+   "name": "read-start",
+   "click": "text:Reading the map",
+   "screenshot": true,
+   "audit": true
+  },
+  {
+   "name": "read-00-do",
+   "click": "text:Do it for me"
+  },
+  {
+   "name": "read-00",
+   "click": "text:Next",
+   "screenshot": true,
+   "audit": true
+  },
+  {
+   "name": "read-01",
+   "click": "text:Next"
+  },
+  {
+   "name": "read-02",
+   "click": "text:Next"
+  },
+  {
+   "name": "read-03",
+   "click": "text:Next",
+   "screenshot": true,
+   "audit": true
+  },
+  {
+   "name": "read-04-do",
+   "click": "text:Do it for me"
+  },
+  {
+   "name": "read-04",
+   "click": "text:Next"
+  },
+  {
+   "name": "read-05",
+   "click": "text:Next"
+  },
+  {
+   "name": "read-06",
+   "click": "text:Next",
+   "screenshot": true,
+   "audit": true
+  },
+  {
+   "name": "read-07-do",
+   "click": "text:Do it for me"
+  },
+  {
+   "name": "read-07",
+   "click": "text:Next"
+  },
+  {
+   "name": "read-08",
+   "click": "text:Next"
+  },
+  {
+   "name": "read-09-do",
+   "click": "text:Do it for me"
+  },
+  {
+   "name": "read-09",
+   "click": "text:Next",
+   "screenshot": true,
+   "audit": true
+  },
+  {
+   "name": "read-10",
+   "click": "text:Finish"
+  },
+  {
+   "name": "where-open",
+   "click": "tour:tutorials"
+  },
+  {
+   "name": "where-start",
+   "click": "text:Where the difference lies",
+   "screenshot": true,
+   "audit": true
+  },
+  {
+   "name": "where-00-do",
+   "click": "text:Do it for me"
+  },
+  {
+   "name": "where-00",
+   "click": "text:Next",
+   "screenshot": true,
+   "audit": true
+  },
+  {
+   "name": "where-01-do",
+   "click": "text:Do it for me"
+  },
+  {
+   "name": "where-01",
+   "click": "text:Next"
+  },
+  {
+   "name": "where-02",
+   "click": "text:Next"
+  },
+  {
+   "name": "where-03",
+   "click": "text:Next",
+   "screenshot": true,
+   "audit": true
+  },
+  {
+   "name": "where-04-do",
+   "click": "text:Do it for me"
+  },
+  {
+   "name": "where-04",
+   "click": "text:Next"
+  },
+  {
+   "name": "where-05",
+   "click": "text:Next"
+  },
+  {
+   "name": "where-06-do",
+   "click": "text:Do it for me"
+  },
+  {
+   "name": "where-06",
+   "click": "text:Next",
+   "screenshot": true,
+   "audit": true
+  },
+  {
+   "name": "where-07",
+   "click": "text:Next"
+  },
+  {
+   "name": "where-08-do",
+   "click": "text:Do it for me"
+  },
+  {
+   "name": "where-08",
+   "click": "text:Next"
+  },
+  {
+   "name": "where-09",
+   "click": "text:Next",
+   "screenshot": true,
+   "audit": true
+  },
+  {
+   "name": "where-10-do",
+   "click": "text:Do it for me"
+  },
+  {
+   "name": "where-10",
+   "click": "text:Finish"
+  },
+  {
+   "name": "trust-open",
+   "click": "tour:tutorials"
+  },
+  {
+   "name": "trust-start",
+   "click": "text:Can the picture be believed",
+   "screenshot": true,
+   "audit": true
+  },
+  {
+   "name": "trust-00-do",
+   "click": "text:Do it for me"
+  },
+  {
+   "name": "trust-00",
+   "click": "text:Next",
+   "screenshot": true,
+   "audit": true
+  },
+  {
+   "name": "trust-01-do",
+   "click": "text:Do it for me"
+  },
+  {
+   "name": "trust-01",
+   "click": "text:Next"
+  },
+  {
+   "name": "trust-02",
+   "click": "text:Next"
+  },
+  {
+   "name": "trust-03-do",
+   "click": "text:Do it for me"
+  },
+  {
+   "name": "trust-03",
+   "click": "text:Next",
+   "screenshot": true,
+   "audit": true
+  },
+  {
+   "name": "trust-04-do",
+   "click": "text:Do it for me"
+  },
+  {
+   "name": "trust-04",
+   "click": "text:Next"
+  },
+  {
+   "name": "trust-05",
+   "click": "text:Next"
+  },
+  {
+   "name": "trust-06-do",
+   "click": "text:Do it for me"
+  },
+  {
+   "name": "trust-06",
+   "click": "text:Next",
+   "screenshot": true,
+   "audit": true
+  },
+  {
+   "name": "trust-07-do",
+   "click": "text:Do it for me"
+  },
+  {
+   "name": "trust-07",
+   "click": "text:Next"
+  },
+  {
+   "name": "trust-08",
+   "click": "text:Next"
+  },
+  {
+   "name": "trust-09-do",
+   "click": "text:Do it for me"
+  },
+  {
+   "name": "trust-09",
+   "click": "text:Next",
+   "screenshot": true,
+   "audit": true
+  },
+  {
+   "name": "trust-10",
+   "click": "text:Next"
+  },
+  {
+   "name": "trust-11-do",
+   "click": "text:Do it for me"
+  },
+  {
+   "name": "trust-11",
+   "click": "text:Next"
+  },
+  {
+   "name": "trust-12-do",
+   "click": "text:Do it for me"
+  },
+  {
+   "name": "trust-12",
+   "click": "text:Next",
+   "screenshot": true,
+   "audit": true
+  },
+  {
+   "name": "trust-13",
+   "click": "text:Finish"
+  },
+  {
+   "name": "shell-open",
+   "click": "tour:tutorials"
+  },
+  {
+   "name": "shell-start",
+   "click": "text:Settings, pages and menus",
+   "screenshot": true,
+   "audit": true
+  },
+  {
+   "name": "shell-00-do",
+   "click": "text:Do it for me"
+  },
+  {
+   "name": "shell-00",
+   "click": "text:Next",
+   "screenshot": true,
+   "audit": true
+  },
+  {
+   "name": "shell-01",
+   "click": "text:Next"
+  },
+  {
+   "name": "shell-02-do",
+   "click": "text:Do it for me"
+  },
+  {
+   "name": "shell-02",
+   "click": "text:Next"
+  },
+  {
+   "name": "shell-03-do",
+   "click": "text:Do it for me"
+  },
+  {
+   "name": "shell-03",
+   "click": "text:Next",
+   "screenshot": true,
+   "audit": true
+  },
+  {
+   "name": "shell-04",
+   "click": "text:Next"
+  },
+  {
+   "name": "shell-05-do",
+   "click": "text:Do it for me"
+  },
+  {
+   "name": "shell-05",
+   "click": "text:Next"
+  },
+  {
+   "name": "shell-06",
+   "click": "text:Next",
+   "screenshot": true,
+   "audit": true
+  },
+  {
+   "name": "shell-07-do",
+   "click": "text:Do it for me"
+  },
+  {
+   "name": "shell-07",
+   "click": "text:Next"
+  },
+  {
+   "name": "shell-08-do",
+   "click": "text:Do it for me"
+  },
+  {
+   "name": "shell-08",
+   "click": "text:Next"
+  },
+  {
+   "name": "shell-09-do",
+   "click": "text:Do it for me"
+  },
+  {
+   "name": "shell-09",
+   "click": "text:Next",
+   "screenshot": true,
+   "audit": true
+  },
+  {
+   "name": "shell-10",
+   "click": "text:Next"
+  },
+  {
+   "name": "shell-11-do",
+   "click": "text:Do it for me"
+  },
+  {
+   "name": "shell-11",
+   "click": "text:Next"
+  },
+  {
+   "name": "shell-12-do",
+   "click": "text:Do it for me"
+  },
+  {
+   "name": "shell-12",
+   "click": "text:Next",
+   "screenshot": true,
+   "audit": true
+  },
+  {
+   "name": "shell-13-do",
+   "click": "text:Do it for me"
+  },
+  {
+   "name": "shell-13",
+   "click": "text:Next"
+  },
+  {
+   "name": "shell-14-do",
+   "click": "text:Do it for me"
+  },
+  {
+   "name": "shell-14",
+   "click": "text:Next"
+  },
+  {
+   "name": "shell-15",
+   "click": "text:Next",
+   "screenshot": true,
+   "audit": true
+  },
+  {
+   "name": "shell-16",
+   "click": "text:Next"
+  },
+  {
+   "name": "shell-17",
+   "click": "text:Finish"
+  }
+ ]
+}
