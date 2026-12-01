@@ -991,3 +991,11 @@ camera, framing, view chips, the panel below. In Search ranges the drawing shows
 outlines (the encoder of the smallest and of the largest end, wireframe, labelled) WITHOUT the model beneath;
 "Show an instance" switches to the previous model view and hides the outlines; never both. No other style of
 drawing is introduced. The side panels of V4.1, V4.2, V4.5 and the settings menu stay as built.
+
+### V4 amended again (D-235, the user, 2026-12-01 12:55) -- binding
+The builder as republished is approved. In Search ranges each end also draws its FLOW after its embedding, on
+its own row, with the encoder outlines' means (the model view's frames, conditioner connections and splines, in
+the end's colour), labelled with its settings and parameter count; hidden layers and spline bins are the
+configuration's values, the same at both ends ("held"). OPEN (reported at the gate, with the user): at
+1100 x 760 the largest end's flow runs under the right panel at rest, because the camera frames the model
+(D-234) and the range sits in front of it; at 1440 x 900 and 1280 x 800 it fits.
