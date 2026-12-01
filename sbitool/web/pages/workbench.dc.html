@@ -611,7 +611,9 @@ _panelSpec(p, rect) {
 _notOk(status) { return Object.keys(status || {}).filter(function (e) { return status[e] !== 'ok'; }).map(Number); }
 _statList() { var li = this._li(), raw = this._kind() === 'raw'; return this._STATS().filter(function (q) { return li >= q.min && (!q.raw || raw); }); }
 _stat() { var L = this._statList(), k = this.state.mapStat; return L.filter(function (q) { return q.key === k; })[0] || L[1] || L[0]; }
-_boxStats() { return this._STATS().filter(function (q) { return q.min <= 1; }).map(function (q) { return q.key; }); }
+// A7: one box plot per statistic computed (the seven of the spike trains; the two of the raw signal are listed
+// on the map at the expert layer only)
+_boxStats() { return this._STATS().filter(function (q) { return !q.raw; }).map(function (q) { return q.key; }); }
 _statUnit(q) { var u = this._explain(q.id).unit; if (q.raw && this._desc()) return this._desc().signal_unit === 'uV' ? '\u00b5V' : (this._desc().signal_unit || u); return u; }
 _statLabels() { var self = this, out = {}; this._STATS().forEach(function (q) { var u = self._statUnit(q); out[q.key] = self._name(q.id) + (u ? ' [' + u + ']' : ''); }); return out; }
 _fmtStat(k, v) { if (v === null || v === undefined || !isFinite(v)) return '\u2013'; var q = this._STATS().filter(function (x) { return x.key === k; })[0]; return q && q.dig === 0 ? String(Math.round(v)) : String(Number(Number(v).toPrecision(3))); }
