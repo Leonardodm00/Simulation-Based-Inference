@@ -66,3 +66,27 @@ for L in LAYERS:
         json.dump(scenario(L), fh, indent=1)
         fh.write('\n')
 print('written', ', '.join('sc_%s.json' % L for L in LAYERS))
+
+
+def tour_scenario():
+    """Each tour walked with "Do it for me" and Next, a screenshot and an audit at every step (the coach card, the ring)."""
+    T = json.load(open(os.path.join(HERE, '..', 'posteriors.tours.json')))
+    st = []
+    for t in T['tours']:
+        st.append(S(t['id'] + '-list', shot=False, click='tour:tutorials'))
+        st.append(S(t['id'] + '-start', shot=False, click='tour:tour-' + t['id'], check={'exists': ['tour:coach']}))
+        for i, s in enumerate(t['steps']):
+            if s.get('action'):
+                st.append(S('%s-%02d-do' % (t['id'], i), shot=False, click='tour:tour-do', waitMax=20000))
+                st.append(S('%s-%02d-wait' % (t['id'], i), shot=False, wait=1500))
+            st.append(S('%s-%02d' % (t['id'], i), check={'exists': ['tour:' + s['target']]}))
+            if i < len(t['steps']) - 1:
+                st.append(S('%s-%02d-next' % (t['id'], i), shot=False, click='tour:tour-next'))
+        st.append(S(t['id'] + '-end', shot=False, click='text:End'))
+    return {'frame': FRAME, 'sizes': ['1440x900', '1100x760'], 'props': {'layer': 'guided'}, 'steps': st}
+
+
+with open(HERE + 'sc_tours.json', 'w') as fh:
+    json.dump(tour_scenario(), fh, indent=1)
+    fh.write('\n')
+print('written sc_tours.json')

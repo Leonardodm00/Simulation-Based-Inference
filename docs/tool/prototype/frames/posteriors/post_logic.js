@@ -191,7 +191,7 @@ _panelData(id, C) {
     var sc = function (c, L) { return c.map(function (v) { return (v - L[0]) / (L[1] - L[0]); }); };
     ps.forEach(function (a, ia) { h1.push(K.hist(sc(K.col(r.pooled, a), lim[ia]), 20, 0, 1, false)); rr.push(ps.map(function (b) { return r.corr[a][b]; }));
       ps.forEach(function (b, ib) { if (ib >= ia) return; var H = K.hist2(sc(K.col(r.pooled, b), lim[ib]), sc(K.col(r.pooled, a), lim[ia]), 20); h2[ia + ',' + ib] = H; H.forEach(function (row) { row.forEach(function (v) { if (v > hmax) hmax = v; }); }); }); });
-    return { params: ps, names: ps.map(function (q) { return self._nm(q); }), h1: h1, h2: h2, h2max: hmax, r: rr, lim: lim }; }
+    return { n: r.pooled.length, params: ps, names: ps.map(function (q) { return self._nm(q); }), h1: h1, h2: h2, h2max: hmax, r: rr, lim: lim }; }
   if (id === 'corr') return { order: this._corrOrder(), names: D.names, r: r.corr };
   if (id === 'sloppy') { var s = this.state || {}; return { vals: r.eig.vals, vecs: r.eig.vecs, names: D.names, stiffK: s.stiffK || 0, sloppyK: P - 1 - (s.sloppyK || 0) }; }
   if (id === 'windows') { var jw = this._winParam(), sub = (this.state || {}).winSub, fl = {}, bands2 = [];

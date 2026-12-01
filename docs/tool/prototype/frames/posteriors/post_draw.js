@@ -119,12 +119,13 @@ function postDraw() {
       else { var H = d.h2[i + ',' + j], nb = H.length, cw = s / nb;
         for (var a = 0; a < nb; a++) for (var b = 0; b < nb; b++) { var v = H[a][b]; if (!v) continue; ctx.fillStyle = ramp(C.seq, 0.15 + 0.85 * v / hmax); ctx.fillRect(cx + a * cw, cy + s - (b + 1) * cw, Math.ceil(cw), Math.ceil(cw)); }
         hits.push({ x0: cx, y0: cy, x1: cx + s, y1: cy + s, text: d.names[j] + ' (across) and ' + d.names[i] + ' (up): r = ' + d.r[i][j].toFixed(2) }); } }
-    for (i = 0; i < k; i++) for (j = i + 1; j < k; j++) { var rr = d.r[i][j]; text(ctx, 'r ' + (rr < 0 ? '\u2212' : '') + Math.abs(rr).toFixed(2), x(j) + (cell - gap) / 2, y(i) + (cell - gap) / 2 + 4, { font: font(C, 11, true), col: Math.abs(rr) >= 0.5 ? C.ink : C.muted, align: 'center' }); }
+    var rf = font(C, Math.max(8.5, Math.min(11, (cell - gap - 6) / 3.4)), true);
+    for (i = 0; i < k; i++) for (j = i + 1; j < k; j++) { var rr = d.r[i][j], rs = (rr < 0 ? '\u2212' : '') + Math.abs(rr).toFixed(2); if (tw(ctx, rs, rf) > cell - gap - 2) continue; text(ctx, rs, x(j) + (cell - gap) / 2, y(i) + (cell - gap) / 2 + 4, { font: rf, col: Math.abs(rr) >= 0.5 ? C.ink : C.muted, align: 'center' }); }
     for (i = 0; i < k; i++) { text(ctx, d.names[i], L - 6, y(i) + (cell - gap) / 2 + 4, { font: font(C, 10.5, true), col: C.ink, align: 'right' });
-      var lo = d.lim[i][0].toFixed(2), hi = d.lim[i][1].toFixed(2), bxL = x(i), bxR = x(i) + cell - gap, yb = T + k * cell + 10;
-      text(ctx, lo, bxL, yb, { font: font(C, 9.5, true), col: C.muted }); text(ctx, hi, bxR, yb, { font: font(C, 9.5, true), col: C.muted, align: 'right' });
-      text(ctx, d.names[i], (bxL + bxR) / 2, yb + 13, { font: font(C, 10.5, true), col: C.ink, align: 'center' }); }
-    text(ctx, 'each axis: the draws\u2019 range (unit box), its ends below', L, T + k * cell + 36, { font: font(C, 10.5), col: C.muted });
+      var rg = d.lim[i][0].toFixed(2) + '\u2013' + d.lim[i][1].toFixed(2), bxL = x(i), bxR = x(i) + cell - gap, yb = T + k * cell + 10;
+      text(ctx, d.names[i], (bxL + bxR) / 2, yb, { font: font(C, 10.5, true), col: C.ink, align: 'center' });
+      if (tw(ctx, rg, font(C, 9.5, true)) <= cell - 2) text(ctx, rg, (bxL + bxR) / 2, yb + 12, { font: font(C, 9.5, true), col: C.muted, align: 'center' }); }
+    text(ctx, (w > 420 ? 'above: Pearson\u2019s r \u00b7 each axis: the draws\u2019 range (unit box) \u00b7 n = ' : 'above: r \u00b7 axes: the draws\u2019 range \u00b7 n = ') + d.n, L, T + k * cell + 36, { font: font(C, 10.5), col: C.muted });
     ax.push({ axis: 'x', name: 'parameters (unit box, the draws\u2019 range)', unit: 'unit box', ticks: 2 }); ax.push({ axis: 'y', name: 'parameters (unit box, the draws\u2019 range)', unit: 'unit box', ticks: 0 });
     // the colour bar: draws per cell
     var bx = L + k * cell + 14, by = T + 14, bh = Math.min(120, k * cell - 40), bwid = 10; if (bx + 50 < w) { for (i = 0; i < bh; i++) { ctx.fillStyle = ramp(C.seq, 0.15 + 0.85 * (1 - i / bh)); ctx.fillRect(bx, by + i, bwid, 1.2); }
