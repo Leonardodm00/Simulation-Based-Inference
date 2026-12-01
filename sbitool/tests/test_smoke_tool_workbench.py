@@ -40,6 +40,10 @@ Checks
                              serves the panels, equal to block 70 on recordings.read
     test_t68h_state          state before and after detection, exclusion, regions,
                              trace, windows; after a stale change
+    test_t73b_histogram_sidecar  block 73: histogram equal to block 67's on the
+                             values kde takes (the excluded left out); compliance
+                             with sidecar_path equal to sidecar= for the same object
+                             (a shard_*.json and another file), and its refusals
 
 Run
     PYTHONDONTWRITEBYTECODE=1 SBIX_CLONE=/path/to/Sbi-extractor \
@@ -712,6 +716,73 @@ def test_t68h_state():
           "trace, windows, then regions and the exclusion")
 
 
+def test_t73b_histogram_sidecar():
+    _need()
+    from sbitool import analysis, panels
+    _clear_store()
+    wb = _engine()
+    wb.open("rec_A")
+    _settings_on(wb)
+    wb.set_settings({"excluded": [2, 5]})
+    wb.detect()
+    A = wb._open["rec_A"].whole
+    bu = wb.settings()["bursts"]
+    n = 0
+    for (t0, t1) in ((None, None), (0.5, 3.25), (1.0, 1.4)):
+        st = panels.statistics(A, t0, t1, bursts=bu)
+        for stat in ("rate_hz", "snr", "burst_count"):
+            vals = {e: v[stat] for e, v in st.items()}
+            kept = [vals[e] for e in sorted(vals) if e not in (2, 5)]
+            for bins in (20, 1, 7):
+                got = wb.histogram(stat, t0, t1) if bins == 20 else wb.histogram(stat, t0, t1,
+                                                                                    bins=bins)
+                _same(got, analysis.histogram(kept, bins=bins), "histogram %s %s" % (stat, bins))
+                n += 1
+            # the values kde takes are the histogram's: same n
+            k = wb.kde(stat, t0, t1)
+            h = wb.histogram(stat, t0, t1)
+            if k is not None:
+                assert h is not None and h["n"] == k["n"], (stat, t0, t1)
+    assert wb.histogram("rate_hz")["n"] == NC - 2
+    _refused(lambda: wb.histogram("no_such_stat"), "no_such_stat")
+    _refused(lambda: wb.histogram("rate_hz", bins=0), "bins")
+    _refused(lambda: wb.histogram("rate_hz", bins=2.5), "bins")
+    # compliance by the sidecar's path
+    d = _tmpdir("sidecar")
+    side = {"w_size": 0.02, "W": 25, "note": "a shard's sidecar"}
+    other = {"w_size": 0.05, "W": 25}
+    paths = {}
+    for name, obj in (("shard_000.json", side), ("any_name.json", other)):
+        paths[name] = os.path.join(d, name)
+        with open(paths[name], "w") as fh:
+            json.dump(obj, fh)
+    for name, obj in (("shard_000.json", side), ("any_name.json", other)):
+        for active in (True, False):
+            _same(wb.compliance(sidecar_path=paths[name], active=active),
+                  wb.compliance(obj, active=active), "compliance %s %s" % (name, active))
+    _same(wb.compliance(sidecar_path=paths["shard_000.json"]), wb.compliance(side), "known")
+    assert wb.compliance(sidecar_path=paths["shard_000.json"])["state"] == "known"
+    assert wb.compliance(sidecar_path=paths["any_name.json"])["ok"] is False
+    for bad, text in (("list.json", "[1, 2]"), ("num.json", "3"), ("null.json", "null"),
+                      ("broken.json", "{\"w_size\": "), ("empty.json", "")):
+        with open(os.path.join(d, bad), "w") as fh:
+            fh.write(text)
+    with open(os.path.join(d, "latin.json"), "wb") as fh:
+        fh.write(b"{\"a\": \"\xe9\"}")
+    n_ref = 0
+    for bad in ("list.json", "num.json", "null.json", "broken.json", "empty.json", "latin.json"):
+        _refused(lambda: wb.compliance(sidecar_path=os.path.join(d, bad)), "sidecar")
+        n_ref += 1
+    _refused(lambda: wb.compliance(sidecar_path=os.path.join(d, "absent.json")), "sidecar")
+    _refused(lambda: wb.compliance(sidecar_path=d), "sidecar")             # a folder
+    _refused(lambda: wb.compliance(sidecar_path=3), "sidecar_path")
+    _refused(lambda: wb.compliance(side, sidecar_path=paths["shard_000.json"]), "not both")
+    n_ref += 4
+    print("[T73b] %d histogram calls equal to block 67's on the values kde takes (2 excluded); "
+          "compliance by path equal to sidecar= (2 files x active on/off); %d refusals"
+          % (n, n_ref + 3))
+
+
 CHECKS = [("test_t68a_listing_open", test_t68a_listing_open),
           ("test_t68b_raw_view", test_t68b_raw_view),
           ("test_t68c_detect", test_t68c_detect),
@@ -719,7 +790,8 @@ CHECKS = [("test_t68a_listing_open", test_t68a_listing_open),
           ("test_t68e_settings", test_t68e_settings),
           ("test_t68f_panels", test_t68f_panels),
           ("test_t68g_spike_trains", test_t68g_spike_trains),
-          ("test_t68h_state", test_t68h_state)]
+          ("test_t68h_state", test_t68h_state),
+          ("test_t73b_histogram_sidecar", test_t73b_histogram_sidecar)]
 
 
 def main():

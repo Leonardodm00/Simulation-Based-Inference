@@ -30,6 +30,9 @@ Checks
     test_t67g_small        mean_isi, column_bounds, mid_range, voltage_scale,
                            line_amplitude on values worked by hand
     test_t67h_refusals     every refusal raises AnalysisError (a ValueError)
+    test_t73a_histogram    block 73: histogram against numpy.histogram called
+                           directly on the defined values; its None cases and
+                           refusals
 
 Run
     PYTHONDONTWRITEBYTECODE=1 OMP_NUM_THREADS=2 \
@@ -548,6 +551,46 @@ def test_t67h_refusals():
     print("[T67h] %d refusals, each an AnalysisError (a ValueError)" % len(cases))
 
 
+# ------------------------------------------------------------------ T73a
+
+def test_t73a_histogram():
+    rng = _rng(73)
+    n_cases = 0
+    for case in range(40):
+        n = int(rng.integers(1, 300))
+        v = rng.normal(5.0, 2.0, size=n) if case % 2 else rng.lognormal(0.0, 1.0, size=n)
+        if case % 5 == 0:
+            v = np.round(v, 1)                        # ties, some on the edges
+        if case % 7 == 0:
+            v = np.full(n, 3.25)                      # one value: numpy's widened range
+        bins = int(rng.integers(1, 50))
+        lst = list(v) + [None, float("nan")]          # undefined electrodes are dropped
+        r = A.histogram(lst, bins=bins)
+        counts, edges = np.histogram(v, bins=bins)
+        assert set(r) == {"counts", "edges", "n"} and r["n"] == n, case
+        assert r["counts"].dtype == np.int64 and r["counts"].shape == (bins,), case
+        assert r["edges"].dtype == np.float64 and r["edges"].shape == (bins + 1,), case
+        assert np.array_equal(r["counts"], counts) and np.array_equal(r["edges"], edges), case
+        assert int(r["counts"].sum()) == n, case
+        n_cases += 1
+    # the default bins, and a numpy array with NaN
+    v = rng.normal(size=50)
+    w = np.concatenate([v, [np.nan]])
+    assert np.array_equal(A.histogram(w)["counts"], np.histogram(v, bins=20)[0])
+    # None: no defined value
+    for bad in ([], [None], [float("nan"), None], np.array([np.nan])):
+        assert A.histogram(bad) is None, bad
+    cases = [("bins 0", ([1.0, 2.0],), {"bins": 0}), ("bins -3", ([1.0],), {"bins": -3}),
+             ("bins float", ([1.0],), {"bins": 2.0}), ("bins bool", ([1.0],), {"bins": True}),
+             ("bins str", ([1.0],), {"bins": "auto"}), ("bins list", ([1.0],), {"bins": [0, 1]}),
+             ("inf value", ([1.0, float("inf")],), {}), ("text value", ([1.0, "a"],), {}),
+             ("not a sequence", (3.0,), {})]
+    missed = [name for name, args, kw in cases if not _raises(A.histogram, *args, **kw)]
+    assert not missed, "not refused: %s" % missed
+    print("[T73a] histogram: %d cases equal to numpy.histogram (counts and edges bit for bit); "
+          "4 None cases; %d refusals" % (n_cases, len(cases)))
+
+
 CHECKS = [("test_t67a_isi", test_t67a_isi),
           ("test_t67b_kde", test_t67b_kde),
           ("test_t67c_box", test_t67c_box),
@@ -555,7 +598,8 @@ CHECKS = [("test_t67a_isi", test_t67a_isi),
           ("test_t67e_map", test_t67e_map),
           ("test_t67f_traces", test_t67f_traces),
           ("test_t67g_small", test_t67g_small),
-          ("test_t67h_refusals", test_t67h_refusals)]
+          ("test_t67h_refusals", test_t67h_refusals),
+          ("test_t73a_histogram", test_t73a_histogram)]
 
 
 def main():

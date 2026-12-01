@@ -199,6 +199,22 @@ def box(values, whis=1.5):
             "whislo": float(whislo), "whishi": float(whishi), "fliers": fliers, "n": n}
 
 
+def histogram(values, bins=20):
+    """The histogram of the n defined values v (block 73):
+    numpy.histogram(v, bins=bins), bins equal-width bins over [min v, max v]
+    (numpy widens a zero range to [v - 0.5, v + 0.5]; the last bin closed).
+
+    Returns {"counts": (bins,) int64, "edges": (bins + 1,) float64, "n": n};
+    None for n = 0. Requires bins an integer >= 1."""
+    b = _int(bins, "bins", lo=1)
+    v = _defined(values, "values")
+    n = int(v.size)
+    if n == 0:
+        return None
+    counts, edges = np.histogram(v, bins=b)
+    return {"counts": counts.astype(np.int64), "edges": edges.astype(np.float64), "n": n}
+
+
 # ------------------------------------------------------------------ the map
 
 def _grid(V, M):

@@ -44,8 +44,8 @@ KEEP_JOBS = 32
 METHODS = {
     "workbench": ("recordings", "open", "describe", "metadata", "chain", "settings",
                   "set_settings", "raw_view", "detect", "spikes", "statistics", "bursts", "isi",
-                  "kde", "map", "boxes", "regions", "trace", "window_bands", "configuration",
-                  "compliance", "state"),
+                  "kde", "histogram", "map", "boxes", "regions", "trace", "window_bands",
+                  "configuration", "compliance", "state"),
     "session": ("describe", "spikes", "statistics", "bursts", "set_excluded", "excluded",
                 "subregions", "traces", "windows", "infer"),
 }

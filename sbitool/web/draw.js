@@ -524,21 +524,36 @@
   }
 
   // ------------------------------------------------------------------ the whole well
-  // PORT of an_draw.js well (its curve; the histogram's bars and quartile box are not drawn: block 68 gives the
-  // density, not a histogram). Rules: A4 (the Gaussian kernel density of block 67's kde), P1 (the data: a rug of the
-  // electrodes' values under the curve), P3 (the quantity and unit at the axis's end), P4 (n).
-  // data: {kde: kde() {xs, f, h, n} | null, statistics: statistics() {e: {stat: v}}}
+  // PORT of an_draw.js well (its curve, and since block 73 its histogram's bars; the quartile box is not drawn).
+  // Rules: A4 (the Gaussian kernel density of block 67's kde), P1 (the data: a rug of the electrodes' values under
+  // the curve), P3 (the quantity and unit at the axis's end), P4 (n).
+  // Block 73: when data.histogram is given, its bars are drawn under the curve on the curve's axes as a density,
+  // bar j's height counts[j] / (n x (edges[j+1] - edges[j])); the vertical scale's top is then the larger of the
+  // curve's and the bars' largest density (an_draw.js well: one max over both), so both stay inside the plot.
+  // Without data.histogram, or with no curve, the drawing is as before block 73.
+  // data: {kde: kde() {xs, f, h, n} | null, statistics: statistics() {e: {stat: v}},
+  //        histogram: histogram() {counts, edges, n} | null (optional)}
   // opt:  {colors, stat (the key whose values form the rug), excluded [e], label ("Firing rate [Hz]"), fmt(v)}
-  // returns {curve [{x, y}], rug [{e, v, x}], n, at(x, y) -> {x (the value), f}}
+  // returns {curve [{x, y}], rug [{e, v, x}], bars [{j, a, b, k, d, x0, x1, y0, y1}], fmax, n,
+  //          at(x, y) -> {x (the value), f}}
   function density(ctx, rect, data, opt) {
     var C = opt.colors, F = fonts(opt); clear(ctx, rect, C); data = data || {};
-    var K = data.kde, out = { curve: [], rug: [], n: 0 }, fmt = opt.fmt || fmt3;
+    var K = data.kde, out = { curve: [], rug: [], bars: [], n: 0 }, fmt = opt.fmt || fmt3;
     var L0 = rect.x + 14, R0 = rect.x + rect.w - 14, top = rect.y + 22, base = rect.y + rect.h - 40;
     if (!K) { text(ctx, F, opt.empty || 'no curve: fewer than two distinct values', rect.x + rect.w / 2, rect.y + rect.h / 2, C.muted, 11, 'center'); out.at = function () { return null; }; return out; }
     var xs = seq(K.xs), f = seq(K.f), lo = xs.get(0), hi = xs.get(xs.n - 1), fm = 0, i;
     for (i = 0; i < f.n; i++) if (f.get(i) > fm) fm = f.get(i);
+    var Hg = data.histogram, hb = [];
+    if (Hg) { var Hk = seq(Hg.counts), He = seq(Hg.edges), hn = num(Hg.n);
+      for (i = 0; i < Hk.n; i++) { var ha = He.get(i), hz = He.get(i + 1), hk = Hk.get(i), hd = hn > 0 && hz > ha ? hk / (hn * (hz - ha)) : 0;
+        hb.push({ j: i, a: ha, b: hz, k: hk, d: hd }); if (hd > fm) fm = hd; } }
     var X = linear(lo, hi, L0, R0), Y = function (v) { return base - (fm > 0 ? v / fm : 0) * (base - top); };
+    out.fmax = fm;
     yTitle(ctx, F, rect, 'density', C);
+    if (hb.length) { ctx.save(); ctx.beginPath(); ctx.rect(L0, top, R0 - L0, base - top); ctx.clip(); ctx.globalAlpha = 0.45; ctx.fillStyle = C.accent3;
+      hb.forEach(function (q) { var x0 = X(q.a), x1 = X(q.b), y0 = Y(q.d); q.x0 = x0; q.x1 = x1; q.y0 = y0; q.y1 = base;
+        if (q.k) ctx.fillRect(x0 + 1, y0, Math.max(1, x1 - x0 - 2), base - y0); out.bars.push(q); });
+      ctx.restore(); }
     ctx.strokeStyle = C.line; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(L0, base + 0.5); ctx.lineTo(R0, base + 0.5); ctx.stroke();
     ctx.strokeStyle = C.ink; ctx.lineWidth = 1.6; ctx.beginPath();
     for (i = 0; i < xs.n; i++) { var px = X(xs.get(i)), py = Y(f.get(i)); if (i) ctx.lineTo(px, py); else ctx.moveTo(px, py); out.curve.push({ x: px, y: py }); }
