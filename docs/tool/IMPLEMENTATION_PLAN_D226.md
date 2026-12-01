@@ -3,6 +3,8 @@
 | Date | Change |
 |---|---|
 | 2026-11-30 | v1. Written at the start of the work, after wave G's first merges. Waves G, H, I (the package), P (the pipeline side), V (the viewer). |
+| 2026-12-01 | v6. Block 74 merged (de2f5f3), on the five issues block 52's implementer raised before writing (D-229); the two pages told to merge sci/tool and finish; the cloud environment restarted once (agents told to re-read their files). |
+| 2026-12-01 | v5. Block 73 merged; blocks 52 and 53 running in parallel (each owns its page and its own line of shell.js); the independent check still running. Next after them: gate and merge, settle the check's findings (directive 7), block 54 (the session's pages), the pipeline side (P1, P2), then the change report. |
 | 2026-12-01 | v4. Blocks 68 and 72 merged; block 73 running; the independent check running; SPEC entries of 52, 53, 73 written. |
 | 2026-12-01 | v3. Blocks 50, 51, 60, 61, 65 (with the session), 70, 71 merged; 68 and 72 running; the front end's pages split into 52, 53, 54 over the drawings of block 72. Decisions logged: D-226, D-227, D-228. |
 | 2026-11-30 | v2. State after the merges of 55, 56, 59, 61, 64, 65, 67, 69; the viewer split into waves V1 to V5 (blocks 67 to 71, 50, 51-54); the server's framework. |
@@ -36,9 +38,10 @@ passed.
 | V4 | 50 | the server and the command `view` | server.py | impl (fake engines only) | c0a9e84 |
 | V5 | 51 | the application's frame (runtime, client, data layer, shell) | sbitool/web/ | impl | a268165 |
 | V6 | 72 | the panels' drawings (`window.SbiDraw`) | web/draw.js | impl | 5b7b48d |
-| V7 | 73 | two additions to the engine (the whole-well histogram; the compliance sidecar by its path) | analysis.py, workbench.py, server.py, web/draw.js | implementer running (worktree wt-v-73 at 55be4a9) | - |
-| V7 | 52 | the data-analysis layout on recordings | web/pages/analysis.dc.html | SPEC written; starts after 73 merges | - |
-| V7 | 53 | the preprocessing workbench on recordings | web/pages/workbench.dc.html | SPEC written; starts after 73 merges | - |
+| V7 | 73 | two additions to the engine (the whole-well histogram; the compliance sidecar by its path) | analysis.py, workbench.py, server.py, web/draw.js | impl | 2dfce5d |
+| V7 | 74 | the electrodes' status (hand, below, above; D-224, D-229) and four additions the pages need | panels.py, workbench.py, server.py, recmeta.py, web/draw.js | impl; the drawings' browser check T72c NOT RUN after it (with the user) | b035587, e271ef3 |
+| V7 | 52 | the data-analysis layout on recordings | web/pages/analysis.dc.html | implementer running (worktree wt-v-52 at be9ae01, branch wip/tool-block-52) | - |
+| V7 | 53 | the preprocessing workbench on recordings | web/pages/workbench.dc.html | implementer running (worktree wt-v-53 at be9ae01, branch wip/tool-block-53) | - |
 | V8 | 54 | the session's pages (result, windows, model; the expert's and author's panels) | web/pages/session.dc.html | outline only | - |
 | - | - | the engines use the store (58) and the progress record (71) in the session; the builder, the arms, the guided flows of the prototypes | - | not planned in detail yet | - |
 | P | P1 | `mfr_max` on the real arm of the Sbi-extractor (cohort field, fragment, manifest; recorded on the sim arm, D-227) | Sbi-extractor repo (branch feat/real-arm-parity); `hpc/dsn/cohort.py` on `sci/pipeline` | no SPEC entry yet | - |

@@ -287,6 +287,50 @@ check('block 73: the histogram under the density, its bars count / (n x width) o
   });
 });
 
+check('block 74: the bars alone (no curve) on the histogram\'s own axes, count / (n x width); neither: the "no value" line', function () {
+  const top = RECT.y + 22, base = RECT.y + RECT.h - 40;
+  const cases = [
+    { counts: [2, 0, 5, 1], edges: [1, 1.5, 2, 2.5, 3], n: 8 },
+    { counts: Int32Array.from([4]), edges: Float64Array.from([6.5, 7.5]), n: 4 },          // all values equal
+    { counts: [1, 3, 0, 6, 2], edges: [-4, -1, 0.5, 2, 3, 10], n: 12 }                      // unequal widths
+  ];
+  cases.forEach(function (H, ci) {
+    const ctx = recorder();
+    const st = { '1': { rate_hz: 1.2 }, '2': { rate_hz: 2.9 }, '3': { rate_hz: null } };
+    const r = D.density(ctx, RECT, { kde: null, histogram: H, statistics: st }, { colors: C, stat: 'rate_hz', label: 'Firing rate [Hz]' });
+    const k = Array.from(H.counts), e = Array.from(H.edges), d = k.map(function (c, j) { return c / (H.n * (e[j + 1] - e[j])); });
+    const fm = Math.max.apply(null, d), ppu = (base - top) / fm, X = D.linear(e[0], e[e.length - 1], RECT.x + 14, RECT.x + RECT.w - 14);
+    near(r.fmax, fm, 1e-12, 'scale top = the largest density ' + ci);
+    ok(r.curve.length === 0 && !ctx.ops.some(function (o) { return o.op === 'stroke' && o.s.strokeStyle === C.ink && o.s.lineWidth === 1.6; }), 'no curve ' + ci);
+    ok(r.bars.length === k.length && r.n === H.n, 'one bar per bin, n ' + ci);
+    const rects = ctx.ops.filter(function (o) { return o.op === 'fillRect' && o.s.fillStyle === C.accent3; });
+    ok(rects.length === k.filter(function (c) { return c > 0; }).length, 'a rectangle per non-empty bin ' + ci);
+    let q = 0;
+    r.bars.forEach(function (b, j) {
+      near(base - b.y0, d[j] * ppu, 1e-9, 'bar height ' + ci + '/' + j); near(b.x0, X(e[j]), 1e-9); near(b.x1, X(e[j + 1]), 1e-9);
+      if (!k[j]) return; const o = rects[q++];
+      near(o.h, d[j] * ppu, 1e-9, 'drawn height ' + ci + '/' + j); near(o.y + o.h, base, 1e-9, 'on the base line');
+    });
+    // the tallest bar reaches the top; the axis runs from the first edge to the last
+    near(Math.min.apply(null, r.bars.map(function (b) { return b.y0; })), top, 1e-9, 'tallest at the top ' + ci);
+    near(r.bars[0].x0, RECT.x + 14, 1e-9); near(r.bars[r.bars.length - 1].x1, RECT.x + RECT.w - 14, 1e-9);
+    const texts = ctx.ops.filter(function (o) { return o.op === 'fillText'; }).map(function (o) { return o.t; });
+    ok(texts.indexOf('n ' + H.n) >= 0, 'n written ' + ci);
+    ok(r.rug.length === 2, 'rug: the two defined values ' + ci);
+    r.rug.forEach(function (g) { near(g.x, X(g.v), 1e-9, 'rug on the bars\' scale'); });
+    // the pointer reads the bar's density
+    const j = d.indexOf(fm), h = r.at((r.bars[j].x0 + r.bars[j].x1) / 2, (top + base) / 2);
+    ok(h && Math.abs(h.f - fm) < 1e-12, 'at() gives the bar\'s density ' + ci);
+  });
+  // neither: the "no value" line, nothing else
+  [{ kde: null }, { kde: null, histogram: null }, {}].forEach(function (data, ci) {
+    const ctx = recorder(), r = D.density(ctx, RECT, data, { colors: C });
+    const texts = ctx.ops.filter(function (o) { return o.op === 'fillText'; });
+    ok(r.curve.length === 0 && r.bars.length === 0 && texts.length === 1 && /no curve/.test(texts[0].t) && r.at(1, 1) === null, 'no value line ' + ci);
+    ok(!ctx.ops.some(function (o) { return (o.op === 'fillRect' && o.s.fillStyle === C.accent3) || o.op === 'stroke'; }), 'no bar, no line ' + ci);
+  });
+});
+
 // ------------------------------------------------------------------ the server's own data (optional fixture)
 const fixture = process.argv[2];
 if (fixture) {

@@ -19,6 +19,13 @@ Checks
                            order gives the other order; the raw recording []; is_filtered False,
                            True after the band-pass; a recording read back from a folder saved by
                            the library (stated: what the library records)
+    test_t74e_calls_reprs  block 74: every key of "calls" is a key of the metadata (its dotted
+                           path); each call equal to the one the test writes for it and spelled
+                           as an "items" key of meta_labels.json where the table has it (the
+                           calls the table lacks listed here); "reprs" equal to repr of the
+                           library's own return values for the scalar values, and none for
+                           the containers; with two segments and a times' origin, and with a
+                           probe group of two probes; an interfaces.Recording has neither key
     test_t69e_tool_and_refusals
                            an interfaces.Recording gives the tool's fields (signal_unit None
                            without `signal`, the unit with one); another object is refused by
@@ -67,7 +74,9 @@ BAND = {"name": "bandpass_filter",
         "params": {"freq_min": 300.0, "freq_max": 3000.0, "filter_order": 2}}
 CMR_ROW = {"name": "common_reference", "params": {"operator": "median", "by": "probe_row"}}
 
-SI_GROUPS = {"spikeinterface", "recording", "channels", "annotations", "probe", "provenance"}
+# [block 74 amends block 69: metadata(obj) of a SpikeInterface recording gains "calls" and "reprs"]
+SI_GROUPS = {"spikeinterface", "recording", "channels", "annotations", "probe", "provenance",
+             "calls", "reprs"}
 REC_KEYS = {"class", "n_channels", "n_segments", "n_samples", "sampling_frequency_hz",
             "duration_s", "dtype", "memory_bytes", "scaleable_to_uV"}
 PROBE_KEYS = {"manufacturer", "model_name", "si_units", "ndim", "n_contacts", "contact_shapes",
@@ -371,6 +380,141 @@ def test_t69e_tool_and_refusals():
         pass
     else:
         raise AssertionError("a sorting is not refused")
+
+
+# the calls of metadata() that meta_labels.json's "items" do not hold (block 74)
+CALLS_NOT_IN_TABLE = {
+    "[get_num_samples(segment_index=s) for s in range(get_num_segments())]",
+    "get_property('quality')",
+    "get_annotation('experimenter')",
+    "get_annotation('session_id')",
+    "to_dict(recursive=True)",
+}
+
+
+def _at(md, dotted):
+    """The value at a dotted key of the metadata (dict keys, list indices)."""
+    node = md
+    for part in dotted.split("."):
+        if isinstance(node, list):
+            assert part.isdigit() and int(part) < len(node), (dotted, part)
+            node = node[int(part)]
+        else:
+            assert isinstance(node, dict) and part in node, (dotted, part)
+            node = node[part]
+    return node
+
+
+def _expected_calls(rec):
+    """{dotted key: (call, the library's own return value, scalar)} written here, independently
+    of recmeta, for the keys metadata() holds of `rec`."""
+    out = {"recording.class": ("type(recording).__name__", type(rec).__name__, True),
+           "recording.n_channels": ("get_num_channels()", rec.get_num_channels(), True),
+           "recording.n_segments": ("get_num_segments()", rec.get_num_segments(), True),
+           "recording.n_samples": ("get_num_samples()", rec.get_num_samples(segment_index=0),
+                                   True),
+           "recording.sampling_frequency_hz": ("get_sampling_frequency()",
+                                               rec.get_sampling_frequency(), True),
+           "recording.duration_s": ("get_duration()", rec.get_duration(segment_index=0), True),
+           "recording.dtype": ("get_dtype()", rec.get_dtype(), True),
+           "recording.memory_bytes": ("get_total_memory_size()", rec.get_total_memory_size(),
+                                      True),
+           "recording.scaleable_to_uV": ("has_scaleable_traces()", rec.has_scaleable_traces(),
+                                         True),
+           "channels.ids": ("get_channel_ids()", rec.get_channel_ids(), False),
+           "provenance": ("to_dict(recursive=True)", None, False)}
+    if rec.get_num_segments() > 1:
+        out["recording.samples_per_segment"] = (
+            "[get_num_samples(segment_index=s) for s in range(get_num_segments())]", None, False)
+    info = rec.get_time_info(segment_index=0)
+    if info.get("t_start") is not None or info.get("time_vector") is not None:
+        out["recording.t_start_s"] = ("get_start_time()", rec.get_start_time(segment_index=0),
+                                      True)
+    for k in rec.get_property_keys():
+        out["channels.properties." + k] = ("get_property('%s')" % k, rec.get_property(k), False)
+    for k in rec.get_annotation_keys():
+        out["annotations." + k] = ("get_annotation('%s')" % k, rec.get_annotation(k), True)
+    if rec.has_probe():
+        probes = rec.get_probegroup().probes
+        for i, pr in enumerate(probes):
+            via = "get_probe()" if len(probes) == 1 else "get_probegroup().probes[%d]" % i
+            pre = "probe.%d." % i
+            for key, attr, val, scalar in (
+                    ("manufacturer", "manufacturer", pr.manufacturer, True),
+                    ("model_name", "model_name", pr.model_name, True),
+                    ("si_units", "si_units", pr.si_units, True),
+                    ("ndim", "ndim", pr.ndim, True),
+                    ("n_contacts", "get_contact_count()", pr.get_contact_count(), True),
+                    ("contact_shapes", "contact_shapes (distinct)", pr.contact_shapes, False),
+                    ("contact_shape_params", "contact_shape_params (distinct)",
+                     pr.contact_shape_params, False),
+                    ("planar_contour", "probe_planar_contour", pr.probe_planar_contour, False),
+                    ("device_channel_indices", "device_channel_indices",
+                     pr.device_channel_indices, False),
+                    ("annotations", "annotations", pr.annotations, False)):
+                if key in ("manufacturer", "model_name") and val is None:
+                    continue
+                out[pre + key] = (via + "." + attr, val, scalar)
+    return out
+
+
+def test_t74e_calls_reprs():
+    """calls and reprs of metadata() (block 74)."""
+    _need_si()
+    import probeinterface
+    from sbitool import recmeta as M
+    with open(os.path.join(_REPO, "sbitool", "web", "shared", "meta_labels.json")) as fh:
+        table = json.load(fh)["items"]
+    assert not CALLS_NOT_IN_TABLE & set(table), CALLS_NOT_IN_TABLE & set(table)
+    one, _ = _recording()
+    two_seg, _ = _recording(t_starts=[3.5, 10.0], n_seg=2)
+    multi, _ = _recording(probe=False)
+    pa, pb = _probe(), _probe()
+    pa = pa.get_slice(np.arange(6))
+    pb = pb.get_slice(np.arange(6, NC))
+    pb.model_name = "second"
+    pa.set_device_channel_indices(np.arange(6))
+    pb.set_device_channel_indices(np.arange(6, NC))
+    pg = probeinterface.ProbeGroup()
+    pg.add_probe(pa)
+    pg.add_probe(pb)
+    multi.set_probegroup(pg)
+    bare, _ = _recording(probe=False, gains=False, extra=False)
+    n_calls = n_reprs = 0
+    lacking = set()
+    for rec in (one, two_seg, multi, bare):
+        md = M.metadata(rec)
+        _dumps(md)
+        calls, reprs = md["calls"], md["reprs"]
+        exp = _expected_calls(rec)
+        assert set(calls) == set(exp), (sorted(set(calls) ^ set(exp)))
+        for key, call in calls.items():
+            _at(md, key)                                       # a key of the metadata
+            assert call == exp[key][0], (key, call, exp[key][0])
+            if call not in table:
+                lacking.add(call)
+                assert call in CALLS_NOT_IN_TABLE or call.startswith("get_probegroup().probes["), \
+                    "a call neither in the table nor listed as lacking: %r" % call
+            n_calls += 1
+        want_reprs = {k: repr(v[1]) for k, v in exp.items() if v[2]}
+        assert reprs == want_reprs, sorted(set(reprs.items()) ^ set(want_reprs.items()))
+        n_reprs += len(reprs)
+        assert all(isinstance(v, str) for v in reprs.values())
+    md = M.metadata(two_seg)
+    assert md["reprs"]["recording.t_start_s"] == repr(two_seg.get_start_time(segment_index=0))
+    assert md["reprs"]["recording.dtype"] == repr(two_seg.get_dtype()) == "dtype('float32')"
+    assert md["calls"]["recording.samples_per_segment"].startswith("[get_num_samples(")
+    md = M.metadata(multi)
+    assert md["calls"]["probe.1.model_name"] == "get_probegroup().probes[1].model_name"
+    assert md["reprs"]["probe.1.model_name"] == "'second'"
+    from sbitool.interfaces import Recording
+    tool = Recording("r", {0: np.array([1, 2], dtype=np.int64)}, 1e4, 20000)
+    assert "calls" not in M.metadata(tool) and "reprs" not in M.metadata(tool)
+    print("[T74e] %d calls over 4 recordings (one probe, two segments with an origin, a group of "
+          "two probes, bare): each a key of the metadata, each as written here, spelled as the "
+          "table's where it has it; the table lacks %d: %s; %d reprs equal to repr of the "
+          "library's own values; an interfaces.Recording has neither"
+          % (n_calls, len(lacking), sorted(lacking), n_reprs))
 
 
 CHECKS = [(n, f) for n, f in sorted(globals().items()) if n.startswith("test_") and callable(f)]
