@@ -45,7 +45,7 @@ METHODS = {
     "workbench": ("recordings", "open", "describe", "metadata", "chain", "settings",
                   "set_settings", "raw_view", "detect", "spikes", "statistics", "bursts", "isi",
                   "kde", "histogram", "map", "boxes", "regions", "trace", "window_bands",
-                  "configuration", "compliance", "state"),
+                  "configuration", "compliance", "state", "status", "burst_sizes"),
     "session": ("describe", "spikes", "statistics", "bursts", "set_excluded", "excluded",
                 "subregions", "traces", "windows", "infer"),
 }

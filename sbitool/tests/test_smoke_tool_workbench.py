@@ -44,6 +44,18 @@ Checks
                              values kde takes (the excluded left out); compliance
                              with sidecar_path equal to sidecar= for the same object
                              (a shard_*.json and another file), and its refusals
+    test_t74c_status         block 74: status() equal to block 70's status with the
+                             settings (whole; over the preview's span when only a preview
+                             is in force); with thresholds that put electrodes below and
+                             above, the map's M is 0 exactly at the electrodes not "ok",
+                             and the map, kde, histogram and boxes (each recording by its
+                             own status) equal block 70 / 67 called with that set,
+                             "status_scope" present; burst_sizes equal to block 70's;
+                             boxes with a selection equal to block 70 on that selection
+                             (an id a recording lacks ignored), its refusals
+    [block 74 corrects block 68: in T68f, T68g and T73b the map, kde, histogram and boxes are
+    compared with block 70 / 67 called with the electrodes not "ok" (panels.status) instead
+    of the hand-excluded ones, and "status_scope" is checked and set aside]
 
 Run
     PYTHONDONTWRITEBYTECODE=1 SBIX_CLONE=/path/to/Sbi-extractor \
@@ -235,6 +247,24 @@ def _same(a, b, where="value"):
         assert a == b and type(a) is type(b) or (a == b and isinstance(a, (int, float))
                                                   and isinstance(b, (int, float))), \
             "%s: %r vs %r" % (where, a, b)
+
+
+def _scoped(d, scope):
+    """d without its "status_scope" (block 74), which must be `scope`; None
+    stays None."""
+    if d is None:
+        return None
+    assert d.get("status_scope") == scope, (d.get("status_scope"), scope)
+    d = dict(d)
+    del d["status_scope"]
+    return d
+
+
+def _not_ok(rec, extraction, hand, t0=None, t1=None):
+    """The electrodes whose block 74 status is not "ok" (panels.status)."""
+    from sbitool import panels
+    st = panels.status(rec, extraction, excluded=hand, t0=t0, t1=t1)
+    return sorted(e for e, v in st["status"].items() if v != "ok")
 
 
 def _view_loops(tr, k0, cols):
@@ -585,6 +615,11 @@ def test_t68f_panels():
     A, B = wb._open["rec_A"].whole, wb._open["rec_B"].whole
     s = wb.settings()
     bu = s["bursts"]
+    # [block 74 corrects block 68] the map, kde and boxes leave out every electrode whose status is
+    # not "ok" (here the hand-excluded 2 and any outside the default rate thresholds)
+    nok_A = _not_ok(A, s["extraction"], [2])
+    nok_B = _not_ok(B, s["extraction"], [2])
+    assert 2 in nok_A and 2 in nok_B
     n = 0
     for (t0, t1) in ((None, None), (0.5, 3.25), (1.0, 1.4)):
         _same(wb.statistics(t0, t1), panels.statistics(A, t0, t1, bursts=bu), "statistics")
@@ -597,21 +632,21 @@ def test_t68f_panels():
         for stat in ("rate_hz", "snr", "burst_count"):
             st = panels.statistics(A, t0, t1, bursts=bu)
             vals = {e: v[stat] for e, v in st.items()}
-            _same(wb.map(stat, t0, t1, px_per_pitch=4, smooth_um=10.0),
-                  panels.map(A, vals, excluded=[2], px_per_pitch=4, smooth_um=10.0), "map")
-            _same(wb.kde(stat, t0, t1, c=0.8),
-                  analysis.kde([vals[e] for e in sorted(vals) if e != 2], c=0.8), "kde")
+            _same(_scoped(wb.map(stat, t0, t1, px_per_pitch=4, smooth_um=10.0), "whole"),
+                  panels.map(A, vals, excluded=nok_A, px_per_pitch=4, smooth_um=10.0), "map")
+            _same(_scoped(wb.kde(stat, t0, t1, c=0.8), "whole"),
+                  analysis.kde([vals[e] for e in sorted(vals) if e not in nok_A], c=0.8), "kde")
             n += 2
         n += 5
     nb = sum(v.size for v in panels.bursts(A, bursts=bu).values()) // 2
     # boxes: rec_B is the shorter, clipped at 2.5 s
     bx = wb.boxes(["rate_hz", "amp_median"], names=["rec_B", "rec_A"], t0=1.0, t1=3.5)
     ref = panels.boxes([A, B], 1.0, 3.5, ["rate_hz", "amp_median"], bursts=bu,
-                       excluded={"rec_A": [2], "rec_B": [2]})
+                       excluded={"rec_A": nok_A, "rec_B": nok_B})
     _same(bx, ref, "boxes")
     assert bx["spans"] == {"rec_A": [1.0, 3.5], "rec_B": [1.0, 2.5]}, bx["spans"]
     _same(wb.boxes(["n"]), panels.boxes([A], 0.0, 4.0, ["n"], bursts=bu,
-                                        excluded={"rec_A": [2]}), "boxes default")
+                                        excluded={"rec_A": nok_A}), "boxes default")
     left = wb.boxes(["n"], names=["rec_A", "rec_B"], t0=3.0, t1=4.0)
     assert left["spans"]["rec_B"] is None
     ext = panels.configuration(A, {"detection": s["detection"],
@@ -660,7 +695,8 @@ def test_t68g_spike_trains():
     _same(ts.bursts(), panels.bursts(ref, bursts=bu), "bursts")
     _same(ts.isi([0]), panels.isi(ref, [0]), "isi")
     vals = {e: v["rate_hz"] for e, v in panels.statistics(ref, bursts=bu).items()}
-    _same(ts.map("rate_hz"), panels.map(ref, vals, excluded=[7]), "map")
+    nok = _not_ok(ref, s["extraction"], [7])           # [block 74 corrects block 68]
+    _same(_scoped(ts.map("rate_hz"), "whole"), panels.map(ref, vals, excluded=nok), "map")
     ext = panels.configuration(ref, {"detection": s["detection"],
                                      "extraction": dict(s["extraction"], preprocessing=None)})
     assert ext["detection"] is None
@@ -669,7 +705,7 @@ def test_t68g_spike_trains():
     _same(ts.trace(), panels.trace(ref, ext, excluded=[7]), "trace")
     _same(ts.window_bands(), panels.window_bands(ref.duration_s, 0.02, 10), "bands")
     _same(ts.boxes(["n"]), panels.boxes([ref], 0.0, ref.duration_s, ["n"], bursts=bu,
-                                        excluded={"trains_C": [7]}), "boxes")
+                                        excluded={"trains_C": nok}), "boxes")
     assert ts.metadata()["spikeinterface"] is False and ts.chain() == []
     assert ts.state()["steps"][0]["scope"] == "whole"
     print("[T68g] trains_C refuses raw_view and detect (x2); statistics, spikes, bursts, isi, "
@@ -727,23 +763,25 @@ def test_t73b_histogram_sidecar():
     wb.detect()
     A = wb._open["rec_A"].whole
     bu = wb.settings()["bursts"]
+    nok = _not_ok(A, wb.settings()["extraction"], [2, 5])    # [block 74 corrects block 68]
     n = 0
     for (t0, t1) in ((None, None), (0.5, 3.25), (1.0, 1.4)):
         st = panels.statistics(A, t0, t1, bursts=bu)
         for stat in ("rate_hz", "snr", "burst_count"):
             vals = {e: v[stat] for e, v in st.items()}
-            kept = [vals[e] for e in sorted(vals) if e not in (2, 5)]
+            kept = [vals[e] for e in sorted(vals) if e not in nok]
             for bins in (20, 1, 7):
                 got = wb.histogram(stat, t0, t1) if bins == 20 else wb.histogram(stat, t0, t1,
                                                                                     bins=bins)
-                _same(got, analysis.histogram(kept, bins=bins), "histogram %s %s" % (stat, bins))
+                _same(_scoped(got, "whole"), analysis.histogram(kept, bins=bins),
+                      "histogram %s %s" % (stat, bins))
                 n += 1
             # the values kde takes are the histogram's: same n
             k = wb.kde(stat, t0, t1)
             h = wb.histogram(stat, t0, t1)
             if k is not None:
                 assert h is not None and h["n"] == k["n"], (stat, t0, t1)
-    assert wb.histogram("rate_hz")["n"] == NC - 2
+    assert wb.histogram("rate_hz")["n"] == NC - len(nok)
     _refused(lambda: wb.histogram("no_such_stat"), "no_such_stat")
     _refused(lambda: wb.histogram("rate_hz", bins=0), "bins")
     _refused(lambda: wb.histogram("rate_hz", bins=2.5), "bins")
@@ -783,6 +821,146 @@ def test_t73b_histogram_sidecar():
           % (n, n_ref + 3))
 
 
+def test_t74c_status():
+    _need()
+    import dataclasses
+    from sbitool import analysis, panels, recordings
+    f = _fixture()
+    # (1) the spike-train recording (rates 13.3 .. 25 Hz, one per electrode): thresholds on two
+    # of its rates (inclusive: those electrodes stay), electrode 0 below, 7 above, 3 by hand
+    ts = _trains_engine()
+    ts.open("trains_C")
+    ref = dataclasses.replace(recordings.read(os.path.join(f["folder"], "trains_C.npz"),
+                                              "spikeinterface", **copy.deepcopy(f["srt_opt"])),
+                              name="trains_C")
+    rates = panels.status(ref, {"mfr_threshold_hz": 0.0})["rate_hz"]
+    lo, hi = rates[1], rates[6]
+    ts.set_settings({"extraction": dict(EXTRACTION, mfr_threshold_hz=lo, mfr_max_hz=hi),
+                     "excluded": [3]})
+    s = ts.settings()
+    ext, bu = s["extraction"], s["bursts"]
+    st = ts.status()
+    _same(st, panels.status(ref, ext, excluded=[3]), "status")
+    assert st["scope"] == "whole" and st["span"] == [0.0, N_TRAINS / FS]
+    assert st["status"] == {0: "below", 1: "ok", 2: "ok", 3: "hand", 4: "ok", 5: "ok", 6: "ok",
+                            7: "above"}, st["status"]
+    assert st["counts"] == {"ok": 5, "hand": 1, "below": 1, "above": 1}, st["counts"]
+    nok = [0, 3, 7]
+    g = panels.grid(ref)
+    n = 0
+    for (t0, t1) in ((None, None), (0.5, 2.25)):
+        stats = panels.statistics(ref, t0, t1, bursts=bu)
+        for stat in ("rate_hz", "burst_count", "isi_cv"):
+            vals = {e: v[stat] for e, v in stats.items()}
+            m = ts.map(stat, t0, t1, px_per_pitch=4)
+            Mz = {e for e, (rr, cc) in g["cell"].items() if m["M"][rr, cc] == 0}
+            undefined = {e for e, v in vals.items() if v is None or v != v}
+            assert Mz == set(nok) | undefined, (sorted(Mz), nok, undefined)
+            _same(_scoped(m, "whole"), panels.map(ref, vals, excluded=nok, px_per_pitch=4), "map")
+            kept = [vals[e] for e in sorted(vals) if e not in nok]
+            _same(_scoped(ts.kde(stat, t0, t1), "whole"), analysis.kde(kept), "kde")
+            _same(_scoped(ts.histogram(stat, t0, t1, bins=5), "whole"),
+                  analysis.histogram(kept, bins=5), "histogram")
+            n += 3
+        _same(ts.burst_sizes(t0, t1), panels.burst_sizes(ref, t0, t1, bursts=bu), "burst sizes")
+        _same(ts.burst_sizes(t0, t1, electrodes=[1, 4]),
+              panels.burst_sizes(ref, t0, t1, bursts=bu, electrodes=[1, 4]), "burst sizes e")
+    _same(ts.boxes(["n"]), panels.boxes([ref], 0.0, ref.duration_s, ["n"], bursts=bu,
+                                        excluded={"trains_C": nok}), "boxes trains")
+    # (2) two raw recordings, each by its own status: rec_A's electrodes all at 3.0 Hz, rec_B's
+    # at 3.6 Hz (the fixture plants as many spikes on each channel)
+    _clear_store()
+    wb = _engine()
+    wb.open("rec_B")
+    wb.open("rec_A")
+    _settings_on(wb)
+    _refused(lambda: wb.status(), "not detected")
+    wb.set_settings({"excluded": [2]})
+    wb.detect()
+    wb.detect(name="rec_B")
+    A, B = wb._open["rec_A"].whole, wb._open["rec_B"].whole
+    bu = wb.settings()["bursts"]
+    every = list(range(NC))
+    n_box = 0
+    for lo, hi, want_A, want_B in ((3.0, 3.0, "ok", "above"), (3.6, None, "below", "ok"),
+                                   (0.1, None, "ok", "ok")):
+        wb.set_settings({"extraction": {"mfr_threshold_hz": lo, "mfr_max_hz": hi}})
+        ext = wb.settings()["extraction"]
+        sa = wb.status()
+        _same(sa, panels.status(A, ext, excluded=[2]), "status A")
+        assert all(v == ("hand" if e == 2 else want_A) for e, v in sa["status"].items()), sa
+        nok_A = _not_ok(A, ext, [2])
+        nok_B = _not_ok(B, ext, [2])
+        assert len(nok_B) == (NC if want_B != "ok" else 1), nok_B
+        for pick in (None, [0, 1, 3], [2, 5], every, []):
+            got = wb.boxes(["rate_hz", "n"], names=["rec_A", "rec_B"], t0=0.5, t1=3.5,
+                           electrodes=pick)
+            p = set(every) if pick is None else set(pick)
+            refb = panels.boxes([A, B], 0.5, 3.5, ["rate_hz", "n"], bursts=bu,
+                                excluded={"rec_A": sorted(set(nok_A) | (set(every) - p)),
+                                          "rec_B": sorted(set(nok_B) | (set(every) - p))})
+            _same(got, refb, "boxes %r %r" % ((lo, hi), pick))
+            for row in got["stats"]["n"]["rows"]:
+                nk = nok_A if row["recording"] == "rec_A" else nok_B
+                assert set(row["values"]) == p - set(nk), (pick, row["values"])
+            n_box += 1
+    # an id a recording does not hold is ignored for it (rec_B's detection without electrode 7)
+    ext = wb.settings()["extraction"]
+    nok_A = _not_ok(A, ext, [2])
+    o_B = wb._open["rec_B"]
+    keep = [e for e in sorted(B.spikes) if e != 7]
+    B7 = dataclasses.replace(B, spikes={e: B.spikes[e] for e in keep}, positions_um={
+        e: B.positions_um[e] for e in keep} if B.positions_um else None, signal={
+        "unit": B.signal["unit"], "noise_level": {e: B.signal["noise_level"][e] for e in keep},
+        "amplitude": {e: B.signal["amplitude"][e] for e in keep}})
+    assert B7.check() == [], B7.check()
+    saved = (o_B.whole, o_B.ids)
+    o_B.whole, o_B.ids = B7, keep
+    try:
+        got = wb.boxes(["n"], names=["rec_A", "rec_B"], t0=0.5, t1=2.0, electrodes=[7, 1])
+        refb = panels.boxes([A, B7], 0.5, 2.0, ["n"], bursts=bu, excluded={
+            "rec_A": sorted(set(nok_A) | (set(every) - {7, 1})),
+            "rec_B": sorted(set(_not_ok(B7, ext, [2])) | (set(keep) - {7, 1}))})
+        _same(got, refb, "boxes, an id rec_B lacks")
+        assert [sorted(r["values"]) for r in got["stats"]["n"]["rows"]] == [[1, 7], [1]]
+        _refused(lambda: wb.boxes(["n"], names=["rec_B"], t0=0.5, t1=2.0, electrodes=[7]),
+                 "no recording named", "7")
+    finally:
+        o_B.whole, o_B.ids = saved
+    _refused(lambda: wb.boxes(["n"], electrodes=[99]), "no recording named", "99")
+    _refused(lambda: wb.boxes(["n"], electrodes=[True]), "integer")
+    _refused(lambda: wb.boxes(["n"], electrodes=[1.0]), "integer")
+    _refused(lambda: wb.boxes(["n"], electrodes="1"), "list")
+    _refused(lambda: wb.boxes(["n"], electrodes=3), "list")
+    # (3) only a preview in force: the status over the preview's span
+    pv = _engine(use_store=False)
+    pv.open("rec_A")
+    _settings_on(pv)
+    pv.set_settings({"excluded": [2], "extraction": {"mfr_threshold_hz": 1.0, "mfr_max_hz": 5.0}})
+    pv.detect(0.5, 2.0)
+    P_ = pv._open["rec_A"].preview
+    ext = pv.settings()["extraction"]
+    sp = pv.status()
+    _same(sp, panels.status(P_, ext, excluded=[2], t0=0.5, t1=2.0), "preview status")
+    assert sp["scope"] == "span" and sp["span"] == [0.5, 2.0]
+    for e in sorted(P_.spikes):
+        tt = P_.spikes[e] / FS
+        assert sp["rate_hz"][e] == int(np.sum((tt >= 0.5) & (tt < 2.0))) / 1.5
+    nok_P = sorted(e for e, v in sp["status"].items() if v != "ok")
+    vals = {e: v["rate_hz"] for e, v in panels.statistics(P_, 0.5, 2.0, bursts=bu).items()}
+    _same(_scoped(pv.map("rate_hz"), "span"), panels.map(P_, vals, excluded=nok_P), "map span")
+    _same(_scoped(pv.kde("rate_hz", 1.0, 1.5), "span"),
+          analysis.kde([v["rate_hz"] for e, v in panels.statistics(
+              P_, 1.0, 1.5, bursts=bu).items() if e not in nok_P]), "kde span")
+    print("[T74c] trains_C: status equal to block 70's (%s) with thresholds on two rates (%.4g, "
+          "%.4g Hz, inclusive); M = 0 exactly at the electrodes not ok (and the undefined); %d "
+          "map / kde / histogram calls, burst sizes and boxes equal to block 70 / 67 with that "
+          "set, status_scope \"whole\"; rec_A / rec_B boxes by each one's own status under 3 "
+          "threshold pairs x 5 selections (%d cases) equal to block 70, an id rec_B lacks "
+          "ignored; 7 refusals; a preview's status over [0.5, 2.0) by hand, its map and kde "
+          "scope \"span\"" % (st["counts"], rates[1], rates[6], n, n_box))
+
+
 CHECKS = [("test_t68a_listing_open", test_t68a_listing_open),
           ("test_t68b_raw_view", test_t68b_raw_view),
           ("test_t68c_detect", test_t68c_detect),
@@ -791,7 +969,8 @@ CHECKS = [("test_t68a_listing_open", test_t68a_listing_open),
           ("test_t68f_panels", test_t68f_panels),
           ("test_t68g_spike_trains", test_t68g_spike_trains),
           ("test_t68h_state", test_t68h_state),
-          ("test_t73b_histogram_sidecar", test_t73b_histogram_sidecar)]
+          ("test_t73b_histogram_sidecar", test_t73b_histogram_sidecar),
+          ("test_t74c_status", test_t74c_status)]
 
 
 def main():
