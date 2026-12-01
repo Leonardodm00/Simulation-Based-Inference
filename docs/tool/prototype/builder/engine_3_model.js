@@ -289,11 +289,12 @@ function boxOf(filter) {
 function overview() {
   if (view.scene === 'range') { if (!rangeExt) return null;
     return fitView(new T.Box3(new T.Vector3(rangeExt.x0, rangeExt.y0, -0.5), new T.Vector3(rangeExt.x1, rangeExt.y1, 0.5)), RANGE_DIR, 1.05); }
-  var b = boxOf(function (it) { return it.layer === 'main'; }); return b ? fitTight(b, MODEL_DIR, 0.9) : null; }
-function fitTight(box, dir, fill) {  // fitView, then the projected corners of every part centred in the free view and scaled to
+  var inView = function (it) { return it.layer === 'main' || (it.layer === 'ghost' && layerOn('ghost')); };   // the ensemble's members too, when shown
+  var b = boxOf(inView); return b ? fitTight(b, MODEL_DIR, 0.9, inView) : null; }
+function fitTight(box, dir, fill, keep) {  // fitView, then the projected corners of every part centred in the free view and scaled to
   // fill the given share of it (perspective makes the near end larger than the box's centre assumes)
   var v = fitView(box, dir, 1.02), pts = [];
-  for (var k in reg) { var r = reg[k]; if (r.it.layer !== 'main') continue; var bb = new T.Box3().expandByObject(r.obj); if (bb.isEmpty()) continue;
+  for (var k in reg) { var r = reg[k]; if (!keep(r.it)) continue; var bb = new T.Box3().expandByObject(r.obj); if (bb.isEmpty()) continue;
     [bb.min.x, bb.max.x].forEach(function (x) { [bb.min.y, bb.max.y].forEach(function (y) { [bb.min.z, bb.max.z].forEach(function (z) { pts.push(new T.Vector3(x, y, z)); }); }); }); }
   if (!pts.length || !camera.clone) return v;
   var cam = camera.clone(), aw = Math.max(50, size.w - insets.l - insets.r), ah = Math.max(50, size.h - insets.t - insets.b);

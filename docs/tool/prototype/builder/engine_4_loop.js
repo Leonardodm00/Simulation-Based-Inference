@@ -62,6 +62,7 @@ function paletteBasics() {
   scene.background = col(pal.ground); scene.fog.color = col(pal.ground); FOG_U.uFogColor.value = col(pal.ground);
   var bare = view.scene === 'range';   // the range is drawn on an empty ground: no grid, no shadows
   floor.material.opacity = pal.dark || bare ? 0 : 0.1; grid.visible = pal.dark && !bare;
+  floor.visible = !bare;   // the shadow floor writes depth: in the range scene it would hide what lies below y = 0
   gridMat.uniforms.uColor.value = pal.dark ? mixc(pal.ground, pal.ink, 0.22) : col(pal.line);
   hemi.intensity = pal.dark ? 0.45 : 0.8; sun.intensity = pal.dark ? 0.9 : 1.6;
   scene.environmentIntensity = pal.dark ? 0.35 : 0.85;

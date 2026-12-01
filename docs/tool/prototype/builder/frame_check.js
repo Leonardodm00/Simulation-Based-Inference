@@ -300,14 +300,14 @@ if (c._eng) {
   // V4.3 framing: at 1440 x 900 with the panels' insets, the pair fills most of the free view and stays inside it
   const T3 = window.THREE, aw = [404, 1440 - 368], ah = [140, 900 - 104];
   const scr = layer => { const cam = c._eng._t.camera; cam.updateMatrixWorld(); const reg = c._eng._t.reg; let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
-    Object.keys(reg).forEach(k => { const r = reg[k]; if (r.it.layer !== layer || k.indexOf('lab:') === 0 || !r.obj.visible) return; const b = new T3.Box3().expandByObject(r.obj);
+    Object.keys(reg).forEach(k => { const r = reg[k]; if ([].concat(layer).indexOf(r.it.layer) < 0 || k.indexOf('lab:') === 0 || !r.obj.visible) return; const b = new T3.Box3().expandByObject(r.obj);
       [b.min.x, b.max.x].forEach(x => [b.min.y, b.max.y].forEach(y => [b.min.z, b.max.z].forEach(z => { const v = new T3.Vector3(x, y, z).project(cam);
         const px = (v.x + 1) / 2 * 1440, py = (1 - v.y) / 2 * 900; x0 = Math.min(x0, px); x1 = Math.max(x1, px); y0 = Math.min(y0, py); y1 = Math.max(y1, py); }))); });
     return { x0, x1, y0, y1, fw: (x1 - x0) / (aw[1] - aw[0]), fh: (y1 - y0) / (ah[1] - ah[0]) }; };
   tickE(60); { const q = scr('range');
     need(q.fw > 0.8 && q.fh > 0.6 && q.x0 >= aw[0] - 2 && q.x1 <= aw[1] + 2 && q.y0 >= ah[0] - 2 && q.y1 <= ah[1] + 2, 'V4.3: the two outlines fill the free view (' + JSON.stringify(q) + ')'); }
   V().showInstance(); tickE(60);
-  { const q = scr('main'); need(Math.max(q.fw, q.fh) > 0.75 && q.x0 >= aw[0] - 4 && q.x1 <= aw[1] + 4 && q.y0 >= ah[0] - 4 && q.y1 <= ah[1] + 4, 'V4.5: the instance at rest fills the free view (' + JSON.stringify(q) + ')'); }
+  { const q = scr(['main', 'ghost']); need(Math.max(q.fw, q.fh) > 0.75 && q.x0 >= aw[0] - 4 && q.x1 <= aw[1] + 4 && q.y0 >= ah[0] - 4 && q.y1 <= ah[1] + 4, 'V4.5: the instance at rest fills the free view (' + JSON.stringify(q) + ')'); }
   need(c._eng.scene() === 'model' && shown('range') === 0 && shown('main') > 10, 'V4.4: the instance alone (' + shown('range') + ' range, ' + shown('main') + ' model)');
   need(c._eng._t.cur.A.hp.d === c.state.inst.d && c._eng._t.cur.A.hp.E === c.state.inst.E, 'V4.4: the drawing is the instance');
   V().instAnother(); tickE(60); need(c._eng._t.cur.A.hp._seed === c.state.inst._seed && shown('range') === 0, 'V4.4: another instance drawn, still alone');
