@@ -21,6 +21,10 @@ constructor(props) {
     exSel: null, shared: null, sharedErr: null, copied: false };
   this._cv = {}; this._refs = {}; this._hits = {}; this._specs = {}; this._last = {}; this._geo = {}; this._t0 = 0; this._raf = 0;
   this._diag = { calls: [], panels: {}, drawn: {}, headline: null, windows: null, result: null };
+  // for the checks: the client point of electrode e on a device drawing (its hit regions)
+  this._diag.cellXY = function (id, e) { var h = self._hits[id], el = self._cv[id]; if (!h || !h.cells || !el) return null; var q = h.cells.filter(function (c) { return +c.e === +e; })[0]; if (!q) return null;
+    var r = el.getBoundingClientRect(); return { x: r.left + q.x, y: r.top + q.y }; };
+  this._diag.busy = function () { return self._busy(); };
   if (typeof window !== 'undefined') { window.__app = window.__app || {}; window.__app.session = this._diag; }
   this.setRoot = function (el) { self._root = el; };
   this.setScroll = function (el) { self._scroll = el; };
@@ -46,7 +50,6 @@ constructor(props) {
   this.exclReset = function () { self._setExcluded([]); };
   this.setNpost = function (e) { self._draft('n_post', e); };
   this.setSeed = function (e) { self._draft('seed', e); };
-  this.setBatch = function (e) { self._draft('batch', e); };
   this.run = function () { self._run(); };
   this.setPairX = function (e) { self.setState({ pairX: +e.target.value }); };
   this.setPairY = function (e) { self.setState({ pairY: +e.target.value }); };
@@ -92,16 +95,16 @@ _dn(s) { var S = this.state.shared, N = S ? S.names : null; if (typeof s !== 'st
   keys.forEach(function (k) { if (s.indexOf(k) >= 0) s = s.split(k).join(C[k].label || k); }); return s; }
 
 // ------------------------------------------------------------------ numbers as text (G4b)
-_f3(v) { if (v === null || v === undefined || (typeof v === 'number' && !isFinite(v))) return '–'; if (typeof v !== 'number') return String(v); return String(Number(v.toPrecision(3))); }
-_f6(v) { if (v === null || v === undefined || (typeof v === 'number' && !isFinite(v))) return '–'; if (typeof v !== 'number') return String(v); return String(Number(v.toPrecision(6))); }
-_count(n) { return String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ' '); }
+_f3(v) { if (v === null || v === undefined || (typeof v === 'number' && !isFinite(v))) return '\u2013'; if (typeof v !== 'number') return String(v); return String(Number(v.toPrecision(3))); }
+_f6(v) { if (v === null || v === undefined || (typeof v === 'number' && !isFinite(v))) return '\u2013'; if (typeof v !== 'number') return String(v); return String(Number(v.toPrecision(6))); }
+_count(n) { return String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, '\u2009'); }
 _s(t) { return this._f6(t) + ' s'; }
-_dur(s) { if (s === null || s === undefined || !isFinite(s)) return '–'; if (s < 60) return (s < 10 ? s.toFixed(1) : String(Math.round(s))) + ' s'; var m = s / 60; return (m < 10 ? m.toFixed(1) : String(Math.round(m))) + ' min'; }
+_dur(s) { if (s === null || s === undefined || !isFinite(s)) return '\u2013'; if (s < 60) return (s < 10 ? s.toFixed(1) : String(Math.round(s))) + ' s'; var m = s / 60; return (m < 10 ? m.toFixed(1) : String(Math.round(m))) + ' min'; }
 _unit(u) { return !u || u === '1' ? 'no unit' : u; }
-_plain(v) { var self = this; if (v === null || v === undefined) return '–'; if (v === true) return 'yes'; if (v === false) return 'no';
+_plain(v) { var self = this; if (v === null || v === undefined) return '\u2013'; if (v === true) return 'yes'; if (v === false) return 'no';
   if (typeof v === 'number') return Number.isInteger(v) && Math.abs(v) >= 1000 ? this._count(v) : this._f6(v);
   if (typeof v === 'string') return this._dn(v);
-  if (Array.isArray(v)) { if (!v.length) return 'none'; if (v.length > 12) return this._count(v.length) + ' values'; return v.map(function (x) { return typeof x === 'object' && x !== null ? self._dn(JSON.stringify(x)) : self._plain(x); }).join(', '); }
+  if (Array.isArray(v)) { if (!v.length) return 'none'; if (v.length > 12) return this._count(v.length) + ' values'; return v.map(function (x) { return typeof x === 'object' && x !== null && !Array.isArray(x) ? Object.keys(x).map(function (k) { return self._pretty(k) + ' ' + self._plain(x[k]); }).join(' \u00b7 ') : self._plain(x); }).join(', '); }
   if (v.shape) return v.shape.join(' x ') + ' values';
   return this._dn(JSON.stringify(v)); }
 _pretty(k) { var s = String(k).replace(/_/g, ' '); return s.charAt(0).toUpperCase() + s.slice(1); }
@@ -179,14 +182,14 @@ _intOr(s, dflt) { if (s === '' || s === null || s === undefined) return dflt; va
 _run() { var self = this, sp = this._span(); if (!sp || this.state.running) return;
   var S = this._sample(), args = Object.assign({}, this._spanArgs()), dr = this.state.drafts;
   var np = this._intOr(dr.n_post, null); if (np !== null) args.n_post = np;
-  if (this._li() >= 2) { var sd = this._intOr(dr.seed, null); if (sd !== null) args.seed = sd; var bt = this._intOr(dr.batch, null); if (bt !== null && bt !== S.batch_rows) args.batch = bt; }
+  if (this._li() >= 2) { var sd = this._intOr(dr.seed, null); if (sd !== null) args.seed = sd; }
   var seen = {}, runs = this.state.runs + 1;
   this.setState({ running: true, runErr: null, prog: null, seen: seen, finished: null, staleNote: null, runs: runs });
   this._job('infer', args, function (rec) { if (!rec) return; var sn = Object.assign({}, self.state.seen); if (rec.stage) sn[rec.stage_index] = rec.stage; self.setState({ prog: rec, seen: sn }); })
     .then(function (res) { self._inv(['ss-wps', 'ss-wp', 'ss-repro']); self._diag.result = res;
       self.setState({ running: false, result: res, resultSpan: sp.slice(), finished: self.state.prog ? self.state.prog.elapsed_s : null, winSel: 0 }); },
       function (err) { self.setState({ running: false, runErr: self._line(err), prog: null }); }); }
-_SENT() { return { infer: 'Drawing each window’s posterior with the model’s networks', windows: 'Cutting the span into windows' }; }
+_SENT() { return { infer: 'Drawing each window\u2019s posterior with the model\u2019s networks', windows: 'Cutting the span into windows' }; }
 _progVals() {
   var s = this.state, P = s.prog, li = this._li(), self = this;
   if (!s.running && !(s.finished !== null && s.result)) return { on: false, sentence: '', time: '', pct: '0%', stages: [], counts: '', detail: [], detailNote: '' };
@@ -197,7 +200,7 @@ _progVals() {
   var stages = []; for (var i = 1; i <= n; i++) stages.push({ label: s.seen[i] || 'stage ' + i, cur: i === k ? 'step' : 'false' });
   var det = P.detail && typeof P.detail === 'object' ? Object.keys(P.detail).map(function (q) { return { k: self._pretty(q), v: self._plain(P.detail[q]) }; }) : [];
   return { on: true, sentence: this._SENT()[P.operation] || P.operation, time: rem, pct: (100 * ((k - 1) + frac) / n).toFixed(1) + '%', stages: li >= 1 ? stages : [],
-    counts: 'Stage ' + k + ' of ' + n + ': ' + (P.stage || '') + ' · ' + (P.done || 0) + ' of ' + (P.total === null || P.total === undefined ? 'an unknown number' : (P.total_is_bound ? 'at most ' : '') + P.total) + ' · ' + this._dur(P.elapsed_s) + ' elapsed',
+    counts: 'Stage ' + k + ' of ' + n + ': ' + (P.stage || '') + ' \u00b7 ' + (P.done || 0) + ' of ' + (P.total === null || P.total === undefined ? 'an unknown number' : (P.total_is_bound ? 'at most ' : '') + P.total) + ' \u00b7 ' + this._dur(P.elapsed_s) + ' elapsed',
     detail: det, detailNote: det.length ? '' : 'The engine reports no live numbers and no log lines for this operation.' }; }
 
 // ------------------------------------------------------------------ canvases (SbiDraw; the waiting mark of block 51, V7)
@@ -264,7 +267,7 @@ renderVals() {
   var self = this, s = this.state, li = this._li(), step = this._step(), d = this._desc(), C = this._C(), T = this._T(), sp = this._span();
   var descE = this._get('ss-desc?', 'describe', {}), rec = d ? d.recording : null, B = d ? d.bundle : null, card = B && B.card ? B.card : {};
   var steps = this._STEPS(), si = steps.map(function (q) { return q[0]; }).indexOf(step);
-  var show = {}; steps.forEach(function (q) { show[q[0]] = q[0] === step; });
+  var show = { recording: false, regions: false, model: false, inference: false, posterior: false, windows: false, summary: false }; steps.forEach(function (q) { show[q[0]] = q[0] === step; });
   var subs = this._subs(), subsE = this._subsE(), ids = this._ids(), excl = s.excl, R = s.result, model = li >= 1 ? this._model() : null, modelE = li >= 1 ? this._modelE() : null;
   var view = s.view || (T !== null ? [0, T] : [0, 1]);
   var stat = { rate_hz: ['Rate', 'stat_firing_rate', 'Firing rate', 'Hz'], isi_cv: ['Regularity', 'stat_cv_isi', 'CV of the intervals', ''], n: ['Spikes', 'stat_spike_count', 'Spike count', 'spikes'] };
@@ -325,22 +328,22 @@ renderVals() {
   if (vals) { Object.keys(vals).forEach(function (e) { var v = vals[e]; if (v !== null && v !== undefined && isFinite(v)) { lo = lo === null ? v : Math.min(lo, v); hi = hi === null ? v : Math.max(hi, v); } }); }
   var grad = C && C.seq1 ? 'linear-gradient(90deg, ' + C.seq1.join(', ') + ')' : 'transparent';
   var selSt = stats && s.sel !== null ? stats[s.sel] : null, selSub = subs ? subs.filter(function (q) { return q.members.indexOf(s.sel) >= 0; })[0] : null;
-  var selLine = s.sel === null ? 'Choose an electrode on the probe or the raster.' : 'Electrode ' + s.sel + (selSt ? ' · ' + this._f3(selSt.rate_hz) + ' Hz · ' + selSt.n + ' spikes · CV ' + this._f3(selSt.isi_cv) : '') +
-    (excl.indexOf(s.sel) >= 0 ? ' · excluded' : selSub ? ' · subregion ' + (selSub.index + 1) : subs ? ' · in no subregion' : '');
+  var selLine = s.sel === null ? 'Choose an electrode on the probe or the raster.' : 'Electrode ' + s.sel + (selSt ? ' \u00b7 ' + this._f3(selSt.rate_hz) + ' Hz \u00b7 ' + selSt.n + ' spikes \u00b7 CV ' + this._f3(selSt.isi_cv) : '') +
+    (excl.indexOf(s.sel) >= 0 ? ' \u00b7 excluded' : selSub ? ' \u00b7 subregion ' + (selSub.index + 1) : subs ? ' \u00b7 in no subregion' : '');
   var ext = B ? B.extraction || {} : {}, extKeys = li >= 2 ? Object.keys(ext).sort() : ['electrodes_per_subset', 'n_subsets', 'mfr_threshold_hz', 'w_size_s', 'gaussian_window_s'];
   var EXID = { electrodes_per_subset: 'electrodes_per_subset', n_subsets: 'n_subsets', mfr_threshold_hz: 'mfr_threshold_hz', w_size_s: 'w_size_s', gaussian_window_s: 'gaussian_window_s', grid_width: 'grid_width', pitch_um: 'pitch_um', fs_raw_hz: 'fs_raw_hz', index_base: 'index_base', mfr_max_hz: 'mfr_max_hz' };
-  var UN = { mfr_threshold_hz: 'Hz', mfr_max_hz: 'Hz', w_size_s: 's', gaussian_window_s: 's', pitch_um: 'µm', fs_raw_hz: 'Hz' };
+  var UN = { mfr_threshold_hz: 'Hz', mfr_max_hz: 'Hz', w_size_s: 's', gaussian_window_s: 's', pitch_um: '\u00b5m', fs_raw_hz: 'Hz' };
   var extRows = extKeys.filter(function (k) { return k in ext; }).map(function (k) { var id = EXID[k], X = id ? self._explain(id) : null;
     return { key: k, name: X && X.found ? X.name : self._pretty(k), value: self._plain(ext[k]) + (UN[k] && ext[k] !== null ? ' ' + UN[k] : ''), info: id ? self._info(id) : { show: false } }; });
   if (d) { var wb = self._explain('window_bins'); extRows.push({ key: 'W', name: wb.found ? wb.name : 'Window length', value: d.W + ' bins = ' + this._f6(d.window_s) + ' s', info: this._info('window_bins') }); }
   // the model (the card's header: describe(), block 49; the whole card and the rest: model(), block 76)
   var hdr = model && model.card && model.card.header ? model.card.header : card || {};
   var P = B ? B.parameters : { names: [], units: [] }, arm = hdr.training && hdr.training.arm ? this._armName(hdr.training.arm) : null;
-  var mrows = [{ k: 'Infers', v: P.names.map(function (n, j) { var u = P.units[j]; return n + (u && u !== '1' ? ' [' + u + ']' : ''); }).join(' · ') }];
+  var mrows = [{ k: 'Infers', v: P.names.map(function (n, j) { var u = P.units[j]; return n + (u && u !== '1' ? ' [' + u + ']' : ''); }).join(' \u00b7 ') }];
   if (hdr.simulator || hdr.training) mrows.push({ k: 'Trained on', v: [hdr.simulator && hdr.simulator.model_type ? hdr.simulator.model_type : null, hdr.training && hdr.training.members ? hdr.training.members + ' neural networks' : null, arm ? 'arm ' + arm : null].filter(Boolean).join(', ') });
   if (ext && d) mrows.push({ k: 'Reads', v: ext.n_subsets + ' subregions of ' + ext.electrodes_per_subset + ' electrodes, bins of ' + this._f6(ext.w_size_s) + ' s, windows of ' + this._f6(d.window_s) + ' s' });
-  if (hdr.authors || hdr.licence) mrows.push({ k: 'Authors, licence', v: [(hdr.authors || []).map(function (a) { return a && a.name ? a.name : String(a); }).join(', ') || '–', hdr.licence || '–'].join(' · ') });
-  var ev = model ? model.evaluation : null, calib = { line: '', rows: [] };
+  if (hdr.authors || hdr.licence) mrows.push({ k: 'Authors, licence', v: [(hdr.authors || []).map(function (a) { return a && a.name ? a.name : String(a); }).join(', ') || '\u2013', hdr.licence || '\u2013'].join(' \u00b7 ') });
+  var ev = model ? model.evaluation : null, calib = { line: '', rows: [], axes: [] };
   if (li >= 1) {
     if (modelE && modelE.state === 'error') calib.line = this._line(modelE.error);
     else if (!model) calib.line = 'Computing';
@@ -350,23 +353,22 @@ renderVals() {
       if (ev.sbc) calib.rows.push({ k: 'SBC, ranks not uniform (Holm)', v: ev.sbc.n_rejected + ' of ' + (ev.sbc.ks_p || []).length + ' parameters' });
       if (ev.tarp && ev.tarp.random) calib.rows.push({ k: 'TARP, KS p', v: this._f3(ev.tarp.random.ks_p) });
       if (li >= 2 && ev.nll) calib.rows.push({ k: 'NLL, mean over held-out rows', v: this._f6(ev.nll.mean) + ' nats' });
-      if (li >= 2 && ev.coverage && ev.coverage.verdict) calib.rows.push({ k: 'The evaluation’s reading of the coverage', v: ev.coverage.verdict });
+      if (li >= 2 && ev.coverage && ev.coverage.verdict) calib.rows.push({ k: 'The evaluation\u2019s reading of the coverage', v: ev.coverage.verdict });
       if (li >= 2 && ev.coverage && ev.coverage.at) Object.keys(ev.coverage.at).sort().forEach(function (q) { calib.rows.push({ k: 'Coverage at ' + q, v: self._f3(ev.coverage.at[q]) }); });
-      if (li >= 2 && ev.recovery && ev.recovery.axes) ev.recovery.axes.forEach(function (a, j) { calib.rows.push({ k: a + ': contraction, RMSE, 90% coverage', v: [self._f3(ev.recovery.contraction[j]), self._f3(ev.recovery.rmse[j]), self._f3(ev.recovery.interval90_coverage[j])].join(' · ') }); });
-      if (li >= 2 && ev.sbc && ev.sbc.ks_p) ev.sbc.ks_p.forEach(function (q, j) { calib.rows.push({ k: 'SBC KS p, ' + (P.names[j] || 'parameter ' + (j + 1)), v: self._f3(q) }); }); } }
+      if (li >= 2 && ev.recovery && ev.recovery.axes) calib.axes = ev.recovery.axes.map(function (ax, j) { return { a: ax, c: self._f3(ev.recovery.contraction[j]), r: self._f3(ev.recovery.rmse[j]), v: self._f3(ev.recovery.interval90_coverage[j]), s: ev.sbc && ev.sbc.ks_p ? self._f3(ev.sbc.ks_p[j]) : '\u2013' }; }); } }
   var cardRows = [], flat = function (o, ind) { Object.keys(o).forEach(function (k) { var v = o[k];
     if (v && typeof v === 'object' && !Array.isArray(v) && !v.shape) { cardRows.push({ k: self._pretty(k), v: '', indent: ind }); flat(v, ind + 16); }
     else cardRows.push({ k: self._pretty(k), v: self._plain(v), indent: ind }); }); };
   if (li >= 1) flat(hdr || {}, 0);
   var mb = model ? model.bundle : null, fileRows = [];
-  if (li >= 2) { fileRows = [{ k: 'Name', key: 'name', v: mb ? mb.name : B ? B.name : '–' }, { k: 'sha256', key: 'sha256', v: mb ? mb.sha256 : B ? B.sha256 : '–' }];
+  if (li >= 2) { fileRows = [{ k: 'Name', key: 'name', v: mb ? mb.name : B ? B.name : '\u2013' }, { k: 'sha256', key: 'sha256', v: mb ? mb.sha256 : B ? B.sha256 : '\u2013' }];
     if (mb) fileRows.push({ k: 'Format', key: 'schema', v: mb.schema }, { k: 'Size', key: 'size_bytes', v: this._count(mb.size_bytes) + ' bytes' }, { k: 'File', key: 'path', v: mb.path }); }
   var chk = model ? model.check : null, checkLine = li < 2 ? '' : !model ? (modelE && modelE.state === 'error' ? this._line(modelE.error) : 'Computing') : chk && chk.length ? 'The bundle check finds ' + chk.length + ' problem' + (chk.length > 1 ? 's' : '') + ':' : 'The bundle check finds no problem: every digest holds and the manifest agrees with its contents.';
   var softRows = [], sw = model ? model.software : null;
-  if (sw && typeof sw === 'object') { var parts = Object.keys(sw).filter(function (k) { return sw[k] && typeof sw[k] === 'object'; });
-    if (parts.length >= 2) { var a = sw[parts[0]], b = sw[parts[1]], keys = {}; Object.keys(a).concat(Object.keys(b)).forEach(function (k) { keys[k] = 1; });
+  if (sw && typeof sw === 'object') { var parts = sw.manifest || sw.running ? ['manifest', 'running'] : Object.keys(sw).filter(function (k) { return sw[k] && typeof sw[k] === 'object'; });
+    if (parts.length >= 2) { var a = sw[parts[0]] || {}, b = sw[parts[1]] || {}, keys = {}; Object.keys(a).concat(Object.keys(b)).forEach(function (k) { keys[k] = 1; });
       Object.keys(keys).sort().forEach(function (k) { softRows.push({ k: k, a: self._plain(a[k]), b: self._plain(b[k]) }); }); }
-    else Object.keys(sw).sort().forEach(function (k) { softRows.push({ k: k, a: self._plain(sw[k]), b: '–' }); }); }
+    else Object.keys(sw).sort().forEach(function (k) { softRows.push({ k: k, a: self._plain(sw[k]), b: '\u2013' }); }); }
   var bpath = mb ? mb.path : 'MODEL.sbibundle';
   var authorCmds = ['# the bundle\'s check (every digest, the manifest against its contents)', 'python3 -m sbitool bundle-check ' + bpath, '', '# the card: a template from the bundle, then its check',
     'python3 -m sbitool card-template --bundle ' + bpath + ' --out CARD.md', 'python3 -m sbitool card-check CARD.md --bundle ' + bpath, '',
@@ -375,17 +377,17 @@ renderVals() {
   // the inference step
   var spanText = !sp ? '' : this._whole() ? 'the whole recording, 0 to ' + this._f6(T) + ' s' : this._f6(sp[0]) + ' to ' + this._f6(sp[1]) + ' s';
   var winCount = !winE || winE.state === 'computing' ? (this.props.marks ? this.props.marks.word : 'Computing') : winE.state === 'error' ? this._line(winE.error) :
-    win.n ? win.n + ' window' + (win.n > 1 ? 's' : '') + ' of ' + this._f6(ws) + ' s · drag on the raster to change the span' : 'No whole window of ' + this._f6(ws) + ' s in this span: drag on the raster to change it.';
+    win.n ? win.n + ' window' + (win.n > 1 ? 's' : '') + ' of ' + this._f6(ws) + ' s \u00b7 drag on the raster to change the span' : 'No whole window of ' + this._f6(ws) + ' s in this span: drag on the raster to change it.';
   var g = this._geo.spanraster, shade = { l: '0px', w: '0px' };
   if (g && sp && T) { var X0 = g.x0 + (sp[0] / T) * (g.x1 - g.x0), X1 = g.x0 + (sp[1] / T) * (g.x1 - g.x0); shade = { l: X0.toFixed(1) + 'px', w: Math.max(0, X1 - X0).toFixed(1) + 'px' }; }
-  var S0 = this._sample(), drafts = { n_post: s.drafts.n_post !== '' ? s.drafts.n_post : (S0.n_post !== undefined ? S0.n_post : ''), seed: s.drafts.seed !== '' ? s.drafts.seed : (S0.seed !== undefined ? S0.seed : ''), batch: s.drafts.batch !== '' ? s.drafts.batch : (S0.batch_rows !== undefined ? S0.batch_rows : '') };
+  var S0 = this._sample(), drafts = { n_post: s.drafts.n_post !== '' ? s.drafts.n_post : (S0.n_post !== undefined ? S0.n_post : ''), seed: s.drafts.seed !== '' ? s.drafts.seed : (S0.seed !== undefined ? S0.seed : ''), batch: S0.batch_rows !== undefined ? S0.batch_rows : '' };
   // the result
   var post = { none: '', has: false, rows: [], lead: '', flagN: '', flagOf: '', share: '', coord: '' };
   if (R) { var rs = R.span;
     post.has = true; post.lead = 'Pooled over the ' + R.n + ' window' + (R.n > 1 ? 's' : '') + ' of ' + this._f6(rs[0]) + ' to ' + this._f6(rs[1]) + ' s: a description of where the windows put their mass, not one estimate for the culture.';
-    post.rows = R.parameters.map(function (p, j) { return { name: p.name, unit: self._unit(p.unit), med: self._f3(p.pooled.q50), iv: self._f3(p.pooled.q05) + ' to ' + self._f3(p.pooled.q95), cvId: 'post' + j, ref: self.cv['post' + j] || (self.cv['post' + j] = self._canvasRef('post' + j)), aria: p.name + ': pooled median and 90% interval, with each window’s median' }; });
+    post.rows = R.parameters.map(function (p, j) { return { name: p.name, unit: self._unit(p.unit), med: self._f3(p.pooled.q50), iv: self._f3(p.pooled.q05) + ' to ' + self._f3(p.pooled.q95), cvId: 'post' + j, ref: self.cv['post' + j] || (self.cv['post' + j] = self._canvasRef('post' + j)), aria: p.name + ': pooled median and 90% interval, with each window\u2019s median' }; });
     post.flagN = String(R.gate.n_flagged); post.flagOf = 'of ' + R.n + ' windows'; post.share = 'share flagged ' + this._f3(R.gate.share_flagged);
-    post.coord = R.coordinate === 'physical' ? 'In each parameter’s own unit: the networks’ unit box mapped through the bundle’s bounds.' : 'In the unit box [0, 1]: the bundle declares no bounds.';
+    post.coord = R.coordinate === 'physical' ? 'In each parameter\u2019s own unit: the networks\u2019 unit box mapped through the bundle\u2019s bounds.' : 'In the unit box [0, 1]: the bundle declares no bounds.';
     this._diag.headline = { n: R.n, n_flagged: R.gate.n_flagged, share: R.gate.share_flagged, params: R.parameters.map(function (p) { return { name: p.name, q05: p.pooled.q05, q50: p.pooled.q50, q95: p.pooled.q95 }; }), texts: post.rows.map(function (r) { return { med: r.med, iv: r.iv }; }) };
     this._lastR = R; }
   else post.none = s.running ? 'The inference is running.' : (s.staleNote || 'Choose a span, then run the inference. The result appears here.');
@@ -393,14 +395,14 @@ renderVals() {
   // the windows step
   var perSub = win && win.per_subregion ? win.per_subregion.map(function (c, k) { return { n: k + 1, count: c }; }) : [];
   var winRows = []; for (var i = 0; i < wl.n; i++) (function (i) { winRows.push({ i: i, n: i + 1, sub: wl.subregion[i] + 1, idx: wl.window_idx[i] + 1, t: self._f6(wl.t_start_s[i]), p: wl.p ? self._f3(wl.p[i]) : '', flag: wl.flag ? (wl.flag[i] ? 'flagged' : 'no') : '', T: wps && wps.gate_T ? self._f3(self._at(wps.gate_T, i)) : '', on: i === wsel, pick: function () { self.setState({ winSel: i }); } }); })(i);
-  var wselV = { title: wl.n ? 'Subregion ' + (wSub + 1) + ' · window ' + (wl.window_idx[wsel] + 1) : 'No window', span: wl.n ? this._f6(wT) + ' to ' + this._f6(wT + ws) + ' s' : '', prevOff: wsel <= 0, nextOff: wsel >= wl.n - 1,
+  var wselV = { title: wl.n ? 'Subregion ' + (wSub + 1) + ' \u00b7 window ' + (wl.window_idx[wsel] + 1) : 'No window', span: wl.n ? this._f6(wT) + ' to ' + this._f6(wT + ws) + ' s' : '', prevOff: wsel <= 0, nextOff: wsel >= wl.n - 1,
     caption: wl.n ? 'Spikes of the ' + members.length + ' electrodes of subregion ' + (wSub + 1) + ', and its trace x in spikes per bin per electrode.' : '' };
   var wpost = { none: '', err: '', has: false, rows: [], gate: '', flagText: '', members: [], drawsNote: '' };
-  if (!R) wpost.none = 'Run the inference to see each window’s posterior and its gate.';
+  if (!R) wpost.none = 'Run the inference to see each window\u2019s posterior and its gate.';
   else if (wpE && wpE.state === 'error') wpost.err = this._line(wpE.error);
   else if (wp) { wpost.has = true;
-    wpost.rows = R.parameters.map(function (p, j) { return { name: p.name + (p.unit && p.unit !== '1' ? ' [' + p.unit + ']' : ''), cvId: 'wpost' + j, ref: self.cv['wpost' + j], aria: p.name + ': the window’s draws, median and 90% interval', med: self._f3(self._at(wp.q50, j)), iv: self._f3(self._at(wp.q05, j)) + ' to ' + self._f3(self._at(wp.q95, j)), contr: 'contraction ' + self._f3(self._at(wp.contraction, j)) }; });
-    wpost.gate = 'Gate p = ' + this._f3(wp.gate_p) + (li >= 1 ? ' · T = ' + this._f3(wp.gate_T) : ''); wpost.flagText = (wp.flag ? 'flagged' : 'not flagged') + ' (flagged below ' + this._f3(R.gate.alpha) + ')';
+    wpost.rows = R.parameters.map(function (p, j) { return { name: p.name + (p.unit && p.unit !== '1' ? ' [' + p.unit + ']' : ''), cvId: 'wpost' + j, ref: self.cv['wpost' + j], aria: p.name + ': the window\u2019s draws, median and 90% interval', med: self._f3(self._at(wp.q50, j)), iv: self._f3(self._at(wp.q05, j)) + ' to ' + self._f3(self._at(wp.q95, j)), contr: 'contraction ' + self._f3(self._at(wp.contraction, j)) }; });
+    wpost.gate = 'Gate p = ' + this._f3(wp.gate_p) + (li >= 1 ? ' \u00b7 T = ' + this._f3(wp.gate_T) : ''); wpost.flagText = (wp.flag ? 'flagged' : 'not flagged') + ' (flagged below ' + this._f3(R.gate.alpha) + ')';
     wpost.drawsNote = wp.n_draws_total !== undefined && wp.draws && wp.draws.shape && wp.draws.shape[0] < wp.n_draws_total ? 'the first ' + wp.draws.shape[0] + ' of ' + wp.n_draws_total : 'all ' + (wp.n_draws_total !== undefined ? wp.n_draws_total : R.n_post);
     wpost.members = (wp.members || []).map(function (m) { return { n: m.member + 1, t: self._f3(m.gate_t), r: self._f3(m.gate_r), p: self._f3(m.gate_p), d: m.n_draws, q: self._f3(m.mean_logq_own) }; });
     this._diag.wpost = { row: wsel, q50: wp.q50, gate_p: wp.gate_p }; }
@@ -408,17 +410,18 @@ renderVals() {
   // the summary
   var sum = { data: [], model: [], none: '', has: !!R, flag: '' };
   if (rec) { sum.data.push({ k: 'Recording', v: rec.name }, { k: 'Duration', v: this._s(rec.duration_s) }, { k: 'Span', v: R ? this._f6(R.span[0]) + ' to ' + this._f6(R.span[1]) + ' s' : spanText },
-    { k: 'Windows', v: R ? String(R.n) : win ? String(win.n) : '–' }, { k: 'Electrodes excluded', v: excl.length ? excl.join(', ') : 'none' }, { k: 'Subregions', v: subs ? subs.length + ' of ' + ext.electrodes_per_subset + ' electrodes' : '–' }); }
+    { k: 'Windows', v: R ? String(R.n) : win ? String(win.n) : '\u2013' }, { k: 'Electrodes excluded', v: excl.length ? excl.join(', ') : 'none' }, { k: 'Subregions', v: subs ? subs.length + ' of ' + ext.electrodes_per_subset + ' electrodes' : '\u2013' }); }
   if (B) { sum.model.push({ k: 'Model', v: hdr.title || B.name }, { k: 'Bins, smoothing', v: this._f6(ext.w_size_s) + ' s, ' + this._f6(ext.gaussian_window_s) + ' s' }, { k: 'Draws per window', v: R ? String(R.n_post) : String(drafts.n_post) });
     if (li >= 2) sum.model.push({ k: 'Seed', v: R ? String(R.seed) : String(drafts.seed) }, { k: 'Batch', v: R ? String(R.batch_rows) : String(drafts.batch) }, { k: 'sha256', v: B.sha256 }); }
   if (!R) sum.none = post.none; else sum.flag = 'Flagged windows: ' + R.gate.n_flagged + ' of ' + R.n + ' (share ' + this._f3(R.gate.share_flagged) + '). No verdict is drawn on the recording.';
-  var cmd = { none: '', err: '', line: '', note: '', off: true, copyLabel: s.copied ? 'Copied' : 'Copy' };
+  var cmd = { none: '', err: '', line: '', note: '', notExp: [], off: true, copyLabel: s.copied ? 'Copied' : 'Copy' };
   if (li >= 2) { var cE = this._reproE(), c = this._val(cE);
     if (!R) cmd.none = 'Run the inference: the command that repeats it appears here.';
     else if (cE && cE.state === 'error') cmd.err = this._line(cE.error);
-    else if (c) { cmd.line = c.line; cmd.off = false; cmd.note = (c.not_expressed && c.not_expressed.length ? 'What the command has no option for: ' + c.not_expressed.join('; ') + '. ' : '') + 'It writes posterior.npz and posterior.json to the folder after --out.'; }
+    else if (c) { cmd.line = c.line; cmd.off = false; cmd.note = 'It writes posterior.npz and posterior.json to the folder after --out.'; cmd.notExp = (c.not_expressed || []).map(function (q) { return typeof q === 'string' ? q : self._plain(q); }); }
     else cmd.none = this.props.marks ? this.props.marks.word : 'Computing'; }
   // the bar's summary of a running inference, on every step (sec. 2.8: "The summary stays visible ... on every page")
+  cmd.hasNot = cmd.notExp.length > 0; cmd.allIn = !!cmd.line && !cmd.hasNot;
   var prog = this._progVals(), mini = { on: s.running, text: prog.sentence, pct: prog.pct };
   var busy = this._busy();
   return {
@@ -427,7 +430,7 @@ renderVals() {
     steps: steps.map(function (q, k) { return { id: q[0], label: q[1], cur: q[0] === step ? 'step' : 'false', link: k > 0, go: function () { self._go(q[0]); } }; }),
     back: this.back, next: this.next, backOff: si <= 0, nextOff: si >= steps.length - 1, mini: mini,
     descErr: descE.state === 'error' ? this._line(descE.error) : '', show: show,
-    rec: { name: rec ? rec.name : '', line: rec ? this._s(rec.duration_s) + ' · ' + rec.n_electrodes + ' electrodes · sampled at ' + this._f6(rec.fs_raw_hz) + ' Hz' + (li >= 1 && rec.position_unit ? ' · positions in ' + (rec.position_unit === 'um' ? 'µm' : rec.position_unit) : '') : '' },
+    rec: { name: rec ? rec.name : '', line: rec ? this._s(rec.duration_s) + ' \u00b7 ' + rec.n_electrodes + ' electrodes \u00b7 sampled at ' + this._f6(rec.fs_raw_hz) + ' Hz' + (li >= 1 && rec.position_unit ? ' \u00b7 positions in ' + (rec.position_unit === 'um' ? '\u00b5m' : rec.position_unit) : '') : '' },
     stats: Object.keys(stat).map(function (k) { return { key: k, label: stat[k][0], on: k === sk, pick: function () { self.setState({ stat: k }); } }; }), statInfo: this._info(stat[sk][1]),
     legend: { grad: grad, lo: statsE && statsE.state === 'computing' ? '' : this._f3(lo), hi: statsE && statsE.state === 'computing' ? '' : this._f3(hi) + (stK[3] && hi !== null ? ' ' + stK[3] : ''), name: stK[2] },
     selLine: selLine, zoomIn: this.zoomIn, zoomOut: this.zoomOut, zoomFit: this.zoomFit, viewText: this._f6(view[0]) + ' to ' + this._f6(view[1]) + ' s',
@@ -439,24 +442,24 @@ renderVals() {
     exclReset: this.exclReset, resetOff: !excl.length || s.exclBusy || s.running, exclErr: s.exclErr || '', extRows: extRows,
     model: { title: hdr.title || (B ? B.name : ''), question: hdr.scientific_question || '', rows: mrows,
       infos: [{ label: 'Model file', info: this._info('model_file') }, { label: 'Networks', info: this._info('members') }, { label: 'Bin width', info: this._info('w_size_s') }, { label: 'Smoothing', info: this._info('gaussian_window_s') }, { label: 'Window length', info: this._info('window_bins') }] },
-    calib: calib, cardRows: cardRows, cardLine: li >= 1 && !model ? (modelE && modelE.state === 'error' ? 'The card’s header as the model file gives it (' + this._line(modelE.error) + ').' : '') : '',
+    calib: calib, cardRows: cardRows, cardLine: li >= 1 && !model ? (modelE && modelE.state === 'error' ? 'The card\u2019s header as the model file gives it (' + this._line(modelE.error) + ').' : '') : '',
     fileRows: fileRows, fileInfo: this._info('model_file'), checkLine: checkLine, checkRows: chk || [], softRows: softRows,
     trainTitle: training && training.members ? 'Training, ' + training.members.length + ' networks' : 'Training', searchTitle: training && training.search ? 'Search, ' + training.search.n_trials + ' trials' : 'Search', membInfo: this._info('members'),
     authorCmds: authorCmds, cardBody: model && model.card ? (model.card.body || '').trim() || '(no text after the header)' : (modelE && modelE.state === 'error' ? this._line(modelE.error) : 'Computing'),
     dragDown: this.dragDown, dragMove: this.dragMove, dragUp: this.dragUp, shade: shade, spanInfo: this._info('recording_span'), setTrack: this.setTrack,
     slider: { max: T || 0, t0: sp ? sp[0] : 0, t1: sp ? sp[1] : 0, l0: sp ? this._pct(sp[0]) : '19px', l1: sp ? this._pct(sp[1]) : '19px', selL: sp && T ? (100 * sp[0] / T).toFixed(3) + '%' : '0%', selW: sp && T ? (100 * (sp[1] - sp[0]) / T).toFixed(3) + '%' : '0%', t0Text: sp ? this._f6(sp[0]) + ' s' : '', t1Text: sp ? this._f6(sp[1]) + ' s' : '' },
-    spanText: spanText, winCount: winCount, drafts: drafts, setNpost: this.setNpost, setSeed: this.setSeed, setBatch: this.setBatch,
+    spanText: spanText, winCount: winCount, drafts: drafts, setNpost: this.setNpost, setSeed: this.setSeed, batchText: (S0.batch_rows !== undefined ? S0.batch_rows + ' rows' : '\u2013') + ' (the bundle\u2019s)',
     npostInfo: this._info('n_post_draws'), seedInfo: this._info('sample_seed'), batchInfo: this._info('sample_batch_rows'),
     run: this.run, runOff: s.running || !sp || !s.exclReady, runErr: s.runErr || '', prog: prog,
     exampleTitle: this._ex0 && this._ex0.sub !== null && this._ex0.sub !== undefined ? 'One window, as the model reads it: subregion ' + (this._ex0.sub + 1) + ', from ' + this._f6(this._ex0.t) + ' to ' + this._f6(this._ex0.t + (ws || 0)) + ' s' : 'One window, as the model reads it',
     exampleNote: this._ex0 && this._ex0.m ? 'Spikes of the ' + this._ex0.m + ' electrodes of the subregion, and its trace x in spikes per bin per electrode: what the networks read.' : '',
     post: post, goInference: this.goInference, goWindows: this.goWindows, coordInfo: this._info('display_coordinates'),
-    perSub: perSub, winSubNote: ext.electrodes_per_subset ? ext.electrodes_per_subset + ' electrodes each · bins of ' + this._f6(ext.w_size_s) + ' s. Set by the model.' : '',
+    perSub: perSub, winSubNote: ext.electrodes_per_subset ? ext.electrodes_per_subset + ' electrodes each \u00b7 bins of ' + this._f6(ext.w_size_s) + ' s. Set by the model.' : '',
     gridClick: this.gridClick, wsel: wselV, winPrev: this.winPrev, winNext: this.winNext, wpost: wpost, pairOpts: pairOpts, setPairX: this.setPairX, setPairY: this.setPairY,
     winRows: winRows, winHasGate: !!wl.p, winHasT: !!(wps && wps.gate_T),
     sum: sum, cmd: cmd, copyCmd: this.copyCmd,
     ex: this._ex(), exClose: this.exClose,
-    status: { rec: rec ? rec.name + ' · ' + this._s(rec.duration_s) : '', span: sp ? 'span ' + this._f6(sp[0]) + '–' + this._f6(sp[1]) + ' s' : '', model: B ? 'model ' + (hdr.title || B.name) : '', busy: busy ? (this.props.marks ? this.props.marks.word : 'Computing') : '' }
+    status: { rec: rec ? rec.name + ' \u00b7 ' + this._s(rec.duration_s) : '', span: sp ? 'span ' + this._f6(sp[0]) + '\u2013' + this._f6(sp[1]) + ' s' : '', model: B ? 'model ' + (hdr.title || B.name) : '', busy: busy ? (this.props.marks ? this.props.marks.word : 'Computing') : '' }
   };
 }
 _at(a, j) { if (a === null || a === undefined) return null; if (typeof a === 'number') return a; return a[j] === undefined ? null : a[j]; }

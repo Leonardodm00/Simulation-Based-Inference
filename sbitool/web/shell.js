@@ -29,7 +29,7 @@ export const ROUTES = [
     start: 'python3 -m sbitool view --recordings FOLDER --adapter NAME' },
   { id: 'analysis', engine: 'workbench', name: 'Data analysis', link: 'workbench', page: '/web/pages/analysis.dc.html',
     start: 'python3 -m sbitool view --recordings FOLDER --adapter NAME' },
-  { id: 'session', engine: 'session', name: 'Session', link: null, page: null,
+  { id: 'session', engine: 'session', name: 'Session', link: null, page: '/web/pages/session.dc.html',
     start: 'python3 -m sbitool view --bundle FILE --recording PATH --adapter NAME' }
 ];
 export const LAYERS = [['guided', 'Guided'], ['standard', 'Standard'], ['expert', 'Expert'], ['author', 'Author']];

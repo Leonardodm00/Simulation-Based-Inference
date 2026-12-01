@@ -177,11 +177,12 @@
 <div class="ssp-label">Model calibration, held-out simulations</div>
 <sc-if value="{{ calib.line }}" hint-placeholder-val="{{ false }}"><p class="ssp-note">{{ calib.line }}</p></sc-if>
 <div class="ssp-kv"><sc-for list="{{ calib.rows }}" as="cr" hint-placeholder-count="3"><span>{{ cr.k }}</span><span>{{ cr.v }}</span></sc-for></div>
+<sc-if value="{{ isExp }}" hint-placeholder-val="{{ false }}"><div class="ssp-tw" data-tour="calib-axes"><table class="ssp-tbl"><thead><tr><th>Parameter</th><th>Contraction</th><th>RMSE</th><th>90% coverage</th><th>SBC KS p</th></tr></thead><tbody><sc-for list="{{ calib.axes }}" as="ca" hint-placeholder-count="3"><tr><td>{{ ca.a }}</td><td>{{ ca.c }}</td><td>{{ ca.r }}</td><td>{{ ca.v }}</td><td>{{ ca.s }}</td></tr></sc-for></tbody></table></div></sc-if>
 </div>
 <div class="ssp-sub" data-tour="model-card">
 <div class="ssp-label">The model&#8217;s card</div>
 <sc-if value="{{ cardLine }}" hint-placeholder-val="{{ false }}"><p class="ssp-note">{{ cardLine }}</p></sc-if>
-<div class="ssp-card"><sc-for list="{{ cardRows }}" as="cd" hint-placeholder-count="6"><div class="ssp-crow" style="padding-left: {{ cd.indent }}px"><span>{{ cd.k }}</span><span>{{ cd.v }}</span></div></sc-for></div>
+<div class="ssp-card"><sc-for list="{{ cardRows }}" as="cd" hint-placeholder-count="6"><div class="ssp-crow"><span style="padding-left: {{ cd.indent }}px">{{ cd.k }}</span><span>{{ cd.v }}</span></div></sc-for></div>
 </div></sc-if>
 <sc-if value="{{ isExp }}" hint-placeholder-val="{{ false }}"><div class="ssp-sub" data-tour="model-file">
 <div class="ssp-row">
@@ -207,6 +208,9 @@
 <div class="ssp-label">Prepare a model for others</div>
 <p class="ssp-note">Exporting a bundle, writing and checking its card and verifying it are commands of the tool, not built into this page. The commands, for this model file:</p>
 <pre class="ssp-pre" data-tour="author-commands">{{ authorCmds }}</pre>
+<div class="ssp-label">The command that repeats the inference</div>
+<sc-if value="{{ cmd.none }}" hint-placeholder-val="{{ false }}"><p class="ssp-text">{{ cmd.none }}</p></sc-if><sc-if value="{{ cmd.err }}" hint-placeholder-val="{{ false }}"><p class="ssp-line">{{ cmd.err }}</p></sc-if>
+<sc-if value="{{ cmd.line }}" hint-placeholder-val="{{ false }}"><pre class="ssp-pre" data-tour="author-command">{{ cmd.line }}</pre><sc-if value="{{ cmd.hasNot }}" hint-placeholder-val="{{ false }}"><div class="ssp-col" data-tour="author-not-expressed"><span class="ssp-label">What this command does not repeat</span><sc-for list="{{ cmd.notExp }}" as="ne" hint-placeholder-count="1"><p class="ssp-line">{{ ne }}</p></sc-for></div></sc-if><sc-if value="{{ cmd.allIn }}" hint-placeholder-val="{{ false }}"><p class="ssp-note">The command repeats everything this inference did.</p></sc-if></sc-if>
 <div class="ssp-label">The card&#8217;s text</div>
 <pre class="ssp-pre" data-tour="card-body">{{ cardBody }}</pre>
 </div></sc-if>
@@ -226,7 +230,7 @@
 <sc-if value="{{ npostInfo.show }}" hint-placeholder-val="{{ false }}"><button type="button" class="ssp-i" aria-label="{{ npostInfo.aria }}" aria-pressed="{{ npostInfo.on }}" onClick="{{ npostInfo.go }}">i</button></sc-if>
 <sc-if value="{{ isExp }}" hint-placeholder-val="{{ false }}"><label class="ssp-field" data-tour="run-seed-f"><span>Seed</span><input class="ssp-num" type="number" step="1" data-tour="run-seed" value="{{ drafts.seed }}" onChange="{{ setSeed }}"></label>
 <sc-if value="{{ seedInfo.show }}" hint-placeholder-val="{{ false }}"><button type="button" class="ssp-i" aria-label="{{ seedInfo.aria }}" aria-pressed="{{ seedInfo.on }}" onClick="{{ seedInfo.go }}">i</button></sc-if>
-<label class="ssp-field" data-tour="run-batch-f"><span>Batch</span><input class="ssp-num" type="number" min="1" step="1" data-tour="run-batch" value="{{ drafts.batch }}" onChange="{{ setBatch }}"></label>
+<div class="ssp-field" data-tour="run-batch-f"><span>Batch</span><span class="ssp-mono" data-tour="run-batch" style="min-height: 38px; display: flex; align-items: center; font-size: 13px; color: var(--ink)">{{ batchText }}</span></div>
 <sc-if value="{{ batchInfo.show }}" hint-placeholder-val="{{ false }}"><button type="button" class="ssp-i" aria-label="{{ batchInfo.aria }}" aria-pressed="{{ batchInfo.on }}" onClick="{{ batchInfo.go }}">i</button></sc-if></sc-if>
 <button type="button" class="ssp-btn ssp-pri" data-tour="run-btn" onClick="{{ run }}" disabled="{{ runOff }}">Run</button>
 </div>
@@ -238,6 +242,10 @@
 <p class="ssp-note" data-tour="prog-counts">{{ prog.counts }}</p></sc-if>
 <sc-if value="{{ isExp }}" hint-placeholder-val="{{ false }}"><div class="ssp-col" data-tour="prog-detail"><div class="ssp-kv ssp-kvm"><sc-for list="{{ prog.detail }}" as="pd" hint-placeholder-count="2"><span>{{ pd.k }}</span><span>{{ pd.v }}</span></sc-for></div><p class="ssp-note">{{ prog.detailNote }}</p></div></sc-if>
 </div></sc-if>
+<div class="ssp-sub" data-tour="example-window"><div class="ssp-label">{{ exampleTitle }}</div>
+<div class="ssp-cv ssp-win"><canvas data-cv="xraster" aria-label="The spikes of one window on its subregion's electrodes" ref="{{ cv.xraster }}"></canvas></div>
+<div class="ssp-cv ssp-trace"><canvas data-cv="xtrace" aria-label="The subregion's trace x over the window" ref="{{ cv.xtrace }}"></canvas></div>
+<p class="ssp-note">{{ exampleNote }}</p></div>
 </section></sc-if>
 
 <sc-if value="{{ show.posterior }}" hint-placeholder-val="{{ false }}"><section class="ssp-sec" data-tour="sec-posterior">
@@ -321,7 +329,7 @@
 <div class="ssp-tools"><span class="ssp-label">Command</span><span class="ssp-grow"></span><button type="button" class="ssp-btn ssp-sm" data-tour="copy-command" onClick="{{ copyCmd }}" disabled="{{ cmd.off }}">{{ cmd.copyLabel }}</button></div>
 <sc-if value="{{ cmd.none }}" hint-placeholder-val="{{ false }}"><p class="ssp-text">{{ cmd.none }}</p></sc-if>
 <sc-if value="{{ cmd.err }}" hint-placeholder-val="{{ false }}"><p class="ssp-line">{{ cmd.err }}</p></sc-if>
-<sc-if value="{{ cmd.line }}" hint-placeholder-val="{{ false }}"><pre class="ssp-pre" data-tour="command-line">{{ cmd.line }}</pre><p class="ssp-note">{{ cmd.note }}</p></sc-if>
+<sc-if value="{{ cmd.line }}" hint-placeholder-val="{{ false }}"><pre class="ssp-pre" data-tour="command-line">{{ cmd.line }}</pre><p class="ssp-note">{{ cmd.note }}</p><sc-if value="{{ cmd.hasNot }}" hint-placeholder-val="{{ false }}"><div class="ssp-col" data-tour="not-expressed"><span class="ssp-label">What this command does not repeat</span><sc-for list="{{ cmd.notExp }}" as="ne" hint-placeholder-count="1"><p class="ssp-line">{{ ne }}</p></sc-for></div></sc-if></sc-if>
 </div></sc-if>
 </section></sc-if>
 </div></div>
