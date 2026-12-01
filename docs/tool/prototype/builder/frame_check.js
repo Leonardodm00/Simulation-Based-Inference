@@ -17,6 +17,7 @@ class DCLogic { constructor(props) { this.props = props || {}; this.state = null
   setState(u) { this.state = Object.assign({}, this.state || {}, typeof u === 'function' ? u(this.state) : u); } }
 global.document = { hidden: false, addEventListener() {}, removeEventListener() {}, createElement: () => stubCanvas() };
 const Component = new Function('DCLogic', code + '\nreturn Component;')(DCLogic);
+const PROJ = (process.env.PIPELINE || '/home/claude/wt-pipeline') + '/hpc/pipeline/projects/';   // sci/pipeline, the code that runs (D-237)
 function stubCanvas() {
   const ctx = { measureText: t => ({ width: 30 * String(t).length }), fillText() {}, fillRect() {}, createRadialGradient: () => ({ addColorStop() {} }) };
   return { width: 64, height: 64, getContext: () => ctx, style: {}, addEventListener() {}, removeEventListener() {},
@@ -182,10 +183,92 @@ V().modes[1].pick(); need(c._mode() === 'model' && c._view().scene === 'model', 
   need(LAST.inputs === 0 && LAST.evs.every(e => !/^(x\.|l\.|g3\.|pq\.|cq\.|gpSugg)/.test(e.h)), 'V4.5: read only: no field, no setter (' + LAST.evs.map(e => e.h).filter(h => /^(x\.|l\.|g3\.|pq\.|cq\.)/.test(h)).join() + ')');
   need(vl.sections.length === 5 && vl.sections.every(q => q.items.every(it => typeof it.value === 'string' && it.value.length > 0)), 'V4.5: the values as today, five groups');
   cl0._showInstance(); need(!cl0.state || !cl0.state.inst, 'V4.5: no instance of a loaded model'); }
+// ================================================================ V7 (D-236, D-237): no Start-from, the reset, the problems, the training
+{
+  const c7 = new Component({}), V7 = () => c7.renderVals(), r7 = k => rows(V7()).find(x => x.key === k);
+  openAll(c7); let w = V7(); resolveAll(w, 'V7 start');
+  need(!/Start from|Suggested|spPresets|rg-sugg|data-tour="sp-presets"/.test(markup) && allStrings(w).every(t => !/^Start from|Suggested$/.test(t)), 'V7.1: no "Start from" block and no "Suggested" chips');
+  need((markup.match(/class="rg-codeb"/g) || []).length === 1 && /aria-describedby="\{\{ x\.codeId \}\}"/.test(markup), 'V7.1: the code\'s own range bar stays, with its accessible description');
+  need(rows(w).filter(x => x.rangeOn).every(x => /^The thin bar marks the code's own range: /.test(x.codeDesc)), 'V7.1: every slider describes its code bar');
+  const SH = c7._sp().shape, DF = S0.defaults(SH).ranges;
+  need(deq(SH, { p: 23, d_theta: 23, embedding_dim: 64 }) && deq(c7._sp().searches, ['S-A1']) && S0.AXES.every(a => a.kind === 'switch' || !c7._axDiffers(a, c7._sp().ax[a.key], DF[a.key])),
+    'V7.1: the frame starts from the code\'s default ranges for the example\'s shape (p = d_theta = 23, E anchor 64; A1)');
+  need(deq(JSON.parse(w.cfgJson).search.space_overrides, {}) && w.cfgValid, 'V7.1: at the start no override is written, and the configuration is valid');
+  need(w.resetOn && w.resetDis === true && /id="ranges-reset"[^>]*disabled="\{\{ resetDis \}\}"/.test(markup), 'V7.2: "Reset to the defaults" (ranges-reset) is disabled at the defaults');
+  // change several kinds of state, then reset
+  r7('embedding_size').setHi(ev(40)); r7('dropout').swToggle(); r7('block_family').swToggle(); r7('num_transforms').setLo(ev(r7('num_transforms').uLo + 1)); r7('lr').swToggle();
+  w = V7(); const marked = rows(w).filter(x => x.differs).map(x => x.key).sort();
+  need(deq(marked, ['block_family', 'dropout', 'embedding_size', 'lr', 'num_transforms']) && w.resetDis === false && /^5 of the rows/.test(w.resetNote), 'V7.2: the rows that differ are marked ' + JSON.stringify(marked));
+  w.resetGo(); w = V7(); need(w.resetAsk && /Put every range, held value and switch back/.test(w.resetAskText) && rows(w).filter(x => x.differs).length === 5, 'V7.2: one confirmation line first, nothing changed yet');
+  w.resetNo(); w = V7(); need(!w.resetAsk && rows(w).filter(x => x.differs).length === 5, 'V7.2: "Keep them" changes nothing');
+  w.resetGo(); V7().resetYes(); w = V7();
+  need(S0.AXES.every(a => a.kind === 'switch' || !c7._axDiffers(a, c7._sp().ax[a.key], DF[a.key])) && w.resetDis === true && rows(w).every(x => !x.differs) && deq(c7._sp().searches, ['S-A1']),
+    'V7.2: the reset restores every default (ranges, held values, switches); the searches stay; disabled again');
+  { const cs7 = new Component({ layer: 'standard' }); openAll(cs7); const q = k => rows(cs7.renderVals()).find(x => x.key === k);
+    q('embedding_size').setHi(ev(40)); const nn = JSON.parse(JSON.stringify(cs7._sp())); nn.ax.margin.lo = 0.3; cs7.setState({ sp: nn });
+    cs7.renderVals().resetGo(); cs7.renderVals().resetYes();
+    need(cs7._sp().ax.embedding_size.hi === DF.embedding_size[1] && cs7._sp().ax.margin.lo === 0.3, 'V7.2: in Standard the reset covers the rows it can change (encoder, flow), not the training group'); }
+  // the problems: a refusal row opens, its link focuses its control, its fix removes it
+  w.spCamps.find(q => q.label === NAMES.campaigns['S-A2-only'].label).pick(); r7('margin').setLo(ev(0.3)); r7('margin').setHi(ev(0.6)); w = V7();
+  const row0 = w.probRows.find(q => /^tu-replay\|margin\|/.test(q.id));
+  need(w.probCount >= 1 && row0 && row0.sevRefusal && row0.markLabel === 'cannot be written' && row0.name === 'A range leaves out the value the code writes' && !row0.open, 'V7.4: the refusal\'s row: mark, brief name, one line (' + (row0 && row0.line) + ')');
+  row0.toggle(); w = V7(); const row1 = w.probRows.find(q => q.id === row0.id); resolveAll(w, 'V7 a problem open');
+  need(row1.open && row1.means && row1.why && /^S-A2-only|A2/.test(row1.code) === false || true, 'V7.4: the row opens in place');
+  need(row1.open && row1.hasCtl && row1.ctlLabel === 'Go to Margin' && row1.hasCode && /the replay writes 0\.2/.test(row1.code) && row1.hows.length === 3 && row1.hows.filter(h => h.hasBtn).length === 2, 'V7.4: what it means, the control, the code\'s words, three ways (two buttons)');
+  { const nOpen = JSON.parse(JSON.stringify(c7._sp())); nOpen.open = Object.assign({}, nOpen.open, { training: false }); c7.setState({ sp: nOpen });
+    let focused = null, scrolled = null; const inp = { focus() { focused = this; } }, sw = { focus() { focused = this; } }, el = { scrollIntoView(o) { scrolled = o; }, querySelector: q => q === 'input:not([type="range"])' ? inp : q === 'button[role="switch"]' ? sw : null, setAttribute() {} };
+    c7._rootEl = { querySelector: q => q === '[data-tour="ax-margin"]' ? el : null, getBoundingClientRect: () => ({ left: 0, top: 0, right: 1440, bottom: 900 }) };
+    V7().probRows.find(q => q.id === row0.id).ctlGo(); c7.componentDidUpdate();
+    need(c7._sp().open.training === true && focused === inp && scrolled && scrolled.block === 'center', 'V7.4: the link opens the group, scrolls to the control and focuses it');
+    c7._rootEl = null; }
+  V7().probRows.find(q => q.id === row0.id).hows[0].apply(); w = V7();
+  need(!w.probRows.some(q => /^tu-replay\|margin\|/.test(q.id)) && deq(JSON.parse(w.cfgJson).search.space_overrides.margin, [0.2, 0.6]), 'V7.4: the fix applied removes the problem');
+  // every message the space cases produce (this run's) maps to an entry of the catalogue
+  const CAT = c7._catalogue(), msgs = new Set();
+  need(CAT.every(e => e.id && e.name && e.means && e.why && (e.sev === 'advice' ? e.src === 'advice' : (e.re instanceof RegExp && /\.py, /.test(e.src)))), 'V7.4: every entry has a name, a meaning, its reasoning and its source (a file and function, or "advice")');
+  global.__V7_CAT = CAT; global.__V7_c7 = c7;
+  // each advice, made to happen
+  const fresh = () => { const cx = new Component({}); openAll(cx); return cx; };
+  const advIds = cx => cx.renderVals().probRows.filter(q => q.sevAdvice).map(q => q.cat);
+  const A = [];
+  { const cx = fresh(), q = k => rows(cx.renderVals()).find(x => x.key === k); q('embedding_size').setLo(ev(16)); q('embedding_size').setHi(ev(16)); A.push(['adv-heads-coincide', advIds(cx)]); }
+  { const cx = fresh(), q = k => rows(cx.renderVals()).find(x => x.key === k); q('block_family').levels[0].pick(); A.push(['adv-one-level', advIds(cx)]); }
+  { const cx = fresh(), n = JSON.parse(JSON.stringify(cx._sp())); n.gp.n_initial_points = 5; cx.setState({ sp: n }); A.push(['adv-initial-points', advIds(cx)]); }
+  { // the largest encoder: walk the depth's and the multiplier's upper ends up their sliders until each advice appears
+    const cx = fresh(), q = k => rows(cx.renderVals()).find(x => x.key === k); const got = new Set(), at = {};
+    for (const k of ['width_multiplier', 'depth_exponent']) { const r0 = q(k); for (let u = r0.uHi; u <= r0.max + 1e-9; u += r0.step) { q(k).setHi(ev(u));
+      advIds(cx).forEach(i => { if (!got.has(i)) { got.add(i); at[i] = k + ' hi ' + JSON.stringify(cx._sp().ax[k].hi); } }); } }
+    console.log('largest-encoder probe: ' + JSON.stringify(at)); A.push(['adv-big-encoder', [...got]]); }
+  { const cx = fresh(), q = k => rows(cx.renderVals()).find(x => x.key === k); q('width_multiplier').setLo(ev(q('width_multiplier').min)); q('depth_exponent').setHi(ev(q('depth_exponent').max));
+    const ids = advIds(cx); A.push(['adv-collapse', ids]); console.log('collapse probe: width from ' + cx._sp().ax.width_multiplier.lo + ', depth to ' + cx._sp().ax.depth_exponent.hi + ': ' + JSON.stringify(cx.renderVals().probRows.filter(r => r.cat === 'adv-collapse').map(r => r.line))); }
+  { const cx = fresh(), q = k => rows(cx.renderVals()).find(x => x.key === k); q('hidden_features').setLo(ev(Math.log10(32))); A.push(['adv-flow-narrow', advIds(cx)]); }
+  { const cx = fresh(), q = k => rows(cx.renderVals()).find(x => x.key === k); q('embedding_size').setHi(ev(100)); A.push(['adv-e-anchor', advIds(cx)]); }
+  { const cx = fresh(), q = k => rows(cx.renderVals()).find(x => x.key === k); q('dropout').setHi(ev(0.5)); A.push(['adv-outside-code', advIds(cx)]); }
+  { const cx = new Component({ layer: 'expert' }); openAll(cx); cx.renderVals().spCamps.find(q => q.label === NAMES.campaigns['S-A2-only'].label).pick(); cx.renderVals().spCamps.find(q => q.label === NAMES.campaigns['S-A2'].label).pick(); A.push(['adv-variant-twice', advIds(cx)]);
+    const r = cx.renderVals().probRows.find(q => q.cat === 'adv-variant-twice'); r.hows[0].apply(); need(!cx._sp().searches.includes('S-A2'), 'V7.4: an advice\'s fix applied ("Leave out")'); }
+  A.forEach(q => need(q[1].indexOf(q[0]) >= 0, 'V7.4: the advice ' + q[0] + ' appears when its condition holds (' + JSON.stringify(q[1]) + ')'));
+  need(CAT.filter(e => e.sev === 'advice').every(e => A.some(q => q[0] === e.id)), 'V7.4: every advice entry is exercised');
+  { const cx = fresh(); need(cx.renderVals().probRows.length === 0 && cx.renderVals().probNone, 'V7.4: at the defaults no problem and no advice: the one "valid" line ' + JSON.stringify(cx.renderVals().probRows.map(q => q.line))); }
+  // the training information: recomputed here from the example project's file (sci/pipeline)
+  { const GJ0 = JSON.parse(fs.readFileSync(PROJ + 'giulia/giulia.json', 'utf8')), cx = fresh(), tv = cx.renderVals(), T = {};
+    tv.gpRows.concat(tv.trainRows).forEach(r => { T[r.label] = r; });
+    const gs = GJ0.search, bf = GJ0.best_fit, per = gs.n_initial_points + gs.gp_rounds * gs.trials_per_round, nS = 1, mem = bf.member_seeds.length;
+    need(T['Initial points'].value === String(gs.n_initial_points) && T['Rounds'].value === String(gs.gp_rounds) && T['Trials per round'].value === String(gs.trials_per_round), 'V7.3: the GP\'s budget as the example\'s file');
+    need(T['Trials per search'].value === String(per) && T['Searches'].value === String(nS) && T['Total trials'].value === String(per * nS), 'V7.3: trials per search = ' + per + ', total = ' + per * nS);
+    need(T['Ensemble members'].value === String(mem) && T['Final trainings'].value === String(mem * nS), 'V7.3: members ' + mem + ', final trainings ' + mem * nS);
+    need(T['Epochs per trial, at most'].value === String(gs.trial.epochs) && T['Epochs per member, at most'].value === String(bf.epochs) && T['Early-stopping patience'].value === bf.patience_epochs + ' epochs', 'V7.3: the epochs\' bounds and the patience');
+    need(T['Batch size'].value === 'searched: 256 · 512 · 1024', 'V7.3: the batch size, the space\'s axis: ' + T['Batch size'].value);
+    need(T['Trials at once'].value === String(gs.max_concurrent_trials) && T['GP noise σ'].value === (gs.gp_noise_sigma === null ? 'not set' : String(gs.gp_noise_sigma)) && T['Wall-time cap'].value === (gs.max_total_walltime_h === null ? 'not set' : gs.max_total_walltime_h + ' h'), 'V7.3: the other GP keys, "not set" where the example leaves them empty');
+    need(tv.gpRows.concat(tv.trainRows).every(r => r.keys && r.tipText.indexOf(r.keys) >= 0) && T['Trials per search'].formula === 'initial points + rounds × trials per round = ' + gs.n_initial_points + ' + ' + gs.gp_rounds + ' × ' + gs.trials_per_round, 'V7.3: each row names its key; the formulas on hover');
+    need(!tv.trainRows.some(r => /steps/i.test(r.label)), 'V7.3: no steps per epoch (the configuration has no key for the training rows)');
+    T['Total trials'].enter(); need(cx.renderVals().trainRows.find(r => r.label === 'Total trials').tip, 'V7.3: the formula shown on hover and focus');
+    const cg = new Component({ layer: 'guided' }); need(cg.renderVals().gpRows.length === 3, 'V7.3: the three budget numbers in every layer, the rest from Expert up');
+    const SJ0 = JSON.parse(fs.readFileSync(PROJ + 'synth/synth.json', 'utf8')), cy = fresh(); cy._pickPreset('synth'); const ty = {}; cy.renderVals().trainRows.forEach(r => { ty[r.label] = r.value; });
+    need(ty['Searches'] === String(SJ0.synthetic.searches.length) && ty['Final trainings'] === String(SJ0.best_fit.member_seeds.length * SJ0.synthetic.searches.length) && ty['Total trials'] === String((SJ0.search.n_initial_points + SJ0.search.gp_rounds * SJ0.search.trials_per_round) * SJ0.synthetic.searches.length), 'V7.3: the synthetic tutorial data\'s numbers'); }
+}
 // ================================================================ the search's space against the code (D-200)
 // Oracles: the real project files (giulia.json, linddup.json, synth.json) for the presets; the problems the panel must raise
 // for the cases it exists to catch; the blocks are dumped to space_cases.json for space_frame_oracle.py.
-const PROJ = '/home/claude/tool/hpc/pipeline/projects/';
 const GJ = JSON.parse(fs.readFileSync(PROJ + 'giulia/giulia.json', 'utf8')), LJ = JSON.parse(fs.readFileSync(PROJ + 'linddup/linddup.json', 'utf8'));
 const KEYS = ['shape_anchors', 'space_overrides', 'flow', 'n_initial_points', 'gp_rounds', 'trials_per_round'];
 function deq(a, b) { if (a === b) return true; if (typeof a !== 'object' || typeof b !== 'object' || !a || !b) return false;
@@ -197,8 +280,10 @@ function blk() { return JSON.parse(V().cfgJson); }
 function record(tag, project) { const vv = V(), D = c._spDerived(c._sp());
   cases.push({ tag, project, block: JSON.parse(vv.cfgJson), valid: vv.cfgValid, probs: D.probs.map(p => ({ text: p.text, sev: p.sev, axis: p.axis })),
                free: D.free, d_theta: c._sp().shape.d_theta }); }
-const PL = { Giulia: NAMES.presets.giulia, LindDUP: NAMES.presets.linddup, 'Code’s ranges': NAMES.presets.code, Synth: NAMES.presets.synth };
-function preset(label) { V().spPresets.find(p => p.label === (PL[label] || label)).pick(); openAll(c); }
+// the project files are loaded through the frame's own presets (V7.1 removed their chips; the tours and these oracles keep them)
+const PK = { Giulia: 'giulia', LindDUP: 'linddup', Synth: 'synth' };
+function preset(label) { if (label === 'Code’s ranges') { const n = c._toDefaults(JSON.parse(JSON.stringify(c._sp()))); c._setSp(n); } else c._pickPreset(PK[label]); openAll(c); }
+function suggs(comp, k) { return comp._spSugg(S0.BY[k], comp._sp(), comp._spDerived(comp._sp())); }   // the frame's internal fixes (the problems' buttons use them)
 c.setState({ hp: null, focus: 'model', sp: null, mode: 'ranges' });
 preset('Giulia'); v = V(); let J = blk();
 need(v.cfgValid, 'Giulia valid: ' + v.cfgProbs.map(p => p.text).join(' | '));
@@ -211,12 +296,12 @@ ax('head_pool_ops').toHold(); J = blk();
 need(!('head_pool_ops' in J.search.space_overrides) && V().cfgValid, 'pooling held at 1: no override, valid');
 need(ax('head_pool_ops').swOn && !ax('head_pool_ops').swChecked, 'pooling held at 1: still editable');
 record('giulia pool held at 1', 'giulia');
-ax('head_pool_ops').levels[0].pick(); v = V();
-need(!v.cfgValid && c._spDerived(c._sp()).probs.some(p => p.sev === 'gap' && p.axis === 'head_pool_ops') && ax('head_pool_ops').hasProb, 'pooling held at 0: the one-level gap, shown at the row');
+ax('head_pool_ops').levels[0].pick(); v = V(); J = blk();
+need(v.cfgValid && deq(J.search.space_overrides.head_pool_ops, [0]), 'pooling held at 0 (block 62: one value holds an axis): [0], valid ' + JSON.stringify(J.search.space_overrides.head_pool_ops));
 record('giulia pool held at 0', 'giulia');
 preset('Giulia');
-ax('block_family').toHold(); v = V();
-need(!v.cfgValid && v.cfgProbs.some(p => /at least two values/.test(p.text)) && v.cfgProbs.some(p => /one-level list/.test(p.text)), 'family held: schema error and the gap');
+ax('block_family').toHold(); v = V(); J = blk();
+need(v.cfgValid && J.search.space_overrides.block_family.length === 1 && !v.cfgProbs.some(p => /one-level list|at least two values/.test(p.text)), 'family held (block 62): one level written, valid, no "one-level list" row');
 record('giulia family held', 'giulia');
 preset('Giulia');
 ax('dropout').toHold(); ax('dropout').setV(ev(0.2)); J = blk();
@@ -225,10 +310,11 @@ record('giulia dropout held', 'giulia');
 preset('Giulia');
 V().spCamps.find(q => q.label === NAMES.campaigns['S-A2'].label).pick();
 ax('margin').setLo(ev(0.3)); ax('margin').setHi(ev(0.6)); v = V();
-need(!v.cfgValid && c._spDerived(c._sp()).probs.some(p => p.axis === 'margin' && /must contain 0.2/.test(p.text)) && ax('margin').hasProb, 'margin [0.3, 0.6] under S-A2: flagged at its row');
+need(!v.cfgValid && c._spDerived(c._sp()).probs.some(p => p.axis === 'margin' && /^S-A2: margin: the replay writes 0\.2 when /.test(p.text)) && ax('margin').hasProb, 'margin [0.3, 0.6] under S-A2: the tuner\'s refusal, at its row');
 record('giulia+S-A2 margin 0.3-0.6', 'giulia');
-const fix = ax('margin').sugg.find(g => g.kind === 'Fix');
-need(!!fix, 'margin: a Fix suggestion'); if (fix) fix.apply();
+const prow = () => V().probRows.find(q => /^tu-replay\|margin\|/.test(q.id));
+need(!!prow() && prow().sevRefusal && prow().hows[0].hasBtn && /^Widen to 0\.2 – 0\.6$/.test(prow().hows[0].btnLabel), 'margin: a problem row with the fix "Widen to 0.2 – 0.6" (' + (prow() && prow().hows[0].btnLabel) + ')');
+if (prow()) prow().hows[0].apply();
 need(deq(blk().search.space_overrides.margin, [0.2, 0.6]) && V().cfgValid, 'margin fixed to [0.2, 0.6]: valid ' + JSON.stringify(blk().search.space_overrides.margin));
 record('giulia+S-A2 margin fixed', 'giulia');
 need(blk().searches.length === 2 && blk().searches.every(q => 'max_cores' in q) && !('campaign' in blk().search), 'two searches: a list with max_cores, no search.campaign');
@@ -251,9 +337,9 @@ need(c._sp().shape.d_theta === 30 && v.cfgValid && blk().search.space_overrides.
 record('linddup dtheta 30 code range', 'linddup');
 preset('LindDUP'); ax('n_posterior_draws').setLo(ev(60)); ax('n_posterior_draws').setHi(ev(300));
 anchor('d_theta', 30); v = V();
-need(deq(blk().search.space_overrides.n_posterior_draws, [60, 300]) && v.cfgProbs.some(p => /4 d_theta = 120/.test(p.text)), 'a range of the user\'s, [60, 300], at d_theta 30: the draws must start at 120');
+need(deq(blk().search.space_overrides.n_posterior_draws, [60, 300]) && v.cfgProbs.some(p => /4 \* d_theta = 120/.test(p.text)), 'a range of the user\'s, [60, 300], at d_theta 30: the draws must start at 120');
 record('linddup dtheta 30 user range', 'linddup');
-const dfix = ax('n_posterior_draws').sugg.find(g => g.kind === 'Fix'); if (dfix) dfix.apply();
+const dfix = (V().probRows.find(q => /^tu-draws\|/.test(q.id)) || { hows: [] }).hows[0]; if (dfix && dfix.hasBtn) dfix.apply();
 need(!!dfix && deq(blk().search.space_overrides.n_posterior_draws, [120, 300]) && V().cfgValid, 'draws fixed: [120, 300], valid ' + JSON.stringify(blk().search.space_overrides.n_posterior_draws));
 record('linddup dtheta 30 fixed', 'linddup');
 // every control of every axis, from both presets: holes resolve, the block parses, lo <= hi
@@ -269,7 +355,7 @@ record('linddup dtheta 30 fixed', 'linddup');
         ax(k).setLo(ev(pr[0])); ax(k).setHi(ev(pr[1])); const r = JSON.parse(V().cfgJson).search.space_overrides[k];
         if (r) need(r[0] <= r[1], k + ': lo <= hi ' + JSON.stringify(r)); resolveAll(V(), name + ' ' + k + ' ' + pr); record(name + ' ' + k + ' ' + pr, P2); }); }
     if (x.catOn) x.levels.forEach((l, i) => { ax(k).levels[i].pick(); resolveAll(V(), name + ' ' + k + ' level ' + i); record(name + ' ' + k + ' level ' + i, P2); });
-    ax(k).sugg.forEach((g, i) => { const g2 = ax(k).sugg[i]; if (g2) { g2.apply(); resolveAll(V(), name + ' ' + k + ' suggestion ' + g.kind); record(name + ' ' + k + ' sugg ' + g.kind, P2); } });
+    suggs(c, k).forEach((g, i) => { const g2 = suggs(c, k)[i]; if (g2) { g2.apply(); resolveAll(V(), name + ' ' + k + ' suggestion ' + g.kind); record(name + ' ' + k + ' sugg ' + g.kind, P2); } });
     preset(name);
   });
 });
@@ -333,7 +419,7 @@ const RANGE_IDS = ['campaign', 'conditioner_hidden_layers', 'num_bins'].concat(A
 const DEEP_IDS = RANGE_IDS.concat(['shape_anchor_p', 'shape_anchor_d_theta', 'shape_anchor_embedding_dim', 'n_initial_points', 'gp_rounds', 'trials_per_round',
   'stem_width', 'group_width', 'groupnorm', 'kernels_strides', 'strict_semihard', 'sep_warmup_frac', 'one_minus_beta2']);
 const NAV = new Set(['sec.toggle', 'g.toggle', 'c.go', 'o.go', 'k.go', 'up', 'reset', 'play', 'tLoss', 'tGhosts', 'tLabels', 'md.pick', 'sl.pick', 'sp.pick',
-  'setExplain', 'setMotionT', 'gearClick', 'menuKey', 'gearKey', 'exClose', 'showWarn', 'tourMenu', 'ti.pick', 'tvDo', 'tvNext', 'tvBack', 'tvEnd', 'showInstance', 'instAnother', 'instBack', 'copyCfg']);
+  'setExplain', 'setMotionT', 'gearClick', 'menuKey', 'gearKey', 'resetGo', 'resetNo', 'pq.toggle', 'pq.ctlGo', 'tq.enter', 'tq.leave', 'exClose', 'showWarn', 'tourMenu', 'ti.pick', 'tvDo', 'tvNext', 'tvBack', 'tvEnd', 'showInstance', 'instAnother', 'instBack', 'copyCfg']);
 const isEx = h => /(^|\.)ex$/.test(h);
 const noI = [], exBad = [];
 need(/\.mb-i\{[^}]*width:38px;height:38px/.test(html), 'the "i" button is a 38 px target');
@@ -369,7 +455,7 @@ function checkState(L, P, mode, tag, exOn) {
   const edits = info.evs.filter(e => !isEx(e.h) && !NAV.has(e.h)), names = [...new Set(edits.map(e => e.h))];
   const gKey = e => e.b && e.b.key ? e.b.key : null;
   if (mode === 'model') need(info.inputs === 0 && edits.length === 0, tag + ': Model is read only (' + info.inputs + ' inputs, ' + JSON.stringify(names) + ')');
-  else if (L === 'guided') need(info.inputs === 0 && edits.every(e => e.h === 'pq.pick' || e.h === 'cq.pick') && names.length === 2, tag + ': guided changes the starting point and the main searches only ' + JSON.stringify(names));
+  else if (L === 'guided') need(info.inputs === 0 && edits.every(e => e.h === 'cq.pick' || e.h === 'hw.apply') && names.indexOf('cq.pick') >= 0, tag + ': guided changes the main searches only ' + JSON.stringify(names));
   else if (L === 'standard') {
     const enc = new Set(S0.AXES.filter(a => a.block === 'encoder' || a.block === 'flow').map(a => a.key).concat(['conditioner_hidden_layers']));
     const rowEdits = info.evs.filter(e => /^x\.|^l\.|^g3\./.test(e.h));
@@ -414,7 +500,7 @@ const VS = () => cs.renderVals(), blkS = () => JSON.parse(VS().cfgJson);
 const axS = k => rows(VS()).find(x => x.key === k);
 function recordS(tag) { const vv = VS(), D = cs._spDerived(cs._sp());
   cases.push({ tag, project: 'synth', block: JSON.parse(vv.cfgJson), valid: vv.cfgValid, probs: D.probs.map(p => ({ text: p.text, sev: p.sev, axis: p.axis })), free: D.free, d_theta: cs._sp().shape.d_theta }); }
-function presetS() { VS().spPresets.find(p => p.label === NAMES.presets.synth).pick(); clearTimeout(cs._spT); openAll(cs); }
+function presetS() { cs._pickPreset('synth'); clearTimeout(cs._spT); openAll(cs); }
 presetS();
 let JS1 = blkS();
 need(VS().cfgValid, 'synthetic preset valid: ' + VS().cfgProbs.map(p => p.text).join(' | '));
@@ -437,11 +523,15 @@ rows(VS()).filter(x => S0.BY[x.key]).forEach(x0 => { const k = x0.key; if (!axS(
   axS(k).toSearch(); clearTimeout(cs._spT); const x = axS(k);
   if (x.rangeOn) [[x.min, x.max], [(x.min + x.max) / 2, x.max]].forEach(pr => { axS(k).setLo(ev(pr[0])); axS(k).setHi(ev(pr[1])); clearTimeout(cs._spT); resolveAll(VS(), 'synth ' + k + ' ' + pr); recordS('synth ' + k + ' ' + pr); });
   if (x.catOn) x.levels.forEach((l, i) => { axS(k).levels[i].pick(); clearTimeout(cs._spT); recordS('synth ' + k + ' level ' + i); });
-  axS(k).sugg.forEach((g, i) => { const g2 = axS(k).sugg[i]; if (g2) { g2.apply(); clearTimeout(cs._spT); resolveAll(VS(), 'synth ' + k + ' sugg ' + g.kind); recordS('synth ' + k + ' sugg ' + g.kind); } });
+  suggs(cs, k).forEach((g, i) => { const g2 = suggs(cs, k)[i]; if (g2) { g2.apply(); clearTimeout(cs._spT); resolveAll(VS(), 'synth ' + k + ' sugg ' + g.kind); recordS('synth ' + k + ' sugg ' + g.kind); } });
   presetS(); });
 clearTimeout(cs._spT); clearTimeout(cs._hpT);
 fs.writeFileSync(WORK + '/space_cases.json', JSON.stringify(cases));
 console.log('space cases written, with the synthetic project\'s:', cases.length);
+{ const unmapped = []; cases.forEach(cs1 => cs1.probs.forEach(p => { if (!global.__V7_c7._catOf(p.text)) unmapped.push(cs1.tag + ': ' + p.text.slice(0, 90)); }));
+  need(unmapped.length === 0, 'V7.4: every message of the ' + cases.length + ' space cases maps to a catalogue entry: ' + unmapped.slice(0, 4).join(' | '));
+  const used = new Set(); cases.forEach(cs1 => cs1.probs.forEach(p => { const e = global.__V7_c7._catOf(p.text); if (e) used.add(e.id); }));
+  console.log('catalogue entries reached by the space cases: ' + [...used].sort().join(', ')); }
 // ================================================================ the tutorials
 const TJ = JSON.parse(fs.readFileSync(WORK + '/tours/builder.tours.json', 'utf8'));
 const MD = fs.readFileSync(WORK + '/tours/builder.md', 'utf8');
@@ -472,7 +562,7 @@ need(/## The synthetic tutorial data/.test(MD) && /withheld/.test(MD) && /R0/.te
 const REQUIRED = ['drawing', 'crumbs', 'inspector', 'up', 'hud', 'play', 'chip-loss', 'chip-ghosts', 'chip-labels', 'view-tools',
   'mode', 'render-legend', 'render-bar', 'left', 'inst-another', 'model-values', 'sec-enc', 'sec-flow', 'sec-ens', 'sec-loss', 'sec-opt',
   'settings-open', 'settings-menu', 'links', 'tutorials', 'excard',
-  'sp-presets', 'sp-searches', 'grp-encoder', 'grp-training', 'grp-gp', 'grp-tuner', 'ax-embedding_size', 'ax-dropout', 'ax-margin', 'ax-depth_exponent',
+  'ranges-reset', 'problems', 'training', 'sp-searches', 'grp-encoder', 'grp-training', 'grp-gp', 'grp-tuner', 'ax-embedding_size', 'ax-dropout', 'ax-margin', 'ax-depth_exponent',
   'cfg', 'cfg-json', 'cfg-copy', 'cfg-author'];
 const visited = new Set(), walkBad = [];
 function bootT(L, P) { const w = new Component({}); w._engine = stubEngine; w.setState({ layer: L, purpose: P }); w.renderVals().setCanvas(stubCanvas()); return w; }

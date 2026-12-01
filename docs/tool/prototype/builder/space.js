@@ -1,6 +1,8 @@
-// The search's space, as hpc/joint/stage4/joint_space.py and hpc/pipeline/config.py define it: the 24 axes, their
-// ranges by problem shape (default_joint_space), the campaigns' pins (CAMPAIGNS), the override rules
-// (apply_overrides, config._check_value "space_overrides"), and the invariants canonicalise_config needs.
+// The search's space, as hpc/joint/stage4/joint_space.py and hpc/pipeline/config.py define it on sci/pipeline (block 62,
+// D-216 / D-219; brought up to it by D-237): the 24 axes, their ranges by problem shape (default_joint_space), the
+// campaigns' pins (CAMPAIGNS), the override rules (apply_overrides, config._check_value "space_overrides": one value
+// holds an axis), and the tuner's refusal of a space it cannot replay (override_problems). Messages as the code words
+// them (Python's %r rendered by pyr).
 // Pure functions; inlined into Builder.dc.html as the body of Component._space(); checked against the Python code
 // (space_check.py / space_check.js).
 function builderSpace() {
@@ -59,6 +61,15 @@ function builderSpace() {
                ['kernels, strides', 'stem 5 / 4, blocks 3 / 2'], ['num_bins', '10'], ['strict_semihard', '1'],
                ['sep_warmup_frac', '0.0'], ['one_minus_beta2', '0.001']];
   function cast(axis, v) { if (STR[axis]) return String(v); if (INT[axis]) return Math.trunc(Number(v)); return Number(v); }
+  // Python's repr of a value of an axis (or of a list of them): '0.2', '18.0', 'triplet' quoted, [0, 1]
+  function pyr(v, axis) {
+    if (Array.isArray(v)) return '[' + v.map(function (x) { return pyr(x, axis); }).join(', ') + ']';
+    if (typeof v === 'string') return "'" + v + "'";
+    if (typeof v === 'number') { if (axis && (INT[axis] || STR[axis])) return String(Math.trunc(v));
+      return Number.isInteger(v) && axis ? v.toFixed(1) : String(v); }
+    return JSON.stringify(v);
+  }
+  function pyrRaw(v) { return Array.isArray(v) ? '[' + v.map(pyrRaw).join(', ') + ']' : (typeof v === 'string' ? "'" + v + "'" : String(v)); }
   function campaigns() {
     function pins(dsn, rep) {
       var p = {};
@@ -86,7 +97,9 @@ function builderSpace() {
     var batches = [256, 512, 1024];
     if (shape.n_train) { batches = batches.filter(function (b) { return shape.n_train >= 20 * b; }); if (!batches.length) batches = [256]; }
     var drawsHi = shape.draws_max || 400, problems = [];
-    if (drawsHi < 4 * dt) problems.push('n_posterior_draws upper bound ' + drawsHi + ' is below the hard lower bound 4 d_theta = ' + 4 * dt + '.');
+    if (dt < 1) problems.push('d_theta must be positive, got ' + dt);
+    else if (drawsHi < 4 * dt) problems.push('n_posterior_draws upper bound ' + drawsHi + ' is below the hard lower bound 4 * d_theta = ' + 4 * dt +
+      '. Below that bound C_hat_g is rank-deficient and the Cholesky solve fails, so this is not a range to widen downwards -- raise the upper bound instead.');
     return { ranges: {
       depth_exponent: [3, 6], width_multiplier: [1.5, 3.0], block_family: [0, 1], embedding_size: [8, 16], head_fusion: [0, 1],
       dropout: [0.0, 0.3], head_pool_ops: [0, 1], dsn_on: [0, 1], log10_lambda_dsn: [-3.0, 1.0],
@@ -96,16 +109,16 @@ function builderSpace() {
       lr: [1e-4, 2e-3], one_minus_beta1: [1e-2, 1e-1], weight_decay: [1e-5, 1e-2], batch_size_npe: batches },
       problems: problems, rule: { hf: [lo, hi], scale: scale, draws: 4 * dt } };
   }
-  // config._check_value(key, "space_overrides", v): the configuration's schema
+  // config._check_value("search.space_overrides", "space_overrides", v) on sci/pipeline (block 62c): one value is a hold
   function schema(ov) {
-    var bad = 'search.space_overrides ';
+    var bad = 'search.space_overrides: ';
     if (ov === null || typeof ov !== 'object' || Array.isArray(ov)) return bad + 'must be an object axis -> [lo, hi] or [levels]';
     for (var axis in ov) {
       var r = ov[axis];
-      if (!/^[a-z0-9_]+$/.test(axis)) return bad + 'axis name ' + JSON.stringify(axis) + ' is not [a-z0-9_]+';
-      var okv = Array.isArray(r) && r.length >= 2 && r.every(function (x) { return typeof x === 'string' || (typeof x === 'number' && isFinite(x)); });
-      if (!okv) return bad + axis + ' must be a list of at least two values, got ' + JSON.stringify(r);
-      if (r.length === 2 && typeof r[0] === 'number' && typeof r[1] === 'number' && r[0] > r[1]) return bad + axis + ': lo > hi in ' + JSON.stringify(r);
+      if (!/^[a-z0-9_]+$/.test(axis)) return bad + 'axis name ' + pyrRaw(axis) + ' is not [a-z0-9_]+';
+      var okv = Array.isArray(r) && r.length >= 1 && r.every(function (x) { return typeof x === 'string' || (typeof x === 'number' && isFinite(x)); });
+      if (!okv) return bad + axis + ' must be a non-empty list of values ([lo, hi], [levels], or one value to hold the axis), got ' + pyrRaw(r);
+      if (r.length === 2 && typeof r[0] === 'number' && typeof r[1] === 'number' && r[0] > r[1]) return bad + axis + ': lo > hi in ' + pyrRaw(r);
     }
     return null;
   }
@@ -114,18 +127,18 @@ function builderSpace() {
     var r = JSON.parse(JSON.stringify(ranges)), C = JSON.parse(JSON.stringify(camps)), errors = [], k;
     for (var axis in ov) {
       var v = ov[axis];
-      if (ORDER.indexOf(axis) < 0) { errors.push('space override names no axis of the joint space: ' + axis); continue; }
+      if (ORDER.indexOf(axis) < 0) { errors.push('space override names no axis of the joint space: ' + pyrRaw(axis)); continue; }
       if (axis === 'dsn_on' || axis === 'rep_on') { errors.push(axis + ' is a campaign switch, not a range'); continue; }
       if (CATOV[axis]) {
         var lv = v.map(function (x) { return cast(axis, x); }), uniq = lv.filter(function (x, i) { return lv.indexOf(x) === i; });
-        if (lv.length < 1 || uniq.length !== lv.length) { errors.push(axis + ': levels must be distinct and non-empty, got ' + JSON.stringify(v)); continue; }
+        if (lv.length < 1 || uniq.length !== lv.length) { errors.push(axis + ': levels must be distinct and non-empty, got ' + pyrRaw(v)); continue; }
         var unknown = lv.filter(function (x) { return axis !== 'batch_size_npe' && ranges[axis].indexOf(x) < 0; });
-        if (unknown.length) { errors.push(axis + ': level ' + JSON.stringify(unknown[0]) + ' is not one the space knows'); continue; }
+        if (unknown.length) { errors.push(axis + ': level ' + pyr(unknown[0], axis) + ' is not one the space knows (' + pyr(ranges[axis], axis).replace(/^\[/, '(').replace(/\]$/, ')') + ')'); continue; }
         r[axis] = lv;
       } else {
-        if (v.length !== 2) { errors.push(axis + ': a numeric override is [lo, hi], got ' + JSON.stringify(v)); continue; }
+        if (v.length !== 2) { errors.push(axis + ': a numeric override is [lo, hi], got ' + pyrRaw(v)); continue; }
         var lo = cast(axis, v[0]), hi = cast(axis, v[1]);
-        if (lo > hi) { errors.push(axis + ': lo > hi in ' + JSON.stringify(v)); continue; }
+        if (lo > hi) { errors.push(axis + ': lo > hi in ' + pyrRaw(v)); continue; }
         r[axis] = [lo, hi];
       }
     }
@@ -138,37 +151,68 @@ function builderSpace() {
     return { ranges: r, camps: C, errors: errors };
   }
   function free(camp) { return ORDER.filter(function (a) { return !(a in camp.pinned); }); }
-  // What canonicalise_config needs: a value it writes into a FREE axis must lie inside that axis's range, or the
-  // ledger cannot be replayed into the GP (point_from_config; INACTIVE_CANONICAL's invariant, test J27).
+  // joint_space.override_problems(spec, campaign) (block 62a): what makes a campaign's space unusable, as the tuner
+  // refuses it before it starts (space_dimensions). Rule (i), the replay: every combination of the campaign's free
+  // categorical and switch axes (numeric axes at their lower ends) is canonicalised as canonicalise_config does --
+  // dsn_on = 0: the DSN-loss axes take INACTIVE_CANONICAL; dsn_on = 1: the loss hyper-parameters not read by the loss
+  // type take theirs (the legality projection moves only strict_semihard); rep_on = 0: the replicate axes take theirs,
+  // the draws the spec's lower end -- and a written value outside the axis's range or levels is reported, with the
+  // clause that wrote it. Rule (ii), the draws: rep_on can be 1 and the draws' lower end is below 4 d_theta.
   function inside(axis, v, ranges) {
     var r = ranges[axis];
-    if (BY[axis].kind === 'cat') return r.indexOf(v) >= 0;
+    if (BY[axis].kind === 'cat' || BY[axis].kind === 'switch') return r.map(function (x) { return cast(axis, x); }).indexOf(cast(axis, v)) >= 0;
     return v >= r[0] - 1e-12 && v <= r[1] + 1e-12;
   }
-  function invariants(ranges, camps, names, shape) {
-    var out = [];
-    names.forEach(function (n) {
-      var c = camps[n], fr = free(c), isFree = function (a) { return fr.indexOf(a) >= 0; };
-      var need = {};
-      if (isFree('dsn_on')) DSN_OFF.forEach(function (a) { if (a !== 'dsn_on') need[a] = 'the metric term off (dsn_on = 0)'; });
-      if (isFree('rep_on')) REP_OFF.forEach(function (a) { if (a !== 'rep_on' && a !== 'n_posterior_draws') need[a] = 'the replicate term off (rep_on = 0)'; });
-      var dsnCanBeOn = isFree('dsn_on') || c.pinned.dsn_on === 1;
-      if (dsnCanBeOn) {
-        var lts = isFree('loss_type') ? ranges.loss_type : [c.pinned.loss_type];
-        lts.forEach(function (l) { ['margin', 'angular_alpha_deg', 'lambda_sep'].forEach(function (a) {
-          if ((ACTIVE[l] || []).indexOf(a) < 0 && !need[a]) need[a] = 'loss type ' + l + ', which does not read ' + a; }); });
-      }
-      for (var a in need) if (isFree(a) && !inside(a, CANON[a], ranges))
-        out.push({ axis: a, campaign: n, value: CANON[a], why: need[a],
-          text: n + ': ' + a + ' must contain ' + JSON.stringify(CANON[a]) + ', the value it takes under ' + need[a] + '; otherwise the search’s ledger cannot be replayed into the GP.' });
+  var CAT_ORDER = ORDER.filter(function (a) { return BY[a].kind === 'cat' || BY[a].kind === 'switch'; });
+  function overrideProblems(ranges, camps, name, shape) {
+    var c = camps[name], fr = free(c), out = [], written = {}, order = [];
+    var cats = fr.filter(function (a) { return CAT_ORDER.indexOf(a) >= 0; });
+    var levels = cats.map(function (a) { return a === 'dsn_on' || a === 'rep_on' ? [0, 1] : ranges[a].slice(); });
+    var combo = cats.map(function () { return 0; }), n = levels.reduce(function (t, l) { return t * l.length; }, 1);
+    var val = function (a, chosen) { if (a in chosen) return chosen[a]; if (a in c.pinned) return c.pinned[a];
+      return BY[a].kind === 'cat' ? ranges[a][0] : ranges[a][0]; };
+    for (var it = 0; it < n; it++) {
+      var chosen = {}; cats.forEach(function (a, i) { chosen[a] = cast(a, levels[i][combo[i]]); });
+      var dsn = Number(val('dsn_on', chosen)), rep = Number(val('rep_on', chosen)), lt = String(val('loss_type', chosen));
+      var wr = {};
+      if (dsn === 0) DSN_OFF.forEach(function (a) { if (a !== 'dsn_on') wr[a] = { v: CANON[a], when: 'dsn_on = 0' }; });
+      else ['margin', 'angular_alpha_deg', 'lambda_sep'].forEach(function (a) { if ((ACTIVE[lt] || []).indexOf(a) < 0)
+        wr[a] = { v: CANON[a], when: 'loss_type = ' + pyr(lt) + ' (A(' + lt + ') does not read it)' }; });
+      if (rep === 0) REP_OFF.forEach(function (a) { if (a !== 'rep_on') wr[a] = { v: a === 'n_posterior_draws' ? ranges[a][0] : CANON[a], when: 'rep_on = 0' }; });
+      fr.forEach(function (a) {
+        if (!(a in wr)) return;
+        var before = a in chosen ? chosen[a] : ranges[a][0], after = cast(a, wr[a].v);
+        if (after === before || inside(a, after, ranges)) return;
+        var key = pyr(after, a);
+        if (!written[a]) { written[a] = { vals: [], by: {} }; order.push(a); }
+        if (!written[a].by[key]) { written[a].by[key] = []; written[a].vals.push({ key: key, v: after }); }
+        if (written[a].by[key].indexOf(wr[a].when) < 0) written[a].by[key].push(wr[a].when);
+      });
+      for (var k = combo.length - 1; k >= 0; k--) { combo[k]++; if (combo[k] < levels[k].length) break; combo[k] = 0; }
+    }
+    var probs = {};
+    order.forEach(function (a) {
+      var w = written[a], bits = w.vals.map(function (q) { return q.key + ' when ' + w.by[q.key].join(' or '); });
+      var desc = BY[a].kind === 'cat' ? 'levels ' + pyr(ranges[a], a) : 'range [' + pyr(ranges[a][0], a) + ', ' + pyr(ranges[a][1], a) + ']';
+      (probs[a] = probs[a] || []).push({ rule: 'replay', values: w.vals.map(function (q) { return q.v; }),
+        msg: 'the replay writes ' + bits.join('; ') + ', outside its ' + desc + " in this space; the ledger's point would be refused by the optimiser (point_from_config(config_from_point(x)) leaves the space)" });
     });
-    var dt = shape.d_theta | 0, repCanBeOn = names.some(function (n) { var c = camps[n]; return !('rep_on' in c.pinned) || c.pinned.rep_on === 1; });
-    if (repCanBeOn && ranges.n_posterior_draws[0] < 4 * dt)
-      out.push({ axis: 'n_posterior_draws', campaign: null, value: 4 * dt, text: 'n_posterior_draws must start at 4 d_theta = ' + 4 * dt + ' or above, the code’s hard lower bound (joint_space.py: below it the per-culture covariance C_hat_g of eq. 3h is rank-deficient and its Cholesky solve fails). apply_overrides does not check it.' });
+    var dt = shape.d_theta | 0, repCan = fr.indexOf('rep_on') >= 0 || Number(c.pinned.rep_on) === 1;
+    if (repCan && dt >= 1) {
+      var lo = 'n_posterior_draws' in c.pinned ? Math.trunc(c.pinned.n_posterior_draws) : Math.trunc(ranges.n_posterior_draws[0]);
+      if (lo < 4 * dt) (probs.n_posterior_draws = probs.n_posterior_draws || []).push({ rule: 'draws', values: [4 * dt],
+        msg: 'its lower end ' + lo + ' is below 4 * d_theta = ' + 4 * dt + ' (d_theta = ' + dt + ') while rep_on can be 1 in campaign ' + name +
+             ": it is the plan's hard bound (S5.1) -- the per-culture covariance C_hat_g of eq. (3h) is singular for S_mc <= d_theta and poorly conditioned close to it" });
+    }
+    ORDER.forEach(function (a) { (probs[a] || []).forEach(function (q) { out.push({ axis: a, campaign: name, rule: q.rule, values: q.values, msg: q.msg,
+      text: name + ': ' + a + ': ' + q.msg }); }); });
     return out;
+  }
+  function invariants(ranges, camps, names, shape) {
+    var out = []; names.forEach(function (n) { out = out.concat(overrideProblems(ranges, camps, n, shape)); }); return out;
   }
   return { AXES: AXES, BY: BY, ORDER: ORDER, PROV: PROV, CANON: CANON, ACTIVE: ACTIVE, FIXED: FIXED, CATOV: CATOV,
            cast: cast, campaigns: campaigns, defaults: defaults, schema: schema, applyOverrides: applyOverrides, free: free,
-           invariants: invariants, inside: inside };
+           invariants: invariants, overrideProblems: overrideProblems, inside: inside, pyr: pyr, pyrRaw: pyrRaw };
 }
 if (typeof module !== 'undefined') module.exports = builderSpace;

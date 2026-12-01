@@ -223,7 +223,42 @@ button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .rg-r2:focus-visible::-webkit-slider-thumb{box-shadow:0 0 0 3px var(--ground),0 0 0 5px var(--ink)}
 .rg-r2:focus-visible::-moz-range-thumb{box-shadow:0 0 0 3px var(--ground),0 0 0 5px var(--ink)}
 .rg-chips{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px}
-.rg-sugg{display:flex;flex-wrap:wrap;align-items:center;gap:4px 6px;margin-top:6px}
+.rg-diff{display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--accent);margin:0 0 2px 7px;vertical-align:middle}
+.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+.rg-reset{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin:4px 0 10px}
+.rg-reset .mb-chip[disabled]{opacity:.45;cursor:not-allowed}
+.rg-resetn{font-size:11.5px;color:var(--muted);line-height:1.35;flex:1 1 140px;min-width:0}
+.rg-ask{display:flex;flex-wrap:wrap;align-items:center;gap:6px;width:100%;padding:8px 10px;border-radius:10px;background:var(--sel);font-size:12.5px;box-sizing:border-box}
+.rg-ask>span{flex:1 1 100%}
+.pb{margin:0 0 14px}
+.pb-h{display:flex;align-items:baseline;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:6px}
+.pb-t{margin:0;font-size:15px;font-weight:700}
+.pb-n{display:inline-block;min-width:20px;padding:0 6px;margin-left:4px;border-radius:9px;background:var(--sel);font-family:@MONO@;font-size:12px;text-align:center}
+.pb-sub{font-size:11.5px;color:var(--muted)}
+.pb-none{margin:0;font-size:12.5px;line-height:1.45;color:var(--accent)}
+.pb-row{border-top:1px solid var(--hair)}
+.pb-btn{display:grid;grid-template-columns:18px minmax(0,1fr);gap:8px;width:100%;padding:8px 2px;border:0;background:transparent;color:var(--ink);font:inherit;text-align:left;cursor:pointer;min-height:42px;box-sizing:border-box}
+.pb-btn:hover{background:var(--sel)}
+.pb-mark{margin-top:2px}
+.pb-txt{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 8px;min-width:0}
+.pb-name{font-size:13px;font-weight:700}
+.pb-sev{font-size:10.5px;letter-spacing:.05em;text-transform:uppercase;color:var(--muted)}
+.pb-line{flex:1 1 100%;font-size:12px;line-height:1.4;color:var(--muted);overflow-wrap:anywhere}
+.pb-open{padding:0 2px 10px 28px}
+.pb-dl{margin:8px 0 2px;font-size:10.5px;font-weight:700;letter-spacing:.07em;text-transform:uppercase;color:var(--muted)}
+.pb-p{margin:0;font-size:12.5px;line-height:1.5}
+.pb-code{margin:0;font-family:@MONO@;font-size:11px;line-height:1.45;color:var(--muted);overflow-wrap:anywhere}
+.pb-src{margin:6px 0 0;font-family:@MONO@;font-size:10.5px;color:var(--muted);overflow-wrap:anywhere}
+.pb-link{border:0;background:none;padding:6px 0;min-height:30px;color:var(--accent);font:inherit;font-size:12.5px;text-decoration:underline;cursor:pointer}
+.pb-hows{margin:2px 0 0;padding-left:18px;font-size:12.5px;line-height:1.45}
+.pb-hows li{margin:4px 0}
+.pb-hows li>span{display:block}
+.pb-fix{margin-top:4px;min-height:34px;font-size:12px}
+.tr{margin:0 0 12px}
+.tr-nums{margin-top:2px}
+.tr-row{cursor:help}
+.tr-row:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+.tr-tip{margin:0;padding:4px 0 6px;font-family:@MONO@;font-size:11px;line-height:1.4;color:var(--muted);border-bottom:1px solid var(--hair);overflow-wrap:anywhere}
 .rg-sgt{font-size:11px;color:var(--muted)}
 .rg-sg{display:inline-flex;align-items:baseline;gap:6px;border:1px dashed var(--hair2);background:transparent;color:var(--ink);font:inherit;border-radius:9px;padding:0 9px;min-height:30px;cursor:pointer}
 .rg-sg:hover{border-color:var(--accent);background:var(--sel)}
@@ -320,26 +355,25 @@ def num(f, cls='rg-num'):
 
 # --- the ranges (left panel in "Search ranges"): start, searches, then the groups of rows
 ROW = """<div class="rg-row" data-tour="{{ x.tour }}">
-<div class="rg-head"><span class="rg-name">@XLABEL@<sc-if value="{{ x.hasScale }}" hint-placeholder-val="{{ false }}"><span class="rg-scale">{{ x.scale }}</span></sc-if></span>
+<div class="rg-head"><span class="rg-name">@XLABEL@<sc-if value="{{ x.differs }}" hint-placeholder-val="{{ false }}"><span class="rg-diff" role="img" aria-label="{{ x.differsAria }}" title="{{ x.differsAria }}"></span></sc-if><sc-if value="{{ x.hasScale }}" hint-placeholder-val="{{ false }}"><span class="rg-scale">{{ x.scale }}</span></sc-if></span>
 <sc-if value="{{ x.isRO }}" hint-placeholder-val="{{ false }}"><span class="rg-rov">{{ x.roText }}</span></sc-if>
 <sc-if value="{{ x.swOn }}" hint-placeholder-val="{{ true }}"><button type="button" role="switch" class="rg-sw" aria-checked="{{ x.swChecked }}" aria-label="{{ x.swAria }}" onClick="{{ x.swToggle }}"><span class="rg-swt" aria-hidden="true"><span class="rg-swk"></span></span><span>Search this</span></button></sc-if>
 @IX@</div>
 <sc-if value="{{ x.hasStatus }}" hint-placeholder-val="{{ false }}"><p class="rg-st">{{ x.status }}</p></sc-if>
-<sc-if value="{{ x.rangeOn }}" hint-placeholder-val="{{ true }}"><div class="rg-body">@FLO@<div class="rg-dual"><div class="rg-track"></div><div class="rg-inner"><div class="rg-codeb" style="left: {{ x.codeL }}%; width: {{ x.codeW }}%"></div><div class="rg-band" style="left: {{ x.bandL }}%; width: {{ x.bandW }}%"></div></div><input class="rg-r2" type="range" min="{{ x.min }}" max="{{ x.max }}" step="{{ x.step }}" value="{{ x.uLo }}" onChange="{{ x.setLo }}" aria-label="{{ x.ariaLo }}" aria-valuetext="{{ x.vtLo }}" style="z-index: {{ x.zLo }}"><input class="rg-r2" type="range" min="{{ x.min }}" max="{{ x.max }}" step="{{ x.step }}" value="{{ x.uHi }}" onChange="{{ x.setHi }}" aria-label="{{ x.ariaHi }}" aria-valuetext="{{ x.vtHi }}" style="z-index: {{ x.zHi }}"></div>@FHI@</div></sc-if>
+<sc-if value="{{ x.rangeOn }}" hint-placeholder-val="{{ true }}"><div class="rg-body">@FLO@<div class="rg-dual"><div class="rg-track"></div><div class="rg-inner"><div class="rg-codeb" style="left: {{ x.codeL }}%; width: {{ x.codeW }}%"></div><div class="rg-band" style="left: {{ x.bandL }}%; width: {{ x.bandW }}%"></div></div><input class="rg-r2" type="range" min="{{ x.min }}" max="{{ x.max }}" step="{{ x.step }}" value="{{ x.uLo }}" onChange="{{ x.setLo }}" aria-label="{{ x.ariaLo }}" aria-valuetext="{{ x.vtLo }}" aria-describedby="{{ x.codeId }}" style="z-index: {{ x.zLo }}"><input class="rg-r2" type="range" min="{{ x.min }}" max="{{ x.max }}" step="{{ x.step }}" value="{{ x.uHi }}" onChange="{{ x.setHi }}" aria-label="{{ x.ariaHi }}" aria-valuetext="{{ x.vtHi }}" aria-describedby="{{ x.codeId }}" style="z-index: {{ x.zHi }}"><span class="sr-only" id="{{ x.codeId }}">{{ x.codeDesc }}</span></div>@FHI@</div></sc-if>
 <sc-if value="{{ x.valOn }}" hint-placeholder-val="{{ false }}"><div class="rg-body rg-body1">@FV@<span class="rg-held">{{ x.valNote }}</span></div></sc-if>
 <sc-if value="{{ x.catOn }}" hint-placeholder-val="{{ false }}"><div class="rg-chips" role="group" aria-label="{{ x.catAria }}"><sc-for list="{{ x.levels }}" as="l" hint-placeholder-count="2">@CHIPL@</sc-for></div></sc-if>
 <sc-if value="{{ x.hasProb }}" hint-placeholder-val="{{ false }}"><sc-for list="{{ x.probs }}" as="pr" hint-placeholder-count="1"><p class="mb-prob" style="color: {{ pr.col }}">{{ pr.text }}</p></sc-for></sc-if>
-<sc-if value="{{ x.hasSugg }}" hint-placeholder-val="{{ false }}"><div class="rg-sugg"><span class="rg-sgt">Suggested</span><sc-for list="{{ x.sugg }}" as="g3" hint-placeholder-count="1"><button type="button" class="rg-sg" title="{{ g3.why }}" onClick="{{ g3.apply }}"><span class="rg-sgk">{{ g3.kind }}</span><span class="rg-sgl">{{ g3.label }}</span></button></sc-for></div>
-<sc-if value="{{ whyOn }}" hint-placeholder-val="{{ false }}"><sc-for list="{{ x.sugg }}" as="g9" hint-placeholder-count="1"><p class="rg-why">{{ g9.kind }}: {{ g9.why }}</p></sc-for></sc-if></sc-if>
 </div>"""
 ROW = (ROW.replace('@XLABEL@', seg('x.labelS')).replace('@IX@', ibtn('x')).replace('@FLO@', num('x.fLo')).replace('@FHI@', num('x.fHi'))
        .replace('@FV@', num('x.fV')).replace('@CHIPL@', CHIPBTN.replace('@V@', 'l')))
 LEFT_RANGES = """<sc-if value="{{ modeRanges }}" hint-placeholder-val="{{ true }}">
 <p class="mb-kicker">Search ranges</p>
 <sc-if value="{{ explainOn }}" hint-placeholder-val="{{ true }}"><p class="mb-note">Each searched value is a range: drag either head, or type its number and press Enter. The thin line under a slider is the code&#8217;s own range.</p></sc-if>
-<div data-tour="sp-presets"><p class="mb-dl">Start from</p>
-<div class="mb-segs" role="group" aria-label="Start from"><sc-for list="{{ spPresets }}" as="pq" hint-placeholder-count="4">@CHIPP@</sc-for></div>
-<sc-if value="{{ explainOn }}" hint-placeholder-val="{{ true }}"><p class="mb-ctlnote">{{ spPresetNote }}</p></sc-if></div>
+<sc-if value="{{ resetOn }}" hint-placeholder-val="{{ true }}"><div class="rg-reset" data-tour="ranges-reset-bar">
+<button type="button" class="mb-chip" id="ranges-reset" data-tour="ranges-reset" disabled="{{ resetDis }}" aria-disabled="{{ resetDis }}" onClick="{{ resetGo }}">{{ resetLabel }}</button><span class="rg-resetn">{{ resetNote }}</span>
+<sc-if value="{{ resetAsk }}" hint-placeholder-val="{{ false }}"><div class="rg-ask" role="group" aria-label="Confirm the reset"><span>{{ resetAskText }}</span><button type="button" class="mb-chip" id="ranges-reset-yes" onClick="{{ resetYes }}">Reset</button><button type="button" class="mb-chip" onClick="{{ resetNo }}">Keep them</button></div></sc-if>
+</div></sc-if>
 <div data-tour="sp-searches"><div class="mb-dlr"><p class="mb-dl">Searches</p>@ICAMP@</div>
 <div class="mb-segs" role="group" aria-label="Searches"><sc-for list="{{ spCamps }}" as="cq" hint-placeholder-count="3">@CHIPC@</sc-for></div>
 <sc-if value="{{ explainOn }}" hint-placeholder-val="{{ true }}"><p class="mb-ctlnote">{{ spCampNote }}</p></sc-if></div>
@@ -363,7 +397,7 @@ LEFT_RANGES = """<sc-if value="{{ modeRanges }}" hint-placeholder-val="{{ true }
 </sc-for>
 </div>
 </sc-if>"""
-LEFT_RANGES = (LEFT_RANGES.replace('@ROW@', ROW).replace('@CHIPP@', CHIPBTN.replace('@V@', 'pq')).replace('@CHIPC@', CHIPBTN.replace('@V@', 'cq'))
+LEFT_RANGES = (LEFT_RANGES.replace('@ROW@', ROW).replace('@CHIPC@', CHIPBTN.replace('@V@', 'cq'))
                .replace('@ICAMP@', ibtn('spCampI')).replace('@IF@', ibtn('f')).replace('@CHEVG@', CHEV.replace('@V@', 'g')))
 LEFT_MODEL = """<sc-if value="{{ modeModel }}" hint-placeholder-val="{{ false }}">
 <div data-tour="model-values">
@@ -394,11 +428,35 @@ EXCARD = """<sc-if value="{{ exOn }}" hint-placeholder-val="{{ false }}">
 <sc-for list="{{ exSecs }}" as="xs" hint-placeholder-count="4"><p class="mb-dl">{{ xs.label }}</p><p class="mb-dp">@EXTEXT@</p></sc-for>
 </div>
 </sc-if>""".replace('@EXNAME@', seg('exNameS', 'g6')).replace('@EXTEXT@', seg('xs.textS', 'g7'))
+TRROW_SRC = """<div class="mb-numr tr-row" tabindex="0" title="{{ tq.tipText }}" onMouseEnter="{{ tq.enter }}" onMouseLeave="{{ tq.leave }}" onFocus="{{ tq.enter }}" onBlur="{{ tq.leave }}"><span class="mb-numk">{{ tq.label }}</span><span class="mb-numv">{{ tq.value }}</span></div><sc-if value="{{ tq.tip }}" hint-placeholder-val="{{ false }}"><p class="tr-tip" role="note">{{ tq.tipText }}</p></sc-if>"""
 SCARD = """<sc-if value="{{ modeRanges }}" hint-placeholder-val="{{ true }}">
 <div class="mb-card" data-tour="cfg">
-<p class="mb-kicker">The configuration</p>
-<p class="mb-valid" style="color: {{ cfgValidCol }}">{{ cfgValidText }}</p>
-<sc-for list="{{ cfgProbs }}" as="pr" hint-placeholder-count="1"><p class="mb-prob" style="color: {{ pr.col }}">{{ pr.text }}</p></sc-for>
+<section class="pb" id="problems" data-tour="problems" aria-labelledby="problems-h">
+<div class="pb-h"><h3 class="pb-t" id="problems-h">{{ probHead }} <span class="pb-n">{{ probCount }}</span></h3><span class="pb-sub">{{ probSub }}</span></div>
+<sc-if value="{{ probNone }}" hint-placeholder-val="{{ false }}"><p class="pb-none">{{ probNoneText }}</p></sc-if>
+<sc-for list="{{ probRows }}" as="pq" hint-placeholder-count="2"><div class="pb-row" data-tour="{{ pq.tour }}">
+<button type="button" class="pb-btn" aria-expanded="{{ pq.expanded }}" onClick="{{ pq.toggle }}">
+<sc-if value="{{ pq.sevRefusal }}" hint-placeholder-val="{{ true }}"><svg class="pb-mark" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><rect x="1.5" y="1.5" width="13" height="13" rx="2" fill="var(--flag)"></rect><path d="M5 5l6 6M11 5l-6 6" stroke="var(--ground)" stroke-width="1.8" stroke-linecap="round"></path></svg></sc-if>
+<sc-if value="{{ pq.sevAdvice }}" hint-placeholder-val="{{ false }}"><svg class="pb-mark" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.3" fill="none" stroke="var(--muted)" stroke-width="1.6"></circle><path d="M8 7.2v4" stroke="var(--muted)" stroke-width="1.6" stroke-linecap="round"></path><circle cx="8" cy="4.9" r="1" fill="var(--muted)"></circle></svg></sc-if>
+<span class="pb-txt"><span class="pb-name">{{ pq.name }}</span><span class="pb-sev">{{ pq.markLabel }}</span><span class="pb-line">{{ pq.line }}</span></span></button>
+<sc-if value="{{ pq.open }}" hint-placeholder-val="{{ false }}"><div class="pb-open">
+<p class="pb-dl">What it means</p><p class="pb-p">{{ pq.means }}</p>
+<sc-if value="{{ pq.hasCtl }}" hint-placeholder-val="{{ true }}"><p class="pb-dl">Which control</p><p class="pb-p"><button type="button" class="pb-link" onClick="{{ pq.ctlGo }}">{{ pq.ctlLabel }}</button></p></sc-if>
+<sc-if value="{{ pq.hasWhy }}" hint-placeholder-val="{{ true }}"><p class="pb-dl">Why</p><p class="pb-p">{{ pq.why }}</p></sc-if>
+<sc-if value="{{ pq.hasCode }}" hint-placeholder-val="{{ true }}"><p class="pb-dl">The code&#8217;s words</p><p class="pb-code">{{ pq.code }}</p></sc-if>
+<sc-if value="{{ pq.hasSrc }}" hint-placeholder-val="{{ false }}"><p class="pb-src">{{ pq.src }}</p></sc-if>
+<sc-if value="{{ pq.hasHows }}" hint-placeholder-val="{{ true }}"><p class="pb-dl">How to handle it</p><ol class="pb-hows"><sc-for list="{{ pq.hows }}" as="hw" hint-placeholder-count="2"><li><span>{{ hw.text }}{{ hw.noBtnNote }}</span><sc-if value="{{ hw.hasBtn }}" hint-placeholder-val="{{ true }}"><button type="button" class="mb-chip pb-fix" onClick="{{ hw.apply }}">{{ hw.btnLabel }}</button></sc-if></li></sc-for></ol></sc-if>
+</div></sc-if>
+</div></sc-for>
+</section>
+<section class="tr" data-tour="training" aria-label="The GP's search and the training">
+<p class="mb-dl">The GP&#8217;s search</p>
+<div class="mb-nums tr-nums"><sc-for list="{{ gpRows }}" as="tq" hint-placeholder-count="3">@TRROW@</sc-for></div>
+<p class="mb-dl">Training</p>
+<div class="mb-nums tr-nums"><sc-for list="{{ trainRows }}" as="tq" hint-placeholder-count="9">@TRROW@</sc-for></div>
+<sc-if value="{{ explainOn }}" hint-placeholder-val="{{ true }}"><p class="mb-ctlnote">{{ trainNote }}</p></sc-if>
+</section>
+<p class="mb-dl">The search</p>
 <div class="mb-nums"><sc-for list="{{ cfgNums }}" as="r" hint-placeholder-count="6"><div class="mb-numr"><span class="mb-numk">@NK@</span><span class="mb-numv">@NV@</span></div></sc-for></div>
 <sc-if value="{{ cfgJsonOn }}" hint-placeholder-val="{{ true }}">
 <p class="mb-dl">The search keys, for the project&#8217;s configuration</p>
@@ -412,7 +470,7 @@ SCARD = """<sc-if value="{{ modeRanges }}" hint-placeholder-val="{{ true }}">
 </sc-if>
 <sc-if value="{{ explainOn }}" hint-placeholder-val="{{ true }}"><p class="mb-draft">Checked here with the rules of hpc/pipeline/config.py and hpc/joint/stage4/joint_space.py, ported to this page and compared with the code.</p></sc-if>
 </div>
-</sc-if>""".replace('@NK@', seg('r.k', 'g1')).replace('@NV@', seg('r.v', 'g2')).replace('@WT@', seg('w.tS', 'g4')).replace('@IW@', ibtn('w'))
+</sc-if>""".replace('@NK@', seg('r.k', 'g1')).replace('@NV@', seg('r.v', 'g2')).replace('@WT@', seg('w.tS', 'g4')).replace('@IW@', ibtn('w')).replace('@TRROW@', TRROW_SRC)
 INSPECTOR = """<sc-if value="{{ modeModel }}" hint-placeholder-val="{{ false }}">
 <nav class="mb-crumbs" data-tour="crumbs" aria-label="Where you are in the model"><sc-for list="{{ crumbs }}" as="c" hint-placeholder-count="2"><span class="mb-sep" aria-hidden="true" style="display: {{ c.sep }}">/</span><button type="button" class="mb-crumb" onClick="{{ c.go }}" style="font-weight: {{ c.weight }}">@CRUMB@</button></sc-for></nav>
 <p class="mb-kicker">Inspector</p>

@@ -6,7 +6,7 @@
    "id": "ranges",
    "title": "Setting the search's ranges",
    "minutes": 6,
-   "about": "Start from, searches, a range with its two heads, the switch \"Search this\", a problem and its fix, the GP's budget, the anchors, the block and copying it.",
+   "about": "Searches, a range with its two heads, the switch \"Search this\", a problem and its fix, the reset, the GP's budget, the anchors, the training it implies, the block and copying it.",
    "steps": [
     {
      "target": "mode",
@@ -21,24 +21,12 @@
      "expect": "rangesSetup"
     },
     {
-     "target": "sp-presets",
-     "title": "Start from",
-     "text": {
-      "guided": "Press \"Synthetic tutorial data\".",
-      "standard": "A starting point fills every range at once: a project's own configuration, the code's ranges, or the synthetic tutorial data. Press \"Synthetic tutorial data\".",
-      "expert": "A preset is the project file's search.space_overrides and shape_anchors applied over default_joint_space (joint_space.py); \"Code's ranges\" clears every override.",
-      "author": "As the expert text."
-     },
-     "action": "presetSynth",
-     "expect": "presetSynth"
-    },
-    {
      "target": "sp-searches",
      "title": "Which arms are searched",
      "text": {
-      "guided": "Switch the search of @A5@ off.",
-      "standard": "Each chip is one search of the GP, one arm of the model. Press @A5@ to leave it out.",
-      "expert": "Each search is a campaign of CAMPAIGNS: the pins it puts on the axes decide which are free. A synthetic project runs each search with a term once per cohort.",
+      "guided": "Add the search of @A2@.",
+      "standard": "Each chip is one search of the GP, one arm of the model. The page starts from the code's default ranges with @A1@ alone; press @A2@ to add it.",
+      "expert": "Each search is a campaign of CAMPAIGNS: the pins it puts on the axes decide which are free. @A2@ has the metric term always on, so its loss settings are searched.",
       "author": "As the expert text."
      },
      "action": "searchesCh",
@@ -49,7 +37,7 @@
      "title": "A range has two heads",
      "text": {
       "guided": "Embedding size is searched between two values. Drag the right head to 32, or type 32 in the box on the right and press Enter.",
-      "standard": "The left head is the smallest value the search tries, the right head the largest; the boxes beside the slider are the same two numbers and can be typed. The heads cannot cross. Set the maximum to 32.",
+      "standard": "The left head is the smallest value the search tries, the right head the largest; the boxes beside the slider are the same two numbers and can be typed. The heads cannot cross. Set the maximum to 32. A dot beside a name marks a row that differs from the code's default.",
       "expert": "One slider, two heads: the minimum and the maximum over the axis's allowed interval, on a log scale where the axis is log-scaled, in whole steps where it is an integer; typed numbers are clamped into the interval and never past the other head.",
       "author": "As the expert text."
      },
@@ -62,23 +50,11 @@
      "text": {
       "guided": "Turn \"Search this\" off for the dropout: it is then held at one value.",
       "standard": "A value that is not searched is held at one value; the switch \"Search this\" changes between the two. Turn it off for the dropout.",
-      "expert": "Held, a numeric axis is written as [v, v] in space_overrides and pinned in every campaign (apply_overrides).",
+      "expert": "Held, a numeric axis is written as [v, v] in space_overrides (apply_overrides wants two ends) and pinned in every campaign; a categorical one as its one level.",
       "author": "As the expert text."
      },
      "action": "dropHeld",
      "expect": "dropHeld"
-    },
-    {
-     "target": "ax-dropout",
-     "title": "A suggestion",
-     "text": {
-      "guided": "Press the suggestion \"Code\" under the dropout: it is searched again over the code's range.",
-      "standard": "Under a row, the suggestions set its range in one press: the code's range, the project's, or a fix. Press \"Code\".",
-      "expert": "The suggestions are computed from the space's rules: Code (default_joint_space), the preset's own value, Cost (the encoder under 100 M parameters), Rule (the flow's width rule) and Fix (a canonical value the range must contain).",
-      "author": "As the expert text."
-     },
-     "action": "dropSearched",
-     "expect": "dropSearched"
     },
     {
      "target": "grp-training",
@@ -86,7 +62,7 @@
      "text": {
       "guided": "Open \"Training\" and narrow the margin to 0.3 - 0.6.",
       "standard": "The training group holds the two extra terms and the optimiser. The tour opens it and narrows the margin of the metric term to 0.3 - 0.6.",
-      "expert": "Margin [0.3, 0.6] while the loss type is searched: under \"joint\" the margin is not read and canonicalise_config writes 0.2 into it.",
+      "expert": "Margin [0.3, 0.6] while the loss type is searched: under \"joint\" and \"joint_sep\" the margin is not read and canonicalise_config writes 0.2 into it.",
       "author": "As the expert text."
      },
      "action": "marginCh",
@@ -94,23 +70,57 @@
     },
     {
      "target": "ax-margin",
-     "title": "A problem and its fix",
+     "title": "The margin's row",
      "text": {
-      "guided": "A red line says the range cannot be used as it is. Press the suggestion \"Fix\".",
-      "standard": "The check says the margin must contain 0.2: when the loss type does not use the margin, the code writes 0.2 into it, and a range without 0.2 could not be replayed. Press \"Fix\".",
-      "expert": "The invariant of canonicalise_config (INACTIVE_CANONICAL): a value written into a free axis must lie in its range, or point_from_config cannot replay the ledger into the GP. The fix widens the range to contain it.",
+      "guided": "The margin now reads 0.3 - 0.6, and a dot marks it as changed.",
+      "standard": "A dot beside a name marks a row that differs from the code's default; the row also names the problem this range makes.",
+      "expert": "The row differs from default_joint_space's range; the tuner's check (override_problems) is listed under it and in \"Problems\".",
+      "author": "As the expert text."
+     }
+    },
+    {
+     "target": "problems",
+     "title": "A problem",
+     "text": {
+      "guided": "The section \"Problems\" names it. Open its row.",
+      "standard": "Each problem is one row: its mark says whether the code refuses it or it is advice. Open the row about the margin: what it means, which control causes it, why, and how to handle it.",
+      "expert": "The rows are the code's own refusals (here the tuner's, override_problems, raised before it starts) and the advice the code does not enforce; each opens in place.",
+      "author": "As the expert text."
+     },
+     "action": "probOpened",
+     "expect": "probOpened"
+    },
+    {
+     "target": "problems",
+     "title": "Its fix",
+     "text": {
+      "guided": "Press the first fix of the row: the margin is widened to contain 0.2.",
+      "standard": "The fixes are buttons where they are mechanical; nothing changes until you press one. Press \"Widen to 0.2 - 0.6\".",
+      "expert": "The fix widens the range to contain the value canonicalise_config writes, so the replay stays inside the space.",
       "author": "As the expert text."
      },
      "action": "marginFixed",
      "expect": "marginFixed"
     },
     {
+     "target": "ranges-reset",
+     "title": "Reset to the defaults",
+     "text": {
+      "guided": "Press \"Reset to the defaults\", then confirm.",
+      "standard": "The reset puts every range, held value and switch back to the code's defaults, after one confirmation; it is greyed out when nothing differs.",
+      "expert": "space.js defaults(shape): default_joint_space's ranges for the current shape anchors, the pooling held at the campaigns' 1; the searches stay.",
+      "author": "As the expert text."
+     },
+     "action": "resetDone",
+     "expect": "resetDone"
+    },
+    {
      "target": "grp-gp",
      "title": "The GP's budget",
      "text": {
-      "guided": "Open \"The GP's budget\" and press its suggestion.",
-      "standard": "How many trials each search makes: random points first, then rounds proposed by the GP. The suggestion keeps about 3.8 random points per free axis.",
-      "expert": "n_initial_points + gp_rounds x trials_per_round trials per search; the reference ratio is the project's 50 initial points over 13 free axes.",
+      "guided": "Open \"The GP's budget\" and change a number.",
+      "standard": "How many trials each search makes: random points first, then rounds proposed by the GP.",
+      "expert": "search.n_initial_points + search.gp_rounds x search.trials_per_round trials per search.",
       "author": "As the expert text."
      },
      "action": "gpCh",
@@ -129,12 +139,22 @@
      "expect": "anchorsCh"
     },
     {
+     "target": "training",
+     "title": "The training it implies",
+     "text": {
+      "guided": "The card counts the trials and the trainings this configuration asks for.",
+      "standard": "The GP's search and the training, computed from the configuration: trials per search = initial points + rounds x trials per round, the searches, the ensemble's members and so the final trainings, the epochs' bounds and the patience. Point at a row for its key and formula.",
+      "expert": "Keys of hpc/pipeline/config.py: search.n_initial_points, gp_rounds, trials_per_round, max_concurrent_trials, the seeds, gp_noise_sigma, max_total_walltime_h; search.trial.epochs; best_fit.member_seeds, epochs, patience_epochs.",
+      "author": "As the expert text."
+     }
+    },
+    {
      "target": "cfg",
      "title": "The checks",
      "text": {
       "guided": "The card says whether the configuration is ready.",
-      "standard": "The card on the right checks the ranges with the configuration's own rules and lists every problem.",
-      "expert": "config.py's schema, apply_overrides, the canonical values of canonicalise_config and the draws' bound 4 d_{theta}, ported and compared with the code.",
+      "standard": "The card on the right says whether the configuration can be written; its problems are the rows of \"Problems\".",
+      "expert": "config.py's schema, apply_overrides and joint_space.override_problems, ported and compared with the code.",
       "author": "As the expert text."
      }
     },
@@ -693,13 +713,13 @@
      "expect": "rangesSetup"
     },
     {
-     "target": "sp-presets",
-     "title": "Start from the synthetic data",
+     "target": "sp-searches",
+     "title": "Load the synthetic data's search",
      "text": {
-      "guided": "Press \"Synthetic tutorial data\". These are recordings made by a simulator, not by a lab, so the true answer behind each window is known.",
+      "guided": "Press \"Do it for me\": the tour loads the search of the synthetic tutorial data. These are recordings made by a simulator, not by a lab, so the true answer behind each window is known.",
       "standard": "The synthetic tutorial data are made by the pipeline's bench generator: a burst model of 100 units at 100 Hz, cut into windows of 180 s. Each window comes from parameters the generator drew itself, so they are known; the cohorts' parameters are recorded but withheld from training, so the model can be scored against them.",
       "expert": "hpc/pipeline/projects/synth/synth.json (kind synthetic): theta in (0, 1)^{10} mapped affinely onto ten burst parameters (bench_burst_provider.BENCH_AXES); arm S: 20,000 theta on the whole box, 2 wells x 1 window; arm R: the cohorts, theta recorded and withheld (build_latent_bank.py, theta_withheld).",
-      "author": "As the expert text; the preset holds exactly the synthetic project's search keys."
+      "author": "As the expert text; the tour loads exactly the synthetic project's search keys."
      },
      "action": "presetSynth",
      "expect": "presetSynth"
