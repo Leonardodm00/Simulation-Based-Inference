@@ -1792,7 +1792,7 @@ const out = {
   dAuthor: d('author', 'flex'), dModel: d('model', 'flex'),
   dSummary: d('summary', 'flex'), dRight: shown('raster') ? 'flex' : 'none',
   dInspect: shown('raster') ? 'flex' : 'none', dIntro: big ? 'block' : 'none', stepUi, flowPad: big ? '150px 40px 40px' : '4px 40px', flowMinH: big ? 'calc(100vh - 62px)' : '0', flowBorder: big ? 'none' : '1px solid var(--line)',
-  flowGap: big ? '150px 2px' : '2px', mainPad: big ? '0 40px' : '32px 40px 48px',
+  flowGap: big ? '150px 2px' : '2px', nodeGap: big ? '16px' : '8px', mainPad: big ? '0 40px' : '32px 40px 48px',
   flowAlign: big ? 'flex-start' : 'center', stageTitle: big ? '' : (idx + 1) + ' of ' + stageDefs.length + ' \u00b7 ' + stageDefs[idx][1],
   home: go('flow'), prev: go(stageDefs[Math.max(0, idx - 1)][0]), next: go(stageDefs[Math.min(stageDefs.length - 1, Math.max(0, idx) + (big ? 0 : 1))][0]),
   electrodes, stats, thumbX, legendTitle, legendMax, palettes,
@@ -2177,7 +2177,7 @@ def interactive(pal):
                 'stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>' % ICONS["branch"]))
     header = ('<header style="position: relative; z-index: {{ hdrZ }}; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 24px; padding: 8px 40px; border-bottom: 1px solid var(--line)">'
               '<div style="font-size: 15px; font-weight: 600; letter-spacing: 0.01em">sbitool</div>'
-              + wfbtn + '<span style="font-size: 13px; color: var(--muted)">&middot; '
+              + wfbtn + '<span style="font-size: 13px; color: var(--muted)">'
               '<span data-tour="header-source" style="color: var(--ink)">{{ srcLabel }}</span></span><div style="flex-grow: 1"></div>'
               '%s<span id="settings-layer-name" style="font-size: 13px; color: var(--muted)">{{ layerName }}</span>%s</header>'
               % (text_button("Project file", "togglePf", tour="pf-btn", extra=' aria-pressed="{{ pfPressed }}"')
@@ -2520,7 +2520,7 @@ def interactive(pal):
             + '<sc-if value="{{ rangesOn }}" hint-placeholder-val="{{ false }}"><div style="display: flex; flex-wrap: wrap; gap: 8px 40px; padding-top: 14px; border-top: 1px solid var(--line)">'
             + fxblock("The GP’s search", "gpRows", "arch-gp") + fxblock("Training", "trRows", "arch-training")
             + '<p id="arch-formula" role="status" aria-live="polite" style="flex: 1 1 100%; margin: 0; min-height: 20px; font-size: 13px">{{ fxLine }} '
-            '<span style="font-family: ' + G.MONO + '; font-size: 11px; color: var(--muted)">{{ fxKey }}</span></p></div></sc-if>'
+            '<span style="display: block; font-family: ' + G.MONO + '; font-size: 11px; color: var(--muted)">{{ fxKey }}</span></p></div></sc-if>'
             + '</div></div></section>')
     # a folder or a file, named where it is used (D-206; D-232: no Load step): a card that names it, its "i", the listing
     def filecard(lst, var):
@@ -2837,7 +2837,7 @@ def interactive(pal):
                # line under the flowchart
                '<button type="button" data-tour="{{ fl.tour }}" data-state="{{ fl.st }}" onClick="{{ fl.pick }}" onMouseEnter="{{ fl.enter }}" onMouseLeave="{{ fl.leave }}" '
                'onFocus="{{ fl.enter }}" onBlur="{{ fl.leave }}" aria-label="{{ fl.aria }}" title="{{ fl.tip }}" style="display: flex; flex-direction: column; '
-               'align-items: center; justify-content: center; gap: 8px; min-width: 30px; min-height: 44px; padding: 6px 2px; background: transparent; border: none; '
+               'align-items: center; justify-content: center; gap: {{ nodeGap }}; min-width: 30px; min-height: 44px; padding: 6px 2px; background: transparent; border: none; '
                'cursor: pointer; font-family: ' + G.SANS + '; color: var(--ink)">'
                '<span style="position: relative; display: block">'
                '<span class="grow" style="position: relative; display: block; transform: scale({{ fl.sc }}); transition: transform .25s ease">'

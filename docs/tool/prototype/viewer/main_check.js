@@ -551,7 +551,7 @@ for (const src of ['synth', 'demo']) for (const [wf, stage, lay] of [['full', 'a
         'V6.5: the computed numbers equal the formulas recomputed from synth.json: ' + ['tps', 'ns', 'tall', 'mem', 'fin', 'tep', 'mep', 'pat', 'bs'].map((k) => k + '=' + gv(k)).join(' '));
       if (hi) need(gv('gpseed') === String(S_.gp_seed) && gv('trseed') === String(S_.train_seed) && gv('noise') === (S_.gp_noise_sigma == null ? 'not set' : String(S_.gp_noise_sigma))
         && gv('conc') === String(S_.max_concurrent_trials) && gv('totw') === String(S_.max_total_walltime_h) && gv('ap') === String(S_.shape_anchors.p), 'V6.5: the GP\'s other keys; an empty one reads not set');
-      const tr = v.trRows.filter((r) => r.fid === 'tall')[0]; tr.enter(); const rf = R(c, 'formula'); need(rf.v.fxLine === 'Trials in all = trials per search × searches = ' + tps + ' × ' + ns + ' = ' + tps * ns && rf.v.fxKey.indexOf('synthetic.searches') > 0,
+      const tr = v.trRows.filter((r) => r.fid === 'tall')[0]; tr.enter(); const rf = R(c, 'formula'); need(rf.v.fxLine === 'Trials in all = trials per search \u00d7 searches = ' + tps + ' \u00d7 ' + ns + ' = ' + tps * ns && rf.v.fxKey.indexOf('synthetic.searches') > 0,
         'V6.5: the formula on hover and focus: ' + rf.v.fxLine); tr.leave(); }
     if (src === 'synth') { const g = (id) => (v.rangeRows.filter((r) => r.id === id)[0] || {}).value;
       need(g('depth_exponent') === '3 to 5' && g('embedding_size') === '16 to 64' && g('head_pool_ops') === 'mean or mean + max + std', 'V3.4: the synthetic project\'s overrides (depth 3 to 5, embedding 16 to 64, both poolings)'); }
