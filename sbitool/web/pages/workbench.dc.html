@@ -983,7 +983,7 @@ renderVals() {
 }
 _boxesFoot(bw) { var self = this, d = this._desc(), sp = this._span(), L = this._cmpList(), txt = 'box: quartiles \u00b7 line: median \u00b7 whiskers: 1.5 IQR \u00b7 dots: electrodes', spans = '';
   if (d && sp && L.filter(function (n) { return n !== d.name; }).length) { var key = this._k('boxes', { r: d.name, t0: sp.t0, t1: sp.t1, n: [d.name].concat(L.filter(function (n) { return n !== d.name; })), st: this._boxStats() });
-    var e = this.props.data.get(key, function () { return self._boxesFetch([d.name].concat(L.filter(function (n) { return n !== d.name; })), self._boxStats(), sp); });
+    var e = this._getF(key, function () { return self._boxesFetch([d.name].concat(L.filter(function (n) { return n !== d.name; })), self._boxStats(), sp); });
     if (e.state === 'ready' && e.value.spans) spans = Object.keys(e.value.spans).map(function (n) { var q = e.value.spans[n]; return n + ' ' + (q ? self._f6(q[0]) + '\u2013' + self._f6(q[1]) + ' s' : 'left out'); }).join(' \u00b7 '); }
   // the caption's lines at the panel's width (Lato 10.5 px: about 5.6 px a character, mono 6.4), so that the panel's
   // height counts them (G7) and nothing is cut
