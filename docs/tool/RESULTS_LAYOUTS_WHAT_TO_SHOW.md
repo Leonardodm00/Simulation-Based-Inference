@@ -2,6 +2,7 @@
 
 | Date | Change |
 |---|---|
+| 2026-12-01 | v1.1. TARP: the pipeline has `npe_diagnostics.tarp` (found by the Diagnostics frame's implementer, verified by grep); the two lines that said otherwise are corrected in place. Parameter names: the three frames show theta 1..d on the 0-to-1 scale because no repository holds the simulator's names, units and ranges (the model file does). |
 | 2026-12-01 | v1. Written for D-238 (network diagnostics, posteriors, embeddings: one layout each). Sources searched: the project's knowledge base (full texts), PubMed, bioRxiv, the project's own pipeline documents. Feeds rule V10 of `prototype/frames/shared/CONTRACT.md`. |
 
 Reader: the chat that designs or implements the three layouts. Tags: [KB full text] = a PDF of the project's
@@ -26,7 +27,7 @@ quality, e.g. alignment and uniformity of contrastive embeddings, is NOT grounde
 |---|---|---|---|
 | Expected coverage: credibility level against empirical coverage, with the diagonal; the ensemble and each member | says whether the joint posterior is on average too narrow or too broad; cannot say which parameter | Deistler et al., practical guide, sec. 3.4, Fig. 7c, App. A5; Hermans et al. "A trust crisis" (coverage as the criterion; ensembles more reliable) [KB full text] | `npe_diagnostics.py` (SBC / expected coverage) [pipeline doc] |
 | SBC per parameter: rank histogram or the rank ECDF against the uniform band | says which marginal is too narrow, too broad or skewed; passes when only correlations are wrong | practical guide Fig. 7c, A5 [KB full text]; the choice of test quantities changes what SBC can detect, the prior passes plain SBC: Modrak et al. 2025, doi:10.1214/23-ba1404 [PubMed, abstract only] | as above |
-| TARP coverage curve | coverage from samples alone with random reference points; with data-dependent reference points it detects an uninformative estimator, which HPD coverage does not | Lemos et al. (TARP), sec. 3, 4.3, Fig. 4-5 [KB full text] | [not verified] that the pipeline computes it |
+| TARP coverage curve | coverage from samples alone with random reference points; with data-dependent reference points it detects an uninformative estimator, which HPD coverage does not | Lemos et al. (TARP), sec. 3, 4.3, Fig. 4-5 [KB full text] | the function exists: `npe_diagnostics.tarp` (random and data-dependent reference points) [code, sci/pipeline@f9fce91, line 599]; whether runs record the curve: [not verified] [corrected 2026-12-01: v1 said the pipeline's computing it was not verified] |
 | Parameter recovery: posterior median with interval against the true value, per parameter | the plain reading of accuracy next to calibration | practical guide Fig. 8-10 (worked examples) [KB full text]; [reasoning] for the layout | the bundle's simulated metrics (`sim_metrics`) [code, sci/tool] |
 | Posterior contraction per parameter, 1 - Var[theta_k given z] / Var_prior[theta_k] | which parameters the data inform at all | [pipeline doc] `SBI_PIPELINE.md` sec. 10; practical guide Fig. 10g orders marginals by spread relative to the prior [KB full text] | `npe_diagnostics.py`; per window in the tool |
 | Local calibration at chosen observations (local coverage test with P-P plots, L-C2ST) | global checks average errors out; local ones say where and how | Zhao, Dalmasso et al., "Diagnostics for conditional density models" (GCT, LCT, P-P plots) [KB full text]; practical guide sec. 3.4, Fig. 7d, 10e [KB full text] | `npe_local.py`, with two checks open (L7, L8) [pipeline doc]: show as experimental |
@@ -69,4 +70,4 @@ Every embedding figure is conditional on the encoder that produced it: the layou
   dimension estimators) was not searched in a source that indexes it; nothing here rests on it.
 - Modrak et al. 2025 is in PMC (PMC12490788) and was not read in full: before SBC test quantities beyond the
   marginals are implemented, read it.
-- TARP in our pipeline: not verified.
+- TARP: the function is in `npe_diagnostics.py`; whether the runs' records hold its curve is not verified. [corrected 2026-12-01]
