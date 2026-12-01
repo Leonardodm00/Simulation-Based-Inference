@@ -1289,7 +1289,7 @@ renderVals() {
       // the box plots taller than their place scroll: a tall spacer, the canvas sticky at the top, drawn at the scroll offset (V6)
       cvPos: id === 'stats' ? 'sticky' : 'absolute', cvCH: id === 'stats' ? Math.max(40, Math.floor(Rt.h - GG.hdrH - 2 * GG.pad - 3 - self._capH(Rt.w, cmpOn ? capSpan : ''))) + 'px' : '100%',
       pcScroll: id === 'stats' ? function (ev) { var t = ev && ev.currentTarget ? ev.currentTarget.scrollTop : 0; if (t !== ((self.state || {}).statsTop || 0)) self.setState({ statsTop: t }); } : null,
-      hasCap: id === 'stats', capText: CAP, hasCapSpan: id === 'stats' && cmpOn, capSpan: capSpan, capH: id === 'stats' ? self._capH(Rt.w, cmpOn ? capSpan : '') : 0,
+      hasCap: id === 'stats' && !empty, capText: CAP, hasCapSpan: id === 'stats' && cmpOn, capSpan: capSpan, capH: id === 'stats' ? self._capH(Rt.w, cmpOn ? capSpan : '') : 0,
       hasLegend: id === 'probe' || id === 'map', legend: legend, legendH: GG.legendH * self._legendRows(Rt.w), scaleH: GG.scaleH, scaleRows: id === 'map' ? self._scaleRows(Rt.w) : 1, scaleBoxH: id === 'map' ? GG.scaleH * self._scaleRows(Rt.w) : 0, hdrCls: Rt.w < 210 ? 'wb-ph wb-phn' : 'wb-ph',
       popTop: popBelow ? GG.hdrH + 'px' : 'auto', popBottom: popBelow ? 'auto' : (Rt.h - 2) + 'px', popMax: Math.max(160, Math.floor((popBelow ? CB.h - Rt.y - GG.hdrH : Rt.y + 2) - 12)),
       // D-232: a window whose step is not run shows its one line, not a blank drawing (the raster keeps its rows)
