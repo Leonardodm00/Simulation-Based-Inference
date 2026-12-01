@@ -343,10 +343,13 @@ function procDraw() {
       d.axes.push({ axis: 'x', label: names[i] });
       if (i) { ctx.strokeStyle = C.hair || C.line; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(4, Math.round(y) + 0.5); ctx.lineTo(w - 4, Math.round(y) + 0.5); ctx.stroke(); }
       var yr = y + L.length * g.LH + 4;
-      if (b.vlo !== null) { var hi0 = b.vhi === b.vlo ? b.vlo + 1 : b.vhi, xa = function (v) { return x0 + (v - b.vlo) / (hi0 - b.vlo) * (x1 - x0); }, ya = yr + g.k * g.P + 1, tk = [[b.vlo, bare(b.lo), 'left'], [(b.vlo + hi0) / 2, bare(b.mid), 'center'], [hi0, bare(b.vhi === b.vlo ? '' : b.hi), 'right']];
+      var narrow = false; if (b.vlo !== null) { var hi0 = b.vhi === b.vlo ? b.vlo + 1 : b.vhi, xa = function (v) { return x0 + (v - b.vlo) / (hi0 - b.vlo) * (x1 - x0); }, ya = yr + g.k * g.P + 1, tk = [[b.vlo, bare(b.lo), 'left'], [(b.vlo + hi0) / 2, bare(b.mid), 'center'], [hi0, bare(b.vhi === b.vlo ? '' : b.hi), 'right']];
         if (inV(ya + 6, 12)) { ctx.strokeStyle = C.line; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(x0, Math.round(ya) + 0.5); ctx.lineTo(x1, Math.round(ya) + 0.5); ctx.stroke(); ctx.font = '10px ' + MONO; ctx.fillStyle = C.muted; ctx.textBaseline = 'top';
-          tk.forEach(function (q) { var xx = Math.round(xa(q[0])) + 0.5; ctx.beginPath(); ctx.moveTo(xx, ya); ctx.lineTo(xx, ya + 3); ctx.stroke(); ctx.textAlign = q[2]; ctx.fillText(q[1], xx, ya + 2); }); }
-        d.axes[d.axes.length - 1].ticks = tk.map(function (q) { return q[1]; }).filter(function (t) { return t !== ''; }); }
+          // the middle label only where it clears the two ends by 8 px (a narrow panel keeps its tick mark and the ends)
+          var wl = ctx.measureText(tk[0][1]).width, wm = ctx.measureText(tk[1][1]).width, wr = ctx.measureText(tk[2][1]).width, xm = xa(tk[1][0]);
+          narrow = xm - wm / 2 < x0 + wl + 8 || xm + wm / 2 > x1 - wr - 8;
+          tk.forEach(function (q, j) { var xx = Math.round(xa(q[0])) + 0.5; ctx.beginPath(); ctx.moveTo(xx, ya); ctx.lineTo(xx, ya + 3); ctx.stroke(); if (j === 1 && narrow) return; ctx.textAlign = q[2]; ctx.fillText(q[1], xx, ya + 2); }); }
+        d.axes[d.axes.length - 1].ticks = tk.filter(function (q, j) { return !(j === 1 && narrow); }).map(function (q) { return q[1]; }).filter(function (t) { return t !== ''; }); d.axes[d.axes.length - 1].narrow = narrow; }
       var lo = b.vlo, hi = b.vhi; if (lo === null) { ctx.fillStyle = C.muted; ctx.textAlign = 'left'; if (inV(yr + g.P / 2, 12)) ctx.fillText('—', x0, yr + g.P / 2); return; } if (hi === lo) hi = lo + 1;
       var X = function (v) { return x0 + (v - lo) / (hi - lo) * (x1 - x0); };
       // S1 (round 6): each recording's row in two lanes: the box above (its whiskers and median), the dots in a strip
@@ -427,7 +430,7 @@ function procDraw() {
     if (d.ov && d.ov.length) { var n = d.ov.length, mx = 0; d.ov.forEach(function (v) { if (v > mx) mx = v; }); if (mx <= 0) mx = 1; var Y = function (v) { return base - 2 - v / mx * (base - top - 10); };
       var px = [], py = []; for (var k = 0; k < n; k++) { px.push(X(Math.min(d.T, k + 0.5))); py.push(Y(Math.max(0, d.ov[k]))); }
       var m = monoSlopes(px, py);
-      var curve = function () { ctx.moveTo(px[0], py[0]); for (var k = 0; k < n - 1; k++) { var hh = px[k + 1] - px[k]; ctx.bezierCurveTo(px[k] + hh / 3, py[k] + m[k] * hh / 3, px[k + 1] - hh / 3, py[k + 1] - m[k + 1] * hh / 3, px[k + 1], py[k + 1]); } };
+      var curve = function () { for (var k = 0; k < n - 1; k++) { var hh = px[k + 1] - px[k]; ctx.bezierCurveTo(px[k] + hh / 3, py[k] + m[k] * hh / 3, px[k + 1] - hh / 3, py[k + 1] - m[k + 1] * hh / 3, px[k + 1], py[k + 1]); } };
       var area = function () { ctx.beginPath(); ctx.moveTo(0, base); ctx.lineTo(0, py[0]); ctx.lineTo(px[0], py[0]); curve(); ctx.lineTo(w, py[n - 1]); ctx.lineTo(w, base); ctx.closePath(); };
       ctx.save(); area(); ctx.fillStyle = C.muted; ctx.globalAlpha = 0.16; ctx.fill(); ctx.restore();
       var sa = X(d.sel[0]), sb = X(d.sel[1]); ctx.save(); ctx.beginPath(); ctx.rect(sa, 0, Math.max(1, sb - sa), h); ctx.clip(); area(); ctx.fillStyle = C.ink; ctx.globalAlpha = 0.3; ctx.fill(); ctx.restore();

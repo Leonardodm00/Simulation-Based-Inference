@@ -145,8 +145,9 @@ _natural(panel, w) { var g = this._GEO(), R = this._panelsReg().panels[panel]; i
 _scaleText() { var st = this._stat(), self = this, M = this._mapCells(), nm = this._explain(st.id, this._layer()).name + (st.unit ? ' [' + st.unit + ']' : '');
   // T9: the foot in the order name, low end (bare), ramp, high end with its unit, the count of removed electrodes
   return { name: nm, lo: M && M.lo !== null ? self._fmtStat(st, M.lo).split('\u00a0')[0] : '', hi: M && M.hi !== null ? self._fmtStat(st, M.hi) : '', mid: M && M.lo !== null ? self._fmtStat(st, (M.lo + M.hi) / 2).split('\u00a0')[0] : '', removed: M ? M.cells.filter(function (q) { return q.why; }).length + '\u00a0removed' : '' }; }
-_scaleRows(w) { var T = this._scaleText(), inner = w - 2 * this._GEO().pad - 2 - 16, items = [T.name.length * 6.4, (T.lo.length + T.mid.length + T.hi.length) * 7 + 24 + 18, T.removed.length * 6.4], L = 1, x = 0;   // the foot's items packed (Lato 11 px, generous): a line each when they do not fit
-  items.forEach(function (wd) { if (x && x + 6 + wd > inner) { L++; x = wd; } else x += (x ? 6 : 0) + wd; }); return L; }
+_scaleRows(w) { var T = this._scaleText(), inner = w - 2 * this._GEO().pad - 2 - 16, items = [T.name.length * 6.6, (T.lo.length + T.mid.length + T.hi.length) * 7 + 2 * 20 + 4 * 6 + 8, T.removed.length * 6.4], L = 1, x = 0;   // the foot's items packed (Lato 11 px, generous): a line each when they do not fit
+  // V8.1: the scale's group (low, ramp, middle, ramp, high) wraps inside itself when the panel is narrower than it
+  items.forEach(function (wd) { if (x && x + 6 + wd > inner) { L++; x = 0; } if (wd > inner) { L += Math.ceil(wd / Math.max(1, inner)) - 1; x = inner; } else x += (x ? 6 : 0) + wd; }); return L; }
 _legendRows(w) { var L = this._legendItems(this._statusCounts()), need = L.reduce(function (t, q) { return t + 22 + q.label.length * 6.2 + 12; }, 16); return need <= w - 8 ? 1 : need <= 2 * (w - 8) ? 2 : 3; }
 _panelBoxes(vw, vh) { var g = this._GEO(), C = this._centreBox(vw, vh), W = C.w - 2 * g.inset, H = C.h - 2 * g.inset, self = this;
   return this._arrRects(W, H).map(function (r) { var x = C.x + g.inset + r.x, y = C.y + g.inset + r.y;
