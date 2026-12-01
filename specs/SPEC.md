@@ -112,7 +112,7 @@ for the tester.
   (`sbitool/training_info.py`, the bundle's format 2): block 47 tested at 85ca1b1 (reports
   2026-11-28_0151 and 2026-11-28_1330); block 48 smoke-tested, not yet seen by a tester. [2026-12-01, the tester's S1: blocks 49 to 51, 55 to 61, 63 to 65 and 67 to 72
   (every module under `sbitool/`, `sbitool/web/` included) are covered and were seen by the tester of
-  2026-12-01_0052 at 34981c8; blocks 52, 53, 73, 74 and 75 were seen by the tester of 2026-12-01_0246 at 9b11836; block 54 is not built.]
+  2026-12-01_0052 at 34981c8; blocks 52, 53, 73, 74 and 75 were seen by the tester of 2026-12-01_0246 at 9b11836; block 54 was built after it.] [2026-12-01: blocks 54 and 76 and the shell's fix were seen by the tester of 2026-12-01_0803 at 95b9bd1.]
 
 ## 1. Scientific goal
 
@@ -10779,6 +10779,15 @@ Common to both (each block owns one page; they are built in parallel):
     engine's `excluded` at mount instead of sending its own list, so a page opened in another tab no longer
     resets the engine's exclusion and drops its kept inference. Suites on that commit, under the lock:
     page_session 3/3 (425 s), server 10/10.]
+  - After the third independent check (report 2026-12-01_0803 at 95b9bd1, PASS WITH ISSUES; the orchestrator's
+    fixes): F1 MAJOR, the page threw on every render for a bundle with the DRAFT card `export` writes by
+    default (its `authors` is the string "TODO", not a list): the page now takes a list, one value or none;
+    a draft card's fields are shown as written ("TODO"), in every layer. F2, the stored exclusion list sent
+    at mount: gone with the fix above (the engine's list is read). F3 (block 76): `window_posteriors` and
+    `window_posterior` return COPIES of the session's arrays. F4 NOTE, not changed: `model()["bundle"]`
+    gives the file's size now beside the sha256 taken when the session opened it. The check's reproducers
+    for F1 to F3 pass on the fixed tree (below). Section 0 and section 6 corrected (29 suites; the `view`
+    row's `--recording-option`).
   - New drawings in `draw.js` (appended; none of block 72's changed): `interval`, `marginal`, `pairs`,
     `windowGrid`, `members`, `curves`, `trials`, `device`, `axisOf`; their gallery panels show with
     `?session=1` only (block 72's suite counts the default gallery's canvases).
@@ -11104,9 +11113,9 @@ Common to both (each block owns one page; they are built in parallel):
 | `python3 -m sbitool windows --bundle FILE --recording PATH --adapter ptrain\|spikeinterface [--option KEY=VALUE] --out windows.npz`; `infer --bundle FILE (--windows windows.npz \| --recording PATH --adapter NAME) --out DIR [--n-post N] [--seed S]`; `device-figure --bundle FILE --recording PATH --adapter NAME --out DIR [--subregion j --window i]` | blocks 43 to 46 (2026-11-27/28): a recording cut into a bundle's windows, the inference, the device and one window as figures | the Sbi-extractor's checkout (`SBIX_DIR` or `SBIX_CLONE`); spikeinterface for its adapter; the training environment for `infer` | seconds |
 | `python3 -m sbitool verify --bundle FILE --config <tag>.json --eval-config <tag>_rec_eval.json --ensemble <name> [--bank NAME] [--max-rows N] [--out DIR]`; `python3 sbitool/tests/test_smoke_tool_verify.py` | block 47 (2026-11-28, D-181): a bundle's inference on the project's recording banks compared with the evaluation's files; the tool's check on davinci | the training environment, safetensors; blocks 35 and 36's outputs of the project; torch's threads set to the evaluation's | the recording banks' sampling again (seconds on the fixture; with `--max-rows`, a few batches) |
 | `python3 sbitool/tests/test_smoke_tool_schema.py`, `test_smoke_tool_recordings.py`, `test_smoke_tool_card.py`, `test_smoke_tool_windows.py`, `test_smoke_tool_bundle.py`, `test_smoke_tool_infer.py`, `test_smoke_tool_figures.py` | blocks 40 to 46: the tool's smoke tests (4, 4, 6, 4, 5, 5, 3 checks) | `SBIX_CLONE=<the Sbi-extractor's checkout>`; the training environment; the fixture of blocks 33-38 (`REC_FIXTURE` to reuse a kept one) | about a minute in all |
-| `python3 -m sbitool smoke [--list] [--with-pipeline] [--timeout S] [SUITE ...]` | block 57: every package suite (`sbitool/tests/test_smoke_tool_*.py`, 28 on 2026-12-01: blocks 40 to 75) one after the other, one table | the Sbi-extractor's checkout (SBIX_CLONE) for the suites that cut recordings; node and Chrome for the web and draw suites (each SKIPs with its reason without them) | about twenty minutes for all |
+| `python3 -m sbitool smoke [--list] [--with-pipeline] [--timeout S] [SUITE ...]` | block 57: every package suite (`sbitool/tests/test_smoke_tool_*.py`, 29 on 2026-12-01: blocks 40 to 76 and 54) one after the other, one table | the Sbi-extractor's checkout (SBIX_CLONE) for the suites that cut recordings; node and Chrome for the web and draw suites (each SKIPs with its reason without them) | about twenty minutes for all |
 | `python3 -m sbitool run <configuration>.json [--local] [--until STAGE] [--skip STAGE ...] [--follow]` | block 55: the smoke tests, the pipeline's dry run, the chain; `--local` through block 56's runner | a project's configuration; on a computer without conda, `SKIP_CONDA=1` for the dry run | the dry run: seconds |
-| `python3 -m sbitool view [--recordings FOLDER --adapter NAME [--pattern GLOB] [--option KEY=VALUE ...]] [--bundle FILE --recording PATH] [--port N] [--no-browser]` | blocks 50 to 54: the viewer's server on 127.0.0.1 and its pages | a folder of recordings, or a bundle and a recording; Flask | serves until interrupted |
+| `python3 -m sbitool view [--recordings FOLDER --adapter NAME [--pattern GLOB] [--option KEY=VALUE ...]] [--bundle FILE --recording PATH [--recording-adapter NAME] [--recording-option KEY=VALUE ...]] [--port N] [--no-browser]` | blocks 50 to 54: the viewer's server on 127.0.0.1 and its pages | a folder of recordings, or a bundle and a recording; Flask | serves until interrupted |
 
 ## 7. Not executable in the sandbox
 

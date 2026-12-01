@@ -352,7 +352,7 @@ renderVals() {
   var mrows = [{ k: 'Infers', v: P.names.map(function (n, j) { var u = P.units[j]; return n + (u && u !== '1' ? ' [' + u + ']' : ''); }).join(' \u00b7 ') }];
   if (hdr.simulator || hdr.training) mrows.push({ k: 'Trained on', v: [hdr.simulator && hdr.simulator.model_type ? hdr.simulator.model_type : null, hdr.training && hdr.training.members ? hdr.training.members + ' neural networks' : null, arm ? 'arm ' + arm : null].filter(Boolean).join(', ') });
   if (ext && d) mrows.push({ k: 'Reads', v: ext.n_subsets + ' subregions of ' + ext.electrodes_per_subset + ' electrodes, bins of ' + this._f6(ext.w_size_s) + ' s, windows of ' + this._f6(d.window_s) + ' s' });
-  if (hdr.authors || hdr.licence) mrows.push({ k: 'Authors, licence', v: [(hdr.authors || []).map(function (a) { return a && a.name ? a.name : String(a); }).join(', ') || '\u2013', hdr.licence || '\u2013'].join(' \u00b7 ') });
+  if (hdr.authors || hdr.licence) mrows.push({ k: 'Authors, licence', v: [(Array.isArray(hdr.authors) ? hdr.authors : hdr.authors ? [hdr.authors] : []).map(function (a) { return a && a.name ? a.name : String(a); }).join(', ') || '\u2013', hdr.licence || '\u2013'].join(' \u00b7 ') });
   var ev = model ? model.evaluation : null, calib = { line: '', rows: [], axes: [] };
   if (li >= 1) {
     if (modelE && modelE.state === 'error') calib.line = this._line(modelE.error);

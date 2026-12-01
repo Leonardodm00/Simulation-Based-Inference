@@ -507,8 +507,11 @@ class Session:
         v = self._views()
         return {"windows": {w: A[w].tolist() for w in WINDOW_KEYS},
                 "parameters": [{"name": n, "unit": u} for n, u in zip(par["names"], par["units"])],
-                "q05": v["q05"], "q50": v["q50"], "q95": v["q95"], "contraction": v["contraction"],
-                "gate_T": A["gate_T"], "gate_p": A["gate_p"], "flag": A["gate_flag"]}
+                # copies (the third check's F3): a caller that edits an answer must
+                # not change the session's later answers
+                "q05": v["q05"].copy(), "q50": v["q50"].copy(), "q95": v["q95"].copy(),
+                "contraction": v["contraction"].copy(), "gate_T": A["gate_T"].copy(),
+                "gate_p": A["gate_p"].copy(), "flag": A["gate_flag"].copy()}
 
     def window_posterior(self, row, max_draws=2000):
         """One window of the inference kept, row in [0, n) (the order of the
@@ -552,8 +555,9 @@ class Session:
                             "mean_logq_own": (float(np.mean(own, dtype=np.float64))
                                               if own.size else None)})
         return {"row": row, "window": {w: A[w][row].item() for w in WINDOW_KEYS},
-                "q05": v["q05"][row], "q50": v["q50"][row], "q95": v["q95"][row],
-                "contraction": v["contraction"][row], "gate_T": float(A["gate_T"][row]),
+                "q05": v["q05"][row].copy(), "q50": v["q50"][row].copy(),
+                "q95": v["q95"][row].copy(),
+                "contraction": v["contraction"][row].copy(), "gate_T": float(A["gate_T"][row]),
                 "gate_p": float(A["gate_p"][row]), "flag": bool(A["gate_flag"][row]),
                 "draws": draws, "n_draws_total": n_post, "members": members}
 
