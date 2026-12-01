@@ -1,0 +1,70 @@
+{
+ "frame": "/home/claude/work/frames_d232/diag/Diagnostics.dc.html",
+ "sizes": [
+  "1440x900",
+  "1280x800",
+  "1100x760"
+ ],
+ "props": {
+  "layer": "guided"
+ },
+ "steps": [
+  {
+   "name": "list",
+   "click": "tour:tutorials"
+  },
+  {
+   "name": "start",
+   "screenshot": true,
+   "audit": true,
+   "click": "text:Reading the checks"
+  },
+  {
+   "name": "next0",
+   "click": "text:Next"
+  },
+  {
+   "name": "next1",
+   "click": "text:Next"
+  },
+  {
+   "name": "next2",
+   "click": "text:Next"
+  },
+  {
+   "name": "info-step",
+   "screenshot": true,
+   "audit": true
+  },
+  {
+   "name": "do",
+   "click": "text:Do it for me"
+  },
+  {
+   "name": "done",
+   "screenshot": true,
+   "audit": true
+  },
+  {
+   "name": "end",
+   "click": "text:End"
+  },
+  {
+   "name": "list2",
+   "click": "tour:tutorials"
+  },
+  {
+   "name": "start2",
+   "click": "text:Seeing a failure"
+  },
+  {
+   "name": "do2",
+   "click": "text:Do it for me"
+  },
+  {
+   "name": "failure",
+   "screenshot": true,
+   "audit": true
+  }
+ ]
+}
