@@ -112,7 +112,7 @@ for the tester.
   (`sbitool/training_info.py`, the bundle's format 2): block 47 tested at 85ca1b1 (reports
   2026-11-28_0151 and 2026-11-28_1330); block 48 smoke-tested, not yet seen by a tester. [2026-12-01, the tester's S1: blocks 49 to 51, 55 to 61, 63 to 65 and 67 to 72
   (every module under `sbitool/`, `sbitool/web/` included) are covered and were seen by the tester of
-  2026-12-01_0052 at 34981c8; blocks 73 and 74 are smoke-tested only; blocks 52 to 54 are being built.]
+  2026-12-01_0052 at 34981c8; blocks 52, 53, 73, 74 and 75 were seen by the tester of 2026-12-01_0246 at 9b11836; block 54 is not built.]
 
 ## 1. Scientific goal
 
@@ -10579,6 +10579,20 @@ Common to both (each block owns one page; they are built in parallel):
   generator and the logic it assembles), and the page's suite checks that running the generator gives
   the committed `.dc.html` byte for byte. The served file stays the committed page: nothing is built at
   install or at start.
+- Settled 2026-12-01 on the second independent check (`specs/test_reports/2026-12-01_0246_incremental.md`,
+  at 9b11836: PASS WITH ISSUES; its F1, MAJOR, and its S3): a page keeps NOTHING in the shared data
+  layer between two mounts. The two layouts share one engine and its settings; the analysis page kept
+  its cached answers across a visit to the workbench, so that after a threshold was changed there it
+  drew the old map, legend and box plots, labelled "computed now", without sending a request. The
+  shell now forgets every key of the data layer when it mounts a page (`shell.js` `_mountPage`; a
+  panel's last drawing stays available through `data.previous` until its new answer comes). The fix is
+  the orchestrator's (one line and its comment); the tester's reproducer and its eight other page tests
+  pass against it from a scratch copy (9 passed), and both pages' suites and the web suite pass on it
+  under the lock (4/4, 3/3, 3/3). Its F2: the analysis page calls neither `regions` nor `window_bands`
+  (the trace carries its regions; its raster has no window shades): block 52's Data list is corrected
+  below. Its F3: the workbench page's suite prints the package's table (its checks are not timed one
+  by one: the seconds column says nan). Its F4: `panels.status` refuses an upper threshold below the
+  lower one, as the schema does (now said in block 74).
 - Not built in these blocks (said in the page's Source or Settings page where the frame had them): the
   tours of D-202; saving the user's arrangement beyond `localStorage`; dragging panels; the workflow
   chooser's other workflows.
@@ -10607,8 +10621,9 @@ Common to both (each block owns one page; they are built in parallel):
 - Page `sbitool/web/pages/analysis.dc.html`, route `#/analysis`. Panels (the registry's, layout
   "analysis"): Probe, Map, Whole well, Statistics, Raster (with its Raw traces view), Smoothed trace,
   Spike train, ISI distribution, Bursts, Summary.
-- Data: `describe`, `spikes`, `bursts`, `statistics`, `isi`, `kde`, `map`, `boxes`, `regions`, `trace`,
-  `window_bands`, `raw_view`, `state`, `metadata`. A recording of kind "raw" without a detection in force
+- Data: `describe`, `status`, `spikes`, `bursts`, `burst_sizes`, `statistics`, `isi`, `kde`, `histogram`, `map`,
+  `boxes`, `trace`, `raw_view`, `state`, `metadata` [corrected 2026-12-01: `regions` and `window_bands` were
+  listed and are not used by this page]. A recording of kind "raw" without a detection in force
   shows, in its panels, the one action "Detect spikes" (the settings' detection; a job) instead of an
   empty drawing; the preprocessing and the detection are CHANGED in the workbench layout, which the top
   bar links to.
@@ -10755,7 +10770,8 @@ Common to both (each block owns one page; they are built in parallel):
     taken from the same extractor function), else the span given (`scope` "span": N_e the spikes in
     [t0, t1), T = t1 - t0). An electrode in `excluded` is "hand"; else "below" when MFR_e <
     `mfr_threshold_hz`; else "above" when `mfr_max_hz` is not None and MFR_e > it; else "ok" (both
-    thresholds inclusive, as block 63).
+    thresholds inclusive, as block 63). An `mfr_max_hz` below `mfr_threshold_hz` is refused (the interval
+    holds no rate; the schema's rule).
     `Workbench.status()`: that function with the settings, over the whole recording when the whole
     detection is in force, over the preview's span when only a preview is (the scope says which).
     `Workbench.map`, `kde`, `histogram` and `boxes` leave out every electrode whose status is not "ok"
@@ -10904,7 +10920,7 @@ Common to both (each block owns one page; they are built in parallel):
 | `python3 -m sbitool windows --bundle FILE --recording PATH --adapter ptrain\|spikeinterface [--option KEY=VALUE] --out windows.npz`; `infer --bundle FILE (--windows windows.npz \| --recording PATH --adapter NAME) --out DIR [--n-post N] [--seed S]`; `device-figure --bundle FILE --recording PATH --adapter NAME --out DIR [--subregion j --window i]` | blocks 43 to 46 (2026-11-27/28): a recording cut into a bundle's windows, the inference, the device and one window as figures | the Sbi-extractor's checkout (`SBIX_DIR` or `SBIX_CLONE`); spikeinterface for its adapter; the training environment for `infer` | seconds |
 | `python3 -m sbitool verify --bundle FILE --config <tag>.json --eval-config <tag>_rec_eval.json --ensemble <name> [--bank NAME] [--max-rows N] [--out DIR]`; `python3 sbitool/tests/test_smoke_tool_verify.py` | block 47 (2026-11-28, D-181): a bundle's inference on the project's recording banks compared with the evaluation's files; the tool's check on davinci | the training environment, safetensors; blocks 35 and 36's outputs of the project; torch's threads set to the evaluation's | the recording banks' sampling again (seconds on the fixture; with `--max-rows`, a few batches) |
 | `python3 sbitool/tests/test_smoke_tool_schema.py`, `test_smoke_tool_recordings.py`, `test_smoke_tool_card.py`, `test_smoke_tool_windows.py`, `test_smoke_tool_bundle.py`, `test_smoke_tool_infer.py`, `test_smoke_tool_figures.py` | blocks 40 to 46: the tool's smoke tests (4, 4, 6, 4, 5, 5, 3 checks) | `SBIX_CLONE=<the Sbi-extractor's checkout>`; the training environment; the fixture of blocks 33-38 (`REC_FIXTURE` to reuse a kept one) | about a minute in all |
-| `python3 -m sbitool smoke [--list] [--with-pipeline] [--timeout S] [SUITE ...]` | block 57: every package suite (`sbitool/tests/test_smoke_tool_*.py`, 27 on 2026-12-01: blocks 40 to 74) one after the other, one table | the Sbi-extractor's checkout (SBIX_CLONE) for the suites that cut recordings; node and Chrome for the web and draw suites (each SKIPs with its reason without them) | about twenty minutes for all |
+| `python3 -m sbitool smoke [--list] [--with-pipeline] [--timeout S] [SUITE ...]` | block 57: every package suite (`sbitool/tests/test_smoke_tool_*.py`, 28 on 2026-12-01: blocks 40 to 75) one after the other, one table | the Sbi-extractor's checkout (SBIX_CLONE) for the suites that cut recordings; node and Chrome for the web and draw suites (each SKIPs with its reason without them) | about twenty minutes for all |
 | `python3 -m sbitool run <configuration>.json [--local] [--until STAGE] [--skip STAGE ...] [--follow]` | block 55: the smoke tests, the pipeline's dry run, the chain; `--local` through block 56's runner | a project's configuration; on a computer without conda, `SKIP_CONDA=1` for the dry run | the dry run: seconds |
 | `python3 -m sbitool view [--recordings FOLDER --adapter NAME [--pattern GLOB] [--option KEY=VALUE ...]] [--bundle FILE --recording PATH] [--port N] [--no-browser]` | blocks 50 to 54: the viewer's server on 127.0.0.1 and its pages | a folder of recordings, or a bundle and a recording; Flask | serves until interrupted |
 

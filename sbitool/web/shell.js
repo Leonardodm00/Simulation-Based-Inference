@@ -193,6 +193,11 @@ class Shell extends DCLogic {
 
   _mountPage(source) {
     if (!this._centre) return null;
+    // A page keeps nothing in the shared data layer between two mounts (SPEC blocks 52 and 53, settled
+    // 2026-12-01 on the second tester's F1): the two layouts share one engine and its settings, so what
+    // one page changed makes the other's cached answers stale. Every key is forgotten here; a panel's
+    // last drawing stays available through data.previous() until its new answer comes.
+    this.data.invalidate('');
     this._page = mount(source, this._centre, this._pageProps());
     return this._page;
   }

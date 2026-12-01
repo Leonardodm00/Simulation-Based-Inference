@@ -496,9 +496,16 @@ def main():
     finally:
         T68._cleanup()
         T51._cleanup()
+    # the package's table (block 57 reads it), then each message as a `== name: RESULT`
+    # section [amended 2026-12-01: the second tester's F3]
     print()
+    print("| check | result | seconds |")
+    print("|---|---|---|")
     for name, st, msg in rows:
-        print("%-18s %-5s %s" % (name, st, msg))
+        print("| %s | %s | nan |" % (name, st))   # the checks are not timed one by one
+    for name, st, msg in rows:
+        if msg:
+            print("\n== %s: %s\n%s" % (name, st, msg))
     for name, tb in details:
         print("\n--- %s\n%s" % (name, tb))
     if _SHOTS:
