@@ -2717,6 +2717,8 @@ def interactive(pal):
         ".dot{transition:opacity .25s ease,transform .25s ease}",
         ".thumb{transition:transform .3s cubic-bezier(.2,.7,.2,1)}",
         ".menu{transition:transform .35s cubic-bezier(.2,.7,.2,1),opacity .35s ease}",
+        # a side panel scrolls: its rows keep their height (they never shrink to fit)
+        "aside.menu>*{flex-shrink:0}",
         ".node{transition:width .5s cubic-bezier(.2,.7,.2,1),height .5s cubic-bezier(.2,.7,.2,1),max-width .5s ease,max-height .5s ease,opacity .35s ease,background-color .3s ease,margin-top .5s ease}",
         ".flowbar{transition:padding .5s cubic-bezier(.2,.7,.2,1)}",
         ".scrim{transition:opacity .4s ease}",
@@ -3037,7 +3039,7 @@ def interactive(pal):
               '<button type="button" onClick="{{ rp.pick }}" class="ib" style="' + rowbtn + '; border-radius: 14px; padding: 4px 12px; border-top: 1px solid var(--line)">'
               + sicon("folder") + '<span style="min-width: 0; display: flex; flex-direction: column"><span>{{ rp.name }}</span>'
               '<span style="font-family: ' + G.MONO + '; font-size: 11px; color: var(--muted); overflow-wrap: anywhere">{{ rp.dir }}</span></span></button></sc-for></div></sc-if></section></sc-if>')
-    tours = ('<aside class="menu" data-tour="tour-list" aria-label="Tutorials" aria-hidden="{{ tlHidden }}" style="position: absolute; top: 61px; right: 0; bottom: 0; '
+    tours = ('<aside class="menu" data-tour="tour-list" aria-label="Tutorials" aria-hidden="{{ tlHidden }}" style="position: fixed; top: 61px; right: 0; bottom: 0; '
              'width: 360px; max-width: 92%; z-index: 8; box-sizing: border-box; overflow-y: auto; padding: 22px 26px 28px; background: var(--surface); '
              'border-left: 1px solid var(--line); transform: translateX({{ tlX }}); opacity: {{ tlO }}; visibility: {{ tlVis }}; transition: transform .35s cubic-bezier(.2,.7,.2,1), opacity .35s ease, visibility .35s; display: flex; flex-direction: column; gap: 10px">'
              '<div style="display: flex; align-items: center"><h2 style="margin: 0; font-size: 18px; font-weight: 600">Tutorials</h2>'
@@ -3054,7 +3056,7 @@ def interactive(pal):
     seg_render = ('<sc-for list="{{ xs.segs }}" as="sg" hint-placeholder-count="1"><sc-if value="{{ sg.pl }}" hint-placeholder-val="{{ true }}">{{ sg.t }}</sc-if>'
                   '<sc-if value="{{ sg.sub }}" hint-placeholder-val="{{ false }}"><sub>{{ sg.t }}</sub></sc-if>'
                   '<sc-if value="{{ sg.sup }}" hint-placeholder-val="{{ false }}"><sup>{{ sg.t }}</sup></sc-if></sc-for>')
-    inspector = ('<aside class="menu" data-tour="explain-panel" aria-label="Explanation" aria-hidden="{{ exHidden }}" style="position: absolute; top: 61px; right: 0; bottom: 0; '
+    inspector = ('<aside class="menu" data-tour="explain-panel" aria-label="Explanation" aria-hidden="{{ exHidden }}" style="position: fixed; top: 61px; right: 0; bottom: 0; '
                  'width: 380px; max-width: 92%; z-index: 8; box-sizing: border-box; overflow-y: auto; padding: 22px 26px 28px; background: var(--surface); '
                  'border-left: 1px solid var(--line); transform: translateX({{ exX }}); opacity: {{ exO }}; visibility: {{ exVis }}; transition: transform .35s cubic-bezier(.2,.7,.2,1), opacity .35s ease, visibility .35s; display: flex; flex-direction: column; gap: 10px">'
                  '<div style="display: flex; align-items: center"><h2 aria-label="{{ exNamePlain }}" style="margin: 0; font-size: 18px; font-weight: 600">' + segs_markup("exNameSegs", "hs") + '</h2>'
@@ -3063,7 +3065,7 @@ def interactive(pal):
                  + '<sc-for list="{{ exSecs }}" as="xs" hint-placeholder-count="4"><div style="padding-top: 8px; border-top: 1px solid var(--line)">'
                  '<p style="margin: 0 0 4px; font-size: 11px; color: var(--muted)">{{ xs.label }}</p>'
                  '<p style="margin: 0; font-size: 14px; line-height: 1.55">' + seg_render + '</p></div></sc-for></aside>')
-    pfpanel = ('<aside class="menu" data-tour="pf-panel" aria-label="Project file" aria-hidden="{{ pfHidden }}" style="position: absolute; top: 61px; right: 0; bottom: 0; '
+    pfpanel = ('<aside class="menu" data-tour="pf-panel" aria-label="Project file" aria-hidden="{{ pfHidden }}" style="position: fixed; top: 61px; right: 0; bottom: 0; '
                'width: 360px; max-width: 92%; z-index: 8; box-sizing: border-box; overflow-y: auto; padding: 22px 26px 28px; background: var(--surface); '
                'border-left: 1px solid var(--line); transform: translateX({{ pfX }}); opacity: {{ pfO }}; visibility: {{ pfVis }}; transition: transform .35s cubic-bezier(.2,.7,.2,1), opacity .35s ease, visibility .35s; display: flex; flex-direction: column; gap: 10px">'
                '<div style="display: flex; align-items: center"><h2 style="margin: 0; font-size: 18px; font-weight: 600">Project file</h2>'
