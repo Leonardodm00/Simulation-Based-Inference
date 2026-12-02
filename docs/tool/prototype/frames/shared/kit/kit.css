@@ -271,3 +271,5 @@ button.kt-stico{cursor:pointer}
 .kt-tokens a.kt-quiet{color:var(--muted)}
 .kt-tokens a.kt-quiet:hover{color:var(--ink)}
 .kt-seg{white-space:nowrap}
+.kt-row > .kt-route{flex:none;margin:0}
+.kt-row > .kt-route .kt-seg{flex:none;padding:0 10px}

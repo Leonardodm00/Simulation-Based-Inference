@@ -127,7 +127,7 @@
    "name": "x-regions",
    "screenshot": true,
    "audit": true,
-   "click": "tour:tool-probe-pick-regions"
+   "click": "tour:tool-picker-regions"
   },
   {
    "key": "Escape"

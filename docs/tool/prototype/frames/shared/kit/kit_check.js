@@ -242,6 +242,7 @@ function all(F) {
   scale(F);
   fixedRows(F);
   placing(F);
+  probe(F);
   tours(F);
 }
 // ------------------------------------------------------------------ added 2026-12-02 (2): the contract's "GD2 / GD5 extended" and items 7 to 11
@@ -568,6 +569,19 @@ function placing(F) { const need = F.need, c = F.mk({ layer: 'author' }); c.setS
     if (!b) return; const last = c._lpLast || {}, free = (last.all || []).filter(x => x.ok && x.cost === 0);
     need(last.rank !== undefined && (last.rank < 2 || !free.length) && (last.rank === 0 || !free.some(x => !x.own)), 'popover: ' + t.opens + ' from ' + q.id + ' (' + pr.id + ') placed ' + last.side + ', covering ' + Math.round(last.cost || 0) + ' px2 of other panels; a free place: ' + (free.map(x => x.side).join(', ') || 'none'));
     c.setState({ lp: [] }); }); }); }); }
+// step 2c: the probe picker (kit_probe.js) for a layout that declares `probe`
+function probe(F) { const need = F.need, c = F.mk({ layer: 'author' }); c.setState({ layer: 'author' }); F.render(c); const Lay = L(c); if (!Lay.probe) return;
+  const PB = c._kitApi().probe(), S0 = c._S(); need(!!PB && !!c._LP('picker') && !!c._LP('regions'), 'probe: the kit adds the popovers "picker" and "regions"');
+  (Lay.probe.panels || []).forEach(pid => { const p = c._P(pid); need(!!p && (p.tools || []).some(t => t.opens === 'picker' && t.label === 'Choose electrodes' && t.icon === 'probe') && (p.companions || []).indexOf('picker') >= 0, 'probe: ' + pid + ' carries the tool "Choose electrodes" with the picker as its companion'); });
+  const E = Lay.probe.electrodes(S0), cv = F.canvas(300, 300), hits = PB.draw(cv.getContext('2d'), { x: 0, y: 0, w: 300, h: 300 }, S0);
+  need(hits.length === E.list.length && hits.every(h => /^e\d+$/.test(h.id) && h.x1 > h.x0), 'probe: one hit per electrode (' + hits.length + ' of ' + E.list.length + ')');
+  const R = PB.regionRows(S0); need(R.length === (Lay.probe.regions ? Lay.probe.regions(S0).length : 0) && R.every((r, j) => r.color === S0.C.subregion(j + 1) && r.hoverId === 'r' + (j + 1)), 'probe: the regions list in the subregion role colours');
+  const ids = PB.actions.map(a => a.id); need(ids.slice(0, 3).join() === 'all,clear,invert' && (Lay.probe.actions || []).every(a => ids.indexOf(a.id) >= 0), 'probe: the actions All, Clear, Invert, then the layout\'s: ' + ids);
+  const K = c._kitApi(); PB.actions[0].do(K); need(PB.selIds(c._S()).length === E.list.length, 'probe: All'); PB.actions[2].do(K); need(PB.selIds(c._S()).length === 0, 'probe: Invert of all is none');
+  c.kitSelect([hits[0].id], 'set'); const sh = (Lay.probe.panels || [])[0]; if (sh) need(!!c._S(sh).sel[hits[0].id], 'probe: one selection, seen by every panel'); PB.actions[1].do(K); need(PB.selIds(c._S()).length === 0, 'probe: Clear');
+  if (R.length) { c.setState({ hov: 'r1' }); const ctx = F.canvas(300, 300).getContext('2d'); PB.draw(ctx, { x: 0, y: 0, w: 300, h: 300 }, c._S()); need(true, 'probe: a hovered subregion draws'); c.setState({ hov: null }); }
+  // the picker's canvas picks as the kit's `selects` (no click of its own)
+  const blk = c._LP('picker').blocks.filter(b => b.kind === 'canvas')[0]; need(blk.selects && !blk.click, 'probe: the picker\'s canvas picks by click (Shift toggles, Alt removes) and rectangle'); }
 // U13 tours: every step's target is on the page once the step's `open` is applied, never an empty frame
 function tours(F) { const need = F.need, c0 = F.mk({}); F.render(c0); (KIT_TOURS_OF(F).tours || []).forEach(t => t.steps.forEach((st, i) => { const c = F.mk({}); F.render(c); if (t.steps.slice(0, i).some(x => x.action)) { c._runGo(); c._flush(); }
   c.setState({ tour: { id: t.id, i: i } }); c._opened = t.id + ':' + i; c._tourOpen(st.open);   /* the step's open in full: layer, route, preset, page, rp, pop, zoom */
@@ -691,4 +705,4 @@ function scale(F) { const need = F.need, c = F.mk({}); F.render(c); const Lay = 
 function KIT_TOURS_OF(F) { const m = /var KIT_TOURS = (.*?);\n/.exec(F.code); return m ? JSON.parse(m[1]) : { tours: [] }; }
 function KIT_EXPLAIN_HAS(c, id) { c.setState({ explain: true }); const r = !!c._explainId(id); c.setState({ explain: false }); return r; }
 function report(F) { if (F.warns) console.log(F.warns + ' warning(s): what a layout must change'); console.log((F.fails ? 'FAILED ' : 'ALL PASS ') + (F.n - F.fails) + ' of ' + F.n + ' checks' + (F.fails ? ', ' + F.fails + ' failed' : '')); return F.fails ? 1 : 0; }
-module.exports = { load, all, extended, sweep, fields, playback, review243, stepper, uniform, parts, scale, partsEnv, fakeDom, report };
+module.exports = { load, all, extended, sweep, fields, playback, review243, stepper, uniform, parts, scale, probe, placing, partsEnv, fakeDom, report };

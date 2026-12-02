@@ -43,7 +43,7 @@ _ICONS() { return {
 _icon(k) { var I = this._ICONS(); return I[k] || k; }
 // the inlined libraries
 _lib() { if (this._LB) return this._LB; var D = kitDraw(); this._LB = { D: D, V: kitView(D), N: kitNav(D) }; return this._LB; }
-_L() { if (!this._LY) { var self = this; this._LY = kitLayout(this._kitApi()); this._LY.panels.forEach(function (p) { self._PI = self._PI || {}; self._PI[p.id] = p; }); } return this._LY; }
+_L() { if (!this._LY) { var self = this; this._LY = kitLayout(this._kitApi()); this._PB = kitProbeMerge(this._LY);   /* a layout's `probe` (kit_probe.js, step 2c) */ this._LY.panels.forEach(function (p) { self._PI = self._PI || {}; self._PI[p.id] = p; }); } return this._LY; }
 _P(id) { this._L(); return (this._PI || {})[id]; }
 _eq(a, b) { if (Array.isArray(a) || Array.isArray(b)) { if (!Array.isArray(a) || !Array.isArray(b) || a.length !== b.length) return false; var x = a.slice().sort(), y = b.slice().sort(); return x.every(function (v, i) { return v === y[i]; }); } return a === b; }
 _pSteps(p) { return p.step ? [p.step] : (p.feeds || []); }
@@ -59,7 +59,7 @@ _kitApi() { var self = this; return {
   data: KIT_DATA, draw: function () { return self._lib().D; }, fmt: this._lib().D.fmtx, project: KIT_PROJECT, states: KIT_STATES,
   select: function (ids, how) { self.kitSelect(ids, how); }, hover: function (id) { self.kitHover(id); },
   setTime: function (a, b) { self.kitSetTime(a, b); }, setParam: function (id, v) { self._setParam(id, v); }, setView: function (pid, opt, v) { self.kitSetView(pid, opt, v); },
-  state: function () { return self._S(); } }; }
+  state: function () { return self._S(); }, probe: function () { self._L(); return self._PB; } }; }
 // ------------------------------------------------------------------ the settings (V1)
 _st() { return this.state || {}; }
 _layer() { var L = this._st().layer || this.props.layer || 'guided'; return this._LAYERS().indexOf(L) >= 0 ? L : 'guided'; }

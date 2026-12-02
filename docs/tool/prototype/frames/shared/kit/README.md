@@ -18,6 +18,7 @@ the kit lacks stops and reports; it does not fork the kit and adds no CSS, no ma
 | `kit_view.js` | `kitView(D)`: the n-dimensional view (GD10) in 1D, 2D, 3D on a 2-D canvas. |
 | `kit_nav.js` | `kitNav(D)`: the time navigator's drawing and hit test (V5.4); its gestures are in `kit_core.js`. |
 | `kit_parts.js` | The parts usable OUTSIDE a kit layout (2026-12-02 (7)) and the tables the shell shares with them (`KIT_STATES`, `KIT_LAYOUTS`, `KIT_PAGE_KINDS`, read from `shared/names.json` where it holds them). |
+| `kit_probe.js` | The probe picker (step 2c): `kitProbe(probe)` and `kitProbeMerge(layout)`; a layout declares `probe`. |
 | `kit_colors.js` -> `kit_colors.json` | The colour sets (GD9): per palette, 2 to 12 categorical colours, measured; the sequential and diverging ramps. |
 | `kit_build.py` | `build(title, layout_js, data, out, tours, props)`: writes one self-contained `.dc.html`. |
 | `kit_check.js` | `load(frame)`, `all(F)`, `report(F)`: the node harness and the assertions of GD1 to GD11, V1, V5.4, V8.1 that every layout's check runs on itself. |
@@ -373,4 +374,55 @@ Checked in node by `kit_check.parts` (a minimal DOM: every part's markup, order,
 the parts and by the frame; the coach card clear of its target, a missing target with no frame) and in the render
 (`demo/parts/sc_parts.json`: the Layouts menu, Settings and a palette change, the "i", a refused typed value, the tour with
 each step measured by `demo/render/tour_measure.js`).
+
+## Added 2026-12-02 (8): the probe picker (`kit_probe.js`, step 2c)
+
+ONE component, taken from Processing (`probeGeo`, `drawProbe`, `regionRows`, `selIds` / `allIds`, `PICK_ACTIONS`, the
+popovers "picker" and "regions") and matched with Neuronal dynamics' copy. A layout declares
+
+```js
+probe: { electrodes: function (S) { return { rows: 8, cols: 8, list: [{ id: 12, row: 1, col: 3 }, ...] }; },   // id: the electrode's number
+         regions: function (S) { return [{ members: [12, 13], name: 'S1' }, ...]; },                         // [] before they exist
+         status: function (S) { return { 12: 'ok', 13: 'hand' }; },                                          // optional
+         kinds: { ok: { name: 'analysed', color: 'ok' }, hand: { name: 'excluded by hand', color: 'flag' } }, // color: a key of S.C
+         actions: [{ id: 'use', label: 'Use for the computation', dis: function (S) { ... }, do: function (k) { ... } }],
+         count: function (S) { return '...'; },                                                               // optional first line
+         panels: ['raster', 'activity'] }                                                                    // the panels with the tool
+```
+
+and the kit adds: the tool "Choose electrodes" (icon `probe`) on the named panels, with `companions: ['picker', 'regions']`
+where the panel names none; the popover `picker` ("Electrodes", 212 px: the count, the probe, the actions All, Clear,
+Invert, then the layout's; its own tool "Regions") and the popover `regions` (one row per subregion in
+`S.C.subregion(k)`: hover rings its electrodes and dims the others, click selects them; the count in no subregion). A popover
+the layout defines with the same id wins. Picking is the kit's `selects`: click sets, Shift+click toggles, Alt+click
+removes, a dragged rectangle the same. The selection is the kit's ONE selection (`'e<id>'`), shared by every panel and
+popover. A panel that draws the probe itself uses `kit.probe().draw(ctx, r, S)` (with `selects: true`) and may take
+`kit.probe().legend(S)` (the status kinds present, with their counts). `kit.probe()` also gives `selIds(S)`, `allIds(S)`,
+`regionRows(S)`, `regionOf(S)`, `eid(n)`, `idOf(id)`. Checked by `kit_check.probe` (the popovers, the tool and companions on
+each named panel, one hit per electrode, the regions in the role colours, the actions, one shared selection).
+
+What Processing (`processing/proc_layout.js`) replaces:
+- delete `probeGeo`, `drawProbe`, `regionRows`, `selIds`, `allIds`, `hovReg` (if nothing else uses it), `regColors` where it
+  serves only the probe, `PICK_ACTIONS`, and the popovers `picker` and `regions`;
+- add `probe: { electrodes: function (S) { var rec = recOf(recDef(S)); return { rows: rec.P, cols: rec.P, list: rec.ids.map(function (e) { return { id: e, row: rec.coords[e][0], col: rec.coords[e][1] }; }) }; },
+  regions: function (S) { var W = S.results && S.results.win; return W ? W.subs.map(function (s) { return { members: s.members }; }) : []; },
+  status: function (S) { var W = S.results && S.results.win; return W ? W.status : {}; },
+  kinds: { ok: { name: STATUS.ok, color: 'ok' }, hand: { name: STATUS.hand, color: 'flag' }, below: { name: STATUS.below, color: 'muted' }, above: { name: STATUS.above, color: 'accent3' } },
+  actions: [the two entries "exclude" and "unexclude" of PICK_ACTIONS, with `selIds(S)` read as `kit.probe().selIds(S)`], count: <the picker's text block>, panels: ['raster'] }`;
+- the probe panel: `draw: function (ctx, r, S) { return kit.probe().draw(ctx, r, S); }` and DROP its `click` (the kit's
+  `selects` picks: click sets, Shift toggles, Alt removes; a `click` of its own would override that); its `legend` may be
+  `kit.probe().legend(S)`;
+- the raster panel: drop `tools: [pick]` and `companions` (the kit adds them), keep any other tool;
+- subregion colours everywhere else (the smoothed trace, the map) from `S.C.subregion(k)` (U10), not `S.C.cat(9)`;
+- `shown(S)` and the other readers of `S.sel` are unchanged (ids `'e<n>'`).
+
+What Neuronal dynamics (`dynamics/dyn_layout.js`) replaces: the whole block "THE PROBE PICKER" except `eid`, `selElec` and `elecStatus` (still used by
+the actions and the panels) -- that is `selIds`, `allIds`, `regColors`, `hovReg`, `probeGeo`, `PSTATUS`, `drawPicker`, `regionRows`, `PICK_TOOL`,
+`PICK_ACTIONS`, `PICK_POPOVERS`) by
+`probe: { electrodes: function () { return { rows: D.patch, cols: D.patch, list: D.ids.map(function (e, i) { return { id: e, row: D.coords[i][0], col: D.coords[i][1] }; }) }; },
+  regions: function () { return D.subregions.map(function (sb, j) { return { members: sb.members, name: TXT.sub(j + 1) }; }); },
+  status: elecStatus, kinds: { ok: { name: 'in the computation', color: 'ok' }, out: { name: 'active, left out', color: 'line' }, below: { name: 'below the rate threshold', color: 'muted' } },
+  actions: [the entries "use" and "whole" of PICK_ACTIONS, unchanged], count: <the picker's text block>, panels: [the three panels with PICK_TOOL] }`;
+drop `popovers: PICK_POPOVERS` (keep other popovers), `tools: [PICK_TOOL]` and `companions: ['picker', 'regions']` on those
+panels; Loadings' own probe draws with `kit.probe().draw` and keeps `selects: true` without a `click`.
 
