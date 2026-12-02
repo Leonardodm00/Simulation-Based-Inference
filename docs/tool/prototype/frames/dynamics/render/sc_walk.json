@@ -1,0 +1,344 @@
+{
+ "frame": "/home/claude/work/frames_d232/dyn/Dynamics.dc.html",
+ "sizes": [
+  "1440x900"
+ ],
+ "steps": [
+  {
+   "name": "rest",
+   "screenshot": true,
+   "audit": true
+  },
+  {
+   "name": "rest-playback",
+   "screenshot": true,
+   "audit": true,
+   "eval": "window.__dc.inst._applyPreset('playback')"
+  },
+  {
+   "eval": "window.__dc.inst._applyPreset('overview')"
+  },
+  {
+   "name": "ran",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:run-go",
+   "waitMax": 30000
+  },
+  {
+   "name": "picker",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:tool-path-pick"
+  },
+  {
+   "name": "picker-regions",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:tool-elec-pick-regions"
+  },
+  {
+   "name": "picker-sub2",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:row-regions-r2"
+  },
+  {
+   "key": "Escape"
+  },
+  {
+   "key": "Escape"
+  },
+  {
+   "eval": "window.__dc.inst.kitSelect([],'set')"
+  },
+  {
+   "name": "expanded-companions",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:expand-path"
+  },
+  {
+   "click": "tour:expand-path"
+  },
+  {
+   "name": "path3d-t1.1",
+   "screenshot": true,
+   "audit": true,
+   "eval": "window.__dc.inst.setState({playing:false,play:1.1})"
+  },
+  {
+   "name": "path2d",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:dim-path-2"
+  },
+  {
+   "name": "path1d",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:dim-path-1"
+  },
+  {
+   "click": "tour:dim-path-3"
+  },
+  {
+   "name": "rotated",
+   "screenshot": true,
+   "audit": true,
+   "eval": "window.__dc.inst.setState({cams:{path:{3:{dim:3,ax:[0,1,2],z:1.15,px:0,py:0,yaw:1.9,pitch:0.25}}}})"
+  },
+  {
+   "name": "select-burst",
+   "screenshot": true,
+   "audit": true,
+   "eval": "window.__dc.inst.kitSelect(['b3','w3'],'set')"
+  },
+  {
+   "eval": "window.__dc.inst.kitSelect([],'set')"
+  },
+  {
+   "name": "info-path",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:info-path"
+  },
+  {
+   "key": "Escape"
+  },
+  {
+   "name": "params-path",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:params-path"
+  },
+  {
+   "key": "Escape"
+  },
+  {
+   "name": "flag",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:status-path"
+  },
+  {
+   "key": "Escape"
+  },
+  {
+   "name": "more-path",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:more-path"
+  },
+  {
+   "key": "Escape"
+  },
+  {
+   "name": "decay-all",
+   "screenshot": true,
+   "audit": true,
+   "eval": "window.__dc.inst.setState({more:{decay:{kmax:1000},loadings:{comp:2}}})"
+  },
+  {
+   "eval": "window.__dc.inst.setState({more:{}})"
+  },
+  {
+   "name": "playback",
+   "screenshot": true,
+   "audit": true,
+   "eval": "window.__dc.inst._applyPreset('playback')"
+  },
+  {
+   "name": "play-t1.15",
+   "screenshot": true,
+   "audit": true,
+   "eval": "window.__dc.inst.setState({playing:false,play:1.15})"
+  },
+  {
+   "name": "play-t4.2",
+   "screenshot": true,
+   "audit": true,
+   "eval": "window.__dc.inst.setState({playing:false,play:4.2})"
+  },
+  {
+   "name": "play-t9.0",
+   "screenshot": true,
+   "audit": true,
+   "eval": "window.__dc.inst.setState({playing:false,play:9.0})"
+  },
+  {
+   "name": "play-t14.3",
+   "screenshot": true,
+   "audit": true,
+   "eval": "window.__dc.inst.setState({playing:false,play:14.3})"
+  },
+  {
+   "name": "play-t26.3",
+   "screenshot": true,
+   "audit": true,
+   "eval": "window.__dc.inst.setState({playing:false,play:26.3})"
+  },
+  {
+   "name": "play-window",
+   "screenshot": true,
+   "audit": true,
+   "eval": "(function(){var c=window.__dc.inst;c.kitSetTime(10,17.5,'move');c.setState({play:14.3,more:{play:{tail:5}}});return 1})()"
+  },
+  {
+   "name": "play-2d",
+   "screenshot": true,
+   "audit": true,
+   "eval": "window.__dc.inst.setState({playing:false,play:14.3,dims:{\"play\": 2}})"
+  },
+  {
+   "name": "play-1d",
+   "screenshot": true,
+   "audit": true,
+   "eval": "window.__dc.inst.setState({playing:false,play:14.3,dims:{\"play\": 1}})"
+  },
+  {
+   "eval": "window.__dc.inst.setState({playing:false,play:10.0,dims:{\"play\": 3}})"
+  },
+  {
+   "name": "playing",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:timenav-play",
+   "wait": 1500
+  },
+  {
+   "click": "tour:timenav-play"
+  },
+  {
+   "name": "rate",
+   "screenshot": true,
+   "audit": true,
+   "eval": "window.__dc.inst.setState({more:{activity:{show:'rate'}}})"
+  },
+  {
+   "name": "motion-off",
+   "screenshot": true,
+   "audit": true,
+   "eval": "window.__dc.inst.setState({motion:false,playing:false})"
+  },
+  {
+   "eval": "window.__dc.inst.setState({motion:true})"
+  },
+  {
+   "name": "playall",
+   "screenshot": true,
+   "audit": true,
+   "eval": "window.__dc.inst._applyPreset('playall')"
+  },
+  {
+   "name": "overview",
+   "screenshot": true,
+   "audit": true,
+   "eval": "window.__dc.inst._applyPreset('overview')"
+  },
+  {
+   "name": "running",
+   "screenshot": true,
+   "audit": true,
+   "eval": "(function(){var c=window.__dc.inst;c._hostExtra={timer:{set:function(){return 0},clear:function(){}}};c.setState({runSel:{rates:true,pca:true}},function(){c._runGo()});return 1})()",
+   "wait": 600
+  },
+  {
+   "eval": "(function(){var c=window.__dc.inst;c._hostExtra=null;c._compute('rates','local');c._compute('pca','local');c.setState({running:null});return 1})()"
+  },
+  {
+   "name": "runpanel-local",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:run-open"
+  },
+  {
+   "key": "Escape"
+  },
+  {
+   "click": "tour:route-hpc"
+  },
+  {
+   "name": "runpanel-hpc",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:run-open"
+  },
+  {
+   "key": "Escape"
+  },
+  {
+   "click": "tour:route-local"
+  },
+  {
+   "name": "problems",
+   "screenshot": true,
+   "audit": true,
+   "eval": "(function(){var c=window.__dc.inst;c._setParam('span_start',29.5);c.setState({rp:true,probOpen:'span-empty'});return 1})()"
+  },
+  {
+   "key": "Escape"
+  },
+  {
+   "eval": "window.__dc.inst._setParam('span_start',0)"
+  },
+  {
+   "name": "stale",
+   "screenshot": true,
+   "audit": true,
+   "eval": "window.__dc.inst._setParam('smooth_s',0.2)"
+  },
+  {
+   "name": "config",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:rail-config"
+  },
+  {
+   "click": "tour:sheet-close"
+  },
+  {
+   "eval": "window.__dc.inst._setParam('smooth_s',0.1)"
+  },
+  {
+   "name": "arrange",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:rail-arrange"
+  },
+  {
+   "click": "tour:sheet-close"
+  },
+  {
+   "name": "split-drag",
+   "screenshot": true,
+   "audit": true,
+   "eval": "(function(){var c=window.__dc.inst;c.setState({dragKey:'root:0'});c._moveSplit('root',0,-120);return 1})()"
+  },
+  {
+   "name": "split-after",
+   "screenshot": true,
+   "audit": true,
+   "eval": "window.__dc.inst.setState({dragKey:null})"
+  },
+  {
+   "name": "light",
+   "screenshot": true,
+   "audit": true,
+   "eval": "window.__dc.inst.setState({pal:'forest'})"
+  },
+  {
+   "name": "culture03",
+   "screenshot": true,
+   "audit": true,
+   "eval": "(function(){var c=window.__dc.inst;c.setState({pal:null});c.renderVals().subjSet({target:{value:'culture_03'}});return 1})()"
+  },
+  {
+   "name": "culture03-ran",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:run-go",
+   "waitMax": 30000
+  }
+ ]
+}

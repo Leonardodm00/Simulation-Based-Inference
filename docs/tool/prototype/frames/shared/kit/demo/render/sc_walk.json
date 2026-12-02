@@ -177,6 +177,18 @@
    "eval": "window.__dc.inst.setState({pal:'forest'})"
   },
   {
+   "name": "pal-teal",
+   "screenshot": true,
+   "audit": true,
+   "eval": "window.__dc.inst.setState({pal:'teal'})"
+  },
+  {
+   "name": "pal-olive",
+   "screenshot": true,
+   "audit": true,
+   "eval": "window.__dc.inst.setState({pal:'olive'})"
+  },
+  {
    "eval": "window.__dc.inst.setState({pal:'rose',cams:{},more:{},sel:[]})"
   },
   {
