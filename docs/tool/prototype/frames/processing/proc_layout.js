@@ -452,7 +452,7 @@ function kitLayout(kit) {
           return [['ok', S.C.ok], ['hand', S.C.flag], ['below', S.C.muted], ['above', S.C.accent3]].filter(function (q) { return c[q[0]] || q[0] === 'ok'; }).map(function (q) { return { name: c[q[0]] + ' ' + STATUS[q[0]], color: q[1], form: 'line' }; }); },
         click: function (id, k) { if (id && /^e\d+$/.test(id)) k.select([id], 'toggle'); },
         draw: function (ctx, r, S) { return drawProbe(ctx, r, S); }, info: INFO.probe },
-      { id: 'raster', title: 'Raster and traces', shape: 'wide', nav: 'full', feeds: ['filt', 'ref', 'det', 'win', 'bursts'], params: ['raw_bandpass_hz', 'raw_reference', 'detect_threshold', 'detect_exclude_sweep_ms', 'detect_method', 'detect_peak_sign'],
+      { id: 'raster', title: 'Raster and traces', shape: 'wide', nav: 'full', feeds: ['det', 'win', 'bursts'],   // not filt, ref: the kit counts this panel's parameters as its fed steps' (staleness); the detection needs both anyway params: ['raw_bandpass_hz', 'raw_reference', 'detect_threshold', 'detect_exclude_sweep_ms', 'detect_method', 'detect_peak_sign'],
         tools: [{ id: 'pick', icon: 'probe', label: 'Choose the electrodes on the probe', opens: 'picker' }],
         companions: ['picker', 'regions'],
         count: function (S) { return shown(S).length + ' of ' + recOf(recDef(S)).ids.length; },
