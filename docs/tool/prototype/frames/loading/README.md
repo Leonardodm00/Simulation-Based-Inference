@@ -1,67 +1,56 @@
-# The dotted waves (`waves.js`) and their demo (`Waves-Demo.dc.html`)
+# The opening on one background of waves (`waves.js`, `Opening-Demo.dc.html`)
 
-Sheets of small round dots on a parametric surface, folding over one another, coloured by a gradient through the
-palette's three ramps, moving slowly. They stand behind the front page's flow of steps (contract
-`../shared/CONTRACT.md`, section "The waves move to the front page": V17 amended and V16.7; the user's decisions
-D-242 and D-247). The loading screen itself has a clean ground. The Loading-A/B/C frames of the first round are
-in this folder's history (commit 7a35b2f).
+One canvas of dotted waves behind the whole page, from the first frame of the loading screen to the front page in
+use (contract `../shared/CONTRACT.md`, V18; the user's decisions D-249, D-250). Stage 1: the waves sharp, the logo
+in front, the wave thinned where the logo stands. Stage 2: the logo's final cloud of 512 points flies into the
+wave, each point onto one missing dot, landing on the moving sheet with that dot's size, colour and opacity; the
+hole closes with no trace. Stage 3: the page fades in while the background racks from sharp to blurred and veiled,
+the same over the whole canvas (no quiet zone, no halo). Earlier rounds (the Loading frames, the band behind the
+flow) are in this folder's history (7a35b2f, a70425d).
 
 | File | What it is |
 |---|---|
-| `waves.js` | The module: one global, `Waves`. Every number is in `Waves.WAVES` at its top. |
-| `gen_loading.py` | `waves_script()` returns the script with `Waves.palettes` attached, for another generator to inline. Run as a script, it writes the demo frame. |
-| `loading_check.js` | The node check: the module, its mount, its colours, the quiet zones, the fade, the wrap, the contrast helper. |
-| `render/` | `sc_demo.json` (four palettes, three times, motion off, three sizes), `sc_demo_live.json` (live clock, cost per frame). |
+| `waves.js` | The module: one global, `Waves`. Every constant is in `Waves.WAVES` at its top (`ABSORB`, `FOCUS`, `V`). |
+| `gen_loading.py` | `waves_script()` for another generator to inline; run as a script it writes `Opening-Demo.dc.html` (the logo's data and player imported from `../../viewer/gen3.py`, unchanged). |
+| `loading_check.js` | The node check: one canvas, the assignment, the landing, the wave after, opacity continuity, motion off, colours, contrasts, the mount. |
+| `render/` | `sc_final.json` (stage 1 A/B, the transition frame by frame, the page in four palettes, at 1360 x 1360, 1440 x 900, 1750 x 1245), `sc_live.json` (live: cost per frame, one canvas throughout). |
 
-## Use
+## Interface
 
 ```js
-// generator: js = gen_loading.waves_script()   (inline it before the component's code)
-const h = Waves.mount(canvas, { palette: 'forest', ground: 'page', version: 'C', motion: true, fade: 80,
-  quiet: [{ x, y, r }, ...] });               // css px of the canvas; r = 1.3 radii round a circle, half a name's width
-h.setPalette('rose'); h.setMotion(false); h.setQuiet([...]); h.resize(); h.pause(true); h.destroy();
-const c = Waves.behind({ palette, ground: 'page', version: 'C', w, h, quiet, fade }, { x, y, w, h }, t, inkHex);
-// -> { mean, min, max, ground, worstRatio, groundRatio }   (relative luminance; contrast ratios of inkHex)
+const h = Waves.mount(canvas, { palette, ground: 'page', version: 'A' | 'B', motion, clock: () => seconds,
+  quiet: [Waves.logoQuiet(cx, cy, S, nPoints)] });          // css px of the canvas; S the logo's side
+h.absorb(points, { start: 12.2 }).then(plan => ...);         // points [{x, y, r, color, alpha, vx, vy}]: the logo's last form
+h.setFocus({ blur: 0, veil: 0 }, 0, -1e9);                    // stage 1 sharp
+h.setFocus(Waves.focusFor(lightGround, width), 1000, plan.end - 0.3);   // the rack of focus (or setFocus(blurPx, veil, ms, start))
+h.setTime(t) / h.setTime(null); h.setPalette(name); h.setVersion('A' | 'B'); h.setMotion(b); h.resize(); h.pause(b); h.destroy();
+h.contrast(rect, t, inkHex); Waves.behind(spec, rect, t, inkHex)   // luminance and WCAG contrast behind a rectangle
 ```
-`ground: 'page'` draws on the palette's own ground (the canvas is transparent; light grounds take the ramps' colours
-at OKLab L 0.50, dark ones at 0.80). Version C, the deliverable, blurs its own canvas by 1.3 px x width / 1440. The
-clock is the wall clock (the same picture in every mount of one size); `prefers-reduced-motion` and Motion off give one
-still frame; the loop stops while the page is hidden; `pause(true)` stops redraws while a window covers the flow.
+The sequence clock drives the absorption and the focus; the waves' time is the same clock (or a still instant with
+motion off, when the flight becomes a fade in place and the rack a cross-fade of two blurs). `absorb` computes the
+assignment at once (Hungarian method, about 0.4 s): call it at mount, not during an animation.
 
 ## Regenerate and check
 
 ```sh
 cd docs/tool/prototype/frames/loading
-python3 gen_loading.py                        # -> /home/claude/work/frames_d232/load/Waves-Demo.dc.html
+python3 gen_loading.py                       # -> /home/claude/work/frames_d232/load2/Opening-Demo.dc.html
 flock /tmp/heavy.lock node loading_check.js
 cd /home/claude/work/proto/render
-flock /tmp/heavy.lock node render.js <repo>/docs/tool/prototype/frames/loading/render/sc_demo.json --out <out>/demo
+flock /tmp/heavy.lock node render.js <repo>/docs/tool/prototype/frames/loading/render/sc_final.json --out <out>/final
 ```
 
-## The surface and the motion
+## The numbers
 
-Rows of dots (lines of constant v) on a sheet LX x LZ = 2.8 x 2.2 normalised units (one unit = SCALE of the canvas's
-half-diagonal): 320 x 140 = 44 800 dots on a screen-like canvas; on a wide, short canvas (w >= 2.5 h, the band)
-224 x 100 = 22 400 dots framed closer (SCALE 0.75), the same spacing on the screen. Height: five travelling waves,
-`Y = sum_k A_k (1 + e_k sin(2 pi m_k t / TW + q_k)) sin(kx_k X + kz_k Z - 2 pi n_k t / TW + p_k)`, seen from an elevation
-of 0.40 rad (focal distance 3.6), rolled 0.55 rad (less on a wide canvas), swayed 6 x 4 px over 90 s.
-
-| wave | kx, kz | A | period | breathing | role |
-|---|---|---|---|---|---|
-| 1 | 1.4, 5.5 | 0.110 | 420 s | +-15 % over 630 s | fold |
-| 2 | -2.2, 3.2 | 0.080 | 280 s | +-20 % over 504 s | fold |
-| 3 | 4.0, -2.0 | 0.020 | 30 s | +-25 % over 56 s | ripple |
-| 4 | 44, 6 | 0.006 | 40 s | +-25 % over 63 s | the rows' wiggle |
-| 5 | -34, 10 | 0.005 | 24 s | +-25 % over 72 s | its crossing wiggle |
-
-TW = 2520 s; every motion has an integer number of cycles in it (continuous wrap). Near dots 1.9 px in radius at
-1440 x 900 (scaled with the canvas's diagonal), fully opaque; the farthest keep 55 % of their opacity and 60 % of
-their size (on top of the perspective). Quiet zone {x, y, r}: dimmed to 6 % and thinned to 20 % within r, untouched
-beyond 1.6 r. Fade: opacity to 0 over the last `fade` px of every side.
-
-## Colours
-
-The gradient runs along the sheet (0.55 of its length, 0.45 across) through the hues of the palette's three ramps
-(those of accent, accent2, accent3), in the order of `RAMP_ORDER`, interpolated in OKLCH at a fixed lightness, with
-the chroma at the sRGB boundary for that lightness and hue, at most 0.14 (the ramps' own steps stop near 0.11).
-Version B: chroma x 0.72, lightness + 0.05; C: A's colours, blurred.
+- The logo's region: radius 0.30 S, thinning calibrated per canvas so that its holes add up to 1.05 x 512 dots;
+  dimmed to 55 % at its centre, released as the region closes.
+- The absorption: a pool of 1.25 x 512 candidate holes (deepest first), assignment by squared distance less a
+  bonus for depth; starts spread over 1.0 s from the cloud's outside in (35 % jitter); flights of 1.3 to 2.1 s
+  (longer paths longer), quintic Hermite from the point's own velocity, bowed sideways by 16 % of the path (at most
+  36 px) with a sign field smooth over the cloud; the point takes its dot's size, colour and opacity between 15 %
+  and 90 % of its flight; the region closes from 25 % of the absorption to its end; total about 3.0 s.
+- The front page's focus: light grounds blur 6 px, veil 0.72; dark grounds blur 5 px, veil 0.60 (css px at a 1440 px
+  wide canvas). Under a blur of 2.5 px or more the canvas is drawn at half resolution, as squares of the dots' area,
+  at 15 frames per second.
+- Variants: A the gradient at OKLab L 0.50 (light ground) / 0.80 (dark) with boundary chroma up to 0.14; B chroma
+  x 0.72 and lightness + 0.05.

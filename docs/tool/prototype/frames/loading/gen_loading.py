@@ -85,7 +85,7 @@ _points() { const cv = this._lcv, bg = this._bg; if (!cv || !bg || !cv.getBoundi
 _mountBg() { if (!this._bg || !this._lcv || typeof Waves === 'undefined') return;
   const c = this._cur(), P = this._points(); if (!P) return;
   if (!this._w) { this._w = Waves.mount(this._bg, { palette: c.pal, ground: 'page', version: c.variant, motion: c.motion, clock: () => this._s() });
-    if (typeof window !== 'undefined') window.__waves = this._w; }
+    if (typeof window !== 'undefined') { window.__waves = this._w; window.__Waves = Waves; } }
   const q = [Waves.logoQuiet(P.cx, P.cy, P.S, P.pts.length)];
   if (this._word && this._word.getBoundingClientRect) { const r = this._word.getBoundingClientRect(), bb = this._bg.getBoundingClientRect();   // and under the word
     q.push({ x: r.left - bb.left + r.width / 2, y: r.top - bb.top + r.height / 2, r: r.width * 0.55 }); }

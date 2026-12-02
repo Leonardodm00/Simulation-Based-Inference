@@ -85,7 +85,9 @@ var Waves = (function () {
     NB: 40,                    // colour steps of the gradient (a dot's colour is fixed: its step along the sheet)
     NA: 16,                    // opacity levels in the batched drawing
     T_STILL: 1234.0,           // the still frame (motion off, prefers-reduced-motion) [s]
-    FPS: 30                    // at most this many redraws per second
+    FPS: 30,                   // at most this many redraws per second
+    FPS_BLURRED: 15,           // and under the front page's blur (dots move about 2 px/s under a 5 to 6 px blur)
+    LORES: 0.5, LORES_BLUR: 2.5    // under a blur of at least LORES_BLUR css px, the canvas is drawn at LORES resolution
   };
 
   // ------------------------------------------------------------------ colour: OKLab / OKLCH (Ottosson 2020), as make_palettes.py
@@ -280,7 +282,7 @@ var Waves = (function () {
   }
   // draws the state on ctx (css px; the caller has set the dpr transform): opacity quantised to NA levels, one path
   // per (colour, opacity) bucket, the buckets filled in a fixed order.  Returns the number of fills.
-  function draw(ctx, D, st, colours, w, h) {
+  function draw(ctx, D, st, colours, w, h, square) {
     var W = WAVES, NA = W.NA, NB = W.NB, nb = NB * NA, cnt = new Int32Array(nb + 1), idx = new Int32Array(D.N), bk = new Int32Array(D.N), m = 0, fills = 0;
     for (var n = 0; n < D.N; n++) {
       var a = st.a[n]; if (!(a > 0.5 / NA)) continue;
@@ -295,7 +297,8 @@ var Waves = (function () {
       var s0 = cnt[b2], s1 = cnt[b2 + 1]; if (s1 <= s0) continue;
       ctx.globalAlpha = ((b2 % NA) + 1) / NA; ctx.fillStyle = colours[Math.floor(b2 / NA)];
       ctx.beginPath();
-      for (var i = s0; i < s1; i++) { var k = ord[i]; ctx.moveTo(st.x[k] + st.r[k], st.y[k]); ctx.arc(st.x[k], st.y[k], st.r[k], 0, 6.283185307179586); }
+      if (square) for (var i2 = s0; i2 < s1; i2++) { var k2 = ord[i2], e = st.r[k2] * 0.8862269; ctx.rect(st.x[k2] - e, st.y[k2] - e, 2 * e, 2 * e); }   // same area: under the blur a square is a disc
+      else for (var i = s0; i < s1; i++) { var k = ord[i]; ctx.moveTo(st.x[k] + st.r[k], st.y[k]); ctx.arc(st.x[k], st.y[k], st.r[k], 0, 6.283185307179586); }
       ctx.fill(); fills++;
     }
     ctx.globalAlpha = 1;
@@ -471,7 +474,7 @@ var Waves = (function () {
     var f0 = opts.focus || { blur: o.version === 'C' ? WAVES.V.C_BLUR : 0, veil: 0 };
     var F = { b0: f0.blur, v0: f0.veil || 0, b1: f0.blur, v1: f0.veil || 0, t0: -1e18, dur: 0 };
     var D = null, buf = null, T = tableFor(o.palette, o.ground, col), on = true, paused = false, raf = null, last = null, dirty = true, perf = [];
-    var plan = null, planArgs = null, resolvers = [], offc = null, lastBlur = null, lastKey = null;
+    var lores = false, plan = null, planArgs = null, resolvers = [], offc = null, lastBlur = null, lastKey = null;
     var win = typeof window !== 'undefined' ? window : null, doc = typeof document !== 'undefined' ? document : null;
     var rq = win && win.requestAnimationFrame ? win.requestAnimationFrame.bind(win) : null, cq = win && win.cancelAnimationFrame ? win.cancelAnimationFrame.bind(win) : null;
     var size = function () { return { w: canvas.clientWidth || canvas.width || 1, h: canvas.clientHeight || canvas.height || 1 }; };
@@ -490,13 +493,15 @@ var Waves = (function () {
       var tw = calm() ? WAVES.T_STILL : ts, ab = plan ? absorbAt(plan, ts) : null;
       if (ab) ab.D_cs = D.cs;
       buf = state(D, tw, s.w, s.h, zones(s), o.fade, buf, ab);
-      var fills = draw(ctx, D, buf, T.tab.colours, s.w, s.h);
+      var fills = draw(ctx, D, buf, T.tab.colours, s.w, s.h, lores);
       if (ab) drawPoints(ctx, pointsAt(ab, buf, T.tab.colours));
       if (fc.veil > 0) { ctx.globalAlpha = fc.veil; ctx.fillStyle = T.ground.hex; ctx.fillRect(0, 0, s.w, s.h); ctx.globalAlpha = 1; }
       return fills;
     };
     var frame = function () {
       var t0 = typeof performance !== 'undefined' ? performance.now() : 0, s = size(), dpr = (win && win.devicePixelRatio) || 1;
+      // under a blur of LORES_BLUR css px or more the backing store is drawn at LORES of the resolution: the blur hides it
+      var fc0 = focusAt(F, seq()); lores = fc0.blur * s.w / 1440 >= WAVES.LORES_BLUR; if (lores) dpr *= WAVES.LORES;
       var Wd = Math.round(s.w * dpr), Hd = Math.round(s.h * dpr);
       if (canvas.width !== Wd || canvas.height !== Hd) { canvas.width = Wd; canvas.height = Hd; }
       grid(s);
@@ -531,7 +536,8 @@ var Waves = (function () {
       raf = null; if (!on) return;
       if (doc && doc.hidden) return;                                   // resumed by visibilitychange
       var ts = seq(), moving = !calm() && o.at == null, busy = o.at == null && key(ts) === 'busy';
-      if (!paused && (dirty || ((moving || busy) && (last == null || now - last >= 1000 / WAVES.FPS - 2)) || (lastKey === 'busy' && key(ts) === 'still'))) { last = now; frame(); }
+      var fps = lores && !busy ? WAVES.FPS_BLURRED : WAVES.FPS;           // under the front page's blur the slow waves need fewer frames
+      if (!paused && (dirty || ((moving || busy) && (last == null || now - last >= 1000 / fps - 2)) || (lastKey === 'busy' && key(ts) === 'still'))) { last = now; frame(); }
       else if (paused && dirty) frame();
       raf = rq(tick);
     };
