@@ -1739,3 +1739,36 @@ sources must change. The model builder and the front page take every rule that d
 - U14. ASKED OF THE USER, not decided here: whether the front page and the model builder keep their own look
   (pills, glass tiles, their sizes: A-02, A-21, A-40, A-42) while sharing the parts and words above, or take
   the kit's top bar and controls entirely. Until the answer they keep their look.
+
+## The waves move to the front page (D-247, the user, 2026-12-02 17:02) -- binding; it overrides V17 and extends V16
+
+### V17 amended
+1. The loading screen (the logo alone) has a CLEAN ground: no waves. The three frames `Loading-A/B/C` are no
+   longer deliverables (they leave the canvas when the front page shows the waves).
+2. The waves' code stays in `frames/loading/` and becomes a MODULE that another frame mounts:
+   `Waves.mount(canvas, opts)` -> `{setPalette, setMotion, setQuiet, resize, destroy}`, with `opts = {palette,
+   ground: 'page' | 'dark', version: 'C', quiet: [{x, y, r}], motion: true | false, fade: px}`; one source
+   file (`waves.js`), no dependence on the Loading frames' component. ONE version is kept as the deliverable:
+   the blurred one ("C"); the constants of A and B may stay in the source.
+3. V17.2 (the palette's colours), V17.3 (slow motion, continuous wrap, a still frame with motion off) and
+   V17.5 (cost, stopping while hidden) hold unchanged. The look asked for at the gate (denser cloth, broader
+   folds, a gradient that is seen) holds too, WITHIN the next rule.
+
+### V16.7 -- the waves behind the flow of steps (front page)
+1. Where: one canvas (id `flow-bg`) behind the flow of steps and ONLY there: it spans the band of the page in
+   which the circles, their names and the lines under them stand (full width of the page's body, the band's
+   height plus a margin), under everything of the flow, above the page's ground; it fades to nothing over its
+   last 60 to 100 px on every side (no visible edge). Nothing else of the page has it: not the top bar, not
+   the windows that open under the flow, not the menus.
+2. What: the blurred version, on the PAGE'S OWN ground in each of the four palettes (`ground: 'page'`: on a
+   light ground the dots take the ramps' darker steps, on a dark one the lighter), the gradient of the
+   palette's three ramps as in V17.2.
+3. The steps come first. The waves are quiet enough that every circle, mark, name, line and substep icon
+   reads at once and that text keeps its contrast: the region within about 1.3 radii of each circle, and
+   under each name, is a quiet zone (`quiet`: dots dimmed and thinned there, following the circles when the
+   page resizes and when a hovered circle grows); the check measures the contrast of the names against what
+   is drawn behind them at three instants (it must stay at or above the page's present value less 5 %).
+4. Motion follows the settings' Motion switch and `prefers-reduced-motion` (a still frame); the animation
+   stops while the page is hidden and while a window covers the flow.
+5. The opening (the logo, then the workflow) is unchanged, with its clean ground; the waves appear with the
+   flow.
