@@ -11,317 +11,283 @@
  "steps": [
   {
    "name": "rest",
-   "wait": "idle",
    "screenshot": true,
    "audit": true
   },
   {
-   "name": "settings",
-   "click": "tour:settings-open",
+   "name": "running",
    "screenshot": true,
    "audit": true,
-   "check": {
-    "exists": [
-     "tour:settings-menu"
-    ]
-   }
+   "eval": "(function(){var c=window.__dc.inst;c._hostExtra={timer:{set:function(){return 0},clear:function(){}}};c.setState({runSel:{filt:true,ref:true,det:true,win:true,rates:true,bursts:true,stats:true,hist:true}},function(){c._runGo()});return 1})()",
+   "wait": 800
   },
   {
-   "name": "close",
-   "key": "Escape",
-   "check": {
-    "absent": [
-     "tour:settings-menu"
-    ]
-   }
-  },
-  {
-   "name": "run",
-   "click": "tour:prep-run",
-   "waitMax": 90000
+   "eval": "(function(){var c=window.__dc.inst;c._hostExtra=null;['filt','ref','det','win','rates','bursts','stats','hist'].forEach(function(s){c._compute(s,'local')});c.setState({running:null});return 1})()",
+   "wait": 4000
   },
   {
    "name": "ran",
-   "wait": "idle",
-   "waitMax": 90000,
-   "screenshot": true,
-   "audit": true
-  },
-  {
-   "name": "collapse-prep",
-   "click": "tour:rmenu-prep-head",
-   "screenshot": true,
-   "audit": true
-  },
-  {
-   "name": "open-prep",
-   "click": "tour:rmenu-prep-head"
-  },
-  {
-   "name": "collapse-analysis",
-   "click": "tour:rmenu-analysis-head",
-   "screenshot": true,
-   "audit": true
-  },
-  {
-   "name": "open-analysis",
-   "click": "tour:rmenu-analysis-head"
-  },
-  {
-   "name": "collapse-view",
-   "click": "tour:rmenu-view-head",
-   "screenshot": true,
-   "audit": true
-  },
-  {
-   "name": "open-view",
-   "click": "tour:rmenu-view-head"
-  },
-  {
-   "name": "regions",
-   "click": "tour:regions-open",
    "screenshot": true,
    "audit": true,
-   "check": {
-    "exists": [
-     "tour:regions-panel"
-    ]
-   }
+   "wait": 1500
   },
   {
-   "name": "regions-esc",
-   "key": "Escape",
-   "check": {
-    "absent": [
-     "tour:regions-panel"
-    ]
-   }
-  },
-  {
-   "name": "probe-hover",
-   "eval": "(() => { const cv = document.querySelector('[data-tour=\"panel-probe\"] canvas'); const r = cv.getBoundingClientRect(); const P = 12, cs = Math.max(4, Math.floor(Math.min((r.width - 4) / P, (r.height - 4) / P))), x0 = Math.floor((r.width - cs * P) / 2), y0 = Math.floor((r.height - cs * P) / 2); cv.dispatchEvent(new PointerEvent('pointermove', { clientX: r.left + x0 + 5.5 * cs, clientY: r.top + y0 + 6.5 * cs, bubbles: true })); return 'ok'; })()",
-   "screenshot": true,
-   "audit": true
-  },
-  {
-   "name": "expand",
-   "click": "tour:expand-raster",
-   "waitMax": 90000,
+   "name": "info",
    "screenshot": true,
    "audit": true,
-   "eval": "(() => { const z = document.querySelector('[data-tour=\"zoom\"]').getBoundingClientRect(), s = document.querySelector('[data-tour=\"stack\"]').getBoundingClientRect(), n = document.querySelector('[data-tour=\"timenav\"]').getBoundingClientRect(); return [Math.round(z.width), Math.round(s.width), Math.round(n.width)].join(' '); })()",
-   "check": {
-    "exists": [
-     "tour:timenav",
-     "tour:timenav-window"
-    ],
-    "absent": [
-     "tour:zprobe"
-    ]
-   }
+   "click": "tour:info-raster"
   },
   {
-   "name": "nav-zoom",
-   "eval": "(() => { const s = document.querySelector('[data-tour=\"timenav-strip\"]'), w = document.querySelector('[data-tour=\"timenav-window\"]'), q = w.getBoundingClientRect(), r = s.getBoundingClientRect(); for (let i = 0; i < 6; i++) s.dispatchEvent(new WheelEvent('wheel', { clientX: q.left + q.width * 0.4, clientY: r.top + 25, deltaY: -100, bubbles: true, cancelable: true })); return 'wheel'; })()",
-   "waitMax": 90000,
-   "screenshot": true,
-   "audit": true
-  },
-  {
-   "name": "nav-middrag",
-   "eval": "(() => { const s = document.querySelector('[data-tour=\"timenav-strip\"]'), w = document.querySelector('[data-tour=\"timenav-window\"]'), r = s.getBoundingClientRect(), q = w.getBoundingClientRect(); const x = q.left + q.width / 2, y = r.top + 25; s.dispatchEvent(new PointerEvent('pointerdown', { clientX: x, clientY: y, bubbles: true })); s.dispatchEvent(new PointerEvent('pointermove', { clientX: x - 60, clientY: y, bubbles: true })); s.dispatchEvent(new PointerEvent('pointermove', { clientX: x - 120, clientY: y, bubbles: true })); return document.querySelector('#timenav-start').value + ' / ' + document.querySelector('#timenav-end').value; })()",
-   "screenshot": true,
-   "audit": true
-  },
-  {
-   "name": "nav-up",
-   "eval": "(() => { const s = document.querySelector('[data-tour=\"timenav-strip\"]'), r = s.getBoundingClientRect(); s.dispatchEvent(new PointerEvent('pointerup', { clientX: r.left + r.width * 0.45, clientY: r.top + 25, bubbles: true })); return 'up'; })()",
-   "waitMax": 90000
-  },
-  {
-   "name": "zprobe",
-   "click": "tour:zpick",
-   "screenshot": true,
-   "audit": true,
-   "check": {
-    "exists": [
-     "tour:zprobe"
-    ]
-   }
-  },
-  {
-   "name": "zregions",
-   "click": "tour:regions-open-zoom",
-   "screenshot": true,
-   "audit": true,
-   "check": {
-    "exists": [
-     "tour:regions-panel"
-    ]
-   }
-  },
-  {
-   "name": "zesc1",
    "key": "Escape"
   },
   {
-   "name": "zesc2",
-   "key": "Escape"
+   "name": "params",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:params-raster"
   },
   {
-   "name": "zback",
-   "click": "tour:zoom-back",
-   "waitMax": 90000
+   "key": "Escape"
   },
   {
    "name": "more",
-   "click": "tour:more-raster",
    "screenshot": true,
-   "audit": true
+   "audit": true,
+   "click": "tour:more-raster"
   },
   {
-   "name": "esc",
    "key": "Escape"
   },
   {
-   "name": "summ",
-   "click": "text:Summaries",
-   "waitMax": 60000
-  },
-  {
-   "name": "rates",
-   "click": "tour:an-rates",
-   "waitMax": 180000
-  },
-  {
-   "name": "stats",
-   "click": "tour:an-stats",
-   "waitMax": 180000
-  },
-  {
-   "name": "hist",
-   "click": "tour:an-hist",
-   "waitMax": 180000
-  },
-  {
-   "name": "bursts",
-   "click": "tour:an-bursts",
-   "waitMax": 180000
-  },
-  {
-   "name": "summaries",
-   "wait": "idle",
-   "waitMax": 180000,
+   "name": "status-trace",
    "screenshot": true,
-   "audit": true
+   "audit": true,
+   "click": "tour:status-trace"
   },
   {
-   "name": "every",
-   "click": "text:Everything",
-   "waitMax": 60000,
+   "key": "Escape"
+  },
+  {
+   "name": "regions",
    "screenshot": true,
-   "audit": true
+   "audit": true,
+   "click": "tour:tool-probe-regions"
   },
   {
-   "name": "more-probe",
-   "click": "tour:more-probe",
+   "name": "regions-hover",
    "screenshot": true,
-   "audit": true
+   "audit": true,
+   "eval": "window.__dc.inst.kitHover('r3')"
   },
   {
-   "name": "esc2",
+   "eval": "window.__dc.inst.kitHover(null)"
+  },
+  {
+   "name": "region-selected",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:row-regions-r3"
+  },
+  {
    "key": "Escape"
   },
   {
    "name": "picker",
-   "click": "tour:pick-raster",
    "screenshot": true,
-   "audit": true
+   "audit": true,
+   "click": "tour:tool-raster-pick"
   },
   {
-   "name": "esc3",
+   "name": "picker-regions",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:tool-picker-regions"
+  },
+  {
    "key": "Escape"
   },
   {
-   "name": "page-arrange",
-   "click": "tour:rail-arrange",
+   "key": "Escape"
+  },
+  {
+   "name": "select",
    "screenshot": true,
-   "audit": true
+   "audit": true,
+   "eval": "window.__dc.inst.kitSelect(['e148','e149','e150','e196','e197','e198','e244','e245','e246','e292','e293','e294'],'set')",
+   "wait": 3000
   },
   {
-   "name": "page-settings",
-   "click": "tour:rail-settings",
+   "name": "playing",
    "screenshot": true,
-   "audit": true
+   "audit": true,
+   "eval": "window.__dc.inst.setState({play: 14.2})",
+   "wait": 500
   },
   {
-   "name": "page-state",
-   "click": "tour:rail-state",
+   "name": "expanded",
    "screenshot": true,
-   "audit": true
+   "audit": true,
+   "click": "tour:expand-raster",
+   "wait": 3000
   },
   {
-   "name": "page-meta",
-   "click": "tour:rail-meta",
+   "click": "tour:expand-raster"
+  },
+  {
+   "name": "activity",
    "screenshot": true,
-   "audit": true
+   "audit": true,
+   "click": "tour:preset-activity",
+   "wait": 1500
   },
   {
-   "name": "page-comply",
-   "click": "tour:rail-comply",
+   "name": "map-more",
    "screenshot": true,
-   "audit": true
+   "audit": true,
+   "click": "tour:more-map"
   },
   {
-   "name": "page-tours",
-   "click": "tour:tutorials",
+   "key": "Escape"
+  },
+  {
+   "name": "summaries",
    "screenshot": true,
-   "audit": true
+   "audit": true,
+   "click": "tour:preset-summaries",
+   "wait": 1500
   },
   {
-   "name": "close-page",
-   "click": "tour:tutorials"
-  },
-  {
-   "name": "strip",
-   "click": "tour:rmenu-collapse",
+   "name": "well-params",
    "screenshot": true,
-   "audit": true
+   "audit": true,
+   "click": "tour:params-well"
   },
   {
-   "name": "unstrip",
-   "click": "tour:rmenu-expand"
+   "key": "Escape"
   },
   {
-   "name": "run-panel",
-   "click": "tour:route-open",
+   "name": "stats-info",
    "screenshot": true,
-   "audit": true
+   "audit": true,
+   "click": "tour:info-stats"
   },
   {
-   "name": "run-hpc",
-   "click": "tour:route-hpc",
+   "key": "Escape"
+  },
+  {
+   "name": "stale",
    "screenshot": true,
-   "audit": true
+   "audit": true,
+   "eval": "window.__dc.inst._setParam('detect_threshold',7)",
+   "wait": 800
   },
   {
-   "name": "run-local",
+   "name": "problem",
+   "screenshot": true,
+   "audit": true,
+   "eval": "(function(){var c=window.__dc.inst;c._setParam('n_subsets',16);c.setState({rp:true});return 1})()"
+  },
+  {
+   "key": "Escape"
+  },
+  {
+   "eval": "(function(){var c=window.__dc.inst;c._setParam('n_subsets',9);c._setParam('detect_threshold',5);return 1})()"
+  },
+  {
+   "name": "runpanel-local",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:run-open"
+  },
+  {
+   "key": "Escape"
+  },
+  {
+   "click": "tour:route-hpc"
+  },
+  {
+   "name": "runpanel-hpc",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:run-open"
+  },
+  {
+   "key": "Escape"
+  },
+  {
    "click": "tour:route-local"
   },
   {
-   "name": "run-close",
+   "name": "config",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:rail-config"
+  },
+  {
+   "name": "arrange",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:rail-arrange"
+  },
+  {
+   "name": "tours",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:rail-tours"
+  },
+  {
+   "name": "meta",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:rail-meta"
+  },
+  {
+   "name": "state",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:rail-state"
+  },
+  {
+   "click": "tour:sheet-close"
+  },
+  {
+   "name": "split-drag",
+   "screenshot": true,
+   "audit": true,
+   "eval": "(function(){var c=window.__dc.inst;c.setState({dragKey:'root:0'});c._moveSplit('root',0,-90);return 1})()"
+  },
+  {
+   "name": "split-after",
+   "screenshot": true,
+   "audit": true,
+   "eval": "window.__dc.inst.setState({dragKey:null})"
+  },
+  {
+   "name": "settings",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:settings-open"
+  },
+  {
    "key": "Escape"
   },
   {
-   "name": "c03",
-   "click": "tour:rec-chooser"
+   "name": "trains",
+   "screenshot": true,
+   "audit": true,
+   "set": {
+    "target": "tour:subject-chooser",
+    "value": "culture_03"
+   },
+   "wait": 1500
   },
   {
-   "name": "c03b",
-   "click": "text:culture_03",
-   "waitMax": 90000,
+   "name": "trains-ran",
    "screenshot": true,
-   "audit": true
+   "audit": true,
+   "click": "tour:run-go",
+   "waitMax": 60000,
+   "wait": 3000
   }
  ]
 }
