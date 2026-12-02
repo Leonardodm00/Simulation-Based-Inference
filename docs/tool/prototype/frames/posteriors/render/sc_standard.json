@@ -205,7 +205,7 @@
    "name": "marginals-selected",
    "screenshot": true,
    "audit": true,
-   "eval": "window.__dc.inst.kitSelect(['g_AMPA','tau_w','C_m'],'set')"
+   "eval": "window.__dc.inst.kitSelect(['g_AMPA','tau_m','rate_bg'],'set')"
   },
   {
    "name": "clear",

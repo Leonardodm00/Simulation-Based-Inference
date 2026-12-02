@@ -100,7 +100,7 @@ REF.configs.forEach((cf, ci) => ['well', 'mis'].forEach(ex => {
     need(/window \d+ of subregion \d+, [\d.]+ s, gate p [\d.]+/.test(cw._LP('win-detail').blocks[0].text(cw._S())), 'the detail names the window and its gate p'); }
   // the marginals of 23 parameters scroll inside their box when it is short (kit contentHeight, after a run)
   { const cm = F.mk({ layer: 'standard' }); F.render(cm); run(cm); F.render(cm); const m = cm._scrollMax('marginals'), bh = cm._size('marginals').h;
-    if (bh < 20 + 36 + 23 * 15) { need(m > 0, 'marginals taller than their box scroll'); const h0 = cm._hits.marginals.length; cm._scrollBy('marginals', 1e9); F.render(cm); need(cm._tall.marginals.off === m, 'marginals scroll to their end');
+    if (cm._size('marginals').w < 560 && bh < 20 + 36 + 23 * 12) { need(m > 0, 'marginals taller than their box scroll'); const h0 = cm._hits.marginals.length; cm._scrollBy('marginals', 1e9); F.render(cm); need(cm._tall.marginals.off === m, 'marginals scroll to their end');
       need(cm._hits.marginals.every(h => h.y1 >= 0 && h.y0 <= bh) && h0 > 0, 'marginals: hit regions only for the visible rows'); } else need(m === 0, 'marginals fit their box: no scrolling'); }
   // the conditional panels (V14.5)
   const cc = F.mk({ layer: 'standard', preset: 'conditional' }); F.render(cc); run(cc); F.render(cc); need(cc._status('cond').kind === 'ok' && /density on a grid/.test(cc._status('cond').reason), 'V14.5: the conditionals\' status says what they need and how they were computed');
