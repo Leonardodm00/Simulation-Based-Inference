@@ -55,6 +55,7 @@ def scenario(li):
                 st.append(S(ps + '-more-' + p, click='tour:more-' + p)); st.append({'name': 'x', 'key': 'Escape'})
         if ps == 'verdict':
             st.append(S('window-selected', eval="%s.kitSelect(['w18'],'set')" % I))
+            st.append(S('window-detail', click='tour:tool-windows-detail')); st.append({'name': 'x', 'key': 'Escape'})
             st.append(S('marginals-scrolled', eval="(function(){var c=%s;c._scrollBy('marginals',400);c.setState({});return 1})()" % I))
             st.append(S('marginals-selected', eval="%s.kitSelect(['g_AMPA','tau_m','rate_bg'],'set')" % I)); st.append({'name': 'clear', 'eval': "%s.kitSelect([],'set')" % I})
         if ps == 'structure':

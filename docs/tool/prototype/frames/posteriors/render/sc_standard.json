@@ -217,6 +217,16 @@
    "eval": "window.__dc.inst.kitSelect(['w18'],'set')"
   },
   {
+   "name": "window-detail",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:tool-windows-detail"
+  },
+  {
+   "name": "x",
+   "key": "Escape"
+  },
+  {
    "name": "marginals-scrolled",
    "screenshot": true,
    "audit": true,

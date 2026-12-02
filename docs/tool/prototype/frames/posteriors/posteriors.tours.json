@@ -110,6 +110,7 @@
      "title": "Load the results",
      "text": "When the job is done, load its results: the predictive check fills.",
      "open": {
+      "route": "hpc",
       "rp": true
      },
      "action": "load",
@@ -127,7 +128,8 @@
      "title": "A step's parameters",
      "text": "Each panel's sliders button shows the parameters of its computation, with their defaults and their configuration keys.",
      "open": {
-      "zoom": "cond"
+      "layer": "standard",
+      "preset": "conditional"
      },
      "action": "paramsCond"
     },
@@ -159,9 +161,12 @@
      "expect": "standard"
     },
     {
-     "target": "view-presets",
+     "target": "preset-structure",
      "title": "The structure",
      "text": "Pairs, the correlation matrix and the stiff and sloppy directions.",
+     "open": {
+      "layer": "standard"
+     },
      "action": "structure"
     },
     {
@@ -169,7 +174,8 @@
      "title": "Pairs",
      "text": "Choose the parameters with the list button in its head: all, none, the most correlated n, or one by one. Click a cell to enlarge it.",
      "open": {
-      "zoom": "pairs"
+      "layer": "standard",
+      "preset": "structure"
      }
     },
     {
@@ -177,13 +183,17 @@
      "title": "Stiff and sloppy",
      "text": "Which combinations of parameters the data fix and which they leave free.",
      "open": {
-      "zoom": "sloppy"
+      "layer": "standard",
+      "preset": "structure"
      }
     },
     {
-     "target": "view-presets",
+     "target": "preset-conditional",
      "title": "The conditionals",
      "text": "The conditional distributions and correlations: what remains when the other parameters are fixed at a draw.",
+     "open": {
+      "layer": "standard"
+     },
      "action": "conditional"
     },
     {
@@ -198,7 +208,8 @@
      "title": "Conditional distributions",
      "text": "On the diagonal the conditional over the marginal: the narrowing shows compensation.",
      "open": {
-      "zoom": "cond"
+      "layer": "standard",
+      "preset": "conditional"
      }
     },
     {
@@ -206,7 +217,8 @@
      "title": "Conditional correlations",
      "text": "Beside the marginal correlations, the average over draws of the conditional ones.",
      "open": {
-      "zoom": "ccorr"
+      "layer": "standard",
+      "preset": "conditional"
      }
     },
     {
@@ -217,15 +229,21 @@
      "expect": "expert"
     },
     {
-     "target": "view-presets",
+     "target": "preset-ensemble",
      "title": "Ensemble and calibration",
      "text": "The five networks by colour; the coverage near this recording.",
+     "open": {
+      "layer": "expert"
+     },
      "action": "ensemble"
     },
     {
-     "target": "view-presets",
+     "target": "preset-verdict",
      "title": "Back to the overview",
      "text": "The default arrangement.",
+     "open": {
+      "layer": "expert"
+     },
      "action": "verdict"
     }
    ]

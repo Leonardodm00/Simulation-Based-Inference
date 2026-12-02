@@ -125,7 +125,11 @@ function kitLayout(kit) {
       { id: 'ppc', name: 'Posterior predictive check', short: 'Predictive check', group: 'chk', needs: ['draws'], params: ['ppc_n', 'ppc_alpha'], route: 'hpc', needsWhat: 'the simulator, which runs on the cluster: choose the HPC route, then load its results.', ms: 1500,
         compute: function (Pv, data, R, ex) { var q = K.ppc(ex, Pv.ppc_n); q.alpha = Pv.ppc_alpha; return q; } }],
     stepGroups: [{ id: 'inf', name: 'Inference', links: [] }, { id: 'chk', name: 'Checks', links: [] }],
-    popovers: [pickPop('pairs', 'Parameters of the pairs'), pickPop('cond', 'Parameters of the conditionals')],
+    popovers: [pickPop('pairs', 'Parameters of the pairs'), pickPop('cond', 'Parameters of the conditionals'),
+      { id: 'win-detail', title: 'The selected window', width: 340,
+        blocks: [{ kind: 'text', text: function (S) { var w = selWin(S); if (!S.results.summaries) return 'no results yet'; if (w === null) return 'no window selected: the first of the span'; var q = D.ex.well.windows[w], G = S.results.gate, g = G ? G.win.filter(function (x) { return x.w === w; })[0] : null;
+            return 'window ' + (q.k + 1) + ' of S' + (q.c + 1) + ', ' + FMT.num(q.t0, 2) + ' s' + (g ? ', gate p ' + FMT.num(g.p, 3) + (g.flag ? ' (flagged)' : '') : ''); } },
+          { kind: 'canvas', selects: false, height: function (S, w) { return Math.round(w * 1.15); }, draw: function (ctx, r, S, Dr) { return S.results.summaries ? drawWindow1(ctx, r, S, Dr) : drawTrace(ctx, r, S, Dr); } }] }],
     example: { name: 'Example', default: 'well', options: [{ id: 'well', label: 'Well specified' }, { id: 'mis', label: 'Misspecified' }] },
     presets: [
       { id: 'verdict', title: 'Overview', arrangement: 'side2-two', slots: { s1: 'misspec', s2: 'window1', s3: 'marginals', s4: 'windows' } },
@@ -359,6 +363,7 @@ function kitLayout(kit) {
           sources: [{ tag: 'kb', doi: '10.1063/1.4923066', text: 'Transtrum et al., "Sloppiness and emergent theories in physics, biology and beyond", Fig. 7.' }, { tag: 'own', text: 'Using the posterior\u2019s covariance in place of the Fisher matrix, and scaling the parameters with a non-positive range by their width, are this layout\u2019s own choices.' }] } },
       // -------------------------------------------------------------- the windows along the recording
       { id: 'windows', title: 'Windows along the recording', shape: 'wide', step: 'summaries', nav: 'compact', selects: true,
+        tools: [{ id: 'detail', icon: 'focus', label: 'The selected window: its trace, posterior and gate p', opens: 'win-detail' }],
         count: function (S) { var n = Object.keys(S.sel).filter(function (q) { return /^w\d+$/.test(q); }).length; return n ? n + ' selected' : null; },
         more: [{ id: 'param', name: 'Parameter', options: [{ v: -1, label: 'The most constrained' }].concat(MOD.map(function (m, j) { return { v: j, label: m.name }; })), default: -1 }, { id: 'sub', name: 'Subregions', options: [{ v: -1, label: 'All' }, { v: 0, label: 'S1' }, { v: 1, label: 'S2' }, { v: 2, label: 'S3' }, { v: 3, label: 'S4' }], default: -1 }, COORD],
         status: function (S) { return markOf(S); },
@@ -495,6 +500,12 @@ function kitLayout(kit) {
   function markOf(S) { var G = S.results.gate; if (!G || !G.flagged) return null; return { kind: 'flag', reason: 'The recording is flagged by the misspecification check (' + G.nFlag + ' of ' + G.n + ' windows): read this picture with caution.' }; }
   // the window shown in "One window": the last window selected
   function selWin(S) { var ws = Object.keys(S.sel).filter(function (q) { return /^w\d+$/.test(q); }); return ws.length ? +ws[ws.length - 1].slice(1) : null; }
+  // before a run: the selected (else the first) window's trace only, from the recording
+  function drawTrace(ctx, r, S, Dr) { var w = selWin(S); if (w === null) w = 0; var q = D.ex.well.windows[w], b0 = Math.round(q.t0 / D.dt), x = D.traces[q.c].slice(b0, b0 + D.W), ts = x.map(function (v, i) { return q.t0 + (i + 0.5) * D.dt; });
+    var p = Dr.plot({ x: r.x, y: r.y, w: r.w, h: r.h * 0.6 }, { left: 48 }), mx = Math.max.apply(null, x) * 1.08, A = Dr.axes(ctx, p, { x: { lo: ts[0] - D.dt / 2, hi: ts[ts.length - 1] + D.dt / 2, name: 'time', unit: 's' }, y: { lo: 0, hi: mx, name: 'IFR', unit: 'spikes per bin per electrode' } }, S), hits = [];
+    ctx.save(); ctx.strokeStyle = S.C.role.chosen; ctx.lineWidth = 1.3; ctx.beginPath(); x.forEach(function (v, i) { var X = A.sx(ts[i]), Y = A.sy(v); if (i) ctx.lineTo(X, Y); else ctx.moveTo(X, Y); }); ctx.stroke(); ctx.restore();
+    for (var i = 0; i < ts.length; i += 16) hits.push({ x0: A.sx(ts[i]), x1: A.sx(ts[Math.min(ts.length - 1, i + 15)]), y0: p.y, y1: p.y + p.h, id: 't' + i, text: FMT.num(ts[i], 2) + ' s: IFR ' + FMT.num(x[i], 3) });
+    text(ctx, 'Its posterior and gate p appear after a run.', r.x + r.w / 2, r.y + r.h * 0.8, { font: Dr.font(S, 11), col: S.C.muted, align: 'center' }); return hits; }
   // one window: its trace and its posterior (the panel "One window" and the windows panel's detail popover)
   function drawWindow1(ctx, r, S, Dr) { var R = dr(S), w = selWin(S), C = S.C; if (w === null) w = R.rows[0]; var q = R.perWin.filter(function (x) { return x.w === w; })[0] || R.perWin[0]; w = q.w;
           var b0 = Math.round(q.t0 / D.dt), x = S.example === 'mis' && w === D.ppc.w ? D.ppc.mis.rec.map(function (v) { return v / 1000; }) : D.traces[q.c].slice(b0, b0 + D.W), ts = x.map(function (v, i) { return q.t0 + (i + 0.5) * D.dt; });
