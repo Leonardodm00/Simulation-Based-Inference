@@ -1563,3 +1563,212 @@ copied or traced).
    (positions equal at equal time), differ only in colour (B) and blur (C); motion off gives equal frames at
    two times; time wrap is continuous; every dot's colour lies on the palette's gradient. Screenshots at
    three times a few seconds apart, with and without the logo, for each version and palette.
+
+## The review of 15:40 (D-243, the user, 2026-12-02) -- binding on the kit and on every layout; it overrides GD3, GD5 and GD10 wherever they differ
+
+1. A parameter is shown ONCE in the Run panel (GD5 / GD7 amended). When several chosen steps use the same
+   parameter (the same id and configuration key), the Run panel lists it under the FIRST of them in run order
+   and nowhere else; a step left with no parameter of its own shows no parameter block. A panel's own
+   parameters popover is unchanged (it lists that panel's parameters; the value is the one value). The kit
+   does this; no layout filters by hand. Check: in the Run panel no configuration key occurs twice.
+2. A typed value (GD5 amended). Every `int` and `float` parameter, wherever its control is shown (parameters
+   popover, Run panel, cards), keeps its option chips and has beside them ONE small entry field showing the
+   current value: the user types a value and commits it with Enter or by leaving the field. The value is
+   checked against the parameter's `range` and kind (an integer for `int`; inside the range; the `step`
+   where the parameter declares that only multiples are valid) and, if refused, the field says why in place
+   and the value does not change. A value that is not one of the chips leaves no chip pressed; the default
+   stays one click away. A parameter whose value is a list or a pair (for example a set of bandwidth factors)
+   takes the list typed with commas, checked item by item. `choice` and `bool` parameters have no field.
+   Stale logic, the configuration written and the key shown are as for a chip. Layouts declare a `range` for
+   every numeric parameter (the kit check refuses one without).
+3. Every panel's view is its own (GD10 amended). Shift, zoom and rotation belong to ONE panel (and to its
+   expanded copy): no panel's view moves because another's was moved, in any layout. What stays common to
+   panels is what is not the view: the selection, the hover, the time cursor and window, and a projection
+   or colour option that a layout deliberately declares once for several panels (X9). Check, in the kit: for
+   every pair of view panels of a layout, panning, zooming and rotating one leaves the other's view state
+   and drawing unchanged.
+4. Sources are literature references only (GD3 amended). The "Sources" part of an information panel lists
+   literature references and nothing else: each as a reference (authors, year, title or journal, and the DOI
+   as a link where there is one), with no class tag and no comment. Entries that are not literature (own
+   reasoning, pipeline documents, an illustration) are NOT shown, in any layer; a panel without a literature
+   reference has NO Sources part (no heading, no placeholder). Layouts keep giving `sources: [{tag, text,
+   doi}]`; the kit shows the entries whose tag is a literature class (`kb`, `full`, `abstract`, `preprint`)
+   and drops the others (`own`, `docs`, ...). The provenance of what is not shown stays in the repository
+   (each layout's README and `docs/tool/RESULTS_LAYOUTS_WHAT_TO_SHOW.md`), where it is kept current.
+
+## Neuronal dynamics reviewed (D-244, the user, 2026-12-02 16:17) -- binding; it overrides V13 wherever they differ
+
+1. The panel "The path" is named "Trajectories" everywhere (head, View list, presets, tours, information,
+   legends: "trajectory, by time"). Its id may stay.
+2. The points that marked the extraction windows in the trajectories' view (the violet ones) and their legend
+   entry are removed. The windows stay selectable marks of the time navigator; a selected window still
+   highlights its stretch of the trajectory. The burst points stay.
+3. The trajectories' lines (Trajectories and Playback, in 1D, 2D and 3D) are slightly thicker: about 1.4
+   times the present weight, the recent part and the highlighted stretches in proportion. The kit takes a
+   path's weight from the layout (`path.width`), default unchanged for other layouts.
+4. Playback speed: a small chooser beside play / pause -- slower and faster (0.25x, 0.5x, 1x, 2x, 4x of real
+   time, and "fit": the window in 8 s, the present behaviour and the default). It is the kit's (`time.speeds`,
+   `time.speed`); the choice is a view setting.
+5. Playback mode, chosen by the user (a view choice, in the panel's "more" and on the Playback card):
+   "Shadow" -- as now: the whole window's trajectory drawn quietly, the recent part strong, the marker;
+   "Trail" -- the marker alone, followed by a trail that fades out, so that only the recent part is seen and
+   nothing of the rest. In both the axes' range is that of the whole window (nothing jumps), in 1D, 2D and
+   3D. The trail's length stays a view choice. It is the kit's (`path.reveal`: 'shadow' | 'trail').
+6. The probe, as in Processing. Activity, Trajectories and Loadings each open the probe from the same icon
+   in the head, as a concealed panel beside the picture, with the same picking as the Processing layout
+   (click, rectangle, the regions, All / Clear / Invert, and "Use for the computation"). The three are ONE
+   selection: what is chosen in one is chosen in the others at once, and Loadings' own picture of the probe
+   takes the same clicks and rectangle. So that Processing and Neuronal dynamics cannot differ, the probe
+   picker is ONE component of the kit (`kit_probe.js`: the drawing of the probe, the picking, the regions
+   list, the actions), taken from the Processing layout once that is merged, and used by both.
+
+## One way to show a run, and one look for all (D-245, the user, 2026-12-02 16:23) -- binding on the kit and on every frame; it overrides GD7 wherever they differ
+
+### GD7 amended -- the run stepper
+1. ONE component, in the kit, shows a run in every layout: the STEPPER of the Run card in the side menu. No
+   layout shows a run's steps or progress in any other form (no numbered list, no sentence, no "n of m
+   steps" as the only sign).
+2. What it is: a vertical line of small round dots joined by a thin line, one dot per step that the run
+   performs -- the layout's own steps, ONLY those the user chose in the Run panel, in run order -- each with
+   its step's short name beside it (`step.short`, else `step.name`); a layout's step groups appear as small
+   muted labels between dots. Minimal: no boxes, no numbers, no sentences.
+3. It is there BEFORE the run (the chosen steps, not yet run: the user sees what Run will do) and it is where
+   the eye goes when Run is clicked: the Run card scrolls into view and the first dot starts.
+4. States, by colour and fill alone (GD9; every dot the same shape and size): not run (hollow, muted); waiting
+   in this run (hollow, ink); RUNNING (the kit's computing motion on that dot, and the joining line filled
+   down to it: the point the computation has reached); done (filled); stale -- done, then a parameter it
+   depends on changed (the done colour as a ring only); refused or failed (the flag colour; the reason on
+   click, as every status icon: GD4). With motion off the running dot is static, in the accent colour.
+5. Time, quietly: while running, the elapsed time of the running step beside its name; at the end ONE muted
+   line under the stepper with the total ("3.2 s"); each step's own duration on hover and focus.
+6. The route does not change the component: on "The HPC" the same dots carry the job's states per step
+   (written, submitted, waiting, running, done, loaded back -- named on hover; the dot's colour follows the
+   same six states of point 4), with the job's id as a top-bar-style item under the route switch.
+7. The Run button: one wording in every layout -- "Run" (it runs the chosen steps that are not done or are
+   stale); disabled, with the reason on hover and focus, when there is nothing to run. No "Run again".
+   "Run all again" is an action in the Run panel, not on the card.
+8. Hover or focus on a dot names the step, its state and its duration; a click opens the Run panel at that
+   step (its choice and its parameters). Keyboard: the stepper is one list, the dots its items.
+9. The status bar shows the SAME dots in miniature (no names) with "k of n" beside them, and they agree with
+   the card by construction (one state, two drawings).
+10. Checks, in the kit: the stepper lists exactly the chosen steps in order; unticking a step removes its dot;
+    at each instant of a run at most one dot is running and every dot before it is done; a parameter change
+    turns exactly the dependent dots stale; card and status bar agree; a refused step shows its reason.
+    The front page's Run step ("Progress of the job") uses the same component (its implementer takes it
+    from the kit: `kit_stepper` is usable outside a kit layout).
+
+### One look for all -- the audit
+An agent that built none of the frames compares ALL of them (front page, model builder, Processing, Neuronal
+dynamics, Network diagnostics, Posteriors, Embeddings, the loading screen) aspect by aspect and lists every
+difference that is not a difference of content. The orchestrator decides each one ONCE, writes it here, and
+it is fixed in the kit (or by bringing a frame onto the kit's parts), never layout by layout.
+
+## Uniformity (D-246, [orchestrator], 2026-12-02; from the audit `docs/tool/AUDIT_D245_FRAMES.md`, ordered by D-245) -- binding on the kit and on every frame
+
+Each rule is fixed ONCE, in the kit, and reaches a frame by regeneration; "[layout]" marks what a layout's own
+sources must change. The model builder and the front page take every rule that does not depend on U14.
+- U1. The run: GD7 amended (the stepper) in every frame, the front page's Run step included. Every step has a
+  short name (`step.short`, at most about 18 characters, a noun phrase) [layout]. The button is "Run" in every
+  state. ONE motion means "computing" at every size (the kit's spiral: on a panel, on the running dot, in the
+  status bar); no progress bar, no second drawing.
+- U2. One kit per publish. All kit frames sent to the canvas together are generated from the SAME kit commit;
+  each frame carries that commit's short id (`data-kit`), the frame's check asserts it equals the kit's head,
+  and the orchestrator regenerates every kit frame before a publish that changes the kit.
+- U3. One settings menu (the kit's: headings in sentence case; the chosen item marked by a check; switches
+  reading "On" / "Off"; palette as ring and name; 230 px) in every frame, exported by the kit for the front
+  page and the builder; a frame's own extras (front page: "Play the opening logo again", "Edit the layouts of
+  the steps") form ONE last section named after the page. The layer's label in a top bar is the layer's name
+  alone ("Standard"). Layer, explanations, motion and palette are ONE setting for the whole tool (in the
+  application: the session's, saved with the project); Explanations is off at first everywhere. The boards'
+  starting palette and layer on the canvas are only how each board opens.
+- U4. One illustrative content. `kit/placeholder_model.json` (the model) and a new
+  `kit/illustrative_project.json` (the project's name, its labelled batches and their recordings, the
+  simulations' banks, the model file) are read by EVERY frame, front page and builder included; no frame
+  writes its own example names [layout].
+- U5. The rail: Arrangement, Configuration, Tutorials, then the layout's own pages taken from ONE kit table of
+  page kinds (kind -> name and icon: Model, Data, Metadata, State, ...); no two icons alike; a layout names a
+  kind, never draws an icon for it [layout].
+- U6. The top bar of a layout, in this order: the layout's name; the recording chooser (grouped by batch
+  label) where the layout shows a recording; the model's name without extension, static, where the layout
+  uses a model; the layout's own static items; then ONE "Viewer" link and ONE menu "Layouts" that lists every
+  layout and the model builder in one fixed order (the current one marked), the same in every frame, the
+  builder included. A layout declares no links of its own [layout]. One name per target, from
+  `shared/names.json` ("Processing", never "Processing layout").
+- U7. One way to write things, by ONE kit formatter. Time spans with two decimals everywhere ("0.00 - 30.00
+  s" written with an en dash), navigator fields included; every range as "a - b unit" with an en dash; the
+  true minus sign in displayed numbers; the micro sign in units; subscripts and powers rendered on axes as in
+  the information panels; a percentage with one decimal wherever the same number appears twice; axis titles
+  in lowercase as "quantity, unit"; the time unit in the axis title, never as a tick. Option labels in
+  sentence case; a band's level as a percentage ("95 %"), a test's level as a decimal ("0.05"); never a raw
+  identifier where a display name exists. Step and panel names are noun phrases without an article
+  ("Discrepancy test", "Witness", "Trajectories"); a panel and the step that fills it share the name
+  [layout].
+- U8. Panels: the kit's head only. Information in the four parts, Sources as D-243.4. ONE drawing of the
+  information "i" (the kit's), exported. Every numeric parameter is declared `int` or `float` with a `range`
+  and its suggested `options` (never as `choice`) and is shown as chips plus the typed field (D-243.2); a
+  `bool` reads "On" / "Off" everywhere in its row [layout]. Popover titles: the panel's title, then the kind
+  as a muted word ("parameters", "view", the state's name).
+- U9. States, one name and one mark each, in every frame: Not run, Waiting, Running, Done, Stale, Failed,
+  Blocked (cannot start: names what it waits for), Flagged (ran, and a check of the result did not pass). The
+  front page's "done", "not started", "Passed", "needs attention" become Done, Not run, Done, Flagged. The
+  icon set is the kit's, exported. A flagged ITEM inside a picture (a window, a parameter, a curve) is drawn
+  in the flag colour, the item itself, with no glyph and no shape (GD9) [layout]. Problems everywhere in the
+  builder's form (V7.4): "Problems n", then "n cannot be written", "n advice".
+- U10. One colour per role, from ONE kit table (`kit_colors`: role -> colour per palette), read by every
+  layout [layout]: the chosen recording's own data in ink when drawn against simulations; recordings shown
+  together take identity colours fixed per recording (the same recording, the same colour in every layout);
+  simulations (a reference set, a null, a predictive band, a density) in ONE hue; bursts in ONE hue; subregion
+  k always the k-th of the nine (named "S1" to "S9"), whichever subset is shown; windows have no hue of their
+  own (a muted band); flagged, selection and hover as the kit draws them.
+- U11. One name per thing, added to `shared/names.json` and used by every frame [layout]: "This computer" /
+  "The HPC"; "Example" for illustrative data; "Panels", "Presets", "View"; a content card is named for what
+  it holds, never "Visualization"; a run has "steps", never "stages"; the builder's page is "Model builder";
+  two steps of two layouts never share a name unless they compute the same thing (Neuronal dynamics'
+  "Firing rates" becomes "Smoothed rates").
+- U12. One meaning per icon. `list`: choose the items shown. The kit adds `focus` (the item in focus) and
+  `neighbours` (the nearest items); the probe tool's icon and label come from `kit_probe.js` ("Choose
+  electrodes") [layout].
+- U13. Tutorials: the kit's list and coach card in every frame, reached from the rail in a layout and from the
+  top bar where there is no rail. Section headings in sentence case in every frame. The kit's focus ring in
+  every frame. Explanations on: the kit shows the small information button beside every control and card
+  heading that has an explanation (shared/explain_ids.json), as the front page and the builder do; off, none.
+  The four layers add the same kinds of thing in every frame, by ONE kit table (Guided: the plain parts;
+  Standard: the formal definitions and estimators; Expert: every panel, keys and code; Author: what writes
+  the project). The time navigator is full (play, speed, the two fields) where a layout plays or scrubs a
+  recording, compact (the strip) elsewhere. The first preset of every layout is "Overview" [layout].
+- U14. ASKED OF THE USER, not decided here: whether the front page and the model builder keep their own look
+  (pills, glass tiles, their sizes: A-02, A-21, A-40, A-42) while sharing the parts and words above, or take
+  the kit's top bar and controls entirely. Until the answer they keep their look.
+
+## The waves move to the front page (D-247, the user, 2026-12-02 17:02) -- binding; it overrides V17 and extends V16
+
+### V17 amended
+1. The loading screen (the logo alone) has a CLEAN ground: no waves. The three frames `Loading-A/B/C` are no
+   longer deliverables (they leave the canvas when the front page shows the waves).
+2. The waves' code stays in `frames/loading/` and becomes a MODULE that another frame mounts:
+   `Waves.mount(canvas, opts)` -> `{setPalette, setMotion, setQuiet, resize, destroy}`, with `opts = {palette,
+   ground: 'page' | 'dark', version: 'C', quiet: [{x, y, r}], motion: true | false, fade: px}`; one source
+   file (`waves.js`), no dependence on the Loading frames' component. ONE version is kept as the deliverable:
+   the blurred one ("C"); the constants of A and B may stay in the source.
+3. V17.2 (the palette's colours), V17.3 (slow motion, continuous wrap, a still frame with motion off) and
+   V17.5 (cost, stopping while hidden) hold unchanged. The look asked for at the gate (denser cloth, broader
+   folds, a gradient that is seen) holds too, WITHIN the next rule.
+
+### V16.7 -- the waves behind the flow of steps (front page)
+1. Where: one canvas (id `flow-bg`) behind the flow of steps and ONLY there: it spans the band of the page in
+   which the circles, their names and the lines under them stand (full width of the page's body, the band's
+   height plus a margin), under everything of the flow, above the page's ground; it fades to nothing over its
+   last 60 to 100 px on every side (no visible edge). Nothing else of the page has it: not the top bar, not
+   the windows that open under the flow, not the menus.
+2. What: the blurred version, on the PAGE'S OWN ground in each of the four palettes (`ground: 'page'`: on a
+   light ground the dots take the ramps' darker steps, on a dark one the lighter), the gradient of the
+   palette's three ramps as in V17.2.
+3. The steps come first. The waves are quiet enough that every circle, mark, name, line and substep icon
+   reads at once and that text keeps its contrast: the region within about 1.3 radii of each circle, and
+   under each name, is a quiet zone (`quiet`: dots dimmed and thinned there, following the circles when the
+   page resizes and when a hovered circle grows); the check measures the contrast of the names against what
+   is drawn behind them at three instants (it must stay at or above the page's present value less 5 %).
+4. Motion follows the settings' Motion switch and `prefers-reduced-motion` (a still frame); the animation
+   stops while the page is hidden and while a window covers the flow.
+5. The opening (the logo, then the workflow) is unchanged, with its clean ground; the waves appear with the
+   flow.
