@@ -1,0 +1,15 @@
+"""Generates KitDemo.dc.html: the kit's demo frame (README.md, "A worked example").
+Usage: python3 demo_data.py; python3 gen_demo.py [out_dir]   (default /home/claude/work/frames_d232/kit)"""
+import json
+import os
+import sys
+
+HERE = os.path.dirname(os.path.abspath(__file__)) + '/'
+sys.path.insert(0, os.path.dirname(HERE.rstrip('/')))
+import kit_build  # noqa: E402
+
+OUT = sys.argv[1] if len(sys.argv) > 1 else '/home/claude/work/frames_d232/kit'
+data = json.load(open(os.path.join(OUT, 'data', 'demo_data.json')))
+tours = json.load(open(HERE + 'demo.tours.json', encoding='utf8'))
+props = {"preset": {"editor": "enum", "options": ["overview", "space", "single"], "default": "overview"}}
+print('written', kit_build.build('Kit demo', [HERE + 'demo_layout.js'], data, os.path.join(OUT, 'KitDemo.dc.html'), tours=tours, props=props))

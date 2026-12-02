@@ -1,0 +1,769 @@
+{
+ "_note": "The kit's colour sets (contract GD9), written by kit_colors.js. cat[n]: n things told apart by colour alone (n <= 3 the palette's accents; 4 to 9 a subset of the nine of V5.1; 10 to 12 the nine extended). seq: the sequential ramp; div: the diverging ramp. measures[n]: the smallest OKLab distance x 100 over every pair (minPair, normal vision; minPairCvd, the worst of normal, protan, deutan), the same between neighbours in the list (minAdjacentCvd), the smallest WCAG contrast against the surface (minContrast).",
+ "palettes": {
+  "forest": {
+   "dark": false,
+   "surface": "#FBF8F5",
+   "cat": {
+    "2": [
+     "#0F4454",
+     "#7F5C25"
+    ],
+    "3": [
+     "#0F4454",
+     "#7F5C25",
+     "#6A5988"
+    ],
+    "4": [
+     "#0A87A8",
+     "#AF6609",
+     "#8C2C2F",
+     "#613C8D"
+    ],
+    "5": [
+     "#AF6609",
+     "#8C2C2F",
+     "#069486",
+     "#613C8D",
+     "#5078C7"
+    ],
+    "6": [
+     "#AD588F",
+     "#8C2C2F",
+     "#613C8D",
+     "#726803",
+     "#5078C7",
+     "#478D43"
+    ],
+    "7": [
+     "#0A87A8",
+     "#8C2C2F",
+     "#069486",
+     "#613C8D",
+     "#726803",
+     "#5078C7",
+     "#478D43"
+    ],
+    "8": [
+     "#0A87A8",
+     "#AF6609",
+     "#AD588F",
+     "#8C2C2F",
+     "#613C8D",
+     "#726803",
+     "#5078C7",
+     "#478D43"
+    ],
+    "9": [
+     "#0A87A8",
+     "#AF6609",
+     "#AD588F",
+     "#8C2C2F",
+     "#069486",
+     "#613C8D",
+     "#726803",
+     "#5078C7",
+     "#478D43"
+    ],
+    "10": [
+     "#0A87A8",
+     "#AF6609",
+     "#AD588F",
+     "#8C2C2F",
+     "#069486",
+     "#613C8D",
+     "#726803",
+     "#5078C7",
+     "#478D43",
+     "#762258"
+    ],
+    "11": [
+     "#0A87A8",
+     "#AF6609",
+     "#AD588F",
+     "#8C2C2F",
+     "#069486",
+     "#613C8D",
+     "#726803",
+     "#5078C7",
+     "#478D43",
+     "#762258",
+     "#8F3666"
+    ],
+    "12": [
+     "#0A87A8",
+     "#AF6609",
+     "#AD588F",
+     "#8C2C2F",
+     "#069486",
+     "#613C8D",
+     "#726803",
+     "#5078C7",
+     "#478D43",
+     "#762258",
+     "#8F3666",
+     "#AC4965"
+    ]
+   },
+   "measures": {
+    "2": {
+     "minPair": 19.7,
+     "minPairCvd": 15.1,
+     "minAdjacentCvd": 15.1,
+     "minContrast": 5.74
+    },
+    "3": {
+     "minPair": 14.8,
+     "minPairCvd": 12,
+     "minAdjacentCvd": 14.8,
+     "minContrast": 5.74
+    },
+    "4": {
+     "minPair": 16.7,
+     "minPairCvd": 14.4,
+     "minAdjacentCvd": 15.4,
+     "minContrast": 3.93
+    },
+    "5": {
+     "minPair": 15.3,
+     "minPairCvd": 12.6,
+     "minAdjacentCvd": 13.9,
+     "minContrast": 3.55
+    },
+    "6": {
+     "minPair": 10.8,
+     "minPairCvd": 7.2,
+     "minAdjacentCvd": 16,
+     "minContrast": 3.85
+    },
+    "7": {
+     "minPair": 7.5,
+     "minPairCvd": 5.6,
+     "minAdjacentCvd": 16.4,
+     "minContrast": 3.55
+    },
+    "8": {
+     "minPair": 8.3,
+     "minPairCvd": 3.2,
+     "minAdjacentCvd": 14.9,
+     "minContrast": 3.85
+    },
+    "9": {
+     "minPair": 7.5,
+     "minPairCvd": 2.1,
+     "minAdjacentCvd": 14.9,
+     "minContrast": 3.55
+    },
+    "10": {
+     "minPair": 7.5,
+     "minPairCvd": 2.1,
+     "minAdjacentCvd": 14.9,
+     "minContrast": 3.55
+    },
+    "11": {
+     "minPair": 7.1,
+     "minPairCvd": 2.1,
+     "minAdjacentCvd": 6.9,
+     "minContrast": 3.55
+    },
+    "12": {
+     "minPair": 6.3,
+     "minPairCvd": 2.1,
+     "minAdjacentCvd": 6.9,
+     "minContrast": 3.55
+    }
+   },
+   "seq": [
+    "#D0EEF9",
+    "#94D0E6",
+    "#59B2D0",
+    "#1992B4",
+    "#0D718C",
+    "#055166",
+    "#013442"
+   ],
+   "div": [
+    "#034F8A",
+    "#5286BB",
+    "#9CC0E6",
+    "#F8F8F8",
+    "#DEB193",
+    "#AF7246",
+    "#763B06"
+   ]
+  },
+  "teal": {
+   "dark": false,
+   "surface": "#FBF8F5",
+   "cat": {
+    "2": [
+     "#1A6B67",
+     "#86572D"
+    ],
+    "3": [
+     "#1A6B67",
+     "#86572D",
+     "#76557E"
+    ],
+    "4": [
+     "#079A94",
+     "#7F8002",
+     "#02642B",
+     "#384B99"
+    ],
+    "5": [
+     "#079A94",
+     "#842D5C",
+     "#7F8002",
+     "#865400",
+     "#384B99"
+    ],
+    "6": [
+     "#079A94",
+     "#842D5C",
+     "#7F8002",
+     "#865400",
+     "#9262B3",
+     "#384B99"
+    ],
+    "7": [
+     "#079A94",
+     "#842D5C",
+     "#7F8002",
+     "#0886B0",
+     "#865400",
+     "#384B99",
+     "#BB584A"
+    ],
+    "8": [
+     "#079A94",
+     "#842D5C",
+     "#7F8002",
+     "#0886B0",
+     "#865400",
+     "#02642B",
+     "#384B99",
+     "#BB584A"
+    ],
+    "9": [
+     "#079A94",
+     "#842D5C",
+     "#7F8002",
+     "#0886B0",
+     "#865400",
+     "#9262B3",
+     "#02642B",
+     "#384B99",
+     "#BB584A"
+    ],
+    "10": [
+     "#079A94",
+     "#842D5C",
+     "#7F8002",
+     "#0886B0",
+     "#865400",
+     "#9262B3",
+     "#02642B",
+     "#384B99",
+     "#BB584A",
+     "#A3466F"
+    ],
+    "11": [
+     "#079A94",
+     "#842D5C",
+     "#7F8002",
+     "#0886B0",
+     "#865400",
+     "#9262B3",
+     "#02642B",
+     "#384B99",
+     "#BB584A",
+     "#A3466F",
+     "#D97363"
+    ],
+    "12": [
+     "#079A94",
+     "#842D5C",
+     "#7F8002",
+     "#0886B0",
+     "#865400",
+     "#9262B3",
+     "#02642B",
+     "#384B99",
+     "#BB584A",
+     "#A3466F",
+     "#D97363",
+     "#5E2873"
+    ]
+   },
+   "measures": {
+    "2": {
+     "minPair": 14.5,
+     "minPairCvd": 8.3,
+     "minAdjacentCvd": 8.3,
+     "minContrast": 5.81
+    },
+    "3": {
+     "minPair": 12.3,
+     "minPairCvd": 3.3,
+     "minAdjacentCvd": 8.3,
+     "minContrast": 5.81
+    },
+    "4": {
+     "minPair": 15.5,
+     "minPairCvd": 12,
+     "minAdjacentCvd": 12,
+     "minContrast": 3.28
+    },
+    "5": {
+     "minPair": 12.1,
+     "minPairCvd": 8.8,
+     "minAdjacentCvd": 8.8,
+     "minContrast": 3.28
+    },
+    "6": {
+     "minPair": 12.1,
+     "minPairCvd": 8.1,
+     "minAdjacentCvd": 8.8,
+     "minContrast": 3.28
+    },
+    "7": {
+     "minPair": 8.4,
+     "minPairCvd": 4.1,
+     "minAdjacentCvd": 17.2,
+     "minContrast": 3.28
+    },
+    "8": {
+     "minPair": 8.4,
+     "minPairCvd": 2.4,
+     "minAdjacentCvd": 2.4,
+     "minContrast": 3.28
+    },
+    "9": {
+     "minPair": 8.4,
+     "minPairCvd": 0.3,
+     "minAdjacentCvd": 17.2,
+     "minContrast": 3.28
+    },
+    "10": {
+     "minPair": 8.4,
+     "minPairCvd": 0.3,
+     "minAdjacentCvd": 9.4,
+     "minContrast": 3.28
+    },
+    "11": {
+     "minPair": 8.4,
+     "minPairCvd": 0.3,
+     "minAdjacentCvd": 9.4,
+     "minContrast": 3.02
+    },
+    "12": {
+     "minPair": 8.4,
+     "minPairCvd": 0.3,
+     "minAdjacentCvd": 9.4,
+     "minContrast": 3.02
+    }
+   },
+   "seq": [
+    "#CFF0ED",
+    "#90D5D0",
+    "#51B8B2",
+    "#119892",
+    "#047671",
+    "#015551",
+    "#043633"
+   ],
+   "div": [
+    "#034F8A",
+    "#5286BB",
+    "#9CC0E6",
+    "#F8F8F8",
+    "#DEB193",
+    "#AF7246",
+    "#763B06"
+   ]
+  },
+  "rose": {
+   "dark": true,
+   "surface": "#121212",
+   "cat": {
+    "2": [
+     "#E9BCB9",
+     "#B39FD9"
+    ],
+    "3": [
+     "#E9BCB9",
+     "#B39FD9",
+     "#6EB9BD"
+    ],
+    "4": [
+     "#B14E4D",
+     "#D3873A",
+     "#02ACD4",
+     "#476FBD"
+    ],
+    "5": [
+     "#02ACD4",
+     "#7E7305",
+     "#68B063",
+     "#476FBD",
+     "#079486"
+    ],
+    "6": [
+     "#B14E4D",
+     "#D3873A",
+     "#02ACD4",
+     "#7E7305",
+     "#A44F86",
+     "#476FBD"
+    ],
+    "7": [
+     "#B14E4D",
+     "#D3873A",
+     "#02ACD4",
+     "#7E7305",
+     "#A44F86",
+     "#68B063",
+     "#476FBD"
+    ],
+    "8": [
+     "#B14E4D",
+     "#D3873A",
+     "#02ACD4",
+     "#7E7305",
+     "#A44F86",
+     "#68B063",
+     "#476FBD",
+     "#079486"
+    ],
+    "9": [
+     "#B14E4D",
+     "#D3873A",
+     "#02ACD4",
+     "#7E7305",
+     "#AB86DE",
+     "#A44F86",
+     "#68B063",
+     "#476FBD",
+     "#079486"
+    ],
+    "10": [
+     "#B14E4D",
+     "#D3873A",
+     "#02ACD4",
+     "#7E7305",
+     "#AB86DE",
+     "#A44F86",
+     "#68B063",
+     "#476FBD",
+     "#079486",
+     "#00CBBB"
+    ],
+    "11": [
+     "#B14E4D",
+     "#D3873A",
+     "#02ACD4",
+     "#7E7305",
+     "#AB86DE",
+     "#A44F86",
+     "#68B063",
+     "#476FBD",
+     "#079486",
+     "#00CBBB",
+     "#0AB39D"
+    ],
+    "12": [
+     "#B14E4D",
+     "#D3873A",
+     "#02ACD4",
+     "#7E7305",
+     "#AB86DE",
+     "#A44F86",
+     "#68B063",
+     "#476FBD",
+     "#079486",
+     "#00CBBB",
+     "#0AB39D",
+     "#76C779"
+    ]
+   },
+   "measures": {
+    "2": {
+     "minPair": 13.3,
+     "minPairCvd": 12,
+     "minAdjacentCvd": 12,
+     "minContrast": 7.92
+    },
+    "3": {
+     "minPair": 12.3,
+     "minPairCvd": 4,
+     "minAdjacentCvd": 4,
+     "minContrast": 7.92
+    },
+    "4": {
+     "minPair": 16.4,
+     "minPairCvd": 15,
+     "minAdjacentCvd": 15,
+     "minContrast": 3.63
+    },
+    "5": {
+     "minPair": 12.2,
+     "minPairCvd": 11.7,
+     "minAdjacentCvd": 13.6,
+     "minContrast": 3.81
+    },
+    "6": {
+     "minPair": 8.9,
+     "minPairCvd": 4.9,
+     "minAdjacentCvd": 9.2,
+     "minContrast": 3.61
+    },
+    "7": {
+     "minPair": 8.9,
+     "minPairCvd": 4.8,
+     "minAdjacentCvd": 13.8,
+     "minContrast": 3.61
+    },
+    "8": {
+     "minPair": 8.9,
+     "minPairCvd": 4.6,
+     "minAdjacentCvd": 13.6,
+     "minContrast": 3.61
+    },
+    "9": {
+     "minPair": 8.9,
+     "minPairCvd": 1.3,
+     "minAdjacentCvd": 13.6,
+     "minContrast": 3.61
+    },
+    "10": {
+     "minPair": 8.9,
+     "minPairCvd": 1.3,
+     "minAdjacentCvd": 13.6,
+     "minContrast": 3.61
+    },
+    "11": {
+     "minPair": 7.1,
+     "minPairCvd": 1.3,
+     "minAdjacentCvd": 7,
+     "minContrast": 3.61
+    },
+    "12": {
+     "minPair": 6.8,
+     "minPairCvd": 1.3,
+     "minAdjacentCvd": 7,
+     "minContrast": 3.61
+    }
+   },
+   "seq": [
+    "#331D1C",
+    "#5E2F2E",
+    "#894442",
+    "#B25E5C",
+    "#D47F7B",
+    "#F0A5A1",
+    "#FED2CF"
+   ],
+   "div": [
+    "#71B6FC",
+    "#467AAE",
+    "#234363",
+    "#121212",
+    "#5C371C",
+    "#A3663A",
+    "#F0995B"
+   ]
+  },
+  "olive": {
+   "dark": true,
+   "surface": "#121212",
+   "cat": {
+    "2": [
+     "#8A9A5B",
+     "#C4A76B"
+    ],
+    "3": [
+     "#8A9A5B",
+     "#C4A76B",
+     "#78B4D1"
+    ],
+    "4": [
+     "#687C04",
+     "#41A5E4",
+     "#6566BB",
+     "#3FB480"
+    ],
+    "5": [
+     "#936906",
+     "#41A5E4",
+     "#AC4C6E",
+     "#DE7D5A",
+     "#6566BB"
+    ],
+    "6": [
+     "#687C04",
+     "#089CA3",
+     "#41A5E4",
+     "#AC4C6E",
+     "#6566BB",
+     "#3FB480"
+    ],
+    "7": [
+     "#687C04",
+     "#089CA3",
+     "#41A5E4",
+     "#AC4C6E",
+     "#DE7D5A",
+     "#6566BB",
+     "#3FB480"
+    ],
+    "8": [
+     "#687C04",
+     "#089CA3",
+     "#41A5E4",
+     "#AC4C6E",
+     "#BF7FCD",
+     "#DE7D5A",
+     "#6566BB",
+     "#3FB480"
+    ],
+    "9": [
+     "#687C04",
+     "#089CA3",
+     "#936906",
+     "#41A5E4",
+     "#AC4C6E",
+     "#BF7FCD",
+     "#DE7D5A",
+     "#6566BB",
+     "#3FB480"
+    ],
+    "10": [
+     "#687C04",
+     "#089CA3",
+     "#936906",
+     "#41A5E4",
+     "#AC4C6E",
+     "#BF7FCD",
+     "#DE7D5A",
+     "#6566BB",
+     "#3FB480",
+     "#06CCBC"
+    ],
+    "11": [
+     "#687C04",
+     "#089CA3",
+     "#936906",
+     "#41A5E4",
+     "#AC4C6E",
+     "#BF7FCD",
+     "#DE7D5A",
+     "#6566BB",
+     "#3FB480",
+     "#06CCBC",
+     "#D3AD3A"
+    ],
+    "12": [
+     "#687C04",
+     "#089CA3",
+     "#936906",
+     "#41A5E4",
+     "#AC4C6E",
+     "#BF7FCD",
+     "#DE7D5A",
+     "#6566BB",
+     "#3FB480",
+     "#06CCBC",
+     "#D3AD3A",
+     "#2BC3F2"
+    ]
+   },
+   "measures": {
+    "2": {
+     "minPair": 9.8,
+     "minPairCvd": 6.1,
+     "minAdjacentCvd": 6.1,
+     "minContrast": 6.11
+    },
+    "3": {
+     "minPair": 9.8,
+     "minPairCvd": 6.1,
+     "minAdjacentCvd": 6.1,
+     "minContrast": 6.11
+    },
+    "4": {
+     "minPair": 16.6,
+     "minPairCvd": 14.2,
+     "minAdjacentCvd": 14.2,
+     "minContrast": 3.72
+    },
+    "5": {
+     "minPair": 15.7,
+     "minPairCvd": 10.1,
+     "minAdjacentCvd": 16.6,
+     "minContrast": 3.58
+    },
+    "6": {
+     "minPair": 10.3,
+     "minPairCvd": 8.9,
+     "minAdjacentCvd": 9.4,
+     "minContrast": 3.58
+    },
+    "7": {
+     "minPair": 10.3,
+     "minPairCvd": 5.8,
+     "minAdjacentCvd": 9.4,
+     "minContrast": 3.58
+    },
+    "8": {
+     "minPair": 10.3,
+     "minPairCvd": 4.5,
+     "minAdjacentCvd": 9.4,
+     "minContrast": 3.58
+    },
+    "9": {
+     "minPair": 8.4,
+     "minPairCvd": 0.5,
+     "minAdjacentCvd": 15.8,
+     "minContrast": 3.58
+    },
+    "10": {
+     "minPair": 8.4,
+     "minPairCvd": 0.5,
+     "minAdjacentCvd": 8.6,
+     "minContrast": 3.58
+    },
+    "11": {
+     "minPair": 8.4,
+     "minPairCvd": 0.5,
+     "minAdjacentCvd": 8.6,
+     "minContrast": 3.58
+    },
+    "12": {
+     "minPair": 8,
+     "minPairCvd": 0.5,
+     "minAdjacentCvd": 8.6,
+     "minContrast": 3.58
+    }
+   },
+   "seq": [
+    "#222713",
+    "#3A4416",
+    "#54631D",
+    "#728432",
+    "#91A455",
+    "#B3C583",
+    "#D8E5B8"
+   ],
+   "div": [
+    "#71B6FC",
+    "#467AAE",
+    "#234363",
+    "#121212",
+    "#5C371C",
+    "#A3663A",
+    "#F0995B"
+   ]
+  }
+ }
+}

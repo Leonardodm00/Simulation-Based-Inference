@@ -1,0 +1,138 @@
+"""The kit's generator helper (contract GD0): writes ONE self-contained .dc.html from the kit's sources, inlined
+unchanged, and a layout's own sources. A layout's generator calls build(); nothing of the shell is written by a layout.
+
+    import sys; sys.path.insert(0, '<frames>/shared/kit'); import kit_build
+    kit_build.build(title='Kit demo', layout_js=['demo_layout.js'], data=data_dict, tours=tours_dict,
+                    out='/path/KitDemo.dc.html', props={'example': {...}})
+
+What is inlined, in this order, into the component's script: KIT_PALS (shared/palettes.json), KIT_COLORS
+(kit_colors.json), KIT_ARRS (shared/arrangements.json), KIT_TOURS (the layout's tours, the format of
+shared/tour_rt.js), KIT_DATA (the layout's data), shared/logo_spinner.js, shared/tour_rt.js, kit_draw.js, kit_view.js,
+kit_nav.js, the layout's files (which define kitLayout(kit)), then kit_core.js (the class Component). Each file's
+trailing `if (typeof module ...` line is dropped. The markup is kit_markup.html with its macros expanded
+(@ICON_*@, @SEG(list,var)@, @PROWS(list)@); the stylesheet is the palettes' classes and kit.css. ASCII only."""
+import json
+import os
+
+KIT = os.path.dirname(os.path.abspath(__file__)) + '/'
+SHARED = os.path.dirname(KIT.rstrip('/')) + '/'
+MONO = "'JetBrains Mono',ui-monospace,monospace"
+FONTS = 'https://fonts.googleapis.com/css2?family=Lato:wght@400;700&family=Lora:wght@400;500;600&family=JetBrains+Mono:wght@400&display=swap'
+
+
+def read(path):
+    return open(path, encoding='utf8').read()
+
+
+def strip_module(src):
+    i = src.rfind('if (typeof module')
+    return src[:i].rstrip() + '\n' if i >= 0 else src
+
+
+def jdump(o):
+    return json.dumps(o, ensure_ascii=True, separators=(',', ':'))
+
+
+def pal_css():
+    P = json.load(open(SHARED + 'palettes.json', encoding='utf8'))
+    out = []
+    for k in P['order']:
+        p = P['palettes'][k]
+        v = {'ground': p['ground'], 'surface': p['surface'], 'line': p['line'], 'ink': p['ink'], 'muted': p['muted'], 'accent': p['accent'],
+             'on-accent': p['on'], 'flag': p['flag'], 'hair': p['hair'], 'hair2': p['hair2'], 'sel': p['sel'], 'shadow': p['shadow'],
+             'accent2': p['accent2'], 'accent3': p['accent3'], 'ok': p['ok']}
+        out.append('.pal-%s{%s}' % (k, ';'.join('--%s:%s' % kv for kv in v.items())))
+    return '\n'.join(out)
+
+
+ICON16 = '<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="%s" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"></path></svg>'
+ICON20 = '<svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="%s" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"></path></svg>'
+# icons of one weight and size (16 px, stroke 1.4); the three dots of "more" are drawn as round caps of a zero-length
+# stroke at width 2.2 so that they weigh as the others' lines
+ICONS = {
+    'GEAR': 'M8 5.6a2.4 2.4 0 1 0 .01 0z M8 1.6v1.9 M8 12.5v1.9 M1.6 8h1.9 M12.5 8h1.9 M3.5 3.5l1.3 1.3 M11.2 11.2l1.3 1.3 M3.5 12.5l1.3-1.3 M11.2 4.8l1.3-1.3',
+    'INFO': ICON16 % 'M8 2.6a5.4 5.4 0 1 0 .01 0z M8 7.3v4 M8 5.1v.05',
+    'PARAMS': ICON16 % 'M2.5 4.5h11 M2.5 8h11 M2.5 11.5h11 M5.5 3v3 M10.5 6.5v3 M7 10v3',
+    'MORE': '<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.6 8h.01 M8 8h.01 M12.4 8h.01" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"></path></svg>',
+    'CLOSE': ICON16 % 'M4 4l8 8 M12 4l-8 8',
+    'RESET': ICON16 % 'M3.2 8a4.8 4.8 0 1 0 1.4-3.4 M3.2 2.8v2.6h2.6',
+    'FOLD': ICON16 % 'M6 4l4 4-4 4',
+    'UNFOLD': ICON20 % 'M12 5l-5 5 5 5',
+    'RUN': 'M6 4.5l9 5.5-9 5.5z',
+    'WARN': ICON16 % 'M8 2.6l5.9 10.4H2.1z M8 6.6v3 M8 11.3v.05',
+}
+PROWS = ('<sc-for list="{{ %s }}" as="pr" hint-placeholder-count="2"><div class="kt-prow" id="{{ pr.domId }}" data-tour="{{ pr.tour }}">'
+         '<div class="kt-pr1"><span class="kt-pn"><i class="kt-dot" style="visibility: {{ pr.markVis }}" title="Differs from the default"></i>{{ pr.name }}</span><span class="kt-pv">{{ pr.valText }}</span></div>'
+         '<div class="kt-pr2"><sc-if value="{{ pr.isNum }}" hint-placeholder-val="{{ true }}"><input type="range" class="kt-range" aria-label="{{ pr.name }}" min="{{ pr.min }}" max="{{ pr.max }}" step="{{ pr.step }}" value="{{ pr.value }}" disabled="{{ pr.dis }}" onChange="{{ pr.onRange }}">'
+         '<input class="kt-num" aria-label="{{ pr.name }}, typed" value="{{ pr.numText }}" disabled="{{ pr.dis }}" onChange="{{ pr.onNumType }}" onKeyDown="{{ pr.onNumKey }}" onBlur="{{ pr.onNumCommit }}"></sc-if>'
+         '<sc-if value="{{ pr.isChoice }}" hint-placeholder-val="{{ false }}"><div class="kt-row"><sc-for list="{{ pr.opts }}" as="po" hint-placeholder-count="2"><button type="button" class="kt-chip" aria-pressed="{{ po.on }}" disabled="{{ pr.dis }}" onClick="{{ po.pick }}">{{ po.label }}</button></sc-for></div></sc-if>'
+         '<sc-if value="{{ pr.isBool }}" hint-placeholder-val="{{ false }}"><button type="button" class="kt-chip" aria-pressed="{{ pr.boolOn }}" disabled="{{ pr.dis }}" onClick="{{ pr.toggle }}">{{ pr.boolLabel }}</button></sc-if></div>'
+         '<div class="kt-pr3"><span>default {{ pr.defText }}</span><span class="kt-pk" title="{{ pr.key }}">{{ pr.key }}</span></div></div></sc-for>')
+SEG = ('<sc-for list="{{ %s }}" as="%s" hint-placeholder-count="1"><sc-if value="{{ %s.pl }}" hint-placeholder-val="{{ true }}">{{ %s.t }}</sc-if>'
+       '<sc-if value="{{ %s.sub }}" hint-placeholder-val="{{ false }}"><sub>{{ %s.t }}</sub></sc-if><sc-if value="{{ %s.sup }}" hint-placeholder-val="{{ false }}"><sup>{{ %s.t }}</sup></sc-if></sc-for>')
+
+
+def markup():
+    m = read(KIT + 'kit_markup.html')
+    for k, v in ICONS.items():
+        m = m.replace('@ICON_%s@' % k, v)
+    import re
+    m = re.sub(r'@PROWS\(([\w.]+)\)@', lambda g: PROWS % g.group(1), m)
+    m = re.sub(r'@SEG\(([\w.]+),(\w+)\)@', lambda g: SEG % ((g.group(1), g.group(2)) + (g.group(2),) * 6), m)
+    assert '@' not in m.replace('&#183;', ''), m[m.index('@') - 80:m.index('@') + 80]
+    return m
+
+
+def script(layout_js, data, tours):
+    parts = ['var KIT_PALS = %s;' % jdump(json.load(open(SHARED + 'palettes.json', encoding='utf8'))),
+             'var KIT_COLORS = %s;' % jdump(json.load(open(KIT + 'kit_colors.json', encoding='utf8'))),
+             'var KIT_ARRS = %s;' % jdump(json.load(open(SHARED + 'arrangements.json', encoding='utf8'))),
+             'var KIT_TOURS = %s;' % jdump(tours or {'tours': []}),
+             'var KIT_DATA = %s;' % jdump(data),
+             strip_module(read(SHARED + 'logo_spinner.js')), strip_module(read(SHARED + 'tour_rt.js')),
+             strip_module(read(KIT + 'kit_draw.js')), strip_module(read(KIT + 'kit_view.js')), strip_module(read(KIT + 'kit_nav.js'))]
+    for f in layout_js:
+        parts.append(strip_module(read(f)))
+    parts.append(read(KIT + 'kit_core.js'))
+    code = '\n'.join(parts)
+    for bad in ('{{', '</script'):
+        assert bad not in code, 'the script contains %r' % bad
+    return code
+
+
+def build(title, layout_js, data, out, tours=None, props=None):
+    css = pal_css() + '\n' + read(KIT + 'kit.css').replace('@MONO@', MONO)
+    P = {"palette": {"editor": "enum", "options": ["forest", "teal", "rose", "olive"], "default": "rose"},
+         "layer": {"editor": "enum", "options": ["guided", "standard", "expert", "author"], "default": "guided"},
+         "page": {"editor": "enum", "options": ["none", "arrange", "config", "tours"], "default": "none"},
+         "font": {"editor": "enum", "options": ["Lato", "Lora"], "default": "Lato"},
+         "explanations": {"editor": "boolean", "default": False},
+         "route": {"editor": "enum", "options": ["local", "hpc"], "default": "local"},
+         "$preview": {"width": 1440, "height": 900}}
+    P.update(props or {})
+    html = """<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>%s</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="%s">
+<style>
+%s
+</style>
+</helmet>
+%s
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='%s'>
+%s
+</script>
+</body>
+</html>
+""" % (title, FONTS, css, markup(), json.dumps(P, separators=(',', ':')), script(layout_js, data, tours))
+    os.makedirs(os.path.dirname(out), exist_ok=True)
+    open(out, 'w', encoding='utf8').write(html)
+    return out
