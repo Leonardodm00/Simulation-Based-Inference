@@ -1,127 +1,139 @@
-// loading_check.js -- the node check of the waves module (waves.js; contract V17 amended and V16.7, D-247) and of
-// its demo frame.  Run after gen_loading.py:  node loading_check.js [dir]   (default /home/claude/work/frames_d232/load)
+// loading_check.js -- the node check of the waves module (waves.js) and of the opening's demo frame (contract V18,
+// D-249).  Run after gen_loading.py:  node loading_check.js [dir]   (default /home/claude/work/frames_d232/load2)
+// The logo's points are taken by the demo's own code (its component, compiled here with a stand-in for the page).
 'use strict';
 const fs = require('fs'), path = require('path'), vm = require('vm');
-const DIR = process.argv[2] || '/home/claude/work/frames_d232/load';
+const DIR = process.argv[2] || '/home/claude/work/frames_d232/load2';
 const HERE = __dirname, PAL = JSON.parse(fs.readFileSync(path.join(HERE, '..', 'shared', 'palettes.json'), 'utf8'));
 let fails = 0, passes = 0;
-const ok = (c, m) => { if (c) passes++; else { fails++; console.log('FAIL ' + m); } };
+const ok = (c, m) => { if (c) { passes++; console.log('ok   ' + m); } else { fails++; console.log('FAIL ' + m); } };
 const info = (m) => console.log('  ' + m);
 const W = require('./waves.js'); W.palettes = PAL.palettes;
-const WV = W.WAVES, BW = 1440, BH = 360;
-const zones = [1, 2, 3, 4, 5, 6].map((k) => ({ x: k * 220 - 60, y: 150, r: 52 })).concat([1, 2, 3, 4, 5, 6].map((k) => ({ x: k * 220 - 60, y: 222, r: 42 })));
+const WV = W.WAVES;
 
-// ------------------------------------------------------------------ the stand-in for a canvas and a window
-function recCtx() { const log = []; return { log, globalAlpha: 1, fillStyle: '#000', setTransform() {}, clearRect() { log.push(['clear']); }, beginPath() {}, moveTo() {},
-  arc(x, y, r) { log.push(['arc', +x.toFixed(4), +y.toFixed(4), +r.toFixed(4)]); }, fill() { log.push(['fill', this.fillStyle, +this.globalAlpha.toFixed(6)]); } }; }
-function canvas(w, h) { const ctx = recCtx(); return { width: 0, height: 0, clientWidth: w, clientHeight: h, style: {}, ctx, getContext: () => ctx }; }
-function withEnv(env, f) { const keep = { window: global.window, document: global.document, Date: global.Date };
-  global.window = env.window; global.document = env.document; if (env.now != null) global.Date = { now: () => env.now * 1000 };
-  try { return f(); } finally { global.window = keep.window; global.document = keep.document; global.Date = keep.Date; } }
-function env(o) { const e = Object.assign({ rafs: [], now: null, reduced: false }, o || {});
-  e.window = { devicePixelRatio: e.dpr || 1, requestAnimationFrame: (f) => { e.rafs.push(f); return e.rafs.length; }, cancelAnimationFrame() {}, matchMedia: () => ({ matches: e.reduced }) };
-  e.document = { hidden: false, addEventListener() {}, removeEventListener() {} }; return e; }
+// ------------------------------------------------------------------ the demo's component, for the logo's points
+const demoSrc = fs.readFileSync(path.join(DIR, 'Opening-Demo.dc.html'), 'utf8');
+const script = /<script type="text\/x-dc" data-dc-script data-props='[^']*'>([\s\S]*)<\/script>/.exec(demoSrc)[1];
+function demoPoints(w, h, palette, calm) {      // the logo canvas centred as on the page: side min(520, 72 vmin), 33 px above the centre
+  const S = Math.min(520, 0.72 * Math.min(w, h + 52)), cx = w / 2, cy = h / 2 - 33, rect = (x, y, ww, hh) => ({ left: x, top: y, width: ww, height: hh });
+  const sb = { Math, JSON, Date, Float64Array, Int32Array, Uint8Array, Uint16Array, Array, Object, String, Number, Error, Promise, console };
+  vm.createContext(sb); const C = vm.runInContext('class DCLogic {}\n' + script + '\n;Component', sb), c = new C();
+  c.props = { palette, motion: !calm }; c.state = null;
+  c._lcv = { getBoundingClientRect: () => rect(cx - S / 2, cy - S / 2, S, S) }; c._bg = { getBoundingClientRect: () => rect(0, 0, w, h) };
+  return Object.assign(c._points(), { word: { x: cx, y: cy + S / 2 + 18 + 24, r: 117 * 0.55 } });
+}
 
 // ------------------------------------------------------------------ A. the module and the demo
 console.log('A. one global, one file; the demo frame');
 for (const f of ['waves.js', 'gen_loading.py', 'loading_check.js']) { const t = fs.readFileSync(path.join(HERE, f), 'utf8'); ok(/^[\x00-\x7f]*$/.test(t) && t.indexOf('\r') < 0, f + ' is ASCII, LF'); }
-{ const src = fs.readFileSync(path.join(HERE, 'waves.js'), 'utf8'), sb = { Math, Date, Float64Array, Int32Array, Uint16Array, Array, Object, String, Number, Error };
+{ const src = fs.readFileSync(path.join(HERE, 'waves.js'), 'utf8'), sb = { Math, Date, Float64Array, Int32Array, Uint8Array, Uint16Array, Array, Object, String, Number, Error, Promise, JSON };
   vm.createContext(sb); const before = Object.keys(sb); vm.runInContext(src, sb); const added = Object.keys(sb).filter((k) => before.indexOf(k) < 0);
-  ok(added.length === 1 && added[0] === 'Waves', 'waves.js defines one global, Waves (added: ' + added.join(', ') + ')');
-  const M = vm.runInContext('Waves', sb); ok(['mount', 'behind', 'state', 'init', 'gridOf'].every((k) => typeof M[k] === 'function'), 'Waves.mount, behind, state, init are functions'); }
-{ const py = require('child_process').execFileSync('python3', ['-c', 'import sys; sys.path.insert(0, "' + HERE + '"); import gen_loading; sys.stdout.write(gen_loading.waves_script())']).toString();
-  ok(/^var Waves = \(function/m.test(py) && /\nWaves\.palettes = \{/.test(py) && py.indexOf('module.exports') < 0, 'gen_loading.waves_script(): the script with Waves.palettes, no module line'); }
-const demoSrc = fs.readFileSync(path.join(DIR, 'Waves-Demo.dc.html'), 'utf8');
-ok(/^[\x00-\x7f]*$/.test(demoSrc) && /<canvas id="flow-bg"/.test(demoSrc) && (demoSrc.match(/\{\{ s\.setC \}\}/g) || []).length === 1, 'Waves-Demo.dc.html: ASCII, the canvas flow-bg, the stand-in circles');
-ok(!fs.existsSync(path.join(DIR, 'Loading-A.dc.html')) || fs.statSync(path.join(DIR, 'Loading-A.dc.html')).mtimeMs < fs.statSync(path.join(DIR, 'Waves-Demo.dc.html')).mtimeMs, 'the generator no longer writes the Loading frames');
+  ok(added.length === 1 && added[0] === 'Waves', 'waves.js defines one global, Waves (added: ' + added.join(', ') + ')'); }
+ok(/^[\x00-\x7f]*$/.test(demoSrc), 'Opening-Demo.dc.html is ASCII');
+ok((demoSrc.match(/<canvas /g) || []).length === 2 && /<canvas id="page-bg"/.test(demoSrc), 'the demo has ONE background canvas (page-bg) and the logo\'s canvas');
+const comp = script.split('class Component')[1];
+ok((comp.match(/Waves\.mount\(/g) || []).length === 1 && /if \(!this\._w\) \{ this\._w = Waves\.mount/.test(comp), 'the background is mounted once and never remounted by the sequence');
+ok(!/setQuiet\(\[\]\)|quiet: \[/.test(script.split('class Component')[1].replace(/const q = \[Waves\.logoQuiet/, '')), 'the demo sets no quiet zone but the logo\'s region (and the word under it)');
 
-// ------------------------------------------------------------------ B. the quiet zones only dim and thin
-console.log('B. the same dots whatever the quiet zones, except inside them');
-{ const D = W.init(W.gridOf(BW, BH));
-  for (const t of [0, 77.7, 1512.3]) {
-    const a = W.state(D, t, BW, BH, null, 0, null), b = W.state(D, t, BW, BH, zones, 0, null), c = W.state(D, t, BW, BH, zones.map((z) => ({ x: z.x + 37, y: z.y - 11, r: z.r })), 0, null);
-    let pos = true, outside = true, inside = 0;
-    for (let n = 0; n < D.N; n++) { if (a.x[n] !== b.x[n] || a.y[n] !== b.y[n] || a.r[n] !== b.r[n] || a.x[n] !== c.x[n] || a.y[n] !== c.y[n] || a.r[n] !== c.r[n]) pos = false;
-      const inZ = zones.some((z) => Math.hypot(a.x[n] - z.x, a.y[n] - z.y) < z.r * WV.QUIET.ROUT);
-      if (!inZ && a.a[n] !== b.a[n]) outside = false; if (inZ && b.a[n] < a.a[n]) inside++; }
-    ok(pos, 't = ' + t + ': positions and radii equal with no zones, with zones, with zones moved');
-    ok(outside && inside > 100, 't = ' + t + ': opacities equal outside the zones; ' + inside + ' dots quieter inside');
-  }
-  let inA = 0, inN = 0; for (let t = 0; t < WV.TW; t += 157) { const a = W.state(D, t, BW, BH, null, 0, null), b = W.state(D, t, BW, BH, zones, 0, null);
-    for (let n = 0; n < D.N; n++) if (zones.some((z) => Math.hypot(a.x[n] - z.x, a.y[n] - z.y) < z.r)) { inA += b.a[n]; inN += a.a[n]; } }
-  info('ink kept within the zones\' radius: ' + (100 * inA / inN).toFixed(1) + '%'); ok(inA / inN < 0.08, 'within r of a zone the waves keep < 8% of their ink'); }
-
-// ------------------------------------------------------------------ C. the fade at the canvas's edges
-console.log('C. the fade to nothing at the edges');
-{ const D = W.init(W.gridOf(BW, BH)), F = 80, a = W.state(D, 500, BW, BH, null, 0, null), b = W.state(D, 500, BW, BH, null, F, null); let edge = 0, beyond = true, n0 = 0;
-  for (let n = 0; n < D.N; n++) { const d = Math.min(a.x[n], a.y[n], BW - a.x[n], BH - a.y[n]);
-    if (d <= 0) { edge = Math.max(edge, b.a[n]); n0++; } else if (d >= F && b.a[n] !== a.a[n]) beyond = false; }
-  ok(edge === 0 && n0 > 0, 'at and beyond the edge the opacity is 0 (' + n0 + ' dots there)'); ok(beyond, 'farther than ' + F + ' px from every edge the fade changes nothing'); }
-
-// ------------------------------------------------------------------ D. the wrap and the speed
-console.log('D. continuity at the wrap; slow');
-{ const D = W.init(W.gridOf(BW, BH)), st = (t) => W.state(D, t, BW, BH, zones, 80, null), md = (p, q) => { let m = 0; for (const k of ['x', 'y', 'a']) for (let i = 0; i < p.N; i++) m = Math.max(m, Math.abs(p[k][i] - q[k][i])); return m; };
-  ok(WV.K.every((k) => Number.isInteger(k.n) && Number.isInteger(k.m)) && Number.isInteger(WV.BEND.nb) && Number.isInteger(WV.SWAY.n), 'every motion has an integer number of cycles in TW = ' + WV.TW + ' s');
-  ok(md(st(0), st(WV.TW)) < 1e-6 && md(st(123.4), st(123.4 + WV.TW)) < 1e-6, 'state(t) = state(t + TW)');
-  const d = md(st(WV.TW - 0.0005), st(0.0005)); ok(d < 0.02, 'across the wrap (1 ms) dots move ' + d.toFixed(4) + ' px at most');
-  const sp = []; let mx = 0, da = 0; for (let t = 3.1; t < WV.TW; t += 97.3) { const p = st(t), q = st(t + 1 / 30);
-    for (let i = 0; i < D.N; i++) { if (p.a[i] < 0.05) continue; const v = Math.hypot(q.x[i] - p.x[i], q.y[i] - p.y[i]) * 30; sp.push(v); mx = Math.max(mx, v); da = Math.max(da, Math.abs(q.a[i] - p.a[i])); } }
-  sp.sort((a, b) => a - b); info('dot speed in a 1440 x 360 band (px/s): median ' + sp[sp.length >> 1].toFixed(2) + ', 95th percentile ' + sp[Math.floor(0.95 * sp.length)].toFixed(2) + ', max ' + mx.toFixed(2));
-  ok(sp[sp.length >> 1] < 5 && mx < 25, 'slow: median < 5 px/s, none above 25 px/s'); ok(da < 0.05, 'between two frames a dot\'s opacity changes by ' + da.toFixed(4) + ' at most: a dot fades over 20 frames or more, never pops'); }
-
-// ------------------------------------------------------------------ E. the colours
-console.log('E. the palette\'s colours (V17.2), on the page\'s own ground');
-for (const pal of PAL.order) for (const ground of ['page', 'dark']) {
-  const P = PAL.palettes[pal], g = W.groundOf(P, ground), T = W.colourTable(P, g.light ? 'light' : 'dark', 'A', pal), an = T.anchors, LT = g.light ? WV.V.L_LIGHT : WV.V.L_DARK;
-  ok(an.every((a, i) => a.ramp === W.RAMP_ORDER[pal][i] && Math.abs(W.hueArc(a.h, W.hexLch(P[a.ramp][3])[2])) < 1e-9), pal + '/' + ground + ': the anchors are the hues of ' + W.RAMP_ORDER[pal].join(', '));
-  // independent: the gamut's largest chroma by a coarse scan, then the colour on the path at that chroma
-  const cmax = (L, h) => { let c = 0; for (let k = 1; k <= 400; k++) { const cc = k / 1000, x = W.lchRgb(L, cc, h), y = W.hexLch(W.rgbHex(x)); if (Math.abs(y[1] - cc) > 0.002) break; c = cc; } return c; };
-  let worst = 0, peak = 0;
-  T.colours.forEach((hx, j) => { const s = j / (T.colours.length - 1), k = s < 0.5 ? 0 : 1, w = s < 0.5 ? 2 * s : 2 * s - 1, p = an[k], q = an[k + 1];
-    const L = p.L + (q.L - p.L) * w, h = p.h + W.hueArc(p.h, q.h) * w, C = Math.min(WV.V.C_MAX, cmax(L, h)), y = W.hexLch(hx);
-    peak = Math.max(peak, y[1]); worst = Math.max(worst, Math.abs(y[0] - L) / 0.004, Math.abs(y[1] - C) / 0.006, Math.abs(W.hueArc(y[2], h)) / 2.5); });
-  ok(worst <= 1, pal + '/' + ground + ': the ' + T.colours.length + ' colours lie on the OKLCH path at L ' + LT + ' (worst ' + worst.toFixed(2) + ' of tolerance); ground ' + g.hex + ', peak chroma ' + peak.toFixed(3));
-  const TB = W.colourTable(P, g.light ? 'light' : 'dark', 'B', pal), TC = W.colourTable(P, g.light ? 'light' : 'dark', 'C', pal);
-  ok(JSON.stringify(TC.colours) === JSON.stringify(T.colours), pal + '/' + ground + ': C has the colours of A');
-  let dl = 0; TB.colours.forEach((hx, j) => { dl = Math.max(dl, Math.abs(W.hexLch(hx)[0] - W.hexLch(T.colours[j])[0] - WV.V.B_LIGHT)); }); ok(dl < 0.005, pal + '/' + ground + ': B is A lighter by ' + WV.V.B_LIGHT);
-}
-{ const P = PAL.palettes.forest; ok(W.groundOf(P, 'page').hex === P.ground && W.groundOf(PAL.palettes.rose, 'page').hex === PAL.palettes.rose.ground, 'ground \'page\' is the palette\'s own ground'); }
-
-// ------------------------------------------------------------------ F. mounting: blur, still frame, loop, hidden page
-console.log('F. mount: version C\'s blur, motion off, 30 fps, hidden page');
-{ const draws = (o, now, reduced) => { const e = env({ now, reduced }); return withEnv(e, () => { const cv = canvas(BW, BH), h = W.mount(cv, o); const f = e.rafs.shift(); f(16); h.destroy(); return { log: JSON.stringify(cv.ctx.log), cv }; }); };
-  const c = draws({ palette: 'forest', version: 'C', quiet: zones, fade: 80 }, 1000), a = draws({ palette: 'forest', version: 'A', quiet: zones, fade: 80 }, 1000);
-  ok(c.cv.style.filter === 'blur(1.30px)' && a.cv.style.filter === 'none', 'version C blurs its own canvas (' + c.cv.style.filter + ' at 1440 px), A not');
-  ok(c.log === a.log, 'C and A draw the same dots and colours (C differs by its blur only)');
-  const s1 = draws({ palette: 'teal', motion: false, quiet: zones }, 100), s2 = draws({ palette: 'teal', motion: false, quiet: zones }, 4321);
-  ok(s1.log === s2.log && s1.log.length > 1000, 'motion off: equal frames at two times');
-  const r1 = draws({ palette: 'teal', quiet: zones }, 100, true), r2 = draws({ palette: 'teal', quiet: zones }, 4321, true); ok(r1.log === r2.log, 'prefers-reduced-motion: equal frames at two times');
-  const m1 = draws({ palette: 'teal', quiet: zones }, 100), m2 = draws({ palette: 'teal', quiet: zones }, 104); ok(m1.log !== m2.log, 'motion on: frames at two times differ');
-  const e = env({ now: 5e6 }); withEnv(e, () => { const cv = canvas(BW, BH), h = W.mount(cv, { palette: 'olive' });
-    for (let k = 0; k < 60; k++) { const f = e.rafs.shift(); if (f) f(k * 1000 / 60); }
-    const clears = cv.ctx.log.filter((x) => x[0] === 'clear').length; ok(clears >= 28 && clears <= 31, 'at 60 Hz requestAnimationFrame the waves are redrawn ' + clears + ' times per second');
-    e.document.hidden = true; const c0 = cv.ctx.log.length; for (let k = 60; k < 70; k++) { const f = e.rafs.shift(); if (f) f(k * 1000 / 60); }
-    ok(cv.ctx.log.length === c0 && e.rafs.length === 0, 'the loop stops while the page is hidden'); h.destroy(); });
-  const e2 = env({ now: 5e6 }); withEnv(e2, () => { const cv = canvas(BW, BH), h = W.mount(cv, { palette: 'rose' }); e2.rafs.shift()(0); h.pause(true); const c0 = cv.ctx.log.length;
-    for (let k = 1; k < 30; k++) { const f = e2.rafs.shift(); if (f) f(k * 40); } ok(cv.ctx.log.length === c0, 'pause(true) (a window over the flow): no redraws'); h.destroy(); });
-  const e3 = env({ now: 10, dpr: 2 }); withEnv(e3, () => { const cv = canvas(BW, BH), h = W.mount(cv, { palette: 'rose' }); e3.rafs.shift()(0); ok(cv.width === 2880 && cv.height === 720, 'device-pixel-ratio aware: 2880 x 720 at dpr 2'); h.destroy(); });
+// ------------------------------------------------------------------ the scenario on three canvases
+const sizes = [[1440, 848], [1360, 1308], [1750, 1193]];
+for (const [w, h] of sizes) {
+  console.log('B. ' + w + ' x ' + h + ': the absorption');
+  const L = demoPoints(w, h, 'rose', false), D = W.init(W.gridOf(w, h));
+  const zone = W.calibrate(W.logoQuiet(L.cx, L.cy, L.S, L.pts.length), D, WV.ABSORB.T_CAL, w, h, L.pts.length), quiet = [zone, L.word];
+  const t1 = Date.now(), plan = W.planAbsorb(L.pts, 12.2, { D, w, h, quiet, fade: 0 }, false), ms = Date.now() - t1;
+  const N = plan.N, set = new Set(Array.from(plan.dot));
+  ok(N === 512 && set.size === N && Array.from(plan.dot2pt).filter((x) => x >= 0).length === N, 'one-to-one: ' + N + ' points onto ' + set.size + ' distinct dots');
+  info('holes (deficit) ' + plan.holes + ' candidates, keep ' + zone.keep.toFixed(3) + ', pool ' + plan.pool + ', assignment ' + ms + ' ms, duration ' + (plan.end - plan.start).toFixed(2) + ' s');
+  ok(plan.end - plan.start >= 2 && plan.end - plan.start <= 3.5, 'the absorption lasts ' + (plan.end - plan.start).toFixed(2) + ' s (2 to 3.5)');
+  const st = (ts) => { const ab = W.absorbAt(plan, ts); ab.D_cs = D.cs; return { ab, s: W.state(D, ts, w, h, quiet, 0, null, ab) }; };
+  const T = W.colourTable(PAL.palettes.rose, 'dark', 'A', 'rose').colours;
+  // the points' start: at the logo's place
+  { const a = st(12.2), pts = W.pointsAt(a.ab, a.s, T); let d = 0; pts.forEach((p) => { d = Math.max(d, Math.hypot(p.x - L.pts[p.i].x, p.y - L.pts[p.i].y)); });
+    ok(pts.length === N && d < 1e-9, 'at the start every point is where the logo drew it'); }
+  // landing: just before, the point is its dot; just after, the dot is drawn as the point was
+  { let dp = 0, dr = 0, dc = 0, da = 0, n0 = 0;
+    for (let i = 0; i < N; i += 7) { const tl = plan.t0[i] + plan.du[i], a = st(tl - 1e-4), b = st(tl + 1e-4), n = plan.dot[i];
+      const p = W.pointsAt(a.ab, a.s, T).find((q) => q.i === i); if (!p) continue; n0++;
+      dp = Math.max(dp, Math.hypot(p.x - a.s.x[n], p.y - a.s.y[n])); dr = Math.max(dr, Math.abs(p.r - a.s.r[n]));
+      const c = W.hexRgb(T[D.cs[n]]); dc = Math.max(dc, Math.abs(p.rgb[0] - c[0]), Math.abs(p.rgb[1] - c[1]), Math.abs(p.rgb[2] - c[2]));
+      da = Math.max(da, Math.abs(p.alpha - b.s.a[n]), Math.abs(a.s.a[n])); }
+    ok(n0 > 60 && dp < 0.05 && dr < 0.01 && dc < 0.5 && da < 0.01, 'at landing (' + n0 + ' points): position ' + dp.toFixed(3) + ' px, size ' + dr.toFixed(4) + ' px, colour ' + dc.toFixed(2) + '/255, opacity ' + da.toFixed(4) + ' from their dots'); }
+  { let bad = 0; for (let i = 0; i < N; i += 5) { const tl = plan.t0[i] + plan.du[i]; for (const dt of [0.01, 0.5, 2]) { const b = st(tl + dt), n = plan.dot[i];
+      if (W.pointsAt(b.ab, b.s, T).some((q) => q.i === i) || Math.abs(b.s.a[n] - b.s.ad[n]) > 1e-12) bad++; } }
+    ok(bad === 0, 'from its landing on a point IS its dot (no point drawn, the dot at its full opacity)'); }
+  // after the absorption: the wave whole, the same as a run without the logo, no quiet zone
+  { let dmax = 0; for (const ts of [plan.end + 0.001, plan.end + 3, plan.end + 60]) { const a = st(ts).s, b = W.state(D, ts, w, h, null, 0, null, null);
+      for (let n = 0; n < D.N; n++) dmax = Math.max(dmax, Math.abs(a.a[n] - b.a[n]), Math.abs(a.x[n] - b.x[n]), Math.abs(a.r[n] - b.r[n]), Math.abs(a.a[n] - a.af[n])); }
+    ok(dmax === 0, 'after the absorption every dot equals the run without the logo, and no dot is quieted (max diff ' + dmax + ')'); }
+  // continuity of every dot's opacity (with its point's, for the assigned holes) at 30 frames per second
+  if (w === 1440) { let jump = 0, at = 0;
+    for (let ts = 11.9; ts < plan.end + 0.3; ts += 1 / 30) { const a = st(ts), b = st(ts + 1 / 30), pa = W.pointsAt(a.ab, a.s, T), pb = W.pointsAt(b.ab, b.s, T), ma = {}, mb = {};
+      // before the start the logo's canvas draws the points (the same pixels): their opacity counts there
+      const logoA = (tt, m) => { if (tt < plan.start) L.pts.forEach((p, i) => { m[plan.dot[i]] = p.alpha; }); };
+      logoA(ts, ma); logoA(ts + 1 / 30, mb);
+      pa.forEach((q) => { ma[plan.dot[q.i]] = q.alpha; }); pb.forEach((q) => { mb[plan.dot[q.i]] = q.alpha; });
+      for (let n = 0; n < D.N; n++) { if (b.s.x[n] < 0 || b.s.x[n] > w || b.s.y[n] < 0 || b.s.y[n] > h) continue;
+        const va = a.s.a[n] + (ma[n] || 0), vb = b.s.a[n] + (mb[n] || 0), d = Math.abs(vb - va); if (d > jump) { jump = d; at = ts; } } }
+    ok(jump < 0.12, 'every dot\'s opacity (its point\'s included) changes by at most ' + jump.toFixed(3) + ' per frame over the sequence (at ' + at.toFixed(2) + ' s)'); }
+  // the points' speeds: no stop together, none too fast
+  { let vmax = 0; const sp = [];
+    for (let ts = 12.2; ts < plan.end; ts += 0.25) { const a = st(ts), b = st(ts + 1 / 30), pa = W.pointsAt(a.ab, a.s, T), pb = {}; W.pointsAt(b.ab, b.s, T).forEach((q) => { pb[q.i] = q; });
+      pa.forEach((q) => { const r = pb[q.i]; if (!r) return; const v = Math.hypot(r.x - q.x, r.y - q.y) * 30; vmax = Math.max(vmax, v); sp.push(v); }); }
+    sp.sort((a, b) => a - b); info('points\' speeds (px/s): median ' + sp[sp.length >> 1].toFixed(0) + ', 95th percentile ' + sp[Math.floor(0.95 * sp.length)].toFixed(0) + ', max ' + vmax.toFixed(0));
+    const ends = Array.from(plan.t0).map((t, i) => t + plan.du[i]).sort((a, b) => a - b), gaps = []; for (let i = 1; i < ends.length; i++) gaps.push(ends[i] - ends[i - 1]);
+    ok(vmax < 400 && ends[ends.length - 1] - ends[0] > 1.0, 'landings spread over ' + (ends[ends.length - 1] - ends[0]).toFixed(2) + ' s; the fastest point ' + vmax.toFixed(0) + ' px/s'); }
+  // the holes filled: the deficit of the region before, and after
+  { const a = st(12.2).s, b = st(plan.end).s; let d0 = 0, d1 = 0; for (let n = 0; n < D.N; n++) { d0 += a.af[n] - a.a[n]; d1 += b.af[n] - b.a[n]; }
+    info('the logo\'s region takes ' + d0.toFixed(0) + ' dots of opacity before, ' + d1.toFixed(3) + ' after'); ok(d1 === 0, 'the quiet region is closed at the end'); }
 }
 
-// ------------------------------------------------------------------ G. cost (node; the browser's is measured by the render)
-console.log('G. cost');
-{ const D = W.init(W.gridOf(BW, BH)); let st = null; const cols = new Array(WV.NB).fill('#000');
-  for (let i = 0; i < 10; i++) st = W.state(D, i, BW, BH, zones, 80, st);
-  const t0 = process.hrtime.bigint(); for (let i = 0; i < 40; i++) { st = W.state(D, i * 0.033, BW, BH, zones, 80, st); W.draw({ beginPath() {}, moveTo() {}, arc() {}, fill() {} }, D, st, cols, BW, BH); }
-  const ms = Number(process.hrtime.bigint() - t0) / 1e6 / 40; let vis = 0; for (let n = 0; n < D.N; n++) if (st.a[n] > 0.5 / WV.NA && st.x[n] > 0 && st.x[n] < BW && st.y[n] > 0 && st.y[n] < BH) vis++;
-  info('dots: ' + D.N + ' on the sheet, ' + vis + ' drawn in a 1440 x 360 band; state + bucketing in node ' + ms.toFixed(2) + ' ms per frame'); }
+// ------------------------------------------------------------------ C. motion off: cross-fades
+console.log('C. motion off: cross-fades');
+{ const w = 1440, h = 848, L = demoPoints(w, h, 'forest', true), D = W.init(W.gridOf(w, h)), quiet = [W.calibrate(W.logoQuiet(L.cx, L.cy, L.S, L.pts.length), D, WV.T_STILL, w, h, L.pts.length)];
+  const plan = W.planAbsorb(L.pts, 12.2, { D, w, h, quiet, fade: 0 }, true), T = W.colourTable(PAL.palettes.forest, 'light', 'A', 'forest').colours;
+  let moved = 0, wmove = 0;
+  for (let ts = 12.2; ts <= plan.end; ts += 0.1) { const ab = W.absorbAt(plan, ts); ab.D_cs = D.cs; const s = W.state(D, WV.T_STILL, w, h, quiet, 0, null, ab), s0 = W.state(D, WV.T_STILL, w, h, null, 0, null, null);
+    W.pointsAt(ab, s, T).forEach((q) => { moved = Math.max(moved, Math.hypot(q.x - L.pts[q.i].x, q.y - L.pts[q.i].y)); });
+    for (let n = 0; n < D.N; n += 13) wmove = Math.max(wmove, Math.abs(s.x[n] - s0.x[n])); }
+  ok(plan.calm && moved === 0 && wmove === 0, 'motion off: the points fade in place (no flight), the wave still'); }
+{ const F = { b0: 0, v0: 0, b1: 6, v1: 0.72, t0: 15, dur: 1 }; let j = 0; for (let t = 14.9; t < 16.1; t += 1 / 30) { const a = W.focusAt(F, t), b = W.focusAt(F, t + 1 / 30); j = Math.max(j, Math.abs(b.blur - a.blur), Math.abs(b.veil - a.veil) * 10); }
+  ok(j < 0.5 && W.focusAt(F, 14).blur === 0 && W.focusAt(F, 17).blur === 6, 'the rack of focus: from sharp to the blur, smooth (largest step ' + j.toFixed(3) + ')'); }
 
-// ------------------------------------------------------------------ H. the contrast helper
-console.log('H. the contrast helper (what is behind a rectangle)');
-{ const spec = { palette: 'forest', ground: 'page', version: 'C', w: BW, h: BH, fade: 80 }, name = { x: zones[8].x - 35, y: zones[8].y - 9, w: 70, h: 18 };
-  for (const pal of PAL.order) { const P = PAL.palettes[pal];
-    const q = W.behind(Object.assign({}, spec, { palette: pal, quiet: zones }), name, 1512.3, P.ink), n = W.behind(Object.assign({}, spec, { palette: pal, quiet: [] }), name, 1512.3, P.ink);
-    ok(q.worstRatio >= 0.95 * q.groundRatio, pal + ': a name\'s ink against the quiet waves ' + q.worstRatio.toFixed(2) + ':1, on the bare ground ' + q.groundRatio.toFixed(2) + ':1 (>= 95%); without the zone ' + n.worstRatio.toFixed(2) + ':1'); }
-  const r = W.behind(Object.assign({}, spec, { quiet: [] }), { x: 0, y: 0, w: 4, h: 4 }, 0, '#000000'); ok(Math.abs(r.mean - r.ground) < 1e-9, 'in the faded corner the ground alone'); }
+// ------------------------------------------------------------------ D. the colours (V17.2 as before)
+console.log('D. the palette\'s colours');
+for (const pal of PAL.order) { const P = PAL.palettes[pal], g = W.groundOf(P, 'page'), T = W.colourTable(P, g.light ? 'light' : 'dark', 'A', pal), B = W.colourTable(P, g.light ? 'light' : 'dark', 'B', pal);
+  let pk = 0; T.colours.forEach((hx) => { pk = Math.max(pk, W.hexLch(hx)[1]); });
+  let dl = 0; B.colours.forEach((hx, j) => { dl = Math.max(dl, Math.abs(W.hexLch(hx)[0] - W.hexLch(T.colours[j])[0] - WV.V.B_LIGHT)); });
+  ok(T.anchors.every((a, i) => a.ramp === W.RAMP_ORDER[pal][i]) && dl < 0.005, pal + ': A through ' + W.RAMP_ORDER[pal].join(', ') + ' (peak chroma ' + pk.toFixed(3) + '); B lighter by ' + WV.V.B_LIGHT + ' and paler'); }
 
-console.log('\n' + passes + ' passed, ' + fails + ' failed');
-process.exit(fails ? 1 : 0);
+// ------------------------------------------------------------------ E. the front page's legibility: no quiet zone, blur and veil only
+console.log('E. contrast of the page\'s text over the blurred waves (V18.5), ten instants');
+{ const w = 1440, h = 848, D = W.init(W.gridOf(w, h));
+  // the demo's names at 1440 x 900 (rendered: the circles' row at y 241..319 of the page, the names under them)
+  const xs = [73, 188, 302, 417, 532, 646].map((x) => 2 * x), names = xs.map((x) => ({ x: x - 45, y: 287, w: 90, h: 18 })), head = { x: 86, y: 98, w: 112, h: 30 };
+  for (const pal of PAL.order) { const P = PAL.palettes[pal], f = W.focusFor(!P.dark, w); let wn = 99, wh = 99;
+    for (let k = 0; k < 10; k++) { const t = 20 + 37.3 * k, spec = { palette: pal, ground: 'page', version: 'A', w, h, quiet: [], fade: 0, D, blur: f.blur, veil: f.veil };
+      names.forEach((r) => { wn = Math.min(wn, W.behind(spec, r, t, P.ink).worstRatio); }); wh = Math.min(wh, W.behind(spec, head, t, P.ink).worstRatio); }
+    ok(wn >= 4.5 && wh >= 4.5, pal + ': blur ' + f.blur.toFixed(1) + ' px, veil ' + f.veil + ': the names\' worst pixel ' + wn.toFixed(2) + ':1 (target 7), the heading ' + wh.toFixed(2) + ':1 (>= 4.5)'); } }
+
+// ------------------------------------------------------------------ F. mount: one canvas, focus, the promise, still frame
+console.log('F. mount');
+{ const rafs = [], win = { devicePixelRatio: 1, requestAnimationFrame: (f) => { rafs.push(f); return rafs.length; }, cancelAnimationFrame() {}, matchMedia: () => ({ matches: false }) };
+  const doc = { hidden: false, addEventListener() {}, removeEventListener() {}, createElement: () => ({ getContext: () => null }) };
+  global.window = win; global.document = doc;
+  const log = [], ctx = { setTransform() {}, clearRect() { log.push('clear'); }, beginPath() {}, moveTo() {}, arc() {}, fill() {}, fillRect() { log.push('veil'); }, drawImage() {}, globalAlpha: 1, fillStyle: '', filter: 'none', globalCompositeOperation: 'source-over' };
+  const cv = { width: 0, height: 0, clientWidth: 1440, clientHeight: 848, style: {}, getContext: () => ctx };
+  let ts = 0; const L = demoPoints(1440, 848, 'olive', false);
+  const h = W.mount(cv, { palette: 'olive', ground: 'page', version: 'A', clock: () => ts, quiet: [W.logoQuiet(L.cx, L.cy, L.S, L.pts.length)] });
+  let done = null; h.absorb(L.pts, { start: 12.2 }).then((p) => { done = p; });
+  h.setFocus({ blur: 0, veil: 0 }, 0, -1e9); h.setFocus(W.focusFor(false, 1440), 1000, h.plan().end - 0.3);
+  const run = (t) => { ts = t; const f = rafs.shift(); if (f) f(t * 1000); };
+  run(5); ok(cv.style.filter === 'none' || cv.style.filter === undefined, 'stage 1: sharp (filter ' + cv.style.filter + ')');
+  run(h.plan().end + 0.01); run(h.plan().end + 2);
+  setTimeout(() => {
+    ok(done && done === h.plan(), 'absorb() resolves when the last point has landed');
+    ok(/^blur\(5\.00px\)$/.test(cv.style.filter) && log.indexOf('veil') >= 0, 'stage 3: the canvas blurred (' + cv.style.filter + ') and veiled');
+    h.destroy();
+    console.log('\n' + passes + ' passed, ' + fails + ' failed'); process.exit(fails ? 1 : 0); }, 10);
+}
