@@ -1,635 +1,176 @@
 {
  "frame": "Embeddings.dc.html",
- "data": "The layout's own illustrative arrays (a seeded script makes them: 800 held-out simulations, two recordings of 40 and 24 windows, an embedding of 32 numbers). The synthetic project's embeddings exist only on the cluster, so the tutorial uses these arrays; their four examples show a good fit and three ways a fit fails.",
+ "data": "The layout's own illustrative arrays (a seeded script makes them: 800 held-out simulations, two recordings of 40 and 24 windows, an embedding of 32 numbers); the synthetic project's embeddings exist only on the cluster.",
  "tours": [
   {
    "id": "read",
-   "title": "Reading the map",
+   "title": "Reading the map and the test",
    "minutes": 4,
-   "about": "the map, its fidelity, the test and its verdict, an example that fails",
+   "about": "run the steps, read the map and the test, see a failing example",
    "steps": [
     {
-     "target": "centre",
-     "title": "Start",
+     "target": "card-run",
+     "title": "The Run card",
      "text": {
-      "guided": "The tour shows the Guided layer: the map and the test. Press \"Do it for me\" or choose Guided in Settings.",
-      "standard": "The tour starts in the Guided layer, where the layout shows its two main pictures: the map and the discrepancy test.",
-      "expert": "Guided shows the map with its fidelity and the test with its verdict; the other layers add panels.",
-      "author": "Guided shows the map with its fidelity and the test with its verdict; the other layers add panels."
+      "guided": "Everything this layout computes starts here.",
+      "standard": "The route, Run, the progress and the problems; the checklist opens from the steps' count.",
+      "expert": "Five steps: the projections, the test, the witness, the null-referenced map, the neighbours.",
+      "author": "Five steps: the projections, the test, the witness, the null-referenced map, the neighbours."
+     }
+    },
+    {
+     "target": "run-go",
+     "title": "Run",
+     "text": {
+      "guided": "Run computes the checked steps.",
+      "standard": "Run computes every checked step on this computer, with the parameters as they stand.",
+      "expert": "Each step keeps the values it ran with; a later change makes it stale, never recomputes it silently.",
+      "author": "Each step keeps the values it ran with; a later change makes it stale, never recomputes it silently."
      },
-     "action": "setGuided",
-     "expect": "isGuided"
+     "action": "runAll",
+     "expect": "ran"
     },
     {
      "target": "panel-map",
      "title": "The map",
      "text": {
-      "guided": "Each mark is one window of the recording. The shaded cloud is where the simulations the networks learned from fall.",
-      "standard": "The recording's windows (marks) on the cloud of held-out simulated windows (shaded by density), both passed through the same encoder and projected on a plane.",
-      "expert": "Real embeddings and the held-out simulated embeddings of the same encoder, projected on a plane of the pooled cloud; the simulations as a Gaussian kernel density in one sequential ramp.",
-      "author": "Real embeddings and the held-out simulated embeddings of the same encoder, projected on a plane of the pooled cloud; the simulations as a Gaussian kernel density in one sequential ramp."
+      "guided": "Each dot is one window of the recording; the shading is where the simulations fall.",
+      "standard": "The real windows on the density of the held-out simulations, projected on the chosen axes.",
+      "expert": "PCA, the contrast axes or t-SNE, in one, two or three dimensions.",
+      "author": "PCA, the contrast axes or t-SNE, in one, two or three dimensions."
      }
     },
     {
-     "target": "fid-map",
-     "title": "Its fidelity",
+     "target": "dim-map-3",
+     "title": "One, two or three dimensions",
      "text": {
-      "guided": "This number says how much of the picture the flat map keeps. Less than all: some differences are hidden.",
-      "standard": "The share of the variance the plane holds. The rest lies in directions the map cannot show.",
-      "expert": "var_frac of the pooled cloud for a linear plane; trustworthiness at k = 10 for t-SNE. It reports where the points are, not whether a difference is visible.",
-      "author": "var_frac of the pooled cloud (npe_misspec._project_2d); trustworthiness from sklearn.manifold.trustworthiness at k = 10."
+      "guided": "Choose 1D, 2D or 3D; in 3D, drag to turn the picture.",
+      "standard": "In 3D the simulated density lies on the floor and the windows above it.",
+      "expert": "Drag orbits, Alt+drag pans, the wheel zooms, Shift+drag selects.",
+      "author": "Drag orbits, Alt+drag pans, the wheel zooms, Shift+drag selects."
      }
     },
     {
-     "target": "verdict-map",
-     "title": "How far to trust it",
+     "target": "status-map",
+     "title": "How much the picture keeps",
      "text": {
-      "guided": "This line, worked out from the number above, says what the map can and cannot be used for.",
-      "standard": "The line under the head is computed from the fidelity: what may be read on this map and what may not.",
-      "expert": "Rules: at least 70 % \"most of the spread\", 40 to 70 % \"part\", below 40 % \"little\"; t-SNE: 0.9 trustworthiness; a collapsed embedding (effective rank below 2) overrides them.",
-      "author": "Rules: at least 70 % \"most of the spread\", 40 to 70 % \"part\", below 40 % \"little\"; t-SNE: 0.9 trustworthiness; a collapsed embedding (effective rank below 2) overrides them."
+      "guided": "This icon says how far the map can be trusted.",
+      "standard": "Its popover gives the variance held in 1, 2 and 3 dimensions, or the trustworthiness for t-SNE.",
+      "expert": "A collapsed embedding flags it.",
+      "author": "A collapsed embedding flags it."
      }
     },
     {
-     "target": "map-proj",
-     "title": "Another plane",
+     "target": "info-test",
+     "title": "What the test says",
      "text": {
-      "guided": "Choose the contrast plane: its first axis points from the recordings to the simulations.",
-      "standard": "The contrast plane puts the difference of the two means on its first axis, so a shift shows by construction.",
-      "expert": "Contrast: a1 = normalised difference of the arm means, a2 = leading direction of the pooled cloud orthogonal to it. Expect a lower var_frac than PCA.",
-      "author": "Contrast: a1 = normalised difference of the arm means, a2 = leading direction of the pooled cloud orthogonal to it. Expect a lower var_frac than PCA."
-     },
-     "action": "projContrast",
-     "expect": "isContrast"
-    },
-    {
-     "target": "panel-test",
-     "title": "The test",
-     "text": {
-      "guided": "The grey bars are how far simulations are from other simulations. The black line is this recording.",
-      "standard": "The null distribution (one simulated window against the reference simulations, repeated) and the recording's statistic; the ticks under the axis are its windows.",
-      "expert": "Squared MMD, biased, summed Gaussian kernels at 0.25 to 4 times the median distance; the null from the disjoint simulated pool; p = (#null >= t + 1) / (B + 1); medians over the windows.",
-      "author": "Squared MMD, biased, summed Gaussian kernels at 0.25 to 4 times the median distance; the null from the disjoint simulated pool; p = (#null >= t + 1) / (B + 1); medians over the windows."
-     }
-    },
-    {
-     "target": "verdict-test",
-     "title": "Its verdict",
-     "text": {
-      "guided": "This line says whether the recording looks like the simulations.",
-      "standard": "The verdict is computed from the p-value and from the count of flagged windows against what chance allows.",
-      "expert": "p_group < 0.05: a displacement in bulk; otherwise more flagged windows than the binomial 95 % quantile: a support failure; else consistent.",
-      "author": "p_group < 0.05: a displacement in bulk; otherwise more flagged windows than the binomial 95 % quantile: a support failure; else consistent."
+      "guided": "The \"i\" of each panel holds its result and how to read it.",
+      "standard": "This result, what it is, how to read it and its sources.",
+      "expert": "Expert adds the estimator, the code and the keys.",
+      "author": "Expert adds the estimator, the code and the keys."
      }
     },
     {
      "target": "view-example",
      "title": "A failing example",
      "text": {
-      "guided": "Choose \"Displaced in bulk\": every window has moved away from the simulations.",
-      "standard": "The example switch shows how each picture looks when the model does not fit: here every window is displaced.",
-      "expert": "Mode 1 of the witness guide: the whole real arm displaced from the simulated bulk.",
-      "author": "Mode 1 of the witness guide: the whole real arm displaced from the simulated bulk."
+      "guided": "Choose \"Displaced in bulk\", then run again.",
+      "standard": "The example switch shows each picture when the model does not fit; the panels turn stale until the run is repeated.",
+      "expert": "Mode 1 of the witness guide.",
+      "author": "Mode 1 of the witness guide."
      },
-     "action": "exBulk",
+     "action": "bulk",
      "expect": "isBulk"
-    },
-    {
-     "target": "status-test",
-     "title": "The verdict, always in view",
-     "text": {
-      "guided": "The status bar repeats the test's verdict. Click it for the test's information.",
-      "standard": "The status bar keeps the recording, the example and the verdict in view.",
-      "expert": "The status bar's verdict is the open recording's.",
-      "author": "The status bar's verdict is the open recording's."
-     }
-    },
-    {
-     "target": "info-map",
-     "title": "Why a panel is there",
-     "text": {
-      "guided": "Press \"i\" on a panel: why it is shown and where the idea comes from.",
-      "standard": "Each panel's \"i\" gives why it is shown, its source, and how it is computed.",
-      "expert": "The \"i\" adds the code that computes it at the expert layer, the arrays and keys at the author layer.",
-      "author": "The \"i\" adds the code that computes it at the expert layer, the arrays and keys at the author layer."
-     },
-     "action": "infoMap",
-     "expect": "infoMap"
-    },
-    {
-     "target": "encoder",
-     "title": "Conditional on the encoder",
-     "text": {
-      "guided": "Every picture here depends on the trained encoder named in the top bar.",
-      "standard": "Every embedding figure is conditional on the encoder that produced it: the top bar names the model file and the member shown.",
-      "expert": "One member's encoder of the ensemble of five; another member gives another space.",
-      "author": "One member's encoder of the ensemble of five; another member gives another space."
-     }
     }
    ]
   },
   {
-   "id": "where",
-   "title": "Where the difference lies",
-   "minutes": 5,
-   "about": "a support failure, the windows in time, selecting on the map, the pair plots",
+   "id": "time",
+   "title": "Windows in time",
+   "minutes": 3,
+   "about": "the path, the time navigator and the selection",
    "steps": [
     {
-     "target": "centre",
-     "title": "Start",
+     "target": "view-presets",
+     "title": "The overview",
      "text": {
-      "guided": "The tour moves to the Standard layer, where every main panel is shown.",
-      "standard": "The Standard layer adds the pair plots, the effective rank, the path in time and the neighbours.",
-      "expert": "Standard: all main panels, preset Overview.",
-      "author": "Standard: all main panels, preset Overview."
+      "guided": "Choose the \"Overview\" preset: the test, the map and the path.",
+      "standard": "Presets lay the panels out for a question.",
+      "expert": "Overview is offered from the Standard layer.",
+      "author": "Overview is offered from the Standard layer."
      },
-     "action": "setStandard",
-     "expect": "isStandard"
+     "action": "overview"
     },
     {
      "target": "view-example",
      "title": "Outside the support",
      "text": {
-      "guided": "Choose \"Outside the support\": a stretch of the recording leaves the simulations.",
-      "standard": "In this example most windows fit, but a stretch of them lies where no simulation goes.",
-      "expert": "Mode 2: the bulks overlap and a few real windows sit outside the simulated support.",
-      "author": "Mode 2: the bulks overlap and a few real windows sit outside the simulated support."
+      "guided": "Choose \"Outside the support\" and run.",
+      "standard": "A stretch of the recording leaves the simulations.",
+      "expert": "Mode 2: a few windows beyond the simulated support.",
+      "author": "Mode 2: a few windows beyond the simulated support."
      },
-     "action": "exSupport",
+     "action": "support",
      "expect": "isSupport"
     },
     {
-     "target": "panel-test",
-     "title": "Passes, yet windows are flagged",
-     "text": {
-      "guided": "The recording as a whole passes, but some windows are flagged (long red ticks).",
-      "standard": "The median p-value passes, while more windows are flagged than chance allows: the verdict calls it a support failure.",
-      "expert": "The group-level test (median over windows) has little power against a few outlying windows; the count of flags against the binomial quantile catches them.",
-      "author": "The group-level test (median over windows) has little power against a few outlying windows; the count of flags against the binomial quantile catches them."
-     }
-    },
-    {
      "target": "panel-path",
-     "title": "The windows in time",
+     "title": "The path in time",
      "text": {
-      "guided": "Each window's position on the map, along the recording. Red marks on the strip below are flagged windows.",
-      "standard": "The two coordinates of each window on the map's plane against time; the strip below spans the whole recording.",
-      "expert": "The strip's profile is each window's statistic; its shades the extraction's windows; red ticks the flagged ones.",
-      "author": "The strip's profile is each window's statistic; its shades the extraction's windows; red ticks the flagged ones."
+      "guided": "The windows joined in time; red ones are flagged.",
+      "standard": "The strip under it is the whole recording; drag on it to choose a stretch.",
+      "expert": "The selection is the kit's: the map, the path and the strip share it.",
+      "author": "The selection is the kit's: the map, the path and the strip share it."
      }
-    },
-    {
-     "target": "timenav",
-     "title": "Choose a time range",
-     "text": {
-      "guided": "Drag on the strip to choose a stretch of the recording; its windows light up on the map.",
-      "standard": "Drag the window, its edges, or draw a new one; the wheel zooms; a double-click returns to the whole recording.",
-      "expert": "Keyboard: arrows move the window by one window, Shift with arrows resizes it, Home and End go to the ends.",
-      "author": "Keyboard: arrows move the window by one window, Shift with arrows resizes it, Home and End go to the ends."
-     },
-     "action": "navSome",
-     "expect": "navSet"
     },
     {
      "target": "panel-map",
-     "title": "The chosen windows on the map",
+     "title": "The same windows on the map",
      "text": {
-      "guided": "The chosen windows keep their colour and a ring; the others fade.",
-      "standard": "The selection is one for the layout: the map, the path and the test's ticks show it.",
-      "expert": "The selection is kept per example and plane.",
-      "author": "The selection is kept per example and plane."
-     }
-    },
-    {
-     "target": "cv-map",
-     "title": "Select on the map",
-     "text": {
-      "guided": "Drag a rectangle on the map around some windows: their times are marked on the strip.",
-      "standard": "A rectangle on the map selects windows; their times are shaded on the navigator.",
-      "expert": "Click a window to choose it for the neighbours; Escape clears the selection.",
-      "author": "Click a window to choose it for the neighbours; Escape clears the selection."
+      "guided": "Selected windows are ringed on the map too.",
+      "standard": "Shift+drag a rectangle on the map to select; their times show on the strip.",
+      "expert": "Selection works in every dimension.",
+      "author": "Selection works in every dimension."
      },
-     "action": "rectSome",
-     "expect": "rectSet"
-    },
-    {
-     "target": "map-arrays",
-     "title": "Which windows are shown",
-     "text": {
-      "guided": "Show or hide the second recording's windows.",
-      "standard": "The open recording is always shown; another recording's windows can be added to compare cultures.",
-      "expert": "The planes are computed once on the pooled cloud of every recording, so hiding one does not move the others.",
-      "author": "The planes are computed once on the pooled cloud of every recording, so hiding one does not move the others."
-     }
-    },
-    {
-     "target": "view-presets",
-     "title": "The pair plots",
-     "text": {
-      "guided": "Choose the \"Structure\" arrangement: the pair plots beside the effective rank.",
-      "standard": "Presets lay the panels out for a question; \"Structure\" puts the pair plots beside the effective rank.",
-      "expert": "The presets are this layout's own.",
-      "author": "The presets are this layout's own."
-     },
-     "action": "presetStructure",
-     "expect": "hasPairs"
-    },
-    {
-     "target": "panel-pairs",
-     "title": "Four directions, pair by pair",
-     "text": {
-      "guided": "Each small square is another flat view. A window outside the dots in any square is unusual.",
-      "standard": "The four leading directions pair by pair, simulations as dots, windows as marks; the diagonal compares the two densities.",
-      "expert": "A corner plot of the four leading principal directions of the pooled cloud.",
-      "author": "A corner plot of the four leading principal directions of the pooled cloud."
-     }
-    },
-    {
-     "target": "map-color",
-     "title": "Colour by flag",
-     "text": {
-      "guided": "Colour the windows by whether the test flagged them.",
-      "standard": "Windows can be coloured by time, culture, condition or flag; the shape always tells the recordings apart.",
-      "expert": "Flagged: own p < 0.05 against the null of single simulated windows.",
-      "author": "Flagged: own p < 0.05 against the null of single simulated windows."
-     },
-     "action": "colorFlag",
-     "expect": "isFlag"
-    }
-   ]
-  },
-  {
-   "id": "trust",
-   "title": "Can the picture be believed",
-   "minutes": 5,
-   "about": "t-SNE, the witness and its null, a collapsed embedding, the effective rank, the neighbours",
-   "steps": [
-    {
-     "target": "centre",
-     "title": "Start",
-     "text": {
-      "guided": "The tour moves to the Expert layer.",
-      "standard": "The Expert layer adds the witness, the null-referenced map and t-SNE.",
-      "expert": "Expert: the witness and its null map, t-SNE, the per-bandwidth scope.",
-      "author": "Expert: the witness and its null map, t-SNE, the per-bandwidth scope."
-     },
-     "action": "setExpert",
-     "expect": "isExpert"
-    },
-    {
-     "target": "map-proj",
-     "title": "t-SNE",
-     "text": {
-      "guided": "Choose t-SNE: a map that bends space to keep neighbours together.",
-      "standard": "t-SNE is non-linear: it keeps neighbourhoods and loses distances; it was computed offline and stored.",
-      "expert": "Perplexity 30, PCA initialisation, seed fixed; no inverse map, so no witness on it.",
-      "author": "Perplexity 30, PCA initialisation, seed fixed; no inverse map, so no witness on it."
-     },
-     "action": "projTsne",
-     "expect": "isTsne"
-    },
-    {
-     "target": "fid-map",
-     "title": "Its fidelity",
-     "text": {
-      "guided": "For t-SNE the number is how many of a window's neighbours on the map are true neighbours.",
-      "standard": "Trustworthiness at k = 10: 1 when every map neighbour is a true neighbour.",
-      "expert": "sklearn.manifold.trustworthiness on the pooled cloud and its layout.",
-      "author": "sklearn.manifold.trustworthiness on the pooled cloud and its layout."
-     }
-    },
-    {
-     "target": "map-proj",
-     "title": "Back to a linear plane",
-     "text": {
-      "guided": "Return to the PCA plane.",
-      "standard": "The witness needs a linear plane: choose PCA.",
-      "expert": "A linear plane has an exact lift back into the embedding.",
-      "author": "A linear plane has an exact lift back into the embedding."
-     },
-     "action": "projPca",
-     "expect": "isPca"
-    },
-    {
-     "target": "view-presets",
-     "title": "The witness",
-     "text": {
-      "guided": "Choose the \"Witness\" arrangement.",
-      "standard": "The witness shows where on the plane the two clouds disagree.",
-      "expert": "g = mean kernel to the reference simulations minus mean kernel to the windows, on the lifted plane.",
-      "author": "g = mean kernel to the reference simulations minus mean kernel to the windows, on the lifted plane."
-     },
-     "action": "presetWitness",
-     "expect": "hasWitness"
-    },
-    {
-     "target": "panel-witness",
-     "title": "Simulation-dense and real-dense",
-     "text": {
-      "guided": "One colour where simulations crowd and the recording does not; the other colour where the recording is and simulations are not.",
-      "standard": "Positive: simulation-dense; negative: real-dense; the line is zero. The head gives the slice fidelity, the verdict whether the plane may be read.",
-      "expert": "A slice, not a marginal: the discarded coordinates are held at the pooled mean. Faithful iff rho >= 0.9 and some bandwidth resolves the data.",
-      "author": "A slice, not a marginal: the discarded coordinates are held at the pooled mean. Faithful iff rho >= 0.9 and some bandwidth resolves the data."
-     }
-    },
-    {
-     "target": "wview",
-     "title": "Against the null",
-     "text": {
-      "guided": "Switch to \"Against the null\": the same field in units of what simulations alone produce.",
-      "standard": "The observed field in null standard deviations; the lines are the 95 % thresholds for the whole plane.",
-      "expert": "Family-wise thresholds from the maximum over the plane in each of 200 null draws; separate negative and positive thresholds.",
-      "author": "Family-wise thresholds from the maximum over the plane in each of 200 null draws; separate negative and positive thresholds."
-     },
-     "action": "witnessNull",
-     "expect": "isNull"
-    },
-    {
-     "target": "view-example",
-     "title": "A collapsed embedding",
-     "text": {
-      "guided": "Choose \"Collapsed embedding\".",
-      "standard": "In this example the encoder squeezes everything onto about one direction.",
-      "expert": "Effective rank near 1.",
-      "author": "Effective rank near 1."
-     },
-     "action": "exCollapsed",
-     "expect": "isCollapsed"
-    },
-    {
-     "target": "verdict-map",
-     "title": "Maps that agree for no reason",
-     "text": {
-      "guided": "Every map now shows the same line. The layout says that this agreement proves nothing.",
-      "standard": "When the embedding has collapsed, PCA, contrast and t-SNE agree because there is only one direction left, and the test passes for the same reason.",
-      "expert": "A collapsed embedding makes a pass weak evidence while a rejection stays decisive.",
-      "author": "A collapsed embedding makes a pass weak evidence while a rejection stays decisive."
-     }
-    },
-    {
-     "target": "view-presets",
-     "title": "The effective rank",
-     "text": {
-      "guided": "Choose the \"Structure\" arrangement.",
-      "standard": "Structure shows the pair plots and the effective rank.",
-      "expert": "Structure.",
-      "author": "Structure."
-     },
-     "action": "presetStructureR",
-     "expect": "hasRank"
-    },
-    {
-     "target": "panel-rank",
-     "title": "How many directions",
-     "text": {
-      "guided": "The curve rises at once when the embedding has collapsed.",
-      "standard": "Cumulative share of variance against the number of directions, simulations and this recording; the dashed line is an isotropic embedding.",
-      "expert": "Effective rank: (sum of eigenvalues) squared over the sum of their squares, the participation ratio.",
-      "author": "Effective rank: (sum of eigenvalues) squared over the sum of their squares, the participation ratio."
-     }
-    },
-    {
-     "target": "view-presets",
-     "title": "The neighbours",
-     "text": {
-      "guided": "Choose the \"Neighbours\" arrangement.",
-      "standard": "The nearest simulations of one window.",
-      "expert": "Neighbours.",
-      "author": "Neighbours."
-     },
-     "action": "presetNeighbours",
-     "expect": "hasNbrs"
-    },
-    {
-     "target": "ov-nbrs",
-     "title": "On the map",
-     "text": {
-      "guided": "Show the chosen window's nearest simulations on the map.",
-      "standard": "The chosen window (a ring) and its five nearest simulations (diamonds) are drawn on the map.",
-      "expert": "Euclidean distance in all 32 dimensions; their traces are not available yet: the model file does not hold the simulated windows.",
-      "author": "Euclidean distance in all 32 dimensions; their traces are not available yet: the model file does not hold the simulated windows."
-     },
-     "action": "chooseFar",
-     "expect": "nbrsOn"
-    },
-    {
-     "target": "panel-nbrs",
-     "title": "How near is near",
-     "text": {
-      "guided": "If even the nearest simulation is far, nothing simulated looks like this window.",
-      "standard": "The neighbours' distances against the simulations' own nearest distance, and where their parameters sit in the prior's range.",
-      "expert": "The parameters are shown in prior units (0 lower bound, 1 upper); their names are the model file's.",
-      "author": "The parameters are shown in prior units (0 lower bound, 1 upper); their names are the model file's."
-     }
+     "action": "selectRun",
+     "expect": "selected"
     }
    ]
   },
   {
    "id": "shell",
-   "title": "Settings, pages and menus",
+   "title": "Information, parameters, configuration",
    "minutes": 3,
-   "about": "the settings menu, the rail's pages, the right menu, expanding a panel",
+   "about": "the panels' buttons, the parameters and where they are written",
    "steps": [
     {
-     "target": "settings-open",
-     "title": "Settings",
+     "target": "params-test",
+     "title": "Parameters",
      "text": {
-      "guided": "Open the settings menu.",
-      "standard": "The settings menu holds the layer, the explanations, motion and the palette.",
-      "expert": "The same menu in every layout.",
-      "author": "The same menu in every layout."
-     },
-     "action": "openSettings",
-     "expect": "setOpen"
-    },
-    {
-     "target": "settings-menu",
-     "title": "Layers",
-     "text": {
-      "guided": "Each layer says what it adds.",
-      "standard": "Guided: the map, its fidelity and the verdict; Standard adds the other main panels; Expert the witness and t-SNE; Author the names of the arrays and the code.",
-      "expert": "Escape, a click outside or the gear closes it; arrows move between its items.",
-      "author": "Escape, a click outside or the gear closes it; arrows move between its items."
+      "guided": "The sliders icon holds the parameters of this picture.",
+      "standard": "Each row: the value, its default and the configuration key it is written to.",
+      "expert": "A change marks the panel stale until the next run.",
+      "author": "A change marks the panel stale until the next run."
      }
     },
     {
-     "target": "settings-open",
-     "title": "Close it",
+     "target": "rail-config",
+     "title": "Configuration",
      "text": {
-      "guided": "Close the menu.",
-      "standard": "Close the menu with the gear or Escape.",
-      "expert": "Focus returns to the gear.",
-      "author": "Focus returns to the gear."
-     },
-     "action": "closeSettings",
-     "expect": "setClosed"
-    },
-    {
-     "target": "rail-settings",
-     "title": "The Settings page",
-     "text": {
-      "guided": "Open the Settings page from the rail.",
-      "standard": "The rail's pages: Settings and Arrangement; the tutorials at its foot.",
-      "expert": "Settings is read-only here: the values the stored results were computed with.",
-      "author": "Settings is read-only here: the values the stored results were computed with."
-     },
-     "action": "openPage",
-     "expect": "pageOpen"
-    },
-    {
-     "target": "page-settings",
-     "title": "What was computed with what",
-     "text": {
-      "guided": "The recording, the model and the values used.",
-      "standard": "Recording, model, and the computation's fixed values.",
-      "expert": "With Explanations on, each value has its \"i\".",
-      "author": "With Explanations on, each value has its \"i\"."
+      "guided": "Everything chosen here is written to the project's configuration.",
+      "standard": "The embeddings section of the configuration file, read-only, with Copy.",
+      "expert": "The names of the parameters are placeholders until the model's own are read.",
+      "author": "The names of the parameters are placeholders until the model's own are read."
      }
     },
     {
-     "target": "rail-arrange",
-     "title": "Arrangement",
+     "target": "card-view",
+     "title": "View",
      "text": {
-      "guided": "Open the Arrangement page.",
-      "standard": "Choose an arrangement, a preset, or place panels yourself.",
-      "expert": "Wide panels go only into wide slots.",
-      "author": "Wide panels go only into wide slots."
-     },
-     "action": "openArrange",
-     "expect": "arrOpen"
-    },
-    {
-     "target": "arr-thumbs",
-     "title": "Arrangements",
-     "text": {
-      "guided": "Each small picture is a way of dividing the screen.",
-      "standard": "Choosing one keeps the panels placed.",
-      "expert": "The twelve arrangements are shared with the other layouts.",
-      "author": "The twelve arrangements are shared with the other layouts."
-     }
-    },
-    {
-     "target": "sheet-close",
-     "title": "Close the page",
-     "text": {
-      "guided": "Close the page.",
-      "standard": "The panels take the room back.",
-      "expert": "Escape closes it too.",
-      "author": "Escape closes it too."
-     },
-     "action": "closePage",
-     "expect": "pageClosed"
-    },
-    {
-     "target": "rmenu-map-head",
-     "title": "The right menu",
-     "text": {
-      "guided": "Fold the Map card.",
-      "standard": "Each card folds to its heading; the menu folds to a strip of icons.",
-      "expert": "The Map and View cards.",
-      "author": "The Map and View cards."
-     },
-     "action": "collapseMap",
-     "expect": "mapCollapsed"
-    },
-    {
-     "target": "rmenu-map-head",
-     "title": "Unfold it",
-     "text": {
-      "guided": "Unfold the Map card.",
-      "standard": "Unfold it again.",
-      "expert": "Unfold.",
-      "author": "Unfold."
-     },
-     "action": "openMap",
-     "expect": "mapOpen"
-    },
-    {
-     "target": "view-panels",
-     "title": "Which panels",
-     "text": {
-      "guided": "Tick a panel to show it, untick to hide it.",
-      "standard": "Panels are placed in the first free slot that fits them.",
-      "expert": "A panel the layer does not offer is not listed.",
-      "author": "A panel the layer does not offer is not listed."
-     }
-    },
-    {
-     "target": "more-map",
-     "title": "A panel's options",
-     "text": {
-      "guided": "The three dots open the options of that panel only.",
-      "standard": "The map's own options: projection and colouring.",
-      "expert": "They repeat the Map card's two settings.",
-      "author": "They repeat the Map card's two settings."
-     },
-     "action": "moreMap",
-     "expect": "moreOpen"
-    },
-    {
-     "target": "more-map",
-     "title": "Close the options",
-     "text": {
-      "guided": "Close them.",
-      "standard": "Close them.",
-      "expert": "Escape closes them too.",
-      "author": "Escape closes them too."
-     },
-     "action": "moreClose",
-     "expect": "moreClosed"
-    },
-    {
-     "target": "expand-map",
-     "title": "Expand",
-     "text": {
-      "guided": "Expand the map to the whole centre.",
-      "standard": "A panel can take the whole centre.",
-      "expert": "Back returns to the arrangement.",
-      "author": "Back returns to the arrangement."
-     },
-     "action": "expandMap",
-     "expect": "zoomed"
-    },
-    {
-     "target": "expand-map",
-     "title": "Back",
-     "text": {
-      "guided": "Return to the panels.",
-      "standard": "Back to the arrangement.",
-      "expert": "Escape works too.",
-      "author": "Escape works too."
-     },
-     "action": "back",
-     "expect": "notZoomed"
-    },
-    {
-     "target": "rec-chooser",
-     "title": "The recording",
-     "text": {
-      "guided": "Choose which recording is open.",
-      "standard": "The open recording's windows are tested, drawn on the path and chosen from.",
-      "expert": "Each recording has its own test; the planes are shared.",
-      "author": "Each recording has its own test; the planes are shared."
-     }
-    },
-    {
-     "target": "link-viewer",
-     "title": "Back to the viewer",
-     "text": {
-      "guided": "This link returns to the front page.",
-      "standard": "The Viewer link returns to the front page.",
-      "expert": "Main.dc.html.",
-      "author": "Main.dc.html."
-     }
-    },
-    {
-     "target": "tutorials",
-     "title": "The tutorials",
-     "text": {
-      "guided": "The tours are here, at the foot of the rail.",
-      "standard": "The last button of the rail lists the tours.",
-      "expert": "Four tours.",
-      "author": "Four tours."
+      "guided": "Which panels, the presets and the example.",
+      "standard": "Presets lay the panels out for a question; Witness is offered from Expert up.",
+      "expert": "Sizes and cameras belong to the arrangement, not the configuration.",
+      "author": "Sizes and cameras belong to the arrangement, not the configuration."
      }
     }
    ]

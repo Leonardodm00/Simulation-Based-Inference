@@ -1,64 +1,54 @@
-"""Writes the render scenarios of the Embeddings layout (one per layer, the three sizes; and a walk of the examples).
-Usage: python3 make_scenarios.py ; then, in /home/claude/work/proto/render:
-  flock /tmp/heavy.lock node render.js <this folder>/sc_<layer>.json --out <out>/<layer>"""
+"""Writes the Embeddings layout's render scenarios (the kit demo's form): sc_walk.json (the screens of the report at
+1440 x 900) and sc_<layer>.json (each layer at the three sizes: rest, running, ran, each popover kind, the rail's pages,
+the Run panel on both routes, a splitter dragged, the dimensions, the examples).
+Usage: python3 make_scenarios.py [frame]; then in the render tool's folder:
+flock /tmp/heavy.lock node render.js <this folder>/sc_<name>.json --out <out>/<name>"""
 import json
 import os
+import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__)) + '/'
-FRAME = '/home/claude/work/frames_d232/emb/Embeddings.dc.html'
-SIZES = ['1440x900', '1280x800', '1100x760']
+FRAME = sys.argv[1] if len(sys.argv) > 1 else '/home/claude/work/frames_d232/emb/Embeddings.dc.html'
+I = 'window.__dc.inst'
+STEPS = ['load', 'test', 'witness', 'nullmap', 'nbrs']
+FREEZE = "(function(){var c=%s;c._hostExtra={timer:{set:function(){return 0},clear:function(){}}};c.setState({runSel:{%s}},function(){c._runGo()});return 1})()" % (I, ','.join('%s:true' % s for s in STEPS))
+THAW = "(function(){var c=%s;c._hostExtra=null;%sc.setState({running:null});return 1})()" % (I, ''.join("c._compute('%s','local');" % s for s in STEPS))
 
 
-def st(name, **k):
-    d = {'name': name}
+def S(name, **k):
+    d = {'name': name, 'screenshot': True, 'audit': True}
     d.update(k)
     return d
 
 
-SA = {'screenshot': True, 'audit': True}
-for L in ('guided', 'standard', 'expert', 'author'):
-    steps = [st('rest', wait='idle', **SA),
-             st('settings', click='tour:settings-open', check={'exists': ['tour:settings-menu']}, **SA),
-             st('close', key='Escape', check={'absent': ['tour:settings-menu']}),
-             st('info', click='tour:info-map', check={'exists': ['tour:bar-card']}, **SA),
-             st('info-close', key='Escape', check={'absent': ['tour:bar-card']}),
-             st('more', click='tour:more-map', check={'exists': ['tour:popover']}, **SA),
-             st('more-close', key='Escape'),
-             st('bulk', click='tour:chip-bulk', **SA),
-             st('support', click='tour:chip-support', **SA),
-             st('collapsed', click='tour:chip-collapsed', **SA),
-             st('well', click='tour:chip-well'),
-             st('contrast', click='tour:chip-contrast', **SA),
-             st('flag', click='tour:chip-flag', **SA),
-             st('page-settings', click='tour:rail-settings', check={'exists': ['tour:page-settings']}, **SA),
-             st('page-arrange', click='tour:rail-arrange', check={'exists': ['tour:page-arrange']}, **SA),
-             st('page-tours', click='tour:tutorials', check={'exists': ['tour:tour-list']}, **SA),
-             st('page-close', click='tour:sheet-close'),
-             st('rm-strip', click='tour:rmenu-collapse', check={'exists': ['tour:rmenu-strip']}, **SA),
-             st('rm-open', click='tour:rmenu-expand'),
-             st('expand', click='tour:expand-map', **SA),
-             st('back', click='tour:expand-map')]
+def layer_steps(L, expert):
+    st = [S('rest'), S('running', eval=FREEZE, wait=600), {'eval': THAW}, S('ran', wait='idle'),
+          S('info', click='tour:info-map'), {'key': 'Escape'},
+          S('params', click='tour:params-test'), {'key': 'Escape'},
+          S('status', click='tour:status-test'), {'key': 'Escape'},
+          S('more', click='tour:more-map'), {'key': 'Escape'},
+          S('map-1d', click='tour:dim-map-1'), S('map-3d', click='tour:dim-map-3'), {'click': 'tour:dim-map-2'},
+          S('arrange', click='tour:rail-arrange'), S('config', click='tour:rail-config'), S('tours', click='tour:rail-tours'), {'click': 'tour:sheet-close'},
+          S('runpanel', click='tour:run-open'), {'key': 'Escape'},
+          {'click': 'tour:route-hpc'}, S('runpanel-hpc', click='tour:run-open'), {'key': 'Escape'}, {'click': 'tour:route-local'},
+          S('split', eval="(function(){var c=%s;c.setState({dragKey:'root:0'});c._moveSplit('root',0,-90);return 1})()" % I), {'eval': "%s.setState({dragKey:null})" % I},
+          S('settings', click='tour:settings-open'), {'key': 'Escape'},
+          S('bulk', eval="(function(){var c=%s;c.setState({ex:'bulk'},function(){c._runGo()});return 1})()" % I, wait=12000, waitMax=30000),
+          S('tsne', eval="%s.setState({more:{map:{space:'tsne',by:'flag'}}})" % I),
+          S('expanded', click='tour:expand-map'), {'click': 'tour:expand-map'}]
     if L != 'guided':
-        steps += [st('neighbours', click='tour:preset-neighbours', **SA), st('ov-nbrs', click='tour:ov-nbrs', **SA),
-                  st('structure', click='tour:preset-structure', **SA), st('overview', click='tour:preset-overview', **SA),
-                  st('expand-path', click='tour:expand-path', **SA), st('back-path', click='tour:expand-path'),
-                  st('support2', click='tour:chip-support', **SA), st('expand-test', click='tour:expand-test', **SA), st('back-test', click='tour:expand-test')]
-    if L in ('expert', 'author'):
-        steps += [st('witness', click='tour:preset-witness', **SA), st('wview-z', click='tour:wview-z', **SA), st('bulk2', click='tour:chip-bulk', **SA),
-                  st('more-witness', click='tour:more-witness', check={'exists': ['tour:popover']}, **SA), st('more-witness-close', key='Escape'),
-                  st('tsne', click='tour:chip-tsne', **SA), st('tsne-collapsed', click='tour:chip-collapsed', **SA)]
-    sc = {'frame': FRAME, 'sizes': SIZES, 'props': {'layer': L}, 'steps': steps}
-    json.dump(sc, open(HERE + 'sc_%s.json' % L, 'w'), indent=1)
-    print('sc_%s.json' % L, len(steps), 'steps')
-# the tour walk, at one size: every step of the four tours, "Do it for me" where there is an action
-walk = [st('rest', wait='idle')]
-T = json.load(open(HERE + '../embeddings.tours.json'))
-for t in T['tours']:
-    walk.append(st(t['id'] + '-open', click='tour:tutorials'))
-    walk.append(st(t['id'] + '-start', click='text:' + t['title'], **SA))
-    for i, s in enumerate(t['steps']):
-        if s.get('action') and i > 0:   # the first step's action runs when the tour starts
-            walk.append(st('%s-%02d-do' % (t['id'], i), click='text:Do it for me'))
-        walk.append(st('%s-%02d' % (t['id'], i), click='text:Next' if i < len(t['steps']) - 1 else 'text:Finish', **({'screenshot': True, 'audit': True} if i % 3 == 0 else {})))
-json.dump({'frame': FRAME, 'sizes': ['1440x900'], 'props': {'layer': 'guided'}, 'steps': walk}, open(HERE + 'sc_tours.json', 'w'), indent=1)
-print('sc_tours.json', len(walk), 'steps')
+        st += [S('overview', eval="%s.renderVals().arrPresets.filter(function(p){return p.title==='Overview'})[0].pick()" % I), S('support', eval="(function(){var c=%s;c.setState({ex:'support'},function(){c._runGo()});return 1})()" % I, wait=12000, waitMax=30000),
+               S('select', eval="%s.kitSelect(['w1_21','w1_22','w1_23','w1_24','w1_25','w1_26','w1_27','w1_28'],'set')" % I),
+               S('space', eval="%s.renderVals().arrPresets.filter(function(p){return p.title==='The space'})[0].pick()" % I), S('collapsed', eval="(function(){var c=%s;c.setState({ex:'collapsed'},function(){c._runGo()});return 1})()" % I, wait=12000, waitMax=30000),
+               S('neighbours', eval="%s.renderVals().arrPresets.filter(function(p){return p.title==='Neighbours'})[0].pick()" % I), S('nbrs-on-map', eval="%s.setState({more:{map:{nbrs:true}}})" % I)]
+    if expert:
+        st += [S('witness', eval="%s.renderVals().arrPresets.filter(function(p){return p.title==='Witness'})[0].pick()" % I), S('witness-bulk', eval="(function(){var c=%s;c.setState({ex:'bulk'},function(){c._runGo()});return 1})()" % I, wait=12000, waitMax=30000),
+               S('witness-contrast', eval="%s.setState({more:{witness:{space:'contrast'},nullmap:{space:'contrast'}}})" % I),
+               S('witness-2d', click='tour:dim-witness-2'), S('nullmap-1d', click='tour:dim-nullmap-1')]
+    return st
+
+
+for L in ('guided', 'standard', 'expert', 'author'):
+    json.dump({'frame': FRAME, 'sizes': ['1440x900', '1280x800', '1100x760'], 'props': {'layer': L}, 'steps': layer_steps(L, L in ('expert', 'author'))}, open(HERE + 'sc_%s.json' % L, 'w'), indent=1)
+json.dump({'frame': FRAME, 'sizes': ['1440x900'], 'props': {'layer': 'expert'}, 'steps': layer_steps('expert', True)}, open(HERE + 'sc_walk.json', 'w'), indent=1)
+print('written', HERE)

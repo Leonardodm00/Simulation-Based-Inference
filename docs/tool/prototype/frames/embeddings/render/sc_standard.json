@@ -11,210 +11,207 @@
  "steps": [
   {
    "name": "rest",
-   "wait": "idle",
    "screenshot": true,
    "audit": true
   },
   {
-   "name": "settings",
-   "click": "tour:settings-open",
-   "check": {
-    "exists": [
-     "tour:settings-menu"
-    ]
-   },
+   "name": "running",
    "screenshot": true,
-   "audit": true
+   "audit": true,
+   "eval": "(function(){var c=window.__dc.inst;c._hostExtra={timer:{set:function(){return 0},clear:function(){}}};c.setState({runSel:{load:true,test:true,witness:true,nullmap:true,nbrs:true}},function(){c._runGo()});return 1})()",
+   "wait": 600
   },
   {
-   "name": "close",
-   "key": "Escape",
-   "check": {
-    "absent": [
-     "tour:settings-menu"
-    ]
-   }
+   "eval": "(function(){var c=window.__dc.inst;c._hostExtra=null;c._compute('load','local');c._compute('test','local');c._compute('witness','local');c._compute('nullmap','local');c._compute('nbrs','local');c.setState({running:null});return 1})()"
+  },
+  {
+   "name": "ran",
+   "screenshot": true,
+   "audit": true,
+   "wait": "idle"
   },
   {
    "name": "info",
-   "click": "tour:info-map",
-   "check": {
-    "exists": [
-     "tour:bar-card"
-    ]
-   },
    "screenshot": true,
-   "audit": true
+   "audit": true,
+   "click": "tour:info-map"
   },
   {
-   "name": "info-close",
-   "key": "Escape",
-   "check": {
-    "absent": [
-     "tour:bar-card"
-    ]
-   }
+   "key": "Escape"
+  },
+  {
+   "name": "params",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:params-test"
+  },
+  {
+   "key": "Escape"
+  },
+  {
+   "name": "status",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:status-test"
+  },
+  {
+   "key": "Escape"
   },
   {
    "name": "more",
-   "click": "tour:more-map",
-   "check": {
-    "exists": [
-     "tour:popover"
-    ]
-   },
    "screenshot": true,
-   "audit": true
+   "audit": true,
+   "click": "tour:more-map"
   },
   {
-   "name": "more-close",
+   "key": "Escape"
+  },
+  {
+   "name": "map-1d",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:dim-map-1"
+  },
+  {
+   "name": "map-3d",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:dim-map-3"
+  },
+  {
+   "click": "tour:dim-map-2"
+  },
+  {
+   "name": "arrange",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:rail-arrange"
+  },
+  {
+   "name": "config",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:rail-config"
+  },
+  {
+   "name": "tours",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:rail-tours"
+  },
+  {
+   "click": "tour:sheet-close"
+  },
+  {
+   "name": "runpanel",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:run-open"
+  },
+  {
+   "key": "Escape"
+  },
+  {
+   "click": "tour:route-hpc"
+  },
+  {
+   "name": "runpanel-hpc",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:run-open"
+  },
+  {
+   "key": "Escape"
+  },
+  {
+   "click": "tour:route-local"
+  },
+  {
+   "name": "split",
+   "screenshot": true,
+   "audit": true,
+   "eval": "(function(){var c=window.__dc.inst;c.setState({dragKey:'root:0'});c._moveSplit('root',0,-90);return 1})()"
+  },
+  {
+   "eval": "window.__dc.inst.setState({dragKey:null})"
+  },
+  {
+   "name": "settings",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:settings-open"
+  },
+  {
    "key": "Escape"
   },
   {
    "name": "bulk",
-   "click": "tour:chip-bulk",
    "screenshot": true,
-   "audit": true
+   "audit": true,
+   "eval": "(function(){var c=window.__dc.inst;c.setState({ex:'bulk'},function(){c._runGo()});return 1})()",
+   "wait": 12000,
+   "waitMax": 30000
   },
   {
-   "name": "support",
-   "click": "tour:chip-support",
+   "name": "tsne",
    "screenshot": true,
-   "audit": true
+   "audit": true,
+   "eval": "window.__dc.inst.setState({more:{map:{space:'tsne',by:'flag'}}})"
   },
   {
-   "name": "collapsed",
-   "click": "tour:chip-collapsed",
+   "name": "expanded",
    "screenshot": true,
-   "audit": true
-  },
-  {
-   "name": "well",
-   "click": "tour:chip-well"
-  },
-  {
-   "name": "contrast",
-   "click": "tour:chip-contrast",
-   "screenshot": true,
-   "audit": true
-  },
-  {
-   "name": "flag",
-   "click": "tour:chip-flag",
-   "screenshot": true,
-   "audit": true
-  },
-  {
-   "name": "page-settings",
-   "click": "tour:rail-settings",
-   "check": {
-    "exists": [
-     "tour:page-settings"
-    ]
-   },
-   "screenshot": true,
-   "audit": true
-  },
-  {
-   "name": "page-arrange",
-   "click": "tour:rail-arrange",
-   "check": {
-    "exists": [
-     "tour:page-arrange"
-    ]
-   },
-   "screenshot": true,
-   "audit": true
-  },
-  {
-   "name": "page-tours",
-   "click": "tour:tutorials",
-   "check": {
-    "exists": [
-     "tour:tour-list"
-    ]
-   },
-   "screenshot": true,
-   "audit": true
-  },
-  {
-   "name": "page-close",
-   "click": "tour:sheet-close"
-  },
-  {
-   "name": "rm-strip",
-   "click": "tour:rmenu-collapse",
-   "check": {
-    "exists": [
-     "tour:rmenu-strip"
-    ]
-   },
-   "screenshot": true,
-   "audit": true
-  },
-  {
-   "name": "rm-open",
-   "click": "tour:rmenu-expand"
-  },
-  {
-   "name": "expand",
-   "click": "tour:expand-map",
-   "screenshot": true,
-   "audit": true
-  },
-  {
-   "name": "back",
+   "audit": true,
    "click": "tour:expand-map"
   },
   {
-   "name": "neighbours",
-   "click": "tour:preset-neighbours",
-   "screenshot": true,
-   "audit": true
-  },
-  {
-   "name": "ov-nbrs",
-   "click": "tour:ov-nbrs",
-   "screenshot": true,
-   "audit": true
-  },
-  {
-   "name": "structure",
-   "click": "tour:preset-structure",
-   "screenshot": true,
-   "audit": true
+   "click": "tour:expand-map"
   },
   {
    "name": "overview",
-   "click": "tour:preset-overview",
    "screenshot": true,
-   "audit": true
+   "audit": true,
+   "eval": "window.__dc.inst.renderVals().arrPresets.filter(function(p){return p.title==='Overview'})[0].pick()"
   },
   {
-   "name": "expand-path",
-   "click": "tour:expand-path",
+   "name": "support",
    "screenshot": true,
-   "audit": true
+   "audit": true,
+   "eval": "(function(){var c=window.__dc.inst;c.setState({ex:'support'},function(){c._runGo()});return 1})()",
+   "wait": 12000,
+   "waitMax": 30000
   },
   {
-   "name": "back-path",
-   "click": "tour:expand-path"
-  },
-  {
-   "name": "support2",
-   "click": "tour:chip-support",
+   "name": "select",
    "screenshot": true,
-   "audit": true
+   "audit": true,
+   "eval": "window.__dc.inst.kitSelect(['w1_21','w1_22','w1_23','w1_24','w1_25','w1_26','w1_27','w1_28'],'set')"
   },
   {
-   "name": "expand-test",
-   "click": "tour:expand-test",
+   "name": "space",
    "screenshot": true,
-   "audit": true
+   "audit": true,
+   "eval": "window.__dc.inst.renderVals().arrPresets.filter(function(p){return p.title==='The space'})[0].pick()"
   },
   {
-   "name": "back-test",
-   "click": "tour:expand-test"
+   "name": "collapsed",
+   "screenshot": true,
+   "audit": true,
+   "eval": "(function(){var c=window.__dc.inst;c.setState({ex:'collapsed'},function(){c._runGo()});return 1})()",
+   "wait": 12000,
+   "waitMax": 30000
+  },
+  {
+   "name": "neighbours",
+   "screenshot": true,
+   "audit": true,
+   "eval": "window.__dc.inst.renderVals().arrPresets.filter(function(p){return p.title==='Neighbours'})[0].pick()"
+  },
+  {
+   "name": "nbrs-on-map",
+   "screenshot": true,
+   "audit": true,
+   "eval": "window.__dc.inst.setState({more:{map:{nbrs:true}}})"
   }
  ]
 }
