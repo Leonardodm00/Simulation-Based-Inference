@@ -26,6 +26,10 @@
    "waitMax": 30000
   },
   {
+   "name": "timing",
+   "eval": "(function(){var c=window.__dc.inst,t0=performance.now();c._compute('rates','local');var t1=performance.now();c._compute('pca','local');var t2=performance.now();return {rates_ms:Math.round(t1-t0),pca_ms:Math.round(t2-t1),cbErr:(c._cbErr||[]).length}})()"
+  },
+  {
    "name": "picker",
    "screenshot": true,
    "audit": true,
@@ -48,6 +52,33 @@
   },
   {
    "key": "Escape"
+  },
+  {
+   "name": "selection-shared",
+   "screenshot": true,
+   "audit": true,
+   "eval": "window.__dc.inst._applyPreset('overview')"
+  },
+  {
+   "name": "picker-loadings",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:tool-loadings-pick"
+  },
+  {
+   "key": "Escape"
+  },
+  {
+   "key": "Escape"
+  },
+  {
+   "name": "activity-selection",
+   "screenshot": true,
+   "audit": true,
+   "eval": "window.__dc.inst._applyPreset('playback')"
+  },
+  {
+   "eval": "window.__dc.inst._applyPreset('overview')"
   },
   {
    "eval": "window.__dc.inst.kitSelect([],'set')"
@@ -339,6 +370,10 @@
    "audit": true,
    "click": "tour:run-go",
    "waitMax": 30000
+  },
+  {
+   "name": "cberr",
+   "eval": "(function(){var c=window.__dc.inst;return {cbErr:(c._cbErr||[]).slice(0,5)}})()"
   }
  ]
 }

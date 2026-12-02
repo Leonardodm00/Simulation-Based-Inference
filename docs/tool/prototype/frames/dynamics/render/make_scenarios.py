@@ -32,10 +32,15 @@ walk = {'frame': FRAME, 'sizes': ['1440x900'], 'steps': [
     S('rest-playback', eval="%s._applyPreset('playback')" % I),
     {'eval': "%s._applyPreset('overview')" % I},
     S('ran', click='tour:run-go', waitMax=30000),
+    {'name': 'timing', 'eval': "(function(){var c=%s,t0=performance.now();c._compute('rates','local');var t1=performance.now();c._compute('pca','local');var t2=performance.now();return {rates_ms:Math.round(t1-t0),pca_ms:Math.round(t2-t1),cbErr:(c._cbErr||[]).length}})()" % I},
     S('picker', click='tour:tool-path-pick'),
     S('picker-regions', click='tour:tool-elec-pick-regions'),
     S('picker-sub2', click='tour:row-regions-r2'),
-    {'key': 'Escape'}, {'key': 'Escape'}, {'eval': "%s.kitSelect([],'set')" % I},
+    {'key': 'Escape'}, {'key': 'Escape'},
+    S('selection-shared', eval="%s._applyPreset('overview')" % I),
+    S('picker-loadings', click='tour:tool-loadings-pick'), {'key': 'Escape'}, {'key': 'Escape'},
+    S('activity-selection', eval="%s._applyPreset('playback')" % I),
+    {'eval': "%s._applyPreset('overview')" % I}, {'eval': "%s.kitSelect([],'set')" % I},
     S('expanded-companions', click='tour:expand-path'), {'click': 'tour:expand-path'},
     S('path3d-t1.1', eval=at(1.1)),
     S('path2d', click='tour:dim-path-2'),
@@ -81,6 +86,7 @@ walk = {'frame': FRAME, 'sizes': ['1440x900'], 'steps': [
     S('light', eval="%s.setState({pal:'forest'})" % I),
     S('culture03', eval="(function(){var c=%s;c.setState({pal:null});c.renderVals().subjSet({target:{value:'culture_03'}});return 1})()" % I),
     S('culture03-ran', click='tour:run-go', waitMax=30000),
+    {'name': 'cberr', 'eval': "(function(){var c=%s;return {cbErr:(c._cbErr||[]).slice(0,5)}})()" % I},
 ]}
 json.dump(walk, open(HERE + 'sc_walk.json', 'w'), indent=1)
 for L in ('guided', 'standard', 'expert', 'author'):
