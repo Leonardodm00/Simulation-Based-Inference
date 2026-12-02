@@ -41,6 +41,7 @@ walk = {'frame': FRAME, 'sizes': ['1440x900'], 'steps': [
     S('field', eval="%s.setState({more:{cloud:{field:'diff',sim:false}}})" % I),
     S('space', click='text:The space'),
     S('light', eval="%s.setState({pal:'forest'})" % I),
+    S('pal-teal', eval="%s.setState({pal:'teal'})" % I), S('pal-olive', eval="%s.setState({pal:'olive'})" % I),
     # added 2026-12-02 (2)
     {'eval': "%s.setState({pal:'rose',cams:{},more:{},sel:[]})" % I},
     {'click': 'text:Overview'}, S('x-more-disabled', click='tour:more-hist'), {'key': 'Escape'},

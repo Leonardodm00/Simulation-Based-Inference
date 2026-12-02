@@ -1,0 +1,160 @@
+{
+ "frame": "/home/claude/work/frames_d232/dyn/Dynamics.dc.html",
+ "sizes": [
+  "1440x900",
+  "1280x800",
+  "1100x760"
+ ],
+ "props": {
+  "layer": "standard"
+ },
+ "steps": [
+  {
+   "name": "rest",
+   "screenshot": true,
+   "audit": true
+  },
+  {
+   "name": "running",
+   "screenshot": true,
+   "audit": true,
+   "eval": "(function(){var c=window.__dc.inst;c._hostExtra={timer:{set:function(){return 0},clear:function(){}}};c.setState({runSel:{rates:true,pca:true}},function(){c._runGo()});return 1})()",
+   "wait": 600
+  },
+  {
+   "eval": "(function(){var c=window.__dc.inst;c._hostExtra=null;c._compute('rates','local');c._compute('pca','local');c.setState({running:null});return 1})()"
+  },
+  {
+   "name": "ran",
+   "screenshot": true,
+   "audit": true,
+   "eval": "window.__dc.inst.setState({play:4.2})"
+  },
+  {
+   "name": "info",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:info-path"
+  },
+  {
+   "key": "Escape"
+  },
+  {
+   "name": "info-decay",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:info-decay"
+  },
+  {
+   "key": "Escape"
+  },
+  {
+   "name": "params",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:params-path"
+  },
+  {
+   "key": "Escape"
+  },
+  {
+   "name": "status",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:status-path"
+  },
+  {
+   "key": "Escape"
+  },
+  {
+   "name": "more",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:more-loadings"
+  },
+  {
+   "key": "Escape"
+  },
+  {
+   "name": "arrange",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:rail-arrange"
+  },
+  {
+   "name": "config",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:rail-config"
+  },
+  {
+   "name": "tours",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:rail-tours"
+  },
+  {
+   "name": "data",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:rail-data"
+  },
+  {
+   "click": "tour:sheet-close"
+  },
+  {
+   "name": "runpanel",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:run-open"
+  },
+  {
+   "key": "Escape"
+  },
+  {
+   "name": "settings",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:settings-open"
+  },
+  {
+   "key": "Escape"
+  },
+  {
+   "name": "playback",
+   "screenshot": true,
+   "audit": true,
+   "eval": "window.__dc.inst._applyPreset('playback')"
+  },
+  {
+   "name": "play-t4.2",
+   "screenshot": true,
+   "audit": true,
+   "eval": "window.__dc.inst.setState({playing:false,play:4.2})"
+  },
+  {
+   "name": "play-t16.95",
+   "screenshot": true,
+   "audit": true,
+   "eval": "window.__dc.inst.setState({playing:false,play:16.95})"
+  },
+  {
+   "name": "info-play",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:info-play"
+  },
+  {
+   "key": "Escape"
+  },
+  {
+   "eval": "window.__dc.inst._applyPreset('overview')"
+  },
+  {
+   "name": "expanded",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:expand-path"
+  }
+ ]
+}

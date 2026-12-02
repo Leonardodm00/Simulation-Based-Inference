@@ -22,9 +22,14 @@ function kitDraw() {
     if (out.length < 3) out = [lo, (lo + hi) / 2, hi];
     return out;
   };
+  // a tick's label: as many decimals as the tick step needs (0.25 -> 2, 0.5 -> 1, 5 -> 0), the same for every tick of
+  // an axis; scientific form when the step is below 0.001 or the values reach 1e6
+  D.decimals = function (step) { step = Math.abs(step); if (!(step > 0) || !isFinite(step)) return 0;
+    for (var d = 0; d <= 6; d++) { var x = step * Math.pow(10, d); if (Math.abs(x - Math.round(x)) < 1e-6 * Math.max(1, x)) return d; } return 6; };
   D.fmt = function (v, ticks) {
-    var st = ticks && ticks.length > 1 ? Math.abs(ticks[1] - ticks[0]) : Math.abs(v), d = st >= 1 ? 0 : Math.min(4, Math.ceil(-Math.log10(st) - 1e-9));
-    var s = v.toFixed(d); return s === '-0' ? '0' : s;
+    var st = ticks && ticks.length > 1 ? Math.abs(ticks[1] - ticks[0]) : 0, mx = ticks && ticks.length ? Math.max.apply(null, ticks.map(Math.abs)) : Math.abs(v);
+    if (st > 0 && (st < 1e-3 || mx >= 1e6)) { var e = Math.floor(Math.log10(Math.max(mx, st))), dm = Math.min(4, D.decimals(st / Math.pow(10, e))); return v === 0 ? '0' : v.toExponential(dm).replace('e+', 'e'); }
+    var s = v.toFixed(st > 0 ? D.decimals(st) : (Math.abs(v) >= 100 || v === Math.round(v) ? 0 : 2)); return /^-0(\.0*)?$/.test(s) ? s.slice(1) : s;
   };
   // the plot rectangle inside r for axes with labels
   D.plot = function (r, o) { o = o || {}; return { x: r.x + (o.left || 46), y: r.y + (o.top || 20), w: Math.max(10, r.w - (o.left || 46) - (o.right || 12)), h: Math.max(10, r.h - (o.top || 20) - (o.bottom || 34)) }; };

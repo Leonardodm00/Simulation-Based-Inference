@@ -227,3 +227,52 @@ the popover "Probe" (canvas, count, All / Clear / Invert / Exclude, its own tool
 and "Analysis" with the link "Neuronal dynamics"; "Between bursts" disabled in the histogram's "more"; the card "Map"
 showing two "more" options; the panel "Windows, one row each" scrolling; two recordings, culture_01 (60 s) and
 culture_02 (40 s), with T from the subject. Preset "Probe and rows".
+
+## Added 2026-12-02 (3)
+
+- **The frames' ONE placeholder model** (D-241): `placeholder_model.json` holds the 23 parameters exactly as the
+  Network diagnostics layout names them (id, name, symbol, unit, prior range, `log`). Every layout shows THIS model:
+  its data script reads the JSON (or its generator calls `kit_build.placeholder_model(n)`) and passes it as the
+  layout's `model`; a layout with fewer parameters takes the first n. No layout writes a names table of its own.
+- **Callbacks never break the page**: every layout callback the kit calls (draw, view, legend, count, status, rows,
+  text, height, dis, pressed, contentHeight, the card rows, the navigator's marks and activity) runs through
+  `_cb`; a throw is recorded in the component's `_cbErr` and its fallback used. `kit_check.js` fails on any record.
+- **Before a run** a view panel's "more" offers no axis choice (its title says the axes are chosen once the run has
+  drawn the view); a tall panel does not scroll before its step has run.
+- **Tick labels** (`D.fmt`, `D.decimals`): as many decimals as the tick step needs (0.25 -> two, 0.5 -> one, 1 ->
+  none), the same along an axis; scientific (`2e-4`, `3e6`) when the step is below 0.001 or the values reach 1e6.
+- **`kit_check.sweep(F)`** (run by `all`): every preset in every layer, every placed panel in every dimension,
+  BEFORE any run: each popover (status, information, parameters, more), each tool and the tools inside its
+  popovers, the expanded view with its companions, a tall panel's scroll; no throw and no callback error. Then the
+  tick labels on a set of ranges.
+- The demo's view panel now starts in 2D; its model is the shared placeholder's first six parameters.
+
+
+## Added 2026-12-02 (4): fields, the view's state, playback speed and reveal, chips' ids, companions at narrow sizes
+
+All additions are optional fields; nothing earlier changed meaning except the tour ids and the wording noted below.
+
+| Item | Field / behaviour | Meaning |
+|---|---|---|
+| A | (kit) | The view's range at rest covers the points, the paths, a field's extent (`field.x0..x1`, `y0..y1` on its `comps`) and the simulated density's 1st to 99th percentiles, in 1D, 2D and 3D; Reset view returns to it. The kit's caches are keyed by what is drawn (switching a field on or off never reads a stale cache). |
+| B | `field.label`, `field.center` | A panel that draws a field gets, in its legend, a colour bar of the ramp used (sequential, or diverging with its centre, `center` or the middle of `lo..hi`), its ends and the centre by the tick rule, and `label` (or `unit`, or `name`) beside it. Id `field-scale`. |
+| C | `field.contours: [levels]` | Iso-lines at those levels (field units) in ink, one weight, no dash, in 2D and on the 3-D floor (not in 1D); each named "level x" in the legend. |
+| D | `S.viewState = {dim, axes, view}`, `S.dim`, `S.axes` | For a view panel, the state given to `info.result`, `status`, `draw` and `view` says what is shown: the dimension, the component indices on the axes (as many as the dimension), the "more" values. |
+| E | tour ids | The View card's preset chips are `preset-<id>`, its example chips `example-<id>`. The Arrangement page's preset chips are now `arr-preset-<id>` (they were `preset-<id>`: a tour that pointed at the page's chip must use the new id). |
+| F | `topbar.items[].keep` | Items shrink with an ellipsis only when the bar overflows; an item with `keep: true` (or the tour `model-name` / `rec-name`) shrinks last; the subject chooser shrinks last of all. Each item's title holds its full text. |
+| G | (kit) wording | The Run card's count is what the NEXT run will do: "k of n to run", or "all n done" when nothing is checked and every step is up to date, or "nothing to run". The status bar's is the state of the results: "k of n done" or "k of n stale" (stale wins), with ", k to run" when something is checked. After a change of example the steps are stale by the kit's rule (their results were computed with another example) and both say so. |
+| H | `time.speeds`, `time.speed` | A speed chooser beside play / pause (`timenav-speed`) where the layout has playback: multiples of real time (default list 0.25, 0.5, 1, 2, 4) and `'fit'` (the window in 8 s, the default). A view setting, saved with the arrangement; `S.speed`, `S.playing`, `S.scrubbed`. With motion off the keys step as before. |
+| I | `paths[].reveal: 'dim' | 'hide'`, `paths[].marker: false` | While playing or after the playback time was moved, the path after that time is dimmed or hidden; the tail and the marker as before; the axes' range stays the whole path's. `marker: false` draws no marker for that path (secondary stretches). |
+| J | `ids` parameters | Any default list is allowed; the ids keep their type (numbers stay numbers in the state, in `compute`'s P and in the configuration written). The check changes a parameter of any kind. |
+| K | (kit) companions | When the companions beside the expanded picture would leave it narrower than its head, they stand in one column (each scrolling in its share) and, if that is still too wide, in a row under the picture. The head never clips. |
+
+## Added 2026-12-02 (5): D-243, D-244, D-245
+
+| Item | Field / behaviour | Meaning |
+|---|---|---|
+| L (D-243.1) | (kit) | In the Run panel a parameter used by several chosen steps is listed once, under the first of them in run order (by its configuration key); a step left with none shows no block. The panel's own parameters popover is unchanged. |
+| M (D-243.2) | `int` / `float`: `range` (required), `options` (chips, optional), `stepOnly`, `list` | Every numeric parameter has ONE typed field beside its chips (or its slider when it has no `options`), showing the current value; Enter or leaving the field commits; the value is checked (a number, a whole number for `int`, inside `range`, a multiple of `step` from `range[0]` when `stepOnly: true`) and, if refused, the field says why in place (`role="alert"`) and the value does not change. A value that is no chip leaves no chip pressed. `list: true` takes a list typed with commas, checked item by item, written to the configuration as a JSON list. A float is no longer rounded to `step` unless `stepOnly`. `choice` and `bool` have no field. The check refuses a numeric parameter without a range. |
+| N (D-243.3) | (kit) | Every view is its own: the runtime may hand a canvas element to another panel when the centre is rearranged or a panel expanded; the kit now REPLACES the element's wheel listener (it used to add one per panel, so one wheel moved two views) and forgets an element only when it is no longer that panel's; the wheel's commit timer is per panel. Selection, hover, time and an option declared once for several panels (X9) stay common. |
+| O (D-243.4) | `info.sources: [{tag, text, doi}]` | Only literature references are shown (`tag` one of `kb`, `full`, `abstract`, `preprint`): the text, then the DOI as a link to doi.org; no tag, no comment. Other tags (`own`, `docs`, ...) are not shown in any layer. A panel with no literature reference has no Sources part at all. |
+| D-244 | `paths[].reveal: 'shadow' | 'trail'` (true, 'dim' -> shadow; 'hide' -> trail), `paths[].width` | While playing or once the playback time was moved: 'shadow' draws the whole path quietly and the recent `tail` strongly, with the marker; 'trail' only the marker and a trail that fades out. The user switches between them in the panel's "more" ("Path while playing", added by the kit; a layout may show it on a card with `{more: '<panel>.reveal'}` after declaring a `reveal` option). The axes' range is the whole path's. `width`: the line's weight (default 1.6). Speeds as in (4), H. |
+| Q (D-245) | `steps[].short`; `kit_stepper.js` | THE RUN STEPPER replaces the Run card's count: one dot per step the run performs (the chosen steps, in run order; after a run, those of the last run until unticked), its short name, the step groups as muted labels with their links; states by colour and fill alone (not run, waiting, running with the kit's motion and the line filled down to it, done, stale as a ring, refused with its reason); the running step's elapsed time; one muted "total" line after a run; a step's state and duration on hover and focus; a click opens the Run panel at that step. On the HPC the same dots carry the job's states (named on hover) and the job's id stands under the route switch. The button always reads "Run" (disabled with its reason); "Run all again" is in the Run panel. The status bar shows the same dots in miniature with "k of n" (k done). `kit_stepper.js` also works outside a kit layout: `kitStepper(element, {steps: [{id, name, short, group, groupName, links, state, elapsed, duration, reason, hover}], onPick, total})`, with kit.css; `kitStepperModel` is its pure model. |
