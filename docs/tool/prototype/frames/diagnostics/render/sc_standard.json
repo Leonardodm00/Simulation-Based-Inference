@@ -269,6 +269,9 @@
    "eval": "window.__dc.inst._applyPreset('accuracy')"
   },
   {
+   "eval": "window.__dc.inst._applyPreset('overview')"
+  },
+  {
    "name": "explanations",
    "screenshot": true,
    "audit": true,

@@ -194,6 +194,9 @@
    "click": "tour:expand-coverage"
   },
   {
+   "eval": "window.__dc.inst._applyPreset('overview')"
+  },
+  {
    "name": "explanations",
    "screenshot": true,
    "audit": true,
