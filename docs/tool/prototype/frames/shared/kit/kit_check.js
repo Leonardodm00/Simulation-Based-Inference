@@ -76,7 +76,9 @@ function load(path, opts) {
 // ------------------------------------------------------------------ the assertions
 function L(c) { return c._L(); }
 // a value other than the default, for every kind (added 2026-12-02 (3))
-function altOf(q) { if (q.kind === 'bool') return !q.default; if (q.kind === 'choice') return q.options.filter(o => o.v !== q.default)[0].v; if (q.kind === 'ids') return (q.default || []).length ? [] : ['__check__']; if (q.kind === 'text') return String(q.default) + 'x'; return q.default === q.range[1] ? q.range[0] : q.range[1]; }
+// a choice with fewer than two options is a fixed value shown to the user: it has no alternative, and the checks that change a parameter skip it (orchestrator, 2026-12-02)
+function fixedQ(q) { return !!q && q.kind === 'choice' && (q.options || []).filter(o => o.v !== q.default).length === 0; }
+function altOf(q) { if (fixedQ(q)) return undefined; if (q.kind === 'bool') return !q.default; if (q.kind === 'choice') return q.options.filter(o => o.v !== q.default)[0].v; if (q.kind === 'ids') return (q.default || []).length ? [] : ['__check__']; if (q.kind === 'text') return String(q.default) + 'x'; return q.default === q.range[1] ? q.range[0] : q.range[1]; }
 function all(F) {
   const need = F.need, c0 = F.mk({}), R0 = F.render(c0, 'rest'), v0 = R0.v, Lay = L(c0);
   // GD1 the shell
@@ -137,7 +139,7 @@ function all(F) {
   panels.forEach(p => { const ids = p.params || []; const pv = c2.renderVals().panels.filter(x => x.id === p.id)[0]; if (!pv) return;
     if (!ids.length) { need(pv.parDis && /No parameter/.test(pv.parTitle), 'GD4: ' + p.id + ' has no parameter: the button is disabled with the reason'); return; }
     const rows = c2._parRows(ids); need(rows.length === ids.length && rows.every(r => r.name && r.valText !== undefined && r.defText && /\./.test(r.key)), 'GD4: ' + p.id + ' rows with name, value, default, key');
-    const q = c2._par(ids[0]), before = c2._results(), alt = altOf(q);
+    const q = ids.map(i => c2._par(i)).filter(x => !fixedQ(x))[0]; if (!q) return; const before = c2._results(), alt = altOf(q);
     c2._setParam(q.id, alt); need(c2._parRows([q.id])[0].markVis === 'visible', 'GD4: a row that differs from its default is marked (' + q.id + ')');
     need(c2._results() === before, 'GD4: a change does not recompute');
     if (p.step && p.step in c2._results()) need(c2._status(p.id).kind === 'stale', 'GD4: ' + p.id + ' stale after ' + q.id + ' changed');
@@ -298,7 +300,7 @@ function extended(F) {
     need(cc._infoParts(p.id)[0].head !== 'This result', 'X8: no "This result" before a run');
     cc._runGo(); const Rr = F.render(cc, 'feeds running'); need(Rr.v.panels.filter(x => x.id === p.id)[0].busy, 'X8: the spiral while its steps compute'); cc._flush();
     need(cc._status(p.id).kind !== 'notrun' && cc._infoParts(p.id)[0].head === 'This result', 'X8: after the run, its result');
-    const q = cc._par((p.params || [])[0]); if (q) { cc._setParam(q.id, altOf(q)); need(cc._status(p.id).kind === 'stale', 'X8: stale after its parameter changed'); } });
+    const q = (p.params || []).map(i => cc._par(i)).filter(x => x && !fixedQ(x))[0]; if (q) { cc._setParam(q.id, altOf(q)); need(cc._status(p.id).kind === 'stale', 'X8: stale after its parameter changed'); } });
   // (10) time as functions of the state; (11) the subject chooser, results per subject
   const sb = Lay.topbar && Lay.topbar.subject;
   if (sb) { const cc = F.mk({}); const R = F.render(cc, 'subject'); need(R.rendered.has('subject-chooser') && [].concat(...R.v.subjGroups.map(g => g.opts)).length === sb.options.length, 'X11: the subject chooser in the top bar');
@@ -458,7 +460,7 @@ function stepper(F) {
     need(S.mini.map(m => m.cls.split(' ').pop()).join() === cls.join(), 'Q: card and status bar agree during the run'); c._ckStep(); }
   need(sawRunning, 'Q: the run showed a running dot'); S = st(c); need(S.rows.every(r => /kt-st-done/.test(r.cls)) && S.v.stTotalOn, 'Q: done, with the total line');
   // a parameter change turns exactly the dependent dots stale
-  Lay.params.forEach(q => { const cc = F.mk({}); F.render(cc); cc._runGo(); cc._flush(); cc.setState({ runSel: null }); cc._setParam(q.id, altOf(q));
+  Lay.params.filter(q => !fixedQ(q)).forEach(q => { const cc = F.mk({}); F.render(cc); cc._runGo(); cc._flush(); cc.setState({ runSel: null }); cc._setParam(q.id, altOf(q));
     const rows = st(cc).rows, want = steps.filter(s => cc._stale(s.id)).map(s => 'stp-' + s.id).sort().join(), got = rows.filter(r => /kt-st-stale/.test(r.cls)).map(r => r.tour).sort().join();
     need(got === want && want.length > 0 === steps.some(s => cc._stepParams(s.id).indexOf(q.id) >= 0 || (s.needs || []).some(n => cc._stepParams(n).indexOf(q.id) >= 0)), 'Q: changing ' + q.id + ' turns exactly ' + (want || 'nothing') + ' stale (' + got + ')'); });
   // a refused step shows its reason
