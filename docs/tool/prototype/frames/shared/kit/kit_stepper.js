@@ -28,8 +28,8 @@ function kitStepperModel(steps, opts) {
 function kitStepper(el, o) {
   var M = kitStepperModel(o.steps || [], o), doc = el.ownerDocument || document; el.innerHTML = '';
   var ol = doc.createElement('ol'); ol.className = 'kt-stepper'; ol.setAttribute('aria-label', o.label || 'The run\u2019s steps'); ol.style.height = M.height + 'px';
-  var ln = doc.createElement('span'); ln.className = 'kt-stline'; ln.style.top = M.line.top + 'px'; ln.style.height = M.line.height + 'px'; ol.appendChild(ln);
-  var fl = doc.createElement('span'); fl.className = 'kt-stfill'; fl.style.top = M.fill.top + 'px'; fl.style.height = M.fill.height + 'px'; ol.appendChild(fl);
+  var ln = doc.createElement('li'); ln.className = 'kt-stline'; ln.setAttribute('aria-hidden', 'true'); ln.style.top = M.line.top + 'px'; ln.style.height = M.line.height + 'px'; ol.appendChild(ln);
+  var fl = doc.createElement('li'); fl.className = 'kt-stfill'; fl.setAttribute('aria-hidden', 'true'); fl.style.top = M.fill.top + 'px'; fl.style.height = M.fill.height + 'px'; ol.appendChild(fl);
   M.rows.forEach(function (r) { var li = doc.createElement('li');
     if (r.isGroup) { li.className = 'kt-stg'; var sp = doc.createElement('span'); sp.textContent = r.name; li.appendChild(sp);
       r.links.forEach(function (l) { var a = doc.createElement('a'); a.className = 'kt-stlink'; a.href = l.href; a.textContent = l.label; li.appendChild(a); }); }

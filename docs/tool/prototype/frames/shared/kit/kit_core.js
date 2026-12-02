@@ -123,7 +123,7 @@ _runGo() {
   if (!list.length || probs.some(function (q) { return q.severity === 'refuse'; })) return;
   if (this._route() === 'hpc') { this.setState({ rp: true, pop: null }); return; }
   var self = this, steps = list.map(function (id) { var st = self._step(id); return { id: id, ms: st.ms || 1400 }; });
-  this._runSubj = this._skey(); this.setState({ running: { steps: list, i: 0, frac: 0 }, pop: null }, function () { self._tick(steps, 0, 0); });
+  this._runSubj = this._skey(); this.setState({ running: { steps: list, i: 0, frac: 0 }, pop: null }, function () { self._tick(steps, 0, 0); }); this._scrollRunCard();
 }
 _tick(steps, i, frac) { var self = this, H = this._host(), dt = 80;
   if (i >= steps.length) { this.setState({ running: null, runEnded: (this._st().runEnded || 0) + 1, lastRun: steps.map(function (q) { return q.id; }), lastTotal: steps.reduce(function (a, q) { return a + q.ms / 1000; }, 0) }); return; }
@@ -795,5 +795,7 @@ _runAllAgain() { var self = this, sel = {}, local = this._route() === 'local'; t
   var R = Object.assign({}, this._resLatest || this._st().results || {}), k = this._skey(), W = Object.assign({}, this._ranLatest || this._st().ranWith || {}); this.setState({ runSel: sel }, function () { self._runGoAll(); }); }
 _runGoAll() { if (this._route() === 'hpc') { this.setState({ rp: true }); return; } var self = this, list = this._steps().filter(function (st) { return self._runSel().chosen[st.id]; }).map(function (st) { return st.id; });
   if (!list.length || this._running()) return; var steps = list.map(function (id) { var st = self._step(id); return { id: id, ms: st.ms || 1400 }; });
-  this._runSubj = this._skey(); this.setState({ running: { steps: list, i: 0, frac: 0 }, pop: null }, function () { self._tick(steps, 0, 0); }); }
+  this._runSubj = this._skey(); this.setState({ running: { steps: list, i: 0, frac: 0 }, pop: null }, function () { self._tick(steps, 0, 0); }); this._scrollRunCard(); }
+// the eye goes to the stepper when Run is clicked: the Run card scrolls into view
+_scrollRunCard() { if (this._root && this._root.querySelector) { var card = this._root.querySelector('[data-tour="card-run"]'); if (card && card.scrollIntoView) { try { card.scrollIntoView({ block: 'nearest' }); } catch (e) {} } } }
 }

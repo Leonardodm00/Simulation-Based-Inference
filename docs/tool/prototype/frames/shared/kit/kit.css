@@ -244,7 +244,7 @@ sc-if,sc-for{display:contents}
 .kt-st-stale .kt-sd,.kt-smd.kt-st-stale{border-color:var(--ok);background:var(--surface)}
 .kt-st-refused .kt-sd,.kt-st-failed .kt-sd,.kt-smd.kt-st-refused,.kt-smd.kt-st-failed{border-color:var(--flag);background:var(--flag)}
 .kt-sttot{margin:2px 0 0 24px;font-family:@MONO@;font-size:10.5px;color:var(--muted)}
-.kt-jobid{margin:-2px 0 4px;font-size:10.5px}
+.kt-jobid{margin:6px 0 0;font-size:10.5px}
 .kt-stmini{display:inline-flex;align-items:center;gap:4px}
 .kt-smd{width:6px;height:6px;border-width:1px}
 .kt-calm *{transition:none!important;animation:none!important}
