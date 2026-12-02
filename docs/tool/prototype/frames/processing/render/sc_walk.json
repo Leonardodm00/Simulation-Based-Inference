@@ -115,6 +115,13 @@
    "wait": 3000
   },
   {
+   "name": "playing",
+   "screenshot": true,
+   "audit": true,
+   "eval": "window.__dc.inst.setState({play: 14.2})",
+   "wait": 500
+  },
+  {
    "name": "expanded",
    "screenshot": true,
    "audit": true,
@@ -128,7 +135,7 @@
    "name": "activity",
    "screenshot": true,
    "audit": true,
-   "click": "text:Activity",
+   "click": "tour:preset-activity",
    "wait": 1500
   },
   {
@@ -144,7 +151,7 @@
    "name": "summaries",
    "screenshot": true,
    "audit": true,
-   "click": "text:Summaries",
+   "click": "tour:preset-summaries",
    "wait": 1500
   },
   {
@@ -166,10 +173,10 @@
    "key": "Escape"
   },
   {
-   "name": "overview",
+   "name": "probemap",
    "screenshot": true,
    "audit": true,
-   "click": "text:Overview",
+   "click": "tour:preset-probemap",
    "wait": 1500
   },
   {

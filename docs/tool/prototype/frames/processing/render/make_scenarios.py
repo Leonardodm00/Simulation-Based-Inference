@@ -39,10 +39,11 @@ common = [
     S('region-selected', click='tour:row-regions-r3'), esc(),
     S('picker', click='tour:tool-raster-pick'), S('picker-regions', click='tour:tool-picker-regions'), esc(), esc(),
     S('select', eval=SEL, wait=3000),
+    S("playing", eval="%s.setState({play: 14.2})" % I, wait=500),
     S('expanded', click='tour:expand-raster', wait=3000), {'click': 'tour:expand-raster'},
-    S('activity', click='text:Activity', wait=1500),
+    S('activity', click='tour:preset-activity', wait=1500),
     S('map-more', click='tour:more-map'), esc(),
-    S('summaries', click='text:Summaries', wait=1500),
+    S('summaries', click='tour:preset-summaries', wait=1500),
     S('well-params', click='tour:params-well'), esc(),
     S('stats-info', click='tour:info-stats'), esc(),
     'EVERYTHING',
@@ -59,7 +60,7 @@ common = [
     S('trains', set={'target': 'tour:subject-chooser', 'value': 'culture_03'}, wait=1500),
     S('trains-ran', click='tour:run-go', waitMax=60000, wait=3000),
 ]
-EV = [S('overview', click='text:Overview', wait=1500), S('checks-status', click='tour:status-checks'), esc()]
+EV = [S('probemap', click='tour:preset-probemap', wait=1500), S('checks-status', click='tour:status-checks'), esc()]
 
 
 def steps(layer):
