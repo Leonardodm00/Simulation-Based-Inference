@@ -75,7 +75,7 @@ var Waves = (function () {
     // POOL: holes considered per point; DEPTH_BONUS: px^2 of preference per unit of a hole's depth; the region
     // closes from CLOSE0 of the absorption to its end; FADE: the cross-fade with motion off [s]; T_ASSIGN: the
     // assignment is made on the wave at start + T_ASSIGN
-    ABSORB: { QR: 0.30, SPREAD: 1.0, JIT: 0.35, DMIN: 1.3, DMAX: 2.1, TAKE0: 0.15, TAKE1: 0.9, CURL: 0.16, CURL_MAX: 36, CURL_K: 0.012,
+    ABSORB: { QR: 0.30, SPREAD: 0.8, JIT: 0.35, DMIN: 1.3, DMAX: 2.1, TAKE0: 0.05, TAKE1: 0.65, CURL: 0.16, CURL_MAX: 36, CURL_K: 0.012,
               POOL: 1.25, DEPTH_BONUS: 2500, CLOSE0: 0.25, FADE: 1.2, T_ASSIGN: 1.6, HOLES: 1.05, T_CAL: 12.0 },
     // THE FRONT PAGE'S FOCUS (stage 3, V18.5): blur [css px at a 1440 px wide canvas] and veil (opacity of the page's
     // ground over the whole background) for a light and a dark ground; the same over the whole canvas, no quiet zone

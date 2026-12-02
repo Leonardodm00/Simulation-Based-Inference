@@ -130,8 +130,8 @@ renderVals() {
     barStyle: 'box-sizing: border-box; height: 56px; display: flex; align-items: center; gap: 18px; padding: 0 28px; background: ' + P.surface + '; border-bottom: 1px solid ' + P.line,
     mutedStyle: 'color: ' + P.muted + '; font-size: 13px',
     gearStyle: 'height: 36px; padding: 0 16px; border-radius: 18px; border: 1px solid ' + P.line + '; background: ' + P.surface + '; color: ' + P.ink + '; font-family: Lato, system-ui, sans-serif; font-size: 13px',
-    lineStyle: 'position: absolute; left: 9%; right: 9%; top: 39px; height: 2px; background: ' + P.line,
     steps: STEPS.map((name, i) => ({ name, num: String(i + 1),
+      lineStyle: i === 0 ? 'display: none' : 'flex: 1 1 0; height: 2px; margin: 39px -21px 0; background: ' + P.line,
       circleStyle: 'box-sizing: border-box; width: 78px; height: 78px; border-radius: 50%; border: 2px solid ' + (i < 2 ? P.accent : P.ink) + '; background: ' + (i < 2 ? P.accent : P.ground)
         + '; color: ' + (i < 2 ? P.on : P.ink) + '; display: flex; align-items: center; justify-content: center; font-size: 20px; font-weight: 700; position: relative' })),
     nameStyle: 'font-size: 15px; font-weight: 700; color: ' + P.ink,
@@ -162,9 +162,8 @@ def demo(LOGO, METHODS):
             '<span style="{{ mutedStyle }}">Guided</span><button type="button" style="{{ gearStyle }}">Settings</button></div>'
             '<div style="padding: 44px 6% 0"><div style="font-size: 24px; font-weight: 700">Workflow</div></div>'
             '<div data-tour="flow" style="position: relative; margin: 72px 6% 0">'
-            '<div style="{{ lineStyle }}"></div>'
-            '<div style="position: relative; display: flex; justify-content: space-between">'
-            '<sc-for list="{{ steps }}" as="s"><div data-tour="step" style="display: flex; flex-direction: column; align-items: center; gap: 14px; width: 120px">'
+            '<div style="position: relative; display: flex; align-items: flex-start">'
+            '<sc-for list="{{ steps }}" as="s"><div style="{{ s.lineStyle }}"></div><div data-tour="step" style="display: flex; flex-direction: column; align-items: center; gap: 14px; width: 120px; flex: none">'
             '<div data-tour="circle" style="{{ s.circleStyle }}">{{ s.num }}</div>'
             '<div data-tour="name" style="{{ nameStyle }}">{{ s.name }}</div></div></sc-for></div></div></div>')
     body = ('<div style="{{ rootStyle }}">'

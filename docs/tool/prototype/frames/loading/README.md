@@ -45,10 +45,10 @@ flock /tmp/heavy.lock node render.js <repo>/docs/tool/prototype/frames/loading/r
 - The logo's region: radius 0.30 S, thinning calibrated per canvas so that its holes add up to 1.05 x 512 dots;
   dimmed to 55 % at its centre, released as the region closes.
 - The absorption: a pool of 1.25 x 512 candidate holes (deepest first), assignment by squared distance less a
-  bonus for depth; starts spread over 1.0 s from the cloud's outside in (35 % jitter); flights of 1.3 to 2.1 s
+  bonus for depth; starts spread over 0.8 s from the cloud's outside in (35 % jitter); flights of 1.3 to 2.1 s
   (longer paths longer), quintic Hermite from the point's own velocity, bowed sideways by 16 % of the path (at most
-  36 px) with a sign field smooth over the cloud; the point takes its dot's size, colour and opacity between 15 %
-  and 90 % of its flight; the region closes from 25 % of the absorption to its end; total about 3.0 s.
+  36 px) with a sign field smooth over the cloud; the point takes its dot's size, colour and opacity between 5 %
+  and 65 % of its flight; the region closes from 25 % of the absorption to its end; total about 3.0 s.
 - The front page's focus: light grounds blur 6 px, veil 0.72; dark grounds blur 5 px, veil 0.60 (css px at a 1440 px
   wide canvas). Under a blur of 2.5 px or more the canvas is drawn at half resolution, as squares of the dots' area,
   at 15 frames per second.

@@ -122,7 +122,7 @@ console.log('F. mount');
 { const rafs = [], win = { devicePixelRatio: 1, requestAnimationFrame: (f) => { rafs.push(f); return rafs.length; }, cancelAnimationFrame() {}, matchMedia: () => ({ matches: false }) };
   const doc = { hidden: false, addEventListener() {}, removeEventListener() {}, createElement: () => ({ getContext: () => null }) };
   global.window = win; global.document = doc;
-  const log = [], ctx = { setTransform() {}, clearRect() { log.push('clear'); }, beginPath() {}, moveTo() {}, arc() {}, fill() {}, fillRect() { log.push('veil'); }, drawImage() {}, globalAlpha: 1, fillStyle: '', filter: 'none', globalCompositeOperation: 'source-over' };
+  const log = [], ctx = { setTransform() {}, clearRect() { log.push('clear'); }, beginPath() {}, moveTo() {}, arc() {}, rect() {}, fill() {}, fillRect() { log.push('veil'); }, drawImage() {}, globalAlpha: 1, fillStyle: '', filter: 'none', globalCompositeOperation: 'source-over' };
   const cv = { width: 0, height: 0, clientWidth: 1440, clientHeight: 848, style: {}, getContext: () => ctx };
   let ts = 0; const L = demoPoints(1440, 848, 'olive', false);
   const h = W.mount(cv, { palette: 'olive', ground: 'page', version: 'A', clock: () => ts, quiet: [W.logoQuiet(L.cx, L.cy, L.S, L.pts.length)] });
