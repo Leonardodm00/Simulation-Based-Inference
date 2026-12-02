@@ -170,15 +170,15 @@ function kitLayout(kit) {
     // one view value, two places: the map's projection and colour in its "more" and in this card (kit.setView, S.views)
     cards: [{ id: 'mapview', title: 'Map', rows: function () { return [{ more: 'map.space' }, { more: 'map.by' }]; } }],
     // the recording's windows as a list beside the map (the map's tool "list"): hovering a row lights its point, a click
-    // selects the window (one selection with the map, the path and the navigator); under it, the chosen window's nearest
+    // selects the window (one selection with the map, the path and the navigator); above it, the chosen window's nearest
     // simulations (after the step "Nearest simulations") and a button that draws them on the map
     popovers: [{ id: 'near', title: 'Windows and their nearest simulations', width: 300, blocks: [
-      { kind: 'list', rows: function (S) { var r = ri(S.subject), T = S.results.test, out = [];
-          for (var j = 0; j < M.recs[r].n; j++) out.push({ id: wid(r, j), color: flagOf(S, j, r) ? S.C.flag : S.C.ink, name: 'window ' + (j + 1) + ', ' + f(j * W, 1) + ' s', value: T ? 'p ' + pv(T.recs[r].p[j]) : '', hoverId: wid(r, j), selectIds: [wid(r, j)] });
-          return out; } },
       { kind: 'text', text: function (S) { if (!S.results.nbrs) return 'nearest simulations: run \u201cNearest simulations\u201d'; var N = S.results.nbrs, j = chosen(S);
           return 'window ' + (j + 1) + ': simulations ' + N.nn[j].map(function (q) { return q[0] + 1; }).join(', ') + '; nearest ' + f(N.nn[j][0][1] / N.ref, 2) + ' \u00d7 the reference'; } },
-      { kind: 'actions', buttons: [{ id: 'show', label: 'Show them on the map', do: function (kit) { kit.setView('map', 'nbrs', true); }, dis: function (S) { return !S.results.nbrs || !!(S.views.map && S.views.map.nbrs); }, title: 'Draw the nearest simulations of the chosen window on the map' }] }] }],
+      { kind: 'actions', buttons: [{ id: 'show', label: 'Show them on the map', do: function (kit) { kit.setView('map', 'nbrs', true); }, dis: function (S) { return !S.results.nbrs || !!(S.views.map && S.views.map.nbrs); }, title: 'Draw the nearest simulations of the chosen window on the map' }] },
+      { kind: 'list', rows: function (S) { var r = ri(S.subject), T = S.results.test, out = [];
+          for (var j = 0; j < M.recs[r].n; j++) out.push({ id: wid(r, j), color: flagOf(S, j, r) ? S.C.flag : S.C.ink, name: 'window ' + (j + 1) + ', ' + f(j * W, 1) + ' s', value: T ? 'p ' + pv(T.recs[r].p[j]) : '', hoverId: wid(r, j), selectIds: [wid(r, j)] });
+          return out; } }] }],
     presets: [
       { id: 'map-test', title: 'Map and test', arrangement: 'side-main', slots: { s1: 'test', s2: 'map' } },
       { id: 'overview', title: 'Overview', min: 1, arrangement: 'side-two', slots: { s1: 'test', s2: 'map', s3: 'path' } },

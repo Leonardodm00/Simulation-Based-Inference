@@ -48,11 +48,23 @@ layout's analysis of the embeddings, not the model's gate, and are named to matc
 
 ## Choices and limits
 
-- The view panels open in 3D: the kit's `_moreRows` fails for a view panel shown at 1D or 2D before its step has run
-  (`sp` is null); reported, to be returned to 2D when the kit is fixed.
+- The recording is the kit's subject chooser (`topbar.subject`: `culture_01`, 40 windows, 204.8 s; `culture_02`, 24
+  windows, 122.88 s): the test's "this recording", the path, the witness, the null map, the neighbours, the windows list and
+  the time axis follow it, and the results are kept per recording. `example` holds only the four specification examples.
+  The map shows both recordings (colour by recording); the test's information names the other recording's verdict.
+- The map, the path, the witness and the null map `feed` their steps: before a run they draw the linear projections from
+  the loaded data (the windows, the simulated density; no field), in 1, 2 and 3 dimensions; t-SNE (and colour by flag) are
+  disabled with their reason until the step that makes them has run. They open in 2D.
+- The card "Map" (between Run and View) shows the map's projection and colour: one value with the map's "more"
+  (`kit.setView`, `S.views`).
+- The map's tool "list" opens "Windows and their nearest simulations" beside it: the recording's windows (hover lights the
+  point, a click selects the window on the map, the path and the navigator), the chosen window's nearest simulations, and
+  "Show them on the map".
 - The null-referenced map draws the observed witness in units of its family-wise threshold (beyond +-1: beyond the
   threshold): the kit's view draws no contour lines; the Z map of the pipeline's figure is described in the information.
 - The fidelity is given for 1, 2 and 3 dimensions (the first one, two, three axes) in the map's status popover and
   information: the kit does not pass the panel's shown dimensions to a layout.
+- The view's range is taken from the points (kit_view.js `ranges`), not from the field or the density: where the windows
+  sit together (displaced in bulk) the witness opens zoomed onto them and its simulation-dense side is off screen until
+  one zooms out. Reported to the kit.
 - The pair plots are the map's view with its axes chosen in "more" (any two of PC1 to PC4 in 2D, any three in 3D).
-- One recording is open (`culture_01`); `culture_02` is drawn on the map and its test is reported in the test's information.

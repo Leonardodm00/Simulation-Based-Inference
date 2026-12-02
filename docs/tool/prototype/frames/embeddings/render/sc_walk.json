@@ -13,6 +13,15 @@
    "audit": true
   },
   {
+   "name": "rest-1d",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:dim-map-1"
+  },
+  {
+   "click": "tour:dim-map-2"
+  },
+  {
    "name": "running",
    "screenshot": true,
    "audit": true,
@@ -60,6 +69,15 @@
    "screenshot": true,
    "audit": true,
    "click": "tour:more-map"
+  },
+  {
+   "key": "Escape"
+  },
+  {
+   "name": "windows",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:tool-map-near"
   },
   {
    "key": "Escape"
@@ -154,7 +172,18 @@
    "name": "tsne",
    "screenshot": true,
    "audit": true,
-   "eval": "window.__dc.inst.setState({more:{map:{space:'tsne',by:'flag'}}})"
+   "eval": "(function(){var c=window.__dc.inst;c.kitSetView('map','space','tsne');c.kitSetView('map','by','flag');return 1})()"
+  },
+  {
+   "name": "culture02",
+   "screenshot": true,
+   "audit": true,
+   "eval": "(function(){var c=window.__dc.inst;c.setState({subj:'culture_02'},function(){c._runGo()});return 1})()",
+   "wait": 12000,
+   "waitMax": 30000
+  },
+  {
+   "eval": "window.__dc.inst.setState({subj:'culture_01'})"
   },
   {
    "name": "expanded",
@@ -209,7 +238,7 @@
    "name": "nbrs-on-map",
    "screenshot": true,
    "audit": true,
-   "eval": "window.__dc.inst.setState({more:{map:{nbrs:true}}})"
+   "eval": "window.__dc.inst.kitSetView('map','nbrs',true)"
   },
   {
    "name": "witness",
@@ -229,13 +258,13 @@
    "name": "witness-contrast",
    "screenshot": true,
    "audit": true,
-   "eval": "window.__dc.inst.setState({more:{witness:{space:'contrast'},nullmap:{space:'contrast'}}})"
+   "eval": "(function(){var c=window.__dc.inst;c.kitSetView('witness','space','contrast');c.kitSetView('nullmap','space','contrast');return 1})()"
   },
   {
-   "name": "witness-2d",
+   "name": "witness-3d",
    "screenshot": true,
    "audit": true,
-   "click": "tour:dim-witness-2"
+   "click": "tour:dim-witness-3"
   },
   {
    "name": "nullmap-1d",

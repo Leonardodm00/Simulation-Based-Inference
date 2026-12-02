@@ -144,6 +144,16 @@
    "about": "the panels' buttons, the parameters and where they are written",
    "steps": [
     {
+     "target": "subject-chooser",
+     "title": "The recording",
+     "text": {
+      "guided": "Choose the recording here: the test, the path, the witness and the neighbours follow it.",
+      "standard": "Each recording keeps its own results and its own time window; switching back finds them unchanged.",
+      "expert": "The map draws both recordings; the example switch only illustrates well and badly specified models.",
+      "author": "The map draws both recordings; the example switch only illustrates well and badly specified models."
+     }
+    },
+    {
      "target": "params-test",
      "title": "Parameters",
      "text": {

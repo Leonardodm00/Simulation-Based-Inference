@@ -37,10 +37,11 @@ The layout's own illustrative arrays (a seeded script makes them: 800 held-out s
 
 ## Information, parameters, configuration
 
-*the panels' buttons, the parameters and where they are written (3 minutes, 3 steps)*
+*the panels' buttons, the parameters and where they are written (3 minutes, 4 steps)*
 
-1. **Parameters.** Each row: the value, its default and the configuration key it is written to.
-2. **Configuration.** The embeddings section of the configuration file, read-only, with Copy.
-3. **View.** Presets lay the panels out for a question; Witness is offered from Expert up.
+1. **The recording.** Each recording keeps its own results and its own time window; switching back finds them unchanged.
+2. **Parameters.** Each row: the value, its default and the configuration key it is written to.
+3. **Configuration.** The embeddings section of the configuration file, read-only, with Copy.
+4. **View.** Presets lay the panels out for a question; Witness is offered from Expert up.
 
-**In more detail.** A change marks the panel stale until the next run. The names of the parameters are placeholders until the model's own are read. Sizes and cameras belong to the arrangement, not the configuration.
+**In more detail.** The map draws both recordings; the example switch only illustrates well and badly specified models. A change marks the panel stale until the next run. The names of the parameters are placeholders until the model's own are read. Sizes and cameras belong to the arrangement, not the configuration.

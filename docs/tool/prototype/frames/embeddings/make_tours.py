@@ -37,6 +37,7 @@ TOURS = [
      ]},
     {'id': 'shell', 'title': 'Information, parameters, configuration', 'minutes': 3, 'about': 'the panels\' buttons, the parameters and where they are written',
      'steps': [
+         S('subject-chooser', 'The recording', 'Choose the recording here: the test, the path, the witness and the neighbours follow it.', 'Each recording keeps its own results and its own time window; switching back finds them unchanged.', 'The map draws both recordings; the example switch only illustrates well and badly specified models.'),
          S('params-test', 'Parameters', 'The sliders icon holds the parameters of this picture.', 'Each row: the value, its default and the configuration key it is written to.', 'A change marks the panel stale until the next run.'),
          S('rail-config', 'Configuration', 'Everything chosen here is written to the project\'s configuration.', 'The embeddings section of the configuration file, read-only, with Copy.', 'The names of the parameters are placeholders until the model\'s own are read.'),
          S('card-view', 'View', 'Which panels, the presets and the example.', 'Presets lay the panels out for a question; Witness is offered from Expert up.', 'Sizes and cameras belong to the arrangement, not the configuration.'),
