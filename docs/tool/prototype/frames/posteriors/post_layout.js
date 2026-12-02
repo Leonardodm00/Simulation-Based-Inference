@@ -366,7 +366,7 @@ function kitLayout(kit) {
           sources: [{ tag: 'kb', text: 'Deistler et al., practical guide, sec. 3.5 (posteriors across observations).' }, { tag: 'docs', text: 'The tool\u2019s pooling of the windows.' }] } },
       // -------------------------------------------------------------- one window
       { id: 'window1', title: 'One window', shape: 'free', step: 'summaries', more: [COORD],
-        count: function (S) { var w = selWin(S); if (w === null) return null; var q = D.ex.well.windows[w]; return 'window ' + (q.k + 1) + ' of subregion ' + (q.c + 1); },
+        count: function (S) { var w = selWin(S); if (w === null) return null; var q = D.ex.well.windows[w]; return q.t0.toFixed(2) + ' s'; },
         status: function (S) { var G = S.results.gate, w = selWin(S); if (!G || w === null) return markOf(S); var g = G.win.filter(function (q) { return q.w === w; })[0]; if (!g) return { kind: 'needs', reason: 'The window chosen is outside the span of the run.' };
           return g.flag ? { kind: 'flag', reason: 'Flagged by the gate: p = ' + g.p.toFixed(3) + ' (flagged below ' + G.alpha + ').' } : { kind: 'ok', reason: 'Not flagged: gate p = ' + g.p.toFixed(3) + ' (flagged below ' + G.alpha + ').' }; },
         legend: function (S) { return [{ name: 'the window\u2019s IFR', color: S.C.accent, form: 'line' }, { name: 'median and 90 % interval', color: S.C.ink, form: 'line' }]; },
