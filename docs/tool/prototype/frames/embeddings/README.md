@@ -107,3 +107,15 @@ The kit's Sources line shows literature references only; the other provenance of
   windows in `flagged`.
 - U12: the map's tool "Windows and their nearest simulations" uses the icon `neighbours`.
 - U13: the first preset is "Overview" (test, map, path); the path's navigator is full (the layout plays the recording).
+
+## Provenance of the parameter explanations (`params[].explain`, `cards[].explain`)
+
+| Parameter | Plain and formal texts rest on |
+|---|---|
+| `perplexity` | t-SNE's definition of perplexity (van der Maaten and Hinton 2008, JMLR 9; no DOI) as implemented by scikit-learn; the plain sentence is own reasoning |
+| `trust_k` | the trustworthiness formula of `sklearn.manifold.trustworthiness` (Venna and Kaski; cited by scikit-learn, not read here); plain: own reasoning |
+| `factors` | the pipeline's gate, `hpc/npe_misspec.py` `bandwidth_grid`, `mmd2_multiscale` (the kernel two-sample test of Gretton et al. 2012, JMLR 13; no DOI) |
+| `n_ref`, `n_null`, `alpha` | the pipeline's gate, `hpc/npe_misspec.py` `_pvalue`, `_one_gate`, and SBI_PIPELINE.md sec. 9; the binomial comparison is this layout's (emb_layout.js computeTest) |
+| `grid`, `B`, `level` | the project's witness guide (docs/witness_interpretation.md) and `hpc/npe_misspec.py` `witness_maps`, `witness_null_map`; the 6 % margin is this layout's |
+| `k_nn` | own reasoning (the panel has no source; emb_layout.js computeNbrs) |
+| card "Map" | the map panel's own definitions (see above); own reasoning for the plain text |
