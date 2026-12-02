@@ -1,0 +1,32 @@
+{
+ "frame": "/home/claude/work/frames_d232/load/Loading-C.dc.html",
+ "sizes": [
+  "1440x900"
+ ],
+ "steps": [
+  {
+   "name": "live0",
+   "wait": 1000,
+   "screenshot": true
+  },
+  {
+   "name": "live1",
+   "wait": 3000,
+   "screenshot": true
+  },
+  {
+   "name": "perf",
+   "eval": "(function(){var P=(window.__loadPerf||[]).slice(30).sort(function(a,b){return a-b});return {n:P.length,median:P[P.length>>1],p95:P[Math.floor(P.length*0.95)],max:P[P.length-1]};})()"
+  },
+  {
+   "name": "keys",
+   "key": "Tab"
+  },
+  {
+   "name": "keys2",
+   "key": "Tab",
+   "screenshot": true,
+   "eval": "document.activeElement && document.activeElement.textContent"
+  }
+ ]
+}

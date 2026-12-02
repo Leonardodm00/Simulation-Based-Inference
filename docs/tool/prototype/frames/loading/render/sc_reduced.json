@@ -1,0 +1,14 @@
+{
+ "frame": "/home/claude/work/frames_d232/load/Loading-A.dc.html",
+ "sizes": [
+  "1440x900"
+ ],
+ "reducedMotion": true,
+ "steps": [
+  {
+   "name": "reduced",
+   "wait": 500,
+   "screenshot": true
+  }
+ ]
+}
