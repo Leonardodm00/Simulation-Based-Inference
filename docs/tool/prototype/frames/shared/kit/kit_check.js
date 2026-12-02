@@ -148,12 +148,12 @@ function all(F) {
     if (p.step && p.step in c2._results()) need(c2._status(p.id).kind !== 'stale', 'GD4: back to the run\'s values, no longer stale (' + p.id + ')'); });
   // GD6 the checklist: needs forced, a needed step locked, done steps skippable, HPC-only steps
   const steps = L(c2).steps || [];
-  steps.forEach(s => { (s.needs || []).forEach(n => { const c3 = F.mk({}); F.render(c3); const sel = {}; steps.forEach(x => sel[x.id] = false); sel[s.id] = true; c3.setState({ runSel: sel });
+  steps.forEach(s => { (s.needs || []).forEach(n => { const rt = s.route === 'hpc' ? 'hpc' : 'local', c3 = F.mk({ route: rt }); c3.setState({ route: rt }); F.render(c3); const sel = {}; steps.forEach(x => sel[x.id] = false); sel[s.id] = true; c3.setState({ runSel: sel });
     const RS = c3._runSel(); need(RS.chosen[n] && RS.forced[n] === s.id, 'GD6: checking ' + s.id + ' checks ' + n + ' and says so');
     const row = c3.renderVals().rpSteps.filter(r => r.tour === 'step-' + n)[0]; need(row.dis && /Needed by/.test(row.note), 'GD6: ' + n + ' cannot be unchecked while ' + s.id + ' needs it'); }); });
   const c4 = F.mk({}); F.render(c4); c4._runGo(); c4._flush(); c4.setState({ runSel: null });
   need(c4._runList().length === 0 && c4.renderVals().runDis, 'GD6: after a run every step is done: nothing is checked, Run says so');
-  steps.forEach(s => need(/Done and up to date/.test(c4.renderVals().rpSteps.filter(r => r.tour === 'step-' + s.id)[0].note), 'GD6: ' + s.id + ' marked done'));
+  steps.filter(s => s.route !== 'hpc').forEach(s => need(/Done and up to date/.test(c4.renderVals().rpSteps.filter(r => r.tour === 'step-' + s.id)[0].note), 'GD6: ' + s.id + ' marked done'));
   steps.filter(s => s.route === 'hpc').forEach(s => { const c5 = F.mk({}); F.render(c5); const row = c5.renderVals().rpSteps.filter(r => r.tour === 'step-' + s.id)[0]; need(row.dis && row.on === 'false' && /HPC only/.test(row.note), 'GD6: ' + s.id + ' is HPC only on this computer'); });
   const c6 = F.mk({ route: 'hpc' }); c6.setState({ route: 'hpc', rp: true }); const R6 = F.render(c6, 'run panel, HPC'); need(R6.rendered.has('job-text') && R6.rendered.has('load-results') && R6.rendered.has('job-copy') && /python3 -m sbitool|#PBS|#SBATCH/.test(R6.v.jobText), 'GD6/V8.2: the job as text, Copy, Load results');
   R6.v.loadResults(); need(steps.filter(s => s.id in c6._results()).length > 0 && Object.values(c6._ranWith()).every(w => w.route === 'hpc'), 'GD6/V8.2: Load results fills the panels from the cluster\'s results');
@@ -366,7 +366,7 @@ function fields(F) {
   const R = F.render(c, 'chips'); (Lay.presets || []).filter(p => (p.min || 0) <= c._li()).forEach(p => need(R.rendered.has('preset-' + p.id), 'E: preset-' + p.id + ' on the View card'));
   if (Lay.example) Lay.example.options.forEach(o => need(R.rendered.has('example-' + o.id), 'E: example-' + o.id));
   // G: after a run, nothing to run: the card and the bar say the same
-  c.setState({ runSel: null }); const v = c.renderVals(), n = Lay.steps.length, bar = v.stMiniText;
+  c.setState({ runSel: null }); const v = c.renderVals(), n = Lay.steps.filter(s => s.route !== 'hpc').length, bar = v.stMiniText;   /* route-aware (the kit implementer's own fix, taken from wip/kit3 d5e68cc by the orchestrator so that Posteriors, with its HPC-only step, can be checked now) */
   need(v.stRows.filter(r => r.isStep).every(r => /kt-st-done/.test(r.cls)) && bar === n + ' of ' + n && v.stMini.length === n, 'G: after a run the stepper\'s dots are done and the status bar says ' + bar);
   if (Lay.params.length) { const q = Lay.params.filter(x => x.kind === 'int' || x.kind === 'float')[0]; if (q) { c._setParam(q.id, q.range[1] === q.default ? q.range[0] : q.range[1]); const v2 = c.renderVals(), b2 = v2.stMiniText;
     need(v2.stRows.some(r => /kt-st-stale/.test(r.cls)) && v2.stMini.some(m => /stale/.test(m.cls)) && v2.stMiniText !== bar, 'G: after a change the stepper and the bar both show the stale dot (' + b2 + ')'); } }

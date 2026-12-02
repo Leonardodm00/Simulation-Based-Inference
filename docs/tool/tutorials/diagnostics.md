@@ -17,7 +17,7 @@ calibrated, overconfident, biased) so that each picture can be seen failing. The
 Covers: run the checks, read coverage, the ranks and the encoder. About 4 minutes.
 
 1. **Start.** Every check needs only the model and held-out simulations: no recording. The panels come NPE first, then the encoder; the presets choose which are shown.
-2. **The Run card.** The list of checks opens from the card: each is a step you can choose.
+2. **The Run card.** "Steps and parameters" opens the list of checks: each is a step you can choose; a dot appears for each chosen one.
 3. **Run.** The checked steps run on this computer.
 4. **Expected coverage.** Below the diagonal the regions are too narrow or shifted; above, too broad.
 5. **What it says.** It is the only place where the pictures are put into words.
