@@ -283,7 +283,7 @@ function kitLayout(kit) {
       // ---------------------------------------------------------------- (c) the eigenvalues' decay
       { id: 'decay', title: 'Eigenvalues', shape: 'free', step: 'pca', params: ['standardise', 'frac'],
         more: [{ id: 'kmax', name: 'Components shown', options: [{ v: 10, label: '10' }, { v: 30, label: '30' }, { v: 1000, label: 'All' }], default: 30 }],
-        legend: function (S) { return [{ name: 'eigenvalue \u03bb_{k}', color: S.C.accent, form: 'line' }, { name: 'cumulative fraction F_{k}', color: S.C.accent2, form: 'line' }, { name: 'k^{*}, components reaching the fraction', color: S.C.ink, form: 'dot' }]; },
+        legend: function (S) { return [{ name: 'eigenvalue', color: S.C.accent, form: 'line' }, { name: 'cumulative fraction', color: S.C.accent2, form: 'line' }, { name: 'components reaching the fraction', color: S.C.ink, form: 'dot' }]; },
         draw: function (ctx, r, S, Dd) { var Pc = S.results.pca, f = S.ran.pca.params.frac, n = Math.min(Pc.lam.length, S.view.kmax), C = S.C, hits = [], k, std = S.ran.pca.params.standardise;
           var h1 = Math.round(r.h * 0.56), r1 = { x: r.x, y: r.y, w: r.w, h: h1 }, r2 = { x: r.x, y: r.y + h1, w: r.w, h: r.h - h1 };
           var lams = Pc.lam.slice(0, n).map(function (v) { return Math.max(v, Pc.lam[0] * 1e-9); }), lo = Math.pow(10, Math.floor(Math.log10(Math.min.apply(null, lams)))) / 1.6, hi = Math.pow(10, Math.ceil(Math.log10(lams[0] * 1.001))) * 1.6;
