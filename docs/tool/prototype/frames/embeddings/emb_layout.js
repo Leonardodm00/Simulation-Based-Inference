@@ -293,7 +293,7 @@ function kitLayout(kit) {
           return { kind: w.faithful ? 'ok' : 'flag', reason: (w.faithful ? 'This plane may be read: slice fidelity ' + f(w.rho, 2) + ' (at least 0.9), and it resolves the data at ' + k + ' of ' + w.scope.length + ' bandwidths.' : 'Flagged: do not read this plane alone; slice fidelity ' + f(w.rho, 2) + (w.rho < 0.9 ? ' is below 0.9' : '') + (k ? '' : ' and no bandwidth resolves the data') + '.') + ' The field is drawn on the plane of the first two axes (in 3D on the floor, in 1D as its profile).' }; },
         view: function (S) { var k = S.view.space, Wt = S.results.witness, sp = spaceOf(S, k), pts = realPts(S, sp, 'one', false).map(function (q) { q.g = 0; return q; }), groups = [{ name: RS(S).name + ' windows', color: S.C.ink }];
           if (!Wt) return { key: 'wit0:' + S.subject + ':' + exOf(S) + ':' + k, comps: compsOf(k), held: sp.held, pts: pts, groups: groups, density: null, paths: [] };
-          var w = Wt.sp[k], m = Math.max.apply(null, w.g.map(Math.abs));
+          var w = Wt.sp[k], m0 = Math.max.apply(null, w.g.map(Math.abs)), e10 = Math.pow(10, Math.floor(Math.log10(m0)) - 1), m = Math.ceil(m0 / e10) * e10; // the scale's ends rounded up to two significant digits
           return { key: 'wit:' + S.subject + ':' + exOf(S) + ':' + k + ':' + Wt.n + ':' + S.ran.witness.params.factors + ':' + S.ran.witness.params.n_ref, comps: compsOf(k), held: sp.held, pts: pts,
             groups: groups, density: null, paths: [],
             field: { comps: [0, 1], x0: w.ext[0], x1: w.ext[1], y0: w.ext[2], y1: w.ext[3], nx: Wt.n, ny: Wt.n, v: w.g, ramp: 'div', lo: -m, hi: m, center: 0, name: 'witness g', unit: '', label: 'witness g: real-dense < 0 < simulation-dense' } }; },

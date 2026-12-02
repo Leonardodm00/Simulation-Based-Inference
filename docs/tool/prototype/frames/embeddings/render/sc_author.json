@@ -197,10 +197,10 @@
    "click": "tour:expand-map"
   },
   {
-   "name": "overview",
+   "name": "map-and-test",
    "screenshot": true,
    "audit": true,
-   "eval": "window.__dc.inst.renderVals().arrPresets.filter(function(p){return p.title==='Overview'})[0].pick()"
+   "eval": "window.__dc.inst.renderVals().arrPresets.filter(function(p){return p.title==='Map and test'})[0].pick()"
   },
   {
    "name": "support",
