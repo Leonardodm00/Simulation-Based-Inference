@@ -69,10 +69,10 @@ TOURS.append(tour("start", "Getting started",
       "training are the architecture step's, and set in the model builder.",
       "A model author mostly works in Full pipeline, with training, which has 6 steps; the others use a model file."),
     S("flow-states", "The state of each step",
-      "The small disc on each circle says where the step stands, by its colour: done, needs attention, blocked, or not started.",
+      "The small disc on each circle says where the step stands, by its colour: Done, Flagged, Blocked or Not run.",
       "Point at a step to read its state in words. The states here are an example project's, and they follow what you do: add a source, run the stages, "
       "run the inference.",
-      "Four states: done, needs attention, blocked (always with the step that blocks it), not started. With Explanations on, the i under the flowchart "
+      "Four states: Done, Flagged, Blocked (always with the step that blocks it), Not run. With Explanations on, the i under the flowchart "
       "shows the four marks with their names.",
       "A step is blocked only by a step of the same workflow; the reason names it."),
     S("step-results", "Its substeps",
@@ -152,6 +152,11 @@ TOURS.append(tour("projects", "Projects",
       "Choosing a recent project switches to it.",
       "It closes on Escape, on a click outside and on its own button, as the other menus do.",
       "Every path here is an example path."),
+    S("menu-data", "The data shown",
+      "The project menu also chooses what the screens show: the example, or the @synth@.",
+      "The tutorials switch to the synthetic data themselves.",
+      "Every name and number of the example is a placeholder.",
+      "The example will be read from the kit's shared example project."),
     S("pj-new", "New project",
       "Press New project.",
       "A small dialog: two fields are required, the rest can wait.",
@@ -384,7 +389,7 @@ TOURS.append(tour("arch", "The model's architecture",
     S("settings-open", "Show them again",
       "Open Settings and turn Explanations on again.",
       "The texts of the selected part return.",
-      "Explanations are on by default on this page.",
+      "Explanations are off at first, in every frame.",
       "Turn them on.", "xpOn", "xpOn"),
     old("arch", "Back to the whole model"),
     old("arch", "Setting up a training",
@@ -500,7 +505,7 @@ TOURS.append(tour("summary", "Summary and saving",
 
 # ---------------------------------------------------------------- 11. the settings menu
 TOURS.append(tour("settings", "Settings",
-                  "The settings menu: the layer, the explanations, the motion and the palette, then the data shown and the opening logo.", 3, [
+                  "The settings menu: the layer, the explanations, the motion and the palette, then the front page's own: the opening logo.", 3, [
     S("settings-open", "Start",
       "Press Do it for me to start from the whole flow.",
       "Starts from the flowchart of Infer from a recording, at the guided layer.",
@@ -523,7 +528,7 @@ TOURS.append(tour("settings", "Settings",
       "Turn them off.", "menuXpOff", "menuXpOff"),
     S("settings-explain", "Explanations on",
       "Turn Explanations on again.",
-      "On is the default here.",
+      "Off is the default.",
       "The switch's state is kept while the viewer is open.",
       "Turn them on.", "menuXpOn", "menuXpOn"),
     S("settings-motion", "Motion",
@@ -541,8 +546,6 @@ TOURS.append(tour("settings", "Settings",
       "Two light palettes, Forest and Teal, and two dark ones, Rose and Olive.",
       "Text pairs are at least 4.5:1 in every palette.",
       "Choose a palette.", "nextPal", "palChanged"),
-    old("settings", "The data shown",
-        author="The tutorials switch to the synthetic data themselves."),
     old("settings", "The opening logo"),
     S("settings-menu", "Close the settings",
       "Press Settings again, or Escape, or click outside the menu.",
@@ -562,6 +565,32 @@ for st in t["steps"]:
         st["text"]["guided"] = "Choose Run on the left."
 t["about"] = "The layouts editor: what each step shows and in which order."
 TOURS.append(t)
+
+import re
+
+
+def words(x, run):
+    """D-246: one name per thing -- Processing (not the Processing layout), This computer / The HPC, steps (never stages) of a
+    run, Run (never Start), Done (never passed), Not run (never not started)."""
+    x = re.sub(r"[Tt]he Processing layout|Processing layout", "Processing", x)
+    x = x.replace("not started", "not run").replace("Not started", "Not run").replace("needs attention", "Flagged")
+    if run:
+        x = re.sub(r"\bhave passed\b", "are done", x); x = re.sub(r"\bhas passed\b", "is done", x); x = re.sub(r"\bas passed\b", "as done", x)
+        x = x.replace("to pass", "to finish"); x = re.sub(r"\bpassed\b", "done", x)
+        x = re.sub(r"\bPress Start\b", "Press Run", x); x = re.sub(r"\bStart the\b", "Run the", x); x = re.sub(r"\bstart the\b", "run the", x)
+        x = x.replace("On a cluster", "The HPC").replace("on a cluster", "on the HPC").replace("a cluster", "the HPC").replace("On this computer", "This computer")
+        x = re.sub(r"\bstages\b", "steps", x); x = re.sub(r"\bstage\b", "step", x); x = re.sub(r"\bStages\b", "Steps", x); x = re.sub(r"\bStage\b", "Step", x)
+        x = x.replace("Choose the HPC", "Choose the HPC")
+    return x
+
+
+for tt in TOURS:
+    run = tt["id"] in ("runlocal", "runcluster")
+    tt["title"], tt["about"] = words(tt["title"], run), words(tt["about"], run)
+    for st in tt["steps"]:
+        st["title"] = words(st["title"], run)
+        for L in L4:
+            st["text"][L] = words(st["text"][L], run)
 
 OUT = {"frame": "Main", "data": OLD["data"], "tours": TOURS}
 text = json.dumps(OUT, indent=1, ensure_ascii=True)

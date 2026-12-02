@@ -333,7 +333,7 @@ function checkStates(v, tag, wf) {
     need(CODES.indexOf(f.st) >= 0 && typeof f.stReason === 'string' && f.stReason.length > 8 && !/\n/.test(f.stReason), tag + ': step ' + f.label + ' has a state and a one-line reason');
     need(f.aria.indexOf(f.stReason) >= 0 && f.aria.toLowerCase().indexOf(f.stWord.toLowerCase()) >= 0 && f.tip.indexOf(f.stReason) >= 0, tag + ': ' + f.label + ': the state and its reason are in the name and the title');
     need(typeof f.enter === 'function' && typeof f.leave === 'function', tag + ': ' + f.label + ': hover and focus handlers');
-    if (f.st === 'blocked') { const by = f.stWord.replace(/^blocked by /, ''); need(labels.indexOf(by) >= 0 && by !== f.label, tag + ': ' + f.label + ' is blocked by a step of its workflow, named (' + f.stWord + ')'); }
+    if (f.st === 'blocked') { const by = f.stWord.replace(/^Blocked by /, ''); need(labels.indexOf(by) >= 0 && by !== f.label, tag + ': ' + f.label + ' is blocked by a step of its workflow, named (' + f.stWord + ')'); }
     // D-242 (GD9): the mark tells the state by its colour alone: no glyph, no dash
     need(!('glyph' in f) && !('bBd' in f) && f.bBg === 'var(--st-' + f.st + ')', tag + ': ' + f.label + ': its mark is the state\'s colour alone (' + f.bBg + ')');
     // D-236 (V6.3): its substeps -- 2 to 6, equally spaced from the top clockwise, each in the steps' own code; the step's state by the rule
@@ -362,7 +362,7 @@ function checkStates(v, tag, wf) {
 }
 const SUBSEEN = {};
 for (const src of ['demo', 'synth']) for (const wf of WFS) for (const layer of LAYERS) {
-  c.setState({ src, wf, layer, stage: 'flow', lay: {}, cfg: false, route: null, hov: null });
+  c.setState({ src, wf, layer, stage: 'flow', lay: {}, cfg: false, route: null, hov: null, xp: true });
   let v = R(c, [src, wf, layer, 'flow'].join('/')).v; states++;
   need(v.flow.length === STEPS[wf], 'workflow ' + wf + ' has ' + STEPS[wf] + ' steps (' + v.flow.length + ')');
   checkStates(v, [src, wf, layer].join('/'), wf);
@@ -392,14 +392,15 @@ need(CODES.every((k) => UNION.full.has(k)), 'V3.1: the example states show done,
 // the states follow the frame: a folder taken back, the stages passed, the inference run
 { const cs = new M.Component({}); cs.setState({ entered: true, src: 'synth', wf: 'full', layer: 'guided', stage: 'flow' });
   const st = () => { const o = {}; cs.renderVals().flow.forEach((f) => { o[f.label] = f.stWord; }); return o; };
-  let a = st(); need(a.Run === 'not started' && a.Results === 'blocked by Run' && a.Summary === 'blocked by Results', 'V3.1: before the run: ' + JSON.stringify(a));
-  cs.setState({ rsDone: { smoke: true } }); a = st(); need(a.Run === 'needs attention', 'V3.1: the smoke tests passed: Run needs attention (' + a.Run + ')');
+  let a = st(); // D-246 (U9): the states' names
+  need(a.Run === 'Not run' && a.Results === 'Blocked by Run' && a.Summary === 'Blocked by Results', 'V3.1: before the run: ' + JSON.stringify(a));
+  cs.setState({ rsDone: { smoke: true } }); a = st(); need(a.Run === 'Flagged', 'V3.1, U9: the smoke tests done: Run Flagged (' + a.Run + ')');
   cs.setState({ rsDone: { smoke: true, dry: true, full: true } }); a = st();
-  need(a.Run === 'done' && a.Results === 'not started' && a.Summary === 'not started', 'V3.1, V9.1: after the run the results are available: ' + JSON.stringify(a));
+  need(a.Run === 'Done' && a.Results === 'Not run' && a.Summary === 'Not run', 'V3.1, V9.1: after the run the results are available: ' + JSON.stringify(a));
   cs.setState({ loaded: { model: true }, srcs: { recs: [], sims: [] } }); a = st(); const sb = () => cs.renderVals().flow.filter((f) => f.key === 'results')[0].subs.map((q) => q.st).join();
-  need(a.Processing === 'not started' && a.Simulation === 'not started' && sb() === 'todo,blocked,blocked', 'V3.1, V9.2: no recording processed: the posteriors and the embeddings wait (' + sb() + ')');
-  cs.setState({ wf: 'infer', loaded: {}, srcs: null }); a = st(); need(a.Results === 'not started' && sb() === 'todo,blocked,blocked' && a.Summary === 'blocked by Results', 'V9: no model file: ' + JSON.stringify(a) + ' ' + sb());
-  cs.setState({ wf: 'diag', loaded: { model: true } }); a = st(); need(sb() === 'todo,blocked,blocked' && a.Results === 'not started', 'V9.4: Diagnose a model: the diagnostics available, the two others blocked (' + sb() + ')');
+  need(a.Processing === 'Not run' && a.Simulation === 'Not run' && sb() === 'todo,blocked,blocked', 'V3.1, V9.2: no recording processed: the posteriors and the embeddings wait (' + sb() + ')');
+  cs.setState({ wf: 'infer', loaded: {}, srcs: null }); a = st(); need(a.Results === 'Not run' && sb() === 'todo,blocked,blocked' && a.Summary === 'Blocked by Results', 'V9: no model file: ' + JSON.stringify(a) + ' ' + sb());
+  cs.setState({ wf: 'diag', loaded: { model: true } }); a = st(); need(sb() === 'todo,blocked,blocked' && a.Results === 'Not run', 'V9.4: Diagnose a model: the diagnostics available, the two others blocked (' + sb() + ')');
   const rv = cs.renderVals(); cs.setState({ stage: 'results' }); const rr = R(cs, 'results diag'); need(rr.v.resCards.map((q) => q.href).join() === 'Diagnostics.dc.html,Posteriors.dc.html,Embeddings.dc.html'
     && rr.info.hrefs.filter((h) => /Diagnostics|Posteriors|Embeddings/.test(h.href)).map((h) => h.href).join() === 'Diagnostics.dc.html' && rr.v.resCards.slice(1).every((q) => /Waits for a processed recording/.test(q.waits))
     && rr.info.tours.has('res-cards'), 'V9.2: three cards (icon, name, line, state); a blocked one says what it waits for and opens nothing'); }
@@ -426,14 +427,14 @@ need(!/data-tour="(load|regions|prep|probe|single)"/.test(M.markup) && !/Arms\.d
   'V3.2, V3.5: no Load, Regions or Preprocessing window, no link to the arms, the workbench or the data analysis in the markup');
 // D-236 (V6.1, V6.2): the page's body holds the flow and its legend only; the title, the workflows and the destinations are in the
 // workflows' menu of the top bar
-{ const cv = new M.Component({}); cv.setState({ entered: true, src: 'synth', wf: 'infer', layer: 'guided', stage: 'flow' }); const r0 = R(cv, 'front page, menu closed');
+{ const cv = new M.Component({}); cv.setState({ entered: true, src: 'synth', wf: 'infer', layer: 'guided', stage: 'flow', xp: true }); const r0 = R(cv, 'front page, menu closed');
   need(!r0.info.texts.some((t) => /From the recording to the posterior|Choose one to open it|example states|point at a step/.test(t)) && !r0.info.tours.has('workflows') && !r0.info.tours.has('dests')
     && !NB.some((nb) => r0.info.texts.includes(nb)) && !r0.info.hrefs.some((h) => /Processing|Builder|Preprocess|Diagnostics|Posteriors|Embeddings/.test(h.href)),
     'V6.1, V6.2: nothing of the old title block, workflows\' tabs, destinations or legend phrase in the page\'s body');
   need(r0.v.flowMinH !== '0' && /center/.test(M.markup.slice(M.markup.indexOf('data-tour="flow"') - 400, M.markup.indexOf('data-tour="flow"') + 400)), 'V6.2: the flow is centred in the page');
   // D-240 (V11.2) supersedes V6.2's legend: no line of the four states at rest, only the information button
-  need(!['done', 'needs attention', 'blocked', 'not started'].some((w) => r0.info.texts.includes(w)) && r0.info.ids.has('states-info') && !r0.info.ids.has('states-info-panel'),
-    'V11.2: no legend line of the four states under the flow; the marks\' information button instead (' + r0.info.texts.filter((t) => /^(done|needs attention|blocked|not started)$/.test(t)).join(',') + ')');
+  need(!['Flagged', 'Blocked', 'Not run'].some((w) => r0.info.texts.includes(w)) && r0.info.texts.filter((w) => w === 'Done').length === 1 /* the layouts editor's Done */ && r0.info.ids.has('states-info') && !r0.info.ids.has('states-info-panel'),
+    'V11.2: no legend line of the four states under the flow; the marks\' information button instead (' + r0.info.texts.filter((t) => /^(Done|Flagged|Blocked|Not run)$/.test(t)).join(',') + ')');
   const wb = { f: 0, focus() { this.f++; } }; r0.v.setWfBtn(wb); r0.v.toggleWf(); }
 // ================================================================= D-240 (V11): the circles 1.8 times larger; the marks' information
 // (1) the markup: no legend line -- the four marks are drawn ONLY inside the information panel (states-info-panel), and the old
@@ -449,10 +450,10 @@ need(!/data-tour="(load|regions|prep|probe|single)"/.test(M.markup) && !/Arms\.d
 { for (const wf of WFS) for (const layer of LAYERS) for (const xp of [true, false]) {
     const cx = new M.Component({}); cx.setState({ entered: true, src: 'synth', wf, layer, stage: 'flow', xp }); const tag = 'V11.2 ' + wf + '/' + layer + '/xp ' + xp;
     let r = R(cx, tag); need(r.info.ids.has('states-info') === xp && !r.info.ids.has('states-info-panel'), tag + ': the marks\' button present iff Explanations is on');
-    need(!['needs attention', 'not started'].some((w) => r.info.texts.includes(w)), tag + ': no legend at rest');
+    need(!['Flagged', 'Not run'].some((w) => r.info.texts.includes(w)), tag + ': no legend at rest');
     if (!xp) { continue; }
     const btn = { f: 0, focus() { this.f++; } }; r.v.setSiBtn(btn); r.v.toggleSi(); r = R(cx, tag + ' open');
-    const lg = r.v.stLegend, words = ['done', 'needs attention', 'blocked', 'not started'];
+    const lg = r.v.stLegend, words = ['Done', 'Flagged', 'Blocked', 'Not run'];
     need(r.info.ids.has('states-info-panel') && r.info.marks.join() === 'done,attn,blocked,todo' && words.every((w) => r.info.texts.includes(w))
       && lg.every((q) => q.line.length > 10 && q.line.length <= 64 && r.info.texts.includes(q.line) && !/\n/.test(q.line)) && new Set(lg.map((q) => q.bBg)).size === 4 && r.v.siExpanded === 'true',
       tag + ': the panel shows the four marks (four colours), their names and one line each');
@@ -478,7 +479,7 @@ need(!/data-tour="(load|regions|prep|probe|single)"/.test(M.markup) && !/Arms\.d
 const SIZES = [[1440, 900], [1280, 800], [1100, 760]], HEAD = 62, CW = 0.56;   // CW: an upper bound of a character's width / font size
 const MODEL = [];
 for (const wf of WFS) for (const [W, H] of SIZES) {
-  const cm = new M.Component({}); cm.setState({ entered: true, src: 'synth', wf, layer: 'guided', stage: 'flow' }); const v = cm.renderVals(), g = v.geo, fl = v.flow;
+  const cm = new M.Component({}); cm.setState({ entered: true, src: 'synth', wf, layer: 'guided', stage: 'flow', xp: true }); const v = cm.renderVals(), g = v.geo, fl = v.flow;
   const n = fl.length, two = n > 3, cols = two ? Math.ceil(n / 2) : n, rows = two ? 2 : 1, btnW = Math.max(g.textW, g.diam) + 4;
   const ri = render(TOK, v); need(ri.blanks === (two ? 2 : 0) && ri.stubs === (two ? 1 : 0) && ri.breaks === (two ? 1 : 0) && fl.filter((f) => f.row === 1).length === (two ? n - cols : 0),
     wf + ' ' + W + 'x' + H + ': ' + (two ? 'two balanced rows of ' + cols + ' (a blank and a stub at the ends)' : 'one row') + ' (V11.1)');
@@ -547,6 +548,7 @@ console.log('the flow\'s box (model):\n  ' + MODEL.join('\n  '));
 
 // ================================================================= V1: the settings menu
 { const cm = new M.Component({}); cm.setState({ entered: true, src: 'synth', wf: 'full', layer: 'guided', stage: 'flow' }); let r = R(cm, 'V1 closed');
+  need(r.v.xpOn === false, 'U13: Explanations off at first'); cm.setState({ xp: true }); r = R(cm, 'V1 closed, explanations on');
   // the top bar: its last control is the gear "Settings"; no layer chips, no Explanations or Motion switch, no palette dots in it
   const tk = parse(M.markup), h0 = tk.findIndex((t) => t.tag === 'header' && !t.close), h1 = tk.findIndex((t, i) => i > h0 && t.tag === 'header' && t.close);
   const hdr = tk.slice(h0, h1), ctl = hdr.filter((t) => !t.close && (t.tag === 'button' || t.tag === 'a'));
@@ -699,6 +701,29 @@ console.log('the flow\'s box (model):\n  ' + MODEL.join('\n  '));
     r.v.closeProject(); r = R(x, 'V16.5e none'); need(r.v.noProj && r.info.steps === 0 && !r.info.tours.has('flow') && r.info.tours.has('no-project') && r.info.tours.has('np-recent') && !r.info.ids.has('workflows-open'),
       'V16.5e: no project open: no step, the two actions and the recent projects (' + r.info.steps + ' steps)');
     r.v.recentRows.filter((q) => q.name === 'cortical')[0].pick(); r = R(x, 'V16.5e back'); need(r.v.projName === 'cortical' && r.info.steps > 0, 'V16.5a: a recent project chosen opens'); }
+  // (8) V16.7 (D-247): the waves behind the flow -- the canvas flow-bg only with the whole flow of an open project; mounted on the page's
+  // ground, the blurred version, with the palette, the fade and the quiet zones of the circles and the names; motion follows the
+  // switch, reduced motion, a hidden page and a window over the flow; destroyed with the flow (against the stub module)
+  { const BG = (x) => render(TOK, x.renderVals()).ids.has('flow-bg');
+    need(!BG(new M.Component({})) && BG(fresh()) && !BG(fresh({ stage: 'proc' })) && !BG(fresh({ proj: null })), 'V16.7: flow-bg behind the whole flow only (not the logo, a step, no project)');
+    need(/id="flow-bg"[^>]*z-index: 0; pointer-events: none/.test(M.markup) && /data-role="flow-steps" style="position: relative; z-index: 1/.test(M.markup), 'V16.7: under everything of the flow');
+    const W = new Function('DCLogic', M.code + '\nreturn Waves;')(DCLogic); need(typeof W.mount === 'function', 'V16.7: the module\'s interface (stub until waves.js is inlined)');
+    const box = (l, tp, w, h) => ({ getBoundingClientRect: () => ({ left: l, top: tp, width: w, height: h, right: l + w, bottom: tp + h }) });
+    const mk = () => { const circles = [box(100, 200, 108, 108), box(400, 200, 108, 108)], texts = [box(80, 330, 150, 60), box(380, 330, 150, 60)];
+      return { getBoundingClientRect: () => ({ left: 0, top: 60, width: 1440, height: 800 }), parentNode: { querySelectorAll: (q) => /circle/.test(q) ? circles : texts }, circles }; };
+    const x = fresh({ pal: 'rose' }); let v = x.renderVals(); const cv = mk(); v.setFlowBg(cv); const H = x._bg._h;
+    need(H.opts.ground === 'page' && H.opts.version === 'C' && H.opts.palette === 'rose' && H.opts.fade >= 60 && H.opts.fade <= 100 && H.opts.motion === true, 'V16.7: mounted on the page\'s ground, version C, the palette, a fade of ' + H.opts.fade + ' px');
+    const Q = H.opts.quiet; need(Q.length === 4 && Math.abs(Q[0].x - 154) < 1e-9 && Math.abs(Q[0].y - 194) < 1e-9 && Math.abs(Q[0].r - 1.3 * 54) < 1e-9 && Q[2].r >= 75, 'V16.7: quiet zones: 1.3 radii round each circle, the names\' boxes');
+    x.setState({ pal: 'olive' }); x.renderVals(); x.componentDidUpdate(); need(H.opts.palette === 'olive', 'V16.7: the palette follows');
+    cv.circles[0] = box(90, 190, 128, 128); x.setState({ hov: 'proc' }); x.renderVals(); x.componentDidUpdate(); need(Math.abs(H.opts.quiet[0].r - 1.3 * 64) < 1e-9, 'V16.7: the quiet zone follows the hovered circle\'s growth');
+    x.setState({ motion: false }); x.componentDidUpdate(); need(H.opts.motion === false, 'V16.7: Motion off: still'); x.setState({ motion: true }); x.componentDidUpdate(); need(H.opts.motion === true, 'V16.7: Motion on again');
+    for (const cover of [{ dlg: 'new' }, { pf: true }, { tourList: true }]) { x.setState(cover); x.componentDidUpdate(); need(H.opts.motion === false, 'V16.7: stopped while a window covers the flow ' + JSON.stringify(cover));
+      x.setState({ dlg: null, pf: false, tourList: false }); x.componentDidUpdate(); }
+    need(H.opts.motion === true, 'V16.7: moving again when the flow is uncovered');
+    document.hidden = true; x._bgSync(true); need(H.opts.motion === false, 'V16.7: stopped while the page is hidden'); document.hidden = false; x._bgSync(true);
+    window.calm = true; x._bgSync(true); need(H.opts.motion === false, 'V16.7: reduced motion: still'); window.calm = false; x._bgSync(true);
+    window.calm = true; const x2 = fresh(); x2.renderVals().setFlowBg(mk()); need(x2._bg._h.opts.motion === false, 'V16.7: mounted still under reduced motion'); window.calm = false; x2.componentWillUnmount();
+    v.setFlowBg(null); need(!x._bg && H.calls.some((c2) => c2[0] === 'destroy'), 'V16.7: destroyed when the flow goes'); x.componentWillUnmount(); }
   // (7) every key shown is in the frame's table of proposed keys
   { const shown = new Set(); const PK = new M.Component({}); PK.renderVals(); const TABLE = PK._proposed;
     const states = [{ wf: 'infer', stage: 'proc' }, { wf: 'full', stage: 'sim' }, { wf: 'infer', stage: 'summary' }, { wf: 'infer', stage: 'flow', pf: true, layer: 'author' }, { wf: 'infer', stage: 'flow', dlg: 'new', nf: { name: '', parent: '' } }];
@@ -939,7 +964,7 @@ c.setState({ src: 'synth', wf: 'infer', stage: 'proc', recSel: 0, layer: 'guided
 { let { v, info } = R(c, 'proc'); need(v.recs.length === 2 && v.recs.filter((q) => q.pressed === 'true').length === 1, 'G: one of the cohorts selected');
   need(info.hrefs.some((h) => h.href === 'Preprocess.dc.html'), 'G: the link to How preprocessing works');
   { const tk = parse(M.markup), i0 = tk.findIndex((t) => t.attrs && t.attrs['data-tour'] === 'proc-link'), i1 = tk.findIndex((t) => t.attrs && t.attrs['data-tour'] === 'prep-link');
-    need(i0 >= 0 && i1 > i0 && /var\(--accent\)/.test(tk[i0].attrs.style) && tk[i0].attrs.href === 'Processing.dc.html' && tk[i0 + 1].text === 'Open the Processing layout' && tk[i1 + 1].text === 'How preprocessing works',
+    need(i0 >= 0 && i1 > i0 && /var\(--accent\)/.test(tk[i0].attrs.style) && tk[i0].attrs.href === 'Processing.dc.html' && tk[i0 + 1].text === 'Open Processing' && tk[i1 + 1].text === 'How preprocessing works',
       'V3.2: the Processing step opens the Processing layout (a link naming Processing.dc.html), its primary action'); }
   // D-238: the raster and its link left the front page with the inference
   need(c.renderVals().dCfgBtn === 'block', 'G: the Processing step has its settings window');

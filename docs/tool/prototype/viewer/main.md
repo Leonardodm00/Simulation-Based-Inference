@@ -10,7 +10,7 @@ The synthetic project is a test with known answers. Its windows are simulated by
 
 The synthetic project has no probe, no electrodes and no spike detection: the raster shown with it is the viewer's own illustrative signal, and so are the posterior values and the counts of flagged windows. The screens say so where it applies.
 
-To follow a tour by hand, open Settings and choose the synthetic tutorial data under Data shown. In the steps below, "Do it for me" in the interactive tour performs the step for you.
+To follow a tour by hand, open the project menu at the top left and choose the synthetic tutorial data under Data. In the steps below, "Do it for me" in the interactive tour performs the step for you.
 
 ## Tour 1: Getting started
 
@@ -19,10 +19,10 @@ The tutorial data, the flowchart and the state of each step, the workflows, the 
 1. **Load the tutorial data.** Do it for me switches the data source to the Synthetic tutorial data, the guided layer, the workflow Infer from a recording and the whole flowchart.
 2. **What the tutorial data are.** The synthetic project is a test with known answers: its windows are simulated, so the true parameters behind every window are known. Two synthetic cohorts stand in for recordings. The bench burst generator simulates 100 neurons per well and pools them into one trace; 10 parameters set its bursts. The simulated arm has 20,000 parameter vectors; cohorts R0 (no gap) and R3 (gap 0.3) have 324 windows each, and their true parameters are recorded but withheld from training.
 3. **The flowchart.** The analysis is a chain of steps, from the recording to the results. This workflow has 3 steps. Each circle is a step with its own window; the workflow, chosen in the workflows' menu at the top, decides which steps appear and in which order.
-4. **The state of each step.** The small disc on each circle says where the step stands, by its colour: done, needs attention, blocked, or not started. Point at a step to read its state in words. The states here are an example project's, and they follow what you do: add a source, run the stages, run the inference.
+4. **The state of each step.** The small disc on each circle says where the step stands, by its colour: Done, Flagged, Blocked or Not run. Point at a step to read its state in words. The states here are an example project's, and they follow what you do: add a source, run the stages, run the inference.
 5. **Its substeps.** Point at Results (or move the focus to it with the Tab key): the circle grows a little and a dot appears on its outline for each of its substeps, each holding its own icon, listed above it; the step's reason appears under the flowchart. Results has three substeps, each opening a layout of its own: the network diagnostics, the posteriors and the embeddings. Each dot takes the colour of its state, as the steps' marks do.
 6. **The workflows' menu.** Press the workflow's name at the top right, beside Project file: the menu of the workflows opens. It lists every workflow with its number of steps, then the layouts this page leads to.
-7. **Where the page leads.** The layouts this page opens: the Processing layout, the model builder, the explanation of preprocessing, and the results' three layouts. The network diagnostics, the posteriors and the embeddings each have a layout of their own, also opened from the Results step.
+7. **Where the page leads.** The layouts this page opens: Processing, the model builder, the explanation of preprocessing, and the results' three layouts. The network diagnostics, the posteriors and the embeddings each have a layout of their own, also opened from the Results step.
 8. **The workflows.** Choose Full pipeline, with training. A workflow is a chain of steps, as long as the analysis needs: from 1 step to 6.
 9. **Open the first step.** Click the first circle, Processing. Opening a step condenses the flowchart into a row of dots at the top, so the step's window has the room. Each dot keeps its state's mark.
 10. **The step bar.** The bar shows where you are, a Settings button when the step has settings, and Back and Next. The dots after the current step are faded. Settings opens the settings of this step; Back and Next move along the workflow.
@@ -36,7 +36,7 @@ The tutorial data, the flowchart and the state of each step, the workflows, the 
 18. **Open the list of tutorials.** Tutorials, at the top, lists every tutorial of this screen. Open it. Each tutorial says what it covers, how long it takes and how many steps it has. Pick one to start it.
 19. **The list of tutorials.** Pick a tutorial to start it. Each one starts by loading what it needs. Each entry gives its title, what it covers, the minutes and the number of steps. The texts follow your layer.
 
-In more detail: The data source is a state of the viewer (`src`): with the synthetic tutorial data every value the synthetic project fixes is the project's own, read from its configuration (synth.json), its recorded-path evaluation (synth_rec_eval.json) and the bench generator's axis table when the frame is generated. The simulated arm draws theta uniformly on (0, 1)^10 with two wells per theta; each cohort has 3 conditions x 9 donors x 2 wells x 6 windows, one theta per donor drawn from its condition's distribution, recorded with the bank but withheld from training; R3 adds a range shift of the free axes, a drift and a contamination at gap severity pi = 0.3. The states of the steps are an example project's (illustrative): Processing is done when the list of the recordings' sources holds one, Simulation when the simulations' list does, Run when its three stages have passed; Results is blocked by Run until then, and Summary by Results.
+In more detail: The data source is a state of the viewer (`src`): with the synthetic tutorial data every value the synthetic project fixes is the project's own, read from its configuration (synth.json), its recorded-path evaluation (synth_rec_eval.json) and the bench generator's axis table when the frame is generated. The simulated arm draws theta uniformly on (0, 1)^10 with two wells per theta; each cohort has 3 conditions x 9 donors x 2 wells x 6 windows, one theta per donor drawn from its condition's distribution, recorded with the bank but withheld from training; R3 adds a range shift of the free axes, a drift and a contamination at gap severity pi = 0.3. The states of the steps are an example project's (illustrative): Processing is done when the list of the recordings' sources holds one, Simulation when the simulations' list does, Run when its three steps are done; Results is blocked by Run until then, and Summary by Results.
 
 ## Tour 2: Projects
 
@@ -45,33 +45,34 @@ The project menu, a new project with its name and its path, opening a project, c
 1. **Start.** Starts from the flowchart of Infer from a recording, the example project open.
 2. **The project.** The project's name is at the top left. Press it. A project is a name and a folder: every file the tool makes on this computer goes into that folder.
 3. **The project menu.** The current project with its folder, the recent projects, then New project, Open a project and Close the project. Choosing a recent project switches to it.
-4. **New project.** Press New project. A small dialog: two fields are required, the rest can wait.
-5. **The dialog.** Two fields are required, the name and the path; everything below them can be set later. Create stays disabled until the two are right; pressing it then names the first field that is not.
-6. **The name.** Type a name. Do it for me types slices_2026. An empty name, or one that is not a valid folder name, is refused and the dialog says why.
-7. **The path.** Type the path where the project is created. Do it for me types /home/you/sbi-projects. A folder that already exists and holds something is refused.
-8. **Or choose a folder.** The folders the tool sees; a click on one puts it in the path. Those marked project.json already hold a project.
-9. **What will be created.** The dialog shows the folder it will create. Here /home/you/sbi-projects/slices_2026/.
-10. **What can wait.** The recordings, the simulations, the model file and the route are optional: they can be set later. Each step whose paths are missing will say not set and ask for them in its own window.
-11. **Create.** Press Create. The new project opens; its steps are not started.
-12. **Not set.** Each step that needs a path the project does not have yet is not started, and says not set. Point at a step to read it; open it to add what it needs.
-13. **Open a project.** Open the project menu again. Then Open a project.
-14. **Open a project.** Press Open a project. Choose the folder of a project: it must hold a project.json.
-15. **A folder without a project file.** Choose scratch: it holds no project file. Do it for me chooses it. A folder without a project file is refused, with the reason.
-16. **From a project file.** If you already have a project file, start a new project from it here. Its name and path are asked as for any new project; every part is then read from the file.
-17. **Close the dialog.** Press Escape, or Do it for me. The focus returns to the project control.
-18. **Close the project.** Open the project menu once more. Then Close the project.
-19. **Close the project.** Press Close the project. With no project open the page has no steps.
-20. **No project.** In the place of the steps: New project and Open a project. And the recent projects below them.
-21. **A recent project.** Choose the example project in the recent ones. Do it for me chooses it. It opens with its steps.
+4. **The data shown.** The project menu also chooses what the screens show: the example, or the Synthetic tutorial data. The tutorials switch to the synthetic data themselves.
+5. **New project.** Press New project. A small dialog: two fields are required, the rest can wait.
+6. **The dialog.** Two fields are required, the name and the path; everything below them can be set later. Create stays disabled until the two are right; pressing it then names the first field that is not.
+7. **The name.** Type a name. Do it for me types slices_2026. An empty name, or one that is not a valid folder name, is refused and the dialog says why.
+8. **The path.** Type the path where the project is created. Do it for me types /home/you/sbi-projects. A folder that already exists and holds something is refused.
+9. **Or choose a folder.** The folders the tool sees; a click on one puts it in the path. Those marked project.json already hold a project.
+10. **What will be created.** The dialog shows the folder it will create. Here /home/you/sbi-projects/slices_2026/.
+11. **What can wait.** The recordings, the simulations, the model file and the route are optional: they can be set later. Each step whose paths are missing will say not set and ask for them in its own window.
+12. **Create.** Press Create. The new project opens; its steps are not run.
+13. **Not set.** Each step that needs a path the project does not have yet is not run, and says not set. Point at a step to read it; open it to add what it needs.
+14. **Open a project.** Open the project menu again. Then Open a project.
+15. **Open a project.** Press Open a project. Choose the folder of a project: it must hold a project.json.
+16. **A folder without a project file.** Choose scratch: it holds no project file. Do it for me chooses it. A folder without a project file is refused, with the reason.
+17. **From a project file.** If you already have a project file, start a new project from it here. Its name and path are asked as for any new project; every part is then read from the file.
+18. **Close the dialog.** Press Escape, or Do it for me. The focus returns to the project control.
+19. **Close the project.** Open the project menu once more. Then Close the project.
+20. **Close the project.** Press Close the project. With no project open the page has no steps.
+21. **No project.** In the place of the steps: New project and Open a project. And the recent projects below them.
+22. **A recent project.** Choose the example project in the recent ones. Do it for me chooses it. It opens with its steps.
 
 In more detail: A project is a name and a folder, <path>/<name>/ (proposed keys project.name and project.folder). Every file the tool generates on this computer is written in that folder: project.json, config/, processed/<label>/, analysis/<label>/, results/, exports/, jobs/ and logs/ (folder names proposed); the recordings, the simulations and the model are read where they are. New project refuses an empty name, a name that is not a valid folder name and a folder that exists with something in it; Create needs the name and the path only. Open a project refuses a folder without a project.json and offers to start a new project from a project file. The folders the dialogs list are illustrative: in the application the tool's server lists them.
 
 ## Tour 3: The Processing step
 
-The sources of the recordings and their labels, one recording at a time, the settings of the step, and the Processing layout it opens. About 4 minutes.
+The sources of the recordings and their labels, one recording at a time, the settings of the step, and Processing it opens. About 4 minutes.
 
 1. **Open the Processing step.** Opens Processing in Infer from a recording, at the guided layer, with no source of recordings.
-2. **One step for the recording.** The recording, its regions and its preprocessing are one step. Its work is done in the Processing layout. The Processing layout shows the data -- voltage traces, raster, probe -- and draws the spikes, the bursts, the regions and the windows on them.
+2. **One step for the recording.** The recording, its regions and its preprocessing are one step. Its work is done in Processing. Processing shows the data -- voltage traces, raster, probe -- and draws the spikes, the bursts, the regions and the windows on them.
 3. **Add a source.** Press Add a source and choose a folder. Do it for me adds the first one of the list. A source is a folder (or a file) of recordings. Its label is the folder's name until you change it.
 4. **Another one.** Add a second source. Do it for me adds the next folder. There is no limit: the list scrolls.
 5. **A label.** Click the first label and rename it R0. Do it for me renames it. The label names the batch everywhere after: the counts, the Summary, the folders of what is saved.
@@ -84,10 +85,10 @@ The sources of the recordings and their labels, one recording at a time, the set
 12. **The settings of the step.** Press Settings in the step bar. Every setting of the step in one window: the spike detection, the regions and the preprocessing, each read only here.
 13. **How a setting works.** Press How it works on Excluded electrodes. Three texts: what it does, what it works with, what it changes.
 14. **Close the settings.** Close the settings. Close the window.
-15. **The Processing layout.** Open the Processing layout opens the layout where the recording is processed. It is a separate screen with its own tutorials.
+15. **Processing.** Open Processing opens the layout where the recording is processed. It is a separate screen with its own tutorials.
 16. **How preprocessing works.** How preprocessing works opens the explanation of each stage of the preprocessing, a separate screen. That window draws the path from spikes to windows, stage by stage.
 
-In more detail: The Processing step replaces the Recording, Regions and Preprocessing steps: the recording, its electrodes and regions, and its preprocessing are set in one layout, the Processing layout, where the data are always shown and the results of the preprocessing and of the analysis are drawn on them. The step's settings window lists the spike detection (method, peak sign, threshold, peak isolation window), the regions (excluded electrodes, rate threshold, electrodes per region) and the preprocessing (bin width, smoothing width, window length), read only. The synthetic project's windows are x[s] = R~[s] / N: the population count per bin of 1 / f_s (f_s = 100 Hz), smoothed by a Gaussian of sd 40 ms and divided by N = 100 neurons; a window is 180 s, 18,000 bins.
+In more detail: The Processing step replaces the Recording, Regions and Preprocessing steps: the recording, its electrodes and regions, and its preprocessing are set in one layout, Processing, where the data are always shown and the results of the preprocessing and of the analysis are drawn on them. The step's settings window lists the spike detection (method, peak sign, threshold, peak isolation window), the regions (excluded electrodes, rate threshold, electrodes per region) and the preprocessing (bin width, smoothing width, window length), read only. The synthetic project's windows are x[s] = R~[s] / N: the population count per bin of 1 / f_s (f_s = 100 Hz), smoothed by a Gaussian of sd 40 ms and divided by N = 100 neurons; a window is 180 s, 18,000 bins.
 
 ## Tour 4: Simulation
 
@@ -126,47 +127,47 @@ In more detail: The joint model is q_omega(theta | h_psi(x)): a 1-D residual con
 
 ## Tour 6: Running on this computer
 
-The two routes, and the three stages in their fixed order, each started by you and opened only by the one before, with their progress. About 5 minutes.
+The two routes, and the three steps in their fixed order, each started by you and opened only by the one before, with their progress. About 5 minutes.
 
 1. **Open the Run step.** Do it for me switches to the Synthetic tutorial data and opens the Run step of the full pipeline, with every panel closed.
-2. **Two routes.** The search and the training run either here or on a cluster. On this computer the tool runs every stage and shows its progress; on a cluster it writes the project file for you to run there.
-3. **Choose this computer.** Click On this computer. The three stages appear.
-4. **Three stages in order.** First the smoke tests, then the dry runs, then the whole chain. A stage opens only when the one before has passed. The smoke tests check the installation; the dry runs show what would be done; the whole chain does it.
-5. **Start the smoke tests.** Press Start next to Smoke tests. The progress appears below the stages.
-6. **Wait for them to pass.** Wait until they have passed, or press Do it for me. Then the dry runs open.
-7. **More detail.** Open Settings at the top right, choose Standard under Layer, then close the menu. The standard level shows the parts of each stage and their counts.
-8. **Start the dry runs.** Press Start next to Dry runs. The dry run reads the project file and shows the plan.
-9. **The parts of a stage.** The bar shows how far the stage is. Below it, the parts of the stage, the current one in bold, and the count.
+2. **Two routes.** The search and the training run either here or on the HPC. This computer the tool runs every step and shows its progress; on the HPC it writes the project file for you to run there.
+3. **Choose this computer.** Click This computer. The three steps appear.
+4. **Three steps in order.** First the smoke tests, then the dry runs, then the whole chain. A step opens only when the one before is done. The smoke tests check the installation; the dry runs show what would be done; the whole chain does it.
+5. **Run the smoke tests.** Press Run next to Smoke tests. The progress appears below the steps.
+6. **Wait for them to finish.** Wait until they are done, or press Do it for me. Then the dry runs open.
+7. **More detail.** Open Settings at the top right, choose Standard under Layer, then close the menu. The standard level shows the parts of each step and their counts.
+8. **Run the dry runs.** Press Run next to Dry runs. The dry run reads the project file and shows the plan.
+9. **The parts of a step.** The bar shows how far the step is. Below it, the parts of the step, the current one in bold, and the count.
 10. **Wait for the dry runs.** Wait, or press Do it for me. Then the whole chain opens.
 11. **Every number.** Open Settings at the top right, choose Expert under Layer, then close the menu. The expert level adds the log.
-12. **Start the whole chain.** Press Start next to The whole chain. It builds the banks, runs the searches and fits the ensembles.
+12. **Run the whole chain.** Press Run next to The whole chain. It builds the banks, runs the searches and fits the ensembles.
 13. **The log.** Every part has its line. The lines count what each part has done.
-14. **Wait for the end.** Wait, or press Do it for me. All three stages have passed.
+14. **Wait for the end.** Wait, or press Do it for me. All three steps are done.
 
 In more detail: The order is fixed on both routes: smoke tests, dry runs, the whole chain. A dry run (today pipeline.py run --dry-run) prints the plan and the refusals -- the stage table, every job and command line it would submit, the cores -- and submits or trains nothing. With the synthetic project the whole chain is its graph: the simulated bank (20 shards), the two cohorts' banks, five searches of 60 trials and five best fits of 5 members. Running it on this computer through the tool is proposed: today the sequencer submits to a PBS cluster only, and the prototype simulates the progress.
 
-## Tour 7: Running on a cluster
+## Tour 7: Running on the HPC
 
-The folders on the cluster, the environments, the submission settings and their rule, the project file, its copy, and the three stages to run there. About 6 minutes.
+The folders on the cluster, the environments, the submission settings and their rule, the project file, its copy, and the three steps to run there. About 6 minutes.
 
 1. **Open the Run step.** Do it for me switches to the Synthetic tutorial data and opens the Run step of the full pipeline, with every panel closed.
-2. **Choose a cluster.** Click On a cluster. A server or HPC where the package is installed in a Python environment.
+2. **Choose the HPC.** Click The HPC. A server or HPC where the package is installed in a Python environment.
 3. **The folders on the cluster.** Where the simulations, the recordings and the work folders are on the cluster. Under each, the key of the project file it is written as.
 4. **What this folder is.** Press the i next to Folder of the recordings. Every setting has an i that opens its explanation, at your level of detail.
 5. **The explanation.** The panel on the right explains the folder of the recordings in plain words. At the standard level it also says what the setting works together with, what it changes and its typical values.
 6. **Close the explanation.** Close the panel. The panel closes; the setting keeps its value.
 7. **The submission settings.** How many cores the project may use, and what each job asks for. Cores in total, the sequencer's cores, cores, memory, wall time and queue of a trial, trials at once, resubmissions, the search's time limit, the cores of a best-fit member.
 8. **Too few cores.** Press Do it for me to set the cores in total to 10. The settings now break a rule, and the tool says which.
-9. **The rule.** The cores in total must hold the sequencer's job and the largest single job. With a sequencer of 4 cores and trials of 8, 10 cores cannot hold both; the file cannot be copied and the stages stay locked.
+9. **The rule.** The cores in total must hold the sequencer's job and the largest single job. With a sequencer of 4 cores and trials of 8, 10 cores cannot hold both; the file cannot be copied and the steps stay locked.
 10. **Back to the project's value.** Press Do it for me to restore 120 cores. The problem disappears.
 11. **What the cores in total are.** Press the i next to Cores in total. Every setting has an i that opens its explanation, at your level of detail.
 12. **The explanation.** The panel on the right explains the cores in total in plain words. At the standard level it also says what the setting works together with, what it changes and its typical values.
 13. **Close the explanation.** Close the panel. The panel closes; the setting keeps its value.
 14. **The project file.** This is the part of the project file the step writes. It uses the pipeline's own configuration keys.
 15. **Copy it.** Press Copy and paste the file on the cluster. Copy is disabled while a setting breaks the rule.
-16. **Then, on the cluster.** Three things to run there, in this order. Mark each one when it has passed; the next one opens.
-17. **The smoke tests passed.** Mark the smoke tests as passed. The dry run opens.
-18. **The dry run passed.** Mark the dry run as passed. The whole chain opens.
+16. **Then, on the cluster.** Three things to run there, in this order. Mark each one when it is done; the next one opens.
+17. **The smoke tests done.** Mark the smoke tests as done. The dry run opens.
+18. **The dry run done.** Mark the dry run as done. The whole chain opens.
 19. **The whole chain.** Mark the whole chain when it has run. Its progress is followed on the cluster.
 20. **One call, proposed.** In the future one call will start everything. python -m sbitool run <project>.json, or sbitool.run("<project>.json") from Python.
 
@@ -204,19 +205,18 @@ In more detail: The Summary chooses the batches (summary.batches), how they are 
 
 ## Tour 10: Settings
 
-The settings menu: the layer, the explanations, the motion and the palette, then the data shown and the opening logo. About 3 minutes.
+The settings menu: the layer, the explanations, the motion and the palette, then the front page's own: the opening logo. About 3 minutes.
 
 1. **Start.** Starts from the flowchart of Infer from a recording, at the guided layer.
 2. **Open the settings.** Press Settings at the top right. The current layer's name is written beside it. One menu holds what every layout shares: the layer, the explanations, the motion and the palette.
 3. **Layer.** Choose Standard. Guided: the essentials. Standard: each window. Expert: every number. Author: building a model.
 4. **Explanations.** Turn Explanations off. With it off, the running texts go; labels, values and units stay, and every i still opens its explanation.
-5. **Explanations on.** Turn Explanations on again. On is the default here.
+5. **Explanations on.** Turn Explanations on again. Off is the default.
 6. **Motion.** Turn Motion off. With it off nothing moves: no transition, no playback, and the opening logo stands still.
 7. **Motion on.** Turn Motion on again. The page moves again.
 8. **Palette.** Choose another palette. Two light palettes, Forest and Teal, and two dark ones, Rose and Olive.
-9. **The data shown.** The screens can show the illustrative example or the Synthetic tutorial data. The tutorials use the second. In the illustrative example every name and number is a placeholder; the Synthetic tutorial data sets every value the synthetic project fixes and labels the rest as illustrative.
-10. **The opening logo.** Play the opening logo again shows the first page once more. The logo takes, in turn, the forms of the analysis: the probe, its spikes, the encoder and the flow, the posterior; then it returns to the probe.
-11. **Close the settings.** Press Settings again, or Escape, or click outside the menu. The focus returns to the gear.
+9. **The opening logo.** Play the opening logo again shows the first page once more. The logo takes, in turn, the forms of the analysis: the probe, its spikes, the encoder and the flow, the posterior; then it returns to the probe.
+10. **Close the settings.** Press Settings again, or Escape, or click outside the menu. The focus returns to the gear.
 
 In more detail: The settings menu is common to every layout: Layer, Explanations, Motion and Palette, in this order. The layer sets which panels each step shows, how much each explanation says and which text of each tutorial step is shown. The workflows, chosen on the page, have 3, 6, 3 and 1 steps; they are chosen in the workflows' menu of the top bar, with the layouts the page leads to. The data source switches every value the synthetic project fixes.
 

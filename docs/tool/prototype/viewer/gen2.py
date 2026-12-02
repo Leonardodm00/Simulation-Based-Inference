@@ -90,7 +90,7 @@ def t(text, size=14, color="ink", weight=400, extra=""):
 
 
 def label(text):
-    return ('<h2 style="margin: 0; font-size: 12px; font-weight: 500; letter-spacing: 0.06em; text-transform: uppercase; '
+    return ('<h2 style="margin: 0; font-size: 12px; font-weight: 500; '
             'color: var(--muted)">%s</h2>' % text)
 
 
