@@ -1563,3 +1563,35 @@ copied or traced).
    (positions equal at equal time), differ only in colour (B) and blur (C); motion off gives equal frames at
    two times; time wrap is continuous; every dot's colour lies on the palette's gradient. Screenshots at
    three times a few seconds apart, with and without the logo, for each version and palette.
+
+## The review of 15:40 (D-243, the user, 2026-12-02) -- binding on the kit and on every layout; it overrides GD3, GD5 and GD10 wherever they differ
+
+1. A parameter is shown ONCE in the Run panel (GD5 / GD7 amended). When several chosen steps use the same
+   parameter (the same id and configuration key), the Run panel lists it under the FIRST of them in run order
+   and nowhere else; a step left with no parameter of its own shows no parameter block. A panel's own
+   parameters popover is unchanged (it lists that panel's parameters; the value is the one value). The kit
+   does this; no layout filters by hand. Check: in the Run panel no configuration key occurs twice.
+2. A typed value (GD5 amended). Every `int` and `float` parameter, wherever its control is shown (parameters
+   popover, Run panel, cards), keeps its option chips and has beside them ONE small entry field showing the
+   current value: the user types a value and commits it with Enter or by leaving the field. The value is
+   checked against the parameter's `range` and kind (an integer for `int`; inside the range; the `step`
+   where the parameter declares that only multiples are valid) and, if refused, the field says why in place
+   and the value does not change. A value that is not one of the chips leaves no chip pressed; the default
+   stays one click away. A parameter whose value is a list or a pair (for example a set of bandwidth factors)
+   takes the list typed with commas, checked item by item. `choice` and `bool` parameters have no field.
+   Stale logic, the configuration written and the key shown are as for a chip. Layouts declare a `range` for
+   every numeric parameter (the kit check refuses one without).
+3. Every panel's view is its own (GD10 amended). Shift, zoom and rotation belong to ONE panel (and to its
+   expanded copy): no panel's view moves because another's was moved, in any layout. What stays common to
+   panels is what is not the view: the selection, the hover, the time cursor and window, and a projection
+   or colour option that a layout deliberately declares once for several panels (X9). Check, in the kit: for
+   every pair of view panels of a layout, panning, zooming and rotating one leaves the other's view state
+   and drawing unchanged.
+4. Sources are literature references only (GD3 amended). The "Sources" part of an information panel lists
+   literature references and nothing else: each as a reference (authors, year, title or journal, and the DOI
+   as a link where there is one), with no class tag and no comment. Entries that are not literature (own
+   reasoning, pipeline documents, an illustration) are NOT shown, in any layer; a panel without a literature
+   reference has NO Sources part (no heading, no placeholder). Layouts keep giving `sources: [{tag, text,
+   doi}]`; the kit shows the entries whose tag is a literature class (`kb`, `full`, `abstract`, `preprint`)
+   and drops the others (`own`, `docs`, ...). The provenance of what is not shown stays in the repository
+   (each layout's README and `docs/tool/RESULTS_LAYOUTS_WHAT_TO_SHOW.md`), where it is kept current.
