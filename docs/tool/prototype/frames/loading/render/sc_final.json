@@ -1,0 +1,254 @@
+{
+ "frame": "/home/claude/work/frames_d232/load2/Opening-Demo.dc.html",
+ "sizes": [
+  "1360x1360",
+  "1440x900",
+  "1750x1245"
+ ],
+ "steps": [
+  {
+   "name": "stage1_forest_A",
+   "props": {
+    "palette": "forest",
+    "variant": "A",
+    "at": 9.0,
+    "clean": true
+   },
+   "screenshot": true
+  },
+  {
+   "name": "stage1_rose_A",
+   "props": {
+    "palette": "rose",
+    "variant": "A",
+    "at": 9.0,
+    "clean": true
+   },
+   "screenshot": true
+  },
+  {
+   "name": "stage1_forest_B",
+   "props": {
+    "palette": "forest",
+    "variant": "B",
+    "at": 9.0,
+    "clean": true
+   },
+   "screenshot": true
+  },
+  {
+   "name": "stage1_rose_B",
+   "props": {
+    "palette": "rose",
+    "variant": "B",
+    "at": 9.0,
+    "clean": true
+   },
+   "screenshot": true
+  },
+  {
+   "name": "tr_forest_12.00",
+   "props": {
+    "palette": "forest",
+    "variant": "A",
+    "at": 12.0,
+    "clean": true
+   },
+   "screenshot": true
+  },
+  {
+   "name": "tr_forest_12.50",
+   "props": {
+    "palette": "forest",
+    "variant": "A",
+    "at": 12.5,
+    "clean": true
+   },
+   "screenshot": true
+  },
+  {
+   "name": "tr_forest_13.00",
+   "props": {
+    "palette": "forest",
+    "variant": "A",
+    "at": 13.0,
+    "clean": true
+   },
+   "screenshot": true
+  },
+  {
+   "name": "tr_forest_13.50",
+   "props": {
+    "palette": "forest",
+    "variant": "A",
+    "at": 13.5,
+    "clean": true
+   },
+   "screenshot": true
+  },
+  {
+   "name": "tr_forest_14.00",
+   "props": {
+    "palette": "forest",
+    "variant": "A",
+    "at": 14.0,
+    "clean": true
+   },
+   "screenshot": true
+  },
+  {
+   "name": "tr_forest_14.50",
+   "props": {
+    "palette": "forest",
+    "variant": "A",
+    "at": 14.5,
+    "clean": true
+   },
+   "screenshot": true
+  },
+  {
+   "name": "tr_forest_15.20",
+   "props": {
+    "palette": "forest",
+    "variant": "A",
+    "at": 15.2,
+    "clean": true
+   },
+   "screenshot": true
+  },
+  {
+   "name": "tr_forest_16.50",
+   "props": {
+    "palette": "forest",
+    "variant": "A",
+    "at": 16.5,
+    "clean": true
+   },
+   "screenshot": true
+  },
+  {
+   "name": "tr_rose_12.00",
+   "props": {
+    "palette": "rose",
+    "variant": "A",
+    "at": 12.0,
+    "clean": true
+   },
+   "screenshot": true
+  },
+  {
+   "name": "tr_rose_12.50",
+   "props": {
+    "palette": "rose",
+    "variant": "A",
+    "at": 12.5,
+    "clean": true
+   },
+   "screenshot": true
+  },
+  {
+   "name": "tr_rose_13.00",
+   "props": {
+    "palette": "rose",
+    "variant": "A",
+    "at": 13.0,
+    "clean": true
+   },
+   "screenshot": true
+  },
+  {
+   "name": "tr_rose_13.50",
+   "props": {
+    "palette": "rose",
+    "variant": "A",
+    "at": 13.5,
+    "clean": true
+   },
+   "screenshot": true
+  },
+  {
+   "name": "tr_rose_14.00",
+   "props": {
+    "palette": "rose",
+    "variant": "A",
+    "at": 14.0,
+    "clean": true
+   },
+   "screenshot": true
+  },
+  {
+   "name": "tr_rose_14.50",
+   "props": {
+    "palette": "rose",
+    "variant": "A",
+    "at": 14.5,
+    "clean": true
+   },
+   "screenshot": true
+  },
+  {
+   "name": "tr_rose_15.20",
+   "props": {
+    "palette": "rose",
+    "variant": "A",
+    "at": 15.2,
+    "clean": true
+   },
+   "screenshot": true
+  },
+  {
+   "name": "tr_rose_16.50",
+   "props": {
+    "palette": "rose",
+    "variant": "A",
+    "at": 16.5,
+    "clean": true
+   },
+   "screenshot": true
+  },
+  {
+   "name": "page_forest",
+   "props": {
+    "palette": "forest",
+    "variant": "A",
+    "at": 19.0,
+    "clean": false
+   },
+   "screenshot": true,
+   "audit": true
+  },
+  {
+   "name": "page_teal",
+   "props": {
+    "palette": "teal",
+    "variant": "A",
+    "at": 19.0,
+    "clean": false
+   },
+   "screenshot": true,
+   "audit": true
+  },
+  {
+   "name": "page_rose",
+   "props": {
+    "palette": "rose",
+    "variant": "A",
+    "at": 19.0,
+    "clean": false
+   },
+   "screenshot": true,
+   "audit": true
+  },
+  {
+   "name": "page_olive",
+   "props": {
+    "palette": "olive",
+    "variant": "A",
+    "at": 19.0,
+    "clean": false
+   },
+   "screenshot": true,
+   "audit": true
+  }
+ ]
+}

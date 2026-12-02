@@ -6,21 +6,7 @@
 // its parameters, its steps, its model and its data, and NOTHING of the shell. kit_build.py inlines, before this file:
 // KIT_PALS, KIT_COLORS, KIT_ARRS, KIT_TOURS, KIT_DATA (JSON), logoSpinner (shared/logo_spinner.js), the tour runtime
 // (shared/tour_rt.js), kitDraw, kitView, kitNav and the layout's kitLayout. ASCII only.
-// the eight states (U9): one name and one mark each; the panels' status kinds map onto them
-var KIT_STATES = { notrun: { name: 'Not run', icon: 'M8 2.6a5.4 5.4 0 1 0 .01 0z' }, waiting: { name: 'Waiting', icon: 'M8 2.6a5.4 5.4 0 1 0 .01 0z M8 8h.01' },
-  computing: { name: 'Running', icon: 'M8 2.6v1.8 M8 11.6v1.8 M2.6 8h1.8 M11.6 8h1.8 M4.2 4.2l1.3 1.3 M10.5 10.5l1.3 1.3 M4.2 11.8l1.3-1.3 M10.5 5.5l1.3-1.3' },
-  ok: { name: 'Done', icon: 'M8 2.6a5.4 5.4 0 1 0 .01 0z M5.4 8.2l1.8 1.8 3.5-3.7' }, stale: { name: 'Stale', icon: 'M12.9 6.4A5.2 5.2 0 1 0 13.2 9.4 M13.2 3.2v3.3H9.9' },
-  failed: { name: 'Failed', icon: 'M8 2.6a5.4 5.4 0 1 0 .01 0z M5.8 5.8l4.4 4.4 M10.2 5.8l-4.4 4.4' }, needs: { name: 'Blocked', icon: 'M8 2.6l5.9 10.4H2.1z M8 6.6v3 M8 11.3v.05' },
-  flag: { name: 'Flagged', icon: 'M4 13.5V2.5 M4 3h7.5l-1.8 2.7 1.8 2.7H4' } };
-KIT_STATES.running = KIT_STATES.computing; KIT_STATES.done = KIT_STATES.ok; KIT_STATES.blocked = KIT_STATES.needs; KIT_STATES.flagged = KIT_STATES.flag;
-// the rail's page kinds (U5): kind -> name and icon; no two icons alike; a layout names a kind
-var KIT_PAGE_KINDS = { model: { name: 'Model', icon: 'M4 3.5h12v13H4z M7 7h6 M7 10h6 M7 13h3' }, data: { name: 'Data', icon: 'M4 5c0-1.4 2.7-2.5 6-2.5s6 1.1 6 2.5v10c0 1.4-2.7 2.5-6 2.5s-6-1.1-6-2.5z M4 5c0 1.4 2.7 2.5 6 2.5s6-1.1 6-2.5 M4 10c0 1.4 2.7 2.5 6 2.5s6-1.1 6-2.5' },
-  metadata: { name: 'Metadata', icon: 'M5 3.5h10v13H5z M7.5 7h5 M7.5 10h5 M7.5 13h2.5 M3 6.5h2 M3 10h2 M3 13.5h2' }, state: { name: 'State', icon: 'M4 5h3v3H4z M13 5h3v3h-3z M8.5 14h3v3h-3z M7 6.5h6 M5.5 8v4.5 M14.5 8v4.5 M5.5 12.5l3.5 3 M14.5 12.5l-3.5 3' },
-  compliance: { name: 'Compliance', icon: 'M10 2.5l6 2.5v4.5c0 4-2.7 6.9-6 8-3.3-1.1-6-4-6-8V5z M7 10l2.2 2.2L13.5 8' }, recordings: { name: 'Recordings', icon: 'M2.5 10h2l1.5-4 2 8 2-10 2 9 1.5-3h4' },
-  simulations: { name: 'Simulations', icon: 'M4 16V8 M8 16V4 M12 16V10 M16 16V6 M2.5 16.5h15' }, help: { name: 'Help', icon: 'M10 3a7 7 0 1 0 .01 0z M10 9v5 M10 6.5v.5' } };
-// the layouts and the model builder, in one fixed order (U6)
-var KIT_LAYOUTS = [{ id: 'processing', name: 'Processing', file: 'Processing.dc.html' }, { id: 'dynamics', name: 'Neuronal dynamics', file: 'Dynamics.dc.html' }, { id: 'diagnostics', name: 'Network diagnostics', file: 'Diagnostics.dc.html' },
-  { id: 'posteriors', name: 'Posteriors', file: 'Posteriors.dc.html' }, { id: 'embeddings', name: 'Embeddings', file: 'Embeddings.dc.html' }, { id: 'builder', name: 'Model builder', file: 'Builder.dc.html' }];
+// KIT_STATES, KIT_PAGE_KINDS and KIT_LAYOUTS (U5, U6, U9, U11) are defined in kit_parts.js, inlined before this file
 // what each layer adds, in every frame (U13)
 var KIT_LAYER_TABLE = { guided: 'the plain parts: results, the plain explanation, how to read it, the main panels', standard: 'the formal definitions and estimators; every main panel and parameter',
   expert: 'every panel, the configuration keys, the code\u2019s functions and the result keys', author: 'what writes the project: the saved arrangement, the configuration as written, the job' };
@@ -57,7 +43,7 @@ _ICONS() { return {
 _icon(k) { var I = this._ICONS(); return I[k] || k; }
 // the inlined libraries
 _lib() { if (this._LB) return this._LB; var D = kitDraw(); this._LB = { D: D, V: kitView(D), N: kitNav(D) }; return this._LB; }
-_L() { if (!this._LY) { var self = this; this._LY = kitLayout(this._kitApi()); this._LY.panels.forEach(function (p) { self._PI = self._PI || {}; self._PI[p.id] = p; }); } return this._LY; }
+_L() { if (!this._LY) { var self = this; this._LY = kitLayout(this._kitApi()); this._PB = kitProbeMerge(this._LY);   /* a layout's `probe` (kit_probe.js, step 2c) */ this._LY.panels.forEach(function (p) { self._PI = self._PI || {}; self._PI[p.id] = p; }); } return this._LY; }
 _P(id) { this._L(); return (this._PI || {})[id]; }
 _eq(a, b) { if (Array.isArray(a) || Array.isArray(b)) { if (!Array.isArray(a) || !Array.isArray(b) || a.length !== b.length) return false; var x = a.slice().sort(), y = b.slice().sort(); return x.every(function (v, i) { return v === y[i]; }); } return a === b; }
 _pSteps(p) { return p.step ? [p.step] : (p.feeds || []); }
@@ -73,7 +59,7 @@ _kitApi() { var self = this; return {
   data: KIT_DATA, draw: function () { return self._lib().D; }, fmt: this._lib().D.fmtx, project: KIT_PROJECT, states: KIT_STATES,
   select: function (ids, how) { self.kitSelect(ids, how); }, hover: function (id) { self.kitHover(id); },
   setTime: function (a, b) { self.kitSetTime(a, b); }, setParam: function (id, v) { self._setParam(id, v); }, setView: function (pid, opt, v) { self.kitSetView(pid, opt, v); },
-  state: function () { return self._S(); } }; }
+  state: function () { return self._S(); }, probe: function () { self._L(); return self._PB; } }; }
 // ------------------------------------------------------------------ the settings (V1)
 _st() { return this.state || {}; }
 _layer() { var L = this._st().layer || this.props.layer || 'guided'; return this._LAYERS().indexOf(L) >= 0 ? L : 'guided'; }
@@ -92,7 +78,7 @@ _C() { var k = this._pal(); if (this._CC && this._CCk === k) return this._CC; va
     return '#' + c.map(function (v) { return (v < 16 ? '0' : '') + v.toString(16); }).join(''); }
   var C = { ground: p.ground, surface: p.surface, line: p.line, ink: p.ink, muted: p.muted, accent: p.accent, accent2: p.accent2, accent3: p.accent3, flag: p.flag, ok: p.ok, hair: p.hair, hair2: p.hair2, sel: p.sel, dark: !!p.dark,
     cat: function (n) { n = Math.max(1, n); if (n === 1) return [p.accent]; if (n > 12) { var out = []; for (var i = 0; i < n; i++) out.push(K.cat[12][i % 12]); return out; } return K.cat[n].slice(); },
-    seq: function (t) { return lerp(K.seq, t); }, div: function (t) { return lerp(K.div, t); }, role: K.roles, recording: function (id) { return K.roles.recording[id] || p.muted; }, subregion: function (k) { return K.roles.subregion[(k - 1 + 900) % 9]; }, seqStops: K.seq.slice(), divStops: K.div.slice() };
+    seq: function (t) { return lerp(K.seq, t); }, div: function (t) { return lerp(K.div, t); }, role: K.roles, recording: function (id) { return K.roles.recording[id] || p.muted; }, subregion: function (k) { return K.roles.subregion[(k - 1 + 900) % 9]; }, seqStops: K.seq.slice(), sim: function (t) { return lerp(K.roles.simRamp, t); }, simStops: K.roles.simRamp.slice(),   /* U10: a density or band of simulations: the ramp from the surface to role.simulations */ divStops: K.div.slice() };
   this._CC = C; this._CCk = k; return C; }
 // ------------------------------------------------------------------ the model (GD11): names are data of the loaded model
 _model() { return this._L().model || { name: '', parameters: [] }; }
@@ -105,7 +91,7 @@ _clamp(q, v) { if ((q.kind === 'int' || q.kind === 'float') && q.list) { var sel
   if (q.kind === 'ids') { var seen = {}; return [].concat(v || []).filter(function (x) { var k = typeof x + ':' + x; if (seen[k]) return false; seen[k] = true; return true; }); }
   if (q.kind === 'bool') return !!v; if (q.kind === 'choice') return q.options.some(function (o) { return o.v === v; }) ? v : q.default; return v; }
 _fmtVal(q, v) { if (q.kind === 'ids') { var n = (v || []).length; return n + ' ' + (n === 1 ? (q.noun1 || (q.noun || 'items').replace(/s$/, '')) : (q.noun || 'items')); } if (q.kind === 'bool') return v ? 'On' : 'Off'; if (q.kind === 'choice') { var o = q.options.filter(function (x) { return x.v === v; })[0]; return o ? o.label : String(v); }
-  if (q.list) return (v || []).join(', ') + (q.unit ? ' ' + q.unit : ''); var st = q.step || (q.kind === 'int' ? 1 : 0.01), d = Math.max(this._lib().D.decimals(st), this._lib().D.decimals(Number(v))); return Number(v).toFixed(Math.min(6, d)) + (q.unit ? ' ' + q.unit : ''); }
+  var self = this, U = this._dsp(q).unit; if (q.list) return (v || []).map(function (x) { return self._toD(q, x); }).join(', ') + (U ? ' ' + U : ''); var x = this._toD(q, Number(v)), st = this._toD(q, q.step || (q.kind === 'int' ? 1 : 0.01)), d = Math.max(this._lib().D.decimals(st), this._lib().D.decimals(x)); return x.toFixed(Math.min(6, d)) + (U ? ' ' + U : ''); }
 _cfgValue(q, v) { return q.list || q.kind === 'ids' ? JSON.stringify(v || []) : q.kind === 'choice' || q.kind === 'text' ? JSON.stringify(v) : q.kind === 'bool' ? (v ? 'true' : 'false') : String(v); }
 // the configuration section as it stands: the keys of every parameter, in the order of the table
 _config() { var L = this._L(), P = this._params(), self = this;
@@ -307,9 +293,7 @@ _stCol(k) { var C = this._C(); return { ok: C.ok, done: C.ok, flag: C.flag, flag
 // the eight states (D-246 U9): one name and one mark each, in every frame
 _stName(k) { return KIT_STATES[k] ? KIT_STATES[k].name : k; }
 // ------------------------------------------------------------------ text with notation: _{...} and ^{...}
-_segs(t) { var out = [], re = /([_^])\{([^}]*)\}/g, m, last = 0; t = String(t || '');
-  while ((m = re.exec(t)) !== null) { if (m.index > last) out.push({ t: t.slice(last, m.index), pl: true, sub: false, sup: false }); out.push({ t: m[2], pl: false, sub: m[1] === '_', sup: m[1] === '^' }); last = re.lastIndex; }
-  if (last < t.length) out.push({ t: t.slice(last), pl: true, sub: false, sup: false }); return out.length ? out : [{ t: '', pl: true, sub: false, sup: false }]; }
+_segs(t) { return kitSegs(t); }
 // the information panel's four parts (GD3), by layer
 _infoParts(pid) { var p = this._P(pid), I = p.info || {}, li = this._li(), S = this._S(pid), self = this, parts = [];
   function para(t, cls) { return { cls: cls || 'kt-dp', segs: self._segs(t) }; }
@@ -321,8 +305,8 @@ _infoParts(pid) { var p = this._P(pid), I = p.info || {}, li = this._li(), S = t
   parts.push({ tour: 'info-what', head: 'What it is', paras: wp, srcs: [] });
   parts.push({ tour: 'info-read', head: 'How to read it', paras: [].concat(I.read || []).map(function (t) { return para(t); }), srcs: [] });
   // D-243 point 4: literature references only (tags kb, full, abstract, preprint), plain, the DOI as a link; no part without one
-  var LIT = { kb: 1, full: 1, abstract: 1, preprint: 1 }, lit = (I.sources || []).filter(function (q) { return LIT[q.tag]; });
-  if (lit.length) parts.push({ tour: 'info-sources', head: 'Sources', paras: [], srcs: lit.map(function (q) { var doi = q.doi ? String(q.doi).replace(/^(https?:\/\/(dx\.)?doi\.org\/|doi:)/, '') : ''; return { text: q.text, hasDoi: !!doi, doi: doi, href: doi ? 'https://doi.org/' + doi : '' }; }) });
+  var lit = kitLitSources(I.sources);
+  if (lit.length) parts.push({ tour: 'info-sources', head: 'Sources', paras: [], srcs: lit });
   return parts; }
 // ------------------------------------------------------------------ parameter rows (GD4), the same in both places
 _parRows(ids) { var self = this, P = this._params(), s = this._st(), run = !!this._running();
@@ -334,24 +318,29 @@ _parRows(ids) { var self = this, P = this._params(), s = this._st(), run = !!thi
       // a numeric parameter: its chips (its options) or, without options, a slider; and always ONE typed field (D-243, point 2)
       isNum: num, isSlider: num && !q.list && !(q.options || []).length, isNumChips: num && (q.options || []).length > 0, hasErr: !!err, err: err,
       isChoice: q.kind === 'choice' && !fx, isBool: q.kind === 'bool', isIds: q.kind === 'ids', idsClearDis: q.kind !== 'ids' || !(v || []).length || run, idsClear: function () { self._setParam(id, []); },
-      min: num ? q.range[0] : 0, max: num ? q.range[1] : 1, step: q.step || (q.kind === 'int' ? 1 : (q.range ? (q.range[1] - q.range[0]) / 100 : 0.01)), value: num && !q.list ? v : 0, numText: dr,
-      numAria: q.name + ', typed value' + (q.unit ? ' in ' + q.unit : '') + (q.list ? ', a list separated by commas' : ''), errId: 'kt-perr-' + id,
-      onRange: function (e) { self._setParam(id, e.target.value); },
+      min: num ? self._toD(q, q.range[0]) : 0, max: num ? self._toD(q, q.range[1]) : 1, step: self._toD(q, q.step || (q.kind === 'int' ? 1 : (q.range ? (q.range[1] - q.range[0]) / 100 : 0.01))), value: num && !q.list ? self._toD(q, v) : 0, numText: dr,
+      numAria: q.name + ', typed value' + (self._dsp(q).unit ? ' in ' + self._dsp(q).unit : '') + (q.list ? ', a list separated by commas' : ''), errId: 'kt-perr-' + id,
+      onRange: function (e) { self._setParam(id, self._fromD(q, Number(e.target.value))); },
       onNumType: function (e) { var d = Object.assign({}, self._st().numDraft || {}); d[id] = e.target.value; self.setState({ numDraft: d }); },
       onNumKey: function (e) { if (e.key === 'Enter') self._commitTyped(id); if (e.key === 'Escape') { var d = Object.assign({}, self._st().numDraft || {}), E2 = Object.assign({}, self._st().numErr || {}); delete d[id]; delete E2[id]; self.setState({ numDraft: d, numErr: E2 }); } },
       onNumCommit: function () { self._commitTyped(id); },
       opts: (q.options || []).map(function (o) { return { label: o.label, on: self._eq(v, o.v) ? 'true' : 'false', pick: function () { var E2 = Object.assign({}, self._st().numErr || {}), d = Object.assign({}, self._st().numDraft || {}); delete E2[id]; delete d[id]; self.setState({ numErr: E2, numDraft: d }); self._setParam(id, o.v); } }; }),
       boolOn: v ? 'true' : 'false', boolLabel: v ? 'On' : 'Off', toggle: function () { self._setParam(id, !v); }, dis: run }; }); }
 // the typed value: checked against kind, range and (when declared) the step; refused in place with the reason
-_numText(q, v) { return q.list ? (v || []).join(', ') : String(v); }
-_checkTyped(q, raw) { var parts = q.list ? String(raw).split(',') : [String(raw)], out = [], unit = q.unit ? ' ' + q.unit : '';
+// a parameter's display scale (2026-12-02, (7)): `display: {factor, unit}` -- the value, chips, field and default are shown
+// through it; the configuration and compute's P keep the stored value (a level: stored 0.95, shown 95 %)
+_dsp(q) { var d = q.display || {}; return { f: d.factor || 1, unit: d.unit !== undefined ? d.unit : (q.unit || '') }; }
+_toD(q, v) { var f = this._dsp(q).f; return f === 1 || typeof v !== 'number' ? v : +(v * f).toPrecision(10); }
+_fromD(q, x) { var f = this._dsp(q).f; return f === 1 ? x : +(x / f).toPrecision(10); }
+_numText(q, v) { var self = this; return q.list ? (v || []).map(function (x) { return self._toD(q, x); }).join(', ') : String(this._toD(q, v)); }
+_checkTyped(q, raw) { var parts = q.list ? String(raw).split(',') : [String(raw)], out = [], self = this, U = this._dsp(q).unit, unit = U ? ' ' + U : '', r0 = this._toD(q, q.range[0]), r1 = this._toD(q, q.range[1]), stD = q.step ? this._toD(q, q.step) : 0;
   if (q.list && !String(raw).trim()) return { err: 'Type at least one value, separated by commas.' };
   for (var i = 0; i < parts.length; i++) { var t = parts[i].trim(), x = Number(t), what = q.list ? 'Item ' + (i + 1) + ' (' + t + ')' : t;
     if (t === '' || !isFinite(x)) return { err: (q.list ? what + ' is' : '\u201c' + t + '\u201d is') + ' not a number.' };
     if (q.kind === 'int' && Math.round(x) !== x) return { err: what + (q.list ? ' is' : ' is') + ' not a whole number.' };
-    if (x < q.range[0] || x > q.range[1]) return { err: what + ' is outside ' + q.range[0] + ' to ' + q.range[1] + unit + '.' };
-    if (q.stepOnly && q.step && Math.abs((x - q.range[0]) / q.step - Math.round((x - q.range[0]) / q.step)) > 1e-9) return { err: what + ' is not a multiple of ' + q.step + unit + ' from ' + q.range[0] + '.' };
-    out.push(x); }
+    if (x < r0 || x > r1) return { err: what + ' is outside ' + r0 + ' to ' + r1 + unit + '.' };
+    if (q.stepOnly && q.step && Math.abs((x - r0) / stD - Math.round((x - r0) / stD)) > 1e-6) return { err: what + ' is not a multiple of ' + stD + unit + ' from ' + r0 + '.' };
+    out.push(self._fromD(q, x)); }
   return { v: q.list ? out : out[0] }; }
 _commitTyped(id) { var s = this._st(), d = Object.assign({}, s.numDraft || {}), E2 = Object.assign({}, s.numErr || {}); if (d[id] === undefined) return; var q = this._par(id), r = this._checkTyped(q, d[id]);
   if (r.err) { E2[id] = r.err; this.setState({ numErr: E2 }); return false; }
@@ -526,12 +515,7 @@ _ringUpdate() { var s = this._st(), self = this; if (!s.tour || !this._root || !
   var vw = typeof innerWidth === 'number' ? innerWidth : 1440, vh = typeof innerHeight === 'number' ? innerHeight : 900, b = el.getBoundingClientRect();
   if ((b.top < 0 || b.bottom > vh || b.left < 0 || b.right > vw) && el.scrollIntoView) { try { el.scrollIntoView({ block: 'nearest', inline: 'nearest' }); } catch (e) {} b = el.getBoundingClientRect(); }
   this._noSideScroll();
-  var r = { x: Math.round(b.left - 3), y: Math.round(b.top - 3), w: Math.round(b.width + 6), h: Math.round(b.height + 6) }, o = s.ring || {}, G = this._G();
-  // the coach card: right of the target, else left, else below, else above; never over it
-  var cw = 320, ch = Math.min(300, vh - G.top - 16), cand = [[r.x + r.w + 12, r.y], [r.x - cw - 12, r.y], [r.x, r.y + r.h + 12], [r.x, r.y - ch - 12]], pick = null;
-  cand.forEach(function (c) { if (pick) return; var x = Math.max(8, Math.min(vw - cw - 8, c[0])), y = Math.max(G.top + 4, Math.min(vh - ch - 8, c[1]));
-    if (x + cw <= r.x || x >= r.x + r.w || y + ch <= r.y || y >= r.y + r.h) pick = { x: x, y: y }; });
-  if (!pick) pick = { x: r.x + r.w / 2 > vw / 2 ? 8 : vw - cw - 8, y: Math.max(G.top + 4, Math.min(vh - ch - 8, r.y + r.h + 12)) };
+  var r = kitTourRect(b), o = s.ring || {}, G = this._G(), P0 = kitCoachPlace(r, vw, vh, G.top), pick = { x: P0.x, y: P0.y };
   if (o.x !== r.x || o.y !== r.y || o.w !== r.w || o.h !== r.h || o.missing || !s.coach || s.coach.x !== pick.x || s.coach.y !== pick.y) this.setState({ ring: r, coach: pick }); }
 // a tour step's `open`, in full and in this order: layer, route, preset (applied first: a panel of another preset is then
 // placed), then page, Run panel, popover and zoom (orchestrator, 2026-12-02: open.preset, open.route, open.layer)
@@ -552,8 +536,9 @@ _setKey(e) { var k = e.key; if (k !== 'ArrowDown' && k !== 'ArrowUp' && k !== 'H
 renderVals() {
   var self = this, s = this._st(), L = this._L(), G = this._G(), C = this._C(), li = this._li(), I = this._ICONS(), lay = this._layout(), page = this._page(), run = this._running(), route = this._route();
   this._lay = lay;
-  var setLayers = this._LAYERS().map(function (n) { var on = self._layer() === n; return { id: 'settings-layer-' + n, on: on ? 'true' : 'false', mark: on ? '\u2713' : '', label: n.charAt(0).toUpperCase() + n.slice(1), pick: function () { self.setState({ layer: n }); } }; });
-  var setPals = KIT_PALS.order.map(function (n) { var on = self._pal() === n, p = KIT_PALS.palettes[n]; return { id: 'settings-palette-' + n, on: on ? 'true' : 'false', mark: on ? '\u2713' : '', label: n.charAt(0).toUpperCase() + n.slice(1), ground: p.ground, accent: p.accent, pick: function () { self.setState({ pal: n }); } }; });
+  var SM = kitSettingsModel({ layer: this._layer(), explain: this._explainOn(), motion: this._motion(), palette: this._pal() }, KIT_PALS), setPick = { layer: function (n) { self.setState({ layer: n }); }, palette: function (n) { self.setState({ pal: n }); } };
+  function setItems(sec) { return sec.items.map(function (it) { return { id: it.id, on: it.on ? 'true' : 'false', mark: it.mark, label: it.label, ground: it.ground, accent: it.accent, pick: function () { setPick[it.key](it.value); } }; }); }
+  var setLayers = setItems(SM[0]), setPals = setItems(SM[3]);
   // the rail: Arrangement, Configuration, Tutorials, then the layout's own pages (GD1)
   var rail = [['arrange', 'Arrangement', I.arrange], ['config', 'Configuration', I.config], ['tours', 'Tutorials', I.tours]].concat((L.railPages || []).map(function (q) { var K = q.kind && KIT_PAGE_KINDS[q.kind]; return [self._pageId(q), K ? K.name : q.title, K ? K.icon : (q.icon || I.page)]; }));
   var railItems = rail.map(function (r) { var on = page === r[0]; return { tour: 'rail-' + r[0], label: r[1], icon: r[2], on: on ? 'true' : 'false', pick: function () { self.setState({ page: on ? null : r[0], pop: null }); } }; });
@@ -580,13 +565,13 @@ renderVals() {
       moreTour: 'more-' + id, moreAria: 'View options: ' + p.title, moreTitle: self._moreRows(id).length ? 'View options' : p.view ? 'The axes can be chosen once the run has drawn the view' : 'No view options', moreOpen: pop === 'more' ? 'true' : 'false', moreDis: !self._moreRows(id).length, moreToggle: function () { self._openPop('more', id); },
       expTour: 'expand-' + id, expAria: zoomed ? 'Back to the arrangement' : 'Expand', expIcon: zoomed ? I.collapse : I.expand, expToggle: function () { self.setState({ zoom: zoomed ? null : id, pop: null }); },
       setCanvas: self._cvRef(id), cvTour: 'cv-' + id, cvAria: p.title, cursor: p.view ? (cam.dim === 3 ? 'grab' : 'move') : (p.click || p.selects ? 'pointer' : 'default'), dimOp: busy ? '0.3' : '1', ev: self._evts(id),
-      busy: busy, busyTour: 'busy-' + id, setSpin: self._spRef(id), spinS: self._spinS = 44,
+      busy: busy, busyTour: 'busy-' + id, setSpin: self._spRef(id), spinS: self._spinS = 44, busyCls: 'kt-busychip' + (q.h < 190 ? ' kt-busyrow' : ''),   /* the spiral and its label on one opaque chip (2026-12-02): never over the dimmed picture's text; side by side in a short panel */
       hasTip: !!tipOn, tip: tipOn ? s.tipText : '', tipX: Math.round(tipX), tipY: Math.round(tipY),
       hasReset: !!(p.view && !self._lib().V.isDefault(cam)) && !busy, resetTour: 'reset-' + id, resetView: function () { self._resetCam(id); },
       hasNav: !!nav, nav: nav || { id: '', winId: '', startId: '', endId: '', full: false, hasMsg: false },
       tools: self._toolVals(p.tools || [], id, null),
       hasLegend: !!p.legend || self._fieldLegend(id).length > 0, legendTour: 'legend-' + id,
-      legend: legend.map(function (g) { return { notBar: true, isBar: false, hasMid: false, lo: '', mid: '', hi: '', label: '', grad1: '', grad2: '', title: g.name, name: g.name, color: g.color, cls: 'kt-lgi' + (g.form === 'line' ? ' kt-lgl' : g.form === 'band' ? ' kt-lgb' : ''), enter: function () { if (g.id !== undefined) self.kitHover(g.id); }, leave: function () { if (g.id !== undefined) self.kitHover(null); } }; }).concat(self._fieldLegend(id)) }; });
+      legend: legend.map(function (g) { return { notBar: true, isBar: false, hasMid: false, lo: '', mid: '', hi: '', label: '', grad1: '', grad2: '', title: String(g.name).replace(/[_^]\{([^}]*)\}/g, '$1'), name: g.name, segs: self._segs(g.name), color: g.color, cls: 'kt-lgi' + (g.form === 'line' ? ' kt-lgl' : g.form === 'band' ? ' kt-lgb' : ''), enter: function () { if (g.id !== undefined) self.kitHover(g.id); }, leave: function () { if (g.id !== undefined) self.kitHover(null); } }; }).concat(self._fieldLegend(id)) }; });
   this._stAll = stAll; this._busyIds = busyIds;
   var splits = lay.panels.length && !s.zoom ? lay.splits.map(function (sp) { var h = self._splitHandlers(sp), key = sp.kind + ':' + sp.i, vert = sp.orient === 'vertical';
     var aria = sp.kind === 'outer-h' ? 'Height of the centre' : sp.kind === 'outer-w' ? 'Width of the centre' : vert ? 'Resize the panels on either side' : 'Resize the panels above and below';
@@ -673,7 +658,7 @@ renderVals() {
     routes: routes, runDis: runDis, againDis: !!run || !this._steps().length, runAllAgain: function () { self._runAllAgain(); },
  runTitle: runTitle, runLabel: 'Run', runGo: function () { self._runGo(); }, stepsLabel: list.length ? list.length + ' of ' + this._steps().length + ' to run' : nDone === this._steps().length ? 'all ' + nDone + ' done' : 'nothing to run',
     rpOn: !!s.rp, rpToggle: function () { self.setState({ rp: !s.rp, pop: null, rmFold: false }); }, progOn: !!run, progPct: progPct, progLabel: run ? 'Computing' : '',
-    probOn: probs.length > 0, probLabel: 'Problems ' + probs.length + ' \u00b7 ' + (refuse ? refuse + ' cannot be written' : '') + (refuse && probs.length - refuse ? ', ' : '') + (probs.length - refuse ? (probs.length - refuse) + ' advice' : ''), probOpen: function () { self.setState({ rp: true, probOpen: probs[0].id }); self._refocus('#problems button'); },
+    probOn: probs.length > 0, probLabel: kitProblemsHead(probs).label, probOpen: function () { self.setState({ rp: true, probOpen: probs[0].id }); self._refocus('#problems button'); },
     vPanels: vPanels, exOn: !!L.example, exName: L.example ? L.example.name : '', exOpts: L.example ? L.example.options.map(function (o) { return { tour: 'example-' + o.id, label: o.label, on: self._ex() === o.id ? 'true' : 'false', pick: function () { self.setState({ ex: o.id }); } }; }) : [],
     sbTour: !!s.tour, sbTourText: 'tutorial', sbFields: sbFields, busy: !!run, setBarSpin: this._spRef('bar'), barSpinVis: run ? 'visible' : 'hidden',
     popOn: !!(pop && box), popClose: function () { self._closePop(); }, popId: pop ? 'pop-' + pop.kind + '-' + pop.panel : '', popTour: pop ? 'pop-' + pop.kind : '', popTitle: pop ? pp.title : '', popKind: pop ? ({ info: '', params: 'parameters', status: self._stName(stP ? stP.kind : 'ok').toLowerCase(), more: 'view' })[pop.kind] : '',
@@ -685,7 +670,7 @@ renderVals() {
     rpX: Math.max(G.rail + 8, vw - (this._rmOn() ? rmW : G.strip) - 410), rpY: G.top + 6, rpH: vh - G.top - G.bar - 14, rpClose: function () { self.setState({ rp: false }); self._refocus('#run-open'); }, rpKey: function () {}, setRp: function (el) { self._rpEl = el; },
     routeLines: [{ k: 'This computer:', v: 'the steps run in this window, on the loaded data; the results appear as each step ends.' }, { k: 'The HPC:', v: 'the same steps and parameters as a job for the cluster; the results appear when they are loaded back.' }],
     rpSteps: rpSteps, rpStepGroups: stepGroups.panel, cardGroupsOn: stepGroups.card.length > 0, cardGroups: stepGroups.card, rpGroups: rpGroups,
-    lpops: this._lpVals(lay), lpBack: (s.lp || []).length > 0, lpCloseAll: function () { self._lpClose(0); }, rpProbOn: probs.length > 0, rpProbHead: 'Problems ' + probs.length, rpProbSub: (refuse ? refuse + ' cannot be written' : '') + (refuse && probs.length - refuse ? ' \u00b7 ' : '') + (probs.length - refuse ? (probs.length - refuse) + ' advice' : ''), rpProbs: rpProbs,
+    lpops: this._lpVals(lay), lpBack: (s.lp || []).length > 0, lpCloseAll: function () { self._lpClose(0); }, rpProbOn: probs.length > 0, rpProbHead: kitProblemsHead(probs).head, rpProbSub: kitProblemsHead(probs).sub, rpProbs: rpProbs,
     rpLocal: route === 'local', rpLocalNote: run ? 'Computing' : list.length ? list.length + (list.length > 1 ? ' steps' : ' step') : 'Nothing to run', rpHpc: route === 'hpc',
     jobText: job.text, jobFile: job.file, jobCopy: function () { self._copy(job.text, 'jobCopied'); }, jobCopyLabel: s.jobCopied ? 'Copied' : 'Copy', loadDis: !list.length || refuse > 0, loadTitle: refuse ? 'A problem prevents the run' : 'Load the results the job wrote', loadResults: function () { self._loadResults(); },
     ringOn: tv.on && ring.w > 0 && !ring.missing, ringX: ring.x, ringY: ring.y, ringW: ring.w, ringH: ring.h, cMissing: tv.on && !!ring.missing && this._li() >= 3, cMissingText: ring.missing ? 'This step\u2019s target \u201c' + ring.missing + '\u201d is not on the page.' : '',
@@ -825,12 +810,12 @@ kitSetView(pid, oid, v) { var m = this._moreOpt(pid, oid); if (!m) return; var o
 _moreAsRow(ref) { var self = this, k = ref.split('.'), pid = k[0], oid = k[1], m = this._moreOpt(pid, oid); if (!m) return null; var S = this._S(pid);
   return { tour: 'cardmore-' + pid + '-' + oid, name: m.name, value: this._viewVal(pid, oid), options: m.options.map(function (o) { return { v: o.v, label: o.label, dis: function () { return !!(o.dis && o.dis(S)); }, title: o.title }; }), set: function (v) { self.kitSetView(pid, oid, v); } }; }
 // added 2026-12-02 (3): a field's scale (the ramp used, its ends, the centre of a diverging one, the label) and its contours in the legend
-_fieldLegend(pid) { var p = this._P(pid); if (!p || !p.view) return []; var sp = this._viewSpec(pid); if (!sp || !sp.field) return []; var F = sp.field, C = this._C(), D = this._lib().D, div = F.ramp === 'div';
-  var stops = div ? C.divStops : C.seqStops, mid = div ? (F.center !== undefined ? F.center : (F.lo + F.hi) / 2) : null, tk = div ? [F.lo, mid, F.hi] : [F.lo, (F.lo + F.hi) / 2, F.hi];
+_fieldLegend(pid) { var self = this, p = this._P(pid); if (!p || !p.view) return []; var sp = this._viewSpec(pid); if (!sp || !sp.field) return []; var F = sp.field, C = this._C(), D = this._lib().D, div = F.ramp === 'div';
+  var stops = div ? C.divStops : F.ramp === 'seq' && F.sim === false ? C.seqStops : C.simStops, mid = div ? (F.center !== undefined ? F.center : (F.lo + F.hi) / 2) : null, tk = div ? [F.lo, mid, F.hi] : [F.lo, (F.lo + F.hi) / 2, F.hi];
   function grad(a) { return 'linear-gradient(90deg, ' + a.join(', ') + ')'; } var h = Math.floor(stops.length / 2);
-  var bar = { notBar: false, isBar: true, hasMid: div, lo: D.fmt(F.lo, tk), mid: div ? D.fmt(mid, tk) : '', hi: D.fmt(F.hi, tk), label: F.label || F.unit || F.name || '', grad1: grad(div ? stops.slice(0, h + 1) : stops), grad2: div ? grad(stops.slice(h)) : '',
+  var bar = { segs: [], notBar: false, isBar: true, hasMid: div, lo: D.fmt(F.lo, tk), mid: div ? D.fmt(mid, tk) : '', hi: D.fmt(F.hi, tk), label: F.label || F.unit || F.name || '', grad1: grad(div ? stops.slice(0, h + 1) : stops), grad2: div ? grad(stops.slice(h)) : '',
     title: (F.name || 'field') + ': ' + D.fmt(F.lo, tk) + ' to ' + D.fmt(F.hi, tk) + (F.unit ? ' ' + F.unit : ''), name: '', color: '', cls: 'kt-lgi kt-lgr', enter: function () {}, leave: function () {} };
-  var out = [bar]; (F.contours || []).forEach(function (lv) { out.push({ notBar: true, isBar: false, hasMid: false, lo: '', mid: '', hi: '', label: '', grad1: '', grad2: '', title: 'contour at ' + D.fmt(lv, [0, lv]), name: 'level ' + D.fmt(lv, [0, lv]), color: C.ink, cls: 'kt-lgi kt-lgl', enter: function () {}, leave: function () {} }); });
+  var out = [bar]; (F.contours || []).forEach(function (lv) { out.push({ notBar: true, isBar: false, hasMid: false, lo: '', mid: '', hi: '', label: '', grad1: '', grad2: '', title: 'contour at ' + D.fmt(lv, [0, lv]), name: 'level ' + D.fmt(lv, [0, lv]), segs: self._segs('level ' + D.fmt(lv, [0, lv])), color: C.ink, cls: 'kt-lgi kt-lgl', enter: function () {}, leave: function () {} }); });
   return out; }
 // added 2026-12-02 (3): the narrowest a panel's head may be (title, count, dimension control, tools and the five buttons)
 _headMin(pid) { var p = this._P(pid); return 11 + 110 + (p.count ? 70 : 0) + (p.view ? 96 : 0) + 28 * (5 + Math.min(3, (p.tools || []).length)) + 12; }
@@ -873,8 +858,10 @@ _subjGroups() { var L = this._L(), sb = L.topbar && L.topbar.subject, self = thi
   return out; }
 _isLayout(q) { var L = this._L(); return L.id === q.id || L.name === q.name || L.layout === q.id; }
 // explanations (U13): an id the shared explanations hold; their sections at the current layer
-_explainId(id) { if (!this._explainOn() || !id || !KIT_EXPLAIN.params || !KIT_EXPLAIN.params[id]) return null; return id; }
-_explainSecs(id) { var E = explainFor(KIT_EXPLAIN, id, this._layer()), self = this; return E.sections.map(function (x) { return { head: x.label, segs: self._segs(x.text) }; }); }
+// U13 (2026-12-02, (9)): a parameter or a card carries its own explanation, `explain: {plain, formal}` (formal from Standard up);
+// a string names an entry of the shared explanations (explain_ids / explain_stub / texts/explain.json), which stay the source for theirs
+_explainId(id) { if (!this._explainOn() || !id) return null; if (typeof id === 'object') return id.plain ? id : null; if (!KIT_EXPLAIN.params || !KIT_EXPLAIN.params[id]) return null; return id; }
+_explainSecs(id) { var self = this; if (typeof id === 'object') { var li = this._li(), out = [{ head: 'What it does', segs: this._segs(id.plain) }]; if (li >= 1 && id.formal) [].concat(id.formal).forEach(function (t) { out.push({ head: 'Formally', segs: self._segs(t) }); }); return out; } var E = explainFor(KIT_EXPLAIN, id, this._layer()); return E.sections.map(function (x) { return { head: x.label, segs: self._segs(x.text) }; }); }
 _kitPageKinds() { return KIT_PAGE_KINDS; }
 _kitStates() { return KIT_STATES; }
 // a fixed parameter (a configuration key that accepts one value): shown as plain text, never a control, never stale
