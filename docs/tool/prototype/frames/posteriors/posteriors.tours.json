@@ -203,7 +203,7 @@
     },
     {
      "target": "preset-verdict",
-     "title": "Back to the verdict",
+     "title": "Back to the overview",
      "text": "The default arrangement.",
      "action": "verdict"
     }

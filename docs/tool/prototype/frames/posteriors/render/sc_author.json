@@ -97,7 +97,7 @@
    "name": "preset-verdict",
    "screenshot": true,
    "audit": true,
-   "click": "text:Verdict"
+   "click": "tour:preset-verdict"
   },
   {
    "name": "verdict-info-misspec",
@@ -225,7 +225,7 @@
    "name": "preset-structure",
    "screenshot": true,
    "audit": true,
-   "click": "text:Structure"
+   "click": "tour:preset-structure"
   },
   {
    "name": "structure-info-corr",
@@ -337,7 +337,7 @@
    "name": "preset-conditional",
    "screenshot": true,
    "audit": true,
-   "click": "text:Conditionals"
+   "click": "tour:preset-conditional"
   },
   {
    "name": "conditional-info-ccorr",
@@ -439,7 +439,7 @@
    "name": "preset-predictive",
    "screenshot": true,
    "audit": true,
-   "click": "text:Predictive check"
+   "click": "tour:preset-predictive"
   },
   {
    "name": "predictive-info-ppc",
@@ -495,7 +495,7 @@
    "name": "preset-ensemble",
    "screenshot": true,
    "audit": true,
-   "click": "text:Ensemble and calibration"
+   "click": "tour:preset-ensemble"
   },
   {
    "name": "ensemble-info-members",
@@ -539,13 +539,13 @@
   },
   {
    "name": "to-verdict",
-   "click": "text:Verdict"
+   "click": "tour:preset-verdict"
   },
   {
    "name": "mis",
    "screenshot": true,
    "audit": true,
-   "click": "text:Misspecified",
+   "click": "tour:example-mis",
    "waitMax": 20000
   },
   {
@@ -569,7 +569,7 @@
    "name": "mis-verdict",
    "screenshot": true,
    "audit": true,
-   "click": "text:Verdict"
+   "click": "tour:preset-verdict"
   },
   {
    "name": "mis-flag",

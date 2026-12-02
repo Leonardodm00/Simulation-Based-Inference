@@ -58,4 +58,4 @@ Pairs, correlations, stiff and sloppy directions, conditional distributions, the
 8. **Conditional correlations.** Beside the marginal correlations, the average over draws of the conditional ones.
 9. **Expert.** The expert layer adds the networks one by one and the local calibration.
 10. **Ensemble and calibration.** The five networks by colour; the coverage near this recording.
-11. **Back to the verdict.** The default arrangement.
+11. **Back to the overview.** The default arrangement.

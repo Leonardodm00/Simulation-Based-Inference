@@ -54,7 +54,7 @@ TOURS = [
          st('panel-ccorr', 'Conditional correlations', 'Beside the marginal correlations, the average over draws of the conditional ones.'),
          st('settings-open', 'Expert', 'The expert layer adds the networks one by one and the local calibration.', 'expert', 'expert'),
          st('preset-ensemble', 'Ensemble and calibration', 'The five networks by colour; the coverage near this recording.', 'ensemble'),
-         st('preset-verdict', 'Back to the verdict', 'The default arrangement.', 'verdict')]}]
+         st('preset-verdict', 'Back to the overview', 'The default arrangement.', 'verdict')]}]
 
 
 def main():

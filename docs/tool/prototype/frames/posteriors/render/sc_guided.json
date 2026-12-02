@@ -97,7 +97,7 @@
    "name": "preset-verdict",
    "screenshot": true,
    "audit": true,
-   "click": "text:Verdict"
+   "click": "tour:preset-verdict"
   },
   {
    "name": "verdict-info-misspec",
@@ -223,13 +223,13 @@
   },
   {
    "name": "to-verdict",
-   "click": "text:Verdict"
+   "click": "tour:preset-verdict"
   },
   {
    "name": "mis",
    "screenshot": true,
    "audit": true,
-   "click": "text:Misspecified",
+   "click": "tour:example-mis",
    "waitMax": 20000
   },
   {
@@ -253,7 +253,7 @@
    "name": "mis-verdict",
    "screenshot": true,
    "audit": true,
-   "click": "text:Verdict"
+   "click": "tour:preset-verdict"
   },
   {
    "name": "mis-flag",

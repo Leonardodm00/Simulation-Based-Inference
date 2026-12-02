@@ -41,7 +41,7 @@ def scenario(li):
           S('config', click='tour:rail-config'), S('arrange', click='tour:rail-arrange'), S('model', click='tour:rail-model'), {'name': 'close', 'click': 'tour:sheet-close'},
           S('split-drag', eval="(function(){var c=%s;c.setState({dragKey:'root:0'});c._moveSplit('root',0,-90);return 1})()" % I), {'name': 'split-end', 'eval': "%s.setState({dragKey:null})" % I}]
     for ps, panels in PRESETS[li]:
-        st.append(S('preset-' + ps, click='text:' + TITLES[ps]))
+        st.append(S('preset-' + ps, click='tour:preset-' + ps))
         for p in panels:
             st.append(S(ps + '-info-' + p, click='tour:info-' + p)); st.append({'name': 'x', 'key': 'Escape'})
             if p in PARAMS:
@@ -65,8 +65,8 @@ def scenario(li):
             st.append(S('cond-enlarged', eval="(function(){var c=%s,o=c._results().draws.order;c.setState({more:{cond:{pick:'all'}},hov:'cell:'+o[3]+','+o[1]});return 1})()" % I))
             st.append({'name': 'unhover', 'eval': "%s.setState({hov:null})" % I})
         st.append(S(ps + '-expand', click='tour:expand-' + panels[-1])); st.append({'name': 'unexpand', 'click': 'tour:expand-' + panels[-1]})
-    st += [{'name': 'to-verdict', 'click': 'text:Overview'}, S('mis', click='text:Misspecified', waitMax=20000), S('mis-ran', click='tour:run-go', waitMax=30000), S('flag', click='tour:status-misspec'), {'name': 'x', 'key': 'Escape'},
-           S('mis-verdict', click='text:Overview'), S('mis-flag', click='tour:status-marginals'), {'name': 'x', 'key': 'Escape'},
+    st += [{'name': 'to-verdict', 'click': 'tour:preset-verdict'}, S('mis', click='tour:example-mis', waitMax=20000), S('mis-ran', click='tour:run-go', waitMax=30000), S('flag', click='tour:status-misspec'), {'name': 'x', 'key': 'Escape'},
+           S('mis-verdict', click='tour:preset-verdict'), S('mis-flag', click='tour:status-marginals'), {'name': 'x', 'key': 'Escape'},
            S('settings', click='tour:settings-open'), {'name': 'x', 'key': 'Escape'}]
     return {'frame': FRAME, 'sizes': ['1440x900', '1280x800', '1100x760'], 'props': {'layer': L}, 'steps': st}
 
