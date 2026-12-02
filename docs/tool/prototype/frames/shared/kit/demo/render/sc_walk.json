@@ -175,6 +175,96 @@
    "screenshot": true,
    "audit": true,
    "eval": "window.__dc.inst.setState({pal:'forest'})"
+  },
+  {
+   "eval": "window.__dc.inst.setState({pal:'rose',cams:{},more:{},sel:[]})"
+  },
+  {
+   "click": "text:Overview"
+  },
+  {
+   "name": "x-more-disabled",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:more-hist"
+  },
+  {
+   "key": "Escape"
+  },
+  {
+   "name": "x-tools-preset",
+   "screenshot": true,
+   "audit": true,
+   "click": "text:Probe and rows"
+  },
+  {
+   "name": "x-tool-open",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:tool-rate-pick"
+  },
+  {
+   "name": "x-regions",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:tool-probe-pick-regions"
+  },
+  {
+   "name": "x-row-hover",
+   "screenshot": true,
+   "audit": true,
+   "eval": "(function(){var c=window.__dc.inst;c.kitHover('r2');return 1})()"
+  },
+  {
+   "name": "x-select-region",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:row-regions-r3"
+  },
+  {
+   "name": "x-exclude",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:act-probe-pick-exclude"
+  },
+  {
+   "key": "Escape"
+  },
+  {
+   "key": "Escape"
+  },
+  {
+   "name": "x-companions",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:expand-rate"
+  },
+  {
+   "click": "tour:expand-rate"
+  },
+  {
+   "name": "x-stack-scrolled",
+   "screenshot": true,
+   "audit": true,
+   "eval": "(function(){var c=window.__dc.inst;c._scrollBy('stack',260);return 1})()"
+  },
+  {
+   "name": "x-run-groups",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:run-open"
+  },
+  {
+   "key": "Escape"
+  },
+  {
+   "name": "x-subject-2",
+   "screenshot": true,
+   "audit": true,
+   "set": {
+    "target": "tour:subject-chooser",
+    "value": "c2"
+   }
   }
  ]
 }

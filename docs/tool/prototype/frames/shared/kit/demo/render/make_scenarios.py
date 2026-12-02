@@ -41,6 +41,21 @@ walk = {'frame': FRAME, 'sizes': ['1440x900'], 'steps': [
     S('field', eval="%s.setState({more:{cloud:{field:'diff',sim:false}}})" % I),
     S('space', click='text:The space'),
     S('light', eval="%s.setState({pal:'forest'})" % I),
+    # added 2026-12-02 (2)
+    {'eval': "%s.setState({pal:'rose',cams:{},more:{},sel:[]})" % I},
+    {'click': 'text:Overview'}, S('x-more-disabled', click='tour:more-hist'), {'key': 'Escape'},
+    S('x-tools-preset', click='text:Probe and rows'),
+    S('x-tool-open', click='tour:tool-rate-pick'),
+    S('x-regions', click='tour:tool-probe-pick-regions'),
+    S('x-row-hover', eval="(function(){var c=%s;c.kitHover('r2');return 1})()" % I),
+    S('x-select-region', click='tour:row-regions-r3'),
+    S('x-exclude', click='tour:act-probe-pick-exclude'),
+    {'key': 'Escape'}, {'key': 'Escape'},
+    S('x-companions', click='tour:expand-rate'),
+    {'click': 'tour:expand-rate'},
+    S('x-stack-scrolled', eval="(function(){var c=%s;c._scrollBy('stack',260);return 1})()" % I),
+    S('x-run-groups', click='tour:run-open'), {'key': 'Escape'},
+    S('x-subject-2', set={'target': 'tour:subject-chooser', 'value': 'c2'}),
 ]}
 json.dump(walk, open(HERE + 'sc_walk.json', 'w'), indent=1)
 for L in ('guided', 'standard', 'expert', 'author'):
@@ -53,6 +68,8 @@ for L in ('guided', 'standard', 'expert', 'author'):
         S('arrange', click='tour:rail-arrange'), S('config', click='tour:rail-config'), S('tours', click='tour:rail-tours'), S('data', click='tour:rail-data'), {'click': 'tour:sheet-close'},
         S('runpanel', click='tour:run-open'), {'key': 'Escape'},
         S('settings', click='tour:settings-open'), {'key': 'Escape'},
-        S('expanded', click='tour:expand-cloud')]}
+        S('expanded', click='tour:expand-cloud'), {'click': 'tour:expand-cloud'},
+        S('x-tools', click='text:Probe and rows'), S('x-tool-open', click='tour:tool-rate-pick'), S('x-regions', click='tour:tool-probe-pick-regions'), {'key': 'Escape'}, {'key': 'Escape'},
+        S('x-companions', click='tour:expand-rate')]}
     json.dump(sc, open(HERE + 'sc_%s.json' % L, 'w'), indent=1)
 print('written', HERE)
