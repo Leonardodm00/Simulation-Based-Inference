@@ -158,6 +158,15 @@ REF.cases.forEach((rc, ci) => {
   const rp = Lay.panels.filter(p => p.id === 'path')[0].info.read.join(' '); ['Excursions', 'Loops', 'blob', 'drift', 'linear', 'not a neuron', 'bin and smoothing widths', 'electrodes are in'].forEach(w2 => need(rp.indexOf(w2) >= 0, 'D: the path\'s reading names "' + w2 + '"'));
   const dp = Lay.panels.filter(p => p.id === 'decay')[0].info.read.join(' '); need(/few components/i.test(dp) && /flat decay/i.test(dp), 'D: the decay\'s reading: few components, a flat decay');
   const pf = Lay.panels.filter(p => p.id === 'path')[0].info.what.formal.join(' '); ['x_{e}(t)', 'X = U S V^{T}', 'y_{k}(t) = (U S)_{tk}', 'lambda_{k} = S_{kk}^{2} / (T - 1)'].forEach(w2 => need(pf.indexOf(w2) >= 0, 'D: the formal definition has ' + w2));
+  // the electrodes' picker: tools on the path, the activity and the loadings; regions select a subregion; "Use" writes the parameter
+  { const ck = F.mk({}); F.render(ck); const Lk = ck._L(), pops = Lk.popovers;
+    need(['path', 'activity', 'loadings'].every(id => (Lk.panels.filter(p => p.id === id)[0].tools || []).some(t => t.opens === 'elec-pick')), 'D: the probe tool on the path, the activity and the loadings');
+    const reg = pops.filter(q => q.id === 'regions')[0].blocks[0].rows(ck._S()); need(reg.length === D.subregions.length + 1 && reg[1].selectIds.length === D.subregions[1].members.length, 'D: the regions list: nine subregions and the active electrodes in none');
+    ck.kitSelect(reg[1].selectIds, 'set'); const btn = pops.filter(q => q.id === 'elec-pick')[0].blocks[2].buttons, use = btn.filter(b => b.id === 'use')[0];
+    need(!use.dis(ck._S()), 'D: Use is offered for 9 selected'); use.do(ck._kitApi()); need(JSON.stringify(ck._params().electrodes.map(Number).sort((a, b) => a - b)) === JSON.stringify(D.subregions[1].members.slice().sort((a, b) => a - b)), 'D: Use writes the selection to dynamics.electrodes');
+    need(/"electrodes"|dynamics.electrodes/.test(JSON.stringify(ck._config().filter(r => r.id === 'electrodes')[0])) && /^\[/.test(ck._config().filter(r => r.id === 'electrodes')[0].text), 'D: the configuration holds the list');
+    const cnv = pops.filter(q => q.id === 'elec-pick')[0].blocks[0], hits = cnv.draw(F.canvas(300, 300).ctx, { x: 0, y: 0, w: 300, h: 290 }, ck._S()); need(hits.length === D.ids.length && hits.filter(h => /in the computation/.test(h.text) && !/not in/.test(h.text)).length === 9, 'D: the picker draws every electrode, 9 in the computation');
+    btn.filter(b => b.id === 'probe')[0].do(ck._kitApi()); need(ck._params().electrodes.length === 0, 'D: Whole probe resets to the empty list (every active electrode)'); }
   // the tours: every target rendered (after a run, in the arrangement the tour sets), every action and expectation defined
   { const TJ = JSON.parse(fs.readFileSync(path.join(__dirname, 'dynamics.tours.json'), 'utf8')), L0 = c._L();
     const seen = new Set(); ['overview', 'playback'].forEach(pr => { const ct = runCase({}, { preset: pr }); F.render(ct).rendered.forEach(x => seen.add(x)); });

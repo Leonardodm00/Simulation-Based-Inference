@@ -29,7 +29,14 @@ def at(t, dims=None):
 
 walk = {'frame': FRAME, 'sizes': ['1440x900'], 'steps': [
     S('rest'),
+    S('rest-playback', eval="%s._applyPreset('playback')" % I),
+    {'eval': "%s._applyPreset('overview')" % I},
     S('ran', click='tour:run-go', waitMax=30000),
+    S('picker', click='tour:tool-path-pick'),
+    S('picker-regions', click='tour:tool-elec-pick-regions'),
+    S('picker-sub2', click='tour:row-regions-r2'),
+    {'key': 'Escape'}, {'key': 'Escape'}, {'eval': "%s.kitSelect([],'set')" % I},
+    S('expanded-companions', click='tour:expand-path'), {'click': 'tour:expand-path'},
     S('path3d-t1.1', eval=at(1.1)),
     S('path2d', click='tour:dim-path-2'),
     S('path1d', click='tour:dim-path-1'),
@@ -63,7 +70,7 @@ walk = {'frame': FRAME, 'sizes': ['1440x900'], 'steps': [
     S('running', eval=FREEZE, wait=600), {'eval': THAW},
     S('runpanel-local', click='tour:run-open'), {'key': 'Escape'},
     {'click': 'tour:route-hpc'}, S('runpanel-hpc', click='tour:run-open'), {'key': 'Escape'}, {'click': 'tour:route-local'},
-    S('problems', eval="(function(){var c=%s;c._setParam('span_start',20);c.setState({rp:true,probOpen:'span-past-end'});return 1})()" % I), {'key': 'Escape'},
+    S('problems', eval="(function(){var c=%s;c._setParam('span_start',29.5);c.setState({rp:true,probOpen:'span-empty'});return 1})()" % I), {'key': 'Escape'},
     {'eval': "%s._setParam('span_start',0)" % I},
     S('stale', eval="%s._setParam('smooth_s',0.2)" % I),
     S('config', click='tour:rail-config'), {'click': 'tour:sheet-close'},
@@ -72,6 +79,8 @@ walk = {'frame': FRAME, 'sizes': ['1440x900'], 'steps': [
     S('split-drag', eval="(function(){var c=%s;c.setState({dragKey:'root:0'});c._moveSplit('root',0,-120);return 1})()" % I),
     S('split-after', eval="%s.setState({dragKey:null})" % I),
     S('light', eval="%s.setState({pal:'forest'})" % I),
+    S('culture03', eval="(function(){var c=%s;c.setState({pal:null});c.renderVals().subjSet({target:{value:'culture_03'}});return 1})()" % I),
+    S('culture03-ran', click='tour:run-go', waitMax=30000),
 ]}
 json.dump(walk, open(HERE + 'sc_walk.json', 'w'), indent=1)
 for L in ('guided', 'standard', 'expert', 'author'):

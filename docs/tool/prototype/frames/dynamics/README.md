@@ -1,14 +1,14 @@
 # The Neuronal dynamics layout (`Dynamics.dc.html`)
 
-Contract V13 (D-240), on the kit (`../shared/kit/`, GD0 to GD11). The population's activity of the planted recording
-the Processing layout opens first (`culture_01`) as a path in the space of its principal components: the path in 1D,
+Contract V13 (D-240), on the kit (`../shared/kit/`, GD0 to GD11, and its additions of 2026-12-02 (2)). The population's
+activity of the planted recordings the Processing layout lists (`culture_01`, `culture_03`; the kit's recording chooser) as a path in the space of its principal components: the path in 1D,
 2D or 3D, its playback beside the spikes, the eigenvalues' decay, the loadings over the probe, the components in time.
 Reached from Processing (its top bar and Analysis card, V12.2); its top bar links back to Processing.
 
 | File | What it is |
 |---|---|
-| `dyn_dump.js` | Writes `dyn_raw.json`: `culture_01` from `../prep/prep_core.js` (Processing's seed), its subregions (`../processing/proc_core.js` partitionWith at the defaults), its windows (W = 256 bins of 0.02 s), each electrode's bursts (Processing's MaxInterval, `../shared/bursts.md`). Nothing invented. |
-| `dyn_data.py` | Writes `dyn_data.json` (the frame's data: trains, probe, subregions, windows, the recording's bursts, the navigator's activity, the placeholder model) and `dyn_ref.json` (the two steps computed with numpy / scipy for four configurations: `scipy.ndimage.gaussian_filter1d`, `numpy.linalg.svd`). No random draw. |
+| `dyn_dump.js` | Writes `dyn_raw_<name>.json`: `culture_01` and `culture_03` from `../prep/prep_core.js` (Processing's seed), its subregions (`../processing/proc_core.js` partitionWith at the defaults), its windows (W = 256 bins of 0.02 s), each electrode's bursts (Processing's MaxInterval, `../shared/bursts.md`). Nothing invented. |
+| `dyn_data.py` | Writes `dyn_data.json` (the frame's data: trains, probe, subregions, windows, the recording's bursts, the navigator's activity, the placeholder model) and `dyn_ref.json` (the two steps computed with numpy / scipy for six configurations over the two recordings: `scipy.ndimage.gaussian_filter1d`, `numpy.linalg.svd`). No random draw. |
 | `dyn_layout.js` | The layout object (`kitLayout`) and its computations (`dynCore`: the rates, the PCA by the Jacobi method on the E x E covariance). |
 | `gen_dyn.py` | The generator (calls `kit_build.build`). |
 | `dynamics.tours.json` | The tutorials (a first run; playback). |
@@ -19,7 +19,7 @@ Reached from Processing (its top bar and Analysis card, V12.2); its top bar link
 
 ```sh
 cd docs/tool/prototype/frames/dynamics
-node dyn_dump.js                                   # /home/claude/work/frames_d232/dyn/data/dyn_raw.json
+node dyn_dump.js                                   # /home/claude/work/frames_d232/dyn/data/dyn_raw_<name>.json
 flock /tmp/heavy.lock python3 dyn_data.py          # dyn_data.json, dyn_ref.json
 python3 gen_dyn.py                                 # /home/claude/work/frames_d232/dyn/Dynamics.dc.html
 flock /tmp/heavy.lock node dyn_check.js            # ends with ALL PASS n of n checks
@@ -41,9 +41,18 @@ doi:10.1038/nn.3776 (abstract only); the rest is own reasoning.
 
 ## Choices and limits
 
-- The electrodes: "Whole probe" is the active electrodes (mean rate >= 0.1 Hz over the recording, Processing's
-  partition rule), or one of Processing's nine subregions. A hand-chosen set is not offered: the kit's parameters
-  are int, float, choice or bool, with no list-valued kind to write a set of electrodes to the configuration.
+- The electrodes: the parameter `dynamics.electrodes` (the kit's `ids` kind) lists the probe's electrode indices;
+  empty (the default, as the kit requires) means every active electrode (mean rate >= 0.1 Hz over the recording,
+  Processing's partition rule). The probe tool (on the path, the activity and the loadings) opens the kit's picker:
+  the probe with click and rectangle selection, All / Clear / Invert, Whole probe, "Use for the computation", and the
+  Regions list (Processing's nine subregions and the active electrodes in none). The kit stores the ids as strings.
+- The recordings: the kit's chooser (`topbar.subject`) with Processing's two; every content function of the layout
+  object is called through `use()`, which points the layout's data at the subject in its arguments.
+- The span: `span_start` and `span_end` (default 300 s: the recording's end); the step refuses less than 1 s.
+- Activity `feeds` the rates step: its raster is drawn from the trains before any run; the population rate is offered
+  once the rates have run (the option disabled with its reason before).
+- The loadings panel lists its parameters as standardise, electrodes: the kit's GD4 check changes a panel's FIRST
+  parameter and reads its `range`, which an `ids` parameter has not.
 - The recording's bursts (the navigator's marks and the highlighted stretches) join the electrodes' MaxInterval bursts:
   an interval in which at least 5 % of the active electrodes (6 of 120) are inside one of their own bursts at once.
   This rule is the frame's own; on `culture_01` it gives one burst per planted burst (9).

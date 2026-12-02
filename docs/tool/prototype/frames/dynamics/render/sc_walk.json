@@ -10,11 +10,56 @@
    "audit": true
   },
   {
+   "name": "rest-playback",
+   "screenshot": true,
+   "audit": true,
+   "eval": "window.__dc.inst._applyPreset('playback')"
+  },
+  {
+   "eval": "window.__dc.inst._applyPreset('overview')"
+  },
+  {
    "name": "ran",
    "screenshot": true,
    "audit": true,
    "click": "tour:run-go",
    "waitMax": 30000
+  },
+  {
+   "name": "picker",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:tool-path-pick"
+  },
+  {
+   "name": "picker-regions",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:tool-elec-pick-regions"
+  },
+  {
+   "name": "picker-sub2",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:row-regions-r2"
+  },
+  {
+   "key": "Escape"
+  },
+  {
+   "key": "Escape"
+  },
+  {
+   "eval": "window.__dc.inst.kitSelect([],'set')"
+  },
+  {
+   "name": "expanded-companions",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:expand-path"
+  },
+  {
+   "click": "tour:expand-path"
   },
   {
    "name": "path3d-t1.1",
@@ -281,6 +326,19 @@
    "screenshot": true,
    "audit": true,
    "eval": "window.__dc.inst.setState({pal:'forest'})"
+  },
+  {
+   "name": "culture03",
+   "screenshot": true,
+   "audit": true,
+   "eval": "(function(){var c=window.__dc.inst;c.setState({pal:null});c.renderVals().subjSet({target:{value:'culture_03'}});return 1})()"
+  },
+  {
+   "name": "culture03-ran",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:run-go",
+   "waitMax": 30000
   }
  ]
 }
