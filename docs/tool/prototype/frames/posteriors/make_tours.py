@@ -9,8 +9,10 @@ DATA = ('The frame\'s illustrative data: a posterior over the 23 parameters of a
         'check. The synthetic project has no counterpart for a processed recording with a misspecified twin.')
 
 
-def st(target, title, text, action=None, expect=None):
+def st(target, title, text, action=None, expect=None, open_=None):
     o = {'target': target, 'title': title, 'text': text}
+    if open_:
+        o['open'] = open_   # U13: the state that shows the target (a page, the Run panel, an expanded panel)
     if action:
         o['action'] = action
     if expect:
@@ -35,26 +37,26 @@ TOURS = [
     {'id': 'run', 'title': 'The run, its parameters and the HPC', 'minutes': 4, 'about': 'choose the steps, set their parameters, prepare the job for the HPC, load the predictive check',
      'steps': [
          st('run-open', 'What the run performs', 'The Run panel lists the steps; choose those to perform. A step that another needs is checked with it.', 'runPanel'),
-         st('run-steps', 'The checklist', 'The posterior predictive check needs the simulator: it is a step of the HPC route only.'),
+         st('run-steps', 'The checklist', 'The posterior predictive check needs the simulator: it is a step of the HPC route only.', open_={'rp': True}),
          st('route-hpc', 'The HPC', 'Choose the HPC: the panel shows the job to copy and Load results.', 'hpc', 'hpc'),
-         st('load-results', 'Load the results', 'When the job is done, load its results: the predictive check fills.', 'load', 'loaded'),
+         st('load-results', 'Load the results', 'When the job is done, load its results: the predictive check fills.', 'load', 'loaded', {'rp': True}),
          st('route-local', 'Back to this computer', 'Choose this computer again.', 'local', 'local'),
-         st('params-cond', 'A step\'s parameters', 'Each panel\'s sliders button shows the parameters of its computation, with their defaults and their configuration keys.', 'paramsCond'),
+         st('params-cond', 'A step\'s parameters', 'Each panel\'s sliders button shows the parameters of its computation, with their defaults and their configuration keys.', 'paramsCond', None, {'zoom': 'cond'}),
          st('rail-config', 'The configuration', 'The Configuration page shows the inference section of the project file as it stands.', 'config'),
          st('rail-config', 'Close the page', 'Close it again.', 'closePage')]},
     {'id': 'structure', 'title': 'Structure, conditionals and the predictive check', 'minutes': 5, 'about': 'pairs, correlations, stiff and sloppy directions, conditional distributions, the ensemble',
      'steps': [
          st('settings-open', 'Standard', 'The standard layer shows every main panel.', 'standard', 'standard'),
-         st('preset-structure', 'The structure', 'Pairs, the correlation matrix and the stiff and sloppy directions.', 'structure'),
-         st('panel-pairs', 'Pairs', 'Choose the parameters in its view options: the most correlated n, those selected, or all. Click a cell to enlarge it.'),
-         st('panel-sloppy', 'Stiff and sloppy', 'Which combinations of parameters the data fix and which they leave free.'),
-         st('preset-conditional', 'The conditionals', 'The conditional distributions and correlations: what remains when the other parameters are fixed at a draw.', 'conditional'),
+         st('view-presets', 'The structure', 'Pairs, the correlation matrix and the stiff and sloppy directions.', 'structure'),
+         st('panel-pairs', 'Pairs', 'Choose the parameters with the list button in its head: all, none, the most correlated n, or one by one. Click a cell to enlarge it.', None, None, {'zoom': 'pairs'}),
+         st('panel-sloppy', 'Stiff and sloppy', 'Which combinations of parameters the data fix and which they leave free.', None, None, {'zoom': 'sloppy'}),
+         st('view-presets', 'The conditionals', 'The conditional distributions and correlations: what remains when the other parameters are fixed at a draw.', 'conditional'),
          st('run-go', 'Run the conditionals', 'Run computes them if they are not yet done.', 'runLocal', 'cond'),
-         st('panel-cond', 'Conditional distributions', 'On the diagonal the conditional over the marginal: the narrowing shows compensation.'),
-         st('panel-ccorr', 'Conditional correlations', 'Beside the marginal correlations, the average over draws of the conditional ones.'),
+         st('panel-cond', 'Conditional distributions', 'On the diagonal the conditional over the marginal: the narrowing shows compensation.', None, None, {'zoom': 'cond'}),
+         st('panel-ccorr', 'Conditional correlations', 'Beside the marginal correlations, the average over draws of the conditional ones.', None, None, {'zoom': 'ccorr'}),
          st('settings-open', 'Expert', 'The expert layer adds the networks one by one and the local calibration.', 'expert', 'expert'),
-         st('preset-ensemble', 'Ensemble and calibration', 'The five networks by colour; the coverage near this recording.', 'ensemble'),
-         st('preset-verdict', 'Back to the overview', 'The default arrangement.', 'verdict')]}]
+         st('view-presets', 'Ensemble and calibration', 'The five networks by colour; the coverage near this recording.', 'ensemble'),
+         st('view-presets', 'Back to the overview', 'The default arrangement.', 'verdict')]}]
 
 
 def main():

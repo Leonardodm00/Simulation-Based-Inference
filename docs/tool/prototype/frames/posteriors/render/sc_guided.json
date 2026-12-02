@@ -23,13 +23,44 @@
   },
   {
    "name": "thaw",
-   "eval": "(function(){var c=window.__dc.inst;c._hostExtra=null;['windows','draws','gate','summaries','cond'].forEach(function(s){c._compute(s,'local')});c.setState({running:null,runSel:null});return 1})()",
+   "eval": "(function(){var c=window.__dc.inst;c._hostExtra=null;c._flush();return 1})()",
    "wait": 400
   },
   {
    "name": "ran",
    "screenshot": true,
-   "audit": true
+   "audit": true,
+   "wait": 600
+  },
+  {
+   "name": "rec-chooser",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:subject-chooser"
+  },
+  {
+   "name": "esc",
+   "key": "Escape"
+  },
+  {
+   "name": "layouts",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:layouts-open"
+  },
+  {
+   "name": "esc",
+   "key": "Escape"
+  },
+  {
+   "name": "explain-on",
+   "screenshot": true,
+   "audit": true,
+   "eval": "(function(){var c=window.__dc.inst;c.setState({explain:true,rp:true});return 1})()"
+  },
+  {
+   "name": "explain-off",
+   "eval": "window.__dc.inst.setState({explain:false,rp:false,exOpen:null})"
   },
   {
    "name": "runpanel-local",
@@ -184,16 +215,6 @@
    "screenshot": true,
    "audit": true,
    "eval": "window.__dc.inst.kitSelect(['w18'],'set')"
-  },
-  {
-   "name": "window-detail",
-   "screenshot": true,
-   "audit": true,
-   "click": "tour:tool-windows-detail"
-  },
-  {
-   "name": "x",
-   "key": "Escape"
   },
   {
    "name": "marginals-scrolled",

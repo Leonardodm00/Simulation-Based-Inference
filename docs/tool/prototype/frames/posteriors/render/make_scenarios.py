@@ -14,7 +14,7 @@ FRAME = sys.argv[1] if len(sys.argv) > 1 else '/home/claude/work/frames_d232/pos
 I = 'window.__dc.inst'
 STEPS = "{windows:true,draws:true,gate:true,summaries:true,cond:true}"
 FREEZE = "(function(){var c=%s;c._hostExtra={timer:{set:function(){return 0},clear:function(){}}};c.setState({runSel:%s},function(){c._runGo()});return 1})()" % (I, STEPS)
-THAW = "(function(){var c=%s;c._hostExtra=null;['windows','draws','gate','summaries','cond'].forEach(function(s){c._compute(s,'local')});c.setState({running:null,runSel:null});return 1})()" % I
+THAW = "(function(){var c=%s;c._hostExtra=null;c._flush();return 1})()" % I   # the kit's own run path finishes the run (lastRun, the total)
 LAYERS = ['guided', 'standard', 'expert', 'author']
 PRESETS = {0: [('verdict', ['misspec', 'window1', 'marginals', 'windows'])],
            1: [('verdict', ['misspec', 'window1', 'marginals', 'windows']), ('structure', ['corr', 'pairs', 'sloppy']), ('conditional', ['ccorr', 'cond']), ('predictive', ['ppc', 'windows'])],
@@ -35,7 +35,10 @@ def scenario(li):
     L = LAYERS[li]
     st = [S('rest'),
           S('running', eval=FREEZE, wait=600), {'name': 'thaw', 'eval': THAW, 'wait': 400},
-          S('ran'),
+          S('ran', wait=600),
+          S('rec-chooser', click='tour:subject-chooser'), {'name': 'esc', 'key': 'Escape'},
+          S('layouts', click='tour:layouts-open'), {'name': 'esc', 'key': 'Escape'},
+          S('explain-on', eval="(function(){var c=%s;c.setState({explain:true,rp:true});return 1})()" % I), {'name': 'explain-off', 'eval': "%s.setState({explain:false,rp:false,exOpen:null})" % I},
           S('runpanel-local', click='tour:run-open'), {'name': 'esc', 'key': 'Escape'},
           {'name': 'hpc', 'click': 'tour:route-hpc'}, S('runpanel-hpc', click='tour:run-open'), S('loaded', click='tour:load-results'), {'name': 'local', 'click': 'tour:route-local'},
           S('config', click='tour:rail-config'), S('arrange', click='tour:rail-arrange'), S('model', click='tour:rail-model'), {'name': 'close', 'click': 'tour:sheet-close'},
@@ -50,7 +53,6 @@ def scenario(li):
                 st.append(S(ps + '-more-' + p, click='tour:more-' + p)); st.append({'name': 'x', 'key': 'Escape'})
         if ps == 'verdict':
             st.append(S('window-selected', eval="%s.kitSelect(['w18'],'set')" % I))
-            st.append(S('window-detail', click='tour:tool-windows-detail')); st.append({'name': 'x', 'key': 'Escape'})
             st.append(S('marginals-scrolled', eval="(function(){var c=%s;c._scrollBy('marginals',400);c.setState({});return 1})()" % I))
             st.append(S('marginals-selected', eval="%s.kitSelect(['g_AMPA','tau_m','rate_bg'],'set')" % I)); st.append({'name': 'clear', 'eval': "%s.kitSelect([],'set')" % I})
         if ps == 'structure':
