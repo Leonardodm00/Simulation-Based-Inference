@@ -97,7 +97,7 @@ function kitLayout(kit) {
         what: 'With ' + P.bins + ' bins the ' + (D.events.length - 1) + ' intervals give about ' + Math.round((D.events.length - 1) / P.bins) + ' per bin.', why: 'Advice: the histogram becomes noisy; the run accepts it.', fixes: [{ label: 'Use 30 bins', patch: { bins: 30 } }] });
       return out; },
     panels: [
-      { id: 'hist', title: 'Intervals between events', shape: 'free', step: 'summaries', params: ['bins'],
+      { id: 'hist', title: 'Intervals between events', tools: [{ id: 'reg', icon: 'regions', label: 'Regions', opens: 'regions' }], shape: 'free', step: 'summaries', params: ['bins'],
         more: [{ id: 'curve', name: 'Density curve', options: [{ v: true, label: 'Shown' }, { v: false, label: 'Hidden' }], default: true },
           { id: 'which', name: 'Intervals', options: [{ v: 'events', label: 'Between events' }, { v: 'bursts', label: 'Between bursts', dis: function () { return true; }, title: 'Needs a burst detection step, which this layout does not have' }], default: 'events' }],
         draw: function (ctx, r, S, Dd) { var H = S.results.summaries.hist, curve = null;
@@ -120,7 +120,7 @@ function kitLayout(kit) {
           what: { plain: 'How many events per second the recording holds, smoothed in time, with a band for the counting noise.', formal: 'r(t) = sum_{k} K_{h}(t - t_{k}) / dt over the binned counts, K_{h} a Gaussian of width h; the band is r(t) +- z_{alpha} sqrt(c / n_{eff}) / dt.' },
           read: ['Bursts are the stretches where the curve rises well above its band elsewhere.', 'A wide band means few events under the kernel: widen the smoothing.', 'The band is for the counting noise only, not for differences between recordings.'],
           sources: [{ tag: 'own', text: 'The demo\u2019s own illustration of a curve with its band.' }] } },
-      { id: 'cloud', title: 'Windows in the summary space', shape: 'free', step: 'embedding', params: ['standardise'], dim: 2, nav: 'full', selects: true,
+      { id: 'cloud', title: 'Windows in the summary space', tools: [{ id: 'reg', icon: 'regions', label: 'Regions', opens: 'regions' }], shape: 'free', step: 'embedding', params: ['standardise'], dim: 2, nav: 'full', selects: true,
         count: function (S) { var n = Object.keys(S.sel).filter(function (k) { return k[0] !== 'e'; }).length; return n ? n + ' selected' : null; },
         more: [{ id: 'sim', name: 'Simulated density', options: [{ v: true, label: 'Shown' }, { v: false, label: 'Hidden' }], default: true },
           { id: 'field', name: 'Field', options: [{ v: 'none', label: 'None' }, { v: 'diff', label: 'Simulated minus real' }], default: 'none' },
@@ -138,7 +138,7 @@ function kitLayout(kit) {
           read: ['Windows close together have similar summaries; the bursts\u2019 windows separate along the first component.', 'Where the simulated density does not cover the points, the simulator does not produce such windows.', 'Distances along a component that holds little variance mean little.'],
           estimator: 'singular value decomposition (numpy) of the centred features', code: 'demo_data.py pca()', keys: 'embedding.scores, held, sim, path',
           sources: [{ tag: 'abstract', text: 'Cunningham JP, Yu BM. Dimensionality reduction for large-scale neural recordings. Nat Neurosci 2014;17:1500-1509.', doi: '10.1038/nn.3776' }, { tag: 'own', text: 'The demo\u2019s planted features and their simulated cloud.' }] } },
-      { id: 'corr', title: 'Parameter correlations', shape: 'free', step: 'summaries',
+      { id: 'corr', title: 'Parameter correlations', tools: [{ id: 'reg', icon: 'regions', label: 'Regions', opens: 'regions' }], shape: 'free', step: 'summaries',
         status: function (S) { var m = S.results.summaries.corr, best = null; for (var i = 0; i < m.length; i++) for (var j = i + 1; j < m.length; j++) if (!best || Math.abs(m[i][j]) > Math.abs(best.r)) best = { i: i, j: j, r: m[i][j] };
           return Math.abs(best.r) > 0.8 ? { kind: 'flag', reason: 'Flagged: ' + S.pname(best.i) + ' and ' + S.pname(best.j) + ' are strongly correlated (r = ' + best.r.toFixed(2) + '): the data constrain a combination of the two rather than each.' } : { kind: 'ok', reason: 'No pair beyond |r| = 0.8.' }; },
         draw: function (ctx, r, S, Dd) { var m = S.results.summaries.corr, nm = m.map(function (x, i) { return S.pname(i); });
