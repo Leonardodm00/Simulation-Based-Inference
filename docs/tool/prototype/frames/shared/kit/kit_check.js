@@ -238,8 +238,11 @@ function all(F) {
   review243(F);
   stepper(F);
   uniform(F);
+  parts(F);
+  scale(F);
   fixedRows(F);
   placing(F);
+  probe(F);
   tours(F);
 }
 // ------------------------------------------------------------------ added 2026-12-02 (2): the contract's "GD2 / GD5 extended" and items 7 to 11
@@ -436,13 +439,13 @@ function review243(F) {
     need(row().isNum && row().numAria && !!row().numText, 'D-243.2: ' + q.id + ' has its typed field, labelled');
     function type(t) { row().onNumType({ target: { value: t } }); row().onNumCommit(); }
     const lo = q.range[0], hi = q.range[1], inside = q.kind === 'int' ? Math.round((lo + hi) / 2) : +(lo + (hi - lo) * 0.37).toFixed(4), off = (q.options || []).some(o => c._eq(o.v, q.list ? [inside] : inside)) ? (q.kind === 'int' ? Math.min(hi, inside + 1) : +(inside + (hi - lo) * 0.01).toFixed(4)) : inside;
-    if (!q.stepOnly) { type(q.list ? off + ', ' + lo : String(off)); need(c._eq(c._params()[q.id], q.list ? [off, lo] : off) && !row().hasErr, 'D-243.2: a valid value typed (' + off + ')');
+    if (!q.stepOnly) { type(q.list ? c._toD(q, off) + ', ' + c._toD(q, lo) : String(c._toD(q, off)));   /* typed as shown (the display scale, 2026-12-02 (7)) */ need(c._eq(c._params()[q.id], q.list ? [off, lo] : off) && !row().hasErr, 'D-243.2: a valid value typed (' + off + ')');
       if ((q.options || []).length) need(row().opts.every(o => o.on === 'false'), 'D-243.2: an off-chip value leaves no chip pressed'); }
     const before = c._params()[q.id];
-    type(String(hi + (hi - lo))); need(c._eq(c._params()[q.id], before) && /outside/.test(row().err), 'D-243.2: out of range refused in place: ' + row().err);
+    type(String(c._toD(q, hi + (hi - lo)))); need(c._eq(c._params()[q.id], before) && /outside/.test(row().err), 'D-243.2: out of range refused in place: ' + row().err);
     type('abc'); need(c._eq(c._params()[q.id], before) && /not a number/.test(row().err), 'D-243.2: a non-number refused: ' + row().err);
     if (q.kind === 'int') { type(String(lo + 0.5)); need(c._eq(c._params()[q.id], before) && /whole number/.test(row().err), 'D-243.2: a non-integer refused for an int'); }
-    if (q.list) { type(lo + ', x'); need(/Item 2/.test(row().err), 'D-243.2: a list checked item by item: ' + row().err); type(' '); need(row().hasErr, 'D-243.2: an empty list refused'); }
+    if (q.list) { type(c._toD(q, lo) + ', x'); need(/Item 2/.test(row().err), 'D-243.2: a list checked item by item: ' + row().err); type(' '); need(row().hasErr, 'D-243.2: an empty list refused'); }
     if ((q.options || []).length) { row().opts[0].pick(); need(!row().hasErr && c._eq(c._params()[q.id], q.options[0].v), 'D-243.2: a chip still sets the value and clears the message'); } });
   // 3. every view is its own: drag, wheel and orbit one, the others' views and drawings unchanged; also when the runtime hands a canvas to another panel
   const vp = Lay.panels.filter(p => p.view).map(p => p.id);
@@ -566,12 +569,140 @@ function placing(F) { const need = F.need, c = F.mk({ layer: 'author' }); c.setS
     if (!b) return; const last = c._lpLast || {}, free = (last.all || []).filter(x => x.ok && x.cost === 0);
     need(last.rank !== undefined && (last.rank < 2 || !free.length) && (last.rank === 0 || !free.some(x => !x.own)), 'popover: ' + t.opens + ' from ' + q.id + ' (' + pr.id + ') placed ' + last.side + ', covering ' + Math.round(last.cost || 0) + ' px2 of other panels; a free place: ' + (free.map(x => x.side).join(', ') || 'none'));
     c.setState({ lp: [] }); }); }); }); }
+// step 2c: the probe picker (kit_probe.js) for a layout that declares `probe`
+function probe(F) { const need = F.need, c = F.mk({ layer: 'author' }); c.setState({ layer: 'author' }); F.render(c); const Lay = L(c); if (!Lay.probe) return;
+  const PB = c._kitApi().probe(), S0 = c._S(); need(!!PB && !!c._LP('picker') && !!c._LP('regions'), 'probe: the kit adds the popovers "picker" and "regions"');
+  (Lay.probe.panels || []).forEach(pid => { const p = c._P(pid); need(!!p && (p.tools || []).some(t => t.opens === 'picker' && t.label === 'Choose electrodes' && t.icon === 'probe') && (p.companions || []).indexOf('picker') >= 0, 'probe: ' + pid + ' carries the tool "Choose electrodes" with the picker as its companion'); });
+  const E = Lay.probe.electrodes(S0), cv = F.canvas(300, 300), hits = PB.draw(cv.getContext('2d'), { x: 0, y: 0, w: 300, h: 300 }, S0);
+  need(hits.length === E.list.length && hits.every(h => /^e\d+$/.test(h.id) && h.x1 > h.x0), 'probe: one hit per electrode (' + hits.length + ' of ' + E.list.length + ')');
+  const R = PB.regionRows(S0); need(R.length === (Lay.probe.regions ? Lay.probe.regions(S0).length : 0) && R.every((r, j) => r.color === S0.C.subregion(j + 1) && r.hoverId === 'r' + (j + 1)), 'probe: the regions list in the subregion role colours');
+  const ids = PB.actions.map(a => a.id); need(ids.slice(0, 3).join() === 'all,clear,invert' && (Lay.probe.actions || []).every(a => ids.indexOf(a.id) >= 0), 'probe: the actions All, Clear, Invert, then the layout\'s: ' + ids);
+  const K = c._kitApi(); PB.actions[0].do(K); need(PB.selIds(c._S()).length === E.list.length, 'probe: All'); PB.actions[2].do(K); need(PB.selIds(c._S()).length === 0, 'probe: Invert of all is none');
+  c.kitSelect([hits[0].id], 'set'); const sh = (Lay.probe.panels || [])[0]; if (sh) need(!!c._S(sh).sel[hits[0].id], 'probe: one selection, seen by every panel'); PB.actions[1].do(K); need(PB.selIds(c._S()).length === 0, 'probe: Clear');
+  if (R.length) { c.setState({ hov: 'r1' }); const ctx = F.canvas(300, 300).getContext('2d'); PB.draw(ctx, { x: 0, y: 0, w: 300, h: 300 }, c._S()); need(true, 'probe: a hovered subregion draws'); c.setState({ hov: null }); }
+  // the picker's canvas picks as the kit's `selects` (no click of its own)
+  const blk = c._LP('picker').blocks.filter(b => b.kind === 'canvas')[0]; need(blk.selects && !blk.click, 'probe: the picker\'s canvas picks by click (Shift toggles, Alt removes) and rectangle'); }
 // U13 tours: every step's target is on the page once the step's `open` is applied, never an empty frame
 function tours(F) { const need = F.need, c0 = F.mk({}); F.render(c0); (KIT_TOURS_OF(F).tours || []).forEach(t => t.steps.forEach((st, i) => { const c = F.mk({}); F.render(c); if (t.steps.slice(0, i).some(x => x.action)) { c._runGo(); c._flush(); }
   c.setState({ tour: { id: t.id, i: i } }); c._opened = t.id + ':' + i; c._tourOpen(st.open);   /* the step's open in full: layer, route, preset, page, rp, pop, zoom */
   const R = F.render(c, 'tour ' + t.id + ' ' + i); need(R.rendered.has(st.target), 'U13: tour "' + t.id + '" step ' + (i + 1) + ': its target "' + st.target + '" is on the page' + (st.open ? ' once ' + JSON.stringify(st.open) + ' is applied' : ' (give the step `open`: {layer, route, preset, page, rp, pop, zoom}, if it lies in a page, a popover, the Run panel, another preset, the HPC route or a higher layer)'));
   c.setState({ ring: { x: 0, y: 0, w: 0, h: 0, missing: st.target }, layer: 'author' }); const v = c.renderVals(); need(!v.ringOn && v.cMissing, 'U13: a target not found shows no frame and the Author layer says so'); })); }
+// ------------------------------------------------------------------ (7) 2026-12-02: the parts outside a layout, names.json, the display scale
+// a minimal DOM, enough for kit_parts.js and kit_stepper.js (elements, attributes, events, focus, simple selectors)
+function fakeDom(W, H) {
+  const doc = { activeElement: null, ls: {}, scrollingElement: { scrollLeft: 0 } };
+  class T { constructor(t) { this.nodeType = 3; this._t = String(t); this.parentNode = null; } get textContent() { return this._t; } }
+  class E { constructor(tag) { this.tagName = tag.toUpperCase(); this.nodeType = 1; this.childNodes = []; this.attributes = {}; this.style = {}; this.ls = {}; this.ownerDocument = doc; this.parentNode = null; this.className = ''; this.id = ''; }
+    appendChild(c) { if (c.parentNode) c.parentNode.removeChild(c); c.parentNode = this; this.childNodes.push(c); return c; }
+    removeChild(c) { this.childNodes = this.childNodes.filter(x => x !== c); c.parentNode = null; return c; }
+    setAttribute(k, v) { this.attributes[k] = String(v); } getAttribute(k) { return k in this.attributes ? this.attributes[k] : null; }
+    get textContent() { return this.childNodes.map(x => x.textContent).join(''); } set textContent(t) { this.childNodes = []; this.appendChild(new T(t)); }
+    set innerHTML(h) { this.childNodes.forEach(x => x.parentNode = null); this.childNodes = []; } get isConnected() { let e = this; while (e.parentNode) e = e.parentNode; return e === doc.body; }
+    addEventListener(t, f) { (this.ls[t] = this.ls[t] || []).push(f); } removeEventListener(t, f) { this.ls[t] = (this.ls[t] || []).filter(x => x !== f); }
+    fire(t, e) { e = Object.assign({ type: t, target: this, preventDefault() {}, stopPropagation() {} }, e || {}); (this.ls[t] || []).slice().forEach(f => f(e)); let p = this.parentNode; while (p && p.fire) { (p.ls[t] || []).slice().forEach(f => f(e)); p = p.parentNode; } }
+    click() { this.fire('click'); } focus() { doc.activeElement = this; }
+    getBoundingClientRect() { const r = this.rect || (this.attributes['data-tour'] === 'nowhere' ? { left: 0, top: 0, width: 0, height: 0 } : { left: 100, top: 100, width: 40, height: 30 }); return Object.assign({ right: r.left + r.width, bottom: r.top + r.height }, r); }
+    matches1(s) { let m; const cls = ' ' + this.className + ' ';
+      for (const part of s.match(/(\[[^\]]+\]|#[\w-]+|\.[\w-]+|^[a-z]+)/g) || []) { if (part[0] === '#') { if (this.id !== part.slice(1)) return false; } else if (part[0] === '.') { if (cls.indexOf(' ' + part.slice(1) + ' ') < 0) return false; }
+        else if (part[0] === '[') { m = /^\[([\w-]+)(\^?=)"([^"]*)"\]$/.exec(part); const v = this.getAttribute(m[1]); if (v === null || (m[2] === '=' ? v !== m[3] : v.indexOf(m[3]) !== 0)) return false; } else if (this.tagName !== part.toUpperCase()) return false; } return true; }
+    matches(sel) { const ps = sel.trim().split(/\s+/); if (!this.matches1(ps[ps.length - 1])) return false; let p = this.parentNode, i = ps.length - 2; while (i >= 0 && p && p.matches1) { if (p.matches1(ps[i])) i--; p = p.parentNode; } return i < 0; }
+    querySelectorAll(sel) { const out = []; (function walk(n) { n.childNodes.forEach(c => { if (c.nodeType === 1) { if (sel.split(',').some(s => c.matches(s))) out.push(c); walk(c); } }); })(this); return out; }
+    querySelector(sel) { return this.querySelectorAll(sel)[0] || null; } }
+  const win = { innerWidth: W || 1440, innerHeight: H || 900, ls: {}, addEventListener(t, f) { (this.ls[t] = this.ls[t] || []).push(f); }, removeEventListener(t, f) { this.ls[t] = (this.ls[t] || []).filter(x => x !== f); } };
+  Object.assign(doc, { defaultView: win, createElement: t => new E(t), createElementNS: (ns, t) => new E(t), createTextNode: t => new T(t), addEventListener(t, f) { (doc.ls[t] = doc.ls[t] || []).push(f); }, removeEventListener(t, f) { doc.ls[t] = (doc.ls[t] || []).filter(x => x !== f); },
+    key(k) { (doc.ls.keydown || []).slice().forEach(f => f({ key: k, preventDefault() {}, stopPropagation() {} })); } });
+  doc.body = new E('body'); doc.querySelector = s => doc.body.querySelector(s); doc.querySelectorAll = s => doc.body.querySelectorAll(s); doc.documentElement = doc.body; return doc; }
+function partsEnv(W, H) { const vm = require('vm'), fs = require('fs'), SH = __dirname + '/../', doc = fakeDom(W, H);
+  const ctx = vm.createContext({ document: doc, window: doc.defaultView, console });
+  vm.runInContext(fs.readFileSync(SH + 'tour_rt.js', 'utf8') + '\nvar KIT_PALS = ' + fs.readFileSync(SH + 'palettes.json', 'utf8') + ';\nvar KIT_NAMES = ' + fs.readFileSync(SH + 'names.json', 'utf8') + ';\n' + fs.readFileSync(__dirname + '/kit_parts.js', 'utf8') + '\n' + fs.readFileSync(__dirname + '/kit_stepper.js', 'utf8'), ctx); ctx.doc = doc; return ctx; }
+function parts(F) { const need = F.need, X = partsEnv(), doc = X.doc, N = JSON.parse(require('fs').readFileSync(__dirname + '/../names.json', 'utf8'));
+  const root = doc.createElement('div'); X.kitApplySettings(root, { palette: 'teal', motion: false }); doc.body.appendChild(root);
+  need(/\bkt-tokens\b/.test(root.className) && /\bpal-teal\b/.test(root.className) && /\bkt-calm\b/.test(root.className), 'parts: kitApplySettings puts the tokens, the palette and Motion off on the root');
+  // U11: names.json holds the Layouts menu and the states' names; the kit reads them (in the parts and in the frame)
+  need(Array.isArray(N.layouts) && N.layouts.length === 6 && N.states && Object.keys(N.states).length === 8, 'U11: names.json holds the six Layouts and the eight states');
+  need(JSON.stringify(X.KIT_LAYOUTS) === JSON.stringify(N.layouts) && Object.keys(N.states).every(k => X.KIT_STATES[k].name === N.states[k]), 'U11: kit_parts.js reads names.json');
+  const c = F.mk({}); F.render(c); c.renderVals().layToggle(); const v = c.renderVals();
+  need(v.layItems.map(q => q.label).join() === N.layouts.map(q => q.name).join() && v.layItems.map(q => q.href).join() === N.layouts.map(q => q.file).join(), 'U11: the frame\'s Layouts menu is names.json\'s');
+  need(Object.keys(N.states).every(k => c._kitStates()[k].name === N.states[k]), 'U11: the frame\'s states are names.json\'s');
+  // buttons, chips, segments
+  let n = 0; const b = X.kitButton(doc, 'Run', { kind: 'primary', onClick: () => n++ }); root.appendChild(b); b.click(); const bd = X.kitButton(doc, 'No', { disabled: true, onClick: () => n++ }); bd.click();
+  need(b.className === 'kt-btn kt-pri' && b.type === 'button' && n === 1 && b.textContent === 'Run', 'parts: kitButton (primary; a disabled one does nothing)');
+  const ch = X.kitChip(doc, '95 %', { on: true }); need(ch.className === 'kt-chip' && ch.getAttribute('aria-pressed') === 'true', 'parts: kitChip');
+  let pv = null; const sg = X.kitSeg(doc, [{ v: 'local', label: 'This computer' }, { v: 'hpc', label: 'The HPC' }], 'local', x => pv = x, { label: 'Where' }); sg.childNodes[1].click();
+  need(sg.className === 'kt-route' && pv === 'hpc' && sg.childNodes[1].getAttribute('aria-pressed') === 'true' && sg.childNodes[0].getAttribute('aria-pressed') === 'false', 'parts: kitSeg');
+  // the status icon set
+  const ks = ['notrun', 'waiting', 'running', 'done', 'stale', 'failed', 'blocked', 'flagged'], ic = ks.map(k => X.kitStatusIcon(doc, k, { reason: k === 'blocked' ? 'waits for Embedding' : '' }));
+  need(ic.every((e, i) => e.getAttribute('aria-label').indexOf(N.states[ks[i]]) === 0 && /^var\(--/.test(e.style.color)) && ic[6].title === 'Blocked: waits for Embedding' && new Set(ks.map(k => X.KIT_STATES[k].icon)).size === 8, 'parts: kitStatusIcon (eight names, marks and colours)');
+  need(X.kitStatusIcon(doc, 'ok').title === 'Done' && X.kitStatusIcon(doc, 'refused').title === 'Blocked', 'parts: the older kind names map onto the eight');
+  // the information "i"
+  const ib = X.kitInfoButton(doc, { title: 'The front page', parts: [{ head: 'What it is', paras: ['The rate r_{t} per s^{-1}'] }, { head: 'Sources', sources: [{ text: 'A paper', tag: 'full', doi: 'https://doi.org/10.1/x' }, { text: 'A dataset', tag: 'data' }] }] }); root.appendChild(ib); ib.click();
+  let pop = root.querySelector('.kt-pop'); need(!!pop && pop.querySelector('.kt-popt').textContent === 'The front page' && pop.querySelector('.kt-popk').textContent === 'information' && ib.getAttribute('aria-expanded') === 'true', 'parts: the "i" opens its popover (title, kind) in the tokens\' host');
+  need(pop && pop.querySelectorAll('.kt-src').length === 1 && pop.querySelector('.kt-src a').href === 'https://doi.org/10.1/x' && pop.querySelectorAll('sub').length === 1 && pop.querySelectorAll('sup').length === 1, 'parts: the "i": literature sources only, the DOI as a link, sub and sup');
+  need(pop && pop.style.position === 'fixed' && parseInt(pop.style.left) >= 8 && parseInt(pop.style.left) + 340 <= 1440 - 8, 'parts: the popover inside the window');
+  doc.key('Escape'); need(!root.querySelector('.kt-pop') && ib.getAttribute('aria-expanded') === 'false' && doc.activeElement === ib, 'parts: Escape closes the popover and gives the focus back');
+  // the settings menu (U3)
+  const got = []; let played = 0; const sm = X.kitSettingsMenu(doc, { value: { layer: 'standard', explain: false, motion: true, palette: 'rose' }, onChange: (k, x) => got.push(k + '=' + x),
+    page: { title: 'Front page', items: [{ id: 'logo', label: 'Play the opening logo again', onClick: () => played++ }, { id: 'edit', label: 'Edit the layouts of the steps', on: false }] } }); root.appendChild(sm); sm.click();
+  let mn = root.querySelector('#settings-menu'); const heads = mn ? mn.querySelectorAll('.kt-seth').map(e => e.textContent) : [];
+  need(heads.join() === 'Layer,Explanations,Motion,Palette,Front page' && sm.getAttribute('aria-expanded') === 'true' && mn.style.position === 'fixed', 'parts: the settings menu, the page\'s section last: ' + heads);
+  need(mn && mn.querySelector('#settings-layer-standard .kt-mk').textContent === '\u2713' && mn.querySelector('#settings-explain .kt-tg').textContent === 'Off' && mn.querySelector('#settings-motion .kt-tg').textContent === 'On' && mn.querySelectorAll('.kt-sw').length === 4, 'parts: the chosen item checked, switches On / Off, palettes as ring and name');
+  mn.querySelector('#settings-palette-teal').click(); mn.querySelector('#settings-explain').click(); mn.querySelector('#settings-page-edit').click();
+  need(got.join() === 'palette=teal,explain=true,page=edit' && mn.querySelector('#settings-palette-teal .kt-mk').textContent === '\u2713' && mn.querySelector('#settings-explain .kt-tg').textContent === 'On' && mn.querySelector('#settings-page-edit .kt-tg').textContent === 'On', 'parts: the settings menu changes and redraws: ' + got);
+  const items = mn.querySelectorAll('[role^="menuitem"]'); items[0].focus(); mn.fire('keydown', { key: 'ArrowDown' }); need(doc.activeElement === items[1], 'parts: arrows move in the menu');
+  mn.querySelector('#settings-page-logo').click(); need(played === 1 && !root.querySelector('#settings-menu'), 'parts: a page action runs and closes the menu');
+  sm.click(); doc.key('Escape'); need(!root.querySelector('#settings-menu') && doc.activeElement === sm, 'parts: Escape closes the menu, the focus back on Settings');
+  need(X.kitSettingsModel({ layer: 'guided' }).map(s => s.head).join() === 'Layer,Explanations,Motion,Palette' && c.renderVals().setLayers.map(q => q.label).join() === 'Guided,Standard,Expert,Author', 'parts: the frame\'s menu is built from the same model');
+  // the Problems block
+  const probs = [{ id: 'a', severity: 'refuse', name: 'Smoothing', line: 'too small', what: 'w', why: 'y', cause: 'Smoothing', fixes: [{ label: 'Set 0.5', patch: { smooth: 0.5 } }, { label: 'Or wait' }] }, { id: 'b', severity: 'advice', name: 'Bins', line: 'few' }];
+  const pe = doc.createElement('div'); root.appendChild(pe); let fixed = null; const PH = X.kitProblems(pe, probs, { onFix: f => fixed = f.patch.smooth });
+  need(PH.head === 'Problems 2' && PH.sub === '1 cannot be written \u00b7 1 advice' && pe.querySelector('.kt-dl').textContent === 'Problems 2 1 cannot be written \u00b7 1 advice', 'parts: Problems n, then cannot be written / advice');
+  pe.querySelector('[data-tour="prob-a"] .kt-prh').click(); const fx = pe.querySelector('.kt-fix'); if (fx) fx.click();
+  need(!!fx && fixed === 0.5 && pe.querySelector('[data-tour="prob-a"] .kt-prh').getAttribute('aria-expanded') === 'true', 'parts: a problem opens; its fix applies');
+  need(X.kitProblemsHead(probs).label === 'Problems 2 \u00b7 1 cannot be written, 1 advice', 'parts: the count reads as the Run card\'s');
+  // tutorials: the list and the runner (safe placement)
+  const T = { tours: [{ id: 't1', title: 'First', about: 'About', minutes: 1, steps: [{ target: 'tgt', title: 'S1', text: 'Look here' }, { target: 'nowhere', title: 'S2', text: 'Gone' }] }] };
+  const tl = doc.createElement('div'); root.appendChild(tl); let started = null; X.kitTourList(tl, T, id => started = id); tl.querySelector('[data-tour="tour-start-t1"]').click(); need(started === 't1' && tl.querySelectorAll('.kt-tour').length === 1, 'parts: the tutorials list');
+  const tgt = doc.createElement('button'); tgt.setAttribute('data-tour', 'tgt'); tgt.rect = { left: 1300, top: 400, width: 120, height: 32 }; root.appendChild(tgt); let lay = 'author', ended = 0;
+  const RN = X.kitTourRunner({ tours: T, root: root, layer: () => lay, onEnd: () => ended++ }); RN.start('t1');
+  const ring = root.querySelector('.kt-ring'), card = root.querySelector('.kt-coach'), cx = parseInt(card.style.left), cy = parseInt(card.style.top), rx = parseInt(ring.style.left), ry = parseInt(ring.style.top), rw = parseInt(ring.style.width), rh = parseInt(ring.style.height);
+  need(rx === 1297 && ry === 397 && rw === 126 && rh === 38 && ring.style.display === '', 'parts: the highlight from the target\'s rectangle');
+  need(cx + 320 <= rx || cx >= rx + rw || cy + parseInt(card.style.maxHeight) <= ry || cy >= ry + rh, 'parts: the coach card does not cover the target');
+  need(cx >= 8 && cx + 320 <= 1440 - 8, 'parts: the coach card inside the window');
+  RN.next(); need(ring.style.display === 'none' && !!root.querySelector('[data-tour="coach-missing"]'), 'parts: a missing target: no frame, and the Author layer names it');
+  doc.key('Escape'); need(!root.querySelector('.kt-coach') && !root.querySelector('.kt-ring') && ended === 1 && RN.state() === null, 'parts: Escape ends the tour');
+  // the top bar (V19.4), a card, a row, a typed field
+  const tb = doc.createElement('div'); root.appendChild(tb); let lc = []; const H = X.kitTopbar(tb, { name: 'Front page', model: 'cortical_9el_v2', items: [{ text: 'project cortical', tour: 'top-project' }], layouts: 'dynamics', settings: { value: { layer: 'standard', palette: 'forest' }, onChange: (k, x) => lc.push(k + '=' + x) } });
+  const ord = ['layout-name', 'model-name', 'top-project', 'link-viewer', 'layouts-open', 'layer-name', 'settings-open'].map(t => H.childNodes.findIndex(e => e.getAttribute && e.getAttribute('data-tour') === t));
+  need(ord.every((x, i) => x >= 0 && (i === 0 || x > ord[i - 1])) && H.className === 'kt-top', 'parts: kitTopbar in the fixed order: ' + ord);
+  need(H.querySelector('[data-tour="link-viewer"]').href === 'Main.dc.html' && H.querySelector('[data-tour="layer-name"]').textContent === 'Standard', 'parts: kitTopbar\'s Viewer link and layer name');
+  H.querySelector('#layouts-open').click(); const lm = root.querySelector('#layouts-menu'), la = lm ? lm.querySelectorAll('a') : [];
+  need(la.length === 6 && la.map(a => a.textContent.replace('\u2713', '')).join() === N.layouts.map(q => q.name).join() && la[1].getAttribute('aria-current') === 'true' && la[1].querySelector('.kt-mk').textContent === '\u2713' && la[0].getAttribute('aria-current') === 'false', 'parts: kitTopbar\'s Layouts menu, the current page checked');
+  doc.key('Escape'); need(!root.querySelector('#layouts-menu') && doc.activeElement === H.querySelector('#layouts-open'), 'parts: Escape closes the Layouts menu');
+  H.querySelector('#settings-open').click(); root.querySelector('#settings-layer-expert').click(); need(H.querySelector('[data-tour="layer-name"]').textContent === 'Expert' && lc.join() === 'layer=expert', 'parts: a layer chosen in Settings shows in the bar'); doc.key('Escape');
+  const cd = X.kitCard(doc, 'Parameters', { tour: 'card-p' }); let fv = null; const fd = X.kitField(doc, { label: 'Band level', value: 0.95, range: [0.5, 0.999], display: { factor: 100, unit: '%' }, onCommit: x => fv = x, tour: 'f-level' });
+  cd.kitBody.appendChild(X.kitRow(doc, 'Band level', [X.kitChip(doc, '95 %', { on: true }), fd])); root.appendChild(cd);
+  need(cd.className === 'kt-card' && cd.querySelector('.kt-cht').textContent === 'Parameters' && fd.kitInput.value === '95' && cd.querySelector('.kt-cl').textContent === 'Band level', 'parts: kitCard, kitRow and kitField (shown through the display scale)');
+  fd.kitInput.value = '99'; fd.kitInput.fire('keydown', { key: 'Enter' }); const ok1 = fv === 0.99; fd.kitInput.value = '120'; fd.kitInput.fire('keydown', { key: 'Enter' });
+  need(ok1 && fv === 0.99 && fd.kitInput.getAttribute('aria-invalid') === 'true' && /outside 50 to 99.9 %/.test(fd.querySelector('.kt-perr').textContent), 'parts: kitField commits the stored value and refuses in place: ' + fd.querySelector('.kt-perr').textContent);
+  // the stepper outside a layout, in the same environment
+  const se = doc.createElement('div'); root.appendChild(se); const SM = X.kitStepper(se, { steps: [{ id: 'a', name: 'A', state: 'done' }, { id: 'b', name: 'B', state: 'waiting' }], total: 3 });
+  need(SM.n === 2 && se.querySelectorAll('.kt-stp').length === 2 && se.querySelector('.kt-sttot').textContent === '3.0 s', 'parts: kitStepper outside a layout');
+  // the kit's shell takes the same models
+  need(c._segs('a_{1}').length === 2 && typeof X.kitCoachPlace === 'function', 'parts: the shell uses kitSegs and kitCoachPlace');
+}
+// a parameter's display scale; levels are fractions; a long key wraps
+function scale(F) { const need = F.need, c = F.mk({}); F.render(c); const Lay = L(c);
+  Lay.params.filter(q => (q.kind === 'float' || q.kind === 'int') && (/level/i.test(q.id) || /level/i.test(q.key || '')) && q.range && q.range[1] > 1).forEach(q =>
+    need(false, 'scale: ' + q.id + ' is a level stored as ' + q.default + ' (range ' + q.range.join(' to ') + '): store it as a FRACTION (range and default and options divided by 100) and declare `display: {factor: 100, unit: \'%\'}`'));
+  Lay.params.filter(q => q.display).forEach(q => { const f = q.display.factor || 1, U = q.display.unit !== undefined ? q.display.unit : (q.unit || ''), r = c._parRows([q.id])[0], P0 = c._params()[q.id];
+    need(Number(r.numText.split(',')[0]) === +(([].concat(P0)[0]) * f).toPrecision(10), 'scale: ' + q.id + ' typed field shows the value through the factor (' + r.numText + ')');
+    need(!U || (r.valText.slice(-U.length) === U && r.defText.slice(-U.length) === U), 'scale: ' + q.id + ' value and default in ' + U);
+    if (!q.list) { const t = +(q.range[0] * f + (q.range[1] - q.range[0]) * f / 2).toPrecision(6), d = Object.assign({}, c._st().numDraft || {}); d[q.id] = String(t); c.setState({ numDraft: d }); c._commitTyped(q.id);
+      need(Math.abs(c._params()[q.id] - t / f) < 1e-9 && c._config().filter(x => x.id === q.id)[0].value === c._params()[q.id], 'scale: ' + q.id + ' typed ' + t + ' is stored as ' + c._params()[q.id] + ' (the configuration keeps the stored value)');
+      const d2 = {}; d2[q.id] = String(q.range[1] * f * 2 + 1); c.setState({ numDraft: d2 }); c._commitTyped(q.id); const e = (c._st().numErr || {})[q.id] || '';
+      need(e.indexOf(String(+(q.range[1] * f).toPrecision(10))) >= 0 && (!U || e.indexOf(U) >= 0), 'scale: ' + q.id + ' refused outside its shown range, in its shown unit: ' + e); c.setState({ numDraft: {}, numErr: {} }); c._resetParams([q.id]); } });
+  need(/\.kt-pr3 \.kt-pk\{white-space:normal;overflow-wrap:anywhere/.test(F.html), 'a long configuration key wraps (never cut)'); }
 function KIT_TOURS_OF(F) { const m = /var KIT_TOURS = (.*?);\n/.exec(F.code); return m ? JSON.parse(m[1]) : { tours: [] }; }
 function KIT_EXPLAIN_HAS(c, id) { c.setState({ explain: true }); const r = !!c._explainId(id); c.setState({ explain: false }); return r; }
 function report(F) { if (F.warns) console.log(F.warns + ' warning(s): what a layout must change'); console.log((F.fails ? 'FAILED ' : 'ALL PASS ') + (F.n - F.fails) + ' of ' + F.n + ' checks' + (F.fails ? ', ' + F.fails + ' failed' : '')); return F.fails ? 1 : 0; }
-module.exports = { load, all, extended, sweep, fields, playback, review243, stepper, uniform, report };
+module.exports = { load, all, extended, sweep, fields, playback, review243, stepper, uniform, parts, scale, probe, placing, partsEnv, fakeDom, report };

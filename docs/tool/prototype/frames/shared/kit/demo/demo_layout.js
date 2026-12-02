@@ -29,18 +29,6 @@ function kitLayout(kit) {
   var EL = []; (function () { var exc = [10, 27], low = [5, 40, 47, 58]; for (var r = 0; r < 8; r++) for (var c = 0; c < 8; c++) { var n = r * 8 + c + 1;
     EL.push({ id: 'e' + n, n: n, r: r, c: c, reg: c === 0 ? 0 : 1 + (r >= 4 ? 2 : 0) + (c >= 4 ? 1 : 0), st0: exc.indexOf(n) >= 0 ? 'excluded' : low.indexOf(n) >= 0 ? 'below' : 'analysed' }); } })();
   function stOf(S, e) { return (S.params.excluded || []).indexOf(e.id) >= 0 ? 'excluded' : e.st0; }
-  var STN = { analysed: 'analysed', excluded: 'excluded by hand', below: 'below the rate threshold' };
-  function stCol(C, st) { return st === 'analysed' ? C.ok : st === 'excluded' ? C.flag : C.muted; }
-  function drawProbe(ctx, r, S) { var C = S.C, rc = C.cat(4), side = Math.min(r.w - 16, r.h - 16), cell = side / 8, x0 = r.x + (r.w - side) / 2, y0 = r.y + (r.h - side) / 2, rad = Math.min(cell * 0.32, 9), hits = [];
-    EL.forEach(function (e) { var x = x0 + (e.c + 0.5) * cell, y = y0 + (e.r + 0.5) * cell, hovReg = S.hov === 'r' + e.reg;
-      if (hovReg) { ctx.fillStyle = C.sel; ctx.beginPath(); ctx.arc(x, y, rad + 5, 0, 6.2832); ctx.fill(); }
-      ctx.fillStyle = e.reg ? rc[e.reg - 1] : C.surface; ctx.beginPath(); ctx.arc(x, y, rad, 0, 6.2832); ctx.fill();
-      ctx.strokeStyle = stCol(C, stOf(S, e)); ctx.lineWidth = 1.5; ctx.stroke();
-      if (S.sel[e.id] || S.hov === e.id) { ctx.strokeStyle = C.ink; ctx.lineWidth = 2.2; ctx.beginPath(); ctx.arc(x, y, rad + 3, 0, 6.2832); ctx.stroke(); }
-      hits.push({ x0: x - cell / 2, x1: x + cell / 2, y0: y - cell / 2, y1: y + cell / 2, id: e.id, text: 'electrode ' + e.n + ' \u00b7 ' + (e.reg ? 'subregion ' + e.reg : 'no subregion') + ' \u00b7 ' + STN[stOf(S, e)] }); });
-    return hits; }
-  function probeLegend(S) { var rc = S.C.cat(4); return [1, 2, 3, 4].map(function (k) { return { name: 'subregion ' + k, color: rc[k - 1], id: 'r' + k }; })
-    .concat([{ name: 'analysed', color: S.C.ok, form: 'line' }, { name: 'excluded', color: S.C.flag, form: 'line' }, { name: 'below threshold', color: S.C.muted, form: 'line' }]); }
   function nSel(S) { return EL.filter(function (e) { return S.sel[e.id]; }).length; }
   return {
     id: 'kitdemo', name: 'Kit demo', section: 'demo', configPath: 'project/sbitool.json',
@@ -52,7 +40,7 @@ function kitLayout(kit) {
       { id: 'bins', name: 'Bins', unit: '', kind: 'int', range: [5, 120], default: 30, step: 1, options: [{ v: 15, label: '15' }, { v: 30, label: '30' }, { v: 60, label: '60' }], key: 'demo.intervals.bins' },
       { id: 'factors', name: 'Kernel bandwidths', unit: '\u00d7 median', kind: 'float', list: true, range: [0.05, 20], default: [0.5, 1, 2], options: [{ v: [0.5, 1, 2], label: '0.5 to 2' }, { v: [0.25, 0.5, 1, 2, 4], label: '0.25 to 4' }, { v: [1], label: '1' }], key: 'demo.kernel.factors' },
       { id: 'smooth', name: 'Smoothing width', unit: 's', kind: 'float', range: [0.1, 10], default: 1.0, step: 0.1, key: 'demo.rate.smoothing_s' },
-      { id: 'level', name: 'Band level', unit: '', kind: 'float', range: [0.5, 0.999], default: 0.95, options: [{ v: 0.9, label: '90 %' }, { v: 0.95, label: '95 %' }, { v: 0.99, label: '99 %' }], key: 'demo.rate.band_level' },
+      { id: 'level', name: 'Band level', unit: '', kind: 'float', range: [0.5, 0.999], step: 0.001, display: { factor: 100, unit: '%' }, default: 0.95, options: [{ v: 0.9, label: '90 %' }, { v: 0.95, label: '95 %' }, { v: 0.99, label: '99 %' }], key: 'demo.rate.band_level' },
       { id: 'excluded', name: 'Excluded by hand', unit: '', kind: 'ids', noun: 'electrodes', noun1: 'electrode', default: [], key: 'demo.probe.excluded' },
       { id: 'burst_min_spikes', name: 'Fewest spikes in a burst', unit: 'spikes', kind: 'int', range: [2, 20], default: 5, options: [{ v: 3, label: '3' }, { v: 5, label: '5' }, { v: 10, label: '10' }], key: 'demo.bursts.min_spikes' },
       { id: 'n_pred', name: 'Posterior draws simulated', unit: '', kind: 'int', range: [10, 1000], default: 100, options: [{ v: 50, label: '50' }, { v: 100, label: '100' }, { v: 200, label: '200' }], key: 'demo.predictive.n_draws' },
@@ -66,18 +54,13 @@ function kitLayout(kit) {
       { id: 'predictive', name: 'Predictive check', short: 'Predictive check', group: 'an', needs: ['embedding'], params: ['n_pred'], route: 'hpc', needsWhat: 'the simulator', ms: 1200,
         compute: function (P) { return { n: P.n_pred }; } }],
     stepGroups: [{ id: 'prep', name: 'Preprocessing', links: [] }, { id: 'an', name: 'Analysis', links: [{ label: 'Neuronal dynamics', href: 'Dynamics.dc.html' }] }],
-    popovers: [
-      { id: 'probe-pick', title: 'Probe', width: 300, tools: [{ id: 'regions', icon: 'regions', label: 'Regions', opens: 'regions' }],
-        blocks: [{ kind: 'canvas', height: function (S, w) { return Math.round(w * 0.92); }, draw: function (ctx, r, S) { return drawProbe(ctx, r, S); }, selects: true },
-          { kind: 'text', text: function (S) { return nSel(S) + ' of ' + EL.length + ' electrodes selected'; } },
-          { kind: 'actions', buttons: [{ id: 'all', label: 'All', do: function (k) { k.select(EL.map(function (e) { return e.id; }), 'add'); } },
-            { id: 'clear', label: 'Clear', do: function (k) { k.select(EL.map(function (e) { return e.id; }), 'remove'); }, dis: function (S) { return !nSel(S); } },
-            { id: 'invert', label: 'Invert', do: function (k) { k.select(EL.map(function (e) { return e.id; }), 'toggle'); } },
-            { id: 'exclude', label: 'Exclude', title: 'Exclude the selected electrodes by hand', dis: function (S) { return !nSel(S); }, do: function (k) { var S = k.state(), cur = (S.params.excluded || []).slice(); EL.forEach(function (e) { if (S.sel[e.id] && cur.indexOf(e.id) < 0) cur.push(e.id); }); k.setParam('excluded', cur); } }] }] },
-      { id: 'regions', title: 'Regions', width: 220,
-        blocks: [{ kind: 'list', rows: function (S) { var rc = S.C.cat(4); return [1, 2, 3, 4].map(function (k) { var ids = EL.filter(function (e) { return e.reg === k; }).map(function (e) { return e.id; });
-            return { id: 'r' + k, color: rc[k - 1], name: 'Subregion ' + k, value: ids.length + ' electrodes', hoverId: 'r' + k, selectIds: ids }; })
-          .concat([{ id: 'r0', color: S.C.surface, name: 'In no subregion', value: EL.filter(function (e) { return !e.reg; }).length + ' electrodes', hoverId: 'r0', selectIds: EL.filter(function (e) { return !e.reg; }).map(function (e) { return e.id; }) }]); } }] }],
+    // step 2c: the probe picker is the kit's (kit_probe.js): the tool on Event rate, the popovers "picker" and "regions"
+    probe: { electrodes: function () { return { rows: 8, cols: 8, list: EL.map(function (e) { return { id: e.n, row: e.r, col: e.c }; }) }; },
+      regions: function () { return [1, 2, 3, 4].map(function (k) { return { name: 'S' + k, members: EL.filter(function (e) { return e.reg === k; }).map(function (e) { return e.n; }) }; }); },
+      status: function (S) { var o = {}; EL.forEach(function (e) { o[e.n] = stOf(S, e); }); return o; },
+      kinds: { analysed: { name: 'analysed', color: 'ok' }, excluded: { name: 'excluded by hand', color: 'flag' }, below: { name: 'below the rate threshold', color: 'muted' } },
+      actions: [{ id: 'exclude', label: 'Exclude the selected', title: 'Exclude the selected electrodes by hand', dis: function (S) { return !nSel(S); }, do: function (k) { var S = k.state(), cur = (S.params.excluded || []).slice(); EL.forEach(function (e) { if (S.sel[e.id] && cur.indexOf(e.id) < 0) cur.push(e.id); }); k.setParam('excluded', cur); } }],
+      panels: ['rate'] },
     presets: [
       { id: 'overview', title: 'Overview', arrangement: 'side2-two', slots: { s1: 'hist', s2: 'corr', s3: 'cloud', s4: 'rate' } },
       { id: 'space', title: 'The space', arrangement: 'side-two', slots: { s1: 'corr', s2: 'cloud', s3: 'rate' }, dims: { cloud: 3 } },
@@ -110,7 +93,6 @@ function kitLayout(kit) {
           estimator: 'counts per bin; the curve is a Gaussian kernel density (Scott\u2019s bandwidth) scaled to the counts', code: 'demo_layout.js histogram()', keys: 'summaries.hist.edges, counts, n',
           sources: [{ tag: 'own', text: 'The demo\u2019s own illustration of a histogram with a binning parameter.' }] } },
       { id: 'rate', title: 'Event rate', shape: 'wide', feeds: ['summaries'], params: ['smooth', 'level', 'excluded'],
-        tools: [{ id: 'pick', icon: 'probe', label: 'Probe: pick electrodes', opens: 'probe-pick' }], companions: ['probe-pick', 'regions'],
         count: function (S) { var n = nSel(S); return n ? n + ' electrodes' : null; },
         legend: function (S) { return S.results.summaries ? [{ name: 'rate', color: S.C.accent, form: 'line' }, { name: (100 * S.results.summaries.rate.level).toFixed(0) + ' % band', color: S.C.accent, form: 'band' }] : [{ name: 'rate per bin of ' + D.dt + ' s', color: S.C.accent, form: 'line' }]; },
         draw: function (ctx, r, S, Dd) { var R = S.results.summaries ? S.results.summaries.rate : (function () { var a = actOf(S.subject); return { xs: a.map(function (c, i) { return (i + 0.5) * D.dt; }), ys: a.map(function (c) { return c / D.dt; }), lo: a.map(function (c) { return c / D.dt; }), hi: a.map(function (c) { return c / D.dt; }) }; })(), T = S.time, i0 = 0, i1 = R.xs.length; while (i0 < R.xs.length - 2 && R.xs[i0 + 1] < T.a) i0++; while (i1 > i0 + 2 && R.xs[i1 - 2] > T.b) i1--;
@@ -149,7 +131,7 @@ function kitLayout(kit) {
           sources: [{ tag: 'kb', text: 'Gon\u00e7alves PJ, Lueckmann J-M, Deistler M, et al. Training deep neural density estimators to identify mechanistic models of neural dynamics. eLife 2020;9:e56261.', doi: '10.7554/eLife.56261' }] } },
       { id: 'probe', title: 'Probe', shape: 'square', selects: true,
         count: function (S) { var n = nSel(S); return n ? n + ' selected' : null; },
-        legend: probeLegend, draw: function (ctx, r, S) { return drawProbe(ctx, r, S); },
+        legend: function (S) { return kit.probe().legend(S); }, draw: function (ctx, r, S) { return kit.probe().draw(ctx, r, S); },
         info: { what: { plain: 'The electrodes of the probe, coloured by subregion; the outline is the electrode\u2019s status. Click to select, Shift to add, Alt to remove, Shift+drag a rectangle.' },
           read: ['Selected electrodes carry the thick ring; hovering a subregion in Regions lights its electrodes.'], sources: [{ tag: 'own', text: 'The demo\u2019s planted probe.' }] } },
       { id: 'stack', title: 'Windows, one row each', shape: 'free',
