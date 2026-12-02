@@ -9,7 +9,7 @@ const K = require(__dirname + '/../shared/kit/kit_check.js');
 const OUT = '/home/claude/work/frames_d232/emb';
 const F = K.load(process.argv[2] || OUT + '/Embeddings.dc.html');
 K.all(F);
-const need = F.need, REF = JSON.parse(fs.readFileSync(OUT + '/data/emb_ref.json', 'utf8'));
+const need = F.need, REF = JSON.parse(fs.readFileSync(OUT + '/data/emb_ref.json', 'utf8')), REF_T = JSON.parse(fs.readFileSync(OUT + '/data/emb_data.json', 'utf8')).meta.recs.map(q => q.T);
 // the data are stored with six significant digits: every comparison allows a relative 1e-4 (and 2e-5 absolute for p-values)
 function close(a, b, rel, abs) { rel = Math.max(rel || 0, 1e-4); return Math.abs(a - b) <= Math.max(abs || 2e-5, rel * Math.max(Math.abs(a), Math.abs(b))); }
 function arr(a, b, tag, rel, absScale) { if (!a || !b || a.length !== b.length) { need(false, tag + ': length ' + (a && a.length) + ' vs ' + (b && b.length)); return; }
@@ -30,15 +30,19 @@ let numbers = 0;
     need(JSON.stringify(t.flag) === JSON.stringify(xr.flag) && t.k_flag === xr.k_flag && t.k_crit === xr.k_crit, tg + ' flags and the binomial quantile');
     need(close(t.T, xr.T, 1e-6) && close(t.p_group, xr.p_group, 1e-9) && close(t.crit, xr.crit, 1e-6), tg + ' the recording\'s statistic, p and the null\'s quantile');
     need(close(R.load.recs[r].rank_real, xr.rank_real, 1e-6), tg + ' real effective rank'); numbers += 3 * xr.t.length + xr.null.length + 5; });
-  const x0 = X.recs[0];
-  R.nbrs.nn.forEach((q, j) => { need(JSON.stringify(q.map(z => z[0])) === JSON.stringify(x0.nn[j].map(z => z[0])), tag + ' neighbours of window ' + (j + 1)); arr(q.map(z => z[1]), x0.nn[j].map(z => z[1]), tag + ' neighbour distances', 1e-6); });
-  need(close(R.nbrs.ref, X.nn_ref, 1e-6), tag + ' the simulations\' nearest distance'); numbers += 10 * x0.nn.length;
-  ['pca', 'contrast'].forEach(k => { const w = R.witness.sp[k], xw = x0.witness[k], nm = R.nullmap[k];
+  // the recording-specific steps (neighbours, witness, null map) for each recording of the kit's subject chooser
+  const subjects = c._L().topbar.subject.options.map(o => o.id);
+  subjects.forEach((sid, r) => { const cs = r ? F.mk({ example: ex, layer: 'author', subject: sid }) : c; if (r) { F.render(cs); cs._runGo(); cs._flush(); F.render(cs, 'ran ' + ex + ' ' + sid); }
+  need(cs._S().subject === sid, tag + ': the subject is ' + sid); const RR = cs._results(), x0 = X.recs[r], tg = tag + ' ' + sid;
+  RR.nbrs.nn.forEach((q, j) => { need(JSON.stringify(q.map(z => z[0])) === JSON.stringify(x0.nn[j].map(z => z[0])), tg + ' neighbours of window ' + (j + 1)); arr(q.map(z => z[1]), x0.nn[j].map(z => z[1]), tg + ' neighbour distances', 1e-6); });
+  need(close(RR.nbrs.ref, X.nn_ref, 1e-6), tg + ' the simulations\' nearest distance'); numbers += 10 * x0.nn.length;
+  ['pca', 'contrast'].forEach(k => { const w = RR.witness.sp[k], xw = x0.witness[k], nm = RR.nullmap[k], tag = tg;
     arr(w.ext, X.space[k].ext, tag + ' ' + k + ' grid extent', 1e-6); arr(w.g, xw.g, tag + ' ' + k + ' witness', 1e-5);
     need(close(w.rho, xw.rho, 1e-5) && w.faithful === xw.faithful, tag + ' ' + k + ' slice fidelity ' + w.rho + ' vs ' + xw.rho); arr(w.scope, xw.scope, tag + ' ' + k + ' scope', 1e-6);
     arr(nm.obs, xw.obs, tag + ' ' + k + ' observed field', 1e-5); arr(nm.rel, xw.rel, tag + ' ' + k + ' field / threshold', 1e-5);
     need(close(nm.t_neg, xw.t_neg, 1e-6) && close(nm.t_pos, xw.t_pos, 1e-6) && close(nm.gv, xw.gv, 1e-6) && close(nm.pt_neg, xw.pt_neg, 1e-6) && nm.flag === xw.flag, tag + ' ' + k + ' thresholds and the point level');
     need(nm.n_neg === xw.n_neg && nm.n_pos === xw.n_pos, tag + ' ' + k + ' cells beyond the thresholds'); numbers += 3 * xw.g.length + 12; });
+  need(cs._time().T === REF_T[r], tg + ': the time axis is the recording\'s (' + cs._time().T + ' s)'); });
   // the verdicts are the examples' (bulk fails, support is a support failure, well passes, collapsed: weak evidence)
   const S = c._S('test'), st = c._status('test'), info = c._infoParts('test')[0];
   need(info.head === 'This result', tag + ': "This result" after the run');
@@ -57,6 +61,16 @@ console.log('numbers compared with the Python reference: ' + numbers);
   // the navigator's marks are the path's points: one selection
   const marks = Lay.time.marks(c._S()), ps = c._viewSpec('path').pts; need(marks.every(m => ps.some(q => q.id === m.id)), 'V15: every window of the navigator is a point of the path (the kit\'s selection API)');
   c.kitSelect([marks[3].id], 'set'); need(c._viewSpec('map').sel[marks[3].id] && c._viewSpec('path').sel[marks[3].id], 'V15: a window chosen on the navigator is selected on the map and the path');
+  // feeds: the map, the path, the witness and the null map are drawn from the data before any run, in 1, 2 and 3 dimensions
+  { const c0 = F.mk({ layer: 'author' }); F.render(c0); ['map', 'path', 'witness', 'nullmap'].forEach(id => { const p = Lay.panels.filter(q => q.id === id)[0]; need(!p.step && p.feeds && p.feeds.length, 'X8: ' + id + ' feeds its steps');
+      [1, 2, 3].forEach(d => { let ok = true; try { c0.setState({ dims: Object.assign({}, c0._st().dims, { [id]: d }) }); F.render(c0, id + ' ' + d + 'D before the run'); ok = !!c0._viewSpec(id); } catch (e) { ok = false; } need(ok, 'V15: ' + id + ' in ' + d + 'D before the run'); }); });
+    need(!c0._viewSpec('witness').field && !c0._viewSpec('nullmap').field, 'V15: no field before its step ran');
+    const mv = c0._moreRows('map'), ts = mv.filter(r => r.name === 'Projection')[0].opts.filter(o => o.label === 't-SNE')[0]; need(ts.dis && /comes with the step/.test(ts.title), 'X5: t-SNE disabled with its reason before the run'); }
+  // one view value in two places: the card "Map" and the map's "more"
+  need(Lay.cards && Lay.cards[0].rows().map(r => r.more).join() === 'map.space,map.by', 'X9: the card shows the map\'s projection and colour');
+  c.kitSetView('map', 'space', 'contrast'); need(c._S('map').view.space === 'contrast' && c._S().views.map.space === 'contrast', 'X9: kit.setView sets the one value'); c.kitSetView('map', 'space', 'pca');
+  // the subject chooser holds the recording; the top bar keeps the model and the encoder
+  need(Lay.topbar.subject.options.map(o => o.id).join() === 'culture_01,culture_02' && Lay.topbar.items.every(q => !/^culture_/.test(q.text)), 'X11: the recordings in the subject chooser, not in the items');
   // the encoder in the top bar; colour only; the keys under embeddings
   need(Lay.topbar.items.map(q => q.text).join(' ').indexOf('conditional on the encoder member_0.safetensors') >= 0, 'V15: "conditional on the encoder <checkpoint>" in the top bar\'s items');
   need(Lay.params.every(q => /^embeddings\./.test(q.key)), 'GD7: every key under embeddings');
