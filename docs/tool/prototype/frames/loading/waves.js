@@ -1,16 +1,21 @@
-// waves.js -- the dotted waves (contract V17 amended and V16.7, D-242 and D-247): sheets of small round dots on a
-// parametric surface, displaced by a few long travelling waves, seen in perspective, coloured by a gradient through
-// the palette's three ramps in OKLCH, moving slowly.  A plain script that defines ONE global, `Waves`; another
+// waves.js -- the dotted waves (contract V18, D-249): sheets of small round dots on a parametric surface, displaced
+// by a few long travelling waves, seen in perspective, coloured by a gradient through the palette's three ramps in
+// OKLCH, moving slowly.  ONE canvas behind the whole page, from the first frame of the loading screen to the front
+// page in use: sharp behind the logo (stage 1), the logo's points absorbed into the wave (stage 2, `absorb`), then
+// racked to a blur under the page (stage 3, `setFocus`).  A plain script that defines ONE global, `Waves`; another
 // frame's generator inlines it (gen_loading.py: waves_script() returns it with the palettes attached).
 //
-//   var h = Waves.mount(canvas, { palette: 'forest', ground: 'page', version: 'C', motion: true, fade: 80,
-//                                 quiet: [{ x: 200, y: 160, r: 60 }, ...] });     // css px of the canvas
-//   h.setPalette('rose'); h.setMotion(false); h.setQuiet([...]); h.resize(); h.pause(true); h.destroy();
-//   h.contrast({ x, y, w, h }, t, '#0F4454')  -> { mean, min, max, worstRatio }   (luminance behind a rectangle)
+//   var h = Waves.mount(canvas, { palette: 'forest', ground: 'page', version: 'A', motion: true,
+//                                 quiet: [Waves.logoQuiet(cx, cy, side)], clock: () => seconds });
+//   h.absorb(points, { start: t0 }).then(...);   // points [{x, y, r, color, alpha, vx, vy}], css px of the canvas
+//   h.setFocus(Waves.FOCUS_FOR(h), 1000, t1);    // or h.setFocus(blurPx, veil, ms, start)
+//   h.setPalette('rose'); h.setVersion('B'); h.setMotion(false); h.resize(); h.pause(true); h.setTime(t); h.destroy();
+//   Waves.behind(spec, rect, t, ink) / h.contrast(rect, t, ink) -> luminance and contrast behind a rectangle
 //
-// The picture at time t is a function of t and of the canvas's size alone (the same seed, the same phases, the wall
-// clock): quiet zones only dim and thin dots, they never move one.  Version C (the deliverable) is the colours of A
-// under a blur of the canvas (its own css filter); A and B stay for comparison.
+// Two clocks: the SEQUENCE clock ts (opts.clock(), default the wall clock in s; setTime(t) pins it) drives the
+// absorption and the rack of focus; the WAVES' time is ts itself, or T_STILL when motion is off (then the
+// absorption is a cross-fade in place and the rack of focus a cross-fade of two blurs).  Every picture is a function
+// of ts and of the canvas's size alone.
 //
 // Geometry (normalised units; the canvas's half-diagonal is SCALE of them):
 //   the sheet: X = (u - 1/2) LX, Z0 = (v - 1/2) LZ on an NU x NV grid (u, v in [0, 1]); rows are lines of constant v;
@@ -62,13 +67,27 @@ var Waves = (function () {
     EDGE: 0.10,                // the sheet's own soft border (fraction of u and v)
     // a quiet zone {x, y, r}: within r the dots are dimmed to DIM and thinned to KEEP, beyond r * ROUT untouched,
     // a smooth step between; a dot is thinned by fading as the kept share passes its key, never by vanishing
-    QUIET: { ROUT: 1.6, DIM: 0.06, KEEP: 0.20, SOFT: 0.25 },
+    QUIET: { ROUT: 1.6, DIM: 0.55, KEEP: 0.70, SOFT: 0.25 },
+    // THE ABSORPTION (stage 2): QR the logo's quiet region's radius in logo sides; each point leaves at start + SPREAD
+    // x (its rank from the cloud's outside in, with JIT of jitter) and flies DMIN to DMAX s (longer paths longer);
+    // it takes the dot's size, colour and opacity between TAKE0 and TAKE1 of its flight; CURL: the sideways bow of a
+    // path (fraction of its length, at most CURL_MAX px), its sign a smooth field of wavenumber CURL_K [rad/px];
+    // POOL: holes considered per point; DEPTH_BONUS: px^2 of preference per unit of a hole's depth; the region
+    // closes from CLOSE0 of the absorption to its end; FADE: the cross-fade with motion off [s]; T_ASSIGN: the
+    // assignment is made on the wave at start + T_ASSIGN
+    ABSORB: { QR: 0.30, SPREAD: 0.8, JIT: 0.35, DMIN: 1.3, DMAX: 2.1, TAKE0: 0.05, TAKE1: 0.65, CURL: 0.16, CURL_MAX: 36, CURL_K: 0.012,
+              POOL: 1.25, DEPTH_BONUS: 2500, CLOSE0: 0.25, FADE: 1.2, T_ASSIGN: 1.6, HOLES: 1.05, T_CAL: 12.0 },
+    // THE FRONT PAGE'S FOCUS (stage 3, V18.5): blur [css px at a 1440 px wide canvas] and veil (opacity of the page's
+    // ground over the whole background) for a light and a dark ground; the same over the whole canvas, no quiet zone
+    FOCUS: { light: { blur: 6.0, veil: 0.72 }, dark: { blur: 5.0, veil: 0.60 } },
     S_U: 0.55,                 // the gradient runs along the sheet's length (u) and across it (v)
     S_IN: 0.12,                // the gradient spans the sheet inside this margin (the border fades anyway)
     NB: 40,                    // colour steps of the gradient (a dot's colour is fixed: its step along the sheet)
     NA: 16,                    // opacity levels in the batched drawing
     T_STILL: 1234.0,           // the still frame (motion off, prefers-reduced-motion) [s]
-    FPS: 30                    // at most this many redraws per second
+    FPS: 30,                   // at most this many redraws per second
+    FPS_BLURRED: 15,           // and under the front page's blur (dots move about 2 px/s under a 5 to 6 px blur)
+    LORES: 0.5, LORES_BLUR: 2.5    // under a blur of at least LORES_BLUR css px, the canvas is drawn at LORES resolution
   };
 
   // ------------------------------------------------------------------ colour: OKLab / OKLCH (Ottosson 2020), as make_palettes.py
@@ -162,9 +181,9 @@ var Waves = (function () {
   // ------------------------------------------------------------------ the dots
   function _lcg(seed) { var s = seed >>> 0; return function () { s = (Math.imul(s, 1664525) + 1013904223) >>> 0; return s / 4294967296; }; }
   function _ss(a, b, x) { var u = Math.min(1, Math.max(0, (x - a) / (b - a))); return u * u * (3 - 2 * u); }
-  // the fixed attributes of the dots: colour step, key (for the thinning), the sheet's own border; the rows' phases
+  function _mj(u) { u = u < 0 ? 0 : u > 1 ? 1 : u; return u * u * u * (10 - 15 * u + 6 * u * u); }    // minimum jerk
   function gridOf(w, h) { var B = WAVES.BAND; return w >= B.ASPECT * h ? { NU: B.NU, NV: B.NV, SCALE: B.SCALE, band: true } : { NU: WAVES.NU, NV: WAVES.NV, SCALE: WAVES.SCALE, band: false }; }
-  // grid: gridOf(w, h) (default: the screen-like grid)
+  // the fixed attributes of the dots: colour step, key (for the thinning), the sheet's own border; the rows' phases
   function init(grid) {
     var W = WAVES, G = grid || gridOf(16, 10), NUg = G.NU, NVg = G.NV, N = NUg * NVg, rnd = _lcg(W.SEED), K = W.K.length;
     var key = new Float64Array(N), cs = new Uint16Array(N), edge = new Float64Array(N), pvs = new Float64Array(NVg * K), pvc = new Float64Array(NVg * K);
@@ -180,25 +199,53 @@ var Waves = (function () {
     }
     return { NU: NUg, NV: NVg, SCALE: G.SCALE, band: G.band, N: N, key: key, cs: cs, edge: edge, pvs: pvs, pvc: pvc };
   }
-  // positions, radii and opacities at time t on a w x h css-px canvas; quiet = [{x, y, r}] (css px) or null; fade =
-  // the soft margin on every side [css px].  out (optional) is reused.  Version-independent.
+  // the quiet zones at a dot's place (sx, sy) with its key: out[0] the dimming (1: none), out[1] the thinning (1: the
+  // dot is there, 0: a hole).  A zone {x, y, r, keep?}: full effect within r, none beyond r ROUT, a smooth step
+  // between; keep (default QUIET.KEEP) the share of dots kept at its centre
+  function quietParts(qz, sx, sy, key, out) {
+    var Q = WAVES.QUIET, dim = 1, thin = 1;
+    for (var z = 0; z < qz.length; z++) { var Z1 = qz[z], dx = sx - Z1.x, dy = sy - Z1.y, ro = Z1.r * Q.ROUT;
+      if (dx > ro || dx < -ro || dy > ro || dy < -ro) continue;
+      var d2 = dx * dx + dy * dy; if (d2 >= ro * ro) continue;
+      var qu = (Math.sqrt(d2) - Z1.r) / (ro - Z1.r); qu = qu < 0 ? 0 : qu > 1 ? 1 : qu; var qq = qu * qu * (3 - 2 * qu);
+      var kp = Z1.keep != null ? Z1.keep : Q.KEEP, keep = kp + (1 - kp) * qq;
+      dim = Math.min(dim, Q.DIM + (1 - Q.DIM) * qq); thin = Math.min(thin, _ss(key - Q.SOFT, key, keep)); }
+    out[0] = dim; out[1] = thin; return out;
+  }
+  function quietFactor(qz, sx, sy, key) { var o = quietParts(qz, sx, sy, key, [1, 1]); return o[0] * o[1]; }
+  // the logo's zone with its keep calibrated so that its holes (the thinning) add up to about n x HOLES dots on this
+  // canvas at waves' time t (the density of dots under the logo depends on the canvas's size)
+  function calibrate(zone, D, t, w, h, n) {
+    var st = state(D, t, w, h, null, 0, null, null), Q = WAVES.QUIET, ro = zone.r * Q.ROUT, idx = [];
+    for (var k = 0; k < D.N; k++) if (st.af[k] > 0.05 && Math.abs(st.x[k] - zone.x) < ro && Math.abs(st.y[k] - zone.y) < ro) idx.push(k);
+    var lo = 0, hi = 1, tgt = n * WAVES.ABSORB.HOLES, o = [1, 1];
+    for (var it = 0; it < 24; it++) { var mid = (lo + hi) / 2, z = { x: zone.x, y: zone.y, r: zone.r, keep: mid }, def = 0;
+      for (var j = 0; j < idx.length; j++) { var m = idx[j]; quietParts([z], st.x[m], st.y[m], D.key[m], o); def += 1 - o[1]; }
+      if (def > tgt) lo = mid; else hi = mid; }
+    return { x: zone.x, y: zone.y, r: zone.r, keep: (lo + hi) / 2, holes: n };
+  }
+  // positions, radii and opacities at waves' time t on a w x h css-px canvas.  out.af: a dot's opacity with no
+  // quiet zone (what a dot of the whole wave has); out.a: what is drawn.  quiet = [{x, y, r}] or null; fade = a soft
+  // margin on every side [css px]; ab = absorbAt(plan, ts) or null (the absorption's state at sequence time ts).
   // The phase of wave k at dot (i, j) is Pu_k(i) + Pv_k(j): Pu = kx X + kz bend(X) - omega t (per column), Pv = kz Z0
   // (per row, fixed); sin(Pu + Pv) = sin Pu cos Pv + cos Pu sin Pv, so a frame needs 2 K NU sines, not K N.
-  function state(D, t, w, h, quiet, fade, out) {
+  function state(D, t, w, h, quiet, fade, out, ab) {
     var W = WAVES, N = D.N, NU = D.NU, NV = D.NV, K = W.K.length, TAU = 2 * Math.PI, ph = TAU * (((t % W.TW) + W.TW) % W.TW) / W.TW;
-    out = out || { x: new Float64Array(N), y: new Float64Array(N), r: new Float64Array(N), a: new Float64Array(N), N: N };
+    out = out || { x: new Float64Array(N), y: new Float64Array(N), r: new Float64Array(N), a: new Float64Array(N), af: new Float64Array(N), ad: new Float64Array(N), thin: new Float64Array(N), N: N };
     var amp = [], om = [];
     for (var k0 = 0; k0 < K; k0++) { var wk = W.K[k0]; amp.push(wk.A * (1 + wk.e * Math.sin(wk.m * ph + wk.q))); om.push(wk.n * ph - wk.p); }
     var bend = W.BEND, bph = bend.nb * ph + bend.pb, cE = Math.cos(W.E), sE = Math.sin(W.E);
     var roll = W.ROLL * Math.min(1, W.ROLL_ASPECT * h / Math.max(1, w)), cR = Math.cos(roll), sR = Math.sin(roll);
     var diag = Math.hypot(w, h), unit = D.SCALE * 0.5 * diag, sz = diag / W.REF_DIAG;
     var ox = w / 2 + W.SWAY.ax * sz * Math.sin(W.SWAY.n * ph), oy = h / 2 + W.SWAY.ay * sz * Math.sin(W.SWAY.n * ph + 1.9);
-    var zmin = -0.5 * W.LZ * cE, zmax = 0.5 * W.LZ * cE, izr = 1 / (zmax - zmin), Q = W.QUIET;
+    var zmin = -0.5 * W.LZ * cE, zmax = 0.5 * W.LZ * cE, izr = 1 / (zmax - zmin);
     var sum = new Float64Array(NU * K), cum = new Float64Array(NU * K), bz = new Float64Array(NU), xs = new Float64Array(NU);
     for (var i1 = 0; i1 < NU; i1++) { var X1 = (i1 / (NU - 1) - 0.5) * W.LX; xs[i1] = X1; bz[i1] = bend.B * Math.sin(bend.kb * X1 + bph);
       for (var k2 = 0; k2 < K; k2++) { var P = W.K[k2].kx * X1 + W.K[k2].kz * bz[i1] - om[k2]; sum[i1 * K + k2] = amp[k2] * Math.sin(P); cum[i1 * K + k2] = amp[k2] * Math.cos(P); } }
     var R0 = W.R0 * sz, A0 = W.A0, DD = W.DEPTH_DIM, DS = W.DEPTH_SHRINK, F = W.F, pvs = D.pvs, pvc = D.pvc;
-    var qz = quiet || [], nq = qz.length, fd = fade > 0 ? fade : 0;
+    // the quiet zones' strength: 1 in stage 1, falling to 0 during the absorption, 0 after it (the zone is closed)
+    var qs = ab ? ab.s : 1, qz = quiet && quiet.length && qs > 0 ? quiet : null, fd = fade > 0 ? fade : 0;
+    var asg = ab ? ab.plan.dot2pt : null, pe = ab ? ab.e : null, calm = ab ? ab.plan.calm : false, qp = [1, 1];
     var n = 0;
     for (var jj = 0; jj < NV; jj++) {
       var Z0 = (jj / (NV - 1) - 0.5) * W.LZ, jo = jj * K;
@@ -215,16 +262,19 @@ var Waves = (function () {
         if (fd > 0 && a > 0) {                                       // the fade to nothing at the canvas's edges
           var e = Math.min(sx, sy, w - sx, h - sy) / fd; a *= e <= 0 ? 0 : e >= 1 ? 1 : e * e * (3 - 2 * e);
         }
-        if (nq && a > 0) {
-          var qmin = 1;
-          for (var z = 0; z < nq; z++) { var Z1 = qz[z], dx = sx - Z1.x, dy = sy - Z1.y, ro = Z1.r * Q.ROUT;
-            if (dx > ro || dx < -ro || dy > ro || dy < -ro) continue;
-            var d2 = dx * dx + dy * dy; if (d2 >= ro * ro) continue;
-            var qu = (Math.sqrt(d2) - Z1.r) / (ro - Z1.r); qu = qu < 0 ? 0 : qu > 1 ? 1 : qu; var qq = qu * qu * (3 - 2 * qu);
-            if (qq < qmin) qmin = qq; }
-          if (qmin < 1) { var keep = Q.KEEP + (1 - Q.KEEP) * qmin;
-            a *= (Q.DIM + (1 - Q.DIM) * qmin) * _ss(D.key[n] - Q.SOFT, D.key[n], keep); }
-        }
+        out.af[n] = a; var thn = 1;
+        if (qz && a > 0) {
+          quietParts(qz, sx, sy, D.key[n], qp);
+          a *= 1 - qs * (1 - qp[0]); out.ad[n] = a;                   // the dimming, released as the region closes
+          thn = 1 - qs * (1 - qp[1]);                                 // the holes, closing
+          var p = asg ? asg[n] : -1;
+          if (p >= 0) {                                              // a hole assigned to a logo's point
+            var ep = pe[p];
+            thn = ep >= 1 ? 1 : calm ? thn + (1 - thn) * ep : thn * (1 - ep);   // flight: the point brings the dot; calm: it fades in
+          }
+          a *= thn;
+        } else out.ad[n] = a;
+        out.thin[n] = thn;
         out.a[n] = a;
       }
     }
@@ -232,7 +282,7 @@ var Waves = (function () {
   }
   // draws the state on ctx (css px; the caller has set the dpr transform): opacity quantised to NA levels, one path
   // per (colour, opacity) bucket, the buckets filled in a fixed order.  Returns the number of fills.
-  function draw(ctx, D, st, colours, w, h) {
+  function draw(ctx, D, st, colours, w, h, square) {
     var W = WAVES, NA = W.NA, NB = W.NB, nb = NB * NA, cnt = new Int32Array(nb + 1), idx = new Int32Array(D.N), bk = new Int32Array(D.N), m = 0, fills = 0;
     for (var n = 0; n < D.N; n++) {
       var a = st.a[n]; if (!(a > 0.5 / NA)) continue;
@@ -247,7 +297,8 @@ var Waves = (function () {
       var s0 = cnt[b2], s1 = cnt[b2 + 1]; if (s1 <= s0) continue;
       ctx.globalAlpha = ((b2 % NA) + 1) / NA; ctx.fillStyle = colours[Math.floor(b2 / NA)];
       ctx.beginPath();
-      for (var i = s0; i < s1; i++) { var k = ord[i]; ctx.moveTo(st.x[k] + st.r[k], st.y[k]); ctx.arc(st.x[k], st.y[k], st.r[k], 0, 6.283185307179586); }
+      if (square) for (var i2 = s0; i2 < s1; i2++) { var k2 = ord[i2], e = st.r[k2] * 0.8862269; ctx.rect(st.x[k2] - e, st.y[k2] - e, 2 * e, 2 * e); }   // same area: under the blur a square is a disc
+      else for (var i = s0; i < s1; i++) { var k = ord[i]; ctx.moveTo(st.x[k] + st.r[k], st.y[k]); ctx.arc(st.x[k], st.y[k], st.r[k], 0, 6.283185307179586); }
       ctx.fill(); fills++;
     }
     ctx.globalAlpha = 1;
@@ -255,13 +306,125 @@ var Waves = (function () {
   }
   function blurPx(version, w) { return version === 'C' ? WAVES.V.C_BLUR * w / 1440 : 0; }
 
+  // ------------------------------------------------------------------ the logo's quiet region (stage 1)
+  // the region where the logo stands: centre (cx, cy) and the logo's side S [css px]; its holes are what the logo's
+  // points fill in stage 2
+  // holes: the number of the logo's points (the region's holes are calibrated to about that many, ABSORB.HOLES)
+  function logoQuiet(cx, cy, S, holes) { return { x: cx, y: cy, r: WAVES.ABSORB.QR * S, holes: holes || 512 }; }
+
+  // ------------------------------------------------------------------ the absorption (stage 2)
+  // optimal assignment (Hungarian method, O(n^3); e-maxx's formulation) of n rows to m >= n columns, cost c(i, j)
+  function hungarian(n, m, c) {
+    var INF = 1e18, u = new Float64Array(n + 1), v = new Float64Array(m + 1), p = new Int32Array(m + 1), way = new Int32Array(m + 1);
+    var minv = new Float64Array(m + 1), used = new Uint8Array(m + 1);
+    for (var i = 1; i <= n; i++) {
+      p[0] = i; var j0 = 0; minv.fill(INF); used.fill(0);
+      do {
+        used[j0] = 1; var i0 = p[j0], delta = INF, j1 = 0, row = (i0 - 1) * m;
+        for (var j = 1; j <= m; j++) if (!used[j]) {
+          var cur = c[row + j - 1] - u[i0] - v[j];
+          if (cur < minv[j]) { minv[j] = cur; way[j] = j0; }
+          if (minv[j] < delta) { delta = minv[j]; j1 = j; } }
+        for (var j2 = 0; j2 <= m; j2++) if (used[j2]) { u[p[j2]] += delta; v[j2] -= delta; } else minv[j2] -= delta;
+        j0 = j1;
+      } while (p[j0] !== 0);
+      do { var jw = way[j0]; p[j0] = p[jw]; j0 = jw; } while (j0);
+    }
+    var ans = new Int32Array(n).fill(-1); for (var j3 = 1; j3 <= m; j3++) if (p[j3]) ans[p[j3] - 1] = j3 - 1;
+    return ans;
+  }
+  // the plan: which dot each point becomes, when it leaves, how long it flies.  points [{x, y, r, color, alpha, vx,
+  // vy}] (css px, px/s) at sequence time start; ctx = { D, w, h, quiet, fade } (the canvas's); calm: a cross-fade
+  function planAbsorb(points, start, ctx, calm) {
+    var A = WAVES.ABSORB, N = points.length, D = ctx.D, rnd = _lcg(WAVES.SEED + 7);
+    // the holes: the dots that the quiet region takes most from, at the middle of the flights, in the canvas
+    var tm = calm ? WAVES.T_STILL : start + A.T_ASSIGN, st = state(D, tm, ctx.w, ctx.h, ctx.quiet, ctx.fade, null, null), cand = [];
+    var cx = 0, cy = 0; points.forEach(function (p) { cx += p.x; cy += p.y; }); cx /= Math.max(1, N); cy /= Math.max(1, N);
+    for (var n = 0; n < D.N; n++) { var af = st.af[n]; if (!(af > 0.05)) continue;
+      var x = st.x[n], y = st.y[n]; if (x < 0 || y < 0 || x > ctx.w || y > ctx.h) continue;
+      var miss = 1 - st.thin[n]; if (miss <= 0.02) continue;
+      cand.push({ n: n, miss: miss, d: Math.hypot(x - cx, y - cy) }); }
+    cand.sort(function (a, b) { return b.miss - a.miss || a.d - b.d; });
+    var holes = cand.length;
+    // too few holes: the nearest present dots of the sheet complete the set (their own dot fades as the point comes)
+    if (cand.length < N) { var have = {}, extra = []; cand.forEach(function (c) { have[c.n] = 1; });
+      for (var n2 = 0; n2 < D.N; n2++) if (!have[n2] && st.af[n2] > 0.05) extra.push({ n: n2, miss: 0, d: Math.hypot(st.x[n2] - cx, st.y[n2] - cy) });
+      extra.sort(function (a, b) { return a.d - b.d; }); cand = cand.concat(extra.slice(0, N - cand.length)); }
+    var M = Math.min(cand.length, Math.max(N, Math.round(N * A.POOL)));   // a pool a little larger than the points, deepest holes first
+    cand = cand.slice(0, M);
+    var cost = new Float64Array(N * M);
+    for (var i = 0; i < N; i++) for (var j = 0; j < M; j++) { var dx = st.x[cand[j].n] - points[i].x, dy = st.y[cand[j].n] - points[i].y;
+      cost[i * M + j] = dx * dx + dy * dy - A.DEPTH_BONUS * cand[j].miss; }
+    var as = hungarian(N, M, cost), dot = new Int32Array(N), dot2pt = new Int32Array(D.N).fill(-1);
+    for (var i2 = 0; i2 < N; i2++) { dot[i2] = cand[as[i2]].n; dot2pt[dot[i2]] = i2; }
+    // starts and durations: the outer points of the cloud leave first, a sweep with some jitter; longer paths fly longer
+    var dist = new Float64Array(N), rad = new Float64Array(N), ord = [];
+    for (var i3 = 0; i3 < N; i3++) { var q = points[i3]; dist[i3] = Math.hypot(st.x[dot[i3]] - q.x, st.y[dot[i3]] - q.y); rad[i3] = Math.hypot(q.x - cx, q.y - cy); ord.push(i3); }
+    ord.sort(function (a, b) { return rad[b] - rad[a]; });
+    var dref = 0; for (var i4 = 0; i4 < N; i4++) dref = Math.max(dref, dist[i4]);
+    var t0 = new Float64Array(N), du = new Float64Array(N), sign = new Float64Array(N), end = start;
+    ord.forEach(function (i5, rank) {
+      var g = N > 1 ? rank / (N - 1) : 0;
+      t0[i5] = start + A.SPREAD * ((1 - A.JIT) * g + A.JIT * rnd());
+      du[i5] = calm ? A.FADE : A.DMIN + (A.DMAX - A.DMIN) * Math.sqrt(dist[i5] / Math.max(1, dref));
+      end = Math.max(end, t0[i5] + du[i5]); });
+    // the curl: a smooth field of sign over the cloud, so that neighbours turn the same way (carried by one flow)
+    for (var i6 = 0; i6 < N; i6++) { var pp = points[i6]; sign[i6] = Math.sin(pp.x * A.CURL_K + 0.7) + Math.cos(pp.y * A.CURL_K * 0.8 + 1.9); }
+    if (calm) for (var i7 = 0; i7 < N; i7++) t0[i7] = start;
+    return { N: N, points: points, start: start, end: calm ? start + A.FADE : end, dot: dot, dot2pt: dot2pt, t0: t0, du: du, sign: sign,
+      calm: calm, holes: holes, pool: M, w: ctx.w, h: ctx.h };
+  }
+  // the absorption at sequence time ts: s (the quiet region's strength), e (each point's progress: 0 before its
+  // start, 1 landed)
+  function absorbAt(plan, ts) {
+    var A = WAVES.ABSORB, e = new Float64Array(plan.N);
+    for (var i = 0; i < plan.N; i++) { var u = (ts - plan.t0[i]) / plan.du[i]; e[i] = u <= 0 ? 0 : u >= 1 ? 1 : plan.calm ? _ss(0, 1, u) : u; }
+    var s = ts <= plan.start ? 1 : ts >= plan.end ? 0 : 1 - _ss(plan.start + A.CLOSE0 * (plan.end - plan.start), plan.end, ts);
+    return { plan: plan, s: s, e: e, ts: ts };
+  }
+  function _mix(a, b, u) { return [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u, a[2] + (b[2] - a[2]) * u]; }
+  // the flying points at ts: [{i, x, y, r, rgb, alpha}] (those not landed; before their start, those still at the
+  // logo's place, drifting with their own velocity).  st: the state at ts, colours: the table.
+  function pointsAt(ab, st, colours) {
+    var P = ab.plan, A = WAVES.ABSORB, out = [], ts = ab.ts;
+    if (ts < P.start) return out;
+    for (var i = 0; i < P.N; i++) {
+      var u = ab.e[i]; if (u >= 1) continue;
+      var p = P.points[i], n = P.dot[i], vx = p.vx || 0, vy = p.vy || 0, c0 = p.rgb || (p.rgb = hexRgb(p.color || '#888888')), c1 = hexRgb(colours[ab.D_cs[n]]);
+      if (P.calm) { out.push({ i: i, x: p.x, y: p.y, r: p.r, rgb: c0, alpha: p.alpha * (1 - u) }); continue; }
+      var tl = Math.min(ts, P.t0[i]) - P.start, sx = p.x + vx * tl, sy = p.y + vy * tl;     // drifting until it leaves
+      var uu = u, u3 = uu * uu * uu, H5 = u3 * (10 - 15 * uu + 6 * uu * uu), H1 = uu - u3 * (6 - 8 * uu + 3 * uu * uu);
+      var tx = st.x[n], ty = st.y[n], dx = tx - sx, dy = ty - sy, L = Math.hypot(dx, dy) || 1;
+      var cu = Math.min(A.CURL_MAX, A.CURL * L) * Math.sin(Math.PI * H5) * P.sign[i];                 // the curl, across the path
+      var x = sx * (1 - H5) + vx * P.du[i] * H1 + tx * H5 - dy / L * cu, y = sy * (1 - H5) + vy * P.du[i] * H1 + ty * H5 + dx / L * cu;
+      var k = _ss(A.TAKE0, A.TAKE1, u);                                                                 // it takes the dot's look
+      out.push({ i: i, x: x, y: y, r: p.r + (st.r[n] - p.r) * k, rgb: _mix(c0, c1, k), alpha: p.alpha + (st.ad[n] - p.alpha) * k });
+    }
+    return out;
+  }
+  function drawPoints(ctx, pts) {
+    for (var i = 0; i < pts.length; i++) { var q = pts[i]; if (!(q.alpha > 0.004)) continue;
+      ctx.globalAlpha = Math.min(1, q.alpha); ctx.fillStyle = 'rgb(' + Math.round(q.rgb[0]) + ',' + Math.round(q.rgb[1]) + ',' + Math.round(q.rgb[2]) + ')';
+      ctx.beginPath(); ctx.arc(q.x, q.y, Math.max(0.3, q.r), 0, 6.283185307179586); ctx.fill(); }
+    ctx.globalAlpha = 1;
+  }
+
+  // ------------------------------------------------------------------ focus (stage 3): blur and veil of the whole background
+  // the focus at ts from a transition { b0, v0, b1, v1, t0, dur }: minimum-jerk between the two
+  function focusAt(F, ts) { if (!F) return { blur: 0, veil: 0, u: 1 }; var u = F.dur > 0 ? _mj((ts - F.t0) / F.dur) : ts >= F.t0 ? 1 : 0;
+    return { blur: F.b0 + (F.b1 - F.b0) * u, veil: F.v0 + (F.v1 - F.v0) * u, u: u }; }
+  // the front page's focus for a ground (V18.5): FOCUS.light or FOCUS.dark, the blur scaled with the canvas's width
+  function focusFor(light, w) { var f = light ? WAVES.FOCUS.light : WAVES.FOCUS.dark; return { blur: f.blur * (w || 1440) / 1440, veil: f.veil }; }
+
   // ------------------------------------------------------------------ what is behind a rectangle (for the checks)
-  // the relative luminance (WCAG) of the drawn picture behind rect {x, y, w, h} (css px) at time t, rasterised at
-  // 1 px with each dot's disc coverage, composited over the ground in the drawing's order, blurred as version C is;
-  // text (optional '#rrggbb'): the lowest contrast ratio of that colour against the pixels behind the rectangle
+  // the relative luminance (WCAG) of the drawn picture behind rect {x, y, w, h} (css px) at sequence time t,
+  // rasterised at 1 px with each dot's disc coverage, composited over the ground in the drawing's order, blurred and
+  // veiled as given (spec.blur [css px], spec.veil; default: version C's blur, no veil); text (optional '#rrggbb'):
+  // the lowest contrast ratio of that colour against the pixels behind the rectangle
   function behind(spec, rect, t, text) {
-    var T = tableFor(spec.palette, spec.ground || 'page', spec.version || 'C'), G = gridOf(spec.w, spec.h), D = spec.D && spec.D.NU === G.NU && spec.D.NV === G.NV ? spec.D : init(G);
-    var st = state(D, t, spec.w, spec.h, spec.quiet, spec.fade, null), NA = WAVES.NA, pad = 4;
+    var T = tableFor(spec.palette, spec.ground || 'page', spec.version || 'A'), G = gridOf(spec.w, spec.h), D = spec.D && spec.D.NU === G.NU && spec.D.NV === G.NV ? spec.D : init(G);
+    var tw = spec.motion === false ? WAVES.T_STILL : t;
+    var st = state(D, tw, spec.w, spec.h, spec.quiet, spec.fade, null, null), NA = WAVES.NA, sg = spec.blur != null ? spec.blur : blurPx(spec.version || 'C', spec.w), pad = 4 + Math.ceil(3 * sg);
     var x0 = Math.floor(rect.x) - pad, y0 = Math.floor(rect.y) - pad, W = Math.ceil(rect.w) + 2 * pad, H = Math.ceil(rect.h) + 2 * pad;
     var lin = function (c) { c = c / 255; return c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4); };
     var g = hexRgb(T.ground.hex), buf = new Float64Array(W * H * 3);
@@ -270,13 +433,14 @@ var Waves = (function () {
     for (var n = 0; n < D.N; n++) { var a = st.a[n]; if (!(a > 0.5 / NA)) continue; var r = st.r[n];
       if (st.x[n] + r < x0 || st.x[n] - r > x0 + W || st.y[n] + r < y0 || st.y[n] - r > y0 + H) continue;
       var lv = Math.min(NA, Math.round(a * NA)); items.push([D.cs[n] * NA + lv - 1, n, lv / NA]); }
-    items.sort(function (A, B) { return A[0] - B[0] || A[1] - B[1]; });
+    items.sort(function (A2, B) { return A2[0] - B[0] || A2[1] - B[1]; });
     items.forEach(function (it) { var n = it[1], c = hexRgb(T.tab.colours[D.cs[n]]), r = st.r[n], cx = st.x[n] - x0, cy = st.y[n] - y0;
       for (var yy = Math.max(0, Math.floor(cy - r - 1)); yy < Math.min(H, Math.ceil(cy + r + 1)); yy++)
         for (var xx = Math.max(0, Math.floor(cx - r - 1)); xx < Math.min(W, Math.ceil(cx + r + 1)); xx++) {
           var cov = Math.min(1, Math.max(0, r + 0.5 - Math.hypot(xx + 0.5 - cx, yy + 0.5 - cy))) * it[2]; if (cov <= 0) continue;
           var o = 3 * (yy * W + xx); buf[o] += (c[0] - buf[o]) * cov; buf[o + 1] += (c[1] - buf[o + 1]) * cov; buf[o + 2] += (c[2] - buf[o + 2]) * cov; } });
-    var sg = blurPx(spec.version || 'C', spec.w);
+    var veil = spec.veil || 0;
+    if (veil > 0) for (var p2 = 0; p2 < W * H; p2++) for (var ch0 = 0; ch0 < 3; ch0++) buf[3 * p2 + ch0] += (g[ch0] - buf[3 * p2 + ch0]) * veil;
     if (sg > 0) {                                                    // separable gaussian, as the css blur (sigma = px)
       var R = Math.ceil(3 * sg), ker = [], ks = 0; for (var d = -R; d <= R; d++) { var v = Math.exp(-d * d / (2 * sg * sg)); ker.push(v); ks += v; }
       ker = ker.map(function (v) { return v / ks; });
@@ -297,52 +461,117 @@ var Waves = (function () {
   }
 
   // ------------------------------------------------------------------ mounting on a canvas
-  // opts: palette (name in Waves.palettes), ground 'page' | 'dark', version 'A' | 'B' | 'C' (default C), quiet
-  // [{x, y, r}] in css px of the canvas, motion (default true; prefers-reduced-motion also stills it), fade [css px],
-  // at (optional: seconds, freezes the clock)
+  // opts: palette (name in Waves.palettes), ground 'page' | 'dark', version 'A' | 'B' (colours; 'C' = A's colours with
+  // version C's blur as the initial focus), quiet [{x, y, r}] (the logo's region, stage 1), motion (default true;
+  // prefers-reduced-motion also stills it), fade [css px, default 0], clock (function -> the sequence's seconds;
+  // default the wall clock), at (seconds: pins the sequence clock), focus {blur, veil} (initial; default sharp)
   function mount(canvas, opts) {
     opts = opts || {};
-    var o = { palette: opts.palette || 'forest', ground: opts.ground || 'page', version: opts.version || 'C', quiet: opts.quiet || [],
-      motion: opts.motion !== false, fade: opts.fade == null ? 80 : +opts.fade, at: typeof opts.at === 'number' ? opts.at : null };
-    var D = null, buf = null, T = tableFor(o.palette, o.ground, o.version), on = true, paused = false, raf = null, last = null, dirty = true, perf = [];
+    var o = { palette: opts.palette || 'forest', ground: opts.ground || 'page', version: opts.version || 'A', quiet: opts.quiet || [],
+      motion: opts.motion !== false, fade: opts.fade == null ? 0 : +opts.fade, at: typeof opts.at === 'number' ? opts.at : null,
+      clock: typeof opts.clock === 'function' ? opts.clock : null };
+    var col = o.version === 'B' ? 'B' : 'A';
+    var f0 = opts.focus || { blur: o.version === 'C' ? WAVES.V.C_BLUR : 0, veil: 0 };
+    var F = { b0: f0.blur, v0: f0.veil || 0, b1: f0.blur, v1: f0.veil || 0, t0: -1e18, dur: 0 };
+    var D = null, buf = null, T = tableFor(o.palette, o.ground, col), on = true, paused = false, raf = null, last = null, dirty = true, perf = [];
+    var lores = false, plan = null, planArgs = null, resolvers = [], offc = null, lastBlur = null, lastKey = null;
     var win = typeof window !== 'undefined' ? window : null, doc = typeof document !== 'undefined' ? document : null;
     var rq = win && win.requestAnimationFrame ? win.requestAnimationFrame.bind(win) : null, cq = win && win.cancelAnimationFrame ? win.cancelAnimationFrame.bind(win) : null;
     var size = function () { return { w: canvas.clientWidth || canvas.width || 1, h: canvas.clientHeight || canvas.height || 1 }; };
     var calm = function () { return !o.motion || !!(win && win.matchMedia && win.matchMedia('(prefers-reduced-motion: reduce)').matches); };
-    var time = function () { return calm() ? WAVES.T_STILL : o.at != null ? o.at : (Date.now() / 1000) % WAVES.TW; };
-    var styleBlur = function (w) { var b = blurPx(o.version, w); if (canvas.style) canvas.style.filter = b > 0 ? 'blur(' + b.toFixed(2) + 'px)' : 'none'; };
+    var seq = function () { return o.at != null ? o.at : o.clock ? o.clock() : Date.now() / 1000; };
+    var grid = function (s) { var G = gridOf(s.w, s.h); if (!D || D.NU !== G.NU || D.NV !== G.NV) { D = init(G); buf = null; } return D; };
+    // zones given with holes: n are calibrated for this canvas (once per size and zone)
+    var zones = function (s) { var key = s.w + 'x' + s.h + JSON.stringify(o.quiet);
+      if (key !== zones.key) { zones.key = key; zones.val = o.quiet.map(function (z) { return z.holes ? calibrate(z, D, WAVES.ABSORB.T_CAL, s.w, s.h, z.holes) : z; }); }
+      return zones.val; };
+    var replan = function () { if (!planArgs) return; var s = size(); grid(s);
+      plan = planAbsorb(planArgs.points, planArgs.start, { D: D, w: s.w, h: s.h, quiet: zones(s), fade: o.fade }, calm()); plan.calmKey = calm(); };
+    // the picture at ts: dots (with the quiet region and the absorption), flying points, veil; returns the parts
+    var scene = function (ctx, s, ts, fc) {
+      if (plan && (plan.w !== s.w || plan.h !== s.h || plan.calmKey !== calm())) replan();
+      var tw = calm() ? WAVES.T_STILL : ts, ab = plan ? absorbAt(plan, ts) : null;
+      if (ab) ab.D_cs = D.cs;
+      buf = state(D, tw, s.w, s.h, zones(s), o.fade, buf, ab);
+      var fills = draw(ctx, D, buf, T.tab.colours, s.w, s.h, lores);
+      if (ab) drawPoints(ctx, pointsAt(ab, buf, T.tab.colours));
+      if (fc.veil > 0) { ctx.globalAlpha = fc.veil; ctx.fillStyle = T.ground.hex; ctx.fillRect(0, 0, s.w, s.h); ctx.globalAlpha = 1; }
+      return fills;
+    };
     var frame = function () {
       var t0 = typeof performance !== 'undefined' ? performance.now() : 0, s = size(), dpr = (win && win.devicePixelRatio) || 1;
+      // under a blur of LORES_BLUR css px or more the backing store is drawn at LORES of the resolution: the blur hides it
+      var fc0 = focusAt(F, seq()); lores = fc0.blur * s.w / 1440 >= WAVES.LORES_BLUR; if (lores) dpr *= WAVES.LORES;
       var Wd = Math.round(s.w * dpr), Hd = Math.round(s.h * dpr);
       if (canvas.width !== Wd || canvas.height !== Hd) { canvas.width = Wd; canvas.height = Hd; }
-      styleBlur(s.w);
+      grid(s);
       var ctx = canvas.getContext && canvas.getContext('2d'); if (!ctx) return;
+      var ts = seq(), fc = focusAt(F, ts), cross = calm() && fc.u > 0 && fc.u < 1 && F.b0 !== F.b1;
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, s.w, s.h);
-      var G = gridOf(s.w, s.h); if (!D || D.NU !== G.NU || D.NV !== G.NV) { D = init(G); buf = null; }
-      buf = state(D, time(), s.w, s.h, o.quiet, o.fade, buf);
-      h.fills = draw(ctx, D, buf, T.tab.colours, s.w, s.h); h.t = time(); dirty = false;
-      if (typeof performance !== 'undefined') { perf.push(performance.now() - t0); if (perf.length > 300) perf.shift(); }
+      if (!cross) {
+        var b = fc.blur * s.w / 1440, css = b > 0.01 ? 'blur(' + b.toFixed(2) + 'px)' : 'none';
+        if (css !== lastBlur && canvas.style) { canvas.style.filter = css; lastBlur = css; }
+        h.fills = scene(ctx, s, ts, fc);
+      } else {
+        // motion off: the rack of focus as a cross-fade of the still picture under its two blurs (one canvas)
+        if (canvas.style && lastBlur !== 'none') { canvas.style.filter = 'none'; lastBlur = 'none'; }
+        if (!offc && doc && doc.createElement) offc = doc.createElement('canvas');
+        if (offc) { offc.width = Wd; offc.height = Hd; var oc = offc.getContext('2d'); oc.setTransform(dpr, 0, 0, dpr, 0, 0); oc.clearRect(0, 0, s.w, s.h);
+          h.fills = scene(oc, s, ts, { veil: 0 });
+          ctx.setTransform(1, 0, 0, 1, 0, 0);
+          ctx.filter = F.b0 > 0.01 ? 'blur(' + (F.b0 * s.w / 1440 * dpr).toFixed(2) + 'px)' : 'none'; ctx.globalAlpha = 1 - fc.u; ctx.drawImage(offc, 0, 0);
+          ctx.globalCompositeOperation = 'lighter';
+          ctx.filter = F.b1 > 0.01 ? 'blur(' + (F.b1 * s.w / 1440 * dpr).toFixed(2) + 'px)' : 'none'; ctx.globalAlpha = fc.u; ctx.drawImage(offc, 0, 0);
+          ctx.globalCompositeOperation = 'source-over'; ctx.filter = 'none'; ctx.globalAlpha = 1; ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+          if (fc.veil > 0) { ctx.globalAlpha = fc.veil; ctx.fillStyle = T.ground.hex; ctx.fillRect(0, 0, s.w, s.h); ctx.globalAlpha = 1; } }
+      }
+      h.t = ts; dirty = false; lastKey = key(ts);
+      if (plan && ts >= plan.end && resolvers.length) { var rs = resolvers; resolvers = []; rs.forEach(function (f) { f(plan); }); }
+      if (typeof performance !== 'undefined') { perf.push(performance.now() - t0); if (perf.length > 600) perf.shift(); }
     };
+    // does the picture change with time now?  (still: motion off and no transition running, or a pinned clock)
+    var key = function (ts) { var busy = (plan && ts >= plan.start - 0.05 && ts <= plan.end + 0.05) || (ts >= F.t0 && ts <= F.t0 + F.dur + 0.05);
+      return busy ? 'busy' : 'still'; };
     var tick = function (now) {
       raf = null; if (!on) return;
       if (doc && doc.hidden) return;                                   // resumed by visibilitychange
-      var still = calm() || o.at != null || paused;
-      if (still ? dirty && !paused : (last == null || now - last >= 1000 / WAVES.FPS - 2)) { last = now; frame(); }
-      else if (paused && dirty) { frame(); }
+      var ts = seq(), moving = !calm() && o.at == null, busy = o.at == null && key(ts) === 'busy';
+      var fps = lores && !busy ? WAVES.FPS_BLURRED : WAVES.FPS;           // under the front page's blur the slow waves need fewer frames
+      if (!paused && (dirty || ((moving || busy) && (last == null || now - last >= 1000 / fps - 2)) || (lastKey === 'busy' && key(ts) === 'still'))) { last = now; frame(); }
+      else if (paused && dirty) frame();
       raf = rq(tick);
     };
     var vis = function () { if (doc && !doc.hidden && on && !raf && rq) raf = rq(tick); };
     if (doc && doc.addEventListener) doc.addEventListener('visibilitychange', vis);
+    var redraw = function () { dirty = true; if (!rq) frame(); };
     var h = {
-      setPalette: function (name, ground) { o.palette = name; if (ground) o.ground = ground; T = tableFor(o.palette, o.ground, o.version); dirty = true; if (!rq) frame(); },
-      setMotion: function (m) { o.motion = !!m; dirty = true; if (!rq) frame(); },
-      setQuiet: function (q) { o.quiet = q || []; dirty = true; if (!rq) frame(); },
-      resize: function () { dirty = true; if (!rq) frame(); },
-      pause: function (p) { paused = !!p; },                                  // a window covers the waves: no redraws
-      setTime: function (at) { o.at = typeof at === 'number' ? at : null; dirty = true; if (!rq) frame(); },
+      setPalette: function (name, ground) { o.palette = name; if (ground) o.ground = ground; T = tableFor(o.palette, o.ground, col); redraw(); },
+      setVersion: function (v) { o.version = v; col = v === 'B' ? 'B' : 'A'; T = tableFor(o.palette, o.ground, col); redraw(); },
+      setMotion: function (m) { o.motion = !!m; redraw(); },
+      setQuiet: function (q) { q = q || []; if (JSON.stringify(q) === JSON.stringify(o.quiet)) return; o.quiet = q; if (planArgs) replan(); redraw(); },
+      resize: function () { if (planArgs) replan(); redraw(); },
+      pause: function (p) { paused = !!p; },                                  // a window covers the waves whole: no redraws
+      setTime: function (at) { o.at = typeof at === 'number' ? at : null; redraw(); },
+      setClock: function (fn) { o.clock = typeof fn === 'function' ? fn : null; redraw(); },
+      // the rack of focus: to blurPx (css px at a 1440 px wide canvas, scaled with the width) and veil (0..1, the
+      // page's ground over the waves) over ms, from start (sequence s; default now).  setFocus(Waves.focusFor(..)) too.
+      setFocus: function (blurPx, veil, ms, start) {
+        if (blurPx && typeof blurPx === 'object') { start = ms; ms = veil; veil = blurPx.veil; blurPx = blurPx.blur; }
+        var ts = start != null ? start : seq(), cur = focusAt(F, ts);
+        F = { b0: cur.blur, v0: cur.veil, b1: +blurPx || 0, v1: +veil || 0, t0: ts, dur: (ms || 0) / 1000 }; redraw(); },
+      focus: function (ts) { return focusAt(F, ts == null ? seq() : ts); },
+      // the absorption: the logo's points become dots of the wave; resolves when the last has landed
+      absorb: function (points, aopts) { aopts = aopts || {}; var pts = (points || []).map(function (p) { return Object.assign({}, p); }), st0 = aopts.start != null ? aopts.start : seq();
+        var same = plan && planArgs && planArgs.start === st0 && planArgs.points.length === pts.length && planArgs.points.every(function (q, i) { return q.x === pts[i].x && q.y === pts[i].y && q.r === pts[i].r; });
+        if (same) { pts.forEach(function (q, i) { var pp = plan.points[i]; pp.color = q.color; pp.alpha = q.alpha; pp.rgb = null; }); }   // colours only: no new assignment
+        else { planArgs = { points: pts, start: st0 }; replan(); }
+        redraw(); var pl = plan; return new Promise(function (res) { if (seq() >= pl.end && o.at != null) res(pl); else resolvers.push(res); }); },
+      plan: function () { return plan; },
       draw: frame,
-      contrast: function (rect, t, text) { var s = size(); return behind({ palette: o.palette, ground: o.ground, version: o.version, w: s.w, h: s.h, quiet: o.quiet, fade: o.fade, D: D }, rect, t == null ? time() : t, text); },
+      contrast: function (rect, t, text) { var s = size(), ts = t == null ? seq() : t, fc = focusAt(F, ts);
+        return behind({ palette: o.palette, ground: o.ground, version: col, w: s.w, h: s.h, quiet: plan && ts >= plan.end ? [] : zones(s), fade: o.fade, D: D, blur: fc.blur * s.w / 1440, veil: fc.veil, motion: !calm() }, rect, ts, text); },
       perf: function () { var p = perf.slice().sort(function (a, b) { return a - b; }); return { n: p.length, median: p[p.length >> 1], p95: p[Math.floor(p.length * 0.95)], max: p[p.length - 1] }; },
+      resetPerf: function () { perf = []; },
       options: function () { return o; },
       destroy: function () { on = false; if (raf && cq) cq(raf); raf = null; if (doc && doc.removeEventListener) doc.removeEventListener('visibilitychange', vis); }
     };
@@ -351,6 +580,7 @@ var Waves = (function () {
   }
 
   var api = { WAVES: WAVES, palettes: null, mount: mount, behind: behind, init: init, gridOf: gridOf, state: state, draw: draw, blurPx: blurPx,
+    logoQuiet: logoQuiet, calibrate: calibrate, quietParts: quietParts, planAbsorb: planAbsorb, absorbAt: absorbAt, pointsAt: pointsAt, focusAt: focusAt, focusFor: focusFor, hungarian: hungarian, quietFactor: quietFactor,
     colourTable: colourTable, groundOf: groundOf, gradientAnchors: gradientAnchors, gradientLch: gradientLch, maxChroma: maxChroma,
     RAMP_ORDER: RAMP_ORDER, hexLch: hexLch, hexRgb: hexRgb, rgbHex: rgbHex, lchRgb: lchRgb, hueArc: hueArc };
   return api;

@@ -1,0 +1,90 @@
+{
+ "frame": "/home/claude/work/frames_d232/load2/Opening-Demo.dc.html",
+ "sizes": [
+  "1440x900"
+ ],
+ "steps": [
+  {
+   "name": "tr_forest_12.30",
+   "props": {
+    "palette": "forest",
+    "at": 12.3,
+    "clean": true
+   },
+   "screenshot": true
+  },
+  {
+   "name": "tr_forest_12.70",
+   "props": {
+    "palette": "forest",
+    "at": 12.7,
+    "clean": true
+   },
+   "screenshot": true
+  },
+  {
+   "name": "tr_forest_13.10",
+   "props": {
+    "palette": "forest",
+    "at": 13.1,
+    "clean": true
+   },
+   "screenshot": true
+  },
+  {
+   "name": "tr_forest_13.50",
+   "props": {
+    "palette": "forest",
+    "at": 13.5,
+    "clean": true
+   },
+   "screenshot": true
+  },
+  {
+   "name": "tr_forest_13.90",
+   "props": {
+    "palette": "forest",
+    "at": 13.9,
+    "clean": true
+   },
+   "screenshot": true
+  },
+  {
+   "name": "tr_forest_14.30",
+   "props": {
+    "palette": "forest",
+    "at": 14.3,
+    "clean": true
+   },
+   "screenshot": true
+  },
+  {
+   "name": "page_forest",
+   "props": {
+    "palette": "forest",
+    "at": 19.0
+   },
+   "screenshot": true,
+   "audit": true
+  },
+  {
+   "name": "page_rose",
+   "props": {
+    "palette": "rose",
+    "at": 19.0
+   },
+   "screenshot": true,
+   "audit": true
+  },
+  {
+   "name": "stage1_teal_B",
+   "props": {
+    "palette": "teal",
+    "variant": "B",
+    "at": 9.0,
+    "clean": true
+   },
+   "screenshot": true
+  }
+ ]
+}

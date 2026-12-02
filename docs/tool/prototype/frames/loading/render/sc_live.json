@@ -1,0 +1,29 @@
+{
+ "frame": "/home/claude/work/frames_d232/load2/Opening-Demo.dc.html",
+ "sizes": [
+  "1440x900"
+ ],
+ "steps": [
+  {
+   "name": "stage1",
+   "wait": 11000,
+   "eval": "(window.__w0=window.__waves, window.__waves.resetPerf(), document.querySelectorAll('canvas').length)"
+  },
+  {
+   "name": "transition",
+   "wait": 3500,
+   "eval": "(function(){var p=window.__waves.perf();window.__waves.resetPerf();return p;})()",
+   "screenshot": true
+  },
+  {
+   "name": "after",
+   "wait": 4000,
+   "eval": "(function(){var p=window.__waves.perf();window.__waves.resetPerf();return p;})()",
+   "screenshot": true
+  },
+  {
+   "name": "same",
+   "eval": "window.__waves===window.__w0 && document.querySelectorAll('canvas#page-bg').length===1"
+  }
+ ]
+}
