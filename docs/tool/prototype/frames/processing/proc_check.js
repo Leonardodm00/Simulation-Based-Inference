@@ -85,7 +85,7 @@ const LS = fs.readFileSync(__dirname + '/proc_layout.js', 'utf8');
 need(/cs \* 0\.168/.test(LS) && !/setLineDash/.test(LS), 'V12.1 / GD9: region dots at 0.8 of 0.21 cs; no dash pattern anywhere in the layout');
 // V8.2 / GD6: the steps' groups and the link, the route's job
 need(L0.steps.map(s => s.group).join() === 'pre,pre,pre,pre,an,an,an,an' && L0.stepGroups[1].links[0].href === 'Dynamics.dc.html' && L0.topbar.links.some(q => q.href === 'Dynamics.dc.html'), 'V12.2: Neuronal dynamics in the top bar and in the Analysis steps\' group');
-need(L0.steps.map(s => s.name).join('|') === 'Filtering|Referencing|Detection|Subregions and windows|Firing rates|Bursts|Statistics|Histograms', 'V8.2: the checklist in the chain\'s order');
+need(L0.steps.map(s => s.name).join('|') === 'Filtering|Referencing|Detection|Subregions and windows|Map|Bursts|Statistics|Histograms', 'V8.2: the checklist in the chain\'s order');
 const job = L0.job(['filt', 'det'], c._S()); need(/submits nothing/.test(job.text) && /sbi_export/.test(job.text) && /pipeline\.py submit/.test(job.text), 'V8.2: the job reuses the front page\'s cluster fields and says the frame submits nothing');
 // GD7: the keys: every one in the processing section
 need(L0.params.every(q => /^processing\./.test(q.key)), 'GD7: every key in the processing section');
