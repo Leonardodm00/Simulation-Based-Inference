@@ -168,22 +168,6 @@
    "key": "Escape"
   },
   {
-   "name": "everything",
-   "screenshot": true,
-   "audit": true,
-   "click": "text:Everything",
-   "wait": 1500
-  },
-  {
-   "name": "checks-status",
-   "screenshot": true,
-   "audit": true,
-   "click": "tour:status-checks"
-  },
-  {
-   "key": "Escape"
-  },
-  {
    "name": "stale",
    "screenshot": true,
    "audit": true,

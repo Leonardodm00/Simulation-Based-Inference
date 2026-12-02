@@ -45,8 +45,7 @@ common = [
     S('summaries', click='text:Summaries', wait=1500),
     S('well-params', click='tour:params-well'), esc(),
     S('stats-info', click='tour:info-stats'), esc(),
-    S('everything', click='text:Everything', wait=1500),
-    S('checks-status', click='tour:status-checks'), esc(),
+    'EVERYTHING',
     S('stale', eval="%s._setParam('detect_threshold',7)" % I, wait=800),
     S('problem', eval="(function(){var c=%s;c._setParam('n_subsets',16);c.setState({rp:true});return 1})()" % I), esc(),
     {'eval': "(function(){var c=%s;c._setParam('n_subsets',9);c._setParam('detect_threshold',5);return 1})()" % I},
@@ -60,9 +59,22 @@ common = [
     S('trains', set={'target': 'tour:subject-chooser', 'value': 'culture_03'}, wait=1500),
     S('trains-ran', click='tour:run-go', waitMax=60000, wait=3000),
 ]
-walk = {'frame': FRAME, 'sizes': ['1440x900'], 'steps': common + [S('light', eval="%s.setState({pal:'forest'})" % I)]}
+EV = [S('everything', click='text:Everything', wait=1500), S('checks-status', click='tour:status-checks'), esc()]
+
+
+def steps(layer):
+    out = []
+    for q in common:
+        if q == 'EVERYTHING':
+            out += EV if layer != 'guided' else []
+        else:
+            out.append(q)
+    return out
+
+
+walk = {'frame': FRAME, 'sizes': ['1440x900'], 'props': {'layer': 'standard'}, 'steps': steps('standard') + [S('light', eval="%s.setState({pal:'forest'})" % I)]}
 json.dump(walk, open(HERE + 'sc_walk.json', 'w'), indent=1)
 for L in ('guided', 'standard', 'expert', 'author'):
-    sc = {'frame': FRAME, 'sizes': ['1440x900', '1280x800', '1100x760'], 'props': {'layer': L}, 'steps': common}
+    sc = {'frame': FRAME, 'sizes': ['1440x900', '1280x800', '1100x760'], 'props': {'layer': L}, 'steps': steps(L)}
     json.dump(sc, open(HERE + 'sc_%s.json' % L, 'w'), indent=1)
 print('written', HERE)

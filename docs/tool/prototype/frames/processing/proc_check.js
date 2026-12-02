@@ -102,6 +102,11 @@ need(pr && pr.severity === 'refuse' && pr.fixes[0].patch && pr.fixes[0].patch.n_
   B.rows[1].click({ shiftKey: true }); need(Object.keys(c3._S().sel).length === W.subs[0].members.length + W.subs[1].members.length, 'V5.2: Shift adds the next subregion');
   B.rows[1].click({ altKey: true }); need(Object.keys(c3._S().sel).length === W.subs[0].members.length, 'V5.2: Alt removes it');
   need(lp.blocks.some(b => b.kind === 'text' && / in no subregion$/.test(b.text)), 'V5.2: the count of electrodes in no subregion'); }
+// X6 on this layout: the statistics scroll inside their panel where they are taller than it (Author: seven blocks, the
+// Activity preset at 1100 x 760)
+{ const F2 = K.load(FRAME, { width: 1100, height: 760 }), c4 = F2.mk({ layer: 'author' }); c4.setState({ layer: 'author' }); F2.render(c4); c4._applyPreset('activity'); F2.render(c4); c4._runGo(); c4._flush(); F2.render(c4);
+  const m = c4._scrollMax('stats'); need(m > 0, 'X6: the statistics are taller than their panel here (' + m + ' px more)');
+  c4._scrollBy('stats', 1e9); F2.render(c4); need(c4._tall.stats.off === m && c4._hits.stats.length > 0 && c4._hits.stats.every(h => h.y1 >= 0 && h.y0 <= c4._size('stats').h), 'X6: scrolled to the end, the hits are the visible blocks\' (' + c4._hits.stats.map(h => h.id.split(':')[1]).filter((v, i, a) => a.indexOf(v) === i).join() + ')'); }
 // sources ASCII, LF
 const src = ['proc_layout.js', 'proc_core.js', 'proc_data.py', 'gen_proc.py', 'proc_check.js', 'processing.tours.json', 'render/make_scenarios.py'].map(f => fs.readFileSync(__dirname + '/' + f, 'utf8')).join('');
 need(!/[^\x00-\x7f]/.test(src) && src.indexOf('\r') < 0, 'the sources are pure ASCII with LF');

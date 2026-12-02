@@ -3,6 +3,9 @@
  "sizes": [
   "1440x900"
  ],
+ "props": {
+  "layer": "standard"
+ },
  "steps": [
   {
    "name": "rest",
