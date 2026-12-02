@@ -426,3 +426,15 @@ the actions and the panels) -- that is `selIds`, `allIds`, `regColors`, `hovReg`
 drop `popovers: PICK_POPOVERS` (keep other popovers), `tools: [PICK_TOOL]` and `companions: ['picker', 'regions']` on those
 panels; Loadings' own probe draws with `kit.probe().draw` and keeps `selects: true` without a `click`.
 
+## Added 2026-12-02 (9): colours (second pass), the "Computing" chip, explanations a layout writes, legends, the model card
+
+| Item | Field / behaviour | What a layout does |
+|---|---|---|
+| U10 nine | The nine subregion colours are chosen as a SET: pairwise at least 15 (normal) / 8 (worst CVD) -- the V5.1 nine reached only 7.5 to 8.9 / 0.3 to 2.1 -- and each at least 15 / 8 from the flag and from bursts; numbered S1..S9 by nearness to V5.1's. `roleMeasures.nine`, `nineV51`, `nineFloor` hold the measures; the check fails below the floor. | `S.C.subregion(k)` |
+| U10 simulations | A density or a field of simulations is drawn with `C.sim(t)` (`C.simStops`, `role.simRamp`): the ramp from the surface to `role.simulations`, in every palette; the recordings' identity colours are at least 15 / 8 from its visible range (t 0.25 to 1), checked. The n-D view's `density` and every non-`div` field use it; `field.sim: false` keeps the palette's sequential ramp for a field that is not of simulations. The legend's swatch of simulations is `S.C.role.simulations`. | name simulated series with `S.C.role.simulations`, never `C.seq` |
+| Busy | The spiral and "Computing" sit on one opaque chip of the panel's surface; in a panel lower than 190 px they stand side by side (28 px spiral). Never over the dimmed picture's text (`demo/render/sc_short.json`: 0 medium at three sizes). | nothing |
+| Problems | The "advice" badge differs from "cannot be written" by colour alone (no dashes, GD9). | nothing |
+| U13 own explanations | `params[].explain` and `cards[].explain` may be `{plain, formal}`: the small "i" shows "What it does" (plain) and, from Standard up, "Formally" (each formal line). A string still names an entry of the shared explanations. The check WARNS for every parameter and card without one (a failure once the layouts have written them). | write `explain: {plain, formal}` for each parameter and card |
+| Legends | A legend's `name` takes the axis titles' markup: `_{...}` and `^{...}` render as subscripts and powers. | write notation in legends as on axes |
+| U4 model card | `illustrative_project.json` `model.card`: `title`, `rows` (Title, Scientific question, Infers, Trained on, Reads, Authors and licence), `fields`, `todo`, `file`, `sha256`, `check`, `software`, `configuration`, `arm`, `networks` (`{name, gate}`), `checks`. Every Model page reads it from `kit.project.model.card`. | read the card from `kit.project`, write none |
+

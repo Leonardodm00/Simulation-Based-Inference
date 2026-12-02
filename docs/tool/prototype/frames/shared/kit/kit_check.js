@@ -110,7 +110,7 @@ function all(F) {
   const order = ['{{ p.stTour }}', '{{ p.infoTour }}', '{{ p.parTour }}', '{{ p.moreTour }}', '{{ p.expTour }}'].map(t => sec.indexOf(t));
   need(order.every((x, i) => x > 0 && (i === 0 || x > order[i - 1])), 'GD2: the head\'s order status, information, parameters, more, Expand');
   const textHoles = (sec.match(/>\s*\{\{\s*([^}\s]+)\s*\}\}\s*</g) || []).map(s => s.replace(/[<>{}\s]/g, ''));
-  const allowed = ['p.title', 'p.count', 'dm.label', 'p.tip', 'lg.name', 'lg.lo', 'lg.mid', 'lg.hi', 'lg.label', 'sv.label', 'p.nav.unit', 'p.nav.msg'];
+  const allowed = ['p.title', 'p.count', 'dm.label', 'p.tip', 'lg.name', 'lgs.t', 'lg.lo', 'lg.mid', 'lg.hi', 'lg.label', 'sv.label', 'p.nav.unit', 'p.nav.msg'];
   need(textHoles.every(h => allowed.indexOf(h) >= 0), 'GD2: no text in a panel but the title, the count, the dimension control, the hover text, the legend and the navigator\'s unit and limit: ' + textHoles.filter(h => allowed.indexOf(h) < 0));
   need(!/<p[ >]/.test(sec.replace(/<p class="kt-/g, 'X')) && sec.indexOf('<p ') < 0, 'GD2: no paragraph inside a panel');
   // run everything once, for the later checks
@@ -512,6 +512,7 @@ function uniform(F) {
   // U4: the illustrative project; the subject chooser grouped by batch
   const P = require(KD + '/illustrative_project.json'), recIds = [].concat(...P.batches.map(b => b.recordings.map(r => r.id)));
   if (Lay.topbar && Lay.topbar.subject) { Lay.topbar.subject.options.forEach(o => need(recIds.indexOf(o.id) >= 0, 'U4: the recording ' + o.id + ' is one of the illustrative project\'s (kit_build.subject_options)')); need(v.subjGroups.every(g => g.label), 'U4: the chooser grouped by batch label'); }
+  { const MC = P.model && P.model.card; need(!!MC && ['title', 'rows', 'sha256', 'check', 'software', 'networks', 'checks'].every(k => MC[k] !== undefined) && MC.rows.some(r => r[0] === 'Scientific question'), 'U4: the illustrative project\u2019s model card (title, rows with the scientific question, sha256, check, software, networks, checks)'); }
   need(!Lay.model || !Lay.model.name || Lay.model.name === require(KD + '/placeholder_model.json').name || !Lay.model.placeholder, 'U4: the placeholder model is the kit\'s (' + (Lay.model || {}).name + ')');
   // U5: page kinds; no two rail icons alike
   (Lay.railPages || []).forEach(p => { if (!p.kind) warn('U5: the rail page ' + (p.id || p.title) + ' names no `kind` (one of ' + Object.keys(c._kitPageKinds()).join(', ') + ')'); });
@@ -544,11 +545,16 @@ function uniform(F) {
         ['chosen', 'window', 'hover', 'bursts'].map(r => ['simulations', r, R.simulations, R[r]]), ids.map((x, i) => ['simulations', 'recording ' + (i + 1), R.simulations, x]),
         ['chosen', 'window', 'hover'].map(r => ['bursts', r, R.bursts, R[r]]), subs.map((x, i) => ['bursts', 'S' + (i + 1), R.bursts, x]));
       const bad = req.map(q => Object.assign({ q: q }, fl(q[2], q[3]))).filter(z => z.n < FL.normal || z.c < FL.cvd);
+      R.recording && Object.values(R.recording).forEach((x, i) => KC.rampSamples(R.simRamp).forEach(y => { const d = fl(x, y); if (d.n < FL.normal || d.c < FL.cvd) bad.push({ q: ['recording ' + (i + 1), 'the simulations\u2019 ramp', x, y], n: d.n, c: d.c }); }));
+      { const nm = KC.pairMins(subs), NF = KCOL.palettes[pk].roleMeasures.nineFloor; need(NF && NF.normal >= FL.normal && NF.cvd >= FL.cvd && nm.normal >= NF.normal && nm.cvd >= NF.cvd, 'U10 nine (' + pk + '): the nine subregion colours pairwise at least ' + (NF ? NF.normal + ' / ' + NF.cvd : '?') + ' (smallest pair ' + nm.normal + ' S' + nm.normalPair + ' / ' + nm.cvd + ' S' + nm.cvdPair + ')'); }
+      need(Array.isArray(R.simRamp) && R.simRamp[R.simRamp.length - 1] === R.simulations, 'U10 (' + pk + '): the simulations\u2019 ramp ends in role.simulations');
       need(!bad.length, 'U10 floor (' + pk + '): ' + (bad.map(z => z.q[0] + ' ' + z.q[2] + ' vs ' + z.q[1] + ' ' + z.q[3] + ' = ' + z.n.toFixed(1) + ' / ' + z.c.toFixed(1)).join('; ') || 'every required pair at least ' + FL.normal + ' / ' + FL.cvd)); }); }
   // U12: icons
   ['focus', 'neighbours', 'list'].forEach(k => need(!!c._ICONS()[k], 'U12: the icon ' + k));
   // U13: explanations beside the controls that have one, only when Explanations is on; the first preset; the navigator's form
   const ex = Lay.params.filter(q => KIT_EXPLAIN_HAS(c, q.explain || q.id));
+  Lay.params.filter(q => !KIT_EXPLAIN_HAS(c, q.explain || q.id)).forEach(q => warn('U13: parameter ' + q.id + ' has no explanation: give it `explain: {plain, formal}` (a failure once the layouts have written them)'));
+  (Lay.cards || []).filter(q => !KIT_EXPLAIN_HAS(c, q.explain || q.id)).forEach(q => warn('U13: card ' + q.id + ' has no explanation: give it `explain: {plain, formal}`'));
   if (ex.length) { need(!c._parRows([ex[0].id])[0].exOn, 'U13: no "i" with Explanations off'); c.setState({ explain: true }); const r0 = c._parRows([ex[0].id])[0]; need(r0.exOn, 'U13: the "i" beside ' + ex[0].id + ' with Explanations on'); r0.exToggle(); need(c._parRows([ex[0].id])[0].exShow && c._parRows([ex[0].id])[0].exSecs.length > 0, 'U13: it opens the explanation'); c.setState({ explain: false }); }
   if ((Lay.presets || []).length) need(Lay.presets[0].title === 'Overview', 'U13: the first preset is "Overview" (' + Lay.presets[0].title + ')');
   if (Lay.time) Lay.panels.filter(p => p.nav).forEach(p => { if ((p.nav === 'full') !== !!Lay.time.play) warn('U13: ' + p.id + ' declares nav "' + p.nav + '": the kit shows the ' + (Lay.time.play ? 'full' : 'compact') + ' navigator because the layout ' + (Lay.time.play ? 'plays' : 'does not play')); });

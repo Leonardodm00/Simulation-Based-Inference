@@ -78,7 +78,7 @@ _C() { var k = this._pal(); if (this._CC && this._CCk === k) return this._CC; va
     return '#' + c.map(function (v) { return (v < 16 ? '0' : '') + v.toString(16); }).join(''); }
   var C = { ground: p.ground, surface: p.surface, line: p.line, ink: p.ink, muted: p.muted, accent: p.accent, accent2: p.accent2, accent3: p.accent3, flag: p.flag, ok: p.ok, hair: p.hair, hair2: p.hair2, sel: p.sel, dark: !!p.dark,
     cat: function (n) { n = Math.max(1, n); if (n === 1) return [p.accent]; if (n > 12) { var out = []; for (var i = 0; i < n; i++) out.push(K.cat[12][i % 12]); return out; } return K.cat[n].slice(); },
-    seq: function (t) { return lerp(K.seq, t); }, div: function (t) { return lerp(K.div, t); }, role: K.roles, recording: function (id) { return K.roles.recording[id] || p.muted; }, subregion: function (k) { return K.roles.subregion[(k - 1 + 900) % 9]; }, seqStops: K.seq.slice(), divStops: K.div.slice() };
+    seq: function (t) { return lerp(K.seq, t); }, div: function (t) { return lerp(K.div, t); }, role: K.roles, recording: function (id) { return K.roles.recording[id] || p.muted; }, subregion: function (k) { return K.roles.subregion[(k - 1 + 900) % 9]; }, seqStops: K.seq.slice(), sim: function (t) { return lerp(K.roles.simRamp, t); }, simStops: K.roles.simRamp.slice(),   /* U10: a density or band of simulations: the ramp from the surface to role.simulations */ divStops: K.div.slice() };
   this._CC = C; this._CCk = k; return C; }
 // ------------------------------------------------------------------ the model (GD11): names are data of the loaded model
 _model() { return this._L().model || { name: '', parameters: [] }; }
@@ -565,13 +565,13 @@ renderVals() {
       moreTour: 'more-' + id, moreAria: 'View options: ' + p.title, moreTitle: self._moreRows(id).length ? 'View options' : p.view ? 'The axes can be chosen once the run has drawn the view' : 'No view options', moreOpen: pop === 'more' ? 'true' : 'false', moreDis: !self._moreRows(id).length, moreToggle: function () { self._openPop('more', id); },
       expTour: 'expand-' + id, expAria: zoomed ? 'Back to the arrangement' : 'Expand', expIcon: zoomed ? I.collapse : I.expand, expToggle: function () { self.setState({ zoom: zoomed ? null : id, pop: null }); },
       setCanvas: self._cvRef(id), cvTour: 'cv-' + id, cvAria: p.title, cursor: p.view ? (cam.dim === 3 ? 'grab' : 'move') : (p.click || p.selects ? 'pointer' : 'default'), dimOp: busy ? '0.3' : '1', ev: self._evts(id),
-      busy: busy, busyTour: 'busy-' + id, setSpin: self._spRef(id), spinS: self._spinS = 44,
+      busy: busy, busyTour: 'busy-' + id, setSpin: self._spRef(id), spinS: self._spinS = 44, busyCls: 'kt-busychip' + (q.h < 190 ? ' kt-busyrow' : ''),   /* the spiral and its label on one opaque chip (2026-12-02): never over the dimmed picture's text; side by side in a short panel */
       hasTip: !!tipOn, tip: tipOn ? s.tipText : '', tipX: Math.round(tipX), tipY: Math.round(tipY),
       hasReset: !!(p.view && !self._lib().V.isDefault(cam)) && !busy, resetTour: 'reset-' + id, resetView: function () { self._resetCam(id); },
       hasNav: !!nav, nav: nav || { id: '', winId: '', startId: '', endId: '', full: false, hasMsg: false },
       tools: self._toolVals(p.tools || [], id, null),
       hasLegend: !!p.legend || self._fieldLegend(id).length > 0, legendTour: 'legend-' + id,
-      legend: legend.map(function (g) { return { notBar: true, isBar: false, hasMid: false, lo: '', mid: '', hi: '', label: '', grad1: '', grad2: '', title: g.name, name: g.name, color: g.color, cls: 'kt-lgi' + (g.form === 'line' ? ' kt-lgl' : g.form === 'band' ? ' kt-lgb' : ''), enter: function () { if (g.id !== undefined) self.kitHover(g.id); }, leave: function () { if (g.id !== undefined) self.kitHover(null); } }; }).concat(self._fieldLegend(id)) }; });
+      legend: legend.map(function (g) { return { notBar: true, isBar: false, hasMid: false, lo: '', mid: '', hi: '', label: '', grad1: '', grad2: '', title: String(g.name).replace(/[_^]\{([^}]*)\}/g, '$1'), name: g.name, segs: self._segs(g.name), color: g.color, cls: 'kt-lgi' + (g.form === 'line' ? ' kt-lgl' : g.form === 'band' ? ' kt-lgb' : ''), enter: function () { if (g.id !== undefined) self.kitHover(g.id); }, leave: function () { if (g.id !== undefined) self.kitHover(null); } }; }).concat(self._fieldLegend(id)) }; });
   this._stAll = stAll; this._busyIds = busyIds;
   var splits = lay.panels.length && !s.zoom ? lay.splits.map(function (sp) { var h = self._splitHandlers(sp), key = sp.kind + ':' + sp.i, vert = sp.orient === 'vertical';
     var aria = sp.kind === 'outer-h' ? 'Height of the centre' : sp.kind === 'outer-w' ? 'Width of the centre' : vert ? 'Resize the panels on either side' : 'Resize the panels above and below';
@@ -810,12 +810,12 @@ kitSetView(pid, oid, v) { var m = this._moreOpt(pid, oid); if (!m) return; var o
 _moreAsRow(ref) { var self = this, k = ref.split('.'), pid = k[0], oid = k[1], m = this._moreOpt(pid, oid); if (!m) return null; var S = this._S(pid);
   return { tour: 'cardmore-' + pid + '-' + oid, name: m.name, value: this._viewVal(pid, oid), options: m.options.map(function (o) { return { v: o.v, label: o.label, dis: function () { return !!(o.dis && o.dis(S)); }, title: o.title }; }), set: function (v) { self.kitSetView(pid, oid, v); } }; }
 // added 2026-12-02 (3): a field's scale (the ramp used, its ends, the centre of a diverging one, the label) and its contours in the legend
-_fieldLegend(pid) { var p = this._P(pid); if (!p || !p.view) return []; var sp = this._viewSpec(pid); if (!sp || !sp.field) return []; var F = sp.field, C = this._C(), D = this._lib().D, div = F.ramp === 'div';
-  var stops = div ? C.divStops : C.seqStops, mid = div ? (F.center !== undefined ? F.center : (F.lo + F.hi) / 2) : null, tk = div ? [F.lo, mid, F.hi] : [F.lo, (F.lo + F.hi) / 2, F.hi];
+_fieldLegend(pid) { var self = this, p = this._P(pid); if (!p || !p.view) return []; var sp = this._viewSpec(pid); if (!sp || !sp.field) return []; var F = sp.field, C = this._C(), D = this._lib().D, div = F.ramp === 'div';
+  var stops = div ? C.divStops : F.ramp === 'seq' && F.sim === false ? C.seqStops : C.simStops, mid = div ? (F.center !== undefined ? F.center : (F.lo + F.hi) / 2) : null, tk = div ? [F.lo, mid, F.hi] : [F.lo, (F.lo + F.hi) / 2, F.hi];
   function grad(a) { return 'linear-gradient(90deg, ' + a.join(', ') + ')'; } var h = Math.floor(stops.length / 2);
-  var bar = { notBar: false, isBar: true, hasMid: div, lo: D.fmt(F.lo, tk), mid: div ? D.fmt(mid, tk) : '', hi: D.fmt(F.hi, tk), label: F.label || F.unit || F.name || '', grad1: grad(div ? stops.slice(0, h + 1) : stops), grad2: div ? grad(stops.slice(h)) : '',
+  var bar = { segs: [], notBar: false, isBar: true, hasMid: div, lo: D.fmt(F.lo, tk), mid: div ? D.fmt(mid, tk) : '', hi: D.fmt(F.hi, tk), label: F.label || F.unit || F.name || '', grad1: grad(div ? stops.slice(0, h + 1) : stops), grad2: div ? grad(stops.slice(h)) : '',
     title: (F.name || 'field') + ': ' + D.fmt(F.lo, tk) + ' to ' + D.fmt(F.hi, tk) + (F.unit ? ' ' + F.unit : ''), name: '', color: '', cls: 'kt-lgi kt-lgr', enter: function () {}, leave: function () {} };
-  var out = [bar]; (F.contours || []).forEach(function (lv) { out.push({ notBar: true, isBar: false, hasMid: false, lo: '', mid: '', hi: '', label: '', grad1: '', grad2: '', title: 'contour at ' + D.fmt(lv, [0, lv]), name: 'level ' + D.fmt(lv, [0, lv]), color: C.ink, cls: 'kt-lgi kt-lgl', enter: function () {}, leave: function () {} }); });
+  var out = [bar]; (F.contours || []).forEach(function (lv) { out.push({ notBar: true, isBar: false, hasMid: false, lo: '', mid: '', hi: '', label: '', grad1: '', grad2: '', title: 'contour at ' + D.fmt(lv, [0, lv]), name: 'level ' + D.fmt(lv, [0, lv]), segs: self._segs('level ' + D.fmt(lv, [0, lv])), color: C.ink, cls: 'kt-lgi kt-lgl', enter: function () {}, leave: function () {} }); });
   return out; }
 // added 2026-12-02 (3): the narrowest a panel's head may be (title, count, dimension control, tools and the five buttons)
 _headMin(pid) { var p = this._P(pid); return 11 + 110 + (p.count ? 70 : 0) + (p.view ? 96 : 0) + 28 * (5 + Math.min(3, (p.tools || []).length)) + 12; }
@@ -858,8 +858,10 @@ _subjGroups() { var L = this._L(), sb = L.topbar && L.topbar.subject, self = thi
   return out; }
 _isLayout(q) { var L = this._L(); return L.id === q.id || L.name === q.name || L.layout === q.id; }
 // explanations (U13): an id the shared explanations hold; their sections at the current layer
-_explainId(id) { if (!this._explainOn() || !id || !KIT_EXPLAIN.params || !KIT_EXPLAIN.params[id]) return null; return id; }
-_explainSecs(id) { var E = explainFor(KIT_EXPLAIN, id, this._layer()), self = this; return E.sections.map(function (x) { return { head: x.label, segs: self._segs(x.text) }; }); }
+// U13 (2026-12-02, (9)): a parameter or a card carries its own explanation, `explain: {plain, formal}` (formal from Standard up);
+// a string names an entry of the shared explanations (explain_ids / explain_stub / texts/explain.json), which stay the source for theirs
+_explainId(id) { if (!this._explainOn() || !id) return null; if (typeof id === 'object') return id.plain ? id : null; if (!KIT_EXPLAIN.params || !KIT_EXPLAIN.params[id]) return null; return id; }
+_explainSecs(id) { var self = this; if (typeof id === 'object') { var li = this._li(), out = [{ head: 'What it does', segs: this._segs(id.plain) }]; if (li >= 1 && id.formal) [].concat(id.formal).forEach(function (t) { out.push({ head: 'Formally', segs: self._segs(t) }); }); return out; } var E = explainFor(KIT_EXPLAIN, id, this._layer()); return E.sections.map(function (x) { return { head: x.label, segs: self._segs(x.text) }; }); }
 _kitPageKinds() { return KIT_PAGE_KINDS; }
 _kitStates() { return KIT_STATES; }
 // a fixed parameter (a configuration key that accepts one value): shown as plain text, never a control, never stale
