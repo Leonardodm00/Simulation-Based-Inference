@@ -18,7 +18,7 @@ const close = (a, b, tol) => Math.abs(a - b) <= (tol || 1e-9) * Math.max(1, Math
 function run(c) { c._runGo(); c._flush(); return c._results(); }
 // ---------------------------------------------------------------- the steps (GD6, V14.1)
 { const c = F.mk({}); F.render(c); const L = c._L(), ids = L.steps.map(s => s.id);
-  need(ids.join() === 'windows,draws,gate,summaries,cond,ppc', 'V14.1: the steps: windows of the span, posterior draws, the gate, summaries, conditional distributions, the predictive check: ' + ids);
+  need(ids.join() === 'windows,draws,summaries,cond,gate,ppc', 'V14.1: the steps: windows of the span, posterior draws, summaries, conditional distributions (Inference), then the misspecification check and the predictive check (Checks): ' + ids);
   need(L.steps.filter(s => s.id === 'ppc')[0].route === 'hpc' && /simulator/.test(L.steps.filter(s => s.id === 'ppc')[0].needsWhat), 'V14.6: the predictive check is a step of the HPC route only (needs the simulator)');
   const R = run(c); need(['windows', 'draws', 'gate', 'summaries', 'cond'].every(s => s in R) && !('ppc' in R), 'V14.1: a run here performs every step but the predictive check');
   F.render(c); const st = c._status('ppc'); need(st && /simulator|cluster|HPC/i.test(st.reason || ''), 'V14.6: the predictive check says what it needs: ' + (st && st.reason));
