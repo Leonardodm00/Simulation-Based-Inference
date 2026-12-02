@@ -707,30 +707,27 @@ console.log('the flow\'s box (model):\n  ' + MODEL.join('\n  '));
     r.v.closeProject(); r = R(x, 'V16.5e none'); need(r.v.noProj && r.info.steps === 0 && !r.info.tours.has('flow') && r.info.tours.has('no-project') && r.info.tours.has('np-recent') && !r.info.ids.has('workflows-open'),
       'V16.5e: no project open: no step, the two actions and the recent projects (' + r.info.steps + ' steps)');
     r.v.recentRows.filter((q) => q.name === 'cortical')[0].pick(); r = R(x, 'V16.5e back'); need(r.v.projName === 'cortical' && r.info.steps > 0, 'V16.5a: a recent project chosen opens'); }
-  // (8) V16.7 (D-247): the waves behind the flow -- the canvas flow-bg only with the whole flow of an open project; mounted on the page's
-  // ground, the blurred version, with the palette, the fade and the quiet zones of the circles and the names; motion follows the
-  // switch, reduced motion, a hidden page and a window over the flow; destroyed with the flow (against the stub module)
-  { const BG = (x) => render(TOK, x.renderVals()).ids.has('flow-bg');
-    need(!BG(new M.Component({})) && BG(fresh()) && !BG(fresh({ stage: 'proc' })) && !BG(fresh({ proj: null })), 'V16.7: flow-bg behind the whole flow only (not the logo, a step, no project)');
-    need(/id="flow-bg"[^>]*z-index: -1; pointer-events: none/.test(M.markup) && /data-role="flow-steps" style="position: relative; z-index: 1/.test(M.markup), 'V16.7: under everything of the flow');
-    const W = new Function('DCLogic', M.code + '\nreturn Waves;')(DCLogic); need(typeof W.mount === 'function' && typeof W.behind === 'function' && !!W.palettes, 'V16.7: the waves module inlined (frames/loading/waves.js)');
-    const box = (l, tp, w, h) => ({ getBoundingClientRect: () => ({ left: l, top: tp, width: w, height: h, right: l + w, bottom: tp + h }) });
-    const noop = new Proxy({}, { get: (o, k) => (k in o ? o[k] : () => {}), set: (o, k, v2) => { o[k] = v2; return true; } });
-    const mk = () => { const circles = [box(100, 200, 108, 108), box(400, 200, 108, 108)], texts = [box(80, 330, 150, 60), box(380, 330, 150, 60)];
-      return { clientWidth: 1440, clientHeight: 800, width: 0, height: 0, style: {}, getContext: () => noop, getBoundingClientRect: () => ({ left: 0, top: 60, width: 1440, height: 800 }),
-        parentNode: { querySelectorAll: (q) => /circle/.test(q) ? circles : texts }, circles }; };
-    const x = fresh({ pal: 'rose' }); let v = x.renderVals(); const cv = mk(); v.setFlowBg(cv); const h0 = x._bg, O = () => h0.options();
-    need(cv.__waves === h0 && O().ground === 'page' && O().version === 'C' && O().palette === 'rose' && O().fade >= 60 && O().fade <= 100 && O().motion === true, 'V16.7: mounted on the page\'s ground, version C, the palette, a fade of ' + O().fade + ' px');
-    const Q = O().quiet; need(Q.length === 4 && Math.abs(Q[0].x - 154) < 1e-9 && Math.abs(Q[0].y - 194) < 1e-9 && Math.abs(Q[0].r - 1.3 * 54) < 1e-9 && Q[2].r === 81, 'V16.7: quiet zones: 1.3 radii round each circle, each name\'s half width plus 6');
-    x.setState({ pal: 'olive' }); x.renderVals(); x.componentDidUpdate(); need(O().palette === 'olive', 'V16.7: the palette follows');
-    cv.circles[0] = box(90, 190, 128, 128); x.setState({ hov: 'proc' }); x.renderVals(); x.componentDidUpdate(); need(Math.abs(O().quiet[0].r - 1.3 * 64) < 1e-9, 'V16.7: the quiet zone follows the hovered circle\'s growth');
-    x.setState({ motion: false }); x.componentDidUpdate(); need(O().motion === false, 'V16.7: Motion off: the still frame'); x.setState({ motion: true }); x.componentDidUpdate(); need(O().motion === true, 'V16.7: Motion on again');
-    for (const cover of [{ dlg: 'new' }, { pf: true }, { tourList: true }]) { x.setState(cover); x.componentDidUpdate(); need(x._bgPaused === true, 'V16.7: paused while a window covers the flow ' + JSON.stringify(cover));
-      x.setState({ dlg: null, pf: false, tourList: false }); x.componentDidUpdate(); }
-    need(x._bgPaused === false, 'V16.7: moving again when the flow is uncovered');
-    window.calm = true; h0.draw(); need(h0.t === W.WAVES.T_STILL, 'V16.7: reduced motion: the module\'s still frame'); window.calm = false;
-    // V16.7.3 (the names' contrast against what is behind them, at three instants) is measured in the browser on the real rectangles (make_scen16.py)
-    v.setFlowBg(null); need(!x._bg && !cv.__waves, 'V16.7: destroyed when the flow goes'); x.componentWillUnmount(); }
+  // (8) D-249 (V18, replacing V16.7): ONE canvas page-bg behind everything of the interface, at the page's size; no quiet zone; the
+  // palette and the Motion switch; paused only while a window covers the page whole; destroyed with the page. Against the stub
+  // module (the full-page module does not exist yet): the canvas is hidden while the stub stands in
+  { const i0 = M.markup.indexOf('value="{{ appOn }}"'), i1 = M.markup.indexOf('id="page-bg"'), i2 = M.markup.indexOf('value="{{ projOn }}"', i0);
+    need(i0 > 0 && i1 > i0 && i1 < i2, 'V18: page-bg is the first thing of the interface, outside the flow and the step windows');
+    const has = (x) => !!x.renderVals().appOn;
+    need(!has(new M.Component({})) && has(fresh()) && has(fresh({ stage: 'proc' })) && has(fresh({ proj: null })), 'V18: page-bg with the whole interface (the flow, a step\'s window, no project); not on the opening yet (V18.10)');
+    need(!/flow-bg|quiet/.test(M.markup) && !/quiet:/.test(M.code.slice(M.code.indexOf('_bgFn()'), M.code.indexOf('componentDidMount()'))), 'V18.5: no band and no quiet zone on the page');
+    need(/id="page-bg"[^>]*position: fixed; left: 0; top: 0; width: 100vw; height: 100vh; z-index: 0; pointer-events: none/.test(M.markup), 'V18.1: behind everything, at the page\'s size');
+    const W = new Function('DCLogic', M.code + '\nreturn Waves;')(DCLogic);
+    const x = fresh({ pal: 'rose' }); let v = x.renderVals(); need(v.bgD === (W.stub ? 'none' : 'block'), 'V18: the canvas hidden while the module is a stub (' + (W.stub ? 'stub' : 'module') + ')');
+    const cv = { style: {}, getContext: () => null }; v.setPageBg(cv); const O = () => x._bg.options();
+    need(cv.__waves === x._bg && O().ground === 'page' && O().palette === 'rose' && O().motion === true && !('quiet' in O()), 'V18: mounted on the page\'s ground with the palette, no quiet zone');
+    x.setState({ pal: 'olive' }); x.renderVals(); x.componentDidUpdate(); need(O().palette === 'olive', 'V18: the palette follows');
+    x.setState({ motion: false }); x.componentDidUpdate(); need(O().motion === false, 'V18.7: Motion off: still'); x.setState({ motion: true }); x.componentDidUpdate();
+    x.setState({ pf: true }); x.componentDidUpdate(); need(!x._bgPaused, 'V18.6: a side panel does not cover the page whole: the waves keep moving'); x.setState({ pf: false });
+    for (const cover of [{ dlg: 'new' }, { layoutOpen: true }]) { x.setState(cover); x.componentDidUpdate(); need(x._bgPaused === true, 'V18.6: paused while ' + JSON.stringify(cover) + ' covers the page whole');
+      x.setState({ dlg: null, layoutOpen: false }); x.componentDidUpdate(); need(x._bgPaused === false, 'V18.6: moving again'); }
+    v.setPageBg(null); need(!x._bg && !cv.__waves, 'V18: destroyed with the page'); x.componentWillUnmount();
+    // V18.5: the page's own elements opaque over the waves: the circles filled with the ground, the top bar opaque
+    const fl = fresh().renderVals().flow; need(fl.every((f) => f.bg === 'var(--ground)' || f.bg === 'var(--accent)') && /<header style="[^"]*background: var\(--ground\)/.test(M.markup), 'V18.5: the circles and the top bar opaque'); }
   // (7) every key shown is in the frame's table of proposed keys
   { const shown = new Set(); const PK = new M.Component({}); PK.renderVals(); const TABLE = PK._proposed;
     const states = [{ wf: 'infer', stage: 'proc' }, { wf: 'full', stage: 'sim' }, { wf: 'infer', stage: 'summary' }, { wf: 'infer', stage: 'flow', pf: true, layer: 'author' }, { wf: 'infer', stage: 'flow', dlg: 'new', nf: { name: '', parent: '' } }];

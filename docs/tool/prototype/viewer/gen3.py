@@ -296,15 +296,6 @@ ANIM_WHAT = {"proc": "the trace is drawn from left to right while the four bars 
              "run": "the play mark is traced round from its first corner",
              "results": "the stem grows, then the three branches fan out and their ends appear",
              "summary": "the page is outlined, then its three lines are written one after the other"}
-def waves_js():
-    """The waves module (D-247, V16.7): frames/loading/waves.js with its palettes, as gen_loading gives it (read only)."""
-    sys.path.insert(0, os.path.join(PROTO, "loading"))
-    import gen_loading
-    js = gen_loading.waves_script()
-    assert "</script" not in js and "{{" not in js
-    return js
-
-
 def anim_data():
     """ANIM for the frame: {step: {ms, parts: [{i, d, kind, t0, t1}]}}."""
     return dict((k, {"ms": ms, "parts": [{"i": i, "d": d, "kind": kd, "t0": a, "t1": b} for i, (d, kd, a, b) in enumerate(parts)]}) for k, (ms, parts) in ANIM.items())
@@ -1009,9 +1000,13 @@ const NAMES = __NAMES__;
 const SYNTH = __SYNTH__;
 const LOGO = __LOGO__;
 const ANIMP = __ANIM__;
-// D-247 (V16.7): the waves behind the flow of steps: frames/loading/waves.js (another implementer's module, read only),
-// inlined here with its palettes by gen_loading.waves_script() -- global Waves
-/*WAVES*/
+// D-249 (V18; it replaces V16.7): the waves fill the WHOLE page behind everything (canvas page-bg). The full-page module
+// (frames/loading/waves.js with full-page mounting, setFocus, absorb) does not exist yet: until it does, a stub with the
+// same interface that draws nothing, and the canvas stays hidden. The switch is this one line (gen_loading.waves_script()):
+const Waves = { stub: true, mount(canvas, opts) { const h = { opts: Object.assign({}, opts), calls: [], canvas };
+  const rec = (k, f) => (x) => { h.calls.push([k, x]); if (f) h.opts[f] = x; };
+  return { setPalette: rec('setPalette', 'palette'), setMotion: rec('setMotion', 'motion'), pause: rec('pause', 'paused'), resize: rec('resize'), setTime: rec('setTime', 'at'),
+    destroy: rec('destroy'), options: () => h.opts, _h: h }; } };
 // D-246 (U4): the example's names in ONE table (until the kit's illustrative_project.json replaces it): the project, the
 // recent ones, the folders the dialogs list, the labelled batches with their recordings, the banks of simulations, other
 // folders offered when a source is added, the model file, the first export set. Every path is an example path.
@@ -2049,7 +2044,7 @@ const flowNodes = stageDefs.map((q, i) => { const S2 = stOf(q[0]), b = BADGE[S2.
     parts: ANIMP[k].parts, icoRef: this._icoRefFn(k), anim: big && S2.code !== 'blocked' ? 'on' : 'off',
     size: big ? DIAM + 'px' : '14px', bw: big ? '2.5px' : '1.5px', connH: big ? '2px' : '1px',
     lead: two && i === 0 ? 'block' : 'none', tail: two && i === stageDefs.length - 1 ? 'block' : 'none', siHere: two && xpOn && i === stageDefs.length - 1, brkD: two && i === brk ? 'block' : 'none',
-    row: two && i >= brk ? 1 : 0, bg: i === idx ? 'var(--accent)' : 'transparent', dotO: (!big && i > idx) ? '0.5' : '1',
+    row: two && i >= brk ? 1 : 0, bg: i === idx ? 'var(--accent)' : 'var(--ground)', dotO: (!big && i > idx) ? '0.5' : '1',
     numO: big ? 1 : 0, textO: big ? 1 : 0, textW: big ? GEO.textW + 'px' : '0px', textH: big ? (GEO.nameLh + 3 * GEO.descLh) + 'px' : '0px',
     conn: i === 0 ? 'none' : 'block', connBg: two && i === brk ? 'transparent' : 'var(--muted)', connRole: two && i === brk ? 'row-blank' : 'conn', connW: big ? GEO.connW.toFixed(1) + 'px' : '16px', connTop: big ? (GEO.padY + RAD - 1) + 'px' : '0px',
     st: S2.code, stWord: S2.word, stReason: S2.reason, bBg: b[0], bFg: b[1],
@@ -2194,7 +2189,7 @@ const out = {
   splashOn: !s.entered, appOn: !!s.entered, setLogo: this._setLogoFn(), skip: (ev) => { if (ev && ev.stopPropagation) ev.stopPropagation(); this._enter(); },
   startD: s.lgCalm ? 'inline-flex' : 'none', skipD: s.lgCalm ? 'none' : 'inline-flex', replay: () => { this._lgClock = 0; this.setState({ entered: false, setOpen: false, lgCalm: false }); },
   // the explanations (shared/explain_rt.js explainFor at the current layer) in the inspector
-  ex: this._exAll(), exOn: !!s.ex, exX: s.ex ? '0%' : '108%', exO: s.ex ? 1 : 0, exHidden: s.ex ? 'false' : 'true', closeEx: () => this.setState({ ex: null }),
+  ex: this._exAll(), exOn: !!s.ex, exX: s.ex ? '0%' : '108%', exVis: s.ex ? 'visible' : 'hidden', exO: s.ex ? 1 : 0, exHidden: s.ex ? 'false' : 'true', closeEx: () => this.setState({ ex: null }),
   exName: exv.name, exNameSegs: this._segs(exv.name), exNamePlain: this._plain(exv.name), exUnit: exv.unit ? 'unit: ' + exv.unit : '', exLayer: layer.charAt(0).toUpperCase() + layer.slice(1) + ' level of detail',
   exSecs: exv.sections.map((q) => ({ label: q.label, segs: this._segs(q.text) })),
   // the folders and the model file (named in the steps that use them), the optional project file and its panel
@@ -2203,7 +2198,7 @@ const out = {
   pfileLabel: pfile ? 'yes' : 'no', togglePfile: () => this.setState({ pfile: !pfile }), exCfg: this._ex('config_file'),
   listNote: (syn ? 'What the tool would list: the synthetic project’s folder layout, as its bank builder writes it (illustrative listing).' : 'What the tool would list (illustrative listing).')
     + (lvlR >= 2 ? ' Listing a folder in the tool is proposed, not built.' : ''),
-  pfParts, pfCount, pfX: s.pf ? '0%' : '108%', pfO: s.pf ? 1 : 0, pfHidden: s.pf ? 'false' : 'true', pfPressed: s.pf ? 'true' : 'false',
+  pfParts, pfCount, pfX: s.pf ? '0%' : '108%', pfVis: s.pf ? 'visible' : 'hidden', pfO: s.pf ? 1 : 0, pfHidden: s.pf ? 'false' : 'true', pfPressed: s.pf ? 'true' : 'false',
   togglePf: () => this.setState({ pf: !s.pf, tourList: false, setOpen: false, ex: null }), closePf: () => this.setState({ pf: false }),
   // the Run step
   dRoute: d('route', 'flex'), oRoute: pos('route'), routeLocal: route === 'local', routeCluster: route === 'cluster', routeNone: !route, exRoute: this._ex('run_route'),
@@ -2250,7 +2245,7 @@ const out = {
   resNote: inWf('run') ? 'The networks are trained by the Run step’s whole chain.' : 'The networks are those of the model file chosen here.', hovOn: !!hovS, hovOff: !hovS, hovStep: hovK ? nameOf(hovK) : '', hovWord: hovS ? hovS.word : '', hovReason: hovS ? hovS.reason : '',
   hovCompact: !!hovS && !big, hovBig: !!hovS && big,
   tourItems, tourData: nm(TOURS.data), toggleTours: () => this.setState({ tourList: !s.tourList, setOpen: false }), closeTours: () => this.setState({ tourList: false }),
-  tlX: s.tourList ? '0%' : '108%', tlO: s.tourList ? 1 : 0, tlHidden: s.tourList ? 'false' : 'true', tlPressed: s.tourList ? 'true' : 'false',
+  tlX: s.tourList ? '0%' : '108%', tlVis: s.tourList ? 'visible' : 'hidden', tlO: s.tourList ? 1 : 0, tlHidden: s.tourList ? 'false' : 'true', tlPressed: s.tourList ? 'true' : 'false',
   tcD: tv.on ? 'flex' : 'none', tcHidden: tv.on ? 'false' : 'true', tcTitle: tv.title, tcCount: tv.count, tcStep: tv.stepTitle, tcText: tv.text,
   tcWaitD: tv.waiting ? 'block' : 'none', tcDoD: tv.hasAction ? 'block' : 'none', tcBackO: tv.isFirst ? 0.4 : 1, tcNextO: tv.canNext ? 1 : 0.4,
   tcNextDis: tv.canNext ? 'false' : 'true', tcNextLabel: tv.isLast ? 'Finish' : 'Next', tcLayer: layer.charAt(0).toUpperCase() + layer.slice(1), tcMiss: tv.on && layer === 'author' && !!s.ringMiss ? 'Target not found: ' + s.ringMiss : '', tcMissOn: tv.on && layer === 'author' && !!s.ringMiss,
@@ -2327,7 +2322,7 @@ const out = {
   ofNoPf: !!ofPath && !badPath(of.path, 'p') && ofKind !== 'project', ofDis: ofErr ? 'true' : 'false', openO: ofErr ? 0.45 : 1, openGo, fromFile: () => openNew(true),
   ofDirs: dirRows((d2) => this.setState({ of: { path: d2, tried: false } })),
   // V16.3: the sources
-  bgOn: big && !noProj, setFlowBg: this._bgFn(),
+  setPageBg: this._bgFn(), bgStub: Waves.stub ? 'true' : 'false', bgD: Waves.stub ? 'none' : 'block',
   srcRecs, srcSims, sameLine: 'All sources are processed with the same settings.',
   // V16.4: the Summary
   sumBatches, sumShow, sumRows, setTabs, setEd, setOn: !!setEd, setNone: !setEd, addSet, setCount: sets.length + (sets.length === 1 ? ' set' : ' sets'),
@@ -2494,38 +2489,26 @@ _tourLoop() { if (this._tlRaf || typeof window === 'undefined' || !window.reques
   const f = () => { this._tlRaf = null; const s = this.state || {}; if (!s.tour || !this._root || (typeof document !== 'undefined' && document.hidden)) return;
     this._tourMeasure(); this._tlRaf = window.requestAnimationFrame(f); };
   this._tlRaf = window.requestAnimationFrame(f); }
-// D-247 (V16.7): the canvas flow-bg behind the flow -- mounted with the flow (never with the logo, a step's window or no
-// project), on the page's own ground, the palette's ramps, the blurred version, fading over its last 80 px; its quiet zones
-// are the circles (1.3 radii, the grown radius on hover) and the names' boxes, measured on mount, on resize and when the
-// hovered circle changes; it moves only with Motion on, no reduced motion, the page shown and no window over the flow
-_bgFn() { if (!this._bgF) this._bgF = (el) => { if (el === this._bgEl) return; if (this._bg) { this._bg.destroy(); this._bg = null; } if (this._bgEl) this._bgEl.__waves = null; this._bgEl = el || null; this._bgPaused = false;
-    if (el) { const st = this._bgState(); this._bg = Waves.mount(el, { palette: st.palette, ground: 'page', version: 'C', quiet: this._bgQuiet(), motion: st.motion, fade: 80 });
-      if (st.covered) { this._bg.pause(true); this._bgPaused = true; } el.__waves = this._bg;   // the handle on the canvas: for the screenshots' setTime and the contrast measure
-      this._bgKey = JSON.stringify(st); this._bgLive(); } };
+// D-249 (V18): the canvas page-bg behind everything of the page, at the page's size -- mounted with the interface, on the
+// page's own ground; NO quiet zone anywhere on the page (no halo: legibility comes from the whole background's blur and veil,
+// the module's, and from the page's own opaque elements); it moves only with Motion on (the module stills itself under
+// reduced motion and while the page is hidden); it pauses while a window covers the page whole (a dialog, the layouts editor)
+_bgFn() { if (!this._bgF) this._bgF = (el) => { if (el === this._bgEl) return; if (this._bg) { this._bg.destroy(); this._bg = null; } if (this._bgEl) this._bgEl.__waves = null;
+    this._bgEl = el || null; this._bgPaused = false;
+    if (el) { const st = this._bgState(); this._bg = Waves.mount(el, { palette: st.palette, ground: 'page', motion: st.motion });
+      if (st.covered) { this._bg.pause(true); this._bgPaused = true; } el.__waves = this._bg; this._bgPrev = st;
+      if (!this._bgOn && typeof window !== 'undefined' && window.addEventListener) { this._bgOn = true; this._bgResize = () => { if (this._bg) this._bg.resize(); }; window.addEventListener('resize', this._bgResize); } } };
   return this._bgF; }
-_bgState() { const s = this.state || {}, covered = !!(s.dlg || s.pf || s.tourList || s.ex || s.layoutOpen || s.cfg);
-  return { palette: this._palNow || s.pal || this.props.palette || 'forest', motion: s.motion !== false, covered, hov: s.hov || '' }; }
-_bgQuiet() { const el = this._bgEl; if (!el || !el.getBoundingClientRect || !el.parentNode || !el.parentNode.querySelectorAll) return [];
-  const R0 = el.getBoundingClientRect(), out = [];
-  Array.prototype.slice.call(el.parentNode.querySelectorAll('[data-role=circle]')).forEach((c) => { const r = c.getBoundingClientRect(); if (!r.width) return;
-    out.push({ x: r.left - R0.left + r.width / 2, y: r.top - R0.top + r.height / 2, r: 1.3 * r.width / 2 }); });
-  Array.prototype.slice.call(el.parentNode.querySelectorAll('[data-role=step-text]')).forEach((c) => { const r = c.getBoundingClientRect(); if (!r.width) return;
-    out.push({ x: r.left - R0.left + r.width / 2, y: r.top - R0.top + r.height / 2, r: r.width / 2 + 6 }); });   // the module's advice: half the name's width plus 6
-  return out; }
-_bgLive() { if (this._bgOn || typeof window === 'undefined' || !window.addEventListener) return; this._bgOn = true;
-  this._bgResize = () => { if (this._bg) { this._bg.resize(); this._bg.setQuiet(this._bgQuiet()); } }; window.addEventListener('resize', this._bgResize); }
+_bgState() { const s = this.state || {}; return { palette: this._palNow || s.pal || this.props.palette || 'forest', motion: s.motion !== false, covered: !!(s.dlg || s.layoutOpen) }; }
 _bgOff() { if (this._bg) { this._bg.destroy(); this._bg = null; } if (this._bgEl) this._bgEl.__waves = null; this._bgEl = null;
-  if (this._bgOn && typeof window !== 'undefined' && window.removeEventListener) window.removeEventListener('resize', this._bgResize);
-  this._bgOn = false; }
-_bgSync(force) { if (!this._bg) return; const st = this._bgState(), o = this._bgPrev || {}; this._bgPrev = st;
+  if (this._bgOn && typeof window !== 'undefined' && window.removeEventListener) window.removeEventListener('resize', this._bgResize); this._bgOn = false; }
+_bgSync() { if (!this._bg) return; const st = this._bgState(), o = this._bgPrev || {}; this._bgPrev = st;
   if (st.palette !== o.palette) this._bg.setPalette(st.palette); if (st.motion !== o.motion) this._bg.setMotion(st.motion);
-  if (st.covered !== o.covered) { this._bg.pause(st.covered); this._bgPaused = st.covered; }
-  if (st.hov !== o.hov || force) this._bg.setQuiet(this._bgQuiet()); }
+  if (st.covered !== o.covered) { this._bg.pause(st.covered); this._bgPaused = st.covered; } }
 componentDidMount() { this._tourMeasure(); }
 componentDidUpdate() {
 const s = this.state || {};
-if (this._bg && !this._bgPrev) this._bgPrev = JSON.parse(this._bgKey || '{}');
-this._bgSync(false);
+this._bgSync();
 this._setKeys();
 const k = s.tour ? [s.tour.id, s.tour.i, s.stage, s.dlg || '', !!s.pjOpen, s.proj === null, JSON.stringify(s.srcs || null).length, JSON.stringify(s.sum || null), JSON.stringify(s.sets || null).length, s.layer, s.wf, !!s.setOpen, !!s.cfg, s.info, !!s.layoutOpen, s.layStage, (s.path || []).length, !!s.ran, s.ex || '', !!s.pf, s.route || '', !!s.rsRun, JSON.stringify(s.rsDone || {}), JSON.stringify(s.cl || {}), !!s.pfile, s.xp !== false, s.motion !== false, s.hov || '', s.archEx || ''].join('|') : '';
 if (k === this._stepKey) return;
@@ -2709,14 +2692,14 @@ def interactive(pal):
           .replace("__TOUR_METHODS__", TOUR_METHODS.strip()).replace("__NAMES__", json.dumps(NAMES, separators=(",", ":")))
           .replace("__SYNTH__", json.dumps(SYNTH, separators=(",", ":"))).replace("__LOGO__", json.dumps(LOGO, separators=(",", ":")))
           .replace("__EXIDS__", json.dumps(EXIDS["groups"], separators=(",", ":")))
-          .replace("/*WAVES*/", waves_js()).replace("__ANIM__", json.dumps(anim_data(), separators=(",", ":"))).replace("__SUBTAB__", json.dumps([[a, b, c] for a, b, c, _ in SUBICON_TABLE], separators=(",", ":"), ensure_ascii=True))
+          .replace("__ANIM__", json.dumps(anim_data(), separators=(",", ":"))).replace("__SUBTAB__", json.dumps([[a, b, c] for a, b, c, _ in SUBICON_TABLE], separators=(",", ":"), ensure_ascii=True))
           .replace("/*SPACE*/", _slice(_read(os.path.join(BUILDER, "space.js")), "function builderSpace("))
           .replace("/*TOUR_RT*/", _slice(_read(os.path.join(PROTO, "shared", "tour_rt.js")), "function tourList("))
           .replace("/*EXPLAIN_RT*/", _slice(_read(os.path.join(PROTO, "shared", "explain_rt.js")), "function explainFor("))
           .replace("/*EXPLAIN_DB*/", json.dumps(explain_db(), separators=(",", ":"), ensure_ascii=False))
           .replace("/*TOURS*/", json.dumps(json.loads(_read(TOURS_PATH)), separators=(",", ":"), ensure_ascii=False)))
     for tok in ("/*SPACE*/", "/*TOUR_RT*/", "/*EXPLAIN_RT*/", "/*EXPLAIN_DB*/", "/*TOURS*/", "__SPIKES__", "__MEMBER__", "__T__", "__LOGO_METHODS__", "__PAL__",
-                "__TOKENS__", "__ICONS__", "__PREV__", "__TOUR_METHODS__", "__NAMES__", "__SYNTH__", "__LOGO__", "__EXIDS__", "__ANIM__", "__SUBTAB__", "/*WAVES*/"):
+                "__TOKENS__", "__ICONS__", "__PREV__", "__TOUR_METHODS__", "__NAMES__", "__SYNTH__", "__LOGO__", "__EXIDS__", "__ANIM__", "__SUBTAB__"):
         assert tok not in js, "a placeholder is left: " + tok
     assert "{{" not in js and "</script" not in js, "the logic holds a hole or a script end"
     dflt = G.PALETTES[pal]
@@ -2792,7 +2775,7 @@ def interactive(pal):
     # the top bar (D-232, V1; D-242, V16.5a): the project control at the left; at the right the workflow control immediately
     # beside "Project file", then Tutorials, the layer's name and the gear. With no project open, neither the workflow nor
     # the project file
-    header = ('<header style="position: relative; z-index: {{ hdrZ }}; display: flex; flex-wrap: nowrap; align-items: center; gap: 8px 20px; padding: 8px 40px; border-bottom: 1px solid var(--line)">'
+    header = ('<header style="position: relative; z-index: {{ hdrZ }}; background: var(--ground); display: flex; flex-wrap: nowrap; align-items: center; gap: 8px 20px; padding: 8px 40px; border-bottom: 1px solid var(--line)">'
               '<div style="flex: none; font-size: 15px; font-weight: 600; letter-spacing: 0.01em">sbitool</div>'
               + pjbtn + '<span class="hsrc" style="flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; color: var(--muted)">'
               '<span data-tour="header-source" style="color: var(--ink)">{{ srcLabel }}</span></span><div style="flex-grow: 1"></div>'
@@ -3056,7 +3039,7 @@ def interactive(pal):
               '<span style="font-family: ' + G.MONO + '; font-size: 11px; color: var(--muted); overflow-wrap: anywhere">{{ rp.dir }}</span></span></button></sc-for></div></sc-if></section></sc-if>')
     tours = ('<aside class="menu" data-tour="tour-list" aria-label="Tutorials" aria-hidden="{{ tlHidden }}" style="position: absolute; top: 61px; right: 0; bottom: 0; '
              'width: 360px; max-width: 92%; z-index: 8; box-sizing: border-box; overflow-y: auto; padding: 22px 26px 28px; background: var(--surface); '
-             'border-left: 1px solid var(--line); transform: translateX({{ tlX }}); opacity: {{ tlO }}; display: flex; flex-direction: column; gap: 10px">'
+             'border-left: 1px solid var(--line); transform: translateX({{ tlX }}); opacity: {{ tlO }}; visibility: {{ tlVis }}; transition: transform .35s cubic-bezier(.2,.7,.2,1), opacity .35s ease, visibility .35s; display: flex; flex-direction: column; gap: 10px">'
              '<div style="display: flex; align-items: center"><h2 style="margin: 0; font-size: 18px; font-weight: 600">Tutorials</h2>'
              '<div style="flex-grow: 1"></div>' + icon_button(ICONS["close"], "Close the tutorials", "closeTours") + '</div>'
              + G.t("{{ tourData }}", 13, "muted")
@@ -3073,7 +3056,7 @@ def interactive(pal):
                   '<sc-if value="{{ sg.sup }}" hint-placeholder-val="{{ false }}"><sup>{{ sg.t }}</sup></sc-if></sc-for>')
     inspector = ('<aside class="menu" data-tour="explain-panel" aria-label="Explanation" aria-hidden="{{ exHidden }}" style="position: absolute; top: 61px; right: 0; bottom: 0; '
                  'width: 380px; max-width: 92%; z-index: 8; box-sizing: border-box; overflow-y: auto; padding: 22px 26px 28px; background: var(--surface); '
-                 'border-left: 1px solid var(--line); transform: translateX({{ exX }}); opacity: {{ exO }}; display: flex; flex-direction: column; gap: 10px">'
+                 'border-left: 1px solid var(--line); transform: translateX({{ exX }}); opacity: {{ exO }}; visibility: {{ exVis }}; transition: transform .35s cubic-bezier(.2,.7,.2,1), opacity .35s ease, visibility .35s; display: flex; flex-direction: column; gap: 10px">'
                  '<div style="display: flex; align-items: center"><h2 aria-label="{{ exNamePlain }}" style="margin: 0; font-size: 18px; font-weight: 600">' + segs_markup("exNameSegs", "hs") + '</h2>'
                  '<div style="flex-grow: 1"></div>' + icon_button(ICONS["close"], "Close the explanation", "closeEx", tour="explain-close") + '</div>'
                  + G.t("{{ exUnit }}", 12, "muted") + G.t("{{ exLayer }}", 12, "muted")
@@ -3082,7 +3065,7 @@ def interactive(pal):
                  '<p style="margin: 0; font-size: 14px; line-height: 1.55">' + seg_render + '</p></div></sc-for></aside>')
     pfpanel = ('<aside class="menu" data-tour="pf-panel" aria-label="Project file" aria-hidden="{{ pfHidden }}" style="position: absolute; top: 61px; right: 0; bottom: 0; '
                'width: 360px; max-width: 92%; z-index: 8; box-sizing: border-box; overflow-y: auto; padding: 22px 26px 28px; background: var(--surface); '
-               'border-left: 1px solid var(--line); transform: translateX({{ pfX }}); opacity: {{ pfO }}; display: flex; flex-direction: column; gap: 10px">'
+               'border-left: 1px solid var(--line); transform: translateX({{ pfX }}); opacity: {{ pfO }}; visibility: {{ pfVis }}; transition: transform .35s cubic-bezier(.2,.7,.2,1), opacity .35s ease, visibility .35s; display: flex; flex-direction: column; gap: 10px">'
                '<div style="display: flex; align-items: center"><h2 style="margin: 0; font-size: 18px; font-weight: 600">Project file</h2>'
                '<div style="flex-grow: 1"></div>' + icon_button(ICONS["close"], "Close the project file", "closePf", tour="pf-close") + '</div>'
                # D-242 (V16.5f): where the file is, the project folder's tree, then the file growing as each step writes its part. The
@@ -3102,7 +3085,7 @@ def interactive(pal):
                '<span style="font-size: 11px; color: var(--muted)">Proposed keys</span>'
                '<sc-for list="{{ proposedRows }}" as="pk2" hint-placeholder-count="6"><code style="font-family: ' + G.MONO + '; font-size: 11px">{{ pk2.k }}</code></sc-for></div></sc-if>'
                + '<p data-role="pf-parts" style="margin: 0; font-size: 14px; font-weight: 600">{{ pfCount }}</p>'
-               '<sc-for list="{{ pfParts }}" as="pp" hint-placeholder-count="5"><div style="display: flex; align-items: center; gap: 12px; min-height: 44px; '
+               '<sc-for list="{{ pfParts }}" as="pp" hint-placeholder-count="5"><div style="display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 6px 0; box-sizing: border-box; '
                'border-top: 1px solid var(--line); opacity: {{ pp.o }}"><span aria-hidden="true" class="dot" style="flex: none; width: 10px; height: 10px; border-radius: 50%; '
                'border: 1.5px solid var(--accent); background: {{ pp.mark }}"></span><span style="flex: 1 1 auto"><span style="display: block; font-size: 14px; font-weight: 600">{{ pp.label }}</span>'
                '<span style="display: block; font-size: 12px; color: var(--muted)">{{ pp.from }}</span></span><span style="font-size: 12px">{{ pp.state }}</span></div></sc-for>'
@@ -3510,10 +3493,6 @@ def interactive(pal):
                '<div style="display: {{ stepUi }}; align-items: center">' + icon_button("M4 5h5v5H4zM11 10h5v5h-5zM9 7.5h4.5V10", "Show the whole flow", "home", tour="flow-home") + '</div>'
                # D-247 (V16.7): the waves behind the flow of steps, and only there (not in a step's row of dots)
                '<div data-role="flow-steps" style="position: relative; z-index: 1; display: flex; flex-wrap: wrap; align-items: {{ flowAlign }}; justify-content: center; gap: {{ flowGap }}">'
-               # D-247 (V16.7): the waves, a BAND across the page behind the circles, their names and lines (the module frames a band
-               # closer and draws fewer dots): the steps' box plus 80 px above and 50 px below, the page's full width; under the steps
-               '<sc-if value="{{ bgOn }}" hint-placeholder-val="{{ true }}"><canvas id="flow-bg" ref="{{ setFlowBg }}" aria-hidden="true" style="position: absolute; left: 50%; top: -80px; bottom: -50px; '
-               'width: 100vw; transform: translateX(-50%); z-index: -1; pointer-events: none; display: block"></canvas></sc-if>'
                '<sc-for list="{{ flow }}" as="fl" hint-placeholder-count="7">'
                # the full pipeline in two rows of three (D-240, V11.1): a blank before the first step and after the last, a stub
                # at the end of the first row and at the start of the second, and the break between them (its height is the rows' gap)
@@ -3661,7 +3640,11 @@ def interactive(pal):
                '<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px">' + text_button("{{ setEd.saveLabel }}", "setEd.save", primary=True, extra=' data-role="set-save"')
                + text_button("Remove the set", "setEd.remove", extra=' data-role="set-remove"') + '</div></div></div></sc-if></div>'
                + "</section>")
-    # the first page: the logo alone on the palette's ground (D-197, H); nothing of the interface is rendered with it
+    # the first page: the logo alone on the palette's ground (D-197, H); nothing of the interface is rendered with it.
+    # D-249 (V18.10): the present opening -- this markup and the component's _setLogoFn / _enter -- is ONE piece, replaced
+    # whole by the sequence of V18 (loading on the sharp waves, the logo absorbed, the page racking to blur)
+    def opening():
+        return splash
     splash = ('<sc-if value="{{ splashOn }}" hint-placeholder-val="{{ true }}"><div class="viewer {{ palClass }}" style="position: relative; box-sizing: border-box; '
               'min-height: 100vh; padding: 40px 24px; font-family: ' + G.SANS + '; background: var(--ground); color: var(--ink); display: flex; flex-direction: column; '
               'align-items: center; justify-content: center; gap: 18px">' + logo_canvas(520, "setLogo")
@@ -3671,9 +3654,12 @@ def interactive(pal):
               'background: transparent; color: var(--muted); font-family: ' + G.SANS + '; font-size: 13px; cursor: pointer">Skip</button>'
               '<button type="button" onClick="{{ skip }}" class="ib" style="display: {{ startD }}; min-height: 44px; padding: 0 22px; border: 1px solid var(--accent); border-radius: 22px; '
               'background: var(--accent); color: var(--on-accent); font-family: ' + G.SANS + '; font-size: 14px; cursor: pointer">Start</button></div></div></sc-if>')
-    body = (splash + '<sc-if value="{{ appOn }}" hint-placeholder-val="{{ true }}"><div class="viewer {{ palClass }}" ref="{{ setRoot }}" style="position: relative; overflow: clip; font-family: %s; background: var(--ground); color: var(--ink); min-height: 100vh">'
+    body = (opening() + '<sc-if value="{{ appOn }}" hint-placeholder-val="{{ true }}"><div class="viewer {{ palClass }}" ref="{{ setRoot }}" style="position: relative; overflow: clip; font-family: %s; background: var(--ground); color: var(--ink); min-height: 100vh">'
+            # D-249 (V18): the waves behind everything, at the page's size (hidden while the module is a stub)
+            '<canvas id="page-bg" ref="{{ setPageBg }}" aria-hidden="true" data-stub="{{ bgStub }}" style="position: fixed; left: 0; top: 0; width: 100vw; height: 100vh; z-index: 0; '
+            'pointer-events: none; display: {{ bgD }}"></canvas><div style="position: relative; z-index: 1">'
             '%s%s%s<sc-if value="{{ projOn }}" hint-placeholder-val="{{ true }}"><main style="padding: {{ mainPad }}; max-width: 1240px; margin: 0 auto; box-sizing: border-box; display: flex; flex-direction: column; gap: 28px">'
-            '%s<div style="order: {{ oRow }}; display: flex; flex-wrap: wrap; gap: 36px 56px">%s%s</div>%s%s%s%s%s%s%s%s</main></sc-if></div></sc-if>'
+            '%s<div style="order: {{ oRow }}; display: flex; flex-wrap: wrap; gap: 36px 56px">%s%s</div>%s%s%s%s%s%s%s%s</main></sc-if></div></div></sc-if>'
             % (G.SANS, header, menu + wfmenu + pjmenu + tours + inspector + pfpanel + sheet + layoutwin + newdlg + opendlg + ring + coach,
                '<sc-if value="{{ projOn }}" hint-placeholder-val="{{ true }}">' + flowbar + topbar + '</sc-if>' + noproj, "", "", "", proc, results, "", "", "", "", "",
                summary + job + arch + route))
