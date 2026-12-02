@@ -49,10 +49,10 @@ walk = {'frame': FRAME, 'sizes': ['1440x900'], 'steps': [
     {'click': 'text:Overview'}, S('x-more-disabled', click='tour:more-hist'), {'key': 'Escape'},
     S('x-tools-preset', click='text:Probe and rows'),
     S('x-tool-open', click='tour:tool-rate-pick'),
-    S('x-regions', click='tour:tool-probe-pick-regions'),
+    S('x-regions', click='tour:tool-picker-regions'),
     S('x-row-hover', eval="(function(){var c=%s;c.kitHover('r2');return 1})()" % I),
     S('x-select-region', click='tour:row-regions-r3'),
-    S('x-exclude', click='tour:act-probe-pick-exclude'),
+    S('x-exclude', click='tour:act-picker-exclude'),
     {'key': 'Escape'}, {'key': 'Escape'},
     S('x-companions', click='tour:expand-rate'),
     {'click': 'tour:expand-rate'},
@@ -72,7 +72,7 @@ for L in ('guided', 'standard', 'expert', 'author'):
         S('runpanel', click='tour:run-open'), {'key': 'Escape'},
         S('settings', click='tour:settings-open'), {'key': 'Escape'},
         S('expanded', click='tour:expand-cloud'), {'click': 'tour:expand-cloud'},
-        S('x-tools', click='text:Probe and rows'), S('x-tool-open', click='tour:tool-rate-pick'), S('x-regions', click='tour:tool-probe-pick-regions'), {'key': 'Escape'}, {'key': 'Escape'},
+        S('x-tools', click='text:Probe and rows'), S('x-tool-open', click='tour:tool-rate-pick'), S('x-regions', click='tour:tool-picker-regions'), {'key': 'Escape'}, {'key': 'Escape'},
         S('x-companions', click='tour:expand-rate')]}
     json.dump(sc, open(HERE + 'sc_%s.json' % L, 'w'), indent=1)
 print('written', HERE)
