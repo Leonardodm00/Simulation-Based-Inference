@@ -1,4 +1,4 @@
-// The Posteriors layout's computations (Posteriors.dc.html; contract V10). Pure functions; no "{{" and no closing
+// The Posteriors layout's computations (Posteriors.dc.html; contract V10). Pure functions; no double braces and no closing
 // script tag (inlined by gen_post.py). The data are the frame's ILLUSTRATIVE model (post_data.py): the page draws its
 // posterior samples from it with a seeded generator that post_data.py replays bit for bit in its integer part, and
 // every number drawn is computed here from those draws with the estimator the note names:
@@ -102,15 +102,86 @@ function postCore(D) {
     rows.forEach(function (w) { var d = windowDraws(ex, w, seed, nPost); for (var i = 0; i < d.length; i++) { pooled.push(d[i]); mem[Math.floor(i / per)].push(d[i]); }
       var s = summary(d); perWin.push({ w: w, c: ex.windows[w].c, k: ex.windows[w].k, t0: ex.windows[w].t0, q05: s.q05, q50: s.q50, q95: s.q95, contraction: s.contraction }); });
     if (!pooled.length) return null;
-    var S = summary(pooled), Cv = covariance(pooled), R = corrOf(Cv), E = eigh(Cv), order = [];
+    // correlations in the unconstrained coordinates z = logit(u) (where the posterior is a Gaussian mixture); the stiff and
+    // sloppy directions in log-parameters where the prior's range is positive (else the value over the prior's width)
+    var Z = pooled.map(function (r) { return r.map(logit); }), LP = pooled.map(function (r) { return r.map(function (u, j) { return logpar(u, j); }); });
+    var S = summary(pooled), R = corrOf(covariance(Z)), E = eigh(covariance(LP)), order = [];
     for (var j = 0; j < P; j++) order.push(j); order.sort(function (a, b) { return S.contraction[b] - S.contraction[a] || a - b; });
     var members = mem.map(function (rs) { var s = summary(rs); return { q05: s.q05, q50: s.q50, q95: s.q95 }; });
     var g = D.gate, gate = rows.map(function (w) { var c = ex.gate_c[w], p = pValue(c, g.null_c); return { w: w, c: ex.windows[w].c, k: ex.windows[w].k, t0: ex.windows[w].t0, T: c / (M * g.n_rank), p: p, flag: p < g.alpha }; });
-    return { ex: exKey, seed: seed, nPost: nPost, span: span.slice(), rows: rows, pooled: pooled, S: S, cov: Cv, corr: R, eig: E, order: order, aoe: aoe(R), perWin: perWin, members: members, gate: gate,
+    return { ex: exKey, seed: seed, nPost: nPost, span: span.slice(), rows: rows, pooled: pooled, S: S, corr: R, eig: E, order: order, aoe: aoe(R), perWin: perWin, members: members, gate: gate,
       nFlag: gate.filter(function (q) { return q.flag; }).length }; }
   function coverage(exKey) { var cal = D.ex[exKey].cal; return D.betas.map(function (b) { var k = 0; cal.forEach(function (a) { if (a <= b) k++; }); return k / cal.length; }); }
   function band() { var n = D.n_cal; return { lo: D.betas.map(function (b) { return binomPpf(0.025, n, b) / n; }), hi: D.betas.map(function (b) { return binomPpf(0.975, n, b) / n; }) }; }
-  return { rng: rng, streamSeed: streamSeed, windowDraws: windowDraws, quantileS: quantileS, sorted: sorted, summary: summary, covariance: covariance, corrOf: corrOf, eigh: eigh, aoe: aoe,
+  // ------------------------------------------------------------------ the model's coordinates
+  function logit(u) { return Math.log(u / (1 - u)); }
+  function phys(u, j) { var m = D.model[j], lo = m.range[0], hi = m.range[1]; return m.log ? lo * Math.pow(hi / lo, u) : lo + u * (hi - lo); }
+  function logpar(u, j) { var m = D.model[j], lo = m.range[0], hi = m.range[1]; return lo > 0 ? Math.log(phys(u, j)) : phys(u, j) / (hi - lo); }
+  // ------------------------------------------------------------------ the posterior's own density: a Gaussian mixture in z
+  // the pooled posterior over the windows `rows` is exactly the mixture, equal weights, of the Gaussians of every window w
+  // and network m: mean mu_w + ms_w dm_m, covariance L L^T of the window's class (post_data.py mixture)
+  function cholInv(L) { var n = L.length, I = [], i, j, k; for (i = 0; i < n; i++) { I.push(new Array(n).fill(0)); }
+    for (j = 0; j < n; j++) { for (i = j; i < n; i++) { var s = i === j ? 1 : 0; for (k = j; k < i; k++) s -= L[i][k] * I[k][j]; I[i][j] = s / L[i][i]; } }   // I = L^{-1}
+    var Lam = []; for (i = 0; i < n; i++) { Lam.push(new Array(n).fill(0)); for (j = 0; j < n; j++) { var t = 0; for (k = Math.max(i, j); k < n; k++) t += I[k][i] * I[k][j]; Lam[i][j] = t; } }
+    var ld = 0; for (i = 0; i < n; i++) ld += 2 * Math.log(L[i][i]); return { Lam: Lam, ld: ld }; }
+  function mixture(ex, rows) { var X = D.ex[ex], cls = X.L.map(cholInv), comps = [];
+    rows.forEach(function (w) { var win = X.windows[w]; for (var m = 0; m < M; m++) comps.push({ m: win.mu.map(function (v, a) { return v + win.ms * X.dm[m][a]; }), c: win.L }); });
+    return { comps: comps, cls: cls }; }
+  // per component: v = Lam (z* - m) and the full log density of z*
+  function prep(Xm, zs) { var LOG2PI = Math.log(2 * Math.PI); return Xm.comps.map(function (q) { var Lam = Xm.cls[q.c].Lam, dz = zs.map(function (v, a) { return v - q.m[a]; }), v = [], quad = 0;
+    for (var a = 0; a < P; a++) { var t = 0; for (var b = 0; b < P; b++) t += Lam[a][b] * dz[b]; v.push(t); quad += dz[a] * t; }
+    return { dz: dz, v: v, Lam: Lam, m: q.m, full: -0.5 * (quad + Xm.cls[q.c].ld + P * LOG2PI) }; }); }
+  // the conditional of one coordinate i: per component mean and variance, and the normalised weights
+  function cond1(pp, zs, i) { var lw = [], out = [], mx = -Infinity;
+    pp.forEach(function (q) { var s2 = 1 / q.Lam[i][i], mu = q.m[i] - s2 * (q.v[i] - q.Lam[i][i] * q.dz[i]), e = zs[i] - mu, part = -0.5 * (e * e / s2 + Math.log(2 * Math.PI * s2)), l = q.full - part;
+      out.push({ mu: mu, s2: s2 }); lw.push(l); if (l > mx) mx = l; });
+    var tot = 0; lw = lw.map(function (l) { var w = Math.exp(l - mx); tot += w; return w; }); out.forEach(function (o, k) { o.w = lw[k] / tot; }); return out; }
+  // the conditional of the pair (i, j): per component the 2-D mean and covariance, and the weights
+  function cond2(pp, zs, i, j) { var lw = [], out = [], mx = -Infinity;
+    pp.forEach(function (q) { var a = q.Lam[i][i], b = q.Lam[i][j], d = q.Lam[j][j], det = a * d - b * b, c11 = d / det, c12 = -b / det, c22 = a / det;
+      var ri = q.v[i] - (a * q.dz[i] + b * q.dz[j]), rj = q.v[j] - (b * q.dz[i] + d * q.dz[j]), mi = q.m[i] - (c11 * ri + c12 * rj), mj = q.m[j] - (c12 * ri + c22 * rj);
+      var ei = zs[i] - mi, ej = zs[j] - mj, quad = a * ei * ei + 2 * b * ei * ej + d * ej * ej, part = -0.5 * (quad - Math.log(det) + 2 * Math.log(2 * Math.PI)), l = q.full - part;
+      out.push({ mi: mi, mj: mj, c11: c11, c12: c12, c22: c22 }); lw.push(l); if (l > mx) mx = l; });
+    var tot = 0; lw = lw.map(function (l) { var w = Math.exp(l - mx); tot += w; return w; }); out.forEach(function (o, k) { o.w = lw[k] / tot; }); return out; }
+  function gridOf(pooled, j, G) { var lo = Infinity, hi = -Infinity; pooled.forEach(function (r) { if (r[j] < lo) lo = r[j]; if (r[j] > hi) hi = r[j]; });
+    var pad = 0.05 * (hi > lo ? hi - lo : 0.01); lo = Math.max(1e-4, lo - pad); hi = Math.min(1 - 1e-4, hi + pad); var u = []; for (var g = 0; g < G; g++) u.push(lo + (hi - lo) * (g + 0.5) / G); return { u: u, lo: lo, hi: hi }; }
+  function medianDraw(pooled) { var Z = pooled.map(function (r) { return r.map(logit); }), md = [], sd = [], j;
+    for (j = 0; j < P; j++) { var c = col(Z, j); md.push(quantileS(sorted(c), 0.5)); sd.push(Math.sqrt(variance(c))); }
+    var best = 0, bv = Infinity; Z.forEach(function (z, i) { var t = 0; for (var a = 0; a < P; a++) t += Math.pow((z[a] - md[a]) / sd[a], 2); if (t < bv) { bv = t; best = i; } }); return best; }
+  function condDrawIndices(seed, n, npool) { var r = rng((seed + 777) >>> 0), out = []; for (var k = 0; k < n; k++) out.push(Math.floor(r() * npool)); return out; }
+  // everything the conditional panels draw: the point, the 1-D conditionals of every parameter on its grid, the 2-D
+  // conditionals of every pair (components below 1e-12 of weight dropped), and the conditional correlation matrix
+  function conditional(res, ex, opts) { var pooled = res.pooled, Xm = mixture(ex, res.rows), G = opts.grid, i0 = opts.point === 'median' ? medianDraw(pooled) : Math.min(pooled.length - 1, Math.max(0, opts.draw | 0));
+    var zs = pooled[i0].map(logit), pp = prep(Xm, zs), grids = [], one = [], two = {}, a, b, g, h;
+    for (a = 0; a < P; a++) grids.push(gridOf(pooled, a, G));
+    for (a = 0; a < P; a++) { var cs = cond1(pp, zs, a), U = grids[a].u, f = U.map(function (u) { var z = logit(u), t = 0; cs.forEach(function (c) { if (c.w > 1e-12) t += c.w * Math.exp(-0.5 * (z - c.mu) * (z - c.mu) / c.s2) / Math.sqrt(2 * Math.PI * c.s2); }); return t / (u * (1 - u)); });
+      one.push({ lo: grids[a].lo, hi: grids[a].hi, f: f }); }
+    for (a = 0; a < P; a++) for (b = a + 1; b < P; b++) { var c2 = cond2(pp, zs, a, b).filter(function (c) { return c.w > 1e-12; }), Ua = grids[a].u, Ub = grids[b].u, H = [];
+      for (g = 0; g < G; g++) { H.push([]); var za = logit(Ua[g]); for (h = 0; h < G; h++) { var zb = logit(Ub[h]), t = 0;
+        c2.forEach(function (c) { var det = c.c11 * c.c22 - c.c12 * c.c12, ea = za - c.mi, eb = zb - c.mj; t += c.w * Math.exp(-0.5 * (c.c22 * ea * ea - 2 * c.c12 * ea * eb + c.c11 * eb * eb) / det) / (2 * Math.PI * Math.sqrt(det)); });
+        H[g].push(t / (Ua[g] * (1 - Ua[g]) * Ub[h] * (1 - Ub[h]))); } }
+      two[a + ',' + b] = H; }
+    var idx = condDrawIndices(opts.seed, opts.n, pooled.length), Rc = []; for (a = 0; a < P; a++) Rc.push(new Array(P).fill(0));
+    idx.forEach(function (i) { var z2 = pooled[i].map(logit), p2 = prep(Xm, z2);
+      for (a = 0; a < P; a++) for (b = a + 1; b < P; b++) { var cc = cond2(p2, z2, a, b), m1 = 0, m2 = 0, s11 = 0, s12 = 0, s22 = 0;
+        cc.forEach(function (c) { m1 += c.w * c.mi; m2 += c.w * c.mj; s11 += c.w * (c.c11 + c.mi * c.mi); s12 += c.w * (c.c12 + c.mi * c.mj); s22 += c.w * (c.c22 + c.mj * c.mj); });
+        s11 -= m1 * m1; s12 -= m1 * m2; s22 -= m2 * m2; Rc[a][b] += s12 / Math.sqrt(s11 * s22); } });
+    for (a = 0; a < P; a++) { Rc[a][a] = 1; for (b = a + 1; b < P; b++) { Rc[a][b] /= idx.length; Rc[b][a] = Rc[a][b]; } }
+    return { point: i0, zs: zs, u: pooled[i0].slice(), draws: idx, grids: grids.map(function (q) { return { lo: q.lo, hi: q.hi }; }), one: one, two: two, ccorr: Rc, G: G }; }
+  // ------------------------------------------------------------------ the posterior predictive check
+  function features(x) { var thr = D.ppc.thr, armed = true, ups = [], i, s = 0, mx = -Infinity;
+    for (i = 0; i < x.length; i++) { s += x[i]; if (x[i] > mx) mx = x[i]; if (i > 0) { if (armed && x[i] >= thr && x[i - 1] < thr) { ups.push(i); armed = false; } else if (!armed && x[i] < 0.5 * thr) armed = true; } }
+    var iv = []; for (i = 1; i < ups.length; i++) iv.push((ups[i] - ups[i - 1]) * D.dt);
+    var cv = null; if (iv.length >= 2) { var m = iv.reduce(function (a, b) { return a + b; }, 0) / iv.length; cv = Math.sqrt(iv.reduce(function (a, b) { return a + (b - m) * (b - m); }, 0) / (iv.length - 1)) / m; }
+    return [s / x.length / D.dt, ups.length * 60 / D.tw, cv, mx]; }
+  function tailP(sims, v) { var s = sims.filter(function (q) { return q !== null; }); if (v === null || !s.length) return null; var lo = 0, hi = 0; s.forEach(function (q) { if (q <= v) lo++; if (q >= v) hi++; });
+    return Math.min(1, 2 * Math.min(1 + lo, 1 + hi) / (1 + s.length)); }
+  function bandOf(X) { var W = X[0].length, q = [[], [], []]; for (var t = 0; t < W; t++) { var c = sorted(X.map(function (r) { return r[t]; })); q[0].push(quantileS(c, 0.05)); q[1].push(quantileS(c, 0.5)); q[2].push(quantileS(c, 0.95)); } return q; }
+  function ppc(ex, n) { var Pd = D.ppc, sc = function (r) { return r.map(function (v) { return v / 1000; }); }, post = Pd[ex].post.slice(0, n).map(sc), prior = Pd.prior.slice(0, n).map(sc), rec = sc(Pd[ex].rec);
+    var fp = post.map(features), fpr = prior.map(features), fr = features(rec);
+    return { w: Pd.w, c: Pd.c, k: Pd.k, n: n, rec: rec, band: bandOf(post), pband: bandOf(prior), recF: fr, postF: fp, priorF: fpr, p: [0, 1, 2, 3].map(function (i) { return tailP(fp.map(function (f) { return f[i]; }), fr[i]); }) }; }
+  return { logit: logit, phys: phys, logpar: logpar, mixture: mixture, prep: prep, cond1: cond1, cond2: cond2, medianDraw: medianDraw, condDrawIndices: condDrawIndices, conditional: conditional,
+    features: features, tailP: tailP, bandOf: bandOf, ppc: ppc, rng: rng, streamSeed: streamSeed, windowDraws: windowDraws, quantileS: quantileS, sorted: sorted, summary: summary, covariance: covariance, corrOf: corrOf, eigh: eigh, aoe: aoe,
     pValue: pValue, ibeta: ibeta, betaPpf: betaPpf, gateSize: gateSize, binomPpf: binomPpf, hist: hist, hist2: hist2, col: col, windowsIn: windowsIn, infer: infer, coverage: coverage, band: band };
 }
 if (typeof module !== 'undefined') module.exports = { postCore: postCore };
