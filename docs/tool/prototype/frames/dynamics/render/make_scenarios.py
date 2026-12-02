@@ -87,6 +87,11 @@ walk = {'frame': FRAME, 'sizes': ['1440x900'], 'steps': [
     S('split-drag', eval="(function(){var c=%s;c.setState({dragKey:'root:0'});c._moveSplit('root',0,-120);return 1})()" % I),
     S('split-after', eval="%s.setState({dragKey:null})" % I),
     S('light', eval="%s.setState({pal:'forest'})" % I),
+    {'eval': "(function(){var c=%s;c.kitSelect(['b3','e104','e151','e152','e198','e199','e200','e201','e202','e247'],'set');return 1})()" % I},
+] + sum([[S('pal-%s-overview' % pal, eval="(function(){var c=%s;c.setState({pal:'%s'});c._applyPreset('overview');return 1})()" % (I, pal)),
+          S('pal-%s-picker' % pal, click='tour:tool-path-pick'), {'key': 'Escape'}, {'key': 'Escape'},
+          S('pal-%s-activity' % pal, eval="%s._applyPreset('playback')" % I)] for pal in ('olive', 'teal', 'rose', 'forest')], []) + [
+    {'eval': "(function(){var c=%s;c.setState({pal:null});c.kitSelect([],'set');c._applyPreset('overview');return 1})()" % I},
     S('culture03', eval="(function(){var c=%s;c.setState({pal:null});c.renderVals().subjSet({target:{value:'culture_03'}});return 1})()" % I),
     S('culture03-ran', click='tour:run-go', waitMax=30000),
     {'name': 'cberr', 'eval': "(function(){var c=%s;return {cbErr:(c._cbErr||[]).slice(0,5)}})()" % I},

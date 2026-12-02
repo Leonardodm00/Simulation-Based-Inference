@@ -377,6 +377,108 @@
    "eval": "window.__dc.inst.setState({pal:'forest'})"
   },
   {
+   "eval": "(function(){var c=window.__dc.inst;c.kitSelect(['b3','e104','e151','e152','e198','e199','e200','e201','e202','e247'],'set');return 1})()"
+  },
+  {
+   "name": "pal-olive-overview",
+   "screenshot": true,
+   "audit": true,
+   "eval": "(function(){var c=window.__dc.inst;c.setState({pal:'olive'});c._applyPreset('overview');return 1})()"
+  },
+  {
+   "name": "pal-olive-picker",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:tool-path-pick"
+  },
+  {
+   "key": "Escape"
+  },
+  {
+   "key": "Escape"
+  },
+  {
+   "name": "pal-olive-activity",
+   "screenshot": true,
+   "audit": true,
+   "eval": "window.__dc.inst._applyPreset('playback')"
+  },
+  {
+   "name": "pal-teal-overview",
+   "screenshot": true,
+   "audit": true,
+   "eval": "(function(){var c=window.__dc.inst;c.setState({pal:'teal'});c._applyPreset('overview');return 1})()"
+  },
+  {
+   "name": "pal-teal-picker",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:tool-path-pick"
+  },
+  {
+   "key": "Escape"
+  },
+  {
+   "key": "Escape"
+  },
+  {
+   "name": "pal-teal-activity",
+   "screenshot": true,
+   "audit": true,
+   "eval": "window.__dc.inst._applyPreset('playback')"
+  },
+  {
+   "name": "pal-rose-overview",
+   "screenshot": true,
+   "audit": true,
+   "eval": "(function(){var c=window.__dc.inst;c.setState({pal:'rose'});c._applyPreset('overview');return 1})()"
+  },
+  {
+   "name": "pal-rose-picker",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:tool-path-pick"
+  },
+  {
+   "key": "Escape"
+  },
+  {
+   "key": "Escape"
+  },
+  {
+   "name": "pal-rose-activity",
+   "screenshot": true,
+   "audit": true,
+   "eval": "window.__dc.inst._applyPreset('playback')"
+  },
+  {
+   "name": "pal-forest-overview",
+   "screenshot": true,
+   "audit": true,
+   "eval": "(function(){var c=window.__dc.inst;c.setState({pal:'forest'});c._applyPreset('overview');return 1})()"
+  },
+  {
+   "name": "pal-forest-picker",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:tool-path-pick"
+  },
+  {
+   "key": "Escape"
+  },
+  {
+   "key": "Escape"
+  },
+  {
+   "name": "pal-forest-activity",
+   "screenshot": true,
+   "audit": true,
+   "eval": "window.__dc.inst._applyPreset('playback')"
+  },
+  {
+   "eval": "(function(){var c=window.__dc.inst;c.setState({pal:null});c.kitSelect([],'set');c._applyPreset('overview');return 1})()"
+  },
+  {
    "name": "culture03",
    "screenshot": true,
    "audit": true,
