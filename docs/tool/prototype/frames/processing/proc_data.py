@@ -45,7 +45,7 @@ for r in data['recordings']:
             continue
         out.append({'head': True, 'k': name})
         for q in items[:40]:
-            out.append({'k': q['key'], 'v': q['value']})
+            out.append({'k': q['key'].replace('(segment_index=0)', '()'), 'v': q['value']})
     data['meta'][r['id']] = out
 os.makedirs(OUT, exist_ok=True)
 txt = json.dumps(data, ensure_ascii=True, separators=(',', ':'))

@@ -92,6 +92,16 @@ need(L0.params.every(q => /^processing\./.test(q.key)), 'GD7: every key in the p
 // problems: the partition refusal and its fix
 const c2 = F.mk({}); F.render(c2); c2._setParam('n_subsets', 16); const pr = c2._problems().find(q => q.id === 'partition');
 need(pr && pr.severity === 'refuse' && pr.fixes[0].patch && pr.fixes[0].patch.n_subsets < 16, 'GD5: too many subregions are refused, with a fix');
+// the regions list after a run (the kit's check skips it at rest, where it has no rows): rows, hover, click, Shift
+{ const c3 = F.mk({}); F.render(c3); c3._runGo(); c3._flush(); F.render(c3);
+  const tv = c3.renderVals().panels.find(p => p.id === 'probe').tools.find(t => t.tour === 'tool-probe-regions'); tv.toggle(); const R3 = F.render(c3, 'regions after the run');
+  const lp = R3.v.lpops.find(x => x.tour === 'lpop-regions'), B = lp.blocks.find(b => b.kind === 'list'), W = c3._results().win;
+  need(B.rows.length === W.subs.length && B.rows.length === 9, 'V5.2: the regions list has one row per subregion after the run: ' + B.rows.length);
+  B.rows[2].enter(); need(c3._st().hov === 'r3', 'V5.2: hovering a row calls the kit\'s hover with the subregion'); c3._drawAll(); B.rows[2].leave(); need(!c3._st().hov, 'V5.2: leaving clears it');
+  c3.kitSelect([], 'set'); B.rows[0].click({}); const s1 = Object.keys(c3._S().sel).sort(), m1 = W.subs[0].members.map(e => 'e' + e).sort(); need(JSON.stringify(s1) === JSON.stringify(m1), 'V5.2: a click selects the subregion\'s electrodes');
+  B.rows[1].click({ shiftKey: true }); need(Object.keys(c3._S().sel).length === W.subs[0].members.length + W.subs[1].members.length, 'V5.2: Shift adds the next subregion');
+  B.rows[1].click({ altKey: true }); need(Object.keys(c3._S().sel).length === W.subs[0].members.length, 'V5.2: Alt removes it');
+  need(lp.blocks.some(b => b.kind === 'text' && / in no subregion$/.test(b.text)), 'V5.2: the count of electrodes in no subregion'); }
 // sources ASCII, LF
 const src = ['proc_layout.js', 'proc_core.js', 'proc_data.py', 'gen_proc.py', 'proc_check.js', 'processing.tours.json', 'render/make_scenarios.py'].map(f => fs.readFileSync(__dirname + '/' + f, 'utf8')).join('');
 need(!/[^\x00-\x7f]/.test(src) && src.indexOf('\r') < 0, 'the sources are pure ASCII with LF');

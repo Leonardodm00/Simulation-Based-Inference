@@ -70,9 +70,9 @@ function kitLayout(kit) {
   function rawEnv(def, e) { return memo('raw:' + def.seed + ':' + e, function () { var rec = recOf(def); return envOf(B.voltageSpan(rec, e, 0, rec.n_samples)); }); }
   // what the steps ran with, read from the kit's record of the run (S.ran), never from the current parameters
   function chainOf(S) { var R = S.results || {}, W = S.ran || {}, ch = { bp: null, ref: null, det: null };
-    if (R.filt && W.filt) ch.bp = band(W.filt.params.raw_bandpass_hz);
-    if (R.ref && W.ref) ch.ref = W.ref.params.raw_reference;
-    if (R.det && W.det) { var q = W.det.params; ch.det = { method: q.detect_method, peak_sign: q.detect_peak_sign, detect_threshold: q.detect_threshold, exclude_sweep_ms: q.detect_exclude_sweep_ms }; }
+    if (R.filt) ch.bp = R.filt.band;
+    if (R.ref) ch.ref = R.ref.ref;
+    if (R.det && W.det && !R.det.given) { var q = W.det.params; ch.det = { method: q.detect_method, peak_sign: q.detect_peak_sign, detect_threshold: q.detect_threshold, exclude_sweep_ms: q.detect_exclude_sweep_ms }; }
     return ch; }
   // ---------------------------------------------------------------- the statistics (proc_core statsOf: sbitool Session.statistics
   // and shared/bursts.md) of every electrode of a recording over the whole recording, for a set of burst thresholds
@@ -468,7 +468,8 @@ function kitLayout(kit) {
           { id: 'windows', name: 'Windows', options: [{ v: 'shown', label: 'Shown' }, { v: 'hidden', label: 'Hidden' }], default: 'hidden' }],
         legend: function (S) { var R = S.results || {}, L = [], def = recDef(S);
           if ((R.det || !isRaw(def)) && S.view.spikes !== 'hidden') L.push({ name: isRaw(def) ? 'detected spikes' : 'spikes as given', color: isRaw(def) && (S.view.view || 'traces') === 'traces' ? S.C.accent : S.C.ink, form: 'dot' });
-          if (R.det && isRaw(def) && S.view.thr !== 'hidden' && (S.view.view || 'traces') === 'traces') L.push({ name: 'detection threshold', color: S.C.flag, form: 'line' });
+          var chL = chainOf(S), finL = (chL.ref === 'median' || chL.ref === 'average') ? 'referenced' : chL.bp ? 'filtered' : 'raw';
+          if (R.det && isRaw(def) && S.view.thr !== 'hidden' && (S.view.view || 'traces') === 'traces' && (S.view.stage || 'raw') === finL) L.push({ name: 'detection threshold', color: S.C.flag, form: 'line' });
           if (R.bursts && S.view.bursts !== 'hidden') L.push({ name: 'bursts', color: S.C.accent3, form: 'band' });
           if (R.win && S.view.windows === 'shown') L.push({ name: 'windows', color: S.C.accent2, form: 'band' }); return L; },
         draw: function (ctx, r, S, Dd) { return drawTraces(ctx, r, S, Dd); }, info: INFO.raster },
@@ -481,7 +482,7 @@ function kitLayout(kit) {
       { id: 'map', title: 'Map', shape: 'square', step: 'rates', params: [],
         more: [{ id: 'stat', name: 'Statistic', options: ALL_STATS.map(function (q) { return { v: q.id, label: q.name, dis: q.burst ? function (S) { return !(S.results || {}).bursts; } : null, title: q.burst ? 'Run the bursts first' : '' }; }), default: 'rate' },
           { id: 'mode', name: 'Drawn as', options: [{ v: 'cells', label: 'Cells' }, { v: 'interp', label: 'Interpolated' }], default: 'cells' },
-          { id: 'smooth', name: 'Smoothing', min: 1, options: [{ v: 0, label: 'None' }, { v: 60, label: '60 ' + MU + 'm', dis: function (S) { return ((S.views || {}).map || {}).mode !== 'interp'; }, title: 'Only for the interpolated map' }, { v: 120, label: '120 ' + MU + 'm', dis: function (S) { return ((S.views || {}).map || {}).mode !== 'interp'; }, title: 'Only for the interpolated map' }], default: 0 }],
+          { id: 'smooth', name: 'Smoothing', options: [{ v: 0, label: 'None' }, { v: 60, label: '60 ' + MU + 'm', dis: function (S) { return ((S.views || {}).map || {}).mode !== 'interp'; }, title: 'Only for the interpolated map' }, { v: 120, label: '120 ' + MU + 'm', dis: function (S) { return ((S.views || {}).map || {}).mode !== 'interp'; }, title: 'Only for the interpolated map' }], default: 0 }],
         legend: function (S) { var W = S.results.win, c = { ok: 0, hand: 0, below: 0, above: 0 }; Object.keys(W.status).forEach(function (e) { c[W.status[e]]++; });
           return [['ok', S.C.ok], ['hand', S.C.flag], ['below', S.C.muted], ['above', S.C.accent3]].filter(function (q) { return c[q[0]] || q[0] === 'ok'; }).map(function (q) { return { name: c[q[0]] + ' ' + STATUS[q[0]], color: q[1], form: 'line' }; }); },
         selects: true, click: function (id, k) { if (id && /^e\d+$/.test(id)) k.select([id], 'toggle'); },
@@ -503,7 +504,7 @@ function kitLayout(kit) {
         blocks: [{ kind: 'text', text: function (S) { return selIds(S).length + ' of ' + recOf(recDef(S)).ids.length + ' electrodes'; } },
           { kind: 'canvas', height: function (S, w) { return Math.min(236, w); }, selects: true, draw: function (ctx, r, S) { return drawProbe(ctx, r, S); }, click: function (id, k) { if (id && /^e\d+$/.test(id)) k.select([id], 'toggle'); } },
           { kind: 'actions', buttons: PICK_ACTIONS }] },
-      { id: 'regions', title: 'Regions', width: 200,
+      { id: 'regions', title: 'Regions', width: 236,
         blocks: [{ kind: 'list', rows: function (S) { return regionRows(S); } },
           { kind: 'text', text: function (S) { var W = S.results && S.results.win; return W ? W.none + ' in no subregion' : 'Run the subregions and windows'; } }] }],
     cards: [{ id: 'vis', title: 'Visualization', rows: function () { return [{ more: 'raster.stage' }, { more: 'raster.spikes' }, { more: 'raster.bursts' }, { more: 'raster.windows' }, { more: 'map.stat' }]; } }],
