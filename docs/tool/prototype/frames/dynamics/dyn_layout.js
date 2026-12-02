@@ -200,7 +200,7 @@ function kitLayout(kit) {
 
   return wrap({
     id: 'dynamics', name: 'Neuronal dynamics', section: 'dynamics', configPath: 'project/sbitool.json',
-    topbar: { subject: { name: 'Recording', default: D0.order[0], options: D0.subject_options }, items: [] },
+    topbar: { subject: { name: 'Recording', default: D0.order[0], options: D0.subject_options }, items: [], model: false },   // U6: this layout uses no model
     model: D0.model,
     params: [
       { id: 'bin_s', name: 'Bin width', unit: 's', kind: 'float', range: [0.005, 0.1], step: 0.005, default: 0.02, key: 'dynamics.rates.bin_s', options: [{ v: 0.01, label: '0.01 s' }, { v: 0.02, label: '0.02 s' }, { v: 0.05, label: '0.05 s' }] },
