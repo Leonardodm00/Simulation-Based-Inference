@@ -5,7 +5,7 @@
   {
    "id": "first",
    "title": "A first run",
-   "about": "Compute the rates and the PCA, then read the path.",
+   "about": "Compute the rates and the PCA, then read the trajectory.",
    "minutes": 2,
    "steps": [
     {
@@ -23,13 +23,13 @@
     {
      "target": "dim-path-3",
      "title": "One, two or three dimensions",
-     "text": "The path can be seen on one, two or three components; in 3D drag to turn it, the wheel zooms, double-click resets the view.",
+     "text": "The trajectory can be seen on one, two or three components; in 3D drag to turn it, the wheel zooms, double-click resets the view.",
      "action": "show3d"
     },
     {
      "target": "info-path",
-     "title": "Reading the path",
-     "text": "The i opens what the path says for this recording, what it is, how to read loops, excursions, blobs and drifts, and its sources."
+     "title": "Reading the trajectories",
+     "text": "The i opens what the trajectory says for this recording, what it is, how to read loops, excursions, blobs and drifts, and its sources."
     },
     {
      "target": "info-decay",
@@ -41,13 +41,13 @@
   {
    "id": "play",
    "title": "Playback",
-   "about": "Watch the path draw itself beside the spikes.",
+   "about": "Watch the trajectory draw itself beside the spikes.",
    "minutes": 2,
    "steps": [
     {
      "target": "view-presets",
      "title": "The Playback arrangement",
-     "text": "Choose Playback in the View card (or Do it for me): the path of the navigator's window with the point moving along it, and the activity beside it.",
+     "text": "Choose Playback in the View card (or Do it for me): the trajectory of the navigator's window with the point moving along it, and the activity beside it.",
      "action": "showPlayback"
     },
     {
@@ -58,7 +58,7 @@
     {
      "target": "more-play",
      "title": "The tail",
-     "text": "The more menu sets how many seconds of the path stay strong behind the point."
+     "text": "The more menu sets how many seconds of the trajectory stay strong behind the point."
     }
    ]
   }

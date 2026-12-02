@@ -68,7 +68,7 @@ REF.cases.forEach((rc, ci) => {
 
 // ---------------------------------------------------------------- C. an independent computation from the raw trains
 function indep(cfg, D) {
-  const dt = cfg.bin_s, t0 = cfg.span_start, Kb = Math.floor((Math.min(cfg.span_end, D.T) - t0) / dt + 1e-9), edges = []; for (let k = 0; k <= Kb; k++) edges.push(t0 + k * dt);
+  const dt = cfg.bin_s, t0 = cfg.span_start, Kb = Math.floor(((cfg.span_to_end ? D.T : Math.min(cfg.span_end, D.T)) - t0) / dt + 1e-9), edges = []; for (let k = 0; k <= Kb; k++) edges.push(t0 + k * dt);
   const want = new Set(cfg.electrodes), idx = D.ids.map((e, i) => i).filter(i => cfg.electrodes.length ? want.has(D.ids[i]) : D.active[i]);
   const sb = cfg.smooth_s / dt, rad = Math.trunc(4 * sb + 0.5), w = []; for (let m = -rad; m <= rad; m++) w.push(Math.exp(-m * m / (2 * sb * sb))); const ws = w.reduce((a, b) => a + b, 0);
   const refl = i => { const n = Kb, p = 2 * n; let j = ((i % p) + p) % p; return j < n ? j : p - 1 - j; };
@@ -110,7 +110,7 @@ REF.cases.forEach((rc, ci) => {
   need(['path', 'play', 'activity', 'decay', 'loadings', 'comps'].every(x => ids.indexOf(x) >= 0), 'D: the panels (a) path, (b) playback and activity, (c) eigenvalues, (d) loadings, (e) components in time');
   need(Lay.steps.map(s => s.id).join() === 'rates,pca' && Lay.steps[1].needs.join() === 'rates', 'D: run steps rates, then PCA (which needs the rates)');
   need(Lay.params.every(q => /^dynamics\./.test(q.key)), 'D: every key under dynamics');
-  ['bin_s', 'smooth_s', 'standardise', 'span_start', 'span_end', 'electrodes', 'n_keep', 'frac'].forEach(k => need(Lay.params.some(q => q.id === k), 'D: parameter ' + k));
+  ['bin_s', 'smooth_s', 'standardise', 'span_start', 'span_to_end', 'span_end', 'electrodes', 'n_keep', 'frac'].forEach(k => need(Lay.params.some(q => q.id === k), 'D: parameter ' + k));
   need(Lay.topbar.links.some(l => l.href === 'Processing.dc.html' && l.label === 'Processing'), 'D: the top bar links back to Processing');
   need(Lay.topbar.subject && Lay.topbar.subject.options.map(o => o.id).join() === 'culture_01,culture_03', 'D: the recording chooser holds Processing\'s two recordings');
   { const c3b = runCase({}, null, 'culture_03'); need(c3b._S().subject === 'culture_03' && Math.abs(c3b._time().T - DATA.recs.culture_03.T) < 1e-9 && c3b._results().rates.ids.length === REF.cases.filter(q => q.rec === 'culture_03')[0].E, 'D: culture_03 computed on its own trains (T ' + c3b._time().T.toFixed(2) + ' s)');
@@ -121,12 +121,12 @@ REF.cases.forEach((rc, ci) => {
   need(sp.paths[0].color === 'time' && sp.paths[0].c.length === R.K, 'D(a): the path over the span, coloured by time');
   need(new Set(sp.paths.filter(q => /^burst/.test(q.name)).map(q => q.name)).size === D.bursts.length, 'D(a): the ' + D.bursts.length + ' bursts as highlighted stretches');
   c.kitSelect(['w2'], 'set'); const sp2 = c._viewSpec('path'); need(sp2.paths.filter(q => q.name === 'window 2').length >= 1, 'D(a): a selected window highlighted as a stretch');
-  const marks = Lay.time.marks(c._S()); need(sp.pts.filter(q => q.id !== 'now').length === 14 && sp.pts.every(q => q.id === 'now' || marks.some(m => m.id === q.id)), 'D(a): every point is a navigator mark (the same item)');
+  const marks = Lay.time.marks(c._S()); need(sp.pts.filter(q => q.id !== 'now').length === D.bursts.length && sp.pts.every(q => !/^w/.test(q.id)) && sp.pts.every(q => q.id === 'now' || marks.some(m => m.id === q.id)), 'D(a): every point is a navigator mark (the same item)');
   need(sp.held && sp.held.length === 3 && Math.abs(sp.held[0] - REF.cases[0].lam[0] / REF.cases[0].lam_sum) < 1e-9, 'D(a): the variance held on the axes (' + (100 * sp.held[0]).toFixed(1) + ' %)');
   c.setState({ play: 5 }); [1, 2, 3].forEach(d => { c.setState({ dims: { path: d } }); F.render(c); const o = c._proj.path; need(o && o.dim === d && o.proj.some(q => q.id === 'now'), 'D(a): ' + d + 'D drawn with the moving marker (the point at the playback time)'); });
   { const sp5 = c._viewSpec('path'), now = sp5.pts.filter(q => q.id === 'now')[0], k = R.t.findIndex(t => t > 5) - 1, f = (5 - R.t[k]) / R.dt;
     need(sp5.play === null && now && now.c.every((v, q) => Math.abs(v - (P.Y[k][q] + f * (P.Y[k + 1][q] - P.Y[k][q]))) < 1e-9), 'D(a): the marker is y(tau) interpolated between bins, and the highlighted stretches draw no marker of their own'); }
-  const st = c._status('path'); need(st.kind === 'flag' && /77\.8\s%/.test(st.reason), 'D(a): flagged at the defaults: 3 components hold 77.8 % < 80 % (' + st.kind + ')');
+  const st = c._status('path'); need(st.kind !== 'flag' && /77\.8\s%/.test(st.reason) && /4 components reach/.test(st.reason), 'D(a) / D-244 2a: at the defaults the status is information, not a flag: ' + st.reason);
   // (b) playback: the path grows with the playback time, the tail is a view choice, the marker is y(tau)
   const cp = runCase({}, { preset: 'playback' }); cp.setState({ dims: { play: 3 }, sel: [] }); cp.kitSetTime(10, 17.5, 'move'); cp.setState({ play: 14.3 }); const g = cp._viewSpec('play');
   need(g.paths.length === 1 && g.paths[0].color === 'time' && g.paths[0].t[0] >= 10 - R.dt - 1e-9 && g.paths[0].t[g.paths[0].t.length - 1] <= 17.5 + R.dt + 1e-9, 'D(b): the path of the navigator\'s window, coloured by time');
@@ -151,22 +151,37 @@ REF.cases.forEach((rc, ci) => {
   c.renderVals().rpProbs.filter(q => q.tour === 'prob-span-empty')[0].fixes[0].apply(); need(c._params().span_start === 0 && !c._problems().some(q => q.id === 'span-empty'), 'D: its fix applies');
   c._setParam('electrodes', D.subregions[1].members.slice()); c._setParam('n_keep', 10); need(c._problems().some(q => q.id === 'too-few-electrodes' && q.severity === 'refuse'), 'D: more components than electrodes refuses');
   c._setParam('smooth_s', 0.01); c._setParam('bin_s', 0.05); need(c._problems().some(q => q.id === 'smooth-below-bin' && q.severity === 'advice'), 'D: smoothing narrower than a bin is advice');
-  const c3 = runCase({ frac: 0.75 }); need(c3._status('path').kind !== 'flag', 'D: not flagged when the kept components reach the fraction');
+  const c3 = runCase({ frac: 0.5 }); need(c3._status('path').kind !== 'flag', 'D: never flagged for the fraction');
   // texts: every panel's information, the source tags, Cunningham and Yu abstract-only
   Lay.panels.forEach(p => { need(p.info.read.length >= 3 && p.info.read.some(t => /cannot tell/.test(t)), 'D: ' + p.id + ' says what the picture cannot tell'); need(p.info.sources.every(s => ['kb', 'abstract', 'docs', 'own'].indexOf(s.tag) >= 0), 'D: ' + p.id + ' sources tagged'); });
   need(Lay.panels.filter(p => p.info.sources.some(s => /nn\.3776/.test(s.text) && s.tag === 'abstract')).length >= 4, 'D: Cunningham and Yu 2014 cited, abstract only');
   const rp = Lay.panels.filter(p => p.id === 'path')[0].info.read.join(' '); ['Excursions', 'Loops', 'blob', 'drift', 'linear', 'not a neuron', 'bin and smoothing widths', 'electrodes are in'].forEach(w2 => need(rp.indexOf(w2) >= 0, 'D: the path\'s reading names "' + w2 + '"'));
   const dp = Lay.panels.filter(p => p.id === 'decay')[0].info.read.join(' '); need(/few components/i.test(dp) && /flat decay/i.test(dp), 'D: the decay\'s reading: few components, a flat decay');
   const pf = Lay.panels.filter(p => p.id === 'path')[0].info.what.formal.join(' '); ['x_{e}(t)', 'X = U S V^{T}', 'y_{k}(t) = (U S)_{tk}', 'lambda_{k} = S_{kk}^{2} / (T - 1)'].forEach(w2 => need(pf.indexOf(w2) >= 0, 'D: the formal definition has ' + w2));
-  // the electrodes' picker: tools on the path, the activity and the loadings; regions select a subregion; "Use" writes the parameter
-  { const ck = F.mk({}); F.render(ck); const Lk = ck._L(), pops = Lk.popovers;
-    need(['path', 'activity', 'loadings'].every(id => (Lk.panels.filter(p => p.id === id)[0].tools || []).some(t => t.opens === 'elec-pick')), 'D: the probe tool on the path, the activity and the loadings');
-    const reg = pops.filter(q => q.id === 'regions')[0].blocks[0].rows(ck._S()); need(reg.length === D.subregions.length + 1 && reg[1].selectIds.length === D.subregions[1].members.length, 'D: the regions list: nine subregions and the active electrodes in none');
-    ck.kitSelect(reg[1].selectIds, 'set'); const btn = pops.filter(q => q.id === 'elec-pick')[0].blocks[2].buttons, use = btn.filter(b => b.id === 'use')[0];
+  // the electrodes' picker (D-244 point 6): the same tool in Activity, Trajectories and Loadings; ONE selection
+  { const ck = F.mk({}); F.render(ck); const Lk = ck._L(), pops = Lk.popovers, pk = pops.filter(q => q.id === 'picker')[0];
+    need(['path', 'activity', 'loadings'].every(id => { const t = (Lk.panels.filter(p => p.id === id)[0].tools || [])[0]; return t && t.icon === 'probe' && t.opens === 'picker' && t.label === 'Choose the electrodes on the probe'; }), 'D-244 6: the same probe tool in Activity, Trajectories and Loadings');
+    need(pk.width === 212 && pops.filter(q => q.id === 'regions')[0].width === 176 && pk.blocks.map(b => b.kind).join() === 'text,canvas,actions', 'D-244 6: the picker\'s form is Processing\'s (212 / 176 px; count, probe, actions)');
+    const reg = pops.filter(q => q.id === 'regions')[0].blocks[0].rows(ck._S()); need(reg.length === D.subregions.length && reg[1].selectIds.length === D.subregions[1].members.length, 'D: the regions list: the nine subregions');
+    ck.kitSelect(reg[1].selectIds, 'set'); const btn = pk.blocks[2].buttons, use = btn.filter(b => b.id === 'use')[0];
     need(!use.dis(ck._S()), 'D: Use is offered for 9 selected'); use.do(ck._kitApi()); need(JSON.stringify(ck._params().electrodes.map(Number).sort((a, b) => a - b)) === JSON.stringify(D.subregions[1].members.slice().sort((a, b) => a - b)), 'D: Use writes the selection to dynamics.electrodes');
-    need(/"electrodes"|dynamics.electrodes/.test(JSON.stringify(ck._config().filter(r => r.id === 'electrodes')[0])) && /^\[/.test(ck._config().filter(r => r.id === 'electrodes')[0].text), 'D: the configuration holds the list');
-    const cnv = pops.filter(q => q.id === 'elec-pick')[0].blocks[0], hits = cnv.draw(F.canvas(300, 300).ctx, { x: 0, y: 0, w: 300, h: 290 }, ck._S()); need(hits.length === D.ids.length && hits.filter(h => /in the computation/.test(h.text) && !/not in/.test(h.text)).length === 9, 'D: the picker draws every electrode, 9 in the computation');
-    btn.filter(b => b.id === 'probe')[0].do(ck._kitApi()); need(ck._params().electrodes.length === 0, 'D: Whole probe resets to the empty list (every active electrode)'); }
+    need(/^\[/.test(ck._config().filter(r => r.id === 'electrodes')[0].text), 'D: the configuration holds the list');
+    const hits = pk.blocks[1].draw(F.canvas(300, 300).ctx, { x: 0, y: 0, w: 212, h: 188 }, ck._S()); need(hits.length === D.ids.length && hits.filter(h => / in the computation/.test(h.text)).length === 9 && hits.filter(h => /selected/.test(h.text)).length === 9, 'D: the picker draws every electrode, 9 in the computation and 9 selected');
+    // one selection: Loadings' own probe selects the same ids, and the picker and Activity see it at once
+    ck._runGo(); ck._flush(); ck.setState({ zoom: null }); F.render(ck); const Pl = Lk.panels.filter(p => p.id === 'loadings')[0];
+    Pl.click('e' + D.subregions[0].members[0], ck._kitApi()); const S1 = ck._S(); need(S1.sel['e' + D.subregions[0].members[0]] && pk.blocks[1].draw(F.canvas(300, 300).ctx, { x: 0, y: 0, w: 212, h: 188 }, S1).filter(h => /selected/.test(h.text)).length === 10, 'D-244 6: a click on Loadings\' probe selects in the picker too');
+    need(Pl.selects === true, 'D-244 6: Loadings\' probe takes the rectangle (selects)');
+    btn.filter(b => b.id === 'whole')[0].do(ck._kitApi()); need(ck._params().electrodes.length === 0, 'D: Whole probe resets to the empty list (every active electrode)');
+    btn.filter(b => b.id === 'invert')[0].do(ck._kitApi()); need(Object.keys(ck._S().sel).filter(k => /^e/.test(k)).length === D.ids.length - 10, 'D: Invert');
+    btn.filter(b => b.id === 'clear')[0].do(ck._kitApi()); need(Object.keys(ck._S().sel).filter(k => /^e/.test(k)).length === 0, 'D: Clear'); }
+  // D-243 3: every view is its own -- panning, zooming and rotating one leaves the other unchanged (both ways)
+  { const cv = runCase({}, { preset: 'playall' }); F.render(cv); const V = cv._lib().V, views = cv._L().panels.filter(p => p.view).map(p => p.id);
+    need(views.join() === 'path,play', 'D-243: the view panels: ' + views);
+    [['path', 'play'], ['play', 'path']].forEach(([a, b]) => { [1, 2, 3].forEach(d => { cv.setState({ dims: { path: d, play: d } }); F.render(cv);
+      const before = JSON.stringify(cv._cam(b)), projB = JSON.stringify((cv._proj[b] || {}).proj);
+      cv._camLive = {}; cv._camLive[a] = V.wheel(V.drag(V.drag(cv._cam(a), 'pan', 30, -12), d === 3 ? 'orbit' : 'pan', 25, 9), 80, 60, -300, { w: 500, h: 400 }); cv._commitCam(a); F.render(cv);
+      need(JSON.stringify(cv._cam(a)) !== JSON.stringify(V.defCam(d, [0, 1, 2])) && JSON.stringify(cv._cam(b)) === before && JSON.stringify((cv._proj[b] || {}).proj) === projB, 'D-243: ' + d + 'D: moving ' + a + ' leaves ' + b + ' as it was'); cv._resetCam(a); }); }); }
+  { const L2 = F.mk({})._L(); need(L2.params.filter(q => q.kind === 'int' || q.kind === 'float').every(q => Array.isArray(q.range) && q.range.length === 2), 'D-243 2: every numeric parameter has a range'); }
   // the tours: every target rendered (after a run, in the arrangement the tour sets), every action and expectation defined
   { const TJ = JSON.parse(fs.readFileSync(path.join(__dirname, 'dynamics.tours.json'), 'utf8')), L0 = c._L();
     const seen = new Set(); ['overview', 'playback'].forEach(pr => { const ct = runCase({}, { preset: pr }); F.render(ct).rendered.forEach(x => seen.add(x)); });
