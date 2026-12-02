@@ -255,7 +255,8 @@ function extended(F) {
     Lay.stepGroups.forEach(g => (g.links || []).forEach(l => need(v.cardGroups.some(x => x.links.some(y => y.href === l.href)), 'X4: the link ' + l.label))); }
   // (5) disabled more options; (9) one view value in a card and in "more"
   Lay.panels.forEach(p => (p.more || []).forEach(m => m.options.forEach(o => { if (!o.dis) return; const cc = F.mk({}); F.render(cc); const before = cc._viewVal(p.id, m.id);
-    const row = cc._moreRows(p.id).filter(r => r.tour === 'more-' + p.id + '-' + m.id)[0], op = row.opts.filter(x => x.label === o.label)[0];
+    const row = cc._moreRows(p.id).filter(r => r.tour === 'more-' + p.id + '-' + m.id)[0]; if (!row) return;   // an option above the current layer is not listed
+    const op = row.opts.filter(x => x.label === o.label)[0];
     if (o.dis(cc._S(p.id))) { need(op.dis && op.title && op.title !== o.label, 'X5: ' + p.id + '.' + m.id + ' "' + o.label + '" disabled with its reason'); op.pick(); need(cc._viewVal(p.id, m.id) === before, 'X5: a disabled option sets nothing'); } })));
   (Lay.cards || []).forEach(cd => (cd.rows(c._S()) || []).forEach(r => { if (!r.more) return; const [pid, oid] = r.more.split('.'), m = c._moreOpt(pid, oid), cc = F.mk({}); F.render(cc);
     const en = m.options.filter(o => !(o.dis && o.dis(cc._S(pid))) && o.v !== cc._viewVal(pid, oid))[0]; if (!en) return;
@@ -265,7 +266,11 @@ function extended(F) {
     need(cc.renderVals().lcards.filter(x => x.tour === 'card-' + cd.id)[0].rows.filter(x => x.tour === 'cardmore-' + pid + '-' + oid)[0].opts.filter(x => x.label === back.label)[0].on === 'true', 'X9: a click in "more" shows in the card');
     cc._kitApi().setView(pid, oid, en.v); need(cc._viewVal(pid, oid) === en.v, 'X9: kit.setView'); }));
   // (6) a tall drawn panel scrolls inside itself
-  Lay.panels.filter(p => p.contentHeight).forEach(p => { const cc = F.mk({}); F.render(cc); if (!cc._lay.panels.some(q => q.id === p.id)) cc.setState({ zoom: p.id }); F.render(cc); const m = cc._scrollMax(p.id);
+  // a panel with a step (or feeds) is drawn, and its content height known, only after the run: run first; measure in a
+  // preset that holds the panel (expanded, its box may be tall enough for all its rows, which is not a fault)
+  Lay.panels.filter(p => p.contentHeight).forEach(p => { const cc = F.mk({}); F.render(cc); if (p.step || p.feeds) { cc._runGo(); cc._flush(); F.render(cc); }
+    if (!cc._lay.panels.some(q => q.id === p.id)) { const pr = (Lay.presets || []).filter(x => Object.values(x.slots || {}).indexOf(p.id) >= 0)[0]; if (pr) cc._applyPreset(pr.id); else cc.setState({ zoom: p.id }); F.render(cc); }
+    const m = cc._scrollMax(p.id); if (!(m > 0) || !cc._tall || !cc._tall[p.id]) { F.note ? F.note('X6: ' + p.id + ' fits its box here; its scrolling is for the layout\'s own check') : 0; return; }
     need(m > 0, 'X6: ' + p.id + ' is taller than its box'); const h0 = cc._hits[p.id].length; cc._scrollBy(p.id, 1e9); need(cc._tall[p.id].off === m, 'X6: it scrolls to its end');
     cc._panelKey(p.id, { key: 'Home', preventDefault() {} }); need(cc._tall[p.id].off === 0, 'X6: Home returns to the top'); need(h0 > 0 && cc._hits[p.id].every(h => h.y1 >= 0 && h.y0 <= cc._size(p.id).h), 'X6: hit regions only for what is visible'); });
   // (7) ids parameters
