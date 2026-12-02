@@ -20,7 +20,7 @@ function kitLayout(kit) {
     var pa = K.phys(ua, j), pb = K.phys(ub, j), tk = MOD[j].log ? Dr.logTicks(pa, pb) : Dr.ticks(pa, pb, 4);
     if (MOD[j].log && tk.length < 3) tk = Dr.ticks(pa, pb, 4);
     var lab = tk.map(function (v) { return { v: invPhys(v, j), t: Dr.fmt(v, tk) }; }).filter(function (q) { return q.v >= ua - 1e-9 && q.v <= ub + 1e-9; });
-    return { lo: ua, hi: ub, name: name || S.pname(j), unit: unitOf(j) + (MOD[j].log ? ', log scale' : ''), labels: lab, ticks: lab.map(function (q) { return q.v; }),
+    return { lo: ua, hi: ub, name: name || S.pname(j), unit: unitOf(j) + (MOD[j].log ? (unitOf(j) ? ', ' : '') + 'log scale' : ''), labels: lab, ticks: lab.map(function (q) { return q.v; }),
       fmt: function (u) { var best = lab[0]; lab.forEach(function (q) { if (Math.abs(q.v - u) < Math.abs(best.v - u)) best = q; }); return best.t; } }; }
   function flagGlyph(ctx, x, y, col) { ctx.save(); ctx.strokeStyle = col; ctx.fillStyle = col; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(x, y + 5); ctx.lineTo(x, y - 6); ctx.stroke();
     ctx.beginPath(); ctx.moveTo(x, y - 6); ctx.lineTo(x + 6, y - 3.5); ctx.lineTo(x, y - 1); ctx.closePath(); ctx.fill(); ctx.restore(); }
@@ -91,7 +91,7 @@ function kitLayout(kit) {
     if (w < 150 || h < 130) return [];
     ctx.save(); ctx.fillStyle = S.C.surface; ctx.strokeStyle = S.C.hair2; ctx.fillRect(x, y, w, h); ctx.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1); ctx.restore();
     text(ctx, title, x + 8, y + 11, { font: Dr.font(S, 10.5, true), col: S.C.ink });
-    var p = { x: x + 48, y: y + 30, w: w - 60, h: h - 74 }, L = paint.lim;
+    var p = { x: x + 48, y: y + 36, w: w - 60, h: h - 80 }, L = paint.lim;
     var A = Dr.axes(ctx, p, { x: axisOf(S, a, L[a][0], L[a][1], Dr), y: axisOf(S, b, L[b][0], L[b][1], Dr) }, S);
     paint.draw(ctx, p, A); return []; }
   // ---------------------------------------------------------------- the layout
@@ -252,7 +252,7 @@ function kitLayout(kit) {
             ctx.save(); ctx.strokeStyle = C.hair; ctx.strokeRect(x + 0.5, y + 0.5, s - 1, s - 1); ctx.restore();
             hits.push({ x0: x, x1: x + s, y0: y, y1: y + s, id: 'cell:' + a + ',' + b, text: i === j ? S.pname(a) + ': ' + valStr(S, a, Sm.lim[a][0]) + ' to ' + valStr(S, a, Sm.lim[a][1]) : S.pname(b) + ' (across) and ' + S.pname(a) + ' (up): r = ' + R.corr[a][b].toFixed(2) + (i > j ? ' (click to enlarge)' : '') }); }
           gridNames(ctx, g, js, S, Dr);
-          var bx = g.L + k * g.cell + 16; if (bx + 50 < r.x + r.w) { colorBar(ctx, bx, g.T + 18, Math.min(110, k * g.cell * 0.45), S, Dr, 0, hmax, C.seq, 'draws per cell'); colorBar(ctx, bx, g.T + 40 + Math.min(110, k * g.cell * 0.45) + 18, Math.min(90, k * g.cell * 0.35), S, Dr, -1, 1, function (t) { return C.div(t); }, 'r (in z)'); }
+          var bx = g.L + k * g.cell + 16; if (bx + 50 < r.x + r.w && !(typeof S.hov === 'string' && /^cell:\d+,\d+$/.test(S.hov) && S.hov.split(':')[1].split(',')[0] !== S.hov.split(',')[1])) { colorBar(ctx, bx, g.T + 18, Math.min(110, k * g.cell * 0.45), S, Dr, 0, hmax, C.seq, 'draws per cell'); colorBar(ctx, bx, g.T + 40 + Math.min(110, k * g.cell * 0.45) + 18, Math.min(90, k * g.cell * 0.35), S, Dr, -1, 1, function (t) { return C.div(t); }, 'r (in z)'); }
           var hv = typeof S.hov === 'string' && /^cell:/.test(S.hov) ? S.hov.slice(5).split(',').map(Number) : null;
           if (hv && hv[0] !== hv[1] && js.indexOf(hv[0]) >= 0 && js.indexOf(hv[1]) >= 0) { var A0 = hv[1], B0 = hv[0], key2 = Math.min(A0, B0) + ',' + Math.max(A0, B0), H2 = Sm.h2[key2], swap = A0 > B0;
             inset(ctx, r, S, Dr, A0, B0, { lim: Sm.lim, draw: function (c2, p, Ax) { var nb3 = H2.length, mx = 1; H2.forEach(function (row) { row.forEach(function (v) { if (v > mx) mx = v; }); });
@@ -305,7 +305,7 @@ function kitLayout(kit) {
             ctx.save(); ctx.strokeStyle = C.hair; ctx.strokeRect(x + 0.5, y + 0.5, s - 1, s - 1); ctx.restore();
             hits.push({ x0: x, x1: x + s, y0: y, y1: y + s, id: 'cell:' + a + ',' + b, text: i === j ? S.pname(a) + ': the conditional given every other parameter at the point, over the marginal' : i > j ? S.pname(b) + ' and ' + S.pname(a) + ': conditional on the others at the point (click to enlarge)' : S.pname(b) + ' and ' + S.pname(a) + ': the marginal 2-D' }); }
           gridNames(ctx, g, js, S, Dr);
-          var bx = g.L + k * g.cell + 16; if (bx + 50 < r.x + r.w) colorBar(ctx, bx, g.T + 18, Math.min(110, k * g.cell * 0.45), S, Dr, 0, 1, C.seq, 'density (of max)');
+          var bx = g.L + k * g.cell + 16; if (bx + 50 < r.x + r.w && !(typeof S.hov === 'string' && /^cell:\d+,\d+$/.test(S.hov) && S.hov.split(':')[1].split(',')[0] !== S.hov.split(',')[1])) colorBar(ctx, bx, g.T + 18, Math.min(110, k * g.cell * 0.45), S, Dr, 0, 1, C.seq, 'density (of max)');
           var hv = typeof S.hov === 'string' && /^cell:/.test(S.hov) ? S.hov.slice(5).split(',').map(Number) : null;
           if (hv && hv[0] !== hv[1] && js.indexOf(hv[0]) >= 0 && js.indexOf(hv[1]) >= 0 && js.indexOf(hv[0]) > js.indexOf(hv[1])) { var yA = hv[0], xA = hv[1], H4 = Cd.two[Math.min(xA, yA) + ',' + Math.max(xA, yA)], mx4 = 0; H4.forEach(function (row) { row.forEach(function (v) { if (v > mx4) mx4 = v; }); });
             var lim = []; lim[xA] = [gl(xA).lo, gl(xA).hi]; lim[yA] = [gl(yA).lo, gl(yA).hi];
@@ -444,7 +444,7 @@ function kitLayout(kit) {
           for (var i = 0; i < ts.length; i += 8) hits.push({ x0: A.sx(ts[i]) - 3, x1: A.sx(ts[Math.min(ts.length - 1, i + 7)]) + 3, y0: p.y, y1: p.y + p.h, id: 't' + i, text: ts[i].toFixed(2) + ' s: the recording ' + Q.rec[i].toFixed(3) + '; simulated ' + Q.band[0][i].toFixed(3) + ' to ' + Q.band[2][i].toFixed(3) + ' (median ' + Q.band[1][i].toFixed(3) + ')' });
           // the summary features: the simulated distribution (posterior predictive), the prior predictive, the recording's value
           var names = [['Firing rate', 'Hz'], ['Burst rate', 'bursts per minute'], ['Variability of the intervals (CV)', ''], ['Peak IFR', 'spikes per bin per electrode']];
-          var area = r.w >= 640 ? { x: r.x + wl + 8, y: r.y, w: r.w - wl - 8, h: r.h } : { x: r.x, y: r.y + ph, w: r.w, h: r.h - ph }, cells = Dr.multiples(area, 4, 200, 110);
+          var area = r.w >= 640 ? { x: r.x + wl + 8, y: r.y, w: r.w - wl - 8, h: r.h } : { x: r.x, y: r.y + ph, w: r.w, h: r.h - ph }, cells = Dr.multiples(area, 4, 200, Math.min(110, Math.floor(area.h / 4)));
           names.forEach(function (nmq, fi) { var c = cells[fi], sim = Q.postF.map(function (f) { return f[fi]; }).filter(function (v) { return v !== null; }), pri = Q.priorF.map(function (f) { return f[fi]; }).filter(function (v) { return v !== null; }), rv = Q.recF[fi];
             var all = sim.concat(pri).concat(rv === null ? [] : [rv]), lo = Math.min.apply(null, all), hi = Math.max.apply(null, all); if (!(hi > lo)) hi = lo + 1; var nb = 16, w0 = (hi - lo) / nb;
             function hist(v) { var h = new Array(nb).fill(0); v.forEach(function (x) { h[Math.min(nb - 1, Math.floor((x - lo) / w0))]++; }); return h; }
