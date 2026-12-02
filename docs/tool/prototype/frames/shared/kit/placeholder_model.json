@@ -1,0 +1,260 @@
+{
+ "name": "cortical_9el_v2",
+ "placeholder": true,
+ "_note": "The ONE placeholder model of the frames (D-241, GD11): names in the style a simulator (brian) gives its parameters, identical to the Network diagnostics layout (diagnostics/diag_data.py). The real table is in the simulator's registry; in the application the loaded model file supplies it. log: whether the prior is log-uniform (none is declared here).",
+ "parameters": [
+  {
+   "id": "g_AMPA",
+   "name": "g_AMPA",
+   "symbol": "g_{AMPA}",
+   "unit": "nS",
+   "range": [
+    0.1,
+    2.0
+   ],
+   "log": false
+  },
+  {
+   "id": "g_NMDA",
+   "name": "g_NMDA",
+   "symbol": "g_{NMDA}",
+   "unit": "nS",
+   "range": [
+    0.05,
+    1.0
+   ],
+   "log": false
+  },
+  {
+   "id": "g_GABA",
+   "name": "g_GABA",
+   "symbol": "g_{GABA}",
+   "unit": "nS",
+   "range": [
+    0.1,
+    3.0
+   ],
+   "log": false
+  },
+  {
+   "id": "tau_AMPA",
+   "name": "tau_AMPA",
+   "symbol": "tau_{AMPA}",
+   "unit": "ms",
+   "range": [
+    1.0,
+    5.0
+   ],
+   "log": false
+  },
+  {
+   "id": "tau_NMDA",
+   "name": "tau_NMDA",
+   "symbol": "tau_{NMDA}",
+   "unit": "ms",
+   "range": [
+    50.0,
+    150.0
+   ],
+   "log": false
+  },
+  {
+   "id": "tau_GABA",
+   "name": "tau_GABA",
+   "symbol": "tau_{GABA}",
+   "unit": "ms",
+   "range": [
+    3.0,
+    15.0
+   ],
+   "log": false
+  },
+  {
+   "id": "tau_m",
+   "name": "tau_m",
+   "symbol": "tau_{m}",
+   "unit": "ms",
+   "range": [
+    5.0,
+    40.0
+   ],
+   "log": false
+  },
+  {
+   "id": "V_th",
+   "name": "V_th",
+   "symbol": "V_{th}",
+   "unit": "mV",
+   "range": [
+    -60.0,
+    -40.0
+   ],
+   "log": false
+  },
+  {
+   "id": "V_reset",
+   "name": "V_reset",
+   "symbol": "V_{reset}",
+   "unit": "mV",
+   "range": [
+    -75.0,
+    -55.0
+   ],
+   "log": false
+  },
+  {
+   "id": "E_L",
+   "name": "E_L",
+   "symbol": "E_{L}",
+   "unit": "mV",
+   "range": [
+    -80.0,
+    -60.0
+   ],
+   "log": false
+  },
+  {
+   "id": "t_ref",
+   "name": "t_ref",
+   "symbol": "t_{ref}",
+   "unit": "ms",
+   "range": [
+    1.0,
+    5.0
+   ],
+   "log": false
+  },
+  {
+   "id": "I_ext",
+   "name": "I_ext",
+   "symbol": "I_{ext}",
+   "unit": "pA",
+   "range": [
+    0.0,
+    200.0
+   ],
+   "log": false
+  },
+  {
+   "id": "sigma_noise",
+   "name": "sigma_noise",
+   "symbol": "sigma_{noise}",
+   "unit": "mV",
+   "range": [
+    0.5,
+    5.0
+   ],
+   "log": false
+  },
+  {
+   "id": "rate_bg",
+   "name": "rate_bg",
+   "symbol": "nu_{bg}",
+   "unit": "Hz",
+   "range": [
+    0.5,
+    10.0
+   ],
+   "log": false
+  },
+  {
+   "id": "w_ee",
+   "name": "w_ee",
+   "symbol": "w_{ee}",
+   "unit": "nS",
+   "range": [
+    0.0,
+    1.5
+   ],
+   "log": false
+  },
+  {
+   "id": "w_ei",
+   "name": "w_ei",
+   "symbol": "w_{ei}",
+   "unit": "nS",
+   "range": [
+    0.0,
+    1.5
+   ],
+   "log": false
+  },
+  {
+   "id": "w_ie",
+   "name": "w_ie",
+   "symbol": "w_{ie}",
+   "unit": "nS",
+   "range": [
+    0.0,
+    3.0
+   ],
+   "log": false
+  },
+  {
+   "id": "p_conn",
+   "name": "p_conn",
+   "symbol": "p_{conn}",
+   "unit": "",
+   "range": [
+    0.02,
+    0.3
+   ],
+   "log": false
+  },
+  {
+   "id": "U_stp",
+   "name": "U_stp",
+   "symbol": "U_{stp}",
+   "unit": "",
+   "range": [
+    0.05,
+    0.6
+   ],
+   "log": false
+  },
+  {
+   "id": "tau_rec",
+   "name": "tau_rec",
+   "symbol": "tau_{rec}",
+   "unit": "ms",
+   "range": [
+    100.0,
+    1000.0
+   ],
+   "log": false
+  },
+  {
+   "id": "tau_fac",
+   "name": "tau_fac",
+   "symbol": "tau_{fac}",
+   "unit": "ms",
+   "range": [
+    10.0,
+    500.0
+   ],
+   "log": false
+  },
+  {
+   "id": "g_AHP",
+   "name": "g_AHP",
+   "symbol": "g_{AHP}",
+   "unit": "nS",
+   "range": [
+    0.0,
+    1.0
+   ],
+   "log": false
+  },
+  {
+   "id": "tau_AHP",
+   "name": "tau_AHP",
+   "symbol": "tau_{AHP}",
+   "unit": "ms",
+   "range": [
+    50.0,
+    500.0
+   ],
+   "log": false
+  }
+ ]
+}

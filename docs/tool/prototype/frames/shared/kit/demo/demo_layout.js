@@ -40,11 +40,8 @@ function kitLayout(kit) {
   return {
     id: 'kitdemo', name: 'Kit demo', section: 'demo', configPath: 'project/sbitool.json',
     topbar: { subject: { name: 'Recording', default: 'c1', options: [{ id: 'c1', name: 'culture_01' }, { id: 'c2', name: 'culture_02' }] }, items: [{ text: 'model_demo', title: 'The model', tour: 'model-name' }], links: [{ label: 'Processing', href: 'Processing.dc.html', title: 'The Processing layout' }] },
-    // GD11: the names are data of the loaded model; these are placeholders in a simulator's style
-    model: { name: 'model_demo', placeholder: true, parameters: [
-      { id: 'g_AMPA', name: 'g_AMPA', symbol: 'g_{AMPA}', unit: 'nS', range: [0.1, 2.0] }, { id: 'g_NMDA', name: 'g_NMDA', symbol: 'g_{NMDA}', unit: 'nS', range: [0.05, 1.0] },
-      { id: 'tau_m', name: 'tau_m', symbol: 'tau_{m}', unit: 'ms', range: [5, 40] }, { id: 'V_th', name: 'V_th', symbol: 'V_{th}', unit: 'mV', range: [-60, -40] },
-      { id: 'w_ee', name: 'w_ee', symbol: 'w_{ee}', unit: 'nS', range: [0.0, 1.5] }, { id: 'p_conn', name: 'p_conn', symbol: 'p_{conn}', unit: '', range: [0.02, 0.3] }] },
+    // GD11 / D-241: the frames' ONE placeholder model (kit/placeholder_model.json, its first six), passed in the data by gen_demo.py
+    model: D.model,
     params: [
       { id: 'bins', name: 'Bins', unit: '', kind: 'int', range: [5, 120], default: 30, step: 1, key: 'demo.intervals.bins' },
       { id: 'smooth', name: 'Smoothing width', unit: 's', kind: 'float', range: [0.1, 10], default: 1.0, step: 0.1, key: 'demo.rate.smoothing_s' },
@@ -111,7 +108,7 @@ function kitLayout(kit) {
           what: { plain: 'How many events per second the recording holds, smoothed in time, with a band for the counting noise.', formal: 'r(t) = sum_{k} K_{h}(t - t_{k}) / dt over the binned counts, K_{h} a Gaussian of width h; the band is r(t) +- z_{alpha} sqrt(c / n_{eff}) / dt.' },
           read: ['Bursts are the stretches where the curve rises well above its band elsewhere.', 'A wide band means few events under the kernel: widen the smoothing.', 'The band is for the counting noise only, not for differences between recordings.'],
           sources: [{ tag: 'own', text: 'The demo\u2019s own illustration of a curve with its band.' }] } },
-      { id: 'cloud', title: 'Windows in the summary space', shape: 'free', step: 'embedding', params: ['standardise'], dim: 3, nav: 'full', selects: true,
+      { id: 'cloud', title: 'Windows in the summary space', shape: 'free', step: 'embedding', params: ['standardise'], dim: 2, nav: 'full', selects: true,
         count: function (S) { var n = Object.keys(S.sel).filter(function (k) { return k[0] !== 'e'; }).length; return n ? n + ' selected' : null; },
         more: [{ id: 'sim', name: 'Simulated density', options: [{ v: true, label: 'Shown' }, { v: false, label: 'Hidden' }], default: true },
           { id: 'field', name: 'Field', options: [{ v: 'none', label: 'None' }, { v: 'diff', label: 'Simulated minus real' }], default: 'none' },

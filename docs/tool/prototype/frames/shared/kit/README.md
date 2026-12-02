@@ -227,3 +227,23 @@ the popover "Probe" (canvas, count, All / Clear / Invert / Exclude, its own tool
 and "Analysis" with the link "Neuronal dynamics"; "Between bursts" disabled in the histogram's "more"; the card "Map"
 showing two "more" options; the panel "Windows, one row each" scrolling; two recordings, culture_01 (60 s) and
 culture_02 (40 s), with T from the subject. Preset "Probe and rows".
+
+## Added 2026-12-02 (3)
+
+- **The frames' ONE placeholder model** (D-241): `placeholder_model.json` holds the 23 parameters exactly as the
+  Network diagnostics layout names them (id, name, symbol, unit, prior range, `log`). Every layout shows THIS model:
+  its data script reads the JSON (or its generator calls `kit_build.placeholder_model(n)`) and passes it as the
+  layout's `model`; a layout with fewer parameters takes the first n. No layout writes a names table of its own.
+- **Callbacks never break the page**: every layout callback the kit calls (draw, view, legend, count, status, rows,
+  text, height, dis, pressed, contentHeight, the card rows, the navigator's marks and activity) runs through
+  `_cb`; a throw is recorded in the component's `_cbErr` and its fallback used. `kit_check.js` fails on any record.
+- **Before a run** a view panel's "more" offers no axis choice (its title says the axes are chosen once the run has
+  drawn the view); a tall panel does not scroll before its step has run.
+- **Tick labels** (`D.fmt`, `D.decimals`): as many decimals as the tick step needs (0.25 -> two, 0.5 -> one, 1 ->
+  none), the same along an axis; scientific (`2e-4`, `3e6`) when the step is below 0.001 or the values reach 1e6.
+- **`kit_check.sweep(F)`** (run by `all`): every preset in every layer, every placed panel in every dimension,
+  BEFORE any run: each popover (status, information, parameters, more), each tool and the tools inside its
+  popovers, the expanded view with its companions, a tall panel's scroll; no throw and no callback error. Then the
+  tick labels on a set of ranges.
+- The demo's view panel now starts in 2D; its model is the shared placeholder's first six parameters.
+
