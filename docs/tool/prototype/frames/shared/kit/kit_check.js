@@ -235,7 +235,8 @@ function extended(F) {
           if (bk.selects !== false) { const h = cc._hits[key][0]; cc._clickAt(key, (h.x0 + h.x1) / 2, (h.y0 + h.y1) / 2, {}); need(cc._S().sel[h.id], 'X2: a click in the canvas block selects');
             cc._clickAt(key, (h.x0 + h.x1) / 2, (h.y0 + h.y1) / 2, { altKey: true }); need(!cc._S().sel[h.id], 'X2: Alt+click removes');
             const ids = cc._idsIn(key, { x0: 0, y0: 0, x1: 2000, y1: 2000 }); need(ids.length === cc._hits[key].length, 'X2: a rectangle covers the block'); } }
-        if (bk.kind === 'list') { const r0 = B.rows[0]; r0.enter(); need(cc._st().hov !== undefined && cc._st().hov !== null, 'X2: hovering a row calls the kit\'s hover'); r0.leave(); need(!cc._st().hov, 'X2: leaving clears it');
+        // a list whose rows are a step's result is empty before the run (GD4): its rows are then tested by the layout's own check after a run
+        if (bk.kind === 'list' && B.rows.length) { const r0 = B.rows[0]; r0.enter(); need(cc._st().hov !== undefined && cc._st().hov !== null, 'X2: hovering a row calls the kit\'s hover'); r0.leave(); need(!cc._st().hov, 'X2: leaving clears it');
           cc.kitSelect([], 'set'); r0.click({}); const n1 = Object.keys(cc._S().sel).length; need(n1 > 0, 'X2: a click on a row selects'); B.rows[1] && B.rows[1].click({ shiftKey: true }); need(Object.keys(cc._S().sel).length > n1 || !B.rows[1], 'X2: Shift+click adds'); B.rows[0].click({ altKey: true }); need(Object.keys(cc._S().sel).length < Object.keys(cc._S().sel).length + 1, 'X2: Alt+click removes'); }
         if (bk.kind === 'actions') need(B.buttons.length === bk.buttons.length, 'X2: the actions');
         if (bk.kind === 'text') need(typeof B.text === 'string' && B.text.length > 0, 'X2: the text line'); });
