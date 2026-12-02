@@ -255,7 +255,7 @@
    "name": "meta",
    "screenshot": true,
    "audit": true,
-   "click": "tour:rail-meta"
+   "click": "tour:rail-metadata"
   },
   {
    "name": "state",
@@ -286,6 +286,30 @@
   },
   {
    "key": "Escape"
+  },
+  {
+   "name": "layouts",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:layouts-open"
+  },
+  {
+   "key": "Escape"
+  },
+  {
+   "eval": "window.__dc.inst.setState({explain: true})"
+  },
+  {
+   "name": "explanations",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:params-raster"
+  },
+  {
+   "key": "Escape"
+  },
+  {
+   "eval": "window.__dc.inst.setState({explain: false})"
   },
   {
    "name": "trains",

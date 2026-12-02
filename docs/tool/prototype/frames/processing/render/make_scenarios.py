@@ -53,10 +53,12 @@ common = [
     S('runpanel-local', click='tour:run-open'), esc(),
     {'click': 'tour:route-hpc'}, S('runpanel-hpc', click='tour:run-open'), esc(), {'click': 'tour:route-local'},
     S('config', click='tour:rail-config'), S('arrange', click='tour:rail-arrange'), S('tours', click='tour:rail-tours'),
-    S('meta', click='tour:rail-meta'), S('state', click='tour:rail-state'), {'click': 'tour:sheet-close'},
+    S('meta', click='tour:rail-metadata'), S('state', click='tour:rail-state'), {'click': 'tour:sheet-close'},
     S('split-drag', eval="(function(){var c=%s;c.setState({dragKey:'root:0'});c._moveSplit('root',0,-90);return 1})()" % I),
     S('split-after', eval="%s.setState({dragKey:null})" % I),
     S('settings', click='tour:settings-open'), esc(),
+    S('layouts', click='tour:layouts-open'), esc(),
+    {'eval': "%s.setState({explain: true})" % I}, S('explanations', click='tour:params-raster'), esc(), {'eval': "%s.setState({explain: false})" % I},
     S('trains', set={'target': 'tour:subject-chooser', 'value': 'culture_03'}, wait=1500),
     S('trains-ran', click='tour:run-go', waitMax=60000, wait=3000),
 ]
