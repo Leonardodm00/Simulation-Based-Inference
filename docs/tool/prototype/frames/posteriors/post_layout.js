@@ -46,15 +46,31 @@ function kitLayout(kit) {
       var n = 400, s = 0, s2 = 0; for (var i = 0; i < n; i++) { var v = Math.log(lo + (i + 0.5) / n * (hi - lo)); s += v; s2 += v * v; } return s2 / n - (s / n) * (s / n); });
     return { bins: bins, hist: hist, lim: lim, h2: h2, spread: spread, priorVar: pv, cov: K.coverage(r.ex), band: K.band() }; }
   // ---------------------------------------------------------------- the parameters chosen for the pairs and the conditionals (a view choice)
-  function chosen(S) { var r = dr(S), mode = S.view.pick || 'corr', n = +(S.view.n || 6), sel = MOD.map(function (m, j) { return S.sel[m.id] ? j : -1; }).filter(function (j) { return j >= 0; });
+  function chosen(S, v) { v = v || S.view || {}; var r = dr(S), mode = v.pick || 'corr', n = +(v.n || 6), sel = MOD.map(function (m, j) { return S.sel[m.id] ? j : -1; }).filter(function (j) { return j >= 0; });
     if (mode === 'all') return r.order.slice();
-    if (mode === 'sel' && sel.length >= 2) return r.order.filter(function (j) { return sel.indexOf(j) >= 0; });
+    if (mode === 'sel') return r.order.filter(function (j) { return sel.indexOf(j) >= 0; });
     // the most correlated n: the pair with the largest |r|, then, one at a time, the parameter most correlated with those chosen
     var best = null, a, b; for (a = 0; a < P; a++) for (b = a + 1; b < P; b++) if (!best || Math.abs(r.corr[a][b]) > Math.abs(r.corr[best[0]][best[1]])) best = [a, b];
     var out = best.slice(); while (out.length < Math.min(n, P)) { var nx = -1, nv = -1; for (a = 0; a < P; a++) { if (out.indexOf(a) >= 0) continue; var v = Math.max.apply(null, out.map(function (q) { return Math.abs(r.corr[a][q]); })); if (v > nv) { nv = v; nx = a; } } out.push(nx); }
     return r.order.filter(function (j) { return out.indexOf(j) >= 0; }); }
-  var PICK = [{ id: 'pick', name: 'Parameters', options: [{ v: 'corr', label: 'The most correlated n' }, { v: 'sel', label: 'Those selected in Marginals' }, { v: 'all', label: 'All' }], default: 'corr' },
+  var PICK = [{ id: 'pick', name: 'Parameters', options: [{ v: 'corr', label: 'The most correlated n' }, { v: 'sel', label: 'Those chosen (the list, or Marginals)' }, { v: 'all', label: 'All' }], default: 'corr' },
     { id: 'n', name: 'n', options: [2, 3, 4, 6, 8, 12, 16].map(function (k) { return { v: k, label: String(k) }; }), default: 6 }];
+  // the parameters' chooser of a grid panel (kit 2026-12-02 (2): a popover with a count, actions and a list, beside the panel)
+  var NS = [2, 3, 4, 6, 8, 12, 16];
+  function viewOf(S, pid) { return (S.views && S.views[pid]) || {}; }
+  function pickPop(pid, title) { return { id: 'pick-' + pid, title: title, width: 260,
+    blocks: [{ kind: 'text', text: function (S) { if (!S.results.draws) return P + ' parameters; the list is ordered after a run'; var v = viewOf(S, pid), k = chosen(S, v).length, m = v.pick || 'corr';
+        return k + ' of ' + P + ' shown: ' + (m === 'all' ? 'all' : m === 'sel' ? 'those chosen here' : 'the most correlated ' + (+(v.n || 6))); } },
+      { kind: 'actions', buttons: [
+        { id: 'all', label: 'All', title: 'Show every parameter', do: function (k) { k.setView(pid, 'pick', 'all'); } },
+        { id: 'none', label: 'None', title: 'Clear the choice, then pick parameters in the list', do: function (k) { k.select([], 'set'); k.setView(pid, 'pick', 'sel'); } },
+        { id: 'corr', label: 'Most correlated', title: 'The most correlated n (n in the buttons beside)', do: function (k) { k.setView(pid, 'pick', 'corr'); } },
+        { id: 'fewer', label: 'n \u2212 1', title: 'One step fewer in "the most correlated n"', dis: function (S) { return +(viewOf(S, pid).n || 6) <= NS[0]; }, do: function (k) { var n = +(viewOf(k.state(), pid).n || 6), i = NS.indexOf(n); k.setView(pid, 'n', NS[Math.max(0, i - 1)]); k.setView(pid, 'pick', 'corr'); } },
+        { id: 'more', label: 'n + 1', title: 'One step more in "the most correlated n"', dis: function (S) { return +(viewOf(S, pid).n || 6) >= NS[NS.length - 1]; }, do: function (k) { var n = +(viewOf(k.state(), pid).n || 6), i = NS.indexOf(n); k.setView(pid, 'n', NS[Math.min(NS.length - 1, i + 1)]); k.setView(pid, 'pick', 'corr'); } }] },
+      { kind: 'list', rows: function (S) { var ord = S.results.draws ? dr(S).order : MOD.map(function (m, j) { return j; }), on = S.results.draws ? chosen(S, viewOf(S, pid)) : [];
+        return ord.map(function (j) { var sh = on.indexOf(j) >= 0; return { id: MOD[j].id, color: sh ? S.C.accent : S.C.hair2, name: S.pname(j), value: sh ? 'shown' : '',
+          onClick: function (k, e) { var S2 = k.state(), v = viewOf(S2, pid); if ((v.pick || 'corr') !== 'sel') k.select(chosen(S2, v).map(function (q) { return MOD[q].id; }), 'set');
+            k.select([MOD[j].id], e && e.altKey ? 'remove' : 'toggle'); k.setView(pid, 'pick', 'sel'); } }; }); } }] }; }
   var COORD = { id: 'coord', name: 'Coordinates', options: [{ v: 'phys', label: 'Physical units' }, { v: 'unit', label: '0 to 1 scale' }], default: 'phys' };
   // ---------------------------------------------------------------- a grid of cells (the pairs, the conditionals): cells scaled to fit
   function gridGeo(r, k, leg) { var L = 54, T = 8, B = 58, R = leg ? 70 : 10, cell = Math.max(6, Math.floor(Math.min((r.w - L - R) / k, (r.h - T - B) / k)));
@@ -98,18 +114,24 @@ function kitLayout(kit) {
       { id: 'ppc_n', name: 'Simulated windows', unit: 'windows', kind: 'choice', options: [{ v: 50, label: '50' }, { v: 100, label: '100' }], default: 100, key: 'inference.ppc_draws' },
       { id: 'ppc_alpha', name: 'Tail level of a feature', unit: '', kind: 'choice', options: [{ v: 0.01, label: '0.01' }, { v: 0.05, label: '0.05' }, { v: 0.1, label: '0.10' }], default: 0.05, key: 'inference.ppc.alpha' }],
     steps: [
-      { id: 'windows', name: 'Windows of the span', needs: [], params: ['span_a', 'span_b'], route: 'both', ms: 500,
+      { id: 'windows', name: 'Windows of the span', group: 'inf', needs: [], params: ['span_a', 'span_b'], route: 'both', ms: 500,
         compute: function (Pv) { var span = [Pv.span_a, Pv.span_b]; return { span: span, rows: K.windowsIn(span) }; } },
-      { id: 'draws', name: 'Posterior draws', needs: ['windows'], params: ['n_post', 'seed'], route: 'both', ms: 2000,
+      { id: 'draws', name: 'Posterior draws', group: 'inf', needs: ['windows'], params: ['n_post', 'seed'], route: 'both', ms: 2000,
         compute: function (Pv, data, R, ex) { return K.infer(ex, Pv.seed, Pv.n_post, R.windows.span); } },
-      { id: 'gate', name: 'The misspecification gate', needs: ['windows'], params: [], route: 'both', ms: 700,
+      { id: 'gate', name: 'The misspecification gate', group: 'chk', needs: ['windows'], params: [], route: 'both', ms: 700,
         compute: function (Pv, data, R, ex) { return gateFor(ex, R.windows.rows); } },
-      { id: 'summaries', name: 'Summaries', needs: ['draws'], params: ['bins'], route: 'both', ms: 800,
+      { id: 'summaries', name: 'Summaries', group: 'inf', needs: ['draws'], params: ['bins'], route: 'both', ms: 800,
         compute: function (Pv, data, R) { return summaries(R.draws, Pv.bins); } },
-      { id: 'cond', name: 'Conditional distributions', needs: ['draws'], params: ['cond_point', 'cond_draw', 'cond_n', 'cond_grid'], route: 'both', ms: 2200,
+      { id: 'cond', name: 'Conditional distributions', group: 'inf', needs: ['draws'], params: ['cond_point', 'cond_draw', 'cond_n', 'cond_grid'], route: 'both', ms: 2200,
         compute: function (Pv, data, R, ex) { return K.conditional(R.draws, ex, { point: Pv.cond_point, draw: Pv.cond_draw, grid: Pv.cond_grid, n: Pv.cond_n, seed: R.draws.seed }); } },
-      { id: 'ppc', name: 'Posterior predictive check', needs: ['draws'], params: ['ppc_n', 'ppc_alpha'], route: 'hpc', needsWhat: 'It needs the simulator, which runs on the cluster: choose the HPC route, then load its results.', ms: 1500,
+      { id: 'ppc', name: 'Posterior predictive check', group: 'chk', needs: ['draws'], params: ['ppc_n', 'ppc_alpha'], route: 'hpc', needsWhat: 'It needs the simulator, which runs on the cluster: choose the HPC route, then load its results.', ms: 1500,
         compute: function (Pv, data, R, ex) { var q = K.ppc(ex, Pv.ppc_n); q.alpha = Pv.ppc_alpha; return q; } }],
+    stepGroups: [{ id: 'inf', name: 'Inference', links: [] }, { id: 'chk', name: 'Checks', links: [] }],
+    popovers: [pickPop('pairs', 'Parameters of the pairs'), pickPop('cond', 'Parameters of the conditionals'),
+      { id: 'win-detail', title: 'The selected window', width: 340,
+        blocks: [{ kind: 'text', text: function (S) { var w = selWin(S); if (!S.results.summaries) return 'no results yet'; if (w === null) return 'no window selected: the first of the span'; var q = D.ex.well.windows[w], G = S.results.gate, g = G ? G.win.filter(function (x) { return x.w === w; })[0] : null;
+            return 'window ' + (q.k + 1) + ' of subregion ' + (q.c + 1) + ', ' + q.t0.toFixed(2) + ' s' + (g ? ', gate p ' + g.p.toFixed(3) + (g.flag ? ' (flagged)' : '') : ''); } },
+          { kind: 'canvas', selects: false, height: function (S, w) { return Math.round(w * 1.15); }, draw: function (ctx, r, S, Dr) { return S.results.summaries ? drawWindow1(ctx, r, S, Dr) : drawTrace(ctx, r, S, Dr); } }] }],
     example: { name: 'Example', default: 'well', options: [{ id: 'well', label: 'Well specified' }, { id: 'mis', label: 'Misspecified' }] },
     presets: [
       { id: 'verdict', title: 'Verdict', arrangement: 'side2-two', slots: { s1: 'misspec', s2: 'window1', s3: 'marginals', s4: 'windows' } },
@@ -211,10 +233,12 @@ function kitLayout(kit) {
           sources: [{ tag: 'kb', text: 'Deistler et al., practical guide, sec. 3.5, Fig. 10g (marginals ordered by their spread relative to the prior).' }, { tag: 'docs', text: 'The pipeline\u2019s pooling of the windows (the mixture over the well\u2019s windows, R4) and its contraction (R3).' }] } },
       // -------------------------------------------------------------- the pairs
       { id: 'pairs', title: 'Pairs', shape: 'free', step: 'summaries', min: 1, more: PICK.concat([COORD]),
+        tools: [{ id: 'pick', icon: 'list', label: 'Parameters: choose those shown', opens: 'pick-pairs' }], companions: ['pick-pairs'],
         count: function (S) { return S.results.draws ? chosen(S).length + ' parameters' : null; },
         status: function (S) { return markOf(S); },
         click: function (id, k) { if (/^cell:/.test(id)) k.hover(id); },
         draw: function (ctx, r, S, Dr) { var R = dr(S), Sm = S.results.summaries, C = S.C, js = chosen(S), k = js.length, g = gridGeo(r, k, true), hits = [], hmax = 1, i, j;
+          if (k < 2) { text(ctx, 'Choose two parameters or more: the list beside the panel (its tool in the head).', r.x + r.w / 2, r.y + r.h / 2, { font: Dr.font(S, 11), col: S.C.muted, align: 'center' }); return []; }
           js.forEach(function (a, ia) { js.forEach(function (b, ib) { if (ib >= ia) return; var key = Math.min(a, b) + ',' + Math.max(a, b); Sm.h2[key].forEach(function (row) { row.forEach(function (v) { if (v > hmax) hmax = v; }); }); }); });
           for (i = 0; i < k; i++) for (j = 0; j < k; j++) { var a = js[i], b = js[j], x = g.L + j * g.cell, y = g.T + i * g.cell, s = g.cell - g.gap;
             if (i === j) { var hs = Sm.hist[a], hm = Math.max.apply(null, hs) || 1, lo = Sm.lim[a][0], hi = Sm.lim[a][1], nb = hs.length; ctx.save(); ctx.fillStyle = C.accent; ctx.globalAlpha = 0.7;
@@ -235,7 +259,7 @@ function kitLayout(kit) {
                 var ux0 = Sm.lim[A0][0] + (Sm.lim[A0][1] - Sm.lim[A0][0]) * m2 / nb3, ux1 = Sm.lim[A0][0] + (Sm.lim[A0][1] - Sm.lim[A0][0]) * (m2 + 1) / nb3, uy0 = Sm.lim[B0][0] + (Sm.lim[B0][1] - Sm.lim[B0][0]) * n2 / nb3, uy1 = Sm.lim[B0][0] + (Sm.lim[B0][1] - Sm.lim[B0][0]) * (n2 + 1) / nb3;
                 c2.fillRect(Ax.sx(ux0), Ax.sy(uy1), Ax.sx(ux1) - Ax.sx(ux0) + 0.5, Ax.sy(uy0) - Ax.sy(uy1) + 0.5); } } }, S.pname(A0) + ' and ' + S.pname(B0) + ': r = ' + R.corr[A0][B0].toFixed(2)); }
           return hits; },
-        info: { result: function (S) { var R = dr(S), js = chosen(S), best = null; js.forEach(function (a, i) { js.forEach(function (b, k) { if (k <= i) return; var v = R.corr[a][b]; if (!best || Math.abs(v) > Math.abs(best.v)) best = { a: a, b: b, v: v }; }); });
+        info: { result: function (S) { var R = dr(S), js = chosen(S), best = null; if (js.length < 2) return js.length + ' parameter chosen: choose two or more.'; js.forEach(function (a, i) { js.forEach(function (b, k) { if (k <= i) return; var v = R.corr[a][b]; if (!best || Math.abs(v) > Math.abs(best.v)) best = { a: a, b: b, v: v }; }); });
             return js.length + ' parameters shown. ' + (Math.abs(best.v) >= 0.5 ? 'The strongest pair: ' + S.pname(best.a) + ' and ' + S.pname(best.b) + ', r = ' + best.v.toFixed(2) + (best.v < 0 ? ': they compensate each other.' : ': they move together.') : 'No strong pair among them: |r| at most ' + Math.abs(best.v).toFixed(2) + '.'); },
           what: { plain: 'Every pair of the chosen parameters: below the diagonal the 2-D marginal of the draws (darker where more draws fall), on the diagonal each parameter\u2019s own marginal, above it the correlation as a colour (blue negative, brown positive). Each cell spans the draws\u2019 range of its parameters. Click a cell below the diagonal to see it enlarged with its axes. Choose the parameters in the panel\u2019s view options: the most correlated n, those selected in Marginals, or all.',
             formal: 'Below the diagonal: the histogram of (theta_{j}, theta_{i}) over 20 x 20 bins of the draws\u2019 padded ranges; above: r_{ij} = cov(z_{i}, z_{j}) / (sd_{i} sd_{j}) with z = logit(u), the unconstrained coordinates in which the posterior is a Gaussian mixture.' },
@@ -257,11 +281,13 @@ function kitLayout(kit) {
           sources: [{ tag: 'kb', text: 'Goncalves et al. 2020, Fig. 6a-b.' }, { tag: 'own', text: 'The angular order of the eigenvectors (Friendly 2002) is this layout\u2019s choice of ordering; it was not read here.' }] } },
       // -------------------------------------------------------------- the conditional distributions
       { id: 'cond', title: 'Conditional distributions', shape: 'free', step: 'cond', min: 1, params: ['cond_point', 'cond_draw', 'cond_grid'], more: PICK.concat([COORD]),
+        tools: [{ id: 'pick', icon: 'list', label: 'Parameters: choose those shown', opens: 'pick-cond' }], companions: ['pick-cond'],
         count: function (S) { return S.results.draws ? chosen(S).length + ' parameters' : null; },
         status: function (S) { var m = markOf(S); if (m) return m; if (!S.results.cond) return null; return { kind: 'ok', reason: 'Needs the flow\u2019s density on a grid: computed with the run step "Conditional distributions" at draw ' + S.results.cond.point + '.' }; },
         click: function (id, k) { if (/^cell:/.test(id)) k.hover(id); },
         legend: function (S) { return [{ name: 'marginal', color: S.C.muted, form: 'band' }, { name: 'conditional', color: S.C.accent, form: 'line' }, { name: 'conditioning point', color: S.C.ink, form: 'dot' }]; },
         draw: function (ctx, r, S, Dr) { var R = dr(S), Cd = S.results.cond, Sm = S.results.summaries, C = S.C, js = chosen(S), k = js.length, g = gridGeo(r, k, true), hits = [], G = Cd.G, i, j;
+          if (k < 2) { text(ctx, 'Choose two parameters or more: the list beside the panel (its tool in the head).', r.x + r.w / 2, r.y + r.h / 2, { font: Dr.font(S, 11), col: S.C.muted, align: 'center' }); return []; }
           var gl = function (a) { return Cd.grids[a]; };
           for (i = 0; i < k; i++) for (j = 0; j < k; j++) { var a = js[i], b = js[j], x = g.L + j * g.cell, y = g.T + i * g.cell, s = g.cell - g.gap;
             if (i === j) { var f = Cd.one[a].f, fm = Math.max.apply(null, f) || 1, G1 = gl(a), hs = Sm ? Sm.hist[a] : null;
@@ -285,7 +311,7 @@ function kitLayout(kit) {
             inset(ctx, r, S, Dr, xA, yA, { lim: lim, draw: function (c2, p, Ax) { var cw2 = p.w / G, ch2 = p.h / G; for (var m4 = 0; m4 < G; m4++) for (var n4 = 0; n4 < G; n4++) { var v4 = xA < yA ? H4[m4][n4] : H4[n4][m4]; if (v4 < mx4 * 0.01) continue; c2.fillStyle = C.seq(0.15 + 0.85 * v4 / mx4); c2.fillRect(p.x + m4 * cw2, p.y + p.h - (n4 + 1) * ch2, cw2 + 0.5, ch2 + 0.5); }
               c2.fillStyle = C.ink; c2.beginPath(); c2.arc(Ax.sx(Cd.u[xA]), Ax.sy(Cd.u[yA]), 3, 0, 6.2832); c2.fill(); } }, S.pname(xA) + ' and ' + S.pname(yA) + ', conditional'); }
           return hits; },
-        info: { result: function (S) { var Cd = S.results.cond, R = dr(S), js = chosen(S), shr = js.map(function (a) { var f = Cd.one[a].f, G1 = Cd.grids[a], du = (G1.hi - G1.lo) / Cd.G, m = 0, m2 = 0, t = 0; f.forEach(function (v, g) { var u = G1.lo + (g + 0.5) * du; t += v; m += v * u; m2 += v * u * u; }); m /= t; m2 /= t; return Math.sqrt(Math.max(0, m2 - m * m)) / Math.max(1e-12, R.S.sd[a]); });
+        info: { result: function (S) { var Cd = S.results.cond, R = dr(S), js = chosen(S); if (!js.length) return 'No parameter chosen: choose some in the list beside the panel.'; var shr = js.map(function (a) { var f = Cd.one[a].f, G1 = Cd.grids[a], du = (G1.hi - G1.lo) / Cd.G, m = 0, m2 = 0, t = 0; f.forEach(function (v, g) { var u = G1.lo + (g + 0.5) * du; t += v; m += v * u; m2 += v * u * u; }); m /= t; m2 /= t; return Math.sqrt(Math.max(0, m2 - m * m)) / Math.max(1e-12, R.S.sd[a]); });
             var lo = Math.min.apply(null, shr), hi = Math.max.apply(null, shr), ja = js[shr.indexOf(lo)];
             return 'At draw ' + Cd.point + (S.ran.cond.params.cond_point === 'median' ? ' (the median draw)' : '') + ': conditionally, the shown parameters are ' + (1 / hi).toFixed(1) + ' to ' + (1 / lo).toFixed(1) + ' times narrower than marginally; ' + S.pname(ja) + ' narrows most (to ' + (100 * lo).toFixed(0) + ' % of its marginal spread).'; },
           what: { plain: 'Fix every parameter but one (or two) at a posterior draw, the conditioning point, and look at the distribution that remains: on the diagonal each parameter\u2019s conditional (the line) over its marginal (the bars); below the diagonal the 2-D conditionals, above them the 2-D marginals for comparison. A parameter that is broad marginally but narrow conditionally is tuned together with the others.',
@@ -336,6 +362,7 @@ function kitLayout(kit) {
           sources: [{ tag: 'kb', text: 'Transtrum et al., "Sloppiness and emergent theories in physics, biology and beyond", Fig. 7.' }, { tag: 'own', text: 'Using the posterior\u2019s covariance in place of the Fisher matrix, and scaling the parameters with a non-positive range by their width, are this layout\u2019s own choices.' }] } },
       // -------------------------------------------------------------- the windows along the recording
       { id: 'windows', title: 'Windows along the recording', shape: 'wide', step: 'summaries', nav: 'compact', selects: true,
+        tools: [{ id: 'detail', icon: 'layers', label: 'The selected window: its trace, posterior and gate p', opens: 'win-detail' }],
         count: function (S) { var n = Object.keys(S.sel).filter(function (q) { return /^w\d+$/.test(q); }).length; return n ? n + ' selected' : null; },
         more: [{ id: 'param', name: 'Parameter', options: [{ v: -1, label: 'The most constrained' }].concat(MOD.map(function (m, j) { return { v: j, label: m.name }; })), default: -1 }, { id: 'sub', name: 'Subregions', options: [{ v: -1, label: 'All' }, { v: 0, label: '1' }, { v: 1, label: '2' }, { v: 2, label: '3' }, { v: 3, label: '4' }], default: -1 }, COORD],
         status: function (S) { return markOf(S); },
@@ -370,14 +397,7 @@ function kitLayout(kit) {
         status: function (S) { var G = S.results.gate, w = selWin(S); if (!G || w === null) return markOf(S); var g = G.win.filter(function (q) { return q.w === w; })[0]; if (!g) return { kind: 'needs', reason: 'The window chosen is outside the span of the run.' };
           return g.flag ? { kind: 'flag', reason: 'Flagged by the gate: p = ' + g.p.toFixed(3) + ' (flagged below ' + G.alpha + ').' } : { kind: 'ok', reason: 'Not flagged: gate p = ' + g.p.toFixed(3) + ' (flagged below ' + G.alpha + ').' }; },
         legend: function (S) { return [{ name: 'the window\u2019s IFR', color: S.C.accent, form: 'line' }, { name: 'median and 90 % interval', color: S.C.ink, form: 'line' }]; },
-        draw: function (ctx, r, S, Dr) { var R = dr(S), w = selWin(S), C = S.C; if (w === null) w = R.rows[0]; var q = R.perWin.filter(function (x) { return x.w === w; })[0] || R.perWin[0]; w = q.w;
-          var b0 = Math.round(q.t0 / D.dt), x = S.example === 'mis' && w === D.ppc.w ? D.ppc.mis.rec.map(function (v) { return v / 1000; }) : D.traces[q.c].slice(b0, b0 + D.W), ts = x.map(function (v, i) { return q.t0 + (i + 0.5) * D.dt; });
-          var wide = r.w >= 520, rt = wide ? { x: r.x, y: r.y, w: r.w * 0.55, h: r.h } : { x: r.x, y: r.y, w: r.w, h: r.h * 0.45 }, rm = wide ? { x: r.x + r.w * 0.55, y: r.y, w: r.w * 0.45, h: r.h } : { x: r.x, y: r.y + r.h * 0.45, w: r.w, h: r.h * 0.55 };
-          var p = Dr.plot(rt, { left: 48 }), mx = Math.max.apply(null, x) * 1.08, A = Dr.axes(ctx, p, { x: { lo: ts[0] - D.dt / 2, hi: ts[ts.length - 1] + D.dt / 2, name: 'time', unit: 's' }, y: { lo: 0, hi: mx, name: 'IFR', unit: 'spikes per bin per electrode' } }, S);
-          ctx.save(); ctx.strokeStyle = C.accent; ctx.lineWidth = 1.3; ctx.beginPath(); x.forEach(function (v, i) { var X = A.sx(ts[i]), Y = A.sy(v); if (i) ctx.lineTo(X, Y); else ctx.moveTo(X, Y); }); ctx.stroke(); ctx.restore();
-          var nfit = Math.max(3, Math.min(P, Math.floor((rm.h - 42) / 12))), rows = R.order.slice(0, nfit).map(function (j) { return { id: 'p' + j, name: S.pname(j), lo: q.q05[j], mid: q.q50[j], hi: q.q95[j], color: C.ink }; });
-          var h2 = Dr.intervals(ctx, rm, S, { rows: rows, x: { lo: 0, hi: 1, name: 'position in the prior\u2019s range', unit: '' } });
-          return h2.map(function (hh, i) { var j = R.order[i]; hh.text = S.pname(j) + ': median ' + valStr(S, j, q.q50[j]) + ', 90 % ' + valStr(S, j, q.q05[j]) + ' to ' + valStr(S, j, q.q95[j]); return hh; }); },
+        draw: function (ctx, r, S, Dr) { return drawWindow1(ctx, r, S, Dr); },
         info: { result: function (S) { var R = dr(S), w = selWin(S); if (w === null) w = R.rows[0]; var q = D.ex.well.windows[w], G = S.results.gate, g = G ? G.win.filter(function (x) { return x.w === w; })[0] : null;
             return 'Window ' + (q.k + 1) + ' of subregion ' + (q.c + 1) + ', ' + q.t0.toFixed(2) + ' to ' + (q.t0 + D.tw).toFixed(2) + ' s' + (g ? ': gate p = ' + g.p.toFixed(3) + (g.flag ? ', flagged.' : ', not flagged.') : '.'); },
           what: { plain: 'One window as the networks read it: its IFR (the subregion\u2019s smoothed spike counts over the window) and its own posterior, the most constrained parameters that fit the panel (every one when it is tall enough) with their median and 90 % interval, over each prior\u2019s range. Select a window in the windows panel or on the time navigator; without a selection the first window of the span is shown.',
@@ -482,5 +502,20 @@ function kitLayout(kit) {
   function markOf(S) { var G = S.results.gate; if (!G || !G.flagged) return null; return { kind: 'flag', reason: 'The recording is flagged by the misspecification check (' + G.nFlag + ' of ' + G.n + ' windows): read this picture with caution.' }; }
   // the window shown in "One window": the last window selected
   function selWin(S) { var ws = Object.keys(S.sel).filter(function (q) { return /^w\d+$/.test(q); }); return ws.length ? +ws[ws.length - 1].slice(1) : null; }
+  // before a run: the selected (else the first) window's trace only, from the recording
+  function drawTrace(ctx, r, S, Dr) { var w = selWin(S); if (w === null) w = 0; var q = D.ex.well.windows[w], b0 = Math.round(q.t0 / D.dt), x = D.traces[q.c].slice(b0, b0 + D.W), ts = x.map(function (v, i) { return q.t0 + (i + 0.5) * D.dt; });
+    var p = Dr.plot({ x: r.x, y: r.y, w: r.w, h: r.h * 0.6 }, { left: 48 }), mx = Math.max.apply(null, x) * 1.08, A = Dr.axes(ctx, p, { x: { lo: ts[0] - D.dt / 2, hi: ts[ts.length - 1] + D.dt / 2, name: 'time', unit: 's' }, y: { lo: 0, hi: mx, name: 'IFR', unit: 'spikes per bin per electrode' } }, S), hits = [];
+    ctx.save(); ctx.strokeStyle = S.C.accent; ctx.lineWidth = 1.3; ctx.beginPath(); x.forEach(function (v, i) { var X = A.sx(ts[i]), Y = A.sy(v); if (i) ctx.lineTo(X, Y); else ctx.moveTo(X, Y); }); ctx.stroke(); ctx.restore();
+    for (var i = 0; i < ts.length; i += 16) hits.push({ x0: A.sx(ts[i]), x1: A.sx(ts[Math.min(ts.length - 1, i + 15)]), y0: p.y, y1: p.y + p.h, id: 't' + i, text: ts[i].toFixed(2) + ' s: IFR ' + x[i].toFixed(3) });
+    text(ctx, 'Its posterior and gate p appear after a run.', r.x + r.w / 2, r.y + r.h * 0.8, { font: Dr.font(S, 11), col: S.C.muted, align: 'center' }); return hits; }
+  // one window: its trace and its posterior (the panel "One window" and the windows panel's detail popover)
+  function drawWindow1(ctx, r, S, Dr) { var R = dr(S), w = selWin(S), C = S.C; if (w === null) w = R.rows[0]; var q = R.perWin.filter(function (x) { return x.w === w; })[0] || R.perWin[0]; w = q.w;
+          var b0 = Math.round(q.t0 / D.dt), x = S.example === 'mis' && w === D.ppc.w ? D.ppc.mis.rec.map(function (v) { return v / 1000; }) : D.traces[q.c].slice(b0, b0 + D.W), ts = x.map(function (v, i) { return q.t0 + (i + 0.5) * D.dt; });
+          var wide = r.w >= 520, rt = wide ? { x: r.x, y: r.y, w: r.w * 0.55, h: r.h } : { x: r.x, y: r.y, w: r.w, h: r.h * 0.45 }, rm = wide ? { x: r.x + r.w * 0.55, y: r.y, w: r.w * 0.45, h: r.h } : { x: r.x, y: r.y + r.h * 0.45, w: r.w, h: r.h * 0.55 };
+          var p = Dr.plot(rt, { left: 48 }), mx = Math.max.apply(null, x) * 1.08, A = Dr.axes(ctx, p, { x: { lo: ts[0] - D.dt / 2, hi: ts[ts.length - 1] + D.dt / 2, name: 'time', unit: 's' }, y: { lo: 0, hi: mx, name: 'IFR', unit: 'spikes per bin per electrode' } }, S);
+          ctx.save(); ctx.strokeStyle = C.accent; ctx.lineWidth = 1.3; ctx.beginPath(); x.forEach(function (v, i) { var X = A.sx(ts[i]), Y = A.sy(v); if (i) ctx.lineTo(X, Y); else ctx.moveTo(X, Y); }); ctx.stroke(); ctx.restore();
+          var nfit = Math.max(3, Math.min(P, Math.floor((rm.h - 42) / 12))), rows = R.order.slice(0, nfit).map(function (j) { return { id: 'p' + j, name: S.pname(j), lo: q.q05[j], mid: q.q50[j], hi: q.q95[j], color: C.ink }; });
+          var h2 = Dr.intervals(ctx, rm, S, { rows: rows, x: { lo: 0, hi: 1, name: 'position in the prior\u2019s range', unit: '' } });
+          return h2.map(function (hh, i) { var j = R.order[i]; hh.text = S.pname(j) + ': median ' + valStr(S, j, q.q50[j]) + ', 90 % ' + valStr(S, j, q.q05[j]) + ' to ' + valStr(S, j, q.q95[j]); return hh; }); }
 }
 if (typeof module !== 'undefined') module.exports = { kitLayout: kitLayout };
