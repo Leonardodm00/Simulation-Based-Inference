@@ -28,7 +28,7 @@ for (const f of ['waves.js', 'gen_loading.py', 'loading_check.js']) { const t = 
 { const src = fs.readFileSync(path.join(HERE, 'waves.js'), 'utf8'), sb = { Math, Date, Float64Array, Int32Array, Uint16Array, Array, Object, String, Number, Error };
   vm.createContext(sb); const before = Object.keys(sb); vm.runInContext(src, sb); const added = Object.keys(sb).filter((k) => before.indexOf(k) < 0);
   ok(added.length === 1 && added[0] === 'Waves', 'waves.js defines one global, Waves (added: ' + added.join(', ') + ')');
-  const M = vm.runInContext('Waves', sb); ok(['mount', 'behind', 'state', 'init'].every((k) => typeof M[k] === 'function'), 'Waves.mount, behind, state, init are functions'); }
+  const M = vm.runInContext('Waves', sb); ok(['mount', 'behind', 'state', 'init', 'gridOf'].every((k) => typeof M[k] === 'function'), 'Waves.mount, behind, state, init are functions'); }
 { const py = require('child_process').execFileSync('python3', ['-c', 'import sys; sys.path.insert(0, "' + HERE + '"); import gen_loading; sys.stdout.write(gen_loading.waves_script())']).toString();
   ok(/^var Waves = \(function/m.test(py) && /\nWaves\.palettes = \{/.test(py) && py.indexOf('module.exports') < 0, 'gen_loading.waves_script(): the script with Waves.palettes, no module line'); }
 const demoSrc = fs.readFileSync(path.join(DIR, 'Waves-Demo.dc.html'), 'utf8');
@@ -37,7 +37,7 @@ ok(!fs.existsSync(path.join(DIR, 'Loading-A.dc.html')) || fs.statSync(path.join(
 
 // ------------------------------------------------------------------ B. the quiet zones only dim and thin
 console.log('B. the same dots whatever the quiet zones, except inside them');
-{ const D = W.init();
+{ const D = W.init(W.gridOf(BW, BH));
   for (const t of [0, 77.7, 1512.3]) {
     const a = W.state(D, t, BW, BH, null, 0, null), b = W.state(D, t, BW, BH, zones, 0, null), c = W.state(D, t, BW, BH, zones.map((z) => ({ x: z.x + 37, y: z.y - 11, r: z.r })), 0, null);
     let pos = true, outside = true, inside = 0;
@@ -53,14 +53,14 @@ console.log('B. the same dots whatever the quiet zones, except inside them');
 
 // ------------------------------------------------------------------ C. the fade at the canvas's edges
 console.log('C. the fade to nothing at the edges');
-{ const D = W.init(), F = 80, a = W.state(D, 500, BW, BH, null, 0, null), b = W.state(D, 500, BW, BH, null, F, null); let edge = 0, beyond = true, n0 = 0;
+{ const D = W.init(W.gridOf(BW, BH)), F = 80, a = W.state(D, 500, BW, BH, null, 0, null), b = W.state(D, 500, BW, BH, null, F, null); let edge = 0, beyond = true, n0 = 0;
   for (let n = 0; n < D.N; n++) { const d = Math.min(a.x[n], a.y[n], BW - a.x[n], BH - a.y[n]);
     if (d <= 0) { edge = Math.max(edge, b.a[n]); n0++; } else if (d >= F && b.a[n] !== a.a[n]) beyond = false; }
   ok(edge === 0 && n0 > 0, 'at and beyond the edge the opacity is 0 (' + n0 + ' dots there)'); ok(beyond, 'farther than ' + F + ' px from every edge the fade changes nothing'); }
 
 // ------------------------------------------------------------------ D. the wrap and the speed
 console.log('D. continuity at the wrap; slow');
-{ const D = W.init(), st = (t) => W.state(D, t, BW, BH, zones, 80, null), md = (p, q) => { let m = 0; for (const k of ['x', 'y', 'a']) for (let i = 0; i < p.N; i++) m = Math.max(m, Math.abs(p[k][i] - q[k][i])); return m; };
+{ const D = W.init(W.gridOf(BW, BH)), st = (t) => W.state(D, t, BW, BH, zones, 80, null), md = (p, q) => { let m = 0; for (const k of ['x', 'y', 'a']) for (let i = 0; i < p.N; i++) m = Math.max(m, Math.abs(p[k][i] - q[k][i])); return m; };
   ok(WV.K.every((k) => Number.isInteger(k.n) && Number.isInteger(k.m)) && Number.isInteger(WV.BEND.nb) && Number.isInteger(WV.SWAY.n), 'every motion has an integer number of cycles in TW = ' + WV.TW + ' s');
   ok(md(st(0), st(WV.TW)) < 1e-6 && md(st(123.4), st(123.4 + WV.TW)) < 1e-6, 'state(t) = state(t + TW)');
   const d = md(st(WV.TW - 0.0005), st(0.0005)); ok(d < 0.02, 'across the wrap (1 ms) dots move ' + d.toFixed(4) + ' px at most');
@@ -109,7 +109,7 @@ console.log('F. mount: version C\'s blur, motion off, 30 fps, hidden page');
 
 // ------------------------------------------------------------------ G. cost (node; the browser's is measured by the render)
 console.log('G. cost');
-{ const D = W.init(); let st = null; const cols = new Array(WV.NB).fill('#000');
+{ const D = W.init(W.gridOf(BW, BH)); let st = null; const cols = new Array(WV.NB).fill('#000');
   for (let i = 0; i < 10; i++) st = W.state(D, i, BW, BH, zones, 80, st);
   const t0 = process.hrtime.bigint(); for (let i = 0; i < 40; i++) { st = W.state(D, i * 0.033, BW, BH, zones, 80, st); W.draw({ beginPath() {}, moveTo() {}, arc() {}, fill() {} }, D, st, cols, BW, BH); }
   const ms = Number(process.hrtime.bigint() - t0) / 1e6 / 40; let vis = 0; for (let n = 0; n < D.N; n++) if (st.a[n] > 0.5 / WV.NA && st.x[n] > 0 && st.x[n] < BW && st.y[n] > 0 && st.y[n] < BH) vis++;

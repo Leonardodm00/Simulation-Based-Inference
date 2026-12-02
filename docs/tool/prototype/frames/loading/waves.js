@@ -31,7 +31,10 @@ var Waves = (function () {
                                                     // sRGB boundary for that lightness and hue, at most C_MAX
          GROUND_L: 0.13, GROUND_C: 0.02 },          // ground 'dark' for a light palette
     TW: 2520,                  // the animation's period [s] (42 min): every motion below repeats exactly after it
-    NU: 320, NV: 140,          // the sheet's grid: 44 800 dots in rows (constant v)
+    NU: 320, NV: 140,          // the sheet's grid on a screen-like canvas: 44 800 dots in rows (constant v)
+    // on a wide, short canvas (w / h >= ASPECT: the band behind the flow) the sheet is framed closer (SCALE) and
+    // sampled on a coarser grid of the same spacing on the screen, so that few dots are computed off the canvas
+    BAND: { ASPECT: 2.5, NU: 224, NV: 100, SCALE: 0.75 },
     LX: 2.8, LZ: 2.2,          // the sheet's extent [normalised units]
     SEED: 20261202,            // the dots' keys (thinning in the quiet zones) and nothing else
     E: 0.40,                   // camera elevation [rad]: low, so that rows bunch into bands and the large waves fold the
@@ -160,33 +163,35 @@ var Waves = (function () {
   function _lcg(seed) { var s = seed >>> 0; return function () { s = (Math.imul(s, 1664525) + 1013904223) >>> 0; return s / 4294967296; }; }
   function _ss(a, b, x) { var u = Math.min(1, Math.max(0, (x - a) / (b - a))); return u * u * (3 - 2 * u); }
   // the fixed attributes of the dots: colour step, key (for the thinning), the sheet's own border; the rows' phases
-  function init() {
-    var W = WAVES, N = W.NU * W.NV, rnd = _lcg(W.SEED), K = W.K.length;
-    var key = new Float64Array(N), cs = new Uint16Array(N), edge = new Float64Array(N), pvs = new Float64Array(W.NV * K), pvc = new Float64Array(W.NV * K);
-    for (var j = 0; j < W.NV; j++) {
-      var vv = j / (W.NV - 1), z0 = (vv - 0.5) * W.LZ;
+  function gridOf(w, h) { var B = WAVES.BAND; return w >= B.ASPECT * h ? { NU: B.NU, NV: B.NV, SCALE: B.SCALE, band: true } : { NU: WAVES.NU, NV: WAVES.NV, SCALE: WAVES.SCALE, band: false }; }
+  // grid: gridOf(w, h) (default: the screen-like grid)
+  function init(grid) {
+    var W = WAVES, G = grid || gridOf(16, 10), NUg = G.NU, NVg = G.NV, N = NUg * NVg, rnd = _lcg(W.SEED), K = W.K.length;
+    var key = new Float64Array(N), cs = new Uint16Array(N), edge = new Float64Array(N), pvs = new Float64Array(NVg * K), pvc = new Float64Array(NVg * K);
+    for (var j = 0; j < NVg; j++) {
+      var vv = j / (NVg - 1), z0 = (vv - 0.5) * W.LZ;
       for (var k = 0; k < K; k++) { pvs[j * K + k] = Math.sin(W.K[k].kz * z0); pvc[j * K + k] = Math.cos(W.K[k].kz * z0); }
-      for (var i = 0; i < W.NU; i++) {
-        var n = j * W.NU + i, uu = i / (W.NU - 1);
+      for (var i = 0; i < NUg; i++) {
+        var n = j * NUg + i, uu = i / (NUg - 1);
         key[n] = rnd();
         var s = Math.min(1, Math.max(0, (W.S_U * uu + (1 - W.S_U) * vv - W.S_IN) / (1 - 2 * W.S_IN))); cs[n] = Math.round(s * (W.NB - 1));
         edge[n] = _ss(0, W.EDGE, uu) * _ss(0, W.EDGE, 1 - uu) * _ss(0, W.EDGE, vv) * _ss(0, W.EDGE, 1 - vv);
       }
     }
-    return { N: N, key: key, cs: cs, edge: edge, pvs: pvs, pvc: pvc };
+    return { NU: NUg, NV: NVg, SCALE: G.SCALE, band: G.band, N: N, key: key, cs: cs, edge: edge, pvs: pvs, pvc: pvc };
   }
   // positions, radii and opacities at time t on a w x h css-px canvas; quiet = [{x, y, r}] (css px) or null; fade =
   // the soft margin on every side [css px].  out (optional) is reused.  Version-independent.
   // The phase of wave k at dot (i, j) is Pu_k(i) + Pv_k(j): Pu = kx X + kz bend(X) - omega t (per column), Pv = kz Z0
   // (per row, fixed); sin(Pu + Pv) = sin Pu cos Pv + cos Pu sin Pv, so a frame needs 2 K NU sines, not K N.
   function state(D, t, w, h, quiet, fade, out) {
-    var W = WAVES, N = D.N, NU = W.NU, NV = W.NV, K = W.K.length, TAU = 2 * Math.PI, ph = TAU * (((t % W.TW) + W.TW) % W.TW) / W.TW;
+    var W = WAVES, N = D.N, NU = D.NU, NV = D.NV, K = W.K.length, TAU = 2 * Math.PI, ph = TAU * (((t % W.TW) + W.TW) % W.TW) / W.TW;
     out = out || { x: new Float64Array(N), y: new Float64Array(N), r: new Float64Array(N), a: new Float64Array(N), N: N };
     var amp = [], om = [];
     for (var k0 = 0; k0 < K; k0++) { var wk = W.K[k0]; amp.push(wk.A * (1 + wk.e * Math.sin(wk.m * ph + wk.q))); om.push(wk.n * ph - wk.p); }
     var bend = W.BEND, bph = bend.nb * ph + bend.pb, cE = Math.cos(W.E), sE = Math.sin(W.E);
     var roll = W.ROLL * Math.min(1, W.ROLL_ASPECT * h / Math.max(1, w)), cR = Math.cos(roll), sR = Math.sin(roll);
-    var diag = Math.hypot(w, h), unit = W.SCALE * 0.5 * diag, sz = diag / W.REF_DIAG;
+    var diag = Math.hypot(w, h), unit = D.SCALE * 0.5 * diag, sz = diag / W.REF_DIAG;
     var ox = w / 2 + W.SWAY.ax * sz * Math.sin(W.SWAY.n * ph), oy = h / 2 + W.SWAY.ay * sz * Math.sin(W.SWAY.n * ph + 1.9);
     var zmin = -0.5 * W.LZ * cE, zmax = 0.5 * W.LZ * cE, izr = 1 / (zmax - zmin), Q = W.QUIET;
     var sum = new Float64Array(NU * K), cum = new Float64Array(NU * K), bz = new Float64Array(NU), xs = new Float64Array(NU);
@@ -255,7 +260,7 @@ var Waves = (function () {
   // 1 px with each dot's disc coverage, composited over the ground in the drawing's order, blurred as version C is;
   // text (optional '#rrggbb'): the lowest contrast ratio of that colour against the pixels behind the rectangle
   function behind(spec, rect, t, text) {
-    var T = tableFor(spec.palette, spec.ground || 'page', spec.version || 'C'), D = spec.D || init();
+    var T = tableFor(spec.palette, spec.ground || 'page', spec.version || 'C'), G = gridOf(spec.w, spec.h), D = spec.D && spec.D.NU === G.NU && spec.D.NV === G.NV ? spec.D : init(G);
     var st = state(D, t, spec.w, spec.h, spec.quiet, spec.fade, null), NA = WAVES.NA, pad = 4;
     var x0 = Math.floor(rect.x) - pad, y0 = Math.floor(rect.y) - pad, W = Math.ceil(rect.w) + 2 * pad, H = Math.ceil(rect.h) + 2 * pad;
     var lin = function (c) { c = c / 255; return c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4); };
@@ -299,7 +304,7 @@ var Waves = (function () {
     opts = opts || {};
     var o = { palette: opts.palette || 'forest', ground: opts.ground || 'page', version: opts.version || 'C', quiet: opts.quiet || [],
       motion: opts.motion !== false, fade: opts.fade == null ? 80 : +opts.fade, at: typeof opts.at === 'number' ? opts.at : null };
-    var D = init(), buf = null, T = tableFor(o.palette, o.ground, o.version), on = true, paused = false, raf = null, last = null, dirty = true, perf = [];
+    var D = null, buf = null, T = tableFor(o.palette, o.ground, o.version), on = true, paused = false, raf = null, last = null, dirty = true, perf = [];
     var win = typeof window !== 'undefined' ? window : null, doc = typeof document !== 'undefined' ? document : null;
     var rq = win && win.requestAnimationFrame ? win.requestAnimationFrame.bind(win) : null, cq = win && win.cancelAnimationFrame ? win.cancelAnimationFrame.bind(win) : null;
     var size = function () { return { w: canvas.clientWidth || canvas.width || 1, h: canvas.clientHeight || canvas.height || 1 }; };
@@ -313,6 +318,7 @@ var Waves = (function () {
       styleBlur(s.w);
       var ctx = canvas.getContext && canvas.getContext('2d'); if (!ctx) return;
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, s.w, s.h);
+      var G = gridOf(s.w, s.h); if (!D || D.NU !== G.NU || D.NV !== G.NV) { D = init(G); buf = null; }
       buf = state(D, time(), s.w, s.h, o.quiet, o.fade, buf);
       h.fills = draw(ctx, D, buf, T.tab.colours, s.w, s.h); h.t = time(); dirty = false;
       if (typeof performance !== 'undefined') { perf.push(performance.now() - t0); if (perf.length > 300) perf.shift(); }
@@ -344,7 +350,7 @@ var Waves = (function () {
     return h;
   }
 
-  var api = { WAVES: WAVES, palettes: null, mount: mount, behind: behind, init: init, state: state, draw: draw, blurPx: blurPx,
+  var api = { WAVES: WAVES, palettes: null, mount: mount, behind: behind, init: init, gridOf: gridOf, state: state, draw: draw, blurPx: blurPx,
     colourTable: colourTable, groundOf: groundOf, gradientAnchors: gradientAnchors, gradientLch: gradientLch, maxChroma: maxChroma,
     RAMP_ORDER: RAMP_ORDER, hexLch: hexLch, hexRgb: hexRgb, rgbHex: rgbHex, lchRgb: lchRgb, hueArc: hueArc };
   return api;
