@@ -135,6 +135,33 @@
    "expand": "fill",
    "is_interactive": true,
    "title": "Neuronal dynamics · the population’s path in 1D, 2D and 3D, its playback, the PCA eigenvalues"
+  },
+  "Loading-A.dc.html": {
+   "x": 0,
+   "y": 4620,
+   "w": 1440,
+   "h": 952,
+   "expand": "fill",
+   "is_interactive": true,
+   "title": "Loading · version A · as the reference: its brightness and sharpness"
+  },
+  "Loading-B.dc.html": {
+   "x": 1520,
+   "y": 4620,
+   "w": 1440,
+   "h": 952,
+   "expand": "fill",
+   "is_interactive": true,
+   "title": "Loading · version B · paler colours, sharp"
+  },
+  "Loading-C.dc.html": {
+   "x": 3040,
+   "y": 4620,
+   "w": 1440,
+   "h": 952,
+   "expand": "fill",
+   "is_interactive": true,
+   "title": "Loading · version C · the colours of A, slightly blurred"
   }
  },
  "order": [
@@ -151,7 +178,10 @@
   "Dynamics.dc.html",
   "Diagnostics.dc.html",
   "Posteriors.dc.html",
-  "Embeddings.dc.html"
+  "Embeddings.dc.html",
+  "Loading-A.dc.html",
+  "Loading-B.dc.html",
+  "Loading-C.dc.html"
  ],
  "notes": {
   "title": {
@@ -179,6 +209,13 @@
    "x": 0,
    "y": 3440,
    "text": "The results layouts, reached from the front page's Results step: network diagnostics, posteriors, embeddings. Illustrative data.",
+   "kind": "title1",
+   "maxW": 4480
+  },
+  "loading": {
+   "x": 0,
+   "y": 4540,
+   "text": "The loading screen’s background, three versions to compare (first draft: density and brightness are being raised). The strip under each is a preview aid: palette, ground, logo, motion.",
    "kind": "title1",
    "maxW": 4480
   }

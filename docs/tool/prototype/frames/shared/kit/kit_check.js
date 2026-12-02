@@ -59,7 +59,8 @@ function load(path, opts) {
   F.dashes = [];
   F.canvas = function (w, h) { const t = { kitAxes: [] }; const ctx = new Proxy(t, { get(o, k) { if (k in o) return o[k]; if (k === 'measureText') return s => ({ width: 6 * String(s).length });
       if (k === 'setLineDash') return a => { if (a && a.length) F.dashes.push(a); }; if (k === 'createLinearGradient') return () => ({ addColorStop() {} }); return () => {}; }, set(o, k, v) { o[k] = v; return true; } });
-    return { width: 0, height: 0, getContext: () => ctx, ctx, getBoundingClientRect: () => ({ left: 0, top: 0, width: w || 600, height: h || 300 }), parentElement: { getBoundingClientRect: () => ({ left: 0, top: 0, width: w || 600, height: h || 300 }) }, addEventListener() {}, removeEventListener() {} }; };
+    const ls = {}; return { width: 0, height: 0, getContext: () => ctx, ctx, ls, getBoundingClientRect: () => ({ left: 0, top: 0, width: w || 600, height: h || 300 }), parentElement: { getBoundingClientRect: () => ({ left: 0, top: 0, width: w || 600, height: h || 300 }) },
+      addEventListener(t, f) { (ls[t] = ls[t] || []).push(f); }, removeEventListener(t, f) { ls[t] = (ls[t] || []).filter(x => x !== f); }, fire(t, e) { (ls[t] || []).slice().forEach(f => f(e)); } }; };
   F.mk = function (props) { const q = [], frames = []; let id = 0, now = 0;
     const c = new F.Component(Object.assign({}, props || {}));
     c._hostExtra = { timer: { set(f, ms) { q.push({ id: ++id, f, at: now + (ms || 0) }); return id; }, clear(i) { const k = q.findIndex(x => x.id === i); if (k >= 0) q.splice(k, 1); } }, raf: f => { frames.push(f); return frames.length; }, caf: () => {} };
@@ -74,6 +75,8 @@ function load(path, opts) {
 }
 // ------------------------------------------------------------------ the assertions
 function L(c) { return c._L(); }
+// a value other than the default, for every kind (added 2026-12-02 (3))
+function altOf(q) { if (q.kind === 'bool') return !q.default; if (q.kind === 'choice') return q.options.filter(o => o.v !== q.default)[0].v; if (q.kind === 'ids') return (q.default || []).length ? [] : ['__check__']; if (q.kind === 'text') return String(q.default) + 'x'; return q.default === q.range[1] ? q.range[0] : q.range[1]; }
 function all(F) {
   const need = F.need, c0 = F.mk({}), R0 = F.render(c0, 'rest'), v0 = R0.v, Lay = L(c0);
   // GD1 the shell
@@ -82,7 +85,7 @@ function all(F) {
   need(v0.railItems.slice(0, 3).map(r => r.tour).join() === 'rail-arrange,rail-config,rail-tours', 'GD1: the rail is Arrangement, Configuration, Tutorials, then the layout\'s pages');
   const iRun = F.markup.indexOf('data-tour="card-run"'), iView = F.markup.indexOf('data-tour="card-view"'), iL = F.markup.indexOf('{{ lc.tour }}');
   need(iRun > 0 && iRun < iL && iL < iView, 'GD1: Run is the first card and View the last');
-  const sbOrder = v0.sbFields.map(f => f.tour); need(sbOrder[0] === 'status-subject' && sbOrder.indexOf('status-route') < sbOrder.indexOf('status-run'), 'GD1: the status bar\'s fields in their order: ' + sbOrder);
+  const sbOrder = v0.sbFields.map(f => f.tour); need(sbOrder[0] === 'status-subject' && sbOrder.indexOf('status-route') > 0 && F.markup.indexOf('data-tour="status-run"') > F.markup.indexOf('{{ sf.tour }}'), 'GD1: the status bar\'s fields in their order, then the run\'s miniature: ' + sbOrder);
   need(!/class="wb-|class="dg-|class="em-/.test(F.markup), 'GD0: no layout-specific classes in the markup (the kit\'s markup alone)');
   // V1 the settings menu
   const c1 = F.mk({}); F.render(c1); c1.renderVals().toggleSet(); let R1 = F.render(c1, 'settings open');
@@ -97,7 +100,7 @@ function all(F) {
   const order = ['{{ p.stTour }}', '{{ p.infoTour }}', '{{ p.parTour }}', '{{ p.moreTour }}', '{{ p.expTour }}'].map(t => sec.indexOf(t));
   need(order.every((x, i) => x > 0 && (i === 0 || x > order[i - 1])), 'GD2: the head\'s order status, information, parameters, more, Expand');
   const textHoles = (sec.match(/>\s*\{\{\s*([^}\s]+)\s*\}\}\s*</g) || []).map(s => s.replace(/[<>{}\s]/g, ''));
-  const allowed = ['p.title', 'p.count', 'dm.label', 'p.tip', 'lg.name', 'p.nav.unit', 'p.nav.msg'];
+  const allowed = ['p.title', 'p.count', 'dm.label', 'p.tip', 'lg.name', 'lg.lo', 'lg.mid', 'lg.hi', 'lg.label', 'sv.label', 'p.nav.unit', 'p.nav.msg'];
   need(textHoles.every(h => allowed.indexOf(h) >= 0), 'GD2: no text in a panel but the title, the count, the dimension control, the hover text, the legend and the navigator\'s unit and limit: ' + textHoles.filter(h => allowed.indexOf(h) < 0));
   need(!/<p[ >]/.test(sec.replace(/<p class="kt-/g, 'X')) && sec.indexOf('<p ') < 0, 'GD2: no paragraph inside a panel');
   // run everything once, for the later checks
@@ -105,7 +108,8 @@ function all(F) {
   panels.forEach(p => { const st = c2._status(p.id); if (p.step) need(st && (st.kind === 'notrun' || st.kind === 'needs'), 'GD5: ' + p.id + ' is "not run" (or needs something) before a run: ' + (st && st.kind)); });
   // GD3 information before a run: no "This result"
   panels.forEach(p => { const parts = c2._infoParts(p.id).map(q => q.head); if (p.step) need(parts[0] !== 'This result', 'GD3: ' + p.id + ' has no "This result" before a run');
-    need(parts.slice(-3).join('|') === 'What it is|How to read it|Sources', 'GD3: ' + p.id + ' parts in order, Sources last: ' + parts); });
+    const lit = (p.info && p.info.sources || []).filter(q => ['kb', 'full', 'abstract', 'preprint'].indexOf(q.tag) >= 0).length;
+    need(parts.slice(lit ? -3 : -2).join('|') === (lit ? 'What it is|How to read it|Sources' : 'What it is|How to read it'), 'GD3/D-243: ' + p.id + ' parts in order, Sources last and only with literature: ' + parts); });
   // GD5 the spiral on every panel that will change
   const runList = c2._runList(); c2._runGo(); let Rr = F.render(c2, 'running');
   need(!!c2._running(), 'GD6: Run starts a run on this computer');
@@ -117,7 +121,7 @@ function all(F) {
   panels.forEach(p => { if (p.step && p.info && p.info.result && p.step in c2._results()) need(c2._infoParts(p.id)[0].head === 'This result', 'GD3: ' + p.id + ' "This result" after the run'); });
   // GD3 in every layer: four parts, the depth by layer
   ['guided', 'standard', 'expert', 'author'].forEach((ly, li) => { c2.setState({ layer: ly }); panels.forEach(p => { if ((p.min || 0) > li) return; const P = c2._infoParts(p.id), heads = P.map(q => q.head);
-    need(heads.length >= 3 && heads[heads.length - 1] === 'Sources', 'GD3: ' + ly + ' ' + p.id + ' information in its parts');
+    need(heads.length >= 2 && heads.indexOf('What it is') >= 0 && heads.indexOf('How to read it') >= 0, 'GD3: ' + ly + ' ' + p.id + ' information in its parts');
     const what = P.filter(q => q.head === 'What it is')[0].paras.length; if (li >= 2 && p.info && (p.info.estimator || p.info.code || p.info.keys)) need(what >= 2, 'GD3: ' + ly + ' adds the estimator, the function and the keys (' + p.id + ')');
     if (li === 0) need(P.filter(q => q.head === 'What it is')[0].paras.every(q => q.cls !== 'kt-code'), 'GD3: Guided in plain words (' + p.id + ')'); }); });
   c2.setState({ layer: 'guided' });
@@ -133,7 +137,7 @@ function all(F) {
   panels.forEach(p => { const ids = p.params || []; const pv = c2.renderVals().panels.filter(x => x.id === p.id)[0]; if (!pv) return;
     if (!ids.length) { need(pv.parDis && /No parameter/.test(pv.parTitle), 'GD4: ' + p.id + ' has no parameter: the button is disabled with the reason'); return; }
     const rows = c2._parRows(ids); need(rows.length === ids.length && rows.every(r => r.name && r.valText !== undefined && r.defText && /\./.test(r.key)), 'GD4: ' + p.id + ' rows with name, value, default, key');
-    const q = c2._par(ids[0]), before = c2._results(), alt = q.kind === 'bool' ? !q.default : q.kind === 'choice' ? q.options.filter(o => o.v !== q.default)[0].v : (q.default === q.range[1] ? q.range[0] : q.range[1]);
+    const q = c2._par(ids[0]), before = c2._results(), alt = altOf(q);
     c2._setParam(q.id, alt); need(c2._parRows([q.id])[0].markVis === 'visible', 'GD4: a row that differs from its default is marked (' + q.id + ')');
     need(c2._results() === before, 'GD4: a change does not recompute');
     if (p.step && p.step in c2._results()) need(c2._status(p.id).kind === 'stale', 'GD4: ' + p.id + ' stale after ' + q.id + ' changed');
@@ -183,7 +187,7 @@ function all(F) {
   // GD9 colour only: no dash pattern in any drawing; legend marks are a colour and a form among dot, line, band
   need(F.dashes.length === 0, 'GD9: no dash pattern drawn (' + F.dashes.length + ')');
   const c10 = F.mk({}); F.render(c10); c10._runGo(); c10._flush(); const R10 = F.render(c10, 'legends');
-  R10.v.panels.forEach(p => p.legend.forEach(g => need(/^kt-lgi( kt-lgl| kt-lgb)?$/.test(g.cls) && typeof g.color === 'string', 'GD9: legend of ' + p.id + ' by colour only')));
+  R10.v.panels.forEach(p => p.legend.forEach(g => need(/^kt-lgi( kt-lgl| kt-lgb| kt-lgr)?$/.test(g.cls) && typeof g.color === 'string', 'GD9: legend of ' + p.id + ' by colour only')));
   L(c10).panels.forEach(p => { if (p.legend && p.step in c10._results()) p.legend(c10._S(p.id)).forEach(g => need(!('shape' in g) && !('dash' in g) && !('marker' in g), 'GD9: no marker shape in ' + p.id + '\'s legend')); });
   // V8.1 every axis drawn: a line, at least three tick labels, a named quantity
   Object.keys(c10._axRec || {}).forEach(k => { const r = c10._axRec[k]; if (!r || r.empty) return; (r.axes || []).forEach(a => ['x', 'y', 'z'].forEach(d => { const q = a[d]; if (!q) return;
@@ -215,6 +219,10 @@ function all(F) {
   need(/^#/.test(KC.seq(0.5)) && /^#/.test(KC.div(0.5)), 'GD9: the ramps');
   extended(F);
   sweep(F);
+  fields(F);
+  playback(F);
+  review243(F);
+  stepper(F);
 }
 // ------------------------------------------------------------------ added 2026-12-02 (2): the contract's "GD2 / GD5 extended" and items 7 to 11
 function extended(F) {
@@ -251,9 +259,9 @@ function extended(F) {
         need(cs.every(k => k.x >= zp.l + zp.w - 1) && cs.every((k, i) => i === 0 || k.x + k.w <= cs[i - 1].x), 'X3: companions beside the picture, the first at the right, the next to its left');
         need(zp.w + cs.reduce((a, k) => a + k.w + G.inset, 0) <= cc._lay.zone.vw + 1, 'X3: the expanded picture keeps the remaining width'); cc.setState({ zoom: null }); } }); });
   // (4) step groups
-  if ((Lay.stepGroups || []).length) { const v = c.renderVals(); need(v.cardGroupsOn && v.cardGroups.length === Lay.stepGroups.length, 'X4: the Run card shows the groups');
+  if ((Lay.stepGroups || []).length) { const v = c.renderVals(); need(v.stRows.filter(r => r.isGroup).length >= 1, 'X4: the stepper shows the groups as labels');
     need(v.rpStepGroups.filter(g => g.hasName).length >= Lay.stepGroups.length && v.rpStepGroups.reduce((a, g) => a + g.steps.length, 0) === Lay.steps.length, 'X4: the Run panel groups every step');
-    Lay.stepGroups.forEach(g => (g.links || []).forEach(l => need(v.cardGroups.some(x => x.links.some(y => y.href === l.href)), 'X4: the link ' + l.label))); }
+    Lay.stepGroups.forEach(g => (g.links || []).forEach(l => { const cc = F.mk({}); F.render(cc); need(cc.renderVals().stRows.some(x => x.isGroup && x.links.some(y => y.href === l.href)) || !Lay.steps.some(s => s.group === g.id), 'X4: the link ' + l.label); })); }
   // (5) disabled more options; (9) one view value in a card and in "more"
   Lay.panels.forEach(p => (p.more || []).forEach(m => m.options.forEach(o => { if (!o.dis) return; const cc = F.mk({}); F.render(cc); const before = cc._viewVal(p.id, m.id);
     const row = cc._moreRows(p.id).filter(r => r.tour === 'more-' + p.id + '-' + m.id)[0]; if (!row) return;   // an option above the current layer is not listed
@@ -275,19 +283,21 @@ function extended(F) {
     need(m > 0, 'X6: ' + p.id + ' is taller than its box'); const h0 = cc._hits[p.id].length; cc._scrollBy(p.id, 1e9); need(cc._tall[p.id].off === m, 'X6: it scrolls to its end');
     cc._panelKey(p.id, { key: 'Home', preventDefault() {} }); need(cc._tall[p.id].off === 0, 'X6: Home returns to the top'); need(h0 > 0 && cc._hits[p.id].every(h => h.y1 >= 0 && h.y0 <= cc._size(p.id).h), 'X6: hit regions only for what is visible'); });
   // (7) ids parameters
-  Lay.params.filter(q => q.kind === 'ids').forEach(q => { const cc = F.mk({}); F.render(cc); cc._runGo(); cc._flush(); const v0 = cc._params()[q.id]; need(Array.isArray(v0) && v0.length === 0, 'X7: ' + q.id + ' defaults to an empty list');
+  Lay.params.filter(q => q.kind === 'ids').forEach(q => { const cc = F.mk({}); F.render(cc); cc._runGo(); cc._flush(); const v0 = cc._params()[q.id]; need(Array.isArray(v0) && JSON.stringify(v0) === JSON.stringify(q.default || []), 'X7: ' + q.id + ' starts at its default');
+    cc._kitApi().setParam(q.id, [3, 5, 5]); need(JSON.stringify(cc._params()[q.id]) === '[3,5]' && cc._config().filter(r => r.id === q.id)[0].text === '[3,5]', 'J: numbers stay numbers in the state and the configuration');
     cc._kitApi().setParam(q.id, ['a', 'b', 'b']); need(cc._params()[q.id].length === 2, 'X7: set through kit.setParam (duplicates dropped)');
     const row = cc._parRows([q.id])[0]; need(row.isIds && /^2 /.test(row.valText) && row.markVis === 'visible' && !row.idsClearDis, 'X7: shown as a count with its noun, marked, with Clear: ' + row.valText);
     need(cc._config().filter(r => r.id === q.id)[0].text === '["a","b"]', 'X7: written as a JSON list');
     Lay.panels.filter(p => (p.params || []).indexOf(q.id) >= 0).forEach(p => need(cc._status(p.id).kind === 'stale', 'X7: ' + p.id + ' stale after ' + q.id + ' changed'));
     row.idsClear(); need(cc._params()[q.id].length === 0, 'X7: Clear'); });
+  Lay.params.filter(q => q.kind === 'ids').forEach(q => need(Array.isArray(q.default || []), 'J: ' + q.id + ' default is a list'));
   // (8) feeds
   Lay.panels.filter(p => (p.feeds || []).length).forEach(p => { const cc = F.mk({}); F.render(cc); if (!cc._lay.panels.some(q => q.id === p.id)) cc.setState({ zoom: p.id }); F.render(cc);
     need(!cc._axRec[p.id].empty && (cc._axRec[p.id].axes.length > 0 || (cc._hits[p.id] || []).length > 0), 'X8: ' + p.id + ' is drawn from the data before any run');   // a graph by its axes, a picture (a probe) by its hit regions need(cc._status(p.id).kind === 'notrun', 'X8: its status follows its steps before a run');
     need(cc._infoParts(p.id)[0].head !== 'This result', 'X8: no "This result" before a run');
     cc._runGo(); const Rr = F.render(cc, 'feeds running'); need(Rr.v.panels.filter(x => x.id === p.id)[0].busy, 'X8: the spiral while its steps compute'); cc._flush();
     need(cc._status(p.id).kind !== 'notrun' && cc._infoParts(p.id)[0].head === 'This result', 'X8: after the run, its result');
-    const q = cc._par((p.params || [])[0]); if (q) { cc._setParam(q.id, q.kind === 'ids' ? ['x'] : q.kind === 'choice' ? q.options.filter(o => o.v !== q.default)[0].v : q.kind === 'bool' ? !q.default : q.range[1]); need(cc._status(p.id).kind === 'stale', 'X8: stale after its parameter changed'); } });
+    const q = cc._par((p.params || [])[0]); if (q) { cc._setParam(q.id, altOf(q)); need(cc._status(p.id).kind === 'stale', 'X8: stale after its parameter changed'); } });
   // (10) time as functions of the state; (11) the subject chooser, results per subject
   const sb = Lay.topbar && Lay.topbar.subject;
   if (sb) { const cc = F.mk({}); const R = F.render(cc, 'subject'); need(R.rendered.has('subject-chooser') && R.v.subjOpts.length === sb.options.length, 'X11: the subject chooser in the top bar');
@@ -327,5 +337,138 @@ function sweep(F) {
   [[0, 1], [0, 2.5], [0.1, 2], [-3, 3], [0, 400], [0, 0.003]].forEach(r => { const t = D.ticks(r[0], r[1]), lab = t.map(v => D.fmt(v, t)), dec = lab.filter(x => x !== '0').map(x => (x.split('e')[0].split('.')[1] || '').length);
     need(new Set(dec).size === 1 && new Set(lab).size === lab.length, 'ticks: ' + r + ' labelled alike and distinct: ' + lab); });
 }
+// ------------------------------------------------------------------ added 2026-12-02 (3): fields' range, scale, contours; the view's state
+// in S; tour ids of the View card's chips; the Run card's and the status bar's counts in one wording
+function fields(F) {
+  const need = F.need, c = F.mk({}); F.render(c); c._runGo(); c._flush(); const Lay = L(c);
+  Lay.panels.filter(p => p.view).forEach(p => {
+    if (!c._lay.panels.some(q => q.id === p.id)) c.setState({ zoom: p.id });
+    // turn on every field / density the panel offers through its "more" options, one at a time
+    const variants = [{}].concat([].concat(...(p.more || []).map(m => m.options.filter(o => o.v !== m.default && !(o.dis && o.dis(c._S(p.id)))).map(o => ({ [m.id]: o.v })))));
+    variants.forEach(vv => { const M = JSON.parse(JSON.stringify(c._st().more || {})); M[p.id] = Object.assign({}, vv); c.setState({ more: M }); const sp = c._viewSpec(p.id); if (!sp || !sp.field) return;
+      const Fd = sp.field, R = c._lib().V.ranges(sp), tag = p.id + ' ' + JSON.stringify(vv);
+      need(R.m[Fd.comps[0]] - R.s[Fd.comps[0]] <= Fd.x0 + 1e-9 && R.m[Fd.comps[0]] + R.s[Fd.comps[0]] >= Fd.x1 - 1e-9 && R.m[Fd.comps[1]] - R.s[Fd.comps[1]] <= Fd.y0 + 1e-9 && R.m[Fd.comps[1]] + R.s[Fd.comps[1]] >= Fd.y1 - 1e-9, 'A: the whole field of ' + tag + ' is in the view\'s range at rest');
+      [1, 2, 3].filter(d => !p.dims || p.dims.indexOf(d) >= 0).forEach(d => { const D2 = Object.assign({}, c._st().dims || {}); D2[p.id] = d; c.setState({ dims: D2, cams: {} }); F.render(c, 'field ' + tag + ' ' + d + 'D');
+        need(c._lib().V.isDefault(c._cam(p.id)), 'A: at rest in ' + d + 'D'); const o = c._proj[p.id];
+        if (d > 1 && (Fd.contours || []).length) need(o.contours === Fd.contours.length, 'C: ' + Fd.contours.length + ' contour levels drawn in ' + d + 'D for ' + tag); });
+      const lg = c.renderVals().panels.filter(x => x.id === p.id)[0].legend, bar = lg.filter(x => x.isBar)[0];
+      need(bar && bar.lo && bar.hi && bar.label && /linear-gradient/.test(bar.grad1), 'B: the field\'s colour bar with its ends and label in ' + tag + '\'s legend');
+      if (Fd.ramp === 'div') need(bar.hasMid && bar.mid !== '' && /linear-gradient/.test(bar.grad2), 'B: a diverging field shows its centre');
+      const dec = [bar.lo, bar.mid, bar.hi].filter(x => x !== '' && x !== '0').map(x => (x.split('e')[0].split('.')[1] || '').length); need(new Set(dec).size <= 1, 'B: the bar\'s numbers by the tick rule: ' + [bar.lo, bar.mid, bar.hi]);
+      (Fd.contours || []).forEach(lv => need(lg.some(x => x.notBar && /^level /.test(x.name) && x.color === c._C().ink), 'C: contour ' + lv + ' named in the legend')); });
+    c.setState({ more: {}, zoom: null });
+    // D: the view's state reaches the information and the status
+    [1, 2, 3].forEach(d => { const D2 = Object.assign({}, c._st().dims || {}); D2[p.id] = d; c.setState({ dims: D2 }); const S = c._S(p.id);
+      need(S.viewState && S.viewState.dim === d && S.dim === d && S.axes.length === d && S.axes.every((x, i) => x === c._axes(p.id)[i]), 'D: S.viewState of ' + p.id + ' in ' + d + 'D'); }); });
+  // E: stable tour ids on the View card's chips
+  const R = F.render(c, 'chips'); (Lay.presets || []).filter(p => (p.min || 0) <= c._li()).forEach(p => need(R.rendered.has('preset-' + p.id), 'E: preset-' + p.id + ' on the View card'));
+  if (Lay.example) Lay.example.options.forEach(o => need(R.rendered.has('example-' + o.id), 'E: example-' + o.id));
+  // G: after a run, nothing to run: the card and the bar say the same
+  c.setState({ runSel: null }); const v = c.renderVals(), n = Lay.steps.length, bar = v.stMiniText;
+  need(v.stRows.filter(r => r.isStep).every(r => /kt-st-done/.test(r.cls)) && bar === n + ' of ' + n && v.stMini.length === n, 'G: after a run the stepper\'s dots are done and the status bar says ' + bar);
+  if (Lay.params.length) { const q = Lay.params.filter(x => x.kind === 'int' || x.kind === 'float')[0]; if (q) { c._setParam(q.id, q.range[1] === q.default ? q.range[0] : q.range[1]); const v2 = c.renderVals(), b2 = v2.stMiniText;
+    need(v2.stRows.some(r => /kt-st-stale/.test(r.cls)) && v2.stMini.some(m => /stale/.test(m.cls)) && v2.stMiniText !== bar, 'G: after a change the stepper and the bar both show the stale dot (' + b2 + ')'); } }
+}
+// ------------------------------------------------------------------ added 2026-12-02 (3): playback speed, reveal, companions never clip the head
+function playback(F) {
+  const need = F.need, c = F.mk({}); F.render(c); const Lay = L(c);
+  if (Lay.time && Lay.time.play) { c.kitSetTime(0, c._time().T, 'fit');
+    c._speeds().forEach(v => { c.setState({ speed: v }); const w = c._time(), want = v === 'fit' ? (w.b - w.a) / 8 : v; need(Math.abs(c._playRate() - want) < 1e-9 && c._S().speed === v, 'H: speed ' + v + ' advances ' + want.toFixed(3) + ' s of recording per second'); });
+    const nv = F.render(c, 'speed').v.panels.filter(p => p.hasNav && p.nav.hasSpeed)[0]; need(!!nv && nv.nav.speedOpts.length === c._speeds().length, 'H: the speed chooser beside play');
+    nv.nav.speedSet({ target: { value: '2' } }); need(c._speed() === 2 && c._arrSaved().speed === 2, 'H: the chosen speed is a view setting, saved with the arrangement'); }
+  // I: reveal hides or dims the path after the playback time; the range stays the whole path's
+  Lay.panels.filter(p => p.view).forEach(p => { const cc = F.mk({}); F.render(cc); cc._runGo(); cc._flush(); const sp0 = cc._viewSpec(p.id); if (!sp0 || !(sp0.paths || []).some(pa => pa.reveal)) return;
+    const R0 = JSON.stringify(cc._lib().V.ranges(sp0)); cc.setState({ play: cc._time().a + 5 }); const sp1 = cc._viewSpec(p.id); need(sp1.revealing, 'I: scrubbing reveals the path up to the playback time');
+    need(JSON.stringify(cc._lib().V.ranges(sp1)) === R0, 'I: the axes\' range stays that of the whole path');
+    // D-244: two modes, a view choice; trail draws only the recent stretch, shadow the whole path; width from the layout
+    const row = cc._moreRows(p.id).filter(r => r.tour === 'more-' + p.id + '-reveal')[0]; need(row && row.opts.length === 2, 'D-244: the reveal mode is a view choice of ' + p.id);
+    const segs = {}; [1, 2, 3].filter(d => !p.dims || p.dims.indexOf(d) >= 0).forEach(d => { const D2 = {}; D2[p.id] = d; cc.setState({ dims: D2, zoom: p.id }); ['shadow', 'trail'].forEach((m, i) => { row.opts[i].pick(); F.render(cc, 'reveal ' + m + ' ' + d + 'D'); const sp = cc._viewSpec(p.id);
+      need(sp.revealMode === m && JSON.stringify(cc._lib().V.ranges(sp)) === R0, 'D-244: ' + m + ' in ' + d + 'D, axes fixed to the whole path'); if (d > 1) segs[m + d] = (cc._proj[p.id] || {}).pathSegs || 0; }); });
+    [2, 3].forEach(d => { if (segs['shadow' + d] !== undefined) need(segs['trail' + d] < segs['shadow' + d] && segs['trail' + d] > 0, 'D-244: trail draws only the recent stretch in ' + d + 'D (' + segs['trail' + d] + ' of ' + segs['shadow' + d] + ' segments)'); }); });
+  // K: two companions never clip the expanded panel's head, at the three sizes
+  const W0 = innerWidth, H0 = innerHeight;
+  [[1440, 900], [1280, 800], [1100, 760]].forEach(([w, h]) => { global.innerWidth = w; global.innerHeight = h;
+    Lay.panels.filter(p => (p.companions || []).length >= 1).forEach(p => { const cc = F.mk({}); cc.setState({ zoom: p.id }); F.render(cc, 'companions ' + w); const zp = cc._lay.panels[0], cs = cc._lay.companions;
+      need(zp.w >= cc._headMin(p.id) - 1, 'K: ' + p.id + ' head unclipped at ' + w + 'x' + h + ' (' + Math.round(zp.w) + ' >= ' + cc._headMin(p.id) + ')');
+      need(cs.every(k => k.x >= zp.l + zp.w - 1 || k.y >= zp.t + zp.h - 1), 'K: companions beside or under the picture at ' + w + 'x' + h);
+      need(cs.every((a, i) => cs.every((b, j) => i >= j || a.x + a.w <= b.x + 0.5 || b.x + b.w <= a.x + 0.5 || a.y + a.h <= b.y + 0.5 || b.y + b.h <= a.y + 0.5)), 'K: companions do not overlap at ' + w); }); });
+  global.innerWidth = W0; global.innerHeight = H0;
+}
+// ------------------------------------------------------------------ added 2026-12-02 (5): D-243 points 1 to 4
+function review243(F) {
+  const need = F.need, c0 = F.mk({}); F.render(c0); const Lay = L(c0), LIT = ['kb', 'full', 'abstract', 'preprint'];
+  // 1. a parameter once in the Run panel, by its key, whatever is chosen
+  const steps = Lay.steps || [], combos = [steps.map(s => s.id)].concat(steps.map(s => [s.id]));
+  combos.forEach(ch => { const c = F.mk({}); F.render(c); const sel = {}; steps.forEach(s => sel[s.id] = ch.indexOf(s.id) >= 0); c.setState({ runSel: sel, rp: true });
+    const keys = [].concat(...c.renderVals().rpGroups.map(g => g.rows.map(r => r.key))); need(new Set(keys).size === keys.length, 'D-243.1: no key twice in the Run panel with ' + ch + ': ' + keys);
+    const all = new Set([].concat(...c._runList().map(id => c._stepParams(id).map(p => c._par(p).key)))); need(keys.length === all.size, 'D-243.1: every parameter of the chosen steps listed once'); });
+  // 2. a typed value for every int and float
+  Lay.params.filter(q => q.kind === 'int' || q.kind === 'float').forEach(q => { need(Array.isArray(q.range) && q.range.length === 2 && q.range[0] < q.range[1], 'D-243.2: ' + q.id + ' declares a range');
+    const c = F.mk({}); F.render(c); const row = () => c._parRows([q.id])[0], v0 = c._params()[q.id];
+    need(row().isNum && row().numAria && !!row().numText, 'D-243.2: ' + q.id + ' has its typed field, labelled');
+    function type(t) { row().onNumType({ target: { value: t } }); row().onNumCommit(); }
+    const lo = q.range[0], hi = q.range[1], inside = q.kind === 'int' ? Math.round((lo + hi) / 2) : +(lo + (hi - lo) * 0.37).toFixed(4), off = (q.options || []).some(o => c._eq(o.v, q.list ? [inside] : inside)) ? (q.kind === 'int' ? Math.min(hi, inside + 1) : +(inside + (hi - lo) * 0.01).toFixed(4)) : inside;
+    if (!q.stepOnly) { type(q.list ? off + ', ' + lo : String(off)); need(c._eq(c._params()[q.id], q.list ? [off, lo] : off) && !row().hasErr, 'D-243.2: a valid value typed (' + off + ')');
+      if ((q.options || []).length) need(row().opts.every(o => o.on === 'false'), 'D-243.2: an off-chip value leaves no chip pressed'); }
+    const before = c._params()[q.id];
+    type(String(hi + (hi - lo))); need(c._eq(c._params()[q.id], before) && /outside/.test(row().err), 'D-243.2: out of range refused in place: ' + row().err);
+    type('abc'); need(c._eq(c._params()[q.id], before) && /not a number/.test(row().err), 'D-243.2: a non-number refused: ' + row().err);
+    if (q.kind === 'int') { type(String(lo + 0.5)); need(c._eq(c._params()[q.id], before) && /whole number/.test(row().err), 'D-243.2: a non-integer refused for an int'); }
+    if (q.list) { type(lo + ', x'); need(/Item 2/.test(row().err), 'D-243.2: a list checked item by item: ' + row().err); type(' '); need(row().hasErr, 'D-243.2: an empty list refused'); }
+    if ((q.options || []).length) { row().opts[0].pick(); need(!row().hasErr && c._eq(c._params()[q.id], q.options[0].v), 'D-243.2: a chip still sets the value and clears the message'); } });
+  // 3. every view is its own: drag, wheel and orbit one, the others' views and drawings unchanged; also when the runtime hands a canvas to another panel
+  const vp = Lay.panels.filter(p => p.view).map(p => p.id);
+  (Lay.presets || []).forEach(pr => { const c = F.mk({ layer: 'author' }); c.setState({ layer: 'author' }); F.render(c); c._runGo(); c._flush(); c._applyPreset(pr.id); F.render(c);
+    const on = c._lay.panels.map(q => q.id).filter(id => vp.indexOf(id) >= 0); if (on.length < 2) return;
+    [2, 3].forEach(d => { const D2 = {}; on.forEach(id => { if (!c._P(id).dims || c._P(id).dims.indexOf(d) >= 0) D2[id] = d; }); c.setState({ dims: D2, cams: {} }); F.render(c);
+      on.forEach(a => { const snap = {}; on.forEach(b => snap[b] = JSON.stringify(c._cam(b)) + JSON.stringify(((c._proj[b] || {}).proj || []).slice(0, 4)));
+        const ev = c._evts(a); ev.down({ clientX: 100, clientY: 100, button: 0 }); ev.move({ clientX: 140, clientY: 120 }); ev.up({ clientX: 140, clientY: 120 }); c._cv[a].fire('wheel', { deltaY: -240, clientX: 120, clientY: 90, preventDefault() {} }); c._flush(); F.render(c);
+        need(JSON.stringify(c._cam(a)) + JSON.stringify(((c._proj[a] || {}).proj || []).slice(0, 4)) !== snap[a], 'D-243.3: ' + pr.id + ' ' + a + ' ' + d + 'D moves');
+        on.forEach(b => { if (b !== a) need(JSON.stringify(c._cam(b)) + JSON.stringify(((c._proj[b] || {}).proj || []).slice(0, 4)) === snap[b], 'D-243.3: ' + pr.id + ' ' + d + 'D: moving ' + a + ' leaves ' + b + ' unchanged'); });
+        c.setState({ cams: {} }); F.render(c); }); });
+    // the runtime reuses canvas elements by position: give b the element a had, then wheel it: only b moves
+    const a = on[0], b = on[1], el = c._cv[a]; c.setState({ cams: {} }); F.render(c); c._cvRef(b)(el); const sa = JSON.stringify(c._cam(a)), sb = JSON.stringify(c._cam(b));
+    el.fire('wheel', { deltaY: -240, clientX: 120, clientY: 90, preventDefault() {} }); c._flush();
+    need(JSON.stringify(c._cam(a)) === sa && JSON.stringify(c._cam(b)) !== sb, 'D-243.3: ' + pr.id + ': a canvas handed from ' + a + ' to ' + b + ' moves ' + b + ' alone'); });
+  // 4. sources: literature only, plain, the DOI as a link; no part without one
+  Lay.panels.forEach(p => { const c = F.mk({}); F.render(c); c._runGo(); c._flush(); const parts = c._infoParts(p.id), src = parts.filter(q => q.head === 'Sources')[0], lit = (p.info && p.info.sources || []).filter(q => LIT.indexOf(q.tag) >= 0);
+    need(!!src === lit.length > 0, 'D-243.4: ' + p.id + ' has a Sources part exactly when it has a literature reference');
+    if (src) { need(src.srcs.length === lit.length && src.srcs.every(x => !('tag' in x) || x.tag === undefined), 'D-243.4: ' + p.id + ' lists its references plainly, no tag');
+      lit.forEach((q, i) => { if (q.doi) need(/^https:\/\/doi\.org\//.test(src.srcs[i].href), 'D-243.4: the DOI as a link'); }); }
+    (p.info && p.info.sources || []).filter(q => LIT.indexOf(q.tag) < 0).forEach(q => need(!parts.some(pt => (pt.srcs || []).some(x => x.text === q.text)), 'D-243.4: ' + p.id + ' does not show "' + q.text.slice(0, 40) + '"')); });
+}
+// ------------------------------------------------------------------ added 2026-12-02 (6): the run stepper (GD7 amended, D-245, point 10)
+function stepper(F) {
+  const need = F.need, c0 = F.mk({}); F.render(c0); const Lay = L(c0), steps = Lay.steps || [];
+  const st = c => { const v = F.render(c, 'stepper').v; return { v, rows: v.stRows.filter(r => r.isStep), mini: v.stMini }; };
+  // the chosen steps, in order; unticking removes a dot
+  let c = F.mk({}); F.render(c); let S = st(c); const chosen = c._runList();
+  need(S.rows.map(r => r.tour.slice(4)).join() === chosen.join(), 'Q: the stepper lists the chosen steps in run order: ' + S.rows.map(r => r.tour) + ' vs ' + chosen);
+  need(S.rows.every(r => /kt-st-notrun/.test(r.cls)), 'Q: before the run, every dot is "not run"');
+  need(S.mini.length === S.rows.length && S.mini.every((m, i) => m.cls.split(' ').pop() === S.rows[i].cls.split(' ').pop()), 'Q: card and status bar agree');
+  if (steps.length > 1) { const last = steps[steps.length - 1], sel = {}; steps.forEach(s => sel[s.id] = true); sel[last.id] = false; c.setState({ runSel: sel }); S = st(c);
+    need(!S.rows.some(r => r.tour === 'stp-' + last.id), 'Q: unticking ' + last.id + ' removes its dot'); c.setState({ runSel: null }); }
+  need(!S.v.runDis ? true : !!S.v.runTitle, 'Q: Run disabled only with its reason');
+  need(/>Run<\/button>/.test(F.markup.replace(/\s+/g, ' ')) && F.markup.indexOf('Run again') < 0 && F.markup.indexOf('Run all again') > F.markup.indexOf('data-tour="run-panel"'), 'Q: the button reads "Run"; "Run all again" only in the Run panel');
+  // during a run: at most one running, every dot before it done
+  c = F.mk({}); F.render(c); c._runGo(); let guard = 0, sawRunning = false;
+  while (c._running() && guard++ < 5000) { S = st(c); const cls = S.rows.map(r => r.cls.split(' ').pop()), ri = cls.indexOf('kt-st-running');
+    need(cls.filter(x => x === 'kt-st-running').length <= 1, 'Q: at most one running dot'); if (ri >= 0) { sawRunning = true; need(cls.slice(0, ri).every(x => x === 'kt-st-done'), 'Q: every dot before the running one is done'); need(S.v.stFillH > 0 || ri === 0, 'Q: the line filled down to the running dot'); }
+    need(S.mini.map(m => m.cls.split(' ').pop()).join() === cls.join(), 'Q: card and status bar agree during the run'); c._ckStep(); }
+  need(sawRunning, 'Q: the run showed a running dot'); S = st(c); need(S.rows.every(r => /kt-st-done/.test(r.cls)) && S.v.stTotalOn, 'Q: done, with the total line');
+  // a parameter change turns exactly the dependent dots stale
+  Lay.params.forEach(q => { const cc = F.mk({}); F.render(cc); cc._runGo(); cc._flush(); cc.setState({ runSel: null }); cc._setParam(q.id, altOf(q));
+    const rows = st(cc).rows, want = steps.filter(s => cc._stale(s.id)).map(s => 'stp-' + s.id).sort().join(), got = rows.filter(r => /kt-st-stale/.test(r.cls)).map(r => r.tour).sort().join();
+    need(got === want && want.length > 0 === steps.some(s => cc._stepParams(s.id).indexOf(q.id) >= 0 || (s.needs || []).some(n => cc._stepParams(n).indexOf(q.id) >= 0)), 'Q: changing ' + q.id + ' turns exactly ' + (want || 'nothing') + ' stale (' + got + ')'); });
+  // a refused step shows its reason
+  const cr = F.mk({}); F.render(cr); const probe = Lay.params.filter(q => q.kind === 'int' || q.kind === 'float');
+  for (const q of probe) { cr._setParam(q.id, q.range[0]); const pr = cr._problems().filter(p => p.severity === 'refuse'); if (!pr.length) { cr._resetParams([q.id]); continue; }
+    const rr = st(cr).rows.filter(r => /kt-st-refused/.test(r.cls)); need(rr.length > 0 && rr.every(r => r.aria.indexOf(pr[0].name) >= 0), 'Q: a refused step shows its reason: ' + (rr[0] || {}).aria); break; }
+  // a click on a dot opens the Run panel at that step
+  const ck = F.mk({}); const v1 = F.render(ck).v; v1.stRows.filter(r => r.isStep)[0].pick(); need(ck._st().rp, 'Q: a click on a dot opens the Run panel');
+  // usable outside a kit layout
+  need(typeof kitStepperShape === 'undefined', 'Q: (the shape is the model)'); const KS = require(__dirname + '/kit_stepper.js'); const M = KS.kitStepperModel([{ id: 'a', name: 'A', state: 'done', duration: 1.2 }, { id: 'b', name: 'B', group: 'g', groupName: 'G', state: 'running', elapsed: 0.4 }, { id: 'c', name: 'C', group: 'g', state: 'waiting' }], { total: -1 });
+  need(M.rows.length === 4 && M.rows[1].isGroup && M.fill.height > 0 && M.rows[2].time === '0.4 s' && M.n === 3 && M.k === 1, 'Q: kit_stepper\'s model outside a layout');
+}
 function report(F) { console.log((F.fails ? 'FAILED ' : 'ALL PASS ') + (F.n - F.fails) + ' of ' + F.n + ' checks' + (F.fails ? ', ' + F.fails + ' failed' : '')); return F.fails ? 1 : 0; }
-module.exports = { load, all, extended, sweep, report };
+module.exports = { load, all, extended, sweep, fields, playback, review243, stepper, report };
