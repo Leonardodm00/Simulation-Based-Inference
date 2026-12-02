@@ -1,584 +1,211 @@
 {
- "frame": "Posteriors.dc.html",
- "data": "The frame's illustrative data: a posterior over 23 parameters drawn from a model made up for this page, an ensemble of 5 networks, 44 windows of a 30-s recording; the synthetic project has no counterpart for a recording processed into windows with a misspecified twin, so the tours use these data, labelled.",
+ "frame": "Posteriors",
+ "data": "The frame's illustrative data: a posterior over the 23 parameters of a placeholder model, drawn from a known mixture, an ensemble of 5 networks, 44 windows of a 30-s recording; illustrative simulations for the predictive check. The synthetic project has no counterpart for a processed recording with a misspecified twin.",
  "tours": [
   {
    "id": "read",
    "title": "Reading the posteriors",
    "minutes": 4,
-   "about": "run the inference, read the check first, then the marginals and the windows; see a misspecified example",
+   "about": "run, read the check first, then the marginals and the windows; see a misspecified example",
    "steps": [
     {
-     "target": "centre",
-     "title": "Start",
-     "text": {
-      "guided": "The page shows what the model says about one recording. Nothing is run yet: every panel says so.",
-      "standard": "The page starts on the verdict preset: the misspecification check, the marginals and the windows. The data are illustrative, as the top bar says.",
-      "expert": "The data are illustrative: 23 parameters on the 0 to 1 scale, 5 networks, 44 windows. Every number drawn is computed in the page from its draws.",
-      "author": "The data are illustrative: 23 parameters on the 0 to 1 scale, 5 networks, 44 windows. Every number drawn is computed in the page from its draws."
-     }
+     "target": "card-run",
+     "title": "The Run card",
+     "text": "Everything this layout computes starts here: where it runs, Run, the progress and any problem."
     },
     {
-     "target": "infer-run",
-     "title": "Run the inference",
-     "text": {
-      "guided": "Press Run. The model is asked about every window of the span.",
-      "standard": "Run draws the posterior of each window, checks each window against the simulations, and pools the windows.",
-      "expert": "Run samples n_post draws per window, n_post / 5 from each network seeded with seed + k, then the gate and the summaries.",
-      "author": "Run samples n_post draws per window, n_post / 5 from each network seeded with seed + k, then the gate and the summaries."
-     },
-     "action": "run",
+     "target": "run-go",
+     "title": "Run",
+     "text": "Run performs the checked steps on this computer: the windows of the span, the draws, the gate, the summaries and the conditionals.",
+     "action": "runLocal",
      "expect": "ran"
     },
     {
      "target": "panel-misspec",
      "title": "The check comes first",
-     "text": {
-      "guided": "Read this first: if the recording looks unlike the simulations, the posteriors below may be wrong.",
-      "standard": "The bars are the gate's statistic on simulated windows; the crosses under them are this recording's windows. The line under it compares the share flagged with what a calibrated gate flags.",
-      "expert": "p = (1 + #{T_null >= T}) / (1 + N_null); a window is flagged when p < 0.05. The band is the central 95 % of Beta(k, N_null + 1 - k), k the gate's critical count.",
-      "author": "p = (1 + #{T_null >= T}) / (1 + N_null); a window is flagged when p < 0.05. The band is the central 95 % of Beta(k, N_null + 1 - k), k the gate's critical count."
-     }
+     "text": "The bars are the gate's statistic on simulated windows; the dots under them are this recording's windows. Read it before any posterior."
     },
     {
      "target": "info-misspec",
-     "title": "Where it comes from",
-     "text": {
-      "guided": "The i of a panel says why it is there and where the method comes from.",
-      "standard": "Each panel's i names its reason, its source in the literature and whether it is computed here, loaded or not available yet.",
-      "expert": "At the author layer the i also names the keys of the session's results that the panel reads.",
-      "author": "At the author layer the i also names the keys of the session's results that the panel reads."
-     },
-     "action": "info",
-     "expect": "info"
+     "title": "What it says",
+     "text": "The i opens the reading of this result, what the check is, how to read it, and its sources.",
+     "action": "infoMisspec"
     },
     {
      "target": "panel-marginals",
      "title": "The marginals",
-     "text": {
-      "guided": "Each row is one parameter over its whole prior range: narrow means the data constrain it. Click a row to see it larger.",
-      "standard": "Rows are ordered by contraction, one minus the posterior's variance over the prior's; the bar is the 90 % interval, the tick the median.",
-      "expert": "The pooled posterior is the mixture over the windows: their draws pooled, each window weighing the same; its width does not shrink with the number of windows.",
-      "author": "The pooled posterior is the mixture over the windows: their draws pooled, each window weighing the same; its width does not shrink with the number of windows."
-     },
-     "action": "focusRow",
-     "expect": "focused"
+     "text": "Each row is one parameter over its prior range, ordered by contraction. Click rows to select parameters.",
+     "action": "closePop"
     },
     {
      "target": "panel-windows",
      "title": "The windows along the recording",
-     "text": {
-      "guided": "Each mark is one window: its median and its interval, for the parameter chosen under the plot. The pooled posterior stands on the right.",
-      "standard": "The four subregions differ by form and colour; a flagged window is drawn hollow with a cross. Click a window to see its trace, its posterior and its gate p.",
-      "expert": "The bands behind the marks are the windows of the extraction, as in the Processing layout.",
-      "author": "The bands behind the marks are the windows of the extraction, as in the Processing layout."
-     }
+     "text": "Each window's median and interval for one parameter; the navigator under it chooses the time shown.",
+     "action": "selectWin",
+     "expect": "selWin"
     },
     {
-     "target": "timenav",
-     "title": "Zoom on part of the recording",
-     "text": {
-      "guided": "The strip under the plot is the whole recording; the outlined part is what the plot shows. Drag it, or let the tour do it.",
-      "standard": "Drag the window to move it, an edge to resize it, the empty strip to draw a new one; the wheel zooms, a double click shows everything.",
-      "expert": "With the keyboard: the arrows move it, Shift and the arrows resize it, Home and End go to the ends. It is never shorter than one window.",
-      "author": "With the keyboard: the arrows move it, Shift and the arrows resize it, Home and End go to the ends. It is never shorter than one window."
-     },
-     "action": "zoomView",
-     "expect": "zoomed"
+     "target": "panel-window1",
+     "title": "One window",
+     "text": "The selected window: its IFR as the networks read it, its posterior and, in its status, its gate p."
     },
     {
-     "target": "example-switch",
+     "target": "view-example",
      "title": "A misspecified example",
-     "text": {
-      "guided": "Switch to the misspecified example to see how the panels look when the recording is unlike the simulations.",
-      "standard": "In this example a stretch of three subregions cannot be produced by the simulator: the gate flags it.",
-      "expert": "The flagged windows' posteriors are shifted and too narrow, and the networks disagree there: the pooled posterior inherits both.",
-      "author": "The flagged windows' posteriors are shifted and too narrow, and the networks disagree there: the pooled posterior inherits both."
-     },
+     "text": "Switch the example: a stretch of the recording is unlike the simulations. The panels become stale until you run again.",
      "action": "mis",
      "expect": "mis"
     },
     {
-     "target": "flagmark-marginals",
-     "title": "Every panel carries the mark",
-     "text": {
-      "guided": "With the recording flagged, every posterior panel says so in its head.",
-      "standard": "The mark stays as long as the share flagged is above the band of a calibrated gate.",
-      "expert": "Read what the panels show as a description of the draws, not as an estimate you can trust.",
-      "author": "Read what the panels show as a description of the draws, not as an estimate you can trust."
-     }
+     "target": "run-go",
+     "title": "Run again",
+     "text": "Run with the misspecified example.",
+     "action": "runLocal",
+     "expect": "ran"
     },
     {
-     "target": "example-switch",
+     "target": "status-misspec",
+     "title": "The flag",
+     "text": "The check is flagged: its icon opens the reason. Every posterior panel carries the same mark.",
+     "action": "flagStatus"
+    },
+    {
+     "target": "view-example",
      "title": "Back to the well-specified example",
-     "text": {
-      "guided": "Switch back: the check passes and the marks go.",
-      "standard": "A few windows are flagged by chance, as a calibrated gate does.",
-      "expert": "Three of 44 here, inside the band.",
-      "author": "Three of 44 here, inside the band."
-     },
+     "text": "Switch back.",
      "action": "well",
      "expect": "well"
     }
    ]
   },
   {
-   "id": "menu",
-   "title": "The Inference card and the route",
+   "id": "run",
+   "title": "The run, its parameters and the HPC",
    "minutes": 4,
-   "about": "set the span, the draws and the seed; run here or prepare a job for the HPC and load its results",
+   "about": "choose the steps, set their parameters, prepare the job for the HPC, load the predictive check",
    "steps": [
     {
-     "target": "rmenu-infer",
-     "title": "The Inference card",
-     "text": {
-      "guided": "Everything that sets a run is here: the span, the draws, the seed and Run.",
-      "standard": "The card's head also says where the run goes: this computer or the HPC.",
-      "expert": "Batch rows and the command appear from the expert layer.",
-      "author": "Batch rows and the command appear from the expert layer."
-     }
+     "target": "run-open",
+     "title": "What the run performs",
+     "text": "The Run panel lists the steps; choose those to perform. A step that another needs is checked with it.",
+     "action": "runPanel"
     },
     {
-     "target": "span-nav",
-     "title": "The span",
-     "text": {
-      "guided": "The strip is the whole recording. Drag to choose the part whose windows are used.",
-      "standard": "Only whole windows inside the span are used; the line under the strip counts them.",
-      "expert": "The span is at least one window long.",
-      "author": "The span is at least one window long."
-     },
-     "action": "span",
-     "expect": "span"
+     "target": "run-steps",
+     "title": "The checklist",
+     "text": "The posterior predictive check needs the simulator: it is a step of the HPC route only."
     },
     {
-     "target": "link-processing",
-     "title": "The recording",
-     "text": {
-      "guided": "The recording itself, its spikes and its windows are in the Processing layout.",
-      "standard": "Open it to change the preprocessing; the windows here are the ones it cuts.",
-      "expert": "The same windows' marks are drawn on both layouts.",
-      "author": "The same windows' marks are drawn on both layouts."
-     }
-    },
-    {
-     "target": "draws",
-     "title": "Draws per window",
-     "text": {
-      "guided": "More draws give smoother pictures and take longer.",
-      "standard": "The draws are shared out among the five networks.",
-      "expert": "n_post must be a multiple of the number of networks.",
-      "author": "n_post must be a multiple of the number of networks."
-     },
-     "action": "draws",
-     "expect": "draws"
-    },
-    {
-     "target": "seed",
-     "title": "The seed",
-     "text": {
-      "guided": "The seed fixes the random draws: the same seed gives the same pictures.",
-      "standard": "Another seed gives other draws of the same posteriors.",
-      "expert": "Network k draws from seed + k.",
-      "author": "Network k draws from seed + k."
-     }
-    },
-    {
-     "target": "infer-run",
-     "title": "Run",
-     "text": {
-      "guided": "Run with the new settings.",
-      "standard": "The panels redraw when the run is done.",
-      "expert": "Until you run again, the card says that the settings changed.",
-      "author": "Until you run again, the card says that the settings changed."
-     },
-     "action": "run",
-     "expect": "ran"
-    },
-    {
-     "target": "progress",
-     "title": "Its progress",
-     "text": {
-      "guided": "While it runs, the card shows the four stages and the time left.",
-      "standard": "The standard layer adds the counts of windows and of window-network pairs.",
-      "expert": "The expert layer adds the log.",
-      "author": "The expert layer adds the log."
-     }
-    },
-    {
-     "target": "route-open",
-     "title": "Where it runs",
-     "text": {
-      "guided": "This opens the Run panel: where the run goes, what it performs and with which settings.",
-      "standard": "On this computer the run starts at once; on the HPC the page writes the job.",
-      "expert": "One command performs the four steps together.",
-      "author": "One command performs the four steps together."
-     },
-     "action": "routeOpen",
-     "expect": "routeOpen"
-    },
-    {
-     "target": "run-panel",
+     "target": "route-hpc",
      "title": "The HPC",
-     "text": {
-      "guided": "Choose the HPC: the page shows the job to copy.",
-      "standard": "The job holds the two command lines and the job's settings, those of the front page's Run step.",
-      "expert": "The page submits nothing.",
-      "author": "The page submits nothing."
-     },
+     "text": "Choose the HPC: the panel shows the job to copy and Load results.",
      "action": "hpc",
      "expect": "hpc"
     },
     {
-     "target": "run-job",
-     "title": "The job",
-     "text": {
-      "guided": "Copy it, submit it on the cluster, then come back.",
-      "standard": "It names the file it would be written to.",
-      "expert": "The span is applied when the results are loaded: the command infers on every window.",
-      "author": "The span is applied when the results are loaded: the command infers on every window."
-     }
-    },
-    {
      "target": "load-results",
      "title": "Load the results",
-     "text": {
-      "guided": "When the job is done, load its results: the panels say they come from the cluster.",
-      "standard": "Every panel computed from the draws then reads \"loaded from the cluster's results\".",
-      "expert": "Nothing else changes in the pictures.",
-      "author": "Nothing else changes in the pictures."
-     },
+     "text": "When the job is done, load its results: the predictive check fills.",
      "action": "load",
      "expect": "loaded"
     },
     {
-     "target": "route-open",
+     "target": "route-local",
      "title": "Back to this computer",
-     "text": {
-      "guided": "Choose this computer again.",
-      "standard": "The card's head follows.",
-      "expert": "So does the Run button.",
-      "author": "So does the Run button."
-     },
+     "text": "Choose this computer again.",
      "action": "local",
      "expect": "local"
     },
     {
-     "target": "rmenu-view",
-     "title": "The View card",
-     "text": {
-      "guided": "The example, the coordinates and the arrangement.",
-      "standard": "The marginal in focus can be chosen here too.",
-      "expert": "The presets differ by layer.",
-      "author": "The presets differ by layer."
-     }
+     "target": "params-cond",
+     "title": "A step's parameters",
+     "text": "Each panel's sliders button shows the parameters of its computation, with their defaults and their configuration keys.",
+     "action": "paramsCond"
     },
     {
-     "target": "coordinates",
-     "title": "Coordinates",
-     "text": {
-      "guided": "This model's file declares no ranges for its parameters, so they are shown from 0 to 1.",
-      "standard": "With ranges declared, physical units could be chosen here.",
-      "expert": "The choice changes the display only, never the inference.",
-      "author": "The choice changes the display only, never the inference."
-     }
+     "target": "rail-config",
+     "title": "The configuration",
+     "text": "The Configuration page shows the inference section of the project file as it stands.",
+     "action": "config"
     },
     {
-     "target": "rmenu-strip",
-     "title": "Collapse the menu",
-     "text": {
-      "guided": "The menu folds into a strip of icons to give the panels more room.",
-      "standard": "Each icon opens its card again.",
-      "expert": "Each card also folds to its heading.",
-      "author": "Each card also folds to its heading."
-     },
-     "action": "collapse",
-     "expect": "collapsed"
-    },
-    {
-     "target": "rmenu-infer",
-     "title": "Open it again",
-     "text": {
-      "guided": "Open the menu again.",
-      "standard": "Its cards are as you left them.",
-      "expert": "The state is kept.",
-      "author": "The state is kept."
-     },
-     "action": "expand",
-     "expect": "expanded"
+     "target": "rail-config",
+     "title": "Close the page",
+     "text": "Close it again.",
+     "action": "closePage"
     }
    ]
   },
   {
-   "id": "layers",
-   "title": "Layers, structure and arrangement",
+   "id": "structure",
+   "title": "Structure, conditionals and the predictive check",
    "minutes": 5,
-   "about": "what the standard and expert layers add: pairs, the correlation matrix, stiff and sloppy directions, members, local calibration; the arrangement",
+   "about": "pairs, correlations, stiff and sloppy directions, conditional distributions, the ensemble",
    "steps": [
     {
-     "target": "infer-run",
-     "title": "Run first",
-     "text": {
-      "guided": "Run the inference so that the panels have something to show.",
-      "standard": "The run is the same in every layer.",
-      "expert": "Only what is shown changes with the layer.",
-      "author": "Only what is shown changes with the layer."
-     },
-     "action": "run",
-     "expect": "ran"
-    },
-    {
      "target": "settings-open",
-     "title": "The settings",
-     "text": {
-      "guided": "The layer, the explanations, the motion and the palette are in this menu.",
-      "standard": "Escape, a click outside or the gear close it.",
-      "expert": "Every item is reachable by keyboard.",
-      "author": "Every item is reachable by keyboard."
-     },
-     "action": "settings",
-     "expect": "settings"
-    },
-    {
-     "target": "settings-menu",
      "title": "Standard",
-     "text": {
-      "guided": "Choose Standard: every main panel becomes available.",
-      "standard": "The bar shows the layer's name.",
-      "expert": "Guided keeps the verdict and the two main pictures.",
-      "author": "Guided keeps the verdict and the two main pictures."
-     },
+     "text": "The standard layer shows every main panel.",
      "action": "standard",
      "expect": "standard"
     },
     {
-     "target": "view-presets",
+     "target": "preset-structure",
      "title": "The structure",
-     "text": {
-      "guided": "The Structure preset shows how the parameters depend on one another.",
-      "standard": "Four panels: correlations, conditionals, pairs, stiff and sloppy directions.",
-      "expert": "Each is the standard form of its picture.",
-      "author": "Each is the standard form of its picture."
-     },
-     "action": "structure",
-     "expect": "structure"
-    },
-    {
-     "target": "panel-corr",
-     "title": "The correlation matrix",
-     "text": {
-      "guided": "Blue and orange cells are parameters that move against or with each other; dark cells, neither.",
-      "standard": "Pearson's r of the pooled draws, on a diverging ramp centred at zero.",
-      "expert": "The diagonal is left empty: r = 1 says nothing.",
-      "author": "The diagonal is left empty: r = 1 says nothing."
-     }
-    },
-    {
-     "target": "more-corr",
-     "title": "Order the matrix",
-     "text": {
-      "guided": "Its options order the rows and columns.",
-      "standard": "Clustered puts parameters that correlate next to each other.",
-      "expert": "The angular order of the eigenvectors.",
-      "author": "The angular order of the eigenvectors."
-     },
-     "action": "more",
-     "expect": "more"
-    },
-    {
-     "target": "corr-aoe",
-     "title": "Clustered",
-     "text": {
-      "guided": "Choose Clustered.",
-      "standard": "Blocks of related parameters appear along the diagonal.",
-      "expert": "The angle of each parameter in the plane of the two leading eigenvectors of the matrix.",
-      "author": "The angle of each parameter in the plane of the two leading eigenvectors of the matrix."
-     },
-     "action": "corrAoe",
-     "expect": "corrAoe"
+     "text": "Pairs, the correlation matrix and the stiff and sloppy directions.",
+     "action": "structure"
     },
     {
      "target": "panel-pairs",
      "title": "Pairs",
-     "text": {
-      "guided": "The 2-D marginals of a few parameters, with their correlation above.",
-      "standard": "Choose the parameters in its options.",
-      "expert": "Shown on a sequential ramp, with its bar.",
-      "author": "Shown on a sequential ramp, with its bar."
-     }
-    },
-    {
-     "target": "panel-cond",
-     "title": "Not available yet",
-     "text": {
-      "guided": "Some pictures need what the tool does not compute yet; the panel says what.",
-      "standard": "The conditional distributions need the flow's density on a grid.",
-      "expert": "Broad marginals can hide parameters that are tuned together: only the conditionals show it.",
-      "author": "Broad marginals can hide parameters that are tuned together: only the conditionals show it."
-     }
+     "text": "Choose the parameters in its view options: the most correlated n, those selected, or all. Click a cell to enlarge it."
     },
     {
      "target": "panel-sloppy",
-     "title": "Stiff and sloppy directions",
-     "text": {
-      "guided": "Some combinations of parameters are fixed by the data, others are free.",
-      "standard": "Left: the variance along each direction, on a log axis, with the prior's; right: the stiffest and the sloppiest direction over the parameters.",
-      "expert": "Eigenvalues and eigenvectors of the pooled draws' covariance, in the networks' coordinates.",
-      "author": "Eigenvalues and eigenvectors of the pooled draws' covariance, in the networks' coordinates."
-     }
+     "title": "Stiff and sloppy",
+     "text": "Which combinations of parameters the data fix and which they leave free."
     },
     {
-     "target": "expand-sloppy",
-     "title": "Expand",
-     "text": {
-      "guided": "Any panel can take the whole page.",
-      "standard": "Escape or the same button go back.",
-      "expert": "Its options stay.",
-      "author": "Its options stay."
-     },
-     "action": "zoom",
-     "expect": "zoom"
+     "target": "preset-conditional",
+     "title": "The conditionals",
+     "text": "The conditional distributions and correlations: what remains when the other parameters are fixed at a draw.",
+     "action": "conditional"
     },
     {
-     "target": "expand-sloppy",
-     "title": "Back",
-     "text": {
-      "guided": "Back to the panels.",
-      "standard": "The arrangement is as before.",
-      "expert": "Nothing is recomputed.",
-      "author": "Nothing is recomputed."
-     },
-     "action": "unzoom",
-     "expect": "unzoom"
+     "target": "run-go",
+     "title": "Run the conditionals",
+     "text": "Run computes them if they are not yet done.",
+     "action": "runLocal",
+     "expect": "cond"
     },
     {
-     "target": "layer-name",
+     "target": "panel-cond",
+     "title": "Conditional distributions",
+     "text": "On the diagonal the conditional over the marginal: the narrowing shows compensation."
+    },
+    {
+     "target": "panel-ccorr",
+     "title": "Conditional correlations",
+     "text": "Beside the marginal correlations, the average over draws of the conditional ones."
+    },
+    {
+     "target": "settings-open",
      "title": "Expert",
-     "text": {
-      "guided": "Choose Expert: the networks one by one and the local calibration appear.",
-      "standard": "Also batch rows and the command.",
-      "expert": "And the log of a run.",
-      "author": "And the log of a run."
-     },
+     "text": "The expert layer adds the networks one by one and the local calibration.",
      "action": "expert",
      "expect": "expert"
     },
     {
-     "target": "view-presets",
-     "title": "Checks",
-     "text": {
-      "guided": "The Checks preset puts the misspecification check beside the local calibration and the predictive check.",
-      "standard": "The predictive check needs the simulator on the cluster.",
-      "expert": "The local calibration is experimental.",
-      "author": "The local calibration is experimental."
-     },
-     "action": "checks",
-     "expect": "checks"
+     "target": "preset-ensemble",
+     "title": "Ensemble and calibration",
+     "text": "The five networks by colour; the coverage near this recording.",
+     "action": "ensemble"
     },
     {
-     "target": "panel-local",
-     "title": "Local calibration",
-     "text": {
-      "guided": "Whether the posterior is calibrated near this recording.",
-      "standard": "Coverage against credibility level, with the band of a calibrated posterior.",
-      "expert": "Below the band: too narrow here; above: too broad.",
-      "author": "Below the band: too narrow here; above: too broad."
-     }
-    },
-    {
-     "target": "panel-ppc",
-     "title": "The predictive check",
-     "text": {
-      "guided": "Simulating from the posterior and comparing with the recording would be the strongest check.",
-      "standard": "It needs the simulator, which runs on the cluster.",
-      "expert": "A passed check is not proof.",
-      "author": "A passed check is not proof."
-     }
-    },
-    {
-     "target": "view-presets",
-     "title": "The networks",
-     "text": {
-      "guided": "The Along the recording preset shows the windows and the five networks.",
-      "standard": "Each network's interval per parameter, the ensemble below.",
-      "expert": "Disagreement is honest extra width.",
-      "author": "Disagreement is honest extra width."
-     },
-     "action": "recording",
-     "expect": "recording"
-    },
-    {
-     "target": "panel-members",
-     "title": "Ensemble members",
-     "text": {
-      "guided": "Five networks, five forms: where they disagree, trust the result less.",
-      "standard": "The spread column compares their medians with the ensemble's interval.",
-      "expert": "Above one half, it is marked.",
-      "author": "Above one half, it is marked."
-     }
-    },
-    {
-     "target": "batch",
-     "title": "Batch rows",
-     "text": {
-      "guided": "The model's own value: it is shown, not set.",
-      "standard": "Another split of the windows would change the draws.",
-      "expert": "Not the distribution they come from.",
-      "author": "Not the distribution they come from."
-     }
-    },
-    {
-     "target": "command",
-     "title": "The command",
-     "text": {
-      "guided": "The same run from a terminal.",
-      "standard": "Copy it with its button.",
-      "expert": "It uses the model's batch rows, as the page does.",
-      "author": "It uses the model's batch rows, as the page does."
-     }
-    },
-    {
-     "target": "rail-arrange",
-     "title": "The arrangement",
-     "text": {
-      "guided": "Choose where each panel goes.",
-      "standard": "Pick a slot in the miniature, then a panel; wide panels go only in wide slots.",
-      "expert": "My arrangement keeps your last one.",
-      "author": "My arrangement keeps your last one."
-     },
-     "action": "arrange",
-     "expect": "arrange"
-    },
-    {
-     "target": "page-arrange",
-     "title": "Presets and slots",
-     "text": {
-      "guided": "The presets of this layer, the twelve arrangements and the list of panels.",
-      "standard": "Reset returns to the default.",
-      "expert": "The saved form appears at the expert layer.",
-      "author": "The saved form appears at the expert layer."
-     }
-    },
-    {
-     "target": "rail-arrange",
-     "title": "Close the page",
-     "text": {
-      "guided": "Close the page to give the panels their room.",
-      "standard": "The rail's button closes it too.",
-      "expert": "So does Escape.",
-      "author": "So does Escape."
-     },
-     "action": "closePage",
-     "expect": "closed"
-    },
-    {
-     "target": "tutorials",
-     "title": "More tours",
-     "text": {
-      "guided": "The tours are listed here.",
-      "standard": "Each covers part of the page.",
-      "expert": "Together they cover all of it.",
-      "author": "Together they cover all of it."
-     }
+     "target": "preset-verdict",
+     "title": "Back to the verdict",
+     "text": "The default arrangement.",
+     "action": "verdict"
     }
    ]
   }

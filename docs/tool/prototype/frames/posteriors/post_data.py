@@ -41,6 +41,36 @@ GROUPS = [3, 2, 2, 3, 2, 1, 2, 3, 2, 1, 2]          # parameters that compensate
 assert sum(GROUPS) == P
 CONFIGS = [{'seed': 4242, 'n_post': 100, 'span': [0.0, 30.0]}, {'seed': 7, 'n_post': 50, 'span': [5.12, 20.48]}]
 BETAS = [round(0.05 * i, 2) for i in range(21)]
+# the placeholder model (D-241): 23 parameters named in a simulator's style, with a unit and a prior range each.
+# A parameter is log-scaled in the inference coordinates when its range is positive and spans a decade or more
+# (the pipeline's convention, E1.1); u in [0, 1] maps to lo + u (hi - lo), or to lo (hi / lo)^u on a log axis.
+MODEL = [('g_AMPA', 'g_{AMPA}', 'nS', 0.05, 5.0), ('g_NMDA', 'g_{NMDA}', 'nS', 0.01, 2.0), ('g_GABA_A', 'g_{GABA_A}', 'nS', 0.1, 10.0),
+         ('tau_AMPA', 'tau_{AMPA}', 'ms', 1.0, 10.0), ('tau_NMDA', 'tau_{NMDA}', 'ms', 50.0, 300.0), ('tau_GABA', 'tau_{GABA}', 'ms', 3.0, 30.0),
+         ('C_m', 'C_{m}', 'pF', 100.0, 400.0), ('g_L', 'g_{L}', 'nS', 5.0, 30.0), ('E_L', 'E_{L}', 'mV', -75.0, -55.0),
+         ('V_th', 'V_{th}', 'mV', -55.0, -40.0), ('V_reset', 'V_{reset}', 'mV', -75.0, -55.0), ('t_ref', 't_{ref}', 'ms', 1.0, 5.0),
+         ('tau_w', 'tau_{w}', 'ms', 50.0, 1000.0), ('a_adapt', 'a_{adapt}', 'nS', 0.1, 10.0), ('b_adapt', 'b_{adapt}', 'pA', 5.0, 200.0),
+         ('I_bg', 'I_{bg}', 'pA', 0.0, 300.0), ('sigma_noise', 'sigma_{noise}', 'mV', 0.5, 5.0), ('U_stp', 'U_{stp}', '', 0.05, 0.8),
+         ('tau_rec', 'tau_{rec}', 'ms', 100.0, 1500.0), ('tau_fac', 'tau_{fac}', 'ms', 10.0, 1000.0), ('w_ee', 'w_{ee}', 'nS', 0.01, 1.0),
+         ('w_ei', 'w_{ei}', 'nS', 0.01, 1.0), ('delay', 'd', 'ms', 0.5, 5.0)]
+assert len(MODEL) == 23
+PPC_N, PPC_THR, PPC_REF = 100, 0.1, (1, 7)       # simulated windows per check; the burst threshold; the reference window (subregion 2, window 8)
+COND_GRID, COND_N = 32, 20
+
+
+def logscaled(lo, hi):
+    return lo > 0 and hi >= 10 * lo
+
+
+def logpar(u, j):
+    """The stiff and sloppy directions' coordinate: ln of the value where the prior's range is positive, else the value
+    in units of the prior's width (so that no parameter weighs by its unit alone)."""
+    lo, hi = MODEL[j][3], MODEL[j][4]
+    return math.log(phys(u, j)) if lo > 0 else phys(u, j) / (hi - lo)
+
+
+def phys(u, j):
+    lo, hi = MODEL[j][3], MODEL[j][4]
+    return lo * (hi / lo) ** u if logscaled(lo, hi) else lo + u * (hi - lo)
 
 
 def r6(x):
@@ -159,6 +189,7 @@ def build():
     shift = 1.6 * shift_dir / np.max(np.abs(shift_dir))
     L_over = 0.55 * L
     traces, ifr = make_traces(np.random.default_rng([SEED, 3]))
+    traces = np.array(traces)
     cal_well = np.random.default_rng([SEED, 4]).uniform(size=N_CAL)
     cal_mis = np.random.default_rng([SEED, 5]).beta(2.4, 1.0, size=N_CAL)
 
@@ -186,8 +217,92 @@ def build():
             'seed': SEED, 'p': P, 'M': M, 'C': C, 'K': K, 'n': N, 'W': W, 'dt': DT, 'T_rec': T_REC, 'tw': TW,
             'names': ['\u03b8' + str(j + 1) for j in range(P)],
             'gate': {'alpha': ALPHA, 'n_rank': N_RANK, 'n_null': N_NULL, 'level': LEVEL, 'null_c': [int(x) for x in c_null], 'well_sub': well_sub},
-            'n_cal': N_CAL, 'betas': BETAS, 'ifr_dt': 0.1, 'ifr': ifr, 'traces': traces, 'batch_rows': 256, 'ex': ex, 'defaults': CONFIGS[0]}
+            'n_cal': N_CAL, 'betas': BETAS, 'ifr_dt': 0.1, 'ifr': ifr, 'traces': None, 'batch_rows': 256, 'ex': ex, 'defaults': CONFIGS[0],
+            'model': [{'id': m[0], 'name': m[0], 'symbol': m[1], 'unit': m[2], 'range': [m[3], m[4]], 'log': logscaled(m[3], m[4])} for m in MODEL],
+            'cond': {'grid': COND_GRID, 'n': COND_N}}
+    ppc(data, traces)
+    data['traces'] = [[r6(round(x, 3)) for x in row] for row in traces]
     return data
+
+
+# ------------------------------------------------------------------ the posterior predictive check (illustrative simulator)
+def simulate(u, drive, rng):
+    """One IFR window (W bins of DT, spikes per bin per electrode) of the frame's ILLUSTRATIVE simulator: a floor and
+    Gaussian bursts at Poisson times; four parameters drive it (their unit-box values u[drive])."""
+    b = 0.008 + 0.02 * u[drive[0]]
+    lam = 0.3 + 1.5 * u[drive[1]]
+    A = 0.08 + 0.25 * u[drive[2]]
+    wd = 0.05 + 0.12 * u[drive[3]]
+    t = (np.arange(W) + 0.5) * DT
+    x = b + 0.006 * rng.gamma(2.0, size=W)
+    nb = rng.poisson(lam * TW)
+    for c0 in rng.uniform(0, TW, size=nb):
+        x = x + A * rng.uniform(0.7, 1.3) * np.exp(-0.5 * ((t - c0) / wd) ** 2)
+    return np.round(x, 3)
+
+
+def features(x):
+    """The summary features of a window (Processing's names): firing rate [Hz], burst rate [bursts per minute],
+    variability of the intervals between bursts (CV; None below three bursts), peak [spikes per bin per electrode]."""
+    x = np.asarray(x, dtype=float)
+    # a burst begins where the trace rises to the threshold after having fallen below half of it (hysteresis)
+    armed, ups = True, []
+    for i in range(1, x.size):
+        if armed and x[i] >= PPC_THR and x[i - 1] < PPC_THR:
+            ups.append(i)
+            armed = False
+        elif not armed and x[i] < 0.5 * PPC_THR:
+            armed = True
+    up = np.array(ups, dtype=int)
+    tb = up * DT
+    iv = np.diff(tb)
+    cv = float(np.std(iv, ddof=1) / np.mean(iv)) if iv.size >= 2 else None
+    return [float(np.mean(x) / DT), float(up.size * 60.0 / TW), cv, float(np.max(x))]
+
+
+def ppc(data, traces):
+    """The predictive check's data for each example at the reference window: PPC_N windows simulated from that
+    window's posterior draws (the default seed and draws), PPC_N from the prior, and the recording's own window."""
+    c, k = PPC_REF
+    w = c * K + k
+    cfg = CONFIGS[0]
+    rng = np.random.default_rng([SEED, 9])
+    prior_u = rng.uniform(size=(PPC_N, P))
+    # the simulator is driven by the four parameters the well-specified posterior constrains most at this window
+    d0 = draws_of(data['ex']['well'], w, cfg['seed'], cfg['n_post'])
+    contr = 1.0 - d0.var(axis=0, ddof=1) * 12.0
+    drive = [int(j) for j in np.argsort(-contr)[:4]]
+    prior = np.array([simulate(prior_u[i], drive, np.random.default_rng([SEED, 10, i])) for i in range(PPC_N)])
+    out = {'w': w, 'c': c, 'k': k, 'drive': drive, 'thr': PPC_THR, 'n': PPC_N, 'prior': (np.round(prior * 1000)).astype(int).tolist()}
+    b0 = int(round(k * TW / DT))
+    for key in ('well', 'mis'):
+        d = draws_of(data['ex'][key], w, cfg['seed'], cfg['n_post'])
+        post = np.array([simulate(d[i], drive, np.random.default_rng([SEED, 11, i])) for i in range(PPC_N)])
+        med = np.median(d0, axis=0)
+        # the well-specified recording at this window: a window of the simulator at the posterior's median, the first
+        # sub-seed whose features all lie in the bulk of the posterior predictive (tail probabilities of 0.2 or more)
+        for sub in range(200):
+            rec = simulate(med, drive, np.random.default_rng([SEED, 12, sub]))
+            ok = True
+            for n in (50, 100):
+                fp = [features(x) for x in np.array(post[:n])]
+                fr = features(rec)
+                ps = [tail_p([f[i] for f in fp], fr[i]) for i in range(4)]
+                ok = ok and all(p is None or p >= 0.2 for p in ps)
+            if ok:
+                break
+        out['rec_sub_' + key] = sub
+        if key == 'mis':     # the recording at this window: bursts more frequent and taller than the simulator makes
+            u2 = med.copy(); rec = simulate(u2, drive, np.random.default_rng([SEED, 13]))
+            t = (np.arange(W) + 0.5) * DT
+            for c0 in np.random.default_rng([SEED, 14]).uniform(0, TW, size=7):
+                rec = rec + 0.55 * np.exp(-0.5 * ((t - c0) / 0.04) ** 2)
+            rec = np.round(rec, 3)
+        else:
+            traces[c, b0:b0 + W] = rec
+        out[key] = {'post': (np.round(post * 1000)).astype(int).tolist(), 'rec': (np.round(rec * 1000)).astype(int).tolist()}
+    data['ppc'] = out
+
 
 
 def make_traces(rng):
@@ -264,8 +379,10 @@ def reference(data):
             var = pooled.var(axis=0, ddof=1)
             contr = 1.0 - var / (1.0 / 12.0)
             order = sorted(range(P), key=lambda j: (-contr[j], j))
-            R = np.corrcoef(pooled.T)
-            Cv = np.cov(pooled.T, ddof=1)
+            Z = np.log(pooled / (1.0 - pooled))                 # the unconstrained coordinates z = logit(u)
+            R = np.corrcoef(Z.T)
+            LP = np.array([[logpar(u, j) for j, u in enumerate(row)] for row in pooled])
+            Cv = np.cov(LP.T, ddof=1)                           # log-parameters where the range is positive
             ev, V = np.linalg.eigh(Cv)
             V = signfix(V)
             wq = np.array([np.quantile(d, [0.05, 0.5, 0.95], axis=0) for d in D])
@@ -283,8 +400,123 @@ def reference(data):
                         'wq95': wq[:, 2, :].tolist(), 'wcontr': wc.tolist(), 'mem': memq, 'hist_j': j0, 'hist': h.tolist(),
                         'h2_ij': [order[0], order[1]], 'h2': h2.tolist(), 'n_draws': int(pooled.shape[0]),
                         'first': pooled[0].tolist()}
+            if cfg is CONFIGS[0]:
+                out[key]['cond'] = conditional_ref(data, ex, rows, pooled, cfg['seed'])
+                out[key]['ppc'] = ppc_ref(data, key)
         ref['configs'].append(out)
     return ref
+
+
+# ------------------------------------------------------------------ the posterior's own density: a Gaussian mixture in z = logit(u)
+def mixture(data, ex, rows):
+    """The pooled posterior over the windows `rows` is exactly the mixture, with equal weights, of the Gaussians in z of
+    every window w and network m: mean mu_w + ms_w dm_m, covariance L L^T of the window's class."""
+    Ls = [np.array(L) for L in ex['L']]
+    Sig = [L.dot(L.T) for L in Ls]
+    Lam = [np.linalg.inv(S) for S in Sig]
+    ld = [float(np.linalg.slogdet(S)[1]) for S in Sig]
+    means, cls = [], []
+    dm = np.array(ex['dm'])
+    for w in rows:
+        win = ex['windows'][w]
+        for m in range(M):
+            means.append(np.array(win['mu']) + win['ms'] * dm[m])
+            cls.append(win['L'])
+    return {'means': np.array(means), 'cls': np.array(cls), 'Sig': Sig, 'Lam': Lam, 'ld': ld}
+
+
+def cond_weights(X, zs, a):
+    """For the block a of the coordinates: per component the conditional mean and covariance of z_a given z*_{-a},
+    and the normalised weights (each proportional to the component's density of z*_{-a})."""
+    K_ = X['means'].shape[0]
+    mus, covs, lw = [], [], np.empty(K_)
+    for k in range(K_):
+        c = X['cls'][k]
+        Lam, m = X['Lam'][c], X['means'][k]
+        dz = zs - m
+        v = Lam.dot(dz)
+        Laa = Lam[np.ix_(a, a)]
+        Ca = np.linalg.inv(Laa)
+        mu = m[a] - Ca.dot(v[a] - Laa.dot(dz[a]))
+        full = -0.5 * (dz.dot(v) + X['ld'][c] + P * math.log(2 * math.pi))
+        e = zs[a] - mu
+        part = -0.5 * (e.dot(np.linalg.solve(Ca, e)) + np.linalg.slogdet(Ca)[1] + len(a) * math.log(2 * math.pi))
+        lw[k] = full - part
+        mus.append(mu)
+        covs.append(Ca)
+    lw -= lw.max()
+    w = np.exp(lw)
+    return np.array(mus), np.array(covs), w / w.sum()
+
+
+def grid_of(pooled, j, G):
+    lo, hi = pooled[:, j].min(), pooled[:, j].max()
+    pad = 0.05 * (hi - lo if hi > lo else 0.01)
+    lo, hi = max(1e-4, lo - pad), min(1 - 1e-4, hi + pad)
+    return lo + (hi - lo) * (np.arange(G) + 0.5) / G, lo, hi
+
+
+def median_draw(pooled):
+    Z = np.log(pooled / (1.0 - pooled))
+    md, sd = np.median(Z, axis=0), Z.std(axis=0, ddof=1)
+    return int(np.argmin((((Z - md) / sd) ** 2).sum(axis=1)))
+
+
+def cond_draw_indices(seed, n, npool):
+    r = mulberry32((seed + 777) & 0xFFFFFFFF)
+    return [int(math.floor(r() * npool)) for _ in range(n)]
+
+
+def conditional_ref(data, ex, rows, pooled, seed):
+    X = mixture(data, ex, rows)
+    G = COND_GRID
+    i0 = median_draw(pooled)
+    zs = np.log(pooled[i0] / (1.0 - pooled[i0]))
+    one = []
+    for j in range(P):
+        mus, covs, w = cond_weights(X, zs, [j])
+        ug, lo, hi = grid_of(pooled, j, G)
+        zg = np.log(ug / (1 - ug))
+        f = np.zeros(G)
+        for k in range(len(w)):
+            s2 = covs[k][0, 0]
+            f += w[k] * np.exp(-0.5 * (zg - mus[k][0]) ** 2 / s2) / math.sqrt(2 * math.pi * s2)
+        one.append({'lo': float(lo), 'hi': float(hi), 'f': (f / (ug * (1 - ug))).tolist()})
+    # the conditional correlation matrix: the average over the conditioning draws of r of each 2-D conditional (in z)
+    idx = cond_draw_indices(seed, COND_N, pooled.shape[0])
+    Rc = np.zeros((P, P))
+    for i in idx:
+        z2 = np.log(pooled[i] / (1.0 - pooled[i]))
+        for a in range(P):
+            for b in range(a + 1, P):
+                mus, covs, w = cond_weights(X, z2, [a, b])
+                mean = (w[:, None] * mus).sum(0)
+                sec = (w[:, None, None] * (covs + mus[:, :, None] * mus[:, None, :])).sum(0) - np.outer(mean, mean)
+                Rc[a, b] += sec[0, 1] / math.sqrt(sec[0, 0] * sec[1, 1])
+    Rc /= len(idx)
+    Rc = Rc + Rc.T + np.eye(P)
+    return {'point': i0, 'draws': idx, 'one': one, 'ccorr': Rc.tolist()}
+
+
+def tail_p(sims, v):
+    s = np.array([x for x in sims if x is not None])
+    if v is None or s.size == 0:
+        return None
+    return float(min(1.0, 2.0 * min(1 + np.sum(s <= v), 1 + np.sum(s >= v)) / (1.0 + s.size)))
+
+
+def ppc_ref(data, key):
+    D = data['ppc']
+    out = {}
+    for n in (50, 100):
+        post = np.array(D[key]['post'][:n]) / 1000.0
+        prior = np.array(D['prior'][:n]) / 1000.0
+        rec = np.array(D[key]['rec']) / 1000.0
+        fp = [features(x) for x in post]
+        fr = features(rec)
+        out[str(n)] = {'band': np.quantile(post, [0.05, 0.5, 0.95], axis=0).tolist(), 'pband': np.quantile(prior, [0.05, 0.5, 0.95], axis=0).tolist(),
+                       'rec_f': fr, 'post_f': fp, 'p': [tail_p([f[i] for f in fp], fr[i]) for i in range(4)]}
+    return out
 
 
 if __name__ == '__main__':

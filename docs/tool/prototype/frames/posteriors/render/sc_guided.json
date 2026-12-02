@@ -11,93 +11,119 @@
  "steps": [
   {
    "name": "rest",
-   "wait": "idle",
    "screenshot": true,
    "audit": true
-  },
-  {
-   "name": "settings",
-   "click": "tour:settings-open",
-   "check": {
-    "exists": [
-     "tour:settings-menu"
-    ]
-   },
-   "screenshot": true,
-   "audit": true
-  },
-  {
-   "name": "close",
-   "key": "Escape",
-   "check": {
-    "absent": [
-     "tour:settings-menu"
-    ]
-   }
   },
   {
    "name": "running",
-   "click": "tour:infer-run",
-   "wait": 1200,
    "screenshot": true,
-   "audit": true
+   "audit": true,
+   "eval": "(function(){var c=window.__dc.inst;c._hostExtra={timer:{set:function(){return 0},clear:function(){}}};c.setState({runSel:{windows:true,draws:true,gate:true,summaries:true,cond:true}},function(){c._runGo()});return 1})()",
+   "wait": 600
+  },
+  {
+   "name": "thaw",
+   "eval": "(function(){var c=window.__dc.inst;c._hostExtra=null;['windows','draws','gate','summaries','cond'].forEach(function(s){c._compute(s,'local')});c.setState({running:null,runSel:null});return 1})()",
+   "wait": 400
   },
   {
    "name": "ran",
-   "wait": 3500,
-   "check": {
-    "exists": [
-     "tour:verdict-misspec"
-    ]
-   },
    "screenshot": true,
    "audit": true
   },
   {
-   "name": "runpanel",
-   "click": "tour:route-open",
-   "check": {
-    "exists": [
-     "tour:run-panel"
-    ]
-   },
+   "name": "runpanel-local",
    "screenshot": true,
-   "audit": true
+   "audit": true,
+   "click": "tour:run-open"
+  },
+  {
+   "name": "esc",
+   "key": "Escape"
   },
   {
    "name": "hpc",
-   "click": "tour:route-hpc",
-   "check": {
-    "exists": [
-     "tour:run-job"
-    ]
-   },
+   "click": "tour:route-hpc"
+  },
+  {
+   "name": "runpanel-hpc",
    "screenshot": true,
-   "audit": true
+   "audit": true,
+   "click": "tour:run-open"
+  },
+  {
+   "name": "loaded",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:load-results"
   },
   {
    "name": "local",
    "click": "tour:route-local"
   },
   {
-   "name": "closerp",
-   "key": "Escape",
-   "check": {
-    "absent": [
-     "tour:run-panel"
-    ]
-   }
+   "name": "config",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:rail-config"
+  },
+  {
+   "name": "arrange",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:rail-arrange"
+  },
+  {
+   "name": "model",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:rail-model"
+  },
+  {
+   "name": "close",
+   "click": "tour:sheet-close"
+  },
+  {
+   "name": "split-drag",
+   "screenshot": true,
+   "audit": true,
+   "eval": "(function(){var c=window.__dc.inst;c.setState({dragKey:'root:0'});c._moveSplit('root',0,-90);return 1})()"
+  },
+  {
+   "name": "split-end",
+   "eval": "window.__dc.inst.setState({dragKey:null})"
+  },
+  {
+   "name": "preset-verdict",
+   "screenshot": true,
+   "audit": true,
+   "click": "text:Verdict"
   },
   {
    "name": "verdict-info-misspec",
-   "click": "tour:info-misspec",
-   "check": {
-    "exists": [
-     "tour:info-card"
-    ]
-   },
    "screenshot": true,
-   "audit": true
+   "audit": true,
+   "click": "tour:info-misspec"
+  },
+  {
+   "name": "x",
+   "key": "Escape"
+  },
+  {
+   "name": "verdict-info-window1",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:info-window1"
+  },
+  {
+   "name": "x",
+   "key": "Escape"
+  },
+  {
+   "name": "verdict-more-window1",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:more-window1"
   },
   {
    "name": "x",
@@ -105,14 +131,19 @@
   },
   {
    "name": "verdict-info-marginals",
-   "click": "tour:info-marginals",
-   "check": {
-    "exists": [
-     "tour:info-card"
-    ]
-   },
    "screenshot": true,
-   "audit": true
+   "audit": true,
+   "click": "tour:info-marginals"
+  },
+  {
+   "name": "x",
+   "key": "Escape"
+  },
+  {
+   "name": "verdict-params-marginals",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:params-marginals"
   },
   {
    "name": "x",
@@ -120,14 +151,9 @@
   },
   {
    "name": "verdict-more-marginals",
-   "click": "tour:more-marginals",
-   "check": {
-    "exists": [
-     "tour:popover"
-    ]
-   },
    "screenshot": true,
-   "audit": true
+   "audit": true,
+   "click": "tour:more-marginals"
   },
   {
    "name": "x",
@@ -135,14 +161,9 @@
   },
   {
    "name": "verdict-info-windows",
-   "click": "tour:info-windows",
-   "check": {
-    "exists": [
-     "tour:info-card"
-    ]
-   },
    "screenshot": true,
-   "audit": true
+   "audit": true,
+   "click": "tour:info-windows"
   },
   {
    "name": "x",
@@ -150,117 +171,93 @@
   },
   {
    "name": "verdict-more-windows",
-   "click": "tour:more-windows",
-   "check": {
-    "exists": [
-     "tour:popover"
-    ]
-   },
    "screenshot": true,
-   "audit": true
+   "audit": true,
+   "click": "tour:more-windows"
   },
   {
    "name": "x",
    "key": "Escape"
+  },
+  {
+   "name": "window-selected",
+   "screenshot": true,
+   "audit": true,
+   "eval": "window.__dc.inst.kitSelect(['w18'],'set')"
+  },
+  {
+   "name": "marginals-selected",
+   "screenshot": true,
+   "audit": true,
+   "eval": "window.__dc.inst.kitSelect(['g_AMPA','tau_w','C_m'],'set')"
+  },
+  {
+   "name": "clear",
+   "eval": "window.__dc.inst.kitSelect([],'set')"
   },
   {
    "name": "verdict-expand",
-   "click": "tour:expand-windows",
    "screenshot": true,
-   "audit": true
+   "audit": true,
+   "click": "tour:expand-windows"
   },
   {
-   "name": "x",
-   "key": "Escape"
+   "name": "unexpand",
+   "click": "tour:expand-windows"
   },
   {
-   "name": "verdict-again",
-   "click": "tour:preset-verdict"
-  },
-  {
-   "name": "window-open",
-   "eval": "(function(){var c=document.querySelector('[data-tour=\"panel-windows\"] canvas.wb-cv');var r=c.getBoundingClientRect();var x=r.left+46+(2*2.56+0.512)/30*(r.width-46-84);for(var y=r.top+30;y<r.bottom-20;y+=3){c.dispatchEvent(new MouseEvent('click',{clientX:x,clientY:y,bubbles:true}));if(document.querySelector('[data-tour=\"window-card\"]'))return 'opened at '+Math.round(y-r.top);}return 'none';})()"
-  },
-  {
-   "name": "window",
-   "wait": "idle",
-   "check": {
-    "exists": [
-     "tour:window-card"
-    ]
-   },
-   "screenshot": true,
-   "audit": true
-  },
-  {
-   "name": "x",
-   "key": "Escape"
+   "name": "to-verdict",
+   "click": "text:Verdict"
   },
   {
    "name": "mis",
-   "click": "tour:example-mis",
-   "check": {
-    "exists": [
-     "tour:flagmark-marginals"
-    ]
-   },
    "screenshot": true,
-   "audit": true
+   "audit": true,
+   "click": "text:Misspecified",
+   "waitMax": 20000
   },
   {
-   "name": "arrange",
-   "click": "tour:rail-arrange",
-   "check": {
-    "exists": [
-     "tour:page-arrange"
-    ]
-   },
+   "name": "mis-ran",
    "screenshot": true,
-   "audit": true
+   "audit": true,
+   "click": "tour:run-go",
+   "waitMax": 30000
   },
   {
-   "name": "tours",
-   "click": "tour:tutorials",
-   "check": {
-    "exists": [
-     "tour:tour-list"
-    ]
-   },
+   "name": "flag",
    "screenshot": true,
-   "audit": true
+   "audit": true,
+   "click": "tour:status-misspec"
   },
   {
-   "name": "closepage",
-   "click": "tour:sheet-close"
+   "name": "x",
+   "key": "Escape"
   },
   {
-   "name": "collapse",
-   "click": "tour:rmenu-collapse",
-   "check": {
-    "exists": [
-     "tour:rmenu-strip"
-    ]
-   },
+   "name": "mis-verdict",
    "screenshot": true,
-   "audit": true
+   "audit": true,
+   "click": "text:Verdict"
   },
   {
-   "name": "expandmenu",
-   "click": "tour:rmenu-expand"
+   "name": "mis-flag",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:status-marginals"
   },
   {
-   "name": "explain",
+   "name": "x",
+   "key": "Escape"
+  },
+  {
+   "name": "settings",
+   "screenshot": true,
+   "audit": true,
    "click": "tour:settings-open"
   },
   {
-   "name": "explain-on",
-   "click": "tour:settings-explain"
-  },
-  {
-   "name": "explained",
-   "key": "Escape",
-   "screenshot": true,
-   "audit": true
+   "name": "x",
+   "key": "Escape"
   }
  ]
 }
