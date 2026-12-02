@@ -24,7 +24,9 @@ sc-if,sc-for{display:contents}
 /* the top bar (GD1) */
 .kt-top{flex:none;height:46px;display:flex;align-items:center;gap:10px;padding:0 10px 0 14px;border-bottom:1px solid var(--line);white-space:nowrap;min-width:0}
 .kt-name{font-size:14px;font-weight:var(--bold)}
-.kt-subj{color:var(--muted);overflow:hidden;text-overflow:ellipsis;min-width:0;max-width:220px}
+.kt-subj{color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:24px;flex:0 1 auto}
+.kt-top>a,.kt-top>button,.kt-name,.kt-lname,.kt-top>.kt-grow{flex-shrink:0}
+.kt-subjsel{flex:0 0.1 auto;min-width:90px}
 .kt-lname{font-size:12px;color:var(--muted)}
 .kt-gear{gap:6px}
 /* the settings menu (V1) */
@@ -215,4 +217,34 @@ sc-if,sc-for{display:contents}
 .kt-cg{display:flex;align-items:center;gap:8px;min-height:28px;font-size:12px;border-top:1px solid var(--hair)}
 .kt-sgh{margin:10px 0 2px}
 .kt-subjsel{font-family:@MONO@;font-size:11.5px;min-height:28px;background:transparent;color:var(--ink)}
+.kt-lgr{gap:4px}
+.kt-lgr i{width:44px;height:8px;border-radius:2px}
+.kt-speed{flex:none;font-family:@MONO@;font-size:11px;min-height:26px;padding:0 2px;background:transparent;color:var(--ink)}
+.kt-perr{margin:2px 0 0;font-size:11.5px;color:var(--flag)}
+.kt-num[aria-invalid="true"]{border-color:var(--flag)}
+/* the run stepper (GD7 amended, D-245): dots of 8 px on a 1-px line, 22 px apart; states by colour and fill alone */
+.kt-stepper{position:relative;list-style:none;margin:10px 0 2px;padding:0}
+.kt-stline,.kt-stfill{position:absolute;left:7.5px;width:1px;pointer-events:none}
+.kt-stline{background:var(--line)}
+.kt-stfill{background:var(--accent);transition:height .3s ease}
+.kt-stp{height:22px}
+.kt-stg{height:20px;display:flex;align-items:center;gap:8px;padding-left:24px;font-size:10.5px;color:var(--muted);letter-spacing:.02em}
+.kt-stlink{color:var(--muted);font-size:10.5px}
+.kt-stb{display:flex;align-items:center;gap:12px;width:100%;height:22px;padding:0 0 0 4px;border:none;background:transparent;color:var(--muted);font:inherit;font-size:12px;cursor:pointer;text-align:left;border-radius:3px}
+.kt-stb:hover,.kt-stb:focus-visible{background:var(--sel);outline:none}
+.kt-stn2{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.kt-stt{flex:none;font-family:@MONO@;font-size:10.5px;color:var(--muted)}
+.kt-sd,.kt-smd{position:relative;z-index:1;flex:none;width:8px;height:8px;border-radius:50%;box-sizing:border-box;border:1.25px solid var(--muted);background:var(--surface)}
+.kt-st-waiting .kt-sd,.kt-smd.kt-st-waiting{border-color:var(--ink)}
+.kt-st-running .kt-sd,.kt-smd.kt-st-running{border-color:var(--accent);background:var(--accent)}
+.kt-st-running .kt-stn2{color:var(--ink)}
+.kt-st-running .kt-sd::after{content:"";position:absolute;inset:-4px;border-radius:50%;border:1px solid var(--accent);animation:kt-pulse 1.4s ease-out infinite}
+@keyframes kt-pulse{from{transform:scale(.55);opacity:.9}to{transform:scale(1.35);opacity:0}}
+.kt-st-done .kt-sd,.kt-smd.kt-st-done{border-color:var(--ok);background:var(--ok)}
+.kt-st-stale .kt-sd,.kt-smd.kt-st-stale{border-color:var(--ok);background:var(--surface)}
+.kt-st-refused .kt-sd,.kt-st-failed .kt-sd,.kt-smd.kt-st-refused,.kt-smd.kt-st-failed{border-color:var(--flag);background:var(--flag)}
+.kt-sttot{margin:2px 0 0 24px;font-family:@MONO@;font-size:10.5px;color:var(--muted)}
+.kt-jobid{margin:6px 0 0;font-size:10.5px}
+.kt-stmini{display:inline-flex;align-items:center;gap:4px}
+.kt-smd{width:6px;height:6px;border-width:1px}
 .kt-calm *{transition:none!important;animation:none!important}

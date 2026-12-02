@@ -80,12 +80,13 @@ _pname(i) { var M = this._model(), q = (M.parameters || [])[i]; return q && q.na
 // ------------------------------------------------------------------ parameters (GD4) and configuration (GD7)
 _params() { var s = this._st(), out = {}; this._L().params.forEach(function (q) { out[q.id] = s.params && s.params[q.id] !== undefined ? s.params[q.id] : (q.kind === 'ids' ? (q.default || []).slice() : q.default); }); return out; }
 _setParam(id, v) { var q = this._par(id); if (!q) return; v = this._clamp(q, v); this.setState(function (s) { var P = Object.assign({}, (s || {}).params || {}); P[id] = v; return { params: P }; }); }
-_clamp(q, v) { if (q.kind === 'int' || q.kind === 'float') { v = Number(v); if (!isFinite(v)) v = q.default; v = Math.max(q.range[0], Math.min(q.range[1], v)); if (q.kind === 'int') v = Math.round(v); else if (q.step) v = Math.round(v / q.step) * q.step; return +(+v).toPrecision(10); }
-  if (q.kind === 'ids') { var seen = {}; return [].concat(v || []).map(String).filter(function (x) { if (seen[x]) return false; seen[x] = true; return true; }); }
+_clamp(q, v) { if ((q.kind === 'int' || q.kind === 'float') && q.list) { var self = this, q1 = Object.assign({}, q, { list: false }); return [].concat(v || []).map(function (x) { return self._clamp(q1, x); }); }
+  if (q.kind === 'int' || q.kind === 'float') { v = Number(v); if (!isFinite(v)) v = q.default; v = Math.max(q.range[0], Math.min(q.range[1], v)); if (q.kind === 'int') v = Math.round(v); else if (q.step && q.stepOnly) v = q.range[0] + Math.round((v - q.range[0]) / q.step) * q.step; return +(+v).toPrecision(10); }
+  if (q.kind === 'ids') { var seen = {}; return [].concat(v || []).filter(function (x) { var k = typeof x + ':' + x; if (seen[k]) return false; seen[k] = true; return true; }); }
   if (q.kind === 'bool') return !!v; if (q.kind === 'choice') return q.options.some(function (o) { return o.v === v; }) ? v : q.default; return v; }
 _fmtVal(q, v) { if (q.kind === 'ids') { var n = (v || []).length; return n + ' ' + (n === 1 ? (q.noun1 || (q.noun || 'items').replace(/s$/, '')) : (q.noun || 'items')); } if (q.kind === 'bool') return v ? 'on' : 'off'; if (q.kind === 'choice') { var o = q.options.filter(function (x) { return x.v === v; })[0]; return o ? o.label : String(v); }
-  var st = q.step || (q.kind === 'int' ? 1 : 0.01), d = st >= 1 ? 0 : Math.min(4, Math.ceil(-Math.log10(st) - 1e-9)); return Number(v).toFixed(d) + (q.unit ? ' ' + q.unit : ''); }
-_cfgValue(q, v) { return q.kind === 'ids' ? JSON.stringify(v || []) : q.kind === 'choice' || q.kind === 'text' ? JSON.stringify(v) : q.kind === 'bool' ? (v ? 'true' : 'false') : String(v); }
+  if (q.list) return (v || []).join(', ') + (q.unit ? ' ' + q.unit : ''); var st = q.step || (q.kind === 'int' ? 1 : 0.01), d = Math.max(this._lib().D.decimals(st), this._lib().D.decimals(Number(v))); return Number(v).toFixed(Math.min(6, d)) + (q.unit ? ' ' + q.unit : ''); }
+_cfgValue(q, v) { return q.list || q.kind === 'ids' ? JSON.stringify(v || []) : q.kind === 'choice' || q.kind === 'text' ? JSON.stringify(v) : q.kind === 'bool' ? (v ? 'true' : 'false') : String(v); }
 // the configuration section as it stands: the keys of every parameter, in the order of the table
 _config() { var L = this._L(), P = this._params(), self = this;
   return L.params.map(function (q) { return { id: q.id, key: q.key, value: P[q.id], text: self._cfgValue(q, P[q.id]), differs: !self._eq(P[q.id], q.default) }; }); }
@@ -122,13 +123,15 @@ _runGo() {
   if (!list.length || probs.some(function (q) { return q.severity === 'refuse'; })) return;
   if (this._route() === 'hpc') { this.setState({ rp: true, pop: null }); return; }
   var self = this, steps = list.map(function (id) { var st = self._step(id); return { id: id, ms: st.ms || 1400 }; });
-  this._runSubj = this._skey(); this.setState({ running: { steps: list, i: 0, frac: 0 }, pop: null }, function () { self._tick(steps, 0, 0); });
+  this._runSubj = this._skey(); this.setState({ running: { steps: list, i: 0, frac: 0 }, pop: null }, function () { self._tick(steps, 0, 0); }); this._scrollRunCard();
 }
 _tick(steps, i, frac) { var self = this, H = this._host(), dt = 80;
-  if (i >= steps.length) { this.setState({ running: null, runEnded: (this._st().runEnded || 0) + 1 }); return; }
+  if (i >= steps.length) { this.setState({ running: null, runEnded: (this._st().runEnded || 0) + 1, lastRun: steps.map(function (q) { return q.id; }), lastTotal: steps.reduce(function (a, q) { return a + q.ms / 1000; }, 0) }); return; }
   frac += dt / steps[i].ms;
-  if (frac >= 1) { this._compute(steps[i].id, 'local', this._runSubj); i++; frac = 0; }
-  this.setState({ running: i < steps.length ? { steps: steps.map(function (q) { return q.id; }), i: i, frac: frac } : null });
+  if (frac >= 1) { this._compute(steps[i].id, 'local', this._runSubj); var du = Object.assign({}, this._st().stepDur || {}); du[steps[i].id] = steps[i].ms / 1000; this.setState({ stepDur: du }); i++; frac = 0; }
+  var patch = { running: i < steps.length ? { steps: steps.map(function (q) { return q.id; }), i: i, frac: frac } : null };
+  if (i >= steps.length) { patch.runEnded = (this._st().runEnded || 0) + 1; patch.lastRun = steps.map(function (q) { return q.id; }); patch.lastTotal = steps.reduce(function (a, q) { return a + q.ms / 1000; }, 0); }
+  this.setState(patch);
   if (i < steps.length) this._tm = H.timer.set(function () { self._tick(steps, i, frac); }, dt); }
 _compute(sid, route, subj) { var k = subj || this._skey(), allR = Object.assign({}, this._resLatest || this._st().results || {}), allW = Object.assign({}, this._ranLatest || this._st().ranWith || {});
   var st = this._step(sid), P = this._params(), res = Object.assign({}, allR[k] || {}), W = Object.assign({}, allW[k] || {}), snap = {};
@@ -136,7 +139,7 @@ _compute(sid, route, subj) { var k = subj || this._skey(), allR = Object.assign(
   res[sid] = st.compute ? st.compute(P, KIT_DATA, res, this._ex(), k === '_' ? null : k) : true; W[sid] = { params: snap, at: (this._clock = (this._clock || 0) + 1), route: route, ex: this._ex() };
   allR[k] = res; allW[k] = W; this._resLatest = allR; this._ranLatest = allW;
   this.setState({ results: allR, ranWith: allW }); }
-_loadResults() { var self = this, list = this._runList(); list.forEach(function (id) { self._compute(id, 'hpc'); }); this.setState({ rp: false }); }
+_loadResults() { var self = this, list = this._runList(); list.forEach(function (id) { self._compute(id, 'hpc'); }); this.setState({ lastRun: list.slice(), lastTotal: null }); this.setState({ rp: false }); }
 _jobText() { var L = this._L(), list = this._runList(), cfg = this._configText(), self = this;
   var j = L.job ? L.job(list, this._S()) : null; if (j) return j;
   return { file: 'jobs/' + L.id + '_run.pbs', text: ['#!/bin/bash', '#PBS -N ' + L.id, '#PBS -l select=1:ncpus=8:mem=16gb', '#PBS -l walltime=02:00:00', 'cd "$PBS_O_WORKDIR"',
@@ -144,7 +147,8 @@ _jobText() { var L = this._L(), list = this._runList(), cfg = this._configText()
 // ------------------------------------------------------------------ the state a panel's drawing sees
 _S(id) { var self = this, s = this._st(), L = this._L(), P = this._params(), sel = {}; (s.sel || []).forEach(function (q) { sel[q] = true; });
   var more = {}; if (id) { var pp = this._P(id); (pp.more || []).forEach(function (m) { more[m.id] = s.more && s.more[id] && s.more[id][m.id] !== undefined ? s.more[id][m.id] : m.default; }); }
-  return { params: P, results: this._results(), ran: this._ranWith(), data: KIT_DATA, view: more, C: this._C(), font: this._font(), layer: this._li(), example: this._ex(),
+  var vst = null; if (id && this._P(id).view) { var dm = this._dim(id); vst = { dim: dm, axes: this._axes(id).slice(0, dm), view: more }; }
+  return { speed: this._speed(), playing: !!this._st().playing, scrubbed: typeof this._st().play === 'number', viewState: vst, dim: vst ? vst.dim : null, axes: vst ? vst.axes : null, params: P, results: this._results(), ran: this._ranWith(), data: KIT_DATA, view: more, C: this._C(), font: this._font(), layer: this._li(), example: this._ex(),
     sel: sel, hov: s.hov, views: this._views(), subject: this._subj(), time: this._time(), play: this._playT(), model: this._model(), pname: function (i) { return self._pname(i); }, dpr: this._dpr(), motion: this._motion(), route: this._route() }; }
 _dpr() { return typeof devicePixelRatio === 'number' && devicePixelRatio > 0 ? devicePixelRatio : 1; }
 // ------------------------------------------------------------------ selection, hover, time (the API between the navigator and the view)
@@ -193,7 +197,15 @@ _minH(pid) { var G = this._G(), p = this._P(pid); if (!p) return 60; return G.he
 _layout() { var s = this._st(), G = this._G(), Z = this._zone(), AS = this._arrState(), A = this._ARR(AS.arr), self = this, out = { panels: [], splits: [], zone: Z };
   if (s.zoom && this._avail(s.zoom)) { var comp = this._companions(s.zoom), cw = 0; out.companions = [];
     // companions stand beside the expanded picture, the first at the right, the next to its left (added 2026-12-02 (2))
-    comp.forEach(function (id) { var P2 = self._LP(id); if (!P2) return; var w = P2.width || 280; cw += w + G.inset; out.companions.push({ id: id, x: Z.vw - cw + G.inset, w: w }); });
+    // the head must never clip (added 2026-12-02 (3)): side by side when the picture keeps its head's width; else one column
+    // of companions, stacked, each scrolling in its share; else a row of companions under the picture
+    var ws = comp.map(function (id) { var P2 = self._LP(id); return P2 ? P2.width || 280 : 0; }), minP = this._headMin(s.zoom);
+    cw = ws.reduce(function (a, w) { return a + w + G.inset; }, 0);
+    if (!comp.length || Z.vw - cw >= minP) { var acc = 0; comp.forEach(function (id, i) { acc += ws[i] + G.inset; out.companions.push({ id: id, x: Z.vw - acc + G.inset, y: 0, w: ws[i], h: Z.vh }); }); }
+    else { var mw = Math.max.apply(null, ws); if (Z.vw - mw - G.inset >= minP) { cw = mw + G.inset; var hh = (Z.vh - G.inset * (comp.length - 1)) / comp.length; comp.forEach(function (id, i) { out.companions.push({ id: id, x: Z.vw - mw, y: i * (hh + G.inset), w: mw, h: hh }); }); }
+      else { var bh = Math.round(Z.vh * 0.42), wsum = ws.reduce(function (a, w) { return a + w; }, 0) + G.inset * (comp.length - 1), f = Math.min(1, Z.vw / wsum), x = 0; cw = 0;
+        comp.forEach(function (id, i) { var w = Math.floor(ws[i] * f); out.companions.push({ id: id, x: x, y: Z.vh - bh, w: w, h: bh }); x += w + G.inset; });
+        out.panels.push({ id: s.zoom, l: 0, t: 0, w: Z.vw, h: Z.vh - bh - G.inset, slot: 'zoom' }); out.zone = { w: Z.vw, h: Z.vh, vw: Z.vw, vh: Z.vh }; return out; } }
     out.panels.push({ id: s.zoom, l: 0, t: 0, w: Math.max(G.minW, Z.vw - cw), h: Z.vh, slot: 'zoom' }); out.zone = { w: Z.vw, h: Z.vh, vw: Z.vw, vh: Z.vh }; return out; }
   var T = this._tree(A, AS.sizes), W = Z.w, H = Z.h, along = T.cols ? W : H, pos = 0;
   T.root.forEach(function (rf, gi) { var len = rf * along, ch = T.groups[gi], across = T.cols ? H : W, q = 0;
@@ -234,7 +246,7 @@ _splitHandlers(sp) { var self = this, key = sp.kind + ':' + sp.i, vert = sp.orie
       if (k === 'Enter' || k === 'Home') { self._resetSplit(sp.kind, sp.i); if (e.preventDefault) e.preventDefault(); return; }
       if (d) { self._moveSplit(sp.kind, sp.i, d); if (e.preventDefault) e.preventDefault(); } } }; }
 // "My arrangement": the arrangement, the sizes, the menu, the views (GD7: view choices are the arrangement, not configuration)
-_arrSaved() { var s = this._st(), AS = this._arrState(); return { layout: this._L().id, arrangement: AS.arr, slots: AS.slots, sizes: AS.sizes, ext: s.ext || {}, menu: { width: s.rmW || this._G().rmW, cards: s.cardH || {} }, dims: s.dims || {}, cams: s.cams || {} }; }
+_arrSaved() { var s = this._st(), AS = this._arrState(); return { layout: this._L().id, arrangement: AS.arr, slots: AS.slots, sizes: AS.sizes, ext: s.ext || {}, menu: { width: s.rmW || this._G().rmW, cards: s.cardH || {} }, dims: s.dims || {}, cams: s.cams || {}, speed: s.speed }; }
 _saveMine() { var m = this._arrSaved(); try { if (typeof localStorage !== 'undefined') localStorage.setItem('kit-arr-' + this._L().id, JSON.stringify(m)); } catch (e) {} this.setState({ mine: m, savedFlash: true }); }
 _useMine() { var m = this._st().mine; if (!m) return; this.setState({ arr: m.arrangement, slots: Object.assign({}, m.slots), sizes: JSON.parse(JSON.stringify(m.sizes || {})), ext: m.ext, rmW: m.menu.width, cardH: m.menu.cards, dims: m.dims, cams: m.cams, preset: null, zoom: null }); }
 _resetArr() { var pr = this._presets()[0]; this._applyPreset(pr.id); this.setState({ rmW: null, cardH: {} }); }
@@ -285,21 +297,40 @@ _infoParts(pid) { var p = this._P(pid), I = p.info || {}, li = this._li(), S = t
   if (li >= 2) { if (I.estimator) wp.push(para('Estimator: ' + I.estimator, 'kt-code')); if (I.code) wp.push(para('Function: ' + I.code, 'kt-code')); if (I.keys) wp.push(para('Result keys: ' + I.keys, 'kt-code')); }
   parts.push({ tour: 'info-what', head: 'What it is', paras: wp, srcs: [] });
   parts.push({ tour: 'info-read', head: 'How to read it', paras: [].concat(I.read || []).map(function (t) { return para(t); }), srcs: [] });
-  var TAG = { kb: 'knowledge base, full text', abstract: 'abstract only', docs: 'the pipeline\u2019s documents', own: 'own reasoning' };
-  parts.push({ tour: 'info-sources', head: 'Sources', paras: [], srcs: (I.sources || []).map(function (q) { return { tag: TAG[q.tag] || q.tag, text: q.text }; }) });
+  // D-243 point 4: literature references only (tags kb, full, abstract, preprint), plain, the DOI as a link; no part without one
+  var LIT = { kb: 1, full: 1, abstract: 1, preprint: 1 }, lit = (I.sources || []).filter(function (q) { return LIT[q.tag]; });
+  if (lit.length) parts.push({ tour: 'info-sources', head: 'Sources', paras: [], srcs: lit.map(function (q) { var doi = q.doi ? String(q.doi).replace(/^(https?:\/\/(dx\.)?doi\.org\/|doi:)/, '') : ''; return { text: q.text, hasDoi: !!doi, doi: doi, href: doi ? 'https://doi.org/' + doi : '' }; }) });
   return parts; }
 // ------------------------------------------------------------------ parameter rows (GD4), the same in both places
 _parRows(ids) { var self = this, P = this._params(), s = this._st(), run = !!this._running();
-  return ids.map(function (id) { var q = self._par(id), v = P[id], num = q.kind === 'int' || q.kind === 'float', dr = s.numDraft && s.numDraft[id] !== undefined ? s.numDraft[id] : String(v);
+  return ids.map(function (id) { var q = self._par(id), v = P[id], num = q.kind === 'int' || q.kind === 'float', err = (s.numErr || {})[id] || '';
+    var dr = s.numDraft && s.numDraft[id] !== undefined ? s.numDraft[id] : num ? self._numText(q, v) : String(v);
     return { tour: 'par-' + id, domId: 'kt-par-' + id, name: q.name, markVis: !self._eq(v, q.default) ? 'visible' : 'hidden', valText: self._fmtVal(q, v), defText: self._fmtVal(q, q.default), key: q.key,
-      isNum: num, isChoice: q.kind === 'choice', isBool: q.kind === 'bool', isIds: q.kind === 'ids', idsClearDis: q.kind !== 'ids' || !(v || []).length || run, idsClear: function () { self._setParam(id, []); }, min: num ? q.range[0] : 0, max: num ? q.range[1] : 1, step: q.step || (q.kind === 'int' ? 1 : (q.range ? (q.range[1] - q.range[0]) / 100 : 0.01)), value: num ? v : 0, numText: dr,
+      // a numeric parameter: its chips (its options) or, without options, a slider; and always ONE typed field (D-243, point 2)
+      isNum: num, isSlider: num && !q.list && !(q.options || []).length, isNumChips: num && (q.options || []).length > 0, hasErr: !!err, err: err,
+      isChoice: q.kind === 'choice', isBool: q.kind === 'bool', isIds: q.kind === 'ids', idsClearDis: q.kind !== 'ids' || !(v || []).length || run, idsClear: function () { self._setParam(id, []); },
+      min: num ? q.range[0] : 0, max: num ? q.range[1] : 1, step: q.step || (q.kind === 'int' ? 1 : (q.range ? (q.range[1] - q.range[0]) / 100 : 0.01)), value: num && !q.list ? v : 0, numText: dr,
+      numAria: q.name + ', typed value' + (q.unit ? ' in ' + q.unit : '') + (q.list ? ', a list separated by commas' : ''), errId: 'kt-perr-' + id,
       onRange: function (e) { self._setParam(id, e.target.value); },
       onNumType: function (e) { var d = Object.assign({}, self._st().numDraft || {}); d[id] = e.target.value; self.setState({ numDraft: d }); },
-      onNumKey: function (e) { if (e.key === 'Enter') commit(); if (e.key === 'Escape') { var d = Object.assign({}, self._st().numDraft || {}); delete d[id]; self.setState({ numDraft: d }); } },
-      onNumCommit: function () { commit(); },
-      opts: (q.options || []).map(function (o) { return { label: o.label, on: v === o.v ? 'true' : 'false', pick: function () { self._setParam(id, o.v); } }; }),
-      boolOn: v ? 'true' : 'false', boolLabel: v ? 'On' : 'Off', toggle: function () { self._setParam(id, !v); }, dis: run };
-    function commit() { var d = Object.assign({}, self._st().numDraft || {}); if (d[id] === undefined) return; var raw = d[id]; delete d[id]; self.setState({ numDraft: d }); self._setParam(id, raw); } }); }
+      onNumKey: function (e) { if (e.key === 'Enter') self._commitTyped(id); if (e.key === 'Escape') { var d = Object.assign({}, self._st().numDraft || {}), E2 = Object.assign({}, self._st().numErr || {}); delete d[id]; delete E2[id]; self.setState({ numDraft: d, numErr: E2 }); } },
+      onNumCommit: function () { self._commitTyped(id); },
+      opts: (q.options || []).map(function (o) { return { label: o.label, on: self._eq(v, o.v) ? 'true' : 'false', pick: function () { var E2 = Object.assign({}, self._st().numErr || {}), d = Object.assign({}, self._st().numDraft || {}); delete E2[id]; delete d[id]; self.setState({ numErr: E2, numDraft: d }); self._setParam(id, o.v); } }; }),
+      boolOn: v ? 'true' : 'false', boolLabel: v ? 'On' : 'Off', toggle: function () { self._setParam(id, !v); }, dis: run }; }); }
+// the typed value: checked against kind, range and (when declared) the step; refused in place with the reason
+_numText(q, v) { return q.list ? (v || []).join(', ') : String(v); }
+_checkTyped(q, raw) { var parts = q.list ? String(raw).split(',') : [String(raw)], out = [], unit = q.unit ? ' ' + q.unit : '';
+  if (q.list && !String(raw).trim()) return { err: 'Type at least one value, separated by commas.' };
+  for (var i = 0; i < parts.length; i++) { var t = parts[i].trim(), x = Number(t), what = q.list ? 'Item ' + (i + 1) + ' (' + t + ')' : t;
+    if (t === '' || !isFinite(x)) return { err: (q.list ? what + ' is' : '\u201c' + t + '\u201d is') + ' not a number.' };
+    if (q.kind === 'int' && Math.round(x) !== x) return { err: what + (q.list ? ' is' : ' is') + ' not a whole number.' };
+    if (x < q.range[0] || x > q.range[1]) return { err: what + ' is outside ' + q.range[0] + ' to ' + q.range[1] + unit + '.' };
+    if (q.stepOnly && q.step && Math.abs((x - q.range[0]) / q.step - Math.round((x - q.range[0]) / q.step)) > 1e-9) return { err: what + ' is not a multiple of ' + q.step + unit + ' from ' + q.range[0] + '.' };
+    out.push(x); }
+  return { v: q.list ? out : out[0] }; }
+_commitTyped(id) { var s = this._st(), d = Object.assign({}, s.numDraft || {}), E2 = Object.assign({}, s.numErr || {}); if (d[id] === undefined) return; var q = this._par(id), r = this._checkTyped(q, d[id]);
+  if (r.err) { E2[id] = r.err; this.setState({ numErr: E2 }); return false; }
+  delete d[id]; delete E2[id]; this.setState({ numDraft: d, numErr: E2 }); this._setParam(id, r.v); return true; }
 _resetParams(ids) { var P = Object.assign({}, this._st().params || {}), self = this; ids.forEach(function (id) { var d = self._par(id).default; P[id] = Array.isArray(d) ? d.slice() : d; }); this.setState({ params: P, numDraft: {} }); }
 // ------------------------------------------------------------------ popovers aligned to their buttons
 _openPop(kind, pid) { var s = this._st(); if (s.pop && s.pop.kind === kind && s.pop.panel === pid) { this._closePop(); return; } this._popFrom = { kind: kind, panel: pid }; this.setState({ pop: { kind: kind, panel: pid }, setOn: false, rp: false }); }
@@ -328,7 +359,7 @@ _measure() { var el = this._centre; if (!el || !el.getBoundingClientRect) return
 _loop() { var self = this, run = this._running(), pl = this._st().playing && this._motion();
   if ((run || pl) && !this._rafId) { var last = null; var step = function (ts) { self._rafId = null; var now = typeof ts === 'number' ? ts : Date.now(), dt = last === null ? 0 : Math.min(0.1, (now - last) / 1000); last = now;
       self._spinAll(now / 1000);
-      if (self._st().playing && self._motion()) { var w = self._time(), t = self._playT() + dt * (w.b - w.a) / 8; if (t > w.b) t = w.a; self._st().play = t; self._drawAll(true); }
+      if (self._st().playing && self._motion()) { var w = self._time(), t = self._playT() + self._playRate() * dt; if (t > w.b) t = w.a; self._st().play = t; self._drawAll(true); }
       if (self._running() || (self._st().playing && self._motion())) self._rafId = self._host().raf(step); else if (self._st().playing) self.setState({ play: self._st().play }); };
     this._rafId = this._host().raf(step); }
   if (run && !this._motion()) this._spinAll(0); }
@@ -340,11 +371,11 @@ _size(pid) { if (this._lpSize && this._lpSize[pid] && !(this._cv && this._cv[pid
   return { w: Math.round(q.w - 2 * G.pad - 2), h: Math.round(q.h - 2 * G.pad - 2 - G.head - (p.nav ? G.navF : 0) - (p.legend ? G.legend : 0)) }; }
 _drawAll(fast) { var self = this; (this._lay || { panels: [] }).panels.forEach(function (q) { self._drawPanel(q.id, fast); self._drawNav(q.id); }); (this._openCv || []).forEach(function (k) { self._drawPanel(k, fast); }); }
 _viewSpec(pid) { var p = this._P(pid); if (!p.view || (p.step && !(p.step in this._results()))) return null; var S = this._S(pid), sp = this._cb(p.view, [S], null, pid + '.view'); if (!sp || !sp.comps || !sp.pts) return null; var s = this._st();
-  sp.sel = S.sel; sp.hov = s.hov; if (sp.play === undefined) sp.play = S.play; if (sp.win === undefined && S.time && p.timeLink !== false) sp.win = [S.time.a, S.time.b]; return sp; }
+  sp.sel = S.sel; sp.hov = s.hov; sp.revealing = S.playing || S.scrubbed; if ((sp.paths || []).some(function (pa) { return pa.reveal; })) { var rm = this._viewVal(pid, 'reveal'); if (rm === 'trail' || rm === 'shadow') sp.revealMode = rm; } if (sp.play === undefined) sp.play = S.play; if (sp.win === undefined && S.time && p.timeLink !== false) sp.win = [S.time.a, S.time.b]; return sp; }
 _cam(pid) { var s = this._st(), p = this._P(pid), V = this._lib().V, dim = this._dim(pid), c = (this._camLive && this._camLive[pid]) || (s.cams && s.cams[pid] && s.cams[pid][dim]); return c ? Object.assign({}, c, { dim: dim, ax: this._axes(pid) }) : V.defCam(dim, this._axes(pid)); }
 _dim(pid) { var s = this._st(), p = this._P(pid); return (s.dims && s.dims[pid]) || p.dim || 2; }
 _axes(pid) { var s = this._st(), p = this._P(pid), m = s.more && s.more[pid]; var d = p.axes || [0, 1, 2]; return [m && m.ax0 !== undefined ? m.ax0 : d[0], m && m.ax1 !== undefined ? m.ax1 : d[1], m && m.ax2 !== undefined ? m.ax2 : d[2]]; }
-_drawPanel(pid, fast) { var el = this._cv && this._cv[pid]; if (!el || !el.getContext) return; var p = this._P(pid), sz = this._size(pid), d = this._dpr();
+_drawPanel(pid, fast) { var el = this._cv && this._cv[pid]; if (!el || !el.getContext || (el.__ktPid !== undefined && el.__ktPid !== pid)) return; var p = this._P(pid), sz = this._size(pid), d = this._dpr();
   if (sz.w < 4 || sz.h < 4) return;
   if (el.width !== Math.round(sz.w * d) || el.height !== Math.round(sz.h * d)) { el.width = Math.round(sz.w * d); el.height = Math.round(sz.h * d); }
   var ctx = el.getContext('2d'), S = this._S(pid), C = S.C; ctx.setTransform(d, 0, 0, d, 0, 0); ctx.clearRect(0, 0, sz.w, sz.h); ctx.kitAxes = [];
@@ -406,7 +437,7 @@ _commitCam(pid) { var s = this._st(), c = this._camLive && this._camLive[pid]; i
 _resetCam(pid) { var s = this._st(), cams = JSON.parse(JSON.stringify(s.cams || {})); if (cams[pid]) delete cams[pid][this._dim(pid)]; if (this._camLive) delete this._camLive[pid]; this.setState({ cams: cams }); }
 _wheel(pid) { var self = this; return function (e) { var p = self._P(pid); if (p && !p.view && p.contentHeight) { if (self._scrollBy(pid, e.deltaY) && e.preventDefault) e.preventDefault(); return; } if (!p || !p.view) return; if (e.preventDefault) e.preventDefault(); var el = self._cv[pid], r = el.getBoundingClientRect();
   var c = self._lib().V.wheel(self._cam(pid), e.clientX - r.left, e.clientY - r.top, e.deltaY, self._size(pid)); self._camLive = self._camLive || {}; self._camLive[pid] = c; self._drawPanel(pid, true);
-  var H = self._host(); if (self._wt) H.timer.clear(self._wt); self._wt = H.timer.set(function () { self._commitCam(pid); }, 250); }; }
+  var H = self._host(); self._wtBy = self._wtBy || {}; if (self._wtBy[pid]) H.timer.clear(self._wtBy[pid]); self._wtBy[pid] = H.timer.set(function () { self._wtBy[pid] = null; self._commitCam(pid); }, 250); }; }
 _panelKey(pid, e) { var k = e.key, s = this._st(), it = this._items(pid), p = this._P(pid);
   if (p.contentHeight && (k === 'PageDown' || k === 'PageUp' || k === 'Home' || k === 'End')) { var hh = this._size(pid).h; this._scrollBy(pid, k === 'PageDown' ? hh * 0.9 : k === 'PageUp' ? -hh * 0.9 : k === 'Home' ? -1e9 : 1e9); if (e.preventDefault) e.preventDefault(); return; }
   if (k === 'ArrowRight' || k === 'ArrowDown' || k === 'ArrowLeft' || k === 'ArrowUp') { if (!it.length) return; var cur = s.tipP === pid ? it.map(function (q) { return q.id; }).indexOf(s.tipId) : -1, n = (cur + (k === 'ArrowRight' || k === 'ArrowDown' ? 1 : -1) + it.length) % it.length;
@@ -450,9 +481,10 @@ _navWheel(pid) { var self = this; return function (e) { if (e.preventDefault) e.
 _togglePlay() { if (!this._motion()) return; this.setState({ playing: !this._st().playing, play: this._playT() }); }
 // ------------------------------------------------------------------ refs
 _cvRef(pid) { var self = this; this._CR = this._CR || {}; if (this._CR[pid]) return this._CR[pid];
-  this._CR[pid] = function (el) { self._cv = self._cv || {}; if (el) { self._cv[pid] = el; if (el.addEventListener) el.addEventListener('wheel', self._wheel(pid), { passive: false }); self._drawPanel(pid); } else delete self._cv[pid]; }; return this._CR[pid]; }
+  // D-243 point 3: the runtime may hand a canvas element to another panel (positional reuse); its wheel listener is replaced, never added to
+  this._CR[pid] = function (el) { self._cv = self._cv || {}; if (el) { self._cv[pid] = el; el.__ktPid = pid; if (el.addEventListener) { if (el.__ktWheel) el.removeEventListener('wheel', el.__ktWheel); el.__ktWheel = self._wheel(pid); el.addEventListener('wheel', el.__ktWheel, { passive: false }); } self._drawPanel(pid); } else { var o = self._cv[pid]; if (o && (o.__ktPid !== pid || o.isConnected === false)) delete self._cv[pid]; } }; return this._CR[pid]; }
 _nvRef(pid) { var self = this; this._NR = this._NR || {}; if (this._NR[pid]) return this._NR[pid];
-  this._NR[pid] = function (el) { self._nv = self._nv || {}; if (el) { self._nv[pid] = el; if (el.addEventListener) el.addEventListener('wheel', self._navWheel(pid), { passive: false }); self._drawNav(pid); } else delete self._nv[pid]; }; return this._NR[pid]; }
+  this._NR[pid] = function (el) { self._nv = self._nv || {}; if (el) { self._nv[pid] = el; el.__ktPid = pid; if (el.addEventListener) { if (el.__ktWheel) el.removeEventListener('wheel', el.__ktWheel); el.__ktWheel = self._navWheel(pid); el.addEventListener('wheel', el.__ktWheel, { passive: false }); } self._drawNav(pid); } else { var o = self._nv[pid]; if (o && (o.__ktPid !== pid || o.isConnected === false)) delete self._nv[pid]; } }; return this._NR[pid]; }
 _spRef(k) { var self = this; this._SR = this._SR || {}; if (this._SR[k]) return this._SR[k];
   this._SR[k] = function (el) { self._spins = self._spins || {}; if (el) { self._spins[k] = el; self._spinAll(0); } else delete self._spins[k]; }; return this._SR[k]; }
 // ------------------------------------------------------------------ tours (shared/tour_rt.js)
@@ -488,7 +520,7 @@ renderVals() {
     var nav = null; if (p.nav && L.time) { var T = self._time(), full = p.nav === 'full', ev = self._navEv(id), d = s.navDraft || {}, first = lay.panels.filter(function (x) { return self._P(x.id).nav; })[0].id === id, sfx = first ? '' : '-' + id;
       nav = { id: 'timenav' + sfx, winId: 'timenav-window' + sfx, startId: 'timenav-start' + sfx, endId: 'timenav-end' + sfx, playTour: 'timenav-play' + sfx, full: full, setCanvas: self._nvRef(id), max: T.T.toFixed(3), now: T.a.toFixed(3), text: T.a.toFixed(3) + ' to ' + T.b.toFixed(3) + ' ' + (L.time.unit || 's'),
         a: d.a !== undefined ? d.a : T.a.toFixed(3), b: d.b !== undefined ? d.b : T.b.toFixed(3), unit: L.time.unit || 's', hasMsg: !!s.navMsg && full, msg: s.navMsg || '',
-        playing: s.playing ? 'true' : 'false', playIcon: s.playing ? I.pause : I.play, playAria: !self._motion() ? 'Play (motion is off: step with [ and ])' : s.playing ? 'Pause' : 'Play', playToggle: function () { self._togglePlay(); },
+        playing: s.playing ? 'true' : 'false', playIcon: s.playing ? I.pause : I.play, playAria: !self._motion() ? 'Play (motion is off: step with [ and ])' : s.playing ? 'Pause' : 'Play', playToggle: function () { self._togglePlay(); }, hasSpeed: !!L.time.play, speedOpts: self._speeds().map(function (v) { return { v: String(v), label: v === 'fit' ? 'fit' : v + '\u00d7', sel: String(self._speed()) === String(v) }; }), speedSet: function (e) { var v = e.target.value; self.setState({ speed: v === 'fit' ? 'fit' : +v }); },
         down: ev.down, move: ev.move, up: ev.up, leave: ev.leave, dbl: ev.dbl, key: ev.key, typeA: ev.typeA, typeB: ev.typeB, typeKey: ev.typeKey, commitA: ev.commitA, commitB: ev.commitB }; }
     var tipX = tipOn ? Math.max(4, Math.min(sz.w - 8 - Math.min(320, 7 * String(s.tipText).length), (s.tipX0 || 0) + 10)) : 0, tipY = tipOn ? Math.max(2, (s.tipY0 || 0) - 26) : 0;
     return { id: id, domId: 'panel-' + id, tour: 'panel-' + id, headTour: 'head-' + id, title: p.title, l: Math.round(q.l), t: Math.round(q.t), w: Math.round(q.w), h: Math.round(q.h),
@@ -505,8 +537,8 @@ renderVals() {
       hasReset: !!(p.view && !self._lib().V.isDefault(cam)) && !busy, resetTour: 'reset-' + id, resetView: function () { self._resetCam(id); },
       hasNav: !!nav, nav: nav || { id: '', winId: '', startId: '', endId: '', full: false, hasMsg: false },
       tools: self._toolVals(p.tools || [], id, null),
-      hasLegend: !!p.legend, legendTour: 'legend-' + id,
-      legend: legend.map(function (g) { return { name: g.name, color: g.color, cls: 'kt-lgi' + (g.form === 'line' ? ' kt-lgl' : g.form === 'band' ? ' kt-lgb' : ''), enter: function () { if (g.id !== undefined) self.kitHover(g.id); }, leave: function () { if (g.id !== undefined) self.kitHover(null); } }; }) }; });
+      hasLegend: !!p.legend || self._fieldLegend(id).length > 0, legendTour: 'legend-' + id,
+      legend: legend.map(function (g) { return { notBar: true, isBar: false, hasMid: false, lo: '', mid: '', hi: '', label: '', grad1: '', grad2: '', title: g.name, name: g.name, color: g.color, cls: 'kt-lgi' + (g.form === 'line' ? ' kt-lgl' : g.form === 'band' ? ' kt-lgb' : ''), enter: function () { if (g.id !== undefined) self.kitHover(g.id); }, leave: function () { if (g.id !== undefined) self.kitHover(null); } }; }).concat(self._fieldLegend(id)) }; });
   this._stAll = stAll; this._busyIds = busyIds;
   var splits = lay.panels.length && !s.zoom ? lay.splits.map(function (sp) { var h = self._splitHandlers(sp), key = sp.kind + ':' + sp.i, vert = sp.orient === 'vertical';
     var aria = sp.kind === 'outer-h' ? 'Height of the centre' : sp.kind === 'outer-w' ? 'Width of the centre' : vert ? 'Resize the panels on either side' : 'Resize the panels above and below';
@@ -522,7 +554,7 @@ renderVals() {
   var placedIn = {}; Object.keys(AS.slots).forEach(function (k) { if (AS.slots[k]) placedIn[AS.slots[k]] = k; });
   var plist = L.panels.map(function (p) { var av = (p.min || 0) <= li, where = placedIn[p.id], wideNo = !!ps && p.shape === 'wide' && (A.wide_slots || []).indexOf(ps) < 0;
     return { tour: 'pl-' + p.id, name: p.title, where: !av ? ['Guided', 'Standard', 'Expert', 'Author'][p.min] + ' layer' : where ? 'in ' + where.replace('s', 'place ') : s.notPlaced === p.id ? 'not placed' : '', dis: !av || wideNo, title: wideNo ? 'needs a wide place' : !av ? 'From the ' + ['Guided', 'Standard', 'Expert', 'Author'][p.min] + ' layer' : where && !ps ? 'Remove it from the centre' : 'Place it', pick: function () { self._placePanel(p.id); } }; });
-  var arrPresets = this._presets().map(function (p) { var on = self._curPreset() === p.id; return { tour: 'preset-' + p.id, title: p.title, on: on ? 'true' : 'false', pick: function () { self._applyPreset(p.id); } }; });
+  var arrPresets = this._presets().map(function (p) { var on = self._curPreset() === p.id; return { tour: 'arr-preset-' + p.id, vtour: 'preset-' + p.id, title: p.title, on: on ? 'true' : 'false', pick: function () { self._applyPreset(p.id); } }; });
   // the configuration page (GD7) and the model's names (GD11)
   var M = this._model(), cfgRows = this._config().map(function (r) { var q = self._par(r.id); return { tour: 'cfg-' + r.id, key: r.key, value: r.text, markVis: r.differs ? 'visible' : 'hidden', title: q.name + (r.differs ? ': differs from the default, ' + self._cfgValue(q, q.default) : ': the default') }; });
   var namesText = !(M.parameters || []).length ? 'The model declares no parameter names: its parameters are shown by index.' : M.placeholder ? 'Placeholder names: the loaded model\u2019s file declares the names, symbols, units and prior ranges that replace them.' : '';
@@ -540,7 +572,8 @@ renderVals() {
     return { tour: 'step-' + st.id, name: st.name, note: note, on: on ? 'true' : 'false', dis: dis, title: dependents.length ? 'Needed by \u201c' + dependents[0].name + '\u201d' : note, box: 'kt-box' + (on ? ' on' : ''), mark: on ? '\u2713' : '',
       pick: function () { var R0 = Object.assign({}, s.runSel || {}); self._steps().forEach(function (o) { if (R0[o.id] === undefined) R0[o.id] = RS.chosen[o.id]; }); R0[st.id] = !on; self.setState({ runSel: R0 }); } }; });
   var stepGroups = this._stepGroupVals(rpSteps);
-  var rpGroups = this._steps().filter(function (st) { return RS.chosen[st.id]; }).map(function (st) { var ids = self._stepParams(st.id); return { tour: 'grp-' + st.id, name: st.name, rows: self._parRows(ids) }; }).filter(function (g) { return g.rows.length; });
+  // D-243 point 1: a parameter once, under the first chosen step in run order that uses it (by its configuration key)
+  var seenKey = {}, rpGroups = this._steps().filter(function (st) { return RS.chosen[st.id]; }).map(function (st) { var ids = self._stepParams(st.id).filter(function (pid) { var k = self._par(pid).key; if (seenKey[k]) return false; seenKey[k] = true; return true; }); return { tour: 'grp-' + st.id, name: st.name, rows: self._parRows(ids) }; }).filter(function (g) { return g.rows.length; });
   var rpProbs = probs.map(function (q, i) { var open = s.probOpen === q.id; return { tour: 'prob-' + q.id, open: open ? 'true' : 'false', toggle: function () { self.setState({ probOpen: open ? null : q.id }); }, sev: q.severity === 'refuse' ? 'cannot be written' : 'advice', sevCls: 'kt-sev ' + (q.severity === 'refuse' ? 'kt-refuse' : 'kt-advice'), name: q.name, line: q.line || '', what: q.what || '',
     hasCause: !!q.cause, cause: q.cause ? self._par(q.cause).name : '', goCause: function () { self.setState({ rp: true }); self._refocus('#kt-par-' + q.cause + ' input, #kt-par-' + q.cause + ' button'); }, why: q.why || '',
     fixes: (q.fixes || []).map(function (f) { return { label: f.label, hasDo: !!f.patch, text: !f.patch, apply: function () { var P = Object.assign({}, s.params || {}); Object.keys(f.patch || {}).forEach(function (k) { P[k] = self._clamp(self._par(k), f.patch[k]); }); self.setState({ params: P }); } }; }) }; });
@@ -555,17 +588,17 @@ renderVals() {
   var sbFields = [{ tour: 'status-subject', text: subj, cls: 'kt-mono kt-ink', title: 'What this layout works on' }];
   if (T) sbFields.push({ tour: 'status-span', text: T.a.toFixed(2) + ' \u2013 ' + T.b.toFixed(2) + ' ' + (L.time.unit || 's'), cls: 'kt-mono', title: 'The time shown' });
   sbFields.push({ tour: 'status-route', text: route === 'hpc' ? 'The HPC' : 'This computer', cls: '', title: 'Where the run is performed' });
-  sbFields.push({ tour: 'status-run', text: run ? 'Run: step ' + (run.i + 1) + ' of ' + run.steps.length : nStale ? nStale + ' of ' + this._steps().length + ' steps stale' : nDone ? nDone + ' of ' + this._steps().length + ' steps done' : 'Not run', cls: '', title: 'The run' });
+  // the run's state is the stepper's (GD7 amended): its miniature and "k of n" stand in the status bar
   if (probs.length) sbFields.push({ tour: 'status-problems', text: probs.length + (probs.length > 1 ? ' problems' : ' problem'), cls: '', title: 'Problems: see the Run card' });
   // the popover
   var pop = s.pop && this._P(s.pop.panel) && lay.panels.some(function (q) { return q.id === s.pop.panel; }) ? s.pop : null, box = pop ? this._popBox(pop.kind, pop.panel, lay) : null, pp = pop ? this._P(pop.panel) : null, stP = pop ? stAll[pop.panel] : null;
   if (pop && pop.kind === 'status' && !stP) pop = null;
   var tv = tourView(KIT_TOURS, s.tour, this._layer(), this._tourOk()), vw = typeof innerWidth === 'number' ? innerWidth : 1440, vh = typeof innerHeight === 'number' ? innerHeight : 900, ring = s.ring || { x: 0, y: 0, w: 0, h: 0 };
   var rmW = s.rmW || G.rmW;
-  return {
+  return Object.assign(this._stepperVals(), {
     rootCls: 'kt pal-' + this._pal() + (this._font() === 'Lora' ? ' font-lora' : '') + (this._motion() ? '' : ' kt-calm'), setRoot: function (el) { self._root = el; }, onKey: function (e) { self._onKey(e); },
     subjOn: !!(L.topbar && L.topbar.subject), subjOpts: (L.topbar && L.topbar.subject ? L.topbar.subject.options : []).map(function (o) { return { v: o.id, label: o.name, sel: self._subj() === o.id }; }), subjSet: function (e) { self.setState({ subj: e.target.value, tipP: null, pop: null }); }, subjName: L.topbar && L.topbar.subject ? L.topbar.subject.name || 'Recording' : '',
-    tName: L.name, topItems: (L.topbar && L.topbar.items || []).map(function (q, i) { return { tour: q.tour || ('top-item-' + i), text: q.text, title: q.title || '' }; }),
+    tName: L.name, topItems: (L.topbar && L.topbar.items || []).map(function (q, i) { var keep = q.keep || q.tour === 'model-name' || q.tour === 'rec-name'; return { tour: q.tour || ('top-item-' + i), text: q.text, title: (q.title ? q.title + ': ' : '') + q.text, shrink: keep ? '0.15' : '1' }; }),
     topLinks: (L.topbar && L.topbar.links || []).map(function (q) { return { tour: q.tour || ('link-' + q.href.replace(/\.dc\.html$/, '').toLowerCase()), href: q.href, label: q.label, title: q.title || q.label }; }),
     layerName: this._layer().charAt(0).toUpperCase() + this._layer().slice(1),
     setOn: !!s.setOn, toggleSet: function () { var on = !s.setOn; self.setState({ setOn: on, pop: null, rp: false }); if (on) self._refocus('#settings-layer-' + self._layer()); }, setGear: function (el) { self._gear = el; },
@@ -585,10 +618,11 @@ renderVals() {
     rmOn: this._rmOn(), rmFolded: this._rmFolded(), rmW: rmW, rmMin: G.rmMin, rmMax: G.rmMax, rmAria: L.name + ' menu', rmhCls: 'kt-rmh' + (s.dragKey === 'rmw' ? ' kt-drag' : ''), rmh: this._rmHandlers(),
     rmFold: function () { self.setState({ rmFold: true }); }, rmUnfold: function () { self.setState({ rmFold: false, page: null }); },
     runCardH: cardH.run ? cardH.run + 'px' : 'auto', cs0: this._cardSplit('run', 'Height of the Run card'), lcards: lcards, viewCardH: 'auto',
-    routes: routes, runDis: runDis, runTitle: runTitle, runLabel: route === 'hpc' ? 'Run on the HPC' : 'Run', runGo: function () { self._runGo(); }, stepsLabel: list.length + ' of ' + this._steps().length + ' steps',
+    routes: routes, runDis: runDis, againDis: !!run || !this._steps().length, runAllAgain: function () { self._runAllAgain(); },
+ runTitle: runTitle, runLabel: 'Run', runGo: function () { self._runGo(); }, stepsLabel: list.length ? list.length + ' of ' + this._steps().length + ' to run' : nDone === this._steps().length ? 'all ' + nDone + ' done' : 'nothing to run',
     rpOn: !!s.rp, rpToggle: function () { self.setState({ rp: !s.rp, pop: null, rmFold: false }); }, progOn: !!run, progPct: progPct, progLabel: run ? 'Computing' : '',
     probOn: probs.length > 0, probLabel: probs.length + (probs.length > 1 ? ' problems' : ' problem') + (refuse ? '' : ': advice'), probOpen: function () { self.setState({ rp: true, probOpen: probs[0].id }); self._refocus('#problems button'); },
-    vPanels: vPanels, exOn: !!L.example, exName: L.example ? L.example.name : '', exOpts: L.example ? L.example.options.map(function (o) { return { label: o.label, on: self._ex() === o.id ? 'true' : 'false', pick: function () { self.setState({ ex: o.id }); } }; }) : [],
+    vPanels: vPanels, exOn: !!L.example, exName: L.example ? L.example.name : '', exOpts: L.example ? L.example.options.map(function (o) { return { tour: 'example-' + o.id, label: o.label, on: self._ex() === o.id ? 'true' : 'false', pick: function () { self.setState({ ex: o.id }); } }; }) : [],
     sbTour: !!s.tour, sbTourText: 'tutorial', sbFields: sbFields, busy: !!run, setBarSpin: this._spRef('bar'), barSpinVis: run ? 'visible' : 'hidden',
     popOn: !!(pop && box), popClose: function () { self._closePop(); }, popId: pop ? 'pop-' + pop.kind + '-' + pop.panel : '', popTour: pop ? 'pop-' + pop.kind : '', popTitle: pop ? ({ info: pp.title, params: 'Parameters: ' + pp.title, status: self._stName(stP ? stP.kind : 'ok'), more: 'View: ' + pp.title })[pop.kind] : '',
     popX: box ? box.x : 0, popY: box ? box.y : 0, popW: box ? box.w : 0, popH: box ? box.h : 0, popKey: function () {}, setPop: function (el) { self._popEl = el; if (el && el.querySelector && self._popFrom) { var f = el.querySelector('button, input'); self._popFrom = null; if (f && f.focus) f.focus(); } },
@@ -606,9 +640,12 @@ renderVals() {
     coachOn: tv.on, cTitle: tv.title, cCount: tv.count, cStepTitle: tv.stepTitle, cText: this._segs(tv.text), cWaiting: tv.waiting, cHasAction: tv.hasAction,
     cDo: function () { var st = tourStep(KIT_TOURS, s.tour), f = st && L.tourDo && L.tourDo[st.action]; if (f) f(self._kitApi(), self); }, cCanBack: tv.on && !tv.isFirst, cBack: function () { self.setState({ tour: tourPrev(KIT_TOURS, s.tour) }); },
     cCanNext: tv.canNext && !tv.isLast, cNext: function () { self.setState({ tour: tourNext(KIT_TOURS, s.tour) }); }, cEnd: function () { self.setState({ tour: null, ring: null }); },
-    coachX: Math.max(8, Math.min(vw - 330, ring.x + ring.w + 12 > vw - 330 ? ring.x - 332 : ring.x + ring.w + 12)), coachY: Math.max(G.top + 4, Math.min(vh - 260, ring.y)), coachH: 300 }; }
+    coachX: Math.max(8, Math.min(vw - 330, ring.x + ring.w + 12 > vw - 330 ? ring.x - 332 : ring.x + ring.w + 12)), coachY: Math.max(G.top + 4, Math.min(vh - 260, ring.y)), coachH: 300 }); }
 _moreRows(pid) { var p = this._P(pid), s = this._st(), self = this, S = this._S(pid), rows = [];
   (p.more || []).filter(function (m) { return (m.min || 0) <= self._li(); }).forEach(function (m) { rows.push({ tour: 'more-' + pid + '-' + m.id, name: m.name, opts: m.options.map(function (o) { var dis = !!(o.dis && self._cb(o.dis, [S], false, pid + '.more.' + m.id)); return { label: o.label, on: S.view[m.id] === o.v ? 'true' : 'false', dis: dis, title: dis ? (o.title || 'Not available') : o.label, pick: function () { if (dis) return; self.kitSetView(pid, m.id, o.v); } }; }) }); });
+  var spR = p.view ? this._viewSpec(pid) : null;
+  if (spR && (spR.paths || []).some(function (pa) { return pa.reveal; }) && !this._moreOpt(pid, 'reveal')) { var cur = this._lib().V.revealMode(spR.paths.filter(function (pa) { return pa.reveal; })[0], spR);
+    rows.push({ tour: 'more-' + pid + '-reveal', name: 'Path while playing', opts: [['shadow', 'Shadow'], ['trail', 'Trail']].map(function (o) { return { label: o[1], on: cur === o[0] ? 'true' : 'false', dis: false, title: o[0] === 'shadow' ? 'The whole path quiet, the recent part strong' : 'The marker and a trail that fades out', pick: function () { var M = JSON.parse(JSON.stringify(self._st().more || {})); M[pid] = M[pid] || {}; M[pid].reveal = o[0]; self.setState({ more: M }); } }; }) }); }
   if (p.view && this._viewSpec(pid)) { var sp = this._viewSpec(pid), nComp = sp.comps.length, ax = this._axes(pid), dim = this._dim(pid);
     ['Horizontal axis', 'Vertical axis', 'Depth axis'].slice(0, dim === 1 ? 1 : dim).forEach(function (nm, k) { if (nComp <= dim) return;
       rows.push({ tour: 'more-' + pid + '-ax' + k, name: dim === 3 && k === 2 ? 'Up axis' : dim === 3 && k === 1 ? 'Depth axis' : nm, opts: sp.comps.map(function (c, ci) { return { label: c, on: ax[k] === ci ? 'true' : 'false', dis: false, title: c, pick: function () { var M = JSON.parse(JSON.stringify(s.more || {})); M[pid] = M[pid] || {}; var cur = self._axes(pid), j = cur.indexOf(ci); if (j >= 0 && j !== k) M[pid]['ax' + j] = cur[k]; M[pid]['ax' + k] = ci; self.setState({ more: M }); } }; }) }); }); }
@@ -650,7 +687,7 @@ _lpClose(k) { var lp = (this._st().lp || []).slice(), f = lp[k]; this.setState({
 // a popover opened from another stands beside that one, further out
 _lpVals(lay) { var self = this, s = this._st(), G = this._G(), vw = typeof innerWidth === 'number' ? innerWidth : 1440, vh = typeof innerHeight === 'number' ? innerHeight : 900, out = [], boxes = [];
   var ox = G.rail + (this._page() ? G.sheetW : 0) + G.inset - (s.scrollX || 0), oy = G.top + G.inset - (s.scrollY || 0); this._openCv = [];
-  (lay.companions || []).forEach(function (c) { out.push(self._lpOne(c.id, s.zoom, { x: ox + c.x, y: oy + G.pad, w: c.w, h: lay.zone.vh - 2 * G.pad }, true)); });
+  (lay.companions || []).forEach(function (c) { out.push(self._lpOne(c.id, s.zoom, { x: ox + c.x, y: oy + c.y + G.pad, w: c.w, h: c.h - 2 * G.pad }, true)); });
   (s.lp || []).forEach(function (e, i) { var P2 = self._LP(e.id), q = lay.panels.filter(function (x) { return x.id === e.panel; })[0]; if (!P2 || !q) return;
     var w = P2.width || 280, px0 = ox + q.l + G.pad, px1 = ox + q.l + q.w - G.pad, y = oy + q.t + G.pad, x, side;
     if (i === 0) { if (px1 + 6 + w <= vw - 8) { x = px1 + 6; side = 1; } else { x = Math.max(8, px0 - 6 - w); side = -1; } }
@@ -719,4 +756,46 @@ kitSetView(pid, oid, v) { var m = this._moreOpt(pid, oid); if (!m) return; var o
   this.setState(function (st) { var M = JSON.parse(JSON.stringify((st || {}).more || {})); M[pid] = M[pid] || {}; M[pid][oid] = v; return { more: M }; }); }
 _moreAsRow(ref) { var self = this, k = ref.split('.'), pid = k[0], oid = k[1], m = this._moreOpt(pid, oid); if (!m) return null; var S = this._S(pid);
   return { tour: 'cardmore-' + pid + '-' + oid, name: m.name, value: this._viewVal(pid, oid), options: m.options.map(function (o) { return { v: o.v, label: o.label, dis: function () { return !!(o.dis && o.dis(S)); }, title: o.title }; }), set: function (v) { self.kitSetView(pid, oid, v); } }; }
+// added 2026-12-02 (3): a field's scale (the ramp used, its ends, the centre of a diverging one, the label) and its contours in the legend
+_fieldLegend(pid) { var p = this._P(pid); if (!p || !p.view) return []; var sp = this._viewSpec(pid); if (!sp || !sp.field) return []; var F = sp.field, C = this._C(), D = this._lib().D, div = F.ramp === 'div';
+  var stops = div ? C.divStops : C.seqStops, mid = div ? (F.center !== undefined ? F.center : (F.lo + F.hi) / 2) : null, tk = div ? [F.lo, mid, F.hi] : [F.lo, (F.lo + F.hi) / 2, F.hi];
+  function grad(a) { return 'linear-gradient(90deg, ' + a.join(', ') + ')'; } var h = Math.floor(stops.length / 2);
+  var bar = { notBar: false, isBar: true, hasMid: div, lo: D.fmt(F.lo, tk), mid: div ? D.fmt(mid, tk) : '', hi: D.fmt(F.hi, tk), label: F.label || F.unit || F.name || '', grad1: grad(div ? stops.slice(0, h + 1) : stops), grad2: div ? grad(stops.slice(h)) : '',
+    title: (F.name || 'field') + ': ' + D.fmt(F.lo, tk) + ' to ' + D.fmt(F.hi, tk) + (F.unit ? ' ' + F.unit : ''), name: '', color: '', cls: 'kt-lgi kt-lgr', enter: function () {}, leave: function () {} };
+  var out = [bar]; (F.contours || []).forEach(function (lv) { out.push({ notBar: true, isBar: false, hasMid: false, lo: '', mid: '', hi: '', label: '', grad1: '', grad2: '', title: 'contour at ' + D.fmt(lv, [0, lv]), name: 'level ' + D.fmt(lv, [0, lv]), color: C.ink, cls: 'kt-lgi kt-lgl', enter: function () {}, leave: function () {} }); });
+  return out; }
+// added 2026-12-02 (3): the narrowest a panel's head may be (title, count, dimension control, tools and the five buttons)
+_headMin(pid) { var p = this._P(pid); return 11 + 110 + (p.count ? 70 : 0) + (p.view ? 96 : 0) + 28 * (5 + Math.min(3, (p.tools || []).length)) + 12; }
+// playback speed: 'fit' plays the window in 8 s; a number k plays k seconds of the recording per second of clock
+_speeds() { var T = this._L().time; return (T && T.speeds) || [0.25, 0.5, 1, 2, 4, 'fit']; }
+_speed() { var T = this._L().time, v = this._st().speed; if (v === undefined || this._speeds().indexOf(v) < 0) v = T && T.speed !== undefined ? T.speed : 'fit'; return v; }
+_playRate() { var w = this._time(), v = this._speed(); return v === 'fit' ? (w.b - w.a) / 8 : +v; }
+// ------------------------------------------------------------------ the run stepper (GD7 amended, D-245)
+// the steps it shows: during a run, the run's; otherwise the chosen steps and those of the last run (a step the user unticked is gone)
+_stepperSteps() { var s = this._st(), run = this._running(), RS = this._runSel(), last = s.lastRun || [], self = this, route = this._route(), R = this._results(), W = this._ranWith(), dur = s.stepDur || {};
+  var probs = this._problems().filter(function (q) { return q.severity === 'refuse'; }), G = {}; (this._L().stepGroups || []).forEach(function (g) { G[g.id] = g; });
+  var ids = run ? run.steps : this._steps().filter(function (st) { var ex = s.runSel && s.runSel[st.id] !== undefined; return RS.chosen[st.id] || (!ex && last.indexOf(st.id) >= 0); }).map(function (st) { return st.id; });
+  return ids.map(function (id, i) { var st = self._step(id), state, reason = '', hover = '';
+    if (run) state = i < run.i ? 'done' : i === run.i ? 'running' : 'waiting';
+    else { var pr = probs.filter(function (q) { return q.cause && self._stepParams(id).indexOf(q.cause) >= 0; })[0];
+      if (pr) { state = 'refused'; reason = pr.name + ': ' + (pr.line || ''); }
+      else if (id in R) state = self._stale(id) ? 'stale' : 'done'; else state = 'notrun';
+      if (route === 'hpc') hover = id in R && W[id] && W[id].route === 'hpc' ? (state === 'stale' ? 'loaded back, then a parameter changed' : 'loaded back') : state === 'refused' ? 'refused' : 'job written, not submitted'; }
+    var g = st.group && G[st.group];
+    return { id: id, name: st.name, short: st.short, group: st.group || null, groupName: g ? g.name : st.group, links: g ? (g.links || []) : [], state: state, reason: reason, hover: hover,
+      elapsed: state === 'running' ? run.frac * (st.ms || 1400) / 1000 : -1, duration: dur[id] !== undefined ? dur[id] : -1 }; }); }
+_stepperVals() { var self = this, s = this._st(), steps = this._stepperSteps(), M = kitStepperModel(steps, { total: this._running() ? -1 : (s.lastTotal >= 0 ? s.lastTotal : -1) }), L = this._L();
+  var rows = M.rows.map(function (r) { if (r.isGroup) return { isGroup: true, isStep: false, tour: 'stg-' + r.id.slice(2), name: r.name, links: r.links.map(function (l) { return { label: l.label, href: l.href, tour: 'stlink-' + r.id.slice(2) }; }), cls: '', aria: '', time: '', pick: function () {} };
+    return { isGroup: false, isStep: true, tour: 'stp-' + r.id, name: r.name, links: [], cls: r.cls, aria: r.aria, time: r.time, pick: function () { self.setState({ rp: true, pop: null, rmFold: false }); self._refocus('[data-tour="step-' + r.id + '"]'); } }; });
+  var job = this._route() === 'hpc' ? this._jobText() : null, h = 0; if (job) for (var i = 0; i < job.text.length; i++) h = (h * 31 + job.text.charCodeAt(i)) >>> 0;
+  return { stRows: rows, stH: M.height, stLineT: M.line.top, stLineH: M.line.height, stFillT: M.fill.top, stFillH: M.fill.height, stTotalOn: !!M.total, stTotal: M.total ? 'total ' + M.total : '',
+    stMini: steps.map(function (q) { return { cls: 'kt-smd kt-st-' + q.state }; }), stMiniText: M.n ? M.k + ' of ' + M.n : 'Nothing chosen', stMiniTitle: steps.map(function (q) { return (q.short || q.name) + ': ' + q.state; }).join('; '),
+    jobIdOn: !!job, jobId: job ? 'job ' + L.id + '-' + h.toString(16).slice(0, 6) : '', _model: M, _steps: steps }; }
+_runAllAgain() { var self = this, sel = {}, local = this._route() === 'local'; this._steps().forEach(function (st) { sel[st.id] = !(local && st.route === 'hpc'); });
+  var R = Object.assign({}, this._resLatest || this._st().results || {}), k = this._skey(), W = Object.assign({}, this._ranLatest || this._st().ranWith || {}); this.setState({ runSel: sel }, function () { self._runGoAll(); }); }
+_runGoAll() { if (this._route() === 'hpc') { this.setState({ rp: true }); return; } var self = this, list = this._steps().filter(function (st) { return self._runSel().chosen[st.id]; }).map(function (st) { return st.id; });
+  if (!list.length || this._running()) return; var steps = list.map(function (id) { var st = self._step(id); return { id: id, ms: st.ms || 1400 }; });
+  this._runSubj = this._skey(); this.setState({ running: { steps: list, i: 0, frac: 0 }, pop: null }, function () { self._tick(steps, 0, 0); }); this._scrollRunCard(); }
+// the eye goes to the stepper when Run is clicked: the Run card scrolls into view
+_scrollRunCard() { if (this._root && this._root.querySelector) { var card = this._root.querySelector('[data-tour="card-run"]'); if (card && card.scrollIntoView) { try { card.scrollIntoView({ block: 'nearest' }); } catch (e) {} } } }
 }
