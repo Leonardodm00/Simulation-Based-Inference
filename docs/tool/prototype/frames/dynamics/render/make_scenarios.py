@@ -113,6 +113,7 @@ for L in ('guided', 'standard', 'expert', 'author'):
         S('arrange', click='tour:rail-arrange'), S('config', click='tour:rail-config'), S('tours', click='tour:rail-tours'), S('data', click='tour:rail-data'), {'click': 'tour:sheet-close'},
         S('runpanel', click='tour:run-open'), {'key': 'Escape'},
         S('settings', click='tour:settings-open'), {'key': 'Escape'},
+        S('explain-i', eval="(function(){var c=%s;c.setState({explain:true,pop:{kind:'params',panel:'path'}});return 1})()" % I), {'eval': "%s.setState({explain:false,pop:null})" % I},
         S('layouts-menu', click='tour:layouts-open'), {'key': 'Escape'},
         S('explanations-on', eval="%s.setState({explain:true,rp:true})" % I), {'eval': "%s.setState({explain:false,rp:false})" % I},
         S('realrun-hpc', eval="(function(){var c=%s;c.setState({route:'hpc',rp:true});return 1})()" % I), {'key': 'Escape'}, {'eval': "%s.setState({route:'local'})" % I},
