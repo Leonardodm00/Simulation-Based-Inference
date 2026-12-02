@@ -113,7 +113,7 @@ function kitLayout(kit) {
       ctx.save(); ctx.globalAlpha = dim ? 0.28 : 1; ctx.fillStyle = j < 0 ? C.muted : cols[j % cols.length]; ctx.beginPath(); ctx.arc(x + cs / 2, y + cs / 2, rad, 0, 6.283185307); ctx.fill();
       if (on) { ctx.globalAlpha = 1; ctx.strokeStyle = C.ink; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.arc(x + cs / 2, y + cs / 2, rad + 2.2, 0, 6.283185307); ctx.stroke(); }
       ctx.restore();
-      hits.push({ x0: x, y0: y, x1: x + cs, y1: y + cs, id: eid(e), text: 'electrode ' + e + (j >= 0 ? ' \u00b7 subregion ' + (j + 1) : '') + (st ? ' \u00b7 ' + STATUS[st] : '') + (S.sel[eid(e)] ? ' \u00b7 selected' : '') }); });
+      hits.push({ x0: x, y0: y, x1: x + cs, y1: y + cs, id: eid(e), text: 'electrode ' + e + (j >= 0 ? ' \u00b7 S' + (j + 1) : '') + (st ? ' \u00b7 ' + STATUS[st] : '') + (S.sel[eid(e)] ? ' \u00b7 selected' : '') }); });
     return hits; }
   // the raster / traces panel: the selection's rows over the navigator's window; overlays as layers (V2.2)
   function trBar(ctx, x, y, w, S, c, Dd) {   // the map's colour bar (a ramp from -c to +c uV): three tick labels, the quantity and unit
@@ -141,7 +141,7 @@ function kitLayout(kit) {
         if (showBursts) (R.bursts.per[e] || []).forEach(function (q) { if (q[1] < a || q[0] > b) return; ctx.fillStyle = C.accent3; ctx.globalAlpha = 0.3; ctx.fillRect(X(q[0]), y0 - rowH * 0.45, Math.max(1.5, X(q[1]) - X(q[0])), rowH * 0.9); ctx.globalAlpha = 1; });
         var tr = isRaw(def) ? (ch.det ? chain(def, e, ch).peaks : null) : rec.spikes[e];
         if (tr && (showSpikes || !isRaw(def))) { ctx.fillStyle = C.ink; tr.forEach(function (s) { var t = s / rec.fs; if (t < a || t >= b) return; ctx.fillRect(X(t) - rr / 2, y0 - rr / 2, rr, rr); }); }
-        hits.push({ x0: r.x, x1: r.x + r.w, y0: y0 - rowH / 2, y1: y0 + rowH / 2, id: eid(e), text: 'electrode ' + e + (e in reg ? ' \u00b7 subregion ' + (reg[e] + 1) : '') }); });
+        hits.push({ x0: r.x, x1: r.x + r.w, y0: y0 - rowH / 2, y1: y0 + rowH / 2, id: eid(e), text: 'electrode ' + e + (e in reg ? ' \u00b7 S' + (reg[e] + 1) : '') }); });
     } else {
       var env = {}, A = 0, j0 = Math.max(0, Math.floor(a * rec.fs / BK)), j1 = Math.ceil(b * rec.fs / BK);
       ids.forEach(function (e) { var q = stage === 'raw' && !ch.det ? rawEnv(def, e) : (ch.bp || ch.ref || ch.det ? chain(def, e, ch)[stage] : rawEnv(def, e)); env[e] = q;
@@ -168,7 +168,7 @@ function kitLayout(kit) {
             if (showSpikes) { var seen = {}; ctx.fillStyle = C.accent; ctx.strokeStyle = C.surface; ctx.lineWidth = 1.2;
               cb.peaks.forEach(function (s) { var t = s / rec.fs; if (t < a || t >= b) return; var x = X(t), kx = Math.floor(x); if (seen[kx]) return; seen[kx] = 1; var jj = Math.floor(s / BK), v = q.min[jj];
                 ctx.beginPath(); ctx.arc(x, y0 - Math.max(-A, Math.min(A, v)) * sc, 2.6, 0, 6.283185307); ctx.fill(); ctx.stroke(); }); } } }
-        hits.push({ x0: r.x, x1: r.x + r.w, y0: y0 - rowH / 2, y1: y0 + rowH / 2, id: eid(e), text: 'electrode ' + e + (e in reg ? ' \u00b7 subregion ' + (reg[e] + 1) : '') + (ch.det ? ' \u00b7 ' + chain(def, e, ch).peaks.filter(function (s) { return s / rec.fs >= a && s / rec.fs < b; }).length + ' spikes in the window' : '') }); });
+        hits.push({ x0: r.x, x1: r.x + r.w, y0: y0 - rowH / 2, y1: y0 + rowH / 2, id: eid(e), text: 'electrode ' + e + (e in reg ? ' \u00b7 S' + (reg[e] + 1) : '') + (ch.det ? ' \u00b7 ' + chain(def, e, ch).peaks.filter(function (s) { return s / rec.fs >= a && s / rec.fs < b; }).length + ' spikes in the window' : '') }); });
       ctx.restore(); ctx.save();
       if (mode === 'map') trBar(ctx, r.x + r.w - 132, r.y + 6, 120, S, cMap, Dd);
       else if (n) { var lim = 0.6 * rowH / sc, V = null; for (var kk = -3; kk <= 6; kk++) [1, 2, 5].forEach(function (m) { var v = m * Math.pow(10, kk); if (v <= lim * (1 + 1e-12) && (V === null || v > V)) V = v; });
@@ -192,7 +192,7 @@ function kitLayout(kit) {
     ctx.restore();
     var sl = Math.max(4, Math.floor(p.w / 80)); for (var px = 0; px < p.w; px += sl) { var t = a + (px + sl / 2) / p.w * (b - a), k = Math.min(W.K - 1, Math.max(0, Math.floor(t / dt))), best = 0;
       W.traces.forEach(function (x, j) { if (x[k] > W.traces[best][k]) best = j; });
-      hits.push({ x0: p.x + px, x1: p.x + px + sl, y0: p.y, y1: p.y + p.h, id: 'k' + k, text: t.toFixed(2) + ' s \u00b7 highest: subregion ' + (best + 1) + ', ' + W.traces[best][k].toFixed(3) + ' spikes per bin per electrode' }); }
+      hits.push({ x0: p.x + px, x1: p.x + px + sl, y0: p.y, y1: p.y + p.h, id: 'k' + k, text: t.toFixed(2) + ' s \u00b7 highest: S' + (best + 1) + ', ' + W.traces[best][k].toFixed(3) + ' spikes per bin per electrode' }); }
     return hits; }
   // the map (A1): per electrode, an analysed electrode's cell in its value's colour on the sequential ramp, a removed
   // one empty; or interpolated (the bilinear field of proc_core mapFields, smoothed or not); every cell keeps its status
@@ -284,7 +284,7 @@ function kitLayout(kit) {
     probe: 'M3 3h10v10H3z M6.3 3v10 M9.7 3v10 M3 6.3h10 M3 9.7h10', meta: 'M5 3h7l3 3v11H5z M12 3v3h3 M7.5 10h5 M7.5 13h5', state: 'M4 5h2 M9 5h7 M4 10h2 M9 10h7 M4 15h2 M9 15h7' };
   function members(S, j) { var W = S.results && S.results.win; return W && W.subs[j] ? W.subs[j].members.map(eid) : []; }
   function regionRows(S) { var W = S.results && S.results.win; if (!W) return []; var cols = regColors(S, W.subs.length);
-    return W.subs.map(function (s, j) { return { id: 'r' + (j + 1), color: cols[j % cols.length], name: 'Subregion ' + (j + 1), value: String(s.members.length), hoverId: 'r' + (j + 1), selectIds: s.members.map(eid) }; }); }
+    return W.subs.map(function (s, j) { return { id: 'r' + (j + 1), color: cols[j % cols.length], name: 'S' + (j + 1), value: String(s.members.length), hoverId: 'r' + (j + 1), selectIds: s.members.map(eid) }; }); }
   function selIds(S) { return Object.keys(S.sel || {}).filter(function (k) { return /^e\d+$/.test(k); }); }
   function allIds(S) { return recOf(recDef(S)).ids.map(eid); }
   var PICK_ACTIONS = [
