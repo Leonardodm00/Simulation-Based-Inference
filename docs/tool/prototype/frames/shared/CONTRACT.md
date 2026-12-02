@@ -1662,3 +1662,80 @@ An agent that built none of the frames compares ALL of them (front page, model b
 dynamics, Network diagnostics, Posteriors, Embeddings, the loading screen) aspect by aspect and lists every
 difference that is not a difference of content. The orchestrator decides each one ONCE, writes it here, and
 it is fixed in the kit (or by bringing a frame onto the kit's parts), never layout by layout.
+
+## Uniformity (D-246, [orchestrator], 2026-12-02; from the audit `docs/tool/AUDIT_D245_FRAMES.md`, ordered by D-245) -- binding on the kit and on every frame
+
+Each rule is fixed ONCE, in the kit, and reaches a frame by regeneration; "[layout]" marks what a layout's own
+sources must change. The model builder and the front page take every rule that does not depend on U14.
+- U1. The run: GD7 amended (the stepper) in every frame, the front page's Run step included. Every step has a
+  short name (`step.short`, at most about 18 characters, a noun phrase) [layout]. The button is "Run" in every
+  state. ONE motion means "computing" at every size (the kit's spiral: on a panel, on the running dot, in the
+  status bar); no progress bar, no second drawing.
+- U2. One kit per publish. All kit frames sent to the canvas together are generated from the SAME kit commit;
+  each frame carries that commit's short id (`data-kit`), the frame's check asserts it equals the kit's head,
+  and the orchestrator regenerates every kit frame before a publish that changes the kit.
+- U3. One settings menu (the kit's: headings in sentence case; the chosen item marked by a check; switches
+  reading "On" / "Off"; palette as ring and name; 230 px) in every frame, exported by the kit for the front
+  page and the builder; a frame's own extras (front page: "Play the opening logo again", "Edit the layouts of
+  the steps") form ONE last section named after the page. The layer's label in a top bar is the layer's name
+  alone ("Standard"). Layer, explanations, motion and palette are ONE setting for the whole tool (in the
+  application: the session's, saved with the project); Explanations is off at first everywhere. The boards'
+  starting palette and layer on the canvas are only how each board opens.
+- U4. One illustrative content. `kit/placeholder_model.json` (the model) and a new
+  `kit/illustrative_project.json` (the project's name, its labelled batches and their recordings, the
+  simulations' banks, the model file) are read by EVERY frame, front page and builder included; no frame
+  writes its own example names [layout].
+- U5. The rail: Arrangement, Configuration, Tutorials, then the layout's own pages taken from ONE kit table of
+  page kinds (kind -> name and icon: Model, Data, Metadata, State, ...); no two icons alike; a layout names a
+  kind, never draws an icon for it [layout].
+- U6. The top bar of a layout, in this order: the layout's name; the recording chooser (grouped by batch
+  label) where the layout shows a recording; the model's name without extension, static, where the layout
+  uses a model; the layout's own static items; then ONE "Viewer" link and ONE menu "Layouts" that lists every
+  layout and the model builder in one fixed order (the current one marked), the same in every frame, the
+  builder included. A layout declares no links of its own [layout]. One name per target, from
+  `shared/names.json` ("Processing", never "Processing layout").
+- U7. One way to write things, by ONE kit formatter. Time spans with two decimals everywhere ("0.00 - 30.00
+  s" written with an en dash), navigator fields included; every range as "a - b unit" with an en dash; the
+  true minus sign in displayed numbers; the micro sign in units; subscripts and powers rendered on axes as in
+  the information panels; a percentage with one decimal wherever the same number appears twice; axis titles
+  in lowercase as "quantity, unit"; the time unit in the axis title, never as a tick. Option labels in
+  sentence case; a band's level as a percentage ("95 %"), a test's level as a decimal ("0.05"); never a raw
+  identifier where a display name exists. Step and panel names are noun phrases without an article
+  ("Discrepancy test", "Witness", "Trajectories"); a panel and the step that fills it share the name
+  [layout].
+- U8. Panels: the kit's head only. Information in the four parts, Sources as D-243.4. ONE drawing of the
+  information "i" (the kit's), exported. Every numeric parameter is declared `int` or `float` with a `range`
+  and its suggested `options` (never as `choice`) and is shown as chips plus the typed field (D-243.2); a
+  `bool` reads "On" / "Off" everywhere in its row [layout]. Popover titles: the panel's title, then the kind
+  as a muted word ("parameters", "view", the state's name).
+- U9. States, one name and one mark each, in every frame: Not run, Waiting, Running, Done, Stale, Failed,
+  Blocked (cannot start: names what it waits for), Flagged (ran, and a check of the result did not pass). The
+  front page's "done", "not started", "Passed", "needs attention" become Done, Not run, Done, Flagged. The
+  icon set is the kit's, exported. A flagged ITEM inside a picture (a window, a parameter, a curve) is drawn
+  in the flag colour, the item itself, with no glyph and no shape (GD9) [layout]. Problems everywhere in the
+  builder's form (V7.4): "Problems n", then "n cannot be written", "n advice".
+- U10. One colour per role, from ONE kit table (`kit_colors`: role -> colour per palette), read by every
+  layout [layout]: the chosen recording's own data in ink when drawn against simulations; recordings shown
+  together take identity colours fixed per recording (the same recording, the same colour in every layout);
+  simulations (a reference set, a null, a predictive band, a density) in ONE hue; bursts in ONE hue; subregion
+  k always the k-th of the nine (named "S1" to "S9"), whichever subset is shown; windows have no hue of their
+  own (a muted band); flagged, selection and hover as the kit draws them.
+- U11. One name per thing, added to `shared/names.json` and used by every frame [layout]: "This computer" /
+  "The HPC"; "Example" for illustrative data; "Panels", "Presets", "View"; a content card is named for what
+  it holds, never "Visualization"; a run has "steps", never "stages"; the builder's page is "Model builder";
+  two steps of two layouts never share a name unless they compute the same thing (Neuronal dynamics'
+  "Firing rates" becomes "Smoothed rates").
+- U12. One meaning per icon. `list`: choose the items shown. The kit adds `focus` (the item in focus) and
+  `neighbours` (the nearest items); the probe tool's icon and label come from `kit_probe.js` ("Choose
+  electrodes") [layout].
+- U13. Tutorials: the kit's list and coach card in every frame, reached from the rail in a layout and from the
+  top bar where there is no rail. Section headings in sentence case in every frame. The kit's focus ring in
+  every frame. Explanations on: the kit shows the small information button beside every control and card
+  heading that has an explanation (shared/explain_ids.json), as the front page and the builder do; off, none.
+  The four layers add the same kinds of thing in every frame, by ONE kit table (Guided: the plain parts;
+  Standard: the formal definitions and estimators; Expert: every panel, keys and code; Author: what writes
+  the project). The time navigator is full (play, speed, the two fields) where a layout plays or scrubs a
+  recording, compact (the strip) elsewhere. The first preset of every layout is "Overview" [layout].
+- U14. ASKED OF THE USER, not decided here: whether the front page and the model builder keep their own look
+  (pills, glass tiles, their sizes: A-02, A-21, A-40, A-42) while sharing the parts and words above, or take
+  the kit's top bar and controls entirely. Until the answer they keep their look.
