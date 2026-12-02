@@ -1,11 +1,19 @@
-"""Writes the render scenarios of the Network diagnostics layout: sc_<layer>.json (every layer at the three sizes, the three
-examples, the pages of the rail, a panel's "i" and options, Compute, Expand). Usage: python3 make_scenarios.py [frame]"""
+"""Writes the render scenarios of the Network diagnostics layout on the kit: sc_<layer>.json (every layer at the three
+sizes: rest, running, ran, each popover kind, the rail's pages, the Run panel on both routes, the settings menu, a
+splitter dragged, the examples, the embedding in 1D / 2D / 3D, an expanded panel) and sc_walk.json (the presets at
+1440 x 900). Usage: python3 make_scenarios.py [frame]; then, in the render tool's folder,
+flock /tmp/heavy.lock node render.js <this folder>/sc_<layer>.json --out <out>/<layer>"""
 import json
 import os
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__)) + '/'
 FRAME = sys.argv[1] if len(sys.argv) > 1 else '/home/claude/work/frames_d232/diag/Diagnostics.dc.html'
+I = 'window.__dc.inst'
+STEPS = ['coverage', 'sbc', 'tarp', 'recovery', 'contraction', 'local', 'logprob', 'spectrum', 'embedding', 'info', 'replicate']
+FREEZE = ("(function(){var c=%s;c._hostExtra={timer:{set:function(){return 0},clear:function(){}}};c.setState({runSel:%s},function(){c._runGo()});return 1})()"
+          % (I, json.dumps(dict((s, True) for s in STEPS))))
+THAW = "(function(){var c=%s;c._hostExtra=null;%sc.setState({running:null});return 1})()" % (I, ''.join("c._compute('%s','local');" % s for s in STEPS))
 
 
 def S(name, **k):
@@ -14,47 +22,37 @@ def S(name, **k):
     return d
 
 
-def scenario(layer):
-    first = {'guided': 'coverage', 'standard': 'sbc', 'expert': 'local', 'author': 'replicate'}[layer]
-    steps = [S('rest', wait='idle'),
-             S('settings', click='tour:settings-open', check={'exists': ['tour:settings-menu']}),
-             {'name': 'settings-close', 'key': 'Escape', 'check': {'absent': ['tour:settings-menu']}},
-             S('overconfident', click='tour:ex-overconfident'),
-             S('biased', click='tour:ex-biased'),
-             {'name': 'calibrated', 'click': 'tour:ex-calibrated'},
-             S('info', click='tour:info-' + first, check={'exists': ['tour:popover-info']}),
-             {'name': 'info-close', 'key': 'Escape', 'check': {'absent': ['tour:popover-info']}},
-             S('more', click='tour:more-' + first, check={'exists': ['tour:popover']}),
-             {'name': 'more-close', 'key': 'Escape'},
-             S('model', click='tour:rail-model', check={'exists': ['tour:page-model']}),
-             S('arrange', click='tour:rail-arrange', check={'exists': ['tour:page-arrange']}),
-             S('settings-page', click='tour:rail-settings', check={'exists': ['tour:page-settings']}),
-             S('tutorials', click='tour:tutorials', check={'exists': ['tour:tour-list']}),
-             {'name': 'close-page', 'click': 'tour:sheet-close', 'check': {'absent': ['tour:sheet']}},
-             {'name': 'compute', 'click': 'tour:compute'},
-             S('computed', wait=1600),
-             S('expand', click='tour:expand-' + first),
-             {'name': 'back', 'click': 'tour:expand-' + first},
-             S('collapsed', click='tour:rmenu-collapse'),
-             {'name': 'reopen', 'click': 'tour:rmenu-expand'},
-             S('scrolled', eval="document.querySelector('[data-tour=scroll]').scrollTop = 100000", wait=300)]
-    return {'frame': FRAME, 'sizes': ['1440x900', '1280x800', '1100x760'], 'props': {'layer': layer}, 'steps': steps}
-
-
-def walk():
-    steps = [{'name': 'list', 'click': 'tour:tutorials'}, S('start', click='text:Reading the checks')]
-    for i in range(3):
-        steps.append({'name': 'next%d' % i, 'click': 'text:Next'})
-    steps += [S('info-step'), {'name': 'do', 'click': 'text:Do it for me'}, S('done'), {'name': 'end', 'click': 'text:End'},
-              {'name': 'list2', 'click': 'tour:tutorials'}, {'name': 'start2', 'click': 'text:Seeing a failure'}, {'name': 'do2', 'click': 'text:Do it for me'}, S('failure')]
-    return {'frame': FRAME, 'sizes': ['1440x900', '1280x800', '1100x760'], 'props': {'layer': 'guided'}, 'steps': steps}
-
-
-with open(HERE + 'sc_walk.json', 'w') as fh:
-    json.dump(walk(), fh, indent=1)
-    fh.write('\n')
+ESC = {'key': 'Escape'}
+FIRST = {'guided': 'coverage', 'standard': 'sbcgrid', 'expert': 'recovery', 'author': 'spectrum'}
 for L in ('guided', 'standard', 'expert', 'author'):
-    with open(HERE + 'sc_%s.json' % L, 'w') as fh:
-        json.dump(scenario(L), fh, indent=1)
-        fh.write('\n')
-print('written', HERE + 'sc_<layer>.json')
+    p = FIRST[L]
+    steps = [S('rest'),
+             S('running', eval=FREEZE, wait=600), {'eval': THAW},
+             S('ran', click='tour:run-go', waitMax=30000),
+             S('info', click='tour:info-' + p), ESC,
+             S('params', click='tour:params-coverage'), ESC,
+             S('status', click='tour:status-coverage'), ESC,
+             S('more', click='tour:more-recovery'), ESC,
+             S('runpanel-local', click='tour:run-open'), ESC,
+             {'click': 'tour:route-hpc'}, S('runpanel-hpc', click='tour:run-open'), ESC, {'click': 'tour:route-local'},
+             S('config', click='tour:rail-config'), S('arrange', click='tour:rail-arrange'), S('tours', click='tour:rail-tours'), S('model', click='tour:rail-model'), {'click': 'tour:sheet-close'},
+             S('settings', click='tour:settings-open'), ESC,
+             S('split-drag', eval="(function(){var c=%s;var s=c._layout().splits.filter(function(q){return q.kind==='root'||q.kind[0]==='g'})[0];c.setState({dragKey:s.kind+':'+s.i});c._moveSplit(s.kind,s.i,-90);return 1})()" % I),
+             {'eval': "%s.setState({dragKey:null})" % I},
+             S('overconfident', eval="%s.setState({ex:'overconfident'})" % I), S('overconfident-ran', click='tour:run-go', waitMax=30000),
+             S('biased', eval="(function(){var c=%s;c.setState({ex:'biased'},function(){c._runGo()});return 1})()" % I, waitMax=30000),
+             S('select', eval="%s.kitSelect(['par:2'],'set')" % I),
+             S('expanded', click='tour:expand-' + p), {'click': 'tour:expand-' + p}]
+    if L != 'guided':
+        steps += [S('encoder', eval="%s._applyPreset('encoder')" % I), S('dim1', click='tour:dim-embedding-1'), S('dim3', click='tour:dim-embedding-3'),
+                  S('by-param', eval="%s.setState({more:{embedding:{by:'param',param:'sel'}}})" % I)]
+    if L in ('expert', 'author'):
+        steps += [S('networks', eval="%s._applyPreset('networks')" % I), S('encoder-all', eval="%s._applyPreset('encoder-all')" % I)]
+    if L != 'guided':
+        steps += [S('calibration', eval="%s._applyPreset('calibration')" % I), S('accuracy', eval="%s._applyPreset('accuracy')" % I)]
+    json.dump({'frame': FRAME, 'sizes': ['1440x900', '1280x800', '1100x760'], 'props': {'layer': L}, 'steps': steps}, open(HERE + 'sc_%s.json' % L, 'w'), indent=1)
+walk = {'frame': FRAME, 'sizes': ['1440x900'], 'props': {'layer': 'author'}, 'steps': [
+    S('ran', click='tour:run-go', waitMax=30000), S('light', eval="%s.setState({pal:'forest'})" % I),
+    {'eval': "%s.setState({pal:'rose'})" % I}, {'click': 'tour:rail-tours'}, S('tour', click='tour:tour-start-failure'), S('tour-do', click='tour:tour-do', waitMax=30000)]}
+json.dump(walk, open(HERE + 'sc_walk.json', 'w'), indent=1)
+print('written', HERE)

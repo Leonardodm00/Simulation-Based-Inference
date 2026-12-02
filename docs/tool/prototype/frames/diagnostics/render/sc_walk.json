@@ -1,70 +1,43 @@
 {
  "frame": "/home/claude/work/frames_d232/diag/Diagnostics.dc.html",
  "sizes": [
-  "1440x900",
-  "1280x800",
-  "1100x760"
+  "1440x900"
  ],
  "props": {
-  "layer": "guided"
+  "layer": "author"
  },
  "steps": [
   {
-   "name": "list",
-   "click": "tour:tutorials"
-  },
-  {
-   "name": "start",
+   "name": "ran",
    "screenshot": true,
    "audit": true,
-   "click": "text:Reading the checks"
+   "click": "tour:run-go",
+   "waitMax": 30000
   },
   {
-   "name": "next0",
-   "click": "text:Next"
-  },
-  {
-   "name": "next1",
-   "click": "text:Next"
-  },
-  {
-   "name": "next2",
-   "click": "text:Next"
-  },
-  {
-   "name": "info-step",
+   "name": "light",
    "screenshot": true,
-   "audit": true
+   "audit": true,
+   "eval": "window.__dc.inst.setState({pal:'forest'})"
   },
   {
-   "name": "do",
-   "click": "text:Do it for me"
+   "eval": "window.__dc.inst.setState({pal:'rose'})"
   },
   {
-   "name": "done",
+   "click": "tour:rail-tours"
+  },
+  {
+   "name": "tour",
    "screenshot": true,
-   "audit": true
+   "audit": true,
+   "click": "tour:tour-start-failure"
   },
   {
-   "name": "end",
-   "click": "text:End"
-  },
-  {
-   "name": "list2",
-   "click": "tour:tutorials"
-  },
-  {
-   "name": "start2",
-   "click": "text:Seeing a failure"
-  },
-  {
-   "name": "do2",
-   "click": "text:Do it for me"
-  },
-  {
-   "name": "failure",
+   "name": "tour-do",
    "screenshot": true,
-   "audit": true
+   "audit": true,
+   "click": "tour:tour-do",
+   "waitMax": 30000
   }
  ]
 }

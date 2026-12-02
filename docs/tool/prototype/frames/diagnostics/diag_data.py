@@ -143,115 +143,86 @@ def members_of(S, ex):
     return mu, sdm
 
 
-def compute(S, ex, ei):
+def compute(S, ex, Ls):
+    """The pipeline estimators' primary outputs for one held-out set, one example and Ls draws per network: what the
+    layout's run steps read (diag_layout.js turns them into curves, bands, counts and readings with the parameters)."""
     mu, sdm = members_of(S, ex)                                    # (N, M, P)
-    yd = mu[:, :, None, :] + sdm[:, :, None, :] * S['z']           # (N, M, L, P) draws in y
-    th = special.ndtr(yd)                                          # draws in theta
-    ens_th = th.reshape(N, M * L, P)
-    ens_y = yd.reshape(N, M * L, P)
+    yd = mu[:, :, None, :] + sdm[:, :, None, :] * S['z'][:, :, :Ls, :]   # (N, M, Ls, P) draws in y
+    th = special.ndtr(yd)
+    Sd = M * Ls
+    ens_th, ens_y = th.reshape(N, Sd, P), yd.reshape(N, Sd, P)
     ts, ys = S['theta_star'], S['ystar']
-    # log densities in theta (y-space Gaussians with the Jacobian 1 / phi(y))
-    def lq_member(j, yv):                                           # yv (..., P) for observation axis first
-        return member_logpdf_y(yv, mu[:, j][:, None, :] if yv.ndim == 3 else mu[:, j], sdm[:, j][:, None, :] if yv.ndim == 3 else sdm[:, j]) - log_phi(yv)
+
+    def lq_member(j, yv):
+        a, b = (mu[:, j][:, None, :], sdm[:, j][:, None, :]) if yv.ndim == 3 else (mu[:, j], sdm[:, j])
+        return member_logpdf_y(yv, a, b) - log_phi(yv)
+
     def lq_ens(yv):
-        comps = np.stack([member_logpdf_y(yv, mu[:, j][:, None, :] if yv.ndim == 3 else mu[:, j],
-                                          sdm[:, j][:, None, :] if yv.ndim == 3 else sdm[:, j]) for j in range(M)], 0)
+        comps = np.stack([member_logpdf_y(yv, *((mu[:, j][:, None, :], sdm[:, j][:, None, :]) if yv.ndim == 3 else (mu[:, j], sdm[:, j]))) for j in range(M)], 0)
         return special.logsumexp(comps, axis=0) - np.log(M) - log_phi(yv)
-    lt_ens, ls_ens = lq_ens(ys), lq_ens(ens_y)                     # (N,), (N, 200)
-    out = {}
-    # ---- expected coverage (npe_diagnostics.expected_coverage: ranks of log q; npe_local.hpd_values = 1 - r / M)
-    ec = ND.expected_coverage(lt_ens, ls_ens)
+    lt_ens, ls_ens = lq_ens(ys), lq_ens(ens_y)
+    out = {'S': Sd, 'Lm': Ls}
+    # expected coverage: npe_local.hpd_values (= 1 - rank / draws of npe_diagnostics.expected_coverage); stored as counts
     hpd = NL.hpd_values(lt_ens, ls_ens)
-    assert np.allclose(hpd, 1.0 - ec.ranks / ls_ens.shape[1])
-    cov_ens = np.array([np.mean(hpd <= g) for g in GRID])
-    cov_mem, hpd_mem = [], []
-    for j in range(M):
-        lt_j = lq_member(j, ys)
-        ls_j = lq_member(j, yd[:, j])
-        h = NL.hpd_values(lt_j, ls_j)
-        hpd_mem.append(h)
-        cov_mem.append([np.mean(h <= g) for g in GRID])
-    out['cov'] = {'ens': nested(cov_ens), 'members': nested(cov_mem), 'eps': r5(dkw(N, BAND_CURVE)),
-                  'dev': r5(np.max(np.abs(cov_ens - GRID))), 'mean_signed': r5(np.mean(cov_ens - GRID)),
-                  'mean_rank_frac': r5(ec.mean_rank_frac)}
-    # ---- SBC (npe_diagnostics.simulation_based_calibration: r_k = #{draws < truth}, 0..200)
-    sbc = ND.simulation_based_calibration(ts, ens_th)
-    ranks = np.array([r.ranks for r in sbc])                       # (P, N)
-    Mtot = M * L
-    u = (ranks + 0.5) / (Mtot + 1.0)                               # mid-rank fraction (deterministic; the code jitters)
-    D = []
-    for k in range(P):
-        us = np.sort(u[k])
-        ecdf_hi = np.arange(1, N + 1) / N
-        ecdf_lo = np.arange(0, N) / N
-        D.append(max(np.max(ecdf_hi - us), np.max(us - ecdf_lo)))
-    hist = {}
-    for B in SBC_BINS:
-        hb = np.array([np.bincount(np.floor(ranks[k] * B / (Mtot + 1.0)).astype(int), minlength=B) for k in range(P)])
-        lo, hi = stats.binom.ppf((1 - BAND_HIST) / 2, N, 1.0 / B), stats.binom.ppf(1 - (1 - BAND_HIST) / 2, N, 1.0 / B)
-        hist[str(B)] = {'counts': hb.tolist(), 'lo': int(lo), 'hi': int(hi), 'mean': N / B}
-    out['sbc'] = {'ranks': ranks.tolist(), 'M': Mtot, 'D': nested(D), 'eps': r5(dkw(N, BAND_HIST)),
-                  'eps_family': r5(float(np.sqrt(np.log(2.0 * P / (1 - BAND_CURVE)) / (2.0 * N)))),
-                  'mean_frac': nested(ranks.mean(axis=1) / Mtot), 'centre': nested(np.mean(np.abs(u - 0.5), axis=1)),
-                  'hist': hist}
-    # ---- TARP (npe_diagnostics.tarp, random reference points given; its ECDF of f on the grid)
+    ec = ND.expected_coverage(lt_ens, ls_ens)
+    assert np.allclose(hpd, 1.0 - ec.ranks / Sd)
+    out['hpd'] = np.round(hpd * Sd).astype(int).tolist()
+    out['hpd_mem'] = [np.round(NL.hpd_values(lq_member(j, ys), lq_member(j, yd[:, j])) * Ls).astype(int).tolist() for j in range(M)]
+    # SBC ranks: npe_diagnostics.simulation_based_calibration
+    out['ranks'] = np.array([r.ranks for r in ND.simulation_based_calibration(ts, ens_th)]).tolist()
+    # TARP: npe_diagnostics.tarp with the random reference points given; f as counts of draws
     tp = ND.tarp(ts, ens_th, reference_points=S['refs'])
     f = np.mean(np.linalg.norm(ens_th - S['refs'][:, None, :], axis=2) < np.linalg.norm(ts - S['refs'], axis=1)[:, None], axis=1)
     assert np.allclose(np.sort(f), tp.ecdf_x)
-    ecp = np.array([np.mean(f <= g) for g in GRID])
-    out['tarp'] = {'ecp': nested(ecp), 'dev': r5(np.max(np.abs(ecp - GRID))), 'mean_signed': r5(np.mean(ecp - GRID)),
-                   'eps': r5(dkw(N, BAND_CURVE))}
-    # ---- recovery: posterior median and the 80 % interval (numpy linear quantiles of the 200 draws)
-    q = np.quantile(ens_th, [0.1, 0.5, 0.9], axis=1)               # (3, N, P)
+    out['tarp'] = np.round(f * Sd).astype(int).tolist()
+    # recovery: median and 10th / 90th percentiles (numpy linear); drawn for the first replicate of each truth, the
+    # summaries over all N
+    q = np.quantile(ens_th, [0.1, 0.5, 0.9], axis=1)
     inside = np.mean((ts >= q[0]) & (ts <= q[2]), axis=0)
     err = q[1] - ts
-    psd = np.sqrt(1.0 / 12.0)
-    out['rec'] = {'q10': nested(q[0].T, 4), 'q50': nested(q[1].T, 4), 'q90': nested(q[2].T, 4),
-                  'inside': nested(inside), 'bias': nested(err.mean(axis=0) / psd), 'rmse': nested(np.sqrt((err ** 2).mean(axis=0)) / psd),
-                  'corr': nested([np.corrcoef(q[1][:, k], ts[:, k])[0, 1] for k in range(P)])}
-    # ---- contraction (npe_diagnostics.posterior_contraction) and its spread over the observations
+    first = np.arange(0, N, R)
+    out['rec'] = {'q10': nested(q[0][first].T, 4), 'q50': nested(q[1][first].T, 4), 'q90': nested(q[2][first].T, 4),
+                  'inside': nested(inside), 'bias': nested(err.mean(axis=0) / np.sqrt(1.0 / 12.0)), 'rmse': nested(np.sqrt((err ** 2).mean(axis=0)) / np.sqrt(1.0 / 12.0))}
+    # contraction: npe_diagnostics.posterior_contraction, and its spread over the observations
     ct = ND.posterior_contraction(ts, ens_th)
     per = 1.0 - ens_th.var(axis=1) / ts.var(axis=0)
-    out['con'] = {'c': nested(ct.contraction), 'p10': nested(np.quantile(per, 0.1, axis=0)),
-                  'p90': nested(np.quantile(per, 0.9, axis=0)), 'thr': 0.05}
-    # ---- local calibration (npe_local.local_coverage_test's k-NN estimate at three chosen observations)
-    Z = S['zemb']
-    picks = []
-    for cl in range(3):
-        idx = np.where(S['cls'] == cl)[0]
-        cen = Z[idx].mean(axis=0)
-        picks.append(int(idx[np.argmin(np.linalg.norm(Z[idx] - cen, axis=1))]))
-    loc = []
-    for o in picks:
-        nn = np.argsort(np.linalg.norm(Z - Z[o], axis=1), kind='stable')[:LCT_K]
-        rhat = [float(np.mean(hpd[nn] <= a)) for a in LCT_GRID]
-        loc.append({'obs': o, 'rhat': nested(rhat), 'nn': nn.tolist()})
-    qq = 0.05 / 2 / len(LCT_GRID)                                  # 95% for all the levels together (Bonferroni over the grid)
-    blo = [stats.binom.ppf(qq, LCT_K, a) / LCT_K for a in LCT_GRID]
-    bhi = [stats.binom.ppf(1 - qq, LCT_K, a) / LCT_K for a in LCT_GRID]
-    out['loc'] = {'grid': nested(LCT_GRID), 'k': LCT_K, 'obs': loc, 'lo': nested(blo), 'hi': nested(bhi)}
-    # ---- held-out log-probability per member and of the ensemble: log q(theta* | x) per observation
-    lp = [lq_member(j, ys) for j in range(M)]
-    out['lp'] = {'members': nested(lp, 5), 'ens': nested(lt_ens, 5),
-                 'mean_members': nested([np.mean(v) for v in lp]), 'mean_ens': r5(np.mean(lt_ens))}
-    # ---- training and validation curves (illustrative shapes; the validation minimum is the member's held-out NLL)
+    out['con'] = {'c': nested(ct.contraction), 'p10': nested(np.quantile(per, 0.1, axis=0)), 'p90': nested(np.quantile(per, 0.9, axis=0))}
+    # information spectrum: npe_diagnostics.information_spectrum
+    out['eig'] = nested(ND.information_spectrum(ts, ens_th).eigenvalues)
+    # replicates: replicate_statistic without the finite-draw correction (the step applies it, a parameter), p_eff
+    Sig0 = np.eye(P) / 12.0
+    T, pe = [], []
+    for t in range(NT):
+        ma, Ca, Sa = RS.posterior_moments(ens_th[R * t])
+        mb, Cb, _ = RS.posterior_moments(ens_th[R * t + 1])
+        T.append(RS.replicate_statistic(ma, mb, Ca, Cb))
+        pe.append(RS.p_eff_from_trace(Sig0, 0.5 * (Ca + Cb)))
+    out['rep'] = {'T': nested(T), 'peff': nested(pe)}
+    raw = {'mu': b64f64(mu), 'sd': b64f64(sdm)}
+    lp = {'members': nested([lq_member(j, ys) for j in range(M)], 6), 'ens': nested(lt_ens, 6)}
+    return out, raw, lp
+
+
+def curves_of(lp_members, ex, noise):
+    """Training and validation curves (illustrative shapes, run records): the validation minimum is each network's
+    held-out NLL; early stopping with the patience."""
     curves = []
     for j in range(M):
-        nll = -float(np.mean(lp[j]))
+        nll = -float(np.mean(lp_members[j]))
         e = np.arange(1, EPOCHS + 1)
-        n1, n2 = S['curve_noise'][ei, j]
+        n1, n2 = noise[j]
         start = nll + 60.0
         decay = np.exp(-(e - 1) / (6.0 + j))
-        if ex == 'overconfident':          # overfitting: the training loss keeps falling, the validation loss turns up
+        if ex == 'overconfident':
             train = nll - 6.0 + (start - nll + 6.0) * decay - 0.12 * e + 0.25 * n1
             val = nll + (start - nll) * decay + 0.035 * np.maximum(0, e - 14) ** 2 + 0.3 * n2
-        elif ex == 'biased':               # both plateau, the validation above the training
+        elif ex == 'biased':
             train = nll - 2.5 + (start - nll + 2.5) * decay + 0.25 * n1
             val = nll + (start - nll) * decay + 0.3 * n2
         else:
             train = nll - 0.8 + (start - nll + 0.8) * decay + 0.25 * n1
             val = nll + (start - nll) * decay + 0.3 * n2
-        best, stop = 0, EPOCHS             # early stopping with the patience: stop when no improvement for PATIENCE epochs
+        best, stop = 0, EPOCHS
         for i in range(1, EPOCHS):
             if val[i] < val[best]:
                 best = i
@@ -259,76 +230,97 @@ def compute(S, ex, ei):
                 stop = i + 1
                 break
         curves.append({'train': nested(train[:stop], 8), 'val': nested(val[:stop], 8), 'best': best + 1, 'stop': stop})
-    out['curves'] = {'members': curves, 'epochs': EPOCHS, 'patience': PATIENCE}
-    # ---- encoder: effective rank (participation ratio), the spectrum of explained variance, the plane
+    return curves
+
+
+def encoder_of(S):
+    """The encoder's numbers for one held-out set: covariance spectrum, effective rank (joint_diagnostics), the first
+    three principal components (sign: the largest coordinate positive), the classes, k-means and its scores, and the
+    local check's neighbours (the three most central observations of the classes, their 100 nearest in z)."""
+    Z = S['zemb']
     zc = Z - Z.mean(0)
-    C = np.cov(zc, rowvar=False)
-    ev, V = np.linalg.eigh(C)
-    order = np.argsort(ev)[::-1]
-    ev, V = np.clip(ev[order], 0, None), V[:, order]
-    for i in range(2):                     # sign: the largest-magnitude coordinate of each axis positive
+    ev, V = np.linalg.eigh(np.cov(zc, rowvar=False))
+    o = np.argsort(ev)[::-1]
+    ev, V = np.clip(ev[o], 0, None), V[:, o]
+    for i in range(3):
         if V[np.argmax(np.abs(V[:, i])), i] < 0:
             V[:, i] = -V[:, i]
-    plane = zc @ V[:, :2]
-    reff = JD.effective_rank(Z)
-    cs = JD.cluster_scores(Z, S['cls'], seed=0)
     from sklearn.cluster import KMeans
     km = KMeans(n_clusters=3, n_init=10, random_state=0).fit(Z)
-    spec = ND.information_spectrum(ts, ens_th)
-    out['enc'] = {'ev': nested(ev / ev.sum()), 'reff': r5(reff), 'plane': nested(plane, 5), 'plane_frac': r5(ev[:2].sum() / ev.sum()),
-                  'cls': S['cls'].tolist(), 'km': km.labels_.tolist(), 'ari': r5(cs['ari']), 'sil': r5(cs['silhouette']),
-                  'n90': int(np.searchsorted(np.cumsum(ev / ev.sum()), 0.9) + 1)}
-    out['info'] = {'eig': nested(spec.eigenvalues), 'thr': 0.05, 'n': int(spec.effective_rank)}
-    # ---- replicate consistency: T for each pair of replicate observations of one truth, against p_eff
-    Sig0 = np.eye(P) / 12.0
-    T, pe = [], []
-    for t in range(NT):
-        a, b = ens_th[2 * t], ens_th[2 * t + 1]
-        ma, Ca, Sa = RS.posterior_moments(a)
-        mb, Cb, _ = RS.posterior_moments(b)
-        T.append(RS.replicate_statistic(ma, mb, Ca, Cb, n_draws=Sa, correct_mc=True))
-        pe.append(RS.p_eff_from_trace(Sig0, 0.5 * (Ca + Cb)))
-    T, pe = np.array(T), np.array(pe)
-    out['rep'] = {'T': nested(T), 'peff': nested(pe), 'log_ratio_median': r5(np.median(np.log(np.maximum(T, 1e-12) / pe)))}
-    raw = {'mu': b64f64(mu), 'sd': b64f64(sdm)}
-    return out, raw, {'hpd': hpd, 'ens_th': ens_th}
+    cs = JD.cluster_scores(Z, S['cls'], seed=0)
+    picks, nn = [], []
+    for cl in range(3):
+        idx = np.where(S['cls'] == cl)[0]
+        cen = Z[idx].mean(axis=0)
+        o2 = int(idx[np.argmin(np.linalg.norm(Z[idx] - cen, axis=1))])
+        picks.append(o2)
+        nn.append(np.argsort(np.linalg.norm(Z - Z[o2], axis=1), kind='stable')[:100].tolist())
+    return {'ev': nested(ev / ev.sum()), 'reff': r5(JD.effective_rank(Z)), 'scores': nested(zc @ V[:, :3], 5), 'held': nested(ev[:3] / ev.sum()),
+            'cls': S['cls'].tolist(), 'km': km.labels_.tolist(), 'ari': r5(cs['ari']), 'sil': r5(cs['silhouette']), 'picks': picks, 'nn': nn}
+
+
+# GD11 / D-241: the loaded model's own table of parameters (names, symbols, units, prior ranges). PLACEHOLDERS in the style
+# a simulator (brian) names its parameters: the real table is in the simulator's registry, not in this repository. The
+# frame reads them from the model object only. The illustrative posterior lives in the unit box; a value u is shown as
+# lo + u (hi - lo).
+_PN = [('g_AMPA', 'g_{AMPA}', 'nS', 0.1, 2.0), ('g_NMDA', 'g_{NMDA}', 'nS', 0.05, 1.0), ('g_GABA', 'g_{GABA}', 'nS', 0.1, 3.0), ('tau_AMPA', 'tau_{AMPA}', 'ms', 1.0, 5.0),
+       ('tau_NMDA', 'tau_{NMDA}', 'ms', 50.0, 150.0), ('tau_GABA', 'tau_{GABA}', 'ms', 3.0, 15.0), ('tau_m', 'tau_{m}', 'ms', 5.0, 40.0), ('V_th', 'V_{th}', 'mV', -60.0, -40.0),
+       ('V_reset', 'V_{reset}', 'mV', -75.0, -55.0), ('E_L', 'E_{L}', 'mV', -80.0, -60.0), ('t_ref', 't_{ref}', 'ms', 1.0, 5.0), ('I_ext', 'I_{ext}', 'pA', 0.0, 200.0),
+       ('sigma_noise', 'sigma_{noise}', 'mV', 0.5, 5.0), ('rate_bg', 'nu_{bg}', 'Hz', 0.5, 10.0), ('w_ee', 'w_{ee}', 'nS', 0.0, 1.5), ('w_ei', 'w_{ei}', 'nS', 0.0, 1.5),
+       ('w_ie', 'w_{ie}', 'nS', 0.0, 3.0), ('p_conn', 'p_{conn}', '', 0.02, 0.3), ('U_stp', 'U_{stp}', '', 0.05, 0.6), ('tau_rec', 'tau_{rec}', 'ms', 100.0, 1000.0),
+       ('tau_fac', 'tau_{fac}', 'ms', 10.0, 500.0), ('g_AHP', 'g_{AHP}', 'nS', 0.0, 1.0), ('tau_AHP', 'tau_{AHP}', 'ms', 50.0, 500.0)]
+MODEL = {'name': 'cortical_9el_v2', 'placeholder': True, 'parameters': [{'id': a, 'name': a, 'symbol': b, 'unit': u, 'range': [lo, hi]} for a, b, u, lo, hi in _PN]}
+assert len(MODEL['parameters']) == P
+# D-239: the model's card and file, the front page's old Model window's example values (viewer/gen3.py at 76e8c0d);
+# "Infers" names this model's table
+_NAMES = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'shared', 'names.json')))
+CARD = {'fields': 13, 'todo': ['Parameters held fixed', 'References', 'Limitations'],
+        'rows': [['Title', 'Cortical culture, 9-electrode subregions'], ['Scientific question', 'Which synaptic parameters explain the bursting of mature cortical cultures?'],
+                 ['Infers', '%d parameters (the model file\'s table)' % P], ['Trained on', 'simulated spiking networks, 5 neural networks, arm ' + _NAMES['arms']['A2']],
+                 ['Reads', '4 regions of 9 electrodes, 10-ms bins, windows of 2.56 s'], ['Authors, licence', 'to fill \u00b7 CC BY 4.0']],
+        'file': 'cortical_9el_v2', 'sha': '9f2c41d0\u2026c8d9e0f', 'check': 'passed', 'software': 'torch 2.10 \u00b7 sbi 0.27', 'cfg': 'projects/cortical/cortical.json',
+        'ensemble': _NAMES['arms']['A2'] + ' \u00b7 5 networks', 'gate': [0.27, 0.35, 0.22, 0.41, 0.30],
+        'checks': ['Every digest holds; the manifest agrees with its contents.', 'Bin width and electrodes per region match the training data.', 'Verified against the evaluation: 512 windows, identical.']}
+DRAWS = (10, 20)                                              # draws per network offered (50 or 100 per observation)
 
 
 def main():
     os.makedirs(OUT, exist_ok=True)
-    data = {'P': P, 'E': E, 'M': M, 'L': L, 'N': N, 'NT': NT, 'grid': nested(GRID), 'examples': list(EXAMPLES),
-            'splits': [s for s, _ in SPLITS], 'k0': K0, 'f_over': F_OVER, 's_k': nested(S_K), 'bias': {str(k + 1): v for k, v in BIAS.items()}, 'cases': {}}
-    raw = {'P': P, 'E': E, 'M': M, 'L': L, 'N': N, 'NT': NT, 'grid': GRID.tolist(), 'lct_grid': LCT_GRID.tolist(), 'lct_k': LCT_K,
-           'epochs': EPOCHS, 'patience': PATIENCE, 'bins': list(SBC_BINS), 'band_hist': BAND_HIST, 'band_curve': BAND_CURVE,
-           's_k': S_K.tolist(), 'k0': K0, 'splits': {}}
+    data = {'P': P, 'E': E, 'M': M, 'N': N, 'NT': NT, 'R': R, 'examples': list(EXAMPLES), 'splits': [s for s, _ in SPLITS], 'draws': [M * d for d in DRAWS],
+            'k0': K0, 'f_over': F_OVER, 's_k': nested(S_K), 'bias': {str(k + 1): v for k, v in BIAS.items()}, 'lct_grid': nested(LCT_GRID),
+            'epochs': EPOCHS, 'patience': PATIENCE, 'cases': {}, 'lp': {}, 'enc': {}, 'truth': {}, 'curves': {}}
+    raw = {'P': P, 'E': E, 'M': M, 'L': L, 'N': N, 'NT': NT, 'R': R, 'lct_grid': LCT_GRID.tolist(), 'draws': list(DRAWS), 's_k': S_K.tolist(), 'k0': K0, 'splits': {}}
     for sname, seed in SPLITS:
         S = make_split(seed)
         rs = {'theta_star': b64f64(S['theta_star']), 'ystar': b64f64(S['ystar']), 'z': b64f32(S['z']), 'refs': b64f64(S['refs']),
               'zemb': b64f64(S['zemb']), 'cls': S['cls'].tolist(), 'examples': {}}
+        data['enc'][sname] = encoder_of(S)
+        rs['km'] = data['enc'][sname]['km']
+        data['truth'][sname] = nested(S['theta_star'].T, 4)
         for ei, ex in enumerate(EXAMPLES):
-            out, r, _ = compute(S, ex, ei)
-            data['cases'][sname + '/' + ex] = out
-            r['curves'] = out['curves']
-            r['km'] = out['enc']['km']
-            rs['examples'][ex] = r
-            print('%-12s %-14s coverage dev %.3f (eps %.3f)  SBC outside %2d  TARP dev %.3f  reff %.2f  ARI %.3f  sil %.3f  info n %d  rep %.3f'
-                  % (sname, ex, out['cov']['dev'], out['cov']['eps'], sum(d > out['sbc']['eps'] for d in out['sbc']['D']),
-                     out['tarp']['dev'], out['enc']['reff'], out['enc']['ari'], out['enc']['sil'], out['info']['n'], out['rep']['log_ratio_median']))
+            for Ls in DRAWS:
+                out, r, lp = compute(S, ex, Ls)
+                data['cases']['%s/%s/%d' % (sname, ex, M * Ls)] = out
+                rs['examples'][ex] = r
+            data['lp'][sname + '/' + ex] = lp
+            if sname == 'test':
+                data['curves'][ex] = curves_of(lp['members'], ex, S['curve_noise'][ei])
+            print('%-12s %-14s done' % (sname, ex), flush=True)
         raw['splits'][sname] = rs
-        data.setdefault('truth', {})[sname] = nested(S['theta_star'].T, 4)   # per parameter, the true values (recovery, colouring)
-        if sname == 'test':                # the search's trials (illustrative): objective = held-out NLL, the refit trial its minimum
+        if sname == 'test':
             trng = np.random.default_rng(seed + 99)
-            nll0 = -float(np.mean(data['cases']['test/calibrated']['lp']['mean_members']))
+            nll0 = -float(np.mean([np.mean(v) for v in data['lp']['test/calibrated']['members']]))
             i = np.arange(N_TRIALS)
             obj = nll0 + 25.0 * np.exp(-i / 25.0) * trng.random(N_TRIALS) + 6.0 * trng.random(N_TRIALS)
             data['trials'] = {'obj': nested(obj), 'refit': int(np.argmin(np.round(obj, 3))) + 1}
-            raw['trials'] = data['trials']
-    with open(os.path.join(OUT, 'diag_data.json'), 'w') as fh:
-        json.dump(data, fh, separators=(',', ':'))
-    with open(os.path.join(OUT, 'diag_raw.json'), 'w') as fh:
-        json.dump(raw, fh, separators=(',', ':'))
-    print('written', os.path.join(OUT, 'diag_data.json'), os.path.getsize(os.path.join(OUT, 'diag_data.json')), 'bytes;',
-          os.path.join(OUT, 'diag_raw.json'), os.path.getsize(os.path.join(OUT, 'diag_raw.json')), 'bytes')
+    data['model'] = MODEL
+    data['card'] = CARD
+    raw['curves'] = data['curves']
+    raw['trials'] = data['trials']
+    for name, obj in (('diag_data.json', data), ('diag_raw.json', raw)):
+        with open(os.path.join(OUT, name), 'w') as fh:
+            json.dump(obj, fh, separators=(',', ':'))
+        print('written', os.path.join(OUT, name), os.path.getsize(os.path.join(OUT, name)), 'bytes')
 
 
 if __name__ == '__main__':
