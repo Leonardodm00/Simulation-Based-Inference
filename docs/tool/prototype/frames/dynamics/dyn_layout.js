@@ -179,7 +179,7 @@ function kitLayout(kit) {
     // the electrodes' picker (the kit's tools and popovers, the same picker Processing uses): the probe with click and
     // rectangle selection, All / Clear / Invert, "Use for the computation" (writes the parameter), and the regions
     popovers: [
-      { id: 'elec-pick', title: 'Electrodes', width: 300, tools: [{ id: 'regions', icon: 'regions', label: 'Regions', opens: 'regions' }],
+      { id: 'elec-pick', title: 'Electrodes', width: 280, tools: [{ id: 'regions', icon: 'regions', label: 'Regions', opens: 'regions' }],
         blocks: [{ kind: 'canvas', height: function (S, w) { return Math.round(w * 0.96); }, draw: function (ctx, r, S) { return drawPicker(ctx, r, S); }, selects: true },
           { kind: 'text', text: function (S) { return selElec(S).length + ' selected \u00b7 ' + DC.chosen(S.params.electrodes).length + ' in the computation'; } },
           { kind: 'actions', buttons: [
@@ -219,7 +219,7 @@ function kitLayout(kit) {
     panels: [
       // ---------------------------------------------------------------- (a) the path
       { id: 'path', title: 'The path', shape: 'free', step: 'pca', params: ['bin_s', 'smooth_s', 'span_start', 'span_end', 'electrodes', 'standardise', 'n_keep'], dim: 3, selects: true,
-        tools: [{ id: 'pick', icon: 'probe', label: 'Probe: choose the electrodes', opens: 'elec-pick' }], companions: ['elec-pick', 'regions'],
+        tools: [{ id: 'pick', icon: 'probe', label: 'Probe: choose the electrodes', opens: 'elec-pick' }], companions: ['elec-pick'],
         count: function (S) { var n = Object.keys(S.sel).filter(function (q) { return q[0] === 'b' || q[0] === 'w'; }).length; return n ? n + ' selected' : null; },
         more: [{ id: 'hl', name: 'Highlighted stretches', options: [{ v: 'all', label: 'Bursts and selected windows' }, { v: 'sel', label: 'Selected only' }, { v: 'none', label: 'None' }], default: 'all' }],
         legend: pathLegend,
