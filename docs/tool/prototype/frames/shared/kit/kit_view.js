@@ -23,21 +23,39 @@ function kitView(D) {
   V.axisName = function (spec, i) { var h = spec.held && spec.held[i]; return (spec.comps[i] || ('component ' + (i + 1))) + (typeof h === 'number' ? ' \u00b7 ' + (100 * h).toFixed(h < 0.1 ? 1 : 0) + ' %' : ''); };
   // the range of each component over the points and the paths (the simulated density may reach past it: it is clipped)
   function ranges(spec) {
-    var k = spec.key + ':r'; if (cache[k]) return cache[k];
+    var k = ek(spec) + ':r'; if (cache[k]) return cache[k];
     var n = spec.comps.length, lo = [], hi = [], i, j;
     for (i = 0; i < n; i++) { lo.push(Infinity); hi.push(-Infinity); }
     function take(c) { for (var q = 0; q < n; q++) { if (c[q] < lo[q]) lo[q] = c[q]; if (c[q] > hi[q]) hi[q] = c[q]; } }
     spec.pts.forEach(function (p) { take(p.c); });
     (spec.paths || []).forEach(function (pa) { pa.c.forEach(take); });
+    // added 2026-12-02 (3): a field's extent, and the simulated density's 1st to 99th percentiles, are on screen at rest
+    var F = spec.field; if (F && F.comps) { [[F.comps[0], F.x0, F.x1], [F.comps[1], F.y0, F.y1]].forEach(function (q) { if (q[0] < n) { lo[q[0]] = Math.min(lo[q[0]], q[1], q[2]); hi[q[0]] = Math.max(hi[q[0]], q[1], q[2]); } }); }
+    if (spec.density && spec.density.c.length > 20) for (i = 0; i < n; i++) { var col = spec.density.c.map(function (c) { return c[i]; }).sort(function (a, b) { return a - b; }), L = col.length;
+      lo[i] = Math.min(lo[i], col[Math.floor(0.01 * L)]); hi[i] = Math.max(hi[i], col[Math.ceil(0.99 * L) - 1]); }
     var m = [], s = [];
     for (i = 0; i < n; i++) { if (!(hi[i] > lo[i])) { lo[i] = -1; hi[i] = 1; } m.push((lo[i] + hi[i]) / 2); s.push((hi[i] - lo[i]) / 2 * 1.06); }
     return (cache[k] = { m: m, s: s });
   }
   V.ranges = ranges;
+  // the cache's key: the layout's key and what is drawn (a field, a density), so that switching them never reads a stale cache
+  function ek(spec) { if (spec._ek) return spec._ek; var F = spec.field; return (spec._ek = spec.key + '|' + (F ? [F.comps, F.x0, F.x1, F.y0, F.y1, F.nx, F.ny, F.v.length, F.name, F.lo, F.hi].join(',') : '') + '|' + (spec.density ? spec.density.c.length : 0)); }
+  V.key = ek;
+  // contours (added 2026-12-02 (3)): marching squares on the field's grid at the given levels (in the field's units);
+  // P(ua, ub) puts a point of the normalised square on the screen; one weight, ink, no dash
+  function contours(ctx, fg, N, F, P, C) { if (!F.contours || !F.contours.length) return 0; var nlev = 0;
+    ctx.save(); ctx.strokeStyle = C.ink; ctx.lineWidth = 1.1; ctx.globalAlpha = 0.85; ctx.beginPath();
+    F.contours.forEach(function (lev) { var t = (lev - F.lo) / (F.hi - F.lo); nlev++;
+      for (var iy = 0; iy < N - 1; iy++) for (var ix = 0; ix < N - 1; ix++) { var a = fg[iy * N + ix], b = fg[iy * N + ix + 1], c = fg[(iy + 1) * N + ix + 1], d = fg[(iy + 1) * N + ix];
+        if (a === null || b === null || c === null || d === null) continue;
+        var pts = [], E = [[a, b, 0, 0, 1, 0], [b, c, 1, 0, 1, 1], [c, d, 1, 1, 0, 1], [d, a, 0, 1, 0, 0]];
+        E.forEach(function (e) { if ((e[0] - t) * (e[1] - t) < 0) { var f = (t - e[0]) / (e[1] - e[0]); pts.push([ix + e[2] + f * (e[4] - e[2]), iy + e[3] + f * (e[5] - e[3])]); } });
+        for (var k = 0; k + 1 < pts.length; k += 2) { var p0 = P(-1 + 2 * (pts[k][0] + 0.5) / N, -1 + 2 * (pts[k][1] + 0.5) / N), p1 = P(-1 + 2 * (pts[k + 1][0] + 0.5) / N, -1 + 2 * (pts[k + 1][1] + 0.5) / N); ctx.moveTo(p0.x, p0.y); ctx.lineTo(p1.x, p1.y); } } });
+    ctx.stroke(); ctx.restore(); return nlev; }
   function nrm(R, c, i) { return (c[i] - R.m[i]) / R.s[i]; }
   // a blurred 2-D histogram of the simulated density over the normalised square of axes a, b (N x N, max 1)
   function heat(spec, R, a, b, N) {
-    var k = spec.key + ':h' + a + ',' + b + ',' + N; if (cache[k]) return cache[k];
+    var k = ek(spec) + ':h' + a + ',' + b + ',' + N; if (cache[k]) return cache[k];
     var g = new Float64Array(N * N), d = spec.density.c;
     for (var q = 0; q < d.length; q++) { var x = Math.floor((nrm(R, d[q], a) + 1) / 2 * N), y = Math.floor((nrm(R, d[q], b) + 1) / 2 * N); if (x >= 0 && x < N && y >= 0 && y < N) g[y * N + x] += 1; }
     g = blur2(g, N, N, 2.6);
@@ -65,7 +83,7 @@ function kitView(D) {
   // the field as a grid over the normalised square of the shown axes a, b (transposed when shown the other way)
   function fieldGrid(spec, R, a, b, N) {
     var F = spec.field; if (!F) return null; var sw = F.comps[0] === b && F.comps[1] === a; if (!sw && !(F.comps[0] === a && F.comps[1] === b)) return null;
-    var k = spec.key + ':f' + a + ',' + b + ',' + N; if (cache[k]) return cache[k];
+    var k = ek(spec) + ':f' + a + ',' + b + ',' + N; if (cache[k]) return cache[k];
     var g = new Array(N * N);
     for (var iy = 0; iy < N; iy++) for (var ix = 0; ix < N; ix++) {
       var ua = -1 + 2 * (ix + 0.5) / N, ub = -1 + 2 * (iy + 0.5) / N, va = R.m[a] + ua * R.s[a], vb = R.m[b] + ub * R.s[b];
@@ -117,7 +135,9 @@ function kitView(D) {
     // layers under the points: the field, then the simulated density
     var N = 72, fg = fieldGrid(spec, R, a, b, N);
     if (fg) { var F = spec.field, im = image(fg, N, N, F.ramp === 'div' ? C.div : C.seq, 0.78); if (im) { ctx.save(); ctx.imageSmoothingEnabled = true; ctx.setTransform(S.dpr * 2 * hx / N, 0, 0, -S.dpr * 2 * hy / N, S.dpr * SX(-1), S.dpr * SY(-1)); ctx.drawImage(im, 0, 0); ctx.restore(); } out.field = true; }
+    var contourLater = fg ? function () { out.contours = contours(ctx, fg, N, spec.field, function (ua, ub) { return { x: SX(ua), y: SY(ub) }; }, C); } : null;
     if (spec.density) { var hg = heat(spec, R, a, b, 64), im2 = image(hg, 64, 64, C.seq, function (t) { return t < 0.02 ? 0 : 0.15 + 0.5 * t; }); if (im2) { ctx.save(); ctx.setTransform(S.dpr * 2 * hx / 64, 0, 0, -S.dpr * 2 * hy / 64, S.dpr * SX(-1), S.dpr * SY(-1)); ctx.drawImage(im2, 0, 0); ctx.restore(); } out.density = true; }
+    if (contourLater) contourLater();
     var P = function (c) { return { x: SX(nrm(R, c, a)), y: SY(nrm(R, c, b)) }; };
     (spec.paths || []).forEach(function (pa) { var m = path(ctx, pa, P, spec, C); if (m) out.marker = m; });
     var front = [];
@@ -143,9 +163,9 @@ function kitView(D) {
     if (spec.field && spec.field.comps.indexOf(a) >= 0) { var o2 = spec.field.comps[0] === a ? spec.field.comps[1] : spec.field.comps[0], fg = fieldGrid(spec, R, a, o2, N);
       if (fg) { var prof = []; for (k = 0; k < N; k++) { var s = 0, c = 0; for (var j = 0; j < N; j++) { var v = fg[j * N + k]; if (v !== null) { s += v; c++; } } prof.push(c ? s / c : 0); }
         ctx.globalAlpha = 0.85; for (k = 0; k < N; k++) { ctx.fillStyle = (spec.field.ramp === 'div' ? C.div : C.seq)(Math.max(0, Math.min(1, prof[k]))); ctx.fillRect(SX(U(k)) - hx / N, base + 1, 2 * hx / N + 0.6, 4); } out.field = true; } }
-    if (spec.density) { var dv = []; for (k = 0; k < spec.density.c.length; k++) dv.push(nrm(R, spec.density.c[k], a)); curve(cache[spec.key + ':d1' + a] || (cache[spec.key + ':d1' + a] = dens1(dv, N)), C.muted, true, 0.16); out.density = true; }
+    if (spec.density) { var dv = []; for (k = 0; k < spec.density.c.length; k++) dv.push(nrm(R, spec.density.c[k], a)); curve(cache[ek(spec) + ':d1' + a] || (cache[ek(spec) + ':d1' + a] = dens1(dv, N)), C.muted, true, 0.16); out.density = true; }
     spec.groups.forEach(function (g, gi) { var v = spec.pts.filter(function (q) { return q.g === gi; }).map(function (q) { return nrm(R, q.c, a); }); if (v.length < 2) return;
-      var key = spec.key + ':g' + gi + ',' + a; curve(cache[key] || (cache[key] = dens1(v, N)), g.color, false, 0.95); });
+      var key = ek(spec) + ':g' + gi + ',' + a; curve(cache[key] || (cache[key] = dens1(v, N)), g.color, false, 0.95); });
     ctx.globalAlpha = 1; ctx.strokeStyle = C.hair2; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(p.x, base + 0.5); ctx.lineTo(p.x + p.w, base + 0.5); ctx.stroke();
     var front = [];
     spec.pts.forEach(function (q) { var st = ptStyle(spec, q, C), h = hash(q.id), x = SX(nrm(R, q.c, a)), y = base + 8 + h * (strip - 12), r = st.hov ? 4.2 : 3;
@@ -181,7 +201,7 @@ function kitView(D) {
     var f = [Pr(-1, -1, -1), Pr(1, -1, -1), Pr(1, 1, -1), Pr(-1, 1, -1)];
     ctx.save(); ctx.strokeStyle = C.hair2; ctx.lineWidth = 1; ctx.beginPath(); f.forEach(function (q, i) { if (i) ctx.lineTo(q.x, q.y); else ctx.moveTo(q.x, q.y); }); ctx.closePath(); ctx.stroke(); ctx.restore();
     var fg = fieldGrid(spec, R, a, b, N);
-    if (fg) { var im = image(fg, N, N, spec.field.ramp === 'div' ? C.div : C.seq, 0.7); if (im) floorImage(im, N); out.field = true; }
+    if (fg) { var im = image(fg, N, N, spec.field.ramp === 'div' ? C.div : C.seq, 0.7); if (im) floorImage(im, N); out.field = true; out.contours = contours(ctx, fg, N, spec.field, function (ua, ub) { return Pr(ua, ub, -1); }, C); }
     if (spec.density) { var hg = heat(spec, R, a, b, 64), im2 = image(hg, 64, 64, C.seq, function (t) { return t < 0.02 ? 0 : 0.12 + 0.5 * t; }); if (im2) floorImage(im2, 64); out.density = true; }
     var o = Pr(-1, -1, -1), ends = [Pr(1, -1, -1), Pr(-1, 1, -1), Pr(-1, -1, 1)], names = [V.axisName(spec, a), V.axisName(spec, b), V.axisName(spec, c)];
     ctx.save(); ctx.strokeStyle = C.muted; ctx.lineWidth = 1.2; ctx.font = D.font(S, 10.5); ctx.fillStyle = C.muted; ctx.textBaseline = 'middle';

@@ -97,7 +97,7 @@ function all(F) {
   const order = ['{{ p.stTour }}', '{{ p.infoTour }}', '{{ p.parTour }}', '{{ p.moreTour }}', '{{ p.expTour }}'].map(t => sec.indexOf(t));
   need(order.every((x, i) => x > 0 && (i === 0 || x > order[i - 1])), 'GD2: the head\'s order status, information, parameters, more, Expand');
   const textHoles = (sec.match(/>\s*\{\{\s*([^}\s]+)\s*\}\}\s*</g) || []).map(s => s.replace(/[<>{}\s]/g, ''));
-  const allowed = ['p.title', 'p.count', 'dm.label', 'p.tip', 'lg.name', 'p.nav.unit', 'p.nav.msg'];
+  const allowed = ['p.title', 'p.count', 'dm.label', 'p.tip', 'lg.name', 'lg.lo', 'lg.mid', 'lg.hi', 'lg.label', 'p.nav.unit', 'p.nav.msg'];
   need(textHoles.every(h => allowed.indexOf(h) >= 0), 'GD2: no text in a panel but the title, the count, the dimension control, the hover text, the legend and the navigator\'s unit and limit: ' + textHoles.filter(h => allowed.indexOf(h) < 0));
   need(!/<p[ >]/.test(sec.replace(/<p class="kt-/g, 'X')) && sec.indexOf('<p ') < 0, 'GD2: no paragraph inside a panel');
   // run everything once, for the later checks
@@ -183,7 +183,7 @@ function all(F) {
   // GD9 colour only: no dash pattern in any drawing; legend marks are a colour and a form among dot, line, band
   need(F.dashes.length === 0, 'GD9: no dash pattern drawn (' + F.dashes.length + ')');
   const c10 = F.mk({}); F.render(c10); c10._runGo(); c10._flush(); const R10 = F.render(c10, 'legends');
-  R10.v.panels.forEach(p => p.legend.forEach(g => need(/^kt-lgi( kt-lgl| kt-lgb)?$/.test(g.cls) && typeof g.color === 'string', 'GD9: legend of ' + p.id + ' by colour only')));
+  R10.v.panels.forEach(p => p.legend.forEach(g => need(/^kt-lgi( kt-lgl| kt-lgb| kt-lgr)?$/.test(g.cls) && typeof g.color === 'string', 'GD9: legend of ' + p.id + ' by colour only')));
   L(c10).panels.forEach(p => { if (p.legend && p.step in c10._results()) p.legend(c10._S(p.id)).forEach(g => need(!('shape' in g) && !('dash' in g) && !('marker' in g), 'GD9: no marker shape in ' + p.id + '\'s legend')); });
   // V8.1 every axis drawn: a line, at least three tick labels, a named quantity
   Object.keys(c10._axRec || {}).forEach(k => { const r = c10._axRec[k]; if (!r || r.empty) return; (r.axes || []).forEach(a => ['x', 'y', 'z'].forEach(d => { const q = a[d]; if (!q) return;
@@ -215,6 +215,7 @@ function all(F) {
   need(/^#/.test(KC.seq(0.5)) && /^#/.test(KC.div(0.5)), 'GD9: the ramps');
   extended(F);
   sweep(F);
+  fields(F);
 }
 // ------------------------------------------------------------------ added 2026-12-02 (2): the contract's "GD2 / GD5 extended" and items 7 to 11
 function extended(F) {
@@ -327,5 +328,37 @@ function sweep(F) {
   [[0, 1], [0, 2.5], [0.1, 2], [-3, 3], [0, 400], [0, 0.003]].forEach(r => { const t = D.ticks(r[0], r[1]), lab = t.map(v => D.fmt(v, t)), dec = lab.filter(x => x !== '0').map(x => (x.split('e')[0].split('.')[1] || '').length);
     need(new Set(dec).size === 1 && new Set(lab).size === lab.length, 'ticks: ' + r + ' labelled alike and distinct: ' + lab); });
 }
+// ------------------------------------------------------------------ added 2026-12-02 (3): fields' range, scale, contours; the view's state
+// in S; tour ids of the View card's chips; the Run card's and the status bar's counts in one wording
+function fields(F) {
+  const need = F.need, c = F.mk({}); F.render(c); c._runGo(); c._flush(); const Lay = L(c);
+  Lay.panels.filter(p => p.view).forEach(p => {
+    if (!c._lay.panels.some(q => q.id === p.id)) c.setState({ zoom: p.id });
+    // turn on every field / density the panel offers through its "more" options, one at a time
+    const variants = [{}].concat([].concat(...(p.more || []).map(m => m.options.filter(o => o.v !== m.default && !(o.dis && o.dis(c._S(p.id)))).map(o => ({ [m.id]: o.v })))));
+    variants.forEach(vv => { const M = JSON.parse(JSON.stringify(c._st().more || {})); M[p.id] = Object.assign({}, vv); c.setState({ more: M }); const sp = c._viewSpec(p.id); if (!sp || !sp.field) return;
+      const Fd = sp.field, R = c._lib().V.ranges(sp), tag = p.id + ' ' + JSON.stringify(vv);
+      need(R.m[Fd.comps[0]] - R.s[Fd.comps[0]] <= Fd.x0 + 1e-9 && R.m[Fd.comps[0]] + R.s[Fd.comps[0]] >= Fd.x1 - 1e-9 && R.m[Fd.comps[1]] - R.s[Fd.comps[1]] <= Fd.y0 + 1e-9 && R.m[Fd.comps[1]] + R.s[Fd.comps[1]] >= Fd.y1 - 1e-9, 'A: the whole field of ' + tag + ' is in the view\'s range at rest');
+      [1, 2, 3].filter(d => !p.dims || p.dims.indexOf(d) >= 0).forEach(d => { const D2 = Object.assign({}, c._st().dims || {}); D2[p.id] = d; c.setState({ dims: D2, cams: {} }); F.render(c, 'field ' + tag + ' ' + d + 'D');
+        need(c._lib().V.isDefault(c._cam(p.id)), 'A: at rest in ' + d + 'D'); const o = c._proj[p.id];
+        if (d > 1 && (Fd.contours || []).length) need(o.contours === Fd.contours.length, 'C: ' + Fd.contours.length + ' contour levels drawn in ' + d + 'D for ' + tag); });
+      const lg = c.renderVals().panels.filter(x => x.id === p.id)[0].legend, bar = lg.filter(x => x.isBar)[0];
+      need(bar && bar.lo && bar.hi && bar.label && /linear-gradient/.test(bar.grad1), 'B: the field\'s colour bar with its ends and label in ' + tag + '\'s legend');
+      if (Fd.ramp === 'div') need(bar.hasMid && bar.mid !== '' && /linear-gradient/.test(bar.grad2), 'B: a diverging field shows its centre');
+      const dec = [bar.lo, bar.mid, bar.hi].filter(x => x !== '' && x !== '0').map(x => (x.split('e')[0].split('.')[1] || '').length); need(new Set(dec).size <= 1, 'B: the bar\'s numbers by the tick rule: ' + [bar.lo, bar.mid, bar.hi]);
+      (Fd.contours || []).forEach(lv => need(lg.some(x => x.notBar && /^level /.test(x.name) && x.color === c._C().ink), 'C: contour ' + lv + ' named in the legend')); });
+    c.setState({ more: {}, zoom: null });
+    // D: the view's state reaches the information and the status
+    [1, 2, 3].forEach(d => { const D2 = Object.assign({}, c._st().dims || {}); D2[p.id] = d; c.setState({ dims: D2 }); const S = c._S(p.id);
+      need(S.viewState && S.viewState.dim === d && S.dim === d && S.axes.length === d && S.axes.every((x, i) => x === c._axes(p.id)[i]), 'D: S.viewState of ' + p.id + ' in ' + d + 'D'); }); });
+  // E: stable tour ids on the View card's chips
+  const R = F.render(c, 'chips'); (Lay.presets || []).filter(p => (p.min || 0) <= c._li()).forEach(p => need(R.rendered.has('preset-' + p.id), 'E: preset-' + p.id + ' on the View card'));
+  if (Lay.example) Lay.example.options.forEach(o => need(R.rendered.has('example-' + o.id), 'E: example-' + o.id));
+  // G: after a run, nothing to run: the card and the bar say the same
+  c.setState({ runSel: null }); const v = c.renderVals(), n = Lay.steps.length, bar = v.sbFields.filter(f => f.tour === 'status-run')[0].text;
+  need(v.stepsLabel === 'all ' + n + ' done' && bar === n + ' of ' + n + ' done', 'G: the Run card "' + v.stepsLabel + '" and the status bar "' + bar + '" agree');
+  if (Lay.params.length) { const q = Lay.params.filter(x => x.kind === 'int' || x.kind === 'float')[0]; if (q) { c._setParam(q.id, q.range[1] === q.default ? q.range[0] : q.range[1]); const v2 = c.renderVals(), b2 = v2.sbFields.filter(f => f.tour === 'status-run')[0].text;
+    need(/stale/.test(b2) && / to run$/.test(v2.stepsLabel), 'G: after a change the bar says stale (' + b2 + ') and the card what will run (' + v2.stepsLabel + ')'); } }
+}
 function report(F) { console.log((F.fails ? 'FAILED ' : 'ALL PASS ') + (F.n - F.fails) + ' of ' + F.n + ' checks' + (F.fails ? ', ' + F.fails + ' failed' : '')); return F.fails ? 1 : 0; }
-module.exports = { load, all, extended, sweep, report };
+module.exports = { load, all, extended, sweep, fields, report };

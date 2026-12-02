@@ -144,7 +144,8 @@ _jobText() { var L = this._L(), list = this._runList(), cfg = this._configText()
 // ------------------------------------------------------------------ the state a panel's drawing sees
 _S(id) { var self = this, s = this._st(), L = this._L(), P = this._params(), sel = {}; (s.sel || []).forEach(function (q) { sel[q] = true; });
   var more = {}; if (id) { var pp = this._P(id); (pp.more || []).forEach(function (m) { more[m.id] = s.more && s.more[id] && s.more[id][m.id] !== undefined ? s.more[id][m.id] : m.default; }); }
-  return { params: P, results: this._results(), ran: this._ranWith(), data: KIT_DATA, view: more, C: this._C(), font: this._font(), layer: this._li(), example: this._ex(),
+  var vst = null; if (id && this._P(id).view) { var dm = this._dim(id); vst = { dim: dm, axes: this._axes(id).slice(0, dm), view: more }; }
+  return { viewState: vst, dim: vst ? vst.dim : null, axes: vst ? vst.axes : null, params: P, results: this._results(), ran: this._ranWith(), data: KIT_DATA, view: more, C: this._C(), font: this._font(), layer: this._li(), example: this._ex(),
     sel: sel, hov: s.hov, views: this._views(), subject: this._subj(), time: this._time(), play: this._playT(), model: this._model(), pname: function (i) { return self._pname(i); }, dpr: this._dpr(), motion: this._motion(), route: this._route() }; }
 _dpr() { return typeof devicePixelRatio === 'number' && devicePixelRatio > 0 ? devicePixelRatio : 1; }
 // ------------------------------------------------------------------ selection, hover, time (the API between the navigator and the view)
@@ -505,8 +506,8 @@ renderVals() {
       hasReset: !!(p.view && !self._lib().V.isDefault(cam)) && !busy, resetTour: 'reset-' + id, resetView: function () { self._resetCam(id); },
       hasNav: !!nav, nav: nav || { id: '', winId: '', startId: '', endId: '', full: false, hasMsg: false },
       tools: self._toolVals(p.tools || [], id, null),
-      hasLegend: !!p.legend, legendTour: 'legend-' + id,
-      legend: legend.map(function (g) { return { name: g.name, color: g.color, cls: 'kt-lgi' + (g.form === 'line' ? ' kt-lgl' : g.form === 'band' ? ' kt-lgb' : ''), enter: function () { if (g.id !== undefined) self.kitHover(g.id); }, leave: function () { if (g.id !== undefined) self.kitHover(null); } }; }) }; });
+      hasLegend: !!p.legend || self._fieldLegend(id).length > 0, legendTour: 'legend-' + id,
+      legend: legend.map(function (g) { return { notBar: true, isBar: false, hasMid: false, lo: '', mid: '', hi: '', label: '', grad1: '', grad2: '', title: g.name, name: g.name, color: g.color, cls: 'kt-lgi' + (g.form === 'line' ? ' kt-lgl' : g.form === 'band' ? ' kt-lgb' : ''), enter: function () { if (g.id !== undefined) self.kitHover(g.id); }, leave: function () { if (g.id !== undefined) self.kitHover(null); } }; }).concat(self._fieldLegend(id)) }; });
   this._stAll = stAll; this._busyIds = busyIds;
   var splits = lay.panels.length && !s.zoom ? lay.splits.map(function (sp) { var h = self._splitHandlers(sp), key = sp.kind + ':' + sp.i, vert = sp.orient === 'vertical';
     var aria = sp.kind === 'outer-h' ? 'Height of the centre' : sp.kind === 'outer-w' ? 'Width of the centre' : vert ? 'Resize the panels on either side' : 'Resize the panels above and below';
@@ -522,7 +523,7 @@ renderVals() {
   var placedIn = {}; Object.keys(AS.slots).forEach(function (k) { if (AS.slots[k]) placedIn[AS.slots[k]] = k; });
   var plist = L.panels.map(function (p) { var av = (p.min || 0) <= li, where = placedIn[p.id], wideNo = !!ps && p.shape === 'wide' && (A.wide_slots || []).indexOf(ps) < 0;
     return { tour: 'pl-' + p.id, name: p.title, where: !av ? ['Guided', 'Standard', 'Expert', 'Author'][p.min] + ' layer' : where ? 'in ' + where.replace('s', 'place ') : s.notPlaced === p.id ? 'not placed' : '', dis: !av || wideNo, title: wideNo ? 'needs a wide place' : !av ? 'From the ' + ['Guided', 'Standard', 'Expert', 'Author'][p.min] + ' layer' : where && !ps ? 'Remove it from the centre' : 'Place it', pick: function () { self._placePanel(p.id); } }; });
-  var arrPresets = this._presets().map(function (p) { var on = self._curPreset() === p.id; return { tour: 'preset-' + p.id, title: p.title, on: on ? 'true' : 'false', pick: function () { self._applyPreset(p.id); } }; });
+  var arrPresets = this._presets().map(function (p) { var on = self._curPreset() === p.id; return { tour: 'arr-preset-' + p.id, vtour: 'preset-' + p.id, title: p.title, on: on ? 'true' : 'false', pick: function () { self._applyPreset(p.id); } }; });
   // the configuration page (GD7) and the model's names (GD11)
   var M = this._model(), cfgRows = this._config().map(function (r) { var q = self._par(r.id); return { tour: 'cfg-' + r.id, key: r.key, value: r.text, markVis: r.differs ? 'visible' : 'hidden', title: q.name + (r.differs ? ': differs from the default, ' + self._cfgValue(q, q.default) : ': the default') }; });
   var namesText = !(M.parameters || []).length ? 'The model declares no parameter names: its parameters are shown by index.' : M.placeholder ? 'Placeholder names: the loaded model\u2019s file declares the names, symbols, units and prior ranges that replace them.' : '';
@@ -555,7 +556,7 @@ renderVals() {
   var sbFields = [{ tour: 'status-subject', text: subj, cls: 'kt-mono kt-ink', title: 'What this layout works on' }];
   if (T) sbFields.push({ tour: 'status-span', text: T.a.toFixed(2) + ' \u2013 ' + T.b.toFixed(2) + ' ' + (L.time.unit || 's'), cls: 'kt-mono', title: 'The time shown' });
   sbFields.push({ tour: 'status-route', text: route === 'hpc' ? 'The HPC' : 'This computer', cls: '', title: 'Where the run is performed' });
-  sbFields.push({ tour: 'status-run', text: run ? 'Run: step ' + (run.i + 1) + ' of ' + run.steps.length : nStale ? nStale + ' of ' + this._steps().length + ' steps stale' : nDone ? nDone + ' of ' + this._steps().length + ' steps done' : 'Not run', cls: '', title: 'The run' });
+  sbFields.push({ tour: 'status-run', text: run ? 'Run: step ' + (run.i + 1) + ' of ' + run.steps.length : (nStale ? nStale + ' of ' + this._steps().length + ' stale' : nDone ? nDone + ' of ' + this._steps().length + ' done' : 'Not run') + (list.length && !nStale ? ', ' + list.length + ' to run' : ''), cls: '', title: 'The run' });
   if (probs.length) sbFields.push({ tour: 'status-problems', text: probs.length + (probs.length > 1 ? ' problems' : ' problem'), cls: '', title: 'Problems: see the Run card' });
   // the popover
   var pop = s.pop && this._P(s.pop.panel) && lay.panels.some(function (q) { return q.id === s.pop.panel; }) ? s.pop : null, box = pop ? this._popBox(pop.kind, pop.panel, lay) : null, pp = pop ? this._P(pop.panel) : null, stP = pop ? stAll[pop.panel] : null;
@@ -565,7 +566,7 @@ renderVals() {
   return {
     rootCls: 'kt pal-' + this._pal() + (this._font() === 'Lora' ? ' font-lora' : '') + (this._motion() ? '' : ' kt-calm'), setRoot: function (el) { self._root = el; }, onKey: function (e) { self._onKey(e); },
     subjOn: !!(L.topbar && L.topbar.subject), subjOpts: (L.topbar && L.topbar.subject ? L.topbar.subject.options : []).map(function (o) { return { v: o.id, label: o.name, sel: self._subj() === o.id }; }), subjSet: function (e) { self.setState({ subj: e.target.value, tipP: null, pop: null }); }, subjName: L.topbar && L.topbar.subject ? L.topbar.subject.name || 'Recording' : '',
-    tName: L.name, topItems: (L.topbar && L.topbar.items || []).map(function (q, i) { return { tour: q.tour || ('top-item-' + i), text: q.text, title: q.title || '' }; }),
+    tName: L.name, topItems: (L.topbar && L.topbar.items || []).map(function (q, i) { var keep = q.keep || q.tour === 'model-name' || q.tour === 'rec-name'; return { tour: q.tour || ('top-item-' + i), text: q.text, title: (q.title ? q.title + ': ' : '') + q.text, shrink: keep ? '0.15' : '1' }; }),
     topLinks: (L.topbar && L.topbar.links || []).map(function (q) { return { tour: q.tour || ('link-' + q.href.replace(/\.dc\.html$/, '').toLowerCase()), href: q.href, label: q.label, title: q.title || q.label }; }),
     layerName: this._layer().charAt(0).toUpperCase() + this._layer().slice(1),
     setOn: !!s.setOn, toggleSet: function () { var on = !s.setOn; self.setState({ setOn: on, pop: null, rp: false }); if (on) self._refocus('#settings-layer-' + self._layer()); }, setGear: function (el) { self._gear = el; },
@@ -585,10 +586,10 @@ renderVals() {
     rmOn: this._rmOn(), rmFolded: this._rmFolded(), rmW: rmW, rmMin: G.rmMin, rmMax: G.rmMax, rmAria: L.name + ' menu', rmhCls: 'kt-rmh' + (s.dragKey === 'rmw' ? ' kt-drag' : ''), rmh: this._rmHandlers(),
     rmFold: function () { self.setState({ rmFold: true }); }, rmUnfold: function () { self.setState({ rmFold: false, page: null }); },
     runCardH: cardH.run ? cardH.run + 'px' : 'auto', cs0: this._cardSplit('run', 'Height of the Run card'), lcards: lcards, viewCardH: 'auto',
-    routes: routes, runDis: runDis, runTitle: runTitle, runLabel: route === 'hpc' ? 'Run on the HPC' : 'Run', runGo: function () { self._runGo(); }, stepsLabel: list.length + ' of ' + this._steps().length + ' steps',
+    routes: routes, runDis: runDis, runTitle: runTitle, runLabel: route === 'hpc' ? 'Run on the HPC' : 'Run', runGo: function () { self._runGo(); }, stepsLabel: list.length ? list.length + ' of ' + this._steps().length + ' to run' : nDone === this._steps().length ? 'all ' + nDone + ' done' : 'nothing to run',
     rpOn: !!s.rp, rpToggle: function () { self.setState({ rp: !s.rp, pop: null, rmFold: false }); }, progOn: !!run, progPct: progPct, progLabel: run ? 'Computing' : '',
     probOn: probs.length > 0, probLabel: probs.length + (probs.length > 1 ? ' problems' : ' problem') + (refuse ? '' : ': advice'), probOpen: function () { self.setState({ rp: true, probOpen: probs[0].id }); self._refocus('#problems button'); },
-    vPanels: vPanels, exOn: !!L.example, exName: L.example ? L.example.name : '', exOpts: L.example ? L.example.options.map(function (o) { return { label: o.label, on: self._ex() === o.id ? 'true' : 'false', pick: function () { self.setState({ ex: o.id }); } }; }) : [],
+    vPanels: vPanels, exOn: !!L.example, exName: L.example ? L.example.name : '', exOpts: L.example ? L.example.options.map(function (o) { return { tour: 'example-' + o.id, label: o.label, on: self._ex() === o.id ? 'true' : 'false', pick: function () { self.setState({ ex: o.id }); } }; }) : [],
     sbTour: !!s.tour, sbTourText: 'tutorial', sbFields: sbFields, busy: !!run, setBarSpin: this._spRef('bar'), barSpinVis: run ? 'visible' : 'hidden',
     popOn: !!(pop && box), popClose: function () { self._closePop(); }, popId: pop ? 'pop-' + pop.kind + '-' + pop.panel : '', popTour: pop ? 'pop-' + pop.kind : '', popTitle: pop ? ({ info: pp.title, params: 'Parameters: ' + pp.title, status: self._stName(stP ? stP.kind : 'ok'), more: 'View: ' + pp.title })[pop.kind] : '',
     popX: box ? box.x : 0, popY: box ? box.y : 0, popW: box ? box.w : 0, popH: box ? box.h : 0, popKey: function () {}, setPop: function (el) { self._popEl = el; if (el && el.querySelector && self._popFrom) { var f = el.querySelector('button, input'); self._popFrom = null; if (f && f.focus) f.focus(); } },
@@ -719,4 +720,12 @@ kitSetView(pid, oid, v) { var m = this._moreOpt(pid, oid); if (!m) return; var o
   this.setState(function (st) { var M = JSON.parse(JSON.stringify((st || {}).more || {})); M[pid] = M[pid] || {}; M[pid][oid] = v; return { more: M }; }); }
 _moreAsRow(ref) { var self = this, k = ref.split('.'), pid = k[0], oid = k[1], m = this._moreOpt(pid, oid); if (!m) return null; var S = this._S(pid);
   return { tour: 'cardmore-' + pid + '-' + oid, name: m.name, value: this._viewVal(pid, oid), options: m.options.map(function (o) { return { v: o.v, label: o.label, dis: function () { return !!(o.dis && o.dis(S)); }, title: o.title }; }), set: function (v) { self.kitSetView(pid, oid, v); } }; }
+// added 2026-12-02 (3): a field's scale (the ramp used, its ends, the centre of a diverging one, the label) and its contours in the legend
+_fieldLegend(pid) { var p = this._P(pid); if (!p || !p.view) return []; var sp = this._viewSpec(pid); if (!sp || !sp.field) return []; var F = sp.field, C = this._C(), D = this._lib().D, div = F.ramp === 'div';
+  var stops = div ? C.divStops : C.seqStops, mid = div ? (F.center !== undefined ? F.center : (F.lo + F.hi) / 2) : null, tk = div ? [F.lo, mid, F.hi] : [F.lo, (F.lo + F.hi) / 2, F.hi];
+  function grad(a) { return 'linear-gradient(90deg, ' + a.join(', ') + ')'; } var h = Math.floor(stops.length / 2);
+  var bar = { notBar: false, isBar: true, hasMid: div, lo: D.fmt(F.lo, tk), mid: div ? D.fmt(mid, tk) : '', hi: D.fmt(F.hi, tk), label: F.label || F.unit || F.name || '', grad1: grad(div ? stops.slice(0, h + 1) : stops), grad2: div ? grad(stops.slice(h)) : '',
+    title: (F.name || 'field') + ': ' + D.fmt(F.lo, tk) + ' to ' + D.fmt(F.hi, tk) + (F.unit ? ' ' + F.unit : ''), name: '', color: '', cls: 'kt-lgi kt-lgr', enter: function () {}, leave: function () {} };
+  var out = [bar]; (F.contours || []).forEach(function (lv) { out.push({ notBar: true, isBar: false, hasMid: false, lo: '', mid: '', hi: '', label: '', grad1: '', grad2: '', title: 'contour at ' + D.fmt(lv, tk), name: 'level ' + D.fmt(lv, tk), color: C.ink, cls: 'kt-lgi kt-lgl', enter: function () {}, leave: function () {} }); });
+  return out; }
 }
