@@ -50,12 +50,17 @@ def scenario(li):
                 st.append(S(ps + '-more-' + p, click='tour:more-' + p)); st.append({'name': 'x', 'key': 'Escape'})
         if ps == 'verdict':
             st.append(S('window-selected', eval="%s.kitSelect(['w18'],'set')" % I))
+            st.append(S('window-detail', click='tour:tool-windows-detail')); st.append({'name': 'x', 'key': 'Escape'})
+            st.append(S('marginals-scrolled', eval="(function(){var c=%s;c._scrollBy('marginals',400);c.setState({});return 1})()" % I))
             st.append(S('marginals-selected', eval="%s.kitSelect(['g_AMPA','tau_w','C_m'],'set')" % I)); st.append({'name': 'clear', 'eval': "%s.kitSelect([],'set')" % I})
         if ps == 'structure':
+            st.append(S('pairs-chooser', click='tour:tool-pairs-pick')); st.append({'name': 'x', 'key': 'Escape'})
             st.append(S('pairs-all', eval="%s.setState({more:{pairs:{pick:'all'}}})" % I))
+            st.append(S('pairs-expanded', click='tour:expand-pairs')); st.append({'name': 'unexpand', 'click': 'tour:expand-pairs'})
             st.append(S('pairs-enlarged', eval="(function(){var c=%s,o=c._results().draws.order;c.setState({more:{pairs:{pick:'corr',n:6}},hov:'cell:'+o[3]+','+o[1]});return 1})()" % I))
             st.append({'name': 'unhover', 'eval': "%s.setState({hov:null})" % I})
         if ps == 'conditional':
+            st.append(S('cond-chooser', click='tour:tool-cond-pick')); st.append({'name': 'x', 'key': 'Escape'})
             st.append(S('cond-all', eval="%s.setState({more:{cond:{pick:'all'}}})" % I))
             st.append(S('cond-enlarged', eval="(function(){var c=%s,o=c._results().draws.order;c.setState({more:{cond:{pick:'all'}},hov:'cell:'+o[3]+','+o[1]});return 1})()" % I))
             st.append({'name': 'unhover', 'eval': "%s.setState({hov:null})" % I})

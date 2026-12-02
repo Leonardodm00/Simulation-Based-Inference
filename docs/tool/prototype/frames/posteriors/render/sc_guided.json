@@ -186,6 +186,22 @@
    "eval": "window.__dc.inst.kitSelect(['w18'],'set')"
   },
   {
+   "name": "window-detail",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:tool-windows-detail"
+  },
+  {
+   "name": "x",
+   "key": "Escape"
+  },
+  {
+   "name": "marginals-scrolled",
+   "screenshot": true,
+   "audit": true,
+   "eval": "(function(){var c=window.__dc.inst;c._scrollBy('marginals',400);c.setState({});return 1})()"
+  },
+  {
    "name": "marginals-selected",
    "screenshot": true,
    "audit": true,

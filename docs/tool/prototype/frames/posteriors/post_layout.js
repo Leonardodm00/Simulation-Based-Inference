@@ -196,6 +196,7 @@ function kitLayout(kit) {
           sources: [{ tag: 'kb', text: 'Deistler et al., practical guide, sec. 3.4 "Checking for model misspecification" (out-of-distribution detection in the embedding\u2019s space).' }, { tag: 'kb', text: 'Schmitt et al., sec. 3.4, Fig. 8a.' }, { tag: 'docs', text: 'The pipeline\u2019s gate (npe_misspec.py) and its size band (ev_rec_metrics.py, R9 and R10).' }] } },
       // -------------------------------------------------------------- the marginals
       { id: 'marginals', title: 'Marginals', shape: 'free', step: 'summaries', params: ['bins'], selects: true,
+        contentHeight: function () { return 20 + 36 + P * 15; },
         count: function (S) { var n = MOD.filter(function (m) { return S.sel[m.id]; }).length; return n ? n + ' selected' : null; },
         more: [{ id: 'order', name: 'Order', options: [{ v: 'contr', label: 'By contraction' }, { v: 'model', label: 'As the model lists them' }], default: 'contr' }, COORD],
         status: function (S) { return markOf(S); },

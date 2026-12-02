@@ -79,6 +79,25 @@ REF.configs.forEach((cf, ci) => ['well', 'mis'].forEach(ex => {
   cp.setState({ more: { pairs: { pick: 'all' } } }); F.render(cp, 'pairs all'); need(cp._P('pairs').count(cp._S('pairs')) === '23 parameters', 'V14.2: all 23 parameters');
   cp.kitSelect([D.model[2].id, D.model[5].id, D.model[9].id], 'set'); cp.setState({ more: { pairs: { pick: 'sel' } } }); F.render(cp, 'pairs sel'); need(cp._P('pairs').count(cp._S('pairs')) === '3 parameters', 'V14.2: those selected in the marginals');
   cp.setState({ more: { pairs: { pick: 'all' } }, hov: 'cell:5,3' }); F.render(cp, 'pairs inset'); need((cp._axRec.pairs.axes || []).length >= 3, 'V14.2: the enlarged cell drawn with its axes');
+  // the parameters' chooser (V14.2, kit popovers): after a run its list holds every parameter, ordered by contraction
+  { const PP = cp._LP('pick-pairs'), api = cp._kitApi(), rows = () => PP.blocks[2].rows(cp._S()), btn = id => PP.blocks[1].buttons.filter(b => b.id === id)[0], cnt = () => cp._P('pairs').count(cp._S('pairs'));
+    need(rows().length === 23 && rows().map(r => r.id).join() === cp._results().draws.order.map(j => D.model[j].id).join(), 'V14.2: the chooser lists the 23 parameters by contraction, names from the model');
+    btn('all').do(api); F.render(cp); need(cnt() === '23 parameters' && rows().every(r => r.value === 'shown'), 'V14.2: All');
+    btn('none').do(api); F.render(cp); need(cnt() === '0 parameters' && /0 of 23/.test(PP.blocks[0].text(cp._S())), 'V14.2: None');
+    need(/Choose two/.test(cp._P('pairs').info.result(cp._S('pairs')) + '') || /parameter chosen/.test(cp._P('pairs').info.result(cp._S('pairs')) + ''), 'V14.2: with fewer than two the panel asks for two');
+    rows()[0].onClick(api, {}); rows()[3].onClick(api, {}); F.render(cp); need(cnt() === '2 parameters', 'V14.2: a click in the list toggles a parameter');
+    btn('corr').do(api); F.render(cp); const n0 = +cnt().split(' ')[0]; btn('more').do(api); F.render(cp); need(+cnt().split(' ')[0] > n0, 'V14.2: the most correlated n, n up');
+    btn('fewer').do(api); btn('fewer').do(api); F.render(cp); need(+cnt().split(' ')[0] < n0, 'V14.2: n down');
+    const nPrev = +cnt().split(' ')[0]; rows()[5].onClick(api, {}); F.render(cp); need(Math.abs(+cnt().split(' ')[0] - nPrev) === 1, 'V14.2: a click from "the most correlated" starts from those shown and toggles one');
+    need(cp._S().views.pairs.pick === 'sel', 'V14.2: the choice is then "those chosen"'); }
+  // the window's detail beside the windows panel, after a run: trace and posterior with hit regions
+  { const cw = F.mk({ layer: 'standard' }); F.render(cw); run(cw); cw.kitSelect(['w7'], 'set'); F.render(cw); const v = cw.renderVals(), pv = v.panels.filter(x => x.id === 'windows')[0], tv = pv.tools.filter(x => x.tour === 'tool-windows-detail')[0];
+    tv.toggle(); const R = F.render(cw, 'detail'); need(R.rendered.has('lpop-win-detail') && (cw._hits['pb-win-detail-1'] || []).length >= 5, 'V14.5: the window\'s detail draws its trace and posterior beside the windows panel');
+    need(/window \d+ of subregion \d+, [\d.]+ s, gate p [\d.]+/.test(cw._LP('win-detail').blocks[0].text(cw._S())), 'the detail names the window and its gate p'); }
+  // the marginals of 23 parameters scroll inside their box when it is short (kit contentHeight, after a run)
+  { const cm = F.mk({ layer: 'standard' }); F.render(cm); run(cm); F.render(cm); const m = cm._scrollMax('marginals'), bh = cm._size('marginals').h;
+    if (bh < 20 + 36 + 23 * 15) { need(m > 0, 'marginals taller than their box scroll'); const h0 = cm._hits.marginals.length; cm._scrollBy('marginals', 1e9); F.render(cm); need(cm._tall.marginals.off === m, 'marginals scroll to their end');
+      need(cm._hits.marginals.every(h => h.y1 >= 0 && h.y0 <= bh) && h0 > 0, 'marginals: hit regions only for the visible rows'); } else need(m === 0, 'marginals fit their box: no scrolling'); }
   // the conditional panels (V14.5)
   const cc = F.mk({ layer: 'standard', preset: 'conditional' }); F.render(cc); run(cc); F.render(cc); need(cc._status('cond').kind === 'ok' && /density on a grid/.test(cc._status('cond').reason), 'V14.5: the conditionals\' status says what they need and how they were computed');
   cc._setParam('cond_point', 'draw'); cc._setParam('cond_draw', 123); F.render(cc); need(cc._status('cond').kind === 'stale', 'GD4: a changed conditioning point marks the conditionals stale');

@@ -49,8 +49,16 @@ The generated data and the frame are not in the repository.
 - The correlations (pairs, matrix, conditional matrix) are taken in z = logit(u), where the conditional ones are exact
   in closed form; the stiff and sloppy directions in ln(value) where a prior's range is positive, else the value over
   the range's width.
-- The pairs' and the conditionals' parameters are chosen in their view options (the most correlated n, those selected
-  in Marginals, all); a cell is enlarged with its axes by a click (drawn in the picture's corner).
+- The pairs' and the conditionals' parameters are chosen in a list beside the panel (the kit's tool and popover, kit
+  2026-12-02 (2); a companion when the panel is expanded): All, None, "most correlated" with n - 1 / n + 1, and a click
+  on a row toggles one parameter (from the set shown); the same choice stands in the panel's view options. A click in
+  the list sets the shared selection, so Marginals shows the same parameters selected. The list is not searchable (the
+  kit's list block has no filter). A cell is enlarged with its axes by a click (drawn in the picture's corner).
+- The windows panel's tool opens the selected window's detail beside it (trace, posterior, gate p); before a run, its
+  trace only. The marginals of 23 parameters scroll inside a short box (`contentHeight`).
+- The steps fall in two groups, "Inference" (windows, draws, summaries, conditionals) and "Checks" (the gate, the
+  predictive check). The recording stays a top-bar item: the data hold one recording, and the kit's subject chooser
+  needs two or more.
 - Per-item flags (windows, features, networks) are a flag icon on the item with the reason in its hover and focus text.
 - The posterior predictive check is made at one reference window (window 8 of subregion 2) from simulations stored by
   the script; it is a step of the HPC route only.
