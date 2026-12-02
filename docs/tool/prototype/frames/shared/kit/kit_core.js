@@ -734,7 +734,7 @@ _fieldLegend(pid) { var p = this._P(pid); if (!p || !p.view) return []; var sp =
   function grad(a) { return 'linear-gradient(90deg, ' + a.join(', ') + ')'; } var h = Math.floor(stops.length / 2);
   var bar = { notBar: false, isBar: true, hasMid: div, lo: D.fmt(F.lo, tk), mid: div ? D.fmt(mid, tk) : '', hi: D.fmt(F.hi, tk), label: F.label || F.unit || F.name || '', grad1: grad(div ? stops.slice(0, h + 1) : stops), grad2: div ? grad(stops.slice(h)) : '',
     title: (F.name || 'field') + ': ' + D.fmt(F.lo, tk) + ' to ' + D.fmt(F.hi, tk) + (F.unit ? ' ' + F.unit : ''), name: '', color: '', cls: 'kt-lgi kt-lgr', enter: function () {}, leave: function () {} };
-  var out = [bar]; (F.contours || []).forEach(function (lv) { out.push({ notBar: true, isBar: false, hasMid: false, lo: '', mid: '', hi: '', label: '', grad1: '', grad2: '', title: 'contour at ' + D.fmt(lv, tk), name: 'level ' + D.fmt(lv, tk), color: C.ink, cls: 'kt-lgi kt-lgl', enter: function () {}, leave: function () {} }); });
+  var out = [bar]; (F.contours || []).forEach(function (lv) { out.push({ notBar: true, isBar: false, hasMid: false, lo: '', mid: '', hi: '', label: '', grad1: '', grad2: '', title: 'contour at ' + D.fmt(lv, [0, lv]), name: 'level ' + D.fmt(lv, [0, lv]), color: C.ink, cls: 'kt-lgi kt-lgl', enter: function () {}, leave: function () {} }); });
   return out; }
 // added 2026-12-02 (3): the narrowest a panel's head may be (title, count, dimension control, tools and the five buttons)
 _headMin(pid) { var p = this._P(pid); return 11 + 110 + (p.count ? 70 : 0) + (p.view ? 96 : 0) + 28 * (5 + Math.min(3, (p.tools || []).length)) + 12; }
