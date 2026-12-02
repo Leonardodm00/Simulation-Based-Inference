@@ -1,9 +1,15 @@
-"""Generates Builder.dc.html: the model builder (D-195, D-199; reworked for D-232: two modes, Search ranges and Model, and the settings menu) as a canvas frame.
+"""Generates the model builder (D-195, D-199; D-232: two modes, Search ranges and Model; D-250 V19: two looks) as canvas frames:
+Builder.dc.html ("own look": the page's glass tiles and chips) and Builder-Kit.dc.html ("kit look": the kit's top bar, buttons,
+chips, segments, cards and type), from ONE set of sources; the switch is BUILDER_LOOK (own, kit; unset: both). Both looks take
+the kit's shared parts (shared/kit/kit_parts.js, inlined unchanged): the settings menu, the Viewer link and the Layouts menu
+(kitTopbar), the information "i" (the kit's drawing), the status marks, Problems, the tutorials' list and coach card, the
+formatter (kit_draw.js), the focus ring and sentence-case headings (D-246 U3 to U13).
 The 3-D engine (engine_*.js) and the architecture port (arch.js) are inlined into the component class; Three.js r187 is
 loaded from the canvas asset uploaded on 2026-11-28.  Usage: python3 gen_builder.py [<out_dir> [<explain.json>]]; BUILDER_OUT names the work folder (tours in, frame out)"""
 import json
 import os
 import re
+import subprocess
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__)) + '/'          # this folder: the sources
@@ -12,6 +18,16 @@ THREE_URL = '/_blob/17c0a0dc284869b7baed0a48de8ee9ee'
 WORK = os.environ.get('BUILDER_OUT', '/home/claude/work/frames_d232/build')   # generated, not in the repository
 OUT = sys.argv[1] if len(sys.argv) > 1 else WORK + '/project'
 SHARED = PROTO + 'frames/shared/'
+sys.path.insert(0, SHARED + 'kit')
+import kit_build  # noqa: E402
+LOOK = os.environ.get('BUILDER_LOOK')
+if LOOK is None:              # both looks, one run each, from the same sources
+    for lk in ('own', 'kit'):
+        r = subprocess.run([sys.executable] + sys.argv, env=dict(os.environ, BUILDER_LOOK=lk))
+        if r.returncode:
+            sys.exit(r.returncode)
+    sys.exit(0)
+assert LOOK in ('own', 'kit'), LOOK
 # the explanations' texts (D-202): an optional second argument, else texts/explain.json if it exists, else the stub
 if len(sys.argv) > 2:
     EXPLAIN = sys.argv[2]
@@ -37,7 +53,7 @@ xdb = json.dumps(json.load(open(EXPLAIN, encoding='utf8')), ensure_ascii=False, 
 names = json.dumps(json.load(open(SHARED + 'names.json', encoding='utf8')), ensure_ascii=False, separators=(',', ':'))
 for t in (xdb, names):
     assert '{{' not in t and '</' not in t and '\u2028' not in t, 'a text cannot be inlined'
-logic = read('frame_logic.js').replace('/*ARCH*/', arch).replace('/*ENGINE*/', engine).replace('/*SPACEMETHODS*/', space_methods)
+logic = read('frame_logic.js').replace('/*PARTS*/', read('frame_parts.js').split('// ASCII only.\n', 1)[1].rstrip()).replace('/*ARCH*/', arch).replace('/*ENGINE*/', engine).replace('/*SPACEMETHODS*/', space_methods)
 logic = logic.replace('/*EXPLAIN_RT*/', rt).replace('/*EXPLAIN_DB*/', xdb).replace('/*NAMES*/', names)
 TOURS_PATH = WORK + '/tours/builder.tours.json'   # written by tours_src.py
 trt = open(SHARED + 'tour_rt.js', encoding='utf8').read()
@@ -50,25 +66,66 @@ for tok in ('/*EXPLAIN_RT*/', '/*EXPLAIN_DB*/', '/*NAMES*/', '/*TOUR_RT*/', '/*T
 for bad in ('{{', '</script'):
     assert bad not in logic, 'the logic contains %r' % bad
 
-PALS = {
-    'forest': dict(ground='#F5EFEA', surface='#FBF8F5', line='#DCCFC5', ink='#0F4454', muted='#47656E', accent='#0F4454',
-                   on='#F5EFEA', flag='#A6461C', glass='rgba(251,248,245,.82)', hair='rgba(15,68,84,.10)',
-                   hair2='rgba(15,68,84,.24)', sel='rgba(15,68,84,.08)', shadow='0 12px 40px rgba(15,68,84,.10)'),
-    'teal': dict(ground='#F5EFEA', surface='#FBF8F5', line='#DCCFC5', ink='#3F3838', muted='#5F5A57', accent='#1A6B67',
-                 on='#FFFFFF', flag='#AE3F2C', glass='rgba(251,248,245,.82)', hair='rgba(63,56,56,.10)',
-                 hair2='rgba(63,56,56,.24)', sel='rgba(26,107,103,.10)', shadow='0 12px 40px rgba(63,56,56,.10)'),
-    'rose': dict(ground='#000000', surface='#121212', line='#2C2C2C', ink='#F4ECEC', muted='#BBAAC0', accent='#E9BCB9',
-                 on='#000000', flag='#ED9E59', glass='rgba(14,14,14,.70)', hair='rgba(244,236,236,.09)',
-                 hair2='rgba(244,236,236,.24)', sel='rgba(233,188,185,.12)', shadow='0 12px 48px rgba(0,0,0,.55)'),
-    'olive': dict(ground='#000000', surface='#121212', line='#2C2C2C', ink='#ECE9E2', muted='#BDB7AB', accent='#8A9A5B',
-                  on='#000000', flag='#E27D60', glass='rgba(14,14,14,.70)', hair='rgba(236,233,226,.09)',
-                  hair2='rgba(236,233,226,.24)', sel='rgba(138,154,91,.16)', shadow='0 12px 48px rgba(0,0,0,.55)'),
-}
-pal_css = '\n'.join('.pal-%s{--ground:%s;--surface:%s;--line:%s;--ink:%s;--muted:%s;--accent:%s;--on-accent:%s;--flag:%s;'
-                    '--glass:%s;--hair:%s;--hair2:%s;--sel:%s;--shadow:%s}' % (k, v['ground'], v['surface'], v['line'],
-                    v['ink'], v['muted'], v['accent'], v['on'], v['flag'], v['glass'], v['hair'], v['hair2'], v['sel'], v['shadow'])
-                    for k, v in PALS.items())
+GLASS = {'forest': 'rgba(251,248,245,.82)', 'teal': 'rgba(251,248,245,.82)', 'rose': 'rgba(14,14,14,.70)', 'olive': 'rgba(14,14,14,.70)'}
+pal_css = '\n'.join('.pal-%s{--glass:%s}' % kv for kv in GLASS.items())   # the palettes themselves: kit_build.parts_css()
 MONO = "'JetBrains Mono',ui-monospace,monospace"
+# What differs between the two looks (D-250 V19): the shell and the controls' look; nothing of the content. The kit's
+# stylesheet (kit_build.parts_css()) comes first in both; the builder's rules follow; then one of these.
+OWN_CSS = """/* own look: the glass tiles and chips; the kit's parts placed in them */
+.mb-own .mb-set{gap:6px;padding:5px 5px 5px 12px}
+.mb-own .mb-nav{align-items:center}
+.mb-hcnt{display:inline-flex;align-items:center}
+.mb-hcnt .kt-probs{width:auto;margin:0}
+.mb-warn{display:inline-flex;align-items:center;gap:6px}
+.mb-wico{display:inline-flex;margin:0 0 0 -6px}
+.mb-wico:empty{display:none}
+.pb-h0{margin-top:2px}"""
+KIT_CSS = """/* kit look: the kit's top bar (kitTopbar), cards, buttons, chips, segments, fields and type (kt- classes in the markup);
+   the panels keep their places, so that the drawing's free view, and with it the drawing, is the same as in the own look */
+.mb-kit{font-size:13px}
+.mb-kit .mb-kbar{position:absolute;top:0;left:0;right:0;z-index:6}
+.mb-kit .mb-left,.mb-kit .mb-right{top:58px;display:block;overflow-y:auto;overflow-x:hidden}
+.mb-kit .mb-left{padding:10px 14px 10px}
+.mb-kit .mb-right{padding:10px 14px 12px}
+.mb-kit .mb-hud,.mb-kit .mb-rleg,.mb-kit .mb-vt{flex-direction:row;overflow:visible}
+.mb-kit .mb-rleg{padding:8px 4px 8px 12px}   /* the same height as the own look's legend: the free view's top, hence the range's framing, is the same */
+.mb-kit .mb-vt{padding:4px;align-items:center}
+.mb-kit .mb-vt .kt-chip{display:inline-flex;align-items:center;gap:6px}
+.mb-kit .mb-kick{display:block;margin:0 0 6px}
+.mb-kit .mb-knote{margin:0 0 8px}
+.mb-kit .mb-kh{margin:2px 0 8px}
+.mb-kit .mb-kv{align-items:center;min-height:28px}
+.mb-kit .mb-kv .mb-ctlr{justify-content:flex-end}
+.mb-kit .mb-kpre{max-height:340px;overflow:auto}
+.mb-kit .mb-kitem{display:grid;grid-template-columns:1fr auto;gap:1px 10px;min-height:34px;padding:4px 6px;height:auto}
+.mb-kit .mb-kitem .mb-itn{font-size:12.5px}
+.mb-kit .mb-its,.mb-kit .mb-itp{font-size:11px}
+.mb-kit .mb-kvalid{color:var(--ink)}
+.mb-kit .mb-kwarn{color:var(--flag);border-color:var(--flag)}
+.mb-kit .rg-numk{width:100%;box-sizing:border-box;text-align:center;min-height:30px}
+.mb-kit .kt-top>.kt-route{flex:none;margin:0}
+.mb-kit .kt-top>.kt-route .kt-seg{flex:none;padding:0 10px}
+.mb-kit .mb-sech{min-height:36px;padding:6px 2px}
+.mb-kit .mb-sect{font-size:12.5px}
+.mb-kit .mb-secs{font-size:11px}
+.mb-kit .rg-name,.mb-kit .mv-n{font-size:12.5px}
+.mb-kit .rg-rov,.mb-kit .mv-v{font-size:12px;color:var(--ink)}
+.mb-kit .rg-sw{font-size:11.5px;min-height:28px;border-radius:4px}
+.mb-kit .rg-held,.mb-kit .rg-st,.mb-kit .mb-prob{font-size:11.5px}
+.mb-kit .rg-ask{border-radius:4px;font-size:12px}
+.mb-kit .rg-row{border-top-style:solid;border-top-color:var(--hair)}
+.mb-kit .rg-track{top:16px;height:2px;border-radius:1px;background:var(--line)}
+.mb-kit .rg-band{top:16px;height:2px;border-radius:1px}
+.mb-kit .rg-codeb{top:22px}
+.mb-kit .rg-r2::-webkit-slider-thumb{width:14px;height:14px;margin-top:10px;border:2px solid var(--surface);box-shadow:0 0 0 1px var(--accent)}
+.mb-kit .rg-r2::-moz-range-thumb{width:10px;height:10px;border:2px solid var(--surface);box-shadow:0 0 0 1px var(--accent)}
+.mb-kit .rg-r2:focus-visible::-webkit-slider-thumb{box-shadow:0 0 0 2px var(--surface),0 0 0 4px var(--accent)}
+.mb-kit .mb-swl{width:14px;height:8px;border-radius:2px}
+.mb-kit .mb-crumbs{margin:-2px 0 8px -4px}
+.mb-kit .mb-card{border-bottom-color:var(--hair)}
+.mb-kit .kt-tip{z-index:4}
+.mb-kit .mb-map{margin-top:6px}
+@media (max-width:1099px){.mb-kit .mb-kbar{position:relative;order:0}.mb-kit .mb-left,.mb-kit .mb-right{top:auto}}"""
 # The page's CSS. Lato 400 and 700 only (G1). Two panels at the sides and the drawing between them from 1100 px up; below,
 # the panels stack under the drawing. Tokens: @MONO@.
 CSS = """body{margin:0}
@@ -92,26 +149,6 @@ sc-if,sc-for{display:contents}
 .mb-chip[aria-disabled="true"]:hover{border-color:var(--hair2)}
 a.mb-chip{text-decoration:none}
 .mb-set{position:relative;display:flex;align-items:center;gap:8px;padding:5px 5px 5px 13px;flex:none}
-.mb-lyr{font-size:13px;color:var(--muted);white-space:nowrap}
-.mb-lyr b{color:var(--ink);font-weight:700}
-.mb-menu{position:absolute;top:calc(100% + 8px);right:0;width:250px;padding:8px;box-sizing:border-box;z-index:12;background:var(--surface);backdrop-filter:none;-webkit-backdrop-filter:none;border-color:var(--hair2);display:flex;flex-direction:column;gap:2px;animation:mbIn .18s ease both}
-.mb-mh{margin:6px 8px 4px;font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
-.mb-mg{display:flex;flex-direction:column;gap:2px}
-.mb-mi{display:flex;align-items:center;gap:10px;width:100%;min-height:38px;padding:0 10px;border:0;border-radius:10px;background:transparent;color:var(--ink);font:inherit;font-size:13.5px;text-align:left;cursor:pointer;box-sizing:border-box}
-.mb-mi:hover{background:var(--sel)}
-.mb-mi:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
-.mb-mi[aria-checked="true"]{font-weight:700}
-.mb-rad{flex:none;width:14px;height:14px;border-radius:50%;border:1.5px solid var(--hair2);box-sizing:border-box;display:grid;place-items:center}
-.mb-mi[aria-checked="true"] .mb-rad{border-color:var(--accent)}
-.mb-mi[aria-checked="true"] .mb-rad::after{content:"";width:6px;height:6px;border-radius:50%;background:var(--accent)}
-.mb-mil{flex:1}
-.mb-tg{flex:none;position:relative;width:34px;height:20px;border-radius:10px;background:var(--hair2);transition:background .2s}
-.mb-tg>span{position:absolute;top:3px;left:3px;width:14px;height:14px;border-radius:50%;background:var(--ground);transition:left .2s}
-.mb-mi[aria-checked="true"] .mb-tg{background:var(--accent)}
-.mb-mi[aria-checked="true"] .mb-tg>span{left:17px}
-.mb-psw{flex:none;width:18px;height:18px;border-radius:50%;border:1px solid var(--hair2);display:grid;place-items:center;box-sizing:border-box}
-.mb-psw>span{width:8px;height:8px;border-radius:50%}
-.mb-msep{height:1px;background:var(--hair);margin:6px 4px}
 .mb-left{position:absolute;top:80px;left:14px;bottom:112px;width:var(--lw);overflow-y:auto;padding:14px 16px 10px;box-sizing:border-box;z-index:2}
 .mb-right{position:absolute;top:80px;right:14px;bottom:112px;width:var(--rw);overflow-y:auto;padding:16px 18px 14px;box-sizing:border-box;z-index:2}
 .mb-hud{position:absolute;left:calc(var(--lw) + 28px);right:calc(var(--rw) + 28px);bottom:14px;min-height:84px;display:flex;align-items:center;gap:8px 20px;padding:10px 18px;flex-wrap:wrap;box-sizing:border-box;z-index:2}
@@ -123,7 +160,7 @@ a.mb-chip{text-decoration:none}
 .mb-swl{width:22px;height:12px;border-radius:3px;border:1.5px solid var(--muted);box-sizing:border-box}
 .mb-swl.hi{border-color:var(--accent)}
 .mb-vt{display:flex;flex-wrap:wrap;justify-content:center;gap:4px;padding:5px;max-width:100%;box-sizing:border-box}
-.mb-kicker{margin:0 0 4px;font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.mb-kicker{margin:0 0 4px;font-size:11px;font-weight:700;color:var(--muted)}
 .mb-note{margin:0 0 10px;font-size:12px;color:var(--muted);line-height:1.45}
 .mb-ctlnote{margin:4px 0 0;font-size:11.5px;line-height:1.4;color:var(--muted)}
 .mb-sec{border-top:1px solid var(--hair);padding:2px 0}
@@ -135,7 +172,7 @@ a.mb-chip{text-decoration:none}
 .mb-seg{border:1px solid var(--hair2);font:inherit;font-size:12.5px;padding:0 11px;min-height:34px;border-radius:9px;cursor:pointer;transition:background .25s,color .25s,border-color .25s}
 .mb-h2{margin:2px 0 10px;font-size:21px;font-weight:700;letter-spacing:-.015em;line-height:1.25}
 .mb-h3{margin:2px 0 6px;font-size:17px;font-weight:700;letter-spacing:-.01em;line-height:1.3}
-.mb-dl{margin:13px 0 3px;font-size:11px;font-weight:700;letter-spacing:.07em;text-transform:uppercase;color:var(--muted)}
+.mb-dl{margin:13px 0 3px;font-size:11px;font-weight:700;color:var(--muted)}
 .mb-dlr{display:flex;align-items:center;justify-content:space-between;gap:8px}
 .mb-dlr .mb-dl{margin:9px 0 3px}
 .mb-dp{margin:0;font-size:13.5px;line-height:1.55}
@@ -155,23 +192,19 @@ a.mb-chip{text-decoration:none}
 .mb-rfoot{margin-top:14px;display:flex;flex-wrap:wrap;gap:8px}
 .mb-draft{margin:12px 0 0;font-size:11px;line-height:1.45;color:var(--muted)}
 .mb-hb{display:flex;flex-direction:column;gap:1px;min-width:0}
-.mb-hk{margin:0;font-size:10.5px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.mb-hk{margin:0;font-size:10.5px;font-weight:700;color:var(--muted)}
 .mb-hv{margin:0;font-size:24px;font-weight:700;letter-spacing:-.02em;font-family:@MONO@;color:var(--accent)}
 .mb-hm{margin:0;font-size:14px;font-family:@MONO@}
 .mb-hs{margin:0;font-size:11.5px;color:var(--muted)}
 .mb-hwide{flex:1}
 .mb-warn{border:1px solid var(--flag);color:var(--flag);background:transparent;font:inherit;font-size:13px;font-weight:700;padding:0 14px;min-height:38px;border-radius:11px;cursor:pointer}
-.mb-hprob{display:inline-flex;align-items:center;border:1px solid var(--flag);color:var(--flag);border-radius:11px;padding:0 14px;min-height:38px;font-size:13px;font-weight:700}
 .mb-tip{position:absolute;z-index:4;pointer-events:none;padding:7px 11px;border-radius:10px;background:var(--glass);border:1px solid var(--hair2);font-size:12.5px;white-space:nowrap;backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);box-shadow:var(--shadow);animation:mbIn .18s ease both}
 .mb-err{position:absolute;left:calc(50% + (var(--lw) - var(--rw)) / 2);top:50%;transform:translate(-50%,-50%);width:max-content;max-width:calc(100% - var(--lw) - var(--rw) - 80px);box-sizing:border-box;margin:0;padding:12px 16px;border-radius:12px;background:var(--glass);border:1px solid var(--flag);color:var(--flag);font-size:13px;line-height:1.45;z-index:1}
 sub,sup{font-size:.72em;line-height:0}
-button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+button:focus-visible,a:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
 @keyframes mbIn{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
 .mb-left::-webkit-scrollbar,.mb-right::-webkit-scrollbar{width:8px}
 .mb-left::-webkit-scrollbar-thumb,.mb-right::-webkit-scrollbar-thumb{background:var(--hair2);border-radius:4px}
-.mb-i{flex:none;width:38px;height:38px;margin:-4px 0;padding:0;border:0;border-radius:50%;background:transparent;color:var(--muted);display:inline-grid;place-items:center;cursor:pointer;transition:color .2s}
-.mb-i:hover{color:var(--accent)}
-.mb-ib{width:17px;height:17px;border-radius:50%;border:1px solid currentColor;display:grid;place-items:center;font-size:11px;font-weight:700;font-style:italic;font-family:Georgia,serif;line-height:1}
 .mb-prob{margin:6px 0 0;font-size:11.5px;line-height:1.45}
 .mb-card{padding:0 0 14px;margin-bottom:14px;border-bottom:1px solid var(--hair)}
 .mb-valid{margin:0 0 4px;font-size:13.5px;font-weight:700;line-height:1.45}
@@ -187,7 +220,7 @@ button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .mb-sep{color:var(--muted);font-size:12px}
 /* the ranges (D-232 V4.2): one grid per row -- the name, then the minimum, the slider with two heads, the maximum */
 .rg-grp{border-top:1px solid var(--hair)}
-.rg-sub{margin:10px 0 0;font-size:11px;font-weight:700;letter-spacing:.07em;text-transform:uppercase;color:var(--muted)}
+.rg-sub{margin:10px 0 0;font-size:11px;font-weight:700;color:var(--muted)}
 .rg-row{padding:8px 0 10px;border-top:1px dashed var(--hair)}
 .rg-row:has(.rg-rov){padding:3px 0}
 .rg-sub+.rg-row,.rg-rows>.rg-row:first-child{border-top:0}
@@ -207,7 +240,7 @@ button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .rg-body1{grid-template-columns:62px minmax(0,1fr)}
 .rg-num{width:100%;box-sizing:border-box;min-height:34px;border:1px solid var(--hair2);border-radius:8px;background:transparent;color:var(--ink);font-family:@MONO@;font-size:12.5px;padding:0 7px;text-align:center}
 .rg-num:hover{border-color:var(--accent)}
-.rg-num:focus-visible,.rg-num:focus{outline:2px solid var(--accent);outline-offset:1px}
+.rg-num:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
 .rg-held{font-size:12px;color:var(--muted)}
 .rg-dual{position:relative;height:34px}
 .rg-track{position:absolute;left:9px;right:9px;top:15px;height:4px;border-radius:2px;background:var(--hair2);pointer-events:none}
@@ -231,29 +264,7 @@ button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .rg-ask{display:flex;flex-wrap:wrap;align-items:center;gap:6px;width:100%;padding:8px 10px;border-radius:10px;background:var(--sel);font-size:12.5px;box-sizing:border-box}
 .rg-ask>span{flex:1 1 100%}
 .pb{margin:0 0 14px}
-.pb-h{display:flex;align-items:baseline;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:6px}
-.pb-t{margin:0;font-size:15px;font-weight:700}
-.pb-n{display:inline-block;min-width:20px;padding:0 6px;margin-left:4px;border-radius:9px;background:var(--sel);font-family:@MONO@;font-size:12px;text-align:center}
-.pb-sub{font-size:11.5px;color:var(--muted)}
 .pb-none{margin:0;font-size:12.5px;line-height:1.45;color:var(--accent)}
-.pb-row{border-top:1px solid var(--hair)}
-.pb-btn{display:grid;grid-template-columns:18px minmax(0,1fr);gap:8px;width:100%;padding:8px 2px;border:0;background:transparent;color:var(--ink);font:inherit;text-align:left;cursor:pointer;min-height:42px;box-sizing:border-box}
-.pb-btn:hover{background:var(--sel)}
-.pb-mark{margin-top:2px}
-.pb-txt{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 8px;min-width:0}
-.pb-name{font-size:13px;font-weight:700}
-.pb-sev{font-size:10.5px;letter-spacing:.05em;text-transform:uppercase;color:var(--muted)}
-.pb-line{flex:1 1 100%;font-size:12px;line-height:1.4;color:var(--muted);overflow-wrap:anywhere}
-.pb-open{padding:0 2px 10px 28px}
-.pb-dl{margin:8px 0 2px;font-size:10.5px;font-weight:700;letter-spacing:.07em;text-transform:uppercase;color:var(--muted)}
-.pb-p{margin:0;font-size:12.5px;line-height:1.5}
-.pb-code{margin:0;font-family:@MONO@;font-size:11px;line-height:1.45;color:var(--muted);overflow-wrap:anywhere}
-.pb-src{margin:6px 0 0;font-family:@MONO@;font-size:10.5px;color:var(--muted);overflow-wrap:anywhere}
-.pb-link{border:0;background:none;padding:6px 0;min-height:30px;color:var(--accent);font:inherit;font-size:12.5px;text-decoration:underline;cursor:pointer}
-.pb-hows{margin:2px 0 0;padding-left:18px;font-size:12.5px;line-height:1.45}
-.pb-hows li{margin:4px 0}
-.pb-hows li>span{display:block}
-.pb-fix{margin-top:4px;min-height:34px;font-size:12px}
 .tr{margin:0 0 12px}
 .tr-nums{margin-top:2px}
 .tr-row{cursor:help}
@@ -262,7 +273,7 @@ button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .rg-sgt{font-size:11px;color:var(--muted)}
 .rg-sg{display:inline-flex;align-items:baseline;gap:6px;border:1px dashed var(--hair2);background:transparent;color:var(--ink);font:inherit;border-radius:9px;padding:0 9px;min-height:30px;cursor:pointer}
 .rg-sg:hover{border-color:var(--accent);background:var(--sel)}
-.rg-sgk{font-size:10.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--accent)}
+.rg-sgk{font-size:10.5px;font-weight:700;color:var(--accent)}
 .rg-sgl{font-family:@MONO@;font-size:12px}
 .rg-why{margin:4px 0 0;font-size:11px;line-height:1.4;color:var(--muted)}
 .rg-fix{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;font-size:12.5px;padding:6px 0;border-bottom:1px solid var(--hair)}
@@ -279,17 +290,6 @@ button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .mb-celld{width:4px;height:4px;border-radius:50%}
 .mb-mapx{display:flex;justify-content:space-between;margin:4px 0 0 17px;font-size:10px;color:var(--muted);font-family:@MONO@}
 .mb-view{position:absolute;left:calc(var(--lw) + 28px);right:calc(var(--rw) + 28px);top:136px;bottom:112px;pointer-events:none}
-.mb-ring{position:absolute;z-index:8;pointer-events:none;border:2px solid var(--accent);border-radius:12px;box-shadow:0 0 0 4px var(--sel),0 0 22px var(--accent);transition:left .25s,top .25s,width .25s,height .25s}
-.mb-coach{position:absolute;z-index:9;width:340px;max-width:calc(100% - 28px);padding:14px 16px 12px;box-sizing:border-box;animation:mbIn .25s ease both}
-.mb-coachh{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
-.mb-coacht{margin:0 0 2px;font-size:15px;font-weight:700;line-height:1.3}
-.mb-wait{margin:8px 0 0;font-size:12px;color:var(--accent);font-weight:700}
-.mb-coachb{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
-.mb-tmenu{position:absolute;z-index:9;top:80px;right:14px;width:400px;max-width:calc(100% - 28px);max-height:calc(100% - 120px);overflow-y:auto;padding:14px 16px;box-sizing:border-box;animation:mbIn .25s ease both}
-.mb-titem{display:flex;flex-direction:column;gap:3px;text-align:left;width:100%;border:1px solid var(--hair);background:transparent;color:var(--ink);font:inherit;border-radius:12px;padding:10px 12px;margin-top:6px;cursor:pointer;min-height:42px}
-.mb-titem:hover{border-color:var(--accent);background:var(--sel)}
-.mb-titn{font-size:13.5px;font-weight:700}
-.mb-tits{font-size:12px;color:var(--muted);line-height:1.4}
 .mb-still *,.mb-still *::before,.mb-still *::after{animation:none!important;transition:none!important}
 @media (max-width:1279px){.mb{--lw:370px;--rw:320px}.mb-sub{display:none}.mb-hv{font-size:19px}.mb-hud{gap:6px 14px;padding:10px 14px}.mb-hwide{flex:1 1 100%}}
 @media (max-width:1099px){
@@ -302,10 +302,9 @@ button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .mb-hud{position:relative;left:auto;right:auto;bottom:auto;margin:12px;order:2;min-height:0}
 .mb-left{position:relative;top:auto;left:auto;bottom:auto;width:auto;margin:0 12px 12px;order:3}
 .mb-right{position:relative;top:auto;right:auto;bottom:auto;width:auto;margin:0 12px 12px;order:4}
-.mb-tmenu{position:fixed;top:12px;right:12px}
 }
-@media (prefers-reduced-motion:reduce){.mb-ring{transition:none}.mb-coach,.mb-tmenu,.mb-menu{animation:none}.mb-tip{animation:none}.mb-sech svg{transition:none}}"""
-CSS = CSS.replace('@PALS@', pal_css).replace('@MONO@', MONO)
+@media (prefers-reduced-motion:reduce){.mb-tip{animation:none}.mb-sech svg{transition:none}}"""
+CSS = CSS.replace('@PALS@', pal_css).replace('@MONO@', MONO) + '\n' + (OWN_CSS if LOOK == 'own' else KIT_CSS).replace('@MONO@', MONO)
 assert not re.search(r'font-weight:\s*(500|600)', CSS), 'G1: Lato has 400 and 700 only'
 
 
@@ -331,11 +330,11 @@ MARK = ''.join('<circle cx="%g" cy="%g" r="%g" fill="%s"></circle>' % (4 + 9 * (
 
 
 def ibtn(v):
-    """The "i" button of a parameter (D-202): 38 px target; selects the parameter, the inspector explains it. Shown only
-    with the explanations on (D-232 V1: with them off there is no running text and no explanation)."""
+    """The "i" button of a parameter (D-202): the kit's drawing of the small "i" (U8, kit_markup.html's kt-ib kt-exi); it
+    selects the parameter and the right panel's card explains it, as before. Shown only with the explanations on (V1, U13)."""
     pre = v + '.' if v else ''
-    return ('<sc-if value="{{ explainOn }}" hint-placeholder-val="{{ true }}"><button type="button" class="mb-i" aria-label="{{ %sexAria }}" '
-            'onClick="{{ %sex }}"><span class="mb-ib" aria-hidden="true">i</span></button></sc-if>' % (pre, pre))
+    return ('<sc-if value="{{ explainOn }}" hint-placeholder-val="{{ true }}"><button type="button" class="kt-ib kt-exi" aria-label="{{ %sexAria }}" '
+            'title="{{ %sexAria }}" onClick="{{ %sex }}">%s</button></sc-if>' % (pre, pre, pre, kit_build.ICONS['INFO']))
 
 
 def chip(label_html, pressed, on, bg, fg, bd, tour, extra=''):
@@ -431,23 +430,9 @@ EXCARD = """<sc-if value="{{ exOn }}" hint-placeholder-val="{{ false }}">
 TRROW_SRC = """<div class="mb-numr tr-row" tabindex="0" title="{{ tq.tipText }}" onMouseEnter="{{ tq.enter }}" onMouseLeave="{{ tq.leave }}" onFocus="{{ tq.enter }}" onBlur="{{ tq.leave }}"><span class="mb-numk">{{ tq.label }}</span><span class="mb-numv">{{ tq.value }}</span></div><sc-if value="{{ tq.tip }}" hint-placeholder-val="{{ false }}"><p class="tr-tip" role="note">{{ tq.tipText }}</p></sc-if>"""
 SCARD = """<sc-if value="{{ modeRanges }}" hint-placeholder-val="{{ true }}">
 <div class="mb-card" data-tour="cfg">
-<section class="pb" id="problems" data-tour="problems" aria-labelledby="problems-h">
-<div class="pb-h"><h3 class="pb-t" id="problems-h">{{ probHead }} <span class="pb-n">{{ probCount }}</span></h3><span class="pb-sub">{{ probSub }}</span></div>
-<sc-if value="{{ probNone }}" hint-placeholder-val="{{ false }}"><p class="pb-none">{{ probNoneText }}</p></sc-if>
-<sc-for list="{{ probRows }}" as="pq" hint-placeholder-count="2"><div class="pb-row" data-tour="{{ pq.tour }}">
-<button type="button" class="pb-btn" aria-expanded="{{ pq.expanded }}" onClick="{{ pq.toggle }}">
-<sc-if value="{{ pq.sevRefusal }}" hint-placeholder-val="{{ true }}"><svg class="pb-mark" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><rect x="1.5" y="1.5" width="13" height="13" rx="2" fill="var(--flag)"></rect><path d="M5 5l6 6M11 5l-6 6" stroke="var(--ground)" stroke-width="1.8" stroke-linecap="round"></path></svg></sc-if>
-<sc-if value="{{ pq.sevAdvice }}" hint-placeholder-val="{{ false }}"><svg class="pb-mark" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.3" fill="none" stroke="var(--muted)" stroke-width="1.6"></circle><path d="M8 7.2v4" stroke="var(--muted)" stroke-width="1.6" stroke-linecap="round"></path><circle cx="8" cy="4.9" r="1" fill="var(--muted)"></circle></svg></sc-if>
-<span class="pb-txt"><span class="pb-name">{{ pq.name }}</span><span class="pb-sev">{{ pq.markLabel }}</span><span class="pb-line">{{ pq.line }}</span></span></button>
-<sc-if value="{{ pq.open }}" hint-placeholder-val="{{ false }}"><div class="pb-open">
-<p class="pb-dl">What it means</p><p class="pb-p">{{ pq.means }}</p>
-<sc-if value="{{ pq.hasCtl }}" hint-placeholder-val="{{ true }}"><p class="pb-dl">Which control</p><p class="pb-p"><button type="button" class="pb-link" onClick="{{ pq.ctlGo }}">{{ pq.ctlLabel }}</button></p></sc-if>
-<sc-if value="{{ pq.hasWhy }}" hint-placeholder-val="{{ true }}"><p class="pb-dl">Why</p><p class="pb-p">{{ pq.why }}</p></sc-if>
-<sc-if value="{{ pq.hasCode }}" hint-placeholder-val="{{ true }}"><p class="pb-dl">The code&#8217;s words</p><p class="pb-code">{{ pq.code }}</p></sc-if>
-<sc-if value="{{ pq.hasSrc }}" hint-placeholder-val="{{ false }}"><p class="pb-src">{{ pq.src }}</p></sc-if>
-<sc-if value="{{ pq.hasHows }}" hint-placeholder-val="{{ true }}"><p class="pb-dl">How to handle it</p><ol class="pb-hows"><sc-for list="{{ pq.hows }}" as="hw" hint-placeholder-count="2"><li><span>{{ hw.text }}{{ hw.noBtnNote }}</span><sc-if value="{{ hw.hasBtn }}" hint-placeholder-val="{{ true }}"><button type="button" class="mb-chip pb-fix" onClick="{{ hw.apply }}">{{ hw.btnLabel }}</button></sc-if></li></sc-for></ol></sc-if>
-</div></sc-if>
-</div></sc-for>
+<section class="pb" id="problems" data-tour="problems" aria-label="Problems">
+<sc-if value="{{ probNone }}" hint-placeholder-val="{{ false }}"><p class="kt-dl pb-h0">{{ probHead0 }}</p><p class="pb-none">{{ probNoneText }}</p></sc-if>
+<div class="pb-kit" ref="{{ setProbs }}"></div>
 </section>
 <section class="tr" data-tour="training" aria-label="The GP's search and the training">
 <p class="mb-dl">The GP&#8217;s search</p>
@@ -485,22 +470,48 @@ INSPECTOR = """<sc-if value="{{ modeModel }}" hint-placeholder-val="{{ false }}"
 <sc-if value="{{ canUp }}" hint-placeholder-val="{{ false }}"><div class="mb-rfoot"><button type="button" class="mb-chip" data-tour="up" onClick="{{ up }}">Up one level</button></div></sc-if>
 <sc-if value="{{ explainOn }}" hint-placeholder-val="{{ true }}"><p class="mb-draft">Descriptions are drafts written from the code (hpc/dsn/backbone.py, hpc/joint/stage2/joint_model.py, sbi and zuko). The drawing shows the architecture; its cell values, trace and particles are illustrative and computed from nothing.</p></sc-if>
 </sc-if>""".replace('@CRUMB@', seg('c.titleS')).replace('@TITLE@', seg('titleS')).replace('@WHAT@', seg('whatS')).replace('@HERE@', seg('hereS')).replace('@WHY@', seg('whyS')).replace('@NK@', seg('r.k', 'g1')).replace('@NV@', seg('r.v', 'g2')).replace('@OSUB@', seg('o.subS')).replace('@KT@', seg('k.titleS')).replace('@ARROW@', ARROW)
-SETTINGS = """<div class="glass mb-set" data-tour="settings">
-<span class="mb-lyr">Layer <b>{{ layerName }}</b></span>
-<button type="button" class="mb-chip" id="settings-open" data-tour="settings-open" aria-haspopup="menu" aria-expanded="{{ menuAria }}" aria-controls="settings-menu" ref="{{ setGear }}" onClick="{{ gearClick }}" onKeyDown="{{ gearKey }}">@GEAR@<span>Settings</span></button>
-<sc-if value="{{ menuOn }}" hint-placeholder-val="{{ false }}"><div class="glass mb-menu" id="settings-menu" data-tour="settings-menu" role="menu" aria-label="Settings" ref="{{ setMenu }}" onKeyDown="{{ menuKey }}">
-<p class="mb-mh" id="settings-h-layer">Layer</p>
-<div class="mb-mg" role="group" aria-labelledby="settings-h-layer"><sc-for list="{{ setLayers }}" as="sl" hint-placeholder-count="4"><button type="button" class="mb-mi" role="menuitemradio" data-mi="1" id="{{ sl.id }}" aria-checked="{{ sl.on }}" onClick="{{ sl.pick }}"><span class="mb-rad" aria-hidden="true"></span><span class="mb-mil">{{ sl.label }}</span></button></sc-for></div>
-<div class="mb-msep" role="separator"></div>
-<button type="button" class="mb-mi" role="menuitemcheckbox" data-mi="1" id="settings-explain" aria-checked="{{ explainOn }}" onClick="{{ setExplain }}"><span class="mb-mil">Explanations</span><span class="mb-tg" aria-hidden="true"><span></span></span></button>
-<button type="button" class="mb-mi" role="menuitemcheckbox" data-mi="1" id="settings-motion" aria-checked="{{ motionOn }}" onClick="{{ setMotionT }}"><span class="mb-mil">Motion</span><span class="mb-tg" aria-hidden="true"><span></span></span></button>
-<div class="mb-msep" role="separator"></div>
-<p class="mb-mh" id="settings-h-palette">Palette</p>
-<div class="mb-mg" role="group" aria-labelledby="settings-h-palette"><sc-for list="{{ setPals }}" as="sp" hint-placeholder-count="4"><button type="button" class="mb-mi" role="menuitemradio" data-mi="1" id="{{ sp.id }}" aria-checked="{{ sp.on }}" onClick="{{ sp.pick }}"><span class="mb-psw" aria-hidden="true" style="background: {{ sp.ground }}"><span style="background: {{ sp.accent }}"></span></span><span class="mb-mil">{{ sp.label }}</span></button></sc-for></div>
-</div></sc-if>
-</div>""".replace('@GEAR@', GEAR)
+# The top of the page. Own look: the glass tiles (the name, the mode switch, Tutorials, then the kit's Viewer link and Layouts
+# menu, the layer's name and Settings, moved from a kitTopbar into the tiles `nav` and `set`). Kit look: kitTopbar itself in
+# the slot `bar`, the mode switch (kitSeg) and Tutorials (kitButton) after Layouts (frame_parts.js).
+HEADERS = {'own': """<header class="mb-top">
+<div class="glass mb-brand">
+<svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true">@MARK@</svg>
+<div><p class="mb-h1" data-tour="page-name">Model builder</p><p class="mb-sub">{{ subText }}</p></div>
+</div>
+<div class="glass mb-tools" role="group" aria-label="Mode" data-tour="mode"><sc-for list="{{ modes }}" as="md" hint-placeholder-count="2"><button type="button" class="mb-chip" id="{{ md.id }}" data-tour="{{ md.id }}" aria-pressed="{{ md.on }}" aria-disabled="{{ md.dis }}" onClick="{{ md.pick }}" style="background: {{ md.bg }}; color: {{ md.fg }}; border-color: {{ md.bd }}">{{ md.label }}</button></sc-for></div>
+<div class="mb-grow"></div>
+<div class="glass mb-tools"><button type="button" class="mb-chip" data-tour="tutorials" aria-haspopup="dialog" ref="{{ setTourBtn }}" onClick="{{ tourMenu }}">Tutorials</button></div>
+<nav class="glass mb-tools mb-nav" aria-label="Other windows" data-tour="links" ref="{{ setNav }}"></nav>
+<div class="glass mb-set" data-tour="settings" ref="{{ setSet }}"></div>
+</header>""".replace('@MARK@', MARK),
+           'kit': """<div class="mb-kbar" ref="{{ setBar }}"></div>"""}
+# The kit look's markup is the own look's with every control and type class mapped onto the kit's (kit.css): one source.
+KIT_CLASS = {'glass': 'kt-card', 'mb-chip': 'kt-btn', 'mb-seg': 'kt-chip', 'rg-num': 'kt-num rg-numk', 'mb-kicker': 'kt-cht mb-kick',
+             'mb-note': 'kt-note mb-knote', 'mb-ctlnote': 'kt-note', 'mb-draft': 'kt-note mb-knote', 'mb-dl': 'kt-dl', 'mb-dp': 'kt-dp',
+             'mb-h2': 'kt-sht mb-kh', 'mb-h3': 'kt-sht mb-kh', 'rg-sub': 'kt-grp', 'mb-numr': 'kt-kv mb-kv', 'mb-numk': '', 'mb-numv': '',
+             'mb-pre': 'kt-pre mb-kpre', 'mb-item': 'kt-pli mb-kitem', 'mb-crumb': 'kt-btn kt-quiet kt-sm', 'mb-warn': 'kt-btn mb-warn mb-kwarn',
+             'mb-lg': 'kt-lgi', 'mb-lgn': 'kt-mono kt-mut', 'mb-tip': 'kt-tip', 'pb-none': 'kt-dp mb-kvalid', 'mb-notep': 'kt-res', 'mb-loaded': 'kt-res',
+             'rg-resetn': 'kt-note rg-resetn'}
+STYLE3 = re.compile(r' style="background: \{\{ [\w.]+ \}\}; color: \{\{ [\w.]+ \}\}; border-color: \{\{ [\w.]+ \}\}"')
 
-MARKUP = """<div class="mb pal-{{ pal }}{{ stillCls }}" ref="{{ setRoot }}">
+
+def kitify(m):
+    """The kit look's markup: the own look's, with the kit's classes; a pressed state is the chip's own (aria-pressed)."""
+    def tag(t):
+        t = t.group(0)
+        pressed = 'aria-pressed=' in t
+
+        def cls(c):
+            out = []
+            for k in c.group(1).split():
+                v = 'kt-chip' if k == 'mb-chip' and pressed else KIT_CLASS.get(k, k)
+                out += v.split()
+            return 'class="%s"' % ' '.join(out)
+        return STYLE3.sub('', re.sub(r'class="([^"{]*)"', cls, t))
+    return re.sub(r'<(button|a|p|div|span|aside|footer|input|h2|nav|pre|section)\b[^>]*>', tag, m)
+
+
+MARKUP = """<div class="mb @LOOKCLS@ kt-tokens pal-{{ pal }}{{ stillCls }}" data-kit="@KIT@" data-look="@LOOK@" ref="{{ setRoot }}">
 <div class="mb-stage">
 <div class="mb-view" data-tour="drawing" aria-hidden="true"></div>
 <canvas ref="{{ setCanvas }}" class="mb-canvas" role="img" aria-label="Three-dimensional drawing. In Search ranges: the smallest and the largest architecture of the current ranges, as two outlines. In Model: the model -- the window, the encoder's stem and stages, the head, the embedding on its sphere, the flow's transforms and the posterior; drag to turn, scroll to zoom, click a part to open it."></canvas>
@@ -518,17 +529,7 @@ MARKUP = """<div class="mb pal-{{ pal }}{{ stillCls }}" ref="{{ setRoot }}">
 </div></sc-if>
 </div>
 </div>
-<header class="mb-top">
-<div class="glass mb-brand">
-<svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true">@MARK@</svg>
-<div><p class="mb-h1">Architecture</p><p class="mb-sub">The joint DSN and NPE</p></div>
-</div>
-<div class="glass mb-tools" role="group" aria-label="Mode" data-tour="mode"><sc-for list="{{ modes }}" as="md" hint-placeholder-count="2"><button type="button" class="mb-chip" id="{{ md.id }}" aria-pressed="{{ md.on }}" aria-disabled="{{ md.dis }}" onClick="{{ md.pick }}" style="background: {{ md.bg }}; color: {{ md.fg }}; border-color: {{ md.bd }}">{{ md.label }}</button></sc-for></div>
-<div class="mb-grow"></div>
-<div class="glass mb-tools"><button type="button" class="mb-chip" data-tour="tutorials" aria-expanded="{{ tourMenuOn }}" onClick="{{ tourMenu }}">Tutorials</button></div>
-<nav class="glass mb-tools" aria-label="Other windows" data-tour="links"><a class="mb-chip" href="Preprocess.dc.html">How preprocessing works</a><a class="mb-chip" href="Processing.dc.html">Processing layout</a></nav>
-@SETTINGS@
-</header>
+@HEADER@
 <aside class="glass mb-left" aria-label="The search's ranges, or the model's values" data-tour="left" ref="{{ setLeft }}">
 @LEFTR@
 @LEFTM@
@@ -543,39 +544,33 @@ MARKUP = """<div class="mb pal-{{ pal }}{{ stillCls }}" ref="{{ setRoot }}">
 <div class="mb-hb"><p class="mb-hk">Parameters per member</p><p class="mb-hv">{{ hudTot }}</p><p class="mb-hs">encoder {{ hudEnc }} &#183; flow {{ hudFlow }}</p></div>
 <div class="mb-hb"><p class="mb-hk">All {{ hudM }} members</p><p class="mb-hv">{{ hudAll }}</p><p class="mb-hs">equal-weight mixture</p></div>
 <div class="mb-hb mb-hwide"><p class="mb-hk">Length through the encoder</p><p class="mb-hm">{{ hudLen }}</p><p class="mb-hs">receptive field {{ hudRf }} bins</p></div>
-<sc-if value="{{ hasWarn }}" hint-placeholder-val="{{ false }}"><button type="button" class="mb-warn" onClick="{{ showWarn }}">{{ hudWarn }}</button></sc-if>
+<sc-if value="{{ hasWarn }}" hint-placeholder-val="{{ false }}"><button type="button" class="mb-warn" onClick="{{ showWarn }}"><span class="mb-wico" ref="{{ setWarnIco }}"></span>{{ hudWarn }}</button></sc-if>
 </sc-if>
-<sc-if value="{{ modeRanges }}" hint-placeholder-val="{{ true }}"><sc-for list="{{ hudSpace }}" as="h" hint-placeholder-count="3"><div class="mb-hb"><p class="mb-hk">{{ h.k }}</p><p class="mb-hm">{{ h.v }}</p></div></sc-for><sc-if value="{{ hasHudProb }}" hint-placeholder-val="{{ false }}"><span class="mb-hprob">{{ hudProb }}</span></sc-if></sc-if>
+<sc-if value="{{ modeRanges }}" hint-placeholder-val="{{ true }}"><sc-for list="{{ hudSpace }}" as="h" hint-placeholder-count="3"><div class="mb-hb"><p class="mb-hk">{{ h.k }}</p><p class="mb-hm">{{ h.v }}</p></div></sc-for><span class="mb-hcnt" ref="{{ setProbCount }}"></span></sc-if>
 </footer>
-<sc-if value="{{ ringOn }}" hint-placeholder-val="{{ false }}"><div class="mb-ring" aria-hidden="true" style="left: {{ ringX }}px; top: {{ ringY }}px; width: {{ ringW }}px; height: {{ ringH }}px"></div></sc-if>
-<sc-if value="{{ tourMenuOn }}" hint-placeholder-val="{{ false }}"><div class="glass mb-tmenu" role="dialog" aria-label="Tutorials">
-<div class="mb-coachh"><p class="mb-kicker">Tutorials</p><button type="button" class="mb-chip" onClick="{{ tourMenu }}">Close</button></div>
-<p class="mb-note">{{ tourData }}</p>
-<sc-for list="{{ tourItems }}" as="ti" hint-placeholder-count="8"><button type="button" class="mb-titem" onClick="{{ ti.pick }}"><span class="mb-titn">{{ ti.title }}</span><span class="mb-tits">{{ ti.about }}</span><span class="mb-tits">{{ ti.minutes }} &#183; {{ ti.steps }}</span></button></sc-for>
-</div></sc-if>
-<sc-if value="{{ tourOn }}" hint-placeholder-val="{{ false }}"><div class="glass mb-coach" ref="{{ setCard }}" role="dialog" aria-label="Tutorial step" style="left: {{ cardX }}px; top: {{ cardY }}px">
-<div class="mb-coachh"><p class="mb-kicker">{{ tvTitle }}</p><p class="mb-kicker">Step {{ tvCount }}</p></div>
-<p class="mb-coacht">{{ tvStepTitle }}</p>
-<p class="mb-dp">@TVTEXT@</p>
-<sc-if value="{{ tvWaiting }}" hint-placeholder-val="{{ true }}"><p class="mb-wait">Waiting for you</p></sc-if>
-<div class="mb-coachb">
-<sc-if value="{{ tvHasAction }}" hint-placeholder-val="{{ true }}"><button type="button" class="mb-chip" onClick="{{ tvDo }}">Do it for me</button></sc-if>
-<sc-if value="{{ tvNotFirst }}" hint-placeholder-val="{{ true }}"><button type="button" class="mb-chip" onClick="{{ tvBack }}">Back</button></sc-if>
-<button type="button" class="mb-chip" aria-disabled="{{ tvWaiting }}" onClick="{{ tvNext }}" style="opacity: {{ tvNextOp }}">{{ tvNextLabel }}</button>
-<button type="button" class="mb-chip" onClick="{{ tvEnd }}">End</button>
-</div>
-</div></sc-if>
 </div>"""
 CHIPS = '\n'.join([chip(PLAY + '<span>{{ playLabel }}</span>', 'playing', 'play', 'cpBg', 'cpFg', 'cpBd', 'play', ' aria-disabled="{{ playDis }}" title="{{ playTitle }}"'),
                    chip('Training objective', 'vLoss', 'tLoss', 'cvBg', 'cvFg', 'cvBd', 'chip-loss'),
                    chip('Ensemble', 'vGhosts', 'tGhosts', 'cgBg', 'cgFg', 'cgBd', 'chip-ghosts'),
                    chip('Labels', 'vLabels', 'tLabels', 'clBg', 'clFg', 'clBd', 'chip-labels')])
-for k, v in (('@TIP@', seg('tipS')), ('@CHIPS@', CHIPS), ('@MARK@', MARK), ('@SETTINGS@', SETTINGS), ('@LEFTR@', LEFT_RANGES),
-             ('@LEFTM@', LEFT_MODEL), ('@EXCARD@', EXCARD), ('@SCARD@', SCARD), ('@INSPECTOR@', INSPECTOR), ('@TVTEXT@', seg('tvTextS', 'g8'))):
+HEADER = HEADERS[LOOK]
+for k, v in (('@HEADER@', HEADER), ('@TIP@', seg('tipS')), ('@CHIPS@', CHIPS), ('@LEFTR@', LEFT_RANGES),
+             ('@LEFTM@', LEFT_MODEL), ('@EXCARD@', EXCARD), ('@SCARD@', SCARD), ('@INSPECTOR@', INSPECTOR), ('@LOOKCLS@', 'mb-' + LOOK),
+             ('@KIT@', kit_build.kit_commit()), ('@LOOK@', LOOK)):
     assert MARKUP.count(k) == 1, k
     MARKUP = MARKUP.replace(k, v)
 assert '@' not in MARKUP.replace('aria-label', ''), 'a token was left: ' + re.findall(r'@\w+@', MARKUP)[0]
+if LOOK == 'kit':
+    MARKUP = kitify(MARKUP)
+    assert 'class="glass' not in MARKUP and 'mb-chip' not in MARKUP and 'mb-seg"' not in MARKUP, 'a control of the own look is left'
 
+# before the component: the look, the illustrative project and the placeholder model (U4), the kit's parts (kit_parts.js,
+# kit_stepper.js, with the palettes, names.json, the spinner and the tours' runtime) and the kit's formatter (kit_draw.js)
+PRE = '\n'.join(['var BUILDER_LOOK = %s;' % json.dumps(LOOK), 'var BUILDER_PROJECT = %s;' % kit_build.jdump(kit_build.illustrative_project()),
+                 'var BUILDER_MODEL = %s;' % json.dumps(kit_build.placeholder_model()['name']), kit_build.parts_js(),
+                 kit_build.strip_module(kit_build.read(SHARED + 'kit/kit_draw.js'))])
+for bad in ('{{', '</script'):
+    assert bad not in PRE, 'the kit\'s script contains %r' % bad
 PROPS = {"palette": {"editor": "enum", "options": ["rose", "olive", "forest", "teal"], "default": "rose"},
          "purpose": {"editor": "enum", "options": ["setup", "loaded"], "default": "setup"},
          "layer": {"editor": "enum", "options": ["guided", "standard", "expert", "author"], "default": "expert"},
@@ -584,7 +579,7 @@ HTML = """<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Model builder: the joint DSN and NPE in 3-D</title>
+<title>%s</title>
 <script src="./support.js"></script>
 <script src="%s"></script>
 </head>
@@ -603,8 +598,9 @@ HTML = """<!doctype html>
 </script>
 </body>
 </html>
-""" % (THREE_URL, CSS, MARKUP, json.dumps(PROPS, separators=(',', ':')), logic)
+""" % ('Model builder' if LOOK == 'own' else 'Model builder (kit look)', THREE_URL, kit_build.parts_css() + '\n' + CSS, MARKUP,
+       json.dumps(PROPS, separators=(',', ':')), PRE + '\n' + logic)
 os.makedirs(OUT, exist_ok=True)
-out = OUT + '/Builder.dc.html'
+out = OUT + ('/Builder.dc.html' if LOOK == 'own' else '/Builder-Kit.dc.html')
 open(out, 'w', encoding='utf8').write(HTML)
 print('written', out, len(HTML), 'bytes')
