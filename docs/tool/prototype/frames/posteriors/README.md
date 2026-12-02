@@ -85,3 +85,14 @@ The panels' `sources` keep their tags; `own` and `docs` entries are not shown in
   pooling of the windows (R4) and the contraction (R3); the session's `window_posterior`; the pipeline's
   documentation, section 10 (the ensemble's members).
 - DOIs given: Goncalves et al. 2020 (10.7554/eLife.56261), Transtrum et al. 2015 (10.1063/1.4923066).
+
+## The parameters' explanations (`params[].explain`, U13)
+
+Every parameter carries `explain: {plain, formal}`. Their provenance:
+- Resting on a source: `cond_point`, `cond_n` (conditional distributions at a posterior draw and the conditional
+  correlation matrix averaged over conditioning draws: Goncalves et al. 2020, DOI 10.7554/eLife.56261, Fig. 6c-d);
+  `ppc_n` (the posterior predictive check: Deistler et al., practical guide, in the knowledge base; no DOI given here).
+- Resting on the repository's documents: `n_post` (the evaluation configuration's `n_post`, split over the ensemble's
+  networks), `seed`, `ppc_n`'s key (`ppc_draws`).
+- Own reasoning (this layout's definitions): `span_a`, `span_b` (whole windows inside the span), `bins`, `cond_draw`
+  (index over the pooled draws), `cond_grid`, `ppc_alpha` (the two-sided empirical tail probability and its level).
