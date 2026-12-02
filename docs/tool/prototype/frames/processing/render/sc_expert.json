@@ -74,12 +74,19 @@
    "click": "tour:tool-probe-regions"
   },
   {
-   "hover": "text:Subregion 3"
-  },
-  {
    "name": "regions-hover",
    "screenshot": true,
-   "audit": true
+   "audit": true,
+   "eval": "window.__dc.inst.kitHover('r3')"
+  },
+  {
+   "eval": "window.__dc.inst.kitHover(null)"
+  },
+  {
+   "name": "region-selected",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:row-regions-r3"
   },
   {
    "key": "Escape"
@@ -89,6 +96,15 @@
    "screenshot": true,
    "audit": true,
    "click": "tour:tool-raster-pick"
+  },
+  {
+   "name": "picker-regions",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:tool-picker-regions"
+  },
+  {
+   "key": "Escape"
   },
   {
    "key": "Escape"
@@ -106,15 +122,6 @@
    "audit": true,
    "click": "tour:expand-raster",
    "wait": 3000
-  },
-  {
-   "name": "expanded-picker",
-   "screenshot": true,
-   "audit": true,
-   "click": "tour:tool-raster-pick"
-  },
-  {
-   "key": "Escape"
   },
   {
    "click": "tour:expand-raster"
@@ -277,8 +284,19 @@
    "name": "trains",
    "screenshot": true,
    "audit": true,
-   "eval": "window.__dc.inst.setState({subject:'culture_03'})",
+   "set": {
+    "target": "tour:subject-chooser",
+    "value": "culture_03"
+   },
    "wait": 1500
+  },
+  {
+   "name": "trains-ran",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:run-go",
+   "waitMax": 60000,
+   "wait": 3000
   }
  ]
 }

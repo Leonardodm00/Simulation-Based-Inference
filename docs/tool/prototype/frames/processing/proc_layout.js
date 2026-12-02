@@ -7,7 +7,7 @@
 // the bursts, the box plots, the histograms, the map's interpolation), inlined before this file by gen_proc.py.
 // ASCII only; no double opening brace and no closing script tag in this file.
 function kitLayout(kit) {
-  var D = kit.data, Pc = prepCore(), B = procCore(Pc), Dr = kit.draw(), NEWKIT = typeof kit.setView === 'function';   // NEWKIT: TEMPORARY, see time
+  var D = kit.data, Pc = prepCore(), B = procCore(Pc), Dr = kit.draw();
   // ---------------------------------------------------------------- caches (deterministic values only: a value is a
   // function of its key, never of the view, so a cache never changes a result)
   var MEMO = D.__memo; if (!MEMO) { MEMO = {}; try { Object.defineProperty(D, '__memo', { value: MEMO, enumerable: false }); } catch (e) { D.__memo = MEMO; } }
@@ -24,7 +24,7 @@ function kitLayout(kit) {
   var MU = '\u00b5';
   // ---------------------------------------------------------------- the recording (the kit's subject, V12 with need 4)
   function recDef(S) { var id = S && S.subject; return D.recordings.filter(function (r) { return r.id === id; })[0] || D.recordings[0]; }
-  function curDef() { var S = null; try { S = kit.state(); } catch (e) {} return recDef(S); }
+  function curDef(subj) { if (subj) return recDef({ subject: subj }); var S = null; try { S = kit.state(); } catch (e) {} return recDef(S); }
   function recOf(def) { return memo('rec:' + def.seed + ':' + def.T, function () { return Pc.recording(D.fs, D.grid_width, D.index_base, def.T, def.seed); }); }
   function mfrOf(def) { return memo('mfr:' + def.seed, function () { return Pc.rates(recOf(def)); }); }
   function isRaw(def) { return def.kind === 'raw'; }
@@ -262,7 +262,7 @@ function kitLayout(kit) {
     return hits; }
 
   // ---------------------------------------------------------------- the steps' computations (run only at Run or Load results)
-  function compWin(P) { var def = curDef(), rec = recOf(def), part = partitionOf(P, def), cfg = cfgOf(P), K = Pc.nBins(rec.T_rec, P.w_size_s), starts = Pc.windowsOf(K, P.window_bins);
+  function compWin(P, subj) { var def = curDef(subj), rec = recOf(def), part = partitionOf(P, def), cfg = cfgOf(P), K = Pc.nBins(rec.T_rec, P.w_size_s), starts = Pc.windowsOf(K, P.window_bins);
     var subs = part.subs.map(function (s) { return { center: s.center, members: s.members.slice(), mean_mfr: s.mean_mfr }; });
     return { rec: def.id, status: statusOf(P, def), subs: subs, err: part.err, none: rec.ids.filter(function (e) { return !subs.some(function (s) { return s.members.indexOf(e) >= 0; }); }).length,
       K: K, dt: P.w_size_s, W: P.window_bins, starts: starts, traces: subs.map(function (s) { return Array.prototype.slice.call(Pc.pooled(rec, s, cfg).x); }) }; }
@@ -280,19 +280,17 @@ function kitLayout(kit) {
   var ICON = { regions: 'M6.5 6.5m-3.6 0a3.6 3.6 0 1 0 7.2 0a3.6 3.6 0 1 0 -7.2 0 M11.5 6.5m-3.6 0a3.6 3.6 0 1 0 7.2 0a3.6 3.6 0 1 0 -7.2 0 M9 11m-3.6 0a3.6 3.6 0 1 0 7.2 0a3.6 3.6 0 1 0 -7.2 0',
     probe: 'M3 3h10v10H3z M6.3 3v10 M9.7 3v10 M3 6.3h10 M3 9.7h10', meta: 'M5 3h7l3 3v11H5z M12 3v3h3 M7.5 10h5 M7.5 13h5', state: 'M4 5h2 M9 5h7 M4 10h2 M9 10h7 M4 15h2 M9 15h7' };
   function members(S, j) { var W = S.results && S.results.win; return W && W.subs[j] ? W.subs[j].members.map(eid) : []; }
-  function how(e) { return e && e.shiftKey ? 'add' : e && e.altKey ? 'remove' : 'set'; }
   function regionRows(S) { var W = S.results && S.results.win; if (!W) return []; var cols = regColors(S, W.subs.length);
-    return W.subs.map(function (s, j) { return { id: 'r' + (j + 1), color: cols[j % cols.length], name: 'Subregion ' + (j + 1), value: s.members.length + ' electrodes', hoverId: 'r' + (j + 1),
-      onClick: function (k, e) { k.select(members(k.state(), j), how(e)); } }; }); }
+    return W.subs.map(function (s, j) { return { id: 'r' + (j + 1), color: cols[j % cols.length], name: 'Subregion ' + (j + 1), value: s.members.length + ' electrodes', hoverId: 'r' + (j + 1), selectIds: s.members.map(eid) }; }); }
   function selIds(S) { return Object.keys(S.sel || {}).filter(function (k) { return /^e\d+$/.test(k); }); }
   function allIds(S) { return recOf(recDef(S)).ids.map(eid); }
   var PICK_ACTIONS = [
-    { label: 'All', do: function (k) { k.select(allIds(k.state()), 'set'); } },
-    { label: 'Clear', do: function (k) { k.select(selIds(k.state()), 'remove'); } },
-    { label: 'Invert', do: function (k) { var S = k.state(), cur = selIds(S); k.select(allIds(S).filter(function (q) { return cur.indexOf(q) < 0; }), 'set'); } },
-    { label: 'Exclude the selected', title: 'Adds the selected electrodes to the electrodes excluded by hand (a parameter of the subregions)', min: 1, dis: function (S) { return !selIds(S).length; },
+    { id: 'all', label: 'All', do: function (k) { k.select(allIds(k.state()), 'set'); } },
+    { id: 'clear', label: 'Clear', do: function (k) { k.select(selIds(k.state()), 'remove'); } },
+    { id: 'invert', label: 'Invert', do: function (k) { var S = k.state(), cur = selIds(S); k.select(allIds(S).filter(function (q) { return cur.indexOf(q) < 0; }), 'set'); } },
+    { id: 'exclude', label: 'Exclude the selected', title: 'Adds the selected electrodes to the electrodes excluded by hand (a parameter of the subregions)', dis: function (S) { return !selIds(S).length; },
       do: function (k) { var S = k.state(), h = (S.params.excluded_electrodes || []).slice(); selIds(S).map(idOf).forEach(function (e) { if (h.indexOf(e) < 0) h.push(e); }); k.setParam('excluded_electrodes', h.sort(function (a, b) { return a - b; })); } },
-    { label: 'Clear the exclusions', min: 1, dis: function (S) { return !(S.params.excluded_electrodes || []).length; }, do: function (k) { k.setParam('excluded_electrodes', []); } }];
+    { id: 'unexclude', label: 'Clear the exclusions', title: 'Clears the electrodes excluded by hand', dis: function (S) { return !(S.params.excluded_electrodes || []).length; }, do: function (k) { k.setParam('excluded_electrodes', []); } }];
   // ---------------------------------------------------------------- the panels' information (GD3): what a picture
   // means, now the only place the user reads it. Sources: the frames' texts (texts/explain.json, their sources in
   // texts/SOURCES.md), shared/bursts.md, the code named; "own" where the text is this frame's reasoning.
@@ -359,7 +357,7 @@ function kitLayout(kit) {
       sources: [SRC.comply, SRC.own('The last line, on what compliance does not test: this frame\u2019s reasoning.')], code: 'proc_core.js compliance, extractionVsBank' } };
   return {
     id: 'processing', name: 'Processing', section: 'processing', configPath: 'project/sbitool.json',
-    topbar: { subject: { id: 'recording', name: 'Recording', options: D.recordings.map(function (r) { return { id: r.id, name: r.id }; }), default: D.recordings[0].id },
+    topbar: { subject: { name: 'Recording', options: D.recordings.map(function (r) { return { id: r.id, name: r.id }; }), default: D.recordings[0].id },
       items: [], links: [{ label: 'Neuronal dynamics', href: 'Dynamics.dc.html', title: 'The Neuronal dynamics layout: the population\u2019s activity in a reduced space' }] },
     // GD11 / D-241: Processing reads no model parameter; the layout passes the loaded model's table, here empty
     model: { name: '', placeholder: false, parameters: [] },
@@ -374,7 +372,7 @@ function kitLayout(kit) {
       { id: 'mfr_max_hz', name: 'Upper rate threshold (0: none)', unit: 'Hz', kind: 'float', range: [0, 20], step: 0.5, default: 0, key: 'processing.extraction.mfr_max_hz' },
       { id: 'n_subsets', name: 'Subregions', unit: '', kind: 'int', range: [1, 16], step: 1, default: 9, key: 'processing.extraction.n_subsets' },
       { id: 'electrodes_per_subset', name: 'Electrodes per subregion', unit: '', kind: 'int', range: [1, 16], step: 1, default: 9, key: 'processing.extraction.electrodes_per_subset' },
-      { id: 'excluded_electrodes', name: 'Electrodes excluded by hand', unit: '', kind: 'ids', default: [], key: 'processing.excluded_electrodes' },
+      { id: 'excluded_electrodes', name: 'Electrodes excluded by hand', unit: '', kind: 'ids', noun: 'electrodes', noun1: 'electrode', default: [], key: 'processing.excluded_electrodes' },
       { id: 'w_size_s', name: 'Bin width', unit: 's', kind: 'float', range: [0.001, 0.1], step: 0.001, default: 0.02, key: 'processing.extraction.w_size_s' },
       { id: 'gaussian_window_s', name: 'Smoothing width', unit: 's', kind: 'float', range: [0.001, 0.2], step: 0.001, default: 0.04, key: 'processing.extraction.gaussian_window_s' },
       { id: 'window_bins', name: 'Window length W', unit: 'bins', kind: 'int', range: [16, 1024], step: 16, default: 256, key: 'processing.windows.window_bins' },
@@ -388,24 +386,24 @@ function kitLayout(kit) {
     stepGroups: [{ id: 'pre', name: 'Preprocessing' }, { id: 'an', name: 'Analysis', links: [{ label: 'Neuronal dynamics', href: 'Dynamics.dc.html', title: 'The Neuronal dynamics layout' }] }],
     steps: [
       { id: 'filt', name: 'Filtering', group: 'pre', needs: [], params: ['raw_bandpass_hz'], route: 'both', ms: 900,
-        compute: function (P) { var def = curDef(); return { rec: def.id, band: isRaw(def) ? band(P.raw_bandpass_hz) : null, given: !isRaw(def) }; } },
+        compute: function (P, data, res, ex, subj) { var def = curDef(subj); return { rec: def.id, band: isRaw(def) ? band(P.raw_bandpass_hz) : null, given: !isRaw(def) }; } },
       { id: 'ref', name: 'Referencing', group: 'pre', needs: ['filt'], params: ['raw_reference'], route: 'both', ms: 900,
-        compute: function (P) { var def = curDef(); return { rec: def.id, ref: isRaw(def) ? P.raw_reference : null, given: !isRaw(def) }; } },
+        compute: function (P, data, res, ex, subj) { var def = curDef(subj); return { rec: def.id, ref: isRaw(def) ? P.raw_reference : null, given: !isRaw(def) }; } },
       { id: 'det', name: 'Detection', group: 'pre', needs: ['ref'], params: ['detect_method', 'detect_peak_sign', 'detect_threshold', 'detect_exclude_sweep_ms'], route: 'both', ms: 1600,
-        compute: function (P) { var def = curDef(); return { rec: def.id, given: !isRaw(def), thr: P.detect_threshold, sweep: P.detect_exclude_sweep_ms, sweepSamples: Pc.sweepSamples(P.detect_exclude_sweep_ms, D.fs) }; } },
+        compute: function (P, data, res, ex, subj) { var def = curDef(subj); return { rec: def.id, given: !isRaw(def), thr: P.detect_threshold, sweep: P.detect_exclude_sweep_ms, sweepSamples: Pc.sweepSamples(P.detect_exclude_sweep_ms, D.fs) }; } },
       { id: 'win', name: 'Subregions and windows', group: 'pre', needs: ['det'], params: ['mfr_threshold_hz', 'mfr_max_hz', 'excluded_electrodes', 'n_subsets', 'electrodes_per_subset', 'w_size_s', 'gaussian_window_s', 'window_bins'], route: 'both', ms: 1200,
-        compute: function (P) { return compWin(P); } },
+        compute: function (P, data, res, ex, subj) { return compWin(P, subj); } },
       { id: 'rates', name: 'Firing rates', group: 'an', needs: ['win'], params: [], route: 'both', ms: 900,
-        compute: function () { var def = curDef(), st = statsAll(def, B.BURST_DEFAULT || { a: 0.17, b: 0.3, g: 0.2, dmin: 0.01, m: 3 }), per = {};
+        compute: function (P, data, res, ex, subj) { var def = curDef(subj), st = statsAll(def, B.BURST_DEFAULT || { a: 0.17, b: 0.3, g: 0.2, dmin: 0.01, m: 3 }), per = {};
           Object.keys(st).forEach(function (e) { per[e] = { n: st[e].n, rate: st[e].rate, cv: st[e].cv, meanIsi: st[e].meanIsi }; }); return { rec: def.id, per: per }; } },
       { id: 'bursts', name: 'Bursts', group: 'an', needs: ['win'], params: ['burst_max_begin_isi_s', 'burst_max_end_isi_s', 'burst_min_ibi_s', 'burst_min_duration_s', 'burst_min_spikes'], route: 'both', ms: 1100,
-        compute: function (P) { var def = curDef(), st = statsAll(def, burstPar(P)), per = {}, stats = {}, nb = 0;
+        compute: function (P, data, res, ex, subj) { var def = curDef(subj), st = statsAll(def, burstPar(P)), per = {}, stats = {}, nb = 0;
           Object.keys(st).forEach(function (e) { per[e] = st[e].bursts; nb += st[e].bursts.length; stats[e] = { burstRate: st[e].burstRate, burstFrac: st[e].burstFrac, burstCount: st[e].burstCount }; }); return { rec: def.id, per: per, stats: stats, total: nb }; } },
       { id: 'stats', name: 'Statistics', group: 'an', needs: ['win'], params: ['burst_max_begin_isi_s', 'burst_max_end_isi_s', 'burst_min_ibi_s', 'burst_min_duration_s', 'burst_min_spikes'], route: 'both', ms: 1100,
-        compute: function (P, data, res) { var def = curDef(), bp = burstPar(P), other = D.recordings.filter(function (r) { return r.id !== def.id; })[0];
+        compute: function (P, data, res, ex, subj) { var def = curDef(subj), bp = burstPar(P), other = D.recordings.filter(function (r) { return r.id !== def.id; })[0];
           return { rec: def.id, per: boxRows(def, res.win.status, bp), other: other ? boxRows(other, otherStatus(other, P), bp) : null, otherName: other ? other.id : null }; } },
       { id: 'hist', name: 'Histograms', group: 'an', needs: ['win'], params: ['hist_bins', 'well_smooth', 'burst_max_begin_isi_s', 'burst_max_end_isi_s', 'burst_min_ibi_s', 'burst_min_duration_s', 'burst_min_spikes'], route: 'both', ms: 1000,
-        compute: function (P, data, res) { var def = curDef(), st = statsAll(def, burstPar(P)), ok = analysed(res.win.status), per = {};
+        compute: function (P, data, res, ex, subj) { var def = curDef(subj), st = statsAll(def, burstPar(P)), ok = analysed(res.win.status), per = {};
           ALL_STATS.forEach(function (q) { var v = ok.map(function (e) { return st[e][q.id]; }).filter(function (x) { return x !== null && x !== undefined && isFinite(x); }), H = histOf(v, P.hist_bins);
             if (!H) { per[q.id] = { n: 0 }; return; } var c = P.well_smooth, kde = null;
             if (c) { var ts = []; for (var i = 0; i <= 120; i++) ts.push(H.lo + (H.hi - H.lo) * i / 120); var k = B.kde(v, c, ts); if (k) kde = { x: ts, y: k.f.map(function (f) { return f * v.length * H.w; }), h: k.h }; }
@@ -415,8 +413,7 @@ function kitLayout(kit) {
       { id: 'activity', title: 'Activity', arrangement: 'side2-strip', slots: { s1: 'map', s2: 'stats', s3: 'raster', s4: 'trace' } },
       { id: 'summaries', title: 'Summaries', arrangement: 'side3-strip', slots: { s1: 'map', s2: 'well', s3: 'stats', s4: 'raster', s5: 'trace' } },
       { id: 'everything', title: 'Everything', min: 1, arrangement: 'top4-strip', slots: { s1: 'probe', s2: 'map', s3: 'stats', s4: 'checks', s5: 'raster', s6: 'trace' } }],
-    // TEMPORARY until the extended kit is merged (it reads T and def as functions of S, need 4): the first recording's
-    time: { T: NEWKIT ? function (S) { return recDef(S).T; } : D.recordings[0].T, unit: 's', def: NEWKIT ? function (S) { var T = recDef(S).T; return [Math.min(10, T - 10), Math.min(20, T)]; } : [10, 20], minLen: 0.005, play: false,
+    time: { T: function (S0) { return recDef(S0).T; }, unit: 's', def: function (S0) { var T = recDef(S0).T; return [Math.min(10, T - 10), Math.min(20, T)]; }, minLen: 0.005, play: false,
       activity: function (S) { return activity(recDef(S)); },
       kinds: { window: { color: function (C) { return C.accent2; } }, burst: { color: function (C) { return C.accent3; } } },
       marks: function (S) { var R = S.results || {}, out = [];
@@ -439,7 +436,7 @@ function kitLayout(kit) {
         what: CP.codeBad.concat(CP.propRows.filter(function (r) { return r.ok === false; }).map(function (r) { return r.key + ' is ' + r.mine + ', the bank\u2019s ' + r.bankKey + ' is ' + r.bank; })).join('; ') + '.',
         why: 'Advice: windows cut differently from the ones the networks were trained on are refused by the export and misread by the model.', fixes: [{ label: 'Use the bank\u2019s bin width and W', patch: { w_size_s: D.bank.sidecar.w_size, window_bins: D.bank.sidecar.W } }] });
       return out; },
-    job: function (stepIds, S) { var def = recDef(S), cfg = kit.configText ? kit.configText() : '';
+    job: function (stepIds, S) { var def = recDef(S);
       var names = stepIds.map(function (id) { return { filt: 'filtering', ref: 'referencing', det: 'detection', win: 'subregions_windows', rates: 'firing_rates', bursts: 'bursts', stats: 'statistics', hist: 'histograms' }[id]; });
       return { file: 'project/sbitool.json (its "processing" section) and jobs/processing_' + def.id + '.pbs', text: ['#!/bin/bash',
         '# The job the frame would write. The frame submits nothing: copy it, submit it on the cluster, then "Load results".',
@@ -450,14 +447,14 @@ function kitLayout(kit) {
         '    --processing-steps ' + names.join(',') + ' \\', '    --processing-results /home/you/projects/cortical/processing/' + def.id, '# span: the whole recording, 0 to ' + def.T + ' s'].join('\n') }; },
     panels: [
       { id: 'probe', title: 'Probe', shape: 'square', selects: true, params: ['mfr_threshold_hz', 'mfr_max_hz', 'n_subsets', 'electrodes_per_subset', 'excluded_electrodes'], feeds: ['win'],
-        tools: [{ id: 'regions', icon: ICON.regions, label: 'Regions', pressed: function (S) { return false; }, opens: 'regions' }],
+        tools: [{ id: 'regions', icon: 'regions', label: 'Regions', opens: 'regions' }],
         count: function (S) { var n = selIds(S).length; return n ? n + ' of ' + recOf(recDef(S)).ids.length + ' selected' : null; },
         legend: function (S) { var W = S.results && S.results.win; if (!W) return []; var c = { ok: 0, hand: 0, below: 0, above: 0 }; Object.keys(W.status).forEach(function (e) { c[W.status[e]]++; });
           return [['ok', S.C.ok], ['hand', S.C.flag], ['below', S.C.muted], ['above', S.C.accent3]].filter(function (q) { return c[q[0]] || q[0] === 'ok'; }).map(function (q) { return { name: c[q[0]] + ' ' + STATUS[q[0]], color: q[1], form: 'line' }; }); },
         click: function (id, k) { if (id && /^e\d+$/.test(id)) k.select([id], 'toggle'); },
         draw: function (ctx, r, S) { return drawProbe(ctx, r, S); }, info: INFO.probe },
       { id: 'raster', title: 'Raster and traces', shape: 'wide', nav: 'full', feeds: ['filt', 'ref', 'det', 'win', 'bursts'], params: ['raw_bandpass_hz', 'raw_reference', 'detect_threshold', 'detect_exclude_sweep_ms', 'detect_method', 'detect_peak_sign'],
-        tools: [{ id: 'pick', icon: ICON.probe, label: 'Choose the electrodes on the probe', pressed: function () { return false; }, opens: 'picker' }],
+        tools: [{ id: 'pick', icon: 'probe', label: 'Choose the electrodes on the probe', opens: 'picker' }],
         companions: ['picker', 'regions'],
         count: function (S) { return shown(S).length + ' of ' + recOf(recDef(S)).ids.length + ' electrodes'; },
         more: [
@@ -465,10 +462,10 @@ function kitLayout(kit) {
           { id: 'stage', name: 'Traces\u2019 stage', options: [{ v: 'raw', label: 'Raw' }, { v: 'filtered', label: 'Filtered', dis: function (S) { return !chainOf(S).bp; }, title: 'Run the filtering (with a band) first' },
             { v: 'referenced', label: 'Referenced', dis: function (S) { var r = chainOf(S).ref; return !(r === 'median' || r === 'average'); }, title: 'Run the referencing (median or average) first' }], default: 'raw' },
           { id: 'as', name: 'Traces as', options: [{ v: 'auto', label: 'Auto' }, { v: 'lines', label: 'Lines (up to 64)' }, { v: 'map', label: 'Map' }], default: 'auto' },
-          { id: 'spikes', name: 'Spikes', options: [{ v: 'shown', label: 'Shown' }, { v: 'hidden', label: 'Hidden' }], default: 'shown', dis: function (S) { return isRaw(recDef(S)) && !(S.results || {}).det; }, title: 'Run the detection first' },
-          { id: 'thr', name: 'Threshold line', min: 1, options: [{ v: 'shown', label: 'Shown' }, { v: 'hidden', label: 'Hidden' }], default: 'shown', dis: function (S) { return !(S.results || {}).det; }, title: 'Run the detection first' },
-          { id: 'bursts', name: 'Bursts', options: [{ v: 'shown', label: 'Shown' }, { v: 'hidden', label: 'Hidden' }], default: 'shown', dis: function (S) { return !(S.results || {}).bursts; }, title: 'Run the bursts first' },
-          { id: 'windows', name: 'Windows', options: [{ v: 'shown', label: 'Shown' }, { v: 'hidden', label: 'Hidden' }], default: 'hidden', dis: function (S) { return !(S.results || {}).win; }, title: 'Run the subregions and windows first' }],
+          { id: 'spikes', name: 'Spikes', options: [{ v: 'shown', label: 'Shown' }, { v: 'hidden', label: 'Hidden' }], default: 'shown' },
+          { id: 'thr', name: 'Threshold line', min: 1, options: [{ v: 'shown', label: 'Shown' }, { v: 'hidden', label: 'Hidden' }], default: 'shown' },
+          { id: 'bursts', name: 'Bursts', options: [{ v: 'shown', label: 'Shown' }, { v: 'hidden', label: 'Hidden' }], default: 'shown' },
+          { id: 'windows', name: 'Windows', options: [{ v: 'shown', label: 'Shown' }, { v: 'hidden', label: 'Hidden' }], default: 'hidden' }],
         legend: function (S) { var R = S.results || {}, L = [], def = recDef(S);
           if ((R.det || !isRaw(def)) && S.view.spikes !== 'hidden') L.push({ name: isRaw(def) ? 'detected spikes' : 'spikes as given', color: isRaw(def) && (S.view.view || 'traces') === 'traces' ? S.C.accent : S.C.ink, form: 'dot' });
           if (R.det && isRaw(def) && S.view.thr !== 'hidden' && (S.view.view || 'traces') === 'traces') L.push({ name: 'detection threshold', color: S.C.flag, form: 'line' });
@@ -484,7 +481,7 @@ function kitLayout(kit) {
       { id: 'map', title: 'Map', shape: 'square', step: 'rates', params: [],
         more: [{ id: 'stat', name: 'Statistic', options: ALL_STATS.map(function (q) { return { v: q.id, label: q.name, dis: q.burst ? function (S) { return !(S.results || {}).bursts; } : null, title: q.burst ? 'Run the bursts first' : '' }; }), default: 'rate' },
           { id: 'mode', name: 'Drawn as', options: [{ v: 'cells', label: 'Cells' }, { v: 'interp', label: 'Interpolated' }], default: 'cells' },
-          { id: 'smooth', name: 'Smoothing', min: 1, options: [{ v: 0, label: 'None' }, { v: 60, label: '60 ' + MU + 'm' }, { v: 120, label: '120 ' + MU + 'm' }], default: 0, dis: function (S) { return S.view.mode !== 'interp'; }, title: 'Only for the interpolated map' }],
+          { id: 'smooth', name: 'Smoothing', min: 1, options: [{ v: 0, label: 'None' }, { v: 60, label: '60 ' + MU + 'm', dis: function (S) { return ((S.views || {}).map || {}).mode !== 'interp'; }, title: 'Only for the interpolated map' }, { v: 120, label: '120 ' + MU + 'm', dis: function (S) { return ((S.views || {}).map || {}).mode !== 'interp'; }, title: 'Only for the interpolated map' }], default: 0 }],
         legend: function (S) { var W = S.results.win, c = { ok: 0, hand: 0, below: 0, above: 0 }; Object.keys(W.status).forEach(function (e) { c[W.status[e]]++; });
           return [['ok', S.C.ok], ['hand', S.C.flag], ['below', S.C.muted], ['above', S.C.accent3]].filter(function (q) { return c[q[0]] || q[0] === 'ok'; }).map(function (q) { return { name: c[q[0]] + ' ' + STATUS[q[0]], color: q[1], form: 'line' }; }); },
         selects: true, click: function (id, k) { if (id && /^e\d+$/.test(id)) k.select([id], 'toggle'); },
@@ -502,14 +499,14 @@ function kitLayout(kit) {
         status: function (S) { var CP = complianceOf(S.params); return CP.ok ? { kind: 'ok', reason: 'The windows are cut as the simulated data were (' + D.bank.label + ').' } : { kind: 'flag', reason: 'Flagged: ' + CP.codeBad.concat(CP.propRows.filter(function (r) { return r.ok === false; }).map(function (r) { return r.key + ' differs from the bank\u2019s ' + r.bankKey; })).join('; ') + '.' }; },
         draw: function (ctx, r, S, Dd) { return drawChecks(ctx, r, S, Dd); }, info: INFO.checks }],
     popovers: [
-      { id: 'picker', title: 'Electrodes', width: 300, tools: [{ id: 'regions', icon: ICON.regions, label: 'Regions', opens: 'regions' }],
+      { id: 'picker', title: 'Electrodes', width: 260, tools: [{ id: 'regions', icon: 'regions', label: 'Regions', opens: 'regions' }],
         blocks: [{ kind: 'text', text: function (S) { return selIds(S).length + ' of ' + recOf(recDef(S)).ids.length + ' electrodes'; } },
-          { kind: 'canvas', height: function (S, w) { return Math.min(264, w); }, selects: true, draw: function (ctx, r, S) { return drawProbe(ctx, r, S); }, click: function (id, k) { if (id && /^e\d+$/.test(id)) k.select([id], 'toggle'); } },
+          { kind: 'canvas', height: function (S, w) { return Math.min(236, w); }, selects: true, draw: function (ctx, r, S) { return drawProbe(ctx, r, S); }, click: function (id, k) { if (id && /^e\d+$/.test(id)) k.select([id], 'toggle'); } },
           { kind: 'actions', buttons: PICK_ACTIONS }] },
-      { id: 'regions', title: 'Regions', width: 250,
+      { id: 'regions', title: 'Regions', width: 200,
         blocks: [{ kind: 'list', rows: function (S) { return regionRows(S); } },
           { kind: 'text', text: function (S) { var W = S.results && S.results.win; return W ? W.none + ' in no subregion' : 'Run the subregions and windows'; } }] }],
-    cards: [{ id: 'vis', title: 'Visualization', rows: function () { return [{ name: 'Traces\u2019 stage', more: 'raster.stage' }, { name: 'Spikes', more: 'raster.spikes' }, { name: 'Bursts', more: 'raster.bursts' }, { name: 'Windows', more: 'raster.windows' }, { name: 'Map', more: 'map.stat' }]; } }],
+    cards: [{ id: 'vis', title: 'Visualization', rows: function () { return [{ more: 'raster.stage' }, { more: 'raster.spikes' }, { more: 'raster.bursts' }, { more: 'raster.windows' }, { more: 'map.stat' }]; } }],
     railPages: [
       { id: 'meta', title: 'Metadata', icon: ICON.meta, rows: function (S) { return D.meta[recDef(S).id] || []; } },
       { id: 'state', title: 'State', icon: ICON.state, rows: function (S) { var R = S.results || {}, W = S.ran || {}, def = recDef(S), out = [{ head: true, k: def.id }];

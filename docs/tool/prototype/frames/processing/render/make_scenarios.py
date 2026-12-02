@@ -35,10 +35,11 @@ common = [
     S('params', click='tour:params-raster'), esc(),
     S('more', click='tour:more-raster'), esc(),
     S('status-trace', click='tour:status-trace'), esc(),
-    S('regions', click='tour:tool-probe-regions'), {'hover': 'text:Subregion 3'}, S('regions-hover'), esc(),
-    S('picker', click='tour:tool-raster-pick'), esc(),
+    S('regions', click='tour:tool-probe-regions'), S('regions-hover', eval="%s.kitHover('r3')" % I), {'eval': "%s.kitHover(null)" % I},
+    S('region-selected', click='tour:row-regions-r3'), esc(),
+    S('picker', click='tour:tool-raster-pick'), S('picker-regions', click='tour:tool-picker-regions'), esc(), esc(),
     S('select', eval=SEL, wait=3000),
-    S('expanded', click='tour:expand-raster', wait=3000), S('expanded-picker', click='tour:tool-raster-pick'), esc(), {'click': 'tour:expand-raster'},
+    S('expanded', click='tour:expand-raster', wait=3000), {'click': 'tour:expand-raster'},
     S('activity', click='text:Activity', wait=1500),
     S('map-more', click='tour:more-map'), esc(),
     S('summaries', click='text:Summaries', wait=1500),
@@ -56,7 +57,8 @@ common = [
     S('split-drag', eval="(function(){var c=%s;c.setState({dragKey:'root:0'});c._moveSplit('root',0,-90);return 1})()" % I),
     S('split-after', eval="%s.setState({dragKey:null})" % I),
     S('settings', click='tour:settings-open'), esc(),
-    S('trains', eval="%s.setState({subject:'culture_03'})" % I, wait=1500),
+    S('trains', set={'target': 'tour:subject-chooser', 'value': 'culture_03'}, wait=1500),
+    S('trains-ran', click='tour:run-go', waitMax=60000, wait=3000),
 ]
 walk = {'frame': FRAME, 'sizes': ['1440x900'], 'steps': common + [S('light', eval="%s.setState({pal:'forest'})" % I)]}
 json.dump(walk, open(HERE + 'sc_walk.json', 'w'), indent=1)
