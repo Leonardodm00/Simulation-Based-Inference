@@ -59,7 +59,7 @@ common = [
     S('trains', set={'target': 'tour:subject-chooser', 'value': 'culture_03'}, wait=1500),
     S('trains-ran', click='tour:run-go', waitMax=60000, wait=3000),
 ]
-EV = [S('everything', click='text:Everything', wait=1500), S('checks-status', click='tour:status-checks'), esc()]
+EV = [S('overview', click='text:Overview', wait=1500), S('checks-status', click='tour:status-checks'), esc()]
 
 
 def steps(layer):

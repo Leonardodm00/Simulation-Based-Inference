@@ -168,10 +168,10 @@
    "key": "Escape"
   },
   {
-   "name": "everything",
+   "name": "overview",
    "screenshot": true,
    "audit": true,
-   "click": "text:Everything",
+   "click": "text:Overview",
    "wait": 1500
   },
   {

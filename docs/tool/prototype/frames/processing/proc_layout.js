@@ -15,10 +15,10 @@ function kitLayout(kit) {
   var ALL_STATS = [
     { id: 'n', name: 'Spike count', unit: 'spikes', min: 0, dig: 0 },
     { id: 'rate', name: 'Firing rate', unit: 'Hz', min: 0, dig: 2 },
-    { id: 'cv', name: 'Variability of the intervals (CV)', unit: '', min: 1, dig: 2 },
+    { id: 'cv', name: 'Interval CV', unit: '', min: 1, dig: 2 },
     { id: 'meanIsi', name: 'Mean interval', unit: 's', min: 1, dig: 3 },
     { id: 'burstRate', name: 'Burst rate', unit: 'bursts per minute', min: 1, burst: true, dig: 2 },
-    { id: 'burstFrac', name: 'Share of spikes in bursts', unit: '', min: 2, burst: true, dig: 2 },
+    { id: 'burstFrac', name: 'Spikes in bursts', unit: 'fraction', min: 2, burst: true, dig: 2 },
     { id: 'burstCount', name: 'Burst count', unit: 'bursts', min: 2, burst: true, dig: 0 }];
   var STATUS = { ok: 'analysed', hand: 'excluded by hand', below: 'below the rate threshold', above: 'above the upper threshold' };
   var MU = '\u00b5';
@@ -251,14 +251,13 @@ function kitLayout(kit) {
     return Dd.hist(ctx, r, S, { counts: h.counts, edges: h.edges, color: S.C.accent, x: { name: st.name, unit: st.unit }, y: { name: 'electrodes per bin', unit: '' }, curve: h.kde, ref: { v: h.med } }); }
   // the compliance (C6): the configuration's values against the simulated bank's sidecar
   function complianceOf(P) { return B.compliance(cfgOf(P), P.window_bins, D.bank.sidecar, '<the configuration>'); }
-  function drawChecks(ctx, r, S, Dd) { var CP = complianceOf(S.params), C = S.C, rows = CP.codeRows.concat(CP.propRows), y = r.y + 14, hits = [];
-    var NM = { w_size_s: ['Bin width', 's'], electrodes_per_subset: ['Electrodes per subregion', ''], window_bins: ['Window length', 'bins'], window_s: ['Window length', 's'] };
-    ctx.font = Dd.font(S, 11); ctx.textBaseline = 'middle';
-    ctx.fillStyle = C.muted; ctx.font = Dd.font(S, 10); ctx.textAlign = 'right'; ctx.fillText('this configuration', r.x + r.w * 0.68, y); ctx.fillText('the bank', r.x + r.w - 26, y); y += 20;
-    rows.forEach(function (q) { var nm = NM[q.key] || [q.key, ''], ok = q.ok; ctx.fillStyle = C.ink; ctx.font = Dd.font(S, 11); ctx.textAlign = 'left'; ctx.fillText(nm[0], r.x + 22, y);
-      ctx.font = Dd.mono(10.5); ctx.textAlign = 'right'; ctx.fillText(fmt(q.mine, q.key === 'w_size_s' || q.key === 'window_s' ? 3 : 0) + (nm[1] ? ' ' + nm[1] : ''), r.x + r.w * 0.68, y); ctx.fillText(q.bank === null ? '\u2014' : fmt(q.bank, q.key === 'w_size_s' || q.key === 'window_s' ? 3 : 0) + (nm[1] ? ' ' + nm[1] : ''), r.x + r.w - 26, y);
-      ctx.fillStyle = ok === null ? C.muted : ok ? C.ok : C.flag; ctx.beginPath(); ctx.arc(r.x + 10, y, 3.5, 0, 6.283185307); ctx.fill();
-      hits.push({ x0: r.x, x1: r.x + r.w, y0: y - 10, y1: y + 10, id: 'c:' + q.key, text: nm[0] + ': ' + (ok === null ? 'not recorded by the bank' : ok ? 'as the bank' : 'differs from the bank') }); y += 22; });
+  function drawChecks(ctx, r, S, Dd) { var CP = complianceOf(S.params), C = S.C, rows = CP.codeRows.concat(CP.propRows), y = r.y + 12, hits = [];
+    var NM = { w_size_s: ['Bin width', 's', 3], electrodes_per_subset: ['Electrodes per subregion', '', 0], window_bins: ['Window length', 'bins', 0], window_s: ['Window length', 's', 2] };
+    rows.forEach(function (q) { var nm = NM[q.key] || [q.key, '', 2], ok = q.ok, u = nm[1] ? ' ' + nm[1] : '';
+      ctx.fillStyle = ok === null ? C.muted : ok ? C.ok : C.flag; ctx.beginPath(); ctx.arc(r.x + 10, y + 6, 3.5, 0, 6.283185307); ctx.fill();
+      ctx.fillStyle = C.ink; ctx.font = Dd.font(S, 11); ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillText(nm[0], r.x + 22, y + 6);
+      ctx.fillStyle = C.muted; ctx.font = Dd.mono(10); ctx.fillText(fmt(q.mine, nm[2]) + u + '  \u00b7  bank ' + (q.bank === null ? '\u2014' : fmt(q.bank, nm[2]) + u), r.x + 22, y + 21);
+      hits.push({ x0: r.x, x1: r.x + r.w, y0: y - 4, y1: y + 30, id: 'c:' + q.key, text: nm[0] + ': ' + fmt(q.mine, nm[2]) + u + ' here, ' + (q.bank === null ? 'not recorded by the bank' : fmt(q.bank, nm[2]) + u + ' in the bank') + (ok === null ? '' : ok ? ' (as the bank)' : ' (differs)') }); y += 38; });
     return hits; }
 
   // ---------------------------------------------------------------- the steps' computations (run only at Run or Load results)
@@ -412,7 +411,7 @@ function kitLayout(kit) {
       { id: 'traces', title: 'Traces', arrangement: 'side-two', slots: { s1: 'probe', s2: 'raster', s3: 'trace' } },
       { id: 'activity', title: 'Activity', arrangement: 'side2-strip', slots: { s1: 'map', s2: 'stats', s3: 'raster', s4: 'trace' } },
       { id: 'summaries', title: 'Summaries', arrangement: 'side3-strip', slots: { s1: 'map', s2: 'well', s3: 'stats', s4: 'raster', s5: 'trace' } },
-      { id: 'everything', title: 'Everything', min: 1, arrangement: 'top4-strip', slots: { s1: 'probe', s2: 'map', s3: 'stats', s4: 'checks', s5: 'raster', s6: 'trace' } }],
+      { id: 'overview', title: 'Overview', min: 1, arrangement: 'top3-main', slots: { s1: 'probe', s2: 'map', s3: 'checks', s4: 'raster' } }],
     time: { T: function (S0) { return recDef(S0).T; }, unit: 's', def: function (S0) { var T = recDef(S0).T; return [Math.min(10, T - 10), Math.min(20, T)]; }, minLen: 0.005, play: false,
       activity: function (S) { return activity(recDef(S)); },
       kinds: { window: { color: function (C) { return C.accent2; } }, burst: { color: function (C) { return C.accent3; } } },

@@ -16,7 +16,7 @@ import kit_build  # noqa: E402
 OUT = sys.argv[1] if len(sys.argv) > 1 else '/home/claude/work/frames_d232/proc'
 data = json.load(open(os.path.join(OUT, 'data', 'proc_data.json')))
 tours = json.load(open(HERE + 'processing.tours.json', encoding='utf8'))
-props = {"preset": {"editor": "enum", "options": ["traces", "activity", "summaries", "everything"], "default": "traces"}}
+props = {"preset": {"editor": "enum", "options": ["traces", "activity", "summaries", "overview"], "default": "traces"}}
 # prep_core.js (frames/prep, read-only here) says in a comment that its text holds no double opening brace, and so
 # writes two of them; kit_build refuses any. A copy with that comment's two characters replaced goes to the output's
 # data folder and is inlined instead (the code is unchanged; the check compares the two copies' code).
