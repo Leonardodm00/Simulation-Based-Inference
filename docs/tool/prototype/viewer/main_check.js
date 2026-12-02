@@ -59,7 +59,7 @@ function parse(markup) {
 }
 function render(TOK, vals) {
   const info = { unresolved: new Set(), notList: new Set(), tours: new Set(), toursAll: new Set(), events: [], inputs: 0, holes: new Set(), texts: [], exIds: new Set(),
-    archEvents: [], archInputs: 0, hrefs: [], archTexts: [], params: [], noExplain: [], displays: new Set(), dots: [], subRows: [], ids: new Set(), marks: [], blanks: 0, stubs: 0, breaks: 0, keys: [], steps: 0 };
+    archEvents: [], archInputs: 0, hrefs: [], archTexts: [], params: [], noExplain: [], displays: new Set(), dots: [], subRows: [], ids: new Set(), marks: [], blanks: 0, stubs: 0, breaks: 0, conns: 0, keys: [], steps: 0 };
   function look(p, sc) { const parts = p.split('.'); if (parts[0] === 'true') return true; if (parts[0] === 'false') return false;
     let v, found = false; for (let i = sc.length - 1; i >= 0; i--) if (parts[0] in sc[i]) { v = sc[i][parts[0]]; found = true; break; }
     if (!found) v = vals[parts[0]]; for (let i = 1; i < parts.length; i++) v = v == null ? undefined : v[parts[i]]; return v; }
@@ -88,7 +88,7 @@ function render(TOK, vals) {
       if (at.id && !hid) info.ids.add(at.id);
       if (at['data-mark'] && !hid) info.marks.push(at['data-mark']);
       if (at['data-key'] && !hid) info.keys.push(at['data-key']); if (!hid && /^step-/.test(at['data-tour'] || '') && at['data-state']) info.steps++;
-      if (!hid && at['data-role'] === 'row-blank') info.blanks++; if (!hid && at['data-role'] === 'row-stub') info.stubs++; if (!hid && at['data-role'] === 'row-break') info.breaks++;
+      if (!hid && at['data-role'] === 'row-blank') info.blanks++; if (!hid && at['data-role'] === 'conn') info.conns++; if (!hid && at['data-role'] === 'row-stub') info.stubs++; if (!hid && at['data-role'] === 'row-break') info.breaks++;
       if (t.tag === 'a' && !hid) info.hrefs.push({ href: at.href, tour, arch, text: (TOK[i + 1] && TOK[i + 1].text) || '' });
       Object.keys(t.attrs).forEach((k) => { if (/^on[A-Z]/.test(k)) { const h = /\{\{\s*([^}\s]+)\s*\}\}/.exec(t.attrs[k])[1], fn = look(h, sc);
         if (typeof fn !== 'function') info.unresolved.add(h + ' (not a function)');
@@ -476,13 +476,18 @@ need(!/data-tour="(load|regions|prep|probe|single)"/.test(M.markup) && !/Arms\.d
 // (3) the flow's box inside the page at the three sizes in every workflow, by a model of the layout from the frame's own
 // geometry (geo): the rows, the text under the circles (at most 3 lines of the description, estimated wide), the grown circle,
 // the substeps' list above it, the line of the states and the button; the screenshots' measure in Chrome is the other half
-const SIZES = [[1440, 900], [1280, 800], [1100, 760]], HEAD = 62, CW = 0.56;   // CW: an upper bound of a character's width / font size
+// the user's report of 2026-12-02: also 1750 x 1245 and 1920 x 1080, where the six steps stand in ONE row
+const SIZES = [[1440, 900], [1280, 800], [1100, 760], [1750, 1245], [1920, 1080]], HEAD = 62, CW = 0.56;   // CW: an upper bound of a character's width / font size
 const MODEL = [];
 for (const wf of WFS) for (const [W, H] of SIZES) {
+  window.innerWidth = W; window.innerHeight = H;
   const cm = new M.Component({}); cm.setState({ entered: true, src: 'synth', wf, layer: 'guided', stage: 'flow', xp: true }); const v = cm.renderVals(), g = v.geo, fl = v.flow;
-  const n = fl.length, two = n > 3, cols = two ? Math.ceil(n / 2) : n, rows = two ? 2 : 1, btnW = Math.max(g.textW, g.diam) + 4;
-  const ri = render(TOK, v); need(ri.blanks === (two ? 2 : 0) && ri.stubs === (two ? 1 : 0) && ri.breaks === (two ? 1 : 0) && fl.filter((f) => f.row === 1).length === (two ? n - cols : 0),
-    wf + ' ' + W + 'x' + H + ': ' + (two ? 'two balanced rows of ' + cols + ' (a blank and a stub at the ends)' : 'one row') + ' (V11.1)');
+  const n = fl.length, two = n > 3 && W < g.oneRowMin, cols = two ? Math.ceil(n / 2) : n, rows = two ? 2 : 1, btnW = Math.max(g.textW, g.diam) + 4;
+  const ri = render(TOK, v); need(ri.blanks === (two ? 4 : 0) && ri.stubs === 0 && ri.breaks === (two ? 1 : 0) && fl.filter((f) => f.row === 1).length === (two ? n - cols : 0),
+    wf + ' ' + W + 'x' + H + ': ' + (two ? 'two balanced rows of ' + cols + ' (blanks, no line, at the rows\' ends)' : 'one row') + ' (V11.1)');
+  // no connector without a step on each side in its row (the user's report): rows x (steps in a row - 1) lines
+  need(ri.conns === (two ? 2 * (cols - 1) : n - 1), wf + ' ' + W + 'x' + H + ': ' + ri.conns + ' connectors, each between two steps of one row');
+  if (n === 6 && W >= 1740) need(!two, wf + ' ' + W + 'x' + H + ': six steps in ONE row where they fit');
   if (two) need(n - cols === cols, wf + ': the two rows hold the same number of steps (no lone step)');
   const items = cols + (cols - 1) + (two ? 2 : 0), rowW = cols * btnW + (cols - 1 + (two ? 2 : 0)) * g.connW + (items - 1) * 2;
   const lines = (f) => Math.ceil(f.desc.length * CW * g.descFs / g.textW);
@@ -517,6 +522,7 @@ for (const wf of WFS) for (const [W, H] of SIZES) {
   MODEL.push(wf + ' ' + W + 'x' + H + ': ' + rows + ' row(s), box ' + left.toFixed(0) + '..' + (left + rowW).toFixed(0) + ' x ' + (top - g.padTop).toFixed(0) + '..' + (bottom + g.padBot).toFixed(0) + ', panel ' + pBox.slice(1).map((x) => x.toFixed(0)).join(',') + (bad.length ? ' BAD ' + bad.join('; ') : ''));
   need(!bad.length, 'V11.1: ' + wf + ' at ' + W + 'x' + H + ': the flow inside the page: ' + bad.join('; '));
   cm.componentWillUnmount(); }
+window.innerWidth = 1440; window.innerHeight = 900;
 console.log('the flow\'s box (model):\n  ' + MODEL.join('\n  '));
 // V3.6: the four layouts not built yet appear in the workflows' menu, marked, never as a link or a control
 { const cv = new M.Component({}); cv.setState({ entered: true, src: 'synth', wf: 'infer', layer: 'guided', stage: 'flow', wfOpen: true }); const r = R(cv, 'workflows menu');
@@ -1012,6 +1018,12 @@ T.tours.forEach((t) => {
   need(cc.state.tour === null, 'A: tour ' + t.id + ' reaches its end');
   cc.componentWillUnmount(); INTERVALS.clear();
 });
+// the user's report of 2026-12-02: the tour never scrolls sideways; the root clips and does not scroll
+need(!/\.scrollIntoView\(/.test(M.code) && /inline|left: 0/.test(M.code) && /ref="\{\{ setRoot \}\}" style="position: relative; overflow: clip/.test(M.markup), 'the tour scrolls the window vertically only; the root clips (overflow clip), it never scrolls sideways');
+{ const cc = new M.Component({}); cc.setState({ entered: true }); const v = cc.renderVals(); let sl = 37; const tgt = { getBoundingClientRect: () => ({ left: 2000, top: 10, right: 2300, bottom: 40, width: 300, height: 30 }) };
+  const root = { get scrollLeft() { return sl; }, set scrollLeft(x) { sl = x; }, querySelector: () => tgt, getBoundingClientRect: () => ({ left: 0, top: 0 }) };
+  v.setRoot(root); cc.setState({ tour: { id: 'start', i: 17 }, layer: 'author' }); cc._tourMeasure(); const v2 = cc.renderVals();
+  need(sl === 0 && v2.ringD === 'none' && v2.tcMissOn && /Target not found: tutorials/.test(v2.tcMiss), 'a target off screen: no empty frame; the Author layer says so; the root brought back to scrollLeft 0'); v2.setRoot(null); cc.componentWillUnmount(); }
 // Back, End, the list
 { const cc = new M.Component({}); cc.setState({ entered: true }); let v = cc.renderVals(); v.toggleTours(); v = cc.renderVals(); need(v.tourItems.length === T.tours.length && render(TOK, v).tours.has('tour-list'), 'A: the list of tours');
   v.tourItems[0].pick(); v = cc.renderVals(); v.tcDo(); v = cc.renderVals(); v.tcNext(); v = cc.renderVals(); v.tcBack(); need(cc.state.tour.i === 0, 'A: Back'); v.tcEnd(); need(cc.state.tour === null, 'A: End'); }

@@ -2030,6 +2030,12 @@ const subsOf = (k, sc) => SUB[k].map((q, j, all) => { const ang = 360 * j / all.
   return { name: q[0], st: q[1], word: SWORD[q[1]], ang, icon: ic, iconOn: !!ic, x: (RAD + R2 * Math.cos(th) - DOT / 2).toFixed(2) + 'px', y: (RAD + R2 * Math.sin(th) - DOT / 2).toFixed(2) + 'px',
     bBg: b[0], bFg: b[1], tip: q[0] + ': ' + SWORD[q[1]] }; });
 const hovSubs = hovK ? subsOf(hovK) : [];
+// the user's report of 2026-12-02: the flow is ONE row whenever it fits the window (six steps fit from about 1740 px, their
+// texts then 220 px wide); else two balanced rows, with connectors only BETWEEN two steps of one row
+const nF = stageDefs.length, winW = s.vw || (typeof window !== 'undefined' && window.innerWidth) || 1440;
+const oneRowW = (tw) => nF * (tw + 4) + (nF - 1) * (GEO.connW + 4) + 2 * nF + GEO.connW + 80;
+const fitsOne = nF <= 3 || winW >= oneRowW(220), twoRowsF = big && !fitsOne;
+GEO.textW = nF > 3 && fitsOne ? 220 : 250; GEO.oneRowMin = oneRowW(220);
 const flowNodes = stageDefs.map((q, i) => { const S2 = stOf(q[0]), b = BADGE[S2.code], k = q[0], on = hovK === k;
   // D-242 (V16.2): the pointer entering the circle, or the circle taking focus, plays its icon's animation once (not with
   // Motion off, not under reduced motion, not for a blocked step)
@@ -2038,14 +2044,14 @@ const flowNodes = stageDefs.map((q, i) => { const S2 = stOf(q[0]), b = BADGE[S2.
   // the full pipeline's six steps do not fit on one row at the three sizes (V11.1): two balanced rows of three, the row
   // break marked by a stub after the third step and before the fourth, with a blank of the same width at the other two
   // ends, so that the two rows' columns line up
-  const two = big && stageDefs.length > 3, brk = Math.ceil(stageDefs.length / 2), sc = big && on && motionOn ? HOV : 1;
+  const two = twoRowsF, brk = Math.ceil(stageDefs.length / 2), sc = big && on && motionOn ? HOV : 1;
   return { num: i + 1, label: q[1], desc: q[2], pick: go(k), icon: ICON[k], icoW: big ? (26 * K).toFixed(1) + 'px' : '0px', key: k,
     parts: ANIMP[k].parts, icoRef: this._icoRefFn(k), anim: big && S2.code !== 'blocked' ? 'on' : 'off',
     size: big ? DIAM + 'px' : '14px', bw: big ? '2.5px' : '1.5px', connH: big ? '2px' : '1px',
     lead: two && i === 0 ? 'block' : 'none', tail: two && i === stageDefs.length - 1 ? 'block' : 'none', siHere: two && xpOn && i === stageDefs.length - 1, brkD: two && i === brk ? 'block' : 'none',
     row: two && i >= brk ? 1 : 0, bg: i === idx ? 'var(--accent)' : 'transparent', dotO: (!big && i > idx) ? '0.5' : '1',
     numO: big ? 1 : 0, textO: big ? 1 : 0, textW: big ? GEO.textW + 'px' : '0px', textH: big ? (GEO.nameLh + 3 * GEO.descLh) + 'px' : '0px',
-    conn: i === 0 ? 'none' : 'block', connW: big ? GEO.connW.toFixed(1) + 'px' : '16px', connTop: big ? (GEO.padY + RAD - 1) + 'px' : '0px',
+    conn: i === 0 ? 'none' : 'block', connBg: two && i === brk ? 'transparent' : 'var(--muted)', connRole: two && i === brk ? 'row-blank' : 'conn', connW: big ? GEO.connW.toFixed(1) + 'px' : '16px', connTop: big ? (GEO.padY + RAD - 1) + 'px' : '0px',
     st: S2.code, stWord: S2.word, stReason: S2.reason, bBg: b[0], bFg: b[1],
     bSize: big ? '24px' : '10px', bTop: big ? '-2px' : '-5px', bRight: big ? '-2px' : '-6px', bRing: big ? '3px' : '1.5px',
     aria: 'Step ' + (i + 1) + ': ' + q[1] + '. ' + S2.word + ': ' + S2.reason,
@@ -2070,7 +2076,7 @@ const closeWf = () => { this.setState({ wfOpen: false }); if (this._wfBtnEl && t
 const toggleWf = () => { if ((this.state || {}).wfOpen) closeWf(); else this.setState({ wfOpen: true, setOpen: false, siOpen: false, tourList: false, pf: false, ex: null }); };
 // the marks' information (D-240, V11.2): the same closing as the menus (Escape, a click outside, its own button; the focus
 // back on the button); only with Explanations on and the whole flow shown
-const twoRows = big && stageDefs.length > 3, siOn = xpOn && big, siOpen = siOn && !!s.siOpen && !setOpen && !s.wfOpen;
+const twoRows = twoRowsF, siOn = xpOn && big, siOpen = siOn && !!s.siOpen && !setOpen && !s.wfOpen;
 const closeSi = () => { this.setState({ siOpen: false }); if (this._siBtnEl && this._siBtnEl.focus) this._siBtnEl.focus(); };
 const toggleSi = () => { if ((this.state || {}).siOpen) closeSi(); else this.setState({ siOpen: true, setOpen: false, wfOpen: false, tourList: false, pf: false, ex: null }); };
 const setLayers = layers.map((l, i) => Object.assign({}, l, { id: 'settings-layer-' + ['guided', 'standard', 'expert', 'author'][i], checked: l.pressed }));
@@ -2247,7 +2253,7 @@ const out = {
   tlX: s.tourList ? '0%' : '108%', tlO: s.tourList ? 1 : 0, tlHidden: s.tourList ? 'false' : 'true', tlPressed: s.tourList ? 'true' : 'false',
   tcD: tv.on ? 'flex' : 'none', tcHidden: tv.on ? 'false' : 'true', tcTitle: tv.title, tcCount: tv.count, tcStep: tv.stepTitle, tcText: tv.text,
   tcWaitD: tv.waiting ? 'block' : 'none', tcDoD: tv.hasAction ? 'block' : 'none', tcBackO: tv.isFirst ? 0.4 : 1, tcNextO: tv.canNext ? 1 : 0.4,
-  tcNextDis: tv.canNext ? 'false' : 'true', tcNextLabel: tv.isLast ? 'Finish' : 'Next', tcLayer: layer.charAt(0).toUpperCase() + layer.slice(1),
+  tcNextDis: tv.canNext ? 'false' : 'true', tcNextLabel: tv.isLast ? 'Finish' : 'Next', tcLayer: layer.charAt(0).toUpperCase() + layer.slice(1), tcMiss: tv.on && layer === 'author' && !!s.ringMiss ? 'Target not found: ' + s.ringMiss : '', tcMissOn: tv.on && layer === 'author' && !!s.ringMiss,
   tcDo: () => { const st = tourStep(TOURS, (this.state || {}).tour); if (st && st.action && this._tourDo[st.action]) this._tourDo[st.action](); },
   tcNext: () => { const st0 = (this.state || {}).tour, st = tourStep(TOURS, st0); if (!st) return;
     if (st.expect && !this._tourOk[st.expect](this.state || {})) return; const nx = tourNext(TOURS, st0); this.setState({ tour: nx }); },
@@ -2455,12 +2461,12 @@ _setRootFn() {
 if (!this._setRoot) this._setRoot = (el) => {
   if (this._root && this._onResize && typeof window !== 'undefined' && window.removeEventListener) window.removeEventListener('resize', this._onResize);
   this._root = el;
-  if (el && typeof window !== 'undefined' && window.addEventListener) { this._onResize = () => this._tourMeasure(); window.addEventListener('resize', this._onResize); }
+  if (el && typeof window !== 'undefined' && window.addEventListener) { this._onResize = () => { if ((this.state || {}).vw !== window.innerWidth) this.setState({ vw: window.innerWidth }); this._tourMeasure(); }; window.addEventListener('resize', this._onResize); }
   if (!el) this._tourStop();
 };
 return this._setRoot;
 }
-_tourStop() { (this._tourT || []).forEach((h) => clearTimeout(h)); this._tourT = []; }
+_tourStop() { (this._tourT || []).forEach((h) => clearTimeout(h)); this._tourT = []; if (this._tlRaf && typeof window !== 'undefined' && window.cancelAnimationFrame) window.cancelAnimationFrame(this._tlRaf); this._tlRaf = null; }
 // the coach card's place: a corner of the window that does not cover the target
 _cardSpot(r) {
 const W = (typeof window !== 'undefined' && window.innerWidth) || 1440, H = (typeof window !== 'undefined' && window.innerHeight) || 900;
@@ -2472,13 +2478,22 @@ let best = 'br', bo = Infinity; ['br', 'bl', 'tr', 'tl'].forEach((k) => { const 
 _tourMeasure() {
 const s = this.state || {}, root = this._root, st = tourStep(TOURS, s.tour);
 let ring = null, card = s.card || 'br';
-if (st && root && root.querySelector) { const el = root.querySelector('[data-tour="' + st.target + '"]');
+let miss = null;
+if (st && root && root.querySelector) { const el = root.querySelector('[data-tour="' + st.target + '"]'), W = (typeof window !== 'undefined' && window.innerWidth) || 1440;
+  miss = st.target;
   if (el && el.getBoundingClientRect) { const r = el.getBoundingClientRect(), R = root.getBoundingClientRect();
-    if (r.width > 0 || r.height > 0) { ring = { l: Math.round(r.left - R.left - 6), t: Math.round(r.top - R.top - 6), w: Math.round(r.width + 12), h: Math.round(r.height + 12) };
+    if ((r.width > 0 || r.height > 0) && r.right > 0 && r.left < W) { miss = null; ring = { l: Math.round(r.left - R.left - 6), t: Math.round(r.top - R.top - 6), w: Math.round(r.width + 12), h: Math.round(r.height + 12) };
       card = this._cardSpot(r); } } }
-const key = JSON.stringify([ring, card]);
-if (key !== this._ringKey) { this._ringKey = key; this.setState({ ring: ring, card: card }); }
+if (root && root.scrollLeft) root.scrollLeft = 0;          // never scrolled sideways (the root clips, it does not scroll)
+const key = JSON.stringify([ring, card, miss]);
+if (key !== this._ringKey) { this._ringKey = key; this.setState({ ring: ring, card: card, ringMiss: miss }); }
 }
+// while a tour is shown its frame follows its target on every animation frame (layout, scroll, a menu opening, the page's
+// own animations); the loop stops with the tour, the page hidden or the frame unmounted
+_tourLoop() { if (this._tlRaf || typeof window === 'undefined' || !window.requestAnimationFrame) return;
+  const f = () => { this._tlRaf = null; const s = this.state || {}; if (!s.tour || !this._root || (typeof document !== 'undefined' && document.hidden)) return;
+    this._tourMeasure(); this._tlRaf = window.requestAnimationFrame(f); };
+  this._tlRaf = window.requestAnimationFrame(f); }
 // D-247 (V16.7): the canvas flow-bg behind the flow -- mounted with the flow (never with the logo, a step's window or no
 // project), on the page's own ground, the palette's ramps, the blurred version, fading over its last 80 px; its quiet zones
 // are the circles (1.3 radii, the grown radius on hover) and the names' boxes, measured on mount, on resize and when the
@@ -2519,10 +2534,16 @@ if (!k) { this._tourStop(); if (s.ring) { this._ringKey = null; this.setState({ 
 const st = tourStep(TOURS, s.tour), root = this._root;
 if (st && root && root.querySelector) { const el = root.querySelector('[data-tour="' + st.target + '"]');
   const calm = typeof window !== 'undefined' && window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  if (el && el.scrollIntoView) el.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: calm ? 'auto' : 'smooth' }); }
+  // the user's report of 2026-12-02 (the tutorial on the published page): scrollIntoView with inline 'nearest' scrolled the
+  // page's root (overflow hidden is still scrollable by script) sideways when a target stood in a panel sliding out; the tour
+  // now scrolls the WINDOW vertically only, and only when its target is on screen horizontally
+  if (el && el.getBoundingClientRect && typeof window !== 'undefined' && window.scrollBy) { const r = el.getBoundingClientRect(), H = window.innerHeight || 900, W = window.innerWidth || 1440;
+    if (r.width > 0 && r.right > 0 && r.left < W) { const dy = r.top < 70 ? r.top - 70 : r.bottom > H - 10 ? Math.min(r.top - 70, r.bottom - H + 10) : 0;
+      if (dy) window.scrollBy({ top: dy, left: 0, behavior: calm ? 'auto' : 'smooth' }); } } }
 this._tourMeasure();
 this._tourStop();
 this._tourT = [450, 950].map((ms) => setTimeout(() => this._tourMeasure(), ms));
+this._tourLoop();
 }
 '''
 
@@ -3098,6 +3119,7 @@ def interactive(pal):
              '<h2 style="margin: 0; font-size: 17px; font-weight: 600; letter-spacing: -0.01em">{{ tcStep }}</h2>'
              '<p style="margin: 0; font-size: 14px; line-height: 1.55">{{ tcText }}</p>'
              '<p style="margin: 0; font-size: 12px; color: var(--muted)">{{ tcLayer }} level of detail</p>'
+             '<sc-if value="{{ tcMissOn }}" hint-placeholder-val="{{ false }}"><p role="alert" data-role="tour-missing" style="margin: 0; font-size: 12px; color: var(--flag)">{{ tcMiss }}</p></sc-if>'
              '<p style="display: {{ tcWaitD }}; margin: 0; font-size: 13px; font-weight: 600; color: var(--flag)">waiting for you</p>'
              '<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 4px">'
              '<div style="display: {{ tcDoD }}">' + text_button("Do it for me", "tcDo", primary=True) + '</div>'
@@ -3494,9 +3516,9 @@ def interactive(pal):
                # the full pipeline in two rows of three (D-240, V11.1): a blank before the first step and after the last, a stub
                # at the end of the first row and at the start of the second, and the break between them (its height is the rows' gap)
                '<span aria-hidden="true" data-role="row-blank" style="display: {{ fl.lead }}; flex: none; width: {{ fl.connW }}; height: 1px"></span>'
-               '<span aria-hidden="true" data-role="row-stub" style="display: {{ fl.brkD }}; flex: none; width: {{ fl.connW }}; height: {{ fl.connH }}; margin-top: {{ fl.connTop }}; background: var(--muted)"></span>'
+               '<span aria-hidden="true" data-role="row-blank" style="display: {{ fl.brkD }}; flex: none; width: {{ fl.connW }}; height: 1px"></span>'
                '<span aria-hidden="true" data-role="row-break" style="display: {{ fl.brkD }}; flex: 0 0 100%; height: {{ geo.rowGap }}px"></span>'
-               '<span aria-hidden="true" class="node" style="display: {{ fl.conn }}; flex: none; width: {{ fl.connW }}; height: {{ fl.connH }}; margin-top: {{ fl.connTop }}; background: var(--muted)"></span>'
+               '<span aria-hidden="true" class="node" data-role="{{ fl.connRole }}" style="display: {{ fl.conn }}; flex: none; width: {{ fl.connW }}; height: {{ fl.connH }}; margin-top: {{ fl.connTop }}; background: {{ fl.connBg }}"></span>'
                # the step's state: its mark on the node, its word and reason in the button's name and title, and on hover and focus in the
                # line under the flowchart
                '<button type="button" data-tour="{{ fl.tour }}" data-state="{{ fl.st }}" onClick="{{ fl.pick }}" onMouseEnter="{{ fl.enter }}" onMouseLeave="{{ fl.leave }}" '
@@ -3532,7 +3554,7 @@ def interactive(pal):
                '</button><span data-role="row-blank" style="position: relative; display: {{ fl.tail }}; flex: none; width: {{ fl.connW }}; height: 1px">'
                # the two rows: the marks' button to the right of the last row, level with its circles (outside the rows' width, so the
                # columns stay aligned)
-               '<sc-if value="{{ fl.siHere }}" hint-placeholder-val="{{ false }}"><span style="position: absolute; z-index: {{ siZ }}; left: calc(100% + 8px); '
+               '<sc-if value="{{ fl.siHere }}" hint-placeholder-val="{{ false }}"><span style="position: absolute; z-index: {{ siZ }}; left: 0; '
                'top: calc({{ fl.connTop }} - {{ geo.infoH }}px / 2); display: block">' + si_btn + '</span></sc-if></span></sc-for></div>'
                '<div data-tour="step-nav" style="display: {{ stepUi }}; flex-wrap: wrap; align-items: center; gap: 4px 12px">'
                '<span style="min-width: 170px; font-size: 14px; font-weight: 600">{{ stageTitle }}</span>'
@@ -3647,7 +3669,7 @@ def interactive(pal):
               'background: transparent; color: var(--muted); font-family: ' + G.SANS + '; font-size: 13px; cursor: pointer">Skip</button>'
               '<button type="button" onClick="{{ skip }}" class="ib" style="display: {{ startD }}; min-height: 44px; padding: 0 22px; border: 1px solid var(--accent); border-radius: 22px; '
               'background: var(--accent); color: var(--on-accent); font-family: ' + G.SANS + '; font-size: 14px; cursor: pointer">Start</button></div></div></sc-if>')
-    body = (splash + '<sc-if value="{{ appOn }}" hint-placeholder-val="{{ true }}"><div class="viewer {{ palClass }}" ref="{{ setRoot }}" style="position: relative; overflow: hidden; font-family: %s; background: var(--ground); color: var(--ink); min-height: 100vh">'
+    body = (splash + '<sc-if value="{{ appOn }}" hint-placeholder-val="{{ true }}"><div class="viewer {{ palClass }}" ref="{{ setRoot }}" style="position: relative; overflow: clip; font-family: %s; background: var(--ground); color: var(--ink); min-height: 100vh">'
             '%s%s%s<sc-if value="{{ projOn }}" hint-placeholder-val="{{ true }}"><main style="padding: {{ mainPad }}; max-width: 1240px; margin: 0 auto; box-sizing: border-box; display: flex; flex-direction: column; gap: 28px">'
             '%s<div style="order: {{ oRow }}; display: flex; flex-wrap: wrap; gap: 36px 56px">%s%s</div>%s%s%s%s%s%s%s%s</main></sc-if></div></sc-if>'
             % (G.SANS, header, menu + wfmenu + pjmenu + tours + inspector + pfpanel + sheet + layoutwin + newdlg + opendlg + ring + coach,
