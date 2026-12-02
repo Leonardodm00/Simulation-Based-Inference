@@ -73,7 +73,8 @@ TOURS.append(tour("start", "Getting started",
       "must come first, a dashed ring when it has not started.",
       "The marks differ by their shape, not only by their colour. The states here are an example project's, and they follow what you do: name a folder, "
       "run the stages, run the inference.",
-      "Four states: done, needs attention, blocked (always with the step that blocks it), not started. The line under the flowchart lists them.",
+      "Four states: done, needs attention, blocked (always with the step that blocks it), not started. With Explanations on, the i under the flowchart "
+      "shows the four marks with their names.",
       "A step is blocked only by a step of the same workflow; the reason names it."),
     S("step-results", "Its substeps",
       "Point at Results (or move the focus to it with the Tab key): the circle grows a little and a dot appears on its outline for each of its substeps, "

@@ -911,9 +911,11 @@ _menuFn() { if (!this._menuF) this._menuF = (el) => { this._menuEl = el; }; retu
 // to its checked item
 _wfBtnFn() { if (!this._wfBtnF) this._wfBtnF = (el) => { this._wfBtnEl = el; }; return this._wfBtnF; }
 _wfMenuFn() { if (!this._wfMenuF) this._wfMenuF = (el) => { this._wfMenuEl = el; }; return this._wfMenuF; }
-_menuRefs(which) { return which === 'wf' ? [this._wfBtnEl, this._wfMenuEl, 'wfOpen'] : [this._gearEl, this._menuEl, 'setOpen']; }
+_siBtnFn() { if (!this._siBtnF) this._siBtnF = (el) => { this._siBtnEl = el; }; return this._siBtnF; }
+_siPanelFn() { if (!this._siPanelF) this._siPanelF = (el) => { this._siPanelEl = el; }; return this._siPanelF; }
+_menuRefs(which) { return which === 'wf' ? [this._wfBtnEl, this._wfMenuEl, 'wfOpen'] : which === 'si' ? [this._siBtnEl, this._siPanelEl, 'siOpen'] : [this._gearEl, this._menuEl, 'setOpen']; }
 _setKeys() {
-const st = this.state || {}, which = st.setOpen ? 'set' : st.wfOpen ? 'wf' : null, has = typeof window !== 'undefined' && window.addEventListener;
+const st = this.state || {}, which = st.setOpen ? 'set' : st.wfOpen ? 'wf' : st.siOpen ? 'si' : null, has = typeof window !== 'undefined' && window.addEventListener;
 if (this._onSetKey && which !== this._keyWhich) { if (window.removeEventListener) window.removeEventListener('keydown', this._onSetKey); this._onSetKey = null; this._keyWhich = null; }
 if (which && !this._onSetKey && has) {
   const [btn, menu, key] = this._menuRefs(which);
@@ -1099,7 +1101,7 @@ const cur = big ? [] : layoutOf(stage);
 const shown = (k) => cur.indexOf(k) >= 0;
 const pos = (k) => { const i = cur.indexOf(k); return i < 0 ? 99 : i; };
 const idx = stageDefs.findIndex((q) => q[0] === stage);
-const go = (k) => () => this.setState({ stage: k, cfg: false, info: null, seen: Object.assign({}, (this.state || {}).seen || {}, { [k]: true }) });
+const go = (k) => () => this.setState({ stage: k, cfg: false, info: null, siOpen: false, seen: Object.assign({}, (this.state || {}).seen || {}, { [k]: true }) });
 // the flowchart's nodes (with each step's state) are built further down, once the states are known (flowNodes)
 // the workflows are chosen in the workflows' menu of the top bar (D-236, V6.1)
 const workflows = WF.map((w) => ({ label: w[1], count: w[2].length + (w[2].length === 1 ? ' step' : ' steps'), weight: w[0] === wf ? 600 : 400,
@@ -1653,7 +1655,13 @@ const stOf = (k) => { const q = ST[k] || ['todo', ''], code = fromSub(SUB[k]); c
 const hovK = stageDefs.some((q) => q[0] === s.hov) ? s.hov : null, hovS = hovK ? stOf(hovK) : null;
 // a substep's dot on the circle's outline: equally spaced from the top, clockwise, in the substeps' order (angle in degrees,
 // 0 = up); drawn as the steps' own marks at dot size
-const DOT = 12, RAD = 30;
+// D-240 (V11.1): the circles are 1.8 times their former diameter (60 px); their marks, the substeps' dots and the gaps scale
+// with them; on hover and focus a circle grows by HOV (none with Motion off). The names and the lines under them scale by
+// about 1.5 (TXT), so that the full pipeline's two rows of three and their substeps' lists fit inside the page at 1100 x 760
+const K = 1.8, DIAM0 = 60, DIAM = DIAM0 * K, HOV = 1.18, DOT = 12 * K, RAD = DIAM / 2;
+// the flow's geometry (px), read by the markup and by main_check.js's model of the page
+const GEO = { diam: DIAM, hov: HOV, textW: 250, nameFs: 22, nameLh: 28, descFs: 17, descLh: 23, nodeGap: 24, padY: 6, connW: 24 * K,
+  dot: DOT, dotG: 9 * K, rowGap: 96, listOff: 26, listFs: 14, listLh: 24, listPad: 8, padTop: 96, padBot: 16, infoH: 34, stateH: 34, navGap: 8 };
 // the results' substeps carry their own icons (D-238, V9.2), beside their names and on their cards
 const SUBICON = { 'Network diagnostics': ICON.rdiag, 'Posteriors': ICON.rpost, 'Embeddings': ICON.remb };
 // the results' three cards (V9.2): icon, name, one line, state, the link to its layout; a blocked one says what it waits for
@@ -1673,30 +1681,46 @@ const hovSubs = hovK ? subsOf(hovK) : [];
 const flowNodes = stageDefs.map((q, i) => { const S2 = stOf(q[0]), b = BADGE[S2.code], k = q[0], on = hovK === k;
   const enter = () => { if ((this.state || {}).hov !== k) this.setState({ hov: k }); };
   const leave = () => { if ((this.state || {}).hov === k) this.setState({ hov: null }); };
-  return { num: i + 1, label: q[1], desc: q[2], pick: go(k), icon: ICON[k], icoW: big ? '26px' : '0px', key: k,
-    size: big ? '60px' : '14px', bg: i === idx ? 'var(--accent)' : 'transparent', dotO: (!big && i > idx) ? '0.5' : '1',
-    numO: big ? 1 : 0, textO: big ? 1 : 0, textW: big ? '150px' : '0px', textH: big ? '70px' : '0px',
-    conn: i === 0 ? 'none' : 'block', connW: big ? '24px' : '16px', connTop: big ? '36px' : '0px',
+  // the full pipeline's six steps do not fit on one row at the three sizes (V11.1): two balanced rows of three, the row
+  // break marked by a stub after the third step and before the fourth, with a blank of the same width at the other two
+  // ends, so that the two rows' columns line up
+  const two = big && stageDefs.length > 3, brk = Math.ceil(stageDefs.length / 2);
+  return { num: i + 1, label: q[1], desc: q[2], pick: go(k), icon: ICON[k], icoW: big ? (26 * K).toFixed(1) + 'px' : '0px', key: k,
+    size: big ? DIAM + 'px' : '14px', bw: big ? '2.5px' : '1.5px', connH: big ? '2px' : '1px',
+    lead: two && i === 0 ? 'block' : 'none', tail: two && i === stageDefs.length - 1 ? 'block' : 'none', brkD: two && i === brk ? 'block' : 'none',
+    row: two && i >= brk ? 1 : 0, bg: i === idx ? 'var(--accent)' : 'transparent', dotO: (!big && i > idx) ? '0.5' : '1',
+    numO: big ? 1 : 0, textO: big ? 1 : 0, textW: big ? GEO.textW + 'px' : '0px', textH: big ? (GEO.nameLh + 3 * GEO.descLh) + 'px' : '0px',
+    conn: i === 0 ? 'none' : 'block', connW: big ? GEO.connW.toFixed(1) + 'px' : '16px', connTop: big ? (GEO.padY + RAD - 1) + 'px' : '0px',
     st: S2.code, stWord: S2.word, stReason: S2.reason, glyph: GLYPH[S2.code], gOn: !!GLYPH[S2.code], bBg: b[0], bBd: b[1], bFg: b[2],
-    bSize: big ? '20px' : '12px', bTop: big ? '-3px' : '-6px', bRight: big ? '-5px' : '-8px', gSize: big ? '14px' : '10px',
+    bSize: big ? (20 * K) + 'px' : '12px', bTop: big ? (-3 * K).toFixed(1) + 'px' : '-6px', bRight: big ? (-5 * K) + 'px' : '-8px', gSize: big ? (14 * K).toFixed(1) + 'px' : '10px',
+    bBw: big ? '2.5px' : '1.5px',
     aria: 'Step ' + (i + 1) + ': ' + q[1] + '. ' + S2.word.charAt(0).toUpperCase() + S2.word.slice(1) + ': ' + S2.reason,
     tip: S2.word.charAt(0).toUpperCase() + S2.word.slice(1) + ': ' + S2.reason, enter, leave, tour: 'step-' + k,
     hovW: on ? 600 : 400, stDef: S2.def, subs: subsOf(k),
     // on hover or focus (the whole flow): the circle grows a little (not with Motion off), its own mark gives way to the
     // substeps' dots, and their names are listed above the circle, in the dots' order
-    subOn: big && on, sc: big && on && motionOn ? 1.1 : 1, markO: big && on ? 0 : 1 }; });
-const stLegend = ['done', 'attn', 'blocked', 'todo'].map((k) => ({ word: SWORD[k], glyph: GLYPH[k], gOn: !!GLYPH[k], bBg: BADGE[k][0], bBd: BADGE[k][1], bFg: BADGE[k][2] }));
+    subOn: big && on, sc: big && on && motionOn ? HOV : 1, markO: big && on ? 0 : 1 }; });
+// the four marks (D-240, V11.2): no legend line under the flow; with Explanations on, ONE small information button near it
+// (id states-info) opens a small panel with the four marks, their names and one line each
+const SLINE = { done: 'Its work is finished; its results are there.', attn: 'Something in it waits for you: a choice or a stage to repeat.',
+  blocked: 'Another step must come first; the reason names it.', todo: 'Nothing has been done in it yet.' };
+const stLegend = ['done', 'attn', 'blocked', 'todo'].map((k) => ({ code: k, word: SWORD[k], line: SLINE[k], glyph: GLYPH[k], gOn: !!GLYPH[k], bBg: BADGE[k][0], bBd: BADGE[k][1], bFg: BADGE[k][2], bBw: '2px' }));
 const stCount = ['done', 'attn', 'blocked', 'todo'].map((k) => flowNodes.filter((f) => f.st === k).length + ' ' + SWORD[k]).filter((t) => !/^0 /.test(t)).join(' · ');
 // the settings menu's handlers: the gear opens and closes it; Escape, a click outside and the gear close it, and the focus
 // returns to the gear
 const closeSettings = () => { this.setState({ setOpen: false }); if (this._gearEl && this._gearEl.focus) this._gearEl.focus(); };
-const toggleSettings = () => { if ((this.state || {}).setOpen) closeSettings(); else this.setState({ setOpen: true, wfOpen: false, tourList: false, pf: false, ex: null }); };
+const toggleSettings = () => { if ((this.state || {}).setOpen) closeSettings(); else this.setState({ setOpen: true, wfOpen: false, siOpen: false, tourList: false, pf: false, ex: null }); };
 // the workflows' menu (D-236, V6.1): the same behaviour as the settings menu
 const closeWf = () => { this.setState({ wfOpen: false }); if (this._wfBtnEl && this._wfBtnEl.focus) this._wfBtnEl.focus(); };
-const toggleWf = () => { if ((this.state || {}).wfOpen) closeWf(); else this.setState({ wfOpen: true, setOpen: false, tourList: false, pf: false, ex: null }); };
+const toggleWf = () => { if ((this.state || {}).wfOpen) closeWf(); else this.setState({ wfOpen: true, setOpen: false, siOpen: false, tourList: false, pf: false, ex: null }); };
+// the marks' information (D-240, V11.2): the same closing as the menus (Escape, a click outside, its own button; the focus
+// back on the button); only with Explanations on and the whole flow shown
+const siOn = xpOn && big, siOpen = siOn && !!s.siOpen && !setOpen && !s.wfOpen;
+const closeSi = () => { this.setState({ siOpen: false }); if (this._siBtnEl && this._siBtnEl.focus) this._siBtnEl.focus(); };
+const toggleSi = () => { if ((this.state || {}).siOpen) closeSi(); else this.setState({ siOpen: true, setOpen: false, wfOpen: false, tourList: false, pf: false, ex: null }); };
 const setLayers = layers.map((l, i) => Object.assign({}, l, { id: 'settings-layer-' + ['guided', 'standard', 'expert', 'author'][i], checked: l.pressed }));
 const setPalettes = palettes.map((p, i) => { const k = ['forest', 'teal', 'rose', 'olive'][i]; return Object.assign({}, p, { id: 'settings-palette-' + k, checked: k === pal ? 'true' : 'false' }); });
-const toggleXp = () => this.setState({ xp: !xpOn });
+const toggleXp = () => this.setState({ xp: !xpOn, siOpen: false });
 const toggleMotion = () => { if (motionOn && this._timer) { clearInterval(this._timer); this._timer = null; } this.setState(motionOn ? { motion: false, playing: false } : { motion: true }); };
 // the tutorials: the list, the coach card and the ring (shared/tour_rt.js)
 const tStep = tourStep(TOURS, s.tour), tOk = tStep && tStep.expect ? !!this._tourOk[tStep.expect](s) : true;
@@ -1768,9 +1792,9 @@ const out = {
   togglePfileDot: pfile ? 'var(--on-accent)' : 'var(--ink)', setGear: this._gearFn(), setMenuEl: this._menuFn(),
   playDis: motionOn ? 'false' : 'true', playO: motionOn ? 1 : 0.45,
   // the steps' states (V3.1)
-  flow: flowNodes, stLegend, stCount, hovSubs, resCards, dResults: d('results', 'flex'), oResults: pos('results'),
+  flow: flowNodes, stLegend, stCount, geo: GEO, siOn, siOff: !siOn, siOpen, siExpanded: siOpen ? 'true' : 'false', siZ: siOpen ? 19 : 'auto', siBtnO: hovS && big ? 0 : 1, toggleSi, closeSi, setSiBtn: this._siBtnFn(), setSiPanel: this._siPanelFn(), hovSubs, resCards, dResults: d('results', 'flex'), oResults: pos('results'),
   resNote: inWf('run') ? 'The networks are trained by the Run step’s whole chain.' : 'The networks are those of the model file chosen here.', hovOn: !!hovS, hovOff: !hovS, hovStep: hovK ? nameOf(hovK) : '', hovWord: hovS ? hovS.word : '', hovReason: hovS ? hovS.reason : '',
-  hovCompact: !!hovS && !big, hovBig: !!hovS && big, legendBig: !hovS && big,
+  hovCompact: !!hovS && !big, hovBig: !!hovS && big,
   tourItems, tourData: nm(TOURS.data), toggleTours: () => this.setState({ tourList: !s.tourList, setOpen: false }), closeTours: () => this.setState({ tourList: false }),
   tlX: s.tourList ? '0%' : '108%', tlO: s.tourList ? 1 : 0, tlHidden: s.tourList ? 'false' : 'true', tlPressed: s.tourList ? 'true' : 'false',
   tcD: tv.on ? 'flex' : 'none', tcHidden: tv.on ? 'false' : 'true', tcTitle: tv.title, tcCount: tv.count, tcStep: tv.stepTitle, tcText: tv.text,
@@ -1804,8 +1828,8 @@ const out = {
   dRun: d('run', 'flex'), dResult: d('result', 'block'), dWindows: d('windows', 'flex'), dExpert: d('expert', 'flex'),
   dAuthor: d('author', 'flex'), dModel: d('model', 'flex'),
   dSummary: d('summary', 'flex'), dRight: shown('raster') ? 'flex' : 'none',
-  dInspect: shown('raster') ? 'flex' : 'none', dIntro: big ? 'block' : 'none', stepUi, flowPad: big ? '150px 40px 40px' : '4px 40px', flowMinH: big ? 'calc(100vh - 62px)' : '0', flowBorder: big ? 'none' : '1px solid var(--line)',
-  flowGap: big ? '150px 2px' : '2px', nodeGap: big ? '16px' : '8px', mainPad: big ? '0 40px' : '32px 40px 48px',
+  dInspect: shown('raster') ? 'flex' : 'none', dIntro: big ? 'block' : 'none', stepUi, flowPad: big ? GEO.padTop + 'px 40px ' + GEO.padBot + 'px' : '4px 40px', flowMinH: big ? 'calc(100vh - 62px)' : '0', flowBorder: big ? 'none' : '1px solid var(--line)',
+  flowGap: big ? '0 2px' : '2px', stateH: big ? GEO.stateH + 'px' : '0px', nodeGap: big ? GEO.nodeGap + 'px' : '8px', mainPad: big ? '0 40px' : '32px 40px 48px',
   flowAlign: big ? 'flex-start' : 'center', stageTitle: big ? '' : (idx + 1) + ' of ' + stageDefs.length + ' \u00b7 ' + stageDefs[idx][1],
   home: go('flow'), prev: go(stageDefs[Math.max(0, idx - 1)][0]), next: go(stageDefs[Math.min(stageDefs.length - 1, Math.max(0, idx) + (big ? 0 : 1))][0]),
   electrodes, stats, thumbX, legendTitle, legendMax, palettes,
@@ -1853,7 +1877,7 @@ const norm = (x) => x == null || (typeof x === 'object' && Object.keys(x).length
 const ready = (id) => (s) => s.src === 'synth' && !!s.entered && !s.cfg && !s.layoutOpen && !s.tourList && !s.playing && !s.ex && !s.pf && !s.wfOpen && !!s.setOpen === !!SET[id].setOpen
   && Object.keys(SET[id]).every((k) => k === 'setOpen' || norm(s[k]) === norm(SET[id][k]));
 const setup = (id) => () => { stopRuns(); const st = S();
-  this.setState(Object.assign({ src: 'synth', entered: true, setOpen: false, wfOpen: false, fx: null, cfg: false, info: null, layoutOpen: false, tourList: false, playing: false, ex: null, pf: false,
+  this.setState(Object.assign({ src: 'synth', entered: true, setOpen: false, wfOpen: false, siOpen: false, fx: null, cfg: false, info: null, layoutOpen: false, tourList: false, playing: false, ex: null, pf: false,
     tMark: { pal: st.pal || this.props.palette || 'forest' } }, SET[id])); };
 const lay = (s) => ((s.lay || {}).run) || null;
 const DO = {}, OK = {};
@@ -1883,7 +1907,7 @@ Object.assign(DO, {
   pickRec1: () => this.setState({ recSel: 1 }),
   goEnc: () => this.setState({ path: ['enc'], comp: null }), goBlock: () => this.setState({ path: ['enc', 'block', 0], comp: null }),
   goTop: () => this.setState({ path: [], comp: null }), pickRange: () => this.setState({ archEx: 'lr', comp: null }),
-  xpOff: () => this.setState({ xp: false, setOpen: false }), xpOn: () => this.setState({ xp: true, setOpen: false }),
+  xpOff: () => this.setState({ xp: false, setOpen: false, siOpen: false }), xpOn: () => this.setState({ xp: true, setOpen: false }),
   menuXpOff: () => this.setState({ xp: false }), menuXpOn: () => this.setState({ xp: true }), menuMotionOff: () => L().toggleMotion && S().motion !== false ? L().toggleMotion() : null,
   menuMotionOn: () => this.setState({ motion: true }),
   wfDiag: () => this.setState({ wf: 'diag', stage: 'arch', path: [], comp: null, archEx: null, setOpen: false, hov: null }),
@@ -2102,12 +2126,12 @@ def frames():
 
 def interactive(pal):
     # a substep's mark (D-236, V6.3): the steps' own four renderings at dot size, inline (lists) or placed on the outline
-    def minimark(v, size="12px", gsize="9px", pos=""):
+    def minimark(v, size="12px", gsize="9px", pos="", bw="1.3px"):
         return ('<span aria-hidden="true" style="%sflex: none; box-sizing: border-box; width: %s; height: %s; border-radius: 50%%; background: {{ %s.bBg }}; '
-                'border: 1.3px {{ %s.bBd }}; display: inline-flex; align-items: center; justify-content: center">'
+                'border: %s {{ %s.bBd }}; display: inline-flex; align-items: center; justify-content: center">'
                 '<sc-if value="{{ %s.gOn }}" hint-placeholder-val="{{ true }}"><svg viewBox="0 0 12 12" style="width: %s; height: %s; display: block">'
                 '<path d="{{ %s.glyph }}" fill="none" stroke="{{ %s.bFg }}" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></sc-if></span>'
-                % (pos, size, size, v, v, v, gsize, gsize, v, v))
+                % (pos, size, size, v, bw, v, v, gsize, gsize, v, v))
     sublist_t = ('<sc-for list="{{ LIST }}" as="sb" hint-placeholder-count="4"><span data-sub="{{ sb.st }}" style="display: flex; align-items: center; gap: 7px; '
                'line-height: 18px; white-space: nowrap">' + minimark("sb")
                + '<sc-if value="{{ sb.iconOn }}" hint-placeholder-val="{{ false }}"><svg aria-hidden="true" viewBox="0 0 20 20" style="width: 15px; height: 15px; display: block; flex: none">'
@@ -2116,6 +2140,14 @@ def interactive(pal):
                '<span style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%)">: {{ sb.word }}</span></span></sc-for>')
     def sublist(lst):
         return sublist_t.replace("{{ LIST }}", "{{ %s }}" % lst)
+    # the list above a circle of the whole flow (D-240, V11.1): at the larger size, in two columns keyed to the dots in order
+    # (1 2 / 3 4), so that it stays within the room between the two rows of the full pipeline
+    biglist_t = ('<sc-for list="{{ LIST }}" as="sb" hint-placeholder-count="4"><span data-sub="{{ sb.st }}" style="display: flex; align-items: center; gap: 8px; '
+                 'line-height: 24px; white-space: nowrap">' + minimark("sb", "16px", "12px")
+                 + '<sc-if value="{{ sb.iconOn }}" hint-placeholder-val="{{ false }}"><svg aria-hidden="true" viewBox="0 0 20 20" style="width: 17px; height: 17px; display: block; flex: none">'
+                 '<path d="{{ sb.icon }}" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg></sc-if>'
+                 '<span>{{ sb.name }}</span>'
+                 '<span style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%)">: {{ sb.word }}</span></span></sc-for>')
     spikes, member = make_spikes()
     d_out, d_in = raster_paths(spikes, member)
     tokens = dict((k, [G.PALETTES[k]["ground"], G.PALETTES[k]["accent"]]) for k in G.ORDER)
@@ -2224,7 +2256,9 @@ def interactive(pal):
 
     def mlabel(text):
         return ('<p style="margin: 8px 0 0 10px; font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted)">' + text + '</p>')
-    menu = ('<sc-if value="{{ setOpen }}" hint-placeholder-val="{{ false }}"><div onClick="{{ closeSettings }}" aria-hidden="true" data-role="settings-outside" '
+    menu = ('<sc-if value="{{ siOpen }}" hint-placeholder-val="{{ false }}"><div onClick="{{ closeSi }}" aria-hidden="true" data-role="states-info-outside" '
+            'style="position: absolute; inset: 0; z-index: 18; background: transparent"></div></sc-if>'
+            '<sc-if value="{{ setOpen }}" hint-placeholder-val="{{ false }}"><div onClick="{{ closeSettings }}" aria-hidden="true" data-role="settings-outside" '
             'style="position: absolute; inset: 0; z-index: 18; background: transparent"></div>'
             '<div id="settings-menu" data-tour="settings-menu" ref="{{ setMenuEl }}" role="dialog" aria-label="Settings" style="position: absolute; top: 58px; right: 32px; '
             'z-index: 19; width: 300px; max-width: calc(100% - 48px); max-height: calc(100vh - 80px); overflow-y: auto; box-sizing: border-box; padding: 10px 10px 12px; '
@@ -2704,17 +2738,22 @@ def interactive(pal):
     # the state mark of a step (D-232, V3.1): a small badge on the node, its shape telling the state (never colour alone)
     def badge(v, size, gsize, top, right):
         return ('<span aria-hidden="true" style="position: absolute; top: %s; right: %s; box-sizing: border-box; width: %s; height: %s; border-radius: 50%%; '
-                'background: {{ %s.bBg }}; border: 1.5px {{ %s.bBd }}; display: flex; align-items: center; justify-content: center">'
+                'background: {{ %s.bBg }}; border: {{ %s.bBw }} {{ %s.bBd }}; display: flex; align-items: center; justify-content: center">'
                 '<sc-if value="{{ %s.gOn }}" hint-placeholder-val="{{ true }}"><svg viewBox="0 0 12 12" style="width: %s; height: %s; display: block">'
                 '<path d="{{ %s.glyph }}" fill="none" stroke="{{ %s.bFg }}" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></sc-if></span>'
-                % (top, right, size, size, v, v, v, gsize, gsize, v, v))
+                % (top, right, size, size, v, v, v, v, gsize, gsize, v, v))
     flowbar = ('<nav aria-label="Steps from the recording to the posterior" data-tour="flow" class="flowbar" style="position: relative; box-sizing: border-box; min-height: {{ flowMinH }}; '
                'display: flex; flex-wrap: wrap; align-items: center; align-content: center; '
                'justify-content: center; gap: 8px 16px; padding: {{ flowPad }}; border-bottom: {{ flowBorder }}">'
                '<div style="display: {{ stepUi }}; align-items: center">' + icon_button("M4 5h5v5H4zM11 10h5v5h-5zM9 7.5h4.5V10", "Show the whole flow", "home", tour="flow-home") + '</div>'
-               '<div style="display: flex; flex-wrap: wrap; align-items: {{ flowAlign }}; justify-content: center; gap: {{ flowGap }}">'
+               '<div data-role="flow-steps" style="display: flex; flex-wrap: wrap; align-items: {{ flowAlign }}; justify-content: center; gap: {{ flowGap }}">'
                '<sc-for list="{{ flow }}" as="fl" hint-placeholder-count="7">'
-               '<span aria-hidden="true" class="node" style="display: {{ fl.conn }}; width: {{ fl.connW }}; height: 1px; margin-top: {{ fl.connTop }}; background: var(--muted)"></span>'
+               # the full pipeline in two rows of three (D-240, V11.1): a blank before the first step and after the last, a stub
+               # at the end of the first row and at the start of the second, and the break between them (its height is the rows' gap)
+               '<span aria-hidden="true" data-role="row-blank" style="display: {{ fl.lead }}; flex: none; width: {{ fl.connW }}; height: 1px"></span>'
+               '<span aria-hidden="true" data-role="row-stub" style="display: {{ fl.brkD }}; flex: none; width: {{ fl.connW }}; height: {{ fl.connH }}; margin-top: {{ fl.connTop }}; background: var(--muted)"></span>'
+               '<span aria-hidden="true" data-role="row-break" style="display: {{ fl.brkD }}; flex: 0 0 100%; height: {{ geo.rowGap }}px"></span>'
+               '<span aria-hidden="true" class="node" style="display: {{ fl.conn }}; flex: none; width: {{ fl.connW }}; height: {{ fl.connH }}; margin-top: {{ fl.connTop }}; background: var(--muted)"></span>'
                # the step's state: its mark on the node, its word and reason in the button's name and title, and on hover and focus in the
                # line under the flowchart
                '<button type="button" data-tour="{{ fl.tour }}" data-state="{{ fl.st }}" onClick="{{ fl.pick }}" onMouseEnter="{{ fl.enter }}" onMouseLeave="{{ fl.leave }}" '
@@ -2723,37 +2762,51 @@ def interactive(pal):
                'cursor: pointer; font-family: ' + G.SANS + '; color: var(--ink)">'
                '<span style="position: relative; display: block">'
                '<span class="grow" style="position: relative; display: block; transform: scale({{ fl.sc }}); transition: transform .25s ease">'
-               '<span class="node" style="box-sizing: border-box; width: {{ fl.size }}; height: {{ fl.size }}; border-radius: 50%; border: 1.5px solid var(--accent); '
+               '<span class="node" data-role="circle" style="box-sizing: border-box; width: {{ fl.size }}; height: {{ fl.size }}; border-radius: 50%; border: {{ fl.bw }} solid var(--accent); '
                'background: {{ fl.bg }}; opacity: {{ fl.dotO }}; display: flex; align-items: center; justify-content: center; font-size: 20px; font-weight: 600; '
                'color: var(--accent)"><svg class="node" aria-hidden="true" viewBox="0 0 20 20" style="width: {{ fl.icoW }}; height: {{ fl.icoW }}; opacity: {{ fl.numO }}; display: block">'
                '<path d="{{ fl.icon }}" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg></span>'
                + '<span style="opacity: {{ fl.markO }}; transition: opacity .2s ease">' + badge("fl", "{{ fl.bSize }}", "{{ fl.gSize }}", "{{ fl.bTop }}", "{{ fl.bRight }}") + '</span>'
                # the substeps' dots on the outline (D-236, V6.3), equally spaced from the top, clockwise
                '<sc-if value="{{ fl.subOn }}" hint-placeholder-val="{{ false }}"><sc-for list="{{ fl.subs }}" as="sd" hint-placeholder-count="4">'
-               + minimark("sd", "12px", "9px", "position: absolute; left: {{ sd.x }}; top: {{ sd.y }}; ").replace('aria-hidden="true"', 'aria-hidden="true" data-dot="{{ sd.st }}" data-ang="{{ sd.ang }}"')
+               + minimark("sd", "{{ geo.dot }}px", "{{ geo.dotG }}px", "position: absolute; left: {{ sd.x }}; top: {{ sd.y }}; ", "2px").replace('aria-hidden="true"', 'aria-hidden="true" data-dot="{{ sd.st }}" data-ang="{{ sd.ang }}"')
                + '</sc-for></sc-if></span>'
                # their names, listed above the circle in the dots' order (names placed radially would meet the step's own name
                # under the circle; above it there is room in every layout)
-               '<sc-if value="{{ fl.subOn }}" hint-placeholder-val="{{ false }}"><span data-role="sub-list" style="position: absolute; z-index: 15; bottom: calc(100% + 14px); left: 50%; '
-               'transform: translateX(-50%); box-sizing: border-box; padding: 6px 12px; display: flex; flex-direction: column; align-items: flex-start; '
-               'font-size: 12px; text-align: left; color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-radius: 12px; pointer-events: none">'
-               + sublist("fl.subs") + '</span></sc-if></span>'
-               '<span class="node" style="display: block; overflow: hidden; max-width: {{ fl.textW }}; max-height: {{ fl.textH }}; opacity: {{ fl.textO }}; text-align: center">'
-               '<span style="display: block; width: 150px; font-size: 14px; font-weight: 600">{{ fl.label }}</span>'
-               '<span style="display: block; width: 150px; font-size: 12px; line-height: 1.4; color: var(--muted)">{{ fl.desc }}</span></span>'
-               '</button></sc-for></div>'
+               '<sc-if value="{{ fl.subOn }}" hint-placeholder-val="{{ false }}"><span data-role="sub-list" style="position: absolute; z-index: 15; bottom: calc(100% + {{ geo.listOff }}px); left: 50%; '
+               'transform: translateX(-50%); box-sizing: border-box; padding: {{ geo.listPad }}px 16px; display: grid; grid-template-columns: max-content max-content; gap: 0 20px; '
+               'font-size: {{ geo.listFs }}px; text-align: left; color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-radius: 14px; pointer-events: none">'
+               + biglist_t.replace("{{ LIST }}", "{{ fl.subs }}") + '</span></sc-if></span>'
+               '<span class="node" data-role="step-text" style="display: block; overflow: hidden; max-width: {{ fl.textW }}; max-height: {{ fl.textH }}; opacity: {{ fl.textO }}; text-align: center">'
+               '<span style="display: block; width: {{ geo.textW }}px; font-size: {{ geo.nameFs }}px; line-height: {{ geo.nameLh }}px; font-weight: 600">{{ fl.label }}</span>'
+               '<span style="display: block; width: {{ geo.textW }}px; font-size: {{ geo.descFs }}px; line-height: {{ geo.descLh }}px; color: var(--muted)">{{ fl.desc }}</span></span>'
+               '</button><span aria-hidden="true" data-role="row-blank" style="display: {{ fl.tail }}; flex: none; width: {{ fl.connW }}; height: 1px"></span></sc-for></div>'
                '<div data-tour="step-nav" style="display: {{ stepUi }}; flex-wrap: wrap; align-items: center; gap: 4px 12px">'
                '<span style="min-width: 170px; font-size: 14px; font-weight: 600">{{ stageTitle }}</span>'
                + '<div data-tour="step-settings" style="display: {{ dCfgBtn }}">' + text_button("Settings", "openCfg") + '</div>'
                + text_button("Back", "prev") + text_button("Next", "next", primary=True, tour="step-next") + '</div>'
-               # the line under the flowchart: at rest the four marks (the whole flow) ; on hover or focus, the step's state and its reason
+               # the line under the flowchart (the whole flow): on hover or focus, the step's state and its reason; in the same place, at
+               # rest and with Explanations on, the one information button of the marks (D-240, V11.2: the legend line is gone). The
+               # button is only made transparent while a step is pointed at, so that it keeps its place in the keyboard's order
                '<div data-tour="flow-states" role="status" aria-live="polite" style="flex: 1 1 100%; display: flex; justify-content: center">'
-               '<sc-if value="{{ legendBig }}" hint-placeholder-val="{{ true }}"><div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 4px 18px; '
-               'min-height: 24px; font-size: 12px; color: var(--muted)"><sc-for list="{{ stLegend }}" as="sl" hint-placeholder-count="4">'
-               '<span style="display: inline-flex; align-items: center; gap: 6px"><span style="position: relative; display: inline-block; width: 16px; height: 16px">'
-               + badge("sl", "16px", "11px", "0", "0") + '</span>{{ sl.word }}</span></sc-for></div></sc-if>'
-               '<sc-if value="{{ hovBig }}" hint-placeholder-val="{{ false }}"><p style="margin: 0; min-height: 24px; font-size: 13px; line-height: 24px; text-align: center">'
+               '<div style="position: relative; width: 100%; min-height: {{ stateH }}; display: flex; justify-content: center; align-items: center">'
+               '<sc-if value="{{ hovBig }}" hint-placeholder-val="{{ false }}"><p style="position: absolute; z-index: 1; left: 0; right: 0; top: 50%; transform: translateY(-50%); '
+               'margin: 0; min-height: 24px; font-size: 13px; line-height: 24px; text-align: center; pointer-events: none">'
                '<span style="font-weight: 600">{{ hovStep }}</span> &middot; {{ hovWord }} &middot; <span style="color: var(--muted)">{{ hovReason }}</span></p></sc-if>'
+               '<sc-if value="{{ siOn }}" hint-placeholder-val="{{ true }}"><div style="position: relative; z-index: {{ siZ }}; display: flex; justify-content: center; '
+               'opacity: {{ siBtnO }}; transition: opacity .2s ease">'
+               '<button type="button" id="states-info" ref="{{ setSiBtn }}" onClick="{{ toggleSi }}" aria-haspopup="dialog" aria-expanded="{{ siExpanded }}" '
+               'aria-controls="states-info-panel" aria-label="What the steps\u2019 marks mean" title="What the steps\u2019 marks mean" class="ib" style="flex: none; '
+               'width: {{ geo.infoH }}px; height: {{ geo.infoH }}px; padding: 0; border: 1px solid var(--line); border-radius: 50%; background: var(--ground); color: var(--accent); '
+               'cursor: pointer; font-family: Georgia, serif; font-style: italic; font-size: 15px; font-weight: 600">i</button>'
+               '<sc-if value="{{ siOpen }}" hint-placeholder-val="{{ false }}"><div id="states-info-panel" ref="{{ setSiPanel }}" role="dialog" aria-label="The steps\u2019 marks" '
+               'style="position: absolute; bottom: calc(100% + 8px); left: 50%; transform: translateX(-50%); width: 400px; max-width: calc(100vw - 48px); box-sizing: border-box; padding: 12px 16px 8px; '
+               'text-align: left; background: var(--surface); border: 1px solid var(--line); border-radius: 16px; box-shadow: 0 12px 40px color-mix(in srgb, var(--ink) 14%, transparent)">'
+               '<p style="margin: 0 0 4px; font-size: 13px; font-weight: 600">The steps\u2019 marks</p>'
+               '<sc-for list="{{ stLegend }}" as="sl" hint-placeholder-count="4"><div data-mark="{{ sl.code }}" style="display: flex; align-items: flex-start; gap: 12px; padding: 6px 0">'
+               '<span style="position: relative; flex: none; display: block; width: 20px; height: 20px">' + badge("sl", "20px", "14px", "0", "0") + '</span>'
+               '<span style="display: block; font-size: 13px; line-height: 1.4"><span style="display: block; font-weight: 600">{{ sl.word }}</span>'
+               '<span style="display: block; font-size: 12px; color: var(--muted)">{{ sl.line }}</span></span></div></sc-for></div></sc-if></div></sc-if></div>'
                '<sc-if value="{{ hovCompact }}" hint-placeholder-val="{{ false }}"><p role="tooltip" style="position: absolute; z-index: 12; top: 100%; left: 50%; transform: translateX(-50%); '
                'margin: 6px 0 0; padding: 8px 14px; max-width: min(720px, 92%); box-sizing: border-box; font-size: 13px; line-height: 1.45; text-align: center; '
                'background: var(--surface); border: 1px solid var(--line); border-radius: 14px; box-shadow: 0 8px 24px color-mix(in srgb, var(--ink) 12%, transparent)">'
