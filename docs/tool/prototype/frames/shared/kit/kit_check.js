@@ -214,6 +214,7 @@ function all(F) {
   const KC = c0._C(); for (let n = 2; n <= 12; n++) need(KC.cat(n).length === n && new Set(KC.cat(n)).size === n, 'GD9: ' + n + ' distinct colours');
   need(/^#/.test(KC.seq(0.5)) && /^#/.test(KC.div(0.5)), 'GD9: the ramps');
   extended(F);
+  sweep(F);
 }
 // ------------------------------------------------------------------ added 2026-12-02 (2): the contract's "GD2 / GD5 extended" and items 7 to 11
 function extended(F) {
@@ -298,5 +299,33 @@ function extended(F) {
     R.v.subjSet({ target: { value: sb.default } }); need(Object.keys(cc._results()).length === steps0, 'X11: switching back keeps the first subject\'s results'); }
   else if (Lay.time && typeof Lay.time.T === 'function') need(c._time().T > 0, 'X10: T read from the state');
 }
+// ------------------------------------------------------------------ added 2026-12-02 (3): before any run, every preset, every panel,
+// every dimension, every popover: no throw, no callback error; tick labels with the decimals their step needs
+function sweep(F) {
+  const need = F.need, c0 = F.mk({}); try { F.render(c0, 'sweep rest'); } catch (e) { need(false, 'sweep: the frame at rest throws ' + (e && e.message)); return; } const Lay = L(c0);
+  ['guided', 'standard', 'expert', 'author'].forEach((ly, li) => (Lay.presets || []).filter(p => (p.min || 0) <= li).forEach(pr => {
+    const c = F.mk({ layer: ly }); c.setState({ layer: ly }); let where = ly + ' ' + pr.id;
+    try { F.render(c, 'sweep ' + where); c._applyPreset(pr.id); F.render(c, 'sweep ' + where);
+      c._lay.panels.forEach(q => { const p = c._P(q.id), dims = p.view ? (p.dims || [1, 2, 3]) : [0];
+        dims.forEach(d => { where = ly + ' ' + pr.id + ' ' + q.id + (d ? ' ' + d + 'D' : '');
+          if (d) { const D2 = Object.assign({}, c._st().dims || {}); D2[q.id] = d; c.setState({ dims: D2 }); }
+          F.render(c, 'sweep ' + where);
+          ['status', 'info', 'params', 'more'].forEach(k => { const pv = c.renderVals().panels.filter(x => x.id === q.id)[0]; if (!pv) return;
+            if ((k === 'params' && pv.parDis) || (k === 'more' && pv.moreDis) || (k === 'status' && !pv.hasStatus)) return;
+            c.setState({ pop: { kind: k, panel: q.id } }); F.render(c, 'sweep ' + where + ' ' + k); c.setState({ pop: null }); });
+          (p.tools || []).forEach(t => { const pv = c.renderVals().panels.filter(x => x.id === q.id)[0], tv = pv.tools.filter(x => x.tour === 'tool-' + q.id + '-' + t.id)[0]; tv.toggle(); const R = F.render(c, 'sweep ' + where + ' tool ' + t.id);
+            (R.v.lpops || []).forEach(lq => (lq.tools || []).forEach(t2 => { t2.toggle(); F.render(c, 'sweep ' + where + ' tool ' + t2.tour); }));
+            c.setState({ lp: [] }); });
+          if (p.companions && p.companions.length) { c.setState({ zoom: q.id }); F.render(c, 'sweep ' + where + ' expanded'); c.setState({ zoom: null }); }
+          if (p.contentHeight) { c._scrollBy(q.id, 200); c._panelKey(q.id, { key: 'End', preventDefault() {} }); } }); });
+    } catch (e) { need(false, 'sweep: ' + where + ' throws ' + (e && e.stack ? e.stack.split('\n').slice(0, 2).join(' | ') : e)); }
+    need(!(c._cbErr || []).length, 'sweep: ' + ly + ' ' + pr.id + ' without callback errors ' + JSON.stringify((c._cbErr || []).slice(0, 3))); }));
+  // tick labels: the decimals the step needs, the same along an axis
+  const D = c0._lib().D, cases = [[[0, 0.25, 0.5, 0.75, 1], ['0.00', '0.25', '0.50', '0.75', '1.00']], [[0, 0.5, 1, 1.5], ['0.0', '0.5', '1.0', '1.5']], [[0, 1, 2, 3], ['0', '1', '2', '3']],
+    [[-1, -0.5, 0, 0.5, 1], ['-1.0', '-0.5', '0.0', '0.5', '1.0']], [[0, 0.0002, 0.0004], ['0', '2e-4', '4e-4']], [[0, 2e6, 4e6], ['0', '2e6', '4e6']], [[100, 125, 150], ['100', '125', '150']], [[0.1, 0.2, 0.3], ['0.1', '0.2', '0.3']]];
+  cases.forEach(([t, want]) => { const got = t.map(v => D.fmt(v, t)); need(JSON.stringify(got) === JSON.stringify(want), 'ticks: ' + JSON.stringify(t) + ' -> ' + got + ' (want ' + want + ')'); });
+  [[0, 1], [0, 2.5], [0.1, 2], [-3, 3], [0, 400], [0, 0.003]].forEach(r => { const t = D.ticks(r[0], r[1]), lab = t.map(v => D.fmt(v, t)), dec = lab.filter(x => x !== '0').map(x => (x.split('e')[0].split('.')[1] || '').length);
+    need(new Set(dec).size === 1 && new Set(lab).size === lab.length, 'ticks: ' + r + ' labelled alike and distinct: ' + lab); });
+}
 function report(F) { console.log((F.fails ? 'FAILED ' : 'ALL PASS ') + (F.n - F.fails) + ' of ' + F.n + ' checks' + (F.fails ? ', ' + F.fails + ' failed' : '')); return F.fails ? 1 : 0; }
-module.exports = { load, all, extended, report };
+module.exports = { load, all, extended, sweep, report };
