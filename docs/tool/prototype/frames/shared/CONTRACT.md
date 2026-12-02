@@ -1238,3 +1238,178 @@ the ranges or the view's size change (no easing with motion off). The Model view
 instance) is NOT touched: its camera, framing and orbit limits stay the previous ones. Offered to the user
 on 2026-12-01 13:06 as option 2 and not answered; applied by the orchestrator because the default state at
 the canvas size is otherwise wrong; reported to the user.
+
+## The general directives and the review of 2026-12-02 (D-240, the user) -- binding; they override everything above wherever they differ
+
+Read the user's words in D-240 of the decision log first. "All the directives that I say 'in general' apply to
+ALL the layouts": the rules GD below bind Processing, Dynamics, Network diagnostics, Posteriors and Embeddings
+alike. The model builder (approved, D-235) is not a panel layout and is not changed; the front page takes V11.
+
+### GD -- one kit, one set of principles
+GD0 THE KIT. The layouts are rebuilt on ONE shared implementation, `frames/shared/kit/` (source files that every
+    frame's generator inlines unchanged): the shell, the panel, the information and parameters panels, the run
+    panel, the configuration page, the time navigator, the n-dimensional view, the status icons, the colours.
+    A layout supplies its panels' content, its parameters and its data, and NOTHING of the shell. A difference
+    between two layouts in anything the kit owns is a defect. A layout that needs something the kit lacks
+    stops and reports; it does not fork the kit.
+GD1 THE SHELL (the same in every layout, in this order): top bar -- the layout's name, the recording and / or
+    the model it works on, "Viewer" (back to `Main.dc.html`), the links to the layouts it leads to, then at
+    the right end the layer's name and the settings menu of V1; left rail -- Arrangement, Configuration,
+    Tutorials, and the layout's own pages if it has any, with the same icons everywhere; centre -- the panels;
+    right menu -- stacked cards in the same graphics, of which the first is always "Run" (GD6) and the last
+    always "View" (which panels, presets, the example switch where the frame has one); status bar at the foot
+    with the same fields in the same order.
+GD2 THE PANEL. A head with, left to right: the title (and nothing else in words but, where the panel shows a
+    selection, its count), then at the right end, in this fixed order: the STATUS ICON when there is one
+    (GD5), the INFORMATION button (GD3), the PARAMETERS button (GD4), the "more" menu (view options that are
+    not parameters of a computation), Expand. Below the head: the picture, with its axes, ticks, units, the
+    reference line or band and the legend of its series -- and NO sentence: no verdict line, no explanation,
+    no caution, no "computed here" text (the availability state becomes part of the status icon's popover).
+    The withdrawn V10.4 verdict sentences move to GD3.
+GD3 INFORMATION (the "i"). One panel, the same form everywhere, opened in place beside or over its panel,
+    closed by Escape, the button or a click outside: (1) "This result" -- the reading computed from the
+    current data, one or two sentences (what V10.4 printed), absent before a run; (2) "What it is" -- a plain
+    explanation of the metric, analysis or test, with its definition in full notation where it has one;
+    (3) "How to read it" -- interpretation guidelines: what a good result looks like, what each typical
+    failure looks like and means, and what the picture cannot tell; (4) "Sources" -- at the bottom, each with
+    its tag (knowledge base full text / abstract only / the pipeline's documents / own reasoning), from
+    `docs/tool/RESULTS_LAYOUTS_WHAT_TO_SHOW.md` and the frames' existing texts; no source invented. It shows
+    in every layer; the layers change its depth (Guided: 1 to 3 in plain words; Expert and Author add the
+    estimator, the code's function and the result's keys). The Explanations switch of the settings menu
+    governs only the small "i" beside single values, not the panels' information button.
+GD4 PARAMETERS (a sliders icon beside the "i"). One panel, the same form everywhere: every parameter of the
+    computation behind this picture (for a histogram its binning; for a test its null size and level; for a
+    map its projection's own parameters; for the gate its bandwidths ...), each as one row: name, the control,
+    the CURRENT value with its unit, the default, and the configuration key it is written to (GD7); "Reset
+    to defaults"; a row that differs from its default is marked. Parameters are set BEFORE the run: a change
+    after a run marks the panels that depend on it "stale" (status icon) until the run is repeated, and never
+    silently recomputes; with nothing changed the run uses the defaults. A panel with no parameter of its own
+    shows the button disabled with the reason on hover. The same parameters appear, grouped by step, in the
+    Run panel (GD6): one state, two places to see it.
+GD5 MINIMAL; STATUS AND FLAGS. A status is an ICON only, in the panel's head (and on a window, a row or a
+    mark where a single item is flagged): ok, flagged, stale, computing, not run, needs something. A click or
+    Enter on the icon opens a small popover with the reason in words (and the availability: "computed here"
+    / "loaded from the cluster's results" / what is needed); nothing of it is printed otherwise. PROBLEMS --
+    things that prevent a run or a write -- are handled as the builder's Problems section does (V7.4): a
+    count in the Run card, rows that open, fixes; the kit takes that form over. While computing, EVERY
+    panel that will change shows the waiting spiral over its picture (the frames' own spiral, sized to the
+    panel, not to the window) and the Run card shows the progress; the single word "Computing" stays the
+    only text. No panel prints lists, captions or notes that its information panel can hold.
+GD6 THE RUN CARD AND PANEL (the same everywhere there is something to compute). The card: the route (this
+    computer / the HPC), "Run", the progress, the problems' count. Its panel: WHAT THE RUN PERFORMS as a
+    checklist of the layout's steps that the user CHOOSES from (a step that needs another checks it and says
+    so; a step already done and not stale is marked and can be skipped), the parameters of the checked steps
+    grouped by step (GD4), and what will be run -- locally the Run button; on the HPC the job as text with
+    Copy and "Load results" (V8.2's rules). Posteriors: windows of the span, posterior draws, the
+    misspecification gate, summaries, the conditional distributions, the posterior predictive check (HPC
+    only: it needs the simulator); Processing, Dynamics, Diagnostics, Embeddings: their own steps.
+GD7 CONFIGURATION. Everything chosen in a layout that feeds a computation is written to the project's
+    configuration file, in the layout's section (`processing`, `dynamics`, `diagnostics`, `inference`,
+    `embeddings`), under the key its parameter row names; the route only changes where the file is read.
+    The rail's "Configuration" page shows that section as it stands (the file's path, the keys, the values,
+    the ones that differ from the defaults marked), read-only, with Copy; it updates as a parameter changes.
+    View choices (which panels are shown, sizes, colours, the projection's camera) are NOT configuration:
+    they are the arrangement. A key the pipeline does not read yet is written all the same and listed in
+    the frame's report as proposed; the frame invents no key for a thing the pipeline already has a key for
+    (read `hpc/pipeline/config.py` of /home/claude/wt-pipeline, read-only).
+GD8 RESIZING. Every panel can be resized by dragging its borders: a handle on each inner border between two
+    panels (a splitter: the two neighbours share the change) and on the outer bottom and right borders where
+    the centre scrolls; the cursor shows the direction; a minimum size per panel keeps its head and a usable
+    picture; pictures redraw to the new size (canvases at the device's pixel ratio); double-click on a
+    handle restores the preset's size; sizes are part of the arrangement (saved with "My arrangement",
+    restored by Reset); keyboard: the handle is focusable and the arrows move it. The right menu's width and
+    its cards' heights resize the same way.
+GD9 COLOUR ONLY. Things are told apart by colour alone: no marker shapes, no dash patterns, no per-series
+    glyphs (the ensemble's members, subregions, recordings, real against simulated, classes). One mark form
+    per kind of thing (a dot for a window or an electrode, a line for a curve). The palette's accents first,
+    then the kit's derived sets (the nine of V5.1, extended by the kit to the counts the layouts need, each
+    set checked numerically and its smallest differences reported); density and magnitude by one sequential
+    ramp, signed quantities by the diverging ramp with a neutral midpoint. The name of the thing is in the
+    legend and in the hover and focus text of every mark.
+GD10 DIMENSIONS. Any view of points or paths in a reduced space (PCA, the contrast plane, t-SNE, the
+    dynamics' space, and every field drawn over such a view: the witness, the null-referenced map, the
+    density) is ONE kit component that shows 1, 2 or 3 dimensions, chosen by a control in the panel's head
+    area ("1D 2D 3D"): 1D -- the distribution along the chosen axis (points as a strip, groups as
+    densities), zoom and pan along it; 2D -- the plane, wheel zoom about the pointer, drag to pan, a dragged
+    rectangle with a modifier to select; 3D -- the same with rotation by drag (orbit), pan with a modifier,
+    wheel zoom, the three axes drawn with their names and the variance each holds, depth shown by size and
+    fade, "Reset view"; which components are on the axes is a choice in "more". Fields: in 2D as now; in 3D
+    as the field on the plane of the first two shown axes with the points above it, or as slices -- say
+    which; in 1D as the field's profile along the axis. Selection, highlighting and the link with the time
+    navigator work in every dimension. Drawn on a 2-D canvas by the kit (no WebGL dependency), smooth for the
+    frames' sizes (hundreds of real points, thousands of simulated ones as density).
+GD11 NAMES. Parameters carry names, never bare indices: the kit holds ONE table (id, name, symbol, unit, the
+    prior's range) that every layout reads. Until the user supplies the model's own table, the kit's table is
+    marked "placeholder names" in ONE place (the Configuration page) and the frames show its names.
+
+### V11 -- the front page (`viewer/`)
+1. The steps' circles are 1.8 times their present diameter (the marks, names and gaps scaled to stay in
+   proportion and inside the page at the three sizes: if six circles do not fit on one row at 1100 x 760,
+   say so and show what you did); on hover and focus the circle grows a little more than now (about 1.16 to
+   1.2). The substep dots and their list follow the new size.
+2. The four-state legend line (done, needs attention, blocked, not started) is removed from the page. In its
+   place, only when Explanations is on, ONE small information button near the flow (id `states-info`) opens a
+   small panel that shows the four marks with their names and one line each; with Explanations off there is
+   nothing.
+
+### V12 -- Processing (`frames/processing/`), on the kit
+1. The regions' dots are slightly smaller (about four fifths of their present diameter), in the probe, the
+   picker and the expanded view.
+2. A link "Neuronal dynamics" in the top bar and in the Analysis card opens `Dynamics.dc.html` (V13).
+3. Everything of V2, V5 and V8 that GD does not change stays; the statistics' and histograms' parameters
+   (binning, smoothing, thresholds) move from the cards into their panels' parameters (GD4) and the Run panel.
+
+### V13 -- the Neuronal dynamics layout (`frames/dynamics/`, new: `Dynamics.dc.html`), on the kit
+Reached from Processing; it needs a recording with detected spikes. It shows the population's activity as a
+path in a reduced space. The method, stated in the information panels: with x_e(t) the smoothed firing rate
+of electrode e at time bin t (bin width and smoothing width are parameters; the chosen electrodes are
+Processing's selection), X the T x E matrix of the centred (optionally standardised: a parameter) rates over
+the chosen span, PCA gives X = U S V^T; the scores y_k(t) = (U S)_{tk} are the path's coordinates and
+lambda_k = S_kk^2 / (T - 1) the eigenvalues. Source to cite for the approach: Cunningham and Yu 2014,
+doi:10.1038/nn.3776 [PubMed, abstract only]; the rest [own reasoning]. Compute it in the frame's seeded
+script with numpy on the planted recording of Processing (no new data invented), and recompute in the check.
+Panels: (a) THE PATH, the kit's dimension view (GD10) in 1D, 2D or 3D: the path over the chosen time range
+coloured by time on the sequential ramp, bursts' and windows' intervals as highlighted stretches, a moving
+marker; (b) PLAYBACK ("a video that given the window shows the dynamics"): play / pause, speed, a scrubber
+that is the time navigator of V5.4, the path drawing itself as time advances with a fading tail whose length
+is a view choice, the raster or the population rate of the same range beside it with a moving cursor so that
+state and activity are seen together; with motion off, playback steps by keys and the scrubber only; (c) THE
+EIGENVALUES' DECAY: lambda_k against k on a log axis and the cumulative fraction of variance, with the number
+of components that reach a chosen fraction (a parameter) marked; (d) the LOADINGS of a chosen component over
+the probe (the electrodes coloured by V_ek on the diverging ramp); (e) the components against time (y_k(t)
+for the shown k). Run steps: rates, PCA. Parameters with keys under `dynamics`.
+
+### V14 -- Posteriors (`frames/posteriors/`), on the kit
+1. GD5's spiral on every panel while computing; GD6's checklist ("Here obviusly allow to choose").
+2. Pairs: any number of parameters from 2 to all of them, chosen from a list with search, "All", "None" and
+   "The most correlated n"; the grid stays readable by scaling its cells and dropping tick labels below a
+   cell size, with the hovered cell enlarged in a popover (the two names, r, the 2-D marginal with axes).
+3. Names everywhere (GD11).
+4. Members: colour only (GD9).
+5. The CONDITIONAL DISTRIBUTIONS are shown: for a conditioning point theta* (a posterior draw, chosen: the
+   median draw, a draw picked by the user from the marginals, or "another"), the 1-D conditionals
+   q(theta_i | theta*_{-i}, x) on the diagonal and the 2-D conditionals q(theta_i, theta_j | theta*_{-ij}, x)
+   off it, for the chosen parameters, beside the corresponding marginals so that the narrowing is seen; and
+   the CONDITIONAL CORRELATION MATRIX, the average over n conditioning draws (a parameter) of the
+   correlations of the 2-D conditionals, beside the marginal correlation matrix (Goncalves et al. 2020,
+   Fig. 6c-d, as the note cites it). In the frame they are computed by the seeded script from the
+   illustrative posterior's own density (the illustrative posterior is a known mixture, so its conditionals
+   are exact) and recomputed in the check. Status popover: "needs the flow's density on a grid: computed
+   with the run step 'Conditional distributions'".
+6. The POSTERIOR PREDICTIVE CHECK is shown: for n posterior draws (a parameter), the simulated IFR windows
+   against the recording's -- the recording's trace over the simulated ones' band (median and the 5 to 95 %
+   band per time bin), prior predictives in the neutral colour for comparison; and summary features of each
+   (the ones Processing computes: firing rate, burst rate, variability of the intervals ...) as the simulated
+   distribution with the recording's value marked, each with its tail probability; a flagged feature is an
+   icon. In the frame the "simulations" come from the seeded script's illustrative generator and are labelled
+   as such in the information panel. It is a step of the HPC route only ("needs the simulator"): on "this
+   computer" the step is disabled with that reason, and the panel fills when results are loaded.
+
+### V15 -- Network diagnostics and Embeddings (`frames/diagnostics/`, `frames/embeddings/`), on the kit
+1. Both adopt GD in full (no verdict lines, information and parameters panels, resizing, colour only, the run
+   checklist, the configuration page, names).
+2. Embeddings: the map, the path, the pair plots' source, the witness and the null-referenced map all use
+   the kit's dimension view (GD10); PCA and t-SNE are offered in 1, 2 and 3 dimensions (the seeded script
+   computes the 3-component embeddings; the fidelity is reported for the dimensions shown, in the
+   information panel and the status popover, not on the picture).
+3. Diagnostics: the embedding of held-out simulations uses the same dimension view.
