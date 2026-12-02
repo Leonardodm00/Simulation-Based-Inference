@@ -17,17 +17,17 @@ const FRAME = process.argv[2] || OUT + '/Dynamics.dc.html';
 const F = K.load(FRAME);
 K.all(F);
 const need = F.need;
-const D = JSON.parse(fs.readFileSync(OUT + '/data/dyn_data.json', 'utf8'));
+const DATA = JSON.parse(fs.readFileSync(OUT + '/data/dyn_data.json', 'utf8')), D = DATA.recs.culture_01;
 const REF = JSON.parse(fs.readFileSync(OUT + '/data/dyn_ref.json', 'utf8'));
 const rel = (a, b) => Math.abs(a - b) / Math.max(1e-300, Math.abs(b));
 const close = (a, b, tol) => Math.abs(a - b) <= tol * Math.max(1, Math.abs(b));
 
-// ---------------------------------------------------------------- A. the data are Processing's
-{
+// ---------------------------------------------------------------- A. the data are Processing's (both recordings of its list)
+[[0, 'culture_01'], [2, 'culture_03']].forEach(([fi, nm]) => { const D = DATA.recs[nm];
   const prepCore = require(path.join(__dirname, '..', 'prep', 'prep_core.js')), procCore = require(path.join(__dirname, '..', 'processing', 'proc_core.js'));
-  const P = prepCore(), B = procCore(P), DF = P.DEFAULTS, f = P.folder('illustrative')[0];
+  const P = prepCore(), B = procCore(P), DF = P.DEFAULTS, f = P.folder('illustrative')[fi];
   const rec = P.recording(DF.fs_raw_hz, DF.grid_width, DF.index_base, f.T, f.seed);
-  need(D.recording === 'culture_01' && f.name === 'culture_01' && D.seed === f.seed, 'A: the recording is Processing\'s culture_01 (seed ' + f.seed + ')');
+  need(D.recording === nm && f.name === nm && D.seed === f.seed, 'A: ' + nm + ' is Processing\'s (seed ' + f.seed + ')');
   need(JSON.stringify(D.ids) === JSON.stringify(rec.ids), 'A: the same electrodes');
   let worst = 0; rec.ids.forEach((e, i) => { const s = rec.spikes[e]; if (s.length !== D.trains[i].length) worst = Infinity; else s.forEach((k, q) => { worst = Math.max(worst, Math.abs(k / rec.fs - D.trains[i][q])); }); });
   need(worst <= 1e-6, 'A: the trains are prep_core recording() (sample / fs), to 1e-6 s: ' + worst);
@@ -39,13 +39,13 @@ const close = (a, b, tol) => Math.abs(a - b) <= tol * Math.max(1, Math.abs(b));
   const act = rec.ids.map((e, i) => D.active[i]), per = rec.ids.map(e => { const s2 = B.statsOf(rec.spikes[e], rec.fs, 0, rec.T_rec, B.BURST_DEFAULT); return s2.bursts.map(c => [s2.times[c[0]], s2.times[c[1]]]); });
   D.bursts.forEach((q, j) => { const m = (q[0] + q[1]) / 2; let n = 0; per.forEach((L, i) => { if (act[i] && L.some(b => m >= b[0] - 1e-6 && m <= b[1] + 1e-6)) n++; }); need(n >= D.burst_need, 'A: burst ' + (j + 1) + ' holds ' + n + ' electrodes in a burst (>= ' + D.burst_need + ')'); });
   need(D.bursts.length === rec.bursts.length && D.bursts.every((q, j) => Math.abs(q[0] - rec.bursts[j]) < 0.35), 'A: one recording burst per planted burst onset (' + D.bursts.length + ')');
-}
+});
 
 // ---------------------------------------------------------------- B. the frame's steps against numpy / scipy
-function runCase(cfg, props) { const c = F.mk(props || {}); F.render(c); Object.keys(cfg).forEach(k => c._setParam(k, cfg[k])); c._runGo(); c._flush(); return c; }
+function runCase(cfg, props, rec) { const c = F.mk(props || {}); F.render(c); if (rec && rec !== 'culture_01') { c.renderVals().subjSet({ target: { value: rec } }); F.render(c); } Object.keys(cfg).forEach(k => c._setParam(k, cfg[k])); c._runGo(); c._flush(); return c; }
 REF.cases.forEach((rc, ci) => {
-  const tag = 'B case ' + (ci + 1) + ' (' + rc.cfg.electrodes + (rc.cfg.standardise ? ', standardised' : '') + ')';
-  const c = runCase(rc.cfg), R = c._results().rates, P = c._results().pca;
+  const tag = 'B case ' + (ci + 1) + ' (' + rc.rec + ', ' + (rc.cfg.electrodes.length || 'all active') + ' electrodes' + (rc.cfg.standardise ? ', standardised' : '') + ')';
+  const c = runCase(rc.cfg, null, rc.rec), R = c._results().rates, P = c._results().pca;
   need(!!R && !!P, tag + ': both steps ran');
   if (!R || !P) return;
   need(R.K === rc.T && R.E === rc.E && JSON.stringify(R.ids) === JSON.stringify(rc.ids) && R.dropped === rc.dropped, tag + ': T, E, the electrodes (' + R.K + ' x ' + R.E + ')');
@@ -67,9 +67,9 @@ REF.cases.forEach((rc, ci) => {
 });
 
 // ---------------------------------------------------------------- C. an independent computation from the raw trains
-function indep(cfg) {
-  const dt = cfg.bin_s, t0 = cfg.span_start, Kb = Math.floor(cfg.span_len / dt + 1e-9), edges = []; for (let k = 0; k <= Kb; k++) edges.push(t0 + k * dt);
-  let idx; if (cfg.electrodes === 'probe') idx = D.ids.map((e, i) => i).filter(i => D.active[i]); else idx = D.subregions[+cfg.electrodes.slice(3) - 1].members.map(e => D.ids.indexOf(e));
+function indep(cfg, D) {
+  const dt = cfg.bin_s, t0 = cfg.span_start, Kb = Math.floor((Math.min(cfg.span_end, D.T) - t0) / dt + 1e-9), edges = []; for (let k = 0; k <= Kb; k++) edges.push(t0 + k * dt);
+  const want = new Set(cfg.electrodes), idx = D.ids.map((e, i) => i).filter(i => cfg.electrodes.length ? want.has(D.ids[i]) : D.active[i]);
   const sb = cfg.smooth_s / dt, rad = Math.trunc(4 * sb + 0.5), w = []; for (let m = -rad; m <= rad; m++) w.push(Math.exp(-m * m / (2 * sb * sb))); const ws = w.reduce((a, b) => a + b, 0);
   const refl = i => { const n = Kb, p = 2 * n; let j = ((i % p) + p) % p; return j < n ? j : p - 1 - j; };
   const cols = [];
@@ -92,7 +92,7 @@ function indep(cfg) {
   return { K: Kb, E, lam, F, tr, vec, Y };
 }
 REF.cases.forEach((rc, ci) => {
-  const tag = 'C case ' + (ci + 1) + ' (independent)', I = indep(rc.cfg);
+  const tag = 'C case ' + (ci + 1) + ' (' + rc.rec + ', independent)', I = indep(rc.cfg, DATA.recs[rc.rec]);
   need(I.K === rc.T && I.E === rc.E, tag + ': T and E');
   let wl = 0; I.lam.forEach((l, k) => { wl = Math.max(wl, rel(l, rc.lam[k])); }); need(wl < 1e-7, tag + ': ' + I.lam.length + ' eigenvalues by power iteration (worst relative ' + wl.toExponential(2) + ')');
   need(rel(I.tr, rc.lam_sum) < 1e-9, tag + ': the total variance (trace) ' + I.tr.toFixed(4));
@@ -110,8 +110,11 @@ REF.cases.forEach((rc, ci) => {
   need(['path', 'play', 'activity', 'decay', 'loadings', 'comps'].every(x => ids.indexOf(x) >= 0), 'D: the panels (a) path, (b) playback and activity, (c) eigenvalues, (d) loadings, (e) components in time');
   need(Lay.steps.map(s => s.id).join() === 'rates,pca' && Lay.steps[1].needs.join() === 'rates', 'D: run steps rates, then PCA (which needs the rates)');
   need(Lay.params.every(q => /^dynamics\./.test(q.key)), 'D: every key under dynamics');
-  ['bin_s', 'smooth_s', 'standardise', 'span_start', 'span_len', 'electrodes', 'n_keep', 'frac'].forEach(k => need(Lay.params.some(q => q.id === k), 'D: parameter ' + k));
+  ['bin_s', 'smooth_s', 'standardise', 'span_start', 'span_end', 'electrodes', 'n_keep', 'frac'].forEach(k => need(Lay.params.some(q => q.id === k), 'D: parameter ' + k));
   need(Lay.topbar.links.some(l => l.href === 'Processing.dc.html' && l.label === 'Processing'), 'D: the top bar links back to Processing');
+  need(Lay.topbar.subject && Lay.topbar.subject.options.map(o => o.id).join() === 'culture_01,culture_03', 'D: the recording chooser holds Processing\'s two recordings');
+  { const c3b = runCase({}, null, 'culture_03'); need(c3b._S().subject === 'culture_03' && Math.abs(c3b._time().T - DATA.recs.culture_03.T) < 1e-9 && c3b._results().rates.ids.length === REF.cases.filter(q => q.rec === 'culture_03')[0].E, 'D: culture_03 computed on its own trains (T ' + c3b._time().T.toFixed(2) + ' s)');
+    need(c3b._L().time.marks(c3b._S()).filter(m => m.kind === 'burst').length === DATA.recs.culture_03.bursts.length, 'D: the marks follow the subject'); }
   need(F.markup.indexOf('href="Main.dc.html"') >= 0, 'D: "Viewer" in the top bar');
   // (a) the path: GD10 view in 1D 2D 3D, coloured by time, bursts' stretches, points linked with the marks, a marker
   const sp = c._viewSpec('path'), P = c._results().pca, R = c._results().rates;
@@ -144,9 +147,9 @@ REF.cases.forEach((rc, ci) => {
   // (e) the components against time
   need(c._axRec.comps.axes[0].y.name === 'score y_k' && c._axRec.comps.axes[0].y.unit === 'Hz', 'D(e): y_k(t) in Hz');
   // problems and their fixes
-  c._setParam('span_start', 20); c._setParam('span_len', 20); let pr = c._problems().filter(q => q.id === 'span-past-end')[0]; need(pr && pr.severity === 'refuse' && c.renderVals().runDis, 'D: a span past the recording refuses the run');
-  c.renderVals().rpProbs.filter(q => q.tour === 'prob-span-past-end')[0].fixes[0].apply(); need(c._params().span_start + c._params().span_len <= D.T + 1e-9, 'D: its fix applies');
-  c._setParam('electrodes', 'sub2'); c._setParam('n_keep', 10); need(c._problems().some(q => q.id === 'too-few-electrodes' && q.severity === 'refuse'), 'D: more components than electrodes refuses');
+  c._setParam('span_start', 29.5); let pr = c._problems().filter(q => q.id === 'span-empty')[0]; need(pr && pr.severity === 'refuse' && c.renderVals().runDis, 'D: a span shorter than 1 s refuses the run');
+  c.renderVals().rpProbs.filter(q => q.tour === 'prob-span-empty')[0].fixes[0].apply(); need(c._params().span_start === 0 && !c._problems().some(q => q.id === 'span-empty'), 'D: its fix applies');
+  c._setParam('electrodes', D.subregions[1].members.slice()); c._setParam('n_keep', 10); need(c._problems().some(q => q.id === 'too-few-electrodes' && q.severity === 'refuse'), 'D: more components than electrodes refuses');
   c._setParam('smooth_s', 0.01); c._setParam('bin_s', 0.05); need(c._problems().some(q => q.id === 'smooth-below-bin' && q.severity === 'advice'), 'D: smoothing narrower than a bin is advice');
   const c3 = runCase({ frac: 0.75 }); need(c3._status('path').kind !== 'flag', 'D: not flagged when the kept components reach the fraction');
   // texts: every panel's information, the source tags, Cunningham and Yu abstract-only

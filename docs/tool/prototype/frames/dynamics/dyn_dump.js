@@ -1,10 +1,11 @@
-// node dyn_dump.js [out_dir] : the planted recording the Processing layout opens first (culture_01, the illustrative
-// folder's first recording: seed prepCore().SEED, 30 s, 12 x 12 electrodes) written as plain data for dyn_data.py.
+// node dyn_dump.js [out_dir] : the two planted recordings the Processing layout lists (its _RECDEF: culture_01, the
+// illustrative folder's first recording, seed prepCore().SEED, 30 s; culture_03, its third, 24 s, another seed; 12 x 12
+// electrodes each) written as plain data for dyn_data.py.
 // Nothing is invented here: the spike trains are prep_core.js recording() (the same seeds as Processing), the
 // subregions are Processing's partition at the extractor's defaults (proc_core.js partitionWith, no upper threshold,
 // no hand-picked exclusion), the windows are Processing's (prep_core windowsOf on the bins of w_size_s, with the user
 // bank's W = 256), the bursts per electrode are Processing's MaxInterval detector at its defaults (proc_core.js
-// statsOf / bursts, shared/bursts.md) over the whole recording. Writes <out_dir>/dyn_raw.json
+// statsOf / bursts, shared/bursts.md) over the whole recording. Writes <out_dir>/dyn_raw_<name>.json
 // (default /home/claude/work/frames_d232/dyn/data). ASCII only.
 'use strict';
 const fs = require('fs'), path = require('path');
@@ -13,7 +14,8 @@ const prepCore = require(path.join(FR, 'prep', 'prep_core.js'));
 const procCore = require(path.join(FR, 'processing', 'proc_core.js'));
 const OUT = process.argv[2] || '/home/claude/work/frames_d232/dyn/data';
 const P = prepCore(), B = procCore(P), D = P.DEFAULTS;
-const f = P.folder('illustrative')[0];                      // culture_01 (Processing _RECDEF: ['culture_01', 'illustrative', 0, 'raw'])
+[0, 2].forEach(function (fi) {
+const f = P.folder('illustrative')[fi];   // Processing _RECDEF: ['culture_01', 'illustrative', 0, 'raw'], ['culture_03', 'illustrative', 2, 'trains']
 const rec = P.recording(D.fs_raw_hz, D.grid_width, D.index_base, f.T, f.seed);
 const mfr = P.rates(rec), part = B.partitionWith(rec, mfr, D, null, []);
 const W = 256, K = P.nBins(rec.T_rec, D.w_size_s), starts = P.windowsOf(K, W);   // proc_logic _W(): the user bank's W
@@ -31,5 +33,6 @@ const out = { recording: f.name, seed: f.seed, T: rec.T_rec, fs: rec.fs, grid_wi
   burst_par: B.BURST_DEFAULT, trains: rec.ids.map(function (e) { return trains[e]; }), bursts_per_electrode: rec.ids.map(function (e) { return perBursts[e]; }),
   planted_burst_onsets: rec.bursts };
 fs.mkdirSync(OUT, { recursive: true });
-fs.writeFileSync(path.join(OUT, 'dyn_raw.json'), JSON.stringify(out));
-console.log('written', path.join(OUT, 'dyn_raw.json'), rec.ids.length, 'electrodes', out.trains.reduce(function (s, t) { return s + t.length; }, 0), 'spikes', part.subs.length, 'subregions', starts.length, 'windows');
+fs.writeFileSync(path.join(OUT, 'dyn_raw_' + f.name + '.json'), JSON.stringify(out));
+console.log('written', path.join(OUT, 'dyn_raw_' + f.name + '.json'), rec.ids.length, 'electrodes', out.trains.reduce(function (s, t) { return s + t.length; }, 0), 'spikes', part.subs.length, 'subregions', starts.length, 'windows');
+});
