@@ -1822,3 +1822,25 @@ sources must change. The model builder and the front page take every rule that d
 10. The front page (`viewer/`) then replaces its opening (logo alone, then the workflow) by this sequence,
     with the canvas `page-bg` in place of `flow-bg`; its checks: one canvas from the first frame to the
     page in use; no quiet zone after the transition; the contrasts of point 5 on the real page.
+
+## U14 answered: both looks are shown (D-250, the user, 2026-12-02 20:07) -- binding
+
+### V19 -- the front page and the model builder, each in two looks, side by side
+1. For each of the two pages TWO frames are built from one set of sources (one switch in the generator), so
+   that the content, the states and the behaviour are identical and only the look differs:
+   - "own look": the page's own top bar and controls (front page: its bar and pills; builder: its glass
+     tiles and chips) with EVERY shared part and word of U1 to U13 -- the kit's settings menu, information
+     "i", status marks and names, Problems, tutorials list and coach card, the run stepper, the "Viewer" link
+     and the "Layouts" menu, the formatter, sentence-case headings, the focus ring;
+   - "kit look": the same page under the kit's top bar (its height, order, text links, the Layouts menu,
+     layer, Settings) with the kit's buttons, chips, segments, inputs, cards and typography for everything
+     that is a control; what is the page's own CONTENT is untouched (front page: the flow of steps with its
+     circles, substep dots and windows; builder: the drawing of the architecture, exactly as it is: D-234).
+2. Files: `Main.dc.html` (own look, with the three palette variants as now) and `Main-Kit.dc.html` (kit look,
+   forest); `Builder.dc.html` (own look) and `Builder-Kit.dc.html` (kit look). On the canvas each pair
+   stands side by side under one note that says what differs.
+3. Nothing is decided by building them: the user chooses after seeing the four. The look not chosen is then
+   removed, and U14 is closed in the log.
+4. The kit exports what the "kit look" needs for a page that is not a panel layout: the top bar as a part
+   (`kitTopbar(el, {name, items, viewer, layouts, layer, settings})`), beside the parts of step 2b.
+5. The loading stage of the opening (V18.2) is built in both variants, A and B (confirmed).
