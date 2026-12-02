@@ -1,7 +1,7 @@
 # The Neuronal dynamics layout (`Dynamics.dc.html`)
 
 Contract V13 (D-240), on the kit (`../shared/kit/`, GD0 to GD11, and its additions of 2026-12-02 (2)). The population's
-activity of the planted recordings the Processing layout lists (`culture_01`, `culture_03`; the kit's recording chooser) as a path in the space of its principal components: the path in 1D,
+activity of the planted recordings the Processing layout lists (`culture_01`, `culture_03`; the kit's recording chooser) as a path in the space of its principal components: the trajectories in 1D,
 2D or 3D, its playback beside the spikes, the eigenvalues' decay, the loadings over the probe, the components in time.
 Reached from Processing (its top bar and Analysis card, V12.2); its top bar links back to Processing.
 
@@ -45,10 +45,21 @@ doi:10.1038/nn.3776 (abstract only); the rest is own reasoning.
   empty (the default, as the kit requires) means every active electrode (mean rate >= 0.1 Hz over the recording,
   Processing's partition rule). The probe tool (on the path, the activity and the loadings) opens the kit's picker:
   the probe with click and rectangle selection, All / Clear / Invert, Whole probe, "Use for the computation", and the
-  Regions list (Processing's nine subregions and the active electrodes in none). The kit stores the ids as strings.
+  Regions list (Processing's nine subregions). The kit stores the ids as strings. D-244 point 6: the picker is
+  Processing's (its drawing, actions and popovers matched: 212 / 176 px), kept in ONE block of `dyn_layout.js`
+  ("THE PROBE PICKER") so that the kit's `kit_probe.js` can replace it; the selection is the kit's one selection, so
+  the pickers of Activity, Trajectories and Loadings, and Loadings' own probe (click and rectangle), are one state.
+- D-244 point 2: the windows have no points in the views; they stay navigator marks, a selected one highlighting its
+  stretch. The bursts keep theirs.
+- D-243 point 3: each view's camera is the kit's per panel; the check moves Trajectories and Playback in 1D, 2D and 3D
+  and asserts the other unchanged. Nothing was shared in the layout or in the kit.
+- At the defaults nothing is flagged: the Trajectories' status says, as information, how much of the variance the
+  shown axes hold and how many components reach the chosen fraction (until 2026-12-02 it was a flag when the 3 axes
+  held less than `variance_fraction`: 77.8 % < 80 % on culture_01).
 - The recordings: the kit's chooser (`topbar.subject`) with Processing's two; every content function of the layout
   object is called through `use()`, which points the layout's data at the subject in its arguments.
-- The span: `span_start` and `span_end` (default 300 s: the recording's end); the step refuses less than 1 s.
+- The span: `span_start` (0 s), `span_to_end` (on: the span ends at the recording's end, valid for every recording)
+  and `span_end` (used only with `span_to_end` off; never past the recording); the step refuses less than 1 s.
 - Activity `feeds` the rates step: its raster is drawn from the trains before any run; the population rate is offered
   once the rates have run (the option disabled with its reason before).
 - The loadings panel lists its parameters as standardise, electrodes: the kit's GD4 check changes a panel's FIRST
@@ -58,8 +69,20 @@ doi:10.1038/nn.3776 (abstract only); the rest is own reasoning.
   This rule is the frame's own; on `culture_01` it gives one burst per planted burst (9).
 - Playback speed: the kit plays the navigator's window in 8 s; it has no speed control, so the speed is set by the
   window's length only.
-- The path panel shows the moving marker as a point (id `now`), not as the kit's path marker: the highlighted stretches
+- The Trajectories panel (id `path`; D-244 renamed it) shows the moving marker as a point (id `now`), not as the kit's path marker: the highlighted stretches
   are extra paths, and in 1D the kit draws a marker line for every path, so the panel passes no playback time to its
   view. The playback panel uses the kit's marker and tail on one path (the navigator's window).
 - The Jacobi method converges in about 10 sweeps for E = 120 (a few hundred ms in a browser).
 - Configuration keys (all proposed; the pipeline's `hpc/pipeline/config.py` has no dynamics section): see the report.
+
+## Provenance not shown in the frame (D-243 point 4)
+
+The kit shows only literature in an information panel's Sources (here: Cunningham and Yu 2014, Nat Neurosci,
+doi:10.1038/nn.3776, read in its abstract only). The rest of what the panels say rests on:
+- the pipeline's documents: the bursts of each electrode are Processing's MaxInterval detector at its defaults
+  (`../shared/bursts.md`); the trains, subregions and windows are Processing's (`../prep/prep_core.js`,
+  `../processing/proc_core.js`);
+- this frame's own reasoning: the rule that joins the electrodes' bursts into the recording's bursts (at least 5 % of
+  the active electrodes in a burst at once); every "How to read it" text (excursions, loops, blobs, drifts; the decay's
+  few components, flat decay and floor; the loadings' signs and mixing; the lead or lag the smoothing causes in
+  playback; what each picture cannot tell).

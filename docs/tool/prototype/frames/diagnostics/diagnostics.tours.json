@@ -22,8 +22,8 @@
      "target": "card-run",
      "title": "The Run card",
      "text": {
-      "guided": "The checks are computed by a run. Its card holds the route, Run and the progress.",
-      "standard": "The list of checks opens from the card: each is a step you can choose.",
+      "guided": "The checks are computed by a run. Its card holds the route, Run, and one dot per check that the run will compute.",
+      "standard": "\"Steps and parameters\" opens the list of checks: each is a step you can choose; a dot appears for each chosen one.",
       "expert": "Each step's parameters (held-out set, draws, bands, bins, neighbours) are set before the run.",
       "author": "They are written to the configuration under \"diagnostics\"."
      }
@@ -32,7 +32,7 @@
      "target": "run-go",
      "title": "Run",
      "text": {
-      "guided": "Press Run: every panel shows the spiral, then its picture.",
+      "guided": "Press Run: the dots of the Run card fill one by one while every panel shows the spiral, then its picture.",
       "standard": "The checked steps run on this computer.",
       "expert": "Changing a parameter afterwards marks the panels that depend on it stale.",
       "author": "Nothing is recomputed silently."
@@ -86,7 +86,7 @@
      "text": {
       "guided": "How the encoder's summary spreads its variance over directions: many in use means it has not collapsed.",
       "standard": "The cumulative line and the effective rank read it in one number.",
-      "expert": "r_eff = (sum lambda)^2 / sum lambda^2.",
+      "expert": "The effective rank: the square of the eigenvalues' sum over the sum of their squares.",
       "author": "joint_diagnostics.effective_rank."
      }
     }
@@ -102,7 +102,7 @@
      "target": "view-example",
      "title": "Make it overconfident",
      "text": {
-      "guided": "The example switch changes the illustrative data so that you can see what a failure looks like. Choose \"overconfident\".",
+      "guided": "The example switch changes the illustrative data so that you can see what a failure looks like. Choose \"Overconfident\".",
       "standard": "Every network is narrower than it should be. The panels become stale: run again.",
       "expert": "Each network is 0.75 as wide as the right posterior.",
       "author": "diag_data.py, F_OVER."
@@ -146,7 +146,7 @@
      "target": "view-example",
      "title": "Make it biased",
      "text": {
-      "guided": "Now choose \"biased\".",
+      "guided": "Now choose \"Biased\".",
       "standard": "Six parameters are pushed off their true value.",
       "expert": "By 0.9 posterior standard deviations.",
       "author": "diag_data.py, BIAS."
@@ -192,7 +192,7 @@
      "target": "view-example",
      "title": "Back to well calibrated",
      "text": {
-      "guided": "Choose \"well calibrated\" again.",
+      "guided": "Choose \"Well calibrated\" again.",
       "standard": "Run again to see every icon return to order.",
       "expert": "The same held-out set, the right widths.",
       "author": "diag_data.py."

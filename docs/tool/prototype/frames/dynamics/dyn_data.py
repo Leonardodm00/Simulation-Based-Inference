@@ -11,7 +11,7 @@ Writes:
     the electrodes' mean firing rates and the active ones (MFR >= mfr_threshold_hz, Processing's partition rule), the
     subregions, the windows, the recording's bursts (below), the navigator's activity profile, the placeholder model.
   dyn_ref.json -- the reference of the two run steps for several configurations, computed here with numpy / scipy:
-    rates:  over the span [t0, min(span_end, T)), for the chosen electrodes E (the parameter's list, or every active electrode when it is empty; those with a
+    rates:  over the span [t0, end), end the recording's end T (span_to_end, the default) or min(span_end, T), for the chosen electrodes E (the parameter's list, or every active electrode when it is empty; those with a
             nonzero variance over the span), bins of width dt over the
             span [t0, t0 + K dt), K = floor(L / dt); counts c_e[k] by numpy.histogram; the smoothed firing rate
             x_e(t_k) = gaussian_filter1d(c_e, sigma / dt, mode='reflect', truncate=4.0)[k] / dt  [Hz]
@@ -40,15 +40,7 @@ ACT_DT = 0.1
 RECS = ['culture_01', 'culture_03']
 ref = {'cases': []}
 recs = {}
-# the placeholder model (GD11, D-241): data of the loaded model, never a constant of the layout; the same six
-# placeholder identifiers as the kit's demo, in a simulator's style
-MODEL = {'name': 'model_placeholder', 'placeholder': True, 'parameters': [
-    {'id': 'g_AMPA', 'name': 'g_AMPA', 'symbol': 'g_{AMPA}', 'unit': 'nS', 'range': [0.1, 2.0]},
-    {'id': 'g_NMDA', 'name': 'g_NMDA', 'symbol': 'g_{NMDA}', 'unit': 'nS', 'range': [0.05, 1.0]},
-    {'id': 'tau_m', 'name': 'tau_m', 'symbol': 'tau_{m}', 'unit': 'ms', 'range': [5, 40]},
-    {'id': 'V_th', 'name': 'V_th', 'symbol': 'V_{th}', 'unit': 'mV', 'range': [-60, -40]},
-    {'id': 'w_ee', 'name': 'w_ee', 'symbol': 'w_{ee}', 'unit': 'nS', 'range': [0.0, 1.5]},
-    {'id': 'p_conn', 'name': 'p_conn', 'symbol': 'p_{conn}', 'unit': '', 'range': [0.02, 0.3]}]}
+MODEL = None   # the frames' ONE placeholder model is put in by gen_dyn.py (kit_build.placeholder_model())
 
 
 for NAME in RECS:
@@ -102,7 +94,7 @@ for NAME in RECS:
 
     def rates(cfg):
         dt, sig, t0 = cfg['bin_s'], cfg['smooth_s'], cfg['span_start']
-        L = min(cfg['span_end'], T) - t0          # the span ends at span_end or at the recording's end
+        L = (T if cfg['span_to_end'] else min(cfg['span_end'], T)) - t0   # the recording's end, or span_end when set
         K = int(math.floor(L / dt + 1e-9))
         edges = t0 + np.arange(K + 1) * dt
         idx = chosen(cfg['electrodes'])
@@ -131,11 +123,11 @@ for NAME in RECS:
         return {'lam': lam, 'F': F, 'kstar': kstar, 'V': V[:, :10], 'Y': (U[:, :nk] * S[:nk])}
 
 
-    DEF = {'bin_s': 0.02, 'smooth_s': 0.1, 'span_start': 0.0, 'span_end': 300.0, 'electrodes': [], 'standardise': False, 'n_keep': 3, 'frac': 0.8}
+    DEF = {'bin_s': 0.02, 'smooth_s': 0.1, 'span_start': 0.0, 'span_to_end': True, 'span_end': 20.0, 'electrodes': [], 'standardise': False, 'n_keep': 3, 'frac': 0.8}
     MIXED = sorted(sub(2)[:5] + sub(7)[:4] + [e for e in ACTIVE if e not in sum([s['members'] for s in R['subregions']], [])][:3])
     CASES = [dict(DEF)] if NAME != 'culture_01' else [dict(DEF),
-             dict(DEF, standardise=True, electrodes=sub(1), span_start=5.0, span_end=20.0, smooth_s=0.04, n_keep=5, frac=0.5),
-             dict(DEF, bin_s=0.05, smooth_s=0.2, electrodes=sub(3), span_start=10.0, span_end=25.0, frac=0.9),
+             dict(DEF, standardise=True, electrodes=sub(1), span_start=5.0, span_to_end=False, span_end=20.0, smooth_s=0.04, n_keep=5, frac=0.5),
+             dict(DEF, bin_s=0.05, smooth_s=0.2, electrodes=sub(3), span_start=10.0, span_to_end=False, span_end=25.0, frac=0.9),
              dict(DEF, standardise=True, n_keep=4, frac=0.6, electrodes=ACTIVE),
              dict(DEF, electrodes=MIXED, n_keep=4, smooth_s=0.06)]
     for cfg in CASES:

@@ -119,23 +119,24 @@ SPLITS.forEach(sp => { const R = RAW.splits[sp], ts = f64(R.theta_star), ys = f6
 // ================================================================ (S) the steps' results with the parameters
 sec('S');
 function runWith(props, params) { const c = F.mk(props || {}); F.render(c); if (params) Object.keys(params).forEach(k => c._setParam(k, params[k])); c._runGo(); c._flush(); F.render(c); return c; }
-const SETTINGS = [[{}, { split: 'test', draws: 100 }], [{}, { split: 'calibration', draws: 50, cov_level: 0.99, sbc_bins: 20, sbc_level: 0.95, lct_k: 30, lct_level: 0.9, rep_correct: false, con_thr: 0.2, info_thr: 0.1, var_frac: 0.8, tarp_level: 0.9 }]];
+const SETTINGS = [[{}, { split: 'test', draws: 100 }], [{}, { split: 'calibration', draws: 50, cov_level: 99, sbc_bins: 20, sbc_level: 95, lct_k: 30, lct_level: 90, rep_correct: false, con_thr: 0.2, info_thr: 0.1, var_frac: 80, tarp_level: 97.5 }]];
 const SIG = {};
 EXS.forEach(ex => SETTINGS.forEach(([pr, pa]) => { const c = runWith({ example: ex }, pa), Rs = c._results(), Pm = c._params(), tag = Pm.split + '/' + ex + '/' + Pm.draws, ref = REF[tag];
   need(c._ex() === ex && Object.keys(Rs).length === 11, tag + ': every step ran');
-  const cov = ecdfOn(ref.hpd); need(Rs.coverage.ens.every((v, i) => Math.abs(v - cov[i]) < 1e-12) && close(Rs.coverage.eps, dkw(N, Pm.cov_level)), tag + ': coverage curve and band at ' + Pm.cov_level);
+  const cov = ecdfOn(ref.hpd); need(Rs.coverage.ens.every((v, i) => Math.abs(v - cov[i]) < 1e-12) && close(Rs.coverage.eps, dkw(N, Pm.cov_level / 100)), tag + ': coverage curve and band at ' + Pm.cov_level + ' %');
   need(close(Rs.coverage.dev, Math.max(...cov.map((v, i) => Math.abs(v - GRID[i])))), tag + ': coverage largest gap');
   const B = Pm.sbc_bins, S = ref.S; ref.ranks.forEach((r, k) => { const u = r.map(x => (x + 0.5) / (S + 1)).sort((a, b) => a - b); let Dm = 0; u.forEach((x, i) => { Dm = Math.max(Dm, (i + 1) / N - x, x - i / N); });
     const h = new Array(B).fill(0); r.forEach(x => h[Math.floor(x * B / (S + 1))]++);
     need(close(Rs.sbc.per[k].D, Dm, 1e-12) && JSON.stringify(Rs.sbc.per[k].counts) === JSON.stringify(h), tag + ': SBC gap and histogram of ' + (k + 1)); });
-  need(Rs.sbc.lo === binomPpf((1 - Pm.sbc_level) / 2, N, 1 / B) && Rs.sbc.hi === binomPpf(1 - (1 - Pm.sbc_level) / 2, N, 1 / B) && close(Rs.sbc.eps, dkw(N, Pm.sbc_level)) && close(Rs.sbc.epsFam, Math.sqrt(Math.log(2 * P / (1 - Pm.sbc_family)) / (2 * N))), tag + ': SBC bands');
-  const tp = ecdfOn(ref.f); need(Rs.tarp.ecp.every((v, i) => Math.abs(v - tp[i]) < 1e-12) && close(Rs.tarp.eps, dkw(N, Pm.tarp_level)), tag + ': TARP curve and band');
+  const sl = Pm.sbc_level / 100; need(Rs.sbc.lo === binomPpf((1 - sl) / 2, N, 1 / B) && Rs.sbc.hi === binomPpf(1 - (1 - sl) / 2, N, 1 / B) && close(Rs.sbc.eps, dkw(N, sl)) && close(Rs.sbc.epsFam, Math.sqrt(Math.log(2 * P / (1 - Pm.sbc_family / 100)) / (2 * N))), tag + ': SBC bands');
+  const tp = ecdfOn(ref.f); need(Rs.tarp.ecp.every((v, i) => Math.abs(v - tp[i]) < 1e-12) && close(Rs.tarp.eps, dkw(N, Pm.tarp_level / 100)), tag + ': TARP curve and band at ' + Pm.tarp_level + ' %');
   need(Rs.contraction.n === ref.con.filter(v => v >= Pm.con_thr - 1e-9).length, tag + ': informed parameters at ' + Pm.con_thr);
-  const k = Pm.lct_k, qq = (1 - Pm.lct_level) / 2 / RAW.lct_grid.length; Rs.local.obs.forEach((o, j) => need(o.rhat.every((v, i) => Math.abs(v - ref.nn[j].slice(0, k).filter(n => ref.hpd[n] <= RAW.lct_grid[i] + 1e-12).length / k) < 1e-12), tag + ': local estimate at observation ' + (o.obs + 1) + ' with k = ' + k));
+  const k = Pm.lct_k, qq = (1 - Pm.lct_level / 100) / 2 / RAW.lct_grid.length; Rs.local.obs.forEach((o, j) => need(o.rhat.every((v, i) => Math.abs(v - ref.nn[j].slice(0, k).filter(n => ref.hpd[n] <= RAW.lct_grid[i] + 1e-12).length / k) < 1e-12), tag + ': local estimate at observation ' + (o.obs + 1) + ' with k = ' + k));
   need(Rs.local.lo.every((v, i) => v === binomPpf(qq, k, RAW.lct_grid[i]) / k), tag + ': local band');
   const Tc = ref.T.map(t => Pm.rep_correct ? t - P / S : t); need(Rs.replicate.T.every((t, i) => close(t, Tc[i], 3e-4, 1e-6)), tag + ': replicate T ' + (Pm.rep_correct ? 'with' : 'without') + ' the correction');
   const lr = Tc.map((t, i) => Math.log(Math.max(t, 1e-12) / ref.peff[i]) / Math.LN10).sort((a, b) => a - b); need(close(Rs.replicate.median, 0.5 * (lr[NT / 2 - 1] + lr[NT / 2]), 3e-4, 1e-4), tag + ': median log10(T / p_eff)');
   need(Rs.info.n === KD.cases[tag].eig.filter(v => v > Pm.info_thr).length, tag + ': informed directions at ' + Pm.info_thr);
+  { let cum = 0, n = 0; const ev = KD.enc[Pm.split].ev; for (let i = 0; i < ev.length; i++) { cum += ev[i]; if (cum >= Pm.var_frac / 100 - 1e-12) { n = i + 1; break; } } need(Rs.spectrum.n === n, tag + ': directions to reach ' + Pm.var_frac + ' % of the variance (' + n + ')'); }
   if (pa.split === 'test' && pa.draws === 100) SIG[ex] = { c: c, R: Rs, ref: ref }; }));
 // ================================================================ (E) the failures' signatures (test split, 100 draws, default levels)
 sec('E');
@@ -160,8 +161,50 @@ sec('L');
   need(L.panels.map(p => p.id).join() === 'coverage,sbcgrid,sbc,tarp,recovery,contraction,logprob,local,curves,trials,spectrum,embedding,info,replicate', 'the NPE panels, then the encoder\'s');
   need(L.presets[0].id === 'overview' && L.presets.every(p => Object.keys(p.slots).length <= 6), 'presets: Overview first');
   need(c._pname(0) === KD.model.parameters[0].name && L.model === KD.model, 'GD11: names read from the model object in the data');
+  { const PM = JSON.parse(fs.readFileSync(__dirname + '/../shared/kit/placeholder_model.json', 'utf8'));
+    const OLD = [['g_AMPA', 'g_{AMPA}', 'nS', 0.1, 2.0], ['g_NMDA', 'g_{NMDA}', 'nS', 0.05, 1.0], ['g_GABA', 'g_{GABA}', 'nS', 0.1, 3.0], ['tau_AMPA', 'tau_{AMPA}', 'ms', 1.0, 5.0],
+      ['tau_NMDA', 'tau_{NMDA}', 'ms', 50.0, 150.0], ['tau_GABA', 'tau_{GABA}', 'ms', 3.0, 15.0], ['tau_m', 'tau_{m}', 'ms', 5.0, 40.0], ['V_th', 'V_{th}', 'mV', -60.0, -40.0],
+      ['V_reset', 'V_{reset}', 'mV', -75.0, -55.0], ['E_L', 'E_{L}', 'mV', -80.0, -60.0], ['t_ref', 't_{ref}', 'ms', 1.0, 5.0], ['I_ext', 'I_{ext}', 'pA', 0.0, 200.0],
+      ['sigma_noise', 'sigma_{noise}', 'mV', 0.5, 5.0], ['rate_bg', 'nu_{bg}', 'Hz', 0.5, 10.0], ['w_ee', 'w_{ee}', 'nS', 0.0, 1.5], ['w_ei', 'w_{ei}', 'nS', 0.0, 1.5],
+      ['w_ie', 'w_{ie}', 'nS', 0.0, 3.0], ['p_conn', 'p_{conn}', '', 0.02, 0.3], ['U_stp', 'U_{stp}', '', 0.05, 0.6], ['tau_rec', 'tau_{rec}', 'ms', 100.0, 1000.0],
+      ['tau_fac', 'tau_{fac}', 'ms', 10.0, 500.0], ['g_AHP', 'g_{AHP}', 'nS', 0.0, 1.0], ['tau_AHP', 'tau_{AHP}', 'ms', 50.0, 500.0]];
+    const MP = KD.model.parameters, same = (a, q) => q.id === a[0] && q.name === a[0] && q.symbol === a[1] && q.unit === a[2] && q.range[0] === a[3] && q.range[1] === a[4];
+    need(MP.length === OLD.length && OLD.every((a, i) => same(a, MP[i])), 'U4 / D-241: the model is the kit\'s placeholder model and its names, symbols, units and ranges are this layout\'s former table, unchanged');
+    need(JSON.stringify(PM.parameters.map(q => [q.id, q.name, q.symbol, q.unit, q.range])) === JSON.stringify(MP.map(q => [q.id, q.name, q.symbol, q.unit, q.range])) && KD.model.name === PM.name && KD.model.placeholder === true, 'U4: the data carry exactly shared/kit/placeholder_model.json');
+    need(!/_PN\b|'g_AMPA'/.test(fs.readFileSync(__dirname + '/diag_data.py', 'utf8')), 'U4: no names table in the layout\'s data script'); }
   need(L.steps.map(s => s.group).join() === 'npe,npe,npe,npe,npe,npe,npe,encoder,encoder,encoder,encoder' && L.stepGroups.map(g => g.name).join() === 'NPE,Encoder', 'the step groups NPE and Encoder');
-  need(L.steps.map(s => s.name).join() === 'Expected coverage,SBC,TARP,Parameter recovery,Contraction,Local calibration,Held-out log-probability,Effective rank,Embedding,Information spectrum,Replicate consistency', 'GD6: the run\'s checklist');
+  need(L.steps.map(s => s.name).join() === 'Expected coverage,SBC,TARP coverage,Parameter recovery,Contraction per parameter,Local calibration,Held-out log-probability,Effective rank,Embedding of held-out simulations,Information spectrum,Replicate consistency', 'GD6: the run\'s checklist');
+  // U1: a short name for every step, a noun phrase of at most about 18 characters, no two alike
+  need(L.steps.every(s => s.short && s.short.length <= 18 && !/^(the|a|an) /i.test(s.short)) && new Set(L.steps.map(s => s.short)).size === L.steps.length, 'U1: every step has a short name (' + L.steps.map(s => s.short).join(', ') + ')');
+  // U7: a panel and the step that fills it share the name (the two SBC panels carry the step's name first); no article
+  L.panels.filter(p => p.step).forEach(p => { const st = L.steps.filter(s => s.id === p.step)[0]; need(p.title === st.name || p.title.indexOf(st.name + ', ') === 0, 'U7: panel ' + p.id + ' and its step share the name (' + p.title + ' / ' + st.name + ')'); });
+  need(L.panels.concat(L.steps).every(p => !/^(the|a|an) /i.test(p.title || p.name)), 'U7: no step or panel name starts with an article');
+  // U7: option labels in sentence case; levels as percentages
+  const labels = [].concat(...L.params.filter(q => q.options).map(q => q.options.map(o => o.label)), L.example.options.map(o => o.label), ...L.panels.map(p => [].concat(...(p.more || []).map(m => m.options.map(o => o.label)))));
+  need(labels.every(t => !/^[a-z]/.test(t)), 'U7: option labels in sentence case (' + labels.filter(t => /^[a-z]/.test(t)).join(', ') + ')');
+  need(L.params.filter(q => /level/.test(q.id)).every(q => q.unit === '%' && q.options.every(o => / %$/.test(o.label))), 'U7: every band level in %');
+  // U8: every numeric parameter int or float, with its range and its suggested options; no numeric choice
+  need(L.params.every(q => q.kind !== 'choice' || q.options.every(o => typeof o.v !== 'number')), 'U8: no numeric parameter declared as a choice');
+  need(L.params.filter(q => q.kind === 'int' || q.kind === 'float').every(q => q.range && (q.options || []).length >= 2 && q.options.every(o => o.v >= q.range[0] && o.v <= q.range[1])), 'U8: every numeric parameter has a range and its suggested options inside it');
+  // U7: no ASCII subscript or power on an axis, in a legend or in a status line (they are plain text there)
+  { const cr = runWith({ layer: 'author' }), txt = []; cr._L().panels.forEach(p => { try { (p.legend ? p.legend(cr._S(p.id)) : []).forEach(g => txt.push(g.name)); } catch (e) { } try { txt.push(cr._status(p.id).reason || ''); } catch (e) { } });
+    cr._L().panels.filter(p => p.draw && (!p.step || p.step in cr._results())).forEach(p => { const cv = F.canvas(640, 360), ctx = cv.getContext(); p.draw(ctx, { x: 0, y: 0, w: 640, h: 360 }, cr._S(p.id), cr._lib().D); ctx.kitAxes.forEach(ax => { if (ax.x) txt.push(ax.x.name + ', ' + ax.x.unit); if (ax.y) txt.push(ax.y.name + ', ' + ax.y.unit); }); });
+    need(txt.length > 40, 'U7: the axis titles and legends read (' + txt.length + ')');
+    // the model's own names (placeholders, D-241) and the pipeline's function names are identifiers, not notation
+    const NOTA = /\b[a-zA-Z]_(\{|[a-z]{1,4}\b)|\^|log10|theta|lambda/, strip = t => KD.model.parameters.reduce((u, q) => u.split(q.name).join('NAME'), String(t));
+    need(txt.every(t => !NOTA.test(strip(t))), 'U7: axis titles, legends and status lines without ASCII notation (' + txt.filter(t => NOTA.test(strip(t))).slice(0, 3).join(' | ') + ')'); }
+  need(!/log10\(|p_eff'|r_eff '|'log q\(theta/.test(fs.readFileSync(__dirname + '/diag_layout.js', 'utf8')), 'U7: no ASCII subscript in an axis title or a label drawn by the layout');
+  // D-243.4: literature with its DOI where it has one; a panel whose sources are not literature has no Sources part
+  { const lit = [].concat(...L.panels.map(p => (p.info.sources || []).filter(q => /^(kb|full|abstract|preprint)$/.test(q.tag))));
+    need(lit.filter(q => /Deistler|Schmitt|Modr/.test(q.text)).every(q => /^10\./.test(q.doi || '')), 'D-243.4: the DOI of every literature reference that has one here');
+    const ip = c._infoParts('curves'); need(!ip.some(p => p.head === 'Sources'), 'D-243.4: "Training and validation" (pipeline documents only) shows no Sources part');
+    const ic = c._infoParts('coverage').filter(p => p.head === 'Sources')[0]; need(ic && ic.srcs.length === 2 && ic.srcs[0].href === 'https://doi.org/10.48550/arXiv.2508.12939', 'D-243.4: the coverage panel lists its two references, the guide\'s DOI as a link'); }
+  // U9: a curve outside its band is drawn in the flag colour (the item itself), no glyph
+  { const legend = L.panels.filter(p => p.id === 'sbcgrid')[0].legend(c._S('sbcgrid')); need(legend.some(g => g.name === 'outside the band' && g.color === c._S('sbcgrid').C.flag && g.form === 'line'), 'U9: the flagged curve is the curve in the flag colour'); }
+  // U13: the first preset is "Overview"
+  need(L.presets[0].title === 'Overview', 'U13: the first preset is Overview');
+  // the embedding is a step's panel again (no logged copy before the run); before the run it is not drawn, in every dimension
+  { const ce = F.mk({ layer: 'expert' }); F.render(ce); ce._applyPreset('encoder'); F.render(ce); need(L.panels.filter(p => p.id === 'embedding')[0].step === 'embedding' && !L.panels.filter(p => p.id === 'embedding')[0].feeds && ce._status('embedding').kind === 'notrun', 'the embedding waits for its step (status ' + ce._status('embedding').kind + ')'); }
   need(/npe_diagnostics.tarp/.test(c._status('tarp').reason) && /not verified/.test(c._status('tarp').reason), 'TARP: its status popover names the pipeline\'s function and says the recording of its curve is not verified');
   need(/necessary condition only/.test(JSON.stringify(c._infoParts('coverage'))), 'the caution "necessary condition only" in the coverage panel\'s information');
   const mp = F.mk({ layer: 'author' }); mp.setState({ page: 'model' }); const R = F.render(mp, 'model page'); need(R.rendered.has('page-model'), 'the Model page');

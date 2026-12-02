@@ -29,11 +29,11 @@ TOURS = [
             'A held-out set holds 400 observations of 200 true parameter vectors (two replicates each); each observation gets 50 or 100 posterior draws, shared among 5 networks.',
             'The data script calls the pipeline\'s own functions (npe_diagnostics, npe_local, joint_diagnostics, replicate_statistic).')),
         step('card-run', 'The Run card', T(
-            'The checks are computed by a run. Its card holds the route, Run and the progress.',
-            'The list of checks opens from the card: each is a step you can choose.',
+            'The checks are computed by a run. Its card holds the route, Run, and one dot per check that the run will compute.',
+            '"Steps and parameters" opens the list of checks: each is a step you can choose; a dot appears for each chosen one.',
             'Each step\'s parameters (held-out set, draws, bands, bins, neighbours) are set before the run.',
             'They are written to the configuration under "diagnostics".')),
-        step('run-go', 'Run', T('Press Run: every panel shows the spiral, then its picture.', 'The checked steps run on this computer.', 'Changing a parameter afterwards marks the panels that depend on it stale.', 'Nothing is recomputed silently.'), 'runLocal', 'ran'),
+        step('run-go', 'Run', T('Press Run: the dots of the Run card fill one by one while every panel shows the spiral, then its picture.', 'The checked steps run on this computer.', 'Changing a parameter afterwards marks the panels that depend on it stale.', 'Nothing is recomputed silently.'), 'runLocal', 'ran'),
         step('panel-coverage', 'Expected coverage', T(
             'For each credibility level, the share of simulations whose true values lie inside the credible region. A good posterior follows the diagonal, inside the grey band.',
             'Below the diagonal the regions are too narrow or shifted; above, too broad.',
@@ -53,11 +53,11 @@ TOURS = [
         step('panel-spectrum', 'The encoder', T(
             'How the encoder\'s summary spreads its variance over directions: many in use means it has not collapsed.',
             'The cumulative line and the effective rank read it in one number.',
-            'r_eff = (sum lambda)^2 / sum lambda^2.',
+            'The effective rank: the square of the eigenvalues\' sum over the sum of their squares.',
             'joint_diagnostics.effective_rank.'))]},
     {'id': 'failure', 'title': 'Seeing a failure', 'about': 'switch the example: overconfident, biased', 'minutes': 3, 'steps': [
         step('view-example', 'Make it overconfident', T(
-            'The example switch changes the illustrative data so that you can see what a failure looks like. Choose "overconfident".',
+            'The example switch changes the illustrative data so that you can see what a failure looks like. Choose "Overconfident".',
             'Every network is narrower than it should be. The panels become stale: run again.',
             'Each network is 0.75 as wide as the right posterior.',
             'diag_data.py, F_OVER.'), 'exOver', 'over'),
@@ -68,7 +68,7 @@ TOURS = [
             'With 23 parameters a small narrowing of each one moves the joint coverage a long way.',
             'coverage.signed < 0.')),
         step('panel-sbcgrid', 'S-shaped ranks', T('Most small plots leave their band.', 'The truth falls too often at the extremes of the draws.', 'The pipeline\'s rule names the shape "too narrow".', '_rank_uniformity.')),
-        step('view-example', 'Make it biased', T('Now choose "biased".', 'Six parameters are pushed off their true value.', 'By 0.9 posterior standard deviations.', 'diag_data.py, BIAS.'), 'exBiased', 'biased'),
+        step('view-example', 'Make it biased', T('Now choose "Biased".', 'Six parameters are pushed off their true value.', 'By 0.9 posterior standard deviations.', 'diag_data.py, BIAS.'), 'exBiased', 'biased'),
         step('run-go', 'Run again', T('Press Run.', 'Press Run.', 'Press Run.', 'Press Run.'), 'runLocal', 'ran'),
         step('panel-sbcgrid', 'Select a biased parameter', T('Click the third plot (g_GABA) to select it.', 'Its curve stays on one side: biased.', 'Its ranks are low: the posterior sits above the truth.', 'mean rank fraction below 0.4.'), 'pickBiased', 'par2'),
         step('panel-recovery', 'Off the diagonal', T(
@@ -76,7 +76,7 @@ TOURS = [
             'The thin lines are the 80 % intervals.',
             'The information gives the share of truths inside and the mean offset.',
             'recovery.bias.')),
-        step('view-example', 'Back to well calibrated', T('Choose "well calibrated" again.', 'Run again to see every icon return to order.', 'The same held-out set, the right widths.', 'diag_data.py.'), 'exCal', 'cal')]}]
+        step('view-example', 'Back to well calibrated', T('Choose "Well calibrated" again.', 'Run again to see every icon return to order.', 'The same held-out set, the right widths.', 'diag_data.py.'), 'exCal', 'cal')]}]
 
 
 def main():
