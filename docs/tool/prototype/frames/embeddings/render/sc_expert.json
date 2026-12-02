@@ -24,20 +24,11 @@
    "click": "tour:dim-map-2"
   },
   {
-   "name": "running",
-   "screenshot": true,
-   "audit": true,
-   "eval": "(function(){var c=window.__dc.inst;c._hostExtra={timer:{set:function(){return 0},clear:function(){}}};c.setState({runSel:{load:true,test:true,witness:true,nullmap:true,nbrs:true}},function(){c._runGo()});return 1})()",
-   "wait": 600
-  },
-  {
-   "eval": "(function(){var c=window.__dc.inst;c._hostExtra=null;c._compute('load','local');c._compute('test','local');c._compute('witness','local');c._compute('nullmap','local');c._compute('nbrs','local');c.setState({running:null});return 1})()"
-  },
-  {
    "name": "ran",
    "screenshot": true,
    "audit": true,
-   "wait": "idle"
+   "click": "tour:run-go",
+   "waitMax": 20000
   },
   {
    "name": "info",
@@ -163,12 +154,35 @@
    "key": "Escape"
   },
   {
+   "click": "tour:example-bulk"
+  },
+  {
    "name": "bulk",
    "screenshot": true,
    "audit": true,
-   "eval": "(function(){var c=window.__dc.inst;c.setState({ex:'bulk'},function(){c._runGo()});return 1})()",
-   "wait": 12000,
+   "click": "tour:run-go",
    "waitMax": 30000
+  },
+  {
+   "name": "layouts-menu",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:layouts-open"
+  },
+  {
+   "key": "Escape"
+  },
+  {
+   "name": "explain-on",
+   "screenshot": true,
+   "audit": true,
+   "eval": "(function(){var c=window.__dc.inst;c.setState({explain:true,rp:true});return 1})()"
+  },
+  {
+   "key": "Escape"
+  },
+  {
+   "eval": "window.__dc.inst.setState({explain:false,exOpen:null})"
   },
   {
    "name": "tsne",
@@ -180,12 +194,32 @@
    "name": "culture02",
    "screenshot": true,
    "audit": true,
-   "eval": "(function(){var c=window.__dc.inst;c.setState({subj:'culture_02'},function(){c._runGo()});return 1})()",
-   "wait": 12000,
-   "waitMax": 30000
+   "set": {
+    "target": "tour:subject-chooser",
+    "value": "culture_02"
+   }
   },
   {
-   "eval": "window.__dc.inst.setState({subj:'culture_01'})"
+   "name": "culture02-running",
+   "screenshot": true,
+   "audit": true,
+   "eval": "(function(){var c=window.__dc.inst;c._hostExtra={timer:{set:function(){return 0},clear:function(){}}};c.setState({runSel:{load:true,test:true,witness:true,nullmap:true,nbrs:true}},function(){c._runGo()});return 1})()",
+   "wait": 600
+  },
+  {
+   "eval": "(function(){var c=window.__dc.inst;c._hostExtra=null;c._compute('load','local');c._compute('test','local');c._compute('witness','local');c._compute('nullmap','local');c._compute('nbrs','local');c.setState({running:null});return 1})()"
+  },
+  {
+   "name": "culture02-ran",
+   "screenshot": true,
+   "audit": true,
+   "wait": "idle"
+  },
+  {
+   "set": {
+    "target": "tour:subject-chooser",
+    "value": "culture_01"
+   }
   },
   {
    "name": "expanded",

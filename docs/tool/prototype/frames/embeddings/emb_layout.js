@@ -104,6 +104,7 @@ function kitLayout(kit) {
   function wid(r, j) { return 'w' + (r + 1) + '_' + (j + 1); }
   // before the step "Embeddings and projections" the linear projections are drawn from the loaded data (panel.feeds);
   // t-SNE and the trustworthiness come with the step
+  function byOf(S) { return S.view.by === 'flag' && !S.results.test ? 'rec' : S.view.by; } // colour by flag needs the test
   function kOf(S, k) { return k === 'tsne' && !S.results.load ? 'pca' : k; }
   function spaceOf(S, k) { k = kOf(S, k); return S.results.load ? S.results.load.spaces[k] : D.ex[S.example].space[k]; }
   function exOf(S) { return S.results.load ? S.results.load.ex : S.example; }
@@ -211,10 +212,10 @@ function kitLayout(kit) {
         count: function (S) { var n = Object.keys(S.sel).length; return n ? n + ' selected' : null; },
         more: [{ id: 'space', name: 'Projection', options: SPACES(true), default: 'pca' }, { id: 'by', name: 'Colour', options: [{ v: 'rec', label: 'Recording' }, { v: 'flag', label: 'Flagged', dis: function (S) { return !S.results.test; }, title: 'The flags come with the discrepancy test' }], default: 'rec' },
           { id: 'sim', name: 'Simulations', options: [{ v: true, label: 'Shown' }, { v: false, label: 'Hidden' }], default: true }, { id: 'nbrs', name: 'Nearest simulations', options: [{ v: false, label: 'Hidden' }, { v: true, label: 'Shown' }], default: false }],
-        legend: function (S) { var L = realGroups(S, S.view.by); if (S.view.sim) L.push({ name: M.n_sim + ' simulations', color: SIM(S), form: 'band' }); if (S.view.nbrs && S.results.nbrs) L.push({ name: 'nearest simulations', color: NEAR(S) }); return L; },
+        legend: function (S) { var L = realGroups(S, byOf(S)); if (S.view.sim) L.push({ name: M.n_sim + ' simulations', color: SIM(S), form: 'band' }); if (S.view.nbrs && S.results.nbrs) L.push({ name: 'nearest simulations', color: NEAR(S) }); return L; },
         status: function (S) { var k = S.view.space; if (!S.results.load) return null; if (collapsed(S)) return { kind: 'flag', reason: 'Flagged: the embedding has collapsed onto about one direction (effective rank ' + f(S.results.load.rank_sim, 1) + ' of ' + M.E + '); every projection shows the same line and their agreement is no evidence. ' + fidelityText(S, k) };
           return { kind: 'ok', reason: fidelityText(S, k) }; },
-        view: function (S) { var k = kOf(S, S.view.space), E = S.results.load, sp = spaceOf(S, k), by = S.view.by, pts = realPts(S, sp, by, true), groups = realGroups(S, by), r = ri(S.subject);
+        view: function (S) { var k = kOf(S, S.view.space), E = S.results.load, sp = spaceOf(S, k), by = byOf(S), pts = realPts(S, sp, by, true), groups = realGroups(S, by), r = ri(S.subject);
           if (S.view.nbrs && S.results.nbrs) { var j = chosen(S); groups = groups.concat([{ name: 'nearest simulations', color: NEAR(S) }]); S.results.nbrs.nn[j].forEach(function (q, i) { pts.push({ c: sp.sim[q[0]], g: groups.length - 1, id: 'n' + (i + 1), name: 'simulation ' + (q[0] + 1) + ', neighbour ' + (i + 1) + ' of ' + wname(r, j) }); }); }
           return { key: 'map:' + S.subject + ':' + exOf(S) + ':' + k + ':' + (E ? S.ran.load.params.perplexity : '-') + ':' + by + ':' + (S.view.nbrs ? 'n' : '') + (S.results.test ? 't' : ''), comps: compsOf(k), held: sp.held, pts: pts, groups: groups, density: S.view.sim ? { c: sp.sim, name: 'simulations' } : null, paths: [] }; },
         info: { result: function (S) { var k = S.view.space; return (collapsed(S) ? 'The embedding has collapsed: every projection shows the same line, and their agreement is no evidence. ' : '') + fidelityText(S, k); },

@@ -23,7 +23,7 @@ def S(name, **k):
 
 def layer_steps(L, expert):
     st = [S('rest'), S('rest-1d', click='tour:dim-map-1'), {'click': 'tour:dim-map-2'},
-          S('running', eval=FREEZE, wait=600), {'eval': THAW}, S('ran', wait='idle'),
+          S('ran', click='tour:run-go', waitMax=20000),
           S('info', click='tour:info-map'), {'key': 'Escape'},
           S('params', click='tour:params-test'), {'key': 'Escape'},
           S('status', click='tour:status-test'), {'key': 'Escape'},
@@ -35,10 +35,12 @@ def layer_steps(L, expert):
           {'click': 'tour:route-hpc'}, S('runpanel-hpc', click='tour:run-open'), {'key': 'Escape'}, {'click': 'tour:route-local'},
           S('split', eval="(function(){var c=%s;c.setState({dragKey:'root:0'});c._moveSplit('root',0,-90);return 1})()" % I), {'eval': "%s.setState({dragKey:null})" % I},
           S('settings', click='tour:settings-open'), {'key': 'Escape'},
-          S('bulk', eval="(function(){var c=%s;c.setState({ex:'bulk'},function(){c._runGo()});return 1})()" % I, wait=12000, waitMax=30000),
+          {'click': 'tour:example-bulk'}, S('bulk', click='tour:run-go', waitMax=30000),
+          S('layouts-menu', click='tour:layouts-open'), {'key': 'Escape'},
+          S('explain-on', eval="(function(){var c=%s;c.setState({explain:true,rp:true});return 1})()" % I), {'key': 'Escape'}, {'eval': "%s.setState({explain:false,exOpen:null})" % I},
           S('tsne', eval="(function(){var c=%s;c.kitSetView('map','space','tsne');c.kitSetView('map','by','flag');return 1})()" % I),
-          S('culture02', eval="(function(){var c=%s;c.setState({subj:'culture_02'},function(){c._runGo()});return 1})()" % I, wait=12000, waitMax=30000),
-          {'eval': "%s.setState({subj:'culture_01'})" % I},
+          S('culture02', set={'target': 'tour:subject-chooser', 'value': 'culture_02'}), S('culture02-running', eval=FREEZE, wait=600), {'eval': THAW}, S('culture02-ran', wait='idle'),
+          {'set': {'target': 'tour:subject-chooser', 'value': 'culture_01'}},
           S('expanded', click='tour:expand-map'), {'click': 'tour:expand-map'}]
     if L != 'guided':
         st += [S('map-and-test', eval="%s.renderVals().arrPresets.filter(function(p){return p.title==='Map and test'})[0].pick()" % I), S('support', eval="(function(){var c=%s;c.setState({ex:'support'},function(){c._runGo()});return 1})()" % I, wait=12000, waitMax=30000),
