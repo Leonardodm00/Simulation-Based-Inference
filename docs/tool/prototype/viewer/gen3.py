@@ -3509,9 +3509,11 @@ def interactive(pal):
                'justify-content: center; gap: 8px 16px; padding: {{ flowPad }}; border-bottom: {{ flowBorder }}">'
                '<div style="display: {{ stepUi }}; align-items: center">' + icon_button("M4 5h5v5H4zM11 10h5v5h-5zM9 7.5h4.5V10", "Show the whole flow", "home", tour="flow-home") + '</div>'
                # D-247 (V16.7): the waves behind the flow of steps, and only there (not in a step's row of dots)
-               '<sc-if value="{{ bgOn }}" hint-placeholder-val="{{ true }}"><canvas id="flow-bg" ref="{{ setFlowBg }}" aria-hidden="true" style="position: absolute; left: 0; top: 0; '
-               'width: 100%; height: 100%; z-index: 0; pointer-events: none; display: block"></canvas></sc-if>'
                '<div data-role="flow-steps" style="position: relative; z-index: 1; display: flex; flex-wrap: wrap; align-items: {{ flowAlign }}; justify-content: center; gap: {{ flowGap }}">'
+               # D-247 (V16.7): the waves, a BAND across the page behind the circles, their names and lines (the module frames a band
+               # closer and draws fewer dots): the steps' box plus 80 px above and 50 px below, the page's full width; under the steps
+               '<sc-if value="{{ bgOn }}" hint-placeholder-val="{{ true }}"><canvas id="flow-bg" ref="{{ setFlowBg }}" aria-hidden="true" style="position: absolute; left: 50%; top: -80px; bottom: -50px; '
+               'width: 100vw; transform: translateX(-50%); z-index: -1; pointer-events: none; display: block"></canvas></sc-if>'
                '<sc-for list="{{ flow }}" as="fl" hint-placeholder-count="7">'
                # the full pipeline in two rows of three (D-240, V11.1): a blank before the first step and after the last, a stub
                # at the end of the first row and at the start of the second, and the break between them (its height is the rows' gap)

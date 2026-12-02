@@ -712,7 +712,7 @@ console.log('the flow\'s box (model):\n  ' + MODEL.join('\n  '));
   // switch, reduced motion, a hidden page and a window over the flow; destroyed with the flow (against the stub module)
   { const BG = (x) => render(TOK, x.renderVals()).ids.has('flow-bg');
     need(!BG(new M.Component({})) && BG(fresh()) && !BG(fresh({ stage: 'proc' })) && !BG(fresh({ proj: null })), 'V16.7: flow-bg behind the whole flow only (not the logo, a step, no project)');
-    need(/id="flow-bg"[^>]*z-index: 0; pointer-events: none/.test(M.markup) && /data-role="flow-steps" style="position: relative; z-index: 1/.test(M.markup), 'V16.7: under everything of the flow');
+    need(/id="flow-bg"[^>]*z-index: -1; pointer-events: none/.test(M.markup) && /data-role="flow-steps" style="position: relative; z-index: 1/.test(M.markup), 'V16.7: under everything of the flow');
     const W = new Function('DCLogic', M.code + '\nreturn Waves;')(DCLogic); need(typeof W.mount === 'function' && typeof W.behind === 'function' && !!W.palettes, 'V16.7: the waves module inlined (frames/loading/waves.js)');
     const box = (l, tp, w, h) => ({ getBoundingClientRect: () => ({ left: l, top: tp, width: w, height: h, right: l + w, bottom: tp + h }) });
     const noop = new Proxy({}, { get: (o, k) => (k in o ? o[k] : () => {}), set: (o, k, v2) => { o[k] = v2; return true; } });
