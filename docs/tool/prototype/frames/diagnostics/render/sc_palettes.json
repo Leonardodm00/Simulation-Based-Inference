@@ -38,6 +38,9 @@
    "eval": "(function(){var c=window.__dc.inst;c._applyPreset('encoder-all');c.kitSelect(['par:2'],'set');c.setState({more:{embedding:{by:'class'}}});return 1})()"
   },
   {
+   "eval": "window.__dc.inst._applyPreset('overview')"
+  },
+  {
    "name": "forest-focus-list",
    "screenshot": true,
    "audit": true,
@@ -45,9 +48,6 @@
   },
   {
    "key": "Escape"
-  },
-  {
-   "eval": "window.__dc.inst._applyPreset('overview')"
   },
   {
    "eval": "window.__dc.inst.setState({pal:'teal'})"
@@ -79,6 +79,9 @@
    "eval": "(function(){var c=window.__dc.inst;c._applyPreset('encoder-all');c.kitSelect(['par:2'],'set');c.setState({more:{embedding:{by:'class'}}});return 1})()"
   },
   {
+   "eval": "window.__dc.inst._applyPreset('overview')"
+  },
+  {
    "name": "teal-focus-list",
    "screenshot": true,
    "audit": true,
@@ -86,9 +89,6 @@
   },
   {
    "key": "Escape"
-  },
-  {
-   "eval": "window.__dc.inst._applyPreset('overview')"
   },
   {
    "eval": "window.__dc.inst.setState({pal:'rose'})"
@@ -120,6 +120,9 @@
    "eval": "(function(){var c=window.__dc.inst;c._applyPreset('encoder-all');c.kitSelect(['par:2'],'set');c.setState({more:{embedding:{by:'class'}}});return 1})()"
   },
   {
+   "eval": "window.__dc.inst._applyPreset('overview')"
+  },
+  {
    "name": "rose-focus-list",
    "screenshot": true,
    "audit": true,
@@ -127,9 +130,6 @@
   },
   {
    "key": "Escape"
-  },
-  {
-   "eval": "window.__dc.inst._applyPreset('overview')"
   },
   {
    "eval": "window.__dc.inst.setState({pal:'olive'})"
@@ -161,6 +161,9 @@
    "eval": "(function(){var c=window.__dc.inst;c._applyPreset('encoder-all');c.kitSelect(['par:2'],'set');c.setState({more:{embedding:{by:'class'}}});return 1})()"
   },
   {
+   "eval": "window.__dc.inst._applyPreset('overview')"
+  },
+  {
    "name": "olive-focus-list",
    "screenshot": true,
    "audit": true,
@@ -168,9 +171,6 @@
   },
   {
    "key": "Escape"
-  },
-  {
-   "eval": "window.__dc.inst._applyPreset('overview')"
   }
  ]
 }

@@ -71,6 +71,6 @@ for P in ('forest', 'teal', 'rose', 'olive'):
             S(P + '-biased', eval="(function(){var c=%s;c.setState({ex:'biased'},function(){c._runGo()});return 1})()" % I, waitMax=30000),
             S(P + '-biased-networks', eval="%s._applyPreset('networks')" % I),
             S(P + '-biased-encoder', eval="(function(){var c=%s;c._applyPreset('encoder-all');c.kitSelect(['par:2'],'set');c.setState({more:{embedding:{by:'class'}}});return 1})()" % I),
-            S(P + '-focus-list', click='tour:tool-recovery-params'), ESC, {'eval': "%s._applyPreset('overview')" % I}]
+            {'eval': "%s._applyPreset('overview')" % I}, S(P + '-focus-list', click='tour:tool-recovery-params'), ESC]
 json.dump({'frame': FRAME, 'sizes': ['1440x900', '1280x800'], 'props': {'layer': 'author'}, 'steps': pal}, open(HERE + 'sc_palettes.json', 'w'), indent=1)
 print('written', HERE)
