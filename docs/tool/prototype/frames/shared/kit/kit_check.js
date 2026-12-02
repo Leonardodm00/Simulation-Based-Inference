@@ -159,7 +159,7 @@ function all(F) {
   R6.v.loadResults(); need(steps.filter(s => s.id in c6._results()).length > 0 && Object.values(c6._ranWith()).every(w => w.route === 'hpc'), 'GD6/V8.2: Load results fills the panels from the cluster\'s results');
   panels.forEach(p => { if (p.step && p.step in c6._results()) need(/Loaded from the cluster/.test(c6._status(p.id).avail), 'GD5: availability "loaded from the cluster\'s results" in ' + p.id + '\'s popover'); });
   const c7 = F.mk({}); c7.setState({ rp: true }); const R7 = F.render(c7, 'run panel, local'); need(R7.rendered.has('run-steps') && R7.rendered.has('run-local'), 'GD6: the checklist and Run');
-  need(R7.v.rpGroups.every(g => g.rows.length) && R7.v.rpGroups.length === c7._runList().filter(id => c7._stepParams(id).length).length, 'GD6: the parameters of the checked steps, grouped by step');
+  need(R7.v.rpGroups.every(g => g.rows.length) && R7.v.rpGroups.length === (() => { const seen = {}; return c7._runList().filter(id => { const fresh = c7._stepParams(id).filter(pid => { const k = c7._par(pid).key; if (seen[k]) return false; seen[k] = 1; return true; }); return fresh.length > 0; }).length; })(), 'GD6: the parameters of the checked steps, grouped by step, each key once (D-243.1: a step whose parameters were all listed earlier has no block)');
   // GD5 problems: the builder's form
   const probs = c7._problems(); probs.forEach(q => need(q.id && (q.severity === 'refuse' || q.severity === 'advice') && q.name && q.line !== undefined, 'GD5/V7.4: problem ' + q.id + ' has a severity, a name, a line'));
   // GD7 the configuration page
@@ -460,8 +460,10 @@ function stepper(F) {
   need(sawRunning, 'Q: the run showed a running dot'); S = st(c); need(S.rows.every(r => /kt-st-done/.test(r.cls)) && S.v.stTotalOn, 'Q: done, with the total line');
   // a parameter change turns exactly the dependent dots stale
   Lay.params.filter(q => !fixedQ(q)).forEach(q => { const cc = F.mk({}); F.render(cc); cc._runGo(); cc._flush(); cc.setState({ runSel: null }); cc._setParam(q.id, altOf(q));
-    const rows = st(cc).rows, want = steps.filter(s => cc._stale(s.id)).map(s => 'stp-' + s.id).sort().join(), got = rows.filter(r => /kt-st-stale/.test(r.cls)).map(r => r.tour).sort().join();
-    need(got === want && want.length > 0 === steps.some(s => cc._stepParams(s.id).indexOf(q.id) >= 0 || (s.needs || []).some(n => cc._stepParams(n).indexOf(q.id) >= 0)), 'Q: changing ' + q.id + ' turns exactly ' + (want || 'nothing') + ' stale (' + got + ')'); });
+    const rows = st(cc).rows, wantA = steps.filter(s => cc._stale(s.id)).map(s => 'stp-' + s.id).sort(), want = wantA.join(), gotA = rows.filter(r => /kt-st-stale/.test(r.cls)).map(r => r.tour).sort(), got = gotA.join();
+    // a value at the end of its range may raise a REFUSAL (a problem of severity 'refuse'): the refused state then shows over stale, on that step and on those that wait for it; so, when the change refuses the run, require only that nothing outside the dependent steps turns stale and that no dependent step still shows done (orchestrator, 2026-12-02; Processing)
+    const refusing = cc._problems().some(z => z.severity === 'refuse'), doneA = rows.filter(r => /kt-st-done/.test(r.cls)).map(r => r.tour);
+    need((refusing ? gotA.every(t => wantA.indexOf(t) >= 0) && wantA.every(t => doneA.indexOf(t) < 0) : got === want) && want.length > 0 === steps.filter(s => s.route !== 'hpc').some(s => cc._stepParams(s.id).indexOf(q.id) >= 0 || (s.needs || []).some(n => cc._stepParams(n).indexOf(q.id) >= 0))   /* an HPC-only step never runs in this local run, so its parameters turn nothing stale here (orchestrator, 2026-12-02; Posteriors) */, 'Q: changing ' + q.id + ' turns exactly ' + (want || 'nothing') + ' stale (' + got + ')'); });
   // a refused step shows its reason
   const cr = F.mk({}); F.render(cr); const probe = Lay.params.filter(q => q.kind === 'int' || q.kind === 'float');
   for (const q of probe) { cr._setParam(q.id, q.range[0]); const pr = cr._problems().filter(p => p.severity === 'refuse'); if (!pr.length) { cr._resetParams([q.id]); continue; }

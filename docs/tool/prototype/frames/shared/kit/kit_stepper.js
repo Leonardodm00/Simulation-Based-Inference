@@ -10,7 +10,7 @@
 // steps: [{id, name, short, group, groupName, links: [{label, href}], state, elapsed, duration, reason, hover}]
 // (group rows are made from `group` / `groupName` where they change). ASCII only.
 var KIT_STEP = { row: 22, group: 20 };
-function kitStepperFmt(sec) { if (!(sec >= 0)) return ''; return sec < 10 ? sec.toFixed(1) + ' s' : sec < 120 ? Math.round(sec) + ' s' : Math.floor(sec / 60) + ' min ' + Math.round(sec % 60) + ' s'; }
+function kitStepperFmt(sec) { if (typeof sec !== 'number' || !(sec >= 0)) return '';   /* null (a step loaded from the HPC has no duration) passed `!(sec >= 0)` and threw on toFixed (orchestrator, 2026-12-02; found by the Posteriors implementer) */ return sec < 10 ? sec.toFixed(1) + ' s' : sec < 120 ? Math.round(sec) + ' s' : Math.floor(sec / 60) + ' min ' + Math.round(sec % 60) + ' s'; }
 function kitStepperModel(steps, opts) {
   opts = opts || {}; var rows = [], y = 0, lastG = null, centres = [], fillTo = null, k = 0, NAMES = { notrun: 'not run', waiting: 'waiting', running: 'running', done: 'done', stale: 'stale', refused: 'refused', failed: 'failed' };
   steps.forEach(function (s, i) {
