@@ -1,67 +1,70 @@
-# The Embeddings layout (`Embeddings.dc.html`)
+# The Embeddings layout (`Embeddings.dc.html`), on the kit
 
 Where a recording's windows sit in the cloud of simulated embeddings the networks were trained on, how far each picture
-can be trusted, and the test that turns "looks different" into a p-value (contract `../shared/CONTRACT.md`, V10 with
-V1, V5.4 and V8; what it shows is section 3 of `docs/tool/RESULTS_LAYOUTS_WHAT_TO_SHOW.md`). Same family as the
-Processing layout (`../processing/`): its CSS classes, the settings menu, the rail and its sheet, the panels' head, the
-right menu in stacked cards.
+can be trusted, and the test that turns "looks different" into a p-value (contract V15 with GD0 to GD11; what it shows is
+section 3 of `docs/tool/RESULTS_LAYOUTS_WHAT_TO_SHOW.md`). The layout is one object for the shared kit
+(`../shared/kit/`, its README is the interface): panels, parameters, run steps, presets, the time navigator's data. The
+shell, the panels' heads, the popovers, the Run card, the Configuration page, the n-dimensional view and the colours are
+the kit's.
 
-Its data are ILLUSTRATIVE: made by the seeded script `emb_data.py` and labelled "illustrative data" once in the layout
-(the status bar). Nothing in them comes from a simulator, an encoder or a recording.
+The data are ILLUSTRATIVE: made by the seeded script `emb_data.py` (no simulator, encoder or recording).
 
 | File | What it is |
 |---|---|
-| `emb_data.py` | The seeded script (seed 20261201): the arrays (E = 32, 800 held-out simulations, `culture_01` 40 windows and `culture_02` 24 windows of 5.12 s, 23 parameters in prior units) for four examples, and every number the frame draws, with the pipeline's estimators (cited by file and function in its docstring). Writes `emb_data.json` (inlined by the generator) and `emb_raw.json` (the raw arrays, splits and random draws, for the check). |
-| `emb_draw.js` | The drawings (Canvas 2-D): map, witness, test, spectrum, pair plots, path, navigator, neighbours. |
-| `emb_logic.js` | The component: state, panels, presets, verdicts computed from the numbers, the selection, the navigator, the tours' actions and predicates. |
-| `gen_emb.py` | The generator: CSS, markup, the inlined sources. |
-| `make_tours.py` | Writes `embeddings.tours.json` (four tours) and `embeddings.md` (the written tutorial). |
-| `emb_check.js` | The node check (sections A to K; its header lists them). |
-| `render/` | `make_scenarios.py` writes `sc_<layer>.json` (each layer at the three sizes) and `sc_tours.json` (every step of every tour). |
+| `emb_data.py` | The seeded script (seed 20261201): the embeddings (E = 32; 800 held-out simulations; `culture_01`, 40 windows, the open recording; `culture_02`, 24 windows), the projections with three components or more (PCA, the contrast axes, t-SNE at perplexity 10, 30, 50), the placeholder parameter table of the model (23 names, GD11), for four examples; and the REFERENCE of every number at the default parameters, computed in Python. Writes `data/emb_data.json` and `data/emb_ref.json` under the output folder. |
+| `emb_layout.js` | `kitLayout(kit)`: seven panels (Map, Discrepancy test, Effective rank, Path in time, Nearest simulations, Witness, Null-referenced map), ten parameters under `embeddings.*`, five run steps that compute in the frame with the pipeline's estimators. |
+| `gen_emb.py` | Calls `kit_build.build` and writes `Embeddings.dc.html`. |
+| `make_tours.py` | Writes `embeddings.tours.json` and `embeddings.md`. |
+| `emb_check.js` | The kit's check (`K.all`), then every number of the five steps in the four examples against the Python reference, and V15's own rules. |
+| `render/make_scenarios.py` | The render scenarios: `sc_walk.json` and `sc_<layer>.json`. |
 
 ## Regenerate and check
 
 ```sh
 cd docs/tool/prototype/frames/embeddings
-flock /tmp/heavy.lock python3 emb_data.py   # writes /home/claude/work/frames_d232/emb/emb_data.json and emb_raw.json (about a minute)
+flock /tmp/heavy.lock python3 emb_data.py   # /home/claude/work/frames_d232/emb/data/ (about a minute and a half)
 python3 make_tours.py
-python3 gen_emb.py                          # writes /home/claude/work/frames_d232/emb/Embeddings.dc.html
-flock /tmp/heavy.lock node --max-old-space-size=3000 emb_check.js
-(cd render && python3 make_scenarios.py)
+python3 gen_emb.py                          # /home/claude/work/frames_d232/emb/Embeddings.dc.html
+flock /tmp/heavy.lock node --max-old-space-size=3000 emb_check.js   # ends with ALL PASS n of n checks
+python3 render/make_scenarios.py
 cd /home/claude/work/proto/render
-for L in guided standard expert author tours; do flock /tmp/heavy.lock node render.js <repo>/docs/tool/prototype/frames/embeddings/render/sc_$L.json --out <out>/$L; done
+for L in walk guided standard expert author; do flock /tmp/heavy.lock node render.js <repo>/docs/tool/prototype/frames/embeddings/render/sc_$L.json --out <out>/$L; done
 ```
 
-The generated files (`emb_data.json`, `emb_raw.json`, the frame) are not in the repository.
+The generated files (the data, the reference, the frame) are not in the repository.
 
-## What the layout shows (the note's section 3, row by row)
+## The run's steps and the configuration keys (section `embeddings`; all proposed: `hpc/pipeline/config.py` has none)
 
-| Row of the note | Panel | Availability shown |
-|---|---|---|
-| The real windows on the cloud of simulated embeddings (PCA, contrast plane, t-SNE) | Map (projection in the Map card and the panel's options; t-SNE from Expert up, marked non-linear) | loaded from the cluster's results |
-| Its fidelity with every map | Map's head: the share of variance (linear planes), the trustworthiness at k = 10 (t-SNE); the line under the head says how far to trust it | as the map |
-| Pair plots of the leading coordinates | Pair plots (a corner plot of the four leading principal directions) | computed here |
-| The discrepancy with its null | Discrepancy test (null histogram, the recording's statistic, the 95 % quantile, the windows' ticks, p, flags) | loaded from the cluster's results |
-| The witness and the null-referenced map with its thresholds | Witness (two views; Expert up) | loaded from the cluster's results |
-| Effective rank and explained variance, real against simulated | Effective rank | loaded from the cluster's results |
-| The windows' path over the recording's time | Path in time, with the compact time navigator; the path can also be drawn on the map | computed here |
-| For a chosen window, its nearest simulated neighbours | Nearest simulations (positions and parameters illustrative; traces not available yet) | not available yet |
-| Conditional on the encoder | The top bar: "conditional on the encoder members/member_0.safetensors" beside the model file | -- |
+| Step | Parameters (key) |
+|---|---|
+| Embeddings loaded and projected | `embeddings.tsne.perplexity` (30), `embeddings.tsne.trustworthiness_k` (10) |
+| The discrepancy test | `embeddings.gate.factors` (0.25 to 4), `embeddings.gate.n_reference` (400), `embeddings.gate.n_null` (400), `embeddings.gate.alpha` (0.05) |
+| The witness | the bandwidths and the reference above, `embeddings.witness.grid` (36) |
+| The null-referenced map | `embeddings.witness.n_null_draws` (200), `embeddings.witness.level` (0.95) |
+| Nearest simulations | `embeddings.neighbours.k` (5) |
 
-The layers: Guided shows the map with its fidelity and the test with its verdict; Standard adds the pair plots, the
-effective rank, the path in time and the neighbours; Expert adds t-SNE, the witness and the null-referenced map;
-Author adds the arrays' and the code's names (in the panels' information and the Settings page).
+The model file's own gate holds `gate.factors`, `gate.alpha` and `gate.n_null` (`sbitool/schema.py`): the keys here are the
+layout's analysis of the embeddings, not the model's gate, and are named to match.
 
 ## Choices and limits
 
-- The panels and the presets are this layout's own (`shared/panels.json` has none of them).
-- The test is the pipeline's gate for one recording (R = 1): each window against the reference simulations, the null
-  of single simulated windows, the recording's p the median over its windows; the tool's own per-window gate (the
-  members' ranks) is not reproduced.
-- The witness and its null map take the open recording as the one group; the bandwidths are the pipeline's grid
-  (0.25 to 4 times the median pooled distance), stated in the witness's foot and on the Settings page.
-- One member's encoder is shown (member 1 of 5); the others are not offered.
-- The parameters of the neighbours are shown by index (1 to 23) in prior units: the names and units are the model
-  file's, which these data do not have.
-- Explanations of the computation's values (bandwidths, null draws, k, perplexity) are the panels' information: no
-  explanation ids exist for them in `shared/explain_ids.json`.
+- The recording is the kit's subject chooser (`topbar.subject`: `culture_01`, 40 windows, 204.8 s; `culture_02`, 24
+  windows, 122.88 s): the test's "this recording", the path, the witness, the null map, the neighbours, the windows list and
+  the time axis follow it, and the results are kept per recording. `example` holds only the four specification examples.
+  The map shows both recordings (colour by recording); the test's information names the other recording's verdict.
+- The map, the path, the witness and the null map `feed` their steps: before a run they draw the linear projections from
+  the loaded data (the windows, the simulated density; no field), in 1, 2 and 3 dimensions; t-SNE (and colour by flag) are
+  disabled with their reason until the step that makes them has run. They open in 2D.
+- The card "Map" (between Run and View) shows the map's projection and colour: one value with the map's "more"
+  (`kit.setView`, `S.views`).
+- The map's tool "list" opens "Windows and their nearest simulations" beside it: the recording's windows (hover lights the
+  point, a click selects the window on the map, the path and the navigator), the chosen window's nearest simulations, and
+  "Show them on the map".
+- The null-referenced map draws the observed witness in units of its family-wise threshold (beyond +-1: beyond the
+  threshold): the kit's view draws no contour lines; the Z map of the pipeline's figure is described in the information.
+- The fidelity is given for 1, 2 and 3 dimensions (the first one, two, three axes) in the map's status popover and
+  information: the kit does not pass the panel's shown dimensions to a layout.
+- The view's range is taken from the points (kit_view.js `ranges`), not from the field or the density: where the windows
+  sit together (displaced in bulk) the witness opens zoomed onto them and its simulation-dense side is off screen until
+  one zooms out. Reported to the kit.
+- The pair plots are the map's view with its axes chosen in "more" (any two of PC1 to PC4 in 2D, any three in 3D).
