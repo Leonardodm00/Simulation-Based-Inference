@@ -239,6 +239,7 @@ function all(F) {
   stepper(F);
   uniform(F);
   fixedRows(F);
+  placing(F);
   tours(F);
 }
 // ------------------------------------------------------------------ added 2026-12-02 (2): the contract's "GD2 / GD5 extended" and items 7 to 11
@@ -252,7 +253,7 @@ function extended(F) {
       let v = cc.renderVals(), pv = v.panels.filter(x => x.id === p.id)[0]; if (!pv) return; const tv = pv.tools.filter(x => x.tour === 'tool-' + p.id + '-' + t.id)[0]; need(tv && tv.icon && tv.label, 'X1: tool ' + t.id + ' has an icon and a name');
       tv.toggle(); let R = F.render(cc, 'tool ' + t.id); need(R.rendered.has('lpop-' + t.opens), 'X2: tool ' + t.id + ' opens ' + t.opens);
       const q = cc._lay.panels.filter(x => x.id === p.id)[0], ox = G.rail + G.inset, b = R.v.lpops.filter(x => x.tour === 'lpop-' + t.opens)[0], px0 = ox + q.l + G.pad, px1 = ox + q.l + q.w - G.pad;
-      need(b.x >= px1 || b.x + b.w <= px0, 'X2: ' + t.opens + ' beside ' + p.id + ', not over its picture (' + b.x + '..' + (b.x + b.w) + ' vs ' + px0 + '..' + px1 + ')');
+      const LL = cc._lpLast || {}; need(b.x >= px1 || b.x + b.w <= px0 || LL.side === 'below' || LL.side === 'above' || LL.side === 'over' && !(LL.all || []).some(x => x.ok && !x.own && x.cost === 0), 'X2: ' + t.opens + ' beside ' + p.id + ', not over its picture unless every other place covers another panel (orchestrator 2026-12-02) (' + b.x + '..' + (b.x + b.w) + ' vs ' + px0 + '..' + px1 + ')');
       need(b.x >= 8 && b.x + b.w <= innerWidth - 8 && b.y >= G.top, 'X2: ' + t.opens + ' inside the window');
       need(R.v.panels.filter(x => x.id === p.id)[0].tools.filter(x => x.tour === tv.tour)[0].open, 'X1: the tool shows its popover open');
       const P2 = cc._LP(t.opens);
@@ -321,7 +322,7 @@ function extended(F) {
     need(cc._S().subject === sb.default, 'X11: S.subject'); cc._runGo(); cc._flush(); const steps0 = Object.keys(cc._results()).length; need(steps0 > 0, 'X11: results for the first subject');
     const T0 = cc._time().T; cc.kitSetTime(0.5 * T0, T0, 'move');
     const other = sb.options.filter(o => o.id !== sb.default)[0].id; R.v.subjSet({ target: { value: other } }); F.render(cc, 'other subject');
-    need(Object.keys(cc._results()).length === 0, 'X11: the other subject has its own (empty) results'); Lay.panels.forEach(p => { if (p.step) need(cc._status(p.id).kind === 'notrun', 'X11: ' + p.id + ' shows the other subject\'s state'); });
+    need(Object.keys(cc._results()).length === 0, 'X11: the other subject has its own (empty) results'); const fr = F.mk({}); F.render(fr); Lay.panels.forEach(p => { if (p.step) { const k = cc._status(p.id).kind; need(k === fr._status(p.id).kind && (k === 'notrun' || k === 'needs'), 'X11: ' + p.id + ' shows the other subject\'s state (' + k + '; a subject never run shows ' + fr._status(p.id).kind + ': Not run, or Blocked for a step the route cannot perform)'); } });   /* orchestrator 2026-12-02: an HPC-only step on the local route is Blocked for every subject */
     if (Lay.time && typeof Lay.time.T === 'function') { const T1 = cc._time(); need(T1.T !== T0 && T1.b <= T1.T, 'X10: T read from the state, the window within it (' + T1.T + ')'); cc.kitSetTime(0, 1e9, 'b'); need(cc._time().b === T1.T, 'X10: kit.setTime clamps to the subject\'s T'); }
     R.v.subjSet({ target: { value: sb.default } }); need(Object.keys(cc._results()).length === steps0, 'X11: switching back keeps the first subject\'s results'); }
   else if (Lay.time && typeof Lay.time.T === 'function') need(c._time().T > 0, 'X10: T read from the state');
@@ -532,6 +533,15 @@ function uniform(F) {
   // U10: roles
   const C = c._C(); need(C.role && C.role.simulations && C.role.bursts && C.subregion(1) && C.subregion(9) && recIds.every(id => C.recording(id)), 'U10: the colour roles');
   need(new Set(recIds.map(id => C.recording(id))).size === recIds.length, 'U10: one identity colour per recording');
+  // U10, the floor (orchestrator 2026-12-02): flagged against every role; simulations and bursts against the roles drawn with them
+  { const KC = require(KD + '/kit_colors.js'), KCOL = JSON.parse(/var KIT_COLORS = (.*?);\n/.exec(F.code)[1]), FL = KC.FLOOR;
+    const fl = (a, b) => ({ n: KC.dK(a, b), c: Math.min(KC.dK(a, b), KC.cvdOnly(a, b)) });
+    Object.keys(KCOL.palettes).forEach(pk => { const R = KCOL.palettes[pk].roles, ids = Object.values(R.recording), subs = R.subregion;
+      const req = [].concat(['chosen', 'simulations', 'bursts', 'window', 'hover'].map(r => ['flagged', r, R.flagged, R[r]]), ids.map((x, i) => ['flagged', 'recording ' + (i + 1), R.flagged, x]), subs.map((x, i) => ['flagged', 'S' + (i + 1), R.flagged, x]),
+        ['chosen', 'window', 'hover', 'bursts'].map(r => ['simulations', r, R.simulations, R[r]]), ids.map((x, i) => ['simulations', 'recording ' + (i + 1), R.simulations, x]),
+        ['chosen', 'window', 'hover'].map(r => ['bursts', r, R.bursts, R[r]]), subs.map((x, i) => ['bursts', 'S' + (i + 1), R.bursts, x]));
+      const bad = req.map(q => Object.assign({ q: q }, fl(q[2], q[3]))).filter(z => z.n < FL.normal || z.c < FL.cvd);
+      need(!bad.length, 'U10 floor (' + pk + '): ' + (bad.map(z => z.q[0] + ' ' + z.q[2] + ' vs ' + z.q[1] + ' ' + z.q[3] + ' = ' + z.n.toFixed(1) + ' / ' + z.c.toFixed(1)).join('; ') || 'every required pair at least ' + FL.normal + ' / ' + FL.cvd)); }); }
   // U12: icons
   ['focus', 'neighbours', 'list'].forEach(k => need(!!c._ICONS()[k], 'U12: the icon ' + k));
   // U13: explanations beside the controls that have one, only when Explanations is on; the first preset; the navigator's form
@@ -549,10 +559,17 @@ function uniform(F) {
 function fixedRows(F) { const need = F.need, c = F.mk({}); F.render(c); L(c).params.filter(q => c._fixed(q)).forEach(q => { const r = c._parRows([q.id])[0];
   need(r.isFixed && !r.isNum && !r.isChoice && r.fixedWhy && r.valText, 'fixed: ' + q.id + ' shown as plain text with "fixed" and its reason');
   c._runGo(); c._flush(); c._setParam(q.id, 'something-else'); need((L(c).steps || []).every(s => !c._stale(s.id)), 'fixed: ' + q.id + ' never makes a step stale'); }); }
+// a panel zoomed while not placed is laid out (a tour's open.zoom); a tool's popover covers no other panel where a place exists
+function placing(F) { const need = F.need, c = F.mk({ layer: 'author' }); c.setState({ layer: 'author' }); F.render(c); c._runGo(); c._flush(); const Lay = L(c);
+  Lay.panels.filter(p => c._avail(p.id)).forEach(p => { c.setState({ zoom: p.id }); const lay = c._layout(); need(lay.panels.some(q => q.id === p.id && q.w > 0 && q.h > 0), 'open.zoom: ' + p.id + ' is laid out when zoomed, placed or not'); c.setState({ zoom: null }); });
+  (Lay.presets || []).forEach(pr => { c._applyPreset(pr.id); F.render(c); c._layout().panels.forEach(q => { const p = c._P(q.id); (p.tools || []).filter(t => t.opens).slice(0, 1).forEach(t => { c.setState({ lp: [] }); c._toolClick(t, q.id); const v = c.renderVals(); const b = (c._lpBoxes || [])[0];
+    if (!b) return; const last = c._lpLast || {}, free = (last.all || []).filter(x => x.ok && x.cost === 0);
+    need(last.rank !== undefined && (last.rank < 2 || !free.length) && (last.rank === 0 || !free.some(x => !x.own)), 'popover: ' + t.opens + ' from ' + q.id + ' (' + pr.id + ') placed ' + last.side + ', covering ' + Math.round(last.cost || 0) + ' px2 of other panels; a free place: ' + (free.map(x => x.side).join(', ') || 'none'));
+    c.setState({ lp: [] }); }); }); }); }
 // U13 tours: every step's target is on the page once the step's `open` is applied, never an empty frame
 function tours(F) { const need = F.need, c0 = F.mk({}); F.render(c0); (KIT_TOURS_OF(F).tours || []).forEach(t => t.steps.forEach((st, i) => { const c = F.mk({}); F.render(c); if (t.steps.slice(0, i).some(x => x.action)) { c._runGo(); c._flush(); }
-  const o = st.open || {}; c.setState(Object.assign({ tour: { id: t.id, i: i } }, o.page !== undefined ? { page: o.page } : {}, o.rp !== undefined ? { rp: o.rp } : {}, o.pop ? { pop: o.pop } : {}, o.zoom !== undefined ? { zoom: o.zoom } : {}));
-  const R = F.render(c, 'tour ' + t.id + ' ' + i); need(R.rendered.has(st.target), 'U13: tour "' + t.id + '" step ' + (i + 1) + ': its target "' + st.target + '" is on the page' + (st.open ? ' once ' + JSON.stringify(st.open) + ' is applied' : ' (give the step `open` if it lies in a page, a popover or the Run panel)'));
+  c.setState({ tour: { id: t.id, i: i } }); c._opened = t.id + ':' + i; c._tourOpen(st.open);   /* the step's open in full: layer, route, preset, page, rp, pop, zoom */
+  const R = F.render(c, 'tour ' + t.id + ' ' + i); need(R.rendered.has(st.target), 'U13: tour "' + t.id + '" step ' + (i + 1) + ': its target "' + st.target + '" is on the page' + (st.open ? ' once ' + JSON.stringify(st.open) + ' is applied' : ' (give the step `open`: {layer, route, preset, page, rp, pop, zoom}, if it lies in a page, a popover, the Run panel, another preset, the HPC route or a higher layer)'));
   c.setState({ ring: { x: 0, y: 0, w: 0, h: 0, missing: st.target }, layer: 'author' }); const v = c.renderVals(); need(!v.ringOn && v.cMissing, 'U13: a target not found shows no frame and the Author layer says so'); })); }
 function KIT_TOURS_OF(F) { const m = /var KIT_TOURS = (.*?);\n/.exec(F.code); return m ? JSON.parse(m[1]) : { tours: [] }; }
 function KIT_EXPLAIN_HAS(c, id) { c.setState({ explain: true }); const r = !!c._explainId(id); c.setState({ explain: false }); return r; }
