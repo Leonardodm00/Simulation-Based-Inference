@@ -1422,3 +1422,31 @@ Configuration page only). The table is DATA OF THE LOADED MODEL, not of the layo
 frame's model object (`model.parameters`), never from a constant inside a layout, so that in the application
 the same code shows whatever names the loaded model file declares; a model that declares none is shown by
 index, with that said once on the Configuration page.
+
+### GD2 / GD5 extended: a layout's own tools, popovers and companions ([orchestrator], 2026-12-02; the Processing implementer's stop-and-report) -- binding
+The kit's first build gives a panel only the kit's five head buttons and four popover kinds, so the probe
+picker and the concealed regions panel (V2.5, V5.2, V5.3: the user's own requests) cannot be expressed. The
+kit is extended ONCE, for every layout, and stays the only owner of markup and behaviour:
+1. `panel.tools`: a layout may declare up to three TOOL buttons for a panel (an icon from the kit's set or
+   drawn by the layout as a path, a name for assistive technology and hover, a pressed state); they sit in
+   the head BEFORE the status icon, same size and weight as the kit's, so the fixed order of GD2 reads:
+   title, [the panel's tools], status, information, parameters, more, Expand.
+2. `layout.popovers`: a tool opens a POPOVER declared by the layout as an ordered list of blocks that the kit
+   renders -- a canvas block (drawn by the layout, with the same hit, hover, click and rectangle-selection
+   semantics as a panel), a list block (rows with a colour dot, a name, a value; hover and focus on a row
+   call the kit's hover with the row's id and leaving clears it; a click with Shift / Alt adds / removes),
+   an actions block (buttons), a text block (one mono line, a count). Placement is the kit's: "beside" the
+   panel it acts on, never over that panel's picture (to its right, or to its left when the panel is the
+   rightmost window; over a neighbour, not pushing it); closed by Escape, a click outside or its tool; focus
+   returns to the tool. A popover may itself carry tools (the probe's popover carries "Regions").
+3. `panel.companions`: popovers that stay open beside the picture while the panel is EXPANDED (the probe at
+   the right, the regions list to its left); the expanded picture keeps the remaining width.
+4. Steps may be grouped (`steps[].group`, `stepGroups` with a name and optional links) so that the Run
+   card and panel show, for instance, "Preprocessing" and "Analysis" with a link "Neuronal dynamics".
+5. "more" options take a disabled state with its reason (a trace stage that does not exist yet).
+6. A drawn panel may declare a content height larger than its box and scroll inside itself (wheel, keys,
+   a thin scrollbar of the kit), for stacks of rows (traces, statistics).
+The kit's check asserts each of these on the demo, which gains a small probe with a picker and a list.
+Status marks of electrodes under GD9 (colour only): one solid outline of one width for every electrode, the
+status in its colour (analysed, excluded by hand, below the threshold, above the upper threshold), the
+selected ones with the thicker ink ring; the names in the legend and the hover text.

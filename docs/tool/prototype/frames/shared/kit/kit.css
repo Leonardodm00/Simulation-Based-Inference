@@ -197,4 +197,22 @@ sc-if,sc-for{display:contents}
 .kt-coach{position:fixed;z-index:31;padding:12px 14px;overflow-y:auto;background:var(--surface);border:1px solid var(--accent);border-radius:6px;box-shadow:var(--shadow)}
 .kt-tour{display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--hair)}
 .kt-tour div{flex:1;min-width:0}
+/* added 2026-12-02 (2): tools, a layout's popovers and companions, step groups */
+.kt-tool[aria-pressed="true"]{color:var(--accent);background:var(--sel)}
+.kt-lpop{padding:0 10px 10px}
+.kt-lpop .kt-poph{margin:0 -10px 4px;padding:0 4px 0 12px}
+.kt-comp{z-index:4;box-shadow:none;border-color:var(--line)}
+.kt-blk{margin:4px 0}
+.kt-bcv{position:relative;width:100%}
+.kt-blist{display:flex;flex-direction:column}
+.kt-brow{display:flex;align-items:center;gap:8px;width:100%;min-height:30px;padding:0 6px;border:none;border-bottom:1px solid var(--hair);background:transparent;color:var(--ink);font:inherit;font-size:12px;cursor:pointer;text-align:left}
+.kt-brow:hover,.kt-brow:focus-visible,.kt-brow[aria-pressed="true"]{background:var(--sel);outline:none}
+.kt-brow i{width:9px;height:9px;border-radius:50%;flex:none}
+.kt-brn{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.kt-bact{margin-top:2px}
+.kt-btext{display:block;color:var(--muted);padding:2px 0}
+.kt-cgs{margin:8px 0 0}
+.kt-cg{display:flex;align-items:center;gap:8px;min-height:28px;font-size:12px;border-top:1px solid var(--hair)}
+.kt-sgh{margin:10px 0 2px}
+.kt-subjsel{font-family:@MONO@;font-size:11.5px;min-height:28px;background:transparent;color:var(--ink)}
 .kt-calm *{transition:none!important;animation:none!important}

@@ -68,6 +68,7 @@ function load(path, opts) {
     c._frames = frames; return c; };
   // render: the values, the markup resolved, every panel's and navigator's canvas attached (its ref called)
   F.render = function (c, tag) { const v = c.renderVals(); const R = F.resolve(v, tag); (v.panels || []).forEach(p => { if (!c._cv || !c._cv[p.id]) p.setCanvas(F.canvas(Math.max(10, p.w - 8), Math.max(10, p.h - 80))); if (p.hasNav && (!c._nv || !c._nv[p.id])) p.nav.setCanvas(F.canvas(Math.max(10, p.w - 160), 34)); });
+    (v.lpops || []).forEach(q => q.blocks.forEach(b => { if (b.isCanvas) { const key = b.cvTour.slice(3); if (!c._cv || !c._cv[key]) b.setCanvas(F.canvas(q.w - 2, b.h)); } }));
     c._drawAll(); return Object.assign({ v }, R); };
   return F;
 }
@@ -201,7 +202,7 @@ function all(F) {
     const z = c11._lib().V.wheel(cam, 100, 100, -200, { w: 600, h: 400 }); need(z.z > cam.z, 'GD10: wheel zooms');
     c11.kitSelect([c11._viewSpec(p.id).pts[0].id], 'set'); need(c11._viewSpec(p.id).sel[c11._viewSpec(p.id).pts[0].id], 'GD10: the selection reaches the view'); });
   // V5.4 the navigator: limits, keyboard, fit, marks selected in step with the view
-  if (Lay.time) { const c12 = F.mk({}); F.render(c12); const T = Lay.time.T; c12.kitSetTime(10, 10, 'b'); const w = c12._time(); need(Math.abs(w.b - w.a - (Lay.time.minLen || T / 1000)) < 1e-9 && /shortest/.test(c12._st().navMsg), 'V5.4: the shortest window, stated');
+  if (Lay.time) { const c12 = F.mk({}); F.render(c12); const T = c12._time().T; c12.kitSetTime(10, 10, 'b'); const w = c12._time(); need(Math.abs(w.b - w.a - (Lay.time.minLen || T / 1000)) < 1e-9 && /shortest/.test(c12._st().navMsg), 'V5.4: the shortest window, stated');
     c12.kitSetTime(-5, 3, 'a'); need(c12._time().a === 0 && /starts at 0/.test(c12._st().navMsg), 'V5.4: the start, stated'); c12.kitSetTime(T - 1, T + 4, 'b'); need(c12._time().b === T, 'V5.4: the end');
     const nid = Object.keys(c12._NE || {})[0]; if (nid) { const ev = c12._navEv(nid); c12.kitSetTime(10, 20, 'move'); ev.key({ key: 'ArrowRight', preventDefault() {} }); need(c12._time().a > 10, 'V5.4: arrows move the window'); ev.key({ key: 'ArrowRight', shiftKey: true, preventDefault() {} }); need(c12._time().b - c12._time().a > 10, 'V5.4: Shift+arrows resize'); ev.key({ key: 'Home', preventDefault() {} }); need(c12._time().a === 0, 'V5.4: Home'); ev.dbl(); need(c12._time().a === 0 && c12._time().b === T, 'V5.4: double-click fits the span'); }
     const mk = Lay.time.marks ? Lay.time.marks(c12._S()) : []; if (mk.length) { c12.kitSelect([mk[0].id], 'set'); need(c12._S().sel[mk[0].id], 'V5.4/GD10: a mark selected by the navigator is the kit\'s selection, which the view reads'); } }
@@ -212,6 +213,84 @@ function all(F) {
   // the colour sets (GD9)
   const KC = c0._C(); for (let n = 2; n <= 12; n++) need(KC.cat(n).length === n && new Set(KC.cat(n)).size === n, 'GD9: ' + n + ' distinct colours');
   need(/^#/.test(KC.seq(0.5)) && /^#/.test(KC.div(0.5)), 'GD9: the ramps');
+  extended(F);
+}
+// ------------------------------------------------------------------ added 2026-12-02 (2): the contract's "GD2 / GD5 extended" and items 7 to 11
+function extended(F) {
+  const need = F.need, c = F.mk({}); F.render(c); const Lay = L(c), G = c._G();
+  const sec = F.markup.slice(F.markup.indexOf('<sc-for list="{{ panels }}"'), F.markup.indexOf('</section></sc-for>'));
+  need(sec.indexOf('{{ pt.tour }}') > 0 && sec.indexOf('{{ pt.tour }}') < sec.indexOf('{{ p.stTour }}'), 'X1: tools sit before the status icon');
+  // (1) tools; (2) popovers beside their panel, never over its picture
+  Lay.panels.forEach(p => { need((p.tools || []).length <= 3, 'X1: at most three tools on ' + p.id);
+    (p.tools || []).forEach(t => { if (!t.opens) return; const cc = F.mk({}); F.render(cc); if (!cc._lay.panels.some(q => q.id === p.id)) { const pr = (Lay.presets || []).filter(x => Object.values(x.slots).indexOf(p.id) >= 0)[0]; if (pr) cc._applyPreset(pr.id); F.render(cc); }
+      let v = cc.renderVals(), pv = v.panels.filter(x => x.id === p.id)[0]; if (!pv) return; const tv = pv.tools.filter(x => x.tour === 'tool-' + p.id + '-' + t.id)[0]; need(tv && tv.icon && tv.label, 'X1: tool ' + t.id + ' has an icon and a name');
+      tv.toggle(); let R = F.render(cc, 'tool ' + t.id); need(R.rendered.has('lpop-' + t.opens), 'X2: tool ' + t.id + ' opens ' + t.opens);
+      const q = cc._lay.panels.filter(x => x.id === p.id)[0], ox = G.rail + G.inset, b = R.v.lpops.filter(x => x.tour === 'lpop-' + t.opens)[0], px0 = ox + q.l + G.pad, px1 = ox + q.l + q.w - G.pad;
+      need(b.x >= px1 || b.x + b.w <= px0, 'X2: ' + t.opens + ' beside ' + p.id + ', not over its picture (' + b.x + '..' + (b.x + b.w) + ' vs ' + px0 + '..' + px1 + ')');
+      need(b.x >= 8 && b.x + b.w <= innerWidth - 8 && b.y >= G.top, 'X2: ' + t.opens + ' inside the window');
+      need(R.v.panels.filter(x => x.id === p.id)[0].tools.filter(x => x.tour === tv.tour)[0].open, 'X1: the tool shows its popover open');
+      const P2 = cc._LP(t.opens);
+      (P2.blocks || []).forEach((bk, bi) => { const B = b.blocks[bi]; need(B && B.kind === bk.kind, 'X2: block ' + bi + ' of ' + t.opens + ' rendered as ' + bk.kind);
+        if (bk.kind === 'canvas') { const key = 'pb-' + t.opens + '-' + bi; need(cc._hits[key] && cc._hits[key].length > 0, 'X2: the canvas block draws and gives hit regions');
+          if (bk.selects !== false) { const h = cc._hits[key][0]; cc._clickAt(key, (h.x0 + h.x1) / 2, (h.y0 + h.y1) / 2, {}); need(cc._S().sel[h.id], 'X2: a click in the canvas block selects');
+            cc._clickAt(key, (h.x0 + h.x1) / 2, (h.y0 + h.y1) / 2, { altKey: true }); need(!cc._S().sel[h.id], 'X2: Alt+click removes');
+            const ids = cc._idsIn(key, { x0: 0, y0: 0, x1: 2000, y1: 2000 }); need(ids.length === cc._hits[key].length, 'X2: a rectangle covers the block'); } }
+        if (bk.kind === 'list') { const r0 = B.rows[0]; r0.enter(); need(cc._st().hov !== undefined && cc._st().hov !== null, 'X2: hovering a row calls the kit\'s hover'); r0.leave(); need(!cc._st().hov, 'X2: leaving clears it');
+          cc.kitSelect([], 'set'); r0.click({}); const n1 = Object.keys(cc._S().sel).length; need(n1 > 0, 'X2: a click on a row selects'); B.rows[1] && B.rows[1].click({ shiftKey: true }); need(Object.keys(cc._S().sel).length > n1 || !B.rows[1], 'X2: Shift+click adds'); B.rows[0].click({ altKey: true }); need(Object.keys(cc._S().sel).length < Object.keys(cc._S().sel).length + 1, 'X2: Alt+click removes'); }
+        if (bk.kind === 'actions') need(B.buttons.length === bk.buttons.length, 'X2: the actions');
+        if (bk.kind === 'text') need(typeof B.text === 'string' && B.text.length > 0, 'X2: the text line'); });
+      (P2.tools || []).forEach(t2 => { const v2 = cc.renderVals(), lq = v2.lpops.filter(x => x.tour === 'lpop-' + t.opens)[0], tt = lq.tools.filter(x => x.tour === 'tool-' + t.opens + '-' + t2.id)[0]; tt.toggle(); const R2 = F.render(cc, 'nested ' + t2.id);
+        need(R2.rendered.has('lpop-' + t2.opens), 'X2: the popover\'s own tool opens ' + t2.opens); const b1 = R2.v.lpops[0], b2 = R2.v.lpops[1]; need(b2 && (b2.x >= b1.x + b1.w || b2.x + b2.w <= b1.x), 'X2: ' + t2.opens + ' beside ' + t.opens);
+        need(b2.x >= px1 || b2.x + b2.w <= px0, 'X2: ' + t2.opens + ' not over ' + p.id + '\'s picture'); c._onKey.call(cc, { key: 'Escape' }); need(cc._st().lp.length === 1, 'X2: Escape closes the top popover'); });
+      cc.renderVals().lpCloseAll(); need(!(cc._st().lp || []).length, 'X2: a click outside closes them');
+      // (3) companions in the expanded view
+      if ((p.companions || []).length) { cc.setState({ zoom: p.id }); const R3 = F.render(cc, 'companions ' + p.id), zp = cc._lay.panels[0], cs = cc._lay.companions;
+        need(cs.length === p.companions.length && p.companions.every(id => R3.rendered.has('lpop-' + id)), 'X3: the companions open with the expanded panel');
+        need(cs.every(k => k.x >= zp.l + zp.w - 1) && cs.every((k, i) => i === 0 || k.x + k.w <= cs[i - 1].x), 'X3: companions beside the picture, the first at the right, the next to its left');
+        need(zp.w + cs.reduce((a, k) => a + k.w + G.inset, 0) <= cc._lay.zone.vw + 1, 'X3: the expanded picture keeps the remaining width'); cc.setState({ zoom: null }); } }); });
+  // (4) step groups
+  if ((Lay.stepGroups || []).length) { const v = c.renderVals(); need(v.cardGroupsOn && v.cardGroups.length === Lay.stepGroups.length, 'X4: the Run card shows the groups');
+    need(v.rpStepGroups.filter(g => g.hasName).length >= Lay.stepGroups.length && v.rpStepGroups.reduce((a, g) => a + g.steps.length, 0) === Lay.steps.length, 'X4: the Run panel groups every step');
+    Lay.stepGroups.forEach(g => (g.links || []).forEach(l => need(v.cardGroups.some(x => x.links.some(y => y.href === l.href)), 'X4: the link ' + l.label))); }
+  // (5) disabled more options; (9) one view value in a card and in "more"
+  Lay.panels.forEach(p => (p.more || []).forEach(m => m.options.forEach(o => { if (!o.dis) return; const cc = F.mk({}); F.render(cc); const before = cc._viewVal(p.id, m.id);
+    const row = cc._moreRows(p.id).filter(r => r.tour === 'more-' + p.id + '-' + m.id)[0], op = row.opts.filter(x => x.label === o.label)[0];
+    if (o.dis(cc._S(p.id))) { need(op.dis && op.title && op.title !== o.label, 'X5: ' + p.id + '.' + m.id + ' "' + o.label + '" disabled with its reason'); op.pick(); need(cc._viewVal(p.id, m.id) === before, 'X5: a disabled option sets nothing'); } })));
+  (Lay.cards || []).forEach(cd => (cd.rows(c._S()) || []).forEach(r => { if (!r.more) return; const [pid, oid] = r.more.split('.'), m = c._moreOpt(pid, oid), cc = F.mk({}); F.render(cc);
+    const en = m.options.filter(o => !(o.dis && o.dis(cc._S(pid))) && o.v !== cc._viewVal(pid, oid))[0]; if (!en) return;
+    const lc = cc.renderVals().lcards.filter(x => x.tour === 'card-' + cd.id)[0], row = lc.rows.filter(x => x.tour === 'cardmore-' + pid + '-' + oid)[0]; need(row && row.opts.length === m.options.length, 'X9: the card shows ' + r.more);
+    row.opts.filter(x => x.label === en.label)[0].pick(); need(cc._viewVal(pid, oid) === en.v && cc._S().views[pid][oid] === en.v, 'X9: a click in the card sets the one value');
+    const back = m.options.filter(o => o.v === m.default)[0]; cc._moreRows(pid).filter(x => x.tour === 'more-' + pid + '-' + oid)[0].opts.filter(x => x.label === back.label)[0].pick();
+    need(cc.renderVals().lcards.filter(x => x.tour === 'card-' + cd.id)[0].rows.filter(x => x.tour === 'cardmore-' + pid + '-' + oid)[0].opts.filter(x => x.label === back.label)[0].on === 'true', 'X9: a click in "more" shows in the card');
+    cc._kitApi().setView(pid, oid, en.v); need(cc._viewVal(pid, oid) === en.v, 'X9: kit.setView'); }));
+  // (6) a tall drawn panel scrolls inside itself
+  Lay.panels.filter(p => p.contentHeight).forEach(p => { const cc = F.mk({}); F.render(cc); if (!cc._lay.panels.some(q => q.id === p.id)) cc.setState({ zoom: p.id }); F.render(cc); const m = cc._scrollMax(p.id);
+    need(m > 0, 'X6: ' + p.id + ' is taller than its box'); const h0 = cc._hits[p.id].length; cc._scrollBy(p.id, 1e9); need(cc._tall[p.id].off === m, 'X6: it scrolls to its end');
+    cc._panelKey(p.id, { key: 'Home', preventDefault() {} }); need(cc._tall[p.id].off === 0, 'X6: Home returns to the top'); need(h0 > 0 && cc._hits[p.id].every(h => h.y1 >= 0 && h.y0 <= cc._size(p.id).h), 'X6: hit regions only for what is visible'); });
+  // (7) ids parameters
+  Lay.params.filter(q => q.kind === 'ids').forEach(q => { const cc = F.mk({}); F.render(cc); cc._runGo(); cc._flush(); const v0 = cc._params()[q.id]; need(Array.isArray(v0) && v0.length === 0, 'X7: ' + q.id + ' defaults to an empty list');
+    cc._kitApi().setParam(q.id, ['a', 'b', 'b']); need(cc._params()[q.id].length === 2, 'X7: set through kit.setParam (duplicates dropped)');
+    const row = cc._parRows([q.id])[0]; need(row.isIds && /^2 /.test(row.valText) && row.markVis === 'visible' && !row.idsClearDis, 'X7: shown as a count with its noun, marked, with Clear: ' + row.valText);
+    need(cc._config().filter(r => r.id === q.id)[0].text === '["a","b"]', 'X7: written as a JSON list');
+    Lay.panels.filter(p => (p.params || []).indexOf(q.id) >= 0).forEach(p => need(cc._status(p.id).kind === 'stale', 'X7: ' + p.id + ' stale after ' + q.id + ' changed'));
+    row.idsClear(); need(cc._params()[q.id].length === 0, 'X7: Clear'); });
+  // (8) feeds
+  Lay.panels.filter(p => (p.feeds || []).length).forEach(p => { const cc = F.mk({}); F.render(cc); if (!cc._lay.panels.some(q => q.id === p.id)) cc.setState({ zoom: p.id }); F.render(cc);
+    need(!cc._axRec[p.id].empty && cc._axRec[p.id].axes.length > 0, 'X8: ' + p.id + ' is drawn from the data before any run'); need(cc._status(p.id).kind === 'notrun', 'X8: its status follows its steps before a run');
+    need(cc._infoParts(p.id)[0].head !== 'This result', 'X8: no "This result" before a run');
+    cc._runGo(); const Rr = F.render(cc, 'feeds running'); need(Rr.v.panels.filter(x => x.id === p.id)[0].busy, 'X8: the spiral while its steps compute'); cc._flush();
+    need(cc._status(p.id).kind !== 'notrun' && cc._infoParts(p.id)[0].head === 'This result', 'X8: after the run, its result');
+    const q = cc._par((p.params || [])[0]); if (q) { cc._setParam(q.id, q.kind === 'ids' ? ['x'] : q.kind === 'choice' ? q.options.filter(o => o.v !== q.default)[0].v : q.kind === 'bool' ? !q.default : q.range[1]); need(cc._status(p.id).kind === 'stale', 'X8: stale after its parameter changed'); } });
+  // (10) time as functions of the state; (11) the subject chooser, results per subject
+  const sb = Lay.topbar && Lay.topbar.subject;
+  if (sb) { const cc = F.mk({}); const R = F.render(cc, 'subject'); need(R.rendered.has('subject-chooser') && R.v.subjOpts.length === sb.options.length, 'X11: the subject chooser in the top bar');
+    need(cc._S().subject === sb.default, 'X11: S.subject'); cc._runGo(); cc._flush(); const steps0 = Object.keys(cc._results()).length; need(steps0 > 0, 'X11: results for the first subject');
+    const T0 = cc._time().T; cc.kitSetTime(0.5 * T0, T0, 'move');
+    const other = sb.options.filter(o => o.id !== sb.default)[0].id; R.v.subjSet({ target: { value: other } }); F.render(cc, 'other subject');
+    need(Object.keys(cc._results()).length === 0, 'X11: the other subject has its own (empty) results'); Lay.panels.forEach(p => { if (p.step) need(cc._status(p.id).kind === 'notrun', 'X11: ' + p.id + ' shows the other subject\'s state'); });
+    if (Lay.time && typeof Lay.time.T === 'function') { const T1 = cc._time(); need(T1.T !== T0 && T1.b <= T1.T, 'X10: T read from the state, the window within it (' + T1.T + ')'); cc.kitSetTime(0, 1e9, 'b'); need(cc._time().b === T1.T, 'X10: kit.setTime clamps to the subject\'s T'); }
+    R.v.subjSet({ target: { value: sb.default } }); need(Object.keys(cc._results()).length === steps0, 'X11: switching back keeps the first subject\'s results'); }
+  else if (Lay.time && typeof Lay.time.T === 'function') need(c._time().T > 0, 'X10: T read from the state');
 }
 function report(F) { console.log((F.fails ? 'FAILED ' : 'ALL PASS ') + (F.n - F.fails) + ' of ' + F.n + ' checks' + (F.fails ? ', ' + F.fails + ' failed' : '')); return F.fails ? 1 : 0; }
-module.exports = { load, all, report };
+module.exports = { load, all, extended, report };

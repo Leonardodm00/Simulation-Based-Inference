@@ -107,6 +107,39 @@
    "screenshot": true,
    "audit": true,
    "click": "tour:expand-cloud"
+  },
+  {
+   "click": "tour:expand-cloud"
+  },
+  {
+   "name": "x-tools",
+   "screenshot": true,
+   "audit": true,
+   "click": "text:Probe and rows"
+  },
+  {
+   "name": "x-tool-open",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:tool-rate-pick"
+  },
+  {
+   "name": "x-regions",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:tool-probe-pick-regions"
+  },
+  {
+   "key": "Escape"
+  },
+  {
+   "key": "Escape"
+  },
+  {
+   "name": "x-companions",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:expand-rate"
   }
  ]
 }
