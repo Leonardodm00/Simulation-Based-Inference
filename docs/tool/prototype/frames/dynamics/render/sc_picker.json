@@ -1,0 +1,83 @@
+{
+ "frame": "/home/claude/work/frames_d232/dyn/Dynamics.dc.html",
+ "sizes": [
+  "1440x900",
+  "1280x800",
+  "1100x760"
+ ],
+ "steps": [
+  {
+   "name": "ran",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:run-go",
+   "waitMax": 30000
+  },
+  {
+   "name": "picker",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:tool-path-pick"
+  },
+  {
+   "name": "regions",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:tool-picker-regions"
+  },
+  {
+   "name": "sub2",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:row-regions-r2"
+  },
+  {
+   "key": "Escape"
+  },
+  {
+   "key": "Escape"
+  },
+  {
+   "name": "loadings-shared",
+   "screenshot": true,
+   "audit": true,
+   "eval": "window.__dc.inst.kitSelect(['e104'],'add')"
+  },
+  {
+   "name": "picker-loadings",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:tool-loadings-pick"
+  },
+  {
+   "key": "Escape"
+  },
+  {
+   "key": "Escape"
+  },
+  {
+   "name": "activity",
+   "screenshot": true,
+   "audit": true,
+   "eval": "window.__dc.inst._applyPreset('playback')"
+  },
+  {
+   "name": "picker-activity",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:tool-activity-pick"
+  },
+  {
+   "key": "Escape"
+  },
+  {
+   "key": "Escape"
+  },
+  {
+   "name": "expanded",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:expand-activity"
+  }
+ ]
+}

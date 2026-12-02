@@ -124,3 +124,16 @@ for L in ('guided', 'standard', 'expert', 'author'):
         S('expanded', click='tour:expand-path')]}
     json.dump(sc, open(HERE + 'sc_%s.json' % L, 'w'), indent=1)
 print('written', HERE)
+# the picker's scenes at the three sizes (the kit's kit_probe.js since 7cf31e2)
+pick = {'frame': FRAME, 'sizes': ['1440x900', '1280x800', '1100x760'], 'steps': [
+    S('ran', click='tour:run-go', waitMax=30000),
+    S('picker', click='tour:tool-path-pick'),
+    S('regions', click='tour:tool-picker-regions'),
+    S('sub2', click='tour:row-regions-r2'),
+    {'key': 'Escape'}, {'key': 'Escape'},
+    S('loadings-shared', eval="%s.kitSelect(['e104'],'add')" % I),
+    S('picker-loadings', click='tour:tool-loadings-pick'), {'key': 'Escape'}, {'key': 'Escape'},
+    S('activity', eval="%s._applyPreset('playback')" % I),
+    S('picker-activity', click='tour:tool-activity-pick'), {'key': 'Escape'}, {'key': 'Escape'},
+    S('expanded', click='tour:expand-activity')]}
+json.dump(pick, open(HERE + 'sc_picker.json', 'w'), indent=1)
