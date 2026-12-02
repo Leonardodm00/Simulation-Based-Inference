@@ -123,14 +123,16 @@ REF.cases.forEach((rc, ci) => {
   c.kitSelect(['w2'], 'set'); const sp2 = c._viewSpec('path'); need(sp2.paths.filter(q => q.name === 'window 2').length >= 1, 'D(a): a selected window highlighted as a stretch');
   const marks = Lay.time.marks(c._S()); need(sp.pts.filter(q => q.id !== 'now').length === D.bursts.length && sp.pts.every(q => !/^w/.test(q.id)) && sp.pts.every(q => q.id === 'now' || marks.some(m => m.id === q.id)), 'D(a): every point is a navigator mark (the same item)');
   need(sp.comps.length === 3 && sp.comps[0] === 'PC1 \u00b7 ' + (100 * REF.cases[0].lam[0] / REF.cases[0].lam_sum).toFixed(1) + '\u00a0%', 'D(a) / U7: the variance held on the axes, one decimal as in the legends (' + sp.comps[0] + ')');
-  c.setState({ play: 5 }); [1, 2, 3].forEach(d => { c.setState({ dims: { path: d } }); F.render(c); const o = c._proj.path; need(o && o.dim === d && o.proj.some(q => q.id === 'now'), 'D(a): ' + d + 'D drawn with the moving marker (the point at the playback time)'); });
-  { const sp5 = c._viewSpec('path'), now = sp5.pts.filter(q => q.id === 'now')[0], k = R.t.findIndex(t => t > 5) - 1, f = (5 - R.t[k]) / R.dt;
-    need(sp5.play === null && now && now.c.every((v, q) => Math.abs(v - (P.Y[k][q] + f * (P.Y[k + 1][q] - P.Y[k][q]))) < 1e-9), 'D(a): the marker is y(tau) interpolated between bins, and the highlighted stretches draw no marker of their own'); }
+  c.setState({ play: 5 }); [1, 2, 3].forEach(d => { c.setState({ dims: { path: d } }); F.render(c); const o = c._proj.path; need(o && o.dim === d && o.marker && Math.abs(o.marker.t - 5) < 1e-9, 'D(a): ' + d + 'D drawn with the kit\'s moving marker at the playback time'); });
+  { const sp5 = c._viewSpec('path'); need(sp5.paths[0].width === 2.2 && sp5.paths.slice(1).every(q => q.marker === false && q.width >= 2.2), 'D-244 3: trajectories at 2.2 (1.4 x 1.6), the highlighted stretches with no marker of their own'); }
   const st = c._status('path'); need(st.kind !== 'flag' && /77\.8\s%/.test(st.reason) && /4 components reach/.test(st.reason), 'D(a) / D-244 2a: at the defaults the status is information, not a flag: ' + st.reason);
   // (b) playback: the path grows with the playback time, the tail is a view choice, the marker is y(tau)
   const cp = runCase({}, { preset: 'playback' }); cp.setState({ dims: { play: 3 }, sel: [] }); cp.kitSetTime(10, 17.5, 'move'); cp.setState({ play: 14.3 }); const g = cp._viewSpec('play');
   need(g.paths.length === 1 && g.paths[0].color === 'time' && g.paths[0].t[0] >= 10 - R.dt - 1e-9 && g.paths[0].t[g.paths[0].t.length - 1] <= 17.5 + R.dt + 1e-9, 'D(b): the path of the navigator\'s window, coloured by time');
-  need(g.tail === 1 && g.play === 14.3 && g.pts.every(q => q.t1 >= 10 && q.t0 <= 17.5), 'D(b): tail 1 s, the playback time, the bursts and windows of the window');
+  need(g.tail === 1 && g.play === 14.3 && g.paths[0].reveal === 'shadow' && g.paths[0].width === 2.2 && g.pts.every(q => q.t1 >= 10 && q.t0 <= 17.5 && /^b/.test(q.id)), 'D(b): tail 1 s, the playback time, shadow by default, the bursts of the window');
+  cp.setState({ more: { play: { reveal: 'trail' } } }); need(cp._viewSpec('play').paths[0].reveal === 'trail' && cp._viewSpec('play').revealMode === 'trail', 'D-244 5: the trail mode from the more option');
+  need(JSON.stringify(cp._L().time.speeds) === JSON.stringify([0.25, 0.5, 1, 2, 4, 'fit']) && cp._L().time.speed === 'fit', 'D-244 4: the speeds 0.25x to 4x and fit (default)');
+  need(cp._L().cards.some(cd => cd.rows(cp._S()).some(r => r.more === 'play.reveal')), 'D-244 5: Path while playing on the Playback card');
   cp.setState({ more: { play: { tail: 5 } } }); need(cp._viewSpec('play').tail === 5, 'D(b): the tail is a view choice');
   [1, 2, 3].forEach(d => { cp.setState({ dims: { play: d } }); F.render(cp); const mk = cp._proj.play && cp._proj.play.marker; need(!!mk && Math.abs(mk.t - 14.3) < 1e-9, 'D(b): ' + d + 'D: the marker at the playback time'); });
   const a0 = cp._S('activity'); need(typeof a0.play === 'number', 'D(b): the activity panel has the playback time for its cursor');

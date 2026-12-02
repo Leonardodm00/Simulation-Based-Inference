@@ -166,32 +166,30 @@ function kitLayout(kit) {
   function compNames(n) { var o = []; for (var k = 0; k < n; k++) o.push('PC' + (k + 1)); return o; }
   // the trajectory's spec for the view (GD10). The trajectory panel: the whole path over the span, coloured by time; the bursts'
   // stretches (and the selected windows') drawn again over it in their colours; its points are the mean state of
-  // each burst and window (the navigator's marks, the same items) and the moving marker, a point at y(tau). It passes
-  // no playback time to the view (play: null), so that the highlighted stretches draw no marker of their own.
+  // each burst (the navigator's marks, the same items); the kit's marker at the playback time, the highlighted
+  // stretches with marker: false (no marker of their own, in 1D either).
   // The playback panel: the trajectory over the navigator's window only, one path coloured by time, the kit's tail and
   // marker at the playback time; its points the bursts and windows inside the window.
-  function interp(Rr, Y, tau) { var K = Rr.K; if (tau <= Rr.t[0]) return Y[0].slice(); if (tau >= Rr.t[K - 1]) return Y[K - 1].slice(); var k = Math.min(K - 2, Math.max(0, Math.floor((tau - Rr.t0) / Rr.dt - 0.5)));
-    while (k > 0 && Rr.t[k] > tau) k--; while (k < K - 2 && Rr.t[k + 1] < tau) k++; var f = (tau - Rr.t[k]) / (Rr.t[k + 1] - Rr.t[k]); return Y[k].map(function (v, q) { return v + f * (Y[k + 1][q] - v); }); }
+  var PATH_W = 2.2;   // D-244 point 3: about 1.4 times the kit's default weight (1.6)
   function pathSpec(S, key, opts) {
     var Rr = S.results.rates, Pc = S.results.pca, C = S.C, paths = [], pts, i;
-    var groups = [{ name: 'bursts', color: C.accent3 }, { name: 'windows', color: C.muted }, { name: 'playback time', color: C.ink }];
-    function stretch(a, b, col, name, times) { var r = range(Rr.t, a, b); if (r[1] - r[0] < 2) return; var c = [], t = []; for (var k = Math.max(0, r[0] - 1); k < Math.min(Rr.K, r[1] + 1); k++) { c.push(Pc.Y[k]); t.push(Rr.t[k]); } for (var n = 0; n < times; n++) paths.push({ c: c, t: t, name: name, color: col }); }
+    var groups = [{ name: 'bursts', color: C.accent3 }], W = PATH_W;
+    function stretch(a, b, col, name, times) { var r = range(Rr.t, a, b); if (r[1] - r[0] < 2) return; var c = [], t = []; for (var k = Math.max(0, r[0] - 1); k < Math.min(Rr.K, r[1] + 1); k++) { c.push(Pc.Y[k]); t.push(Rr.t[k]); } for (var n = 0; n < 2; n++) paths.push({ c: c, t: t, name: name, color: col, width: times > 2 ? W * 1.4 : W, marker: false }); }
     function asPt(q) { return { c: q.c, g: q.g, id: q.id, name: q.name + ', ' + f1(q.t0) + ' to ' + f1(q.t1) + ' s', t0: q.t0, t1: q.t1 }; }
     var base = { comps: compNames(Pc.nk).map(function (n, k) { return n + ' \u00b7 ' + pct(Pc.held[k]); }), held: null, groups: groups, density: null, field: null };
     if (opts.window) {
       var a = S.time.a, b = S.time.b, r = range(Rr.t, a, b), i0 = Math.max(0, r[0] - 1), i1 = Math.min(Rr.K, r[1] + 1);
-      if (i1 - i0 >= 2) paths.push({ c: Pc.Y.slice(i0, i1), t: Array.prototype.slice.call(Rr.t, i0, i1), name: 'path', color: 'time' });
+      if (i1 - i0 >= 2) paths.push({ c: Pc.Y.slice(i0, i1), t: Array.prototype.slice.call(Rr.t, i0, i1), name: 'path', color: 'time', width: W, reveal: opts.reveal || 'shadow' });
       pts = Pc.cent.filter(function (q) { return q.g === 0 && q.t1 >= a && q.t0 <= b; }).map(asPt);
       return Object.assign(base, { key: key + ':' + S.ran.rates.at + ':' + S.ran.pca.at + ':' + a.toFixed(3) + ':' + b.toFixed(3), pts: pts, paths: paths, tail: opts.tail });
     }
-    paths.push({ c: Pc.Y, t: Array.prototype.slice.call(Rr.t), name: 'path', color: 'time' });
+    paths.push({ c: Pc.Y, t: Array.prototype.slice.call(Rr.t), name: 'path', color: 'time', width: W });
     if (opts.hl !== 'none') {
       D.bursts.forEach(function (q, i2) { var on = S.sel['b' + (i2 + 1)]; if (opts.hl === 'all' || on) stretch(q[0], q[1], C.accent3, 'burst ' + (i2 + 1), on ? 4 : 2); });
       D.windows.forEach(function (q, i2) { if (S.sel['w' + (i2 + 1)]) stretch(q[0], q[1], C.muted, 'window ' + (i2 + 1), 3); });
     }
     pts = Pc.cent.filter(function (q) { return q.g === 0; }).map(asPt);
-    if (typeof S.play === 'number') pts.push({ c: interp(Rr, Pc.Y, S.play), g: 2, id: 'now', name: 'playback time ' + S.play.toFixed(2) + ' s', t0: S.play, t1: S.play });
-    return Object.assign(base, { key: key + ':' + S.ran.rates.at + ':' + S.ran.pca.at, pts: pts, paths: paths, tail: 0, play: null });
+    return Object.assign(base, { key: key + ':' + S.ran.rates.at + ':' + S.ran.pca.at, pts: pts, paths: paths, tail: 0 });
   }
   var pathLegend = function (S) { return [{ name: 'trajectory, by time', color: S.C.seq(0.8), form: 'line' }, { name: 'bursts', color: S.C.accent3, form: 'line' }, { name: 'playback time', color: S.C.ink, form: 'dot' }]; };
   var READ_PATH_LIMITS = 'What the trajectory cannot tell: PCA is linear and keeps the directions of largest variance, which need not be those that matter for a mechanism; a component is a weighted sum of electrodes, not a neuron, a population or a mechanism; distances along an axis that holds little variance mean little; and the shape of the trajectory changes with the bin and smoothing widths, with standardising and with which electrodes are in.';
@@ -225,7 +223,7 @@ function kitLayout(kit) {
       { id: 'playall', title: 'Playback and trajectories', min: 1, arrangement: 'side-two', slots: { s1: 'path', s2: 'play', s3: 'activity' }, sizes: { root: [0.4, 0.6], g1: [0.62, 0.38] }, dims: { path: 2, play: 3 } },
       { id: 'single', title: 'Trajectories alone', min: 1, arrangement: 'one', slots: { s1: 'path' }, dims: { path: 3 } }],
     example: null,
-    time: { T: function () { return T; }, unit: 's', def: function () { return [0, T]; }, minLen: 0.2, play: true,
+    time: { T: function () { return T; }, unit: 's', speeds: [0.25, 0.5, 1, 2, 4, 'fit'], speed: 'fit', def: function () { return [0, T]; }, minLen: 0.2, play: true,
       activity: function () { return D.act; },
       kinds: { window: { color: function (C) { return C.muted; } }, burst: { color: function (C) { return C.accent3; } } },
       marks: function () { return D.windows.map(function (w, i) { return { id: 'w' + (i + 1), t0: w[0], t1: w[1], kind: 'window', name: 'window ' + (i + 1) }; })
@@ -269,13 +267,14 @@ function kitLayout(kit) {
           sources: [SRC_CY, SRC_BURSTS, SRC_OWN_JOIN, { tag: 'own', text: 'The reading of excursions, loops, blobs and drifts, and what the trajectory cannot tell.' }] } },
       // ---------------------------------------------------------------- (b) playback: the trajectory drawing itself, and the activity beside it
       { id: 'play', title: 'Playback', shape: 'free', step: 'pca', params: ['bin_s', 'smooth_s', 'span_start', 'span_to_end', 'span_end', 'electrodes', 'standardise', 'n_keep'], dim: 3, nav: 'full', selects: true,
-        more: [{ id: 'tail', name: 'Tail', options: [{ v: 0.5, label: '0.5 s' }, { v: 1, label: '1 s' }, { v: 2, label: '2 s' }, { v: 5, label: '5 s' }], default: 1 }],
+        more: [{ id: 'reveal', name: 'Path while playing', options: [{ v: 'shadow', label: 'Shadow' }, { v: 'trail', label: 'Trail' }], default: 'shadow' },
+          { id: 'tail', name: 'Tail', options: [{ v: 0.5, label: '0.5 s' }, { v: 1, label: '1 s' }, { v: 2, label: '2 s' }, { v: 5, label: '5 s' }], default: 1 }],
         legend: function (S) { return [{ name: 'trajectory in the window, by time', color: S.C.seq(0.8), form: 'line' }, { name: 'bursts', color: S.C.accent3, form: 'dot' }]; },
-        view: function (S) { return pathSpec(S, 'play', { window: true, tail: S.view.tail }); },
+        view: function (S) { return pathSpec(S, 'play', { window: true, tail: S.view.tail, reveal: S.view.reveal }); },
         info: { result: function (S) { var R = S.results.rates, a = S.time.a, b = S.time.b;
-            return 'The window ' + f1(a) + ' to ' + f1(b) + ' s plays in 8 s (' + ((b - a) / 8).toFixed(2) + ' s of the recording per second); the tail is the last ' + S.view.tail + ' s. The trajectory exists over ' + spanText(R) + ' (the span of the run); a window outside it shows nothing.'; },
-          what: { plain: 'The trajectory as a film of the navigator\'s window: the stretch of the trajectory inside the window is drawn quietly, coloured from the window\'s start (light) to its end (dark), and the point moves along it as time advances, the last seconds behind it (the tail) drawn strong. The activity panel beside it shows the spikes, or the population rate, under a cursor at the same moment, so that each move of the point can be matched with what the electrodes do. Play and pause are on the navigator, which is the scrubber: a click inside its window moves the time there, and moving the window chooses the stretch that plays.',
-            formal: 'For the navigator\'s window [a, b] and the playback time tau in [a, b]: the stretch { y(t) : a <= t <= b } drawn quietly, the part tau - l <= t <= tau strong (l the tail), the marker at y(tau), interpolated linearly between bins; the whole window plays in 8 s.' },
+            var sp = S.speed === 'fit' || S.speed === undefined ? (b - a) / 8 : S.speed; return 'The window ' + f1(a) + ' to ' + f1(b) + ' s plays at ' + (S.speed === 'fit' || S.speed === undefined ? 'its fit (the window in 8 s, ' + sp.toFixed(2) + ' s of the recording per second)' : sp + ' times real time') + ', shown as ' + (S.view.reveal === 'trail' ? 'a trail' : 'a shadow') + ' with a tail of ' + S.view.tail + ' s. The trajectory exists over ' + spanText(R) + ' (the span of the run); a window outside it shows nothing.'; },
+          what: { plain: 'The trajectory as a film of the navigator\'s window: the stretch of the trajectory inside the window is drawn quietly, coloured from the window\'s start (light) to its end (dark), and the point moves along it as time advances, the last seconds behind it (the tail) drawn strong. The activity panel beside it shows the spikes, or the population rate, under a cursor at the same moment, so that each move of the point can be matched with what the electrodes do. Play and pause are on the navigator, which is the scrubber: a click inside its window moves the time there, and moving the window chooses the stretch that plays. Beside play, the speed: 0.25 to 4 times real time, or fit (the window in 8 s). Two ways to show it (Path while playing, in the more menu and on the Playback card): Shadow, the whole window\'s trajectory quiet and the recent part strong; Trail, the moving point and a trail that fades, nothing else.',
+            formal: 'For the navigator\'s window [a, b] and the playback time tau in [a, b]: the stretch { y(t) : a <= t <= b } drawn quietly, the part tau - l <= t <= tau strong (l the tail), the marker at y(tau), interpolated linearly between bins; in the trail mode only the stretch tau - l <= t <= tau is drawn, fading. The axes\' range is the whole window\'s in both modes.' },
           read: ['Watch when the point leaves its resting region: if it leaves at the onset of the burst in the activity panel, the excursion is the burst. A lead or a lag between the two comes from the smoothing: a Gaussian of width sigma spreads every change over about plus or minus 2 sigma, so the trajectory starts to move before the spikes do.',
             'A short tail shows the direction of motion; a long one shows the whole loop a burst draws.',
             'With Motion off (Settings), playback does not run: step it with [ and ] in the navigator, or click inside its window.',
@@ -407,7 +406,7 @@ function kitLayout(kit) {
         { k: 'spikes', v: D.trains.reduce(function (s, t) { return s + t.length; }, 0) }, { k: 'source', v: 'the trains Processing holds (planted, seed ' + D.seed + ')' },
         { head: true, k: 'From Processing' }, { k: 'subregions', v: D.subregions.length + ' of ' + D.subregions[0].members.length + ' electrodes' }, { k: 'windows', v: D.windows.length + ' of ' + (D.windows[0][1] - D.windows[0][0]).toFixed(2) + ' s (W = ' + D.W + ' bins of ' + D.w_size_s + ' s)' },
         { k: 'bursts', v: D.bursts.length + ' (at least ' + D.burst_need + ' electrodes in a burst at once)' }]; } }],
-    cards: [],
+    cards: [{ id: 'playback', title: 'Playback', rows: function () { return [{ more: 'play.reveal' }, { more: 'play.tail' }]; } }],
     tourDo: { runLocal: function (k, c) { c._runGo(); }, show3d: function (k, c) { c._applyPreset('overview'); }, showPlayback: function (k, c) { c._applyPreset('playback'); } }, tourOk: { ran: function (S) { return 'pca' in S.results; } }
   }, 0);
 }
