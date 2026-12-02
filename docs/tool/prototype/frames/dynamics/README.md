@@ -87,3 +87,12 @@ doi:10.1038/nn.3776, read in its abstract only). The rest of what the panels say
   the active electrodes in a burst at once); every "How to read it" text (excursions, loops, blobs, drifts; the decay's
   few components, flat decay and floor; the loadings' signs and mixing; the lead or lag the smoothing causes in
   playback; what each picture cannot tell).
+
+## The parameters' explanations (`params[].explain`, `cards[].explain`; D-246 U13)
+
+Every parameter and the Playback card carry a plain explanation and a formal definition. Sources: the definitions of
+the binning and of the Gaussian smoothing follow `scipy.ndimage.gaussian_filter1d` as Processing ports it
+(`../prep/prep_core.js` smooth(); pipeline documents); PCA, the scores, the eigenvalues and the cumulative fraction
+follow the approach of Cunningham and Yu 2014 (doi:10.1038/nn.3776, abstract only) in their standard form; the active
+electrodes' rule is Processing's partition (Sbi-extractor partition_subregions, pipeline documents). The plain sentences
+(what a parameter does to the result) are this frame's own reasoning.
