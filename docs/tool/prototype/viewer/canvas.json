@@ -73,26 +73,8 @@
    "expand": "fill",
    "is_interactive": true
   },
-  "Analysis.dc.html": {
-   "x": 0,
-   "y": 2500,
-   "w": 1440,
-   "h": 900,
-   "title": "Data analysis · culture, spikes, bursts",
-   "expand": "fill",
-   "is_interactive": true
-  },
-  "PrepBench.dc.html": {
-   "x": 1520,
-   "y": 2500,
-   "w": 1440,
-   "h": 900,
-   "title": "Preprocessing workbench · panels, with its own submenu",
-   "expand": "fill",
-   "is_interactive": true
-  },
   "Processing.dc.html": {
-   "x": 3040,
+   "x": 0,
    "y": 2500,
    "w": 1440,
    "h": 900,
@@ -128,49 +110,13 @@
    "is_interactive": true
   },
   "Dynamics.dc.html": {
-   "x": 4560,
+   "x": 1520,
    "y": 2500,
    "w": 1440,
    "h": 900,
    "expand": "fill",
    "is_interactive": true,
    "title": "Neuronal dynamics · the population’s path in 1D, 2D and 3D, its playback, the PCA eigenvalues"
-  },
-  "Loading-A.dc.html": {
-   "x": 0,
-   "y": 4620,
-   "w": 1440,
-   "h": 952,
-   "expand": "fill",
-   "is_interactive": true,
-   "title": "Loading · version A · as the reference: its brightness and sharpness"
-  },
-  "Loading-B.dc.html": {
-   "x": 1520,
-   "y": 4620,
-   "w": 1440,
-   "h": 952,
-   "expand": "fill",
-   "is_interactive": true,
-   "title": "Loading · version B · paler colours, sharp"
-  },
-  "Loading-C.dc.html": {
-   "x": 3040,
-   "y": 4620,
-   "w": 1440,
-   "h": 952,
-   "expand": "fill",
-   "is_interactive": true,
-   "title": "Loading · version C · the colours of A, slightly blurred"
-  },
-  "Waves-Demo.dc.html": {
-   "x": 4560,
-   "y": 4620,
-   "w": 1440,
-   "h": 520,
-   "expand": "fill",
-   "is_interactive": true,
-   "title": "Waves behind the steps · a stand-in for the front page’s flow (preview, blurred version)"
   }
  },
  "order": [
@@ -181,17 +127,11 @@
   "Logo.dc.html",
   "Builder.dc.html",
   "Preprocess.dc.html",
-  "Analysis.dc.html",
-  "PrepBench.dc.html",
   "Processing.dc.html",
   "Dynamics.dc.html",
   "Diagnostics.dc.html",
   "Posteriors.dc.html",
-  "Embeddings.dc.html",
-  "Loading-A.dc.html",
-  "Loading-B.dc.html",
-  "Loading-C.dc.html",
-  "Waves-Demo.dc.html"
+  "Embeddings.dc.html"
  ],
  "notes": {
   "title": {
@@ -211,9 +151,9 @@
   "work": {
    "x": 0,
    "y": 2420,
-   "text": "The working layouts: the data analysis, the preprocessing workbench and the Processing layout that replaces them both. Every option is in the layout’s own menus.",
+   "text": "The working layouts on a recording: Processing (the recording shown, with the preprocessing and the analysis drawn on it) and Neuronal dynamics. Every option is in the layout’s own menus.",
    "kind": "title1",
-   "maxW": 6000
+   "maxW": 2960
   },
   "results": {
    "x": 0,
@@ -221,13 +161,6 @@
    "text": "The results layouts, reached from the front page's Results step: network diagnostics, posteriors, embeddings. Illustrative data.",
    "kind": "title1",
    "maxW": 4480
-  },
-  "loading": {
-   "x": 0,
-   "y": 4540,
-   "text": "The moving background. Left: the three first drafts behind the logo (not kept: the logo stays on a clean ground). Right: the blurred version as it will sit behind the front page’s steps, on a stand-in flow.",
-   "kind": "title1",
-   "maxW": 6000
   }
  },
  "designSystems": []
