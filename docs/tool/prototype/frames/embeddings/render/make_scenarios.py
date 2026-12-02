@@ -38,7 +38,7 @@ def layer_steps(L, expert):
           S('settings', click='tour:settings-open'), {'key': 'Escape'},
           {'click': 'tour:example-bulk'}, S('bulk', click='tour:run-go', waitMax=30000),
           S('layouts-menu', click='tour:layouts-open'), {'key': 'Escape'},
-          S('explain-on', eval="(function(){var c=%s;c.setState({explain:true,rp:true});return 1})()" % I), {'key': 'Escape'}, {'eval': "%s.setState({explain:false,exOpen:null})" % I},
+          S('explain-on', eval="(function(){var c=%s;c.setState({explain:true,rp:true,exOpen:'par:perplexity'});return 1})()" % I), {'key': 'Escape'}, {'eval': "%s.setState({explain:false,exOpen:null})" % I},
           S('tsne', eval="(function(){var c=%s;c.kitSetView('map','space','tsne');c.kitSetView('map','by','flag');return 1})()" % I),
           S('culture02', set={'target': 'tour:subject-chooser', 'value': 'culture_02'}), S('culture02-running', eval=FREEZE, wait=600), {'eval': THAW}, S('culture02-ran', wait='idle'),
           {'set': {'target': 'tour:subject-chooser', 'value': 'culture_01'}},
