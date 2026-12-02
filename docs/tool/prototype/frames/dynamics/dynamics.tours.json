@@ -11,7 +11,7 @@
     {
      "target": "card-run",
      "title": "The Run card",
-     "text": "The two steps of this layout start here: the firing rates of the chosen electrodes, then their PCA."
+     "text": "The two steps of this layout start here: the smoothed rates of the chosen electrodes, then their PCA."
     },
     {
      "target": "run-go",

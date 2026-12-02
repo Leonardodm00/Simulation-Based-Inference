@@ -39,7 +39,7 @@
    "name": "picker-regions",
    "screenshot": true,
    "audit": true,
-   "click": "tour:tool-elec-pick-regions"
+   "click": "tour:tool-picker-regions"
   },
   {
    "name": "picker-sub2",

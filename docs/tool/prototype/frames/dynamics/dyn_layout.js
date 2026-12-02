@@ -95,12 +95,15 @@ function kitLayout(kit) {
   function wrap(o, depth) { if (depth > 6 || !o || typeof o !== 'object') return o;
     Object.keys(o).forEach(function (k) { var v = o[k]; if (typeof v === 'function') o[k] = (function (f) { return function () { var sj = pick(arguments); if (sj) use(sj); return f.apply(this, arguments); }; })(v); else if (v && typeof v === 'object' && k !== 'model') wrap(v, depth + 1); });
     return o; }
+  // the words written on the pictures, in ONE place (U7; the kit's formatter will take them over): units with the
+  // micro sign, subscripts and powers as the information panels write them
+  var TXT = { um: '\u00b5m', lam: 'eigenvalue \u03bb\u2096', hz2: 'Hz\u00b2', score: 'score y\u2096', loading: 'loading V\u2091\u2096', sub: function (k) { return 'S' + k; } };
   function f1(v) { return (Math.round(v * 10) / 10).toFixed(1); }
   function pct(v) { return (100 * v).toFixed(1) + '\u00a0%'; }
   // a set of electrodes in words: the whole probe's active electrodes, a subregion, or a count
   function elecName(list) { if (!list || !list.length) return 'the whole probe\'s active electrodes'; var L = (list || []).slice().sort(function (a, b) { return a - b; }), key = L.join(',');
     if (key === ACTIVE.join(',')) return 'the whole probe\'s active electrodes';
-    for (var k = 0; k < D.subregions.length; k++) if (D.subregions[k].members.slice().sort(function (a, b) { return a - b; }).join(',') === key) return 'subregion ' + (k + 1);
+    for (var k = 0; k < D.subregions.length; k++) if (D.subregions[k].members.slice().sort(function (a, b) { return a - b; }).join(',') === key) return TXT.sub(k + 1);
     return L.length === 1 ? 'one chosen electrode' : L.length + ' chosen electrodes'; }
   // ================================================================ THE PROBE PICKER (D-244 point 6)
   // ONE place, to be replaced by the kit's kit_probe.js when it exists: Processing's picker (proc_layout.js drawProbe,
@@ -130,11 +133,11 @@ function kitLayout(kit) {
       ctx.save(); ctx.globalAlpha = dim ? 0.28 : 1; ctx.fillStyle = j < 0 ? C.muted : cols[j % cols.length]; ctx.beginPath(); ctx.arc(x + cs / 2, y + cs / 2, rad, 0, 6.283185307); ctx.fill();
       if (on) { ctx.globalAlpha = 1; ctx.strokeStyle = C.ink; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.arc(x + cs / 2, y + cs / 2, rad + 2.2, 0, 6.283185307); ctx.stroke(); }
       ctx.restore();
-      hits.push({ x0: x, y0: y, x1: x + cs, y1: y + cs, id: eid(e), text: 'electrode ' + e + (j >= 0 ? ' \u00b7 subregion ' + (j + 1) : '') + ' \u00b7 ' + PSTATUS[st[e]] + (S.sel[eid(e)] ? ' \u00b7 selected' : '') }); });
+      hits.push({ x0: x, y0: y, x1: x + cs, y1: y + cs, id: eid(e), text: 'electrode ' + e + (j >= 0 ? ' \u00b7 ' + TXT.sub(j + 1) : '') + ' \u00b7 ' + PSTATUS[st[e]] + (S.sel[eid(e)] ? ' \u00b7 selected' : '') }); });
     return hits; }
   function regionRows(S) { var cols = regColors(S, D.subregions.length);
-    return D.subregions.map(function (sb, j) { return { id: 'r' + (j + 1), color: cols[j % cols.length], name: 'Subregion ' + (j + 1), value: String(sb.members.length), hoverId: 'r' + (j + 1), selectIds: sb.members.map(eid) }; }); }
-  var PICK_TOOL = { id: 'pick', icon: 'probe', label: 'Choose the electrodes on the probe', opens: 'picker' };
+    return D.subregions.map(function (sb, j) { return { id: 'r' + (j + 1), color: cols[j % cols.length], name: TXT.sub(j + 1), value: String(sb.members.length), hoverId: 'r' + (j + 1), selectIds: sb.members.map(eid) }; }); }
+  var PICK_TOOL = { id: 'pick', icon: 'probe', label: 'Choose electrodes', opens: 'picker' };
   var PICK_ACTIONS = [
     { id: 'all', label: 'All', do: function (k) { k.select(allIds(), 'set'); } },
     { id: 'clear', label: 'Clear', do: function (k) { k.select(selIds(k.state()), 'remove'); } },
@@ -157,7 +160,7 @@ function kitLayout(kit) {
   // shaded intervals (the bursts always; the windows when selected) behind a time plot, in the navigator's colours
   function shade(ctx, p, A, S, a, b) { var C = S.C; ctx.save();
     D.bursts.forEach(function (q, i) { if (q[1] < a || q[0] > b) return; var x0 = Math.max(p.x, A.sx(q[0])), x1 = Math.min(p.x + p.w, A.sx(q[1])); ctx.globalAlpha = S.sel['b' + (i + 1)] ? 0.32 : 0.16; ctx.fillStyle = C.accent3; ctx.fillRect(x0, p.y, Math.max(1, x1 - x0), p.h); });
-    D.windows.forEach(function (q, i) { if (!S.sel['w' + (i + 1)] || q[1] < a || q[0] > b) return; var x0 = Math.max(p.x, A.sx(q[0])), x1 = Math.min(p.x + p.w, A.sx(q[1])); ctx.globalAlpha = 0.14; ctx.fillStyle = C.accent2; ctx.fillRect(x0, p.y, Math.max(1, x1 - x0), p.h); });
+    D.windows.forEach(function (q, i) { if (!S.sel['w' + (i + 1)] || q[1] < a || q[0] > b) return; var x0 = Math.max(p.x, A.sx(q[0])), x1 = Math.min(p.x + p.w, A.sx(q[1])); ctx.globalAlpha = 0.14; ctx.fillStyle = C.muted; ctx.fillRect(x0, p.y, Math.max(1, x1 - x0), p.h); });
     ctx.restore(); }
   function cursor(ctx, p, A, S) { if (typeof S.play !== 'number') return; var x = A.sx(S.play); if (x < p.x || x > p.x + p.w) return; ctx.save(); ctx.strokeStyle = S.C.ink; ctx.lineWidth = 1.8; ctx.beginPath(); ctx.moveTo(x, p.y); ctx.lineTo(x, p.y + p.h); ctx.stroke(); ctx.restore(); }
   function compNames(n) { var o = []; for (var k = 0; k < n; k++) o.push('PC' + (k + 1)); return o; }
@@ -171,10 +174,10 @@ function kitLayout(kit) {
     while (k > 0 && Rr.t[k] > tau) k--; while (k < K - 2 && Rr.t[k + 1] < tau) k++; var f = (tau - Rr.t[k]) / (Rr.t[k + 1] - Rr.t[k]); return Y[k].map(function (v, q) { return v + f * (Y[k + 1][q] - v); }); }
   function pathSpec(S, key, opts) {
     var Rr = S.results.rates, Pc = S.results.pca, C = S.C, paths = [], pts, i;
-    var groups = [{ name: 'bursts', color: C.accent3 }, { name: 'windows', color: C.accent2 }, { name: 'playback time', color: C.ink }];
+    var groups = [{ name: 'bursts', color: C.accent3 }, { name: 'windows', color: C.muted }, { name: 'playback time', color: C.ink }];
     function stretch(a, b, col, name, times) { var r = range(Rr.t, a, b); if (r[1] - r[0] < 2) return; var c = [], t = []; for (var k = Math.max(0, r[0] - 1); k < Math.min(Rr.K, r[1] + 1); k++) { c.push(Pc.Y[k]); t.push(Rr.t[k]); } for (var n = 0; n < times; n++) paths.push({ c: c, t: t, name: name, color: col }); }
     function asPt(q) { return { c: q.c, g: q.g, id: q.id, name: q.name + ', ' + f1(q.t0) + ' to ' + f1(q.t1) + ' s', t0: q.t0, t1: q.t1 }; }
-    var base = { comps: compNames(Pc.nk), held: Pc.held, groups: groups, density: null, field: null };
+    var base = { comps: compNames(Pc.nk).map(function (n, k) { return n + ' \u00b7 ' + pct(Pc.held[k]); }), held: null, groups: groups, density: null, field: null };
     if (opts.window) {
       var a = S.time.a, b = S.time.b, r = range(Rr.t, a, b), i0 = Math.max(0, r[0] - 1), i1 = Math.min(Rr.K, r[1] + 1);
       if (i1 - i0 >= 2) paths.push({ c: Pc.Y.slice(i0, i1), t: Array.prototype.slice.call(Rr.t, i0, i1), name: 'path', color: 'time' });
@@ -184,7 +187,7 @@ function kitLayout(kit) {
     paths.push({ c: Pc.Y, t: Array.prototype.slice.call(Rr.t), name: 'path', color: 'time' });
     if (opts.hl !== 'none') {
       D.bursts.forEach(function (q, i2) { var on = S.sel['b' + (i2 + 1)]; if (opts.hl === 'all' || on) stretch(q[0], q[1], C.accent3, 'burst ' + (i2 + 1), on ? 4 : 2); });
-      D.windows.forEach(function (q, i2) { if (S.sel['w' + (i2 + 1)]) stretch(q[0], q[1], C.accent2, 'window ' + (i2 + 1), 3); });
+      D.windows.forEach(function (q, i2) { if (S.sel['w' + (i2 + 1)]) stretch(q[0], q[1], C.muted, 'window ' + (i2 + 1), 3); });
     }
     pts = Pc.cent.filter(function (q) { return q.g === 0; }).map(asPt);
     if (typeof S.play === 'number') pts.push({ c: interp(Rr, Pc.Y, S.play), g: 2, id: 'now', name: 'playback time ' + S.play.toFixed(2) + ' s', t0: S.play, t1: S.play });
@@ -201,19 +204,19 @@ function kitLayout(kit) {
     topbar: { subject: { name: 'Recording', default: D0.order[0], options: D0.order.map(function (n) { return { id: n, name: n }; }) }, items: [], links: [{ label: 'Processing', href: 'Processing.dc.html', title: 'Back to the Processing layout' }] },
     model: D0.model,
     params: [
-      { id: 'bin_s', name: 'Bin width', unit: 's', kind: 'float', range: [0.005, 0.1], step: 0.005, default: 0.02, key: 'dynamics.rates.bin_s' },
-      { id: 'smooth_s', name: 'Smoothing width (sigma)', unit: 's', kind: 'float', range: [0.01, 0.5], step: 0.01, default: 0.1, key: 'dynamics.rates.smoothing_s' },
-      { id: 'span_start', name: 'Span start', unit: 's', kind: 'float', range: [0, 299], step: 0.1, default: 0, key: 'dynamics.span.start_s' },
+      { id: 'bin_s', name: 'Bin width', unit: 's', kind: 'float', range: [0.005, 0.1], step: 0.005, default: 0.02, key: 'dynamics.rates.bin_s', options: [{ v: 0.01, label: '0.01 s' }, { v: 0.02, label: '0.02 s' }, { v: 0.05, label: '0.05 s' }] },
+      { id: 'smooth_s', name: 'Smoothing width (\u03c3)', unit: 's', kind: 'float', range: [0.01, 0.5], step: 0.01, default: 0.1, key: 'dynamics.rates.smoothing_s', options: [{ v: 0.05, label: '0.05 s' }, { v: 0.1, label: '0.1 s' }, { v: 0.2, label: '0.2 s' }] },
+      { id: 'span_start', name: 'Span start', unit: 's', kind: 'float', range: [0, 299], step: 0.1, default: 0, key: 'dynamics.span.start_s', options: [{ v: 0, label: '0 s' }, { v: 5, label: '5 s' }, { v: 10, label: '10 s' }] },
       { id: 'span_to_end', name: 'Span to the recording\'s end', unit: '', kind: 'bool', default: true, key: 'dynamics.span.to_end' },
-      { id: 'span_end', name: 'Span end (when not to the end)', unit: 's', kind: 'float', range: [1, 300], step: 0.1, default: 20, key: 'dynamics.span.end_s' },
+      { id: 'span_end', name: 'Span end (when not to the end)', unit: 's', kind: 'float', range: [1, 300], step: 0.1, default: 20, key: 'dynamics.span.end_s', options: [{ v: 10, label: '10 s' }, { v: 20, label: '20 s' }, { v: 30, label: '30 s' }] },
       { id: 'electrodes', name: 'Electrodes', unit: '', kind: 'ids', noun: 'electrodes', noun1: 'electrode', default: [], key: 'dynamics.electrodes' },
       { id: 'standardise', name: 'Standardise the rates', unit: '', kind: 'bool', default: false, key: 'dynamics.pca.standardise' },
-      { id: 'n_keep', name: 'Components kept', unit: '', kind: 'int', range: [1, 10], step: 1, default: 3, key: 'dynamics.pca.n_components' },
-      { id: 'frac', name: 'Variance fraction', unit: '', kind: 'float', range: [0.5, 0.99], step: 0.01, default: 0.8, key: 'dynamics.pca.variance_fraction' }],
+      { id: 'n_keep', name: 'Components kept', unit: '', kind: 'int', range: [1, 10], step: 1, default: 3, key: 'dynamics.pca.n_components', options: [{ v: 2, label: '2' }, { v: 3, label: '3' }, { v: 5, label: '5' }] },
+      { id: 'frac', name: 'Variance fraction', unit: '', kind: 'float', range: [0.5, 0.99], step: 0.01, default: 0.8, key: 'dynamics.pca.variance_fraction', options: [{ v: 0.7, label: '0.7' }, { v: 0.8, label: '0.8' }, { v: 0.9, label: '0.9' }] }],
     steps: [
-      { id: 'rates', name: 'Firing rates', needs: [], params: ['bin_s', 'smooth_s', 'span_start', 'span_to_end', 'span_end', 'electrodes'], route: 'both', ms: 1400,
+      { id: 'rates', name: 'Smoothed rates', short: 'Smoothed rates', needs: [], params: ['bin_s', 'smooth_s', 'span_start', 'span_to_end', 'span_end', 'electrodes'], route: 'both', ms: 1400,
         compute: function (P) { return DC.rates(P); } },
-      { id: 'pca', name: 'PCA', needs: ['rates'], params: ['standardise', 'n_keep', 'frac'], route: 'both', ms: 1600,
+      { id: 'pca', name: 'PCA', short: 'PCA', needs: ['rates'], params: ['standardise', 'n_keep', 'frac'], route: 'both', ms: 1600,
         compute: function (P, data, res) { return DC.pca(P, res.rates); } }],
     popovers: PICK_POPOVERS,
     presets: [
@@ -224,7 +227,7 @@ function kitLayout(kit) {
     example: null,
     time: { T: function () { return T; }, unit: 's', def: function () { return [0, T]; }, minLen: 0.2, play: true,
       activity: function () { return D.act; },
-      kinds: { window: { color: function (C) { return C.accent2; } }, burst: { color: function (C) { return C.accent3; } } },
+      kinds: { window: { color: function (C) { return C.muted; } }, burst: { color: function (C) { return C.accent3; } } },
       marks: function () { return D.windows.map(function (w, i) { return { id: 'w' + (i + 1), t0: w[0], t1: w[1], kind: 'window', name: 'window ' + (i + 1) }; })
         .concat(D.bursts.map(function (b, i) { return { id: 'b' + (i + 1), t0: b[0], t1: b[1], kind: 'burst', name: 'burst ' + (i + 1) }; })); } },
     problems: function (S) { var out = [], P = S.params, nE = DC.chosen(P.electrodes).length;
@@ -280,7 +283,7 @@ function kitLayout(kit) {
           sources: [SRC_CY, { tag: 'own', text: 'The playback, its tail and its reading.' }] } },
       { id: 'activity', title: 'Activity', shape: 'wide', feeds: ['rates'], params: ['bin_s', 'smooth_s', 'span_start', 'span_to_end', 'span_end', 'electrodes'],
         tools: [PICK_TOOL], companions: ['picker', 'regions'],
-        more: [{ id: 'show', name: 'Show', options: [{ v: 'raster', label: 'Raster' }, { v: 'rate', label: 'Population rate', dis: function (S) { return !S.results.rates; }, title: 'The population rate comes with the step Firing rates: run it first' }], default: 'raster' }],
+        more: [{ id: 'show', name: 'Show', options: [{ v: 'raster', label: 'Raster' }, { v: 'rate', label: 'Population rate', dis: function (S) { return !S.results.rates; }, title: 'The population rate comes with the step Smoothed rates: run it first' }], default: 'raster' }],
         legend: function (S) { var rate = S.view.show === 'rate' && S.results.rates; return [{ name: rate ? 'population rate' : 'spikes', color: rate ? S.C.accent : S.C.muted, form: 'line' }].concat(!rate && selIds(S).length ? [{ name: 'spikes of the selected electrodes', color: S.C.accent, form: 'line' }] : []).concat([{ name: 'bursts', color: S.C.accent3, form: 'band' }, { name: 'playback time', color: S.C.ink, form: 'line' }]); },
         draw: function (ctx, r, S, Dd) { var R = S.results.rates, a = S.time.a, b = S.time.b, C = S.C, hits = [];
           // before the run: the raster of the electrodes chosen now, from the data (nothing computed); after it, the run's
@@ -314,7 +317,7 @@ function kitLayout(kit) {
         draw: function (ctx, r, S, Dd) { var Pc = S.results.pca, f = S.ran.pca.params.frac, n = Math.min(Pc.lam.length, S.view.kmax), C = S.C, hits = [], k, std = S.ran.pca.params.standardise;
           var h1 = Math.round(r.h * 0.56), r1 = { x: r.x, y: r.y, w: r.w, h: h1 }, r2 = { x: r.x, y: r.y + h1, w: r.w, h: r.h - h1 };
           var lams = Pc.lam.slice(0, n).map(function (v) { return Math.max(v, Pc.lam[0] * 1e-9); }), lo = Math.pow(10, Math.floor(Math.log10(Math.min.apply(null, lams)))) / 1.6, hi = Math.pow(10, Math.ceil(Math.log10(lams[0] * 1.001))) * 1.6;
-          var p1 = Dd.plot(r1, { bottom: 30 }), A1 = Dd.axes(ctx, p1, { x: { lo: 0.5, hi: n + 0.5, name: 'component k', unit: '', ticks: Dd.ticks(1, n, Math.max(3, Math.min(8, Math.floor(p1.w / 50)))).filter(function (v) { return v >= 1 && Math.round(v) === v; }) }, y: { lo: lo, hi: hi, log: true, name: 'eigenvalue lambda_k', unit: std ? '' : 'Hz^2', fmt: function (v) { return v >= 1 ? String(Math.round(v)) : String(+v.toPrecision(1)); } } }, S);
+          var p1 = Dd.plot(r1, { bottom: 30 }), A1 = Dd.axes(ctx, p1, { x: { lo: 0.5, hi: n + 0.5, name: 'component k', unit: '', ticks: Dd.ticks(1, n, Math.max(3, Math.min(8, Math.floor(p1.w / 50)))).filter(function (v) { return v >= 1 && Math.round(v) === v; }) }, y: { lo: lo, hi: hi, log: true, name: TXT.lam, unit: std ? '' : TXT.hz2, fmt: function (v) { return v >= 1 ? String(Math.round(v)) : String(+v.toPrecision(1)); } } }, S);
           var p2 = Dd.plot(r2, { top: 18, bottom: 34 }), A2 = Dd.axes(ctx, p2, { x: { lo: 0.5, hi: n + 0.5, name: 'component k', unit: '', ticks: Dd.ticks(1, n, Math.max(3, Math.min(8, Math.floor(p2.w / 50)))).filter(function (v) { return v >= 1 && Math.round(v) === v; }) }, y: { lo: 0, hi: 1.06, name: 'cumulative fraction of variance', unit: '', ticks: [0, 0.5, 1] } }, S);
           ctx.save();
           ctx.strokeStyle = C.muted; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(p2.x, A2.sy(f)); ctx.lineTo(p2.x + p2.w, A2.sy(f)); ctx.stroke();
@@ -325,7 +328,7 @@ function kitLayout(kit) {
           if (Pc.kstar <= n) { ctx.fillStyle = C.ink; ctx.beginPath(); ctx.arc(A2.sx(Pc.kstar), A2.sy(Pc.F[Pc.kstar - 1]), 4, 0, 6.2832); ctx.fill(); }
           ctx.restore();
           for (k = 0; k < n; k++) { var x0 = A1.sx(k + 0.5), x1 = A1.sx(k + 1.5);
-            hits.push({ x0: x0, x1: x1, y0: r.y, y1: r.y + r.h, id: 'k' + (k + 1), text: 'PC' + (k + 1) + ': lambda = ' + Pc.lam[k].toPrecision(3) + (std ? '' : ' Hz^2') + ', ' + pct(Pc.lam[k] / Pc.tot) + ' of the variance, ' + pct(Pc.F[k]) + ' with the ones before' + (k + 1 === Pc.kstar ? ' (reaches the fraction)' : '') }); }
+            hits.push({ x0: x0, x1: x1, y0: r.y, y1: r.y + r.h, id: 'k' + (k + 1), text: 'PC' + (k + 1) + ': lambda = ' + Pc.lam[k].toPrecision(3) + (std ? '' : ' ' + TXT.hz2) + ', ' + pct(Pc.lam[k] / Pc.tot) + ' of the variance, ' + pct(Pc.F[k]) + ' with the ones before' + (k + 1 === Pc.kstar ? ' (reaches the fraction)' : '') }); }
           return hits; },
         info: { result: function (S) { var Pc = S.results.pca, f = S.ran.pca.params.frac, h = Pc.held.reduce(function (a, b) { return a + b; }, 0);
             return 'The first component holds ' + pct(Pc.lam[0] / Pc.tot) + ' of the variance; ' + Pc.kstar + ' of the ' + Pc.E + ' components are needed to reach the chosen ' + pct(f) + '; the ' + Pc.nk + ' kept hold ' + pct(h) + '.'; },
@@ -349,7 +352,7 @@ function kitLayout(kit) {
           var mx = 0; V.forEach(function (v) { if (Math.abs(v) > mx) mx = Math.abs(v); }); mx = mx || 1;
           var barW = 64, area = { x: r.x, y: r.y, w: Math.max(60, r.w - barW), h: r.h }, p = Dd.plot(area, { left: 50, bottom: 34, top: 20, right: 10 });
           var side = Math.min(p.w, p.h); p = { x: p.x + (p.w - side) / 2, y: p.y + (p.h - side) / 2, w: side, h: side };
-          var ext = (Pn - 0.5) * pitch, A = Dd.axes(ctx, p, { x: { lo: -0.5 * pitch, hi: ext, name: 'column position', unit: 'um' }, y: { lo: -0.5 * pitch, hi: ext, name: 'row position', unit: 'um', ticks: Dd.ticks(0, (Pn - 1) * pitch, 4).map(function (u) { return (Pn - 1) * pitch - u; }).reverse(), fmt: function (v) { return Dd.fmt((Pn - 1) * pitch - v, [0, 100]); } } }, S);
+          var ext = (Pn - 0.5) * pitch, A = Dd.axes(ctx, p, { x: { lo: -0.5 * pitch, hi: ext, name: 'column position', unit: TXT.um }, y: { lo: -0.5 * pitch, hi: ext, name: 'row position', unit: TXT.um, ticks: Dd.ticks(0, (Pn - 1) * pitch, 4).map(function (u) { return (Pn - 1) * pitch - u; }).reverse(), fmt: function (v) { return Dd.fmt((Pn - 1) * pitch - v, [0, 100]); } } }, S);
           var cell = side / Pn, rad = Math.max(1.6, cell * 0.36), pos = {}; R.ids.forEach(function (e, j) { pos[e] = j; });
           ctx.save();
           D.ids.forEach(function (e, i) { var rc = D.coords[i], x = A.sx(rc[1] * pitch), y = A.sy((Pn - 1 - rc[0]) * pitch), j = pos[e];
@@ -364,7 +367,7 @@ function kitLayout(kit) {
           var ext2 = mx * 1.12;   // the bar reaches past +-max so that its end ticks sit inside it, clear of its name
           for (var s = 0; s < n; s++) { var vv = ext2 - (s + 0.5) / n * 2 * ext2; ctx.fillStyle = C.div(Math.max(0, Math.min(1, 0.5 + 0.5 * vv / mx))); ctx.fillRect(bp.x, bp.y + s * bp.h / n, bp.w, bp.h / n + 0.5); }
           ctx.restore();
-          Dd.axes(ctx, { x: bp.x, y: bp.y, w: bp.w, h: bp.h }, { x: null, y: { lo: -ext2, hi: ext2, name: 'V_ek', unit: '', ticks: [-mx, 0, mx], fmt: function (v) { return v === 0 ? '0' : v.toFixed(2); } } }, S);
+          Dd.axes(ctx, { x: bp.x, y: bp.y, w: bp.w, h: bp.h }, { x: null, y: { lo: -ext2, hi: ext2, name: TXT.loading, unit: '', ticks: [-mx, 0, mx], fmt: function (v) { return v === 0 ? '0' : v.toFixed(2); } } }, S);
           return hits; },
         info: { result: function (S) { var Pc = S.results.pca, R = S.results.rates, k = Math.min(S.view.comp, Pc.V.length) - 1, V = Pc.V[k], pos = 0, neg = 0, big = 0, at = 0;
             V.forEach(function (v, j) { if (v > 0) pos++; else if (v < 0) neg++; if (Math.abs(v) > Math.abs(big)) { big = v; at = j; } });
@@ -383,7 +386,7 @@ function kitLayout(kit) {
         legend: function (S) { var Pc = S.results.pca, c = S.C.cat(Math.max(2, Pc.nk)); return compNames(Pc.nk).map(function (n, k) { return { name: n + ' (' + pct(Pc.held[k]) + ')', color: c[k], form: 'line' }; }).concat([{ name: 'bursts', color: S.C.accent3, form: 'band' }]); },
         draw: function (ctx, r, S, Dd) { var R = S.results.rates, Pc = S.results.pca, a = S.time.a, b = S.time.b, rg = range(R.t, a, b), C = S.C, c = C.cat(Math.max(2, Pc.nk)), lo = 0, hi = 0, k, t, hits = [];
           for (t = rg[0]; t < rg[1]; t++) for (k = 0; k < Pc.nk; k++) { var v = Pc.Y[t][k]; if (v < lo) lo = v; if (v > hi) hi = v; }
-          var pad = (hi - lo) * 0.06 || 1, p = Dd.plot(r), A = Dd.axes(ctx, p, { x: { lo: a, hi: b, name: 'time', unit: 's' }, y: { lo: lo - pad, hi: hi + pad, name: 'score y_k', unit: S.ran.pca.params.standardise ? 'sd' : 'Hz' } }, S);
+          var pad = (hi - lo) * 0.06 || 1, p = Dd.plot(r), A = Dd.axes(ctx, p, { x: { lo: a, hi: b, name: 'time', unit: 's' }, y: { lo: lo - pad, hi: hi + pad, name: TXT.score, unit: S.ran.pca.params.standardise ? 'sd' : 'Hz' } }, S);
           shade(ctx, p, A, S, a, b);
           ctx.save(); ctx.beginPath(); ctx.rect(p.x, p.y, p.w, p.h); ctx.clip(); ctx.strokeStyle = C.line; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(p.x, A.sy(0)); ctx.lineTo(p.x + p.w, A.sy(0)); ctx.stroke();
           for (k = Pc.nk - 1; k >= 0; k--) { ctx.strokeStyle = c[k]; ctx.lineWidth = k === 0 ? 1.7 : 1.3; ctx.beginPath(); for (t = rg[0]; t < rg[1]; t++) { var x = A.sx(R.t[t]), y = A.sy(Pc.Y[t][k]); if (t > rg[0]) ctx.lineTo(x, y); else ctx.moveTo(x, y); } ctx.stroke(); }

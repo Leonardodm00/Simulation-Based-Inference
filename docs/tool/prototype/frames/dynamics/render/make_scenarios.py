@@ -34,7 +34,7 @@ walk = {'frame': FRAME, 'sizes': ['1440x900'], 'steps': [
     S('ran', click='tour:run-go', waitMax=30000),
     {'name': 'timing', 'eval': "(function(){var c=%s,t0=performance.now();c._compute('rates','local');var t1=performance.now();c._compute('pca','local');var t2=performance.now();return {rates_ms:Math.round(t1-t0),pca_ms:Math.round(t2-t1),cbErr:(c._cbErr||[]).length}})()" % I},
     S('picker', click='tour:tool-path-pick'),
-    S('picker-regions', click='tour:tool-elec-pick-regions'),
+    S('picker-regions', click='tour:tool-picker-regions'),
     S('picker-sub2', click='tour:row-regions-r2'),
     {'key': 'Escape'}, {'key': 'Escape'},
     S('selection-shared', eval="%s._applyPreset('overview')" % I),
