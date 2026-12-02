@@ -11,6 +11,7 @@ import kit_build  # noqa: E402
 OUT = sys.argv[1] if len(sys.argv) > 1 else '/home/claude/work/frames_d232/kit'
 data = json.load(open(os.path.join(OUT, 'data', 'demo_data.json')))
 data['model'] = kit_build.placeholder_model(6)
+data['subjects'] = kit_build.subject_options(['culture_01', 'culture_02'])
 tours = json.load(open(HERE + 'demo.tours.json', encoding='utf8'))
 props = {"preset": {"editor": "enum", "options": ["overview", "space", "single"], "default": "overview"}}
 print('written', kit_build.build('Kit demo', [HERE + 'demo_layout.js'], data, os.path.join(OUT, 'KitDemo.dc.html'), tours=tours, props=props))

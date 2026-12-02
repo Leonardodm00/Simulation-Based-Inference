@@ -18,6 +18,7 @@ const fs = require('fs');
 const SH = __dirname + '/../';
 const PAL = JSON.parse(fs.readFileSync(SH + 'palettes.json', 'utf8'));
 const REG = JSON.parse(fs.readFileSync(SH + '../processing/region_colors.json', 'utf8'));
+const PROJ = JSON.parse(fs.readFileSync(__dirname + '/illustrative_project.json', 'utf8'));
 const hex2rgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255);
 const lin = c => c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4), gam = c => c <= 0.0031308 ? 12.92 * c : 1.055 * Math.pow(c, 1 / 2.4) - 0.055;
 function labLin(rgb) { const [r, g, b] = rgb;
@@ -60,9 +61,20 @@ PAL.order.forEach(k => {
     pool.forEach(c => { if (cur.indexOf(c) >= 0) return; const m = Math.min(...cur.map(q => worst(q, c))); if (!best || m > best.m) best = { m: m, c: c }; });
     cur = cur.concat([best.c]); cat[n] = cur.slice(); }
   for (let n = 2; n <= 12; n++) measures[n] = measure(cat[n], p.surface);
-  out.palettes[k] = { dark: !!p.dark, surface: p.surface, cat: cat, measures: measures, seq: p.seq1, div: p.div };
+  // roles (D-246 U10): one colour per role. Recording identities: the set for the project's recordings, fixed by their
+  // order in illustrative_project.json; simulations and bursts: the candidates (the ramps' middle steps, accent2, accent3)
+  // farthest (worst of normal, protan, deutan) from the identities, the ink and the flag; subregion k: the k-th of the nine.
+  const recIds = [].concat(...PROJ.batches.map(b => b.recordings.map(r => r.id))), recCols = cat[Math.max(2, Math.min(12, recIds.length))].slice(0, recIds.length);
+  const recording = {}; recIds.forEach((id, i) => recording[id] = recCols[i]);
+  const avoid = recCols.concat([p.ink, p.flag]), cands = [p.seq1[3], p.seq1[4], p.seq2[3], p.seq2[4], p.seq3[3], p.seq3[4], p.accent2, p.accent3, p.muted];
+  const best = (ex) => cands.filter(c => ex.indexOf(c) < 0).map(c => ({ c: c, m: Math.min(...ex.map(q => worst(q, c))) })).sort((a, b) => b.m - a.m)[0];
+  const sim = best(avoid), burst = best(avoid.concat([sim.c]));
+  const roles = { chosen: p.ink, recording: recording, simulations: sim.c, bursts: burst.c, subregion: nine.slice(), window: p.muted, flagged: p.flag, selection: p.ink, hover: p.accent };
+  const rm = { recordings: measure(recCols, p.surface), simulationsVsOthers: +sim.m.toFixed(1), burstsVsOthers: +burst.m.toFixed(1), subregions: measure(nine, p.surface) };
+  out.palettes[k] = { dark: !!p.dark, surface: p.surface, cat: cat, measures: measures, seq: p.seq1, div: p.div, roles: roles, roleMeasures: rm };
 });
 fs.writeFileSync(__dirname + '/kit_colors.json', JSON.stringify(out, null, 1) + '\n');
 Object.keys(out.palettes).forEach(k => { const q = out.palettes[k];
+  console.log(k + ' roles: ' + JSON.stringify(q.roleMeasures));
   console.log(k + ': ' + Object.keys(q.measures).map(n => n + ' ' + q.measures[n].minPair + '/' + q.measures[n].minPairCvd + ' c' + q.measures[n].minContrast).join(' | ')); });
 if (typeof module !== 'undefined') module.exports = out;

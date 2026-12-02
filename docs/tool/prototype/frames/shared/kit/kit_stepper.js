@@ -12,11 +12,11 @@
 var KIT_STEP = { row: 22, group: 20 };
 function kitStepperFmt(sec) { if (typeof sec !== 'number' || !(sec >= 0)) return '';   /* null (a step loaded from the HPC has no duration) passed `!(sec >= 0)` and threw on toFixed (orchestrator, 2026-12-02; found by the Posteriors implementer) */ return sec < 10 ? sec.toFixed(1) + ' s' : sec < 120 ? Math.round(sec) + ' s' : Math.floor(sec / 60) + ' min ' + Math.round(sec % 60) + ' s'; }
 function kitStepperModel(steps, opts) {
-  opts = opts || {}; var rows = [], y = 0, lastG = null, centres = [], fillTo = null, k = 0, NAMES = { notrun: 'not run', waiting: 'waiting', running: 'running', done: 'done', stale: 'stale', refused: 'refused', failed: 'failed' };
+  opts = opts || {}; var rows = [], y = 0, lastG = null, centres = [], fillTo = null, k = 0, NAMES = { notrun: 'not run', waiting: 'waiting', running: 'running', done: 'done', stale: 'stale', blocked: 'blocked', refused: 'blocked', failed: 'failed', flagged: 'flagged' };
   steps.forEach(function (s, i) {
     if (s.group && s.group !== lastG) { rows.push({ isGroup: true, isStep: false, id: 'g-' + s.group, name: s.groupName || s.group, links: s.links || [], y: y }); y += KIT_STEP.group; }
     lastG = s.group || lastG;
-    var st = s.state || 'notrun', c = y + KIT_STEP.row / 2, time = st === 'running' && s.elapsed >= 0 ? kitStepperFmt(s.elapsed) : '';
+    var st = s.state === 'refused' ? 'blocked' : (s.state || 'notrun'), c = y + KIT_STEP.row / 2, time = st === 'running' && s.elapsed >= 0 ? kitStepperFmt(s.elapsed) : '';
     var aria = (s.name || s.short) + ': ' + (s.hover || NAMES[st] || st) + (s.duration >= 0 && (st === 'done' || st === 'stale') ? ', ' + kitStepperFmt(s.duration) : '') + (s.reason ? '. ' + s.reason : '');
     rows.push({ isGroup: false, isStep: true, id: s.id, name: s.short || s.name, state: st, cls: 'kt-stp kt-st-' + st, time: time, aria: aria, y: y, centre: c });
     centres.push(c); if (st === 'done' || st === 'stale' || st === 'running') { fillTo = c; } if (st === 'done') k++;
@@ -35,7 +35,10 @@ function kitStepper(el, o) {
       r.links.forEach(function (l) { var a = doc.createElement('a'); a.className = 'kt-stlink'; a.href = l.href; a.textContent = l.label; li.appendChild(a); }); }
     else { li.className = r.cls; var b = doc.createElement('button'); b.type = 'button'; b.className = 'kt-stb'; b.setAttribute('aria-label', r.aria); b.title = r.aria;
       b.addEventListener('click', function () { if (o.onPick) o.onPick(r.id); });
-      var d = doc.createElement('i'); d.className = 'kt-sd'; b.appendChild(d); var nm = doc.createElement('span'); nm.className = 'kt-stn2'; nm.textContent = r.name; b.appendChild(nm);
+      var d; if (r.state === 'running' && typeof logoSpinner === 'function') { d = doc.createElement('canvas'); d.className = 'kt-sdspin'; var dp = (typeof devicePixelRatio === 'number' && devicePixelRatio) || 1; d.width = 14 * dp; d.height = 14 * dp;
+        var cs = typeof getComputedStyle === 'function' ? getComputedStyle(el) : null, col = (cs && cs.getPropertyValue('--accent').trim()) || '#888', g = d.getContext('2d'), calm = o.motion === false;
+        (function frame(t) { if (!d.isConnected && t) return; g.setTransform(dp, 0, 0, dp, 0, 0); g.clearRect(0, 0, 14, 14); logoSpinner(g, 7, 7, 5.9, (t || 0) / 1000, col, calm); if (!calm && typeof requestAnimationFrame === 'function') requestAnimationFrame(frame); })(0); }
+      else { d = doc.createElement('i'); d.className = 'kt-sd'; } b.appendChild(d); var nm = doc.createElement('span'); nm.className = 'kt-stn2'; nm.textContent = r.name; b.appendChild(nm);
       var t = doc.createElement('span'); t.className = 'kt-stt'; t.textContent = r.time; b.appendChild(t); li.appendChild(b); }
     ol.appendChild(li); });
   el.appendChild(ol);

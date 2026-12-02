@@ -5,12 +5,17 @@ function kitLayout(kit) {
   var D = kit.data, Dr = kit.draw();
   // ---------------------------------------------------------------- computations (run by the steps, never by a drawing)
   // two subjects (added 2026-12-02 (2)): culture_02 is the demo's second recording, 40 s long (the first 40 s of the same planted train)
-  function TT(subj) { return subj === 'c2' ? 40 : D.T; }
+  function TT(subj) { return subj === 'culture_02' ? 40 : D.T; }
   function actOf(subj) { return D.act.slice(0, Math.round(TT(subj) / D.dt)); }
   function intervals(subj) { var e = D.events.filter(function (t) { return t < TT(subj); }), out = []; for (var i = 1; i < e.length; i++) out.push(1000 * (e[i] - e[i - 1])); return out; }
   function histogram(v, bins) { var lo = 0, hi = 400, ed = [], c = []; for (var i = 0; i <= bins; i++) ed.push(lo + (hi - lo) * i / bins); for (i = 0; i < bins; i++) c.push(0);
     v.forEach(function (x) { var k = Math.floor((x - lo) / (hi - lo) * bins); if (k >= 0 && k < bins) c[k]++; }); return { edges: ed, counts: c, n: v.length, over: v.filter(function (x) { return x >= hi; }).length }; }
-  function rateCurve(sm, level, subj) { var act = actOf(subj), dt = D.dt, n = act.length, xs = [], ys = [], lo = [], hi = [], z = { '0.9': 1.645, '0.95': 1.96, '0.99': 2.576 }[String(level)], half = Math.ceil(3 * sm / dt);
+  // the standard normal quantile (Acklam's rational approximation, relative error below 1.2e-9)
+  function probit(p) { var a = [-39.69683028665376, 220.9460984245205, -275.9285104469687, 138.357751867269, -30.66479806614716, 2.506628277459239], b = [-54.47609879822406, 161.5858368580409, -155.6989798598866, 66.80131188771972, -13.28068155288572],
+      c = [-0.007784894002430293, -0.3223964580411365, -2.400758277161838, -2.549732539343734, 4.374664141464968, 2.938163982698783], e = [0.007784695709041462, 0.3224671290700398, 2.445134137142996, 3.754408661907416], q, r;
+    if (p < 0.02425) { q = Math.sqrt(-2 * Math.log(p)); return (((((c[0] * q + c[1]) * q + c[2]) * q + c[3]) * q + c[4]) * q + c[5]) / ((((e[0] * q + e[1]) * q + e[2]) * q + e[3]) * q + 1); }
+    if (p > 1 - 0.02425) return -probit(1 - p); q = p - 0.5; r = q * q; return (((((a[0] * r + a[1]) * r + a[2]) * r + a[3]) * r + a[4]) * r + a[5]) * q / (((((b[0] * r + b[1]) * r + b[2]) * r + b[3]) * r + b[4]) * r + 1); }
+  function rateCurve(sm, level, subj) { var act = actOf(subj), dt = D.dt, n = act.length, xs = [], ys = [], lo = [], hi = [], z = probit((1 + level) / 2), half = Math.ceil(3 * sm / dt);
     for (var i = 0; i < n; i++) { var s = 0, w = 0; for (var k = -half; k <= half; k++) { var j = i + k; if (j < 0 || j >= n) continue; var g = Math.exp(-0.5 * Math.pow(k * dt / sm, 2)); s += g * act[j]; w += g; }
       var cnt = s / w, r = cnt / dt, neff = w * w / (function () { var q = 0; for (var k2 = -half; k2 <= half; k2++) { var j2 = i + k2; if (j2 >= 0 && j2 < n) q += Math.exp(-Math.pow(k2 * dt / sm, 2)); } return q; })();
       var se = Math.sqrt(Math.max(cnt, 0.5) / neff) / dt; xs.push((i + 0.5) * dt); ys.push(r); lo.push(Math.max(0, r - z * se)); hi.push(r + z * se); }
@@ -39,21 +44,27 @@ function kitLayout(kit) {
   function nSel(S) { return EL.filter(function (e) { return S.sel[e.id]; }).length; }
   return {
     id: 'kitdemo', name: 'Kit demo', section: 'demo', configPath: 'project/sbitool.json',
-    topbar: { subject: { name: 'Recording', default: 'c1', options: [{ id: 'c1', name: 'culture_01' }, { id: 'c2', name: 'culture_02' }] }, items: [{ text: 'model_demo', title: 'The model', tour: 'model-name' }], links: [{ label: 'Processing', href: 'Processing.dc.html', title: 'The Processing layout' }] },
+    // U4 / U6: the recordings come from the kit's illustrative project (gen_demo.py passes them); the model's name is the kit's
+    topbar: { subject: { name: 'Recording', default: D.subjects[0].id, options: D.subjects }, items: [] },
     // GD11 / D-241: the frames' ONE placeholder model (kit/placeholder_model.json, its first six), passed in the data by gen_demo.py
     model: D.model,
     params: [
       { id: 'bins', name: 'Bins', unit: '', kind: 'int', range: [5, 120], default: 30, step: 1, options: [{ v: 15, label: '15' }, { v: 30, label: '30' }, { v: 60, label: '60' }], key: 'demo.intervals.bins' },
       { id: 'factors', name: 'Kernel bandwidths', unit: '\u00d7 median', kind: 'float', list: true, range: [0.05, 20], default: [0.5, 1, 2], options: [{ v: [0.5, 1, 2], label: '0.5 to 2' }, { v: [0.25, 0.5, 1, 2, 4], label: '0.25 to 4' }, { v: [1], label: '1' }], key: 'demo.kernel.factors' },
       { id: 'smooth', name: 'Smoothing width', unit: 's', kind: 'float', range: [0.1, 10], default: 1.0, step: 0.1, key: 'demo.rate.smoothing_s' },
-      { id: 'level', name: 'Band level', unit: '', kind: 'choice', options: [{ v: 0.9, label: '90 %' }, { v: 0.95, label: '95 %' }, { v: 0.99, label: '99 %' }], default: 0.95, key: 'demo.rate.band_level' },
+      { id: 'level', name: 'Band level', unit: '', kind: 'float', range: [0.5, 0.999], default: 0.95, options: [{ v: 0.9, label: '90 %' }, { v: 0.95, label: '95 %' }, { v: 0.99, label: '99 %' }], key: 'demo.rate.band_level' },
       { id: 'excluded', name: 'Excluded by hand', unit: '', kind: 'ids', noun: 'electrodes', noun1: 'electrode', default: [], key: 'demo.probe.excluded' },
+      { id: 'burst_min_spikes', name: 'Fewest spikes in a burst', unit: 'spikes', kind: 'int', range: [2, 20], default: 5, options: [{ v: 3, label: '3' }, { v: 5, label: '5' }, { v: 10, label: '10' }], key: 'demo.bursts.min_spikes' },
+      { id: 'n_pred', name: 'Posterior draws simulated', unit: '', kind: 'int', range: [10, 1000], default: 100, options: [{ v: 50, label: '50' }, { v: 100, label: '100' }, { v: 200, label: '200' }], key: 'demo.predictive.n_draws' },
+      { id: 'method', name: 'Detection method', unit: '', kind: 'choice', options: [{ v: 'by_channel', label: 'By channel' }], default: 'by_channel', fixed: 'The only method the pipeline\u2019s schema accepts', key: 'demo.detection.method' },
       { id: 'standardise', name: 'Standardise the features', unit: '', kind: 'bool', default: true, key: 'demo.embedding.standardise' }],
     steps: [
-      { id: 'summaries', name: 'Summaries', group: 'prep', needs: [], params: ['bins', 'smooth', 'level', 'factors'], route: 'both', ms: 1600,
+      { id: 'summaries', name: 'Summaries', group: 'prep', needs: [], params: ['bins', 'smooth', 'level', 'factors', 'burst_min_spikes', 'method'], short: 'Summaries', route: 'both', ms: 1600,
         compute: function (P, data, res, ex, subj) { return { hist: histogram(intervals(subj), P.bins), rate: rateCurve(P.smooth, P.level, subj), corr: corr(D.draws) }; } },
-      { id: 'embedding', name: 'Embedding', group: 'an', needs: ['summaries'], params: ['standardise', 'factors'], route: 'both', ms: 1800,
-        compute: function (P) { return D.pca[P.standardise ? 'std' : 'centred']; } }],
+      { id: 'embedding', name: 'Embedding', short: 'Embedding', group: 'an', needs: ['summaries'], params: ['standardise', 'factors'], route: 'both', ms: 1800,
+        compute: function (P) { return D.pca[P.standardise ? 'std' : 'centred']; } },
+      { id: 'predictive', name: 'Predictive check', short: 'Predictive check', group: 'an', needs: ['embedding'], params: ['n_pred'], route: 'hpc', needsWhat: 'the simulator', ms: 1200,
+        compute: function (P) { return { n: P.n_pred }; } }],
     stepGroups: [{ id: 'prep', name: 'Preprocessing', links: [] }, { id: 'an', name: 'Analysis', links: [{ label: 'Neuronal dynamics', href: 'Dynamics.dc.html' }] }],
     popovers: [
       { id: 'probe-pick', title: 'Probe', width: 300, tools: [{ id: 'regions', icon: 'regions', label: 'Regions', opens: 'regions' }],
@@ -151,7 +162,7 @@ function kitLayout(kit) {
             hits.push({ x0: r.x, x1: r.x + r.w, y0: row.y, y1: row.y + 74, id: 'w' + (i + 1), text: 'window ' + (i + 1) + ': peak ' + Math.max.apply(null, seg).toFixed(0) + ' events/s' }); });
           return hits; },
         info: { what: { plain: 'One row per window: its event rate in bins of ' + D.dt + ' s. The panel scrolls inside itself.' }, read: ['Rows with tall peaks are the bursts\u2019 windows.'], sources: [{ tag: 'own', text: 'The demo\u2019s planted recording.' }] } }],
-    railPages: [{ id: 'data', title: 'Data', rows: function () { return [{ head: true, k: 'The recording' }, { k: 'file', v: 'culture_01' }, { k: 'duration', v: D.T + ' s' }, { k: 'events', v: D.events.length }, { head: true, k: 'The windows' }, { k: 'length', v: '5 s' }, { k: 'count', v: D.windows.length }]; } }],
+    railPages: [{ kind: 'data', rows: function () { return [{ head: true, k: 'The recording' }, { k: 'file', v: 'culture_01' }, { k: 'duration', v: D.T + ' s' }, { k: 'events', v: D.events.length }, { head: true, k: 'The windows' }, { k: 'length', v: '5 s' }, { k: 'count', v: D.windows.length }]; } }],
     cards: [{ id: 'map', title: 'Map', rows: function () { return [{ more: 'cloud.sim' }, { more: 'hist.which' }]; } }],
     tourDo: { runLocal: function (k, c) { c._runGo(); } }, tourOk: { ran: function (S) { return 'summaries' in S.results; } }
   };
