@@ -46,7 +46,7 @@
      "text": {
       "guided": "The small mark on each circle says where the step stands: a tick when it is done, an exclamation mark when it needs you, a padlock when another step must come first, a dashed ring when it has not started.",
       "standard": "The marks differ by their shape, not only by their colour. The states here are an example project's, and they follow what you do: name a folder, run the stages, run the inference.",
-      "expert": "Four states: done, needs attention, blocked (always with the step that blocks it), not started. The line under the flowchart lists them.",
+      "expert": "Four states: done, needs attention, blocked (always with the step that blocks it), not started. With Explanations on, the i under the flowchart shows the four marks with their names.",
       "author": "A step is blocked only by a step of the same workflow; the reason names it."
      }
     },

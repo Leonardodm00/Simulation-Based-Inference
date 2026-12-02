@@ -11,7 +11,7 @@ const DIR = process.env.MAIN_DIR || '/home/claude/work/frames_d232/main/build';
 const SPACE = require(path.join(HERE, '..', 'builder', 'space.js'))();
 let fails = 0, n = 0;
 const FL = [];
-function need(c, m) { n++; if (!c) { fails++; if (FL.length < 60) FL.push(m); } return !!c; }
+function need(c, m) { n++; if (!c) { fails++; if (FL.length < (+process.env.MAXFAIL || 60)) FL.push(m); } return !!c; }
 
 // ---------------------------------------------------------------- the stand-in runtime
 let now = 1000000; Date.now = () => now;
@@ -59,7 +59,7 @@ function parse(markup) {
 }
 function render(TOK, vals) {
   const info = { unresolved: new Set(), notList: new Set(), tours: new Set(), toursAll: new Set(), events: [], inputs: 0, holes: new Set(), texts: [], exIds: new Set(),
-    archEvents: [], archInputs: 0, hrefs: [], archTexts: [], params: [], noExplain: [], displays: new Set(), dots: [], subRows: [] };
+    archEvents: [], archInputs: 0, hrefs: [], archTexts: [], params: [], noExplain: [], displays: new Set(), dots: [], subRows: [], ids: new Set(), marks: [], blanks: 0, stubs: 0, breaks: 0 };
   function look(p, sc) { const parts = p.split('.'); if (parts[0] === 'true') return true; if (parts[0] === 'false') return false;
     let v, found = false; for (let i = sc.length - 1; i >= 0; i--) if (parts[0] in sc[i]) { v = sc[i][parts[0]]; found = true; break; }
     if (!found) v = vals[parts[0]]; for (let i = 1; i < parts.length; i++) v = v == null ? undefined : v[parts[i]]; return v; }
@@ -85,6 +85,9 @@ function render(TOK, vals) {
       if (at['data-display'] && !hid) info.displays.add(at['data-display']);
       if (at['data-dot'] && !hid) info.dots.push({ st: at['data-dot'], ang: +at['data-ang'], bg: /background: ([^;]+);/.exec(at.style || '')[1] });
       if (at['data-sub'] && !hid) info.subRows.push(at['data-sub']);
+      if (at.id && !hid) info.ids.add(at.id);
+      if (at['data-mark'] && !hid) info.marks.push(at['data-mark']);
+      if (!hid && at['data-role'] === 'row-blank') info.blanks++; if (!hid && at['data-role'] === 'row-stub') info.stubs++; if (!hid && at['data-role'] === 'row-break') info.breaks++;
       if (t.tag === 'a' && !hid) info.hrefs.push({ href: at.href, tour, arch, text: (TOK[i + 1] && TOK[i + 1].text) || '' });
       Object.keys(t.attrs).forEach((k) => { if (/^on[A-Z]/.test(k)) { const h = /\{\{\s*([^}\s]+)\s*\}\}/.exec(t.attrs[k])[1], fn = look(h, sc);
         if (typeof fn !== 'function') info.unresolved.add(h + ' (not a function)');
@@ -315,6 +318,8 @@ c = new M.Component({}); c.setState({ entered: true });
 // D-232 (V3.2, V3.3): four workflows; "Infer from a recording" and "Preprocess and infer" are one; Processing is one step
 const WFS = ['infer', 'full', 'diag', 'prepro'], LAYERS = ['guided', 'standard', 'expert', 'author'];
 const STEPS = { infer: 3, full: 6, diag: 3, prepro: 1 };   // D-236 (V6.4): the full pipeline without its search step
+// D-240 (V11.1): the circles 1.8 times the former 60 px; the substeps' dots (12 px) with them; the growth on hover 1.16 to 1.2
+const DIAM0 = 60, DIAMC = 1.8 * DIAM0, RADC = DIAMC / 2, DOTC = 1.8 * 12;
 const GONE = ['Load', 'Recording', 'Regions', 'Preprocessing', 'Optimisation', 'Training', 'Model', 'Inference', 'Posterior'], CODES = ['done', 'attn', 'blocked', 'todo'];
 let states = 0;
 const UNION = {};
@@ -332,7 +337,7 @@ function checkStates(v, tag, wf) {
     const sb = f.subs, n = sb.length, lg = {}; v.stLegend.forEach((q, i) => { lg[CODES[i]] = q; });
     need(n >= 2 && n <= 6 && sb.every((q) => CODES.indexOf(q.st) >= 0 && q.name.length > 1 && q.name.length <= 20), tag + ': ' + f.label + ': 2 to 6 substeps with brief names (' + n + ')');
     need(sb.every((q, j) => Math.abs(q.ang - 360 * j / n) < 1e-9), tag + ': ' + f.label + ': the dots equally spaced from the top, clockwise');
-    need(sb.every((q, j) => { const th = (q.ang - 90) * Math.PI / 180; return Math.abs(parseFloat(q.x) - (30 + 30 * Math.cos(th) - 6)) < 0.01 && Math.abs(parseFloat(q.y) - (30 + 30 * Math.sin(th) - 6)) < 0.01; }),
+    need(sb.every((q, j) => { const th = (q.ang - 90) * Math.PI / 180; return Math.abs(parseFloat(q.x) - (RADC + RADC * Math.cos(th) - DOTC / 2)) < 0.01 && Math.abs(parseFloat(q.y) - (RADC + RADC * Math.sin(th) - DOTC / 2)) < 0.01; }),
       tag + ': ' + f.label + ': each dot on the circle\'s outline at its angle');
     need(sb.every((q) => q.glyph === lg[q.st].glyph && q.bBg === lg[q.st].bBg && q.bBd === lg[q.st].bBd && q.bFg === lg[q.st].bFg), tag + ': ' + f.label + ': each dot drawn as the steps\' own mark for its state');
     const rule = sb[0].st === 'blocked' ? 'blocked' : sb.some((q) => q.st === 'attn') ? 'attn' : sb.every((q) => q.st === 'done') ? 'done' : 'todo';
@@ -360,7 +365,9 @@ for (const src of ['demo', 'synth']) for (const wf of WFS) for (const layer of L
     need(g.subOn && rh.info.dots.length === f.subs.length && rh.info.dots.every((d, j) => d.st === f.subs[j].st && Math.abs(d.ang - f.subs[j].ang) < 1e-9)
       && rh.info.subRows.length === f.subs.length && f.subs.every((q) => rh.info.texts.includes(q.name)) && rh.v.flow.filter((h) => h.subOn).length === 1,
       [src, wf, layer].join('/') + ': hovering ' + f.label + ' draws its ' + f.subs.length + ' dots on the outline, in their states, and lists their names');
-    need(g.sc > 1.07 && g.sc < 1.13 && g.markO === 0 && rh.info.texts.includes(f.stReason), [src, wf, layer].join('/') + ': ' + f.label + ' grows slightly; its reason stays');
+    need(g.sc >= 1.16 && g.sc <= 1.2 && g.markO === 0 && rh.info.texts.includes(f.stReason), [src, wf, layer].join('/') + ': ' + f.label + ' grows a little more than before (' + g.sc + '); its reason stays');
+    need(g.size === DIAMC + 'px' && rh.v.geo.diam === DIAMC && parseFloat(g.bSize) === 1.8 * 20 && parseFloat(g.connW) === 1.8 * 24, [src, wf, layer].join('/') + ': ' + f.label + ': the circle 1.8 x 60 px, its mark and the connector with it (V11.1)');
+    need(rh.info.ids.has('states-info') && rh.v.siBtnO === 0, [src, wf, layer].join('/') + ': while ' + f.label + ' is pointed at, the marks\' button keeps its place, transparent, under the reason');
     c.setState({ motion: false }); need(c.renderVals().flow[i].sc === 1, 'V6.3: no growth with Motion off'); c.setState({ motion: true });
     g.leave(); need(R(c, 'leave').info.dots.length === 0, [src, wf, layer].join('/') + ': leaving ' + f.label + ' hides the dots'); });
   v.flow.forEach((f, i) => { f.pick(); const tag = [src, wf, layer, i].join('/'); let rr = R(c, tag); states++;
@@ -418,8 +425,93 @@ need(!/data-tour="(load|regions|prep|probe|single)"/.test(M.markup) && !/Arms\.d
     && !NB.some((nb) => r0.info.texts.includes(nb)) && !r0.info.hrefs.some((h) => /Processing|Builder|Preprocess|Diagnostics|Posteriors|Embeddings/.test(h.href)),
     'V6.1, V6.2: nothing of the old title block, workflows\' tabs, destinations or legend phrase in the page\'s body');
   need(r0.v.flowMinH !== '0' && /center/.test(M.markup.slice(M.markup.indexOf('data-tour="flow"') - 400, M.markup.indexOf('data-tour="flow"') + 400)), 'V6.2: the flow is centred in the page');
-  need(r0.info.texts.includes('done') && r0.info.texts.includes('needs attention') && r0.info.texts.includes('blocked') && r0.info.texts.includes('not started'), 'V6.2: the legend of the four states stays');
+  // D-240 (V11.2) supersedes V6.2's legend: no line of the four states at rest, only the information button
+  need(!['done', 'needs attention', 'blocked', 'not started'].some((w) => r0.info.texts.includes(w)) && r0.info.ids.has('states-info') && !r0.info.ids.has('states-info-panel'),
+    'V11.2: no legend line of the four states under the flow; the marks\' information button instead (' + r0.info.texts.filter((t) => /^(done|needs attention|blocked|not started)$/.test(t)).join(',') + ')');
   const wb = { f: 0, focus() { this.f++; } }; r0.v.setWfBtn(wb); r0.v.toggleWf(); }
+// ================================================================= D-240 (V11): the circles 1.8 times larger; the marks' information
+// (1) the markup: no legend line -- the four marks are drawn ONLY inside the information panel (states-info-panel), and the old
+// switch of the legend line is gone
+{ const tk = parse(M.markup), lists = [];
+  tk.forEach((t, i) => { if (t.tag === 'sc-for' && /stLegend/.test(t.attrs.list || '')) lists.push(i); });
+  const p0 = tk.findIndex((t) => t.attrs && t.attrs.id === 'states-info-panel');
+  const inPanel = (i) => { let d = 0; for (let k = p0; k < tk.length; k++) { const t = tk[k]; if (k === i) return d > 0; if (!t.tag || t.self) continue; d += t.close ? -1 : 1; if (d === 0) return false; } return false; };
+  need(lists.length === 1 && p0 >= 0 && inPanel(lists[0]) && !/legendBig/.test(M.markup) && !/data-tour="flow-legend"/.test(M.markup),
+    'V11.2: no legend line in the markup: the four marks are listed only in the information panel (' + lists.length + ' lists)'); }
+// (2) the button iff Explanations is on, in the whole flow only; the panel shows the four marks with their names and one line
+// each; it closes on Escape, on its button and on a click outside, the focus back on the button
+{ for (const wf of WFS) for (const layer of LAYERS) for (const xp of [true, false]) {
+    const cx = new M.Component({}); cx.setState({ entered: true, src: 'synth', wf, layer, stage: 'flow', xp }); const tag = 'V11.2 ' + wf + '/' + layer + '/xp ' + xp;
+    let r = R(cx, tag); need(r.info.ids.has('states-info') === xp && !r.info.ids.has('states-info-panel'), tag + ': the marks\' button present iff Explanations is on');
+    need(!['needs attention', 'not started'].some((w) => r.info.texts.includes(w)), tag + ': no legend at rest');
+    if (!xp) { continue; }
+    const btn = { f: 0, focus() { this.f++; } }; r.v.setSiBtn(btn); r.v.toggleSi(); r = R(cx, tag + ' open');
+    const lg = r.v.stLegend, words = ['done', 'needs attention', 'blocked', 'not started'];
+    need(r.info.ids.has('states-info-panel') && r.info.marks.join() === 'done,attn,blocked,todo' && words.every((w) => r.info.texts.includes(w))
+      && lg.every((q) => q.line.length > 10 && q.line.length <= 64 && r.info.texts.includes(q.line) && !/\n/.test(q.line)) && new Set(lg.map((q) => q.glyph)).size === 4
+      && lg.filter((q) => !q.gOn).length === 1 && lg.filter((q) => /dashed/.test(q.bBd)).length === 1 && r.v.siExpanded === 'true',
+      tag + ': the panel shows the four marks (four shapes), their names and one line each');
+    // Escape (the menus' key handler), the button, a click outside
+    cx.componentDidUpdate(); const keys = [...(LISTEN.win.keydown || [])]; need(keys.length === 1, tag + ': open, the panel listens for Escape (' + keys.length + ')');
+    keys[0]({ key: 'Escape', preventDefault() {} }); cx.componentDidUpdate(); r = R(cx, tag + ' esc');
+    need(!r.info.ids.has('states-info-panel') && btn.f === 1 && !(LISTEN.win.keydown || new Set()).size, tag + ': Escape closes it, the focus back on the button');
+    r.v.toggleSi(); r = R(cx, tag + ' reopen'); need(r.info.ids.has('states-info-panel'), tag + ': the button opens it again');
+    r.v.toggleSi(); r = R(cx, tag + ' button'); need(!r.info.ids.has('states-info-panel') && btn.f === 2, tag + ': the button closes it');
+    r.v.toggleSi(); r = R(cx, tag + ' reopen2'); const out = r.info.events.filter((e) => e.h === 'closeSi');
+    need(out.length === 1, tag + ': a click outside reaches closeSi (' + out.length + ')'); out[0].fn(); r = R(cx, tag + ' outside');
+    need(!r.info.ids.has('states-info-panel') && btn.f === 3, tag + ': a click outside closes it');
+    r.v.toggleSi(); r = R(cx, tag + ' then settings'); r.v.toggleSettings(); r = R(cx, tag + ' settings'); need(!r.info.ids.has('states-info-panel'), tag + ': the settings menu closes it');
+    r.v.closeSettings(); r.v.toggleSi(); r = R(cx, tag + ' then xp'); r.v.toggleXp(); r = R(cx, tag + ' xp off');
+    need(!r.info.ids.has('states-info-panel') && !r.info.ids.has('states-info'), tag + ': Explanations off: neither the panel nor the button');
+    cx.componentWillUnmount(); }
+  // in a step (the row of dots) there is no button
+  const cs = new M.Component({}); cs.setState({ entered: true, src: 'synth', wf: 'full', layer: 'guided', stage: 'arch' });
+  need(!R(cs, 'V11.2 in a step').info.ids.has('states-info'), 'V11.2: no marks\' button in the row of dots of an open step'); }
+// (3) the flow's box inside the page at the three sizes in every workflow, by a model of the layout from the frame's own
+// geometry (geo): the rows, the text under the circles (at most 3 lines of the description, estimated wide), the grown circle,
+// the substeps' list above it, the line of the states and the button; the screenshots' measure in Chrome is the other half
+const SIZES = [[1440, 900], [1280, 800], [1100, 760]], HEAD = 62, CW = 0.56;   // CW: an upper bound of a character's width / font size
+const MODEL = [];
+for (const wf of WFS) for (const [W, H] of SIZES) {
+  const cm = new M.Component({}); cm.setState({ entered: true, src: 'synth', wf, layer: 'guided', stage: 'flow' }); const v = cm.renderVals(), g = v.geo, fl = v.flow;
+  const n = fl.length, two = n > 3, cols = two ? Math.ceil(n / 2) : n, rows = two ? 2 : 1, btnW = Math.max(g.textW, g.diam) + 4;
+  const ri = render(TOK, v); need(ri.blanks === (two ? 2 : 0) && ri.stubs === (two ? 1 : 0) && ri.breaks === (two ? 1 : 0) && fl.filter((f) => f.row === 1).length === (two ? n - cols : 0),
+    wf + ' ' + W + 'x' + H + ': ' + (two ? 'two balanced rows of ' + cols + ' (a blank and a stub at the ends)' : 'one row') + ' (V11.1)');
+  if (two) need(n - cols === cols, wf + ': the two rows hold the same number of steps (no lone step)');
+  const items = cols + (cols - 1) + (two ? 2 : 0), rowW = cols * btnW + (cols - 1 + (two ? 2 : 0)) * g.connW + (items - 1) * 2;
+  const lines = (f) => Math.ceil(f.desc.length * CW * g.descFs / g.textW);
+  fl.forEach((f) => need(lines(f) <= 3, wf + ': ' + f.label + ': its line fits the three lines the text block holds (' + lines(f) + ')'));
+  const rowH = (r) => 2 * g.padY + g.diam + g.nodeGap + g.nameLh + Math.max(...fl.filter((f) => (f.row || 0) === r).map(lines)) * g.descLh;
+  const stepsH = rowH(0) + (two ? g.rowGap + rowH(1) : 0), inner = stepsH + g.navGap + g.stateH, content = g.padTop + inner + g.padBot;
+  const top = HEAD + g.padTop + Math.max(0, (H - HEAD - g.padTop - g.padBot - inner) / 2), left = (W - rowW) / 2, bad = [];
+  if (HEAD + content > H) bad.push('the page scrolls (' + (HEAD + content) + ' > ' + H + ')');
+  if (rowW > W - 80) bad.push('a row is wider than the page (' + rowW.toFixed(0) + ')');
+  const grow = g.diam * (g.hov - 1) / 2; if (g.listOff < grow + 8) bad.push('the list would touch the grown circle');
+  fl.forEach((f, i) => { const r = f.row || 0, c = two ? i - r * cols : i, rowTop = top + (r ? rowH(0) + g.rowGap : 0), cTop = rowTop + g.padY;
+    const lh = 2 * g.listPad + 2 + Math.ceil(f.subs.length / 2) * g.listLh, lTop = cTop - g.listOff - lh;
+    const colW = (k) => Math.max(...f.subs.filter((q, j) => j % 2 === k).map((q) => 16 + 8 + (q.iconOn ? 25 : 0) + q.name.length * CW * g.listFs));
+    const lw = 32 + 2 + colW(0) + (f.subs.length > 1 ? 20 + colW(1) : 0), cx = left + (two ? g.connW + 2 : 0) + c * (btnW + g.connW + 4) + btnW / 2;
+    if (lTop < HEAD + 2) bad.push(f.label + ': its list under the top bar (' + lTop.toFixed(0) + ')');
+    if (r === 1 && lTop < top + rowH(0) - g.padY + 4) bad.push(f.label + ': its list meets the first row\'s text');
+    if (cx - lw / 2 < 4 || cx + lw / 2 > W - 4) bad.push(f.label + ': its list leaves the page (' + (cx - lw / 2).toFixed(0) + '..' + (cx + lw / 2).toFixed(0) + ')'); });
+  const bottom = top + inner; if (bottom > H) bad.push('the states\' line below the page');
+  // the marks' panel (gate of V11.2): under its button, or in the band under the two rows; inside the page and over no
+  // step's circle, name or line
+  const boxes = []; fl.forEach((f, i) => { const r = f.row || 0, c = two ? i - r * cols : i, cTop = top + (r ? rowH(0) + g.rowGap : 0) + g.padY;
+    const cx = left + (two ? g.connW + 2 : 0) + c * (btnW + g.connW + 4) + btnW / 2, tTop = cTop + g.diam + g.nodeGap;
+    boxes.push([f.label + ' circle', cx - g.diam / 2, cTop, cx + g.diam / 2, cTop + g.diam], [f.label + ' name and line', cx - g.textW / 2, tTop, cx + g.textW / 2, tTop + g.nameLh + lines(f) * g.descLh]); });
+  const cellW = Math.max(...v.stLegend.map((q) => 16 + 8 + q.word.length * CW * 13 + 8 + q.line.length * CW * 12)), pw = 2 * cellW + 28 + 32 + 2, ph = 2 * g.siRowH + 2 * g.siPad + 2;
+  const sTop = top + stepsH + g.navGap, pTop = two ? sTop + g.siTopRow : sTop + g.stateH + g.siGapBelow, pBox = ['panel', W / 2 - pw / 2, pTop, W / 2 + pw / 2, pTop + ph];
+  const meets = (a, b) => a[1] < b[3] && b[1] < a[3] && a[2] < b[4] && b[2] < a[4];
+  boxes.forEach((b) => { if (meets(pBox, b)) bad.push('the marks\' panel over ' + b[0]); });
+  if (pBox[1] < 4 || pBox[3] > W - 4 || pBox[4] > H) bad.push('the marks\' panel leaves the page (' + pBox.slice(1).map((x) => x.toFixed(0)).join(',') + ')');
+  const ri2 = render(TOK, Object.assign({}, v)); need(ri2.ids.has('states-info'), wf + ': the marks\' button is drawn');
+  if (two) { const bx = left + rowW + 8; if (bx + g.infoH > W - 4) bad.push('the marks\' button beside the last row leaves the page'); }
+  need(v.siRow === two && v.siLine === !two, wf + ' ' + W + 'x' + H + ': the marks\' button ' + (two ? 'to the right of the last row' : 'under the flow'));
+  MODEL.push(wf + ' ' + W + 'x' + H + ': ' + rows + ' row(s), box ' + left.toFixed(0) + '..' + (left + rowW).toFixed(0) + ' x ' + (top - g.padTop).toFixed(0) + '..' + (bottom + g.padBot).toFixed(0) + ', panel ' + pBox.slice(1).map((x) => x.toFixed(0)).join(',') + (bad.length ? ' BAD ' + bad.join('; ') : ''));
+  need(!bad.length, 'V11.1: ' + wf + ' at ' + W + 'x' + H + ': the flow inside the page: ' + bad.join('; '));
+  cm.componentWillUnmount(); }
+console.log('the flow\'s box (model):\n  ' + MODEL.join('\n  '));
 // V3.6: the four layouts not built yet appear in the workflows' menu, marked, never as a link or a control
 { const cv = new M.Component({}); cv.setState({ entered: true, src: 'synth', wf: 'infer', layer: 'guided', stage: 'flow', wfOpen: true }); const r = R(cv, 'workflows menu');
   const tk = parse(M.markup);
