@@ -30,7 +30,7 @@ TOURS = [
      ]},
     {'id': 'time', 'title': 'Windows in time', 'minutes': 3, 'about': 'the path, the time navigator and the selection',
      'steps': [
-         S('view-presets', 'Windows in time', 'Choose the "Windows in time" preset: the test, the map and the path.', 'Presets lay the panels out for a question; "Overview" is the first.', 'Windows in time is offered from the Standard layer.', action='inTime'),
+         S('view-presets', 'The overview', 'The "Overview" preset shows the test, the map and the path; choose it again here if you moved the panels.', 'Presets lay the panels out for a question.', 'Overview is the first preset of every layout.', action='overview'),
          S('view-example', 'Outside the support', 'Choose "Outside the support" and run.', 'A stretch of the recording leaves the simulations.', 'Mode 2: a few windows beyond the simulated support.', action='support', expect='isSupport'),
          S('panel-path', 'The path in time', 'The windows joined in time; red ones are flagged.', 'The strip under it is the whole recording; drag on it to choose a stretch.', 'The selection is the kit\'s: the map, the path and the strip share it.'),
          S('panel-map', 'The same windows on the map', 'Selected windows are ringed on the map too.', 'Shift+drag a rectangle on the map to select; their times show on the strip.', 'Selection works in every dimension.', action='selectRun', expect='selected'),

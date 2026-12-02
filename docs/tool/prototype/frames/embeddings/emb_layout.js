@@ -111,9 +111,13 @@ function kitLayout(kit) {
   function SPACES(withT) { var o = [{ v: 'pca', label: 'PCA' }, { v: 'contrast', label: 'Contrast' }]; if (withT) o.push({ v: 'tsne', label: 't-SNE', dis: TSNE_DIS, title: TSNE_WHY }); return o; }
   function compsOf(k) { return k === 'pca' ? ['PC1', 'PC2', 'PC3', 'PC4'] : k === 'contrast' ? ['contrast 1', 'contrast 2', 'contrast 3'] : ['t-SNE 1', 't-SNE 2', 't-SNE 3']; }
   function collapsed(S) { return !!S.results.load && S.results.load.rank_sim < 2; }
-  function fidelityText(S, k) { var E = S.results.load; k = kOf(S, k); var sp = spaceOf(S, k);
-    if (k === 'tsne') { var t = E.trust; return 't-SNE (perplexity ' + S.ran.load.params.perplexity + ') keeps neighbourhoods with trustworthiness ' + f(t['0'], 2) + ' on its first axis, ' + f(t['01'], 2) + ' on its first two, ' + f(t['012'], 2) + ' on all three (k = ' + S.ran.load.params.trust_k + ').'; }
-    var h = sp.held; return 'The ' + (k === 'pca' ? 'principal' : 'contrast') + ' axes hold ' + pct(h[0]) + ', ' + pct(h[0] + h[1]) + ' and ' + pct(h[0] + h[1] + h[2]) + ' of the variance in 1, 2 and 3 dimensions (the first one, two, three axes).'; }
+  function shownText(S, k) { var vs = S.viewState, E = S.results.load; if (!vs || !vs.axes) return ''; var ax = vs.axes.slice(0, vs.dim), names = compsOf(k), nm = ax.map(function (i) { return names[i]; });
+    var who = nm.length === 1 ? nm[0] : nm.slice(0, -1).join(', ') + ' and ' + nm[nm.length - 1];
+    if (k === 'tsne') { var key = ax.slice().sort().join(''); return E && E.trust[key] !== undefined ? 'Shown (' + vs.dim + 'D): ' + who + ', trustworthiness ' + f(E.trust[key], 2) + '. ' : ''; }
+    var h = spaceOf(S, k).held, sh = ax.reduce(function (a, i) { return a + (h[i] || 0); }, 0); return 'Shown (' + vs.dim + 'D): ' + who + ' hold' + (nm.length === 1 ? 's ' : ' ') + pct(sh) + ' of the variance. '; }
+  function fidelityText(S, k) { var E = S.results.load; k = kOf(S, k); var sp = spaceOf(S, k), lead = shownText(S, k);
+    if (k === 'tsne') { var t = E.trust; return lead + 't-SNE (perplexity ' + S.ran.load.params.perplexity + ') keeps neighbourhoods with trustworthiness ' + f(t['0'], 2) + ' on its first axis, ' + f(t['01'], 2) + ' on its first two, ' + f(t['012'], 2) + ' on all three (k = ' + S.ran.load.params.trust_k + ').'; }
+    var h = sp.held; return lead + 'The ' + (k === 'pca' ? 'principal' : 'contrast') + ' axes hold ' + pct(h[0]) + ', ' + pct(h[0] + h[1]) + ' and ' + pct(h[0] + h[1] + h[2]) + ' of the variance in 1, 2 and 3 dimensions (the first one, two, three axes).'; }
   function testVerdict(S, r) { if (r === undefined) r = ri(S.subject); var R = S.results.test.recs[r], a = S.ran.test.params.alpha, n = R.t.length, fl = []; R.flag.forEach(function (x, j) { if (x) fl.push(j); });
     var s = R.p_group < a ? 'Discrepant: p = ' + pv(R.p_group) + ' < ' + a + '; the recording as a whole sits away from the simulations (a displacement in bulk); ' + R.k_flag + ' of ' + n + ' windows flagged.'
       : R.k_flag > R.k_crit ? 'Passes as a whole (p = ' + pv(R.p_group) + '), but ' + R.k_flag + ' of ' + n + ' windows are flagged, more than the ' + R.k_crit + ' chance allows at ' + a + ': a support failure, in windows ' + runs(fl) + '.'
@@ -123,7 +127,6 @@ function kitLayout(kit) {
   function flagOf(S, j, r) { if (r === undefined) r = ri(S.subject); return S.results.test ? S.results.test.recs[r].flag[j] : false; }
   function chosen(S) { var pre = 'w' + (ri(S.subject) + 1) + '_', ids = Object.keys(S.sel).filter(function (q) { return q.indexOf(pre) === 0; }); if (ids.length === 1) return +ids[0].split('_')[1] - 1;
     var N = S.results.nbrs, best = 0; N.nn.forEach(function (q, j) { if (q[0][1] > N.nn[best][0][1]) best = j; }); return best; }
-  function divLegend(S, lo, hi, name) { return [{ name: name + ' ' + lo, color: S.C.div(0), form: 'band' }, { name: '0', color: S.C.div(0.5), form: 'band' }, { name: hi, color: S.C.div(1), form: 'band' }]; }
   // the points of the real windows on a space, coloured by recording or by flag (colour only, GD9)
   function realPts(S, sp, by, both) { var pts = [], me = ri(S.subject), recs = both ? [0, 1] : [me];
     recs.forEach(function (r) { var o = r ? REC.n : 0; for (var j = 0; j < M.recs[r].n; j++) { var c = sp.real[o + j], g = by === 'flag' ? (flagOf(S, j, r) ? 1 : 0) : r;
@@ -155,7 +158,7 @@ function kitLayout(kit) {
       links: [{ label: 'Posteriors', href: 'Posteriors.dc.html', title: 'The posteriors of the same recording' }] },
     model: { name: MODEL.name, placeholder: MODEL.placeholder, parameters: MODEL.parameters },
     params: [
-      { id: 'perplexity', name: 't-SNE perplexity', unit: '', kind: 'int', range: [10, 50], step: 10, options: [{ v: 10, label: '10' }, { v: 20, label: '20' }, { v: 30, label: '30' }, { v: 40, label: '40' }, { v: 50, label: '50' }], default: 30, key: 'embeddings.tsne.perplexity' },
+      { id: 'perplexity', name: 't-SNE perplexity', unit: '', kind: 'int', range: [10, 50], step: 10, stepOnly: true, options: [{ v: 10, label: '10' }, { v: 20, label: '20' }, { v: 30, label: '30' }, { v: 40, label: '40' }, { v: 50, label: '50' }], default: 30, key: 'embeddings.tsne.perplexity' },
       { id: 'trust_k', name: 'Trustworthiness neighbours', unit: '', kind: 'int', range: [2, 50], step: 1, options: [{ v: 5, label: '5' }, { v: 10, label: '10' }, { v: 20, label: '20' }], default: 10, key: 'embeddings.tsne.trustworthiness_k' },
       { id: 'factors', name: 'Kernel bandwidths', unit: '\u00d7 median distance', kind: 'choice', options: [{ v: '0.25,0.5,1,2,4', label: '0.25 to 4' }, { v: '0.5,1,2', label: '0.5 to 2' }, { v: '1', label: '1' }], default: '0.25,0.5,1,2,4', key: 'embeddings.gate.factors' },
       { id: 'n_ref', name: 'Reference simulations', unit: '', kind: 'int', range: [50, 400], step: 1, options: [{ v: 100, label: '100' }, { v: 200, label: '200' }, { v: 400, label: '400' }], default: 400, key: 'embeddings.gate.n_reference' },
@@ -185,8 +188,8 @@ function kitLayout(kit) {
           for (var j = 0; j < M.recs[r].n; j++) out.push({ id: wid(r, j), color: flagOf(S, j, r) ? S.C.flag : S.C.ink, name: 'window ' + (j + 1) + ', ' + f(j * W, 1) + ' s', value: T ? 'p ' + pv(T.recs[r].p[j]) : '', hoverId: wid(r, j), selectIds: [wid(r, j)] });
           return out; } }] }],
     presets: [
-      { id: 'overview', title: 'Overview', arrangement: 'side-main', slots: { s1: 'test', s2: 'map' } },
-      { id: 'in-time', title: 'Windows in time', min: 1, arrangement: 'side-two', slots: { s1: 'test', s2: 'map', s3: 'path' } },
+      { id: 'overview', title: 'Overview', arrangement: 'side-two', slots: { s1: 'test', s2: 'map', s3: 'path' } },
+      { id: 'map-test', title: 'Map and test', arrangement: 'side-main', slots: { s1: 'test', s2: 'map' } },
       { id: 'space', title: 'The space', min: 1, arrangement: 'side-main', slots: { s1: 'rank', s2: 'map' }, dims: { map: 3 } },
       { id: 'neighbours', title: 'Neighbours', min: 1, arrangement: 'side-main', slots: { s1: 'nbrs', s2: 'map' } },
       { id: 'witness', title: 'Witness', min: 2, arrangement: 'two-columns', slots: { s1: 'witness', s2: 'nullmap' } }],
@@ -195,8 +198,6 @@ function kitLayout(kit) {
       kinds: { window: { color: function (C) { return C.accent2; } }, flagged: { color: function (C) { return C.flag; } } },
       marks: function (S) { var r = ri(S.subject), out = []; for (var j = 0; j < M.recs[r].n; j++) out.push({ id: wid(r, j), t0: j * W, t1: (j + 1) * W, kind: flagOf(S, j, r) ? 'flagged' : 'window', name: wname(r, j) + (flagOf(S, j, r) ? ', flagged' : '') }); return out; } },
     problems: function (S) { var P = S.params, out = [];
-      if (!D.ex.well.space['tsne' + P.perplexity]) out.push({ id: 'perplexity-data', severity: 'refuse', name: 't-SNE perplexity not in the data', line: 'the prototype holds t-SNE at 10, 20, 30, 40 and 50', cause: 'perplexity',
-        what: 'The illustrative data hold t-SNE embeddings at the perplexities 10, 20, 30, 40 and 50 only; ' + P.perplexity + ' cannot be computed here.', why: 'In the application t-SNE is computed at any perplexity.', fixes: [{ label: 'Use 30', patch: { perplexity: 30 } }] });
       if ((P.n_null + 1) * P.alpha < 5) out.push({ id: 'null-small', severity: 'advice', name: 'Small null for the level', line: 'fewer than 5 null values beyond the level', cause: 'n_null',
         what: 'With a null of ' + P.n_null + ' simulated windows and a level of ' + P.alpha + ', about ' + f((P.n_null + 1) * P.alpha, 1) + ' null values lie beyond the level, so a window\u2019s p-value near the level is coarse.',
         why: 'Advice: the run accepts it; the smallest p-value is 1 / (null size + 1).', fixes: [{ label: 'Use a null of 400', patch: { n_null: 400 } }] });
@@ -287,7 +288,7 @@ function kitLayout(kit) {
       // ------------------------------------------------------------ the witness
       { id: 'witness', title: 'Witness', shape: 'free', feeds: ['witness'], params: ['factors', 'n_ref', 'grid'], dim: 2,
         more: [{ id: 'space', name: 'Projection', options: SPACES(false), default: 'pca' }],
-        legend: function (S) { var me = [{ name: RS(S).name + ' windows', color: S.C.ink }]; if (!S.results.witness) return me; var w = S.results.witness.sp[S.view.space], m = Math.max.apply(null, w.g.map(Math.abs)); return divLegend(S, '\u2212' + f(m, 2) + ' real-dense', '+' + f(m, 2) + ' simulation-dense', 'witness g').concat(me); },
+        legend: function (S) { return [{ name: RS(S).name + ' windows', color: S.C.ink }]; },
         status: function (S) { var w = S.results.witness.sp[S.view.space], k = w.scope.filter(function (x) { return x <= 1; }).length;
           return { kind: w.faithful ? 'ok' : 'flag', reason: (w.faithful ? 'This plane may be read: slice fidelity ' + f(w.rho, 2) + ' (at least 0.9), and it resolves the data at ' + k + ' of ' + w.scope.length + ' bandwidths.' : 'Flagged: do not read this plane alone; slice fidelity ' + f(w.rho, 2) + (w.rho < 0.9 ? ' is below 0.9' : '') + (k ? '' : ' and no bandwidth resolves the data') + '.') + ' The field is drawn on the plane of the first two axes (in 3D on the floor, in 1D as its profile).' }; },
         view: function (S) { var k = S.view.space, Wt = S.results.witness, sp = spaceOf(S, k), pts = realPts(S, sp, 'one', false).map(function (q) { q.g = 0; return q; }), groups = [{ name: RS(S).name + ' windows', color: S.C.ink }];
@@ -295,7 +296,7 @@ function kitLayout(kit) {
           var w = Wt.sp[k], m = Math.max.apply(null, w.g.map(Math.abs));
           return { key: 'wit:' + S.subject + ':' + exOf(S) + ':' + k + ':' + Wt.n + ':' + S.ran.witness.params.factors + ':' + S.ran.witness.params.n_ref, comps: compsOf(k), held: sp.held, pts: pts,
             groups: groups, density: null, paths: [],
-            field: { comps: [0, 1], x0: w.ext[0], x1: w.ext[1], y0: w.ext[2], y1: w.ext[3], nx: Wt.n, ny: Wt.n, v: w.g, ramp: 'div', lo: -m, hi: m, name: 'witness g', unit: '' } }; },
+            field: { comps: [0, 1], x0: w.ext[0], x1: w.ext[1], y0: w.ext[2], y1: w.ext[3], nx: Wt.n, ny: Wt.n, v: w.g, ramp: 'div', lo: -m, hi: m, center: 0, name: 'witness g', unit: '', label: 'witness g: real-dense < 0 < simulation-dense' } }; },
         info: { result: function (S) { var w = S.results.witness.sp[S.view.space]; return (w.faithful ? 'The plane may be read' : 'The plane should not be read alone') + ': slice fidelity ' + f(w.rho, 2) + '; the bandwidths ' + S.ran.witness.params.factors.replace(/,/g, ', ') + ' times the median distance.'; },
           what: { plain: 'Where on the plane simulations crowd and the recording does not (one colour), and where the recording lies and simulations do not (the other colour). The plane is lifted back into the 32 dimensions, so the field is a slice through the cloud, not a shadow of it.', formal: 'g(z) = (1/n_{ref}) sum_{i} k(z^{ref}_{i}, z) - (1/n) sum_{j} k(z^{real}_{j}, z), k = sum_{s} exp(-|z - z\u2032|^{2} / (2 sigma_{s}^{2})); evaluated at L(y) = P_{bar} + y B, re-normalised onto the sphere; slice fidelity rho = corr_{i}(g(L(y_{i})), g(P_{i})); faithful iff rho >= 0.9 and median_{i} |P_{i} - L(y_{i})| / sigma_{s} <= 1 for some s.' },
           read: ['Good: no strong real-dense region; the windows sit where the field is near zero or simulation-dense.', 'Displaced in bulk: a large real-dense region around the windows, with the simulation-dense region on the other side.', 'Support failure: a small real-dense spot around a few windows; it may be missing from the plane when those windows lie off it.', 'What it cannot tell: whether a region matters statistically (the null-referenced map says), nor anything when the slice fidelity is low (the status icon).'],
@@ -303,23 +304,24 @@ function kitLayout(kit) {
       // ------------------------------------------------------------ the null-referenced map
       { id: 'nullmap', title: 'Null-referenced map', shape: 'free', feeds: ['nullmap'], params: ['B', 'level'], dim: 2,
         more: [{ id: 'space', name: 'Projection', options: SPACES(false), default: 'pca' }],
-        legend: function (S) { var me = [{ name: RS(S).name + ' windows', color: S.C.ink }]; if (!S.results.nullmap) return me; var lv = pct(S.ran.nullmap.params.level); return divLegend(S, '\u22122 real-dense', '+2 simulation-dense', 'observed / its ' + lv + ' threshold').concat(me); },
+        legend: function (S) { return [{ name: RS(S).name + ' windows', color: S.C.ink }]; },
         status: function (S) { var w = S.results.nullmap[S.view.space]; return { kind: w.n_neg || w.flag ? 'flag' : 'ok', reason: (w.n_neg ? 'Flagged: ' + w.n_neg + ' cells lie beyond the real-dense threshold.' : 'No cell beyond the real-dense threshold.') + (w.n_pos ? ' ' + w.n_pos + ' beyond the simulation-dense one.' : '') + ' Point level: ' + RS(S).name + (w.flag ? ' lies deeper than single simulated windows reach.' : ' lies within what single simulated windows reach.') }; },
         view: function (S) { var k = S.view.space, sp = spaceOf(S, k), pts = realPts(S, sp, 'one', false).map(function (q) { q.g = 0; return q; }), groups = [{ name: RS(S).name + ' windows', color: S.C.ink }];
           if (!S.results.nullmap) return { key: 'null0:' + S.subject + ':' + exOf(S) + ':' + k, comps: compsOf(k), held: sp.held, pts: pts, groups: groups, density: null, paths: [] };
           var w = S.results.nullmap[k];
           return { key: 'null:' + S.subject + ':' + exOf(S) + ':' + k + ':' + w.n + ':' + S.ran.nullmap.params.B + ':' + S.ran.nullmap.params.level, comps: compsOf(k), held: sp.held, pts: pts,
             groups: groups, density: null, paths: [],
-            field: { comps: [0, 1], x0: w.ext[0], x1: w.ext[1], y0: w.ext[2], y1: w.ext[3], nx: w.n, ny: w.n, v: w.rel.map(function (x) { return Math.max(-2, Math.min(2, x)); }), ramp: 'div', lo: -2, hi: 2, name: 'observed / threshold', unit: '' } }; },
+            field: { comps: [0, 1], x0: w.ext[0], x1: w.ext[1], y0: w.ext[2], y1: w.ext[3], nx: w.n, ny: w.n, v: w.rel.map(function (x) { return Math.max(-2, Math.min(2, x)); }), ramp: 'div', lo: -2, hi: 2, center: 0, name: 'observed / threshold', unit: '', label: 'observed / its ' + pct(S.ran.nullmap.params.level) + ' threshold', contours: [-1, 1] } }; },
         info: { result: function (S) { var w = S.results.nullmap[S.view.space]; return (w.n_neg ? w.n_neg + ' cells lie beyond the real-dense threshold: the recording occupies ground the simulator\u2019s own variability does not reach on this plane.' : 'No cell lies beyond the family-wise thresholds on this plane.') + ' Point level: ' + RS(S).name + (w.flag ? ' lies deeper than single simulated windows reach.' : ' lies within what single simulated windows reach.'); },
-          what: { plain: 'The witness measured against what simulations alone produce: the same field is computed many times with a simulated window in place of the recording, and the largest values over the whole plane set a threshold. Colours beyond the scale\u2019s ends (\u00b11) are beyond that threshold.', formal: 'obs(y) = median over picks of g with one window of the recording; g_{b}(y) the same with one simulated window of the pool, b = 1 .. B; t_{neg} = q_{level}(max_{y} -g_{b}(y)), t_{pos} = q_{level}(max_{y} g_{b}(y)); drawn: obs / t_{neg} where obs < 0, obs / t_{pos} elsewhere, so |value| > 1 is beyond the family-wise threshold; the point level: mean over picks of (mean kernel to the reference - S) against q_{level} of the same for simulated windows.' },
-          read: ['Good: the colours stay inside \u00b11 everywhere: nothing the simulator\u2019s own sampling could not produce.', 'Real-dense beyond the threshold: a region the recording occupies that simulations do not reach: a real discrepancy, located.', 'Simulation-dense beyond the threshold: simulations crowd where the recording is absent; with tens of windows this can be sampling.', 'What it cannot tell: anything off this plane; the threshold controls the error over the whole plane, not per cell.'],
+          what: { plain: 'The witness measured against what simulations alone produce: the same field is computed many times with a simulated window in place of the recording, and the largest values over the whole plane set a threshold. The two lines mark \u00b11: inside them, what simulations alone produce; beyond them, beyond that threshold.', formal: 'obs(y) = median over picks of g with one window of the recording; g_{b}(y) the same with one simulated window of the pool, b = 1 .. B; t_{neg} = q_{level}(max_{y} -g_{b}(y)), t_{pos} = q_{level}(max_{y} g_{b}(y)); drawn: obs / t_{neg} where obs < 0, obs / t_{pos} elsewhere, so |value| > 1 is beyond the family-wise threshold; the point level: mean over picks of (mean kernel to the reference - S) against q_{level} of the same for simulated windows.' },
+          read: ['Good: no region crosses the lines at \u00b11: nothing the simulator\u2019s own sampling could not produce.', 'Real-dense beyond the threshold: a region the recording occupies that simulations do not reach: a real discrepancy, located.', 'Simulation-dense beyond the threshold: simulations crowd where the recording is absent; with tens of windows this can be sampling.', 'What it cannot tell: anything off this plane; the threshold controls the error over the whole plane, not per cell.'],
           sources: [SRC.guide, SRC.gate], estimator: 'witness_null_map with the open recording as the one group: B null draws of one simulated window each, ' + D.picks[0].length + ' window picks, the maximum statistic over the grid for the family-wise thresholds.', code: 'hpc/npe_misspec.py witness_null_map', keys: 'nullmap[k].obs, rel, t_neg, t_pos, gv, pt_neg, flag; witness_null_<space>_<method>.npz' } }],
     tourDo: {
       runAll: function (k, c) { c._runGo(); },
       bulk: function (k, c) { c.setState({ ex: 'bulk' }); }, support: function (k, c) { c.setState({ ex: 'support' }); }, collapsed: function (k, c) { c.setState({ ex: 'collapsed' }); },
       dim3: function (k, c) { c.setState({ dims: Object.assign({}, (c.state || {}).dims, { map: 3 }) }); },
-      inTime: function (k, c) { c.renderVals().arrPresets.filter(function (p) { return p.title === 'Windows in time'; })[0].pick(); },
+      mapTest: function (k, c) { c.renderVals().arrPresets.filter(function (p) { return p.title === 'Map and test'; })[0].pick(); },
+      overview: function (k, c) { c.renderVals().arrPresets.filter(function (p) { return p.title === 'Overview'; })[0].pick(); },
       selectRun: function (k) { var ids = []; for (var j = 20; j < 28; j++) ids.push(wid(0, j)); k.select(ids, 'set'); } },
     tourOk: { ran: function (S) { return 'load' in S.results && 'test' in S.results; }, isBulk: function (S) { return S.example === 'bulk'; }, isSupport: function (S) { return S.example === 'support'; },
       isCollapsed: function (S) { return S.example === 'collapsed'; }, selected: function (S) { return Object.keys(S.sel).length > 0; } }

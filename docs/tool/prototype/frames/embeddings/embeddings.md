@@ -28,12 +28,12 @@ The layout's own illustrative arrays (a seeded script makes them: 800 held-out s
 
 *the path, the time navigator and the selection (3 minutes, 4 steps)*
 
-1. **Windows in time.** Presets lay the panels out for a question; "Overview" is the first.
+1. **The overview.** Presets lay the panels out for a question.
 2. **Outside the support.** A stretch of the recording leaves the simulations.
 3. **The path in time.** The strip under it is the whole recording; drag on it to choose a stretch.
 4. **The same windows on the map.** Shift+drag a rectangle on the map to select; their times show on the strip.
 
-**In more detail.** Windows in time is offered from the Standard layer. Mode 2: a few windows beyond the simulated support. The selection is the kit's: the map, the path and the strip share it. Selection works in every dimension.
+**In more detail.** Overview is the first preset of every layout. Mode 2: a few windows beyond the simulated support. The selection is the kit's: the map, the path and the strip share it. Selection works in every dimension.
 
 ## Information, parameters, configuration
 

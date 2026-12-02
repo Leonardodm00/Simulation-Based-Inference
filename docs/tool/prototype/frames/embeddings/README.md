@@ -11,7 +11,7 @@ The data are ILLUSTRATIVE: made by the seeded script `emb_data.py` (no simulator
 
 | File | What it is |
 |---|---|
-| `emb_data.py` | The seeded script (seed 20261201): the embeddings (E = 32; 800 held-out simulations; `culture_01`, 40 windows, the open recording; `culture_02`, 24 windows), the projections with three components or more (PCA, the contrast axes, t-SNE at perplexity 10, 20, 30, 40, 50), the model read from the kit's shared `placeholder_model.json` (23 parameters, GD11; no table of its own), for four examples; and the REFERENCE of every number at the default parameters, computed in Python. Writes `data/emb_data.json` and `data/emb_ref.json` under the output folder. |
+| `emb_data.py` | The seeded script (seed 20261201): the embeddings (E = 32; 800 held-out simulations; `culture_01`, 40 windows, the open recording; `culture_02`, 24 windows), the projections with three components or more (PCA, the contrast axes, t-SNE at perplexity 10, 20, 30, 40, 50 (the parameter accepts only these: `stepOnly`)), the model read from the kit's shared `placeholder_model.json` (23 parameters, GD11; no table of its own), for four examples; and the REFERENCE of every number at the default parameters, computed in Python. Writes `data/emb_data.json` and `data/emb_ref.json` under the output folder. |
 | `emb_layout.js` | `kitLayout(kit)`: seven panels (Map, Discrepancy test, Effective rank, Path in time, Nearest simulations, Witness, Null-referenced map), ten parameters under `embeddings.*`, five run steps that compute in the frame with the pipeline's estimators. |
 | `gen_emb.py` | Calls `kit_build.build` and writes `Embeddings.dc.html`. |
 | `make_tours.py` | Writes `embeddings.tours.json` and `embeddings.md`. |
@@ -60,13 +60,11 @@ layout's analysis of the embeddings, not the model's gate, and are named to matc
 - The map's tool "list" opens "Windows and their nearest simulations" beside it: the recording's windows (hover lights the
   point, a click selects the window on the map, the path and the navigator), the chosen window's nearest simulations, and
   "Show them on the map".
-- The null-referenced map draws the observed witness in units of its family-wise threshold (beyond +-1: beyond the
-  threshold): the kit's view draws no contour lines; the Z map of the pipeline's figure is described in the information.
-- The fidelity is given for 1, 2 and 3 dimensions (the first one, two, three axes) in the map's status popover and
-  information: the kit does not pass the panel's shown dimensions to a layout.
-- The view's range is taken from the points (kit_view.js `ranges`), not from the field or the density: where the windows
-  sit together (displaced in bulk) the witness opens zoomed onto them and its simulation-dense side is off screen until
-  one zooms out. Reported to the kit.
+- The null-referenced map draws the observed witness in units of its family-wise threshold, with the kit's contours at
+  -1 and +1 (the thresholds) and its colour bar; the Z map of the pipeline's figure is described in the information.
+- The fidelity is given first for what is shown (`S.viewState`: the dimension and the axes chosen; the variance they
+  hold, or t-SNE's trustworthiness on those axes), then for the first one, two and three axes.
+- The view's range covers the witness and null fields and the simulated density (kit da1cb70).
 - The four view panels keep their own shift, zoom and rotation (D-243): the layout shares no view object, range, key
   or camera between them (each spec's key starts with the panel's id); only the selection, the hover, the time window
   and the declared view options (the map's projection and colour, X9) are common. emb_check.js asserts it for every
