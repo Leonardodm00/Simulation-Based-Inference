@@ -194,3 +194,36 @@ function kitLayout(kit) {
   playback time strong and the marker at that time.
 - The status bar's fields, in order: what the layout works on, the span (with a navigator), the route, the run's
   state, the problems' count (when any); the spinner and "Computing" at the right end.
+
+## Added 2026-12-02 (2): a layout's tools, popovers, companions, and items 4 to 11
+
+Everything above stands unchanged; these fields only ADD to the interface (contract "GD2 / GD5 extended").
+
+| # | Field | Type | Meaning |
+|---|---|---|---|
+| 1 | `panel.tools` | `[{id, icon, label, pressed(S), opens: popoverId, do(kit)}]`, at most 3 | head buttons BEFORE the status icon, the kit's size and weight: title, [tools], status, information, parameters, more, Expand. `icon` is a name from the kit's set (`probe`, `regions`, `list`, `layers`, `info`, `params`, `flag`, ...) or an SVG path on 16 x 16 drawn at stroke 1.4. `pressed(S)` optional (default: its popover is open). Ids: `tool-<panel>-<id>`. |
+| 2 | `layout.popovers` | `[{id, title, width, tools, blocks}]` | opened by a tool; drawn by the kit BESIDE the panel the tool belongs to, never over its picture: to its right, or to its left when there is no room (over a neighbour, never pushing it); a popover opened from another popover's tool stands beside that one, further out, or on the panel's other side when there is no room. One backdrop: a click outside closes them all; Escape closes the top one; the focus returns to the tool. `tools` as in 1 (ids `tool-<popover>-<id>`); ids `lpop-<id>`, blocks `blk-<id>-<i>`. |
+| | block `canvas` | `{kind, height(S, w), draw(ctx, rect, S, D) -> hits, selects (default true), click(id, kit, e)}` | a panel's semantics: hover text, click selects (Shift toggles, Alt removes, empty clears), Shift+drag a rectangle (Alt on release removes), arrows walk the items, Enter selects |
+| | block `list` | `{kind, rows(S) -> [{id, color, name, value, hoverId, selectIds, onClick(kit, e)}]}` | a row: colour dot, name, value; hover and focus call `kit.hover(hoverId or id)`, leaving clears it; a click selects `selectIds` (Shift adds, Alt removes) unless `onClick` is given. Row ids `row-<popover>-<id>`. |
+| | block `actions` | `{kind, buttons: [{id, label, do(kit), dis(S), title}]}` | buttons (`act-<popover>-<id>`) |
+| | block `text` | `{kind, text(S)}` | one mono line (a count) |
+| 3 | `panel.companions` | `[popoverId]` | while the panel is EXPANDED these stand open beside its picture, the first at the right, the next to its left; the picture keeps the remaining width. The tools then show or hide them. |
+| 4 | `steps[].group`, `layout.stepGroups` | `stepGroups: [{id, name, links: [{label, href}]}]` | the Run card lists each group with "k of n done" and its links; the Run panel's checklist is grouped under the names with the links. Steps in no group fall under "Other steps". |
+| 5 | `more[].options[].dis(S)`, `title` | | a disabled option with its reason (the title) in "more" and in a card |
+| 6 | `panel.contentHeight(S, w)` | number | a drawn panel taller than its box scrolls inside itself: wheel, PageUp / PageDown, Home / End, a thin scrollbar of the kit; `draw` receives the whole height (`rect.y` is negative when scrolled); words within 12 px of the box's edges are not drawn; hit regions are only those visible |
+| 7 | param `kind: 'ids'` | `{id, name, kind: 'ids', noun, noun1, default: [], key}` | a list of ids: its row shows the count with its noun ("3 electrodes") and Clear; set by `kit.setParam(id, [...])` (duplicates dropped); written to the configuration as a JSON list; staleness as for any parameter |
+| 8 | `panel.feeds` | `[stepIds]` | a panel drawn from the data BEFORE any step (no "not run" ring: `draw` is always called; test `S.results[step]` inside it) and changed by those steps: the spiral while any of them computes; status and staleness follow them; "This result" once any has results. `panel.step` keeps its meaning; use one or the other. |
+| 9 | card row `{more: '<panelId>.<optId>'}`, `kit.setView(panelId, optId, v)`, `S.views[panelId][optId]` | | one view value, two places: the card shows that "more" option's control with its options and disabled reasons; either click sets the one value; every drawing, popover and card reads it from `S.views` |
+| 10 | `time.T`, `time.def` (and `activity`, `marks`) as functions | `function (S0)`; `S0 = {params, results, data, example, subject}` | read wherever the kit reads them (navigator, `kit.setTime`, status bar); the window is clamped to the current T and kept per subject |
+| 11 | `topbar.subject` | `{name, default, options: [{id, name}]}` | the recording (or model) the layout works on: the kit's chooser in the top bar (`subject-chooser`), `S.subject`; a step's `compute` receives it as its fifth argument; results, their parameters and the time window are kept PER SUBJECT (switching keeps the other's results; the panels show the chosen one's state). `example` stays for the illustrative well / badly specified switch; a layout that used it to choose recordings moves to `subject`. |
+
+What changed in the existing behaviour (no interface change): a panel with `selects: true` and no `click` now selects
+its hit ids on a click (Shift toggles, Alt removes, an empty click clears), as the contract's point 2 asks of a canvas
+block; `compute` receives a fifth argument (the subject, or null); the kit's own popovers are unchanged.
+
+The demo shows each: the rate panel `feeds` the step "Summaries" and carries the tool "Probe: pick electrodes" with
+the popover "Probe" (canvas, count, All / Clear / Invert / Exclude, its own tool "Regions") and the popover "Regions"
+(list), both its companions when expanded; the parameter "Excluded by hand" (`ids`); the step groups "Preprocessing"
+and "Analysis" with the link "Neuronal dynamics"; "Between bursts" disabled in the histogram's "more"; the card "Map"
+showing two "more" options; the panel "Windows, one row each" scrolling; two recordings, culture_01 (60 s) and
+culture_02 (40 s), with T from the subject. Preset "Probe and rows".

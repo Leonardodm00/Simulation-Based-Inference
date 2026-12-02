@@ -4,11 +4,14 @@
 function kitLayout(kit) {
   var D = kit.data, Dr = kit.draw();
   // ---------------------------------------------------------------- computations (run by the steps, never by a drawing)
-  function intervals() { var e = D.events, out = []; for (var i = 1; i < e.length; i++) out.push(1000 * (e[i] - e[i - 1])); return out; }
+  // two subjects (added 2026-12-02 (2)): culture_02 is the demo's second recording, 40 s long (the first 40 s of the same planted train)
+  function TT(subj) { return subj === 'c2' ? 40 : D.T; }
+  function actOf(subj) { return D.act.slice(0, Math.round(TT(subj) / D.dt)); }
+  function intervals(subj) { var e = D.events.filter(function (t) { return t < TT(subj); }), out = []; for (var i = 1; i < e.length; i++) out.push(1000 * (e[i] - e[i - 1])); return out; }
   function histogram(v, bins) { var lo = 0, hi = 400, ed = [], c = []; for (var i = 0; i <= bins; i++) ed.push(lo + (hi - lo) * i / bins); for (i = 0; i < bins; i++) c.push(0);
     v.forEach(function (x) { var k = Math.floor((x - lo) / (hi - lo) * bins); if (k >= 0 && k < bins) c[k]++; }); return { edges: ed, counts: c, n: v.length, over: v.filter(function (x) { return x >= hi; }).length }; }
-  function rateCurve(sm, level) { var dt = D.dt, n = D.act.length, xs = [], ys = [], lo = [], hi = [], z = { '0.9': 1.645, '0.95': 1.96, '0.99': 2.576 }[String(level)], half = Math.ceil(3 * sm / dt);
-    for (var i = 0; i < n; i++) { var s = 0, w = 0; for (var k = -half; k <= half; k++) { var j = i + k; if (j < 0 || j >= n) continue; var g = Math.exp(-0.5 * Math.pow(k * dt / sm, 2)); s += g * D.act[j]; w += g; }
+  function rateCurve(sm, level, subj) { var act = actOf(subj), dt = D.dt, n = act.length, xs = [], ys = [], lo = [], hi = [], z = { '0.9': 1.645, '0.95': 1.96, '0.99': 2.576 }[String(level)], half = Math.ceil(3 * sm / dt);
+    for (var i = 0; i < n; i++) { var s = 0, w = 0; for (var k = -half; k <= half; k++) { var j = i + k; if (j < 0 || j >= n) continue; var g = Math.exp(-0.5 * Math.pow(k * dt / sm, 2)); s += g * act[j]; w += g; }
       var cnt = s / w, r = cnt / dt, neff = w * w / (function () { var q = 0; for (var k2 = -half; k2 <= half; k2++) { var j2 = i + k2; if (j2 >= 0 && j2 < n) q += Math.exp(-Math.pow(k2 * dt / sm, 2)); } return q; })();
       var se = Math.sqrt(Math.max(cnt, 0.5) / neff) / dt; xs.push((i + 0.5) * dt); ys.push(r); lo.push(Math.max(0, r - z * se)); hi.push(r + z * se); }
     return { xs: xs, ys: ys, lo: lo, hi: hi, level: level }; }
@@ -17,9 +20,26 @@ function kitLayout(kit) {
     for (j = 0; j < p; j++) { var q = 0; for (i = 0; i < n; i++) q += Math.pow(Dw[i][j] - mu[j], 2); sd.push(Math.sqrt(q / (n - 1))); }
     for (j = 0; j < p; j++) { m.push([]); for (k = 0; k < p; k++) { var c = 0; for (i = 0; i < n; i++) c += (Dw[i][j] - mu[j]) * (Dw[i][k] - mu[k]); m[j].push(c / (n - 1) / (sd[j] * sd[k])); } } return m; }
   var GROUPS = ['subregion 1', 'subregion 2', 'subregion 3'];
+  // added 2026-12-02 (2): a small probe, 8 x 8 electrodes; subregions by quadrant (column 1 in none); statuses planted
+  var EL = []; (function () { var exc = [10, 27], low = [5, 40, 47, 58]; for (var r = 0; r < 8; r++) for (var c = 0; c < 8; c++) { var n = r * 8 + c + 1;
+    EL.push({ id: 'e' + n, n: n, r: r, c: c, reg: c === 0 ? 0 : 1 + (r >= 4 ? 2 : 0) + (c >= 4 ? 1 : 0), st0: exc.indexOf(n) >= 0 ? 'excluded' : low.indexOf(n) >= 0 ? 'below' : 'analysed' }); } })();
+  function stOf(S, e) { return (S.params.excluded || []).indexOf(e.id) >= 0 ? 'excluded' : e.st0; }
+  var STN = { analysed: 'analysed', excluded: 'excluded by hand', below: 'below the rate threshold' };
+  function stCol(C, st) { return st === 'analysed' ? C.ok : st === 'excluded' ? C.flag : C.muted; }
+  function drawProbe(ctx, r, S) { var C = S.C, rc = C.cat(4), side = Math.min(r.w - 16, r.h - 16), cell = side / 8, x0 = r.x + (r.w - side) / 2, y0 = r.y + (r.h - side) / 2, rad = Math.min(cell * 0.32, 9), hits = [];
+    EL.forEach(function (e) { var x = x0 + (e.c + 0.5) * cell, y = y0 + (e.r + 0.5) * cell, hovReg = S.hov === 'r' + e.reg;
+      if (hovReg) { ctx.fillStyle = C.sel; ctx.beginPath(); ctx.arc(x, y, rad + 5, 0, 6.2832); ctx.fill(); }
+      ctx.fillStyle = e.reg ? rc[e.reg - 1] : C.surface; ctx.beginPath(); ctx.arc(x, y, rad, 0, 6.2832); ctx.fill();
+      ctx.strokeStyle = stCol(C, stOf(S, e)); ctx.lineWidth = 1.5; ctx.stroke();
+      if (S.sel[e.id] || S.hov === e.id) { ctx.strokeStyle = C.ink; ctx.lineWidth = 2.2; ctx.beginPath(); ctx.arc(x, y, rad + 3, 0, 6.2832); ctx.stroke(); }
+      hits.push({ x0: x - cell / 2, x1: x + cell / 2, y0: y - cell / 2, y1: y + cell / 2, id: e.id, text: 'electrode ' + e.n + ' \u00b7 ' + (e.reg ? 'subregion ' + e.reg : 'no subregion') + ' \u00b7 ' + STN[stOf(S, e)] }); });
+    return hits; }
+  function probeLegend(S) { var rc = S.C.cat(4); return [1, 2, 3, 4].map(function (k) { return { name: 'subregion ' + k, color: rc[k - 1], id: 'r' + k }; })
+    .concat([{ name: 'analysed', color: S.C.ok, form: 'line' }, { name: 'excluded', color: S.C.flag, form: 'line' }, { name: 'below threshold', color: S.C.muted, form: 'line' }]); }
+  function nSel(S) { return EL.filter(function (e) { return S.sel[e.id]; }).length; }
   return {
     id: 'kitdemo', name: 'Kit demo', section: 'demo', configPath: 'project/sbitool.json',
-    topbar: { items: [{ text: 'culture_01', title: 'The recording', tour: 'rec-name' }, { text: 'model_demo', title: 'The model', tour: 'model-name' }], links: [{ label: 'Processing', href: 'Processing.dc.html', title: 'The Processing layout' }] },
+    topbar: { subject: { name: 'Recording', default: 'c1', options: [{ id: 'c1', name: 'culture_01' }, { id: 'c2', name: 'culture_02' }] }, items: [{ text: 'model_demo', title: 'The model', tour: 'model-name' }], links: [{ label: 'Processing', href: 'Processing.dc.html', title: 'The Processing layout' }] },
     // GD11: the names are data of the loaded model; these are placeholders in a simulator's style
     model: { name: 'model_demo', placeholder: true, parameters: [
       { id: 'g_AMPA', name: 'g_AMPA', symbol: 'g_{AMPA}', unit: 'nS', range: [0.1, 2.0] }, { id: 'g_NMDA', name: 'g_NMDA', symbol: 'g_{NMDA}', unit: 'nS', range: [0.05, 1.0] },
@@ -29,22 +49,37 @@ function kitLayout(kit) {
       { id: 'bins', name: 'Bins', unit: '', kind: 'int', range: [5, 120], default: 30, step: 1, key: 'demo.intervals.bins' },
       { id: 'smooth', name: 'Smoothing width', unit: 's', kind: 'float', range: [0.1, 10], default: 1.0, step: 0.1, key: 'demo.rate.smoothing_s' },
       { id: 'level', name: 'Band level', unit: '', kind: 'choice', options: [{ v: 0.9, label: '90 %' }, { v: 0.95, label: '95 %' }, { v: 0.99, label: '99 %' }], default: 0.95, key: 'demo.rate.band_level' },
+      { id: 'excluded', name: 'Excluded by hand', unit: '', kind: 'ids', noun: 'electrodes', noun1: 'electrode', default: [], key: 'demo.probe.excluded' },
       { id: 'standardise', name: 'Standardise the features', unit: '', kind: 'bool', default: true, key: 'demo.embedding.standardise' }],
     steps: [
-      { id: 'summaries', name: 'Summaries', needs: [], params: ['bins', 'smooth', 'level'], route: 'both', ms: 1600,
-        compute: function (P) { return { hist: histogram(intervals(), P.bins), rate: rateCurve(P.smooth, P.level), corr: corr(D.draws) }; } },
-      { id: 'embedding', name: 'Embedding', needs: ['summaries'], params: ['standardise'], route: 'both', ms: 1800,
+      { id: 'summaries', name: 'Summaries', group: 'prep', needs: [], params: ['bins', 'smooth', 'level'], route: 'both', ms: 1600,
+        compute: function (P, data, res, ex, subj) { return { hist: histogram(intervals(subj), P.bins), rate: rateCurve(P.smooth, P.level, subj), corr: corr(D.draws) }; } },
+      { id: 'embedding', name: 'Embedding', group: 'an', needs: ['summaries'], params: ['standardise'], route: 'both', ms: 1800,
         compute: function (P) { return D.pca[P.standardise ? 'std' : 'centred']; } }],
+    stepGroups: [{ id: 'prep', name: 'Preprocessing', links: [] }, { id: 'an', name: 'Analysis', links: [{ label: 'Neuronal dynamics', href: 'Dynamics.dc.html' }] }],
+    popovers: [
+      { id: 'probe-pick', title: 'Probe', width: 300, tools: [{ id: 'regions', icon: 'regions', label: 'Regions', opens: 'regions' }],
+        blocks: [{ kind: 'canvas', height: function (S, w) { return Math.round(w * 0.92); }, draw: function (ctx, r, S) { return drawProbe(ctx, r, S); }, selects: true },
+          { kind: 'text', text: function (S) { return nSel(S) + ' of ' + EL.length + ' electrodes selected'; } },
+          { kind: 'actions', buttons: [{ id: 'all', label: 'All', do: function (k) { k.select(EL.map(function (e) { return e.id; }), 'add'); } },
+            { id: 'clear', label: 'Clear', do: function (k) { k.select(EL.map(function (e) { return e.id; }), 'remove'); }, dis: function (S) { return !nSel(S); } },
+            { id: 'invert', label: 'Invert', do: function (k) { k.select(EL.map(function (e) { return e.id; }), 'toggle'); } },
+            { id: 'exclude', label: 'Exclude', title: 'Exclude the selected electrodes by hand', dis: function (S) { return !nSel(S); }, do: function (k) { var S = k.state(), cur = (S.params.excluded || []).slice(); EL.forEach(function (e) { if (S.sel[e.id] && cur.indexOf(e.id) < 0) cur.push(e.id); }); k.setParam('excluded', cur); } }] }] },
+      { id: 'regions', title: 'Regions', width: 220,
+        blocks: [{ kind: 'list', rows: function (S) { var rc = S.C.cat(4); return [1, 2, 3, 4].map(function (k) { var ids = EL.filter(function (e) { return e.reg === k; }).map(function (e) { return e.id; });
+            return { id: 'r' + k, color: rc[k - 1], name: 'Subregion ' + k, value: ids.length + ' electrodes', hoverId: 'r' + k, selectIds: ids }; })
+          .concat([{ id: 'r0', color: S.C.surface, name: 'In no subregion', value: EL.filter(function (e) { return !e.reg; }).length + ' electrodes', hoverId: 'r0', selectIds: EL.filter(function (e) { return !e.reg; }).map(function (e) { return e.id; }) }]); } }] }],
     presets: [
       { id: 'overview', title: 'Overview', arrangement: 'side2-two', slots: { s1: 'hist', s2: 'corr', s3: 'cloud', s4: 'rate' } },
       { id: 'space', title: 'The space', arrangement: 'side-two', slots: { s1: 'corr', s2: 'cloud', s3: 'rate' }, dims: { cloud: 3 } },
-      { id: 'single', title: 'One picture', min: 1, arrangement: 'one', slots: { s1: 'cloud' } }],
+      { id: 'single', title: 'One picture', min: 1, arrangement: 'one', slots: { s1: 'cloud' } },
+      { id: 'tools', title: 'Probe and rows', arrangement: 'side2-two', slots: { s1: 'probe', s2: 'stack', s3: 'cloud', s4: 'rate' } }],
     example: null,
-    time: { T: D.T, unit: 's', def: [0, D.T], minLen: 0.005, play: true,
-      activity: function () { return D.act; },
+    time: { T: function (S) { return TT(S.subject); }, unit: 's', def: function (S) { return [0, TT(S.subject)]; }, minLen: 0.005, play: true,
+      activity: function (S) { return actOf(S.subject); },
       kinds: { window: { color: function (C) { return C.accent2; } }, burst: { color: function (C) { return C.accent3; } } },
-      marks: function () { return D.windows.map(function (w, i) { return { id: 'w' + (i + 1), t0: w[0], t1: w[1], kind: 'window', name: 'window ' + (i + 1) }; })
-        .concat(D.bursts.map(function (b, i) { return { id: 'b' + (i + 1), t0: b[0], t1: b[1], kind: 'burst', name: 'burst ' + (i + 1) }; })); } },
+      marks: function (S) { var T = TT(S.subject); return D.windows.filter(function (w) { return w[1] <= T; }).map(function (w, i) { return { id: 'w' + (i + 1), t0: w[0], t1: w[1], kind: 'window', name: 'window ' + (i + 1) }; })
+        .concat(D.bursts.filter(function (b) { return b[1] <= T; }).map(function (b, i) { return { id: 'b' + (i + 1), t0: b[0], t1: b[1], kind: 'burst', name: 'burst ' + (i + 1) }; })); } },
     problems: function (S) { var out = [], P = S.params;
       if (P.smooth < 0.5) out.push({ id: 'smooth-narrow', severity: 'refuse', name: 'Smoothing too narrow', line: 'narrower than two bins of the rate', cause: 'smooth',
         what: 'The smoothing width is ' + P.smooth.toFixed(1) + ' s; the rate is counted in bins of ' + D.dt + ' s, and the estimator needs at least two bins under the kernel.',
@@ -54,7 +89,8 @@ function kitLayout(kit) {
       return out; },
     panels: [
       { id: 'hist', title: 'Intervals between events', shape: 'free', step: 'summaries', params: ['bins'],
-        more: [{ id: 'curve', name: 'Density curve', options: [{ v: true, label: 'Shown' }, { v: false, label: 'Hidden' }], default: true }],
+        more: [{ id: 'curve', name: 'Density curve', options: [{ v: true, label: 'Shown' }, { v: false, label: 'Hidden' }], default: true },
+          { id: 'which', name: 'Intervals', options: [{ v: 'events', label: 'Between events' }, { v: 'bursts', label: 'Between bursts', dis: function () { return true; }, title: 'Needs a burst detection step, which this layout does not have' }], default: 'events' }],
         draw: function (ctx, r, S, Dd) { var H = S.results.summaries.hist, curve = null;
           if (S.view.curve) { var all = intervals().filter(function (x) { return x < 400; }), k = Dd.kde(all, 0, 400, 120), bw = 400 / H.counts.length; curve = { x: k.x, y: k.y.map(function (v) { return v * all.length * bw; }) }; }
           return Dd.hist(ctx, r, S, { counts: H.counts, edges: H.edges, color: S.C.accent, x: { name: 'interval', unit: 'ms' }, curve: curve }); },
@@ -64,9 +100,11 @@ function kitLayout(kit) {
           read: ['A peak at short intervals with a long tail is the mark of bursts; a single broad hump of regular firing.', 'Too few bins hide the peak; too many make the counts noisy (the advice in Problems).', 'It cannot tell where in the recording the intervals come from: the rate panel does.'],
           estimator: 'counts per bin; the curve is a Gaussian kernel density (Scott\u2019s bandwidth) scaled to the counts', code: 'demo_layout.js histogram()', keys: 'summaries.hist.edges, counts, n',
           sources: [{ tag: 'own', text: 'The demo\u2019s own illustration of a histogram with a binning parameter.' }] } },
-      { id: 'rate', title: 'Event rate', shape: 'wide', step: 'summaries', params: ['smooth', 'level'],
-        legend: function (S) { return [{ name: 'rate', color: S.C.accent, form: 'line' }, { name: (100 * S.results.summaries.rate.level).toFixed(0) + ' % band', color: S.C.accent, form: 'band' }]; },
-        draw: function (ctx, r, S, Dd) { var R = S.results.summaries.rate, T = S.time, i0 = 0, i1 = R.xs.length; while (i0 < R.xs.length - 2 && R.xs[i0 + 1] < T.a) i0++; while (i1 > i0 + 2 && R.xs[i1 - 2] > T.b) i1--;
+      { id: 'rate', title: 'Event rate', shape: 'wide', feeds: ['summaries'], params: ['smooth', 'level', 'excluded'],
+        tools: [{ id: 'pick', icon: 'probe', label: 'Probe: pick electrodes', opens: 'probe-pick' }], companions: ['probe-pick', 'regions'],
+        count: function (S) { var n = nSel(S); return n ? n + ' electrodes' : null; },
+        legend: function (S) { return S.results.summaries ? [{ name: 'rate', color: S.C.accent, form: 'line' }, { name: (100 * S.results.summaries.rate.level).toFixed(0) + ' % band', color: S.C.accent, form: 'band' }] : [{ name: 'rate per bin of ' + D.dt + ' s', color: S.C.accent, form: 'line' }]; },
+        draw: function (ctx, r, S, Dd) { var R = S.results.summaries ? S.results.summaries.rate : (function () { var a = actOf(S.subject); return { xs: a.map(function (c, i) { return (i + 0.5) * D.dt; }), ys: a.map(function (c) { return c / D.dt; }), lo: a.map(function (c) { return c / D.dt; }), hi: a.map(function (c) { return c / D.dt; }) }; })(), T = S.time, i0 = 0, i1 = R.xs.length; while (i0 < R.xs.length - 2 && R.xs[i0 + 1] < T.a) i0++; while (i1 > i0 + 2 && R.xs[i1 - 2] > T.b) i1--;
           var sl = function (a) { return a.slice(i0, i1); };
           return Dd.curveBand(ctx, r, S, { xs: sl(R.xs), ys: sl(R.ys), lo: sl(R.lo), hi: sl(R.hi), color: S.C.accent, x: { name: 'time', unit: 's' }, y: { name: 'rate', unit: 'events/s', lo: 0 } }); },
         info: { result: function (S) { var R = S.results.summaries.rate, m = 0, t = 0; R.ys.forEach(function (v, i) { if (v > m) { m = v; t = R.xs[i]; } }); return 'The rate peaks at ' + m.toFixed(1) + ' events/s near ' + t.toFixed(1) + ' s, smoothed over ' + S.ran.summaries.params.smooth.toFixed(1) + ' s.'; },
@@ -74,7 +112,7 @@ function kitLayout(kit) {
           read: ['Bursts are the stretches where the curve rises well above its band elsewhere.', 'A wide band means few events under the kernel: widen the smoothing.', 'The band is for the counting noise only, not for differences between recordings.'],
           sources: [{ tag: 'own', text: 'The demo\u2019s own illustration of a curve with its band.' }] } },
       { id: 'cloud', title: 'Windows in the summary space', shape: 'free', step: 'embedding', params: ['standardise'], dim: 3, nav: 'full', selects: true,
-        count: function (S) { var n = Object.keys(S.sel).length; return n ? n + ' selected' : null; },
+        count: function (S) { var n = Object.keys(S.sel).filter(function (k) { return k[0] !== 'e'; }).length; return n ? n + ' selected' : null; },
         more: [{ id: 'sim', name: 'Simulated density', options: [{ v: true, label: 'Shown' }, { v: false, label: 'Hidden' }], default: true },
           { id: 'field', name: 'Field', options: [{ v: 'none', label: 'None' }, { v: 'diff', label: 'Simulated minus real' }], default: 'none' },
           { id: 'path', name: 'Path in time', options: [{ v: true, label: 'Shown' }, { v: false, label: 'Hidden' }], default: true }],
@@ -99,9 +137,24 @@ function kitLayout(kit) {
         info: { result: function (S) { var m = S.results.summaries.corr, n = 0; for (var i = 0; i < m.length; i++) for (var j = i + 1; j < m.length; j++) if (Math.abs(m[i][j]) >= 0.5) n++; return n + ' of ' + (m.length * (m.length - 1) / 2) + ' pairs have |r| of 0.5 or more.'; },
           what: { plain: 'How strongly each pair of the model\u2019s parameters moves together across the posterior\u2019s draws.', formal: 'r_{jk} = cov(theta_{j}, theta_{k}) / (sd_{j} sd_{k}) over the draws; blue negative, brown positive, the neutral midpoint at 0.' },
           read: ['A strong correlation means the data fix a combination of two parameters, not each alone.', 'Weak correlations do not mean independence beyond the linear.'],
-          sources: [{ tag: 'kb', text: 'Goncalves et al. 2020, eLife, Fig. 6a-b (pairwise structure of posteriors).' }] } }],
+          sources: [{ tag: 'kb', text: 'Goncalves et al. 2020, eLife, Fig. 6a-b (pairwise structure of posteriors).' }] } },
+      { id: 'probe', title: 'Probe', shape: 'square', selects: true,
+        count: function (S) { var n = nSel(S); return n ? n + ' selected' : null; },
+        legend: probeLegend, draw: function (ctx, r, S) { return drawProbe(ctx, r, S); },
+        info: { what: { plain: 'The electrodes of the probe, coloured by subregion; the outline is the electrode\u2019s status. Click to select, Shift to add, Alt to remove, Shift+drag a rectangle.' },
+          read: ['Selected electrodes carry the thick ring; hovering a subregion in Regions lights its electrodes.'], sources: [{ tag: 'own', text: 'The demo\u2019s planted probe.' }] } },
+      { id: 'stack', title: 'Windows, one row each', shape: 'free',
+        contentHeight: function (S) { return D.windows.filter(function (w) { return w[1] <= TT(S.subject); }).length * 74 + 44; },
+        draw: function (ctx, r, S, Dd) { var hits = [], WS = D.windows.filter(function (w) { return w[1] <= TT(S.subject); }), n = WS.length, per = 5 / D.dt;
+          WS.forEach(function (w, i) { var a = Math.round(w[0] / D.dt), seg = D.act.slice(a, a + per).map(function (c) { return c / D.dt; }), mx = Math.max(4, Math.max.apply(null, seg)), last = i === n - 1;
+            var row = { x: r.x, y: r.y + 6 + i * 74, w: r.w, h: last ? 74 + 36 : 74 }, p = Dd.plot(row, { top: 20, bottom: last ? 36 : 14, left: 50, right: 12 });
+            var A = Dd.axes(ctx, p, { x: last ? { lo: 0, hi: 5, name: 'time in the window', unit: 's' } : null, y: { lo: 0, hi: mx, name: 'window ' + (i + 1) + ', rate', unit: 'events/s', ticks: [0, Math.round(mx / 2), Math.round(mx)] } }, S);
+            ctx.strokeStyle = S.C.accent; ctx.lineWidth = 1.4; ctx.beginPath(); seg.forEach(function (v, k) { var x = p.x + (k + 0.5) / per * p.w, y = A.sy(v); if (k) ctx.lineTo(x, y); else ctx.moveTo(x, y); }); ctx.stroke();
+            hits.push({ x0: r.x, x1: r.x + r.w, y0: row.y, y1: row.y + 74, id: 'w' + (i + 1), text: 'window ' + (i + 1) + ': peak ' + Math.max.apply(null, seg).toFixed(0) + ' events/s' }); });
+          return hits; },
+        info: { what: { plain: 'One row per window: its event rate in bins of ' + D.dt + ' s. The panel scrolls inside itself.' }, read: ['Rows with tall peaks are the bursts\u2019 windows.'], sources: [{ tag: 'own', text: 'The demo\u2019s planted recording.' }] } }],
     railPages: [{ id: 'data', title: 'Data', rows: function () { return [{ head: true, k: 'The recording' }, { k: 'file', v: 'culture_01' }, { k: 'duration', v: D.T + ' s' }, { k: 'events', v: D.events.length }, { head: true, k: 'The windows' }, { k: 'length', v: '5 s' }, { k: 'count', v: D.windows.length }]; } }],
-    cards: [],
+    cards: [{ id: 'map', title: 'Map', rows: function () { return [{ more: 'cloud.sim' }, { more: 'hist.which' }]; } }],
     tourDo: { runLocal: function (k, c) { c._runGo(); } }, tourOk: { ran: function (S) { return 'summaries' in S.results; } }
   };
 }
