@@ -84,6 +84,14 @@ def markup():
     return m
 
 
+def placeholder_model(n=None):
+    """The ONE placeholder model of the frames (placeholder_model.json; D-241): every layout shows these names. A layout
+    with fewer parameters takes the first n."""
+    M = json.load(open(KIT + 'placeholder_model.json', encoding='utf8'))
+    M = {'name': M['name'], 'placeholder': True, 'parameters': M['parameters'][:n] if n else M['parameters']}
+    return M
+
+
 def script(layout_js, data, tours):
     parts = ['var KIT_PALS = %s;' % jdump(json.load(open(SHARED + 'palettes.json', encoding='utf8'))),
              'var KIT_COLORS = %s;' % jdump(json.load(open(KIT + 'kit_colors.json', encoding='utf8'))),

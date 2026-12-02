@@ -1,0 +1,395 @@
+// The Network diagnostics layout on the kit (contract V15 with GD0-GD11; D-238 item 4, D-239, D-240, D-241). The checks
+// of the two networks of a model, the encoder and the NPE, on simulations held out from training; it needs only the
+// model. Everything here is CONTENT: what each panel draws, its information, its parameters, the run's steps and the
+// presets; the shell is the kit's. The data (diag_data.py, seeded, illustrative) hold the pipeline estimators' primary
+// outputs (HPD levels, ranks, TARP fractions, quantiles, contraction, eigenvalues, the replicate statistic, the
+// encoder's spectrum and components) for each held-out set, example and number of draws; the steps turn them into
+// curves, bands, counts and readings with the parameters' values; the drawings only place what the steps computed.
+// The NPE / Encoder grouping is the panels' order and the presets (GD2: no heading with text).
+function kitLayout(kit) {
+  var D = kit.data, MOD = D.model, GRID = [];
+  for (var gi = 0; gi <= 50; gi++) GRID.push(gi / 50);
+  // ---------------------------------------------------------------- computations used by the steps
+  function dkw(n, level) { return Math.sqrt(Math.log(2 / (1 - level)) / (2 * n)); }          // simultaneous ECDF band (DKW)
+  function binomPpf(q, n, p) { var cdf = 0, lp = n * Math.log(1 - p); for (var k = 0; k <= n; k++) { if (k > 0) lp += Math.log((n - k + 1) / k) + Math.log(p / (1 - p)); cdf += Math.exp(lp); if (cdf >= q - 1e-12) return k; } return n; }
+  function ecdfOn(v) { var s = v.slice().sort(function (a, b) { return a - b; }), j = 0, out = []; GRID.forEach(function (g) { while (j < s.length && s[j] <= g + 1e-12) j++; out.push(j / s.length); }); return out; }
+  function maxDev(curve) { var m = 0; curve.forEach(function (c, i) { m = Math.max(m, Math.abs(c - GRID[i])); }); return m; }
+  function meanDev(curve) { var s = 0; curve.forEach(function (c, i) { s += c - GRID[i]; }); return s / curve.length; }
+  function median(v) { var s = v.slice().sort(function (a, b) { return a - b; }), n = s.length; return n % 2 ? s[(n - 1) / 2] : 0.5 * (s[n / 2 - 1] + s[n / 2]); }
+  function caseOf(P, ex) { return D.cases[P.split + '/' + ex + '/' + P.draws]; }
+  function pct(v) { return Math.round(100 * v) + ' %'; }
+  function f(v, d) { return (Math.abs(v) < 0.5 * Math.pow(10, -d) ? 0 : v).toFixed(d); }
+  function phys(k, u) { var r = MOD.parameters[k].range; return r[0] + u * (r[1] - r[0]); }
+  function unitOf(k) { return MOD.parameters[k].unit || ''; }
+  // the shape of a failed rank test, named by the pipeline's rule (npe_diagnostics._rank_uniformity) on mid-rank fractions
+  function shapeOf(mf, ce) { return mf < 0.40 ? 'biased high' : mf > 0.60 ? 'biased low' : ce > 0.27 ? 'too narrow' : ce < 0.23 ? 'too broad' : 'not uniform'; }
+  function sbcOf(c, P) {
+    var N = c.ranks[0].length, S = c.S, B = P.sbc_bins, out = { S: S, N: N, B: B, level: P.sbc_level, eps: dkw(N, P.sbc_level), lo: binomPpf((1 - P.sbc_level) / 2, N, 1 / B), hi: binomPpf(1 - (1 - P.sbc_level) / 2, N, 1 / B),
+      epsFam: Math.sqrt(Math.log(2 * D.P / (1 - P.sbc_family)) / (2 * N)), famLevel: P.sbc_family, per: [] };
+    c.ranks.forEach(function (r) {
+      var u = r.map(function (x) { return (x + 0.5) / (S + 1); }).sort(function (a, b) { return a - b; }), Dm = 0, pts = [], j = 0, mf = 0, ce = 0, h = [];
+      u.forEach(function (x, i) { Dm = Math.max(Dm, (i + 1) / N - x, x - i / N); ce += Math.abs(x - 0.5) / N; });
+      r.forEach(function (x) { mf += x / N / S; });
+      for (var g = 0; g <= 100; g++) { var x = g / 100; while (j < N && u[j] <= x) j++; pts.push([x, j / N - x]); }
+      for (var b = 0; b < B; b++) h.push(0); r.forEach(function (x) { h[Math.floor(x * B / (S + 1))]++; });
+      out.per.push({ D: Dm, out: Dm > out.eps, fam: Dm > out.epsFam, mf: mf, ce: ce, shape: shapeOf(mf, ce), steps: pts, counts: h });
+    });
+    out.nOut = out.per.filter(function (q) { return q.out; }).length; out.nFam = out.per.filter(function (q) { return q.fam; }).length;
+    return out;
+  }
+  // the parameter in focus: the selected one (a click on the SBC overview or a row of the list "Parameters"), else the
+  // parameter the classes are made of
+  function chosen(S) { var ids = Object.keys(S.sel || {}).filter(function (i) { return /^par:/.test(i); }); return ids.length ? +ids[ids.length - 1].slice(4) : D.k0; }
+  var LIST_TOOL = { id: 'params', icon: 'list', label: 'Parameter in focus', opens: 'paramlist' };
+  var WHY_RUN = { tag: 'docs', text: 'The project\u2019s deck pack, G.6: the search\u2019s objective is the held-out NLL; the curves are what the removed Training step showed (RESULTS_LAYOUTS_WHAT_TO_SHOW.md, section 1).' };
+  var SRC_COV = [{ tag: 'kb', text: 'Deistler et al., Simulation-based inference: a practical guide, sec. 3.4, Fig. 7c, App. A5.' }, { tag: 'kb', text: 'Hermans et al., A trust crisis in simulation-based inference (coverage as the criterion; ensembles more reliable).' }, { tag: 'docs', text: 'hpc/npe_diagnostics.py expected_coverage; hpc/npe_local.py hpd_values.' }];
+  var SRC_SBC = [{ tag: 'kb', text: 'Deistler et al., practical guide, Fig. 7c, App. A5.' }, { tag: 'abstract', text: 'Modrak et al. 2025, Bayesian Analysis, doi:10.1214/23-ba1404: the choice of test quantities changes what SBC can detect; the prior passes plain SBC (abstract only).' }, { tag: 'docs', text: 'hpc/npe_diagnostics.py simulation_based_calibration and _rank_uniformity (the names of the shapes).' }];
+  var nets = function (S) { return S.C.cat(D.M); };
+  return {
+    id: 'diagnostics', name: 'Network diagnostics', section: 'diagnostics', configPath: 'project/sbitool.json',
+    topbar: { items: [{ text: MOD.name, title: 'The model file', tour: 'model-name' }], links: [] },
+    model: MOD,
+    example: { name: 'Example', default: 'calibrated', options: [{ id: 'calibrated', label: 'well calibrated' }, { id: 'overconfident', label: 'overconfident' }, { id: 'biased', label: 'biased' }] },
+    // GD4 / GD7: every parameter of a computation, with its key (all proposed: the pipeline's schema has no diagnostics section)
+    params: [
+      { id: 'split', name: 'Held-out set', unit: '', kind: 'choice', options: [{ v: 'test', label: 'test split' }, { v: 'calibration', label: 'calibration split' }], default: 'test', key: 'diagnostics.heldout.set' },
+      { id: 'draws', name: 'Posterior draws per observation', unit: 'draws', kind: 'choice', options: [{ v: 50, label: '50' }, { v: 100, label: '100' }], default: 100, key: 'diagnostics.draws.per_observation' },
+      { id: 'cov_level', name: 'Coverage band level', unit: '', kind: 'choice', options: [{ v: 0.9, label: '90 %' }, { v: 0.95, label: '95 %' }, { v: 0.99, label: '99 %' }], default: 0.95, key: 'diagnostics.coverage.band_level' },
+      { id: 'sbc_bins', name: 'Rank histogram bins', unit: '', kind: 'int', range: [5, 40], step: 1, default: 10, key: 'diagnostics.sbc.bins' },
+      { id: 'sbc_level', name: 'SBC band level', unit: '', kind: 'choice', options: [{ v: 0.95, label: '95 %' }, { v: 0.99, label: '99 %' }], default: 0.99, key: 'diagnostics.sbc.band_level' },
+      { id: 'sbc_family', name: 'Family level (all parameters)', unit: '', kind: 'choice', options: [{ v: 0.9, label: '90 %' }, { v: 0.95, label: '95 %' }, { v: 0.99, label: '99 %' }], default: 0.95, key: 'diagnostics.sbc.family_level' },
+      { id: 'tarp_level', name: 'TARP band level', unit: '', kind: 'choice', options: [{ v: 0.9, label: '90 %' }, { v: 0.95, label: '95 %' }, { v: 0.99, label: '99 %' }], default: 0.95, key: 'diagnostics.tarp.band_level' },
+      { id: 'con_thr', name: 'Informed above', unit: '', kind: 'float', range: [0, 0.5], step: 0.01, default: 0.05, key: 'diagnostics.contraction.threshold' },
+      { id: 'lct_k', name: 'Neighbours of the local check', unit: '', kind: 'int', range: [10, 100], step: 1, default: 50, key: 'diagnostics.local.n_neighbors' },
+      { id: 'lct_level', name: 'Local band level', unit: '', kind: 'choice', options: [{ v: 0.9, label: '90 %' }, { v: 0.95, label: '95 %' }, { v: 0.99, label: '99 %' }], default: 0.95, key: 'diagnostics.local.band_level' },
+      { id: 'var_frac', name: 'Share of variance to reach', unit: '', kind: 'float', range: [0.5, 0.99], step: 0.01, default: 0.9, key: 'diagnostics.embedding.variance_fraction' },
+      { id: 'info_thr', name: 'Direction informed above', unit: '', kind: 'float', range: [0.01, 0.5], step: 0.01, default: 0.05, key: 'diagnostics.information.threshold' },
+      { id: 'rep_correct', name: 'Finite-draw correction', unit: '', kind: 'bool', default: true, key: 'diagnostics.replicate.correct_mc' }],
+    // GD6: the run's checklist, in the chain's order
+    steps: [
+      { id: 'coverage', group: 'npe', name: 'Expected coverage', needs: [], params: ['split', 'draws', 'cov_level'], route: 'both', ms: 900,
+        compute: function (P, data, R, ex) { var c = caseOf(P, ex), N = c.hpd.length, ens = ecdfOn(c.hpd.map(function (g) { return g / c.S; }));
+          return { ens: ens, mem: c.hpd_mem.map(function (a) { return ecdfOn(a.map(function (g) { return g / c.Lm; })); }), hpd: c.hpd.map(function (g) { return g / c.S; }), eps: dkw(N, P.cov_level), level: P.cov_level, dev: maxDev(ens), signed: meanDev(ens), N: N, S: c.S, split: P.split }; } },
+      { id: 'sbc', group: 'npe', name: 'SBC', needs: [], params: ['split', 'draws', 'sbc_bins', 'sbc_level', 'sbc_family'], route: 'both', ms: 1100,
+        compute: function (P, data, R, ex) { return sbcOf(caseOf(P, ex), P); } },
+      { id: 'tarp', group: 'npe', name: 'TARP', needs: [], params: ['split', 'draws', 'tarp_level'], route: 'both', ms: 900,
+        compute: function (P, data, R, ex) { var c = caseOf(P, ex), e = ecdfOn(c.tarp.map(function (g) { return g / c.S; })); return { ecp: e, eps: dkw(c.tarp.length, P.tarp_level), level: P.tarp_level, dev: maxDev(e), signed: meanDev(e), N: c.tarp.length }; } },
+      { id: 'recovery', group: 'npe', name: 'Parameter recovery', needs: [], params: ['split', 'draws'], route: 'both', ms: 700,
+        compute: function (P, data, R, ex) { var c = caseOf(P, ex), T = D.truth[P.split], first = []; for (var i = 0; i < D.N; i += D.R) first.push(i);
+          return { q10: c.rec.q10, q50: c.rec.q50, q90: c.rec.q90, t: T.map(function (row) { return first.map(function (i) { return row[i]; }); }), inside: c.rec.inside, bias: c.rec.bias, rmse: c.rec.rmse }; } },
+      { id: 'contraction', group: 'npe', name: 'Contraction', needs: [], params: ['split', 'draws', 'con_thr'], route: 'both', ms: 600,
+        compute: function (P, data, R, ex) { var c = caseOf(P, ex); return { c: c.con.c, p10: c.con.p10, p90: c.con.p90, thr: P.con_thr, n: c.con.c.filter(function (v) { return v >= P.con_thr; }).length }; } },
+      { id: 'local', group: 'npe', name: 'Local calibration', needs: ['coverage'], params: ['lct_k', 'lct_level'], route: 'both', ms: 800,
+        compute: function (P, data, R, ex) { var hpd = R.coverage.hpd, E = D.enc[R.coverage.split], k = P.lct_k, q = (1 - P.lct_level) / 2 / D.lct_grid.length;
+          var lo = D.lct_grid.map(function (a) { return binomPpf(q, k, a) / k; }), hi = D.lct_grid.map(function (a) { return binomPpf(1 - q, k, a) / k; });
+          var obs = E.picks.map(function (o, j) { var nn = E.nn[j].slice(0, k), rh = D.lct_grid.map(function (a) { return nn.filter(function (i) { return hpd[i] <= a + 1e-12; }).length / k; });
+            return { obs: o, cls: j, rhat: rh, inside: rh.every(function (v, i) { return v >= lo[i] - 1e-12 && v <= hi[i] + 1e-12; }) }; });
+          return { grid: D.lct_grid, lo: lo, hi: hi, k: k, level: P.lct_level, obs: obs }; } },
+      { id: 'logprob', group: 'npe', name: 'Held-out log-probability', needs: [], params: ['split'], route: 'both', ms: 500,
+        compute: function (P, data, R, ex) { var L = D.lp[P.split + '/' + ex], mean = function (v) { return v.reduce(function (s, x) { return s + x; }, 0) / v.length; };
+          return { ens: L.ens, members: L.members, meanEns: mean(L.ens), meanMem: L.members.map(mean) }; } },
+      { id: 'spectrum', group: 'encoder', name: 'Effective rank', needs: [], params: ['split', 'var_frac'], route: 'both', ms: 500,
+        compute: function (P) { var E = D.enc[P.split], cum = 0, n = 0; for (var i = 0; i < E.ev.length; i++) { cum += E.ev[i]; if (cum >= P.var_frac - 1e-12) { n = i + 1; break; } }
+          return { ev: E.ev, reff: E.reff, frac: P.var_frac, n: n, E: D.E }; } },
+      { id: 'embedding', group: 'encoder', name: 'Embedding', needs: [], params: ['split'], route: 'both', ms: 700,
+        compute: function (P) { var E = D.enc[P.split]; return { scores: E.scores, held: E.held, cls: E.cls, ari: E.ari, sil: E.sil, split: P.split }; } },
+      { id: 'info', group: 'encoder', name: 'Information spectrum', needs: [], params: ['split', 'draws', 'info_thr'], route: 'both', ms: 600,
+        compute: function (P, data, R, ex) { var e = caseOf(P, ex).eig; return { eig: e, thr: P.info_thr, n: e.filter(function (v) { return v > P.info_thr; }).length }; } },
+      { id: 'replicate', group: 'encoder', name: 'Replicate consistency', needs: [], params: ['split', 'draws', 'rep_correct'], route: 'both', ms: 700,
+        compute: function (P, data, R, ex) { var c = caseOf(P, ex), T = c.rep.T.map(function (t) { return P.rep_correct ? t - D.P / c.S : t; }),
+          lr = T.map(function (t, i) { return Math.log(Math.max(t, 1e-12) / c.rep.peff[i]) / Math.LN10; }), B = 24, lo = -1.5, hi = 1.5, cnt = [], ed = [];
+          for (var b = 0; b <= B; b++) ed.push(lo + (hi - lo) * b / B); for (b = 0; b < B; b++) cnt.push(0);
+          lr.forEach(function (v) { cnt[Math.floor((Math.max(lo, Math.min(hi - 1e-9, v)) - lo) / (hi - lo) * B)]++; });
+          return { T: T, peff: c.rep.peff, log10: lr, counts: cnt, edges: ed, median: median(lr), pairs: T.length, corrected: P.rep_correct }; } }],
+    stepGroups: [{ id: 'npe', name: 'NPE', links: [] }, { id: 'encoder', name: 'Encoder', links: [] }],
+    // the list "Parameters": the model's parameters, the one in focus selected (a row's click); its value the SBC gap
+    popovers: [{ id: 'paramlist', title: 'Parameter in focus', width: 280, blocks: [{ kind: 'text', text: function (S) { return S.pname(chosen(S)) + ' in focus'; } },
+      { kind: 'list', rows: function (S) { var R = S.results.sbc; return MOD.parameters.map(function (q, k) { var out = R && R.per[k].out;
+        return { id: 'par:' + k, color: out ? S.C.flag : k === chosen(S) ? S.C.ink : S.C.muted, name: q.name, value: R ? 'gap ' + R.per[k].D.toFixed(3) + (out ? ', ' + R.per[k].shape : '') : (q.unit || ''), selectIds: ['par:' + k] }; }); } }] }],
+    // the NPE / Encoder grouping: presets and the panels' order (GD2: no heading with text)
+    presets: [
+      { id: 'overview', title: 'Overview', arrangement: 'side2-two', slots: { s1: 'coverage', s2: 'spectrum', s3: 'sbcgrid', s4: 'recovery' } },
+      { id: 'calibration', title: 'NPE: calibration', min: 1, arrangement: 'side2-two', slots: { s1: 'coverage', s2: 'tarp', s3: 'sbcgrid', s4: 'sbc' } },
+      { id: 'accuracy', title: 'NPE: accuracy', min: 1, arrangement: 'two-columns', slots: { s1: 'recovery', s2: 'contraction' } },
+      { id: 'networks', title: 'NPE: networks and local', min: 2, arrangement: 'side2-two', slots: { s1: 'logprob', s2: 'trials', s3: 'curves', s4: 'local' } },
+      { id: 'encoder', title: 'Encoder', min: 1, arrangement: 'two-columns', slots: { s1: 'spectrum', s2: 'embedding' }, dims: { embedding: 2 } },
+      { id: 'encoder-all', title: 'Encoder in full', min: 2, arrangement: 'side2-two', slots: { s1: 'spectrum', s2: 'info', s3: 'embedding', s4: 'replicate' }, dims: { embedding: 3 } }],
+    problems: function (S) { var out = [], P = S.params;
+      if (D.N / P.sbc_bins < 20) out.push({ id: 'sbc-bins', severity: 'advice', name: 'Few observations per bin', line: 'about ' + Math.round(D.N / P.sbc_bins) + ' per rank bin', cause: 'sbc_bins',
+        what: 'With ' + P.sbc_bins + ' bins the ' + D.N + ' held-out observations give about ' + Math.round(D.N / P.sbc_bins) + ' per bin.', why: 'Advice (own reasoning, following the common rule of about twenty per bin): the band widens and the histogram shows noise; the run accepts it. The ECDF beside it does not depend on the bins.',
+        fixes: [{ label: 'Use 10 bins', patch: { sbc_bins: 10 } }] });
+      if (P.lct_k > D.N / 4) out.push({ id: 'local-k', severity: 'advice', name: 'A wide neighbourhood', line: P.lct_k + ' of ' + D.N + ' observations per local estimate', cause: 'lct_k',
+        what: 'The local check averages over the ' + P.lct_k + ' nearest held-out observations in the embedding.', why: 'Advice (own reasoning): a neighbourhood of more than a quarter of the set is no longer local; the run accepts it.', fixes: [{ label: 'Use 50 neighbours', patch: { lct_k: 50 } }] });
+      return out; },
+    panels: [
+      // ---------------------------------------------------------------- NPE
+      { id: 'coverage', title: 'Expected coverage', shape: 'free', step: 'coverage', params: ['split', 'draws', 'cov_level'],
+        more: [{ id: 'members', name: 'Networks', options: [{ v: true, label: 'Shown' }, { v: false, label: 'Hidden' }], default: true, min: 2 }],
+        legend: function (S) { var L = [{ name: 'ensemble', color: S.C.ink, form: 'line' }]; if (S.layer >= 2 && S.view.members) nets(S).forEach(function (c, j) { L.push({ name: 'network ' + (j + 1), color: c, form: 'line' }); });
+          L.push({ name: pct(S.results.coverage.level) + ' band', color: S.C.muted, form: 'band' }); return L; },
+        status: function (S) { var R = S.results.coverage; return R.dev <= R.eps ? { kind: 'ok', reason: 'Coverage follows the diagonal: largest gap ' + f(R.dev, 2) + ', inside the band of \u00b1' + f(R.eps, 2) + '.' } : { kind: 'flag', reason: 'Flagged: coverage ' + (R.signed < 0 ? 'below' : 'above') + ' the diagonal (largest gap ' + f(R.dev, 2) + ', band \u00b1' + f(R.eps, 2) + ').' }; },
+        draw: function (ctx, r, S, Dr) { var R = S.results.coverage; return curvePlot(ctx, r, S, Dr, R.ens, R.eps, 'empirical coverage', S.layer >= 2 && S.view.members ? R.mem : null); },
+        info: { result: function (S) { var R = S.results.coverage; return R.dev <= R.eps ? 'Coverage follows the diagonal (largest gap ' + f(R.dev, 2) + ', band \u00b1' + f(R.eps, 2) + '): on average the credible regions are neither too narrow nor too broad.'
+            : 'Coverage ' + (R.signed < 0 ? 'below' : 'above') + ' the diagonal (largest gap ' + f(R.dev, 2) + ', band \u00b1' + f(R.eps, 2) + '): the credible regions hold the true values ' + (R.signed < 0 ? 'less often than they claim: too narrow (overconfident) or shifted (biased); SBC says which parameters.' : 'more often than they claim: too broad (conservative).'); },
+          what: { plain: 'For every held-out simulation the true parameters are known. For each credibility level, the share of simulations whose true parameters lie inside the posterior\u2019s highest-density region of that level. A calibrated posterior holds the truth exactly as often as it claims.',
+            formal: 'For observation n, the HPD level of the truth is h_{n} = (1/S) sum_{s} 1[q(theta^{(s)} | x_{n}) >= q(theta*_{n} | x_{n})] over S posterior draws; the curve is C(gamma) = (1/N) sum_{n} 1[h_{n} <= gamma], against the diagonal C = gamma. Band: the DKW half-width sqrt(ln(2 / (1 - level)) / (2N)).' },
+          read: ['Good: the curve stays inside the grey band around the diagonal.', 'Below the diagonal: the credible regions are too small for how often they miss: overconfident, or shifted. Above: too broad, conservative.',
+            'It is one number per level for the whole posterior: it cannot say which parameter is wrong (SBC can), and it passes a posterior that ignores the data altogether (contraction and TARP with data-dependent references can tell).',
+            'Every global check is a necessary condition only: passing all of them does not prove the posterior right.'],
+          estimator: 'The ensemble\u2019s density is the equal-weight mixture of the networks\u2019; each network\u2019s curve uses its own draws and density.', code: 'hpc/npe_diagnostics.py expected_coverage; hpc/npe_local.py hpd_values', keys: 'coverage.ens, mem, eps, dev, signed',
+          sources: SRC_COV.concat([{ tag: 'kb', text: 'Deistler et al., practical guide, \u201cKey considerations\u201d: global checks are necessary conditions only.' }]) } },
+      { id: 'sbcgrid', title: 'SBC, every parameter', shape: 'wide', step: 'sbc', params: ['split', 'draws', 'sbc_level', 'sbc_family'], selects: true,
+        count: function (S) { var k = Object.keys(S.sel || {}).filter(function (i) { return /^par:/.test(i); }); return k.length ? S.pname(+k[k.length - 1].slice(4)) + ' selected' : null; },
+        legend: function (S) { return [{ name: 'within the band', color: S.C.accent, form: 'line' }, { name: 'outside the band', color: S.C.flag, form: 'line' }, { name: pct(S.results.sbc.level) + ' band', color: S.C.muted, form: 'band' }]; },
+        status: function (S) { var R = S.results.sbc; return R.nFam === 0 ? { kind: 'ok', reason: R.nOut + ' of ' + D.P + ' marginals outside their band; as a family consistent with uniform ranks.' } : { kind: 'flag', reason: 'Flagged: ' + R.nOut + ' of ' + D.P + ' marginals outside their band; as a family, not uniform.' }; },
+        draw: function (ctx, r, S, Dr) { return gridPlot(ctx, r, S, Dr, S.results.sbc); },
+        info: { result: function (S) { var R = S.results.sbc, out = [], sh = {}; R.per.forEach(function (q, k) { if (q.out) { out.push(S.pname(k)); sh[q.shape] = (sh[q.shape] || 0) + 1; } });
+            return R.nOut + ' of ' + D.P + ' marginals outside the ' + pct(R.level) + ' band' + (out.length ? ' (' + out.slice(0, 6).join(', ') + (out.length > 6 ? ', \u2026' : '') + '; ' + Object.keys(sh).map(function (s) { return sh[s] + ' ' + s; }).join(', ') + ')' : '') + '; as a family ' + (R.nFam ? 'not uniform' : 'consistent with uniform ranks') + ' (corrected for ' + D.P + ' tests at ' + pct(R.famLevel) + ').'; },
+          what: { plain: 'For each parameter, where its true value falls among the posterior\u2019s draws (its rank), over all held-out simulations. If the posterior is right, every rank is equally likely: the ranks\u2019 cumulative distribution follows the uniform one. Each small plot shows the difference from the uniform, with the band of chance.',
+            formal: 'r_{nk} = sum_{s} 1[theta^{(s)}_{k} < theta*_{nk}] in {0, ..., S}; u_{nk} = (r_{nk} + 0.5) / (S + 1); each plot is F_{k}(u) - u, F_{k} the ECDF of the u_{nk}; band +- sqrt(ln(2 / (1 - level)) / (2N)); the family uses the level corrected by Bonferroni over the parameters.' },
+          read: ['Good: every curve inside its band.', 'An S-shaped curve (down then up) means the truth often falls at the extremes of the draws: that marginal is too narrow. The reverse: too broad. A curve that stays on one side: the marginal is shifted (biased).',
+            'Click a plot to select its parameter: the one-parameter SBC and the recovery panels follow it.', 'It checks each parameter alone: wrong correlations pass, and so does a posterior that ignores the data (it equals the prior and is calibrated).'],
+          estimator: 'Mid-rank fractions (the pipeline jitters them for its KS test); the shape is named by the pipeline\u2019s rule on their mean and spread.', code: 'hpc/npe_diagnostics.py simulation_based_calibration', keys: 'sbc.per[k].D, steps, shape; sbc.eps, epsFam',
+          sources: SRC_SBC } },
+      { id: 'sbc', title: 'SBC, one parameter', shape: 'wide', min: 1, step: 'sbc', params: ['sbc_bins', 'sbc_level'],
+        tools: [LIST_TOOL],
+        legend: function (S) { return [{ name: 'counts within the band', color: S.C.accent, form: 'band' }, { name: 'outside', color: S.C.flag, form: 'band' }, { name: pct(S.results.sbc.level) + ' band', color: S.C.muted, form: 'band' }]; },
+        status: function (S) { var q = S.results.sbc.per[chosen(S)]; return q.out ? { kind: 'flag', reason: 'Flagged: ' + S.pname(chosen(S)) + '\u2019s ranks leave the band: ' + q.shape + '.' } : { kind: 'ok', reason: S.pname(chosen(S)) + '\u2019s ranks stay inside the band.' }; },
+        draw: function (ctx, r, S, Dr) { return sbcPair(ctx, r, S, Dr, S.results.sbc, chosen(S)); },
+        info: { result: function (S) { var R = S.results.sbc, k = chosen(S), q = R.per[k]; return S.pname(k) + ': ' + (q.out ? 'ranks outside the ' + pct(R.level) + ' band (largest gap ' + f(q.D, 3) + '): ' + q.shape + '.' : 'ranks uniform within the ' + pct(R.level) + ' band (largest gap ' + f(q.D, 3) + ', band \u00b1' + f(R.eps, 3) + ').'); },
+          what: { plain: 'The ranks of one parameter\u2019s true value among the draws, as a histogram (left) and as the cumulative distribution minus the uniform one (right).', formal: 'Histogram: counts of r_{nk} in B equal bins over {0, ..., S}; band: the binomial (1 - level)/2 and (1 + level)/2 quantiles of Bin(N, 1/B). Right: F_{k}(u) - u with the DKW band.' },
+          read: ['Good: bars within the grey band, the curve within its band.', 'U-shaped bars: too narrow. Bars heaped in the middle: too broad. Bars rising to one side: biased (heaped at the low ranks, the posterior sits above the truth).', 'The bins change the histogram\u2019s noise, not the test on the right.'],
+          estimator: 'Counts per bin of r * B / (S + 1); binomial quantiles of Bin(N, 1/B).', code: 'hpc/npe_diagnostics.py simulation_based_calibration', keys: 'sbc.per[k].counts, steps; sbc.lo, hi, eps',
+          sources: SRC_SBC } },
+      { id: 'tarp', title: 'TARP coverage', shape: 'free', min: 1, step: 'tarp', params: ['split', 'draws', 'tarp_level'],
+        legend: function (S) { return [{ name: 'ensemble', color: S.C.ink, form: 'line' }, { name: pct(S.results.tarp.level) + ' band', color: S.C.muted, form: 'band' }]; },
+        status: function (S) { var R = S.results.tarp, base = ' The pipeline has the function, npe_diagnostics.tarp; whether its runs record the curve is not verified, so the run computes it.';
+          return R.dev <= R.eps ? { kind: 'ok', reason: 'The curve follows the diagonal (largest gap ' + f(R.dev, 2) + ', band \u00b1' + f(R.eps, 2) + ').' + base } : { kind: 'flag', reason: 'Flagged: the curve leaves the band (largest gap ' + f(R.dev, 2) + ').' + base }; },
+        draw: function (ctx, r, S, Dr) { var R = S.results.tarp; return curvePlot(ctx, r, S, Dr, R.ecp, R.eps, 'expected coverage (TARP)', null); },
+        info: { result: function (S) { var R = S.results.tarp; return R.dev <= R.eps ? 'The TARP curve follows the diagonal (largest gap ' + f(R.dev, 2) + ', band \u00b1' + f(R.eps, 2) + ').' : 'The TARP curve leaves the band (largest gap ' + f(R.dev, 2) + '): ' + (R.signed < 0 ? 'too narrow or shifted.' : 'too broad.'); },
+          what: { plain: 'A coverage check that needs only the draws, not the posterior\u2019s density: for each simulation, how many draws lie closer to a reference point than the true value does.', formal: 'f_{n} = (1/S) sum_{s} 1[||theta^{(s)} - theta^{r}_{n}|| < ||theta*_{n} - theta^{r}_{n}||]; the curve is the ECDF of the f_{n} against the diagonal, with the DKW band.' },
+          read: ['Good: the curve inside the band around the diagonal; it reads like expected coverage.', 'With reference points drawn at random, as here, TARP cannot see a posterior that ignores the data; with references that depend on the observation it can, which HPD coverage cannot.',
+            'Whether the pipeline\u2019s runs record this curve is not verified: the run computes it here.'],
+          estimator: 'Random reference points, uniform on the unit box (the pipeline\u2019s random mode, the points given).', code: 'hpc/npe_diagnostics.py tarp', keys: 'tarp.ecp, eps, dev',
+          sources: [{ tag: 'kb', text: 'Lemos et al., Sampling-based accuracy testing of posterior estimators (TARP), sec. 3, 4.3, Fig. 4-5.' }, { tag: 'docs', text: 'hpc/npe_diagnostics.py tarp (its docstring on reference points that depend on the observation).' }] } },
+      { id: 'recovery', title: 'Parameter recovery', shape: 'square', step: 'recovery', params: ['split', 'draws'],
+        tools: [LIST_TOOL],
+        legend: function (S) { return [{ name: 'posterior median', color: S.C.accent, form: 'dot' }, { name: '80 % interval', color: S.C.muted, form: 'line' }, { name: 'truth = median', color: S.C.ink, form: 'line' }]; },
+        status: function (S) { var R = S.results.recovery, k = chosen(S), b = R.bias[k]; return Math.abs(b) >= 0.15 ? { kind: 'flag', reason: 'Flagged: ' + S.pname(k) + '\u2019s medians are off by ' + f(b, 2) + ' prior sd on average.' } : { kind: 'ok', reason: S.pname(k) + ': medians off by ' + f(b, 2) + ' prior sd on average.' }; },
+        draw: function (ctx, r, S, Dr) { return recoveryPlot(ctx, r, S, Dr, S.results.recovery, chosen(S)); },
+        info: { result: function (S) { var R = S.results.recovery, k = chosen(S), b = R.bias[k]; return S.pname(k) + ': the 80 % intervals hold ' + pct(R.inside[k]) + ' of the true values (80 % expected); the medians are off by ' + (b >= 0 ? '+' : '') + f(b, 2) + ' prior sd on average' + (Math.abs(b) >= 0.15 ? ' (biased ' + (b > 0 ? 'upward' : 'downward') + ').' : '.'); },
+          what: { plain: 'For one parameter, each held-out simulation is a dot: the posterior\u2019s median against the true value, with its 80 % interval. Good inference puts the dots on the diagonal with short intervals.', formal: 'median and 10th to 90th percentiles of the S draws of theta_{k} (linear quantiles), against theta*_{nk}; offset = mean(median - theta*) / sd_{prior}, sd_{prior} = 1 / sqrt(12) of the range.' },
+          read: ['On the diagonal with short intervals: the parameter is recovered. Flat across the range: the data do not inform it (see contraction).', 'Dots shifted off the diagonal: bias. Intervals that miss the diagonal more than one time in five: too narrow.', 'One dot per true parameter vector (the first of its two replicates); the shares are over all observations.'],
+          estimator: 'numpy.quantile, linear, of the ensemble\u2019s draws; the values shown in the parameter\u2019s range.', code: 'the bundle\u2019s simulated metrics (sim_metrics)', keys: 'recovery.q10, q50, q90, t, inside, bias, rmse',
+          sources: [{ tag: 'kb', text: 'Deistler et al., practical guide, Fig. 8-10 (worked examples).' }, { tag: 'own', text: 'The layout of this panel.' }] } },
+      { id: 'contraction', title: 'Contraction per parameter', shape: 'free', min: 1, step: 'contraction', params: ['con_thr'],
+        legend: function (S) { return [{ name: 'informed', color: S.C.accent, form: 'dot' }, { name: 'below ' + f(S.results.contraction.thr, 2), color: S.C.muted, form: 'dot' }, { name: '10th to 90th percentile over the observations', color: S.C.accent, form: 'line' }]; },
+        status: function (S) { var R = S.results.contraction; return { kind: 'ok', reason: R.n + ' of ' + D.P + ' parameters informed (contraction at least ' + f(R.thr, 2) + ').' }; },
+        draw: function (ctx, r, S, Dr) { var R = S.results.contraction, ord = R.c.map(function (c, k) { return k; }).sort(function (a, b) { return R.c[b] - R.c[a]; });
+          return Dr.intervals(ctx, r, S, { rows: ord.map(function (k) { return { id: 'par:' + k, name: S.pname(k), lo: Math.max(-0.2, R.p10[k]), mid: R.c[k], hi: Math.min(1, R.p90[k]), color: R.c[k] >= R.thr ? S.C.accent : S.C.muted }; }), x: { lo: -0.2, hi: 1, name: 'contraction', unit: '' }, ref: { v: R.thr } }); },
+        info: { result: function (S) { var R = S.results.contraction, kmin = R.c.indexOf(Math.min.apply(null, R.c)); return R.n + ' of ' + D.P + ' parameters informed (contraction at least ' + f(R.thr, 2) + '); the least, ' + S.pname(kmin) + ' (' + f(R.c[kmin], 2) + ').'; },
+          what: { plain: 'How much narrower the posterior is than the prior, parameter by parameter: 0 when the data say nothing about it, 1 when they fix it.', formal: 'c_{k} = 1 - E_{n}[Var(theta_{k} | x_{n})] / Var(theta*_{k}), the posterior variance from the draws, the prior variance from the true values.' },
+          read: ['High: the data inform the parameter. Near 0: the posterior is the prior.', 'It is not a calibration check: an overconfident posterior has a high contraction too. Read it with coverage and SBC.', 'Rows are ordered by contraction; the line spans the 10th to 90th percentile over the observations.'],
+          estimator: 'Per axis, as the pipeline computes it.', code: 'hpc/npe_diagnostics.py posterior_contraction', keys: 'contraction.c, p10, p90, thr',
+          sources: [{ tag: 'docs', text: 'SBI_PIPELINE.md sec. 10.' }, { tag: 'kb', text: 'Deistler et al., practical guide, Fig. 10g (marginals ordered by spread relative to the prior).' }] } },
+      { id: 'logprob', title: 'Held-out log-probability', shape: 'free', min: 2, step: 'logprob', params: ['split'],
+        legend: function (S) { var L = [{ name: 'ensemble', color: S.C.ink, form: 'line' }]; nets(S).forEach(function (c, j) { L.push({ name: 'network ' + (j + 1), color: c, form: 'line' }); }); return L; },
+        status: function (S) { var R = S.results.logprob, best = Math.max.apply(null, R.meanMem); return { kind: 'ok', reason: 'Ensemble ' + f(R.meanEns, 1) + ' nats; networks ' + f(Math.min.apply(null, R.meanMem), 1) + ' to ' + f(best, 1) + '.' }; },
+        draw: function (ctx, r, S, Dr) { var R = S.results.logprob, c = nets(S); return Dr.ecdf(ctx, r, S, { series: [{ v: R.ens, color: S.C.ink, name: 'ensemble' }].concat(R.members.map(function (v, j) { return { v: v, color: c[j], name: 'network ' + (j + 1) }; })), x: { name: 'log q(theta* | x)', unit: 'nats' } }); },
+        info: { result: function (S) { var R = S.results.logprob, best = Math.max.apply(null, R.meanMem); return 'Ensemble ' + f(R.meanEns, 1) + ' nats; networks ' + f(Math.min.apply(null, R.meanMem), 1) + ' to ' + f(best, 1) + (R.meanEns >= best ? ': the ensemble scores above every network.' : ': the ensemble scores below its best network.'); },
+          what: { plain: 'How much probability each network, and the ensemble, gives to the true parameters of the held-out simulations, as a cumulative distribution over the simulations. Higher is better; the search chose its architecture by this number.', formal: 'log q_{j}(theta*_{n} | x_{n}) for network j and log((1/M) sum_{j} q_{j}(theta*_{n} | x_{n})) for the ensemble; the panel shows their ECDFs over n.' },
+          read: ['Curves to the right are better. An ensemble at or right of its best network is the usual case.', 'A network far to the left of the others is a poor member.', 'A high value does not mean calibrated: an overconfident posterior can score well on most simulations and badly on a few (the curve\u2019s left tail).'],
+          estimator: 'The density of each network (and of the equal-weight mixture) at the truth.', code: 'run records; the flow\u2019s log_prob', keys: 'logprob.ens, members, meanEns, meanMem', sources: [WHY_RUN] } },
+      { id: 'local', title: 'Local calibration', shape: 'wide', min: 2, step: 'local', params: ['lct_k', 'lct_level'],
+        legend: function (S) { var c = S.C.cat(3); return [0, 1, 2].map(function (j) { return { name: 'observation ' + (S.results.local.obs[j].obs + 1) + ', class ' + (j + 1), color: c[j], form: 'line' }; }).concat([{ name: pct(S.results.local.level) + ' band, ' + S.results.local.k + ' neighbours', color: S.C.muted, form: 'band' }]); },
+        status: function (S) { var R = S.results.local, n = R.obs.filter(function (o) { return o.inside; }).length; return n === R.obs.length ? { kind: 'ok', reason: 'Experimental. The local coverage stays inside the band at all three observations.' } : { kind: 'flag', reason: 'Experimental. Flagged: the local coverage leaves the band at ' + (R.obs.length - n) + ' of ' + R.obs.length + ' observations.' }; },
+        draw: function (ctx, r, S, Dr) { return localPlot(ctx, r, S, Dr, S.results.local); },
+        info: { result: function (S) { var R = S.results.local, n = R.obs.filter(function (o) { return o.inside; }).length; return 'Experimental. At ' + n + ' of ' + R.obs.length + ' observations the local coverage stays inside the band of ' + R.k + ' neighbours.'; },
+          what: { plain: 'Calibration near one observation instead of on average: the HPD levels of its nearest held-out simulations (in the encoder\u2019s embedding) should be spread evenly. Three observations are shown, the most central of each class.',
+            formal: 'r_{alpha}(z_{o}) = (1/k) sum_{n in kNN(z_{o})} 1[h_{n} <= alpha] at the levels alpha of the grid, against alpha; band: the binomial quantiles of Bin(k, alpha) / k, Bonferroni over the levels.' },
+          read: ['Good: each curve inside the band.', 'A curve below the diagonal: near that observation the posterior is too narrow or shifted; above: too broad.', 'Experimental: the pipeline\u2019s null test is not run here, and two of the pipeline\u2019s checks of this method are open.'],
+          estimator: 'k-nearest neighbours in the embedding (Euclidean), the fast path of the pipeline\u2019s local coverage test.', code: 'hpc/npe_local.py local_coverage_test', keys: 'local.obs[j].rhat, lo, hi, k',
+          sources: [{ tag: 'kb', text: 'Zhao, Dalmasso et al., Diagnostics for conditional density models and Bayesian inference algorithms (GCT, LCT, P-P plots).' }, { tag: 'kb', text: 'Deistler et al., practical guide, sec. 3.4, Fig. 7d, 10e.' }, { tag: 'docs', text: 'hpc/npe_local.py, with two of its checks still open.' }] } },
+      { id: 'curves', title: 'Training and validation', shape: 'wide', min: 2,
+        availText: 'Loaded from the cluster\u2019s results (the run records of the training); not recomputed here.',
+        legend: function (S) { var L = nets(S).map(function (c, j) { return { name: 'network ' + (j + 1) + ', validation', color: c, form: 'line' }; }); L.push({ name: 'training, every network', color: S.C.muted, form: 'line' }); return L; },
+        status: function (S) { var cm = D.curves[S.example || 'calibrated'], rose = cm.filter(function (m) { return m.val[m.val.length - 1] - m.val[m.best - 1] > 1; }).length;
+          return rose ? { kind: 'flag', reason: 'Flagged: the validation loss rose after its minimum in ' + rose + ' of ' + cm.length + ' networks (overfitting).' } : { kind: 'ok', reason: 'No validation loss rose after its minimum.' }; },
+        draw: function (ctx, r, S, Dr) { return curvesPlot(ctx, r, S, Dr, D.curves[S.example || 'calibrated']); },
+        info: { result: function (S) { var cm = D.curves[S.example || 'calibrated'], bests = cm.map(function (m) { return m.best; }), rose = cm.filter(function (m) { return m.val[m.val.length - 1] - m.val[m.best - 1] > 1; }).length,
+            gap = cm.reduce(function (a, m) { return a + m.val[m.best - 1] - m.train[m.best - 1]; }, 0) / cm.length;
+            return 'Validation loss lowest at epochs ' + Math.min.apply(null, bests) + ' to ' + Math.max.apply(null, bests) + '; gap to training there ' + f(gap, 1) + ' nats; it rose after its minimum in ' + rose + ' of ' + cm.length + ' networks' + (rose ? ' (overfitting).' : '.'); },
+          what: { plain: 'The loss of each network on its training data and on the validation data, epoch by epoch, as recorded when the model was trained. Training stops when the validation loss has not improved for ' + D.patience + ' epochs.', formal: 'L(epoch) = -(1/n) sum log q(theta | x) over the training or the validation rows; early stopping with patience ' + D.patience + ' of at most ' + D.epochs + ' epochs; the dot marks each network\u2019s lowest validation loss.' },
+          read: ['Good: both curves fall and level off together, with a small gap.', 'A validation curve that turns up while the training curve keeps falling: overfitting, which tends to give overconfident posteriors.', 'A large gap at the end with both flat: the network cannot fit the validation data as well (capacity, or a shift between the sets).'],
+          estimator: 'Read from the run records; nothing is recomputed.', code: 'the run records (per epoch: train and validation loss)', keys: 'run records: epoch, train_loss, val_loss', sources: [WHY_RUN] } },
+      { id: 'trials', title: 'The search\u2019s trials', shape: 'free', min: 2,
+        availText: 'Loaded from the cluster\u2019s results (the search\u2019s ledger); not recomputed here.',
+        legend: function (S) { return [{ name: 'trial', color: S.C.muted, form: 'dot' }, { name: 'the trial the networks were refitted from', color: S.C.accent, form: 'dot' }]; },
+        status: function () { return { kind: 'ok', reason: 'Trial ' + D.trials.refit + ' of ' + D.trials.obj.length + ' was refitted.' }; },
+        draw: function (ctx, r, S, Dr) { return trialsPlot(ctx, r, S, Dr, D.trials); },
+        info: { result: function () { var T = D.trials; return T.obj.length + ' trials; the networks were refitted from trial ' + T.refit + ' (the lowest held-out loss, ' + f(T.obj[T.refit - 1], 1) + ' nats per observation).'; },
+          what: { plain: 'Each trial of the architecture search is one dot: its held-out loss against its order. The search refits the best trial as the ensemble.', formal: 'objective_{i} = held-out NLL of trial i; the refitted trial is argmin_{i} objective_{i}.' },
+          read: ['Good: the dots fall over the first trials and settle; the refitted one at the bottom.', 'A best trial among the very last ones: the search may not have converged.'],
+          estimator: 'Read from the search\u2019s ledger.', code: 'the search ledger (npe_tune_joint)', keys: 'ledger: trial, objective, refit', sources: [WHY_RUN] } },
+      // ---------------------------------------------------------------- Encoder
+      { id: 'spectrum', title: 'Effective rank', shape: 'free', step: 'spectrum', params: ['split', 'var_frac'],
+        legend: function (S) { return [{ name: 'share of each direction', color: S.C.accent, form: 'dot' }, { name: 'cumulative share', color: S.C.ink, form: 'line' }, { name: 'effective rank', color: S.C.muted, form: 'line' }]; },
+        status: function (S) { var R = S.results.spectrum; return R.reff < 1.5 ? { kind: 'flag', reason: 'Flagged: effective rank ' + f(R.reff, 1) + ': the embedding has collapsed.' } : { kind: 'ok', reason: 'Effective rank ' + f(R.reff, 1) + ' of ' + R.E + ': not collapsed.' }; },
+        draw: function (ctx, r, S, Dr) { return spectrumPlot(ctx, r, S, Dr, S.results.spectrum); },
+        info: { result: function (S) { var R = S.results.spectrum; return 'Effective rank ' + f(R.reff, 1) + ' of ' + R.E + ': ' + (R.reff < 1.5 ? 'the embedding has collapsed.' : 'not collapsed; ' + pct(R.frac) + ' of the variance in ' + R.n + ' directions.'); },
+          what: { plain: 'The encoder turns each window into ' + D.E + ' numbers. This shows how their variance over the held-out simulations is shared among directions: many directions in use means the summary is not collapsed.', formal: 'lambda_{1} >= ... >= lambda_{E} the eigenvalues of Cov(z); the share of each, lambda_{i} / sum lambda, and its cumulative sum; the effective rank (sum lambda)^{2} / sum lambda^{2}.' },
+          read: ['Good: several directions carry variance; the effective rank well above 1.', 'An effective rank near 1: the embedding has collapsed onto a line, and every other check can pass for nothing.', 'A high rank does not mean the directions carry the parameters (the information spectrum and the embedding tell).'],
+          estimator: 'The participation ratio of the covariance\u2019s eigenvalues.', code: 'hpc/joint/stage3/joint_diagnostics.py effective_rank', keys: 'spectrum.ev, reff, n',
+          sources: [{ tag: 'kb', text: 'Schmitt et al., Detecting model misspecification in amortized Bayesian inference, Fig. 8b (cumulative explained variance of the summary space).' }, { tag: 'docs', text: 'witness_usage.md sec. 10.' }] } },
+      { id: 'embedding', title: 'Embedding of held-out simulations', shape: 'free', feeds: ['embedding'], params: ['split'], dim: 2,
+        availText: 'Loaded with the model (the held-out set\u2019s embeddings, logged); the run step \u201cEmbedding\u201d computes them again on the chosen held-out set.',
+        tools: [LIST_TOOL], more: [{ id: 'by', name: 'Colour by', options: [{ v: 'class', label: 'Class' }, { v: 'param', label: 'The parameter in focus' }], default: 'class' }],
+        legend: function (S) { if (S.view.by === 'param') { var k = chosen(S); return [0, 0.5, 1].map(function (t) { return { name: S.pname(k) + ' ' + f(phys(k, t), 2) + (unitOf(k) ? ' ' + unitOf(k) : ''), color: S.C.seq(t), form: 'dot' }; }); }
+          var c = S.C.cat(3), k0 = D.k0; return ['lowest third', 'middle third', 'highest third'].map(function (t, i) { return { name: 'class ' + (i + 1) + ': ' + S.pname(k0) + ' in its ' + t, color: c[i], form: 'dot' }; }); },
+        status: function (S) { var R = embOf(S); return { kind: 'ok', reason: 'ARI ' + f(R.ari, 2) + ', silhouette ' + f(R.sil, 2) + ' (logged, never optimised). The three components shown hold ' + pct(R.held[0] + R.held[1] + R.held[2]) + ' of the variance.' }; },
+        view: function (S) { var R = embOf(S), byP = S.view.by === 'param', k = chosen(S), T = D.truth[R.split], c3 = S.C.cat(3), NB = 7;
+          var groups = byP ? Array.apply(null, Array(NB)).map(function (x, i) { return { name: S.pname(k) + ' in its ' + (i + 1) + '/' + NB + ' of the range', color: S.C.seq((i + 0.5) / NB) }; }) : [0, 1, 2].map(function (i) { return { name: 'class ' + (i + 1), color: c3[i] }; });
+          return { key: 'emb:' + R.split + ':' + (byP ? 'p' + k : 'c'), comps: ['PC1', 'PC2', 'PC3'], held: R.held,
+            pts: R.scores.map(function (q, i) { var g = byP ? Math.min(NB - 1, Math.floor(T[k][i] * NB)) : R.cls[i]; return { c: q, g: g, id: 'sim:' + i, name: 'held-out simulation ' + (i + 1) + ', ' + (byP ? S.pname(k) + ' ' + f(phys(k, T[k][i]), 2) + (unitOf(k) ? ' ' + unitOf(k) : '') : 'class ' + (R.cls[i] + 1)) }; }),
+            groups: groups, density: null, field: null, paths: [], tail: 0 }; },
+        info: { result: function (S) { var R = embOf(S), sep = R.sil > 0.25 ? 'well separated' : R.sil > 0.1 ? 'partly separated' : 'not separated';
+            return 'ARI ' + f(R.ari, 2) + ', silhouette ' + f(R.sil, 2) + ' (logged, never optimised): the classes are ' + sep + '. The first three components hold ' + R.held.map(pct).join(', ') + ' of the variance.'; },
+          what: { plain: 'Each held-out simulation is one point: its embedding reduced to its main directions. Coloured by class (the thirds of the parameter ' + MOD.parameters[D.k0].name + ') or by one parameter\u2019s true value; points that are close were summarised alike.', formal: 'z_{n} in R^{E} the encoder\u2019s output; the scores on the first principal components of the centred z; ARI of k-means (3 clusters) against the classes; silhouette with the cosine distance.' },
+          read: ['Good: the colours change smoothly along the cloud: the embedding orders the simulations by what is inferred.', 'Classes mixed together: the embedding does not separate them (it may still carry other parameters).', 'A projection shows only part of the variance (the axes say how much): distances along a weak component mean little. ARI and silhouette are logged, never optimised: optimising them rewards codes that hold only the labels.'],
+          estimator: 'Principal components (numpy eigh of the covariance); k-means (scikit-learn) and the silhouette, as the pipeline logs them.', code: 'hpc/joint/stage3/joint_diagnostics.py cluster_scores', keys: 'embedding.scores, held, cls, ari, sil',
+          sources: [{ tag: 'docs', text: 'The project\u2019s deck pack, G.6 (ARI and silhouette as logged, never optimised).' }] } },
+      { id: 'info', title: 'Information spectrum', shape: 'free', min: 2, step: 'info', params: ['split', 'draws', 'info_thr'],
+        legend: function (S) { return [{ name: 'informed direction', color: S.C.accent, form: 'dot' }, { name: 'below ' + f(S.results.info.thr, 2), color: S.C.muted, form: 'dot' }]; },
+        status: function (S) { var R = S.results.info; return { kind: 'ok', reason: R.n + ' of ' + D.P + ' directions above ' + f(R.thr, 2) + '.' }; },
+        draw: function (ctx, r, S, Dr) { return eigenPlot(ctx, r, S, Dr, S.results.info); },
+        info: { result: function (S) { var R = S.results.info; return R.n + ' of ' + D.P + ' directions carry more than ' + f(R.thr, 2) + ' of the prior variance (descriptive: a linear rank, not a test).'; },
+          what: { plain: 'How many independent combinations of the parameters the embedding informs: how much of the prior\u2019s spread the posterior means follow, direction by direction.', formal: 'the generalised eigenvalues of Cov_{n}(E[theta | x_{n}]) against Cov(theta*), sorted; the count above the threshold.' },
+          read: ['Many directions above the line: the summary carries many combinations of the parameters.', 'Few: the embedding informs only a few combinations.', 'Descriptive only: a nonlinear flow can spread the same information over more linear directions; values above 1 come from estimating the covariances on ' + D.N + ' observations.'],
+          estimator: 'Whitened by the true values\u2019 covariance, as the pipeline does.', code: 'hpc/npe_diagnostics.py information_spectrum', keys: 'info.eig, n, thr',
+          sources: [{ tag: 'docs', text: 'SBI_PIPELINE.md sec. 10; the deck pack, sec. D.' }, { tag: 'docs', text: 'hpc/npe_diagnostics.py information_spectrum (its docstring on reading the rank).' }] } },
+      { id: 'replicate', title: 'Replicate consistency', shape: 'free', min: 2, step: 'replicate', params: ['split', 'draws', 'rep_correct'],
+        status: function (S) { var R = S.results.replicate, m = R.median * Math.LN10; return Math.abs(m) <= 0.2 ? { kind: 'ok', reason: 'Median T / p_eff = ' + f(Math.pow(10, R.median), 2) + '.' } : { kind: 'flag', reason: 'Flagged: median T / p_eff = ' + f(Math.pow(10, R.median), 2) + '.' }; },
+        draw: function (ctx, r, S, Dr) { var R = S.results.replicate; return Dr.hist(ctx, r, S, { counts: R.counts, edges: R.edges, color: S.C.accent, x: { name: 'log10(T / p_eff)', unit: '' }, y: { name: 'pairs', unit: '' }, ref: { v: 0 } }); },
+        legend: function (S) { return [{ name: 'pairs of replicates', color: S.C.accent, form: 'band' }, { name: 'target T = p_eff', color: S.C.ink, form: 'line' }]; },
+        info: { result: function (S) { var R = S.results.replicate, m = R.median * Math.LN10; return 'Median T / p_eff = ' + f(Math.pow(10, R.median), 2) + ' over ' + R.pairs + ' pairs: ' + (Math.abs(m) <= 0.2 ? 'the replicates differ as much as their posteriors allow.' : m > 0 ? 'the replicates differ more than their posteriors allow (too narrow).' : 'the replicates differ less than their posteriors allow (too broad).'); },
+          what: { plain: 'Two simulations of the same true parameters (two replicates, like two wells of one culture) should give posteriors that differ only as much as their widths allow.', formal: 'T = Delta^{T} (2 C_{bar})^{-1} Delta - d / S (with the finite-draw correction), Delta the difference of the two posterior means, C_{bar} the mean of their covariances; p_{eff} = d - tr(Sigma_{0}^{-1} C_{bar}), Sigma_{0} the box prior\u2019s covariance.' },
+          read: ['Good: the histogram centred on 0 (T close to p_eff).', 'To the right: the replicates disagree more than the posteriors\u2019 widths allow: too narrow, or the encoder separates replicates of one truth.', 'To the left: too broad.'],
+          estimator: 'Posterior moments from the draws of each replicate.', code: 'hpc/joint/replicate_statistic.py replicate_statistic, p_eff_from_trace', keys: 'replicate.T, peff, log10, median',
+          sources: [{ tag: 'docs', text: 'SBI_PIPELINE.md sec. 10; the deck pack, sec. D (replicate consistency).' }, { tag: 'docs', text: 'hpc/joint/replicate_statistic.py (eq. 3, 9).' }] } }],
+    // D-239: the model's card, its file, the networks, the project (the front page's Model step moved here)
+    railPages: [{ id: 'model', title: 'Model', icon: 'M5 3.5h10v13H5z M7.5 7h5 M7.5 10h5 M7.5 13h3', rows: function (S) { var C = D.card, rows = [{ head: true, k: 'Card' }, { k: 'Fields filled', v: (C.fields - C.todo.length) + ' of ' + C.fields + '; to fill: ' + C.todo.join(', ') }];
+      C.rows.forEach(function (q) { rows.push({ k: q[0], v: q[1] }); }); C.todo.forEach(function (t) { rows.push({ k: t, v: 'TODO' }); });
+      rows.push({ head: true, k: 'Model file' }, { k: 'Name', v: C.file }, { k: 'sha256', v: C.sha }, { k: 'Check', v: C.check }, { k: 'Software', v: C.software }, { k: 'Model builder', v: 'Builder.dc.html' });
+      if (S.layer >= 2) { rows.push({ head: true, k: 'By network' }); C.gate.forEach(function (g, j) { var lp = D.lp['test/' + (S.example || 'calibrated')].members[j], m = lp.reduce(function (s, x) { return s + x; }, 0) / lp.length; rows.push({ k: 'Network ' + (j + 1), v: 'gate p ' + g.toFixed(2) + ', mean log q ' + m.toFixed(2) + ' nats' }); }); }
+      if (S.layer >= 3) { rows.push({ head: true, k: 'Project' }, { k: 'Configuration', v: C.cfg }, { k: 'Ensemble', v: C.ensemble }); C.checks.forEach(function (t, i) { rows.push({ k: 'Check ' + (i + 1), v: t }); }); }
+      return rows; } }],
+    cards: [],
+    tourDo: { runLocal: function (k, c) { c._runGo(); }, exOver: function (k, c) { c.setState({ ex: 'overconfident' }); }, exBiased: function (k, c) { c.setState({ ex: 'biased' }); }, exCal: function (k, c) { c.setState({ ex: 'calibrated' }); },
+      pickBiased: function (k) { k.select(['par:2'], 'set'); } },
+    tourOk: { ran: function (S) { return 'coverage' in S.results; }, over: function (S) { return S.example === 'overconfident'; }, biased: function (S) { return S.example === 'biased'; }, cal: function (S) { return S.example === 'calibrated'; },
+      par2: function (S) { return !!(S.sel && S.sel['par:2']); } }
+  };
+  // ---------------------------------------------------------------- drawings (they place what the steps computed)
+  function F2(v) { return v.toFixed(2); }   // ticks at quarters keep two decimals (0.25, not 0.3)
+  function square(Dr, r) { var p = Dr.plot(r), s = Math.max(40, Math.min(p.w, p.h)); return { x: p.x + Math.floor((p.w - s) / 2), y: p.y, w: s, h: s }; }
+  function line(ctx, pts, col, lw, alpha) { if (pts.length < 2) return; ctx.save(); ctx.strokeStyle = col; ctx.lineWidth = lw || 1; ctx.globalAlpha = alpha == null ? 1 : alpha; ctx.beginPath(); pts.forEach(function (q, i) { if (i) ctx.lineTo(q[0], q[1]); else ctx.moveTo(q[0], q[1]); }); ctx.stroke(); ctx.restore(); }
+  function fillPoly(ctx, pts, col, alpha) { ctx.save(); ctx.fillStyle = col; ctx.globalAlpha = alpha; ctx.beginPath(); pts.forEach(function (q, i) { if (i) ctx.lineTo(q[0], q[1]); else ctx.moveTo(q[0], q[1]); }); ctx.closePath(); ctx.fill(); ctx.restore(); }
+  function dot(ctx, x, y, rad, col, alpha) { ctx.save(); ctx.fillStyle = col; ctx.globalAlpha = alpha == null ? 1 : alpha; ctx.beginPath(); ctx.arc(x, y, rad, 0, 6.2832); ctx.fill(); ctx.restore(); }
+  function clip(ctx, p) { ctx.save(); ctx.beginPath(); ctx.rect(p.x, p.y - 1, p.w + 1, p.h + 2); ctx.clip(); }
+  // a coverage-type curve: the diagonal, its band, the ensemble (and the networks)
+  function curvePlot(ctx, r, S, Dr, y, eps, ylab, mem) {
+    var p = square(Dr, r), A = Dr.axes(ctx, p, { x: { lo: 0, hi: 1, name: 'credibility level', unit: '', ticks: [0, 0.25, 0.5, 0.75, 1], fmt: F2 }, y: { lo: 0, hi: 1, name: ylab, unit: '', ticks: [0, 0.25, 0.5, 0.75, 1], fmt: F2 } }, S);
+    clip(ctx, p); fillPoly(ctx, [[A.sx(0), A.sy(eps)], [A.sx(1 - eps), A.sy(1)], [A.sx(1), A.sy(1)], [A.sx(1), A.sy(1 - eps)], [A.sx(eps), A.sy(0)], [A.sx(0), A.sy(0)]], S.C.muted, 0.16);
+    line(ctx, [[A.sx(0), A.sy(0)], [A.sx(1), A.sy(1)]], S.C.muted, 1);
+    if (mem) { var c = nets(S); mem.forEach(function (m, j) { line(ctx, GRID.map(function (g, i) { return [A.sx(g), A.sy(m[i])]; }), c[j], 1.1, 0.9); }); }
+    line(ctx, GRID.map(function (g, i) { return [A.sx(g), A.sy(y[i])]; }), S.C.ink, 2); ctx.restore();
+    return GRID.filter(function (g, i) { return i % 5 === 0; }).map(function (g, i) { var x = A.sx(g); return { x0: x - 8, x1: x + 8, y0: p.y, y1: p.y + p.h, id: 'lvl' + i, text: 'level ' + g.toFixed(1) + ': ' + y[i * 5].toFixed(2) }; });
+  }
+  // the overview's cells: rows of at least 56 px, as many columns as that needs (at least those that fit at 78 px)
+  // the embedding before its step has run: the logged one of the default held-out set
+  function embOf(S) { if (S.results.embedding) return S.results.embedding; var E = D.enc.test; return { scores: E.scores, held: E.held, cls: E.cls, ari: E.ari, sil: E.sil, split: 'test' }; }
+  function gridGeo(w, n, h) { var Lm = 52, Bm = 36, Tm = 6, rowsMax = Math.max(1, Math.floor((h - Tm - Bm) / 56)), cols = Math.max(Math.ceil(n / rowsMax), Math.min(12, Math.floor((w - Lm - 8) / 78))), rows = Math.ceil(n / cols); return { Lm: Lm, Bm: Bm, Tm: Tm, cols: cols, rows: rows }; }
+  // the SBC overview: one small plot per parameter, the axes once (on the lower left plot), the band and the reference
+  function gridPlot(ctx, r, S, Dr, R) {
+    var n = R.per.length, Gg = gridGeo(r.w, n, r.h), Lm = Gg.Lm, Tm = Gg.Tm, Bm = Gg.Bm, cols = Gg.cols, rows = Gg.rows;
+    var cw = (r.w - Lm - 8) / cols, ch = (r.h - Tm - Bm) / rows, lim = Math.max(R.eps * 1.5, Math.max.apply(null, R.per.map(function (q) { return q.D; })) * 1.12), tick = [0.02, 0.05, 0.1, 0.2, 0.25].filter(function (t) { return t <= lim * 0.85; }).pop() || 0.02, hits = [];
+    var sel = chosen(S);
+    R.per.forEach(function (q, k) {
+      var row = Math.floor(k / cols), col = k % cols, p = { x: r.x + Lm + col * cw + 4, y: r.y + Tm + row * ch + 4, w: cw - 10, h: ch - 18 };
+      var sx = function (u) { return p.x + u * p.w; }, sy = function (v) { return p.y + p.h / 2 - v / lim * p.h / 2; };
+      if (row === rows - 1 && col === 0) Dr.axes(ctx, p, { x: { lo: 0, hi: 1, name: 'rank fraction', unit: '', ticks: [0, 0.5, 1] }, y: { lo: -lim, hi: lim, name: 'ECDF minus uniform', unit: '', ticks: [-tick, 0, tick] } }, S);
+      else { ctx.save(); ctx.strokeStyle = S.C.hair2 || S.C.line; ctx.lineWidth = 1; ctx.strokeRect(p.x + 0.5, p.y + 0.5, p.w, p.h); ctx.restore(); }
+      ctx.save(); ctx.fillStyle = S.C.muted; ctx.globalAlpha = 0.16; ctx.fillRect(p.x + 1, sy(R.eps), p.w - 1, sy(-R.eps) - sy(R.eps)); ctx.restore();
+      line(ctx, [[p.x, sy(0)], [p.x + p.w, sy(0)]], S.C.line, 1);
+      clip(ctx, p); line(ctx, q.steps.map(function (s) { return [sx(s[0]), sy(s[1])]; }), q.out ? S.C.flag : S.C.accent, q.out ? 1.6 : 1.2); ctx.restore();
+      if (k === sel) { ctx.save(); ctx.strokeStyle = S.C.ink; ctx.lineWidth = 1.5; ctx.strokeRect(p.x - 2.5, p.y - 2.5, p.w + 5, p.h + 5); ctx.restore(); }
+      ctx.save(); ctx.font = Dr.font(S, 10, q.out || k === sel); ctx.fillStyle = q.out ? S.C.flag : S.C.ink; ctx.textAlign = 'left'; ctx.textBaseline = 'top'; ctx.fillText(S.pname(k), p.x + 3, p.y + 2); ctx.restore();
+      hits.push({ x0: p.x - 3, y0: p.y - 3, x1: p.x + p.w + 3, y1: p.y + p.h + 3, id: 'par:' + k, text: S.pname(k) + ': largest gap ' + q.D.toFixed(3) + (q.out ? ', outside the band (' + q.shape + ')' : ', inside the band') + '; click to select' });
+    });
+    return hits;
+  }
+  // SBC of one parameter: the rank histogram with the binomial band, and the ECDF difference with its band
+  function sbcPair(ctx, r, S, Dr, R, k) {
+    var q = R.per[k], side = r.w >= 520, half = side ? { a: { x: r.x, y: r.y, w: r.w / 2 - 6, h: r.h }, b: { x: r.x + r.w / 2 + 6, y: r.y, w: r.w / 2 - 6, h: r.h } } : { a: { x: r.x, y: r.y, w: r.w, h: r.h / 2 - 4 }, b: { x: r.x, y: r.y + r.h / 2 + 4, w: r.w, h: r.h / 2 - 4 } };
+    var p = Dr.plot(half.a), hmax = Math.max(R.hi * 1.15, Math.max.apply(null, q.counts) * 1.08), A = Dr.axes(ctx, p, { x: { lo: 0, hi: R.S + 1, name: 'rank of the true ' + S.pname(k), unit: '', ticks: [0, Math.round(R.S / 2), R.S] }, y: { lo: 0, hi: hmax, name: 'count', unit: '' } }, S), hits = [];
+    ctx.save(); ctx.fillStyle = S.C.muted; ctx.globalAlpha = 0.16; ctx.fillRect(p.x + 1, A.sy(R.hi), p.w - 1, A.sy(R.lo) - A.sy(R.hi)); ctx.restore();
+    var bw = (R.S + 1) / q.counts.length;
+    q.counts.forEach(function (c, i) { var x0 = A.sx(i * bw), x1 = A.sx((i + 1) * bw), out = c < R.lo || c > R.hi; ctx.save(); ctx.fillStyle = out ? S.C.flag : S.C.accent; ctx.globalAlpha = 0.7; ctx.fillRect(x0 + 1, A.sy(c), Math.max(1, x1 - x0 - 2), A.sy(0) - A.sy(c)); ctx.restore();
+      hits.push({ x0: x0, x1: x1, y0: p.y, y1: p.y + p.h, id: 'bin' + i, text: 'ranks ' + Math.ceil(i * bw) + ' to ' + Math.min(R.S, Math.ceil((i + 1) * bw) - 1) + ': ' + c + (out ? ' (outside the band ' + R.lo + ' to ' + R.hi + ')' : '') }); });
+    line(ctx, [[p.x, A.sy(R.N / R.B)], [p.x + p.w, A.sy(R.N / R.B)]], S.C.muted, 1);
+    var lim = Math.max(R.eps * 1.5, q.D * 1.15), tick = [0.02, 0.05, 0.1, 0.2, 0.25].filter(function (t) { return t <= lim * 0.85; }).pop() || 0.02, p2 = Dr.plot(half.b);
+    var B2 = Dr.axes(ctx, p2, { x: { lo: 0, hi: 1, name: 'rank fraction', unit: '', ticks: [0, 0.5, 1] }, y: { lo: -lim, hi: lim, name: 'ECDF minus uniform', unit: '', ticks: [-tick, 0, tick] } }, S);
+    ctx.save(); ctx.fillStyle = S.C.muted; ctx.globalAlpha = 0.16; ctx.fillRect(p2.x + 1, B2.sy(R.eps), p2.w - 1, B2.sy(-R.eps) - B2.sy(R.eps)); ctx.restore();
+    line(ctx, [[p2.x, B2.sy(0)], [p2.x + p2.w, B2.sy(0)]], S.C.line, 1);
+    clip(ctx, p2); line(ctx, q.steps.map(function (s) { return [B2.sx(s[0]), B2.sy(s[1])]; }), q.out ? S.C.flag : S.C.accent, 1.6); ctx.restore();
+    return hits;
+  }
+  function recoveryPlot(ctx, r, S, Dr, R, k) {
+    var p = square(Dr, r), rg = MOD.parameters[k].range, u = unitOf(k), A = Dr.axes(ctx, p, { x: { lo: rg[0], hi: rg[1], name: 'true ' + S.pname(k), unit: u }, y: { lo: rg[0], hi: rg[1], name: 'posterior median, 80 % interval', unit: u } }, S), hits = [];
+    clip(ctx, p); line(ctx, [[A.sx(rg[0]), A.sy(rg[0])], [A.sx(rg[1]), A.sy(rg[1])]], S.C.ink, 1, 0.7);
+    R.t[k].forEach(function (t, i) { line(ctx, [[A.sx(phys(k, t)), A.sy(phys(k, R.q10[k][i]))], [A.sx(phys(k, t)), A.sy(phys(k, R.q90[k][i]))]], S.C.muted, 1, 0.35); });
+    R.t[k].forEach(function (t, i) { var x = A.sx(phys(k, t)), y = A.sy(phys(k, R.q50[k][i])); dot(ctx, x, y, 2, S.C.accent, 0.85); if (i % 2 === 0) hits.push({ x0: x - 3, x1: x + 3, y0: y - 3, y1: y + 3, id: 'rec' + i, text: 'truth ' + phys(k, t).toFixed(3) + ', median ' + phys(k, R.q50[k][i]).toFixed(3) + ' [' + phys(k, R.q10[k][i]).toFixed(3) + ', ' + phys(k, R.q90[k][i]).toFixed(3) + ']' }); });
+    ctx.restore(); return hits;
+  }
+  function localPlot(ctx, r, S, Dr, R) {
+    var n = R.obs.length, cw = r.w / n, c = S.C.cat(3), hits = [];
+    R.obs.forEach(function (o, j) { var cell = { x: r.x + j * cw, y: r.y, w: cw - 6, h: r.h }, p = square(Dr, cell);
+      var A = Dr.axes(ctx, p, { x: { lo: 0, hi: 1, name: 'level', unit: '', ticks: [0, 0.5, 1] }, y: { lo: 0, hi: 1, name: 'local coverage', unit: '', ticks: [0, 0.5, 1] } }, S);
+      fillPoly(ctx, R.grid.map(function (g, i) { return [A.sx(g), A.sy(R.hi[i])]; }).concat(R.grid.slice().reverse().map(function (g, i) { return [A.sx(g), A.sy(R.lo[R.grid.length - 1 - i])]; })), S.C.muted, 0.16);
+      line(ctx, [[A.sx(0), A.sy(0)], [A.sx(1), A.sy(1)]], S.C.muted, 1);
+      line(ctx, R.grid.map(function (g, i) { return [A.sx(g), A.sy(o.rhat[i])]; }), c[j], 1.6);
+      R.grid.forEach(function (g, i) { dot(ctx, A.sx(g), A.sy(o.rhat[i]), 2.2, c[j]); });
+      hits.push({ x0: p.x, x1: p.x + p.w, y0: p.y, y1: p.y + p.h, id: 'obs' + j, text: 'observation ' + (o.obs + 1) + ', class ' + (j + 1) + (o.inside ? ': inside the band' : ': outside the band') }); });
+    return hits;
+  }
+  function curvesPlot(ctx, r, S, Dr, cm) {
+    var lo = Infinity, hi = -Infinity, c = nets(S); cm.forEach(function (m) { m.val.slice(7).concat(m.train.slice(7)).forEach(function (v) { lo = Math.min(lo, v); hi = Math.max(hi, v); }); });
+    var pad = (hi - lo) * 0.08, p = Dr.plot(r), A = Dr.axes(ctx, p, { x: { lo: 1, hi: D.epochs, name: 'epoch', unit: '' }, y: { lo: lo - pad, hi: hi + pad, name: 'loss', unit: 'nats per observation' } }, S), hits = [];
+    clip(ctx, p);
+    cm.forEach(function (m) { line(ctx, m.train.map(function (v, i) { return [A.sx(i + 1), A.sy(v)]; }), S.C.muted, 1, 0.7); });
+    cm.forEach(function (m, j) { line(ctx, m.val.map(function (v, i) { return [A.sx(i + 1), A.sy(v)]; }), c[j], 1.5); dot(ctx, A.sx(m.best), A.sy(m.val[m.best - 1]), 3.2, c[j]);
+      hits.push({ x0: A.sx(m.best) - 4, x1: A.sx(m.best) + 4, y0: A.sy(m.val[m.best - 1]) - 4, y1: A.sy(m.val[m.best - 1]) + 4, id: 'net' + j, text: 'network ' + (j + 1) + ': lowest validation loss ' + m.val[m.best - 1].toFixed(2) + ' at epoch ' + m.best + '; stopped at ' + m.stop }); });
+    ctx.restore(); return hits;
+  }
+  function trialsPlot(ctx, r, S, Dr, T) {
+    var lo = Math.min.apply(null, T.obj), hi = Math.max.apply(null, T.obj), pad = (hi - lo) * 0.06, p = Dr.plot(r), n = T.obj.length;
+    var A = Dr.axes(ctx, p, { x: { lo: 0.5, hi: n + 0.5, name: 'trial', unit: '' }, y: { lo: lo - pad, hi: hi + pad, name: 'held-out loss', unit: 'nats per observation' } }, S), hits = [];
+    T.obj.forEach(function (v, i) { var x = A.sx(i + 1), y = A.sy(v), refit = i + 1 === T.refit; dot(ctx, x, y, refit ? 4.2 : 2.4, refit ? S.C.accent : S.C.muted, refit ? 1 : 0.8); hits.push({ x0: x - 4, x1: x + 4, y0: y - 4, y1: y + 4, id: 'trial' + (i + 1), text: 'trial ' + (i + 1) + ': ' + v.toFixed(2) + (refit ? ' (refitted)' : '') }); });
+    return hits;
+  }
+  function spectrumPlot(ctx, r, S, Dr, R) {
+    var p = Dr.plot(r), n = R.ev.length, A = Dr.axes(ctx, p, { x: { lo: 0.5, hi: n + 0.5, name: 'principal direction', unit: '', ticks: [1, 10, 20, 30].filter(function (v) { return v <= n; }) }, y: { lo: 0, hi: 1, name: 'share of the variance', unit: '', ticks: [0, 0.25, 0.5, 0.75, 1], fmt: F2 } }, S), cum = 0, hits = [];
+    line(ctx, R.ev.map(function (v, i) { cum += v; return [A.sx(i + 1), A.sy(cum)]; }), S.C.ink, 1.4);
+    R.ev.forEach(function (v, i) { line(ctx, [[A.sx(i + 1), A.sy(0)], [A.sx(i + 1), A.sy(v)]], S.C.accent, 1.6); dot(ctx, A.sx(i + 1), A.sy(v), 2, S.C.accent); hits.push({ x0: A.sx(i + 1) - 4, x1: A.sx(i + 1) + 4, y0: p.y, y1: p.y + p.h, id: 'pc' + (i + 1), text: 'direction ' + (i + 1) + ': ' + (100 * v).toFixed(1) + ' % of the variance' }); });
+    var xr = A.sx(R.reff); line(ctx, [[xr, p.y], [xr, p.y + p.h]], S.C.muted, 1);
+    ctx.save(); ctx.font = Dr.font(S, 10); ctx.fillStyle = S.C.ink; ctx.textBaseline = 'middle'; var right = xr > p.x + p.w * 0.6; ctx.textAlign = right ? 'right' : 'left'; ctx.fillText('r_eff ' + R.reff.toFixed(1), right ? xr - 4 : xr + 4, p.y + p.h * 0.55); ctx.restore();
+    return hits;
+  }
+  function eigenPlot(ctx, r, S, Dr, R) {
+    var p = Dr.plot(r), n = R.eig.length, top = Math.max(1, Math.ceil(Math.max.apply(null, R.eig) * 4) / 4), A = Dr.axes(ctx, p, { x: { lo: 0.5, hi: n + 0.5, name: 'direction, sorted', unit: '', ticks: [1, 5, 10, 15, 20].filter(function (v) { return v <= n; }) }, y: { lo: 0, hi: top, name: 'share of the prior variance', unit: '' } }, S), hits = [];
+    line(ctx, [[p.x, A.sy(R.thr)], [p.x + p.w, A.sy(R.thr)]], S.C.muted, 1);
+    R.eig.forEach(function (v, i) { var lo = v <= R.thr, col = lo ? S.C.muted : S.C.accent; line(ctx, [[A.sx(i + 1), A.sy(0)], [A.sx(i + 1), A.sy(v)]], col, 1.4); dot(ctx, A.sx(i + 1), A.sy(v), 2.2, col); hits.push({ x0: A.sx(i + 1) - 4, x1: A.sx(i + 1) + 4, y0: p.y, y1: p.y + p.h, id: 'dir' + (i + 1), text: 'direction ' + (i + 1) + ': ' + v.toFixed(3) }); });
+    return hits;
+  }
+}
+if (typeof module !== 'undefined') module.exports = { kitLayout: kitLayout };

@@ -1450,3 +1450,116 @@ The kit's check asserts each of these on the demo, which gains a small probe wit
 Status marks of electrodes under GD9 (colour only): one solid outline of one width for every electrode, the
 status in its colour (analysed, excluded by hand, below the threshold, above the upper threshold), the
 selected ones with the thicker ink ring; the names in the legend and the hover text.
+
+## The front page and the loading screen (D-242, the user, 2026-12-02 14:49) -- binding; it overrides V3, V6, V9 and V11 wherever they differ
+
+Everything of GD0 to GD11 that applies to a page holds here too (colour only, no sentence under a head,
+information behind the information buttons, every choice written to a configuration file with its key shown,
+names read from the loaded model). Every configuration key and every folder name below is a PROPOSAL of the
+frame, marked so where it is shown.
+
+### V16 -- the front page (`viewer/`, Main and the three palette variants)
+1. Substep icons. EVERY substep of EVERY step has an icon of its own, drawn for it in the family of the three
+   results substeps (V9.2): one table `{step, substep, icon}` in the sources, no two substeps of one step with
+   the same icon, none reused with another meaning in the page. On hover and focus of a step's circle each
+   substep's dot is large enough to hold its icon (about 16 to 18 px inside the dot) and shows it; the
+   substep's state is carried by the dot's colour alone (GD9), the icon in the ink that contrasts with it. The
+   same icon stands beside the substep wherever the step's window lists it. The names beside the dots (or the
+   keyed list at 1100 x 760) stay as in V6.3 / V11.1.
+2. The step icons move. The icon inside each main step's circle has ONE short animation of its own that says
+   what the step does (a trace being drawn, a pass through a network, bars growing, and so on: drawn for each
+   icon, not one effect applied to all): it plays once when the pointer enters the circle or the circle takes
+   focus, and once, the steps one after the other, when the page opens; 0.6 to 1.0 s, eased, it ends on the
+   still icon exactly, it moves nothing else and changes no size. With Motion off (the settings switch) or
+   `prefers-reduced-motion` nothing plays. A blocked step's icon does not animate.
+3. Data sources with labels. Where recordings are loaded (the Processing step's window) the user builds a
+   LIST of sources: each one a folder (or a file) with a LABEL the user gives (unique in the project, default
+   the folder's name, editable in place), and what was found in it (recordings, cultures, format, its state).
+   Add a source, remove one, rename, reorder; no limit on their number (the list scrolls). ONE line states
+   the rule: all sources are processed with the same settings; there is no per-source setting anywhere. The
+   label is the batch's name everywhere after (the substeps' counts, the Summary, the saved files' folders;
+   in the layouts the subject chooser will group recordings by label: not this frame's work). The same list
+   with labels where simulations are loaded (the Simulation step's window). The model stays one file. The
+   example state shows three labelled batches of recordings and two labelled banks of simulations. Proposed
+   keys: `data.recordings[] = {label, path}`, `data.simulations[] = {label, path}`.
+4. Summary and saving. The Summary step's window lets the user choose: WHICH batches (all, or some, by
+   label); HOW they are shown (pooled, side by side by label, or both); WHICH contents (one row per kind of
+   result the project holds: processing statistics, diagnostics, posteriors, embeddings, the configuration);
+   and under "Save" one or more named EXPORT SETS, each: the batches, the contents, the format per kind
+   (figures: PNG, SVG, PDF; tables: CSV, Parquet; arrays: NPZ, HDF5 -- offered as choices, marked proposals),
+   whether the configuration and the project file go with it, and the destination: by default
+   `exports/<set name>/` inside the project's folder, or a path the user gives (the one case in which the
+   tool writes outside the project's folder, and it says so). A set shows what it will write (a short tree
+   with the labels as folders) before anything is saved. Proposed keys under `summary.` and `export.sets[]`.
+   The old illustrative table of the Summary window is replaced by this.
+5. Projects. A project is a NAME and a FOLDER: the user gives the name and the path where it is created, and
+   the tool creates `<path>/<name>/`. EVERY file the tool generates on this computer is written inside that
+   folder and nowhere else: the project file, the configuration files, the preprocessed traces, every
+   analysis and result, the exports (V16.4's default), logs and job files. The sources (recordings,
+   simulations, the model) are read where they are and never copied. The proposed layout, shown as a tree in
+   the Project file panel with what each folder holds: `project.json`, `config/`, `processed/<label>/`,
+   `analysis/<label>/`, `results/`, `exports/`, `jobs/`, `logs/`.
+   a. The top bar. Where the workflow control stood (V6.1: its icon and the workflow's name) there is now the
+      PROJECT control (ids `project-open`, `project-menu`): an icon drawn for it and the current project's
+      name. Its menu: the current project (name, folder), the recent projects (choosing one switches to it),
+      "New project" and "Open a project". The workflow control (`workflows-open`, with the current workflow's
+      name, for example "Full pipeline, with training") moves to the RIGHT side of the top bar, immediately
+      beside "Project file"; its menu is unchanged.
+   b. New project (id `project-new`): a small dialog. REQUIRED: the name and the path; the dialog shows the
+      folder that will be created and refuses, saying why, a name that is empty or not a valid folder name
+      and a folder that exists and is not empty. OPTIONAL, each marked "optional, can be set later": the
+      recordings' sources (the labelled list of V16.3), the simulations' sources, the model file, the
+      cluster's route. "Create" is enabled by the two required fields alone. A path is typed or chosen from
+      a small folder list (in the application the tool's server lists the folders; in the frame the list is
+      illustrative and says so in the Author layer).
+   c. Open a project (id `project-openexisting`): the path of a folder that holds a project file; a folder
+      without one is refused with the reason, and the dialog offers to create a new project from a project
+      file instead (D-206's "I already have a project file" moves here and leaves the Project file panel).
+   d. What is not set yet. After a project is created with the required fields only, each step whose paths
+      are missing is "not started" with the line "not set" and asks for them in its own window; nothing is
+      blocked by a missing optional path except the steps that need it.
+   e. No project. With no project open the page shows the top bar with the project control and, in the place
+      of the flow, the two actions (New project, Open a project) and the recent projects; the steps are not
+      shown. The frame's example state has a project open and two recent ones; the no-project state is
+      reachable from the menu ("Close the project") so that it can be looked at.
+   f. The Project file panel shows where the file is (`<project folder>/project.json`), the tree of V16.5 and
+      the file growing as now. A project always has its project file (D-206 amended by D-242).
+6. Checks, added to `main_check.js`: every substep has an icon and no step repeats one; with motion off no
+   animation is started; three sources can be added, renamed (a duplicate label is refused), reordered and
+   removed, and the one-rule line is present; an export set built from two labels lists both in its tree; New
+   project enables Create by name and path alone and refuses the three bad cases; the workflow control is to
+   the right, beside Project file, and the project control is where it stood; the no-project state shows no
+   step; every key shown is in the frame's table of proposed keys. Tours and the tutorial follow.
+
+### V17 -- the loading screen's background (`frames/loading/`, new)
+The screen on which the logo alone is shown while the tool loads gets a background of DOTTED WAVES: sheets of
+small round dots whose rows undulate and fold over one another, coloured by a smooth gradient along the
+sheet, moving slowly. It is drawn by our own code from a parametric surface (the user's picture is the
+reference for the look only: dot size, density, the ribbon-like folds, the brightness; nothing of it is
+copied or traced).
+1. One source, three versions, each its own frame so that they stand side by side on the canvas:
+   `Loading-A.dc.html` -- the brightness and the sharpness of the reference; `Loading-B.dc.html` -- the same,
+   sharp, with slightly paler colours (less chroma, a little lighter); `Loading-C.dc.html` -- the colours of
+   A, slightly blurred (a soft focus of about 1 to 2 px at 1440 x 900, the dots still read as dots). The
+   three differ in NOTHING else: the same surface, the same motion, the same seed and phase.
+2. Colours: the palette's own. The gradient along the sheet runs through the palette's three accents and
+   their sequential ramps (`palettes.json`: accent, accent2, accent3, seq1 to seq3), in the perceptual space
+   the palettes were made in, with the brightness of the reference for A. The ground is dark as in the
+   reference (the palette's darkest tone taken to near black), because the user's picture is on black; since
+   the palettes' surfaces are light, a small aid under the frame (NOT part of the screen, and absent from
+   the screenshots named "clean") switches: the four palettes; the ground, dark or the palette's own light
+   ground (the dots then in the ramps' darker steps); the logo, shown or hidden.
+3. Motion: slow and natural, minimal. The surface drifts and breathes (a few superposed travelling waves of
+   long period, of the order of 20 to 40 s, no beat that repeats visibly, no flicker of single dots, no
+   movement of the whole sheet across the screen faster than a few px per second); it never stops and never
+   jumps when the animation's time wraps. With Motion off or `prefers-reduced-motion`: one still frame.
+4. The logo stands centred on it, at the size the application shows it while loading, drawn by the shared
+   logo code (read-only for this frame). The waves stay out of the logo's way: they are quieter (fewer,
+   dimmer dots) in the central region, so that the logo reads at once in the three versions.
+5. Cost: one 2-D canvas, device-pixel-ratio aware, at most a few thousand dots redrawn at 30 frames per
+   second or fewer; measured in headless Chrome and reported (ms per frame at 1440 x 900); the animation
+   stops while the page is hidden.
+6. Checks (`loading_check.js`) and renders at the three sizes: the three versions draw the same dots
+   (positions equal at equal time), differ only in colour (B) and blur (C); motion off gives equal frames at
+   two times; time wrap is continuous; every dot's colour lies on the palette's gradient. Screenshots at
+   three times a few seconds apart, with and without the logo, for each version and palette.
