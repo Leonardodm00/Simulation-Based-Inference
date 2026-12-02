@@ -53,5 +53,49 @@
   "linddup": "Project 2",
   "code": "Code's ranges",
   "synth": "Synthetic tutorial data"
- }
+ },
+ "layouts": [
+  {
+   "id": "processing",
+   "name": "Processing",
+   "file": "Processing.dc.html"
+  },
+  {
+   "id": "dynamics",
+   "name": "Neuronal dynamics",
+   "file": "Dynamics.dc.html"
+  },
+  {
+   "id": "diagnostics",
+   "name": "Network diagnostics",
+   "file": "Diagnostics.dc.html"
+  },
+  {
+   "id": "posteriors",
+   "name": "Posteriors",
+   "file": "Posteriors.dc.html"
+  },
+  {
+   "id": "embeddings",
+   "name": "Embeddings",
+   "file": "Embeddings.dc.html"
+  },
+  {
+   "id": "builder",
+   "name": "Model builder",
+   "file": "Builder.dc.html"
+  }
+ ],
+ "states": {
+  "notrun": "Not run",
+  "waiting": "Waiting",
+  "running": "Running",
+  "done": "Done",
+  "stale": "Stale",
+  "failed": "Failed",
+  "blocked": "Blocked",
+  "flagged": "Flagged"
+ },
+ "_note_layouts": "U6/U11: the layouts and the model builder, in the one fixed order of every frame's \"Layouts\" menu (the kit reads it).",
+ "_note_states": "U9/U11: the eight states, one name each (the kit reads it; kit_parts.js holds their marks)."
 }

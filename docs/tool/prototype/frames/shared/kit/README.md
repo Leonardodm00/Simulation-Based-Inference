@@ -17,6 +17,7 @@ the kit lacks stops and reports; it does not fork the kit and adds no CSS, no ma
 | `kit_draw.js` | `kitDraw()`: axes and ticks (V8.1), histogram, curve with band, ECDF, matrix with its colour bar, interval rows, small multiples, kernel density. Colour only. |
 | `kit_view.js` | `kitView(D)`: the n-dimensional view (GD10) in 1D, 2D, 3D on a 2-D canvas. |
 | `kit_nav.js` | `kitNav(D)`: the time navigator's drawing and hit test (V5.4); its gestures are in `kit_core.js`. |
+| `kit_parts.js` | The parts usable OUTSIDE a kit layout (2026-12-02 (7)) and the tables the shell shares with them (`KIT_STATES`, `KIT_LAYOUTS`, `KIT_PAGE_KINDS`, read from `shared/names.json` where it holds them). |
 | `kit_colors.js` -> `kit_colors.json` | The colour sets (GD9): per palette, 2 to 12 categorical colours, measured; the sequential and diverging ramps. |
 | `kit_build.py` | `build(title, layout_js, data, out, tours, props)`: writes one self-contained `.dc.html`. |
 | `kit_check.js` | `load(frame)`, `all(F)`, `report(F)`: the node harness and the assertions of GD1 to GD11, V1, V5.4, V8.1 that every layout's check runs on itself. |
@@ -297,3 +298,79 @@ All additions are optional fields; nothing earlier changed meaning except the to
 | K | Every expanded panel's companions are laid out; `_layout()` always has `companions` (an empty list outside the expanded view). | nothing |
 | Tours (U13) | A tour step may carry `open: {page, rp, pop, zoom}` (the state that shows its target). The highlight is computed from the target's rectangle after layout and scroll and recomputed on every update, resize and scroll; a target outside the view is scrolled into view inside its scroller, never the document sideways; a target that cannot be found draws no frame (the Author layer says which); the coach card stands right, left, below or above its target, never over it. Checked in node (every step's target on the page) and in the render (`demo/render/sc_tours.json` + `tour_measure.js`: at 1440 x 900, 1100 x 760 and 1750 x 1245 the highlight contains its target within 4 px, scrollLeft 0, the card clear of the target). | give `open` to a step whose target lies in a page, a popover or the Run panel |
 | GD6 (HPC) | On "This computer" an HPC-only step is shown disabled with its reason and takes no part in a run; on "The HPC" it is chosen and its needs follow; Load results marks every loaded step done. | nothing |
+
+## Added 2026-12-02 (7): the Posteriors fixes, and step 2b (the parts outside a layout, names.json, the display scale, long keys)
+
+### The Posteriors fixes (commit 7a1f46b, merged as 1e751ee)
+
+| Item | Field / behaviour | What a layout does |
+|---|---|---|
+| X11 | A subject never run shows what a fresh frame shows: Not run, or Blocked for a step the route cannot perform (an HPC-only step on "This computer"). | nothing |
+| Tours | A step's `open` is applied in full and in this order: `layer`, `route`, `preset` (applied first, so a panel of another preset is placed), then `page`, `rp`, `pop`, `zoom`. Zooming an available panel lays it out whether it is placed or not. The check applies `open` the same way before looking for the target. | give `open.layer` / `open.route` / `open.preset` where a target needs them |
+| Popovers | A tool's first popover goes beside-right, beside-left, below, above or over its own panel: the place that covers the least of the other panels and of the right menu; its own panel is the last resort before covering others; `popover.side` (or `side`) breaks ties. Checked for every tool in every preset (`placing`); the demo's audit with a popover from a panel in each column: 0 medium at three sizes. | `side` only if the kit's choice is wrong |
+| U10 floor | Two colours that must never be mistaken are at least 15 apart (OKLab x 100, normal vision) and at least 8 (the worst of protan and deutan). Required: flagged against EVERY role (chosen, identities, simulations, bursts, the nine subregions, window, hover); simulations against chosen, identities, bursts, window, hover; bursts against chosen, subregions, window, hover. `kit_colors.js` re-picks only the failing pair's free member (never the flag, never the ink): the nearest colour that meets the floor, the nine and the identities never less separated than they started; `roleMeasures` holds the minima, the pairs under the floor (none) and every colour re-picked. The check fails below the floor. | draw with `S.C.role`, `S.C.subregion(k)`, `S.C.recording(id)` |
+
+Simulations against subregions is not a required pair (confirmed by the orchestrator, 2026-12-02): **in a picture that holds
+both, the simulations are a filled band or a density, never dots or lines of the same form as the subregions.** The nine
+subregion colours of the roles now differ from `processing/region_colors.json` (V5.1), which they supersede for every
+drawing; hover is no longer the palette's accent in teal, rose and olive, and the window band no longer the muted tone.
+
+### names.json (U11)
+
+`shared/names.json` holds `layouts` (the six entries of every "Layouts" menu: `{id, name, file}`, in order) and `states`
+(the eight names). `kit_build` inlines it as `KIT_NAMES`; `kit_parts.js` builds `KIT_LAYOUTS` and `KIT_STATES` from it.
+
+### The display scale of a parameter
+
+`display: {factor, unit}`: the value, the chips' state, the typed field, the slider and the default are shown through the
+factor; the configuration and compute's `P` keep the stored value. Levels are FRACTIONS in the configuration of every
+layout ([orchestrator]): `{ id: 'level', kind: 'float', range: [0.5, 0.999], step: 0.001, default: 0.95, display: {factor:
+100, unit: '%'}, options: [{v: 0.95, label: '95 %'}] }` shows 95 and takes 95; it stores 0.95. A typed value is checked against
+the shown range in the shown unit ("120 is outside 50 to 99.9 %."). The check FAILS a float or int whose id or key says
+"level" with a range beyond 1, and says what to change.
+
+### Long keys
+
+A configuration key in a parameter row wraps (never cut with an ellipsis); its full text is also its title.
+
+### The parts outside a layout (`kit_parts.js`, `kit_stepper.js`)
+
+A page that is not a panel layout (the front page, the model builder, in either look of V19) inlines
+`kit_build.parts_js()` in its script and `kit_build.parts_css()` in its style, and gives an ancestor of the parts the classes
+`kt-tokens pal-<palette>` (`kitApplySettings(root, {palette, motion})` does it). Each part builds plain DOM into the
+document of the element it gets; its floating boxes (menus, popovers, the coach card) go into that ancestor, fixed to the
+window. The shell of every layout uses the same models (`kitSettingsModel`, `kitProblemsHead`, `kitLitSources`,
+`kitSegs`, `kitTourRect`, `kitCoachPlace`), so a part outside reads as the same part inside.
+
+| Part | Signature | What it is |
+|---|---|---|
+| top bar | `kitTopbar(el, {name, subject, model, items, viewer, layouts, layer, settings})` | a layout's bar: name, recording chooser, model, items, "Viewer", "Layouts" (the current page checked), layer, Settings; `header.kitSetLayer(id)` |
+| settings | `kitSettingsMenu(doc, {value, onChange(key, v), page: {title, items}, palettes})` | U3: Layer, Explanations, Motion, Palette, then the page's own section (an item with `on` is a switch); 230 px; arrows, Escape |
+| "i" | `kitInfoButton(doc, {title, kind, parts: [{head, paras, sources}], small})` | U8: the popover in four parts; literature sources only, the DOI a link; `_{}` / `^{}` rendered |
+| status | `kitStatusIcon(doc, kind, {reason, onClick})`, `KIT_STATES` | U9: the eight marks, names and colours (a CSS variable each) |
+| controls | `kitButton(doc, label, {kind: 'primary' / 'quiet', small, href, icon, disabled})`, `kitChip(doc, label, {on})`, `kitSeg(doc, options, value, onPick)` | `kt-btn`, `kt-chip`, `kt-seg` |
+| card, row, field | `kitCard(doc, title, {explain})` (`card.kitBody`), `kitRow(doc, label, kids)`, `kitField(doc, {label, value, range, int, unit, display, onCommit})` | the Run panel's typed value (D-243.2): refused in place with its reason, Escape restores |
+| Problems | `kitProblems(el, problems, {onFix, onCause})`, `kitProblemsCount(doc, problems, onClick)` | V7.4: "Problems n", "a cannot be written - b advice", each problem opening to what, why and the fixes |
+| tutorials | `kitTourList(el, tours, onStart)`, `kitTourRunner({tours, root, layer, ok, doIt, onOpen, top})` | the list; the highlight and the coach card placed safely (the rules of (6)): `start(id)`, `next()`, `back()`, `stop()`, `update()` |
+| stepper | `kitStepper(el, {steps, onPick, total, motion})` | GD7 amended (D-245); the running dot's spiral starts once the element is in the page |
+
+A whole page, in ten lines (`demo/parts/gen_parts.py`, `kitExamplePage`; rendered at 1440 x 900, 1100 x 760 and 1750 x 1245):
+
+```js
+var set = { layer: 'standard', explain: false, motion: true, palette: 'forest' }; kitApplySettings(root, set);
+kitTopbar(root, { name: 'Front page', model: 'cortical_9el_v2', layouts: '', settings: { value: set, onChange: function (k, v) { set[k] = v; kitApplySettings(root, set); }, page: { title: 'Front page', items: [{ id: 'logo', label: 'Play the opening logo again' }] } } });
+var card = kitCard(document, 'Parameters'), lvl = kitField(document, { label: 'Band level', value: 0.95, range: [0.5, 0.999], display: { factor: 100, unit: '%' }, onCommit: save });
+card.kitBody.appendChild(kitRow(document, 'Band level', [kitChip(document, '95 %', { on: true, onClick: function () { lvl.kitSet(0.95); } }), lvl])); grid.appendChild(card);
+card.kitBody.appendChild(kitRow(document, 'Where', [kitSeg(document, [{ v: 'local', label: 'This computer' }, { v: 'hpc', label: 'The HPC' }], 'local', setRoute)]));
+head.appendChild(kitInfoButton(document, { title: 'Discrepancy test', parts: [{ head: 'What it is', paras: ['T = |s_{obs} - s_{sim}|^{2}'] }] }));
+head.appendChild(kitStatusIcon(document, 'flagged', { reason: 'the test did not pass' }));
+kitStepper(runEl, { steps: [{ id: 'a', name: 'Summaries', state: 'done', duration: 1.6 }, { id: 'b', name: 'Embedding', state: 'running', elapsed: 0.8 }], total: 2.4 });
+kitProblems(probEl, problems, { onFix: function (fix) { applyPatch(fix.patch); } });
+var runner = kitTourRunner({ tours: TOURS, root: root, layer: function () { return set.layer; }, top: 46 }); kitTourList(tourEl, TOURS, runner.start);
+```
+
+Checked in node by `kit_check.parts` (a minimal DOM: every part's markup, order, state, keys and focus; names.json read by
+the parts and by the frame; the coach card clear of its target, a missing target with no frame) and in the render
+(`demo/parts/sc_parts.json`: the Layouts menu, Settings and a palette change, the "i", a refused typed value, the tour with
+each step measured by `demo/render/tour_measure.js`).
+

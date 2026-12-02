@@ -1,0 +1,96 @@
+{
+ "frame": "/home/claude/work/frames_d232/kit/KitParts.dc.html",
+ "sizes": [
+  "1440x900",
+  "1100x760",
+  "1750x1245"
+ ],
+ "steps": [
+  {
+   "name": "rest",
+   "screenshot": true,
+   "audit": true
+  },
+  {
+   "name": "layouts",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:layouts-open"
+  },
+  {
+   "key": "Escape"
+  },
+  {
+   "name": "settings",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:settings-open"
+  },
+  {
+   "name": "settings-teal",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:settings-palette-teal"
+  },
+  {
+   "key": "Escape"
+  },
+  {
+   "name": "info",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:part-info-i"
+  },
+  {
+   "key": "Escape"
+  },
+  {
+   "name": "field-refused",
+   "screenshot": true,
+   "audit": true,
+   "eval": "(function(){var i=document.querySelector('[data-tour=\"field-level\"]');i.focus();i.value='120';i.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true}));return i.getAttribute('aria-invalid')})()"
+  },
+  {
+   "name": "tour1",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:tour-start-parts"
+  },
+  {
+   "name": "measure-parts-0",
+   "eval": "(function(){var t=document.querySelector('[data-tour=\"settings-open\"]'),r=document.querySelector('.kt-ring'),c=document.querySelector('.kt-coach');var se=document.scrollingElement||document.documentElement;function R(e){if(!e)return null;var b=e.getBoundingClientRect();return [b.left,b.top,b.width,b.height];}return JSON.stringify({target:R(t),ring:R(r),coach:R(c),scrollLeft:se.scrollLeft,step:'parts:0'})})()"
+  },
+  {
+   "name": "tour2",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:tour-next"
+  },
+  {
+   "name": "measure-parts-1",
+   "eval": "(function(){var t=document.querySelector('[data-tour=\"part-info-i\"]'),r=document.querySelector('.kt-ring'),c=document.querySelector('.kt-coach');var se=document.scrollingElement||document.documentElement;function R(e){if(!e)return null;var b=e.getBoundingClientRect();return [b.left,b.top,b.width,b.height];}return JSON.stringify({target:R(t),ring:R(r),coach:R(c),scrollLeft:se.scrollLeft,step:'parts:1'})})()"
+  },
+  {
+   "name": "tour3",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:tour-next"
+  },
+  {
+   "name": "measure-parts-2",
+   "eval": "(function(){var t=document.querySelector('[data-tour=\"run-stepper\"]'),r=document.querySelector('.kt-ring'),c=document.querySelector('.kt-coach');var se=document.scrollingElement||document.documentElement;function R(e){if(!e)return null;var b=e.getBoundingClientRect();return [b.left,b.top,b.width,b.height];}return JSON.stringify({target:R(t),ring:R(r),coach:R(c),scrollLeft:se.scrollLeft,step:'parts:2'})})()"
+  },
+  {
+   "name": "tour4",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:tour-next"
+  },
+  {
+   "name": "tour-end",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:tour-end"
+  }
+ ]
+}

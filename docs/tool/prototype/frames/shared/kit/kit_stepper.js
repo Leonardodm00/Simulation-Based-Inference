@@ -36,8 +36,10 @@ function kitStepper(el, o) {
     else { li.className = r.cls; var b = doc.createElement('button'); b.type = 'button'; b.className = 'kt-stb'; b.setAttribute('aria-label', r.aria); b.title = r.aria;
       b.addEventListener('click', function () { if (o.onPick) o.onPick(r.id); });
       var d; if (r.state === 'running' && typeof logoSpinner === 'function') { d = doc.createElement('canvas'); d.className = 'kt-sdspin'; var dp = (typeof devicePixelRatio === 'number' && devicePixelRatio) || 1; d.width = 14 * dp; d.height = 14 * dp;
-        var cs = typeof getComputedStyle === 'function' ? getComputedStyle(el) : null, col = (cs && cs.getPropertyValue('--accent').trim()) || '#888', g = d.getContext('2d'), calm = o.motion === false;
-        (function frame(t) { if (!d.isConnected && t) return; g.setTransform(dp, 0, 0, dp, 0, 0); g.clearRect(0, 0, 14, 14); logoSpinner(g, 7, 7, 5.9, (t || 0) / 1000, col, calm); if (!calm && typeof requestAnimationFrame === 'function') requestAnimationFrame(frame); })(0); }
+        var g = d.getContext('2d'), calm = o.motion === false, was = false;
+        // the colour is read once the element is in the page (a part may be built before it is attached); the loop ends when it leaves
+        (function frame(t) { if (d.isConnected) was = true; else if (was || (t || 0) > 10000) return; var cs = d.isConnected && typeof getComputedStyle === 'function' ? getComputedStyle(d) : null, col = (cs && cs.getPropertyValue('--accent').trim()) || 'transparent';
+          g.setTransform(dp, 0, 0, dp, 0, 0); g.clearRect(0, 0, 14, 14); logoSpinner(g, 7, 7, 5.9, (t || 0) / 1000, col, calm); if ((!calm || !d.isConnected) && typeof requestAnimationFrame === 'function') requestAnimationFrame(frame); })(0); }
       else { d = doc.createElement('i'); d.className = 'kt-sd'; } b.appendChild(d); var nm = doc.createElement('span'); nm.className = 'kt-stn2'; nm.textContent = r.name; b.appendChild(nm);
       var t = doc.createElement('span'); t.className = 'kt-stt'; t.textContent = r.time; b.appendChild(t); li.appendChild(b); }
     ol.appendChild(li); });

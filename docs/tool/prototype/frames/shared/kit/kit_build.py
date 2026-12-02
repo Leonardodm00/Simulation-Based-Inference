@@ -132,6 +132,25 @@ def placeholder_model(n=None):
     return M
 
 
+def names():
+    """U11: shared/names.json (the Layouts menu's entries, the states' names, ...)."""
+    return json.load(open(SHARED + 'names.json', encoding='utf8'))
+
+
+def parts_css():
+    """The kit's CSS for the parts used outside a kit layout (2026-12-02 (7)): the palettes' classes (.pal-<name>) and
+    kit.css. Put it in the page's <style>; give an ancestor of the parts the classes `kt-tokens pal-<name>`."""
+    return pal_css() + '\n' + read(KIT + 'kit.css').replace('@MONO@', MONO)
+
+
+def parts_js():
+    """The kit's script for the parts used outside a kit layout: KIT_PALS, KIT_NAMES, the spinner, the tours' runtime,
+    kit_parts.js and kit_stepper.js. Inline it before the page's own component."""
+    return '\n'.join(['var KIT_PALS = %s;' % jdump(json.load(open(SHARED + 'palettes.json', encoding='utf8'))), 'var KIT_NAMES = %s;' % jdump(names()),
+                      strip_module(read(SHARED + 'logo_spinner.js')), strip_module(read(SHARED + 'tour_rt.js')),
+                      strip_module(read(KIT + 'kit_parts.js')), strip_module(read(KIT + 'kit_stepper.js'))])
+
+
 def script(layout_js, data, tours):
     parts = ['var KIT_COMMIT = %s;' % jdump(kit_commit()), 'var KIT_PROJECT = %s;' % jdump(illustrative_project()), 'var KIT_EXPLAIN = %s;' % jdump(explain_db()),
              strip_module(read(SHARED + 'explain_rt.js')),
@@ -141,6 +160,7 @@ def script(layout_js, data, tours):
              'var KIT_TOURS = %s;' % jdump(tours or {'tours': []}),
              'var KIT_DATA = %s;' % jdump(data),
              strip_module(read(SHARED + 'logo_spinner.js')), strip_module(read(SHARED + 'tour_rt.js')),
+             'var KIT_NAMES = %s;' % jdump(names()), strip_module(read(KIT + 'kit_parts.js')),
              strip_module(read(KIT + 'kit_draw.js')), strip_module(read(KIT + 'kit_stepper.js')), strip_module(read(KIT + 'kit_view.js')), strip_module(read(KIT + 'kit_nav.js'))]
     for f in layout_js:
         parts.append(strip_module(read(f)))
