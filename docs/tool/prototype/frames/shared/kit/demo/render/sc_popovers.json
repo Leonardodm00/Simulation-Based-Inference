@@ -1,0 +1,54 @@
+{
+ "frame": "/home/claude/work/frames_d232/kit/KitDemo.dc.html",
+ "sizes": [
+  "1440x900",
+  "1280x800",
+  "1100x760"
+ ],
+ "steps": [
+  {
+   "name": "rest",
+   "wait": "idle"
+  },
+  {
+   "click": "tour:run-go",
+   "waitMax": 20000
+  },
+  {
+   "name": "pop-hist",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:tool-hist-reg"
+  },
+  {
+   "key": "Escape"
+  },
+  {
+   "name": "pop-corr",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:tool-corr-reg"
+  },
+  {
+   "key": "Escape"
+  },
+  {
+   "name": "pop-cloud",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:tool-cloud-reg"
+  },
+  {
+   "key": "Escape"
+  },
+  {
+   "name": "pop-rate",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:tool-rate-pick"
+  },
+  {
+   "key": "Escape"
+  }
+ ]
+}

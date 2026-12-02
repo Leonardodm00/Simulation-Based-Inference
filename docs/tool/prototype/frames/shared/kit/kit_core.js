@@ -520,7 +520,7 @@ _tourOk() { var s = this._st(), L = this._L(), st = tourStep(KIT_TOURS, s.tour);
 // or Run panel opened from the step's `open`, then scrolled into view inside its scroller, never the document sideways); a target
 // that cannot be found shows no frame (the Author layer says which); the coach card stands where it does not cover the target
 _ringUpdate() { var s = this._st(), self = this; if (!s.tour || !this._root || !this._root.querySelector) return; var st = tourStep(KIT_TOURS, s.tour); if (!st) return;
-  if (st.open && !this._opened) { this._opened = s.tour.id + ':' + s.tour.i; var o2 = st.open; this.setState({ page: o2.page !== undefined ? o2.page : s.page, rp: o2.rp !== undefined ? o2.rp : s.rp, pop: o2.pop || s.pop, zoom: o2.zoom !== undefined ? o2.zoom : s.zoom }); return; }
+  if (st.open && !this._opened) { this._opened = s.tour.id + ':' + s.tour.i; this._tourOpen(st.open); return; }
   var el = this._root.querySelector('[data-tour="' + st.target + '"]');
   if (!el || !el.getBoundingClientRect || !(el.getBoundingClientRect().width > 0)) { if (!s.ring || !s.ring.missing || s.ring.missing !== st.target) this.setState({ ring: { x: 0, y: 0, w: 0, h: 0, missing: st.target }, coach: null }); return; }
   var vw = typeof innerWidth === 'number' ? innerWidth : 1440, vh = typeof innerHeight === 'number' ? innerHeight : 900, b = el.getBoundingClientRect();
@@ -533,6 +533,12 @@ _ringUpdate() { var s = this._st(), self = this; if (!s.tour || !this._root || !
     if (x + cw <= r.x || x >= r.x + r.w || y + ch <= r.y || y >= r.y + r.h) pick = { x: x, y: y }; });
   if (!pick) pick = { x: r.x + r.w / 2 > vw / 2 ? 8 : vw - cw - 8, y: Math.max(G.top + 4, Math.min(vh - ch - 8, r.y + r.h + 12)) };
   if (o.x !== r.x || o.y !== r.y || o.w !== r.w || o.h !== r.h || o.missing || !s.coach || s.coach.x !== pick.x || s.coach.y !== pick.y) this.setState({ ring: r, coach: pick }); }
+// a tour step's `open`, in full and in this order: layer, route, preset (applied first: a panel of another preset is then
+// placed), then page, Run panel, popover and zoom (orchestrator, 2026-12-02: open.preset, open.route, open.layer)
+_tourOpen(o) { if (!o) return; var s = this._st(), u = {};
+  if (o.layer) u.layer = o.layer; if (o.route) u.route = o.route; if (Object.keys(u).length) this.setState(u);
+  if (o.preset) this._applyPreset(o.preset); s = this._st();
+  this.setState({ page: o.page !== undefined ? o.page : s.page, rp: o.rp !== undefined ? o.rp : s.rp, pop: o.pop || s.pop, zoom: o.zoom !== undefined ? o.zoom : s.zoom }); }
 _noSideScroll() { var d = typeof document !== 'undefined' ? document : null; if (d && d.scrollingElement && d.scrollingElement.scrollLeft) d.scrollingElement.scrollLeft = 0; if (this._root && this._root.scrollLeft) this._root.scrollLeft = 0; }
 // ------------------------------------------------------------------ keys
 _onKey(e) { var s = this._st(), k = e.key; if (k !== 'Escape') return;
@@ -736,16 +742,32 @@ _lpVals(lay) { var self = this, s = this._st(), G = this._G(), vw = typeof inner
   (lay.companions || []).forEach(function (c) { out.push(self._lpOne(c.id, s.zoom, { x: ox + c.x, y: oy + c.y + G.pad, w: c.w, h: c.h - 2 * G.pad }, true)); });
   (s.lp || []).forEach(function (e, i) { var P2 = self._LP(e.id), q = lay.panels.filter(function (x) { return x.id === e.panel; })[0]; if (!P2 || !q) return;
     var w = P2.width || 280, px0 = ox + q.l + G.pad, px1 = ox + q.l + q.w - G.pad, y = oy + q.t + G.pad, x, side;
-    if (i === 0) { if (px1 + 6 + w <= vw - 8) { x = px1 + 6; side = 1; } else { x = Math.max(8, px0 - 6 - w); side = -1; } }
+    if (i === 0) { var pl0 = self._lpPlace(P2, q, lay, ox, oy, w, self._lpEst(P2, e, w), vw, vh); x = pl0.x; side = pl0.side; if (pl0.y !== undefined) y = pl0.y; }
     else { var b = boxes[i - 1]; side = b.side; x = side > 0 ? b.x + b.w + 6 : b.x - 6 - w;
       // no room further out: the other side of the panel (beyond any popover already there), never over the panel's picture
       if (x + w > vw - 8 || x < 8) { var other = boxes.filter(function (q) { return q.side === -b.side; }), edge = b.side > 0 ? (other.length ? Math.min.apply(null, other.map(function (q) { return q.x; })) : px0) : (other.length ? Math.max.apply(null, other.map(function (q) { return q.x + q.w; })) : px1);
         side = -b.side; x = side > 0 ? edge + 6 : edge - 6 - w; } x = Math.max(8, Math.min(vw - 8 - w, x)); }
     // its height, estimated from its blocks: raised so that it ends inside the window when it can
-    var S2 = self._S(e.panel), est = 50 + (P2.blocks || []).reduce(function (t, b) { return t + 8 + (b.kind === 'canvas' ? (b.height ? self._cb(b.height, [S2, w - 2], 200, e.id + '.height') : 200) : b.kind === 'list' ? 30 * (self._cb(b.rows, [S2], [], e.id + '.rows') || []).length : b.kind === 'actions' ? 30 : 20); }, 0);
+    var est = self._lpEst(P2, e, w);
     y = Math.max(G.top + 4, Math.min(y, vh - G.bar - 8 - est)); var box = { x: Math.round(x), y: Math.round(y), w: w, h: vh - G.bar - 8 - Math.round(y), side: side, panel: e.panel }; boxes.push(box);
     out.push(self._lpOne(e.id, e.panel, box, false, i)); });
   this._lpBoxes = boxes; return out; }
+_lpEst(P2, e, w) { var self = this, S2 = this._S(e.panel); return 50 + (P2.blocks || []).reduce(function (t, b) { return t + 8 + (b.kind === 'canvas' ? (b.height ? self._cb(b.height, [S2, w - 2], 200, e.id + '.height') : 200) : b.kind === 'list' ? 30 * (self._cb(b.rows, [S2], [], e.id + '.rows') || []).length : b.kind === 'actions' ? 30 : 20); }, 0); }
+// a tool's popover (orchestrator, 2026-12-02): among beside-right, beside-left, below, above and over its own panel, the place
+// that covers the least of the other panels and of the right menu; its own panel is the last resort before covering others;
+// the layout may hint `side` ('right' | 'left' | 'below' | 'above' | 'over'), preferred among places of equal cover
+_lpPlace(P2, q, lay, ox, oy, w, est, vw, vh) { var G = this._G(), s = this._st(), px0 = ox + q.l + G.pad, px1 = ox + q.l + q.w - G.pad, pt = oy + q.t + G.pad, pb = oy + q.t + q.h - G.pad, top = G.top + 4, bot = vh - G.bar - 8;
+  var h = Math.min(est, bot - top), others = lay.panels.filter(function (r) { return r.id !== q.id; }).map(function (r) { return { x: ox + r.l + G.pad, y: oy + r.t + G.pad, w: r.w - 2 * G.pad, h: r.h - 2 * G.pad }; });
+  if (this._rmOn()) { var rw = s.rmW || G.rmW; others.push({ x: vw - rw, y: G.top, w: rw, h: vh - G.top }); }
+  function cl(x) { return Math.max(8, Math.min(vw - 8 - w, x)); } function cy(y) { return Math.max(top, Math.min(y, bot - h)); }
+  var C = [{ side: 'right', x: px1 + 6, y: cy(pt), ok: px1 + 6 + w <= vw - 8 }, { side: 'left', x: px0 - 6 - w, y: cy(pt), ok: px0 - 6 - w >= 8 },
+    { side: 'below', x: cl(px1 - w), y: pb + 6, ok: pb + 6 + h <= bot }, { side: 'above', x: cl(px1 - w), y: pt - 6 - h, ok: pt - 6 - h >= top },
+    { side: 'over', x: cl(px1 - w - 4), y: cy(pt + G.head), ok: true, own: true }];
+  function cover(c) { return others.reduce(function (t, r) { var ix = Math.max(0, Math.min(c.x + w, r.x + r.w) - Math.max(c.x, r.x)), iy = Math.max(0, Math.min(c.y + h, r.y + r.h) - Math.max(c.y, r.y)); return t + ix * iy; }, 0); }
+  var hint = P2.side || (P2.popover && P2.popover.side), best = null;
+  C.filter(function (c) { return c.ok; }).forEach(function (c) { c.cost = cover(c); c.rank = c.cost > 0 ? 2 : c.own ? 1 : 0;
+    if (!best || c.rank < best.rank || (c.rank === best.rank && (c.cost < best.cost || (c.cost === best.cost && c.side === hint && best.side !== hint)))) best = c; });
+  this._lpLast = Object.assign({ all: C }, best); return { x: best.x, y: best.y, side: best.side === 'left' ? -1 : 1, place: best.side }; }
 _lpOne(id, pid, box, isComp, k) { var self = this, P2 = this._LP(id), S = this._S(pid), s = this._st();
   var blocks = (P2.blocks || []).map(function (b, bi) { var key = 'pb-' + id + '-' + bi, tour = 'blk-' + id + '-' + bi;
     if (b.kind === 'canvas') { self._PI[key] = { id: key, title: P2.title, draw: b.draw, selects: b.selects !== false, click: b.click, params: [], legend: null };
