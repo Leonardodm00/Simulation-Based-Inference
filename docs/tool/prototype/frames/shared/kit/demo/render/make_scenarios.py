@@ -41,6 +41,8 @@ walk = {'frame': FRAME, 'sizes': ['1440x900'], 'steps': [
     S('field', eval="%s.setState({more:{cloud:{field:'diff',sim:false}}})" % I),
     S('space', click='text:The space'),
     S('light', eval="%s.setState({pal:'forest'})" % I),
+    S('layouts-menu', click='tour:layouts-open'), {'key': 'Escape'},
+    S('explain-on', eval="(function(){var c=%s;c.setState({explain:true,rp:true,exOpen:'par:burst_min_spikes',pal:'rose'});return 1})()" % I), {'key': 'Escape'}, {'eval': "%s.setState({explain:false,exOpen:null})" % I},
     S('pal-teal', eval="%s.setState({pal:'teal'})" % I), S('pal-olive', eval="%s.setState({pal:'olive'})" % I),
     # added 2026-12-02 (2)
     {'eval': "%s.setState({pal:'rose',cams:{},more:{},sel:[]})" % I},

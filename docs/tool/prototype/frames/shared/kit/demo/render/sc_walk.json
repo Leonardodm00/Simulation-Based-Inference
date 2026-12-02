@@ -177,6 +177,27 @@
    "eval": "window.__dc.inst.setState({pal:'forest'})"
   },
   {
+   "name": "layouts-menu",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:layouts-open"
+  },
+  {
+   "key": "Escape"
+  },
+  {
+   "name": "explain-on",
+   "screenshot": true,
+   "audit": true,
+   "eval": "(function(){var c=window.__dc.inst;c.setState({explain:true,rp:true,exOpen:'par:burst_min_spikes',pal:'rose'});return 1})()"
+  },
+  {
+   "key": "Escape"
+  },
+  {
+   "eval": "window.__dc.inst.setState({explain:false,exOpen:null})"
+  },
+  {
    "name": "pal-teal",
    "screenshot": true,
    "audit": true,
