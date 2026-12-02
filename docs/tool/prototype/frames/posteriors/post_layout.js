@@ -129,7 +129,7 @@ function kitLayout(kit) {
       { id: 'win-detail', title: 'The selected window', width: 340,
         blocks: [{ kind: 'text', text: function (S) { var w = selWin(S); if (!S.results.summaries) return 'no results yet'; if (w === null) return 'no window selected: the first of the span'; var q = D.ex.well.windows[w], G = S.results.gate, g = G ? G.win.filter(function (x) { return x.w === w; })[0] : null;
             return 'window ' + (q.k + 1) + ' of S' + (q.c + 1) + ', ' + FMT.num(q.t0, 2) + ' s' + (g ? ', gate p ' + FMT.num(g.p, 3) + (g.flag ? ' (flagged)' : '') : ''); } },
-          { kind: 'canvas', selects: false, height: function (S, w) { return Math.round(w * 1.15); }, draw: function (ctx, r, S, Dr) { return S.results.summaries ? drawWindow1(ctx, r, S, Dr) : drawTrace(ctx, r, S, Dr); } }] }],
+          { kind: 'canvas', selects: false, height: function (S, w) { return Math.round(w * 0.55); }, draw: function (ctx, r, S, Dr) { return S.results.summaries ? drawWindow1(ctx, r, S, Dr) : drawTrace(ctx, r, S, Dr); } }] }],
     example: { name: 'Example', default: 'well', options: [{ id: 'well', label: 'Well specified' }, { id: 'mis', label: 'Misspecified' }] },
     presets: [
       { id: 'verdict', title: 'Overview', arrangement: 'side2-two', slots: { s1: 'misspec', s2: 'window1', s3: 'marginals', s4: 'windows' } },
