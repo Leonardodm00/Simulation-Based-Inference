@@ -24,6 +24,7 @@ def S(name, **k):
 def layer_steps(L, expert):
     st = [S('rest'), S('rest-1d', click='tour:dim-map-1'), {'click': 'tour:dim-map-2'},
           S('ran', click='tour:run-go', waitMax=20000),
+          S('pal-teal', eval="%s.setState({pal:'teal'})" % I), S('pal-rose', eval="%s.setState({pal:'rose'})" % I), S('pal-olive', eval="%s.setState({pal:'olive'})" % I), S('pal-forest', eval="%s.setState({pal:'forest'})" % I),
           S('info', click='tour:info-map'), {'key': 'Escape'},
           S('params', click='tour:params-test'), {'key': 'Escape'},
           S('status', click='tour:status-test'), {'key': 'Escape'},
