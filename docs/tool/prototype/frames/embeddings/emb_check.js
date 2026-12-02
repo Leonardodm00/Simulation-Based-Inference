@@ -74,7 +74,9 @@ console.log('numbers compared with the Python reference: ' + numbers);
   // the encoder in the top bar; colour only; the keys under embeddings
   need(Lay.topbar.items.map(q => q.text).join(' ').indexOf('conditional on the encoder member_0.safetensors') >= 0, 'V15: "conditional on the encoder <checkpoint>" in the top bar\'s items');
   need(Lay.params.every(q => /^embeddings\./.test(q.key)), 'GD7: every key under embeddings');
-  need(Lay.model.parameters.length === 23 && Lay.model.placeholder && c._pname(0) === Lay.model.parameters[0].name, 'GD11: the 23 names from the model in the data, marked placeholder');
+  { const SH = JSON.parse(fs.readFileSync(__dirname + '/../shared/kit/placeholder_model.json', 'utf8')), F2 = ['id', 'name', 'symbol', 'unit', 'range'];
+    need(Lay.model.placeholder && Lay.model.name === SH.name && Lay.model.parameters.length === SH.parameters.length, 'GD11: the frames\' one placeholder model (' + SH.parameters.length + ' parameters), marked placeholder');
+    SH.parameters.forEach((q, i) => { const m = Lay.model.parameters[i]; need(m && F2.every(k => JSON.stringify(m[k]) === JSON.stringify(q[k])) && c._pname(i) === q.name, 'GD11: parameter ' + (i + 1) + ' is the shared file\'s ' + q.name); }); }
   ['map', 'test', 'rank', 'path', 'nbrs', 'witness', 'nullmap'].forEach(id => { const p = Lay.panels.filter(q => q.id === id)[0]; need(p.info && p.info.read.length >= 3 && p.info.sources.length >= 1 && p.info.what.formal, 'GD3: ' + id + ' information in full'); }); }
 // the tours: every target rendered at its step, every action and predicate defined, each predicate holding after its action
 { const T = JSON.parse(fs.readFileSync(__dirname + '/embeddings.tours.json', 'utf8')); let n = 0;

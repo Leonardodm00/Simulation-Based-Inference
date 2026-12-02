@@ -11,7 +11,7 @@ The data are ILLUSTRATIVE: made by the seeded script `emb_data.py` (no simulator
 
 | File | What it is |
 |---|---|
-| `emb_data.py` | The seeded script (seed 20261201): the embeddings (E = 32; 800 held-out simulations; `culture_01`, 40 windows, the open recording; `culture_02`, 24 windows), the projections with three components or more (PCA, the contrast axes, t-SNE at perplexity 10, 30, 50), the placeholder parameter table of the model (23 names, GD11), for four examples; and the REFERENCE of every number at the default parameters, computed in Python. Writes `data/emb_data.json` and `data/emb_ref.json` under the output folder. |
+| `emb_data.py` | The seeded script (seed 20261201): the embeddings (E = 32; 800 held-out simulations; `culture_01`, 40 windows, the open recording; `culture_02`, 24 windows), the projections with three components or more (PCA, the contrast axes, t-SNE at perplexity 10, 30, 50), the model read from the kit's shared `placeholder_model.json` (23 parameters, GD11; no table of its own), for four examples; and the REFERENCE of every number at the default parameters, computed in Python. Writes `data/emb_data.json` and `data/emb_ref.json` under the output folder. |
 | `emb_layout.js` | `kitLayout(kit)`: seven panels (Map, Discrepancy test, Effective rank, Path in time, Nearest simulations, Witness, Null-referenced map), ten parameters under `embeddings.*`, five run steps that compute in the frame with the pipeline's estimators. |
 | `gen_emb.py` | Calls `kit_build.build` and writes `Embeddings.dc.html`. |
 | `make_tours.py` | Writes `embeddings.tours.json` and `embeddings.md`. |

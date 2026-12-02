@@ -263,7 +263,7 @@ function kitLayout(kit) {
           sources: [SRC.own, { tag: 'docs', text: 'Replicate consistency in the project\u2019s pipeline documents (the deck pack, sec. D).' }], estimator: 'the windows\u2019 coordinates on the chosen projection, in time order.', code: 'emb_layout.js (this panel)', keys: 'window_idx, t_start_s of the windows (sbitool/infer.py ids); load.spaces[k].real' } },
       // ------------------------------------------------------------ nearest simulations
       { id: 'nbrs', title: 'Nearest simulations', shape: 'free', step: 'nbrs', params: ['k_nn'], min: 1,
-        count: function (S) { return 'window ' + (chosen(S) + 1); },
+        count: function (S) { return S.results.nbrs ? 'window ' + (chosen(S) + 1) : null; },
         legend: function (S) { return [{ name: 'neighbours\u2019 range', color: S.C.accent3, form: 'line' }, { name: 'their median', color: S.C.accent3 }, { name: 'simulations\u2019 own nearest distance', color: S.C.muted, form: 'line' }]; },
         status: function (S) { return { kind: 'ok', reason: 'Positions and parameters of the neighbours: illustrative. Their traces are not available yet: they need the simulated bank\u2019s windows, which the model file does not hold.' }; },
         draw: function (ctx, r, S, Dd) { var N = S.results.nbrs, j = chosen(S), nn = N.nn[j], th = D.theta, top = { x: r.x, y: r.y, w: r.w, h: 86 }, bot = { x: r.x, y: r.y + 96, w: r.w, h: r.h - 96 }, hits = [];
