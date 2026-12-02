@@ -1,0 +1,17 @@
+{
+ "frame": "KitDemo",
+ "data": "The demo's seeded recording culture_01.",
+ "tours": [
+  {
+   "id": "first",
+   "title": "A first run",
+   "about": "Run the two steps and read one result.",
+   "minutes": 2,
+   "steps": [
+    {"target": "card-run", "title": "The Run card", "text": "Everything the layout computes starts here: the route, Run, the progress and the problems."},
+    {"target": "run-go", "title": "Run", "text": "Run computes the checked steps on this computer.", "action": "runLocal", "expect": "ran"},
+    {"target": "info-hist", "title": "The information", "text": "Each panel's i opens what the result says, what it is, how to read it and its sources."}
+   ]
+  }
+ ]
+}

@@ -1,0 +1,58 @@
+"""Writes the demo's render scenarios: sc_walk.json (the screens the kit's report shows, 1440 x 900) and
+sc_<layer>.json (every layer at the three sizes: rest, run, each popover kind, each rail page, the Run panel).
+Usage: python3 make_scenarios.py [frame]; then, in the render tool's folder,
+flock /tmp/heavy.lock node render.js <this folder>/sc_walk.json --out <out>/walk"""
+import json
+import os
+import sys
+
+HERE = os.path.dirname(os.path.abspath(__file__)) + '/'
+FRAME = sys.argv[1] if len(sys.argv) > 1 else '/home/claude/work/frames_d232/kit/KitDemo.dc.html'
+I = 'window.__dc.inst'
+FREEZE = "(function(){var c=%s;c._hostExtra={timer:{set:function(){return 0},clear:function(){}}};c.setState({runSel:{summaries:true,embedding:true}},function(){c._runGo()});return 1})()" % I
+THAW = "(function(){var c=%s;c._hostExtra=null;c._compute('summaries','local');c._compute('embedding','local');c.setState({running:null});return 1})()" % I
+
+
+def S(name, **k):
+    d = {'name': name, 'screenshot': True, 'audit': True}
+    d.update(k)
+    return d
+
+
+walk = {'frame': FRAME, 'sizes': ['1440x900'], 'steps': [
+    S('rest'),
+    S('ran', click='tour:run-go', waitMax=20000),
+    S('info', click='tour:info-hist'), {'key': 'Escape'},
+    S('params', click='tour:params-rate'), {'key': 'Escape'},
+    S('flag', click='tour:status-corr'), {'key': 'Escape'},
+    S('more', click='tour:more-cloud'), {'key': 'Escape'},
+    S('running', eval=FREEZE, wait=600), {'eval': THAW},
+    S('runpanel-local', click='tour:run-open'), {'key': 'Escape'},
+    {'click': 'tour:route-hpc'}, S('runpanel-hpc', click='tour:run-open'), {'key': 'Escape'}, {'click': 'tour:route-local'},
+    S('problems', eval="(function(){var c=%s;c._setParam('smooth',0.2);c.setState({rp:true,probOpen:'smooth-narrow'});return 1})()" % I), {'key': 'Escape'},
+    {'eval': "%s._setParam('smooth',1.0)" % I},
+    S('config', click='tour:rail-config'), {'click': 'tour:sheet-close'},
+    S('arrange', click='tour:rail-arrange'), {'click': 'tour:sheet-close'},
+    S('split-drag', eval="(function(){var c=%s;c.setState({dragKey:'root:0'});c._moveSplit('root',0,-110);return 1})()" % I),
+    S('split-after', eval="%s.setState({dragKey:null})" % I),
+    S('dim1', click='tour:dim-cloud-1'), S('dim2', click='tour:dim-cloud-2'), S('dim3', click='tour:dim-cloud-3'),
+    S('select', eval="%s.kitSelect(['w3','w9','b2'],'set')" % I),
+    S('rotated', eval="%s.setState({cams:{cloud:{3:{dim:3,ax:[0,1,2],z:1,px:0,py:0,yaw:1.75,pitch:0.78}}}})" % I),
+    S('field', eval="%s.setState({more:{cloud:{field:'diff',sim:false}}})" % I),
+    S('space', click='text:The space'),
+    S('light', eval="%s.setState({pal:'forest'})" % I),
+]}
+json.dump(walk, open(HERE + 'sc_walk.json', 'w'), indent=1)
+for L in ('guided', 'standard', 'expert', 'author'):
+    sc = {'frame': FRAME, 'sizes': ['1440x900', '1280x800', '1100x760'], 'props': {'layer': L}, 'steps': [
+        S('rest'), S('ran', click='tour:run-go', waitMax=20000),
+        S('info', click='tour:info-cloud'), {'key': 'Escape'},
+        S('params', click='tour:params-hist'), {'key': 'Escape'},
+        S('status', click='tour:status-corr'), {'key': 'Escape'},
+        S('more', click='tour:more-cloud'), {'key': 'Escape'},
+        S('arrange', click='tour:rail-arrange'), S('config', click='tour:rail-config'), S('tours', click='tour:rail-tours'), S('data', click='tour:rail-data'), {'click': 'tour:sheet-close'},
+        S('runpanel', click='tour:run-open'), {'key': 'Escape'},
+        S('settings', click='tour:settings-open'), {'key': 'Escape'},
+        S('expanded', click='tour:expand-cloud')]}
+    json.dump(sc, open(HERE + 'sc_%s.json' % L, 'w'), indent=1)
+print('written', HERE)

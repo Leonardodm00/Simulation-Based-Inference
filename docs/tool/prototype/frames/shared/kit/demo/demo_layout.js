@@ -1,0 +1,107 @@
+// The kit demo's layout (README.md, "A worked example"): four panels on seeded illustrative data (demo_data.py), two
+// run steps, a flag, a problem, the time navigator and the n-dimensional view. Everything here is CONTENT: what each
+// panel draws, its information, its parameters, its steps, the model's names. The shell is the kit's.
+function kitLayout(kit) {
+  var D = kit.data, Dr = kit.draw();
+  // ---------------------------------------------------------------- computations (run by the steps, never by a drawing)
+  function intervals() { var e = D.events, out = []; for (var i = 1; i < e.length; i++) out.push(1000 * (e[i] - e[i - 1])); return out; }
+  function histogram(v, bins) { var lo = 0, hi = 400, ed = [], c = []; for (var i = 0; i <= bins; i++) ed.push(lo + (hi - lo) * i / bins); for (i = 0; i < bins; i++) c.push(0);
+    v.forEach(function (x) { var k = Math.floor((x - lo) / (hi - lo) * bins); if (k >= 0 && k < bins) c[k]++; }); return { edges: ed, counts: c, n: v.length, over: v.filter(function (x) { return x >= hi; }).length }; }
+  function rateCurve(sm, level) { var dt = D.dt, n = D.act.length, xs = [], ys = [], lo = [], hi = [], z = { '0.9': 1.645, '0.95': 1.96, '0.99': 2.576 }[String(level)], half = Math.ceil(3 * sm / dt);
+    for (var i = 0; i < n; i++) { var s = 0, w = 0; for (var k = -half; k <= half; k++) { var j = i + k; if (j < 0 || j >= n) continue; var g = Math.exp(-0.5 * Math.pow(k * dt / sm, 2)); s += g * D.act[j]; w += g; }
+      var cnt = s / w, r = cnt / dt, neff = w * w / (function () { var q = 0; for (var k2 = -half; k2 <= half; k2++) { var j2 = i + k2; if (j2 >= 0 && j2 < n) q += Math.exp(-Math.pow(k2 * dt / sm, 2)); } return q; })();
+      var se = Math.sqrt(Math.max(cnt, 0.5) / neff) / dt; xs.push((i + 0.5) * dt); ys.push(r); lo.push(Math.max(0, r - z * se)); hi.push(r + z * se); }
+    return { xs: xs, ys: ys, lo: lo, hi: hi, level: level }; }
+  function corr(Dw) { var n = Dw.length, p = Dw[0].length, mu = [], sd = [], i, j, k, m = [];
+    for (j = 0; j < p; j++) { var s = 0; for (i = 0; i < n; i++) s += Dw[i][j]; mu.push(s / n); }
+    for (j = 0; j < p; j++) { var q = 0; for (i = 0; i < n; i++) q += Math.pow(Dw[i][j] - mu[j], 2); sd.push(Math.sqrt(q / (n - 1))); }
+    for (j = 0; j < p; j++) { m.push([]); for (k = 0; k < p; k++) { var c = 0; for (i = 0; i < n; i++) c += (Dw[i][j] - mu[j]) * (Dw[i][k] - mu[k]); m[j].push(c / (n - 1) / (sd[j] * sd[k])); } } return m; }
+  var GROUPS = ['subregion 1', 'subregion 2', 'subregion 3'];
+  return {
+    id: 'kitdemo', name: 'Kit demo', section: 'demo', configPath: 'project/sbitool.json',
+    topbar: { items: [{ text: 'culture_01', title: 'The recording', tour: 'rec-name' }, { text: 'model_demo', title: 'The model', tour: 'model-name' }], links: [{ label: 'Processing', href: 'Processing.dc.html', title: 'The Processing layout' }] },
+    // GD11: the names are data of the loaded model; these are placeholders in a simulator's style
+    model: { name: 'model_demo', placeholder: true, parameters: [
+      { id: 'g_AMPA', name: 'g_AMPA', symbol: 'g_{AMPA}', unit: 'nS', range: [0.1, 2.0] }, { id: 'g_NMDA', name: 'g_NMDA', symbol: 'g_{NMDA}', unit: 'nS', range: [0.05, 1.0] },
+      { id: 'tau_m', name: 'tau_m', symbol: 'tau_{m}', unit: 'ms', range: [5, 40] }, { id: 'V_th', name: 'V_th', symbol: 'V_{th}', unit: 'mV', range: [-60, -40] },
+      { id: 'w_ee', name: 'w_ee', symbol: 'w_{ee}', unit: 'nS', range: [0.0, 1.5] }, { id: 'p_conn', name: 'p_conn', symbol: 'p_{conn}', unit: '', range: [0.02, 0.3] }] },
+    params: [
+      { id: 'bins', name: 'Bins', unit: '', kind: 'int', range: [5, 120], default: 30, step: 1, key: 'demo.intervals.bins' },
+      { id: 'smooth', name: 'Smoothing width', unit: 's', kind: 'float', range: [0.1, 10], default: 1.0, step: 0.1, key: 'demo.rate.smoothing_s' },
+      { id: 'level', name: 'Band level', unit: '', kind: 'choice', options: [{ v: 0.9, label: '90 %' }, { v: 0.95, label: '95 %' }, { v: 0.99, label: '99 %' }], default: 0.95, key: 'demo.rate.band_level' },
+      { id: 'standardise', name: 'Standardise the features', unit: '', kind: 'bool', default: true, key: 'demo.embedding.standardise' }],
+    steps: [
+      { id: 'summaries', name: 'Summaries', needs: [], params: ['bins', 'smooth', 'level'], route: 'both', ms: 1600,
+        compute: function (P) { return { hist: histogram(intervals(), P.bins), rate: rateCurve(P.smooth, P.level), corr: corr(D.draws) }; } },
+      { id: 'embedding', name: 'Embedding', needs: ['summaries'], params: ['standardise'], route: 'both', ms: 1800,
+        compute: function (P) { return D.pca[P.standardise ? 'std' : 'centred']; } }],
+    presets: [
+      { id: 'overview', title: 'Overview', arrangement: 'side2-two', slots: { s1: 'hist', s2: 'corr', s3: 'cloud', s4: 'rate' } },
+      { id: 'space', title: 'The space', arrangement: 'side-two', slots: { s1: 'corr', s2: 'cloud', s3: 'rate' }, dims: { cloud: 3 } },
+      { id: 'single', title: 'One picture', min: 1, arrangement: 'one', slots: { s1: 'cloud' } }],
+    example: null,
+    time: { T: D.T, unit: 's', def: [0, D.T], minLen: 0.005, play: true,
+      activity: function () { return D.act; },
+      kinds: { window: { color: function (C) { return C.accent2; } }, burst: { color: function (C) { return C.accent3; } } },
+      marks: function () { return D.windows.map(function (w, i) { return { id: 'w' + (i + 1), t0: w[0], t1: w[1], kind: 'window', name: 'window ' + (i + 1) }; })
+        .concat(D.bursts.map(function (b, i) { return { id: 'b' + (i + 1), t0: b[0], t1: b[1], kind: 'burst', name: 'burst ' + (i + 1) }; })); } },
+    problems: function (S) { var out = [], P = S.params;
+      if (P.smooth < 0.5) out.push({ id: 'smooth-narrow', severity: 'refuse', name: 'Smoothing too narrow', line: 'narrower than two bins of the rate', cause: 'smooth',
+        what: 'The smoothing width is ' + P.smooth.toFixed(1) + ' s; the rate is counted in bins of ' + D.dt + ' s, and the estimator needs at least two bins under the kernel.',
+        why: 'The step refuses it: the band would rest on a single bin.', fixes: [{ label: 'Set it to 0.5 s', patch: { smooth: 0.5 } }, { label: 'Or choose any width of 0.5 s or more in the parameters.', text: true }] });
+      if (P.bins > 80) out.push({ id: 'bins-many', severity: 'advice', name: 'Many bins', line: 'fewer than ' + Math.round(D.events.length / P.bins) + ' intervals per bin', cause: 'bins',
+        what: 'With ' + P.bins + ' bins the ' + (D.events.length - 1) + ' intervals give about ' + Math.round((D.events.length - 1) / P.bins) + ' per bin.', why: 'Advice: the histogram becomes noisy; the run accepts it.', fixes: [{ label: 'Use 30 bins', patch: { bins: 30 } }] });
+      return out; },
+    panels: [
+      { id: 'hist', title: 'Intervals between events', shape: 'free', step: 'summaries', params: ['bins'],
+        more: [{ id: 'curve', name: 'Density curve', options: [{ v: true, label: 'Shown' }, { v: false, label: 'Hidden' }], default: true }],
+        draw: function (ctx, r, S, Dd) { var H = S.results.summaries.hist, curve = null;
+          if (S.view.curve) { var all = intervals().filter(function (x) { return x < 400; }), k = Dd.kde(all, 0, 400, 120), bw = 400 / H.counts.length; curve = { x: k.x, y: k.y.map(function (v) { return v * all.length * bw; }) }; }
+          return Dd.hist(ctx, r, S, { counts: H.counts, edges: H.edges, color: S.C.accent, x: { name: 'interval', unit: 'ms' }, curve: curve }); },
+        info: { result: function (S) { var H = S.results.summaries.hist, m = 0, k = 0; H.counts.forEach(function (c, i) { if (c > m) { m = c; k = i; } });
+            return 'The most frequent intervals lie between ' + H.edges[k].toFixed(0) + ' and ' + H.edges[k + 1].toFixed(0) + ' ms (' + m + ' of ' + H.n + '); ' + H.over + ' intervals are longer than 400 ms and lie beyond the axis.'; },
+          what: { plain: 'How long the recording waits between one event and the next, counted in bins.', formal: 'For event times t_{1} < ... < t_{n}, the intervals d_{i} = t_{i+1} - t_{i}; the histogram counts the d_{i} in B equal bins over [0, 400] ms.' },
+          read: ['A peak at short intervals with a long tail is the mark of bursts; a single broad hump of regular firing.', 'Too few bins hide the peak; too many make the counts noisy (the advice in Problems).', 'It cannot tell where in the recording the intervals come from: the rate panel does.'],
+          estimator: 'counts per bin; the curve is a Gaussian kernel density (Scott\u2019s bandwidth) scaled to the counts', code: 'demo_layout.js histogram()', keys: 'summaries.hist.edges, counts, n',
+          sources: [{ tag: 'own', text: 'The demo\u2019s own illustration of a histogram with a binning parameter.' }] } },
+      { id: 'rate', title: 'Event rate', shape: 'wide', step: 'summaries', params: ['smooth', 'level'],
+        legend: function (S) { return [{ name: 'rate', color: S.C.accent, form: 'line' }, { name: (100 * S.results.summaries.rate.level).toFixed(0) + ' % band', color: S.C.accent, form: 'band' }]; },
+        draw: function (ctx, r, S, Dd) { var R = S.results.summaries.rate, T = S.time, i0 = 0, i1 = R.xs.length; while (i0 < R.xs.length - 2 && R.xs[i0 + 1] < T.a) i0++; while (i1 > i0 + 2 && R.xs[i1 - 2] > T.b) i1--;
+          var sl = function (a) { return a.slice(i0, i1); };
+          return Dd.curveBand(ctx, r, S, { xs: sl(R.xs), ys: sl(R.ys), lo: sl(R.lo), hi: sl(R.hi), color: S.C.accent, x: { name: 'time', unit: 's' }, y: { name: 'rate', unit: 'events/s', lo: 0 } }); },
+        info: { result: function (S) { var R = S.results.summaries.rate, m = 0, t = 0; R.ys.forEach(function (v, i) { if (v > m) { m = v; t = R.xs[i]; } }); return 'The rate peaks at ' + m.toFixed(1) + ' events/s near ' + t.toFixed(1) + ' s, smoothed over ' + S.ran.summaries.params.smooth.toFixed(1) + ' s.'; },
+          what: { plain: 'How many events per second the recording holds, smoothed in time, with a band for the counting noise.', formal: 'r(t) = sum_{k} K_{h}(t - t_{k}) / dt over the binned counts, K_{h} a Gaussian of width h; the band is r(t) +- z_{alpha} sqrt(c / n_{eff}) / dt.' },
+          read: ['Bursts are the stretches where the curve rises well above its band elsewhere.', 'A wide band means few events under the kernel: widen the smoothing.', 'The band is for the counting noise only, not for differences between recordings.'],
+          sources: [{ tag: 'own', text: 'The demo\u2019s own illustration of a curve with its band.' }] } },
+      { id: 'cloud', title: 'Windows in the summary space', shape: 'free', step: 'embedding', params: ['standardise'], dim: 3, nav: 'full', selects: true,
+        count: function (S) { var n = Object.keys(S.sel).length; return n ? n + ' selected' : null; },
+        more: [{ id: 'sim', name: 'Simulated density', options: [{ v: true, label: 'Shown' }, { v: false, label: 'Hidden' }], default: true },
+          { id: 'field', name: 'Field', options: [{ v: 'none', label: 'None' }, { v: 'diff', label: 'Simulated minus real' }], default: 'none' },
+          { id: 'path', name: 'Path in time', options: [{ v: true, label: 'Shown' }, { v: false, label: 'Hidden' }], default: true }],
+        legend: function (S) { var c = S.C.cat(3), L = GROUPS.map(function (g, i) { return { name: g, color: c[i] }; }); if (S.view.sim) L.push({ name: 'simulated', color: S.C.seq(0.6), form: 'band' }); if (S.view.path) L.push({ name: 'path, by time', color: S.C.seq(0.8), form: 'line' }); return L; },
+        view: function (S) { var E = S.results.embedding, c = S.C.cat(3), wins = D.windows;
+          return { key: 'cloud:' + (S.ran.embedding.params.standardise ? 's' : 'c'), comps: ['PC1', 'PC2', 'PC3'], held: E.held,
+            pts: E.scores.map(function (q, i) { var m = D.meta[i]; return { c: q, g: m.g, id: 'w' + (m.w + 1), name: 'window ' + (m.w + 1) + ', ' + GROUPS[m.g], t0: wins[m.w][0], t1: wins[m.w][1] }; }),
+            groups: GROUPS.map(function (g, i) { return { name: g, color: c[i] }; }),
+            density: S.view.sim ? { c: E.sim, name: 'simulated' } : null,
+            field: S.view.field === 'diff' ? { comps: [0, 1], x0: E.field.x0, x1: E.field.x1, y0: E.field.y0, y1: E.field.y1, nx: E.field.nx, ny: E.field.ny, v: E.field.v, ramp: 'div', lo: -1, hi: 1, name: 'simulated minus real', unit: '' } : null,
+            paths: S.view.path ? [{ c: E.path, t: E.path_t, name: 'path', color: 'time' }] : [], tail: 12 }; },
+        info: { result: function (S) { var E = S.results.embedding; return 'The first three components hold ' + (100 * (E.held[0] + E.held[1] + E.held[2])).toFixed(0) + ' % of the variance (' + E.held.map(function (h) { return (100 * h).toFixed(0) + ' %'; }).join(', ') + ').'; },
+          what: { plain: 'Each window of each subregion is one point: six summaries of it, reduced to three directions that keep most of their spread. The path follows the windows\u2019 mean through time.', formal: 'X the n x 6 matrix of the features, centred (and standardised); X = U S V^{T}; the scores (U S)_{ik}, k = 1, 2, 3, are the coordinates; the share of variance of component k is lambda_{k} / sum lambda.' },
+          read: ['Windows close together have similar summaries; the bursts\u2019 windows separate along the first component.', 'Where the simulated density does not cover the points, the simulator does not produce such windows.', 'Distances along a component that holds little variance mean little.'],
+          estimator: 'singular value decomposition (numpy) of the centred features', code: 'demo_data.py pca()', keys: 'embedding.scores, held, sim, path',
+          sources: [{ tag: 'abstract', text: 'Cunningham and Yu 2014, Nat Neurosci, doi:10.1038/nn.3776 (dimensionality reduction of population activity).' }, { tag: 'own', text: 'The demo\u2019s planted features and their simulated cloud.' }] } },
+      { id: 'corr', title: 'Parameter correlations', shape: 'free', step: 'summaries',
+        status: function (S) { var m = S.results.summaries.corr, best = null; for (var i = 0; i < m.length; i++) for (var j = i + 1; j < m.length; j++) if (!best || Math.abs(m[i][j]) > Math.abs(best.r)) best = { i: i, j: j, r: m[i][j] };
+          return Math.abs(best.r) > 0.8 ? { kind: 'flag', reason: 'Flagged: ' + S.pname(best.i) + ' and ' + S.pname(best.j) + ' are strongly correlated (r = ' + best.r.toFixed(2) + '): the data constrain a combination of the two rather than each.' } : { kind: 'ok', reason: 'No pair beyond |r| = 0.8.' }; },
+        draw: function (ctx, r, S, Dd) { var m = S.results.summaries.corr, nm = m.map(function (x, i) { return S.pname(i); });
+          return Dd.matrix(ctx, r, S, { m: m, rows: nm, cols: nm, ramp: 'div', lo: -1, hi: 1, name: 'correlation r', unit: '' }); },
+        info: { result: function (S) { var m = S.results.summaries.corr, n = 0; for (var i = 0; i < m.length; i++) for (var j = i + 1; j < m.length; j++) if (Math.abs(m[i][j]) >= 0.5) n++; return n + ' of ' + (m.length * (m.length - 1) / 2) + ' pairs have |r| of 0.5 or more.'; },
+          what: { plain: 'How strongly each pair of the model\u2019s parameters moves together across the posterior\u2019s draws.', formal: 'r_{jk} = cov(theta_{j}, theta_{k}) / (sd_{j} sd_{k}) over the draws; blue negative, brown positive, the neutral midpoint at 0.' },
+          read: ['A strong correlation means the data fix a combination of two parameters, not each alone.', 'Weak correlations do not mean independence beyond the linear.'],
+          sources: [{ tag: 'kb', text: 'Goncalves et al. 2020, eLife, Fig. 6a-b (pairwise structure of posteriors).' }] } }],
+    railPages: [{ id: 'data', title: 'Data', rows: function () { return [{ head: true, k: 'The recording' }, { k: 'file', v: 'culture_01' }, { k: 'duration', v: D.T + ' s' }, { k: 'events', v: D.events.length }, { head: true, k: 'The windows' }, { k: 'length', v: '5 s' }, { k: 'count', v: D.windows.length }]; } }],
+    cards: [],
+    tourDo: { runLocal: function (k, c) { c._runGo(); } }, tourOk: { ran: function (S) { return 'summaries' in S.results; } }
+  };
+}

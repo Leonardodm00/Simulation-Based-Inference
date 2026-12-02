@@ -1,0 +1,112 @@
+{
+ "frame": "/home/claude/work/frames_d232/kit/KitDemo.dc.html",
+ "sizes": [
+  "1440x900",
+  "1280x800",
+  "1100x760"
+ ],
+ "props": {
+  "layer": "guided"
+ },
+ "steps": [
+  {
+   "name": "rest",
+   "screenshot": true,
+   "audit": true
+  },
+  {
+   "name": "ran",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:run-go",
+   "waitMax": 20000
+  },
+  {
+   "name": "info",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:info-cloud"
+  },
+  {
+   "key": "Escape"
+  },
+  {
+   "name": "params",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:params-hist"
+  },
+  {
+   "key": "Escape"
+  },
+  {
+   "name": "status",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:status-corr"
+  },
+  {
+   "key": "Escape"
+  },
+  {
+   "name": "more",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:more-cloud"
+  },
+  {
+   "key": "Escape"
+  },
+  {
+   "name": "arrange",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:rail-arrange"
+  },
+  {
+   "name": "config",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:rail-config"
+  },
+  {
+   "name": "tours",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:rail-tours"
+  },
+  {
+   "name": "data",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:rail-data"
+  },
+  {
+   "click": "tour:sheet-close"
+  },
+  {
+   "name": "runpanel",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:run-open"
+  },
+  {
+   "key": "Escape"
+  },
+  {
+   "name": "settings",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:settings-open"
+  },
+  {
+   "key": "Escape"
+  },
+  {
+   "name": "expanded",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:expand-cloud"
+  }
+ ]
+}

@@ -1,0 +1,196 @@
+# The kit (`frames/shared/kit/`): one implementation for every layout (contract GD0 to GD11)
+
+Processing, Neuronal dynamics, Network diagnostics, Posteriors and Embeddings are rebuilt on this kit. A layout is a
+JavaScript object; the kit renders everything else: the shell, the panels and their heads, the status icons and their
+popovers, the information and parameters panels, the Run card and Run panel, the problems, the Configuration page, the
+splitters, the presets and arrangements, the settings menu, the time navigator, the n-dimensional view, the colours,
+the tours. A difference between two layouts in anything the kit owns is a defect (GD0). A layout that needs something
+the kit lacks stops and reports; it does not fork the kit and adds no CSS, no markup and no shell code.
+
+## Files
+
+| File | What it is |
+|---|---|
+| `kit_core.js` | The component (`class Component extends DCLogic`): state, shell, panels, runs, staleness, problems, configuration, splitters, arrangements, popovers, navigator and view gestures, tours, `renderVals()`. |
+| `kit_markup.html` | The one markup (macros `@ICON_*@`, `@SEG(list,var)@`, `@PROWS(list)@` expanded by `kit_build.py`). |
+| `kit.css` | The one stylesheet (class prefix `kt-`); the palettes' variables are written by `kit_build.py` from `shared/palettes.json`. |
+| `kit_draw.js` | `kitDraw()`: axes and ticks (V8.1), histogram, curve with band, ECDF, matrix with its colour bar, interval rows, small multiples, kernel density. Colour only. |
+| `kit_view.js` | `kitView(D)`: the n-dimensional view (GD10) in 1D, 2D, 3D on a 2-D canvas. |
+| `kit_nav.js` | `kitNav(D)`: the time navigator's drawing and hit test (V5.4); its gestures are in `kit_core.js`. |
+| `kit_colors.js` -> `kit_colors.json` | The colour sets (GD9): per palette, 2 to 12 categorical colours, measured; the sequential and diverging ramps. |
+| `kit_build.py` | `build(title, layout_js, data, out, tours, props)`: writes one self-contained `.dc.html`. |
+| `kit_check.js` | `load(frame)`, `all(F)`, `report(F)`: the node harness and the assertions of GD1 to GD11, V1, V5.4, V8.1 that every layout's check runs on itself. |
+| `demo/` | The demo frame `KitDemo.dc.html` (the worked example): `demo_data.py`, `demo_layout.js`, `gen_demo.py`, `demo_check.js`, `demo.tours.json`, `render/make_scenarios.py`. |
+
+Reads, never writes: `shared/palettes.json`, `shared/arrangements.json`, `shared/logo_spinner.js`, `shared/tour_rt.js`,
+`processing/region_colors.json` (the nine colours of V5.1, the base of the sets of 4 to 12).
+
+## Build, check, render (the demo; a layout does the same with its own files)
+
+```sh
+cd docs/tool/prototype/frames/shared/kit
+node kit_colors.js                                  # only when palettes.json or region_colors.json change
+cd demo
+flock /tmp/heavy.lock python3 demo_data.py          # /home/claude/work/frames_d232/kit/data/demo_data.json
+python3 gen_demo.py                                 # /home/claude/work/frames_d232/kit/KitDemo.dc.html
+flock /tmp/heavy.lock node demo_check.js            # ends with ALL PASS n of n checks
+python3 render/make_scenarios.py
+cd /home/claude/work/proto/render
+flock /tmp/heavy.lock node render.js <kit>/demo/render/sc_walk.json --out <out>/walk
+for L in guided standard expert author; do flock /tmp/heavy.lock node render.js <kit>/demo/render/sc_$L.json --out <out>/$L; done
+```
+
+A layout's generator: `sys.path.insert(0, '<frames>/shared/kit'); import kit_build; kit_build.build('Posteriors',
+['post_layout.js', 'post_core.js'], data, out_path, tours=tours, props={...})`. Every file in `layout_js` is inlined
+in order before `kit_core.js`; a trailing `if (typeof module ...` line is dropped, so the same files load in node.
+Props the kit always declares: `palette`, `layer`, `page` (none, arrange, config, tours), `font`, `explanations`,
+`route` (local, hpc); a layout adds its own (`preset`, `example`) through `props`.
+
+## The interface: a layout is `kitLayout(kit)`
+
+A layout's JS defines ONE function, `function kitLayout(kit) { return {...}; }`, called once. `kit.data` is the data
+the generator passed (`KIT_DATA`); `kit.draw()` the drawing helpers; `kit.select(ids, how)`, `kit.hover(id)`,
+`kit.setTime(a, b)`, `kit.setParam(id, v)`, `kit.state()` the kit's API (below). Fields, all required unless marked
+optional:
+
+| Field | Type | Meaning |
+|---|---|---|
+| `id` | string | file-safe id (`posteriors`): the job's file, the saved arrangement |
+| `name` | string | the layout's name in the top bar |
+| `section` | string | the configuration file's section (GD7: `processing`, `dynamics`, `diagnostics`, `inference`, `embeddings`) |
+| `configPath` | string | the configuration file's path shown on the Configuration page |
+| `topbar` | `{items: [{text, title, tour}], links: [{label, href, title}]}` | the recording and / or the model the layout works on (mono text); the links to the layouts it leads to. "Viewer" (to `Main.dc.html`) is the kit's. |
+| `model` | `{name, placeholder: bool, parameters: [{id, name, symbol, unit, range: [lo, hi]}]}` | GD11 / D-241: the names are DATA OF THE LOADED MODEL. The kit reads them only from here (`S.pname(i)`, `S.model`); a layout never holds a names constant of its own. `placeholder: true` puts "Placeholder names" once on the Configuration page; an empty `parameters` list puts "shown by index" there and `S.pname(i)` gives `parameter i+1`. |
+| `params` | `[{id, name, unit, kind, range, options, default, step, key}]` | every parameter of a computation (GD4). `kind`: `int`, `float` (with `range`, `step`), `choice` (with `options: [{v, label}]`), `bool`. `key`: the configuration key, dotted, starting with `section` (`inference.draws.n`). One table for the layout; a panel and a step name the ids they use. |
+| `steps` | `[{id, name, needs: [ids], params: [ids], route: 'both'|'hpc', needsWhat, ms, compute(P, data, results, example)}]` | the run's checklist (GD6), in the chain's order. `compute` returns the step's results (any value); it runs only at Run or Load results, with the parameters' values at that moment, which the kit keeps (`S.ran[step].params`). `route: 'hpc'` steps are disabled on this computer with `needsWhat` as the reason. `ms` the simulated duration on this computer. |
+| `panels` | `[panel]` (below) | the panels' content |
+| `presets` | `[{id, title, min, arrangement, slots: {s1: panelId, ...}, sizes, dims}]` | named arrangements (`arrangement` is a key of `shared/arrangements.json`; a `wide` panel only in a wide slot); `min` the first layer (0 to 3) that offers it; optional `sizes` (`{root: [fractions], g0: [...]}`) and `dims` (`{panelId: 1|2|3}`). The first is the default. |
+| `time` (optional) | `{T, unit, def: [a, b], minLen, play: bool, activity(S) -> [values over 0..T], marks(S) -> [{id, t0, t1, kind, name}], kinds: {kind: {color(C)}}}` | the time navigator's data (V5.4). A mark whose `id` is also a view point's `id` is the same item: selecting either selects both. |
+| `problems` (optional) | `(S) -> [{id, severity: 'refuse'|'advice', name, line, what, cause: paramId, why, fixes: [{label, patch: {paramId: value}} or {label, text: true}]}]` | GD5 / V7.4: what prevents a run (`refuse`) or deserves a warning (`advice`). A refusal disables Run and Load results. A fix with `patch` is a button; never applied silently. |
+| `job` (optional) | `(stepIds, S) -> {text, file}` | the HPC job's text and file (V8.2). Default: a PBS job calling `python3 -m sbitool <id> --config <configPath> --steps ...` with the section as comments. |
+| `example` (optional) | `{name, default, options: [{id, label}]}` | the example switch in the View card (Diagnostics, Posteriors, Embeddings); `S.example`. A step that ran on another example is stale. |
+| `cards` (optional) | `[{id, title, rows(S) -> [{name, options: [{v, label, dis, title}], value, set(v)} or {name, text}]}]` | the layout's own cards, between Run and View: view choices only (a computation's choice is a parameter). |
+| `railPages` (optional) | `[{id, title, icon (SVG path, 20 x 20), rows(S) -> [{head: true, k} or {k, v}]}]` | the layout's own pages, after Arrangement, Configuration, Tutorials. |
+| `tourDo`, `tourOk` (optional) | `{key: (kit, component) => void}`, `{key: (S) => bool}` | the tours' actions and predicates (the format of `shared/tour_rt.js`; the tours JSON goes to `build(tours=...)`). |
+
+### A panel
+
+| Field | Type | Meaning |
+|---|---|---|
+| `id`, `title` | string | `title` is the head's only words (GD2) |
+| `shape` | `'wide'|'free'|'square'` | `wide` panels take wide slots only |
+| `min` (optional) | 0 to 3 | the first layer that shows it |
+| `step` (optional) | step id | the step whose results it draws; without one it is drawn from the data at once |
+| `params` (optional) | `[paramId]` | its parameters (the sliders button; disabled with the reason when empty) |
+| `draw(ctx, rect, S, D)` | function | draws on its canvas (CSS pixels; the kit set the device pixel ratio and cleared it); returns hit regions `[{x0, y0, x1, y1, id, text}]` for hover and focus text. Called only when the step has results. Use `D` (`kit_draw.js`) for every axis. |
+| `view(S)` (instead of `draw`) | function -> view spec | the n-dimensional view (GD10, below) |
+| `dims` (optional) | `[1, 2, 3]` | the dimensions offered (default all three); `dim` the default (2), `axes` the default components (`[0, 1, 2]`) |
+| `nav` (optional) | `'full'|'compact'` | the time navigator under the picture |
+| `legend(S)` (optional) | -> `[{name, color, form: 'dot'|'line'|'band', id}]` | the legend of its series, under the picture (GD2; colour only, GD9). An `id` links hover to the view. |
+| `count(S)` (optional) | -> string or null | the selection's count beside the title |
+| `status(S)` (optional) | -> `{kind: 'flag'|'ok'|'needs', reason}` | its own status; the kit adds computing, not run, stale, needs (HPC only) and the availability line |
+| `info` | `{result(S), what: {plain, formal}, read: [strings], sources: [{tag, text}], estimator, code, keys}` | GD3. `result` is computed from the results (shown only after a run); `what.plain` for every layer, `what.formal` from Standard (notation with `_{sub}` and `^{sup}`), `estimator`, `code`, `keys` from Expert; `tag`: `kb` (knowledge base, full text), `abstract`, `docs` (the pipeline's documents), `own` (own reasoning). |
+| `more` (optional) | `[{id, name, options: [{v, label}], default, min}]` | view options (not configuration): `S.view[id]`; for a view panel the kit adds the axes' components |
+| `selects`, `click(id, kit, event)`, `timeLink` (optional) | | `selects: true` makes hit `id`s the kit's selection; `click` a panel's own reaction to a click; `timeLink: false` stops a view fading the points outside the navigator's range |
+
+### What a drawing receives: `S`
+
+`S.params` (current values), `S.results` (per step), `S.ran` (per step: `{params, at, route, ex}`, the values the
+results were computed with: draw labels from these, never from `S.params`), `S.data`, `S.view` (this panel's `more`
+values), `S.C` (colours: `ink, muted, line, hair, hair2, surface, ground, accent, accent2, accent3, flag, ok, sel`;
+`cat(n)` the categorical set for n things; `seq(t)`, `div(t)` the ramps, t in 0..1), `S.font`, `S.layer` (0 to 3),
+`S.example`, `S.sel` (`{id: true}`), `S.hov`, `S.time` (`{a, b, T}`), `S.play` (playback time), `S.model`,
+`S.pname(i)`, `S.dpr`, `S.motion`, `S.route`.
+
+### The view spec (`kit_view.js`)
+
+`{key, comps: ['PC1', ...], held: [fractions] | null, pts: [{c: [scores], g, id, name, t0, t1}], groups: [{name, color}],
+density: {c: [[scores]], name} | null, field: {comps: [i, j], x0, x1, y0, y1, nx, ny, v: [ny * nx], ramp: 'seq'|'div', lo, hi, name, unit} | null,
+paths: [{c: [[scores]], t: [times], name, color: 'time' | colour}], tail: seconds}`. `key` must change when the data
+change (the kit caches ranges and densities under it). The kit fills `sel`, `hov`, `play`, `win`. Axes carry the
+component's name and the variance it holds (`PC1 . 57 %`). In 3D the field and the simulated density lie on the floor
+(the plane of the first two shown axes), the points above it; in 1D the field is its profile along the axis.
+Gestures: 2D drag pans, wheel zooms about the pointer, Shift+drag selects a rectangle (Alt+release removes); 3D drag
+orbits, Alt+drag or the middle button pans, wheel zooms, Shift+drag selects; 1D drag and wheel along the axis;
+double-click or the corner button resets the view; arrows walk the points (focus text), Enter selects, + and - zoom.
+The camera is part of the arrangement, not of the configuration (GD7).
+
+### The kit's API (for a layout's `click`, `tourDo`)
+
+`kit.select(ids, 'set'|'add'|'remove'|'toggle')`, `kit.hover(id)`, `kit.setTime(a, b)` (clamped, limits stated),
+`kit.setParam(id, value)` (clamped to its range), `kit.state()` (the `S` of the whole layout).
+
+### A layout must supply / must not touch
+
+Supply: the object above (content, parameters with their keys, steps with their computations, presets, the model, the
+data), its data script and its generator, its tours JSON, its check (`kit_check.js`'s `all(F)` first, then its own
+numbers), its render scenarios. Must not: write markup, CSS, a top bar, a rail, a status bar, a popover, a run panel,
+a spinner, a navigator, a 3-D view, a colour list or a names table; print a sentence under a panel's head (verdicts
+go to `info.result`); draw marker shapes or dash patterns to tell series apart; recompute in a drawing what a step
+computes; change any file in `shared/kit/`.
+
+## A worked example
+
+`demo/demo_layout.js` is the whole of the demo layout. A one-panel layout:
+
+```js
+function kitLayout(kit) {
+  var D = kit.data;
+  return { id: 'mini', name: 'Mini', section: 'dynamics', configPath: 'project/sbitool.json',
+    topbar: { items: [{ text: 'culture_01', title: 'The recording' }], links: [] },
+    model: { name: 'm', placeholder: true, parameters: [] },
+    params: [{ id: 'bins', name: 'Bins', unit: '', kind: 'int', range: [5, 100], default: 30, step: 1, key: 'dynamics.isi.bins' }],
+    steps: [{ id: 'isi', name: 'Intervals', needs: [], params: ['bins'], route: 'both',
+      compute: function (P) { return histogramOf(D.intervals, P.bins); } }],
+    presets: [{ id: 'one', title: 'One', arrangement: 'one', slots: { s1: 'isi' } }],
+    panels: [{ id: 'isi', title: 'Intervals', shape: 'free', step: 'isi', params: ['bins'],
+      draw: function (ctx, r, S, Dr) { var H = S.results.isi; return Dr.hist(ctx, r, S, { counts: H.counts, edges: H.edges, x: { name: 'interval', unit: 'ms' } }); },
+      info: { result: function (S) { return S.results.isi.n + ' intervals in ' + S.ran.isi.params.bins + ' bins.'; },
+        what: { plain: 'How long the recording waits between events.', formal: 'd_{i} = t_{i+1} - t_{i}' },
+        read: ['A peak at short intervals is the mark of bursts.'], sources: [{ tag: 'own', text: 'An illustration.' }] } }] };
+}
+```
+
+## The kit's decisions (the rules leave them open)
+
+- Head: icons of one size (16 px, stroke 1.4) in 28 px buttons, in the order status, information, parameters, more,
+  Expand; the buttons are always present (parameters and more disabled with their reason), so that every head's icons
+  line up. The status icon appears whenever the panel has a step or a status of its own.
+- Popovers (information, parameters, status, more) are drawn over the page, their right edge on their button's right
+  edge, their top under the head; widths 340, 340, 280, 260 px; closed by Escape, the close button, a click outside;
+  the focus returns to the button. One popover at a time; the Run panel closes them.
+- Before a run a panel shows a faint ring (the "not run" glyph) and no words; the reason is in the status popover.
+- While computing: the spiral (shared/logo_spinner.js, 44 px) and the word "Computing" over each panel that will
+  change, the picture dimmed to 0.3; the Run card and the status bar show the progress and the same word.
+- Information depth: Guided parts 1 to 3 in plain words and the sources; Standard adds the definition in notation;
+  Expert and Author add the estimator, the function and the result keys. Sources at the bottom in every layer.
+- Parameters: one row = name (with a dot when it differs from the default), the current value with its unit, a
+  slider and a typed field (or chips, or a switch), the default and the key. Typed values commit on Enter or blur,
+  clamped to the range. Locked while running.
+- Run card: route, Run (runs the checklist here; on the HPC it opens the job), "n of m steps" (opens the Run panel),
+  the progress, the problems' count. Run panel: route with one line each on what differs, Problems (when any), the
+  checklist, the parameters grouped by step, then Run or the job with Copy, its file and Load results.
+- Checklist: by default every step not done and up to date is checked; a needed step is checked and locked with
+  "Needed by"; a done step is unchecked and marked "can be skipped"; HPC-only steps are disabled on this computer.
+- Staleness: a step is stale when one of its parameters, or a parameter of a panel it feeds, differs from the value
+  it ran with, when the example changed, or when a step it needs ran after it or is stale.
+- Splitters: 8 px invisible handles on every inner border, a 2 px accent line on hover, focus and drag; arrows move
+  16 px (Shift 48), Enter or Home and double-click restore the preset's split; the two neighbours share the change;
+  minimum 220 px wide and head + 92 px picture (+ navigator, + legend) tall. The outer bottom and right handles grow
+  the centre beyond the window, which then scrolls. The right menu's width (240 to 440 px) and the cards' heights
+  resize the same way. Sizes, the menu, the dimensions and the cameras are saved with "My arrangement" (and in
+  localStorage per layout) and restored by Reset (the default preset).
+- While a page of the rail is open the right menu stands as its strip (so the panels keep room for their heads at
+  1100 x 760).
+- Colours: n <= 3 things the palette's accents; 4 to 9 the subset of V5.1's nine with the largest smallest
+  difference; 10 to 12 the nine extended (kit_colors.js). One sequential ramp (`seq1`), the diverging ramp `div`.
+- 3D: orthographic, the cube of the three shown axes each scaled to [-1, 1] over the real points and the paths (the
+  simulated density may reach past it and is clipped to the floor), scaled to fit the canvas at every yaw; depth by
+  size (2.2 to 4.6 px) and fade (0.35 to 1); the floor's outline and three axes from its corner; no ticks in 3D.
+- Navigator: the strip is always the whole recording; the wheel zooms the window about the pointer; a click on a
+  mark selects its item (Shift toggles, Alt removes); a click inside the window moves the playback time there;
+  `[` and `]` step the playback, Space plays; with motion off the play button only says so and playback steps by keys.
+- The path is drawn whole and quiet, coloured by time on the sequential ramp, with the last `tail` seconds before the
+  playback time strong and the marker at that time.
+- The status bar's fields, in order: what the layout works on, the span (with a navigator), the route, the run's
+  state, the problems' count (when any); the spinner and "Computing" at the right end.
