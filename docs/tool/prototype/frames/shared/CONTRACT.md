@@ -1413,3 +1413,12 @@ for the shown k). Run steps: rates, PCA. Parameters with keys under `dynamics`.
    computes the 3-component embeddings; the fidelity is reported for the dimensions shown, in the
    information panel and the status popover, not on the picture).
 3. Diagnostics: the embedding of held-out simulations uses the same dimension view.
+
+### GD11 completed (D-241, the user, 2026-12-02 12:34) -- binding
+"Use placeholders hoever in each loaded model such names must be read (for example these can be the brian
+parameters' names)". In the frames the kit's ONE table holds placeholder names (plausible identifiers in the
+style a simulator gives its parameters, with a unit and a prior range each, marked "placeholder names" on the
+Configuration page only). The table is DATA OF THE LOADED MODEL, not of the layout: the kit reads it from the
+frame's model object (`model.parameters`), never from a constant inside a layout, so that in the application
+the same code shows whatever names the loaded model file declares; a model that declares none is shown by
+index, with that said once on the Configuration page.
