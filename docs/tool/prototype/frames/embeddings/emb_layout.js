@@ -141,7 +141,7 @@ function kitLayout(kit) {
     params: [
       { id: 'perplexity', name: 't-SNE perplexity', unit: '', kind: 'choice', options: [{ v: 10, label: '10' }, { v: 30, label: '30' }, { v: 50, label: '50' }], default: 30, key: 'embeddings.tsne.perplexity' },
       { id: 'trust_k', name: 'Trustworthiness neighbours', unit: '', kind: 'choice', options: [{ v: 5, label: '5' }, { v: 10, label: '10' }, { v: 20, label: '20' }], default: 10, key: 'embeddings.tsne.trustworthiness_k' },
-      { id: 'factors', name: 'Kernel bandwidths', unit: '\u00d7 median distance', kind: 'choice', options: [{ v: '0.25,0.5,1,2,4', label: '0.25 to 4' }, { v: '0.5,1,2', label: '0.5 to 2' }, { v: '1', label: '1' }], default: '0.25,0.5,1,2,4', key: 'embeddings.gate.bandwidth_factors' },
+      { id: 'factors', name: 'Kernel bandwidths', unit: '\u00d7 median distance', kind: 'choice', options: [{ v: '0.25,0.5,1,2,4', label: '0.25 to 4' }, { v: '0.5,1,2', label: '0.5 to 2' }, { v: '1', label: '1' }], default: '0.25,0.5,1,2,4', key: 'embeddings.gate.factors' },
       { id: 'n_ref', name: 'Reference simulations', unit: '', kind: 'choice', options: [{ v: 100, label: '100' }, { v: 200, label: '200' }, { v: 400, label: '400' }], default: 400, key: 'embeddings.gate.n_reference' },
       { id: 'n_null', name: 'Null size', unit: 'windows', kind: 'choice', options: [{ v: 100, label: '100' }, { v: 200, label: '200' }, { v: 400, label: '400' }], default: 400, key: 'embeddings.gate.n_null' },
       { id: 'alpha', name: 'Test level', unit: '', kind: 'choice', options: [{ v: 0.01, label: '0.01' }, { v: 0.05, label: '0.05' }, { v: 0.1, label: '0.10' }], default: 0.05, key: 'embeddings.gate.alpha' },

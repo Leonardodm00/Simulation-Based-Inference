@@ -38,7 +38,7 @@ The generated files (the data, the reference, the frame) are not in the reposito
 | Step | Parameters (key) |
 |---|---|
 | Embeddings loaded and projected | `embeddings.tsne.perplexity` (30), `embeddings.tsne.trustworthiness_k` (10) |
-| The discrepancy test | `embeddings.gate.bandwidth_factors` (0.25 to 4), `embeddings.gate.n_reference` (400), `embeddings.gate.n_null` (400), `embeddings.gate.alpha` (0.05) |
+| The discrepancy test | `embeddings.gate.factors` (0.25 to 4), `embeddings.gate.n_reference` (400), `embeddings.gate.n_null` (400), `embeddings.gate.alpha` (0.05) |
 | The witness | the bandwidths and the reference above, `embeddings.witness.grid` (36) |
 | The null-referenced map | `embeddings.witness.n_null_draws` (200), `embeddings.witness.level` (0.95) |
 | Nearest simulations | `embeddings.neighbours.k` (5) |
