@@ -101,7 +101,7 @@ def script(layout_js, data, tours):
              'var KIT_TOURS = %s;' % jdump(tours or {'tours': []}),
              'var KIT_DATA = %s;' % jdump(data),
              strip_module(read(SHARED + 'logo_spinner.js')), strip_module(read(SHARED + 'tour_rt.js')),
-             strip_module(read(KIT + 'kit_draw.js')), strip_module(read(KIT + 'kit_view.js')), strip_module(read(KIT + 'kit_nav.js'))]
+             strip_module(read(KIT + 'kit_draw.js')), strip_module(read(KIT + 'kit_stepper.js')), strip_module(read(KIT + 'kit_view.js')), strip_module(read(KIT + 'kit_nav.js'))]
     for f in layout_js:
         parts.append(strip_module(read(f)))
     parts.append(read(KIT + 'kit_core.js'))

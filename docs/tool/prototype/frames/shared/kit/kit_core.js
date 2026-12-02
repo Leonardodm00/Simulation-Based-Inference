@@ -126,10 +126,12 @@ _runGo() {
   this._runSubj = this._skey(); this.setState({ running: { steps: list, i: 0, frac: 0 }, pop: null }, function () { self._tick(steps, 0, 0); });
 }
 _tick(steps, i, frac) { var self = this, H = this._host(), dt = 80;
-  if (i >= steps.length) { this.setState({ running: null, runEnded: (this._st().runEnded || 0) + 1 }); return; }
+  if (i >= steps.length) { this.setState({ running: null, runEnded: (this._st().runEnded || 0) + 1, lastRun: steps.map(function (q) { return q.id; }), lastTotal: steps.reduce(function (a, q) { return a + q.ms / 1000; }, 0) }); return; }
   frac += dt / steps[i].ms;
-  if (frac >= 1) { this._compute(steps[i].id, 'local', this._runSubj); i++; frac = 0; }
-  this.setState({ running: i < steps.length ? { steps: steps.map(function (q) { return q.id; }), i: i, frac: frac } : null });
+  if (frac >= 1) { this._compute(steps[i].id, 'local', this._runSubj); var du = Object.assign({}, this._st().stepDur || {}); du[steps[i].id] = steps[i].ms / 1000; this.setState({ stepDur: du }); i++; frac = 0; }
+  var patch = { running: i < steps.length ? { steps: steps.map(function (q) { return q.id; }), i: i, frac: frac } : null };
+  if (i >= steps.length) { patch.runEnded = (this._st().runEnded || 0) + 1; patch.lastRun = steps.map(function (q) { return q.id; }); patch.lastTotal = steps.reduce(function (a, q) { return a + q.ms / 1000; }, 0); }
+  this.setState(patch);
   if (i < steps.length) this._tm = H.timer.set(function () { self._tick(steps, i, frac); }, dt); }
 _compute(sid, route, subj) { var k = subj || this._skey(), allR = Object.assign({}, this._resLatest || this._st().results || {}), allW = Object.assign({}, this._ranLatest || this._st().ranWith || {});
   var st = this._step(sid), P = this._params(), res = Object.assign({}, allR[k] || {}), W = Object.assign({}, allW[k] || {}), snap = {};
@@ -137,7 +139,7 @@ _compute(sid, route, subj) { var k = subj || this._skey(), allR = Object.assign(
   res[sid] = st.compute ? st.compute(P, KIT_DATA, res, this._ex(), k === '_' ? null : k) : true; W[sid] = { params: snap, at: (this._clock = (this._clock || 0) + 1), route: route, ex: this._ex() };
   allR[k] = res; allW[k] = W; this._resLatest = allR; this._ranLatest = allW;
   this.setState({ results: allR, ranWith: allW }); }
-_loadResults() { var self = this, list = this._runList(); list.forEach(function (id) { self._compute(id, 'hpc'); }); this.setState({ rp: false }); }
+_loadResults() { var self = this, list = this._runList(); list.forEach(function (id) { self._compute(id, 'hpc'); }); this.setState({ lastRun: list.slice(), lastTotal: null }); this.setState({ rp: false }); }
 _jobText() { var L = this._L(), list = this._runList(), cfg = this._configText(), self = this;
   var j = L.job ? L.job(list, this._S()) : null; if (j) return j;
   return { file: 'jobs/' + L.id + '_run.pbs', text: ['#!/bin/bash', '#PBS -N ' + L.id, '#PBS -l select=1:ncpus=8:mem=16gb', '#PBS -l walltime=02:00:00', 'cd "$PBS_O_WORKDIR"',
@@ -586,14 +588,14 @@ renderVals() {
   var sbFields = [{ tour: 'status-subject', text: subj, cls: 'kt-mono kt-ink', title: 'What this layout works on' }];
   if (T) sbFields.push({ tour: 'status-span', text: T.a.toFixed(2) + ' \u2013 ' + T.b.toFixed(2) + ' ' + (L.time.unit || 's'), cls: 'kt-mono', title: 'The time shown' });
   sbFields.push({ tour: 'status-route', text: route === 'hpc' ? 'The HPC' : 'This computer', cls: '', title: 'Where the run is performed' });
-  sbFields.push({ tour: 'status-run', text: run ? 'Run: step ' + (run.i + 1) + ' of ' + run.steps.length : (nStale ? nStale + ' of ' + this._steps().length + ' stale' : nDone ? nDone + ' of ' + this._steps().length + ' done' : 'Not run') + (list.length && !nStale ? ', ' + list.length + ' to run' : ''), cls: '', title: 'The run' });
+  // the run's state is the stepper's (GD7 amended): its miniature and "k of n" stand in the status bar
   if (probs.length) sbFields.push({ tour: 'status-problems', text: probs.length + (probs.length > 1 ? ' problems' : ' problem'), cls: '', title: 'Problems: see the Run card' });
   // the popover
   var pop = s.pop && this._P(s.pop.panel) && lay.panels.some(function (q) { return q.id === s.pop.panel; }) ? s.pop : null, box = pop ? this._popBox(pop.kind, pop.panel, lay) : null, pp = pop ? this._P(pop.panel) : null, stP = pop ? stAll[pop.panel] : null;
   if (pop && pop.kind === 'status' && !stP) pop = null;
   var tv = tourView(KIT_TOURS, s.tour, this._layer(), this._tourOk()), vw = typeof innerWidth === 'number' ? innerWidth : 1440, vh = typeof innerHeight === 'number' ? innerHeight : 900, ring = s.ring || { x: 0, y: 0, w: 0, h: 0 };
   var rmW = s.rmW || G.rmW;
-  return {
+  return Object.assign(this._stepperVals(), {
     rootCls: 'kt pal-' + this._pal() + (this._font() === 'Lora' ? ' font-lora' : '') + (this._motion() ? '' : ' kt-calm'), setRoot: function (el) { self._root = el; }, onKey: function (e) { self._onKey(e); },
     subjOn: !!(L.topbar && L.topbar.subject), subjOpts: (L.topbar && L.topbar.subject ? L.topbar.subject.options : []).map(function (o) { return { v: o.id, label: o.name, sel: self._subj() === o.id }; }), subjSet: function (e) { self.setState({ subj: e.target.value, tipP: null, pop: null }); }, subjName: L.topbar && L.topbar.subject ? L.topbar.subject.name || 'Recording' : '',
     tName: L.name, topItems: (L.topbar && L.topbar.items || []).map(function (q, i) { var keep = q.keep || q.tour === 'model-name' || q.tour === 'rec-name'; return { tour: q.tour || ('top-item-' + i), text: q.text, title: (q.title ? q.title + ': ' : '') + q.text, shrink: keep ? '0.15' : '1' }; }),
@@ -616,7 +618,8 @@ renderVals() {
     rmOn: this._rmOn(), rmFolded: this._rmFolded(), rmW: rmW, rmMin: G.rmMin, rmMax: G.rmMax, rmAria: L.name + ' menu', rmhCls: 'kt-rmh' + (s.dragKey === 'rmw' ? ' kt-drag' : ''), rmh: this._rmHandlers(),
     rmFold: function () { self.setState({ rmFold: true }); }, rmUnfold: function () { self.setState({ rmFold: false, page: null }); },
     runCardH: cardH.run ? cardH.run + 'px' : 'auto', cs0: this._cardSplit('run', 'Height of the Run card'), lcards: lcards, viewCardH: 'auto',
-    routes: routes, runDis: runDis, runTitle: runTitle, runLabel: route === 'hpc' ? 'Run on the HPC' : 'Run', runGo: function () { self._runGo(); }, stepsLabel: list.length ? list.length + ' of ' + this._steps().length + ' to run' : nDone === this._steps().length ? 'all ' + nDone + ' done' : 'nothing to run',
+    routes: routes, runDis: runDis, againDis: !!run || !this._steps().length, runAllAgain: function () { self._runAllAgain(); },
+ runTitle: runTitle, runLabel: 'Run', runGo: function () { self._runGo(); }, stepsLabel: list.length ? list.length + ' of ' + this._steps().length + ' to run' : nDone === this._steps().length ? 'all ' + nDone + ' done' : 'nothing to run',
     rpOn: !!s.rp, rpToggle: function () { self.setState({ rp: !s.rp, pop: null, rmFold: false }); }, progOn: !!run, progPct: progPct, progLabel: run ? 'Computing' : '',
     probOn: probs.length > 0, probLabel: probs.length + (probs.length > 1 ? ' problems' : ' problem') + (refuse ? '' : ': advice'), probOpen: function () { self.setState({ rp: true, probOpen: probs[0].id }); self._refocus('#problems button'); },
     vPanels: vPanels, exOn: !!L.example, exName: L.example ? L.example.name : '', exOpts: L.example ? L.example.options.map(function (o) { return { tour: 'example-' + o.id, label: o.label, on: self._ex() === o.id ? 'true' : 'false', pick: function () { self.setState({ ex: o.id }); } }; }) : [],
@@ -637,7 +640,7 @@ renderVals() {
     coachOn: tv.on, cTitle: tv.title, cCount: tv.count, cStepTitle: tv.stepTitle, cText: this._segs(tv.text), cWaiting: tv.waiting, cHasAction: tv.hasAction,
     cDo: function () { var st = tourStep(KIT_TOURS, s.tour), f = st && L.tourDo && L.tourDo[st.action]; if (f) f(self._kitApi(), self); }, cCanBack: tv.on && !tv.isFirst, cBack: function () { self.setState({ tour: tourPrev(KIT_TOURS, s.tour) }); },
     cCanNext: tv.canNext && !tv.isLast, cNext: function () { self.setState({ tour: tourNext(KIT_TOURS, s.tour) }); }, cEnd: function () { self.setState({ tour: null, ring: null }); },
-    coachX: Math.max(8, Math.min(vw - 330, ring.x + ring.w + 12 > vw - 330 ? ring.x - 332 : ring.x + ring.w + 12)), coachY: Math.max(G.top + 4, Math.min(vh - 260, ring.y)), coachH: 300 }; }
+    coachX: Math.max(8, Math.min(vw - 330, ring.x + ring.w + 12 > vw - 330 ? ring.x - 332 : ring.x + ring.w + 12)), coachY: Math.max(G.top + 4, Math.min(vh - 260, ring.y)), coachH: 300 }); }
 _moreRows(pid) { var p = this._P(pid), s = this._st(), self = this, S = this._S(pid), rows = [];
   (p.more || []).filter(function (m) { return (m.min || 0) <= self._li(); }).forEach(function (m) { rows.push({ tour: 'more-' + pid + '-' + m.id, name: m.name, opts: m.options.map(function (o) { var dis = !!(o.dis && self._cb(o.dis, [S], false, pid + '.more.' + m.id)); return { label: o.label, on: S.view[m.id] === o.v ? 'true' : 'false', dis: dis, title: dis ? (o.title || 'Not available') : o.label, pick: function () { if (dis) return; self.kitSetView(pid, m.id, o.v); } }; }) }); });
   var spR = p.view ? this._viewSpec(pid) : null;
@@ -767,4 +770,30 @@ _headMin(pid) { var p = this._P(pid); return 11 + 110 + (p.count ? 70 : 0) + (p.
 _speeds() { var T = this._L().time; return (T && T.speeds) || [0.25, 0.5, 1, 2, 4, 'fit']; }
 _speed() { var T = this._L().time, v = this._st().speed; if (v === undefined || this._speeds().indexOf(v) < 0) v = T && T.speed !== undefined ? T.speed : 'fit'; return v; }
 _playRate() { var w = this._time(), v = this._speed(); return v === 'fit' ? (w.b - w.a) / 8 : +v; }
+// ------------------------------------------------------------------ the run stepper (GD7 amended, D-245)
+// the steps it shows: during a run, the run's; otherwise the chosen steps and those of the last run (a step the user unticked is gone)
+_stepperSteps() { var s = this._st(), run = this._running(), RS = this._runSel(), last = s.lastRun || [], self = this, route = this._route(), R = this._results(), W = this._ranWith(), dur = s.stepDur || {};
+  var probs = this._problems().filter(function (q) { return q.severity === 'refuse'; }), G = {}; (this._L().stepGroups || []).forEach(function (g) { G[g.id] = g; });
+  var ids = run ? run.steps : this._steps().filter(function (st) { var ex = s.runSel && s.runSel[st.id] !== undefined; return RS.chosen[st.id] || (!ex && last.indexOf(st.id) >= 0); }).map(function (st) { return st.id; });
+  return ids.map(function (id, i) { var st = self._step(id), state, reason = '', hover = '';
+    if (run) state = i < run.i ? 'done' : i === run.i ? 'running' : 'waiting';
+    else { var pr = probs.filter(function (q) { return q.cause && self._stepParams(id).indexOf(q.cause) >= 0; })[0];
+      if (pr) { state = 'refused'; reason = pr.name + ': ' + (pr.line || ''); }
+      else if (id in R) state = self._stale(id) ? 'stale' : 'done'; else state = 'notrun';
+      if (route === 'hpc') hover = id in R && W[id] && W[id].route === 'hpc' ? (state === 'stale' ? 'loaded back, then a parameter changed' : 'loaded back') : state === 'refused' ? 'refused' : 'job written, not submitted'; }
+    var g = st.group && G[st.group];
+    return { id: id, name: st.name, short: st.short, group: st.group || null, groupName: g ? g.name : st.group, links: g ? (g.links || []) : [], state: state, reason: reason, hover: hover,
+      elapsed: state === 'running' ? run.frac * (st.ms || 1400) / 1000 : -1, duration: dur[id] !== undefined ? dur[id] : -1 }; }); }
+_stepperVals() { var self = this, s = this._st(), steps = this._stepperSteps(), M = kitStepperModel(steps, { total: this._running() ? -1 : (s.lastTotal >= 0 ? s.lastTotal : -1) }), L = this._L();
+  var rows = M.rows.map(function (r) { if (r.isGroup) return { isGroup: true, isStep: false, tour: 'stg-' + r.id.slice(2), name: r.name, links: r.links.map(function (l) { return { label: l.label, href: l.href, tour: 'stlink-' + r.id.slice(2) }; }), cls: '', aria: '', time: '', pick: function () {} };
+    return { isGroup: false, isStep: true, tour: 'stp-' + r.id, name: r.name, links: [], cls: r.cls, aria: r.aria, time: r.time, pick: function () { self.setState({ rp: true, pop: null, rmFold: false }); self._refocus('[data-tour="step-' + r.id + '"]'); } }; });
+  var job = this._route() === 'hpc' ? this._jobText() : null, h = 0; if (job) for (var i = 0; i < job.text.length; i++) h = (h * 31 + job.text.charCodeAt(i)) >>> 0;
+  return { stRows: rows, stH: M.height, stLineT: M.line.top, stLineH: M.line.height, stFillT: M.fill.top, stFillH: M.fill.height, stTotalOn: !!M.total, stTotal: M.total ? 'total ' + M.total : '',
+    stMini: steps.map(function (q) { return { cls: 'kt-smd kt-st-' + q.state }; }), stMiniText: M.n ? M.k + ' of ' + M.n : 'Nothing chosen', stMiniTitle: steps.map(function (q) { return (q.short || q.name) + ': ' + q.state; }).join('; '),
+    jobIdOn: !!job, jobId: job ? 'job ' + L.id + '-' + h.toString(16).slice(0, 6) : '', _model: M, _steps: steps }; }
+_runAllAgain() { var self = this, sel = {}, local = this._route() === 'local'; this._steps().forEach(function (st) { sel[st.id] = !(local && st.route === 'hpc'); });
+  var R = Object.assign({}, this._resLatest || this._st().results || {}), k = this._skey(), W = Object.assign({}, this._ranLatest || this._st().ranWith || {}); this.setState({ runSel: sel }, function () { self._runGoAll(); }); }
+_runGoAll() { if (this._route() === 'hpc') { this.setState({ rp: true }); return; } var self = this, list = this._steps().filter(function (st) { return self._runSel().chosen[st.id]; }).map(function (st) { return st.id; });
+  if (!list.length || this._running()) return; var steps = list.map(function (id) { var st = self._step(id); return { id: id, ms: st.ms || 1400 }; });
+  this._runSubj = this._skey(); this.setState({ running: { steps: list, i: 0, frac: 0 }, pop: null }, function () { self._tick(steps, 0, 0); }); }
 }

@@ -85,7 +85,7 @@ function all(F) {
   need(v0.railItems.slice(0, 3).map(r => r.tour).join() === 'rail-arrange,rail-config,rail-tours', 'GD1: the rail is Arrangement, Configuration, Tutorials, then the layout\'s pages');
   const iRun = F.markup.indexOf('data-tour="card-run"'), iView = F.markup.indexOf('data-tour="card-view"'), iL = F.markup.indexOf('{{ lc.tour }}');
   need(iRun > 0 && iRun < iL && iL < iView, 'GD1: Run is the first card and View the last');
-  const sbOrder = v0.sbFields.map(f => f.tour); need(sbOrder[0] === 'status-subject' && sbOrder.indexOf('status-route') < sbOrder.indexOf('status-run'), 'GD1: the status bar\'s fields in their order: ' + sbOrder);
+  const sbOrder = v0.sbFields.map(f => f.tour); need(sbOrder[0] === 'status-subject' && sbOrder.indexOf('status-route') > 0 && F.markup.indexOf('data-tour="status-run"') > F.markup.indexOf('{{ sf.tour }}'), 'GD1: the status bar\'s fields in their order, then the run\'s miniature: ' + sbOrder);
   need(!/class="wb-|class="dg-|class="em-/.test(F.markup), 'GD0: no layout-specific classes in the markup (the kit\'s markup alone)');
   // V1 the settings menu
   const c1 = F.mk({}); F.render(c1); c1.renderVals().toggleSet(); let R1 = F.render(c1, 'settings open');
@@ -222,6 +222,7 @@ function all(F) {
   fields(F);
   playback(F);
   review243(F);
+  stepper(F);
 }
 // ------------------------------------------------------------------ added 2026-12-02 (2): the contract's "GD2 / GD5 extended" and items 7 to 11
 function extended(F) {
@@ -258,9 +259,9 @@ function extended(F) {
         need(cs.every(k => k.x >= zp.l + zp.w - 1) && cs.every((k, i) => i === 0 || k.x + k.w <= cs[i - 1].x), 'X3: companions beside the picture, the first at the right, the next to its left');
         need(zp.w + cs.reduce((a, k) => a + k.w + G.inset, 0) <= cc._lay.zone.vw + 1, 'X3: the expanded picture keeps the remaining width'); cc.setState({ zoom: null }); } }); });
   // (4) step groups
-  if ((Lay.stepGroups || []).length) { const v = c.renderVals(); need(v.cardGroupsOn && v.cardGroups.length === Lay.stepGroups.length, 'X4: the Run card shows the groups');
+  if ((Lay.stepGroups || []).length) { const v = c.renderVals(); need(v.stRows.filter(r => r.isGroup).length >= 1, 'X4: the stepper shows the groups as labels');
     need(v.rpStepGroups.filter(g => g.hasName).length >= Lay.stepGroups.length && v.rpStepGroups.reduce((a, g) => a + g.steps.length, 0) === Lay.steps.length, 'X4: the Run panel groups every step');
-    Lay.stepGroups.forEach(g => (g.links || []).forEach(l => need(v.cardGroups.some(x => x.links.some(y => y.href === l.href)), 'X4: the link ' + l.label))); }
+    Lay.stepGroups.forEach(g => (g.links || []).forEach(l => { const cc = F.mk({}); F.render(cc); need(cc.renderVals().stRows.some(x => x.isGroup && x.links.some(y => y.href === l.href)) || !Lay.steps.some(s => s.group === g.id), 'X4: the link ' + l.label); })); }
   // (5) disabled more options; (9) one view value in a card and in "more"
   Lay.panels.forEach(p => (p.more || []).forEach(m => m.options.forEach(o => { if (!o.dis) return; const cc = F.mk({}); F.render(cc); const before = cc._viewVal(p.id, m.id);
     const row = cc._moreRows(p.id).filter(r => r.tour === 'more-' + p.id + '-' + m.id)[0]; if (!row) return;   // an option above the current layer is not listed
@@ -363,10 +364,10 @@ function fields(F) {
   const R = F.render(c, 'chips'); (Lay.presets || []).filter(p => (p.min || 0) <= c._li()).forEach(p => need(R.rendered.has('preset-' + p.id), 'E: preset-' + p.id + ' on the View card'));
   if (Lay.example) Lay.example.options.forEach(o => need(R.rendered.has('example-' + o.id), 'E: example-' + o.id));
   // G: after a run, nothing to run: the card and the bar say the same
-  c.setState({ runSel: null }); const v = c.renderVals(), n = Lay.steps.length, bar = v.sbFields.filter(f => f.tour === 'status-run')[0].text;
-  need(v.stepsLabel === 'all ' + n + ' done' && bar === n + ' of ' + n + ' done', 'G: the Run card "' + v.stepsLabel + '" and the status bar "' + bar + '" agree');
-  if (Lay.params.length) { const q = Lay.params.filter(x => x.kind === 'int' || x.kind === 'float')[0]; if (q) { c._setParam(q.id, q.range[1] === q.default ? q.range[0] : q.range[1]); const v2 = c.renderVals(), b2 = v2.sbFields.filter(f => f.tour === 'status-run')[0].text;
-    need(/stale/.test(b2) && / to run$/.test(v2.stepsLabel), 'G: after a change the bar says stale (' + b2 + ') and the card what will run (' + v2.stepsLabel + ')'); } }
+  c.setState({ runSel: null }); const v = c.renderVals(), n = Lay.steps.length, bar = v.stMiniText;
+  need(v.stRows.filter(r => r.isStep).every(r => /kt-st-done/.test(r.cls)) && bar === n + ' of ' + n && v.stMini.length === n, 'G: after a run the stepper\'s dots are done and the status bar says ' + bar);
+  if (Lay.params.length) { const q = Lay.params.filter(x => x.kind === 'int' || x.kind === 'float')[0]; if (q) { c._setParam(q.id, q.range[1] === q.default ? q.range[0] : q.range[1]); const v2 = c.renderVals(), b2 = v2.stMiniText;
+    need(v2.stRows.some(r => /kt-st-stale/.test(r.cls)) && v2.stMini.some(m => /stale/.test(m.cls)) && v2.stMiniText !== bar, 'G: after a change the stepper and the bar both show the stale dot (' + b2 + ')'); } }
 }
 // ------------------------------------------------------------------ added 2026-12-02 (3): playback speed, reveal, companions never clip the head
 function playback(F) {
@@ -436,5 +437,38 @@ function review243(F) {
       lit.forEach((q, i) => { if (q.doi) need(/^https:\/\/doi\.org\//.test(src.srcs[i].href), 'D-243.4: the DOI as a link'); }); }
     (p.info && p.info.sources || []).filter(q => LIT.indexOf(q.tag) < 0).forEach(q => need(!parts.some(pt => (pt.srcs || []).some(x => x.text === q.text)), 'D-243.4: ' + p.id + ' does not show "' + q.text.slice(0, 40) + '"')); });
 }
+// ------------------------------------------------------------------ added 2026-12-02 (6): the run stepper (GD7 amended, D-245, point 10)
+function stepper(F) {
+  const need = F.need, c0 = F.mk({}); F.render(c0); const Lay = L(c0), steps = Lay.steps || [];
+  const st = c => { const v = F.render(c, 'stepper').v; return { v, rows: v.stRows.filter(r => r.isStep), mini: v.stMini }; };
+  // the chosen steps, in order; unticking removes a dot
+  let c = F.mk({}); F.render(c); let S = st(c); const chosen = c._runList();
+  need(S.rows.map(r => r.tour.slice(4)).join() === chosen.join(), 'Q: the stepper lists the chosen steps in run order: ' + S.rows.map(r => r.tour) + ' vs ' + chosen);
+  need(S.rows.every(r => /kt-st-notrun/.test(r.cls)), 'Q: before the run, every dot is "not run"');
+  need(S.mini.length === S.rows.length && S.mini.every((m, i) => m.cls.split(' ').pop() === S.rows[i].cls.split(' ').pop()), 'Q: card and status bar agree');
+  if (steps.length > 1) { const last = steps[steps.length - 1], sel = {}; steps.forEach(s => sel[s.id] = true); sel[last.id] = false; c.setState({ runSel: sel }); S = st(c);
+    need(!S.rows.some(r => r.tour === 'stp-' + last.id), 'Q: unticking ' + last.id + ' removes its dot'); c.setState({ runSel: null }); }
+  need(!S.v.runDis ? true : !!S.v.runTitle, 'Q: Run disabled only with its reason');
+  need(/>Run<\/button>/.test(F.markup.replace(/\s+/g, ' ')) && F.markup.indexOf('Run again') < 0 && F.markup.indexOf('Run all again') > F.markup.indexOf('data-tour="run-panel"'), 'Q: the button reads "Run"; "Run all again" only in the Run panel');
+  // during a run: at most one running, every dot before it done
+  c = F.mk({}); F.render(c); c._runGo(); let guard = 0, sawRunning = false;
+  while (c._running() && guard++ < 5000) { S = st(c); const cls = S.rows.map(r => r.cls.split(' ').pop()), ri = cls.indexOf('kt-st-running');
+    need(cls.filter(x => x === 'kt-st-running').length <= 1, 'Q: at most one running dot'); if (ri >= 0) { sawRunning = true; need(cls.slice(0, ri).every(x => x === 'kt-st-done'), 'Q: every dot before the running one is done'); need(S.v.stFillH > 0 || ri === 0, 'Q: the line filled down to the running dot'); }
+    need(S.mini.map(m => m.cls.split(' ').pop()).join() === cls.join(), 'Q: card and status bar agree during the run'); c._ckStep(); }
+  need(sawRunning, 'Q: the run showed a running dot'); S = st(c); need(S.rows.every(r => /kt-st-done/.test(r.cls)) && S.v.stTotalOn, 'Q: done, with the total line');
+  // a parameter change turns exactly the dependent dots stale
+  Lay.params.forEach(q => { const cc = F.mk({}); F.render(cc); cc._runGo(); cc._flush(); cc.setState({ runSel: null }); cc._setParam(q.id, altOf(q));
+    const rows = st(cc).rows, want = steps.filter(s => cc._stale(s.id)).map(s => 'stp-' + s.id).sort().join(), got = rows.filter(r => /kt-st-stale/.test(r.cls)).map(r => r.tour).sort().join();
+    need(got === want && want.length > 0 === steps.some(s => cc._stepParams(s.id).indexOf(q.id) >= 0 || (s.needs || []).some(n => cc._stepParams(n).indexOf(q.id) >= 0)), 'Q: changing ' + q.id + ' turns exactly ' + (want || 'nothing') + ' stale (' + got + ')'); });
+  // a refused step shows its reason
+  const cr = F.mk({}); F.render(cr); const probe = Lay.params.filter(q => q.kind === 'int' || q.kind === 'float');
+  for (const q of probe) { cr._setParam(q.id, q.range[0]); const pr = cr._problems().filter(p => p.severity === 'refuse'); if (!pr.length) { cr._resetParams([q.id]); continue; }
+    const rr = st(cr).rows.filter(r => /kt-st-refused/.test(r.cls)); need(rr.length > 0 && rr.every(r => r.aria.indexOf(pr[0].name) >= 0), 'Q: a refused step shows its reason: ' + (rr[0] || {}).aria); break; }
+  // a click on a dot opens the Run panel at that step
+  const ck = F.mk({}); const v1 = F.render(ck).v; v1.stRows.filter(r => r.isStep)[0].pick(); need(ck._st().rp, 'Q: a click on a dot opens the Run panel');
+  // usable outside a kit layout
+  need(typeof kitStepperShape === 'undefined', 'Q: (the shape is the model)'); const KS = require(__dirname + '/kit_stepper.js'); const M = KS.kitStepperModel([{ id: 'a', name: 'A', state: 'done', duration: 1.2 }, { id: 'b', name: 'B', group: 'g', groupName: 'G', state: 'running', elapsed: 0.4 }, { id: 'c', name: 'C', group: 'g', state: 'waiting' }], { total: -1 });
+  need(M.rows.length === 4 && M.rows[1].isGroup && M.fill.height > 0 && M.rows[2].time === '0.4 s' && M.n === 3 && M.k === 1, 'Q: kit_stepper\'s model outside a layout');
+}
 function report(F) { console.log((F.fails ? 'FAILED ' : 'ALL PASS ') + (F.n - F.fails) + ' of ' + F.n + ' checks' + (F.fails ? ', ' + F.fails + ' failed' : '')); return F.fails ? 1 : 0; }
-module.exports = { load, all, extended, sweep, fields, playback, review243, report };
+module.exports = { load, all, extended, sweep, fields, playback, review243, stepper, report };
