@@ -51,7 +51,7 @@ The generated data and the frame are not in the repository.
   in closed form; the stiff and sloppy directions in ln(value) where a prior's range is positive, else the value over
   the range's width.
 - The pairs' and the conditionals' parameters are chosen in a list beside the panel (the kit's tool and popover, kit
-  2026-12-02 (2); a companion when the panel is expanded): All, None, "most correlated" with n - 1 / n + 1, and a click
+  2026-12-02 (2); not a companion of the expanded panel: the head would clip at 1280 and 1100): All, None, "most correlated" with n - 1 / n + 1, and a click
   on a row toggles one parameter (from the set shown); the same choice stands in the panel's view options. A click in
   the list sets the shared selection, so Marginals shows the same parameters selected. The list is not searchable (the
   kit's list block has no filter). A cell is enlarged with its axes by a click (drawn in the picture's corner).

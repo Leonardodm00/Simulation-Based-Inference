@@ -231,7 +231,7 @@ function kitLayout(kit) {
           sources: [{ tag: 'kb', text: 'Deistler et al., practical guide, sec. 3.5, Fig. 10g (marginals ordered by their spread relative to the prior).' }, { tag: 'docs', text: 'The pipeline\u2019s pooling of the windows (the mixture over the well\u2019s windows, R4) and its contraction (R3).' }] } },
       // -------------------------------------------------------------- the pairs
       { id: 'pairs', title: 'Pairs', shape: 'free', step: 'summaries', min: 1, more: PICK.concat([COORD]),
-        tools: [{ id: 'pick', icon: 'list', label: 'Parameters: choose those shown', opens: 'pick-pairs' }], companions: ['pick-pairs'],
+        tools: [{ id: 'pick', icon: 'list', label: 'Parameters: choose those shown', opens: 'pick-pairs' }],
         count: function (S) { return S.results.draws ? chosen(S).length + ' parameters' : null; },
         status: function (S) { return markOf(S); },
         click: function (id, k) { if (/^cell:/.test(id)) k.hover(id); },
@@ -279,7 +279,7 @@ function kitLayout(kit) {
           sources: [{ tag: 'kb', doi: '10.7554/eLife.56261', text: 'Goncalves et al. 2020, Fig. 6a-b.' }, { tag: 'own', text: 'The angular order of the eigenvectors (Friendly 2002) is this layout\u2019s choice of ordering; it was not read here.' }] } },
       // -------------------------------------------------------------- the conditional distributions
       { id: 'cond', title: 'Conditional distributions', shape: 'free', step: 'cond', min: 1, params: ['cond_point', 'cond_draw', 'cond_grid'], more: PICK.concat([COORD]),
-        tools: [{ id: 'pick', icon: 'list', label: 'Parameters: choose those shown', opens: 'pick-cond' }], companions: ['pick-cond'],
+        tools: [{ id: 'pick', icon: 'list', label: 'Parameters: choose those shown', opens: 'pick-cond' }],
         count: function (S) { return S.results.draws ? chosen(S).length + ' parameters' : null; },
         status: function (S) { var m = markOf(S); if (m) return m; if (!S.results.cond) return null; return { kind: 'ok', reason: 'Needs the flow\u2019s density on a grid: computed with the run step "Conditional distributions" at draw ' + S.results.cond.point + '.' }; },
         click: function (id, k) { if (/^cell:/.test(id)) k.hover(id); },
