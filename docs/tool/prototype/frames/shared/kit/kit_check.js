@@ -392,10 +392,20 @@ function playback(F) {
   // K: two companions never clip the expanded panel's head, at the three sizes
   const W0 = innerWidth, H0 = innerHeight;
   [[1440, 900], [1280, 800], [1100, 760]].forEach(([w, h]) => { global.innerWidth = w; global.innerHeight = h;
-    Lay.panels.filter(p => (p.companions || []).length >= 1).forEach(p => { const cc = F.mk({}); cc.setState({ zoom: p.id }); F.render(cc, 'companions ' + w); const zp = cc._lay.panels[0], cs = cc._lay.companions || [];   /* companions not laid out (the panel is outside the default preset, or its step has not run): nothing to overlap; the kit implementer makes this test open them first (orchestrator, 2026-12-02) */
+    Lay.panels.filter(p => (p.companions || []).length >= 1).forEach(p => {
+      // as a user does: the layer that shows the panel, a preset that holds it (or the panel placed), the steps run, the panel expanded,
+      // its companions opened (shown by its tools if hidden)
+      const ly = ['guided', 'standard', 'expert', 'author'][Math.max(0, p.min || 0)], cc = F.mk({ layer: ly }); cc.setState({ layer: ly }); F.render(cc);
+      const pr = (Lay.presets || []).filter(x => (x.min || 0) <= (p.min || 0) + 3 && Object.values(x.slots).indexOf(p.id) >= 0)[0]; if (pr) cc._applyPreset(pr.id); else cc._placePanel(p.id);
+      F.render(cc); cc._runGo(); cc._flush(); cc.setState({ zoom: p.id, compHide: {} }); F.render(cc, 'companions ' + p.id + ' ' + w);
+      const zp = cc._lay.panels[0], cs = cc._lay.companions || [];
+      need(zp && zp.id === p.id, 'K: ' + p.id + ' expanded at ' + w + 'x' + h);
+      need(cs.length === p.companions.length && p.companions.every(id => cs.some(c => c.id === id)), 'K: ' + p.id + '\'s ' + p.companions.length + ' companions laid out at ' + w + 'x' + h + ' (' + cs.length + ')');
       need(zp.w >= cc._headMin(p.id) - 1, 'K: ' + p.id + ' head unclipped at ' + w + 'x' + h + ' (' + Math.round(zp.w) + ' >= ' + cc._headMin(p.id) + ')');
       need(cs.every(k => k.x >= zp.l + zp.w - 1 || k.y >= zp.t + zp.h - 1), 'K: companions beside or under the picture at ' + w + 'x' + h);
-      need(cs.every((a, i) => cs.every((b, j) => i >= j || a.x + a.w <= b.x + 0.5 || b.x + b.w <= a.x + 0.5 || a.y + a.h <= b.y + 0.5 || b.y + b.h <= a.y + 0.5)), 'K: companions do not overlap at ' + w); }); });
+      need(cs.every((a, i) => cs.every((b, j) => i >= j || a.x + a.w <= b.x + 0.5 || b.x + b.w <= a.x + 0.5 || a.y + a.h <= b.y + 0.5 || b.y + b.h <= a.y + 0.5)), 'K: companions do not overlap at ' + w);
+      // and the kit is robust to expanding the panel outside any preset before its step has run
+      const c0 = F.mk({}); c0.setState({ layer: 'author', zoom: p.id }); let ok = true; try { F.render(c0, 'zoom before run ' + p.id); } catch (e) { ok = false; } need(ok && Array.isArray(c0._lay.companions), 'K: expanding ' + p.id + ' before its run leaves no part of the layout undefined'); }); });
   global.innerWidth = W0; global.innerHeight = H0;
 }
 // ------------------------------------------------------------------ added 2026-12-02 (5): D-243 points 1 to 4

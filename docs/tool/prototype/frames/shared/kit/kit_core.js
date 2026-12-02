@@ -215,7 +215,7 @@ _zone() { var s = this._st(), G = this._G(), cw = s.cw || (typeof innerWidth ===
   var ch = s.ch || (typeof innerHeight === 'number' ? innerHeight : 900) - G.top - G.bar - 1, ext = s.ext || {}; var w = Math.max(200, cw - 2 * G.inset), h = Math.max(200, ch - 2 * G.inset);
   return { w: w + (ext.w || 0), h: h + (ext.h || 0), vw: w, vh: h }; }
 _minH(pid) { var G = this._G(), p = this._P(pid); if (!p) return 60; return G.head + G.minPic + 2 * G.pad + (p.nav ? G.navF : 0) + (p.legend ? G.legend : 0); }
-_layout() { var s = this._st(), G = this._G(), Z = this._zone(), AS = this._arrState(), A = this._ARR(AS.arr), self = this, out = { panels: [], splits: [], zone: Z };
+_layout() { var s = this._st(), G = this._G(), Z = this._zone(), AS = this._arrState(), A = this._ARR(AS.arr), self = this, out = { panels: [], splits: [], zone: Z, companions: [] };
   if (s.zoom && this._avail(s.zoom)) { var comp = this._companions(s.zoom), cw = 0; out.companions = [];
     // companions stand beside the expanded picture, the first at the right, the next to its left (added 2026-12-02 (2))
     // the head must never clip (added 2026-12-02 (3)): side by side when the picture keeps its head's width; else one column
