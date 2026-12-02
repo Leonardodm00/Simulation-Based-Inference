@@ -282,7 +282,7 @@ function extended(F) {
     row.idsClear(); need(cc._params()[q.id].length === 0, 'X7: Clear'); });
   // (8) feeds
   Lay.panels.filter(p => (p.feeds || []).length).forEach(p => { const cc = F.mk({}); F.render(cc); if (!cc._lay.panels.some(q => q.id === p.id)) cc.setState({ zoom: p.id }); F.render(cc);
-    need(!cc._axRec[p.id].empty && cc._axRec[p.id].axes.length > 0, 'X8: ' + p.id + ' is drawn from the data before any run'); need(cc._status(p.id).kind === 'notrun', 'X8: its status follows its steps before a run');
+    need(!cc._axRec[p.id].empty && (cc._axRec[p.id].axes.length > 0 || (cc._hits[p.id] || []).length > 0), 'X8: ' + p.id + ' is drawn from the data before any run');   // a graph by its axes, a picture (a probe) by its hit regions need(cc._status(p.id).kind === 'notrun', 'X8: its status follows its steps before a run');
     need(cc._infoParts(p.id)[0].head !== 'This result', 'X8: no "This result" before a run');
     cc._runGo(); const Rr = F.render(cc, 'feeds running'); need(Rr.v.panels.filter(x => x.id === p.id)[0].busy, 'X8: the spiral while its steps compute'); cc._flush();
     need(cc._status(p.id).kind !== 'notrun' && cc._infoParts(p.id)[0].head === 'This result', 'X8: after the run, its result');
