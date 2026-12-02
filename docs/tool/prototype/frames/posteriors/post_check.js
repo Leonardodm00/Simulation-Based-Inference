@@ -66,6 +66,10 @@ REF.configs.forEach((cf, ci) => ['well', 'mis'].forEach(ex => {
 // ---------------------------------------------------------------- the rules of V14 and GD on this layout
 { const c = F.mk({ example: 'mis', layer: 'expert' }); F.render(c); run(c); F.render(c);
   const L = c._L(); need(L.model.parameters.length === 23 && L.model.placeholder === true && L.model.parameters.every(q => q.name && /^[A-Za-z_]+$/.test(q.name) && q.range.length === 2 && 'unit' in q), 'V14.3, GD11: 23 parameters named in the model object, with units and prior ranges');
+  { const PM = JSON.parse(fs.readFileSync(__dirname + '/../shared/kit/placeholder_model.json', 'utf8')), LM = c._L().model;
+    need(LM.parameters.length === 23 && LM.parameters.every((q, j) => q.id === PM.parameters[j].id && q.name === PM.parameters[j].name && q.unit === PM.parameters[j].unit && q.range[0] === PM.parameters[j].range[0] && q.range[1] === PM.parameters[j].range[1]) && LM.name === PM.name,
+      'D-241: the names, units and ranges shown are the shared placeholder model\'s (kit placeholder_model.json)');
+    need(LM.parameters.every((q, j) => c._pname(j) === PM.parameters[j].name), 'D-241: every name drawn is the shared file\'s'); }
   need(c._pname(0) === D.model[0].name && !/\u03b8\d/.test(F.code), 'V14.3: names everywhere from the model; no theta-numbered names left');
   // a flagged recording marks every posterior panel
   ['marginals', 'pairs', 'corr', 'sloppy', 'windows', 'members', 'local', 'cond', 'ccorr'].forEach(p => { const st = c._status(p); need(st && st.kind === 'flag', 'V10.4: the flagged recording marks ' + p + ': ' + (st && st.kind)); });

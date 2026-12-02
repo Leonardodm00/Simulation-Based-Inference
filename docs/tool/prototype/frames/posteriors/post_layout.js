@@ -97,10 +97,10 @@ function kitLayout(kit) {
   // ---------------------------------------------------------------- the layout
   return {
     id: 'posteriors', name: 'Posteriors', section: 'inference', configPath: 'project/sbitool.json',
-    topbar: { items: [{ text: 'culture_01', title: 'The recording', tour: 'rec-name' }, { text: 'cortical_9el_v2', title: 'The model', tour: 'model-name' }],
+    topbar: { items: [{ text: 'culture_01', title: 'The recording', tour: 'rec-name' }, { text: D.model_name, title: 'The model', tour: 'model-name' }],
       links: [{ label: 'Processing', href: 'Processing.dc.html', title: 'The Processing layout: the recording, its spikes and its windows' }] },
     // GD11, D-241: the names are data of the loaded model (here the placeholder model of the frame's data)
-    model: { name: 'cortical_9el_v2', placeholder: true, parameters: MOD.map(function (m) { return { id: m.id, name: m.name, symbol: m.symbol, unit: m.unit, range: m.range.slice() }; }) },
+    model: { name: D.model_name, placeholder: true, parameters: MOD.map(function (m) { return { id: m.id, name: m.name, symbol: m.symbol, unit: m.unit, range: m.range.slice() }; }) },
     params: [
       { id: 'span_a', name: 'Span, start', unit: 's', kind: 'float', range: [0, D.T_rec], default: 0, step: 0.01, key: 'inference.span.start_s' },
       { id: 'span_b', name: 'Span, end', unit: 's', kind: 'float', range: [0, D.T_rec], default: D.T_rec, step: 0.01, key: 'inference.span.end_s' },
@@ -156,7 +156,7 @@ function kitLayout(kit) {
       if (Pv.cond_point === 'draw') { var nd = rows.length * Pv.n_post; if (Pv.cond_draw >= nd && nd) out.push({ id: 'cond-draw', severity: 'advice', name: 'The chosen draw is beyond the draws', line: 'draw ' + Pv.cond_draw + ' of ' + nd, cause: 'cond_draw',
         what: 'The run will make ' + nd + ' draws; draw ' + Pv.cond_draw + ' does not exist.', why: 'Advice: the step takes the last draw instead.', fixes: [{ label: 'Take the first draw', patch: { cond_draw: 0 } }] }); }
       return out; },
-    railPages: [{ id: 'model', title: 'Model', icon: 'M4 4h12v12H4z M4 9h12 M9 9v7', rows: function (S) { return [{ head: true, k: 'The model' }, { k: 'name', v: 'cortical_9el_v2' }, { k: 'networks', v: String(M) }, { k: 'parameters', v: String(P) },
+    railPages: [{ id: 'model', title: 'Model', icon: 'M4 4h12v12H4z M4 9h12 M9 9v7', rows: function (S) { return [{ head: true, k: 'The model' }, { k: 'name', v: D.model_name }, { k: 'networks', v: String(M) }, { k: 'parameters', v: String(P) },
       { k: 'batch rows', v: D.batch_rows + ' windows: the model\u2019s own value, not a setting (another split of the windows would change the draws, not the distribution they come from)' },
       { head: true, k: 'The gate' }, { k: 'alpha', v: String(D.gate.alpha) }, { k: 'null rows', v: String(D.gate.n_null) }, { k: 'rank rows', v: String(D.gate.n_rank) }, { k: 'size band level', v: String(D.gate.level) },
       { head: true, k: 'The recording' }, { k: 'file', v: 'culture_01' }, { k: 'duration', v: D.T_rec + ' s' }, { k: 'windows', v: D.n + ' (' + D.C + ' subregions x ' + D.K + ', ' + D.tw.toFixed(2) + ' s each)' }]; } }],

@@ -41,24 +41,20 @@ GROUPS = [3, 2, 2, 3, 2, 1, 2, 3, 2, 1, 2]          # parameters that compensate
 assert sum(GROUPS) == P
 CONFIGS = [{'seed': 4242, 'n_post': 100, 'span': [0.0, 30.0]}, {'seed': 7, 'n_post': 50, 'span': [5.12, 20.48]}]
 BETAS = [round(0.05 * i, 2) for i in range(21)]
-# the placeholder model (D-241): 23 parameters named in a simulator's style, with a unit and a prior range each.
-# A parameter is log-scaled in the inference coordinates when its range is positive and spans a decade or more
-# (the pipeline's convention, E1.1); u in [0, 1] maps to lo + u (hi - lo), or to lo (hi / lo)^u on a log axis.
-MODEL = [('g_AMPA', 'g_{AMPA}', 'nS', 0.05, 5.0), ('g_NMDA', 'g_{NMDA}', 'nS', 0.01, 2.0), ('g_GABA_A', 'g_{GABA_A}', 'nS', 0.1, 10.0),
-         ('tau_AMPA', 'tau_{AMPA}', 'ms', 1.0, 10.0), ('tau_NMDA', 'tau_{NMDA}', 'ms', 50.0, 300.0), ('tau_GABA', 'tau_{GABA}', 'ms', 3.0, 30.0),
-         ('C_m', 'C_{m}', 'pF', 100.0, 400.0), ('g_L', 'g_{L}', 'nS', 5.0, 30.0), ('E_L', 'E_{L}', 'mV', -75.0, -55.0),
-         ('V_th', 'V_{th}', 'mV', -55.0, -40.0), ('V_reset', 'V_{reset}', 'mV', -75.0, -55.0), ('t_ref', 't_{ref}', 'ms', 1.0, 5.0),
-         ('tau_w', 'tau_{w}', 'ms', 50.0, 1000.0), ('a_adapt', 'a_{adapt}', 'nS', 0.1, 10.0), ('b_adapt', 'b_{adapt}', 'pA', 5.0, 200.0),
-         ('I_bg', 'I_{bg}', 'pA', 0.0, 300.0), ('sigma_noise', 'sigma_{noise}', 'mV', 0.5, 5.0), ('U_stp', 'U_{stp}', '', 0.05, 0.8),
-         ('tau_rec', 'tau_{rec}', 'ms', 100.0, 1500.0), ('tau_fac', 'tau_{fac}', 'ms', 10.0, 1000.0), ('w_ee', 'w_{ee}', 'nS', 0.01, 1.0),
-         ('w_ei', 'w_{ei}', 'nS', 0.01, 1.0), ('delay', 'd', 'ms', 0.5, 5.0)]
+# the placeholder model (D-241): the frames' ONE model, read from the kit (placeholder_model.json via
+# kit_build.placeholder_model); its own 'log' flag says whether a prior is log-uniform (u in [0, 1] maps to
+# lo + u (hi - lo), or to lo (hi / lo)^u on a log axis). No names table of this layout's own.
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'shared', 'kit'))
+import kit_build  # noqa: E402
+_PM = kit_build.placeholder_model(23)
+MODEL = [(q['id'], q['symbol'], q['unit'], float(q['range'][0]), float(q['range'][1]), bool(q.get('log', False))) for q in _PM['parameters']]
 assert len(MODEL) == 23
 PPC_N, PPC_THR, PPC_REF = 100, 0.1, (1, 7)       # simulated windows per check; the burst threshold; the reference window (subregion 2, window 8)
 COND_GRID, COND_N = 32, 20
 
 
-def logscaled(lo, hi):
-    return lo > 0 and hi >= 10 * lo
+def logscaled(j):
+    return MODEL[j][5]
 
 
 def logpar(u, j):
@@ -70,7 +66,7 @@ def logpar(u, j):
 
 def phys(u, j):
     lo, hi = MODEL[j][3], MODEL[j][4]
-    return lo * (hi / lo) ** u if logscaled(lo, hi) else lo + u * (hi - lo)
+    return lo * (hi / lo) ** u if logscaled(j) else lo + u * (hi - lo)
 
 
 def r6(x):
@@ -218,7 +214,8 @@ def build():
             'names': ['\u03b8' + str(j + 1) for j in range(P)],
             'gate': {'alpha': ALPHA, 'n_rank': N_RANK, 'n_null': N_NULL, 'level': LEVEL, 'null_c': [int(x) for x in c_null], 'well_sub': well_sub},
             'n_cal': N_CAL, 'betas': BETAS, 'ifr_dt': 0.1, 'ifr': ifr, 'traces': None, 'batch_rows': 256, 'ex': ex, 'defaults': CONFIGS[0],
-            'model': [{'id': m[0], 'name': m[0], 'symbol': m[1], 'unit': m[2], 'range': [m[3], m[4]], 'log': logscaled(m[3], m[4])} for m in MODEL],
+            'model': [{'id': q['id'], 'name': q['name'], 'symbol': q['symbol'], 'unit': q['unit'], 'range': [float(q['range'][0]), float(q['range'][1])], 'log': bool(q.get('log', False))} for q in _PM['parameters']],
+            'model_name': _PM['name'],
             'cond': {'grid': COND_GRID, 'n': COND_N}}
     ppc(data, traces)
     data['traces'] = [[r6(round(x, 3)) for x in row] for row in traces]
