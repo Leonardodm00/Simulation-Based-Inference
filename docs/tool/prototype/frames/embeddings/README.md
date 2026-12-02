@@ -89,3 +89,21 @@ The kit's Sources line shows literature references only; the other provenance of
 | Nearest simulations | none | own reasoning (the whole panel) |
 | Witness | Gretton et al. 2012 (as cited by Schmitt et al.) | the witness guide; hpc/npe_misspec.py witness_function, witness_maps; hpc/witness_run.py |
 | Null-referenced map | none | the witness guide; hpc/npe_misspec.py witness_null_map; own reasoning: simulation-dense cells with tens of windows can be sampling |
+
+## Uniformity (D-246, kit step 2a)
+
+- U1: every step has `short` (Projections, Discrepancy test, Witness, Null map, Neighbours); U7: step names without an
+  article, the panel and its step share the name.
+- U2: the frame carries the kit's commit; regenerate after every kit change.
+- U4: the recordings (culture_01, culture_02 of the batch DIV21), the model file and the model come from the kit's
+  `illustrative_project.json` and `placeholder_model.json`; the chooser is grouped by batch.
+- U6: the top bar holds only the layout's own static items ("conditional on the encoder", the checkpoint); the
+  model's name, "Viewer" and the "Layouts" menu are the kit's (the former link to Posteriors is gone).
+- U7: every number through `kit.fmt` (percentages with one decimal, time spans with two, the true minus).
+- U8: every numeric parameter is `int` / `float` with `range` and `options`; the perplexity accepts only 10 to 50 in
+  steps of 10 (`stepOnly`: the data hold t-SNE at those five).
+- U9 / U10: colours by role: the chosen recording in `chosen`, the two recordings together in their identity colours,
+  everything simulated (the density, the null, the reference curve, the nearest simulations) in `simulations`, flagged
+  windows in `flagged`.
+- U12: the map's tool "Windows and their nearest simulations" uses the icon `neighbours`.
+- U13: the first preset is "Overview" (test, map, path); the path's navigator is full (the layout plays the recording).

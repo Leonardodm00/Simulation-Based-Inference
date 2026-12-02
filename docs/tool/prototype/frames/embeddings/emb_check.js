@@ -63,7 +63,7 @@ console.log('numbers compared with the Python reference: ' + numbers);
   c.kitSelect([marks[3].id], 'set'); need(c._viewSpec('map').sel[marks[3].id] && c._viewSpec('path').sel[marks[3].id], 'V15: a window chosen on the navigator is selected on the map and the path');
   // the fidelity of what is shown (S.viewState): the dimension and the axes
   c.kitSetView('map', 'space', 'pca'); c.setState({ dims: Object.assign({}, c._st().dims, { map: 2 }) }); F.render(c);
-  need(/Shown \(2D\): PC1 and PC2 hold \d+ %/.test(c._status('map').reason), 'D: the map\'s status names the shown axes: ' + c._status('map').reason.slice(0, 60));
+  need(/Shown \(2D\): PC1 and PC2 hold \d+\.\d %/.test(c._status('map').reason), 'D: the map\'s status names the shown axes: ' + c._status('map').reason.slice(0, 60));
   c.setState({ dims: Object.assign({}, c._st().dims, { map: 1 }) }); F.render(c); need(/Shown \(1D\): PC1 holds/.test(c._status('map').reason), 'D: and in 1D');
   c.kitSetView('map', 'space', 'tsne'); c.setState({ dims: Object.assign({}, c._st().dims, { map: 3 }) }); F.render(c); need(/Shown \(3D\): t-SNE 1, t-SNE 2 and t-SNE 3, trustworthiness/.test(c._status('map').reason), 'D: t-SNE\'s trustworthiness on the shown axes'); c.kitSetView('map', 'space', 'pca');
   need(JSON.stringify(c._viewSpec('nullmap').field.contours) === '[-1,1]' && c._viewSpec('nullmap').field.label && c._viewSpec('witness').field.label, 'C, B: the null map\'s thresholds as contours, colour bars on both fields');

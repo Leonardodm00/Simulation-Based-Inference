@@ -39,13 +39,17 @@ GRID, K_TRUST, K_NN = 36, 10, 5
 PERPLEXITIES = (10, 20, 30, 40, 50)
 W_BINS, W_SIZE = 256, 0.02
 WIN_S = W_BINS * W_SIZE
-RECS = [('culture_01', 'condition 1', 40), ('culture_02', 'condition 2', 24)]
+N_WINDOWS = (40, 24)  # the windows of the two recordings (their names come from the kit's illustrative project)
 EXAMPLES = ['well', 'bulk', 'support', 'collapsed']
 COMBOS = [[0], [1], [2], [0, 1], [0, 2], [1, 2], [0, 1, 2]]
 # the frames' ONE placeholder model (D-241, GD11): the kit's placeholder_model.json, read through kit_build; no table here
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'shared', 'kit'))
 import kit_build  # noqa: E402
 MODEL = kit_build.placeholder_model()
+# U4: the recordings, their batch and the model file come from the kit's illustrative project
+PROJECT = kit_build.illustrative_project()
+SUBJECTS = kit_build.subject_options()[:len(N_WINDOWS)]  # the first recordings of the first batch (culture_01, culture_02 in DIV21)
+RECS = [(o['id'], 'condition %d' % (i + 1), n) for i, (o, n) in enumerate(zip(SUBJECTS, N_WINDOWS))]
 assert len(MODEL['parameters']) == P_THETA
 
 
@@ -154,13 +158,13 @@ def main():
     bulk_shift = 2.2 * U_OFF[0] + 0.9 * A[2]
     sup_lo, sup_hi = 20, 28
 
-    data = {'meta': {'E': E, 'n_sim': N_SIM, 'p': P_THETA, 'recs': [{'name': nm, 'n': n, 'T': round(n * WIN_S, 4)} for (nm, cd, n) in RECS],
+    data = {'meta': {'subjects': SUBJECTS, 'E': E, 'n_sim': N_SIM, 'p': P_THETA, 'recs': [{'name': nm, 'n': n, 'T': round(n * WIN_S, 4)} for (nm, cd, n) in RECS],
                      'W': W_BINS, 'w_size': W_SIZE, 'win_s': WIN_S, 'seed': SEED, 'perplexities': list(PERPLEXITIES)},
             'theta': np.round(theta, 3).tolist(), 'fit_idx': fit_idx.tolist(), 'pool_idx': pool_idx.tolist(),
             'null_draws': null_draws, 'picks': picks, 'enc': {}, 'ex': {},
             # the loaded model's parameter table (GD11, D-241): the frames' one placeholder model (the kit's
             # placeholder_model.json); in the application it is read from the model file
-            'model': {'name': MODEL['name'], 'file': MODEL['name'] + '.sbibundle', 'member': 0, 'M': 5, 'placeholder': True,
+            'model': {'name': MODEL['name'], 'file': os.path.basename(PROJECT['model']['file']), 'member': 0, 'M': 5, 'placeholder': True,
                       'parameters': MODEL['parameters']}}
     ref = {'defaults': {'factors': list(FACTORS), 'n_ref': 400, 'n_null': 400, 'alpha': ALPHA, 'B': B_NULL, 'picks': N_PICKS,
                         'level': LEVEL, 'grid': GRID, 'k_nn': K_NN, 'k_trust': K_TRUST, 'perplexity': 30}, 'ex': {}}
