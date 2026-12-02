@@ -83,7 +83,8 @@ const H = B0.histogram(rates); need(JSON.stringify(res.hist.per.rate.counts) ===
 need(Object.keys(res.bursts.per).every(e => JSON.stringify(res.bursts.per[e]) === JSON.stringify((s => s.bursts.map(q => [s.times[q[0]], s.times[q[1]]]))(B0.statsOf(rec0.spikes[e], rec0.fs, 0, rec0.T_rec, bp)))), 'shared/bursts.md: the bursts of every electrode');
 // GD9 / V12.1: colour-only electrodes: the outline colour by status, the region dots at four fifths
 const LS = fs.readFileSync(__dirname + '/proc_layout.js', 'utf8');
-need(/cs \* 0\.168/.test(LS) && !/setLineDash/.test(LS), 'V12.1 / GD9: region dots at 0.8 of 0.21 cs; no dash pattern anywhere in the layout');
+const KP = fs.readFileSync(__dirname + '/../shared/kit/kit_probe.js', 'utf8');
+need(/cs \* 0\.168/.test(KP) && !/setLineDash/.test(LS) && /probe: \{ electrodes:/.test(LS) && !/function drawProbe/.test(LS), 'V12.1 / GD9 / D-244: the probe is the kit\'s component (region dots at 0.8 of 0.21 cs); no dash pattern in the layout');
 // V8.2 / GD6: the steps' groups and the link, the route's job
 need(L0.steps.map(s => s.group).join() === 'pre,pre,pre,pre,an,an,an,an' && !L0.topbar.links && L0.stepGroups.every(g => !g.links) && F.code.indexOf('Dynamics.dc.html') >= 0, 'V12.2 / U6: the steps in two groups; Neuronal dynamics reached through the kit\'s Layouts menu, no link of the layout\'s own');
 need(L0.steps.map(s => s.name).join('|') === 'Filtering|Referencing|Detection|Subregions and windows|Map|Bursts|Statistics|Histograms', 'V8.2: the checklist in the chain\'s order');

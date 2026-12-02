@@ -105,17 +105,6 @@ function kitLayout(kit) {
   // one in no subregion the plain neutral dot. While a subregion is hovered (its row in the regions list, or its line
   // in the smoothed trace's legend), its dots are ringed in ink and the others dimmed.
   function probeGeo(r, Pn) { var cs = Math.max(4, Math.floor(Math.min((r.w - 8) / Pn, (r.h - 8) / Pn))); return { cs: cs, x0: r.x + Math.floor((r.w - cs * Pn) / 2), y0: r.y + Math.floor((r.h - cs * Pn) / 2) }; }
-  function drawProbe(ctx, r, S) {
-    var def = recDef(S), rec = recOf(def), W = S.results && S.results.win, g = probeGeo(r, rec.P), cs = g.cs, C = S.C, reg = regionOf(S), cols = regColors(S, W ? W.subs.length : 9), hr = hovReg(S), hits = [];
-    rec.ids.forEach(function (e) { var rc = rec.coords[e], x = g.x0 + rc[1] * cs, y = g.y0 + rc[0] * cs, st = W ? W.status[e] : null, j = e in reg ? reg[e] : -1;
-      ctx.save(); ctx.strokeStyle = st ? { ok: C.ok, hand: C.flag, below: C.muted, above: C.accent3 }[st] : C.line; ctx.lineWidth = 1.2; ctx.strokeRect(x + 1.5, y + 1.5, cs - 3, cs - 3); ctx.restore();
-      if (S.sel[eid(e)]) { ctx.save(); ctx.strokeStyle = C.role.selection; ctx.lineWidth = 2.5; ctx.strokeRect(x - 0.5, y - 0.5, cs + 1, cs + 1); ctx.restore(); }
-      var on = hr !== null && j === hr, dim = hr !== null && !on, rad = j < 0 ? Math.max(1.1, cs * 0.08) : Math.max(1.6, cs * 0.168);
-      ctx.save(); ctx.globalAlpha = dim ? 0.28 : 1; ctx.fillStyle = j < 0 ? C.muted : cols[j % cols.length]; ctx.beginPath(); ctx.arc(x + cs / 2, y + cs / 2, rad, 0, 6.283185307); ctx.fill();
-      if (on) { ctx.globalAlpha = 1; ctx.strokeStyle = C.role.hover; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.arc(x + cs / 2, y + cs / 2, rad + 2.2, 0, 6.283185307); ctx.stroke(); }
-      ctx.restore();
-      hits.push({ x0: x, y0: y, x1: x + cs, y1: y + cs, id: eid(e), text: 'electrode ' + e + (j >= 0 ? ' \u00b7 S' + (j + 1) : '') + (st ? ' \u00b7 ' + STATUS[st] : '') + (S.sel[eid(e)] ? ' \u00b7 selected' : '') }); });
-    return hits; }
   // the raster / traces panel: the selection's rows over the navigator's window; overlays as layers (V2.2)
   function trBar(ctx, x, y, w, S, c, Dd) {   // the map's colour bar (a ramp from -c to +c uV): three tick labels, the quantity and unit
     var C = S.C, n = 40, tk = [-c, 0, c]; for (var i = 0; i < n; i++) { ctx.fillStyle = C.div((i + 0.5) / n); ctx.fillRect(x + i * w / n, y, w / n + 0.5, 7); }
@@ -283,18 +272,6 @@ function kitLayout(kit) {
   var STEP_OF = { filt: 'pre', ref: 'pre', det: 'pre', win: 'pre', rates: 'an', bursts: 'an', stats: 'an', hist: 'an' };
   var ICON = { regions: 'M6.5 6.5m-3.6 0a3.6 3.6 0 1 0 7.2 0a3.6 3.6 0 1 0 -7.2 0 M11.5 6.5m-3.6 0a3.6 3.6 0 1 0 7.2 0a3.6 3.6 0 1 0 -7.2 0 M9 11m-3.6 0a3.6 3.6 0 1 0 7.2 0a3.6 3.6 0 1 0 -7.2 0',
     probe: 'M3 3h10v10H3z M6.3 3v10 M9.7 3v10 M3 6.3h10 M3 9.7h10' };
-  function members(S, j) { var W = S.results && S.results.win; return W && W.subs[j] ? W.subs[j].members.map(eid) : []; }
-  function regionRows(S) { var W = S.results && S.results.win; if (!W) return []; var cols = regColors(S, W.subs.length);
-    return W.subs.map(function (s, j) { return { id: 'r' + (j + 1), color: cols[j % cols.length], name: 'S' + (j + 1), value: String(s.members.length), hoverId: 'r' + (j + 1), selectIds: s.members.map(eid) }; }); }
-  function selIds(S) { return Object.keys(S.sel || {}).filter(function (k) { return /^e\d+$/.test(k); }); }
-  function allIds(S) { return recOf(recDef(S)).ids.map(eid); }
-  var PICK_ACTIONS = [
-    { id: 'all', label: 'All', do: function (k) { k.select(allIds(k.state()), 'set'); } },
-    { id: 'clear', label: 'Clear', do: function (k) { k.select(selIds(k.state()), 'remove'); } },
-    { id: 'invert', label: 'Invert', do: function (k) { var S = k.state(), cur = selIds(S); k.select(allIds(S).filter(function (q) { return cur.indexOf(q) < 0; }), 'set'); } },
-    { id: 'exclude', label: 'Exclude the selected', title: 'Adds the selected electrodes to the electrodes excluded by hand (a parameter of the subregions)', dis: function (S) { return !selIds(S).length; },
-      do: function (k) { var S = k.state(), h = (S.params.excluded_electrodes || []).slice(); selIds(S).map(idOf).forEach(function (e) { if (h.indexOf(e) < 0) h.push(e); }); k.setParam('excluded_electrodes', h.sort(function (a, b) { return a - b; })); } },
-    { id: 'unexclude', label: 'Clear the exclusions', title: 'Clears the electrodes excluded by hand', dis: function (S) { return !(S.params.excluded_electrodes || []).length; }, do: function (k) { k.setParam('excluded_electrodes', []); } }];
   // ---------------------------------------------------------------- the panels' information (GD3): what a picture
   // means, now the only place the user reads it. Sources: the frames' texts (texts/explain.json, their sources in
   // texts/SOURCES.md), shared/bursts.md, the code named; "own" where the text is this frame's reasoning.
@@ -454,14 +431,10 @@ function kitLayout(kit) {
     panels: [
       { id: 'probe', title: 'Probe', shape: 'square', selects: true, params: ['mfr_threshold_hz', 'mfr_max_hz', 'n_subsets', 'electrodes_per_subset', 'excluded_electrodes'], feeds: ['win'],
         tools: [{ id: 'regions', icon: 'regions', label: 'Regions', opens: 'regions' }],
-        legend: function (S) { var W = S.results && S.results.win; if (!W) return []; var c = { ok: 0, hand: 0, below: 0, above: 0 }; Object.keys(W.status).forEach(function (e) { c[W.status[e]]++; });
-          return [['ok', S.C.ok], ['hand', S.C.flag], ['below', S.C.muted], ['above', S.C.accent3]].filter(function (q) { return c[q[0]] || q[0] === 'ok'; }).map(function (q) { return { name: c[q[0]] + ' ' + STATUS[q[0]], color: q[1], form: 'line' }; }); },
-        click: function (id, k) { if (id && /^e\d+$/.test(id)) k.select([id], 'toggle'); },
-        draw: function (ctx, r, S) { return drawProbe(ctx, r, S); }, info: INFO.probe },
+        legend: function (S) { return kit.probe().legend(S); },
+        draw: function (ctx, r, S) { return kit.probe().draw(ctx, r, S); }, info: INFO.probe },
       // feeds: not filt and ref -- the kit counts this panel's parameters as its fed steps' (staleness); the detection needs both anyway
       { id: 'raster', title: 'Raster and traces', shape: 'wide', nav: 'full', feeds: ['det', 'win', 'bursts'], params: ['raw_bandpass_hz', 'raw_reference', 'detect_threshold', 'detect_exclude_sweep_ms', 'detect_method', 'detect_peak_sign'],
-        tools: [{ id: 'pick', icon: 'probe', label: 'Choose electrodes', opens: 'picker' }],
-        companions: ['picker', 'regions'],
         count: function (S) { return shown(S).length + ' of ' + recOf(recDef(S)).ids.length; },
         more: [
           { id: 'view', name: 'Drawn as', options: [{ v: 'traces', label: 'Traces', dis: function (S) { return !isRaw(recDef(S)); }, title: 'Spike trains have no voltage to draw' }, { v: 'raster', label: 'Raster' }], default: 'traces' },
@@ -505,14 +478,18 @@ function kitLayout(kit) {
       { id: 'checks', title: 'Compliance', shape: 'free', min: 1, params: ['w_size_s', 'window_bins'],
         status: function (S) { var CP = complianceOf(S.params); return CP.ok ? { kind: 'ok', reason: 'The windows are cut as the simulated data were (' + D.bank.label + ').' } : { kind: 'flag', reason: 'Flagged: ' + CP.codeBad.concat(CP.propRows.filter(function (r) { return r.ok === false; }).map(function (r) { return r.key + ' differs from the bank\u2019s ' + r.bankKey; })).join('; ') + '.' }; },
         draw: function (ctx, r, S, Dd) { return drawChecks(ctx, r, S, Dd); }, info: INFO.checks }],
-    popovers: [
-      { id: 'picker', title: 'Electrodes', width: 212, tools: [{ id: 'regions', icon: 'regions', label: 'Regions', opens: 'regions' }],
-        blocks: [{ kind: 'text', text: function (S) { return selIds(S).length + ' of ' + recOf(recDef(S)).ids.length + ' electrodes'; } },
-          { kind: 'canvas', height: function (S, w) { return Math.min(188, w); }, selects: true, draw: function (ctx, r, S) { return drawProbe(ctx, r, S); }, click: function (id, k) { if (id && /^e\d+$/.test(id)) k.select([id], 'toggle'); } },
-          { kind: 'actions', buttons: PICK_ACTIONS }] },
-      { id: 'regions', title: 'Regions', width: 176,
-        blocks: [{ kind: 'list', rows: function (S) { return regionRows(S); } },
-          { kind: 'text', text: function (S) { var W = S.results && S.results.win; return W ? W.none + ' in no subregion' : 'Run the subregions and windows'; } }] }],
+    // the probe picker: the kit's component (kit_probe.js, taken from this layout's picker): the picker and regions
+    // popovers, the tool "Choose electrodes" on the raster panel with both as its companions when expanded
+    probe: { electrodes: function (S) { var rec = recOf(recDef(S)); return { rows: rec.P, cols: rec.P, list: rec.ids.map(function (e) { return { id: e, row: rec.coords[e][0], col: rec.coords[e][1] }; }) }; },
+      regions: function (S) { var W = S.results && S.results.win; return W ? W.subs.map(function (sb) { return { members: sb.members }; }) : []; },
+      status: function (S) { var W = S.results && S.results.win; return W ? W.status : {}; },
+      kinds: { ok: { name: STATUS.ok, color: 'ok' }, hand: { name: STATUS.hand, color: 'flag' }, below: { name: STATUS.below, color: 'muted' }, above: { name: STATUS.above, color: 'accent3' } },
+      actions: [
+        { id: 'exclude', label: 'Exclude the selected', title: 'Adds the selected electrodes to the electrodes excluded by hand (a parameter of the subregions)', dis: function (S) { return !kit.probe().selIds(S).length; },
+          do: function (k) { var S = k.state(), h = (S.params.excluded_electrodes || []).slice(); kit.probe().selIds(S).map(idOf).forEach(function (e) { if (h.indexOf(e) < 0) h.push(e); }); k.setParam('excluded_electrodes', h.sort(function (a, b) { return a - b; })); } },
+        { id: 'unexclude', label: 'Clear the exclusions', title: 'Clears the electrodes excluded by hand', dis: function (S) { return !(S.params.excluded_electrodes || []).length; }, do: function (k) { k.setParam('excluded_electrodes', []); } }],
+      count: function (S) { return kit.probe().selIds(S).length + ' of ' + recOf(recDef(S)).ids.length + ' electrodes'; },
+      panels: ['raster'] },
     cards: [{ id: 'layers', title: 'Layers', rows: function () { return [{ more: 'raster.stage' }, { more: 'raster.spikes' }, { more: 'raster.bursts' }, { more: 'raster.windows' }, { more: 'map.stat' }]; } }],
     railPages: [
       { kind: 'metadata', rows: function (S) { return D.meta[recDef(S).id] || []; } },
