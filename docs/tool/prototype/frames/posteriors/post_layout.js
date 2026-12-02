@@ -104,15 +104,15 @@ function kitLayout(kit) {
     params: [
       { id: 'span_a', name: 'Span, start', unit: 's', kind: 'float', range: [0, D.T_rec], default: 0, step: 0.01, key: 'inference.span.start_s' },
       { id: 'span_b', name: 'Span, end', unit: 's', kind: 'float', range: [0, D.T_rec], default: D.T_rec, step: 0.01, key: 'inference.span.end_s' },
-      { id: 'n_post', name: 'Draws per window', unit: 'draws', kind: 'choice', options: [{ v: 50, label: '50' }, { v: 100, label: '100' }, { v: 200, label: '200' }], default: 100, key: 'inference.n_post' },
+      { id: 'n_post', name: 'Draws per window', unit: 'draws', kind: 'choice', options: [{ v: 50, label: '50' }, { v: 100, label: '100' }, { v: 200, label: '200' }], default: 100, range: [50, 200], key: 'inference.n_post' },
       { id: 'seed', name: 'Seed of the draws', unit: '', kind: 'int', range: [0, 99999], default: 4242, step: 1, key: 'inference.seed' },
       { id: 'bins', name: 'Bins of the marginals', unit: '', kind: 'int', range: [10, 60], default: 25, step: 1, key: 'inference.summaries.bins' },
       { id: 'cond_point', name: 'Conditioning point', unit: '', kind: 'choice', options: [{ v: 'median', label: 'The median draw' }, { v: 'draw', label: 'A chosen draw' }], default: 'median', key: 'inference.conditional.point' },
       { id: 'cond_draw', name: 'The chosen draw', unit: '', kind: 'int', range: [0, 8799], default: 0, step: 1, key: 'inference.conditional.draw' },
       { id: 'cond_n', name: 'Conditioning draws for the matrix', unit: 'draws', kind: 'int', range: [5, 60], default: 20, step: 1, key: 'inference.conditional.n_draws' },
       { id: 'cond_grid', name: 'Grid of the conditionals', unit: 'points per axis', kind: 'int', range: [16, 48], default: 32, step: 1, key: 'inference.conditional.grid' },
-      { id: 'ppc_n', name: 'Simulated windows', unit: 'windows', kind: 'choice', options: [{ v: 50, label: '50' }, { v: 100, label: '100' }], default: 100, key: 'inference.ppc_draws' },
-      { id: 'ppc_alpha', name: 'Tail level of a feature', unit: '', kind: 'choice', options: [{ v: 0.01, label: '0.01' }, { v: 0.05, label: '0.05' }, { v: 0.1, label: '0.10' }], default: 0.05, key: 'inference.ppc.alpha' }],
+      { id: 'ppc_n', name: 'Simulated windows', unit: 'windows', kind: 'choice', options: [{ v: 50, label: '50' }, { v: 100, label: '100' }], default: 100, range: [50, 100], key: 'inference.ppc_draws' },
+      { id: 'ppc_alpha', name: 'Tail level of a feature', unit: '', kind: 'choice', options: [{ v: 0.01, label: '0.01' }, { v: 0.05, label: '0.05' }, { v: 0.1, label: '0.10' }], default: 0.05, range: [0.01, 0.1], key: 'inference.ppc.alpha' }],
     steps: [
       { id: 'windows', name: 'Windows of the span', group: 'inf', needs: [], params: ['span_a', 'span_b'], route: 'both', ms: 500,
         compute: function (Pv) { var span = [Pv.span_a, Pv.span_b]; return { span: span, rows: K.windowsIn(span) }; } },
@@ -204,7 +204,7 @@ function kitLayout(kit) {
           var split = r.w >= 560, ow = split ? Math.round(r.w * 0.52) : r.w, top = 20, bottom = 36, avail = r.h - top - bottom, rh = Math.min(22, avail / P), labW = 84, numW = 40;
           var p = { x: r.x + labW, y: r.y + top, w: ow - labW - numW - 8, h: rh * P };
           var A = Dr.axes(ctx, p, { x: { lo: 0, hi: 1, name: 'position in the prior\u2019s range', unit: '' } }, S);
-          text(ctx, 'contraction', r.x + ow - 4, r.y + 9, { font: Dr.font(S, 10), col: C.muted, align: 'right' });
+          text(ctx, 'contraction', r.x + ow - 4, r.y + 13, { font: Dr.font(S, 10), col: C.muted, align: 'right' });
           var focus = MOD.map(function (m, j) { return S.sel[m.id] ? j : -1; }).filter(function (j) { return j >= 0; }), fj = focus.length ? focus[focus.length - 1] : R.order[0];
           ord.forEach(function (j, i) { var y = r.y + top + i * rh, h = Sm.hist[j], hm = Math.max.apply(null, h) || 1, bw = p.w / h.length, mid = y + rh / 2, on = !!S.sel[MOD[j].id];
             if (on) { ctx.fillStyle = C.sel; ctx.fillRect(r.x, y, ow, rh); }
@@ -266,7 +266,7 @@ function kitLayout(kit) {
             formal: 'Below the diagonal: the histogram of (theta_{j}, theta_{i}) over 20 x 20 bins of the draws\u2019 padded ranges; above: r_{ij} = cov(z_{i}, z_{j}) / (sd_{i} sd_{j}) with z = logit(u), the unconstrained coordinates in which the posterior is a Gaussian mixture.' },
           read: ['A diagonal ridge: the data fix a combination of the two parameters, not each alone (compensation).', 'A round blob: the two are not linearly related here; a curved or split shape is a non-linear relation that r misses.', 'Shown marginally, two parameters can look free and yet be tightly tuned together: the conditionals show it.'],
           estimator: 'numpy-style 2-D histograms of the pooled draws; Pearson\u2019s r of their logits', code: 'post_layout.js summaries; post_core.js infer (corr)', keys: 'window_posterior(row).draws, pooled over the rows',
-          sources: [{ tag: 'kb', text: 'Goncalves et al. 2020, Fig. 6a-b (the posterior\u2019s pairwise marginals and correlations).' }] } },
+          sources: [{ tag: 'kb', doi: '10.7554/eLife.56261', text: 'Goncalves et al. 2020, Fig. 6a-b (the posterior\u2019s pairwise marginals and correlations).' }] } },
       // -------------------------------------------------------------- the correlation matrix
       { id: 'corr', title: 'Correlation matrix', shape: 'free', step: 'summaries', min: 1,
         more: [{ id: 'order', name: 'Order', options: [{ v: 'contr', label: 'By contraction' }, { v: 'aoe', label: 'Clustered' }, { v: 'model', label: 'As the model lists them' }], default: 'aoe' }],
@@ -279,7 +279,7 @@ function kitLayout(kit) {
             formal: 'r_{ij} = cov(z_{i}, z_{j}) / (sd_{i} sd_{j}) over the pooled draws, z = logit(u); the clustered order is the angular order of the matrix\u2019s two leading eigenvectors.' },
           read: ['Blocks along the diagonal: groups of parameters the data constrain jointly.', 'Weak correlations do not mean independence beyond the linear; and a strong marginal correlation can vanish conditionally (see the conditional correlation matrix).'],
           estimator: 'Pearson\u2019s r of the logits of the pooled draws; Friendly\u2019s angular order', code: 'post_core.js infer (corrOf, aoe)', keys: 'window_posterior(row).draws, pooled',
-          sources: [{ tag: 'kb', text: 'Goncalves et al. 2020, Fig. 6a-b.' }, { tag: 'own', text: 'The angular order of the eigenvectors (Friendly 2002) is this layout\u2019s choice of ordering; it was not read here.' }] } },
+          sources: [{ tag: 'kb', doi: '10.7554/eLife.56261', text: 'Goncalves et al. 2020, Fig. 6a-b.' }, { tag: 'own', text: 'The angular order of the eigenvectors (Friendly 2002) is this layout\u2019s choice of ordering; it was not read here.' }] } },
       // -------------------------------------------------------------- the conditional distributions
       { id: 'cond', title: 'Conditional distributions', shape: 'free', step: 'cond', min: 1, params: ['cond_point', 'cond_draw', 'cond_grid'], more: PICK.concat([COORD]),
         tools: [{ id: 'pick', icon: 'list', label: 'Parameters: choose those shown', opens: 'pick-cond' }], companions: ['pick-cond'],
@@ -319,7 +319,7 @@ function kitLayout(kit) {
             formal: 'q(theta_{i} | theta*_{-i}, x) and q(theta_{i}, theta_{j} | theta*_{-ij}, x) at theta* a posterior draw (the median draw: the draw nearest to the componentwise median of z = logit(u) in standardised units). The posterior here is a Gaussian mixture in z, so each conditional is the mixture of the components\u2019 Gaussian conditionals, reweighted by each component\u2019s density of theta*_{-i}; the density in the unit box carries the Jacobian 1 / (u (1 - u)).' },
           read: ['Conditionals much narrower than marginals: the parameter is constrained once the others are known (compensation); broad marginals do not mean an untuned parameter.', 'Conditionals as wide as marginals: the parameter is constrained on its own, or not at all.', 'They describe one point: try another conditioning draw (a parameter of the step) before concluding.'],
           estimator: 'exact conditionals of the illustrative posterior\u2019s own density (a Gaussian mixture in z), on a grid of the parameter\u2019s draw range; in the application the flow\u2019s density on a grid', code: 'post_core.js conditional, cond1, cond2; post_data.py conditional_ref', keys: 'the step "Conditional distributions": one, two, point',
-          sources: [{ tag: 'kb', text: 'Goncalves et al. 2020, Fig. 6c-d and text (conditional distributions reveal compensation).' }, { tag: 'kb', text: 'Deistler et al., practical guide, sec. 3.5, Fig. 10h.' }, { tag: 'own', text: 'The illustrative posterior is a known mixture, so its conditionals are exact; this is the frame\u2019s data, not a model\u2019s output.' }] } },
+          sources: [{ tag: 'kb', doi: '10.7554/eLife.56261', text: 'Goncalves et al. 2020, Fig. 6c-d and text (conditional distributions reveal compensation).' }, { tag: 'kb', text: 'Deistler et al., practical guide, sec. 3.5, Fig. 10h.' }, { tag: 'own', text: 'The illustrative posterior is a known mixture, so its conditionals are exact; this is the frame\u2019s data, not a model\u2019s output.' }] } },
       // -------------------------------------------------------------- the conditional correlation matrix
       { id: 'ccorr', title: 'Conditional correlations', shape: 'free', step: 'cond', min: 1, params: ['cond_n'],
         more: [{ id: 'side', name: 'Shown', options: [{ v: 'both', label: 'Marginal and conditional' }, { v: 'cond', label: 'Conditional only' }], default: 'both' }],
@@ -334,7 +334,7 @@ function kitLayout(kit) {
             formal: 'rho^{c}_{ij} = (1/n) sum_{s} corr(z_{i}, z_{j} | z^{(s)}_{-ij}), the correlation of each 2-D conditional in z = logit(u), exact from the mixture\u2019s moments (mean sum_{k} w_{k} mu_{k}, covariance sum_{k} w_{k} (C_{k} + mu_{k} mu_{k}^{T}) - mean mean^{T}), averaged over n conditioning draws taken at random (seeded) from the posterior.' },
           read: ['Strong conditional correlations: direct compensation between two parameters, which the data cannot separate even when everything else is known.', 'Marginal correlations that vanish conditionally: an indirect relation through other parameters.', 'The average hides differences between conditioning points; increase the number of draws to steady it.'],
           estimator: 'the mixture\u2019s conditional moments in z, averaged over the conditioning draws', code: 'post_core.js conditional (Rc); post_data.py conditional_ref', keys: 'the step "Conditional distributions": ccorr, draws',
-          sources: [{ tag: 'kb', text: 'Goncalves et al. 2020, Fig. 6d (the conditional correlation matrix, averaged over conditioning samples).' }, { tag: 'own', text: 'The correlations are taken in the unconstrained coordinates z, where they are exact in closed form.' }] } },
+          sources: [{ tag: 'kb', doi: '10.7554/eLife.56261', text: 'Goncalves et al. 2020, Fig. 6d (the conditional correlation matrix, averaged over conditioning samples).' }, { tag: 'own', text: 'The correlations are taken in the unconstrained coordinates z, where they are exact in closed form.' }] } },
       // -------------------------------------------------------------- the stiff and sloppy directions
       { id: 'sloppy', title: 'Stiff and sloppy directions', shape: 'free', step: 'summaries', min: 1,
         more: [{ id: 'stiff', name: 'Stiff direction', options: [{ v: 0, label: 'v1' }, { v: 1, label: 'v2' }, { v: 2, label: 'v3' }], default: 0 }, { id: 'sloppy', name: 'Sloppy direction', options: [{ v: 0, label: 'the last' }, { v: 1, label: 'the second last' }, { v: 2, label: 'the third last' }], default: 0 }],
@@ -360,7 +360,7 @@ function kitLayout(kit) {
             formal: 'The eigen-decomposition Sigma = V diag(lambda) V^{T} of the covariance of the pooled draws in log-parameters: ln(theta_{k}) where the prior\u2019s range of theta_{k} is positive, otherwise theta_{k} divided by the width of its range; lambda_{1} <= ... <= lambda_{p}; each eigenvector\u2019s sign is chosen so that its largest component is positive.' },
           read: ['Eigenvalues spread over several decades: a sloppy model, typical of mechanistic models; most of the information lies in a few stiff combinations.', 'A stiff direction that mixes several parameters: the data fix that combination, not the parameters one by one.', 'The posterior\u2019s covariance stands in for the Fisher matrix; it describes this posterior only, and linear directions miss curved relations.'],
           estimator: 'the covariance (ddof 1) of the pooled draws in log-parameters; Jacobi rotations (numpy.linalg.eigh in the reference)', code: 'post_core.js infer (logpar, eigh)', keys: 'window_posterior(row).draws, pooled',
-          sources: [{ tag: 'kb', text: 'Transtrum et al., "Sloppiness and emergent theories in physics, biology and beyond", Fig. 7.' }, { tag: 'own', text: 'Using the posterior\u2019s covariance in place of the Fisher matrix, and scaling the parameters with a non-positive range by their width, are this layout\u2019s own choices.' }] } },
+          sources: [{ tag: 'kb', doi: '10.1063/1.4923066', text: 'Transtrum et al., "Sloppiness and emergent theories in physics, biology and beyond", Fig. 7.' }, { tag: 'own', text: 'Using the posterior\u2019s covariance in place of the Fisher matrix, and scaling the parameters with a non-positive range by their width, are this layout\u2019s own choices.' }] } },
       // -------------------------------------------------------------- the windows along the recording
       { id: 'windows', title: 'Windows along the recording', shape: 'wide', step: 'summaries', nav: 'compact', selects: true,
         tools: [{ id: 'detail', icon: 'layers', label: 'The selected window: its trace, posterior and gate p', opens: 'win-detail' }],

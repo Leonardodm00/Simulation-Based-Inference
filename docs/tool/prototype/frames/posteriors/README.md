@@ -65,3 +65,18 @@ The generated data and the frame are not in the repository.
   the script; it is a step of the HPC route only.
 - Local calibration is a nearest-neighbour stand-in for the local coverage test, experimental.
 - The run's progress is simulated by the kit.
+
+## Provenance kept here (D-243: the Sources lists show literature only)
+
+The panels' `sources` keep their tags; `own` and `docs` entries are not shown in the page, so they are recorded here.
+
+- Own reasoning (`own`): the correlation matrix's angular order of the eigenvectors (Friendly 2002, not read here);
+  the conditionals are exact because the illustrative posterior is a known mixture (the frame's data, not a model's
+  output); the correlations are taken in z = logit(u); the posterior's covariance stands in for the Fisher matrix in
+  the stiff and sloppy directions, and parameters with a non-positive range are scaled by its width; the members'
+  mark at a spread of one half; the predictive check's simulated windows and burst detection are the frame's own (the
+  features follow the Processing layout's statistic names); local calibration's nearest-neighbour stand-in.
+- Repository documents (`docs`): the gate (`npe_misspec.py`) and its size band (`ev_rec_metrics.py`, R9, R10); the
+  pooling of the windows (R4) and the contraction (R3); the session's `window_posterior`; the pipeline's
+  documentation, section 10 (the ensemble's members).
+- DOIs given: Goncalves et al. 2020 (10.7554/eLife.56261), Transtrum et al. 2015 (10.1063/1.4923066).
