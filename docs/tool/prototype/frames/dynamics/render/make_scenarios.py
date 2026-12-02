@@ -1,0 +1,106 @@
+"""Writes the Neuronal dynamics frame's render scenarios: sc_walk.json (the layout's own interactions, 1440 x 900:
+the three dimensions of the path, the playback at several times in 3D, rotation, a selected burst, the activity as a
+rate, the decay, the loadings, motion off, problems, the Run panel on both routes, the Configuration page, a splitter
+dragged) and sc_<layer>.json (every layer at the three sizes: rest, running, ran, each popover kind, each rail page,
+the Run panel, the settings, the playback preset at two times, expanded).
+Usage: python3 make_scenarios.py [frame]; then, in the render tool's folder,
+flock /tmp/heavy.lock node render.js <this folder>/sc_walk.json --out <out>/walk"""
+import json
+import os
+import sys
+
+HERE = os.path.dirname(os.path.abspath(__file__)) + '/'
+FRAME = sys.argv[1] if len(sys.argv) > 1 else '/home/claude/work/frames_d232/dyn/Dynamics.dc.html'
+I = 'window.__dc.inst'
+FREEZE = "(function(){var c=%s;c._hostExtra={timer:{set:function(){return 0},clear:function(){}}};c.setState({runSel:{rates:true,pca:true}},function(){c._runGo()});return 1})()" % I
+THAW = "(function(){var c=%s;c._hostExtra=null;c._compute('rates','local');c._compute('pca','local');c.setState({running:null});return 1})()" % I
+
+
+def S(name, **k):
+    d = {'name': name, 'screenshot': True, 'audit': True}
+    d.update(k)
+    return d
+
+
+def at(t, dims=None):
+    extra = (",dims:%s" % json.dumps(dims)) if dims else ''
+    return "%s.setState({playing:false,play:%s%s})" % (I, t, extra)
+
+
+walk = {'frame': FRAME, 'sizes': ['1440x900'], 'steps': [
+    S('rest'),
+    S('rest-playback', eval="%s._applyPreset('playback')" % I),
+    {'eval': "%s._applyPreset('overview')" % I},
+    S('ran', click='tour:run-go', waitMax=30000),
+    S('picker', click='tour:tool-path-pick'),
+    S('picker-regions', click='tour:tool-elec-pick-regions'),
+    S('picker-sub2', click='tour:row-regions-r2'),
+    {'key': 'Escape'}, {'key': 'Escape'}, {'eval': "%s.kitSelect([],'set')" % I},
+    S('expanded-companions', click='tour:expand-path'), {'click': 'tour:expand-path'},
+    S('path3d-t1.1', eval=at(1.1)),
+    S('path2d', click='tour:dim-path-2'),
+    S('path1d', click='tour:dim-path-1'),
+    {'click': 'tour:dim-path-3'},
+    S('rotated', eval="%s.setState({cams:{path:{3:{dim:3,ax:[0,1,2],z:1.15,px:0,py:0,yaw:1.9,pitch:0.25}}}})" % I),
+    S('select-burst', eval="%s.kitSelect(['b3','w3'],'set')" % I),
+    {'eval': "%s.kitSelect([],'set')" % I},
+    S('info-path', click='tour:info-path'), {'key': 'Escape'},
+    S('params-path', click='tour:params-path'), {'key': 'Escape'},
+    S('flag', click='tour:status-path'), {'key': 'Escape'},
+    S('more-path', click='tour:more-path'), {'key': 'Escape'},
+    S('decay-all', eval="%s.setState({more:{decay:{kmax:1000},loadings:{comp:2}}})" % I),
+    {'eval': "%s.setState({more:{}})" % I},
+    S('playback', eval="%s._applyPreset('playback')" % I),
+    S('play-t1.15', eval=at(1.15)),
+    S('play-t4.2', eval=at(4.2)),
+    S('play-t9.0', eval=at(9.0)),
+    S('play-t14.3', eval=at(14.3)),
+    S('play-t26.3', eval=at(26.3)),
+    S('play-window', eval="(function(){var c=%s;c.kitSetTime(10,17.5,'move');c.setState({play:14.3,more:{play:{tail:5}}});return 1})()" % I),
+    S('play-2d', eval=at(14.3, {'play': 2})),
+    S('play-1d', eval=at(14.3, {'play': 1})),
+    {'eval': at(10.0, {'play': 3})},
+    S('playing', click='tour:timenav-play', wait=1500),
+    {'click': 'tour:timenav-play'},
+    S('rate', eval="%s.setState({more:{activity:{show:'rate'}}})" % I),
+    S('motion-off', eval="%s.setState({motion:false,playing:false})" % I),
+    {'eval': "%s.setState({motion:true})" % I},
+    S('playall', eval="%s._applyPreset('playall')" % I),
+    S('overview', eval="%s._applyPreset('overview')" % I),
+    S('running', eval=FREEZE, wait=600), {'eval': THAW},
+    S('runpanel-local', click='tour:run-open'), {'key': 'Escape'},
+    {'click': 'tour:route-hpc'}, S('runpanel-hpc', click='tour:run-open'), {'key': 'Escape'}, {'click': 'tour:route-local'},
+    S('problems', eval="(function(){var c=%s;c._setParam('span_start',29.5);c.setState({rp:true,probOpen:'span-empty'});return 1})()" % I), {'key': 'Escape'},
+    {'eval': "%s._setParam('span_start',0)" % I},
+    S('stale', eval="%s._setParam('smooth_s',0.2)" % I),
+    S('config', click='tour:rail-config'), {'click': 'tour:sheet-close'},
+    {'eval': "%s._setParam('smooth_s',0.1)" % I},
+    S('arrange', click='tour:rail-arrange'), {'click': 'tour:sheet-close'},
+    S('split-drag', eval="(function(){var c=%s;c.setState({dragKey:'root:0'});c._moveSplit('root',0,-120);return 1})()" % I),
+    S('split-after', eval="%s.setState({dragKey:null})" % I),
+    S('light', eval="%s.setState({pal:'forest'})" % I),
+    S('culture03', eval="(function(){var c=%s;c.setState({pal:null});c.renderVals().subjSet({target:{value:'culture_03'}});return 1})()" % I),
+    S('culture03-ran', click='tour:run-go', waitMax=30000),
+]}
+json.dump(walk, open(HERE + 'sc_walk.json', 'w'), indent=1)
+for L in ('guided', 'standard', 'expert', 'author'):
+    sc = {'frame': FRAME, 'sizes': ['1440x900', '1280x800', '1100x760'], 'props': {'layer': L}, 'steps': [
+        S('rest'),
+        S('running', eval=FREEZE, wait=600), {'eval': THAW},
+        S('ran', eval="%s.setState({play:4.2})" % I),
+        S('info', click='tour:info-path'), {'key': 'Escape'},
+        S('info-decay', click='tour:info-decay'), {'key': 'Escape'},
+        S('params', click='tour:params-path'), {'key': 'Escape'},
+        S('status', click='tour:status-path'), {'key': 'Escape'},
+        S('more', click='tour:more-loadings'), {'key': 'Escape'},
+        S('arrange', click='tour:rail-arrange'), S('config', click='tour:rail-config'), S('tours', click='tour:rail-tours'), S('data', click='tour:rail-data'), {'click': 'tour:sheet-close'},
+        S('runpanel', click='tour:run-open'), {'key': 'Escape'},
+        S('settings', click='tour:settings-open'), {'key': 'Escape'},
+        S('playback', eval="%s._applyPreset('playback')" % I),
+        S('play-t4.2', eval=at(4.2)),
+        S('play-t16.95', eval=at(16.95)),
+        S('info-play', click='tour:info-play'), {'key': 'Escape'},
+        {'eval': "%s._applyPreset('overview')" % I},
+        S('expanded', click='tour:expand-path')]}
+    json.dump(sc, open(HERE + 'sc_%s.json' % L, 'w'), indent=1)
+print('written', HERE)

@@ -1,0 +1,180 @@
+// node dyn_check.js [frame] : the Neuronal dynamics frame checked by the kit's own check (kit_check.js, GD0-GD11, V1,
+// V5.4, V8.1), then its numbers and its own rules (V13):
+//   A. the data are Processing's: the trains, the subregions, the windows recomputed here from prep_core.js / proc_core.js;
+//   B. the frame's two steps (rates, PCA by Jacobi in the page) against dyn_data.py's numpy / scipy reference, every case;
+//   C. a third, independent computation written here from the raw trains (histogram by binary search on the edges,
+//      the Gaussian kernel by its definition, the covariance, eigenpairs by power iteration with deflation) against
+//      the same reference;
+//   D. V13's panels, view, playback, decay, loadings, components, problems, flag, keys, texts.
+// Tolerances: frame vs numpy 1e-8 relative (rates, eigenvalues, fractions) and 1e-7 absolute on unit-norm loadings;
+// power iteration vs numpy 1e-7 relative on eigenvalues, and loadings / scores only for components whose eigenvalue
+// is separated from its neighbours by more than 5 % (else the eigenvector is ill-defined and only the eigenvalue is
+// compared). Sign of each component: its loading of largest absolute value positive (the frame's and dyn_data.py's).
+const K = require(__dirname + '/../shared/kit/kit_check.js');
+const fs = require('fs'), path = require('path');
+const OUT = '/home/claude/work/frames_d232/dyn';
+const FRAME = process.argv[2] || OUT + '/Dynamics.dc.html';
+const F = K.load(FRAME);
+K.all(F);
+const need = F.need;
+const DATA = JSON.parse(fs.readFileSync(OUT + '/data/dyn_data.json', 'utf8')), D = DATA.recs.culture_01;
+const REF = JSON.parse(fs.readFileSync(OUT + '/data/dyn_ref.json', 'utf8'));
+const rel = (a, b) => Math.abs(a - b) / Math.max(1e-300, Math.abs(b));
+const close = (a, b, tol) => Math.abs(a - b) <= tol * Math.max(1, Math.abs(b));
+
+// ---------------------------------------------------------------- A. the data are Processing's (both recordings of its list)
+[[0, 'culture_01'], [2, 'culture_03']].forEach(([fi, nm]) => { const D = DATA.recs[nm];
+  const prepCore = require(path.join(__dirname, '..', 'prep', 'prep_core.js')), procCore = require(path.join(__dirname, '..', 'processing', 'proc_core.js'));
+  const P = prepCore(), B = procCore(P), DF = P.DEFAULTS, f = P.folder('illustrative')[fi];
+  const rec = P.recording(DF.fs_raw_hz, DF.grid_width, DF.index_base, f.T, f.seed);
+  need(D.recording === nm && f.name === nm && D.seed === f.seed, 'A: ' + nm + ' is Processing\'s (seed ' + f.seed + ')');
+  need(JSON.stringify(D.ids) === JSON.stringify(rec.ids), 'A: the same electrodes');
+  let worst = 0; rec.ids.forEach((e, i) => { const s = rec.spikes[e]; if (s.length !== D.trains[i].length) worst = Infinity; else s.forEach((k, q) => { worst = Math.max(worst, Math.abs(k / rec.fs - D.trains[i][q])); }); });
+  need(worst <= 1e-6, 'A: the trains are prep_core recording() (sample / fs), to 1e-6 s: ' + worst);
+  const part = B.partitionWith(rec, P.rates(rec), DF, null, []);
+  need(JSON.stringify(part.subs.map(s => s.members)) === JSON.stringify(D.subregions.map(s => s.members)), 'A: the subregions are Processing\'s partition at the defaults');
+  const st = P.windowsOf(P.nBins(rec.T_rec, DF.w_size_s), 256).map(a => [a * DF.w_size_s, (a + 256) * DF.w_size_s]);
+  need(st.length === D.windows.length && st.every((w, i) => Math.abs(w[0] - D.windows[i][0]) < 1e-9 && Math.abs(w[1] - D.windows[i][1]) < 1e-9), 'A: the windows are Processing\'s (W = 256 bins of 0.02 s)');
+  // the recording's bursts: every one holds at least burst_need electrodes inside their own MaxInterval bursts
+  const act = rec.ids.map((e, i) => D.active[i]), per = rec.ids.map(e => { const s2 = B.statsOf(rec.spikes[e], rec.fs, 0, rec.T_rec, B.BURST_DEFAULT); return s2.bursts.map(c => [s2.times[c[0]], s2.times[c[1]]]); });
+  D.bursts.forEach((q, j) => { const m = (q[0] + q[1]) / 2; let n = 0; per.forEach((L, i) => { if (act[i] && L.some(b => m >= b[0] - 1e-6 && m <= b[1] + 1e-6)) n++; }); need(n >= D.burst_need, 'A: burst ' + (j + 1) + ' holds ' + n + ' electrodes in a burst (>= ' + D.burst_need + ')'); });
+  need(D.bursts.length === rec.bursts.length && D.bursts.every((q, j) => Math.abs(q[0] - rec.bursts[j]) < 0.35), 'A: one recording burst per planted burst onset (' + D.bursts.length + ')');
+});
+
+// ---------------------------------------------------------------- B. the frame's steps against numpy / scipy
+function runCase(cfg, props, rec) { const c = F.mk(props || {}); F.render(c); if (rec && rec !== 'culture_01') { c.renderVals().subjSet({ target: { value: rec } }); F.render(c); } Object.keys(cfg).forEach(k => c._setParam(k, cfg[k])); c._runGo(); c._flush(); return c; }
+REF.cases.forEach((rc, ci) => {
+  const tag = 'B case ' + (ci + 1) + ' (' + rc.rec + ', ' + (rc.cfg.electrodes.length || 'all active') + ' electrodes' + (rc.cfg.standardise ? ', standardised' : '') + ')';
+  const c = runCase(rc.cfg, null, rc.rec), R = c._results().rates, P = c._results().pca;
+  need(!!R && !!P, tag + ': both steps ran');
+  if (!R || !P) return;
+  need(R.K === rc.T && R.E === rc.E && JSON.stringify(R.ids) === JSON.stringify(rc.ids) && R.dropped === rc.dropped, tag + ': T, E, the electrodes (' + R.K + ' x ' + R.E + ')');
+  need(close(R.t[0], rc.t_first, 1e-12) && close(R.t[R.K - 1], rc.t_last, 1e-12), tag + ': the bins\' centres');
+  let s = 0; R.X.forEach(x => x.forEach(v => { s += v; })); need(rel(s, rc.X_sum) < 1e-9, tag + ': the sum of the rates ' + s + ' vs ' + rc.X_sum);
+  const rows = [0, Math.floor(R.K / 2), R.K - 1]; let wr = 0; rows.forEach((t, q) => R.X.forEach((x, e) => { wr = Math.max(wr, Math.abs(x[t] - rc.X_rows[q][e]) / Math.max(1, Math.abs(rc.X_rows[q][e]))); }));
+  need(wr < 1e-9, tag + ': x_e(t) on three rows (worst ' + wr.toExponential(2) + ')');
+  let wl = 0; rc.lam.forEach((l, k) => { wl = Math.max(wl, Math.abs(P.lam[k] - l) / rc.lam[0]); }); need(wl < 1e-8, tag + ': the eigenvalues (worst ' + wl.toExponential(2) + ' of lambda_1)');
+  let wf = 0; rc.F.forEach((v, k) => { wf = Math.max(wf, Math.abs(P.F[k] - v)); }); need(wf < 1e-8, tag + ': the cumulative fractions (worst ' + wf.toExponential(2) + ')');
+  need(P.kstar === rc.kstar, tag + ': k* = ' + P.kstar + ' (numpy ' + rc.kstar + ')');
+  // loadings: compared where the component is separated from its neighbours (gap > 5 %)
+  const L = P.lam, sep = k => (k === 0 || (L[k - 1] - L[k]) / L[k - 1] > 0.05) && (k + 1 >= L.length || (L[k] - L[k + 1]) / L[k] > 0.05);
+  let nv = 0, wv = 0; rc.V.forEach((v, k) => { if (!sep(k)) return; nv++; v.forEach((w, e) => { wv = Math.max(wv, Math.abs(P.V[k][e] - w)); }); });
+  need(nv >= 1 && wv < 1e-7, tag + ': the loadings of the ' + nv + ' separated components, signs included (worst ' + wv.toExponential(2) + ')');
+  let wy = 0; const yr = [0, Math.floor(R.K / 3), R.K - 1]; yr.forEach((t, q) => rc.Y_rows[q].forEach((y, k) => { if (sep(k)) wy = Math.max(wy, Math.abs(P.Y[t][k] - y) / Math.max(1, rc.Y_absmax[k])); }));
+  need(wy < 1e-7, tag + ': the scores y_k(t) of the separated components (worst ' + wy.toExponential(2) + ' of their range)');
+  need(P.V.every(v => { let b = 0; v.forEach(w => { if (Math.abs(w) > Math.abs(b)) b = w; }); return b > 0; }), tag + ': sign convention, the largest loading of each component positive');
+  need(P.V.every(v => Math.abs(v.reduce((a, w) => a + w * w, 0) - 1) < 1e-9), tag + ': unit loadings');
+});
+
+// ---------------------------------------------------------------- C. an independent computation from the raw trains
+function indep(cfg, D) {
+  const dt = cfg.bin_s, t0 = cfg.span_start, Kb = Math.floor((Math.min(cfg.span_end, D.T) - t0) / dt + 1e-9), edges = []; for (let k = 0; k <= Kb; k++) edges.push(t0 + k * dt);
+  const want = new Set(cfg.electrodes), idx = D.ids.map((e, i) => i).filter(i => cfg.electrodes.length ? want.has(D.ids[i]) : D.active[i]);
+  const sb = cfg.smooth_s / dt, rad = Math.trunc(4 * sb + 0.5), w = []; for (let m = -rad; m <= rad; m++) w.push(Math.exp(-m * m / (2 * sb * sb))); const ws = w.reduce((a, b) => a + b, 0);
+  const refl = i => { const n = Kb, p = 2 * n; let j = ((i % p) + p) % p; return j < n ? j : p - 1 - j; };
+  const cols = [];
+  idx.forEach(i => { const c = new Array(Kb).fill(0); D.trains[i].forEach(t => { if (t < edges[0] || t > edges[Kb]) return; let lo = 0, hi = Kb; while (hi - lo > 1) { const mid = (lo + hi) >> 1; if (edges[mid] <= t) lo = mid; else hi = mid; } c[t === edges[Kb] ? Kb - 1 : lo]++; });
+    const x = c.map((v, k) => { let a = 0; for (let m = -rad; m <= rad; m++) a += w[m + rad] / ws * c[refl(k + m)]; return a / dt; });
+    const mu = x.reduce((a, b) => a + b, 0) / Kb, va = x.reduce((a, b) => a + (b - mu) * (b - mu), 0); if (va > 0) cols.push({ x, mu, sd: Math.sqrt(va / (Kb - 1)) }); });
+  const E = cols.length, Z = cols.map(q => q.x.map(v => (v - q.mu) / (cfg.standardise ? q.sd : 1)));
+  const C = []; for (let e = 0; e < E; e++) { C.push(new Float64Array(E)); } for (let e = 0; e < E; e++) for (let f = e; f < E; f++) { let s = 0; for (let t = 0; t < Kb; t++) s += Z[e][t] * Z[f][t]; C[e][f] = C[f][e] = s / (Kb - 1); }
+  let tr = 0; for (let e = 0; e < E; e++) tr += C[e][e];
+  const m = Math.min(10, E), lam = [], vec = [];
+  for (let k = 0; k < m; k++) { let v = new Float64Array(E).map((_, e) => 1 + 0.37 * Math.sin(1.7 * e + k)), l = 0;
+    for (let it = 0; it < 40000; it++) { const u = new Float64Array(E); for (let e = 0; e < E; e++) { let s = 0; for (let f = 0; f < E; f++) s += C[e][f] * v[f]; u[e] = s; }
+      for (let q = 0; q < k; q++) { let d = 0; for (let e = 0; e < E; e++) d += vec[q][e] * u[e]; for (let e = 0; e < E; e++) u[e] -= d * vec[q][e]; }
+      let nn = 0; for (let e = 0; e < E; e++) nn += u[e] * u[e]; nn = Math.sqrt(nn); let l2 = 0; for (let e = 0; e < E; e++) l2 += v[e] * u[e];
+      for (let e = 0; e < E; e++) v[e] = u[e] / nn; if (it > 50 && Math.abs(l2 - l) <= 1e-15 * Math.abs(l2)) { l = l2; break; } l = l2; }
+    let b = 0; for (let e = 0; e < E; e++) if (Math.abs(v[e]) > Math.abs(b)) b = v[e]; if (b < 0) v = v.map(x => -x);
+    lam.push(l); vec.push(v); }
+  const F = []; let acc = 0; lam.forEach(l => { acc += l; F.push(acc / tr); });
+  const Y = t => vec.map(v => { let s = 0; for (let e = 0; e < E; e++) s += Z[e][t] * v[e]; return s; });
+  return { K: Kb, E, lam, F, tr, vec, Y };
+}
+REF.cases.forEach((rc, ci) => {
+  const tag = 'C case ' + (ci + 1) + ' (' + rc.rec + ', independent)', I = indep(rc.cfg, DATA.recs[rc.rec]);
+  need(I.K === rc.T && I.E === rc.E, tag + ': T and E');
+  let wl = 0; I.lam.forEach((l, k) => { wl = Math.max(wl, rel(l, rc.lam[k])); }); need(wl < 1e-7, tag + ': ' + I.lam.length + ' eigenvalues by power iteration (worst relative ' + wl.toExponential(2) + ')');
+  need(rel(I.tr, rc.lam_sum) < 1e-9, tag + ': the total variance (trace) ' + I.tr.toFixed(4));
+  let wf = 0; I.F.forEach((v, k) => { wf = Math.max(wf, Math.abs(v - rc.F[k])); }); need(wf < 1e-8, tag + ': the cumulative fractions');
+  const ks = I.F.findIndex(v => v >= rc.cfg.frac - 1e-12) + 1; if (ks > 0) need(ks === rc.kstar, tag + ': k* = ' + ks);
+  const L = rc.lam, sep = k => (k === 0 || (L[k - 1] - L[k]) / L[k - 1] > 0.05) && (k + 1 >= L.length || (L[k] - L[k + 1]) / L[k] > 0.05);
+  let wv = 0, nv = 0; I.vec.forEach((v, k) => { if (!sep(k) || !rc.V[k]) return; nv++; v.forEach((w, e) => { wv = Math.max(wv, Math.abs(w - rc.V[k][e])); }); });
+  need(nv >= 1 && wv < 1e-5, tag + ': loadings of ' + nv + ' separated components (worst ' + wv.toExponential(2) + ')');
+  const y0 = I.Y(0); let wy = 0; rc.Y_rows[0].forEach((y, k) => { if (sep(k)) wy = Math.max(wy, Math.abs(y0[k] - y) / Math.max(1, rc.Y_absmax[k])); }); need(wy < 1e-5, tag + ': first scores (worst ' + wy.toExponential(2) + ')');
+});
+
+// ---------------------------------------------------------------- D. V13: the panels and their behaviour
+{
+  const c = runCase({}), Lay = c._L(), ids = Lay.panels.map(p => p.id);
+  need(['path', 'play', 'activity', 'decay', 'loadings', 'comps'].every(x => ids.indexOf(x) >= 0), 'D: the panels (a) path, (b) playback and activity, (c) eigenvalues, (d) loadings, (e) components in time');
+  need(Lay.steps.map(s => s.id).join() === 'rates,pca' && Lay.steps[1].needs.join() === 'rates', 'D: run steps rates, then PCA (which needs the rates)');
+  need(Lay.params.every(q => /^dynamics\./.test(q.key)), 'D: every key under dynamics');
+  ['bin_s', 'smooth_s', 'standardise', 'span_start', 'span_end', 'electrodes', 'n_keep', 'frac'].forEach(k => need(Lay.params.some(q => q.id === k), 'D: parameter ' + k));
+  need(Lay.topbar.links.some(l => l.href === 'Processing.dc.html' && l.label === 'Processing'), 'D: the top bar links back to Processing');
+  need(Lay.topbar.subject && Lay.topbar.subject.options.map(o => o.id).join() === 'culture_01,culture_03', 'D: the recording chooser holds Processing\'s two recordings');
+  { const c3b = runCase({}, null, 'culture_03'); need(c3b._S().subject === 'culture_03' && Math.abs(c3b._time().T - DATA.recs.culture_03.T) < 1e-9 && c3b._results().rates.ids.length === REF.cases.filter(q => q.rec === 'culture_03')[0].E, 'D: culture_03 computed on its own trains (T ' + c3b._time().T.toFixed(2) + ' s)');
+    need(c3b._L().time.marks(c3b._S()).filter(m => m.kind === 'burst').length === DATA.recs.culture_03.bursts.length, 'D: the marks follow the subject'); }
+  need(F.markup.indexOf('href="Main.dc.html"') >= 0, 'D: "Viewer" in the top bar');
+  // (a) the path: GD10 view in 1D 2D 3D, coloured by time, bursts' stretches, points linked with the marks, a marker
+  const sp = c._viewSpec('path'), P = c._results().pca, R = c._results().rates;
+  need(sp.paths[0].color === 'time' && sp.paths[0].c.length === R.K, 'D(a): the path over the span, coloured by time');
+  need(new Set(sp.paths.filter(q => /^burst/.test(q.name)).map(q => q.name)).size === D.bursts.length, 'D(a): the ' + D.bursts.length + ' bursts as highlighted stretches');
+  c.kitSelect(['w2'], 'set'); const sp2 = c._viewSpec('path'); need(sp2.paths.filter(q => q.name === 'window 2').length >= 1, 'D(a): a selected window highlighted as a stretch');
+  const marks = Lay.time.marks(c._S()); need(sp.pts.filter(q => q.id !== 'now').length === 14 && sp.pts.every(q => q.id === 'now' || marks.some(m => m.id === q.id)), 'D(a): every point is a navigator mark (the same item)');
+  need(sp.held && sp.held.length === 3 && Math.abs(sp.held[0] - REF.cases[0].lam[0] / REF.cases[0].lam_sum) < 1e-9, 'D(a): the variance held on the axes (' + (100 * sp.held[0]).toFixed(1) + ' %)');
+  c.setState({ play: 5 }); [1, 2, 3].forEach(d => { c.setState({ dims: { path: d } }); F.render(c); const o = c._proj.path; need(o && o.dim === d && o.proj.some(q => q.id === 'now'), 'D(a): ' + d + 'D drawn with the moving marker (the point at the playback time)'); });
+  { const sp5 = c._viewSpec('path'), now = sp5.pts.filter(q => q.id === 'now')[0], k = R.t.findIndex(t => t > 5) - 1, f = (5 - R.t[k]) / R.dt;
+    need(sp5.play === null && now && now.c.every((v, q) => Math.abs(v - (P.Y[k][q] + f * (P.Y[k + 1][q] - P.Y[k][q]))) < 1e-9), 'D(a): the marker is y(tau) interpolated between bins, and the highlighted stretches draw no marker of their own'); }
+  const st = c._status('path'); need(st.kind === 'flag' && /77\.8\s%/.test(st.reason), 'D(a): flagged at the defaults: 3 components hold 77.8 % < 80 % (' + st.kind + ')');
+  // (b) playback: the path grows with the playback time, the tail is a view choice, the marker is y(tau)
+  const cp = runCase({}, { preset: 'playback' }); cp.setState({ dims: { play: 3 }, sel: [] }); cp.kitSetTime(10, 17.5, 'move'); cp.setState({ play: 14.3 }); const g = cp._viewSpec('play');
+  need(g.paths.length === 1 && g.paths[0].color === 'time' && g.paths[0].t[0] >= 10 - R.dt - 1e-9 && g.paths[0].t[g.paths[0].t.length - 1] <= 17.5 + R.dt + 1e-9, 'D(b): the path of the navigator\'s window, coloured by time');
+  need(g.tail === 1 && g.play === 14.3 && g.pts.every(q => q.t1 >= 10 && q.t0 <= 17.5), 'D(b): tail 1 s, the playback time, the bursts and windows of the window');
+  cp.setState({ more: { play: { tail: 5 } } }); need(cp._viewSpec('play').tail === 5, 'D(b): the tail is a view choice');
+  [1, 2, 3].forEach(d => { cp.setState({ dims: { play: d } }); F.render(cp); const mk = cp._proj.play && cp._proj.play.marker; need(!!mk && Math.abs(mk.t - 14.3) < 1e-9, 'D(b): ' + d + 'D: the marker at the playback time'); });
+  const a0 = cp._S('activity'); need(typeof a0.play === 'number', 'D(b): the activity panel has the playback time for its cursor');
+  need(cp._L().panels.filter(p => p.id === 'play')[0].nav === 'full', 'D(b): the scrubber is the time navigator, with play');
+  const c2 = F.mk({}); F.render(c2); c2.setState({ motion: false }); c2._togglePlay(); need(!c2._st().playing, 'D(b): with motion off playback does not run');
+  const w = c2._time(); c2.setState({ play: w.a }); const nid = Object.keys(c2._NE || {})[0]; need(!!nid, 'D(b): the navigator is there to step'); if (nid) { c2._navEv(nid).key({ key: ']', preventDefault() {} }); need(c2._playT() > w.a, 'D(b): ] steps the playback with motion off'); }
+  cp.setState({ more: { activity: { show: 'rate' } } }); F.render(cp); need(cp._axRec.activity.axes[0].y.name === 'population rate', 'D(b): the population rate instead of the raster');
+  // (c) the decay: log axis, cumulative, k* marked
+  F.render(c); const ax = c._axRec.decay.axes; need(ax.length === 2 && ax[0].y.name === 'eigenvalue lambda_k' && ax[1].y.name === 'cumulative fraction of variance', 'D(c): lambda_k on a log axis and the cumulative fraction');
+  need(c._hits.decay.some(h => /reaches the fraction/.test(h.text) && h.id === 'k' + REF.cases[0].kstar), 'D(c): k* = ' + REF.cases[0].kstar + ' marked');
+  // (d) the loadings over the probe, diverging ramp
+  need(c._hits.loadings.length === D.ids.length && c._hits.loadings.filter(h => /not in the computation/.test(h.text)).length === D.ids.length - R.E, 'D(d): every electrode of the probe; those left out said so');
+  c.setState({ more: { loadings: { comp: 2 } } }); F.render(c); need(c._hits.loadings.some(h => /PC2/.test(h.text)), 'D(d): the chosen component');
+  // (e) the components against time
+  need(c._axRec.comps.axes[0].y.name === 'score y_k' && c._axRec.comps.axes[0].y.unit === 'Hz', 'D(e): y_k(t) in Hz');
+  // problems and their fixes
+  c._setParam('span_start', 29.5); let pr = c._problems().filter(q => q.id === 'span-empty')[0]; need(pr && pr.severity === 'refuse' && c.renderVals().runDis, 'D: a span shorter than 1 s refuses the run');
+  c.renderVals().rpProbs.filter(q => q.tour === 'prob-span-empty')[0].fixes[0].apply(); need(c._params().span_start === 0 && !c._problems().some(q => q.id === 'span-empty'), 'D: its fix applies');
+  c._setParam('electrodes', D.subregions[1].members.slice()); c._setParam('n_keep', 10); need(c._problems().some(q => q.id === 'too-few-electrodes' && q.severity === 'refuse'), 'D: more components than electrodes refuses');
+  c._setParam('smooth_s', 0.01); c._setParam('bin_s', 0.05); need(c._problems().some(q => q.id === 'smooth-below-bin' && q.severity === 'advice'), 'D: smoothing narrower than a bin is advice');
+  const c3 = runCase({ frac: 0.75 }); need(c3._status('path').kind !== 'flag', 'D: not flagged when the kept components reach the fraction');
+  // texts: every panel's information, the source tags, Cunningham and Yu abstract-only
+  Lay.panels.forEach(p => { need(p.info.read.length >= 3 && p.info.read.some(t => /cannot tell/.test(t)), 'D: ' + p.id + ' says what the picture cannot tell'); need(p.info.sources.every(s => ['kb', 'abstract', 'docs', 'own'].indexOf(s.tag) >= 0), 'D: ' + p.id + ' sources tagged'); });
+  need(Lay.panels.filter(p => p.info.sources.some(s => /nn\.3776/.test(s.text) && s.tag === 'abstract')).length >= 4, 'D: Cunningham and Yu 2014 cited, abstract only');
+  const rp = Lay.panels.filter(p => p.id === 'path')[0].info.read.join(' '); ['Excursions', 'Loops', 'blob', 'drift', 'linear', 'not a neuron', 'bin and smoothing widths', 'electrodes are in'].forEach(w2 => need(rp.indexOf(w2) >= 0, 'D: the path\'s reading names "' + w2 + '"'));
+  const dp = Lay.panels.filter(p => p.id === 'decay')[0].info.read.join(' '); need(/few components/i.test(dp) && /flat decay/i.test(dp), 'D: the decay\'s reading: few components, a flat decay');
+  const pf = Lay.panels.filter(p => p.id === 'path')[0].info.what.formal.join(' '); ['x_{e}(t)', 'X = U S V^{T}', 'y_{k}(t) = (U S)_{tk}', 'lambda_{k} = S_{kk}^{2} / (T - 1)'].forEach(w2 => need(pf.indexOf(w2) >= 0, 'D: the formal definition has ' + w2));
+  // the electrodes' picker: tools on the path, the activity and the loadings; regions select a subregion; "Use" writes the parameter
+  { const ck = F.mk({}); F.render(ck); const Lk = ck._L(), pops = Lk.popovers;
+    need(['path', 'activity', 'loadings'].every(id => (Lk.panels.filter(p => p.id === id)[0].tools || []).some(t => t.opens === 'elec-pick')), 'D: the probe tool on the path, the activity and the loadings');
+    const reg = pops.filter(q => q.id === 'regions')[0].blocks[0].rows(ck._S()); need(reg.length === D.subregions.length + 1 && reg[1].selectIds.length === D.subregions[1].members.length, 'D: the regions list: nine subregions and the active electrodes in none');
+    ck.kitSelect(reg[1].selectIds, 'set'); const btn = pops.filter(q => q.id === 'elec-pick')[0].blocks[2].buttons, use = btn.filter(b => b.id === 'use')[0];
+    need(!use.dis(ck._S()), 'D: Use is offered for 9 selected'); use.do(ck._kitApi()); need(JSON.stringify(ck._params().electrodes.map(Number).sort((a, b) => a - b)) === JSON.stringify(D.subregions[1].members.slice().sort((a, b) => a - b)), 'D: Use writes the selection to dynamics.electrodes');
+    need(/"electrodes"|dynamics.electrodes/.test(JSON.stringify(ck._config().filter(r => r.id === 'electrodes')[0])) && /^\[/.test(ck._config().filter(r => r.id === 'electrodes')[0].text), 'D: the configuration holds the list');
+    const cnv = pops.filter(q => q.id === 'elec-pick')[0].blocks[0], hits = cnv.draw(F.canvas(300, 300).ctx, { x: 0, y: 0, w: 300, h: 290 }, ck._S()); need(hits.length === D.ids.length && hits.filter(h => /in the computation/.test(h.text) && !/not in/.test(h.text)).length === 9, 'D: the picker draws every electrode, 9 in the computation');
+    btn.filter(b => b.id === 'probe')[0].do(ck._kitApi()); need(ck._params().electrodes.length === 0, 'D: Whole probe resets to the empty list (every active electrode)'); }
+  // the tours: every target rendered (after a run, in the arrangement the tour sets), every action and expectation defined
+  { const TJ = JSON.parse(fs.readFileSync(path.join(__dirname, 'dynamics.tours.json'), 'utf8')), L0 = c._L();
+    const seen = new Set(); ['overview', 'playback'].forEach(pr => { const ct = runCase({}, { preset: pr }); F.render(ct).rendered.forEach(x => seen.add(x)); });
+    TJ.tours.forEach(t => t.steps.forEach(st => { need(seen.has(st.target), 'D: tour ' + t.id + ' target ' + st.target + ' rendered');
+      if (st.action) need(typeof (L0.tourDo || {})[st.action] === 'function', 'D: tour action ' + st.action); if (st.expect) need(typeof (L0.tourOk || {})[st.expect] === 'function', 'D: tour expectation ' + st.expect); })); }
+  // sources pure ASCII, LF
+  const src = ['dyn_layout.js', 'dyn_data.py', 'dyn_dump.js', 'gen_dyn.py', 'dyn_check.js', 'dynamics.tours.json', 'render/make_scenarios.py', 'README.md'].filter(f => fs.existsSync(path.join(__dirname, f))).map(f => fs.readFileSync(path.join(__dirname, f), 'utf8')).join('');
+  need(!/[^\x00-\x7f]/.test(src) && src.indexOf('\r') < 0, 'the sources are pure ASCII with LF');
+  console.log('Jacobi sweeps at the defaults:', P.sweeps, '| E', R.E, 'T', R.K, '| F1..4', P.F.slice(0, 4).map(v => v.toFixed(4)).join(' '), '| k*', P.kstar);
+}
+process.exit(K.report(F));
