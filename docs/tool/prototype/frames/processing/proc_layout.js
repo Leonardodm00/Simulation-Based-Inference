@@ -338,7 +338,55 @@ function kitLayout(kit) {
         formal: 'Delta t (w_size_s) = the bank\u2019s w_size within a relative tolerance of 10^{-12}; n_{e} = the bank\u2019s latent_spec.n_e where recorded; W = the bank\u2019s W and W Delta t = T_{win}; the smoothing width is recorded by no bank and is not compared.' },
       read: ['All dots in the ok colour: the windows are comparable with the simulations.', 'A bin width that differs is refused by the export; a window length that differs is advice here, and the training reads the bank\u2019s W anyway.', 'Compliance says nothing about whether the recording resembles the simulations; that is the posterior\u2019s misspecification check.'],
       sources: [SRC.comply, SRC.own('The last line, on what compliance does not test: this frame\u2019s reasoning.')], code: 'proc_core.js compliance, extractionVsBank' } };
-  return {
+  // ---------------------------------------------------------------- the parameters' and the card's explanations (U13,
+  // shown with Explanations on): plain for a newcomer, formal from Standard. Sources: texts/explain.json (its sources in
+  // texts/SOURCES.md: SpikeInterface 0.106 by_channel.py and get_noise_levels, scipy, the Sbi-extractor, sbitool/schema.py,
+  // shared/bursts.md after Cotterill et al. 2016, doi:10.1152/jn.00093.2016) for all but hist_bins and the card Layers
+  // (this frame's own wording); see README.md.
+  var EXPLAIN = {
+    raw_bandpass_hz: { plain: 'Keeps only the frequency band where spikes live (300 to 3000 Hz, or to 5000 Hz) before the detection, so that slow drifts and fast noise do not cross the threshold. Off: the detection reads the voltage as recorded.',
+      formal: 'v^{f}_{e} = filtfilt(b, a, v_{e}): a Butterworth band-pass of order N = 2 with corners f_{lo} and f_{hi} [Hz], applied forward then backward (zero phase, magnitude |H(f)|^{2}); v_{e} the voltage of electrode e.' },
+    raw_reference: { plain: 'Subtracts, at every moment, the signal shared by the electrodes of a probe row (their median or their mean), to remove noise that all of them pick up. None: no subtraction.',
+      formal: 'Median: v\'_{e}(s) = v_{e}(s) - median_{c in R(e)} v_{c}(s); average: v\'_{e}(s) = v_{e}(s) - (1 / |R(e)|) sum_{c in R(e)} v_{c}(s); R(e) the electrodes of the probe row of e, s the sample.' },
+    detect_threshold: { plain: 'How deep a downward peak must be, in multiples of the electrode\u2019s noise level, to count as a spike. A higher threshold finds fewer, clearer spikes; a lower one also catches noise.',
+      formal: 'A sample s counts when v_{e}(s) < -kappa sigma_{e}; kappa this threshold; sigma_{e} = the mean over 20 random chunks of 0.5 s of median_{s}|v_{e}(s) - median(v_{e})| / 0.6745 (the MAD scaled to a standard deviation).' },
+    detect_exclude_sweep_ms: { plain: 'The dead time around a peak: a peak counts only if it is the deepest point within this time before and after it, so that one spike is not counted twice.',
+      formal: 'A peak at s must be the lowest value of its channel within +-n_{delta} samples, n_{delta} = int(delta f_{s} / 1000), delta this time [ms], f_{s} the sampling rate [Hz]; n_{delta} = 0 detects nothing.' },
+    detect_method: { plain: 'How spikes are found: electrode by electrode, each on its own, as downward peaks below its threshold. It is the only method the code accepts.',
+      formal: 'Per electrode e and sample s: a spike when v_{e}(s) < -kappa sigma_{e} and v_{e}(s) is the lowest value within +-n_{delta} samples (SpikeInterface by_channel); kappa the threshold, sigma_{e} the noise level, n_{delta} the dead time in samples.' },
+    detect_peak_sign: { plain: 'Spikes are looked for as downward deflections of the voltage; only this sign is accepted.',
+      formal: 'Only negative peaks: v_{e}(s) < -kappa sigma_{e}, v_{e}(s) a local minimum within +-n_{delta} samples.' },
+    mfr_threshold_hz: { plain: 'The lowest average firing rate an electrode must have to be used. Quieter electrodes join no subregion.',
+      formal: 'MFR_{e} = N_{e} / T_{rec}, N_{e} the spikes of electrode e, T_{rec} the recording\u2019s length [s]; e is valid iff MFR_{e} >= theta_{MFR}, theta_{MFR} this threshold [Hz].' },
+    mfr_max_hz: { plain: 'The highest average firing rate an electrode may have to be used; faster electrodes are left out like the quiet ones. 0: no upper limit.',
+      formal: 'Valid electrodes V = {e not in X : theta_{MFR} <= MFR_{e} <= theta_{max}}, theta_{max} this threshold [Hz] (none when 0), X the electrodes excluded by hand, MFR_{e} = N_{e} / T_{rec}.' },
+    n_subsets: { plain: 'How many separate subregions of the probe are formed; each gives one trace, cut into windows for the model. Too many for the active electrodes and the run refuses.',
+      formal: 'Greedy partition: the valid electrodes ranked by (MFR descending, index ascending); each not yet assigned electrode becomes a centre until C disjoint subregions of n_{e} electrodes exist, C this number; refused when fewer than C can be formed.' },
+    electrodes_per_subset: { plain: 'How many neighbouring electrodes are pooled into one subregion. More electrodes give a smoother, more robust trace but fewer subregions fit.',
+      formal: 'S = {e_{0}} union N_{n_{e} - 1}(e_{0}), e_{0} the centre, N_{k} its k nearest unassigned valid electrodes on the (row, column) grid (ties by lower index); n_{e} this number.' },
+    excluded_electrodes: { plain: 'Electrodes you leave out by hand, for example noisy ones; each is treated like an electrode below the rate threshold and joins no subregion.',
+      formal: 'With X this set, the valid electrodes are V = {e not in X : MFR_{e} >= theta_{MFR}}; the subregions are the extractor\u2019s partition of V.' },
+    w_size_s: { plain: 'The width of the time bins in which the spikes are counted to make each trace: the time resolution of the windows the model reads.',
+      formal: 'K = int(T_{rec} / Delta t) bins; C_{S}[k] = sum_{e in S} |{j : t_{e,j} in [k Delta t, (k + 1) Delta t)}|, Delta t this width [s], t_{e,j} the spike times of electrode e.' },
+    gaussian_window_s: { plain: 'How much each subregion\u2019s trace is smoothed in time after the spikes are counted. Wider smoothing removes counting noise but blurs fast events.',
+      formal: 'x_{S} = max(0, G_{sigma} * C_{S}) / n_{e}: a Gaussian of standard deviation sigma = sigma_{sm} / Delta t bins (truncated at 4 sigma, ends reflected), sigma_{sm} this width [s], Delta t the bin width.' },
+    window_bins: { plain: 'How many bins one window holds: the stretch of activity the model reads at once. Each trace is cut into back-to-back windows of this length; the leftover at the end is not used.',
+      formal: 'x^{(j)} = x_{S}[j W : (j + 1) W], j = 0, ..., floor(K / W) - 1, W this length [bins], K the trace\u2019s bins; window j starts at t_{j} = j W Delta t.' },
+    burst_max_begin_isi_s: { plain: 'The longest gap between two spikes that can start a burst: a burst begins where two successive spikes are closer than this.',
+      formal: 'd_{i} = s_{i+1} - s_{i} the intervals [s] of an electrode\u2019s spike times s_{1} <= ... <= s_{n}; in each piece of the train cut at d_{i} > b, a candidate starts at p = min{i : d_{i} < a}, a this value (MaxInterval).' },
+    burst_max_end_isi_s: { plain: 'The longest gap allowed inside a burst: a longer gap ends it.',
+      formal: 'The train s_{1} <= ... <= s_{n} is cut at every i with d_{i} = s_{i+1} - s_{i} > b, b this value [s]; a candidate burst runs to the last spike of its piece (MaxInterval).' },
+    burst_min_ibi_s: { plain: 'Two bursts closer together than this are joined into one.',
+      formal: 'For consecutive candidates (p_{k-1}, q_{k-1}) and (p_{k}, q_{k}), G_{k} = s_{p_{k}} - s_{q_{k-1}} [s]; candidate k merges into its predecessor iff G_{k} < g, g this value.' },
+    burst_min_duration_s: { plain: 'A burst shorter than this, from its first spike to its last, is not counted.',
+      formal: 'A burst (p, q) is kept iff q - p + 1 >= m and s_{q} - s_{p} >= D_{min}, D_{min} this value [s], m the fewest spikes.' },
+    burst_min_spikes: { plain: 'A burst with fewer spikes than this is not counted; an electrode with fewer spikes has no burst.',
+      formal: 'A burst (p, q) is kept iff q - p + 1 >= m, m this number, and s_{q} - s_{p} >= D_{min}.' },
+    hist_bins: { plain: 'How the range of a statistic is cut into the histogram\u2019s bars: Sturges suits few electrodes, the square root more, Freedman\u2013Diaconis adapts to the spread. The shape of a small sample depends on it.',
+      formal: 'n values over [min, max] in B equal bins: Sturges B = ceil(log_{2} n) + 1; square root B = ceil(n^{1/2}); Freedman\u2013Diaconis width w = 2 IQR n^{-1/3}, B = ceil((max - min) / w).' },
+    well_smooth: { plain: 'Draws a smooth curve over the histogram: the same distribution without the steps of the bars. A larger factor gives a smoother curve; 0 draws none.',
+      formal: 'f(x) = (1 / (n h)) sum_{i=1}^{n} phi((x - x_{i}) / h), phi the standard normal density, h = c n^{-1/5} sd(x), c this factor; drawn as f(x) n w on the counts\u2019 scale, w the bin width.' } };
+  var LAYOUT = {
     id: 'processing', name: 'Processing', section: 'processing', configPath: 'project/sbitool.json',
     topbar: { subject: { name: 'Recording', options: D.subjects, default: D.subjects[0].id },
       items: [] },
@@ -490,7 +538,7 @@ function kitLayout(kit) {
         { id: 'unexclude', label: 'Clear the exclusions', title: 'Clears the electrodes excluded by hand', dis: function (S) { return !(S.params.excluded_electrodes || []).length; }, do: function (k) { k.setParam('excluded_electrodes', []); } }],
       count: function (S) { return kit.probe().selIds(S).length + ' of ' + recOf(recDef(S)).ids.length + ' electrodes'; },
       panels: ['raster'] },
-    cards: [{ id: 'layers', title: 'Layers', rows: function () { return [{ more: 'raster.stage' }, { more: 'raster.spikes' }, { more: 'raster.bursts' }, { more: 'raster.windows' }, { more: 'map.stat' }]; } }],
+    cards: [{ id: 'layers', title: 'Layers', explain: { plain: 'What the raster and trace panel draws on its pictures: the stage of the traces, and which of the run\u2019s results lie on them as layers (spikes, bursts, windows), with the statistic the map shows. View choices only: nothing here changes a computation.', formal: 'Stage in {raw, filtered, referenced} (the steps that ran); layers: detected spike times t_{e,j}, burst intervals [s_{p}, s_{q}], windows [j W Delta t, (j + 1) W Delta t); the map\u2019s statistic v_{e} per electrode.' }, rows: function () { return [{ more: 'raster.stage' }, { more: 'raster.spikes' }, { more: 'raster.bursts' }, { more: 'raster.windows' }, { more: 'map.stat' }]; } }],
     railPages: [
       { kind: 'metadata', rows: function (S) { return D.meta[recDef(S).id] || []; } },
       { kind: 'state', rows: function (S) { var R = S.results || {}, W = S.ran || {}, def = recDef(S), out = [{ head: true, k: def.id }];
@@ -499,4 +547,6 @@ function kitLayout(kit) {
     tourDo: { runLocal: function (k, c) { c._runGo(); }, pickOverview: function (k, c) { c._applyPreset && c._applyPreset('overview'); } },
     tourOk: { ran: function (S) { return 'win' in (S.results || {}); }, detected: function (S) { return 'det' in (S.results || {}); } }
   };
+  LAYOUT.params.forEach(function (q) { if (EXPLAIN[q.id]) q.explain = EXPLAIN[q.id]; });
+  return LAYOUT;
 }
