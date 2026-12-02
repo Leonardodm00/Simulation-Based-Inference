@@ -31,3 +31,11 @@ for L in guided standard expert author; do flock /tmp/heavy.lock node render.js 
 ```
 
 Read, not written: `/home/claude/work/proto/bench/bench_meta.json`, `bench_ref.json` (the references of the cores).
+
+## Provenance of the information texts (D-243)
+
+The panels' Sources show literature only: Cotterill et al. 2016 (doi:10.1152/jn.00093.2016) and Gelfman et al. 2018
+(doi:10.1371/journal.pcbi.1006506), both read in full for shared/bursts.md. The rest of each text's provenance stays
+in `proc_layout.js` (`SRC`, tags `docs` and `own`): the code it follows (texts/SOURCES.md lines for the detection, the
+preprocessing, the partition, the pooled trace, the statistics, the box plots, the histograms, the map, the
+compliance) and, tagged `own`, the reading guides that are this frame's reasoning.
