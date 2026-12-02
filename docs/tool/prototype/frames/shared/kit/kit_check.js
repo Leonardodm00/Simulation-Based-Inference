@@ -226,6 +226,7 @@ function all(F) {
   review243(F);
   stepper(F);
   uniform(F);
+  fixedRows(F);
 }
 // ------------------------------------------------------------------ added 2026-12-02 (2): the contract's "GD2 / GD5 extended" and items 7 to 11
 function extended(F) {
@@ -520,6 +521,9 @@ function uniform(F) {
   const c2 = F.mk({}); F.render(c2); c2._runGo(); c2._flush(); const sel = {}; (Lay.steps || []).forEach(s => sel[s.id] = true); c2.setState({ runSel: sel }); const v2 = c2.renderVals();
   need(v2.runDis && /Nothing to run: every chosen step is done/.test(v2.runTitle), 'D-245.7: Run disabled, with its reason, when every chosen step is done');
 }
+function fixedRows(F) { const need = F.need, c = F.mk({}); F.render(c); L(c).params.filter(q => c._fixed(q)).forEach(q => { const r = c._parRows([q.id])[0];
+  need(r.isFixed && !r.isNum && !r.isChoice && r.fixedWhy && r.valText, 'fixed: ' + q.id + ' shown as plain text with "fixed" and its reason');
+  c._runGo(); c._flush(); c._setParam(q.id, 'something-else'); need((L(c).steps || []).every(s => !c._stale(s.id)), 'fixed: ' + q.id + ' never makes a step stale'); }); }
 function KIT_EXPLAIN_HAS(c, id) { c.setState({ explain: true }); const r = !!c._explainId(id); c.setState({ explain: false }); return r; }
 function report(F) { if (F.warns) console.log(F.warns + ' warning(s): what a layout must change'); console.log((F.fails ? 'FAILED ' : 'ALL PASS ') + (F.n - F.fails) + ' of ' + F.n + ' checks' + (F.fails ? ', ' + F.fails + ' failed' : '')); return F.fails ? 1 : 0; }
 module.exports = { load, all, extended, sweep, fields, playback, review243, stepper, uniform, report };

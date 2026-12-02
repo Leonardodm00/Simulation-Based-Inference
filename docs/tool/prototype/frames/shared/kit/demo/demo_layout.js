@@ -55,9 +55,10 @@ function kitLayout(kit) {
       { id: 'level', name: 'Band level', unit: '', kind: 'float', range: [0.5, 0.999], default: 0.95, options: [{ v: 0.9, label: '90 %' }, { v: 0.95, label: '95 %' }, { v: 0.99, label: '99 %' }], key: 'demo.rate.band_level' },
       { id: 'excluded', name: 'Excluded by hand', unit: '', kind: 'ids', noun: 'electrodes', noun1: 'electrode', default: [], key: 'demo.probe.excluded' },
       { id: 'burst_min_spikes', name: 'Fewest spikes in a burst', unit: 'spikes', kind: 'int', range: [2, 20], default: 5, options: [{ v: 3, label: '3' }, { v: 5, label: '5' }, { v: 10, label: '10' }], key: 'demo.bursts.min_spikes' },
+      { id: 'method', name: 'Detection method', unit: '', kind: 'choice', options: [{ v: 'by_channel', label: 'By channel' }], default: 'by_channel', fixed: 'The only method the pipeline\u2019s schema accepts', key: 'demo.detection.method' },
       { id: 'standardise', name: 'Standardise the features', unit: '', kind: 'bool', default: true, key: 'demo.embedding.standardise' }],
     steps: [
-      { id: 'summaries', name: 'Summaries', group: 'prep', needs: [], params: ['bins', 'smooth', 'level', 'factors', 'burst_min_spikes'], short: 'Summaries', route: 'both', ms: 1600,
+      { id: 'summaries', name: 'Summaries', group: 'prep', needs: [], params: ['bins', 'smooth', 'level', 'factors', 'burst_min_spikes', 'method'], short: 'Summaries', route: 'both', ms: 1600,
         compute: function (P, data, res, ex, subj) { return { hist: histogram(intervals(subj), P.bins), rate: rateCurve(P.smooth, P.level, subj), corr: corr(D.draws) }; } },
       { id: 'embedding', name: 'Embedding', short: 'Embedding', group: 'an', needs: ['summaries'], params: ['standardise', 'factors'], route: 'both', ms: 1800,
         compute: function (P) { return D.pca[P.standardise ? 'std' : 'centred']; } }],

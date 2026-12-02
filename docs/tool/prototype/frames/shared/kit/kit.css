@@ -250,4 +250,5 @@ sc-if,sc-for{display:contents}
 .kt-exi{width:22px;height:22px;margin-left:2px;vertical-align:middle}
 .kt-exbox{margin:4px 0 6px;padding:2px 10px 6px;border-left:2px solid var(--line)}
 .kt-laymenu a{text-decoration:none}
+.kt-fixed{color:var(--muted);font-family:var(--sans);font-size:11px;font-style:italic}
 .kt-calm *{transition:none!important;animation:none!important}

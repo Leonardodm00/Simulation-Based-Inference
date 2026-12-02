@@ -124,7 +124,7 @@ _skey() { return this._subj() || '_'; }
 _results() { return ((this._resLatest || this._st().results || {})[this._skey()]) || {}; }
 _ranWith() { return ((this._ranLatest || this._st().ranWith || {})[this._skey()]) || {}; }
 _stale(sid, seen) { var R = this._results(), W = this._ranWith(), P = this._params(), self = this; if (!(sid in R)) return false; seen = seen || {}; if (seen[sid]) return false; seen[sid] = true;
-  var w = W[sid] || {}; if (this._stepParams(sid).some(function (p) { return w.params && !self._eq(w.params[p], P[p]); })) return true;
+  var w = W[sid] || {}; if (this._stepParams(sid).some(function (p) { return !self._fixed(self._par(p)) && w.params && !self._eq(w.params[p], P[p]); })) return true;
   if (w.ex !== undefined && w.ex !== this._ex()) return true;
   return (this._step(sid).needs || []).some(function (n) { return self._stale(n, seen) || (W[n] && W[n].at > w.at); }); }
 _done(sid) { return sid in this._results() && !this._stale(sid); }
@@ -329,10 +329,11 @@ _parRows(ids) { var self = this, P = this._params(), s = this._st(), run = !!thi
   return ids.map(function (id) { var q = self._par(id), v = P[id], num = q.kind === 'int' || q.kind === 'float', err = (s.numErr || {})[id] || '';
     var dr = s.numDraft && s.numDraft[id] !== undefined ? s.numDraft[id] : num ? self._numText(q, v) : String(v);
     var xid = self._explainId(q.explain || q.id), xo = !!xid && s.exOpen === 'par:' + id;
-    return { exOn: !!xid, exTour: 'explain-par-' + id, exAria: 'Explain: ' + q.name, exPressed: xo, exToggle: function () { self.setState({ exOpen: xo ? null : 'par:' + id }); }, exShow: xo, exSecs: xo ? self._explainSecs(xid) : [], tour: 'par-' + id, domId: 'kt-par-' + id, name: q.name, markVis: !self._eq(v, q.default) ? 'visible' : 'hidden', valText: self._fmtVal(q, v), defText: self._fmtVal(q, q.default), key: q.key,
+    var fx = self._fixed(q);
+    return { isFixed: !!fx, notFixed: !fx, fixedWhy: fx || '', exOn: !!xid, exTour: 'explain-par-' + id, exAria: 'Explain: ' + q.name, exPressed: xo, exToggle: function () { self.setState({ exOpen: xo ? null : 'par:' + id }); }, exShow: xo, exSecs: xo ? self._explainSecs(xid) : [], tour: 'par-' + id, domId: 'kt-par-' + id, name: q.name, markVis: !self._eq(v, q.default) ? 'visible' : 'hidden', valText: self._fmtVal(q, v), defText: self._fmtVal(q, q.default), key: q.key,
       // a numeric parameter: its chips (its options) or, without options, a slider; and always ONE typed field (D-243, point 2)
       isNum: num, isSlider: num && !q.list && !(q.options || []).length, isNumChips: num && (q.options || []).length > 0, hasErr: !!err, err: err,
-      isChoice: q.kind === 'choice', isBool: q.kind === 'bool', isIds: q.kind === 'ids', idsClearDis: q.kind !== 'ids' || !(v || []).length || run, idsClear: function () { self._setParam(id, []); },
+      isChoice: q.kind === 'choice' && !fx, isBool: q.kind === 'bool', isIds: q.kind === 'ids', idsClearDis: q.kind !== 'ids' || !(v || []).length || run, idsClear: function () { self._setParam(id, []); },
       min: num ? q.range[0] : 0, max: num ? q.range[1] : 1, step: q.step || (q.kind === 'int' ? 1 : (q.range ? (q.range[1] - q.range[0]) / 100 : 0.01)), value: num && !q.list ? v : 0, numText: dr,
       numAria: q.name + ', typed value' + (q.unit ? ' in ' + q.unit : '') + (q.list ? ', a list separated by commas' : ''), errId: 'kt-perr-' + id,
       onRange: function (e) { self._setParam(id, e.target.value); },
@@ -837,4 +838,6 @@ _explainId(id) { if (!this._explainOn() || !id || !KIT_EXPLAIN.params || !KIT_EX
 _explainSecs(id) { var E = explainFor(KIT_EXPLAIN, id, this._layer()), self = this; return E.sections.map(function (x) { return { head: x.label, segs: self._segs(x.text) }; }); }
 _kitPageKinds() { return KIT_PAGE_KINDS; }
 _kitStates() { return KIT_STATES; }
+// a fixed parameter (a configuration key that accepts one value): shown as plain text, never a control, never stale
+_fixed(q) { if (!q) return ''; if (q.fixed) return typeof q.fixed === 'string' ? q.fixed : 'The only value the configuration accepts'; if (q.kind === 'choice' && (q.options || []).length < 2) return 'The only value the configuration accepts'; return ''; }
 }
