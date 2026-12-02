@@ -41,7 +41,7 @@ def layer_steps(L, expert):
           {'eval': "%s.setState({subj:'culture_01'})" % I},
           S('expanded', click='tour:expand-map'), {'click': 'tour:expand-map'}]
     if L != 'guided':
-        st += [S('overview', eval="%s.renderVals().arrPresets.filter(function(p){return p.title==='Overview'})[0].pick()" % I), S('support', eval="(function(){var c=%s;c.setState({ex:'support'},function(){c._runGo()});return 1})()" % I, wait=12000, waitMax=30000),
+        st += [S('in-time', eval="%s.renderVals().arrPresets.filter(function(p){return p.title==='Windows in time'})[0].pick()" % I), S('support', eval="(function(){var c=%s;c.setState({ex:'support'},function(){c._runGo()});return 1})()" % I, wait=12000, waitMax=30000),
                S('select', eval="%s.kitSelect(['w1_21','w1_22','w1_23','w1_24','w1_25','w1_26','w1_27','w1_28'],'set')" % I),
                S('space', eval="%s.renderVals().arrPresets.filter(function(p){return p.title==='The space'})[0].pick()" % I), S('collapsed', eval="(function(){var c=%s;c.setState({ex:'collapsed'},function(){c._runGo()});return 1})()" % I, wait=12000, waitMax=30000),
                S('neighbours', eval="%s.renderVals().arrPresets.filter(function(p){return p.title==='Neighbours'})[0].pick()" % I), S('nbrs-on-map', eval="%s.kitSetView('map','nbrs',true)" % I)]

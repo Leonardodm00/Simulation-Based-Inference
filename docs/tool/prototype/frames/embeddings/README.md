@@ -11,7 +11,7 @@ The data are ILLUSTRATIVE: made by the seeded script `emb_data.py` (no simulator
 
 | File | What it is |
 |---|---|
-| `emb_data.py` | The seeded script (seed 20261201): the embeddings (E = 32; 800 held-out simulations; `culture_01`, 40 windows, the open recording; `culture_02`, 24 windows), the projections with three components or more (PCA, the contrast axes, t-SNE at perplexity 10, 30, 50), the model read from the kit's shared `placeholder_model.json` (23 parameters, GD11; no table of its own), for four examples; and the REFERENCE of every number at the default parameters, computed in Python. Writes `data/emb_data.json` and `data/emb_ref.json` under the output folder. |
+| `emb_data.py` | The seeded script (seed 20261201): the embeddings (E = 32; 800 held-out simulations; `culture_01`, 40 windows, the open recording; `culture_02`, 24 windows), the projections with three components or more (PCA, the contrast axes, t-SNE at perplexity 10, 20, 30, 40, 50), the model read from the kit's shared `placeholder_model.json` (23 parameters, GD11; no table of its own), for four examples; and the REFERENCE of every number at the default parameters, computed in Python. Writes `data/emb_data.json` and `data/emb_ref.json` under the output folder. |
 | `emb_layout.js` | `kitLayout(kit)`: seven panels (Map, Discrepancy test, Effective rank, Path in time, Nearest simulations, Witness, Null-referenced map), ten parameters under `embeddings.*`, five run steps that compute in the frame with the pipeline's estimators. |
 | `gen_emb.py` | Calls `kit_build.build` and writes `Embeddings.dc.html`. |
 | `make_tours.py` | Writes `embeddings.tours.json` and `embeddings.md`. |
@@ -37,10 +37,10 @@ The generated files (the data, the reference, the frame) are not in the reposito
 
 | Step | Parameters (key) |
 |---|---|
-| Embeddings loaded and projected | `embeddings.tsne.perplexity` (30), `embeddings.tsne.trustworthiness_k` (10) |
-| The discrepancy test | `embeddings.gate.factors` (0.25 to 4), `embeddings.gate.n_reference` (400), `embeddings.gate.n_null` (400), `embeddings.gate.alpha` (0.05) |
-| The witness | the bandwidths and the reference above, `embeddings.witness.grid` (36) |
-| The null-referenced map | `embeddings.witness.n_null_draws` (200), `embeddings.witness.level` (0.95) |
+| Embeddings and projections | `embeddings.tsne.perplexity` (30), `embeddings.tsne.trustworthiness_k` (10) |
+| Discrepancy test | `embeddings.gate.factors` (0.25 to 4), `embeddings.gate.n_reference` (400), `embeddings.gate.n_null` (400), `embeddings.gate.alpha` (0.05) |
+| Witness | the bandwidths and the reference above, `embeddings.witness.grid` (36) |
+| Null-referenced map | `embeddings.witness.n_null_draws` (200), `embeddings.witness.level` (0.95) |
 | Nearest simulations | `embeddings.neighbours.k` (5) |
 
 The model file's own gate holds `gate.factors`, `gate.alpha` and `gate.n_null` (`sbitool/schema.py`): the keys here are the
@@ -67,4 +67,27 @@ layout's analysis of the embeddings, not the model's gate, and are named to matc
 - The view's range is taken from the points (kit_view.js `ranges`), not from the field or the density: where the windows
   sit together (displaced in bulk) the witness opens zoomed onto them and its simulation-dense side is off screen until
   one zooms out. Reported to the kit.
+- The four view panels keep their own shift, zoom and rotation (D-243): the layout shares no view object, range, key
+  or camera between them (each spec's key starts with the panel's id); only the selection, the hover, the time window
+  and the declared view options (the map's projection and colour, X9) are common. emb_check.js asserts it for every
+  ordered pair in 1D, 2D and 3D. What the user saw is the kit's: `_cvRef` (kit_core.js) adds a `wheel` listener to the
+  canvas element each time the reference fires and never removes it, so a canvas the runtime reuses for another panel
+  (a panel ticked or unticked in the View list, a slot given to another panel) keeps the earlier panel's listener and a
+  wheel over it zooms both; `_nvRef` does the same for the navigator. Reproduced in the browser
+  (render/ scenario: two columns witness + null map, untick Witness and tick Path in time, wheel over the path: the
+  stale witness listener throws "Cannot read properties of undefined (reading 'getBoundingClientRect')" in `_wheel`).
 - The pair plots are the map's view with its axes chosen in "more" (any two of PC1 to PC4 in 2D, any three in 3D).
+
+## Provenance of the information texts
+
+The kit's Sources line shows literature references only; the other provenance of each panel's information is kept here.
+
+| Panel | Literature (shown) | Project documents and own reasoning (not shown) |
+|---|---|---|
+| Map | Schmitt et al. (Fig. 1, 3; project knowledge base); Zhao et al. 2024, doi:10.1016/j.compbiomed.2024.109105 (abstract only) | the witness interpretation guide (docs/witness_interpretation.md secs. 4-7), witness_usage.md sec. 10 |
+| Discrepancy test | Schmitt et al. sec. 3.4, Fig. 8a | hpc/npe_misspec.py (mmd2_multiscale, bandwidth_grid, _pvalue, _one_gate), SBI_PIPELINE.md sec. 9; the witness guide |
+| Effective rank | Schmitt et al. Fig. 8b | hpc/gate_data.py effective_rank; the witness guide sec. 8; own reasoning: one culture's windows have a lower rank |
+| Path in time | none | own reasoning (the whole panel); the deck pack sec. D (replicate consistency) |
+| Nearest simulations | none | own reasoning (the whole panel) |
+| Witness | Gretton et al. 2012 (as cited by Schmitt et al.) | the witness guide; hpc/npe_misspec.py witness_function, witness_maps; hpc/witness_run.py |
+| Null-referenced map | none | the witness guide; hpc/npe_misspec.py witness_null_map; own reasoning: simulation-dense cells with tens of windows can be sampling |

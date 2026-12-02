@@ -20,7 +20,7 @@ def S(target, title, g, s, e, action=None, expect=None):
 TOURS = [
     {'id': 'read', 'title': 'Reading the map and the test', 'minutes': 4, 'about': 'run the steps, read the map and the test, see a failing example',
      'steps': [
-         S('card-run', 'The Run card', 'Everything this layout computes starts here.', 'The route, Run, the progress and the problems; the checklist opens from the steps\' count.', 'Five steps: the projections, the test, the witness, the null-referenced map, the neighbours.'),
+         S('card-run', 'The Run card', 'Everything this layout computes starts here.', 'The route, Run, the progress and the problems; the checklist opens from the steps\' count.', 'Five steps: embeddings and projections, discrepancy test, witness, null-referenced map, nearest simulations.'),
          S('run-go', 'Run', 'Run computes the checked steps.', 'Run computes every checked step on this computer, with the parameters as they stand.', 'Each step keeps the values it ran with; a later change makes it stale, never recomputes it silently.', action='runAll', expect='ran'),
          S('panel-map', 'The map', 'Each dot is one window of the recording; the shading is where the simulations fall.', 'The real windows on the density of the held-out simulations, projected on the chosen axes.', 'PCA, the contrast axes or t-SNE, in one, two or three dimensions.'),
          S('dim-map-3', 'One, two or three dimensions', 'Choose 1D, 2D or 3D; in 3D, drag to turn the picture.', 'In 3D the simulated density lies on the floor and the windows above it.', 'Drag orbits, Alt+drag pans, the wheel zooms, Shift+drag selects.'),
@@ -30,7 +30,7 @@ TOURS = [
      ]},
     {'id': 'time', 'title': 'Windows in time', 'minutes': 3, 'about': 'the path, the time navigator and the selection',
      'steps': [
-         S('view-presets', 'The overview', 'Choose the "Overview" preset: the test, the map and the path.', 'Presets lay the panels out for a question.', 'Overview is offered from the Standard layer.', action='overview'),
+         S('view-presets', 'Windows in time', 'Choose the "Windows in time" preset: the test, the map and the path.', 'Presets lay the panels out for a question; "Overview" is the first.', 'Windows in time is offered from the Standard layer.', action='inTime'),
          S('view-example', 'Outside the support', 'Choose "Outside the support" and run.', 'A stretch of the recording leaves the simulations.', 'Mode 2: a few windows beyond the simulated support.', action='support', expect='isSupport'),
          S('panel-path', 'The path in time', 'The windows joined in time; red ones are flagged.', 'The strip under it is the whole recording; drag on it to choose a stretch.', 'The selection is the kit\'s: the map, the path and the strip share it.'),
          S('panel-map', 'The same windows on the map', 'Selected windows are ringed on the map too.', 'Shift+drag a rectangle on the map to select; their times show on the strip.', 'Selection works in every dimension.', action='selectRun', expect='selected'),

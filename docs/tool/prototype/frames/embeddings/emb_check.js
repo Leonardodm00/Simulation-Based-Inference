@@ -78,6 +78,17 @@ console.log('numbers compared with the Python reference: ' + numbers);
     need(Lay.model.placeholder && Lay.model.name === SH.name && Lay.model.parameters.length === SH.parameters.length, 'GD11: the frames\' one placeholder model (' + SH.parameters.length + ' parameters), marked placeholder');
     SH.parameters.forEach((q, i) => { const m = Lay.model.parameters[i]; need(m && F2.every(k => JSON.stringify(m[k]) === JSON.stringify(q[k])) && c._pname(i) === q.name, 'GD11: parameter ' + (i + 1) + ' is the shared file\'s ' + q.name); }); }
   ['map', 'test', 'rank', 'path', 'nbrs', 'witness', 'nullmap'].forEach(id => { const p = Lay.panels.filter(q => q.id === id)[0]; need(p.info && p.info.read.length >= 3 && p.info.sources.length >= 1 && p.info.what.formal, 'GD3: ' + id + ' information in full'); }); }
+// D-243: the four view panels are independent: panning, zooming and rotating one leaves every other's camera and drawing
+// unchanged (each ordered pair, 1D / 2D / 3D, the kit's wheel and drag handlers, after a run; selection, hover, the time
+// window and the declared view options stay common). In the browser the kit's wheel listener is bound per canvas
+// element (kit_core.js _cvRef) and outlives a change of the panel shown in it: see the README.
+{ const c = F.mk({ layer: 'author' }); F.render(c); c._runGo(); c._flush(); const V = ['map', 'path', 'witness', 'nullmap'];
+  const snap = id => { const o = c._proj[id]; return JSON.stringify({ cam: c._cam(id), p: o ? o.proj.map(q => [q.id, +q.x.toFixed(2), +q.y.toFixed(2)]) : null }); };
+  const act = (id, kind) => { if (kind === 'wheel') { c._wheel(id)({ clientX: 120, clientY: 110, deltaY: -240, preventDefault() {} }); c._commitCam(id); }
+    else { const ev = c._evts(id), alt = kind === 'pan'; ev.down({ clientX: 100, clientY: 100, button: 0, altKey: alt }); ev.move({ clientX: 150, clientY: 130, altKey: alt }); ev.move({ clientX: 180, clientY: 160, altKey: alt }); ev.up({ clientX: 180, clientY: 160, altKey: alt }); } };
+  V.forEach(a => V.filter(b => b !== a).forEach(b => [1, 2, 3].forEach(dim => { c.setState({ arr: 'two-columns', slots: { s1: a, s2: b }, dims: { [a]: dim, [b]: dim }, cams: {}, zoom: null }); F.render(c);
+    ['wheel', 'drag', 'pan'].forEach(kind => { const b0 = snap(b), a0 = snap(a); act(a, kind); F.render(c);
+      need(snap(b) === b0, 'D-243: ' + kind + ' on ' + a + ' leaves ' + b + ' unchanged (' + dim + 'D)'); need(snap(a) !== a0, 'D-243: ' + kind + ' moves ' + a + ' itself (' + dim + 'D)'); }); }))); }
 // the tours: every target rendered at its step, every action and predicate defined, each predicate holding after its action
 { const T = JSON.parse(fs.readFileSync(__dirname + '/embeddings.tours.json', 'utf8')); let n = 0;
   T.tours.forEach(t => { const c = F.mk({ layer: 'standard' }); F.render(c); const Lay = c._L();

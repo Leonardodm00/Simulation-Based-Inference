@@ -14,8 +14,8 @@
      "text": {
       "guided": "Everything this layout computes starts here.",
       "standard": "The route, Run, the progress and the problems; the checklist opens from the steps' count.",
-      "expert": "Five steps: the projections, the test, the witness, the null-referenced map, the neighbours.",
-      "author": "Five steps: the projections, the test, the witness, the null-referenced map, the neighbours."
+      "expert": "Five steps: embeddings and projections, discrepancy test, witness, null-referenced map, nearest simulations.",
+      "author": "Five steps: embeddings and projections, discrepancy test, witness, null-referenced map, nearest simulations."
      }
     },
     {
@@ -92,14 +92,14 @@
    "steps": [
     {
      "target": "view-presets",
-     "title": "The overview",
+     "title": "Windows in time",
      "text": {
-      "guided": "Choose the \"Overview\" preset: the test, the map and the path.",
-      "standard": "Presets lay the panels out for a question.",
-      "expert": "Overview is offered from the Standard layer.",
-      "author": "Overview is offered from the Standard layer."
+      "guided": "Choose the \"Windows in time\" preset: the test, the map and the path.",
+      "standard": "Presets lay the panels out for a question; \"Overview\" is the first.",
+      "expert": "Windows in time is offered from the Standard layer.",
+      "author": "Windows in time is offered from the Standard layer."
      },
-     "action": "overview"
+     "action": "inTime"
     },
     {
      "target": "view-example",
