@@ -281,7 +281,7 @@ function kitLayout(kit) {
     probe: 'M3 3h10v10H3z M6.3 3v10 M9.7 3v10 M3 6.3h10 M3 9.7h10', meta: 'M5 3h7l3 3v11H5z M12 3v3h3 M7.5 10h5 M7.5 13h5', state: 'M4 5h2 M9 5h7 M4 10h2 M9 10h7 M4 15h2 M9 15h7' };
   function members(S, j) { var W = S.results && S.results.win; return W && W.subs[j] ? W.subs[j].members.map(eid) : []; }
   function regionRows(S) { var W = S.results && S.results.win; if (!W) return []; var cols = regColors(S, W.subs.length);
-    return W.subs.map(function (s, j) { return { id: 'r' + (j + 1), color: cols[j % cols.length], name: 'Subregion ' + (j + 1), value: s.members.length + ' electrodes', hoverId: 'r' + (j + 1), selectIds: s.members.map(eid) }; }); }
+    return W.subs.map(function (s, j) { return { id: 'r' + (j + 1), color: cols[j % cols.length], name: 'Subregion ' + (j + 1), value: String(s.members.length), hoverId: 'r' + (j + 1), selectIds: s.members.map(eid) }; }); }
   function selIds(S) { return Object.keys(S.sel || {}).filter(function (k) { return /^e\d+$/.test(k); }); }
   function allIds(S) { return recOf(recDef(S)).ids.map(eid); }
   var PICK_ACTIONS = [
@@ -325,7 +325,7 @@ function kitLayout(kit) {
       estimator: 'per electrode block (a probe row when referenced), over the whole recording: the stages, the noise levels and the peaks', code: 'proc_core.js voltageSpan, butterBandSOS, sosfiltfilt, reference, noiseLevels; prep_core.js detect', keys: 'det.thr, det.sweep; the peaks of each block' },
     trace: { result: function (S) { var W = S.results.win, best = 0, bi = 0; W.traces.forEach(function (x, j) { var m = 0; x.forEach(function (v) { m += v; }); m /= Math.max(1, x.length); if (m > best) { best = m; bi = j; } });
         return W.subs.length + ' smoothed traces of ' + W.K + ' bins of ' + (W.dt * 1000).toFixed(0) + ' ms; ' + W.starts.length + ' windows of ' + W.W + ' bins each; subregion ' + (bi + 1) + ' is the most active (' + best.toFixed(3) + ' spikes per bin per electrode on average).'; },
-      what: { plain: 'For each subregion, how many spikes its electrodes fire per time bin, smoothed: the trace the model reads. It is cut into windows of W bins from the start; each window is one input to the model.',
+      what: { plain: 'For each subregion (S1 to S9 in the legend, in the colours of the probe\u2019s dots), how many spikes its electrodes fire per time bin, smoothed: the trace the model reads. It is cut into windows of W bins from the start; each window is one input to the model.',
         formal: 'C_{S}[k] = number of spikes of the electrodes of S in [k Delta t, (k + 1) Delta t), k = 0, ..., K - 1, K = floor(T / Delta t); x_{S} = max(0, G_{sigma} * C_{S}) / n_{e}, G_{sigma} a Gaussian of sigma = sigma_{sm} / Delta t bins (truncated at 4 sigma, reflected ends); windows x^{(j)} = x_{S}[j W : (j + 1) W].' },
       read: ['Bursts of the culture are the peaks shared by several subregions at the same time.', 'A flat trace: the subregion is quiet; its windows carry little for the model.', 'Smoothing much wider than a burst flattens the peaks; much narrower leaves the counting noise.', 'The leftover after the last whole window is not used.'],
       sources: [SRC.ifr, SRC.own('The reading of shared peaks and of the smoothing width: this frame\u2019s reasoning.')],
@@ -448,7 +448,6 @@ function kitLayout(kit) {
     panels: [
       { id: 'probe', title: 'Probe', shape: 'square', selects: true, params: ['mfr_threshold_hz', 'mfr_max_hz', 'n_subsets', 'electrodes_per_subset', 'excluded_electrodes'], feeds: ['win'],
         tools: [{ id: 'regions', icon: 'regions', label: 'Regions', opens: 'regions' }],
-        count: function (S) { var n = selIds(S).length; return n ? n + ' of ' + recOf(recDef(S)).ids.length + ' selected' : null; },
         legend: function (S) { var W = S.results && S.results.win; if (!W) return []; var c = { ok: 0, hand: 0, below: 0, above: 0 }; Object.keys(W.status).forEach(function (e) { c[W.status[e]]++; });
           return [['ok', S.C.ok], ['hand', S.C.flag], ['below', S.C.muted], ['above', S.C.accent3]].filter(function (q) { return c[q[0]] || q[0] === 'ok'; }).map(function (q) { return { name: c[q[0]] + ' ' + STATUS[q[0]], color: q[1], form: 'line' }; }); },
         click: function (id, k) { if (id && /^e\d+$/.test(id)) k.select([id], 'toggle'); },
@@ -456,7 +455,7 @@ function kitLayout(kit) {
       { id: 'raster', title: 'Raster and traces', shape: 'wide', nav: 'full', feeds: ['filt', 'ref', 'det', 'win', 'bursts'], params: ['raw_bandpass_hz', 'raw_reference', 'detect_threshold', 'detect_exclude_sweep_ms', 'detect_method', 'detect_peak_sign'],
         tools: [{ id: 'pick', icon: 'probe', label: 'Choose the electrodes on the probe', opens: 'picker' }],
         companions: ['picker', 'regions'],
-        count: function (S) { return shown(S).length + ' of ' + recOf(recDef(S)).ids.length + ' electrodes'; },
+        count: function (S) { return shown(S).length + ' of ' + recOf(recDef(S)).ids.length; },
         more: [
           { id: 'view', name: 'View', options: [{ v: 'traces', label: 'Traces', dis: function (S) { return !isRaw(recDef(S)); }, title: 'Spike trains have no voltage to draw' }, { v: 'raster', label: 'Raster' }], default: 'traces' },
           { id: 'stage', name: 'Traces\u2019 stage', options: [{ v: 'raw', label: 'Raw' }, { v: 'filtered', label: 'Filtered', dis: function (S) { return !chainOf(S).bp; }, title: 'Run the filtering (with a band) first' },
@@ -475,7 +474,7 @@ function kitLayout(kit) {
         draw: function (ctx, r, S, Dd) { return drawTraces(ctx, r, S, Dd); }, info: INFO.raster },
       { id: 'trace', title: 'Smoothed trace', shape: 'wide', step: 'win', params: ['w_size_s', 'gaussian_window_s', 'window_bins'],
         more: [{ id: 'windows', name: 'Windows', options: [{ v: 'shown', label: 'Shown' }, { v: 'hidden', label: 'Hidden' }], default: 'shown' }],
-        legend: function (S) { var W = S.results.win, c = regColors(S, W.subs.length), L = W.subs.map(function (s, j) { return { name: 'subregion ' + (j + 1), color: c[j % c.length], form: 'line', id: 'r' + (j + 1) }; });
+        legend: function (S) { var W = S.results.win, c = regColors(S, W.subs.length), L = W.subs.map(function (s, j) { return { name: 'S' + (j + 1), color: c[j % c.length], form: 'line', id: 'r' + (j + 1) }; });
           if (S.view.windows !== 'hidden') L.push({ name: 'windows', color: S.C.accent2, form: 'band' }); return L; },
         status: function (S) { var W = S.results && S.results.win; return W && W.err ? { kind: 'flag', reason: 'Flagged: the subregions were refused (' + W.err + ').' } : null; },
         draw: function (ctx, r, S, Dd) { return drawSmooth(ctx, r, S, Dd); }, info: INFO.trace },
@@ -500,11 +499,11 @@ function kitLayout(kit) {
         status: function (S) { var CP = complianceOf(S.params); return CP.ok ? { kind: 'ok', reason: 'The windows are cut as the simulated data were (' + D.bank.label + ').' } : { kind: 'flag', reason: 'Flagged: ' + CP.codeBad.concat(CP.propRows.filter(function (r) { return r.ok === false; }).map(function (r) { return r.key + ' differs from the bank\u2019s ' + r.bankKey; })).join('; ') + '.' }; },
         draw: function (ctx, r, S, Dd) { return drawChecks(ctx, r, S, Dd); }, info: INFO.checks }],
     popovers: [
-      { id: 'picker', title: 'Electrodes', width: 260, tools: [{ id: 'regions', icon: 'regions', label: 'Regions', opens: 'regions' }],
+      { id: 'picker', title: 'Electrodes', width: 212, tools: [{ id: 'regions', icon: 'regions', label: 'Regions', opens: 'regions' }],
         blocks: [{ kind: 'text', text: function (S) { return selIds(S).length + ' of ' + recOf(recDef(S)).ids.length + ' electrodes'; } },
-          { kind: 'canvas', height: function (S, w) { return Math.min(236, w); }, selects: true, draw: function (ctx, r, S) { return drawProbe(ctx, r, S); }, click: function (id, k) { if (id && /^e\d+$/.test(id)) k.select([id], 'toggle'); } },
+          { kind: 'canvas', height: function (S, w) { return Math.min(188, w); }, selects: true, draw: function (ctx, r, S) { return drawProbe(ctx, r, S); }, click: function (id, k) { if (id && /^e\d+$/.test(id)) k.select([id], 'toggle'); } },
           { kind: 'actions', buttons: PICK_ACTIONS }] },
-      { id: 'regions', title: 'Regions', width: 236,
+      { id: 'regions', title: 'Regions', width: 176,
         blocks: [{ kind: 'list', rows: function (S) { return regionRows(S); } },
           { kind: 'text', text: function (S) { var W = S.results && S.results.win; return W ? W.none + ' in no subregion' : 'Run the subregions and windows'; } }] }],
     cards: [{ id: 'vis', title: 'Visualization', rows: function () { return [{ more: 'raster.stage' }, { more: 'raster.spikes' }, { more: 'raster.bursts' }, { more: 'raster.windows' }, { more: 'map.stat' }]; } }],
