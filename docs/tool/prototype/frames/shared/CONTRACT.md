@@ -1621,3 +1621,44 @@ copied or traced).
    takes the same clicks and rectangle. So that Processing and Neuronal dynamics cannot differ, the probe
    picker is ONE component of the kit (`kit_probe.js`: the drawing of the probe, the picking, the regions
    list, the actions), taken from the Processing layout once that is merged, and used by both.
+
+## One way to show a run, and one look for all (D-245, the user, 2026-12-02 16:23) -- binding on the kit and on every frame; it overrides GD7 wherever they differ
+
+### GD7 amended -- the run stepper
+1. ONE component, in the kit, shows a run in every layout: the STEPPER of the Run card in the side menu. No
+   layout shows a run's steps or progress in any other form (no numbered list, no sentence, no "n of m
+   steps" as the only sign).
+2. What it is: a vertical line of small round dots joined by a thin line, one dot per step that the run
+   performs -- the layout's own steps, ONLY those the user chose in the Run panel, in run order -- each with
+   its step's short name beside it (`step.short`, else `step.name`); a layout's step groups appear as small
+   muted labels between dots. Minimal: no boxes, no numbers, no sentences.
+3. It is there BEFORE the run (the chosen steps, not yet run: the user sees what Run will do) and it is where
+   the eye goes when Run is clicked: the Run card scrolls into view and the first dot starts.
+4. States, by colour and fill alone (GD9; every dot the same shape and size): not run (hollow, muted); waiting
+   in this run (hollow, ink); RUNNING (the kit's computing motion on that dot, and the joining line filled
+   down to it: the point the computation has reached); done (filled); stale -- done, then a parameter it
+   depends on changed (the done colour as a ring only); refused or failed (the flag colour; the reason on
+   click, as every status icon: GD4). With motion off the running dot is static, in the accent colour.
+5. Time, quietly: while running, the elapsed time of the running step beside its name; at the end ONE muted
+   line under the stepper with the total ("3.2 s"); each step's own duration on hover and focus.
+6. The route does not change the component: on "The HPC" the same dots carry the job's states per step
+   (written, submitted, waiting, running, done, loaded back -- named on hover; the dot's colour follows the
+   same six states of point 4), with the job's id as a top-bar-style item under the route switch.
+7. The Run button: one wording in every layout -- "Run" (it runs the chosen steps that are not done or are
+   stale); disabled, with the reason on hover and focus, when there is nothing to run. No "Run again".
+   "Run all again" is an action in the Run panel, not on the card.
+8. Hover or focus on a dot names the step, its state and its duration; a click opens the Run panel at that
+   step (its choice and its parameters). Keyboard: the stepper is one list, the dots its items.
+9. The status bar shows the SAME dots in miniature (no names) with "k of n" beside them, and they agree with
+   the card by construction (one state, two drawings).
+10. Checks, in the kit: the stepper lists exactly the chosen steps in order; unticking a step removes its dot;
+    at each instant of a run at most one dot is running and every dot before it is done; a parameter change
+    turns exactly the dependent dots stale; card and status bar agree; a refused step shows its reason.
+    The front page's Run step ("Progress of the job") uses the same component (its implementer takes it
+    from the kit: `kit_stepper` is usable outside a kit layout).
+
+### One look for all -- the audit
+An agent that built none of the frames compares ALL of them (front page, model builder, Processing, Neuronal
+dynamics, Network diagnostics, Posteriors, Embeddings, the loading screen) aspect by aspect and lists every
+difference that is not a difference of content. The orchestrator decides each one ONCE, writes it here, and
+it is fixed in the kit (or by bringing a frame onto the kit's parts), never layout by layout.
