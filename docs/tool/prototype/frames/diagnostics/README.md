@@ -94,13 +94,12 @@ Hermans et al. 2022 (TMLR), Lemos et al. 2023 (ICML), Zhao et al. 2021 (UAI).
 
 - Levels and shares ([orchestrator] convention, every layout): the keys `diagnostics.coverage.band_level`,
   `diagnostics.sbc.band_level`, `diagnostics.sbc.family_level`, `diagnostics.tarp.band_level`,
-  `diagnostics.local.band_level` and `diagnostics.embedding.variance_fraction` hold a FRACTION IN THE FILE (0.95), shown
-  and typed as a percentage ("95 %"). Until the kit's `display: {factor: 100, unit: '%'}` lands, the frame's parameter
-  holds the percentage and the frame writes it (95); the conversion is in ONE place, `levelParam` and `frac` in
-  `diag_layout.js`, behind ONE switch, `var LEVEL_PCT = true`: set it to `false` when the kit's display lands and the
-  parameters hold fractions with that display (the check asserts one switch and no other conversion). Every numeric parameter is `int` or `float` with a
-  range and suggested values (U8): draws 50 or 100 (`stepOnly`, the only two the data hold), bins 10 / 20 (5 to 40),
-  neighbours 25 / 50 / 100 (10 to 100), thresholds 0.05 / 0.10 / 0.20, levels 90 / 95 / 99 % (50 to 99.9 %).
+  `diagnostics.local.band_level` and `diagnostics.embedding.variance_fraction` hold a FRACTION in the file (0.95) and are
+  shown and typed as a percentage ("95 %") through the kit's `display: {factor: 100, unit: '%'}` (kit 7cf31e2). The
+  declarations are made in ONE place, `levelParam` in `diag_layout.js` (`var LEVEL_PCT = false`); the steps receive the
+  fraction. The check asserts 0.95 in the configuration and "95 %" on screen.
+- `PARAM_EXPLAIN` in `diag_layout.js`: a DRAFT explanation of each parameter (plain; formal from Standard), to be wired to
+  the kit's `params[].explain` once the kit accepts it; not shown yet.
 - Step and panel names (U1, U7): a panel and its step share the name ("TARP coverage", "Contraction per parameter",
   "Embedding of held-out simulations"; the two SBC panels "SBC, every parameter" and "SBC, one parameter" fill from the
   step "SBC"); short names for the stepper: Expected coverage, SBC, TARP coverage, Recovery, Contraction, Local

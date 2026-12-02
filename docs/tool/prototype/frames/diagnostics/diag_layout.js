@@ -49,13 +49,42 @@ function kitLayout(kit) {
   var nets = function (S) { return S.C.cat(D.M); };
   // LEVELS AND SHARES ([orchestrator] convention): a FRACTION in the configuration file (0.95), shown and typed as a
   // percentage. The ONE place of the conversion: until the kit's `display: {factor: 100, unit: '%'}` lands the
-  // parameter holds the percentage (LEVEL_PCT = true) and `frac` converts; when it lands, set LEVEL_PCT = false.
-  var LEVEL_PCT = true;
+  // parameter held the percentage (LEVEL_PCT = true); since kit 7cf31e2 it holds the fraction with that display.
+  var LEVEL_PCT = false;
   function frac(v) { return LEVEL_PCT ? v / 100 : v; }
   function levelParam(id, name, key, def, opts, range, step) { var k = LEVEL_PCT ? 100 : 1, r6 = function (x) { return +(x * k).toFixed(6); };
     var q = { id: id, name: name, unit: LEVEL_PCT ? '%' : '', kind: 'float', range: [r6(range[0]), r6(range[1])], step: r6(step), options: opts.map(function (v) { return { v: r6(v), label: FM.level(v) }; }), default: r6(def), key: key };
     if (!LEVEL_PCT) q.display = { factor: 100, unit: '%' }; return q; }
   var LV = [0.9, 0.95, 0.99], LR = [0.5, 0.999];
+  // DRAFT, not yet wired: the explanation of each parameter (U13), for the kit's `params[].explain` once it accepts one:
+  // `plain` for every layer, `formal` from Standard (the information panels' notation). Sources as in README.md.
+  var PARAM_EXPLAIN = {
+    split: { plain: 'Which held-out simulations the checks use: the test split (never seen in training or in the choice of the network) or the calibration split. Both were held out from training; their true parameters are known.',
+      formal: 'The set {(\u03b8*_{n}, x_{n})}_{n=1..N} on which every check is computed; N observations of N/2 true vectors, two replicates each.' },
+    draws: { plain: 'How many posterior samples are drawn for each held-out observation, shared equally among the networks of the ensemble. More draws make ranks and coverage finer and the checks less noisy.',
+      formal: 'S draws \u03b8^{(s)} ~ q(\u03b8 | x_{n}), S/M from each of the M networks; ranks take values in {0, ..., S}.' },
+    cov_level: { plain: 'How sure the grey band around the diagonal of the coverage curve is: at 95 %, a calibrated posterior stays inside the band 95 times in 100.',
+      formal: 'The simultaneous DKW band of half-width \u03b5 = sqrt(ln(2 / (1 - level)) / (2N)) around C(\u03b3) = \u03b3.' },
+    sbc_bins: { plain: 'How many bars the rank histogram of one parameter has. Fewer bars hold more observations each and show less noise; the curve beside the histogram does not depend on them.',
+      formal: 'B equal bins over {0, ..., S}; under calibration each count is Bin(N, 1/B).' },
+    sbc_level: { plain: 'How sure the band of each parameter\u2019s rank check is: a curve or a bar outside it is flagged.',
+      formal: 'Per parameter: the DKW half-width at this level for the ECDF, and the (1 - level)/2 and (1 + level)/2 quantiles of Bin(N, 1/B) for the histogram.' },
+    sbc_family: { plain: 'How sure the judgement on all parameters together is: with many parameters some fall outside their band by chance, so the family is judged with a wider band.',
+      formal: 'The DKW half-width at the level corrected by Bonferroni over the P parameters: sqrt(ln(2P / (1 - level)) / (2N)).' },
+    tarp_level: { plain: 'How sure the grey band around the TARP curve is, as for expected coverage.',
+      formal: 'The DKW band of the ECDF of the TARP fractions f_{n}, at this level.' },
+    con_thr: { plain: 'Above which contraction a parameter counts as informed by the data: 0 means the posterior is as wide as the prior, 1 that the data fix the parameter.',
+      formal: 'Parameter k is informed when c_{k} = 1 - E_{n}[Var(\u03b8_{k} | x_{n})] / Var(\u03b8*_{k}) is at least this threshold.' },
+    lct_k: { plain: 'How many nearby held-out simulations (nearest in the encoder\u2019s embedding) the local check averages over. Few: local but noisy; many: smooth but no longer local.',
+      formal: 'k in kNN(z_{o}), the k nearest held-out observations to z_{o} in Euclidean distance.' },
+    lct_level: { plain: 'How sure the band of the local check is, over all its levels together.',
+      formal: 'The binomial quantiles of Bin(k, \u03b1) / k at each level \u03b1 of the grid, Bonferroni-corrected over the levels.' },
+    var_frac: { plain: 'The share of the embedding\u2019s variance that the count of directions should reach: how many directions are needed to hold it.',
+      formal: 'The smallest n with \u03a3_{i \u2264 n} \u03bb_{i} / \u03a3_{i} \u03bb_{i} \u2265 this share, \u03bb_{i} the eigenvalues of Cov(z).' },
+    info_thr: { plain: 'Above which value a direction of the parameters counts as informed by the embedding.',
+      formal: 'The count of generalised eigenvalues of Cov_{n}(E[\u03b8 | x_{n}]) against Cov(\u03b8*) above this threshold.' },
+    rep_correct: { plain: 'Whether the replicate statistic removes the part that comes only from using a finite number of posterior draws.',
+      formal: 'On: T = \u0394^{T} (2 C_{bar})^{-1} \u0394 - d / S; off: without the term d / S.' } };
   return {
     id: 'diagnostics', name: 'Network diagnostics', section: 'diagnostics', configPath: 'project/sbitool.json',
     topbar: { items: [] },
