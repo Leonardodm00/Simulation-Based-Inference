@@ -495,7 +495,20 @@ for (const wf of WFS) for (const [W, H] of SIZES) {
     if (r === 1 && lTop < top + rowH(0) - g.padY + 4) bad.push(f.label + ': its list meets the first row\'s text');
     if (cx - lw / 2 < 4 || cx + lw / 2 > W - 4) bad.push(f.label + ': its list leaves the page (' + (cx - lw / 2).toFixed(0) + '..' + (cx + lw / 2).toFixed(0) + ')'); });
   const bottom = top + inner; if (bottom > H) bad.push('the states\' line below the page');
-  MODEL.push(wf + ' ' + W + 'x' + H + ': ' + rows + ' row(s), box ' + left.toFixed(0) + '..' + (left + rowW).toFixed(0) + ' x ' + (top - g.padTop).toFixed(0) + '..' + (bottom + g.padBot).toFixed(0) + (bad.length ? ' BAD ' + bad.join('; ') : ''));
+  // the marks' panel (gate of V11.2): under its button, or in the band under the two rows; inside the page and over no
+  // step's circle, name or line
+  const boxes = []; fl.forEach((f, i) => { const r = f.row || 0, c = two ? i - r * cols : i, cTop = top + (r ? rowH(0) + g.rowGap : 0) + g.padY;
+    const cx = left + (two ? g.connW + 2 : 0) + c * (btnW + g.connW + 4) + btnW / 2, tTop = cTop + g.diam + g.nodeGap;
+    boxes.push([f.label + ' circle', cx - g.diam / 2, cTop, cx + g.diam / 2, cTop + g.diam], [f.label + ' name and line', cx - g.textW / 2, tTop, cx + g.textW / 2, tTop + g.nameLh + lines(f) * g.descLh]); });
+  const cellW = Math.max(...v.stLegend.map((q) => 16 + 8 + q.word.length * CW * 13 + 8 + q.line.length * CW * 12)), pw = 2 * cellW + 28 + 32 + 2, ph = 2 * g.siRowH + 2 * g.siPad + 2;
+  const sTop = top + stepsH + g.navGap, pTop = two ? sTop + g.siTopRow : sTop + g.stateH + g.siGapBelow, pBox = ['panel', W / 2 - pw / 2, pTop, W / 2 + pw / 2, pTop + ph];
+  const meets = (a, b) => a[1] < b[3] && b[1] < a[3] && a[2] < b[4] && b[2] < a[4];
+  boxes.forEach((b) => { if (meets(pBox, b)) bad.push('the marks\' panel over ' + b[0]); });
+  if (pBox[1] < 4 || pBox[3] > W - 4 || pBox[4] > H) bad.push('the marks\' panel leaves the page (' + pBox.slice(1).map((x) => x.toFixed(0)).join(',') + ')');
+  const ri2 = render(TOK, Object.assign({}, v)); need(ri2.ids.has('states-info'), wf + ': the marks\' button is drawn');
+  if (two) { const bx = left + rowW + 8; if (bx + g.infoH > W - 4) bad.push('the marks\' button beside the last row leaves the page'); }
+  need(v.siRow === two && v.siLine === !two, wf + ' ' + W + 'x' + H + ': the marks\' button ' + (two ? 'to the right of the last row' : 'under the flow'));
+  MODEL.push(wf + ' ' + W + 'x' + H + ': ' + rows + ' row(s), box ' + left.toFixed(0) + '..' + (left + rowW).toFixed(0) + ' x ' + (top - g.padTop).toFixed(0) + '..' + (bottom + g.padBot).toFixed(0) + ', panel ' + pBox.slice(1).map((x) => x.toFixed(0)).join(',') + (bad.length ? ' BAD ' + bad.join('; ') : ''));
   need(!bad.length, 'V11.1: ' + wf + ' at ' + W + 'x' + H + ': the flow inside the page: ' + bad.join('; '));
   cm.componentWillUnmount(); }
 console.log('the flow\'s box (model):\n  ' + MODEL.join('\n  '));
