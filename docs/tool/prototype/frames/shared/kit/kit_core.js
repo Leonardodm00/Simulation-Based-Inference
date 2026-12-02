@@ -80,12 +80,13 @@ _pname(i) { var M = this._model(), q = (M.parameters || [])[i]; return q && q.na
 // ------------------------------------------------------------------ parameters (GD4) and configuration (GD7)
 _params() { var s = this._st(), out = {}; this._L().params.forEach(function (q) { out[q.id] = s.params && s.params[q.id] !== undefined ? s.params[q.id] : (q.kind === 'ids' ? (q.default || []).slice() : q.default); }); return out; }
 _setParam(id, v) { var q = this._par(id); if (!q) return; v = this._clamp(q, v); this.setState(function (s) { var P = Object.assign({}, (s || {}).params || {}); P[id] = v; return { params: P }; }); }
-_clamp(q, v) { if (q.kind === 'int' || q.kind === 'float') { v = Number(v); if (!isFinite(v)) v = q.default; v = Math.max(q.range[0], Math.min(q.range[1], v)); if (q.kind === 'int') v = Math.round(v); else if (q.step) v = Math.round(v / q.step) * q.step; return +(+v).toPrecision(10); }
+_clamp(q, v) { if ((q.kind === 'int' || q.kind === 'float') && q.list) { var self = this, q1 = Object.assign({}, q, { list: false }); return [].concat(v || []).map(function (x) { return self._clamp(q1, x); }); }
+  if (q.kind === 'int' || q.kind === 'float') { v = Number(v); if (!isFinite(v)) v = q.default; v = Math.max(q.range[0], Math.min(q.range[1], v)); if (q.kind === 'int') v = Math.round(v); else if (q.step && q.stepOnly) v = q.range[0] + Math.round((v - q.range[0]) / q.step) * q.step; return +(+v).toPrecision(10); }
   if (q.kind === 'ids') { var seen = {}; return [].concat(v || []).filter(function (x) { var k = typeof x + ':' + x; if (seen[k]) return false; seen[k] = true; return true; }); }
   if (q.kind === 'bool') return !!v; if (q.kind === 'choice') return q.options.some(function (o) { return o.v === v; }) ? v : q.default; return v; }
 _fmtVal(q, v) { if (q.kind === 'ids') { var n = (v || []).length; return n + ' ' + (n === 1 ? (q.noun1 || (q.noun || 'items').replace(/s$/, '')) : (q.noun || 'items')); } if (q.kind === 'bool') return v ? 'on' : 'off'; if (q.kind === 'choice') { var o = q.options.filter(function (x) { return x.v === v; })[0]; return o ? o.label : String(v); }
-  var st = q.step || (q.kind === 'int' ? 1 : 0.01), d = st >= 1 ? 0 : Math.min(4, Math.ceil(-Math.log10(st) - 1e-9)); return Number(v).toFixed(d) + (q.unit ? ' ' + q.unit : ''); }
-_cfgValue(q, v) { return q.kind === 'ids' ? JSON.stringify(v || []) : q.kind === 'choice' || q.kind === 'text' ? JSON.stringify(v) : q.kind === 'bool' ? (v ? 'true' : 'false') : String(v); }
+  if (q.list) return (v || []).join(', ') + (q.unit ? ' ' + q.unit : ''); var st = q.step || (q.kind === 'int' ? 1 : 0.01), d = Math.max(this._lib().D.decimals(st), this._lib().D.decimals(Number(v))); return Number(v).toFixed(Math.min(6, d)) + (q.unit ? ' ' + q.unit : ''); }
+_cfgValue(q, v) { return q.list || q.kind === 'ids' ? JSON.stringify(v || []) : q.kind === 'choice' || q.kind === 'text' ? JSON.stringify(v) : q.kind === 'bool' ? (v ? 'true' : 'false') : String(v); }
 // the configuration section as it stands: the keys of every parameter, in the order of the table
 _config() { var L = this._L(), P = this._params(), self = this;
   return L.params.map(function (q) { return { id: q.id, key: q.key, value: P[q.id], text: self._cfgValue(q, P[q.id]), differs: !self._eq(P[q.id], q.default) }; }); }
@@ -294,21 +295,40 @@ _infoParts(pid) { var p = this._P(pid), I = p.info || {}, li = this._li(), S = t
   if (li >= 2) { if (I.estimator) wp.push(para('Estimator: ' + I.estimator, 'kt-code')); if (I.code) wp.push(para('Function: ' + I.code, 'kt-code')); if (I.keys) wp.push(para('Result keys: ' + I.keys, 'kt-code')); }
   parts.push({ tour: 'info-what', head: 'What it is', paras: wp, srcs: [] });
   parts.push({ tour: 'info-read', head: 'How to read it', paras: [].concat(I.read || []).map(function (t) { return para(t); }), srcs: [] });
-  var TAG = { kb: 'knowledge base, full text', abstract: 'abstract only', docs: 'the pipeline\u2019s documents', own: 'own reasoning' };
-  parts.push({ tour: 'info-sources', head: 'Sources', paras: [], srcs: (I.sources || []).map(function (q) { return { tag: TAG[q.tag] || q.tag, text: q.text }; }) });
+  // D-243 point 4: literature references only (tags kb, full, abstract, preprint), plain, the DOI as a link; no part without one
+  var LIT = { kb: 1, full: 1, abstract: 1, preprint: 1 }, lit = (I.sources || []).filter(function (q) { return LIT[q.tag]; });
+  if (lit.length) parts.push({ tour: 'info-sources', head: 'Sources', paras: [], srcs: lit.map(function (q) { var doi = q.doi ? String(q.doi).replace(/^(https?:\/\/(dx\.)?doi\.org\/|doi:)/, '') : ''; return { text: q.text, hasDoi: !!doi, doi: doi, href: doi ? 'https://doi.org/' + doi : '' }; }) });
   return parts; }
 // ------------------------------------------------------------------ parameter rows (GD4), the same in both places
 _parRows(ids) { var self = this, P = this._params(), s = this._st(), run = !!this._running();
-  return ids.map(function (id) { var q = self._par(id), v = P[id], num = q.kind === 'int' || q.kind === 'float', dr = s.numDraft && s.numDraft[id] !== undefined ? s.numDraft[id] : String(v);
+  return ids.map(function (id) { var q = self._par(id), v = P[id], num = q.kind === 'int' || q.kind === 'float', err = (s.numErr || {})[id] || '';
+    var dr = s.numDraft && s.numDraft[id] !== undefined ? s.numDraft[id] : num ? self._numText(q, v) : String(v);
     return { tour: 'par-' + id, domId: 'kt-par-' + id, name: q.name, markVis: !self._eq(v, q.default) ? 'visible' : 'hidden', valText: self._fmtVal(q, v), defText: self._fmtVal(q, q.default), key: q.key,
-      isNum: num, isChoice: q.kind === 'choice', isBool: q.kind === 'bool', isIds: q.kind === 'ids', idsClearDis: q.kind !== 'ids' || !(v || []).length || run, idsClear: function () { self._setParam(id, []); }, min: num ? q.range[0] : 0, max: num ? q.range[1] : 1, step: q.step || (q.kind === 'int' ? 1 : (q.range ? (q.range[1] - q.range[0]) / 100 : 0.01)), value: num ? v : 0, numText: dr,
+      // a numeric parameter: its chips (its options) or, without options, a slider; and always ONE typed field (D-243, point 2)
+      isNum: num, isSlider: num && !q.list && !(q.options || []).length, isNumChips: num && (q.options || []).length > 0, hasErr: !!err, err: err,
+      isChoice: q.kind === 'choice', isBool: q.kind === 'bool', isIds: q.kind === 'ids', idsClearDis: q.kind !== 'ids' || !(v || []).length || run, idsClear: function () { self._setParam(id, []); },
+      min: num ? q.range[0] : 0, max: num ? q.range[1] : 1, step: q.step || (q.kind === 'int' ? 1 : (q.range ? (q.range[1] - q.range[0]) / 100 : 0.01)), value: num && !q.list ? v : 0, numText: dr,
+      numAria: q.name + ', typed value' + (q.unit ? ' in ' + q.unit : '') + (q.list ? ', a list separated by commas' : ''), errId: 'kt-perr-' + id,
       onRange: function (e) { self._setParam(id, e.target.value); },
       onNumType: function (e) { var d = Object.assign({}, self._st().numDraft || {}); d[id] = e.target.value; self.setState({ numDraft: d }); },
-      onNumKey: function (e) { if (e.key === 'Enter') commit(); if (e.key === 'Escape') { var d = Object.assign({}, self._st().numDraft || {}); delete d[id]; self.setState({ numDraft: d }); } },
-      onNumCommit: function () { commit(); },
-      opts: (q.options || []).map(function (o) { return { label: o.label, on: v === o.v ? 'true' : 'false', pick: function () { self._setParam(id, o.v); } }; }),
-      boolOn: v ? 'true' : 'false', boolLabel: v ? 'On' : 'Off', toggle: function () { self._setParam(id, !v); }, dis: run };
-    function commit() { var d = Object.assign({}, self._st().numDraft || {}); if (d[id] === undefined) return; var raw = d[id]; delete d[id]; self.setState({ numDraft: d }); self._setParam(id, raw); } }); }
+      onNumKey: function (e) { if (e.key === 'Enter') self._commitTyped(id); if (e.key === 'Escape') { var d = Object.assign({}, self._st().numDraft || {}), E2 = Object.assign({}, self._st().numErr || {}); delete d[id]; delete E2[id]; self.setState({ numDraft: d, numErr: E2 }); } },
+      onNumCommit: function () { self._commitTyped(id); },
+      opts: (q.options || []).map(function (o) { return { label: o.label, on: self._eq(v, o.v) ? 'true' : 'false', pick: function () { var E2 = Object.assign({}, self._st().numErr || {}), d = Object.assign({}, self._st().numDraft || {}); delete E2[id]; delete d[id]; self.setState({ numErr: E2, numDraft: d }); self._setParam(id, o.v); } }; }),
+      boolOn: v ? 'true' : 'false', boolLabel: v ? 'On' : 'Off', toggle: function () { self._setParam(id, !v); }, dis: run }; }); }
+// the typed value: checked against kind, range and (when declared) the step; refused in place with the reason
+_numText(q, v) { return q.list ? (v || []).join(', ') : String(v); }
+_checkTyped(q, raw) { var parts = q.list ? String(raw).split(',') : [String(raw)], out = [], unit = q.unit ? ' ' + q.unit : '';
+  if (q.list && !String(raw).trim()) return { err: 'Type at least one value, separated by commas.' };
+  for (var i = 0; i < parts.length; i++) { var t = parts[i].trim(), x = Number(t), what = q.list ? 'Item ' + (i + 1) + ' (' + t + ')' : t;
+    if (t === '' || !isFinite(x)) return { err: (q.list ? what + ' is' : '\u201c' + t + '\u201d is') + ' not a number.' };
+    if (q.kind === 'int' && Math.round(x) !== x) return { err: what + (q.list ? ' is' : ' is') + ' not a whole number.' };
+    if (x < q.range[0] || x > q.range[1]) return { err: what + ' is outside ' + q.range[0] + ' to ' + q.range[1] + unit + '.' };
+    if (q.stepOnly && q.step && Math.abs((x - q.range[0]) / q.step - Math.round((x - q.range[0]) / q.step)) > 1e-9) return { err: what + ' is not a multiple of ' + q.step + unit + ' from ' + q.range[0] + '.' };
+    out.push(x); }
+  return { v: q.list ? out : out[0] }; }
+_commitTyped(id) { var s = this._st(), d = Object.assign({}, s.numDraft || {}), E2 = Object.assign({}, s.numErr || {}); if (d[id] === undefined) return; var q = this._par(id), r = this._checkTyped(q, d[id]);
+  if (r.err) { E2[id] = r.err; this.setState({ numErr: E2 }); return false; }
+  delete d[id]; delete E2[id]; this.setState({ numDraft: d, numErr: E2 }); this._setParam(id, r.v); return true; }
 _resetParams(ids) { var P = Object.assign({}, this._st().params || {}), self = this; ids.forEach(function (id) { var d = self._par(id).default; P[id] = Array.isArray(d) ? d.slice() : d; }); this.setState({ params: P, numDraft: {} }); }
 // ------------------------------------------------------------------ popovers aligned to their buttons
 _openPop(kind, pid) { var s = this._st(); if (s.pop && s.pop.kind === kind && s.pop.panel === pid) { this._closePop(); return; } this._popFrom = { kind: kind, panel: pid }; this.setState({ pop: { kind: kind, panel: pid }, setOn: false, rp: false }); }
@@ -349,11 +369,11 @@ _size(pid) { if (this._lpSize && this._lpSize[pid] && !(this._cv && this._cv[pid
   return { w: Math.round(q.w - 2 * G.pad - 2), h: Math.round(q.h - 2 * G.pad - 2 - G.head - (p.nav ? G.navF : 0) - (p.legend ? G.legend : 0)) }; }
 _drawAll(fast) { var self = this; (this._lay || { panels: [] }).panels.forEach(function (q) { self._drawPanel(q.id, fast); self._drawNav(q.id); }); (this._openCv || []).forEach(function (k) { self._drawPanel(k, fast); }); }
 _viewSpec(pid) { var p = this._P(pid); if (!p.view || (p.step && !(p.step in this._results()))) return null; var S = this._S(pid), sp = this._cb(p.view, [S], null, pid + '.view'); if (!sp || !sp.comps || !sp.pts) return null; var s = this._st();
-  sp.sel = S.sel; sp.hov = s.hov; sp.revealing = S.playing || S.scrubbed; if (sp.play === undefined) sp.play = S.play; if (sp.win === undefined && S.time && p.timeLink !== false) sp.win = [S.time.a, S.time.b]; return sp; }
+  sp.sel = S.sel; sp.hov = s.hov; sp.revealing = S.playing || S.scrubbed; if ((sp.paths || []).some(function (pa) { return pa.reveal; })) { var rm = this._viewVal(pid, 'reveal'); if (rm === 'trail' || rm === 'shadow') sp.revealMode = rm; } if (sp.play === undefined) sp.play = S.play; if (sp.win === undefined && S.time && p.timeLink !== false) sp.win = [S.time.a, S.time.b]; return sp; }
 _cam(pid) { var s = this._st(), p = this._P(pid), V = this._lib().V, dim = this._dim(pid), c = (this._camLive && this._camLive[pid]) || (s.cams && s.cams[pid] && s.cams[pid][dim]); return c ? Object.assign({}, c, { dim: dim, ax: this._axes(pid) }) : V.defCam(dim, this._axes(pid)); }
 _dim(pid) { var s = this._st(), p = this._P(pid); return (s.dims && s.dims[pid]) || p.dim || 2; }
 _axes(pid) { var s = this._st(), p = this._P(pid), m = s.more && s.more[pid]; var d = p.axes || [0, 1, 2]; return [m && m.ax0 !== undefined ? m.ax0 : d[0], m && m.ax1 !== undefined ? m.ax1 : d[1], m && m.ax2 !== undefined ? m.ax2 : d[2]]; }
-_drawPanel(pid, fast) { var el = this._cv && this._cv[pid]; if (!el || !el.getContext) return; var p = this._P(pid), sz = this._size(pid), d = this._dpr();
+_drawPanel(pid, fast) { var el = this._cv && this._cv[pid]; if (!el || !el.getContext || (el.__ktPid !== undefined && el.__ktPid !== pid)) return; var p = this._P(pid), sz = this._size(pid), d = this._dpr();
   if (sz.w < 4 || sz.h < 4) return;
   if (el.width !== Math.round(sz.w * d) || el.height !== Math.round(sz.h * d)) { el.width = Math.round(sz.w * d); el.height = Math.round(sz.h * d); }
   var ctx = el.getContext('2d'), S = this._S(pid), C = S.C; ctx.setTransform(d, 0, 0, d, 0, 0); ctx.clearRect(0, 0, sz.w, sz.h); ctx.kitAxes = [];
@@ -415,7 +435,7 @@ _commitCam(pid) { var s = this._st(), c = this._camLive && this._camLive[pid]; i
 _resetCam(pid) { var s = this._st(), cams = JSON.parse(JSON.stringify(s.cams || {})); if (cams[pid]) delete cams[pid][this._dim(pid)]; if (this._camLive) delete this._camLive[pid]; this.setState({ cams: cams }); }
 _wheel(pid) { var self = this; return function (e) { var p = self._P(pid); if (p && !p.view && p.contentHeight) { if (self._scrollBy(pid, e.deltaY) && e.preventDefault) e.preventDefault(); return; } if (!p || !p.view) return; if (e.preventDefault) e.preventDefault(); var el = self._cv[pid], r = el.getBoundingClientRect();
   var c = self._lib().V.wheel(self._cam(pid), e.clientX - r.left, e.clientY - r.top, e.deltaY, self._size(pid)); self._camLive = self._camLive || {}; self._camLive[pid] = c; self._drawPanel(pid, true);
-  var H = self._host(); if (self._wt) H.timer.clear(self._wt); self._wt = H.timer.set(function () { self._commitCam(pid); }, 250); }; }
+  var H = self._host(); self._wtBy = self._wtBy || {}; if (self._wtBy[pid]) H.timer.clear(self._wtBy[pid]); self._wtBy[pid] = H.timer.set(function () { self._wtBy[pid] = null; self._commitCam(pid); }, 250); }; }
 _panelKey(pid, e) { var k = e.key, s = this._st(), it = this._items(pid), p = this._P(pid);
   if (p.contentHeight && (k === 'PageDown' || k === 'PageUp' || k === 'Home' || k === 'End')) { var hh = this._size(pid).h; this._scrollBy(pid, k === 'PageDown' ? hh * 0.9 : k === 'PageUp' ? -hh * 0.9 : k === 'Home' ? -1e9 : 1e9); if (e.preventDefault) e.preventDefault(); return; }
   if (k === 'ArrowRight' || k === 'ArrowDown' || k === 'ArrowLeft' || k === 'ArrowUp') { if (!it.length) return; var cur = s.tipP === pid ? it.map(function (q) { return q.id; }).indexOf(s.tipId) : -1, n = (cur + (k === 'ArrowRight' || k === 'ArrowDown' ? 1 : -1) + it.length) % it.length;
@@ -459,9 +479,10 @@ _navWheel(pid) { var self = this; return function (e) { if (e.preventDefault) e.
 _togglePlay() { if (!this._motion()) return; this.setState({ playing: !this._st().playing, play: this._playT() }); }
 // ------------------------------------------------------------------ refs
 _cvRef(pid) { var self = this; this._CR = this._CR || {}; if (this._CR[pid]) return this._CR[pid];
-  this._CR[pid] = function (el) { self._cv = self._cv || {}; if (el) { self._cv[pid] = el; if (el.addEventListener) el.addEventListener('wheel', self._wheel(pid), { passive: false }); self._drawPanel(pid); } else delete self._cv[pid]; }; return this._CR[pid]; }
+  // D-243 point 3: the runtime may hand a canvas element to another panel (positional reuse); its wheel listener is replaced, never added to
+  this._CR[pid] = function (el) { self._cv = self._cv || {}; if (el) { self._cv[pid] = el; el.__ktPid = pid; if (el.addEventListener) { if (el.__ktWheel) el.removeEventListener('wheel', el.__ktWheel); el.__ktWheel = self._wheel(pid); el.addEventListener('wheel', el.__ktWheel, { passive: false }); } self._drawPanel(pid); } else { var o = self._cv[pid]; if (o && (o.__ktPid !== pid || o.isConnected === false)) delete self._cv[pid]; } }; return this._CR[pid]; }
 _nvRef(pid) { var self = this; this._NR = this._NR || {}; if (this._NR[pid]) return this._NR[pid];
-  this._NR[pid] = function (el) { self._nv = self._nv || {}; if (el) { self._nv[pid] = el; if (el.addEventListener) el.addEventListener('wheel', self._navWheel(pid), { passive: false }); self._drawNav(pid); } else delete self._nv[pid]; }; return this._NR[pid]; }
+  this._NR[pid] = function (el) { self._nv = self._nv || {}; if (el) { self._nv[pid] = el; el.__ktPid = pid; if (el.addEventListener) { if (el.__ktWheel) el.removeEventListener('wheel', el.__ktWheel); el.__ktWheel = self._navWheel(pid); el.addEventListener('wheel', el.__ktWheel, { passive: false }); } self._drawNav(pid); } else { var o = self._nv[pid]; if (o && (o.__ktPid !== pid || o.isConnected === false)) delete self._nv[pid]; } }; return this._NR[pid]; }
 _spRef(k) { var self = this; this._SR = this._SR || {}; if (this._SR[k]) return this._SR[k];
   this._SR[k] = function (el) { self._spins = self._spins || {}; if (el) { self._spins[k] = el; self._spinAll(0); } else delete self._spins[k]; }; return this._SR[k]; }
 // ------------------------------------------------------------------ tours (shared/tour_rt.js)
@@ -549,7 +570,8 @@ renderVals() {
     return { tour: 'step-' + st.id, name: st.name, note: note, on: on ? 'true' : 'false', dis: dis, title: dependents.length ? 'Needed by \u201c' + dependents[0].name + '\u201d' : note, box: 'kt-box' + (on ? ' on' : ''), mark: on ? '\u2713' : '',
       pick: function () { var R0 = Object.assign({}, s.runSel || {}); self._steps().forEach(function (o) { if (R0[o.id] === undefined) R0[o.id] = RS.chosen[o.id]; }); R0[st.id] = !on; self.setState({ runSel: R0 }); } }; });
   var stepGroups = this._stepGroupVals(rpSteps);
-  var rpGroups = this._steps().filter(function (st) { return RS.chosen[st.id]; }).map(function (st) { var ids = self._stepParams(st.id); return { tour: 'grp-' + st.id, name: st.name, rows: self._parRows(ids) }; }).filter(function (g) { return g.rows.length; });
+  // D-243 point 1: a parameter once, under the first chosen step in run order that uses it (by its configuration key)
+  var seenKey = {}, rpGroups = this._steps().filter(function (st) { return RS.chosen[st.id]; }).map(function (st) { var ids = self._stepParams(st.id).filter(function (pid) { var k = self._par(pid).key; if (seenKey[k]) return false; seenKey[k] = true; return true; }); return { tour: 'grp-' + st.id, name: st.name, rows: self._parRows(ids) }; }).filter(function (g) { return g.rows.length; });
   var rpProbs = probs.map(function (q, i) { var open = s.probOpen === q.id; return { tour: 'prob-' + q.id, open: open ? 'true' : 'false', toggle: function () { self.setState({ probOpen: open ? null : q.id }); }, sev: q.severity === 'refuse' ? 'cannot be written' : 'advice', sevCls: 'kt-sev ' + (q.severity === 'refuse' ? 'kt-refuse' : 'kt-advice'), name: q.name, line: q.line || '', what: q.what || '',
     hasCause: !!q.cause, cause: q.cause ? self._par(q.cause).name : '', goCause: function () { self.setState({ rp: true }); self._refocus('#kt-par-' + q.cause + ' input, #kt-par-' + q.cause + ' button'); }, why: q.why || '',
     fixes: (q.fixes || []).map(function (f) { return { label: f.label, hasDo: !!f.patch, text: !f.patch, apply: function () { var P = Object.assign({}, s.params || {}); Object.keys(f.patch || {}).forEach(function (k) { P[k] = self._clamp(self._par(k), f.patch[k]); }); self.setState({ params: P }); } }; }) }; });
@@ -618,6 +640,9 @@ renderVals() {
     coachX: Math.max(8, Math.min(vw - 330, ring.x + ring.w + 12 > vw - 330 ? ring.x - 332 : ring.x + ring.w + 12)), coachY: Math.max(G.top + 4, Math.min(vh - 260, ring.y)), coachH: 300 }; }
 _moreRows(pid) { var p = this._P(pid), s = this._st(), self = this, S = this._S(pid), rows = [];
   (p.more || []).filter(function (m) { return (m.min || 0) <= self._li(); }).forEach(function (m) { rows.push({ tour: 'more-' + pid + '-' + m.id, name: m.name, opts: m.options.map(function (o) { var dis = !!(o.dis && self._cb(o.dis, [S], false, pid + '.more.' + m.id)); return { label: o.label, on: S.view[m.id] === o.v ? 'true' : 'false', dis: dis, title: dis ? (o.title || 'Not available') : o.label, pick: function () { if (dis) return; self.kitSetView(pid, m.id, o.v); } }; }) }); });
+  var spR = p.view ? this._viewSpec(pid) : null;
+  if (spR && (spR.paths || []).some(function (pa) { return pa.reveal; }) && !this._moreOpt(pid, 'reveal')) { var cur = this._lib().V.revealMode(spR.paths.filter(function (pa) { return pa.reveal; })[0], spR);
+    rows.push({ tour: 'more-' + pid + '-reveal', name: 'Path while playing', opts: [['shadow', 'Shadow'], ['trail', 'Trail']].map(function (o) { return { label: o[1], on: cur === o[0] ? 'true' : 'false', dis: false, title: o[0] === 'shadow' ? 'The whole path quiet, the recent part strong' : 'The marker and a trail that fades out', pick: function () { var M = JSON.parse(JSON.stringify(self._st().more || {})); M[pid] = M[pid] || {}; M[pid].reveal = o[0]; self.setState({ more: M }); } }; }) }); }
   if (p.view && this._viewSpec(pid)) { var sp = this._viewSpec(pid), nComp = sp.comps.length, ax = this._axes(pid), dim = this._dim(pid);
     ['Horizontal axis', 'Vertical axis', 'Depth axis'].slice(0, dim === 1 ? 1 : dim).forEach(function (nm, k) { if (nComp <= dim) return;
       rows.push({ tour: 'more-' + pid + '-ax' + k, name: dim === 3 && k === 2 ? 'Up axis' : dim === 3 && k === 1 ? 'Depth axis' : nm, opts: sp.comps.map(function (c, ci) { return { label: c, on: ax[k] === ci ? 'true' : 'false', dis: false, title: c, pick: function () { var M = JSON.parse(JSON.stringify(s.more || {})); M[pid] = M[pid] || {}; var cur = self._axes(pid), j = cur.indexOf(ci); if (j >= 0 && j !== k) M[pid]['ax' + j] = cur[k]; M[pid]['ax' + k] = ci; self.setState({ more: M }); } }; }) }); }); }

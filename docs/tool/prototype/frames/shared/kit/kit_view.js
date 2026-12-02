@@ -18,6 +18,8 @@
 //   paths?: [{c: [[..]], t: [..], name, color: 'time' | '#hex'}], play?: t, tail?: seconds, win?: [a, b], sel: {id: true}, hov: id, key: string }
 function kitView(D) {
   var V = {}, cache = {};
+  // the reveal mode: the user's choice (spec.revealMode), else the path's own ('trail' or 'hide' -> trail; 'shadow', 'dim', true -> shadow)
+  V.revealMode = function (pa, spec) { var m = spec.revealMode || pa.reveal; return m === 'trail' || m === 'hide' ? 'trail' : 'shadow'; };
   V.defCam = function (dim, ax) { return { dim: dim, ax: (ax || [0, 1, 2]).slice(), z: 1, px: 0, py: 0, yaw: 0.62, pitch: 0.42 }; };
   V.isDefault = function (cam) { return Math.abs(cam.z - 1) < 1e-6 && !cam.px && !cam.py && Math.abs(cam.yaw - 0.62) < 1e-6 && Math.abs(cam.pitch - 0.42) < 1e-6; };
   V.axisName = function (spec, i) { var h = spec.held && spec.held[i]; return (spec.comps[i] || ('component ' + (i + 1))) + (typeof h === 'number' ? ' \u00b7 ' + (100 * h).toFixed(h < 0.1 ? 1 : 0) + ' %' : ''); };
@@ -97,11 +99,11 @@ function kitView(D) {
   V.clear = function () { cache = {}; };
   // ---------------------------------------------------------------- drawing
   V.draw = function (ctx, size, spec, cam, S) {
-    var C = S.C, R = ranges(spec), ax = cam.ax, out = { proj: [], hits: [], dim: cam.dim };
+    var C = S.C, R = ranges(spec), ax = cam.ax, out = { proj: [], hits: [], dim: cam.dim }; spec._segs = 0;
     if (cam.dim === 1) draw1(ctx, size, spec, cam, S, R, out);
     else if (cam.dim === 2) draw2(ctx, size, spec, cam, S, R, out);
     else draw3(ctx, size, spec, cam, S, R, out);
-    return out;
+    out.pathSegs = spec._segs; return out;
   };
   function ptStyle(spec, p, C) {
     var inWin = !spec.win || p.t0 === undefined || (p.t1 >= spec.win[0] && p.t0 <= spec.win[1]);
@@ -112,15 +114,19 @@ function kitView(D) {
   // a path coloured by time (the sequential ramp) or by its colour, drawn up to the playback time with a fading tail
   function path(ctx, pa, P, spec, C) {
     var n = pa.c.length, t = spec.play, tail = spec.tail, tmin = pa.t[0], tmax = pa.t[n - 1], i, hasT = typeof t === 'number';
-    ctx.lineWidth = 1.6; ctx.lineCap = 'round';
-    // the whole path, quiet; the stretch of the last `tail` seconds before the playback time, strong
-    var rev = pa.reveal && hasT && spec.revealing ? (pa.reveal === 'dim' ? 'dim' : 'hide') : null;   // added 2026-12-02 (3)
-    for (i = 1; i < n; i++) { var tt = pa.t[i], a = 0.38;
-      if (rev && tt > t) { if (rev === 'hide') continue; a = 0.1; }
-      else if (hasT && tail && tt <= t && tt >= t - tail) a = 0.45 + 0.55 * (1 - (t - tt) / tail);
+    ctx.lineWidth = pa.width || 1.6; ctx.lineCap = 'round';
+    // D-244: while playing or once the playback time was moved, a path with `reveal` is drawn in the mode the user chose
+    // ('shadow': the whole window's path quiet, the recent `tail` strong, the marker; 'trail': the marker and a trail that
+    // fades out, nothing else); at rest the whole path as before. The axes' range is always the whole path's.
+    var mode = pa.reveal && hasT && spec.revealing ? V.revealMode(pa, spec) : null, drawn = 0;
+    for (i = 1; i < n; i++) { var tt = pa.t[i], a = 0.38, inTail = hasT && tail && tt <= t && tt >= t - tail;
+      if (mode === 'trail') { if (!inTail) continue; a = 0.1 + 0.9 * (1 - (t - tt) / tail); }
+      else if (mode === 'shadow' && tt > t) a = 0.22;
+      else if (inTail) a = 0.45 + 0.55 * (1 - (t - tt) / tail);
       if (spec.win && (tt < spec.win[0] || pa.t[i - 1] > spec.win[1])) a *= 0.35;
       ctx.globalAlpha = a; ctx.strokeStyle = pa.color === 'time' ? C.seq(0.3 + 0.7 * (tt - tmin) / Math.max(1e-9, tmax - tmin)) : pa.color;
-      var p0 = P(pa.c[i - 1]), p1 = P(pa.c[i]); ctx.beginPath(); ctx.moveTo(p0.x, p0.y); ctx.lineTo(p1.x, p1.y); ctx.stroke(); }
+      var p0 = P(pa.c[i - 1]), p1 = P(pa.c[i]); ctx.beginPath(); ctx.moveTo(p0.x, p0.y); ctx.lineTo(p1.x, p1.y); ctx.stroke(); drawn++; }
+    spec._segs = (spec._segs || 0) + (pa.reveal ? drawn : 0);
     ctx.globalAlpha = 1;
     if (hasT && pa.marker !== false && t >= tmin && t <= tmax) { var k = 0; while (k < n - 2 && pa.t[k + 1] < t) k++; var f = (t - pa.t[k]) / Math.max(1e-9, pa.t[k + 1] - pa.t[k]);
       var c = pa.c[k].map(function (v, q) { return v + f * (pa.c[k + 1][q] - v); }), m = P(c);

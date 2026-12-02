@@ -59,7 +59,8 @@ function load(path, opts) {
   F.dashes = [];
   F.canvas = function (w, h) { const t = { kitAxes: [] }; const ctx = new Proxy(t, { get(o, k) { if (k in o) return o[k]; if (k === 'measureText') return s => ({ width: 6 * String(s).length });
       if (k === 'setLineDash') return a => { if (a && a.length) F.dashes.push(a); }; if (k === 'createLinearGradient') return () => ({ addColorStop() {} }); return () => {}; }, set(o, k, v) { o[k] = v; return true; } });
-    return { width: 0, height: 0, getContext: () => ctx, ctx, getBoundingClientRect: () => ({ left: 0, top: 0, width: w || 600, height: h || 300 }), parentElement: { getBoundingClientRect: () => ({ left: 0, top: 0, width: w || 600, height: h || 300 }) }, addEventListener() {}, removeEventListener() {} }; };
+    const ls = {}; return { width: 0, height: 0, getContext: () => ctx, ctx, ls, getBoundingClientRect: () => ({ left: 0, top: 0, width: w || 600, height: h || 300 }), parentElement: { getBoundingClientRect: () => ({ left: 0, top: 0, width: w || 600, height: h || 300 }) },
+      addEventListener(t, f) { (ls[t] = ls[t] || []).push(f); }, removeEventListener(t, f) { ls[t] = (ls[t] || []).filter(x => x !== f); }, fire(t, e) { (ls[t] || []).slice().forEach(f => f(e)); } }; };
   F.mk = function (props) { const q = [], frames = []; let id = 0, now = 0;
     const c = new F.Component(Object.assign({}, props || {}));
     c._hostExtra = { timer: { set(f, ms) { q.push({ id: ++id, f, at: now + (ms || 0) }); return id; }, clear(i) { const k = q.findIndex(x => x.id === i); if (k >= 0) q.splice(k, 1); } }, raf: f => { frames.push(f); return frames.length; }, caf: () => {} };
@@ -107,7 +108,8 @@ function all(F) {
   panels.forEach(p => { const st = c2._status(p.id); if (p.step) need(st && (st.kind === 'notrun' || st.kind === 'needs'), 'GD5: ' + p.id + ' is "not run" (or needs something) before a run: ' + (st && st.kind)); });
   // GD3 information before a run: no "This result"
   panels.forEach(p => { const parts = c2._infoParts(p.id).map(q => q.head); if (p.step) need(parts[0] !== 'This result', 'GD3: ' + p.id + ' has no "This result" before a run');
-    need(parts.slice(-3).join('|') === 'What it is|How to read it|Sources', 'GD3: ' + p.id + ' parts in order, Sources last: ' + parts); });
+    const lit = (p.info && p.info.sources || []).filter(q => ['kb', 'full', 'abstract', 'preprint'].indexOf(q.tag) >= 0).length;
+    need(parts.slice(lit ? -3 : -2).join('|') === (lit ? 'What it is|How to read it|Sources' : 'What it is|How to read it'), 'GD3/D-243: ' + p.id + ' parts in order, Sources last and only with literature: ' + parts); });
   // GD5 the spiral on every panel that will change
   const runList = c2._runList(); c2._runGo(); let Rr = F.render(c2, 'running');
   need(!!c2._running(), 'GD6: Run starts a run on this computer');
@@ -119,7 +121,7 @@ function all(F) {
   panels.forEach(p => { if (p.step && p.info && p.info.result && p.step in c2._results()) need(c2._infoParts(p.id)[0].head === 'This result', 'GD3: ' + p.id + ' "This result" after the run'); });
   // GD3 in every layer: four parts, the depth by layer
   ['guided', 'standard', 'expert', 'author'].forEach((ly, li) => { c2.setState({ layer: ly }); panels.forEach(p => { if ((p.min || 0) > li) return; const P = c2._infoParts(p.id), heads = P.map(q => q.head);
-    need(heads.length >= 3 && heads[heads.length - 1] === 'Sources', 'GD3: ' + ly + ' ' + p.id + ' information in its parts');
+    need(heads.length >= 2 && heads.indexOf('What it is') >= 0 && heads.indexOf('How to read it') >= 0, 'GD3: ' + ly + ' ' + p.id + ' information in its parts');
     const what = P.filter(q => q.head === 'What it is')[0].paras.length; if (li >= 2 && p.info && (p.info.estimator || p.info.code || p.info.keys)) need(what >= 2, 'GD3: ' + ly + ' adds the estimator, the function and the keys (' + p.id + ')');
     if (li === 0) need(P.filter(q => q.head === 'What it is')[0].paras.every(q => q.cls !== 'kt-code'), 'GD3: Guided in plain words (' + p.id + ')'); }); });
   c2.setState({ layer: 'guided' });
@@ -219,6 +221,7 @@ function all(F) {
   sweep(F);
   fields(F);
   playback(F);
+  review243(F);
 }
 // ------------------------------------------------------------------ added 2026-12-02 (2): the contract's "GD2 / GD5 extended" and items 7 to 11
 function extended(F) {
@@ -375,7 +378,12 @@ function playback(F) {
   // I: reveal hides or dims the path after the playback time; the range stays the whole path's
   Lay.panels.filter(p => p.view).forEach(p => { const cc = F.mk({}); F.render(cc); cc._runGo(); cc._flush(); const sp0 = cc._viewSpec(p.id); if (!sp0 || !(sp0.paths || []).some(pa => pa.reveal)) return;
     const R0 = JSON.stringify(cc._lib().V.ranges(sp0)); cc.setState({ play: cc._time().a + 5 }); const sp1 = cc._viewSpec(p.id); need(sp1.revealing, 'I: scrubbing reveals the path up to the playback time');
-    need(JSON.stringify(cc._lib().V.ranges(sp1)) === R0, 'I: the axes\' range stays that of the whole path'); });
+    need(JSON.stringify(cc._lib().V.ranges(sp1)) === R0, 'I: the axes\' range stays that of the whole path');
+    // D-244: two modes, a view choice; trail draws only the recent stretch, shadow the whole path; width from the layout
+    const row = cc._moreRows(p.id).filter(r => r.tour === 'more-' + p.id + '-reveal')[0]; need(row && row.opts.length === 2, 'D-244: the reveal mode is a view choice of ' + p.id);
+    const segs = {}; [1, 2, 3].filter(d => !p.dims || p.dims.indexOf(d) >= 0).forEach(d => { const D2 = {}; D2[p.id] = d; cc.setState({ dims: D2, zoom: p.id }); ['shadow', 'trail'].forEach((m, i) => { row.opts[i].pick(); F.render(cc, 'reveal ' + m + ' ' + d + 'D'); const sp = cc._viewSpec(p.id);
+      need(sp.revealMode === m && JSON.stringify(cc._lib().V.ranges(sp)) === R0, 'D-244: ' + m + ' in ' + d + 'D, axes fixed to the whole path'); if (d > 1) segs[m + d] = (cc._proj[p.id] || {}).pathSegs || 0; }); });
+    [2, 3].forEach(d => { if (segs['shadow' + d] !== undefined) need(segs['trail' + d] < segs['shadow' + d] && segs['trail' + d] > 0, 'D-244: trail draws only the recent stretch in ' + d + 'D (' + segs['trail' + d] + ' of ' + segs['shadow' + d] + ' segments)'); }); });
   // K: two companions never clip the expanded panel's head, at the three sizes
   const W0 = innerWidth, H0 = innerHeight;
   [[1440, 900], [1280, 800], [1100, 760]].forEach(([w, h]) => { global.innerWidth = w; global.innerHeight = h;
@@ -385,5 +393,48 @@ function playback(F) {
       need(cs.every((a, i) => cs.every((b, j) => i >= j || a.x + a.w <= b.x + 0.5 || b.x + b.w <= a.x + 0.5 || a.y + a.h <= b.y + 0.5 || b.y + b.h <= a.y + 0.5)), 'K: companions do not overlap at ' + w); }); });
   global.innerWidth = W0; global.innerHeight = H0;
 }
+// ------------------------------------------------------------------ added 2026-12-02 (5): D-243 points 1 to 4
+function review243(F) {
+  const need = F.need, c0 = F.mk({}); F.render(c0); const Lay = L(c0), LIT = ['kb', 'full', 'abstract', 'preprint'];
+  // 1. a parameter once in the Run panel, by its key, whatever is chosen
+  const steps = Lay.steps || [], combos = [steps.map(s => s.id)].concat(steps.map(s => [s.id]));
+  combos.forEach(ch => { const c = F.mk({}); F.render(c); const sel = {}; steps.forEach(s => sel[s.id] = ch.indexOf(s.id) >= 0); c.setState({ runSel: sel, rp: true });
+    const keys = [].concat(...c.renderVals().rpGroups.map(g => g.rows.map(r => r.key))); need(new Set(keys).size === keys.length, 'D-243.1: no key twice in the Run panel with ' + ch + ': ' + keys);
+    const all = new Set([].concat(...c._runList().map(id => c._stepParams(id).map(p => c._par(p).key)))); need(keys.length === all.size, 'D-243.1: every parameter of the chosen steps listed once'); });
+  // 2. a typed value for every int and float
+  Lay.params.filter(q => q.kind === 'int' || q.kind === 'float').forEach(q => { need(Array.isArray(q.range) && q.range.length === 2 && q.range[0] < q.range[1], 'D-243.2: ' + q.id + ' declares a range');
+    const c = F.mk({}); F.render(c); const row = () => c._parRows([q.id])[0], v0 = c._params()[q.id];
+    need(row().isNum && row().numAria && !!row().numText, 'D-243.2: ' + q.id + ' has its typed field, labelled');
+    function type(t) { row().onNumType({ target: { value: t } }); row().onNumCommit(); }
+    const lo = q.range[0], hi = q.range[1], inside = q.kind === 'int' ? Math.round((lo + hi) / 2) : +(lo + (hi - lo) * 0.37).toFixed(4), off = (q.options || []).some(o => c._eq(o.v, q.list ? [inside] : inside)) ? (q.kind === 'int' ? Math.min(hi, inside + 1) : +(inside + (hi - lo) * 0.01).toFixed(4)) : inside;
+    if (!q.stepOnly) { type(q.list ? off + ', ' + lo : String(off)); need(c._eq(c._params()[q.id], q.list ? [off, lo] : off) && !row().hasErr, 'D-243.2: a valid value typed (' + off + ')');
+      if ((q.options || []).length) need(row().opts.every(o => o.on === 'false'), 'D-243.2: an off-chip value leaves no chip pressed'); }
+    const before = c._params()[q.id];
+    type(String(hi + (hi - lo))); need(c._eq(c._params()[q.id], before) && /outside/.test(row().err), 'D-243.2: out of range refused in place: ' + row().err);
+    type('abc'); need(c._eq(c._params()[q.id], before) && /not a number/.test(row().err), 'D-243.2: a non-number refused: ' + row().err);
+    if (q.kind === 'int') { type(String(lo + 0.5)); need(c._eq(c._params()[q.id], before) && /whole number/.test(row().err), 'D-243.2: a non-integer refused for an int'); }
+    if (q.list) { type(lo + ', x'); need(/Item 2/.test(row().err), 'D-243.2: a list checked item by item: ' + row().err); type(' '); need(row().hasErr, 'D-243.2: an empty list refused'); }
+    if ((q.options || []).length) { row().opts[0].pick(); need(!row().hasErr && c._eq(c._params()[q.id], q.options[0].v), 'D-243.2: a chip still sets the value and clears the message'); } });
+  // 3. every view is its own: drag, wheel and orbit one, the others' views and drawings unchanged; also when the runtime hands a canvas to another panel
+  const vp = Lay.panels.filter(p => p.view).map(p => p.id);
+  (Lay.presets || []).forEach(pr => { const c = F.mk({ layer: 'author' }); c.setState({ layer: 'author' }); F.render(c); c._runGo(); c._flush(); c._applyPreset(pr.id); F.render(c);
+    const on = c._lay.panels.map(q => q.id).filter(id => vp.indexOf(id) >= 0); if (on.length < 2) return;
+    [2, 3].forEach(d => { const D2 = {}; on.forEach(id => { if (!c._P(id).dims || c._P(id).dims.indexOf(d) >= 0) D2[id] = d; }); c.setState({ dims: D2, cams: {} }); F.render(c);
+      on.forEach(a => { const snap = {}; on.forEach(b => snap[b] = JSON.stringify(c._cam(b)) + JSON.stringify(((c._proj[b] || {}).proj || []).slice(0, 4)));
+        const ev = c._evts(a); ev.down({ clientX: 100, clientY: 100, button: 0 }); ev.move({ clientX: 140, clientY: 120 }); ev.up({ clientX: 140, clientY: 120 }); c._cv[a].fire('wheel', { deltaY: -240, clientX: 120, clientY: 90, preventDefault() {} }); c._flush(); F.render(c);
+        need(JSON.stringify(c._cam(a)) + JSON.stringify(((c._proj[a] || {}).proj || []).slice(0, 4)) !== snap[a], 'D-243.3: ' + pr.id + ' ' + a + ' ' + d + 'D moves');
+        on.forEach(b => { if (b !== a) need(JSON.stringify(c._cam(b)) + JSON.stringify(((c._proj[b] || {}).proj || []).slice(0, 4)) === snap[b], 'D-243.3: ' + pr.id + ' ' + d + 'D: moving ' + a + ' leaves ' + b + ' unchanged'); });
+        c.setState({ cams: {} }); F.render(c); }); });
+    // the runtime reuses canvas elements by position: give b the element a had, then wheel it: only b moves
+    const a = on[0], b = on[1], el = c._cv[a]; c.setState({ cams: {} }); F.render(c); c._cvRef(b)(el); const sa = JSON.stringify(c._cam(a)), sb = JSON.stringify(c._cam(b));
+    el.fire('wheel', { deltaY: -240, clientX: 120, clientY: 90, preventDefault() {} }); c._flush();
+    need(JSON.stringify(c._cam(a)) === sa && JSON.stringify(c._cam(b)) !== sb, 'D-243.3: ' + pr.id + ': a canvas handed from ' + a + ' to ' + b + ' moves ' + b + ' alone'); });
+  // 4. sources: literature only, plain, the DOI as a link; no part without one
+  Lay.panels.forEach(p => { const c = F.mk({}); F.render(c); c._runGo(); c._flush(); const parts = c._infoParts(p.id), src = parts.filter(q => q.head === 'Sources')[0], lit = (p.info && p.info.sources || []).filter(q => LIT.indexOf(q.tag) >= 0);
+    need(!!src === lit.length > 0, 'D-243.4: ' + p.id + ' has a Sources part exactly when it has a literature reference');
+    if (src) { need(src.srcs.length === lit.length && src.srcs.every(x => !('tag' in x) || x.tag === undefined), 'D-243.4: ' + p.id + ' lists its references plainly, no tag');
+      lit.forEach((q, i) => { if (q.doi) need(/^https:\/\/doi\.org\//.test(src.srcs[i].href), 'D-243.4: the DOI as a link'); }); }
+    (p.info && p.info.sources || []).filter(q => LIT.indexOf(q.tag) < 0).forEach(q => need(!parts.some(pt => (pt.srcs || []).some(x => x.text === q.text)), 'D-243.4: ' + p.id + ' does not show "' + q.text.slice(0, 40) + '"')); });
+}
 function report(F) { console.log((F.fails ? 'FAILED ' : 'ALL PASS ') + (F.n - F.fails) + ' of ' + F.n + ' checks' + (F.fails ? ', ' + F.fails + ' failed' : '')); return F.fails ? 1 : 0; }
-module.exports = { load, all, extended, sweep, fields, playback, report };
+module.exports = { load, all, extended, sweep, fields, playback, review243, report };

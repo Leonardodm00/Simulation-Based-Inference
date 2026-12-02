@@ -220,4 +220,6 @@ sc-if,sc-for{display:contents}
 .kt-lgr{gap:4px}
 .kt-lgr i{width:44px;height:8px;border-radius:2px}
 .kt-speed{flex:none;font-family:@MONO@;font-size:11px;min-height:26px;padding:0 2px;background:transparent;color:var(--ink)}
+.kt-perr{margin:2px 0 0;font-size:11.5px;color:var(--flag)}
+.kt-num[aria-invalid="true"]{border-color:var(--flag)}
 .kt-calm *{transition:none!important;animation:none!important}

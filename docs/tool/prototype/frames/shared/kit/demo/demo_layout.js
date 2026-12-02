@@ -43,15 +43,16 @@ function kitLayout(kit) {
     // GD11 / D-241: the frames' ONE placeholder model (kit/placeholder_model.json, its first six), passed in the data by gen_demo.py
     model: D.model,
     params: [
-      { id: 'bins', name: 'Bins', unit: '', kind: 'int', range: [5, 120], default: 30, step: 1, key: 'demo.intervals.bins' },
+      { id: 'bins', name: 'Bins', unit: '', kind: 'int', range: [5, 120], default: 30, step: 1, options: [{ v: 15, label: '15' }, { v: 30, label: '30' }, { v: 60, label: '60' }], key: 'demo.intervals.bins' },
+      { id: 'factors', name: 'Kernel bandwidths', unit: '\u00d7 median', kind: 'float', list: true, range: [0.05, 20], default: [0.5, 1, 2], options: [{ v: [0.5, 1, 2], label: '0.5 to 2' }, { v: [0.25, 0.5, 1, 2, 4], label: '0.25 to 4' }, { v: [1], label: '1' }], key: 'demo.kernel.factors' },
       { id: 'smooth', name: 'Smoothing width', unit: 's', kind: 'float', range: [0.1, 10], default: 1.0, step: 0.1, key: 'demo.rate.smoothing_s' },
       { id: 'level', name: 'Band level', unit: '', kind: 'choice', options: [{ v: 0.9, label: '90 %' }, { v: 0.95, label: '95 %' }, { v: 0.99, label: '99 %' }], default: 0.95, key: 'demo.rate.band_level' },
       { id: 'excluded', name: 'Excluded by hand', unit: '', kind: 'ids', noun: 'electrodes', noun1: 'electrode', default: [], key: 'demo.probe.excluded' },
       { id: 'standardise', name: 'Standardise the features', unit: '', kind: 'bool', default: true, key: 'demo.embedding.standardise' }],
     steps: [
-      { id: 'summaries', name: 'Summaries', group: 'prep', needs: [], params: ['bins', 'smooth', 'level'], route: 'both', ms: 1600,
+      { id: 'summaries', name: 'Summaries', group: 'prep', needs: [], params: ['bins', 'smooth', 'level', 'factors'], route: 'both', ms: 1600,
         compute: function (P, data, res, ex, subj) { return { hist: histogram(intervals(subj), P.bins), rate: rateCurve(P.smooth, P.level, subj), corr: corr(D.draws) }; } },
-      { id: 'embedding', name: 'Embedding', group: 'an', needs: ['summaries'], params: ['standardise'], route: 'both', ms: 1800,
+      { id: 'embedding', name: 'Embedding', group: 'an', needs: ['summaries'], params: ['standardise', 'factors'], route: 'both', ms: 1800,
         compute: function (P) { return D.pca[P.standardise ? 'std' : 'centred']; } }],
     stepGroups: [{ id: 'prep', name: 'Preprocessing', links: [] }, { id: 'an', name: 'Analysis', links: [{ label: 'Neuronal dynamics', href: 'Dynamics.dc.html' }] }],
     popovers: [
@@ -125,7 +126,7 @@ function kitLayout(kit) {
           what: { plain: 'Each window of each subregion is one point: six summaries of it, reduced to three directions that keep most of their spread. The path follows the windows\u2019 mean through time.', formal: 'X the n x 6 matrix of the features, centred (and standardised); X = U S V^{T}; the scores (U S)_{ik}, k = 1, 2, 3, are the coordinates; the share of variance of component k is lambda_{k} / sum lambda.' },
           read: ['Windows close together have similar summaries; the bursts\u2019 windows separate along the first component.', 'Where the simulated density does not cover the points, the simulator does not produce such windows.', 'Distances along a component that holds little variance mean little.'],
           estimator: 'singular value decomposition (numpy) of the centred features', code: 'demo_data.py pca()', keys: 'embedding.scores, held, sim, path',
-          sources: [{ tag: 'abstract', text: 'Cunningham and Yu 2014, Nat Neurosci, doi:10.1038/nn.3776 (dimensionality reduction of population activity).' }, { tag: 'own', text: 'The demo\u2019s planted features and their simulated cloud.' }] } },
+          sources: [{ tag: 'abstract', text: 'Cunningham JP, Yu BM. Dimensionality reduction for large-scale neural recordings. Nat Neurosci 2014;17:1500-1509.', doi: '10.1038/nn.3776' }, { tag: 'own', text: 'The demo\u2019s planted features and their simulated cloud.' }] } },
       { id: 'corr', title: 'Parameter correlations', shape: 'free', step: 'summaries',
         status: function (S) { var m = S.results.summaries.corr, best = null; for (var i = 0; i < m.length; i++) for (var j = i + 1; j < m.length; j++) if (!best || Math.abs(m[i][j]) > Math.abs(best.r)) best = { i: i, j: j, r: m[i][j] };
           return Math.abs(best.r) > 0.8 ? { kind: 'flag', reason: 'Flagged: ' + S.pname(best.i) + ' and ' + S.pname(best.j) + ' are strongly correlated (r = ' + best.r.toFixed(2) + '): the data constrain a combination of the two rather than each.' } : { kind: 'ok', reason: 'No pair beyond |r| = 0.8.' }; },
@@ -134,7 +135,7 @@ function kitLayout(kit) {
         info: { result: function (S) { var m = S.results.summaries.corr, n = 0; for (var i = 0; i < m.length; i++) for (var j = i + 1; j < m.length; j++) if (Math.abs(m[i][j]) >= 0.5) n++; return n + ' of ' + (m.length * (m.length - 1) / 2) + ' pairs have |r| of 0.5 or more.'; },
           what: { plain: 'How strongly each pair of the model\u2019s parameters moves together across the posterior\u2019s draws.', formal: 'r_{jk} = cov(theta_{j}, theta_{k}) / (sd_{j} sd_{k}) over the draws; blue negative, brown positive, the neutral midpoint at 0.' },
           read: ['A strong correlation means the data fix a combination of two parameters, not each alone.', 'Weak correlations do not mean independence beyond the linear.'],
-          sources: [{ tag: 'kb', text: 'Goncalves et al. 2020, eLife, Fig. 6a-b (pairwise structure of posteriors).' }] } },
+          sources: [{ tag: 'kb', text: 'Gon\u00e7alves PJ, Lueckmann J-M, Deistler M, et al. Training deep neural density estimators to identify mechanistic models of neural dynamics. eLife 2020;9:e56261.', doi: '10.7554/eLife.56261' }] } },
       { id: 'probe', title: 'Probe', shape: 'square', selects: true,
         count: function (S) { var n = nSel(S); return n ? n + ' selected' : null; },
         legend: probeLegend, draw: function (ctx, r, S) { return drawProbe(ctx, r, S); },
