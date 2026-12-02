@@ -78,7 +78,15 @@ function L(c) { return c._L(); }
 // a value other than the default, for every kind (added 2026-12-02 (3))
 // a choice with fewer than two options is a fixed value shown to the user: it has no alternative, and the checks that change a parameter skip it (orchestrator, 2026-12-02)
 function fixedQ(q) { return !!q && q.kind === 'choice' && (q.options || []).filter(o => o.v !== q.default).length === 0; }
-function altOf(q) { if (fixedQ(q)) return undefined; if (q.kind === 'bool') return !q.default; if (q.kind === 'choice') return q.options.filter(o => o.v !== q.default)[0].v; if (q.kind === 'ids') return (q.default || []).length ? [] : ['__check__']; if (q.kind === 'text') return String(q.default) + 'x'; return q.default === q.range[1] ? q.range[0] : q.range[1]; }
+function altOf0(q) { if (fixedQ(q)) return undefined; if (q.kind === 'bool') return !q.default; if (q.kind === 'choice') return q.options.filter(o => o.v !== q.default)[0].v; if (q.kind === 'ids') return (q.default || []).length ? [] : ['__check__']; if (q.kind === 'text') return String(q.default) + 'x'; return q.default === q.range[1] ? q.range[0] : q.range[1]; }
+// a value other than the default that raises no problem when there is one (the options, then interior points of the range); the
+// plain alternative otherwise (2026-12-02 (7), on the orchestrator's report)
+function altOf(q, c) { if (fixedQ(q)) return undefined; if (!c || !(q.kind === 'int' || q.kind === 'float')) return altOf0(q);
+  const cands = (q.options || []).map(o => o.v).filter(v => !c._eq(v, q.default)), lo = q.range[0], hi = q.range[1];
+  [0.4, 0.6, 0.25, 0.75, 0.1, 0.9].forEach(f => { let v = lo + f * (hi - lo); if (q.kind === 'int') v = Math.round(v); else v = +v.toPrecision(6); if (q.list) v = [v]; if (!c._eq(v, q.default)) cands.push(v); });
+  const keep = Object.assign({}, c._st().params || {});
+  for (const v of cands) { c._setParam(q.id, v); const bad = c._problems().some(z => z.severity === 'refuse'); c.setState({ params: Object.assign({}, keep) }); if (!bad) return v; }
+  return altOf0(q); }
 function all(F) {
   const need = F.need, c0 = F.mk({}), R0 = F.render(c0, 'rest'), v0 = R0.v, Lay = L(c0);
   // GD1 the shell
@@ -139,7 +147,7 @@ function all(F) {
   panels.forEach(p => { const ids = p.params || []; const pv = c2.renderVals().panels.filter(x => x.id === p.id)[0]; if (!pv) return;
     if (!ids.length) { need(pv.parDis && /No parameter/.test(pv.parTitle), 'GD4: ' + p.id + ' has no parameter: the button is disabled with the reason'); return; }
     const rows = c2._parRows(ids); need(rows.length === ids.length && rows.every(r => r.name && r.valText !== undefined && r.defText && /\./.test(r.key)), 'GD4: ' + p.id + ' rows with name, value, default, key');
-    const q = ids.map(i => c2._par(i)).filter(x => !fixedQ(x))[0]; if (!q) return; const before = c2._results(), alt = altOf(q);
+    const q = ids.map(i => c2._par(i)).filter(x => !fixedQ(x))[0]; if (!q) return; const before = c2._results(), alt = altOf(q, c2);
     c2._setParam(q.id, alt); need(c2._parRows([q.id])[0].markVis === 'visible', 'GD4: a row that differs from its default is marked (' + q.id + ')');
     need(c2._results() === before, 'GD4: a change does not recompute');
     if (p.step && p.step in c2._results()) need(c2._status(p.id).kind === 'stale', 'GD4: ' + p.id + ' stale after ' + q.id + ' changed');
@@ -148,12 +156,16 @@ function all(F) {
     if (p.step && p.step in c2._results()) need(c2._status(p.id).kind !== 'stale', 'GD4: back to the run\'s values, no longer stale (' + p.id + ')'); });
   // GD6 the checklist: needs forced, a needed step locked, done steps skippable, HPC-only steps
   const steps = L(c2).steps || [];
-  steps.forEach(s => { (s.needs || []).forEach(n => { const c3 = F.mk({}); F.render(c3); const sel = {}; steps.forEach(x => sel[x.id] = false); sel[s.id] = true; c3.setState({ runSel: sel });
+  steps.forEach(s => { (s.needs || []).forEach(n => { const rt = s.route === 'hpc' ? 'hpc' : 'local', c3 = F.mk({ route: rt }); c3.setState({ route: rt }); F.render(c3); const sel = {}; steps.forEach(x => sel[x.id] = false); sel[s.id] = true; c3.setState({ runSel: sel });   /* route-aware: an HPC-only step is chosen on the HPC, and its needs follow */
     const RS = c3._runSel(); need(RS.chosen[n] && RS.forced[n] === s.id, 'GD6: checking ' + s.id + ' checks ' + n + ' and says so');
     const row = c3.renderVals().rpSteps.filter(r => r.tour === 'step-' + n)[0]; need(row.dis && /Needed by/.test(row.note), 'GD6: ' + n + ' cannot be unchecked while ' + s.id + ' needs it'); }); });
   const c4 = F.mk({}); F.render(c4); c4._runGo(); c4._flush(); c4.setState({ runSel: null });
   need(c4._runList().length === 0 && c4.renderVals().runDis, 'GD6: after a run every step is done: nothing is checked, Run says so');
-  steps.forEach(s => need(/Done and up to date/.test(c4.renderVals().rpSteps.filter(r => r.tour === 'step-' + s.id)[0].note), 'GD6: ' + s.id + ' marked done'));
+  steps.filter(s => s.route !== 'hpc').forEach(s => need(/Done and up to date/.test(c4.renderVals().rpSteps.filter(r => r.tour === 'step-' + s.id)[0].note), 'GD6: ' + s.id + ' marked done'));
+  if (steps.some(s => s.route === 'hpc')) { const ch = F.mk({ route: 'hpc' }); ch.setState({ route: 'hpc' }); F.render(ch); ch._loadResults(); ch.setState({ runSel: null }); const vh = F.render(ch, 'hpc loaded').v;
+    steps.forEach(s => need(/Done and up to date/.test(vh.rpSteps.filter(r => r.tour === 'step-' + s.id)[0].note), 'GD6: on the HPC, ' + s.id + ' marked done after Load results'));
+    need(vh.stRows.filter(r => r.isStep).every(r => /kt-st-done/.test(r.cls)), 'Q: after the HPC\'s results are loaded, every dot is done (no duration needed)');
+    const cl = F.mk({}); F.render(cl); cl._runGo(); cl._flush(); steps.filter(s => s.route === 'hpc').forEach(s => need(!(s.id in cl._results()), 'GD6: ' + s.id + ' takes no part in a run on this computer')); }
   steps.filter(s => s.route === 'hpc').forEach(s => { const c5 = F.mk({}); F.render(c5); const row = c5.renderVals().rpSteps.filter(r => r.tour === 'step-' + s.id)[0]; need(row.dis && row.on === 'false' && /HPC only/.test(row.note), 'GD6: ' + s.id + ' is HPC only on this computer'); });
   const c6 = F.mk({ route: 'hpc' }); c6.setState({ route: 'hpc', rp: true }); const R6 = F.render(c6, 'run panel, HPC'); need(R6.rendered.has('job-text') && R6.rendered.has('load-results') && R6.rendered.has('job-copy') && /python3 -m sbitool|#PBS|#SBATCH/.test(R6.v.jobText), 'GD6/V8.2: the job as text, Copy, Load results');
   R6.v.loadResults(); need(steps.filter(s => s.id in c6._results()).length > 0 && Object.values(c6._ranWith()).every(w => w.route === 'hpc'), 'GD6/V8.2: Load results fills the panels from the cluster\'s results');
@@ -227,6 +239,7 @@ function all(F) {
   stepper(F);
   uniform(F);
   fixedRows(F);
+  tours(F);
 }
 // ------------------------------------------------------------------ added 2026-12-02 (2): the contract's "GD2 / GD5 extended" and items 7 to 11
 function extended(F) {
@@ -301,7 +314,7 @@ function extended(F) {
     need(cc._infoParts(p.id)[0].head !== 'This result', 'X8: no "This result" before a run');
     cc._runGo(); const Rr = F.render(cc, 'feeds running'); need(Rr.v.panels.filter(x => x.id === p.id)[0].busy, 'X8: the spiral while its steps compute'); cc._flush();
     need(cc._status(p.id).kind !== 'notrun' && cc._infoParts(p.id)[0].head === 'This result', 'X8: after the run, its result');
-    const q = (p.params || []).map(i => cc._par(i)).filter(x => x && !fixedQ(x))[0]; if (q) { cc._setParam(q.id, altOf(q)); need(cc._status(p.id).kind === 'stale', 'X8: stale after its parameter changed'); } });
+    const q = (p.params || []).map(i => cc._par(i)).filter(x => x && !fixedQ(x))[0]; if (q) { cc._setParam(q.id, altOf(q, cc)); need(cc._status(p.id).kind === 'stale', 'X8: stale after its parameter changed'); } });
   // (10) time as functions of the state; (11) the subject chooser, results per subject
   const sb = Lay.topbar && Lay.topbar.subject;
   if (sb) { const cc = F.mk({}); const R = F.render(cc, 'subject'); need(R.rendered.has('subject-chooser') && [].concat(...R.v.subjGroups.map(g => g.opts)).length === sb.options.length, 'X11: the subject chooser in the top bar');
@@ -368,7 +381,7 @@ function fields(F) {
   const R = F.render(c, 'chips'); (Lay.presets || []).filter(p => (p.min || 0) <= c._li()).forEach(p => need(R.rendered.has('preset-' + p.id), 'E: preset-' + p.id + ' on the View card'));
   if (Lay.example) Lay.example.options.forEach(o => need(R.rendered.has('example-' + o.id), 'E: example-' + o.id));
   // G: after a run, nothing to run: the card and the bar say the same
-  c.setState({ runSel: null }); const v = c.renderVals(), n = Lay.steps.length, bar = v.stMiniText;
+  c.setState({ runSel: null }); const v = c.renderVals(), n = Lay.steps.filter(s => s.route !== 'hpc').length, bar = v.stMiniText;
   need(v.stRows.filter(r => r.isStep).every(r => /kt-st-done/.test(r.cls)) && bar === n + ' of ' + n && v.stMini.length === n, 'G: after a run the stepper\'s dots are done and the status bar says ' + bar);
   if (Lay.params.length) { const q = Lay.params.filter(x => x.kind === 'int' || x.kind === 'float')[0]; if (q) { c._setParam(q.id, q.range[1] === q.default ? q.range[0] : q.range[1]); const v2 = c.renderVals(), b2 = v2.stMiniText;
     need(v2.stRows.some(r => /kt-st-stale/.test(r.cls)) && v2.stMini.some(m => /stale/.test(m.cls)) && v2.stMiniText !== bar, 'G: after a change the stepper and the bar both show the stale dot (' + b2 + ')'); } }
@@ -471,7 +484,7 @@ function stepper(F) {
     need(S.mini.map(m => m.cls.split(' ').pop()).join() === cls.join(), 'Q: card and status bar agree during the run'); c._ckStep(); }
   need(sawRunning, 'Q: the run showed a running dot'); S = st(c); need(S.rows.every(r => /kt-st-done/.test(r.cls)) && S.v.stTotalOn, 'Q: done, with the total line');
   // a parameter change turns exactly the dependent dots stale
-  Lay.params.filter(q => !fixedQ(q)).forEach(q => { const cc = F.mk({}); F.render(cc); cc._runGo(); cc._flush(); cc.setState({ runSel: null }); cc._setParam(q.id, altOf(q));
+  Lay.params.filter(q => !fixedQ(q)).forEach(q => { const cc = F.mk({}); F.render(cc); cc._runGo(); cc._flush(); cc.setState({ runSel: null }); cc._setParam(q.id, altOf(q, cc));
     const rows = st(cc).rows, wantA = steps.filter(s => cc._stale(s.id)).map(s => 'stp-' + s.id).sort(), want = wantA.join(), gotA = rows.filter(r => /kt-st-stale/.test(r.cls)).map(r => r.tour).sort(), got = gotA.join();
     // a value at the end of its range may raise a REFUSAL (a problem of severity 'refuse'): the refused state then shows over stale, on that step and on those that wait for it; so, when the change refuses the run, require only that nothing outside the dependent steps turns stale and that no dependent step still shows done (orchestrator, 2026-12-02; Processing)
     const refusing = cc._problems().some(z => z.severity === 'refuse'), doneA = rows.filter(r => /kt-st-done/.test(r.cls)).map(r => r.tour);
@@ -536,6 +549,12 @@ function uniform(F) {
 function fixedRows(F) { const need = F.need, c = F.mk({}); F.render(c); L(c).params.filter(q => c._fixed(q)).forEach(q => { const r = c._parRows([q.id])[0];
   need(r.isFixed && !r.isNum && !r.isChoice && r.fixedWhy && r.valText, 'fixed: ' + q.id + ' shown as plain text with "fixed" and its reason');
   c._runGo(); c._flush(); c._setParam(q.id, 'something-else'); need((L(c).steps || []).every(s => !c._stale(s.id)), 'fixed: ' + q.id + ' never makes a step stale'); }); }
+// U13 tours: every step's target is on the page once the step's `open` is applied, never an empty frame
+function tours(F) { const need = F.need, c0 = F.mk({}); F.render(c0); (KIT_TOURS_OF(F).tours || []).forEach(t => t.steps.forEach((st, i) => { const c = F.mk({}); F.render(c); if (t.steps.slice(0, i).some(x => x.action)) { c._runGo(); c._flush(); }
+  const o = st.open || {}; c.setState(Object.assign({ tour: { id: t.id, i: i } }, o.page !== undefined ? { page: o.page } : {}, o.rp !== undefined ? { rp: o.rp } : {}, o.pop ? { pop: o.pop } : {}, o.zoom !== undefined ? { zoom: o.zoom } : {}));
+  const R = F.render(c, 'tour ' + t.id + ' ' + i); need(R.rendered.has(st.target), 'U13: tour "' + t.id + '" step ' + (i + 1) + ': its target "' + st.target + '" is on the page' + (st.open ? ' once ' + JSON.stringify(st.open) + ' is applied' : ' (give the step `open` if it lies in a page, a popover or the Run panel)'));
+  c.setState({ ring: { x: 0, y: 0, w: 0, h: 0, missing: st.target }, layer: 'author' }); const v = c.renderVals(); need(!v.ringOn && v.cMissing, 'U13: a target not found shows no frame and the Author layer says so'); })); }
+function KIT_TOURS_OF(F) { const m = /var KIT_TOURS = (.*?);\n/.exec(F.code); return m ? JSON.parse(m[1]) : { tours: [] }; }
 function KIT_EXPLAIN_HAS(c, id) { c.setState({ explain: true }); const r = !!c._explainId(id); c.setState({ explain: false }); return r; }
 function report(F) { if (F.warns) console.log(F.warns + ' warning(s): what a layout must change'); console.log((F.fails ? 'FAILED ' : 'ALL PASS ') + (F.n - F.fails) + ' of ' + F.n + ' checks' + (F.fails ? ', ' + F.fails + ' failed' : '')); return F.fails ? 1 : 0; }
 module.exports = { load, all, extended, sweep, fields, playback, review243, stepper, uniform, report };

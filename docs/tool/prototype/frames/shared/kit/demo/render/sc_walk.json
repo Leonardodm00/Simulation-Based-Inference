@@ -189,7 +189,7 @@
    "name": "explain-on",
    "screenshot": true,
    "audit": true,
-   "eval": "(function(){var c=window.__dc.inst;c.setState({explain:true,rp:true,exOpen:'par:burst_min_spikes',pal:'rose'});return 1})()"
+   "eval": "(function(){var c=window.__dc.inst;c.setState({explain:true,rp:true,runSel:{summaries:true},exOpen:'par:burst_min_spikes',pal:'rose'});return 1})()"
   },
   {
    "key": "Escape"

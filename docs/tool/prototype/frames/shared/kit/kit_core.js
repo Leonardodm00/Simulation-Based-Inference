@@ -375,8 +375,9 @@ componentDidMount() { var self = this;
   try { if (typeof localStorage !== 'undefined') { var m = localStorage.getItem('kit-arr-' + this._L().id); if (m) this.setState({ mine: JSON.parse(m) }); } } catch (e) {}
   this._onResize = function () { self._measure(); };
   if (typeof addEventListener === 'function') addEventListener('resize', this._onResize);
+  this._onScroll = function () { if (self._st().tour) self._ringUpdate(); }; if (typeof addEventListener === 'function') addEventListener('scroll', this._onScroll, true);
   this._measure(); this._drawAll(); }
-componentWillUnmount() { if (typeof removeEventListener === 'function') removeEventListener('resize', this._onResize); var H = this._host(); if (this._tm) H.timer.clear(this._tm); if (this._rafId) H.caf(this._rafId); }
+componentWillUnmount() { if (typeof removeEventListener === 'function') { removeEventListener('resize', this._onResize); removeEventListener('scroll', this._onScroll, true); } var H = this._host(); if (this._tm) H.timer.clear(this._tm); if (this._rafId) H.caf(this._rafId); }
 componentDidUpdate() { this._measure(); this._drawAll(); this._loop(); this._ringUpdate(); }
 _measure() { var el = this._centre; if (!el || !el.getBoundingClientRect) return; var r = el.getBoundingClientRect(), s = this._st(), w = Math.round(r.width), h = Math.round(r.height);
   if (w > 0 && h > 0 && (w !== s.cw || h !== s.ch)) this.setState({ cw: w, ch: h }); }
@@ -514,9 +515,25 @@ _spRef(k) { var self = this; this._SR = this._SR || {}; if (this._SR[k]) return 
   this._SR[k] = function (el) { self._spins = self._spins || {}; if (el) { self._spins[k] = el; self._spinAll(0); } else delete self._spins[k]; }; return this._SR[k]; }
 // ------------------------------------------------------------------ tours (shared/tour_rt.js)
 _tourOk() { var s = this._st(), L = this._L(), st = tourStep(KIT_TOURS, s.tour); if (!st || !st.expect) return true; var f = L.tourOk && L.tourOk[st.expect]; return f ? !!f(this._S()) : true; }
-_ringUpdate() { var s = this._st(); if (!s.tour || !this._root || !this._root.querySelector) return; var st = tourStep(KIT_TOURS, s.tour), el = st && this._root.querySelector('[data-tour="' + st.target + '"]');
-  if (!el || !el.getBoundingClientRect) return; var b = el.getBoundingClientRect(), r = { x: Math.round(b.left - 3), y: Math.round(b.top - 3), w: Math.round(b.width + 6), h: Math.round(b.height + 6) }, o = s.ring || {};
-  if (o.x !== r.x || o.y !== r.y || o.w !== r.w || o.h !== r.h) this.setState({ ring: r }); }
+// the tour's highlight (U13; the front page's defect of 2026-12-02): computed from the target's rectangle after layout and scroll,
+// recomputed on every update, resize and scroll while a tour is shown; a hidden target is first made visible (its page, popover
+// or Run panel opened from the step's `open`, then scrolled into view inside its scroller, never the document sideways); a target
+// that cannot be found shows no frame (the Author layer says which); the coach card stands where it does not cover the target
+_ringUpdate() { var s = this._st(), self = this; if (!s.tour || !this._root || !this._root.querySelector) return; var st = tourStep(KIT_TOURS, s.tour); if (!st) return;
+  if (st.open && !this._opened) { this._opened = s.tour.id + ':' + s.tour.i; var o2 = st.open; this.setState({ page: o2.page !== undefined ? o2.page : s.page, rp: o2.rp !== undefined ? o2.rp : s.rp, pop: o2.pop || s.pop, zoom: o2.zoom !== undefined ? o2.zoom : s.zoom }); return; }
+  var el = this._root.querySelector('[data-tour="' + st.target + '"]');
+  if (!el || !el.getBoundingClientRect || !(el.getBoundingClientRect().width > 0)) { if (!s.ring || !s.ring.missing || s.ring.missing !== st.target) this.setState({ ring: { x: 0, y: 0, w: 0, h: 0, missing: st.target }, coach: null }); return; }
+  var vw = typeof innerWidth === 'number' ? innerWidth : 1440, vh = typeof innerHeight === 'number' ? innerHeight : 900, b = el.getBoundingClientRect();
+  if ((b.top < 0 || b.bottom > vh || b.left < 0 || b.right > vw) && el.scrollIntoView) { try { el.scrollIntoView({ block: 'nearest', inline: 'nearest' }); } catch (e) {} b = el.getBoundingClientRect(); }
+  this._noSideScroll();
+  var r = { x: Math.round(b.left - 3), y: Math.round(b.top - 3), w: Math.round(b.width + 6), h: Math.round(b.height + 6) }, o = s.ring || {}, G = this._G();
+  // the coach card: right of the target, else left, else below, else above; never over it
+  var cw = 320, ch = Math.min(300, vh - G.top - 16), cand = [[r.x + r.w + 12, r.y], [r.x - cw - 12, r.y], [r.x, r.y + r.h + 12], [r.x, r.y - ch - 12]], pick = null;
+  cand.forEach(function (c) { if (pick) return; var x = Math.max(8, Math.min(vw - cw - 8, c[0])), y = Math.max(G.top + 4, Math.min(vh - ch - 8, c[1]));
+    if (x + cw <= r.x || x >= r.x + r.w || y + ch <= r.y || y >= r.y + r.h) pick = { x: x, y: y }; });
+  if (!pick) pick = { x: r.x + r.w / 2 > vw / 2 ? 8 : vw - cw - 8, y: Math.max(G.top + 4, Math.min(vh - ch - 8, r.y + r.h + 12)) };
+  if (o.x !== r.x || o.y !== r.y || o.w !== r.w || o.h !== r.h || o.missing || !s.coach || s.coach.x !== pick.x || s.coach.y !== pick.y) this.setState({ ring: r, coach: pick }); }
+_noSideScroll() { var d = typeof document !== 'undefined' ? document : null; if (d && d.scrollingElement && d.scrollingElement.scrollLeft) d.scrollingElement.scrollLeft = 0; if (this._root && this._root.scrollLeft) this._root.scrollLeft = 0; }
 // ------------------------------------------------------------------ keys
 _onKey(e) { var s = this._st(), k = e.key; if (k !== 'Escape') return;
   if ((s.lp || []).length) { this._lpClose(s.lp.length - 1); return; }
@@ -625,7 +642,7 @@ renderVals() {
     rootCls: 'kt pal-' + this._pal() + (this._font() === 'Lora' ? ' font-lora' : '') + (this._motion() ? '' : ' kt-calm'), setRoot: function (el) { self._root = el; }, onKey: function (e) { self._onKey(e); },
     kitCommit: KIT_COMMIT, subjOn: !!(L.topbar && L.topbar.subject), subjGroups: this._subjGroups(),
     modelOn: !!(L.model && L.model.name) && !(L.topbar && L.topbar.model === false), modelName: L.model && L.model.name ? String(L.model.name).replace(/\.[A-Za-z0-9]+$/, '') : '',
-    layOn: !!s.layOn, layToggle: function () { var on = !s.layOn; self.setState({ layOn: on, setOn: false, pop: null }); if (on) self._refocus('#layouts-menu a'); }, layClose: function () { self.setState({ layOn: false }); self._refocus('#layouts-open'); },
+    layOn: !!s.layOn, layX: s.layX || 300, layToggle: function (e) { var on = !s.layOn, bt = e && e.currentTarget && e.currentTarget.getBoundingClientRect ? e.currentTarget.getBoundingClientRect() : null; self.setState({ layOn: on, layX: bt ? Math.round(bt.left) : 300, setOn: false, pop: null }); if (on) self._refocus('#layouts-menu a'); }, layClose: function () { self.setState({ layOn: false }); self._refocus('#layouts-open'); },
     layItems: KIT_LAYOUTS.map(function (q) { var cur = self._isLayout(q); return { tour: 'layout-' + q.id, href: q.file, label: q.name, cur: cur, mark: cur ? '\u2713' : '' }; }), subjSet: function (e) { self.setState({ subj: e.target.value, tipP: null, pop: null }); }, subjName: L.topbar && L.topbar.subject ? L.topbar.subject.name || 'Recording' : '',
     tName: L.name, topItems: (L.topbar && L.topbar.items || []).filter(function (q) { return !(L.model && L.model.name && q.tour === 'model-name') && !(L.topbar.subject && q.tour === 'rec-name'); }).map(function (q, i) { var keep = q.keep || q.tour === 'model-name' || q.tour === 'rec-name'; return { tour: q.tour || ('top-item-' + i), text: q.text, title: (q.title ? q.title + ': ' : '') + q.text, shrink: keep ? '0.15' : '1' }; }),
     topLinks: [].map(function (q) { return { tour: q.tour || ('link-' + q.href.replace(/\.dc\.html$/, '').toLowerCase()), href: q.href, label: q.label, title: q.title || q.label }; }),
@@ -665,11 +682,11 @@ renderVals() {
     lpops: this._lpVals(lay), lpBack: (s.lp || []).length > 0, lpCloseAll: function () { self._lpClose(0); }, rpProbOn: probs.length > 0, rpProbHead: 'Problems ' + probs.length, rpProbSub: (refuse ? refuse + ' cannot be written' : '') + (refuse && probs.length - refuse ? ' \u00b7 ' : '') + (probs.length - refuse ? (probs.length - refuse) + ' advice' : ''), rpProbs: rpProbs,
     rpLocal: route === 'local', rpLocalNote: run ? 'Computing' : list.length ? list.length + (list.length > 1 ? ' steps' : ' step') : 'Nothing to run', rpHpc: route === 'hpc',
     jobText: job.text, jobFile: job.file, jobCopy: function () { self._copy(job.text, 'jobCopied'); }, jobCopyLabel: s.jobCopied ? 'Copied' : 'Copy', loadDis: !list.length || refuse > 0, loadTitle: refuse ? 'A problem prevents the run' : 'Load the results the job wrote', loadResults: function () { self._loadResults(); },
-    ringOn: tv.on && ring.w > 0, ringX: ring.x, ringY: ring.y, ringW: ring.w, ringH: ring.h,
+    ringOn: tv.on && ring.w > 0 && !ring.missing, ringX: ring.x, ringY: ring.y, ringW: ring.w, ringH: ring.h, cMissing: tv.on && !!ring.missing && this._li() >= 3, cMissingText: ring.missing ? 'This step\u2019s target \u201c' + ring.missing + '\u201d is not on the page.' : '',
     coachOn: tv.on, cTitle: tv.title, cCount: tv.count, cStepTitle: tv.stepTitle, cText: this._segs(tv.text), cWaiting: tv.waiting, cHasAction: tv.hasAction,
-    cDo: function () { var st = tourStep(KIT_TOURS, s.tour), f = st && L.tourDo && L.tourDo[st.action]; if (f) f(self._kitApi(), self); }, cCanBack: tv.on && !tv.isFirst, cBack: function () { self.setState({ tour: tourPrev(KIT_TOURS, s.tour) }); },
-    cCanNext: tv.canNext && !tv.isLast, cNext: function () { self.setState({ tour: tourNext(KIT_TOURS, s.tour) }); }, cEnd: function () { self.setState({ tour: null, ring: null }); },
-    coachX: Math.max(8, Math.min(vw - 330, ring.x + ring.w + 12 > vw - 330 ? ring.x - 332 : ring.x + ring.w + 12)), coachY: Math.max(G.top + 4, Math.min(vh - 260, ring.y)), coachH: 300 }); }
+    cDo: function () { var st = tourStep(KIT_TOURS, s.tour), f = st && L.tourDo && L.tourDo[st.action]; if (f) f(self._kitApi(), self); }, cCanBack: tv.on && !tv.isFirst, cBack: function () { self._opened = null; self.setState({ tour: tourPrev(KIT_TOURS, s.tour) }); },
+    cCanNext: tv.canNext && !tv.isLast, cNext: function () { self._opened = null; self.setState({ tour: tourNext(KIT_TOURS, s.tour) }); }, cEnd: function () { self.setState({ tour: null, ring: null }); },
+    coachX: s.coach ? s.coach.x : Math.max(8, vw - 330), coachY: s.coach ? s.coach.y : G.top + 8, coachH: Math.min(300, vh - G.top - 16) }); }
 _moreRows(pid) { var p = this._P(pid), s = this._st(), self = this, S = this._S(pid), rows = [];
   (p.more || []).filter(function (m) { return (m.min || 0) <= self._li(); }).forEach(function (m) { rows.push({ tour: 'more-' + pid + '-' + m.id, name: m.name, opts: m.options.map(function (o) { var dis = !!(o.dis && self._cb(o.dis, [S], false, pid + '.more.' + m.id)); return { label: o.label, on: S.view[m.id] === o.v ? 'true' : 'false', dis: dis, title: dis ? (o.title || 'Not available') : o.label, pick: function () { if (dis) return; self.kitSetView(pid, m.id, o.v); } }; }) }); });
   var spR = p.view ? this._viewSpec(pid) : null;

@@ -42,7 +42,7 @@ walk = {'frame': FRAME, 'sizes': ['1440x900'], 'steps': [
     S('space', click='text:The space'),
     S('light', eval="%s.setState({pal:'forest'})" % I),
     S('layouts-menu', click='tour:layouts-open'), {'key': 'Escape'},
-    S('explain-on', eval="(function(){var c=%s;c.setState({explain:true,rp:true,exOpen:'par:burst_min_spikes',pal:'rose'});return 1})()" % I), {'key': 'Escape'}, {'eval': "%s.setState({explain:false,exOpen:null})" % I},
+    S('explain-on', eval="(function(){var c=%s;c.setState({explain:true,rp:true,runSel:{summaries:true},exOpen:'par:burst_min_spikes',pal:'rose'});return 1})()" % I), {'key': 'Escape'}, {'eval': "%s.setState({explain:false,exOpen:null})" % I},
     S('pal-teal', eval="%s.setState({pal:'teal'})" % I), S('pal-olive', eval="%s.setState({pal:'olive'})" % I),
     # added 2026-12-02 (2)
     {'eval': "%s.setState({pal:'rose',cams:{},more:{},sel:[]})" % I},
@@ -76,3 +76,15 @@ for L in ('guided', 'standard', 'expert', 'author'):
         S('x-companions', click='tour:expand-rate')]}
     json.dump(sc, open(HERE + 'sc_%s.json' % L, 'w'), indent=1)
 print('written', HERE)
+# U13: every step of every demo tour at three sizes, 1750 x 1245 included: the highlight contains its target (within 4 px), the
+# document never scrolls sideways, the coach card does not cover the target. Measured by tour_measure.js from report.json.
+T = json.load(open(os.path.join(HERE, '..', 'demo.tours.json')))
+MEAS = ("(function(){var t=document.querySelector('[data-tour=\"%s\"]'),r=document.querySelector('.kt-ring'),c=document.querySelector('.kt-coach');"
+        "var se=document.scrollingElement||document.documentElement;function R(e){if(!e)return null;var b=e.getBoundingClientRect();return [b.left,b.top,b.width,b.height];}"
+        "return JSON.stringify({target:R(t),ring:R(r),coach:R(c),scrollLeft:se.scrollLeft,step:'%s'})})()")
+steps = [{'name': 'rest', 'wait': 'idle'}]
+for t in T['tours']:
+    for i, st in enumerate(t['steps']):
+        steps.append({'name': 'tour-%s-%d' % (t['id'], i), 'eval': "%s.setState({tour:{id:'%s',i:%d}})" % (I, t['id'], i)})
+        steps.append({'name': 'measure-%s-%d' % (t['id'], i), 'eval': MEAS % (st['target'], t['id'] + ':' + str(i)), 'screenshot': True})
+json.dump({'frame': FRAME, 'sizes': ['1440x900', '1100x760', '1750x1245'], 'steps': steps}, open(HERE + 'sc_tours.json', 'w'), indent=1)
