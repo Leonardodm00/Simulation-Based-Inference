@@ -707,23 +707,24 @@ console.log('the flow\'s box (model):\n  ' + MODEL.join('\n  '));
   { const BG = (x) => render(TOK, x.renderVals()).ids.has('flow-bg');
     need(!BG(new M.Component({})) && BG(fresh()) && !BG(fresh({ stage: 'proc' })) && !BG(fresh({ proj: null })), 'V16.7: flow-bg behind the whole flow only (not the logo, a step, no project)');
     need(/id="flow-bg"[^>]*z-index: 0; pointer-events: none/.test(M.markup) && /data-role="flow-steps" style="position: relative; z-index: 1/.test(M.markup), 'V16.7: under everything of the flow');
-    const W = new Function('DCLogic', M.code + '\nreturn Waves;')(DCLogic); need(typeof W.mount === 'function', 'V16.7: the module\'s interface (stub until waves.js is inlined)');
+    const W = new Function('DCLogic', M.code + '\nreturn Waves;')(DCLogic); need(typeof W.mount === 'function' && typeof W.behind === 'function' && !!W.palettes, 'V16.7: the waves module inlined (frames/loading/waves.js)');
     const box = (l, tp, w, h) => ({ getBoundingClientRect: () => ({ left: l, top: tp, width: w, height: h, right: l + w, bottom: tp + h }) });
+    const noop = new Proxy({}, { get: (o, k) => (k in o ? o[k] : () => {}), set: (o, k, v2) => { o[k] = v2; return true; } });
     const mk = () => { const circles = [box(100, 200, 108, 108), box(400, 200, 108, 108)], texts = [box(80, 330, 150, 60), box(380, 330, 150, 60)];
-      return { getBoundingClientRect: () => ({ left: 0, top: 60, width: 1440, height: 800 }), parentNode: { querySelectorAll: (q) => /circle/.test(q) ? circles : texts }, circles }; };
-    const x = fresh({ pal: 'rose' }); let v = x.renderVals(); const cv = mk(); v.setFlowBg(cv); const H = x._bg._h;
-    need(H.opts.ground === 'page' && H.opts.version === 'C' && H.opts.palette === 'rose' && H.opts.fade >= 60 && H.opts.fade <= 100 && H.opts.motion === true, 'V16.7: mounted on the page\'s ground, version C, the palette, a fade of ' + H.opts.fade + ' px');
-    const Q = H.opts.quiet; need(Q.length === 4 && Math.abs(Q[0].x - 154) < 1e-9 && Math.abs(Q[0].y - 194) < 1e-9 && Math.abs(Q[0].r - 1.3 * 54) < 1e-9 && Q[2].r >= 75, 'V16.7: quiet zones: 1.3 radii round each circle, the names\' boxes');
-    x.setState({ pal: 'olive' }); x.renderVals(); x.componentDidUpdate(); need(H.opts.palette === 'olive', 'V16.7: the palette follows');
-    cv.circles[0] = box(90, 190, 128, 128); x.setState({ hov: 'proc' }); x.renderVals(); x.componentDidUpdate(); need(Math.abs(H.opts.quiet[0].r - 1.3 * 64) < 1e-9, 'V16.7: the quiet zone follows the hovered circle\'s growth');
-    x.setState({ motion: false }); x.componentDidUpdate(); need(H.opts.motion === false, 'V16.7: Motion off: still'); x.setState({ motion: true }); x.componentDidUpdate(); need(H.opts.motion === true, 'V16.7: Motion on again');
-    for (const cover of [{ dlg: 'new' }, { pf: true }, { tourList: true }]) { x.setState(cover); x.componentDidUpdate(); need(H.opts.motion === false, 'V16.7: stopped while a window covers the flow ' + JSON.stringify(cover));
+      return { clientWidth: 1440, clientHeight: 800, width: 0, height: 0, style: {}, getContext: () => noop, getBoundingClientRect: () => ({ left: 0, top: 60, width: 1440, height: 800 }),
+        parentNode: { querySelectorAll: (q) => /circle/.test(q) ? circles : texts }, circles }; };
+    const x = fresh({ pal: 'rose' }); let v = x.renderVals(); const cv = mk(); v.setFlowBg(cv); const h0 = x._bg, O = () => h0.options();
+    need(cv.__waves === h0 && O().ground === 'page' && O().version === 'C' && O().palette === 'rose' && O().fade >= 60 && O().fade <= 100 && O().motion === true, 'V16.7: mounted on the page\'s ground, version C, the palette, a fade of ' + O().fade + ' px');
+    const Q = O().quiet; need(Q.length === 4 && Math.abs(Q[0].x - 154) < 1e-9 && Math.abs(Q[0].y - 194) < 1e-9 && Math.abs(Q[0].r - 1.3 * 54) < 1e-9 && Q[2].r === 81, 'V16.7: quiet zones: 1.3 radii round each circle, each name\'s half width plus 6');
+    x.setState({ pal: 'olive' }); x.renderVals(); x.componentDidUpdate(); need(O().palette === 'olive', 'V16.7: the palette follows');
+    cv.circles[0] = box(90, 190, 128, 128); x.setState({ hov: 'proc' }); x.renderVals(); x.componentDidUpdate(); need(Math.abs(O().quiet[0].r - 1.3 * 64) < 1e-9, 'V16.7: the quiet zone follows the hovered circle\'s growth');
+    x.setState({ motion: false }); x.componentDidUpdate(); need(O().motion === false, 'V16.7: Motion off: the still frame'); x.setState({ motion: true }); x.componentDidUpdate(); need(O().motion === true, 'V16.7: Motion on again');
+    for (const cover of [{ dlg: 'new' }, { pf: true }, { tourList: true }]) { x.setState(cover); x.componentDidUpdate(); need(x._bgPaused === true, 'V16.7: paused while a window covers the flow ' + JSON.stringify(cover));
       x.setState({ dlg: null, pf: false, tourList: false }); x.componentDidUpdate(); }
-    need(H.opts.motion === true, 'V16.7: moving again when the flow is uncovered');
-    document.hidden = true; x._bgSync(true); need(H.opts.motion === false, 'V16.7: stopped while the page is hidden'); document.hidden = false; x._bgSync(true);
-    window.calm = true; x._bgSync(true); need(H.opts.motion === false, 'V16.7: reduced motion: still'); window.calm = false; x._bgSync(true);
-    window.calm = true; const x2 = fresh(); x2.renderVals().setFlowBg(mk()); need(x2._bg._h.opts.motion === false, 'V16.7: mounted still under reduced motion'); window.calm = false; x2.componentWillUnmount();
-    v.setFlowBg(null); need(!x._bg && H.calls.some((c2) => c2[0] === 'destroy'), 'V16.7: destroyed when the flow goes'); x.componentWillUnmount(); }
+    need(x._bgPaused === false, 'V16.7: moving again when the flow is uncovered');
+    window.calm = true; h0.draw(); need(h0.t === W.WAVES.T_STILL, 'V16.7: reduced motion: the module\'s still frame'); window.calm = false;
+    // V16.7.3 (the names' contrast against what is behind them, at three instants) is measured in the browser on the real rectangles (make_scen16.py)
+    v.setFlowBg(null); need(!x._bg && !cv.__waves, 'V16.7: destroyed when the flow goes'); x.componentWillUnmount(); }
   // (7) every key shown is in the frame's table of proposed keys
   { const shown = new Set(); const PK = new M.Component({}); PK.renderVals(); const TABLE = PK._proposed;
     const states = [{ wf: 'infer', stage: 'proc' }, { wf: 'full', stage: 'sim' }, { wf: 'infer', stage: 'summary' }, { wf: 'infer', stage: 'flow', pf: true, layer: 'author' }, { wf: 'infer', stage: 'flow', dlg: 'new', nf: { name: '', parent: '' } }];

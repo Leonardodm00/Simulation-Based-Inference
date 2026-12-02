@@ -296,6 +296,15 @@ ANIM_WHAT = {"proc": "the trace is drawn from left to right while the four bars 
              "run": "the play mark is traced round from its first corner",
              "results": "the stem grows, then the three branches fan out and their ends appear",
              "summary": "the page is outlined, then its three lines are written one after the other"}
+def waves_js():
+    """The waves module (D-247, V16.7): frames/loading/waves.js with its palettes, as gen_loading gives it (read only)."""
+    sys.path.insert(0, os.path.join(PROTO, "loading"))
+    import gen_loading
+    js = gen_loading.waves_script()
+    assert "</script" not in js and "{{" not in js
+    return js
+
+
 def anim_data():
     """ANIM for the frame: {step: {ms, parts: [{i, d, kind, t0, t1}]}}."""
     return dict((k, {"ms": ms, "parts": [{"i": i, "d": d, "kind": kd, "t0": a, "t1": b} for i, (d, kd, a, b) in enumerate(parts)]}) for k, (ms, parts) in ANIM.items())
@@ -1000,10 +1009,9 @@ const NAMES = __NAMES__;
 const SYNTH = __SYNTH__;
 const LOGO = __LOGO__;
 const ANIMP = __ANIM__;
-// D-247 (V16.7): the waves behind the flow of steps are frames/loading/waves.js (another implementer's module, global Waves);
-// until it is inlined here, a stub with the same interface that draws nothing. The switch is this one line:
-const Waves = /*WAVES*/ { mount(canvas, opts) { const h = { opts: Object.assign({}, opts), calls: [], canvas, stub: true }; const rec = (k) => (x) => { h.calls.push([k, x]); if (k !== 'resize' && k !== 'destroy') h.opts[k === 'setPalette' ? 'palette' : k === 'setMotion' ? 'motion' : 'quiet'] = x; };
-  return { setPalette: rec('setPalette'), setMotion: rec('setMotion'), setQuiet: rec('setQuiet'), resize: rec('resize'), destroy: rec('destroy'), _h: h }; } };
+// D-247 (V16.7): the waves behind the flow of steps: frames/loading/waves.js (another implementer's module, read only),
+// inlined here with its palettes by gen_loading.waves_script() -- global Waves
+/*WAVES*/
 // D-246 (U4): the example's names in ONE table (until the kit's illustrative_project.json replaces it): the project, the
 // recent ones, the folders the dialogs list, the labelled batches with their recordings, the banks of simulations, other
 // folders offered when a source is added, the model file, the first export set. Every path is an example path.
@@ -2475,27 +2483,28 @@ if (key !== this._ringKey) { this._ringKey = key; this.setState({ ring: ring, ca
 // project), on the page's own ground, the palette's ramps, the blurred version, fading over its last 80 px; its quiet zones
 // are the circles (1.3 radii, the grown radius on hover) and the names' boxes, measured on mount, on resize and when the
 // hovered circle changes; it moves only with Motion on, no reduced motion, the page shown and no window over the flow
-_bgFn() { if (!this._bgF) this._bgF = (el) => { if (el === this._bgEl) return; if (this._bg) { this._bg.destroy(); this._bg = null; } this._bgEl = el || null;
-    if (el) { const st = this._bgState(); this._bg = Waves.mount(el, { palette: st.palette, ground: 'page', version: 'C', quiet: this._bgQuiet(), motion: st.motion, fade: 80 }); this._bgKey = JSON.stringify(st); this._bgLive(); } };
+_bgFn() { if (!this._bgF) this._bgF = (el) => { if (el === this._bgEl) return; if (this._bg) { this._bg.destroy(); this._bg = null; } if (this._bgEl) this._bgEl.__waves = null; this._bgEl = el || null; this._bgPaused = false;
+    if (el) { const st = this._bgState(); this._bg = Waves.mount(el, { palette: st.palette, ground: 'page', version: 'C', quiet: this._bgQuiet(), motion: st.motion, fade: 80 });
+      if (st.covered) { this._bg.pause(true); this._bgPaused = true; } el.__waves = this._bg;   // the handle on the canvas: for the screenshots' setTime and the contrast measure
+      this._bgKey = JSON.stringify(st); this._bgLive(); } };
   return this._bgF; }
-_bgState() { const s = this.state || {}, calm = !!(typeof window !== 'undefined' && window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
-  const hidden = !!(typeof document !== 'undefined' && document.hidden), covered = !!(s.dlg || s.pf || s.tourList || s.ex || s.layoutOpen || s.cfg);
-  return { palette: this._palNow || s.pal || this.props.palette || 'forest', motion: s.motion !== false && !calm && !hidden && !covered, hov: s.hov || '' }; }
+_bgState() { const s = this.state || {}, covered = !!(s.dlg || s.pf || s.tourList || s.ex || s.layoutOpen || s.cfg);
+  return { palette: this._palNow || s.pal || this.props.palette || 'forest', motion: s.motion !== false, covered, hov: s.hov || '' }; }
 _bgQuiet() { const el = this._bgEl; if (!el || !el.getBoundingClientRect || !el.parentNode || !el.parentNode.querySelectorAll) return [];
   const R0 = el.getBoundingClientRect(), out = [];
   Array.prototype.slice.call(el.parentNode.querySelectorAll('[data-role=circle]')).forEach((c) => { const r = c.getBoundingClientRect(); if (!r.width) return;
     out.push({ x: r.left - R0.left + r.width / 2, y: r.top - R0.top + r.height / 2, r: 1.3 * r.width / 2 }); });
   Array.prototype.slice.call(el.parentNode.querySelectorAll('[data-role=step-text]')).forEach((c) => { const r = c.getBoundingClientRect(); if (!r.width) return;
-    out.push({ x: r.left - R0.left + r.width / 2, y: r.top - R0.top + r.height / 2, r: Math.hypot(r.width, r.height) / 2 }); });
+    out.push({ x: r.left - R0.left + r.width / 2, y: r.top - R0.top + r.height / 2, r: r.width / 2 + 6 }); });   // the module's advice: half the name's width plus 6
   return out; }
 _bgLive() { if (this._bgOn || typeof window === 'undefined' || !window.addEventListener) return; this._bgOn = true;
-  this._bgResize = () => { if (this._bg) { this._bg.resize(); this._bg.setQuiet(this._bgQuiet()); } }; window.addEventListener('resize', this._bgResize);
-  this._bgVis = () => this._bgSync(true); if (typeof document !== 'undefined' && document.addEventListener) document.addEventListener('visibilitychange', this._bgVis); }
-_bgOff() { if (this._bg) { this._bg.destroy(); this._bg = null; } this._bgEl = null;
-  if (this._bgOn && typeof window !== 'undefined' && window.removeEventListener) { window.removeEventListener('resize', this._bgResize); if (typeof document !== 'undefined' && document.removeEventListener) document.removeEventListener('visibilitychange', this._bgVis); }
+  this._bgResize = () => { if (this._bg) { this._bg.resize(); this._bg.setQuiet(this._bgQuiet()); } }; window.addEventListener('resize', this._bgResize); }
+_bgOff() { if (this._bg) { this._bg.destroy(); this._bg = null; } if (this._bgEl) this._bgEl.__waves = null; this._bgEl = null;
+  if (this._bgOn && typeof window !== 'undefined' && window.removeEventListener) window.removeEventListener('resize', this._bgResize);
   this._bgOn = false; }
 _bgSync(force) { if (!this._bg) return; const st = this._bgState(), o = this._bgPrev || {}; this._bgPrev = st;
   if (st.palette !== o.palette) this._bg.setPalette(st.palette); if (st.motion !== o.motion) this._bg.setMotion(st.motion);
+  if (st.covered !== o.covered) { this._bg.pause(st.covered); this._bgPaused = st.covered; }
   if (st.hov !== o.hov || force) this._bg.setQuiet(this._bgQuiet()); }
 componentDidMount() { this._tourMeasure(); }
 componentDidUpdate() {
@@ -2679,14 +2688,14 @@ def interactive(pal):
           .replace("__TOUR_METHODS__", TOUR_METHODS.strip()).replace("__NAMES__", json.dumps(NAMES, separators=(",", ":")))
           .replace("__SYNTH__", json.dumps(SYNTH, separators=(",", ":"))).replace("__LOGO__", json.dumps(LOGO, separators=(",", ":")))
           .replace("__EXIDS__", json.dumps(EXIDS["groups"], separators=(",", ":")))
-          .replace("__ANIM__", json.dumps(anim_data(), separators=(",", ":"))).replace("__SUBTAB__", json.dumps([[a, b, c] for a, b, c, _ in SUBICON_TABLE], separators=(",", ":"), ensure_ascii=True))
+          .replace("/*WAVES*/", waves_js()).replace("__ANIM__", json.dumps(anim_data(), separators=(",", ":"))).replace("__SUBTAB__", json.dumps([[a, b, c] for a, b, c, _ in SUBICON_TABLE], separators=(",", ":"), ensure_ascii=True))
           .replace("/*SPACE*/", _slice(_read(os.path.join(BUILDER, "space.js")), "function builderSpace("))
           .replace("/*TOUR_RT*/", _slice(_read(os.path.join(PROTO, "shared", "tour_rt.js")), "function tourList("))
           .replace("/*EXPLAIN_RT*/", _slice(_read(os.path.join(PROTO, "shared", "explain_rt.js")), "function explainFor("))
           .replace("/*EXPLAIN_DB*/", json.dumps(explain_db(), separators=(",", ":"), ensure_ascii=False))
           .replace("/*TOURS*/", json.dumps(json.loads(_read(TOURS_PATH)), separators=(",", ":"), ensure_ascii=False)))
     for tok in ("/*SPACE*/", "/*TOUR_RT*/", "/*EXPLAIN_RT*/", "/*EXPLAIN_DB*/", "/*TOURS*/", "__SPIKES__", "__MEMBER__", "__T__", "__LOGO_METHODS__", "__PAL__",
-                "__TOKENS__", "__ICONS__", "__PREV__", "__TOUR_METHODS__", "__NAMES__", "__SYNTH__", "__LOGO__", "__EXIDS__", "__ANIM__", "__SUBTAB__"):
+                "__TOKENS__", "__ICONS__", "__PREV__", "__TOUR_METHODS__", "__NAMES__", "__SYNTH__", "__LOGO__", "__EXIDS__", "__ANIM__", "__SUBTAB__", "/*WAVES*/"):
         assert tok not in js, "a placeholder is left: " + tok
     assert "{{" not in js and "</script" not in js, "the logic holds a hole or a script end"
     dflt = G.PALETTES[pal]
