@@ -107,7 +107,7 @@ function kitLayout(kit) {
         more: [{ id: 'sim', name: 'Simulated density', options: [{ v: true, label: 'Shown' }, { v: false, label: 'Hidden' }], default: true },
           { id: 'field', name: 'Field', options: [{ v: 'none', label: 'None' }, { v: 'diff', label: 'Simulated minus real' }], default: 'none' },
           { id: 'path', name: 'Path in time', options: [{ v: true, label: 'Shown' }, { v: false, label: 'Hidden' }], default: true }],
-        legend: function (S) { var c = S.C.cat(3), L = GROUPS.map(function (g, i) { return { name: g, color: c[i] }; }); if (S.view.sim) L.push({ name: 'simulated', color: S.C.seq(0.6), form: 'band' }); if (S.view.path) L.push({ name: 'path, by time', color: S.C.seq(0.8), form: 'line' }); return L; },
+        legend: function (S) { var c = S.C.cat(3), L = GROUPS.map(function (g, i) { return { name: g, color: c[i] }; }); if (S.view.sim) L.push({ name: 'simulated', color: S.C.role.simulations, form: 'band' }); if (S.view.path) L.push({ name: 'path, by time', color: S.C.seq(0.8), form: 'line' }); return L; },
         view: function (S) { var E = S.results.embedding, c = S.C.cat(3), wins = D.windows;
           return { key: 'cloud:' + (S.ran.embedding.params.standardise ? 's' : 'c'), comps: ['PC1', 'PC2', 'PC3'], held: E.held,
             pts: E.scores.map(function (q, i) { var m = D.meta[i]; return { c: q, g: m.g, id: 'w' + (m.w + 1), name: 'window ' + (m.w + 1) + ', ' + GROUPS[m.g], t0: wins[m.w][0], t1: wins[m.w][1] }; }),

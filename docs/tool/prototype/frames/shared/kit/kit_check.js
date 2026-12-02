@@ -544,6 +544,9 @@ function uniform(F) {
         ['chosen', 'window', 'hover', 'bursts'].map(r => ['simulations', r, R.simulations, R[r]]), ids.map((x, i) => ['simulations', 'recording ' + (i + 1), R.simulations, x]),
         ['chosen', 'window', 'hover'].map(r => ['bursts', r, R.bursts, R[r]]), subs.map((x, i) => ['bursts', 'S' + (i + 1), R.bursts, x]));
       const bad = req.map(q => Object.assign({ q: q }, fl(q[2], q[3]))).filter(z => z.n < FL.normal || z.c < FL.cvd);
+      R.recording && Object.values(R.recording).forEach((x, i) => KC.rampSamples(R.simRamp).forEach(y => { const d = fl(x, y); if (d.n < FL.normal || d.c < FL.cvd) bad.push({ q: ['recording ' + (i + 1), 'the simulations\u2019 ramp', x, y], n: d.n, c: d.c }); }));
+      { const nm = KC.pairMins(subs), NF = KCOL.palettes[pk].roleMeasures.nineFloor; need(NF && NF.normal >= FL.normal && NF.cvd >= FL.cvd && nm.normal >= NF.normal && nm.cvd >= NF.cvd, 'U10 nine (' + pk + '): the nine subregion colours pairwise at least ' + (NF ? NF.normal + ' / ' + NF.cvd : '?') + ' (smallest pair ' + nm.normal + ' S' + nm.normalPair + ' / ' + nm.cvd + ' S' + nm.cvdPair + ')'); }
+      need(Array.isArray(R.simRamp) && R.simRamp[R.simRamp.length - 1] === R.simulations, 'U10 (' + pk + '): the simulations\u2019 ramp ends in role.simulations');
       need(!bad.length, 'U10 floor (' + pk + '): ' + (bad.map(z => z.q[0] + ' ' + z.q[2] + ' vs ' + z.q[1] + ' ' + z.q[3] + ' = ' + z.n.toFixed(1) + ' / ' + z.c.toFixed(1)).join('; ') || 'every required pair at least ' + FL.normal + ' / ' + FL.cvd)); }); }
   // U12: icons
   ['focus', 'neighbours', 'list'].forEach(k => need(!!c._ICONS()[k], 'U12: the icon ' + k));
