@@ -1595,3 +1595,29 @@ copied or traced).
    doi}]`; the kit shows the entries whose tag is a literature class (`kb`, `full`, `abstract`, `preprint`)
    and drops the others (`own`, `docs`, ...). The provenance of what is not shown stays in the repository
    (each layout's README and `docs/tool/RESULTS_LAYOUTS_WHAT_TO_SHOW.md`), where it is kept current.
+
+## Neuronal dynamics reviewed (D-244, the user, 2026-12-02 16:17) -- binding; it overrides V13 wherever they differ
+
+1. The panel "The path" is named "Trajectories" everywhere (head, View list, presets, tours, information,
+   legends: "trajectory, by time"). Its id may stay.
+2. The points that marked the extraction windows in the trajectories' view (the violet ones) and their legend
+   entry are removed. The windows stay selectable marks of the time navigator; a selected window still
+   highlights its stretch of the trajectory. The burst points stay.
+3. The trajectories' lines (Trajectories and Playback, in 1D, 2D and 3D) are slightly thicker: about 1.4
+   times the present weight, the recent part and the highlighted stretches in proportion. The kit takes a
+   path's weight from the layout (`path.width`), default unchanged for other layouts.
+4. Playback speed: a small chooser beside play / pause -- slower and faster (0.25x, 0.5x, 1x, 2x, 4x of real
+   time, and "fit": the window in 8 s, the present behaviour and the default). It is the kit's (`time.speeds`,
+   `time.speed`); the choice is a view setting.
+5. Playback mode, chosen by the user (a view choice, in the panel's "more" and on the Playback card):
+   "Shadow" -- as now: the whole window's trajectory drawn quietly, the recent part strong, the marker;
+   "Trail" -- the marker alone, followed by a trail that fades out, so that only the recent part is seen and
+   nothing of the rest. In both the axes' range is that of the whole window (nothing jumps), in 1D, 2D and
+   3D. The trail's length stays a view choice. It is the kit's (`path.reveal`: 'shadow' | 'trail').
+6. The probe, as in Processing. Activity, Trajectories and Loadings each open the probe from the same icon
+   in the head, as a concealed panel beside the picture, with the same picking as the Processing layout
+   (click, rectangle, the regions, All / Clear / Invert, and "Use for the computation"). The three are ONE
+   selection: what is chosen in one is chosen in the others at once, and Loadings' own picture of the probe
+   takes the same clicks and rectangle. So that Processing and Neuronal dynamics cannot differ, the probe
+   picker is ONE component of the kit (`kit_probe.js`: the drawing of the probe, the picking, the regions
+   list, the actions), taken from the Processing layout once that is merged, and used by both.
