@@ -97,9 +97,10 @@ function kitLayout(kit) {
     return o; }
   // the words written on the pictures, in ONE place (U7; the kit's formatter will take them over): units with the
   // micro sign, subscripts and powers as the information panels write them
-  var TXT = { um: '\u00b5m', lam: 'eigenvalue \u03bb\u2096', hz2: 'Hz\u00b2', score: 'score y\u2096', loading: 'loading V\u2091\u2096', sub: function (k) { return 'S' + k; } };
-  function f1(v) { return (Math.round(v * 10) / 10).toFixed(1); }
-  function pct(v) { return (100 * v).toFixed(1) + '\u00a0%'; }
+  var FM = kit.fmt;   // U7: every displayed number, span, percentage and unit through the kit's formatter
+  var TXT = { um: 'um', lam: 'eigenvalue \u03bb_{k}', hz2: 'Hz^{2}', score: 'score y_{k}', loading: 'loading V_{ek}', sub: function (k) { return 'S' + k; } };
+  function f1(v) { return FM.num(v, 1); }
+  function pct(v) { return FM.pct(v, 1); }
   // a set of electrodes in words: the whole probe's active electrodes, a subregion, or a count
   function elecName(list) { if (!list || !list.length) return 'the whole probe\'s active electrodes'; var L = (list || []).slice().sort(function (a, b) { return a - b; }), key = L.join(',');
     if (key === ACTIVE.join(',')) return 'the whole probe\'s active electrodes';
@@ -118,7 +119,7 @@ function kitLayout(kit) {
   function selElec(S) { var out = []; D.ids.forEach(function (e) { if (S.sel[eid(e)]) out.push(e); }); return out; }
   function selIds(S) { return Object.keys(S.sel || {}).filter(function (k) { return /^e\d+$/.test(k); }); }
   function allIds() { return D.ids.map(eid); }
-  function regColors(S, n) { return S.C.cat(Math.max(2, n || 9)); }
+  function regColors(S) { var o = []; for (var k = 1; k <= 9; k++) o.push(S.C.subregion(k)); return o; }
   function hovReg(S) { var h = S.hov; return typeof h === 'string' && /^r\d+$/.test(h) ? +h.slice(1) - 1 : null; }
   function probeGeo(r, Pn) { var cs = Math.max(4, Math.floor(Math.min((r.w - 8) / Pn, (r.h - 8) / Pn))); return { cs: cs, x0: r.x + Math.floor((r.w - cs * Pn) / 2), y0: r.y + Math.floor((r.h - cs * Pn) / 2) }; }
   var PSTATUS = { ok: 'in the computation', out: 'active, left out', below: 'below the rate threshold' };
@@ -153,14 +154,14 @@ function kitLayout(kit) {
       blocks: [{ kind: 'list', rows: function (S) { return regionRows(S); } },
         { kind: 'text', text: function () { return D.ids.filter(function (e) { return !SUBOF[e]; }).length + ' in no subregion'; } }] }];
   // ================================================================ end of the probe picker
-  function spanText(R) { return f1(R.t0) + ' to ' + f1(R.t1) + ' s'; }
+  function spanText(R) { return FM.span(R.t0, R.t1, 's'); }
   // the bins of a step's time grid inside [a, b]
   function range(t, a, b) { var i0 = 0, i1 = t.length; while (i0 < t.length && t[i0] < a) i0++; while (i1 > i0 && t[i1 - 1] > b) i1--; return [i0, i1]; }
   function inBursts(tt) { for (var i = 0; i < D.bursts.length; i++) if (tt >= D.bursts[i][0] && tt <= D.bursts[i][1]) return true; return false; }
   // shaded intervals (the bursts always; the windows when selected) behind a time plot, in the navigator's colours
   function shade(ctx, p, A, S, a, b) { var C = S.C; ctx.save();
-    D.bursts.forEach(function (q, i) { if (q[1] < a || q[0] > b) return; var x0 = Math.max(p.x, A.sx(q[0])), x1 = Math.min(p.x + p.w, A.sx(q[1])); ctx.globalAlpha = S.sel['b' + (i + 1)] ? 0.32 : 0.16; ctx.fillStyle = C.accent3; ctx.fillRect(x0, p.y, Math.max(1, x1 - x0), p.h); });
-    D.windows.forEach(function (q, i) { if (!S.sel['w' + (i + 1)] || q[1] < a || q[0] > b) return; var x0 = Math.max(p.x, A.sx(q[0])), x1 = Math.min(p.x + p.w, A.sx(q[1])); ctx.globalAlpha = 0.14; ctx.fillStyle = C.muted; ctx.fillRect(x0, p.y, Math.max(1, x1 - x0), p.h); });
+    D.bursts.forEach(function (q, i) { if (q[1] < a || q[0] > b) return; var x0 = Math.max(p.x, A.sx(q[0])), x1 = Math.min(p.x + p.w, A.sx(q[1])); ctx.globalAlpha = S.sel['b' + (i + 1)] ? 0.32 : 0.16; ctx.fillStyle = C.role.bursts; ctx.fillRect(x0, p.y, Math.max(1, x1 - x0), p.h); });
+    D.windows.forEach(function (q, i) { if (!S.sel['w' + (i + 1)] || q[1] < a || q[0] > b) return; var x0 = Math.max(p.x, A.sx(q[0])), x1 = Math.min(p.x + p.w, A.sx(q[1])); ctx.globalAlpha = 0.14; ctx.fillStyle = C.role.window; ctx.fillRect(x0, p.y, Math.max(1, x1 - x0), p.h); });
     ctx.restore(); }
   function cursor(ctx, p, A, S) { if (typeof S.play !== 'number') return; var x = A.sx(S.play); if (x < p.x || x > p.x + p.w) return; ctx.save(); ctx.strokeStyle = S.C.ink; ctx.lineWidth = 1.8; ctx.beginPath(); ctx.moveTo(x, p.y); ctx.lineTo(x, p.y + p.h); ctx.stroke(); ctx.restore(); }
   function compNames(n) { var o = []; for (var k = 0; k < n; k++) o.push('PC' + (k + 1)); return o; }
@@ -173,10 +174,10 @@ function kitLayout(kit) {
   var PATH_W = 2.2;   // D-244 point 3: about 1.4 times the kit's default weight (1.6)
   function pathSpec(S, key, opts) {
     var Rr = S.results.rates, Pc = S.results.pca, C = S.C, paths = [], pts, i;
-    var groups = [{ name: 'bursts', color: C.accent3 }], W = PATH_W;
+    var groups = [{ name: 'bursts', color: C.role.bursts }], W = PATH_W;
     function stretch(a, b, col, name, times) { var r = range(Rr.t, a, b); if (r[1] - r[0] < 2) return; var c = [], t = []; for (var k = Math.max(0, r[0] - 1); k < Math.min(Rr.K, r[1] + 1); k++) { c.push(Pc.Y[k]); t.push(Rr.t[k]); } for (var n = 0; n < 2; n++) paths.push({ c: c, t: t, name: name, color: col, width: times > 2 ? W * 1.4 : W, marker: false }); }
     function asPt(q) { return { c: q.c, g: q.g, id: q.id, name: q.name + ', ' + f1(q.t0) + ' to ' + f1(q.t1) + ' s', t0: q.t0, t1: q.t1 }; }
-    var base = { comps: compNames(Pc.nk).map(function (n, k) { return n + ' \u00b7 ' + pct(Pc.held[k]); }), held: null, groups: groups, density: null, field: null };
+    var base = { comps: compNames(Pc.nk), held: Pc.held, groups: groups, density: null, field: null };
     if (opts.window) {
       var a = S.time.a, b = S.time.b, r = range(Rr.t, a, b), i0 = Math.max(0, r[0] - 1), i1 = Math.min(Rr.K, r[1] + 1);
       if (i1 - i0 >= 2) paths.push({ c: Pc.Y.slice(i0, i1), t: Array.prototype.slice.call(Rr.t, i0, i1), name: 'path', color: 'time', width: W, reveal: opts.reveal || 'shadow' });
@@ -185,13 +186,13 @@ function kitLayout(kit) {
     }
     paths.push({ c: Pc.Y, t: Array.prototype.slice.call(Rr.t), name: 'path', color: 'time', width: W });
     if (opts.hl !== 'none') {
-      D.bursts.forEach(function (q, i2) { var on = S.sel['b' + (i2 + 1)]; if (opts.hl === 'all' || on) stretch(q[0], q[1], C.accent3, 'burst ' + (i2 + 1), on ? 4 : 2); });
-      D.windows.forEach(function (q, i2) { if (S.sel['w' + (i2 + 1)]) stretch(q[0], q[1], C.muted, 'window ' + (i2 + 1), 3); });
+      D.bursts.forEach(function (q, i2) { var on = S.sel['b' + (i2 + 1)]; if (opts.hl === 'all' || on) stretch(q[0], q[1], C.role.bursts, 'burst ' + (i2 + 1), on ? 4 : 2); });
+      D.windows.forEach(function (q, i2) { if (S.sel['w' + (i2 + 1)]) stretch(q[0], q[1], C.role.window, 'window ' + (i2 + 1), 3); });
     }
     pts = Pc.cent.filter(function (q) { return q.g === 0; }).map(asPt);
     return Object.assign(base, { key: key + ':' + S.ran.rates.at + ':' + S.ran.pca.at, pts: pts, paths: paths, tail: 0 });
   }
-  var pathLegend = function (S) { return [{ name: 'trajectory, by time', color: S.C.seq(0.8), form: 'line' }, { name: 'bursts', color: S.C.accent3, form: 'line' }, { name: 'playback time', color: S.C.ink, form: 'dot' }]; };
+  var pathLegend = function (S) { return [{ name: 'trajectory, by time', color: S.C.seq(0.8), form: 'line' }, { name: 'bursts', color: S.C.role.bursts, form: 'line' }, { name: 'playback time', color: S.C.ink, form: 'dot' }]; };
   var READ_PATH_LIMITS = 'What the trajectory cannot tell: PCA is linear and keeps the directions of largest variance, which need not be those that matter for a mechanism; a component is a weighted sum of electrodes, not a neuron, a population or a mechanism; distances along an axis that holds little variance mean little; and the shape of the trajectory changes with the bin and smoothing widths, with standardising and with which electrodes are in.';
   var SRC_CY = { tag: 'abstract', doi: '10.1038/nn.3776', text: 'Cunningham and Yu 2014, Nature Neuroscience, doi:10.1038/nn.3776: dimensionality reduction of the activity of a population, of which the PCA of smoothed firing rates is the simplest form (read in its abstract only).' };
   var SRC_BURSTS = { tag: 'docs', text: 'The bursts of each electrode: Processing\'s MaxInterval detector at its defaults (frames/shared/bursts.md).' };
@@ -199,7 +200,7 @@ function kitLayout(kit) {
 
   return wrap({
     id: 'dynamics', name: 'Neuronal dynamics', section: 'dynamics', configPath: 'project/sbitool.json',
-    topbar: { subject: { name: 'Recording', default: D0.order[0], options: D0.order.map(function (n) { return { id: n, name: n }; }) }, items: [], links: [{ label: 'Processing', href: 'Processing.dc.html', title: 'Back to the Processing layout' }] },
+    topbar: { subject: { name: 'Recording', default: D0.order[0], options: D0.subject_options }, items: [] },
     model: D0.model,
     params: [
       { id: 'bin_s', name: 'Bin width', unit: 's', kind: 'float', range: [0.005, 0.1], step: 0.005, default: 0.02, key: 'dynamics.rates.bin_s', options: [{ v: 0.01, label: '0.01 s' }, { v: 0.02, label: '0.02 s' }, { v: 0.05, label: '0.05 s' }] },
@@ -225,7 +226,7 @@ function kitLayout(kit) {
     example: null,
     time: { T: function () { return T; }, unit: 's', speeds: [0.25, 0.5, 1, 2, 4, 'fit'], speed: 'fit', def: function () { return [0, T]; }, minLen: 0.2, play: true,
       activity: function () { return D.act; },
-      kinds: { window: { color: function (C) { return C.muted; } }, burst: { color: function (C) { return C.accent3; } } },
+      kinds: { window: { color: function (C) { return C.role.window; } }, burst: { color: function (C) { return C.role.bursts; } } },
       marks: function () { return D.windows.map(function (w, i) { return { id: 'w' + (i + 1), t0: w[0], t1: w[1], kind: 'window', name: 'window ' + (i + 1) }; })
         .concat(D.bursts.map(function (b, i) { return { id: 'b' + (i + 1), t0: b[0], t1: b[1], kind: 'burst', name: 'burst ' + (i + 1) }; })); } },
     problems: function (S) { var out = [], P = S.params, nE = DC.chosen(P.electrodes).length;
@@ -233,13 +234,13 @@ function kitLayout(kit) {
         what: 'PCA needs at least two electrodes; ' + nE + ' are chosen.', why: 'The rates step refuses it.', fixes: [{ label: 'Use the whole probe\'s active electrodes', patch: { electrodes: [] } }, { label: 'Or choose electrodes with the probe tool of the trajectory or of the loadings.', text: true }] });
       var E1 = DC.spanEnd(P, T), L = E1 - P.span_start;
       if (L < 1) out.push({ id: 'span-empty', severity: 'refuse', name: 'Span too short', line: L > 0 ? f1(L) + ' s of the recording' : 'it lies after the recording\'s end (' + f1(T) + ' s)', cause: 'span_start',
-        what: 'The span runs from ' + f1(P.span_start) + ' s to ' + f1(E1) + ' s (' + (P.span_to_end ? 'the recording\'s end' : 'the span end you set, at most the recording\'s ' + T.toFixed(2) + ' s') + '): ' + (L > 0 ? 'less than the 1 s the step needs.' : 'nothing of the recording.'),
+        what: 'The span runs from ' + f1(P.span_start) + ' s to ' + f1(E1) + ' s (' + (P.span_to_end ? 'the recording\'s end' : 'the span end you set, at most the recording\'s ' + FM.num(T, 2) + ' s') + '): ' + (L > 0 ? 'less than the 1 s the step needs.' : 'nothing of the recording.'),
         why: 'The rates step refuses it: a trajectory needs at least 1 s of bins.', fixes: [{ label: 'The whole recording', patch: { span_start: 0, span_to_end: true } }, { label: 'Start at ' + f1(Math.max(0, Math.floor((E1 - 5) * 10) / 10)) + ' s', patch: { span_start: Math.max(0, Math.floor((E1 - 5) * 10) / 10) } }] });
       if (nE >= 2 && P.n_keep > nE) out.push({ id: 'too-few-electrodes', severity: 'refuse', name: 'More components than electrodes', line: P.n_keep + ' components from ' + nE + ' electrodes', cause: 'n_keep',
         what: 'PCA of ' + nE + ' electrodes (' + elecName(P.electrodes) + ') has at most ' + nE + ' components; ' + P.n_keep + ' are asked for.', why: 'The PCA step refuses it.', fixes: [{ label: 'Keep ' + Math.max(1, nE) + ' components', patch: { n_keep: Math.max(1, nE) } }, { label: 'Or choose more electrodes with the probe tool.', text: true }] });
       if (P.smooth_s < P.bin_s) out.push({ id: 'smooth-below-bin', severity: 'advice', name: 'Smoothing narrower than a bin', line: f1(1000 * P.smooth_s) + ' ms against bins of ' + f1(1000 * P.bin_s) + ' ms', cause: 'smooth_s',
-        what: 'With a smoothing width of ' + (1000 * P.smooth_s).toFixed(0) + ' ms and bins of ' + (1000 * P.bin_s).toFixed(0) + ' ms the kernel barely reaches the next bin: the rates are nearly the raw counts.', why: 'Advice: the trajectory becomes jagged and the eigenvalues\' floor rises; the run accepts it.',
-        fixes: [{ label: 'Smooth over ' + (5 * P.bin_s).toFixed(2) + ' s', patch: { smooth_s: Math.min(0.5, 5 * P.bin_s) } }] });
+        what: 'With a smoothing width of ' + FM.num((1000 * P.smooth_s), 0) + ' ms and bins of ' + FM.num((1000 * P.bin_s), 0) + ' ms the kernel barely reaches the next bin: the rates are nearly the raw counts.', why: 'Advice: the trajectory becomes jagged and the eigenvalues\' floor rises; the run accepts it.',
+        fixes: [{ label: 'Smooth over ' + FM.num((5 * P.bin_s), 2) + ' s', patch: { smooth_s: Math.min(0.5, 5 * P.bin_s) } }] });
       return out; },
     panels: [
       // ---------------------------------------------------------------- (a) the trajectory
@@ -252,8 +253,8 @@ function kitLayout(kit) {
           return { kind: 'ok', reason: 'The ' + Pc.nk + ' axes shown hold ' + pct(h) + ' of the variance (' + Pc.held.map(pct).join(', ') + '); ' + Pc.kstar + ' component' + (Pc.kstar === 1 ? '' : 's') + ' reach the chosen fraction of ' + pct(f) + ' (marked in Eigenvalues).' }; },
         view: function (S) { return pathSpec(S, 'path', { hl: S.view.hl }); },
         info: { result: function (S) { var R = S.results.rates, Pc = S.results.pca, h = Pc.held.reduce(function (a, b) { return a + b; }, 0), u = S.ran.pca.params.standardise ? ' sd' : ' Hz';
-            var out = ['The trajectory crosses T = ' + R.K + ' bins of ' + (1000 * R.dt).toFixed(0) + ' ms over ' + spanText(R) + ' on E = ' + R.E + ' electrodes (' + elecName(S.ran.rates.params.electrodes) + (R.dropped ? ', ' + R.dropped + ' silent over the span left out' : '') + '); the ' + Pc.nk + ' components shown hold ' + pct(h) + ' of the variance (' + Pc.held.map(pct).join(', ') + ').'];
-            if (Pc.nIn) out.push('Inside the bursts the first component averages ' + Pc.inBurst.toFixed(1) + u + ', between them ' + Pc.outBurst.toFixed(1) + u + ': ' + (Pc.inBurst - Pc.outBurst > 0 ? 'the excursions along PC1 are the bursts.' : 'the bursts do not stand out along PC1.'));
+            var out = ['The trajectory crosses T = ' + R.K + ' bins of ' + FM.num((1000 * R.dt), 0) + ' ms over ' + spanText(R) + ' on E = ' + R.E + ' electrodes (' + elecName(S.ran.rates.params.electrodes) + (R.dropped ? ', ' + R.dropped + ' silent over the span left out' : '') + '); the ' + Pc.nk + ' components shown hold ' + pct(h) + ' of the variance (' + Pc.held.map(pct).join(', ') + ').'];
+            if (Pc.nIn) out.push('Inside the bursts the first component averages ' + FM.num(Pc.inBurst, 1) + u + ', between them ' + FM.num(Pc.outBurst, 1) + u + ': ' + (Pc.inBurst - Pc.outBurst > 0 ? 'the excursions along PC1 are the bursts.' : 'the bursts do not stand out along PC1.'));
             return out; },
           what: { plain: 'Each electrode\'s firing rate, smoothed in time, is one coordinate: at every moment the electrodes together are one point in a space with as many axes as electrodes. PCA turns that space so that its first axes follow the directions along which the rates vary most, together; the trajectory is that point followed through time, seen on one, two or three of those axes, coloured from early (light) to late (dark); the dot in the ink colour is the playback time.',
             formal: ['x_{e}(t) is the smoothed firing rate of electrode e in time bin t (bin width dt, Gaussian smoothing of width sigma), e = 1, ..., E, t = 1, ..., T. X is the T x E matrix of the x_{e}(t) over the span, each column centred (and divided by its standard deviation when standardised). PCA is the singular value decomposition X = U S V^{T}.',
@@ -269,10 +270,10 @@ function kitLayout(kit) {
       { id: 'play', title: 'Playback', shape: 'free', step: 'pca', params: ['bin_s', 'smooth_s', 'span_start', 'span_to_end', 'span_end', 'electrodes', 'standardise', 'n_keep'], dim: 3, nav: 'full', selects: true,
         more: [{ id: 'reveal', name: 'Path while playing', options: [{ v: 'shadow', label: 'Shadow' }, { v: 'trail', label: 'Trail' }], default: 'shadow' },
           { id: 'tail', name: 'Tail', options: [{ v: 0.5, label: '0.5 s' }, { v: 1, label: '1 s' }, { v: 2, label: '2 s' }, { v: 5, label: '5 s' }], default: 1 }],
-        legend: function (S) { return [{ name: 'trajectory in the window, by time', color: S.C.seq(0.8), form: 'line' }, { name: 'bursts', color: S.C.accent3, form: 'dot' }]; },
+        legend: function (S) { return [{ name: 'trajectory in the window, by time', color: S.C.seq(0.8), form: 'line' }, { name: 'bursts', color: S.C.role.bursts, form: 'dot' }]; },
         view: function (S) { return pathSpec(S, 'play', { window: true, tail: S.view.tail, reveal: S.view.reveal }); },
         info: { result: function (S) { var R = S.results.rates, a = S.time.a, b = S.time.b;
-            var sp = S.speed === 'fit' || S.speed === undefined ? (b - a) / 8 : S.speed; return 'The window ' + f1(a) + ' to ' + f1(b) + ' s plays at ' + (S.speed === 'fit' || S.speed === undefined ? 'its fit (the window in 8 s, ' + sp.toFixed(2) + ' s of the recording per second)' : sp + ' times real time') + ', shown as ' + (S.view.reveal === 'trail' ? 'a trail' : 'a shadow') + ' with a tail of ' + S.view.tail + ' s. The trajectory exists over ' + spanText(R) + ' (the span of the run); a window outside it shows nothing.'; },
+            var sp = S.speed === 'fit' || S.speed === undefined ? (b - a) / 8 : S.speed; return 'The window ' + f1(a) + ' to ' + f1(b) + ' s plays at ' + (S.speed === 'fit' || S.speed === undefined ? 'its fit (the window in 8 s, ' + FM.num(sp, 2) + ' s of the recording per second)' : sp + ' times real time') + ', shown as ' + (S.view.reveal === 'trail' ? 'a trail' : 'a shadow') + ' with a tail of ' + S.view.tail + ' s. The trajectory exists over ' + spanText(R) + ' (the span of the run); a window outside it shows nothing.'; },
           what: { plain: 'The trajectory as a film of the navigator\'s window: the stretch of the trajectory inside the window is drawn quietly, coloured from the window\'s start (light) to its end (dark), and the point moves along it as time advances, the last seconds behind it (the tail) drawn strong. The activity panel beside it shows the spikes, or the population rate, under a cursor at the same moment, so that each move of the point can be matched with what the electrodes do. Play and pause are on the navigator, which is the scrubber: a click inside its window moves the time there, and moving the window chooses the stretch that plays. Beside play, the speed: 0.25 to 4 times real time, or fit (the window in 8 s). Two ways to show it (Path while playing, in the more menu and on the Playback card): Shadow, the whole window\'s trajectory quiet and the recent part strong; Trail, the moving point and a trail that fades, nothing else.',
             formal: 'For the navigator\'s window [a, b] and the playback time tau in [a, b]: the stretch { y(t) : a <= t <= b } drawn quietly, the part tau - l <= t <= tau strong (l the tail), the marker at y(tau), interpolated linearly between bins; in the trail mode only the stretch tau - l <= t <= tau is drawn, fading. The axes\' range is the whole window\'s in both modes.' },
           read: ['Watch when the point leaves its resting region: if it leaves at the onset of the burst in the activity panel, the excursion is the burst. A lead or a lag between the two comes from the smoothing: a Gaussian of width sigma spreads every change over about plus or minus 2 sigma, so the trajectory starts to move before the spikes do.',
@@ -283,7 +284,7 @@ function kitLayout(kit) {
       { id: 'activity', title: 'Activity', shape: 'wide', feeds: ['rates'], params: ['bin_s', 'smooth_s', 'span_start', 'span_to_end', 'span_end', 'electrodes'],
         tools: [PICK_TOOL], companions: ['picker', 'regions'],
         more: [{ id: 'show', name: 'Show', options: [{ v: 'raster', label: 'Raster' }, { v: 'rate', label: 'Population rate', dis: function (S) { return !S.results.rates; }, title: 'The population rate comes with the step Smoothed rates: run it first' }], default: 'raster' }],
-        legend: function (S) { var rate = S.view.show === 'rate' && S.results.rates; return [{ name: rate ? 'population rate' : 'spikes', color: rate ? S.C.accent : S.C.muted, form: 'line' }].concat(!rate && selIds(S).length ? [{ name: 'spikes of the selected electrodes', color: S.C.accent, form: 'line' }] : []).concat([{ name: 'bursts', color: S.C.accent3, form: 'band' }, { name: 'playback time', color: S.C.ink, form: 'line' }]); },
+        legend: function (S) { var rate = S.view.show === 'rate' && S.results.rates; return [{ name: rate ? 'population rate' : 'spikes', color: rate ? S.C.accent : S.C.muted, form: 'line' }].concat(!rate && selIds(S).length ? [{ name: 'spikes of the selected electrodes', color: S.C.role.selection, form: 'line' }] : []).concat([{ name: 'bursts', color: S.C.role.bursts, form: 'band' }, { name: 'playback time', color: S.C.ink, form: 'line' }]); },
         draw: function (ctx, r, S, Dd) { var R = S.results.rates, a = S.time.a, b = S.time.b, C = S.C, hits = [];
           // before the run: the raster of the electrodes chosen now, from the data (nothing computed); after it, the run's
           var rows = R ? R.idx : DC.chosen(S.params.electrodes);
@@ -291,17 +292,17 @@ function kitLayout(kit) {
             var p = Dd.plot(r), A = Dd.axes(ctx, p, { x: { lo: a, hi: b, name: 'time', unit: 's' }, y: { lo: 0, hi: Math.max(1, mx * 1.08), name: 'population rate', unit: 'Hz' } }, S);
             shade(ctx, p, A, S, a, b); ctx.save(); ctx.beginPath(); ctx.rect(p.x, p.y, p.w, p.h); ctx.clip(); ctx.strokeStyle = C.accent; ctx.lineWidth = 1.6; ctx.beginPath(); xs.forEach(function (x, i) { if (i) ctx.lineTo(A.sx(x), A.sy(ys[i])); else ctx.moveTo(A.sx(x), A.sy(ys[i])); }); ctx.stroke(); ctx.restore();
             cursor(ctx, p, A, S); var st = Math.max(1, Math.floor(xs.length / 80));
-            for (k = 0; k < xs.length; k += st) hits.push({ x0: A.sx(xs[k]) - 2, x1: A.sx(xs[Math.min(xs.length - 1, k + st)]) + 2, y0: p.y, y1: p.y + p.h, id: 'r' + k, text: xs[k].toFixed(2) + ' s: ' + ys[k].toFixed(2) + ' Hz' });
+            for (k = 0; k < xs.length; k += st) hits.push({ x0: A.sx(xs[k]) - 2, x1: A.sx(xs[Math.min(xs.length - 1, k + st)]) + 2, y0: p.y, y1: p.y + p.h, id: 'r' + k, text: FM.num(xs[k], 2) + ' s: ' + FM.num(ys[k], 2) + ' Hz' });
             return hits; }
           var E = rows.length, p2 = Dd.plot(r), A2 = Dd.axes(ctx, p2, { x: { lo: a, hi: b, name: 'time', unit: 's' }, y: { lo: 0, hi: E, name: 'electrode, by index', unit: '' } }, S), rh = p2.h / Math.max(1, E);
           shade(ctx, p2, A2, S, a, b); ctx.save(); ctx.beginPath(); ctx.rect(p2.x, p2.y, p2.w, p2.h); ctx.clip(); ctx.fillStyle = C.muted; ctx.globalAlpha = 0.9;
-          rows.forEach(function (i, row) { ctx.fillStyle = S.sel[eid(D.ids[i])] ? C.accent : C.muted; var tr = D.trains[i], y = p2.y + p2.h - (row + 1) * rh, lo = 0, hi = tr.length; while (lo < hi) { var m = (lo + hi) >> 1; if (tr[m] < a) lo = m + 1; else hi = m; }
+          rows.forEach(function (i, row) { ctx.fillStyle = S.sel[eid(D.ids[i])] ? C.role.selection : C.muted; var tr = D.trains[i], y = p2.y + p2.h - (row + 1) * rh, lo = 0, hi = tr.length; while (lo < hi) { var m = (lo + hi) >> 1; if (tr[m] < a) lo = m + 1; else hi = m; }
             for (var q = lo; q < tr.length && tr[q] <= b; q++) ctx.fillRect(A2.sx(tr[q]) - 0.5, y + Math.min(0.5, rh * 0.1), 1.1, Math.max(0.8, rh * 0.8));
-            hits.push({ x0: p2.x, x1: p2.x + p2.w, y0: y, y1: y + rh, id: 'e' + D.ids[i], text: 'electrode ' + D.ids[i] + ' (row ' + D.coords[i][0] + ', column ' + D.coords[i][1] + '), ' + D.mfr[i].toFixed(2) + ' Hz over the recording' + (S.sel[eid(D.ids[i])] ? ' \u00b7 selected' : '') }); });
+            hits.push({ x0: p2.x, x1: p2.x + p2.w, y0: y, y1: y + rh, id: 'e' + D.ids[i], text: 'electrode ' + D.ids[i] + ' (row ' + D.coords[i][0] + ', column ' + D.coords[i][1] + '), ' + FM.num(D.mfr[i], 2) + ' Hz over the recording' + (S.sel[eid(D.ids[i])] ? ' \u00b7 selected' : '') }); });
           ctx.restore(); cursor(ctx, p2, A2, S); return hits; },
         info: { result: function (S) { var R = S.results.rates, a = S.time.a, b = S.time.b, n = 0, rg = range(R.t, a, b), mx = 0, tm = a;
             R.idx.forEach(function (i) { D.trains[i].forEach(function (t) { if (t >= a && t <= b) n++; }); }); for (var k = rg[0]; k < rg[1]; k++) if (R.pop[k] > mx) { mx = R.pop[k]; tm = R.t[k]; }
-            return R.E + ' electrodes fire ' + n + ' spikes in ' + f1(a) + ' to ' + f1(b) + ' s; the population rate peaks at ' + mx.toFixed(1) + ' Hz near ' + tm.toFixed(2) + ' s.'; },
+            return R.E + ' electrodes fire ' + n + ' spikes in ' + f1(a) + ' to ' + f1(b) + ' s; the population rate peaks at ' + FM.num(mx, 1) + ' Hz near ' + FM.num(tm, 2) + ' s.'; },
           what: { plain: 'What the electrodes in the computation do over the navigator\'s window: their spikes, one row per electrode (the raster), or their mean smoothed firing rate (the population rate), with the recording\'s bursts shaded and the playback time as a vertical line.',
             formal: 'Raster: the spike times of each chosen electrode e in [a, b]. Population rate: r(t) = (1 / E) sum_{e} x_{e}(t) [Hz], with x_{e}(t) the smoothed rate of the trajectory.' },
           read: ['Bursts are the shaded bands where most rows fire at once; the population rate rises with them, and the trajectory\'s excursions should follow.',
@@ -327,7 +328,7 @@ function kitLayout(kit) {
           if (Pc.kstar <= n) { ctx.fillStyle = C.ink; ctx.beginPath(); ctx.arc(A2.sx(Pc.kstar), A2.sy(Pc.F[Pc.kstar - 1]), 4, 0, 6.2832); ctx.fill(); }
           ctx.restore();
           for (k = 0; k < n; k++) { var x0 = A1.sx(k + 0.5), x1 = A1.sx(k + 1.5);
-            hits.push({ x0: x0, x1: x1, y0: r.y, y1: r.y + r.h, id: 'k' + (k + 1), text: 'PC' + (k + 1) + ': lambda = ' + Pc.lam[k].toPrecision(3) + (std ? '' : ' ' + TXT.hz2) + ', ' + pct(Pc.lam[k] / Pc.tot) + ' of the variance, ' + pct(Pc.F[k]) + ' with the ones before' + (k + 1 === Pc.kstar ? ' (reaches the fraction)' : '') }); }
+            hits.push({ x0: x0, x1: x1, y0: r.y, y1: r.y + r.h, id: 'k' + (k + 1), text: 'PC' + (k + 1) + ': lambda = ' + Pc.lam[k].toPrecision(3) + (std ? '' : ' Hz\u00b2') + ', ' + pct(Pc.lam[k] / Pc.tot) + ' of the variance, ' + pct(Pc.F[k]) + ' with the ones before' + (k + 1 === Pc.kstar ? ' (reaches the fraction)' : '') }); }
           return hits; },
         info: { result: function (S) { var Pc = S.results.pca, f = S.ran.pca.params.frac, h = Pc.held.reduce(function (a, b) { return a + b; }, 0);
             return 'The first component holds ' + pct(Pc.lam[0] / Pc.tot) + ' of the variance; ' + Pc.kstar + ' of the ' + Pc.E + ' components are needed to reach the chosen ' + pct(f) + '; the ' + Pc.nk + ' kept hold ' + pct(h) + '.'; },
@@ -351,7 +352,7 @@ function kitLayout(kit) {
           var mx = 0; V.forEach(function (v) { if (Math.abs(v) > mx) mx = Math.abs(v); }); mx = mx || 1;
           var barW = 64, area = { x: r.x, y: r.y, w: Math.max(60, r.w - barW), h: r.h }, p = Dd.plot(area, { left: 50, bottom: 34, top: 20, right: 10 });
           var side = Math.min(p.w, p.h); p = { x: p.x + (p.w - side) / 2, y: p.y + (p.h - side) / 2, w: side, h: side };
-          var ext = (Pn - 0.5) * pitch, A = Dd.axes(ctx, p, { x: { lo: -0.5 * pitch, hi: ext, name: 'column position', unit: TXT.um }, y: { lo: -0.5 * pitch, hi: ext, name: 'row position', unit: TXT.um, ticks: Dd.ticks(0, (Pn - 1) * pitch, 4).map(function (u) { return (Pn - 1) * pitch - u; }).reverse(), fmt: function (v) { return Dd.fmt((Pn - 1) * pitch - v, [0, 100]); } } }, S);
+          var ext = (Pn - 0.5) * pitch, A = Dd.axes(ctx, p, { x: { lo: -0.5 * pitch, hi: ext, name: 'column position', unit: FM.unit(TXT.um) }, y: { lo: -0.5 * pitch, hi: ext, name: 'row position', unit: FM.unit(TXT.um), ticks: Dd.ticks(0, (Pn - 1) * pitch, 4).map(function (u) { return (Pn - 1) * pitch - u; }).reverse(), fmt: function (v) { return Dd.fmt((Pn - 1) * pitch - v, [0, 100]); } } }, S);
           var cell = side / Pn, rad = Math.max(1.6, cell * 0.36), pos = {}; R.ids.forEach(function (e, j) { pos[e] = j; });
           ctx.save();
           D.ids.forEach(function (e, i) { var rc = D.coords[i], x = A.sx(rc[1] * pitch), y = A.sy((Pn - 1 - rc[0]) * pitch), j = pos[e];
@@ -360,18 +361,18 @@ function kitLayout(kit) {
               hits.push({ x0: x - rad, x1: x + rad, y0: y - rad, y1: y + rad, id: 'e' + e, text: 'electrode ' + e + ' (row ' + rc[0] + ', column ' + rc[1] + '): not in the computation' }); return; }
             ctx.fillStyle = C.div(0.5 + 0.5 * V[j] / mx); ctx.beginPath(); ctx.arc(x, y, rad, 0, 6.2832); ctx.fill();
             if (S.sel[eid(e)]) { ctx.strokeStyle = C.ink; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(x, y, rad + 2.2, 0, 6.2832); ctx.stroke(); }
-            hits.push({ x0: x - rad, x1: x + rad, y0: y - rad, y1: y + rad, id: 'e' + e, text: 'electrode ' + e + ' (row ' + rc[0] + ', column ' + rc[1] + '): loading on PC' + (k + 1) + ' ' + V[j].toFixed(3) }); });
+            hits.push({ x0: x - rad, x1: x + rad, y0: y - rad, y1: y + rad, id: 'e' + e, text: 'electrode ' + e + ' (row ' + rc[0] + ', column ' + rc[1] + '): loading on PC' + (k + 1) + ' ' + FM.num(V[j], 3) }); });
           // the colour bar: the diverging ramp from -max to +max, its quantity and its ticks
           var bp = { x: r.x + r.w - barW + 34, y: p.y + 26, w: 10, h: Math.max(40, Math.min(p.h - 30, 170)) }, n = 40;
           var ext2 = mx * 1.12;   // the bar reaches past +-max so that its end ticks sit inside it, clear of its name
           for (var s = 0; s < n; s++) { var vv = ext2 - (s + 0.5) / n * 2 * ext2; ctx.fillStyle = C.div(Math.max(0, Math.min(1, 0.5 + 0.5 * vv / mx))); ctx.fillRect(bp.x, bp.y + s * bp.h / n, bp.w, bp.h / n + 0.5); }
           ctx.restore();
-          Dd.axes(ctx, { x: bp.x, y: bp.y, w: bp.w, h: bp.h }, { x: null, y: { lo: -ext2, hi: ext2, name: TXT.loading, unit: '', ticks: [-mx, 0, mx], fmt: function (v) { return v === 0 ? '0' : v.toFixed(2); } } }, S);
+          Dd.axes(ctx, { x: bp.x, y: bp.y, w: bp.w, h: bp.h }, { x: null, y: { lo: -ext2, hi: ext2, name: TXT.loading, unit: '', ticks: [-mx, 0, mx], fmt: function (v) { return v === 0 ? '0' : FM.num(v, 2); } } }, S);
           return hits; },
         info: { result: function (S) { var Pc = S.results.pca, R = S.results.rates, k = Math.min(S.view.comp, Pc.V.length) - 1, V = Pc.V[k], pos = 0, neg = 0, big = 0, at = 0;
             V.forEach(function (v, j) { if (v > 0) pos++; else if (v < 0) neg++; if (Math.abs(v) > Math.abs(big)) { big = v; at = j; } });
             var i = D.ids.indexOf(R.ids[at]);
-            return 'PC' + (k + 1) + ' (' + pct(Pc.lam[k] / Pc.tot) + ' of the variance): ' + pos + ' loadings positive, ' + neg + ' negative; the largest, ' + big.toFixed(3) + ', on electrode ' + R.ids[at] + ' (row ' + D.coords[i][0] + ', column ' + D.coords[i][1] + ').'; },
+            return 'PC' + (k + 1) + ' (' + pct(Pc.lam[k] / Pc.tot) + ' of the variance): ' + pos + ' loadings positive, ' + neg + ' negative; the largest, ' + FM.num(big, 3) + ', on electrode ' + R.ids[at] + ' (row ' + D.coords[i][0] + ', column ' + D.coords[i][1] + ').'; },
           what: { plain: 'How much each electrode weighs in the chosen component: each electrode on the probe coloured by its loading, from blue (negative) through neutral (zero) to brown (positive). Electrodes left out of the computation are small neutral dots.',
             formal: 'V_{ek}, the e-th entry of the k-th right singular vector of X (unit length: sum_{e} V_{ek}^{2} = 1), so that y_{k}(t) = sum_{e} X_{te} V_{ek}. The colour runs from -max_{e} |V_{ek}| to +max_{e} |V_{ek}|; the sign is fixed so that the loading of largest absolute value is positive.' },
           read: ['All of one sign and smooth across the probe: the electrodes move together along this component (here, the bursts).',
@@ -382,7 +383,7 @@ function kitLayout(kit) {
           sources: [SRC_CY, { tag: 'own', text: 'The reading of the loadings over the probe.' }] } },
       // ---------------------------------------------------------------- (e) the components against time
       { id: 'comps', title: 'Components in time', shape: 'wide', step: 'pca', params: ['n_keep', 'standardise'], nav: 'full',
-        legend: function (S) { var Pc = S.results.pca, c = S.C.cat(Math.max(2, Pc.nk)); return compNames(Pc.nk).map(function (n, k) { return { name: n + ' (' + pct(Pc.held[k]) + ')', color: c[k], form: 'line' }; }).concat([{ name: 'bursts', color: S.C.accent3, form: 'band' }]); },
+        legend: function (S) { var Pc = S.results.pca, c = S.C.cat(Math.max(2, Pc.nk)); return compNames(Pc.nk).map(function (n, k) { return { name: n + ' (' + pct(Pc.held[k]) + ')', color: c[k], form: 'line' }; }).concat([{ name: 'bursts', color: S.C.role.bursts, form: 'band' }]); },
         draw: function (ctx, r, S, Dd) { var R = S.results.rates, Pc = S.results.pca, a = S.time.a, b = S.time.b, rg = range(R.t, a, b), C = S.C, c = C.cat(Math.max(2, Pc.nk)), lo = 0, hi = 0, k, t, hits = [];
           for (t = rg[0]; t < rg[1]; t++) for (k = 0; k < Pc.nk; k++) { var v = Pc.Y[t][k]; if (v < lo) lo = v; if (v > hi) hi = v; }
           var pad = (hi - lo) * 0.06 || 1, p = Dd.plot(r), A = Dd.axes(ctx, p, { x: { lo: a, hi: b, name: 'time', unit: 's' }, y: { lo: lo - pad, hi: hi + pad, name: TXT.score, unit: S.ran.pca.params.standardise ? 'sd' : 'Hz' } }, S);
@@ -390,10 +391,10 @@ function kitLayout(kit) {
           ctx.save(); ctx.beginPath(); ctx.rect(p.x, p.y, p.w, p.h); ctx.clip(); ctx.strokeStyle = C.line; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(p.x, A.sy(0)); ctx.lineTo(p.x + p.w, A.sy(0)); ctx.stroke();
           for (k = Pc.nk - 1; k >= 0; k--) { ctx.strokeStyle = c[k]; ctx.lineWidth = k === 0 ? 1.7 : 1.3; ctx.beginPath(); for (t = rg[0]; t < rg[1]; t++) { var x = A.sx(R.t[t]), y = A.sy(Pc.Y[t][k]); if (t > rg[0]) ctx.lineTo(x, y); else ctx.moveTo(x, y); } ctx.stroke(); }
           ctx.restore(); cursor(ctx, p, A, S);
-          var st = Math.max(1, Math.floor((rg[1] - rg[0]) / 80)); for (t = rg[0]; t < rg[1]; t += st) hits.push({ x0: A.sx(R.t[t]) - 2, x1: A.sx(R.t[Math.min(rg[1] - 1, t + st)]) + 2, y0: p.y, y1: p.y + p.h, id: 't' + t, text: R.t[t].toFixed(2) + ' s: ' + Pc.Y[t].map(function (v, q) { return 'PC' + (q + 1) + ' ' + v.toFixed(1); }).join(', ') });
+          var st = Math.max(1, Math.floor((rg[1] - rg[0]) / 80)); for (t = rg[0]; t < rg[1]; t += st) hits.push({ x0: A.sx(R.t[t]) - 2, x1: A.sx(R.t[Math.min(rg[1] - 1, t + st)]) + 2, y0: p.y, y1: p.y + p.h, id: 't' + t, text: FM.num(R.t[t], 2) + ' s: ' + Pc.Y[t].map(function (v, q) { return 'PC' + (q + 1) + ' ' + FM.num(v, 1); }).join(', ') });
           return hits; },
         info: { result: function (S) { var Pc = S.results.pca, R = S.results.rates, u = S.ran.pca.params.standardise ? ' sd' : ' Hz', lo = Infinity, hi = -Infinity; Pc.Y.forEach(function (y) { if (y[0] < lo) lo = y[0]; if (y[0] > hi) hi = y[0]; });
-            return 'Over ' + spanText(R) + ' PC1 runs from ' + lo.toFixed(1) + ' to ' + hi.toFixed(1) + u + (Pc.nIn ? '; it averages ' + Pc.inBurst.toFixed(1) + u + ' inside the bursts and ' + Pc.outBurst.toFixed(1) + u + ' between them.' : '.'); },
+            return 'Over ' + spanText(R) + ' PC1 runs from ' + FM.num(lo, 1) + ' to ' + FM.num(hi, 1) + u + (Pc.nIn ? '; it averages ' + FM.num(Pc.inBurst, 1) + u + ' inside the bursts and ' + FM.num(Pc.outBurst, 1) + u + ' between them.' : '.'); },
           what: { plain: 'The coordinates of the trajectory, one curve per component kept, against time over the navigator\'s window, with the bursts shaded and the playback time as a vertical line.',
             formal: 'y_{k}(t_{j}) = (U S)_{jk}, k = 1, ..., n (n the components kept), at the bins\' centres t_{j} = t_{0} + (j + 1/2) dt.' },
           read: ['The trajectory unfolded in time: a component that rises at every shaded burst is a burst component; one that changes slowly across the span is a drift.',
@@ -401,10 +402,10 @@ function kitLayout(kit) {
             'What it cannot tell: the components are uncorrelated over the span, not independent; the order of components with close eigenvalues is not stable when a parameter changes.'],
           estimator: 'the scores Z V of the PCA step', code: 'dyn_layout.js dynCore().pca()', keys: 'pca.Y, held; rates.t',
           sources: [SRC_CY, SRC_BURSTS, { tag: 'own', text: 'The reading of the components in time.' }] } }],
-    railPages: [{ id: 'data', title: 'Data', rows: function () { var nAct = D.active.filter(Boolean).length;
-      return [{ head: true, k: 'The recording' }, { k: 'name', v: D.recording }, { k: 'duration', v: T.toFixed(3) + ' s' }, { k: 'electrodes', v: D.ids.length + ' (' + nAct + ' active, MFR >= ' + D.mfr_threshold_hz + ' Hz)' },
+    railPages: [{ kind: 'data', rows: function () { var nAct = D.active.filter(Boolean).length;
+      return [{ head: true, k: 'The recording' }, { k: 'name', v: D.recording }, { k: 'duration', v: FM.num(T, 3) + ' s' }, { k: 'electrodes', v: D.ids.length + ' (' + nAct + ' active, MFR >= ' + D.mfr_threshold_hz + ' Hz)' },
         { k: 'spikes', v: D.trains.reduce(function (s, t) { return s + t.length; }, 0) }, { k: 'source', v: 'the trains Processing holds (planted, seed ' + D.seed + ')' },
-        { head: true, k: 'From Processing' }, { k: 'subregions', v: D.subregions.length + ' of ' + D.subregions[0].members.length + ' electrodes' }, { k: 'windows', v: D.windows.length + ' of ' + (D.windows[0][1] - D.windows[0][0]).toFixed(2) + ' s (W = ' + D.W + ' bins of ' + D.w_size_s + ' s)' },
+        { head: true, k: 'From Processing' }, { k: 'subregions', v: D.subregions.length + ' of ' + D.subregions[0].members.length + ' electrodes' }, { k: 'windows', v: D.windows.length + ' of ' + FM.num((D.windows[0][1] - D.windows[0][0]), 2) + ' s (W = ' + D.W + ' bins of ' + D.w_size_s + ' s)' },
         { k: 'bursts', v: D.bursts.length + ' (at least ' + D.burst_need + ' electrodes in a burst at once)' }]; } }],
     cards: [{ id: 'playback', title: 'Playback', rows: function () { return [{ more: 'play.reveal' }, { more: 'play.tail' }]; } }],
     tourDo: { runLocal: function (k, c) { c._runGo(); }, show3d: function (k, c) { c._applyPreset('overview'); }, showPlayback: function (k, c) { c._applyPreset('playback'); } }, tourOk: { ran: function (S) { return 'pca' in S.results; } }

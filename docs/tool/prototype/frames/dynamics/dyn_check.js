@@ -111,7 +111,9 @@ REF.cases.forEach((rc, ci) => {
   need(Lay.steps.map(s => s.id).join() === 'rates,pca' && Lay.steps[1].needs.join() === 'rates', 'D: run steps rates, then PCA (which needs the rates)');
   need(Lay.params.every(q => /^dynamics\./.test(q.key)), 'D: every key under dynamics');
   ['bin_s', 'smooth_s', 'standardise', 'span_start', 'span_to_end', 'span_end', 'electrodes', 'n_keep', 'frac'].forEach(k => need(Lay.params.some(q => q.id === k), 'D: parameter ' + k));
-  need(Lay.topbar.links.some(l => l.href === 'Processing.dc.html' && l.label === 'Processing'), 'D: the top bar links back to Processing');
+  need(!Lay.topbar.links && !(Lay.topbar.items || []).length, 'U6: no links or recording / model items of the layout in the top bar (the kit\'s Layouts menu)');
+  need(Lay.topbar.subject.options.every(o => o.batch === 'DIV21'), 'U4: the recordings from the illustrative project, batch DIV21');
+  need((Lay.railPages || []).length === 1 && Lay.railPages[0].kind === 'data' && !Lay.railPages[0].title, 'U5: the rail page by its kind');
   need(Lay.topbar.subject && Lay.topbar.subject.options.map(o => o.id).join() === 'culture_01,culture_03', 'D: the recording chooser holds Processing\'s two recordings');
   { const c3b = runCase({}, null, 'culture_03'); need(c3b._S().subject === 'culture_03' && Math.abs(c3b._time().T - DATA.recs.culture_03.T) < 1e-9 && c3b._results().rates.ids.length === REF.cases.filter(q => q.rec === 'culture_03')[0].E, 'D: culture_03 computed on its own trains (T ' + c3b._time().T.toFixed(2) + ' s)');
     need(c3b._L().time.marks(c3b._S()).filter(m => m.kind === 'burst').length === DATA.recs.culture_03.bursts.length, 'D: the marks follow the subject'); }
@@ -122,7 +124,7 @@ REF.cases.forEach((rc, ci) => {
   need(new Set(sp.paths.filter(q => /^burst/.test(q.name)).map(q => q.name)).size === D.bursts.length, 'D(a): the ' + D.bursts.length + ' bursts as highlighted stretches');
   c.kitSelect(['w2'], 'set'); const sp2 = c._viewSpec('path'); need(sp2.paths.filter(q => q.name === 'window 2').length >= 1, 'D(a): a selected window highlighted as a stretch');
   const marks = Lay.time.marks(c._S()); need(sp.pts.filter(q => q.id !== 'now').length === D.bursts.length && sp.pts.every(q => !/^w/.test(q.id)) && sp.pts.every(q => q.id === 'now' || marks.some(m => m.id === q.id)), 'D(a): every point is a navigator mark (the same item)');
-  need(sp.comps.length === 3 && sp.comps[0] === 'PC1 \u00b7 ' + (100 * REF.cases[0].lam[0] / REF.cases[0].lam_sum).toFixed(1) + '\u00a0%', 'D(a) / U7: the variance held on the axes, one decimal as in the legends (' + sp.comps[0] + ')');
+  need(sp.held && sp.held.length === 3 && Math.abs(sp.held[0] - REF.cases[0].lam[0] / REF.cases[0].lam_sum) < 1e-9, 'D(a): the variance held on the axes (the kit writes it with one decimal)');
   c.setState({ play: 5 }); [1, 2, 3].forEach(d => { c.setState({ dims: { path: d } }); F.render(c); const o = c._proj.path; need(o && o.dim === d && o.marker && Math.abs(o.marker.t - 5) < 1e-9, 'D(a): ' + d + 'D drawn with the kit\'s moving marker at the playback time'); });
   { const sp5 = c._viewSpec('path'); need(sp5.paths[0].width === 2.2 && sp5.paths.slice(1).every(q => q.marker === false && q.width >= 2.2), 'D-244 3: trajectories at 2.2 (1.4 x 1.6), the highlighted stretches with no marker of their own'); }
   const st = c._status('path'); need(st.kind !== 'flag' && /77\.8\s%/.test(st.reason) && /4 components reach/.test(st.reason), 'D(a) / D-244 2a: at the defaults the status is information, not a flag: ' + st.reason);
@@ -141,13 +143,13 @@ REF.cases.forEach((rc, ci) => {
   const w = c2._time(); c2.setState({ play: w.a }); const nid = Object.keys(c2._NE || {})[0]; need(!!nid, 'D(b): the navigator is there to step'); if (nid) { c2._navEv(nid).key({ key: ']', preventDefault() {} }); need(c2._playT() > w.a, 'D(b): ] steps the playback with motion off'); }
   cp.setState({ more: { activity: { show: 'rate' } } }); F.render(cp); need(cp._axRec.activity.axes[0].y.name === 'population rate', 'D(b): the population rate instead of the raster');
   // (c) the decay: log axis, cumulative, k* marked
-  F.render(c); const ax = c._axRec.decay.axes; need(ax.length === 2 && ax[0].y.name === 'eigenvalue \u03bb\u2096' && ax[1].y.name === 'cumulative fraction of variance', 'D(c): lambda_k on a log axis and the cumulative fraction');
+  F.render(c); const ax = c._axRec.decay.axes; need(ax.length === 2 && ax[0].y.name === 'eigenvalue \u03bb_{k}' && ax[1].y.name === 'cumulative fraction of variance', 'D(c): lambda_k on a log axis and the cumulative fraction');
   need(c._hits.decay.some(h => /reaches the fraction/.test(h.text) && h.id === 'k' + REF.cases[0].kstar), 'D(c): k* = ' + REF.cases[0].kstar + ' marked');
   // (d) the loadings over the probe, diverging ramp
   need(c._hits.loadings.length === D.ids.length && c._hits.loadings.filter(h => /not in the computation/.test(h.text)).length === D.ids.length - R.E, 'D(d): every electrode of the probe; those left out said so');
   c.setState({ more: { loadings: { comp: 2 } } }); F.render(c); need(c._hits.loadings.some(h => /PC2/.test(h.text)), 'D(d): the chosen component');
   // (e) the components against time
-  need(c._axRec.comps.axes[0].y.name === 'score y\u2096' && c._axRec.comps.axes[0].y.unit === 'Hz', 'D(e): y_k(t) in Hz');
+  need(c._axRec.comps.axes[0].y.name === 'score y_{k}' && c._axRec.comps.axes[0].y.unit === 'Hz', 'D(e): y_k(t) in Hz');
   // problems and their fixes
   c._setParam('span_start', 29.5); let pr = c._problems().filter(q => q.id === 'span-empty')[0]; need(pr && pr.severity === 'refuse' && c.renderVals().runDis, 'D: a span shorter than 1 s refuses the run');
   c.renderVals().rpProbs.filter(q => q.tour === 'prob-span-empty')[0].fixes[0].apply(); need(c._params().span_start === 0 && !c._problems().some(q => q.id === 'span-empty'), 'D: its fix applies');
