@@ -27,8 +27,11 @@ them from there and the Configuration page says "placeholder names". The kit's f
 table: the check asserts that ids, names, symbols, units and ranges are unchanged. The model's card and file are the old
 Model window's example values (D-239).
 
-Built on the kit at sci/tool `da1cb70` (the run stepper, the typed value, a parameter once in the Run panel, views per
-panel, Sources literature only).
+Built on the kit at sci/tool `a35e507` (step 2a, the uniformity rules U1 to U13; before it da1cb70 and 45d7d38). The
+Model page is the rail kind `model`; its model file and the project come from the kit's illustrative project
+(`kit.project`: `cortical_9el_v2`, `/data/models/cortical_9el_v2.sbibundle`, project `cortical`). The card's other rows
+(title, question, what it infers and reads, sha256, check, software, the networks, the checks) are still this layout's
+example values of D-239 (`CARD` in `diag_data.py`): the illustrative project holds no model card.
 
 | File | What it is |
 |---|---|
@@ -89,8 +92,13 @@ Hermans et al. 2022 (TMLR), Lemos et al. 2023 (ICML), Zhao et al. 2021 (UAI).
 
 ## Choices and limits
 
-- Band levels and the share of variance are parameters in percent (`95`, unit `%`; written to the configuration as
-  percentages), shown as "95 %" (U7); the steps use the fraction. Every numeric parameter is `int` or `float` with a
+- Levels and shares ([orchestrator] convention, every layout): the keys `diagnostics.coverage.band_level`,
+  `diagnostics.sbc.band_level`, `diagnostics.sbc.family_level`, `diagnostics.tarp.band_level`,
+  `diagnostics.local.band_level` and `diagnostics.embedding.variance_fraction` hold a FRACTION IN THE FILE (0.95), shown
+  and typed as a percentage ("95 %"). Until the kit's `display: {factor: 100, unit: '%'}` lands, the frame's parameter
+  holds the percentage and the frame writes it (95); the conversion is in ONE place, `levelParam` and `frac` in
+  `diag_layout.js`, behind ONE switch, `var LEVEL_PCT = true`: set it to `false` when the kit's display lands and the
+  parameters hold fractions with that display (the check asserts one switch and no other conversion). Every numeric parameter is `int` or `float` with a
   range and suggested values (U8): draws 50 or 100 (`stepOnly`, the only two the data hold), bins 10 / 20 (5 to 40),
   neighbours 25 / 50 / 100 (10 to 100), thresholds 0.05 / 0.10 / 0.20, levels 90 / 95 / 99 % (50 to 99.9 %).
 - Step and panel names (U1, U7): a panel and its step share the name ("TARP coverage", "Contraction per parameter",
@@ -98,15 +106,15 @@ Hermans et al. 2022 (TMLR), Lemos et al. 2023 (ICML), Zhao et al. 2021 (UAI).
   step "SBC"); short names for the stepper: Expected coverage, SBC, TARP coverage, Recovery, Contraction, Local
   calibration, Log-probability, Effective rank, Embedding, Information, Replicates. "The search's trials" is "Search
   trials".
-- Notation on the pictures (U7): the kit sets axis titles and legends as plain text, so they carry Greek letters and
-  Unicode digits where those exist (`log q(theta* | x)` with the Greek theta, `log` with the subscript 10) and words
-  where a subscript cannot be written ("T over its target", "T at its target" for T / p_eff); the effective rank's mark
-  is drawn by the layout with a real subscript. The information panels keep the full notation.
+- Notation on the pictures (U7): axis titles use the kit's markup (`log_{10}(T / p_{eff})`, rendered by `D.rich`), and
+  so does the effective rank's mark (`r_{eff}`, drawn with `D.rich`); `log q(theta* | x)` keeps the Greek theta.
+  Legends are plain text in the kit (no markup), so the legend "T at its target" stays in words. Every displayed
+  number goes through `kit.fmt` (true minus; levels by `fmt.level`; a held variance with one decimal).
+- Flagged items take `D.flagged(S)` (U9); "Parameter in focus" the icon `focus` (U12); no top-bar item or link of the
+  layout's own (U6: the kit shows the model's name and the Layouts menu).
 - The embedding of held-out simulations is the step's panel (as every other): before the run it shows the kit's "not
   run" state in 1D, 2D and 3D; the logged copy that stood in before the run (a guard against the kit's former crash of
   the view's "more" before a run) is removed.
-- "Parameter in focus" keeps the kit's `list` icon until the kit's `focus` icon lands (U12).
-- The rail page "Model" keeps its own icon until the kit's table of page kinds lands (U5): the kind it needs is "Model".
 
 - NPE / Encoder: the panels' order and the presets (Overview; NPE: calibration; NPE: accuracy; NPE: networks and
   local; Encoder; Encoder in full); no heading with text (GD2). The arrangements hold at most six panels.

@@ -273,8 +273,7 @@ CARD = {'fields': 13, 'todo': ['Parameters held fixed', 'References', 'Limitatio
         'rows': [['Title', 'Cortical culture, 9-electrode subregions'], ['Scientific question', 'Which synaptic parameters explain the bursting of mature cortical cultures?'],
                  ['Infers', '%d parameters (the model file\'s table)' % P], ['Trained on', 'simulated spiking networks, 5 neural networks, arm ' + _NAMES['arms']['A2']],
                  ['Reads', '4 regions of 9 electrodes, 10-ms bins, windows of 2.56 s'], ['Authors, licence', 'to fill \u00b7 CC BY 4.0']],
-        'file': 'cortical_9el_v2', 'sha': '9f2c41d0\u2026c8d9e0f', 'check': 'passed', 'software': 'torch 2.10 \u00b7 sbi 0.27', 'cfg': 'projects/cortical/cortical.json',
-        'ensemble': _NAMES['arms']['A2'] + ' \u00b7 5 networks', 'gate': [0.27, 0.35, 0.22, 0.41, 0.30],
+        'sha': '9f2c41d0\u2026c8d9e0f', 'check': 'passed', 'software': 'torch 2.10 \u00b7 sbi 0.27', 'ensemble': _NAMES['arms']['A2'] + ' \u00b7 5 networks', 'gate': [0.27, 0.35, 0.22, 0.41, 0.30],
         'checks': ['Every digest holds; the manifest agrees with its contents.', 'Bin width and electrodes per region match the training data.', 'Verified against the evaluation: 512 windows, identical.']}
 DRAWS = (10, 20)                                              # draws per network offered (50 or 100 per observation)
 

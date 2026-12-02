@@ -187,12 +187,23 @@ sec('L');
   need(L.params.every(q => q.kind !== 'choice' || q.options.every(o => typeof o.v !== 'number')), 'U8: no numeric parameter declared as a choice');
   need(L.params.filter(q => q.kind === 'int' || q.kind === 'float').every(q => q.range && (q.options || []).length >= 2 && q.options.every(o => o.v >= q.range[0] && o.v <= q.range[1])), 'U8: every numeric parameter has a range and its suggested options inside it');
   // U7: no ASCII subscript or power on an axis, in a legend or in a status line (they are plain text there)
-  { const cr = runWith({ layer: 'author' }), txt = []; cr._L().panels.forEach(p => { try { (p.legend ? p.legend(cr._S(p.id)) : []).forEach(g => txt.push(g.name)); } catch (e) { } try { txt.push(cr._status(p.id).reason || ''); } catch (e) { } });
-    cr._L().panels.filter(p => p.draw && (!p.step || p.step in cr._results())).forEach(p => { const cv = F.canvas(640, 360), ctx = cv.getContext(); p.draw(ctx, { x: 0, y: 0, w: 640, h: 360 }, cr._S(p.id), cr._lib().D); ctx.kitAxes.forEach(ax => { if (ax.x) txt.push(ax.x.name + ', ' + ax.x.unit); if (ax.y) txt.push(ax.y.name + ', ' + ax.y.unit); }); });
-    need(txt.length > 40, 'U7: the axis titles and legends read (' + txt.length + ')');
+  { const cr = runWith({ layer: 'author' }), txt = [], axs = []; cr._L().panels.forEach(p => { try { (p.legend ? p.legend(cr._S(p.id)) : []).forEach(g => txt.push(g.name)); } catch (e) { } try { txt.push(cr._status(p.id).reason || ''); } catch (e) { } });
+    cr._L().panels.filter(p => p.draw && (!p.step || p.step in cr._results())).forEach(p => { const cv = F.canvas(640, 360), ctx = cv.getContext(); p.draw(ctx, { x: 0, y: 0, w: 640, h: 360 }, cr._S(p.id), cr._lib().D); ctx.kitAxes.forEach(ax => { if (ax.x) axs.push(ax.x.name + ', ' + ax.x.unit); if (ax.y) axs.push(ax.y.name + ', ' + ax.y.unit); }); });
+    need(txt.length > 20 && axs.length > 20, 'U7: the axis titles and legends read (' + txt.length + ')');
     // the model's own names (placeholders, D-241) and the pipeline's function names are identifiers, not notation
-    const NOTA = /\b[a-zA-Z]_(\{|[a-z]{1,4}\b)|\^|log10|theta|lambda/, strip = t => KD.model.parameters.reduce((u, q) => u.split(q.name).join('NAME'), String(t));
-    need(txt.every(t => !NOTA.test(strip(t))), 'U7: axis titles, legends and status lines without ASCII notation (' + txt.filter(t => NOTA.test(strip(t))).slice(0, 3).join(' | ') + ')'); }
+    // ASCII notation (p_eff, log10, theta) and Unicode look-alikes (subscript digits) are refused everywhere; the kit's
+    // markup _{} ^{} is allowed on axis titles (the kit renders it there) and refused in legends and status lines (plain text)
+    const ASCII = /\b[a-zA-Z]_[a-z]{1,4}\b|log10|theta|lambda|[\u2080-\u209c\u00b9\u00b2\u00b3\u2070-\u207f]/, MARK = /_\{|\^\{/, strip = t => KD.model.parameters.reduce((u, q) => u.split(q.name).join('NAME'), String(t));
+    need(axs.every(t => !ASCII.test(strip(t))) && axs.some(t => MARK.test(t)), 'U7: axis titles with the kit\'s markup for subscripts, no ASCII or look-alike (' + axs.filter(t => ASCII.test(strip(t))).slice(0, 3).join(' | ') + ')');
+    need(txt.every(t => !ASCII.test(strip(t)) && !MARK.test(t)), 'U7: legends and status lines without notation (' + txt.filter(t => ASCII.test(strip(t)) || MARK.test(t)).slice(0, 3).join(' | ') + ')'); }
+  // U5, U6, U12, U4: the rail page by its kind, no top-bar item or link of the layout's own, the focus icon, the card from the project
+  need(L.railPages.length === 1 && L.railPages[0].kind === 'model' && !L.railPages[0].icon && !L.railPages[0].title, 'U5: the Model page named by its kind');
+  need(!(L.topbar.items || []).length && !L.topbar.links, 'U6: no top-bar item or link of the layout\'s own');
+  need(L.panels.every(p => (p.tools || []).every(t => t.icon === 'focus')) && L.panels.some(p => (p.tools || []).length), 'U12: "Parameter in focus" takes the icon focus');
+  { const mr = L.railPages[0].rows(c._S()), proj = JSON.parse(fs.readFileSync(__dirname + '/../shared/kit/illustrative_project.json', 'utf8'));
+    need(mr.some(r => r.k === 'File' && r.v === proj.model.file) && mr.some(r => r.k === 'Name' && r.v === proj.model.name) && mr.some(r => r.k === 'Name' && r.v === proj.project.name), 'U4: the Model page\'s model file and project from the illustrative project'); }
+  // the level convention: ONE switch, and every level converted through it
+  { const src = fs.readFileSync(__dirname + '/diag_layout.js', 'utf8'); need((src.match(/var LEVEL_PCT = /g) || []).length === 1 && !/P\.(cov_level|sbc_level|sbc_family|tarp_level|lct_level|var_frac) \/ 100/.test(src), 'levels: one switch (LEVEL_PCT), every use through frac()'); }
   need(!/log10\(|p_eff'|r_eff '|'log q\(theta/.test(fs.readFileSync(__dirname + '/diag_layout.js', 'utf8')), 'U7: no ASCII subscript in an axis title or a label drawn by the layout');
   // D-243.4: literature with its DOI where it has one; a panel whose sources are not literature has no Sources part
   { const lit = [].concat(...L.panels.map(p => (p.info.sources || []).filter(q => /^(kb|full|abstract|preprint)$/.test(q.tag))));
