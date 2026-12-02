@@ -85,8 +85,9 @@ _configText() { var L = this._L(), rows = this._config(), o = {}, sec = {};
 _steps() { return this._L().steps || []; }
 _stepParams(sid) { var st = this._step(sid), ids = {}; (st.params || []).forEach(function (p) { ids[p] = true; });
   this._L().panels.forEach(function (p) { if (p.step === sid) (p.params || []).forEach(function (x) { ids[x] = true; }); }); return Object.keys(ids); }
-_results() { return this._st().results || {}; }
-_ranWith() { return this._st().ranWith || {}; }
+// the latest results: the runtime may batch setState, so a step that follows another in one run reads them here
+_results() { return this._resLatest || this._st().results || {}; }
+_ranWith() { return this._ranLatest || this._st().ranWith || {}; }
 _stale(sid, seen) { var R = this._results(), W = this._ranWith(), P = this._params(), self = this; if (!(sid in R)) return false; seen = seen || {}; if (seen[sid]) return false; seen[sid] = true;
   var w = W[sid] || {}; if (this._stepParams(sid).some(function (p) { return w.params && w.params[p] !== P[p]; })) return true;
   if (w.ex !== undefined && w.ex !== this._ex()) return true;
@@ -118,7 +119,7 @@ _tick(steps, i, frac) { var self = this, H = this._host(), dt = 80;
 _compute(sid, route) { var st = this._step(sid), P = this._params(), res = Object.assign({}, this._results()), W = Object.assign({}, this._ranWith()), snap = {};
   this._stepParams(sid).forEach(function (p) { snap[p] = P[p]; });
   res[sid] = st.compute ? st.compute(P, KIT_DATA, res, this._ex()) : true; W[sid] = { params: snap, at: (this._clock = (this._clock || 0) + 1), route: route, ex: this._ex() };
-  this._st().results = res; this._st().ranWith = W;   // visible to the next step's compute within the same run
+  this._resLatest = res; this._ranLatest = W;
   this.setState({ results: res, ranWith: W }); }
 _loadResults() { var self = this, list = this._runList(); list.forEach(function (id) { self._compute(id, 'hpc'); }); this.setState({ rp: false }); }
 _jobText() { var L = this._L(), list = this._runList(), cfg = this._configText(), self = this;
@@ -228,7 +229,8 @@ _placePanel(pid) { var AS = this._arrState(), A = this._ARR(AS.arr), slots = Obj
   for (var i = 1; i <= A.n_slots; i++) { var k = 's' + i; if (!slots[k] || !self._avail(slots[k])) { if ((this._P(pid) || {}).shape === 'wide' && wide.indexOf(k) < 0) continue; slots[k] = pid; this.setState({ slots: slots, preset: null }); return; } }
   this.setState({ notPlaced: pid }); }
 // ------------------------------------------------------------------ the right menu
-_rmFolded() { return !!this._st().rmFold; }
+// while a page of the rail is open the right menu stands as its strip (the centre keeps room for the panels' heads)
+_rmFolded() { return !!this._st().rmFold || !!this._page(); }
 _rmOn() { return !this._rmFolded(); }
 _page() { var s = this._st(), p = s.page === undefined ? this.props.page : s.page; var ok = ['arrange', 'config', 'tours'].concat((this._L().railPages || []).map(function (q) { return q.id; })); return ok.indexOf(p) >= 0 ? p : null; }
 // ------------------------------------------------------------------ panel status (GD5)
@@ -550,7 +552,7 @@ renderVals() {
     centreCls: 'kt-centre' + ((s.ext && (s.ext.h || s.ext.w)) ? ' kt-scroll' : ''), setCentre: function (el) { self._centre = el; }, onCentreScroll: function (e) { var t = e.target; self.setState({ scrollX: t.scrollLeft, scrollY: t.scrollTop }); },
     zoneW: Math.round(lay.zone.w), zoneH: Math.round(lay.zone.h), panels: panels, splits: splits, noPanels: !panels.length, openArrange: function () { self.setState({ page: 'arrange' }); },
     rmOn: this._rmOn(), rmFolded: this._rmFolded(), rmW: rmW, rmMin: G.rmMin, rmMax: G.rmMax, rmAria: L.name + ' menu', rmhCls: 'kt-rmh' + (s.dragKey === 'rmw' ? ' kt-drag' : ''), rmh: this._rmHandlers(),
-    rmFold: function () { self.setState({ rmFold: true }); }, rmUnfold: function () { self.setState({ rmFold: false }); },
+    rmFold: function () { self.setState({ rmFold: true }); }, rmUnfold: function () { self.setState({ rmFold: false, page: null }); },
     runCardH: cardH.run ? cardH.run + 'px' : 'auto', cs0: this._cardSplit('run', 'Height of the Run card'), lcards: lcards, viewCardH: 'auto',
     routes: routes, runDis: runDis, runTitle: runTitle, runLabel: route === 'hpc' ? 'Run on the HPC' : 'Run', runGo: function () { self._runGo(); }, stepsLabel: list.length + ' of ' + this._steps().length + ' steps',
     rpOn: !!s.rp, rpToggle: function () { self.setState({ rp: !s.rp, pop: null, rmFold: false }); }, progOn: !!run, progPct: progPct, progLabel: run ? 'Computing' : '',

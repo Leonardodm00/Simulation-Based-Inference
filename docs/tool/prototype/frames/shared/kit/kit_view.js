@@ -40,7 +40,7 @@ function kitView(D) {
     var k = spec.key + ':h' + a + ',' + b + ',' + N; if (cache[k]) return cache[k];
     var g = new Float64Array(N * N), d = spec.density.c;
     for (var q = 0; q < d.length; q++) { var x = Math.floor((nrm(R, d[q], a) + 1) / 2 * N), y = Math.floor((nrm(R, d[q], b) + 1) / 2 * N); if (x >= 0 && x < N && y >= 0 && y < N) g[y * N + x] += 1; }
-    g = blur2(g, N, N, 1.6);
+    g = blur2(g, N, N, 2.6);
     var mx = 0; for (q = 0; q < g.length; q++) if (g[q] > mx) mx = g[q]; if (mx > 0) for (q = 0; q < g.length; q++) g[q] /= mx;
     return (cache[k] = g);
   }
@@ -163,13 +163,17 @@ function kitView(D) {
   }
   function hash(id) { var s = String(id), h = 2166136261; for (var i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return ((h >>> 0) % 1000) / 1000; }
   // 3D: world (X, Y, Z) = (axis 1, axis 3 up, axis 2); yaw about the vertical, pitch about the screen's horizontal
+  // the cube's scale: it fits the canvas at every yaw (|x| <= sqrt 2; |y| <= cos(pitch) + sqrt 2 |sin(pitch)|), so turning
+  // the view never changes its size
+  V.scale3 = function (cam, size) { var cp = Math.abs(Math.cos(cam.pitch)), sp = Math.abs(Math.sin(cam.pitch));
+    return Math.max(10, Math.min((size.w / 2 - 34) / 1.4142, (size.h / 2 - 18) / (cp + 1.4142 * sp))) * cam.z; };
   V.project = function (cam, size) {
-    var cy0 = Math.cos(cam.yaw), sy0 = Math.sin(cam.yaw), cp = Math.cos(cam.pitch), sp = Math.sin(cam.pitch), Sc = Math.min(size.w, size.h) * 0.31 * cam.z, cx = size.w / 2 + cam.px, cy = size.h / 2 + cam.py + 4;
+    var cy0 = Math.cos(cam.yaw), sy0 = Math.sin(cam.yaw), cp = Math.cos(cam.pitch), sp = Math.sin(cam.pitch), Sc = V.scale3(cam, size), cx = size.w / 2 + cam.px, cy = size.h / 2 + cam.py + 4;
     return function (u0, u1, u2) { var X = u0, Y = u2, Z = u1, x1 = X * cy0 + Z * sy0, z1 = -X * sy0 + Z * cy0, y2 = Y * cp - z1 * sp, z2 = Y * sp + z1 * cp; return { x: cx + Sc * x1, y: cy - Sc * y2, d: z2 }; };
   };
   function draw3(ctx, size, spec, cam, S, R, out) {
     var C = S.C, a = cam.ax[0], b = cam.ax[1], c = cam.ax[2], Pr = V.project(cam, size), N = 64;
-    var cy0 = Math.cos(cam.yaw), sy0 = Math.sin(cam.yaw), cp = Math.cos(cam.pitch), sp = Math.sin(cam.pitch), Sc = Math.min(size.w, size.h) * 0.31 * cam.z, cx = size.w / 2 + cam.px, cyy = size.h / 2 + cam.py + 4;
+    var cy0 = Math.cos(cam.yaw), sy0 = Math.sin(cam.yaw), cp = Math.cos(cam.pitch), sp = Math.sin(cam.pitch), Sc = V.scale3(cam, size), cx = size.w / 2 + cam.px, cyy = size.h / 2 + cam.py + 4;
     // the floor (u2 = -1) is an affine image of the (u0, u1) square: one drawImage
     function floorImage(im, n) { var k = 2 / n, A = Sc * cy0 * k, B = -Sc * sp * sy0 * k, Cc = Sc * sy0 * k, Dd = Sc * sp * cy0 * k;
       var o = Pr(-1, -1, -1); ctx.save(); ctx.setTransform(S.dpr * A, S.dpr * B, S.dpr * Cc, S.dpr * Dd, S.dpr * o.x, S.dpr * o.y); ctx.drawImage(im, 0, 0); ctx.restore(); }

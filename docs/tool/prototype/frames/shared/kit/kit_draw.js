@@ -98,7 +98,7 @@ function kitDraw() {
   };
   // a matrix with a ramp and its colour bar: o = { m: [[]], rows: [names], cols: [names], ramp: 'div'|'seq', lo, hi, name, unit }
   D.matrix = function (ctx, r, S, o) {
-    var C = S.C, nr = o.m.length, nc = o.m[0].length, barW = 46, side = Math.min((r.w - barW - 76) / nc, (r.h - 30) / nr), cell = Math.max(2, side), hits = [];
+    var C = S.C, nr = o.m.length, nc = o.m[0].length, barW = 64, side = Math.min((r.w - barW - 76) / nc, (r.h - 30) / nr), cell = Math.max(2, side), hits = [];
     var x0 = r.x + 70, y0 = r.y + 10 + Math.max(0, (r.h - 30 - cell * nr) / 2), gap = cell > 10 ? 1 : 0;
     function col(v) { var t = (v - o.lo) / (o.hi - o.lo); t = Math.max(0, Math.min(1, t)); return o.ramp === 'seq' ? C.seq(t) : C.div(t); }
     ctx.save();
@@ -107,10 +107,10 @@ function kitDraw() {
     ctx.fillStyle = C.muted; ctx.font = D.font(S, 10); ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
     if (cell >= 11) o.rows.forEach(function (nm, k) { ctx.fillText(nm, x0 - 5, y0 + (k + 0.5) * cell); });
     // the colour bar: quantity, unit, ends (P3)
-    var bx = x0 + nc * cell + 16, bh = Math.min(nr * cell, 160), by = y0 + (nr * cell - bh) / 2, steps = 40;
+    var bx = x0 + nc * cell + 16, bh = Math.max(40, Math.min(nr * cell, 160)), by = Math.max(r.y + 14, y0 + (nr * cell - bh) / 2), steps = 40;
     for (var s = 0; s < steps; s++) { ctx.fillStyle = col(o.hi - (s + 0.5) / steps * (o.hi - o.lo)); ctx.fillRect(bx, by + s * bh / steps, 10, bh / steps + 0.5); }
-    var tk = D.ticks(o.lo, o.hi, 3); ctx.fillStyle = C.muted; ctx.font = D.mono(10); ctx.textAlign = 'left'; var shown = [];
-    tk.forEach(function (v) { var y = by + (o.hi - v) / (o.hi - o.lo) * bh; ctx.fillText(D.fmt(v, tk), bx + 14, y); shown.push(D.fmt(v, tk)); });
+    var tk = D.ticks(o.lo, o.hi, 3);  ctx.fillStyle = C.muted; ctx.font = D.mono(10); ctx.textAlign = 'left'; var shown = [];
+    var lastY = -1e9; tk.slice().reverse().forEach(function (v) { var y = by + (o.hi - v) / (o.hi - o.lo) * bh; if (y - lastY < 12) return; ctx.fillText(D.fmt(v, tk), bx + 14, y); shown.push(D.fmt(v, tk)); lastY = y; });
     ctx.font = D.font(S, 10.5); ctx.textBaseline = 'alphabetic'; ctx.textAlign = 'left'; ctx.fillText(o.unit ? o.name + ', ' + o.unit : o.name, Math.max(r.x + 4, Math.min(bx - 6, r.x + r.w - ctx.measureText(o.name).width - 4)), Math.max(r.y + 11, by - 12));
     ctx.restore();
     (ctx.kitAxes = ctx.kitAxes || []).push({ x: null, y: { name: o.name, unit: o.unit || '', ticks: shown, line: true, colourBar: true } });
