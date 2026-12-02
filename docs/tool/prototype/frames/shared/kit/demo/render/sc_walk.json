@@ -240,7 +240,7 @@
    "name": "x-regions",
    "screenshot": true,
    "audit": true,
-   "click": "tour:tool-probe-pick-regions"
+   "click": "tour:tool-picker-regions"
   },
   {
    "name": "x-row-hover",
@@ -258,7 +258,7 @@
    "name": "x-exclude",
    "screenshot": true,
    "audit": true,
-   "click": "tour:act-probe-pick-exclude"
+   "click": "tour:act-picker-exclude"
   },
   {
    "key": "Escape"
