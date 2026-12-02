@@ -104,7 +104,7 @@ function kitLayout(kit) {
           return { T: T, peff: c.rep.peff, log10: lr, counts: cnt, edges: ed, median: median(lr), pairs: T.length, corrected: P.rep_correct }; } }],
     // the NPE / Encoder grouping: presets and the panels' order (GD2: no heading with text)
     presets: [
-      { id: 'overview', title: 'Overview', arrangement: 'top3-main', slots: { s1: 'coverage', s2: 'recovery', s3: 'spectrum', s4: 'sbcgrid' } },
+      { id: 'overview', title: 'Overview', arrangement: 'side2-two', slots: { s1: 'coverage', s2: 'spectrum', s3: 'sbcgrid', s4: 'recovery' } },
       { id: 'calibration', title: 'NPE: calibration', min: 1, arrangement: 'side2-two', slots: { s1: 'coverage', s2: 'tarp', s3: 'sbcgrid', s4: 'sbc' } },
       { id: 'accuracy', title: 'NPE: accuracy', min: 1, arrangement: 'two-columns', slots: { s1: 'recovery', s2: 'contraction' } },
       { id: 'networks', title: 'NPE: networks and local', min: 2, arrangement: 'side2-two', slots: { s1: 'logprob', s2: 'trials', s3: 'curves', s4: 'local' } },
@@ -149,7 +149,6 @@ function kitLayout(kit) {
           sources: SRC_SBC } },
       { id: 'sbc', title: 'SBC, one parameter', shape: 'wide', min: 1, step: 'sbc', params: ['sbc_bins', 'sbc_level'],
         more: [{ id: 'param', name: 'Parameter', options: PARAM_OPTS, default: 'sel' }],
-        count: function (S) { return S.pname(chosen(S)); },
         legend: function (S) { return [{ name: 'counts within the band', color: S.C.accent, form: 'band' }, { name: 'outside', color: S.C.flag, form: 'band' }, { name: pct(S.results.sbc.level) + ' band', color: S.C.muted, form: 'band' }]; },
         status: function (S) { var q = S.results.sbc.per[chosen(S)]; return q.out ? { kind: 'flag', reason: 'Flagged: ' + S.pname(chosen(S)) + '\u2019s ranks leave the band: ' + q.shape + '.' } : { kind: 'ok', reason: S.pname(chosen(S)) + '\u2019s ranks stay inside the band.' }; },
         draw: function (ctx, r, S, Dr) { return sbcPair(ctx, r, S, Dr, S.results.sbc, chosen(S)); },
@@ -171,7 +170,6 @@ function kitLayout(kit) {
           sources: [{ tag: 'kb', text: 'Lemos et al., Sampling-based accuracy testing of posterior estimators (TARP), sec. 3, 4.3, Fig. 4-5.' }, { tag: 'docs', text: 'hpc/npe_diagnostics.py tarp (its docstring on reference points that depend on the observation).' }] } },
       { id: 'recovery', title: 'Parameter recovery', shape: 'square', step: 'recovery', params: ['split', 'draws'],
         more: [{ id: 'param', name: 'Parameter', options: PARAM_OPTS, default: 'sel' }],
-        count: function (S) { return S.pname(chosen(S)); },
         legend: function (S) { return [{ name: 'posterior median', color: S.C.accent, form: 'dot' }, { name: '80 % interval', color: S.C.muted, form: 'line' }, { name: 'truth = median', color: S.C.ink, form: 'line' }]; },
         status: function (S) { var R = S.results.recovery, k = chosen(S), b = R.bias[k]; return Math.abs(b) >= 0.15 ? { kind: 'flag', reason: 'Flagged: ' + S.pname(k) + '\u2019s medians are off by ' + f(b, 2) + ' prior sd on average.' } : { kind: 'ok', reason: S.pname(k) + ': medians off by ' + f(b, 2) + ' prior sd on average.' }; },
         draw: function (ctx, r, S, Dr) { return recoveryPlot(ctx, r, S, Dr, S.results.recovery, chosen(S)); },
@@ -235,7 +233,7 @@ function kitLayout(kit) {
         status: function (S) { var R = S.results.spectrum; return R.reff < 1.5 ? { kind: 'flag', reason: 'Flagged: effective rank ' + f(R.reff, 1) + ': the embedding has collapsed.' } : { kind: 'ok', reason: 'Effective rank ' + f(R.reff, 1) + ' of ' + R.E + ': not collapsed.' }; },
         draw: function (ctx, r, S, Dr) { return spectrumPlot(ctx, r, S, Dr, S.results.spectrum); },
         info: { result: function (S) { var R = S.results.spectrum; return 'Effective rank ' + f(R.reff, 1) + ' of ' + R.E + ': ' + (R.reff < 1.5 ? 'the embedding has collapsed.' : 'not collapsed; ' + pct(R.frac) + ' of the variance in ' + R.n + ' directions.'); },
-          what: { plain: 'The encoder turns each window into ' + D.E + ' numbers. This shows how their variance over the held-out simulations is shared among directions: many directions in use means the summary is not collapsed.', formal: 'lambda_{1} >= ... >= lambda_{E} the eigenvalues of Cov(z); the share of each, lambda_{i} / sum lambda, and its cumulative sum; the effective rank r_{eff} = (sum lambda)^{2} / sum lambda^{2}.' },
+          what: { plain: 'The encoder turns each window into ' + D.E + ' numbers. This shows how their variance over the held-out simulations is shared among directions: many directions in use means the summary is not collapsed.', formal: 'lambda_{1} >= ... >= lambda_{E} the eigenvalues of Cov(z); the share of each, lambda_{i} / sum lambda, and its cumulative sum; the effective rank (sum lambda)^{2} / sum lambda^{2}.' },
           read: ['Good: several directions carry variance; the effective rank well above 1.', 'An effective rank near 1: the embedding has collapsed onto a line, and every other check can pass for nothing.', 'A high rank does not mean the directions carry the parameters (the information spectrum and the embedding tell).'],
           estimator: 'The participation ratio of the covariance\u2019s eigenvalues.', code: 'hpc/joint/stage3/joint_diagnostics.py effective_rank', keys: 'spectrum.ev, reff, n',
           sources: [{ tag: 'kb', text: 'Schmitt et al., Detecting model misspecification in amortized Bayesian inference, Fig. 8b (cumulative explained variance of the summary space).' }, { tag: 'docs', text: 'witness_usage.md sec. 10.' }] } },
@@ -324,7 +322,7 @@ function kitLayout(kit) {
   // SBC of one parameter: the rank histogram with the binomial band, and the ECDF difference with its band
   function sbcPair(ctx, r, S, Dr, R, k) {
     var q = R.per[k], side = r.w >= 520, half = side ? { a: { x: r.x, y: r.y, w: r.w / 2 - 6, h: r.h }, b: { x: r.x + r.w / 2 + 6, y: r.y, w: r.w / 2 - 6, h: r.h } } : { a: { x: r.x, y: r.y, w: r.w, h: r.h / 2 - 4 }, b: { x: r.x, y: r.y + r.h / 2 + 4, w: r.w, h: r.h / 2 - 4 } };
-    var p = Dr.plot(half.a), hmax = Math.max(R.hi * 1.15, Math.max.apply(null, q.counts) * 1.08), A = Dr.axes(ctx, p, { x: { lo: 0, hi: R.S + 1, name: 'rank of the true value', unit: '', ticks: [0, Math.round(R.S / 2), R.S] }, y: { lo: 0, hi: hmax, name: 'count', unit: '' } }, S), hits = [];
+    var p = Dr.plot(half.a), hmax = Math.max(R.hi * 1.15, Math.max.apply(null, q.counts) * 1.08), A = Dr.axes(ctx, p, { x: { lo: 0, hi: R.S + 1, name: 'rank of the true ' + S.pname(k), unit: '', ticks: [0, Math.round(R.S / 2), R.S] }, y: { lo: 0, hi: hmax, name: 'count', unit: '' } }, S), hits = [];
     ctx.save(); ctx.fillStyle = S.C.muted; ctx.globalAlpha = 0.16; ctx.fillRect(p.x + 1, A.sy(R.hi), p.w - 1, A.sy(R.lo) - A.sy(R.hi)); ctx.restore();
     var bw = (R.S + 1) / q.counts.length;
     q.counts.forEach(function (c, i) { var x0 = A.sx(i * bw), x1 = A.sx((i + 1) * bw), out = c < R.lo || c > R.hi; ctx.save(); ctx.fillStyle = out ? S.C.flag : S.C.accent; ctx.globalAlpha = 0.7; ctx.fillRect(x0 + 1, A.sy(c), Math.max(1, x1 - x0 - 2), A.sy(0) - A.sy(c)); ctx.restore();
