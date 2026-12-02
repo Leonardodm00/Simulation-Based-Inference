@@ -98,8 +98,30 @@ Hermans et al. 2022 (TMLR), Lemos et al. 2023 (ICML), Zhao et al. 2021 (UAI).
   shown and typed as a percentage ("95 %") through the kit's `display: {factor: 100, unit: '%'}` (kit 7cf31e2). The
   declarations are made in ONE place, `levelParam` in `diag_layout.js` (`var LEVEL_PCT = false`); the steps receive the
   fraction. The check asserts 0.95 in the configuration and "95 %" on screen.
-- `PARAM_EXPLAIN` in `diag_layout.js`: a DRAFT explanation of each parameter (plain; formal from Standard), to be wired to
-  the kit's `params[].explain` once the kit accepts it; not shown yet.
+- The Model page reads the model card from `kit.project.model.card` (the illustrative project, kit 43e4b63); the layout
+  holds no card of its own. "By network" adds, per network, the mean held-out log q of the chosen example.
+
+## Explanations of the parameters (`params[].explain`, U13)
+
+Written in `PARAM_EXPLAIN` (`diag_layout.js`): plain for every layer, formal from Standard. What each rests on:
+
+| Parameter | Plain explanation | Source of the formal text |
+|---|---|---|
+| Held-out set (`split`) | Which held-out simulations every check is computed on: the test split or the calibration split. Both were kept out of training, so their true parameters are known and were never seen by the networks. | own reasoning, the pipeline's split (`SBI_PIPELINE.md`) |
+| Posterior draws per observation (`draws`) | How many posterior samples are drawn for each held-out observation, shared equally among the networks. More samples make the ranks and the coverage finer and the checks less noisy, and take longer. | own reasoning (the ensemble as an equal-weight mixture: `hpc/npe_diagnostics.py`) |
+| Coverage band level (`cov_level`) | How wide the grey band around the diagonal of the coverage curve is. At 95 %, a well-calibrated posterior stays inside the band 95 times in 100; a higher level widens the band and flags less. | the DKW inequality (own statement of a textbook result); coverage as in Deistler et al. 2025, doi:10.48550/arXiv.2508.12939 |
+| Rank histogram bins (`sbc_bins`) | How many bars the rank histogram of one parameter has. Fewer bars hold more observations each and show less noise; the curve beside the histogram does not depend on this choice. | Deistler et al. 2025 (SBC, App. A5), doi:10.48550/arXiv.2508.12939; the binomial band own reasoning |
+| SBC band level (`sbc_level`) | How wide the band of each parameter's rank check is: a curve or bar outside it is flagged. A higher level flags less often. | as above; the mid-rank fractions from `hpc/npe_diagnostics.py` |
+| Family level (`sbc_family`) | How sure the verdict on all parameters together is. With many parameters a few fall outside their band by chance, so the family is judged with a wider band. | own reasoning (Bonferroni) |
+| TARP band level (`tarp_level`) | How wide the grey band around the TARP curve is, read as for expected coverage. | Lemos et al. 2023, ICML (TARP; no DOI given); the band own reasoning |
+| Informed above (`con_thr`) | From which contraction on a parameter counts as informed by the data: 0 means the posterior is as wide as the prior, 1 that the data pin the parameter down. | `hpc/npe_diagnostics.py` posterior_contraction; `SBI_PIPELINE.md` sec. 10 |
+| Neighbours of the local check (`lct_k`) | How many neighbouring held-out simulations (nearest in the encoder's summary) the local check averages over. Few: truly local but noisy; many: smooth but no longer local. | Zhao, Dalmasso, Izbicki, Lee 2021, UAI (no DOI given); `hpc/npe_local.py` |
+| Local band level (`lct_level`) | How wide the band of the local check is, over all its credibility levels together. A higher level flags less often. | own reasoning (binomial quantiles, Bonferroni) |
+| Share of variance to reach (`var_frac`) | The share of the summary's variance the effective-rank panel counts directions up to: how many directions of the encoder's output are needed to hold that share. | Schmitt et al. 2024 (Fig. 8b), doi:10.48550/arXiv.2406.03154; own reasoning |
+| Direction informed above (`info_thr`) | From which value a combination of the parameters counts as informed by the summary in the information spectrum. | `hpc/npe_diagnostics.py` information_spectrum; `SBI_PIPELINE.md` sec. 10 |
+| Finite-draw correction (`rep_correct`) | Whether the replicate statistic removes the part that comes only from estimating each posterior with a finite number of draws. On: the target is reached by a calibrated posterior whatever the number of draws. | `hpc/joint/replicate_statistic.py` (eq. 3, 9); the deck pack, sec. D |
+
+The plain texts are own reasoning written for this tool. The layout has no card of its own (`cards: []`).
 - Step and panel names (U1, U7): a panel and its step share the name ("TARP coverage", "Contraction per parameter",
   "Embedding of held-out simulations"; the two SBC panels "SBC, every parameter" and "SBC, one parameter" fill from the
   step "SBC"); short names for the stepper: Expected coverage, SBC, TARP coverage, Recovery, Contraction, Local

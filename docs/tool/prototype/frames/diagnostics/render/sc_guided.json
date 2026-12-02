@@ -209,6 +209,15 @@
    "click": "tour:params-coverage"
   },
   {
+   "name": "explanation-level",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:explain-par-cov_level"
+  },
+  {
+   "key": "Escape"
+  },
+  {
    "key": "Escape"
   }
  ]

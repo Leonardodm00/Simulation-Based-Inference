@@ -57,7 +57,7 @@ for L in ('guided', 'standard', 'expert', 'author'):
         steps += [S('networks', eval="%s._applyPreset('networks')" % I), S('info-nosources', click='tour:info-curves'), ESC, S('encoder-all', eval="%s._applyPreset('encoder-all')" % I)]
     if L != 'guided':
         steps += [S('calibration', eval="%s._applyPreset('calibration')" % I), S('accuracy', eval="%s._applyPreset('accuracy')" % I)]
-    steps += [{'eval': "%s._applyPreset('overview')" % I}, S('explanations', eval="%s.setState({explain:true})" % I), S('explanations-params', click='tour:params-coverage'), ESC]
+    steps += [{'eval': "%s._applyPreset('overview')" % I}, S('explanations', eval="%s.setState({explain:true})" % I), S('explanations-params', click='tour:params-coverage'), S('explanation-level', click='tour:explain-par-cov_level'), ESC, ESC]
     json.dump({'frame': FRAME, 'sizes': ['1440x900', '1280x800', '1100x760'], 'props': {'layer': L}, 'steps': steps}, open(HERE + 'sc_%s.json' % L, 'w'), indent=1)
 walk = {'frame': FRAME, 'sizes': ['1440x900'], 'props': {'layer': 'author'}, 'steps': [
     S('ran', click='tour:run-go', waitMax=30000), S('light', eval="%s.setState({pal:'forest'})" % I),

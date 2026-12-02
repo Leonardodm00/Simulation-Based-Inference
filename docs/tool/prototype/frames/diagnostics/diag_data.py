@@ -266,15 +266,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'
 import kit_build  # noqa: E402
 MODEL = kit_build.placeholder_model()
 assert len(MODEL['parameters']) == P
-# D-239: the model's card and file, the front page's old Model window's example values (viewer/gen3.py at 76e8c0d);
-# "Infers" names this model's table
-_NAMES = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'shared', 'names.json')))
-CARD = {'fields': 13, 'todo': ['Parameters held fixed', 'References', 'Limitations'],
-        'rows': [['Title', 'Cortical culture, 9-electrode subregions'], ['Scientific question', 'Which synaptic parameters explain the bursting of mature cortical cultures?'],
-                 ['Infers', '%d parameters (the model file\'s table)' % P], ['Trained on', 'simulated spiking networks, 5 neural networks, arm ' + _NAMES['arms']['A2']],
-                 ['Reads', '4 regions of 9 electrodes, 10-ms bins, windows of 2.56 s'], ['Authors, licence', 'to fill \u00b7 CC BY 4.0']],
-        'sha': '9f2c41d0\u2026c8d9e0f', 'check': 'passed', 'software': 'torch 2.10 \u00b7 sbi 0.27', 'ensemble': _NAMES['arms']['A2'] + ' \u00b7 5 networks', 'gate': [0.27, 0.35, 0.22, 0.41, 0.30],
-        'checks': ['Every digest holds; the manifest agrees with its contents.', 'Bin width and electrodes per region match the training data.', 'Verified against the evaluation: 512 windows, identical.']}
+# D-239 / U4: the model's card is the illustrative project's (kit.project.model.card), read by the layout, not written here
 DRAWS = (10, 20)                                              # draws per network offered (50 or 100 per observation)
 
 
@@ -308,7 +300,6 @@ def main():
             obj = nll0 + 25.0 * np.exp(-i / 25.0) * trng.random(N_TRIALS) + 6.0 * trng.random(N_TRIALS)
             data['trials'] = {'obj': nested(obj), 'refit': int(np.argmin(np.round(obj, 3))) + 1}
     data['model'] = MODEL
-    data['card'] = CARD
     raw['curves'] = data['curves']
     raw['trials'] = data['trials']
     for name, obj in (('diag_data.json', data), ('diag_raw.json', raw)):

@@ -197,7 +197,11 @@ sec('L');
     // markup _{} ^{} is allowed on axis titles (the kit renders it there) and refused in legends and status lines (plain text)
     const ASCII = /\b[a-zA-Z]_[a-z]{1,4}\b|log10|theta|lambda|[\u2080-\u209c\u00b9\u00b2\u00b3\u2070-\u207f]/, MARK = /_\{|\^\{/, strip = t => KD.model.parameters.reduce((u, q) => u.split(q.name).join('NAME'), String(t));
     need(axs.every(t => !ASCII.test(strip(t))) && axs.some(t => MARK.test(t)), 'U7: axis titles with the kit\'s markup for subscripts, no ASCII or look-alike (' + axs.filter(t => ASCII.test(strip(t))).slice(0, 3).join(' | ') + ')');
-    need(txt.every(t => !ASCII.test(strip(t)) && !MARK.test(t)), 'U7: legends and status lines without notation (' + txt.filter(t => ASCII.test(strip(t)) || MARK.test(t)).slice(0, 3).join(' | ') + ')'); }
+    need(txt.every(t => !ASCII.test(strip(t))), 'U7: legends and status lines without ASCII notation or look-alikes (' + txt.filter(t => ASCII.test(strip(t))).slice(0, 3).join(' | ') + ')');
+    need(txt.some(t => /p_\{eff\}/.test(t)), 'U7: a legend carries the kit\'s markup (p_{eff})'); }
+  // U13: every parameter explains itself, plain and formal
+  need(L.params.every(q => q.explain && typeof q.explain.plain === 'string' && q.explain.plain.length > 40 && [].concat(q.explain.formal || []).length >= 1), 'U13: every parameter has explain {plain, formal}');
+  need(!/data\['card'\]|CARD = /.test(fs.readFileSync(__dirname + '/diag_data.py', 'utf8')) && L.railPages[0].rows(c._S()).some(r => r.k === 'sha256' && r.v === JSON.parse(fs.readFileSync(__dirname + '/../shared/kit/illustrative_project.json', 'utf8')).model.card.sha256), 'U4: the Model page reads the card from kit.project.model.card');
   // U5, U6, U12, U4: the rail page by its kind, no top-bar item or link of the layout's own, the focus icon, the card from the project
   need(L.railPages.length === 1 && L.railPages[0].kind === 'model' && !L.railPages[0].icon && !L.railPages[0].title, 'U5: the Model page named by its kind');
   need(!(L.topbar.items || []).length && !L.topbar.links, 'U6: no top-bar item or link of the layout\'s own');

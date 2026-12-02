@@ -56,42 +56,44 @@ function kitLayout(kit) {
     var q = { id: id, name: name, unit: LEVEL_PCT ? '%' : '', kind: 'float', range: [r6(range[0]), r6(range[1])], step: r6(step), options: opts.map(function (v) { return { v: r6(v), label: FM.level(v) }; }), default: r6(def), key: key };
     if (!LEVEL_PCT) q.display = { factor: 100, unit: '%' }; return q; }
   var LV = [0.9, 0.95, 0.99], LR = [0.5, 0.999];
-  // DRAFT, not yet wired: the explanation of each parameter (U13), for the kit's `params[].explain` once it accepts one:
-  // `plain` for every layer, `formal` from Standard (the information panels' notation). Sources as in README.md.
+  // The explanation of each parameter (U13, `params[].explain`): `plain` for every layer, `formal` from Standard, every
+  // symbol introduced. Which texts rest on a source and which on own reasoning: README.md, "Explanations of the parameters".
   var PARAM_EXPLAIN = {
-    split: { plain: 'Which held-out simulations the checks use: the test split (never seen in training or in the choice of the network) or the calibration split. Both were held out from training; their true parameters are known.',
-      formal: 'The set {(\u03b8*_{n}, x_{n})}_{n=1..N} on which every check is computed; N observations of N/2 true vectors, two replicates each.' },
-    draws: { plain: 'How many posterior samples are drawn for each held-out observation, shared equally among the networks of the ensemble. More draws make ranks and coverage finer and the checks less noisy.',
-      formal: 'S draws \u03b8^{(s)} ~ q(\u03b8 | x_{n}), S/M from each of the M networks; ranks take values in {0, ..., S}.' },
-    cov_level: { plain: 'How sure the grey band around the diagonal of the coverage curve is: at 95 %, a calibrated posterior stays inside the band 95 times in 100.',
-      formal: 'The simultaneous DKW band of half-width \u03b5 = sqrt(ln(2 / (1 - level)) / (2N)) around C(\u03b3) = \u03b3.' },
-    sbc_bins: { plain: 'How many bars the rank histogram of one parameter has. Fewer bars hold more observations each and show less noise; the curve beside the histogram does not depend on them.',
-      formal: 'B equal bins over {0, ..., S}; under calibration each count is Bin(N, 1/B).' },
-    sbc_level: { plain: 'How sure the band of each parameter\u2019s rank check is: a curve or a bar outside it is flagged.',
-      formal: 'Per parameter: the DKW half-width at this level for the ECDF, and the (1 - level)/2 and (1 + level)/2 quantiles of Bin(N, 1/B) for the histogram.' },
-    sbc_family: { plain: 'How sure the judgement on all parameters together is: with many parameters some fall outside their band by chance, so the family is judged with a wider band.',
-      formal: 'The DKW half-width at the level corrected by Bonferroni over the P parameters: sqrt(ln(2P / (1 - level)) / (2N)).' },
-    tarp_level: { plain: 'How sure the grey band around the TARP curve is, as for expected coverage.',
-      formal: 'The DKW band of the ECDF of the TARP fractions f_{n}, at this level.' },
-    con_thr: { plain: 'Above which contraction a parameter counts as informed by the data: 0 means the posterior is as wide as the prior, 1 that the data fix the parameter.',
-      formal: 'Parameter k is informed when c_{k} = 1 - E_{n}[Var(\u03b8_{k} | x_{n})] / Var(\u03b8*_{k}) is at least this threshold.' },
-    lct_k: { plain: 'How many nearby held-out simulations (nearest in the encoder\u2019s embedding) the local check averages over. Few: local but noisy; many: smooth but no longer local.',
-      formal: 'k in kNN(z_{o}), the k nearest held-out observations to z_{o} in Euclidean distance.' },
-    lct_level: { plain: 'How sure the band of the local check is, over all its levels together.',
-      formal: 'The binomial quantiles of Bin(k, \u03b1) / k at each level \u03b1 of the grid, Bonferroni-corrected over the levels.' },
-    var_frac: { plain: 'The share of the embedding\u2019s variance that the count of directions should reach: how many directions are needed to hold it.',
-      formal: 'The smallest n with \u03a3_{i \u2264 n} \u03bb_{i} / \u03a3_{i} \u03bb_{i} \u2265 this share, \u03bb_{i} the eigenvalues of Cov(z).' },
-    info_thr: { plain: 'Above which value a direction of the parameters counts as informed by the embedding.',
-      formal: 'The count of generalised eigenvalues of Cov_{n}(E[\u03b8 | x_{n}]) against Cov(\u03b8*) above this threshold.' },
-    rep_correct: { plain: 'Whether the replicate statistic removes the part that comes only from using a finite number of posterior draws.',
-      formal: 'On: T = \u0394^{T} (2 C_{bar})^{-1} \u0394 - d / S; off: without the term d / S.' } };
+    split: { plain: 'Which held-out simulations every check is computed on: the test split or the calibration split. Both were kept out of training, so their true parameters are known and were never seen by the networks.',
+      formal: ['The held-out set {(\u03b8*_{n}, x_{n})}, n = 1, ..., N: \u03b8*_{n} the true parameter vector of simulation n, x_{n} its simulated data, N the number of observations (here N/2 true vectors, two replicates each).'] },
+    draws: { plain: 'How many posterior samples are drawn for each held-out observation, shared equally among the networks. More samples make the ranks and the coverage finer and the checks less noisy, and take longer.',
+      formal: ['S draws \u03b8^{(s)} ~ q(\u03b8 | x_{n}), s = 1, ..., S, for each observation x_{n}; q is the ensemble\u2019s posterior, the equal-weight mixture of its M networks, each contributing S/M draws.'] },
+    cov_level: { plain: 'How wide the grey band around the diagonal of the coverage curve is. At 95 %, a well-calibrated posterior stays inside the band 95 times in 100; a higher level widens the band and flags less.',
+      formal: ['Band: C(\u03b3) = \u03b3 \u00b1 \u03b5, with \u03b5 = sqrt(ln(2 / (1 - L)) / (2N)) the Dvoretzky-Kiefer-Wolfowitz half-width; L the level, N the number of observations, C(\u03b3) the share of observations whose truth lies in the credible region of level \u03b3.'] },
+    sbc_bins: { plain: 'How many bars the rank histogram of one parameter has. Fewer bars hold more observations each and show less noise; the curve beside the histogram does not depend on this choice.',
+      formal: ['B equal bins over the ranks {0, ..., S}; the rank r_{nk} counts the draws of parameter k below its true value \u03b8*_{nk}. Under calibration each bin\u2019s count is Bin(N, 1/B): N trials of probability 1/B.'] },
+    sbc_level: { plain: 'How wide the band of each parameter\u2019s rank check is: a curve or bar outside it is flagged. A higher level flags less often.',
+      formal: ['For the curve F_{k}(u) - u: the half-width \u03b5 = sqrt(ln(2 / (1 - L)) / (2N)); F_{k} is the empirical distribution of the rank fractions u_{nk} = (r_{nk} + 0.5) / (S + 1), L the level.', 'For the histogram: the (1 - L)/2 and (1 + L)/2 quantiles of Bin(N, 1/B).'] },
+    sbc_family: { plain: 'How sure the verdict on all parameters together is. With many parameters a few fall outside their band by chance, so the family is judged with a wider band.',
+      formal: ['The half-width sqrt(ln(2P / (1 - L)) / (2N)): the DKW band at the level L corrected by Bonferroni over the P parameters; the family passes when every F_{k}(u) - u stays inside it.'] },
+    tarp_level: { plain: 'How wide the grey band around the TARP curve is, read as for expected coverage.',
+      formal: ['The DKW band \u00b1 sqrt(ln(2 / (1 - L)) / (2N)) around the diagonal for the empirical distribution of the TARP fractions f_{n}: the share of draws closer to a reference point \u03b8^{r}_{n} than the truth \u03b8*_{n} is; L the level.'] },
+    con_thr: { plain: 'From which contraction on a parameter counts as informed by the data: 0 means the posterior is as wide as the prior, 1 that the data pin the parameter down.',
+      formal: ['Parameter k is informed when c_{k} \u2265 t, with c_{k} = 1 - E_{n}[Var(\u03b8_{k} | x_{n})] / Var(\u03b8*_{k}): the posterior variance averaged over the observations against the prior variance of the true values; t this threshold.'] },
+    lct_k: { plain: 'How many neighbouring held-out simulations (nearest in the encoder\u2019s summary) the local check averages over. Few: truly local but noisy; many: smooth but no longer local.',
+      formal: ['The k nearest observations kNN(z_{o}) to the observation o in the embedding, z the encoder\u2019s output, by Euclidean distance; the local coverage r_{\u03b1}(z_{o}) = (1/k) \u03a3_{n \u2208 kNN(z_{o})} 1[h_{n} \u2264 \u03b1], h_{n} the HPD level of the truth of n.'] },
+    lct_level: { plain: 'How wide the band of the local check is, over all its credibility levels together. A higher level flags less often.',
+      formal: ['At each level \u03b1 of the grid, the binomial quantiles of Bin(k, \u03b1) / k, at the level L corrected by Bonferroni over the G levels of the grid: (1 - L) / (2G) in each tail.'] },
+    var_frac: { plain: 'The share of the summary\u2019s variance the effective-rank panel counts directions up to: how many directions of the encoder\u2019s output are needed to hold that share.',
+      formal: ['The smallest n with \u03a3_{i \u2264 n} \u03bb_{i} / \u03a3_{i} \u03bb_{i} \u2265 v: \u03bb_{1} \u2265 ... \u2265 \u03bb_{E} the eigenvalues of Cov(z), z \u2208 R^{E} the encoder\u2019s output, v this share.'] },
+    info_thr: { plain: 'From which value a combination of the parameters counts as informed by the summary in the information spectrum.',
+      formal: ['The count of generalised eigenvalues \u03bc_{i} of Cov_{n}(E[\u03b8 | x_{n}]) against Cov(\u03b8*) with \u03bc_{i} > t: the spread of the posterior means over the observations against the prior spread of the truths; t this threshold.'] },
+    rep_correct: { plain: 'Whether the replicate statistic removes the part that comes only from estimating each posterior with a finite number of draws. On: the target is reached by a calibrated posterior whatever the number of draws.',
+      formal: ['On: T = \u0394^{T} (2 C)^{-1} \u0394 - d / S; off: T = \u0394^{T} (2 C)^{-1} \u0394. \u0394 the difference of the two replicates\u2019 posterior means, C the mean of their posterior covariances, d the number of parameters, S the draws per observation.'] } };
+  function withExplain(ps) { ps.forEach(function (q) { q.explain = PARAM_EXPLAIN[q.id]; }); return ps; }
+
   return {
     id: 'diagnostics', name: 'Network diagnostics', section: 'diagnostics', configPath: 'project/sbitool.json',
     topbar: { items: [] },
     model: MOD,
     example: { name: 'Example', default: 'calibrated', options: [{ id: 'calibrated', label: 'Well calibrated' }, { id: 'overconfident', label: 'Overconfident' }, { id: 'biased', label: 'Biased' }] },
     // GD4 / GD7: every parameter of a computation, with its key (all proposed: the pipeline's schema has no diagnostics section)
-    params: [
+    params: withExplain([
       { id: 'split', name: 'Held-out set', unit: '', kind: 'choice', options: [{ v: 'test', label: 'Test split' }, { v: 'calibration', label: 'Calibration split' }], default: 'test', key: 'diagnostics.heldout.set' },
       { id: 'draws', name: 'Posterior draws per observation', unit: 'draws', kind: 'int', range: [50, 100], step: 50, stepOnly: true, options: [{ v: 50, label: '50' }, { v: 100, label: '100' }], default: 100, key: 'diagnostics.draws.per_observation' },
       levelParam('cov_level', 'Coverage band level', 'diagnostics.coverage.band_level', 0.95, LV, LR, 0.001),
@@ -104,7 +106,7 @@ function kitLayout(kit) {
       levelParam('lct_level', 'Local band level', 'diagnostics.local.band_level', 0.95, LV, LR, 0.001),
       levelParam('var_frac', 'Share of variance to reach', 'diagnostics.embedding.variance_fraction', 0.9, [0.8, 0.9, 0.95], [0.5, 0.99], 0.01),
       { id: 'info_thr', name: 'Direction informed above', unit: '', kind: 'float', range: [0.01, 0.5], step: 0.01, options: [{ v: 0.05, label: '0.05' }, { v: 0.1, label: '0.10' }, { v: 0.2, label: '0.20' }], default: 0.05, key: 'diagnostics.information.threshold' },
-      { id: 'rep_correct', name: 'Finite-draw correction', unit: '', kind: 'bool', default: true, key: 'diagnostics.replicate.correct_mc' }],
+      { id: 'rep_correct', name: 'Finite-draw correction', unit: '', kind: 'bool', default: true, key: 'diagnostics.replicate.correct_mc' }]),
     // GD6: the run's checklist, in the chain's order
     steps: [
       { id: 'coverage', group: 'npe', name: 'Expected coverage', short: 'Expected coverage', needs: [], params: ['split', 'draws', 'cov_level'], route: 'both', ms: 900,
@@ -309,18 +311,18 @@ function kitLayout(kit) {
       { id: 'replicate', title: 'Replicate consistency', shape: 'free', min: 2, step: 'replicate', params: ['split', 'draws', 'rep_correct'],
         status: function (S) { var R = S.results.replicate, m = R.median * Math.LN10; return Math.abs(m) <= 0.2 ? { kind: 'ok', reason: 'Median ratio of T to its target: ' + f(Math.pow(10, R.median), 2) + '.' } : { kind: 'flag', reason: 'Flagged: median ratio of T to its target ' + f(Math.pow(10, R.median), 2) + '.' }; },
         draw: function (ctx, r, S, Dr) { var R = S.results.replicate; return Dr.hist(ctx, r, S, { counts: R.counts, edges: R.edges, color: S.C.accent, x: { name: 'log_{10}(T / p_{eff})', unit: '' }, y: { name: 'pairs', unit: '' }, ref: { v: 0 } }); },
-        legend: function (S) { return [{ name: 'pairs of replicates', color: S.C.accent, form: 'band' }, { name: 'T at its target', color: S.C.ink, form: 'line' }]; },
+        legend: function (S) { return [{ name: 'pairs of replicates', color: S.C.accent, form: 'band' }, { name: 'target T = p_{eff}', color: S.C.ink, form: 'line' }]; },
         info: { result: function (S) { var R = S.results.replicate, m = R.median * Math.LN10; return 'Median T / p_{eff} = ' + f(Math.pow(10, R.median), 2) + ' over ' + R.pairs + ' pairs: ' + (Math.abs(m) <= 0.2 ? 'the replicates differ as much as their posteriors allow.' : m > 0 ? 'the replicates differ more than their posteriors allow (too narrow).' : 'the replicates differ less than their posteriors allow (too broad).'); },
           what: { plain: 'Two simulations of the same true parameters (two replicates, like two wells of one culture) should give posteriors that differ only as much as their widths allow.', formal: 'T = Delta^{T} (2 C_{bar})^{-1} Delta - d / S (with the finite-draw correction), Delta the difference of the two posterior means, C_{bar} the mean of their covariances; p_{eff} = d - tr(Sigma_{0}^{-1} C_{bar}), Sigma_{0} the box prior\u2019s covariance.' },
           read: ['Good: the histogram centred on 0 (T close to p_{eff}).', 'To the right: the replicates disagree more than the posteriors\u2019 widths allow: too narrow, or the encoder separates replicates of one truth.', 'To the left: too broad.'],
           estimator: 'Posterior moments from the draws of each replicate.', code: 'hpc/joint/replicate_statistic.py replicate_statistic, p_eff_from_trace', keys: 'replicate.T, peff, log10, median',
           sources: [{ tag: 'docs', text: 'SBI_PIPELINE.md sec. 10; the deck pack, sec. D (replicate consistency).' }, { tag: 'docs', text: 'hpc/joint/replicate_statistic.py (eq. 3, 9).' }] } }],
     // D-239: the model's card, its file, the networks, the project (the front page's Model step moved here)
-    railPages: [{ kind: 'model', rows: function (S) { var C = D.card, rows = [{ head: true, k: 'Card' }, { k: 'Fields filled', v: (C.fields - C.todo.length) + ' of ' + C.fields + '; to fill: ' + C.todo.join(', ') }];
+    railPages: [{ kind: 'model', rows: function (S) { var PJ = kit.project, C = PJ.model.card, rows = [{ head: true, k: 'Card' }, { k: 'Fields filled', v: (C.fields - C.todo.length) + ' of ' + C.fields + '; to fill: ' + C.todo.join(', ') }];
       C.rows.forEach(function (q) { rows.push({ k: q[0], v: q[1] }); }); C.todo.forEach(function (t) { rows.push({ k: t, v: 'TODO' }); });
-      var PJ = kit.project; rows.push({ head: true, k: 'Model file' }, { k: 'Name', v: PJ.model.name }, { k: 'File', v: PJ.model.file }, { k: 'sha256', v: C.sha }, { k: 'Check', v: C.check }, { k: 'Software', v: C.software }, { k: 'Model builder', v: 'Builder.dc.html' });
-      if (S.layer >= 2) { rows.push({ head: true, k: 'By network' }); C.gate.forEach(function (g, j) { var lp = D.lp['test/' + (S.example || 'calibrated')].members[j], m = lp.reduce(function (s, x) { return s + x; }, 0) / lp.length; rows.push({ k: 'Network ' + (j + 1), v: 'gate p ' + f(g, 2) + ', mean log q ' + f(m, 2) + ' nats' }); }); }
-      if (S.layer >= 3) { rows.push({ head: true, k: 'Project' }, { k: 'Name', v: PJ.project.name }, { k: 'Folder', v: PJ.project.parent + '/' + PJ.project.name }, { k: 'Configuration', v: PJ.project.parent + '/' + PJ.project.name + '/config/' }, { k: 'Ensemble', v: C.ensemble }); C.checks.forEach(function (t, i) { rows.push({ k: 'Check ' + (i + 1), v: t }); }); }
+      rows.push({ head: true, k: 'Model file' }, { k: 'Name', v: PJ.model.name }, { k: 'File', v: PJ.model.file }, { k: 'sha256', v: C.sha256 }, { k: 'Check', v: C.check }, { k: 'Software', v: C.software }, { k: 'Model builder', v: 'Builder.dc.html' });
+      if (S.layer >= 2) { rows.push({ head: true, k: 'By network' }); C.networks.forEach(function (q, j) { var lp = D.lp['test/' + (S.example || 'calibrated')].members[j], m = lp ? lp.reduce(function (s, x) { return s + x; }, 0) / lp.length : null; rows.push({ k: q.name, v: 'gate p ' + f(q.gate, 2) + (m == null ? '' : ', mean log q ' + f(m, 2) + ' nats') }); }); }
+      if (S.layer >= 3) { rows.push({ head: true, k: 'Project' }, { k: 'Name', v: PJ.project.name }, { k: 'Folder', v: PJ.project.parent + '/' + PJ.project.name }, { k: 'Configuration', v: C.configuration }, { k: 'Ensemble', v: 'arm ' + C.arm + ' \u00b7 ' + C.networks.length + ' networks' }); C.checks.forEach(function (t, i) { rows.push({ k: 'Check ' + (i + 1), v: t }); }); }
       return rows; } }],
     cards: [],
     tourDo: { runLocal: function (k, c) { c._runGo(); }, exOver: function (k, c) { c.setState({ ex: 'overconfident' }); }, exBiased: function (k, c) { c.setState({ ex: 'biased' }); }, exCal: function (k, c) { c.setState({ ex: 'calibrated' }); },
