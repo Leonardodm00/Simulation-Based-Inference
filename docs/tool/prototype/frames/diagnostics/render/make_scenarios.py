@@ -45,7 +45,7 @@ for L in ('guided', 'standard', 'expert', 'author'):
              S('expanded', click='tour:expand-' + p), {'click': 'tour:expand-' + p}]
     if L != 'guided':
         steps += [S('encoder', eval="%s._applyPreset('encoder')" % I), S('dim1', click='tour:dim-embedding-1'), S('dim3', click='tour:dim-embedding-3'),
-                  S('by-param', eval="%s.setState({more:{embedding:{by:'param',param:'sel'}}})" % I)]
+                  S('by-param', eval="%s.setState({more:{embedding:{by:'param'}}})" % I), S('param-list', click='tour:tool-embedding-params')]
     if L in ('expert', 'author'):
         steps += [S('networks', eval="%s._applyPreset('networks')" % I), S('encoder-all', eval="%s._applyPreset('encoder-all')" % I)]
     if L != 'guided':

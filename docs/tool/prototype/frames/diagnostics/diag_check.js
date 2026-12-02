@@ -151,6 +151,7 @@ sec('E');
   BI.forEach(([k, s]) => need((s > 0 ? B.R.sbc.per[k].mf < 0.4 : B.R.sbc.per[k].mf > 0.6) && B.R.sbc.per[k].out && Math.sign(B.R.recovery.bias[k]) === Math.sign(s), 'biased ' + KD.model.parameters[k].name + ': skewed ranks (' + B.R.sbc.per[k].shape + '), recovery offset ' + B.R.recovery.bias[k].toFixed(2)));
   need([...Array(P).keys()].filter(k => !BI.some(x => x[0] === k)).every(k => B.R.sbc.per[k].mf > 0.4 && B.R.sbc.per[k].mf < 0.6), 'biased: the other parameters\' ranks centred');
   need(C.R.recovery.inside.every(v => Math.abs(v - 0.8) <= 0.1) && O.R.recovery.inside.every(v => v < 0.8), 'recovery: 80 % intervals hold about 80 % when calibrated, fewer when overconfident');
+  need(B.c._L().popovers[0].blocks[1].rows(B.c._S('sbc')).length === P, 'the list of parameters in focus');
   B.c.kitSelect(['par:2'], 'set'); need(B.c._status('recovery').kind === 'flag' && /biased high/.test(B.c._infoParts('sbc')[0].paras.map(p => p.t || p.text || '').join(' ') + JSON.stringify(B.c._infoParts('sbc')[0])), 'biased: selecting g_GABA in the overview flags its recovery and names the shape'); }
 // ================================================================ (L) the layout's own rules
 sec('L');
@@ -159,6 +160,7 @@ sec('L');
   need(L.panels.map(p => p.id).join() === 'coverage,sbcgrid,sbc,tarp,recovery,contraction,logprob,local,curves,trials,spectrum,embedding,info,replicate', 'the NPE panels, then the encoder\'s');
   need(L.presets[0].id === 'overview' && L.presets.every(p => Object.keys(p.slots).length <= 6), 'presets: Overview first');
   need(c._pname(0) === KD.model.parameters[0].name && L.model === KD.model, 'GD11: names read from the model object in the data');
+  need(L.steps.map(s => s.group).join() === 'npe,npe,npe,npe,npe,npe,npe,encoder,encoder,encoder,encoder' && L.stepGroups.map(g => g.name).join() === 'NPE,Encoder', 'the step groups NPE and Encoder');
   need(L.steps.map(s => s.name).join() === 'Expected coverage,SBC,TARP,Parameter recovery,Contraction,Local calibration,Held-out log-probability,Effective rank,Embedding,Information spectrum,Replicate consistency', 'GD6: the run\'s checklist');
   need(/npe_diagnostics.tarp/.test(c._status('tarp').reason) && /not verified/.test(c._status('tarp').reason), 'TARP: its status popover names the pipeline\'s function and says the recording of its curve is not verified');
   need(/necessary condition only/.test(JSON.stringify(c._infoParts('coverage'))), 'the caution "necessary condition only" in the coverage panel\'s information');

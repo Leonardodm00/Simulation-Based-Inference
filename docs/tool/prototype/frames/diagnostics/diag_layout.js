@@ -37,11 +37,10 @@ function kitLayout(kit) {
     out.nOut = out.per.filter(function (q) { return q.out; }).length; out.nFam = out.per.filter(function (q) { return q.fam; }).length;
     return out;
   }
-  // the parameter a panel shows: the selected one (a click on the SBC overview), else the panel's own choice, else the
+  // the parameter in focus: the selected one (a click on the SBC overview or a row of the list "Parameters"), else the
   // parameter the classes are made of
-  function chosen(S) { var ids = Object.keys(S.sel || {}).filter(function (i) { return /^par:/.test(i); }); if (ids.length) return +ids[ids.length - 1].slice(4);
-    return S.view && S.view.param != null && S.view.param !== 'sel' ? +S.view.param : D.k0; }
-  var PARAM_OPTS = [{ v: 'sel', label: 'The selected one' }].concat(MOD.parameters.map(function (q, k) { return { v: k, label: q.name }; }));
+  function chosen(S) { var ids = Object.keys(S.sel || {}).filter(function (i) { return /^par:/.test(i); }); return ids.length ? +ids[ids.length - 1].slice(4) : D.k0; }
+  var LIST_TOOL = { id: 'params', icon: 'list', label: 'Parameter in focus', opens: 'paramlist' };
   var WHY_RUN = { tag: 'docs', text: 'The project\u2019s deck pack, G.6: the search\u2019s objective is the held-out NLL; the curves are what the removed Training step showed (RESULTS_LAYOUTS_WHAT_TO_SHOW.md, section 1).' };
   var SRC_COV = [{ tag: 'kb', text: 'Deistler et al., Simulation-based inference: a practical guide, sec. 3.4, Fig. 7c, App. A5.' }, { tag: 'kb', text: 'Hermans et al., A trust crisis in simulation-based inference (coverage as the criterion; ensembles more reliable).' }, { tag: 'docs', text: 'hpc/npe_diagnostics.py expected_coverage; hpc/npe_local.py hpd_values.' }];
   var SRC_SBC = [{ tag: 'kb', text: 'Deistler et al., practical guide, Fig. 7c, App. A5.' }, { tag: 'abstract', text: 'Modrak et al. 2025, Bayesian Analysis, doi:10.1214/23-ba1404: the choice of test quantities changes what SBC can detect; the prior passes plain SBC (abstract only).' }, { tag: 'docs', text: 'hpc/npe_diagnostics.py simulation_based_calibration and _rank_uniformity (the names of the shapes).' }];
@@ -68,40 +67,45 @@ function kitLayout(kit) {
       { id: 'rep_correct', name: 'Finite-draw correction', unit: '', kind: 'bool', default: true, key: 'diagnostics.replicate.correct_mc' }],
     // GD6: the run's checklist, in the chain's order
     steps: [
-      { id: 'coverage', name: 'Expected coverage', needs: [], params: ['split', 'draws', 'cov_level'], route: 'both', ms: 900,
+      { id: 'coverage', group: 'npe', name: 'Expected coverage', needs: [], params: ['split', 'draws', 'cov_level'], route: 'both', ms: 900,
         compute: function (P, data, R, ex) { var c = caseOf(P, ex), N = c.hpd.length, ens = ecdfOn(c.hpd.map(function (g) { return g / c.S; }));
           return { ens: ens, mem: c.hpd_mem.map(function (a) { return ecdfOn(a.map(function (g) { return g / c.Lm; })); }), hpd: c.hpd.map(function (g) { return g / c.S; }), eps: dkw(N, P.cov_level), level: P.cov_level, dev: maxDev(ens), signed: meanDev(ens), N: N, S: c.S, split: P.split }; } },
-      { id: 'sbc', name: 'SBC', needs: [], params: ['split', 'draws', 'sbc_bins', 'sbc_level', 'sbc_family'], route: 'both', ms: 1100,
+      { id: 'sbc', group: 'npe', name: 'SBC', needs: [], params: ['split', 'draws', 'sbc_bins', 'sbc_level', 'sbc_family'], route: 'both', ms: 1100,
         compute: function (P, data, R, ex) { return sbcOf(caseOf(P, ex), P); } },
-      { id: 'tarp', name: 'TARP', needs: [], params: ['split', 'draws', 'tarp_level'], route: 'both', ms: 900,
+      { id: 'tarp', group: 'npe', name: 'TARP', needs: [], params: ['split', 'draws', 'tarp_level'], route: 'both', ms: 900,
         compute: function (P, data, R, ex) { var c = caseOf(P, ex), e = ecdfOn(c.tarp.map(function (g) { return g / c.S; })); return { ecp: e, eps: dkw(c.tarp.length, P.tarp_level), level: P.tarp_level, dev: maxDev(e), signed: meanDev(e), N: c.tarp.length }; } },
-      { id: 'recovery', name: 'Parameter recovery', needs: [], params: ['split', 'draws'], route: 'both', ms: 700,
+      { id: 'recovery', group: 'npe', name: 'Parameter recovery', needs: [], params: ['split', 'draws'], route: 'both', ms: 700,
         compute: function (P, data, R, ex) { var c = caseOf(P, ex), T = D.truth[P.split], first = []; for (var i = 0; i < D.N; i += D.R) first.push(i);
           return { q10: c.rec.q10, q50: c.rec.q50, q90: c.rec.q90, t: T.map(function (row) { return first.map(function (i) { return row[i]; }); }), inside: c.rec.inside, bias: c.rec.bias, rmse: c.rec.rmse }; } },
-      { id: 'contraction', name: 'Contraction', needs: [], params: ['split', 'draws', 'con_thr'], route: 'both', ms: 600,
+      { id: 'contraction', group: 'npe', name: 'Contraction', needs: [], params: ['split', 'draws', 'con_thr'], route: 'both', ms: 600,
         compute: function (P, data, R, ex) { var c = caseOf(P, ex); return { c: c.con.c, p10: c.con.p10, p90: c.con.p90, thr: P.con_thr, n: c.con.c.filter(function (v) { return v >= P.con_thr; }).length }; } },
-      { id: 'local', name: 'Local calibration', needs: ['coverage'], params: ['lct_k', 'lct_level'], route: 'both', ms: 800,
+      { id: 'local', group: 'npe', name: 'Local calibration', needs: ['coverage'], params: ['lct_k', 'lct_level'], route: 'both', ms: 800,
         compute: function (P, data, R, ex) { var hpd = R.coverage.hpd, E = D.enc[R.coverage.split], k = P.lct_k, q = (1 - P.lct_level) / 2 / D.lct_grid.length;
           var lo = D.lct_grid.map(function (a) { return binomPpf(q, k, a) / k; }), hi = D.lct_grid.map(function (a) { return binomPpf(1 - q, k, a) / k; });
           var obs = E.picks.map(function (o, j) { var nn = E.nn[j].slice(0, k), rh = D.lct_grid.map(function (a) { return nn.filter(function (i) { return hpd[i] <= a + 1e-12; }).length / k; });
             return { obs: o, cls: j, rhat: rh, inside: rh.every(function (v, i) { return v >= lo[i] - 1e-12 && v <= hi[i] + 1e-12; }) }; });
           return { grid: D.lct_grid, lo: lo, hi: hi, k: k, level: P.lct_level, obs: obs }; } },
-      { id: 'logprob', name: 'Held-out log-probability', needs: [], params: ['split'], route: 'both', ms: 500,
+      { id: 'logprob', group: 'npe', name: 'Held-out log-probability', needs: [], params: ['split'], route: 'both', ms: 500,
         compute: function (P, data, R, ex) { var L = D.lp[P.split + '/' + ex], mean = function (v) { return v.reduce(function (s, x) { return s + x; }, 0) / v.length; };
           return { ens: L.ens, members: L.members, meanEns: mean(L.ens), meanMem: L.members.map(mean) }; } },
-      { id: 'spectrum', name: 'Effective rank', needs: [], params: ['split', 'var_frac'], route: 'both', ms: 500,
+      { id: 'spectrum', group: 'encoder', name: 'Effective rank', needs: [], params: ['split', 'var_frac'], route: 'both', ms: 500,
         compute: function (P) { var E = D.enc[P.split], cum = 0, n = 0; for (var i = 0; i < E.ev.length; i++) { cum += E.ev[i]; if (cum >= P.var_frac - 1e-12) { n = i + 1; break; } }
           return { ev: E.ev, reff: E.reff, frac: P.var_frac, n: n, E: D.E }; } },
-      { id: 'embedding', name: 'Embedding', needs: [], params: ['split'], route: 'both', ms: 700,
+      { id: 'embedding', group: 'encoder', name: 'Embedding', needs: [], params: ['split'], route: 'both', ms: 700,
         compute: function (P) { var E = D.enc[P.split]; return { scores: E.scores, held: E.held, cls: E.cls, ari: E.ari, sil: E.sil, split: P.split }; } },
-      { id: 'info', name: 'Information spectrum', needs: [], params: ['split', 'draws', 'info_thr'], route: 'both', ms: 600,
+      { id: 'info', group: 'encoder', name: 'Information spectrum', needs: [], params: ['split', 'draws', 'info_thr'], route: 'both', ms: 600,
         compute: function (P, data, R, ex) { var e = caseOf(P, ex).eig; return { eig: e, thr: P.info_thr, n: e.filter(function (v) { return v > P.info_thr; }).length }; } },
-      { id: 'replicate', name: 'Replicate consistency', needs: [], params: ['split', 'draws', 'rep_correct'], route: 'both', ms: 700,
+      { id: 'replicate', group: 'encoder', name: 'Replicate consistency', needs: [], params: ['split', 'draws', 'rep_correct'], route: 'both', ms: 700,
         compute: function (P, data, R, ex) { var c = caseOf(P, ex), T = c.rep.T.map(function (t) { return P.rep_correct ? t - D.P / c.S : t; }),
           lr = T.map(function (t, i) { return Math.log(Math.max(t, 1e-12) / c.rep.peff[i]) / Math.LN10; }), B = 24, lo = -1.5, hi = 1.5, cnt = [], ed = [];
           for (var b = 0; b <= B; b++) ed.push(lo + (hi - lo) * b / B); for (b = 0; b < B; b++) cnt.push(0);
           lr.forEach(function (v) { cnt[Math.floor((Math.max(lo, Math.min(hi - 1e-9, v)) - lo) / (hi - lo) * B)]++; });
           return { T: T, peff: c.rep.peff, log10: lr, counts: cnt, edges: ed, median: median(lr), pairs: T.length, corrected: P.rep_correct }; } }],
+    stepGroups: [{ id: 'npe', name: 'NPE', links: [] }, { id: 'encoder', name: 'Encoder', links: [] }],
+    // the list "Parameters": the model's parameters, the one in focus selected (a row's click); its value the SBC gap
+    popovers: [{ id: 'paramlist', title: 'Parameter in focus', width: 280, blocks: [{ kind: 'text', text: function (S) { return S.pname(chosen(S)) + ' in focus'; } },
+      { kind: 'list', rows: function (S) { var R = S.results.sbc; return MOD.parameters.map(function (q, k) { var out = R && R.per[k].out;
+        return { id: 'par:' + k, color: out ? S.C.flag : k === chosen(S) ? S.C.ink : S.C.muted, name: q.name, value: R ? 'gap ' + R.per[k].D.toFixed(3) + (out ? ', ' + R.per[k].shape : '') : (q.unit || ''), selectIds: ['par:' + k] }; }); } }] }],
     // the NPE / Encoder grouping: presets and the panels' order (GD2: no heading with text)
     presets: [
       { id: 'overview', title: 'Overview', arrangement: 'side2-two', slots: { s1: 'coverage', s2: 'spectrum', s3: 'sbcgrid', s4: 'recovery' } },
@@ -148,7 +152,7 @@ function kitLayout(kit) {
           estimator: 'Mid-rank fractions (the pipeline jitters them for its KS test); the shape is named by the pipeline\u2019s rule on their mean and spread.', code: 'hpc/npe_diagnostics.py simulation_based_calibration', keys: 'sbc.per[k].D, steps, shape; sbc.eps, epsFam',
           sources: SRC_SBC } },
       { id: 'sbc', title: 'SBC, one parameter', shape: 'wide', min: 1, step: 'sbc', params: ['sbc_bins', 'sbc_level'],
-        more: [{ id: 'param', name: 'Parameter', options: PARAM_OPTS, default: 'sel' }],
+        tools: [LIST_TOOL],
         legend: function (S) { return [{ name: 'counts within the band', color: S.C.accent, form: 'band' }, { name: 'outside', color: S.C.flag, form: 'band' }, { name: pct(S.results.sbc.level) + ' band', color: S.C.muted, form: 'band' }]; },
         status: function (S) { var q = S.results.sbc.per[chosen(S)]; return q.out ? { kind: 'flag', reason: 'Flagged: ' + S.pname(chosen(S)) + '\u2019s ranks leave the band: ' + q.shape + '.' } : { kind: 'ok', reason: S.pname(chosen(S)) + '\u2019s ranks stay inside the band.' }; },
         draw: function (ctx, r, S, Dr) { return sbcPair(ctx, r, S, Dr, S.results.sbc, chosen(S)); },
@@ -169,7 +173,7 @@ function kitLayout(kit) {
           estimator: 'Random reference points, uniform on the unit box (the pipeline\u2019s random mode, the points given).', code: 'hpc/npe_diagnostics.py tarp', keys: 'tarp.ecp, eps, dev',
           sources: [{ tag: 'kb', text: 'Lemos et al., Sampling-based accuracy testing of posterior estimators (TARP), sec. 3, 4.3, Fig. 4-5.' }, { tag: 'docs', text: 'hpc/npe_diagnostics.py tarp (its docstring on reference points that depend on the observation).' }] } },
       { id: 'recovery', title: 'Parameter recovery', shape: 'square', step: 'recovery', params: ['split', 'draws'],
-        more: [{ id: 'param', name: 'Parameter', options: PARAM_OPTS, default: 'sel' }],
+        tools: [LIST_TOOL],
         legend: function (S) { return [{ name: 'posterior median', color: S.C.accent, form: 'dot' }, { name: '80 % interval', color: S.C.muted, form: 'line' }, { name: 'truth = median', color: S.C.ink, form: 'line' }]; },
         status: function (S) { var R = S.results.recovery, k = chosen(S), b = R.bias[k]; return Math.abs(b) >= 0.15 ? { kind: 'flag', reason: 'Flagged: ' + S.pname(k) + '\u2019s medians are off by ' + f(b, 2) + ' prior sd on average.' } : { kind: 'ok', reason: S.pname(k) + ': medians off by ' + f(b, 2) + ' prior sd on average.' }; },
         draw: function (ctx, r, S, Dr) { return recoveryPlot(ctx, r, S, Dr, S.results.recovery, chosen(S)); },
@@ -237,17 +241,18 @@ function kitLayout(kit) {
           read: ['Good: several directions carry variance; the effective rank well above 1.', 'An effective rank near 1: the embedding has collapsed onto a line, and every other check can pass for nothing.', 'A high rank does not mean the directions carry the parameters (the information spectrum and the embedding tell).'],
           estimator: 'The participation ratio of the covariance\u2019s eigenvalues.', code: 'hpc/joint/stage3/joint_diagnostics.py effective_rank', keys: 'spectrum.ev, reff, n',
           sources: [{ tag: 'kb', text: 'Schmitt et al., Detecting model misspecification in amortized Bayesian inference, Fig. 8b (cumulative explained variance of the summary space).' }, { tag: 'docs', text: 'witness_usage.md sec. 10.' }] } },
-      { id: 'embedding', title: 'Embedding of held-out simulations', shape: 'free', step: 'embedding', params: ['split'], dim: 2,
-        more: [{ id: 'by', name: 'Colour by', options: [{ v: 'class', label: 'Class' }, { v: 'param', label: 'A parameter' }], default: 'class' }, { id: 'param', name: 'Parameter', options: PARAM_OPTS, default: 'sel' }],
+      { id: 'embedding', title: 'Embedding of held-out simulations', shape: 'free', feeds: ['embedding'], params: ['split'], dim: 2,
+        availText: 'Loaded with the model (the held-out set\u2019s embeddings, logged); the run step \u201cEmbedding\u201d computes them again on the chosen held-out set.',
+        tools: [LIST_TOOL], more: [{ id: 'by', name: 'Colour by', options: [{ v: 'class', label: 'Class' }, { v: 'param', label: 'The parameter in focus' }], default: 'class' }],
         legend: function (S) { if (S.view.by === 'param') { var k = chosen(S); return [0, 0.5, 1].map(function (t) { return { name: S.pname(k) + ' ' + f(phys(k, t), 2) + (unitOf(k) ? ' ' + unitOf(k) : ''), color: S.C.seq(t), form: 'dot' }; }); }
           var c = S.C.cat(3), k0 = D.k0; return ['lowest third', 'middle third', 'highest third'].map(function (t, i) { return { name: 'class ' + (i + 1) + ': ' + S.pname(k0) + ' in its ' + t, color: c[i], form: 'dot' }; }); },
-        status: function (S) { var R = S.results.embedding; return { kind: 'ok', reason: 'ARI ' + f(R.ari, 2) + ', silhouette ' + f(R.sil, 2) + ' (logged, never optimised). The three components shown hold ' + pct(R.held[0] + R.held[1] + R.held[2]) + ' of the variance.' }; },
-        view: function (S) { var R = S.results.embedding, byP = S.view.by === 'param', k = chosen(S), T = D.truth[R.split], c3 = S.C.cat(3), NB = 7;
+        status: function (S) { var R = embOf(S); return { kind: 'ok', reason: 'ARI ' + f(R.ari, 2) + ', silhouette ' + f(R.sil, 2) + ' (logged, never optimised). The three components shown hold ' + pct(R.held[0] + R.held[1] + R.held[2]) + ' of the variance.' }; },
+        view: function (S) { var R = embOf(S), byP = S.view.by === 'param', k = chosen(S), T = D.truth[R.split], c3 = S.C.cat(3), NB = 7;
           var groups = byP ? Array.apply(null, Array(NB)).map(function (x, i) { return { name: S.pname(k) + ' in its ' + (i + 1) + '/' + NB + ' of the range', color: S.C.seq((i + 0.5) / NB) }; }) : [0, 1, 2].map(function (i) { return { name: 'class ' + (i + 1), color: c3[i] }; });
           return { key: 'emb:' + R.split + ':' + (byP ? 'p' + k : 'c'), comps: ['PC1', 'PC2', 'PC3'], held: R.held,
             pts: R.scores.map(function (q, i) { var g = byP ? Math.min(NB - 1, Math.floor(T[k][i] * NB)) : R.cls[i]; return { c: q, g: g, id: 'sim:' + i, name: 'held-out simulation ' + (i + 1) + ', ' + (byP ? S.pname(k) + ' ' + f(phys(k, T[k][i]), 2) + (unitOf(k) ? ' ' + unitOf(k) : '') : 'class ' + (R.cls[i] + 1)) }; }),
             groups: groups, density: null, field: null, paths: [], tail: 0 }; },
-        info: { result: function (S) { var R = S.results.embedding, sep = R.sil > 0.25 ? 'well separated' : R.sil > 0.1 ? 'partly separated' : 'not separated';
+        info: { result: function (S) { var R = embOf(S), sep = R.sil > 0.25 ? 'well separated' : R.sil > 0.1 ? 'partly separated' : 'not separated';
             return 'ARI ' + f(R.ari, 2) + ', silhouette ' + f(R.sil, 2) + ' (logged, never optimised): the classes are ' + sep + '. The first three components hold ' + R.held.map(pct).join(', ') + ' of the variance.'; },
           what: { plain: 'Each held-out simulation is one point: its embedding reduced to its main directions. Coloured by class (the thirds of the parameter ' + MOD.parameters[D.k0].name + ') or by one parameter\u2019s true value; points that are close were summarised alike.', formal: 'z_{n} in R^{E} the encoder\u2019s output; the scores on the first principal components of the centred z; ARI of k-means (3 clusters) against the classes; silhouette with the cosine distance.' },
           read: ['Good: the colours change smoothly along the cloud: the embedding orders the simulations by what is inferred.', 'Classes mixed together: the embedding does not separate them (it may still carry other parameters).', 'A projection shows only part of the variance (the axes say how much): distances along a weak component mean little. ARI and silhouette are logged, never optimised: optimising them rewards codes that hold only the labels.'],
@@ -300,9 +305,13 @@ function kitLayout(kit) {
     line(ctx, GRID.map(function (g, i) { return [A.sx(g), A.sy(y[i])]; }), S.C.ink, 2); ctx.restore();
     return GRID.filter(function (g, i) { return i % 5 === 0; }).map(function (g, i) { var x = A.sx(g); return { x0: x - 8, x1: x + 8, y0: p.y, y1: p.y + p.h, id: 'lvl' + i, text: 'level ' + g.toFixed(1) + ': ' + y[i * 5].toFixed(2) }; });
   }
+  // the overview's cells: rows of at least 56 px, as many columns as that needs (at least those that fit at 78 px)
+  // the embedding before its step has run: the logged one of the default held-out set
+  function embOf(S) { if (S.results.embedding) return S.results.embedding; var E = D.enc.test; return { scores: E.scores, held: E.held, cls: E.cls, ari: E.ari, sil: E.sil, split: 'test' }; }
+  function gridGeo(w, n, h) { var Lm = 52, Bm = 36, Tm = 6, rowsMax = Math.max(1, Math.floor((h - Tm - Bm) / 56)), cols = Math.max(Math.ceil(n / rowsMax), Math.min(12, Math.floor((w - Lm - 8) / 78))), rows = Math.ceil(n / cols); return { Lm: Lm, Bm: Bm, Tm: Tm, cols: cols, rows: rows }; }
   // the SBC overview: one small plot per parameter, the axes once (on the lower left plot), the band and the reference
   function gridPlot(ctx, r, S, Dr, R) {
-    var n = R.per.length, Lm = 52, Bm = 36, Tm = 6, rowsMax = Math.max(1, Math.floor((r.h - Tm - Bm) / 56)), cols = Math.max(Math.ceil(n / rowsMax), Math.min(12, Math.floor((r.w - Lm - 8) / 78))), rows = Math.ceil(n / cols);
+    var n = R.per.length, Gg = gridGeo(r.w, n, r.h), Lm = Gg.Lm, Tm = Gg.Tm, Bm = Gg.Bm, cols = Gg.cols, rows = Gg.rows;
     var cw = (r.w - Lm - 8) / cols, ch = (r.h - Tm - Bm) / rows, lim = Math.max(R.eps * 1.5, Math.max.apply(null, R.per.map(function (q) { return q.D; })) * 1.12), tick = [0.02, 0.05, 0.1, 0.2, 0.25].filter(function (t) { return t <= lim * 0.85; }).pop() || 0.02, hits = [];
     var sel = chosen(S);
     R.per.forEach(function (q, k) {

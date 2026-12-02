@@ -193,7 +193,13 @@
    "name": "by-param",
    "screenshot": true,
    "audit": true,
-   "eval": "window.__dc.inst.setState({more:{embedding:{by:'param',param:'sel'}}})"
+   "eval": "window.__dc.inst.setState({more:{embedding:{by:'param'}}})"
+  },
+  {
+   "name": "param-list",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:tool-embedding-params"
   },
   {
    "name": "networks",
