@@ -247,3 +247,21 @@ culture_02 (40 s), with T from the subject. Preset "Probe and rows".
   tick labels on a set of ranges.
 - The demo's view panel now starts in 2D; its model is the shared placeholder's first six parameters.
 
+
+## Added 2026-12-02 (4): fields, the view's state, playback speed and reveal, chips' ids, companions at narrow sizes
+
+All additions are optional fields; nothing earlier changed meaning except the tour ids and the wording noted below.
+
+| Item | Field / behaviour | Meaning |
+|---|---|---|
+| A | (kit) | The view's range at rest covers the points, the paths, a field's extent (`field.x0..x1`, `y0..y1` on its `comps`) and the simulated density's 1st to 99th percentiles, in 1D, 2D and 3D; Reset view returns to it. The kit's caches are keyed by what is drawn (switching a field on or off never reads a stale cache). |
+| B | `field.label`, `field.center` | A panel that draws a field gets, in its legend, a colour bar of the ramp used (sequential, or diverging with its centre, `center` or the middle of `lo..hi`), its ends and the centre by the tick rule, and `label` (or `unit`, or `name`) beside it. Id `field-scale`. |
+| C | `field.contours: [levels]` | Iso-lines at those levels (field units) in ink, one weight, no dash, in 2D and on the 3-D floor (not in 1D); each named "level x" in the legend. |
+| D | `S.viewState = {dim, axes, view}`, `S.dim`, `S.axes` | For a view panel, the state given to `info.result`, `status`, `draw` and `view` says what is shown: the dimension, the component indices on the axes (as many as the dimension), the "more" values. |
+| E | tour ids | The View card's preset chips are `preset-<id>`, its example chips `example-<id>`. The Arrangement page's preset chips are now `arr-preset-<id>` (they were `preset-<id>`: a tour that pointed at the page's chip must use the new id). |
+| F | `topbar.items[].keep` | Items shrink with an ellipsis only when the bar overflows; an item with `keep: true` (or the tour `model-name` / `rec-name`) shrinks last; the subject chooser shrinks last of all. Each item's title holds its full text. |
+| G | (kit) wording | The Run card's count is what the NEXT run will do: "k of n to run", or "all n done" when nothing is checked and every step is up to date, or "nothing to run". The status bar's is the state of the results: "k of n done" or "k of n stale" (stale wins), with ", k to run" when something is checked. After a change of example the steps are stale by the kit's rule (their results were computed with another example) and both say so. |
+| H | `time.speeds`, `time.speed` | A speed chooser beside play / pause (`timenav-speed`) where the layout has playback: multiples of real time (default list 0.25, 0.5, 1, 2, 4) and `'fit'` (the window in 8 s, the default). A view setting, saved with the arrangement; `S.speed`, `S.playing`, `S.scrubbed`. With motion off the keys step as before. |
+| I | `paths[].reveal: 'dim' | 'hide'`, `paths[].marker: false` | While playing or after the playback time was moved, the path after that time is dimmed or hidden; the tail and the marker as before; the axes' range stays the whole path's. `marker: false` draws no marker for that path (secondary stretches). |
+| J | `ids` parameters | Any default list is allowed; the ids keep their type (numbers stay numbers in the state, in `compute`'s P and in the configuration written). The check changes a parameter of any kind. |
+| K | (kit) companions | When the companions beside the expanded picture would leave it narrower than its head, they stand in one column (each scrolling in its share) and, if that is still too wide, in a row under the picture. The head never clips. |

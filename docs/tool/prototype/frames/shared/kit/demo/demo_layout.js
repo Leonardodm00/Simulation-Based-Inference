@@ -72,7 +72,7 @@ function kitLayout(kit) {
       { id: 'single', title: 'One picture', min: 1, arrangement: 'one', slots: { s1: 'cloud' } },
       { id: 'tools', title: 'Probe and rows', arrangement: 'side2-two', slots: { s1: 'probe', s2: 'stack', s3: 'cloud', s4: 'rate' } }],
     example: null,
-    time: { T: function (S) { return TT(S.subject); }, unit: 's', def: function (S) { return [0, TT(S.subject)]; }, minLen: 0.005, play: true,
+    time: { T: function (S) { return TT(S.subject); }, unit: 's', speeds: [0.25, 0.5, 1, 2, 4, 'fit'], speed: 'fit', def: function (S) { return [0, TT(S.subject)]; }, minLen: 0.005, play: true,
       activity: function (S) { return actOf(S.subject); },
       kinds: { window: { color: function (C) { return C.accent2; } }, burst: { color: function (C) { return C.accent3; } } },
       marks: function (S) { var T = TT(S.subject); return D.windows.filter(function (w) { return w[1] <= T; }).map(function (w, i) { return { id: 'w' + (i + 1), t0: w[0], t1: w[1], kind: 'window', name: 'window ' + (i + 1) }; })
@@ -120,7 +120,7 @@ function kitLayout(kit) {
             groups: GROUPS.map(function (g, i) { return { name: g, color: c[i] }; }),
             density: S.view.sim ? { c: E.sim, name: 'simulated' } : null,
             field: S.view.field === 'diff' ? { comps: [0, 1], x0: E.field.x0, x1: E.field.x1, y0: E.field.y0, y1: E.field.y1, nx: E.field.nx, ny: E.field.ny, v: E.field.v, ramp: 'div', lo: -1, hi: 1, center: 0, name: 'simulated minus real', unit: '', label: 'simulated \u2212 real, relative', contours: [-0.5, 0.5] } : null,
-            paths: S.view.path ? [{ c: E.path, t: E.path_t, name: 'path', color: 'time' }] : [], tail: 12 }; },
+            paths: S.view.path ? [{ c: E.path, t: E.path_t, name: 'path', color: 'time', reveal: 'dim' }] : [], tail: 12 }; },
         info: { result: function (S) { var E = S.results.embedding; return 'The first three components hold ' + (100 * (E.held[0] + E.held[1] + E.held[2])).toFixed(0) + ' % of the variance (' + E.held.map(function (h) { return (100 * h).toFixed(0) + ' %'; }).join(', ') + ').'; },
           what: { plain: 'Each window of each subregion is one point: six summaries of it, reduced to three directions that keep most of their spread. The path follows the windows\u2019 mean through time.', formal: 'X the n x 6 matrix of the features, centred (and standardised); X = U S V^{T}; the scores (U S)_{ik}, k = 1, 2, 3, are the coordinates; the share of variance of component k is lambda_{k} / sum lambda.' },
           read: ['Windows close together have similar summaries; the bursts\u2019 windows separate along the first component.', 'Where the simulated density does not cover the points, the simulator does not produce such windows.', 'Distances along a component that holds little variance mean little.'],

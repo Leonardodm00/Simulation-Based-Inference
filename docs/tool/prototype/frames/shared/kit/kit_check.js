@@ -74,6 +74,8 @@ function load(path, opts) {
 }
 // ------------------------------------------------------------------ the assertions
 function L(c) { return c._L(); }
+// a value other than the default, for every kind (added 2026-12-02 (3))
+function altOf(q) { if (q.kind === 'bool') return !q.default; if (q.kind === 'choice') return q.options.filter(o => o.v !== q.default)[0].v; if (q.kind === 'ids') return (q.default || []).length ? [] : ['__check__']; if (q.kind === 'text') return String(q.default) + 'x'; return q.default === q.range[1] ? q.range[0] : q.range[1]; }
 function all(F) {
   const need = F.need, c0 = F.mk({}), R0 = F.render(c0, 'rest'), v0 = R0.v, Lay = L(c0);
   // GD1 the shell
@@ -97,7 +99,7 @@ function all(F) {
   const order = ['{{ p.stTour }}', '{{ p.infoTour }}', '{{ p.parTour }}', '{{ p.moreTour }}', '{{ p.expTour }}'].map(t => sec.indexOf(t));
   need(order.every((x, i) => x > 0 && (i === 0 || x > order[i - 1])), 'GD2: the head\'s order status, information, parameters, more, Expand');
   const textHoles = (sec.match(/>\s*\{\{\s*([^}\s]+)\s*\}\}\s*</g) || []).map(s => s.replace(/[<>{}\s]/g, ''));
-  const allowed = ['p.title', 'p.count', 'dm.label', 'p.tip', 'lg.name', 'lg.lo', 'lg.mid', 'lg.hi', 'lg.label', 'p.nav.unit', 'p.nav.msg'];
+  const allowed = ['p.title', 'p.count', 'dm.label', 'p.tip', 'lg.name', 'lg.lo', 'lg.mid', 'lg.hi', 'lg.label', 'sv.label', 'p.nav.unit', 'p.nav.msg'];
   need(textHoles.every(h => allowed.indexOf(h) >= 0), 'GD2: no text in a panel but the title, the count, the dimension control, the hover text, the legend and the navigator\'s unit and limit: ' + textHoles.filter(h => allowed.indexOf(h) < 0));
   need(!/<p[ >]/.test(sec.replace(/<p class="kt-/g, 'X')) && sec.indexOf('<p ') < 0, 'GD2: no paragraph inside a panel');
   // run everything once, for the later checks
@@ -133,7 +135,7 @@ function all(F) {
   panels.forEach(p => { const ids = p.params || []; const pv = c2.renderVals().panels.filter(x => x.id === p.id)[0]; if (!pv) return;
     if (!ids.length) { need(pv.parDis && /No parameter/.test(pv.parTitle), 'GD4: ' + p.id + ' has no parameter: the button is disabled with the reason'); return; }
     const rows = c2._parRows(ids); need(rows.length === ids.length && rows.every(r => r.name && r.valText !== undefined && r.defText && /\./.test(r.key)), 'GD4: ' + p.id + ' rows with name, value, default, key');
-    const q = c2._par(ids[0]), before = c2._results(), alt = q.kind === 'bool' ? !q.default : q.kind === 'choice' ? q.options.filter(o => o.v !== q.default)[0].v : (q.default === q.range[1] ? q.range[0] : q.range[1]);
+    const q = c2._par(ids[0]), before = c2._results(), alt = altOf(q);
     c2._setParam(q.id, alt); need(c2._parRows([q.id])[0].markVis === 'visible', 'GD4: a row that differs from its default is marked (' + q.id + ')');
     need(c2._results() === before, 'GD4: a change does not recompute');
     if (p.step && p.step in c2._results()) need(c2._status(p.id).kind === 'stale', 'GD4: ' + p.id + ' stale after ' + q.id + ' changed');
@@ -216,6 +218,7 @@ function all(F) {
   extended(F);
   sweep(F);
   fields(F);
+  playback(F);
 }
 // ------------------------------------------------------------------ added 2026-12-02 (2): the contract's "GD2 / GD5 extended" and items 7 to 11
 function extended(F) {
@@ -276,19 +279,21 @@ function extended(F) {
     need(m > 0, 'X6: ' + p.id + ' is taller than its box'); const h0 = cc._hits[p.id].length; cc._scrollBy(p.id, 1e9); need(cc._tall[p.id].off === m, 'X6: it scrolls to its end');
     cc._panelKey(p.id, { key: 'Home', preventDefault() {} }); need(cc._tall[p.id].off === 0, 'X6: Home returns to the top'); need(h0 > 0 && cc._hits[p.id].every(h => h.y1 >= 0 && h.y0 <= cc._size(p.id).h), 'X6: hit regions only for what is visible'); });
   // (7) ids parameters
-  Lay.params.filter(q => q.kind === 'ids').forEach(q => { const cc = F.mk({}); F.render(cc); cc._runGo(); cc._flush(); const v0 = cc._params()[q.id]; need(Array.isArray(v0) && v0.length === 0, 'X7: ' + q.id + ' defaults to an empty list');
+  Lay.params.filter(q => q.kind === 'ids').forEach(q => { const cc = F.mk({}); F.render(cc); cc._runGo(); cc._flush(); const v0 = cc._params()[q.id]; need(Array.isArray(v0) && JSON.stringify(v0) === JSON.stringify(q.default || []), 'X7: ' + q.id + ' starts at its default');
+    cc._kitApi().setParam(q.id, [3, 5, 5]); need(JSON.stringify(cc._params()[q.id]) === '[3,5]' && cc._config().filter(r => r.id === q.id)[0].text === '[3,5]', 'J: numbers stay numbers in the state and the configuration');
     cc._kitApi().setParam(q.id, ['a', 'b', 'b']); need(cc._params()[q.id].length === 2, 'X7: set through kit.setParam (duplicates dropped)');
     const row = cc._parRows([q.id])[0]; need(row.isIds && /^2 /.test(row.valText) && row.markVis === 'visible' && !row.idsClearDis, 'X7: shown as a count with its noun, marked, with Clear: ' + row.valText);
     need(cc._config().filter(r => r.id === q.id)[0].text === '["a","b"]', 'X7: written as a JSON list');
     Lay.panels.filter(p => (p.params || []).indexOf(q.id) >= 0).forEach(p => need(cc._status(p.id).kind === 'stale', 'X7: ' + p.id + ' stale after ' + q.id + ' changed'));
     row.idsClear(); need(cc._params()[q.id].length === 0, 'X7: Clear'); });
+  Lay.params.filter(q => q.kind === 'ids').forEach(q => need(Array.isArray(q.default || []), 'J: ' + q.id + ' default is a list'));
   // (8) feeds
   Lay.panels.filter(p => (p.feeds || []).length).forEach(p => { const cc = F.mk({}); F.render(cc); if (!cc._lay.panels.some(q => q.id === p.id)) cc.setState({ zoom: p.id }); F.render(cc);
     need(!cc._axRec[p.id].empty && (cc._axRec[p.id].axes.length > 0 || (cc._hits[p.id] || []).length > 0), 'X8: ' + p.id + ' is drawn from the data before any run');   // a graph by its axes, a picture (a probe) by its hit regions need(cc._status(p.id).kind === 'notrun', 'X8: its status follows its steps before a run');
     need(cc._infoParts(p.id)[0].head !== 'This result', 'X8: no "This result" before a run');
     cc._runGo(); const Rr = F.render(cc, 'feeds running'); need(Rr.v.panels.filter(x => x.id === p.id)[0].busy, 'X8: the spiral while its steps compute'); cc._flush();
     need(cc._status(p.id).kind !== 'notrun' && cc._infoParts(p.id)[0].head === 'This result', 'X8: after the run, its result');
-    const q = cc._par((p.params || [])[0]); if (q) { cc._setParam(q.id, q.kind === 'ids' ? ['x'] : q.kind === 'choice' ? q.options.filter(o => o.v !== q.default)[0].v : q.kind === 'bool' ? !q.default : q.range[1]); need(cc._status(p.id).kind === 'stale', 'X8: stale after its parameter changed'); } });
+    const q = cc._par((p.params || [])[0]); if (q) { cc._setParam(q.id, altOf(q)); need(cc._status(p.id).kind === 'stale', 'X8: stale after its parameter changed'); } });
   // (10) time as functions of the state; (11) the subject chooser, results per subject
   const sb = Lay.topbar && Lay.topbar.subject;
   if (sb) { const cc = F.mk({}); const R = F.render(cc, 'subject'); need(R.rendered.has('subject-chooser') && R.v.subjOpts.length === sb.options.length, 'X11: the subject chooser in the top bar');
@@ -360,5 +365,25 @@ function fields(F) {
   if (Lay.params.length) { const q = Lay.params.filter(x => x.kind === 'int' || x.kind === 'float')[0]; if (q) { c._setParam(q.id, q.range[1] === q.default ? q.range[0] : q.range[1]); const v2 = c.renderVals(), b2 = v2.sbFields.filter(f => f.tour === 'status-run')[0].text;
     need(/stale/.test(b2) && / to run$/.test(v2.stepsLabel), 'G: after a change the bar says stale (' + b2 + ') and the card what will run (' + v2.stepsLabel + ')'); } }
 }
+// ------------------------------------------------------------------ added 2026-12-02 (3): playback speed, reveal, companions never clip the head
+function playback(F) {
+  const need = F.need, c = F.mk({}); F.render(c); const Lay = L(c);
+  if (Lay.time && Lay.time.play) { c.kitSetTime(0, c._time().T, 'fit');
+    c._speeds().forEach(v => { c.setState({ speed: v }); const w = c._time(), want = v === 'fit' ? (w.b - w.a) / 8 : v; need(Math.abs(c._playRate() - want) < 1e-9 && c._S().speed === v, 'H: speed ' + v + ' advances ' + want.toFixed(3) + ' s of recording per second'); });
+    const nv = F.render(c, 'speed').v.panels.filter(p => p.hasNav && p.nav.hasSpeed)[0]; need(!!nv && nv.nav.speedOpts.length === c._speeds().length, 'H: the speed chooser beside play');
+    nv.nav.speedSet({ target: { value: '2' } }); need(c._speed() === 2 && c._arrSaved().speed === 2, 'H: the chosen speed is a view setting, saved with the arrangement'); }
+  // I: reveal hides or dims the path after the playback time; the range stays the whole path's
+  Lay.panels.filter(p => p.view).forEach(p => { const cc = F.mk({}); F.render(cc); cc._runGo(); cc._flush(); const sp0 = cc._viewSpec(p.id); if (!sp0 || !(sp0.paths || []).some(pa => pa.reveal)) return;
+    const R0 = JSON.stringify(cc._lib().V.ranges(sp0)); cc.setState({ play: cc._time().a + 5 }); const sp1 = cc._viewSpec(p.id); need(sp1.revealing, 'I: scrubbing reveals the path up to the playback time');
+    need(JSON.stringify(cc._lib().V.ranges(sp1)) === R0, 'I: the axes\' range stays that of the whole path'); });
+  // K: two companions never clip the expanded panel's head, at the three sizes
+  const W0 = innerWidth, H0 = innerHeight;
+  [[1440, 900], [1280, 800], [1100, 760]].forEach(([w, h]) => { global.innerWidth = w; global.innerHeight = h;
+    Lay.panels.filter(p => (p.companions || []).length >= 1).forEach(p => { const cc = F.mk({}); cc.setState({ zoom: p.id }); F.render(cc, 'companions ' + w); const zp = cc._lay.panels[0], cs = cc._lay.companions;
+      need(zp.w >= cc._headMin(p.id) - 1, 'K: ' + p.id + ' head unclipped at ' + w + 'x' + h + ' (' + Math.round(zp.w) + ' >= ' + cc._headMin(p.id) + ')');
+      need(cs.every(k => k.x >= zp.l + zp.w - 1 || k.y >= zp.t + zp.h - 1), 'K: companions beside or under the picture at ' + w + 'x' + h);
+      need(cs.every((a, i) => cs.every((b, j) => i >= j || a.x + a.w <= b.x + 0.5 || b.x + b.w <= a.x + 0.5 || a.y + a.h <= b.y + 0.5 || b.y + b.h <= a.y + 0.5)), 'K: companions do not overlap at ' + w); }); });
+  global.innerWidth = W0; global.innerHeight = H0;
+}
 function report(F) { console.log((F.fails ? 'FAILED ' : 'ALL PASS ') + (F.n - F.fails) + ' of ' + F.n + ' checks' + (F.fails ? ', ' + F.fails + ' failed' : '')); return F.fails ? 1 : 0; }
-module.exports = { load, all, extended, sweep, fields, report };
+module.exports = { load, all, extended, sweep, fields, playback, report };

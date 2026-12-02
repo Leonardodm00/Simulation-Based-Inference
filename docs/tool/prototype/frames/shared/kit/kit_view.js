@@ -114,13 +114,15 @@ function kitView(D) {
     var n = pa.c.length, t = spec.play, tail = spec.tail, tmin = pa.t[0], tmax = pa.t[n - 1], i, hasT = typeof t === 'number';
     ctx.lineWidth = 1.6; ctx.lineCap = 'round';
     // the whole path, quiet; the stretch of the last `tail` seconds before the playback time, strong
+    var rev = pa.reveal && hasT && spec.revealing ? (pa.reveal === 'dim' ? 'dim' : 'hide') : null;   // added 2026-12-02 (3)
     for (i = 1; i < n; i++) { var tt = pa.t[i], a = 0.38;
-      if (hasT && tail && tt <= t && tt >= t - tail) a = 0.45 + 0.55 * (1 - (t - tt) / tail);
+      if (rev && tt > t) { if (rev === 'hide') continue; a = 0.1; }
+      else if (hasT && tail && tt <= t && tt >= t - tail) a = 0.45 + 0.55 * (1 - (t - tt) / tail);
       if (spec.win && (tt < spec.win[0] || pa.t[i - 1] > spec.win[1])) a *= 0.35;
       ctx.globalAlpha = a; ctx.strokeStyle = pa.color === 'time' ? C.seq(0.3 + 0.7 * (tt - tmin) / Math.max(1e-9, tmax - tmin)) : pa.color;
       var p0 = P(pa.c[i - 1]), p1 = P(pa.c[i]); ctx.beginPath(); ctx.moveTo(p0.x, p0.y); ctx.lineTo(p1.x, p1.y); ctx.stroke(); }
     ctx.globalAlpha = 1;
-    if (hasT && t >= tmin && t <= tmax) { var k = 0; while (k < n - 2 && pa.t[k + 1] < t) k++; var f = (t - pa.t[k]) / Math.max(1e-9, pa.t[k + 1] - pa.t[k]);
+    if (hasT && pa.marker !== false && t >= tmin && t <= tmax) { var k = 0; while (k < n - 2 && pa.t[k + 1] < t) k++; var f = (t - pa.t[k]) / Math.max(1e-9, pa.t[k + 1] - pa.t[k]);
       var c = pa.c[k].map(function (v, q) { return v + f * (pa.c[k + 1][q] - v); }), m = P(c);
       ctx.fillStyle = C.surface; ctx.beginPath(); ctx.arc(m.x, m.y, 6, 0, 6.2832); ctx.fill(); ctx.fillStyle = C.ink; ctx.beginPath(); ctx.arc(m.x, m.y, 4, 0, 6.2832); ctx.fill();
       return { x: m.x, y: m.y, t: t }; }
@@ -173,7 +175,7 @@ function kitView(D) {
       if (st.sel || st.hov) { front.push([st, x, y, r]); return; } ctx.globalAlpha = st.a; ctx.fillStyle = st.col; ctx.beginPath(); ctx.arc(x, y, r, 0, 6.2832); ctx.fill(); });
     front.forEach(function (f) { ctx.globalAlpha = 1; ctx.fillStyle = f[0].col; ctx.beginPath(); ctx.arc(f[1], f[2], f[3], 0, 6.2832); ctx.fill(); ring(ctx, f[1], f[2], f[3], C); });
     // the path's moving marker on the axis
-    (spec.paths || []).forEach(function (pa) { if (typeof spec.play !== 'number') return; var n = pa.c.length, k2 = 0; while (k2 < n - 2 && pa.t[k2 + 1] < spec.play) k2++;
+    (spec.paths || []).forEach(function (pa) { if (typeof spec.play !== 'number' || pa.marker === false) return; var n = pa.c.length, k2 = 0; while (k2 < n - 2 && pa.t[k2 + 1] < spec.play) k2++;
       var f = Math.max(0, Math.min(1, (spec.play - pa.t[k2]) / Math.max(1e-9, pa.t[k2 + 1] - pa.t[k2]))), u = nrm(R, pa.c[k2], a) + f * (nrm(R, pa.c[k2 + 1], a) - nrm(R, pa.c[k2], a)), x = SX(u);
       ctx.globalAlpha = 1; ctx.strokeStyle = C.ink; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.moveTo(x, p.y); ctx.lineTo(x, base); ctx.stroke(); out.marker = { x: x, y: base, t: spec.play }; });
     ctx.restore(); ctx.globalAlpha = 1;

@@ -81,7 +81,7 @@ _pname(i) { var M = this._model(), q = (M.parameters || [])[i]; return q && q.na
 _params() { var s = this._st(), out = {}; this._L().params.forEach(function (q) { out[q.id] = s.params && s.params[q.id] !== undefined ? s.params[q.id] : (q.kind === 'ids' ? (q.default || []).slice() : q.default); }); return out; }
 _setParam(id, v) { var q = this._par(id); if (!q) return; v = this._clamp(q, v); this.setState(function (s) { var P = Object.assign({}, (s || {}).params || {}); P[id] = v; return { params: P }; }); }
 _clamp(q, v) { if (q.kind === 'int' || q.kind === 'float') { v = Number(v); if (!isFinite(v)) v = q.default; v = Math.max(q.range[0], Math.min(q.range[1], v)); if (q.kind === 'int') v = Math.round(v); else if (q.step) v = Math.round(v / q.step) * q.step; return +(+v).toPrecision(10); }
-  if (q.kind === 'ids') { var seen = {}; return [].concat(v || []).map(String).filter(function (x) { if (seen[x]) return false; seen[x] = true; return true; }); }
+  if (q.kind === 'ids') { var seen = {}; return [].concat(v || []).filter(function (x) { var k = typeof x + ':' + x; if (seen[k]) return false; seen[k] = true; return true; }); }
   if (q.kind === 'bool') return !!v; if (q.kind === 'choice') return q.options.some(function (o) { return o.v === v; }) ? v : q.default; return v; }
 _fmtVal(q, v) { if (q.kind === 'ids') { var n = (v || []).length; return n + ' ' + (n === 1 ? (q.noun1 || (q.noun || 'items').replace(/s$/, '')) : (q.noun || 'items')); } if (q.kind === 'bool') return v ? 'on' : 'off'; if (q.kind === 'choice') { var o = q.options.filter(function (x) { return x.v === v; })[0]; return o ? o.label : String(v); }
   var st = q.step || (q.kind === 'int' ? 1 : 0.01), d = st >= 1 ? 0 : Math.min(4, Math.ceil(-Math.log10(st) - 1e-9)); return Number(v).toFixed(d) + (q.unit ? ' ' + q.unit : ''); }
@@ -145,7 +145,7 @@ _jobText() { var L = this._L(), list = this._runList(), cfg = this._configText()
 _S(id) { var self = this, s = this._st(), L = this._L(), P = this._params(), sel = {}; (s.sel || []).forEach(function (q) { sel[q] = true; });
   var more = {}; if (id) { var pp = this._P(id); (pp.more || []).forEach(function (m) { more[m.id] = s.more && s.more[id] && s.more[id][m.id] !== undefined ? s.more[id][m.id] : m.default; }); }
   var vst = null; if (id && this._P(id).view) { var dm = this._dim(id); vst = { dim: dm, axes: this._axes(id).slice(0, dm), view: more }; }
-  return { viewState: vst, dim: vst ? vst.dim : null, axes: vst ? vst.axes : null, params: P, results: this._results(), ran: this._ranWith(), data: KIT_DATA, view: more, C: this._C(), font: this._font(), layer: this._li(), example: this._ex(),
+  return { speed: this._speed(), playing: !!this._st().playing, scrubbed: typeof this._st().play === 'number', viewState: vst, dim: vst ? vst.dim : null, axes: vst ? vst.axes : null, params: P, results: this._results(), ran: this._ranWith(), data: KIT_DATA, view: more, C: this._C(), font: this._font(), layer: this._li(), example: this._ex(),
     sel: sel, hov: s.hov, views: this._views(), subject: this._subj(), time: this._time(), play: this._playT(), model: this._model(), pname: function (i) { return self._pname(i); }, dpr: this._dpr(), motion: this._motion(), route: this._route() }; }
 _dpr() { return typeof devicePixelRatio === 'number' && devicePixelRatio > 0 ? devicePixelRatio : 1; }
 // ------------------------------------------------------------------ selection, hover, time (the API between the navigator and the view)
@@ -194,7 +194,15 @@ _minH(pid) { var G = this._G(), p = this._P(pid); if (!p) return 60; return G.he
 _layout() { var s = this._st(), G = this._G(), Z = this._zone(), AS = this._arrState(), A = this._ARR(AS.arr), self = this, out = { panels: [], splits: [], zone: Z };
   if (s.zoom && this._avail(s.zoom)) { var comp = this._companions(s.zoom), cw = 0; out.companions = [];
     // companions stand beside the expanded picture, the first at the right, the next to its left (added 2026-12-02 (2))
-    comp.forEach(function (id) { var P2 = self._LP(id); if (!P2) return; var w = P2.width || 280; cw += w + G.inset; out.companions.push({ id: id, x: Z.vw - cw + G.inset, w: w }); });
+    // the head must never clip (added 2026-12-02 (3)): side by side when the picture keeps its head's width; else one column
+    // of companions, stacked, each scrolling in its share; else a row of companions under the picture
+    var ws = comp.map(function (id) { var P2 = self._LP(id); return P2 ? P2.width || 280 : 0; }), minP = this._headMin(s.zoom);
+    cw = ws.reduce(function (a, w) { return a + w + G.inset; }, 0);
+    if (!comp.length || Z.vw - cw >= minP) { var acc = 0; comp.forEach(function (id, i) { acc += ws[i] + G.inset; out.companions.push({ id: id, x: Z.vw - acc + G.inset, y: 0, w: ws[i], h: Z.vh }); }); }
+    else { var mw = Math.max.apply(null, ws); if (Z.vw - mw - G.inset >= minP) { cw = mw + G.inset; var hh = (Z.vh - G.inset * (comp.length - 1)) / comp.length; comp.forEach(function (id, i) { out.companions.push({ id: id, x: Z.vw - mw, y: i * (hh + G.inset), w: mw, h: hh }); }); }
+      else { var bh = Math.round(Z.vh * 0.42), wsum = ws.reduce(function (a, w) { return a + w; }, 0) + G.inset * (comp.length - 1), f = Math.min(1, Z.vw / wsum), x = 0; cw = 0;
+        comp.forEach(function (id, i) { var w = Math.floor(ws[i] * f); out.companions.push({ id: id, x: x, y: Z.vh - bh, w: w, h: bh }); x += w + G.inset; });
+        out.panels.push({ id: s.zoom, l: 0, t: 0, w: Z.vw, h: Z.vh - bh - G.inset, slot: 'zoom' }); out.zone = { w: Z.vw, h: Z.vh, vw: Z.vw, vh: Z.vh }; return out; } }
     out.panels.push({ id: s.zoom, l: 0, t: 0, w: Math.max(G.minW, Z.vw - cw), h: Z.vh, slot: 'zoom' }); out.zone = { w: Z.vw, h: Z.vh, vw: Z.vw, vh: Z.vh }; return out; }
   var T = this._tree(A, AS.sizes), W = Z.w, H = Z.h, along = T.cols ? W : H, pos = 0;
   T.root.forEach(function (rf, gi) { var len = rf * along, ch = T.groups[gi], across = T.cols ? H : W, q = 0;
@@ -235,7 +243,7 @@ _splitHandlers(sp) { var self = this, key = sp.kind + ':' + sp.i, vert = sp.orie
       if (k === 'Enter' || k === 'Home') { self._resetSplit(sp.kind, sp.i); if (e.preventDefault) e.preventDefault(); return; }
       if (d) { self._moveSplit(sp.kind, sp.i, d); if (e.preventDefault) e.preventDefault(); } } }; }
 // "My arrangement": the arrangement, the sizes, the menu, the views (GD7: view choices are the arrangement, not configuration)
-_arrSaved() { var s = this._st(), AS = this._arrState(); return { layout: this._L().id, arrangement: AS.arr, slots: AS.slots, sizes: AS.sizes, ext: s.ext || {}, menu: { width: s.rmW || this._G().rmW, cards: s.cardH || {} }, dims: s.dims || {}, cams: s.cams || {} }; }
+_arrSaved() { var s = this._st(), AS = this._arrState(); return { layout: this._L().id, arrangement: AS.arr, slots: AS.slots, sizes: AS.sizes, ext: s.ext || {}, menu: { width: s.rmW || this._G().rmW, cards: s.cardH || {} }, dims: s.dims || {}, cams: s.cams || {}, speed: s.speed }; }
 _saveMine() { var m = this._arrSaved(); try { if (typeof localStorage !== 'undefined') localStorage.setItem('kit-arr-' + this._L().id, JSON.stringify(m)); } catch (e) {} this.setState({ mine: m, savedFlash: true }); }
 _useMine() { var m = this._st().mine; if (!m) return; this.setState({ arr: m.arrangement, slots: Object.assign({}, m.slots), sizes: JSON.parse(JSON.stringify(m.sizes || {})), ext: m.ext, rmW: m.menu.width, cardH: m.menu.cards, dims: m.dims, cams: m.cams, preset: null, zoom: null }); }
 _resetArr() { var pr = this._presets()[0]; this._applyPreset(pr.id); this.setState({ rmW: null, cardH: {} }); }
@@ -329,7 +337,7 @@ _measure() { var el = this._centre; if (!el || !el.getBoundingClientRect) return
 _loop() { var self = this, run = this._running(), pl = this._st().playing && this._motion();
   if ((run || pl) && !this._rafId) { var last = null; var step = function (ts) { self._rafId = null; var now = typeof ts === 'number' ? ts : Date.now(), dt = last === null ? 0 : Math.min(0.1, (now - last) / 1000); last = now;
       self._spinAll(now / 1000);
-      if (self._st().playing && self._motion()) { var w = self._time(), t = self._playT() + dt * (w.b - w.a) / 8; if (t > w.b) t = w.a; self._st().play = t; self._drawAll(true); }
+      if (self._st().playing && self._motion()) { var w = self._time(), t = self._playT() + self._playRate() * dt; if (t > w.b) t = w.a; self._st().play = t; self._drawAll(true); }
       if (self._running() || (self._st().playing && self._motion())) self._rafId = self._host().raf(step); else if (self._st().playing) self.setState({ play: self._st().play }); };
     this._rafId = this._host().raf(step); }
   if (run && !this._motion()) this._spinAll(0); }
@@ -341,7 +349,7 @@ _size(pid) { if (this._lpSize && this._lpSize[pid] && !(this._cv && this._cv[pid
   return { w: Math.round(q.w - 2 * G.pad - 2), h: Math.round(q.h - 2 * G.pad - 2 - G.head - (p.nav ? G.navF : 0) - (p.legend ? G.legend : 0)) }; }
 _drawAll(fast) { var self = this; (this._lay || { panels: [] }).panels.forEach(function (q) { self._drawPanel(q.id, fast); self._drawNav(q.id); }); (this._openCv || []).forEach(function (k) { self._drawPanel(k, fast); }); }
 _viewSpec(pid) { var p = this._P(pid); if (!p.view || (p.step && !(p.step in this._results()))) return null; var S = this._S(pid), sp = this._cb(p.view, [S], null, pid + '.view'); if (!sp || !sp.comps || !sp.pts) return null; var s = this._st();
-  sp.sel = S.sel; sp.hov = s.hov; if (sp.play === undefined) sp.play = S.play; if (sp.win === undefined && S.time && p.timeLink !== false) sp.win = [S.time.a, S.time.b]; return sp; }
+  sp.sel = S.sel; sp.hov = s.hov; sp.revealing = S.playing || S.scrubbed; if (sp.play === undefined) sp.play = S.play; if (sp.win === undefined && S.time && p.timeLink !== false) sp.win = [S.time.a, S.time.b]; return sp; }
 _cam(pid) { var s = this._st(), p = this._P(pid), V = this._lib().V, dim = this._dim(pid), c = (this._camLive && this._camLive[pid]) || (s.cams && s.cams[pid] && s.cams[pid][dim]); return c ? Object.assign({}, c, { dim: dim, ax: this._axes(pid) }) : V.defCam(dim, this._axes(pid)); }
 _dim(pid) { var s = this._st(), p = this._P(pid); return (s.dims && s.dims[pid]) || p.dim || 2; }
 _axes(pid) { var s = this._st(), p = this._P(pid), m = s.more && s.more[pid]; var d = p.axes || [0, 1, 2]; return [m && m.ax0 !== undefined ? m.ax0 : d[0], m && m.ax1 !== undefined ? m.ax1 : d[1], m && m.ax2 !== undefined ? m.ax2 : d[2]]; }
@@ -489,7 +497,7 @@ renderVals() {
     var nav = null; if (p.nav && L.time) { var T = self._time(), full = p.nav === 'full', ev = self._navEv(id), d = s.navDraft || {}, first = lay.panels.filter(function (x) { return self._P(x.id).nav; })[0].id === id, sfx = first ? '' : '-' + id;
       nav = { id: 'timenav' + sfx, winId: 'timenav-window' + sfx, startId: 'timenav-start' + sfx, endId: 'timenav-end' + sfx, playTour: 'timenav-play' + sfx, full: full, setCanvas: self._nvRef(id), max: T.T.toFixed(3), now: T.a.toFixed(3), text: T.a.toFixed(3) + ' to ' + T.b.toFixed(3) + ' ' + (L.time.unit || 's'),
         a: d.a !== undefined ? d.a : T.a.toFixed(3), b: d.b !== undefined ? d.b : T.b.toFixed(3), unit: L.time.unit || 's', hasMsg: !!s.navMsg && full, msg: s.navMsg || '',
-        playing: s.playing ? 'true' : 'false', playIcon: s.playing ? I.pause : I.play, playAria: !self._motion() ? 'Play (motion is off: step with [ and ])' : s.playing ? 'Pause' : 'Play', playToggle: function () { self._togglePlay(); },
+        playing: s.playing ? 'true' : 'false', playIcon: s.playing ? I.pause : I.play, playAria: !self._motion() ? 'Play (motion is off: step with [ and ])' : s.playing ? 'Pause' : 'Play', playToggle: function () { self._togglePlay(); }, hasSpeed: !!L.time.play, speedOpts: self._speeds().map(function (v) { return { v: String(v), label: v === 'fit' ? 'fit' : v + '\u00d7', sel: String(self._speed()) === String(v) }; }), speedSet: function (e) { var v = e.target.value; self.setState({ speed: v === 'fit' ? 'fit' : +v }); },
         down: ev.down, move: ev.move, up: ev.up, leave: ev.leave, dbl: ev.dbl, key: ev.key, typeA: ev.typeA, typeB: ev.typeB, typeKey: ev.typeKey, commitA: ev.commitA, commitB: ev.commitB }; }
     var tipX = tipOn ? Math.max(4, Math.min(sz.w - 8 - Math.min(320, 7 * String(s.tipText).length), (s.tipX0 || 0) + 10)) : 0, tipY = tipOn ? Math.max(2, (s.tipY0 || 0) - 26) : 0;
     return { id: id, domId: 'panel-' + id, tour: 'panel-' + id, headTour: 'head-' + id, title: p.title, l: Math.round(q.l), t: Math.round(q.t), w: Math.round(q.w), h: Math.round(q.h),
@@ -651,7 +659,7 @@ _lpClose(k) { var lp = (this._st().lp || []).slice(), f = lp[k]; this.setState({
 // a popover opened from another stands beside that one, further out
 _lpVals(lay) { var self = this, s = this._st(), G = this._G(), vw = typeof innerWidth === 'number' ? innerWidth : 1440, vh = typeof innerHeight === 'number' ? innerHeight : 900, out = [], boxes = [];
   var ox = G.rail + (this._page() ? G.sheetW : 0) + G.inset - (s.scrollX || 0), oy = G.top + G.inset - (s.scrollY || 0); this._openCv = [];
-  (lay.companions || []).forEach(function (c) { out.push(self._lpOne(c.id, s.zoom, { x: ox + c.x, y: oy + G.pad, w: c.w, h: lay.zone.vh - 2 * G.pad }, true)); });
+  (lay.companions || []).forEach(function (c) { out.push(self._lpOne(c.id, s.zoom, { x: ox + c.x, y: oy + c.y + G.pad, w: c.w, h: c.h - 2 * G.pad }, true)); });
   (s.lp || []).forEach(function (e, i) { var P2 = self._LP(e.id), q = lay.panels.filter(function (x) { return x.id === e.panel; })[0]; if (!P2 || !q) return;
     var w = P2.width || 280, px0 = ox + q.l + G.pad, px1 = ox + q.l + q.w - G.pad, y = oy + q.t + G.pad, x, side;
     if (i === 0) { if (px1 + 6 + w <= vw - 8) { x = px1 + 6; side = 1; } else { x = Math.max(8, px0 - 6 - w); side = -1; } }
@@ -728,4 +736,10 @@ _fieldLegend(pid) { var p = this._P(pid); if (!p || !p.view) return []; var sp =
     title: (F.name || 'field') + ': ' + D.fmt(F.lo, tk) + ' to ' + D.fmt(F.hi, tk) + (F.unit ? ' ' + F.unit : ''), name: '', color: '', cls: 'kt-lgi kt-lgr', enter: function () {}, leave: function () {} };
   var out = [bar]; (F.contours || []).forEach(function (lv) { out.push({ notBar: true, isBar: false, hasMid: false, lo: '', mid: '', hi: '', label: '', grad1: '', grad2: '', title: 'contour at ' + D.fmt(lv, tk), name: 'level ' + D.fmt(lv, tk), color: C.ink, cls: 'kt-lgi kt-lgl', enter: function () {}, leave: function () {} }); });
   return out; }
+// added 2026-12-02 (3): the narrowest a panel's head may be (title, count, dimension control, tools and the five buttons)
+_headMin(pid) { var p = this._P(pid); return 11 + 110 + (p.count ? 70 : 0) + (p.view ? 96 : 0) + 28 * (5 + Math.min(3, (p.tools || []).length)) + 12; }
+// playback speed: 'fit' plays the window in 8 s; a number k plays k seconds of the recording per second of clock
+_speeds() { var T = this._L().time; return (T && T.speeds) || [0.25, 0.5, 1, 2, 4, 'fit']; }
+_speed() { var T = this._L().time, v = this._st().speed; if (v === undefined || this._speeds().indexOf(v) < 0) v = T && T.speed !== undefined ? T.speed : 'fit'; return v; }
+_playRate() { var w = this._time(), v = this._speed(); return v === 'fit' ? (w.b - w.a) / 8 : +v; }
 }
