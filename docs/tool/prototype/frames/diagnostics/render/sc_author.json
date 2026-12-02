@@ -12,169 +12,218 @@
   {
    "name": "rest",
    "screenshot": true,
-   "audit": true,
-   "wait": "idle"
+   "audit": true
   },
   {
-   "name": "settings",
+   "name": "running",
    "screenshot": true,
    "audit": true,
-   "click": "tour:settings-open",
-   "check": {
-    "exists": [
-     "tour:settings-menu"
-    ]
-   }
+   "eval": "(function(){var c=window.__dc.inst;c._hostExtra={timer:{set:function(){return 0},clear:function(){}}};c.setState({runSel:{\"coverage\": true, \"sbc\": true, \"tarp\": true, \"recovery\": true, \"contraction\": true, \"local\": true, \"logprob\": true, \"spectrum\": true, \"embedding\": true, \"info\": true, \"replicate\": true}},function(){c._runGo()});return 1})()",
+   "wait": 600
   },
   {
-   "name": "settings-close",
-   "key": "Escape",
-   "check": {
-    "absent": [
-     "tour:settings-menu"
-    ]
-   }
+   "eval": "(function(){var c=window.__dc.inst;c._hostExtra=null;c._compute('coverage','local');c._compute('sbc','local');c._compute('tarp','local');c._compute('recovery','local');c._compute('contraction','local');c._compute('local','local');c._compute('logprob','local');c._compute('spectrum','local');c._compute('embedding','local');c._compute('info','local');c._compute('replicate','local');c.setState({running:null});return 1})()"
   },
   {
-   "name": "overconfident",
+   "name": "ran",
    "screenshot": true,
    "audit": true,
-   "click": "tour:ex-overconfident"
-  },
-  {
-   "name": "biased",
-   "screenshot": true,
-   "audit": true,
-   "click": "tour:ex-biased"
-  },
-  {
-   "name": "calibrated",
-   "click": "tour:ex-calibrated"
+   "click": "tour:run-go",
+   "waitMax": 30000
   },
   {
    "name": "info",
    "screenshot": true,
    "audit": true,
-   "click": "tour:info-replicate",
-   "check": {
-    "exists": [
-     "tour:popover-info"
-    ]
-   }
+   "click": "tour:info-spectrum"
   },
   {
-   "name": "info-close",
-   "key": "Escape",
-   "check": {
-    "absent": [
-     "tour:popover-info"
-    ]
-   }
+   "key": "Escape"
+  },
+  {
+   "name": "params",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:params-coverage"
+  },
+  {
+   "key": "Escape"
+  },
+  {
+   "name": "status",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:status-coverage"
+  },
+  {
+   "key": "Escape"
   },
   {
    "name": "more",
    "screenshot": true,
    "audit": true,
-   "click": "tour:more-replicate",
-   "check": {
-    "exists": [
-     "tour:popover"
-    ]
-   }
+   "click": "tour:more-recovery"
   },
   {
-   "name": "more-close",
    "key": "Escape"
   },
   {
-   "name": "model",
+   "name": "runpanel-local",
    "screenshot": true,
    "audit": true,
-   "click": "tour:rail-model",
-   "check": {
-    "exists": [
-     "tour:page-model"
-    ]
-   }
+   "click": "tour:run-open"
+  },
+  {
+   "key": "Escape"
+  },
+  {
+   "click": "tour:route-hpc"
+  },
+  {
+   "name": "runpanel-hpc",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:run-open"
+  },
+  {
+   "key": "Escape"
+  },
+  {
+   "click": "tour:route-local"
+  },
+  {
+   "name": "config",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:rail-config"
   },
   {
    "name": "arrange",
    "screenshot": true,
    "audit": true,
-   "click": "tour:rail-arrange",
-   "check": {
-    "exists": [
-     "tour:page-arrange"
-    ]
-   }
+   "click": "tour:rail-arrange"
   },
   {
-   "name": "settings-page",
+   "name": "tours",
    "screenshot": true,
    "audit": true,
-   "click": "tour:rail-settings",
-   "check": {
-    "exists": [
-     "tour:page-settings"
-    ]
-   }
+   "click": "tour:rail-tours"
   },
   {
-   "name": "tutorials",
+   "name": "model",
    "screenshot": true,
    "audit": true,
-   "click": "tour:tutorials",
-   "check": {
-    "exists": [
-     "tour:tour-list"
-    ]
-   }
+   "click": "tour:rail-model"
   },
   {
-   "name": "close-page",
-   "click": "tour:sheet-close",
-   "check": {
-    "absent": [
-     "tour:sheet"
-    ]
-   }
+   "click": "tour:sheet-close"
   },
   {
-   "name": "compute",
-   "click": "tour:compute"
-  },
-  {
-   "name": "computed",
+   "name": "settings",
    "screenshot": true,
    "audit": true,
-   "wait": 1600
+   "click": "tour:settings-open"
   },
   {
-   "name": "expand",
+   "key": "Escape"
+  },
+  {
+   "name": "split-drag",
    "screenshot": true,
    "audit": true,
-   "click": "tour:expand-replicate"
+   "eval": "(function(){var c=window.__dc.inst;var s=c._layout().splits.filter(function(q){return q.kind==='root'||q.kind[0]==='g'})[0];c.setState({dragKey:s.kind+':'+s.i});c._moveSplit(s.kind,s.i,-90);return 1})()"
   },
   {
-   "name": "back",
-   "click": "tour:expand-replicate"
+   "eval": "window.__dc.inst.setState({dragKey:null})"
   },
   {
-   "name": "collapsed",
+   "name": "overconfident",
    "screenshot": true,
    "audit": true,
-   "click": "tour:rmenu-collapse"
+   "eval": "window.__dc.inst.setState({ex:'overconfident'})"
   },
   {
-   "name": "reopen",
-   "click": "tour:rmenu-expand"
-  },
-  {
-   "name": "scrolled",
+   "name": "overconfident-ran",
    "screenshot": true,
    "audit": true,
-   "eval": "document.querySelector('[data-tour=scroll]').scrollTop = 100000",
-   "wait": 300
+   "click": "tour:run-go",
+   "waitMax": 30000
+  },
+  {
+   "name": "biased",
+   "screenshot": true,
+   "audit": true,
+   "eval": "(function(){var c=window.__dc.inst;c.setState({ex:'biased'},function(){c._runGo()});return 1})()",
+   "waitMax": 30000
+  },
+  {
+   "name": "select",
+   "screenshot": true,
+   "audit": true,
+   "eval": "window.__dc.inst.kitSelect(['par:2'],'set')"
+  },
+  {
+   "name": "expanded",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:expand-spectrum"
+  },
+  {
+   "click": "tour:expand-spectrum"
+  },
+  {
+   "name": "encoder",
+   "screenshot": true,
+   "audit": true,
+   "eval": "window.__dc.inst._applyPreset('encoder')"
+  },
+  {
+   "name": "dim1",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:dim-embedding-1"
+  },
+  {
+   "name": "dim3",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:dim-embedding-3"
+  },
+  {
+   "name": "by-param",
+   "screenshot": true,
+   "audit": true,
+   "eval": "window.__dc.inst.setState({more:{embedding:{by:'param'}}})"
+  },
+  {
+   "name": "param-list",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:tool-embedding-params"
+  },
+  {
+   "name": "networks",
+   "screenshot": true,
+   "audit": true,
+   "eval": "window.__dc.inst._applyPreset('networks')"
+  },
+  {
+   "name": "encoder-all",
+   "screenshot": true,
+   "audit": true,
+   "eval": "window.__dc.inst._applyPreset('encoder-all')"
+  },
+  {
+   "name": "calibration",
+   "screenshot": true,
+   "audit": true,
+   "eval": "window.__dc.inst._applyPreset('calibration')"
+  },
+  {
+   "name": "accuracy",
+   "screenshot": true,
+   "audit": true,
+   "eval": "window.__dc.inst._applyPreset('accuracy')"
   }
  ]
 }
