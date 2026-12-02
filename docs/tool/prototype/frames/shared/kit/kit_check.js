@@ -302,7 +302,7 @@ function extended(F) {
 // ------------------------------------------------------------------ added 2026-12-02 (3): before any run, every preset, every panel,
 // every dimension, every popover: no throw, no callback error; tick labels with the decimals their step needs
 function sweep(F) {
-  const need = F.need, c0 = F.mk({}); F.render(c0); const Lay = L(c0);
+  const need = F.need, c0 = F.mk({}); try { F.render(c0, 'sweep rest'); } catch (e) { need(false, 'sweep: the frame at rest throws ' + (e && e.message)); return; } const Lay = L(c0);
   ['guided', 'standard', 'expert', 'author'].forEach((ly, li) => (Lay.presets || []).filter(p => (p.min || 0) <= li).forEach(pr => {
     const c = F.mk({ layer: ly }); c.setState({ layer: ly }); let where = ly + ' ' + pr.id;
     try { F.render(c, 'sweep ' + where); c._applyPreset(pr.id); F.render(c, 'sweep ' + where);
