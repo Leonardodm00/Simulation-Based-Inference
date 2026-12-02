@@ -1,0 +1,176 @@
+{
+ "frame": "/home/claude/work/frames_d232/diag/Diagnostics.dc.html",
+ "sizes": [
+  "1440x900",
+  "1280x800"
+ ],
+ "props": {
+  "layer": "author"
+ },
+ "steps": [
+  {
+   "eval": "window.__dc.inst.setState({pal:'forest'})"
+  },
+  {
+   "name": "forest-overconfident",
+   "screenshot": true,
+   "audit": true,
+   "eval": "(function(){var c=window.__dc.inst;c.setState({ex:'overconfident'},function(){c._runGo()});return 1})()",
+   "waitMax": 30000
+  },
+  {
+   "name": "forest-biased",
+   "screenshot": true,
+   "audit": true,
+   "eval": "(function(){var c=window.__dc.inst;c.setState({ex:'biased'},function(){c._runGo()});return 1})()",
+   "waitMax": 30000
+  },
+  {
+   "name": "forest-biased-networks",
+   "screenshot": true,
+   "audit": true,
+   "eval": "window.__dc.inst._applyPreset('networks')"
+  },
+  {
+   "name": "forest-biased-encoder",
+   "screenshot": true,
+   "audit": true,
+   "eval": "(function(){var c=window.__dc.inst;c._applyPreset('encoder-all');c.kitSelect(['par:2'],'set');c.setState({more:{embedding:{by:'class'}}});return 1})()"
+  },
+  {
+   "name": "forest-focus-list",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:tool-recovery-params"
+  },
+  {
+   "key": "Escape"
+  },
+  {
+   "eval": "window.__dc.inst._applyPreset('overview')"
+  },
+  {
+   "eval": "window.__dc.inst.setState({pal:'teal'})"
+  },
+  {
+   "name": "teal-overconfident",
+   "screenshot": true,
+   "audit": true,
+   "eval": "(function(){var c=window.__dc.inst;c.setState({ex:'overconfident'},function(){c._runGo()});return 1})()",
+   "waitMax": 30000
+  },
+  {
+   "name": "teal-biased",
+   "screenshot": true,
+   "audit": true,
+   "eval": "(function(){var c=window.__dc.inst;c.setState({ex:'biased'},function(){c._runGo()});return 1})()",
+   "waitMax": 30000
+  },
+  {
+   "name": "teal-biased-networks",
+   "screenshot": true,
+   "audit": true,
+   "eval": "window.__dc.inst._applyPreset('networks')"
+  },
+  {
+   "name": "teal-biased-encoder",
+   "screenshot": true,
+   "audit": true,
+   "eval": "(function(){var c=window.__dc.inst;c._applyPreset('encoder-all');c.kitSelect(['par:2'],'set');c.setState({more:{embedding:{by:'class'}}});return 1})()"
+  },
+  {
+   "name": "teal-focus-list",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:tool-recovery-params"
+  },
+  {
+   "key": "Escape"
+  },
+  {
+   "eval": "window.__dc.inst._applyPreset('overview')"
+  },
+  {
+   "eval": "window.__dc.inst.setState({pal:'rose'})"
+  },
+  {
+   "name": "rose-overconfident",
+   "screenshot": true,
+   "audit": true,
+   "eval": "(function(){var c=window.__dc.inst;c.setState({ex:'overconfident'},function(){c._runGo()});return 1})()",
+   "waitMax": 30000
+  },
+  {
+   "name": "rose-biased",
+   "screenshot": true,
+   "audit": true,
+   "eval": "(function(){var c=window.__dc.inst;c.setState({ex:'biased'},function(){c._runGo()});return 1})()",
+   "waitMax": 30000
+  },
+  {
+   "name": "rose-biased-networks",
+   "screenshot": true,
+   "audit": true,
+   "eval": "window.__dc.inst._applyPreset('networks')"
+  },
+  {
+   "name": "rose-biased-encoder",
+   "screenshot": true,
+   "audit": true,
+   "eval": "(function(){var c=window.__dc.inst;c._applyPreset('encoder-all');c.kitSelect(['par:2'],'set');c.setState({more:{embedding:{by:'class'}}});return 1})()"
+  },
+  {
+   "name": "rose-focus-list",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:tool-recovery-params"
+  },
+  {
+   "key": "Escape"
+  },
+  {
+   "eval": "window.__dc.inst._applyPreset('overview')"
+  },
+  {
+   "eval": "window.__dc.inst.setState({pal:'olive'})"
+  },
+  {
+   "name": "olive-overconfident",
+   "screenshot": true,
+   "audit": true,
+   "eval": "(function(){var c=window.__dc.inst;c.setState({ex:'overconfident'},function(){c._runGo()});return 1})()",
+   "waitMax": 30000
+  },
+  {
+   "name": "olive-biased",
+   "screenshot": true,
+   "audit": true,
+   "eval": "(function(){var c=window.__dc.inst;c.setState({ex:'biased'},function(){c._runGo()});return 1})()",
+   "waitMax": 30000
+  },
+  {
+   "name": "olive-biased-networks",
+   "screenshot": true,
+   "audit": true,
+   "eval": "window.__dc.inst._applyPreset('networks')"
+  },
+  {
+   "name": "olive-biased-encoder",
+   "screenshot": true,
+   "audit": true,
+   "eval": "(function(){var c=window.__dc.inst;c._applyPreset('encoder-all');c.kitSelect(['par:2'],'set');c.setState({more:{embedding:{by:'class'}}});return 1})()"
+  },
+  {
+   "name": "olive-focus-list",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:tool-recovery-params"
+  },
+  {
+   "key": "Escape"
+  },
+  {
+   "eval": "window.__dc.inst._applyPreset('overview')"
+  }
+ ]
+}
