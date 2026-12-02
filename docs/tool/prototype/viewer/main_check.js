@@ -59,7 +59,7 @@ function parse(markup) {
 }
 function render(TOK, vals) {
   const info = { unresolved: new Set(), notList: new Set(), tours: new Set(), toursAll: new Set(), events: [], inputs: 0, holes: new Set(), texts: [], exIds: new Set(),
-    archEvents: [], archInputs: 0, hrefs: [], archTexts: [], params: [], noExplain: [], displays: new Set(), dots: [], subRows: [], ids: new Set(), marks: [], blanks: 0, stubs: 0, breaks: 0 };
+    archEvents: [], archInputs: 0, hrefs: [], archTexts: [], params: [], noExplain: [], displays: new Set(), dots: [], subRows: [], ids: new Set(), marks: [], blanks: 0, stubs: 0, breaks: 0, keys: [], steps: 0 };
   function look(p, sc) { const parts = p.split('.'); if (parts[0] === 'true') return true; if (parts[0] === 'false') return false;
     let v, found = false; for (let i = sc.length - 1; i >= 0; i--) if (parts[0] in sc[i]) { v = sc[i][parts[0]]; found = true; break; }
     if (!found) v = vals[parts[0]]; for (let i = 1; i < parts.length; i++) v = v == null ? undefined : v[parts[i]]; return v; }
@@ -87,6 +87,7 @@ function render(TOK, vals) {
       if (at['data-sub'] && !hid) info.subRows.push(at['data-sub']);
       if (at.id && !hid) info.ids.add(at.id);
       if (at['data-mark'] && !hid) info.marks.push(at['data-mark']);
+      if (at['data-key'] && !hid) info.keys.push(at['data-key']); if (!hid && /^step-/.test(at['data-tour'] || '') && at['data-state']) info.steps++;
       if (!hid && at['data-role'] === 'row-blank') info.blanks++; if (!hid && at['data-role'] === 'row-stub') info.stubs++; if (!hid && at['data-role'] === 'row-break') info.breaks++;
       if (t.tag === 'a' && !hid) info.hrefs.push({ href: at.href, tour, arch, text: (TOK[i + 1] && TOK[i + 1].text) || '' });
       Object.keys(t.attrs).forEach((k) => { if (/^on[A-Z]/.test(k)) { const h = /\{\{\s*([^}\s]+)\s*\}\}/.exec(t.attrs[k])[1], fn = look(h, sc);
@@ -595,6 +596,117 @@ console.log('the flow\'s box (model):\n  ' + MODEL.join('\n  '));
   cm.setState({ setOpen: true }); f0 = gear.f; cm.renderVals().toggleSettings(); need(!cm.state.setOpen && gear.f === f0 + 1, 'V1: the gear closes it, the focus stays on the gear');
   cm.componentWillUnmount(); LISTEN.win.keydown = new Set(); INTERVALS.clear(); }
 
+// ================================================================= D-242 (V16.6): the front page's new rules
+{ const fresh = (st) => { const x = new M.Component({}); x.setState(Object.assign({ entered: true, src: 'demo', wf: 'full', layer: 'guided', stage: 'flow' }, st || {})); return x; };
+  // (1) V16.1: every substep of every step has an icon; no step repeats one; no icon stands for two things
+  const SUBT = fresh().renderVals().subTable.map((q) => [q.step, q.sub, q.icon]);
+  const byIcon = {}; SUBT.forEach((q) => { (byIcon[q[2]] = byIcon[q[2]] || new Set()).add(q[1]); });
+  need(Object.keys(byIcon).every((k) => byIcon[k].size === 1), 'V16.1: no icon is used for two substeps of different meaning: ' + JSON.stringify(Object.keys(byIcon).filter((k) => byIcon[k].size > 1)));
+  const steps = {}; SUBT.forEach((q) => { (steps[q[0]] = steps[q[0]] || []).push(q[2]); });
+  need(Object.keys(steps).every((k) => new Set(steps[k]).size === steps[k].length), 'V16.1: no step repeats an icon among its substeps');
+  let seenSubs = 0; for (const src of ['demo', 'synth']) for (const wf of WFS) { const x = fresh({ src, wf }); x.renderVals().flow.forEach((f) => f.subs.forEach((q) => { seenSubs++;
+      need(q.iconOn && SUBT.some((r) => r[0] === f.key && r[1] === q.name && r[2] === q.icon), 'V16.1: ' + f.key + '/' + q.name + ' has its icon in the table'); })); }
+  const ic = (v) => v.flow.map((f) => f.icon); { const v = fresh().renderVals(); need(SUBT.every((q) => ic(v).indexOf(q[2]) < 0), 'V16.1: no substep icon is a step\'s icon'); }
+  // the dots hold their icons on hover (large enough: 28 px, the icon 17 px), the list beside them too
+  { const x = fresh(); x.renderVals().flow[0].enter(); const r = R(x, 'V16.1 hover'); need(r.v.geo.dot >= 26 && r.v.geo.ico >= 16 && r.v.geo.ico <= 18 && r.info.dots.length === 4,
+      'V16.1: on hover the dots are ' + r.v.geo.dot + ' px with their ' + r.v.geo.ico + '-px icons'); }
+  // the results' window lists its substeps with the same icons
+  { const x = fresh({ wf: 'infer', stage: 'results' }); const v = x.renderVals(), rs = v.flow.filter((f) => f.key === 'results')[0].subs;
+    need(v.resCards.every((c2, j) => c2.icon === rs[j].icon), 'V16.1: the Results window shows each substep with the icon of its dot'); }
+  console.log('substep icons: ' + seenSubs + ' substeps seen with their icons; table of ' + SUBT.length);
+  // (2) V16.2: the step icons' animations -- with Motion off (or reduced motion) none is started; a blocked step's never; the page's
+  // opening plays them one after the other; each ends on the still icon
+  const A = new Function('DCLogic', M.code + '\nreturn ANIMP;')(DCLogic);
+  Object.keys(A).forEach((k) => need(A[k].ms >= 600 && A[k].ms <= 1000 && A[k].parts.length > 0 && Math.max(...A[k].parts.map((q) => q.t1)) === 1, 'V16.2: ' + k + ': one animation of 0.6 to 1.0 s'));
+  const stubIcon = () => { const calls = []; const parts = [0, 1, 2, 3, 4, 5, 6, 7].map((i) => ({ getAttribute: () => String(i), animate: (kf, o) => { calls.push({ i, kf, o }); return { cancel() {} }; } }));
+    return { calls, el: { querySelectorAll: () => parts } }; };
+  const playAll = (x) => { const v = x.renderVals(), out = {}; v.flow.forEach((f) => { const s2 = stubIcon(); f.icoRef(s2.el); out[f.key] = s2; }); return out; };
+  { const x = fresh(); x._introDone = true; const S1 = playAll(x), v = x.renderVals(); let started = 0, blockedStarted = 0;
+    v.flow.forEach((f) => { f.enter(); const n2 = S1[f.key].calls.length; if (f.st === 'blocked') blockedStarted += n2; else started += n2;
+      if (f.st !== 'blocked') { const last = S1[f.key].calls; need(last.length === A[f.key].parts.filter((q) => q.i < 8).length && last.every((c2) => { const e = c2.kf[c2.kf.length - 1];
+          return e.offset === 1 && (e.strokeDashoffset === 0 || e.strokeDashoffset === undefined) && (e.opacity === 1) && c2.o.duration === A[f.key].ms && c2.o.fill === 'backwards'; }),
+        'V16.2: ' + f.key + ': every part animates once and ends on the still icon'); } });
+    need(started > 0 && blockedStarted === 0, 'V16.2: entering a circle plays its icon (' + started + ' part animations); never a blocked step\'s (' + blockedStarted + ')'); }
+  { const x = fresh({ motion: false }); x._introDone = true; const S1 = playAll(x); x.renderVals().flow.forEach((f) => f.enter());
+    need(Object.keys(S1).every((k) => S1[k].calls.length === 0), 'V16.2: with Motion off nothing is started'); }
+  { window.calm = true; const x = fresh(); x._introDone = true; const S1 = playAll(x); x.renderVals().flow.forEach((f) => f.enter()); window.calm = false;
+    need(Object.keys(S1).every((k) => S1[k].calls.length === 0), 'V16.2: under reduced motion nothing is started'); }
+  { const x = fresh(); const S1 = playAll(x), d = x.renderVals().flow.map((f) => (S1[f.key].calls[0] || { o: { delay: -1 } }).o.delay), sts = x.renderVals().flow.map((f) => f.st);
+    const on = d.filter((q, i) => sts[i] !== 'blocked'); need(on.length > 1 && on.every((q, i) => q >= 0 && (i === 0 || q > on[i - 1])) && d.every((q, i) => sts[i] !== 'blocked' || q === -1),
+      'V16.2: the page\'s opening plays the steps one after the other (delays ' + d.join(', ') + ' ms)');
+    const S2 = playAll(x); need(Object.keys(S2).every((k) => S2[k].calls.length === 0), 'V16.2: the opening plays once'); }
+  { const x = fresh({ motion: false }); const S1 = playAll(x); need(Object.keys(S1).every((k) => S1[k].calls.length === 0), 'V16.2: Motion off: the opening plays nothing'); }
+  // (3) V16.3: sources -- three added, renamed (a duplicate refused), reordered, removed; the one-rule line; the example's batches
+  { const x = fresh({ wf: 'infer', stage: 'proc', srcs: { recs: [], sims: [] } }); let v = x.renderVals();
+    for (let j = 0; j < 3; j++) { v.srcRecs.openAdd(); v = x.renderVals(); v.srcRecs.picks[j].pick(); v = x.renderVals(); v.srcRecs.addGo(); v = x.renderVals(); }
+    need(v.srcRecs.rows.length === 3 && v.srcRecs.rows.map((q) => q.label).join() === '2026-03-12_cortex,2026-04-02_cortex,2026-04-20_cortex_ttx', 'V16.3: three sources added, each labelled by its folder\'s name: ' + v.srcRecs.rows.map((q) => q.label).join());
+    v.srcRecs.rows[0].focus(); v = x.renderVals(); v.srcRecs.rows[0].input({ target: { value: 'A' } }); v = x.renderVals(); v.srcRecs.rows[0].commit(); v = x.renderVals();
+    need(v.srcRecs.rows[0].label === 'A', 'V16.3: a label renamed in place');
+    v.srcRecs.rows[1].focus(); v = x.renderVals(); v.srcRecs.rows[1].input({ target: { value: 'a' } }); v = x.renderVals(); v.srcRecs.rows[1].key({ key: 'Enter', preventDefault() {} }); v = x.renderVals();
+    const r2 = R(x, 'V16.3 dup'); need(v.srcRecs.rows[1].label === '2026-04-02_cortex' && v.srcRecs.rows[1].errOn && /already used/.test(v.srcRecs.rows[1].err) && r2.info.texts.includes(v.srcRecs.rows[1].err), 'V16.3: a duplicate label is refused, saying why');
+    v.srcRecs.openAdd(); v = x.renderVals(); v.srcRecs.addPathIn({ target: { value: '/data/recordings/x' } }); v = x.renderVals(); v.srcRecs.addLabelIn({ target: { value: 'A' } }); v = x.renderVals(); v.srcRecs.addGo(); v = x.renderVals();
+    need(v.srcRecs.rows.length === 3 && v.srcRecs.addErrOn, 'V16.3: a new source with a used label is refused'); v.srcRecs.cancelAdd(); v = x.renderVals();
+    v.srcRecs.rows[2].up(); v = x.renderVals(); need(v.srcRecs.rows.map((q) => q.label).join() === 'A,2026-04-20_cortex_ttx,2026-04-02_cortex', 'V16.3: reordered');
+    v.srcRecs.rows[0].up(); v = x.renderVals(); need(v.srcRecs.rows[0].label === 'A' && v.srcRecs.rows[0].upDis === 'true', 'V16.3: the first cannot go up');
+    v.srcRecs.rows[1].remove(); v = x.renderVals(); need(v.srcRecs.rows.map((q) => q.label).join() === 'A,2026-04-02_cortex', 'V16.3: removed');
+    const r = R(x, 'V16.3 rule'); need(r.info.texts.filter((q) => q === 'All sources are processed with the same settings.').length === 1 && r.info.tours.has('same-recs'), 'V16.3: ONE line states the rule');
+    need(!/per-source|per source/i.test(M.markup.replace(/<!--[\s\S]*?-->/g, '')), 'V16.3: no per-source setting anywhere');
+    const x2 = fresh({ wf: 'full', stage: 'sim' }); const r3 = R(x2, 'V16.3 sims'); need(r3.v.srcSims.rows.length === 2 && r3.info.texts.filter((q) => q === 'All sources are processed with the same settings.').length === 1, 'V16.3: the same list where simulations are loaded');
+    const x3 = fresh({ wf: 'infer', stage: 'proc' }); need(x3.renderVals().srcRecs.rows.length === 3 && x2.renderVals().srcSims.rows.length === 2, 'V16.3: the example shows three batches of recordings and two banks of simulations');
+    need(x3.renderVals().flow.filter((f) => f.key === 'proc')[0].stReason.indexOf('DIV21, DIV28, TTX') >= 0, 'V16.3: the labels name the batches after (the step\'s line)'); }
+  // (4) V16.4: an export set built from two labels lists both in its tree; the destination outside says so
+  { const x = fresh({ wf: 'infer', stage: 'summary' }); let v = x.renderVals(); const e = v.setEd; need(!!e && x.renderVals().sumBatches.length === 4 && v.sumShow.length === 3 && v.sumRows.length === 5, 'V16.4: batches (all and three labels), three ways shown, five kinds of content');
+    const tr = e.tree.map((q) => q.t); need(e.tree.length > 3 && tr.indexOf('DIV21/') > 0 && tr.indexOf('DIV28/') > 0 && tr.indexOf('TTX/') < 0 && /\/exports\/report_2026-06\/$/.test(tr[0]), 'V16.4: the set of two labels lists both as folders: ' + tr.join(' | '));
+    v.sumShow[0].pick(); v = x.renderVals(); need(v.setEd.tree.some((q) => /^pooled\/  \(DIV21 \+ DIV28\)/.test(q.t)) && !v.setEd.tree.some((q) => q.t === 'DIV21/'), 'V16.4: pooled: one folder for both');
+    v.setEd.formats[0].opts[2].pick(); v = x.renderVals(); need(v.setEd.tree.some((q) => /figures \(PDF\)/.test(q.t)), 'V16.4: the figures\' format follows the choice');
+    let r = R(x, 'V16.4 in'); need(!r.info.texts.some((q) => /Writes outside the project/.test(q)), 'V16.4: inside the project, nothing said');
+    v.setEd.pickOut(); r = R(x, 'V16.4 out'); need(r.info.texts.some((q) => /Writes outside the project/.test(q)) && r.v.setEd.tree[0].t.indexOf(r.v.projDir) < 0, 'V16.4: a destination outside the project\'s folder says so');
+    v = x.renderVals(); v.addSet(); v = x.renderVals(); need(v.setTabs.length === 2 && v.setEd.name === 'set_2', 'V16.4: one or more named export sets');
+    v.setEd.nameIn({ target: { value: 'report_2026-06' } }); v = x.renderVals(); need(v.setEd.nameErrOn, 'V16.4: two sets cannot share a name');
+    need(!/Posterior, pooled over the windows|90% interval/.test(M.markup), 'V16.4: the old illustrative table is gone'); }
+  // (5) V16.5b, c: New project -- Create by the name and the path alone; the three refusals; Open a project
+  { const x = fresh(); let v = x.renderVals(); v.openNew(); v = x.renderVals(); let r = R(x, 'V16.5 new');
+    need(r.info.ids.has('project-new') && r.v.nfDis === 'true' && r.info.texts.includes('optional, can be set later'), 'V16.5b: the dialog opens, Create disabled at first');
+    need((r.info.texts.filter((q) => q === 'optional, can be set later').length) === 4, 'V16.5b: the four optional parts, each marked "optional, can be set later"');
+    const set = (o) => { x.setState({ nf: Object.assign({}, x.state.nf, o) }); return x.renderVals(); };
+    v = set({ name: 'slices_2026', parent: '/home/you/sbi-projects' }); need(v.nfDis === 'false' && v.nfWill === '/home/you/sbi-projects/slices_2026/', 'V16.5b: Create enabled by the name and the path alone; the folder shown');
+    v = set({ name: '' , tried: true }); need(v.nfDis === 'true' && v.nfNameErrOn && /Name: empty/.test(v.nfNameErr) && /^Name/.test(v.nfFirst), 'V16.5b: an empty name refused, the field named');
+    v = set({ name: 'a/b' }); need(v.nfDis === 'true' && /not a valid folder name/.test(v.nfNameErr), 'V16.5b: an invalid folder name refused');
+    v = set({ name: 'notes' }); need(v.nfDis === 'true' && /exists and is not empty/.test(v.nfNameErr), 'V16.5b: an existing folder with something in it refused');
+    v = set({ name: 'scratch' }); need(v.nfDis === 'false', 'V16.5b: an existing EMPTY folder is accepted');
+    v = set({ name: 'slices_2026', parent: 'relative/path' }); need(v.nfDis === 'true' && /Path/.test(v.nfPathErr), 'V16.5b: a path that is not absolute refused');
+    v = set({ parent: '/home/you/sbi-projects', recs: [], sims: [] }); const btn = { f: 0, focus() { this.f++; } }; v.setPjBtn(btn); v.createGo(); v = x.renderVals(); r = R(x, 'V16.5 created');
+    need(!x.state.dlg && r.v.projName === 'slices_2026' && btn.f === 1 && r.v.recentRows[0].name === 'cortical', 'V16.5b: created; the focus back on the project control; the previous project among the recent');
+    need(r.v.flow.filter((f) => f.key === 'proc' || f.key === 'sim').every((f) => f.st === 'todo' && /^Not set/.test(f.stReason)), 'V16.5d: the steps whose paths are missing are not started, "not set"');
+    need(r.v.flow.filter((f) => f.key === 'arch')[0].st !== 'blocked', 'V16.5d: nothing is blocked by a missing optional path except the steps that need it');
+    // the keyboard: focus trapped, Escape closes
+    v.openNew(); v = x.renderVals(); const items = [0, 1, 2].map(() => ({ focus() { document.activeElement = this; }, getAttribute: () => null, disabled: false }));
+    v.setDlg({ querySelectorAll: () => items, querySelector: () => items[0] }); x.componentDidUpdate(); const keys = [...(LISTEN.win.keydown || [])];
+    need(keys.length === 1 && document.activeElement === items[0], 'V16.5b: open, the dialog has the focus and listens for keys');
+    keys[0]({ key: 'Tab', preventDefault() {} }); keys[0]({ key: 'Tab', preventDefault() {} }); keys[0]({ key: 'Tab', preventDefault() {} });
+    need(document.activeElement === items[0], 'V16.5b: Tab cycles inside the dialog (the focus trapped)');
+    keys[0]({ key: 'Tab', shiftKey: true, preventDefault() {} }); need(document.activeElement === items[2], 'V16.5b: Shift+Tab cycles backwards');
+    keys[0]({ key: 'Escape', preventDefault() {} }); need(!x.state.dlg && btn.f === 2, 'V16.5b: Escape closes it, the focus back on the project control');
+    x.componentDidUpdate(); need(!(LISTEN.win.keydown || new Set()).size, 'V16.5b: closed, no key listener');
+    v = x.renderVals(); v.openOpen(); x.setState({ of: { path: '/home/you/sbi-projects/scratch' } }); r = R(x, 'V16.5c refuse');
+    need(r.info.ids.has('project-openexisting') && r.v.ofDis === 'true' && /no project\.json/.test(r.v.ofErr) && r.info.tours.has('po-offer'), 'V16.5c: a folder without a project file refused, and the offer to start from one');
+    r.v.fromFile(); r = R(x, 'V16.5c from file'); need(r.v.dlgNew && r.v.nfFile && r.info.ids.has('pn-file'), 'V16.5c: a new project from a project file');
+    x.setState({ dlg: 'open', of: { path: '/home/you/sbi-projects/hippocampal_slices' } }); v = x.renderVals(); need(v.ofDis === 'false', 'V16.5c: a project folder can be opened'); v.openGo(); v = x.renderVals();
+    need(v.projName === 'hippocampal_slices' && !x.state.dlg, 'V16.5c: opened'); x.componentWillUnmount(); LISTEN.win.keydown = new Set(); }
+  // (6) V16.5e: no project -- no step; the two actions and the recent projects
+  { const x = fresh(); let v = x.renderVals(); v.togglePj(); let r = R(x, 'V16.5 menu'); need(r.info.ids.has('project-menu') && r.info.tours.has('pj-new') && r.info.tours.has('pj-open') && r.info.tours.has('pj-close') && r.v.recentRows.length === 2,
+      'V16.5a: the menu: the current project, two recent ones, New, Open, Close');
+    r.v.closeProject(); r = R(x, 'V16.5e none'); need(r.v.noProj && r.info.steps === 0 && !r.info.tours.has('flow') && r.info.tours.has('no-project') && r.info.tours.has('np-recent') && !r.info.ids.has('workflows-open'),
+      'V16.5e: no project open: no step, the two actions and the recent projects (' + r.info.steps + ' steps)');
+    r.v.recentRows.filter((q) => q.name === 'cortical')[0].pick(); r = R(x, 'V16.5e back'); need(r.v.projName === 'cortical' && r.info.steps > 0, 'V16.5a: a recent project chosen opens'); }
+  // (7) every key shown is in the frame's table of proposed keys
+  { const shown = new Set(); const PK = new M.Component({}); PK.renderVals(); const TABLE = PK._proposed;
+    const states = [{ wf: 'infer', stage: 'proc' }, { wf: 'full', stage: 'sim' }, { wf: 'infer', stage: 'summary' }, { wf: 'infer', stage: 'flow', pf: true, layer: 'author' }, { wf: 'infer', stage: 'flow', dlg: 'new', nf: { name: '', parent: '' } }];
+    for (const st of states) { const r = R(fresh(st), 'keys ' + JSON.stringify(st)); r.info.keys.forEach((k) => shown.add(k)); }
+    need(shown.size >= 10 && [...shown].every((k) => TABLE.indexOf(k) >= 0), 'V16.6: every key shown is in the table of proposed keys: ' + [...shown].filter((k) => TABLE.indexOf(k) < 0).join(', '));
+    console.log('proposed keys shown: ' + [...shown].join(', ')); }
+}
+
 // ================================================================= B: display names
 need(NAMES.arms.A1 && NAMES.arms.A2 && NAMES.arms.A5, 'B: the arms named in names.json');
 TOURS.tours.forEach((t) => { scan('tour ' + t.id, nm(t.title) + ' ' + nm(t.about)); t.steps.forEach((s) => { scan('tour ' + t.id, nm(s.title)); LAYERS.forEach((l) => scan('tour ' + t.id + '/' + l, nm(s.text[l]))); }); });
@@ -713,7 +825,7 @@ c.setState({ src: 'synth', layer: 'guided', wf: 'infer', stage: 'proc', srcs: { 
   need(info.tours.has('pf-where') && info.texts.includes(v.pfPath) && /\/project\.json$/.test(v.pfPath) && v.pfPath.indexOf(v.projDir) === 0, 'V16.5f: the panel shows where the file is: ' + v.pfPath);
   const tree = v.ptree.map((q) => q.name).join(' '); need(tree === 'project.json config/ processed/<label>/ analysis/<label>/ results/ exports/ jobs/ logs/' && v.ptree.every((q) => q.what.length > 8 && info.texts.includes(q.what)),
     'V16.5: the project folder\'s tree with what each folder holds: ' + tree);
-  need(info.texts.includes('folder names proposed') && info.tours.has('pf-parts'), 'V16.5: the folder names marked proposed; the file growing as before');
+  need(info.texts.includes('folder names proposed') && info.texts.includes(v.pfCount), 'V16.5: the folder names marked proposed; the file growing as before');
   c.setState({ pfile: false, pf: false });
   for (const wf of WFS) { c.setState({ wf, stage: 'flow' }); const vv = c.renderVals(); need(typeof vv.togglePf === 'function', 'D: the panel opens from ' + wf);
     vv.flow.forEach((f) => { f.pick(); const ii = R(c, 'pf-btn ' + wf).info; need(ii.tours.has('pf-btn'), 'D: the Project file button in every step'); }); }
@@ -880,13 +992,15 @@ T.tours.forEach((t) => {
 // the ring is measured from the target (the DOM stand-in)
 { const cc = new M.Component({}); cc.setState({ entered: true }); let v = cc.renderVals(); const el = { getBoundingClientRect: () => ({ left: 100, top: 200, right: 300, bottom: 260, width: 200, height: 60 }), scrollIntoView() {} };
   const root = { querySelector: (q) => /data-tour="tutorials"/.test(q) ? el : null, getBoundingClientRect: () => ({ left: 0, top: 0 }) };
-  v.setRoot(root); cc.setState({ tour: { id: 'start', i: 16 } }); cc.componentDidUpdate(); v = cc.renderVals();
+  v.setRoot(root); cc.setState({ tour: { id: 'start', i: 17 } }); cc.componentDidUpdate(); v = cc.renderVals();
   need(v.ringD === 'block' && v.ringL === 94 && v.ringW === 212, 'A: the ring round the target (' + v.ringL + ',' + v.ringW + ')'); v.setRoot(null); }
 // coverage of the panels, tabs and control groups
 need(!JSON.stringify(TOURS).match(/go_search|at_search|go_train|at_train|Optimisation|setup_model|setup_infer|setup_post|setup_raster/) && !/Optimisation/.test(PAGE.split('## Tour 1')[1] || ''), 'V6.4: the search step is gone from the tours and the page');
 const MUST = ['header-source', 'workflows-open', 'arch-gp', 'arch-training', 'tutorials', 'tour-list', 'settings-open', 'settings-menu', 'settings-layer', 'settings-explain', 'settings-motion', 'settings-palette',
-  'menu-data', 'menu-logo', 'menu-layouts', 'pf-btn', 'pf-panel', 'pf-switch', 'pf-close', 'flow', 'flow-home', 'flow-states', 'workflows', 'dests', 'step-nav', 'step-next', 'step-settings',
-  'cfg-sheet', 'cfg-close', 'explain-panel', 'explain-close', 'proc', 'proc-recs', 'proc-link', 'prep-link', 'file-recs', 'file-sims', 'file-model', 'step-results', 'step-proc', 'job',
+  'menu-data', 'menu-logo', 'menu-layouts', 'pf-btn', 'pf-panel', 'pf-where', 'pf-tree', 'pf-close', 'flow', 'flow-home', 'flow-states', 'workflows', 'dests', 'step-nav', 'step-next', 'step-settings',
+  'cfg-sheet', 'cfg-close', 'explain-panel', 'explain-close', 'proc', 'proc-recs', 'proc-link', 'prep-link', 'src-recs', 'same-recs', 'src-sims', 'same-sims', 'file-model',
+  'project-open', 'project-menu', 'pj-new', 'project-new', 'pn-name', 'pn-path', 'pn-will', 'pn-optional', 'pn-create', 'pj-open', 'project-openexisting', 'po-dirs', 'po-offer',
+  'pj-close', 'no-project', 'np-recent', 'sum-batches', 'sum-show', 'sum-contents', 'save', 'set-editor', 'set-dest', 'set-tree', 'step-results', 'step-proc', 'job',
   'arch', 'arch-drawing', 'arch-hp', 'arch-ranges', 'arch-info', 'arch-crumbs', 'arch-tune', 'arch-builder', 'route', 'route-choice', 'route-local', 'route-cluster',
   'rs-list', 'rs-smoke', 'rs-dry', 'rs-full', 'rs-progress', 'cl-folders', 'cl-settings', 'cl-max_cores', 'cl-problem', 'cl-file', 'cl-copy', 'cs-list', 'cs-smoke', 'cs-dry', 'cs-full',
   'cl-call', 'results', 'res-cards', 'res-rdiag', 'res-rpost', 'res-remb', 'summary', 'lay-steps', 'lay-palette', 'lay-placed', 'lay-reset', 'lay-done'];

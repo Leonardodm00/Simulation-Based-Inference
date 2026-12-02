@@ -1993,7 +1993,7 @@ const resCards = RES.map((q, j) => { const st = SUB.results[j][1], b = BADGE[st]
   const waits = st !== 'blocked' ? '' : !modelReady ? 'Waits for the networks: ' + (inWf('run') ? 'the Run step’s whole chain.' : 'choose the model file above.')
     : !inWf('proc') ? 'Waits for a processed recording: this workflow has no Processing step.' : 'Waits for the Processing step.';
   return { name: q[0], icon: ICON[q[1]], href: q[2], line: q[3], st, word: SWORD[st], waits, waitsOn: !!waits, open: st !== 'blocked', tour: 'res-' + q[1],
-    bBg: b[0], bFg: b[1], iconOn: false, icon: '', o: st === 'blocked' ? 0.62 : 1 }; });
+    bBg: b[0], bFg: b[1], iconOn: false, o: st === 'blocked' ? 0.62 : 1 }; });
 // the dots of a hovered or focused step (V16.1): each large enough to hold its icon (DOT px, the icon ICO px inside), on the
 // GROWN circle's outline (radius RAD x the growth), equally spaced from the top, clockwise; the state by the dot's colour
 // alone, the icon in the ink that contrasts with it
@@ -2314,19 +2314,23 @@ if (this._tourDo) return;
 const T = this._T, S = () => this.state || {}, L = () => this._last || {};
 const stopRuns = () => { [['_timer', 'clearInterval'], ['_run', 'clearInterval'], ['_rsT', 'clearInterval']].forEach((q) => { if (this[q[0]]) { clearInterval(this[q[0]]); this[q[0]] = null; } }); };
 // where each tour starts: the synthetic tutorial data, a layer, a workflow, a step; menus, panels and windows closed
-const SET = { start: { layer: 'guided', wf: 'infer', stage: 'flow', hov: null, loaded: null, ran: false, prog: null, rsDone: {}, clDone: {}, pfile: false },
-  proc: { layer: 'guided', wf: 'infer', stage: 'proc', loaded: {}, recSel: 0, pfile: false, xp: true },
-  jobs: { layer: 'guided', wf: 'full', stage: 'sim', loaded: {} },
+const SET = { start: { layer: 'guided', wf: 'infer', stage: 'flow', hov: null, loaded: null, srcs: null, ran: false, prog: null, rsDone: {}, clDone: {}, pfile: false, proj: undefined },
+  // D-242 (V16.5): the projects' tour starts with the example project open and its two recent ones
+  projects: { layer: 'guided', wf: 'infer', stage: 'flow', hov: null, proj: undefined, recent: null, srcs: null, loaded: null },
+  proc: { layer: 'guided', wf: 'infer', stage: 'proc', loaded: {}, srcs: { recs: [], sims: [] }, recSel: 0, pfile: false, xp: true },
+  jobs: { layer: 'guided', wf: 'full', stage: 'sim', loaded: {}, srcs: { recs: null, sims: [] } },
+  summary: { layer: 'guided', wf: 'infer', stage: 'summary', loaded: null, srcs: null, sum: null, sets: null, setI: 0, saved: null, xp: true },
   arch: { layer: 'guided', wf: 'full', stage: 'arch', hp: null, path: null, comp: null, archEx: null, xp: true },
   runlocal: { layer: 'guided', wf: 'full', stage: 'run', route: null, rsDone: {}, rsRun: null, clDone: {} },
   runcluster: { layer: 'guided', wf: 'full', stage: 'run', route: null, cl: null, clDone: {}, rsDone: {}, copied: false },
-  results: { layer: 'guided', wf: 'infer', stage: 'results', loaded: { recs: true } }, settings: { layer: 'guided', wf: 'infer', stage: 'flow', xp: true, motion: true },
+  results: { layer: 'guided', wf: 'infer', stage: 'results', loaded: {}, srcs: null }, settings: { layer: 'guided', wf: 'infer', stage: 'flow', xp: true, motion: true },
   layouts: { layer: 'guided', wf: 'full', stage: 'flow', lay: null, layStage: null, setOpen: true } };
 const norm = (x) => x == null || (typeof x === 'object' && Object.keys(x).length === 0) ? null : JSON.stringify(x);
-const ready = (id) => (s) => s.src === 'synth' && !!s.entered && !s.cfg && !s.layoutOpen && !s.tourList && !s.playing && !s.ex && !s.pf && !s.wfOpen && !!s.setOpen === !!SET[id].setOpen
+const ready = (id) => (s) => s.src === 'synth' && !!s.entered && !s.cfg && !s.layoutOpen && !s.tourList && !s.playing && !s.ex && !s.pf && !s.wfOpen && !s.pjOpen && !s.dlg && !!s.setOpen === !!SET[id].setOpen
   && Object.keys(SET[id]).every((k) => k === 'setOpen' || norm(s[k]) === norm(SET[id][k]));
 const setup = (id) => () => { stopRuns(); const st = S();
-  this.setState(Object.assign({ src: 'synth', entered: true, setOpen: false, wfOpen: false, siOpen: false, fx: null, cfg: false, info: null, layoutOpen: false, tourList: false, playing: false, ex: null, pf: false,
+  this.setState(Object.assign({ src: 'synth', entered: true, setOpen: false, wfOpen: false, siOpen: false, pjOpen: false, dlg: null, nf: null, of: null, addSrc: null, srcErr: null, ren: null, inf: null,
+    fx: null, cfg: false, info: null, layoutOpen: false, tourList: false, playing: false, ex: null, pf: false,
     tMark: { pal: st.pal || this.props.palette || 'forest' } }, SET[id])); };
 const lay = (s) => ((s.lay || {}).run) || null;
 const DO = {}, OK = {};
@@ -2346,7 +2350,20 @@ const rsFinish = (k) => () => { if (this._rsT) { clearInterval(this._rsT); this.
   DO['mark_' + k] = () => { const it = (L().clStages || []).filter((q) => q.tour === 'cs-' + k)[0]; if (it) it.mark2(); }; OK['marked_' + k] = (s) => !!(s.clDone || {})[k]; });
 const named = (k) => () => { const o = Object.assign({}, S().loaded || {}); o[k] = true; this.setState({ loaded: o }); };
 const placed = (k) => (L().layPlaced || []).filter((q) => q.label === 'Progress of the job')[0];
+// D-242: the projects, the sources, the Summary
+const srcOps = () => this._srcOps, picks = (k) => ((L()[k === 'recs' ? 'srcRecs' : 'srcSims'] || {}).picks || []);
+const addPick = (k, j) => { const pk = picks(k)[j]; if (pk) srcOps().add(k, pk.path, pk.name); };
+const rl = (s) => ((s.srcs || {}).recs || []);
 Object.assign(DO, {
+  openPj: () => this.setState({ pjOpen: true, setOpen: false, wfOpen: false, siOpen: false, tourList: false, pf: false, ex: null }),
+  newPj: () => L().openNew(), nfName: () => this.setState({ nf: Object.assign({}, S().nf || {}, { name: 'slices_2026' }) }),
+  nfPath: () => this.setState({ nf: Object.assign({}, S().nf || {}, { parent: '/home/you/sbi-projects' }) }), createPj: () => L().createGo(),
+  openPjDlg: () => L().openOpen(), ofScratch: () => this.setState({ of: { path: '/home/you/sbi-projects/scratch', tried: false } }), closeDlg: () => this._dlgClose(),
+  closeProj: () => L().closeProject(), pickRecent: () => { const r = L().recentRows || []; const q = r.filter((x) => x.name === 'cortical' || x.name === 'synth')[0] || r[0]; if (q) q.pick(); },
+  addRec0: () => addPick('recs', 0), addRec1: () => addPick('recs', 1), renameRec: () => srcOps().rename('recs', 0, 'R0'), dupRec: () => srcOps().rename('recs', 1, 'R0'),
+  addSim0: () => addPick('sims', 0),
+  sumBatch: () => { const b = (L().sumBatches || [])[2]; if (b) b.pick(); }, sumBoth: () => { const b = (L().sumShow || [])[2]; if (b) b.pick(); },
+  destOut: () => { const e = L().setEd; if (e) e.pickOut(); },
   next: () => L().next(), pickModel: named('model'), pickRecs: named('recs'), pickSims: named('sims'), pfileOn: () => this.setState({ pfile: true }),
   openPf: () => this.setState({ pf: true, tourList: false, setOpen: false, ex: null }), closePf: () => this.setState({ pf: false }), closeEx: () => this.setState({ ex: null }),
   hovResults: () => this.setState({ hov: 'results' }), wfDiagRes: () => this.setState({ wf: 'diag', stage: 'results', hov: null }), span: () => this.setState({ a: 20, b: 32 }),
@@ -2374,6 +2391,13 @@ Object.assign(DO, {
   layReset: () => L().resetLay(), closeLayout: () => L().closeLayout(), openTours: () => this.setState({ tourList: true, setOpen: false }),
 });
 Object.assign(OK, {
+  pjOpen: (s) => !!s.pjOpen, dlgNew: (s) => s.dlg === 'new', nfName: (s) => !!s.nf && s.nf.name === 'slices_2026', nfPath: (s) => !!s.nf && s.nf.parent === '/home/you/sbi-projects',
+  created: (s) => !!s.proj && s.proj.name === 'slices_2026' && !s.dlg, dlgOpen: (s) => s.dlg === 'open', ofScratch: (s) => !!s.of && /scratch$/.test(s.of.path || ''),
+  dlgClosed: (s) => !s.dlg, noProj: (s) => s.proj === null, projBack: (s) => !!s.proj && !s.pjOpen,
+  recs1: (s) => rl(s).length === 1, recs2: (s) => rl(s).length === 2, renamed: (s) => rl(s).length > 0 && rl(s)[0].label === 'R0',
+  dupRefused: (s) => !!s.srcErr && s.srcErr.i === 1 && rl(s).length > 1 && rl(s)[1].label !== 'R0', sims1: (s) => (((s.srcs || {}).sims) || []).length === 1,
+  sumBatch: (s) => !!s.sum && Array.isArray(s.sum.batches), sumBoth: (s) => !!s.sum && s.sum.show === 'both',
+  destOut: (s) => !!s.sets && !!s.sets[0] && s.sets[0].dest != null,
   loadedModel: (s) => !!(s.loaded && s.loaded.model), loadedRecs: (s) => !!(s.loaded && s.loaded.recs), loadedSims: (s) => !!(s.loaded && s.loaded.sims), pfile: (s) => !!s.pfile,
   pfOpen: (s) => !!s.pf, pfClosed: (s) => !s.pf, exClosed: (s) => !s.ex, hovResults: (s) => s.hov === 'results', diagRes: (s) => s.wf === 'diag' && s.stage === 'results',
   span: (s) => s.a != null && s.b != null && Math.abs(s.b - s.a) >= 0.3, zoomed: (s) => (s.v1 == null ? T : s.v1) - (s.v0 || 0) < T - 1e-9,
@@ -2429,7 +2453,7 @@ componentDidMount() { this._tourMeasure(); }
 componentDidUpdate() {
 const s = this.state || {};
 this._setKeys();
-const k = s.tour ? [s.tour.id, s.tour.i, s.stage, s.layer, s.wf, !!s.setOpen, !!s.cfg, s.info, !!s.layoutOpen, s.layStage, (s.path || []).length, !!s.ran, s.ex || '', !!s.pf, s.route || '', !!s.rsRun, JSON.stringify(s.rsDone || {}), JSON.stringify(s.cl || {}), !!s.pfile, s.xp !== false, s.motion !== false, s.hov || '', s.archEx || ''].join('|') : '';
+const k = s.tour ? [s.tour.id, s.tour.i, s.stage, s.dlg || '', !!s.pjOpen, s.proj === null, JSON.stringify(s.srcs || null).length, JSON.stringify(s.sum || null), JSON.stringify(s.sets || null).length, s.layer, s.wf, !!s.setOpen, !!s.cfg, s.info, !!s.layoutOpen, s.layStage, (s.path || []).length, !!s.ran, s.ex || '', !!s.pf, s.route || '', !!s.rsRun, JSON.stringify(s.rsDone || {}), JSON.stringify(s.cl || {}), !!s.pfile, s.xp !== false, s.motion !== false, s.hov || '', s.archEx || ''].join('|') : '';
 if (k === this._stepKey) return;
 this._stepKey = k;
 if (!k) { this._tourStop(); if (s.ring) { this._ringKey = null; this.setState({ ring: null }); } return; }
@@ -3595,7 +3619,7 @@ PAGE_DETAIL = {
              "axis table when the frame is generated. The simulated arm draws theta uniformly on (0, 1)^10 with two wells per theta; each cohort has "
              "3 conditions x 9 donors x 2 wells x 6 windows, one theta per donor drawn from its condition's distribution, recorded with the bank but withheld from training; "
              "R3 adds a range shift of the free axes, a drift and a contamination at gap severity pi = 0.3. The states of the steps are an example project's "
-             "(illustrative): Processing is done when the folder of the recordings is named, Simulation when the folder of the simulations is, Run when its "
+             "(illustrative): Processing is done when the list of the recordings' sources holds one, Simulation when the simulations' list does, Run when its "
              "three stages have passed; Results is blocked by Run until then, and Summary by Results.",
     "proc": "The Processing step replaces the Recording, Regions and Preprocessing steps: the recording, its electrodes and regions, and its "
             "preprocessing are set in one layout, the Processing layout, where the data are always shown and the results of the preprocessing and of "
@@ -3603,6 +3627,17 @@ PAGE_DETAIL = {
             "the regions (excluded electrodes, rate threshold, electrodes per region) and the preprocessing (bin width, smoothing width, window length), "
             "read only. The synthetic project's windows are x[s] = R~[s] / N: the population count per bin of 1 / f_s (f_s = 100 Hz), smoothed by a "
             "Gaussian of sd 40 ms and divided by N = 100 neurons; a window is 180 s, 18,000 bins.",
+    "projects": "A project is a name and a folder, <path>/<name>/ (proposed keys project.name and project.folder). Every file the tool generates on "
+                "this computer is written in that folder: project.json, config/, processed/<label>/, analysis/<label>/, results/, exports/, jobs/ and "
+                "logs/ (folder names proposed); the recordings, the simulations and the model are read where they are. New project refuses an empty name, "
+                "a name that is not a valid folder name and a folder that exists with something in it; Create needs the name and the path only. Open a "
+                "project refuses a folder without a project.json and offers to start a new project from a project file. The folders the dialogs list "
+                "are illustrative: in the application the tool's server lists them.",
+    "summary": "The Summary chooses the batches (summary.batches), how they are shown -- pooled, side by side, or both (summary.show) -- and the "
+               "contents (summary.contents). Each export set (export.sets[]) has a name, batches, contents, a format per kind of file (figures PNG, "
+               "SVG or PDF; tables CSV or Parquet; arrays NPZ or HDF5), the configuration and the project file or not, and a destination: "
+               "exports/<set name>/ in the project's folder, or a path given by the user, the one case in which the tool writes outside the project's "
+               "folder. Every key here is proposed: the pipeline reads none of them yet.",
     "jobs": "Arm S has 20,000 parameter vectors, two realisations each (the wells), one window per well: 40,000 windows. The search and the "
             "training that learn from them are the architecture step's (the GP's search and the Training information): there is no step of "
             "their own.",

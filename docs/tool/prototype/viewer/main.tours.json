@@ -44,8 +44,8 @@
      "target": "flow-states",
      "title": "The state of each step",
      "text": {
-      "guided": "The small mark on each circle says where the step stands: a tick when it is done, an exclamation mark when it needs you, a padlock when another step must come first, a dashed ring when it has not started.",
-      "standard": "The marks differ by their shape, not only by their colour. The states here are an example project's, and they follow what you do: name a folder, run the stages, run the inference.",
+      "guided": "The small disc on each circle says where the step stands, by its colour: done, needs attention, blocked, or not started.",
+      "standard": "Point at a step to read its state in words. The states here are an example project's, and they follow what you do: add a source, run the stages, run the inference.",
       "expert": "Four states: done, needs attention, blocked (always with the step that blocks it), not started. With Explanations on, the i under the flowchart shows the four marks with their names.",
       "author": "A step is blocked only by a step of the same workflow; the reason names it."
      }
@@ -54,8 +54,8 @@
      "target": "step-results",
      "title": "Its substeps",
      "text": {
-      "guided": "Point at Results (or move the focus to it with the Tab key): the circle grows a little and a dot appears on its outline for each of its substeps, listed above it with their icons; the step's reason appears under the flowchart.",
-      "standard": "Results has three substeps, each opening a layout of its own: the network diagnostics, the posteriors and the embeddings. Each dot uses the same marks as the steps.",
+      "guided": "Point at Results (or move the focus to it with the Tab key): the circle grows a little and a dot appears on its outline for each of its substeps, each holding its own icon, listed above it; the step's reason appears under the flowchart.",
+      "standard": "Results has three substeps, each opening a layout of its own: the network diagnostics, the posteriors and the embeddings. Each dot takes the colour of its state, as the steps' marks do.",
       "expert": "The dots start at the top and go clockwise in the substeps' order. A step is done when all its substeps are, needs attention when one of them does, and is blocked when it cannot start.",
       "author": "Point at each step in turn to read the whole project's state."
      },
@@ -66,7 +66,7 @@
      "target": "workflows-open",
      "title": "The workflows' menu",
      "text": {
-      "guided": "Press the workflow's name at the top left: the menu of the workflows opens.",
+      "guided": "Press the workflow's name at the top right, beside Project file: the menu of the workflows opens.",
       "standard": "It lists every workflow with its number of steps, then the layouts this page leads to.",
       "expert": "It closes on Escape, on a click outside and on its own button, as the settings do.",
       "author": "Open it."
@@ -165,16 +165,24 @@
      }
     },
     {
-     "target": "pf-switch",
-     "title": "If you have a project file",
+     "target": "pf-where",
+     "title": "Where the file is",
      "text": {
-      "guided": "If you already have a project file, turn this switch on: every part is then read from it.",
-      "standard": "Loading a file is offered, never required; without one, each step writes its part.",
-      "expert": "The switch sets every part to 'from your project file'.",
-      "author": "There is no Load step: the folders and the model file are named in the steps that use them."
-     },
-     "action": "pfileOn",
-     "expect": "pfile"
+      "guided": "The project file is project.json, in the project's folder.",
+      "standard": "Every project has its project file. To start from a project file you already have, use Open a project in the project menu.",
+      "expert": "The path is the project's folder followed by project.json.",
+      "author": "There is no Load step: the sources and the model file are named in the steps that use them."
+     }
+    },
+    {
+     "target": "pf-tree",
+     "title": "The project's folder",
+     "text": {
+      "guided": "Everything the tool writes on this computer goes into the project's folder.",
+      "standard": "The configuration, the processed traces of each batch, the analyses, the results, the exports, the job files and the logs each have their folder.",
+      "expert": "The folder names are proposed, not built. The recordings, the simulations and the model are read where they are, never copied.",
+      "author": "Each batch's folders are named by its label."
+     }
     },
     {
      "target": "pf-close",
@@ -213,18 +221,262 @@
    ]
   },
   {
+   "id": "projects",
+   "title": "Projects",
+   "about": "The project menu, a new project with its name and its path, opening a project, closing it and the page with no project.",
+   "minutes": 4,
+   "steps": [
+    {
+     "target": "project-open",
+     "title": "Start",
+     "text": {
+      "guided": "Press Do it for me to start from the example project.",
+      "standard": "Starts from the flowchart of Infer from a recording, the example project open.",
+      "expert": "Sets step flow, the example project and its two recent ones.",
+      "author": "Start."
+     },
+     "action": "setup_projects",
+     "expect": "ready_projects"
+    },
+    {
+     "target": "project-open",
+     "title": "The project",
+     "text": {
+      "guided": "The project's name is at the top left. Press it.",
+      "standard": "A project is a name and a folder: every file the tool makes on this computer goes into that folder.",
+      "expert": "The control sits where the workflow control used to; the workflow is now at the right, beside Project file.",
+      "author": "Open the menu."
+     },
+     "action": "openPj",
+     "expect": "pjOpen"
+    },
+    {
+     "target": "project-menu",
+     "title": "The project menu",
+     "text": {
+      "guided": "The current project with its folder, the recent projects, then New project, Open a project and Close the project.",
+      "standard": "Choosing a recent project switches to it.",
+      "expert": "It closes on Escape, on a click outside and on its own button, as the other menus do.",
+      "author": "Every path here is an example path."
+     }
+    },
+    {
+     "target": "pj-new",
+     "title": "New project",
+     "text": {
+      "guided": "Press New project.",
+      "standard": "A small dialog: two fields are required, the rest can wait.",
+      "expert": "The focus stays inside the dialog; Escape closes it.",
+      "author": "Open it."
+     },
+     "action": "newPj",
+     "expect": "dlgNew"
+    },
+    {
+     "target": "project-new",
+     "title": "The dialog",
+     "text": {
+      "guided": "Two fields are required, the name and the path; everything below them can be set later.",
+      "standard": "Create stays disabled until the two are right; pressing it then names the first field that is not.",
+      "expert": "Tab and Shift+Tab stay inside the dialog; Escape closes it.",
+      "author": "Fill it in."
+     }
+    },
+    {
+     "target": "pn-name",
+     "title": "The name",
+     "text": {
+      "guided": "Type a name. Do it for me types slices_2026.",
+      "standard": "An empty name, or one that is not a valid folder name, is refused and the dialog says why.",
+      "expert": "Not allowed: / \\ : * ? \" < > |, a space at either end, more than 64 characters.",
+      "author": "The name becomes the folder's name."
+     },
+     "action": "nfName",
+     "expect": "nfName"
+    },
+    {
+     "target": "pn-path",
+     "title": "The path",
+     "text": {
+      "guided": "Type the path where the project is created. Do it for me types /home/you/sbi-projects.",
+      "standard": "A folder that already exists and holds something is refused.",
+      "expert": "The list is an example; in the application the tool lists the folders.",
+      "author": "The path must be absolute."
+     },
+     "action": "nfPath",
+     "expect": "nfPath"
+    },
+    {
+     "target": "pn-dirs",
+     "title": "Or choose a folder",
+     "text": {
+      "guided": "The folders the tool sees; a click on one puts it in the path.",
+      "standard": "Those marked project.json already hold a project.",
+      "expert": "In the application the tool's server lists the folders; here the list is an example.",
+      "author": "Choose one, or keep the path typed."
+     }
+    },
+    {
+     "target": "pn-will",
+     "title": "What will be created",
+     "text": {
+      "guided": "The dialog shows the folder it will create.",
+      "standard": "Here /home/you/sbi-projects/slices_2026/.",
+      "expert": "Create is enabled by the name and the path alone.",
+      "author": "Nothing is created until you press Create."
+     }
+    },
+    {
+     "target": "pn-optional",
+     "title": "What can wait",
+     "text": {
+      "guided": "The recordings, the simulations, the model file and the route are optional: they can be set later.",
+      "standard": "Each step whose paths are missing will say not set and ask for them in its own window.",
+      "expert": "The sources are the same labelled lists as in the steps.",
+      "author": "Leave them empty."
+     }
+    },
+    {
+     "target": "pn-create",
+     "title": "Create",
+     "text": {
+      "guided": "Press Create.",
+      "standard": "The new project opens; its steps are not started.",
+      "expert": "The previous project goes into the recent ones.",
+      "author": "Create it."
+     },
+     "action": "createPj",
+     "expect": "created"
+    },
+    {
+     "target": "flow",
+     "title": "Not set",
+     "text": {
+      "guided": "Each step that needs a path the project does not have yet is not started, and says not set.",
+      "standard": "Point at a step to read it; open it to add what it needs.",
+      "expert": "Nothing is blocked by a missing optional path except the steps that need it.",
+      "author": "The states follow what you add."
+     }
+    },
+    {
+     "target": "project-open",
+     "title": "Open a project",
+     "text": {
+      "guided": "Open the project menu again.",
+      "standard": "Then Open a project.",
+      "expert": "The same menu.",
+      "author": "Open it."
+     },
+     "action": "openPj",
+     "expect": "pjOpen"
+    },
+    {
+     "target": "pj-open",
+     "title": "Open a project",
+     "text": {
+      "guided": "Press Open a project.",
+      "standard": "Choose the folder of a project: it must hold a project.json.",
+      "expert": "The folder list marks the projects.",
+      "author": "Open the dialog."
+     },
+     "action": "openPjDlg",
+     "expect": "dlgOpen"
+    },
+    {
+     "target": "po-dirs",
+     "title": "A folder without a project file",
+     "text": {
+      "guided": "Choose scratch: it holds no project file. Do it for me chooses it.",
+      "standard": "A folder without a project file is refused, with the reason.",
+      "expert": "The dialog then offers to create a new project from a project file instead.",
+      "author": "Choose it."
+     },
+     "action": "ofScratch",
+     "expect": "ofScratch"
+    },
+    {
+     "target": "po-offer",
+     "title": "From a project file",
+     "text": {
+      "guided": "If you already have a project file, start a new project from it here.",
+      "standard": "Its name and path are asked as for any new project; every part is then read from the file.",
+      "expert": "This replaces the switch the Project file panel used to have.",
+      "author": "Read it."
+     }
+    },
+    {
+     "target": "project-openexisting",
+     "title": "Close the dialog",
+     "text": {
+      "guided": "Press Escape, or Do it for me.",
+      "standard": "The focus returns to the project control.",
+      "expert": "Nothing is opened.",
+      "author": "Close it."
+     },
+     "action": "closeDlg",
+     "expect": "dlgClosed"
+    },
+    {
+     "target": "project-open",
+     "title": "Close the project",
+     "text": {
+      "guided": "Open the project menu once more.",
+      "standard": "Then Close the project.",
+      "expert": "The same menu.",
+      "author": "Open it."
+     },
+     "action": "openPj",
+     "expect": "pjOpen"
+    },
+    {
+     "target": "pj-close",
+     "title": "Close the project",
+     "text": {
+      "guided": "Press Close the project.",
+      "standard": "With no project open the page has no steps.",
+      "expert": "The project goes into the recent ones.",
+      "author": "Close it."
+     },
+     "action": "closeProj",
+     "expect": "noProj"
+    },
+    {
+     "target": "no-project",
+     "title": "No project",
+     "text": {
+      "guided": "In the place of the steps: New project and Open a project.",
+      "standard": "And the recent projects below them.",
+      "expert": "The project control at the top still opens the menu.",
+      "author": "Choose what to do."
+     }
+    },
+    {
+     "target": "np-recent",
+     "title": "A recent project",
+     "text": {
+      "guided": "Choose the example project in the recent ones. Do it for me chooses it.",
+      "standard": "It opens with its steps.",
+      "expert": "Choosing a recent project switches to it.",
+      "author": "Choose it."
+     },
+     "action": "pickRecent",
+     "expect": "projBack"
+    }
+   ]
+  },
+  {
    "id": "proc",
    "title": "The Processing step",
-   "about": "The folder of the recordings, one recording at a time, the settings of the step, and the Processing layout it opens.",
-   "minutes": 3,
+   "about": "The sources of the recordings and their labels, one recording at a time, the settings of the step, and the Processing layout it opens.",
+   "minutes": 4,
    "steps": [
     {
      "target": "proc",
      "title": "Open the Processing step",
      "text": {
-      "guided": "Press Do it for me to open Processing, with no folder named yet.",
-      "standard": "Opens Processing in Infer from a recording, at the guided layer, with the folder of the recordings not yet named.",
-      "expert": "Sets step proc, workflow infer, no folder named, the first recording selected.",
+      "guided": "Press Do it for me to open Processing, with no source yet.",
+      "standard": "Opens Processing in Infer from a recording, at the guided layer, with no source of recordings.",
+      "expert": "Sets step proc, workflow infer, the lists of sources empty, the first recording selected.",
       "author": "Opens Processing."
      },
      "action": "setup_proc",
@@ -241,32 +493,68 @@
      }
     },
     {
-     "target": "file-recs",
-     "title": "Name the folder of the recordings",
+     "target": "src-recs",
+     "title": "Add a source",
      "text": {
-      "guided": "Click the card to name the folder of the recordings.",
-      "standard": "Recordings are given as a folder: the tool lists what it holds and reads a recording on demand, never the whole folder.",
-      "expert": "Naming the folder sets the step's state to done in this example.",
-      "author": "With the @synth@ the folder is the synthetic banks' folder, and each cohort is read as a recording."
+      "guided": "Press Add a source and choose a folder. Do it for me adds the first one of the list.",
+      "standard": "A source is a folder (or a file) of recordings. Its label is the folder's name until you change it.",
+      "expert": "The key is data.recordings[], a list of {label, path}: proposed, not read by the pipeline yet.",
+      "author": "With the @synth@ each cohort's bank is a source."
      },
-     "action": "pickRecs",
-     "expect": "loadedRecs"
+     "action": "addRec0",
+     "expect": "recs1"
     },
     {
-     "target": "file-recs",
-     "title": "What the tool lists",
+     "target": "src-recs",
+     "title": "Another one",
      "text": {
-      "guided": "The tool lists what it finds in the folder.",
-      "standard": "The listing here is illustrative: the synthetic project's folder layout, as its bank builder writes it.",
-      "expert": "Listing a folder inside the tool is proposed, not built.",
-      "author": "The cohorts' banks hold one shard each."
+      "guided": "Add a second source. Do it for me adds the next folder.",
+      "standard": "There is no limit: the list scrolls.",
+      "expert": "Each row shows what was found in it; the listing here is illustrative.",
+      "author": "Up, down and remove sit at the end of each row."
+     },
+     "action": "addRec1",
+     "expect": "recs2"
+    },
+    {
+     "target": "src-recs",
+     "title": "A label",
+     "text": {
+      "guided": "Click the first label and rename it R0. Do it for me renames it.",
+      "standard": "The label names the batch everywhere after: the counts, the Summary, the folders of what is saved.",
+      "expert": "Enter keeps it, Escape gives it up.",
+      "author": "Rename it."
+     },
+     "action": "renameRec",
+     "expect": "renamed"
+    },
+    {
+     "target": "src-recs",
+     "title": "One label, one source",
+     "text": {
+      "guided": "Try to give the second source the same label. Do it for me tries.",
+      "standard": "A label already used in the project is refused, and the row says why.",
+      "expert": "Labels are unique among the recordings' and the simulations' sources together.",
+      "author": "Try it."
+     },
+     "action": "dupRec",
+     "expect": "dupRefused"
+    },
+    {
+     "target": "same-recs",
+     "title": "The same settings for all",
+     "text": {
+      "guided": "All sources are processed with the same settings.",
+      "standard": "There is no per-source setting anywhere.",
+      "expert": "The settings are the Processing layout's, one set for the project.",
+      "author": "That is the rule."
      }
     },
     {
-     "target": "file-recs",
-     "title": "What this folder is",
+     "target": "src-recs",
+     "title": "What a source is",
      "text": {
-      "guided": "Press the i under the card.",
+      "guided": "Press the i beside Add a source.",
       "standard": "Every value and input has its explanation, at the detail of your layer.",
       "expert": "The explanation opens in the panel on the right.",
       "author": "Press the i."
@@ -278,7 +566,7 @@
      "target": "explain-panel",
      "title": "The explanation",
      "text": {
-      "guided": "What the folder is, at the guided layer.",
+      "guided": "What the sources of the recordings are, at the guided layer.",
       "standard": "More layers add what it works with, what it changes and typical values.",
       "expert": "Expert adds the formulas, the range in the code and where the code reads it.",
       "author": "Author adds what the bundle records and what must match."
@@ -369,7 +657,7 @@
   {
    "id": "jobs",
    "title": "Simulation",
-   "about": "The folder of the simulations and the simulated data of the full pipeline, with the synthetic project's numbers.",
+   "about": "The sources of the simulations and the simulated data of the full pipeline, with the synthetic project's numbers.",
    "minutes": 2,
    "steps": [
     {
@@ -379,8 +667,8 @@
      "expect": "ready_jobs",
      "text": {
       "guided": "Press Do it for me to open Simulation in the full pipeline.",
-      "standard": "Switches to the workflow Full pipeline, with training, and opens Simulation, with no folder named yet.",
-      "expert": "Sets workflow full, step sim, no folder named.",
+      "standard": "Switches to the workflow Full pipeline, with training, and opens Simulation, with no source of simulations yet.",
+      "expert": "Sets workflow full, step sim, the list of the simulations' sources empty.",
       "author": "Opens Simulation."
      }
     },
@@ -395,16 +683,26 @@
      }
     },
     {
-     "target": "file-sims",
-     "title": "Name the folder of the simulations",
+     "target": "src-sims",
+     "title": "Add the simulations",
      "text": {
-      "guided": "Click the card to name the folder of the simulations.",
-      "standard": "The simulations are a folder too: the tool lists them and reads them on demand.",
-      "expert": "With the @synth@ it is the simulated bank: 20 shards, each with its record, and the bank's record.",
-      "author": "Naming it sets the step's state to done in this example."
+      "guided": "Press Add a source and choose a folder of simulations. Do it for me adds the first one.",
+      "standard": "The simulations are a list of labelled sources too: the tool lists them and reads them on demand.",
+      "expert": "The key is data.simulations[], a list of {label, path}: proposed.",
+      "author": "With the @synth@ it is the simulated bank."
      },
-     "action": "pickSims",
-     "expect": "loadedSims"
+     "action": "addSim0",
+     "expect": "sims1"
+    },
+    {
+     "target": "same-sims",
+     "title": "The same settings for all",
+     "text": {
+      "guided": "All sources are processed with the same settings.",
+      "standard": "A second bank is added the same way; its label names it.",
+      "expert": "No setting belongs to one bank.",
+      "author": "That is the rule."
+     }
     }
    ]
   },
@@ -1094,10 +1392,106 @@
      "target": "summary",
      "title": "Everything on one page",
      "text": {
-      "guided": "The data, the networks and their settings, and the results, on one page to export.",
+      "guided": "The batches, the contents and what is saved, on one page.",
       "standard": "It is ready once the networks are there.",
-      "expert": "Its figures are illustrative in this prototype.",
+      "expert": "The tutorial Summary and saving goes through it.",
       "author": "Export it when the results are read."
+     }
+    }
+   ]
+  },
+  {
+   "id": "summary",
+   "title": "Summary and saving",
+   "about": "Which batches, how they are shown, which contents, and the export sets with what each will write.",
+   "minutes": 3,
+   "steps": [
+    {
+     "target": "summary",
+     "title": "Open the Summary",
+     "text": {
+      "guided": "Press Do it for me to open the Summary of the example project.",
+      "standard": "Opens Summary in Infer from a recording, with the project's batches and one export set.",
+      "expert": "Sets step summary, the example sources and export set.",
+      "author": "Opens it."
+     },
+     "action": "setup_summary",
+     "expect": "ready_summary"
+    },
+    {
+     "target": "sum-batches",
+     "title": "Which batches",
+     "text": {
+      "guided": "All the batches, or some by their labels. Do it for me leaves one out.",
+      "standard": "The labels are the sources' labels.",
+      "expert": "Key summary.batches, proposed.",
+      "author": "Choose."
+     },
+     "action": "sumBatch",
+     "expect": "sumBatch"
+    },
+    {
+     "target": "sum-show",
+     "title": "How they are shown",
+     "text": {
+      "guided": "Pooled, side by side by label, or both. Do it for me chooses both.",
+      "standard": "Pooled shows the batches together as one.",
+      "expert": "Key summary.show, proposed.",
+      "author": "Choose."
+     },
+     "action": "sumBoth",
+     "expect": "sumBoth"
+    },
+    {
+     "target": "sum-contents",
+     "title": "Which contents",
+     "text": {
+      "guided": "One row per kind of result the project holds.",
+      "standard": "A kind not computed yet is shown faded and cannot be chosen.",
+      "expert": "Key summary.contents, proposed.",
+      "author": "Choose what the page shows."
+     }
+    },
+    {
+     "target": "save",
+     "title": "Save",
+     "text": {
+      "guided": "Under Save, one or more named export sets.",
+      "standard": "Add an export set makes a new one; each has its own tab.",
+      "expert": "Key export.sets[], proposed.",
+      "author": "A set is saved only when you press Save."
+     }
+    },
+    {
+     "target": "set-editor",
+     "title": "An export set",
+     "text": {
+      "guided": "Its name, its batches, its contents and the format of each kind of file.",
+      "standard": "Figures in PNG, SVG or PDF; tables in CSV or Parquet; arrays in NPZ or HDF5. With the configuration and the project file, or not.",
+      "expert": "Every choice is written under export.sets[], proposed.",
+      "author": "The formats are proposals."
+     }
+    },
+    {
+     "target": "set-dest",
+     "title": "Where it is written",
+     "text": {
+      "guided": "By default in the project's folder, under exports and the set's name. Do it for me chooses Elsewhere.",
+      "standard": "Elsewhere is the one case in which the tool writes outside the project's folder, and it says so.",
+      "expert": "Key export.sets[].destination, proposed.",
+      "author": "Choose."
+     },
+     "action": "destOut",
+     "expect": "destOut"
+    },
+    {
+     "target": "set-tree",
+     "title": "What it will write",
+     "text": {
+      "guided": "Before anything is saved, the set shows what it will write.",
+      "standard": "The labels are folders; pooled results have their own folder.",
+      "expert": "Network diagnostics and the configuration belong to the whole project, not to one batch.",
+      "author": "Press Save when it is right."
      }
     }
    ]
