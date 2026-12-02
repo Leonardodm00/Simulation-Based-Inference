@@ -1,0 +1,66 @@
+"""Writes the Processing layout's render scenarios (the kit's form, shared/kit/demo/render/make_scenarios.py):
+sc_walk.json (the screens of the report, 1440 x 900) and sc_<layer>.json (every layer at the three sizes: rest, the
+spiral while running, ran, each popover kind, the layout's tools and popovers, each rail page, the Run panel on both
+routes, the Configuration page, a splitter dragged, the expanded raster with its companions, the other recording).
+Usage: python3 make_scenarios.py [frame]; then, in the render tool's folder,
+flock /tmp/heavy.lock node render.js <this folder>/sc_walk.json --out <out>/walk"""
+import json
+import os
+import sys
+
+HERE = os.path.dirname(os.path.abspath(__file__)) + '/'
+FRAME = sys.argv[1] if len(sys.argv) > 1 else '/home/claude/work/frames_d232/proc/Processing.dc.html'
+I = 'window.__dc.inst'
+ALL = "{filt:true,ref:true,det:true,win:true,rates:true,bursts:true,stats:true,hist:true}"
+FREEZE = "(function(){var c=%s;c._hostExtra={timer:{set:function(){return 0},clear:function(){}}};c.setState({runSel:%s},function(){c._runGo()});return 1})()" % (I, ALL)
+THAW = "(function(){var c=%s;c._hostExtra=null;['filt','ref','det','win','rates','bursts','stats','hist'].forEach(function(s){c._compute(s,'local')});c.setState({running:null});return 1})()" % I
+SEL = "%s.kitSelect(['e148','e149','e150','e196','e197','e198','e244','e245','e246','e292','e293','e294'],'set')" % I
+
+
+def S(name, **k):
+    d = {'name': name, 'screenshot': True, 'audit': True}
+    d.update(k)
+    return d
+
+
+def esc():
+    return {'key': 'Escape'}
+
+
+common = [
+    S('rest'),
+    S('running', eval=FREEZE, wait=800), {'eval': THAW, 'wait': 4000},
+    S('ran', wait=1500),
+    S('info', click='tour:info-raster'), esc(),
+    S('params', click='tour:params-raster'), esc(),
+    S('more', click='tour:more-raster'), esc(),
+    S('status-trace', click='tour:status-trace'), esc(),
+    S('regions', click='tour:tool-probe-regions'), {'hover': 'text:Subregion 3'}, S('regions-hover'), esc(),
+    S('picker', click='tour:tool-raster-pick'), esc(),
+    S('select', eval=SEL, wait=3000),
+    S('expanded', click='tour:expand-raster', wait=3000), S('expanded-picker', click='tour:tool-raster-pick'), esc(), {'click': 'tour:expand-raster'},
+    S('activity', click='text:Activity', wait=1500),
+    S('map-more', click='tour:more-map'), esc(),
+    S('summaries', click='text:Summaries', wait=1500),
+    S('well-params', click='tour:params-well'), esc(),
+    S('stats-info', click='tour:info-stats'), esc(),
+    S('everything', click='text:Everything', wait=1500),
+    S('checks-status', click='tour:status-checks'), esc(),
+    S('stale', eval="%s._setParam('detect_threshold',7)" % I, wait=800),
+    S('problem', eval="(function(){var c=%s;c._setParam('n_subsets',16);c.setState({rp:true});return 1})()" % I), esc(),
+    {'eval': "(function(){var c=%s;c._setParam('n_subsets',9);c._setParam('detect_threshold',5);return 1})()" % I},
+    S('runpanel-local', click='tour:run-open'), esc(),
+    {'click': 'tour:route-hpc'}, S('runpanel-hpc', click='tour:run-open'), esc(), {'click': 'tour:route-local'},
+    S('config', click='tour:rail-config'), S('arrange', click='tour:rail-arrange'), S('tours', click='tour:rail-tours'),
+    S('meta', click='tour:rail-meta'), S('state', click='tour:rail-state'), {'click': 'tour:sheet-close'},
+    S('split-drag', eval="(function(){var c=%s;c.setState({dragKey:'root:0'});c._moveSplit('root',0,-90);return 1})()" % I),
+    S('split-after', eval="%s.setState({dragKey:null})" % I),
+    S('settings', click='tour:settings-open'), esc(),
+    S('trains', eval="%s.setState({subject:'culture_03'})" % I, wait=1500),
+]
+walk = {'frame': FRAME, 'sizes': ['1440x900'], 'steps': common + [S('light', eval="%s.setState({pal:'forest'})" % I)]}
+json.dump(walk, open(HERE + 'sc_walk.json', 'w'), indent=1)
+for L in ('guided', 'standard', 'expert', 'author'):
+    sc = {'frame': FRAME, 'sizes': ['1440x900', '1280x800', '1100x760'], 'props': {'layer': L}, 'steps': common}
+    json.dump(sc, open(HERE + 'sc_%s.json' % L, 'w'), indent=1)
+print('written', HERE)
