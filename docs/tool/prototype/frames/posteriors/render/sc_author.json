@@ -56,7 +56,7 @@
    "name": "explain-on",
    "screenshot": true,
    "audit": true,
-   "eval": "(function(){var c=window.__dc.inst;c.setState({explain:true,rp:true});return 1})()"
+   "eval": "(function(){var c=window.__dc.inst;c.setState({explain:true,rp:true,exOpen:'par:n_post'});return 1})()"
   },
   {
    "name": "explain-off",

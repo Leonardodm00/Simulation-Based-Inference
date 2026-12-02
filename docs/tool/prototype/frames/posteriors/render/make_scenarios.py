@@ -40,7 +40,7 @@ def scenario(li):
           S('ran', wait=10000),
           S('rec-chooser', click='tour:subject-chooser'), {'name': 'esc', 'key': 'Escape'},
           S('layouts', click='tour:layouts-open'), {'name': 'esc', 'key': 'Escape'},
-          S('explain-on', eval="(function(){var c=%s;c.setState({explain:true,rp:true});return 1})()" % I), {'name': 'explain-off', 'eval': "%s.setState({explain:false,rp:false,exOpen:null})" % I},
+          S('explain-on', eval="(function(){var c=%s;c.setState({explain:true,rp:true,exOpen:'par:n_post'});return 1})()" % I), {'name': 'explain-off', 'eval': "%s.setState({explain:false,rp:false,exOpen:null})" % I},
           S('runpanel-local', click='tour:run-open'), {'name': 'esc', 'key': 'Escape'},
           {'name': 'hpc', 'click': 'tour:route-hpc'}, S('runpanel-hpc', click='tour:run-open'), S('loaded', click='tour:load-results'), {'name': 'local', 'click': 'tour:route-local'},
           S('config', click='tour:rail-config'), S('arrange', click='tour:rail-arrange'), S('model', click='tour:rail-model'), {'name': 'close', 'click': 'tour:sheet-close'},
