@@ -97,7 +97,7 @@ REF.configs.forEach((cf, ci) => ['well', 'mis'].forEach(ex => {
   // the window's detail beside the windows panel, after a run: trace and posterior with hit regions
   { const cw = F.mk({ layer: 'standard' }); F.render(cw); run(cw); cw.kitSelect(['w7'], 'set'); F.render(cw); const v = cw.renderVals(), pv = v.panels.filter(x => x.id === 'windows')[0], tv = pv.tools.filter(x => x.tour === 'tool-windows-detail')[0];
     tv.toggle(); const R = F.render(cw, 'detail'); need(R.rendered.has('lpop-win-detail') && (cw._hits['pb-win-detail-1'] || []).length >= 5, 'V14.5: the window\'s detail draws its trace and posterior beside the windows panel');
-    need(/window \d+ of subregion \d+, [\d.]+ s, gate p [\d.]+/.test(cw._LP('win-detail').blocks[0].text(cw._S())), 'the detail names the window and its gate p'); }
+    need(/window \d+ of S\d+, [\d.]+ s, gate p [\d.]+/.test(cw._LP('win-detail').blocks[0].text(cw._S())), 'the detail names the window and its gate p'); }
   // the marginals of 23 parameters scroll inside their box when it is short (kit contentHeight, after a run)
   { const cm = F.mk({ layer: 'standard' }); F.render(cm); run(cm); F.render(cm); const m = cm._scrollMax('marginals'), bh = cm._size('marginals').h;
     if (cm._size('marginals').w < 560 && bh < 20 + 36 + 23 * 12) { need(m > 0, 'marginals taller than their box scroll'); const h0 = cm._hits.marginals.length; cm._scrollBy('marginals', 1e9); F.render(cm); need(cm._tall.marginals.off === m, 'marginals scroll to their end');

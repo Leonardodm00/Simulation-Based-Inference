@@ -22,8 +22,6 @@ function kitLayout(kit) {
     var lab = tk.map(function (v) { return { v: invPhys(v, j), t: Dr.fmt(v, tk) }; }).filter(function (q) { return q.v >= ua - 1e-9 && q.v <= ub + 1e-9; });
     return { lo: ua, hi: ub, name: name || S.pname(j), unit: unitOf(j) + (MOD[j].log ? (unitOf(j) ? ', ' : '') + 'log scale' : ''), labels: lab, ticks: lab.map(function (q) { return q.v; }),
       fmt: function (u) { var best = lab[0]; lab.forEach(function (q) { if (Math.abs(q.v - u) < Math.abs(best.v - u)) best = q; }); return best.t; } }; }
-  function flagGlyph(ctx, x, y, col) { ctx.save(); ctx.strokeStyle = col; ctx.fillStyle = col; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(x, y + 5); ctx.lineTo(x, y - 6); ctx.stroke();
-    ctx.beginPath(); ctx.moveTo(x, y - 6); ctx.lineTo(x + 6, y - 3.5); ctx.lineTo(x, y - 1); ctx.closePath(); ctx.fill(); ctx.restore(); }
   function text(ctx, s, x, y, o) { ctx.save(); ctx.font = o.font; ctx.fillStyle = o.col; ctx.textAlign = o.align || 'left'; ctx.textBaseline = o.base || 'middle'; ctx.fillText(s, x, y); ctx.restore(); }
   function res(S) { return S.results; }
   function dr(S) { return S.results.draws; }
@@ -104,46 +102,46 @@ function kitLayout(kit) {
     params: [
       { id: 'span_a', name: 'Span, start', unit: 's', kind: 'float', range: [0, D.T_rec], default: 0, step: 0.01, key: 'inference.span.start_s' },
       { id: 'span_b', name: 'Span, end', unit: 's', kind: 'float', range: [0, D.T_rec], default: D.T_rec, step: 0.01, key: 'inference.span.end_s' },
-      { id: 'n_post', name: 'Draws per window', unit: 'draws', kind: 'choice', options: [{ v: 50, label: '50' }, { v: 100, label: '100' }, { v: 200, label: '200' }], default: 100, range: [50, 200], key: 'inference.n_post' },
+      { id: 'n_post', name: 'Draws per window', unit: 'draws', kind: 'int', step: 10, options: [{ v: 50, label: '50' }, { v: 100, label: '100' }, { v: 200, label: '200' }], default: 100, range: [50, 200], key: 'inference.n_post' },
       { id: 'seed', name: 'Seed of the draws', unit: '', kind: 'int', range: [0, 99999], default: 4242, step: 1, key: 'inference.seed' },
       { id: 'bins', name: 'Bins of the marginals', unit: '', kind: 'int', range: [10, 60], default: 25, step: 1, key: 'inference.summaries.bins' },
       { id: 'cond_point', name: 'Conditioning point', unit: '', kind: 'choice', options: [{ v: 'median', label: 'The median draw' }, { v: 'draw', label: 'A chosen draw' }], default: 'median', key: 'inference.conditional.point' },
       { id: 'cond_draw', name: 'The chosen draw', unit: '', kind: 'int', range: [0, 8799], default: 0, step: 1, key: 'inference.conditional.draw' },
       { id: 'cond_n', name: 'Conditioning draws for the matrix', unit: 'draws', kind: 'int', range: [5, 60], default: 20, step: 1, key: 'inference.conditional.n_draws' },
       { id: 'cond_grid', name: 'Grid of the conditionals', unit: 'points per axis', kind: 'int', range: [16, 48], default: 32, step: 1, key: 'inference.conditional.grid' },
-      { id: 'ppc_n', name: 'Simulated windows', unit: 'windows', kind: 'choice', options: [{ v: 50, label: '50' }, { v: 100, label: '100' }], default: 100, range: [50, 100], key: 'inference.ppc_draws' },
-      { id: 'ppc_alpha', name: 'Tail level of a feature', unit: '', kind: 'choice', options: [{ v: 0.01, label: '0.01' }, { v: 0.05, label: '0.05' }, { v: 0.1, label: '0.10' }], default: 0.05, range: [0.01, 0.1], key: 'inference.ppc.alpha' }],
+      { id: 'ppc_n', name: 'Simulated windows', unit: 'windows', kind: 'int', step: 10, options: [{ v: 50, label: '50' }, { v: 100, label: '100' }], default: 100, range: [10, 100], key: 'inference.ppc_draws' },
+      { id: 'ppc_alpha', name: 'Tail level of a feature', unit: '', kind: 'float', step: 0.01, options: [{ v: 0.01, label: '0.01' }, { v: 0.05, label: '0.05' }, { v: 0.1, label: '0.10' }], default: 0.05, range: [0.01, 0.2], key: 'inference.ppc.alpha' }],
     steps: [
-      { id: 'windows', name: 'Windows of the span', group: 'inf', needs: [], params: ['span_a', 'span_b'], route: 'both', ms: 500,
+      { id: 'windows', name: 'Windows of the span', short: 'Windows', group: 'inf', needs: [], params: ['span_a', 'span_b'], route: 'both', ms: 500,
         compute: function (Pv) { var span = [Pv.span_a, Pv.span_b]; return { span: span, rows: K.windowsIn(span) }; } },
-      { id: 'draws', name: 'Posterior draws', group: 'inf', needs: ['windows'], params: ['n_post', 'seed'], route: 'both', ms: 2000,
+      { id: 'draws', name: 'Posterior draws', short: 'Posterior draws', group: 'inf', needs: ['windows'], params: ['n_post', 'seed'], route: 'both', ms: 2000,
         compute: function (Pv, data, R, ex) { return K.infer(ex, Pv.seed, Pv.n_post, R.windows.span); } },
-      { id: 'gate', name: 'The misspecification gate', group: 'chk', needs: ['windows'], params: [], route: 'both', ms: 700,
+      { id: 'gate', name: 'Misspecification check', short: 'Misspecification', group: 'chk', needs: ['windows'], params: [], route: 'both', ms: 700,
         compute: function (Pv, data, R, ex) { return gateFor(ex, R.windows.rows); } },
-      { id: 'summaries', name: 'Summaries', group: 'inf', needs: ['draws'], params: ['bins'], route: 'both', ms: 800,
+      { id: 'summaries', name: 'Summaries', short: 'Summaries', group: 'inf', needs: ['draws'], params: ['bins'], route: 'both', ms: 800,
         compute: function (Pv, data, R) { return summaries(R.draws, Pv.bins); } },
-      { id: 'cond', name: 'Conditional distributions', group: 'inf', needs: ['draws'], params: ['cond_point', 'cond_draw', 'cond_n', 'cond_grid'], route: 'both', ms: 2200,
+      { id: 'cond', name: 'Conditional distributions', short: 'Conditionals', group: 'inf', needs: ['draws'], params: ['cond_point', 'cond_draw', 'cond_n', 'cond_grid'], route: 'both', ms: 2200,
         compute: function (Pv, data, R, ex) { return K.conditional(R.draws, ex, { point: Pv.cond_point, draw: Pv.cond_draw, grid: Pv.cond_grid, n: Pv.cond_n, seed: R.draws.seed }); } },
-      { id: 'ppc', name: 'Posterior predictive check', group: 'chk', needs: ['draws'], params: ['ppc_n', 'ppc_alpha'], route: 'hpc', needsWhat: 'the simulator, which runs on the cluster: choose the HPC route, then load its results.', ms: 1500,
+      { id: 'ppc', name: 'Posterior predictive check', short: 'Predictive check', group: 'chk', needs: ['draws'], params: ['ppc_n', 'ppc_alpha'], route: 'hpc', needsWhat: 'the simulator, which runs on the cluster: choose the HPC route, then load its results.', ms: 1500,
         compute: function (Pv, data, R, ex) { var q = K.ppc(ex, Pv.ppc_n); q.alpha = Pv.ppc_alpha; return q; } }],
     stepGroups: [{ id: 'inf', name: 'Inference', links: [] }, { id: 'chk', name: 'Checks', links: [] }],
     popovers: [pickPop('pairs', 'Parameters of the pairs'), pickPop('cond', 'Parameters of the conditionals'),
       { id: 'win-detail', title: 'The selected window', width: 340,
         blocks: [{ kind: 'text', text: function (S) { var w = selWin(S); if (!S.results.summaries) return 'no results yet'; if (w === null) return 'no window selected: the first of the span'; var q = D.ex.well.windows[w], G = S.results.gate, g = G ? G.win.filter(function (x) { return x.w === w; })[0] : null;
-            return 'window ' + (q.k + 1) + ' of subregion ' + (q.c + 1) + ', ' + q.t0.toFixed(2) + ' s' + (g ? ', gate p ' + g.p.toFixed(3) + (g.flag ? ' (flagged)' : '') : ''); } },
+            return 'window ' + (q.k + 1) + ' of S' + (q.c + 1) + ', ' + q.t0.toFixed(2) + ' s' + (g ? ', gate p ' + g.p.toFixed(3) + (g.flag ? ' (flagged)' : '') : ''); } },
           { kind: 'canvas', selects: false, height: function (S, w) { return Math.round(w * 1.15); }, draw: function (ctx, r, S, Dr) { return S.results.summaries ? drawWindow1(ctx, r, S, Dr) : drawTrace(ctx, r, S, Dr); } }] }],
     example: { name: 'Example', default: 'well', options: [{ id: 'well', label: 'Well specified' }, { id: 'mis', label: 'Misspecified' }] },
     presets: [
-      { id: 'verdict', title: 'Verdict', arrangement: 'side2-two', slots: { s1: 'misspec', s2: 'window1', s3: 'marginals', s4: 'windows' } },
+      { id: 'verdict', title: 'Overview', arrangement: 'side2-two', slots: { s1: 'misspec', s2: 'window1', s3: 'marginals', s4: 'windows' } },
       { id: 'structure', title: 'Structure', min: 1, arrangement: 'side-two', slots: { s1: 'corr', s2: 'pairs', s3: 'sloppy' } },
       { id: 'conditional', title: 'Conditionals', min: 1, arrangement: 'side-main', slots: { s1: 'ccorr', s2: 'cond' } },
       { id: 'predictive', title: 'Predictive check', min: 1, arrangement: 'main-strip', slots: { s1: 'ppc', s2: 'windows' } },
       { id: 'ensemble', title: 'Ensemble and calibration', min: 2, arrangement: 'two-columns', slots: { s1: 'members', s2: 'local' } }],
     time: { T: D.T_rec, unit: 's', def: [0, D.T_rec], minLen: D.tw, play: false,
       activity: function () { return D.ifr; },
-      kinds: { window: { color: function (C) { return C.accent2; } }, flagged: { color: function (C) { return C.flag; } } },
+      kinds: { window: { color: function (C) { return C.muted; } }, flagged: { color: function (C) { return C.flag; } } },
       marks: function (S) { var g = S.results.gate, fl = {}; if (g) g.win.forEach(function (q) { if (q.flag) fl[q.w] = true; });
-        return D.ex.well.windows.map(function (q, w) { return { id: 'w' + w, t0: q.t0, t1: q.t0 + D.tw, kind: fl[w] ? 'flagged' : 'window', name: 'window ' + (q.k + 1) + ' of subregion ' + (q.c + 1) + (fl[w] ? ', flagged by the gate' : '') }; }); } },
+        return D.ex.well.windows.map(function (q, w) { return { id: 'w' + w, t0: q.t0, t1: q.t0 + D.tw, kind: fl[w] ? 'flagged' : 'window', name: 'window ' + (q.k + 1) + ' of S' + (q.c + 1) + (fl[w] ? ', flagged by the gate' : '') }; }); } },
     problems: function (S) { var out = [], Pv = S.params, rows = K.windowsIn([Pv.span_a, Pv.span_b]);
       if (Pv.span_b <= Pv.span_a) out.push({ id: 'span-order', severity: 'refuse', name: 'The span ends before it starts', line: 'end ' + Pv.span_b.toFixed(2) + ' s, start ' + Pv.span_a.toFixed(2) + ' s', cause: 'span_b',
         what: 'The span\u2019s end lies at or before its start.', why: 'The run refuses it: no window can lie inside.', fixes: [{ label: 'The whole recording', patch: { span_a: 0, span_b: D.T_rec } }] });
@@ -175,14 +173,13 @@ function kitLayout(kit) {
           ctx.save(); ctx.fillStyle = C.muted; ctx.globalAlpha = 0.45; cnt.forEach(function (c, i) { var x0 = A.sx(i / bins), x1 = A.sx((i + 1) / bins), y = A.sy(c); ctx.fillRect(x0 + 0.5, y, x1 - x0 - 1, p1.y + p1.h - y); }); ctx.restore();
           ctx.save(); ctx.strokeStyle = C.ink; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(A.sx(G.tCrit), p1.y); ctx.lineTo(A.sx(G.tCrit), p1.y + p1.h); ctx.stroke(); ctx.restore();
           text(ctx, 'p < ' + G.alpha, A.sx(G.tCrit) - 4, p1.y + 8, { font: Dr.font(S, 10), col: C.ink, align: 'right' });
-          var yr = p1.y + p1.h - 9; G.win.forEach(function (q) { var x = A.sx(q.T); ctx.save(); ctx.fillStyle = q.flag ? C.flag : C.ink; ctx.beginPath(); ctx.arc(x, yr, 2.6, 0, 6.2832); ctx.fill(); ctx.restore(); if (q.flag) flagGlyph(ctx, x, yr - 9, C.flag);
-            hits.push({ x0: x - 4, x1: x + 4, y0: yr - 16, y1: yr + 4, id: 'w' + q.w, text: 'window ' + (q.k + 1) + ' of subregion ' + (q.c + 1) + ': T ' + q.T.toFixed(3) + ', p ' + q.p.toFixed(3) + (q.flag ? ': flagged, p below ' + G.alpha : '') }); });
+          var yr = p1.y + p1.h - 9; G.win.forEach(function (q) { var x = A.sx(q.T); ctx.save(); ctx.fillStyle = q.flag ? C.flag : C.ink; ctx.beginPath(); ctx.arc(x, yr, 2.6, 0, 6.2832); ctx.fill(); ctx.restore();
+            hits.push({ x0: x - 4, x1: x + 4, y0: yr - 16, y1: yr + 4, id: 'w' + q.w, text: 'window ' + (q.k + 1) + ' of S' + (q.c + 1) + ': T ' + q.T.toFixed(3) + ', p ' + q.p.toFixed(3) + (q.flag ? ': flagged, p below ' + G.alpha : '') }); });
           // the share flagged against the size band of a calibrated gate
           var smax = Math.max(20, Math.ceil((Math.max(G.share, G.size.size_hi) * 100 + 5) / 10) * 10), p2 = { x: p1.x, y: r.y + r.h - shareH + 26, w: p1.w, h: 16 };
           var A2 = Dr.axes(ctx, p2, { x: { lo: 0, hi: smax, name: 'share of windows flagged', unit: '%' } }, S);
           ctx.save(); ctx.fillStyle = C.accent2; ctx.globalAlpha = 0.35; ctx.fillRect(A2.sx(100 * G.size.size_lo), p2.y, A2.sx(100 * G.size.size_hi) - A2.sx(100 * G.size.size_lo), p2.h); ctx.globalAlpha = 1;
           ctx.fillStyle = G.flagged ? C.flag : C.ink; ctx.beginPath(); ctx.arc(A2.sx(100 * G.share), p2.y + p2.h / 2, 4, 0, 6.2832); ctx.fill(); ctx.restore();
-          if (G.flagged) flagGlyph(ctx, A2.sx(100 * G.share), p2.y - 6, C.flag);
           hits.push({ x0: A2.sx(100 * G.share) - 6, x1: A2.sx(100 * G.share) + 6, y0: p2.y - 12, y1: p2.y + p2.h, id: 'share', text: G.nFlag + ' of ' + G.n + ' windows flagged (' + (100 * G.share).toFixed(1) + ' %); a calibrated gate: ' + (100 * G.size.size_lo).toFixed(1) + ' to ' + (100 * G.size.size_hi).toFixed(1) + ' %' });
           return hits; },
         info: { result: function (S) { var G = S.results.gate, band = (100 * G.size.size_lo).toFixed(1) + ' to ' + (100 * G.size.size_hi).toFixed(1) + ' %';
@@ -337,7 +334,7 @@ function kitLayout(kit) {
           sources: [{ tag: 'kb', doi: '10.7554/eLife.56261', text: 'Goncalves et al. 2020, Fig. 6d (the conditional correlation matrix, averaged over conditioning samples).' }, { tag: 'own', text: 'The correlations are taken in the unconstrained coordinates z, where they are exact in closed form.' }] } },
       // -------------------------------------------------------------- the stiff and sloppy directions
       { id: 'sloppy', title: 'Stiff and sloppy directions', shape: 'free', step: 'summaries', min: 1,
-        more: [{ id: 'stiff', name: 'Stiff direction', options: [{ v: 0, label: 'v1' }, { v: 1, label: 'v2' }, { v: 2, label: 'v3' }], default: 0 }, { id: 'sloppy', name: 'Sloppy direction', options: [{ v: 0, label: 'the last' }, { v: 1, label: 'the second last' }, { v: 2, label: 'the third last' }], default: 0 }],
+        more: [{ id: 'stiff', name: 'Stiff direction', options: [{ v: 0, label: 'The first (v1)' }, { v: 1, label: 'The second (v2)' }, { v: 2, label: 'The third (v3)' }], default: 0 }, { id: 'sloppy', name: 'Sloppy direction', options: [{ v: 0, label: 'The last' }, { v: 1, label: 'The second last' }, { v: 2, label: 'The third last' }], default: 0 }],
         status: function (S) { return markOf(S); },
         legend: function (S) { return [{ name: 'variance along a direction', color: S.C.ink, form: 'dot' }, { name: 'the prior\u2019s variances', color: S.C.accent2, form: 'band' }, { name: 'components', color: S.C.accent, form: 'band' }]; },
         draw: function (ctx, r, S, Dr) { var R = dr(S), E = R.eig, C = S.C, hits = [], lw = Math.max(190, Math.round(r.w * 0.32)), vals = E.vals, pv = S.results.summaries.priorVar;
@@ -365,19 +362,18 @@ function kitLayout(kit) {
       { id: 'windows', title: 'Windows along the recording', shape: 'wide', step: 'summaries', nav: 'compact', selects: true,
         tools: [{ id: 'detail', icon: 'layers', label: 'The selected window: its trace, posterior and gate p', opens: 'win-detail' }],
         count: function (S) { var n = Object.keys(S.sel).filter(function (q) { return /^w\d+$/.test(q); }).length; return n ? n + ' selected' : null; },
-        more: [{ id: 'param', name: 'Parameter', options: [{ v: -1, label: 'The most constrained' }].concat(MOD.map(function (m, j) { return { v: j, label: m.name }; })), default: -1 }, { id: 'sub', name: 'Subregions', options: [{ v: -1, label: 'All' }, { v: 0, label: '1' }, { v: 1, label: '2' }, { v: 2, label: '3' }, { v: 3, label: '4' }], default: -1 }, COORD],
+        more: [{ id: 'param', name: 'Parameter', options: [{ v: -1, label: 'The most constrained' }].concat(MOD.map(function (m, j) { return { v: j, label: m.name }; })), default: -1 }, { id: 'sub', name: 'Subregions', options: [{ v: -1, label: 'All' }, { v: 0, label: 'S1' }, { v: 1, label: 'S2' }, { v: 2, label: 'S3' }, { v: 3, label: 'S4' }], default: -1 }, COORD],
         status: function (S) { return markOf(S); },
-        legend: function (S) { var c = S.C.cat(4); return [0, 1, 2, 3].map(function (i) { return { name: 'subregion ' + (i + 1), color: c[i], form: 'dot' }; }).concat([{ name: 'pooled', color: S.C.ink, form: 'line' }]); },
-        draw: function (ctx, r, S, Dr) { var R = dr(S), G = S.results.gate, C = S.C, hits = [], jw = S.view.param >= 0 ? S.view.param : R.order[0], T = S.time, cols = C.cat(4), fl = {};
+        legend: function (S) { var c = S.C.cat(9); return [0, 1, 2, 3].map(function (i) { return { name: 'S' + (i + 1), color: c[i], form: 'dot' }; }).concat([{ name: 'flagged window', color: S.C.flag, form: 'dot' }]).concat([{ name: 'pooled', color: S.C.ink, form: 'line' }]); },
+        draw: function (ctx, r, S, Dr) { var R = dr(S), G = S.results.gate, C = S.C, hits = [], jw = S.view.param >= 0 ? S.view.param : R.order[0], T = S.time, cols = C.cat(9), fl = {};
           if (G) G.win.forEach(function (q) { fl[q.w] = q.flag; });
           var p = Dr.plot({ x: r.x, y: r.y, w: r.w - 84, h: r.h }, { left: 64, top: 22, bottom: 34 }), A = Dr.axes(ctx, p, { x: { lo: T.a, hi: T.b, name: 'time', unit: 's' }, y: axisOf(S, jw, 0, 1, Dr) }, S);
           ctx.save(); ctx.beginPath(); ctx.rect(p.x, p.y - 14, p.w, p.h + 14); ctx.clip();
-          for (var k = 0; k < D.K; k++) { var xa = A.sx(k * D.tw), xb = A.sx((k + 1) * D.tw); ctx.fillStyle = C.accent2; ctx.globalAlpha = k % 2 ? 0.06 : 0.12; ctx.fillRect(xa, p.y, xb - xa, p.h); } ctx.globalAlpha = 1;
-          R.perWin.forEach(function (q) { if (S.view.sub >= 0 && q.c !== S.view.sub) return; var x = A.sx(q.t0 + D.tw * (0.2 + 0.2 * q.c)), col = cols[q.c], on = S.sel['w' + q.w];
+          for (var k = 0; k < D.K; k++) { var xa = A.sx(k * D.tw), xb = A.sx((k + 1) * D.tw); ctx.fillStyle = C.muted; ctx.globalAlpha = k % 2 ? 0.06 : 0.12; ctx.fillRect(xa, p.y, xb - xa, p.h); } ctx.globalAlpha = 1;
+          R.perWin.forEach(function (q) { if (S.view.sub >= 0 && q.c !== S.view.sub) return; var x = A.sx(q.t0 + D.tw * (0.2 + 0.2 * q.c)), col = fl[q.w] ? C.flag : cols[q.c], on = S.sel['w' + q.w];
             ctx.strokeStyle = col; ctx.lineWidth = on ? 3 : 1.6; ctx.beginPath(); ctx.moveTo(x, A.sy(q.q05[jw])); ctx.lineTo(x, A.sy(q.q95[jw])); ctx.stroke();
             ctx.fillStyle = col; ctx.beginPath(); ctx.arc(x, A.sy(q.q50[jw]), on ? 4.2 : 3, 0, 6.2832); ctx.fill();
-            if (fl[q.w]) flagGlyph(ctx, x, A.sy(q.q95[jw]) - 9, C.flag);
-            hits.push({ x0: x - 5, x1: x + 5, y0: A.sy(q.q95[jw]) - 16, y1: A.sy(q.q05[jw]) + 4, id: 'w' + q.w, text: 'window ' + (q.k + 1) + ' of subregion ' + (q.c + 1) + ' (' + q.t0.toFixed(2) + ' s): median ' + valStr(S, jw, q.q50[jw]) + ', 90 % ' + valStr(S, jw, q.q05[jw]) + ' to ' + valStr(S, jw, q.q95[jw]) + (fl[q.w] ? '; flagged by the gate' : '') }); });
+            hits.push({ x0: x - 5, x1: x + 5, y0: A.sy(q.q95[jw]) - 16, y1: A.sy(q.q05[jw]) + 4, id: 'w' + q.w, text: 'window ' + (q.k + 1) + ' of S' + (q.c + 1) + ' (' + q.t0.toFixed(2) + ' s): median ' + valStr(S, jw, q.q50[jw]) + ', 90 % ' + valStr(S, jw, q.q05[jw]) + ' to ' + valStr(S, jw, q.q95[jw]) + (fl[q.w] ? '; flagged by the gate' : '') }); });
           ctx.restore();
           // the pooled posterior beside, on the same axis
           var hs = S.results.summaries.hist[jw], hm = Math.max.apply(null, hs) || 1, px0 = p.x + p.w + 14, px1 = r.x + r.w - 6, bh = p.h / hs.length;
@@ -387,7 +383,7 @@ function kitLayout(kit) {
           return hits; },
         info: { result: function (S) { var R = dr(S), G = S.results.gate, jw = S.view.param >= 0 ? S.view.param : R.order[0], med = R.perWin.map(function (q) { return q.q50[jw]; }), m = med.reduce(function (a, b) { return a + b; }, 0) / med.length, sd = Math.sqrt(med.reduce(function (a, b) { return a + (b - m) * (b - m); }, 0) / Math.max(1, med.length - 1));
             return S.pname(jw) + ': the windows\u2019 medians spread by ' + sd.toFixed(3) + ' of the prior\u2019s range (their standard deviation); the pooled 90 % interval is ' + valStr(S, jw, R.S.q05[jw]) + ' to ' + valStr(S, jw, R.S.q95[jw]) + (G ? '; ' + G.nFlag + ' of ' + G.n + ' windows flagged.' : '.'); },
-          what: { plain: 'Each window of each subregion has its own posterior: here its median (the dot) and its 90 % interval (the line) for one parameter, chosen in the view options, along the recording\u2019s time; the pooled posterior stands on the right on the same axis. Flagged windows carry the flag. The navigator under the picture chooses the time shown; click a window to select it (its trace and posterior appear in "One window").',
+          what: { plain: 'Each window of each subregion has its own posterior: here its median (the dot) and its 90 % interval (the line) for one parameter, chosen in the view options, along the recording\u2019s time; the pooled posterior stands on the right on the same axis. Flagged windows are drawn in the flag colour. The navigator under the picture chooses the time shown; click a window to select it (its trace and posterior appear in "One window").',
             formal: 'For window w: q_{0.05}, q_{0.5}, q_{0.95} of q(theta_{j} | x_{w}) from its n_{post} draws; the pooled column is the mixture (1/n) sum_{w} q(theta_{j} | x_{w}).' },
           read: ['Windows that agree: the parameter is stable along the recording; the pooled posterior summarises them fairly.', 'A drift or a jump: the recording changes (or a stretch is unlike the simulations: look for flags); the pooled posterior then mixes two regimes.', 'The windows overlap in information only through the culture: their intervals are not independent measurements of one value.'],
           estimator: 'per-window quantiles of the draws (numpy.quantile, linear)', code: 'post_core.js infer (perWin); ev_rec_metrics.py window_summary', keys: 'window_posteriors(): windows.subregion, window_idx, t_start_s, q05, q50, q95, flag',
@@ -400,7 +396,7 @@ function kitLayout(kit) {
         legend: function (S) { return [{ name: 'the window\u2019s IFR', color: S.C.accent, form: 'line' }, { name: 'median and 90 % interval', color: S.C.ink, form: 'line' }]; },
         draw: function (ctx, r, S, Dr) { return drawWindow1(ctx, r, S, Dr); },
         info: { result: function (S) { var R = dr(S), w = selWin(S); if (w === null) w = R.rows[0]; var q = D.ex.well.windows[w], G = S.results.gate, g = G ? G.win.filter(function (x) { return x.w === w; })[0] : null;
-            return 'Window ' + (q.k + 1) + ' of subregion ' + (q.c + 1) + ', ' + q.t0.toFixed(2) + ' to ' + (q.t0 + D.tw).toFixed(2) + ' s' + (g ? ': gate p = ' + g.p.toFixed(3) + (g.flag ? ', flagged.' : ', not flagged.') : '.'); },
+            return 'Window ' + (q.k + 1) + ' of S' + (q.c + 1) + ', ' + q.t0.toFixed(2) + ' to ' + (q.t0 + D.tw).toFixed(2) + ' s' + (g ? ': gate p = ' + g.p.toFixed(3) + (g.flag ? ', flagged.' : ', not flagged.') : '.'); },
           what: { plain: 'One window as the networks read it: its IFR (the subregion\u2019s smoothed spike counts over the window) and its own posterior, the most constrained parameters that fit the panel (every one when it is tall enough) with their median and 90 % interval, over each prior\u2019s range. Select a window in the windows panel or on the time navigator; without a selection the first window of the span is shown.',
             formal: 'x_{w} in R^{W}, W = 256 bins of 0.01 s; q(theta | x_{w}) from its n_{post} draws (n_{post} / M from each network); its gate p-value as in the misspecification check.' },
           read: ['A flagged window with a trace unlike its neighbours: an artefact or a regime the simulator does not produce; its posterior is not to be trusted.', 'A window whose intervals differ much from the pooled ones while not flagged: a real change along the recording, or noise; compare its neighbours.'],
@@ -415,12 +411,11 @@ function kitLayout(kit) {
           var p = { x: r.x + 92, y: r.y + 8, w: Math.max(10, r.w - 92 - 54), h: Math.max(10, r.h - 8 - 34) }, A = Dr.axes(ctx, p, { x: { lo: 0, hi: 1, name: 'position in the prior\u2019s range', unit: '' } }, S), rh = p.h / P, hits = [];
           text(ctx, 'spread', r.x + r.w - 4, r.y + 4, { font: Dr.font(S, 10), col: C.muted, align: 'right' });
           ord.forEach(function (o, i) { var j = o.j, y = p.y + i * rh, sub = (rh - 3) / (M + 1);
-            if (rh >= 9) text(ctx, S.pname(j), p.x - 8, y + rh / 2, { font: Dr.font(S, Math.min(10.5, rh - 1)), col: C.ink, align: 'right' });
+            if (rh >= 9) text(ctx, S.pname(j), p.x - 8, y + rh / 2, { font: Dr.font(S, Math.min(10.5, rh - 1)), col: o.s >= 0.5 ? C.flag : C.ink, align: 'right' });
             ctx.save(); R.members.forEach(function (m, k) { var yy = y + 1.5 + sub * (k + 0.5); ctx.strokeStyle = cols[k]; ctx.lineWidth = Math.max(1, Math.min(2, sub * 0.6)); ctx.beginPath(); ctx.moveTo(A.sx(m.q05[j]), yy); ctx.lineTo(A.sx(m.q95[j]), yy); ctx.stroke();
               ctx.fillStyle = cols[k]; ctx.beginPath(); ctx.arc(A.sx(m.q50[j]), yy, Math.max(1.3, Math.min(2.6, sub * 0.7)), 0, 6.2832); ctx.fill(); });
             var ye = y + rh - 1.5; ctx.strokeStyle = C.ink; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(A.sx(R.S.q05[j]), ye); ctx.lineTo(A.sx(R.S.q95[j]), ye); ctx.stroke(); ctx.restore();
             if (rh >= 9) text(ctx, o.s.toFixed(2), r.x + r.w - 4, y + rh / 2, { font: Dr.mono(Math.min(10, rh - 1)), col: o.s >= 0.5 ? C.flag : C.ink, align: 'right' });
-            if (o.s >= 0.5) flagGlyph(ctx, r.x + r.w - 40, y + rh / 2, C.flag);
             hits.push({ x0: r.x, x1: r.x + r.w, y0: y, y1: y + rh, id: 'm' + j, text: S.pname(j) + ': the networks\u2019 medians ' + R.members.map(function (m) { return valStr(S, j, m.q50[j]); }).join(', ') + '; spread ' + o.s.toFixed(2) + ' of the ensemble\u2019s 90 % width' + (o.s >= 0.5 ? ' (marked: half or more)' : '') }); });
           return hits; },
         info: { result: function (S) { var Sm = S.results.summaries, R = dr(S), mx = Math.max.apply(null, Sm.spread), j = R.order[Sm.spread.indexOf(mx)];
@@ -434,16 +429,16 @@ function kitLayout(kit) {
       { id: 'ppc', title: 'Posterior predictive check', shape: 'wide', step: 'ppc', min: 1, params: ['ppc_n', 'ppc_alpha'],
         status: function (S) { var Q = S.results.ppc; if (!Q) return null; var names = ['firing rate', 'burst rate', 'variability of the intervals between bursts', 'peak'], bad = Q.p.map(function (p, i) { return p !== null && p < Q.alpha ? names[i] + ' (p ' + p.toFixed(3) + ')' : null; }).filter(Boolean);
           return bad.length ? { kind: 'flag', reason: 'Flagged: the recording lies in the tail of the simulated windows for ' + bad.join(', ') + '.' } : { kind: 'ok', reason: 'Every feature of the recording lies within the simulated windows (tail probabilities of ' + Q.alpha + ' or more).' }; },
-        legend: function (S) { return [{ name: 'the recording', color: S.C.ink, form: 'line' }, { name: 'posterior predictive, median and 5 to 95 %', color: S.C.accent, form: 'band' }, { name: 'prior predictive, 5 to 95 %', color: S.C.muted, form: 'band' }]; },
+        legend: function (S) { return [{ name: 'the recording', color: S.C.ink, form: 'line' }, { name: 'posterior predictive, median and 5\u201395 %', color: S.C.accent, form: 'band' }, { name: 'prior predictive, 5\u201395 %', color: S.C.muted, form: 'band' }]; },
         draw: function (ctx, r, S, Dr) { var Q = S.results.ppc, C = S.C, hits = [], wl = r.w >= 640 ? r.w * 0.5 : r.w, ts = Q.rec.map(function (v, i) { return D.tw * Q.k + (i + 0.5) * D.dt; });
           var hiY = Math.max(Math.max.apply(null, Q.rec), Math.max.apply(null, Q.band[2]), Math.max.apply(null, Q.pband[2])) * 1.06, ph = r.w >= 640 ? r.h : r.h * 0.5;
           var p = Dr.plot({ x: r.x, y: r.y, w: wl, h: ph }, { left: 48 }), A = Dr.axes(ctx, p, { x: { lo: ts[0] - D.dt / 2, hi: ts[ts.length - 1] + D.dt / 2, name: 'time', unit: 's' }, y: { lo: 0, hi: hiY, name: 'IFR', unit: 'spikes per bin per electrode' } }, S);
           function band(lo, hi, col, al) { ctx.save(); ctx.fillStyle = col; ctx.globalAlpha = al; ctx.beginPath(); ts.forEach(function (t, i) { var x = A.sx(t), y = A.sy(hi[i]); if (i) ctx.lineTo(x, y); else ctx.moveTo(x, y); }); for (var i = ts.length - 1; i >= 0; i--) ctx.lineTo(A.sx(ts[i]), A.sy(lo[i])); ctx.closePath(); ctx.fill(); ctx.restore(); }
           function line(ys, col, wd) { ctx.save(); ctx.strokeStyle = col; ctx.lineWidth = wd; ctx.beginPath(); ts.forEach(function (t, i) { var x = A.sx(t), y = A.sy(ys[i]); if (i) ctx.lineTo(x, y); else ctx.moveTo(x, y); }); ctx.stroke(); ctx.restore(); }
-          band(Q.pband[0], Q.pband[2], C.muted, 0.22); band(Q.band[0], Q.band[2], C.accent, 0.3); line(Q.band[1], C.accent, 1.2); line(Q.rec, C.ink, 1.5);
+          band(Q.pband[0], Q.pband[2], C.accent, 0.12); band(Q.band[0], Q.band[2], C.accent, 0.3); line(Q.band[1], C.accent, 1.2); line(Q.rec, C.ink, 1.5);
           for (var i = 0; i < ts.length; i += 8) hits.push({ x0: A.sx(ts[i]) - 3, x1: A.sx(ts[Math.min(ts.length - 1, i + 7)]) + 3, y0: p.y, y1: p.y + p.h, id: 't' + i, text: ts[i].toFixed(2) + ' s: the recording ' + Q.rec[i].toFixed(3) + '; simulated ' + Q.band[0][i].toFixed(3) + ' to ' + Q.band[2][i].toFixed(3) + ' (median ' + Q.band[1][i].toFixed(3) + ')' });
           // the summary features: the simulated distribution (posterior predictive), the prior predictive, the recording's value
-          var names = [['Firing rate', 'Hz'], ['Burst rate', 'bursts per minute'], ['Variability of the intervals (CV)', ''], ['Peak IFR', 'spikes per bin per electrode']];
+          var names = [['firing rate', 'Hz'], ['burst rate', 'bursts per minute'], ['variability of the intervals (CV)', ''], ['peak IFR', 'spikes per bin per electrode']];
           var area = r.w >= 640 ? { x: r.x + wl + 8, y: r.y, w: r.w - wl - 8, h: r.h } : { x: r.x, y: r.y + ph, w: r.w, h: r.h - ph }, cells = Dr.multiples(area, 4, 200, Math.min(110, Math.floor(area.h / 4)));
           names.forEach(function (nmq, fi) { var c = cells[fi], sim = Q.postF.map(function (f) { return f[fi]; }).filter(function (v) { return v !== null; }), pri = Q.priorF.map(function (f) { return f[fi]; }).filter(function (v) { return v !== null; }), rv = Q.recF[fi];
             var all = sim.concat(pri).concat(rv === null ? [] : [rv]), lo = Math.min.apply(null, all), hi = Math.max.apply(null, all); if (!(hi > lo)) hi = lo + 1; var nb = 16, w0 = (hi - lo) / nb;
@@ -454,11 +449,10 @@ function kitLayout(kit) {
             var pv = Q.p[fi], flagged = pv !== null && pv < Q.alpha;
             if (rv !== null) { ctx.save(); ctx.strokeStyle = flagged ? C.flag : C.ink; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(Ac.sx(rv), pc.y); ctx.lineTo(Ac.sx(rv), pc.y + pc.h); ctx.stroke(); ctx.restore(); }
             text(ctx, 'tail p ' + (pv === null ? 'n/a' : pv.toFixed(3)), pc.x + pc.w, c.y + 9, { font: Dr.mono(10), col: flagged ? C.flag : C.muted, align: 'right' });
-            if (flagged) flagGlyph(ctx, pc.x + pc.w - 74, c.y + 9, C.flag);
             hits.push({ x0: c.x, x1: c.x + c.w, y0: c.y, y1: c.y + c.h, id: 'f' + fi, text: nmq[0] + ': the recording ' + (rv === null ? 'undefined (fewer than three bursts)' : sig(rv) + (nmq[1] ? ' ' + nmq[1] : '')) + '; simulated median ' + sig(K.quantileS(K.sorted(sim), 0.5)) + ' (n = ' + sim.length + '); tail probability ' + (pv === null ? 'n/a' : pv.toFixed(3)) + (flagged ? ': flagged, below ' + Q.alpha : '') }); });
           return hits; },
         info: { result: function (S) { var Q = S.results.ppc, names = ['firing rate', 'burst rate', 'variability of the intervals', 'peak IFR'], bad = Q.p.map(function (p, i) { return p !== null && p < Q.alpha ? names[i] : null; }).filter(Boolean);
-            return 'At window ' + (Q.k + 1) + ' of subregion ' + (Q.c + 1) + ', with ' + Q.n + ' simulated windows: ' + (bad.length ? 'the recording lies in the tail for ' + bad.join(', ') + ' (tail probability below ' + Q.alpha + '): the posterior does not reproduce it.' : 'every feature of the recording lies within the simulated windows.'); },
+            return 'At window ' + (Q.k + 1) + ' of S' + (Q.c + 1) + ', with ' + Q.n + ' simulated windows: ' + (bad.length ? 'the recording lies in the tail for ' + bad.join(', ') + ' (tail probability below ' + Q.alpha + '): the posterior does not reproduce it.' : 'every feature of the recording lies within the simulated windows.'); },
           what: { plain: 'Simulate the network with parameters drawn from the posterior and compare what comes out with the recording: left, the recording\u2019s IFR over the band the simulations fill (the prior\u2019s simulations in grey, for scale); right, summary features of every simulated window with the recording\u2019s value marked and its tail probability. In this frame the simulations come from an illustrative generator of the frame\u2019s script, not from the simulator, at one reference window (window 8 of subregion 2).',
             formal: 'x^{(s)} ~ p_{sim}(x | theta^{(s)}), theta^{(s)} ~ q(theta | x_{w}), s = 1..n; per bin the 5 %, 50 % and 95 % quantiles of x^{(s)}; for a feature f, the tail probability p = min(1, 2 min(1 + #{f(x^{(s)}) <= f(x_{w})}, 1 + #{f(x^{(s)}) >= f(x_{w})}) / (1 + n)); flagged when p < alpha.' },
           read: ['The recording inside the band and every feature in the bulk: the posterior can reproduce the data; this is necessary, not proof of a correct posterior.', 'The recording outside the band, or a feature in the tail: a strong sign of trouble -- the simulator, the posterior or the data window is wrong.', 'The posterior band much narrower than the prior band: the data inform the simulated activity; equal widths: they barely do.'],

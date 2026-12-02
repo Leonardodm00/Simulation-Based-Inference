@@ -60,7 +60,7 @@ The generated data and the frame are not in the repository.
 - The steps fall in two groups, "Inference" (windows, draws, summaries, conditionals) and "Checks" (the gate, the
   predictive check). The recording stays a top-bar item: the data hold one recording, and the kit's subject chooser
   needs two or more.
-- Per-item flags (windows, features, networks) are a flag icon on the item with the reason in its hover and focus text.
+- Per-item flags (windows, features, networks; U9): the flagged item itself is drawn in the flag colour, no glyph; the reason is in its hover and focus text. Subregions are S1 to S4, the first four of the kit's nine colours (U10); windows are a muted band.
 - The posterior predictive check is made at one reference window (window 8 of subregion 2) from simulations stored by
   the script; it is a step of the HPC route only.
 - Local calibration is a nearest-neighbour stand-in for the local coverage test, experimental.
