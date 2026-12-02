@@ -156,6 +156,8 @@ sc-if,sc-for{display:contents}
 .kt-pr3{display:flex;gap:10px;font-family:@MONO@;font-size:10.5px;color:var(--muted);overflow:hidden}
 .kt-pr3 span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .kt-pk{flex:1;min-width:0;text-align:right}
+/* a long configuration key wraps (2026-12-02, (7)); it is never cut */
+.kt-pr3 .kt-pk{white-space:normal;overflow-wrap:anywhere;text-overflow:clip}
 .kt-grp{margin:12px 0 2px;font-size:11.5px;font-weight:var(--bold);color:var(--muted)}
 /* the Run panel (GD6) */
 .kt-rp{position:absolute;z-index:22;width:400px;overflow-y:auto;padding:0 14px 14px;background:var(--surface);border:1px solid var(--hair2);border-radius:6px;box-shadow:var(--shadow)}
@@ -254,3 +256,20 @@ sc-if,sc-for{display:contents}
 .kt a.kt-quiet{color:var(--muted)}
 .kt a.kt-quiet:hover{color:var(--ink)}
 .kt-calm *{transition:none!important;animation:none!important}
+/* the parts outside a kit layout (kit_parts.js, 2026-12-02 (7)): an ancestor carries `kt-tokens pal-<name>` */
+.kt-tokens{--sans:Lato,system-ui,sans-serif;--bold:700;font-family:var(--sans);font-size:13px;color:var(--ink);-webkit-font-smoothing:antialiased}
+.kt-tokens.font-lora{--sans:Lora,Georgia,serif;--bold:600}
+.kt-tokens .kt-pop,.kt-tokens .kt-set,.kt-tokens .kt-coach{font-size:13px}
+.kt-stico{cursor:default}
+button.kt-stico{cursor:pointer}
+.kt-problems .kt-dl:first-child{margin-top:4px}
+/* the parts' boxes measure as in a layout (border-box) without changing the page around them */
+.kt-pop,.kt-pop *,.kt-set,.kt-set *,.kt-coach,.kt-coach *,.kt-ring,.kt-btn,.kt-chip,.kt-seg,.kt-ib,.kt-probs,.kt-problems *,.kt-stepper,.kt-stepper *,.kt-route,.kt-dim,.kt-tour,.kt-tour *{box-sizing:border-box}
+.kt-field{display:inline-flex;flex-wrap:wrap;align-items:center;gap:4px 6px}
+.kt-field .kt-perr{flex-basis:100%}
+.kt-tokens .kt-top{background:var(--ground)}
+.kt-tokens a.kt-quiet{color:var(--muted)}
+.kt-tokens a.kt-quiet:hover{color:var(--ink)}
+.kt-seg{white-space:nowrap}
+.kt-row > .kt-route{flex:none;margin:0}
+.kt-row > .kt-route .kt-seg{flex:none;padding:0 10px}
