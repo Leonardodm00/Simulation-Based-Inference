@@ -162,6 +162,15 @@
    "expand": "fill",
    "is_interactive": true,
    "title": "Loading · version C · the colours of A, slightly blurred"
+  },
+  "Waves-Demo.dc.html": {
+   "x": 4560,
+   "y": 4620,
+   "w": 1440,
+   "h": 520,
+   "expand": "fill",
+   "is_interactive": true,
+   "title": "Waves behind the steps · a stand-in for the front page’s flow (preview, blurred version)"
   }
  },
  "order": [
@@ -181,7 +190,8 @@
   "Embeddings.dc.html",
   "Loading-A.dc.html",
   "Loading-B.dc.html",
-  "Loading-C.dc.html"
+  "Loading-C.dc.html",
+  "Waves-Demo.dc.html"
  ],
  "notes": {
   "title": {
@@ -215,9 +225,9 @@
   "loading": {
    "x": 0,
    "y": 4540,
-   "text": "The loading screen’s background, three versions to compare (first draft: density and brightness are being raised). The strip under each is a preview aid: palette, ground, logo, motion.",
+   "text": "The moving background. Left: the three first drafts behind the logo (not kept: the logo stays on a clean ground). Right: the blurred version as it will sit behind the front page’s steps, on a stand-in flow.",
    "kind": "title1",
-   "maxW": 4480
+   "maxW": 6000
   }
  },
  "designSystems": []

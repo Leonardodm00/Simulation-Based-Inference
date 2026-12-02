@@ -28,15 +28,35 @@ function kitDraw() {
     for (var d = 0; d <= 6; d++) { var x = step * Math.pow(10, d); if (Math.abs(x - Math.round(x)) < 1e-6 * Math.max(1, x)) return d; } return 6; };
   D.fmt = function (v, ticks) {
     var st = ticks && ticks.length > 1 ? Math.abs(ticks[1] - ticks[0]) : 0, mx = ticks && ticks.length ? Math.max.apply(null, ticks.map(Math.abs)) : Math.abs(v);
-    if (st > 0 && (st < 1e-3 || mx >= 1e6)) { var e = Math.floor(Math.log10(Math.max(mx, st))), dm = Math.min(4, D.decimals(st / Math.pow(10, e))); return v === 0 ? '0' : v.toExponential(dm).replace('e+', 'e'); }
-    var s = v.toFixed(st > 0 ? D.decimals(st) : (Math.abs(v) >= 100 || v === Math.round(v) ? 0 : 2)); return /^-0(\.0*)?$/.test(s) ? s.slice(1) : s;
+    if (st > 0 && (st < 1e-3 || mx >= 1e6)) { var e = Math.floor(Math.log10(Math.max(mx, st))), dm = Math.min(4, D.decimals(st / Math.pow(10, e))); return v === 0 ? '0' : v.toExponential(dm).replace('e+', 'e').replace(/-/g, '\u2212'); }
+    var s = v.toFixed(st > 0 ? D.decimals(st) : (Math.abs(v) >= 100 || v === Math.round(v) ? 0 : 2)); if (/^-0(\.0*)?$/.test(s)) s = s.slice(1); return s.replace(/^-/, '\u2212');
   };
+  // the ONE formatter of the frames (D-246 U7), exported to layouts as kit.fmt
+  D.fmtx = {
+    minus: function (s) { return String(s).replace(/(^|[\s(\[])-(?=\d)/g, '$1\u2212'); },
+    num: function (v, dec) { if (!isFinite(v)) return String(v); var s = Number(v).toFixed(dec === undefined ? D.decimals(Math.abs(v)) : dec); if (/^-0(\.0*)?$/.test(s)) s = s.slice(1); return s.replace(/^-/, '\u2212'); },
+    unit: function (u) { return String(u || '').replace(/(^|[^A-Za-z])u(?=[sVAm]\b|Hz\b)/g, '$1\u00b5').replace(/\bmicro/g, '\u00b5'); },
+    span: function (a, b, unit) { return D.fmtx.num(a, 2) + ' \u2013 ' + D.fmtx.num(b, 2) + (unit ? ' ' + D.fmtx.unit(unit) : ''); },
+    range: function (a, b, unit, dec) { return D.fmtx.num(a, dec) + ' \u2013 ' + D.fmtx.num(b, dec) + (unit ? ' ' + D.fmtx.unit(unit) : ''); },
+    pct: function (x, dec) { return D.fmtx.num(100 * x, dec === undefined ? 1 : dec) + ' %'; },
+    level: function (x) { return D.fmtx.num(100 * x, D.decimals(100 * x)) + ' %'; },
+    alpha: function (x) { return D.fmtx.num(x, Math.max(2, D.decimals(x))); },
+    axis: function (q, unit) { q = String(q || ''); if (/^[A-Z][a-z]/.test(q)) q = q.charAt(0).toLowerCase() + q.slice(1); return unit ? q + ', ' + D.fmtx.unit(unit) : q; }
+  };
+  // text with _{sub} and ^{sup}, drawn on a canvas as the information panels write it (U7); returns its width
+  D.rich = function (ctx, t, x, y, align) { var parts = [], re = /([_^])\{([^}]*)\}/g, m, last = 0; t = String(t);
+    while ((m = re.exec(t)) !== null) { if (m.index > last) parts.push([t.slice(last, m.index), 0]); parts.push([m[2], m[1] === '_' ? 1 : -1]); last = re.lastIndex; } if (last < t.length) parts.push([t.slice(last), 0]);
+    if (parts.length === 1 && !parts[0][1]) { ctx.textAlign = align || 'left'; ctx.fillText(t, x, y); return ctx.measureText(t).width; }
+    var f0 = ctx.font, px = parseFloat((/(\d+(\.\d+)?)px/.exec(f0) || [0, 11])[1]), small = f0.replace(/(\d+(\.\d+)?)px/, (px * 0.75).toFixed(1) + 'px'), w = 0;
+    parts.forEach(function (p) { ctx.font = p[1] ? small : f0; w += ctx.measureText(p[0]).width; }); var x0 = align === 'right' ? x - w : align === 'center' ? x - w / 2 : x; ctx.textAlign = 'left';
+    parts.forEach(function (p) { ctx.font = p[1] ? small : f0; ctx.fillText(p[0], x0, y + (p[1] > 0 ? px * 0.25 : p[1] < 0 ? -px * 0.35 : 0)); x0 += ctx.measureText(p[0]).width; }); ctx.font = f0; return w; };
+  D.flagged = function (S) { return S.C.flag; };
   // the plot rectangle inside r for axes with labels
   D.plot = function (r, o) { o = o || {}; return { x: r.x + (o.left || 46), y: r.y + (o.top || 20), w: Math.max(10, r.w - (o.left || 46) - (o.right || 12)), h: Math.max(10, r.h - (o.top || 20) - (o.bottom || 34)) }; };
   // axes: ax = { x: {lo, hi, name, unit, ticks?, log?, fmt?, labels?}, y: {...} }; returns {sx, sy}
   D.axes = function (ctx, p, ax, S) {
     var C = S.C, rec = { x: null, y: null };
-    function lab(a) { return a.unit ? a.name + ', ' + a.unit : a.name; }
+    function lab(a) { return D.fmtx.axis(a.name, a.unit); }
     var sx = function (v) { return ax.x.log ? p.x + (Math.log10(v) - Math.log10(ax.x.lo)) / (Math.log10(ax.x.hi) - Math.log10(ax.x.lo)) * p.w : p.x + (v - ax.x.lo) / (ax.x.hi - ax.x.lo) * p.w; };
     var sy = function (v) { return ax.y.log ? p.y + p.h - (Math.log10(v) - Math.log10(ax.y.lo)) / (Math.log10(ax.y.hi) - Math.log10(ax.y.lo)) * p.h : p.y + p.h - (v - ax.y.lo) / (ax.y.hi - ax.y.lo) * p.h; };
     ctx.save(); ctx.strokeStyle = C.line; ctx.lineWidth = 1; ctx.fillStyle = C.muted; ctx.font = D.mono(10);
@@ -45,14 +65,14 @@ function kitDraw() {
       ctx.textAlign = 'center'; ctx.textBaseline = 'top'; var lastR = -1e9, shown = [];
       xt.forEach(function (v, i) { var x = sx(v); if (x < p.x - 0.5 || x > p.x + p.w + 0.5) return; ctx.beginPath(); ctx.moveTo(x, p.y + p.h); ctx.lineTo(x, p.y + p.h + 4); ctx.stroke();
         var s = ax.x.labels ? ax.x.labels[i].t : (ax.x.fmt ? ax.x.fmt(v) : D.fmt(v, xt)), w = ctx.measureText(s).width; if (x - w / 2 < lastR + 4) return; ctx.fillText(s, x, p.y + p.h + 6); lastR = x + w / 2; shown.push(s); });
-      ctx.font = D.font(S, 10.5); ctx.textAlign = 'right'; ctx.fillText(lab(ax.x), p.x + p.w, p.y + p.h + 19);
+      ctx.font = D.font(S, 10.5); D.rich(ctx, lab(ax.x), p.x + p.w, p.y + p.h + 19, 'right');
       rec.x = { name: ax.x.name, unit: ax.x.unit || '', ticks: shown, line: true }; ctx.font = D.mono(10); }
     if (ax.y) { var yt = ax.y.ticks || (ax.y.log ? D.logTicks(ax.y.lo, ax.y.hi) : D.ticks(ax.y.lo, ax.y.hi, Math.max(3, Math.min(6, Math.floor(p.h / 34)))));
       ctx.beginPath(); ctx.moveTo(p.x - 0.5, p.y); ctx.lineTo(p.x - 0.5, p.y + p.h); ctx.stroke();
       ctx.textAlign = 'right'; ctx.textBaseline = 'middle'; var lastT = 1e9, shownY = [];
       yt.forEach(function (v) { var y = sy(v); if (y < p.y - 0.5 || y > p.y + p.h + 0.5) return; ctx.beginPath(); ctx.moveTo(p.x - 4, y); ctx.lineTo(p.x, y); ctx.stroke();
         if (y + 6 > lastT) return; var s = ax.y.fmt ? ax.y.fmt(v) : D.fmt(v, yt); ctx.fillText(s, p.x - 6, y); lastT = y - 6; shownY.push(s); });
-      ctx.font = D.font(S, 10.5); ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic'; ctx.fillText(lab(ax.y), p.x - 40 < 2 ? 2 : p.x - 40, p.y - 7);
+      ctx.font = D.font(S, 10.5); ctx.textBaseline = 'alphabetic'; D.rich(ctx, lab(ax.y), p.x - 40 < 2 ? 2 : p.x - 40, p.y - 7, 'left');
       rec.y = { name: ax.y.name, unit: ax.y.unit || '', ticks: shownY, line: true }; }
     ctx.restore();
     (ctx.kitAxes = ctx.kitAxes || []).push(rec);

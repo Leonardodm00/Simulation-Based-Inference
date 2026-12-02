@@ -190,7 +190,51 @@
     "#DEB193",
     "#AF7246",
     "#763B06"
-   ]
+   ],
+   "roles": {
+    "chosen": "#0F4454",
+    "recording": {
+     "culture_01": "#AD588F",
+     "culture_02": "#8C2C2F",
+     "culture_03": "#613C8D",
+     "culture_04": "#726803",
+     "culture_05": "#5078C7",
+     "culture_06": "#478D43"
+    },
+    "simulations": "#1992B4",
+    "bursts": "#47656E",
+    "subregion": [
+     "#0A87A8",
+     "#AF6609",
+     "#AD588F",
+     "#8C2C2F",
+     "#069486",
+     "#613C8D",
+     "#726803",
+     "#5078C7",
+     "#478D43"
+    ],
+    "window": "#47656E",
+    "flagged": "#A6461C",
+    "selection": "#0F4454",
+    "hover": "#0F4454"
+   },
+   "roleMeasures": {
+    "recordings": {
+     "minPair": 10.8,
+     "minPairCvd": 7.2,
+     "minAdjacentCvd": 16,
+     "minContrast": 3.85
+    },
+    "simulationsVsOthers": 5.8,
+    "burstsVsOthers": 5.4,
+    "subregions": {
+     "minPair": 7.5,
+     "minPairCvd": 2.1,
+     "minAdjacentCvd": 14.9,
+     "minContrast": 3.55
+    }
+   }
   },
   "teal": {
    "dark": false,
@@ -381,7 +425,51 @@
     "#DEB193",
     "#AF7246",
     "#763B06"
-   ]
+   ],
+   "roles": {
+    "chosen": "#3F3838",
+    "recording": {
+     "culture_01": "#079A94",
+     "culture_02": "#842D5C",
+     "culture_03": "#7F8002",
+     "culture_04": "#865400",
+     "culture_05": "#9262B3",
+     "culture_06": "#384B99"
+    },
+    "simulations": "#047671",
+    "bursts": "#81508C",
+    "subregion": [
+     "#079A94",
+     "#842D5C",
+     "#7F8002",
+     "#0886B0",
+     "#865400",
+     "#9262B3",
+     "#02642B",
+     "#384B99",
+     "#BB584A"
+    ],
+    "window": "#5F5A57",
+    "flagged": "#AE3F2C",
+    "selection": "#3F3838",
+    "hover": "#1A6B67"
+   },
+   "roleMeasures": {
+    "recordings": {
+     "minPair": 12.1,
+     "minPairCvd": 8.1,
+     "minAdjacentCvd": 8.8,
+     "minContrast": 3.28
+    },
+    "simulationsVsOthers": 6.4,
+    "burstsVsOthers": 4.3,
+    "subregions": {
+     "minPair": 8.4,
+     "minPairCvd": 0.3,
+     "minAdjacentCvd": 17.2,
+     "minContrast": 3.28
+    }
+   }
   },
   "rose": {
    "dark": true,
@@ -572,7 +660,51 @@
     "#5C371C",
     "#A3663A",
     "#F0995B"
-   ]
+   ],
+   "roles": {
+    "chosen": "#F4ECEC",
+    "recording": {
+     "culture_01": "#B14E4D",
+     "culture_02": "#D3873A",
+     "culture_03": "#02ACD4",
+     "culture_04": "#7E7305",
+     "culture_05": "#A44F86",
+     "culture_06": "#476FBD"
+    },
+    "simulations": "#D47F7B",
+    "bursts": "#6EB9BD",
+    "subregion": [
+     "#B14E4D",
+     "#D3873A",
+     "#02ACD4",
+     "#7E7305",
+     "#AB86DE",
+     "#A44F86",
+     "#68B063",
+     "#476FBD",
+     "#079486"
+    ],
+    "window": "#BBAAC0",
+    "flagged": "#ED9E59",
+    "selection": "#F4ECEC",
+    "hover": "#E9BCB9"
+   },
+   "roleMeasures": {
+    "recordings": {
+     "minPair": 8.9,
+     "minPairCvd": 4.9,
+     "minAdjacentCvd": 9.2,
+     "minContrast": 3.61
+    },
+    "simulationsVsOthers": 7.1,
+    "burstsVsOthers": 6.5,
+    "subregions": {
+     "minPair": 8.9,
+     "minPairCvd": 1.3,
+     "minAdjacentCvd": 13.6,
+     "minContrast": 3.61
+    }
+   }
   },
   "olive": {
    "dark": true,
@@ -763,7 +895,51 @@
     "#5C371C",
     "#A3663A",
     "#F0995B"
-   ]
+   ],
+   "roles": {
+    "chosen": "#ECE9E2",
+    "recording": {
+     "culture_01": "#687C04",
+     "culture_02": "#089CA3",
+     "culture_03": "#41A5E4",
+     "culture_04": "#AC4C6E",
+     "culture_05": "#6566BB",
+     "culture_06": "#3FB480"
+    },
+    "simulations": "#BDB7AB",
+    "bursts": "#78B4D1",
+    "subregion": [
+     "#687C04",
+     "#089CA3",
+     "#936906",
+     "#41A5E4",
+     "#AC4C6E",
+     "#BF7FCD",
+     "#DE7D5A",
+     "#6566BB",
+     "#3FB480"
+    ],
+    "window": "#BDB7AB",
+    "flagged": "#E27D60",
+    "selection": "#ECE9E2",
+    "hover": "#8A9A5B"
+   },
+   "roleMeasures": {
+    "recordings": {
+     "minPair": 10.3,
+     "minPairCvd": 8.9,
+     "minAdjacentCvd": 9.4,
+     "minContrast": 3.58
+    },
+    "simulationsVsOthers": 6.5,
+    "burstsVsOthers": 6.4,
+    "subregions": {
+     "minPair": 8.4,
+     "minPairCvd": 0.5,
+     "minAdjacentCvd": 15.8,
+     "minContrast": 3.58
+    }
+   }
   }
  }
 }

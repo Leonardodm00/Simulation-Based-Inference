@@ -22,7 +22,7 @@ function kitView(D) {
   V.revealMode = function (pa, spec) { var m = spec.revealMode || pa.reveal; return m === 'trail' || m === 'hide' ? 'trail' : 'shadow'; };
   V.defCam = function (dim, ax) { return { dim: dim, ax: (ax || [0, 1, 2]).slice(), z: 1, px: 0, py: 0, yaw: 0.62, pitch: 0.42 }; };
   V.isDefault = function (cam) { return Math.abs(cam.z - 1) < 1e-6 && !cam.px && !cam.py && Math.abs(cam.yaw - 0.62) < 1e-6 && Math.abs(cam.pitch - 0.42) < 1e-6; };
-  V.axisName = function (spec, i) { var h = spec.held && spec.held[i]; return (spec.comps[i] || ('component ' + (i + 1))) + (typeof h === 'number' ? ' \u00b7 ' + (100 * h).toFixed(h < 0.1 ? 1 : 0) + ' %' : ''); };
+  V.axisName = function (spec, i) { var h = spec.held && spec.held[i]; return (spec.comps[i] || ('component ' + (i + 1))) + (typeof h === 'number' ? ' \u00b7 ' + (100 * h).toFixed(1) + ' %' : ''); };
   // the range of each component over the points and the paths (the simulated density may reach past it: it is clipped)
   function ranges(spec) {
     var k = ek(spec) + ':r'; if (cache[k]) return cache[k];

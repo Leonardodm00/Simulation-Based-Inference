@@ -15,6 +15,39 @@
    "audit": true
   },
   {
+   "name": "pre-encoder",
+   "screenshot": true,
+   "audit": true,
+   "eval": "window.__dc.inst._applyPreset('encoder')"
+  },
+  {
+   "name": "pre-dim1",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:dim-embedding-1"
+  },
+  {
+   "name": "pre-dim3",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:dim-embedding-3"
+  },
+  {
+   "click": "tour:dim-embedding-2"
+  },
+  {
+   "name": "pre-params",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:params-embedding"
+  },
+  {
+   "key": "Escape"
+  },
+  {
+   "eval": "window.__dc.inst._applyPreset('overview')"
+  },
+  {
    "name": "running",
    "screenshot": true,
    "audit": true,
@@ -206,6 +239,15 @@
    "screenshot": true,
    "audit": true,
    "eval": "window.__dc.inst._applyPreset('networks')"
+  },
+  {
+   "name": "info-nosources",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:info-curves"
+  },
+  {
+   "key": "Escape"
   },
   {
    "name": "encoder-all",

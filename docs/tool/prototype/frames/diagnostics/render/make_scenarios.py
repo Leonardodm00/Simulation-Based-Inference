@@ -26,7 +26,11 @@ ESC = {'key': 'Escape'}
 FIRST = {'guided': 'coverage', 'standard': 'sbcgrid', 'expert': 'recovery', 'author': 'spectrum'}
 for L in ('guided', 'standard', 'expert', 'author'):
     p = FIRST[L]
-    steps = [S('rest'),
+    steps = [S('rest')]
+    if L != 'guided':   # the embedding before any run, in 1D, 2D and 3D (the kit's view; no logged copy)
+        steps += [S('pre-encoder', eval="%s._applyPreset('encoder')" % I), S('pre-dim1', click='tour:dim-embedding-1'), S('pre-dim3', click='tour:dim-embedding-3'),
+                  {'click': 'tour:dim-embedding-2'}, S('pre-params', click='tour:params-embedding'), ESC, {'eval': "%s._applyPreset('overview')" % I}]
+    steps += [
              S('running', eval=FREEZE, wait=600), {'eval': THAW},
              S('ran', click='tour:run-go', waitMax=30000),
              S('info', click='tour:info-' + p), ESC,
@@ -47,7 +51,7 @@ for L in ('guided', 'standard', 'expert', 'author'):
         steps += [S('encoder', eval="%s._applyPreset('encoder')" % I), S('dim1', click='tour:dim-embedding-1'), S('dim3', click='tour:dim-embedding-3'),
                   S('by-param', eval="%s.setState({more:{embedding:{by:'param'}}})" % I), S('param-list', click='tour:tool-embedding-params')]
     if L in ('expert', 'author'):
-        steps += [S('networks', eval="%s._applyPreset('networks')" % I), S('encoder-all', eval="%s._applyPreset('encoder-all')" % I)]
+        steps += [S('networks', eval="%s._applyPreset('networks')" % I), S('info-nosources', click='tour:info-curves'), ESC, S('encoder-all', eval="%s._applyPreset('encoder-all')" % I)]
     if L != 'guided':
         steps += [S('calibration', eval="%s._applyPreset('calibration')" % I), S('accuracy', eval="%s._applyPreset('accuracy')" % I)]
     json.dump({'frame': FRAME, 'sizes': ['1440x900', '1280x800', '1100x760'], 'props': {'layer': L}, 'steps': steps}, open(HERE + 'sc_%s.json' % L, 'w'), indent=1)

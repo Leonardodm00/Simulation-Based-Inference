@@ -61,18 +61,21 @@ ICONS = {
     'RUN': 'M6 4.5l9 5.5-9 5.5z',
     'WARN': ICON16 % 'M8 2.6l5.9 10.4H2.1z M8 6.6v3 M8 11.3v.05',
 }
+SEG = ('<sc-for list="{{ %s }}" as="%s" hint-placeholder-count="1"><sc-if value="{{ %s.pl }}" hint-placeholder-val="{{ true }}">{{ %s.t }}</sc-if>'
+       '<sc-if value="{{ %s.sub }}" hint-placeholder-val="{{ false }}"><sub>{{ %s.t }}</sub></sc-if><sc-if value="{{ %s.sup }}" hint-placeholder-val="{{ false }}"><sup>{{ %s.t }}</sup></sc-if></sc-for>')
 PROWS = ('<sc-for list="{{ %s }}" as="pr" hint-placeholder-count="2"><div class="kt-prow" id="{{ pr.domId }}" data-tour="{{ pr.tour }}">'
-         '<div class="kt-pr1"><span class="kt-pn"><i class="kt-dot" style="visibility: {{ pr.markVis }}" title="Differs from the default"></i>{{ pr.name }}</span><span class="kt-pv">{{ pr.valText }}</span></div>'
-         '<div class="kt-pr2"><sc-if value="{{ pr.isSlider }}" hint-placeholder-val="{{ true }}"><input type="range" class="kt-range" aria-label="{{ pr.name }}" min="{{ pr.min }}" max="{{ pr.max }}" step="{{ pr.step }}" value="{{ pr.value }}" disabled="{{ pr.dis }}" onChange="{{ pr.onRange }}"></sc-if>'
+         '<div class="kt-pr1"><span class="kt-pn"><i class="kt-dot" style="visibility: {{ pr.markVis }}" title="Differs from the default"></i>{{ pr.name }}<sc-if value="{{ pr.exOn }}" hint-placeholder-val="{{ false }}"><button type="button" class="kt-ib kt-exi" data-tour="{{ pr.exTour }}" aria-label="{{ pr.exAria }}" title="{{ pr.exAria }}" aria-pressed="{{ pr.exPressed }}" onClick="{{ pr.exToggle }}">' + ICONS['INFO'] + '</button></sc-if></span><span class="kt-pv">{{ pr.valText }}</span></div>'
+         '<sc-if value="{{ pr.exShow }}" hint-placeholder-val="{{ false }}"><div class="kt-exbox" role="note"><sc-for list="{{ pr.exSecs }}" as="xs" hint-placeholder-count="1"><p class="kt-dl">{{ xs.head }}</p><p class="kt-dp">' + (SEG % (('xs.segs', 'xg') + ('xg',) * 6)) + '</p></sc-for></div></sc-if>'
+         '<sc-if value="{{ pr.notFixed }}" hint-placeholder-val="{{ true }}"><div class="kt-pr2"><sc-if value="{{ pr.isSlider }}" hint-placeholder-val="{{ true }}"><input type="range" class="kt-range" aria-label="{{ pr.name }}" min="{{ pr.min }}" max="{{ pr.max }}" step="{{ pr.step }}" value="{{ pr.value }}" disabled="{{ pr.dis }}" onChange="{{ pr.onRange }}"></sc-if>'
          '<sc-if value="{{ pr.isNumChips }}" hint-placeholder-val="{{ false }}"><div class="kt-row kt-grow"><sc-for list="{{ pr.opts }}" as="pn" hint-placeholder-count="3"><button type="button" class="kt-chip" aria-pressed="{{ pn.on }}" disabled="{{ pr.dis }}" onClick="{{ pn.pick }}">{{ pn.label }}</button></sc-for></div></sc-if>'
          '<sc-if value="{{ pr.isNum }}" hint-placeholder-val="{{ true }}"><input class="kt-num" aria-label="{{ pr.numAria }}" aria-invalid="{{ pr.hasErr }}" aria-describedby="{{ pr.errId }}" value="{{ pr.numText }}" disabled="{{ pr.dis }}" onChange="{{ pr.onNumType }}" onKeyDown="{{ pr.onNumKey }}" onBlur="{{ pr.onNumCommit }}"></sc-if>'
          '<sc-if value="{{ pr.isChoice }}" hint-placeholder-val="{{ false }}"><div class="kt-row"><sc-for list="{{ pr.opts }}" as="po" hint-placeholder-count="2"><button type="button" class="kt-chip" aria-pressed="{{ po.on }}" disabled="{{ pr.dis }}" onClick="{{ po.pick }}">{{ po.label }}</button></sc-for></div></sc-if>'
          '<sc-if value="{{ pr.isIds }}" hint-placeholder-val="{{ false }}"><button type="button" class="kt-btn kt-sm" disabled="{{ pr.idsClearDis }}" onClick="{{ pr.idsClear }}">Clear</button></sc-if>'
          '<sc-if value="{{ pr.isBool }}" hint-placeholder-val="{{ false }}"><button type="button" class="kt-chip" aria-pressed="{{ pr.boolOn }}" disabled="{{ pr.dis }}" onClick="{{ pr.toggle }}">{{ pr.boolLabel }}</button></sc-if></div>'
+         '</sc-if>'
          '<sc-if value="{{ pr.hasErr }}" hint-placeholder-val="{{ false }}"><p class="kt-perr" id="{{ pr.errId }}" role="alert">{{ pr.err }}</p></sc-if>'
-         '<div class="kt-pr3"><span>default {{ pr.defText }}</span><span class="kt-pk" title="{{ pr.key }}">{{ pr.key }}</span></div></div></sc-for>')
-SEG = ('<sc-for list="{{ %s }}" as="%s" hint-placeholder-count="1"><sc-if value="{{ %s.pl }}" hint-placeholder-val="{{ true }}">{{ %s.t }}</sc-if>'
-       '<sc-if value="{{ %s.sub }}" hint-placeholder-val="{{ false }}"><sub>{{ %s.t }}</sub></sc-if><sc-if value="{{ %s.sup }}" hint-placeholder-val="{{ false }}"><sup>{{ %s.t }}</sup></sc-if></sc-for>')
+         '<div class="kt-pr3"><sc-if value="{{ pr.notFixed }}" hint-placeholder-val="{{ true }}"><span>default {{ pr.defText }}</span></sc-if><sc-if value="{{ pr.isFixed }}" hint-placeholder-val="{{ false }}"><span class="kt-fixed" title="{{ pr.fixedWhy }}">fixed</span></sc-if><span class="kt-pk" title="{{ pr.key }}">{{ pr.key }}</span></div></div></sc-for>')
+
 
 
 def markup():
@@ -86,6 +89,41 @@ def markup():
     return m
 
 
+def kit_commit():
+    """U2: the kit's commit short id (the last commit that touched this folder), '+' when the folder has changes not committed."""
+    import subprocess
+    try:
+        h = subprocess.run(['git', '-C', KIT, 'log', '-1', '--format=%h', '--', '.'], capture_output=True, text=True).stdout.strip()
+        d = subprocess.run(['git', '-C', KIT, 'status', '--porcelain', '--', '.'], capture_output=True, text=True).stdout.strip()
+        return (h or 'unknown') + ('+' if d else '')
+    except Exception:
+        return 'unknown'
+
+
+def illustrative_project():
+    """U4: the ONE illustrative content of the frames (illustrative_project.json)."""
+    return json.load(open(KIT + 'illustrative_project.json', encoding='utf8'))
+
+
+def subject_options(ids=None):
+    """The subject chooser's options from the illustrative project: [{id, name, batch}], all recordings or those named."""
+    P = illustrative_project()
+    out = [{'id': r['id'], 'name': r['id'], 'batch': b['label']} for b in P['batches'] for r in b['recordings']]
+    return [o for o in out if ids is None or o['id'] in ids]
+
+
+def explain_db():
+    """U13: the shared explanations (shared/explain_stub.json, then frames/texts/explain.json where it holds an id)."""
+    stub = json.load(open(SHARED + 'explain_stub.json', encoding='utf8'))
+    db = {'params': dict(stub.get('params', {})), 'names': dict(stub.get('names', {}))}
+    tx = os.path.join(os.path.dirname(SHARED.rstrip('/')), 'texts', 'explain.json')
+    if os.path.isfile(tx):
+        t = json.load(open(tx, encoding='utf8'))
+        db['params'].update(t.get('params', {}))
+        db['names'].update(t.get('names', {}))
+    return db
+
+
 def placeholder_model(n=None):
     """The ONE placeholder model of the frames (placeholder_model.json; D-241): every layout shows these names. A layout
     with fewer parameters takes the first n."""
@@ -95,7 +133,9 @@ def placeholder_model(n=None):
 
 
 def script(layout_js, data, tours):
-    parts = ['var KIT_PALS = %s;' % jdump(json.load(open(SHARED + 'palettes.json', encoding='utf8'))),
+    parts = ['var KIT_COMMIT = %s;' % jdump(kit_commit()), 'var KIT_PROJECT = %s;' % jdump(illustrative_project()), 'var KIT_EXPLAIN = %s;' % jdump(explain_db()),
+             strip_module(read(SHARED + 'explain_rt.js')),
+             'var KIT_PALS = %s;' % jdump(json.load(open(SHARED + 'palettes.json', encoding='utf8'))),
              'var KIT_COLORS = %s;' % jdump(json.load(open(KIT + 'kit_colors.json', encoding='utf8'))),
              'var KIT_ARRS = %s;' % jdump(json.load(open(SHARED + 'arrangements.json', encoding='utf8'))),
              'var KIT_TOURS = %s;' % jdump(tours or {'tours': []}),

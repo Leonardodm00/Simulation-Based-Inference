@@ -26,6 +26,10 @@
    "waitMax": 30000
   },
   {
+   "name": "timing",
+   "eval": "(function(){var c=window.__dc.inst,t0=performance.now();c._compute('rates','local');var t1=performance.now();c._compute('pca','local');var t2=performance.now();return {rates_ms:Math.round(t1-t0),pca_ms:Math.round(t2-t1),cbErr:(c._cbErr||[]).length}})()"
+  },
+  {
    "name": "picker",
    "screenshot": true,
    "audit": true,
@@ -35,7 +39,7 @@
    "name": "picker-regions",
    "screenshot": true,
    "audit": true,
-   "click": "tour:tool-elec-pick-regions"
+   "click": "tour:tool-picker-regions"
   },
   {
    "name": "picker-sub2",
@@ -48,6 +52,33 @@
   },
   {
    "key": "Escape"
+  },
+  {
+   "name": "selection-shared",
+   "screenshot": true,
+   "audit": true,
+   "eval": "window.__dc.inst._applyPreset('overview')"
+  },
+  {
+   "name": "picker-loadings",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:tool-loadings-pick"
+  },
+  {
+   "key": "Escape"
+  },
+  {
+   "key": "Escape"
+  },
+  {
+   "name": "activity-selection",
+   "screenshot": true,
+   "audit": true,
+   "eval": "window.__dc.inst._applyPreset('playback')"
+  },
+  {
+   "eval": "window.__dc.inst._applyPreset('overview')"
   },
   {
    "eval": "window.__dc.inst.kitSelect([],'set')"
@@ -183,6 +214,24 @@
    "screenshot": true,
    "audit": true,
    "eval": "(function(){var c=window.__dc.inst;c.kitSetTime(10,17.5,'move');c.setState({play:14.3,more:{play:{tail:5}}});return 1})()"
+  },
+  {
+   "name": "play-trail",
+   "screenshot": true,
+   "audit": true,
+   "eval": "(function(){var c=window.__dc.inst;c.setState({more:{play:{tail:2,reveal:'trail'}},play:14.25,scrubbed:true});return 1})()"
+  },
+  {
+   "name": "play-trail-t16.9",
+   "screenshot": true,
+   "audit": true,
+   "eval": "window.__dc.inst.setState({play:16.9})"
+  },
+  {
+   "name": "speed-2x",
+   "screenshot": true,
+   "audit": true,
+   "eval": "window.__dc.inst.setState({speed:2,more:{play:{tail:1,reveal:'shadow'}}})"
   },
   {
    "name": "play-2d",
@@ -339,6 +388,10 @@
    "audit": true,
    "click": "tour:run-go",
    "waitMax": 30000
+  },
+  {
+   "name": "cberr",
+   "eval": "(function(){var c=window.__dc.inst;return {cbErr:(c._cbErr||[]).slice(0,5)}})()"
   }
  ]
 }

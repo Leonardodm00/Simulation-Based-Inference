@@ -259,17 +259,12 @@ def encoder_of(S):
             'cls': S['cls'].tolist(), 'km': km.labels_.tolist(), 'ari': r5(cs['ari']), 'sil': r5(cs['silhouette']), 'picks': picks, 'nn': nn}
 
 
-# GD11 / D-241: the loaded model's own table of parameters (names, symbols, units, prior ranges). PLACEHOLDERS in the style
-# a simulator (brian) names its parameters: the real table is in the simulator's registry, not in this repository. The
-# frame reads them from the model object only. The illustrative posterior lives in the unit box; a value u is shown as
-# lo + u (hi - lo).
-_PN = [('g_AMPA', 'g_{AMPA}', 'nS', 0.1, 2.0), ('g_NMDA', 'g_{NMDA}', 'nS', 0.05, 1.0), ('g_GABA', 'g_{GABA}', 'nS', 0.1, 3.0), ('tau_AMPA', 'tau_{AMPA}', 'ms', 1.0, 5.0),
-       ('tau_NMDA', 'tau_{NMDA}', 'ms', 50.0, 150.0), ('tau_GABA', 'tau_{GABA}', 'ms', 3.0, 15.0), ('tau_m', 'tau_{m}', 'ms', 5.0, 40.0), ('V_th', 'V_{th}', 'mV', -60.0, -40.0),
-       ('V_reset', 'V_{reset}', 'mV', -75.0, -55.0), ('E_L', 'E_{L}', 'mV', -80.0, -60.0), ('t_ref', 't_{ref}', 'ms', 1.0, 5.0), ('I_ext', 'I_{ext}', 'pA', 0.0, 200.0),
-       ('sigma_noise', 'sigma_{noise}', 'mV', 0.5, 5.0), ('rate_bg', 'nu_{bg}', 'Hz', 0.5, 10.0), ('w_ee', 'w_{ee}', 'nS', 0.0, 1.5), ('w_ei', 'w_{ei}', 'nS', 0.0, 1.5),
-       ('w_ie', 'w_{ie}', 'nS', 0.0, 3.0), ('p_conn', 'p_{conn}', '', 0.02, 0.3), ('U_stp', 'U_{stp}', '', 0.05, 0.6), ('tau_rec', 'tau_{rec}', 'ms', 100.0, 1000.0),
-       ('tau_fac', 'tau_{fac}', 'ms', 10.0, 500.0), ('g_AHP', 'g_{AHP}', 'nS', 0.0, 1.0), ('tau_AHP', 'tau_{AHP}', 'ms', 50.0, 500.0)]
-MODEL = {'name': 'cortical_9el_v2', 'placeholder': True, 'parameters': [{'id': a, 'name': a, 'symbol': b, 'unit': u, 'range': [lo, hi]} for a, b, u, lo, hi in _PN]}
+# GD11 / D-241 / U4: the loaded model's table of parameters is the frames' ONE placeholder model, read from the kit
+# (shared/kit/placeholder_model.json, copied from this layout's former table: the check asserts the names did not change).
+# The illustrative posterior lives in the unit box; a value u is shown as lo + u (hi - lo).
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'shared', 'kit'))
+import kit_build  # noqa: E402
+MODEL = kit_build.placeholder_model()
 assert len(MODEL['parameters']) == P
 # D-239: the model's card and file, the front page's old Model window's example values (viewer/gen3.py at 76e8c0d);
 # "Infers" names this model's table

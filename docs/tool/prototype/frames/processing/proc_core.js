@@ -8,7 +8,7 @@
 // span, the PROPOSED band-pass and reference, the PROPOSED upper firing-rate threshold, the counts on a range of the
 // code's bins, and the compliance with the simulated bank (the code's check ported, and the proposed ones).
 // Checked against scipy.signal, SpikeInterface, numpy / scipy.ndimage and the real code by bench_ref.py and
-// bench_check.js. No "{{" and no closing script tag may appear in this file.
+// bench_check.js. No double opening brace and no closing script tag may appear in this file.
 function procCore(P) {
   // ------------------------------------------------------------------ illustrative raw voltage, any span
   // Counter-based: the sample i of electrode e is the same whatever span is asked for, so a span, its neighbour and

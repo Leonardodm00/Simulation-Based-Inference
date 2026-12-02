@@ -1772,3 +1772,53 @@ sources must change. The model builder and the front page take every rule that d
    stops while the page is hidden and while a window covers the flow.
 5. The opening (the logo, then the workflow) is unchanged, with its clean ground; the waves appear with the
    flow.
+
+## One background from the logo to the front page (D-249, the user, 2026-12-02 18:29) -- binding; it REPLACES V17 as amended and V16.7
+
+### V18 -- the opening: the loading screen, the transition, the front page, on one background of waves
+1. One background. The waves (the module `frames/loading/waves.js`) fill the WHOLE page: one canvas behind
+   everything, at the page's own size (the front page's boards and any viewport), from the first frame of
+   the loading screen to the front page in use. It is never unmounted or restarted between the two: the same
+   surface, the same clock.
+2. Stage 1, loading: the waves SHARP, the logo's animation in front of them as today, the waves thinned
+   where the logo stands (the one quiet region that exists: the wave has "holes" there). Two variants are
+   built for the user to choose between, as before: A (full colour) and B (paler); nothing else differs.
+3. Stage 2, the transition (the heart of it; "as smooth and natural as possible"): from the logo's LAST form
+   (its final cloud of points) every point of the logo leaves and becomes a dot of the wave. Each point is
+   assigned one missing dot of the wave (a place in the thinned region, then the nearest free places of the
+   sheet), travels to it along a smooth path, and on the way takes that dot's SIZE and COLOUR and opacity;
+   it arrives ON the moving wave (its target moves with the sheet during the flight) and from then on IS
+   that dot. The assignment is one-to-one and spreads the points so that the holes fill evenly; points do
+   not cross in bunches, do not stop together and do not pop: staggered starts, eased speeds, a slight
+   curl in the paths as of something carried by the same flow. When the last point has landed the quiet
+   region is closed: the wave is whole, with no trace of where the logo stood. The word "sbitool" fades
+   during the first third. Duration of the order of 2 to 3.5 s. With motion off: a cross-fade from the
+   logo to the whole wave, no flight.
+4. Stage 3, the front page appears over the same background: the page's content fades and settles in (top
+   bar, the flow of steps) while the background goes from sharp to BLURRED (a rack of focus over about a
+   second) and stays so. From then on the waves move slowly as before.
+5. No halo. On the front page there is NO local dimming, thinning, shading or gradient of the waves around
+   circles, names or anything else (no quiet zones). Legibility comes only from what is done to the WHOLE
+   background alike -- the blur (stronger than version C's if needed) and, if needed, ONE uniform veil of
+   the page's ground over the waves -- and from the page's own elements: the circles are filled opaque with
+   the page's ground, and text keeps a WCAG contrast of at least 4.5 : 1 against the WORST pixel behind it
+   at any instant (measured with `Waves.behind` at ten instants; 7 : 1 is the target for the steps' names).
+   The veil and the blur are constants at the top of the module, and the report gives the measured
+   contrasts for each palette. If 4.5 : 1 cannot be had without making the waves invisible, stop and report
+   with pictures of the trade-off: do not bring the halos back.
+6. The windows that open on the front page (a step's window, menus, dialogs) are opaque surfaces over the
+   background, as now; the background keeps moving under them unless covered whole (then it pauses).
+7. Motion off or `prefers-reduced-motion`: one still frame of the waves throughout, cross-fades in place of
+   the flight and of the rack of focus.
+8. The module's interface grows: `ground: 'page'`, full-page mounting, `setFocus(blurPx, veil, ms)` for the
+   rack of focus, `quiet` used ONLY for the logo's region in stage 1 and closed by `absorb(points, opts)`
+   -> a promise resolved when the last point has landed (`points`: the logo's final cloud as [{x, y, r,
+   color, alpha}] in css px of the canvas), `setTime` for stable pictures of any instant of the sequence.
+   A demo frame `Opening-Demo.dc.html` at the front page's dimensions plays the three stages on a stand-in
+   page (with the real logo's data, read-only), with a preview aid: palette, variant A / B, replay, a
+   scrubber over the sequence, motion.
+9. Cost: the whole page at 1440 x 900 under about 8 ms per frame in headless Chrome during the transition
+   and under about 6 ms afterwards (the far, faint dots may be drawn at half rate); measured and reported.
+10. The front page (`viewer/`) then replaces its opening (logo alone, then the workflow) by this sequence,
+    with the canvas `page-bg` in place of `flow-bg`; its checks: one canvas from the first frame to the
+    page in use; no quiet zone after the transition; the contrasts of point 5 on the real page.

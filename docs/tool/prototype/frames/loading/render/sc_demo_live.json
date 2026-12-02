@@ -1,0 +1,26 @@
+{
+ "frame": "/home/claude/work/frames_d232/load/Waves-Demo.dc.html",
+ "sizes": [
+  "1440x900"
+ ],
+ "steps": [
+  {
+   "name": "live0",
+   "wait": 1500
+  },
+  {
+   "name": "live1",
+   "wait": 4000,
+   "screenshot": true,
+   "eval": "window.__waves && window.__waves.perf()"
+  },
+  {
+   "name": "teal",
+   "props": {
+    "palette": "teal"
+   },
+   "wait": 3000,
+   "eval": "window.__waves && window.__waves.perf()"
+  }
+ ]
+}
