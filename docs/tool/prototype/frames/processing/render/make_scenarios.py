@@ -13,7 +13,7 @@ FRAME = sys.argv[1] if len(sys.argv) > 1 else '/home/claude/work/frames_d232/pro
 I = 'window.__dc.inst'
 ALL = "{filt:true,ref:true,det:true,win:true,rates:true,bursts:true,stats:true,hist:true}"
 FREEZE = "(function(){var c=%s;c._hostExtra={timer:{set:function(){return 0},clear:function(){}}};c.setState({runSel:%s},function(){c._runGo()});return 1})()" % (I, ALL)
-THAW = "(function(){var c=%s;c._hostExtra=null;['filt','ref','det','win','rates','bursts','stats','hist'].forEach(function(s){c._compute(s,'local')});c.setState({running:null});return 1})()" % I
+THAW = "(function(){var c=%s;c._hostExtra=null;c.setState({running:null,runSel:null});return 1})()" % I   # back to rest: the run below is a real click
 SEL = "%s.kitSelect(['e148','e149','e150','e196','e197','e198','e244','e245','e246','e292','e293','e294'],'set')" % I
 
 
@@ -29,8 +29,8 @@ def esc():
 
 common = [
     S('rest'),
-    S('running', eval=FREEZE, wait=800), {'eval': THAW, 'wait': 4000},
-    S('ran', wait=1500),
+    S('running', eval=FREEZE, wait=800), {'eval': THAW, 'wait': 500},
+    S('ran', click='tour:run-go', waitMax=120000, wait=6000),
     S('info', click='tour:info-raster'), esc(),
     S('params', click='tour:params-raster'), esc(),
     S('more', click='tour:more-raster'), esc(),

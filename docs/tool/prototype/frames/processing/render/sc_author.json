@@ -22,14 +22,16 @@
    "wait": 800
   },
   {
-   "eval": "(function(){var c=window.__dc.inst;c._hostExtra=null;['filt','ref','det','win','rates','bursts','stats','hist'].forEach(function(s){c._compute(s,'local')});c.setState({running:null});return 1})()",
-   "wait": 4000
+   "eval": "(function(){var c=window.__dc.inst;c._hostExtra=null;c.setState({running:null,runSel:null});return 1})()",
+   "wait": 500
   },
   {
    "name": "ran",
    "screenshot": true,
    "audit": true,
-   "wait": 1500
+   "click": "tour:run-go",
+   "waitMax": 120000,
+   "wait": 6000
   },
   {
    "name": "info",
