@@ -1,0 +1,17 @@
+{
+ "_note": "The ONE illustrative content of the frames (D-246 U4): read by every frame (front page and model builder included) through kit_build.illustrative_project(); no frame writes example names of its own. Every path is an example path. A recording's id is its file name without extension; the layouts' recordings culture_01, culture_02, culture_03 belong to the labelled batch DIV21; the other batches list their first recordings by name. The model is the frames' one placeholder model (placeholder_model.json).",
+ "project": {"name": "cortical", "parent": "/home/you/sbi-projects"},
+ "recent": [{"name": "hippocampal_slices", "parent": "/home/you/sbi-projects"}, {"name": "organoids_2025", "parent": "/data/lab/projects"}],
+ "batches": [
+  {"label": "DIV21", "path": "/data/recordings/2026-03-12_cortex", "format": "HDF5 (.h5)", "n_recordings": 12, "n_cultures": 4,
+   "recordings": [{"id": "culture_01", "file": "culture_01.h5", "kind": "voltage"}, {"id": "culture_02", "file": "culture_02.h5", "kind": "voltage"}, {"id": "culture_03", "file": "culture_03.h5", "kind": "spike trains"}]},
+  {"label": "DIV28", "path": "/data/recordings/2026-04-02_cortex", "format": "HDF5 (.h5)", "n_recordings": 9, "n_cultures": 3,
+   "recordings": [{"id": "culture_04", "file": "culture_04.h5", "kind": "voltage"}, {"id": "culture_05", "file": "culture_05.h5", "kind": "voltage"}]},
+  {"label": "TTX", "path": "/data/recordings/2026-04-20_cortex_ttx", "format": "HDF5 (.h5)", "n_recordings": 6, "n_cultures": 2,
+   "recordings": [{"id": "culture_06", "file": "culture_06.h5", "kind": "voltage"}]}
+ ],
+ "more_batches": [{"path": "/data/recordings/2026-05-07_cortex", "n_recordings": 10, "n_cultures": 4, "format": "HDF5 (.h5)"}, {"path": "/data/recordings/2026-05-21_cortex_bicuculline", "n_recordings": 8, "n_cultures": 2, "format": "HDF5 (.h5)"}],
+ "banks": [{"label": "bank_v2", "path": "/data/simulations/cortical_v2", "campaigns": 12}, {"label": "bank_v3", "path": "/data/simulations/cortical_v3_inhibition", "campaigns": 8}],
+ "model": {"name": "cortical_9el_v2", "file": "/data/models/cortical_9el_v2.sbibundle"},
+ "export_set": "report_2026-06"
+}

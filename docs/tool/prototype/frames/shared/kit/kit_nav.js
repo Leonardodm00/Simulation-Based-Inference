@@ -34,9 +34,9 @@ function kitNav(D) {
     // the time axis: ticks and their values under the strip, the unit at the right end
     ctx.strokeStyle = C.line; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(g.x0, g.base + 0.5); ctx.lineTo(g.x1, g.base + 0.5); ctx.stroke();
     var tk = D.ticks(0, T, Math.max(3, Math.min(8, Math.floor((g.x1 - g.x0) / 80)))), shown = [], last = -1e9; ctx.font = D.mono(9.5); ctx.fillStyle = C.muted; ctx.textBaseline = 'top'; ctx.textAlign = 'center';
-    var unitW = ctx.measureText(o.unit || 's').width + 6;
+    var unitW = ctx.measureText('time, ' + (o.unit || 's')).width + 10;
     tk.forEach(function (t) { var x = X(t), s = D.fmt(t, tk), w = ctx.measureText(s).width; if (x - w / 2 < last + 6 || x + w / 2 > g.x1 - unitW || x - w / 2 < 0) return; ctx.fillText(s, x, g.base + 2); last = x + w / 2; shown.push(s); });
-    ctx.textAlign = 'right'; ctx.fillText(o.unit || 's', g.x1, g.base + 2);
+    ctx.textAlign = 'right'; ctx.font = D.font(S, 9.5); ctx.fillText('time, ' + (o.unit || 's'), g.x1, g.base + 2);
     ctx.restore();
     (ctx.kitAxes = ctx.kitAxes || []).push({ x: { name: 'time', unit: o.unit || 's', ticks: shown, line: true, nav: true }, y: null });
     out.g = g; out.a = a; out.b = b; return out;

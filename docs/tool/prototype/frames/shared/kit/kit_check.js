@@ -213,7 +213,7 @@ function all(F) {
   // every hole in a spread of states
   const states = [{}, { page: 'arrange' }, { page: 'tours' }, { layer: 'author', page: 'arrange' }, { route: 'hpc' }];
   states.forEach(s => { const c = F.mk(s); c.setState(Object.assign({}, s)); F.render(c, 'state ' + JSON.stringify(s)); c.setState({ rp: true }); F.render(c, 'run panel in ' + JSON.stringify(s)); });
-  (Lay.railPages || []).forEach(p => { const c = F.mk({}); c.setState({ page: p.id }); const R = F.render(c, 'page ' + p.id); need(R.rendered.has('page-' + p.id), 'GD1: the layout\'s page ' + p.id); });
+  (Lay.railPages || []).forEach(p => { const pg = p.kind || p.id, c = F.mk({}); c.setState({ page: pg }); const R = F.render(c, 'page ' + pg); need(R.rendered.has('page-' + pg), 'GD1: the layout\'s page ' + pg); });
   // the colour sets (GD9)
   const KC = c0._C(); for (let n = 2; n <= 12; n++) need(KC.cat(n).length === n && new Set(KC.cat(n)).size === n, 'GD9: ' + n + ' distinct colours');
   need(/^#/.test(KC.seq(0.5)) && /^#/.test(KC.div(0.5)), 'GD9: the ramps');
@@ -223,6 +223,7 @@ function all(F) {
   playback(F);
   review243(F);
   stepper(F);
+  uniform(F);
 }
 // ------------------------------------------------------------------ added 2026-12-02 (2): the contract's "GD2 / GD5 extended" and items 7 to 11
 function extended(F) {
@@ -300,7 +301,7 @@ function extended(F) {
     const q = cc._par((p.params || [])[0]); if (q) { cc._setParam(q.id, altOf(q)); need(cc._status(p.id).kind === 'stale', 'X8: stale after its parameter changed'); } });
   // (10) time as functions of the state; (11) the subject chooser, results per subject
   const sb = Lay.topbar && Lay.topbar.subject;
-  if (sb) { const cc = F.mk({}); const R = F.render(cc, 'subject'); need(R.rendered.has('subject-chooser') && R.v.subjOpts.length === sb.options.length, 'X11: the subject chooser in the top bar');
+  if (sb) { const cc = F.mk({}); const R = F.render(cc, 'subject'); need(R.rendered.has('subject-chooser') && [].concat(...R.v.subjGroups.map(g => g.opts)).length === sb.options.length, 'X11: the subject chooser in the top bar');
     need(cc._S().subject === sb.default, 'X11: S.subject'); cc._runGo(); cc._flush(); const steps0 = Object.keys(cc._results()).length; need(steps0 > 0, 'X11: results for the first subject');
     const T0 = cc._time().T; cc.kitSetTime(0.5 * T0, T0, 'move');
     const other = sb.options.filter(o => o.id !== sb.default)[0].id; R.v.subjSet({ target: { value: other } }); F.render(cc, 'other subject');
@@ -332,7 +333,7 @@ function sweep(F) {
     need(!(c._cbErr || []).length, 'sweep: ' + ly + ' ' + pr.id + ' without callback errors ' + JSON.stringify((c._cbErr || []).slice(0, 3))); }));
   // tick labels: the decimals the step needs, the same along an axis
   const D = c0._lib().D, cases = [[[0, 0.25, 0.5, 0.75, 1], ['0.00', '0.25', '0.50', '0.75', '1.00']], [[0, 0.5, 1, 1.5], ['0.0', '0.5', '1.0', '1.5']], [[0, 1, 2, 3], ['0', '1', '2', '3']],
-    [[-1, -0.5, 0, 0.5, 1], ['-1.0', '-0.5', '0.0', '0.5', '1.0']], [[0, 0.0002, 0.0004], ['0', '2e-4', '4e-4']], [[0, 2e6, 4e6], ['0', '2e6', '4e6']], [[100, 125, 150], ['100', '125', '150']], [[0.1, 0.2, 0.3], ['0.1', '0.2', '0.3']]];
+    [[-1, -0.5, 0, 0.5, 1], ['\u22121.0', '\u22120.5', '0.0', '0.5', '1.0']], [[0, 0.0002, 0.0004], ['0', '2e\u22124', '4e\u22124']], [[0, 2e6, 4e6], ['0', '2e6', '4e6']], [[100, 125, 150], ['100', '125', '150']], [[0.1, 0.2, 0.3], ['0.1', '0.2', '0.3']]];
   cases.forEach(([t, want]) => { const got = t.map(v => D.fmt(v, t)); need(JSON.stringify(got) === JSON.stringify(want), 'ticks: ' + JSON.stringify(t) + ' -> ' + got + ' (want ' + want + ')'); });
   [[0, 1], [0, 2.5], [0.1, 2], [-3, 3], [0, 400], [0, 0.003]].forEach(r => { const t = D.ticks(r[0], r[1]), lab = t.map(v => D.fmt(v, t)), dec = lab.filter(x => x !== '0').map(x => (x.split('e')[0].split('.')[1] || '').length);
     need(new Set(dec).size === 1 && new Set(lab).size === lab.length, 'ticks: ' + r + ' labelled alike and distinct: ' + lab); });
@@ -463,12 +464,60 @@ function stepper(F) {
   // a refused step shows its reason
   const cr = F.mk({}); F.render(cr); const probe = Lay.params.filter(q => q.kind === 'int' || q.kind === 'float');
   for (const q of probe) { cr._setParam(q.id, q.range[0]); const pr = cr._problems().filter(p => p.severity === 'refuse'); if (!pr.length) { cr._resetParams([q.id]); continue; }
-    const rr = st(cr).rows.filter(r => /kt-st-refused/.test(r.cls)); need(rr.length > 0 && rr.every(r => r.aria.indexOf(pr[0].name) >= 0), 'Q: a refused step shows its reason: ' + (rr[0] || {}).aria); break; }
+    const rr = st(cr).rows.filter(r => /kt-st-blocked/.test(r.cls)); need(rr.length > 0 && rr.every(r => r.aria.indexOf(pr[0].name) >= 0), 'Q: a blocked step shows its reason: ' + (rr[0] || {}).aria); break; }
   // a click on a dot opens the Run panel at that step
   const ck = F.mk({}); const v1 = F.render(ck).v; v1.stRows.filter(r => r.isStep)[0].pick(); need(ck._st().rp, 'Q: a click on a dot opens the Run panel');
   // usable outside a kit layout
   need(typeof kitStepperShape === 'undefined', 'Q: (the shape is the model)'); const KS = require(__dirname + '/kit_stepper.js'); const M = KS.kitStepperModel([{ id: 'a', name: 'A', state: 'done', duration: 1.2 }, { id: 'b', name: 'B', group: 'g', groupName: 'G', state: 'running', elapsed: 0.4 }, { id: 'c', name: 'C', group: 'g', state: 'waiting' }], { total: -1 });
   need(M.rows.length === 4 && M.rows[1].isGroup && M.fill.height > 0 && M.rows[2].time === '0.4 s' && M.n === 3 && M.k === 1, 'Q: kit_stepper\'s model outside a layout');
 }
-function report(F) { console.log((F.fails ? 'FAILED ' : 'ALL PASS ') + (F.n - F.fails) + ' of ' + F.n + ' checks' + (F.fails ? ', ' + F.fails + ' failed' : '')); return F.fails ? 1 : 0; }
-module.exports = { load, all, extended, sweep, fields, playback, review243, stepper, report };
+// ------------------------------------------------------------------ added 2026-12-02 (7): D-246 U1-U13 (2a)
+function uniform(F) {
+  const need = F.need, warn = m => { F.warns = (F.warns || 0) + 1; console.log('WARN [layout must change]', m); }, c = F.mk({}), R = F.render(c, 'uniform'), Lay = L(c), v = R.v;
+  // U2: the kit's commit
+  const cp = require('child_process'), KD = __dirname; let head = 'unknown'; try { head = cp.execSync('git -C "' + KD + '" log -1 --format=%h -- .').toString().trim(); const dirty = cp.execSync('git -C "' + KD + '" status --porcelain -- .').toString().trim(); if (dirty) head += '+'; } catch (e) {}
+  need(/data-kit="\{\{ kitCommit \}\}"/.test(F.markup) && v.kitCommit === head, 'U2: the frame carries the kit\'s commit (' + v.kitCommit + ' vs the kit folder\'s ' + head + '): regenerate the frame');
+  // U4: the illustrative project; the subject chooser grouped by batch
+  const P = require(KD + '/illustrative_project.json'), recIds = [].concat(...P.batches.map(b => b.recordings.map(r => r.id)));
+  if (Lay.topbar && Lay.topbar.subject) { Lay.topbar.subject.options.forEach(o => need(recIds.indexOf(o.id) >= 0, 'U4: the recording ' + o.id + ' is one of the illustrative project\'s (kit_build.subject_options)')); need(v.subjGroups.every(g => g.label), 'U4: the chooser grouped by batch label'); }
+  need(!Lay.model || !Lay.model.name || Lay.model.name === require(KD + '/placeholder_model.json').name || !Lay.model.placeholder, 'U4: the placeholder model is the kit\'s (' + (Lay.model || {}).name + ')');
+  // U5: page kinds; no two rail icons alike
+  (Lay.railPages || []).forEach(p => { if (!p.kind) warn('U5: the rail page ' + (p.id || p.title) + ' names no `kind` (one of ' + Object.keys(c._kitPageKinds()).join(', ') + ')'); });
+  const icons = v.railItems.map(r => r.icon); need(new Set(icons).size === icons.length, 'U5: no two rail icons alike');
+  // U6: the top bar's order, one Viewer, one Layouts menu
+  if (Lay.topbar && (Lay.topbar.links || []).length) warn('U6: topbar.links is ignored: remove it (the kit\'s "Layouts" menu lists every layout)');
+  if ((Lay.topbar && Lay.topbar.items || []).some(q => q.tour === 'model-name' || q.tour === 'rec-name')) warn('U6: remove the model\'s / recording\'s item from topbar.items (the kit shows them)');
+  const mk = F.markup, order = ['layout-name', 'subject-chooser', 'model-name', '{{ ti.tour }}', 'link-viewer', 'layouts-open', 'layer-name', 'settings-open'].map(t => mk.indexOf('data-tour="' + t + '"'));
+  need(order.every((x, i) => x > 0 && (i === 0 || x > order[i - 1])), 'U6: the top bar\'s fixed order');
+  c.renderVals().layToggle(); const R2 = F.render(c, 'layouts menu'); need(R2.rendered.has('layouts-menu') && R2.v.layItems.length === 6 && R2.v.layItems.map(q => q.label).join() === 'Processing,Neuronal dynamics,Network diagnostics,Posteriors,Embeddings,Model builder', 'U6: the Layouts menu, in its order');
+  c._onKey({ key: 'Escape' }); need(!c.renderVals().layOn, 'U6: Escape closes it');
+  // U7: the formatter
+  const D = c._lib().D, f = D.fmtx; need(f.span(0, 30, 's') === '0.00 \u2013 30.00 s' && f.num(-2.5, 1) === '\u22122.5' && f.unit('uV') === '\u00b5V' && f.pct(0.1234) === '12.3 %' && f.axis('Rate', 'events/s') === 'rate, events/s' && f.axis('PC1', '') === 'PC1', 'U7: the formatter');
+  if (Lay.time) need(/^\d+\.\d\d \u2013 \d+\.\d\d /.test(v.sbFields.filter(x => x.tour === 'status-span')[0].text), 'U7: the span with two decimals and an en dash');
+  // U8: numeric parameters are int / float with options; a bool reads On / Off; popover titles
+  Lay.params.forEach(q => { if (q.kind === 'choice' && q.options.length && q.options.every(o => typeof o.v === 'number')) need(false, 'U8: ' + q.id + ' is a `choice` of numbers: declare it `int` or `float` with a `range` and its `options` (chips plus the typed field)'); });
+  Lay.params.filter(q => q.kind === 'bool').forEach(q => need(/^(On|Off)$/.test(c._parRows([q.id])[0].valText) && /^(On|Off)$/.test(c._parRows([q.id])[0].defText), 'U8: ' + q.id + ' reads On / Off'));
+  const pid = Lay.panels.filter(p => (p.params || []).length && c._avail(p.id) && c._lay.panels.some(x => x.id === p.id))[0]; if (pid) { c.setState({ pop: { kind: 'params', panel: pid.id } }); const vv = c.renderVals(); need(vv.popTitle === pid.title && vv.popKind === 'parameters', 'U8: the popover\'s title, then its kind'); c.setState({ pop: null }); }
+  // U9: the eight states; Problems in the builder's form
+  ['Not run', 'Waiting', 'Running', 'Done', 'Stale', 'Failed', 'Blocked', 'Flagged'].forEach(nm => need(Object.values(c._kitStates()).some(s => s.name === nm), 'U9: the state ' + nm));
+  const icons9 = ['notrun', 'waiting', 'running', 'done', 'stale', 'failed', 'blocked', 'flagged'].map(k => c._kitStates()[k].icon); need(new Set(icons9).size === 8, 'U9: eight distinct marks');
+  // U10: roles
+  const C = c._C(); need(C.role && C.role.simulations && C.role.bursts && C.subregion(1) && C.subregion(9) && recIds.every(id => C.recording(id)), 'U10: the colour roles');
+  need(new Set(recIds.map(id => C.recording(id))).size === recIds.length, 'U10: one identity colour per recording');
+  // U12: icons
+  ['focus', 'neighbours', 'list'].forEach(k => need(!!c._ICONS()[k], 'U12: the icon ' + k));
+  // U13: explanations beside the controls that have one, only when Explanations is on; the first preset; the navigator's form
+  const ex = Lay.params.filter(q => KIT_EXPLAIN_HAS(c, q.explain || q.id));
+  if (ex.length) { need(!c._parRows([ex[0].id])[0].exOn, 'U13: no "i" with Explanations off'); c.setState({ explain: true }); const r0 = c._parRows([ex[0].id])[0]; need(r0.exOn, 'U13: the "i" beside ' + ex[0].id + ' with Explanations on'); r0.exToggle(); need(c._parRows([ex[0].id])[0].exShow && c._parRows([ex[0].id])[0].exSecs.length > 0, 'U13: it opens the explanation'); c.setState({ explain: false }); }
+  if ((Lay.presets || []).length) need(Lay.presets[0].title === 'Overview', 'U13: the first preset is "Overview" (' + Lay.presets[0].title + ')');
+  if (Lay.time) Lay.panels.filter(p => p.nav).forEach(p => { if ((p.nav === 'full') !== !!Lay.time.play) warn('U13: ' + p.id + ' declares nav "' + p.nav + '": the kit shows the ' + (Lay.time.play ? 'full' : 'compact') + ' navigator because the layout ' + (Lay.time.play ? 'plays' : 'does not play')); });
+  // U1: the step's short name; ONE motion: no pulse in the stylesheet
+  (Lay.steps || []).forEach(s => { if (!s.short || s.short.length > 18) warn('U1: step ' + s.id + ' needs a `short` name of at most about 18 characters'); });
+  need(F.html.indexOf('kt-pulse') < 0 && /kt-sdspin/.test(F.markup), 'U1: the running dot is the kit\'s spiral, no second motion');
+  // gate (1): after a run, nothing to run: Run disabled with its reason
+  const c2 = F.mk({}); F.render(c2); c2._runGo(); c2._flush(); const sel = {}; (Lay.steps || []).forEach(s => sel[s.id] = true); c2.setState({ runSel: sel }); const v2 = c2.renderVals();
+  need(v2.runDis && /Nothing to run: every chosen step is done/.test(v2.runTitle), 'D-245.7: Run disabled, with its reason, when every chosen step is done');
+}
+function KIT_EXPLAIN_HAS(c, id) { c.setState({ explain: true }); const r = !!c._explainId(id); c.setState({ explain: false }); return r; }
+function report(F) { if (F.warns) console.log(F.warns + ' warning(s): what a layout must change'); console.log((F.fails ? 'FAILED ' : 'ALL PASS ') + (F.n - F.fails) + ' of ' + F.n + ' checks' + (F.fails ? ', ' + F.fails + ' failed' : '')); return F.fails ? 1 : 0; }
+module.exports = { load, all, extended, sweep, fields, playback, review243, stepper, uniform, report };
