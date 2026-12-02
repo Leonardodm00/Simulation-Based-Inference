@@ -106,53 +106,25 @@ function kitLayout(kit) {
     if (key === ACTIVE.join(',')) return 'the whole probe\'s active electrodes';
     for (var k = 0; k < D.subregions.length; k++) if (D.subregions[k].members.slice().sort(function (a, b) { return a - b; }).join(',') === key) return TXT.sub(k + 1);
     return L.length === 1 ? 'one chosen electrode' : L.length + ' chosen electrodes'; }
-  // ================================================================ THE PROBE PICKER (D-244 point 6)
-  // ONE place, to be replaced by the kit's kit_probe.js when it exists: Processing's picker (proc_layout.js drawProbe,
-  // PICK_ACTIONS, the popovers "picker" and "regions"), matched in look and behaviour. Every electrode a cell; ONE
-  // solid outline whose colour is its status (in the computation --ok, active but left out --line, below the rate
-  // threshold --muted); the selected ones with the thicker ink square; an electrode of subregion j a filled dot in
-  // the j-th colour of the kit's set, one in no subregion the small neutral dot; while a subregion is hovered (its row
-  // in the regions list) its dots are ringed in ink and the others dimmed. The selection is the kit's ONE selection
-  // (ids 'e<electrode>'), so the picker of Activity, of Trajectories and of Loadings, and Loadings' own probe, are
-  // one state. "Use for the computation" writes it to the parameter dynamics.electrodes.
+  // ================================================================ THE PROBE PICKER: the kit's component (kit_probe.js)
+  // Declared below as `probe` (electrodes, regions, status, kinds, actions, count, panels); the kit draws the picker,
+  // the regions list, the tool "Choose electrodes" with its companions on Activity, Trajectories and Loadings, and the
+  // one shared selection ('e<electrode>'). What stays here: the ids, the selected electrodes and their status.
   function eid(e) { return 'e' + e; }
   function selElec(S) { var out = []; D.ids.forEach(function (e) { if (S.sel[eid(e)]) out.push(e); }); return out; }
   function selIds(S) { return Object.keys(S.sel || {}).filter(function (k) { return /^e\d+$/.test(k); }); }
-  function allIds() { return D.ids.map(eid); }
-  function regColors(S) { var o = []; for (var k = 1; k <= 9; k++) o.push(S.C.subregion(k)); return o; }
-  function hovReg(S) { var h = S.hov; return typeof h === 'string' && /^r\d+$/.test(h) ? +h.slice(1) - 1 : null; }
-  function probeGeo(r, Pn) { var cs = Math.max(4, Math.floor(Math.min((r.w - 8) / Pn, (r.h - 8) / Pn))); return { cs: cs, x0: r.x + Math.floor((r.w - cs * Pn) / 2), y0: r.y + Math.floor((r.h - cs * Pn) / 2) }; }
-  var PSTATUS = { ok: 'in the computation', out: 'active, left out', below: 'below the rate threshold' };
   function elecStatus(S) { var on = {}, st = {}; DC.chosen(S.params.electrodes).forEach(function (i) { on[D.ids[i]] = true; });
     D.ids.forEach(function (e, i) { st[e] = on[e] ? 'ok' : D.active[i] ? 'out' : 'below'; }); return st; }
-  function drawPicker(ctx, r, S) {
-    var g = probeGeo(r, D.patch), cs = g.cs, C = S.C, cols = regColors(S, D.subregions.length), hr = hovReg(S), st = elecStatus(S), hits = [];
-    D.ids.forEach(function (e, i) { var rc = D.coords[i], x = g.x0 + rc[1] * cs, y = g.y0 + rc[0] * cs, j = SUBOF[e] ? SUBOF[e] - 1 : -1;
-      ctx.save(); ctx.strokeStyle = { ok: C.ok, out: C.line, below: C.muted }[st[e]]; ctx.lineWidth = 1.2; ctx.strokeRect(x + 1.5, y + 1.5, cs - 3, cs - 3); ctx.restore();
-      if (S.sel[eid(e)]) { ctx.save(); ctx.strokeStyle = C.ink; ctx.lineWidth = 2.5; ctx.strokeRect(x - 0.5, y - 0.5, cs + 1, cs + 1); ctx.restore(); }
-      var on = hr !== null && j === hr, dim = hr !== null && !on, rad = j < 0 ? Math.max(1.1, cs * 0.08) : Math.max(1.6, cs * 0.168);
-      ctx.save(); ctx.globalAlpha = dim ? 0.28 : 1; ctx.fillStyle = j < 0 ? C.muted : cols[j % cols.length]; ctx.beginPath(); ctx.arc(x + cs / 2, y + cs / 2, rad, 0, 6.283185307); ctx.fill();
-      if (on) { ctx.globalAlpha = 1; ctx.strokeStyle = C.ink; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.arc(x + cs / 2, y + cs / 2, rad + 2.2, 0, 6.283185307); ctx.stroke(); }
-      ctx.restore();
-      hits.push({ x0: x, y0: y, x1: x + cs, y1: y + cs, id: eid(e), text: 'electrode ' + e + (j >= 0 ? ' \u00b7 ' + TXT.sub(j + 1) : '') + ' \u00b7 ' + PSTATUS[st[e]] + (S.sel[eid(e)] ? ' \u00b7 selected' : '') }); });
-    return hits; }
-  function regionRows(S) { var cols = regColors(S, D.subregions.length);
-    return D.subregions.map(function (sb, j) { return { id: 'r' + (j + 1), color: cols[j % cols.length], name: TXT.sub(j + 1), value: String(sb.members.length), hoverId: 'r' + (j + 1), selectIds: sb.members.map(eid) }; }); }
-  var PICK_TOOL = { id: 'pick', icon: 'probe', label: 'Choose electrodes', opens: 'picker' };
-  var PICK_ACTIONS = [
-    { id: 'all', label: 'All', do: function (k) { k.select(allIds(), 'set'); } },
-    { id: 'clear', label: 'Clear', do: function (k) { k.select(selIds(k.state()), 'remove'); } },
-    { id: 'invert', label: 'Invert', do: function (k) { var S = k.state(), cur = selIds(S); k.select(allIds().filter(function (q) { return cur.indexOf(q) < 0; }), 'set'); } },
+  var PROBE = {
+    electrodes: function () { return { rows: D.patch, cols: D.patch, list: D.ids.map(function (e, i) { return { id: e, row: D.coords[i][0], col: D.coords[i][1] }; }) }; },
+    regions: function () { return D.subregions.map(function (sb, j) { return { members: sb.members, name: TXT.sub(j + 1) }; }); },
+    status: function (S) { return elecStatus(S); },
+    kinds: { ok: { name: 'in the computation', color: 'ok' }, out: { name: 'active, left out', color: 'line' }, below: { name: 'below the rate threshold', color: 'muted' } },
+    actions: [
     { id: 'use', label: 'Use for the computation', title: 'Writes the selected electrodes to the parameter Electrodes (dynamics.electrodes)', dis: function (S) { return selElec(S).length < 2; }, do: function (k) { k.setParam('electrodes', selElec(k.state())); } },
-    { id: 'whole', label: 'Whole probe', title: 'Every active electrode in the computation (the parameter\u2019s default, an empty list)', dis: function (S) { return !(S.params.electrodes || []).length; }, do: function (k) { k.setParam('electrodes', []); } }];
-  var PICK_POPOVERS = [
-    { id: 'picker', title: 'Electrodes', width: 212, tools: [{ id: 'regions', icon: 'regions', label: 'Regions', opens: 'regions' }],
-      blocks: [{ kind: 'text', text: function (S) { return selIds(S).length + ' of ' + D.ids.length + ' electrodes \u00b7 ' + DC.chosen(S.params.electrodes).length + ' in use'; } },
-        { kind: 'canvas', height: function (S, w) { return Math.min(188, w); }, selects: true, draw: function (ctx, r, S) { return drawPicker(ctx, r, S); }, click: function (id, k) { if (id && /^e\d+$/.test(id)) k.select([id], 'toggle'); } },
-        { kind: 'actions', buttons: PICK_ACTIONS }] },
-    { id: 'regions', title: 'Regions', width: 176,
-      blocks: [{ kind: 'list', rows: function (S) { return regionRows(S); } },
-        { kind: 'text', text: function () { return D.ids.filter(function (e) { return !SUBOF[e]; }).length + ' in no subregion'; } }] }];
+    { id: 'whole', label: 'Whole probe', title: 'Every active electrode in the computation (the parameter\u2019s default, an empty list)', dis: function (S) { return !(S.params.electrodes || []).length; }, do: function (k) { k.setParam('electrodes', []); } }],
+    count: function (S) { return selIds(S).length + ' of ' + D.ids.length + ' electrodes \u00b7 ' + DC.chosen(S.params.electrodes).length + ' in use'; },
+    panels: ['activity', 'path', 'loadings'] };
   // ================================================================ end of the probe picker
   function spanText(R) { return FM.span(R.t0, R.t1, 's'); }
   // the bins of a step's time grid inside [a, b]
@@ -217,7 +189,7 @@ function kitLayout(kit) {
         compute: function (P) { return DC.rates(P); } },
       { id: 'pca', name: 'PCA', short: 'PCA', needs: ['rates'], params: ['standardise', 'n_keep', 'frac'], route: 'both', ms: 1600,
         compute: function (P, data, res) { return DC.pca(P, res.rates); } }],
-    popovers: PICK_POPOVERS,
+    probe: PROBE,
     presets: [
       { id: 'overview', title: 'Overview', arrangement: 'side2-two', slots: { s1: 'decay', s2: 'loadings', s3: 'path', s4: 'comps' }, sizes: { root: [0.34, 0.66], g1: [0.66, 0.34] }, dims: { path: 3 } },
       { id: 'playback', title: 'Playback', arrangement: 'two-columns', slots: { s1: 'play', s2: 'activity' }, dims: { play: 3 } },
@@ -245,7 +217,6 @@ function kitLayout(kit) {
     panels: [
       // ---------------------------------------------------------------- (a) the trajectory
       { id: 'path', title: 'Trajectories', shape: 'free', step: 'pca', params: ['bin_s', 'smooth_s', 'span_start', 'span_to_end', 'span_end', 'electrodes', 'standardise', 'n_keep'], dim: 3, selects: true,
-        tools: [PICK_TOOL], companions: ['picker', 'regions'],
         count: function (S) { var n = Object.keys(S.sel).filter(function (q) { return q[0] === 'b' || q[0] === 'w'; }).length; return n ? n + ' selected' : null; },
         more: [{ id: 'hl', name: 'Highlighted stretches', options: [{ v: 'all', label: 'Bursts and selected windows' }, { v: 'sel', label: 'Selected only' }, { v: 'none', label: 'None' }], default: 'all' }],
         legend: pathLegend,
@@ -282,7 +253,6 @@ function kitLayout(kit) {
             'What it cannot tell: each axis is stretched to its own range, so equal distances on the screen are not equal changes of rate along different axes; the speed of the point on the screen is not a speed of the rates.'],
           sources: [SRC_CY, { tag: 'own', text: 'The playback, its tail and its reading.' }] } },
       { id: 'activity', title: 'Activity', shape: 'wide', feeds: ['rates'], params: ['bin_s', 'smooth_s', 'span_start', 'span_to_end', 'span_end', 'electrodes'],
-        tools: [PICK_TOOL], companions: ['picker', 'regions'],
         more: [{ id: 'show', name: 'Show', options: [{ v: 'raster', label: 'Raster' }, { v: 'rate', label: 'Population rate', dis: function (S) { return !S.results.rates; }, title: 'The population rate comes with the step Smoothed rates: run it first' }], default: 'raster' }],
         legend: function (S) { var rate = S.view.show === 'rate' && S.results.rates; return [{ name: rate ? 'population rate' : 'spikes', color: rate ? S.C.accent : S.C.muted, form: 'line' }].concat(!rate && selIds(S).length ? [{ name: 'spikes of the selected electrodes', color: S.C.role.selection, form: 'line' }] : []).concat([{ name: 'bursts', color: S.C.role.bursts, form: 'band' }, { name: 'playback time', color: S.C.ink, form: 'line' }]); },
         draw: function (ctx, r, S, Dd) { var R = S.results.rates, a = S.time.a, b = S.time.b, C = S.C, hits = [];
@@ -342,9 +312,8 @@ function kitLayout(kit) {
           sources: [SRC_CY, { tag: 'own', text: 'The reading of the decay and of its floor.' }] } },
       // ---------------------------------------------------------------- (d) the loadings over the probe
       { id: 'loadings', title: 'Loadings', shape: 'square', step: 'pca', params: ['standardise', 'electrodes'],
-        tools: [PICK_TOOL], companions: ['picker', 'regions'], selects: true,
-        // its own probe takes the picker's clicks and rectangle (the kit's selection of the hit ids 'e<electrode>')
-        click: function (id, k) { if (id && /^e\d+$/.test(id)) k.select([id], 'toggle'); },
+        selects: true,
+        // its own probe takes the picker's clicks and rectangle: the kit's selects (click sets, Shift toggles, Alt removes)
         count: function (S) { var n = selIds(S).length; return n ? n + ' selected' : null; },
         more: [{ id: 'comp', name: 'Component', options: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(function (k) { return { v: k, label: 'PC' + k }; }), default: 1 }],
         legend: function (S) { return [{ name: 'positive loading', color: S.C.div(0.92), form: 'dot' }, { name: 'negative loading', color: S.C.div(0.08), form: 'dot' }, { name: 'not in the computation', color: S.C.hair2, form: 'dot' }]; },

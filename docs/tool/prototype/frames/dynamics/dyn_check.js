@@ -173,8 +173,8 @@ REF.cases.forEach((rc, ci) => {
     const hits = pk.blocks[1].draw(F.canvas(300, 300).ctx, { x: 0, y: 0, w: 212, h: 188 }, ck._S()); need(hits.length === D.ids.length && hits.filter(h => / in the computation/.test(h.text)).length === 9 && hits.filter(h => /selected/.test(h.text)).length === 9, 'D: the picker draws every electrode, 9 in the computation and 9 selected');
     // one selection: Loadings' own probe selects the same ids, and the picker and Activity see it at once
     ck._runGo(); ck._flush(); ck.setState({ zoom: null }); F.render(ck); const Pl = Lk.panels.filter(p => p.id === 'loadings')[0];
-    Pl.click('e' + D.subregions[0].members[0], ck._kitApi()); const S1 = ck._S(); need(S1.sel['e' + D.subregions[0].members[0]] && pk.blocks[1].draw(F.canvas(300, 300).ctx, { x: 0, y: 0, w: 212, h: 188 }, S1).filter(h => /selected/.test(h.text)).length === 10, 'D-244 6: a click on Loadings\' probe selects in the picker too');
-    need(Pl.selects === true, 'D-244 6: Loadings\' probe takes the rectangle (selects)');
+    need(!Pl.click && Pl.selects === true && (ck._hits.loadings || []).filter(h => /^e\d+$/.test(h.id)).length === D.ids.length, 'D-244 6: Loadings\' probe picks through the kit (selects, no click of its own; one hit per electrode, ids e<n>)');
+    ck.kitSelect(['e' + D.subregions[0].members[0]], 'add'); const S1 = ck._S(); need(pk.blocks[1].draw(F.canvas(300, 300).ctx, { x: 0, y: 0, w: 212, h: 188 }, S1).filter(h => /selected/.test(h.text)).length === 10, 'D-244 6: what Loadings picks the picker shows at once');
     btn.filter(b => b.id === 'whole')[0].do(ck._kitApi()); need(ck._params().electrodes.length === 0, 'D: Whole probe resets to the empty list (every active electrode)');
     btn.filter(b => b.id === 'invert')[0].do(ck._kitApi()); need(Object.keys(ck._S().sel).filter(k => /^e/.test(k)).length === D.ids.length - 10, 'D: Invert');
     btn.filter(b => b.id === 'clear')[0].do(ck._kitApi()); need(Object.keys(ck._S().sel).filter(k => /^e/.test(k)).length === 0, 'D: Clear'); }
