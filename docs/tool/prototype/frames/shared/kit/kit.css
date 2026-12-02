@@ -76,7 +76,10 @@ sc-if,sc-for{display:contents}
 .kt-cv:focus-visible{box-shadow:inset 0 0 0 2px var(--hair2)}
 .kt-busy{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;pointer-events:none}
 .kt-busy canvas{display:block}
-.kt-busy span{font-size:11.5px;color:var(--muted);background:var(--surface);padding:0 6px;border-radius:3px}
+.kt-busy span{font-size:11.5px;color:var(--muted)}
+.kt-busychip{display:flex;flex-direction:column;align-items:center;gap:4px;padding:8px 12px 6px;background:var(--surface);border-radius:8px;box-shadow:0 0 0 6px var(--surface)}
+.kt-busychip.kt-busyrow{flex-direction:row;padding:4px 10px;gap:8px}
+.kt-busyrow canvas{width:28px!important;height:28px!important}
 .kt-tip{position:absolute;z-index:3;pointer-events:none;font-family:@MONO@;font-size:11px;background:var(--surface);border:1px solid var(--line);border-radius:4px;padding:2px 6px;white-space:nowrap;color:var(--ink)}
 .kt-reset{position:absolute;right:4px;bottom:4px;z-index:2}
 .kt-legend{flex:none;display:flex;flex-wrap:wrap;align-items:center;gap:2px 12px;padding:3px 10px 5px;font-size:11.5px;color:var(--ink);min-height:24px;overflow:hidden}
@@ -171,7 +174,7 @@ sc-if,sc-for{display:contents}
 .kt-prh{display:flex;align-items:center;gap:8px;width:100%;min-height:32px;padding:4px 0;border:none;background:transparent;color:var(--ink);font:inherit;font-size:12px;cursor:pointer;text-align:left}
 .kt-sev{flex:none;font-size:10.5px;padding:0 5px;border-radius:3px;border:1px solid currentColor}
 .kt-sev.kt-refuse{color:var(--flag)}
-.kt-sev.kt-advice{color:var(--muted);border-style:dashed}
+.kt-sev.kt-advice{color:var(--muted)}   /* GD9: told from 'cannot be written' by colour alone, no dashes */
 .kt-prd{padding:0 0 8px 0}
 .kt-fix{margin:4px 6px 0 0}
 /* the Configuration page (GD7) */

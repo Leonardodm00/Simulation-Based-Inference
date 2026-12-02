@@ -14,7 +14,7 @@
 // Usage: var V = kitView(kitDraw()); var out = V.draw(ctx, {w, h}, spec, cam, S); out.proj (projected points),
 // V.nearest(out.proj, x, y), V.inRect(out.proj, rect), V.drag(cam, mode, dx, dy), V.wheel(cam, x, y, dy, size).
 // spec = { comps: ['PC1', ...], held: [0.41, ...] | null, pts: [{c: [..], g, id, name, t0?, t1?}], groups: [{name, color}],
-//   density?: {c: [[..], ...], name}, field?: {comps: [i, j], x0, x1, y0, y1, nx, ny, v: [row-major ny x nx], name, unit, ramp: 'seq'|'div', lo, hi},
+//   density?: {c: [[..], ...], name}, field?: {comps: [i, j], x0, x1, y0, y1, nx, ny, v: [row-major ny x nx], name, unit, ramp: 'seq'|'div', lo, hi, sim},   (a field that is not 'div' is a density of simulations: drawn with C.sim, the ramp of role.simulations; sim: false for another sequential quantity)
 //   paths?: [{c: [[..]], t: [..], name, color: 'time' | '#hex'}], play?: t, tail?: seconds, win?: [a, b], sel: {id: true}, hov: id, key: string }
 function kitView(D) {
   var V = {}, cache = {};
@@ -142,9 +142,9 @@ function kitView(D) {
     ctx.save(); ctx.beginPath(); ctx.rect(p.x, p.y, p.w, p.h); ctx.clip();
     // layers under the points: the field, then the simulated density
     var N = 72, fg = fieldGrid(spec, R, a, b, N);
-    if (fg) { var F = spec.field, im = image(fg, N, N, F.ramp === 'div' ? C.div : C.seq, 0.78); if (im) { ctx.save(); ctx.imageSmoothingEnabled = true; ctx.setTransform(S.dpr * 2 * hx / N, 0, 0, -S.dpr * 2 * hy / N, S.dpr * SX(-1), S.dpr * SY(-1)); ctx.drawImage(im, 0, 0); ctx.restore(); } out.field = true; }
+    if (fg) { var F = spec.field, im = image(fg, N, N, F.ramp === 'div' ? C.div : F.sim === false ? C.seq : C.sim, 0.78); if (im) { ctx.save(); ctx.imageSmoothingEnabled = true; ctx.setTransform(S.dpr * 2 * hx / N, 0, 0, -S.dpr * 2 * hy / N, S.dpr * SX(-1), S.dpr * SY(-1)); ctx.drawImage(im, 0, 0); ctx.restore(); } out.field = true; }
     var contourLater = fg ? function () { out.contours = contours(ctx, fg, N, spec.field, function (ua, ub) { return { x: SX(ua), y: SY(ub) }; }, C); } : null;
-    if (spec.density) { var hg = heat(spec, R, a, b, 64), im2 = image(hg, 64, 64, C.seq, function (t) { return t < 0.02 ? 0 : 0.15 + 0.5 * t; }); if (im2) { ctx.save(); ctx.setTransform(S.dpr * 2 * hx / 64, 0, 0, -S.dpr * 2 * hy / 64, S.dpr * SX(-1), S.dpr * SY(-1)); ctx.drawImage(im2, 0, 0); ctx.restore(); } out.density = true; }
+    if (spec.density) { var hg = heat(spec, R, a, b, 64), im2 = image(hg, 64, 64, C.sim, function (t) { return t < 0.02 ? 0 : 0.15 + 0.5 * t; }); if (im2) { ctx.save(); ctx.setTransform(S.dpr * 2 * hx / 64, 0, 0, -S.dpr * 2 * hy / 64, S.dpr * SX(-1), S.dpr * SY(-1)); ctx.drawImage(im2, 0, 0); ctx.restore(); } out.density = true; }
     if (contourLater) contourLater();
     var P = function (c) { return { x: SX(nrm(R, c, a)), y: SY(nrm(R, c, b)) }; };
     (spec.paths || []).forEach(function (pa) { var m = path(ctx, pa, P, spec, C); if (m) out.marker = m; });
@@ -170,7 +170,7 @@ function kitView(D) {
     // the field's profile along the axis: the field averaged over the other shown axis
     if (spec.field && spec.field.comps.indexOf(a) >= 0) { var o2 = spec.field.comps[0] === a ? spec.field.comps[1] : spec.field.comps[0], fg = fieldGrid(spec, R, a, o2, N);
       if (fg) { var prof = []; for (k = 0; k < N; k++) { var s = 0, c = 0; for (var j = 0; j < N; j++) { var v = fg[j * N + k]; if (v !== null) { s += v; c++; } } prof.push(c ? s / c : 0); }
-        ctx.globalAlpha = 0.85; for (k = 0; k < N; k++) { ctx.fillStyle = (spec.field.ramp === 'div' ? C.div : C.seq)(Math.max(0, Math.min(1, prof[k]))); ctx.fillRect(SX(U(k)) - hx / N, base + 1, 2 * hx / N + 0.6, 4); } out.field = true; } }
+        ctx.globalAlpha = 0.85; for (k = 0; k < N; k++) { ctx.fillStyle = (spec.field.ramp === 'div' ? C.div : spec.field.sim === false ? C.seq : C.sim)(Math.max(0, Math.min(1, prof[k]))); ctx.fillRect(SX(U(k)) - hx / N, base + 1, 2 * hx / N + 0.6, 4); } out.field = true; } }
     if (spec.density) { var dv = []; for (k = 0; k < spec.density.c.length; k++) dv.push(nrm(R, spec.density.c[k], a)); curve(cache[ek(spec) + ':d1' + a] || (cache[ek(spec) + ':d1' + a] = dens1(dv, N)), C.muted, true, 0.16); out.density = true; }
     spec.groups.forEach(function (g, gi) { var v = spec.pts.filter(function (q) { return q.g === gi; }).map(function (q) { return nrm(R, q.c, a); }); if (v.length < 2) return;
       var key = ek(spec) + ':g' + gi + ',' + a; curve(cache[key] || (cache[key] = dens1(v, N)), g.color, false, 0.95); });
@@ -209,8 +209,8 @@ function kitView(D) {
     var f = [Pr(-1, -1, -1), Pr(1, -1, -1), Pr(1, 1, -1), Pr(-1, 1, -1)];
     ctx.save(); ctx.strokeStyle = C.hair2; ctx.lineWidth = 1; ctx.beginPath(); f.forEach(function (q, i) { if (i) ctx.lineTo(q.x, q.y); else ctx.moveTo(q.x, q.y); }); ctx.closePath(); ctx.stroke(); ctx.restore();
     var fg = fieldGrid(spec, R, a, b, N);
-    if (fg) { var im = image(fg, N, N, spec.field.ramp === 'div' ? C.div : C.seq, 0.7); if (im) floorImage(im, N); out.field = true; out.contours = contours(ctx, fg, N, spec.field, function (ua, ub) { return Pr(ua, ub, -1); }, C); }
-    if (spec.density) { var hg = heat(spec, R, a, b, 64), im2 = image(hg, 64, 64, C.seq, function (t) { return t < 0.02 ? 0 : 0.12 + 0.5 * t; }); if (im2) floorImage(im2, 64); out.density = true; }
+    if (fg) { var im = image(fg, N, N, spec.field.ramp === 'div' ? C.div : spec.field.sim === false ? C.seq : C.sim, 0.7); if (im) floorImage(im, N); out.field = true; out.contours = contours(ctx, fg, N, spec.field, function (ua, ub) { return Pr(ua, ub, -1); }, C); }
+    if (spec.density) { var hg = heat(spec, R, a, b, 64), im2 = image(hg, 64, 64, C.sim, function (t) { return t < 0.02 ? 0 : 0.12 + 0.5 * t; }); if (im2) floorImage(im2, 64); out.density = true; }
     var o = Pr(-1, -1, -1), ends = [Pr(1, -1, -1), Pr(-1, 1, -1), Pr(-1, -1, 1)], names = [V.axisName(spec, a), V.axisName(spec, b), V.axisName(spec, c)];
     ctx.save(); ctx.strokeStyle = C.muted; ctx.lineWidth = 1.2; ctx.font = D.font(S, 10.5); ctx.fillStyle = C.muted; ctx.textBaseline = 'middle';
     var recs = [];

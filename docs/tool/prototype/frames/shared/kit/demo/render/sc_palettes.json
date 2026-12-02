@@ -1,0 +1,72 @@
+{
+ "frame": "/home/claude/work/frames_d232/kit/KitDemo.dc.html",
+ "sizes": [
+  "1440x900"
+ ],
+ "steps": [
+  {
+   "name": "rest",
+   "wait": "idle"
+  },
+  {
+   "click": "tour:run-go",
+   "waitMax": 20000
+  },
+  {
+   "name": "probe-forest",
+   "screenshot": true,
+   "audit": true,
+   "eval": "(function(){var c=window.__dc.inst;c.setState({pal:'forest'});c._applyPreset('tools');c.kitHover('r2');return 1})()",
+   "wait": 400
+  },
+  {
+   "name": "density-forest",
+   "screenshot": true,
+   "audit": true,
+   "eval": "(function(){var c=window.__dc.inst;c.kitHover(null);c._applyPreset('overview');return 1})()",
+   "wait": 400
+  },
+  {
+   "name": "probe-teal",
+   "screenshot": true,
+   "audit": true,
+   "eval": "(function(){var c=window.__dc.inst;c.setState({pal:'teal'});c._applyPreset('tools');c.kitHover('r2');return 1})()",
+   "wait": 400
+  },
+  {
+   "name": "density-teal",
+   "screenshot": true,
+   "audit": true,
+   "eval": "(function(){var c=window.__dc.inst;c.kitHover(null);c._applyPreset('overview');return 1})()",
+   "wait": 400
+  },
+  {
+   "name": "probe-rose",
+   "screenshot": true,
+   "audit": true,
+   "eval": "(function(){var c=window.__dc.inst;c.setState({pal:'rose'});c._applyPreset('tools');c.kitHover('r2');return 1})()",
+   "wait": 400
+  },
+  {
+   "name": "density-rose",
+   "screenshot": true,
+   "audit": true,
+   "eval": "(function(){var c=window.__dc.inst;c.kitHover(null);c._applyPreset('overview');return 1})()",
+   "wait": 400
+  },
+  {
+   "name": "probe-olive",
+   "screenshot": true,
+   "audit": true,
+   "eval": "(function(){var c=window.__dc.inst;c.setState({pal:'olive'});c._applyPreset('tools');c.kitHover('r2');return 1})()",
+   "wait": 400
+  },
+  {
+   "name": "density-olive",
+   "screenshot": true,
+   "audit": true,
+   "eval": "(function(){var c=window.__dc.inst;c.kitHover(null);c._applyPreset('overview');return 1})()",
+   "wait": 400
+  }
+ ]
+}
