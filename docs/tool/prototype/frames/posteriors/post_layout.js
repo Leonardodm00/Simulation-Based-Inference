@@ -124,7 +124,7 @@ function kitLayout(kit) {
         compute: function (Pv, data, R) { return summaries(R.draws, Pv.bins); } },
       { id: 'cond', name: 'Conditional distributions', group: 'inf', needs: ['draws'], params: ['cond_point', 'cond_draw', 'cond_n', 'cond_grid'], route: 'both', ms: 2200,
         compute: function (Pv, data, R, ex) { return K.conditional(R.draws, ex, { point: Pv.cond_point, draw: Pv.cond_draw, grid: Pv.cond_grid, n: Pv.cond_n, seed: R.draws.seed }); } },
-      { id: 'ppc', name: 'Posterior predictive check', group: 'chk', needs: ['draws'], params: ['ppc_n', 'ppc_alpha'], route: 'hpc', needsWhat: 'It needs the simulator, which runs on the cluster: choose the HPC route, then load its results.', ms: 1500,
+      { id: 'ppc', name: 'Posterior predictive check', group: 'chk', needs: ['draws'], params: ['ppc_n', 'ppc_alpha'], route: 'hpc', needsWhat: 'the simulator, which runs on the cluster: choose the HPC route, then load its results.', ms: 1500,
         compute: function (Pv, data, R, ex) { var q = K.ppc(ex, Pv.ppc_n); q.alpha = Pv.ppc_alpha; return q; } }],
     stepGroups: [{ id: 'inf', name: 'Inference', links: [] }, { id: 'chk', name: 'Checks', links: [] }],
     popovers: [pickPop('pairs', 'Parameters of the pairs'), pickPop('cond', 'Parameters of the conditionals'),
