@@ -13,8 +13,10 @@ HERE = os.path.dirname(os.path.abspath(__file__)) + '/'
 FRAME = sys.argv[1] if len(sys.argv) > 1 else '/home/claude/work/frames_d232/post/Posteriors.dc.html'
 I = 'window.__dc.inst'
 STEPS = "{windows:true,draws:true,gate:true,summaries:true,cond:true}"
-FREEZE = "(function(){var c=%s;c._hostExtra={timer:{set:function(){return 0},clear:function(){}}};c.setState({runSel:%s},function(){c._runGo()});return 1})()" % (I, STEPS)
-THAW = "(function(){var c=%s;c._hostExtra=null;c._flush();return 1})()" % I   # the kit's own run path finishes the run (lastRun, the total)
+# the run through the kit's own path: Run with the timer held (the "running" shot), then the held callbacks released to
+# the real timer, and the run left to finish by itself (lastRun, the total, the stepper as a user sees it)
+FREEZE = "(function(){var c=%s;window.__pq=[];c._hostExtra={timer:{set:function(f){window.__pq.push(f);return window.__pq.length},clear:function(){}}};c.setState({runSel:%s},function(){c._runGo()});return 1})()" % (I, STEPS)
+THAW = "(function(){var c=%s,q=window.__pq||[];c._hostExtra=null;window.__pq=[];q.forEach(function(f){setTimeout(f,0)});return 1})()" % I
 LAYERS = ['guided', 'standard', 'expert', 'author']
 PRESETS = {0: [('verdict', ['misspec', 'window1', 'marginals', 'windows'])],
            1: [('verdict', ['misspec', 'window1', 'marginals', 'windows']), ('structure', ['corr', 'pairs', 'sloppy']), ('conditional', ['ccorr', 'cond']), ('predictive', ['ppc', 'windows'])],
@@ -35,7 +37,7 @@ def scenario(li):
     L = LAYERS[li]
     st = [S('rest'),
           S('running', eval=FREEZE, wait=600), {'name': 'thaw', 'eval': THAW, 'wait': 400},
-          S('ran', wait=600),
+          S('ran', wait=10000),
           S('rec-chooser', click='tour:subject-chooser'), {'name': 'esc', 'key': 'Escape'},
           S('layouts', click='tour:layouts-open'), {'name': 'esc', 'key': 'Escape'},
           S('explain-on', eval="(function(){var c=%s;c.setState({explain:true,rp:true});return 1})()" % I), {'name': 'explain-off', 'eval': "%s.setState({explain:false,rp:false,exOpen:null})" % I},

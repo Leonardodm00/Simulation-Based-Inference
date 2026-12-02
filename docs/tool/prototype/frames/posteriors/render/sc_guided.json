@@ -18,19 +18,19 @@
    "name": "running",
    "screenshot": true,
    "audit": true,
-   "eval": "(function(){var c=window.__dc.inst;c._hostExtra={timer:{set:function(){return 0},clear:function(){}}};c.setState({runSel:{windows:true,draws:true,gate:true,summaries:true,cond:true}},function(){c._runGo()});return 1})()",
+   "eval": "(function(){var c=window.__dc.inst;window.__pq=[];c._hostExtra={timer:{set:function(f){window.__pq.push(f);return window.__pq.length},clear:function(){}}};c.setState({runSel:{windows:true,draws:true,gate:true,summaries:true,cond:true}},function(){c._runGo()});return 1})()",
    "wait": 600
   },
   {
    "name": "thaw",
-   "eval": "(function(){var c=window.__dc.inst;c._hostExtra=null;c._flush();return 1})()",
+   "eval": "(function(){var c=window.__dc.inst,q=window.__pq||[];c._hostExtra=null;window.__pq=[];q.forEach(function(f){setTimeout(f,0)});return 1})()",
    "wait": 400
   },
   {
    "name": "ran",
    "screenshot": true,
    "audit": true,
-   "wait": 600
+   "wait": 10000
   },
   {
    "name": "rec-chooser",
