@@ -1,0 +1,42 @@
+{
+  "_comment": "The evaluation of the LindDUP run's ensembles as a recorded project (SPEC sec. 2.6, blocks 33-38 on sci/tool; D-159..D-165, D-172; D-251 for LindDUP's values). Written 2026-12-04 by the LindDUP chat. Read by hpc/pipeline/evaluation/ev_rec_config.py; a key starting with '_' documents the key after it. Only A1's best fit is complete (A2's and A5's were stopped by hand, D-185), so A1 is the one ensemble evaluated; the others are named as not complete.",
+  "_davinci": "D-251 (4): run from a second checkout ~/SBI_tool of sci/tool (~/SBI stays on sci/pipeline). The jobs run the code of the project file's paths.sbi_dir, so the launcher is given a copy of the run's linddup.json with sbi_dir = /davinci-1/home/ldellamea/SBI_tool (--config <copy> --eval-config this file); see the LindDUP handoff.",
+  "_out_root": "Beside the run's best fits: samples/, metrics/, figures/, jobs/ under it.",
+  "out_root": "/davinci-1/home/ldellamea/runs/linddup/evaluation_rec",
+  "_seed": "The base of every seed of the evaluation (the synthetic evaluation's, D-127).",
+  "seed": 4242,
+  "_n_post": "Posterior draws per row, split equally over the M = 10 members (100 each; D-163 (4)).",
+  "n_post": 1000,
+  "batch_rows": 64,
+  "oracle_tol": 0.002,
+  "_as_recorded": "False: LindDUP is a recorded project (true is the synthetic project read as recorded, D-162).",
+  "as_recorded": false,
+  "_sim_draw_rows_per_donor": "D-251 (2): one held-out row per simulated network gets posterior draws (coverage, recovery); the NLL is computed on every held-out row, SBC and TARP over one row per network (D-163 (1)).",
+  "sim_draw_rows_per_donor": 1,
+  "_edge_eps": "The edge strip: the flow's bound (D-163 (4)).",
+  "edge_eps": 0.006693,
+  "_gate": "The per-window gate (sec. 2.6, 'The gate'): the held-out networks dealt 0.25/0.25/0.40/0.10 into reference, rank, null and check sets (D-172); caps and alpha as D-163 (4) and D-164.",
+  "gate": {
+    "donor_fracs": [0.25, 0.25, 0.4, 0.1],
+    "n_ref": 800,
+    "n_rank": 1000,
+    "n_null": 1000,
+    "n_null_min": 50,
+    "rows_per_donor": 1,
+    "factors": [0.25, 0.5, 1, 2, 4],
+    "alpha": 0.05
+  },
+  "bootstrap_n": 10000,
+  "level": 0.95,
+  "dpi": 200,
+  "formats": ["png", "pdf"],
+  "ncpus": 8,
+  "validate_against": null,
+  "_jobs": "davinci's intel queue (D-137). The sampling gets the best fit's members' resources (48 cores, 200 GB): LindDUP's simulated bank holds about 442,000 windows, larger than the synthetic project's, and every held-out row is scored under all ten members; 48 h of walltime as a margin. The report as the synthetic evaluation's.",
+  "jobs": {
+    "queue": "intel",
+    "sample": {"ncpus": 48, "mem": "200gb", "walltime": "48:00:00"},
+    "report": {"ncpus": 8, "mem": "64gb", "walltime": "24:00:00"},
+    "validate": {"ncpus": 1, "mem": "8gb", "walltime": "01:00:00"}
+  }
+}
