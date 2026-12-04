@@ -472,7 +472,12 @@ def test_contract():
         assert side["param_names"] == [] and side["bounds_theta"] == []
         assert side["W"] == W_BINS and side["T_win"] == T_WIN
         assert abs(side["fs"] - 1.0 / DT) < 1e-9 and side["w_size"] == DT
-        assert side["scale_convention"] == EXP.SCALE_CONVENTION
+        want = {"R": "per_electrode_mean", "E": "per_electrode_equalised",
+                "N": "per_electrode_normalised", "R_x0p5": "per_electrode_mean",
+                "R_x2": "per_electrode_mean"}[v]
+        assert side["scale_convention"] == want == WC.SCALE_CONVENTIONS[c["wt"]["variants"][v]["pool"]], \
+            (v, side["scale_convention"])
+        assert want != "per_electrode_mean" or want == EXP.SCALE_CONVENTION
         assert side["generator_sha256"] == c["digest"] and side["theta_withheld"] is False
         assert "D-257" in side["latent_spec"]["windows"]
         pv = side["provenance"]
@@ -485,7 +490,14 @@ def test_contract():
         assert pv["wells_without_patches"] == [WELLS[3][1]]
         assert pv["per_class"]["control"] == {"windows": 35, "wells": 2}
         assert pv["per_class"]["dup"] == {"windows": 18, "wells": 1}
-    merged, side0 = LB.concat_shards(paths[:2])
+    # R and R_x2 share one contract (same pooling string); R and E no longer do (amendment 3)
+    merged, side0 = LB.concat_shards([WC.variant_paths(c["wt"], v)["real_shard"]
+                                      for v in ("R", "R_x2")])
+    try:
+        LB.concat_shards(paths[:2])
+        raise AssertionError("R and E share a contract digest")
+    except LB.ContractError:
+        pass
     assert merged["x"].shape == (106, W_BINS) and side0["arm"] == "R"
     # the evaluation's reader (ev_rec_data.recording) needs the arm-R sidecar and
     # the shard through run_joint_arms.concat_shards: the checks above are its own
