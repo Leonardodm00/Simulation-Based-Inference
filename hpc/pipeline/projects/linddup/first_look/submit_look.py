@@ -43,7 +43,9 @@ import look_common as LC  # noqa: E402
 
 LC.eval_imports()
 
+import config as C  # noqa: E402  (the pipeline's, put first by _evalpath)
 import envs as E  # noqa: E402
+import ev_plan  # noqa: E402
 import ev_rec_config  # noqa: E402
 import ev_rec_data  # noqa: E402
 import ev_rec_plan  # noqa: E402
@@ -55,6 +57,9 @@ JOBS_DIR = os.path.join(LC.CHECKOUT, "hpc", "pipeline", "jobs")
 SAMPLER = os.path.join(_HERE, "look_sample.py")
 FINISHER = os.path.join(_HERE, "look_finish.py")
 SIDECAR_WORDS = ("class", "cohort", "donor", "cond", "label", "group")
+# the refusals of the evaluation's readers (final check 2026-12-04, F4): any
+# other exception is a programming error and keeps its traceback
+REFUSALS = (ev_plan.RefuseError, ev_rec_config.RecEvalConfigError, C.ConfigError)
 
 
 def _view(cfg_path, ecfg_path, look):
@@ -63,7 +68,7 @@ def _view(cfg_path, ecfg_path, look):
         ecfg = ev_rec_config.load(ecfg_path)
         view = ev_rec_plan.load_view(cfg_path, ecfg)
         e = ev_rec_plan.find(view, look["ensemble"])
-    except Exception as exc:          # the evaluation's refusals and config errors
+    except REFUSALS as exc:           # the evaluation's refusals and config errors only
         raise LC.LookRefuse("the recorded view: %s" % exc)
     bank = look["bank"]
     if bank is None:
@@ -80,8 +85,13 @@ def _view(cfg_path, ecfg_path, look):
 def _bank_ids(view, bank):
     try:
         rec = ev_rec_data.recording(view, bank)
-    except Exception as exc:
+    except REFUSALS as exc:
         raise LC.LookRefuse("the real bank %s: %s" % (bank, exc))
+    except ValueError as exc:
+        # a bank that breaks its contract (latent_bank.ContractError, a ValueError)
+        if type(exc).__name__ != "ContractError":
+            raise
+        raise LC.LookRefuse("the real bank %s breaks its contract: %s" % (bank, exc))
     return rec
 
 
@@ -96,6 +106,8 @@ def inspect(cfg_path, ecfg_path, look, out=print):
     rec = _bank_ids(view, bank)
     out("ensemble %s: %d member(s) in %s; real bank %s (%d window(s))"
         % (e.name, len(e.records), e.folder, bank, rec["x"].shape[0]))
+    for r in e.records:
+        out("  member %s" % os.path.relpath(r, e.folder))
     for c in np.unique(rec["cls"]).tolist():
         s = rec["cls"] == c
         out("  cls %d: %d well(s), %d window(s), batches %s, donors %s, %d contaminated"
