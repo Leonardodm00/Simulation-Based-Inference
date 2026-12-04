@@ -36,6 +36,7 @@ Tags: `[LOG D-nnn]` the decision log on `main`; `[CODE SBI@ee8b382 file]` read i
 | 2026-12-04 | v30. The first look (D-252): blocks L1-L3 merged after amendments 1-3 (D-254); the final check of 4ba4202 PASS WITH ISSUES (3 MINOR, 5 NOTE; `specs/test_reports/2026-12-04_1036_full.md` on `sci/linddup`, the tester's tests on `tester/2026-12-04_1036`), its fixes merged (85e21f2), a second check of them running; LK1-LK3 in sec. 9. |
 | 2026-12-04 | v31. `[CLUSTER, the user's paste of 11:25]`: LK1 at 85e21f2 and LK2's dry run clean (6 jobs; lk_finish afterok on lk_s0..lk_s4; WORKDIR ~/SBI_look, env sbi_env). The second check (incremental at 85e21f2): PASS WITH ISSUES, 5 NOTEs. LK3 handed to the user. |
 | 2026-12-04 | v32. `[CLUSTER, the user's paste of 12:03]`: D-251's evaluation ran complete at oracle_tol 0.1 -- REC SAMPLE OK (298 draw rows of 25,131, oracle max 0.01 nats, 1159 s), REC METRICS OK (A2, A5 left out), REC FIGURES OK (16), REC REPORT OK; `evaluation_rec/REC_REPORT.md`. Its files go to the chat as one tarball (sec. 9, E8). |
+| 2026-12-04 | v33. The reading of the results moves to a new chat, at the user's request of 12:06: `docs/project/HANDOFF_2026-12-04_linddup_A1_results_commentary.md` (the evaluation, D-251, and the first look, D-252; the members' disagreement, D-251 (1)). This handoff stays the run's and the code's. |
 
 ## 1. The task
 
