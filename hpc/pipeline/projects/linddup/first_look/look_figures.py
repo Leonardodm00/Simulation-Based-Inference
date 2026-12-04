@@ -12,8 +12,10 @@ LOOK FIGURES OK: <n> figure(s); exit 2 on the arguments, 3 on a refusal
 (REFUSE: <why>).
 
 Inputs (read as files): block L1's shards (samples/look_sample_s<k>.npz and
-.json, k = 0..n_shards-1) and block L2's ann/posterior_wells.csv and
-ann/ann_parameter_sets.csv. From block L2 only to_coord (E5) and
+.json, k = 0..n_shards-1) and block L2's ann/posterior_wells.csv,
+ann/ann_parameter_sets.csv and ann/ann_parameter_sets.json (its `axes`,
+which must be the shards', and `log_axes`, the names of the axes on a log
+axis: amendment 1, D-254). From block L2 only to_coord (E5) and
 to_physical (E6) are imported. Every input is read and checked before
 anything is written; each file goes to <name>.tmp and is renamed.
 
@@ -298,24 +300,47 @@ def load_sets(path, names, control_cls):
             "S": np.array([by[w]["S"] for w in wells]).reshape(len(wells), p)}
 
 
-def _log_mask(P, names):
-    """(p,) bool: True on the axes whose physical value is exp(t), (E6) --
-    the manifest's log_param_indices, mapped to the bank's axes by block L2.
-
-    WIP (block L3, reported to the orchestrator): the Block L3 entry names
-    no input that holds it. The shards' axes carry names and bounds only,
-    posterior_wells.csv a unit per row; block L2 writes `log_axes` in
-    ann_parameter_sets.json, which the L3 entry does not list among its
-    inputs and whose format the L2 entry does not fix. To be settled in
-    specs/LINDDUP_FIRST_LOOK.md before this function is written."""
-    raise NotImplementedError("block L3: the source of the log axes is not in the contract")
+def load_log_mask(path, names, bounds):
+    """(p,) bool from block L2's ann_parameter_sets.json (amendment 1,
+    D-254): axis k is on a log axis, (E6) v = exp(t), iff its name is in the
+    json's `log_axes`. LC.LookRefuse when the file is absent or unreadable,
+    `log_axes` is not a list of names, a name in it is not an axis, or the
+    json's `axes` {names, bounds} differ from the shards' (`names`, `bounds`
+    (p, 2))."""
+    if not os.path.isfile(path):
+        raise LC.LookRefuse("%s is absent (block L2's look_vectors.py first)" % path)
+    try:
+        with open(path) as fh:
+            j = json.load(fh)
+    except (OSError, ValueError) as exc:
+        raise LC.LookRefuse("cannot read %s: %s" % (path, exc))
+    ax = j.get("axes") if isinstance(j, dict) else None
+    if not isinstance(ax, dict) or "names" not in ax or "bounds" not in ax:
+        raise LC.LookRefuse("%s has no axes {names, bounds}" % path)
+    try:
+        jb = np.asarray(ax["bounds"], dtype=np.float64)
+    except (TypeError, ValueError):
+        raise LC.LookRefuse("%s: axes.bounds is not a (p, 2) array of numbers" % path)
+    if list(ax["names"]) != list(names) or jb.shape != bounds.shape or not np.array_equal(jb, bounds):
+        raise LC.LookRefuse("%s: its axes differ from the shards' (names %s, bounds %s; the "
+                            "shards' names %s, bounds %s)" % (path, ax["names"], ax["bounds"],
+                                                              list(names), bounds.tolist()))
+    la = j.get("log_axes")
+    if not isinstance(la, list) or not all(isinstance(n, str) for n in la):
+        raise LC.LookRefuse("%s: log_axes is not a list of axis names: %r" % (path, la))
+    alien = [n for n in la if n not in names]
+    if alien:
+        raise LC.LookRefuse("%s: log_axes names %s, not axes of the shards (%s)"
+                            % (path, ", ".join(alien), ", ".join(names)))
+    return np.array([n in la for n in names], dtype=bool)
 
 
 def load_inputs(cfg, control_cls):
     """Every input of the figures, read and checked before anything is
     drawn or written. Returns dict: sh (load_shards), pw
-    (load_posterior_wells), sets (load_sets), log_mask (p,) bool, box (p, 2)
-    the box's ends in unit_k ((E5)-(E6) at u = 0 and u = 1)."""
+    (load_posterior_wells), sets (load_sets), log_mask (load_log_mask, (p,)
+    bool), box (p, 2) the box's ends in unit_k ((E5)-(E6) at u = 0 and
+    u = 1)."""
     P = LC.paths(cfg)
     sh = load_shards(cfg)
     names = sh["names"]
@@ -324,9 +349,8 @@ def load_inputs(cfg, control_cls):
                             % (int(control_cls), np.unique(sh["cls"]).tolist()))
     pw = load_posterior_wells(os.path.join(P["ann"], "posterior_wells.csv"), names, control_cls)
     sets = load_sets(os.path.join(P["ann"], "ann_parameter_sets.csv"), names, control_cls)
-    log_mask = np.asarray(_log_mask(P, names), dtype=bool)
-    if log_mask.shape != (len(names),):
-        raise LC.LookRefuse("the log axes have shape %s, not (%d,)" % (log_mask.shape, len(names)))
+    log_mask = load_log_mask(os.path.join(P["ann"], "ann_parameter_sets.json"), names,
+                             sh["bounds"])
     ends = np.vstack([np.zeros(len(names)), np.ones(len(names))])
     box = np.asarray(to_physical(to_coord(ends, sh["bounds"]), log_mask), dtype=np.float64).T
     return {"sh": sh, "pw": pw, "sets": sets, "log_mask": log_mask, "box": box}

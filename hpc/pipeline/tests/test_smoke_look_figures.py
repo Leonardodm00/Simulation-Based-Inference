@@ -2,9 +2,11 @@
 (D-252): the three figures of LindDUP's first look and FIGURES.md.
 
 Inputs are synthetic and built from the contract alone: block L1's shards
-(npz and json, every key of the L1 table) and block L2's posterior_wells.csv
-and ann_parameter_sets.csv (the L2 entry's columns, in order), written in a
-temporary out_root with a look_config.json that look_common.load accepts.
+(npz and json, every key of the L1 table) and block L2's posterior_wells.csv,
+ann_parameter_sets.csv (the L2 entry's columns, in order) and
+ann_parameter_sets.json (its `axes` and `log_axes`, amendment 1, D-254),
+written in a temporary out_root with a look_config.json that
+look_common.load accepts.
 The case: p = 4 axes (two log, two linear), M = 3 members, d_z = 5, 6 wells
 of 3 windows (classes 0, 1, 2; class 0 the control), 2 shards, 7 reference
 rows on shard 0; one window of well 13 and every window of well 15
@@ -16,9 +18,6 @@ Test doubles (printed in the environment line when used):
         imported by look_figures are replaced by _to_coord / _to_physical
         below, which implement (E5)-(E6) exactly as the spec states; once
         block L2 is merged its functions are used.
-    look_figures._log_mask: the source of the log axes is not in the
-        contract yet (block L3's ISSUE); while it raises NotImplementedError
-        it returns this case's LOG_MASK.
 
 Checks (the entry's oracles)
     test_known_answer   G3: a log axis panel's y limits are exp(lo), exp(hi)
@@ -36,9 +35,11 @@ Checks (the entry's oracles)
     test_determinism    two runs give byte-identical PNGs (seeded jitter)
     test_edge_cases     G5: exit 3 with REFUSE and nothing written when
                         posterior_wells.csv is missing; likewise for a
-                        missing shard, a control class matching no window,
-                        a CSV contradicting the control class; exit 2 on bad
-                        arguments
+                        missing shard or L2 file, a control class matching
+                        no window, a CSV contradicting the control class,
+                        and (amendment 1) a name in log_axes that is not an
+                        axis or json axes that differ from the shards';
+                        exit 2 on bad arguments
 
 Run
     python3 hpc/pipeline/tests/test_smoke_look_figures.py
@@ -135,17 +136,6 @@ def _install_doubles():
     except NotImplementedError:
         LF.to_physical = _to_physical
         DOUBLES.append("to_physical")
-    orig = LF._log_mask
-
-    def _log_mask_or_double(P, names):
-        try:
-            return orig(P, names)
-        except NotImplementedError:
-            if "_log_mask" not in DOUBLES:
-                DOUBLES.append("_log_mask")
-            assert list(names) == NAMES, names
-            return LOG_MASK.copy()
-    LF._log_mask = _log_mask_or_double
 
 
 _install_doubles()
@@ -331,6 +321,16 @@ def build_case(root, written_control=CONTROL):
         wr = csv.writer(fh, lineterminator="\n")
         wr.writerow(head)
         wr.writerows(set_rows)
+    js = {"schema": "linddup_ann_sets/1", "rows": [dict(zip(head, r)) for r in set_rows],
+          "columns": head, "units": UNITS,
+          "log_axes": [n for n, lg in zip(NAMES, LOG_MASK) if lg],
+          "axes": {"names": NAMES, "bounds": BOUNDS.tolist()},
+          "cols": dict((n, k) for k, n in enumerate(NAMES[:-1])),
+          "s": [1.0] * (len(NAMES) - 1) + [None], "campaign_root": cfg["ann"]["campaign_root"],
+          "manifests": [], "iter_files": [], "control_cls": written_control,
+          "mode_note": "J is the MAP among candidates in the unit box, uniform in the ANN "
+                       "coordinate t", "shards": []}
+    LC.write_json_atomic(os.path.join(adir, "ann_parameter_sets.json"), js)
     return {"root": root, "cfg_path": cfg_path, "cfg": LC.load(cfg_path), "out_root": out_root,
             "fdir": os.path.join(out_root, "figures"), "rows": rows, "cls": cls, "well": well,
             "cont": cont, "z": z, "z_sim": z_sim_all, "good": good, "vals": vals}
@@ -558,9 +558,42 @@ def test_edge_cases():
     c = build_case(_tmpdir())
     os.remove(LC.sample_paths(c["cfg"], 1)[0])
     refused(c, base, "shard 1 absent")
+    for f in ("ann_parameter_sets.csv", "ann_parameter_sets.json"):
+        c = build_case(_tmpdir())
+        os.remove(os.path.join(c["out_root"], "ann", f))
+        out = refused(c, base, f + " absent")
+        assert f in out, out
+    # amendment 1 (D-254): a name in log_axes that is not an axis; the json's
+    # axes differing from the shards' (one bound moved by 1e-6, a name
+    # changed)
+    def edit_json(c, fn):
+        p = os.path.join(c["out_root"], "ann", "ann_parameter_sets.json")
+        j = json.load(open(p))
+        fn(j)
+        LC.write_json_atomic(p, j)
+
     c = build_case(_tmpdir())
-    os.remove(os.path.join(c["out_root"], "ann", "ann_parameter_sets.csv"))
-    refused(c, base, "ann_parameter_sets.csv absent")
+    edit_json(c, lambda j: j["log_axes"].append("tau_x"))
+    out = refused(c, base, "log_axes names a non-axis")
+    assert "tau_x" in out, out
+
+    def move_bound(j):
+        j["axes"]["bounds"][1][1] += 1e-6
+
+    def rename(j):
+        j["axes"]["names"][2] = "tau_x"
+    for what, fn in (("a bound moved by 1e-6", move_bound), ("an axis renamed", rename)):
+        c = build_case(_tmpdir())
+        edit_json(c, fn)
+        out = refused(c, base, "json axes: " + what)
+        assert "differ from the shards'" in out, (what, out)
+    # the log mask is read from the json: with log_axes empty every panel is
+    # linear (the y scale follows log_axes, not anything else)
+    c = build_case(_tmpdir())
+    edit_json(c, lambda j: j.__setitem__("log_axes", []))
+    inp = LF.load_inputs(c["cfg"], CONTROL)
+    assert not inp["log_mask"].any(), inp["log_mask"]
+    check_close("linear box with log_axes empty", inp["box"], BOUNDS, rtol=1e-12)
     # a control class that matches no window; the CSVs written with another
     # control class than the one given
     c = case()
