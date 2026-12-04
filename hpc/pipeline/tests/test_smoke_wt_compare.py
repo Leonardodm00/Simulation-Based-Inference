@@ -1,4 +1,4 @@
-"""Smoke test for <ALGORITHM> -- Block <N> in specs/SPEC.md.
+"""Smoke test for the window test's comparison -- Block W4 in specs/LINDDUP_WINDOW_TEST.md.
 
 Adapt this file for one algorithm: replace every EDIT marker and every
 NotImplementedError. A check that does not apply is not deleted; make it
@@ -18,11 +18,11 @@ Checks, from the strongest oracle to the weakest
     test_edge_cases     degenerate or boundary inputs named in the spec
 
 Run
-    python tests/smoke/test_smoke_<algorithm>.py
+    python hpc/pipeline/tests/test_smoke_wt_compare.py
         Prints the environment and a PASS / FAIL / ERROR / TODO / SKIP table,
         then the full message of every failure. Exit code 1 if any check
         failed, errored or is still TODO.
-    python -m pytest tests/smoke -q
+    python -m pytest hpc/pipeline/tests/test_smoke_wt_compare.py -q
         The same checks through pytest (TODO checks show up as failures).
 
 Debug
@@ -54,11 +54,28 @@ from pathlib import Path
 import numpy as np
 from numpy.testing import assert_allclose, assert_array_equal  # noqa: F401
 
-# EDIT: import the code under test, for example
-# from mypackage.model.integrators import trapezoid
+import contextlib
+import io
+import json
+import os
+import shutil
+import tempfile
 
-SEED = 12345  # EDIT if SPEC.md fixes a seed
-REPORT_PACKAGES = ("numpy", "scipy")  # EDIT: packages whose versions matter
+import pandas as pd
+
+HERE_T = Path(__file__).resolve().parent
+WT_DIR = HERE_T.parent / "projects" / "linddup" / "window_test"
+sys.path.insert(0, str(WT_DIR))
+import wt_common as WC  # noqa: E402
+import wt_compare as WCMP  # noqa: E402
+
+WC.use_sbi()
+import ev_gate  # noqa: E402
+
+REAL_EVAL = HERE_T.parent / "projects" / "linddup" / "linddup_rec_eval.json"
+
+SEED = 12345
+REPORT_PACKAGES = ("numpy", "scipy", "pandas")
 ARTIFACT_DIR = Path(__file__).resolve().parent / "artifacts"
 _SAVED_ARTIFACTS = []  # files written by check_close during this run
 
@@ -105,57 +122,339 @@ def observed_order(h, err):
 
 # ---------------------------------------------------------------- checks ---
 
+M, DZ, NAX = 3, 4, 8
+AXES = ["Sigma", "tauA", "Omega_d", "g_ampa", "g_nmda", "delta_gA"]
+NAMES = AXES + ["extra1", "extra2"]
+FACTORS = [0.25, 0.5, 1, 2, 4]
+ALPHA = 0.05
+_SIM = {}
+
+
+def sim_sets(rng=None):
+    """A synthetic evaluation sample: gate_role (n_sim,), z_idx, z (M, n_z, DZ)."""
+    if "v" in _SIM:
+        return _SIM["v"]
+    rng = make_rng(7)
+    n_sim = 500
+    role = np.zeros(n_sim, dtype=np.int8)
+    role[:80] = ev_gate.ROLE_REF
+    role[80:200] = ev_gate.ROLE_RANK
+    role[200:340] = ev_gate.ROLE_NULL
+    role[340:380] = ev_gate.ROLE_CHECK
+    z_idx = np.sort(rng.choice(n_sim, size=450, replace=False)).astype(np.int64)
+    z = rng.normal(size=(M, z_idx.size, DZ)).astype(np.float32)
+    _SIM["v"] = (role, z_idx, z)
+    return _SIM["v"]
+
+
+def direct_gate(test):
+    role, z_idx, z = sim_sets()
+    rz = role[z_idx]
+    return ev_gate.gate(z[:, rz == ev_gate.ROLE_REF], z[:, rz == ev_gate.ROLE_RANK],
+                        z[:, rz == ev_gate.ROLE_NULL], test, FACTORS)
+
+
+def make_ids(n_wells=4, n_sub=3, n_win=6):
+    w, c, s, k = [], [], [], []
+    for wi in range(n_wells):
+        for si in range(n_sub):
+            for ki in range(n_win):
+                w.append(10 + wi), c.append(0 if wi % 2 == 0 else 1)
+                s.append(si), k.append(ki)
+    return {"well": np.array(w), "cls": np.array(c), "subregion": np.array(s),
+            "window_idx": np.array(k)}
+
+
 def test_known_answer():
-    # EDIT: an input whose exact output is known analytically or tabulated,
-    # e.g. check_close("known_answer", algorithm(x), exact, rtol=...)
-    raise NotImplementedError("EDIT: known-answer check")
+    sets = WCMP.gate_sets(*sim_sets())
+    # (b) test windows equal to rows of the null set: the null's own p-values
+    #     p_i = (1 + #{T_null >= T_i}) / (1 + N_null), from ev_gate's T_null
+    z_null = sets[2]
+    out = ev_gate.gate(*sets, z_null[:, :15], FACTORS)
+    g = WCMP.gate_windows(sets, z_null[:, :15], FACTORS, ALPHA)
+    Tn = out["T_null"]
+    expected = (1.0 + (Tn[None, :] >= g["T"][:, None]).sum(axis=1)) / (1.0 + Tn.size)
+    check_close("null_p", g["p"], expected, rtol=1e-12)
+    check_close("null_T", g["T"], Tn[:15], rtol=1e-9)  # float64 recomputation of the same rows
+    # windows far from the reference are flagged: p = 1 / (1 + N_null) < alpha
+    far = np.full((M, 6, DZ), 50.0)
+    gf = WCMP.gate_windows(sets, far, FACTORS, ALPHA)
+    assert gf["flag"].all(), gf
+    check_close("far_p", gf["p"], np.full(6, 1.0 / (1 + sets[2].shape[1])), rtol=1e-12)
+    # (c) scale test: z^v = z^R -> d = delta = 0; a shift of norm D_m -> d = 1
+    ids = make_ids()
+    n = len(ids["well"])
+    rng = make_rng(3)
+    zr = rng.normal(size=(M, n, DZ))
+    med = rng.uniform(size=(n, len(AXES)))
+    ref = {"ids": ids, "z": zr, "medians": med}
+    t0 = WCMP.scale_table(ref, {"ids": ids, "z": zr.copy(), "medians": med.copy()}, AXES, 0)
+    assert np.all(t0[[c for c in t0.columns if c.startswith("d")]].to_numpy() == 0.0), t0
+    D = WCMP.embedding_scale(zr)
+    u = np.zeros(DZ)
+    u[1] = 1.0
+    zv = zr + D[:, None, None] * u[None, None, :]
+    t1 = WCMP.scale_table(ref, {"ids": ids, "z": zv, "medians": med + 0.1}, AXES, 0)
+    check_close("d_one", t1["d_q50"], np.ones(3), rtol=1e-12)   # norm of D_m * u is D_m: float64 roundoff
+    check_close("delta_tenth", t1["delta_q50"], np.full(3, 0.1), rtol=1e-9)
+    # (d) agreement: windows with identical draws give s = 0
+    flat = np.tile(rng.uniform(size=(1, len(AXES))), (n, 1))
+    wtab = WCMP.well_table(ids, {"T": np.zeros(n), "flag": np.zeros(n, bool)}, flat, AXES)
+    assert (wtab["s_mean"] == 0).all() and wtab["n"].min() == 18, wtab
 
 
 def test_reference():
-    # EDIT: compare with an independent implementation on a tiny input,
-    # e.g. a SciPy routine, or a brute-force loop that is obviously correct.
-    raise NotImplementedError("EDIT: reference-implementation check")
+    # (a) gate_windows equals a direct ev_gate.gate call with the role-selected sets
+    role, z_idx, z = sim_sets()
+    rng = make_rng(5)
+    test = rng.normal(size=(M, 40, DZ)) * 1.3 + 0.2
+    sets = WCMP.gate_sets(role, z_idx, z)
+    g = WCMP.gate_windows(sets, test, FACTORS, ALPHA)
+    d = direct_gate(test)
+    check_close("gate_T", g["T"], d["T"], rtol=1e-12)
+    check_close("gate_p", g["p"], d["p"], rtol=1e-12)
+    assert_array_equal(g["flag"], d["p"] < ALPHA)
+    rz = role[z_idx]
+    for name, r, got in zip(("ref", "rank", "null"), (1, 2, 3), sets):
+        assert_array_equal(got, z[:, rz == r])
+    # brute force: well_table and scale_table by loops
+    ids = make_ids()
+    n = len(ids["well"])
+    T = rng.uniform(size=n)
+    flag = T > 0.6
+    med = rng.uniform(size=(n, len(AXES)))
+    wt_ = WCMP.well_table(ids, {"T": T, "flag": flag}, med, AXES)
+    for _, row in wt_.iterrows():
+        sel = ids["well"] == row["well"]
+        assert row["n"] == sel.sum() and row["n_flagged"] == flag[sel].sum()
+        check_close("mean_T", row["mean_T"], T[sel].mean(), rtol=1e-12)
+        s = np.array([np.std(med[sel, j], ddof=1) for j in range(len(AXES))])
+        check_close("s_axes", [row["s_" + a] for a in AXES], s, rtol=1e-10)
+        check_close("s_mean", row["s_mean"], s.mean(), rtol=1e-12)
+    ct = WCMP.condition_table(wt_.assign(variant="V"), 0)
+    for cond, cl in (("control", 0), ("DUP", 1)):
+        sub = wt_[wt_["cls"] == cl]
+        r = ct[ct["condition"] == cond].iloc[0]
+        assert r["n_wells"] == len(sub) and r["n_windows"] == sub["n"].sum()
+        check_close("cond_share", r["share_flagged"], sub["n_flagged"].sum() / sub["n"].sum(), rtol=1e-12)
+        check_close("cond_agree", r["agree_mean"], np.median(sub["s_mean"]), rtol=1e-12)
+        check_close("cond_T", r["median_mean_T"], np.median(sub["mean_T"]), rtol=1e-12)
+        check_close("cond_agree_Sigma", r["agree_Sigma"], np.median(sub["s_Sigma"]), rtol=1e-12)
+    # (C5) brute force on a random scaled variant, with D_m by an explicit double loop
+    zr = rng.normal(size=(M, n, DZ))
+    zv = zr + 0.3 * rng.normal(size=(M, n, DZ))
+    mv = med + 0.05 * rng.normal(size=med.shape)
+    D = np.array([np.median([np.linalg.norm(zr[m, i] - zr[m, j])
+                             for i in range(n) for j in range(i + 1, n)]) for m in range(M)])
+    d = np.array([np.mean([np.linalg.norm(zv[m, i] - zr[m, i]) / D[m] for m in range(M)])
+                  for i in range(n)])
+    delta = np.abs(mv - med).mean(axis=1)
+    rows = WCMP.scale_rows({"ids": ids, "z": zr, "medians": med},
+                           {"ids": ids, "z": zv, "medians": mv}, AXES)
+    check_close("ref_d", rows["d"], d, rtol=1e-10)
+    check_close("ref_delta", rows["delta"], delta, rtol=1e-12)
+    t = WCMP.scale_table({"ids": ids, "z": zr, "medians": med, "flag": flag},
+                         {"ids": ids, "z": zv, "medians": mv, "flag": ~flag}, AXES, 0)
+    a = t[t["condition"] == "all"].iloc[0]
+    check_close("q50_d", a["d_q50"], np.percentile(d, 50), rtol=1e-12)
+    check_close("q95_delta", a["delta_q95"], np.percentile(delta, 95), rtol=1e-12)
+    check_close("flag_change", a["share_flagged_change"], (~flag).mean() - flag.mean(), rtol=1e-12)
 
 
 def test_convergence():
-    # EDIT (discretisations): errors at decreasing step sizes h, e.g.
-    #   hs = np.array([...]); errs = np.array([abs(run(h) - exact) for h in hs])
-    #   p = observed_order(hs, errs)
-    #   assert abs(p - EXPECTED_ORDER) < 0.1, f"observed order {p:.3f}"
-    # Not a discretisation: raise unittest.SkipTest("<reason>").
-    raise NotImplementedError("EDIT: convergence check")
+    raise unittest.SkipTest("not a discretisation")
 
 
 def test_invariants():
-    # EDIT: properties that must hold for any valid input: conservation,
-    # symmetry, bounds, normalisation, linearity, exactness on a class of
-    # inputs the method integrates or fits exactly.
-    raise NotImplementedError("EDIT: invariant check")
+    # (e) rows matched on (well, subregion, window_idx) whatever their order
+    rng = make_rng(11)
+    ids = make_ids()
+    n = len(ids["well"])
+    zr = rng.normal(size=(M, n, DZ))
+    zv = zr + 0.2 * rng.normal(size=zr.shape)
+    med = rng.uniform(size=(n, len(AXES)))
+    mv = med + 0.1 * rng.uniform(size=med.shape)
+    ref = {"ids": ids, "z": zr, "medians": med}
+    base = WCMP.scale_rows(ref, {"ids": ids, "z": zv, "medians": mv}, AXES)
+    perm = rng.permutation(n)
+    shuf = {"ids": {k: v[perm] for k, v in ids.items()}, "z": zv[:, perm], "medians": mv[perm]}
+    got = WCMP.scale_rows(ref, shuf, AXES)
+    a = base.sort_values(list(WCMP.KEYS)).reset_index(drop=True)
+    b = got.sort_values(list(WCMP.KEYS)).reset_index(drop=True)
+    check_close("perm_d", b["d"], a["d"], rtol=1e-12)
+    check_close("perm_delta", b["delta"], a["delta"], rtol=1e-12)
+    # an unmatched row is dropped, not mis-paired
+    drop = {"ids": {k: v[5:] for k, v in ids.items()}, "z": zv[:, 5:], "medians": mv[5:]}
+    assert len(WCMP.scale_rows(ref, drop, AXES)) == n - 5
+    # the gate is invariant to the order of the test windows
+    sets = WCMP.gate_sets(*sim_sets())
+    test = rng.normal(size=(M, 30, DZ))
+    p1 = WCMP.gate_windows(sets, test, FACTORS, ALPHA)["p"]
+    pp = rng.permutation(30)
+    p2 = WCMP.gate_windows(sets, test[:, pp], FACTORS, ALPHA)["p"]
+    check_close("gate_perm", p2, p1[pp], rtol=1e-12)
+
+
+def _write_look(root, k, ids, z, draws, names=NAMES):
+    d = Path(root) / "samples"
+    d.mkdir(parents=True, exist_ok=True)
+    np.savez(d / ("look_sample_s%d.npz" % k), draws=draws.astype(np.float32),
+             z=z.astype(np.float32), **ids)
+    with open(d / ("look_sample_s%d.json" % k), "w") as fh:
+        json.dump({"axes": {"names": names, "bounds": None}}, fh)
+
+
+def _write_variant(root, ids, z, draws, n_shards=2):
+    wells = np.unique(ids["well"])
+    for k in range(n_shards):
+        sel = np.isin(ids["well"], wells[k::n_shards])
+        _write_look(root, k, {a: v[sel] for a, v in ids.items()}, z[:, sel], draws[sel])
+
+
+def make_cohort(tmp, skip=()):
+    """eval config, sim npz, base look config, looks for baseline, R, E,
+    R_x0p5, R_x2 and a wt_config pointing at them; returns (wt path, truth)."""
+    tmp = Path(tmp)
+    rng = make_rng(21)
+    role, z_idx, z = sim_sets()
+    np.savez(tmp / "sim.npz", gate_role=role, z_idx=z_idx, z=z)
+    shutil.copy(REAL_EVAL, tmp / "eval.json")
+    with open(tmp / "look_base.json", "w") as fh:
+        json.dump({"n_shards": 3}, fh)
+    ids = make_ids()
+    n = len(ids["well"])
+    zR = rng.normal(size=(M, n, DZ)) * 1.2
+    drawsR = rng.uniform(size=(n, 20, NAX))
+    truth = {"ids": ids, "zR": zR, "drawsR": drawsR}
+    cfg = json.load(open(WT_DIR / "wt_config.json"))
+    cfg.update(eval_config=str(tmp / "eval.json"), eval_sim_npz=str(tmp / "sim.npz"),
+               base_look_config=str(tmp / "look_base.json"),
+               baseline_look_root=str(tmp / "baseline"), out_root=str(tmp / "out"),
+               raw_root=str(tmp), recordings_map=str(tmp / "map.csv"))
+    wtp = tmp / "wt.json"
+    with open(wtp, "w") as fh:
+        json.dump(cfg, fh)
+    wt = WC.load(str(wtp))
+    bids = make_ids(n_wells=5, n_sub=9, n_win=6)
+    nb = len(bids["well"])
+    _write_variant(tmp / "baseline", bids, rng.normal(size=(M, nb, DZ)),
+                   rng.uniform(size=(nb, 20, NAX)), n_shards=3)
+    for v in ("R", "E", "R_x0p5", "R_x2"):
+        if v in skip:
+            continue
+        zv = zR if v == "R" else zR + 0.1 * rng.normal(size=zR.shape)
+        dv = drawsR if v == "R" else np.clip(drawsR + 0.02 * rng.normal(size=drawsR.shape), 0, 1)
+        # rows in a variant's own order (reversed): the matching must not rely on it
+        _write_variant(WC.variant_paths(wt, v)["look_root"], {a: x[::-1] for a, x in ids.items()},
+                       zv[:, ::-1], dv[::-1])
+    return str(wtp), truth, len(bids["well"])
+
+
+def run_main(args):
+    buf = io.StringIO()
+    with contextlib.redirect_stdout(buf):
+        rc = WCMP.main(args)
+    return rc, buf.getvalue()
 
 
 def test_contract():
-    # EDIT: output shape and axis order, dtype, finiteness, units where they
-    # are checkable, e.g.
-    #   out = algorithm(x)
-    #   assert out.shape == (n_trials, n_bins), out.shape
-    #   assert out.dtype == np.float64, out.dtype
-    #   assert np.all(np.isfinite(out))
-    raise NotImplementedError("EDIT: output-contract check")
+    # end to end on a synthetic cohort: files, last line, columns, shapes
+    tmp = tempfile.mkdtemp(prefix="wtcmp_")
+    try:
+        wtp, truth, nb = make_cohort(tmp)
+        rc, out = run_main(["--wt-config", wtp])
+        assert rc == 0, out
+        assert out.strip().splitlines()[-1] == "WT COMPARE OK", out
+        assert "expected 760 of 1620" in out, out
+        cdir = Path(tmp) / "out" / "compare"
+        for f in ("windows_baseline.csv", "windows_R.csv", "windows_E.csv", "windows_R_x0p5.csv",
+                  "windows_R_x2.csv", "wells.csv", "conditions.csv", "scale.csv", "SUMMARY.md"):
+            assert (cdir / f).is_file(), f
+        win = pd.read_csv(cdir / "windows_R.csv")
+        n = len(truth["ids"]["well"])
+        assert len(win) == n and np.isfinite(win[["T", "p"]].to_numpy()).all()
+        assert win["flag"].dtype == bool and set(win.columns) >= {"well", "cls", "subregion", "window_idx", "T", "p", "flag", "mu_Sigma"}
+        # the gate's p of R equals a direct call on its own embeddings, matched by key
+        # (the file's order is the shards' order, not the truth's)
+        pd_ = direct_gate(truth["zR"].astype(np.float32))["p"]
+        tk = pd.DataFrame(dict(truth["ids"]))
+        tk["p_direct"] = pd_
+        tk["mu_direct"] = np.median(truth["drawsR"][:, :, 1].astype(np.float32), axis=1)
+        mm = win.merge(tk, on=["well", "subregion", "window_idx"])
+        assert len(mm) == n
+        check_close("file_p", mm["p"], mm["p_direct"], rtol=1e-9)
+        # mu on the file is the median of the draws on the axis
+        check_close("file_mu", mm["mu_tauA"], mm["mu_direct"], rtol=1e-6)
+        wells = pd.read_csv(cdir / "wells.csv")
+        assert set(wells["variant"]) == {"baseline", "R", "E", "R_x0p5", "R_x2"}
+        cond = pd.read_csv(cdir / "conditions.csv")
+        assert set(cond["condition"]) == {"control", "DUP"} and len(cond) == 10
+        sc = pd.read_csv(cdir / "scale.csv")
+        assert set(sc["variant"]) == {"R_x0p5", "R_x2"} and len(sc) == 6
+        assert (sc.loc[sc["condition"] == "all", "n_matched"] == n).all()
+        md = (cdir / "SUMMARY.md").read_text()
+        assert "Baseline flagged" in md and "760" in md and "## Scale test (C5)" in md
+        assert all(ord(ch) < 128 for ch in md)
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
 
 
 def test_determinism():
-    # EDIT: two runs with the same seed must give bit-identical output, e.g.
-    #   a = algorithm(x, rng=make_rng()); b = algorithm(x, rng=make_rng())
-    #   assert_array_equal(a, b)
-    # No randomness: raise unittest.SkipTest("deterministic algorithm").
-    raise NotImplementedError("EDIT: determinism check")
+    tmp = tempfile.mkdtemp(prefix="wtcmp_")
+    try:
+        wtp, _, _ = make_cohort(tmp)
+        run_main(["--wt-config", wtp])
+        a = (Path(tmp) / "out" / "compare" / "scale.csv").read_text()
+        run_main(["--wt-config", wtp])
+        b = (Path(tmp) / "out" / "compare" / "scale.csv").read_text()
+        assert a == b
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
 
 
 def test_edge_cases():
-    # EDIT: degenerate and boundary inputs named in SPEC.md (empty input,
-    # single sample, zero-length interval, constant signal, ...), each with
-    # its expected behaviour: a value, or a specific exception.
-    raise NotImplementedError("EDIT: edge-case check")
+    # (f) a missing variant is named and skipped; the baseline's count is printed
+    tmp = tempfile.mkdtemp(prefix="wtcmp_")
+    try:
+        wtp, _, nb = make_cohort(tmp, skip=("E", "R_x2"))
+        rc, out = run_main(["--wt-config", wtp])
+        assert rc == 0, out
+        assert "SKIPPED variant E" in out and "SKIPPED variant R_x2" in out, out
+        assert "baseline flagged: %d" % 0 in out or "baseline flagged:" in out
+        assert "of %d windows (expected 760 of 1620)" % nb in out, out
+        assert out.strip().splitlines()[-1] == "WT COMPARE OK"
+        assert not (Path(tmp) / "out" / "compare" / "windows_E.csv").exists()
+        md = (Path(tmp) / "out" / "compare" / "SUMMARY.md").read_text()
+        assert "Skipped" in md and "E (" in md
+        sc = pd.read_csv(Path(tmp) / "out" / "compare" / "scale.csv")
+        assert set(sc["variant"]) == {"R_x0p5"}
+        # --variants naming only a missing one: refused, exit 3
+        rc, out = run_main(["--wt-config", wtp, "--variants", "E"])
+        assert rc == 3 and out.strip().splitlines()[-1].startswith("REFUSED"), out
+        # an unknown variant: refused
+        rc, out = run_main(["--wt-config", wtp, "--variants", "Z"])
+        assert rc == 3, out
+        # bad arguments: exit 2
+        with contextlib.redirect_stderr(io.StringIO()):
+            assert WCMP.main([]) == 2
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+    # a well of one window: s is NaN, not an error
+    ids = {"well": np.array([1, 2, 2]), "cls": np.array([0, 1, 1]),
+           "subregion": np.zeros(3, int), "window_idx": np.array([0, 0, 1])}
+    w = WCMP.well_table(ids, {"T": np.ones(3), "flag": np.array([True, False, False])},
+                        np.random.default_rng(0).uniform(size=(3, 6)), AXES)
+    assert np.isnan(w.loc[w["well"] == 1, "s_mean"]).all() and np.isfinite(w.loc[w["well"] == 2, "s_mean"]).all()
+    # no matching window: ValueError
+    ids2 = dict(ids, well=ids["well"] + 100)
+    z = np.zeros((M, 3, DZ))
+    try:
+        WCMP.scale_rows({"ids": ids, "z": z, "medians": np.zeros((3, 6))},
+                        {"ids": ids2, "z": z, "medians": np.zeros((3, 6))}, AXES)
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("no match must raise")
 
 
 # ---------------------------------------------------------------- runner ---
