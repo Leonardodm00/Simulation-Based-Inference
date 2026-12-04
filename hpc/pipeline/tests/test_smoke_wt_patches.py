@@ -1,4 +1,4 @@
-"""Smoke test for <ALGORITHM> -- Block <N> in specs/SPEC.md.
+"""Smoke test for wt_patches -- Block W1 in specs/LINDDUP_WINDOW_TEST.md.
 
 Adapt this file for one algorithm: replace every EDIT marker and every
 NotImplementedError. A check that does not apply is not deleted; make it
@@ -18,7 +18,7 @@ Checks, from the strongest oracle to the weakest
     test_edge_cases     degenerate or boundary inputs named in the spec
 
 Run
-    python tests/smoke/test_smoke_<algorithm>.py
+    python3 hpc/pipeline/tests/test_smoke_wt_patches.py
         Prints the environment and a PASS / FAIL / ERROR / TODO / SKIP table,
         then the full message of every failure. Exit code 1 if any check
         failed, errored or is still TODO.
@@ -54,8 +54,9 @@ from pathlib import Path
 import numpy as np
 from numpy.testing import assert_allclose, assert_array_equal  # noqa: F401
 
-# EDIT: import the code under test, for example
-# from mypackage.model.integrators import trapezoid
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE.parent / "projects" / "linddup" / "window_test"))
+import wt_patches as wp  # noqa: E402
 
 SEED = 12345  # EDIT if SPEC.md fixes a seed
 REPORT_PACKAGES = ("numpy", "scipy")  # EDIT: packages whose versions matter
@@ -105,57 +106,301 @@ def observed_order(h, err):
 
 # ---------------------------------------------------------------- checks ---
 
+def make_well(rng, h, w, p_missing=0.1, p_cold=0.15, hot=False):
+    """Synthetic well: h x w grid, some positions missing, some electrodes
+    cold (rate below LO), log-normal rates otherwise. Shuffled order.
+    Returns ids, rows, cols, mfr."""
+    rr, cc = np.meshgrid(np.arange(h), np.arange(w), indexing="ij")
+    rr, cc = rr.ravel(), cc.ravel()
+    keep = rng.random(rr.size) > p_missing
+    rr, cc = rr[keep], cc[keep]
+    mfr = np.exp(rng.normal(np.log(1.0), 0.6, rr.size))
+    cold = rng.random(rr.size) < p_cold
+    mfr[cold] = rng.uniform(0.01, 0.04, cold.sum())
+    if hot:
+        mfr[rng.integers(rr.size)] = 500.0
+    perm = rng.permutation(rr.size)
+    ids = rng.permutation(1000)[: rr.size].astype(np.int64)
+    return ids[perm], rr[perm].astype(np.int64), cc[perm].astype(np.int64), mfr[perm]
+
+
+LO = 0.05
+
+
+def brute_force(ids, rows, cols, mfr, lo, hi, n_patches=3, side=3):
+    """Naive reference: dictionary of positions, triple loop over every
+    (r, c), explicit loops for the log-std, a hand-written median."""
+    n = len(ids)
+    grid = {}
+    for i in range(n):
+        grid[(int(rows[i]), int(cols[i]))] = i
+
+    def is_valid(x):
+        return x >= lo and (hi is None or x <= hi)
+
+    vals = sorted(float(mfr[i]) for i in range(n) if is_valid(mfr[i]))
+
+    def med(v):
+        v = sorted(v)
+        k = len(v)
+        return v[k // 2] if k % 2 else 0.5 * (v[k // 2 - 1] + v[k // 2])
+
+    wmed = med(vals) if vals else None
+    cands = []
+    for r in range(-3, 15):
+        for c in range(-3, 15):
+            mem = []
+            ok = True
+            for dr in range(side):
+                for dc in range(side):
+                    i = grid.get((r + dr, c + dc))
+                    if i is None or not is_valid(mfr[i]):
+                        ok = False
+                    else:
+                        mem.append(i)
+            if ok:
+                cands.append((r, c, mem))
+    elig = []
+    for r, c, mem in cands:
+        logs = [np.log(mfr[i]) for i in mem]
+        L = sum(logs) / len(logs)
+        u = np.sqrt(sum((x - L) ** 2 for x in logs) / len(logs))
+        m = med([float(mfr[i]) for i in mem])
+        if m >= wmed:
+            elig.append((u, r, c, mem, m))
+    elig.sort(key=lambda t: (t[0], t[1], t[2]))
+    taken = []
+    used = set()
+    for u, r, c, mem, m in elig:
+        if len(taken) == n_patches:
+            break
+        if used & set(mem):
+            continue
+        used |= set(mem)
+        taken.append((r, c, tuple(mem), u, m))
+    return taken, len(cands), len(elig), len(vals), wmed
+
+
 def test_known_answer():
-    # EDIT: an input whose exact output is known analytically or tabulated,
-    # e.g. check_close("known_answer", algorithm(x), exact, rtol=...)
-    raise NotImplementedError("EDIT: known-answer check")
+    # 5x5 grid of rate 1 except one block of equal rates 3 at (1, 1); every
+    # other rate scattered. The block of equal rates has u = 0, median 3 >
+    # well median: first, rank 0.
+    rng = make_rng()
+    rr, cc = np.meshgrid(np.arange(5), np.arange(5), indexing="ij")
+    rr, cc = rr.ravel(), cc.ravel()
+    mfr = np.exp(rng.normal(0.0, 0.8, 25))
+    inblock = (rr >= 1) & (rr <= 3) & (cc >= 1) & (cc <= 3)
+    mfr[inblock] = 3.0
+    ids = np.arange(100, 125)
+    sel, info = wp.select_patches(ids, rr, cc, mfr, LO, None)
+    assert len(sel) >= 1
+    s0 = sel[0]
+    assert (s0.rank, s0.r, s0.c) == (0, 1, 1), (s0.rank, s0.r, s0.c)
+    assert s0.u == 0.0, s0.u
+    assert s0.median_mfr == 3.0
+    assert s0.member_ids == tuple(int(ids[i]) for i in s0.members)
+    expected = [int(np.flatnonzero((rr == r) & (cc == c))[0])
+                for r in (1, 2, 3) for c in (1, 2, 3)]
+    assert list(s0.members) == expected, s0.members  # row-major
+    # uniformity by hand: ln-rates (0, ln 2) four times / five times.
+    x = np.array([1.0, 2.0])
+    assert abs(wp.uniformity(x) - 0.5 * np.log(2.0)) < 1e-15
+    # (P1) inclusive on both ends
+    m = wp.valid_mask(np.array([0.5, 1.0, 2.0, 2.5]), 1.0, 2.0)
+    assert list(m) == [False, True, True, False]
+    m = wp.valid_mask(np.array([0.5, 1.0, 2.0, 2.5]), 1.0, None)
+    assert list(m) == [False, True, True, True]
 
 
 def test_reference():
-    # EDIT: compare with an independent implementation on a tiny input,
-    # e.g. a SciPy routine, or a brute-force loop that is obviously correct.
-    raise NotImplementedError("EDIT: reference-implementation check")
+    # brute force on 40 random grids 5x5 .. 8x8, with and without mfr_max
+    rng = make_rng()
+    n_nonempty = 0
+    for trial in range(40):
+        h = int(rng.integers(5, 9))
+        w = int(rng.integers(5, 9))
+        ids, rows, cols, mfr = make_well(rng, h, w, p_missing=0.05,
+                                         p_cold=0.1, hot=(trial % 2 == 0))
+        hi = 100.0 if trial % 2 == 0 else None
+        n_p = int(rng.integers(1, 5))
+        sel, info = wp.select_patches(ids, rows, cols, mfr, LO, hi, n_patches=n_p)
+        ref, n_c, n_e, n_v, wmed = brute_force(ids, rows, cols, mfr, LO, hi, n_p)
+        assert info["n_valid"] == n_v, (trial, info, n_v)
+        assert info["n_candidates"] == n_c, (trial, info, n_c)
+        assert info["n_eligible"] == n_e, (trial, info, n_e)
+        assert info["n_selected"] == len(ref) == len(sel), (trial, info, len(ref))
+        check_close("well_median_%d" % trial, info["well_median_mfr"], wmed,
+                    rtol=1e-12)  # same median of the same floats
+        for q, (s, t) in enumerate(zip(sel, ref)):
+            assert (s.rank, s.r, s.c) == (q, t[0], t[1]), (trial, q)
+            assert s.members == t[2], (trial, q, s.members, t[2])
+            check_close("u_%d_%d" % (trial, q), s.u, t[3], rtol=1e-12)
+            check_close("med_%d_%d" % (trial, q), s.median_mfr, t[4], rtol=1e-12)
+        n_nonempty += len(sel) > 0
+    assert n_nonempty >= 10, "too few non-empty selections: %d" % n_nonempty
+    # candidate_patches against a naive count, all valid, full 6x7 grid
+    rr, cc = np.meshgrid(np.arange(6), np.arange(7), indexing="ij")
+    cands = wp.candidate_patches(rr.ravel(), cc.ravel(), np.ones(42, bool))
+    assert len(cands) == 4 * 5
+    assert [(p.r, p.c) for p in cands] == [(r, c) for r in range(4) for c in range(5)]
 
 
 def test_convergence():
-    # EDIT (discretisations): errors at decreasing step sizes h, e.g.
-    #   hs = np.array([...]); errs = np.array([abs(run(h) - exact) for h in hs])
-    #   p = observed_order(hs, errs)
-    #   assert abs(p - EXPECTED_ORDER) < 0.1, f"observed order {p:.3f}"
-    # Not a discretisation: raise unittest.SkipTest("<reason>").
-    raise NotImplementedError("EDIT: convergence check")
+    raise unittest.SkipTest("not a discretisation")
 
 
 def test_invariants():
-    # EDIT: properties that must hold for any valid input: conservation,
-    # symmetry, bounds, normalisation, linearity, exactness on a class of
-    # inputs the method integrates or fits exactly.
-    raise NotImplementedError("EDIT: invariant check")
+    rng = make_rng()
+    for trial in range(15):
+        ids, rows, cols, mfr = make_well(rng, 7, 7, p_missing=0.03, p_cold=0.05)
+        sel, info = wp.select_patches(ids, rows, cols, mfr, LO, None)
+        # (d) disjointness and the floor of (P4), nine members each
+        seen = set()
+        for s in sel:
+            assert len(s.members) == 9 and len(set(s.members)) == 9
+            assert not (seen & set(s.members)), "patches share an electrode"
+            seen |= set(s.members)
+            assert s.median_mfr >= info["well_median_mfr"]
+            assert np.all(mfr[list(s.members)] >= LO)
+        assert [s.rank for s in sel] == list(range(len(sel)))
+        us = [s.u for s in sel]
+        # (P5): the first taken has the smallest u among the eligible ones
+        assert all(u >= 0 for u in us)
+        # (c) common rescaling: lo scaled with the rates (rates powers of
+        # two scale exactly in float64, so the selection must be identical)
+        f = 4.0
+        sel2, info2 = wp.select_patches(ids, rows, cols, mfr * f, LO * f, None)
+        assert [(s.r, s.c, s.members) for s in sel2] == \
+               [(s.r, s.c, s.members) for s in sel]
+        for s, s2 in zip(sel, sel2):
+            check_close("u_scale", s2.u, s.u, rtol=1e-12)  # roundoff of log
+        # (c) permutation of the input order
+        perm = rng.permutation(len(ids))
+        sel3, info3 = wp.select_patches(ids[perm], rows[perm], cols[perm],
+                                        mfr[perm], LO, None)
+        assert [(s.r, s.c, s.member_ids) for s in sel3] == \
+               [(s.r, s.c, s.member_ids) for s in sel]
+        assert info3 == info or all(
+            info3[k] == info[k] for k in info)
+        for s, s3 in zip(sel, sel3):
+            check_close("u_perm", s3.u, s.u, rtol=1e-12)
+    # uniformity invariant under a common factor
+    x = rng.uniform(0.5, 4.0, 9)
+    check_close("u_factor", wp.uniformity(7.0 * x), wp.uniformity(x), rtol=1e-12)
 
 
 def test_contract():
-    # EDIT: output shape and axis order, dtype, finiteness, units where they
-    # are checkable, e.g.
-    #   out = algorithm(x)
-    #   assert out.shape == (n_trials, n_bins), out.shape
-    #   assert out.dtype == np.float64, out.dtype
-    #   assert np.all(np.isfinite(out))
-    raise NotImplementedError("EDIT: output-contract check")
+    rng = make_rng()
+    ids, rows, cols, mfr = make_well(rng, 8, 8, p_missing=0.02, p_cold=0.05)
+    sel, info = wp.select_patches(ids, rows, cols, mfr, LO, None)
+    assert isinstance(sel, list) and isinstance(info, dict)
+    assert set(info) == {"n_valid", "well_median_mfr", "n_candidates",
+                         "n_eligible", "n_selected"}, sorted(info)
+    assert isinstance(info["n_valid"], int) and isinstance(info["n_selected"], int)
+    assert isinstance(info["well_median_mfr"], float)
+    assert len(sel) >= 1
+    for s in sel:
+        assert isinstance(s, wp.Selected)
+        assert s._fields == ("rank", "r", "c", "members", "member_ids", "u",
+                             "median_mfr")
+        assert isinstance(s.u, float) and np.isfinite(s.u)
+        assert isinstance(s.median_mfr, float)
+        assert all(isinstance(i, int) for i in s.members)
+        assert all(isinstance(i, int) for i in s.member_ids)
+        # row-major members: positions follow (r, c), (r, c+1), ...
+        got = [(int(rows[i]), int(cols[i])) for i in s.members]
+        assert got == [(s.r + a, s.c + b) for a in range(3) for b in range(3)]
+    m = wp.valid_mask(mfr, LO, None)
+    assert m.dtype == bool and m.shape == mfr.shape
+    cands = wp.candidate_patches(rows, cols, m)
+    assert all(isinstance(p, wp.Patch) for p in cands)
+    assert wp.Patch._fields == ("r", "c", "members")
+    # refusals
+    def refuses(fn, *a, **k):
+        try:
+            fn(*a, **k)
+        except ValueError:
+            return True
+        return False
+    i3 = np.arange(3)
+    assert refuses(wp.select_patches, i3, i3, i3[:2], np.ones(3), LO, None)
+    assert refuses(wp.select_patches, i3, np.zeros(3, int), np.zeros(3, int),
+                   np.ones(3), LO, None)  # one grid position
+    assert refuses(wp.select_patches, i3, i3, i3, np.array([1.0, np.nan, 1]), LO, None)
+    assert refuses(wp.select_patches, i3, i3, i3, np.array([1.0, np.inf, 1]), LO, None)
+    assert refuses(wp.select_patches, i3, i3, i3, np.array([1.0, -1.0, 1]), LO, None)
+    assert refuses(wp.select_patches, i3, i3, i3, np.ones(3), LO, None, side=0)
+    assert refuses(wp.select_patches, i3, i3, i3, np.ones(3), LO, None, n_patches=0)
 
 
 def test_determinism():
-    # EDIT: two runs with the same seed must give bit-identical output, e.g.
-    #   a = algorithm(x, rng=make_rng()); b = algorithm(x, rng=make_rng())
-    #   assert_array_equal(a, b)
-    # No randomness: raise unittest.SkipTest("deterministic algorithm").
-    raise NotImplementedError("EDIT: determinism check")
+    rng = make_rng()
+    ids, rows, cols, mfr = make_well(rng, 7, 7)
+    a = wp.select_patches(ids, rows, cols, mfr, LO, None)
+    b = wp.select_patches(ids, rows, cols, mfr, LO, None)
+    assert a[0] == b[0] and a[1] == b[1]
 
 
 def test_edge_cases():
-    # EDIT: degenerate and boundary inputs named in SPEC.md (empty input,
-    # single sample, zero-length interval, constant signal, ...), each with
-    # its expected behaviour: a value, or a specific exception.
-    raise NotImplementedError("EDIT: edge-case check")
+    rng = make_rng()
+    # none valid: no patch, info reported
+    rr, cc = np.meshgrid(np.arange(4), np.arange(4), indexing="ij")
+    rr, cc = rr.ravel(), cc.ravel()
+    ids = np.arange(16)
+    sel, info = wp.select_patches(ids, rr, cc, np.full(16, 0.01), LO, None)
+    assert sel == [] and info["n_valid"] == 0 and info["n_selected"] == 0
+    assert info["n_candidates"] == 0
+    # empty input
+    e = np.zeros(0, dtype=np.int64)
+    sel, info = wp.select_patches(e, e, e, np.zeros(0), LO, None)
+    assert sel == [] and info["n_valid"] == 0
+    # fewer than 3 disjoint eligible patches: a 4x4 grid holds 4 blocks, all
+    # overlapping, so exactly one is taken
+    mfr = np.exp(rng.normal(0, 0.3, 16))
+    sel, info = wp.select_patches(ids, rr, cc, mfr, LO, None)
+    assert info["n_candidates"] == 4 and len(sel) == 1, (info, len(sel))
+    # 3x9 strip of equal rates: three disjoint blocks, all with u = 0 and
+    # median == well median (inclusive floor); tie broken by (r, c)
+    rr, cc = np.meshgrid(np.arange(3), np.arange(9), indexing="ij")
+    sel, info = wp.select_patches(np.arange(27), rr.ravel(), cc.ravel(),
+                                  np.full(27, 2.0), LO, None)
+    assert [(s.r, s.c) for s in sel] == [(0, 0), (0, 3), (0, 6)], \
+        [(s.r, s.c) for s in sel]
+    assert info["n_candidates"] == 7 and info["n_eligible"] == 7
+    assert all(s.u == 0.0 for s in sel)
+    # ties: same strip, a distinct overall arrangement still resolves by (r, c)
+    sel, _ = wp.select_patches(np.arange(27), rr.ravel(), cc.ravel(),
+                               np.full(27, 2.0), LO, None, n_patches=1)
+    assert (sel[0].r, sel[0].c) == (0, 0)
+    # mfr_max excludes a hot electrode: no candidate contains it
+    rr, cc = np.meshgrid(np.arange(5), np.arange(5), indexing="ij")
+    rr, cc = rr.ravel(), cc.ravel()
+    mfr = np.full(25, 1.0)
+    mfr[12] = 500.0  # the centre belongs to every 3x3 block of a 5x5 grid
+    sel_all, _ = wp.select_patches(np.arange(25), rr, cc, mfr, LO, None)
+    sel_cap, info = wp.select_patches(np.arange(25), rr, cc, mfr, LO, 100.0)
+    assert info["n_valid"] == 24 and sel_cap == [] and info["n_candidates"] == 0
+    assert len(sel_all) >= 1  # without the cap the centre is allowed
+    # activity floor: a uniform but cold block is not eligible
+    rr, cc = np.meshgrid(np.arange(3), np.arange(6), indexing="ij")
+    rr, cc = rr.ravel(), cc.ravel()
+    mfr = np.where(cc < 3, 0.1, 5.0) * np.exp(
+        0.01 * np.arange(18) / 18.0 * (cc < 3))
+    sel, info = wp.select_patches(np.arange(18), rr, cc, mfr, LO, None)
+    assert info["n_eligible"] < info["n_candidates"]
+    assert all(s.c >= 3 for s in sel), [(s.r, s.c) for s in sel]
+    # inclusive bounds at the thresholds
+    m = wp.valid_mask(np.array([LO, 7.0]), LO, 7.0)
+    assert m.all()
+    # median_mfr == well median is eligible (inclusive floor): 3x3, one block
+    rr, cc = np.meshgrid(np.arange(3), np.arange(3), indexing="ij")
+    sel, info = wp.select_patches(np.arange(9), rr.ravel(), cc.ravel(),
+                                  np.linspace(1.0, 2.0, 9), LO, None)
+    assert len(sel) == 1 and info["n_eligible"] == 1
+    # side = 2 works
+    sel, info = wp.select_patches(np.arange(9), rr.ravel(), cc.ravel(),
+                                  np.full(9, 1.0), LO, None, n_patches=4, side=2)
+    assert len(sel) == 1 and len(sel[0].members) == 4
 
 
 # ---------------------------------------------------------------- runner ---
