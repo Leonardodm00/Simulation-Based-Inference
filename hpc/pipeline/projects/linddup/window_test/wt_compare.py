@@ -105,7 +105,9 @@ def well_table(ids, gate, medians, axes):
                         "n_flagged": g["flag"].sum().astype(np.int64),
                         "mean_T": g["T"].mean()})
     out["share_flagged"] = out["n_flagged"] / out["n"]
-    sd = g[scols].std(ddof=1)
+    # s_{w,a}: ddof 1, NaN propagates (never skipped); a well of one window gives NaN
+    sd = pd.DataFrame({c: g[c].apply(lambda x: x.std(ddof=1, skipna=False)
+                                     if len(x) > 1 else np.nan) for c in scols})
     for c in scols:
         out[c] = sd[c]
     out["s_mean"] = sd[scols].mean(axis=1, skipna=False) if len(scols) else np.nan
@@ -125,7 +127,9 @@ def condition_table(wells, control_cls):
     stacked. Columns: variant, condition, n_wells, n_windows, n_flagged,
     share_flagged (pooled over windows), median_mean_T (median over wells of
     the well's mean T), agree_<axis>... (median over wells of s_{w,a}) and
-    agree_mean (median over wells of the mean over a of s_{w,a})."""
+    agree_mean (median over wells of the mean over a of s_{w,a}). The agreement
+    medians run over the wells with a defined s (>= 2 windows); n_wells_used
+    is their number (wells of one window are left out)."""
     w = wells.copy()
     if "variant" not in w.columns:
         w["variant"] = ""
@@ -137,12 +141,14 @@ def condition_table(wells, control_cls):
         r = {"variant": v, "condition": cond, "n_wells": int(len(g)), "n_windows": nw,
              "n_flagged": int(g["n_flagged"].sum()),
              "share_flagged": (g["n_flagged"].sum() / nw) if nw else np.nan,
-             "median_mean_T": float(np.nanmedian(g["mean_T"])) if len(g) else np.nan}
+             "median_mean_T": float(np.median(g["mean_T"])) if len(g) else np.nan}
+        used = g[np.isfinite(g["s_mean"].to_numpy(dtype=np.float64))]
+        r["n_wells_used"] = int(len(used))
         for c in scols:
-            col = g[c].to_numpy(dtype=np.float64)
-            r["agree_" + c[2:]] = float(np.nanmedian(col)) if np.any(np.isfinite(col)) else np.nan
-        sm = g["s_mean"].to_numpy(dtype=np.float64)
-        r["agree_mean"] = float(np.nanmedian(sm)) if np.any(np.isfinite(sm)) else np.nan
+            col = used[c].to_numpy(dtype=np.float64)
+            r["agree_" + c[2:]] = float(np.median(col)) if len(col) else np.nan
+        sm = used["s_mean"].to_numpy(dtype=np.float64)
+        r["agree_mean"] = float(np.median(sm)) if len(sm) else np.nan
         rows.append(r)
     return pd.DataFrame(rows)
 
@@ -248,7 +254,7 @@ def _shard_files(root, n_shards):
     return found, missing
 
 
-def load_look(files, axes):
+def load_look(files, axes, variant="?"):
     """dict ids (dict), z (M, n, d_z), medians (n, |axes|), names: the look's
     shards concatenated in shard order. WtRefuse on an axis the look lacks
     or shards that disagree."""
@@ -271,8 +277,12 @@ def load_look(files, axes):
             draws = d["draws"]
             meds.append(np.median(np.asarray(draws[:, :, idx], dtype=np.float64), axis=1))
             zs.append(np.asarray(d["z"]))
+    medians = np.concatenate(meds, axis=0)
+    bad = int(np.sum(~np.all(np.isfinite(medians), axis=1)))
+    if bad:
+        raise WC.WtRefuse("%s: %d window(s) with a non-finite posterior median" % (variant, bad))
     return {"ids": {k: np.concatenate(v) for k, v in ids.items()},
-            "z": np.concatenate(zs, axis=1), "medians": np.concatenate(meds, axis=0),
+            "z": np.concatenate(zs, axis=1), "medians": medians,
             "names": names0}
 
 
@@ -372,7 +382,7 @@ def _run(args, log=print):
             log("SKIPPED variant %s: %d of %d shard(s) missing under %s"
                 % (v, len(missing), ns, root))
             continue
-        d = load_look(files, axes)
+        d = load_look(files, axes, v)
         g = gate_windows(sets, d["z"], factors, alpha)
         d["gate"] = g
         d["flag"] = g["flag"]
