@@ -12,7 +12,9 @@ Reads <out_root>/samples/look_sample_s<k>.npz and .json, k = 0..n_shards-1
 (block L1), and the ANN campaign under ann.campaign_root. Writes
 <out_root>/ann/ann_parameter_sets.csv, posterior_wells.csv and, last,
 ann_parameter_sets.json. Pass line: LOOK VECTORS OK: ...; exit 2 on the
-arguments, 3 on a refusal (REFUSE: <why>, nothing written).
+arguments, 3 on a refusal (REFUSE: <why>, nothing written). The CSVs write
+floats as repr(float(x)) ('nan', 'inf', '-inf' included); the json is strict
+JSON, a non-finite number written as null (amendment 3).
 
 Coordinates: u in the unit box (the members'), t_k = lo_k + u_k (hi_k - lo_k)
 in the ANN's coordinate (E5), v_k = exp(t_k) on a log axis and t_k on a linear
@@ -519,6 +521,26 @@ def _jsonable(x):
     return x
 
 
+def _strict(obj):
+    """obj with every non-finite float replaced by None (amendment 3, F3:
+    the json is strict JSON, a non-finite number written as null)."""
+    if isinstance(obj, dict):
+        return dict((k, _strict(v)) for k, v in obj.items())
+    if isinstance(obj, (list, tuple)):
+        return [_strict(v) for v in obj]
+    if isinstance(obj, (float, np.floating)):
+        v = float(obj)
+        return v if np.isfinite(v) else None
+    return obj
+
+
+def _strict_json_text(obj):
+    """obj as strict JSON text in look_common's layout (indent 1, sorted
+    keys, final newline); allow_nan=False, so a non-finite number left over
+    raises ValueError instead of being written as NaN / Infinity."""
+    return json.dumps(obj, indent=1, sort_keys=True, allow_nan=False) + "\n"
+
+
 def run(look_path, control_cls, log=print):
     """Reads the shards, checks the ANN files, selects, writes the outputs;
     returns the json dict. LC.LookRefuse on a refusal, nothing written."""
@@ -632,7 +654,9 @@ def run(look_path, control_cls, log=print):
             % (len(outside), outside))
 
     out_dir = LC.paths(cfg)["ann"]
-    doc = {"schema": SCHEMA, "columns": columns,
+    # strict JSON, a non-finite number as null (amendment 3, F3); the CSVs keep
+    # repr(float(x)) ('nan', 'inf', '-inf')
+    doc = _strict({"schema": SCHEMA, "columns": columns,
            "rows": [dict(zip(columns, [_jsonable(x) for x in r])) for r in sets],
            "axes": {"names": names, "bounds": bounds.tolist()},
            "units": list(units), "log_axes": [nm for nm, m in zip(names, log_mask) if m],
@@ -651,10 +675,11 @@ def run(look_path, control_cls, log=print):
            "nonfinite_logq": nonfinite_logq, "nonfinite_joint": nonfinite_joint,
            "outside_unit_box": outside,
            "files": {"sets_csv": os.path.join(out_dir, SETS_CSV),
-                     "wells_csv": os.path.join(out_dir, WELLS_CSV)}}
+                     "wells_csv": os.path.join(out_dir, WELLS_CSV)}})
+    text = _strict_json_text(doc)          # before any file is written
     LC.write_text_atomic(os.path.join(out_dir, SETS_CSV), _csv_text(columns, sets))
     LC.write_text_atomic(os.path.join(out_dir, WELLS_CSV), _csv_text(WELL_COLUMNS, wrows))
-    LC.write_json_atomic(os.path.join(out_dir, SETS_JSON), doc)
+    LC.write_text_atomic(os.path.join(out_dir, SETS_JSON), text)
     log("LOOK VECTORS OK: %d set(s) of %d well(s) (%d control, flagged), %d-D vectors from %d "
         "iteration file(s)" % (len(sets), n_wells, n_control, n_dims, len(iters)))
     return doc

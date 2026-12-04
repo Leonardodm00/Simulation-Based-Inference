@@ -19,7 +19,9 @@ Checks (the entry's oracles V1-V6, then the template's)
                             method "inverted_cdf" (amendment 1, D-254)
     test_nonfinite          amendment 2 (D-254): NaN / -inf logq_draws and
                             cand_joint left out of (E3)-(E4); a well without
-                            J and S; a NaN draw still refused
+                            J and S; a NaN draw still refused; amendment 3
+                            (F3): the json is strict JSON, a non-finite
+                            number null there and repr'd in the CSV
     test_convergence    skipped (no discretisation)
     test_invariants     J_w(u_J) >= J_w(u_S), S's density is its well's max, ...
     test_contract       exit 0, pass line, files, keys, shapes
@@ -394,6 +396,17 @@ def cli(*args):
     return r.returncode, r.stdout, r.stderr
 
 
+def _no_constant(name):
+    raise ValueError("not strict JSON: %s" % name)
+
+
+def strict_load(path):
+    """json.loads with parse_constant raising: NaN, Infinity and -Infinity
+    are refused, as a strict parser would (amendment 3, F3)."""
+    with open(path) as fh:
+        return json.loads(fh.read(), parse_constant=_no_constant)
+
+
 def read_csv(path):
     with open(path, newline="") as fh:
         rd = csv.reader(fh)
@@ -741,8 +754,8 @@ def test_nonfinite():
     warn = [t for t in lines if "WARNING" in t and "non-finite" in t]
     assert len(warn) == 1 and ("%d non-finite logq_draws" % exp_lq) in warn[0] \
         and ("%d non-finite cand_joint" % exp_j) in warn[0], warn
-    with open(os.path.join(w["out"], "ann_parameter_sets.json")) as fh:
-        doc = json.load(fh)
+    # amendment 3 (F3): strict JSON, a non-finite number as null
+    doc = strict_load(os.path.join(w["out"], "ann_parameter_sets.json"))
     assert doc["wells_without_J"] == [20] and doc["wells_without_S"] == [20], doc
     assert doc["nonfinite_logq"] == exp_lq and doc["nonfinite_joint"] == exp_j
     rows = dict((r["set_id"], r) for r in doc["rows"])
@@ -766,13 +779,34 @@ def test_nonfinite():
         if 11 in S:
             r11 = int(np.flatnonzero((z["well"] == 11) & ~z["contaminated"])[0])
             assert S[11] not in [(r11, 0), (r11, 1), (r11, 2)], S[11]
-    # well 5's S candidate carries the -inf joint: the row exists, its joint is -inf
-    assert rows["w5_S"]["joint_nats"] == -math.inf
-    assert rows["w5_S"]["joint_per_window_nats"] == -math.inf
+    # well 5's S candidate carries the -inf joint: the row exists; its joint is
+    # null in the json (amendment 3, F3) and '-inf' in the CSV
+    assert rows["w5_S"]["joint_nats"] is None
+    assert rows["w5_S"]["joint_per_window_nats"] is None
     assert math.isfinite(rows["w5_J"]["joint_nats"])
     header, srows = read_csv(os.path.join(w["out"], "ann_parameter_sets.csv"))
     s5 = [r for r in srows if r[0] == "w5_S"][0]
+    assert s5[header.index("joint_nats")] == "-inf", s5[header.index("joint_nats")]
+    assert s5[header.index("joint_per_window_nats")] == "-inf"
     assert float(s5[header.index("joint_nats")]) == -math.inf
+    # every other number of the row is the CSV's, exactly
+    for col, cell in zip(header, s5):
+        if col in ("joint_nats", "joint_per_window_nats", "set_id", "kind", "condition",
+                   "reliability"):
+            continue
+        assert float(cell) == rows["w5_S"][col], (col, cell, rows["w5_S"][col])
+    with open(os.path.join(w["out"], "ann_parameter_sets.json")) as fh:
+        raw = fh.read()
+    assert "NaN" not in raw and "Infinity" not in raw
+    # a non-finite number that escaped the mapping fails loudly
+    try:
+        LV._strict_json_text({"x": float("nan")})
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("allow_nan=False did not refuse a NaN")
+    assert LV._strict({"a": [1.0, float("-inf"), np.float32("nan")], "b": "nan"}) == \
+        {"a": [1.0, None, None], "b": "nan"}
     # posterior_wells.csv: well 20 summarised, its J and S cells empty
     _, wr = read_csv(os.path.join(w["out"], "posterior_wells.csv"))
     w20 = [r for r in wr if r[0] == "20"]
@@ -829,8 +863,7 @@ def test_contract():
     for f in ("ann_parameter_sets.csv", "ann_parameter_sets.json", "posterior_wells.csv"):
         assert os.path.getsize(os.path.join(w["out"], f)) > 0, f
     assert not [f for f in os.listdir(w["out"]) if f.endswith(".tmp")]
-    with open(os.path.join(w["out"], "ann_parameter_sets.json")) as fh:
-        doc = json.load(fh)
+    doc = strict_load(os.path.join(w["out"], "ann_parameter_sets.json"))   # strict JSON (F3)
     for key in ("schema", "rows", "columns", "units", "log_axes", "cols", "s", "campaign_root",
                 "manifests", "iter_files", "control_cls", "coordinate_note", "shards"):
         assert key in doc, key
