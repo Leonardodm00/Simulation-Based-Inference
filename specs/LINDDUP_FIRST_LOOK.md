@@ -181,7 +181,12 @@ renamed. Pure ASCII, LF only (the cluster's rule).
   wells. Otherwise it submits n_shards sampling jobs (`lk_s<k>`) and the
   finish job (`lk_finish`, `afterok` on them all) through the evaluation's
   `jobs/eval_run.pbs` with WORKDIR the checkout that holds
-  `submit_look.py`. Pass lines `LOOK INSPECT OK`, `LOOK DRY RUN: <n>
+  `submit_look.py`. It refuses when a shard's sample json exists, unless
+  `--force`; a submission writes `<out_root>/jobs/<name>.argv` and
+  `jobs/submitted.json` (the sampling jobs' ids, the control class).
+  `--inspect` also prints the sidecar entries, top level and one level
+  down, whose key names a class, cohort, donor, condition, label or
+  group. Pass lines `LOOK INSPECT OK`, `LOOK DRY RUN: <n>
   job(s) would be submitted`, `LOOK SUBMIT OK: <n> job(s) submitted`.
 - `look_finish.py`: runs L2's `main` then L3's `main` with the same
   arguments; exit the first non-zero.
@@ -420,7 +425,7 @@ renamed. Pure ASCII, LF only (the cluster's rule).
 
 | Block | Status |
 |---|---|
-| L0 | drafted |
+| L0 | implemented: test_smoke_look_submit 6 of 6 pass; mutations (no dependency, block shards, a wrong flag) each caught [SANDBOX 2026-12-04] |
 | L1 | drafted |
 | L2 | drafted |
 | L3 | drafted |
