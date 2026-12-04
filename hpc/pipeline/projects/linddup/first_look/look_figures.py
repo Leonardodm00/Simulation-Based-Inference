@@ -249,11 +249,13 @@ def load_posterior_wells(path, names, control_cls):
 
 
 def load_sets(path, names, control_cls):
-    """Block L2's ann_parameter_sets.csv as dict: wells (n_sets_wells,)
-    int64 ascending, cls, rank (same), J and S (n, p) float64 -- the
-    physical columns <name>_<unit>, found after the fixed columns and the p
-    u_<name> columns (the entry's order). LC.LookRefuse when the file is
-    absent, its header is not the contract's, or a well lacks J or S."""
+    """Block L2's ann_parameter_sets.csv as dict: wells (n,) int64 ascending
+    (the wells with at least one row), cls, rank (same), J and S (n, p)
+    float64 -- the physical columns <name>_<unit>, found after the fixed
+    columns and the p u_<name> columns (the entry's order); a row of NaN for
+    a well that has no row of that kind (amendment 2, D-254: a well may lack
+    J or S). LC.LookRefuse when the file is absent, its header is not the
+    contract's, a kind is not J or S, or a well has two rows of a kind."""
     if not os.path.isfile(path):
         raise LC.LookRefuse("%s is absent (block L2's look_vectors.py first)" % path)
     p = len(names)
@@ -290,14 +292,12 @@ def load_sets(path, names, control_cls):
             raise LC.LookRefuse("%s: well %d: two classes or two %s rows" % (path, w, kind))
         e[kind] = np.array([_num(r[i0 + p + k], path) for k in range(p)], dtype=np.float64)
     wells = sorted(by)
-    for w in wells:
-        if "J" not in by[w] or "S" not in by[w]:
-            raise LC.LookRefuse("%s: well %d lacks its J or its S row" % (path, w))
+    none = np.full(p, np.nan)
     cls = np.array([by[w]["cls"] for w in wells], dtype=np.int64)
     return {"wells": np.array(wells, dtype=np.int64), "cls": cls,
             "rank": condition_rank(cls, control_cls),
-            "J": np.array([by[w]["J"] for w in wells]).reshape(len(wells), p),
-            "S": np.array([by[w]["S"] for w in wells]).reshape(len(wells), p)}
+            "J": np.array([by[w].get("J", none) for w in wells]).reshape(len(wells), p),
+            "S": np.array([by[w].get("S", none) for w in wells]).reshape(len(wells), p)}
 
 
 def load_log_mask(path, names, bounds):
@@ -471,9 +471,11 @@ def fig_posteriors_wells(pw, names, box, log_mask):
                       alpha=0.8, zorder=2)
             ax.scatter(x[sel], pw["q50"][ii, k], s=14, color=col, marker=mk,
                        edgecolors=F21.SURFACE, linewidths=0.4, zorder=3)
-        ax.scatter(x, pw["J"][order, k], s=16, marker=J_MARKER, facecolors="none",
+        vJ, vS = pw["J"][order, k], pw["S"][order, k]
+        hJ, hS = np.isfinite(vJ), np.isfinite(vS)          # a well may lack J or S (D-254)
+        ax.scatter(x[hJ], vJ[hJ], s=16, marker=J_MARKER, facecolors="none",
                    edgecolors=F21.INK, linewidths=0.7, zorder=4)
-        ax.scatter(x, pw["S"][order, k], s=16, marker=S_MARKER, color=F21.INK2,
+        ax.scatter(x[hS], vS[hS], s=16, marker=S_MARKER, color=F21.INK2,
                    linewidths=0.8, zorder=5)
         _condition_bands(ax, groups)
         _y_axis(ax, k, box, log_mask, pw["units"][k])
@@ -485,17 +487,23 @@ def fig_posteriors_wells(pw, names, box, log_mask):
     _condition_proxies(axs[0], sorted(set(rank.tolist())))
     axs[0].vlines([], [], [], color=F21.MUTED, lw=F21.LW_THIN,
                   label="5 % to 95 % of the pooled draws")
-    axs[0].scatter([], [], s=16, marker=J_MARKER, facecolors="none", edgecolors=F21.INK,
-                   linewidths=0.7, label="J, joint MAP among candidates")
-    axs[0].scatter([], [], s=16, marker=S_MARKER, color=F21.INK2, linewidths=0.8,
-                   label="S, best single window's draw")
+    nJ = int(np.isfinite(pw["J"]).all(axis=1).sum())
+    nS = int(np.isfinite(pw["S"]).all(axis=1).sum())
+    if np.isfinite(pw["J"]).any():
+        axs[0].scatter([], [], s=16, marker=J_MARKER, facecolors="none", edgecolors=F21.INK,
+                       linewidths=0.7, label="J, joint MAP among candidates")
+    if np.isfinite(pw["S"]).any():
+        axs[0].scatter([], [], s=16, marker=S_MARKER, color=F21.INK2, linewidths=0.8,
+                       label="S, best single window's draw")
     R37._finish(fig, axs[0], ncol=5)
     return fig, ("Per axis, in physical units on the prior's box (log scale on the log axes), "
                  "every well's draws pooled over its non-contaminated windows: 5 %% to 95 %% "
                  "(bar) and median (dot) -- the mixture over the well's windows, not a posterior "
                  "of the well's parameter (D-160) -- with J, the joint MAP among the candidates "
-                 "(E3, diamond), and S, the best single window's draw (E4, cross); %d wells by "
-                 "condition, then batch; control wells are unreliable (D-171)" % len(wells))
+                 "(E3, diamond), and S, the best single window's draw (E4, cross), where they "
+                 "exist (%d and %d of the %d wells: a well whose densities are not finite has "
+                 "no J or no S, D-254); wells by condition, then batch; control wells are "
+                 "unreliable (D-171)" % (nJ, nS, len(wells)))
 
 
 def fig_vectors_by_condition(sets, names, units, box, log_mask, seed):
@@ -511,11 +519,12 @@ def fig_vectors_by_condition(sets, names, units, box, log_mask, seed):
     present = sorted(set(rank.tolist()))
     for k, ax in enumerate(axs):
         for c in present:
-            sel = rank == c
             col, mk = R37._cls_style(c)
-            ax.scatter(xJ[sel], sets["J"][sel, k], s=14, color=col, marker=mk,
+            sJ = (rank == c) & np.isfinite(sets["J"][:, k])    # a well may lack J or S (D-254)
+            sS = (rank == c) & np.isfinite(sets["S"][:, k])
+            ax.scatter(xJ[sJ], sets["J"][sJ, k], s=14, color=col, marker=mk,
                        edgecolors=F21.SURFACE, linewidths=0.4, zorder=3)
-            ax.scatter(xS[sel], sets["S"][sel, k], s=14, marker=mk, facecolors="none",
+            ax.scatter(xS[sS], sets["S"][sS, k], s=14, marker=mk, facecolors="none",
                        edgecolors=col, linewidths=0.8, zorder=3)
             ax.text(3.0 * c + 0.5, 1.01, CONDITION_SHORT[c], transform=ax.get_xaxis_transform(),
                     ha="center", va="bottom", fontsize=6.5, color=col)
@@ -527,16 +536,21 @@ def fig_vectors_by_condition(sets, names, units, box, log_mask, seed):
         ax.set_xticklabels(["J", "S", "J", "S"])
         ax.set_title(names[k], pad=11)
     _condition_proxies(axs[0], present)
-    axs[0].scatter([], [], s=14, color=F21.MUTED, marker="o", edgecolors=F21.SURFACE,
-                   linewidths=0.4, label="J (filled), joint MAP among candidates")
-    axs[0].scatter([], [], s=14, marker="o", facecolors="none", edgecolors=F21.MUTED,
-                   linewidths=0.8, label="S (open), best single window's draw")
+    nJ = int(np.isfinite(sets["J"]).all(axis=1).sum())
+    nS = int(np.isfinite(sets["S"]).all(axis=1).sum())
+    if nJ:
+        axs[0].scatter([], [], s=14, color=F21.MUTED, marker="o", edgecolors=F21.SURFACE,
+                       linewidths=0.4, label="J (filled), joint MAP among candidates")
+    if nS:
+        axs[0].scatter([], [], s=14, marker="o", facecolors="none", edgecolors=F21.MUTED,
+                       linewidths=0.8, label="S (open), best single window's draw")
     R37._finish(fig, axs[0], ncol=4)
     return fig, ("Per axis, in physical units on the prior's box (log scale on the log axes), the "
-                 "two vectors of each of the %d wells sent to the ANN project: J, the joint MAP "
-                 "among the candidates (E3, filled), and S, the best single window's draw (E4, "
-                 "open), by condition, a well's J and S at the same jitter (seed %d); control "
-                 "wells are unreliable (D-171)" % (rank.size, int(seed)))
+                 "vectors sent to the ANN project: J, the joint MAP among the candidates (E3, "
+                 "filled; %d wells), and S, the best single window's draw (E4, open; %d wells), "
+                 "by condition, a well's J and S at the same jitter (seed %d); a well whose "
+                 "densities are not finite has no J or no S (D-254); control wells are "
+                 "unreliable (D-171)" % (nJ, nS, int(seed)))
 
 
 def draw_all(inp, cfg, control_cls):
@@ -584,9 +598,11 @@ def run(look_path, control_cls, log=print):
     control_cls = int(control_cls)
     inp = load_inputs(cfg, control_cls)
     sh = inp["sh"]
+    st = inp["sets"]
     log("figures: %d member(s), %d window(s) of the real bank, %d reference row(s), %d well(s) "
-        "with posteriors, %d with vectors" % (sh["M"], sh["rows"].size, sh["z_sim"].shape[1],
-                                              len(inp["pw"]["wells"]), inp["sets"]["wells"].size))
+        "with posteriors, %d with J, %d with S" % (
+            sh["M"], sh["rows"].size, sh["z_sim"].shape[1], len(inp["pw"]["wells"]),
+            int(np.isfinite(st["J"]).all(axis=1).sum()), int(np.isfinite(st["S"]).all(axis=1).sum())))
     figs = draw_all(inp, cfg, control_cls)
     fdir = LC.paths(cfg)["figures"]
     os.makedirs(fdir, exist_ok=True)

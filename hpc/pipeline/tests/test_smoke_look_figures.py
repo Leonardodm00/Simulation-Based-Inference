@@ -30,6 +30,10 @@ Checks (the entry's oracles)
     test_convergence    skipped: not a discretisation
     test_invariants     G4: one legend per figure, naming "control
                         (unreliable, D-171)"; the values drawn are the CSVs'
+    test_missing_vectors  amendment 2 (D-254): a well without S, one
+                        without J (empty CSV cells, missing rows) and one
+                        with neither: exit 0, the vectors that exist drawn,
+                        no NaN marker, every well's bar kept
     test_contract       G1: both formats of every figure, non-empty, at 200
                         dpi; FIGURES.md lists 3 figures; the pass line; exit 0
     test_determinism    two runs give byte-identical PNGs (seeded jitter)
@@ -198,11 +202,14 @@ def _san(unit):
     return re.sub(r"[^A-Za-z0-9]", "_", unit)
 
 
-def build_case(root, written_control=CONTROL):
+def build_case(root, written_control=CONTROL, missing=None):
     """Writes look_config.json, the shards and block L2's CSVs under root;
     returns the case (paths and the arrays the oracles need, in bank
     order). `written_control` is the control class L2's CSVs were written
-    with."""
+    with; `missing` {well: "J" | "S" | "JS"} the vectors a well lacks
+    (amendment 2, D-254): an empty J or S cell in posterior_wells.csv and no
+    row of that kind in ann_parameter_sets.csv; NaN in the case's `vals`."""
+    missing = missing or {}
     rng = make_rng(SEED)
     out_root = os.path.join(root, "out")
     cfg_path = os.path.join(root, "look_config.json")
@@ -296,14 +303,24 @@ def build_case(root, written_control=CONTROL):
         flat = int(np.argmax(logq[I].ravel()))
         uS = draws[I[flat // N_POST], flat % N_POST].astype(np.float64)
         q, vJ, vS = _phys(uq), _phys(uJ), _phys(uS)
+        lack = missing.get(w, "")
+        if "J" in lack:
+            vJ = np.full(len(NAMES), np.nan)
+        if "S" in lack:
+            vS = np.full(len(NAMES), np.nan)
         cond = "control" if WELL_CLS[w] == written_control else "DUP"
         vals[w] = {"q05": q[0], "q50": q[1], "q95": q[2], "J": vJ, "S": vS, "cls": WELL_CLS[w]}
+
+        def cell(x):
+            return "" if not np.isfinite(x) else repr(float(x))
         for k_ in range(len(NAMES)):
             pw_rows.append([w, WELL_CLS[w], cond, WELL_BATCH[w], NAMES[k_], UNITS[k_], I.size,
                             pooled.shape[0]]
-                           + [repr(float(x)) for x in (q[0, k_], q[1, k_], q[2, k_], uq[0, k_],
-                                                       uq[1, k_], uq[2, k_], vJ[k_], vS[k_])])
+                           + [cell(x) for x in (q[0, k_], q[1, k_], q[2, k_], uq[0, k_],
+                                                uq[1, k_], uq[2, k_], vJ[k_], vS[k_])])
         for kind, u, v in (("J", uJ, vJ), ("S", uS, vS)):
+            if kind in lack:
+                continue
             rel = "unreliable: control wells bad (D-171)" if cond == "control" else "ok"
             set_rows.append(["w%d_%s" % (w, kind), kind, w, WELL_CLS[w], cond, rel,
                              WELL_BATCH[w], I.size, int(rows[I[0]]), 0, 0, 0, repr(0.5),
@@ -488,6 +505,57 @@ def test_invariants():
                 off = np.asarray(pcs[j].get_offsets())
                 assert_array_equal(off[:, 1], [v[w][kind][k] for w in ws])
                 assert np.all(np.abs(off[:, 0] - x0) <= LF.JITTER), (kind, off[:, 0])
+    finally:
+        _close(figs)
+
+
+def test_missing_vectors():
+    # Amendment 2 (D-254): a well may lack J or S. Control well 11 has no S,
+    # DUP well 12 no J, DUP well 14 neither: empty cells in
+    # posterior_wells.csv, no row of that kind in ann_parameter_sets.csv
+    # (well 14 none at all). The run succeeds; figure 2 keeps every well's
+    # bar and median and draws J and S where they exist; figure 3 draws the
+    # vectors that exist (well 14 not at all); no marker is NaN.
+    lack = {11: "S", 12: "J", 14: "JS"}
+    c = build_case(_tmpdir(), missing=lack)
+    code, out = run_main(["--look-config", c["cfg_path"], "--control-cls", str(CONTROL)])
+    assert code == 0, (code, out)
+    assert out.strip().splitlines()[-1] == "LOOK FIGURES OK: 3 figure(s)", out
+    assert "5 well(s) with posteriors, 3 with J, 3 with S" in out, out
+    inp = LF.load_inputs(c["cfg"], CONTROL)
+    assert_array_equal(inp["sets"]["wells"], [10, 11, 12, 13])
+    figs = dict((n, f) for n, f, _c in LF.draw_all(inp, c["cfg"], CONTROL))
+    try:
+        v, good = c["vals"], c["good"]
+        ctrl = [w for w in good if WELL_CLS[w] == CONTROL]
+        dup = [w for w in good if WELL_CLS[w] != CONTROL]
+        order = (sorted(ctrl, key=lambda w: (WELL_BATCH[w], w))
+                 + sorted(dup, key=lambda w: (WELL_BATCH[w], w)))
+        axs = [ax for ax in figs["look_posteriors_wells"].axes if ax.get_visible()]
+        for k, ax in enumerate(axs):
+            pcs = [cl for cl in ax.collections if type(cl).__name__ == "PathCollection"
+                   and cl.get_label().startswith("_")]
+            q50 = np.concatenate([np.asarray(pcs[0].get_offsets())[:, 1],
+                                  np.asarray(pcs[1].get_offsets())[:, 1]])
+            assert_array_equal(q50, [v[w]["q50"][k] for w in order])
+            for j, kind in ((2, "J"), (3, "S")):
+                off = np.asarray(pcs[j].get_offsets())[:, 1]
+                want = [v[w][kind][k] for w in order if kind not in lack.get(w, "")]
+                assert np.all(np.isfinite(off)), (kind, off)
+                assert_array_equal(off, want)
+        axs = [ax for ax in figs["look_vectors_by_condition"].axes if ax.get_visible()]
+        for k, ax in enumerate(axs):
+            pcs = [cl for cl in ax.collections if type(cl).__name__ == "PathCollection"
+                   and cl.get_label().startswith("_")]
+            assert len(pcs) == 4, len(pcs)
+            for j, (ws, kind) in enumerate(((ctrl, "J"), (ctrl, "S"), (dup, "J"), (dup, "S"))):
+                off = np.asarray(pcs[j].get_offsets())
+                want = [v[w][kind][k] for w in ws if kind not in lack.get(w, "")]
+                assert np.all(np.isfinite(off)), (kind, off)
+                assert_array_equal(off[:, 1], want)
+        for name, fig in figs.items():
+            texts = [t.get_text() for t in fig.legends[0].get_texts()]
+            assert LF.CONTROL_LABEL in texts, (name, texts)
     finally:
         _close(figs)
 
