@@ -564,7 +564,7 @@ the DSN term alone; A1's finalist trains the NPE term `[reasoning: arm A1]`.
 - Oracles: (a) the transform on a synthetic argv as `npe_tune_joint.build_argv` writes it (built by
   calling it, or a literal copy of its output shape): (T1)-(T7) hold, nothing else changed (a diff of the
   two lists names only the replaced positions and the appended flags); the refusals of (T2), (T3), (T6),
-  (T7); (b) `profile`: the written profile differs from the base in exactly the five keys (and `_comment`),
+  (T7); (b) `profile`: the written profile differs from the base in exactly the four keys `pooling`, `bank_root`, `real_bank_root`, `plan_out`, and `_comment` [corrected at the gate: v1 said "the five keys"],
   and `bank_plan_config` of the extractor checkout (`WT_SBIX_DIR`) loads it (with Block 13: `pooling`
   accepted; SKIP with the reason when the checkout predates Block 13); (c) `submit --dry-run` on a synthetic
   A1 folder: one qsub line per seed with the resources, `device_check.pbs`, MODE=argv, ENV_NAME; nothing
