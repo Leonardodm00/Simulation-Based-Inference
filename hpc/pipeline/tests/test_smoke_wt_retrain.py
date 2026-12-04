@@ -426,6 +426,7 @@ def test_contract():
         # --seeds
         code, lines = run(WR.submit, wt, dry_run=True, seeds=[7])
         assert lines[-1] == "RETRAIN DRY RUN: 1 job(s) would be submitted", lines
+        must_refuse(WR.submit, "more than once", wt, dry_run=True, seeds=[3, 3], out=lambda s: None)
         must_refuse(WR.submit, "not among", wt, dry_run=True, seeds=[5], out=lambda s: None)
         # a real submit through the recorder
         rec = Recorder()
@@ -598,6 +599,10 @@ def test_edge_cases():
             assert WR.main(["--wt-config", fx.cfg_path, "nonsense"]) == 2
             assert WR.main(["--wt-config", fx.cfg_path, "submit", "--seeds", "a,b"]) == 2
             assert WR.main([]) == 2
+            err = io.StringIO()
+            with contextlib.redirect_stderr(err):
+                assert WR.main(["--wt-config", fx.cfg_path, "submit", "--dry-run", "--seeds", "3,3"]) == 2
+            assert "seed 3 more than once" in err.getvalue(), err.getvalue()
             assert WR.main(["--wt-config", fx.cfg_path, "finish"]) == 3       # members 7 and 11 lack records
             assert "REFUSED:" in buf.getvalue()
             assert WR.main(["--wt-config", fx.cfg_path, "submit", "--dry-run", "--seeds", "5"]) == 3

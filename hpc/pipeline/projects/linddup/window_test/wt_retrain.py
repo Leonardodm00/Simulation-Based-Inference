@@ -299,6 +299,10 @@ def submit(wt, dry_run=False, seeds=None, out=print):
     if seeds is None:
         chosen = list(member_seeds)
     else:
+        dup = sorted(set(x for x in seeds if list(seeds).count(x) > 1))
+        if dup:
+            raise WC.WtRefuse("--seeds names seed %s more than once"
+                              % ", ".join(str(x) for x in dup))
         extra = [s for s in seeds if s not in member_seeds]
         if extra:
             raise WC.WtRefuse("seeds %s are not among A1's member seeds %s" % (extra, member_seeds))
@@ -506,6 +510,10 @@ def _seeds_arg(text):
         raise argparse.ArgumentTypeError("--seeds wants integers separated by commas")
     if not s:
         raise argparse.ArgumentTypeError("--seeds names no seed")
+    dup = sorted(set(x for x in s if s.count(x) > 1))
+    if dup:
+        raise argparse.ArgumentTypeError("--seeds names seed %s more than once"
+                                         % ", ".join(str(x) for x in dup))
     return s
 
 
