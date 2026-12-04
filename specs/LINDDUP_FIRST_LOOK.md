@@ -1,0 +1,426 @@
+# LindDUP: a first look at A1's ensemble on the recordings (D-252)
+
+| Date | Change |
+|---|---|
+| 2026-12-04 | v1. The contract of D-252 (`docs/project/SBI_decisions_and_ideas_log.md` on SBI `main`): blocks L0-L3, written before the code. Branch `sci/linddup`, from `sci/tool` 19600aa (the commit of `~/SBI_tool` on davinci, where D-251's evaluation runs); new files only. |
+
+This file is the specification of the code under
+`hpc/pipeline/projects/linddup/first_look/` and of its smoke tests. It is
+standalone analysis code: it reuses the evaluation's modules
+(`hpc/pipeline/evaluation/`, SBI `specs/SPEC.md` blocks 19 and 33-38) and
+changes none of them. `specs/SPEC.md` is not edited on this branch.
+
+## 1. Goal
+
+For the LindDUP run's A1 ensemble (the finalist's best fit, M = 10 members,
+`runs/linddup/A1/linddup_best`), on the windows of LindDUP's real bank
+(control and DUP wells):
+
+1. the embeddings of the real windows, beside held-out simulated windows;
+2. the posteriors, per well, in physical units;
+3. per well, two parameter vectors for the ANN project (the Neuro-astro
+   network, `LindaColloDUP`) to simulate: J, the joint MAP among
+   candidates over the well's windows, and S, the best single window's
+   draw (D-252 (2)); the control wells flagged unreliable (D-171,
+   D-252 (3)); written as the 14 values in physical units and as the
+   ANN's 37-D vectors (D-252 (4)).
+
+Consumers: the user (figures, CSV) and the ANN project (the CSV).
+
+## 2. Mathematics
+
+Symbols:
+
+| Symbol | Meaning | Type, domain | Units |
+|---|---|---|---|
+| p | number of inferred axes, 14 (13 free axes and conn_prob) | int | -- |
+| u | a parameter vector in the unit box, the coordinates the members were trained in | u in (0, 1)^p | dimensionless |
+| x | one window, the smoothed rate trace of the bank (W = 18,000 samples) | x in R^W | the bank's |
+| M | number of members, 10 | int | -- |
+| q_m(u \| x) | member m's posterior density at u given x, on the unit box | density on (0, 1)^p | 1 per unit-box volume |
+| q_E(u \| x) | the ensemble's mixture, (1/M) sum_m q_m(u \| x) | density on (0, 1)^p | as q_m |
+| w | a well of the real bank | int id | -- |
+| I_w | the windows of well w that are not contaminated (`contaminated` False) | set of bank rows | -- |
+| n_post | draws per window, 1000 (n_post / M = 100 per member) | int | -- |
+| K | candidates kept per window, `candidates_per_window` (100) | int | -- |
+| C_w | the candidates of well w: for each i in I_w, the K draws of window i with the highest log q_E(. \| x_i) | finite subset of (0, 1)^p | -- |
+| lo_k, hi_k | axis k's box in the ANN's coordinate (the simulated bank's sidecar `bounds_theta`) | lo_k < hi_k | the coordinate's |
+| t_k | axis k's ANN coordinate: ln(v_k / unit_k) on a log axis, v_k / unit_k on a linear one (the ANN reply sec. 4.1) | real | dimensionless |
+| v_k | axis k's physical value, in the unit `unit_k` of the ANN's manifest | > 0 | `unit_k` |
+
+(E1) The mixture, for each fixed x and every u in the box:
+
+    log q_E(u | x) = logsumexp_m log q_m(u | x) - log M.
+
+(E2) The joint score of a candidate u in C_w, for each well w:
+
+    J_w(u) = sum over i in I_w of log q_E(u | x_i).
+
+Reading: with one parameter vector shared by all of w's windows, the
+windows conditionally independent given it, and the prior uniform on the
+box (the members' training prior), p(u | x_i, i in I_w) is proportional to
+prod_i q_E(u | x_i) on the box (the prior's |I_w| - 1 extra factors are
+constants there); J_w is its logarithm up to a constant, so the argmax of
+(E3) is the well's MAP among the candidates. A MAP depends on the
+coordinates: this one is taken in the unit box, which is uniform in t_k
+(log-uniform in v_k on a log axis).
+
+(E3) J, for each well w with I_w non-empty:
+
+    u_J(w) = argmax over u in C_w of J_w(u)   (ties: the lowest candidate index).
+
+(E4) S, for each well w with I_w non-empty:
+
+    u_S(w) = argmax over (i in I_w, draw j of window i) of log q_E(u_ij | x_i),
+
+the draw with the highest mixture density under its own window (ties: the
+lowest window index in bank order, then the lowest draw index). u_S(w) is
+the first-ranked candidate of its window, so it is in C_w and J_w(u_S(w))
+is known.
+
+(E5) From the unit box to the ANN's coordinate, axis k (the inverse of
+Sbi-extractor's `export_windows/bank_row.py` `to_unit_box`):
+
+    t_k = lo_k + u_k (hi_k - lo_k).
+
+(E6) From the coordinate to the physical value in `unit_k`:
+
+    v_k = exp(t_k) on a log axis (k in the manifest's `log_param_indices`);
+    v_k = t_k on a linear axis (Sigma; conn_prob, which is its own value).
+
+(E7) The 37-D vectors of one parameter set: `theta37` (the ANN's
+coordinates, the `theta` key of its iteration files) and `params37` (the
+simulator's natural values, the `params` key): the 13 free columns
+(the manifest's `active_indices`) from (E5) and from s_k * f_k(t_k), with
+f_k = exp on a log axis and the identity on a linear one, and s_k the
+ratio params[k] / f_k(theta[k]) read on the campaign's iteration files
+(constant across them, block L2's check); the other 24 columns copied from
+the iteration files (constant across them). conn_prob is not a column of
+either (the ANN reply sec. 4.2): it is its own column.
+
+(E8) Per-well posterior summary (descriptive): the q-quantiles, q in
+{0.05, 0.5, 0.95}, per axis, of the pooled draws of the windows in I_w,
+mapped by (E5)-(E6). The maps are increasing, so the quantiles of the
+mapped draws are the mapped quantiles. This pooled sample is the mixture
+over the well's windows, not a posterior of the well's parameter (D-160).
+
+## 3. Data contracts
+
+- The real bank: `ev_rec_data.recording(view, name)` (dict: `x` (n, W)
+  float32; `cls`, `donor`, `well`, `batch`, `subregion`, `window_idx`,
+  `rep_group` (n,) int64; `contaminated` (n,) bool; `sidecar`; `paths`),
+  rows in bank order. Which `cls` is the control class is not in the bank
+  in a form this code reads: it is the launcher's `--control-cls` (the
+  user confirms it from `--inspect`), passed to L2 and L3.
+- The simulated bank: `ev_rec_data.sim_index(view)`; its sidecar's
+  `param_names` and `bounds_theta` give the p axis names and (lo_k, hi_k)
+  (`ev_rec_data.axes_of`).
+- The members: `ev_rec_plan.find(view, ensemble).records`, rebuilt by
+  `ev_models.rebuild(record, index)`; densities and draws from
+  `ev_sample` (`draws_of`, `logq_draws_of`, `logq_at`, `embed`,
+  `sample_set`). All on the unit box.
+- The ANN campaign (L2): `<campaign_root>/sweep_*/manifest.json` (keys
+  `param_names`, `param_units`, `param_bounds_theta`, `log_param_indices`,
+  `active_indices`, `n_dims`) and `<campaign_root>/sweep_*/topo_*/iter_*.json`
+  (keys `theta`, `params`, `param_names`), `campaign_root` from
+  `look_config.json`.
+
+Units inside: unit-box coordinates for u, nats for every log density,
+`unit_k` for v_k. No time unit is used.
+
+## 4. Configuration: `look_config.json` (block L0)
+
+| Key | Meaning | Value |
+|---|---|---|
+| `ensemble` | the ensemble's name in the recorded view | `"A1:A1"` |
+| `bank` | the real bank's name in the view; null = the ensemble's only bank | null |
+| `out_root` | where everything is written | `/davinci-1/home/ldellamea/runs/linddup/first_look` |
+| `seed` | the base seed | 5252 |
+| `n_post` | draws per window (a multiple of M) | 1000 |
+| `batch_rows` | windows per forward batch | 64 |
+| `candidates_per_window` | K | 100 |
+| `oracle_rows` | report rows of the simulated bank on which each member must reproduce its recorded per-row NLL | 256 |
+| `oracle_tol` | the largest absolute difference allowed, nats (D-251's evaluation's) | 0.002 |
+| `sim_ref_max_rows` | held-out simulated rows embedded for the figure | 1000 |
+| `sim_ref_rows_per_network` | at most this many per network | 3 |
+| `n_shards` | sampling jobs; well w goes to shard (rank of w among the bank's sorted wells) mod n_shards | 5 |
+| `ann.campaign_root` | the ANN campaign's folder | `.../LindaColloDUP/campaign_lcdup15_rho1300_neur_n01` |
+| `ann.n_iter_files` | iteration files read for the constant columns and s_k | 24 |
+| `jobs` | queue and resources: `sample` (per shard) and `finish` | intel; sample 48 cores, 96gb, 06:00:00; finish 4 cores, 32gb, 02:00:00 |
+
+`look_common.load(path)` returns it as a dict with every key checked
+(L0); a missing key or a wrong type is a `LookRefuse`.
+
+## 5. Blocks
+
+Data flow: L1 (per shard) -> `samples/look_sample_s<k>.npz` + `.json` ->
+L2 -> `ann/ann_parameter_sets.csv` + `.json`, `ann/posterior_wells.csv` ->
+L3 (reads L1's and L2's files) -> `figures/`.
+
+Exit codes for L1-L3: 0 done; 2 bad arguments; 3 a refusal (`REFUSE: <why>`
+on stdout, nothing written). Every file is written to `<name>.tmp` and
+renamed. Pure ASCII, LF only (the cluster's rule).
+
+### Block L0: configuration, shared helpers, launcher (orchestrator)
+
+- Module: `first_look/look_common.py`, `first_look/look_config.json`,
+  `first_look/submit_look.py`, `first_look/look_finish.py`; test
+  `hpc/pipeline/tests/test_smoke_look_submit.py`.
+- `look_common`: `LookRefuse(Exception)`; `load(path) -> dict`;
+  `shard_of_wells(wells, n_shards) -> dict well -> shard` (wells sorted
+  ascending, shard = rank mod n_shards); `paths(cfg) -> dict` with
+  `samples`, `ann`, `figures`, `jobs` folders under `out_root`;
+  `sample_paths(cfg, k) -> (npz, json)`; `write_json_atomic(path, obj)`;
+  `write_npz_atomic(path, arrays)`; `eval_imports()` (puts
+  `hpc/pipeline/evaluation` on sys.path).
+- `submit_look.py --config <pipeline config> --eval-config <rec eval
+  config> --look-config <look_config.json> (--inspect | --control-cls C
+  [--dry-run])`: `--inspect` reads the view and the real bank only and
+  prints, per `cls`: wells, windows, batches, donors, contaminated windows;
+  the bank sidecar's top-level keys; the ensemble's members; the shards'
+  wells. Otherwise it submits n_shards sampling jobs (`lk_s<k>`) and the
+  finish job (`lk_finish`, `afterok` on them all) through the evaluation's
+  `jobs/eval_run.pbs` with WORKDIR the checkout that holds
+  `submit_look.py`. Pass lines `LOOK INSPECT OK`, `LOOK DRY RUN: <n>
+  job(s) would be submitted`, `LOOK SUBMIT OK: <n> job(s) submitted`.
+- `look_finish.py`: runs L2's `main` then L3's `main` with the same
+  arguments; exit the first non-zero.
+
+### Block L1: `look_sample.py`, the sampling (model)
+
+- Module: `first_look/look_sample.py`; test
+  `hpc/pipeline/tests/test_smoke_look_sample.py`.
+- Entry: `python3 look_sample.py --config <pipeline config> --eval-config
+  <rec eval config> --look-config <look_config.json> --shard k
+  [--ncpus N]`; `main(argv=None) -> int`; `run(cfg_path, ecfg_path,
+  look_path, shard, ncpus=None, log=print) -> dict` (the provenance).
+- Steps:
+  1. `torch.set_num_threads(ncpus)`; view = `ev_rec_plan.load_view`, the
+     ensemble by `ev_rec_plan.find`, the bank (`bank`, or the ensemble's
+     only one; refuse if it has several and `bank` is null), the simulated
+     index, the members by `ev_models.rebuild`. Refuse if n_post is not a
+     multiple of M.
+  2. Oracle: the first `oracle_rows` report rows of the simulated bank in
+     bank order whose theta is in the open box
+     (`ev_rec_data.report_rows` with the first member's split); for each
+     member m, `ev_sample.logq_at` there, compared with the member's
+     `<record>_perrow.npz` `nll` at the same report rows (that array is
+     indexed by the report rows' rank): refuse if any |nll + log q| >
+     `oracle_tol`. Record the largest and the mean per member.
+  3. The shard's windows: the bank rows whose well is in this shard
+     (`look_common.shard_of_wells`), in bank order.
+     `ev_sample.sample_set(models, x, zeros (n, p), all-False in_box,
+     n_post, seed_k, batch_rows, log)`, seed_k =
+     `ev_plan.seed_of(seed, "look", k)`. Keep `draws`, `draw_member`,
+     `logq_draws` (the mixture, (E1)), `z`.
+  4. Candidates, per well w of the shard, from the windows in I_w (a well
+     with I_w empty has no candidates and is logged): the K draws of each
+     window with the highest `logq_draws` (ties: lower draw index first;
+     `numpy.argsort(-logq, kind="stable")`); then (E2) for every candidate
+     over every window of I_w, computed in float64 with
+     `ev_sample.logq_draws_of(model, draws, x, batch)` where `draws` holds
+     the well's candidates repeated for each window (shape (|I_w|, |C_w|,
+     p)) and `x` the windows of I_w, member by member, then (E1) and the
+     sum over windows.
+  5. Shard 0 only: the reference rows, the report rows in bank order, at
+     most `sim_ref_rows_per_network` per network (`ev_rec_data.draw_rows`
+     on their donors), the first `sim_ref_max_rows` of them; each member's
+     embedding (`ev_sample.embed`). Other shards write the same keys with
+     zero rows.
+- Output `samples/look_sample_s<k>.npz` (n windows of the shard, n_c
+  candidates, n_ref reference rows; d_z the embedding size):
+
+  | key | shape, dtype | content |
+  |---|---|---|
+  | `rows` | (n,) int64 | real-bank rows, ascending |
+  | `cls`, `donor`, `well`, `batch`, `subregion`, `window_idx`, `rep_group` | (n,) int64 | as the bank |
+  | `contaminated` | (n,) bool | as the bank |
+  | `draws` | (n, n_post, p) float32 | unit box |
+  | `draw_member` | (n_post,) int64 | the member of each draw column |
+  | `logq_draws` | (n, n_post) float32 | log q_E(draw \| own window), nats |
+  | `z` | (M, n, d_z) float32 | each member's embedding |
+  | `cand_well` | (n_c,) int64 | the candidate's well |
+  | `cand_win` | (n_c,) int64 | index into the n windows: the window it was drawn for |
+  | `cand_draw` | (n_c,) int64 | index into n_post |
+  | `cand_rank` | (n_c,) int64 | its rank among its window's draws by `logq_draws`, 0 = highest |
+  | `cand_u` | (n_c, p) float32 | = `draws[cand_win, cand_draw]` |
+  | `cand_joint` | (n_c,) float64 | J_w(u), (E2), nats |
+  | `cand_nwin` | (n_c,) int64 | \|I_w\| |
+  | `sim_rows` | (n_ref,) int64 | simulated-bank rows |
+  | `sim_donor` | (n_ref,) int64 | their networks |
+  | `sim_u` | (n_ref, p) float64 | their theta (unit box) |
+  | `z_sim` | (M, n_ref, d_z) float32 | each member's embedding |
+
+  Candidates are ordered by well (ascending), then window (bank order),
+  then rank.
+- Output `samples/look_sample_s<k>.json`: `schema` `"linddup_look_sample/1"`,
+  `ensemble`, `bank`, `shard`, `n_shards`, `wells` (the shard's, ascending),
+  `M`, `n_post`, `p`, `K`, `axes` {`names`, `bounds`} (`axes_of` on the
+  simulated bank's sidecar), `members` (the rebuild infos), `oracle`
+  {`max_abs_nats` per member, `mean_abs_nats` per member, `rows`, `tol`},
+  `seed`, `seeds`, `n`, `n_c`, `n_ref`, `wells_without_windows`,
+  `config`, `config_sha256`, `eval_config`, `look_config`, `seconds`,
+  `ncpus`. Written last.
+- Pass line: `LOOK SAMPLE OK: shard <k>/<n_shards>: <n> window(s) of <w>
+  well(s), <n_c> candidate(s), <n_ref> reference row(s), oracle max <x>
+  nats, <s> s`.
+- Library calls: the evaluation's modules (above), numpy, scipy
+  `logsumexp`, torch. Custom code: none beyond indexing.
+- Test oracles (`test_smoke_look_sample.py`, on `rec_fixture`'s recorded
+  configuration `cfg_rec` and `ecfg_rec`, ensemble `S-A1:A1` (M = 2), its bank
+  `real` (24 windows, 12 wells of 2 windows, 3 classes, W = 128, p = 10;
+  build it once and pass `REC_FIXTURE=<dir>`); a look config written by the test with n_post 20,
+  K 3, n_shards 2, oracle_rows 8, sim_ref_max_rows 12):
+  - R1 contract: every key, shape and dtype of the table; the json keys;
+    the pass line; exit 0.
+  - R2 the shards partition the bank: the union of the shards' `rows` is
+    every bank row, each once; the wells of shard k are the wells with
+    rank mod 2 = k.
+  - R3 brute force: for one well, (E2) recomputed with `estimator.log_prob`
+    of each member on (candidate, window) pairs one at a time, then
+    logsumexp - log M and the sum, equals `cand_joint` within 1e-4 nats
+    (float32 networks).
+  - R4 candidates: per window, the K draws with the highest `logq_draws`;
+    `cand_u` equals `draws[cand_win, cand_draw]`; `cand_rank` 0..K-1.
+  - R5 a contaminated window: on a copy of the bank with one window marked
+    contaminated, it contributes no candidate and no term of (E2), and
+    `cand_nwin` drops by one in its well.
+  - R6 determinism: the same shard twice gives identical arrays.
+  - R7 the oracle refuses: with oracle_tol 1e-12 the run exits 3 with
+    `REFUSE`, nothing written.
+
+### Block L2: `look_vectors.py`, the parameter sets and the summaries (analysis)
+
+- Module: `first_look/look_vectors.py`; test
+  `hpc/pipeline/tests/test_smoke_look_vectors.py`.
+- Entry: `python3 look_vectors.py --look-config <look_config.json>
+  --control-cls C [--config ... --eval-config ...]` (the last two accepted
+  and ignored, so `look_finish.py` passes one argument list);
+  `main(argv=None) -> int`; `run(look_path, control_cls, log=print) ->
+  dict`. Pure functions it exposes (for L3 and the tests):
+  `to_coord(u, bounds) -> t` (E5); `to_physical(t, log_mask) -> v` (E6);
+  `select_J(cand_well, cand_joint) -> dict well -> candidate index` (E3);
+  `select_S(well, contaminated, logq_draws) -> dict well -> (window,
+  draw)` (E4); `ann_columns(manifests, iter_files, names, bounds) -> dict`
+  (the checks below; returns `cols` (the 13 axes' column in the 37),
+  `log_mask` (p,) bool, `units` (p,) str, `s` (p,) float (NaN for
+  conn_prob), `theta_const` (37,), `params_const` (37,), `n_dims`).
+- Inputs: every `samples/look_sample_s<k>.npz` and `.json`, k = 0..n_shards-1
+  (refuse if one is missing or they disagree on `ensemble`, `bank`, `M`,
+  `n_post`, `p`, `K`, `axes`, `n_shards`); the ANN campaign files.
+- The ANN checks (refuse on any failure, naming the file and the value):
+  1. Manifests: every `sweep_*/manifest.json` under `campaign_root` that
+     exists (refuse if none does); all equal on `param_names`, `param_units`, `param_bounds_theta`,
+     `log_param_indices`, `active_indices`, `n_dims`.
+  2. Axes: the p axis names of `axes` are the manifest's
+     `[param_names[i] for i in active_indices]` plus `conn_prob`, as a set,
+     each once; for each of the 13, `bounds` equals `param_bounds_theta`
+     at its column within 1e-9 absolute; conn_prob's bounds lie in [0, 1].
+  3. Iteration files: the first `ann.n_iter_files` `iter_*.json` taken in
+     sorted order over sorted `sweep_*` and `topo_*` folders, at most 4
+     per topology folder (so several topologies are read); `param_names`
+     equals the manifest's; the non-active columns of `theta` and of
+     `params` equal across the files (exactly); for each active column k,
+     params[k] / f_k(theta[k]) equal across the files within 1e-9
+     relative -- that ratio is s_k.
+- Selection: per well with I_w non-empty, J by (E3) and S by (E4) over the
+  shards' arrays (a well is in one shard only).
+- Outputs, under `out_root/ann/`:
+  - `ann_parameter_sets.csv`: one row per (well, kind), wells ascending, J
+    before S. Columns, in order: `set_id` (`w<well>_<J|S>`), `kind`,
+    `well`, `cls`, `condition` (`control` if cls == C, else `DUP`),
+    `reliability` (`unreliable: control wells bad (D-171)` for control,
+    `ok` otherwise), `batch`, `n_windows` (\|I_w\|), `source_row` (real-bank
+    row), `source_subregion`, `source_window_idx`, `cand_rank`,
+    `logq_own_nats` (log q_E at the vector under its source window),
+    `joint_nats` (J_w at the vector), `joint_per_window_nats` (joint /
+    n_windows); then for each axis k in the bank's order `u_<name>` (unit
+    box); then `<name>_<unit>` (v_k by (E6); unit `1` for conn_prob,
+    characters outside `[A-Za-z0-9]` in the unit replaced by `_`); then
+    `theta37_<i>` and `params37_<i>`, i = 0..n_dims-1, by (E7). Floats
+    written with repr (round-trip).
+  - `ann_parameter_sets.json`: `schema` `"linddup_ann_sets/1"`, the rows as
+    objects, the column list, `units`, `log_axes`, `cols`, `s`,
+    `campaign_root`, the manifests and iteration files read, `control_cls`,
+    the mode's coordinate note ("J is the MAP among candidates in the unit
+    box, uniform in the ANN coordinate t"), the shards' provenance hashes.
+  - `posterior_wells.csv`: one row per (well, axis): `well`, `cls`,
+    `condition`, `batch`, `axis`, `unit`, `n_windows`, `n_draws`, `q05`,
+    `q50`, `q95` (physical, (E8)), `u_q05`, `u_q50`, `u_q95` (unit box),
+    `J`, `S` (the physical values of the well's two vectors).
+- Pass line: `LOOK VECTORS OK: <n_sets> set(s) of <n_wells> well(s)
+  (<n_control> control, flagged), <n_dims>-D vectors from <f> iteration
+  file(s)`.
+- Library calls: numpy, csv, json. Custom code: none beyond (E3)-(E8).
+- Test oracles (`test_smoke_look_vectors.py`, synthetic shards written by
+  the test per the L1 table, and a synthetic campaign tree with 2 sweeps,
+  2 topologies each, 3 iteration files each, 37 columns, the 13 active
+  columns and units of the ANN reply's table 4.1):
+  - V1 (E5)-(E6) on the table's boxes: u = 0 gives the box's low value,
+    u = 1 the high one, u = 0.5 the geometric mean on a log axis (e.g.
+    gbarA: 0.01, 10, 0.3162 nS) and the midpoint on Sigma (9 mV).
+  - V2 round trip: for each iteration file, its active `theta` mapped to u
+    by `to_unit_box`'s formula and back by (E5) equals the file's theta
+    within 1e-12; `params37` built from that u equals the file's `params`
+    within 1e-9 relative.
+  - V3 selection against brute force: J and S equal a plain Python loop
+    over the arrays; ties go to the lower index.
+  - V4 the checks refuse: a manifest with one bound changed by 1e-6, a
+    file with a different constant column, an axis name missing -- each
+    exits 3 with `REFUSE`, nothing written.
+  - V5 the CSV: its header is the column list in order; reading it back
+    gives the arrays exactly; control rows carry the flag.
+  - V6 (E8): the quantiles of the mapped pooled draws equal the mapped
+    quantiles (numpy `quantile`, method "linear") within 1e-12 relative.
+
+### Block L3: `look_figures.py`, the figures (plotting)
+
+- Module: `first_look/look_figures.py`; test
+  `hpc/pipeline/tests/test_smoke_look_figures.py`.
+- Entry: `python3 look_figures.py --look-config <look_config.json>
+  --control-cls C [--config ... --eval-config ...]` (the last two
+  ignored); `main(argv=None) -> int`; `run(look_path, control_cls,
+  log=print) -> list of (name, caption)`.
+- Inputs: L1's shards (npz, json) and L2's `ann_parameter_sets.csv` and
+  `posterior_wells.csv` (read as files; L3 imports L2's `to_coord` and
+  `to_physical` only).
+- Figures, under `out_root/figures/`, each as png (dpi 200) and pdf, with
+  a caption in `FIGURES.md` (one line per figure: file, caption):
+  - `look_emb_pca`: one panel per member; PCA (sklearn, 2 components,
+    `random_state` the look's seed) fitted on that member's pooled
+    embeddings of the reference rows and of every real window; reference
+    rows grey, real windows by condition (control, DUP), the explained
+    variance in the axis labels.
+  - `look_posteriors_wells`: one panel per axis; the wells on x, grouped by
+    condition then batch; per well a vertical bar from q05 to q95 and a dot
+    at q50 (`posterior_wells.csv`), J as a diamond and S as a cross; y in
+    `unit_k`, log scale on log axes, limits the axis's box mapped by
+    (E5)-(E6).
+  - `look_vectors_by_condition`: one panel per axis; the J values of the
+    wells as points by condition (control, DUP; jittered on x, seeded), S
+    as open markers; y as above.
+  Control is drawn and named "control (unreliable, D-171)" in every legend.
+  Style: the evaluation's (`ev_figures` palette and `panels`,
+  `ev_rec_figures._cls_style` by condition rank), text in ink colours,
+  one legend per figure.
+- Pass line: `LOOK FIGURES OK: <n> figure(s)`.
+- Library calls: matplotlib, sklearn `PCA`, numpy. Custom code: none.
+- Test oracles (`test_smoke_look_figures.py`, synthetic shards and L2 CSVs
+  written by the test per the tables above):
+  - G1 every figure file exists in both formats, non-empty;
+    `FIGURES.md` lists 3 figures; the pass line.
+  - G2 PCA: the coordinates drawn for one member equal sklearn's PCA on
+    the same pooled array (computed by the test) up to sign per component.
+  - G3 the y limits of a log axis panel are the box's physical ends
+    (within 1e-9 relative); the scale is "log".
+  - G4 the legend names "control (unreliable, D-171)".
+  - G5 refuse (exit 3) when `posterior_wells.csv` is missing.
+
+## 6. Status
+
+| Block | Status |
+|---|---|
+| L0 | drafted |
+| L1 | drafted |
+| L2 | drafted |
+| L3 | drafted |

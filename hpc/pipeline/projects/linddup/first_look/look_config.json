@@ -1,0 +1,30 @@
+{
+  "_comment": "LindDUP's first look at A1's ensemble on the recordings (D-252): specs/LINDDUP_FIRST_LOOK.md sec. 4 on branch sci/linddup. Read by look_common.load; a key starting with '_' documents the key after it.",
+  "_ensemble": "The finalist's best fit of search A1, arm A1, in the recorded view of linddup.json (M = 10).",
+  "ensemble": "A1:A1",
+  "_bank": "null: the ensemble's only real bank.",
+  "bank": null,
+  "out_root": "/davinci-1/home/ldellamea/runs/linddup/first_look",
+  "seed": 5252,
+  "_n_post": "Draws per window, 100 per member (as D-251's evaluation).",
+  "n_post": 1000,
+  "batch_rows": 64,
+  "_candidates_per_window": "K: the draws of each window with the highest mixture density that become candidates of its well's joint MAP (E2-E3).",
+  "candidates_per_window": 100,
+  "oracle_rows": 256,
+  "_oracle_tol": "Nats: D-253 (0.002 refused on roundoff in D-251's evaluation).",
+  "oracle_tol": 0.01,
+  "sim_ref_max_rows": 1000,
+  "sim_ref_rows_per_network": 3,
+  "_n_shards": "Sampling jobs of 48 cores each (5 x 48 = 240 cores; the user's cap 250, 2026-12-04).",
+  "n_shards": 5,
+  "ann": {
+    "campaign_root": "/davinci-1/home/ldellamea/ANN/Astro-Neuron-Network/hpc/Phenomenological_finalv1/LindaColloDUP/campaign_lcdup15_rho1300_neur_n01",
+    "n_iter_files": 24
+  },
+  "jobs": {
+    "queue": "intel",
+    "sample": {"ncpus": 48, "mem": "96gb", "walltime": "06:00:00"},
+    "finish": {"ncpus": 4, "mem": "32gb", "walltime": "02:00:00"}
+  }
+}
