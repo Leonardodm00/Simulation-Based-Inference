@@ -2,6 +2,7 @@
 
 | Date | Change |
 |---|---|
+| 2026-12-04 | v2. Amendment 1 (D-254 [orchestrator]): (E8)'s quantile method is "inverted_cdf" (V6 likewise); L2's json carries `axes` and `log_axes` (the names of the log axes) and L3 reads it for its log mask; L2's CSV groups theta37 then params37; L2 refuses a control class with no window; posterior_wells.csv's unit is the manifest's. Blocks L2 and L3. |
 | 2026-12-04 | v1. The contract of D-252 (`docs/project/SBI_decisions_and_ideas_log.md` on SBI `main`): blocks L0-L3, written before the code. Branch `sci/linddup`, from `sci/tool` 19600aa (the commit of `~/SBI_tool` on davinci, where D-251's evaluation runs); new files only. |
 
 This file is the specification of the code under
@@ -100,8 +101,12 @@ either (the ANN reply sec. 4.2): it is its own column.
 
 (E8) Per-well posterior summary (descriptive): the q-quantiles, q in
 {0.05, 0.5, 0.95}, per axis, of the pooled draws of the windows in I_w,
-mapped by (E5)-(E6). The maps are increasing, so the quantiles of the
-mapped draws are the mapped quantiles. This pooled sample is the mixture
+computed with `numpy.quantile(..., method="inverted_cdf")` (an order
+statistic of the pooled draws), then mapped by (E5)-(E6). The maps are
+increasing, so they carry order statistics to order statistics: the
+quantiles of the mapped draws are exactly the mapped quantiles. [amendment
+1, D-254: was unstated; numpy's default "linear" method interpolates
+between order statistics and does not commute with exp.] This pooled sample is the mixture
 over the well's windows, not a posterior of the well's parameter (D-160).
 
 ## 3. Data contracts
@@ -342,17 +347,24 @@ renamed. Pure ASCII, LF only (the cluster's rule).
     n_windows); then for each axis k in the bank's order `u_<name>` (unit
     box); then `<name>_<unit>` (v_k by (E6); unit `1` for conn_prob,
     characters outside `[A-Za-z0-9]` in the unit replaced by `_`); then
-    `theta37_<i>` and `params37_<i>`, i = 0..n_dims-1, by (E7). Floats
-    written with repr (round-trip).
+    `theta37_<i>` for i = 0..n_dims-1, then `params37_<i>` for i =
+    0..n_dims-1, by (E7) [amendment 1: the two groups one after the
+    other]. Floats written with `repr(float(x))` (round-trip).
   - `ann_parameter_sets.json`: `schema` `"linddup_ann_sets/1"`, the rows as
     objects, the column list, `units`, `log_axes`, `cols`, `s`,
     `campaign_root`, the manifests and iteration files read, `control_cls`,
     the mode's coordinate note ("J is the MAP among candidates in the unit
-    box, uniform in the ANN coordinate t"), the shards' provenance hashes.
+    box, uniform in the ANN coordinate t"), the shards' provenance hashes;
+    [amendment 1] `axes` {`names`, `bounds`} (the shards') and `log_axes`,
+    the names of the axes on a log axis, a sublist of `axes.names` in its
+    order (block L3 reads it).
   - `posterior_wells.csv`: one row per (well, axis): `well`, `cls`,
-    `condition`, `batch`, `axis`, `unit`, `n_windows`, `n_draws`, `q05`,
+    `condition`, `batch`, `axis`, `unit` (the manifest's, unsanitised;
+    `1` for conn_prob), `n_windows`, `n_draws`, `q05`,
     `q50`, `q95` (physical, (E8)), `u_q05`, `u_q50`, `u_q95` (unit box),
     `J`, `S` (the physical values of the well's two vectors).
+- [amendment 1] `--control-cls C` that is the class of no window of the
+  shards is a refusal (as in L3 and the launcher).
 - Pass line: `LOOK VECTORS OK: <n_sets> set(s) of <n_wells> well(s)
   (<n_control> control, flagged), <n_dims>-D vectors from <f> iteration
   file(s)`.
@@ -376,7 +388,8 @@ renamed. Pure ASCII, LF only (the cluster's rule).
   - V5 the CSV: its header is the column list in order; reading it back
     gives the arrays exactly; control rows carry the flag.
   - V6 (E8): the quantiles of the mapped pooled draws equal the mapped
-    quantiles (numpy `quantile`, method "linear") within 1e-12 relative.
+    quantiles (numpy `quantile`, method "inverted_cdf") within 1e-12
+    relative [amendment 1, D-254: was "linear"].
 
 ### Block L3: `look_figures.py`, the figures (plotting)
 
@@ -386,9 +399,12 @@ renamed. Pure ASCII, LF only (the cluster's rule).
   --control-cls C [--config ... --eval-config ...]` (the last two
   ignored); `main(argv=None) -> int`; `run(look_path, control_cls,
   log=print) -> list of (name, caption)`.
-- Inputs: L1's shards (npz, json) and L2's `ann_parameter_sets.csv` and
-  `posterior_wells.csv` (read as files; L3 imports L2's `to_coord` and
-  `to_physical` only).
+- Inputs: L1's shards (npz, json) and L2's `ann_parameter_sets.csv`,
+  `posterior_wells.csv` and `ann_parameter_sets.json` (read as files; L3
+  imports L2's `to_coord` and `to_physical` only). [amendment 1, D-254:
+  the json added] The log mask of the y axes is the json's `log_axes`:
+  axis k is on a log axis iff its name is in it; refuse if a name in
+  `log_axes` is not an axis or the json's `axes` differ from the shards'.
 - Figures, under `out_root/figures/`, each as png (dpi 200) and pdf, with
   a caption in `FIGURES.md` (one line per figure: file, caption):
   - `look_emb_pca`: one panel per member; PCA (sklearn, 2 components,
