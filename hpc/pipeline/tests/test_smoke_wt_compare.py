@@ -311,7 +311,7 @@ def _write_variant(root, ids, z, draws, n_shards=2):
         _write_look(root, k, {a: v[sel] for a, v in ids.items()}, z[:, sel], draws[sel])
 
 
-def make_cohort(tmp, skip=()):
+def make_cohort(tmp, skip=(), nan_in=None, n_shards=2):
     """eval config, sim npz, base look config, looks for baseline, R, E,
     R_x0p5, R_x2 and a wt_config pointing at them; returns (wt path, truth)."""
     tmp = Path(tmp)
@@ -327,6 +327,7 @@ def make_cohort(tmp, skip=()):
     drawsR = rng.uniform(size=(n, 20, NAX))
     truth = {"ids": ids, "zR": zR, "drawsR": drawsR}
     cfg = json.load(open(WT_DIR / "wt_config.json"))
+    cfg["look_n_shards"] = n_shards
     cfg.update(eval_config=str(tmp / "eval.json"), eval_sim_npz=str(tmp / "sim.npz"),
                base_look_config=str(tmp / "look_base.json"),
                baseline_look_root=str(tmp / "baseline"), out_root=str(tmp / "out"),
@@ -344,9 +345,12 @@ def make_cohort(tmp, skip=()):
             continue
         zv = zR if v == "R" else zR + 0.1 * rng.normal(size=zR.shape)
         dv = drawsR if v == "R" else np.clip(drawsR + 0.02 * rng.normal(size=drawsR.shape), 0, 1)
+        if v == nan_in:
+            dv = dv.copy()
+            dv[3, 5, 1] = np.nan                     # one non-finite draw on a readable axis
         # rows in a variant's own order (reversed): the matching must not rely on it
         _write_variant(WC.variant_paths(wt, v)["look_root"], {a: x[::-1] for a, x in ids.items()},
-                       zv[:, ::-1], dv[::-1])
+                       zv[:, ::-1], dv[::-1], n_shards=wt["look_n_shards"])
     return str(wtp), truth, len(bids["well"])
 
 
@@ -439,6 +443,36 @@ def test_edge_cases():
             assert WCMP.main([]) == 2
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
+    # amendment 2: a non-finite draw is a refusal naming the variant, exit 3, nothing written
+    tmp = tempfile.mkdtemp(prefix="wtcmp_")
+    try:
+        wtp, _, _ = make_cohort(tmp, nan_in="E")
+        rc, out = run_main(["--wt-config", wtp])
+        assert rc == 3, out
+        assert out.strip().splitlines()[-1] == "REFUSED: E: 1 window(s) with a non-finite posterior median", out
+        assert "WT COMPARE OK" not in out
+        assert not (Path(tmp) / "out" / "compare" / "conditions.csv").exists()
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+    # amendment 2: a one-window well is left out of the medians and counted
+    ids1 = make_ids(n_wells=4, n_sub=1, n_win=6)
+    keep = ~((ids1["well"] == 11) & (ids1["window_idx"] > 0))     # well 11 (cls 1): one window
+    ids1 = {k: v[keep] for k, v in ids1.items()}
+    n1 = len(ids1["well"])
+    med1 = np.random.default_rng(4).uniform(size=(n1, len(AXES)))
+    w1 = WCMP.well_table(ids1, {"T": np.ones(n1), "flag": np.zeros(n1, bool)}, med1, AXES)
+    assert np.isnan(w1.loc[w1["well"] == 11, "s_mean"]).all()
+    c1 = WCMP.condition_table(w1.assign(variant="V"), 0)
+    dup = c1[c1["condition"] == "DUP"].iloc[0]
+    sub = w1[w1["well"] == 13]
+    assert dup["n_wells"] == 2 and dup["n_wells_used"] == 1 and dup["n_windows"] == 7, dup
+    check_close("dup_agree", dup["agree_mean"], sub["s_mean"].iloc[0], rtol=1e-12)
+    assert c1[c1["condition"] == "control"].iloc[0]["n_wells_used"] == 2
+    # a NaN median handed to well_table propagates (never skipped)
+    med_nan = med1.copy()
+    med_nan[0, 2] = np.nan
+    w2 = WCMP.well_table(ids1, {"T": np.ones(n1), "flag": np.zeros(n1, bool)}, med_nan, AXES)
+    assert np.isnan(w2.loc[w2["well"] == 10, "s_Omega_d"]).all() and np.isnan(w2.loc[w2["well"] == 10, "s_mean"]).all()
     # a well of one window: s is NaN, not an error
     ids = {"well": np.array([1, 2, 2]), "cls": np.array([0, 1, 1]),
            "subregion": np.zeros(3, int), "window_idx": np.array([0, 0, 1])}
