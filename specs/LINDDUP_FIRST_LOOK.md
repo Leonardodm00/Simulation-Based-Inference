@@ -2,6 +2,7 @@
 
 | Date | Change |
 |---|---|
+| 2026-12-04 | v3. Amendment 2 (D-254): non-finite log densities are left out of (E3)-(E4)'s argmax, not refused; a well may lack J or S (blocks L2, L3). |
 | 2026-12-04 | v2. Amendment 1 (D-254 [orchestrator]): (E8)'s quantile method is "inverted_cdf" (V6 likewise); L2's json carries `axes` and `log_axes` (the names of the log axes) and L3 reads it for its log mask; L2's CSV groups theta37 then params37; L2 refuses a control class with no window; posterior_wells.csv's unit is the manifest's. Blocks L2 and L3. |
 | 2026-12-04 | v1. The contract of D-252 (`docs/project/SBI_decisions_and_ideas_log.md` on SBI `main`): blocks L0-L3, written before the code. Branch `sci/linddup`, from `sci/tool` 19600aa (the commit of `~/SBI_tool` on davinci, where D-251's evaluation runs); new files only. |
 
@@ -78,6 +79,16 @@ the draw with the highest mixture density under its own window (ties: the
 lowest window index in bank order, then the lowest draw index). u_S(w) is
 the first-ranked candidate of its window, so it is in C_w and J_w(u_S(w))
 is known.
+
+[amendment 2, D-254] Non-finite values in (E3) and (E4). A
+`logq_draws` value that is not finite (a draw on the box's boundary, where
+the flow's float32 density is not finite) is left out of (E4)'s argmax; a
+`cand_joint` that is not finite is left out of (E3)'s argmax. A well left
+with no finite value has no S, or no J; it is logged, listed in L2's json
+(`wells_without_J`, `wells_without_S`) and has no CSV row of that kind. The
+counts go to L2's json (`nonfinite_logq`, `nonfinite_joint`) and to a
+WARNING line. Neither is a refusal. L3 draws the vectors that exist and
+does not refuse a well with only one of them.
 
 (E5) From the unit box to the ANN's coordinate, axis k (the inverse of
 Sbi-extractor's `export_windows/bank_row.py` `to_unit_box`):
