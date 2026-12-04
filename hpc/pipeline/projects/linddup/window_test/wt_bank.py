@@ -129,16 +129,19 @@ def _well_task(a):
         raise
     except (ValueError, OSError, KeyError) as exc:      # PtrainLoadError is a ValueError
         raise WC.WtRefuse("%s: %s: %s" % (a["culture"], type(exc).__name__, exc))
-    sel, info = WP.select_patches(ids, rows, cols, mfr, a["lo"], a["hi"],
-                                  n_patches=a["n_patches"], side=a["side"])
-    patches = []
-    for s in sel:
-        spikes = [inv.spikes[int(e)].astype(np.float64) / inv.fs_raw for e in s.member_ids]
-        res = WPOOL.patch_windows(spikes, inv.T_rec, a["dt"], a["sigma"], a["W"], a["variants"])
-        patches.append({"rank": int(s.rank), "r": int(s.r), "c": int(s.c),
-                        "member_ids": [int(e) for e in s.member_ids],
-                        "member_mfrs": [float(mfr[int(p)]) for p in s.members],
-                        "u": float(s.u), "median_mfr": float(s.median_mfr), "windows": res})
+    try:
+        sel, info = WP.select_patches(ids, rows, cols, mfr, a["lo"], a["hi"],
+                                      n_patches=a["n_patches"], side=a["side"])
+        patches = []
+        for s in sel:
+            spikes = [inv.spikes[int(e)].astype(np.float64) / inv.fs_raw for e in s.member_ids]
+            res = WPOOL.patch_windows(spikes, inv.T_rec, a["dt"], a["sigma"], a["W"], a["variants"])
+            patches.append({"rank": int(s.rank), "r": int(s.r), "c": int(s.c),
+                            "member_ids": [int(e) for e in s.member_ids],
+                            "member_mfrs": [float(mfr[int(p)]) for p in s.members],
+                            "u": float(s.u), "median_mfr": float(s.median_mfr), "windows": res})
+    except ValueError as exc:       # W1's or W2's refusal of this well (amendment 2, D-261)
+        raise WC.WtRefuse("%s: %s" % (a["culture"], exc))
     return {"well": a["well"], "info": dict(info), "patches": patches, "T_rec": float(inv.T_rec)}
 
 
@@ -386,8 +389,9 @@ def build(wt, ncpus=None, wells=None, check_against=None, log=print):
         "n_wells_included": len(cmap.donor_of)}
     latent_spec = {"kind": "campaign_real", "classes": classes, "class_roots": roots,
                    "theta": "absent: no labels (zero columns)",
-                   "windows": "W samples back to back from t = 0 (D-056); 3 uniform 3x3 "
-                              "patches per well (D-257)",
+                   "windows": "W samples back to back from t = 0 (D-056); %d uniform %dx%d "
+                              "patches per well (D-257)" % (wt["n_patches"], wt["patch_side"],
+                                                            wt["patch_side"]),
                    "n_e": int(wt["patch_side"]) ** 2,
                    "floor_hz_of_the_sim_bank": base.get("bank", {}).get("floor_hz"),
                    "cohort_manifest_sha256": man["_digest"], "cohort_map": cmap_spec}
