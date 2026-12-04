@@ -3,6 +3,7 @@
 | Date | Change |
 |---|---|
 | 2026-12-04 | v1. Written by the LindDUP chat (the pipeline chat that ran the LindDUP run and built the first look) for a new chat that reads and comments on the results with the user, at the user's request of 12:06 Europe/Rome. State at writing: the evaluation done (sec. 2); the first look handed to the user for submission, not confirmed submitted. |
+| 2026-12-04 | v2. By the commentary chat (started 12:11 Europe/Rome), on the two tarballs the user uploaded (`linddup_eval_A1.tar.gz`, `linddup_first_look.tar.gz`): sec. 2's rows on the first look and on the reading corrected; sec. 10 added (the first reading and the owed computation of sec. 6, done). Evidence: `REC_REPORT.md`, the 19 figures, `A1_sim_rows.npz`, `ann_parameter_sets.csv`; two standalone scripts run in the chat's analysis sandbox `[SANDBOX commentary 2026-12-04]`, delivered to the user as files (not in the repository). |
 
 Tags: `[LOG D-nnn]` the decision log on `main` (`docs/project/SBI_decisions_and_ideas_log.md`); `[CLUSTER, the user's paste of hh:mm]`; `[CODE <branch>@<commit> file]` read in the code; `[SPEC ...]` a spec on the branch named; `[SANDBOX 2026-12-04]` run in the author's sandbox; `[BENCH]` the synthetic relaunch (synth v4, D-136); `[reasoning]` the author's inference, not checked. The run's own history is in `docs/project/HANDOFF_2026-11-17_linddup_lcdup15_three_arms.md` (v32); this file does not repeat it.
 
@@ -25,7 +26,8 @@ Tags: `[LOG D-nnn]` the decision log on `main` (`docs/project/SBI_decisions_and_
 | (A) The evaluation | complete at the third submission: "REC SAMPLE OK: A1_A1 (3 file(s), M=10, n_post=1000, 298 draw row(s) of 25131, oracle max 0.01 nats, 1159 s)", "REC METRICS OK: 1 ensemble(s), 2 data-set file(s), 0 comparison(s), 2 left out", "REC FIGURES OK: 16 figure(s)", "REC REPORT OK"; both jobs exit 0 | `[CLUSTER, the user's paste of 12:03]`; `[LOG D-251 Status]` |
 | The rebuild oracle | tolerance 0.1 nats after two refusals on float32 roundoff (0.00302 and 0.0102 nats, means about 1.3e-05) | `[LOG D-253]` |
 | (B) The first look | built and checked (two independent final checks, PASS WITH ISSUES, no BLOCKER or MAJOR); the dry run on davinci clean (11:25); the submission (LK3) handed to the user at about 11:50, not confirmed. Check first with LK4 (sec. 5) | `[LOG D-252, D-254 Status]`; `specs/test_reports/2026-12-04_1036_full.md` and `_1121_incremental.md` on `sci/linddup` |
-| Results read by anyone | none: no figure or table of (A) or (B) has been read in any chat yet | this chat |
+| Results read by anyone | none: no figure or table of (A) or (B) has been read in any chat yet [corrected 2026-12-04: read by the commentary chat, sec. 10] | this chat |
+| (B) The first look, run | [added 2026-12-04, v2] ran: its outputs reached the commentary chat (30 wells, 30 J and 30 S rows, 3 figures, 5 sample files, oracle max 0.0015 nats in shard 0); LK4's pass lines were not pasted there, so the jobs' exit lines are not seen | `[SANDBOX commentary 2026-12-04]`, the uploaded tarball |
 
 ## 3. The data and the model, in one table
 
@@ -111,3 +113,31 @@ The script is a standalone analysis on the uploaded file (Claude Science's tools
 - SBI `sci/tool` 021f9ec: `specs/SPEC.md` sec. 2.6, blocks 33-38; `hpc/pipeline/evaluation/`; `hpc/pipeline/projects/linddup/linddup_rec_eval.json`.
 - SBI `sci/linddup` 52ee89f: `specs/LINDDUP_FIRST_LOOK.md` v4; `specs/test_reports/2026-12-04_1036_full.md`, `2026-12-04_1121_incremental.md`; the testers' tests on `tester/2026-12-04_1036` and `tester/2026-12-04_1121`.
 - ANN repository (the Neuro-astro network) 58be1e6: `docs/project/HANDOFF_2026-11-17_reply_to_SBI_LindDUP.md` sec. 4 (axes, units, coordinates).
+
+## 10. The first reading (v2, 2026-12-04, the commentary chat)
+
+Tags as in the header; `[REPORT]` is `REC_REPORT.md` of the evaluation, `[FIG name]` a figure read by eye (no number taken from it unless said "by eye"), `[SANDBOX commentary]` the two standalone scripts `members_disagreement.py` (on `A1_sim_rows.npz`) and `ann_sets_check.py` (on `ann_parameter_sets.csv`), delivered to the user with their outputs. Nothing here is a decision; the reading of the gate's flags stays open (D-161, D-172).
+
+### 10.1 The owed computation (sec. 6), done `[SANDBOX commentary]`
+
+- Rows: all 25,131 rows are in the box and finite; 298 networks. The runner's rows are all of them: mean_i l_i = -7.155694 against L_bar -7.1557 `[REPORT]`.
+- Identity: q_E rebuilt from the members equals `logq_ref` (largest difference 0.0 nats); min_m l_im <= l_i <= min_m l_im + ln M on every row (l_i - min_m l_im in [0.296, 2.299], ln 10 = 2.303; mean 1.361).
+- Gain over the mean member, g_i = mean_m l_im - l_i: mean 1.007 nats (95 % bootstrap over networks 0.993-1.019); quantiles 5 % 0.25, 25 % 0.52, 50 % 0.85, 75 % 1.32, 95 % 2.29, 99 % 3.31; 40.1 % of rows gain more than 1 nat, 0.2 % less than 0.1. The top 1 % / 10 % / 50 % of rows carry 3.9 % / 24.8 % / 74.2 % of the total gain. So the gain comes from many rows a little, not from few rows a lot.
+- Over the member best on average (member 1, -6.264): 0.892 nats; the mixture beats it on 67.0 % of rows. Each member is the row's best on 7.6 % to 11.5 % of rows (none dominates).
+- Spread across members per row (SD of l_im): median 1.52 nats (5 % 0.78, 95 % 2.79); median range 4.80 nats. Across rows the members' NLLs correlate at 0.941-0.951 (pairwise). Spearman of the spread with g_i: 0.949 -- expected, g_i being a Jensen gap of the members' log densities, not an independent finding.
+- Edge rows (4,086, 16.3 % of rows) against interior (21,045): gain 1.115 (1.089-1.143) against 0.986 (0.973-0.999); the edge rows carry 18.0 % of the total gain. The disagreement is not an edge effect.
+
+### 10.2 The evaluation (A), what the tables and figures show
+
+- Coverage `[REPORT]`: the mixture's C_E at 0.50 / 0.68 / 0.90 / 0.95 is 0.560 / 0.671 / 0.782 / 0.809 over the 298 calibration rows; on the 245 interior rows 0.682 / 0.816 / 0.951 / 0.984; on the 53 edge rows 0.000 at every level. The signed area -0.0036 is two opposite errors cancelling (an under-confident interior, an edge strip never covered), not calibration `[reasoning]`. Each member's curve lies well below the diagonal `[FIG cal_coverage]`.
+- SBC: no axis rejected (Holm, 0.05); TARP not rejected (KS p 0.162 and 0.266) `[REPORT]`. Neither sees the edge strip's deficit that the HPD coverage shows `[reasoning]`.
+- NLL: interior -9.722, edge +6.063 nats per row `[REPORT]`.
+- Contraction on D_sim `[REPORT]`: learned: delta_gA 0.785, tauA 0.739, g_nmda 0.710, Sigma 0.703, g_ampa 0.684, Omega_d 0.615; weak: U_0_sr 0.256, conn_prob 0.196, gbarA 0.190; near the prior: Omega_f_sr 0.076, U_0_ar 0.074, Omega_f_ar 0.073, x0 0.073, U_max 0.036.
+- The gate `[REPORT]`: 760 of 1,620 real windows flagged (0.469; size band 0.014-0.084); control 736 of 918 (0.802), DUP 24 of 702 (0.034). 9 control wells are flagged on all 54 windows; 15 of the 24 DUP flags are in well 26. Every well's mean T is 0.83 or more (a null window's T has no such floor, `[FIG gate_null]`): the DUP windows pass the per-window threshold but sit in the upper tail of the null as a set `[reasoning]`. In each member's PCA the DUP windows lie on a thin arc at the rim of the simulated cloud and the controls in a tight cluster off its end `[FIG emb_pca_real, look_emb_pca]`.
+
+### 10.3 The first look (B) `[SANDBOX commentary]` on `ann_parameter_sets.csv`
+
+- J and S are the same vector in 4 wells (controls 4, 14, 15; DUP 17). Elsewhere they differ: per well the median over the 14 axes of |u_J - u_S| is 0.18 (DUP) and 0.20 (control), the largest axis difference 0.79 and 0.80 (medians over wells); two independent uniform draws would give a median 0.29.
+- No coordinate of any J or S is inside the edge strip (0.006693), but many sit just inside it (within 0.02 of 0 or 1), which is where the flow's support ends: among the 13 DUP wells' J, Sigma at the floor in 8 (3.08-3.12 mV on a box from 3), delta_gA at the ceiling in 6, g_nmda at the ceiling in 5; among the 17 controls' J, delta_gA at the ceiling in 11, Sigma at the floor in 7, tauA at the floor in 4, g_ampa at the floor in 4, g_nmda at the ceiling in 4.
+- Consistent across the DUP wells' J: tauA (unit-box SD 0.034; 64-106 ms), Sigma (SD 0.091), U_0_sr (0.112), g_nmda (0.173), delta_gA (0.187); as wide as the prior (SD 0.289) on gbarA, U_0_ar, U_max, Omega_f_ar, Omega_d, g_ampa, x0, conn_prob.
+- Open for the user: which set goes to the ANN project (sec. 7, item 5); not decided in the commentary chat at this writing.
