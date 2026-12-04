@@ -472,7 +472,12 @@ def test_contract():
         assert side["param_names"] == [] and side["bounds_theta"] == []
         assert side["W"] == W_BINS and side["T_win"] == T_WIN
         assert abs(side["fs"] - 1.0 / DT) < 1e-9 and side["w_size"] == DT
-        assert side["scale_convention"] == EXP.SCALE_CONVENTION
+        want = {"R": "per_electrode_mean", "E": "per_electrode_equalised",
+                "N": "per_electrode_normalised", "R_x0p5": "per_electrode_mean",
+                "R_x2": "per_electrode_mean"}[v]
+        assert side["scale_convention"] == want == WC.SCALE_CONVENTIONS[c["wt"]["variants"][v]["pool"]], \
+            (v, side["scale_convention"])
+        assert want != "per_electrode_mean" or want == EXP.SCALE_CONVENTION
         assert side["generator_sha256"] == c["digest"] and side["theta_withheld"] is False
         assert "D-257" in side["latent_spec"]["windows"]
         pv = side["provenance"]

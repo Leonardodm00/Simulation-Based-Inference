@@ -403,7 +403,7 @@ def build(wt, ncpus=None, wells=None, check_against=None, log=print):
         arrays["x"] = np.ascontiguousarray(np.concatenate(X[v], axis=0), dtype=np.float32)
         side = LB.build_sidecar(
             param_names=[], bounds_theta=[], coord="unit_box", fs=1.0 / dt, w_size=dt,
-            T_win=t_win, W=W, scale_convention=EXP.SCALE_CONVENTION, latent_spec=latent_spec,
+            T_win=t_win, W=W, scale_convention=WC.SCALE_CONVENTIONS[spec["pool"]], latent_spec=latent_spec,
             nuisance_spec={"kind": "none", "components": list(LN.NU_COMPONENTS)},
             realisation_spec={"kind": "recording", "realisation_id": "the well's index"},
             gap_spec={"kind": "none"}, generator_sha256=man["_digest"], theta_withheld=False,
