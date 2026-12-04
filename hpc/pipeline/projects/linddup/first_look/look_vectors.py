@@ -44,7 +44,8 @@ SCHEMA = "linddup_ann_sets/1"
 SAMPLE_SCHEMA = "linddup_look_sample/1"
 CONN = "conn_prob"
 QUANTILES = (0.05, 0.5, 0.95)
-QUANTILE_METHOD = "linear"          # numpy.quantile's method for (E8)
+QUANTILE_METHOD = "inverted_cdf"    # (E8), amendment 1 (D-254): an order statistic, so the
+                                    # quantiles commute with the increasing maps (E5)-(E6)
 BOUND_ATOL = 1e-9                   # ANN check 2: shard bounds vs manifest, absolute
 RATIO_RTOL = 1e-9                   # ANN check 3: s_k across the files, relative
 ITER_PER_TOPO = 4                   # ANN check 3: at most this many files per topo_*
@@ -518,6 +519,10 @@ def run(look_path, control_cls, log=print):
     cfg = LC.load(look_path)
     control_cls = int(control_cls)
     shards = load_shards(cfg)
+    classes = sorted(set(int(c) for z, _js, _w, _p in shards for c in np.unique(z["cls"])))
+    if control_cls not in classes:
+        raise LC.LookRefuse("--control-cls %d is the class of no window of the shards "
+                            "(classes %s)" % (control_cls, classes))
     js0 = shards[0][1]
     axes = js0["axes"]
     if not isinstance(axes, dict) or axes.get("bounds") is None or not axes.get("names"):
@@ -596,8 +601,8 @@ def run(look_path, control_cls, log=print):
     n_wells = len(per_well)
     n_control = sum(1 for r in per_well if r[1] == control_cls)
     if n_control == 0:
-        log("  WARNING: no well of class %d (--control-cls); every set is labelled DUP"
-            % control_cls)
+        log("  WARNING: class %d (--control-cls) has no clean window; no set is a control "
+            "set" % control_cls)
     if outside:
         log("  WARNING: %d set(s) outside the open unit box, mapped as they are: %s"
             % (len(outside), outside))

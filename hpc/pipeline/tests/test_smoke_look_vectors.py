@@ -15,14 +15,16 @@ Checks (the entry's oracles V1-V6, then the template's)
     test_reference      V3  J and S against plain Python loops; ties
     test_refusals       V4  the ANN checks refuse (exit 3, nothing written)
     test_csv            V5  header, read-back, control flag
-    test_quantiles      V6  (E8): mapped quantiles vs quantiles of mapped draws
+    test_quantiles      V6  (E8): mapped quantiles vs quantiles of mapped draws,
+                            method "inverted_cdf" (amendment 1, D-254)
     test_convergence    skipped (no discretisation)
     test_invariants     J_w(u_J) >= J_w(u_S), S's density is its well's max, ...
     test_contract       exit 0, pass line, files, keys, shapes
     test_determinism    two runs give identical files
     test_edge_cases     a well without clean windows, a missing shard,
                         shards that disagree, bad arguments, a control class
-                        with no well, the per-topology cap of 4 files
+                        of no window (refused) or of contaminated windows
+                        only (warned), the per-topology cap of 4 files
 
 Run
     python3 hpc/pipeline/tests/test_smoke_look_vectors.py
@@ -154,10 +156,13 @@ def _write_json(path, obj):
         json.dump(obj, fh, indent=1)
 
 
-def _bank(rng):
+def _bank(rng, mutate):
     """The real bank (bank order): wells interleaved; well 5's window 1 and
     every window of well 21 contaminated; ties planted for (E4)."""
-    entries = [(w, c, b, j) for (w, c, b) in WELLS for j in range(WIN_PER_WELL)]
+    cls_of = dict((w, c) for (w, c, _b) in WELLS)
+    if "cls_of_21" in mutate:
+        cls_of[21] = mutate["cls_of_21"]
+    entries = [(w, cls_of[w], b, j) for (w, _c, b) in WELLS for j in range(WIN_PER_WELL)]
     order = rng.permutation(len(entries))
     bank = [entries[i] for i in order]
     n = len(bank)
@@ -302,7 +307,7 @@ def build_world(root=None, n_iter_files=24, mutate=None):
     _write_json(look_path, look)
     cfg = LC.load(look_path)
 
-    bank, n = _bank(rng)
+    bank, n = _bank(rng, mutate)
     shard_of = LC.shard_of_wells(bank["well"], N_SHARDS)
     shards = []
     for k in range(N_SHARDS):
@@ -528,9 +533,9 @@ def test_reference():
     assert all(ties_seen.values()), ties_seen
 
 
-def _refuses(mutate, what, n_iter_files=24):
+def _refuses(mutate, what, n_iter_files=24, control_cls=CONTROL):
     w = build_world(mutate=mutate, n_iter_files=n_iter_files)
-    code, out, err = cli("--look-config", w["look"], "--control-cls", CONTROL)
+    code, out, err = cli("--look-config", w["look"], "--control-cls", control_cls)
     assert code == 3, "%s: exit %d, stdout %r, stderr %r" % (what, code, out, err[-500:])
     assert out.startswith("REFUSE: "), "%s: %r" % (what, out)
     assert not os.path.exists(w["out"]) or not os.listdir(w["out"]), \
@@ -636,10 +641,11 @@ def test_csv():
 
 
 def test_quantiles():
-    """V6 (E8): the q-quantiles of the mapped pooled draws equal the mapped
-    quantiles (numpy quantile, method "linear") within 1e-12 relative. Also
-    checked: the CSV's u quantiles are numpy's; its physical quantiles are
-    their maps; an order-statistic method commutes with the maps."""
+    """V6 (E8, amendment 1 / D-254): the q-quantiles of the mapped pooled
+    draws (numpy quantile, method "inverted_cdf") equal the CSV's physical
+    quantiles, the mapped quantiles, within 1e-12 relative, on every axis.
+    Also: the CSV's u quantiles are numpy's on the pooled u draws, and each
+    is one of the pooled draws (an order statistic)."""
     w = world()
     header, rows = read_csv(os.path.join(w["out"], "posterior_wells.csv"))
     assert header == ["well", "cls", "condition", "batch", "axis", "unit", "n_windows",
@@ -647,6 +653,7 @@ def test_quantiles():
     tab = dict(((int(r[0]), r[4]), r) for r in rows)
     qs = [0.05, 0.5, 0.95]
     worst = {"log": 0.0, "lin": 0.0}
+    n_checked = 0
     for z, _js in w["shards"]:
         for wl in sorted(set(z["well"].tolist())):
             sel = (z["well"] == wl) & ~z["contaminated"]
@@ -657,30 +664,24 @@ def test_quantiles():
             for k, a in enumerate(AXES):
                 r = tab[(wl, a)]
                 assert int(r[7]) == pooled.shape[0] == int(sel.sum()) * N_POST
-                uq = np.quantile(pooled[:, k], qs, method="linear")
+                assert r[5] == ("1" if a == "conn_prob" else PUNITS[PNAMES.index(a)])
+                uq = np.quantile(pooled[:, k], qs, method="inverted_cdf")
                 got_u = np.array([float(x) for x in r[11:14]])
-                check_close("V6_uq", got_u, uq, rtol=1e-15)
+                assert_array_equal(got_u, uq)
+                assert all(np.any(pooled[:, k] == x) for x in got_u), "not an order statistic"
                 got_v = np.array([float(x) for x in r[8:11]])
                 lo, hi = BOUNDS[k]
                 g = (lambda x: np.exp(lo + x * (hi - lo))) if LOG_AXES[k] else \
                     (lambda x: lo + x * (hi - lo))
-                # the CSV's physical quantiles are the maps of its u quantiles
-                check_close("V6_mapped", got_v, g(uq), rtol=1e-13)
-                # an order-statistic method commutes with the increasing map exactly
-                check_close("V6_inverted_cdf",
-                            np.quantile(g(pooled[:, k]), qs, method="inverted_cdf"),
-                            g(np.quantile(pooled[:, k], qs, method="inverted_cdf")), rtol=1e-15)
-                # the entry's oracle
-                qm = np.quantile(g(pooled[:, k]), qs, method="linear")
-                rel = float(np.max(np.abs(qm - got_v) / np.abs(qm)))
+                # the entry's oracle: 1e-12 relative (float64 roundoff of the
+                # affine map and exp, a few ulp, is ~1e-15)
+                qm = np.quantile(g(pooled[:, k]), qs, method="inverted_cdf")
+                check_close("V6_%d_%s" % (wl, a), got_v, qm, rtol=1e-12)
                 key = "log" if LOG_AXES[k] else "lin"
-                worst[key] = max(worst[key], rel)
-    assert worst["lin"] <= 1e-12, worst
-    assert worst["log"] <= 1e-12, (
-        "the entry's V6 oracle fails on the log axes: max relative difference %.3e between "
-        "numpy quantile(mapped draws, 'linear') and the mapped quantiles (linear axes: %.3e); "
-        "linear interpolation between order statistics does not commute with exp"
-        % (worst["log"], worst["lin"]))
+                worst[key] = max(worst[key], float(np.max(np.abs(qm - got_v) / np.abs(qm))))
+                n_checked += 1
+    assert n_checked == 6 * P, n_checked
+    assert worst["log"] <= 1e-12 and worst["lin"] <= 1e-12, worst
 
 
 def test_convergence():
@@ -737,7 +738,10 @@ def test_contract():
                                       "in the ANN coordinate t")
     assert doc["control_cls"] == CONTROL and doc["campaign_root"] == w["camp"]
     assert len(doc["manifests"]) == 2 and len(doc["iter_files"]) == 12
+    # amendment 1: axes = the shards'; log_axes a sublist of axes.names in its order
+    assert doc["axes"] == {"names": AXES, "bounds": BOUNDS.tolist()}, doc["axes"]
     assert doc["log_axes"] == [a for a, m in zip(AXES, LOG_AXES) if m]
+    assert "Sigma" not in doc["log_axes"] and "conn_prob" not in doc["log_axes"]
     assert doc["s"]["conn_prob"] is None
     assert [s["shard"] for s in doc["shards"]] == [0, 1]
     assert all(len(s["npz_sha256"]) == 64 and len(s["json_sha256"]) == 64 for s in doc["shards"])
@@ -781,9 +785,13 @@ def test_edge_cases():
     assert code == 2, (code, out, err)
     code, out, err = cli("--look-config", w["look"], "--control-cls", "control")
     assert code == 2, (code, out, err)
-    w2 = build_world()
-    code, out, _ = cli("--look-config", w2["look"], "--control-cls", 7)
-    assert code == 0 and "WARNING: no well of class 7" in out, out
+    # a control class of no window: a refusal (amendment 1, D-254)
+    msg = _refuses(None, "control class of no window", control_cls=7)
+    assert "--control-cls 7" in msg and "[0, 1, 2]" in msg, msg
+    # a control class whose windows are all contaminated: no control set, a warning
+    w2 = build_world(mutate={"cls_of_21": 9})
+    code, out, _ = cli("--look-config", w2["look"], "--control-cls", 9)
+    assert code == 0 and "WARNING: class 9 (--control-cls) has no clean window" in out, out
     assert "(0 control, flagged)" in out.strip().splitlines()[-1]
     # iteration files: sorted sweeps, topologies and files; at most 4 per topology
     _, it5 = LV.ann_files(w["camp"], 5)
