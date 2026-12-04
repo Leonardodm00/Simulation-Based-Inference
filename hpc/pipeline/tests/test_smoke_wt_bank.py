@@ -581,6 +581,32 @@ def test_edge_cases():
         wt, p = wt_for(c, "m2", manifest_sha256_prefix="f" * 16)
         rc, lines = run_main(["--wt-config", p])
         assert rc == 3 and "manifest sha256" in lines[-1], lines
+    # amendment 2 (D-261): a ValueError of W1 or W2 on a well is a refusal naming the culture
+    def raiser(msg):
+        def f(*a, **k):
+            raise ValueError(msg)
+        return f
+    for which, mod, name, pool in (("w1", WP, "select_patches", 1), ("w2", WPOOL, "patch_windows", 1),
+                                   ("w1pool", WP, "select_patches", 2)):
+        if pool > 1 and multiprocessing.get_start_method() != "fork":
+            continue
+        wt, p = wt_for(c, "v_" + which)
+        with fakes():
+            setattr(mod, name, raiser("boom from " + which))
+            rc, lines = run_main(["--wt-config", p, "--ncpus", str(pool)])
+        assert rc == 3 and lines[-1].startswith("REFUSED: cA1: boom from " + which), (which, rc, lines[-2:])
+        assert not os.path.exists(wt["out_root"]), "something was written for a refused build"
+    # the sidecar's windows text comes from the configuration (n_patches, patch_side)
+    with fakes():
+        wt, _ = wt_for(c, "s2", patch_side=2)
+        WB.build(wt, log=quiet)
+    side = LB.read_shard(WC.variant_paths(wt, "R")["real_shard"])[1]
+    assert side["latent_spec"]["windows"] == ("W samples back to back from t = 0 (D-056); "
+                                              "3 uniform 2x2 patches per well (D-257)"), side["latent_spec"]
+    assert side["latent_spec"]["n_e"] == 4 and side["provenance"]["window_test"]["rule"] == "uniform_2x2"
+    # the main build's own sidecar reads 3x3
+    assert LB.read_shard(WC.variant_paths(c["wt"], "R")["real_shard"])[1]["latent_spec"]["windows"] \
+        .endswith("3 uniform 3x3 patches per well (D-257)")
     assert WB.main(["--bogus"]) == 2
     assert WB.main(["--wt-config", c["wt_path"], "--wells", "a,b"]) == 2
     assert WB.main(["--wt-config", c["wt_path"], "--dry-run"]) == 2
