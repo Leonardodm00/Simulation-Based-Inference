@@ -2,6 +2,7 @@
 
 | Date | Change |
 |---|---|
+| 2026-12-04 | v2. D-262 (the user, 19:27-19:33): no quick test on A1; the network retrained on the normalised windows on the GPU. New sec. 5 (the retraining: code, checks, the davinci steps RN0-RN13). WT6-WT8 dropped [corrected 2026-12-04]; WT0-WT5 still run (they build the recordings' normalised bank). |
 | 2026-12-04 | v1. Written by the commentary chat (orchestrator) when wave 1 closed: blocks W1-W4 merged on SBI `sci/window_test` 7a99dee (pushed); final check PASS after amendment 2. The davinci steps WT0-WT8 not run yet. |
 
 Tags: `[SPEC]` `specs/LINDDUP_WINDOW_TEST.md` on `sci/window_test`; `[LOG D-nnn]` the decision log on `main`; `[SANDBOX]` run in the commentary chat's sandbox; `[pick]` the orchestrator's choice, approved with the plan (D-257 Status).
@@ -95,6 +96,7 @@ cd ~/SBI_look && conda activate sbi_export && python3 hpc/pipeline/projects/lind
 # WT5. when the job ends; pass: last line "WT BANK OK", and 5 folders each with shard_0000.npz and shard_0000.json
 tail -4 /davinci-1/home/ldellamea/runs/linddup/window_test/jobs/logs/wt_bank.log; ls /davinci-1/home/ldellamea/runs/linddup/window_test/banks/*/linddup_real/
 
+# [corrected 2026-12-04, D-262: WT6-WT8 are dropped -- no quick test on A1; go from WT5 to sec. 5]
 # WT6. the first look on each variant, inspect (env sbi_env); pass, per variant: "LOOK INSPECT OK", cls 0 with 17 well(s) and at most 306 windows, cls 1 with 13 well(s) and at most 234, "shard 0: 30 well(s)"
 cd ~/SBI_look && conda activate sbi_env && for v in R E R_x0p5 R_x2; do echo "== $v"; python3 hpc/pipeline/projects/linddup/first_look/submit_look.py --config /davinci-1/home/ldellamea/runs/linddup/window_test/configs/$v/linddup.json --eval-config hpc/pipeline/projects/linddup/linddup_rec_eval.json --look-config /davinci-1/home/ldellamea/runs/linddup/window_test/configs/$v/look_config.json --inspect | grep -E "real bank|cls|shard 0|INSPECT|REFUSE"; done
 
@@ -122,3 +124,105 @@ evaluation: stop there and send the output. In that case nothing in
   rebuild is not written.
 - Unrelated and still open: the campaign n02 (D-256) and the combined
   campaign (D-258) on the Neuro-astro side.
+
+## 5. The retraining (D-262)
+
+A1's network is trained again, with no new search, on windows pooled by
+per-electrode normalisation on both sides:
+
+- **Simulations:** a new simulated bank, `linddupN_sim`. It has the same
+  plan and the same rows as A1's, with each run's 9 virtual electrodes
+  normalised (Sbi-extractor Block 13, `pooling` "normalised").
+- **Recordings:** the window test's N bank (WT3-WT5).
+- **Training:** the same 10 member seeds, split and hyperparameters as A1,
+  on davinci's A100s, one per member, through `device_check.pbs` MODE=argv.
+  It picks the idle GPU, since davinci's PBS sets none.
+- **After training:** the ensemble folder is laid out like the pipeline's,
+  so the evaluation (D-251) and the first look (D-252) run on it through
+  config copies, unchanged.
+
+`[SPEC sec. 9]`
+
+### Code and checks
+
+| Repository, branch | What | Checks |
+|---|---|---|
+| Sbi-extractor `sci/pooling` 07e4dab (from `feat/real-arm-parity` 78ec33a) | Block 13: the `pooling` profile key; the default leaves every bank byte-identical | smoke 5/5 (agrees with SBI's pooling to 0); final check PASS WITH ISSUES (`specs/test_reports/2026-12-04_1944_incremental.md`), findings accepted |
+| SBI `sci/window_test` 4593330 | W5 `wt_retrain.py` (`profile`, `submit`, `status`, `finish`); W3 amendment 3 (each bank variant's sidecar names its pooling); `sci/device` merged (the runner's `--device cuda`) | smoke 6/2 skip and 7/1 skip; final check PASS WITH ISSUES, settled by amendment 4 |
+
+Not run in the sandbox: anything with torch (the runner, the GPU), qsub,
+davinci's paths.
+
+### On davinci
+
+The GPU time is about 9 h per member `[estimate: 40 passes over about
+399,000 rows at batch 256 at the GPU check's 0.34 s per step, plus the
+per-epoch scoring]`. The walltime is 24 h, and a member resubmitted after a
+kill resumes from its checkpoint.
+
+The simulated bank's array runs on `intel`, 20 tasks at a time, about as
+long as LindDUP's own bank did.
+
+The evaluation takes 48 cores and the first look 5 x 48. Run them one after
+the other: together they exceed the 250-core cap.
+
+```bash
+# RN0. the SBI checkout (as WT0); pass: 4593330 (or later)
+cd ~/SBI_look && git status --short | head -5 && git fetch origin sci/window_test && git checkout sci/window_test && git pull --ff-only && git log -1 --oneline
+
+# RN1a. where the extractor checkout is now; pass: "feat/real-arm-parity", 78ec33a and no status line; anything else: stop and send the output
+cd /davinci-1/home/ldellamea/repos/Sbi-extractor && git branch --show-current && git log -1 --oneline && git status --short | head -5
+
+# RN1b. the extractor with Block 13 (the pipeline's default unchanged); pass: 07e4dab (or later)
+cd /davinci-1/home/ldellamea/repos/Sbi-extractor && git fetch origin sci/pooling && git checkout sci/pooling && git pull --ff-only && git log -1 --oneline
+
+# WT0-WT5 of sec. 3 now (they build the recordings' banks, N among them), if not done yet.
+
+# RN2. A1 trained the NPE term only (sec. 9's trainer remark); pass: every count on one line with the value 0.0
+grep -h -A1 -- '--lambda-dsn' /davinci-1/home/ldellamea/runs/linddup/A1/linddup_best/jobs/member_seed*.argv | grep -v -- '^--' | sort | uniq -c
+
+# RN3. the new bank's profile (env sbi_env); pass: its path, then "RETRAIN PROFILE OK"
+cd ~/SBI_look && conda activate sbi_env && python3 hpc/pipeline/projects/linddup/window_test/wt_retrain.py --wt-config hpc/pipeline/projects/linddup/window_test/wt_config.json profile
+
+# RN4. the plan (env sbi_export); pass: last line "BANK PLAN OK", with the same task and simulation counts as LindDUP's plan
+cd /davinci-1/home/ldellamea/repos/Sbi-extractor/export_windows && conda activate sbi_export && PROFILE=/davinci-1/home/ldellamea/pipeline/linddup/bank_profile_linddupN.json SBI_HPC_DIR=/davinci-1/home/ldellamea/SBI/hpc bash launch_bank.sh plan
+
+# RN5. the test task; pass: "TEST_INDEX=<i>", a job id; its log (path printed) ends "TASK <i> OK"
+cd /davinci-1/home/ldellamea/repos/Sbi-extractor/export_windows && conda activate sbi_export && P=/davinci-1/home/ldellamea/pipeline/linddup/bank_profile_linddupN.json && T=$(python3 -c "import json; pr=json.load(open('$P')); pl=json.load(open(pr['plan_out'])); print(min(i for i,t in enumerate(pl['tasks']) if t['n_iters']>0))") && echo "TEST_INDEX=$T" && TEST_INDEX=$T PROFILE=$P QUEUE=intel SBI_HPC_DIR=/davinci-1/home/ldellamea/SBI/hpc bash launch_bank.sh test
+
+# RN6. after the test task: the array and its gate; pass: the gate's log ends "wrote /davinci-1/home/ldellamea/banks/linddupN_sim/BANK_RECORD.json  sha256 <16 hex>"
+cd /davinci-1/home/ldellamea/repos/Sbi-extractor/export_windows && conda activate sbi_export && P=/davinci-1/home/ldellamea/pipeline/linddup/bank_profile_linddupN.json && T=$(python3 -c "import json; pr=json.load(open('$P')); pl=json.load(open(pr['plan_out'])); print(min(i for i,t in enumerate(pl['tasks']) if t['n_iters']>0))") && WALLTIME=auto TEST_INDEX=$T PROFILE=$P QUEUE=intel CONCURRENCY=20 SBI_HPC_DIR=/davinci-1/home/ldellamea/SBI/hpc bash launch_bank.sh array
+# Do NOT run `launch_bank.sh real` with this profile: the recordings' normalised bank is WT3's.
+
+# RN7. the members, dry run (env sbi_env; after WT5 and RN6); pass: 10 "would be submitted" lines with -q gpu, ngpus=1, device_check.pbs, MODE=argv, ENV_NAME=sbi_gpu; last line "RETRAIN DRY RUN: 10 job(s) would be submitted"
+cd ~/SBI_look && conda activate sbi_env && python3 hpc/pipeline/projects/linddup/window_test/wt_retrain.py --wt-config hpc/pipeline/projects/linddup/window_test/wt_config.json submit --dry-run
+
+# RN8. submit; pass: "RETRAIN SUBMIT OK: 10 job(s)"
+cd ~/SBI_look && conda activate sbi_env && python3 hpc/pipeline/projects/linddup/window_test/wt_retrain.py --wt-config hpc/pipeline/projects/linddup/window_test/wt_config.json submit
+
+# RN9. any time; pass at the end: "RETRAIN STATUS: 10 of 10 member(s) with a record"; each member's log (jobs/member_seed<k>.0.log) has a "gpu choice" line and ends "DEVICE_CHECK EXIT: 0". A member killed by its walltime: "submit --seeds <k>" again (it resumes)
+cd ~/SBI_look && conda activate sbi_env && python3 hpc/pipeline/projects/linddup/window_test/wt_retrain.py --wt-config hpc/pipeline/projects/linddup/window_test/wt_config.json status
+
+# RN10. the ensemble and its folder; pass: "split: same as A1" and "RETRAIN FINISH OK: M=10 L_bar=<value>" (A1's: -7.156 nats/row)
+cd ~/SBI_look && conda activate sbi_env && python3 hpc/pipeline/projects/linddup/window_test/wt_retrain.py --wt-config hpc/pipeline/projects/linddup/window_test/wt_config.json finish
+
+# RN11. the evaluation (as D-251, from ~/SBI_tool): dry run, then the same line without --dry-run; pass: no REFUSE/ABORT, the jobs "would be submitted", then submitted
+cd ~/SBI_tool && bash hpc/pipeline/evaluation/submit_rec_eval.sh --config /davinci-1/home/ldellamea/runs/linddupN/configs/linddup.json --eval-config /davinci-1/home/ldellamea/runs/linddupN/configs/linddup_rec_eval.json --dry-run 2>&1 | grep -E "REFUSE|ABORT|would be submitted|not complete|DRY RUN"
+
+# RN12. after the evaluation ends: the first look (env sbi_env): dry run, then the same line without --dry-run; pass: "LOOK DRY RUN: 6 job(s) would be submitted", then "LOOK SUBMIT OK: 6 job(s) submitted"
+cd ~/SBI_look && conda activate sbi_env && python3 hpc/pipeline/projects/linddup/first_look/submit_look.py --config /davinci-1/home/ldellamea/runs/linddupN/configs/linddup.json --eval-config /davinci-1/home/ldellamea/runs/linddupN/configs/linddup_rec_eval.json --look-config /davinci-1/home/ldellamea/runs/linddupN/configs/look_config.json --control-cls 0 --dry-run | grep -E "DRY RUN|REFUSE"
+
+# RN13. pack (the large sample files left out); then upload linddupN_results.tar.gz
+cd /davinci-1/home/ldellamea/runs/linddupN && tar -czf ~/linddupN_results.tar.gz --exclude='*_sim.npz' --exclude='*_real.npz' --exclude='look_sample_s*.npz' evaluation_rec first_look A1/linddup_best/BEST_FIT_COMPLETE.json A1/linddup_best/ensemble_nll.json && ls -la ~/linddupN_results.tar.gz
+```
+
+What the comparison reads, against A1:
+
+- **Calibration:** coverage, SBC and TARP.
+- **Accuracy:** NLL and contraction per axis.
+- **The gate:** which windows of the recordings resemble the simulations.
+- **The posteriors per well, and J and S.**
+
+Expect lower contraction on the parameters that mainly set the firing
+rate: the normalised windows no longer carry the rate `[reasoning]`.
+
