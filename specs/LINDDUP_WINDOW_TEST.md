@@ -586,5 +586,5 @@ the DSN term alone; A1's finalist trains the NPE term `[reasoning: arm A1]`.
 | W2 | implemented, smoke-tested (6 pass, 1 skip); final check PASS (as W1) |
 | W3 | implemented, smoke-tested (7 pass, 1 skip; the integration check with the real W1 and W2 included); final check PASS (as W1); not yet run on davinci |
 | W4 | implemented, smoke-tested (6 pass, 1 skip); final check PASS (as W1); the baseline acceptance (760 of 1,620) not yet run on davinci |
-| W3 amendment 3 | drafted (wave 2) |
-| W5 | drafted (wave 2) |
+| W3 amendment 3 | implemented, smoke-tested (7 pass, 1 skip); final check of wave 2 PASS WITH ISSUES (`specs/test_reports/2026-12-04_1944_incremental.md`, settled) |
+| W5 | implemented, smoke-tested (6 pass, 2 skip; the profile checked against Sbi-extractor's loader with Block 13); final check of wave 2 PASS WITH ISSUES, F1 fixed by amendment 4 (the tester's suite on e912989: 142 pass, its 2 failures the superseded F3 and the deliberate F4); not yet run on davinci |
