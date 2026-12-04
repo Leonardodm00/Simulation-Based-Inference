@@ -31,6 +31,7 @@ Tags: `[LOG D-nnn]` the decision log on `main`; `[CODE SBI@ee8b382 file]` read i
 | 2026-12-04 | v25. D-251: A1's ensemble is evaluated with the tool's evaluation for recordings (`sci/tool`, SBI blocks 33-38): `projects/linddup/linddup_rec_eval.json` written and pushed on `sci/tool` 19600aa; the davinci procedure E1-E6 in sec. 9 (a second checkout `~/SBI_tool`; the jobs' checkout set through a copy of the run's `linddup.json`). Checked `[SANDBOX 2026-12-04]`: the file loads; on a fake LindDUP tree the plan finds A1:A1, names A2 and A5 not complete, and the dry run would submit 2 jobs, exit 0; `test_smoke_rec_plan` 6/6, `test_smoke_rec_jobs` 4/4. |
 | 2026-12-04 | v26. `[CLUSTER, the user's paste of 09:31]`: E3-E5 run; the sampling `2111524` (`er_s0`, 48 cores, 200gb) running for 2 min, the report `2111525` (`er_report`) held on `afterok`. E6's grep found no log: PBS writes each job's log when the job ends (`-j oe -o <log>`, no `-k`; `[CODE SBI sci/tool 19600aa: ev_rec_submit.py:404, jobs/eval_run.pbs:8]`), so E6 is for after the jobs; E7 added to follow the sampling while it runs. Duration `[estimate]` in sec. 9. |
 | 2026-12-04 | v27. `[CLUSTER, the user's paste of 10:04]`: the sampling `2111524` refused on the rebuild oracle (member seed 1: 0.00302 nats, mean 1.28e-05, against 0.002), EVAL JOB EXIT 3; the report dropped. D-253: `oracle_tol` 0.01 nats (`sci/tool` ee8202e); R1-R3 in sec. 9 resubmit. Also D-252 (a first look at A1 on the recordings, parameter sets for the ANN): being built on `sci/linddup`; see sec. 9. |
+| 2026-12-04 | v28. Sec. 9, new subsection "The first look at A1 on the recordings (D-252)": the branch `sci/linddup` (spec `specs/LINDDUP_FIRST_LOOK.md`; contract 886db95, the launcher L0 f61e73a, pushed), the folder `~/SBI_look`, the read-only `--inspect` (L1-L2); the sampling, the vectors and the figures being written (blocks L1-L3). |
 
 ## 1. The task
 
@@ -305,6 +306,20 @@ cd ~/SBI_tool && bash hpc/pipeline/evaluation/submit_rec_eval.sh --config /davin
   The first run took about 35 min to reach the check (09:29 to about 10:00), not the hour of v26's estimate.
 
 - **After it:** the report `REC_REPORT.md` and the figures under the out_root; then the members' row-by-row disagreement, computed by a standalone script from the sampling's files (D-251 (1)), to be written.
+
+### The first look at A1 on the recordings (2026-12-04, D-252; `[CODE SBI sci/linddup@f61e73a]`)
+
+- **What:** apart from D-251's evaluation, a job of its own on A1's ensemble and LindDUP's real bank: each member's embedding of the control and DUP windows beside held-out simulations; per-well posteriors in physical units; per well two parameter vectors for the ANN project (J, the joint MAP among candidates over the well's windows; S, the best single window's draw), the control wells flagged (D-171), as 14 physical values and the ANN's 37-D `theta` and `params`. Spec: `specs/LINDDUP_FIRST_LOOK.md` on `sci/linddup` (blocks L0-L3); code under `hpc/pipeline/projects/linddup/first_look/`.
+- **Jobs (look_config.json):** 5 sampling jobs `lk_s0..lk_s4` of 48 cores, 96 GB, 6 h (240 cores; the user's cap 250), then `lk_finish` (4 cores) `afterok` on them; out_root `/davinci-1/home/ldellamea/runs/linddup/first_look`. Run from `~/SBI_look`, a second working tree of `~/SBI_tool` on branch `sci/linddup` (`~/SBI_tool` and the evaluation stay on `sci/tool`).
+- **State at v28:** the launcher (L0) is built and tested `[SANDBOX 2026-12-04: test_smoke_look_submit 6 of 6]`; the sampling (L1), the vectors (L2) and the figures (L3) are being written; the submission waits for them and for the control class read by `--inspect`.
+
+```
+# L1. ~/SBI_look as a second working folder of ~/SBI_tool; pass: f61e73a block L0: ... (or later)
+cd ~/SBI_tool && git fetch origin && git worktree add -B sci/linddup ~/SBI_look origin/sci/linddup && git -C ~/SBI_look log --oneline -1
+
+# L2. read-only (sbi_env, login node): the real bank's classes, wells and shards; pass: LOOK INSPECT OK
+cd ~/SBI_look && python3 hpc/pipeline/projects/linddup/first_look/submit_look.py --config /davinci-1/home/ldellamea/runs/linddup/linddup_for_sbi_tool.json --eval-config hpc/pipeline/projects/linddup/linddup_rec_eval.json --look-config hpc/pipeline/projects/linddup/first_look/look_config.json --inspect
+```
 
 ### Still open
 
