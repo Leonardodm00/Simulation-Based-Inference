@@ -12,6 +12,7 @@ Checks (the oracles R1-R7 of the Block L1 entry), strongest first
     test_convergence          SKIP: not a discretisation
     test_r2_partition         R2 the shards partition the bank by well rank
     test_r4_candidates        R4 the K highest-density draws of each window
+    test_r4b_nonfinite_last   amendment 3 (F1): non-finite densities rank last
     test_r1_contract          R1 keys, shapes, dtypes, json keys, pass line,
                               exit 0; exit 2 on bad arguments
     test_r6_determinism       R6 the same shard twice: identical arrays
@@ -45,6 +46,7 @@ from __future__ import annotations
 import atexit
 import importlib.metadata
 import json
+import math
 import os
 import platform
 import re
@@ -336,6 +338,34 @@ def test_r2_partition():
           % (list(range(N_SHARDS)), [int(a.size) for a in allrows]))
 
 
+def _rank_finite_last(lq, K):
+    """The first K draw indices of one window by a plain Python rule: the
+    finite values in decreasing order (ties to the lower index), then the
+    non-finite ones (NaN, +inf, -inf) by increasing index (amendment 3)."""
+    fin = [j for j, v in enumerate(lq) if math.isfinite(v)]
+    non = [j for j, v in enumerate(lq) if not math.isfinite(v)]
+    return (sorted(fin, key=lambda j: (-lq[j], j)) + non)[:K]
+
+
+def _inject_nonfinite(lq):
+    """A copy of logq_draws (n, n_post) with non-finite values in windows 0
+    and 1: window 0 gets +inf at draws 0..K (K + 1 of them, so K or more
+    +inf values), NaN at K + 2, -inf at K + 4, and a tie at its best finite
+    value between draws 10 and 12 (above every other finite value); window 1
+    keeps only draws 6 and 9 finite (fewer than K)."""
+    out = np.array(lq, dtype=np.float32, copy=True)
+    out[0, :K + 1] = np.inf
+    out[0, K + 2] = np.nan
+    out[0, K + 4] = -np.inf
+    best = np.max(out[0][np.isfinite(out[0])]) + np.float32(1.0)
+    out[0, 10] = best
+    out[0, 12] = best
+    keep = out[1, [6, 9]].copy()
+    out[1] = np.array([np.inf, np.nan, -np.inf] * (out.shape[1] // 3 + 1))[:out.shape[1]]
+    out[1, [6, 9]] = keep
+    return out
+
+
 def test_r4_candidates():
     """R4: per window, the K draws with the highest logq_draws (ties to the
     lower draw index); cand_u = draws[cand_win, cand_draw]; cand_rank
@@ -349,13 +379,14 @@ def test_r4_candidates():
                 if z["well"][i] != w or z["contaminated"][i]:
                     continue
                 lq = [float(v) for v in z["logq_draws"][i]]
-                order = sorted(range(len(lq)), key=lambda j: (-lq[j], j))[:K]
+                order = _rank_finite_last(lq, K)
                 exp_win += [i] * K
                 exp_draw += order
                 # the set property: every kept draw at least as dense as every other
+                fin = [v if math.isfinite(v) else -math.inf for v in lq]
                 kept = np.array(order)
                 rest = np.setdiff1d(np.arange(len(lq)), kept)
-                assert min(lq[j] for j in kept) >= max(lq[j] for j in rest), (k, i)
+                assert min(fin[j] for j in kept) >= max(fin[j] for j in rest), (k, i)
         assert_array_equal(z["cand_win"], np.array(exp_win, dtype=np.int64))
         assert_array_equal(z["cand_draw"], np.array(exp_draw, dtype=np.int64))
         assert_array_equal(z["cand_rank"], np.tile(np.arange(K), len(exp_win) // K))
@@ -368,6 +399,67 @@ def test_r4_candidates():
             assert np.all(z["cand_nwin"][z["cand_well"] == w] == nw), (w, nw)
         assert np.all(np.isfinite(z["cand_joint"]))
     print("[r4] candidates of both shards = the K densest draws of each window, in order")
+
+
+def test_r4b_nonfinite_last():
+    """Amendment 3 (F1): a non-finite logq_draws value (+inf, NaN, -inf)
+    ranks last. (a) candidates() on a window with K + 1 +inf values, a NaN,
+    a -inf and a tie: its K candidates are its K highest finite values in
+    order, ties to the lower draw index; a window with 2 finite values
+    ranks them first, then the non-finite draws by index. (b) The same
+    values injected into sample_set's output in a run: logq_draws is
+    written as computed, the candidates follow (a), and cand_joint is
+    computed (finite) for every candidate."""
+    import ev_sample
+    import look_sample
+    base, _pb = _shard_ok(0)
+    lq = _inject_nonfinite(base["logq_draws"])
+    n = lq.shape[0]
+    cw, cwin, cdraw, crank, without = look_sample.candidates(
+        base["well"], np.zeros(n, dtype=bool), lq, K)
+    assert without == []
+    for i in range(n):
+        got = cdraw[cwin == i]
+        assert [int(j) for j in got] == _rank_finite_last([float(v) for v in lq[i]], K), (i, got)
+    w0 = cdraw[cwin == 0]
+    fin0 = np.sort(lq[0][np.isfinite(lq[0])])[::-1][:K]
+    assert np.all(np.isfinite(lq[0, w0])) and np.array_equal(lq[0, w0], fin0), (lq[0, w0], fin0)
+    assert [int(j) for j in w0[:2]] == [10, 12], w0         # the tie, lower index first
+    w1 = cdraw[cwin == 1]
+    assert [int(j) for j in w1[:2]] == sorted([6, 9], key=lambda j: (-float(lq[1, j]), j))
+    assert [int(j) for j in w1[2:]] == [0, 1, 2][:K - 2], w1  # then non-finite, by index
+    # (b) through run(): sample_set's logq_draws replaced by the injected copy
+    orig = ev_sample.sample_set
+
+    def patched(*args, **kwargs):
+        out = dict(orig(*args, **kwargs))
+        out["logq_draws"] = _inject_nonfinite(out["logq_draws"])
+        return out
+
+    F = _fixture()
+    d = _tmpdir("nonfinite")
+    look = _look_config(d)
+    lines = []
+    ev_sample.sample_set = patched
+    try:
+        look_sample.run(F["cfg_rec"], F["ecfg_rec"], look, 0, log=lines.append)
+    finally:
+        ev_sample.sample_set = orig
+    z, _prov = _load_out(look, 0)
+    assert lines[-1].startswith("LOOK SAMPLE OK: shard 0/2"), lines[-3:]
+    assert any(l.startswith("  WARNING: ") and "non-finite logq_draws" in l for l in lines)
+    assert_array_equal(z["logq_draws"], lq)                   # written as computed
+    assert_array_equal(z["draws"], base["draws"])
+    assert_array_equal(z["cand_draw"], cdraw)
+    assert_array_equal(z["cand_rank"], crank)
+    assert_array_equal(z["cand_u"], z["draws"][z["cand_win"], z["cand_draw"]])
+    assert np.all(np.isfinite(z["cand_joint"])), z["cand_joint"]
+    # a candidate kept in both runs has the same joint score (the draws did not change)
+    same = (z["cand_win"] == base["cand_win"]) & (z["cand_draw"] == base["cand_draw"])
+    assert_array_equal(z["cand_joint"][same], base["cand_joint"][same])
+    print("[r4b] +inf (K + 1 of them), NaN and -inf rank last: window 0's candidates are its %d "
+          "highest finite values %s; written logq_draws unchanged; cand_joint finite"
+          % (K, [float("%.4g" % v) for v in lq[0, w0]]))
 
 
 def test_r1_contract():

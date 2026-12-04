@@ -148,8 +148,10 @@ def oracle(models, infos, nlls, n_report, pos, theta, x, tol, batch):
 def candidates(well, contaminated, logq_draws, K):
     """Step 4, the selection: per well (ascending), per window of I_w (bank
     order), the K draws with the highest logq_draws (ties: lower draw index
-    first). Returns (cand_well, cand_win, cand_draw, cand_rank), each (n_c,)
-    int64, and the list of wells whose I_w is empty."""
+    first). A non-finite value (NaN, +inf or -inf) ranks as -inf, i.e. last
+    (amendment 3, F1), so that (E4)'s S, the best finite value, is rank 0.
+    Returns (cand_well, cand_win, cand_draw, cand_rank), each (n_c,) int64,
+    and the list of wells whose I_w is empty."""
     K = int(K)
     parts = ([], [], [], [])
     without = []
@@ -159,7 +161,8 @@ def candidates(well, contaminated, logq_draws, K):
             without.append(int(w))
             continue
         for i in wins:
-            top = np.argsort(-logq_draws[i], kind="stable")[:K]
+            lq = np.where(np.isfinite(logq_draws[i]), logq_draws[i], -np.inf)
+            top = np.argsort(-lq, kind="stable")[:K]
             parts[0].append(np.full(K, w, dtype=np.int64))
             parts[1].append(np.full(K, i, dtype=np.int64))
             parts[2].append(top.astype(np.int64))
