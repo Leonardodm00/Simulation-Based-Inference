@@ -225,11 +225,9 @@ def test_invariants():
     xe2, ie2 = ref_pool(counts2, sm2, "E")
     xn, _ = ref_pool(counts, sm, "N")
     xn2, _ = ref_pool(counts2, sm2, "N")
-    # ISSUE (reported to the orchestrator): the spec says x^E is unchanged,
-    # but mbar_j (W5) averages all nine m_{e,j}, so doubling one electrode
-    # moves mbar_j and x^E = (1/n) sum (mbar/m_e) s_e is rescaled by
-    # mbar'_j / mbar_j. What is invariant is the shape: x^N = x^E / mbar_j,
-    # and x^E * mbar / mbar'. Tested in that form (same tolerance).
+    # Amendment 1 (D-260): mbar_j averages all nine m_{e,j}, so doubling one
+    # electrode moves mbar_j; x^E changes only by the factor mbar'_j/mbar_j,
+    # and x^N = x^E / mbar_j is unchanged (to float32 rounding).
     ratio = (ie2["mbar"] / ie["mbar"])[ie["kept"]][:, None]
     dE = float(np.max(np.abs(xe2.astype(np.float64) / ratio - xe)))
     dN = float(np.max(np.abs(xn2.astype(np.float64) - xn)))
@@ -238,7 +236,7 @@ def test_invariants():
     assert dE <= 1e-5 * float(xe.max()), "x^E/ratio moved by %.3e" % dE
     assert dN <= 1e-5 * float(xn.max()), "x^N moved by %.3e" % dN
     assert dR > 1e-2 * float(xr.max()), "x^R did not change (%.3e)" % dR
-    print("   (c) doubling one electrode: max|d x^E| as written %.2e (spec: 0); "
+    print("   (c) doubling one electrode: max|d x^E| raw %.2e (moves with mbar); "
           "rescaled by mbar'/mbar %.2e; max|d x^N| %.2e; max|d x^R| %.2e"
           % (dE_raw, dE, dN, dR))
 
