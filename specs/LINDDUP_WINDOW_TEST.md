@@ -2,6 +2,7 @@
 
 | Date | Change |
 |---|---|
+| 2026-12-04 | amendment 2 (D-261, `[orchestrator]`), after the final check `specs/test_reports/2026-12-04_1856_full.md` (PASS WITH ISSUES; F1-F3 MINOR/NOTE, S1-S6): (P1) excludes a zero-rate electrode; a ValueError of W1/W2 in W3 is a refusal; the sidecar's windows text from the config; W4 refuses a non-finite posterior median and reports the wells used; oracle (d)'s h is scipy's kernel radius; the condition labels; look_n_shards 1. Blocks affected: W1, W3, W4. |
 | 2026-12-04 | amendment 1 (D-260, `[orchestrator]`): Block W2's oracle (c) corrected (x^E changes by mbar'/mbar when one electrode is doubled; x^N is the invariant), found by W2's implementer and checked by the orchestrator; the length of pool_windows' info arrays stated (every window start). Blocks affected: W2 (its test), W3 (consumes the info). |
 | 2026-12-04 | v1, the contract of wave 1 (blocks W1-W4), written by the commentary chat (orchestrator) after the user's approval of 18:41 ("GO on. These are simple things use sonnet agents"): the rule, the mathematics, the files and the oracles. Implementers and final check on Sonnet at the user's request (D-259). |
 
@@ -52,9 +53,12 @@ Notation, for one well w (the subscript w is dropped where it is fixed):
 ### 2.1 The patches (block W1)
 
 (P1) MFR_e = N_e / T_rec, N_e the spike count of e over the recording
-(the extractor's `mean_firing_rates`), in Hz. e is valid iff
-theta_lo <= MFR_e and (theta_hi is None or MFR_e <= theta_hi), both ends
-inclusive (the extractor's rule, Block 11). V_w = the valid electrodes.
+(the extractor's `mean_firing_rates`), in Hz. e is valid iff MFR_e > 0
+and theta_lo <= MFR_e and (theta_hi is None or MFR_e <= theta_hi), both
+ends of the band inclusive (the extractor's rule, Block 11, plus MFR_e > 0
+[amendment 2, D-261]: a silent electrode is never valid, so (P3) never
+takes ln 0; with LindDUP's theta_lo = 0.1 Hz the set is unchanged). V_w =
+the valid electrodes.
 
 (P2) The patch at (r, c) is P(r, c) = { e in E_w : r <= r_e <= r + 2 and
 c <= c_e <= c + 2 }. It is a candidate iff it holds 9 electrodes, all
@@ -146,9 +150,15 @@ simulations, REC_REPORT.md): mu_{i,a} = the median over window i's
 n_post draws on axis a (unit box); per well, s_{w,a} = the standard
 deviation (ddof 1) of mu_{i,a} over the well's windows; per condition, the
 median over wells of s_{w,a}, and of the mean over a in A of s_{w,a}.
-Smaller = the windows of a well agree more.
+Smaller = the windows of a well agree more. [amendment 2, D-261] A well
+with fewer than 2 windows has s_{w,a} undefined (NaN) and is left out of
+its condition's medians; conditions.csv gives the number of wells used. A
+non-finite mu_{i,a} (a non-finite draw) is a refusal, `REFUSED: <variant>:
+<n> window(s) with a non-finite posterior median`, exit 3: it is an
+upstream defect, never averaged around.
 
-(C4) Per condition: wells, windows, the share of windows flagged, the
+(C4) Per condition -- "control" (cls = control_cls) and "DUP" (every
+other class; the bank's class name is `pathological`) [amendment 2]: wells, windows, the share of windows flagged, the
 median over wells of the mean T, the agreement of (C3).
 
 (C5) The scale test, for each scaled variant v = R x a against R, rows
@@ -223,7 +233,7 @@ x^R and x^E, dimensionless for x^N, unit box for draws, nats nowhere.
 | `n_patches`, `patch_side` | (P5), (P2) | 3, 3 |
 | `variants` | name -> {"pool": "R" or "E" or "N", "scale": a} | R, E, N, R_x0p5, R_x2 |
 | `look_variants` | the variants the first look is run on | R, E, R_x0p5, R_x2 |
-| `look_n_shards` | the first look's shards per variant | 2 |
+| `look_n_shards` | the first look's shards per variant | 1 [amendment 2: was 2; 4 variants x 1 shard x 48 cores + 4 x 4 = 208 cores, under the user's cap of 250 (D-252)] |
 | `readable_axes` | A of (C3) | Sigma, tauA, Omega_d, g_ampa, g_nmda, delta_gA |
 | `control_cls` | the control class (the first look's inspect, 10:51) | 0 |
 | `jobs.bank` | the bank job | intel, 48 cores, 96gb, 06:00:00 |
@@ -267,6 +277,7 @@ W1 and W2 import nothing of each other.
     "n_eligible", "n_selected"}.
 - Refuse (ValueError): arrays of different lengths; two electrodes on one
   grid position; a non-finite or negative MFR; side < 1 or n_patches < 1.
+  [amendment 2, D-261] `valid_mask` implements (P1) with MFR_e > 0.
 - Custom code: the patch search (no library function enumerates fixed
   blocks of a sparse grid); `numpy.median`, `numpy.log`, `numpy.std`.
 - Oracles: (a) brute force on small grids (5x5 to 8x8, random rates, some
@@ -316,9 +327,11 @@ W1 and W2 import nothing of each other.
   every spike of one electrode (its counts doubled exactly) changes x^R,
   leaves x^N unchanged, and changes x^E only by the factor mbar'_j / mbar_j
   (mbar_j averages all nine electrodes, so it moves with the doubled one):
-  x^E_j / mbar_j is unchanged (to float32 rounding); (d) levels: with h = ceil(4 sigma_sm / Delta_t) (gaussian_filter1d's
-  truncation, 4.0 standard deviations) and B_{e,j} the spikes of e in
-  the bins within h of either end of window j (inside or outside it),
+  x^E_j / mbar_j is unchanged (to float32 rounding); (d) levels: with h = int(4.0 sigma_sm / Delta_t + 0.5), the radius of
+  gaussian_filter1d's kernel (scipy, truncate 4.0) [amendment 2: was
+  stated as ceil(...)], and B_{e,j} the spikes of e in the bins k with
+  |k - E| <= h for E either end of window j (jW or (j+1)W; inside or
+  outside the window; an upper bound),
   |mean_i x^R_j[i] - mbar_j| <= (1/9) sum_e B_{e,j} / W and
   |mean_i x^E_j[i] - mbar_j| <= (1/n_j) sum_{e in F_j} (mbar_j / m_{e,j})
   B_{e,j} / W, plus float32 rounding (the smoothing moves a spike's unit
@@ -368,10 +381,13 @@ W1 and W2 import nothing of each other.
   (one row per window: well, rank, window_idx, start, mbar, n_fired,
   kept), `<out_root>/bank_report.json`. A folder that already holds a
   shard is refused (a bank is never overwritten). Last line `WT BANK OK`
-  (exit 0) or `REFUSED: <reason>` (exit 3); exit 2 on bad arguments.
+  (exit 0) or `REFUSED: <reason>` (exit 3); exit 2 on bad arguments. A
+  ValueError raised by W1 or W2 on a well is a refusal, `REFUSED:
+  <culture>: <message>`, exit 3, nothing written [amendment 2, D-261].
 - The sidecar of a variant: sec. 3, latent_spec as bank_real's with
-  "windows": "W samples back to back from t = 0 (D-056); 3 uniform 3x3
-  patches per well (D-257)", and in the provenance (outside the digest)
+  "windows": "W samples back to back from t = 0 (D-056); <n_patches>
+  uniform <side>x<side> patches per well (D-257)", from the config
+  [amendment 2: was the literal 3 and 3x3], and in the provenance (outside the digest)
   "window_test": {"variant", "pool", "scale", "x_unit", "n_patches",
   "rule": "uniform_3x3", "spec": "specs/LINDDUP_WINDOW_TEST.md"}, per_class,
   n_wells, wells_without_patches, windows_dropped.

@@ -22,7 +22,8 @@
     "R_x2": {"pool": "R", "scale": 2.0}
   },
   "look_variants": ["R", "E", "R_x0p5", "R_x2"],
-  "look_n_shards": 2,
+  "_look_n_shards": "One sampling job per variant: 4 x 48 + 4 x 4 = 208 cores, under the user's cap of 250 (D-252); amendment 2.",
+  "look_n_shards": 1,
   "_readable_axes": "(C3): the axes with contraction 0.62-0.79 on held-out simulations (REC_REPORT.md, 2026-12-04).",
   "readable_axes": ["Sigma", "tauA", "Omega_d", "g_ampa", "g_nmda", "delta_gA"],
   "control_cls": 0,
