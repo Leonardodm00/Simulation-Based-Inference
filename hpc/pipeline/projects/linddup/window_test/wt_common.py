@@ -95,6 +95,10 @@ _STR = ("base_pipeline_config", "base_look_config", "eval_config", "eval_sim_npz
         "baseline_look_root", "raw_root", "recordings_map", "manifest_sha256_prefix", "out_root")
 _INT = ("n_patches", "patch_side", "look_n_shards", "control_cls")
 POOLS = ("R", "E", "N")
+# [amendment 3, D-262] the sidecar's scale_convention of each pooling; N's is
+# Sbi-extractor's Block 13 string, so the retraining's two banks name one pooling
+SCALE_CONVENTIONS = {"R": "per_electrode_mean", "E": "per_electrode_equalised",
+                     "N": "per_electrode_normalised"}
 
 
 def _resolve(v):
@@ -139,8 +143,36 @@ def load(path):
     jb = (d.get("jobs") or {}).get("bank")
     if not isinstance(jb, dict) or not all(k in jb for k in ("queue", "ncpus", "mem", "walltime")):
         raise WtRefuse("%s: jobs.bank needs queue, ncpus, mem and walltime" % path)
+    rt = d.get("retrain")
+    if rt is not None:
+        _check_retrain(path, rt, v)
     d["_path"] = os.path.abspath(path)
     return d
+
+
+_RT_STR = ("a1_best_root", "base_profile", "new_tag", "banks_root", "real_variant", "runs_root",
+           "env", "device")
+
+
+def _check_retrain(path, rt, variants):
+    """The `retrain` block (sec. 9): every key present and typed; WtRefuse
+    otherwise."""
+    if not isinstance(rt, dict):
+        raise WtRefuse("%s: retrain must be an object" % path)
+    for k in _RT_STR:
+        if not isinstance(rt.get(k), str) or not rt[k]:
+            raise WtRefuse("%s: retrain.%s must be a non-empty string" % (path, k))
+    if rt["real_variant"] not in variants:
+        raise WtRefuse("%s: retrain.real_variant %r is not a variant" % (path, rt["real_variant"]))
+    if rt["device"] not in ("cpu", "cuda"):
+        raise WtRefuse("%s: retrain.device must be cpu or cuda" % path)
+    t = rt.get("threads")
+    if isinstance(t, bool) or not isinstance(t, int) or t < 1:
+        raise WtRefuse("%s: retrain.threads must be a positive integer" % path)
+    jb = rt.get("job")
+    if not isinstance(jb, dict) or not all(k in jb for k in ("queue", "ncpus", "ngpus", "mem",
+                                                                 "walltime")):
+        raise WtRefuse("%s: retrain.job needs queue, ncpus, ngpus, mem and walltime" % path)
 
 
 def out_paths(wt):

@@ -29,5 +29,18 @@
   "control_cls": 0,
   "jobs": {
     "bank": {"queue": "intel", "ncpus": 48, "mem": "96gb", "walltime": "06:00:00"}
+  },
+  "_retrain": "The retraining (D-262): specs/LINDDUP_WINDOW_TEST.md sec. 9 and Block W5. The members' walltime: 40 passes over ~399,000 rows at batch 256 on an A100 is about 6 h of steps plus about 3 h of scoring [estimate from the GPU check of 2026-11-27]; the runner resumes from its checkpoint (--resume) when a job is resubmitted.",
+  "retrain": {
+    "a1_best_root": "/davinci-1/home/ldellamea/runs/linddup/A1/linddup_best",
+    "base_profile": "/davinci-1/home/ldellamea/pipeline/linddup/bank_profile_linddup.json",
+    "new_tag": "linddupN",
+    "banks_root": "/davinci-1/home/ldellamea/banks",
+    "real_variant": "N",
+    "runs_root": "/davinci-1/home/ldellamea/runs/linddupN",
+    "env": "sbi_gpu",
+    "device": "cuda",
+    "threads": 8,
+    "job": {"queue": "gpu", "ncpus": 8, "ngpus": 1, "mem": "120gb", "walltime": "24:00:00"}
   }
 }

@@ -2,6 +2,7 @@
 
 | Date | Change |
 |---|---|
+| 2026-12-04 | wave 2, the contract (D-262, approved 19:33, 10 members): sec. 9 (the retraining), Block W5 (`wt_retrain.py`), amendment 3 (W3: each variant's scale_convention), `sci/device` merged (3fdbd9c); the simulated bank's pooling is Sbi-extractor's Block 13 (branch `sci/pooling`). |
 | 2026-12-04 | amendment 2 (D-261, `[orchestrator]`), after the final check `specs/test_reports/2026-12-04_1856_full.md` (PASS WITH ISSUES; F1-F3 MINOR/NOTE, S1-S6): (P1) excludes a zero-rate electrode; a ValueError of W1/W2 in W3 is a refusal; the sidecar's windows text from the config; W4 refuses a non-finite posterior median and reports the wells used; oracle (d)'s h is scipy's kernel radius; the condition labels; look_n_shards 1. Blocks affected: W1, W3, W4. |
 | 2026-12-04 | amendment 1 (D-260, `[orchestrator]`): Block W2's oracle (c) corrected (x^E changes by mbar'/mbar when one electrode is doubled; x^N is the invariant), found by W2's implementer and checked by the orchestrator; the length of pool_windows' info arrays stated (every window start). Blocks affected: W2 (its test), W3 (consumes the info). |
 | 2026-12-04 | v1, the contract of wave 1 (blocks W1-W4), written by the commentary chat (orchestrator) after the user's approval of 18:41 ("GO on. These are simple things use sonnet agents"): the rule, the mathematics, the files and the oracles. Implementers and final check on Sonnet at the user's request (D-259). |
@@ -384,6 +385,10 @@ W1 and W2 import nothing of each other.
   (exit 0) or `REFUSED: <reason>` (exit 3); exit 2 on bad arguments. A
   ValueError raised by W1 or W2 on a well is a refusal, `REFUSED:
   <culture>: <message>`, exit 3, nothing written [amendment 2, D-261].
+- [amendment 3, D-262] The sidecar's `scale_convention` names the variant's pooling:
+  `wt_common.SCALE_CONVENTIONS[pool]` -- "per_electrode_mean" for R (and R x a: the factor is in the
+  provenance), "per_electrode_equalised" for E, "per_electrode_normalised" for N (the string of
+  Sbi-extractor's Block 13, so the retraining's sim and real banks name one pooling).
 - The sidecar of a variant: sec. 3, latent_spec as bank_real's with
   "windows": "W samples back to back from t = 0 (D-056); <n_patches>
   uniform <side>x<side> patches per well (D-257)", from the config
@@ -450,6 +455,126 @@ W1 and W2 import nothing of each other.
 4. `wt_compare.py --wt-config ...`: `WT COMPARE OK`; the baseline's
    flagged count 760 of 1,620.
 
+## 9. The retraining (D-262)
+
+The network of A1's finalist trained again, no search, on banks pooled by (W8) on both sides
+`[LOG D-262]`:
+
+- the simulated bank: Sbi-extractor's Block 13 with `pooling` "normalised" -- the same plan as A1's bank
+  (the same record, freeze, manifest, sample seed), so the same rows, only x pooled by (N5), x^N of one
+  window of W bins per run; written to `<banks_root>/<new_tag>_sim` by `launch_bank.sh` (plan, test,
+  array, gate) with the profile W5 writes;
+- the recordings: W3's variant N (3 patches per well, 18 windows);
+- the members: A1's best fit's member seeds (`BEST_FIT_COMPLETE.json` `member_seeds`, 10), each with the
+  command line it was trained with (`jobs/member_seed<k>.<n>.argv`, the highest n), so the same
+  hyperparameters, seed, split seed and fractions, epochs, passes, patience and posterior draws; only the
+  banks, the output folder, the threads, the code checkout and the device change; on davinci's GPUs through
+  `hpc/joint/stage3/jobs/device_check.pbs` MODE=argv (it sets CUDA_VISIBLE_DEVICES to the idle GPU,
+  activates the environment, runs the argv file);
+- the result: a best-fit folder `<runs_root>/A1/<dataset>_best` laid out as the pipeline's (block 7):
+  `member_seed<k>/` with the runner's record and per-row file, `ensemble_nll.json`,
+  `BEST_FIT_COMPLETE.json`, so the evaluation (D-251) and the first look (D-252) read it through config
+  copies, unchanged.
+
+The trainer: `run_joint_arms.py` of this branch with `sci/device` merged (block 39, `--device cuda`, D-169).
+It differs from `sci/pipeline`'s only in block 62b (the metric batch skips unlabelled rows), which acts on
+the DSN term alone; A1's finalist trains the NPE term `[reasoning: arm A1]`.
+
+### Data contracts of the retraining
+
+- A1's best fit, `retrain.a1_best_root`: `BEST_FIT_COMPLETE.json` (`member_seeds`, `finalist`, `split_seed`,
+  `split_fracs`, `passes`, `epochs`, `patience_epochs`, `n_posterior_draws`, `members[].record`);
+  `jobs/member_seed<k>.<n>.argv`: one argument per line, as `npe_tune_joint.py argv` writes it (argv[0] the
+  interpreter, argv[1] `<old checkout>/hpc/joint/stage3/run_joint_arms.py`, then the runner's flags,
+  `--sim-shards`, `--real-shards`, `--out-dir`, `--seed`, `--threads`, `--resume` among them).
+- The base bank profile, `retrain.base_profile`: the pipeline's `<work_root>/bank_profile_<dataset>.json`
+  (`bank_plan_config.BankPlanConfig`'s keys; `plan_out`, `bank_root`, `real_bank_root` among them).
+- The members' records: the runner's `<stem>_seed<k>.json` and `<stem>_seed<k>_perrow.npz` in the
+  member's out dir (block 6's naming); `split_hash` in the record.
+
+### Configuration: the `retrain` block of `wt_config.json`
+
+| Key | Meaning | Value |
+|---|---|---|
+| `a1_best_root` | A1's best fit | `/davinci-1/home/ldellamea/runs/linddup/A1/linddup_best` |
+| `base_profile` | the pipeline's bank profile of LindDUP | `/davinci-1/home/ldellamea/pipeline/linddup/bank_profile_linddup.json` |
+| `new_tag` | the new bank's tag | `linddupN` |
+| `banks_root` | where `<new_tag>_sim` is written | `/davinci-1/home/ldellamea/banks` |
+| `real_variant` | W3's variant used as the recordings | `N` |
+| `runs_root` | the retraining's root | `/davinci-1/home/ldellamea/runs/linddupN` |
+| `env` | the GPU environment | `sbi_gpu` |
+| `device` | the runner's `--device` | `cuda` |
+| `threads` | the runner's `--threads` | 8 |
+| `job` | one member's job | queue `gpu`, ncpus 8, ngpus 1, mem `120gb`, walltime `24:00:00` |
+
+### Block W5: `wt_retrain.py`, the retraining (driver)
+
+- Module: `hpc/pipeline/projects/linddup/window_test/wt_retrain.py`; test
+  `hpc/pipeline/tests/test_smoke_wt_retrain.py`.
+- Entry: `python3 wt_retrain.py --wt-config <wt_config.json> <command>`, command one of:
+  - `profile`: writes `<dirname(base_profile)>/bank_profile_<new_tag>.json`, the base profile with
+    `pooling` "normalised", `bank_root` `<banks_root>/<new_tag>_sim`, `real_bank_root`
+    `<banks_root>/<new_tag>_real` (unused: the recordings come from W3), `plan_out` the base's with its
+    folder `<tag>` replaced by `<new_tag>` (`.../export_windows/<new_tag>/bank_plan.json`), `_comment`
+    naming D-262; every other key equal. Refused: the base lacks one of those keys or already has
+    `pooling`; the output exists with other content (an equal one is accepted, idempotent). Prints the
+    profile's path. Last line `RETRAIN PROFILE OK`.
+  - `submit [--dry-run] [--seeds k,...]`: (1) checks: `<banks_root>/<new_tag>_sim/BANK_RECORD.json`
+    exists (the gate passed); the sim bank's and W3's real N bank's sidecars both have scale_convention
+    "per_electrode_normalised" (else refused, naming both); A1's `BEST_FIT_COMPLETE.json` and one argv
+    file per member seed. (2) the folder `<runs_root>/banks/` with the symlinks `<dataset>_sim` ->
+    `<banks_root>/<new_tag>_sim` and `<dataset>_real` -> W3's `<out_root>/banks/<real_variant>/linddup_real`
+    (an existing link pointing elsewhere refused). (3) per seed k (all of `member_seeds`, or `--seeds`):
+    the argv of A1's member k (the highest n), transformed by (T1)-(T7), written to
+    `<runs_root>/A1/<dataset>_best/jobs/member_seed<k>.0.argv`; a seed whose out dir already holds its
+    record is skipped ("done"). (4) one qsub per seed: `qsub -N rt_s<k> -q <job.queue> -l
+    select=1:ncpus=<job.ncpus>:ngpus=<job.ngpus>:mem=<job.mem> -l walltime=<job.walltime> -j oe -o
+    <jobs>/member_seed<k>.0.log -v MODE=argv,ENV_NAME=<env>,REPO=<CHECKOUT>,ARGV_FILE=<argv>,WORKDIR=<CHECKOUT>/hpc/joint/stage3
+    <CHECKOUT>/hpc/joint/stage3/jobs/device_check.pbs`; `--dry-run` prints them and writes nothing. (5)
+    `<jobs>/retrain_submit.json`: per seed the source argv, the new argv, the job id. Last line
+    `RETRAIN SUBMIT OK: <n> job(s)` (or `RETRAIN DRY RUN: <n> job(s) would be submitted`).
+    The transform of one argv (a list of strings), for seed k:
+    - (T1) argv[0] -> "python" (the activated environment's interpreter);
+    - (T2) argv[1] must end with `/hpc/joint/stage3/run_joint_arms.py` (else refused); R_old = its prefix
+      before `/hpc/`; every argument that starts with R_old + "/" has that prefix replaced by CHECKOUT + "/"
+      (the runner, `--sbi-hpc-dir`, `--dsn-main-dir` when under the old checkout);
+    - (T3) the value after `--sim-shards` -> `<runs_root>/banks/<dataset>_sim/shard_*.npz`; after
+      `--real-shards` -> `<runs_root>/banks/<dataset>_real/shard_*.npz` (refused when either flag is absent);
+    - (T4) the value after `--out-dir` -> `<runs_root>/A1/<dataset>_best/member_seed<k>`;
+    - (T5) the value after `--threads` -> `threads` (appended when absent);
+    - (T6) `--device <device>` appended (refused when `--device` is already present);
+    - (T7) the value after `--seed` must equal k (refused otherwise); every other argument verbatim, order
+      kept.
+  - `status`: per seed: the record (yes/no), a checkpoint (`*_train_ckpt.pt`), the last line of its log.
+  - `finish`: refused unless every member's record and per-row file exist; runs
+    `<CHECKOUT>/hpc/pipeline/tools/ensemble_nll.py --out <best>/ensemble_nll.json --members <perrow files in
+    seed order>` with the current interpreter; writes `<best>/BEST_FIT_COMPLETE.json` with the keys the
+    pipeline's best fit writes (schema `best_fit_complete/1`; `finalist`, `split_seed`, `split_fracs`,
+    `passes`, `epochs`, `patience_epochs`, `n_posterior_draws` copied from A1's; `member_seeds`; `members`
+    with seed, record, L (the record's), dir; `ensemble` from ensemble_nll.json; `finished_utc`) plus
+    `retrained_from` (A1's folder), `device`, `pooling` "normalised", `split_same_as_a1` (every member's
+    record `split_hash` equals A1's member's of the same seed; printed `split: same as A1` or `split:
+    DIFFERENT from A1 (seeds ...)`); and the config copies under `<runs_root>/configs/`: `linddup.json`
+    (base pipeline config, `paths.banks_root` = `<runs_root>/banks`, `paths.runs_root` = `<runs_root>`),
+    `linddup_rec_eval.json` (the evaluation config, `out_root` = `<runs_root>/evaluation_rec`),
+    `look_config.json` (the base look config, `out_root` = `<runs_root>/first_look`). An existing
+    `BEST_FIT_COMPLETE.json` is refused. Last line `RETRAIN FINISH OK: M=<M> L_bar=<L_bar>`.
+- Exit codes: 0 OK, 2 bad arguments, 3 refused (`REFUSED: <reason>`), 4 a qsub failure.
+- Custom code: the argv transform (no library function); JSON and subprocess from the standard library.
+- Oracles: (a) the transform on a synthetic argv as `npe_tune_joint.build_argv` writes it (built by
+  calling it, or a literal copy of its output shape): (T1)-(T7) hold, nothing else changed (a diff of the
+  two lists names only the replaced positions and the appended flags); the refusals of (T2), (T3), (T6),
+  (T7); (b) `profile`: the written profile differs from the base in exactly the five keys (and `_comment`),
+  and `bank_plan_config` of the extractor checkout (`WT_SBIX_DIR`) loads it (with Block 13: `pooling`
+  accepted; SKIP with the reason when the checkout predates Block 13); (c) `submit --dry-run` on a synthetic
+  A1 folder: one qsub line per seed with the resources, `device_check.pbs`, MODE=argv, ENV_NAME; nothing
+  written; a missing BANK_RECORD.json, a scale_convention mismatch and a done seed behave as stated;
+  (d) `finish` on synthetic records and per-row files: ensemble_nll.json equals a direct call of
+  `ensemble_nll.ensemble_nll` (or the tool) on them; BEST_FIT_COMPLETE.json has the keys and values stated;
+  `ev_rec_plan._members(<best>)` (the evaluation's reader) accepts the folder; the config copies differ from
+  the bases only in the named keys; `split_same_as_a1` true and false cases.
+- Status: drafted.
+
 ## 8. Status
 
 | Block | Status |
@@ -458,3 +583,5 @@ W1 and W2 import nothing of each other.
 | W2 | implemented, smoke-tested (6 pass, 1 skip); final check PASS (as W1) |
 | W3 | implemented, smoke-tested (7 pass, 1 skip; the integration check with the real W1 and W2 included); final check PASS (as W1); not yet run on davinci |
 | W4 | implemented, smoke-tested (6 pass, 1 skip); final check PASS (as W1); the baseline acceptance (760 of 1,620) not yet run on davinci |
+| W3 amendment 3 | drafted (wave 2) |
+| W5 | drafted (wave 2) |
