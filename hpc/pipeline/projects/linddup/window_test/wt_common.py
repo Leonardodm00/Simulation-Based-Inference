@@ -162,6 +162,9 @@ def _check_retrain(path, rt, variants):
     for k in _RT_STR:
         if not isinstance(rt.get(k), str) or not rt[k]:
             raise WtRefuse("%s: retrain.%s must be a non-empty string" % (path, k))
+    if not rt["new_tag"].replace("_", "").isalnum():
+        # [amendment 4] a tag names a folder and a file: letters, digits and _ only
+        raise WtRefuse("%s: retrain.new_tag %r: letters, digits and _ only" % (path, rt["new_tag"]))
     if rt["real_variant"] not in variants:
         raise WtRefuse("%s: retrain.real_variant %r is not a variant" % (path, rt["real_variant"]))
     if rt["device"] not in ("cpu", "cuda"):

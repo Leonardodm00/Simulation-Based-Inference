@@ -2,6 +2,7 @@
 
 | Date | Change |
 |---|---|
+| 2026-12-04 | amendment 4, after the final checks of wave 2 (SBI `specs/test_reports/2026-12-04_1944_incremental.md`, PASS WITH ISSUES; Sbi-extractor's of Block 13, PASS WITH ISSUES): `--seeds` with a repeated seed refused (W5); `retrain.new_tag` restricted to letters, digits and _ (wt_common); sec. 3's scale_convention line brought in line with amendment 3. Plumbing only. |
 | 2026-12-04 | wave 2, the contract (D-262, approved 19:33, 10 members): sec. 9 (the retraining), Block W5 (`wt_retrain.py`), amendment 3 (W3: each variant's scale_convention), `sci/device` merged (3fdbd9c); the simulated bank's pooling is Sbi-extractor's Block 13 (branch `sci/pooling`). |
 | 2026-12-04 | amendment 2 (D-261, `[orchestrator]`), after the final check `specs/test_reports/2026-12-04_1856_full.md` (PASS WITH ISSUES; F1-F3 MINOR/NOTE, S1-S6): (P1) excludes a zero-rate electrode; a ValueError of W1/W2 in W3 is a refusal; the sidecar's windows text from the config; W4 refuses a non-finite posterior median and reports the wells used; oracle (d)'s h is scipy's kernel radius; the condition labels; look_n_shards 1. Blocks affected: W1, W3, W4. |
 | 2026-12-04 | amendment 1 (D-260, `[orchestrator]`): Block W2's oracle (c) corrected (x^E changes by mbar'/mbar when one electrode is doubled; x^N is the invariant), found by W2's implementer and checked by the orchestrator; the length of pool_windows' info arrays stated (every window start). Blocks affected: W2 (its test), W3 (consumes the info). |
@@ -210,8 +211,9 @@ REC_REPORT.md), which checks (C1)'s wiring end to end.
 - A bank shard: SBI `hpc/joint/stage1/latent_bank.py` `write_shard(path,
   arrays, sidecar)`, sidecar by `build_sidecar(...)` with arm "R", coord
   "unit_box", param_names [], bounds_theta [], fs 1/Delta_t, w_size
-  Delta_t, T_win t_win, W, scale_convention the extractor's
-  `bank_export.SCALE_CONVENTION`, generator_sha256 the manifest digest.
+  Delta_t, T_win t_win, W, scale_convention `wt_common.SCALE_CONVENTIONS[pool]` of the
+  variant [amendment 3; v1 named the extractor's single `bank_export.SCALE_CONVENTION`],
+  generator_sha256 the manifest digest.
 - The first look's files: `look_common.sample_paths(look_cfg, k)`; the
   evaluation's `<stem>_sim.npz`: `ev_rec_sample.SIM_ARRAYS`.
 
@@ -498,7 +500,7 @@ the DSN term alone; A1's finalist trains the NPE term `[reasoning: arm A1]`.
 |---|---|---|
 | `a1_best_root` | A1's best fit | `/davinci-1/home/ldellamea/runs/linddup/A1/linddup_best` |
 | `base_profile` | the pipeline's bank profile of LindDUP | `/davinci-1/home/ldellamea/pipeline/linddup/bank_profile_linddup.json` |
-| `new_tag` | the new bank's tag | `linddupN` |
+| `new_tag` | the new bank's tag; letters, digits and _ only [amendment 4] | `linddupN` |
 | `banks_root` | where `<new_tag>_sim` is written | `/davinci-1/home/ldellamea/banks` |
 | `real_variant` | W3's variant used as the recordings | `N` |
 | `runs_root` | the retraining's root | `/davinci-1/home/ldellamea/runs/linddupN` |
@@ -519,7 +521,8 @@ the DSN term alone; A1's finalist trains the NPE term `[reasoning: arm A1]`.
     naming D-262; every other key equal. Refused: the base lacks one of those keys or already has
     `pooling`; the output exists with other content (an equal one is accepted, idempotent). Prints the
     profile's path. Last line `RETRAIN PROFILE OK`.
-  - `submit [--dry-run] [--seeds k,...]`: (1) checks: `<banks_root>/<new_tag>_sim/BANK_RECORD.json`
+  - `submit [--dry-run] [--seeds k,...]`: `--seeds` naming a seed twice is refused, exit 2
+    [amendment 4, after the final check's F1: two jobs would write one member's folder]. (1) checks: `<banks_root>/<new_tag>_sim/BANK_RECORD.json`
     exists (the gate passed); the sim bank's and W3's real N bank's sidecars both have scale_convention
     "per_electrode_normalised" (else refused, naming both); A1's `BEST_FIT_COMPLETE.json` and one argv
     file per member seed. (2) the folder `<runs_root>/banks/` with the symlinks `<dataset>_sim` ->
