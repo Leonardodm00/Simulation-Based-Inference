@@ -30,6 +30,7 @@ Tags: `[LOG D-nnn]` the decision log on `main`; `[CODE SBI@ee8b382 file]` read i
 | 2026-12-04 | v24. The LindDUP run is done `[CLUSTER, the user's paste of 2026-12-04 09:07]`: PIPELINE DONE 2026-12-04 05:51 (the chain ended on purpose, exit 0; no job left). A1's best fit complete: finalist 8c07ad448fc3 (search nll -5.082, round 16 of 20), M=10 members, L from -6.264 to -6.055 nats/row (mean -6.149), ensemble L_bar -7.156 nats/row (`runs/linddup/A1/linddup_best/BEST_FIT_COMPLETE.json`); members 1-9 took about 12-14 h, member 10 about 14 h alone. A2's and A5's best fits stopped (D-185); the real bank's controls still open (D-171). |
 | 2026-12-04 | v25. D-251: A1's ensemble is evaluated with the tool's evaluation for recordings (`sci/tool`, SBI blocks 33-38): `projects/linddup/linddup_rec_eval.json` written and pushed on `sci/tool` 19600aa; the davinci procedure E1-E6 in sec. 9 (a second checkout `~/SBI_tool`; the jobs' checkout set through a copy of the run's `linddup.json`). Checked `[SANDBOX 2026-12-04]`: the file loads; on a fake LindDUP tree the plan finds A1:A1, names A2 and A5 not complete, and the dry run would submit 2 jobs, exit 0; `test_smoke_rec_plan` 6/6, `test_smoke_rec_jobs` 4/4. |
 | 2026-12-04 | v26. `[CLUSTER, the user's paste of 09:31]`: E3-E5 run; the sampling `2111524` (`er_s0`, 48 cores, 200gb) running for 2 min, the report `2111525` (`er_report`) held on `afterok`. E6's grep found no log: PBS writes each job's log when the job ends (`-j oe -o <log>`, no `-k`; `[CODE SBI sci/tool 19600aa: ev_rec_submit.py:404, jobs/eval_run.pbs:8]`), so E6 is for after the jobs; E7 added to follow the sampling while it runs. Duration `[estimate]` in sec. 9. |
+| 2026-12-04 | v27. `[CLUSTER, the user's paste of 10:04]`: the sampling `2111524` refused on the rebuild oracle (member seed 1: 0.00302 nats, mean 1.28e-05, against 0.002), EVAL JOB EXIT 3; the report dropped. D-253: `oracle_tol` 0.01 nats (`sci/tool` ee8202e); R1-R3 in sec. 9 resubmit. Also D-252 (a first look at A1 on the recordings, parameter sets for the ANN): being built on `sci/linddup`; see sec. 9. |
 
 ## 1. The task
 
@@ -288,6 +289,20 @@ ls -la /davinci-1/home/ldellamea/runs/linddup/evaluation_rec/samples/ 2>&1 ; qst
 ```
 
 - **The run (v26):** E3-E5 run on 2026-12-04 `[CLUSTER, the user's pastes of about 09:30 and 09:31]`: the sampling `2111524` (`er_s0`) running at 09:31, the report `2111525` (`er_report`) held until the sampling exits 0. How long `[estimate, not measured]`: the sampling about 20 min to 1.5 h, the report then minutes to under an hour; the 48 h and 24 h walltimes are margins, not expectations. Basis: synth's S-A1:A1 sampling took 756 s on 8 cores with M = 5 and n_post = 1000 `[LOG D-127 Status]`; here M = 10, one draw row per network (5 % of about 5,960 topologies, so about 300 `[estimate]`) plus the real bank's windows (count not read here), the ten members' densities on every report row (about 24,000 `[estimate]`), windows of the same length (W = 18,000, one trace per row `[CODE run_joint_arms.py _rows_x]`), and 48 threads.
+- **The refusal and the resubmission (v27):** the first sampling refused on member seed 1's rebuild oracle (largest 0.00302 nats, mean 1.28e-05; `oracle_tol` 0.002) `[CLUSTER, the user's paste of 10:04]`; float32 roundoff (D-253), so `oracle_tol` is 0.01 nats on `sci/tool` ee8202e. On davinci:
+
+```
+# R1. pull; pass: ee8202e ... and "oracle_tol": 0.01
+cd ~/SBI_tool && git pull --ff-only origin sci/tool && git log --oneline -1 && grep -n '"oracle_tol"' hpc/pipeline/projects/linddup/linddup_rec_eval.json
+
+# R2. dry run; pass: exit 0, no REFUSE, "REC EVAL DRY RUN: 2 job(s) would be submitted"
+cd ~/SBI_tool && bash hpc/pipeline/evaluation/submit_rec_eval.sh --config /davinci-1/home/ldellamea/runs/linddup/linddup_for_sbi_tool.json --eval-config hpc/pipeline/projects/linddup/linddup_rec_eval.json --dry-run 2>&1 | grep -E "REFUSE|ABORT|would be submitted|not complete|DRY RUN"; echo "exit ${PIPESTATUS[0]}"
+
+# R3. only on that dry run; pass: REC EVAL SUBMIT OK: 2 job(s) submitted
+cd ~/SBI_tool && bash hpc/pipeline/evaluation/submit_rec_eval.sh --config /davinci-1/home/ldellamea/runs/linddup/linddup_for_sbi_tool.json --eval-config hpc/pipeline/projects/linddup/linddup_rec_eval.json
+```
+
+  The first run took about 35 min to reach the check (09:29 to about 10:00), not the hour of v26's estimate.
 
 - **After it:** the report `REC_REPORT.md` and the figures under the out_root; then the members' row-by-row disagreement, computed by a standalone script from the sampling's files (D-251 (1)), to be written.
 
