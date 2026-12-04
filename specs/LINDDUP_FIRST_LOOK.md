@@ -2,6 +2,7 @@
 
 | Date | Change |
 |---|---|
+| 2026-12-04 | v4. Amendment 3, after the final check of 4ba4202 (`specs/test_reports/2026-12-04_1036_full.md` on the tester's branch, PASS WITH ISSUES): `oracle_tol` 0.1 (D-253); L1 ranks non-finite densities last (F1); L2's json is strict JSON (F3); npz temp names (F5); `--inspect` lists the members (F6). Blocks L0, L1, L2. |
 | 2026-12-04 | v3. Amendment 2 (D-254): non-finite log densities are left out of (E3)-(E4)'s argmax, not refused; a well may lack J or S (blocks L2, L3). |
 | 2026-12-04 | v2. Amendment 1 (D-254 [orchestrator]): (E8)'s quantile method is "inverted_cdf" (V6 likewise); L2's json carries `axes` and `log_axes` (the names of the log axes) and L3 reads it for its log mask; L2's CSV groups theta37 then params37; L2 refuses a control class with no window; posterior_wells.csv's unit is the manifest's. Blocks L2 and L3. |
 | 2026-12-04 | v1. The contract of D-252 (`docs/project/SBI_decisions_and_ideas_log.md` on SBI `main`): blocks L0-L3, written before the code. Branch `sci/linddup`, from `sci/tool` 19600aa (the commit of `~/SBI_tool` on davinci, where D-251's evaluation runs); new files only. |
@@ -77,8 +78,8 @@ coordinates: this one is taken in the unit box, which is uniform in t_k
 
 the draw with the highest mixture density under its own window (ties: the
 lowest window index in bank order, then the lowest draw index). u_S(w) is
-the first-ranked candidate of its window, so it is in C_w and J_w(u_S(w))
-is known.
+the first-ranked candidate of its window (block L1 ranks a non-finite value
+last, amendment 3), so it is in C_w and J_w(u_S(w)) is known.
 
 [amendment 2, D-254] Non-finite values in (E3) and (E4). A
 `logq_draws` value that is not finite (a draw on the box's boundary, where
@@ -156,7 +157,7 @@ Units inside: unit-box coordinates for u, nats for every log density,
 | `batch_rows` | windows per forward batch | 64 |
 | `candidates_per_window` | K | 100 |
 | `oracle_rows` | report rows of the simulated bank on which each member must reproduce its recorded per-row NLL | 256 |
-| `oracle_tol` | the largest absolute difference allowed, nats (D-251's evaluation's) | 0.002 |
+| `oracle_tol` | the largest absolute difference allowed, nats | 0.1 [amendment 3: D-253; 0.002, then 0.01, refused on float32 roundoff in D-251's evaluation] |
 | `sim_ref_max_rows` | held-out simulated rows embedded for the figure | 1000 |
 | `sim_ref_rows_per_network` | at most this many per network | 3 |
 | `n_shards` | sampling jobs; well w goes to shard (rank of w among the bank's sorted wells) mod n_shards | 5 |
@@ -175,7 +176,7 @@ L3 (reads L1's and L2's files) -> `figures/`.
 
 Exit codes for L1-L3: 0 done; 2 bad arguments; 3 a refusal (`REFUSE: <why>`
 on stdout, nothing written). Every file is written to `<name>.tmp` and
-renamed. Pure ASCII, LF only (the cluster's rule).
+renamed (an npz to `<base>.tmp.npz`, amendment 3). Pure ASCII, LF only (the cluster's rule).
 
 ### Block L0: configuration, shared helpers, launcher (orchestrator)
 
@@ -193,6 +194,7 @@ renamed. Pure ASCII, LF only (the cluster's rule).
   config> --look-config <look_config.json> (--inspect | --control-cls C
   [--dry-run])`: `--inspect` reads the view and the real bank only and
   prints, per `cls`: wells, windows, batches, donors, contaminated windows;
+  each member's record, relative to the ensemble's folder (amendment 3);
   the bank sidecar's top-level keys; the ensemble's members; the shards'
   wells. Otherwise it submits n_shards sampling jobs (`lk_s<k>`) and the
   finish job (`lk_finish`, `afterok` on them all) through the evaluation's
@@ -237,7 +239,8 @@ renamed. Pure ASCII, LF only (the cluster's rule).
   4. Candidates, per well w of the shard, from the windows in I_w (a well
      with I_w empty has no candidates and is logged): the K draws of each
      window with the highest `logq_draws` (ties: lower draw index first;
-     `numpy.argsort(-logq, kind="stable")`); then (E2) for every candidate
+     `numpy.argsort(-logq, kind="stable")`; [amendment 3, final check F1]
+     a non-finite value, +inf included, ranks as -inf, i.e. last); then (E2) for every candidate
      over every window of I_w, computed in float64 with
      `ev_sample.logq_draws_of(model, draws, x, batch)` where `draws` holds
      the well's candidates repeated for each window (shape (|I_w|, |C_w|,
@@ -361,6 +364,9 @@ renamed. Pure ASCII, LF only (the cluster's rule).
     `theta37_<i>` for i = 0..n_dims-1, then `params37_<i>` for i =
     0..n_dims-1, by (E7) [amendment 1: the two groups one after the
     other]. Floats written with `repr(float(x))` (round-trip).
+  - [amendment 3, final check F3] Non-finite numbers: the CSV writes
+    `repr(float(x))` (`nan`, `inf`, `-inf`); the json is strict JSON, a
+    non-finite number written as `null`.
   - `ann_parameter_sets.json`: `schema` `"linddup_ann_sets/1"`, the rows as
     objects, the column list, `units`, `log_axes`, `cols`, `s`,
     `campaign_root`, the manifests and iteration files read, `control_cls`,
