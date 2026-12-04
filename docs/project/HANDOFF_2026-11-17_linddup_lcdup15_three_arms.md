@@ -35,6 +35,7 @@ Tags: `[LOG D-nnn]` the decision log on `main`; `[CODE SBI@ee8b382 file]` read i
 | 2026-12-04 | v29. `[CLUSTER, the user's paste of 10:51]`: the evaluation's second sampling refused too (member seed 9, 0.0102 nats, mean 1.36e-05); `oracle_tol` 0.1 (D-253 amended, `sci/tool` 021f9ec); R1-R3 again (pass: 021f9ec). The first look's `--inspect`: cls 0 = control (17 wells, 918 windows), cls 1 = pathological (13, 702); 54 windows per well; so `--control-cls 0`. |
 | 2026-12-04 | v30. The first look (D-252): blocks L1-L3 merged after amendments 1-3 (D-254); the final check of 4ba4202 PASS WITH ISSUES (3 MINOR, 5 NOTE; `specs/test_reports/2026-12-04_1036_full.md` on `sci/linddup`, the tester's tests on `tester/2026-12-04_1036`), its fixes merged (85e21f2), a second check of them running; LK1-LK3 in sec. 9. |
 | 2026-12-04 | v31. `[CLUSTER, the user's paste of 11:25]`: LK1 at 85e21f2 and LK2's dry run clean (6 jobs; lk_finish afterok on lk_s0..lk_s4; WORKDIR ~/SBI_look, env sbi_env). The second check (incremental at 85e21f2): PASS WITH ISSUES, 5 NOTEs. LK3 handed to the user. |
+| 2026-12-04 | v32. `[CLUSTER, the user's paste of 12:03]`: D-251's evaluation ran complete at oracle_tol 0.1 -- REC SAMPLE OK (298 draw rows of 25,131, oracle max 0.01 nats, 1159 s), REC METRICS OK (A2, A5 left out), REC FIGURES OK (16), REC REPORT OK; `evaluation_rec/REC_REPORT.md`. Its files go to the chat as one tarball (sec. 9, E8). |
 
 ## 1. The task
 
@@ -308,6 +309,13 @@ cd ~/SBI_tool && bash hpc/pipeline/evaluation/submit_rec_eval.sh --config /davin
 
   The first run took about 35 min to reach the check (09:29 to about 10:00), not the hour of v26's estimate.
   [v29, 10:51] The second run refused on member seed 9 at 0.0102 nats (mean 1.36e-05): `oracle_tol` is now 0.1 nats (`sci/tool` 021f9ec), so R1's pass line reads `021f9ec ...` and `"oracle_tol": 0.1`; R2-R3 unchanged.
+
+- **The run (v32):** complete on 2026-12-04 (third submission, `oracle_tol` 0.1): REC SAMPLE OK: A1_A1 (3 file(s), M=10, n_post=1000, 298 draw row(s) of 25131, oracle max 0.01 nats, 1159 s); REC METRICS OK (1 ensemble, 2 data-set files, 2 left out: A2, A5); REC FIGURES OK: 16 figure(s); REC REPORT OK; both EVAL JOB EXIT 0 `[CLUSTER, the user's paste of 12:03]`. To bring the results to the chat:
+
+```
+# E8. one tarball in ~: the report, the figure index, the 16 png, and the held-out rows' per-member log densities (for D-251 (1))
+cd /davinci-1/home/ldellamea/runs/linddup/evaluation_rec && python3 -c "import numpy as np; d=np.load('samples/A1_A1_sim.npz'); k=['rows','donor','well','cls','theta_ref','in_box','logq_ref_members','logq_ref','calib','draw','draw_idx']; np.savez_compressed('/tmp/A1_sim_rows.npz', **{x: d[x] for x in k}); print({x: d[x].shape for x in k})" && tar -czf ~/linddup_eval_A1.tar.gz REC_REPORT.md figures/FIGURES.md figures/ensembles/A1_A1/*.png -C /tmp A1_sim_rows.npz && ls -la ~/linddup_eval_A1.tar.gz
+```
 
 - **After it:** the report `REC_REPORT.md` and the figures under the out_root; then the members' row-by-row disagreement, computed by a standalone script from the sampling's files (D-251 (1)), to be written.
 
