@@ -17,6 +17,9 @@ Checks (the entry's oracles V1-V6, then the template's)
     test_csv            V5  header, read-back, control flag
     test_quantiles      V6  (E8): mapped quantiles vs quantiles of mapped draws,
                             method "inverted_cdf" (amendment 1, D-254)
+    test_nonfinite          amendment 2 (D-254): NaN / -inf logq_draws and
+                            cand_joint left out of (E3)-(E4); a well without
+                            J and S; a NaN draw still refused
     test_convergence    skipped (no discretisation)
     test_invariants     J_w(u_J) >= J_w(u_S), S's density is its well's max, ...
     test_contract       exit 0, pass line, files, keys, shapes
@@ -186,11 +189,21 @@ def _bank(rng, mutate):
     r8 = np.flatnonzero(d["well"] == 8)[0]
     lq[r8, 9] = top
     lq[r8, 4] = top
+    if mutate.get("nonfinite"):
+        # amendment 2: one clean window of well 11 with NaN and -inf values (the
+        # NaN first, where numpy's argmax would stop); every clean value of
+        # well 20 non-finite (no S)
+        r11 = np.flatnonzero((d["well"] == 11) & ~d["contaminated"])[0]
+        lq[r11, 0] = np.nan
+        lq[r11, 1] = lq[r11, 2] = -np.inf
+        r20 = np.flatnonzero(d["well"] == 20)
+        lq[r20] = -np.inf
+        lq[r20[0], ::3] = np.nan
     d["logq_draws"] = lq
     return d, n
 
 
-def _shard_arrays(bank, rows, rng, k):
+def _shard_arrays(bank, rows, rng, k, mutate):
     """One shard's npz per block L1's table, candidates by L1's rule."""
     z = dict((key, bank[key][rows]) for key in ("well", "cls", "batch", "subregion",
                                                 "window_idx", "donor", "rep_group",
@@ -221,6 +234,20 @@ def _shard_arrays(bank, rows, rng, k):
     c12 = np.flatnonzero(z["cand_well"] == 12)
     if c12.size:
         joint[c12[1]] = joint[c12[4]] = joint.max() + 1.0
+    if mutate.get("nonfinite"):
+        # amendment 2: well 5's S candidate -inf (its S row keeps it); well 3's
+        # first candidate NaN (where numpy's argmax would stop); every
+        # candidate of well 20 non-finite (no J)
+        if np.any(z["cand_well"] == 5):
+            i, d = brute_S(z["well"], z["contaminated"], z["logq_draws"])[5]
+            joint[np.flatnonzero((z["cand_win"] == i) & (z["cand_draw"] == d))[0]] = -np.inf
+        c3 = np.flatnonzero(z["cand_well"] == 3)
+        if c3.size:
+            joint[c3[0]] = np.nan
+        c20 = np.flatnonzero(z["cand_well"] == 20)
+        if c20.size:
+            joint[c20] = -np.inf
+            joint[c20[0]] = np.nan
     z["cand_joint"] = joint.astype(np.float64)
     n_ref = 3 if k == 0 else 0
     z["sim_rows"] = np.arange(n_ref, dtype=np.int64)
@@ -312,7 +339,11 @@ def build_world(root=None, n_iter_files=24, mutate=None):
     shards = []
     for k in range(N_SHARDS):
         rows = np.flatnonzero([shard_of[int(w)] == k for w in bank["well"]])
-        z = _shard_arrays(bank, rows, rng, k)
+        z = _shard_arrays(bank, rows, rng, k, mutate)
+        if "nan_draw_well" in mutate:
+            i = np.flatnonzero((z["well"] == mutate["nan_draw_well"]) & ~z["contaminated"])
+            if i.size:
+                z["draws"][i[0], 3, 2] = np.nan
         axes_names = list(AXES)
         if "rename_axis" in mutate:
             old, new = mutate["rename_axis"]
@@ -373,8 +404,12 @@ def read_csv(path):
 # ------------------------------------------------------------ brute force
 
 def brute_J(cand_well, cand_joint):
+    """(E3) by a loop; non-finite values skipped (amendment 2); strict > keeps
+    the lowest index of a tie."""
     out = {}
     for c in range(len(cand_well)):
+        if not math.isfinite(float(cand_joint[c])):
+            continue
         w = int(cand_well[c])
         if w not in out or cand_joint[c] > cand_joint[out[w]]:
             out[w] = c
@@ -382,12 +417,16 @@ def brute_J(cand_well, cand_joint):
 
 
 def brute_S(well, contaminated, lq):
+    """(E4) by a loop over windows in bank order, then draws; non-finite
+    values skipped (amendment 2)."""
     out = {}
     for i in range(len(well)):
         if contaminated[i]:
             continue
         w = int(well[i])
         for d in range(lq.shape[1]):
+            if not math.isfinite(float(lq[i, d])):
+                continue
             if w not in out or lq[i, d] > lq[out[w][0], out[w][1]]:
                 out[w] = (i, d)
     return out
@@ -684,6 +723,68 @@ def test_quantiles():
     assert worst["log"] <= 1e-12 and worst["lin"] <= 1e-12, worst
 
 
+def test_nonfinite():
+    """Amendment 2 (D-254): non-finite logq_draws and cand_joint are left out
+    of (E3)-(E4), counted, warned about; a well left with none has no J / S
+    row, is listed in the json, and has empty J / S cells in
+    posterior_wells.csv; not a refusal. A non-finite draw still refuses."""
+    w = build_world(mutate={"nonfinite": True})
+    code, out, err = cli("--look-config", w["look"], "--control-cls", CONTROL)
+    assert code == 0, (code, out, err[-1000:])
+    lines = out.strip().splitlines()
+    assert lines[-1] == ("LOOK VECTORS OK: 10 set(s) of 5 well(s) (2 control, flagged), 37-D "
+                         "vectors from 12 iteration file(s)"), lines[-1]
+    exp_lq = sum(int(np.count_nonzero(~np.isfinite(z["logq_draws"][~z["contaminated"]])))
+                 for z, _js in w["shards"])
+    exp_j = sum(int(np.count_nonzero(~np.isfinite(z["cand_joint"]))) for z, _js in w["shards"])
+    assert (exp_lq, exp_j) == (3 + 3 * N_POST, 2 + WIN_PER_WELL * K), (exp_lq, exp_j)
+    warn = [t for t in lines if "WARNING" in t and "non-finite" in t]
+    assert len(warn) == 1 and ("%d non-finite logq_draws" % exp_lq) in warn[0] \
+        and ("%d non-finite cand_joint" % exp_j) in warn[0], warn
+    with open(os.path.join(w["out"], "ann_parameter_sets.json")) as fh:
+        doc = json.load(fh)
+    assert doc["wells_without_J"] == [20] and doc["wells_without_S"] == [20], doc
+    assert doc["nonfinite_logq"] == exp_lq and doc["nonfinite_joint"] == exp_j
+    rows = dict((r["set_id"], r) for r in doc["rows"])
+    assert sorted(rows) == sorted("w%d_%s" % (wl, k) for wl in (3, 5, 8, 11, 12)
+                                  for k in ("J", "S"))
+    # selection against the loops that skip non-finite values
+    for z, _js in w["shards"]:
+        J, S = (LV.select_J(z["cand_well"], z["cand_joint"]),
+                LV.select_S(z["well"], z["contaminated"], z["logq_draws"]))
+        assert J == brute_J(z["cand_well"], z["cand_joint"]), J
+        assert S == brute_S(z["well"], z["contaminated"], z["logq_draws"]), S
+        assert 20 not in J and 20 not in S
+        for wl in J:
+            assert np.isfinite(z["cand_joint"][J[wl]])
+            assert rows["w%d_J" % wl]["source_row"] == int(z["rows"][z["cand_win"][J[wl]]])
+        for wl, (i, d) in S.items():
+            assert np.isfinite(z["logq_draws"][i, d])
+            assert rows["w%d_S" % wl]["logq_own_nats"] == float(z["logq_draws"][i, d])
+        if 3 in J:
+            assert J[3] != int(np.flatnonzero(z["cand_well"] == 3)[0]), "the NaN was picked"
+        if 11 in S:
+            r11 = int(np.flatnonzero((z["well"] == 11) & ~z["contaminated"])[0])
+            assert S[11] not in [(r11, 0), (r11, 1), (r11, 2)], S[11]
+    # well 5's S candidate carries the -inf joint: the row exists, its joint is -inf
+    assert rows["w5_S"]["joint_nats"] == -math.inf
+    assert rows["w5_S"]["joint_per_window_nats"] == -math.inf
+    assert math.isfinite(rows["w5_J"]["joint_nats"])
+    header, srows = read_csv(os.path.join(w["out"], "ann_parameter_sets.csv"))
+    s5 = [r for r in srows if r[0] == "w5_S"][0]
+    assert float(s5[header.index("joint_nats")]) == -math.inf
+    # posterior_wells.csv: well 20 summarised, its J and S cells empty
+    _, wr = read_csv(os.path.join(w["out"], "posterior_wells.csv"))
+    w20 = [r for r in wr if r[0] == "20"]
+    assert len(w20) == P and all(r[14] == "" and r[15] == "" for r in w20)
+    assert all(np.isfinite(float(x)) for r in w20 for x in r[8:14])
+    assert all(r[14] != "" and r[15] != "" for r in wr if r[0] != "20")
+    assert len(wr) == 6 * P
+    # a non-finite draw of a clean window is still a refusal
+    msg = _refuses({"nan_draw_well": 8}, "a NaN draw")
+    assert "draw of a clean window is not finite" in msg, msg
+
+
 def test_convergence():
     raise unittest.SkipTest("no discretisation: selection, affine and exp maps, quantiles")
 
@@ -791,7 +892,7 @@ def test_edge_cases():
     # a control class whose windows are all contaminated: no control set, a warning
     w2 = build_world(mutate={"cls_of_21": 9})
     code, out, _ = cli("--look-config", w2["look"], "--control-cls", 9)
-    assert code == 0 and "WARNING: class 9 (--control-cls) has no clean window" in out, out
+    assert code == 0 and "WARNING: no set of class 9 (--control-cls)" in out, out
     assert "(0 control, flagged)" in out.strip().splitlines()[-1]
     # iteration files: sorted sweeps, topologies and files; at most 4 per topology
     _, it5 = LV.ann_files(w["camp"], 5)

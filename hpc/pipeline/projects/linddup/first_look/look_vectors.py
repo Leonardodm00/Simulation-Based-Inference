@@ -96,25 +96,28 @@ def to_physical(t, log_mask):
 
 def select_J(cand_well, cand_joint):
     """(E3): {well: index into the candidate arrays of the highest
-    cand_joint among that well's candidates}, ties to the lowest index."""
+    cand_joint among that well's candidates}, ties to the lowest index. A
+    non-finite cand_joint is left out (amendment 2, D-254); a well with no
+    finite cand_joint is absent."""
     w = np.asarray(cand_well)
     j = np.asarray(cand_joint, dtype=np.float64)
     if w.ndim != 1 or w.shape != j.shape:
         raise ValueError("select_J: cand_well %s and cand_joint %s" % (w.shape, j.shape))
-    if not np.all(np.isfinite(j)):
-        raise ValueError("select_J: cand_joint is not finite")
+    fin = np.isfinite(j)
     out = {}
     for well in np.unique(w):
-        idx = np.flatnonzero(w == well)               # ascending
-        out[int(well)] = int(idx[np.argmax(j[idx])])  # argmax: the first maximum
+        idx = np.flatnonzero((w == well) & fin)       # ascending
+        if idx.size:
+            out[int(well)] = int(idx[np.argmax(j[idx])])   # argmax: the first maximum
     return out
 
 
 def select_S(well, contaminated, logq_draws):
     """(E4): {well: (window index, draw index)} of the highest logq_draws over
     the well's non-contaminated windows; ties to the lowest window index in
-    the given (bank) order, then the lowest draw index. Wells with no
-    non-contaminated window are absent."""
+    the given (bank) order, then the lowest draw index. A non-finite
+    logq_draws value is left out (amendment 2, D-254). Wells with no
+    non-contaminated window, or no finite value in them, are absent."""
     w = np.asarray(well)
     c = np.asarray(contaminated, dtype=bool)
     lq = np.asarray(logq_draws)
@@ -122,13 +125,16 @@ def select_S(well, contaminated, logq_draws):
         raise ValueError("select_S: well %s, contaminated %s, logq_draws %s"
                          % (w.shape, c.shape, lq.shape))
     ok = ~c
-    if not np.all(np.isfinite(lq[ok])):
-        raise ValueError("select_S: logq_draws of a non-contaminated window is not finite")
     n_post = lq.shape[1]
     out = {}
     for wl in np.unique(w[ok]):
         rows = np.flatnonzero((w == wl) & ok)          # bank order
-        flat = int(np.argmax(lq[rows]))                # C order: window, then draw; first max
+        sub = lq[rows]
+        fin = np.isfinite(sub)
+        if not fin.any():
+            continue
+        # non-finite -> -inf: a finite maximum exists, so it is never one of them
+        flat = int(np.argmax(np.where(fin, sub, -np.inf)))   # C order: window, then draw
         i, d = divmod(flat, n_post)
         out[int(wl)] = (int(rows[i]), int(d))
     return out
@@ -418,10 +424,10 @@ def _check_shard(z, js, path):
     if nc and (win.min() < 0 or win.max() >= n or drw.min() < 0 or drw.max() >= n_post):
         raise LC.LookRefuse("%s: cand_win or cand_draw out of range" % path)
     ok = ~z["contaminated"]
-    if not (np.all(np.isfinite(z["logq_draws"][ok])) and np.all(np.isfinite(z["draws"][ok]))
-            and np.all(np.isfinite(z["cand_joint"]))):
-        raise LC.LookRefuse("%s: draws, logq_draws (of a clean window) or cand_joint is not "
-                            "finite" % path)
+    # non-finite logq_draws and cand_joint are left out of (E3)-(E4) (amendment 2);
+    # a non-finite draw stays a refusal
+    if not np.all(np.isfinite(z["draws"][ok])):
+        raise LC.LookRefuse("%s: a draw of a clean window is not finite" % path)
     if nc:
         if not np.array_equal(z["cand_well"], z["well"][win]):
             raise LC.LookRefuse("%s: cand_well is not the well of cand_win" % path)
@@ -545,9 +551,13 @@ def run(look_path, control_cls, log=print):
     if len(set(columns)) != len(columns):
         raise LC.LookRefuse("the CSV's column names are not distinct: %s" % columns)
 
-    # selection, per shard (a well is in one shard only)
-    per_well, empty = [], []
+    # selection, per shard (a well is in one shard only); non-finite log
+    # densities are left out of (E3)-(E4) and counted (amendment 2, D-254)
+    per_well, empty, no_J, no_S = [], [], [], []
+    nonfinite_logq = nonfinite_joint = 0
     for z, _js, wells, _prov in shards:
+        nonfinite_logq += int(np.count_nonzero(~np.isfinite(z["logq_draws"][~z["contaminated"]])))
+        nonfinite_joint += int(np.count_nonzero(~np.isfinite(z["cand_joint"])))
         sel_J = select_J(z["cand_well"], z["cand_joint"])
         sel_S = select_S(z["well"], z["contaminated"], z["logq_draws"])
         for w in sorted(wells):
@@ -555,16 +565,24 @@ def run(look_path, control_cls, log=print):
             if rows.size == 0:
                 empty.append(w)
                 continue
-            jc = sel_J[w]
-            iS, dS = sel_S[w]
-            hit = np.flatnonzero((z["cand_win"] == iS) & (z["cand_draw"] == dS))
-            if hit.size != 1:
-                raise LC.LookRefuse("well %d: S (window %d, draw %d) is not one candidate of its "
-                                    "shard (%d match)" % (w, iS, dS, hit.size))
-            picks = (("J", jc, int(z["cand_win"][jc]), int(z["cand_draw"][jc])),
-                     ("S", int(hit[0]), iS, dS))
+            picks = []
+            if w in sel_J:
+                jc = sel_J[w]
+                picks.append(("J", jc, int(z["cand_win"][jc]), int(z["cand_draw"][jc])))
+            else:
+                no_J.append(w)
+            if w in sel_S:
+                iS, dS = sel_S[w]
+                hit = np.flatnonzero((z["cand_win"] == iS) & (z["cand_draw"] == dS))
+                if hit.size != 1:
+                    raise LC.LookRefuse("well %d: S (window %d, draw %d) is not one candidate of "
+                                        "its shard (%d match)" % (w, iS, dS, hit.size))
+                picks.append(("S", int(hit[0]), iS, dS))
+            else:
+                no_S.append(w)
             per_well.append((w, cls, batch, rows, z, picks))
     per_well.sort(key=lambda r: r[0])
+    no_J, no_S = sorted(no_J), sorted(no_S)
 
     # the rows of the two tables
     sets, wrows, outside = [], [], []
@@ -591,18 +609,24 @@ def run(look_path, control_cls, log=print):
         uq = np.quantile(pooled, QUANTILES, axis=0, method=QUANTILE_METHOD)      # (3, p)
         vq = to_physical(to_coord(uq, bounds), log_mask)
         for k, nm in enumerate(names):
+            # an empty cell for a missing vector (amendment 2)
             wrows.append([w, cls, cond, batch, nm, units[k], nwin, int(pooled.shape[0]),
                           float(vq[0, k]), float(vq[1, k]), float(vq[2, k]),
-                          float(uq[0, k]), float(uq[1, k]), float(uq[2, k]),
-                          float(phys["J"][k]), float(phys["S"][k])])
+                          float(uq[0, k]), float(uq[1, k]), float(uq[2, k])]
+                         + [float(phys[kd][k]) if kd in phys else "" for kd in ("J", "S")])
 
     if empty:
         log("  well(s) without a clean window (no set, no summary): %s" % sorted(empty))
-    n_wells = len(per_well)
-    n_control = sum(1 for r in per_well if r[1] == control_cls)
+    if nonfinite_logq or nonfinite_joint or no_J or no_S:
+        log("  WARNING: %d non-finite logq_draws value(s) of clean windows and %d non-finite "
+            "cand_joint value(s) left out of (E3)-(E4); well(s) without J: %s; without S: %s"
+            % (nonfinite_logq, nonfinite_joint, no_J, no_S))
+    with_sets = [r for r in per_well if r[5]]
+    n_wells = len(with_sets)
+    n_control = sum(1 for r in with_sets if r[1] == control_cls)
     if n_control == 0:
-        log("  WARNING: class %d (--control-cls) has no clean window; no set is a control "
-            "set" % control_cls)
+        log("  WARNING: no set of class %d (--control-cls): its windows are contaminated or "
+            "its densities not finite" % control_cls)
     if outside:
         log("  WARNING: %d set(s) outside the open unit box, mapped as they are: %s"
             % (len(outside), outside))
@@ -623,6 +647,8 @@ def run(look_path, control_cls, log=print):
            "ensemble": js0["ensemble"], "bank": js0["bank"],
            "look_config": cfg["_path"], "quantiles": list(QUANTILES),
            "quantile_method": QUANTILE_METHOD, "wells_without_windows": sorted(empty),
+           "wells_without_J": no_J, "wells_without_S": no_S,
+           "nonfinite_logq": nonfinite_logq, "nonfinite_joint": nonfinite_joint,
            "outside_unit_box": outside,
            "files": {"sets_csv": os.path.join(out_dir, SETS_CSV),
                      "wells_csv": os.path.join(out_dir, WELLS_CSV)}}
