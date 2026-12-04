@@ -200,7 +200,8 @@ def test_known_answer():
     # (d) agreement: windows with identical draws give s = 0
     flat = np.tile(rng.uniform(size=(1, len(AXES))), (n, 1))
     wtab = WCMP.well_table(ids, {"T": np.zeros(n), "flag": np.zeros(n, bool)}, flat, AXES)
-    assert (wtab["s_mean"] == 0).all() and wtab["n"].min() == 18, wtab
+    # float64 roundoff of the mean of 18 equal values: s ~ 1e-17, so atol 1e-15
+    assert (wtab["s_mean"].abs() < 1e-15).all() and wtab["n"].min() == 18, wtab
 
 
 def test_reference():
