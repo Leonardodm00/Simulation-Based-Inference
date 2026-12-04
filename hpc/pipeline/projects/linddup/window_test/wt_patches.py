@@ -44,12 +44,13 @@ def _check_grid(rows, cols):
 
 
 def valid_mask(mfr, lo, hi):
-    """(n,) bool: (P1), lo <= mfr and (hi is None or mfr <= hi), inclusive.
-    mfr (n,) float64 [Hz]."""
+    """(n,) bool: (P1), mfr > 0 and lo <= mfr and (hi is None or mfr <= hi),
+    the band inclusive (amendment 2, D-261: a silent electrode is never
+    valid, whatever lo). mfr (n,) float64 [Hz]."""
     mfr = np.asarray(mfr, dtype=np.float64)
     if mfr.ndim != 1:
         raise ValueError("mfr must be 1-D, got shape %s" % (mfr.shape,))
-    ok = mfr >= lo
+    ok = (mfr > 0.0) & (mfr >= lo)
     if hi is not None:
         ok &= mfr <= hi
     return ok

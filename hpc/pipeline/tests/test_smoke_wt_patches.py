@@ -397,6 +397,21 @@ def test_edge_cases():
     sel, info = wp.select_patches(np.arange(9), rr.ravel(), cc.ravel(),
                                   np.linspace(1.0, 2.0, 9), LO, None)
     assert len(sel) == 1 and info["n_eligible"] == 1
+    # amendment 2: lo = 0, a zero-rate electrode is not valid, no raise, its
+    # blocks are not candidates
+    r5, c5 = np.meshgrid(np.arange(5), np.arange(5), indexing="ij")
+    r5, c5 = r5.ravel(), c5.ravel()
+    mfr = np.exp(rng.normal(0, 0.3, 25))
+    mfr[12] = 0.0  # the centre belongs to every 3x3 block
+    assert list(wp.valid_mask(np.array([0.0, 1e-9, 1.0]), 0.0, None)) == \
+        [False, True, True]
+    sel, info = wp.select_patches(np.arange(25), r5, c5, mfr, 0.0, None)
+    assert info["n_valid"] == 24 and info["n_candidates"] == 0 and sel == []
+    mfr[12] = 1.0
+    mfr[0] = 0.0  # a corner: only block (0, 0) is lost
+    sel, info = wp.select_patches(np.arange(25), r5, c5, mfr, 0.0, None)
+    assert info["n_valid"] == 24 and info["n_candidates"] == 8
+    assert all(0 not in s.members for s in sel)
     # side = 2 works
     sel, info = wp.select_patches(np.arange(9), rr.ravel(), cc.ravel(),
                                   np.full(9, 1.0), LO, None, n_patches=4, side=2)
