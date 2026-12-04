@@ -458,7 +458,7 @@ renamed (an npz to `<base>.tmp.npz`, amendment 3). Pure ASCII, LF only (the clus
 
 | Block | Status |
 |---|---|
-| L0 | implemented: test_smoke_look_submit 6 of 6 pass; mutations (no dependency, block shards, a wrong flag) each caught [SANDBOX 2026-12-04] |
-| L1 | implemented (b026d43): test_smoke_look_sample 9 pass, 2 skip on the fixture; seven mutations caught [the implementer's report]; gate passed |
-| L2 | implemented (f21688c, amendments 1-2): test_smoke_look_vectors 11 pass, 1 skip; mutations caught [the implementer's report]; gate passed |
-| L3 | implemented (80961ee, amendments 1-2): test_smoke_look_figures 7 pass, 1 skip, no test double once L2 is merged [SANDBOX 2026-12-04, merged tree]; gate passed |
+| L0 | implemented (f61e73a, ba922d0): test_smoke_look_submit 6 of 6; final checks as L1; on davinci --inspect and --dry-run clean (2026-12-04 10:51, 11:25) |
+| L1 | implemented (53bdfc2, amendment 3): test_smoke_look_sample 10 pass, 2 skip; final checks 2026-12-04_1036 (full) and 2026-12-04_1121 (incremental): PASS WITH ISSUES, no BLOCKER or MAJOR |
+| L2 | implemented (855abce, amendments 1-3): test_smoke_look_vectors 11 pass, 1 skip; final checks as L1 |
+| L3 | implemented (80961ee, amendments 1-2): test_smoke_look_figures 7 pass, 1 skip, no test double; final checks as L1 |
