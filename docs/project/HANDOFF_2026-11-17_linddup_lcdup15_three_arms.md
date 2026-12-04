@@ -33,6 +33,7 @@ Tags: `[LOG D-nnn]` the decision log on `main`; `[CODE SBI@ee8b382 file]` read i
 | 2026-12-04 | v27. `[CLUSTER, the user's paste of 10:04]`: the sampling `2111524` refused on the rebuild oracle (member seed 1: 0.00302 nats, mean 1.28e-05, against 0.002), EVAL JOB EXIT 3; the report dropped. D-253: `oracle_tol` 0.01 nats (`sci/tool` ee8202e); R1-R3 in sec. 9 resubmit. Also D-252 (a first look at A1 on the recordings, parameter sets for the ANN): being built on `sci/linddup`; see sec. 9. |
 | 2026-12-04 | v28. Sec. 9, new subsection "The first look at A1 on the recordings (D-252)": the branch `sci/linddup` (spec `specs/LINDDUP_FIRST_LOOK.md`; contract 886db95, the launcher L0 f61e73a, pushed), the folder `~/SBI_look`, the read-only `--inspect` (L1-L2); the sampling, the vectors and the figures being written (blocks L1-L3). |
 | 2026-12-04 | v29. `[CLUSTER, the user's paste of 10:51]`: the evaluation's second sampling refused too (member seed 9, 0.0102 nats, mean 1.36e-05); `oracle_tol` 0.1 (D-253 amended, `sci/tool` 021f9ec); R1-R3 again (pass: 021f9ec). The first look's `--inspect`: cls 0 = control (17 wells, 918 windows), cls 1 = pathological (13, 702); 54 windows per well; so `--control-cls 0`. |
+| 2026-12-04 | v30. The first look (D-252): blocks L1-L3 merged after amendments 1-3 (D-254); the final check of 4ba4202 PASS WITH ISSUES (3 MINOR, 5 NOTE; `specs/test_reports/2026-12-04_1036_full.md` on `sci/linddup`, the tester's tests on `tester/2026-12-04_1036`), its fixes merged (85e21f2), a second check of them running; LK1-LK3 in sec. 9. |
 
 ## 1. The task
 
@@ -323,6 +324,24 @@ cd ~/SBI_tool && git fetch origin && git worktree add -B sci/linddup ~/SBI_look 
 # L2. read-only (sbi_env, login node): the real bank's classes, wells and shards; pass: LOOK INSPECT OK
 cd ~/SBI_look && python3 hpc/pipeline/projects/linddup/first_look/submit_look.py --config /davinci-1/home/ldellamea/runs/linddup/linddup_for_sbi_tool.json --eval-config hpc/pipeline/projects/linddup/linddup_rec_eval.json --look-config hpc/pipeline/projects/linddup/first_look/look_config.json --inspect
 ```
+
+- **State at v30:** L1-L3 merged after amendments 1-3 (D-254) and the final check (PASS WITH ISSUES at 4ba4202; its F1, F3, F4, F6 fixed in 85e21f2, F2/F5 in the spec); a second check of the fixes running. The submission waits for it.
+
+```
+# LK1. pull; pass: 85e21f2 merge block L2 (amendment 3; gate passed) (or later)
+cd ~/SBI_look && git pull --ff-only origin sci/linddup && git log --oneline -1
+
+# LK2. dry run; pass: exit 0, no REFUSE, 5 x "lk_s<k> would be submitted" (ncpus=48:mem=96gb), "lk_finish would be submitted" with depend=afterok:<lk_s0>:...:<lk_s4>, "LOOK DRY RUN: 6 job(s) would be submitted"
+cd ~/SBI_look && python3 hpc/pipeline/projects/linddup/first_look/submit_look.py --config /davinci-1/home/ldellamea/runs/linddup/linddup_for_sbi_tool.json --eval-config hpc/pipeline/projects/linddup/linddup_rec_eval.json --look-config hpc/pipeline/projects/linddup/first_look/look_config.json --control-cls 0 --dry-run 2>&1 | grep -E "REFUSE|would be submitted|depend|DRY RUN"; echo "exit ${PIPESTATUS[0]}"
+
+# LK3. only after the second check and LK2; pass: LOOK SUBMIT OK: 6 job(s) submitted
+cd ~/SBI_look && python3 hpc/pipeline/projects/linddup/first_look/submit_look.py --config /davinci-1/home/ldellamea/runs/linddup/linddup_for_sbi_tool.json --eval-config hpc/pipeline/projects/linddup/linddup_rec_eval.json --look-config hpc/pipeline/projects/linddup/first_look/look_config.json --control-cls 0
+
+# LK4. any time after: the jobs and the pass lines (each log is written by PBS when its job ends)
+qstat -u ldellamea | grep lk_ ; grep -h "LOOK SAMPLE OK\|LOOK VECTORS OK\|LOOK FIGURES OK\|LOOK FINISH OK\|REFUSE\|WARNING\|EVAL JOB EXIT" /davinci-1/home/ldellamea/runs/linddup/first_look/jobs/logs/*.log
+```
+
+- **Outputs:** `first_look/ann/ann_parameter_sets.csv` (and `.json`, strict JSON) -- per well J and S, the 14 physical values, the 37-D `theta` and `params`, control rows flagged; `ann/posterior_wells.csv`; `figures/look_emb_pca`, `look_posteriors_wells`, `look_vectors_by_condition` (png and pdf) and `FIGURES.md`.
 
 ### Still open
 
