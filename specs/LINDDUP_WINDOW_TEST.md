@@ -454,7 +454,7 @@ W1 and W2 import nothing of each other.
 
 | Block | Status |
 |---|---|
-| W1 | drafted |
-| W2 | drafted |
-| W3 | drafted |
-| W4 | drafted |
+| W1 | implemented, smoke-tested (6 pass, 1 skip); final check PASS (`specs/test_reports/2026-12-04_1914_incremental.md`, after 2026-12-04_1856_full.md PASS WITH ISSUES and amendment 2) |
+| W2 | implemented, smoke-tested (6 pass, 1 skip); final check PASS (as W1) |
+| W3 | implemented, smoke-tested (7 pass, 1 skip; the integration check with the real W1 and W2 included); final check PASS (as W1); not yet run on davinci |
+| W4 | implemented, smoke-tested (6 pass, 1 skip); final check PASS (as W1); the baseline acceptance (760 of 1,620) not yet run on davinci |
