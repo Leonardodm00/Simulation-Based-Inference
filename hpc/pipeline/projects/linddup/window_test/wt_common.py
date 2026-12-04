@@ -1,0 +1,190 @@
+"""LindDUP window test (D-257): the shared helpers -- the configuration, the
+paths, the imports of the extractor and of SBI, atomic writes
+(specs/LINDDUP_WINDOW_TEST.md sec. 4 and 5; written by the orchestrator).
+
+    import wt_common as WC
+    wt = WC.load("wt_config.json")        # every key checked; WtRefuse otherwise
+    WC.use_extractor(sbix_dir)            # the extractor's folders on sys.path
+    ifr = WC.ifr_primitive()              # SBI's compute_ifr_trace, wrapped
+
+Pure ASCII, LF only.
+"""
+
+import json
+import os
+import sys
+import tempfile
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+# <checkout>/hpc/pipeline/projects/linddup/window_test -> <checkout>
+CHECKOUT = os.path.abspath(os.path.join(HERE, "..", "..", "..", "..", ".."))
+FIRST_LOOK = os.path.join(CHECKOUT, "hpc", "pipeline", "projects", "linddup", "first_look")
+EVALUATION = os.path.join(CHECKOUT, "hpc", "pipeline", "evaluation")
+STAGE1 = os.path.join(CHECKOUT, "hpc", "joint", "stage1")
+DSN = os.path.join(CHECKOUT, "hpc", "dsn")
+JOBS_DIR = os.path.join(CHECKOUT, "hpc", "pipeline", "jobs")
+JOB_SCRIPT = os.path.join(EVALUATION, "jobs", "eval_run.pbs")
+
+EXIT_OK, EXIT_ARGS, EXIT_REFUSE = 0, 2, 3
+
+
+class WtRefuse(RuntimeError):
+    """The window test refuses: the message names what is wrong."""
+
+
+def _put_first(path):
+    if path not in sys.path:
+        sys.path.insert(0, path)
+
+
+# ---------------------------------------------------------------- imports
+
+def use_extractor(sbix_dir=None):
+    """Put the extractor checkout's folders on sys.path (its root, extractor/,
+    export_windows/) and SBI_HPC_DIR, if unset, to this checkout's hpc/.
+    sbix_dir None: the environment variable WT_SBIX_DIR.
+    WtRefuse when neither names a folder holding
+    extractor/channel_subset_extraction.py and export_windows/cohort_map.py."""
+    d = sbix_dir or os.environ.get("WT_SBIX_DIR")
+    if not d:
+        raise WtRefuse("no extractor checkout: pass sbix_dir or set WT_SBIX_DIR")
+    d = os.path.abspath(d)
+    need = (os.path.join(d, "extractor", "channel_subset_extraction.py"),
+            os.path.join(d, "export_windows", "cohort_map.py"),
+            os.path.join(d, "cohort_manifest.py"))
+    missing = [p for p in need if not os.path.isfile(p)]
+    if missing:
+        raise WtRefuse("the extractor checkout %s lacks %s (the cohort map, Block 9, is "
+                       "needed)" % (d, ", ".join(os.path.relpath(p, d) for p in missing)))
+    # the extractor finds SBI's DSN tree through SBI_HPC_DIR (its dsn_tree.py;
+    # on davinci env.sh defaults it to the artifacts/sbi_hpc link): unset, it
+    # is this checkout's hpc/, the tree ifr_primitive() uses too
+    os.environ.setdefault("SBI_HPC_DIR", os.path.join(CHECKOUT, "hpc"))
+    for p in (os.path.join(d, "export_windows"), os.path.join(d, "extractor"), d):
+        _put_first(p)
+    return d
+
+
+def use_sbi():
+    """Put SBI's stage-1 (latent_bank), dsn (generate_burst_data), evaluation
+    and first-look folders on sys.path."""
+    for p in (DSN, STAGE1, EVALUATION, FIRST_LOOK):
+        _put_first(p)
+
+
+def ifr_primitive():
+    """f(spike_times, T_rec, w_size, gaussian_window) -> (ifr (K,) float32,
+    fs_ifr): SBI's compute_ifr_trace (hpc/dsn/generate_burst_data.py) with
+    the BurstParams the extractor builds (its _ifr_params: CONTROL_PARAMS
+    with duration_s, w_size and gaussian_window replaced). spike_times: a
+    list of float64 arrays in s; K = int(T_rec / w_size)."""
+    use_sbi()
+    from dataclasses import replace
+    import generate_burst_data as gbd
+
+    def f(spike_times, T_rec, w_size, gaussian_window):
+        params = replace(gbd.CONTROL_PARAMS, duration_s=float(T_rec), w_size=float(w_size),
+                         gaussian_window=float(gaussian_window))
+        return gbd.compute_ifr_trace(list(spike_times), params)
+    return f
+
+
+# ---------------------------------------------------------------- config
+
+_STR = ("base_pipeline_config", "base_look_config", "eval_config", "eval_sim_npz",
+        "baseline_look_root", "raw_root", "recordings_map", "manifest_sha256_prefix", "out_root")
+_INT = ("n_patches", "patch_side", "look_n_shards", "control_cls")
+POOLS = ("R", "E", "N")
+
+
+def _resolve(v):
+    return v.replace("<checkout>", CHECKOUT) if isinstance(v, str) else v
+
+
+def load(path):
+    """The window test's configuration as a dict, every key checked
+    (sec. 4); "<checkout>" replaced by CHECKOUT and recordings_map made
+    absolute (relative to this folder). WtRefuse on a missing key or a
+    wrong type."""
+    with open(path) as fh:
+        d = json.load(fh)
+    for k in _STR:
+        if not isinstance(d.get(k), str) or not d[k]:
+            raise WtRefuse("%s: %s must be a non-empty string" % (path, k))
+        d[k] = _resolve(d[k])
+    for k in _INT:
+        if not isinstance(d.get(k), int) or isinstance(d.get(k), bool):
+            raise WtRefuse("%s: %s must be an integer" % (path, k))
+    if d["n_patches"] < 1 or d["patch_side"] < 1 or d["look_n_shards"] < 1:
+        raise WtRefuse("%s: n_patches, patch_side and look_n_shards must be >= 1" % path)
+    if not os.path.isabs(d["recordings_map"]):
+        d["recordings_map"] = os.path.join(HERE, d["recordings_map"])
+    v = d.get("variants")
+    if not isinstance(v, dict) or not v:
+        raise WtRefuse("%s: variants must be a non-empty object" % path)
+    for name, spec in v.items():
+        if not name.replace("_", "").isalnum():
+            raise WtRefuse("%s: variant name %r: letters, digits and _ only" % (path, name))
+        if not isinstance(spec, dict) or spec.get("pool") not in POOLS:
+            raise WtRefuse("%s: variant %s: pool must be one of %s" % (path, name, POOLS))
+        s = spec.get("scale")
+        if isinstance(s, bool) or not isinstance(s, (int, float)) or not s > 0:
+            raise WtRefuse("%s: variant %s: scale must be a positive number" % (path, name))
+    lv = d.get("look_variants")
+    if not isinstance(lv, list) or not lv or any(x not in v for x in lv):
+        raise WtRefuse("%s: look_variants must be a non-empty list of variants" % path)
+    ax = d.get("readable_axes")
+    if not isinstance(ax, list) or not ax or not all(isinstance(a, str) for a in ax):
+        raise WtRefuse("%s: readable_axes must be a non-empty list of names" % path)
+    jb = (d.get("jobs") or {}).get("bank")
+    if not isinstance(jb, dict) or not all(k in jb for k in ("queue", "ncpus", "mem", "walltime")):
+        raise WtRefuse("%s: jobs.bank needs queue, ncpus, mem and walltime" % path)
+    d["_path"] = os.path.abspath(path)
+    return d
+
+
+def out_paths(wt):
+    """The folders and files under out_root (not created here)."""
+    r = wt["out_root"]
+    return {"banks": os.path.join(r, "banks"), "configs": os.path.join(r, "configs"),
+            "looks": os.path.join(r, "looks"), "compare": os.path.join(r, "compare"),
+            "jobs": os.path.join(r, "jobs"), "patches": os.path.join(r, "patches.csv"),
+            "windows": os.path.join(r, "windows.csv"),
+            "report": os.path.join(r, "bank_report.json")}
+
+
+def variant_paths(wt, v):
+    """For variant v: its banks_root, its real shard, its sim link, its two
+    configs and its look's out_root."""
+    p = out_paths(wt)
+    root = os.path.join(p["banks"], v)
+    return {"banks_root": root,
+            "real_shard": os.path.join(root, "linddup_real", "shard_0000.npz"),
+            "sim_link": os.path.join(root, "linddup_sim"),
+            "pipeline_config": os.path.join(p["configs"], v, "linddup.json"),
+            "look_config": os.path.join(p["configs"], v, "look_config.json"),
+            "look_root": os.path.join(p["looks"], v)}
+
+
+# ---------------------------------------------------------------- writes
+
+def _atomic(path, write):
+    d = os.path.dirname(os.path.abspath(path))
+    os.makedirs(d, exist_ok=True)
+    fd, tmp = tempfile.mkstemp(prefix=".wt_", dir=d)
+    try:
+        with os.fdopen(fd, "w") as fh:
+            write(fh)
+        os.replace(tmp, path)
+    except BaseException:
+        if os.path.exists(tmp):
+            os.unlink(tmp)
+        raise
+
+
+def write_text_atomic(path, text):
+    _atomic(path, lambda fh: fh.write(text))
+
+
+def write_json_atomic(path, obj):
+    _atomic(path, lambda fh: fh.write(json.dumps(obj, indent=2, sort_keys=True) + "\n"))

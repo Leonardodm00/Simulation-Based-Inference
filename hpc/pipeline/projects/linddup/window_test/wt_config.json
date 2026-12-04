@@ -1,0 +1,32 @@
+{
+  "_comment": "LindDUP window test (D-257): specs/LINDDUP_WINDOW_TEST.md sec. 4 on branch sci/window_test. Read by wt_common.load; a key starting with '_' documents the key after it; '<checkout>' is the SBI checkout the code runs from.",
+  "_base_pipeline_config": "The pipeline config the first look ran with (its provenance json, 2026-12-04).",
+  "base_pipeline_config": "/davinci-1/home/ldellamea/runs/linddup/linddup_for_sbi_tool.json",
+  "base_look_config": "<checkout>/hpc/pipeline/projects/linddup/first_look/look_config.json",
+  "eval_config": "<checkout>/hpc/pipeline/projects/linddup/linddup_rec_eval.json",
+  "_eval_sim_npz": "The evaluation's simulated-side samples (ev_rec_sample: <out_root>/samples/<stem>_sim.npz, stem A1_A1) [to verify on davinci].",
+  "eval_sim_npz": "/davinci-1/home/ldellamea/runs/linddup/evaluation_rec/samples/A1_A1_sim.npz",
+  "baseline_look_root": "/davinci-1/home/ldellamea/runs/linddup/first_look",
+  "raw_root": "/davinci-1/home/ldellamea/ANN/Astro-Neuron-Network/hpc/Phenomenological_finalv1/LindaColloDUP",
+  "recordings_map": "linddup_recordings_map.csv",
+  "manifest_sha256_prefix": "c925c5106137fe82",
+  "out_root": "/davinci-1/home/ldellamea/runs/linddup/window_test",
+  "n_patches": 3,
+  "patch_side": 3,
+  "_variants": "(W6)-(W9): R the reference pooling, E equalised, N normalised (for a retraining), R x 0.5 and R x 2 the scale test.",
+  "variants": {
+    "R": {"pool": "R", "scale": 1.0},
+    "E": {"pool": "E", "scale": 1.0},
+    "N": {"pool": "N", "scale": 1.0},
+    "R_x0p5": {"pool": "R", "scale": 0.5},
+    "R_x2": {"pool": "R", "scale": 2.0}
+  },
+  "look_variants": ["R", "E", "R_x0p5", "R_x2"],
+  "look_n_shards": 2,
+  "_readable_axes": "(C3): the axes with contraction 0.62-0.79 on held-out simulations (REC_REPORT.md, 2026-12-04).",
+  "readable_axes": ["Sigma", "tauA", "Omega_d", "g_ampa", "g_nmda", "delta_gA"],
+  "control_cls": 0,
+  "jobs": {
+    "bank": {"queue": "intel", "ncpus": 48, "mem": "96gb", "walltime": "06:00:00"}
+  }
+}
