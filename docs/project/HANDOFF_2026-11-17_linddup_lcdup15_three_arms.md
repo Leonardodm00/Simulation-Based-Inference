@@ -28,6 +28,7 @@ Tags: `[LOG D-nnn]` the decision log on `main`; `[CODE SBI@ee8b382 file]` read i
 | 2026-11-30 | v22. M7 `[CLUSTER, the user's paste of 2026-11-30 14:50]`: at the new chain's first ticks (2026-11-29 10:05-10:06) both stops acted. A2: members 1 and 3 had ended with their records during the 20 h pause and were kept (member 2 had ended on 2026-11-28), member 4's job 2105304 deleted (exit 271), so ok 3, killed 1, cancelled 6. A5: members 1-3 deleted (exit 271), ok 0, killed 3, cancelled 7. Both stages `done`, "stopped by hand"; no ensemble. A1 on the stages' share: 432 cores in 9 jobs; rounds 6-10 took about 27.5 h (about 5.5 h a round); round 10 complete 2026-11-30 13:32 (150 trials ok, none failed), round 11 of 20 submitted at 13:34 (9 running, 1 waiting). The chain: 2105332 R, successor 2105554 H. |
 | 2026-12-03 | v23. `[CLUSTER, the user's paste of 2026-12-03 13:01]`: A1's search done 2026-12-03 03:55 (`tune_joint_linddup/A1/S-A1/SEARCH_COMPLETE.json`); its best fit started at once, members 1-9 submitted at 03:55 (2110531-2110539, 432 cores; member 10 waits for a slot, the cap 440 holding 9 of 48); the chain healthy (2107267 R, successor 2110809 H). A2's and A5's best fits stay stopped. |
 | 2026-12-04 | v24. The LindDUP run is done `[CLUSTER, the user's paste of 2026-12-04 09:07]`: PIPELINE DONE 2026-12-04 05:51 (the chain ended on purpose, exit 0; no job left). A1's best fit complete: finalist 8c07ad448fc3 (search nll -5.082, round 16 of 20), M=10 members, L from -6.264 to -6.055 nats/row (mean -6.149), ensemble L_bar -7.156 nats/row (`runs/linddup/A1/linddup_best/BEST_FIT_COMPLETE.json`); members 1-9 took about 12-14 h, member 10 about 14 h alone. A2's and A5's best fits stopped (D-185); the real bank's controls still open (D-171). |
+| 2026-12-04 | v25. D-251: A1's ensemble is evaluated with the tool's evaluation for recordings (`sci/tool`, SBI blocks 33-38): `projects/linddup/linddup_rec_eval.json` written and pushed on `sci/tool` 19600aa; the davinci procedure E1-E6 in sec. 9 (a second checkout `~/SBI_tool`; the jobs' checkout set through a copy of the run's `linddup.json`). Checked `[SANDBOX 2026-12-04]`: the file loads; on a fake LindDUP tree the plan finds A1:A1, names A2 and A5 not complete, and the dry run would submit 2 jobs, exit 0; `test_smoke_rec_plan` 6/6, `test_smoke_rec_jobs` 4/4. |
 
 ## 1. The task
 
@@ -250,6 +251,37 @@ The order of the stages, and what to expect at each:
 - **On davinci:** the run sheet's M1 (stop the chain), M2 (pull, the code check), M3 (the suites), M4 (the two requests), M5 (the dry run with `--accept-config-change`), M6 (the submission), M7 (the log's lines: per arm `stop requested`, the deletions, `BEST FIT STOPPED ... killed 3, cancelled 7`, `done: stopped by hand`).
 - **The check and the run (v20):** the independent check of the build passed with issues; the fix round (D-196: a stop request follows its finalist through a set-aside; the stop's reason only for an accepted deletion) is on `sci/pipeline` a9750b4. On davinci M3 and M4 ran (the pastes of 15:02 and 15:18); M5-M7 next. [updated 2026-11-29] M5 clean and M6 submitted at 10:05 (job 2105331.pbsserver01); M7 next. [updated 2026-11-30] M7: both best fits stopped at the first ticks (A2 ok 3, killed 1, cancelled 6; A5 ok 0, killed 3, cancelled 7); A1 at 9 jobs of 48, round 11 of 20 on 2026-11-30. [updated 2026-12-03] A1's search done 2026-12-03 03:55; its best fit running, members 1-9 at once, member 10 waiting. [updated 2026-12-04] PIPELINE DONE 2026-12-04 05:51: A1's ensemble of 10 members, L_bar -7.156 nats/row (members -6.264 to -6.055).
 - **Expected pace:** with 9 slots a round of 10 trials takes about two trial durations (about 7 h at 3.0-3.6 h a trial) instead of about 13.5 h `[own arithmetic on the paste of 13:09]`.
+
+### The evaluation of A1 (2026-12-04, D-251; `[CODE SBI sci/tool@19600aa]`)
+
+- **What:** the tool's evaluation for recordings (SBI `specs/SPEC.md` on `sci/tool`, sec. 2.6 and blocks 33-38) on the LindDUP run: A1's ensemble (A2 and A5 named as not complete). On the held-out simulations: the NLL on every row, HPD coverage for the ensemble and each member, SBC and TARP over one row per network, recovery and contraction, the edge rows apart; on the real bank's windows: A1's posteriors (descriptive) and the per-window gate. No L-C2ST (D-163 (2)). The file: `hpc/pipeline/projects/linddup/linddup_rec_eval.json` (one draw row per network; sampling at 48 cores, 200 GB, 48 h; out_root `/davinci-1/home/ldellamea/runs/linddup/evaluation_rec`).
+- **Why a configuration copy:** the evaluation's jobs run the code of the project file's `paths.sbi_dir`; LindDUP's names `~/SBI` (on `sci/pipeline`, without the evaluation's files), so the launcher is given a copy with `sbi_dir` = `~/SBI_tool`. The members' model code is the same on both branches (`sci/tool` adds only `hpc/pipeline/evaluation/` files, `[CODE]` git diff from 23c17ad), and the sampler's rebuild oracle refuses a member that does not reproduce its own per-row NLL.
+- **On davinci, one line at a time:**
+
+```
+# E1. sci/tool beside ~/SBI (a clone, or a pull if it exists); pass: 19600aa projects/linddup: linddup_rec_eval.json ... (or later)
+cd ~ && { module load proxy 2>/dev/null || true; } && if [ -d ~/SBI_tool ]; then git -C ~/SBI_tool pull --ff-only origin sci/tool; else git clone --branch sci/tool "$(git -C ~/SBI remote get-url origin)" ~/SBI_tool; fi && git -C ~/SBI_tool log --oneline -1
+
+# E2. the tool's static checks (seconds); pass: "1 of 1 checks pass", twice
+cd ~/SBI_tool && eval "$(conda shell.bash hook)" && conda activate sbi_env && python3 hpc/pipeline/tests/test_smoke_rec_jobs.py test_r38d_static 2>&1 | tail -1; python3 hpc/pipeline/tests/test_smoke_evaluation.py test_e22b_job_script 2>&1 | tail -1
+
+# E3. the run's configuration with the jobs' checkout ~/SBI_tool (one file beside the run's outputs); pass: sbi_dir /davinci-1/home/ldellamea/SBI_tool -> ...
+python3 -c "import json; s='/davinci-1/home/ldellamea/SBI/hpc/pipeline/projects/linddup/linddup.json'; o='/davinci-1/home/ldellamea/runs/linddup/linddup_for_sbi_tool.json'; d=json.load(open(s)); d['paths']['sbi_dir']='/davinci-1/home/ldellamea/SBI_tool'; json.dump(d, open(o, 'w'), indent=2); print('sbi_dir', json.load(open(o))['paths']['sbi_dir'], '->', o)"
+
+# E4. the dry run (submits nothing); pass: exit 0, no REFUSE or ABORT; "not complete: A2 ..." and "not complete: A5 ...";
+#     "sample:A1:A1 would be submitted" (ncpus=48:mem=200gb, walltime=48:00:00, command .../SBI_tool/hpc/pipeline/evaluation/ev_rec_sample.py);
+#     "report would be submitted" with "-W depend=afterok:<sample_A1_A1>"; "REC EVAL DRY RUN: 2 job(s) would be submitted, 0 done, 0 live; nothing written"
+cd ~/SBI_tool && bash hpc/pipeline/evaluation/submit_rec_eval.sh --config /davinci-1/home/ldellamea/runs/linddup/linddup_for_sbi_tool.json --eval-config hpc/pipeline/projects/linddup/linddup_rec_eval.json --dry-run 2>&1 | grep -E "REFUSE|ABORT|would be submitted|command:|depend|not complete|DRY RUN"; echo "exit ${PIPESTATUS[0]}"
+
+# E5. the submission, only on that dry run; pass: REC EVAL SUBMIT OK: 2 job(s) submitted, 0 done, 0 live
+cd ~/SBI_tool && bash hpc/pipeline/evaluation/submit_rec_eval.sh --config /davinci-1/home/ldellamea/runs/linddup/linddup_for_sbi_tool.json --eval-config hpc/pipeline/projects/linddup/linddup_rec_eval.json
+
+# E6. any time: the jobs and their pass lines; each log ends "EVAL JOB EXIT: 0"; the sampling's "REC SAMPLE OK: A1_A1 ...",
+#     the report's "REC METRICS OK", "REC FIGURES OK: <m> figure(s)", "REC REPORT OK"
+qstat -u ldellamea | grep er_ ; grep -h "REC SAMPLE OK\|REC METRICS OK\|REC FIGURES OK\|REC REPORT OK\|REFUSE\|EVAL JOB EXIT" /davinci-1/home/ldellamea/runs/linddup/evaluation_rec/jobs/logs/*.log
+```
+
+- **After it:** the report `REC_REPORT.md` and the figures under the out_root; then the members' row-by-row disagreement, computed by a standalone script from the sampling's files (D-251 (1)), to be written.
 
 ### Still open
 

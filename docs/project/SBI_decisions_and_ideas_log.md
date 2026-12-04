@@ -3449,7 +3449,7 @@ Ideas:
 - **What it implies:** no L-C2ST in this evaluation (D-163 (2): wave 2); on held-out simulations the NLL on every row, HPD coverage for the ensemble and each member, SBC and TARP over one row per network, recovery and contraction, the edge rows apart; on the real bank's windows A1's posteriors (descriptive) and the per-window gate, which bears on the bad control wells (D-171). A2 and A5 enter as "not complete" (their best fits stopped, D-185).
 - **What it does not decide:** how the gate's flags on the control wells are read (D-161's open reading, Q-R1 closed by D-172 as "reported without a verdict"); the synthetic validation's date; wave 2.
 - **Sources:** `[user]` 2026-12-04; `[CODE SBI sci/tool a6a4e90]` `hpc/pipeline/evaluation/ev_rec_plan.py` (a recorded project's ensembles, the real bank always read), README "the evaluation of a recorded project".
-- **Status:** active; the evaluation file being written.
+- **Status:** active; `linddup_rec_eval.json` on `sci/tool` 19600aa; checked `[SANDBOX 2026-12-04]` (it loads; on a fake LindDUP tree the plan finds A1:A1 and the dry run would submit 2 jobs, exit 0); the davinci procedure E1-E6 in the LindDUP handoff (v25), not run yet. The jobs run the code of `paths.sbi_dir`, so the launcher takes a copy of the run's `linddup.json` with `sbi_dir` = `~/SBI_tool`. [updated 2026-12-04]
 
 ## Ideas
 
