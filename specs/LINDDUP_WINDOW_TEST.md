@@ -2,6 +2,7 @@
 
 | Date | Change |
 |---|---|
+| 2026-12-04 | amendment 1 (D-260, `[orchestrator]`): Block W2's oracle (c) corrected (x^E changes by mbar'/mbar when one electrode is doubled; x^N is the invariant), found by W2's implementer and checked by the orchestrator; the length of pool_windows' info arrays stated (every window start). Blocks affected: W2 (its test), W3 (consumes the info). |
 | 2026-12-04 | v1, the contract of wave 1 (blocks W1-W4), written by the commentary chat (orchestrator) after the user's approval of 18:41 ("GO on. These are simple things use sonnet agents"): the rule, the mathematics, the files and the oracles. Implementers and final check on Sonnet at the user's request (D-259). |
 
 Branch `sci/window_test` of the SBI repository, from `sci/linddup` 52ee89f
@@ -291,10 +292,13 @@ W1 and W2 import nothing of each other.
     `compute_ifr_trace` on one electrode at a time (imported through
     `wt_common.ifr_primitive()`), never copied.
   - `window_starts(K, W)` -> list of int: (W3).
-  - `pool_windows(counts, smoothed, W, pool)` -> (x (n_win, W) float32,
-    info dict of (n_win,) arrays `start`, `mbar`, `n_fired`, `kept`
-    bool): pool in {"R", "E", "N"}: (W4)-(W8); a window with n_fired 0 is
-    not in x (kept False). `mbar` in spikes per bin.
+  - `pool_windows(counts, smoothed, W, pool)` -> (x (n_kept, W) float32,
+    info dict of (n_all,) arrays over every window start of (W3), in start
+    order -- `start` int64, `mbar` float64, `n_fired` int64, `kept` bool):
+    pool in {"R", "E", "N"}: (W4)-(W8); x holds the kept windows only
+    (n_fired > 0), in start order, so x[i] is the i-th start with kept
+    True [amendment 1, D-260: the arrays' length stated]. `mbar` in
+    spikes per bin.
   - `patch_windows(spike_times, T_rec, w_size, gaussian_window, W,
     variants)` -> dict variant -> (x float32, info): every variant of
     the config ({"pool", "scale"}), x = scale * pool, the same kept
@@ -308,9 +312,11 @@ W1 and W2 import nothing of each other.
   the same members cut at the same windows (`channel_subset_extraction`
   from the extractor checkout), max |diff| <= 1e-5 * max(x^R) (float32
   rounding of the two paths); (b) known answer: nine identical spike
-  trains give x^E = x^R and x^N = x^R / mbar; (c) invariance: repeating
-  every spike of one electrode (its counts doubled exactly) changes x^R
-  and leaves x^E unchanged (to float32 rounding); (d) levels: with h = ceil(4 sigma_sm / Delta_t) (gaussian_filter1d's
+  trains give x^E = x^R and x^N = x^R / mbar; (c) invariance [amendment 1, D-260]: repeating
+  every spike of one electrode (its counts doubled exactly) changes x^R,
+  leaves x^N unchanged, and changes x^E only by the factor mbar'_j / mbar_j
+  (mbar_j averages all nine electrodes, so it moves with the doubled one):
+  x^E_j / mbar_j is unchanged (to float32 rounding); (d) levels: with h = ceil(4 sigma_sm / Delta_t) (gaussian_filter1d's
   truncation, 4.0 standard deviations) and B_{e,j} the spikes of e in
   the bins within h of either end of window j (inside or outside it),
   |mean_i x^R_j[i] - mbar_j| <= (1/9) sum_e B_{e,j} / W and
