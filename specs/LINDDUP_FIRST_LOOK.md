@@ -453,6 +453,6 @@ renamed. Pure ASCII, LF only (the cluster's rule).
 | Block | Status |
 |---|---|
 | L0 | implemented: test_smoke_look_submit 6 of 6 pass; mutations (no dependency, block shards, a wrong flag) each caught [SANDBOX 2026-12-04] |
-| L1 | drafted |
-| L2 | drafted |
-| L3 | drafted |
+| L1 | implemented (b026d43): test_smoke_look_sample 9 pass, 2 skip on the fixture; seven mutations caught [the implementer's report]; gate passed |
+| L2 | implemented (f21688c, amendments 1-2): test_smoke_look_vectors 11 pass, 1 skip; mutations caught [the implementer's report]; gate passed |
+| L3 | implemented (80961ee, amendments 1-2): test_smoke_look_figures 7 pass, 1 skip, no test double once L2 is merged [SANDBOX 2026-12-04, merged tree]; gate passed |
