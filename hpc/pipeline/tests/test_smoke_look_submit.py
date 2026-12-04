@@ -71,7 +71,7 @@ def _args(F, look):
 
 def test_config_loads_and_refuses():
     c = LC.load()
-    assert c["ensemble"] == "A1:A1" and c["n_shards"] == 5 and c["oracle_tol"] == 0.01
+    assert c["ensemble"] == "A1:A1" and c["n_shards"] == 5 and c["oracle_tol"] == 0.1
     assert c["jobs"]["sample"]["ncpus"] * c["n_shards"] + c["jobs"]["finish"]["ncpus"] <= 250
     for over, word in ((dict(candidates_per_window=2000), "exceeds n_post"),
                        (dict(n_shards=0), "n_shards"), (dict(oracle_tol=0), "oracle_tol"),
