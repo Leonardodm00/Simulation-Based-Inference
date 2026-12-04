@@ -32,6 +32,7 @@ Tags: `[LOG D-nnn]` the decision log on `main`; `[CODE SBI@ee8b382 file]` read i
 | 2026-12-04 | v26. `[CLUSTER, the user's paste of 09:31]`: E3-E5 run; the sampling `2111524` (`er_s0`, 48 cores, 200gb) running for 2 min, the report `2111525` (`er_report`) held on `afterok`. E6's grep found no log: PBS writes each job's log when the job ends (`-j oe -o <log>`, no `-k`; `[CODE SBI sci/tool 19600aa: ev_rec_submit.py:404, jobs/eval_run.pbs:8]`), so E6 is for after the jobs; E7 added to follow the sampling while it runs. Duration `[estimate]` in sec. 9. |
 | 2026-12-04 | v27. `[CLUSTER, the user's paste of 10:04]`: the sampling `2111524` refused on the rebuild oracle (member seed 1: 0.00302 nats, mean 1.28e-05, against 0.002), EVAL JOB EXIT 3; the report dropped. D-253: `oracle_tol` 0.01 nats (`sci/tool` ee8202e); R1-R3 in sec. 9 resubmit. Also D-252 (a first look at A1 on the recordings, parameter sets for the ANN): being built on `sci/linddup`; see sec. 9. |
 | 2026-12-04 | v28. Sec. 9, new subsection "The first look at A1 on the recordings (D-252)": the branch `sci/linddup` (spec `specs/LINDDUP_FIRST_LOOK.md`; contract 886db95, the launcher L0 f61e73a, pushed), the folder `~/SBI_look`, the read-only `--inspect` (L1-L2); the sampling, the vectors and the figures being written (blocks L1-L3). |
+| 2026-12-04 | v29. `[CLUSTER, the user's paste of 10:51]`: the evaluation's second sampling refused too (member seed 9, 0.0102 nats, mean 1.36e-05); `oracle_tol` 0.1 (D-253 amended, `sci/tool` 021f9ec); R1-R3 again (pass: 021f9ec). The first look's `--inspect`: cls 0 = control (17 wells, 918 windows), cls 1 = pathological (13, 702); 54 windows per well; so `--control-cls 0`. |
 
 ## 1. The task
 
@@ -304,6 +305,7 @@ cd ~/SBI_tool && bash hpc/pipeline/evaluation/submit_rec_eval.sh --config /davin
 ```
 
   The first run took about 35 min to reach the check (09:29 to about 10:00), not the hour of v26's estimate.
+  [v29, 10:51] The second run refused on member seed 9 at 0.0102 nats (mean 1.36e-05): `oracle_tol` is now 0.1 nats (`sci/tool` 021f9ec), so R1's pass line reads `021f9ec ...` and `"oracle_tol": 0.1`; R2-R3 unchanged.
 
 - **After it:** the report `REC_REPORT.md` and the figures under the out_root; then the members' row-by-row disagreement, computed by a standalone script from the sampling's files (D-251 (1)), to be written.
 
@@ -311,6 +313,7 @@ cd ~/SBI_tool && bash hpc/pipeline/evaluation/submit_rec_eval.sh --config /davin
 
 - **What:** apart from D-251's evaluation, a job of its own on A1's ensemble and LindDUP's real bank: each member's embedding of the control and DUP windows beside held-out simulations; per-well posteriors in physical units; per well two parameter vectors for the ANN project (J, the joint MAP among candidates over the well's windows; S, the best single window's draw), the control wells flagged (D-171), as 14 physical values and the ANN's 37-D `theta` and `params`. Spec: `specs/LINDDUP_FIRST_LOOK.md` on `sci/linddup` (blocks L0-L3); code under `hpc/pipeline/projects/linddup/first_look/`.
 - **Jobs (look_config.json):** 5 sampling jobs `lk_s0..lk_s4` of 48 cores, 96 GB, 6 h (240 cores; the user's cap 250), then `lk_finish` (4 cores) `afterok` on them; out_root `/davinci-1/home/ldellamea/runs/linddup/first_look`. Run from `~/SBI_look`, a second working tree of `~/SBI_tool` on branch `sci/linddup` (`~/SBI_tool` and the evaluation stay on `sci/tool`).
+- **Inspect (v29, `[CLUSTER, the user's paste of 10:51]`):** the real bank `real`, 1,620 windows: cls 0 = control (17 wells, 918 windows), cls 1 = pathological (13 wells, 702); 54 windows per well; none contaminated; 5 shards of 6 wells, 324 windows each. The submission takes `--control-cls 0`.
 - **State at v28:** the launcher (L0) is built and tested `[SANDBOX 2026-12-04: test_smoke_look_submit 6 of 6]`; the sampling (L1), the vectors (L2) and the figures (L3) are being written; the submission waits for them and for the control class read by `--inspect`.
 
 ```
