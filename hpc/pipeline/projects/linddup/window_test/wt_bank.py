@@ -466,6 +466,8 @@ def submit(wt, dry_run=False, out=print, ncpus=None, wells=None, check_against=N
     """Submits the build as one job (or prints the qsub line); returns the
     exit code."""
     base = _read_json(wt["base_pipeline_config"], "the base pipeline config")
+    # a stale extractor checkout is refused here, on the login node, not by the job
+    WC.use_extractor(_extractor_dir(base))
     env = _need(base, "envs.extract", wt["base_pipeline_config"])
     work_root = _need(base, "paths.work_root", wt["base_pipeline_config"])
     j = wt["jobs"]["bank"]

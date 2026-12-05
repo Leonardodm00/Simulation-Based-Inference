@@ -2,6 +2,7 @@
 
 | Date | Change |
 |---|---|
+| 2026-12-05 | amendment 5, after the first davinci run of W3 (job 2113161, 2026-12-05): the job loaded every well and then failed on `bank_export.extraction_provenance`, absent from davinci's Sbi-extractor checkout (older than Block 12, 0b75089, 2026-12-01). wt_common's `use_extractor` now checks every extractor name W3 calls (`EXTRACTOR_API`) and refuses, naming the missing ones; W3's `--submit` (and `--dry-run`) calls it on the login node before writing or submitting anything; oracle (h) added to W3's test. Plumbing only. |
 | 2026-12-04 | amendment 4, after the final checks of wave 2 (SBI `specs/test_reports/2026-12-04_1944_incremental.md`, PASS WITH ISSUES; Sbi-extractor's of Block 13, PASS WITH ISSUES): `--seeds` with a repeated seed refused (W5); `retrain.new_tag` restricted to letters, digits and _ (wt_common); sec. 3's scale_convention line brought in line with amendment 3. Plumbing only. |
 | 2026-12-04 | wave 2, the contract (D-262, approved 19:33, 10 members): sec. 9 (the retraining), Block W5 (`wt_retrain.py`), amendment 3 (W3: each variant's scale_convention), `sci/device` merged (3fdbd9c); the simulated bank's pooling is Sbi-extractor's Block 13 (branch `sci/pooling`). |
 | 2026-12-04 | amendment 2 (D-261, `[orchestrator]`), after the final check `specs/test_reports/2026-12-04_1856_full.md` (PASS WITH ISSUES; F1-F3 MINOR/NOTE, S1-S6): (P1) excludes a zero-rate electrode; a ValueError of W1/W2 in W3 is a refusal; the sidecar's windows text from the config; W4 refuses a non-finite posterior median and reports the wells used; oracle (d)'s h is scipy's kernel radius; the condition labels; look_n_shards 1. Blocks affected: W1, W3, W4. |
@@ -358,7 +359,11 @@ W1 and W2 import nothing of each other.
   argv file, `hpc/pipeline/evaluation/jobs/eval_run.pbs`, the pipeline
   config's `envs.extract`, resources `jobs.bank`; `--dry-run` prints the
   qsub line only). `main(argv=None) -> int`; `build(wt, ncpus, wells=None,
-  check_against=None, log=print) -> dict` (the report).
+  check_against=None, log=print) -> dict` (the report). [amendment 5]
+  `--submit` and `build` first load the extractor through
+  `wt_common.use_extractor`, which refuses a checkout lacking any name of
+  `wt_common.EXTRACTOR_API` (the names W3 calls; Block 12 of Sbi-extractor
+  or later): a stale checkout is refused at the dry run, not by the job.
 - Steps: (1) read the base pipeline config, the manifest (digest prefix
   checked), the cohort map, the recordings map; refuse a well of the
   included set without a row in the recordings map, or whose raw folder
@@ -587,4 +592,5 @@ the DSN term alone; A1's finalist trains the NPE term `[reasoning: arm A1]`.
 | W3 | implemented, smoke-tested (7 pass, 1 skip; the integration check with the real W1 and W2 included); final check PASS (as W1); not yet run on davinci |
 | W4 | implemented, smoke-tested (6 pass, 1 skip); final check PASS (as W1); the baseline acceptance (760 of 1,620) not yet run on davinci |
 | W3 amendment 3 | implemented, smoke-tested (7 pass, 1 skip); final check of wave 2 PASS WITH ISSUES (`specs/test_reports/2026-12-04_1944_incremental.md`, settled) |
+| W3 amendment 5 | implemented by the orchestrator (a one-file fix), smoke-tested (7 pass, 1 skip; oracle (h): a stub extractor without the Block 12 names refused, with them accepted; a real pre-Block-12 checkout, 0b75089~1, refused by hand); first davinci run 2026-12-05 failed before it (job 2113161), not yet re-run |
 | W5 | implemented, smoke-tested (6 pass, 2 skip; the profile checked against Sbi-extractor's loader with Block 13); final check of wave 2 PASS WITH ISSUES, F1 fixed by amendment 4 (the tester's suite on e912989: 142 pass, its 2 failures the superseded F3 and the deliberate F4); not yet run on davinci |

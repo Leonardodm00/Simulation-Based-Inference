@@ -62,7 +62,41 @@ def use_extractor(sbix_dir=None):
     os.environ.setdefault("SBI_HPC_DIR", os.path.join(CHECKOUT, "hpc"))
     for p in (os.path.join(d, "export_windows"), os.path.join(d, "extractor"), d):
         _put_first(p)
+    check_extractor_api(d)
     return d
+
+
+# Every name of the extractor the window test calls (W3), by module. A checkout
+# that lacks one fails here, before any recording is read, not at the end of a
+# job (2026-12-05: davinci's checkout predated Block 12's extraction_provenance
+# and the bank job failed after loading every well).
+EXTRACTOR_API = {
+    "cohort_manifest": ("read_manifest", "sim_preprocessing_from_manifest", "ManifestError"),
+    "cohort_map": ("read_cohort_map", "CohortMapError"),
+    "channel_subset_extraction": ("load_ptrain_folder", "electrode_coords", "mean_firing_rates",
+                                  "DEFAULT_PTRAIN_FORMAT", "PTRAIN_VARNAME"),
+    "bank_export": ("extraction_provenance", "RATE_APPLIED"),
+}
+
+
+def check_extractor_api(sbix_dir):
+    """Import the extractor's modules the window test uses and check that
+    every name of EXTRACTOR_API is there. WtRefuse naming the missing ones
+    and the checkout otherwise (Block 12 of Sbi-extractor, 2026-12-01, added
+    extraction_provenance and RATE_APPLIED)."""
+    import importlib
+    missing = []
+    for mod, names in EXTRACTOR_API.items():
+        try:
+            m = importlib.import_module(mod)
+        except Exception as e:  # an import that fails is reported with its reason
+            missing.append("%s (import failed: %s: %s)" % (mod, type(e).__name__, e))
+            continue
+        missing += ["%s.%s" % (mod, n) for n in names if not hasattr(m, n)]
+    if missing:
+        raise WtRefuse("the extractor checkout %s lacks %s; it must be at Sbi-extractor's "
+                       "feat/real-arm-parity 0b75089 (Block 12) or later -- sci/pooling has it"
+                       % (sbix_dir, ", ".join(missing)))
 
 
 def use_sbi():

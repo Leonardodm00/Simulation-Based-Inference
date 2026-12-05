@@ -27,7 +27,8 @@ Checks (the oracles (a)-(g) of the spec's Block W3 entry)
                         bytes
     test_edge_cases     refusals (oracle f), --check-against (oracle d), a
                         well without patch, an excluded well, main's exit
-                        codes, --submit --dry-run (oracle g)
+                        codes, --submit --dry-run (oracle g), an
+                        extractor older than Block 12 refused (h)
     test_integration_real   real W1 and W2 (skipped until W2 is merged)
 
 Run (from the checkout root)
@@ -640,6 +641,47 @@ def test_edge_cases():
         assert want in q, (want, q)
     assert "wt_bank.py --wt-config %s --ncpus 48" % wt["_path"] in text, text
     assert not os.path.exists(wt["out_root"]), "a dry run wrote under out_root"
+    # (h) an extractor checkout older than Block 12 is refused at once (2026-12-05)
+    stale_extractor_refused()
+
+
+def stale_extractor_refused():
+    """A stub extractor tree that lacks bank_export.extraction_provenance and
+    RATE_APPLIED is refused by WC.use_extractor, naming both; the same tree
+    with them is accepted (the positive control: the refusal is the API's).
+    In a fresh interpreter, so that no module of the real extractor is
+    already imported."""
+    stubs = {
+        "cohort_manifest.py": "class ManifestError(Exception): pass\n"
+                              "def read_manifest(p): pass\n"
+                              "def sim_preprocessing_from_manifest(m): pass\n",
+        os.path.join("export_windows", "cohort_map.py"):
+            "class CohortMapError(Exception): pass\ndef read_cohort_map(p, m): pass\n",
+        os.path.join("extractor", "channel_subset_extraction.py"):
+            "DEFAULT_PTRAIN_FORMAT = 'v73'\nPTRAIN_VARNAME = 'x'\n"
+            "def load_ptrain_folder(*a, **k): pass\ndef electrode_coords(*a): pass\n"
+            "def mean_firing_rates(*a): pass\n",
+        os.path.join("export_windows", "bank_export.py"): "SCALE_CONVENTION = 'x'\n",
+    }
+    code = ("import sys; sys.path.insert(0, %r); import wt_common as WC\n"
+            "try:\n    WC.use_extractor(sys.argv[1]); print('ACCEPTED')\n"
+            "except WC.WtRefuse as e:\n    print('REFUSED: %%s' %% e)\n" % WT_DIR)
+    with tempfile.TemporaryDirectory() as td:
+        for rel, text in stubs.items():
+            os.makedirs(os.path.dirname(os.path.join(td, rel)) or td, exist_ok=True)
+            with open(os.path.join(td, rel), "w") as fh:
+                fh.write(text)
+        env = dict(os.environ)
+        env.pop("WT_SBIX_DIR", None)
+        out = subprocess.run([sys.executable, "-c", code, td], env=env, cwd=td,
+                             capture_output=True, text=True).stdout
+        assert out.startswith("REFUSED:") and "bank_export.extraction_provenance" in out \
+            and "bank_export.RATE_APPLIED" in out, out
+        with open(os.path.join(td, "export_windows", "bank_export.py"), "a") as fh:
+            fh.write("RATE_APPLIED = 'r'\ndef extraction_provenance(*a): pass\n")
+        out = subprocess.run([sys.executable, "-c", code, td], env=env, cwd=td,
+                             capture_output=True, text=True).stdout
+        assert out.strip() == "ACCEPTED", out
 
 
 def test_integration_real():
