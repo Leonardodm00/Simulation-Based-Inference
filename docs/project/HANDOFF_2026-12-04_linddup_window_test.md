@@ -2,6 +2,7 @@
 
 | Date | Change |
 |---|---|
+| 2026-12-05 | v3.2. D-264 (amendment 6, SBI `sci/window_test` 5b70ee1): regions of 9 close (7x7 box), similarly active electrodes instead of 3x3 squares; the bank rebuilt into `.../window_test_v2` (v1's kept) by sec. 3b; sec. 5's retraining uses the v2 N bank (wt_config's out_root). |
 | 2026-12-05 | v3.1. WT0-WT5 done `[CLUSTER 2026-12-05, the user's paste of 09:19]`: after WT2b, the bank job 2113164 ended "WT BANK OK", EVAL JOB EXIT 0; five banks (R, E, N, R_x0p5, R_x2), each `linddup_real/shard_0000.npz` and `.json`, 498 rows (the last variant's log line; at most 540 = 30 wells x 3 patches x 6 windows); `--check-against` A1's real bank passed. Next: sec. 5 from RN2. |
 | 2026-12-05 | v3. The first davinci run (the user's paste of 09:05): WT0-WT4 passed, the bank job 2113161 read every well and then failed, `AttributeError: module 'bank_export' has no attribute 'extraction_provenance'` -- davinci's Sbi-extractor checkout is older than Block 12 (0b75089, 2026-12-01), which WT2 did not check; no bank written. Sec. 3: WT0's pass is SBI `df1145b` (amendment 5: wt_bank refuses a stale extractor at the dry run, naming what it lacks); new step WT2b moves the extractor checkout to `sci/pooling` (sec. 5's RN1a/RN1b) before WT3, with a check that nothing of davinci's checkout is left behind; then WT3-WT5 again. Sec. 5: RN0's pass df1145b; RN1a/RN1b done at WT2b [corrected 2026-12-05]. |
 | 2026-12-04 | v2. D-262 (the user, 19:27-19:33): no quick test on A1; the network retrained on the normalised windows on the GPU. New sec. 5 (the retraining: code, checks, the davinci steps RN0-RN13). WT6-WT8 dropped [corrected 2026-12-04]; WT0-WT5 still run (they build the recordings' normalised bank). |
@@ -130,6 +131,22 @@ evaluation: stop there and send the output. In that case nothing in
   rebuild is not written.
 - Unrelated and still open: the campaign n02 (D-256) and the combined
   campaign (D-258) on the Neuro-astro side.
+
+## 3b. The v2 bank (D-264, 2026-12-05)
+
+```bash
+# V0. checkout; pass: 5b70ee1 (or later)
+cd ~/SBI_look && git status --short | head -5 && git pull --ff-only && git log -1 --oneline
+
+# V1. dry run (env sbi_export); pass: last line "WT BANK DRY RUN: 1 job would be submitted; nothing written"
+cd ~/SBI_look && conda activate sbi_export && python3 hpc/pipeline/projects/linddup/window_test/wt_bank.py --wt-config hpc/pipeline/projects/linddup/window_test/wt_config.json --check-against /davinci-1/home/ldellamea/banks/linddup_real/shard_0000.npz --submit --dry-run | tail -3
+
+# V2. submit; pass: "WT BANK SUBMIT OK: job <id>, log /davinci-1/home/ldellamea/runs/linddup/window_test_v2/jobs/logs/wt_bank.log"
+cd ~/SBI_look && conda activate sbi_export && python3 hpc/pipeline/projects/linddup/window_test/wt_bank.py --wt-config hpc/pipeline/projects/linddup/window_test/wt_config.json --check-against /davinci-1/home/ldellamea/banks/linddup_real/shard_0000.npz --submit
+
+# V3. when it ends; pass: "WT BANK OK", then the counts (at most 540 rows; wells short of 18 listed)
+tail -2 /davinci-1/home/ldellamea/runs/linddup/window_test_v2/jobs/logs/wt_bank.log; python3 -c "import json; r=json.load(open('/davinci-1/home/ldellamea/runs/linddup/window_test_v2/bank_report.json')); print('wells', r['n_wells'], 'rows', r['n_rows'], 'dropped', r['windows_dropped'], 'no patch', r['wells_without_patches']); print('per class', r['per_class']); [print(w['culture'], 'patches', w['n_patches'], 'rows', w['n_rows'], 'valid', w['n_valid'], 'eligible', w['n_eligible']) for w in r['per_well'] if w['n_patches'] < 3 or w['n_rows'] < 18]"
+```
 
 ## 5. The retraining (D-262)
 
