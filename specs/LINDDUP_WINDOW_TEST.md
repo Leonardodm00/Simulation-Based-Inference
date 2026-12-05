@@ -2,6 +2,7 @@
 
 | Date | Change |
 |---|---|
+| 2026-12-05 | amendment 6 (D-264, `[user]` 09:26 and a card: 7x7 box, floor kept): the regions need not be 3x3 squares. (P2') added: rule `near_similar`, a seed and the 8 valid electrodes within 3 grid steps (Chebyshev) with rates closest to the seed's; (P3)-(P5) unchanged. Config keys `region_rule` ("square" when absent, v1) and `region_reach`; `out_root` `.../window_test_v2` (v1's banks kept). Blocks affected: W1 (`candidate_regions`, `select_patches(rule, reach)`), W3 (passes them; sidecar text and rule name), wt_common (the keys). |
 | 2026-12-05 | amendment 5, after the first davinci run of W3 (job 2113161, 2026-12-05): the job loaded every well and then failed on `bank_export.extraction_provenance`, absent from davinci's Sbi-extractor checkout (older than Block 12, 0b75089, 2026-12-01). wt_common's `use_extractor` now checks every extractor name W3 calls (`EXTRACTOR_API`) and refuses, naming the missing ones; W3's `--submit` (and `--dry-run`) calls it on the login node before writing or submitting anything; oracle (h) added to W3's test. Plumbing only. |
 | 2026-12-04 | amendment 4, after the final checks of wave 2 (SBI `specs/test_reports/2026-12-04_1944_incremental.md`, PASS WITH ISSUES; Sbi-extractor's of Block 13, PASS WITH ISSUES): `--seeds` with a repeated seed refused (W5); `retrain.new_tag` restricted to letters, digits and _ (wt_common); sec. 3's scale_convention line brought in line with amendment 3. Plumbing only. |
 | 2026-12-04 | wave 2, the contract (D-262, approved 19:33, 10 members): sec. 9 (the retraining), Block W5 (`wt_retrain.py`), amendment 3 (W3: each variant's scale_convention), `sci/device` merged (3fdbd9c); the simulated bank's pooling is Sbi-extractor's Block 13 (branch `sci/pooling`). |
@@ -66,6 +67,15 @@ the valid electrodes.
 (P2) The patch at (r, c) is P(r, c) = { e in E_w : r <= r_e <= r + 2 and
 c <= c_e <= c + 2 }. It is a candidate iff it holds 9 electrodes, all
 valid.
+
+(P2') [amendment 6, D-264; rule `near_similar`, the default of v2] For
+each valid seed e0: N(e0) = { e in V_w, e != e0 : max(|r_e - r_e0|,
+|c_e - c_e0|) <= reach } (reach 3: a 7x7 box). If |N(e0)| >= 8, the
+candidate is e0 and the 8 of N(e0) with the smallest |ln MFR_e -
+ln MFR_e0| (ties by (r_e, c_e)); its (r, c) is the seed's. Candidates in
+the seeds' (r, c) order; a member set reached from two seeds is kept once,
+with the first. Contiguity is not required. (P3)-(P5) apply unchanged, with
+"patch" read as "region" and P as the region's member set.
 
 (P3) Its uniformity: u(P) = sqrt( (1/9) sum_{e in P} (ln MFR_e - L_P)^2 ),
 L_P = (1/9) sum_{e in P} ln MFR_e (natural log; population standard
@@ -282,6 +292,15 @@ W1 and W2 import nothing of each other.
 - Refuse (ValueError): arrays of different lengths; two electrodes on one
   grid position; a non-finite or negative MFR; side < 1 or n_patches < 1.
   [amendment 2, D-261] `valid_mask` implements (P1) with MFR_e > 0.
+  - [amendment 6] `candidate_regions(rows, cols, valid, mfr, size=9,
+    reach=3)` -> list of `Patch`: (P2'). `select_patches(..., rule="square",
+    reach=3)`: rule "square" (P2) or "near_similar" (P2', size side*side);
+    another rule, or size or reach < 1: ValueError. Oracle (f): an
+    independent loop rewrite of (P1), (P2'), (P3)-(P5) on 200 random wells;
+    nine equal rates scattered in a box come first with u = 0; invariance
+    under a common rate factor and input order; disjoint, floor, reach and
+    size on every selection; a checkerboard well with no square patch gets 3
+    regions.
 - Custom code: the patch search (no library function enumerates fixed
   blocks of a sparse grid); `numpy.median`, `numpy.log`, `numpy.std`.
 - Oracles: (a) brute force on small grids (5x5 to 8x8, random rates, some
@@ -593,4 +612,5 @@ the DSN term alone; A1's finalist trains the NPE term `[reasoning: arm A1]`.
 | W4 | implemented, smoke-tested (6 pass, 1 skip); final check PASS (as W1); the baseline acceptance (760 of 1,620) not yet run on davinci |
 | W3 amendment 3 | implemented, smoke-tested (7 pass, 1 skip); final check of wave 2 PASS WITH ISSUES (`specs/test_reports/2026-12-04_1944_incremental.md`, settled) |
 | W3 amendment 5 | implemented by the orchestrator (a one-file fix), smoke-tested (7 pass, 1 skip; oracle (h): a stub extractor without the Block 12 names refused, with them accepted; a real pre-Block-12 checkout, 0b75089~1, refused by hand); first davinci run 2026-12-05 failed before it (job 2113161), not yet re-run |
+| W1/W3 amendment 6 | implemented by the orchestrator (D-264), smoke-tested (W1 7 pass, 1 skip with oracle (f); W3 7 pass, 1 skip, the near_similar sidecar checked; W2, W4, W5 unchanged and passing); not yet run on davinci |
 | W5 | implemented, smoke-tested (6 pass, 2 skip; the profile checked against Sbi-extractor's loader with Block 13); final check of wave 2 PASS WITH ISSUES, F1 fixed by amendment 4 (the tester's suite on e912989: 142 pass, its 2 failures the superseded F3 and the deliberate F4); not yet run on davinci |

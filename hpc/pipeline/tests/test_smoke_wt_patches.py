@@ -418,6 +418,106 @@ def test_edge_cases():
     assert len(sel) == 1 and len(sel[0].members) == 4
 
 
+def brute_regions(ids, rows, cols, mfr, lo, hi, n_patches=3, size=9, reach=3):
+    """Independent rewrite of (P1), (P2'), (P3)-(P5) [amendment 6, D-264]
+    with plain Python loops."""
+    n = len(ids)
+    valid = [mfr[i] > 0 and mfr[i] >= lo and (hi is None or mfr[i] <= hi) for i in range(n)]
+    v = [i for i in range(n) if valid[i]]
+    if not v:
+        return []
+    med_w = float(np.median([mfr[i] for i in v]))
+    cands, seen = [], set()
+    for i0 in sorted(v, key=lambda i: (rows[i], cols[i])):
+        near = []
+        for i in v:
+            if i != i0 and abs(int(rows[i]) - int(rows[i0])) <= reach \
+                    and abs(int(cols[i]) - int(cols[i0])) <= reach:
+                near.append((abs(np.log(mfr[i]) - np.log(mfr[i0])), int(rows[i]), int(cols[i]), i))
+        if len(near) < size - 1:
+            continue
+        near.sort()
+        mem = frozenset([i0] + [t[3] for t in near[:size - 1]])
+        if mem in seen:
+            continue
+        seen.add(mem)
+        m = [mfr[i] for i in sorted(mem, key=lambda i: (rows[i], cols[i]))]
+        if float(np.median(m)) < med_w:
+            continue
+        lm = np.log(m)
+        u = float(np.sqrt(np.mean((lm - lm.mean()) ** 2)))
+        cands.append((u, int(rows[i0]), int(cols[i0]), mem))
+    cands.sort(key=lambda t: (t[0], t[1], t[2]))
+    out, used = [], set()
+    for u, r, c, mem in cands:
+        if len(out) == n_patches:
+            break
+        if used & mem:
+            continue
+        used |= mem
+        out.append((r, c, sorted(int(ids[i]) for i in mem)))
+    return out
+
+
+def test_near_similar():
+    """[amendment 6, D-264] rule near_similar: (a) brute force on 200
+    random wells; (b) known answer; (c) invariances (common rate factor,
+    input order); (d) disjoint, floor, reach and size on every selection;
+    (e) a checkerboard well with no square patch gets 3 regions."""
+    rng = make_rng(SEED + 7)
+    n_sel = 0
+    for t in range(200):
+        h, w = int(rng.integers(6, 13)), int(rng.integers(6, 13))
+        ids, rows, cols, mfr = make_well(rng, h, w, hot=(t % 5 == 0))
+        hi = 100.0 if t % 3 == 0 else None
+        sel, info = wp.select_patches(ids, rows, cols, mfr, LO, hi, rule="near_similar", reach=3)
+        want = brute_regions(ids, rows, cols, mfr, LO, hi)
+        got = [(s.r, s.c, sorted(s.member_ids)) for s in sel]
+        assert got == want, (t, got, want)
+        n_sel += len(sel)
+        pos = {int(i): (int(r), int(c)) for i, r, c in zip(ids, rows, cols)}
+        used = set()
+        for s in sel:
+            assert len(s.member_ids) == 9 and not used.intersection(s.member_ids)
+            used.update(s.member_ids)
+            assert s.median_mfr >= info["well_median_mfr"]
+            assert all(max(abs(pos[e][0] - s.r), abs(pos[e][1] - s.c)) <= 3 for e in s.member_ids)
+            assert (s.r, s.c) in [pos[e] for e in s.member_ids]
+        # (c) a common factor and a permutation change nothing
+        sel2, _ = wp.select_patches(ids, rows, cols, mfr * 3.7, LO * 3.7,
+                                    None if hi is None else hi * 3.7, rule="near_similar", reach=3)
+        assert [(s.r, s.c, sorted(s.member_ids)) for s in sel2] == got
+        p = rng.permutation(ids.size)
+        sel3, _ = wp.select_patches(ids[p], rows[p], cols[p], mfr[p], LO, hi,
+                                    rule="near_similar", reach=3)
+        assert [(s.r, s.c, sorted(s.member_ids)) for s in sel3] == got
+    assert n_sel > 300, n_sel  # the oracle was not exercised on empty selections only
+    # (b) known answer: nine equal rates (3.0 Hz) scattered in a 7x7 box of 1 Hz electrodes
+    rr, cc = np.meshgrid(np.arange(7), np.arange(7), indexing="ij")
+    rr, cc = rr.ravel().astype(np.int64), cc.ravel().astype(np.int64)
+    mfr = np.exp(rng.normal(0.0, 0.3, 49))
+    hot = rng.choice(49, 9, replace=False)
+    mfr[hot] = 3.0
+    sel, _ = wp.select_patches(np.arange(49), rr, cc, mfr, LO, None, rule="near_similar", reach=6)
+    assert sorted(sel[0].member_ids) == sorted(hot.tolist()) and sel[0].u == 0.0
+    # (e) checkerboard: every 3x3 square holds an invalid electrode, regions still exist
+    rr, cc = np.meshgrid(np.arange(12), np.arange(12), indexing="ij")
+    rr, cc = rr.ravel().astype(np.int64), cc.ravel().astype(np.int64)
+    mfr = np.where((rr + cc) % 2 == 0, 2.0, 0.0) * np.exp(rng.normal(0, 0.1, 144))
+    sq, _ = wp.select_patches(np.arange(144), rr, cc, mfr, LO, None)
+    ns, _ = wp.select_patches(np.arange(144), rr, cc, mfr, LO, None, rule="near_similar")
+    assert len(sq) == 0 and len(ns) == 3, (len(sq), len(ns))
+    # refusals
+    for kw in ({"rule": "circle"}, {"rule": "near_similar", "reach": 0}):
+        try:
+            wp.select_patches(np.arange(49), np.arange(49), np.zeros(49, np.int64),
+                              np.ones(49), LO, None, **kw)
+        except ValueError:
+            pass
+        else:
+            raise AssertionError(kw)
+
+
 # ---------------------------------------------------------------- runner ---
 
 def _environment():

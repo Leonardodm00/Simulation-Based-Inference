@@ -209,6 +209,7 @@ def make_cohort(root):
             json.dump(d, fh, indent=2)
     with open(os.path.join(WT_DIR, "wt_config.json")) as fh:
         cfg = json.load(fh)
+    cfg["region_rule"] = "square"  # the fakes select squares; near_similar's text checked below
     cfg.update({"base_pipeline_config": base_path, "base_look_config": look_path,
                 "raw_root": raw_root, "recordings_map": os.path.join(root, "recordings_map.csv"),
                 "manifest_sha256_prefix": digest[:16], "out_root": os.path.join(root, "out")})
@@ -230,7 +231,7 @@ def wt_for(ctx, tag, **over):
 
 # ---- the fakes: contract-conforming stand-ins for W1 and W2 ----
 
-def fake_select_patches(ids, rows, cols, mfr, lo, hi, n_patches=3, side=3):
+def fake_select_patches(ids, rows, cols, mfr, lo, hi, n_patches=3, side=3, **kw):
     sel = []
     for (r, c) in BLOCKS[:n_patches]:
         mem = [i for i in range(len(ids))
@@ -620,6 +621,15 @@ def test_edge_cases():
     # the main build's own sidecar reads 3x3
     assert LB.read_shard(WC.variant_paths(c["wt"], "R")["real_shard"])[1]["latent_spec"]["windows"] \
         .endswith("3 uniform 3x3 patches per well (D-257)")
+    # [amendment 6, D-264] near_similar: the sidecar's text and rule name it
+    with fakes():
+        wt, _ = wt_for(c, "s3", region_rule="near_similar", region_reach=3)
+        WB.build(wt, log=quiet)
+    side = LB.read_shard(WC.variant_paths(wt, "R")["real_shard"])[1]
+    assert side["latent_spec"]["windows"].endswith(
+        "3 regions per well of 9 electrodes within 3 grid steps of a seed with rates closest "
+        "to its (D-257, D-264)"), side["latent_spec"]["windows"]
+    assert side["provenance"]["window_test"]["rule"] == "near_similar_9_reach3"
     assert WB.main(["--bogus"]) == 2
     assert WB.main(["--wt-config", c["wt_path"], "--wells", "a,b"]) == 2
     assert WB.main(["--wt-config", c["wt_path"], "--dry-run"]) == 2

@@ -67,6 +67,22 @@ def _need(d, dotted, path):
     return cur
 
 
+def _rule_text(wt):
+    """The sidecar's rule: uniform_3x3 (v1) or near_similar_9_reach3 (D-264)."""
+    if wt["region_rule"] == "square":
+        return "uniform_%dx%d" % (wt["patch_side"], wt["patch_side"])
+    return "near_similar_%d_reach%d" % (wt["patch_side"] ** 2, wt["region_reach"])
+
+
+def _windows_text(wt):
+    if wt["region_rule"] == "square":
+        return ("W samples back to back from t = 0 (D-056); %d uniform %dx%d patches per well "
+                "(D-257)" % (wt["n_patches"], wt["patch_side"], wt["patch_side"]))
+    return ("W samples back to back from t = 0 (D-056); %d regions per well of %d electrodes "
+            "within %d grid steps of a seed with rates closest to its (D-257, D-264)"
+            % (wt["n_patches"], wt["patch_side"] ** 2, wt["region_reach"]))
+
+
 def _extractor_dir(base):
     """The extractor folder: WT_SBIX_DIR (tests, overrides) else the base
     pipeline config's paths.sbix_dir."""
@@ -131,7 +147,8 @@ def _well_task(a):
         raise WC.WtRefuse("%s: %s: %s" % (a["culture"], type(exc).__name__, exc))
     try:
         sel, info = WP.select_patches(ids, rows, cols, mfr, a["lo"], a["hi"],
-                                      n_patches=a["n_patches"], side=a["side"])
+                                      n_patches=a["n_patches"], side=a["side"],
+                                      rule=a["rule"], reach=a["reach"])
         patches = []
         for s in sel:
             spikes = [inv.spikes[int(e)].astype(np.float64) / inv.fs_raw for e in s.member_ids]
@@ -276,7 +293,7 @@ def build(wt, ncpus=None, wells=None, check_against=None, log=print):
             "hi": None if pre.get("mfr_max") is None else float(pre["mfr_max"]),
             "name_pattern": sf.get("ptrain_name_pattern"), "varname": sf.get("ptrain_varname"),
             "fmt": sf.get("ptrain_format"), "n_patches": wt["n_patches"], "side": wt["patch_side"],
-            "variants": wt["variants"]})
+            "rule": wt["region_rule"], "reach": wt["region_reach"], "variants": wt["variants"]})
     # the cheap refusals, before the long loading
     _refuse_existing_shards(wt)
     sim_target = os.path.join(_need(base, "paths.banks_root", base_path), "linddup_sim")
@@ -389,9 +406,7 @@ def build(wt, ncpus=None, wells=None, check_against=None, log=print):
         "n_wells_included": len(cmap.donor_of)}
     latent_spec = {"kind": "campaign_real", "classes": classes, "class_roots": roots,
                    "theta": "absent: no labels (zero columns)",
-                   "windows": "W samples back to back from t = 0 (D-056); %d uniform %dx%d "
-                              "patches per well (D-257)" % (wt["n_patches"], wt["patch_side"],
-                                                            wt["patch_side"]),
+                   "windows": _windows_text(wt),
                    "n_e": int(wt["patch_side"]) ** 2,
                    "floor_hz_of_the_sim_bank": base.get("bank", {}).get("floor_hz"),
                    "cohort_manifest_sha256": man["_digest"], "cohort_map": cmap_spec}
@@ -415,7 +430,7 @@ def build(wt, ncpus=None, wells=None, check_against=None, log=print):
                    "window_test": {"variant": v, "pool": spec["pool"],
                                    "scale": float(spec["scale"]), "x_unit": X_UNIT[spec["pool"]],
                                    "n_patches": int(wt["n_patches"]),
-                                   "rule": "uniform_%dx%d" % (wt["patch_side"], wt["patch_side"]),
+                                   "rule": _rule_text(wt),
                                    "spec": SPEC},
                    "host": socket.gethostname(), "built": built})
         vp = WC.variant_paths(wt, v)

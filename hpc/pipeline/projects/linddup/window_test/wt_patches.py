@@ -1,6 +1,9 @@
-"""Block W1 (specs/LINDDUP_WINDOW_TEST.md sec. 2.1 and 6): the patches of a
-well -- among its contiguous side x side blocks of valid electrodes, the most
-uniform ones above the well's median rate, disjoint (D-257).
+"""Block W1 (specs/LINDDUP_WINDOW_TEST.md sec. 2.1 and 6): the regions of a
+well, the most uniform ones above the well's median rate, disjoint (D-257).
+rule "square": contiguous side x side blocks of valid electrodes (P2);
+rule "near_similar" [amendment 6, D-264]: a seed electrode and the
+side*side - 1 valid electrodes within `reach` grid steps (Chebyshev) whose
+rates are closest to the seed's (P2').
 
 CONTRACT (wave 1): the signatures below are fixed. Pure functions of their
 arguments: numpy only; no file, no print.
@@ -12,7 +15,8 @@ from collections import namedtuple
 
 import numpy as np
 
-# r, c: the block's top-left grid position; members: positions (indices into
+# r, c: the block's top-left grid position (rule "square") or the seed's
+# position (rule "near_similar"); members: positions (indices into
 # the input arrays) in row-major order
 Patch = namedtuple("Patch", "r c members")
 # rank: 0, 1, ... in the order taken (P5); member_ids: the electrode indices;
@@ -91,6 +95,38 @@ def candidate_patches(rows, cols, valid, side=3):
     return out
 
 
+def candidate_regions(rows, cols, valid, mfr, size=9, reach=3):
+    """list of Patch: (P2') [amendment 6, D-264], one per valid seed e0
+    with at least size - 1 valid electrodes e != e0 at Chebyshev distance
+    max(|r_e - r_e0|, |c_e - c_e0|) <= reach: the seed and the size - 1 of
+    them with the smallest |ln MFR_e - ln MFR_e0|, ties by (r_e, c_e).
+    r, c = the seed's position; members in row-major order. Ordered by the
+    seed's (r, c); a member set reached from two seeds is kept once, with
+    the first seed. mfr (n,) float64 [Hz], positive where valid."""
+    if size < 1 or reach < 1:
+        raise ValueError("size and reach must be >= 1, got %r, %r" % (size, reach))
+    rows, cols = _check_grid(rows, cols)
+    valid = np.asarray(valid).astype(bool)
+    mfr = np.asarray(mfr, dtype=np.float64)
+    if valid.shape != rows.shape or mfr.shape != rows.shape:
+        raise ValueError("valid and mfr must have the length of rows")
+    vi = np.flatnonzero(valid)
+    out, seen = [], set()
+    for i0 in sorted(vi.tolist(), key=lambda i: (rows[i], cols[i])):
+        near = [i for i in vi.tolist() if i != i0 and
+                max(abs(rows[i] - rows[i0]), abs(cols[i] - cols[i0])) <= reach]
+        if len(near) < size - 1:
+            continue
+        l0 = np.log(mfr[i0])
+        near.sort(key=lambda i: (abs(np.log(mfr[i]) - l0), rows[i], cols[i]))
+        members = tuple(sorted([i0] + near[:size - 1], key=lambda i: (rows[i], cols[i])))
+        if members in seen:  # one region per member set: the first seed in (r, c) keeps it
+            continue
+        seen.add(members)
+        out.append(Patch(int(rows[i0]), int(cols[i0]), members))
+    return out
+
+
 def uniformity(mfr_members):
     """float: (P3), the population standard deviation (ddof 0) of the
     natural log of the members' MFRs. Refuses a non-positive rate (the log
@@ -101,8 +137,9 @@ def uniformity(mfr_members):
     return float(np.std(np.log(x), ddof=0))
 
 
-def select_patches(ids, rows, cols, mfr, lo, hi, n_patches=3, side=3):
-    """(list of Selected, info dict): (P1)-(P5). ids (n,) int electrode
+def select_patches(ids, rows, cols, mfr, lo, hi, n_patches=3, side=3, rule="square", reach=3):
+    """(list of Selected, info dict): (P1)-(P5); rule "square" (P2) or
+    "near_similar" (P2', size side*side within reach). ids (n,) int electrode
     indices; rows, cols (n,) int; mfr (n,) float64 [Hz]; lo, hi the rate
     thresholds [Hz] (hi None = none). info: n_valid, well_median_mfr,
     n_candidates, n_eligible, n_selected."""
@@ -110,6 +147,8 @@ def select_patches(ids, rows, cols, mfr, lo, hi, n_patches=3, side=3):
         raise ValueError("side must be >= 1, got %r" % (side,))
     if n_patches < 1:
         raise ValueError("n_patches must be >= 1, got %r" % (n_patches,))
+    if rule not in ("square", "near_similar"):
+        raise ValueError("rule must be 'square' or 'near_similar', got %r" % (rule,))
     ids = _int_array("ids", ids)
     rows, cols = _check_grid(rows, cols)
     mfr = np.asarray(mfr, dtype=np.float64)
@@ -130,7 +169,10 @@ def select_patches(ids, rows, cols, mfr, lo, hi, n_patches=3, side=3):
     well_median = float(np.median(mfr[valid]))
     info["well_median_mfr"] = well_median
 
-    cands = candidate_patches(rows, cols, valid, side=side)
+    if rule == "square":
+        cands = candidate_patches(rows, cols, valid, side=side)
+    else:
+        cands = candidate_regions(rows, cols, valid, mfr, size=side * side, reach=reach)
     info["n_candidates"] = len(cands)
     scored = []
     for p in cands:

@@ -155,6 +155,14 @@ def load(path):
             raise WtRefuse("%s: %s must be an integer" % (path, k))
     if d["n_patches"] < 1 or d["patch_side"] < 1 or d["look_n_shards"] < 1:
         raise WtRefuse("%s: n_patches, patch_side and look_n_shards must be >= 1" % path)
+    # [amendment 6, D-264] the region rule; absent: the square patches of v1
+    d.setdefault("region_rule", "square")
+    d.setdefault("region_reach", 3)
+    if d["region_rule"] not in ("square", "near_similar"):
+        raise WtRefuse("%s: region_rule must be 'square' or 'near_similar'" % path)
+    if isinstance(d["region_reach"], bool) or not isinstance(d["region_reach"], int) \
+            or d["region_reach"] < 1:
+        raise WtRefuse("%s: region_reach must be an integer >= 1" % path)
     if not os.path.isabs(d["recordings_map"]):
         d["recordings_map"] = os.path.join(HERE, d["recordings_map"])
     v = d.get("variants")
