@@ -2,6 +2,7 @@
 
 | Date | Change |
 |---|---|
+| 2026-12-11 | amendment 7, text only, after the independent check of amendments 4-6 (`specs/test_reports/2026-12-11_1457_incremental.md`, PASS WITH ISSUES, 4 NOTEs, 4 spec gaps): sec. 4 gains `region_rule`, `region_reach` and v2's `out_root` (S1, S4); (P2') states how a tie is decided in floating point (F1); W3 states the near_similar sidecar strings and what r, c mean per rule (S2, S3); wt_common's extractor check is per process (F2). No code changed: the v2 bank stands. |
 | 2026-12-05 | amendment 6 (D-264, `[user]` 09:26 and a card: 7x7 box, floor kept): the regions need not be 3x3 squares. (P2') added: rule `near_similar`, a seed and the 8 valid electrodes within 3 grid steps (Chebyshev) with rates closest to the seed's; (P3)-(P5) unchanged. Config keys `region_rule` ("square" when absent, v1) and `region_reach`; `out_root` `.../window_test_v2` (v1's banks kept). Blocks affected: W1 (`candidate_regions`, `select_patches(rule, reach)`), W3 (passes them; sidecar text and rule name), wt_common (the keys). |
 | 2026-12-05 | amendment 5, after the first davinci run of W3 (job 2113161, 2026-12-05): the job loaded every well and then failed on `bank_export.extraction_provenance`, absent from davinci's Sbi-extractor checkout (older than Block 12, 0b75089, 2026-12-01). wt_common's `use_extractor` now checks every extractor name W3 calls (`EXTRACTOR_API`) and refuses, naming the missing ones; W3's `--submit` (and `--dry-run`) calls it on the login node before writing or submitting anything; oracle (h) added to W3's test. Plumbing only. |
 | 2026-12-04 | amendment 4, after the final checks of wave 2 (SBI `specs/test_reports/2026-12-04_1944_incremental.md`, PASS WITH ISSUES; Sbi-extractor's of Block 13, PASS WITH ISSUES): `--seeds` with a repeated seed refused (W5); `retrain.new_tag` restricted to letters, digits and _ (wt_common); sec. 3's scale_convention line brought in line with amendment 3. Plumbing only. |
@@ -72,7 +73,14 @@ valid.
 each valid seed e0: N(e0) = { e in V_w, e != e0 : max(|r_e - r_e0|,
 |c_e - c_e0|) <= reach } (reach 3: a 7x7 box). If |N(e0)| >= 8, the
 candidate is e0 and the 8 of N(e0) with the smallest |ln MFR_e -
-ln MFR_e0| (ties by (r_e, c_e)); its (r, c) is the seed's. Candidates in
+ln MFR_e0| (ties by (r_e, c_e)); its (r, c) is the seed's. [amendment 7,
+F1] The distance is the float64 value of |ln MFR_e - ln MFR_e0| as numpy
+computes it, and a tie is an exact equality of two such values: two
+electrodes at the same ratio above and below the seed (rates 2 and 8
+around 4) can differ by one unit in the last place and are then ordered by
+that difference, not by (r_e, c_e). Either electrode is at the same
+distance in exact arithmetic, the choice is deterministic and independent
+of the input order, so it is accepted. Candidates in
 the seeds' (r, c) order; a member set reached from two seeds is kept once,
 with the first. Contiguity is not required. (P3)-(P5) apply unchanged, with
 "patch" read as "region" and P as the region's member set.
@@ -243,8 +251,10 @@ x^R and x^E, dimensionless for x^N, unit box for draws, nats nowhere.
 | `raw_root` | the folder `raw_path_new` is relative to | `.../Phenomenological_finalv1/LindaColloDUP` |
 | `recordings_map` | relative to the window_test folder | `linddup_recordings_map.csv` |
 | `manifest_sha256_prefix` | the manifest the existing bank used | `c925c5106137fe82` |
-| `out_root` | everything written | `/davinci-1/home/ldellamea/runs/linddup/window_test` |
+| `out_root` | everything written | `/davinci-1/home/ldellamea/runs/linddup/window_test_v2` [amendment 6: v1's square patches stay in `.../window_test`] |
 | `n_patches`, `patch_side` | (P5), (P2) | 3, 3 |
+| `region_rule` | [amendment 6, 7] "square" (P2) or "near_similar" (P2'); absent = "square" | `near_similar` |
+| `region_reach` | [amendment 6, 7] (P2')'s reach in grid steps, an integer >= 1; absent = 3; checked under either rule, used only by "near_similar" | 3 |
 | `variants` | name -> {"pool": "R" or "E" or "N", "scale": a} | R, E, N, R_x0p5, R_x2 |
 | `look_variants` | the variants the first look is run on | R, E, R_x0p5, R_x2 |
 | `look_n_shards` | the first look's shards per variant | 1 [amendment 2: was 2; 4 variants x 1 shard x 48 cores + 4 x 4 = 208 cores, under the user's cap of 250 (D-252)] |
@@ -383,6 +393,17 @@ W1 and W2 import nothing of each other.
   `wt_common.use_extractor`, which refuses a checkout lacking any name of
   `wt_common.EXTRACTOR_API` (the names W3 calls; Block 12 of Sbi-extractor
   or later): a stale checkout is refused at the dry run, not by the job.
+  The check imports the extractor's modules by name, so it holds for one
+  checkout per process (the command line's case); a second checkout loaded
+  in the same process is not re-checked [amendment 7, F2: accepted].
+  [amendment 7, S2, S3] Under "near_similar" the sidecar's
+  `provenance.window_test.rule` is `near_similar_<side^2>_reach<reach>`
+  (`near_similar_9_reach3`) and `latent_spec.windows` ends "<n_patches>
+  regions per well of <side^2> electrodes within <reach> grid steps of a
+  seed with rates closest to its (D-257, D-264)"; under "square" they are
+  `uniform_<side>x<side>` and the v1 text. In `patches.csv`, r and c are
+  the block's top-left position under "square" and the seed's position
+  under "near_similar".
 - Steps: (1) read the base pipeline config, the manifest (digest prefix
   checked), the cohort map, the recordings map; refuse a well of the
   included set without a row in the recordings map, or whose raw folder
