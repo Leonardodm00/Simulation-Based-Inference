@@ -84,6 +84,8 @@ sc-if,sc-for{display:contents}
 .kt-reset{position:absolute;right:4px;bottom:4px;z-index:2}
 .kt-legend{flex:none;display:flex;flex-wrap:wrap;align-items:center;gap:2px 12px;padding:3px 10px 5px;font-size:11.5px;color:var(--ink);min-height:24px;overflow:hidden}
 .kt-lgi{display:inline-flex;align-items:center;gap:5px;white-space:nowrap}
+.kt-lgt{display:inline;white-space:nowrap}
+.kt-lgt sub,.kt-lgt sup{font-size:.72em;line-height:0}
 .kt-lgi i{width:8px;height:8px;border-radius:50%;flex:none}
 .kt-lgi.kt-lgl i{width:14px;height:2.5px;border-radius:1px}
 .kt-lgi.kt-lgb i{width:12px;height:8px;border-radius:2px;opacity:.55}
