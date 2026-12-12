@@ -1149,11 +1149,15 @@ _menuFn() { if (!this._menuF) this._menuF = (el) => { this._menuEl = el; }; retu
 // Escape closes it (the focus back on its control) and the arrow keys move between its items; on opening, the focus goes
 // to its checked item
 _wfBtnFn() { if (!this._wfBtnF) this._wfBtnF = (el) => { this._wfBtnEl = el; }; return this._wfBtnF; }
-_wfMenuFn() { if (!this._wfMenuF) this._wfMenuF = (el) => { this._wfMenuEl = el; }; return this._wfMenuF; }
+_wfMenuFn() { if (!this._wfMenuF) this._wfMenuF = (el) => { this._wfMenuEl = el; this._kbPlace(el, 'wf'); }; return this._wfMenuF; }
 _siBtnFn() { if (!this._siBtnF) this._siBtnF = (el) => { this._siBtnEl = el; }; return this._siBtnF; }
 _siPanelFn() { if (!this._siPanelF) this._siPanelF = (el) => { this._siPanelEl = el; }; return this._siPanelF; }
 _pjBtnFn() { if (!this._pjBtnF) this._pjBtnF = (el) => { this._pjBtnEl = el; }; return this._pjBtnF; }
-_pjMenuFn() { if (!this._pjMenuF) this._pjMenuF = (el) => { this._pjMenuEl = el; }; return this._pjMenuF; }
+_pjMenuFn() { if (!this._pjMenuF) this._pjMenuF = (el) => { this._pjMenuEl = el; this._kbPlace(el, 'pj'); }; return this._pjMenuF; }
+// V19: in the kit look a menu opens under its button in the kit's bar, left-aligned with it, inside the window
+_kbPlace(el, k) { const b = this._kb && this._kb[k]; if (!el || !b || !b.getBoundingClientRect || !el.offsetParent) return; const r = b.getBoundingClientRect(), o = el.offsetParent.getBoundingClientRect(),
+  vw = (typeof window !== 'undefined' && window.innerWidth) || 1440, w = el.offsetWidth || 340; el.style.top = Math.round(r.bottom - o.top + 2) + 'px';
+  el.style.left = Math.round(Math.max(8, Math.min(vw - w - 8, r.left)) - o.left) + 'px'; el.style.right = 'auto'; }
 _dlgFn() { if (!this._dlgF) this._dlgF = (el) => { this._dlgEl = el; }; return this._dlgF; }
 // the dialogs (D-242, V16.5b, c): over a scrim, the focus trapped inside (Tab and Shift+Tab cycle through its controls),
 // Escape closes, the focus back on the project control
@@ -2299,7 +2303,7 @@ const out = {
   rsAll: !!(rsDone.smoke && rsDone.dry && rsDone.full),
   localNote: lvlR >= 2 ? 'Running the steps on this computer through the tool is proposed: today the sequencer submits to a PBS cluster only. The progress here is simulated; nothing runs.'
     : 'The progress here is simulated; nothing runs.',
-  clRows, clFolders, clProbs: clProbs.map((t) => ({ t })), clOk: !clProbs.length, clBad: clProbs.length > 0, clJson, clStages, copy, copyLabel: s.copied ? 'Copied' : 'Copy',
+  clRows, clFolders, clProbs: clProbs.map((t) => ({ t })), clProbHead: typeof kitProblemsHead === 'function' ? kitProblemsHead(clProbs.map(() => ({ severity: 'refuse' }))).head : 'Problems ' + clProbs.length, clOk: !clProbs.length, clBad: clProbs.length > 0, clJson, clStages, copy, copyLabel: s.copied ? 'Copied' : 'Copy',
   copyDis: clProbs.length ? 'true' : 'false', copyO: clProbs.length ? 0.45 : 1,
   clNote: syn ? 'Values of the synthetic project’s configuration; the paths are illustrative.' : 'Illustrative values and paths.',
   // Processing: the folder's recordings, one selected at a time
@@ -2671,6 +2675,9 @@ def link_button(text, href, primary=False, tour=None):
 
 def ibtn(hole, aria, exid=None):
     """The "i" button of a setting (D-202): opens its explanation in the inspector; 38 px target."""
+    if KIT_LOOK:   # V19: kitInfoButton's markup (kt-ib, the kit's info icon)
+        return ('<button type="button" onClick="{{ %s }}" aria-label="%s" title="Explanation"%s class="kt-ib">%s</button>'
+                % (hole, aria, (' data-ex="%s"' % exid) if exid else "", KIT_INFO_ICON))
     return ('<button type="button" onClick="{{ %s }}" aria-label="%s" title="Explanation"%s class="ib" style="flex: none; width: 38px; height: 38px; '
             'padding: 0; border: 1px solid var(--line); border-radius: 50%%; background: transparent; color: var(--accent); cursor: pointer; '
             'font-family: Georgia, serif; font-style: italic; font-size: 16px; font-weight: 600">i</button>'
@@ -2801,11 +2808,29 @@ def frames():
 # handlers and carrying the same ids and tour targets, the root carries the kit's tokens and data-kit; the flow, circles,
 # substep dots and the windows' content are the same markup in both frames
 KIT_LOOK = False
+KIT_INFO_ICON = ''
+KIT_CLOSE_ICON = ''
 
 
 # V19 (D-250): the page's bespoke buttons that do not go through a helper, put in the kit's classes in the kit look (each
 # pattern must be found exactly as many times as given, so that a change of the own look cannot silently skip one)
 KIT_SWAPS = [
+    # the menus and the states' panel: the kit's menu box (kt-set) and floating box (kt-pop); only their place and size kept
+    (re.compile(r'(<div id="(?:workflows-menu|project-menu|settings-menu|states-info-panel)"[^>]*?) style="([^"]*)"'),
+     lambda m: m.group(1) + ' class="%s" style="%s"' % ('kt-pop' if 'states-info' in m.group(1) else 'kt-set',
+                                                       '; '.join(d.strip() for d in m.group(2).split(';') if d.split(':', 1)[0].strip() in ('position', 'top', 'left', 'right', 'width', 'max-width', 'max-height', 'overflow-y'))), 4),
+    # the transparent click-catchers behind them: the kit's kt-back
+    (re.compile(r'(data-role="[a-z-]*-outside") style="position: absolute; inset: 0; z-index: 18; background: transparent"'), lambda m: m.group(1) + ' class="kt-back"', 4),
+    # the "i" of the steps' marks: kitInfoButton's markup (kt-ib, the kit's info icon), on an opaque ground over the waves
+    (re.compile(r'(<button type="button" id="states-info"[^>]*?) class="ib" style="[^"]*">i<'),
+     lambda m: m.group(1) + ' class="kt-ib" style="background: var(--surface)">' + KIT_INFO_ICON + '<', 2),
+    # a menu's row: the kit's menu item (kt-seti)
+    (re.compile(r'class="ib" style="min-height: 44px; width: 100%; padding: 0 4px; background: transparent; border: none; cursor: pointer; text-align: left; font-family: [^;]*; '
+                r'font-size: 14px; color: var\(--ink\); display: flex; align-items: center; gap: 12px[^"]*"'), lambda m: 'class="kt-seti"', 21),
+    # the cluster route's problems: kitProblems' markup (Problems n, each "cannot be written" with its line)
+    (re.compile(r'<div data-tour="cl-problem" role="alert" style="[^"]*"><sc-for list="\{\{ clProbs \}\}" as="cp" hint-placeholder-count="1"><p style="[^"]*">\{\{ cp\.t \}\}</p></sc-for></div>'),
+     lambda m: ('<div data-tour="cl-problem" role="alert" class="kt-problems"><p class="kt-dl">{{ clProbHead }}</p><sc-for list="{{ clProbs }}" as="cp" hint-placeholder-count="1">'
+                '<div class="kt-prb"><p class="kt-prh"><span class="kt-sev kt-refuse">cannot be written</span><span>{{ cp.t }}</span></p></div></sc-for></div>'), 1),
     # a results card: the kit's card (kitCard's kt-card), its padding that of the card's body, its dimming kept
     (re.compile(r'<div data-tour="\{\{ rc\.tour \}\}" style="flex: 1 1 260px; min-width: 0; box-sizing: border-box; padding: 20px; border: 1\.5px solid var\(--line\); border-radius: 20px; '
                 r'display: flex; flex-direction: column; gap: 10px; opacity: \{\{ rc\.o \}\}"'),
@@ -3053,6 +3078,8 @@ def interactive(pal):
                 % (sid, sid, checked, handler, rowbtn, label, track, knob, handler, state))
 
     def mlabel(text):
+        if KIT_LOOK:   # V19: the kit menu's section heading
+            return '<p class="kt-seth">' + text + '</p>'
         return ('<p style="margin: 8px 0 0 10px; font-size: 11px; color: var(--muted)">' + text + '</p>')
     menu = ('<sc-if value="{{ siOpen }}" hint-placeholder-val="{{ false }}"><div onClick="{{ closeSi }}" aria-hidden="true" data-role="states-info-outside" '
             'style="position: absolute; inset: 0; z-index: 18; background: transparent"></div></sc-if>'
@@ -3188,10 +3215,16 @@ def interactive(pal):
         return ('<span data-key="%s" style="display: inline-flex; align-items: baseline; gap: 6px; font-size: 11px; color: var(--muted)"><code style="font-family: %s">%s%s</code>'
                 '<span style="padding: 0 6px; border: 1px solid var(--line); border-radius: 8px">proposed</span></span>' % (key, G.MONO, key, extra))
     def infop(v):
+        if KIT_LOOK:   # V19: kitInfoButton's markup: the kit's small "i" (kt-ib kt-exi, the info icon)
+            return ('<sc-if value="{{ %s.on }}" hint-placeholder-val="{{ true }}"><button type="button" id="{{ %s.id }}" onClick="{{ %s.toggle }}" aria-expanded="{{ %s.exp }}" '
+                    'aria-label="Explanation" title="Explanation" class="kt-ib kt-exi">%s</button></sc-if>' % (v, v, v, v, KIT_INFO_ICON))
         return ('<sc-if value="{{ %s.on }}" hint-placeholder-val="{{ true }}"><button type="button" id="{{ %s.id }}" onClick="{{ %s.toggle }}" aria-expanded="{{ %s.exp }}" aria-label="Explanation" '
                 'title="Explanation" class="ib" style="flex: none; width: 30px; height: 30px; padding: 0; border: 1px solid var(--line); border-radius: 50%%; background: transparent; '
                 'color: var(--accent); cursor: pointer; font-family: Georgia, serif; font-style: italic; font-size: 14px; font-weight: 600">i</button></sc-if>' % (v, v, v, v))
     def infotext(v):
+        if KIT_LOOK:   # V19: the kit's explanation box
+            return ('<sc-if value="{{ %s.open }}" hint-placeholder-val="{{ false }}"><sc-if value="{{ %s.on }}" hint-placeholder-val="{{ true }}"><div role="note" class="kt-exbox">'
+                    '<p class="kt-dp">{{ %s.text }}</p></div></sc-if></sc-if>' % (v, v, v))
         return ('<sc-if value="{{ %s.open }}" hint-placeholder-val="{{ false }}"><sc-if value="{{ %s.on }}" hint-placeholder-val="{{ true }}"><p role="note" style="margin: 0; max-width: 720px; '
                 'padding: 8px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); font-size: 13px; line-height: 1.5">{{ %s.text }}</p></sc-if></sc-if>' % (v, v, v))
     # the list of sources (V16.3): one row per source -- its state's colour, its label (editable in place), its path, what
@@ -3241,6 +3274,15 @@ def interactive(pal):
                + ' style="display: flex; flex-direction: column; gap: 6px; min-width: 0">' + head + body + add + '</div>')
         return out.replace("V.", V + ".")
     def dlg(cond, did, title, icon_key, inner, foot):
+        if KIT_LOOK:   # V19: the dialog in the kit's floating box (kitPopover's kt-pop with its head kt-poph, title, close), behind kt-back
+            return ('<sc-if value="{{ %s }}" hint-placeholder-val="{{ false }}"><div onClick="{{ dlgClose }}" aria-hidden="true" data-role="dialog-scrim" class="kt-back"></div>'
+                    '<section id="%s" data-tour="%s" ref="{{ setDlg }}" role="dialog" aria-modal="true" aria-labelledby="%s-title" class="kt-pop" style="position: fixed; top: 50%%; left: 50%%; '
+                    'transform: translate(-50%%, -50%%); width: 600px; max-width: calc(100vw - 48px); max-height: calc(100vh - 40px)">'
+                    '<div class="kt-poph">%s<span id="%s-title" class="kt-popt" role="heading" aria-level="2">%s</span><span class="kt-grow"></span>%s</div>'
+                    '<div style="display: flex; flex-direction: column; gap: 12px; padding-top: 10px">%s</div>'
+                    '<div class="kt-row" style="padding-top: 10px; margin-top: 10px; border-top: 1px solid var(--hair)">%s</div></section></sc-if>'
+                    % (cond, did, did, did, sicon(icon_key, 16), did, title,
+                       '<button type="button" onClick="{{ dlgClose }}" aria-label="Close: %s" title="Close" class="kt-ib">%s</button>' % (title, KIT_CLOSE_ICON), inner, foot))
         return ('<sc-if value="{{ %s }}" hint-placeholder-val="{{ false }}"><div onClick="{{ dlgClose }}" aria-hidden="true" data-role="dialog-scrim" style="position: fixed; inset: 0; z-index: 31; '
                 'background: color-mix(in srgb, var(--ground) 62%%, transparent); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px)"></div>'
                 '<section id="%s" data-tour="%s" ref="{{ setDlg }}" role="dialog" aria-modal="true" aria-labelledby="%s-title" style="position: fixed; z-index: 32; top: 50%%; left: 50%%; '
@@ -4067,6 +4109,8 @@ if __name__ == "__main__":
             fh.write(text)
         print(name, len(text))
     KIT_LOOK = True
+    _kb = kit_build_mod()
+    KIT_INFO_ICON, KIT_CLOSE_ICON = _kb.ICONS["INFO"], _kb.ICONS["CLOSE"]
     text = interactive("forest")
     with io.open(os.path.join(ROOT, "Main-Kit.dc.html"), "w", encoding="utf-8", newline="\n") as fh:
         fh.write(text)
