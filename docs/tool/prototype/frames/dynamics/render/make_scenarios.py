@@ -140,3 +140,21 @@ pick = {'frame': FRAME, 'sizes': ['1440x900', '1280x800', '1100x760'], 'steps': 
     S('picker-activity', click='tour:tool-activity-pick'), {'key': 'Escape'}, {'key': 'Escape'},
     S('expanded', click='tour:expand-activity')]}
 json.dump(pick, open(HERE + 'sc_picker.json', 'w'), indent=1)
+# the colours round: rest and a real run (standard, 1440 x 900), then on each palette the picker with all nine
+# subregions and its Regions list open, over the trajectories with their bursts
+col = {'frame': FRAME, 'sizes': ['1440x900'], 'props': {'layer': 'standard'}, 'steps': [
+    S('rest'), S('realrun', click='tour:run-go', waitMax=30000)]}
+for pal in ('olive', 'teal', 'rose', 'forest'):
+    col['steps'] += [{'eval': "(function(){var c=%s;c.setState({pal:'%s'});c._applyPreset('overview');return 1})()" % (I, pal)},
+                     {'click': 'tour:tool-path-pick'}, S('pal-%s-regions' % pal, click='tour:tool-picker-regions'), {'key': 'Escape'}, {'key': 'Escape'},
+                     S('pal-%s-activity' % pal, eval="%s._applyPreset('playback')" % I)]
+json.dump(col, open(HERE + 'sc_colours.json', 'w'), indent=1)
+# the burst round (D-277): Trajectories + Components in time and Playback + Activity on the four palettes, after a real run
+bur = {'frame': FRAME, 'sizes': ['1440x900'], 'props': {'layer': 'standard'}, 'steps': [
+    S('rest'), S('realrun', click='tour:run-go', waitMax=30000)]}
+for pal in ('olive', 'teal', 'rose', 'forest'):
+    bur['steps'] += [S('pal-%s-trajectories' % pal, eval="(function(){var c=%s;c.setState({pal:'%s',play:14.3});c._applyPreset('overview');return 1})()" % (I, pal)),
+                     S('pal-%s-playback-raster' % pal, eval="(function(){var c=%s;c._applyPreset('playback');c.kitSetTime(10,17.5,'move');c.setState({play:14.3,more:{activity:{show:'raster'}}});return 1})()" % I),
+                     S('pal-%s-playback-rate' % pal, eval="%s.setState({more:{activity:{show:'rate'}}})" % I),
+                     {'eval': "(function(){var c=%s;c.kitSetTime(0,30,'move');c.setState({more:{}});return 1})()" % I}]
+json.dump(bur, open(HERE + 'sc_bursts.json', 'w'), indent=1)

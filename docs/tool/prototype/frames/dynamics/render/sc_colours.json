@@ -1,0 +1,119 @@
+{
+ "frame": "/home/claude/work/frames_d232/dyn/Dynamics.dc.html",
+ "sizes": [
+  "1440x900"
+ ],
+ "props": {
+  "layer": "standard"
+ },
+ "steps": [
+  {
+   "name": "rest",
+   "screenshot": true,
+   "audit": true
+  },
+  {
+   "name": "realrun",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:run-go",
+   "waitMax": 30000
+  },
+  {
+   "eval": "(function(){var c=window.__dc.inst;c.setState({pal:'olive'});c._applyPreset('overview');return 1})()"
+  },
+  {
+   "click": "tour:tool-path-pick"
+  },
+  {
+   "name": "pal-olive-regions",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:tool-picker-regions"
+  },
+  {
+   "key": "Escape"
+  },
+  {
+   "key": "Escape"
+  },
+  {
+   "name": "pal-olive-activity",
+   "screenshot": true,
+   "audit": true,
+   "eval": "window.__dc.inst._applyPreset('playback')"
+  },
+  {
+   "eval": "(function(){var c=window.__dc.inst;c.setState({pal:'teal'});c._applyPreset('overview');return 1})()"
+  },
+  {
+   "click": "tour:tool-path-pick"
+  },
+  {
+   "name": "pal-teal-regions",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:tool-picker-regions"
+  },
+  {
+   "key": "Escape"
+  },
+  {
+   "key": "Escape"
+  },
+  {
+   "name": "pal-teal-activity",
+   "screenshot": true,
+   "audit": true,
+   "eval": "window.__dc.inst._applyPreset('playback')"
+  },
+  {
+   "eval": "(function(){var c=window.__dc.inst;c.setState({pal:'rose'});c._applyPreset('overview');return 1})()"
+  },
+  {
+   "click": "tour:tool-path-pick"
+  },
+  {
+   "name": "pal-rose-regions",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:tool-picker-regions"
+  },
+  {
+   "key": "Escape"
+  },
+  {
+   "key": "Escape"
+  },
+  {
+   "name": "pal-rose-activity",
+   "screenshot": true,
+   "audit": true,
+   "eval": "window.__dc.inst._applyPreset('playback')"
+  },
+  {
+   "eval": "(function(){var c=window.__dc.inst;c.setState({pal:'forest'});c._applyPreset('overview');return 1})()"
+  },
+  {
+   "click": "tour:tool-path-pick"
+  },
+  {
+   "name": "pal-forest-regions",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:tool-picker-regions"
+  },
+  {
+   "key": "Escape"
+  },
+  {
+   "key": "Escape"
+  },
+  {
+   "name": "pal-forest-activity",
+   "screenshot": true,
+   "audit": true,
+   "eval": "window.__dc.inst._applyPreset('playback')"
+  }
+ ]
+}

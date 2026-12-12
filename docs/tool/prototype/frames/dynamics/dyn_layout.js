@@ -132,7 +132,7 @@ function kitLayout(kit) {
   function inBursts(tt) { for (var i = 0; i < D.bursts.length; i++) if (tt >= D.bursts[i][0] && tt <= D.bursts[i][1]) return true; return false; }
   // shaded intervals (the bursts always; the windows when selected) behind a time plot, in the navigator's colours
   function shade(ctx, p, A, S, a, b) { var C = S.C; ctx.save();
-    D.bursts.forEach(function (q, i) { if (q[1] < a || q[0] > b) return; var x0 = Math.max(p.x, A.sx(q[0])), x1 = Math.min(p.x + p.w, A.sx(q[1])); ctx.globalAlpha = S.sel['b' + (i + 1)] ? 0.32 : 0.16; ctx.fillStyle = C.role.bursts; ctx.fillRect(x0, p.y, Math.max(1, x1 - x0), p.h); });
+    D.bursts.forEach(function (q, i) { if (q[1] < a || q[0] > b) return; var x0 = Math.max(p.x, A.sx(q[0])), x1 = Math.min(p.x + p.w, A.sx(q[1])); ctx.globalAlpha = S.sel['b' + (i + 1)] ? 0.5 : 0.35; ctx.fillStyle = C.role.bursts; ctx.fillRect(x0, p.y, Math.max(1, x1 - x0), p.h); });
     D.windows.forEach(function (q, i) { if (!S.sel['w' + (i + 1)] || q[1] < a || q[0] > b) return; var x0 = Math.max(p.x, A.sx(q[0])), x1 = Math.min(p.x + p.w, A.sx(q[1])); ctx.globalAlpha = 0.14; ctx.fillStyle = C.role.window; ctx.fillRect(x0, p.y, Math.max(1, x1 - x0), p.h); });
     ctx.restore(); }
   function cursor(ctx, p, A, S) { if (typeof S.play !== 'number') return; var x = A.sx(S.play); if (x < p.x || x > p.x + p.w) return; ctx.save(); ctx.strokeStyle = S.C.ink; ctx.lineWidth = 1.8; ctx.beginPath(); ctx.moveTo(x, p.y); ctx.lineTo(x, p.y + p.h); ctx.stroke(); ctx.restore(); }
