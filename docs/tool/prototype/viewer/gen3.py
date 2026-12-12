@@ -2806,6 +2806,10 @@ KIT_LOOK = False
 # V19 (D-250): the page's bespoke buttons that do not go through a helper, put in the kit's classes in the kit look (each
 # pattern must be found exactly as many times as given, so that a change of the own look cannot silently skip one)
 KIT_SWAPS = [
+    # a results card: the kit's card (kitCard's kt-card), its padding that of the card's body, its dimming kept
+    (re.compile(r'<div data-tour="\{\{ rc\.tour \}\}" style="flex: 1 1 260px; min-width: 0; box-sizing: border-box; padding: 20px; border: 1\.5px solid var\(--line\); border-radius: 20px; '
+                r'display: flex; flex-direction: column; gap: 10px; opacity: \{\{ rc\.o \}\}"'),
+     lambda m: '<div data-tour="{{ rc.tour }}" class="kt-card" style="flex: 1 1 260px; min-width: 0; padding: 11px; gap: 10px; opacity: {{ rc.o }}"', 1),
     # a source row's up / down / remove: the kit's icon button (kt-ib), the dimming kept
     (re.compile(r'class="ib" style="flex: none; width: 32px; height: 32px; padding: 0; border: none; border-radius: 50%; background: transparent; color: var\(--ink\); cursor: pointer; '
                 r'(opacity: \{\{ r\.\w+ \}\}; )?display: flex; align-items: center; justify-content: center"'),
@@ -2816,9 +2820,78 @@ KIT_SWAPS = [
 ]
 
 
+# V19 (D-250, item 1): the remaining controls of the steps' windows, the sources, the Summary and the dialogs, by the handler
+# they call: the kit's class replaces the own look's class and visual style; only layout properties are kept (flex, widths,
+# order, opacity, display); a role=radio / checkbox carries its state in aria-pressed too, which the kit's classes read.
+# The architecture's drawn blocks (goEnc ... fr.pick), the step circles and dots stay (GD9, V16); menus, the "i" buttons
+# and the tutorials are items 2 and 3.
+KIT_BY_HANDLER = {
+    'dd.pick': ('kt-btn kt-quiet kt-sm', 1), 'dk.pick': ('kt-chip', 1), 'pk.pick': ('kt-chip', 1), 'srcNR.openAdd': ('kt-btn', 1), 'srcNS.openAdd': ('kt-btn', 1), 'srcRecs.openAdd': ('kt-btn', 1), 'srcSims.openAdd': ('kt-btn', 1),
+    'cr.pick': ('kt-chip', 1), 'hr.pick': ('kt-chip', 1), 'rr.pick': ('kt-btn kt-quiet', 1), 'rc.pick': ('kt-chip', 1),
+    'cf.toggle': ('kt-btn', 1), 'sr.toggle': ('kt-chip', 1), 'addSet': ('kt-btn', 1), 'st2.pick': ('kt-chip', 1),
+    'setEd.toggleCfg': ('kt-chip', 1), 'setEd.togglePf': ('kt-chip', 1), 'setEd.pickIn': ('kt-chk', 1), 'setEd.pickOut': ('kt-chk', 1),
+    'lt.pick': ('kt-chip', 1), 'skip': ('kt-btn', 1),
+    'ro.pick': ('kt-card', 1), 'fm.pick': ('kt-card', 1), 'le.pick': ('kt-card', 1),
+}
+KIT_BY_ROLE = {'np-new': 'kt-card', 'np-open': 'kt-card'}   # the no-project page's two large actions (their handlers also serve the project menu)
+KIT_KEEP = ('flex', 'flex-grow', 'flex-shrink', 'flex-basis', 'min-width', 'max-width', 'width', 'order', 'opacity', 'display', 'text-align',
+            'align-items', 'justify-content', 'gap', 'flex-direction', 'flex-wrap', 'position')
+
+
+def _kit_btn(m):
+    tag = m.group(0)
+    h, r = re.search(r'onClick="\{\{ ([^}]*?) \}\}"', tag), re.search(r' data-role="([^"]*)"', tag)
+    if r and r.group(1) in KIT_BY_ROLE:
+        cls = KIT_BY_ROLE[r.group(1)]
+    elif h and h.group(1) in KIT_BY_HANDLER:
+        cls = KIT_BY_HANDLER[h.group(1)][0]
+    else:
+        return tag
+    st = re.search(r' style="([^"]*)"', tag)
+    keep = []
+    if st:
+        for decl in st.group(1).split(';'):
+            k = decl.split(':', 1)[0].strip()
+            if k in KIT_KEEP and decl.strip():
+                keep.append(decl.strip())
+        if 'kt-card' in cls:
+            keep += ['padding: 11px', 'font: inherit', 'color: inherit', 'cursor: pointer']   # the card's body padding (kt-cb); a button card takes the page's type, as kt-btn does
+    tag = re.sub(r' class="[^"]*"', '', tag)
+    tag = re.sub(r' style="[^"]*"', '', tag)
+    chk = re.search(r' aria-checked="(\{\{ [^}]* \}\})"', tag)
+    if chk and 'aria-pressed' not in tag:
+        tag = tag[:-1] + ' aria-pressed="%s"' % chk.group(1) + '>'
+    return tag[:-1] + ' class="%s"' % cls + ((' style="%s"' % '; '.join(keep)) if keep else '') + '>'
+
+
+def _kit_text(m):
+    # V19 (D-250): every text field of the page in the kit's text field (kitTextField's kt-text, kt-mono for a path or a key);
+    # only its layout properties are kept
+    tag = m.group(0)
+    st = re.search(r' style="([^"]*)"', tag)
+    mono = bool(st and 'JetBrains' in st.group(1))
+    keep = [d.strip() for d in (st.group(1).split(';') if st else []) if d.split(':', 1)[0].strip() in ('flex', 'flex-grow', 'flex-basis', 'min-width', 'max-width', 'width') and d.strip()]
+    tag = re.sub(r' style="[^"]*"', '', tag)
+    end = '/>' if tag.endswith('/>') else '>'
+    return tag[:-len(end)] + ' class="kt-text%s"' % (' kt-mono' if mono else '') + ((' style="%s"' % '; '.join(keep)) if keep else '') + end
+
+
 def kit_controls(markup):
     if not KIT_LOOK:
         return markup
+    seen = {}
+    def one(m):
+        h = re.search(r'onClick="\{\{ ([^}]*?) \}\}"', m.group(0))
+        if h and h.group(1) in KIT_BY_HANDLER:
+            seen[h.group(1)] = seen.get(h.group(1), 0) + 1
+        return _kit_btn(m)
+    markup = re.sub(r'<button type="button"[^>]*>', one, markup)
+    missing = [k for k in KIT_BY_HANDLER if k not in seen]
+    assert not missing, ('V19: handlers not found in the markup', missing)
+    markup, k = re.subn(r'<input [^>]*type="text"[^>]*>', _kit_text, markup)
+    assert k == 19, ('V19: the text fields', k)
+    markup, k = re.subn(r'(<p id="[^"]*-err" role="alert") style="margin: 0; font-size: 12px; color: var\(--flag\)"', r'\1 class="kt-perr"', markup)
+    assert k == 5, ('V19: the fields\' problems', k)
     for rx, fn, n in KIT_SWAPS:
         markup, k = rx.subn(fn, markup)
         assert k == n, (rx.pattern[:60], k, n)

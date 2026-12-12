@@ -1174,7 +1174,7 @@ need(VIOL.size === 0, 'B: no code identifier, project name or decision ID in vis
     const tours = (m) => [...new Set((m.match(/data-tour="[^"]*"/g) || []))].sort().join(' '), ids = (m) => [...new Set((m.match(/ id="[^"]*"/g) || []))].sort().join(' ');
     need(tours(strip(K.markup)) === tours(strip(M.markup)) && ids(strip(K.markup)) === ids(strip(M.markup)), 'V19: the kit look keeps every tour target and id of the own look');
     const kc = (re) => (K.markup.match(re) || []).length;
-    need(kc(/class="kt-btn[ "]/g) >= 20 && kc(/class="kt-chip"/g) >= 1 && kc(/class="kt-seg"/g) >= 1 && kc(/class="kt-dim"/g) >= 1 && kc(/class="kt-ib"/g) === 12 && !/class="kt-/.test(strip(M.markup).replace(/kt-tokens/g, '')),
+    need(kc(/class="kt-btn[ "]/g) >= 20 && kc(/class="kt-chip"/g) >= 1 && kc(/class="kt-seg"/g) >= 1 && kc(/class="kt-dim"/g) >= 1 && kc(/class="kt-ib"/g) === 12 && kc(/class="kt-card"/g) >= 6 && kc(/class="kt-chk"/g) >= 2 && kc(/class="kt-text( kt-mono)?"/g) === 19 && kc(/class="kt-perr"/g) === 5 && !/class="kt-/.test(strip(M.markup).replace(/kt-tokens/g, '')),
       'V19: the kit look\'s buttons, chips, segments and icon buttons are the kit\'s classes; the own look has none (' + kc(/class="kt-btn[ "]/g) + ' buttons)');
     need(/data-kit="\{\{ kitCommit \}\}"/.test(K.markup) && !/data-kit=/.test(M.markup) && /data-role="kitbar" ref="\{\{ setKitBar \}\}"/.test(K.markup), 'V19: Main-Kit carries data-kit and mounts the kit top bar');
     const k0 = new K.Component({}); k0.setState({ entered: true }); need(k0.renderVals().kitCommit === head, 'U2: data-kit is the kit folder\'s commit (' + k0.renderVals().kitCommit + ' vs ' + head + ')');
