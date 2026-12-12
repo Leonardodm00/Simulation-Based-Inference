@@ -243,6 +243,7 @@ function all(F) {
   fixedRows(F);
   placing(F);
   probe(F);
+  markup(F);
   tours(F);
 }
 // ------------------------------------------------------------------ added 2026-12-02 (2): the contract's "GD2 / GD5 extended" and items 7 to 11
@@ -512,6 +513,7 @@ function uniform(F) {
   // U4: the illustrative project; the subject chooser grouped by batch
   const P = require(KD + '/illustrative_project.json'), recIds = [].concat(...P.batches.map(b => b.recordings.map(r => r.id)));
   if (Lay.topbar && Lay.topbar.subject) { Lay.topbar.subject.options.forEach(o => need(recIds.indexOf(o.id) >= 0, 'U4: the recording ' + o.id + ' is one of the illustrative project\'s (kit_build.subject_options)')); need(v.subjGroups.every(g => g.label), 'U4: the chooser grouped by batch label'); }
+  { const FS = P.filesystem || {}, ok = ['/home/you/sbi-projects', '/data/lab/projects', '/home/you'].every(f => Array.isArray(FS[f]) && FS[f].every(e => e.name && /^(project|empty|files)$/.test(e.kind))); need(ok && (P.candidate_sources || []).some(s => s.path === '/data/simulations/cortical_v4_gap' && s.kind === 'simulations'), 'U4: the illustrative project\u2019s filesystem (folders -> {name, kind}) and candidate_sources (ruling 2 of 2026-12-12)'); }
   { const MC = P.model && P.model.card; need(!!MC && ['title', 'rows', 'sha256', 'check', 'software', 'networks', 'checks'].every(k => MC[k] !== undefined) && MC.rows.some(r => r[0] === 'Scientific question'), 'U4: the illustrative project\u2019s model card (title, rows with the scientific question, sha256, check, software, networks, checks)'); }
   need(!Lay.model || !Lay.model.name || Lay.model.name === require(KD + '/placeholder_model.json').name || !Lay.model.placeholder, 'U4: the placeholder model is the kit\'s (' + (Lay.model || {}).name + ')');
   // U5: page kinds; no two rail icons alike
@@ -551,6 +553,8 @@ function uniform(F) {
         subs.forEach((x, i) => { const f = fl(R.flagged, x); if (f.n < FS.normal || f.c < FS.cvd) bad2.push('flag vs S' + (i + 1) + ' ' + f.n.toFixed(1) + ' / ' + f.c.toFixed(1));
           [['ink', R.chosen], ['muted ink', P0.muted]].forEach(q => { const d = fl(x, q[1]); if (d.n < FL.normal || d.c < FL.cvd) bad2.push('S' + (i + 1) + ' vs ' + q[0] + ' ' + d.n.toFixed(1) + ' / ' + d.c.toFixed(1)); }); });
         Object.values(R.recording).forEach((x, i) => [['ink', R.chosen], ['muted ink', P0.muted]].forEach(q => { const d = fl(x, q[1]); if (d.n < FL.normal || d.c < FL.cvd) bad2.push('recording ' + (i + 1) + ' vs ' + q[0] + ' ' + d.n.toFixed(1) + ' / ' + d.c.toFixed(1)); }));
+        { const EX = KC.EXTREME, ext = subs.filter(x => P0.dark ? KC.lch(x)[0] > EX.dark : KC.lch(x)[0] < EX.light); need(ext.length <= EX.max, 'U10 (' + pk + ', D-274 rule 2): at most ' + EX.max + ' of the nine ' + (P0.dark ? 'lighter than L ' + EX.dark : 'darker than L ' + EX.light) + ' (' + ext.length + ': ' + ext.join(', ') + ')'); }
+        { const B = R.bursts, bn = subs.map(x => fl(B, x)), bo = [R.chosen, R.window, R.hover, R.flagged, R.simulations].map(x => fl(B, x)); need(bn.every(d => d.n >= FL.normal && d.c >= FL.cvd) && bo.every(d => d.n >= FL.normal && d.c >= FL.cvd), 'U10 (' + pk + ', D-274 rule 1): the burst colour ' + FL.normal + ' / ' + FL.cvd + ' from each of the nine and from ink, window, hover, flag and simulations'); }
         need(!bad2.length, 'U10 (' + pk + '): the flag ' + FS.normal + ' / ' + FS.cvd + ' from each of the nine; the nine and the identities ' + FL.normal + ' / ' + FL.cvd + ' from the ink and the muted ink' + (bad2.length ? ': ' + bad2.join('; ') : '')); }
       need(Array.isArray(R.simRamp) && R.simRamp[R.simRamp.length - 1] === R.simulations, 'U10 (' + pk + '): the simulations\u2019 ramp ends in role.simulations');
       need(!bad.length, 'U10 floor (' + pk + '): ' + (bad.map(z => z.q[0] + ' ' + z.q[2] + ' vs ' + z.q[1] + ' ' + z.q[3] + ' = ' + z.n.toFixed(1) + ' / ' + z.c.toFixed(1)).join('; ') || 'every required pair at least ' + FL.normal + ' / ' + FL.cvd)); }); }
@@ -594,6 +598,16 @@ function probe(F) { const need = F.need, c = F.mk({ layer: 'author' }); c.setSta
   if (R.length) { c.setState({ hov: 'r1' }); const ctx = F.canvas(300, 300).getContext('2d'); PB.draw(ctx, { x: 0, y: 0, w: 300, h: 300 }, c._S()); need(true, 'probe: a hovered subregion draws'); c.setState({ hov: null }); }
   // the picker's canvas picks as the kit's `selects` (no click of its own)
   const blk = c._LP('picker').blocks.filter(b => b.kind === 'canvas')[0]; need(blk.selects && !blk.click, 'probe: the picker\'s canvas picks by click (Shift toggles, Alt removes) and rectangle'); }
+// the markup's limit (2026-12-12): `_{...}` and `^{...}` do not nest; a nested one is garbled, so it fails here, named by its key
+function markup(F) { const need = F.need, c = F.mk({ layer: 'author' }); c.setState({ layer: 'author' }); F.render(c); c._runGo(); c._flush(); const Lay = L(c), S = c._S(), bad = [];
+  const NEST = /[_^]\{[^}]*[_^]\{/; function chk(key, t) { [].concat(t || []).forEach((x, i) => { if (typeof x === 'string' && NEST.test(x)) bad.push(key + (Array.isArray(t) ? '[' + i + ']' : '') + ': "' + x + '"'); }); }
+  function ex(key, e) { if (e && typeof e === 'object') { chk(key + '.plain', e.plain); chk(key + '.formal', e.formal); } }
+  Lay.params.forEach(q => ex('params[' + q.id + '].explain', q.explain)); (Lay.cards || []).forEach(q => ex('cards[' + q.id + '].explain', q.explain));
+  Lay.panels.forEach(p => { const I = p.info || {}, w = typeof I.what === 'string' ? { plain: I.what } : (I.what || {}), key = 'panels[' + p.id + '].info';
+    chk(key + '.what.plain', w.plain); chk(key + '.what.formal', w.formal); chk(key + '.read', I.read); chk(key + '.estimator', I.estimator);
+    if (I.result) { try { chk(key + '.result()', I.result(c._S(p.id))); } catch (e) {} }
+    if (p.legend) { try { (p.legend(c._S(p.id)) || []).forEach((g, i) => chk('panels[' + p.id + '].legend()[' + i + '].name', g.name)); } catch (e) {} } });
+  need(!bad.length, 'markup: `_{...}` / `^{...}` do not nest (README, "Markup"); rewrite without nesting: ' + bad.join('; ')); }
 // U13 tours: every step's target is on the page once the step's `open` is applied, never an empty frame
 function tours(F) { const need = F.need, c0 = F.mk({}); F.render(c0); (KIT_TOURS_OF(F).tours || []).forEach(t => t.steps.forEach((st, i) => { const c = F.mk({}); F.render(c); if (t.steps.slice(0, i).some(x => x.action)) { c._runGo(); c._flush(); }
   c.setState({ tour: { id: t.id, i: i } }); c._opened = t.id + ':' + i; c._tourOpen(st.open);   /* the step's open in full: layer, route, preset, page, rp, pop, zoom */
@@ -717,4 +731,4 @@ function scale(F) { const need = F.need, c = F.mk({}); F.render(c); const Lay = 
 function KIT_TOURS_OF(F) { const m = /var KIT_TOURS = (.*?);\n/.exec(F.code); return m ? JSON.parse(m[1]) : { tours: [] }; }
 function KIT_EXPLAIN_HAS(c, id) { c.setState({ explain: true }); const r = !!c._explainId(id); c.setState({ explain: false }); return r; }
 function report(F) { if (F.warns) console.log(F.warns + ' warning(s): what a layout must change'); console.log((F.fails ? 'FAILED ' : 'ALL PASS ') + (F.n - F.fails) + ' of ' + F.n + ' checks' + (F.fails ? ', ' + F.fails + ' failed' : '')); return F.fails ? 1 : 0; }
-module.exports = { load, all, extended, sweep, fields, playback, review243, stepper, uniform, parts, scale, probe, placing, partsEnv, fakeDom, report };
+module.exports = { load, all, extended, sweep, fields, playback, review243, stepper, uniform, parts, scale, probe, placing, markup, partsEnv, fakeDom, report };

@@ -65,6 +65,7 @@ function kitLayout(kit) {
       { id: 'overview', title: 'Overview', arrangement: 'side2-two', slots: { s1: 'hist', s2: 'corr', s3: 'cloud', s4: 'rate' } },
       { id: 'space', title: 'The space', arrangement: 'side-two', slots: { s1: 'corr', s2: 'cloud', s3: 'rate' }, dims: { cloud: 3 } },
       { id: 'single', title: 'One picture', min: 1, arrangement: 'one', slots: { s1: 'cloud' } },
+      { id: 'nine', title: 'Nine subregions', min: 1, arrangement: 'side-two', slots: { s1: 'probe', s2: 'sublines', s3: 'rate' } },
       { id: 'tools', title: 'Probe and rows', arrangement: 'side2-two', slots: { s1: 'probe', s2: 'stack', s3: 'cloud', s4: 'rate' } }],
     example: null,
     time: { T: function (S) { return TT(S.subject); }, unit: 's', speeds: [0.25, 0.5, 1, 2, 4, 'fit'], speed: 'fit', def: function (S) { return [0, TT(S.subject)]; }, minLen: 0.005, play: true,
@@ -134,6 +135,13 @@ function kitLayout(kit) {
         legend: function (S) { return kit.probe().legend(S); }, draw: function (ctx, r, S) { return kit.probe().draw(ctx, r, S); },
         info: { what: { plain: 'The electrodes of the probe, coloured by subregion; the outline is the electrode\u2019s status. Click to select, Shift to add, Alt to remove, Shift+drag a rectangle.' },
           read: ['Selected electrodes carry the thick ring; hovering a subregion in Regions lights its electrodes.'], sources: [{ tag: 'own', text: 'The demo\u2019s planted probe.' }] } },
+      { id: 'sublines', title: 'Subregion rates', shape: 'wide', min: 1,   /* (D-274) nine thin lines in the nine subregion colours */
+        legend: function (S) { var L = []; for (var k = 1; k <= 9; k++) L.push({ name: 'S' + k, color: S.C.subregion(k), form: 'line', id: 'r' + k }); return L; },
+        draw: function (ctx, r, S, Dd) { var n = Math.round(20 / D.dt), p = Dd.plot(r, { top: 18, bottom: 34, left: 50, right: 12 }), mx = 0, R = [];
+          for (var k = 0; k < 9; k++) { var row = []; for (var i = 0; i < n; i++) { var s = 0, m = 0; for (var j = -2; j <= 2; j++) { var q = i + j + 3 * k; if (q >= 0 && q < D.act.length) { s += D.act[q]; m++; } } row.push(s / Math.max(1, m) / D.dt * (0.7 + 0.06 * k)); } R.push(row); mx = Math.max(mx, Math.max.apply(null, row)); }
+          var A = Dd.axes(ctx, p, { x: { lo: 0, hi: 20, name: 'time', unit: 's' }, y: { lo: 0, hi: mx, name: 'rate', unit: 'events/s', ticks: [0, Math.round(mx / 2), Math.round(mx)] } }, S);
+          R.forEach(function (row, k) { ctx.strokeStyle = S.C.subregion(k + 1); ctx.lineWidth = 1.5; ctx.beginPath(); row.forEach(function (v, i) { var x = p.x + (i + 0.5) / n * p.w, y = A.sy(v); if (i) ctx.lineTo(x, y); else ctx.moveTo(x, y); }); ctx.stroke(); });
+          return []; } },
       { id: 'stack', title: 'Windows, one row each', shape: 'free',
         contentHeight: function (S) { return D.windows.filter(function (w) { return w[1] <= TT(S.subject); }).length * 74 + 44; },
         draw: function (ctx, r, S, Dd) { var hits = [], WS = D.windows.filter(function (w) { return w[1] <= TT(S.subject); }), n = WS.length, per = 5 / D.dt;

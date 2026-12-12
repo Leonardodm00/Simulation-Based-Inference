@@ -437,6 +437,8 @@ panels; Loadings' own probe draws with `kit.probe().draw` and keeps `selects: tr
 | U13 own explanations | `params[].explain` and `cards[].explain` may be `{plain, formal}`: the small "i" shows "What it does" (plain) and, from Standard up, "Formally" (each formal line). A string still names an entry of the shared explanations. The check WARNS for every parameter and card without one (a failure once the layouts have written them). | write `explain: {plain, formal}` for each parameter and card |
 | Legends | A legend's `name` takes the axis titles' markup: `_{...}` and `^{...}` render as subscripts and powers. | write notation in legends as on axes |
 | U4 model card | `illustrative_project.json` `model.card`: `title`, `rows` (Title, Scientific question, Infers, Trained on, Reads, Authors and licence), `fields`, `todo`, `file`, `sha256`, `check`, `software`, `configuration`, `arm`, `networks` (`{name, gate}`), `checks`. Every Model page reads it from `kit.project.model.card`. | read the card from `kit.project`, write none |
+| U4 filesystem (2026-12-12) | `illustrative_project.json` `filesystem`: the folders the project dialogs browse, folder -> entries `{name, kind}` (kind `project`, `empty` or `files`): `/home/you/sbi-projects` (cortical, hippocampal_slices, scratch, notes), `/data/lab/projects`, `/home/you`. Read through `kit_build.illustrative_project()` / `kit.project.filesystem`. | read it, write none |
+| U4 candidate sources (2026-12-12) | `candidate_sources`: folders that exist and are not yet sources of the project, `{path, kind, campaigns}`: the bank `/data/simulations/cortical_v4_gap` (simulations, 6 campaigns). | read it, write none |
 
 ## Added 2026-12-12 (10): the nine against the ink, the flag at 20 from the nine, legend markup
 
@@ -480,5 +482,56 @@ panels; Loadings' own probe draws with `kit.probe().draw` and keeps `selects: tr
 | rose | 15.9 / 9.2 | 15.5 / 8.3 | 21.9 / 10.9 | 32.5 / 28.8 | 16 / 8.5 | 19.6 / 9.6 / 19.5 / 13.9 / 21.9 / 15.5 |
 | olive | 16.1 / 8.5 | 15.9 / 8.2 | 20.1 / 10.4 | 32.7 / 25.5 | 15.4 / 10.8 | 18.3 / 17.6 / 17.6 / 9.5 / 20.1 / 10.4 |
 
-(Every value normal / worst colour-vision deficiency, OKLab x 100; `kit_colors.json` `roleMeasures`: `nine`, `nineVsInk`, `flagVsNine`, `nineVsGround`, `identitiesVsInk`, `firstFour`, `nineFloor`, `flagSubFloor`.) The table above this ruling is superseded [corrected 2026-12-12].
+(Every value normal / worst colour-vision deficiency, OKLab x 100; `kit_colors.json` `roleMeasures`: `nine`, `nineVsInk`, `flagVsNine`, `nineVsGround`, `identitiesVsInk`, `firstFour`, `nineFloor`, `flagSubFloor`.) The table above this ruling is superseded [corrected 2026-12-12]. This table is in turn superseded by D-274 below [corrected 2026-12-12].
+
+### D-274 ([orchestrator], 2026-12-12, amends D-269): the nine before the burst colour, at most one extreme colour
+
+- Cause (verified in `rolesFor`): the burst colour was chosen BEFORE the nine, and the nine's pool then had to stand 15 / 8
+  from it as well as 20 / 10 from the flag; on teal that removed yellow, olive, green and brown, leaving the nine to blues,
+  purples and pinks.
+- Rule 1, now: the nine are chosen before the burst colour. Because the burst colour must still stand 15 / 8 from each of
+  the nine (and from ink, window, hover, flag and simulations), the nine are searched once for each of the 12 burst colours
+  that meet those other floors (farthest first, at least 6 apart), and the pair whose nine have the largest closest pair
+  wins. `roleMeasures.nineWithoutBurstFloor` is the nine's closest pair with no burst constraint at all (the bound).
+- Rule 2 as applied: among the nine at most ONE colour darker than OKLab L 0.40 on a light ground (lighter than 0.85 on a
+  dark one) (`EXTREME`, `roleMeasures.extreme`). The ruling allowed two; with two, the search put the two dark colours
+  side by side in hue -- forest navy #180B96 against plum #310E4D (14.1 / 12.9, both L < 0.33), teal #670E78 against
+  #2D025E (14.0 / 7.7) -- the very pairs seen on Processing's probe: OKLab overstates how far apart two near-black colours
+  look as small dots and thin lines. With one, no pair of near-black colours can exist. Cost, closest pair of the nine
+  (two allowed -> one allowed): forest 14.1 / 7.2 -> 13.2 / 7.4, teal 14.0 / 7.2 -> 13.7 / 7.0, rose and olive unchanged or
+  better (they had at most one already).
+- Target among the nine 15 / 8, floor 11 / 6; S1 to S4 the best-separated four. Every other floor of D-269 stands. The
+  identities do not depend on this order (their pool depends only on the flag, the simulations' colour and its ramp, and the
+  inks): unchanged.
+- The check fails below each floor, on rule 2, and if the burst colour is under 15 / 8 from any of the nine or from ink,
+  window, hover, flag or simulations.
+
+| Palette | Version | nine, closest pair | nine vs inks | nine vs grounds | flag vs nine | burst vs nine | S1-S4 among themselves |
+|---|---|---|---|---|---|---|---|
+| forest | baf210f | 13.9 / 8.2 | 15.5 / 8.7 | 31.6 / 26.5 | 20.1 / 10.1 | 15.1 / 9.1 (all theirs) | 17.1 / 16.8 |
+| forest | D-274 | 13.2 / 7.4 | 15.5 / 8.5 | 32.2 / 26.6 | 20.4 / 10.1 | 15.1 / 14 | 21.7 / 11.8 |
+| teal | baf210f | 12.5 / 6.7 | 16.4 / 9.6 | 31.6 / 26.8 | 20 / 18 | 16.1 / 10.6 (all theirs) | 21 / 13.6 |
+| teal | D-274 | 13.7 / 7 | 16.4 / 10.8 | 32.1 / 26.8 | 20 / 10.3 | 15.1 / 8.2 | 20.3 / 10.9 |
+| rose | baf210f | 15.9 / 9.2 | 15.5 / 8.3 | 32.5 / 28.8 | 21.9 / 10.9 | 15.5 / 8.8 (all theirs) | 19.6 / 9.6 |
+| rose | D-274 | 16.7 / 9 | 16.4 / 8.2 | 37.5 / 32.9 | 20 / 10.5 | 16.3 / 9.6 | 24.3 / 10.7 |
+| olive | baf210f | 16.1 / 8.5 | 15.9 / 8.2 | 32.7 / 25.5 | 20.1 / 10.4 | 18.6 / 8.6 (all theirs) | 18.3 / 17.6 |
+| olive | D-274 | 15.9 / 8.7 | 15.9 / 8.2 | 33 / 26.5 | 21.3 / 10.2 | 17.3 / 9.6 | 17.4 / 9.5 |
+
+(normal / worst colour-vision deficiency, OKLab x 100; for baf210f "burst vs nine" is the burst against all its roles.)
+
+The nine and the burst colour (D-274):
+- forest: S1 #F45693, S2 #9B6EFA, S3 #342EB3, S4 #7C9217, S5 #4F99BC, S6 #B139AB, S7 #310E4D, S8 #6F3486, S9 #1463DC; bursts #560703
+- teal: S1 #74177B, S2 #99933A, S3 #9B6EFA, S4 #F1579E, S5 #079279, S6 #6F90C6, S7 #AB3DB3, S8 #2D025E, S9 #315FDD; bursts #0C2CAA
+- rose: S1 #EC4B7F, S2 #EEEF08, S3 #738800, S4 #9172FE, S5 #F281F9, S6 #934B98, S7 #5CE4B1, S8 #0559D2, S9 #3595A4; bursts #8C5331
+- olive: S1 #1B6C8C, S2 #EEEF08, S3 #0C84FA, S4 #8840C6, S5 #04A3AA, S6 #BC1E72, S7 #AA9AFC, S8 #1EDFF9, S9 #6FDB55; bursts #7E5D1D
+
+The demo has a preset "Nine subregions" (probe with nine subregions and a panel "Subregion rates" with nine 1.5 px lines);
+`demo/render/sc_palettes.json` renders it on the four palettes at 1440 x 900.
+
+### Markup: no nesting
+
+`_{...}` and `^{...}` (axis titles, legends, information texts, explanations) do NOT nest: in `2^{H(P_{i})}` the first `}`
+closes the power, and the rest is printed as it stands. Write such expressions without nesting (`2^{H}` with H defined in
+words, or `N_{k}(i)` outside a subscript). `kit_check.markup` fails, naming the layout key (`params[id].explain.formal`,
+`panels[id].info.what.plain`, `panels[id].legend()[i].name`, ...), when a text carries nested markup.
 
