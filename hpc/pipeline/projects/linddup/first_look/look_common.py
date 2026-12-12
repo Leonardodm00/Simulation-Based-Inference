@@ -119,8 +119,138 @@ def load(path=None):
         raise LookRefuse("jobs must be an object with a queue")
     for what in ("sample", "finish"):
         _job(jobs.get(what), what)
+    if "hier" in d and d["hier"] is not None:
+        _check_hier(d["hier"])
     d["_path"] = path
     return d
+
+
+# ------------------------------------------------- the hierarchy (sec. 7)
+
+HIER_COLUMNS = ("well", "subregion", "rep_group", "batch", "donor", "cls")
+
+
+def _check_hier(h):
+    """The optional `hier` block (specs/LINDDUP_FIRST_LOOK.md sec. 7.3);
+    LookRefuse on a missing key or a wrong type or value."""
+    if not isinstance(h, dict):
+        raise LookRefuse("hier must be an object or null")
+    need = ("levels", "candidates_per_window", "exclude_flagged", "eval_sim_npz",
+            "replay_levels", "replay_seeds", "jobs")
+    miss = [k for k in need if k not in h]
+    if miss:
+        raise LookRefuse("hier: missing key(s) %s" % ", ".join(miss))
+    lv = h["levels"]
+    if not isinstance(lv, list) or not lv:
+        raise LookRefuse("hier.levels must be a non-empty list")
+    names = []
+    for e in lv:
+        if not isinstance(e, dict) or not isinstance(e.get("name"), str) or not e["name"] \
+                or not all(c.isalnum() or c == "_" for c in e["name"]):
+            raise LookRefuse("hier.levels: each entry needs a name of letters, digits and _")
+        by = e.get("by")
+        if not isinstance(by, list) or not by or any(b not in HIER_COLUMNS for b in by) \
+                or len(set(by)) != len(by):
+            raise LookRefuse("hier.levels[%s].by must be a non-empty list of distinct bank "
+                             "columns among %s" % (e["name"], ", ".join(HIER_COLUMNS)))
+        names.append(e["name"])
+    if len(set(names)) != len(names) or "window" in names:
+        raise LookRefuse("hier.levels: the names must be distinct and none may be 'window'")
+    if not _is_int(h["candidates_per_window"]) or h["candidates_per_window"] < 1:
+        raise LookRefuse("hier.candidates_per_window must be an integer >= 1")
+    if not isinstance(h["exclude_flagged"], bool):
+        raise LookRefuse("hier.exclude_flagged must be true or false")
+    if not isinstance(h["eval_sim_npz"], str) or not os.path.isabs(h["eval_sim_npz"]):
+        raise LookRefuse("hier.eval_sim_npz must be an absolute path")
+    rl = h["replay_levels"]
+    if not isinstance(rl, list) or any(r not in names for r in rl) or len(set(rl)) != len(rl):
+        raise LookRefuse("hier.replay_levels must list distinct level names")
+    if not _is_int(h["replay_seeds"]) or h["replay_seeds"] < 1:
+        raise LookRefuse("hier.replay_seeds must be an integer >= 1")
+    if not isinstance(h["jobs"], dict):
+        raise LookRefuse("hier.jobs must be an object")
+    for what in ("terms", "finish"):
+        _job(h["jobs"].get(what), "hier.jobs." + what)
+
+
+def hier_of(cfg):
+    """The configuration's `hier` block; LookRefuse when it has none."""
+    h = cfg.get("hier")
+    if not isinstance(h, dict):
+        raise LookRefuse("the look configuration %s has no hier block (sec. 7.3)"
+                         % cfg.get("_path", ""))
+    return h
+
+
+def hier_paths(cfg):
+    """{"dir": <out_root>/hier, "nodes", "windows", "sets", "json"}: the
+    hierarchy's files (not created here)."""
+    d = os.path.join(cfg["out_root"], "hier")
+    return {"dir": d, "nodes": os.path.join(d, "hier_nodes.csv"),
+            "windows": os.path.join(d, "hier_windows.csv"),
+            "sets": os.path.join(d, "hier_parameter_sets.csv"),
+            "json": os.path.join(d, "hier.json")}
+
+
+def hier_terms_paths(cfg, g):
+    """(npz, json) of top-level node g under <out_root>/hier/."""
+    base = os.path.join(hier_paths(cfg)["dir"], "terms_g%04d" % int(g))
+    return base + ".npz", base + ".json"
+
+
+def node_label(by, key):
+    """'well=3;subregion=1' for by ('well', 'subregion') and key (3, 1)."""
+    return ";".join("%s=%d" % (b, int(k)) for b, k in zip(by, key))
+
+
+def hier_nodes(ids, levels):
+    """The nodes of every level, for windows given by their bank columns.
+
+    ids: dict of (n,) int64 arrays holding at least the columns the levels
+    name and "cls"; levels: hier.levels (fine to coarse). Returns a list,
+    one dict per level in that order: {"name", "by", "keys" (list of int
+    tuples, sorted ascending), "labels" (list of str), "node" ((n,) int64:
+    each window's node index into keys), "parent" ((n_keys,) int64: the
+    node's index in the next level, -1 at the top level), "cls" ((n_keys,)
+    int64)}.
+
+    ValueError (the callers turn it into a refusal) when the levels are not
+    nested (a node of one level lies in two nodes of the next) or a node
+    holds windows of two classes. n = 0 gives empty levels."""
+    n = None
+    for c, a in ids.items():
+        a = np.asarray(a)
+        n = a.shape[0] if n is None else n
+        if a.ndim != 1 or a.shape[0] != n:
+            raise ValueError("ids[%r] must be (n,), got %s" % (c, a.shape))
+    cls = np.asarray(ids["cls"], dtype=np.int64)
+    out = []
+    for e in levels:
+        by = tuple(e["by"])
+        cols = np.stack([np.asarray(ids[b], dtype=np.int64) for b in by], axis=1) \
+            if n else np.zeros((0, len(by)), dtype=np.int64)
+        keys, node = (np.unique(cols, axis=0, return_inverse=True) if n
+                      else (np.zeros((0, len(by)), dtype=np.int64), np.zeros(0, dtype=np.int64)))
+        node = np.asarray(node, dtype=np.int64).reshape(-1)
+        kc = np.full(keys.shape[0], -1, dtype=np.int64)
+        for j in range(keys.shape[0]):
+            c = np.unique(cls[node == j])
+            if c.size != 1:
+                raise ValueError("level %s: node %s holds windows of %d classes"
+                                 % (e["name"], node_label(by, keys[j]), c.size))
+            kc[j] = int(c[0])
+        tk = [tuple(int(v) for v in row) for row in keys]
+        out.append({"name": e["name"], "by": by, "keys": tk,
+                    "labels": [node_label(by, k) for k in tk], "node": node,
+                    "parent": np.full(len(tk), -1, dtype=np.int64), "cls": kc})
+    for a, b in zip(out[:-1], out[1:]):
+        for j in range(len(a["keys"])):
+            up = np.unique(b["node"][a["node"] == j])
+            if up.size != 1:
+                raise ValueError("the levels are not nested: %s %s lies in %d nodes of %s"
+                                 % (a["name"], a["labels"][j], up.size, b["name"]))
+            a["parent"][j] = int(up[0])
+    return out
 
 
 # ---------------------------------------------------------------- the files

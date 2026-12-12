@@ -2,6 +2,7 @@
 
 | Date | Change |
 |---|---|
+| 2026-12-13 | v5. Sec. 7 added: the hierarchy of D-266 (window -> region -> well -> group), blocks L4 and L5 and the orchestrator's helpers, written before the code. Branch `sci/coarse`. Sec. 1 to 6 are unchanged. |
 | 2026-12-04 | v4. Amendment 3, after the final check of 4ba4202 (`specs/test_reports/2026-12-04_1036_full.md` on the tester's branch, PASS WITH ISSUES): `oracle_tol` 0.1 (D-253); L1 ranks non-finite densities last (F1); L2's json is strict JSON (F3); npz temp names (F5); `--inspect` lists the members (F6). Blocks L0, L1, L2. |
 | 2026-12-04 | v3. Amendment 2 (D-254): non-finite log densities are left out of (E3)-(E4)'s argmax, not refused; a well may lack J or S (blocks L2, L3). |
 | 2026-12-04 | v2. Amendment 1 (D-254 [orchestrator]): (E8)'s quantile method is "inverted_cdf" (V6 likewise); L2's json carries `axes` and `log_axes` (the names of the log axes) and L3 reads it for its log mask; L2's CSV groups theta37 then params37; L2 refuses a control class with no window; posterior_wells.csv's unit is the manifest's. Blocks L2 and L3. |
@@ -462,3 +463,329 @@ renamed (an npz to `<base>.tmp.npz`, amendment 3). Pure ASCII, LF only (the clus
 | L1 | implemented (53bdfc2, amendment 3): test_smoke_look_sample 10 pass, 2 skip; final checks 2026-12-04_1036 (full) and 2026-12-04_1121 (incremental): PASS WITH ISSUES, no BLOCKER or MAJOR |
 | L2 | implemented (855abce, amendments 1-3): test_smoke_look_vectors 11 pass, 1 skip; final checks as L1 |
 | L3 | implemented (80961ee, amendments 1-2): test_smoke_look_figures 7 pass, 1 skip, no test double; final checks as L1 |
+
+## 7. The hierarchy (D-266): blocks L4, L5
+
+D-266 (the user, 2026-12-11; the answers of 2026-12-11 15:56 and 2026-12-12
+18:42): "Given a region we use the product across the windows's single
+posterior to define the region's one. and so on across regions for a well,
+across wells for a batch"; the batch level runs separately for control and
+DUP within a batch (the bank's `rep_group`, condition x batch, D-146); no
+sub-batch level; windows the gate flags can be left out or kept, left out by
+default; replays from the region level up, one seed each. Sec. 2's (E2)-(E3)
+is the well level of this hierarchy; this section generalises it to any
+nested set of levels, read from the configuration, so that a data set with
+one electrode per well (LindDUPCoarse, D-267) uses the same code with the
+levels well -> group.
+
+### 7.1 Mathematics
+
+Symbols added to sec. 2's:
+
+| Symbol | Meaning | Type, domain | Units |
+|---|---|---|---|
+| l | a level, l = 1..L, fine to coarse (`hier.levels`); level 0 is the window | int | -- |
+| n | a node of level l: the windows sharing the values of the level's bank columns (`by`) | set of bank rows | -- |
+| G | a top-level node (level L) | node | -- |
+| f_i | the gate's flag of window i: p_i < alpha ((C1) of `specs/LINDDUP_WINDOW_TEST.md` sec. 2.3, `ev_gate.gate` on the members' embeddings, alpha and the factors from the evaluation config) | bool | -- |
+| e | `hier.exclude_flagged` | bool | -- |
+| A_G | the windows of G that are not contaminated (`contaminated` False), in bank order | set of bank rows | -- |
+| I_n | the windows of n that are USED: i in n, not contaminated, and (not e or not f_i) | subset of A_G | -- |
+| K_h | `hier.candidates_per_window` | int, 1 <= K_h <= n_post | -- |
+| D_i | the candidates of window i: its K_h draws with the highest log q_E(. \| x_i) (L1's order: descending, ties by the lower draw index, a non-finite value last) | K_h points of (0, 1)^p | -- |
+| T[c, i] | log q_E(u_c \| x_i) for a candidate c of G and a window i of A_G, (E1) | real, or non-finite | nats |
+| m_i | window i's posterior median per axis, the 0.5-quantile of its n_post draws, `numpy.quantile(..., method="inverted_cdf")` | (0, 1)^p | unit box |
+
+(H1) The candidates of a node n, at any level:
+
+    C_n = union over i in I_n of D_i.
+
+(H2) The joint score of a candidate u in C_n:
+
+    J_n(u) = sum over i in I_n of log q_E(u | x_i).
+
+Reading: with one parameter vector shared by every window of n, the windows
+conditionally independent given it and the prior uniform on the box (sec. 2,
+the reading of (E2)), the posterior of n is proportional to the product over
+i in I_n of q_E(u | x_i): the product of the posteriors of n's children,
+because the children partition I_n. J_n is its logarithm up to a constant.
+The assumptions are stronger at each level up: one vector per region, per
+well, per group.
+
+(H3) The node's parameter set, for I_n non-empty:
+
+    u_n = argmax over u in C_n with J_n(u) finite of J_n(u)
+
+(ties: the candidate of the lower bank row, then of the lower rank). A node
+with I_n empty, or with no finite J_n, has no set; it is listed.
+
+(H4) Level 0, the window (reported, never replayed): for i in A_G, u_i = the
+first-ranked candidate of D_i, J_i = T[that candidate, i]; a flagged window
+is reported with its flag whatever e is.
+
+(H5) Additivity (the product over children; an invariant the tests check):
+for a node n with children c_1..c_r (the nodes of the level below inside it)
+and any candidate u of G, J_n(u) = sum over j of J_{c_j}(u), where J_c(u) is
+(H2)'s sum over I_c evaluated at u whether or not u is in C_c.
+
+(H6) What a node loses under its parent's set, per window, for a node n
+below the top level whose parent P has a set:
+
+    loss_n = (J_n(u_n) - J_n(u_P)) / |I_n|   [nats per window].
+
+u_P need not be in C_n, so loss_n can be negative (the parent's set, drawn
+for a sibling's window, scores higher on n than any of n's own candidates).
+NaN when n or P has no set or J_n(u_P) is not finite.
+
+(H7) Spread of the windows inside a node, per axis k:
+
+    s_{n,k} = the standard deviation (ddof 1) over i in I_n of m_{i,k}
+
+(NaN for |I_n| = 1), and the disagreement of its children, for a node of
+level l >= 2 (level 1's children are the windows, (H7)'s first line):
+
+    d_{n,k} = the standard deviation (ddof 1) over the children c of n that
+              have a set of u_{c,k}
+
+(NaN for fewer than two such children). Both in unit-box coordinates.
+Descriptive: they show how far "one vector per node" is from what the
+windows say; the product in (H2) gets sharper with |I_n| whether or not the
+windows agree.
+
+(H8) The well level against sec. 2: when a level's nodes are the wells,
+K_h = K, e is false (or no window of the well is flagged), then C_n = C_w,
+J_n = J_w and u_n = u_J(w) of (E3). With K_h < K the search is over a subset
+of C_w, so J_n(u_n) <= J_w(u_J(w)).
+
+(H9) Mapping to the ANN's coordinate, the physical values and the 37-D
+vectors: (E5)-(E7), unchanged.
+
+### 7.2 Data flow and files
+
+L1 (unchanged) -> `samples/look_sample_s<k>.npz` -> L4 (one job per
+top-level node, needs the members) -> `hier/terms_g<gggg>.npz` + `.json` ->
+L5 (no network) -> `hier/hier_nodes.csv`, `hier/hier_windows.csv`,
+`hier/hier_parameter_sets.csv`, `hier/hier.json`.
+
+The node enumeration is `look_common.hier_nodes(ids, levels)` (orchestrator;
+implemented with this section): the levels in the configuration's order,
+each level's keys sorted ascending, `labels` such as `well=3;subregion=1`,
+each window's node index, each node's parent index and class; ValueError when
+the levels are not nested or a node holds two classes. The top-level nodes
+are numbered g = 0..n_G-1 in that sorted order, over ALL the bank's windows
+(contaminated ones included, so that g does not depend on the flags). L4 and
+L5 both take the enumeration from this function and from nowhere else.
+`look_common.hier_of(cfg)`, `hier_paths(cfg)`, `hier_terms_paths(cfg, g)`,
+`node_label(by, key)` are the other shared helpers.
+
+### 7.3 Configuration: the `hier` block of `look_config.json` (optional; orchestrator)
+
+| Key | Meaning | LindDUP's value |
+|---|---|---|
+| `hier.levels` | the levels, fine to coarse: a list of {`name`, `by`: bank columns among well, subregion, rep_group, batch, donor, cls} | region by [well, subregion]; well by [well]; group by [rep_group] |
+| `hier.candidates_per_window` | K_h | 20 |
+| `hier.exclude_flagged` | e | true |
+| `hier.eval_sim_npz` | the evaluation's samples file with the gate's rows (`gate_role`, `z_idx`, `z`) | `<the evaluation's samples>/A1_A1_sim.npz` |
+| `hier.replay_levels` | the levels whose sets go to the ANN | region, well, group |
+| `hier.replay_seeds` | simulations asked per set | 1 |
+| `hier.jobs` | `terms` (per top-level node) and `finish` resources; the queue is `jobs.queue` | terms 48 cores, 96gb, 12:00:00; finish 4 cores, 32gb, 02:00:00 |
+
+`look_common.load` checks the block when present (LookRefuse otherwise); a
+configuration without it is the first look of sec. 1-6, unchanged.
+
+### Block L4: `look_hier_terms.py`, the terms of one top-level node (model)
+
+- Module: `first_look/look_hier_terms.py`; test
+  `hpc/pipeline/tests/test_smoke_look_hier_terms.py`.
+- Entry: `python3 look_hier_terms.py --config <pipeline config> --eval-config
+  <rec eval config> --look-config <look_config.json> (--group g | --list)
+  [--ncpus N]`; `main(argv=None) -> int`; `run(cfg_path, ecfg_path,
+  look_path, group, ncpus=None, log=print) -> dict`. `--list` prints one line
+  per top-level node, `g <tab> label <tab> cls <tab> windows <tab>
+  not contaminated`, then `LOOK HIER LIST OK: <n_G> group(s)`, and needs
+  neither the members nor L1's files.
+- Steps:
+  1. As L1's step 1 (threads, the view, the ensemble, the bank, the members
+     by `ev_models.rebuild`); the configuration's `hier` block
+     (`look_common.hier_of`); `look_common.hier_nodes` on the bank's columns.
+     Refuse (exit 3) on its ValueError, on g outside 0..n_G-1, and when an L1
+     shard holding a window of G is missing or its json's `n_post`, `M`,
+     `ensemble`, `bank` differ from this run's.
+  2. A_G: the bank rows of G with `contaminated` False, ascending. From L1's
+     shards (the shard of each well by `look_common.shard_of_wells`): each
+     window's `draws` and `logq_draws`. D_i by L1's order (import or repeat
+     `numpy.argsort(-logq, kind="stable")` with non-finite values last).
+     Candidates ordered by bank row, then rank.
+  3. T: for every candidate c and every window i of A_G,
+     log q_E(u_c | x_i) by `ev_sample.logq_draws_of(model, draws, x, batch)`
+     member by member (draws (n_w, n_c, p) holding the candidates repeated
+     for each window, in chunks of windows so that memory stays bounded by
+     `batch_rows` windows at a time), then (E1) in float64, stored float32.
+     Non-finite values are stored as they are.
+  4. Own-term check: for every candidate, T[c, its own window] against
+     L1's `logq_draws` of that draw: the largest |difference| over the finite
+     pairs is recorded (`own_max_abs_nats`) and must be <= `oracle_tol`
+     (sec. 4), else a refusal -- the members here are the members L1
+     sampled from.
+- Output `hier/terms_g<gggg>.npz` (n_w windows, n_c = n_w K_h candidates):
+
+  | key | shape, dtype | content |
+  |---|---|---|
+  | `rows` | (n_w,) int64 | A_G, bank rows ascending |
+  | `cls`, `donor`, `well`, `batch`, `subregion`, `window_idx`, `rep_group` | (n_w,) int64 | as the bank |
+  | `cand_win` | (n_c,) int64 | index into `rows`: the window the candidate was drawn for |
+  | `cand_draw` | (n_c,) int64 | index into n_post |
+  | `cand_rank` | (n_c,) int64 | 0..K_h-1 |
+  | `cand_u` | (n_c, p) float32 | unit box |
+  | `terms` | (n_c, n_w) float32 | T, nats |
+
+  and `.json` (written last): `schema` `"linddup_look_hier_terms/1"`,
+  `ensemble`, `bank`, `group` g, `n_groups`, `label`, `level`, `cls`, `K_h`,
+  `M`, `n_post`, `p`, `n_w`, `n_c`, `n_contaminated`, `own_max_abs_nats`,
+  `nonfinite_terms`, `axes` (as L1's json), `shards` (the L1 files read,
+  with their sha256), `config`, `eval_config`, `look_config`, `seconds`,
+  `ncpus`.
+- Pass line: `LOOK HIER TERMS OK: group <g>/<n_G> <label>: <n_w> window(s),
+  <n_c> candidate(s), own-term max <x> nats, <s> s`.
+- A top-level node with A_G empty writes the files with zero rows and the
+  pass line (L5 lists it as a node without a set).
+- Library calls: the evaluation's modules, numpy, scipy `logsumexp`, torch.
+  Custom code: none beyond indexing.
+- Test oracles (`test_smoke_look_hier_terms.py`, on `rec_fixture`'s recorded
+  configuration as L1's test, after running L1 there with n_post 20, K 3,
+  n_shards 2; `hier` with two levels (well by [well]; group by [cls] or
+  another column that nests on the fixture), K_h 2):
+  - HT1 contract: every key, shape and dtype; the json keys; the pass line;
+    exit 0; `--list`.
+  - HT2 brute force: for one group, T recomputed with `estimator.log_prob`
+    of each member on (candidate, window) pairs one at a time, then
+    logsumexp - log M, equals `terms` within 1e-4 nats.
+  - HT3 candidates: per window, the K_h draws with the highest
+    `logq_draws`; `cand_u` equals L1's `draws[window, cand_draw]`.
+  - HT4 against L1: with K_h = K, for every well of the group and every
+    candidate of that well, the sum of `terms` over the well's windows equals
+    L1's `cand_joint` within 1e-4 nats per window.
+  - HT5 a contaminated window: it is not in `rows`, gives no candidate, and
+    g and the labels are the same as without it.
+  - HT6 determinism: the same group twice gives identical arrays.
+  - HT7 refusals: a missing shard; a shard of another n_post; g out of
+    range; non-nested levels; `oracle_tol` 1e-12 (the own-term check).
+- Files of this block: `first_look/look_hier_terms.py`,
+  `hpc/pipeline/tests/test_smoke_look_hier_terms.py`.
+- Status: drafted.
+
+### Block L5: `look_hier.py`, the nodes' parameter sets (analysis)
+
+- Module: `first_look/look_hier.py`; test
+  `hpc/pipeline/tests/test_smoke_look_hier.py`. No torch, no member.
+- Entry: `python3 look_hier.py --look-config <look_config.json> --eval-config
+  <rec eval config> --control-cls C [--config ...]` (the last accepted and
+  ignored); `main(argv=None) -> int`; `run(look_path, ecfg_path,
+  control_cls, log=print) -> dict`. Pure functions it exposes (for the
+  tests): `used_mask(contaminated, flag, exclude) -> (n,) bool`;
+  `node_scores(terms, cand_win, used_cols, node_of_window, j) -> (J (n_c,)
+  float64 with NaN for candidates outside C_n, |I_n|)` for node j of one
+  level (the sum of (H2) in float64 over the node's used windows);
+  `select(J, cand_win, cand_rank) -> candidate index or -1` (H3);
+  `spread(medians, used, node_of_window, n_nodes) -> (n_nodes, p)` (H7,
+  first line); `child_spread(u_children, parent, n_parents) -> (n_parents,
+  p)` (H7, second line).
+- Steps:
+  1. The configuration and its `hier` block; L1's shards (their `z`, `draws`,
+     the bank columns, `contaminated`; the same checks L2 makes on them);
+     every `hier/terms_g<gggg>` of `look_common.hier_nodes` (refuse when one
+     is missing, or its json's `K_h`, `ensemble`, `bank`, `n_post` differ from
+     the configuration's and from L1's).
+  2. The flags: (C1) as `window_test/wt_compare.py` computes it --
+     `gate_sets(gate_role, z_idx, z)` from `hier.eval_sim_npz`,
+     `ev_gate.gate(z_ref, z_rank, z_null, z_test, factors)` on L1's `z` of
+     every window, flag = p < alpha, factors and alpha from the evaluation
+     config's `gate`. Import the two functions from `wt_compare` if that
+     module imports without side effects, else repeat the two calls; do not
+     reimplement `ev_gate`. Computed for every window whatever e is.
+  3. m_i (sec. 7.1) from L1's `draws`.
+  4. For every top-level node and every node under it, levels fine to
+     coarse: I_n, C_n, (H2) in float64, (H3), then (H6), (H7); level 0 by
+     (H4).
+  5. (H9) with L2's functions (`look_vectors.to_coord`, `to_physical`,
+     `ann_columns` and the checks it makes on the campaign's files), the
+     axes and bounds from L1's json.
+- Output `hier/hier_windows.csv`, one row per bank window of the look, bank
+  order: `row`, `cls`, `well`, `subregion`, `rep_group`, `window_idx`,
+  `contaminated`, `gate_T`, `gate_p`, `flag`, `used`, then `m_<axis>` (p
+  columns, unit box).
+- Output `hier/hier_nodes.csv`, one row per node, levels in the order
+  window, then `hier.levels`; inside a level the enumeration's order (the
+  windows in bank order): `level`, `node` (the label; `row=<bank row>` for a
+  window), `parent` (the parent's label, empty at the top level; a window's
+  parent is its level-1 node), `group` (g), `cls`, `control` (cls ==
+  control_cls), `n_windows` (the node's bank windows), `n_contaminated`,
+  `n_flagged` (among the non-contaminated), `n_used` (|I_n|),
+  `n_candidates` (|C_n|), `has_set`, `cand_row` (the bank row of the window
+  u_n was drawn for), `cand_draw`, `cand_rank`, `joint` (J_n(u_n), nats),
+  `joint_per_window`, `loss_under_parent` (H6), then `u_<axis>` (unit box),
+  `v_<axis>` (physical, the ANN manifest's unit), `s_<axis>`, `d_<axis>`
+  (p columns each; NaN where undefined or the node has no set).
+- Output `hier/hier_parameter_sets.csv`: one row per node WITH a set of the
+  levels in `hier.replay_levels` (never the windows), in `hier_nodes.csv`'s
+  order: `set_id` (`<level>:<label>`), `level`, `node`, `group`, `cls`,
+  `control`, `n_used`, `n_seeds` (`hier.replay_seeds`), `joint`,
+  `joint_per_window`, then exactly the vector columns L2 writes in
+  `ann_parameter_sets.csv` for one parameter set (`conn_prob`, the p unit-box
+  and physical columns, `theta37_*`, `params37_*`), built by the same
+  functions, so that the ANN's replay reader takes either file.
+- Output `hier/hier.json` (written last): `schema` `"linddup_look_hier/1"`,
+  `ensemble`, `bank`, `levels`, `K_h`, `exclude_flagged`, `alpha`,
+  `factors`, `n_windows`, `n_contaminated`, `n_flagged`, `n_used`,
+  `nodes_per_level`, `nodes_without_set` (labels by level),
+  `nonfinite_joint`, `replay_sets`, `replay_simulations` (sets x seeds),
+  `control_cls`, `axes`, `log_axes`, `units`, `terms` (the files read with
+  their sha256), `eval_sim_npz` with its sha256, `look_config`, `seconds`.
+- Pass line: `LOOK HIER OK: <n> node(s) over <L> level(s), <r> replay
+  set(s), <f> of <n_w> window(s) flagged (<excluded|kept>), <m> node(s)
+  without a set`.
+- Library calls: numpy, pandas (the CSVs, as L2), the evaluation's
+  `ev_gate` through `wt_compare`, L2's functions. Custom code: the sums and
+  argmax of (H2)-(H7) on arrays.
+- Test oracles (`test_smoke_look_hier.py`; the terms files, the L1 shards
+  and the gate's sets are SYNTHETIC arrays the test writes in the contract's
+  format -- no torch -- with a small ANN campaign fixture as L2's test builds
+  it; 3 levels region/well/group, 2 groups of 2 wells of 2 regions of 2
+  windows, K_h 2, p as L2's fixture):
+  - HH1 contract: the three CSVs' columns and row counts, the json keys, the
+    pass line, exit 0.
+  - HH2 known answer: terms built so that one candidate maximises each
+    node's sum by construction; u_n is that candidate at every level.
+  - HH3 additivity (H5): for random terms, J of a well at a fixed candidate
+    equals the sum of J of its regions at that candidate; likewise group and
+    wells.
+  - HH4 reference: an independent loop rewrite of (H1)-(H3), (H6), (H7) on
+    random terms agrees with the CSV at every node (1e-9 nats; exact
+    indices).
+  - HH5 flags: with e true a flagged window gives neither candidates nor
+    terms to any node above it, `n_used` drops and it stays in
+    `hier_windows.csv` with `used` False; with e false the result equals the
+    one obtained with no flag; a node whose windows are all flagged has no
+    set and no replay row.
+  - HH6 the well level against L2 (H8): on a fixture where K_h = K and no
+    window is flagged, u_n of each well equals the candidate
+    `look_vectors.select_J` picks from the same sums.
+  - HH7 non-finite terms: a candidate with a non-finite J is left out of
+    (H3); a node with none finite has no set; the count is in the json.
+  - HH8 (H9): `v_<axis>` and the 37-D columns equal L2's functions applied
+    to `u_<axis>`.
+  - HH9 determinism, and invariance under a permutation of the terms files'
+    reading order.
+  - HH10 refusals: a missing terms file; a terms file of another K_h;
+    `hier` absent; an unreadable `eval_sim_npz`.
+- Files of this block: `first_look/look_hier.py`,
+  `hpc/pipeline/tests/test_smoke_look_hier.py`.
+- Status: drafted.
+
+### The launcher and the handoff (orchestrator, after L4 and L5)
+
+`submit_look.py --hier`: one `terms` job per top-level node and the `finish`
+job (L5) after them; and the handoff to the Neuro-astro chat for the replays
+and the raster and cumulative-IFR figures per level. Not part of the two
+blocks.
+
