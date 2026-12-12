@@ -55,7 +55,7 @@ function combos(n, k) { const out = []; (function rec(s, a) { if (a.length === k
 // floor from the flag, the simulations and the ramp. Window and hover: the colour nearest to the palette's muted / accent at
 // the floor from the flag. Simulations: the palette's ramp steps and accents, else the pool, farthest from ink, window,
 // hover and flag. Bursts: next, farthest from those and the simulations; the nine are then chosen at the floor from them.
-const FLOOR = { normal: 15, cvd: 8 };
+const FLOOR = { normal: 15, cvd: 8 }, FLAG_SUB = { normal: 20, cvd: 10 };
 const LABS = {};
 function labs(h) { let v = LABS[h]; if (!v) { v = LABS[h] = [labLin(sim(h)), labLin(sim(h, 'protan')), labLin(sim(h, 'deutan'))]; } return v; }
 const dl = (p, q) => 100 * Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]);
@@ -70,7 +70,7 @@ function rampSamples(R) { const out = []; for (let t = RAMP_VISIBLE[0]; t <= RAM
 function setMin(cols) { let m = Infinity; for (let i = 0; i < cols.length; i++) for (let j = i + 1; j < cols.length; j++) m = Math.min(m, fit(cols[i], cols[j])); return m; }
 function pairMins(cols) { let n = Infinity, w = Infinity, pn = '', pw = ''; for (let i = 0; i < cols.length; i++) for (let j = i + 1; j < cols.length; j++) { const a = dN(cols[i], cols[j]), b = dC(cols[i], cols[j]); if (a < n) { n = a; pn = (i + 1) + '/' + (j + 1); } if (b < w) { w = b; pw = (i + 1) + '/' + (j + 1); } } return { normal: +n.toFixed(1), cvd: +w.toFixed(1), normalPair: pn, cvdPair: pw }; }
 // the n colours of `pool` whose smallest pair is largest; `near` (n colours) numbers them and seeds the start
-function bestSet(pool, n, near) { let best = null; near.forEach(seed => { const S = bestSet1(pool, n, seed), m = setMin(S); if (!best || m > best.m + 1e-9) best = { m: m, S: S }; });   // one start per colour of `near`
+function bestSet(pool, n, near) { let best = null; const seeds = near.slice(); for (let i = 0; i < 40; i++) seeds.push(pool[(i * 7919 + 13) % pool.length]); seeds.forEach(seed => { const S = bestSet1(pool, n, seed), m = setMin(S); if (!best || m > best.m + 1e-9) best = { m: m, S: S }; });   // one start per colour of `near`
   const S = best.S, out = new Array(n), used = {}, pairs = []; S.forEach((x, i) => near.forEach((y, j) => pairs.push([dN(x, y), i, j]))); pairs.sort((a, b) => a[0] - b[0]);
   pairs.forEach(([d, i, j]) => { if (used['s' + i] || out[j]) return; out[j] = S[i]; used['s' + i] = 1; }); return out; }
 function bestSet1(pool, n, seed) { let S = [pool.slice().sort((a, b) => dN(a, seed) - dN(b, seed))[0]];
@@ -83,19 +83,24 @@ function bestSet1(pool, n, seed) { let S = [pool.slice().sort((a, b) => dN(a, se
   return S; }
 function rolesFor(p, nine0, cat, prev) {
   const recIds = [].concat(...PROJ.batches.map(b => b.recordings.map(r => r.id))), n = recIds.length, flag = p.flag, ink = p.ink;
-  const all = []; for (let L = 0.26; L <= 0.94; L += 0.03) for (let h = 0; h < 360; h += 5) [0.03, 0.05, 0.07, 0.09, 0.11, 0.14, 0.17, 0.2].forEach(C => { const hr = h * Math.PI / 180, rgb = lab2lin([L, C * Math.cos(hr), C * Math.sin(hr)]); if (inGamut(rgb)) { const x = toHex(rgb); if (contrast(x, p.surface) >= 3) all.push({ x: x, C: C }); } });
+  const all = []; for (let L = 0.26; L <= 0.94; L += 0.03) for (let h = 0; h < 360; h += 5) [0.03, 0.05, 0.07, 0.09, 0.11, 0.14, 0.17, 0.2].forEach(C => { const hr = h * Math.PI / 180, rgb = lab2lin([L, C * Math.cos(hr), C * Math.sin(hr)]); if (inGamut(rgb)) { const x = toHex(rgb); if (contrast(x, p.surface) >= 3) all.push({ x: x, C: C, L: L }); } });
   const ok = (x, ys) => ys.every(y => fit(x, y) >= 1);
-  const v51 = pairMins(nine0), NINE_FLOOR = { normal: Math.max(v51.normal, FLOOR.normal), cvd: Math.max(v51.cvd, FLOOR.cvd) };
+  // (2026-12-12) the flag stands FLAG_SUB from every subregion (small dots beside a flagged item); the nine and the identities
+  // also stand at the floor from the ink (role.chosen) and the muted ink; the nine keep inside V5.1's lightness band, never
+  // near black nor near the ground
+  const okFlagSub = x => dN(x, flag) >= FLAG_SUB.normal && dC(x, flag) >= FLAG_SUB.cvd, inks = [ink, p.muted];
+  const L9 = nine0.map(h => lch(h)[0]), BAND = [Math.min(...L9) - 0.05, Math.max(...L9) + 0.12];   // V5.1's band, 0.05 darker and 0.12 lighter (never near black)
+  const v51 = pairMins(nine0), NINE_FLOOR = { normal: v51.normal, cvd: v51.cvd };   // (2026-12-12) the nine's own floor is V5.1's: 15 / 8 cannot hold together with the ink, the band and the flag at 20 (README (10))
   const nearest = (target, ys, filt) => all.filter(q => (!filt || filt(q)) && ok(q.x, ys)).map(q => q.x).sort((a, b) => dN(a, target) - dN(b, target))[0] || target;
   const win = ok(p.muted, [flag]) ? p.muted : nearest(p.muted, [flag], q => q.C <= 0.06), hov = ok(p.accent, [flag]) ? p.accent : nearest(p.accent, [flag], q => q.C >= 0.05);
   const far = (cands, ys) => cands.map(x => ({ x: x, m: Math.min(...ys.map(y => fit(x, y))) })).sort((a, b) => b.m - a.m)[0];
   const simCands = [p.seq1[3], p.seq1[4], p.seq2[3], p.seq2[4], p.seq3[3], p.seq3[4], p.accent2, p.accent3].concat(all.filter(q => q.C >= 0.05).map(q => q.x));
   const simc = far(simCands, [ink, win, hov, flag]).x, ramp = simRamp(p.surface, simc), rs = rampSamples(ramp);
-  const poolId = all.filter(q => q.C >= 0.07 && ok(q.x, [flag, simc]) && rs.every(y => fit(q.x, y) >= 1)).map(q => q.x);
+  const poolId = all.filter(q => q.C >= 0.07 && ok(q.x, [flag, simc].concat(inks)) && rs.every(y => fit(q.x, y) >= 1)).map(q => q.x);
   const idNear = (prev && prev.length === n ? prev : cat[Math.max(2, Math.min(12, n))].slice(0, n));
   const ids = poolId.length >= n ? bestSet(poolId, n, idNear) : bestSet(all.filter(q => q.C >= 0.07 && ok(q.x, [flag])).map(q => q.x), n, idNear);
   const burst = far(simCands.filter(x => x !== simc), [ink, win, hov, flag, simc]).x;
-  const pool9 = all.filter(q => q.C >= 0.07 && ok(q.x, [flag, burst])).map(q => q.x), nine = bestSet(pool9, 9, nine0);
+  const pool9 = all.filter(q => q.C >= 0.07 && q.L >= BAND[0] && q.L <= BAND[1] && okFlagSub(q.x) && ok(q.x, [burst].concat(inks))).map(q => q.x), nine = bestSet(pool9, 9, nine0);
   const V = { ink: ink, flag: flag, window: win, hover: hov, sim: simc, burst: burst }; nine.forEach((x, i) => V['S' + (i + 1)] = x); ids.forEach((x, i) => V['I' + (i + 1)] = x);
   const subs = nine.map((_, i) => 'S' + (i + 1)), idk = ids.map((_, i) => 'I' + (i + 1)), PAIRS = [];
   Object.keys(V).filter(q => q !== 'flag').forEach(q => PAIRS.push(['flag', q]));
@@ -103,11 +108,16 @@ function rolesFor(p, nine0, cat, prev) {
   ['ink', 'window', 'hover'].concat(subs).forEach(q => PAIRS.push(['burst', q]));
   const under = PAIRS.map(pr => ({ a: pr[0], b: pr[1], normal: +dN(V[pr[0]], V[pr[1]]).toFixed(1), cvd: +dC(V[pr[0]], V[pr[1]]).toFixed(1) })).filter(z => z.normal < FLOOR.normal || z.cvd < FLOOR.cvd);
   idk.forEach(q => { const m = Math.min(...rs.map(y => fit(V[q], y))); if (m < 1) under.push({ a: q, b: 'simulations ramp', normal: +Math.min(...rs.map(y => dN(V[q], y))).toFixed(1), cvd: +Math.min(...rs.map(y => dC(V[q], y))).toFixed(1) }); });
+  const vsInks = cols => ({ normal: +Math.min(...cols.map(x => Math.min(dN(x, ink), dN(x, p.muted)))).toFixed(1), cvd: +Math.min(...cols.map(x => Math.min(dC(x, ink), dC(x, p.muted)))).toFixed(1) });
+  const nineVsInk = vsInks(nine), idsVsInk = vsInks(ids), flagVsNine = { normal: +Math.min(...nine.map(x => dN(x, flag))).toFixed(1), cvd: +Math.min(...nine.map(x => dC(x, flag))).toFixed(1) };
+  if (nineVsInk.normal < FLOOR.normal || nineVsInk.cvd < FLOOR.cvd) under.push({ a: 'nine', b: 'ink / muted ink', normal: nineVsInk.normal, cvd: nineVsInk.cvd });
+  if (idsVsInk.normal < FLOOR.normal || idsVsInk.cvd < FLOOR.cvd) under.push({ a: 'identities', b: 'ink / muted ink', normal: idsVsInk.normal, cvd: idsVsInk.cvd });
+  if (flagVsNine.normal < FLAG_SUB.normal || flagVsNine.cvd < FLAG_SUB.cvd) under.push({ a: 'flag', b: 'nine', normal: flagVsNine.normal, cvd: flagVsNine.cvd });
   const nm = pairMins(nine); if (nm.normal < NINE_FLOOR.normal || nm.cvd < NINE_FLOOR.cvd) under.push({ a: 'nine', b: 'nine', normal: nm.normal, cvd: nm.cvd });
   const grp = (a, bs) => ({ normal: +Math.min(...bs.map(b => dN(V[a], V[b]))).toFixed(1), cvd: +Math.min(...bs.map(b => dC(V[a], V[b]))).toFixed(1) });
   const recording = {}; recIds.forEach((id, i) => recording[id] = ids[i]);
   return { roles: { chosen: ink, recording: recording, simulations: simc, simRamp: ramp, bursts: burst, subregion: nine, window: win, flagged: flag, selection: ink, hover: hov },
-    measures: { floor: FLOOR, nineFloor: NINE_FLOOR, nineV51: v51, nine: nm, flaggedVsEveryRole: grp('flag', Object.keys(V).filter(q => q !== 'flag')), simulationsVsTheirs: grp('sim', ['ink', 'window', 'hover', 'burst'].concat(idk)),
+    measures: { floor: FLOOR, flagSubFloor: FLAG_SUB, nineBand: BAND.map(x => +x.toFixed(3)), nineVsInk: nineVsInk, identitiesVsInk: idsVsInk, flagVsNine: flagVsNine, nineFloor: NINE_FLOOR, nineV51: v51, nine: nm, flaggedVsEveryRole: grp('flag', Object.keys(V).filter(q => q !== 'flag')), simulationsVsTheirs: grp('sim', ['ink', 'window', 'hover', 'burst'].concat(idk)),
       identitiesVsSimRamp: { normal: +Math.min(...ids.map(x => Math.min(...rs.map(y => dN(x, y))))).toFixed(1), cvd: +Math.min(...ids.map(x => Math.min(...rs.map(y => dC(x, y))))).toFixed(1) }, rampVisible: RAMP_VISIBLE,
       burstsVsTheirs: grp('burst', ['ink', 'window', 'hover'].concat(subs)), recordings: pairMins(ids), underFloor: under } }; }
 function build() {
@@ -142,4 +152,4 @@ Object.keys(out.palettes).forEach(k => { const q = out.palettes[k];
   console.log(k + ' roles: ' + JSON.stringify(q.roleMeasures));
   console.log(k + ': ' + Object.keys(q.measures).map(n => n + ' ' + q.measures[n].minPair + '/' + q.measures[n].minPairCvd + ' c' + q.measures[n].minContrast).join(' | ')); });
 }
-if (typeof module !== 'undefined') module.exports = { build: build, dK: dK, worst: worst, cvdOnly: cvdOnly, FLOOR: FLOOR, rampSamples: rampSamples, pairMins: pairMins };
+if (typeof module !== 'undefined') module.exports = { build: build, dK: dK, worst: worst, cvdOnly: cvdOnly, FLOOR: FLOOR, FLAG_SUB: FLAG_SUB, rampSamples: rampSamples, pairMins: pairMins };

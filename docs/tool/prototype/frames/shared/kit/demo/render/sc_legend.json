@@ -1,0 +1,25 @@
+{
+ "frame": "/home/claude/work/frames_d232/kit/KitDemo.dc.html",
+ "sizes": [
+  "1440x900",
+  "1280x800",
+  "1100x760"
+ ],
+ "steps": [
+  {
+   "name": "rest",
+   "wait": "idle"
+  },
+  {
+   "click": "tour:run-go",
+   "waitMax": 20000
+  },
+  {
+   "name": "legend",
+   "screenshot": true,
+   "audit": true,
+   "eval": "(function(){var c=window.__dc.inst;c._applyPreset('overview');return 1})()",
+   "wait": 300
+  }
+ ]
+}
