@@ -462,6 +462,13 @@ class BestFitStage(Stage):
         # job that PBS runs again continues where its first run stopped
         args += ["--resume"]
         CM.run_tuner(cfg, args, log_path=log_path)
+        _device, _ngpus, env = C.best_fit_device(cfg)
+        if env != d["envs"]["train"]:
+            # [block 77 (G4), D-272] the tuner wrote its own interpreter (envs.train's
+            # python) first: the member runs the activated environment's instead
+            argv = CM.read_argv_file(argv_file)
+            argv[0] = CM.E.python_in_env()
+            CM.write_argv_file(argv_file, argv)
         return argv_file
 
     def _runner_extra(self, cfg):

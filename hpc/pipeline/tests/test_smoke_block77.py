@@ -648,6 +648,8 @@ def test_t77d_gpu():
             assert argv[argv.index("--threads") + 1] == "1", argv
             rec = json.load(open(os.path.join(best, "member_seed%d" % k, "stub_seed%d.json" % k)))
             assert rec["argv"][-2:] == ["--device", "cuda"], rec["argv"]
+            # (G4) best_fit.env sbi_gpu is not envs.train: the activated environment's python
+            assert argv[0] == CM.E.python_in_env(), argv[:2]
         assert json.load(open(os.path.join(best, "BEST_FIT_COMPLETE.json")))["ensemble"]["M"] == 2
 
         # (2) the dry run prints the GPU line
@@ -665,6 +667,36 @@ def test_t77d_gpu():
         assert "run_argv.pbs" not in ln, ln
         assert "--device cuda" in out and "--threads 8" in out, out[-3000:]
         assert not os.path.exists(d2["paths"]["runs_root"]), "the dry run wrote"
+
+        # (G4) the member's environment and argv[0]: envs.train (no env, or env equal to
+        # it) keeps the tuner's argv file byte for byte; another env, on either device,
+        # gets envs.python_in_env()
+        g4 = os.path.join(root, "g4")
+        os.makedirs(g4)
+        argv0 = {}
+        for label, bf in (("cuda_train", {"finalist_from": fc, "device": "cuda", "ngpus": 1}),
+                          ("cpu_train_named", {"finalist_from": fc, "env": "sbi_env"}),
+                          ("cpu_other", {"finalist_from": fc, "env": "sbi_other"})):
+            sub = os.path.join(g4, label)
+            os.makedirs(sub)
+            pth, dd = _project(sub, best_fit=bf)
+            assert dd["envs"]["train"] == "sbi_env", dd["envs"]
+            _start_by_hand(C.load_config(pth))
+            af = os.path.join(dd["paths"]["runs_root"], "synth_best", "jobs", "member_seed1.0.argv")
+            argv0[label] = (_argv_of(af), open(af, "rb").read())
+        tuner_python = subprocess.check_output(
+            [CM.E.python_in_env(), "-c", "import sys; print(sys.executable)"],
+            universal_newlines=True).strip()
+        for label in ("cuda_train", "cpu_train_named"):
+            a, raw = argv0[label]
+            # the tuner's own argv file, untouched: its interpreter first, its format
+            assert a[0] == tuner_python, (label, a[:2], tuner_python)
+            assert raw.decode("ascii") == "\n".join(a) + "\n", label
+        assert argv0["cpu_other"][0][0] == CM.E.python_in_env(), argv0["cpu_other"][0][:2]
+        a_o = [t.replace(os.path.join(g4, "cpu_other"), "<R>") for t in argv0["cpu_other"][0]]
+        a_t = [t.replace(os.path.join(g4, "cpu_train_named"), "<R>")
+               for t in argv0["cpu_train_named"][0]]
+        assert a_o[1:] == a_t[1:] and a_o[0] != a_t[0], [(x, y) for x, y in zip(a_o, a_t) if x != y]
 
         # (3) scheduler status 0 with `DEVICE_CHECK EXIT: 1`: a failed member, resubmitted
         # within max_resubmits (1), then failed
