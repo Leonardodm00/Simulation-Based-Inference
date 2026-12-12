@@ -16,9 +16,11 @@ def S(n, **k):
 
 pal = [{'name': 'rest', 'wait': 'idle'}, {'click': 'tour:run-go', 'waitMax': 20000}]
 for p in ['forest', 'teal', 'rose', 'olive']:
-    pal += [S('probe-' + p, eval="(function(){var c=%s;c.setState({pal:'%s'});c._applyPreset('tools');c.kitHover('r2');return 1})()" % (I, p), wait=400),
+    pal += [S('probe-' + p, eval="(function(){var c=%s;c.setState({pal:'%s'});c._applyPreset('tools');c.kitHover(null);return 1})()" % (I, p), wait=400),
             S('density-' + p, eval="(function(){var c=%s;c.kitHover(null);c._applyPreset('overview');return 1})()" % I, wait=400)]
 json.dump({'frame': F, 'sizes': ['1440x900'], 'steps': pal}, open(HERE + 'sc_palettes.json', 'w'), indent=1)
 short = [{'name': 'rest', 'wait': 'idle'}, {'eval': "(function(){var c=%s;c.setState({dragKey:'g0:0'});c._moveSplit('g0',0,1000);c.setState({dragKey:null});return 1})()" % I},
          S('short-running', eval=FREEZE, wait=800)]
+legend = [{'name': 'rest', 'wait': 'idle'}, {'click': 'tour:run-go', 'waitMax': 20000}, S('legend', eval="(function(){var c=%s;c._applyPreset('overview');return 1})()" % I, wait=300)]
+json.dump({'frame': F, 'sizes': ['1440x900', '1280x800', '1100x760'], 'steps': legend}, open(HERE + 'sc_legend.json', 'w'), indent=1)
 json.dump({'frame': F, 'sizes': ['1440x900', '1280x800', '1100x760'], 'steps': short}, open(HERE + 'sc_short.json', 'w'), indent=1)
