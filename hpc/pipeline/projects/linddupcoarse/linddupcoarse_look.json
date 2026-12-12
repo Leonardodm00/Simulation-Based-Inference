@@ -1,0 +1,76 @@
+{
+  "_comment": "LindDUPCoarse's first look and hierarchy (D-252's look, D-266's hierarchy as sec. 7 of specs/LINDDUP_FIRST_LOOK.md; D-267, D-268). Written 2026-12-13. Read by first_look/look_common.load: pass it as --look-config to linddup/first_look/submit_look.py with --config linddupcoarse.json --eval-config linddupcoarse_rec_eval.json.",
+  "_ensemble": "The finalist's best fit of search A1, arm A1, in the recorded view of linddup.json (M = 10).",
+  "ensemble": "A1:A1",
+  "_bank": "null: the ensemble's only real bank.",
+  "bank": null,
+  "out_root": "/davinci-1/home/ldellamea/runs/linddupcoarse/first_look",
+  "seed": 5252,
+  "_n_post": "Draws per window, 100 per member (as D-251's evaluation).",
+  "n_post": 1000,
+  "batch_rows": 64,
+  "_candidates_per_window": "K = 100 as LindDUP's (D-252).",
+  "candidates_per_window": 100,
+  "oracle_rows": 256,
+  "_oracle_tol": "Nats: D-253 (0.002, then 0.01, refused on float32 roundoff in D-251's evaluation: 0.00302 and 0.0102 nats, means about 1.3e-05), so 0.1.",
+  "oracle_tol": 0.1,
+  "sim_ref_max_rows": 1000,
+  "sim_ref_rows_per_network": 3,
+  "_n_shards": "8 wells, 24 windows (the probe of 2026-12-12): 2 sampling jobs.",
+  "n_shards": 2,
+  "ann": {
+    "campaign_root": "/davinci-1/home/ldellamea/ANN/Astro-Neuron-Network/hpc/Phenomenological_finalv1/LindaColloDUP/campaign_lcdup15_rho1300_neur_n02",
+    "n_iter_files": 24
+  },
+  "_hier": "D-266 for one electrode per well: window -> well -> group, the group being the class (control wells; Group 02 wells). K_h = K = 100: with 24 windows the cost is negligible, and the well level then equals D-252's joint MAP when no window is flagged (sec. 7.1 (H8)). Flagged windows left out; the sets of both levels replayed with 1 seed.",
+  "hier": {
+    "levels": [
+      {
+        "name": "well",
+        "by": [
+          "well"
+        ]
+      },
+      {
+        "name": "group",
+        "by": [
+          "cls"
+        ]
+      }
+    ],
+    "candidates_per_window": 100,
+    "exclude_flagged": true,
+    "eval_sim_npz": "/davinci-1/home/ldellamea/runs/linddupcoarse/evaluation_rec/samples/A1_A1_sim.npz",
+    "replay_levels": [
+      "well",
+      "group"
+    ],
+    "replay_seeds": 1,
+    "jobs": {
+      "terms": {
+        "ncpus": 16,
+        "mem": "48gb",
+        "walltime": "04:00:00"
+      },
+      "finish": {
+        "ncpus": 4,
+        "mem": "32gb",
+        "walltime": "02:00:00"
+      }
+    }
+  },
+  "jobs": {
+    "queue": "intel",
+    "sample": {
+      "ncpus": 16,
+      "mem": "48gb",
+      "walltime": "04:00:00"
+    },
+    "finish": {
+      "ncpus": 4,
+      "mem": "32gb",
+      "walltime": "02:00:00"
+    }
+  },
+  "_ann": "OPEN (2026-12-13): block L2 (and through it look_hier.py) maps the unit box to the ANN's coordinate from ONE campaign's manifests and REFUSES when an axis's bounds in the bank differ from that manifest's. LindDUPCoarse's bank is on the declared boxes (D-268), the union of n01's and n02's, so on U_0_sr (declared [0.01, 1], n02 [0.01, 0.7]) the vector step will refuse as the code stands: look_finish and look_hier.py's parameter sets are not available for this data set until that mapping is decided (the user's and the Neuro-astro chat's call). The sampling (L1), the terms (L4) and submit_look's dry runs do not depend on it. campaign_root points at n02, the registry the replays would run in."
+}
