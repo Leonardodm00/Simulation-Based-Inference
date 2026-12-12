@@ -84,4 +84,12 @@ json.dump(walk, open(HERE + 'sc_walk.json', 'w'), indent=1)
 for L in ('guided', 'standard', 'expert', 'author'):
     sc = {'frame': FRAME, 'sizes': ['1440x900', '1280x800', '1100x760'], 'props': {'layer': L}, 'steps': steps(L)}
     json.dump(sc, open(HERE + 'sc_%s.json' % L, 'w'), indent=1)
+pal = [S('rest'), S('ran', click='tour:run-go', waitMax=120000, wait=6000),
+       {'click': 'tour:preset-overview', 'wait': 1500}, {'eval': "%s.kitHover(null)" % I}]
+for P in ('forest', 'teal', 'rose', 'olive'):
+    pal.append(S('pal-' + P, eval="%s.setState({pal:'%s'})" % (I, P), wait=1200))
+for P in ('forest', 'teal', 'rose', 'olive'):   # the burst bands behind the voltage lines, then behind the raster's ticks
+    pal.append(S('bursts-traces-' + P, eval="(function(){var c=%s;c.setState({pal:'%s'});c.kitSetView('raster','view','traces');c.kitSetView('raster','as','lines');return 1})()" % (I, P), wait=1500))
+    pal.append(S('bursts-raster-' + P, eval="%s.kitSetView('raster','view','raster')" % I, wait=1500))
+json.dump({'frame': FRAME, 'sizes': ['1440x900'], 'props': {'layer': 'standard'}, 'steps': pal}, open(HERE + 'sc_palettes.json', 'w'), indent=1)   # the colours round: rest, ran, the four palettes
 print('written', HERE)
