@@ -27,7 +27,7 @@ function kitLayout(kit) {
   var GROUPS = ['subregion 1', 'subregion 2', 'subregion 3'];
   // added 2026-12-02 (2): a small probe, 8 x 8 electrodes; subregions by quadrant (column 1 in none); statuses planted
   var EL = []; (function () { var exc = [10, 27], low = [5, 40, 47, 58]; for (var r = 0; r < 8; r++) for (var c = 0; c < 8; c++) { var n = r * 8 + c + 1;
-    EL.push({ id: 'e' + n, n: n, r: r, c: c, reg: c === 0 ? 0 : 1 + (r >= 4 ? 2 : 0) + (c >= 4 ? 1 : 0), st0: exc.indexOf(n) >= 0 ? 'excluded' : low.indexOf(n) >= 0 ? 'below' : 'analysed' }); } })();
+    EL.push({ id: 'e' + n, n: n, r: r, c: c, reg: c === 0 ? 0 : 1 + 3 * Math.min(2, Math.floor(r / 3)) + (c <= 3 ? 0 : c <= 5 ? 1 : 2),   /* (2026-12-12) nine subregions, so the probe shows all nine */ st0: exc.indexOf(n) >= 0 ? 'excluded' : low.indexOf(n) >= 0 ? 'below' : 'analysed' }); } })();
   function stOf(S, e) { return (S.params.excluded || []).indexOf(e.id) >= 0 ? 'excluded' : e.st0; }
   function nSel(S) { return EL.filter(function (e) { return S.sel[e.id]; }).length; }
   return {
@@ -56,7 +56,7 @@ function kitLayout(kit) {
     stepGroups: [{ id: 'prep', name: 'Preprocessing', links: [] }, { id: 'an', name: 'Analysis', links: [{ label: 'Neuronal dynamics', href: 'Dynamics.dc.html' }] }],
     // step 2c: the probe picker is the kit's (kit_probe.js): the tool on Event rate, the popovers "picker" and "regions"
     probe: { electrodes: function () { return { rows: 8, cols: 8, list: EL.map(function (e) { return { id: e.n, row: e.r, col: e.c }; }) }; },
-      regions: function () { return [1, 2, 3, 4].map(function (k) { return { name: 'S' + k, members: EL.filter(function (e) { return e.reg === k; }).map(function (e) { return e.n; }) }; }); },
+      regions: function () { return [1, 2, 3, 4, 5, 6, 7, 8, 9].map(function (k) { return { name: 'S' + k, members: EL.filter(function (e) { return e.reg === k; }).map(function (e) { return e.n; }) }; }); },
       status: function (S) { var o = {}; EL.forEach(function (e) { o[e.n] = stOf(S, e); }); return o; },
       kinds: { analysed: { name: 'analysed', color: 'ok' }, excluded: { name: 'excluded by hand', color: 'flag' }, below: { name: 'below the rate threshold', color: 'muted' } },
       actions: [{ id: 'exclude', label: 'Exclude the selected', title: 'Exclude the selected electrodes by hand', dis: function (S) { return !nSel(S); }, do: function (k) { var S = k.state(), cur = (S.params.excluded || []).slice(); EL.forEach(function (e) { if (S.sel[e.id] && cur.indexOf(e.id) < 0) cur.push(e.id); }); k.setParam('excluded', cur); } }],
@@ -80,7 +80,7 @@ function kitLayout(kit) {
         what: 'With ' + P.bins + ' bins the ' + (D.events.length - 1) + ' intervals give about ' + Math.round((D.events.length - 1) / P.bins) + ' per bin.', why: 'Advice: the histogram becomes noisy; the run accepts it.', fixes: [{ label: 'Use 30 bins', patch: { bins: 30 } }] });
       return out; },
     panels: [
-      { id: 'hist', title: 'Intervals between events', tools: [{ id: 'reg', icon: 'regions', label: 'Regions', opens: 'regions' }], shape: 'free', step: 'summaries', params: ['bins'],
+      { id: 'hist', title: 'Intervals between events', tools: [{ id: 'reg', icon: 'regions', label: 'Regions', opens: 'regions' }], legend: function (S) { return [{ name: 'intervals per bin', color: S.C.accent, form: 'band' }, { name: 'target T = p_{eff}', color: S.C.ink, form: 'line' }, { name: 'k^{*} = 4', color: S.C.accent2, form: 'dot' }]; }, shape: 'free', step: 'summaries', params: ['bins'],
         more: [{ id: 'curve', name: 'Density curve', options: [{ v: true, label: 'Shown' }, { v: false, label: 'Hidden' }], default: true },
           { id: 'which', name: 'Intervals', options: [{ v: 'events', label: 'Between events' }, { v: 'bursts', label: 'Between bursts', dis: function () { return true; }, title: 'Needs a burst detection step, which this layout does not have' }], default: 'events' }],
         draw: function (ctx, r, S, Dd) { var H = S.results.summaries.hist, curve = null;
