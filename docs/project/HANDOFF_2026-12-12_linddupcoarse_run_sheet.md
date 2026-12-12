@@ -1,0 +1,80 @@
+# LindDUPCoarse: the davinci run sheet (wave 1)
+
+| Date | Change |
+|---|---|
+| 2026-12-12 | v1. Written by the commentary chat after wave 1 (D-267, D-268, D-270 to D-274): the code is on Sbi-extractor `sci/coarse` (7d34f49 or later) and SBI `sci/coarse` (66d7cc8 or later). Nothing below has run on davinci. |
+
+Reader: whoever runs LindDUPCoarse on davinci, or a later chat picking it up.
+
+## 1. What this runs
+
+The pipeline of `hpc/pipeline/projects/linddupcoarse/linddupcoarse.json`, eight stages:
+
+| Stage | What | Where |
+|---|---|---|
+| real_extraction | 8 wells (3 control of Batch2, 5 Group 02 of Batch1), one electrode per well: the valid one nearest the well's median rate | intel |
+| sim_redetection | lcdup15 n01 and n02 re-detected at one centre electrode of edge 70.9 um | intel, 48 cores per task |
+| label_freeze | the 13 active axes and conn_prob over both campaigns | login node |
+| bank_plan | one plan over both campaigns on the union boxes | login node |
+| sim_bank, real_bank | every window divided by its own mean | intel; login node |
+| search_A1 | no search: done when both banks are (the finalist is given) | -- |
+| best_fit_A1 | LindDUP's A1 finalist, 10 members, one GPU each | gpu, 8 cores, 120 GB, 24 h |
+
+Not in this sheet: the evaluation, the first look and the hierarchical posteriors (D-266), which are wave 2.
+
+## 2. Steps, one line at a time
+
+```bash
+# C0. the extractor at sci/coarse; pass: "SAFE", then 7d34f49 (or later). "NOT SAFE": nothing changed, stop and send the output
+cd /davinci-1/home/ldellamea/repos/Sbi-extractor && { module load proxy 2>/dev/null || true; } && git branch --show-current && git log -1 --oneline && git fetch origin sci/coarse && if [ -z "$(git status --short --untracked-files=no)" ] && git merge-base --is-ancestor HEAD FETCH_HEAD; then echo SAFE && git checkout -B sci/coarse FETCH_HEAD && git log -1 --oneline; else echo "NOT SAFE: nothing changed"; fi
+
+# C1. a checkout of SBI sci/coarse of its own (~/SBI and ~/SBI_look stay as they are); pass: 66d7cc8 (or later)
+{ module load proxy 2>/dev/null || true; } && git clone -b sci/coarse "$(git -C ~/SBI_look remote get-url origin)" /davinci-1/home/ldellamea/SBI_coarse && git -C /davinci-1/home/ldellamea/SBI_coarse log -1 --oneline
+
+# C2. LindDUP's A1 finalist, copied outside LindDUP's best-fit folder; pass: a trial id and "S-A1"
+mkdir -p /davinci-1/home/ldellamea/pipeline/linddupcoarse_inputs && cp /davinci-1/home/ldellamea/runs/linddup/A1/linddup_best/finalist_config.json /davinci-1/home/ldellamea/pipeline/linddupcoarse_inputs/a1_finalist_config.json && python3 -c "import json; d=json.load(open('/davinci-1/home/ldellamea/pipeline/linddupcoarse_inputs/a1_finalist_config.json')); print(d['trial_id'], d['campaign'])"
+
+# C3. Sigma's coordinate in n02 (the open point of D-272); pass: "log_params has Sigma: False". True: stop and send the output
+python3 -c "
+import json
+m=json.load(open('/davinci-1/home/ldellamea/ANN/Astro-Neuron-Network/hpc/Phenomenological_finalv1/LindaColloDUP/campaign_lcdup15_rho1300_neur_n02/sweep_intel_task0000/manifest.json'))
+n=m['param_names']; i=n.index('Sigma')
+print('n names', len(n), 'log_params has Sigma:', 'Sigma' in (m.get('log_params') or []))
+print('Sigma bounds', m['param_bounds'][i], 'manifest_version', m.get('manifest_version'))"
+
+# C4. the recordings against the cohort config; pass: last line "PROBE OK; CONFIG MATCHES ..."
+cd /davinci-1/home/ldellamea/repos/Sbi-extractor/extractor && source ../env.sh && python3 probe_ptrain_tree.py --config /davinci-1/home/ldellamea/SBI_coarse/hpc/dsn/hpc/Config/config_linddupcoarse_cohort.davinci.json --out-json /tmp/probe_linddupcoarse_cfg.json 2>&1 | tail -25
+
+# C5. the dry run; pass: eight stages listed, no line with REFUSE or STOP. Read the qsub line of best_fit_A1 (queue gpu, ngpus=1, ENV_NAME=sbi_gpu)
+cd /davinci-1/home/ldellamea/SBI_coarse && bash hpc/pipeline/run_pipeline.sh --project linddupcoarse --dry-run 2>&1 | tee ~/pipeline_linddupcoarse_dry.log | grep -E "REFUSE|STOP|FAILED|\| (real_extraction|sim_redetection|label_freeze|bank_plan|sim_bank|real_bank|search_A1|best_fit_A1) |qsub -N bf_"
+
+# C6. the run: submits the sequencer's first job and returns
+cd /davinci-1/home/ldellamea/SBI_coarse && bash hpc/pipeline/run_pipeline.sh --project linddupcoarse
+
+# C7. any time
+bash /davinci-1/home/ldellamea/SBI_coarse/hpc/pipeline/run_pipeline.sh --project linddupcoarse --status; tail -n 12 /davinci-1/home/ldellamea/pipeline/linddupcoarse/pipeline.log
+```
+
+## 3. Where it is expected to stop if an assumption is wrong
+
+| Assumption | Where it shows | What it says |
+|---|---|---|
+| Sigma is linear in n02 (the user, 2026-12-12 20:04) | C3; else bank_plan | "label names or coordinates differ", or "differs in log_params on the active axes" |
+| n02 has finished and every topology folder has its topology_meta.json | sim_redetection's plan | a refusal naming the task |
+| The two campaigns differ only in the six boxes, the 38th column and manifest_version (the ANN chat's reply) | bank_plan | "the label contract differs in <field>" naming the axis |
+| The cohort block matches the files | C4 | "CONFIG DIFFERS on: ..." |
+| `sbi_gpu` has a torch with CUDA | a member's log | `DEVICE_CHECK EXIT: <rc>`, the member resubmitted twice, then the stage fails |
+
+Each of these stops before a bank or a model is written wrongly.
+
+## 4. Known and accepted
+
+- The pooled bank's prior is a mixture of the two campaigns' boxes, treated as uniform on the union box (D-268). The plan records it (`prior_note`).
+- Group02 Well8 has 6 of 12 electrodes above 0.1 Hz: its median lies between a silent and an active electrode and the rule takes the nearest valid one.
+- Class and batch coincide (control in Batch2, Group 02 in Batch1).
+- Changing `bank.profile_extra` after the plan exists is refused by the bank stages: plan again with `--retry bank_plan`.
+- After the given finalist file changes, a finished pipeline stays done: `--retry best_fit`.
+
+## 5. Not verified
+
+Nothing here ran on davinci: no real campaign file, no recording, no GPU, no qsub, and nothing that imports `sbi`. The code's checks ran on synthetic fixtures (the test reports of 2026-12-12 on the two `sci/coarse` branches).
