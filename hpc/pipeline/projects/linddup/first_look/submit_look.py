@@ -56,6 +56,8 @@ JOB_SCRIPT = os.path.join(LC.CHECKOUT, "hpc", "pipeline", "evaluation", "jobs", 
 JOBS_DIR = os.path.join(LC.CHECKOUT, "hpc", "pipeline", "jobs")
 SAMPLER = os.path.join(_HERE, "look_sample.py")
 FINISHER = os.path.join(_HERE, "look_finish.py")
+HIER_TERMS = os.path.join(_HERE, "look_hier_terms.py")
+HIER_FINISH = os.path.join(_HERE, "look_hier.py")
 SIDECAR_WORDS = ("class", "cohort", "donor", "cond", "label", "group")
 # the refusals of the evaluation's readers (final check 2026-12-04, F4): any
 # other exception is a programming error and keeps its traceback
@@ -132,9 +134,9 @@ def inspect(cfg_path, ecfg_path, look, out=print):
     return 0
 
 
-def _qsub_line(view, look, kind, name, log, argv_file, depend):
+def _qsub_line(view, look, kind, name, log, argv_file, depend, jobs=None):
     cfg = view.cfg
-    j = look["jobs"][kind]
+    j = (look["jobs"] if jobs is None else jobs)[kind]
     variables = ("ARGV_FILE=%s,ENV_NAME=%s,WORKDIR=%s,SKIP_CONDA=%s,JOBS_DIR=%s,WORK_ROOT=%s,"
                  "ROADMAP_STAGE=" % (argv_file, cfg.data["envs"]["train"], LC.CHECKOUT,
                                      "1" if E.skip_conda() else "0", JOBS_DIR,
@@ -219,6 +221,106 @@ def submit(cfg_path, ecfg_path, look, control_cls, dry_run=False, force=False, o
     return 0
 
 
+def hier_groups(rec, look):
+    """The hierarchy's levels on the bank (look_common.hier_nodes; sec. 7.2 of
+    specs/LINDDUP_FIRST_LOOK.md); LookRefuse when the bank does not nest."""
+    hier = LC.hier_of(look)
+    ids = dict((c, rec[c]) for c in LC.HIER_COLUMNS)
+    try:
+        return LC.hier_nodes(ids, hier["levels"])
+    except ValueError as exc:
+        raise LC.LookRefuse("the hierarchy on bank columns %s: %s"
+                            % ([e["by"] for e in hier["levels"]], exc))
+
+
+def submit_hier(cfg_path, ecfg_path, look, control_cls, dry_run=False, force=False, out=print):
+    """Submits (or prints) the hierarchy's jobs (sec. 7): one terms job per
+    top-level node (L4), then the finish (L5) afterok on them all; returns
+    the exit code. Needs the look's shards (L1) on disk."""
+    hier = LC.hier_of(look)
+    view, e, bank = _view(cfg_path, ecfg_path, look)
+    rec = _bank_ids(view, bank)
+    classes = np.unique(rec["cls"]).tolist()
+    if int(control_cls) not in classes:
+        raise LC.LookRefuse("--control-cls %d is not a class of bank %s (classes %s)"
+                            % (control_cls, bank, classes))
+    levels = hier_groups(rec, look)
+    top = levels[-1]
+    n_g = len(top["keys"])
+    if n_g < 1:
+        raise LC.LookRefuse("bank %s has no window" % bank)
+    for p in (JOB_SCRIPT, JOBS_DIR, HIER_TERMS, HIER_FINISH):
+        if not os.path.exists(p):
+            raise LC.LookRefuse("missing in this checkout: %s" % p)
+    n_shards = int(look["n_shards"])
+    miss = [k for k in range(n_shards) if not os.path.exists(LC.sample_paths(look, k)[1])]
+    if miss:
+        raise LC.LookRefuse("the look's shard(s) %s are not sampled under %s: run the first "
+                            "look (submit_look.py without --hier) first"
+                            % (miss, LC.paths(look)["samples"]))
+    if not os.path.isfile(hier["eval_sim_npz"]):
+        raise LC.LookRefuse("hier.eval_sim_npz is not a file: %s" % hier["eval_sim_npz"])
+    done = [g for g in range(n_g) if os.path.exists(LC.hier_terms_paths(look, g)[1])]
+    if done and not force:
+        raise LC.LookRefuse("group(s) %s already have their terms under %s (give --force to "
+                            "compute them again)" % (done, LC.hier_paths(look)["dir"]))
+    jd = LC.paths(look)["jobs"]
+    py = E.python_in_env()
+    common = ["--config", os.path.abspath(cfg_path), "--eval-config",
+              os.path.abspath(ecfg_path), "--look-config", look["_path"]]
+    units = []
+    for g in range(n_g):
+        units.append(("terms", "lk_hg%04d" % g,
+                      [py, HIER_TERMS] + common + ["--group", str(g), "--ncpus",
+                                                   str(int(hier["jobs"]["terms"]["ncpus"]))]))
+    units.append(("finish", "lk_hier", [py, HIER_FINISH] + common + ["--control-cls",
+                                                                     str(int(control_cls))]))
+    out("hierarchy: ensemble %s (%d member(s)), bank %s, levels %s, K_h %d, flagged windows "
+        "%s, control cls %d, out_root %s"
+        % (e.name, len(e.records), bank,
+           " -> ".join("%s (%d)" % (lv["name"], len(lv["keys"])) for lv in levels),
+           int(hier["candidates_per_window"]),
+           "left out" if hier["exclude_flagged"] else "kept", control_cls, look["out_root"]))
+    for g in range(n_g):
+        s = top["node"] == g
+        out("  group %d %s: cls %d, %d window(s), %d not contaminated"
+            % (g, top["labels"][g], int(top["cls"][g]), int(s.sum()),
+               int((s & ~rec["contaminated"]).sum())))
+    ids, n = [], 0
+    for kind, name, argv in units:
+        argv_file = os.path.join(jd, "%s.argv" % name)
+        log = os.path.join(jd, "logs", "%s.log" % name)
+        if dry_run:
+            line = _qsub_line(view, look, kind, name, log, argv_file,
+                              ["<lk_hg%04d>" % g for g in range(n_g)]
+                              if kind == "finish" else [], jobs=hier["jobs"])
+            out("LOOK SUBMIT: %s would be submitted:\n    %s\n    command: %s"
+                % (name, " ".join(line), " ".join(argv)))
+            n += 1
+            continue
+        depend = list(ids) if kind == "finish" else []
+        os.makedirs(os.path.join(jd, "logs"), exist_ok=True)
+        LC.write_text_atomic(argv_file, "\n".join(argv) + "\n")
+        line = _qsub_line(view, look, kind, name, log, argv_file, depend, jobs=hier["jobs"])
+        try:
+            job = PBS.submit(line)
+        except PBS.SubmitError as exc:
+            out("LOOK SUBMIT FAILED: %s: %s" % (name, exc))
+            return EXIT_QSUB
+        if kind == "terms":
+            ids.append(job)
+        n += 1
+        out("LOOK SUBMIT: %s submitted %s%s, log %s"
+            % (name, job, (" after " + ", ".join(depend)) if depend else "", log))
+    if dry_run:
+        out("LOOK HIER DRY RUN: %d job(s) would be submitted; nothing written" % n)
+    else:
+        LC.write_json_atomic(os.path.join(jd, "submitted_hier.json"),
+                             {"terms_jobs": ids, "n": n, "control_cls": int(control_cls)})
+        out("LOOK HIER SUBMIT OK: %d job(s) submitted" % n)
+    return 0
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--config", required=True, help="the pipeline's project file (a copy)")
@@ -229,6 +331,8 @@ def main(argv=None):
     g.add_argument("--control-cls", type=int, help="the real bank's control class")
     ap.add_argument("--dry-run", action="store_true", help="print the qsub lines only")
     ap.add_argument("--force", action="store_true", help="sample again over existing shards")
+    ap.add_argument("--hier", action="store_true",
+                    help="submit the hierarchy's jobs (sec. 7) instead of the first look's")
     try:
         a = ap.parse_args(argv)
     except SystemExit as exc:
@@ -237,6 +341,9 @@ def main(argv=None):
         look = LC.load(a.look_config)
         if a.inspect:
             return inspect(a.config, a.eval_config, look)
+        if a.hier:
+            return submit_hier(a.config, a.eval_config, look, a.control_cls,
+                               dry_run=a.dry_run, force=a.force)
         return submit(a.config, a.eval_config, look, a.control_cls, dry_run=a.dry_run,
                       force=a.force)
     except LC.LookRefuse as exc:
