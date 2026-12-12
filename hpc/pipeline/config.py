@@ -32,7 +32,8 @@ import re
 
 __all__ = ["Config", "ConfigError", "load_config", "unhonoured_keys",
            "SCHEMA", "SCHEMA_SYNTHETIC", "is_synthetic", "has_search_list", "NEEDS_CODE",
-           "CONFIG_VERSION", "OPTIONAL", "given_finalist", "best_fit_device"]
+           "CONFIG_VERSION", "OPTIONAL", "given_finalist", "best_fit_device",
+           "bank_profile_extra"]
 
 CONFIG_VERSION = 11          # v11, 2026-11-17: D-148 (searches, replicate.*, real.cohort_map,
                              # bank.drop_partial_topologies); v10, 2026-10-19: D-101
@@ -219,7 +220,14 @@ OPTIONAL = (
     ("best_fit.device", "device", "cpu"),
     ("best_fit.ngpus", "int>=0", 0),
     ("best_fit.env", "str_or_null", None),
+    # [block 78, D-272] keys of the extractor's bank profile the pipeline does not
+    # own (pooling, declared_boxes, contract_scope, campaign_batches, ...),
+    # merged into the profile stages/bank.py writes
+    ("bank.profile_extra", "object_or_null", None),
 )
+# [block 78] the optional keys whose value is an object the schema does not
+# enumerate: the keys under them are not "unknown"
+_OPAQUE = ("bank.profile_extra",)
 _DEVICES = ("cpu", "cuda")
 # with a `searches` list the single search's campaign and arm go (each search has
 # its own campaign; the arm is the campaign's)
@@ -235,6 +243,12 @@ ALT_ARMS = {"S-A2": ("A1", "A2"), "S-A5": ("A1", "A5")}
 # configuration sizes (a smaller one would leave that job waiting for ever)
 _SIZED_JOBS = ("search.trial.ncpus", "best_fit.ncpus", "sim.ncpus", "bank.verify.ncpus")
 _SIZED_JOBS_SYNTHETIC = ("search.trial.ncpus", "best_fit.ncpus", "synthetic.bank_job.ncpus")
+
+
+def bank_profile_extra(cfg):
+    """[block 78] The configuration's `bank.profile_extra` (a dict), or {}."""
+    v = (cfg.data.get("bank") or {}).get("profile_extra")
+    return dict(v) if isinstance(v, dict) else {}
 
 
 def is_synthetic(data):
@@ -288,6 +302,10 @@ def _check_value(key, kind, v):
     elif kind == "abspath":
         if not (isinstance(v, str) and v.startswith("/")):
             return bad + "must be an absolute path (no '~'), got %r" % (v,)
+    elif kind == "object_or_null":
+        if v is not None and not (isinstance(v, dict) and v
+                                  and all(isinstance(k, str) for k in v)):
+            return bad + "must be a non-empty object or null, got %r" % (v,)
     elif kind == "abspath_or_null":
         if v is not None and not (isinstance(v, str) and v.startswith("/")):
             return bad + "must be an absolute path (no '~') or null, got %r" % (v,)
@@ -697,6 +715,8 @@ def validate(data):
         # the schema enumerates; only true strangers are unknown.
         if any(e.startswith(key + ".") for e in expected):
             continue
+        if any(key == o or key.startswith(o + ".") for o in _OPAQUE):
+            continue                      # [block 78] under an opaque optional object
         problems.append("%s: unknown key (not in the schema%s)"
                         % (key, " of the synthetic kind" if synthetic else
                            (" with a searches list: each search names its campaign"

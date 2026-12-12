@@ -11579,6 +11579,25 @@ the two options, for any data set. Without the new keys nothing changes: a confi
     submitted -- on either device (the precedent: `wt_retrain.py`'s (T1)). With the member's
     environment equal to `envs.train` the argv file is today's, byte for byte. T77d asserts both
     cases.
+  - [amendment 2, 2026-12-12, D-273; the final check's S1-S4 (`specs/test_reports/
+    2026-12-12_1940_incremental.md`, FAIL on S1)]
+    - (F1') A search with a given finalist is done only when every stage it depends on is done
+      (the graph's S5/S6 -> S7): until then its status is `waiting: given finalist: <path>` and
+      nothing that depends on it starts. v1 made it done from the first tick, so the best fit
+      started while the simulated bank was still being built (S1, BLOCKER).
+    - (F2') The source's campaign must EQUAL the campaign of the search the finalist is given to
+      (not merely be one the tuner knows); otherwise a refusal naming both (S2).
+    - (F5) The given file is read and checked before anything is moved or written: a file that is
+      missing, of no accepted shape, of another campaign, or that lies inside the best fit's own
+      root (it would be moved aside with it) is refused first, and the root is untouched (S3).
+    - (F6) A synthetic configuration with `best_fit.finalist_from` or `searches[i].finalist_from`
+      is a ConfigError: the synthetic evaluation summarises the search's own rounds, which a given
+      finalist does not have (S4). The key is for recorded data sets.
+    - Noted, not changed (S5): after the given file's contents change, a plain `run` of a finished
+      pipeline stays done on the old finalist; `--retry best_fit` refits (README).
+    - Validation: T77f the best fit waits for the banks (the reviewer's
+      `test_best_fit_waits_for_the_banks`); T77g the campaign equality; T77h a given file inside the
+      root is refused with the root untouched; T77i the synthetic ConfigError.
   - (G3) `dry-run` prints the GPU qsub line. With `"cpu"` the qsub line is today's, byte for byte.
 - Validation (`hpc/pipeline/tests/test_smoke_block77.py`, with the pipeline's fake PBS and stand-in
   runner):
@@ -11615,3 +11634,31 @@ the two options, for any data set. Without the new keys nothing changes: a confi
   `config._CAMPAIGNS`; a GPU member job has no avoid-list hold and no chain watchdog (block 39's
   script); a member whose record exists counts as done whatever its log's exit line. Final check
   pending.
+
+### Block 78: extractor profile keys the pipeline does not own (added 2026-12-12; D-273; the LindDUPCoarse data set)
+
+`stages/bank.py` writes the extractor's bank profile from a fixed list of keys, so a key the
+extractor gained since (Sbi-extractor Block 13 `pooling`; Block 16 `declared_boxes`,
+`contract_scope`, `campaign_batches`) cannot be set from a project file -- the LindDUP retraining
+wrote its own profile for that reason (`wt_retrain.py profile`). This block adds a pass-through.
+
+- The key (optional, `config.OPTIONAL`; CONFIG_VERSION stays 11): `bank.profile_extra`, a non-empty
+  JSON object or null (default null). Its keys are not enumerated by the schema (an opaque object:
+  keys under it are never "unknown"); an empty object, a list or a string is a ConfigError.
+- The behaviour: `BankPlanStage.write_profile` merges the object into the profile after its own
+  keys. A key the pipeline writes itself (`on_axis`, `bank_root`, `n_e`, ...) named there is a
+  refusal, `bank_plan: bank.profile_extra names key(s) the pipeline writes itself: <keys>`. The
+  extractor validates the values (an unknown key or a bad value is the extractor's ConfigError at
+  the plan). Without the key, or with null, the profile is the one of before.
+- Interface: `config.bank_profile_extra(cfg) -> dict` ({} when absent or null).
+- Validation (`hpc/pipeline/tests/test_smoke_block78.py`, on block 2's stand-in): T78a the keys
+  reach the profile and every other key is as without them; T78b absent and null give the profile
+  of before; T78c the refusals (a key the pipeline writes; {}, a list, a string; an unknown key
+  beside it is still unknown); T78d the extractor's `bank_plan_config.load_profile` reads the
+  written profile's `pooling` (SKIP on a checkout older than Block 13).
+- Files: `hpc/pipeline/config.py`, `hpc/pipeline/stages/bank.py`,
+  `hpc/pipeline/tests/test_smoke_block78.py`.
+- Status: implemented 2026-12-12 by the orchestrator (a single small block); smoke 4 of 4 with
+  SBIX_CLONE=/home/claude/sbi-extractor (sci/coarse); `test_smoke_block2.py` 15 of 16 and
+  `test_smoke_block3.py` 8 of 9 before and after (the same check fails on the code before);
+  `test_smoke_pipeline.py` and `test_smoke_block77.py` unchanged. Not yet independently checked.

@@ -349,6 +349,15 @@ class BankPlanStage(_BankBase):
             "real_bank_root": os.path.join(d["paths"]["banks_root"], tag + "_real"),
             "plan_out": artefact_of("bank_plan", cfg)[1],
         }
+        # [block 78, D-272] keys of the extractor's profile the pipeline does not own;
+        # one it writes itself cannot be given there
+        import config as _C
+        extra = _C.bank_profile_extra(cfg)
+        clash = sorted(k for k in extra if k in prof)
+        if clash:
+            raise RuntimeError("bank_plan: bank.profile_extra names key(s) the pipeline writes "
+                               "itself: %s" % ", ".join(clash))
+        prof.update(extra)
         CM.write_json(self._profile_path(cfg), prof)
         return prof
 
