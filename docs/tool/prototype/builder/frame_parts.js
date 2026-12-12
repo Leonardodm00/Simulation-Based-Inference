@@ -112,7 +112,7 @@ _fillCount() {
   var P = this._P || (this._P = {}), el = this._SL && this._SL.probCount, self = this; if (!el) return;
   var probs = this._kitProbs(), sig = JSON.stringify(probs.map(function (q) { return q.severity; }));
   if (P.cntSig === sig && P.cntEl === el) return; P.cntSig = sig; P.cntEl = el;
-  el.innerHTML = ''; el.appendChild(kitProblemsCount(this._docOf(), probs, function () { var r = self._rootEl, sec = r && r.querySelector && r.querySelector('#problems');
+  el.innerHTML = ''; el.style.display = probs.length ? '' : 'none'; el.appendChild(kitProblemsCount(this._docOf(), probs, function () { var r = self._rootEl, sec = r && r.querySelector && r.querySelector('#problems');
     if (sec && sec.scrollIntoView) sec.scrollIntoView({ block: 'start', inline: 'nearest' }); var b = sec && sec.querySelector && sec.querySelector('.kt-prh'); if (b && b.focus) b.focus(); }));
 }
 _fillWarn() {

@@ -75,12 +75,20 @@ OWN_CSS = """/* own look: the glass tiles and chips; the kit's parts placed in t
 .mb-own .mb-set{gap:6px;padding:5px 5px 5px 12px}
 .mb-own .mb-nav{align-items:center}
 .mb-hcnt{display:inline-flex;align-items:center}
+.mb-hcnt:not(:empty){min-height:38px}   /* the height of the published count's chip: the bottom panel, hence the free view, unchanged */
 .mb-hcnt .kt-probs{width:auto;margin:0}
 .mb-warn{display:inline-flex;align-items:center;gap:6px}
 .mb-wico{display:inline-flex;margin:0 0 0 -6px}
 .mb-wico:empty{display:none}
 .pb-h0{margin-top:2px}"""
-KIT_CSS = """/* kit look: the kit's top bar (kitTopbar), cards, buttons, chips, segments, fields and type (kt- classes in the markup);
+KIT_CSS = """.mb-hcnt{display:inline-flex;align-items:center}
+.mb-hcnt:not(:empty){min-height:38px}
+.mb-hcnt .kt-probs{width:auto;margin:0}
+.mb-warn{display:inline-flex;align-items:center;gap:6px}
+.mb-wico{display:inline-flex;margin:0 0 0 -6px}
+.mb-wico:empty{display:none}
+.pb-h0{margin-top:2px}
+/* kit look: the kit's top bar (kitTopbar), cards, buttons, chips, segments, fields and type (kt- classes in the markup);
    the panels keep their places, so that the drawing's free view, and with it the drawing, is the same as in the own look */
 .mb-kit{font-size:13px}
 .mb-kit .mb-kbar{position:absolute;top:0;left:0;right:0;z-index:6}
