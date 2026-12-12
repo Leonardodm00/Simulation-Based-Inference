@@ -137,13 +137,28 @@
    "key": "Escape"
   },
   {
-   "name": "explain-i",
-   "screenshot": true,
-   "audit": true,
    "eval": "(function(){var c=window.__dc.inst;c.setState({explain:true,pop:{kind:'params',panel:'path'}});return 1})()"
   },
   {
-   "eval": "window.__dc.inst.setState({explain:false,pop:null})"
+   "name": "explain-i",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:explain-par-smooth_s"
+  },
+  {
+   "eval": "window.__dc.inst.setState({explain:false,pop:null,exOpen:null})"
+  },
+  {
+   "name": "probe-all-subregions",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:tool-path-pick"
+  },
+  {
+   "key": "Escape"
+  },
+  {
+   "key": "Escape"
   },
   {
    "name": "layouts-menu",
