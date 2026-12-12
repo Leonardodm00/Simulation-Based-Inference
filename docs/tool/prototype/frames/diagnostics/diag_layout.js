@@ -362,7 +362,7 @@ function kitLayout(kit) {
       line(ctx, [[p.x, sy(0)], [p.x + p.w, sy(0)]], S.C.line, 1);
       clip(ctx, p); line(ctx, q.steps.map(function (s) { return [sx(s[0]), sy(s[1])]; }), q.out ? DR.flagged(S) : S.C.accent, q.out ? 1.6 : 1.2); ctx.restore();
       if (k === sel) { ctx.save(); ctx.strokeStyle = S.C.ink; ctx.lineWidth = 1.5; ctx.strokeRect(p.x - 2.5, p.y - 2.5, p.w + 5, p.h + 5); ctx.restore(); }
-      ctx.save(); ctx.font = Dr.font(S, 10, q.out || k === sel); ctx.fillStyle = q.out ? DR.flagged(S) : S.C.ink; ctx.textAlign = 'left'; ctx.textBaseline = 'top'; ctx.fillText(S.pname(k), p.x + 3, p.y + 2); ctx.restore();
+      ctx.save(); ctx.font = Dr.font(S, 10, q.out || k === sel); ctx.textAlign = 'left'; ctx.textBaseline = 'top'; var lw = ctx.measureText(S.pname(k)).width; ctx.fillStyle = S.C.surface; ctx.globalAlpha = 0.85; ctx.fillRect(p.x + 1, p.y + 1, lw + 4, 13); ctx.globalAlpha = 1; ctx.fillStyle = q.out ? DR.flagged(S) : S.C.ink; ctx.fillText(S.pname(k), p.x + 3, p.y + 2); ctx.restore();   // the name stays readable over its curve
       hits.push({ x0: p.x - 3, y0: p.y - 3, x1: p.x + p.w + 3, y1: p.y + p.h + 3, id: 'par:' + k, text: S.pname(k) + ': largest gap ' + f(q.D, 3) + (q.out ? ', outside the band (' + q.shape + ')' : ', inside the band') + '; click to select' });
     });
     return hits;
