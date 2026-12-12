@@ -216,7 +216,8 @@ The settings menu: the layer, the explanations, the motion and the palette, then
 7. **Motion on.** Turn Motion on again. The page moves again.
 8. **Palette.** Choose another palette. Two light palettes, Forest and Teal, and two dark ones, Rose and Olive.
 9. **The opening logo.** Play the opening logo again shows the first page once more. The logo takes, in turn, the forms of the analysis: the probe, its spikes, the encoder and the flow, the posterior; then it returns to the probe.
-10. **Close the settings.** Press Settings again, or Escape, or click outside the menu. The focus returns to the gear.
+10. **The opening's waves.** The opening draws the logo over waves: in full colour, or paler. The choice is kept for the next opening; Play the opening logo again shows it now.
+11. **Close the settings.** Press Settings again, or Escape, or click outside the menu. The focus returns to the gear.
 
 In more detail: The settings menu is common to every layout: Layer, Explanations, Motion and Palette, in this order. The layer sets which panels each step shows, how much each explanation says and which text of each tutorial step is shown. The workflows, chosen on the page, have 3, 6, 3 and 1 steps; they are chosen in the workflows' menu of the top bar, with the layouts the page leads to. The data source switches every value the synthetic project fixes.
 

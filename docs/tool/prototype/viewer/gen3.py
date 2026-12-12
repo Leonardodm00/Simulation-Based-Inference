@@ -296,6 +296,15 @@ ANIM_WHAT = {"proc": "the trace is drawn from left to right while the four bars 
              "run": "the play mark is traced round from its first corner",
              "results": "the stem grows, then the three branches fan out and their ends appear",
              "summary": "the page is outlined, then its three lines are written one after the other"}
+def waves_js():
+    """The waves module (D-249, V18): frames/loading/waves.js with its palettes, as gen_loading gives it (read only)."""
+    sys.path.insert(0, os.path.join(PROTO, "loading"))
+    import gen_loading
+    js = gen_loading.waves_script()
+    assert "</script" not in js and "{{" not in js
+    return js
+
+
 def anim_data():
     """ANIM for the frame: {step: {ms, parts: [{i, d, kind, t0, t1}]}}."""
     return dict((k, {"ms": ms, "parts": [{"i": i, "d": d, "kind": kd, "t0": a, "t1": b} for i, (d, kd, a, b) in enumerate(parts)]}) for k, (ms, parts) in ANIM.items())
@@ -1000,13 +1009,13 @@ const NAMES = __NAMES__;
 const SYNTH = __SYNTH__;
 const LOGO = __LOGO__;
 const ANIMP = __ANIM__;
-// D-249 (V18; it replaces V16.7): the waves fill the WHOLE page behind everything (canvas page-bg). The full-page module
-// (frames/loading/waves.js with full-page mounting, setFocus, absorb) does not exist yet: until it does, a stub with the
-// same interface that draws nothing, and the canvas stays hidden. The switch is this one line (gen_loading.waves_script()):
-const Waves = { stub: true, mount(canvas, opts) { const h = { opts: Object.assign({}, opts), calls: [], canvas };
-  const rec = (k, f) => (x) => { h.calls.push([k, x]); if (f) h.opts[f] = x; };
-  return { setPalette: rec('setPalette', 'palette'), setMotion: rec('setMotion', 'motion'), pause: rec('pause', 'paused'), resize: rec('resize'), setTime: rec('setTime', 'at'),
-    destroy: rec('destroy'), options: () => h.opts, _h: h }; } };
+// D-249 (V18): the waves fill the WHOLE page behind everything, from the first frame of the opening to the page in use:
+// frames/loading/waves.js (read only), inlined with its palettes by gen_loading.waves_script() -- global Waves
+/*WAVES*/
+// the opening's sequence [s] (as frames/loading/gen_loading.py's demo): the logo plays from 0; its points leave at T_ABS (the
+// posterior held: the logo's last form) and fly into the wave; the word fades over WORD; the page fades in from the
+// absorption's end less PAGE_LEAD over PAGE_IN while the background racks to its blur over FOCUS_MS
+const SEQ = { T_ABS: 12.2, WORD: 1.0, PAGE_LEAD: 0.3, PAGE_IN: 1.0, FOCUS_MS: 1000 };
 // D-246 (U4): the example's names in ONE table (until the kit's illustrative_project.json replaces it): the project, the
 // recent ones, the folders the dialogs list, the labelled batches with their recordings, the banks of simulations, other
 // folders offered when a source is added, the model file, the first export set. Every path is an example path.
@@ -1161,16 +1170,59 @@ if (which && !this._onSetKey && has) {
 }
 }
 // the first page: the logo alone, played once; then the interface (the end of the loop, Skip, a key; Start under reduced motion)
-_enter() { this._lgStop(); this._keyOff(); this.setState({ entered: true }); }
-_setLogoFn() {
-if (!this._setLogo) this._setLogo = (el) => {
-  if (!el) { this._lgStop(); this._lgCv = null; this._keyOff(); return; }
-  if (el === this._lgCv) return;
-  this._lgClock = 0;
-  this._lgPlay(el, { loop: false, onEnd: () => this._enter(), onCalm: () => this.setState({ lgCalm: true }) });
-  if (typeof window !== 'undefined' && window.addEventListener && !this._onKey) { this._onKey = () => this._enter(); window.addEventListener('keydown', this._onKey); } };
-return this._setLogo;
-}
+// ---- D-249 (V18.10): THE OPENING on one background, in ONE piece (these methods and opening() in the markup). One clock
+// (_seqS, seconds since the sequence began, or a pinned instant) drives the logo, the waves (their clock), the absorption
+// of the logo's last form into the wave, the word's fade, the page's fade and the rack of focus; with Motion off or reduced
+// motion the logo stands still and the module cross-fades in place of the flight and of the rack
+_seqS() { if (this._seqPin != null) return this._seqPin; const now = Date.now(); if (this._seqOrigin == null) this._seqOrigin = now; return (now - this._seqOrigin) / 1000; }
+_seqPoints() { const cv = this._lcv, bg = this._bgEl; if (!cv || !bg || !cv.getBoundingClientRect || !bg.getBoundingClientRect) return null;
+  const r = cv.getBoundingClientRect(), b = bg.getBoundingClientRect(), S = r.width; if (!(S > 0)) return null;
+  const D = this._lgD(), calm = this._lgCalm(), P = (Waves.palettes || {})[this._palNow || 'forest'] || {};
+  const p = calm ? this._lgStill(D) : this._lgAt(D, SEQ.T_ABS), q = calm ? p : this._lgAt(D, SEQ.T_ABS + 0.05), f = S / 100, rr = S / 520 * 1.6, out = [];
+  for (let i = 0; i < D.N; i++) { if (!(p.vis[i] > 0)) continue;
+    out.push({ x: r.left - b.left + p.x[i] * f, y: r.top - b.top + p.y[i] * f, r: rr * D.r[i] * p.sz[i], color: p.m[i] >= 0.5 ? P.accent : P.ink,
+      alpha: Math.max(D.o[i], p.tint[i] * 0.85) * p.vis[i], vx: (q.x[i] - p.x[i]) * f / 0.05, vy: (q.y[i] - p.y[i]) * f / 0.05 }); }
+  return { pts: out, cx: r.left - b.left + S / 2, cy: r.top - b.top + S / 2, S }; }
+// the background's sequence: the logo's region quiet (and under the word), the absorption, the sharp stage then the rack
+_seqMount() { const h = this._bg; if (!h || !this._lcv || (this.state || {}).entered) return; const P = this._seqPoints(); if (!P) return;
+  const q = [Waves.logoQuiet(P.cx, P.cy, P.S, P.pts.length)];
+  if (this._word && this._word.getBoundingClientRect) { const r = this._word.getBoundingClientRect(), bb = this._bgEl.getBoundingClientRect();
+    q.push({ x: r.left - bb.left + r.width / 2, y: r.top - bb.top + r.height / 2, r: r.width * 0.55 }); }
+  h.setQuiet(q); h.absorb(P.pts, { start: SEQ.T_ABS });
+  const pl = h.plan(); this._tPage = pl.end - SEQ.PAGE_LEAD; this._tDone = this._tPage + SEQ.PAGE_IN;
+  const pal = (Waves.palettes || {})[this._palNow || 'forest'] || {}, f = Waves.focusFor(!pal.dark, (this._bgEl && this._bgEl.clientWidth) || 1440);
+  h.setFocus({ blur: 0, veil: 0 }, 0, -1e9); h.setFocus(f, SEQ.FOCUS_MS, this._tPage); }
+_seqStart() { this._seqOn = true; this._seqOrigin = null; this._lgStillDrawn = null; if (this._bg) this._bg.setTime(this._seqPin != null ? this._seqPin : null);
+  if (typeof window !== 'undefined' && window.addEventListener && !this._onKey) { this._onKey = () => this._enter(); window.addEventListener('keydown', this._onKey); }
+  this._seqMount(); this._seqLoop(); }
+_seqLoop() { if (this._seqRaf || typeof requestAnimationFrame !== 'function') return;
+  const tick = () => { this._seqRaf = null; if (!this._seqOn) return; this._seqFrame(); if (this._seqOn && !(typeof document !== 'undefined' && document.hidden)) this._seqRaf = requestAnimationFrame(tick); };
+  this._seqTick = tick; this._seqRaf = requestAnimationFrame(tick);
+  if (!this._seqVis && typeof document !== 'undefined' && document.addEventListener) { this._seqVis = () => { if (!document.hidden && this._seqOn && !this._seqRaf) this._seqRaf = requestAnimationFrame(this._seqTick); };
+    document.addEventListener('visibilitychange', this._seqVis); } }
+_seqStop() { this._seqOn = false; if (this._seqRaf && typeof cancelAnimationFrame === 'function') cancelAnimationFrame(this._seqRaf); this._seqRaf = null;
+  if (this._seqVis && typeof document !== 'undefined' && document.removeEventListener) document.removeEventListener('visibilitychange', this._seqVis); this._seqVis = null; }
+// one frame of what the module does not draw: the logo until its points leave, the word, the page's fade
+_seqFrame() { const s = this._seqS(), calm = this._lgCalm(), mj = (u) => { u = u < 0 ? 0 : u > 1 ? 1 : u; return u * u * u * (10 - 15 * u + 6 * u * u); };
+  if (this._tPage == null) this._seqMount();
+  const tPage = this._tPage != null ? this._tPage : SEQ.T_ABS + 3;
+  if (this._lcv) { const show = s < SEQ.T_ABS; if (this._lcv.style) this._lcv.style.visibility = show ? 'visible' : 'hidden';
+    if (show) { const n = Math.round((this._lcv.clientWidth || 520) * ((typeof window !== 'undefined' && window.devicePixelRatio) || 1)); if (this._lcv.width !== n) { this._lcv.width = n; this._lcv.height = n; }
+      if (!calm || this._lgStillDrawn !== this._palNow) { this._lgDraw(this._lcv, calm ? 0 : s, calm); this._lgStillDrawn = calm ? this._palNow : null; } } }
+  if (this._word && this._word.style) this._word.style.opacity = String(1 - mj((s - SEQ.T_ABS) / SEQ.WORD));
+  if (s >= tPage) { const u = Math.round(10 * mj((s - tPage) / SEQ.PAGE_IN)) / 10, st = this.state || {};
+    if (u >= 1) { this._enter(); return; }
+    if (!st.seqPage || st.pageU !== u) this.setState({ seqPage: true, pageU: u }); } }
+// the page in use: the opening's overlay goes; the waves stay, blurred, on the same clock. Skip and a key end the sequence at once
+_enter() { const st = this.state || {}; if (!st.entered && this._seqPin == null) { const end = (this._tDone || SEQ.T_ABS + 4) + 0.05; this._seqOrigin = Date.now() - end * 1000; }
+  this._seqStop(); this._keyOff(); this.setState({ entered: true, seqPage: true, pageU: 1 }); }
+_setLogoFn() { if (!this._setLogo) this._setLogo = (el) => { if (el === this._lcv) return; this._lcv = el || null; if (el && !(this.state || {}).entered) this._seqStart(); else if (!el) this._seqStop(); };
+  return this._setLogo; }
+_setWordFn() { if (!this._setWordF) this._setWordF = (el) => { this._word = el || null; }; return this._setWordF; }
+// a still picture of the opening at instant t (screenshots and checks): the one clock pinned, the frame drawn
+_pinOpening(t) { this._seqPin = t; if (this._bg) this._bg.setTime(t); this._lgStillDrawn = null; if (t < (this._tDone || 99)) { this.setState({ entered: false }); } this._seqFrame(); return this._seqS(); }
+_replay() { this._seqStop(); this._seqOrigin = null; this._tPage = null; this._tDone = null; this._lcv = null; if (this._bg) this._bg.setTime(this._seqPin != null ? this._seqPin : null);
+  this.setState({ entered: false, seqPage: false, pageU: 0, setOpen: false, tour: null }); }
 renderVals() {
 if (!this._sp) this._init();
 this._tourMaps();
@@ -2186,8 +2238,12 @@ const INFO = { sources: 'A source is a folder (or a file) of recordings or simul
 const infoBtn = (id) => ({ id: 'info-' + id, on: xpOn, open: s.inf === id, exp: s.inf === id ? 'true' : 'false', text: INFO[id], toggle: () => this.setState({ inf: (this.state || {}).inf === id ? null : id }) });
 const out = {
   // the first page (the logo alone) and the interface
-  splashOn: !s.entered, appOn: !!s.entered, setLogo: this._setLogoFn(), skip: (ev) => { if (ev && ev.stopPropagation) ev.stopPropagation(); this._enter(); },
-  startD: s.lgCalm ? 'inline-flex' : 'none', skipD: s.lgCalm ? 'none' : 'inline-flex', replay: () => { this._lgClock = 0; this.setState({ entered: false, setOpen: false, lgCalm: false }); },
+  // the opening (D-249, V18.10): its overlay until the page is in use; the page mounted from its fade's start
+  splashOn: !s.entered, appOn: !!(s.entered || s.seqPage), pageO: s.entered ? 1 : (s.pageU || 0), pagePE: s.entered || (s.pageU || 0) > 0.5 ? 'auto' : 'none',
+  setLogo: this._setLogoFn(), setWord: this._setWordFn(), skip: (ev) => { if (ev && ev.stopPropagation) ev.stopPropagation(); this._enter(); },
+  replay: () => this._replay(), wvar: s.wvar === 'B' ? 'B' : 'A',
+  wvars: [['A', 'Full colour'], ['B', 'Paler']].map((q) => ({ label: q[1], id: 'settings-opening-' + q[0], checked: (s.wvar === 'B' ? 'B' : 'A') === q[0] ? 'true' : 'false', chk: (s.wvar === 'B' ? 'B' : 'A') === q[0] ? 1 : 0,
+    pick: () => this.setState({ wvar: q[0] }) })),
   // the explanations (shared/explain_rt.js explainFor at the current layer) in the inspector
   ex: this._exAll(), exOn: !!s.ex, exX: s.ex ? '0%' : '108%', exVis: s.ex ? 'visible' : 'hidden', exO: s.ex ? 1 : 0, exHidden: s.ex ? 'false' : 'true', closeEx: () => this.setState({ ex: null }),
   exName: exv.name, exNameSegs: this._segs(exv.name), exNamePlain: this._plain(exv.name), exUnit: exv.unit ? 'unit: ' + exv.unit : '', exLayer: layer.charAt(0).toUpperCase() + layer.slice(1) + ' level of detail',
@@ -2455,7 +2511,7 @@ _tourStart(id) { this.setState({ tour: { id: id, i: 0 }, tourList: false, setOpe
 _setRootFn() {
 if (!this._setRoot) this._setRoot = (el) => {
   if (this._root && this._onResize && typeof window !== 'undefined' && window.removeEventListener) window.removeEventListener('resize', this._onResize);
-  this._root = el;
+  this._root = el; if (el) el.__cmp = this;   // for the screenshots: the opening pinned at an instant (_pinOpening)
   if (el && typeof window !== 'undefined' && window.addEventListener) { this._onResize = () => { if ((this.state || {}).vw !== window.innerWidth) this.setState({ vw: window.innerWidth }); this._tourMeasure(); }; window.addEventListener('resize', this._onResize); }
   if (!el) this._tourStop();
 };
@@ -2495,15 +2551,18 @@ _tourLoop() { if (this._tlRaf || typeof window === 'undefined' || !window.reques
 // reduced motion and while the page is hidden); it pauses while a window covers the page whole (a dialog, the layouts editor)
 _bgFn() { if (!this._bgF) this._bgF = (el) => { if (el === this._bgEl) return; if (this._bg) { this._bg.destroy(); this._bg = null; } if (this._bgEl) this._bgEl.__waves = null;
     this._bgEl = el || null; this._bgPaused = false;
-    if (el) { const st = this._bgState(); this._bg = Waves.mount(el, { palette: st.palette, ground: 'page', motion: st.motion });
+    if (el) { const st = this._bgState(); this._bg = Waves.mount(el, { palette: st.palette, ground: 'page', version: st.version, motion: st.motion, clock: () => this._seqS() });
+      if (!(this.state || {}).entered) { this._seqMount(); } else this._bg.setFocus(Waves.focusFor(!((Waves.palettes || {})[st.palette] || {}).dark, el.clientWidth || 1440), 0, -1e9);
       if (st.covered) { this._bg.pause(true); this._bgPaused = true; } el.__waves = this._bg; this._bgPrev = st;
-      if (!this._bgOn && typeof window !== 'undefined' && window.addEventListener) { this._bgOn = true; this._bgResize = () => { if (this._bg) this._bg.resize(); }; window.addEventListener('resize', this._bgResize); } } };
+      if (!this._bgOn && typeof window !== 'undefined' && window.addEventListener) { this._bgOn = true; this._bgResize = () => { if (this._bg) { this._bg.resize(); if (!(this.state || {}).entered) { this._tPage = null; this._seqMount(); } } }; window.addEventListener('resize', this._bgResize); } } };
   return this._bgF; }
-_bgState() { const s = this.state || {}; return { palette: this._palNow || s.pal || this.props.palette || 'forest', motion: s.motion !== false, covered: !!(s.dlg || s.layoutOpen) }; }
-_bgOff() { if (this._bg) { this._bg.destroy(); this._bg = null; } if (this._bgEl) this._bgEl.__waves = null; this._bgEl = null;
+_bgState() { const s = this.state || {}; return { palette: this._palNow || s.pal || this.props.palette || 'forest', version: s.wvar === 'B' ? 'B' : 'A', motion: s.motion !== false, covered: !!(s.dlg || s.layoutOpen) }; }
+_bgOff() { this._seqStop(); if (this._bg) { this._bg.destroy(); this._bg = null; } if (this._bgEl) this._bgEl.__waves = null; this._bgEl = null;
   if (this._bgOn && typeof window !== 'undefined' && window.removeEventListener) window.removeEventListener('resize', this._bgResize); this._bgOn = false; }
 _bgSync() { if (!this._bg) return; const st = this._bgState(), o = this._bgPrev || {}; this._bgPrev = st;
-  if (st.palette !== o.palette) this._bg.setPalette(st.palette); if (st.motion !== o.motion) this._bg.setMotion(st.motion);
+  if (st.palette !== o.palette) { this._bg.setPalette(st.palette); const s = this.state || {}, dark = !!((Waves.palettes || {})[st.palette] || {}).dark;
+    if (s.entered) this._bg.setFocus(Waves.focusFor(!dark, (this._bgEl && this._bgEl.clientWidth) || 1440), 0, -1e9); else { this._tPage = null; this._seqMount(); } }
+  if (st.version !== o.version) this._bg.setVersion(st.version); if (st.motion !== o.motion) this._bg.setMotion(st.motion);
   if (st.covered !== o.covered) { this._bg.pause(st.covered); this._bgPaused = st.covered; } }
 componentDidMount() { this._tourMeasure(); }
 componentDidUpdate() {
@@ -2692,14 +2751,14 @@ def interactive(pal):
           .replace("__TOUR_METHODS__", TOUR_METHODS.strip()).replace("__NAMES__", json.dumps(NAMES, separators=(",", ":")))
           .replace("__SYNTH__", json.dumps(SYNTH, separators=(",", ":"))).replace("__LOGO__", json.dumps(LOGO, separators=(",", ":")))
           .replace("__EXIDS__", json.dumps(EXIDS["groups"], separators=(",", ":")))
-          .replace("__ANIM__", json.dumps(anim_data(), separators=(",", ":"))).replace("__SUBTAB__", json.dumps([[a, b, c] for a, b, c, _ in SUBICON_TABLE], separators=(",", ":"), ensure_ascii=True))
+          .replace("/*WAVES*/", waves_js()).replace("__ANIM__", json.dumps(anim_data(), separators=(",", ":"))).replace("__SUBTAB__", json.dumps([[a, b, c] for a, b, c, _ in SUBICON_TABLE], separators=(",", ":"), ensure_ascii=True))
           .replace("/*SPACE*/", _slice(_read(os.path.join(BUILDER, "space.js")), "function builderSpace("))
           .replace("/*TOUR_RT*/", _slice(_read(os.path.join(PROTO, "shared", "tour_rt.js")), "function tourList("))
           .replace("/*EXPLAIN_RT*/", _slice(_read(os.path.join(PROTO, "shared", "explain_rt.js")), "function explainFor("))
           .replace("/*EXPLAIN_DB*/", json.dumps(explain_db(), separators=(",", ":"), ensure_ascii=False))
           .replace("/*TOURS*/", json.dumps(json.loads(_read(TOURS_PATH)), separators=(",", ":"), ensure_ascii=False)))
     for tok in ("/*SPACE*/", "/*TOUR_RT*/", "/*EXPLAIN_RT*/", "/*EXPLAIN_DB*/", "/*TOURS*/", "__SPIKES__", "__MEMBER__", "__T__", "__LOGO_METHODS__", "__PAL__",
-                "__TOKENS__", "__ICONS__", "__PREV__", "__TOUR_METHODS__", "__NAMES__", "__SYNTH__", "__LOGO__", "__EXIDS__", "__ANIM__", "__SUBTAB__"):
+                "__TOKENS__", "__ICONS__", "__PREV__", "__TOUR_METHODS__", "__NAMES__", "__SYNTH__", "__LOGO__", "__EXIDS__", "__ANIM__", "__SUBTAB__", "/*WAVES*/"):
         assert tok not in js, "a placeholder is left: " + tok
     assert "{{" not in js and "</script" not in js, "the logic holds a hole or a script end"
     dflt = G.PALETTES[pal]
@@ -2835,6 +2894,9 @@ def interactive(pal):
             '<span style="flex: 1 1 auto">{{ p.label }}</span></button></sc-for></div>'
             # D-246 (U3): the page's own extras, ONE last section named after the page; "Data shown" has moved to the project menu
             + '<div style="height: 1px; margin: 6px 10px; background: var(--line)"></div>' + mlabel("Front page")
+            + '<div role="radiogroup" aria-label="The opening\u2019s waves" data-tour="settings-opening" style="display: flex; flex-direction: column"><sc-for list="{{ wvars }}" as="wv" hint-placeholder-count="2">'
+            '<button type="button" role="radio" id="{{ wv.id }}" aria-checked="{{ wv.checked }}" onClick="{{ wv.pick }}" class="ib" style="' + rowbtn + '; border-radius: 22px">'
+            + '<svg aria-hidden="true" viewBox="0 0 12 12" style="flex: none; width: 14px; height: 14px; margin-left: 12px; display: block; opacity: {{ wv.chk }}"><path d="M2.5 6.4l2.3 2.3 4.7-5.2" fill="none" stroke="var(--accent)" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>' + '<span style="flex: 1 1 auto">Opening: {{ wv.label }}</span></button></sc-for></div>'
             + '<button type="button" data-tour="menu-layouts" onClick="{{ openLayout }}" class="ib" style="' + rowbtn + '; border-radius: 22px; padding-left: 14px">Edit the layouts of the steps</button>'
             + '<button type="button" data-tour="menu-logo" onClick="{{ replay }}" class="ib" style="' + rowbtn + '; border-radius: 22px; padding-left: 14px">Play the opening logo again</button>'
             + '</div></sc-if>')
@@ -3647,24 +3709,26 @@ def interactive(pal):
     # whole by the sequence of V18 (loading on the sharp waves, the logo absorbed, the page racking to blur)
     def opening():
         return splash
-    splash = ('<sc-if value="{{ splashOn }}" hint-placeholder-val="{{ true }}"><div class="viewer {{ palClass }}" style="position: relative; box-sizing: border-box; '
-              'min-height: 100vh; padding: 40px 24px; font-family: ' + G.SANS + '; background: var(--ground); color: var(--ink); display: flex; flex-direction: column; '
-              'align-items: center; justify-content: center; gap: 18px">' + logo_canvas(520, "setLogo")
-              + '<div style="font-size: 40px; font-weight: 600; letter-spacing: -0.02em">sbitool</div>'
-              '<div style="position: absolute; top: 20px; right: 24px; display: flex; gap: 8px">'
-              '<button type="button" onClick="{{ skip }}" class="ib" style="display: {{ skipD }}; min-height: 44px; padding: 0 18px; border: 1px solid var(--line); border-radius: 22px; '
-              'background: transparent; color: var(--muted); font-family: ' + G.SANS + '; font-size: 13px; cursor: pointer">Skip</button>'
-              '<button type="button" onClick="{{ skip }}" class="ib" style="display: {{ startD }}; min-height: 44px; padding: 0 22px; border: 1px solid var(--accent); border-radius: 22px; '
-              'background: var(--accent); color: var(--on-accent); font-family: ' + G.SANS + '; font-size: 14px; cursor: pointer">Start</button></div></div></sc-if>')
-    body = (opening() + '<sc-if value="{{ appOn }}" hint-placeholder-val="{{ true }}"><div class="viewer {{ palClass }}" ref="{{ setRoot }}" style="position: relative; overflow: clip; font-family: %s; background: var(--ground); color: var(--ink); min-height: 100vh">'
-            # D-249 (V18): the waves behind everything, at the page's size (hidden while the module is a stub)
-            '<canvas id="page-bg" ref="{{ setPageBg }}" aria-hidden="true" data-stub="{{ bgStub }}" style="position: fixed; left: 0; top: 0; width: 100vw; height: 100vh; z-index: 0; '
-            'pointer-events: none; display: {{ bgD }}"></canvas><div style="position: relative; z-index: 1">'
+    splash = ('<sc-if value="{{ splashOn }}" hint-placeholder-val="{{ true }}"><div data-role="opening" style="position: fixed; inset: 0; z-index: 50; box-sizing: border-box; '
+              'padding: 40px 24px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; pointer-events: none">'
+              + logo_canvas(520, "setLogo")
+              + '<div ref="{{ setWord }}" style="font-size: 40px; font-weight: 600; letter-spacing: -0.02em">sbitool</div>'
+              '<div style="position: absolute; top: 20px; right: 24px; display: flex; gap: 8px; pointer-events: auto">'
+              '<button type="button" onClick="{{ skip }}" class="ib" style="min-height: 44px; padding: 0 18px; border: 1px solid var(--line); border-radius: 22px; '
+              'background: var(--ground); color: var(--muted); font-family: ' + G.SANS + '; font-size: 13px; cursor: pointer">Skip</button></div></div></sc-if>')
+    # D-249 (V18): ONE root and ONE background canvas from the first frame of the opening to the page in use; the page is
+    # mounted from its fade's start and fades in under the opening's overlay, which goes when the page is in use
+    body = ('<div class="viewer {{ palClass }}" ref="{{ setRoot }}" style="position: relative; overflow: clip; font-family: %s; background: var(--ground); color: var(--ink); min-height: 100vh">'
+            '<canvas id="page-bg" ref="{{ setPageBg }}" aria-hidden="true" style="position: fixed; left: 0; top: 0; width: 100vw; height: 100vh; z-index: 0; '
+            'pointer-events: none; display: block"></canvas>'
+            '<sc-if value="{{ appOn }}" hint-placeholder-val="{{ true }}"><div data-role="page" style="position: relative; z-index: 1; opacity: {{ pageO }}; pointer-events: {{ pagePE }}; '
+            'transition: opacity .12s linear">'
             '%s%s%s<sc-if value="{{ projOn }}" hint-placeholder-val="{{ true }}"><main style="padding: {{ mainPad }}; max-width: 1240px; margin: 0 auto; box-sizing: border-box; display: flex; flex-direction: column; gap: 28px">'
-            '%s<div style="order: {{ oRow }}; display: flex; flex-wrap: wrap; gap: 36px 56px">%s%s</div>%s%s%s%s%s%s%s%s</main></sc-if></div></div></sc-if>'
+            '%s<div style="order: {{ oRow }}; display: flex; flex-wrap: wrap; gap: 36px 56px">%s%s</div>%s%s%s%s%s%s%s%s</main></sc-if></div></sc-if>'
             % (G.SANS, header, menu + wfmenu + pjmenu + tours + inspector + pfpanel + sheet + layoutwin + newdlg + opendlg + ring + coach,
                '<sc-if value="{{ projOn }}" hint-placeholder-val="{{ true }}">' + flowbar + topbar + '</sc-if>' + noproj, "", "", "", proc, results, "", "", "", "", "",
-               summary + job + arch + route))
+               summary + job + arch + route)
+            + opening() + '</div>')
     props = json.dumps({"palette": {"editor": "enum", "options": list(G.ORDER), "default": pal},
                         "layer": {"editor": "enum", "options": ["guided", "standard", "expert", "author"], "default": "guided"},
                         "$preview": {"width": 1360, "height": 1360}})

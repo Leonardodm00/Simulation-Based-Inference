@@ -1619,6 +1619,16 @@
      }
     },
     {
+     "target": "settings-opening",
+     "title": "The opening's waves",
+     "text": {
+      "guided": "The opening draws the logo over waves: in full colour, or paler.",
+      "standard": "The choice is kept for the next opening; Play the opening logo again shows it now.",
+      "expert": "The two variants differ in the waves' colour only (A full colour, B paler).",
+      "author": "Both are built for you to choose between."
+     }
+    },
+    {
      "target": "settings-menu",
      "title": "Close the settings",
      "text": {
