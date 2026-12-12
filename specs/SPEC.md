@@ -11604,4 +11604,14 @@ the two options, for any data set. Without the new keys nothing changes: a confi
   `hpc/pipeline/stages/common.py`, `hpc/pipeline/stages/__init__.py` (only if (F1) needs it),
   `hpc/pipeline/tests/test_smoke_block77.py` (new), `hpc/pipeline/README.md` (the two keys).
 - Not runnable here: torch, a real GPU, a real qsub (the fake PBS stands in).
-- Status: drafted.
+- Status: implemented 2026-12-12 (an Opus implementer, D-271, D-272; `e36acb5`, after one stop on
+  the member's interpreter, settled by amendment 1 (G4)); smoke
+  `hpc/pipeline/tests/test_smoke_block77.py` 5 pass, 2 skip (the implementer's run and the
+  orchestrator's at the gate); the dry runs of giulia, linddup and synth equal to `b821b46`'s.
+  As built: the optional keys live in `config.OPTIONAL` (checked only when present);
+  `finalist_from` must be an absolute path; `searches[i].finalist_from: null` wins over
+  `best_fit.finalist_from` (that search runs); a synthetic configuration with a given finalist and
+  an `alt_best_fit` search is a ConfigError; the source's campaign must be one of
+  `config._CAMPAIGNS`; a GPU member job has no avoid-list hold and no chain watchdog (block 39's
+  script); a member whose record exists counts as done whatever its log's exit line. Final check
+  pending.
