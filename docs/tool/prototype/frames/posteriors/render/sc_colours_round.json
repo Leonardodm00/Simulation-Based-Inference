@@ -1,0 +1,27 @@
+{
+ "frame": "/home/claude/work/frames_d232/post/Posteriors.dc.html",
+ "sizes": [
+  "1440x900"
+ ],
+ "props": {
+  "layer": "standard"
+ },
+ "steps": [
+  {
+   "name": "rest",
+   "screenshot": true,
+   "audit": true
+  },
+  {
+   "name": "run",
+   "click": "tour:run-go",
+   "waitMax": 30000,
+   "wait": 9000
+  },
+  {
+   "name": "ran",
+   "screenshot": true,
+   "audit": true
+  }
+ ]
+}
