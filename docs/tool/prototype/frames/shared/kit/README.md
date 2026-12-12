@@ -461,3 +461,24 @@ panels; Loadings' own probe draws with `kit.probe().draw` and keeps `selects: tr
 - Legends: a legend name's markup sits in ONE inline element (`.kt-lgt`) with the axis titles' sub / sup sizes, so
   "target T = p_{eff}" and "k^{*} = 4" render as on an axis (the demo's histogram legend; `sc_legend.json` at three sizes).
 
+### Ruling of 2026-12-12 ([orchestrator]): what has no second cue must be unmistakable; what has one may be closer
+
+- KEPT: the flag at least 20 / 10 from each of the nine (a flagged item has no other cue); the nine and the identities at
+  least 15 / 8 from the ink and the muted ink.
+- DROPPED: the lightness band. In its place each of the nine stands at least 15 / 8 from the panel's ground (the surface)
+  and the page's ground.
+- The nine among themselves: the closest pair maximised as one set under the above; the floor is 11 / 6 (they always carry
+  a second cue: their place on the probe, their name "Sk", the hover that rings one and dims the rest). The check fails
+  below it.
+- S1 to S4 are the best-separated four of the set (from each other, from the ink and the muted ink, and from the flag):
+  the Posteriors layout draws them beside the pooled ink line and flagged windows.
+
+| Palette | nine, closest pair | nine vs ink / muted | flag vs nine | nine vs ground | identities vs ink / muted | S1-S4: among themselves / vs ink / vs flag |
+|---|---|---|---|---|---|---|
+| forest | 13.9 / 8.2 | 15.5 / 8.7 | 20.1 / 10.1 | 31.6 / 26.5 | 15.2 / 10.8 | 17.1 / 16.8 / 16.5 / 13.3 / 20.5 / 10.1 |
+| teal | 12.5 / 6.7 | 16.4 / 9.6 | 20 / 18 | 31.6 / 26.8 | 16.5 / 8.9 | 21 / 13.6 / 16.4 / 13.5 / 20 / 18 |
+| rose | 15.9 / 9.2 | 15.5 / 8.3 | 21.9 / 10.9 | 32.5 / 28.8 | 16 / 8.5 | 19.6 / 9.6 / 19.5 / 13.9 / 21.9 / 15.5 |
+| olive | 16.1 / 8.5 | 15.9 / 8.2 | 20.1 / 10.4 | 32.7 / 25.5 | 15.4 / 10.8 | 18.3 / 17.6 / 17.6 / 9.5 / 20.1 / 10.4 |
+
+(Every value normal / worst colour-vision deficiency, OKLab x 100; `kit_colors.json` `roleMeasures`: `nine`, `nineVsInk`, `flagVsNine`, `nineVsGround`, `identitiesVsInk`, `firstFour`, `nineFloor`, `flagSubFloor`.) The table above this ruling is superseded [corrected 2026-12-12].
+

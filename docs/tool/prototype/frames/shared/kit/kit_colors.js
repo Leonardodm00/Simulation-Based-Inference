@@ -81,6 +81,10 @@ function bestSet1(pool, n, seed) { let S = [pool.slice().sort((a, b) => dN(a, se
       if (best) { S[i] = best.x; cur = best.m; improved = true; } }
     if (!improved) break; }
   return S; }
+// S1..S4 the best-separated four of the set (from each other, from the inks and from the flag; the ones drawn beside the pooled
+// ink line and flagged items); S5..S9 the rest in the order bestSet gave
+function firstFour(nine, inks, flag) { let best = null; combos(nine.length, 4).forEach(cb => { const F = cb.map(i => nine[i]); let m = setMin(F); F.forEach(x => { inks.concat([flag]).forEach(y => { m = Math.min(m, fit(x, y)); }); });
+    if (!best || m > best.m + 1e-9) best = { m: m, cb: cb }; }); return best.cb.map(i => nine[i]).concat(nine.filter((_, i) => best.cb.indexOf(i) < 0)); }
 function rolesFor(p, nine0, cat, prev) {
   const recIds = [].concat(...PROJ.batches.map(b => b.recordings.map(r => r.id))), n = recIds.length, flag = p.flag, ink = p.ink;
   const all = []; for (let L = 0.26; L <= 0.94; L += 0.03) for (let h = 0; h < 360; h += 5) [0.03, 0.05, 0.07, 0.09, 0.11, 0.14, 0.17, 0.2].forEach(C => { const hr = h * Math.PI / 180, rgb = lab2lin([L, C * Math.cos(hr), C * Math.sin(hr)]); if (inGamut(rgb)) { const x = toHex(rgb); if (contrast(x, p.surface) >= 3) all.push({ x: x, C: C, L: L }); } });
@@ -89,8 +93,8 @@ function rolesFor(p, nine0, cat, prev) {
   // also stand at the floor from the ink (role.chosen) and the muted ink; the nine keep inside V5.1's lightness band, never
   // near black nor near the ground
   const okFlagSub = x => dN(x, flag) >= FLAG_SUB.normal && dC(x, flag) >= FLAG_SUB.cvd, inks = [ink, p.muted];
-  const L9 = nine0.map(h => lch(h)[0]), BAND = [Math.min(...L9) - 0.05, Math.max(...L9) + 0.12];   // V5.1's band, 0.05 darker and 0.12 lighter (never near black)
-  const v51 = pairMins(nine0), NINE_FLOOR = { normal: v51.normal, cvd: v51.cvd };   // (2026-12-12) the nine's own floor is V5.1's: 15 / 8 cannot hold together with the ink, the band and the flag at 20 (README (10))
+  const grounds = [p.surface, p.ground];   // (ruling 2026-12-12) no lightness band: each of the nine at the floor from the panel's ground (and the page's)
+  const v51 = pairMins(nine0), NINE_FLOOR = { normal: 11, cvd: 6 };   // (ruling 2026-12-12) the nine always carry a second cue (place, name, hover): 11 / 6 among themselves
   const nearest = (target, ys, filt) => all.filter(q => (!filt || filt(q)) && ok(q.x, ys)).map(q => q.x).sort((a, b) => dN(a, target) - dN(b, target))[0] || target;
   const win = ok(p.muted, [flag]) ? p.muted : nearest(p.muted, [flag], q => q.C <= 0.06), hov = ok(p.accent, [flag]) ? p.accent : nearest(p.accent, [flag], q => q.C >= 0.05);
   const far = (cands, ys) => cands.map(x => ({ x: x, m: Math.min(...ys.map(y => fit(x, y))) })).sort((a, b) => b.m - a.m)[0];
@@ -100,7 +104,7 @@ function rolesFor(p, nine0, cat, prev) {
   const idNear = (prev && prev.length === n ? prev : cat[Math.max(2, Math.min(12, n))].slice(0, n));
   const ids = poolId.length >= n ? bestSet(poolId, n, idNear) : bestSet(all.filter(q => q.C >= 0.07 && ok(q.x, [flag])).map(q => q.x), n, idNear);
   const burst = far(simCands.filter(x => x !== simc), [ink, win, hov, flag, simc]).x;
-  const pool9 = all.filter(q => q.C >= 0.07 && q.L >= BAND[0] && q.L <= BAND[1] && okFlagSub(q.x) && ok(q.x, [burst].concat(inks))).map(q => q.x), nine = bestSet(pool9, 9, nine0);
+  const pool9 = all.filter(q => q.C >= 0.07 && okFlagSub(q.x) && ok(q.x, [burst].concat(inks, grounds))).map(q => q.x), nine = firstFour(bestSet(pool9, 9, nine0), [ink, p.muted], flag);
   const V = { ink: ink, flag: flag, window: win, hover: hov, sim: simc, burst: burst }; nine.forEach((x, i) => V['S' + (i + 1)] = x); ids.forEach((x, i) => V['I' + (i + 1)] = x);
   const subs = nine.map((_, i) => 'S' + (i + 1)), idk = ids.map((_, i) => 'I' + (i + 1)), PAIRS = [];
   Object.keys(V).filter(q => q !== 'flag').forEach(q => PAIRS.push(['flag', q]));
@@ -117,7 +121,7 @@ function rolesFor(p, nine0, cat, prev) {
   const grp = (a, bs) => ({ normal: +Math.min(...bs.map(b => dN(V[a], V[b]))).toFixed(1), cvd: +Math.min(...bs.map(b => dC(V[a], V[b]))).toFixed(1) });
   const recording = {}; recIds.forEach((id, i) => recording[id] = ids[i]);
   return { roles: { chosen: ink, recording: recording, simulations: simc, simRamp: ramp, bursts: burst, subregion: nine, window: win, flagged: flag, selection: ink, hover: hov },
-    measures: { floor: FLOOR, flagSubFloor: FLAG_SUB, nineBand: BAND.map(x => +x.toFixed(3)), nineVsInk: nineVsInk, identitiesVsInk: idsVsInk, flagVsNine: flagVsNine, nineFloor: NINE_FLOOR, nineV51: v51, nine: nm, flaggedVsEveryRole: grp('flag', Object.keys(V).filter(q => q !== 'flag')), simulationsVsTheirs: grp('sim', ['ink', 'window', 'hover', 'burst'].concat(idk)),
+    measures: { floor: FLOOR, flagSubFloor: FLAG_SUB, nineVsGround: { normal: +Math.min(...nine.map(x => Math.min(...grounds.map(g => dN(x, g))))).toFixed(1), cvd: +Math.min(...nine.map(x => Math.min(...grounds.map(g => dC(x, g))))).toFixed(1) }, firstFour: (function () { const F4 = nine.slice(0, 4), pm = pairMins(F4); return { amongThemselves: pm, vsInk: vsInks(F4), vsFlag: { normal: +Math.min(...F4.map(x => dN(x, flag))).toFixed(1), cvd: +Math.min(...F4.map(x => dC(x, flag))).toFixed(1) } }; })(), nineVsInk: nineVsInk, identitiesVsInk: idsVsInk, flagVsNine: flagVsNine, nineFloor: NINE_FLOOR, nineV51: v51, nine: nm, flaggedVsEveryRole: grp('flag', Object.keys(V).filter(q => q !== 'flag')), simulationsVsTheirs: grp('sim', ['ink', 'window', 'hover', 'burst'].concat(idk)),
       identitiesVsSimRamp: { normal: +Math.min(...ids.map(x => Math.min(...rs.map(y => dN(x, y))))).toFixed(1), cvd: +Math.min(...ids.map(x => Math.min(...rs.map(y => dC(x, y))))).toFixed(1) }, rampVisible: RAMP_VISIBLE,
       burstsVsTheirs: grp('burst', ['ink', 'window', 'hover'].concat(subs)), recordings: pairMins(ids), underFloor: under } }; }
 function build() {

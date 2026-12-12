@@ -213,15 +213,15 @@
     ],
     "bursts": "#7A169B",
     "subregion": [
-     "#9985B2",
-     "#F75588",
-     "#9C5AC7",
-     "#D364DB",
-     "#0F9B89",
+     "#5C99AD",
+     "#020674",
      "#484DD2",
-     "#7370FA",
-     "#4393E1",
-     "#7C9217"
+     "#7C9217",
+     "#F75588",
+     "#9165BF",
+     "#562001",
+     "#3A0844",
+     "#0C84FA"
     ],
     "window": "#47656E",
     "flagged": "#A6461C",
@@ -237,12 +237,28 @@
      "normal": 20,
      "cvd": 10
     },
-    "nineBand": [
-     0.389,
-     0.719
-    ],
+    "nineVsGround": {
+     "normal": 31.6,
+     "cvd": 26.5
+    },
+    "firstFour": {
+     "amongThemselves": {
+      "normal": 17.1,
+      "cvd": 16.8,
+      "normalPair": "1/4",
+      "cvdPair": "1/4"
+     },
+     "vsInk": {
+      "normal": 16.5,
+      "cvd": 13.3
+     },
+     "vsFlag": {
+      "normal": 20.5,
+      "cvd": 10.1
+     }
+    },
     "nineVsInk": {
-     "normal": 15.6,
+     "normal": 15.5,
      "cvd": 8.7
     },
     "identitiesVsInk": {
@@ -250,12 +266,12 @@
      "cvd": 10.8
     },
     "flagVsNine": {
-     "normal": 20.5,
+     "normal": 20.1,
      "cvd": 10.1
     },
     "nineFloor": {
-     "normal": 7.5,
-     "cvd": 2.1
+     "normal": 11,
+     "cvd": 6
     },
     "nineV51": {
      "normal": 7.5,
@@ -264,10 +280,10 @@
      "cvdPair": "3/5"
     },
     "nine": {
-     "normal": 10.6,
-     "cvd": 5.5,
-     "normalPair": "3/7",
-     "cvdPair": "4/8"
+     "normal": 13.9,
+     "cvd": 8.2,
+     "normalPair": "3/9",
+     "cvdPair": "3/6"
     },
     "flaggedVsEveryRole": {
      "normal": 15.1,
@@ -510,15 +526,15 @@
     ],
     "bursts": "#93953E",
     "subregion": [
-     "#3396A0",
-     "#890185",
-     "#9481CB",
-     "#2393F1",
-     "#573BC3",
-     "#994EB7",
-     "#6B66EF",
-     "#07519D",
-     "#F1579E"
+     "#2D025E",
+     "#0C84FA",
+     "#813FAA",
+     "#F1579E",
+     "#6496B4",
+     "#6B0972",
+     "#9470CD",
+     "#0721A0",
+     "#2955D3"
     ],
     "window": "#635665",
     "flagged": "#AE3F2C",
@@ -534,13 +550,29 @@
      "normal": 20,
      "cvd": 10
     },
-    "nineBand": [
-     0.39,
-     0.74
-    ],
+    "nineVsGround": {
+     "normal": 31.6,
+     "cvd": 26.8
+    },
+    "firstFour": {
+     "amongThemselves": {
+      "normal": 21,
+      "cvd": 13.6,
+      "normalPair": "2/3",
+      "cvdPair": "2/3"
+     },
+     "vsInk": {
+      "normal": 16.4,
+      "cvd": 13.5
+     },
+     "vsFlag": {
+      "normal": 20,
+      "cvd": 18
+     }
+    },
     "nineVsInk": {
-     "normal": 15.1,
-     "cvd": 10.1
+     "normal": 16.4,
+     "cvd": 9.6
     },
     "identitiesVsInk": {
      "normal": 16.5,
@@ -548,11 +580,11 @@
     },
     "flagVsNine": {
      "normal": 20,
-     "cvd": 15.8
+     "cvd": 18
     },
     "nineFloor": {
-     "normal": 8.4,
-     "cvd": 0.3
+     "normal": 11,
+     "cvd": 6
     },
     "nineV51": {
      "normal": 8.4,
@@ -561,10 +593,10 @@
      "cvdPair": "4/6"
     },
     "nine": {
-     "normal": 11,
-     "cvd": 6,
-     "normalPair": "5/8",
-     "cvdPair": "3/4"
+     "normal": 12.5,
+     "cvd": 6.7,
+     "normalPair": "3/7",
+     "cvdPair": "5/7"
     },
     "flaggedVsEveryRole": {
      "normal": 15,
@@ -583,7 +615,7 @@
      1
     ],
     "burstsVsTheirs": {
-     "normal": 15.1,
+     "normal": 16.1,
      "cvd": 10.6
     },
     "recordings": {
@@ -807,15 +839,15 @@
     ],
     "bursts": "#258101",
     "subregion": [
+     "#EEEF08",
+     "#A132A9",
+     "#315FDD",
+     "#458A8A",
      "#86525A",
-     "#EC4B7F",
-     "#3480FC",
-     "#7847D0",
-     "#A975CE",
-     "#B0288F",
-     "#F281F9",
-     "#1F689D",
-     "#359792"
+     "#E45CBE",
+     "#25D2FC",
+     "#8688FE",
+     "#4EF2AA"
     ],
     "window": "#BEACCD",
     "flagged": "#ED9E59",
@@ -831,25 +863,41 @@
      "normal": 20,
      "cvd": 10
     },
-    "nineBand": [
-     0.499,
-     0.811
-    ],
+    "nineVsGround": {
+     "normal": 32.5,
+     "cvd": 28.8
+    },
+    "firstFour": {
+     "amongThemselves": {
+      "normal": 19.6,
+      "cvd": 9.6,
+      "normalPair": "3/4",
+      "cvdPair": "2/3"
+     },
+     "vsInk": {
+      "normal": 19.5,
+      "cvd": 13.9
+     },
+     "vsFlag": {
+      "normal": 21.9,
+      "cvd": 15.5
+     }
+    },
     "nineVsInk": {
-     "normal": 15,
-     "cvd": 8.2
+     "normal": 15.5,
+     "cvd": 8.3
     },
     "identitiesVsInk": {
      "normal": 16,
      "cvd": 8.5
     },
     "flagVsNine": {
-     "normal": 20,
-     "cvd": 12.9
+     "normal": 21.9,
+     "cvd": 10.9
     },
     "nineFloor": {
-     "normal": 8.9,
-     "cvd": 1.3
+     "normal": 11,
+     "cvd": 6
     },
     "nineV51": {
      "normal": 8.9,
@@ -858,10 +906,10 @@
      "cvdPair": "3/5"
     },
     "nine": {
-     "normal": 14.2,
-     "cvd": 7,
-     "normalPair": "5/7",
-     "cvdPair": "6/8"
+     "normal": 15.9,
+     "cvd": 9.2,
+     "normalPair": "2/6",
+     "cvdPair": "4/5"
     },
     "flaggedVsEveryRole": {
      "normal": 15,
@@ -880,7 +928,7 @@
      1
     ],
     "burstsVsTheirs": {
-     "normal": 16,
+     "normal": 15.5,
      "cvd": 8.8
     },
     "recordings": {
@@ -1104,15 +1152,15 @@
     ],
     "bursts": "#E17AF8",
     "subregion": [
-     "#286F76",
-     "#25AABE",
-     "#8D5406",
-     "#7370FA",
+     "#04A3AA",
+     "#905211",
+     "#2A76F1",
+     "#35F695",
+     "#346B84",
      "#BE1B67",
-     "#9543A7",
-     "#0559D2",
-     "#7978A6",
-     "#A1D206"
+     "#EEEF08",
+     "#9351BD",
+     "#1EDFF9"
     ],
     "window": "#C9BBA9",
     "flagged": "#E27D60",
@@ -1128,25 +1176,41 @@
      "normal": 20,
      "cvd": 10
     },
-    "nineBand": [
-     0.499,
-     0.811
-    ],
+    "nineVsGround": {
+     "normal": 32.7,
+     "cvd": 25.5
+    },
+    "firstFour": {
+     "amongThemselves": {
+      "normal": 18.3,
+      "cvd": 17.6,
+      "normalPair": "1/3",
+      "cvdPair": "1/3"
+     },
+     "vsInk": {
+      "normal": 17.6,
+      "cvd": 9.5
+     },
+     "vsFlag": {
+      "normal": 20.1,
+      "cvd": 10.4
+     }
+    },
     "nineVsInk": {
-     "normal": 15.8,
-     "cvd": 8.4
+     "normal": 15.9,
+     "cvd": 8.2
     },
     "identitiesVsInk": {
      "normal": 15.4,
      "cvd": 10.8
     },
     "flagVsNine": {
-     "normal": 20,
-     "cvd": 12.1
+     "normal": 20.1,
+     "cvd": 10.4
     },
     "nineFloor": {
-     "normal": 8.4,
-     "cvd": 0.5
+     "normal": 11,
+     "cvd": 6
     },
     "nineV51": {
      "normal": 8.4,
@@ -1155,10 +1219,10 @@
      "cvdPair": "1/3"
     },
     "nine": {
-     "normal": 12.8,
-     "cvd": 6.7,
-     "normalPair": "1/8",
-     "cvdPair": "1/5"
+     "normal": 16.1,
+     "cvd": 8.5,
+     "normalPair": "6/8",
+     "cvdPair": "3/8"
     },
     "flaggedVsEveryRole": {
      "normal": 15.1,
@@ -1177,8 +1241,8 @@
      1
     ],
     "burstsVsTheirs": {
-     "normal": 18.3,
-     "cvd": 8.3
+     "normal": 18.6,
+     "cvd": 8.6
     },
     "recordings": {
      "normal": 20.8,
