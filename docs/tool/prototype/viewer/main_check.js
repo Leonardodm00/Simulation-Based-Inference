@@ -146,11 +146,12 @@ const NB = ['Network diagnostics', 'Posteriors', 'Embeddings'], NBSEEN = new Set
 // ================================================================= H: the first page, the logo
 let c = new M.Component({});
 let r = R(c, 'first page');
-{ const allowed = new Set(['splashOn', 'palClass', 'setLogo', 'skip', 'skipD', 'startD', 'appOn']);
+// D-249 (V18.10): the opening is ONE root with ONE background canvas (page-bg) from the first frame; the page comes in under it
+{ const allowed = new Set(['splashOn', 'palClass', 'setLogo', 'setWord', 'skip', 'appOn', 'setRoot', 'setPageBg', 'skipVis']);
   const extra = [...r.info.holes].filter((h) => !allowed.has(h));
-  need(extra.length === 0, 'H: the first page renders only the logo, extra holes ' + JSON.stringify(extra.slice(0, 10)));
-  need(r.info.tours.size === 0 && r.info.texts.join('|') === 'sbitool|Skip|Start' || r.info.texts.join('|') === 'sbitool|Skip', 'H: the first page shows the name and Skip only: ' + r.info.texts.join('|'));
-  need(r.v.splashOn && !r.v.appOn, 'H: the interface is not rendered with the logo');
+  need(extra.length === 0, 'H: the first page renders only the logo over the background, extra holes ' + JSON.stringify(extra.slice(0, 10)));
+  need(r.info.tours.size === 0 && r.info.texts.join('|') === 'sbitool|Skip', 'H: the first page shows the name and Skip only: ' + r.info.texts.join('|'));
+  need(r.v.splashOn && !r.v.appOn && r.info.ids.has('page-bg'), 'H: the interface is not rendered with the logo; the background canvas is, from the first frame');
   const ev = r.info.events.map((q) => q.h); need(ev.length > 0 && ev.every((h) => h === 'skip'), 'H: the first page has no click-to-advance, only Skip: ' + JSON.stringify(ev));
   need(!('logoEnding' in M.props), 'H: Main.dc.html has no prop logoEnding'); }
 // the logo's data: four forms of equal counts, each assignment a permutation
@@ -283,24 +284,36 @@ const isPerm = (p, N) => p.length === N && new Set(p).size === N && p.every((x) 
   console.log('logo: loop ' + T.toFixed(2) + ' s; network phase ' + n.tin + '-' + n.tout + ' s; travellers start ' + Math.min(...n.ts).toFixed(2) + '-' + Math.max(...n.ts).toFixed(2)
     + ' s, land ' + Math.min(...n._tl).toFixed(2) + '-' + Math.max(...n._tl).toFixed(2) + ' s; pan ' + n.pan0 + '-' + n.pan1 + ' s by ' + n.X + ' units; structure slides on from ' + n.ex0 + ' s; fill ' + n.F0 + '-' + (n.F0 + n.Fs + n.fd).toFixed(2)
     + ' s; max speed ' + S2.vmax.toFixed(1) + ' units/s, min speed in the network ' + vdip.toFixed(1) + ' units/s'); }
-// playing once, then the interface; Skip; a key; the animation stops on unmount and when hidden
-{ const cv = stubCanvas(); r.v.setLogo(cv); need(RAF.size === 1 && (LISTEN.win.keydown || new Set()).size === 1, 'H: the logo plays and listens for a key');
-  runFrames(10); need(cv.calls.arc >= 512 * 9, 'H: 512 points drawn per frame');
-  document.hidden = true; runFrames(2); need(RAF.size === 0, 'H: a hidden page stops the loop');
-  document.hidden = false; (LISTEN.doc.visibilitychange || new Set()).forEach((f) => f()); need(RAF.size === 1, 'H: the loop resumes when the page shows again');
-  for (let i = 0; i < 600 && RAF.size; i++) runFrames(1);
-  need(c.state.entered === true && RAF.size === 0, 'H: at the end of the loop the interface appears and the animation stops');
-  need(((LISTEN.win.keydown) || new Set()).size === 0, 'H: the key listener is removed'); }
-{ const c3 = new M.Component({}); const v3 = c3.renderVals(); const cv = stubCanvas(); v3.setLogo(cv); runFrames(3);
-  [...LISTEN.win.keydown][0](); need(c3.state.entered && RAF.size === 0, 'H: any key opens the interface');
-  const c4 = new M.Component({}); const v4 = c4.renderVals(); v4.setLogo(stubCanvas()); runFrames(2); v4.skip({ stopPropagation() {} });
-  need(c4.state.entered && RAF.size === 0, 'H: Skip opens the interface');
-  const c5 = new M.Component({}); const v5 = c5.renderVals(); v5.setLogo(stubCanvas()); runFrames(2); const stale = [...RAF.values()];
-  c5.componentWillUnmount(); need(RAF.size === 0, 'H: unmount cancels the frame'); stale.forEach((f) => f(now + 40)); need(RAF.size === 0, 'H: a stale frame after unmount schedules nothing');
-  const c6 = new M.Component({}); const v6 = c6.renderVals(); v6.setLogo(stubCanvas()); runFrames(1); v6.setLogo(null); need(RAF.size === 0, 'H: the canvas going away stops the loop');
-  window.calm = true; const c7 = new M.Component({}); const cv7 = stubCanvas(); c7.renderVals().setLogo(cv7); const v7 = c7.renderVals();
-  need(RAF.size === 0 && c7.state.lgCalm && v7.startD === 'inline-flex' && v7.skipD === 'none' && !c7.state.entered && cv7.calls.arc === 512, 'H: reduced motion: one still frame drawn, no animation, Start');
-  v7.skip({ stopPropagation() {} }); need(c7.state.entered, 'H: Start opens the interface'); window.calm = false; LISTEN.win.keydown = new Set(); }
+// D-249 (V18.10): the sequence on one clock -- the logo until its points leave, the absorption into the wave, the page fading in
+// while the background racks to blur, the page in use; ONE canvas throughout; Skip, a key; nothing left running; still frames
+const noopCtx = () => new Proxy({ arcs: 0 }, { get: (o, k) => (k in o ? o[k] : k === 'arc' ? () => { o.arcs++; } : () => {}), set: (o, k, v2) => { o[k] = v2; return true; } });
+const rectOf = (l, tp, w, h) => () => ({ left: l, top: tp, width: w, height: h, right: l + w, bottom: tp + h });
+function openingRig() { const x = new M.Component({}); x.setState({}); const v = x.renderVals(), lctx = noopCtx();
+  const bg = { clientWidth: 1440, clientHeight: 900, width: 0, height: 0, style: {}, getContext: noopCtx, getBoundingClientRect: rectOf(0, 0, 1440, 900) };
+  const lg = { clientWidth: 520, width: 0, height: 0, style: {}, getContext: () => lctx, getBoundingClientRect: rectOf(460, 120, 520, 520) };
+  const wd = { style: {}, getBoundingClientRect: rectOf(640, 660, 160, 48) };
+  v.setPageBg(bg); v.setWord(wd); v.setLogo(lg); return { x, bg, lg, wd, lctx }; }
+const runS = (sec) => runFrames(Math.round(sec * 30));
+{ const { x, bg, lg, wd, lctx } = openingRig(); const h0 = x._bg; let quietAfter = 0;
+  need(!!h0 && x._tPage > 12.2 && x._tDone === x._tPage + 1 && RAF.size === 1 && (LISTEN.win.keydown || new Set()).size === 1, 'V18.10: the sequence starts: the waves mounted on page-bg, the absorption planned (page at ' + (x._tPage || 0).toFixed(2) + ' s), one frame loop, a key listener');
+  runS(10); need(lctx.arcs >= 512 * 250 && lg.style.visibility === 'visible' && wd.style.opacity === '1' && !x.state.seqPage, 'V18.2: stage 1: the logo plays over the sharp waves (' + lctx.arcs + ' points drawn)');
+  runS(2.6); need(lg.style.visibility === 'hidden' && +wd.style.opacity < 1, 'V18.3: from the absorption\'s start the page hides its logo canvas and fades the word (' + wd.style.opacity + ')');
+  const sq = h0.setQuiet; h0.setQuiet = (q) => { quietAfter++; sq(q); };
+  document.hidden = true; runS(0.2); need(RAF.size === 0, 'V18.10: a hidden page stops the loop'); document.hidden = false; (LISTEN.doc.visibilitychange || new Set()).forEach((f) => f());
+  runS(Math.max(0, x._tPage - x._seqS()) + 0.4); need(x.state.seqPage && x.state.pageU > 0 && x.state.pageU < 1 && render(TOK, x.renderVals()).ids.has('page-bg') && x.renderVals().skipVis === 'hidden', 'V18.4: the page fades in over the same background, Skip gone so that it covers nothing of the top bar (' + x.state.pageU + ')');
+  runS(1.2); const rv = render(TOK, x.renderVals());
+  need(x.state.entered && x._bg === h0 && rv.ids.has('page-bg') && !rv.ids.has('flow-bg') && RAF.size === 0 && !((LISTEN.win.keydown) || new Set()).size, 'V18.10: the page in use, on the SAME canvas and handle; the loop stopped; the key listener removed');
+  need(h0.plan().end <= x._seqS() && quietAfter === 0, 'V18.5: after the transition the absorption has ended (the module closes the logo\'s region) and the page sets no quiet zone');
+  x.componentWillUnmount(); }
+{ const a = openingRig(); runS(2); [...LISTEN.win.keydown][0](); need(a.x.state.entered && RAF.size === 0 && a.x._seqS() > a.x._tDone, 'V18.10: any key ends the opening at once (the waves at the sequence\'s end)'); a.x.componentWillUnmount(); LISTEN.win.keydown = new Set();
+  const b = openingRig(); runS(1); b.x.renderVals().skip({ stopPropagation() {} }); need(b.x.state.entered && RAF.size === 0, 'V18.10: Skip opens the page');
+  const h1 = b.x._bg; b.x.renderVals().replay(); const lg2 = { clientWidth: 520, width: 0, height: 0, style: {}, getContext: noopCtx, getBoundingClientRect: rectOf(460, 120, 520, 520) };
+  b.x.renderVals().setLogo(lg2); need(!b.x.state.entered && b.x._bg === h1 && b.x._seqS() < 0.1 && RAF.size === 1, 'V18.10: "Play the opening logo again" replays the whole sequence on the same canvas'); b.x.componentWillUnmount(); LISTEN.win.keydown = new Set();
+  const c5 = openingRig(); runS(0.5); const stale = [...RAF.values()]; c5.x.componentWillUnmount(); need(RAF.size === 0, 'V18.10: unmount cancels the frame'); stale.forEach((f) => f(now + 40)); need(RAF.size === 0, 'V18.10: a stale frame after unmount schedules nothing');
+  window.calm = true; const c7 = openingRig(); runS(1); const arcs1 = c7.lctx.arcs; runS(1);
+  need(arcs1 > 0 && c7.lctx.arcs === arcs1 && c7.x._bg.options().motion !== undefined, 'V18.7: reduced motion: the logo one still frame (' + arcs1 + ' points), the module cross-fades'); c7.x.componentWillUnmount(); window.calm = false; LISTEN.win.keydown = new Set();
+  const c8 = openingRig(); c8.x.setState({ motion: false }); c8.x.componentDidUpdate(); need(c8.x._bg.options().motion === false, 'V18.7: Motion off reaches the waves (a still instant, cross-fades)'); c8.x.componentWillUnmount(); LISTEN.win.keydown = new Set();
+  const c9 = openingRig(); c9.x.setState({ wvar: 'B' }); c9.x.componentDidUpdate(); need(c9.x._bg.options().version === 'B', 'V18.2: the loading variant B chosen in the settings menu'); c9.x.componentWillUnmount(); LISTEN.win.keydown = new Set(); }
 // the Logo frame itself: it just plays (no range input, no pause, no dots, no click), loops, stops on unmount
 { const LF = load(DIR + '/Logo.dc.html'), LT = parse(LF.markup);
   need(!('logoEnding' in LF.props), 'H: Logo.dc.html has no prop logoEnding');
@@ -710,16 +723,16 @@ console.log('the flow\'s box (model):\n  ' + MODEL.join('\n  '));
   // (8) D-249 (V18, replacing V16.7): ONE canvas page-bg behind everything of the interface, at the page's size; no quiet zone; the
   // palette and the Motion switch; paused only while a window covers the page whole; destroyed with the page. Against the stub
   // module (the full-page module does not exist yet): the canvas is hidden while the stub stands in
-  { const i0 = M.markup.indexOf('value="{{ appOn }}"'), i1 = M.markup.indexOf('id="page-bg"'), i2 = M.markup.indexOf('value="{{ projOn }}"', i0);
-    need(i0 > 0 && i1 > i0 && i1 < i2, 'V18: page-bg is the first thing of the interface, outside the flow and the step windows');
+  { const i0 = M.markup.indexOf('value="{{ appOn }}"'), i1 = M.markup.indexOf('id="page-bg"'), i3 = M.markup.indexOf('value="{{ splashOn }}"');
+    need(i1 > 0 && i1 < i0 && i1 < i3 && M.markup.split('<canvas id="page-bg"').length === 2, 'V18.1: ONE page-bg, the first thing of the root, outside the opening and the page');
     const has = (x) => !!x.renderVals().appOn;
-    need(!has(new M.Component({})) && has(fresh()) && has(fresh({ stage: 'proc' })) && has(fresh({ proj: null })), 'V18: page-bg with the whole interface (the flow, a step\'s window, no project); not on the opening yet (V18.10)');
+    need(render(TOK, new M.Component({}).renderVals()).ids.has('page-bg') && has(fresh()) && has(fresh({ stage: 'proc' })) && has(fresh({ proj: null })), 'V18: page-bg from the opening\'s first frame and with the whole interface (the flow, a step\'s window, no project)');
     need(!/flow-bg|quiet/.test(M.markup) && !/quiet:/.test(M.code.slice(M.code.indexOf('_bgFn()'), M.code.indexOf('componentDidMount()'))), 'V18.5: no band and no quiet zone on the page');
     need(/id="page-bg"[^>]*position: fixed; left: 0; top: 0; width: 100vw; height: 100vh; z-index: 0; pointer-events: none/.test(M.markup), 'V18.1: behind everything, at the page\'s size');
     const W = new Function('DCLogic', M.code + '\nreturn Waves;')(DCLogic);
-    const x = fresh({ pal: 'rose' }); let v = x.renderVals(); need(v.bgD === (W.stub ? 'none' : 'block'), 'V18: the canvas hidden while the module is a stub (' + (W.stub ? 'stub' : 'module') + ')');
+    const x = fresh({ pal: 'rose' }); let v = x.renderVals(); need(!W.stub && typeof W.mount === 'function' && typeof W.focusFor === 'function', 'V18: the waves module inlined (frames/loading/waves.js)');
     const cv = { style: {}, getContext: () => null }; v.setPageBg(cv); const O = () => x._bg.options();
-    need(cv.__waves === x._bg && O().ground === 'page' && O().palette === 'rose' && O().motion === true && !('quiet' in O()), 'V18: mounted on the page\'s ground with the palette, no quiet zone');
+    need(cv.__waves === x._bg && O().ground === 'page' && O().palette === 'rose' && O().motion === true && !(O().quiet || []).length, 'V18: mounted on the page\'s ground with the palette, no quiet zone on the page in use');
     x.setState({ pal: 'olive' }); x.renderVals(); x.componentDidUpdate(); need(O().palette === 'olive', 'V18: the palette follows');
     x.setState({ motion: false }); x.componentDidUpdate(); need(O().motion === false, 'V18.7: Motion off: still'); x.setState({ motion: true }); x.componentDidUpdate();
     x.setState({ pf: true }); x.componentDidUpdate(); need(!x._bgPaused, 'V18.6: a side panel does not cover the page whole: the waves keep moving'); x.setState({ pf: false });
@@ -869,7 +882,9 @@ c.setState({ src: 'synth', wf: 'full', layer: 'guided', stage: 'run', route: 'lo
   function finish(k) { v = c.renderVals(); v.rsItems.filter((x) => x.tour === 'rs-' + k)[0].start(); need(c.state.rsRun && c.state.rsRun.key === k, 'E: ' + k + ' starts');
     for (const L of LAYERS) { c.setState({ layer: L }); now += 300; [...INTERVALS.values()].forEach((f) => f()); const rr = R(c, 'run ' + k + ' ' + L);
       need(rr.info.tours.has('rs-progress'), 'E: progress shown');
-      need((rr.info.holes.has('rpCount') && rr.v.dRpStd === (L === 'guided' ? 'none' : 'flex')) && rr.v.dRpExp === (L === 'guided' || L === 'standard' ? 'none' : 'block'), 'E: three levels of progress at ' + L); }
+      const M = c._rsModel, sts = M.steps.filter((q) => q.group === k), before = M.steps.slice(0, M.steps.indexOf(sts[0]));
+      need(rr.info.holes.has('setRunStep') && M.steps.length === 11 && sts.filter((q) => q.state === 'running').length === 1 && before.every((q) => q.state === 'done') && M.total > 0
+        && M.steps.slice(M.steps.indexOf(sts[sts.length - 1]) + 1).every((q) => q.state === 'notrun'), 'E: the kit stepper at ' + L + ': one dot per part, the earlier stages done, one part running, the later ones not run'); }
     c.setState({ layer: 'guided' }); now += 20000; [...INTERVALS.values()].forEach((f) => f()); need(c.state.rsDone[k] && !c.state.rsRun && INTERVALS.size === 0, 'E: ' + k + ' passes'); }
   finish('smoke'); v = c.renderVals(); v.rsItems[2].start(); need(!c.state.rsRun, 'E: the whole chain is locked before the dry runs');
   finish('dry'); finish('full'); need(c.renderVals().rsAll, 'E: all three passed');
@@ -1015,8 +1030,14 @@ T.tours.forEach((t) => {
   need(cc.state.tour === null, 'A: tour ' + t.id + ' reaches its end');
   cc.componentWillUnmount(); INTERVALS.clear();
 });
-// the user's report of 2026-12-02: the tour never scrolls sideways; the root clips and does not scroll
-need(!/\.scrollIntoView\(/.test(M.code) && /inline|left: 0/.test(M.code) && /ref="\{\{ setRoot \}\}" style="position: relative; overflow: clip/.test(M.markup), 'the tour scrolls the window vertically only; the root clips (overflow clip), it never scrolls sideways');
+// ruling of 2026-12-12 (1): a standalone status mark (the results cards) is the kit's kitStatusIcon; the step and substep
+// dots keep the state by colour alone
+{ const rx = new M.Component({}); rx.setState({ entered: true }); const rc = rx.renderVals().resCards;
+  need(/ref="\{\{ rc\.setMark \}\}"/.test(M.markup) && rc.length === 3 && rc.every((q) => typeof q.setMark === 'function') && /function kitStatusIcon\(/.test(M.code),
+    'ruling 1: the results cards carry the kit\'s status mark (kitStatusIcon), one per card'); }
+// the user's report of 2026-12-02: the tour never scrolls sideways; the root clips and does not scroll (the page's own code:
+// the kit's inlined parts hold kitTourRunner, which this page does not call)
+need(!/\.scrollIntoView\(/.test(M.code.slice(M.code.indexOf('class Component'))) && /inline|left: 0/.test(M.code) && /ref="\{\{ setRoot \}\}" style="position: relative; overflow: clip/.test(M.markup), 'the tour scrolls the window vertically only; the root clips (overflow clip), it never scrolls sideways');
 { const cc = new M.Component({}); cc.setState({ entered: true }); const v = cc.renderVals(); let sl = 37; const tgt = { getBoundingClientRect: () => ({ left: 2000, top: 10, right: 2300, bottom: 40, width: 300, height: 30 }) };
   const root = { get scrollLeft() { return sl; }, set scrollLeft(x) { sl = x; }, querySelector: () => tgt, getBoundingClientRect: () => ({ left: 0, top: 0 }) };
   v.setRoot(root); cc.setState({ tour: { id: 'start', i: 17 }, layer: 'author' }); cc._tourMeasure(); const v2 = cc.renderVals();
