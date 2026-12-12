@@ -60,6 +60,8 @@ def main():
                 S('advice', eval="%s._tourDo().marginCh()" % I, wait=1500),
                 S('problem_open', click='css:.kt-prh', screenshot=True, audit=True, texts=True),
                 S('instance', click='tour:show-instance', wait=3000, screenshot=True, audit=True, texts=True)]})
+        write('pal_%s' % look, {'frame': FR[look], 'sizes': SIZES, 'props': {'layer': 'standard'}, 'steps': [
+            S('pal_' + p, eval="%s._setSetting('palette','%s')" % (I, p), wait=1500, screenshot=True, audit=True) for p in ('forest', 'teal', 'rose', 'olive')]})
         T = json.load(open(WORK + '/tours/builder.tours.json'))
         steps = []
         for t in T['tours']:

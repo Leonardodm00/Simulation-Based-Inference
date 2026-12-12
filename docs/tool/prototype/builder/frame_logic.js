@@ -275,7 +275,7 @@ _tours() {                   // the tours, the arms' names filled in from names.
 _tourSnap() {
   var s = this.state || {};
   return { focus: s.focus || 'model', focusN: s.focusN || 0, playN: s.playN || 0, view: Object.assign({}, this._view()), hp: this._hp(),
-           layer: this._layer(), lyN: s.lyN || 0, rangesN: s.rangesN || 0, instN: s.instN || 0, instSeed: s.instSeed || 0, menuN: s.menuN || 0, menuOpen: this._menuIsOpen(),
+           layer: this._layer(), lyN: s.lyN || 0, rangesN: s.rangesN || 0, instN: s.instN || 0, instSeed: s.instSeed || 0, menuN: s.menuN || 0, menuOpen: this._menuIsOpen(), explainN: s.explainN || 0,
            presetN: s.presetN || 0, paramN: s.paramN || 0, probN: s.probN || 0, resetN: s.resetN || 0, copyN: s.copyN || 0, palN: s.palN || 0, motionN: s.motionN || 0,
            explain: this._explainOn(), motion: this._motionOn(), pal: this._pal(), sp: JSON.parse(JSON.stringify(this._sp())) };
 }
@@ -301,8 +301,8 @@ _tourOk() {                  // the steps' predicates: (state, the snapshot at t
     viewLoss: view('loss'), viewGhosts: view('ghosts'), viewLabels: view('labels'),
     menuOpen: function (s, at) { return self._menuIsOpen() && (s.menuN || 0) > at.menuN; },
     layerGuided: lay('guided'), layerStandard: lay('standard'), layerExpert: lay('expert'), layerAuthor: lay('author'),
-    explainOff: function (s, at) { return !self._explainOn() && at.explain; },
-    explainOn: function (s, at) { return self._explainOn() && !at.explain; },
+    explainOff: function (s, at) { return !self._explainOn() && (s.explainN || 0) > at.explainN; },
+    explainOn: function (s, at) { return self._explainOn() && (s.explainN || 0) > at.explainN; },
     motionCh: function (s, at) { return self._motionOn() !== at.motion; },
     palCh: function (s, at) { return self._pal() !== at.pal; },
     paramEmb: function (s, at) { return s.param === 'embedding_size' && (s.paramN || 0) > at.paramN; },
@@ -347,7 +347,8 @@ _tourDo() {                  // "Do it for me": each performs its step as the us
     menuOpen: function () { var s = self.state || {}; if (self._mode() !== 'ranges') { self.setState({ purpose: 'setup' }); self._showRanges(); } if (self._menuIsOpen()) self._menuToggle(); self._menuToggle(); },
     layerGuided: function () { self._setSetting('layer', 'guided'); }, layerStandard: function () { self._setSetting('layer', 'standard'); },
     layerExpert: function () { self._setSetting('layer', 'expert'); }, layerAuthor: function () { self._setSetting('layer', 'author'); },
-    explainOff: function () { self._setSetting('explain', false); }, explainOn: function () { self._setSetting('explain', true); },
+    explainOff: function () { if (!self._explainOn()) self._setSetting('explain', true); self._setSetting('explain', false); },
+    explainOn: function () { if (self._explainOn()) self._setSetting('explain', false); self._setSetting('explain', true); },
     motionCh: function () { self._setSetting('motion', !self._motionOn()); },
     palCh: function () { var P = ['forest', 'teal', 'rose', 'olive']; self._setSetting('palette', P[(P.indexOf(self._pal()) + 1) % 4]); },
     paramEmb: function () { openGrp('encoder'); var s = self.state || {}; self.setState({ param: 'embedding_size', paramN: (s.paramN || 0) + 1, explain: true }); },
