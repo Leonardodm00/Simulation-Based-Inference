@@ -6,7 +6,7 @@
 //   models:    kitSegs(text), kitLitSources(sources), kitProblemsHead(problems), kitSettingsModel(v, pals, page),
 //              kitTourRect(rect), kitCoachPlace(ring, vw, vh, top)
 //   parts:     kitIcon, kitButton, kitChip, kitSeg, kitStatusIcon, kitInfoButton, kitPopover, kitSettingsMenu,
-//              kitApplySettings, kitTopbar, kitCard, kitRow, kitField, kitProblems, kitProblemsCount, kitTourList, kitTourRunner
+//              kitApplySettings, kitTopbar, kitCard, kitRow, kitField, kitTextField, kitProblems, kitProblemsCount, kitTourList, kitTourRunner
 // (kit_stepper.js is the seventh part: kitStepper.) README.md, "Added 2026-12-02 (7)", has a usage example of each.
 // ASCII only.
 var KIT_N = (typeof KIT_NAMES !== 'undefined' && KIT_NAMES) || {};
@@ -188,6 +188,23 @@ function kitField(doc, o) { doc = kitDoc(doc); var f = (o.display && o.display.f
     err(''); cur = f === 1 ? x : +(x / f).toPrecision(10); if (o.onCommit) o.onCommit(cur); }
   inp.addEventListener('keydown', function (e) { if (e.key === 'Enter') commit(); if (e.key === 'Escape') { inp.value = String(toD(cur)); err(''); } }); inp.addEventListener('blur', commit);
   w.appendChild(inp); if (U) w.appendChild(kitEl(doc, 'span', 'kt-mono kt-mut', U)); w.appendChild(msg); w.kitSet = function (v) { cur = v; inp.value = String(toD(v)); err(''); }; w.kitInput = inp; return w; }
+// kitTextField(doc, {label, value, placeholder, mono, width, problem, onInput(v), onCommit(v), id, tour}) -> a text field
+// (2026-12-12): the kit's field style (kt-text: kt-num's height, border, radius and problem state; the kit's focus ring),
+// the full width of its row unless `width` (px) is given, monospace with `mono` (paths). It commits on Enter and on leaving
+// it (onCommit, only when the text changed), Escape restores the committed text; `problem` (a sentence) shows under it in
+// the flag colour and marks it invalid. wrapper.kitUpdate({value, problem}) changes it IN PLACE: the input element is kept,
+// so focus and caret survive a page's re-render, and a draft being typed is not overwritten unless the value changes.
+function kitTextField(doc, o) { doc = kitDoc(doc); o = o || {}; var w = kitEl(doc, 'span', 'kt-tfield'), inp = kitEl(doc, 'input', 'kt-text' + (o.mono ? ' kt-mono' : '')), msg = kitEl(doc, 'p', 'kt-perr'), cur = o.value === undefined || o.value === null ? '' : String(o.value);
+  if (o.width) w.style.width = o.width + 'px'; inp.type = 'text'; if (o.id) inp.id = o.id; kitTour(inp, o.tour || o.id); inp.value = cur; if (o.placeholder) inp.setAttribute('placeholder', o.placeholder);
+  inp.setAttribute('aria-label', o.label || ''); inp.setAttribute('spellcheck', 'false'); msg.id = (o.id || 'kt-t-' + Math.random().toString(36).slice(2)) + '-problem'; msg.setAttribute('role', 'alert'); inp.setAttribute('aria-describedby', msg.id);
+  function problem(t) { msg.textContent = t || ''; msg.style.display = t ? '' : 'none'; inp.setAttribute('aria-invalid', t ? 'true' : 'false'); }
+  function commit() { var v = inp.value; if (v === cur) return; cur = v; if (o.onCommit) o.onCommit(v); }
+  inp.addEventListener('input', function () { if (o.onInput) o.onInput(inp.value); });
+  inp.addEventListener('keydown', function (e) { if (e.key === 'Enter') commit(); if (e.key === 'Escape') { inp.value = cur; if (o.onInput) o.onInput(cur); } });
+  inp.addEventListener('blur', commit); problem(o.problem);
+  w.appendChild(inp); w.appendChild(msg); w.kitInput = inp;
+  w.kitUpdate = function (n) { n = n || {}; if (n.value !== undefined && String(n.value) !== cur) { var drafting = doc.activeElement === inp && inp.value !== cur; cur = String(n.value); if (!drafting) inp.value = cur; } if (n.problem !== undefined) problem(n.problem); return w; };
+  w.kitValue = function () { return inp.value; }; return w; }
 // ------------------------------------------------------------------ the Problems block (V7.4, U9)
 // problems: [{id, severity: 'refuse' | 'advice', name, line, what, why, cause (a parameter's name), fixes: [{label, patch?}]}]
 // o: {onFix(fix, problem) (a fix with a patch is a button), onCause(problem), open (the id open at first)}
@@ -249,4 +266,4 @@ function kitTourRunner(o) { var doc = kitDoc(o.root || (typeof document !== 'und
   return { start: function (id) { if (!st && win.addEventListener) { win.addEventListener('scroll', update, true); win.addEventListener('resize', update); doc.addEventListener('keydown', esc, true); } go({ id: id, i: 0 }); },
     stop: stop, next: function () { if (st) go(tourNext(o.tours, st)); }, back: function () { if (st) go(tourPrev(o.tours, st)); }, update: update, state: function () { return st; } }; }
 if (typeof module !== 'undefined') module.exports = { KIT_STATES: KIT_STATES, KIT_LAYOUTS: KIT_LAYOUTS, KIT_PAGE_KINDS: KIT_PAGE_KINDS, kitSegs: kitSegs, kitLitSources: kitLitSources, kitProblemsHead: kitProblemsHead, kitSettingsModel: kitSettingsModel, kitTourRect: kitTourRect, kitCoachPlace: kitCoachPlace,
-  kitIcon: kitIcon, kitButton: kitButton, kitChip: kitChip, kitSeg: kitSeg, kitStatusIcon: kitStatusIcon, kitPopover: kitPopover, kitInfoButton: kitInfoButton, kitSettingsMenu: kitSettingsMenu, kitApplySettings: kitApplySettings, kitTopbar: kitTopbar, kitCard: kitCard, kitRow: kitRow, kitField: kitField, kitProblems: kitProblems, kitProblemsCount: kitProblemsCount, kitTourList: kitTourList, kitTourRunner: kitTourRunner };
+  kitIcon: kitIcon, kitButton: kitButton, kitChip: kitChip, kitSeg: kitSeg, kitStatusIcon: kitStatusIcon, kitPopover: kitPopover, kitInfoButton: kitInfoButton, kitSettingsMenu: kitSettingsMenu, kitApplySettings: kitApplySettings, kitTopbar: kitTopbar, kitCard: kitCard, kitRow: kitRow, kitField: kitField, kitTextField: kitTextField, kitProblems: kitProblems, kitProblemsCount: kitProblemsCount, kitTourList: kitTourList, kitTourRunner: kitTourRunner };
