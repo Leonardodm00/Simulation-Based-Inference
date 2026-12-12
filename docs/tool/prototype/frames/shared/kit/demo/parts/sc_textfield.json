@@ -1,0 +1,52 @@
+{
+ "frame": "/home/claude/work/frames_d232/kit/KitParts.dc.html",
+ "sizes": [
+  "1440x900",
+  "1100x760"
+ ],
+ "steps": [
+  {
+   "name": "light-rest",
+   "screenshot": true,
+   "audit": true
+  },
+  {
+   "name": "light-focus",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:project-folder"
+  },
+  {
+   "name": "light-problem",
+   "screenshot": true,
+   "audit": true,
+   "eval": "(function(){var i=document.getElementById('project-folder');i.focus();i.value='sbi-projects/cortical';i.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true}));return i.getAttribute('aria-invalid')+' '+(document.activeElement===i)})()"
+  },
+  {
+   "click": "tour:settings-open"
+  },
+  {
+   "click": "tour:settings-palette-rose"
+  },
+  {
+   "key": "Escape"
+  },
+  {
+   "name": "dark-rest",
+   "screenshot": true,
+   "audit": true
+  },
+  {
+   "name": "dark-focus",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:project-folder"
+  },
+  {
+   "name": "dark-problem",
+   "screenshot": true,
+   "audit": true,
+   "eval": "(function(){var i=document.getElementById('project-folder');i.focus();i.value='sbi-projects/cortical';i.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true}));return i.getAttribute('aria-invalid')+' '+(document.activeElement===i)})()"
+  }
+ ]
+}
