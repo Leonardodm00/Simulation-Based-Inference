@@ -26,7 +26,7 @@ import os
 
 __all__ = ["Stage", "NotBuiltStage", "StageNotBuilt", "STAGE_ORDER",
            "DEPS", "default_graph", "topological_order", "sha256_sidecar_ok",
-           "artefact_of", "BUILT"]
+           "artefact_of", "BUILT", "GivenKind"]
 
 
 # ---------------------------------------------------------------------------
@@ -78,9 +78,10 @@ def sha256_sidecar_ok(path):
 def artefact_of(name, cfg):
     """The artefact of record of a stage, as (kind, path): kind is
     'sha256' (the file plus a matching sidecar) or 'pair' (the file plus
-    its .json beside it) or 'file'; [block 77] 'given:<file>' for the
-    search of a given finalist (config.given_finalist), done by that file
-    (the path is still the search's SEARCH_COMPLETE.json)."""
+    its .json beside it) or 'file'; [block 77] a GivenKind ('given:<file>')
+    for the search of a given finalist (config.given_finalist), done by that
+    file once the search's dependencies are done (the path is still the
+    search's SEARCH_COMPLETE.json)."""
     d = cfg.data
     tag = d["dataset"]
     if name == "real_extraction":
@@ -102,12 +103,20 @@ def artefact_of(name, cfg):
         # [block 77 (F1), D-267] a search given its finalist is done by that file:
         # the kind names it (`given:<file>`); the path stays the search's own
         # SEARCH_COMPLETE.json, so a caller that takes the path (purge_outputs)
-        # still names this search's campaign folder, never the given file's
+        # still names this search's campaign folder, never the given file's.
+        # [amendment 2 (F1'), (F2')] the kind also carries what its done-ness needs
+        # and artefact_done cannot read: the file's refusal (the campaign of this
+        # search included) and the search's dependencies not done yet
         import config as C
+        path = os.path.join(d["paths"]["tune_root"], d["search"]["campaign"],
+                            "SEARCH_COMPLETE.json")
         given = C.given_finalist(cfg)
-        kind = ("given:" + given) if given is not None else "file"
-        return kind, os.path.join(d["paths"]["tune_root"], d["search"]["campaign"],
-                                  "SEARCH_COMPLETE.json")
+        if given is None:
+            return "file", path
+        from . import common as CM
+        problem = CM.given_finalist_problem(given, campaign=d["search"]["campaign"])
+        waits = [n for n in DEPS["search"] if not _stage_done(n, cfg)]
+        return GivenKind(given, problem, waits), path
     if name == "best_fit":
         return "file", os.path.join(d["paths"]["runs_root"], tag + "_best",
                                     "BEST_FIT_COMPLETE.json")
@@ -116,6 +125,31 @@ def artefact_of(name, cfg):
         return "file", os.path.join(d["paths"]["runs_root"], tag + "_best_alt",
                                     "BEST_FIT_COMPLETE.json")
     raise KeyError(name)
+
+
+class GivenKind(str):
+    """[block 77, amendment 2] The artefact kind of a search given its
+    finalist: the string `given:<file>`, carrying the file (`given`), its
+    refusal or None (`problem`) and the names of the search's dependencies
+    not done yet (`waits`), all read by artefact_of, which has the
+    configuration."""
+
+    def __new__(cls, given, problem, waits):
+        obj = str.__new__(cls, "given:" + given)
+        obj.given = given
+        obj.problem = problem
+        obj.waits = list(waits)
+        return obj
+
+
+def _stage_done(name, cfg):
+    """[block 77 (F1')] Whether the stage `name` of the default graph is
+    done by its artefact of record (its built class's predicate)."""
+    cls = BUILT.get(name)
+    if cls is not None:
+        return bool(cls().is_done(cfg)[0])
+    kind, path = artefact_of(name, cfg)
+    return bool(artefact_done(kind, path)[0])
 
 
 def artefact_done(kind, path):
@@ -135,16 +169,17 @@ def artefact_done(kind, path):
         if os.path.isfile(path):
             return True, path
         return False, "%s absent" % path
-    if kind.startswith("given:"):
-        # [block 77 (F1)] the search of a given finalist: done, without a trial,
-        # while the given file is one of the accepted shapes (`path`, the
-        # search's own SEARCH_COMPLETE.json, is not read)
-        from . import common as CM
-        given = kind[len("given:"):]
-        problem = CM.given_finalist_problem(given)
-        if problem is None:
-            return True, "given finalist: %s" % given
-        return False, "given finalist: %s: REFUSE: %s" % (given, problem)
+    if isinstance(kind, GivenKind):
+        # [block 77 (F1), amendment 2 (F1')] the search of a given finalist: done,
+        # without a trial, once the given file is accepted AND every stage the
+        # search depends on is done; until then waiting (`path`, the search's own
+        # SEARCH_COMPLETE.json, is not read)
+        if kind.problem is not None:
+            return False, "given finalist: %s: REFUSE: %s" % (kind.given, kind.problem)
+        if kind.waits:
+            return False, ("waiting: given finalist: %s (until %s done)"
+                           % (kind.given, ", ".join(kind.waits)))
+        return True, "given finalist: %s" % kind.given
     raise ValueError(kind)
 
 

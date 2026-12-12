@@ -890,6 +890,177 @@ def test_t77e_nothing_else_moved():
         shutil.rmtree(ref, ignore_errors=True)
 
 
+# -------------------------------------------------- amendment 2 (D-273) ---
+
+def test_t77f_best_fit_waits_for_the_banks():
+    """T77f (F1'): S5 not done (its test job still running): the search of a
+    given finalist is `waiting: given finalist: <path>`, no best-fit member is
+    submitted (the final check's test_best_fit_waits_for_the_banks, copied)."""
+    root = _tmp()
+    try:
+        fc, _sc, _c, _s = _fixture_files(root, _fixture_data())
+        path, d = _project(root, best_fit={"finalist_from": fc})
+        sim_dir = os.path.join(d["paths"]["banks_root"], "synth_sim")
+        shutil.rmtree(sim_dir)                     # S5 not done
+        ew = os.path.join(d["paths"]["sbix_dir"], "export_windows")
+        plan = os.path.join(ew, "synth", "bank_plan.json")
+        _write(plan, {"tasks": [{"n_iters": 1}]})
+        _write(plan + ".sha256", "%s  bank_plan.json\n" % _sha(plan))
+        sleeper = os.path.join(root, "sleep.sh")
+        _write(sleeper, "#!/bin/bash\nsleep 20\n")
+        _write(os.path.join(ew, "launch_bank.sh"),
+               'NCPUS="${NCPUS:-1}"\nGATE_NCPUS="${GATE_NCPUS:-1}"\n'
+               'if [ "$1" = test ]; then id=$(qsub -N banktest -l select=1:ncpus=1 -o %s '
+               '%s); echo "job : $id"; fi\n' % (os.path.join(root, "bt.log"), sleeper))
+        spool = os.path.join(root, "spool")
+        rc, out = _run(root, path, ["--max-ticks", "3"], _env(spool), timeout=300)
+        names = [j["name"] for j in _spool_jobs(spool)]
+        assert "banktest" in names, out[-3000:]
+        assert not os.path.isfile(os.path.join(sim_dir, "BANK_RECORD.json"))
+        bf = [n for n in names if n.startswith("bf_")]
+        assert not bf, ("best-fit members submitted while sim_bank runs: %s\n%s"
+                        % (bf, out[-2500:]))
+        assert "search: skipped" not in out, out[-2500:]
+        cfg = C.load_config(path)
+        ok, why = SearchStage().is_done(cfg)
+        assert not ok and why.startswith("waiting: given finalist: %s" % fc), why
+        assert "sim_bank" in why and "real_bank" not in why, why
+        assert not os.path.exists(d["paths"]["tune_root"])
+        assert not os.path.exists(d["paths"]["runs_root"])
+        # the status table shows the line
+        e = _env(spool)
+        proc = subprocess.run([PYTHON, os.path.join(_PIPE, "pipeline.py"), "status", "--config",
+                               path], cwd=root, env=e, stdout=subprocess.PIPE,
+                              stderr=subprocess.STDOUT, universal_newlines=True, timeout=120)
+        assert "waiting: given finalist: %s" % fc in proc.stdout, proc.stdout[-2000:]
+        # the bank of record again: the search is done by its file
+        _project(os.path.join(root, "again"))
+        if os.path.isdir(sim_dir):
+            shutil.rmtree(sim_dir)
+        shutil.copytree(os.path.join(root, "again", "banks_root", "synth_sim"), sim_dir)
+        ok, why = SearchStage().is_done(cfg)
+        # the copied record certifies itself (BANK_VERIFIED names its sha256)
+        assert ok and why == "given finalist: %s" % fc, why
+    finally:
+        shutil.rmtree(root, ignore_errors=True)
+
+
+def test_t77g_campaign_equality():
+    """T77g (F2'): a source of campaign S-A1 given to a search of campaign
+    S-A2-only is refused by the search and by the best fit, both campaigns
+    named, nothing written; the same file given to an S-A1 search is fitted."""
+    root = _tmp()
+    try:
+        fc, _sc, _c, _s = _fixture_files(root, _fixture_data())
+        searches = [{"name": "A1", "campaign": "S-A1", "max_cores": None, "finalist_from": fc},
+                    {"name": "A2", "campaign": "S-A2-only", "max_cores": None,
+                     "finalist_from": fc}]
+        path, d = _project(root, searches=searches)
+        cfg = C.load_config(path)
+        graph = dict((s_.name, s_) for s_ in S.default_graph(cfg))
+        ok, why = graph["search_A2"].is_done(cfg)
+        assert not ok and "S-A1" in why and "S-A2-only" in why and "REFUSE" in why, why
+        ok, why = graph["search_A1"].is_done(cfg)
+        assert ok and why == "given finalist: %s" % fc, why
+        try:
+            graph["search_A2"].start(cfg, _new_st(), _Rec(_new_st()))
+            raise AssertionError("the search of another campaign started")
+        except RuntimeError as exc:
+            assert "S-A1" in str(exc) and "S-A2-only" in str(exc), str(exc)
+        _RS, RB, _RA = RU.stage_classes()
+        st = _new_st()
+        rec = _Rec(st)
+        try:
+            RB(searches[1]).start(cfg, st, rec)
+            raise AssertionError("the best fit of another campaign started")
+        except RuntimeError as exc:
+            text = str(exc)
+        assert text.startswith("REFUSE") and "S-A1" in text and "S-A2-only" in text, text
+        assert rec.lines == [] and not os.path.exists(d["paths"]["runs_root"])
+        st = _new_st()
+        rec = _Rec(st)
+        RB(searches[0]).start(cfg, st, rec)
+        assert len(rec.lines) == 2, rec.lines
+        # the sequencer stops on the refusal; search_A1 and its best fit run
+        spool = os.path.join(root, "spool")
+        rc, out = _run(root, path, [], _env(spool))
+        assert rc != 0 and "S-A2-only" in out, out[-2500:]
+        assert not os.path.exists(os.path.join(d["paths"]["runs_root"], "A2"))
+        assert not os.path.exists(d["paths"]["tune_root"])
+    finally:
+        shutil.rmtree(root, ignore_errors=True)
+
+
+def test_t77h_given_file_inside_own_root():
+    """T77h (F5): a given file inside the best fit's own root (its own
+    finalist_config.json) is refused before anything is moved; the root
+    untouched (the final check's test, copied, with the tree compared)."""
+    root = _tmp()
+    try:
+        fc, _sc, _c, _s = _fixture_files(root, _fixture_data())
+        path, d = _project(root, best_fit={"finalist_from": fc})
+        env = _env(os.path.join(root, "spool"))
+        rc, out = _run(root, path, [], env)
+        assert rc == 0, out[-2000:]
+        best = os.path.join(d["paths"]["runs_root"], "synth_best")
+        own = os.path.join(best, "finalist_config.json")
+        before = _tree(best)
+        path2, _d2 = _project(root, best_fit={"finalist_from": own})
+        rc, out = _run(root, path2, ["--accept-config-change", "--retry", "best_fit"], env)
+        assert os.path.isfile(own), ("the given file was moved aside by the start: %s"
+                                     % out.splitlines()[-2:])
+        assert rc != 0 and "lies inside this best fit's own root" in out, out[-2000:]
+        assert not glob.glob(best + ".set_aside*"), glob.glob(best + ".set_aside*")
+        assert _tree(best) == before
+        cfg = C.load_config(path2)
+        try:
+            _start_by_hand(cfg)
+            raise AssertionError("started")
+        except RuntimeError as exc:
+            assert "own root" in str(exc), str(exc)
+        assert _tree(best) == before and not glob.glob(best + ".set_aside*")
+        ok, why = BestFitStage().is_done(cfg)
+        assert not ok and "own root" in why, why
+    finally:
+        shutil.rmtree(root, ignore_errors=True)
+
+
+def test_t77i_synthetic_refused():
+    """T77i (F6): a synthetic configuration with best_fit.finalist_from is a
+    ConfigError (so the synthetic evaluation's search summary never meets a
+    search without rounds: the final check's S4); searches[i].finalist_from
+    is not a key of synthetic.searches; without the key it loads."""
+    root = _tmp()
+    try:
+        with open(PROJECTS[2][1], "rb") as fh:
+            d = C._strip_docs(json.loads(fh.read().decode("ascii")))
+        assert C.validate(copy.deepcopy(d)) == []
+        g = os.path.join(root, "given.json")
+        _write(g, {"trial_id": "T", "campaign": "S-A1", "config": {"a": 1}})
+        d1 = copy.deepcopy(d)
+        d1["best_fit"]["finalist_from"] = g
+        p1 = os.path.join(root, "s1.json")
+        _write(p1, d1)
+        try:
+            C.load_config(p1, synthetic_ok=True)
+            raise AssertionError("a synthetic configuration with a given finalist loaded")
+        except C.ConfigError as exc:
+            text = str(exc)
+        assert "best_fit.finalist_from" in text and "synthetic" in text, text
+        d2 = copy.deepcopy(d)
+        d2["synthetic"]["searches"][0]["finalist_from"] = g
+        p = C.validate(d2)
+        assert any(x.startswith("synthetic.searches:") and "finalist_from" in x for x in p), p
+        d3 = copy.deepcopy(d)
+        d3["best_fit"]["finalist_from"] = None
+        assert C.validate(d3) == [], C.validate(d3)
+        d4 = copy.deepcopy(d)
+        d4["best_fit"].update({"device": "cuda", "ngpus": 1})
+        assert C.validate(d4) == [], C.validate(d4)
+    finally:
+        shutil.rmtree(root, ignore_errors=True)
+
+
 def test_convergence():
     raise unittest.SkipTest("not a discretisation: the block is control flow over files and jobs")
 

@@ -268,16 +268,22 @@ changes):
   finalist's file -- a best fit's `finalist_config.json` or a
   `SEARCH_COMPLETE.json` -- to fit instead of searching. With a `searches`
   list the entry's own `searches[i].finalist_from` wins for that search
-  (null there: that search runs). The search stage is then done without a
-  trial or a folder under the tune root; `status` and `dry-run` show
-  `given finalist: <path>`. The best fit writes `finalist_config.json` with
+  (null there: that search runs). The file's campaign must be the search's
+  own. The search stage is then done without a trial or a folder under the
+  tune root, once the banks it depends on (S5, S6) are done -- until then
+  `status` shows `waiting: given finalist: <path>` and the best fit waits;
+  `status` and `dry-run` show `given finalist: <path>`. Recorded data sets
+  only (a synthetic configuration with the key is refused). A file inside
+  the best fit's own root is refused: give a copy kept elsewhere. The best fit writes `finalist_config.json` with
   `given_from` and `given_sha256`, computes the tuner's identity of THIS
   data set (the split tool, its record `<root>/bank_split.json`), and
   `BEST_FIT_COMPLETE.json` gains `finalist_given_from` and
   `finalist_given_sha256`. Another file (another sha256) moves the old root
-  aside (`<root>.set_aside<k>`) and fits again; add `--retry best_fit`. A
-  missing file, another shape or an unknown campaign is refused before
-  anything is written.
+  aside (`<root>.set_aside<k>`) and fits again. A plain `run` of a
+  finished pipeline does not re-examine a done best fit: after the given
+  file changes, run with `--retry best_fit`. A missing file, another shape,
+  another campaign or a file inside the root is refused before anything is
+  moved or written.
 - `best_fit.device` (`"cpu"` default or `"cuda"`), `best_fit.ngpus` (0 by
   default; >= 1 with `"cuda"`, 0 with `"cpu"`) and `best_fit.env` (the
   members' environment, default `envs.train`). On `"cuda"` each member's
