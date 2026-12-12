@@ -1043,6 +1043,8 @@ const SEQ = { T_ABS: 12.2, WORD: 1.0, PAGE_LEAD: 0.3, PAGE_IN: 1.0, FOCUS_MS: 10
 // (ruling 2 of 2026-12-12) the dialogs' picture of the computer's folders and the folders that can still be added as
 // sources come from the kit too (filesystem, candidate_sources)
 const KIT_PROJECT = /*PROJECT*/;
+// U2: the kit's commit, carried by the kit look's root as data-kit
+const KIT_COMMIT_V = /*KITCOMMIT*/;
 const KIT_FOLDERS = (() => { const o = {}; Object.keys(KIT_PROJECT.filesystem || {}).filter((d) => d.charAt(0) === '/').forEach((d) => {
   o[d] = {}; KIT_PROJECT.filesystem[d].forEach((e) => { o[d][e.name] = e.kind; }); }); return o; })();
 const EXAMPLE = (() => { const P = KIT_PROJECT, B = (q) => ({ label: q.label, path: q.path, recordings: q.n_recordings, cultures: q.n_cultures, format: q.format });
@@ -1625,7 +1627,9 @@ const rsStart = (k) => () => { const st = this.state || {}, dn = st.rsDone || {}
 const rsItems = RS.map((q, i) => { const done = !!rsDone[q[0]], open = i === 0 || !!rsDone[RS[i - 1][0]], running = !!rsRun && rsRun.key === q[0];
   return { num: i + 1, label: q[1], id: q[2], desc: RDESC[q[0]], ex: this._ex(q[2]), exAria: 'Explain: ' + this._plain(q[1]), start: rsStart(q[0]), tour: 'rs-' + q[0],
     state: done ? STN.done : running ? STN.running : open ? STN.notrun : STN.blocked + ': waits for ' + RS[i - 1][1].toLowerCase(),
-    btn: 'Run', dis: done || running || !open || (!!rsRun && !running) ? 'true' : 'false',
+    // a finished stage: its button says Done and takes the quiet, inactive look of the cluster route's Done (not the primary Run)
+    btn: done ? STN.done : running ? STN.running : 'Run', dis: done || running || !open || (!!rsRun && !running) ? 'true' : 'false',
+    bBg: done ? 'transparent' : 'var(--accent)', bFg: done ? 'var(--muted)' : 'var(--on-accent)', bBd: done ? 'var(--line)' : 'var(--accent)', bCur: done ? 'default' : 'pointer',
     o: open ? 1 : 0.5, mark: done ? 'var(--accent)' : 'transparent' }; });
 let rpv = { on: false, text: '', eta: '', w: '0', stages: [], count: '', detail: '' };
 if (rsRun) { const sub = RSUB[rsRun.key], f = rsRun.f, n = sub.length; let j = Math.min(n - 1, Math.floor(f * n)); const fin = f * n - j;
@@ -2269,6 +2273,7 @@ const out = {
   // the opening (D-249, V18.10): its overlay until the page is in use; the page mounted from its fade's start
   splashOn: !s.entered, skipVis: s.seqPage ? 'hidden' : 'visible', appOn: !!(s.entered || s.seqPage), pageO: s.entered ? 1 : (s.pageU || 0), pagePE: s.entered || (s.pageU || 0) > 0.5 ? 'auto' : 'none',
   setLogo: this._setLogoFn(), setWord: this._setWordFn(), skip: (ev) => { if (ev && ev.stopPropagation) ev.stopPropagation(); this._enter(); },
+  kitCommit: KIT_COMMIT_V, setKitBar: this._setKitBarFn(),
   replay: () => this._replay(), wvar: s.wvar === 'B' ? 'B' : 'A',
   wvars: [['A', 'Full colour'], ['B', 'Paler']].map((q) => ({ label: q[1], id: 'settings-opening-' + q[0], checked: (s.wvar === 'B' ? 'B' : 'A') === q[0] ? 'true' : 'false', chk: (s.wvar === 'B' ? 'B' : 'A') === q[0] ? 1 : 0,
     pick: () => this.setState({ wvar: q[0] }) })),
@@ -2602,11 +2607,35 @@ _paintStepper() { const el = this._rsEl, m = this._rsModel; if (!el || !m || typ
 _stMark(id, st, reason) { const K = { done: 'done', attn: 'flagged', blocked: 'blocked', todo: 'notrun' }[st] || 'notrun', key = id + '|' + K + '|' + (reason || '');
   this._stM = this._stM || {}; if (!this._stM[key]) this._stM[key] = (el) => { if (!el || typeof kitStatusIcon !== 'function') return; el.innerHTML = '';
     el.appendChild(kitStatusIcon(el, K, { reason: reason || '' })); }; return this._stM[key]; }
+// V19 (D-250): the kit look's top bar. kitTopbar is mounted once into the ref; the page's own controls are kitButtons put
+// before "Layouts", with the ids and tour targets of the own look, calling the same handlers; their labels follow the state
+_setKitBarFn() { if (!this._kbF) this._kbF = (el) => { if (!el || el === this._kbEl || typeof kitTopbar !== 'function') return; this._kbEl = el; el.innerHTML = '';
+  const V = () => this.renderVals(), S = () => this.state || {}, doc = el.ownerDocument;
+  const set = () => ({ layer: S().layer || 'guided', explain: S().xp === true, motion: S().motion !== false, palette: S().pal || this.props.palette || 'forest' });
+  const bar = kitTopbar(el, { name: 'sbitool', viewer: false, layouts: '', layer: set().layer, settings: { value: set(),
+    onChange: (k, v) => { if (k === 'layer') this.setState({ layer: v }); else if (k === 'explain') this.setState({ xp: !!v }); else if (k === 'motion') this.setState({ motion: !!v });
+      else if (k === 'palette') this.setState({ pal: v }); },
+    page: { title: 'Front page', items: [{ id: 'opening-logo', label: 'Play the opening logo again', onClick: () => V().replay() },
+      { id: 'opening-paler', label: 'Opening: Paler', on: S().wvar === 'B', onClick: (it) => this.setState({ wvar: it.on ? 'A' : 'B' }) },
+      { id: 'layouts-edit', label: 'Edit the layouts of the steps', onClick: () => V().openLayout() }] } } });
+  const lay = bar.querySelector('#layouts-open'), mk = (label, o) => { const b = kitButton(doc, label, o); bar.insertBefore(b, lay); return b; };
+  this._kb = { bar, pj: mk(V().projName, { kind: 'quiet', id: 'project-open', tour: 'project-open', onClick: (e) => V().togglePj(e) }),
+    src: (() => { const sp = doc.createElement('span'); sp.className = 'kt-subj'; sp.setAttribute('data-tour', 'header-source'); sp.appendChild(doc.createElement('span')); bar.insertBefore(sp, lay); return sp; })(),
+    wf: mk(V().wfName, { kind: 'quiet', id: 'workflows-open', tour: 'workflows-open', onClick: (e) => V().toggleWf(e) }),
+    pf: mk('Project file', { kind: 'quiet', tour: 'pf-btn', onClick: (e) => V().togglePf(e) }),
+    tu: mk('Tutorials', { kind: 'quiet', tour: 'tutorials', onClick: (e) => V().toggleTours(e) }) };
+  this._kb.pj.setAttribute('aria-haspopup', 'true'); this._kb.wf.setAttribute('aria-haspopup', 'true');
+  V().setPjBtn(this._kb.pj); V().setWfBtn(this._kb.wf); this._kbSync(); }; return this._kbF; }
+_kbSync() { const k = this._kb; if (!k) return; const v = this.renderVals(), s = this.state || {}, txt = (b, t) => { const sp = b.querySelector('span'); if (sp && sp.textContent !== t) sp.textContent = t; };
+  txt(k.pj, v.projName); txt(k.src, v.srcLabel || ''); txt(k.wf, v.wfName); k.src.style.display = v.srcLabel ? '' : 'none';
+  k.wf.style.display = k.pf.style.display = v.projOn ? '' : 'none'; k.pj.setAttribute('aria-expanded', v.pjExpanded); k.wf.setAttribute('aria-expanded', v.wfExpanded);
+  k.pf.setAttribute('aria-pressed', v.pfPressed); k.tu.setAttribute('aria-pressed', v.tlPressed); k.bar.kitSetLayer(s.layer || 'guided'); }
 componentDidMount() { this._tourMeasure(); }
 componentDidUpdate() {
 const s = this.state || {};
 this._bgSync();
 this._paintStepper();
+this._kbSync();
 this._setKeys();
 const k = s.tour ? [s.tour.id, s.tour.i, s.stage, s.dlg || '', !!s.pjOpen, s.proj === null, JSON.stringify(s.srcs || null).length, JSON.stringify(s.sum || null), JSON.stringify(s.sets || null).length, s.layer, s.wf, !!s.setOpen, !!s.cfg, s.info, !!s.layoutOpen, s.layStage, (s.path || []).length, !!s.ran, s.ex || '', !!s.pf, s.route || '', !!s.rsRun, JSON.stringify(s.rsDone || {}), JSON.stringify(s.cl || {}), !!s.pfile, s.xp !== false, s.motion !== false, s.hov || '', s.archEx || ''].join('|') : '';
 if (k === this._stepKey) return;
@@ -2758,6 +2787,13 @@ def frames():
     return out
 
 
+# D-250 (V19, U14): the kit look. With KIT_LOOK the same sources give Main-Kit.dc.html: the top bar is the kit's (kitTopbar,
+# with kitSettingsMenu and this page's section "Front page"), the page's own controls in it are kitButtons wired to the same
+# handlers and carrying the same ids and tour targets, the root carries the kit's tokens and data-kit; the flow, circles,
+# substep dots and the windows' content are the same markup in both frames
+KIT_LOOK = False
+
+
 def interactive(pal):
     # a substep's mark (D-236, V6.3): the steps' own four renderings at dot size, inline (lists) or placed on the outline
     # a state's dot (D-242, GD9 on the front page): the state's colour alone, no glyph, no dash; a substep's dot holds its
@@ -2790,14 +2826,14 @@ def interactive(pal):
           .replace("__TOUR_METHODS__", TOUR_METHODS.strip()).replace("__NAMES__", json.dumps(NAMES, separators=(",", ":")))
           .replace("__SYNTH__", json.dumps(SYNTH, separators=(",", ":"))).replace("__LOGO__", json.dumps(LOGO, separators=(",", ":")))
           .replace("__EXIDS__", json.dumps(EXIDS["groups"], separators=(",", ":")))
-          .replace("/*WAVES*/", waves_js()).replace("/*PROJECT*/", project_json()).replace("__ANIM__", json.dumps(anim_data(), separators=(",", ":"))).replace("__SUBTAB__", json.dumps([[a, b, c] for a, b, c, _ in SUBICON_TABLE], separators=(",", ":"), ensure_ascii=True))
+          .replace("/*WAVES*/", waves_js()).replace("/*PROJECT*/", project_json()).replace("/*KITCOMMIT*/", json.dumps(kit_build_mod().kit_commit())).replace("__ANIM__", json.dumps(anim_data(), separators=(",", ":"))).replace("__SUBTAB__", json.dumps([[a, b, c] for a, b, c, _ in SUBICON_TABLE], separators=(",", ":"), ensure_ascii=True))
           .replace("/*SPACE*/", _slice(_read(os.path.join(BUILDER, "space.js")), "function builderSpace("))
           .replace("/*KITPARTS*/", kit_build_mod().parts_js()).replace("/*MAIN_TOUR_RT*/", _slice(_read(os.path.join(PROTO, "shared", "tour_rt.js")), "function tourList("))
           .replace("/*EXPLAIN_RT*/", _slice(_read(os.path.join(PROTO, "shared", "explain_rt.js")), "function explainFor("))
           .replace("/*EXPLAIN_DB*/", json.dumps(explain_db(), separators=(",", ":"), ensure_ascii=False))
           .replace("/*TOURS*/", json.dumps(json.loads(_read(TOURS_PATH)), separators=(",", ":"), ensure_ascii=False)))
     for tok in ("/*SPACE*/", "/*MAIN_TOUR_RT*/", "/*EXPLAIN_RT*/", "/*EXPLAIN_DB*/", "/*TOURS*/", "__SPIKES__", "__MEMBER__", "__T__", "__LOGO_METHODS__", "__PAL__",
-                "__TOKENS__", "__ICONS__", "__PREV__", "__TOUR_METHODS__", "__NAMES__", "__SYNTH__", "__LOGO__", "__EXIDS__", "__ANIM__", "__SUBTAB__", "/*WAVES*/", "/*PROJECT*/", "/*KITPARTS*/"):
+                "__TOKENS__", "__ICONS__", "__PREV__", "__TOUR_METHODS__", "__NAMES__", "__SYNTH__", "__LOGO__", "__EXIDS__", "__ANIM__", "__SUBTAB__", "/*WAVES*/", "/*PROJECT*/", "/*KITPARTS*/", "/*KITCOMMIT*/"):
         assert tok not in js, "a placeholder is left: " + tok
     assert "{{" not in js and "</script" not in js, "the logic holds a hole or a script end"
     dflt = G.PALETTES[pal]
@@ -2888,6 +2924,8 @@ def interactive(pal):
               '%s<span id="settings-layer-name" style="flex: none; font-size: 13px; color: var(--muted)">{{ layerName }}</span>%s</header>'
               % (wfbtn, text_button("Project file", "togglePf", tour="pf-btn", extra=' aria-pressed="{{ pfPressed }}"', width="flex: none;"),
                  text_button("Tutorials", "toggleTours", tour="tutorials", extra=' aria-pressed="{{ tlPressed }}"', width="flex: none;"), gear))
+    if KIT_LOOK:
+        header = '<div data-role="kitbar" ref="{{ setKitBar }}" style="position: relative; z-index: {{ hdrZ }}"></div>'
     def disc(d_hole, size=36, ground="ground"):
         return ('<span aria-hidden="true" style="flex: none; width: %dpx; height: %dpx; border-radius: 50%%; background: var(--%s); display: flex; '
                 'align-items: center; justify-content: center"><svg viewBox="0 0 20 20" style="width: 18px; height: 18px; display: block">'
@@ -3504,7 +3542,9 @@ def interactive(pal):
              # on this computer: started by the user, locked in order, progress at three levels
              + '<sc-if value="{{ routeLocal }}" hint-placeholder-val="{{ true }}"><div data-tour="rs-list" style="display: flex; flex-direction: column">'
              '<sc-for list="{{ rsItems }}" as="rs" hint-placeholder-count="3">'
-             + stage_row("rs", "", text_button("{{ rs.btn }}", "rs.start", primary=True, extra=' aria-disabled="{{ rs.dis }}"'))
+             + stage_row("rs", "", ('<button type="button" aria-disabled="{{ rs.dis }}" onClick="{{ rs.start }}" class="ib" style="min-height: 44px; padding: 10px 20px; font-size: 14px; '
+                         'font-weight: 500; font-family: ' + G.SANS + '; border-radius: 22px; cursor: {{ rs.bCur }}; color: {{ rs.bFg }}; background: {{ rs.bBg }}; '
+                         'border: 1px solid {{ rs.bBd }}">{{ rs.btn }}</button>'))
              + '</sc-for></div>' + run_progress() + G.t("{{ localNote }}", 12, "muted") + '</sc-if>'
              # on a cluster: folders, environments, submission settings, the file, the three things to run there
              + '<sc-if value="{{ routeCluster }}" hint-placeholder-val="{{ true }}"><div style="display: flex; flex-wrap: wrap; gap: 24px 48px">'
@@ -3754,7 +3794,7 @@ def interactive(pal):
               'background: var(--ground); color: var(--muted); font-family: ' + G.SANS + '; font-size: 13px; cursor: pointer">Skip</button></div></div></sc-if>')
     # D-249 (V18): ONE root and ONE background canvas from the first frame of the opening to the page in use; the page is
     # mounted from its fade's start and fades in under the opening's overlay, which goes when the page is in use
-    body = ('<div class="viewer {{ palClass }}" ref="{{ setRoot }}" style="position: relative; overflow: clip; font-family: %s; background: var(--ground); color: var(--ink); min-height: 100vh">'
+    body = ('<div class="viewer {{ palClass }}' + (' kt-tokens' if KIT_LOOK else '') + '" ref="{{ setRoot }}"' + (' data-kit="{{ kitCommit }}"' if KIT_LOOK else '') + ' style="position: relative; overflow: clip; font-family: %s; background: var(--ground); color: var(--ink); min-height: 100vh">'
             '<canvas id="page-bg" ref="{{ setPageBg }}" aria-hidden="true" style="position: fixed; left: 0; top: 0; width: 100vw; height: 100vh; z-index: 0; '
             'pointer-events: none; display: block"></canvas>'
             '<sc-if value="{{ appOn }}" hint-placeholder-val="{{ true }}"><div data-role="page" style="position: relative; z-index: 1; opacity: {{ pageO }}; pointer-events: {{ pagePE }}; '
@@ -3914,3 +3954,9 @@ if __name__ == "__main__":
         with io.open(os.path.join(ROOT, name), "w", encoding="utf-8", newline="\n") as fh:
             fh.write(text)
         print(name, len(text))
+    KIT_LOOK = True
+    text = interactive("forest")
+    with io.open(os.path.join(ROOT, "Main-Kit.dc.html"), "w", encoding="utf-8", newline="\n") as fh:
+        fh.write(text)
+    print("Main-Kit.dc.html", len(text))
+    KIT_LOOK = False

@@ -888,6 +888,7 @@ c.setState({ src: 'synth', wf: 'full', layer: 'guided', stage: 'run', route: 'lo
     c.setState({ layer: 'guided' }); now += 20000; [...INTERVALS.values()].forEach((f) => f()); need(c.state.rsDone[k] && !c.state.rsRun && INTERVALS.size === 0, 'E: ' + k + ' passes'); }
   finish('smoke'); v = c.renderVals(); v.rsItems[2].start(); need(!c.state.rsRun, 'E: the whole chain is locked before the dry runs');
   finish('dry'); finish('full'); need(c.renderVals().rsAll, 'E: all three passed');
+  { const it = c.renderVals().rsItems; need(it.every((x) => x.btn === NAMES.states.done && x.dis === 'true' && x.bBg === 'transparent' && x.bCur === 'default'), 'E: a finished stage\'s button says Done, inactive and quiet, not the primary Run'); }
   for (const L of LAYERS) { c.setState({ layer: L }); const t = c.renderVals().localNote; need(L === 'expert' || L === 'author' ? /proposed/.test(t) : !/proposed/.test(t), 'E: the local route is proposed in the expert and author texts only (' + L + ')'); } }
 // the cluster: keys in config.py's schema, the cross rule on passing and failing values, against config.validate
 const CFG = fs.readFileSync(TOOL + '/hpc/pipeline/config.py', 'utf8');
@@ -1162,6 +1163,25 @@ need(MARKS.size === 0, 'F: no rendered text or aria-label shows a raw mark _{..}
 // ================================================================= B: the scan's result
 need(VIOL.size === 0, 'B: no code identifier, project name or decision ID in visible text: ' + JSON.stringify([...VIOL].slice(0, 5)));
 // no data-tour duplicated as a static target in two places that could both show
+// V19 (D-250): the kit look, Main-Kit.dc.html, from the SAME sources by one switch: the same logic, the same state and the
+// same content texts as Main; only the top bar (the kit's) and the root's kit tokens and data-kit differ
+{ const KF = DIR + '/Main-Kit.dc.html';
+  if (!fs.existsSync(KF)) need(false, 'V19: Main-Kit.dc.html is generated beside Main.dc.html');
+  else { const K = load(KF), KT = parse(K.markup), head = require('child_process').execSync('git -C ' + JSON.stringify(PROTO + '/shared/kit') + ' log -1 --format=%h -- .').toString().trim();
+    need(K.code === M.code, 'V19: the kit look runs the same script as the own look');
+    const strip = (m) => m.replace(/<header style="position: relative; z-index: \{\{ hdrZ \}\}[\s\S]*?<\/header>/, '').replace(/<div data-role="kitbar"[^>]*><\/div>/, '')
+      .replace(' kt-tokens', '').replace(' data-kit="{{ kitCommit }}"', '');
+    need(strip(K.markup) === strip(M.markup), 'V19: the two frames\' markup is the same but for the top bar, the kit tokens and data-kit');
+    need(/data-kit="\{\{ kitCommit \}\}"/.test(K.markup) && !/data-kit=/.test(M.markup) && /data-role="kitbar" ref="\{\{ setKitBar \}\}"/.test(K.markup), 'V19: Main-Kit carries data-kit and mounts the kit top bar');
+    const k0 = new K.Component({}); k0.setState({ entered: true }); need(k0.renderVals().kitCommit === head, 'U2: data-kit is the kit folder\'s commit (' + k0.renderVals().kitCommit + ' vs ' + head + ')');
+    const plain = (v) => JSON.stringify(v, (key, x) => typeof x === 'function' ? undefined : x);
+    const TOKS = parse(strip(M.markup));   // the own look without its top bar: the content both frames share
+    let same = 0, tried = 0;
+    for (const L of LAYERS) for (const wf of ['infer', 'full', 'diag']) for (const stage of ['flow', 'proc', 'run', 'summary']) {
+      const st = { entered: true, layer: L, wf, stage }, a = new M.Component({}), b = new K.Component({}); a.setState(st); b.setState(st); tried++;
+      const va = a.renderVals(), vb = b.renderVals(), ta = render(TOKS, va), tb = render(KT, vb);
+      if (plain(va) === plain(vb) && JSON.stringify(ta.texts || []) === JSON.stringify(tb.texts || [])) same++; }
+    need(same === tried, 'V19: the same state gives the same values and the same content texts in both looks (' + same + ' of ' + tried + ')'); } }
 FL.forEach((m) => console.log('FAIL', m));
 console.log((fails ? 'FAILED ' : 'PASS ') + (n - fails) + ' of ' + n + ' checks; ' + T.tours.length + ' tours, ' + T.tours.reduce((a, t) => a + t.steps.length, 0) + ' steps; ' + states + ' states; '
   + EXIDS.length + ' explanations x 4 layers; ' + VISITED.size + ' targets visited');
