@@ -145,6 +145,18 @@ class BestFitStage(Stage):
             raise RuntimeError("REFUSE: the given finalist %s names the campaign %r, which the "
                                "tuner does not know (%s)"
                                % (path, src["campaign"], ", ".join(C._CAMPAIGNS)))
+        # [amendment 2 (F2')] the campaign of the search it is given to
+        problem = CM.given_campaign_problem(src, cfg.data["search"]["campaign"])
+        if problem is not None:
+            raise RuntimeError("REFUSE: %s" % problem)
+        # [amendment 2 (F5)] a file inside this best fit's own root would be moved
+        # aside with it: refused before anything is moved or written
+        root = os.path.realpath(self._dirs(cfg)["root"])
+        real = os.path.realpath(path)
+        if real == root or real.startswith(root + os.sep):
+            raise RuntimeError("REFUSE: the given finalist %s lies inside this best fit's own root "
+                               "%s, which a change of finalist moves aside; copy it elsewhere and "
+                               "give that copy" % (path, self._dirs(cfg)["root"]))
         return src
 
     def _given_finalist(self, cfg, st):
@@ -240,10 +252,10 @@ class BestFitStage(Stage):
         """[block 77 (F3)] done(s) of a given finalist: the artefact exists
         and names the sha256 of the given file."""
         given = self._given(cfg)
-        problem = CM.given_finalist_problem(given)
-        if problem is not None:
-            return False, "%s exists, but the given finalist cannot be used: %s" % (art, problem)
-        want = CM.sha256_file(given)
+        try:
+            want = self._read_given(cfg)["sha256"]
+        except RuntimeError as exc:
+            return False, "%s exists, but the given finalist cannot be used: %s" % (art, exc)
         obj, problem = CM.try_read_json(art)
         if obj is None:
             return False, "%s unreadable (%s)" % (art, problem)

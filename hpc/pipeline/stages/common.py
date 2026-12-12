@@ -54,6 +54,7 @@ __all__ = ["paths_of", "tuner_common_args", "shard_globs", "run_tuner", "qsub_li
            "free_round", "counted_round", "unrun_dependent",
            # [block 77] a given finalist; a member job on a GPU
            "GivenFinalistError", "read_given_finalist", "given_finalist_problem", "sha256_file",
+           "given_campaign_problem",
            "qsub_line_device", "device_job_script", "device_check_exit"]
 
 
@@ -303,13 +304,27 @@ def read_given_finalist(path):
     return out
 
 
-def given_finalist_problem(path):
-    """None when `path` is a given finalist read_given_finalist accepts;
-    else its refusal text."""
+def given_campaign_problem(src, campaign):
+    """[block 77 (F2'), amendment 2] None when the given finalist `src` (a
+    read_given_finalist result) is of the campaign `campaign` of the search
+    it is given to; else the refusal text naming both."""
+    if src["campaign"] != campaign:
+        return ("the given finalist %s is of the campaign %s, but the search it is given to is "
+                "of the campaign %s: a finalist is fitted only for a search of its own campaign"
+                % (src["path"], src["campaign"], campaign))
+    return None
+
+
+def given_finalist_problem(path, campaign=None):
+    """None when `path` is a given finalist read_given_finalist accepts
+    (and, with `campaign`, of that campaign: (F2')); else its refusal
+    text."""
     try:
-        read_given_finalist(path)
+        src = read_given_finalist(path)
     except GivenFinalistError as exc:
         return str(exc)
+    if campaign is not None:
+        return given_campaign_problem(src, campaign)
     return None
 
 

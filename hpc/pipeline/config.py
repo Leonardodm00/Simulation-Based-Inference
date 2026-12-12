@@ -750,11 +750,10 @@ def _optional(data, key):
 
 def _block77_cross_checks(data, problems, synthetic):
     """[block 77, D-270] The device and its GPUs agree: "cuda" needs
-    best_fit.ngpus >= 1, "cpu" needs 0. [block 77, an assumption of the
-    block's implementer] A synthetic configuration with a given finalist
-    has no search whose other arm could be fitted: alt_best_fit is then
-    refused (block 18's G_q ranks the search's ledger, which a given
-    finalist does not make)."""
+    best_fit.ngpus >= 1, "cpu" needs 0. [amendment 2 (F6)] A synthetic
+    configuration with a given finalist is refused (its searches' rounds
+    are what the synthetic evaluation summarises; `searches[i].
+    finalist_from` is not a key of synthetic.searches at all)."""
     failed = set(p.split(":")[0] for p in problems)
     out = []
     if not any(k in failed for k in ("best_fit.device", "best_fit.ngpus")):
@@ -767,14 +766,11 @@ def _block77_cross_checks(data, problems, synthetic):
             out.append("best_fit.ngpus: must be 0 when best_fit.device is \"cpu\", got %r" % (n,))
     if synthetic and "best_fit.finalist_from" not in failed \
             and _optional(data, "best_fit.finalist_from") is not None:
-        syn = data.get("synthetic") if isinstance(data.get("synthetic"), dict) else {}
-        qs = syn.get("searches") if isinstance(syn.get("searches"), list) else []
-        alt = [q.get("name") for q in qs if isinstance(q, dict) and q.get("alt_best_fit") is True]
-        if alt:
-            out.append("best_fit.finalist_from: a given finalist has no search ledger, so the "
-                       "other arm's best fit (alt_best_fit true: %s) cannot be computed; set "
-                       "alt_best_fit false or remove best_fit.finalist_from"
-                       % ", ".join(str(n) for n in alt))
+        # [amendment 2 (F6)] the synthetic evaluation summarises each search's own rounds
+        out.append("best_fit.finalist_from: a synthetic configuration takes no given finalist "
+                   "(block 77, amendment 2): the synthetic evaluation summarises each search's "
+                   "own rounds (and alt_best_fit ranks its ledger), which a given finalist does "
+                   "not have; the key is for recorded data sets")
     return out
 
 

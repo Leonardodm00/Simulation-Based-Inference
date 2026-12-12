@@ -1053,7 +1053,7 @@ class SearchStage(Stage):
         if given is not None:
             # [block 77 (F1)] a search given its finalist runs nothing; it is started
             # only when its file is not accepted: the refusal, before anything is written
-            problem = CM.given_finalist_problem(given)
+            problem = CM.given_finalist_problem(given, campaign=cfg.data["search"]["campaign"])
             if problem is not None:
                 raise RuntimeError("REFUSE: %s" % problem)
             pbs.log("search: given finalist: %s (nothing submitted)" % given)
@@ -1237,9 +1237,12 @@ class SearchStage(Stage):
         given = C.given_finalist(cfg)
         if given is not None:
             # [block 77 (F1)] nothing would run; the line names the file (and its refusal)
-            problem = CM.given_finalist_problem(given)
+            # [amendment 2 (F1')] done once the search's dependencies are done
+            problem = CM.given_finalist_problem(given, campaign=cfg.data["search"]["campaign"])
             return ["given finalist: %s%s" % (given, "" if problem is None
-                                              else ": REFUSE: %s" % problem)]
+                                              else ": REFUSE: %s" % problem),
+                    "nothing is submitted; the search is done once %s are done"
+                    % ", ".join(self.deps)]
         d = cfg.data
         s = d["search"]
         dirs = self._dirs(cfg)
