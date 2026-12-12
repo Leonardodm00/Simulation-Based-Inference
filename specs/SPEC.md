@@ -11593,6 +11593,11 @@ the two options, for any data set. Without the new keys nothing changes: a confi
     - (F6) A synthetic configuration with `best_fit.finalist_from` or `searches[i].finalist_from`
       is a ConfigError: the synthetic evaluation summarises the search's own rounds, which a given
       finalist does not have (S4). The key is for recorded data sets.
+    - [amendment 3, 2026-12-12, D-274; the second check's P1, P2] (F5) also refuses a given path
+      that is a symbolic link inside the root, wherever it points (the link is moved with the
+      root). Noted, not changed (P2): (F1') judges a dependency done by its artefact on disk, the
+      sequencer by its state; when a bank's certificate is removed by hand after the stage was
+      recorded done, `--retry search` stops with the waiting line -- retry the bank stage.
     - Noted, not changed (S5): after the given file's contents change, a plain `run` of a finished
       pipeline stays done on the old finalist; `--retry best_fit` refits (README).
     - Validation: T77f the best fit waits for the banks (the reviewer's
@@ -11659,6 +11664,17 @@ wrote its own profile for that reason (`wt_retrain.py profile`). This block adds
   of before; T78c the refusals (a key the pipeline writes; {}, a list, a string; an unknown key
   beside it is still unknown); T78d the extractor's `bank_plan_config.load_profile` reads the
   written profile's `pooling` (SKIP on a checkout older than Block 13).
+- [amendment 1, 2026-12-12, D-274; the second check's P3 (`specs/test_reports/
+  2026-12-12_2030_incremental.md`), MAJOR] The banks follow one `profile_extra`. The simulated bank
+  follows the PLAN and the real bank the PROFILE, so a key set or changed after the plan was written
+  (`pooling`, say) gave two banks on different conventions and PIPELINE DONE. Now: when the plan
+  stage writes its plan it records the `profile_extra` of that moment beside it
+  (`<plan>.profile_extra.json`, {} when absent); the simulated-bank stage and the real-bank stage
+  compare the configuration's `profile_extra` with that record before anything else and fail,
+  naming the keys and `--retry bank_plan`, when they differ. A plan with no record beside it (made
+  before this block) counts as made with {}. T78e. Noted, not changed (P4): a key the pipeline
+  writes itself named in `profile_extra` is refused when the bank plan starts, not by
+  `load_config` or the dry run.
 - Files: `hpc/pipeline/config.py`, `hpc/pipeline/stages/bank.py`,
   `hpc/pipeline/tests/test_smoke_block78.py`.
 - Status: implemented 2026-12-12 by the orchestrator (a single small block); smoke 4 of 4 with

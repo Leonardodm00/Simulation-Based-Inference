@@ -118,6 +118,44 @@ def test_t78d_extractor_reads_it():
     assert c.pooling == "normalised", c.pooling
 
 
+def test_t78e_plan_extra_guard():
+    """[amendment 1] A bank built after the plan must use the plan's
+    profile_extra: recorded when the plan is written, compared before the
+    simulated and the real bank; a plan with no record counts as {}."""
+    import stages.bank as B
+    from stages import artefact_of
+    s = B2.Standin()
+    cfg_n, _ = _profile(s, {"pooling": "normalised"})
+    plan = artefact_of("bank_plan", cfg_n)[1]
+    os.makedirs(os.path.dirname(plan), exist_ok=True)
+    if not os.path.isfile(plan):
+        with open(plan, "w") as fh:
+            fh.write("{}")
+    stage = B.RealBankStage()
+    rec = stage._extra_record_path(cfg_n)
+    if os.path.isfile(rec):
+        os.remove(rec)
+    # no record beside the plan = made with {}: an extra now is a change
+    try:
+        stage.check_plan_extra(cfg_n)
+    except RuntimeError as e:
+        assert "pooling" in str(e) and "--retry bank_plan" in str(e), str(e)
+    else:
+        raise AssertionError("a pooling set after the plan was accepted")
+    B.BankPlanStage().record_plan_extra(cfg_n)          # the plan written with it
+    stage.check_plan_extra(cfg_n)                       # same extra: accepted
+    B.SimBankStage().check_plan_extra(cfg_n)
+    cfg_0, _ = _profile(s, None, present=False)         # the key removed afterwards
+    try:
+        B.SimBankStage().check_plan_extra(cfg_0)
+    except RuntimeError as e:
+        assert "pooling" in str(e), str(e)
+    else:
+        raise AssertionError("a pooling removed after the plan was accepted")
+    os.remove(rec)
+    stage.check_plan_extra(cfg_0)                       # no record, no extra: as before
+
+
 def main():
     import unittest
     tests = [(n, f) for n, f in sorted(globals().items()) if n.startswith("test_") and callable(f)]

@@ -277,6 +277,37 @@ class _BankBase(Stage):
                        prof["cohort_manifest_sha256_prefix"]))
         return prof
 
+    # [block 78, amendment 1] the profile_extra the plan was made with, beside the plan
+    def _extra_record_path(self, cfg):
+        return artefact_of("bank_plan", cfg)[1] + ".profile_extra.json"
+
+    def record_plan_extra(self, cfg):
+        """Called when the plan is written: the configuration's bank.profile_extra
+        of that moment ({} when absent)."""
+        import config as _C
+        CM.write_json(self._extra_record_path(cfg), {"profile_extra": _C.bank_profile_extra(cfg)})
+
+    def check_plan_extra(self, cfg):
+        """A bank built after the plan must be built with the plan's
+        bank.profile_extra: the simulated bank follows the plan and the real bank
+        the profile, so a key changed in between (pooling, say) would give two
+        banks on different conventions with no error (final check 2026-12-12, P3).
+        RuntimeError naming the keys when the plan exists and they differ; a plan
+        with no record beside it (made before this block) counts as made with {}."""
+        import config as _C
+        plan = artefact_of("bank_plan", cfg)[1]
+        if not os.path.isfile(plan):
+            return
+        rec = self._extra_record_path(cfg)
+        was = (CM.read_json(rec).get("profile_extra") or {}) if os.path.isfile(rec) else {}
+        now = _C.bank_profile_extra(cfg)
+        changed = sorted(k for k in set(was) | set(now) if was.get(k) != now.get(k))
+        if changed:
+            raise RuntimeError("%s: bank.profile_extra changed since the bank plan %s was written "
+                               "(%s): the banks would not share one convention. Plan again "
+                               "(--retry bank_plan) or restore the value(s)"
+                               % (self.name, plan, ", ".join(changed)))
+
     def _run_launcher(self, cfg, mode, log_path, **extra):
         """`bash launch_bank.sh <mode>` in envs.extract from export_windows/;
         returns (rc, text)."""
@@ -372,6 +403,7 @@ class BankPlanStage(_BankBase):
         for line in text.split("\n"):
             if line.startswith("[plan]") or "BANK PLAN OK" in line:
                 pbs.log("bank_plan: " + line.strip())
+        self.record_plan_extra(cfg)     # [block 78, amendment 1]
         sub["pass_line"] = "BANK PLAN OK"
 
     def poll(self, cfg, st, pbs):
@@ -947,6 +979,11 @@ class SimBankStage(_BankBase):
 
     def start(self, cfg, st, pbs):
         sub = st["sub"]
+        try:
+            self.check_plan_extra(cfg)  # [block 78, amendment 1]
+        except RuntimeError as exc:
+            sub["fail"] = str(exc)
+            return
         self.ensure_profile(cfg, pbs)
         # D-099: a cap that can never hold the array with its gate stops the
         # stage here, before its test task
@@ -1180,6 +1217,11 @@ class RealBankStage(_BankBase):
 
     def start(self, cfg, st, pbs):
         sub = st["sub"]
+        try:
+            self.check_plan_extra(cfg)  # [block 78, amendment 1]
+        except RuntimeError as exc:
+            sub["fail"] = str(exc)
+            return
         self.ensure_profile(cfg, pbs)
         rc, text = self._run_launcher(cfg, "real", self._login_log(cfg))
         if rc != 0 or "REAL BANK OK" not in text:

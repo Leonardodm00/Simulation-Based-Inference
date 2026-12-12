@@ -153,7 +153,11 @@ class BestFitStage(Stage):
         # aside with it: refused before anything is moved or written
         root = os.path.realpath(self._dirs(cfg)["root"])
         real = os.path.realpath(path)
-        if real == root or real.startswith(root + os.sep):
+        # the path as given too: a symbolic link inside the root is moved with it
+        # even when it points outside (final check 2026-12-12 20:30, P1)
+        lex = os.path.join(os.path.realpath(os.path.dirname(os.path.abspath(path))),
+                           os.path.basename(path))
+        if any(q == root or q.startswith(root + os.sep) for q in (real, lex)):
             raise RuntimeError("REFUSE: the given finalist %s lies inside this best fit's own root "
                                "%s, which a change of finalist moves aside; copy it elsewhere and "
                                "give that copy" % (path, self._dirs(cfg)["root"]))
