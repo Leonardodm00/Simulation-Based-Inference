@@ -34,7 +34,7 @@ _drawHp() {                  // the model the drawing shows in the model scene: 
   if (this._purpose() === 'setup' && s.inst) return s.inst;
   return this._hp();
 }
-_explainOn() { var s = this.state || {}; return s.explain !== false; }   // D-232 V1 "Explanations": on by default here (not a working screen)
+_explainOn() { var s = this.state || {}; return s.explain === true; }   // U3 (D-246): Explanations is off at first, as everywhere
 _motionOn() {                // D-232 V1 "Motion": on unless the user turned it off or the system asks for reduced motion
   var s = this.state || {};
   if (s.motion === true || s.motion === false) return s.motion;
@@ -111,7 +111,7 @@ _boot(el) {
   document.addEventListener('visibilitychange', this._vis);
 }
 _teardown() {
-  clearTimeout(this._bootT); clearTimeout(this._hpT); clearTimeout(this._spT); clearTimeout(this._cpT); this._menuListen(false);
+  clearTimeout(this._bootT); clearTimeout(this._hpT); clearTimeout(this._spT); clearTimeout(this._cpT); this._partsOff();
   if (this._ro) this._ro.disconnect(); if (this._io) this._io.disconnect();
   if (this._vis) document.removeEventListener('visibilitychange', this._vis);
   if (this._eng) { this._eng.dispose(); this._eng = null; }
@@ -146,7 +146,8 @@ _segs(text) {                // "h_{psi}" and "m^{k}" -> segments with sub / sup
   if (last < text.length) out.push({ t: text.slice(last), pl: true, sub: false, sup: false });
   return out;
 }
-_n(x) {                      // 2573088 -> "2.57 M"
+_n(x) { return this._fx().minus(this._n0(x)); }   // through the kit's formatter (U7)
+_n0(x) {                     // 2573088 -> "2.57 M"
   if (x >= 1e9) return (x / 1e9).toFixed(2) + ' G';
   if (x >= 1e6) return (x / 1e6).toFixed(x >= 1e8 ? 0 : (x >= 1e7 ? 1 : 2)) + ' M';
   if (x >= 1e4) return (x / 1e3).toFixed(0) + ' k';
@@ -246,53 +247,12 @@ _desc(path, A, hp) {
 }
 _pickPal(p) { var s = this.state || {}; this.setState({ pal: p, palN: (s.palN || 0) + 1 }); if (this._eng) this._eng.setPalette(p); }
 _setMotion(on) { var s = this.state || {}; this.setState({ motion: !!on, motionN: (s.motionN || 0) + 1 }); if (this._eng) this._eng.setMotion(!!on); }
-// ---------------------------------------------------------------- the settings menu (D-232 V1): the gear opens it; Escape,
-// a click outside and the gear close it; the focus returns to the gear; arrows move between its items
-_menuSet(open, refocus) {
-  var s = this.state || {};
-  this.setState({ menu: !!open, menuN: (s.menuN || 0) + (open ? 1 : 0) });
-  this._menuFocus = open ? 'first' : (refocus ? 'gear' : null);
-  this._menuListen(!!open);
-}
-_menuListen(on) {
-  var self = this;
-  if (typeof document === 'undefined' || !document.addEventListener) return;
-  if (on && !this._menuDoc) {
-    this._menuDoc = function (e) { var t = e.target, inside = function (el) { return !!(el && el.contains && el.contains(t)); };
-      if (inside(self._menuEl) || inside(self._gearEl) || inside(self._cardEl)) return;   // the tutorial's card is not "outside"
-      self._menuSet(false, false); };
-    document.addEventListener('pointerdown', this._menuDoc, true);
-  } else if (!on && this._menuDoc) { document.removeEventListener('pointerdown', this._menuDoc, true); this._menuDoc = null; }
-}
-_menuKey(e) {
-  if (e.key === 'Escape') { if (e.preventDefault) e.preventDefault(); this._menuSet(false, true); return; }
-  if (['ArrowDown', 'ArrowUp', 'Home', 'End'].indexOf(e.key) < 0 || !this._menuEl || !this._menuEl.querySelectorAll) return;
-  var items = Array.prototype.slice.call(this._menuEl.querySelectorAll('[data-mi]')), i = items.indexOf(document.activeElement);
-  if (!items.length) return;
-  if (e.preventDefault) e.preventDefault();
-  var j = e.key === 'Home' ? 0 : e.key === 'End' ? items.length - 1 : e.key === 'ArrowDown' ? (i + 1) % items.length : (i - 1 + items.length) % items.length;
-  items[j].focus();
-}
-_menuAfter() {                // after a render: move the focus as the last open or close asked
-  var f = this._menuFocus; if (!f) return; this._menuFocus = null;
-  if (f === 'gear' && this._gearEl && this._gearEl.focus) this._gearEl.focus();
-  if (f === 'first' && this._menuEl && this._menuEl.querySelector) { var el = this._menuEl.querySelector('[aria-checked="true"][data-mi]') || this._menuEl.querySelector('[data-mi]'); if (el && el.focus) el.focus(); }
-}
 _refs() {
   var self = this;
-  if (!this._refFns) this._refFns = {
-    gear: function (el) { self._gearEl = el || null; },
-    left: function (el) { self._leftEl = el || null; },
-    menu: function (el) { self._menuEl = el || null; },
-    menuKey: function (e) { self._menuKey(e); },
-    gearKey: function (e) {           // on the gear: Escape closes an open menu; ArrowDown opens it (or enters it)
-      var open = !!(self.state || {}).menu;
-      if (e.key === 'Escape' && open) { if (e.preventDefault) e.preventDefault(); self._menuSet(false, true); }
-      else if (e.key === 'ArrowDown') { if (e.preventDefault) e.preventDefault(); if (!open) self._menuSet(true); else self._menuKey({ key: 'Home', preventDefault: function () {} }); } },
-    gearClick: function () { self._menuSet(!(self.state || {}).menu, true); }
-  };
+  if (!this._refFns) this._refFns = { left: function (el) { self._leftEl = el || null; } };
   return this._refFns;
 }
+/*PARTS*/
 _view() { var s = this.state || {}, v = s.view || { loss: false, ghosts: true, labels: true };
   return Object.assign({}, v, { scene: this._mode() === 'ranges' ? 'range' : 'model' }); }
 // ---------------------------------------------------------------- the tutorials (D-202, wave 2): shared/tour_rt.js and
@@ -315,7 +275,7 @@ _tours() {                   // the tours, the arms' names filled in from names.
 _tourSnap() {
   var s = this.state || {};
   return { focus: s.focus || 'model', focusN: s.focusN || 0, playN: s.playN || 0, view: Object.assign({}, this._view()), hp: this._hp(),
-           layer: this._layer(), lyN: s.lyN || 0, rangesN: s.rangesN || 0, instN: s.instN || 0, instSeed: s.instSeed || 0, menuN: s.menuN || 0,
+           layer: this._layer(), lyN: s.lyN || 0, rangesN: s.rangesN || 0, instN: s.instN || 0, instSeed: s.instSeed || 0, menuN: s.menuN || 0, menuOpen: this._menuIsOpen(), explainN: s.explainN || 0,
            presetN: s.presetN || 0, paramN: s.paramN || 0, probN: s.probN || 0, resetN: s.resetN || 0, copyN: s.copyN || 0, palN: s.palN || 0, motionN: s.motionN || 0,
            explain: this._explainOn(), motion: this._motionOn(), pal: this._pal(), sp: JSON.parse(JSON.stringify(this._sp())) };
 }
@@ -339,10 +299,10 @@ _tourOk() {                  // the steps' predicates: (state, the snapshot at t
     upDone: function (s, at) { return (s.focusN || 0) > at.focusN && !!s.focus && s.focus.indexOf('/c') < 0; },
     played: function (s, at) { return (s.playN || 0) > at.playN; },
     viewLoss: view('loss'), viewGhosts: view('ghosts'), viewLabels: view('labels'),
-    menuOpen: function (s, at) { return !!s.menu && (s.menuN || 0) > at.menuN; },
+    menuOpen: function (s, at) { return self._menuIsOpen() && (s.menuN || 0) > at.menuN; },
     layerGuided: lay('guided'), layerStandard: lay('standard'), layerExpert: lay('expert'), layerAuthor: lay('author'),
-    explainOff: function (s, at) { return !self._explainOn() && at.explain; },
-    explainOn: function (s, at) { return self._explainOn() && !at.explain; },
+    explainOff: function (s, at) { return !self._explainOn() && (s.explainN || 0) > at.explainN; },
+    explainOn: function (s, at) { return self._explainOn() && (s.explainN || 0) > at.explainN; },
     motionCh: function (s, at) { return self._motionOn() !== at.motion; },
     palCh: function (s, at) { return self._pal() !== at.pal; },
     paramEmb: function (s, at) { return s.param === 'embedding_size' && (s.paramN || 0) > at.paramN; },
@@ -384,12 +344,13 @@ _tourDo() {                  // "Do it for me": each performs its step as the us
     upDone: function () { V().up(); },
     played: function () { if (!self._motionOn()) self._setMotion(true); if (self._eng && !(self.state || {}).playing) self._eng.play(); else { var s = self.state || {}; if (!self._eng) self.setState({ playN: (s.playN || 0) + 1 }); } },
     viewLoss: function () { V().tLoss(); }, viewGhosts: function () { V().tGhosts(); }, viewLabels: function () { V().tLabels(); },
-    menuOpen: function () { var s = self.state || {}; if (self._mode() !== 'ranges') { self.setState({ purpose: 'setup' }); self._showRanges(); } if (s.menu) self.setState({ menuN: (s.menuN || 0) + 1 }); else self._menuSet(true); },
-    layerGuided: function () { V().setLayers[0].pick(); }, layerStandard: function () { V().setLayers[1].pick(); },
-    layerExpert: function () { V().setLayers[2].pick(); }, layerAuthor: function () { V().setLayers[3].pick(); },
-    explainOff: function () { V().setExplain(); }, explainOn: function () { V().setExplain(); },
-    motionCh: function () { V().setMotionT(); },
-    palCh: function () { var P = ['forest', 'teal', 'rose', 'olive']; V().setPals[(P.indexOf(self._pal()) + 1) % 4].pick(); },
+    menuOpen: function () { var s = self.state || {}; if (self._mode() !== 'ranges') { self.setState({ purpose: 'setup' }); self._showRanges(); } if (self._menuIsOpen()) self._menuToggle(); self._menuToggle(); },
+    layerGuided: function () { self._setSetting('layer', 'guided'); }, layerStandard: function () { self._setSetting('layer', 'standard'); },
+    layerExpert: function () { self._setSetting('layer', 'expert'); }, layerAuthor: function () { self._setSetting('layer', 'author'); },
+    explainOff: function () { if (!self._explainOn()) self._setSetting('explain', true); self._setSetting('explain', false); },
+    explainOn: function () { if (self._explainOn()) self._setSetting('explain', false); self._setSetting('explain', true); },
+    motionCh: function () { self._setSetting('motion', !self._motionOn()); },
+    palCh: function () { var P = ['forest', 'teal', 'rose', 'olive']; self._setSetting('palette', P[(P.indexOf(self._pal()) + 1) % 4]); },
     paramEmb: function () { openGrp('encoder'); var s = self.state || {}; self.setState({ param: 'embedding_size', paramN: (s.paramN || 0) + 1, explain: true }); },
     paramClosed: function () { V().exClose(); },
     presetSynth: function () { self._pickPreset('synth'); },
@@ -412,42 +373,17 @@ _tourDo() {                  // "Do it for me": each performs its step as the us
   };
   function J2(o) { return JSON.stringify(o); }
 }
-_tourVals(segs) {
-  var self = this, s = this.state || {}, T = this._tours(), R = this._tr(), st = s.tour || null;
-  var step = st ? R.tourStep(T, st) : null, OK = this._tourOk();
-  var ok = step && step.expect ? !!(OK[step.expect] && OK[step.expect](s, st.at || this._tourSnap())) : true;
-  var tv = R.tourView(T, st, this._layer(), ok), ring = s.ring && st ? s.ring : null, card = s.card || { x: 362, y: 96 };
-  var go = function (next) { var t = next(T, s.tour); self.setState({ tour: t ? Object.assign(t, { at: self._tourSnap() }) : null, ring: null }); };
-  return {
-    tourMenuOn: !!s.tourMenu, tourMenu: function () { self.setState({ tourMenu: !(self.state || {}).tourMenu }); },
-    tourItems: R.tourList(T).map(function (t) { return Object.assign({}, t, { pick: function () {
-      self.setState({ tour: { id: t.id, i: 0, at: self._tourSnap() }, tourMenu: false, ring: null }); } }); }),
-    tourData: T.data, tourOn: tv.on, tvTitle: tv.title, tvStepTitle: tv.stepTitle, tvTextS: segs(tv.text), tvCount: tv.count,
-    tvHasAction: tv.hasAction, tvWaiting: tv.waiting, tvCanNext: tv.canNext, tvNotFirst: !tv.isFirst, tvLast: tv.isLast, tvTarget: tv.target,
-    tvNextLabel: tv.isLast ? 'Finish' : 'Next', tvNextOp: tv.canNext ? '1' : '0.45',
-    tvDo: function () { var f = step && step.action && self._tourDo()[step.action]; if (f) f(); },
-    tvNext: function () { if (!tv.canNext) return; go(R.tourNext); },
-    tvBack: function () { if (s.tour) go(R.tourPrev); },
-    tvEnd: function () { self.setState({ tour: null, ring: null }); },
-    ringOn: !!ring, ringX: ring ? ring.x : 0, ringY: ring ? ring.y : 0, ringW: ring ? ring.w : 0, ringH: ring ? ring.h : 0,
-    cardX: card.x, cardY: card.y, setRoot: this._rootCb(), setCard: this._cardCb()
-  };
-}
-_rootCb() {                  // the frame's root: the ring and the card are placed in its coordinates
+_tourVals() {                // the tutorials are the kit's (frame_parts.js): the frame only gives the root and the button
   var self = this;
-  if (!this._rootFn) this._rootFn = function (el) {
-    if (self._rootEl && self._onTourResize) { window.removeEventListener('resize', self._onTourResize); self._rootEl.removeEventListener('scroll', self._onTourResize, true); }
-    self._rootEl = el || null;
-    if (el && typeof window !== 'undefined' && window.addEventListener) {
-      self._onTourResize = function () { self._tourMeasure(); };
-      window.addEventListener('resize', self._onTourResize); el.addEventListener('scroll', self._onTourResize, true);
-    }
-  };
+  return { tourMenu: function () { self._tourMenu(); }, setRoot: this._rootCb() };
+}
+_rootCb() {                  // the frame's root (.mb): the kit's floating boxes live in it (it carries kt-tokens)
+  var self = this;
+  if (!this._rootFn) this._rootFn = function (el) { self._rootEl = el || null; };
   return this._rootFn;
 }
-_cardCb() { var self = this; if (!this._cardFn) this._cardFn = function (el) { self._cardEl = el || null; }; return this._cardFn; }
 componentDidUpdate() {
-  this._tourMeasure(); this._menuAfter();
+  this._partsSync();
   var m = this._mode();   // a new mode starts the left panel at its top (its header: the title, Another, Back to the ranges)
   if (this._seenMode !== m) { if (this._seenMode && this._leftEl) this._leftEl.scrollTop = 0; this._seenMode = m; }
   this._focusAfter(); this._rangeFree();
@@ -477,34 +413,6 @@ _focusAfter() {              // V7.4: a problem's "which control" link scrolls t
   if (!f) { if (el.setAttribute) el.setAttribute('tabindex', '-1'); f = el; }
   if (f && f.focus) f.focus();
   this._focused = t;
-}
-_cardPlace(t, c, v) {
-  // where the coach card goes (viewport coordinates): the first corner of the visible frame v whose card rectangle does
-  // not meet the target t (both padded by 10 px); else the one that covers least of it
-  var m = 14, cands = [[v.r - c.w - m, v.b - c.h - m], [v.l + m, v.b - c.h - m], [v.r - c.w - m, v.t + m + 72], [v.l + m, v.t + m + 72],
-    [(v.l + v.r - c.w) / 2, v.b - c.h - m], [(v.l + v.r - c.w) / 2, v.t + m + 72]], best = null, bestA = Infinity;
-  for (var i = 0; i < cands.length; i++) {
-    var x = cands[i][0], y = cands[i][1];
-    var ox = Math.max(0, Math.min(x + c.w, t.right + 10) - Math.max(x, t.left - 10)), oy = Math.max(0, Math.min(y + c.h, t.bottom + 10) - Math.max(y, t.top - 10));
-    if (ox * oy === 0) return { x: x, y: y };
-    if (ox * oy < bestA) { bestA = ox * oy; best = { x: x, y: y }; }
-  }
-  return best;
-}
-_tourMeasure() {             // the ring round the step's target and the card's place, from the rendered DOM; state only if changed
-  var s = this.state || {}, root = this._rootEl;
-  if (!s.tour || !root || !root.querySelector || typeof window === 'undefined') { if (s.ring) this.setState({ ring: null }); return; }
-  var step = this._tr().tourStep(this._tours(), s.tour), el = step && root.querySelector('[data-tour="' + step.target + '"]');
-  if (!el) { if (s.ring) this.setState({ ring: null }); return; }
-  var key = s.tour.id + '/' + s.tour.i;
-  if (this._scrolledKey !== key) { this._scrolledKey = key; if (el.scrollIntoView) el.scrollIntoView({ block: 'nearest', inline: 'nearest' }); }
-  var r = el.getBoundingClientRect(), R = root.getBoundingClientRect(), cr = this._cardEl ? this._cardEl.getBoundingClientRect() : { width: 340, height: 230 };
-  var vw = window.innerWidth || R.right, vh = window.innerHeight || R.bottom;
-  var v = { l: Math.max(0, R.left), t: Math.max(0, R.top), r: Math.min(vw, R.right), b: Math.min(vh, R.bottom) };
-  var pos = this._cardPlace(r, { w: cr.width, h: cr.height }, v);
-  var ring = { x: Math.round(r.left - R.left - 5), y: Math.round(r.top - R.top - 5), w: Math.round(r.width + 10), h: Math.round(r.height + 10) };
-  var card = { x: Math.round(pos.x - R.left), y: Math.round(pos.y - R.top) }, o = s.ring, oc = s.card || {};
-  if (!o || o.x !== ring.x || o.y !== ring.y || o.w !== ring.w || o.h !== ring.h || oc.x !== card.x || oc.y !== card.y) this.setState({ ring: ring, card: card });
 }
 _controls(hp) {               // the model's values, read only (D-232 V4.5): a loaded model, or the instance drawn from the ranges
   var self = this, lam = function (v) { return self._w(v); }, L = function (lv, v) { var q = lv.filter(function (x) { return x[0] === v; })[0]; return q ? q[1] : String(v); };
@@ -589,26 +497,18 @@ renderVals() {
   var modes = MODES.map(function (q) { var on = mode === q[0], c = chip(on), dis = q[0] === 'ranges' && !setup;
     return { label: q[1], on: on, bg: dis ? 'transparent' : c.bg, fg: dis ? 'var(--muted)' : c.fg, bd: c.bd, dis: dis, id: 'mode-' + q[0],
       pick: function () { if (dis) return; if (q[0] === 'ranges') self._showRanges(); else if (mode !== 'model') self._showInstance(false); } }; });
-  // the settings menu (D-232 V1)
   var LN = [['guided', 'Guided'], ['standard', 'Standard'], ['expert', 'Expert'], ['author', 'Author']];
-  var setLayers = LN.map(function (q) { return { id: 'settings-layer-' + q[0], label: q[1], on: layer === q[0],
-    pick: function () { var s2 = self.state || {}; self.setState({ layer: q[0], lyN: (s2.lyN || 0) + 1 }); } }; });
-  var PL = [['forest', 'Forest', '#F5EFEA', '#0F4454'], ['teal', 'Teal', '#F5EFEA', '#1A6B67'], ['rose', 'Rose', '#000000', '#E9BCB9'], ['olive', 'Olive', '#000000', '#8A9A5B']];
-  var setPals = PL.map(function (q) { return { id: 'settings-palette-' + q[0], label: q[1], on: pal === q[0], ground: q[2], accent: q[3],
-    pick: function () { self._pickPal(q[0]); } }; });
-  var TV = this._tourVals(segs);
+  var TV = this._tourVals(), SL = this._slots();
   // the explanation of the selected parameter, at this layer's detail (shown only with explanations on)
   var X = s.param && exOn ? this._explain(s.param, layer) : null;
   var inst = setup && !!s.inst && mode === 'model';
   var instFrom = inst && s.inst._search ? (this._names().campaigns[s.inst._search] || {}).label || '' : '';
   return Object.assign({}, SV, TV, {
     layer: layer, layerName: LN.filter(function (q) { return q[0] === layer; })[0][1],
-    // the settings menu
-    menuOn: !!s.menu, menuAria: s.menu ? 'true' : 'false', setGear: R.gear, setLeft: R.left, setMenu: R.menu, menuKey: R.menuKey, gearKey: R.gearKey, gearClick: R.gearClick,
-    setLayers: setLayers, setPals: setPals, explainOn: exOn, motionOn: motion,
-    setExplain: function () { var s2 = self.state || {}; self.setState({ explain: !self._explainOn(), explainN: (s2.explainN || 0) + 1 }); },
-    setMotionT: function () { self._setMotion(!self._motionOn()); },
-    stillCls: motion ? '' : ' mb-still',
+    // the shell's shared parts (frame_parts.js): the slots they are mounted in
+    setLeft: R.left, setBar: SL.bar, setNav: SL.nav, setSet: SL.set, setTourBtn: SL.tourBtn, setProbs: SL.probs, setProbCount: SL.probCount, setWarnIco: SL.warnIco,
+    explainOn: exOn, motionOn: motion, stillCls: motion ? '' : ' mb-still kt-calm',
+    subText: BUILDER_MODEL + ' \u00b7 project ' + BUILDER_PROJECT.project.name, probHead0: kitProblemsHead([]).head,
     // the two modes
     modes: modes, modeRanges: ranges, modeModel: mode === 'model', loaded: !setup, instOn: inst,
     modelTitle: !setup ? 'A loaded model' : 'An instance of the ranges',

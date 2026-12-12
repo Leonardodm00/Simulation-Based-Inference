@@ -296,6 +296,31 @@ ANIM_WHAT = {"proc": "the trace is drawn from left to right while the four bars 
              "run": "the play mark is traced round from its first corner",
              "results": "the stem grows, then the three branches fan out and their ends appear",
              "summary": "the page is outlined, then its three lines are written one after the other"}
+def _mix_hex(a, b, t):
+    """t of colour a and 1 - t of colour b, in sRGB ('#rrggbb')."""
+    A, B = [int(a[i:i + 2], 16) for i in (1, 3, 5)], [int(b[i:i + 2], 16) for i in (1, 3, 5)]
+    return "#%02X%02X%02X" % tuple(round(A[i] * t + B[i] * (1 - t)) for i in range(3))
+
+
+def kit_build_mod():
+    sys.path.insert(0, os.path.join(PROTO, "shared", "kit")); import kit_build
+    return kit_build
+
+
+def project_json():
+    """U4: the kit's ONE illustrative project, inlined as KIT_PROJECT."""
+    return json.dumps(kit_build_mod().illustrative_project(), ensure_ascii=True, separators=(",", ":"))
+
+
+def waves_js():
+    """The waves module (D-249, V18): frames/loading/waves.js with its palettes, as gen_loading gives it (read only)."""
+    sys.path.insert(0, os.path.join(PROTO, "loading"))
+    import gen_loading
+    js = gen_loading.waves_script()
+    assert "</script" not in js and "{{" not in js
+    return js
+
+
 def anim_data():
     """ANIM for the frame: {step: {ms, parts: [{i, d, kind, t0, t1}]}}."""
     return dict((k, {"ms": ms, "parts": [{"i": i, "d": d, "kind": kd, "t0": a, "t1": b} for i, (d, kd, a, b) in enumerate(parts)]}) for k, (ms, parts) in ANIM.items())
@@ -991,41 +1016,40 @@ def logo_board(pal):
 
 
 JS = r'''
-/*TOUR_RT*/
+// the kit's parts used outside a kit layout (kit_build.parts_js(): the palettes, names.json, the spinner, the tours'
+// runtime, kit_parts.js and kit_stepper.js), inlined unchanged
+/*KITPARTS*/
+/*MAIN_TOUR_RT*/
 /*EXPLAIN_RT*/
 const TOURS = /*TOURS*/;
 const XDB = /*EXPLAIN_DB*/;
 const EXIDS = __EXIDS__;
 const NAMES = __NAMES__;
+// U9 (U11): the states' names from shared/names.json, never written here
+const STN = NAMES.states;
 const SYNTH = __SYNTH__;
 const LOGO = __LOGO__;
 const ANIMP = __ANIM__;
-// D-249 (V18; it replaces V16.7): the waves fill the WHOLE page behind everything (canvas page-bg). The full-page module
-// (frames/loading/waves.js with full-page mounting, setFocus, absorb) does not exist yet: until it does, a stub with the
-// same interface that draws nothing, and the canvas stays hidden. The switch is this one line (gen_loading.waves_script()):
-const Waves = { stub: true, mount(canvas, opts) { const h = { opts: Object.assign({}, opts), calls: [], canvas };
-  const rec = (k, f) => (x) => { h.calls.push([k, x]); if (f) h.opts[f] = x; };
-  return { setPalette: rec('setPalette', 'palette'), setMotion: rec('setMotion', 'motion'), pause: rec('pause', 'paused'), resize: rec('resize'), setTime: rec('setTime', 'at'),
-    destroy: rec('destroy'), options: () => h.opts, _h: h }; } };
-// D-246 (U4): the example's names in ONE table (until the kit's illustrative_project.json replaces it): the project, the
-// recent ones, the folders the dialogs list, the labelled batches with their recordings, the banks of simulations, other
+// D-249 (V18): the waves fill the WHOLE page behind everything, from the first frame of the opening to the page in use:
+// frames/loading/waves.js (read only), inlined with its palettes by gen_loading.waves_script() -- global Waves
+/*WAVES*/
+// the opening's sequence [s] (as frames/loading/gen_loading.py's demo): the logo plays from 0; its points leave at T_ABS (the
+// posterior held: the logo's last form) and fly into the wave; the word fades over WORD; the page fades in from the
+// absorption's end less PAGE_LEAD over PAGE_IN while the background racks to its blur over FOCUS_MS
+const SEQ = { T_ABS: 12.2, WORD: 1.0, PAGE_LEAD: 0.3, PAGE_IN: 1.0, FOCUS_MS: 1000 };
+// D-246 (U4): the example's names come from the kit's ONE illustrative project (kit_build.illustrative_project(),
+// inlined as KIT_PROJECT): the project, the recent ones, the labelled batches with their recordings, the banks, the
 // folders offered when a source is added, the model file, the first export set. Every path is an example path.
-const EXAMPLE = {
-  project: { name: 'cortical', parent: '/home/you/sbi-projects' },
-  recent: [{ name: 'hippocampal_slices', parent: '/home/you/sbi-projects' }, { name: 'organoids_2025', parent: '/data/lab/projects' }],
-  folders: { '/home/you/sbi-projects': { cortical: 'project', hippocampal_slices: 'project', scratch: 'empty', notes: 'files' },
-    '/data/lab/projects': { organoids_2025: 'project', archive: 'files' }, '/home/you': { 'sbi-projects': 'files', Downloads: 'files' } },
-  batches: [{ label: 'DIV21', path: '/data/recordings/2026-03-12_cortex', recordings: 12, cultures: 4, format: 'HDF5 (.h5)' },
-    { label: 'DIV28', path: '/data/recordings/2026-04-02_cortex', recordings: 9, cultures: 3, format: 'HDF5 (.h5)' },
-    { label: 'TTX', path: '/data/recordings/2026-04-20_cortex_ttx', recordings: 6, cultures: 2, format: 'HDF5 (.h5)' }],
-  recordingsOfFirst: ['culture_B2_div21.h5', 'culture_B3_div21.h5', 'culture_C1_div28.h5'],
-  moreBatches: [{ path: '/data/recordings/2026-05-07_cortex', recordings: 10, cultures: 4, format: 'HDF5 (.h5)' },
-    { path: '/data/recordings/2026-05-21_cortex_bicuculline', recordings: 8, cultures: 2, format: 'HDF5 (.h5)' },
-    { path: '/data/recordings/2026-06-03_cortex', recordings: 11, cultures: 4, format: 'HDF5 (.h5)' }],
-  banks: [{ label: 'bank_v2', path: '/data/simulations/cortical_v2', campaigns: 12 }, { label: 'bank_v3', path: '/data/simulations/cortical_v3_inhibition', campaigns: 8 }],
-  moreBanks: [{ path: '/data/simulations/cortical_v4_gap', campaigns: 6 }],
-  model: { name: 'cortical_9el_v2', file: '/data/models/cortical_9el_v2.sbibundle' },
-  exportSet: 'report_2026-06' };
+// (ruling 2 of 2026-12-12) the dialogs' picture of the computer's folders and the folders that can still be added as
+// sources come from the kit too (filesystem, candidate_sources)
+const KIT_PROJECT = /*PROJECT*/;
+const KIT_FOLDERS = (() => { const o = {}; Object.keys(KIT_PROJECT.filesystem || {}).filter((d) => d.charAt(0) === '/').forEach((d) => {
+  o[d] = {}; KIT_PROJECT.filesystem[d].forEach((e) => { o[d][e.name] = e.kind; }); }); return o; })();
+const EXAMPLE = (() => { const P = KIT_PROJECT, B = (q) => ({ label: q.label, path: q.path, recordings: q.n_recordings, cultures: q.n_cultures, format: q.format });
+  return { project: P.project, recent: P.recent, folders: KIT_FOLDERS, batches: P.batches.map(B),
+    recordingsOfFirst: P.batches[0].recordings.map((r) => r.file), moreBatches: (P.more_batches || []).map(B),
+    banks: P.banks.map((q) => ({ label: q.label, path: q.path, campaigns: q.campaigns })), moreBanks: (P.candidate_sources || []).filter((q) => q.kind === 'simulations').map((q) => ({ path: q.path, campaigns: q.campaigns })),
+    model: { name: P.model.name, file: P.model.file }, exportSet: P.export_set }; })();
 /*SPACE*/
 class Component extends DCLogic {
 _init() {
@@ -1161,16 +1185,59 @@ if (which && !this._onSetKey && has) {
 }
 }
 // the first page: the logo alone, played once; then the interface (the end of the loop, Skip, a key; Start under reduced motion)
-_enter() { this._lgStop(); this._keyOff(); this.setState({ entered: true }); }
-_setLogoFn() {
-if (!this._setLogo) this._setLogo = (el) => {
-  if (!el) { this._lgStop(); this._lgCv = null; this._keyOff(); return; }
-  if (el === this._lgCv) return;
-  this._lgClock = 0;
-  this._lgPlay(el, { loop: false, onEnd: () => this._enter(), onCalm: () => this.setState({ lgCalm: true }) });
-  if (typeof window !== 'undefined' && window.addEventListener && !this._onKey) { this._onKey = () => this._enter(); window.addEventListener('keydown', this._onKey); } };
-return this._setLogo;
-}
+// ---- D-249 (V18.10): THE OPENING on one background, in ONE piece (these methods and opening() in the markup). One clock
+// (_seqS, seconds since the sequence began, or a pinned instant) drives the logo, the waves (their clock), the absorption
+// of the logo's last form into the wave, the word's fade, the page's fade and the rack of focus; with Motion off or reduced
+// motion the logo stands still and the module cross-fades in place of the flight and of the rack
+_seqS() { if (this._seqPin != null) return this._seqPin; const now = Date.now(); if (this._seqOrigin == null) this._seqOrigin = now; return (now - this._seqOrigin) / 1000; }
+_seqPoints() { const cv = this._lcv, bg = this._bgEl; if (!cv || !bg || !cv.getBoundingClientRect || !bg.getBoundingClientRect) return null;
+  const r = cv.getBoundingClientRect(), b = bg.getBoundingClientRect(), S = r.width; if (!(S > 0)) return null;
+  const D = this._lgD(), calm = this._lgCalm(), P = (Waves.palettes || {})[this._palNow || 'forest'] || {};
+  const p = calm ? this._lgStill(D) : this._lgAt(D, SEQ.T_ABS), q = calm ? p : this._lgAt(D, SEQ.T_ABS + 0.05), f = S / 100, rr = S / 520 * 1.6, out = [];
+  for (let i = 0; i < D.N; i++) { if (!(p.vis[i] > 0)) continue;
+    out.push({ x: r.left - b.left + p.x[i] * f, y: r.top - b.top + p.y[i] * f, r: rr * D.r[i] * p.sz[i], color: p.m[i] >= 0.5 ? P.accent : P.ink,
+      alpha: Math.max(D.o[i], p.tint[i] * 0.85) * p.vis[i], vx: (q.x[i] - p.x[i]) * f / 0.05, vy: (q.y[i] - p.y[i]) * f / 0.05 }); }
+  return { pts: out, cx: r.left - b.left + S / 2, cy: r.top - b.top + S / 2, S }; }
+// the background's sequence: the logo's region quiet (and under the word), the absorption, the sharp stage then the rack
+_seqMount() { const h = this._bg; if (!h || !this._lcv || (this.state || {}).entered) return; const P = this._seqPoints(); if (!P) return;
+  const q = [Waves.logoQuiet(P.cx, P.cy, P.S, P.pts.length)];
+  if (this._word && this._word.getBoundingClientRect) { const r = this._word.getBoundingClientRect(), bb = this._bgEl.getBoundingClientRect();
+    q.push({ x: r.left - bb.left + r.width / 2, y: r.top - bb.top + r.height / 2, r: r.width * 0.55 }); }
+  h.setQuiet(q); h.absorb(P.pts, { start: SEQ.T_ABS });
+  const pl = h.plan(); this._tPage = pl.end - SEQ.PAGE_LEAD; this._tDone = this._tPage + SEQ.PAGE_IN;
+  const pal = (Waves.palettes || {})[this._palNow || 'forest'] || {}, f = Waves.focusFor(!pal.dark, (this._bgEl && this._bgEl.clientWidth) || 1440);
+  h.setFocus({ blur: 0, veil: 0 }, 0, -1e9); h.setFocus(f, SEQ.FOCUS_MS, this._tPage); }
+_seqStart() { this._seqOn = true; this._seqOrigin = null; this._lgStillDrawn = null; if (this._bg) this._bg.setTime(this._seqPin != null ? this._seqPin : null);
+  if (typeof window !== 'undefined' && window.addEventListener && !this._onKey) { this._onKey = () => this._enter(); window.addEventListener('keydown', this._onKey); }
+  this._seqMount(); this._seqLoop(); }
+_seqLoop() { if (this._seqRaf || typeof requestAnimationFrame !== 'function') return;
+  const tick = () => { this._seqRaf = null; if (!this._seqOn) return; this._seqFrame(); if (this._seqOn && !(typeof document !== 'undefined' && document.hidden)) this._seqRaf = requestAnimationFrame(tick); };
+  this._seqTick = tick; this._seqRaf = requestAnimationFrame(tick);
+  if (!this._seqVis && typeof document !== 'undefined' && document.addEventListener) { this._seqVis = () => { if (!document.hidden && this._seqOn && !this._seqRaf) this._seqRaf = requestAnimationFrame(this._seqTick); };
+    document.addEventListener('visibilitychange', this._seqVis); } }
+_seqStop() { this._seqOn = false; if (this._seqRaf && typeof cancelAnimationFrame === 'function') cancelAnimationFrame(this._seqRaf); this._seqRaf = null;
+  if (this._seqVis && typeof document !== 'undefined' && document.removeEventListener) document.removeEventListener('visibilitychange', this._seqVis); this._seqVis = null; }
+// one frame of what the module does not draw: the logo until its points leave, the word, the page's fade
+_seqFrame() { const s = this._seqS(), calm = this._lgCalm(), mj = (u) => { u = u < 0 ? 0 : u > 1 ? 1 : u; return u * u * u * (10 - 15 * u + 6 * u * u); };
+  if (this._tPage == null) this._seqMount();
+  const tPage = this._tPage != null ? this._tPage : SEQ.T_ABS + 3;
+  if (this._lcv) { const show = s < SEQ.T_ABS; if (this._lcv.style) this._lcv.style.visibility = show ? 'visible' : 'hidden';
+    if (show) { const n = Math.round((this._lcv.clientWidth || 520) * ((typeof window !== 'undefined' && window.devicePixelRatio) || 1)); if (this._lcv.width !== n) { this._lcv.width = n; this._lcv.height = n; }
+      if (!calm || this._lgStillDrawn !== this._palNow) { this._lgDraw(this._lcv, calm ? 0 : s, calm); this._lgStillDrawn = calm ? this._palNow : null; } } }
+  if (this._word && this._word.style) this._word.style.opacity = String(1 - mj((s - SEQ.T_ABS) / SEQ.WORD));
+  if (s >= tPage) { const u = Math.round(10 * mj((s - tPage) / SEQ.PAGE_IN)) / 10, st = this.state || {};
+    if (u >= 1) { this._enter(); return; }
+    if (!st.seqPage || st.pageU !== u) this.setState({ seqPage: true, pageU: u }); } }
+// the page in use: the opening's overlay goes; the waves stay, blurred, on the same clock. Skip and a key end the sequence at once
+_enter() { const st = this.state || {}; if (!st.entered && this._seqPin == null) { const end = (this._tDone || SEQ.T_ABS + 4) + 0.05; this._seqOrigin = Date.now() - end * 1000; }
+  this._seqStop(); this._keyOff(); this.setState({ entered: true, seqPage: true, pageU: 1 }); }
+_setLogoFn() { if (!this._setLogo) this._setLogo = (el) => { if (el === this._lcv) return; this._lcv = el || null; if (el && !(this.state || {}).entered) this._seqStart(); else if (!el) this._seqStop(); };
+  return this._setLogo; }
+_setWordFn() { if (!this._setWordF) this._setWordF = (el) => { this._word = el || null; }; return this._setWordF; }
+// a still picture of the opening at instant t (screenshots and checks): the one clock pinned, the frame drawn
+_pinOpening(t) { this._seqPin = t; if (this._bg) this._bg.setTime(t); this._lgStillDrawn = null; if (t < (this._tDone || 99)) { this.setState({ entered: false }); } this._seqFrame(); return this._seqS(); }
+_replay() { this._seqStop(); this._seqOrigin = null; this._tPage = null; this._tDone = null; this._lcv = null; if (this._bg) this._bg.setTime(this._seqPin != null ? this._seqPin : null);
+  this.setState({ entered: false, seqPage: false, pageU: 0, setOpen: false, tour: null }); }
 renderVals() {
 if (!this._sp) this._init();
 this._tourMaps();
@@ -1557,7 +1624,7 @@ const rsStart = (k) => () => { const st = this.state || {}, dn = st.rsDone || {}
     else this.setState({ rsRun: { key: k, f } }); }, 150); };
 const rsItems = RS.map((q, i) => { const done = !!rsDone[q[0]], open = i === 0 || !!rsDone[RS[i - 1][0]], running = !!rsRun && rsRun.key === q[0];
   return { num: i + 1, label: q[1], id: q[2], desc: RDESC[q[0]], ex: this._ex(q[2]), exAria: 'Explain: ' + this._plain(q[1]), start: rsStart(q[0]), tour: 'rs-' + q[0],
-    state: done ? 'Done' : running ? 'Running' : open ? 'Not run' : 'Blocked: waits for ' + RS[i - 1][1].toLowerCase(),
+    state: done ? STN.done : running ? STN.running : open ? STN.notrun : STN.blocked + ': waits for ' + RS[i - 1][1].toLowerCase(),
     btn: 'Run', dis: done || running || !open || (!!rsRun && !running) ? 'true' : 'false',
     o: open ? 1 : 0.5, mark: done ? 'var(--accent)' : 'transparent' }; });
 let rpv = { on: false, text: '', eta: '', w: '0', stages: [], count: '', detail: '' };
@@ -1567,6 +1634,19 @@ if (rsRun) { const sub = RSUB[rsRun.key], f = rsRun.f, n = sub.length; let j = M
     w: (100 * f).toFixed(1), stages: sub.map((q, i) => ({ label: (i + 1) + ' ' + q[0], weight: i === j ? 600 : 400, o: i > j ? 0.55 : 1 })),
     count: 'part ' + (j + 1) + ' of ' + n + ' · ' + dn + ' of ' + tot + ' ' + RSUNIT[rsRun.key],
     detail: '[' + rsRun.key + '] ' + sub.map((q, i) => q[0].toLowerCase() + ': ' + (i < j ? q[1] + '/' + q[1] : i === j ? dn + '/' + q[1] : '0/' + q[1])).join('\n[' + rsRun.key + '] ') }; }
+
+// D-246 (U1, B): the run's progress is the kit's stepper (kit_stepper.js, kitStepper): one dot per sub-step, the three
+// stages as its groups, in run order; states by colour and fill (notrun, waiting, running, done); the elapsed time on the
+// running dot, the total under it. Painted into the ref setRunStep (_paintStepper) whenever this model changes.
+const rsSteps = []; let rsTotal = -1;
+RS.forEach((q, i) => { const sub = RSUB[q[0]], n = sub.length, done = !!rsDone[q[0]], run = !!rsRun && rsRun.key === q[0], dur = RDUR[q[0]] / 1000 / n;
+  const j = run ? Math.min(n - 1, Math.floor(rsRun.f * n)) : -1;
+  sub.forEach((x, k) => { const st = done || (run && k < j) ? 'done' : run && k === j ? 'running' : run ? 'waiting' : 'notrun';
+    rsSteps.push({ id: q[0] + '-' + k, name: x[0], group: q[0], groupName: q[1], state: st, duration: st === 'done' ? dur : undefined,
+      elapsed: st === 'running' ? Math.max(0, rsRun.f * RDUR[q[0]] / 1000 - k * dur) : undefined,
+      hover: st === 'notrun' && !done && i > 0 && !rsDone[RS[i - 1][0]] ? STN.notrun.toLowerCase() + ', waits for ' + RS[i - 1][1].toLowerCase() : undefined }); });
+  if (done) rsTotal = Math.max(0, rsTotal) + RDUR[q[0]] / 1000; else if (run) rsTotal = Math.max(0, rsTotal) + rsRun.f * RDUR[q[0]] / 1000; });
+this._rsModel = { steps: rsSteps, total: rsTotal, motion: s.motion !== false && !this._lgCalm() };
 
 // on a cluster: the folders on the cluster, the environments, the submission settings, and the file (config.py SCHEMA keys)
 const CL0 = syn ? { max_cores: SY.cluster.max_cores, driver: SY.cluster.driver.ncpus, tn: SY.cluster.trial.ncpus, tmem: SY.cluster.trial.mem, twall: SY.cluster.trial.walltime,
@@ -1632,8 +1712,8 @@ const CLCMD = { smoke: 'python3 hpc/pipeline/tests/test_smoke_pipeline.py   (and
   dry: 'python3 hpc/pipeline/pipeline.py run --config <project>.json --dry-run', full: 'python3 hpc/pipeline/pipeline.py submit --config <project>.json' };
 const clStages = RS.map((q, i) => { const done = !!clDone[q[0]], open = (i === 0 || !!clDone[RS[i - 1][0]]) && !clProbs.length;
   return { num: i + 1, label: q[1], id: q[2], desc: RDESC[q[0]], cmd: CLCMD[q[0]], ex: this._ex(q[2]), exAria: 'Explain: ' + this._plain(q[1]), tour: 'cs-' + q[0],
-    state: done ? 'Done' : open ? 'Not run: run it there, then mark it done' : clProbs.length ? 'Blocked: the settings have a problem' : 'Blocked: waits for ' + RS[i - 1][1].toLowerCase(),
-    btn: done ? 'Done' : 'Mark as done', dis: done || !open ? 'true' : 'false', o: open || done ? 1 : 0.5, mark: done ? 'var(--accent)' : 'transparent',
+    state: done ? STN.done : open ? STN.notrun + ': run it there, then mark it done' : clProbs.length ? STN.blocked + ': the settings have a problem' : STN.blocked + ': waits for ' + RS[i - 1][1].toLowerCase(),
+    btn: done ? STN.done : 'Mark as done', dis: done || !open ? 'true' : 'false', o: open || done ? 1 : 0.5, mark: done ? 'var(--accent)' : 'transparent',
     mark2: () => { const st = this.state || {}, dn = Object.assign({}, st.clDone || {}); if (dn[q[0]] || !open) return; dn[q[0]] = true; this.setState({ clDone: dn }); } }; });
 const copy = () => { if (clProbs.length) return; try { if (typeof navigator !== 'undefined' && navigator.clipboard) navigator.clipboard.writeText(clJson); } catch (e) {} this.setState({ copied: true }); };
 
@@ -1785,7 +1865,7 @@ const total = pi === 1 ? nWin * NNET : nWin, done = Math.min(total, Math.floor(p
 const net = Math.min(NNET, Math.floor(pin * NNET) + 1);
 const progStages = pst.map((x, i) => ({ label: (i + 1) + ' ' + x[0], weight: running && i === pi ? 600 : 400,
   color: !running || i < pi ? 'var(--muted)' : i === pi ? 'var(--ink)' : 'var(--muted)', o: running && i > pi ? 0.55 : 1 }));
-const progText = prog == null ? '' : running ? pst[pi][2] : 'Done';
+const progText = prog == null ? '' : running ? pst[pi][2] : STN.done;
 const progEta = prog == null ? '' : !running ? 'finished in ' + Math.round(DUR / 1000) + ' s'
   : pf < 0.04 ? 'estimating the time left' : 'about ' + secLeft + ' s left';
 const progCount = running ? 'step ' + (pi + 1) + ' of ' + pst.length + ' · ' + done + ' of ' + total
@@ -1964,7 +2044,7 @@ ST.results = !modelReady && inWf('run') ? ['blocked', 'The networks are trained 
   : ['todo', 'The networks are there: open the diagnostics' + (procReady ? ', the posteriors or the embeddings.' : '; the posteriors and the embeddings wait for a processed recording.')];
 ST.summary = modelReady ? ['todo', 'Ready: the networks, their results and the settings on one page, to export.'] : ['blocked', 'It gathers the results, which need the networks.', 'results'];
 // D-246 (U9): the states' names, one per state in every frame: Done, Flagged, Blocked, Not run
-const SWORD = { done: 'Done', attn: 'Flagged', blocked: 'Blocked', todo: 'Not run' };
+const SWORD = { done: STN.done, attn: STN.flagged, blocked: STN.blocked, todo: STN.notrun };
 // the marks (D-242, GD9): the state by COLOUR alone -- a filled disc in the state's colour, no glyph, no dash; the state's
 // name is in the hover and focus text of every mark. The colours are the palette's own (gen3.py state_colours)
 const BADGE = { done: ['var(--st-done)', 'var(--st-done-ink)'], attn: ['var(--st-attn)', 'var(--st-attn-ink)'], blocked: ['var(--st-blocked)', 'var(--st-blocked-ink)'],
@@ -2017,7 +2097,7 @@ const resCards = RES.map((q, j) => { const st = SUB.results[j][1], b = BADGE[st]
   const waits = st !== 'blocked' ? '' : !modelReady ? 'Waits for the networks: ' + (inWf('run') ? 'the Run step’s whole chain.' : 'choose the model file above.')
     : !inWf('proc') ? 'Waits for a processed recording: this workflow has no Processing step.' : 'Waits for the Processing step.';
   return { name: q[0], icon: ICON[q[1]], href: q[2], line: q[3], st, word: SWORD[st], waits, waitsOn: !!waits, open: st !== 'blocked', tour: 'res-' + q[1],
-    bBg: b[0], bFg: b[1], iconOn: false, o: st === 'blocked' ? 0.62 : 1 }; });
+    bBg: b[0], bFg: b[1], iconOn: false, o: st === 'blocked' ? 0.62 : 1, setMark: this._stMark('res-' + q[1], st, waits) }; });
 // the dots of a hovered or focused step (V16.1): each large enough to hold its icon (DOT px, the icon ICO px inside), on the
 // GROWN circle's outline (radius RAD x the growth), equally spaced from the top, clockwise; the state by the dot's colour
 // alone, the icon in the ink that contrasts with it
@@ -2186,8 +2266,12 @@ const INFO = { sources: 'A source is a folder (or a file) of recordings or simul
 const infoBtn = (id) => ({ id: 'info-' + id, on: xpOn, open: s.inf === id, exp: s.inf === id ? 'true' : 'false', text: INFO[id], toggle: () => this.setState({ inf: (this.state || {}).inf === id ? null : id }) });
 const out = {
   // the first page (the logo alone) and the interface
-  splashOn: !s.entered, appOn: !!s.entered, setLogo: this._setLogoFn(), skip: (ev) => { if (ev && ev.stopPropagation) ev.stopPropagation(); this._enter(); },
-  startD: s.lgCalm ? 'inline-flex' : 'none', skipD: s.lgCalm ? 'none' : 'inline-flex', replay: () => { this._lgClock = 0; this.setState({ entered: false, setOpen: false, lgCalm: false }); },
+  // the opening (D-249, V18.10): its overlay until the page is in use; the page mounted from its fade's start
+  splashOn: !s.entered, skipVis: s.seqPage ? 'hidden' : 'visible', appOn: !!(s.entered || s.seqPage), pageO: s.entered ? 1 : (s.pageU || 0), pagePE: s.entered || (s.pageU || 0) > 0.5 ? 'auto' : 'none',
+  setLogo: this._setLogoFn(), setWord: this._setWordFn(), skip: (ev) => { if (ev && ev.stopPropagation) ev.stopPropagation(); this._enter(); },
+  replay: () => this._replay(), wvar: s.wvar === 'B' ? 'B' : 'A',
+  wvars: [['A', 'Full colour'], ['B', 'Paler']].map((q) => ({ label: q[1], id: 'settings-opening-' + q[0], checked: (s.wvar === 'B' ? 'B' : 'A') === q[0] ? 'true' : 'false', chk: (s.wvar === 'B' ? 'B' : 'A') === q[0] ? 1 : 0,
+    pick: () => this.setState({ wvar: q[0] }) })),
   // the explanations (shared/explain_rt.js explainFor at the current layer) in the inspector
   ex: this._exAll(), exOn: !!s.ex, exX: s.ex ? '0%' : '108%', exVis: s.ex ? 'visible' : 'hidden', exO: s.ex ? 1 : 0, exHidden: s.ex ? 'false' : 'true', closeEx: () => this.setState({ ex: null }),
   exName: exv.name, exNameSegs: this._segs(exv.name), exNamePlain: this._plain(exv.name), exUnit: exv.unit ? 'unit: ' + exv.unit : '', exLayer: layer.charAt(0).toUpperCase() + layer.slice(1) + ' level of detail',
@@ -2205,8 +2289,8 @@ const out = {
   routes: [['local', 'This computer', 'the tool runs every step here and shows its progress'], ['cluster', 'The HPC', 'a cluster with the package installed: the tool writes the project file']]
     .map((q) => ({ label: q[1], desc: q[2], mark: route === q[0] ? 'var(--accent)' : 'transparent', pressed: route === q[0] ? 'true' : 'false', tour: 'route-' + q[0],
       pick: () => this.setState({ route: q[0] }) })),
-  rsItems, rpOn: rpv.on, rpText: rpv.text, rpEta: rpv.eta, rpW: rpv.w, rpStages: rpv.stages, rpCount: rpv.count, rpDetail: rpv.detail,
-  dRpStd: lvlR >= 1 ? 'flex' : 'none', dRpExp: lvlR >= 2 ? 'block' : 'none', rsAll: !!(rsDone.smoke && rsDone.dry && rsDone.full),
+  rsItems, rpOn: rpv.on, rpText: rpv.text, setRunStep: this._setRunStepFn(),
+  rsAll: !!(rsDone.smoke && rsDone.dry && rsDone.full),
   localNote: lvlR >= 2 ? 'Running the steps on this computer through the tool is proposed: today the sequencer submits to a PBS cluster only. The progress here is simulated; nothing runs.'
     : 'The progress here is simulated; nothing runs.',
   clRows, clFolders, clProbs: clProbs.map((t) => ({ t })), clOk: !clProbs.length, clBad: clProbs.length > 0, clJson, clStages, copy, copyLabel: s.copied ? 'Copied' : 'Copy',
@@ -2293,7 +2377,7 @@ const out = {
   spanText: syn ? 'cohort ' + coh.name + ': ' + coh.wells + ' wells, ' + coh.per_well + ' windows of ' + SY.T_win + ' s each'
     : hasSel ? f1(s0) + ' s to ' + f1(s1) + ' s' : 'the whole recording, 0 to ' + Math.round(T) + ' s',
   windowsText: nWin + ' windows', spanHint: syn ? 'every window of the cohort; a span on the illustrative raster does not apply' : 'drag on the raster to change the span',
-  run, resO: s.ran ? 1 : 0, resY: s.ran ? 0 : 14, hintO: s.ran || running ? 0 : 1, runLabel: running ? 'Running' : 'Run',
+  run, resO: s.ran ? 1 : 0, resY: s.ran ? 0 : 14, hintO: s.ran || running ? 0 : 1, runLabel: running ? STN.running : 'Run',
   dProg: shown('run') && prog != null ? 'flex' : 'none', dProgStd: lvl >= 1 ? 'flex' : 'none', dProgExp: lvl >= 2 ? 'block' : 'none',
   progText, progEta, progW: (100 * pf).toFixed(1), progStages, progCount, progDetail, topO: running ? 1 : 0,
   cfgItems, dCfgBtn: !big && cfgList.length ? 'block' : 'none', openCfg: () => this.setState({ cfg: true, info: null }),
@@ -2455,7 +2539,7 @@ _tourStart(id) { this.setState({ tour: { id: id, i: 0 }, tourList: false, setOpe
 _setRootFn() {
 if (!this._setRoot) this._setRoot = (el) => {
   if (this._root && this._onResize && typeof window !== 'undefined' && window.removeEventListener) window.removeEventListener('resize', this._onResize);
-  this._root = el;
+  this._root = el; if (el) el.__cmp = this;   // for the screenshots: the opening pinned at an instant (_pinOpening)
   if (el && typeof window !== 'undefined' && window.addEventListener) { this._onResize = () => { if ((this.state || {}).vw !== window.innerWidth) this.setState({ vw: window.innerWidth }); this._tourMeasure(); }; window.addEventListener('resize', this._onResize); }
   if (!el) this._tourStop();
 };
@@ -2495,20 +2579,34 @@ _tourLoop() { if (this._tlRaf || typeof window === 'undefined' || !window.reques
 // reduced motion and while the page is hidden); it pauses while a window covers the page whole (a dialog, the layouts editor)
 _bgFn() { if (!this._bgF) this._bgF = (el) => { if (el === this._bgEl) return; if (this._bg) { this._bg.destroy(); this._bg = null; } if (this._bgEl) this._bgEl.__waves = null;
     this._bgEl = el || null; this._bgPaused = false;
-    if (el) { const st = this._bgState(); this._bg = Waves.mount(el, { palette: st.palette, ground: 'page', motion: st.motion });
+    if (el) { const st = this._bgState(); this._bg = Waves.mount(el, { palette: st.palette, ground: 'page', version: st.version, motion: st.motion, clock: () => this._seqS() });
+      if (!(this.state || {}).entered) { this._seqMount(); } else this._bg.setFocus(Waves.focusFor(!((Waves.palettes || {})[st.palette] || {}).dark, el.clientWidth || 1440), 0, -1e9);
       if (st.covered) { this._bg.pause(true); this._bgPaused = true; } el.__waves = this._bg; this._bgPrev = st;
-      if (!this._bgOn && typeof window !== 'undefined' && window.addEventListener) { this._bgOn = true; this._bgResize = () => { if (this._bg) this._bg.resize(); }; window.addEventListener('resize', this._bgResize); } } };
+      if (!this._bgOn && typeof window !== 'undefined' && window.addEventListener) { this._bgOn = true; this._bgResize = () => { if (this._bg) { this._bg.resize(); if (!(this.state || {}).entered) { this._tPage = null; this._seqMount(); } } }; window.addEventListener('resize', this._bgResize); } } };
   return this._bgF; }
-_bgState() { const s = this.state || {}; return { palette: this._palNow || s.pal || this.props.palette || 'forest', motion: s.motion !== false, covered: !!(s.dlg || s.layoutOpen) }; }
-_bgOff() { if (this._bg) { this._bg.destroy(); this._bg = null; } if (this._bgEl) this._bgEl.__waves = null; this._bgEl = null;
+_bgState() { const s = this.state || {}; return { palette: this._palNow || s.pal || this.props.palette || 'forest', version: s.wvar === 'B' ? 'B' : 'A', motion: s.motion !== false, covered: !!(s.dlg || s.layoutOpen) }; }
+_bgOff() { this._seqStop(); if (this._bg) { this._bg.destroy(); this._bg = null; } if (this._bgEl) this._bgEl.__waves = null; this._bgEl = null;
   if (this._bgOn && typeof window !== 'undefined' && window.removeEventListener) window.removeEventListener('resize', this._bgResize); this._bgOn = false; }
 _bgSync() { if (!this._bg) return; const st = this._bgState(), o = this._bgPrev || {}; this._bgPrev = st;
-  if (st.palette !== o.palette) this._bg.setPalette(st.palette); if (st.motion !== o.motion) this._bg.setMotion(st.motion);
+  if (st.palette !== o.palette) { this._bg.setPalette(st.palette); const s = this.state || {}, dark = !!((Waves.palettes || {})[st.palette] || {}).dark;
+    if (s.entered) this._bg.setFocus(Waves.focusFor(!dark, (this._bgEl && this._bgEl.clientWidth) || 1440), 0, -1e9); else { this._tPage = null; this._seqMount(); } }
+  if (st.version !== o.version) this._bg.setVersion(st.version); if (st.motion !== o.motion) this._bg.setMotion(st.motion);
   if (st.covered !== o.covered) { this._bg.pause(st.covered); this._bgPaused = st.covered; } }
+// the kit's stepper in the Run step: kitStepper builds its DOM into the ref; painted again only when the model changed
+_setRunStepFn() { if (!this._rsF) this._rsF = (el) => { this._rsEl = el || null; this._rsKey = null; this._paintStepper(); }; return this._rsF; }
+_paintStepper() { const el = this._rsEl, m = this._rsModel; if (!el || !m || typeof kitStepper !== 'function') return;
+  const k = JSON.stringify(m); if (k === this._rsKey) return; this._rsKey = k;
+  kitStepper(el, { steps: m.steps, total: m.total, motion: m.motion, label: 'The run\u2019s steps' }); }
+// ruling of 2026-12-12 (1): a status mark standing alone beside a name (a results card) is the kit's kitStatusIcon, the
+// state's name from names.json; the dots of steps and substeps keep their state by colour and fill alone (GD9)
+_stMark(id, st, reason) { const K = { done: 'done', attn: 'flagged', blocked: 'blocked', todo: 'notrun' }[st] || 'notrun', key = id + '|' + K + '|' + (reason || '');
+  this._stM = this._stM || {}; if (!this._stM[key]) this._stM[key] = (el) => { if (!el || typeof kitStatusIcon !== 'function') return; el.innerHTML = '';
+    el.appendChild(kitStatusIcon(el, K, { reason: reason || '' })); }; return this._stM[key]; }
 componentDidMount() { this._tourMeasure(); }
 componentDidUpdate() {
 const s = this.state || {};
 this._bgSync();
+this._paintStepper();
 this._setKeys();
 const k = s.tour ? [s.tour.id, s.tour.i, s.stage, s.dlg || '', !!s.pjOpen, s.proj === null, JSON.stringify(s.srcs || null).length, JSON.stringify(s.sum || null), JSON.stringify(s.sets || null).length, s.layer, s.wf, !!s.setOpen, !!s.cfg, s.info, !!s.layoutOpen, s.layStage, (s.path || []).length, !!s.ran, s.ex || '', !!s.pf, s.route || '', !!s.rsRun, JSON.stringify(s.rsDone || {}), JSON.stringify(s.cl || {}), !!s.pfile, s.xp !== false, s.motion !== false, s.hov || '', s.archEx || ''].join('|') : '';
 if (k === this._stepKey) return;
@@ -2692,18 +2790,20 @@ def interactive(pal):
           .replace("__TOUR_METHODS__", TOUR_METHODS.strip()).replace("__NAMES__", json.dumps(NAMES, separators=(",", ":")))
           .replace("__SYNTH__", json.dumps(SYNTH, separators=(",", ":"))).replace("__LOGO__", json.dumps(LOGO, separators=(",", ":")))
           .replace("__EXIDS__", json.dumps(EXIDS["groups"], separators=(",", ":")))
-          .replace("__ANIM__", json.dumps(anim_data(), separators=(",", ":"))).replace("__SUBTAB__", json.dumps([[a, b, c] for a, b, c, _ in SUBICON_TABLE], separators=(",", ":"), ensure_ascii=True))
+          .replace("/*WAVES*/", waves_js()).replace("/*PROJECT*/", project_json()).replace("__ANIM__", json.dumps(anim_data(), separators=(",", ":"))).replace("__SUBTAB__", json.dumps([[a, b, c] for a, b, c, _ in SUBICON_TABLE], separators=(",", ":"), ensure_ascii=True))
           .replace("/*SPACE*/", _slice(_read(os.path.join(BUILDER, "space.js")), "function builderSpace("))
-          .replace("/*TOUR_RT*/", _slice(_read(os.path.join(PROTO, "shared", "tour_rt.js")), "function tourList("))
+          .replace("/*KITPARTS*/", kit_build_mod().parts_js()).replace("/*MAIN_TOUR_RT*/", _slice(_read(os.path.join(PROTO, "shared", "tour_rt.js")), "function tourList("))
           .replace("/*EXPLAIN_RT*/", _slice(_read(os.path.join(PROTO, "shared", "explain_rt.js")), "function explainFor("))
           .replace("/*EXPLAIN_DB*/", json.dumps(explain_db(), separators=(",", ":"), ensure_ascii=False))
           .replace("/*TOURS*/", json.dumps(json.loads(_read(TOURS_PATH)), separators=(",", ":"), ensure_ascii=False)))
-    for tok in ("/*SPACE*/", "/*TOUR_RT*/", "/*EXPLAIN_RT*/", "/*EXPLAIN_DB*/", "/*TOURS*/", "__SPIKES__", "__MEMBER__", "__T__", "__LOGO_METHODS__", "__PAL__",
-                "__TOKENS__", "__ICONS__", "__PREV__", "__TOUR_METHODS__", "__NAMES__", "__SYNTH__", "__LOGO__", "__EXIDS__", "__ANIM__", "__SUBTAB__"):
+    for tok in ("/*SPACE*/", "/*MAIN_TOUR_RT*/", "/*EXPLAIN_RT*/", "/*EXPLAIN_DB*/", "/*TOURS*/", "__SPIKES__", "__MEMBER__", "__T__", "__LOGO_METHODS__", "__PAL__",
+                "__TOKENS__", "__ICONS__", "__PREV__", "__TOUR_METHODS__", "__NAMES__", "__SYNTH__", "__LOGO__", "__EXIDS__", "__ANIM__", "__SUBTAB__", "/*WAVES*/", "/*PROJECT*/", "/*KITPARTS*/"):
         assert tok not in js, "a placeholder is left: " + tok
     assert "{{" not in js and "</script" not in js, "the logic holds a hole or a script end"
     dflt = G.PALETTES[pal]
     extra_css = "\n".join([
+        # the kit's classes for its parts (kit_build.parts_css()): first, so that the page's own rules below win
+        kit_build_mod().parts_css(),
         ".viewer{--ground:%s;--surface:%s;--line:%s;--ink:%s;--muted:%s;--accent:%s;--on-accent:%s;--flag:%s;--mark:%s;"
         "transition:background-color .4s ease,color .4s ease}" % (dflt["ground"], dflt["surface"], dflt["line"], dflt["ink"],
                                                                   dflt["muted"], dflt["accent"], dflt["on_accent"], dflt["flag"], dflt["mark"]),
@@ -2711,6 +2811,9 @@ def interactive(pal):
         # D-242 (GD9): the four states' colours and the ink of an icon on them, per palette (state_colours)
         "\n".join(".viewer.pal-%s,.pal-%s{%s}" % (k, k, "".join("--st-%s:%s;--st-%s-ink:%s;" % (s_, STCOL[k][s_][0], s_, STCOL[k][s_][1]) for s_ in ("done", "attn", "blocked", "todo")))
                   for k in G.ORDER),
+        # D-249 (V18.10): text on the page stands on the blurred waves; its muted ink is moved 40 % toward the ink so
+        # that the worst pixel behind it keeps 4.5 : 1 (measured with h.contrast); windows and menus are opaque anyway
+        "\n".join(".viewer.pal-%s [data-role=page]{--muted:%s}" % (k, _mix_hex(G.PALETTES[k]["muted"], G.PALETTES[k]["ink"], 0.6)) for k in G.ORDER),
         ".ns{vector-effect:non-scaling-stroke}",
         ".zoom{transition:left .5s cubic-bezier(.2,.7,.2,1),width .5s cubic-bezier(.2,.7,.2,1)}",
         ".fade{transition:opacity .45s ease,transform .45s ease}",
@@ -2835,6 +2938,9 @@ def interactive(pal):
             '<span style="flex: 1 1 auto">{{ p.label }}</span></button></sc-for></div>'
             # D-246 (U3): the page's own extras, ONE last section named after the page; "Data shown" has moved to the project menu
             + '<div style="height: 1px; margin: 6px 10px; background: var(--line)"></div>' + mlabel("Front page")
+            + '<div role="radiogroup" aria-label="The opening\u2019s waves" data-tour="settings-opening" style="display: flex; flex-direction: column"><sc-for list="{{ wvars }}" as="wv" hint-placeholder-count="2">'
+            '<button type="button" role="radio" id="{{ wv.id }}" aria-checked="{{ wv.checked }}" onClick="{{ wv.pick }}" class="ib" style="' + rowbtn + '; border-radius: 22px">'
+            + '<svg aria-hidden="true" viewBox="0 0 12 12" style="flex: none; width: 14px; height: 14px; margin-left: 12px; display: block; opacity: {{ wv.chk }}"><path d="M2.5 6.4l2.3 2.3 4.7-5.2" fill="none" stroke="var(--accent)" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>' + '<span style="flex: 1 1 auto">Opening: {{ wv.label }}</span></button></sc-for></div>'
             + '<button type="button" data-tour="menu-layouts" onClick="{{ openLayout }}" class="ib" style="' + rowbtn + '; border-radius: 22px; padding-left: 14px">Edit the layouts of the steps</button>'
             + '<button type="button" data-tour="menu-logo" onClick="{{ replay }}" class="ib" style="' + rowbtn + '; border-radius: 22px; padding-left: 14px">Play the opening logo again</button>'
             + '</div></sc-if>')
@@ -3338,7 +3444,7 @@ def interactive(pal):
                '<path d="{{ rc.icon }}" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg></span>'
                '<span style="font-size: 18px; font-weight: 600">{{ rc.name }}</span></span>'
                '<span style="font-size: 14px; line-height: 1.5">{{ rc.line }}</span>'
-               '<span style="display: flex; align-items: center; gap: 8px; font-size: 13px">' + minimark("rc", "12px") + '<span>{{ rc.word }}</span></span>'
+               '<span style="display: flex; align-items: center; gap: 6px; font-size: 13px"><span ref="{{ rc.setMark }}" data-mark="{{ rc.st }}" class="kt-tokens" style="display: inline-flex"></span><span>{{ rc.word }}</span></span>'
                '<sc-if value="{{ rc.waitsOn }}" hint-placeholder-val="{{ false }}"><span style="font-size: 13px; color: var(--muted)">{{ rc.waits }}</span></sc-if>'
                '<sc-if value="{{ rc.open }}" hint-placeholder-val="{{ true }}"><span><a href="{{ rc.href }}" class="ib" style="display: inline-flex; align-items: center; min-height: 44px; '
                'padding: 10px 20px; box-sizing: border-box; font-size: 14px; font-family: ' + G.SANS + '; border-radius: 22px; text-decoration: none; color: var(--ink); '
@@ -3373,17 +3479,9 @@ def interactive(pal):
     # "rpv" of the JS, under "the Run step (D-206)"): it will be replaced, whole, by the kit's stepper (kit_stepper)
     def run_progress():
         return progbox_markup
-    progbox_markup = ('<sc-if value="{{ rpOn }}" hint-placeholder-val="{{ false }}"><div role="status" data-tour="rs-progress" aria-live="polite" style="display: flex; flex-direction: column; gap: 8px; '
-               'padding: 12px 0">'
-               '<div style="display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 24px"><p style="margin: 0; font-size: 15px; font-weight: 600">{{ rpText }}</p>'
-               '<div style="flex-grow: 1"></div><p style="margin: 0; font-size: 13px; color: var(--muted)">{{ rpEta }}</p></div>'
-               '<div style="height: 4px; border-radius: 2px; background: var(--line); overflow: hidden"><div style="height: 100%; width: {{ rpW }}%; background: var(--accent); '
-               'transition: width .2s linear"></div></div>'
-               '<div style="display: {{ dRpStd }}; flex-wrap: wrap; align-items: baseline; gap: 4px 22px; font-size: 13px">'
-               '<sc-for list="{{ rpStages }}" as="rq" hint-placeholder-count="4"><span style="font-weight: {{ rq.weight }}; opacity: {{ rq.o }}">{{ rq.label }}</span></sc-for>'
-               '<div style="flex-grow: 1"></div><span style="color: var(--muted)">{{ rpCount }}</span></div>'
-               '<pre style="display: {{ dRpExp }}; margin: 0; font-family: ' + G.MONO + '; font-size: 12px; line-height: 1.7; color: var(--muted); white-space: pre-wrap">{{ rpDetail }}</pre>'
-               '</div></sc-if>')
+    progbox_markup = ('<div data-tour="rs-progress" style="display: flex; flex-direction: column; gap: 4px; padding: 12px 0">'
+                      '<p role="status" aria-live="polite" style="margin: 0; min-height: 18px; font-size: 13px; color: var(--muted)">{{ rpText }}</p>'
+                      '<div ref="{{ setRunStep }}" class="kt-tokens" style="max-width: 420px"></div></div>')
     def stage_row(v, extra, btn):
         return ('<div data-tour="{{ %s.tour }}" data-param="{{ %s.id }}" style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding: 12px 0; border-top: 1px solid var(--line); opacity: {{ %s.o }}">'
                 '<span aria-hidden="true" class="dot" style="flex: none; width: 26px; height: 26px; border-radius: 50%%; border: 1.5px solid var(--accent); background: {{ %s.mark }}; '
@@ -3647,24 +3745,26 @@ def interactive(pal):
     # whole by the sequence of V18 (loading on the sharp waves, the logo absorbed, the page racking to blur)
     def opening():
         return splash
-    splash = ('<sc-if value="{{ splashOn }}" hint-placeholder-val="{{ true }}"><div class="viewer {{ palClass }}" style="position: relative; box-sizing: border-box; '
-              'min-height: 100vh; padding: 40px 24px; font-family: ' + G.SANS + '; background: var(--ground); color: var(--ink); display: flex; flex-direction: column; '
-              'align-items: center; justify-content: center; gap: 18px">' + logo_canvas(520, "setLogo")
-              + '<div style="font-size: 40px; font-weight: 600; letter-spacing: -0.02em">sbitool</div>'
-              '<div style="position: absolute; top: 20px; right: 24px; display: flex; gap: 8px">'
-              '<button type="button" onClick="{{ skip }}" class="ib" style="display: {{ skipD }}; min-height: 44px; padding: 0 18px; border: 1px solid var(--line); border-radius: 22px; '
-              'background: transparent; color: var(--muted); font-family: ' + G.SANS + '; font-size: 13px; cursor: pointer">Skip</button>'
-              '<button type="button" onClick="{{ skip }}" class="ib" style="display: {{ startD }}; min-height: 44px; padding: 0 22px; border: 1px solid var(--accent); border-radius: 22px; '
-              'background: var(--accent); color: var(--on-accent); font-family: ' + G.SANS + '; font-size: 14px; cursor: pointer">Start</button></div></div></sc-if>')
-    body = (opening() + '<sc-if value="{{ appOn }}" hint-placeholder-val="{{ true }}"><div class="viewer {{ palClass }}" ref="{{ setRoot }}" style="position: relative; overflow: clip; font-family: %s; background: var(--ground); color: var(--ink); min-height: 100vh">'
-            # D-249 (V18): the waves behind everything, at the page's size (hidden while the module is a stub)
-            '<canvas id="page-bg" ref="{{ setPageBg }}" aria-hidden="true" data-stub="{{ bgStub }}" style="position: fixed; left: 0; top: 0; width: 100vw; height: 100vh; z-index: 0; '
-            'pointer-events: none; display: {{ bgD }}"></canvas><div style="position: relative; z-index: 1">'
+    splash = ('<sc-if value="{{ splashOn }}" hint-placeholder-val="{{ true }}"><div data-role="opening" style="position: fixed; inset: 0; z-index: 50; box-sizing: border-box; '
+              'padding: 40px 24px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; pointer-events: none">'
+              + logo_canvas(520, "setLogo")
+              + '<div ref="{{ setWord }}" style="font-size: 40px; font-weight: 600; letter-spacing: -0.02em">sbitool</div>'
+              '<div style="position: absolute; top: 20px; right: 24px; display: flex; gap: 8px; pointer-events: auto; visibility: {{ skipVis }}">'
+              '<button type="button" onClick="{{ skip }}" class="ib" style="min-height: 44px; padding: 0 18px; border: 1px solid var(--line); border-radius: 22px; '
+              'background: var(--ground); color: var(--muted); font-family: ' + G.SANS + '; font-size: 13px; cursor: pointer">Skip</button></div></div></sc-if>')
+    # D-249 (V18): ONE root and ONE background canvas from the first frame of the opening to the page in use; the page is
+    # mounted from its fade's start and fades in under the opening's overlay, which goes when the page is in use
+    body = ('<div class="viewer {{ palClass }}" ref="{{ setRoot }}" style="position: relative; overflow: clip; font-family: %s; background: var(--ground); color: var(--ink); min-height: 100vh">'
+            '<canvas id="page-bg" ref="{{ setPageBg }}" aria-hidden="true" style="position: fixed; left: 0; top: 0; width: 100vw; height: 100vh; z-index: 0; '
+            'pointer-events: none; display: block"></canvas>'
+            '<sc-if value="{{ appOn }}" hint-placeholder-val="{{ true }}"><div data-role="page" style="position: relative; z-index: 1; opacity: {{ pageO }}; pointer-events: {{ pagePE }}; '
+            'transition: opacity .12s linear">'
             '%s%s%s<sc-if value="{{ projOn }}" hint-placeholder-val="{{ true }}"><main style="padding: {{ mainPad }}; max-width: 1240px; margin: 0 auto; box-sizing: border-box; display: flex; flex-direction: column; gap: 28px">'
-            '%s<div style="order: {{ oRow }}; display: flex; flex-wrap: wrap; gap: 36px 56px">%s%s</div>%s%s%s%s%s%s%s%s</main></sc-if></div></div></sc-if>'
+            '%s<div style="order: {{ oRow }}; display: flex; flex-wrap: wrap; gap: 36px 56px">%s%s</div>%s%s%s%s%s%s%s%s</main></sc-if></div></sc-if>'
             % (G.SANS, header, menu + wfmenu + pjmenu + tours + inspector + pfpanel + sheet + layoutwin + newdlg + opendlg + ring + coach,
                '<sc-if value="{{ projOn }}" hint-placeholder-val="{{ true }}">' + flowbar + topbar + '</sc-if>' + noproj, "", "", "", proc, results, "", "", "", "", "",
-               summary + job + arch + route))
+               summary + job + arch + route)
+            + opening() + '</div>')
     props = json.dumps({"palette": {"editor": "enum", "options": list(G.ORDER), "default": pal},
                         "layer": {"editor": "enum", "options": ["guided", "standard", "expert", "author"], "default": "guided"},
                         "$preview": {"width": 1360, "height": 1360}})

@@ -59,3 +59,8 @@ for L in ('guided', 'standard', 'expert', 'author'):
     json.dump({'frame': FRAME, 'sizes': ['1440x900', '1280x800', '1100x760'], 'props': {'layer': L}, 'steps': layer_steps(L, L in ('expert', 'author'))}, open(HERE + 'sc_%s.json' % L, 'w'), indent=1)
 json.dump({'frame': FRAME, 'sizes': ['1440x900'], 'props': {'layer': 'expert'}, 'steps': layer_steps('expert', True)}, open(HERE + 'sc_walk.json', 'w'), indent=1)
 print('written', HERE)
+
+# the colours round: rest, a real run by click, then the four palettes (Standard, 1440 x 900)
+COLOURS = [S('rest'), S('ran', click='tour:run-go', waitMax=20000)] + \
+    [S('pal-' + q, eval="%s.setState({pal:'%s'})" % (I, q)) for q in ('forest', 'teal', 'rose', 'olive')]
+json.dump({'frame': FRAME, 'sizes': ['1440x900'], 'props': {'layer': 'standard'}, 'steps': COLOURS}, open(HERE + 'sc_colours.json', 'w'), indent=1)

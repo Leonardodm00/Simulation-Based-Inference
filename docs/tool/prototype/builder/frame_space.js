@@ -126,7 +126,9 @@ _round(a, v) {
   return Number((Math.round(v / st) * st).toFixed(dec));
 }
 _dom(a) { return a.logUI ? [Math.pow(10, a.ui[0]), Math.pow(10, a.ui[1])] : [a.ui[0], a.ui[1]]; }   // the allowed interval
-_fmtV(a, v) {
+_fx() { if (!this._FX) this._FX = kitDraw().fmtx; return this._FX; }   // the kit's ONE formatter (U7): the true minus
+_fmtV(a, v) { return this._fx().minus(this._fmtV0(a, v)); }
+_fmtV0(a, v) {
   if (typeof v === 'string') return v;
   if (a.kind === 'cat') { var l = (a.levels || []).filter(function (x) { return x[0] === v; })[0]; return l ? l[1] : String(v); }
   if (a.kind === 'int') return String(Math.round(v));

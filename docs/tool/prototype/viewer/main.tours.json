@@ -1060,12 +1060,12 @@
     },
     {
      "target": "rs-progress",
-     "title": "The log",
+     "title": "The run's record",
      "text": {
-      "guided": "Every part has its line.",
-      "standard": "The lines count what each part has done.",
-      "expert": "One line per part: done / total.",
-      "author": "The log is what a run prints."
+      "guided": "A finished part keeps its filled dot.",
+      "standard": "Point at a dot: its name, its state and how long it took.",
+      "expert": "Each dot's label holds the part's state and its time; the total is under the list.",
+      "author": "The same record feeds every level of detail."
      }
     },
     {
@@ -1616,6 +1616,16 @@
       "standard": "The logo takes, in turn, the forms of the analysis: the probe, its spikes, the encoder and the flow, the posterior; then it returns to the probe.",
       "expert": "Four forms of one cloud of points; each point keeps its place from one form to the next by an optimal assignment, and moves with a minimum-jerk profile. In the encoder and the flow the neutral points draw the network and hold still, while the coloured points pass through it together, stage by stage, a forward pass, and are projected out of its output side into the posterior; the view pans to follow them, so the posterior ends at the centre, while the network slides away and fades out; then the rest of the posterior fades in where it stands, densest region first. Illustrative: nothing in the logo is computed from data.",
       "author": "The logo has no controls: it plays once and the interface opens, or Skip opens it at once. With reduced motion the logo is still, the network shown with its coloured points placed along their path, and Start opens the interface."
+     }
+    },
+    {
+     "target": "settings-opening",
+     "title": "The opening's waves",
+     "text": {
+      "guided": "The opening draws the logo over waves: in full colour, or paler.",
+      "standard": "The choice is kept for the next opening; Play the opening logo again shows it now.",
+      "expert": "The two variants differ in the waves' colour only (A full colour, B paler).",
+      "author": "Both are built for you to choose between."
      }
     },
     {
