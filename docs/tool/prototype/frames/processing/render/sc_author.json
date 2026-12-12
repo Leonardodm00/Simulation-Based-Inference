@@ -302,16 +302,60 @@
    "eval": "window.__dc.inst.setState({explain: true})"
   },
   {
-   "name": "explanations",
+   "click": "tour:params-raster"
+  },
+  {
+   "name": "explanation-open",
    "screenshot": true,
    "audit": true,
-   "click": "tour:params-raster"
+   "click": "tour:explain-par-detect_threshold"
+  },
+  {
+   "key": "Escape"
   },
   {
    "key": "Escape"
   },
   {
    "eval": "window.__dc.inst.setState({explain: false})"
+  },
+  {
+   "click": "tour:preset-overview",
+   "wait": 1500
+  },
+  {
+   "eval": "window.__dc.inst.kitHover(null)"
+  },
+  {
+   "name": "pal-forest",
+   "screenshot": true,
+   "audit": true,
+   "eval": "window.__dc.inst.setState({pal:'forest'})",
+   "wait": 1200
+  },
+  {
+   "name": "pal-teal",
+   "screenshot": true,
+   "audit": true,
+   "eval": "window.__dc.inst.setState({pal:'teal'})",
+   "wait": 1200
+  },
+  {
+   "name": "pal-rose",
+   "screenshot": true,
+   "audit": true,
+   "eval": "window.__dc.inst.setState({pal:'rose'})",
+   "wait": 1200
+  },
+  {
+   "name": "pal-olive",
+   "screenshot": true,
+   "audit": true,
+   "eval": "window.__dc.inst.setState({pal:'olive'})",
+   "wait": 1200
+  },
+  {
+   "eval": "window.__dc.inst.setState({pal:null})"
   },
   {
    "name": "trains",

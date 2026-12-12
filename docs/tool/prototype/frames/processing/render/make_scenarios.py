@@ -58,7 +58,11 @@ common = [
     S('split-after', eval="%s.setState({dragKey:null})" % I),
     S('settings', click='tour:settings-open'), esc(),
     S('layouts', click='tour:layouts-open'), esc(),
-    {'eval': "%s.setState({explain: true})" % I}, S('explanations', click='tour:params-raster'), esc(), {'eval': "%s.setState({explain: false})" % I},
+    {'eval': "%s.setState({explain: true})" % I}, {'click': 'tour:params-raster'}, S('explanation-open', click='tour:explain-par-detect_threshold'), esc(), esc(), {'eval': "%s.setState({explain: false})" % I},
+    {'click': 'tour:preset-overview', 'wait': 1500}, {'eval': "%s.kitHover(null)" % I},
+    S('pal-forest', eval="%s.setState({pal:'forest'})" % I, wait=1200), S('pal-teal', eval="%s.setState({pal:'teal'})" % I, wait=1200),
+    S('pal-rose', eval="%s.setState({pal:'rose'})" % I, wait=1200), S('pal-olive', eval="%s.setState({pal:'olive'})" % I, wait=1200),
+    {'eval': "%s.setState({pal:null})" % I},
     S('trains', set={'target': 'tour:subject-chooser', 'value': 'culture_03'}, wait=1500),
     S('trains-ran', click='tour:run-go', waitMax=60000, wait=3000),
 ]
