@@ -5,6 +5,7 @@ by dragging, playback of the activity on the probe, an animated menu and a
 live palette switch. Every name and number is a placeholder; the spikes are
 drawn here from a seed."""
 import io
+import re
 import json
 import os
 import random
@@ -1629,7 +1630,7 @@ const rsItems = RS.map((q, i) => { const done = !!rsDone[q[0]], open = i === 0 |
     state: done ? STN.done : running ? STN.running : open ? STN.notrun : STN.blocked + ': waits for ' + RS[i - 1][1].toLowerCase(),
     // a finished stage: its button says Done and takes the quiet, inactive look of the cluster route's Done (not the primary Run)
     btn: done ? STN.done : running ? STN.running : 'Run', dis: done || running || !open || (!!rsRun && !running) ? 'true' : 'false',
-    bBg: done ? 'transparent' : 'var(--accent)', bFg: done ? 'var(--muted)' : 'var(--on-accent)', bBd: done ? 'var(--line)' : 'var(--accent)', bCur: done ? 'default' : 'pointer',
+    bBg: done ? 'transparent' : 'var(--accent)', bFg: done ? 'var(--muted)' : 'var(--on-accent)', bBd: done ? 'var(--line)' : 'var(--accent)', bCur: done ? 'default' : 'pointer', kCls: done ? 'kt-quiet' : 'kt-pri',
     o: open ? 1 : 0.5, mark: done ? 'var(--accent)' : 'transparent' }; });
 let rpv = { on: false, text: '', eta: '', w: '0', stages: [], count: '', detail: '' };
 if (rsRun) { const sub = RSUB[rsRun.key], f = rsRun.f, n = sub.length; let j = Math.min(n - 1, Math.floor(f * n)); const fin = f * n - j;
@@ -2660,6 +2661,8 @@ this._tourLoop();
 
 def link_button(text, href, primary=False, tour=None):
     """A link to another frame, styled as the viewer's own button (text_button)."""
+    if KIT_LOOK:   # V19: the kit's button (kitButton with href: a.kt-btn, kt-pri for the primary)
+        return '<a href="%s"%s class="kt-btn%s">%s</a>' % (href, (' data-tour="%s"' % tour) if tour else "", " kt-pri" if primary else "", text)
     return ('<a href="%s"%s class="ib" style="display: inline-flex; align-items: center; box-sizing: border-box; min-height: 44px; padding: 10px 20px; '
             'font-size: 14px; font-weight: 500; font-family: %s; border-radius: 22px; text-decoration: none; color: var(--%s); background: %s; '
             'border: 1px solid var(--%s)">%s</a>' % (href, (' data-tour="%s"' % tour) if tour else "", G.SANS, "on-accent" if primary else "ink",
@@ -2758,6 +2761,9 @@ def icon(d, label):
 
 
 def icon_button(d, label, handler, tour=None):
+    if KIT_LOOK:   # V19: the kit's quiet icon button (kitButton with an icon)
+        return ('<button type="button"%s onClick="{{ %s }}" aria-label="%s" title="%s" class="kt-btn kt-quiet" style="position: relative">%s</button>'
+                % ((' data-tour="%s"' % tour) if tour else "", handler, label, label, icon(d, label)))
     return ('<button type="button"%s onClick="{{ %s }}" aria-label="%s" title="%s" class="ib" style="position: relative; width: 44px; height: 44px; '
             'padding: 0; display: flex; align-items: center; justify-content: center; background: transparent; border: none; '
             'border-radius: 50%%; cursor: pointer">%s</button>' % ((' data-tour="%s"' % tour) if tour else "", handler, label, label, icon(d, label)))
@@ -2771,6 +2777,9 @@ def segs_markup(lst, var):
 
 
 def text_button(hole, handler, primary=False, width="", tour=None, extra=""):
+    if KIT_LOOK:   # V19: the kit's button (kitButton: kt-btn, kt-pri for the primary); a width given for layout is kept
+        return ('<button type="button"%s%s onClick="{{ %s }}" class="kt-btn%s"%s>%s</button>'
+                % ((' data-tour="%s"' % tour) if tour else "", extra, handler, " kt-pri" if primary else "", (' style="%s"' % width.strip()) if width.strip() else "", hole))
     return ('<button type="button"%s%s onClick="{{ %s }}" class="ib" style="min-height: 44px; %s padding: 10px 20px; font-size: 14px; font-weight: 500; '
             'font-family: %s; border-radius: 22px; cursor: pointer; color: var(--%s); background: %s; border: 1px solid var(--%s)">%s</button>'
             % ((' data-tour="%s"' % tour) if tour else "", extra, handler, width, G.SANS, "on-accent" if primary else "ink",
@@ -2792,6 +2801,28 @@ def frames():
 # handlers and carrying the same ids and tour targets, the root carries the kit's tokens and data-kit; the flow, circles,
 # substep dots and the windows' content are the same markup in both frames
 KIT_LOOK = False
+
+
+# V19 (D-250): the page's bespoke buttons that do not go through a helper, put in the kit's classes in the kit look (each
+# pattern must be found exactly as many times as given, so that a change of the own look cannot silently skip one)
+KIT_SWAPS = [
+    # a source row's up / down / remove: the kit's icon button (kt-ib), the dimming kept
+    (re.compile(r'class="ib" style="flex: none; width: 32px; height: 32px; padding: 0; border: none; border-radius: 50%; background: transparent; color: var\(--ink\); cursor: pointer; '
+                r'(opacity: \{\{ r\.\w+ \}\}; )?display: flex; align-items: center; justify-content: center"'),
+     lambda m: 'class="kt-ib"' + (' style="%s"' % m.group(1).strip() if m.group(1) else ''), 12),
+    # a Run stage's button: the kit's primary button, quiet once the stage is done
+    (re.compile(r'<button type="button" aria-disabled="\{\{ rs\.dis \}\}" onClick="\{\{ rs\.start \}\}" class="ib" style="[^"]*">'),
+     lambda m: '<button type="button" aria-disabled="{{ rs.dis }}" onClick="{{ rs.start }}" class="kt-btn {{ rs.kCls }}">', 1),
+]
+
+
+def kit_controls(markup):
+    if not KIT_LOOK:
+        return markup
+    for rx, fn, n in KIT_SWAPS:
+        markup, k = rx.subn(fn, markup)
+        assert k == n, (rx.pattern[:60], k, n)
+    return markup
 
 
 def interactive(pal):
@@ -3062,11 +3093,19 @@ def interactive(pal):
                 '<sc-if value="{{ dk.what }}" hint-placeholder-val="{{ false }}"> &middot; {{ dk.what }}</sc-if></button></sc-for></div></sc-for></div>'
                 % (tour, lst, G.MONO, sicon("folder", 15), G.MONO))
     def seg(lst, var, aria, tour=""):
+        if KIT_LOOK:   # V19: the kit's segments inline (kitSeg with small: kt-dim of kt-seg, the choice in aria-pressed)
+            return ('<div class="kt-dim" role="radiogroup" aria-label="%s"%s><sc-for list="{{ %s }}" as="%s" hint-placeholder-count="3">'
+                    '<button type="button" class="kt-seg" role="radio" data-tour="{{ %s.tour }}" aria-checked="{{ %s.checked }}" aria-pressed="{{ %s.checked }}" onClick="{{ %s.pick }}">{{ %s.label }}</button></sc-for></div>'
+                    % (aria, (' data-tour="%s"' % tour) if tour else "", lst, var, var, var, var, var, var))
         return ('<div role="radiogroup" aria-label="%s"%s style="display: inline-flex; flex-wrap: wrap; gap: 4px"><sc-for list="{{ %s }}" as="%s" hint-placeholder-count="3">'
                 '<button type="button" role="radio" data-tour="{{ %s.tour }}" aria-checked="{{ %s.checked }}" onClick="{{ %s.pick }}" style="min-height: 32px; padding: 0 12px; '
                 'border: 1px solid var(--line); border-radius: 16px; background: {{ %s.fill }}; color: {{ %s.fg }}; cursor: pointer; font-family: %s; font-size: 12px">{{ %s.label }}</button></sc-for></div>'
                 % (aria, (' data-tour="%s"' % tour) if tour else "", lst, var, var, var, var, var, var, G.SANS, var))
     def chips(lst, var, aria):
+        if KIT_LOOK:   # V19: the kit's chips (kitChip: kt-chip, the state in aria-pressed)
+            return ('<div class="kt-row" role="group" aria-label="%s"><sc-for list="{{ %s }}" as="%s" hint-placeholder-count="3">'
+                    '<button type="button" class="kt-chip" data-tour="{{ %s.tour }}" aria-pressed="{{ %s.pressed }}" onClick="{{ %s.pick }}">{{ %s.label }}</button></sc-for></div>'
+                    % (aria, lst, var, var, var, var, var))
         return ('<div role="group" aria-label="%s" style="display: inline-flex; flex-wrap: wrap; gap: 4px"><sc-for list="{{ %s }}" as="%s" hint-placeholder-count="3">'
                 '<button type="button" data-tour="{{ %s.tour }}" aria-pressed="{{ %s.pressed }}" onClick="{{ %s.pick }}" style="min-height: 32px; padding: 0 12px; '
                 'border: 1px solid var(--line); border-radius: 16px; background: {{ %s.fill }}; color: {{ %s.fg }}; cursor: pointer; font-family: %s; font-size: 12px">{{ %s.label }}</button></sc-for></div>'
@@ -3828,7 +3867,7 @@ def interactive(pal):
 <script type="text/x-dc" data-dc-script data-props='%s'>%s</script>
 </body>
 </html>
-""" % (G.PALETTES[pal]["label"], extra_css, body.replace("%%", "%"), props, js)
+""" % (G.PALETTES[pal]["label"], extra_css, kit_controls(body.replace("%%", "%")), props, js)
 
 
 PAGE_DETAIL = {
