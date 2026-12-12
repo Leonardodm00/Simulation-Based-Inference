@@ -15,10 +15,15 @@
    "audit": true
   },
   {
+   "name": "hold",
+   "eval": "(function(){var c=window.__dc.inst;window.__pq=[];c._hostExtra={timer:{set:function(f){window.__pq.push(f);return window.__pq.length},clear:function(){}}};c.setState({runSel:{windows:true,draws:true,gate:true,summaries:true,cond:true}});return 1})()",
+   "wait": 200
+  },
+  {
    "name": "running",
    "screenshot": true,
    "audit": true,
-   "eval": "(function(){var c=window.__dc.inst;window.__pq=[];c._hostExtra={timer:{set:function(f){window.__pq.push(f);return window.__pq.length},clear:function(){}}};c.setState({runSel:{windows:true,draws:true,gate:true,summaries:true,cond:true}},function(){c._runGo()});return 1})()",
+   "click": "tour:run-go",
    "wait": 600
   },
   {
