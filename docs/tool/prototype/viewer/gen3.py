@@ -296,6 +296,12 @@ ANIM_WHAT = {"proc": "the trace is drawn from left to right while the four bars 
              "run": "the play mark is traced round from its first corner",
              "results": "the stem grows, then the three branches fan out and their ends appear",
              "summary": "the page is outlined, then its three lines are written one after the other"}
+def _mix_hex(a, b, t):
+    """t of colour a and 1 - t of colour b, in sRGB ('#rrggbb')."""
+    A, B = [int(a[i:i + 2], 16) for i in (1, 3, 5)], [int(b[i:i + 2], 16) for i in (1, 3, 5)]
+    return "#%02X%02X%02X" % tuple(round(A[i] * t + B[i] * (1 - t)) for i in range(3))
+
+
 def waves_js():
     """The waves module (D-249, V18): frames/loading/waves.js with its palettes, as gen_loading gives it (read only)."""
     sys.path.insert(0, os.path.join(PROTO, "loading"))
@@ -2239,7 +2245,7 @@ const infoBtn = (id) => ({ id: 'info-' + id, on: xpOn, open: s.inf === id, exp: 
 const out = {
   // the first page (the logo alone) and the interface
   // the opening (D-249, V18.10): its overlay until the page is in use; the page mounted from its fade's start
-  splashOn: !s.entered, appOn: !!(s.entered || s.seqPage), pageO: s.entered ? 1 : (s.pageU || 0), pagePE: s.entered || (s.pageU || 0) > 0.5 ? 'auto' : 'none',
+  splashOn: !s.entered, skipVis: s.seqPage ? 'hidden' : 'visible', appOn: !!(s.entered || s.seqPage), pageO: s.entered ? 1 : (s.pageU || 0), pagePE: s.entered || (s.pageU || 0) > 0.5 ? 'auto' : 'none',
   setLogo: this._setLogoFn(), setWord: this._setWordFn(), skip: (ev) => { if (ev && ev.stopPropagation) ev.stopPropagation(); this._enter(); },
   replay: () => this._replay(), wvar: s.wvar === 'B' ? 'B' : 'A',
   wvars: [['A', 'Full colour'], ['B', 'Paler']].map((q) => ({ label: q[1], id: 'settings-opening-' + q[0], checked: (s.wvar === 'B' ? 'B' : 'A') === q[0] ? 'true' : 'false', chk: (s.wvar === 'B' ? 'B' : 'A') === q[0] ? 1 : 0,
@@ -2770,6 +2776,9 @@ def interactive(pal):
         # D-242 (GD9): the four states' colours and the ink of an icon on them, per palette (state_colours)
         "\n".join(".viewer.pal-%s,.pal-%s{%s}" % (k, k, "".join("--st-%s:%s;--st-%s-ink:%s;" % (s_, STCOL[k][s_][0], s_, STCOL[k][s_][1]) for s_ in ("done", "attn", "blocked", "todo")))
                   for k in G.ORDER),
+        # D-249 (V18.10): text on the page stands on the blurred waves; its muted ink is moved 40 % toward the ink so
+        # that the worst pixel behind it keeps 4.5 : 1 (measured with h.contrast); windows and menus are opaque anyway
+        "\n".join(".viewer.pal-%s [data-role=page]{--muted:%s}" % (k, _mix_hex(G.PALETTES[k]["muted"], G.PALETTES[k]["ink"], 0.6)) for k in G.ORDER),
         ".ns{vector-effect:non-scaling-stroke}",
         ".zoom{transition:left .5s cubic-bezier(.2,.7,.2,1),width .5s cubic-bezier(.2,.7,.2,1)}",
         ".fade{transition:opacity .45s ease,transform .45s ease}",
@@ -3713,7 +3722,7 @@ def interactive(pal):
               'padding: 40px 24px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; pointer-events: none">'
               + logo_canvas(520, "setLogo")
               + '<div ref="{{ setWord }}" style="font-size: 40px; font-weight: 600; letter-spacing: -0.02em">sbitool</div>'
-              '<div style="position: absolute; top: 20px; right: 24px; display: flex; gap: 8px; pointer-events: auto">'
+              '<div style="position: absolute; top: 20px; right: 24px; display: flex; gap: 8px; pointer-events: auto; visibility: {{ skipVis }}">'
               '<button type="button" onClick="{{ skip }}" class="ib" style="min-height: 44px; padding: 0 18px; border: 1px solid var(--line); border-radius: 22px; '
               'background: var(--ground); color: var(--muted); font-family: ' + G.SANS + '; font-size: 13px; cursor: pointer">Skip</button></div></div></sc-if>')
     # D-249 (V18): ONE root and ONE background canvas from the first frame of the opening to the page in use; the page is

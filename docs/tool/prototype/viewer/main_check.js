@@ -147,7 +147,7 @@ const NB = ['Network diagnostics', 'Posteriors', 'Embeddings'], NBSEEN = new Set
 let c = new M.Component({});
 let r = R(c, 'first page');
 // D-249 (V18.10): the opening is ONE root with ONE background canvas (page-bg) from the first frame; the page comes in under it
-{ const allowed = new Set(['splashOn', 'palClass', 'setLogo', 'setWord', 'skip', 'appOn', 'setRoot', 'setPageBg']);
+{ const allowed = new Set(['splashOn', 'palClass', 'setLogo', 'setWord', 'skip', 'appOn', 'setRoot', 'setPageBg', 'skipVis']);
   const extra = [...r.info.holes].filter((h) => !allowed.has(h));
   need(extra.length === 0, 'H: the first page renders only the logo over the background, extra holes ' + JSON.stringify(extra.slice(0, 10)));
   need(r.info.tours.size === 0 && r.info.texts.join('|') === 'sbitool|Skip', 'H: the first page shows the name and Skip only: ' + r.info.texts.join('|'));
@@ -300,7 +300,7 @@ const runS = (sec) => runFrames(Math.round(sec * 30));
   runS(2.6); need(lg.style.visibility === 'hidden' && +wd.style.opacity < 1, 'V18.3: from the absorption\'s start the page hides its logo canvas and fades the word (' + wd.style.opacity + ')');
   const sq = h0.setQuiet; h0.setQuiet = (q) => { quietAfter++; sq(q); };
   document.hidden = true; runS(0.2); need(RAF.size === 0, 'V18.10: a hidden page stops the loop'); document.hidden = false; (LISTEN.doc.visibilitychange || new Set()).forEach((f) => f());
-  runS(Math.max(0, x._tPage - x._seqS()) + 0.4); need(x.state.seqPage && x.state.pageU > 0 && x.state.pageU < 1 && render(TOK, x.renderVals()).ids.has('page-bg'), 'V18.4: the page fades in over the same background (' + x.state.pageU + ')');
+  runS(Math.max(0, x._tPage - x._seqS()) + 0.4); need(x.state.seqPage && x.state.pageU > 0 && x.state.pageU < 1 && render(TOK, x.renderVals()).ids.has('page-bg') && x.renderVals().skipVis === 'hidden', 'V18.4: the page fades in over the same background, Skip gone so that it covers nothing of the top bar (' + x.state.pageU + ')');
   runS(1.2); const rv = render(TOK, x.renderVals());
   need(x.state.entered && x._bg === h0 && rv.ids.has('page-bg') && !rv.ids.has('flow-bg') && RAF.size === 0 && !((LISTEN.win.keydown) || new Set()).size, 'V18.10: the page in use, on the SAME canvas and handle; the loop stopped; the key listener removed');
   need(h0.plan().end <= x._seqS() && quietAfter === 0, 'V18.5: after the transition the absorption has ended (the module closes the logo\'s region) and the page sets no quiet zone');
