@@ -140,3 +140,12 @@ pick = {'frame': FRAME, 'sizes': ['1440x900', '1280x800', '1100x760'], 'steps': 
     S('picker-activity', click='tour:tool-activity-pick'), {'key': 'Escape'}, {'key': 'Escape'},
     S('expanded', click='tour:expand-activity')]}
 json.dump(pick, open(HERE + 'sc_picker.json', 'w'), indent=1)
+# the colours round: rest and a real run (standard, 1440 x 900), then on each palette the picker with all nine
+# subregions and its Regions list open, over the trajectories with their bursts
+col = {'frame': FRAME, 'sizes': ['1440x900'], 'props': {'layer': 'standard'}, 'steps': [
+    S('rest'), S('realrun', click='tour:run-go', waitMax=30000)]}
+for pal in ('olive', 'teal', 'rose', 'forest'):
+    col['steps'] += [{'eval': "(function(){var c=%s;c.setState({pal:'%s'});c._applyPreset('overview');return 1})()" % (I, pal)},
+                     {'click': 'tour:tool-path-pick'}, S('pal-%s-regions' % pal, click='tour:tool-picker-regions'), {'key': 'Escape'}, {'key': 'Escape'},
+                     S('pal-%s-activity' % pal, eval="%s._applyPreset('playback')" % I)]
+json.dump(col, open(HERE + 'sc_colours.json', 'w'), indent=1)
