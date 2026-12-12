@@ -61,6 +61,12 @@ console.log('numbers compared with the Python reference: ' + numbers);
   // the navigator's marks are the path's points: one selection
   const marks = Lay.time.marks(c._S()), ps = c._viewSpec('path').pts; need(marks.every(m => ps.some(q => q.id === m.id)), 'V15: every window of the navigator is a point of the path (the kit\'s selection API)');
   c.kitSelect([marks[3].id], 'set'); need(c._viewSpec('map').sel[marks[3].id] && c._viewSpec('path').sel[marks[3].id], 'V15: a window chosen on the navigator is selected on the map and the path');
+  // the fidelity of what is shown (S.viewState): the dimension and the axes
+  c.kitSetView('map', 'space', 'pca'); c.setState({ dims: Object.assign({}, c._st().dims, { map: 2 }) }); F.render(c);
+  need(/Shown \(2D\): PC1 and PC2 hold \d+\.\d %/.test(c._status('map').reason), 'D: the map\'s status names the shown axes: ' + c._status('map').reason.slice(0, 60));
+  c.setState({ dims: Object.assign({}, c._st().dims, { map: 1 }) }); F.render(c); need(/Shown \(1D\): PC1 holds/.test(c._status('map').reason), 'D: and in 1D');
+  c.kitSetView('map', 'space', 'tsne'); c.setState({ dims: Object.assign({}, c._st().dims, { map: 3 }) }); F.render(c); need(/Shown \(3D\): t-SNE 1, t-SNE 2 and t-SNE 3, trustworthiness/.test(c._status('map').reason), 'D: t-SNE\'s trustworthiness on the shown axes'); c.kitSetView('map', 'space', 'pca');
+  need(JSON.stringify(c._viewSpec('nullmap').field.contours) === '[-1,1]' && c._viewSpec('nullmap').field.label && c._viewSpec('witness').field.label, 'C, B: the null map\'s thresholds as contours, colour bars on both fields');
   // feeds: the map, the path, the witness and the null map are drawn from the data before any run, in 1, 2 and 3 dimensions
   { const c0 = F.mk({ layer: 'author' }); F.render(c0); ['map', 'path', 'witness', 'nullmap'].forEach(id => { const p = Lay.panels.filter(q => q.id === id)[0]; need(!p.step && p.feeds && p.feeds.length, 'X8: ' + id + ' feeds its steps');
       [1, 2, 3].forEach(d => { let ok = true; try { c0.setState({ dims: Object.assign({}, c0._st().dims, { [id]: d }) }); F.render(c0, id + ' ' + d + 'D before the run'); ok = !!c0._viewSpec(id); } catch (e) { ok = false; } need(ok, 'V15: ' + id + ' in ' + d + 'D before the run'); }); });
@@ -74,8 +80,21 @@ console.log('numbers compared with the Python reference: ' + numbers);
   // the encoder in the top bar; colour only; the keys under embeddings
   need(Lay.topbar.items.map(q => q.text).join(' ').indexOf('conditional on the encoder member_0.safetensors') >= 0, 'V15: "conditional on the encoder <checkpoint>" in the top bar\'s items');
   need(Lay.params.every(q => /^embeddings\./.test(q.key)), 'GD7: every key under embeddings');
-  need(Lay.model.parameters.length === 23 && Lay.model.placeholder && c._pname(0) === Lay.model.parameters[0].name, 'GD11: the 23 names from the model in the data, marked placeholder');
+  { const SH = JSON.parse(fs.readFileSync(__dirname + '/../shared/kit/placeholder_model.json', 'utf8')), F2 = ['id', 'name', 'symbol', 'unit', 'range'];
+    need(Lay.model.placeholder && Lay.model.name === SH.name && Lay.model.parameters.length === SH.parameters.length, 'GD11: the frames\' one placeholder model (' + SH.parameters.length + ' parameters), marked placeholder');
+    SH.parameters.forEach((q, i) => { const m = Lay.model.parameters[i]; need(m && F2.every(k => JSON.stringify(m[k]) === JSON.stringify(q[k])) && c._pname(i) === q.name, 'GD11: parameter ' + (i + 1) + ' is the shared file\'s ' + q.name); }); }
   ['map', 'test', 'rank', 'path', 'nbrs', 'witness', 'nullmap'].forEach(id => { const p = Lay.panels.filter(q => q.id === id)[0]; need(p.info && p.info.read.length >= 3 && p.info.sources.length >= 1 && p.info.what.formal, 'GD3: ' + id + ' information in full'); }); }
+// D-243: the four view panels are independent: panning, zooming and rotating one leaves every other's camera and drawing
+// unchanged (each ordered pair, 1D / 2D / 3D, the kit's wheel and drag handlers, after a run; selection, hover, the time
+// window and the declared view options stay common). In the browser the kit's wheel listener is bound per canvas
+// element (kit_core.js _cvRef) and outlives a change of the panel shown in it: see the README.
+{ const c = F.mk({ layer: 'author' }); F.render(c); c._runGo(); c._flush(); const V = ['map', 'path', 'witness', 'nullmap'];
+  const snap = id => { const o = c._proj[id]; return JSON.stringify({ cam: c._cam(id), p: o ? o.proj.map(q => [q.id, +q.x.toFixed(2), +q.y.toFixed(2)]) : null }); };
+  const act = (id, kind) => { if (kind === 'wheel') { c._wheel(id)({ clientX: 120, clientY: 110, deltaY: -240, preventDefault() {} }); c._commitCam(id); }
+    else { const ev = c._evts(id), alt = kind === 'pan'; ev.down({ clientX: 100, clientY: 100, button: 0, altKey: alt }); ev.move({ clientX: 150, clientY: 130, altKey: alt }); ev.move({ clientX: 180, clientY: 160, altKey: alt }); ev.up({ clientX: 180, clientY: 160, altKey: alt }); } };
+  V.forEach(a => V.filter(b => b !== a).forEach(b => [1, 2, 3].forEach(dim => { c.setState({ arr: 'two-columns', slots: { s1: a, s2: b }, dims: { [a]: dim, [b]: dim }, cams: {}, zoom: null }); F.render(c);
+    ['wheel', 'drag', 'pan'].forEach(kind => { const b0 = snap(b), a0 = snap(a); act(a, kind); F.render(c);
+      need(snap(b) === b0, 'D-243: ' + kind + ' on ' + a + ' leaves ' + b + ' unchanged (' + dim + 'D)'); need(snap(a) !== a0, 'D-243: ' + kind + ' moves ' + a + ' itself (' + dim + 'D)'); }); }))); }
 // the tours: every target rendered at its step, every action and predicate defined, each predicate holding after its action
 { const T = JSON.parse(fs.readFileSync(__dirname + '/embeddings.tours.json', 'utf8')); let n = 0;
   T.tours.forEach(t => { const c = F.mk({ layer: 'standard' }); F.render(c); const Lay = c._L();
