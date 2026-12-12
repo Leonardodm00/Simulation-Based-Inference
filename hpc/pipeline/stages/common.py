@@ -29,6 +29,7 @@ Pure ASCII, LF only; stdlib only; Python 3.6 syntax.
 import calendar
 import errno
 import glob
+import hashlib
 import json
 import os
 import re
@@ -50,7 +51,10 @@ __all__ = ["paths_of", "tuner_common_args", "shard_globs", "run_tuner", "qsub_li
            "held_off_node", "chain_name", "ENV_FAULT_EXIT", "JOB_EXEC_FAULTS",
            "ENV_FAULT_STREAK", "ENV_FAULT_HOSTS", "env_fault", "note_env_fault",
            "clear_env_fault_streak", "stage_job_protocol", "PROTOCOL_VARS", "FREE_ROUND_STALL",
-           "free_round", "counted_round", "unrun_dependent"]
+           "free_round", "counted_round", "unrun_dependent",
+           # [block 77] a given finalist; a member job on a GPU
+           "GivenFinalistError", "read_given_finalist", "given_finalist_problem", "sha256_file",
+           "qsub_line_device", "device_job_script", "device_check_exit"]
 
 
 class ToolError(RuntimeError):
@@ -184,6 +188,129 @@ def qsub_line(cfg, name, queue, ncpus, mem, walltime, log_path, argv_file, workd
             "-l", "select=1:ncpus=%d:mem=%s" % (int(ncpus), mem),
             "-l", "walltime=%s" % walltime, "-j", "oe", "-o", log_path,
             "-v", variables, p["job_script"]]
+
+
+def device_job_script(cfg):
+    """[block 77, D-270] The GPU check's job script of block 39,
+    `<sbi_dir>/hpc/joint/stage3/jobs/device_check.pbs`."""
+    return os.path.join(paths_of(cfg)["sbi_dir"], "hpc", "joint", "stage3", "jobs",
+                        "device_check.pbs")
+
+
+def qsub_line_device(cfg, name, queue, ncpus, ngpus, mem, walltime, log_path, argv_file,
+                     workdir, env_name):
+    """[block 77, D-270] The complete qsub command line of one job on a GPU:
+    `device_check.pbs` with MODE=argv (block 39: CUDA_VISIBLE_DEVICES set
+    to an idle GPU, `env_name` activated, the command of `argv_file` run in
+    `workdir`, the last line `DEVICE_CHECK EXIT: <rc>`), resources
+    `select=1:ncpus=<ncpus>:ngpus=<ngpus>:mem=<mem>`. The variables: MODE,
+    ENV_NAME, REPO (the checkout, `paths.sbi_dir`), ARGV_FILE, WORKDIR,
+    SKIP_CONDA (the tests, as qsub_line) and WORK_ROOT (where the
+    activation records and finds the environment's prefix, D-111). The
+    script reads no avoid list and runs no chain watchdog (block 39)."""
+    p = paths_of(cfg)
+    skip = "1" if E.skip_conda() else "0"
+    work_root = cfg.data["paths"]["work_root"]
+    for v in (env_name, p["sbi_dir"], argv_file, workdir, work_root):
+        if "," in v:
+            raise ValueError("a value with a comma cannot be passed through qsub -v: %r" % v)
+    variables = "MODE=argv,ENV_NAME=%s,REPO=%s,ARGV_FILE=%s,WORKDIR=%s,SKIP_CONDA=%s,WORK_ROOT=%s" % (
+        env_name, p["sbi_dir"], argv_file, workdir, skip, work_root)
+    return ["qsub", "-N", job_name(name), "-q", str(queue),
+            "-l", "select=1:ncpus=%d:ngpus=%d:mem=%s" % (int(ncpus), int(ngpus), mem),
+            "-l", "walltime=%s" % walltime, "-j", "oe", "-o", log_path,
+            "-v", variables, device_job_script(cfg)]
+
+
+# ---------------------------------------------------------------------------
+# [block 77, D-267] A finalist given by a file
+# ---------------------------------------------------------------------------
+
+class GivenFinalistError(RuntimeError):
+    """The file of `best_fit.finalist_from` (or `searches[i].finalist_from`)
+    is missing, unreadable or of no accepted shape; the text names the file
+    (and the keys found)."""
+
+
+def sha256_file(path):
+    """The SHA-256 of a file's bytes, as hex."""
+    h = hashlib.sha256()
+    with open(path, "rb") as fh:
+        for chunk in iter(lambda: fh.read(1 << 20), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def _given_text(v):
+    return isinstance(v, str) and v.strip() != ""
+
+
+def read_given_finalist(path):
+    """[block 77 (F2)] The finalist of a given file, as {"trial_id",
+    "campaign", "config", "nll_search" (None when the source has none),
+    "shape" ("finalist_config" or "search_complete"), "sha256" (of the bytes
+    read), "path"}. Accepted shapes, told apart by their keys: (i) a best
+    fit's finalist_config.json -- "trial_id", "campaign" and "config" at the
+    top, no "finalist"; (ii) a SEARCH_COMPLETE.json -- "finalist" (an object
+    with "trial_id" and "config") and "campaign". GivenFinalistError for a
+    missing or unreadable file and for any other shape, naming the file and
+    the keys found."""
+    if not path or not os.path.isfile(path):
+        raise GivenFinalistError("the given finalist %s does not exist (best_fit.finalist_from / "
+                                 "searches[].finalist_from)" % (path,))
+    try:
+        with open(path, "rb") as fh:
+            blob = fh.read()
+    except OSError as exc:
+        raise GivenFinalistError("the given finalist %s cannot be read: %s" % (path, exc))
+    digest = hashlib.sha256(blob).hexdigest()
+    try:
+        obj = json.loads(blob.decode("ascii"))
+    except (UnicodeDecodeError, ValueError) as exc:
+        raise GivenFinalistError("the given finalist %s is not an ASCII JSON object (%s)"
+                                 % (path, exc))
+    if not isinstance(obj, dict):
+        raise GivenFinalistError("the given finalist %s is not a JSON object (%s)"
+                                 % (path, type(obj).__name__))
+    keys = sorted(obj)
+
+    def refuse(why):
+        raise GivenFinalistError(
+            "the given finalist %s has no accepted shape (%s); keys found: %s; accepted: a best "
+            "fit's finalist_config.json (trial_id, campaign, config) or a SEARCH_COMPLETE.json "
+            "(finalist {trial_id, nll, config}, campaign)" % (path, why, ", ".join(keys) or "none"))
+
+    if "finalist" in obj:
+        fin = obj["finalist"]
+        if not isinstance(fin, dict):
+            refuse("its finalist is not an object")
+        if not (_given_text(fin.get("trial_id")) and isinstance(fin.get("config"), dict)
+                and _given_text(obj.get("campaign"))):
+            refuse("a SEARCH_COMPLETE.json needs finalist.trial_id, finalist.config and campaign; "
+                   "finalist has %s" % (", ".join(sorted(fin)) or "no key"))
+        out = {"trial_id": fin["trial_id"], "campaign": obj["campaign"], "config": fin["config"],
+               "nll_search": fin.get("nll"), "shape": "search_complete"}
+    elif "trial_id" in obj or "config" in obj:
+        if not (_given_text(obj.get("trial_id")) and isinstance(obj.get("config"), dict)
+                and _given_text(obj.get("campaign"))):
+            refuse("a finalist_config.json needs trial_id, campaign and config")
+        out = {"trial_id": obj["trial_id"], "campaign": obj["campaign"], "config": obj["config"],
+               "nll_search": obj.get("nll_search"), "shape": "finalist_config"}
+    else:
+        refuse("neither a finalist_config.json nor a SEARCH_COMPLETE.json")
+    out["sha256"] = digest
+    out["path"] = path
+    return out
+
+
+def given_finalist_problem(path):
+    """None when `path` is a given finalist read_given_finalist accepts;
+    else its refusal text."""
+    try:
+        read_given_finalist(path)
+    except GivenFinalistError as exc:
+        return str(exc)
+    return None
 
 
 def write_argv_file(path, argv):
@@ -426,6 +553,10 @@ _FS_TEXTS = ("Input/output error", "Transport endpoint is not connected",
 _RUNNER_EXITED = re.compile(r"^runner exited (-?[0-9]+)$")
 _RUN_ARGV_EXIT = re.compile(r"^RUN_ARGV EXIT: ([0-9]+)\s*$", re.M)
 _RUN_ARGV_HOST = re.compile(r"^RUN_ARGV(?: AVOID| ENV| ENV FAULT)?: host ([^,:\s]+)", re.M)
+# [block 77, D-270] a member job on a GPU runs through hpc/joint/stage3/jobs/
+# device_check.pbs (MODE=argv, block 39): its last line, its node
+_DEVICE_CHECK_EXIT = re.compile(r"^DEVICE_CHECK EXIT: (-?[0-9]+)\s*$", re.M)
+_DEVICE_CHECK_HOST = re.compile(r"^host\s+: (\S+)\s*$", re.M)
 
 
 def _line_at(text, i):
@@ -450,6 +581,10 @@ def node_fault(record_error=None, log_text=None):
     for mm in _RUN_ARGV_EXIT.finditer(text):
         if int(mm.group(1)) in _SIGBUS_EXITS:
             return "SIGBUS: RUN_ARGV EXIT %s" % mm.group(1)
+    for mm in _DEVICE_CHECK_EXIT.finditer(text):
+        # [block 77] the same signature in a GPU member's log (device_check.pbs)
+        if int(mm.group(1)) in _SIGBUS_EXITS:
+            return "SIGBUS: DEVICE_CHECK EXIT %s" % mm.group(1)
     m = _FS_ERRNO_RE.search(text)
     if m:
         return _line_at(text, m.start())
@@ -477,9 +612,22 @@ def read_log_tail(path, max_bytes=262144):
 
 def host_of_log(text):
     """The node a run_argv.pbs job ran on, from its `RUN_ARGV: host` line
-    (or its `RUN_ARGV AVOID: host` line, a job held off a listed node)."""
+    (or its `RUN_ARGV AVOID: host` line, a job held off a listed node).
+    [block 77] Without one, the `host             : <h>` line that
+    device_check.pbs prints first (a GPU member's job)."""
     m = _RUN_ARGV_HOST.search(text or "")
+    if m:
+        return m.group(1)
+    m = _DEVICE_CHECK_HOST.search(text or "")
     return m.group(1) if m else None
+
+
+def device_check_exit(text):
+    """[block 77, D-270] The status of the last `DEVICE_CHECK EXIT: <n>`
+    line of a device_check.pbs job's log (block 39), or None when the log
+    has none."""
+    found = _DEVICE_CHECK_EXIT.findall(text or "")
+    return int(found[-1]) if found else None
 
 
 def checkpoint_problem(path):

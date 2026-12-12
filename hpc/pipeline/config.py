@@ -4,7 +4,11 @@ One JSON file per data set, `projects/<tag>/<tag>.json` (specs/SPEC.md
 sec. 3.1). Every key of SCHEMA is required; nothing has a silent default.
 A key starting with "_" documents the key after it and is ignored. Every
 problem found is reported at once, not the first one only, so one refusal
-fixes the whole file.
+fixes the whole file. [block 77] The exception: the keys of OPTIONAL
+(`best_fit.finalist_from`, `best_fit.device`, `best_fit.ngpus`,
+`best_fit.env`, and `searches[i].finalist_from`), each with its stated
+default, read through `given_finalist` and `best_fit_device`; without them
+a configuration loads, plans and runs as before.
 
 The capability table (NEEDS_CODE) names the keys that the code of a later
 block honours: until that block lands, a run that would use the key is
@@ -28,7 +32,7 @@ import re
 
 __all__ = ["Config", "ConfigError", "load_config", "unhonoured_keys",
            "SCHEMA", "SCHEMA_SYNTHETIC", "is_synthetic", "has_search_list", "NEEDS_CODE",
-           "CONFIG_VERSION"]
+           "CONFIG_VERSION", "OPTIONAL", "given_finalist", "best_fit_device"]
 
 CONFIG_VERSION = 11          # v11, 2026-11-17: D-148 (searches, replicate.*, real.cohort_map,
                              # bank.drop_partial_topologies); v10, 2026-10-19: D-101
@@ -201,6 +205,22 @@ _SEARCH_KEYS = ("name", "campaign", "real", "alt_best_fit")
 # [block 29, D-148 (1)] a recorded data set's searches (`searches`, a list): each
 # search has its campaign and its own core cap (null: the project's cap only)
 _RECORDED_SEARCH_KEYS = ("name", "campaign", "max_cores")
+# [block 77, D-267] the optional key of an entry of `searches`: the finalist given
+# to that search (it wins over best_fit.finalist_from for that search)
+_RECORDED_SEARCH_OPTIONAL = ("finalist_from",)
+
+# [block 77, D-267, D-270] Optional keys (CONFIG_VERSION stays 11): (dotted key,
+# kind, default). Checked when present; absent, the default holds, read through
+# the accessors below (`given_finalist`, `best_fit_device`), never written into
+# the configuration's data, so a configuration without them is the same object
+# as before.
+OPTIONAL = (
+    ("best_fit.finalist_from", "abspath_or_null", None),
+    ("best_fit.device", "device", "cpu"),
+    ("best_fit.ngpus", "int>=0", 0),
+    ("best_fit.env", "str_or_null", None),
+)
+_DEVICES = ("cpu", "cuda")
 # with a `searches` list the single search's campaign and arm go (each search has
 # its own campaign; the arm is the campaign's)
 _SINGLE_SEARCH_ONLY = ("search.campaign", "search.arm")
@@ -259,6 +279,12 @@ def _check_value(key, kind, v):
     elif kind == "str_or_empty":
         if not isinstance(v, str):
             return bad + "must be a string, got %r" % (v,)
+    elif kind == "str_or_null":
+        if v is not None and not (isinstance(v, str) and v.strip()):
+            return bad + "must be a non-empty string or null, got %r" % (v,)
+    elif kind == "device":
+        if v not in _DEVICES:
+            return bad + "must be one of %s, got %r" % (", ".join(_DEVICES), v)
     elif kind == "abspath":
         if not (isinstance(v, str) and v.startswith("/")):
             return bad + "must be an absolute path (no '~'), got %r" % (v,)
@@ -275,7 +301,8 @@ def _check_value(key, kind, v):
     elif kind == "recorded_search_list_or_null":
         if v is None:
             return None
-        return _check_list(bad, v, _RECORDED_SEARCH_KEYS, _check_recorded_search_item)
+        return _check_list(bad, v, _RECORDED_SEARCH_KEYS, _check_recorded_search_item,
+                           optional=_RECORDED_SEARCH_OPTIONAL)
     elif kind == "relpath":
         if not (isinstance(v, str) and v and not v.startswith("/")):
             return bad + "must be a relative path, got %r" % (v,)
@@ -384,7 +411,9 @@ _REAL_NAME = re.compile(r"^[A-Za-z0-9]+\Z")
 _RUN_NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]*\Z")
 
 
-def _check_list(bad, v, keys, item_check):
+def _check_list(bad, v, keys, item_check, optional=()):
+    """[block 77] `optional`: keys an item may also have (checked by
+    `item_check`); the message of an item with other keys names them."""
     if not (isinstance(v, list) and v):
         return bad + "must be a non-empty list of objects, got %r" % (v,)
     probs = []
@@ -393,10 +422,12 @@ def _check_list(bad, v, keys, item_check):
             probs.append("[%d] must be an object, got %r" % (i, item))
             continue
         missing = [k for k in keys if k not in item]
-        unknown = sorted(k for k in item if k not in keys)
+        unknown = sorted(k for k in item if k not in keys and k not in optional)
         if missing or unknown:
-            probs.append("[%d] must have exactly the keys %s (missing %s, unknown %s)"
-                         % (i, ", ".join(keys), missing or "none", unknown or "none"))
+            probs.append("[%d] must have exactly the keys %s%s (missing %s, unknown %s)"
+                         % (i, ", ".join(keys),
+                            (" and optionally %s" % ", ".join(optional)) if optional else "",
+                            missing or "none", unknown or "none"))
             continue
         p = item_check(item)
         if p:
@@ -449,6 +480,11 @@ def _check_recorded_search_item(q):
                                                            q["campaign"])
     if q["max_cores"] is not None and not (_is_int(q["max_cores"]) and q["max_cores"] >= 1):
         return "%s: max_cores must be an integer >= 1 or null, got %r" % (q["name"], q["max_cores"])
+    if "finalist_from" in q:
+        # [block 77] the finalist given to this search, as best_fit.finalist_from
+        p = _check_value("finalist_from", "abspath_or_null", q["finalist_from"])
+        if p:
+            return "%s: %s" % (q["name"], p)
     return None
 
 
@@ -646,6 +682,16 @@ def validate(data):
         p = _check_value(key, kind, v)
         if p:
             problems.append(p)
+    # [block 77] the optional keys: checked when present, never required
+    for key, kind, _default in OPTIONAL:
+        try:
+            v = _lookup(data, key)
+        except KeyError:
+            continue
+        expected.add(key)
+        p = _check_value(key, kind, v)
+        if p:
+            problems.append(p)
     for key in sorted(present - expected):
         # A present path that is a prefix of an expected key is an object
         # the schema enumerates; only true strangers are unknown.
@@ -667,7 +713,71 @@ def validate(data):
         problems.extend(_synthetic_cross_checks(data, problems))
     if listed:
         problems.extend(_recorded_cross_checks(data, problems))
+    problems.extend(_block77_cross_checks(data, problems, synthetic))
     return problems
+
+
+def _optional(data, key):
+    """[block 77] The value of an optional key, or its default."""
+    for k, _kind, default in OPTIONAL:
+        if k == key:
+            try:
+                return _lookup(data, key)
+            except KeyError:
+                return default
+    raise KeyError(key)
+
+
+def _block77_cross_checks(data, problems, synthetic):
+    """[block 77, D-270] The device and its GPUs agree: "cuda" needs
+    best_fit.ngpus >= 1, "cpu" needs 0. [block 77, an assumption of the
+    block's implementer] A synthetic configuration with a given finalist
+    has no search whose other arm could be fitted: alt_best_fit is then
+    refused (block 18's G_q ranks the search's ledger, which a given
+    finalist does not make)."""
+    failed = set(p.split(":")[0] for p in problems)
+    out = []
+    if not any(k in failed for k in ("best_fit.device", "best_fit.ngpus")):
+        dev = _optional(data, "best_fit.device")
+        n = _optional(data, "best_fit.ngpus")
+        if dev == "cuda" and n < 1:
+            out.append("best_fit.ngpus: must be >= 1 when best_fit.device is \"cuda\", got %r"
+                       % (n,))
+        if dev == "cpu" and n != 0:
+            out.append("best_fit.ngpus: must be 0 when best_fit.device is \"cpu\", got %r" % (n,))
+    if synthetic and "best_fit.finalist_from" not in failed \
+            and _optional(data, "best_fit.finalist_from") is not None:
+        syn = data.get("synthetic") if isinstance(data.get("synthetic"), dict) else {}
+        qs = syn.get("searches") if isinstance(syn.get("searches"), list) else []
+        alt = [q.get("name") for q in qs if isinstance(q, dict) and q.get("alt_best_fit") is True]
+        if alt:
+            out.append("best_fit.finalist_from: a given finalist has no search ledger, so the "
+                       "other arm's best fit (alt_best_fit true: %s) cannot be computed; set "
+                       "alt_best_fit false or remove best_fit.finalist_from"
+                       % ", ".join(str(n) for n in alt))
+    return out
+
+
+def given_finalist(cfg):
+    """[block 77, D-267] The path of the finalist given to the search `cfg`
+    is (a run's view, stages/runs.py RunView, or the configuration of a
+    single search), or None: the view's `searches[i].finalist_from` when
+    its entry has the key (null included: that search runs), else
+    `best_fit.finalist_from` (default null)."""
+    run = getattr(cfg, "run", None)
+    if isinstance(run, dict) and "finalist_from" in run:
+        return run["finalist_from"]
+    return _optional(cfg.data, "best_fit.finalist_from")
+
+
+def best_fit_device(cfg):
+    """[block 77, D-270] (device, ngpus, env) of the best fit's member jobs:
+    `best_fit.device` ("cpu" default), `best_fit.ngpus` (0 default) and
+    `best_fit.env` or, when it is null or absent, `envs.train`."""
+    d = cfg.data
+    env = _optional(d, "best_fit.env")
+    return (_optional(d, "best_fit.device"), int(_optional(d, "best_fit.ngpus")),
+            env if env is not None else d["envs"]["train"])
 
 
 def load_config(path, synthetic_ok=False):

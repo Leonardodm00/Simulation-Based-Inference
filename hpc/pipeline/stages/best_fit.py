@@ -43,6 +43,26 @@ finalist_config.json naming the current one) is moved aside whole
 (`<root>.set_aside<k>`, D-095) and the finalist is fitted again; a root of
 the current finalist is kept and its member records are reused.
 
+[block 77, D-267] A given finalist (`best_fit.finalist_from`, or
+`searches[i].finalist_from` for that search): the finalist is read from
+that file (a finalist_config.json or a SEARCH_COMPLETE.json) instead of
+the search's SEARCH_COMPLETE.json, which is neither needed nor read; the
+tuner's identity is this data set's (search.bank_identity, its record in
+the root); finalist_config.json carries `given_from`, `given_sha256`;
+the root follows the given file's sha256 (a root whose finalist_config.json
+names another sha256, or none, is moved aside as above); done(s) holds
+when the artefact names that sha256; BEST_FIT_COMPLETE.json carries
+`finalist_given_from`, `finalist_given_sha256`. Only S8 and F_q (the
+search's own finalist) take a given finalist; G_q (block 18) never.
+
+[block 77, D-270] On a GPU (`best_fit.device` "cuda"): each member's
+runner gets `--device cuda` (after the replicate flags of --runner-extra)
+and `--threads best_fit.ncpus`; its job is device_check.pbs with
+MODE=argv (block 39) on `select=1:ncpus=<n>:ngpus=<g>:mem=<m>`, in
+`best_fit.env` or envs.train; a job whose scheduler status is 0 takes its
+status from the last `DEVICE_CHECK EXIT: <n>` line of its log. With "cpu"
+everything is as before.
+
 Pure ASCII, LF only; stdlib only; Python 3.6 syntax.
 """
 
@@ -51,6 +71,8 @@ import glob
 import os
 import shutil
 import tempfile
+
+import config as C               # [block 77] config.given_finalist, best_fit_device
 
 from . import DEPS, Stage
 from . import common as CM
@@ -104,13 +126,61 @@ class BestFitStage(Stage):
 
     # --------------------------------------------------------- finalist ---
 
+    def _given(self, cfg):
+        """[block 77] The file of the finalist given to this stage, or None
+        (no key; or a stage whose finalist is its own, block 18's G_q)."""
+        if not self._fits_search_finalist():
+            return None
+        return C.given_finalist(cfg)
+
+    def _read_given(self, cfg):
+        """[block 77] The given finalist (common.read_given_finalist), its
+        campaign one the tuner knows; RuntimeError with the refusal."""
+        path = self._given(cfg)
+        try:
+            src = CM.read_given_finalist(path)
+        except CM.GivenFinalistError as exc:
+            raise RuntimeError("REFUSE: %s" % exc)
+        if src["campaign"] not in C._CAMPAIGNS:
+            raise RuntimeError("REFUSE: the given finalist %s names the campaign %r, which the "
+                               "tuner does not know (%s)"
+                               % (path, src["campaign"], ", ".join(C._CAMPAIGNS)))
+        return src
+
+    def _given_finalist(self, cfg, st):
+        """[block 77 (F2)] The given finalist written to finalist_config.json
+        in the usual shape, with `given_from` and `given_sha256`; the
+        identity is this data set's, as the search stage computes it for
+        this configuration (search.bank_identity, its record in the root)."""
+        from .search import bank_identity
+        sub = st["sub"]
+        dirs = self._dirs(cfg)
+        src = self._read_given(cfg)
+        if not os.path.isdir(dirs["root"]):
+            os.makedirs(dirs["root"])
+        ident = bank_identity(cfg, os.path.join(dirs["root"], "bank_split.json"),
+                              self._log_path(cfg))
+        CM.write_json(dirs["finalist_config"],
+                      {"trial_id": src["trial_id"], "campaign": src["campaign"],
+                       "nll_search": src["nll_search"], "config": src["config"],
+                       "search_complete": None, "given_from": src["path"],
+                       "given_sha256": src["sha256"]})
+        sub["finalist"] = {"trial_id": src["trial_id"], "nll_search": src["nll_search"],
+                           "identity": ident, "config_file": dirs["finalist_config"],
+                           "given_from": src["path"], "given_sha256": src["sha256"]}
+        sub.setdefault("members", {})
+        return sub["finalist"]
+
     def _finalist(self, cfg, st):
         """The finalist's configuration from SEARCH_COMPLETE.json, written
-        to the best-fit folder in the tuner's --config-json shape."""
+        to the best-fit folder in the tuner's --config-json shape; [block 77]
+        from the given file when the stage has one."""
         sub = st["sub"]
         dirs = self._dirs(cfg)
         if sub.get("finalist"):
             return sub["finalist"]
+        if self._given(cfg) is not None:
+            return self._given_finalist(cfg, st)
         sc = CM.read_json(dirs["search_complete"])
         fin = sc["finalist"]
         CM.write_json(dirs["finalist_config"],
@@ -139,6 +209,8 @@ class BestFitStage(Stage):
         art, sc_path = dirs["complete"], dirs["search_complete"]
         if not os.path.isfile(art):
             return False, "%s absent" % art
+        if self._given(cfg) is not None:
+            return self._is_done_given(cfg, art)
         if not os.path.isfile(sc_path):
             return False, ("%s exists, but %s is absent: the search's finalist cannot be checked"
                            % (art, sc_path))
@@ -164,6 +236,23 @@ class BestFitStage(Stage):
                                "finalist is %s (%s)" % (art, got or "(none)", want, sc_path))
         return True, art
 
+    def _is_done_given(self, cfg, art):
+        """[block 77 (F3)] done(s) of a given finalist: the artefact exists
+        and names the sha256 of the given file."""
+        given = self._given(cfg)
+        problem = CM.given_finalist_problem(given)
+        if problem is not None:
+            return False, "%s exists, but the given finalist cannot be used: %s" % (art, problem)
+        want = CM.sha256_file(given)
+        obj, problem = CM.try_read_json(art)
+        if obj is None:
+            return False, "%s unreadable (%s)" % (art, problem)
+        got = obj.get("finalist_given_sha256")
+        if got != want:
+            return False, ("%s was fitted for the given finalist of sha256 %s, but %s has sha256 %s"
+                           % (art, got or "(none)", given, want))
+        return True, art
+
     def _current_finalist_id(self, cfg):
         """The trial this stage fits now, read without writing in its root:
         SEARCH_COMPLETE.json's finalist (S8, F_q); for a stage with its own
@@ -171,6 +260,9 @@ class BestFitStage(Stage):
         whose runs_root is a scratch folder, removed afterwards (its files
         are written again in the root by the start)."""
         dirs = self._dirs(cfg)
+        if self._given(cfg) is not None:
+            # [block 77 (F3)] the current finalist is the given file's sha256
+            return self._read_given(cfg)["sha256"]
         if self._fits_search_finalist():
             tid = _trial_of(CM.read_json(dirs["search_complete"]).get("finalist"))
             if tid is None:
@@ -200,6 +292,8 @@ class BestFitStage(Stage):
         dirs = self._dirs(cfg)
         if not os.path.lexists(dirs["root"]):
             return None
+        if self._given(cfg) is not None:
+            return self._root_owner_given(cfg, current)
         names_current = False
         if os.path.lexists(dirs["finalist_config"]):
             obj, problem = CM.try_read_json(dirs["finalist_config"])
@@ -208,6 +302,10 @@ class BestFitStage(Stage):
             tid = obj.get("trial_id")
             if tid != current:
                 return "its finalist_config.json names trial %s" % (tid or "(none)")
+            if obj.get("given_sha256") is not None and self._fits_search_finalist():
+                # [block 77] a root fitted on a given finalist is not the search's
+                return ("its finalist_config.json names the given finalist %s"
+                        % (obj.get("given_from"),))
             names_current = True
         if os.path.lexists(dirs["complete"]):
             obj, problem = CM.try_read_json(dirs["complete"])
@@ -223,6 +321,35 @@ class BestFitStage(Stage):
                         "current finalist" % len(recs))
         return None
 
+    def _root_owner_given(self, cfg, current):
+        """[block 77 (F3)] _root_owner for a given finalist of sha256
+        `current`: the root is the current finalist's iff its
+        finalist_config.json has the same given_sha256; without that file,
+        an artefact or member records make it another finalist's (as
+        today)."""
+        dirs = self._dirs(cfg)
+        if os.path.lexists(dirs["finalist_config"]):
+            obj, problem = CM.try_read_json(dirs["finalist_config"])
+            if obj is None:
+                return "its finalist_config.json is unreadable (%s)" % problem
+            got = obj.get("given_sha256")
+            if got != current:
+                return ("its finalist_config.json names the given sha256 %s (trial %s)"
+                        % (got or "(none)", obj.get("trial_id") or "(none)"))
+            return None
+        if os.path.lexists(dirs["complete"]):
+            obj, problem = CM.try_read_json(dirs["complete"])
+            if obj is None:
+                return "its %s is unreadable (%s)" % (COMPLETE_FILE, problem)
+            if obj.get("finalist_given_sha256") != current:
+                return "its %s names the given sha256 %s" % (
+                    COMPLETE_FILE, obj.get("finalist_given_sha256") or "(none)")
+        recs = self._member_records_any(cfg)
+        if recs:
+            return ("it holds %d member record(s) and no finalist_config.json naming the "
+                    "current finalist" % len(recs))
+        return None
+
     def _follow_finalist(self, cfg, st, log):
         """Block 7 (i), the start: the root of another finalist is moved
         aside whole, and the state's finalist and members of another
@@ -232,8 +359,10 @@ class BestFitStage(Stage):
         if not os.path.lexists(dirs["root"]) and not sub.get("finalist"):
             return                                   # a first run: nothing to examine
         current = self._current_finalist_id(cfg)
+        given = self._given(cfg) is not None
         cached = sub.get("finalist")
-        if cached and cached.get("trial_id") != current:
+        # [block 77 (F3)] a given finalist is followed by its sha256
+        if cached and cached.get("given_sha256" if given else "trial_id") != current:
             sub.pop("finalist", None)
             sub.pop("members", None)
         other = self._root_owner(cfg, current)
@@ -243,8 +372,10 @@ class BestFitStage(Stage):
         sub.pop("finalist", None)
         sub.pop("members", None)
         log("best_fit: the root %s belongs to another finalist (%s; the current finalist is "
-            "trial %s): moved aside as %s (D-095); the finalist is fitted again (%d member "
-            "job(s))" % (dirs["root"], other, current, aside,
+            "%s): moved aside as %s (D-095); the finalist is fitted again (%d member "
+            "job(s))" % (dirs["root"], other,
+                         ("the given file %s of sha256 %s" % (self._given(cfg), current)) if given
+                         else "trial %s" % current, aside,
                          len(cfg.data["best_fit"]["member_seeds"])))
 
     def _dry_run_root_lines(self, cfg):
@@ -252,6 +383,26 @@ class BestFitStage(Stage):
         dirs = self._dirs(cfg)
         if not os.path.lexists(dirs["root"]):
             return []
+        given = self._given(cfg)
+        if given is not None:
+            # [block 77 (F3)] the root against the given file's sha256
+            src = None
+            try:
+                src = self._read_given(cfg)
+            except RuntimeError:
+                pass
+            if src is None:
+                return ["root: %s exists; the given finalist %s cannot be used (see the "
+                        "finalist line): the start refuses" % (dirs["root"], given)]
+            other = self._root_owner(cfg, src["sha256"])
+            if other is None:
+                return ["root: %s is the current given finalist's (sha256 %s): kept, its member "
+                        "records reused" % (dirs["root"], src["sha256"])]
+            return ["root: %s belongs to another finalist (%s; the given finalist %s has sha256 "
+                    "%s): it would be moved aside as %s.set_aside<k> (D-095) and the finalist "
+                    "fitted again (%d member job(s)); nothing is moved by the dry run"
+                    % (dirs["root"], other, given, src["sha256"], dirs["root"],
+                       len(cfg.data["best_fit"]["member_seeds"]))]
         if not self._fits_search_finalist():
             obj, _ = (CM.try_read_json(dirs["finalist_config"])
                       if os.path.lexists(dirs["finalist_config"]) else (None, None))
@@ -303,8 +454,7 @@ class BestFitStage(Stage):
                 + ["--flow-hidden-layers", str(int(s["flow"]["conditioner_hidden_layers"])),
                    "--buffer-shards", str(int(d["loader"]["buffer_shards"])),
                    "--threads", str(int(b["ncpus"])),
-                   "--runner-extra", RP.runner_extra(
-                       cfg, "--n-posterior-draws %d" % int(b["n_posterior_draws"])),
+                   "--runner-extra", self._runner_extra(cfg),
                    "--argv-file", argv_file])
         if real:
             args += ["--real-shards", real]
@@ -312,10 +462,40 @@ class BestFitStage(Stage):
         # job that PBS runs again continues where its first run stopped
         args += ["--resume"]
         CM.run_tuner(cfg, args, log_path=log_path)
+        _device, _ngpus, env = C.best_fit_device(cfg)
+        if env != d["envs"]["train"]:
+            # [block 77 (G4), D-272] the tuner wrote its own interpreter (envs.train's
+            # python) first: the member runs the activated environment's instead
+            argv = CM.read_argv_file(argv_file)
+            argv[0] = CM.E.python_in_env()
+            CM.write_argv_file(argv_file, argv)
         return argv_file
 
-    def _submit_member(self, cfg, st, pbs, seed, resume=False):
+    def _runner_extra(self, cfg):
+        """The member's --runner-extra text: `--n-posterior-draws`, the
+        replicate flags (block 31), then [block 77 (G1)] `--device cuda` on
+        a GPU."""
         b = cfg.data["best_fit"]
+        text = RP.runner_extra(cfg, "--n-posterior-draws %d" % int(b["n_posterior_draws"]))
+        device, _ngpus, _env = C.best_fit_device(cfg)
+        if device == "cuda":
+            text += " --device cuda"
+        return text
+
+    def _member_qsub_line(self, cfg, name, log_path, argv_file):
+        """The member job's qsub line: run_argv.pbs on the CPU (as before),
+        [block 77 (G2)] device_check.pbs with MODE=argv on a GPU."""
+        b = cfg.data["best_fit"]
+        device, ngpus, env = C.best_fit_device(cfg)
+        if device == "cuda":
+            return CM.qsub_line_device(cfg, name, b["queue"], b["ncpus"], ngpus, b["mem"],
+                                       b["walltime"], log_path, argv_file,
+                                       CM.paths_of(cfg)["stage4"], env)
+        return CM.qsub_line(cfg, name, b["queue"], b["ncpus"], b["mem"], b["walltime"], log_path,
+                            argv_file, CM.paths_of(cfg)["stage4"], avoid_file=CM.avoid_file(cfg),
+                            env_name=None if env == cfg.data["envs"]["train"] else env)
+
+    def _submit_member(self, cfg, st, pbs, seed, resume=False):
         dirs = self._dirs(cfg)
         m = st["sub"]["members"][str(seed)]
         # D-097: a checkpoint whose zip CRCs fail is moved aside (kept) first
@@ -328,9 +508,7 @@ class BestFitStage(Stage):
         n = len(m["jobs"])
         log_path = os.path.join(dirs["jobs"], "member_seed%d.%d.log" % (int(seed), n))
         name = "%s_%s_s%d" % (self.job_prefix, cfg.data["dataset"][:6], int(seed))
-        line = CM.qsub_line(cfg, name, b["queue"], b["ncpus"], b["mem"], b["walltime"], log_path,
-                            argv_file,
-                            CM.paths_of(cfg)["stage4"], avoid_file=CM.avoid_file(cfg))
+        line = self._member_qsub_line(cfg, name, log_path, argv_file)
         job_id = pbs.submit(line, role="member seed %d%s" % (int(seed), " resume" if resume else ""),
                             log_path=log_path)
         m["jobs"].append(job_id)
@@ -479,6 +657,25 @@ class BestFitStage(Stage):
             m["status"] = "waiting"
             m["resume_next"] = True
 
+    def _device_check_status(self, job):
+        """[block 77 (G2)] A member job of device_check.pbs (its command's
+        last word) whose scheduler status is 0 takes the status of the last
+        `DEVICE_CHECK EXIT: <n>` line of its log, kept in the job record as
+        `device_check_exit`; a non-zero value there is the member's failure
+        (the job is then handled as one that exited with it). A job of
+        run_argv.pbs, or a log without the line, is left as it is."""
+        cmd = job.get("cmd") or []
+        if not cmd or os.path.basename(str(cmd[-1])) != "device_check.pbs":
+            return
+        if job.get("exit_status") != 0:
+            return
+        rc = CM.device_check_exit(CM.read_log_tail(job.get("log")))
+        if rc is None:
+            return
+        job["device_check_exit"] = rc
+        if rc != 0:
+            job["exit_status"] = rc
+
     def _refused(self, job):
         """A member job that printed a refusal (a traceback or a REFUSE/
         FATAL line) rather than being killed: read from its log."""
@@ -532,6 +729,10 @@ class BestFitStage(Stage):
                "patience_epochs": int(b["patience_epochs"]),
                "n_posterior_draws": int(b["n_posterior_draws"]),
                "finished_utc": CM.utc_now(), "config_sha256": cfg.sha256}
+        if sub["finalist"].get("given_sha256") is not None:
+            # [block 77 (F4)] the given finalist (absent without the key)
+            rec["finalist_given_from"] = sub["finalist"]["given_from"]
+            rec["finalist_given_sha256"] = sub["finalist"]["given_sha256"]
         CM.write_json(dirs["complete"], rec)
         log("best_fit: BEST FIT COMPLETE: M=%d members, ensemble L_bar %.6f nats/row (members %s)"
             % (ens["M"], ens["L_bar"], ", ".join("%.4f" % x for x in ens["L_members"])))
@@ -546,7 +747,11 @@ class BestFitStage(Stage):
         b = cfg.data["best_fit"]
         sub = st["sub"]
         dirs = self._dirs(cfg)
-        if not os.path.isfile(dirs["search_complete"]):
+        if self._given(cfg) is not None:
+            # [block 77 (F2)] the given file instead of SEARCH_COMPLETE.json: refused
+            # (missing, another shape, an unknown campaign) before anything is written
+            self._read_given(cfg)
+        elif not os.path.isfile(dirs["search_complete"]):
             raise RuntimeError("no %s: the search has not completed" % dirs["search_complete"])
         # block 7 (i): before anything is written or submitted
         self._follow_finalist(cfg, st, pbs.log)
@@ -599,6 +804,7 @@ class BestFitStage(Stage):
                 job["walltime_s"] = js.walltime_s
                 job["state"] = js.state
                 job["host"] = getattr(js, "exec_host", None)       # D-111
+                self._device_check_status(job)                    # [block 77 (G2)]
         by_id = dict((j["id"], j) for j in st["jobs"])
         if sub.get("phase") == "members":
             for seed in b["member_seeds"]:
@@ -650,16 +856,28 @@ class BestFitStage(Stage):
         dirs = self._dirs(cfg)
         p = CM.paths_of(cfg)
         sim, real = CM.shard_globs(cfg)
-        q = CM.qsub_line(cfg, self.job_prefix + "_<tag>_s<k>", b["queue"], b["ncpus"], b["mem"],
-                         b["walltime"],
-                         os.path.join(dirs["jobs"], "member_seed<k>.<n>.log"),
-                         os.path.join(dirs["jobs"], "member_seed<k>.<n>.argv"), p["stage4"],
-                         avoid_file=CM.avoid_file(cfg))
+        # [block 77 (G3)] the GPU's line on "cuda"; on "cpu" today's, byte for byte
+        q = self._member_qsub_line(cfg, self.job_prefix + "_<tag>_s<k>",
+                                   os.path.join(dirs["jobs"], "member_seed<k>.<n>.log"),
+                                   os.path.join(dirs["jobs"], "member_seed<k>.<n>.argv"))
         q[2] = "%s_%s_s<k>" % (self.job_prefix, d["dataset"][:6])
+        given = self._given(cfg)
+        if given is None:
+            fin_line = "finalist: the lowest report-split nll of %s" % dirs["search_complete"]
+        else:
+            # [block 77 (F2)] the given file, or its refusal
+            try:
+                src = self._read_given(cfg)
+                fin_line = ("finalist: given, %s (trial %s, campaign %s, sha256 %s); the identity "
+                            "is this data set's (%s, its record %s)"
+                            % (given, src["trial_id"], src["campaign"], src["sha256"],
+                               p["split_tool"], os.path.join(dirs["root"], "bank_split.json")))
+            except RuntimeError as exc:
+                fin_line = "finalist: given, %s: %s" % (given, exc)
         return self._dry_run_root_lines(cfg) + ["cores (D-099): at most %s member(s) at once -- the cap leaves room for %s of %d "
                 "cores each" % (CM.cap_room(cfg, b["ncpus"], len(b["member_seeds"])),
                                 CM.cap_room(cfg, b["ncpus"]), int(b["ncpus"])),
-                "finalist: the lowest report-split nll of %s" % dirs["search_complete"],
+                fin_line,
                 "members: one job per seed %s, split seed %d, passes %g in %d epochs, patience %d:"
                 % (b["member_seeds"], int(b["split_seed"]), float(b["passes"]), int(b["epochs"]),
                    int(b["patience_epochs"])),
@@ -674,8 +892,9 @@ class BestFitStage(Stage):
                    float(b["passes"]), int(b["patience_epochs"]), int(d["loader"]["buffer_shards"]),
                    int(b["ncpus"]), int(d["search"]["flow"]["conditioner_hidden_layers"]),
                    # [block 30, amendment 3] the --runner-extra text the member's argv carries,
-                   # appended last by the tuner's `argv` (the replicate flags of block 31)
-                   RP.runner_extra(cfg, "--n-posterior-draws %d" % int(b["n_posterior_draws"])),
+                   # appended last by the tuner's `argv` (the replicate flags of block 31;
+                   # [block 77 (G1)] then --device cuda on a GPU)
+                   self._runner_extra(cfg),
                    int(b["max_resubmits"])),
                 "node faults (D-096): %s; checkpoints whose zip CRCs fail are moved aside "
                 "before a submission (D-097)"
