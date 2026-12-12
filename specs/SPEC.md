@@ -11571,6 +11571,14 @@ the two options, for any data set. Without the new keys nothing changes: a confi
     avoid list, the resubmission of node faults and `--resume` behave as for a CPU member; the
     member's exit status is read from the job as today and, when the scheduler's status is 0, from
     the `DEVICE_CHECK EXIT:` line of its log (a non-zero value there is the member's failure).
+  - (G4) [amendment 1, 2026-12-12, D-272; the implementer's issue] The interpreter of a member
+    job. The tuner's `argv` writes its own `sys.executable` (the python of `envs.train`) as
+    argv[0]. Whenever the member's environment (`best_fit.env`, when set and different from
+    `envs.train`) is not `envs.train`, argv[0] of the member's argv file is replaced by the
+    activated environment's interpreter, `envs.python_in_env()` ("python"), before the job is
+    submitted -- on either device (the precedent: `wt_retrain.py`'s (T1)). With the member's
+    environment equal to `envs.train` the argv file is today's, byte for byte. T77d asserts both
+    cases.
   - (G3) `dry-run` prints the GPU qsub line. With `"cpu"` the qsub line is today's, byte for byte.
 - Validation (`hpc/pipeline/tests/test_smoke_block77.py`, with the pipeline's fake PBS and stand-in
   runner):
