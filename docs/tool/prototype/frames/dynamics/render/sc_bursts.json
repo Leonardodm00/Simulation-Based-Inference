@@ -1,0 +1,107 @@
+{
+ "frame": "/home/claude/work/frames_d232/dyn/Dynamics.dc.html",
+ "sizes": [
+  "1440x900"
+ ],
+ "props": {
+  "layer": "standard"
+ },
+ "steps": [
+  {
+   "name": "rest",
+   "screenshot": true,
+   "audit": true
+  },
+  {
+   "name": "realrun",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:run-go",
+   "waitMax": 30000
+  },
+  {
+   "name": "pal-olive-trajectories",
+   "screenshot": true,
+   "audit": true,
+   "eval": "(function(){var c=window.__dc.inst;c.setState({pal:'olive',play:14.3});c._applyPreset('overview');return 1})()"
+  },
+  {
+   "name": "pal-olive-playback-raster",
+   "screenshot": true,
+   "audit": true,
+   "eval": "(function(){var c=window.__dc.inst;c._applyPreset('playback');c.kitSetTime(10,17.5,'move');c.setState({play:14.3,more:{activity:{show:'raster'}}});return 1})()"
+  },
+  {
+   "name": "pal-olive-playback-rate",
+   "screenshot": true,
+   "audit": true,
+   "eval": "window.__dc.inst.setState({more:{activity:{show:'rate'}}})"
+  },
+  {
+   "eval": "(function(){var c=window.__dc.inst;c.kitSetTime(0,30,'move');c.setState({more:{}});return 1})()"
+  },
+  {
+   "name": "pal-teal-trajectories",
+   "screenshot": true,
+   "audit": true,
+   "eval": "(function(){var c=window.__dc.inst;c.setState({pal:'teal',play:14.3});c._applyPreset('overview');return 1})()"
+  },
+  {
+   "name": "pal-teal-playback-raster",
+   "screenshot": true,
+   "audit": true,
+   "eval": "(function(){var c=window.__dc.inst;c._applyPreset('playback');c.kitSetTime(10,17.5,'move');c.setState({play:14.3,more:{activity:{show:'raster'}}});return 1})()"
+  },
+  {
+   "name": "pal-teal-playback-rate",
+   "screenshot": true,
+   "audit": true,
+   "eval": "window.__dc.inst.setState({more:{activity:{show:'rate'}}})"
+  },
+  {
+   "eval": "(function(){var c=window.__dc.inst;c.kitSetTime(0,30,'move');c.setState({more:{}});return 1})()"
+  },
+  {
+   "name": "pal-rose-trajectories",
+   "screenshot": true,
+   "audit": true,
+   "eval": "(function(){var c=window.__dc.inst;c.setState({pal:'rose',play:14.3});c._applyPreset('overview');return 1})()"
+  },
+  {
+   "name": "pal-rose-playback-raster",
+   "screenshot": true,
+   "audit": true,
+   "eval": "(function(){var c=window.__dc.inst;c._applyPreset('playback');c.kitSetTime(10,17.5,'move');c.setState({play:14.3,more:{activity:{show:'raster'}}});return 1})()"
+  },
+  {
+   "name": "pal-rose-playback-rate",
+   "screenshot": true,
+   "audit": true,
+   "eval": "window.__dc.inst.setState({more:{activity:{show:'rate'}}})"
+  },
+  {
+   "eval": "(function(){var c=window.__dc.inst;c.kitSetTime(0,30,'move');c.setState({more:{}});return 1})()"
+  },
+  {
+   "name": "pal-forest-trajectories",
+   "screenshot": true,
+   "audit": true,
+   "eval": "(function(){var c=window.__dc.inst;c.setState({pal:'forest',play:14.3});c._applyPreset('overview');return 1})()"
+  },
+  {
+   "name": "pal-forest-playback-raster",
+   "screenshot": true,
+   "audit": true,
+   "eval": "(function(){var c=window.__dc.inst;c._applyPreset('playback');c.kitSetTime(10,17.5,'move');c.setState({play:14.3,more:{activity:{show:'raster'}}});return 1})()"
+  },
+  {
+   "name": "pal-forest-playback-rate",
+   "screenshot": true,
+   "audit": true,
+   "eval": "window.__dc.inst.setState({more:{activity:{show:'rate'}}})"
+  },
+  {
+   "eval": "(function(){var c=window.__dc.inst;c.kitSetTime(0,30,'move');c.setState({more:{}});return 1})()"
+  }
+ ]
+}
