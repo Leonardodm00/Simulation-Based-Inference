@@ -1,0 +1,50 @@
+{
+ "frame": "/home/claude/work/frames_d232/post/Posteriors.dc.html",
+ "sizes": [
+  "1280x800"
+ ],
+ "props": {
+  "layer": "standard"
+ },
+ "steps": [
+  {
+   "name": "mis",
+   "click": "tour:example-mis",
+   "wait": 500
+  },
+  {
+   "name": "run",
+   "click": "tour:run-go",
+   "waitMax": 30000,
+   "wait": 9000
+  },
+  {
+   "name": "pal-rose",
+   "eval": "(function(){window.__dc.inst.setState({pal:'rose'});return 1})()",
+   "wait": 400,
+   "screenshot": true,
+   "audit": true
+  },
+  {
+   "name": "pal-forest",
+   "eval": "(function(){window.__dc.inst.setState({pal:'forest'});return 1})()",
+   "wait": 400,
+   "screenshot": true,
+   "audit": true
+  },
+  {
+   "name": "pal-teal",
+   "eval": "(function(){window.__dc.inst.setState({pal:'teal'});return 1})()",
+   "wait": 400,
+   "screenshot": true,
+   "audit": true
+  },
+  {
+   "name": "pal-olive",
+   "eval": "(function(){window.__dc.inst.setState({pal:'olive'});return 1})()",
+   "wait": 400,
+   "screenshot": true,
+   "audit": true
+  }
+ ]
+}

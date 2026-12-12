@@ -15,6 +15,10 @@ import kit_build  # noqa: E402
 
 OUT = sys.argv[1] if len(sys.argv) > 1 else '/home/claude/work/frames_d232/proc'
 data = json.load(open(os.path.join(OUT, 'data', 'proc_data.json')))
+# U4: the recordings' names and batches from the illustrative project (the seeds and lengths of the illustrative
+# signal stay the data script's)
+data['subjects'] = kit_build.subject_options([r['id'] for r in data['recordings']])
+assert [q['id'] for q in data['subjects']] == [r['id'] for r in data['recordings']], data['subjects']
 tours = json.load(open(HERE + 'processing.tours.json', encoding='utf8'))
 props = {"preset": {"editor": "enum", "options": ["overview", "activity", "summaries", "probemap"], "default": "overview"}}
 # prep_core.js (frames/prep, read-only here) says in a comment that its text holds no double opening brace, and so

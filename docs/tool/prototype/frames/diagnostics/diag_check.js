@@ -119,24 +119,24 @@ SPLITS.forEach(sp => { const R = RAW.splits[sp], ts = f64(R.theta_star), ys = f6
 // ================================================================ (S) the steps' results with the parameters
 sec('S');
 function runWith(props, params) { const c = F.mk(props || {}); F.render(c); if (params) Object.keys(params).forEach(k => c._setParam(k, params[k])); c._runGo(); c._flush(); F.render(c); return c; }
-const SETTINGS = [[{}, { split: 'test', draws: 100 }], [{}, { split: 'calibration', draws: 50, cov_level: 99, sbc_bins: 20, sbc_level: 95, lct_k: 30, lct_level: 90, rep_correct: false, con_thr: 0.2, info_thr: 0.1, var_frac: 80, tarp_level: 97.5 }]];
+const SETTINGS = [[{}, { split: 'test', draws: 100 }], [{}, { split: 'calibration', draws: 50, cov_level: 0.99, sbc_bins: 20, sbc_level: 0.95, lct_k: 30, lct_level: 0.9, rep_correct: false, con_thr: 0.2, info_thr: 0.1, var_frac: 0.8, tarp_level: 0.975 }]];
 const SIG = {};
 EXS.forEach(ex => SETTINGS.forEach(([pr, pa]) => { const c = runWith({ example: ex }, pa), Rs = c._results(), Pm = c._params(), tag = Pm.split + '/' + ex + '/' + Pm.draws, ref = REF[tag];
   need(c._ex() === ex && Object.keys(Rs).length === 11, tag + ': every step ran');
-  const cov = ecdfOn(ref.hpd); need(Rs.coverage.ens.every((v, i) => Math.abs(v - cov[i]) < 1e-12) && close(Rs.coverage.eps, dkw(N, Pm.cov_level / 100)), tag + ': coverage curve and band at ' + Pm.cov_level + ' %');
+  const cov = ecdfOn(ref.hpd); need(Rs.coverage.ens.every((v, i) => Math.abs(v - cov[i]) < 1e-12) && close(Rs.coverage.eps, dkw(N, Pm.cov_level)), tag + ': coverage curve and band at ' + Pm.cov_level);
   need(close(Rs.coverage.dev, Math.max(...cov.map((v, i) => Math.abs(v - GRID[i])))), tag + ': coverage largest gap');
   const B = Pm.sbc_bins, S = ref.S; ref.ranks.forEach((r, k) => { const u = r.map(x => (x + 0.5) / (S + 1)).sort((a, b) => a - b); let Dm = 0; u.forEach((x, i) => { Dm = Math.max(Dm, (i + 1) / N - x, x - i / N); });
     const h = new Array(B).fill(0); r.forEach(x => h[Math.floor(x * B / (S + 1))]++);
     need(close(Rs.sbc.per[k].D, Dm, 1e-12) && JSON.stringify(Rs.sbc.per[k].counts) === JSON.stringify(h), tag + ': SBC gap and histogram of ' + (k + 1)); });
-  const sl = Pm.sbc_level / 100; need(Rs.sbc.lo === binomPpf((1 - sl) / 2, N, 1 / B) && Rs.sbc.hi === binomPpf(1 - (1 - sl) / 2, N, 1 / B) && close(Rs.sbc.eps, dkw(N, sl)) && close(Rs.sbc.epsFam, Math.sqrt(Math.log(2 * P / (1 - Pm.sbc_family / 100)) / (2 * N))), tag + ': SBC bands');
-  const tp = ecdfOn(ref.f); need(Rs.tarp.ecp.every((v, i) => Math.abs(v - tp[i]) < 1e-12) && close(Rs.tarp.eps, dkw(N, Pm.tarp_level / 100)), tag + ': TARP curve and band at ' + Pm.tarp_level + ' %');
+  const sl = Pm.sbc_level; need(Rs.sbc.lo === binomPpf((1 - sl) / 2, N, 1 / B) && Rs.sbc.hi === binomPpf(1 - (1 - sl) / 2, N, 1 / B) && close(Rs.sbc.eps, dkw(N, sl)) && close(Rs.sbc.epsFam, Math.sqrt(Math.log(2 * P / (1 - Pm.sbc_family)) / (2 * N))), tag + ': SBC bands');
+  const tp = ecdfOn(ref.f); need(Rs.tarp.ecp.every((v, i) => Math.abs(v - tp[i]) < 1e-12) && close(Rs.tarp.eps, dkw(N, Pm.tarp_level)), tag + ': TARP curve and band at ' + Pm.tarp_level);
   need(Rs.contraction.n === ref.con.filter(v => v >= Pm.con_thr - 1e-9).length, tag + ': informed parameters at ' + Pm.con_thr);
-  const k = Pm.lct_k, qq = (1 - Pm.lct_level / 100) / 2 / RAW.lct_grid.length; Rs.local.obs.forEach((o, j) => need(o.rhat.every((v, i) => Math.abs(v - ref.nn[j].slice(0, k).filter(n => ref.hpd[n] <= RAW.lct_grid[i] + 1e-12).length / k) < 1e-12), tag + ': local estimate at observation ' + (o.obs + 1) + ' with k = ' + k));
+  const k = Pm.lct_k, qq = (1 - Pm.lct_level) / 2 / RAW.lct_grid.length; Rs.local.obs.forEach((o, j) => need(o.rhat.every((v, i) => Math.abs(v - ref.nn[j].slice(0, k).filter(n => ref.hpd[n] <= RAW.lct_grid[i] + 1e-12).length / k) < 1e-12), tag + ': local estimate at observation ' + (o.obs + 1) + ' with k = ' + k));
   need(Rs.local.lo.every((v, i) => v === binomPpf(qq, k, RAW.lct_grid[i]) / k), tag + ': local band');
   const Tc = ref.T.map(t => Pm.rep_correct ? t - P / S : t); need(Rs.replicate.T.every((t, i) => close(t, Tc[i], 3e-4, 1e-6)), tag + ': replicate T ' + (Pm.rep_correct ? 'with' : 'without') + ' the correction');
   const lr = Tc.map((t, i) => Math.log(Math.max(t, 1e-12) / ref.peff[i]) / Math.LN10).sort((a, b) => a - b); need(close(Rs.replicate.median, 0.5 * (lr[NT / 2 - 1] + lr[NT / 2]), 3e-4, 1e-4), tag + ': median log10(T / p_eff)');
   need(Rs.info.n === KD.cases[tag].eig.filter(v => v > Pm.info_thr).length, tag + ': informed directions at ' + Pm.info_thr);
-  { let cum = 0, n = 0; const ev = KD.enc[Pm.split].ev; for (let i = 0; i < ev.length; i++) { cum += ev[i]; if (cum >= Pm.var_frac / 100 - 1e-12) { n = i + 1; break; } } need(Rs.spectrum.n === n, tag + ': directions to reach ' + Pm.var_frac + ' % of the variance (' + n + ')'); }
+  { let cum = 0, n = 0; const ev = KD.enc[Pm.split].ev; for (let i = 0; i < ev.length; i++) { cum += ev[i]; if (cum >= Pm.var_frac - 1e-12) { n = i + 1; break; } } need(Rs.spectrum.n === n, tag + ': directions to reach ' + Pm.var_frac + ' of the variance (' + n + ')'); }
   if (pa.split === 'test' && pa.draws === 100) SIG[ex] = { c: c, R: Rs, ref: ref }; }));
 // ================================================================ (E) the failures' signatures (test split, 100 draws, default levels)
 sec('E');
@@ -182,17 +182,34 @@ sec('L');
   // U7: option labels in sentence case; levels as percentages
   const labels = [].concat(...L.params.filter(q => q.options).map(q => q.options.map(o => o.label)), L.example.options.map(o => o.label), ...L.panels.map(p => [].concat(...(p.more || []).map(m => m.options.map(o => o.label)))));
   need(labels.every(t => !/^[a-z]/.test(t)), 'U7: option labels in sentence case (' + labels.filter(t => /^[a-z]/.test(t)).join(', ') + ')');
-  need(L.params.filter(q => /level/.test(q.id)).every(q => q.unit === '%' && q.options.every(o => / %$/.test(o.label))), 'U7: every band level in %');
+  need(L.params.filter(q => /level|var_frac/.test(q.id)).every(q => q.range[1] < 1 && q.display && q.display.factor === 100 && q.display.unit === '%' && q.options.every(o => o.v < 1 && / %$/.test(o.label))), 'levels: a fraction in the file, shown as a percentage (display)');
+  { const cl = runWith({}), row = cl._parRows(['cov_level'])[0], cfg = cl._config().filter(r => r.id === 'cov_level')[0];
+    need(cfg.text === '0.95' && /95/.test(row.valText) && /%/.test(row.valText) && !/0\.95/.test(row.valText), 'levels: 0.95 in the configuration, "' + row.valText + '" on screen'); }
   // U8: every numeric parameter int or float, with its range and its suggested options; no numeric choice
   need(L.params.every(q => q.kind !== 'choice' || q.options.every(o => typeof o.v !== 'number')), 'U8: no numeric parameter declared as a choice');
   need(L.params.filter(q => q.kind === 'int' || q.kind === 'float').every(q => q.range && (q.options || []).length >= 2 && q.options.every(o => o.v >= q.range[0] && o.v <= q.range[1])), 'U8: every numeric parameter has a range and its suggested options inside it');
   // U7: no ASCII subscript or power on an axis, in a legend or in a status line (they are plain text there)
-  { const cr = runWith({ layer: 'author' }), txt = []; cr._L().panels.forEach(p => { try { (p.legend ? p.legend(cr._S(p.id)) : []).forEach(g => txt.push(g.name)); } catch (e) { } try { txt.push(cr._status(p.id).reason || ''); } catch (e) { } });
-    cr._L().panels.filter(p => p.draw && (!p.step || p.step in cr._results())).forEach(p => { const cv = F.canvas(640, 360), ctx = cv.getContext(); p.draw(ctx, { x: 0, y: 0, w: 640, h: 360 }, cr._S(p.id), cr._lib().D); ctx.kitAxes.forEach(ax => { if (ax.x) txt.push(ax.x.name + ', ' + ax.x.unit); if (ax.y) txt.push(ax.y.name + ', ' + ax.y.unit); }); });
-    need(txt.length > 40, 'U7: the axis titles and legends read (' + txt.length + ')');
+  { const cr = runWith({ layer: 'author' }), txt = [], axs = []; cr._L().panels.forEach(p => { try { (p.legend ? p.legend(cr._S(p.id)) : []).forEach(g => txt.push(g.name)); } catch (e) { } try { txt.push(cr._status(p.id).reason || ''); } catch (e) { } });
+    cr._L().panels.filter(p => p.draw && (!p.step || p.step in cr._results())).forEach(p => { const cv = F.canvas(640, 360), ctx = cv.getContext(); p.draw(ctx, { x: 0, y: 0, w: 640, h: 360 }, cr._S(p.id), cr._lib().D); ctx.kitAxes.forEach(ax => { if (ax.x) axs.push(ax.x.name + ', ' + ax.x.unit); if (ax.y) axs.push(ax.y.name + ', ' + ax.y.unit); }); });
+    need(txt.length > 20 && axs.length > 20, 'U7: the axis titles and legends read (' + txt.length + ')');
     // the model's own names (placeholders, D-241) and the pipeline's function names are identifiers, not notation
-    const NOTA = /\b[a-zA-Z]_(\{|[a-z]{1,4}\b)|\^|log10|theta|lambda/, strip = t => KD.model.parameters.reduce((u, q) => u.split(q.name).join('NAME'), String(t));
-    need(txt.every(t => !NOTA.test(strip(t))), 'U7: axis titles, legends and status lines without ASCII notation (' + txt.filter(t => NOTA.test(strip(t))).slice(0, 3).join(' | ') + ')'); }
+    // ASCII notation (p_eff, log10, theta) and Unicode look-alikes (subscript digits) are refused everywhere; the kit's
+    // markup _{} ^{} is allowed on axis titles (the kit renders it there) and refused in legends and status lines (plain text)
+    const ASCII = /\b[a-zA-Z]_[a-z]{1,4}\b|log10|theta|lambda|[\u2080-\u209c\u00b9\u00b2\u00b3\u2070-\u207f]/, MARK = /_\{|\^\{/, strip = t => KD.model.parameters.reduce((u, q) => u.split(q.name).join('NAME'), String(t));
+    need(axs.every(t => !ASCII.test(strip(t))) && axs.some(t => MARK.test(t)), 'U7: axis titles with the kit\'s markup for subscripts, no ASCII or look-alike (' + axs.filter(t => ASCII.test(strip(t))).slice(0, 3).join(' | ') + ')');
+    need(txt.every(t => !ASCII.test(strip(t))), 'U7: legends and status lines without ASCII notation or look-alikes (' + txt.filter(t => ASCII.test(strip(t))).slice(0, 3).join(' | ') + ')');
+    need(txt.some(t => /p_\{eff\}/.test(t)), 'U7: a legend carries the kit\'s markup (p_{eff})'); }
+  // U13: every parameter explains itself, plain and formal
+  need(L.params.every(q => q.explain && typeof q.explain.plain === 'string' && q.explain.plain.length > 40 && [].concat(q.explain.formal || []).length >= 1), 'U13: every parameter has explain {plain, formal}');
+  need(!/data\['card'\]|CARD = /.test(fs.readFileSync(__dirname + '/diag_data.py', 'utf8')) && L.railPages[0].rows(c._S()).some(r => r.k === 'sha256' && r.v === JSON.parse(fs.readFileSync(__dirname + '/../shared/kit/illustrative_project.json', 'utf8')).model.card.sha256), 'U4: the Model page reads the card from kit.project.model.card');
+  // U5, U6, U12, U4: the rail page by its kind, no top-bar item or link of the layout's own, the focus icon, the card from the project
+  need(L.railPages.length === 1 && L.railPages[0].kind === 'model' && !L.railPages[0].icon && !L.railPages[0].title, 'U5: the Model page named by its kind');
+  need(!(L.topbar.items || []).length && !L.topbar.links, 'U6: no top-bar item or link of the layout\'s own');
+  need(L.panels.every(p => (p.tools || []).every(t => t.icon === 'focus')) && L.panels.some(p => (p.tools || []).length), 'U12: "Parameter in focus" takes the icon focus');
+  { const mr = L.railPages[0].rows(c._S()), proj = JSON.parse(fs.readFileSync(__dirname + '/../shared/kit/illustrative_project.json', 'utf8'));
+    need(mr.some(r => r.k === 'File' && r.v === proj.model.file) && mr.some(r => r.k === 'Name' && r.v === proj.model.name) && mr.some(r => r.k === 'Name' && r.v === proj.project.name), 'U4: the Model page\'s model file and project from the illustrative project'); }
+  // the level convention: ONE switch, and every level converted through it
+  { const src = fs.readFileSync(__dirname + '/diag_layout.js', 'utf8'); need((src.match(/var LEVEL_PCT = /g) || []).length === 1 && !/P\.(cov_level|sbc_level|sbc_family|tarp_level|lct_level|var_frac) \/ 100/.test(src), 'levels: one switch (LEVEL_PCT), every use through frac()'); }
   need(!/log10\(|p_eff'|r_eff '|'log q\(theta/.test(fs.readFileSync(__dirname + '/diag_layout.js', 'utf8')), 'U7: no ASCII subscript in an axis title or a label drawn by the layout');
   // D-243.4: literature with its DOI where it has one; a panel whose sources are not literature has no Sources part
   { const lit = [].concat(...L.panels.map(p => (p.info.sources || []).filter(q => /^(kb|full|abstract|preprint)$/.test(q.tag))));

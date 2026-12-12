@@ -15,6 +15,25 @@
    "audit": true
   },
   {
+   "name": "ran",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:run-go",
+   "waitMax": 30000
+  },
+  {
+   "name": "layouts",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:layouts-open"
+  },
+  {
+   "key": "Escape"
+  },
+  {
+   "eval": "window.__dc.inst.setState({ex:'overconfident'})"
+  },
+  {
    "name": "running",
    "screenshot": true,
    "audit": true,
@@ -25,7 +44,10 @@
    "eval": "(function(){var c=window.__dc.inst;c._hostExtra=null;c._compute('coverage','local');c._compute('sbc','local');c._compute('tarp','local');c._compute('recovery','local');c._compute('contraction','local');c._compute('local','local');c._compute('logprob','local');c._compute('spectrum','local');c._compute('embedding','local');c._compute('info','local');c._compute('replicate','local');c.setState({running:null});return 1})()"
   },
   {
-   "name": "ran",
+   "eval": "window.__dc.inst.setState({ex:'calibrated'})"
+  },
+  {
+   "name": "ran-again",
    "screenshot": true,
    "audit": true,
    "click": "tour:run-go",
@@ -170,6 +192,33 @@
   },
   {
    "click": "tour:expand-coverage"
+  },
+  {
+   "eval": "window.__dc.inst._applyPreset('overview')"
+  },
+  {
+   "name": "explanations",
+   "screenshot": true,
+   "audit": true,
+   "eval": "window.__dc.inst.setState({explain:true})"
+  },
+  {
+   "name": "explanations-params",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:params-coverage"
+  },
+  {
+   "name": "explanation-level",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:explain-par-cov_level"
+  },
+  {
+   "key": "Escape"
+  },
+  {
+   "key": "Escape"
   }
  ]
 }

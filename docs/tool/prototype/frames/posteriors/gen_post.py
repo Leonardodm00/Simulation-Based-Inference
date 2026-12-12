@@ -12,6 +12,9 @@ import kit_build  # noqa: E402
 
 OUT = sys.argv[1] if len(sys.argv) > 1 else '/home/claude/work/frames_d232/post'
 data = json.load(open(os.path.join(OUT, 'data', 'post_data.json')))
+# U4: the recordings from the kit's illustrative project; the frame's data are those of culture_01 (DIV21)
+data['subject'] = 'culture_01'
+data['subjects'] = kit_build.subject_options(['culture_01', 'culture_02', 'culture_03'])
 tours = json.load(open(HERE + 'posteriors.tours.json', encoding='utf8'))
 props = {"preset": {"editor": "enum", "options": ["verdict", "structure", "conditional", "predictive", "ensemble"], "default": "verdict"},
          "example": {"editor": "enum", "options": ["well", "mis"], "default": "well"}}

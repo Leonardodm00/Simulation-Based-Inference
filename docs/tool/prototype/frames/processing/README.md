@@ -39,3 +39,13 @@ The panels' Sources show literature only: Cotterill et al. 2016 (doi:10.1152/jn.
 in `proc_layout.js` (`SRC`, tags `docs` and `own`): the code it follows (texts/SOURCES.md lines for the detection, the
 preprocessing, the partition, the pooled trace, the statistics, the box plots, the histograms, the map, the
 compliance) and, tagged `own`, the reading guides that are this frame's reasoning.
+
+## The parameters' and card's explanations (U13)
+
+`EXPLAIN` in `proc_layout.js` gives every parameter a plain and a formal text. Those of the preprocessing, detection,
+subregion, window and burst parameters and the density factor rest on `texts/explain.json` (sources listed in
+`texts/SOURCES.md`: SpikeInterface 0.106 `by_channel.py` and `get_noise_levels`, scipy `gaussian_filter1d` and
+`gaussian_kde`, the Sbi-extractor's `partition_subregions`, `sbitool/schema.py`; the burst thresholds on
+`shared/bursts.md` after Cotterill et al. 2016, doi:10.1152/jn.00093.2016). The binning rule (`hist_bins`) and the card
+"Layers" are this frame's own wording (the rules themselves: numpy.histogram_bin_edges' Sturges, square root and
+Freedman-Diaconis).

@@ -46,8 +46,9 @@ doi:10.1038/nn.3776 (abstract only); the rest is own reasoning.
   Processing's partition rule). The probe tool (on the path, the activity and the loadings) opens the kit's picker:
   the probe with click and rectangle selection, All / Clear / Invert, Whole probe, "Use for the computation", and the
   Regions list (Processing's nine subregions). The kit stores the ids as strings. D-244 point 6: the picker is
-  Processing's (its drawing, actions and popovers matched: 212 / 176 px), kept in ONE block of `dyn_layout.js`
-  ("THE PROBE PICKER") so that the kit's `kit_probe.js` can replace it; the selection is the kit's one selection, so
+  Processing's (its drawing, actions and popovers matched: 212 / 176 px), now the kit's component `kit_probe.js` (kit 7cf31e2):
+  the layout only declares `probe` (electrodes, regions S1-S9, status, kinds, its two actions, count, the three
+  panels) in the block "THE PROBE PICKER" of `dyn_layout.js`; the selection is the kit's one selection, so
   the pickers of Activity, Trajectories and Loadings, and Loadings' own probe (click and rectangle), are one state.
 - D-244 point 2: the windows have no points in the views; they stay navigator marks, a selected one highlighting its
   stretch. The bursts keep theirs.
@@ -86,3 +87,12 @@ doi:10.1038/nn.3776, read in its abstract only). The rest of what the panels say
   the active electrodes in a burst at once); every "How to read it" text (excursions, loops, blobs, drifts; the decay's
   few components, flat decay and floor; the loadings' signs and mixing; the lead or lag the smoothing causes in
   playback; what each picture cannot tell).
+
+## The parameters' explanations (`params[].explain`, `cards[].explain`; D-246 U13)
+
+Every parameter and the Playback card carry a plain explanation and a formal definition. Sources: the definitions of
+the binning and of the Gaussian smoothing follow `scipy.ndimage.gaussian_filter1d` as Processing ports it
+(`../prep/prep_core.js` smooth(); pipeline documents); PCA, the scores, the eigenvalues and the cumulative fraction
+follow the approach of Cunningham and Yu 2014 (doi:10.1038/nn.3776, abstract only) in their standard form; the active
+electrodes' rule is Processing's partition (Sbi-extractor partition_subregions, pipeline documents). The plain sentences
+(what a parameter does to the result) are this frame's own reasoning.

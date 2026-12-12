@@ -58,7 +58,10 @@
     {
      "target": "more-play",
      "title": "The tail",
-     "text": "The more menu sets how many seconds of the trajectory stay strong behind the point."
+     "text": "The more menu sets how many seconds of the trajectory stay strong behind the point.",
+     "open": {
+      "zoom": "play"
+     }
     }
    ]
   }

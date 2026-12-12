@@ -27,8 +27,11 @@ them from there and the Configuration page says "placeholder names". The kit's f
 table: the check asserts that ids, names, symbols, units and ranges are unchanged. The model's card and file are the old
 Model window's example values (D-239).
 
-Built on the kit at sci/tool `da1cb70` (the run stepper, the typed value, a parameter once in the Run panel, views per
-panel, Sources literature only).
+Built on the kit at sci/tool `a35e507` (step 2a, the uniformity rules U1 to U13; before it da1cb70 and 45d7d38). The
+Model page is the rail kind `model`; its model file and the project come from the kit's illustrative project
+(`kit.project`: `cortical_9el_v2`, `/data/models/cortical_9el_v2.sbibundle`, project `cortical`). The card's other rows
+(title, question, what it infers and reads, sha256, check, software, the networks, the checks) are still this layout's
+example values of D-239 (`CARD` in `diag_data.py`): the illustrative project holds no model card.
 
 | File | What it is |
 |---|---|
@@ -89,24 +92,50 @@ Hermans et al. 2022 (TMLR), Lemos et al. 2023 (ICML), Zhao et al. 2021 (UAI).
 
 ## Choices and limits
 
-- Band levels and the share of variance are parameters in percent (`95`, unit `%`; written to the configuration as
-  percentages), shown as "95 %" (U7); the steps use the fraction. Every numeric parameter is `int` or `float` with a
-  range and suggested values (U8): draws 50 or 100 (`stepOnly`, the only two the data hold), bins 10 / 20 (5 to 40),
-  neighbours 25 / 50 / 100 (10 to 100), thresholds 0.05 / 0.10 / 0.20, levels 90 / 95 / 99 % (50 to 99.9 %).
+- Levels and shares ([orchestrator] convention, every layout): the keys `diagnostics.coverage.band_level`,
+  `diagnostics.sbc.band_level`, `diagnostics.sbc.family_level`, `diagnostics.tarp.band_level`,
+  `diagnostics.local.band_level` and `diagnostics.embedding.variance_fraction` hold a FRACTION in the file (0.95) and are
+  shown and typed as a percentage ("95 %") through the kit's `display: {factor: 100, unit: '%'}` (kit 7cf31e2). The
+  declarations are made in ONE place, `levelParam` in `diag_layout.js` (`var LEVEL_PCT = false`); the steps receive the
+  fraction. The check asserts 0.95 in the configuration and "95 %" on screen.
+- The Model page reads the model card from `kit.project.model.card` (the illustrative project, kit 43e4b63); the layout
+  holds no card of its own. "By network" adds, per network, the mean held-out log q of the chosen example.
+
+## Explanations of the parameters (`params[].explain`, U13)
+
+Written in `PARAM_EXPLAIN` (`diag_layout.js`): plain for every layer, formal from Standard. What each rests on:
+
+| Parameter | Plain explanation | Source of the formal text |
+|---|---|---|
+| Held-out set (`split`) | Which held-out simulations every check is computed on: the test split or the calibration split. Both were kept out of training, so their true parameters are known and were never seen by the networks. | own reasoning, the pipeline's split (`SBI_PIPELINE.md`) |
+| Posterior draws per observation (`draws`) | How many posterior samples are drawn for each held-out observation, shared equally among the networks. More samples make the ranks and the coverage finer and the checks less noisy, and take longer. | own reasoning (the ensemble as an equal-weight mixture: `hpc/npe_diagnostics.py`) |
+| Coverage band level (`cov_level`) | How wide the grey band around the diagonal of the coverage curve is. At 95 %, a well-calibrated posterior stays inside the band 95 times in 100; a higher level widens the band and flags less. | the DKW inequality (own statement of a textbook result); coverage as in Deistler et al. 2025, doi:10.48550/arXiv.2508.12939 |
+| Rank histogram bins (`sbc_bins`) | How many bars the rank histogram of one parameter has. Fewer bars hold more observations each and show less noise; the curve beside the histogram does not depend on this choice. | Deistler et al. 2025 (SBC, App. A5), doi:10.48550/arXiv.2508.12939; the binomial band own reasoning |
+| SBC band level (`sbc_level`) | How wide the band of each parameter's rank check is: a curve or bar outside it is flagged. A higher level flags less often. | as above; the mid-rank fractions from `hpc/npe_diagnostics.py` |
+| Family level (`sbc_family`) | How sure the verdict on all parameters together is. With many parameters a few fall outside their band by chance, so the family is judged with a wider band. | own reasoning (Bonferroni) |
+| TARP band level (`tarp_level`) | How wide the grey band around the TARP curve is, read as for expected coverage. | Lemos et al. 2023, ICML (TARP; no DOI given); the band own reasoning |
+| Informed above (`con_thr`) | From which contraction on a parameter counts as informed by the data: 0 means the posterior is as wide as the prior, 1 that the data pin the parameter down. | `hpc/npe_diagnostics.py` posterior_contraction; `SBI_PIPELINE.md` sec. 10 |
+| Neighbours of the local check (`lct_k`) | How many neighbouring held-out simulations (nearest in the encoder's summary) the local check averages over. Few: truly local but noisy; many: smooth but no longer local. | Zhao, Dalmasso, Izbicki, Lee 2021, UAI (no DOI given); `hpc/npe_local.py` |
+| Local band level (`lct_level`) | How wide the band of the local check is, over all its credibility levels together. A higher level flags less often. | own reasoning (binomial quantiles, Bonferroni) |
+| Share of variance to reach (`var_frac`) | The share of the summary's variance the effective-rank panel counts directions up to: how many directions of the encoder's output are needed to hold that share. | Schmitt et al. 2024 (Fig. 8b), doi:10.48550/arXiv.2406.03154; own reasoning |
+| Direction informed above (`info_thr`) | From which value a combination of the parameters counts as informed by the summary in the information spectrum. | `hpc/npe_diagnostics.py` information_spectrum; `SBI_PIPELINE.md` sec. 10 |
+| Finite-draw correction (`rep_correct`) | Whether the replicate statistic removes the part that comes only from estimating each posterior with a finite number of draws. On: the target is reached by a calibrated posterior whatever the number of draws. | `hpc/joint/replicate_statistic.py` (eq. 3, 9); the deck pack, sec. D |
+
+The plain texts are own reasoning written for this tool. The layout has no card of its own (`cards: []`).
 - Step and panel names (U1, U7): a panel and its step share the name ("TARP coverage", "Contraction per parameter",
   "Embedding of held-out simulations"; the two SBC panels "SBC, every parameter" and "SBC, one parameter" fill from the
   step "SBC"); short names for the stepper: Expected coverage, SBC, TARP coverage, Recovery, Contraction, Local
   calibration, Log-probability, Effective rank, Embedding, Information, Replicates. "The search's trials" is "Search
   trials".
-- Notation on the pictures (U7): the kit sets axis titles and legends as plain text, so they carry Greek letters and
-  Unicode digits where those exist (`log q(theta* | x)` with the Greek theta, `log` with the subscript 10) and words
-  where a subscript cannot be written ("T over its target", "T at its target" for T / p_eff); the effective rank's mark
-  is drawn by the layout with a real subscript. The information panels keep the full notation.
+- Notation on the pictures (U7): axis titles use the kit's markup (`log_{10}(T / p_{eff})`, rendered by `D.rich`), and
+  so does the effective rank's mark (`r_{eff}`, drawn with `D.rich`); `log q(theta* | x)` keeps the Greek theta.
+  Legends are plain text in the kit (no markup), so the legend "T at its target" stays in words. Every displayed
+  number goes through `kit.fmt` (true minus; levels by `fmt.level`; a held variance with one decimal).
+- Flagged items take `D.flagged(S)` (U9); "Parameter in focus" the icon `focus` (U12); no top-bar item or link of the
+  layout's own (U6: the kit shows the model's name and the Layouts menu).
 - The embedding of held-out simulations is the step's panel (as every other): before the run it shows the kit's "not
   run" state in 1D, 2D and 3D; the logged copy that stood in before the run (a guard against the kit's former crash of
   the view's "more" before a run) is removed.
-- "Parameter in focus" keeps the kit's `list` icon until the kit's `focus` icon lands (U12).
-- The rail page "Model" keeps its own icon until the kit's table of page kinds lands (U5): the kind it needs is "Model".
 
 - NPE / Encoder: the panels' order and the presets (Overview; NPE: calibration; NPE: accuracy; NPE: networks and
   local; Encoder; Encoder in full); no heading with text (GD2). The arrangements hold at most six panels.

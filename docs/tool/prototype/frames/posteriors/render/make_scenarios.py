@@ -13,8 +13,10 @@ HERE = os.path.dirname(os.path.abspath(__file__)) + '/'
 FRAME = sys.argv[1] if len(sys.argv) > 1 else '/home/claude/work/frames_d232/post/Posteriors.dc.html'
 I = 'window.__dc.inst'
 STEPS = "{windows:true,draws:true,gate:true,summaries:true,cond:true}"
-FREEZE = "(function(){var c=%s;c._hostExtra={timer:{set:function(){return 0},clear:function(){}}};c.setState({runSel:%s},function(){c._runGo()});return 1})()" % (I, STEPS)
-THAW = "(function(){var c=%s;c._hostExtra=null;['windows','draws','gate','summaries','cond'].forEach(function(s){c._compute(s,'local')});c.setState({running:null,runSel:null});return 1})()" % I
+# the run through the kit's own path: Run with the timer held (the "running" shot), then the held callbacks released to
+# the real timer, and the run left to finish by itself (lastRun, the total, the stepper as a user sees it)
+HOLD = "(function(){var c=%s;window.__pq=[];c._hostExtra={timer:{set:function(f){window.__pq.push(f);return window.__pq.length},clear:function(){}}};c.setState({runSel:%s});return 1})()" % (I, STEPS)   # the timer held; Run is then CLICKED
+THAW = "(function(){var c=%s,q=window.__pq||[];c._hostExtra=null;window.__pq=[];q.forEach(function(f){setTimeout(f,0)});return 1})()" % I
 LAYERS = ['guided', 'standard', 'expert', 'author']
 PRESETS = {0: [('verdict', ['misspec', 'window1', 'marginals', 'windows'])],
            1: [('verdict', ['misspec', 'window1', 'marginals', 'windows']), ('structure', ['corr', 'pairs', 'sloppy']), ('conditional', ['ccorr', 'cond']), ('predictive', ['ppc', 'windows'])],
@@ -34,8 +36,11 @@ def S(name, **k):
 def scenario(li):
     L = LAYERS[li]
     st = [S('rest'),
-          S('running', eval=FREEZE, wait=600), {'name': 'thaw', 'eval': THAW, 'wait': 400},
-          S('ran'),
+          {'name': 'hold', 'eval': HOLD, 'wait': 200}, S('running', click='tour:run-go', wait=600), {'name': 'thaw', 'eval': THAW, 'wait': 400},
+          S('ran', wait=10000),
+          S('rec-chooser', click='tour:subject-chooser'), {'name': 'esc', 'key': 'Escape'},
+          S('layouts', click='tour:layouts-open'), {'name': 'esc', 'key': 'Escape'},
+          S('explain-on', eval="(function(){var c=%s;c.setState({explain:true,rp:true,exOpen:'par:n_post'});return 1})()" % I), {'name': 'explain-off', 'eval': "%s.setState({explain:false,rp:false,exOpen:null})" % I},
           S('runpanel-local', click='tour:run-open'), {'name': 'esc', 'key': 'Escape'},
           {'name': 'hpc', 'click': 'tour:route-hpc'}, S('runpanel-hpc', click='tour:run-open'), S('loaded', click='tour:load-results'), {'name': 'local', 'click': 'tour:route-local'},
           S('config', click='tour:rail-config'), S('arrange', click='tour:rail-arrange'), S('model', click='tour:rail-model'), {'name': 'close', 'click': 'tour:sheet-close'},
