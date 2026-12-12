@@ -87,6 +87,11 @@ walk = {'frame': FRAME, 'sizes': ['1440x900'], 'steps': [
     S('split-drag', eval="(function(){var c=%s;c.setState({dragKey:'root:0'});c._moveSplit('root',0,-120);return 1})()" % I),
     S('split-after', eval="%s.setState({dragKey:null})" % I),
     S('light', eval="%s.setState({pal:'forest'})" % I),
+    {'eval': "(function(){var c=%s;c.kitSelect(['b3','e104','e151','e152','e198','e199','e200','e201','e202','e247'],'set');return 1})()" % I},
+] + sum([[S('pal-%s-overview' % pal, eval="(function(){var c=%s;c.setState({pal:'%s'});c._applyPreset('overview');return 1})()" % (I, pal)),
+          S('pal-%s-picker' % pal, click='tour:tool-path-pick'), {'key': 'Escape'}, {'key': 'Escape'},
+          S('pal-%s-activity' % pal, eval="%s._applyPreset('playback')" % I)] for pal in ('olive', 'teal', 'rose', 'forest')], []) + [
+    {'eval': "(function(){var c=%s;c.setState({pal:null});c.kitSelect([],'set');c._applyPreset('overview');return 1})()" % I},
     S('culture03', eval="(function(){var c=%s;c.setState({pal:null});c.renderVals().subjSet({target:{value:'culture_03'}});return 1})()" % I),
     S('culture03-ran', click='tour:run-go', waitMax=30000),
     {'name': 'cberr', 'eval': "(function(){var c=%s;return {cbErr:(c._cbErr||[]).slice(0,5)}})()" % I},
@@ -96,6 +101,9 @@ for L in ('guided', 'standard', 'expert', 'author'):
     sc = {'frame': FRAME, 'sizes': ['1440x900', '1280x800', '1100x760'], 'props': {'layer': L}, 'steps': [
         S('rest'),
         S('running', eval=FREEZE, wait=600), {'eval': THAW},
+        S('culture03-rest', eval="(function(){var c=%s;c.renderVals().subjSet({target:{value:'culture_03'}});return 1})()" % I),
+        S('culture03-realrun', click='tour:run-go', waitMax=30000),
+        {'eval': "(function(){var c=%s;c.renderVals().subjSet({target:{value:'culture_01'}});return 1})()" % I},
         S('ran', eval="%s.setState({play:4.2})" % I),
         S('info', click='tour:info-path'), {'key': 'Escape'},
         S('info-decay', click='tour:info-decay'), {'key': 'Escape'},
@@ -105,6 +113,12 @@ for L in ('guided', 'standard', 'expert', 'author'):
         S('arrange', click='tour:rail-arrange'), S('config', click='tour:rail-config'), S('tours', click='tour:rail-tours'), S('data', click='tour:rail-data'), {'click': 'tour:sheet-close'},
         S('runpanel', click='tour:run-open'), {'key': 'Escape'},
         S('settings', click='tour:settings-open'), {'key': 'Escape'},
+        {'eval': "(function(){var c=%s;c.setState({explain:true,pop:{kind:'params',panel:'path'}});return 1})()" % I},
+        S('explain-i', click='tour:explain-par-smooth_s'), {'eval': "%s.setState({explain:false,pop:null,exOpen:null})" % I},
+        S('probe-all-subregions', click='tour:tool-path-pick'), {'key': 'Escape'}, {'key': 'Escape'},
+        S('layouts-menu', click='tour:layouts-open'), {'key': 'Escape'},
+        S('explanations-on', eval="%s.setState({explain:true,rp:true})" % I), {'eval': "%s.setState({explain:false,rp:false})" % I},
+        S('realrun-hpc', eval="(function(){var c=%s;c.setState({route:'hpc',rp:true});return 1})()" % I), {'key': 'Escape'}, {'eval': "%s.setState({route:'local'})" % I},
         S('playback', eval="%s._applyPreset('playback')" % I),
         S('play-t4.2', eval=at(4.2)),
         S('play-t16.95', eval=at(16.95)),
@@ -113,3 +127,16 @@ for L in ('guided', 'standard', 'expert', 'author'):
         S('expanded', click='tour:expand-path')]}
     json.dump(sc, open(HERE + 'sc_%s.json' % L, 'w'), indent=1)
 print('written', HERE)
+# the picker's scenes at the three sizes (the kit's kit_probe.js since 7cf31e2)
+pick = {'frame': FRAME, 'sizes': ['1440x900', '1280x800', '1100x760'], 'steps': [
+    S('ran', click='tour:run-go', waitMax=30000),
+    S('picker', click='tour:tool-path-pick'),
+    S('regions', click='tour:tool-picker-regions'),
+    S('sub2', click='tour:row-regions-r2'),
+    {'key': 'Escape'}, {'key': 'Escape'},
+    S('loadings-shared', eval="%s.kitSelect(['e104'],'add')" % I),
+    S('picker-loadings', click='tour:tool-loadings-pick'), {'key': 'Escape'}, {'key': 'Escape'},
+    S('activity', eval="%s._applyPreset('playback')" % I),
+    S('picker-activity', click='tour:tool-activity-pick'), {'key': 'Escape'}, {'key': 'Escape'},
+    S('expanded', click='tour:expand-activity')]}
+json.dump(pick, open(HERE + 'sc_picker.json', 'w'), indent=1)
