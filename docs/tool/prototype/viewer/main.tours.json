@@ -1060,12 +1060,12 @@
     },
     {
      "target": "rs-progress",
-     "title": "The log",
+     "title": "The run's record",
      "text": {
-      "guided": "Every part has its line.",
-      "standard": "The lines count what each part has done.",
-      "expert": "One line per part: done / total.",
-      "author": "The log is what a run prints."
+      "guided": "A finished part keeps its filled dot.",
+      "standard": "Point at a dot: its name, its state and how long it took.",
+      "expert": "Each dot's label holds the part's state and its time; the total is under the list.",
+      "author": "The same record feeds every level of detail."
      }
     },
     {

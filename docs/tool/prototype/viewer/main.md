@@ -141,7 +141,7 @@ The two routes, and the three steps in their fixed order, each started by you an
 10. **Wait for the dry runs.** Wait, or press Do it for me. Then the whole chain opens.
 11. **Every number.** Open Settings at the top right, choose Expert under Layer, then close the menu. The expert level adds the log.
 12. **Run the whole chain.** Press Run next to The whole chain. It builds the banks, runs the searches and fits the ensembles.
-13. **The log.** Every part has its line. The lines count what each part has done.
+13. **The run's record.** A finished part keeps its filled dot. Point at a dot: its name, its state and how long it took.
 14. **Wait for the end.** Wait, or press Do it for me. All three steps are done.
 
 In more detail: The order is fixed on both routes: smoke tests, dry runs, the whole chain. A dry run (today pipeline.py run --dry-run) prints the plan and the refusals -- the stage table, every job and command line it would submit, the cores -- and submits or trains nothing. With the synthetic project the whole chain is its graph: the simulated bank (20 shards), the two cohorts' banks, five searches of 60 trials and five best fits of 5 members. Running it on this computer through the tool is proposed: today the sequencer submits to a PBS cluster only, and the prototype simulates the progress.
