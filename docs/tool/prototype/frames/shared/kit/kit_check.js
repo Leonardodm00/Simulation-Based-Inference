@@ -183,7 +183,8 @@ function all(F) {
   const M = L(c8).model; need(M && Array.isArray(M.parameters), 'GD11: the layout passes a model object with its parameters');
   const nNotes = (R8.rendered.has('names-placeholder') ? 1 : 0); need(nNotes === (M && (M.placeholder || !M.parameters.length) ? 1 : 0), 'GD11: the names\' note once, on the Configuration page');
   if (M && M.parameters.length) need(c8._pname(0) === M.parameters[0].name, 'GD11: names read from the model');
-  need(F.markup.split('placeholder').length <= 2 + (F.markup.match(/hint-placeholder/g) || []).length, 'GD11: "placeholder" nowhere else in the markup');
+  { const MK = F.markup.replace(/<style>[\s\S]*?<\/style>/g, '');   /* the stylesheet's ::placeholder (kt-text, 2026-12-12) is not markup */
+    need(MK.split('placeholder').length <= 2 + (MK.match(/hint-placeholder/g) || []).length, 'GD11: "placeholder" nowhere else in the markup'); }
   // GD8 splitters
   const c9 = F.mk({}); F.render(c9); const lay = c9._layout(), inner = lay.splits.filter(s => s.kind === 'root' || s.kind[0] === 'g');
   inner.forEach(sp => { const b = c9._layout(), before = b.panels.map(q => [q.id, q.l, q.t, q.w, q.h]); c9._moveSplit(sp.kind, sp.i, 30); const a = c9._layout();
@@ -711,6 +712,16 @@ function parts(F) { const need = F.need, X = partsEnv(), doc = X.doc, N = JSON.p
   need(cd.className === 'kt-card' && cd.querySelector('.kt-cht').textContent === 'Parameters' && fd.kitInput.value === '95' && cd.querySelector('.kt-cl').textContent === 'Band level', 'parts: kitCard, kitRow and kitField (shown through the display scale)');
   fd.kitInput.value = '99'; fd.kitInput.fire('keydown', { key: 'Enter' }); const ok1 = fv === 0.99; fd.kitInput.value = '120'; fd.kitInput.fire('keydown', { key: 'Enter' });
   need(ok1 && fv === 0.99 && fd.kitInput.getAttribute('aria-invalid') === 'true' && /outside 50 to 99.9 %/.test(fd.querySelector('.kt-perr').textContent), 'parts: kitField commits the stored value and refuses in place: ' + fd.querySelector('.kt-perr').textContent);
+  // the text field (2026-12-12)
+  { const got = [], typed = []; const tf = X.kitTextField(doc, { label: 'Project folder', value: '/home/you/sbi-projects', mono: true, id: 'tf-folder', placeholder: 'a folder', onInput: v => typed.push(v), onCommit: v => got.push(v) }); root.appendChild(tf); const ti = tf.kitInput;
+    need(tf.className === 'kt-tfield' && ti.className === 'kt-text kt-mono' && ti.value === '/home/you/sbi-projects' && ti.getAttribute('aria-label') === 'Project folder' && ti.getAttribute('placeholder') === 'a folder' && ti.getAttribute('aria-invalid') === 'false', 'parts: kitTextField renders its value, label, placeholder, mono');
+    ti.focus(); ti.value = '/data/lab/projects'; ti.fire('input'); ti.fire('keydown', { key: 'Enter' }); ti.value = '/data/x'; ti.fire('blur'); ti.fire('blur');
+    need(typed[0] === '/data/lab/projects' && got.join('|') === '/data/lab/projects|/data/x', 'parts: kitTextField commits on Enter and on blur, once per change: ' + got.join('|'));
+    ti.value = 'draft'; ti.fire('keydown', { key: 'Escape' }); need(ti.value === '/data/x', 'parts: Escape restores the committed text');
+    tf.kitUpdate({ problem: 'This folder is not a project.' }); need(ti.getAttribute('aria-invalid') === 'true' && tf.querySelector('.kt-perr').textContent === 'This folder is not a project.' && tf.querySelector('.kt-perr').style.display === '', 'parts: kitTextField shows a problem text and marks itself invalid');
+    ti.focus(); ti.value = 'typing'; tf.kitUpdate({ value: '/data/y', problem: '' }); need(tf.kitInput === ti && doc.activeElement === ti && ti.value === 'typing' && ti.getAttribute('aria-invalid') === 'false', 'parts: kitTextField updates in place: the same input keeps focus and the draft');
+    ti.value = '/data/y'; tf.kitUpdate({ value: '/data/z' }); need(ti.value === '/data/z', 'parts: kitTextField takes a new value when no draft differs');
+    need(X.kitTextField(doc, { label: 'w', width: 180 }).style.width === '180px', 'parts: kitTextField width'); }
   // the stepper outside a layout, in the same environment
   const se = doc.createElement('div'); root.appendChild(se); const SM = X.kitStepper(se, { steps: [{ id: 'a', name: 'A', state: 'done' }, { id: 'b', name: 'B', state: 'waiting' }], total: 3 });
   need(SM.n === 2 && se.querySelectorAll('.kt-stp').length === 2 && se.querySelector('.kt-sttot').textContent === '3.0 s', 'parts: kitStepper outside a layout');
