@@ -1174,7 +1174,7 @@ need(VIOL.size === 0, 'B: no code identifier, project name or decision ID in vis
     const tours = (m) => [...new Set((m.match(/data-tour="[^"]*"/g) || []))].sort().join(' '), ids = (m) => [...new Set((m.match(/ id="[^"]*"/g) || []))].sort().join(' ');
     need(tours(strip(K.markup)) === tours(strip(M.markup)) && ids(strip(K.markup)) === ids(strip(M.markup)), 'V19: the kit look keeps every tour target and id of the own look');
     const kc = (re) => (K.markup.match(re) || []).length;
-    need(kc(/class="kt-btn[ "]/g) >= 20 && kc(/class="kt-chip"/g) >= 1 && kc(/class="kt-seg"/g) >= 1 && kc(/class="kt-dim"/g) >= 1 && kc(/class="kt-ib"/g) === 12 && kc(/class="kt-card"/g) >= 6 && kc(/class="kt-chk"/g) >= 2 && kc(/class="kt-text( kt-mono)?"/g) === 19 && kc(/class="kt-perr"/g) === 5 && !/class="kt-/.test(strip(M.markup).replace(/kt-tokens/g, '')),
+    need(kc(/class="kt-btn[ "]/g) >= 20 && kc(/class="kt-chip"/g) >= 1 && kc(/class="kt-seg"/g) >= 1 && kc(/class="kt-dim"/g) >= 1 && kc(/class="kt-ib"/g) >= 12 && kc(/class="kt-ib kt-exi"/g) === 3 && kc(/class="kt-card"/g) >= 6 && kc(/class="kt-chk"/g) >= 2 && kc(/class="kt-text( kt-mono)?"/g) === 19 && kc(/class="kt-perr"/g) === 5 && kc(/class="kt-set"/g) === 3 && kc(/class="kt-pop"/g) === 3 && kc(/class="kt-seti"/g) === 21 && kc(/class="kt-problems"/g) === 1 && !/font-style: italic[^"]*">i</.test(K.markup) && !/class="kt-/.test(strip(M.markup).replace(/kt-tokens/g, '')),
       'V19: the kit look\'s buttons, chips, segments and icon buttons are the kit\'s classes; the own look has none (' + kc(/class="kt-btn[ "]/g) + ' buttons)');
     need(/data-kit="\{\{ kitCommit \}\}"/.test(K.markup) && !/data-kit=/.test(M.markup) && /data-role="kitbar" ref="\{\{ setKitBar \}\}"/.test(K.markup), 'V19: Main-Kit carries data-kit and mounts the kit top bar');
     const k0 = new K.Component({}); k0.setState({ entered: true }); need(k0.renderVals().kitCommit === head, 'U2: data-kit is the kit folder\'s commit (' + k0.renderVals().kitCommit + ' vs ' + head + ')');
@@ -1184,7 +1184,8 @@ need(VIOL.size === 0, 'B: no code identifier, project name or decision ID in vis
     for (const L of LAYERS) for (const wf of ['infer', 'full', 'diag']) for (const stage of ['flow', 'proc', 'run', 'summary']) {
       const st = { entered: true, layer: L, wf, stage }, a = new M.Component({}), b = new K.Component({}); a.setState(st); b.setState(st); tried++;
       const va = a.renderVals(), vb = b.renderVals(), ta = render(TOKS, va), tb = render(KT, vb);
-      if (plain(va) === plain(vb) && JSON.stringify(ta.texts || []) === JSON.stringify(tb.texts || [])) same++; }
+      const tx = (r) => JSON.stringify((r.texts || []).filter((s) => s !== 'i'));   // the own look's letter "i" is the kit's info icon
+      if (plain(va) === plain(vb) && tx(ta) === tx(tb)) same++; }
     need(same === tried, 'V19: the same state gives the same values and the same content texts in both looks (' + same + ' of ' + tried + ')'); } }
 FL.forEach((m) => console.log('FAIL', m));
 console.log((fails ? 'FAILED ' : 'PASS ') + (n - fails) + ' of ' + n + ' checks; ' + T.tours.length + ' tours, ' + T.tours.reduce((a, t) => a + t.steps.length, 0) + ' steps; ' + states + ' states; '
