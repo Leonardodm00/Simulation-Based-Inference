@@ -22,13 +22,13 @@ def runs(name):
             v = s.get('eval', s.get('evalResult'))
             if isinstance(v, str) and v.startswith('data:image/png;base64,'):
                 out[(run['size'], s['name'])] = np.asarray(Image.open(io.BytesIO(base64.b64decode(v.split(',', 1)[1]))).convert('RGBA'))
-            elif isinstance(v, str) and v.startswith('{'):
+            elif isinstance(v, str) and v.startswith('{') and '"scene"' in v:
                 out[(run['size'], s['name'] + ':free')] = v
     return out
 
 
 bad = 0
-for suf in ('', '_loaded'):
+for suf in ('', '_loaded', '_prob'):
     P, O, K = runs('cmp_pub' + suf), runs('cmp_own' + suf), runs('cmp_kit' + suf)
     for key in sorted(P):
         for nm, X in (('own', O), ('kit', K)):

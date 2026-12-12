@@ -42,6 +42,10 @@ def main():
         write('cmp_' + k, {'frame': f, 'sizes': SIZES, 'reducedMotion': True, 'props': {'layer': 'expert', 'palette': 'rose'}, 'steps': [
             S('rest', wait=4000, eval=FREE), S('canvas_rest', eval=CANVAS),
             S('instance', click='tour:show-instance', wait=4000, eval=FREE), S('canvas_instance', eval=CANVAS)]})
+        write('cmp_%s_prob' % k, {'frame': f, 'sizes': SIZES, 'reducedMotion': True, 'props': {'layer': 'expert', 'palette': 'rose'}, 'steps': [
+            S('a2', wait=3000, eval="%s._tourDo().searchesCh()" % I), S('margin', wait=3000, eval="%s._tourDo().marginCh()" % I),
+            S('prob', wait=3000, eval=FREE), S('canvas_prob', eval=CANVAS),
+            S('hud', eval="JSON.stringify(document.querySelector('.mb-hud').getBoundingClientRect())")]})
         write('cmp_%s_loaded' % k, {'frame': f, 'sizes': SIZES, 'reducedMotion': True, 'props': {'layer': 'expert', 'palette': 'rose', 'purpose': 'loaded'}, 'steps': [
             S('loaded', wait=4000, eval=FREE), S('canvas_loaded', eval=CANVAS)]})
     for look in ('own', 'kit'):
