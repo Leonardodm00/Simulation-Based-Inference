@@ -50,7 +50,7 @@ Pairs, correlations, stiff and sloppy directions, conditional distributions, the
 
 1. **Standard.** The standard layer shows every main panel.
 2. **The structure.** Pairs, the correlation matrix and the stiff and sloppy directions.
-3. **Pairs.** Choose the parameters in its view options: the most correlated n, those selected, or all. Click a cell to enlarge it.
+3. **Pairs.** Choose the parameters with the list button in its head: all, none, the most correlated n, or one by one. Click a cell to enlarge it.
 4. **Stiff and sloppy.** Which combinations of parameters the data fix and which they leave free.
 5. **The conditionals.** The conditional distributions and correlations: what remains when the other parameters are fixed at a draw.
 6. **Run the conditionals.** Run computes them if they are not yet done.

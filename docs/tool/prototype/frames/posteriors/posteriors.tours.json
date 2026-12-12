@@ -93,7 +93,10 @@
     {
      "target": "run-steps",
      "title": "The checklist",
-     "text": "The posterior predictive check needs the simulator: it is a step of the HPC route only."
+     "text": "The posterior predictive check needs the simulator: it is a step of the HPC route only.",
+     "open": {
+      "rp": true
+     }
     },
     {
      "target": "route-hpc",
@@ -106,6 +109,10 @@
      "target": "load-results",
      "title": "Load the results",
      "text": "When the job is done, load its results: the predictive check fills.",
+     "open": {
+      "route": "hpc",
+      "rp": true
+     },
      "action": "load",
      "expect": "loaded"
     },
@@ -120,6 +127,10 @@
      "target": "params-cond",
      "title": "A step's parameters",
      "text": "Each panel's sliders button shows the parameters of its computation, with their defaults and their configuration keys.",
+     "open": {
+      "layer": "standard",
+      "preset": "conditional"
+     },
      "action": "paramsCond"
     },
     {
@@ -153,22 +164,36 @@
      "target": "preset-structure",
      "title": "The structure",
      "text": "Pairs, the correlation matrix and the stiff and sloppy directions.",
+     "open": {
+      "layer": "standard"
+     },
      "action": "structure"
     },
     {
      "target": "panel-pairs",
      "title": "Pairs",
-     "text": "Choose the parameters in its view options: the most correlated n, those selected, or all. Click a cell to enlarge it."
+     "text": "Choose the parameters with the list button in its head: all, none, the most correlated n, or one by one. Click a cell to enlarge it.",
+     "open": {
+      "layer": "standard",
+      "preset": "structure"
+     }
     },
     {
      "target": "panel-sloppy",
      "title": "Stiff and sloppy",
-     "text": "Which combinations of parameters the data fix and which they leave free."
+     "text": "Which combinations of parameters the data fix and which they leave free.",
+     "open": {
+      "layer": "standard",
+      "preset": "structure"
+     }
     },
     {
      "target": "preset-conditional",
      "title": "The conditionals",
      "text": "The conditional distributions and correlations: what remains when the other parameters are fixed at a draw.",
+     "open": {
+      "layer": "standard"
+     },
      "action": "conditional"
     },
     {
@@ -181,12 +206,20 @@
     {
      "target": "panel-cond",
      "title": "Conditional distributions",
-     "text": "On the diagonal the conditional over the marginal: the narrowing shows compensation."
+     "text": "On the diagonal the conditional over the marginal: the narrowing shows compensation.",
+     "open": {
+      "layer": "standard",
+      "preset": "conditional"
+     }
     },
     {
      "target": "panel-ccorr",
      "title": "Conditional correlations",
-     "text": "Beside the marginal correlations, the average over draws of the conditional ones."
+     "text": "Beside the marginal correlations, the average over draws of the conditional ones.",
+     "open": {
+      "layer": "standard",
+      "preset": "conditional"
+     }
     },
     {
      "target": "settings-open",
@@ -199,12 +232,18 @@
      "target": "preset-ensemble",
      "title": "Ensemble and calibration",
      "text": "The five networks by colour; the coverage near this recording.",
+     "open": {
+      "layer": "expert"
+     },
      "action": "ensemble"
     },
     {
      "target": "preset-verdict",
      "title": "Back to the overview",
      "text": "The default arrangement.",
+     "open": {
+      "layer": "expert"
+     },
      "action": "verdict"
     }
    ]
