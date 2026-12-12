@@ -438,3 +438,47 @@ panels; Loadings' own probe draws with `kit.probe().draw` and keeps `selects: tr
 | Legends | A legend's `name` takes the axis titles' markup: `_{...}` and `^{...}` render as subscripts and powers. | write notation in legends as on axes |
 | U4 model card | `illustrative_project.json` `model.card`: `title`, `rows` (Title, Scientific question, Infers, Trained on, Reads, Authors and licence), `fields`, `todo`, `file`, `sha256`, `check`, `software`, `configuration`, `arm`, `networks` (`{name, gate}`), `checks`. Every Model page reads it from `kit.project.model.card`. | read the card from `kit.project`, write none |
 
+## Added 2026-12-12 (10): the nine against the ink, the flag at 20 from the nine, legend markup
+
+- The nine subregion colours and the recordings' identity colours stand at least 15 / 8 (normal / the worst colour-vision
+  deficiency) from the ink (`role.chosen`) and from the muted ink; the flag stands at least 20 / 10 from each of the nine
+  (`FLAG_SUB`); the nine keep inside V5.1's lightness band, 0.05 darker and 0.12 lighter (`roleMeasures.nineBand`), never
+  near black nor near the ground. Still chosen as one set (with 40 more starting points). The check fails below these floors.
+- With these, the nine's own pairwise floor of 15 / 8 (README (9)) does NOT hold any more: the nine's floor is V5.1's own
+  smallest pair (`nineFloor`), and the measured smallest pairs are:
+
+| Palette | nine, closest pair (normal / CVD) | nine vs ink | flag vs nine | identities vs ink | V5.1's nine |
+|---|---|---|---|---|---|
+| forest | 10.6 / 5.5 (S3/7, S4/8) | 15.6 / 8.7 | 20.5 / 10.1 | 15.2 / 10.8 | 7.5 / 2.1 |
+| teal | 11 / 6 (S5/8, S3/4) | 15.1 / 10.1 | 20 / 15.8 | 16.5 / 8.9 | 8.4 / 0.3 |
+| rose | 14.2 / 7 (S5/7, S6/8) | 15 / 8.2 | 20 / 12.9 | 16 / 8.5 | 8.9 / 1.3 |
+| olive | 12.8 / 6.7 (S1/8, S1/5) | 15.8 / 8.4 | 20 / 12.1 | 15.4 / 10.8 | 8.4 / 0.5 |
+
+  Without the lightness band the nine reach 11.7 to 15.7 / 6.2 to 8.1; with the flag at 15 / 8 instead of 20 / 10 and no
+  band and no ink floor (README (9)), 16.6 to 18.2 / 8.9 to 10. By eye, on an un-dimmed probe of small dots on the four
+  palettes (`demo/render/sc_palettes.json`, the demo's probe now has nine subregions), the flag is plainly apart from every
+  subregion; the weakest pairs are among the purples and blues (forest S1 / S3 and S6 / S7, teal S4 / S7, olive S4 / S7).
+- Legends: a legend name's markup sits in ONE inline element (`.kt-lgt`) with the axis titles' sub / sup sizes, so
+  "target T = p_{eff}" and "k^{*} = 4" render as on an axis (the demo's histogram legend; `sc_legend.json` at three sizes).
+
+### Ruling of 2026-12-12 ([orchestrator]): what has no second cue must be unmistakable; what has one may be closer
+
+- KEPT: the flag at least 20 / 10 from each of the nine (a flagged item has no other cue); the nine and the identities at
+  least 15 / 8 from the ink and the muted ink.
+- DROPPED: the lightness band. In its place each of the nine stands at least 15 / 8 from the panel's ground (the surface)
+  and the page's ground.
+- The nine among themselves: the closest pair maximised as one set under the above; the floor is 11 / 6 (they always carry
+  a second cue: their place on the probe, their name "Sk", the hover that rings one and dims the rest). The check fails
+  below it.
+- S1 to S4 are the best-separated four of the set (from each other, from the ink and the muted ink, and from the flag):
+  the Posteriors layout draws them beside the pooled ink line and flagged windows.
+
+| Palette | nine, closest pair | nine vs ink / muted | flag vs nine | nine vs ground | identities vs ink / muted | S1-S4: among themselves / vs ink / vs flag |
+|---|---|---|---|---|---|---|
+| forest | 13.9 / 8.2 | 15.5 / 8.7 | 20.1 / 10.1 | 31.6 / 26.5 | 15.2 / 10.8 | 17.1 / 16.8 / 16.5 / 13.3 / 20.5 / 10.1 |
+| teal | 12.5 / 6.7 | 16.4 / 9.6 | 20 / 18 | 31.6 / 26.8 | 16.5 / 8.9 | 21 / 13.6 / 16.4 / 13.5 / 20 / 18 |
+| rose | 15.9 / 9.2 | 15.5 / 8.3 | 21.9 / 10.9 | 32.5 / 28.8 | 16 / 8.5 | 19.6 / 9.6 / 19.5 / 13.9 / 21.9 / 15.5 |
+| olive | 16.1 / 8.5 | 15.9 / 8.2 | 20.1 / 10.4 | 32.7 / 25.5 | 15.4 / 10.8 | 18.3 / 17.6 / 17.6 / 9.5 / 20.1 / 10.4 |
+
+(Every value normal / worst colour-vision deficiency, OKLab x 100; `kit_colors.json` `roleMeasures`: `nine`, `nineVsInk`, `flagVsNine`, `nineVsGround`, `identitiesVsInk`, `firstFour`, `nineFloor`, `flagSubFloor`.) The table above this ruling is superseded [corrected 2026-12-12].
+
