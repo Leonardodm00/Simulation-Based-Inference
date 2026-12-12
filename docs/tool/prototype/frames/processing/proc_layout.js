@@ -128,7 +128,7 @@ function kitLayout(kit) {
     if (mode === 'raster') {
       var rr = Math.max(0.8, Math.min(2, rowH * 0.42));
       ids.forEach(function (e, k) { var y0 = p.y + (k + 0.5) * rowH;
-        if (showBursts) (R.bursts.per[e] || []).forEach(function (q) { if (q[1] < a || q[0] > b) return; ctx.fillStyle = C.role.bursts; ctx.globalAlpha = 0.3; ctx.fillRect(X(q[0]), y0 - rowH * 0.45, Math.max(1.5, X(q[1]) - X(q[0])), rowH * 0.9); ctx.globalAlpha = 1; });
+        if (showBursts) (R.bursts.per[e] || []).forEach(function (q) { if (q[1] < a || q[0] > b) return; ctx.fillStyle = C.role.bursts; ctx.globalAlpha = 0.4; ctx.fillRect(X(q[0]), y0 - rowH * 0.45, Math.max(1.5, X(q[1]) - X(q[0])), rowH * 0.9); ctx.globalAlpha = 1; });
         var tr = isRaw(def) ? (ch.det ? chain(def, e, ch).peaks : null) : rec.spikes[e];
         if (tr && (showSpikes || !isRaw(def))) { ctx.fillStyle = C.ink; tr.forEach(function (s) { var t = s / rec.fs; if (t < a || t >= b) return; ctx.fillRect(X(t) - rr / 2, y0 - rr / 2, rr, rr); }); }
         hits.push({ x0: r.x, x1: r.x + r.w, y0: y0 - rowH / 2, y1: y0 + rowH / 2, id: eid(e), text: 'electrode ' + e + (e in reg ? ' \u00b7 S' + (reg[e] + 1) : '') }); });
@@ -145,7 +145,7 @@ function kitLayout(kit) {
       ids.forEach(function (e, k) { var y0 = p.y + (k + 0.5) * rowH, q = env[e];
         if (showBursts) (R.bursts.per[e] || []).forEach(function (iv) { if (iv[1] < a || iv[0] > b) return;
           if (mode === 'map') { ctx.strokeStyle = C.ink; ctx.globalAlpha = 0.7; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(X(iv[0]), Math.round(y0 - rowH / 2) + 0.5); ctx.lineTo(X(iv[0]) + Math.max(1.5, X(iv[1]) - X(iv[0])), Math.round(y0 - rowH / 2) + 0.5); ctx.stroke(); ctx.globalAlpha = 1; }
-          else { ctx.fillStyle = C.role.bursts; ctx.globalAlpha = 0.3; ctx.fillRect(X(iv[0]), y0 - rowH * 0.45, Math.max(1.5, X(iv[1]) - X(iv[0])), rowH * 0.9); ctx.globalAlpha = 1; } });
+          else { ctx.fillStyle = C.role.bursts; ctx.globalAlpha = 0.4; ctx.fillRect(X(iv[0]), y0 - rowH * 0.45, Math.max(1.5, X(iv[1]) - X(iv[0])), rowH * 0.9); ctx.globalAlpha = 1; } });
         if (mode === 'map') { var u = mids[k], prev = null, x0 = 0; for (var c = 0; c <= cols; c++) { var col = c < cols && !isNaN(u[c]) ? C.div(Math.max(0, Math.min(1, 0.5 + u[c] / (2 * cMap)))) : null;
             if (col !== prev || c === cols) { if (prev) { ctx.fillStyle = prev; ctx.fillRect(p.x + x0, y0 - rowH / 2 + (rowH > 3 ? 0.5 : 0), c - x0, Math.max(0.6, rowH - (rowH > 3 ? 1 : 0))); } prev = col; x0 = c; } } }
         else { ctx.strokeStyle = C.ink; ctx.globalAlpha = 0.8; ctx.lineWidth = 1; ctx.beginPath();
@@ -363,7 +363,7 @@ function kitLayout(kit) {
     n_subsets: { plain: 'How many separate subregions of the probe are formed; each gives one trace, cut into windows for the model. Too many for the active electrodes and the run refuses.',
       formal: 'Greedy partition: the valid electrodes ranked by (MFR descending, index ascending); each not yet assigned electrode becomes a centre until C disjoint subregions of n_{e} electrodes exist, C this number; refused when fewer than C can be formed.' },
     electrodes_per_subset: { plain: 'How many neighbouring electrodes are pooled into one subregion. More electrodes give a smoother, more robust trace but fewer subregions fit.',
-      formal: 'S = {e_{0}} union N_{n_{e} - 1}(e_{0}), e_{0} the centre, N_{k} its k nearest unassigned valid electrodes on the (row, column) grid (ties by lower index); n_{e} this number.' },
+      formal: 'S = {e_{0}} union N_{m}(e_{0}), m = n_{e} - 1, e_{0} the centre, N_{m} its m nearest unassigned valid electrodes on the (row, column) grid (ties by lower index); n_{e} this number.' },
     excluded_electrodes: { plain: 'Electrodes you leave out by hand, for example noisy ones; each is treated like an electrode below the rate threshold and joins no subregion.',
       formal: 'With X this set, the valid electrodes are V = {e not in X : MFR_{e} >= theta_{MFR}}; the subregions are the extractor\u2019s partition of V.' },
     w_size_s: { plain: 'The width of the time bins in which the spikes are counted to make each trace: the time resolution of the windows the model reads.',
@@ -377,7 +377,7 @@ function kitLayout(kit) {
     burst_max_end_isi_s: { plain: 'The longest gap allowed inside a burst: a longer gap ends it.',
       formal: 'The train s_{1} <= ... <= s_{n} is cut at every i with d_{i} = s_{i+1} - s_{i} > b, b this value [s]; a candidate burst runs to the last spike of its piece (MaxInterval).' },
     burst_min_ibi_s: { plain: 'Two bursts closer together than this are joined into one.',
-      formal: 'For consecutive candidates (p_{k-1}, q_{k-1}) and (p_{k}, q_{k}), G_{k} = s_{p_{k}} - s_{q_{k-1}} [s]; candidate k merges into its predecessor iff G_{k} < g, g this value.' },
+      formal: 'For consecutive candidates, G = (first spike time of the later one) - (last spike time of the earlier one) [s]; the later candidate merges into the earlier iff G < g, g this value.' },
     burst_min_duration_s: { plain: 'A burst shorter than this, from its first spike to its last, is not counted.',
       formal: 'A burst (p, q) is kept iff q - p + 1 >= m and s_{q} - s_{p} >= D_{min}, D_{min} this value [s], m the fewest spikes.' },
     burst_min_spikes: { plain: 'A burst with fewer spikes than this is not counted; an electrode with fewer spikes has no burst.',

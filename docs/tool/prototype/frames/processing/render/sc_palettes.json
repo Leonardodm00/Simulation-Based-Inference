@@ -1,0 +1,115 @@
+{
+ "frame": "/home/claude/work/frames_d232/proc/Processing.dc.html",
+ "sizes": [
+  "1440x900"
+ ],
+ "props": {
+  "layer": "standard"
+ },
+ "steps": [
+  {
+   "name": "rest",
+   "screenshot": true,
+   "audit": true
+  },
+  {
+   "name": "ran",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:run-go",
+   "waitMax": 120000,
+   "wait": 6000
+  },
+  {
+   "click": "tour:preset-overview",
+   "wait": 1500
+  },
+  {
+   "eval": "window.__dc.inst.kitHover(null)"
+  },
+  {
+   "name": "pal-forest",
+   "screenshot": true,
+   "audit": true,
+   "eval": "window.__dc.inst.setState({pal:'forest'})",
+   "wait": 1200
+  },
+  {
+   "name": "pal-teal",
+   "screenshot": true,
+   "audit": true,
+   "eval": "window.__dc.inst.setState({pal:'teal'})",
+   "wait": 1200
+  },
+  {
+   "name": "pal-rose",
+   "screenshot": true,
+   "audit": true,
+   "eval": "window.__dc.inst.setState({pal:'rose'})",
+   "wait": 1200
+  },
+  {
+   "name": "pal-olive",
+   "screenshot": true,
+   "audit": true,
+   "eval": "window.__dc.inst.setState({pal:'olive'})",
+   "wait": 1200
+  },
+  {
+   "name": "bursts-traces-forest",
+   "screenshot": true,
+   "audit": true,
+   "eval": "(function(){var c=window.__dc.inst;c.setState({pal:'forest'});c.kitSetView('raster','view','traces');c.kitSetView('raster','as','lines');return 1})()",
+   "wait": 1500
+  },
+  {
+   "name": "bursts-raster-forest",
+   "screenshot": true,
+   "audit": true,
+   "eval": "window.__dc.inst.kitSetView('raster','view','raster')",
+   "wait": 1500
+  },
+  {
+   "name": "bursts-traces-teal",
+   "screenshot": true,
+   "audit": true,
+   "eval": "(function(){var c=window.__dc.inst;c.setState({pal:'teal'});c.kitSetView('raster','view','traces');c.kitSetView('raster','as','lines');return 1})()",
+   "wait": 1500
+  },
+  {
+   "name": "bursts-raster-teal",
+   "screenshot": true,
+   "audit": true,
+   "eval": "window.__dc.inst.kitSetView('raster','view','raster')",
+   "wait": 1500
+  },
+  {
+   "name": "bursts-traces-rose",
+   "screenshot": true,
+   "audit": true,
+   "eval": "(function(){var c=window.__dc.inst;c.setState({pal:'rose'});c.kitSetView('raster','view','traces');c.kitSetView('raster','as','lines');return 1})()",
+   "wait": 1500
+  },
+  {
+   "name": "bursts-raster-rose",
+   "screenshot": true,
+   "audit": true,
+   "eval": "window.__dc.inst.kitSetView('raster','view','raster')",
+   "wait": 1500
+  },
+  {
+   "name": "bursts-traces-olive",
+   "screenshot": true,
+   "audit": true,
+   "eval": "(function(){var c=window.__dc.inst;c.setState({pal:'olive'});c.kitSetView('raster','view','traces');c.kitSetView('raster','as','lines');return 1})()",
+   "wait": 1500
+  },
+  {
+   "name": "bursts-raster-olive",
+   "screenshot": true,
+   "audit": true,
+   "eval": "window.__dc.inst.kitSetView('raster','view','raster')",
+   "wait": 1500
+  }
+ ]
+}
