@@ -2,6 +2,7 @@
 
 | Date | Change |
 |---|---|
+| 2026-12-13 | v6. Sec. 7 amendment 1, at the gate of L4 (2b34506) and L5 (74f9e56): the points both implementers left open are settled in "Sec. 7 amendment 1"; HT7's own-term trigger reworded; L5 refuses an unknown `--control-cls`; the launcher `submit_look.py --hier` specified. |
 | 2026-12-13 | v5. Sec. 7 added: the hierarchy of D-266 (window -> region -> well -> group), blocks L4 and L5 and the orchestrator's helpers, written before the code. Branch `sci/coarse`. Sec. 1 to 6 are unchanged. |
 | 2026-12-04 | v4. Amendment 3, after the final check of 4ba4202 (`specs/test_reports/2026-12-04_1036_full.md` on the tester's branch, PASS WITH ISSUES): `oracle_tol` 0.1 (D-253); L1 ranks non-finite densities last (F1); L2's json is strict JSON (F3); npz temp names (F5); `--inspect` lists the members (F6). Blocks L0, L1, L2. |
 | 2026-12-04 | v3. Amendment 2 (D-254): non-finite log densities are left out of (E3)-(E4)'s argmax, not refused; a well may lack J or S (blocks L2, L3). |
@@ -672,7 +673,7 @@ configuration without it is the first look of sec. 1-6, unchanged.
     range; non-nested levels; `oracle_tol` 1e-12 (the own-term check).
 - Files of this block: `first_look/look_hier_terms.py`,
   `hpc/pipeline/tests/test_smoke_look_hier_terms.py`.
-- Status: drafted.
+- Status: implemented (2b34506): test_smoke_look_hier_terms 9 pass, 2 skip (sbi 0.28.0, torch 2.15.0 CPU in the sandbox).
 
 ### Block L5: `look_hier.py`, the nodes' parameter sets (analysis)
 
@@ -780,12 +781,67 @@ configuration without it is the first look of sec. 1-6, unchanged.
     `hier` absent; an unreadable `eval_sim_npz`.
 - Files of this block: `first_look/look_hier.py`,
   `hpc/pipeline/tests/test_smoke_look_hier.py`.
-- Status: drafted.
+- Status: implemented (74f9e56, amendment 1): test_smoke_look_hier 10 pass.
+
+### The launcher: `submit_look.py --hier` (orchestrator)
+
+`python3 submit_look.py --config .. --eval-config .. --look-config ..
+--control-cls C --hier [--dry-run] [--force]`: one `terms` job per top-level
+node (`lk_hg<gggg>`: L4 with `--group g --ncpus hier.jobs.terms.ncpus`) and
+the `finish` job (`lk_hier`: L5) `afterok` on them all, with the resources of
+`hier.jobs` and the first look's queue, job script and environment. It prints
+the levels with their node counts and one line per group. Refuses (exit 3):
+no `hier` block; a bank that does not nest; `--control-cls` not a class of
+the bank; a shard of the first look not sampled; `hier.eval_sim_npz` not a
+file; a group that already has its terms json (unless `--force`).
+`--dry-run` prints the qsub lines and writes nothing
+(`LOOK HIER DRY RUN: <n> job(s) would be submitted; nothing written`); a
+submission ends `LOOK HIER SUBMIT OK: <n> job(s) submitted` and writes
+`jobs/submitted_hier.json`. Tests: `test_smoke_look_submit.py`
+(`test_hier_dry_run`, `test_hier_refusals`, `test_hier_fake_qsub`).
+
+### Sec. 7 amendment 1 (2026-12-13, at the gate; D-279 [orchestrator])
+
+Points the entries above left open, as the code now has them:
+
+- L4: `own_max_abs_nats` is JSON null when no (candidate, own window) pair
+  is finite (A_G empty); the pass line then prints `nan`. L4 also refuses
+  K_h > n_post, n_post not a multiple of M, a row of A_G found in no shard.
+  HT7's own-term trigger: one candidate's `logq_draws` moved by 0.01 nats
+  in a copy of an L1 shard, default tolerance (on the fixture the own term
+  reproduces L1 exactly, so a tolerance of 1e-12 does not refuse).
+- L5, window rows of `hier_nodes.csv`: every bank window has a row;
+  `n_used` is 0 or 1; `n_candidates` is K_h for a window of A_G and 0 for a
+  contaminated one; `joint_per_window` = `joint`; `loss_under_parent` is
+  T[own first-ranked candidate, i] - T[the region's set, i] for a used
+  window whose level-1 node has a set, NaN otherwise.
+- L5: for a node without a set every `u_`, `v_`, `s_`, `d_` cell is NaN and
+  `cand_row`, `cand_draw`, `cand_rank` are empty.
+- L5 counts: `n_flagged` (json, pass line) = flagged among the
+  non-contaminated windows; the pass line's node counts cover the levels
+  1..L (not the windows); `nodes_per_level` and `nodes_without_set` include
+  the window level; `nonfinite_joint` = the (node, candidate in C_n) pairs
+  with a non-finite J_n at levels 1..L.
+- L5 json: `eval_sim_npz` is {path, sha256}; `terms` a list of {group,
+  label, npz, npz_sha256, json, json_sha256}; extra keys `shards`,
+  `manifests`, `iter_files`, `outside_unit_box`, `files`.
+- L5: the terms json's `bank` is compared with L1's, and with the
+  configuration's only when that is not null. L5 also refuses terms whose
+  `rows` are not A_G, whose bank columns differ from L1's, whose n_c is not
+  n_w K_h, or whose `cand_u` is not L1's draw.
+- L5 refuses a `--control-cls` that is the class of no window (as L2, L3 and
+  the launcher do); the implementer's version warned.
+- L5 exposes `node_sums(terms, used_cols, node_of_window, j)`: (H2)'s raw
+  sum at every candidate of the file, used for (H5) and (H6);
+  `node_scores` is that sum masked to NaN outside C_n, for (H3) only.
+- The CSVs are written by L2's writer (repr floats), not pandas, so that
+  the vector columns are byte-for-byte L2's; the vector columns are
+  `u_<axis>`, `<axis>_<unit>`, `theta37_*`, `params37_*` as L2 names them
+  (conn_prob through its own axis columns).
 
 ### The launcher and the handoff (orchestrator, after L4 and L5)
 
-`submit_look.py --hier`: one `terms` job per top-level node and the `finish`
-job (L5) after them; and the handoff to the Neuro-astro chat for the replays
-and the raster and cumulative-IFR figures per level. Not part of the two
-blocks.
+The launcher is specified above. The handoff to the Neuro-astro chat for
+the replays and the raster and cumulative-IFR figures per level is a
+document under `docs/project/` on `main`, not code of this repository.
 

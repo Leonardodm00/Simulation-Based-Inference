@@ -177,11 +177,115 @@ def test_submit_fake_qsub():
     assert sub["sample_jobs"] == ["1001.pbsserver", "1002.pbsserver"], sub
 
 
+# ---------------------------------------------------------------- --hier
+
+HIER_LEVELS = [{"name": "well", "by": ["well"]}, {"name": "group", "by": ["cls"]}]
+
+
+def _hier_cfg(root, levels=None, sampled=True, sim=True, **over):
+    """A look config with a hier block (levels well -> cls, which nest on
+    the fixture), its shards' json present when `sampled`, the gate's
+    samples file present when `sim`."""
+    d = _tmp()
+    simp = os.path.join(d, "sim.npz")
+    if sim:
+        open(simp, "wb").write(b"x")
+    h = {"levels": levels or HIER_LEVELS, "candidates_per_window": 2, "exclude_flagged": True,
+         "eval_sim_npz": simp, "replay_levels": ["well", "group"], "replay_seeds": 1,
+         "jobs": {"terms": {"ncpus": 6, "mem": "7gb", "walltime": "00:10:00"},
+                  "finish": {"ncpus": 3, "mem": "5gb", "walltime": "00:10:00"}}}
+    look = _look_cfg(root, hier=h, **over)
+    if sampled:
+        L = LC.load(look)
+        for k in range(2):
+            js = LC.sample_paths(L, k)[1]
+            os.makedirs(os.path.dirname(js), exist_ok=True)
+            open(js, "w").write("{}")
+    return look
+
+
+def test_hier_dry_run():
+    F = _fixture()
+    root = os.path.join(_tmp(), "o")
+    look = _hier_cfg(root)
+    rc, out = _run(_args(F, look) + ["--control-cls", "0", "--hier", "--dry-run"])
+    assert rc == 0, out
+    assert "LOOK HIER DRY RUN: 4 job(s) would be submitted" in out, out
+    assert "levels well (12) -> group (3)" in out, out
+    assert out.count("look_hier_terms.py") == 3 and out.count("look_hier.py") == 1, out
+    assert "depend=afterok:<lk_hg0000>:<lk_hg0001>:<lk_hg0002>" in out, out
+    assert "--group 2 --ncpus 6" in out and "--control-cls 0" in out, out
+    assert "select=1:ncpus=6:mem=7gb" in out and "select=1:ncpus=3:mem=5gb" in out, out
+    assert out.count("  group ") == 3, out
+    assert not os.path.exists(LC.hier_paths(LC.load(look))["dir"]), "a dry run wrote"
+    assert not os.path.exists(os.path.join(root, "jobs")), "a dry run wrote jobs/"
+
+
+def test_hier_refusals():
+    F = _fixture()
+    hier = ["--control-cls", "0", "--hier", "--dry-run"]
+    rc, out = _run(_args(F, _look_cfg(os.path.join(_tmp(), "o"), hier=None)) + hier)
+    assert rc == 3 and "no hier block" in out, out
+    rc, out = _run(_args(F, _hier_cfg(os.path.join(_tmp(), "o"), sampled=False)) + hier)
+    assert rc == 3 and "not sampled" in out, out
+    rc, out = _run(_args(F, _hier_cfg(os.path.join(_tmp(), "o"), sim=False)) + hier)
+    assert rc == 3 and "eval_sim_npz" in out, out
+    rc, out = _run(_args(F, _hier_cfg(os.path.join(_tmp(), "o"),
+                                      levels=[HIER_LEVELS[1], HIER_LEVELS[0]])) + hier)
+    assert rc == 3 and "not nested" in out, out
+    rc, out = _run(_args(F, _hier_cfg(os.path.join(_tmp(), "o")))
+                   + ["--control-cls", "7", "--hier", "--dry-run"])
+    assert rc == 3 and "not a class" in out, out
+    look = _hier_cfg(os.path.join(_tmp(), "o"))
+    js = LC.hier_terms_paths(LC.load(look), 1)[1]
+    os.makedirs(os.path.dirname(js))
+    open(js, "w").write("{}")
+    rc, out = _run(_args(F, look) + hier)
+    assert rc == 3 and "already have their terms" in out, out
+    rc, out = _run(_args(F, look) + hier + ["--force"])
+    assert rc == 0, out
+
+
+def test_hier_fake_qsub():
+    F = _fixture()
+    d = _tmp()
+    root = os.path.join(d, "o")
+    qsub = os.path.join(d, "qsub")
+    record = os.path.join(d, "qsub_calls.txt")
+    with open(qsub, "w") as fh:
+        fh.write("#!/bin/bash\necho \"$@\" >> %s\nn=$(wc -l < %s)\necho \"100$n.pbsserver\"\n"
+                 % (record, record))
+    os.chmod(qsub, os.stat(qsub).st_mode | stat.S_IEXEC)
+    look = _hier_cfg(root)
+    import pbs
+    old = pbs.QSUB
+    pbs.QSUB = qsub
+    try:
+        rc, out = _run(_args(F, look) + ["--control-cls", "1", "--hier"])
+    finally:
+        pbs.QSUB = old
+    assert rc == 0, out
+    assert "LOOK HIER SUBMIT OK: 4 job(s) submitted" in out, out
+    calls = open(record).read().splitlines()
+    assert len(calls) == 4, calls
+    assert "depend=afterok:1001.pbsserver:1002.pbsserver:1003.pbsserver" in calls[3], calls[3]
+    assert all("depend" not in c for c in calls[:3]), calls
+    jd = os.path.join(root, "jobs")
+    a1 = open(os.path.join(jd, "lk_hg0001.argv")).read().splitlines()
+    assert a1[1].endswith("look_hier_terms.py") and a1[-4:] == ["--group", "1", "--ncpus", "6"], a1
+    af = open(os.path.join(jd, "lk_hier.argv")).read().splitlines()
+    assert af[1].endswith("look_hier.py") and af[-2:] == ["--control-cls", "1"], af
+    sub = json.load(open(os.path.join(jd, "submitted_hier.json")))
+    assert sub["terms_jobs"] == ["1001.pbsserver", "1002.pbsserver", "1003.pbsserver"], sub
+
+
 # ---------------------------------------------------------------- the runner
 
 TESTS = [test_config_loads_and_refuses, test_shard_of_wells, test_inspect, test_dry_run,
-         test_refusals, test_submit_fake_qsub]
-NEEDS_FIXTURE = {"test_inspect", "test_dry_run", "test_refusals", "test_submit_fake_qsub"}
+         test_refusals, test_submit_fake_qsub, test_hier_dry_run, test_hier_refusals,
+         test_hier_fake_qsub]
+NEEDS_FIXTURE = {"test_inspect", "test_dry_run", "test_refusals", "test_submit_fake_qsub",
+                 "test_hier_dry_run", "test_hier_refusals", "test_hier_fake_qsub"}
 
 
 def main():

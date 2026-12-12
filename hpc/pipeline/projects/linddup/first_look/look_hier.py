@@ -371,8 +371,8 @@ def run(look_path, ecfg_path, control_cls, log=print):
     log_mask, units, n_dims = ann["log_mask"], ann["units"], ann["n_dims"]
     classes = sorted(set(win["cls"].tolist()))
     if control_cls not in classes:
-        log("  WARNING: --control-cls %d is the class of no window of the shards (classes %s)"
-            % (control_cls, classes))
+        raise LC.LookRefuse("--control-cls %d is the class of no window of the shards "
+                            "(classes %s)" % (control_cls, classes))
 
     # 2. the flags, (C1), for every window
     factors, alpha = _eval_gate_params(ecfg_path)

@@ -1035,6 +1035,13 @@ def test_refusals():
     w = world()
     code, out, err = cli("--look-config", w["look"], "--control-cls", CONTROL)
     assert code == 2, (code, out, err)
+    # sec. 7 amendment 1: a control class that no window has is refused
+    w = build_world()
+    code, out, err = cli("--look-config", w["look"], "--eval-config", w["eval"],
+                         "--control-cls", 99)
+    assert code == 3 and "REFUSE: " in out and "control-cls 99" in out, (code, out, err[-800:])
+    for key in ("windows", "nodes", "sets", "json"):
+        assert not os.path.exists(w["paths"][key]), key
 
 
 # ---------------------------------------------------------------- runner ---
