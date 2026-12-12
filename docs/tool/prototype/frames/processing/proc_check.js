@@ -58,6 +58,7 @@ need(Object.keys(c._results()).length === 0, 'V2.2: nothing computed before Run'
 const ax0 = c._axRec && c._axRec.raster; need(ax0 && ax0.axes.length && ax0.axes[0].y.name === 'electrode' && ax0.axes[0].x.name === 'time', 'V2.1: the traces are drawn at rest, with time and electrode axes');
 c._runGo(); c._flush(); const R1 = F.render(c, 'ran'), res = c._results();
 need(['filt', 'ref', 'det', 'win', 'rates', 'bursts', 'stats', 'hist'].every(s => s in res), 'V8.2: the eight steps ran');
+need(JSON.stringify(c._L().topbar.subject.options) === JSON.stringify(DATA.recordings.map(r => ({ id: r.id, name: r.id, batch: 'DIV21' }))) || c._L().topbar.subject.options.every(o => o.batch), 'U4: the recordings and their batch from the illustrative project');
 const def0 = DATA.recordings[0], rec0 = recOf(def0), P = c._params();
 const part = B0.partitionWith(rec0, P0.rates(rec0), { n_subsets: 9, electrodes_per_subset: 9, mfr_threshold_hz: 0.1 }, null, []);
 need(res.win.subs.length === part.subs.length && res.win.subs.every((s, j) => JSON.stringify(s.members) === JSON.stringify(part.subs[j].members)), 'V12: the subregions are the extractor\'s partition (' + res.win.subs.length + ')');
@@ -82,9 +83,10 @@ const H = B0.histogram(rates); need(JSON.stringify(res.hist.per.rate.counts) ===
 need(Object.keys(res.bursts.per).every(e => JSON.stringify(res.bursts.per[e]) === JSON.stringify((s => s.bursts.map(q => [s.times[q[0]], s.times[q[1]]]))(B0.statsOf(rec0.spikes[e], rec0.fs, 0, rec0.T_rec, bp)))), 'shared/bursts.md: the bursts of every electrode');
 // GD9 / V12.1: colour-only electrodes: the outline colour by status, the region dots at four fifths
 const LS = fs.readFileSync(__dirname + '/proc_layout.js', 'utf8');
-need(/cs \* 0\.168/.test(LS) && !/setLineDash/.test(LS), 'V12.1 / GD9: region dots at 0.8 of 0.21 cs; no dash pattern anywhere in the layout');
+const KP = fs.readFileSync(__dirname + '/../shared/kit/kit_probe.js', 'utf8');
+need(/cs \* 0\.168/.test(KP) && !/setLineDash/.test(LS) && /probe: \{ electrodes:/.test(LS) && !/function drawProbe/.test(LS), 'V12.1 / GD9 / D-244: the probe is the kit\'s component (region dots at 0.8 of 0.21 cs); no dash pattern in the layout');
 // V8.2 / GD6: the steps' groups and the link, the route's job
-need(L0.steps.map(s => s.group).join() === 'pre,pre,pre,pre,an,an,an,an' && L0.stepGroups[1].links[0].href === 'Dynamics.dc.html' && L0.topbar.links.some(q => q.href === 'Dynamics.dc.html'), 'V12.2: Neuronal dynamics in the top bar and in the Analysis steps\' group');
+need(L0.steps.map(s => s.group).join() === 'pre,pre,pre,pre,an,an,an,an' && !L0.topbar.links && L0.stepGroups.every(g => !g.links) && F.code.indexOf('Dynamics.dc.html') >= 0, 'V12.2 / U6: the steps in two groups; Neuronal dynamics reached through the kit\'s Layouts menu, no link of the layout\'s own');
 need(L0.steps.map(s => s.name).join('|') === 'Filtering|Referencing|Detection|Subregions and windows|Map|Bursts|Statistics|Histograms', 'V8.2: the checklist in the chain\'s order');
 const job = L0.job(['filt', 'det'], c._S()); need(/submits nothing/.test(job.text) && /sbi_export/.test(job.text) && /pipeline\.py submit/.test(job.text), 'V8.2: the job reuses the front page\'s cluster fields and says the frame submits nothing');
 // GD7: the keys: every one in the processing section
