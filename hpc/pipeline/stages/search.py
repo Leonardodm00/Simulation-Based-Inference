@@ -76,6 +76,8 @@ import os
 import re
 import time
 
+import config as C               # [block 77] config.given_finalist
+
 from . import DEPS, Stage
 from . import common as CM
 from . import replicate as RP    # [block 31] the replicate flags
@@ -155,6 +157,40 @@ def identity_refusal(ident, cfg):
                         for k, old, new in diffs))
 
 
+def bank_identity(cfg, out, log_path):
+    """The search's identity of the configuration `cfg` (a run's view or a
+    single search's): the bank's split hash, contract digest and row
+    counts by the runner's own split function (tools/bank_split_hash.py,
+    in envs.train, its record written to `out`) and the K_cfg values. S7
+    writes `out` in its campaign folder; [block 77 (F2)] the best fit of a
+    given finalist computes the same identity with `out` in its own root."""
+    d = cfg.data
+    p = CM.paths_of(cfg)
+    sim, _ = CM.shard_globs(cfg)
+    argv = [CM.E.python_in_env(), p["split_tool"], "--sim-shards", sim,
+            "--split-fracs"] + [repr(float(f)) for f in d["split"]["fractions"]] + \
+           ["--split-seed", str(int(d["search"]["train_seed"])), "--out", out]
+    rc, text = CM.E.run_in_env(d["envs"]["train"], argv, log_path=log_path)
+    if rc != 0 or not os.path.isfile(out):
+        raise RuntimeError("the bank's split hash could not be computed (exit %d): %s"
+                           % (rc, text.strip()[-1500:]))
+    rec = CM.read_json(out)
+    ident = {"split_hash": rec["split_hash"], "contract_digest": rec["contract_digest"],
+             "n_train": int(rec["n_train"]), "n_sel": int(rec["n_sel"]),
+             "n_report": int(rec["n_report"]), "n_rows": int(rec["n_rows"]),
+             "n_shards": int(rec["n_shards"]), "W": int(rec["W"]),
+             "d_theta": int(rec["d_theta"]), "latent_kind": rec.get("latent_kind"),
+             "split_fracs": list(rec["split_fracs"]), "split_seed": int(rec["split_seed"]),
+             "campaign": d["search"]["campaign"],
+             "shape_anchors": dict(d["search"]["shape_anchors"]),
+             "space_overrides": dict(d["search"]["space_overrides"]),
+             "flow": dict(d["search"]["flow"])}
+    if ident["d_theta"] != int(d["search"]["shape_anchors"]["d_theta"]):
+        raise RuntimeError("the bank's theta has %d columns, search.shape_anchors.d_theta "
+                           "is %d" % (ident["d_theta"], d["search"]["shape_anchors"]["d_theta"]))
+    return ident
+
+
 def completed_trials(cfg):
     """[block 30] The ids of the trials whose ledger record is ok, read from
     the campaign folder as the stage reads a trial's record: `trials/<id>.
@@ -213,31 +249,8 @@ class SearchStage(Stage):
         sub = st["sub"]
         if sub.get("identity"):
             return sub["identity"]
-        d = cfg.data
-        p = CM.paths_of(cfg)
-        sim, _ = CM.shard_globs(cfg)
         out = os.path.join(self._dirs(cfg)["campaign"], "bank_split.json")
-        argv = [CM.E.python_in_env(), p["split_tool"], "--sim-shards", sim,
-                "--split-fracs"] + [repr(float(f)) for f in d["split"]["fractions"]] + \
-               ["--split-seed", str(int(d["search"]["train_seed"])), "--out", out]
-        rc, text = CM.E.run_in_env(d["envs"]["train"], argv, log_path=log_path)
-        if rc != 0 or not os.path.isfile(out):
-            raise RuntimeError("the bank's split hash could not be computed (exit %d): %s"
-                               % (rc, text.strip()[-1500:]))
-        rec = CM.read_json(out)
-        ident = {"split_hash": rec["split_hash"], "contract_digest": rec["contract_digest"],
-                 "n_train": int(rec["n_train"]), "n_sel": int(rec["n_sel"]),
-                 "n_report": int(rec["n_report"]), "n_rows": int(rec["n_rows"]),
-                 "n_shards": int(rec["n_shards"]), "W": int(rec["W"]),
-                 "d_theta": int(rec["d_theta"]), "latent_kind": rec.get("latent_kind"),
-                 "split_fracs": list(rec["split_fracs"]), "split_seed": int(rec["split_seed"]),
-                 "campaign": d["search"]["campaign"],
-                 "shape_anchors": dict(d["search"]["shape_anchors"]),
-                 "space_overrides": dict(d["search"]["space_overrides"]),
-                 "flow": dict(d["search"]["flow"])}
-        if ident["d_theta"] != int(d["search"]["shape_anchors"]["d_theta"]):
-            raise RuntimeError("the bank's theta has %d columns, search.shape_anchors.d_theta "
-                               "is %d" % (ident["d_theta"], d["search"]["shape_anchors"]["d_theta"]))
+        ident = bank_identity(cfg, out, log_path)
         sub["identity"] = ident
         return ident
 
@@ -1036,6 +1049,15 @@ class SearchStage(Stage):
         return os.path.join(self._dirs(cfg)["jobs"], "login_node.log")
 
     def start(self, cfg, st, pbs):
+        given = C.given_finalist(cfg)
+        if given is not None:
+            # [block 77 (F1)] a search given its finalist runs nothing; it is started
+            # only when its file is not accepted: the refusal, before anything is written
+            problem = CM.given_finalist_problem(given)
+            if problem is not None:
+                raise RuntimeError("REFUSE: %s" % problem)
+            pbs.log("search: given finalist: %s (nothing submitted)" % given)
+            return
         sub = st["sub"]
         log_path = self._log_path(cfg)
         ident = self._identity(cfg, st, log_path)
@@ -1065,6 +1087,8 @@ class SearchStage(Stage):
         self._start_gate(cfg, st, pbs, log_path)
 
     def poll(self, cfg, st, pbs):
+        if C.given_finalist(cfg) is not None:
+            return "finished"            # [block 77 (F1)] no job: verify reads the file
         sub = st["sub"]
         log = pbs.log
         log_path = self._log_path(cfg)
@@ -1210,6 +1234,12 @@ class SearchStage(Stage):
         return False
 
     def dry_run(self, cfg, st):
+        given = C.given_finalist(cfg)
+        if given is not None:
+            # [block 77 (F1)] nothing would run; the line names the file (and its refusal)
+            problem = CM.given_finalist_problem(given)
+            return ["given finalist: %s%s" % (given, "" if problem is None
+                                              else ": REFUSE: %s" % problem)]
         d = cfg.data
         s = d["search"]
         dirs = self._dirs(cfg)

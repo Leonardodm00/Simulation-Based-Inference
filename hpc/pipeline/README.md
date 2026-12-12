@@ -260,6 +260,34 @@ D-089) and writes `<paths.runs_root>/<tag>_best/BEST_FIT_COMPLETE.json`.
 The pipeline's own JSON files and the tuner's ledger records are fsynced
 before their rename (2026-10-19).
 
+**A given finalist and a GPU (block 77, D-267, D-270, 2026-12-12).** Four
+optional keys of `best_fit` (CONFIG_VERSION stays 11; without them nothing
+changes):
+
+- `best_fit.finalist_from` (an absolute path or null, default null): a
+  finalist's file -- a best fit's `finalist_config.json` or a
+  `SEARCH_COMPLETE.json` -- to fit instead of searching. With a `searches`
+  list the entry's own `searches[i].finalist_from` wins for that search
+  (null there: that search runs). The search stage is then done without a
+  trial or a folder under the tune root; `status` and `dry-run` show
+  `given finalist: <path>`. The best fit writes `finalist_config.json` with
+  `given_from` and `given_sha256`, computes the tuner's identity of THIS
+  data set (the split tool, its record `<root>/bank_split.json`), and
+  `BEST_FIT_COMPLETE.json` gains `finalist_given_from` and
+  `finalist_given_sha256`. Another file (another sha256) moves the old root
+  aside (`<root>.set_aside<k>`) and fits again; add `--retry best_fit`. A
+  missing file, another shape or an unknown campaign is refused before
+  anything is written.
+- `best_fit.device` (`"cpu"` default or `"cuda"`), `best_fit.ngpus` (0 by
+  default; >= 1 with `"cuda"`, 0 with `"cpu"`) and `best_fit.env` (the
+  members' environment, default `envs.train`). On `"cuda"` each member's
+  runner gets `--device cuda` (after the replicate flags) and `--threads
+  best_fit.ncpus`, and its job is `hpc/joint/stage3/jobs/device_check.pbs`
+  with `MODE=argv` on `select=1:ncpus=<n>:ngpus=<g>:mem=<m>` (it picks an
+  idle GPU and prints `DEVICE_CHECK EXIT: <rc>` last; a job PBS ends with 0
+  whose last such line is not 0 is a failed member, resubmitted as on the
+  CPU). The dry run prints that qsub line.
+
 **The avoid list (D-102, 2026-10-21).** A node that keeps killing jobs is
 avoided by the pipeline itself: a host with 3 node faults in the search's
 run (or in the best fit's) is appended to `<paths.work_root>/avoid_nodes.txt`

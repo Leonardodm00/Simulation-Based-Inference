@@ -78,7 +78,9 @@ def sha256_sidecar_ok(path):
 def artefact_of(name, cfg):
     """The artefact of record of a stage, as (kind, path): kind is
     'sha256' (the file plus a matching sidecar) or 'pair' (the file plus
-    its .json beside it) or 'file'."""
+    its .json beside it) or 'file'; [block 77] 'given:<file>' for the
+    search of a given finalist (config.given_finalist), done by that file
+    (the path is still the search's SEARCH_COMPLETE.json)."""
     d = cfg.data
     tag = d["dataset"]
     if name == "real_extraction":
@@ -97,8 +99,15 @@ def artefact_of(name, cfg):
         return "pair", os.path.join(d["paths"]["banks_root"], tag + "_real",
                                     "shard_0000.npz")
     if name == "search":
-        return "file", os.path.join(d["paths"]["tune_root"], d["search"]["campaign"],
-                                    "SEARCH_COMPLETE.json")
+        # [block 77 (F1), D-267] a search given its finalist is done by that file:
+        # the kind names it (`given:<file>`); the path stays the search's own
+        # SEARCH_COMPLETE.json, so a caller that takes the path (purge_outputs)
+        # still names this search's campaign folder, never the given file's
+        import config as C
+        given = C.given_finalist(cfg)
+        kind = ("given:" + given) if given is not None else "file"
+        return kind, os.path.join(d["paths"]["tune_root"], d["search"]["campaign"],
+                                  "SEARCH_COMPLETE.json")
     if name == "best_fit":
         return "file", os.path.join(d["paths"]["runs_root"], tag + "_best",
                                     "BEST_FIT_COMPLETE.json")
@@ -126,6 +135,16 @@ def artefact_done(kind, path):
         if os.path.isfile(path):
             return True, path
         return False, "%s absent" % path
+    if kind.startswith("given:"):
+        # [block 77 (F1)] the search of a given finalist: done, without a trial,
+        # while the given file is one of the accepted shapes (`path`, the
+        # search's own SEARCH_COMPLETE.json, is not read)
+        from . import common as CM
+        given = kind[len("given:"):]
+        problem = CM.given_finalist_problem(given)
+        if problem is None:
+            return True, "given finalist: %s" % given
+        return False, "given finalist: %s: REFUSE: %s" % (given, problem)
     raise ValueError(kind)
 
 
