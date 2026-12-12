@@ -882,7 +882,9 @@ c.setState({ src: 'synth', wf: 'full', layer: 'guided', stage: 'run', route: 'lo
   function finish(k) { v = c.renderVals(); v.rsItems.filter((x) => x.tour === 'rs-' + k)[0].start(); need(c.state.rsRun && c.state.rsRun.key === k, 'E: ' + k + ' starts');
     for (const L of LAYERS) { c.setState({ layer: L }); now += 300; [...INTERVALS.values()].forEach((f) => f()); const rr = R(c, 'run ' + k + ' ' + L);
       need(rr.info.tours.has('rs-progress'), 'E: progress shown');
-      need((rr.info.holes.has('rpCount') && rr.v.dRpStd === (L === 'guided' ? 'none' : 'flex')) && rr.v.dRpExp === (L === 'guided' || L === 'standard' ? 'none' : 'block'), 'E: three levels of progress at ' + L); }
+      const M = c._rsModel, sts = M.steps.filter((q) => q.group === k), before = M.steps.slice(0, M.steps.indexOf(sts[0]));
+      need(rr.info.holes.has('setRunStep') && M.steps.length === 11 && sts.filter((q) => q.state === 'running').length === 1 && before.every((q) => q.state === 'done') && M.total > 0
+        && M.steps.slice(M.steps.indexOf(sts[sts.length - 1]) + 1).every((q) => q.state === 'notrun'), 'E: the kit stepper at ' + L + ': one dot per part, the earlier stages done, one part running, the later ones not run'); }
     c.setState({ layer: 'guided' }); now += 20000; [...INTERVALS.values()].forEach((f) => f()); need(c.state.rsDone[k] && !c.state.rsRun && INTERVALS.size === 0, 'E: ' + k + ' passes'); }
   finish('smoke'); v = c.renderVals(); v.rsItems[2].start(); need(!c.state.rsRun, 'E: the whole chain is locked before the dry runs');
   finish('dry'); finish('full'); need(c.renderVals().rsAll, 'E: all three passed');
@@ -1028,8 +1030,9 @@ T.tours.forEach((t) => {
   need(cc.state.tour === null, 'A: tour ' + t.id + ' reaches its end');
   cc.componentWillUnmount(); INTERVALS.clear();
 });
-// the user's report of 2026-12-02: the tour never scrolls sideways; the root clips and does not scroll
-need(!/\.scrollIntoView\(/.test(M.code) && /inline|left: 0/.test(M.code) && /ref="\{\{ setRoot \}\}" style="position: relative; overflow: clip/.test(M.markup), 'the tour scrolls the window vertically only; the root clips (overflow clip), it never scrolls sideways');
+// the user's report of 2026-12-02: the tour never scrolls sideways; the root clips and does not scroll (the page's own code:
+// the kit's inlined parts hold kitTourRunner, which this page does not call)
+need(!/\.scrollIntoView\(/.test(M.code.slice(M.code.indexOf('class Component'))) && /inline|left: 0/.test(M.code) && /ref="\{\{ setRoot \}\}" style="position: relative; overflow: clip/.test(M.markup), 'the tour scrolls the window vertically only; the root clips (overflow clip), it never scrolls sideways');
 { const cc = new M.Component({}); cc.setState({ entered: true }); const v = cc.renderVals(); let sl = 37; const tgt = { getBoundingClientRect: () => ({ left: 2000, top: 10, right: 2300, bottom: 40, width: 300, height: 30 }) };
   const root = { get scrollLeft() { return sl; }, set scrollLeft(x) { sl = x; }, querySelector: () => tgt, getBoundingClientRect: () => ({ left: 0, top: 0 }) };
   v.setRoot(root); cc.setState({ tour: { id: 'start', i: 17 }, layer: 'author' }); cc._tourMeasure(); const v2 = cc.renderVals();

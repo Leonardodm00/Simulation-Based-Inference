@@ -411,6 +411,18 @@ for tid in ("runlocal", "runcluster"):
             st["target"] = "settings-open"
             name = st["action"].split("_")[1]
             st["text"]["guided"] = "Open Settings at the top right, choose %s under Layer, then close the menu." % name.capitalize()
+        # D-246 (U1, B): the run's progress is the kit's stepper; the two steps on it say what the stepper shows
+        if tid == "runlocal" and st["target"] == "rs-progress" and st["title"] == "The parts of a step":
+            st["text"] = {"guided": "Each dot is one part of a step; the line fills as the parts finish.",
+                          "standard": "The parts are grouped under their step: the running one turns, the finished ones are filled.",
+                          "expert": "The running part shows its elapsed time; the time of the whole run is under the list.",
+                          "author": "The kit's stepper, as in every layout: one dot per part, in run order."}
+        elif tid == "runlocal" and st["target"] == "rs-progress" and st["title"] == "The log":
+            st["title"] = "The run's record"
+            st["text"] = {"guided": "A finished part keeps its filled dot.",
+                          "standard": "Point at a dot: its name, its state and how long it took.",
+                          "expert": "Each dot's label holds the part's state and its time; the total is under the list.",
+                          "author": "The same record feeds every level of detail."}
     TOURS.append(t)
 
 # ---------------------------------------------------------------- 8. the results (D-238, V9)

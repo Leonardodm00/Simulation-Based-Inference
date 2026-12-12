@@ -302,6 +302,16 @@ def _mix_hex(a, b, t):
     return "#%02X%02X%02X" % tuple(round(A[i] * t + B[i] * (1 - t)) for i in range(3))
 
 
+def kit_build_mod():
+    sys.path.insert(0, os.path.join(PROTO, "shared", "kit")); import kit_build
+    return kit_build
+
+
+def project_json():
+    """U4: the kit's ONE illustrative project, inlined as KIT_PROJECT."""
+    return json.dumps(kit_build_mod().illustrative_project(), ensure_ascii=True, separators=(",", ":"))
+
+
 def waves_js():
     """The waves module (D-249, V18): frames/loading/waves.js with its palettes, as gen_loading gives it (read only)."""
     sys.path.insert(0, os.path.join(PROTO, "loading"))
@@ -1006,12 +1016,17 @@ def logo_board(pal):
 
 
 JS = r'''
-/*TOUR_RT*/
+// the kit's parts used outside a kit layout (kit_build.parts_js(): the palettes, names.json, the spinner, the tours'
+// runtime, kit_parts.js and kit_stepper.js), inlined unchanged
+/*KITPARTS*/
+/*MAIN_TOUR_RT*/
 /*EXPLAIN_RT*/
 const TOURS = /*TOURS*/;
 const XDB = /*EXPLAIN_DB*/;
 const EXIDS = __EXIDS__;
 const NAMES = __NAMES__;
+// U9 (U11): the states' names from shared/names.json, never written here
+const STN = NAMES.states;
 const SYNTH = __SYNTH__;
 const LOGO = __LOGO__;
 const ANIMP = __ANIM__;
@@ -1022,25 +1037,22 @@ const ANIMP = __ANIM__;
 // posterior held: the logo's last form) and fly into the wave; the word fades over WORD; the page fades in from the
 // absorption's end less PAGE_LEAD over PAGE_IN while the background racks to its blur over FOCUS_MS
 const SEQ = { T_ABS: 12.2, WORD: 1.0, PAGE_LEAD: 0.3, PAGE_IN: 1.0, FOCUS_MS: 1000 };
-// D-246 (U4): the example's names in ONE table (until the kit's illustrative_project.json replaces it): the project, the
-// recent ones, the folders the dialogs list, the labelled batches with their recordings, the banks of simulations, other
+// D-246 (U4): the example's names come from the kit's ONE illustrative project (kit_build.illustrative_project(),
+// inlined as KIT_PROJECT): the project, the recent ones, the labelled batches with their recordings, the banks, the
 // folders offered when a source is added, the model file, the first export set. Every path is an example path.
-const EXAMPLE = {
-  project: { name: 'cortical', parent: '/home/you/sbi-projects' },
-  recent: [{ name: 'hippocampal_slices', parent: '/home/you/sbi-projects' }, { name: 'organoids_2025', parent: '/data/lab/projects' }],
+// PENDING (reported to the orchestrator, not worked around): the dialogs' picture of the computer's folders (`folders`)
+// and a bank folder not yet a source (`moreBanks`) are not in illustrative_project.json; until they are, these two keep
+// the frame's own values below and nothing else does.
+const KIT_PROJECT = /*PROJECT*/;
+const EX_PENDING = {
   folders: { '/home/you/sbi-projects': { cortical: 'project', hippocampal_slices: 'project', scratch: 'empty', notes: 'files' },
     '/data/lab/projects': { organoids_2025: 'project', archive: 'files' }, '/home/you': { 'sbi-projects': 'files', Downloads: 'files' } },
-  batches: [{ label: 'DIV21', path: '/data/recordings/2026-03-12_cortex', recordings: 12, cultures: 4, format: 'HDF5 (.h5)' },
-    { label: 'DIV28', path: '/data/recordings/2026-04-02_cortex', recordings: 9, cultures: 3, format: 'HDF5 (.h5)' },
-    { label: 'TTX', path: '/data/recordings/2026-04-20_cortex_ttx', recordings: 6, cultures: 2, format: 'HDF5 (.h5)' }],
-  recordingsOfFirst: ['culture_B2_div21.h5', 'culture_B3_div21.h5', 'culture_C1_div28.h5'],
-  moreBatches: [{ path: '/data/recordings/2026-05-07_cortex', recordings: 10, cultures: 4, format: 'HDF5 (.h5)' },
-    { path: '/data/recordings/2026-05-21_cortex_bicuculline', recordings: 8, cultures: 2, format: 'HDF5 (.h5)' },
-    { path: '/data/recordings/2026-06-03_cortex', recordings: 11, cultures: 4, format: 'HDF5 (.h5)' }],
-  banks: [{ label: 'bank_v2', path: '/data/simulations/cortical_v2', campaigns: 12 }, { label: 'bank_v3', path: '/data/simulations/cortical_v3_inhibition', campaigns: 8 }],
-  moreBanks: [{ path: '/data/simulations/cortical_v4_gap', campaigns: 6 }],
-  model: { name: 'cortical_9el_v2', file: '/data/models/cortical_9el_v2.sbibundle' },
-  exportSet: 'report_2026-06' };
+  moreBanks: [{ path: '/data/simulations/cortical_v4_gap', campaigns: 6 }] };
+const EXAMPLE = (() => { const P = KIT_PROJECT, B = (q) => ({ label: q.label, path: q.path, recordings: q.n_recordings, cultures: q.n_cultures, format: q.format });
+  return { project: P.project, recent: P.recent, folders: EX_PENDING.folders, batches: P.batches.map(B),
+    recordingsOfFirst: P.batches[0].recordings.map((r) => r.file), moreBatches: (P.more_batches || []).map(B),
+    banks: P.banks.map((q) => ({ label: q.label, path: q.path, campaigns: q.campaigns })), moreBanks: EX_PENDING.moreBanks,
+    model: { name: P.model.name, file: P.model.file }, exportSet: P.export_set }; })();
 /*SPACE*/
 class Component extends DCLogic {
 _init() {
@@ -1615,7 +1627,7 @@ const rsStart = (k) => () => { const st = this.state || {}, dn = st.rsDone || {}
     else this.setState({ rsRun: { key: k, f } }); }, 150); };
 const rsItems = RS.map((q, i) => { const done = !!rsDone[q[0]], open = i === 0 || !!rsDone[RS[i - 1][0]], running = !!rsRun && rsRun.key === q[0];
   return { num: i + 1, label: q[1], id: q[2], desc: RDESC[q[0]], ex: this._ex(q[2]), exAria: 'Explain: ' + this._plain(q[1]), start: rsStart(q[0]), tour: 'rs-' + q[0],
-    state: done ? 'Done' : running ? 'Running' : open ? 'Not run' : 'Blocked: waits for ' + RS[i - 1][1].toLowerCase(),
+    state: done ? STN.done : running ? STN.running : open ? STN.notrun : STN.blocked + ': waits for ' + RS[i - 1][1].toLowerCase(),
     btn: 'Run', dis: done || running || !open || (!!rsRun && !running) ? 'true' : 'false',
     o: open ? 1 : 0.5, mark: done ? 'var(--accent)' : 'transparent' }; });
 let rpv = { on: false, text: '', eta: '', w: '0', stages: [], count: '', detail: '' };
@@ -1625,6 +1637,19 @@ if (rsRun) { const sub = RSUB[rsRun.key], f = rsRun.f, n = sub.length; let j = M
     w: (100 * f).toFixed(1), stages: sub.map((q, i) => ({ label: (i + 1) + ' ' + q[0], weight: i === j ? 600 : 400, o: i > j ? 0.55 : 1 })),
     count: 'part ' + (j + 1) + ' of ' + n + ' · ' + dn + ' of ' + tot + ' ' + RSUNIT[rsRun.key],
     detail: '[' + rsRun.key + '] ' + sub.map((q, i) => q[0].toLowerCase() + ': ' + (i < j ? q[1] + '/' + q[1] : i === j ? dn + '/' + q[1] : '0/' + q[1])).join('\n[' + rsRun.key + '] ') }; }
+
+// D-246 (U1, B): the run's progress is the kit's stepper (kit_stepper.js, kitStepper): one dot per sub-step, the three
+// stages as its groups, in run order; states by colour and fill (notrun, waiting, running, done); the elapsed time on the
+// running dot, the total under it. Painted into the ref setRunStep (_paintStepper) whenever this model changes.
+const rsSteps = []; let rsTotal = -1;
+RS.forEach((q, i) => { const sub = RSUB[q[0]], n = sub.length, done = !!rsDone[q[0]], run = !!rsRun && rsRun.key === q[0], dur = RDUR[q[0]] / 1000 / n;
+  const j = run ? Math.min(n - 1, Math.floor(rsRun.f * n)) : -1;
+  sub.forEach((x, k) => { const st = done || (run && k < j) ? 'done' : run && k === j ? 'running' : run ? 'waiting' : 'notrun';
+    rsSteps.push({ id: q[0] + '-' + k, name: x[0], group: q[0], groupName: q[1], state: st, duration: st === 'done' ? dur : undefined,
+      elapsed: st === 'running' ? Math.max(0, rsRun.f * RDUR[q[0]] / 1000 - k * dur) : undefined,
+      hover: st === 'notrun' && !done && i > 0 && !rsDone[RS[i - 1][0]] ? STN.notrun.toLowerCase() + ', waits for ' + RS[i - 1][1].toLowerCase() : undefined }); });
+  if (done) rsTotal = Math.max(0, rsTotal) + RDUR[q[0]] / 1000; else if (run) rsTotal = Math.max(0, rsTotal) + rsRun.f * RDUR[q[0]] / 1000; });
+this._rsModel = { steps: rsSteps, total: rsTotal, motion: s.motion !== false && !this._lgCalm() };
 
 // on a cluster: the folders on the cluster, the environments, the submission settings, and the file (config.py SCHEMA keys)
 const CL0 = syn ? { max_cores: SY.cluster.max_cores, driver: SY.cluster.driver.ncpus, tn: SY.cluster.trial.ncpus, tmem: SY.cluster.trial.mem, twall: SY.cluster.trial.walltime,
@@ -1690,8 +1715,8 @@ const CLCMD = { smoke: 'python3 hpc/pipeline/tests/test_smoke_pipeline.py   (and
   dry: 'python3 hpc/pipeline/pipeline.py run --config <project>.json --dry-run', full: 'python3 hpc/pipeline/pipeline.py submit --config <project>.json' };
 const clStages = RS.map((q, i) => { const done = !!clDone[q[0]], open = (i === 0 || !!clDone[RS[i - 1][0]]) && !clProbs.length;
   return { num: i + 1, label: q[1], id: q[2], desc: RDESC[q[0]], cmd: CLCMD[q[0]], ex: this._ex(q[2]), exAria: 'Explain: ' + this._plain(q[1]), tour: 'cs-' + q[0],
-    state: done ? 'Done' : open ? 'Not run: run it there, then mark it done' : clProbs.length ? 'Blocked: the settings have a problem' : 'Blocked: waits for ' + RS[i - 1][1].toLowerCase(),
-    btn: done ? 'Done' : 'Mark as done', dis: done || !open ? 'true' : 'false', o: open || done ? 1 : 0.5, mark: done ? 'var(--accent)' : 'transparent',
+    state: done ? STN.done : open ? STN.notrun + ': run it there, then mark it done' : clProbs.length ? STN.blocked + ': the settings have a problem' : STN.blocked + ': waits for ' + RS[i - 1][1].toLowerCase(),
+    btn: done ? STN.done : 'Mark as done', dis: done || !open ? 'true' : 'false', o: open || done ? 1 : 0.5, mark: done ? 'var(--accent)' : 'transparent',
     mark2: () => { const st = this.state || {}, dn = Object.assign({}, st.clDone || {}); if (dn[q[0]] || !open) return; dn[q[0]] = true; this.setState({ clDone: dn }); } }; });
 const copy = () => { if (clProbs.length) return; try { if (typeof navigator !== 'undefined' && navigator.clipboard) navigator.clipboard.writeText(clJson); } catch (e) {} this.setState({ copied: true }); };
 
@@ -1843,7 +1868,7 @@ const total = pi === 1 ? nWin * NNET : nWin, done = Math.min(total, Math.floor(p
 const net = Math.min(NNET, Math.floor(pin * NNET) + 1);
 const progStages = pst.map((x, i) => ({ label: (i + 1) + ' ' + x[0], weight: running && i === pi ? 600 : 400,
   color: !running || i < pi ? 'var(--muted)' : i === pi ? 'var(--ink)' : 'var(--muted)', o: running && i > pi ? 0.55 : 1 }));
-const progText = prog == null ? '' : running ? pst[pi][2] : 'Done';
+const progText = prog == null ? '' : running ? pst[pi][2] : STN.done;
 const progEta = prog == null ? '' : !running ? 'finished in ' + Math.round(DUR / 1000) + ' s'
   : pf < 0.04 ? 'estimating the time left' : 'about ' + secLeft + ' s left';
 const progCount = running ? 'step ' + (pi + 1) + ' of ' + pst.length + ' · ' + done + ' of ' + total
@@ -2022,7 +2047,7 @@ ST.results = !modelReady && inWf('run') ? ['blocked', 'The networks are trained 
   : ['todo', 'The networks are there: open the diagnostics' + (procReady ? ', the posteriors or the embeddings.' : '; the posteriors and the embeddings wait for a processed recording.')];
 ST.summary = modelReady ? ['todo', 'Ready: the networks, their results and the settings on one page, to export.'] : ['blocked', 'It gathers the results, which need the networks.', 'results'];
 // D-246 (U9): the states' names, one per state in every frame: Done, Flagged, Blocked, Not run
-const SWORD = { done: 'Done', attn: 'Flagged', blocked: 'Blocked', todo: 'Not run' };
+const SWORD = { done: STN.done, attn: STN.flagged, blocked: STN.blocked, todo: STN.notrun };
 // the marks (D-242, GD9): the state by COLOUR alone -- a filled disc in the state's colour, no glyph, no dash; the state's
 // name is in the hover and focus text of every mark. The colours are the palette's own (gen3.py state_colours)
 const BADGE = { done: ['var(--st-done)', 'var(--st-done-ink)'], attn: ['var(--st-attn)', 'var(--st-attn-ink)'], blocked: ['var(--st-blocked)', 'var(--st-blocked-ink)'],
@@ -2267,8 +2292,8 @@ const out = {
   routes: [['local', 'This computer', 'the tool runs every step here and shows its progress'], ['cluster', 'The HPC', 'a cluster with the package installed: the tool writes the project file']]
     .map((q) => ({ label: q[1], desc: q[2], mark: route === q[0] ? 'var(--accent)' : 'transparent', pressed: route === q[0] ? 'true' : 'false', tour: 'route-' + q[0],
       pick: () => this.setState({ route: q[0] }) })),
-  rsItems, rpOn: rpv.on, rpText: rpv.text, rpEta: rpv.eta, rpW: rpv.w, rpStages: rpv.stages, rpCount: rpv.count, rpDetail: rpv.detail,
-  dRpStd: lvlR >= 1 ? 'flex' : 'none', dRpExp: lvlR >= 2 ? 'block' : 'none', rsAll: !!(rsDone.smoke && rsDone.dry && rsDone.full),
+  rsItems, rpOn: rpv.on, rpText: rpv.text, setRunStep: this._setRunStepFn(),
+  rsAll: !!(rsDone.smoke && rsDone.dry && rsDone.full),
   localNote: lvlR >= 2 ? 'Running the steps on this computer through the tool is proposed: today the sequencer submits to a PBS cluster only. The progress here is simulated; nothing runs.'
     : 'The progress here is simulated; nothing runs.',
   clRows, clFolders, clProbs: clProbs.map((t) => ({ t })), clOk: !clProbs.length, clBad: clProbs.length > 0, clJson, clStages, copy, copyLabel: s.copied ? 'Copied' : 'Copy',
@@ -2355,7 +2380,7 @@ const out = {
   spanText: syn ? 'cohort ' + coh.name + ': ' + coh.wells + ' wells, ' + coh.per_well + ' windows of ' + SY.T_win + ' s each'
     : hasSel ? f1(s0) + ' s to ' + f1(s1) + ' s' : 'the whole recording, 0 to ' + Math.round(T) + ' s',
   windowsText: nWin + ' windows', spanHint: syn ? 'every window of the cohort; a span on the illustrative raster does not apply' : 'drag on the raster to change the span',
-  run, resO: s.ran ? 1 : 0, resY: s.ran ? 0 : 14, hintO: s.ran || running ? 0 : 1, runLabel: running ? 'Running' : 'Run',
+  run, resO: s.ran ? 1 : 0, resY: s.ran ? 0 : 14, hintO: s.ran || running ? 0 : 1, runLabel: running ? STN.running : 'Run',
   dProg: shown('run') && prog != null ? 'flex' : 'none', dProgStd: lvl >= 1 ? 'flex' : 'none', dProgExp: lvl >= 2 ? 'block' : 'none',
   progText, progEta, progW: (100 * pf).toFixed(1), progStages, progCount, progDetail, topO: running ? 1 : 0,
   cfgItems, dCfgBtn: !big && cfgList.length ? 'block' : 'none', openCfg: () => this.setState({ cfg: true, info: null }),
@@ -2570,10 +2595,16 @@ _bgSync() { if (!this._bg) return; const st = this._bgState(), o = this._bgPrev 
     if (s.entered) this._bg.setFocus(Waves.focusFor(!dark, (this._bgEl && this._bgEl.clientWidth) || 1440), 0, -1e9); else { this._tPage = null; this._seqMount(); } }
   if (st.version !== o.version) this._bg.setVersion(st.version); if (st.motion !== o.motion) this._bg.setMotion(st.motion);
   if (st.covered !== o.covered) { this._bg.pause(st.covered); this._bgPaused = st.covered; } }
+// the kit's stepper in the Run step: kitStepper builds its DOM into the ref; painted again only when the model changed
+_setRunStepFn() { if (!this._rsF) this._rsF = (el) => { this._rsEl = el || null; this._rsKey = null; this._paintStepper(); }; return this._rsF; }
+_paintStepper() { const el = this._rsEl, m = this._rsModel; if (!el || !m || typeof kitStepper !== 'function') return;
+  const k = JSON.stringify(m); if (k === this._rsKey) return; this._rsKey = k;
+  kitStepper(el, { steps: m.steps, total: m.total, motion: m.motion, label: 'The run\u2019s steps' }); }
 componentDidMount() { this._tourMeasure(); }
 componentDidUpdate() {
 const s = this.state || {};
 this._bgSync();
+this._paintStepper();
 this._setKeys();
 const k = s.tour ? [s.tour.id, s.tour.i, s.stage, s.dlg || '', !!s.pjOpen, s.proj === null, JSON.stringify(s.srcs || null).length, JSON.stringify(s.sum || null), JSON.stringify(s.sets || null).length, s.layer, s.wf, !!s.setOpen, !!s.cfg, s.info, !!s.layoutOpen, s.layStage, (s.path || []).length, !!s.ran, s.ex || '', !!s.pf, s.route || '', !!s.rsRun, JSON.stringify(s.rsDone || {}), JSON.stringify(s.cl || {}), !!s.pfile, s.xp !== false, s.motion !== false, s.hov || '', s.archEx || ''].join('|') : '';
 if (k === this._stepKey) return;
@@ -2757,18 +2788,20 @@ def interactive(pal):
           .replace("__TOUR_METHODS__", TOUR_METHODS.strip()).replace("__NAMES__", json.dumps(NAMES, separators=(",", ":")))
           .replace("__SYNTH__", json.dumps(SYNTH, separators=(",", ":"))).replace("__LOGO__", json.dumps(LOGO, separators=(",", ":")))
           .replace("__EXIDS__", json.dumps(EXIDS["groups"], separators=(",", ":")))
-          .replace("/*WAVES*/", waves_js()).replace("__ANIM__", json.dumps(anim_data(), separators=(",", ":"))).replace("__SUBTAB__", json.dumps([[a, b, c] for a, b, c, _ in SUBICON_TABLE], separators=(",", ":"), ensure_ascii=True))
+          .replace("/*WAVES*/", waves_js()).replace("/*PROJECT*/", project_json()).replace("__ANIM__", json.dumps(anim_data(), separators=(",", ":"))).replace("__SUBTAB__", json.dumps([[a, b, c] for a, b, c, _ in SUBICON_TABLE], separators=(",", ":"), ensure_ascii=True))
           .replace("/*SPACE*/", _slice(_read(os.path.join(BUILDER, "space.js")), "function builderSpace("))
-          .replace("/*TOUR_RT*/", _slice(_read(os.path.join(PROTO, "shared", "tour_rt.js")), "function tourList("))
+          .replace("/*KITPARTS*/", kit_build_mod().parts_js()).replace("/*MAIN_TOUR_RT*/", _slice(_read(os.path.join(PROTO, "shared", "tour_rt.js")), "function tourList("))
           .replace("/*EXPLAIN_RT*/", _slice(_read(os.path.join(PROTO, "shared", "explain_rt.js")), "function explainFor("))
           .replace("/*EXPLAIN_DB*/", json.dumps(explain_db(), separators=(",", ":"), ensure_ascii=False))
           .replace("/*TOURS*/", json.dumps(json.loads(_read(TOURS_PATH)), separators=(",", ":"), ensure_ascii=False)))
-    for tok in ("/*SPACE*/", "/*TOUR_RT*/", "/*EXPLAIN_RT*/", "/*EXPLAIN_DB*/", "/*TOURS*/", "__SPIKES__", "__MEMBER__", "__T__", "__LOGO_METHODS__", "__PAL__",
-                "__TOKENS__", "__ICONS__", "__PREV__", "__TOUR_METHODS__", "__NAMES__", "__SYNTH__", "__LOGO__", "__EXIDS__", "__ANIM__", "__SUBTAB__", "/*WAVES*/"):
+    for tok in ("/*SPACE*/", "/*MAIN_TOUR_RT*/", "/*EXPLAIN_RT*/", "/*EXPLAIN_DB*/", "/*TOURS*/", "__SPIKES__", "__MEMBER__", "__T__", "__LOGO_METHODS__", "__PAL__",
+                "__TOKENS__", "__ICONS__", "__PREV__", "__TOUR_METHODS__", "__NAMES__", "__SYNTH__", "__LOGO__", "__EXIDS__", "__ANIM__", "__SUBTAB__", "/*WAVES*/", "/*PROJECT*/", "/*KITPARTS*/"):
         assert tok not in js, "a placeholder is left: " + tok
     assert "{{" not in js and "</script" not in js, "the logic holds a hole or a script end"
     dflt = G.PALETTES[pal]
     extra_css = "\n".join([
+        # the kit's classes for its parts (kit_build.parts_css()): first, so that the page's own rules below win
+        kit_build_mod().parts_css(),
         ".viewer{--ground:%s;--surface:%s;--line:%s;--ink:%s;--muted:%s;--accent:%s;--on-accent:%s;--flag:%s;--mark:%s;"
         "transition:background-color .4s ease,color .4s ease}" % (dflt["ground"], dflt["surface"], dflt["line"], dflt["ink"],
                                                                   dflt["muted"], dflt["accent"], dflt["on_accent"], dflt["flag"], dflt["mark"]),
@@ -3444,17 +3477,9 @@ def interactive(pal):
     # "rpv" of the JS, under "the Run step (D-206)"): it will be replaced, whole, by the kit's stepper (kit_stepper)
     def run_progress():
         return progbox_markup
-    progbox_markup = ('<sc-if value="{{ rpOn }}" hint-placeholder-val="{{ false }}"><div role="status" data-tour="rs-progress" aria-live="polite" style="display: flex; flex-direction: column; gap: 8px; '
-               'padding: 12px 0">'
-               '<div style="display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 24px"><p style="margin: 0; font-size: 15px; font-weight: 600">{{ rpText }}</p>'
-               '<div style="flex-grow: 1"></div><p style="margin: 0; font-size: 13px; color: var(--muted)">{{ rpEta }}</p></div>'
-               '<div style="height: 4px; border-radius: 2px; background: var(--line); overflow: hidden"><div style="height: 100%; width: {{ rpW }}%; background: var(--accent); '
-               'transition: width .2s linear"></div></div>'
-               '<div style="display: {{ dRpStd }}; flex-wrap: wrap; align-items: baseline; gap: 4px 22px; font-size: 13px">'
-               '<sc-for list="{{ rpStages }}" as="rq" hint-placeholder-count="4"><span style="font-weight: {{ rq.weight }}; opacity: {{ rq.o }}">{{ rq.label }}</span></sc-for>'
-               '<div style="flex-grow: 1"></div><span style="color: var(--muted)">{{ rpCount }}</span></div>'
-               '<pre style="display: {{ dRpExp }}; margin: 0; font-family: ' + G.MONO + '; font-size: 12px; line-height: 1.7; color: var(--muted); white-space: pre-wrap">{{ rpDetail }}</pre>'
-               '</div></sc-if>')
+    progbox_markup = ('<div data-tour="rs-progress" style="display: flex; flex-direction: column; gap: 4px; padding: 12px 0">'
+                      '<p role="status" aria-live="polite" style="margin: 0; min-height: 18px; font-size: 13px; color: var(--muted)">{{ rpText }}</p>'
+                      '<div ref="{{ setRunStep }}" class="kt-tokens" style="max-width: 420px"></div></div>')
     def stage_row(v, extra, btn):
         return ('<div data-tour="{{ %s.tour }}" data-param="{{ %s.id }}" style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding: 12px 0; border-top: 1px solid var(--line); opacity: {{ %s.o }}">'
                 '<span aria-hidden="true" class="dot" style="flex: none; width: 26px; height: 26px; border-radius: 50%%; border: 1.5px solid var(--accent); background: {{ %s.mark }}; '
