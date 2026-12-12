@@ -1,0 +1,24 @@
+{
+ "frame": "/home/claude/work/frames_d232/kit/KitDemo.dc.html",
+ "sizes": [
+  "1440x900",
+  "1280x800",
+  "1100x760"
+ ],
+ "steps": [
+  {
+   "name": "rest",
+   "wait": "idle"
+  },
+  {
+   "eval": "(function(){var c=window.__dc.inst;c.setState({dragKey:'g0:0'});c._moveSplit('g0',0,1000);c.setState({dragKey:null});return 1})()"
+  },
+  {
+   "name": "short-running",
+   "screenshot": true,
+   "audit": true,
+   "eval": "(function(){var c=window.__dc.inst;c._hostExtra={timer:{set:function(){return 0},clear:function(){}}};c.setState({runSel:{summaries:true,embedding:true}},function(){c._runGo()});return 1})()",
+   "wait": 800
+  }
+ ]
+}
