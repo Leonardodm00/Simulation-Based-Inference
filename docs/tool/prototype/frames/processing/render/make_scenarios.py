@@ -13,7 +13,7 @@ FRAME = sys.argv[1] if len(sys.argv) > 1 else '/home/claude/work/frames_d232/pro
 I = 'window.__dc.inst'
 ALL = "{filt:true,ref:true,det:true,win:true,rates:true,bursts:true,stats:true,hist:true}"
 FREEZE = "(function(){var c=%s;c._hostExtra={timer:{set:function(){return 0},clear:function(){}}};c.setState({runSel:%s},function(){c._runGo()});return 1})()" % (I, ALL)
-THAW = "(function(){var c=%s;c._hostExtra=null;['filt','ref','det','win','rates','bursts','stats','hist'].forEach(function(s){c._compute(s,'local')});c.setState({running:null});return 1})()" % I
+THAW = "(function(){var c=%s;c._hostExtra=null;c.setState({running:null,runSel:null});return 1})()" % I   # back to rest: the run below is a real click
 SEL = "%s.kitSelect(['e148','e149','e150','e196','e197','e198','e244','e245','e246','e292','e293','e294'],'set')" % I
 
 
@@ -29,8 +29,8 @@ def esc():
 
 common = [
     S('rest'),
-    S('running', eval=FREEZE, wait=800), {'eval': THAW, 'wait': 4000},
-    S('ran', wait=1500),
+    S('running', eval=FREEZE, wait=800), {'eval': THAW, 'wait': 500},
+    S('ran', click='tour:run-go', waitMax=120000, wait=6000),
     S('info', click='tour:info-raster'), esc(),
     S('params', click='tour:params-raster'), esc(),
     S('more', click='tour:more-raster'), esc(),
@@ -53,10 +53,16 @@ common = [
     S('runpanel-local', click='tour:run-open'), esc(),
     {'click': 'tour:route-hpc'}, S('runpanel-hpc', click='tour:run-open'), esc(), {'click': 'tour:route-local'},
     S('config', click='tour:rail-config'), S('arrange', click='tour:rail-arrange'), S('tours', click='tour:rail-tours'),
-    S('meta', click='tour:rail-meta'), S('state', click='tour:rail-state'), {'click': 'tour:sheet-close'},
+    S('meta', click='tour:rail-metadata'), S('state', click='tour:rail-state'), {'click': 'tour:sheet-close'},
     S('split-drag', eval="(function(){var c=%s;c.setState({dragKey:'root:0'});c._moveSplit('root',0,-90);return 1})()" % I),
     S('split-after', eval="%s.setState({dragKey:null})" % I),
     S('settings', click='tour:settings-open'), esc(),
+    S('layouts', click='tour:layouts-open'), esc(),
+    {'eval': "%s.setState({explain: true})" % I}, {'click': 'tour:params-raster'}, S('explanation-open', click='tour:explain-par-detect_threshold'), esc(), esc(), {'eval': "%s.setState({explain: false})" % I},
+    {'click': 'tour:preset-overview', 'wait': 1500}, {'eval': "%s.kitHover(null)" % I},
+    S('pal-forest', eval="%s.setState({pal:'forest'})" % I, wait=1200), S('pal-teal', eval="%s.setState({pal:'teal'})" % I, wait=1200),
+    S('pal-rose', eval="%s.setState({pal:'rose'})" % I, wait=1200), S('pal-olive', eval="%s.setState({pal:'olive'})" % I, wait=1200),
+    {'eval': "%s.setState({pal:null})" % I},
     S('trains', set={'target': 'tour:subject-chooser', 'value': 'culture_03'}, wait=1500),
     S('trains-ran', click='tour:run-go', waitMax=60000, wait=3000),
 ]

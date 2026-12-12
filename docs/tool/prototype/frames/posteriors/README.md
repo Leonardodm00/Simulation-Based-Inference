@@ -55,11 +55,16 @@ The generated data and the frame are not in the repository.
   on a row toggles one parameter (from the set shown); the same choice stands in the panel's view options. A click in
   the list sets the shared selection, so Marginals shows the same parameters selected. The list is not searchable (the
   kit's list block has no filter). A cell is enlarged with its axes by a click (drawn in the picture's corner).
-- The windows panel's tool opens the selected window's detail beside it (trace, posterior, gate p); before a run, its
-  trace only. The marginals of 23 parameters scroll inside a short box (`contentHeight`).
+- The selected window's detail is the panel "One window" (a popover beside the windows panel was removed: the kit
+  places it over the neighbouring column's text). The marginals of 23 parameters scroll inside a short box when the
+  focus view is not shown (`contentHeight`).
 - The steps fall in two groups, "Inference" (windows, draws, summaries, conditionals) and "Checks" (the gate, the
-  predictive check). The recording stays a top-bar item: the data hold one recording, and the kit's subject chooser
-  needs two or more.
+  predictive check).
+- Kit step 2a (D-246): the recording chooser lists culture_01 to culture_03 of batch DIV21 from the kit's illustrative
+  project; the frame's data are culture_01's, and choosing another refuses the run ("No data in this frame"). Every
+  displayed number goes through `kit.fmt`; colours by role (`S.C.role`, `S.C.subregion(k)`): the recording in the
+  chosen-recording colour against the simulations' one hue, S1 to S4, the window band, flagged items via `D.flagged`.
+  The rail page is the kit's kind `model`; the top bar has no links or items of the layout's own.
 - Per-item flags (windows, features, networks; U9): the flagged item itself is drawn in the flag colour, no glyph; the reason is in its hover and focus text. Subregions are S1 to S4, the first four of the kit's nine colours (U10); windows are a muted band.
 - The posterior predictive check is made at one reference window (window 8 of subregion 2) from simulations stored by
   the script; it is a step of the HPC route only.
@@ -80,3 +85,14 @@ The panels' `sources` keep their tags; `own` and `docs` entries are not shown in
   pooling of the windows (R4) and the contraction (R3); the session's `window_posterior`; the pipeline's
   documentation, section 10 (the ensemble's members).
 - DOIs given: Goncalves et al. 2020 (10.7554/eLife.56261), Transtrum et al. 2015 (10.1063/1.4923066).
+
+## The parameters' explanations (`params[].explain`, U13)
+
+Every parameter carries `explain: {plain, formal}`. Their provenance:
+- Resting on a source: `cond_point`, `cond_n` (conditional distributions at a posterior draw and the conditional
+  correlation matrix averaged over conditioning draws: Goncalves et al. 2020, DOI 10.7554/eLife.56261, Fig. 6c-d);
+  `ppc_n` (the posterior predictive check: Deistler et al., practical guide, in the knowledge base; no DOI given here).
+- Resting on the repository's documents: `n_post` (the evaluation configuration's `n_post`, split over the ensemble's
+  networks), `seed`, `ppc_n`'s key (`ppc_draws`).
+- Own reasoning (this layout's definitions): `span_a`, `span_b` (whole windows inside the span), `bins`, `cond_draw`
+  (index over the pooled draws), `cond_grid`, `ppc_alpha` (the two-sided empirical tail probability and its level).

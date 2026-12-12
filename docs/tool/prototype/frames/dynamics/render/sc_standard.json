@@ -25,6 +25,22 @@
    "eval": "(function(){var c=window.__dc.inst;c._hostExtra=null;c._compute('rates','local');c._compute('pca','local');c.setState({running:null});return 1})()"
   },
   {
+   "name": "culture03-rest",
+   "screenshot": true,
+   "audit": true,
+   "eval": "(function(){var c=window.__dc.inst;c.renderVals().subjSet({target:{value:'culture_03'}});return 1})()"
+  },
+  {
+   "name": "culture03-realrun",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:run-go",
+   "waitMax": 30000
+  },
+  {
+   "eval": "(function(){var c=window.__dc.inst;c.renderVals().subjSet({target:{value:'culture_01'}});return 1})()"
+  },
+  {
    "name": "ran",
    "screenshot": true,
    "audit": true,
@@ -119,6 +135,60 @@
   },
   {
    "key": "Escape"
+  },
+  {
+   "eval": "(function(){var c=window.__dc.inst;c.setState({explain:true,pop:{kind:'params',panel:'path'}});return 1})()"
+  },
+  {
+   "name": "explain-i",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:explain-par-smooth_s"
+  },
+  {
+   "eval": "window.__dc.inst.setState({explain:false,pop:null,exOpen:null})"
+  },
+  {
+   "name": "probe-all-subregions",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:tool-path-pick"
+  },
+  {
+   "key": "Escape"
+  },
+  {
+   "key": "Escape"
+  },
+  {
+   "name": "layouts-menu",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:layouts-open"
+  },
+  {
+   "key": "Escape"
+  },
+  {
+   "name": "explanations-on",
+   "screenshot": true,
+   "audit": true,
+   "eval": "window.__dc.inst.setState({explain:true,rp:true})"
+  },
+  {
+   "eval": "window.__dc.inst.setState({explain:false,rp:false})"
+  },
+  {
+   "name": "realrun-hpc",
+   "screenshot": true,
+   "audit": true,
+   "eval": "(function(){var c=window.__dc.inst;c.setState({route:'hpc',rp:true});return 1})()"
+  },
+  {
+   "key": "Escape"
+  },
+  {
+   "eval": "window.__dc.inst.setState({route:'local'})"
   },
   {
    "name": "playback",

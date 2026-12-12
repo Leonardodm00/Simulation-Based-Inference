@@ -31,8 +31,11 @@ for L in ('guided', 'standard', 'expert', 'author'):
         steps += [S('pre-encoder', eval="%s._applyPreset('encoder')" % I), S('pre-dim1', click='tour:dim-embedding-1'), S('pre-dim3', click='tour:dim-embedding-3'),
                   {'click': 'tour:dim-embedding-2'}, S('pre-params', click='tour:params-embedding'), ESC, {'eval': "%s._applyPreset('overview')" % I}]
     steps += [
-             S('running', eval=FREEZE, wait=600), {'eval': THAW},
-             S('ran', click='tour:run-go', waitMax=30000),
+             S('ran', click='tour:run-go', waitMax=30000),          # a real run, by click
+             S('layouts', click='tour:layouts-open'), ESC,
+             {'eval': "%s.setState({ex:'overconfident'})" % I},      # stale, so that a run has something to do
+             S('running', eval=FREEZE, wait=600), {'eval': THAW}, {'eval': "%s.setState({ex:'calibrated'})" % I},
+             S('ran-again', click='tour:run-go', waitMax=30000),
              S('info', click='tour:info-' + p), ESC,
              S('params', click='tour:params-coverage'), ESC,
              S('status', click='tour:status-coverage'), ESC,
@@ -54,9 +57,20 @@ for L in ('guided', 'standard', 'expert', 'author'):
         steps += [S('networks', eval="%s._applyPreset('networks')" % I), S('info-nosources', click='tour:info-curves'), ESC, S('encoder-all', eval="%s._applyPreset('encoder-all')" % I)]
     if L != 'guided':
         steps += [S('calibration', eval="%s._applyPreset('calibration')" % I), S('accuracy', eval="%s._applyPreset('accuracy')" % I)]
+    steps += [{'eval': "%s._applyPreset('overview')" % I}, S('explanations', eval="%s.setState({explain:true})" % I), S('explanations-params', click='tour:params-coverage'), S('explanation-level', click='tour:explain-par-cov_level'), ESC, ESC]
     json.dump({'frame': FRAME, 'sizes': ['1440x900', '1280x800', '1100x760'], 'props': {'layer': L}, 'steps': steps}, open(HERE + 'sc_%s.json' % L, 'w'), indent=1)
 walk = {'frame': FRAME, 'sizes': ['1440x900'], 'props': {'layer': 'author'}, 'steps': [
     S('ran', click='tour:run-go', waitMax=30000), S('light', eval="%s.setState({pal:'forest'})" % I),
     {'eval': "%s.setState({pal:'rose'})" % I}, {'click': 'tour:rail-tours'}, S('tour', click='tour:tour-start-failure'), S('tour-do', click='tour:tour-do', waitMax=30000)]}
 json.dump(walk, open(HERE + 'sc_walk.json', 'w'), indent=1)
+# the flag colour against the ensemble, the networks and the classes on the four palettes (kit 1e751ee re-picked the roles)
+pal = []
+for P in ('forest', 'teal', 'rose', 'olive'):
+    pal += [{'eval': "%s.setState({pal:'%s'})" % (I, P)},
+            S(P + '-overconfident', eval="(function(){var c=%s;c.setState({ex:'overconfident'},function(){c._runGo()});return 1})()" % I, waitMax=30000),
+            S(P + '-biased', eval="(function(){var c=%s;c.setState({ex:'biased'},function(){c._runGo()});return 1})()" % I, waitMax=30000),
+            S(P + '-biased-networks', eval="%s._applyPreset('networks')" % I),
+            S(P + '-biased-encoder', eval="(function(){var c=%s;c._applyPreset('encoder-all');c.kitSelect(['par:2'],'set');c.setState({more:{embedding:{by:'class'}}});return 1})()" % I),
+            {'eval': "%s._applyPreset('overview')" % I}, S(P + '-focus-list', click='tour:tool-recovery-params'), ESC]
+json.dump({'frame': FRAME, 'sizes': ['1440x900', '1280x800'], 'props': {'layer': 'author'}, 'steps': pal}, open(HERE + 'sc_palettes.json', 'w'), indent=1)
 print('written', HERE)

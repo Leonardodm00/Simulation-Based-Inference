@@ -22,14 +22,16 @@
    "wait": 800
   },
   {
-   "eval": "(function(){var c=window.__dc.inst;c._hostExtra=null;['filt','ref','det','win','rates','bursts','stats','hist'].forEach(function(s){c._compute(s,'local')});c.setState({running:null});return 1})()",
-   "wait": 4000
+   "eval": "(function(){var c=window.__dc.inst;c._hostExtra=null;c.setState({running:null,runSel:null});return 1})()",
+   "wait": 500
   },
   {
    "name": "ran",
    "screenshot": true,
    "audit": true,
-   "wait": 1500
+   "click": "tour:run-go",
+   "waitMax": 120000,
+   "wait": 6000
   },
   {
    "name": "info",
@@ -239,7 +241,7 @@
    "name": "meta",
    "screenshot": true,
    "audit": true,
-   "click": "tour:rail-meta"
+   "click": "tour:rail-metadata"
   },
   {
    "name": "state",
@@ -270,6 +272,74 @@
   },
   {
    "key": "Escape"
+  },
+  {
+   "name": "layouts",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:layouts-open"
+  },
+  {
+   "key": "Escape"
+  },
+  {
+   "eval": "window.__dc.inst.setState({explain: true})"
+  },
+  {
+   "click": "tour:params-raster"
+  },
+  {
+   "name": "explanation-open",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:explain-par-detect_threshold"
+  },
+  {
+   "key": "Escape"
+  },
+  {
+   "key": "Escape"
+  },
+  {
+   "eval": "window.__dc.inst.setState({explain: false})"
+  },
+  {
+   "click": "tour:preset-overview",
+   "wait": 1500
+  },
+  {
+   "eval": "window.__dc.inst.kitHover(null)"
+  },
+  {
+   "name": "pal-forest",
+   "screenshot": true,
+   "audit": true,
+   "eval": "window.__dc.inst.setState({pal:'forest'})",
+   "wait": 1200
+  },
+  {
+   "name": "pal-teal",
+   "screenshot": true,
+   "audit": true,
+   "eval": "window.__dc.inst.setState({pal:'teal'})",
+   "wait": 1200
+  },
+  {
+   "name": "pal-rose",
+   "screenshot": true,
+   "audit": true,
+   "eval": "window.__dc.inst.setState({pal:'rose'})",
+   "wait": 1200
+  },
+  {
+   "name": "pal-olive",
+   "screenshot": true,
+   "audit": true,
+   "eval": "window.__dc.inst.setState({pal:'olive'})",
+   "wait": 1200
+  },
+  {
+   "eval": "window.__dc.inst.setState({pal:null})"
   },
   {
    "name": "trains",

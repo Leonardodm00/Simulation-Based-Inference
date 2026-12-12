@@ -22,7 +22,7 @@ The layout's own illustrative arrays (a seeded script makes them: 800 held-out s
 6. **What the test says.** This result, what it is, how to read it and its sources.
 7. **A failing example.** The example switch shows each picture when the model does not fit; the panels turn stale until the run is repeated.
 
-**In more detail.** Five steps: the projections, the test, the witness, the null-referenced map, the neighbours. Each step keeps the values it ran with; a later change makes it stale, never recomputes it silently. PCA, the contrast axes or t-SNE, in one, two or three dimensions. Drag orbits, Alt+drag pans, the wheel zooms, Shift+drag selects. A collapsed embedding flags it. Expert adds the estimator, the code and the keys. Mode 1 of the witness guide.
+**In more detail.** Five steps: embeddings and projections, discrepancy test, witness, null-referenced map, nearest simulations. Each step keeps the values it ran with; a later change makes it stale, never recomputes it silently. PCA, the contrast axes or t-SNE, in one, two or three dimensions. Drag orbits, Alt+drag pans, the wheel zooms, Shift+drag selects. A collapsed embedding flags it. Expert adds the estimator, the code and the keys. Mode 1 of the witness guide.
 
 ## Windows in time
 
@@ -33,7 +33,7 @@ The layout's own illustrative arrays (a seeded script makes them: 800 held-out s
 3. **The path in time.** The strip under it is the whole recording; drag on it to choose a stretch.
 4. **The same windows on the map.** Shift+drag a rectangle on the map to select; their times show on the strip.
 
-**In more detail.** Overview is offered from the Standard layer. Mode 2: a few windows beyond the simulated support. The selection is the kit's: the map, the path and the strip share it. Selection works in every dimension.
+**In more detail.** Overview is the first preset of every layout. Mode 2: a few windows beyond the simulated support. The selection is the kit's: the map, the path and the strip share it. Selection works in every dimension.
 
 ## Information, parameters, configuration
 

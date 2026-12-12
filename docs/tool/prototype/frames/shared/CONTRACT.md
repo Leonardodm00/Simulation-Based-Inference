@@ -1844,3 +1844,22 @@ sources must change. The model builder and the front page take every rule that d
 4. The kit exports what the "kit look" needs for a page that is not a panel layout: the top bar as a part
    (`kitTopbar(el, {name, items, viewer, layouts, layer, settings})`), beside the parts of step 2b.
 5. The loading stage of the opening (V18.2) is built in both variants, A and B (confirmed).
+
+### Rulings of 2026-12-12 (orchestrator; front page, frame 7)
+
+1. U9 and GD9 do not compete; each has its place. A DOT that stands for a step or a substep (the front page's
+   step and substep dots, every stepper's dots) carries its state by colour and fill alone (GD9, V16.1, "GD7
+   amended" item 4): no glyph in or on it for the state. A STATUS MARK that stands alone beside a name or a
+   title (a panel's or a window's header, a row of the Summary, a list of results or problems) is the kit's
+   `kitStatusIcon`, with the state's name from `names.json` (U9). No frame draws a status mark of its own.
+2. U4, the one example: every name of the illustrative project that a frame shows comes from the kit's
+   `illustrative_project.json`, including the picture of the computer's folders that the project dialogs
+   browse and the folders that can still be added as sources. A name a frame needs and the file lacks is
+   asked of the kit (the file gains it), never kept in the frame. Until the kit carries it the frame may hold
+   it in ONE marked block, removed in the same commit that reads it from the kit.
+3. The front page's two looks (V19, U14), order of work: (a) the page's own look with the opening (V18) and
+   the kit's stepper is finished, checked, rendered and published first; (b) `Main-Kit` is then built directly
+   from the kit's parts (`kitTopbar`, `kitSettingsMenu`, `kitInfoButton`, `kitStatusIcon`, `kitProblems`,
+   `kitTourList` / `kitTourRunner`, `kitCard`, `kitButton`, `kitStepper`); (c) mounting the remaining kit
+   parts in the page's OWN look waits for the user's choice between the two looks, so that it is done once,
+   in the look that stays.

@@ -29,8 +29,15 @@ def rec(name, k, kind):
 
 
 meta = json.load(open(META, encoding='utf8'))
+# U4: the recordings are the illustrative project's (kit/illustrative_project.json): in its first batch, the first
+# voltage recording and the first spike-train recording (culture_01 and culture_03 of DIV21); their illustrative
+# signals use prep_core's folder entries 0 and 2 (seeds and lengths below)
+PROJ = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'shared', 'kit', 'illustrative_project.json'), encoding='utf8'))
+B0 = PROJ['batches'][0]['recordings']
+VOLT = [r['id'] for r in B0 if r['kind'] == 'voltage'][0]
+TRAINS = [r['id'] for r in B0 if r['kind'] == 'spike trains'][0]
 data = {
-    'recordings': [rec('culture_01', 0, 'raw'), rec('culture_03', 2, 'trains')],
+    'recordings': [rec(VOLT, 0, 'raw'), rec(TRAINS, 2, 'trains')],
     'fs': 10110.09, 'grid_width': 48, 'index_base': 0, 'pitch_um': 60.0,
     'bank': {'label': 'bank_01 (illustrative)', 'path': '/data/simulations/bank_01/',
              'sidecar': {'w_size': 0.02, 'T_win': 5.12, 'W': 256, 'latent_spec': {'n_e': 9}}},

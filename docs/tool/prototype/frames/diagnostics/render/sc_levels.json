@@ -1,0 +1,3 @@
+{"frame": "/home/claude/work/frames_d232/diag/Diagnostics.dc.html", "sizes": ["1440x900", "1100x760"], "props": {"layer": "expert"},
+ "steps": [{"name": "params", "screenshot": true, "audit": true, "click": "tour:params-coverage"}, {"key": "Escape"},
+  {"name": "config", "screenshot": true, "audit": true, "click": "tour:rail-config"}]}

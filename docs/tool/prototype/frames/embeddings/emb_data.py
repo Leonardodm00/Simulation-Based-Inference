@@ -36,20 +36,21 @@ E, P_THETA, N_SIM = 32, 23, 800
 FACTORS = (0.25, 0.5, 1.0, 2.0, 4.0)
 ALPHA, B_NULL, N_PICKS, LEVEL, SD_FLOOR_Q = 0.05, 200, 8, 0.95, 0.05
 GRID, K_TRUST, K_NN = 36, 10, 5
-PERPLEXITIES = (10, 30, 50)
+PERPLEXITIES = (10, 20, 30, 40, 50)
 W_BINS, W_SIZE = 256, 0.02
 WIN_S = W_BINS * W_SIZE
-RECS = [('culture_01', 'condition 1', 40), ('culture_02', 'condition 2', 24)]
+N_WINDOWS = (40, 24)  # the windows of the two recordings (their names come from the kit's illustrative project)
 EXAMPLES = ['well', 'bulk', 'support', 'collapsed']
 COMBOS = [[0], [1], [2], [0, 1], [0, 2], [1, 2], [0, 1, 2]]
-PLACEHOLDER = [('g_AMPA', 'g_{AMPA}', 'nS', [0.1, 2.0]), ('g_NMDA', 'g_{NMDA}', 'nS', [0.05, 1.0]), ('g_GABA_A', 'g_{GABA_A}', 'nS', [0.2, 4.0]),
-               ('g_GABA_B', 'g_{GABA_B}', 'nS', [0.01, 0.5]), ('tau_AMPA', 'tau_{AMPA}', 'ms', [1.0, 5.0]), ('tau_NMDA', 'tau_{NMDA}', 'ms', [40.0, 150.0]),
-               ('tau_GABA', 'tau_{GABA}', 'ms', [3.0, 15.0]), ('tau_m_e', 'tau_{m,e}', 'ms', [10.0, 40.0]), ('tau_m_i', 'tau_{m,i}', 'ms', [5.0, 20.0]),
-               ('V_th', 'V_{th}', 'mV', [-58.0, -45.0]), ('V_reset', 'V_{reset}', 'mV', [-75.0, -55.0]), ('t_ref', 't_{ref}', 'ms', [1.0, 5.0]),
-               ('E_L', 'E_{L}', 'mV', [-75.0, -60.0]), ('w_ee', 'w_{ee}', 'nS', [0.0, 1.5]), ('w_ei', 'w_{ei}', 'nS', [0.0, 2.0]),
-               ('w_ie', 'w_{ie}', 'nS', [0.0, 3.0]), ('w_ii', 'w_{ii}', 'nS', [0.0, 3.0]), ('p_conn', 'p_{conn}', '', [0.02, 0.3]),
-               ('d0_conn', 'd_{0}', 'um', [50.0, 500.0]), ('beta_conn', 'beta', '', [0.5, 3.0]), ('tau_adapt', 'tau_{w}', 'ms', [50.0, 1000.0]),
-               ('b_adapt', 'b', 'pA', [0.0, 100.0]), ('I_bg', 'I_{bg}', 'pA', [0.0, 200.0])]
+# the frames' ONE placeholder model (D-241, GD11): the kit's placeholder_model.json, read through kit_build; no table here
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'shared', 'kit'))
+import kit_build  # noqa: E402
+MODEL = kit_build.placeholder_model()
+# U4: the recordings, their batch and the model file come from the kit's illustrative project
+PROJECT = kit_build.illustrative_project()
+SUBJECTS = kit_build.subject_options()[:len(N_WINDOWS)]  # the first recordings of the first batch (culture_01, culture_02 in DIV21)
+RECS = [(o['id'], 'condition %d' % (i + 1), n) for i, (o, n) in enumerate(zip(SUBJECTS, N_WINDOWS))]
+assert len(MODEL['parameters']) == P_THETA
 
 
 def sqdist(A, B):
@@ -157,14 +158,14 @@ def main():
     bulk_shift = 2.2 * U_OFF[0] + 0.9 * A[2]
     sup_lo, sup_hi = 20, 28
 
-    data = {'meta': {'E': E, 'n_sim': N_SIM, 'p': P_THETA, 'recs': [{'name': nm, 'n': n, 'T': round(n * WIN_S, 4)} for (nm, cd, n) in RECS],
+    data = {'meta': {'subjects': SUBJECTS, 'E': E, 'n_sim': N_SIM, 'p': P_THETA, 'recs': [{'name': nm, 'n': n, 'T': round(n * WIN_S, 4)} for (nm, cd, n) in RECS],
                      'W': W_BINS, 'w_size': W_SIZE, 'win_s': WIN_S, 'seed': SEED, 'perplexities': list(PERPLEXITIES)},
             'theta': np.round(theta, 3).tolist(), 'fit_idx': fit_idx.tolist(), 'pool_idx': pool_idx.tolist(),
             'null_draws': null_draws, 'picks': picks, 'enc': {}, 'ex': {},
-            # the loaded model's parameter table (GD11, D-241): PLACEHOLDER names in a simulator's style, a unit and a
-            # prior range each; in the application these are read from the model file
-            'model': {'name': 'cortical_9el_v2', 'file': 'cortical_9el_v2.sbibundle', 'member': 0, 'M': 5, 'placeholder': True,
-                      'parameters': [{'id': n, 'name': n, 'symbol': sym, 'unit': u, 'range': rg} for (n, sym, u, rg) in PLACEHOLDER]}}
+            # the loaded model's parameter table (GD11, D-241): the frames' one placeholder model (the kit's
+            # placeholder_model.json); in the application it is read from the model file
+            'model': {'name': MODEL['name'], 'file': os.path.basename(PROJECT['model']['file']), 'member': 0, 'M': 5, 'placeholder': True,
+                      'parameters': MODEL['parameters']}}
     ref = {'defaults': {'factors': list(FACTORS), 'n_ref': 400, 'n_null': 400, 'alpha': ALPHA, 'B': B_NULL, 'picks': N_PICKS,
                         'level': LEVEL, 'grid': GRID, 'k_nn': K_NN, 'k_trust': K_TRUST, 'perplexity': 30}, 'ex': {}}
     for ex in EXAMPLES:
