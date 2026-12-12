@@ -65,6 +65,7 @@ function kitLayout(kit) {
       { id: 'overview', title: 'Overview', arrangement: 'side2-two', slots: { s1: 'hist', s2: 'corr', s3: 'cloud', s4: 'rate' } },
       { id: 'space', title: 'The space', arrangement: 'side-two', slots: { s1: 'corr', s2: 'cloud', s3: 'rate' }, dims: { cloud: 3 } },
       { id: 'single', title: 'One picture', min: 1, arrangement: 'one', slots: { s1: 'cloud' } },
+      { id: 'bursts', title: 'Bursts', min: 1, arrangement: 'side-two', slots: { s1: 'burstpanel', s2: 'sublines', s3: 'rate' } },
       { id: 'nine', title: 'Nine subregions', min: 1, arrangement: 'side-two', slots: { s1: 'probe', s2: 'sublines', s3: 'rate' } },
       { id: 'tools', title: 'Probe and rows', arrangement: 'side2-two', slots: { s1: 'probe', s2: 'stack', s3: 'cloud', s4: 'rate' } }],
     example: null,
@@ -135,6 +136,15 @@ function kitLayout(kit) {
         legend: function (S) { return kit.probe().legend(S); }, draw: function (ctx, r, S) { return kit.probe().draw(ctx, r, S); },
         info: { what: { plain: 'The electrodes of the probe, coloured by subregion; the outline is the electrode\u2019s status. Click to select, Shift to add, Alt to remove, Shift+drag a rectangle.' },
           read: ['Selected electrodes carry the thick ring; hovering a subregion in Regions lights its electrodes.'], sources: [{ tag: 'own', text: 'The demo\u2019s planted probe.' }] } },
+      { id: 'burstpanel', title: 'Bursts on the activity', shape: 'wide', min: 1,   /* (D-277) bursts as bands and as points on a line in the accent and in the time colour */
+        legend: function (S) { return [{ name: 'activity', color: S.C.accent, form: 'line' }, { name: 'trajectory, by time', color: S.C.seq(1), form: 'line' }, { name: 'bursts', color: S.C.role.bursts, form: 'band' }, { name: 'burst peaks', color: S.C.role.bursts, form: 'dot' }]; },
+        draw: function (ctx, r, S, Dd) { var T = 30, n = Math.round(T / D.dt), p = Dd.plot(r, { top: 18, bottom: 34, left: 50, right: 12 }), a = D.act.slice(0, n).map(function (v) { return v / D.dt; }), mx = Math.max(4, Math.max.apply(null, a));
+          var A = Dd.axes(ctx, p, { x: { lo: 0, hi: T, name: 'time', unit: 's' }, y: { lo: 0, hi: mx * 1.9, name: 'rate', unit: 'events/s', ticks: [0, Math.round(mx), Math.round(mx * 1.9)] } }, S), X = function (t) { return p.x + t / T * p.w; };
+          D.bursts.filter(function (b) { return b[0] < T; }).forEach(function (b) { ctx.save(); ctx.globalAlpha = 0.35; ctx.fillStyle = S.C.role.bursts; ctx.fillRect(X(b[0]), p.y, Math.max(2, X(Math.min(T, b[1])) - X(b[0])), p.h); ctx.restore(); });
+          ctx.strokeStyle = S.C.accent; ctx.lineWidth = 1.5; ctx.beginPath(); a.forEach(function (v, i) { var x = X((i + 0.5) * D.dt), y = A.sy(v); if (i) ctx.lineTo(x, y); else ctx.moveTo(x, y); }); ctx.stroke();
+          ctx.lineWidth = 2; for (var i = 1; i < n; i++) { ctx.strokeStyle = S.C.seq(0.3 + 0.7 * i / n); ctx.beginPath(); ctx.moveTo(X((i - 0.5) * D.dt), A.sy(a[i - 1] * 0.6 + mx * 0.9)); ctx.lineTo(X((i + 0.5) * D.dt), A.sy(a[i] * 0.6 + mx * 0.9)); ctx.stroke(); }
+          D.bursts.filter(function (b) { return b[0] < T; }).forEach(function (b) { var i = Math.min(n - 1, Math.round((b[0] + b[1]) / 2 / D.dt)), x = X((i + 0.5) * D.dt); [A.sy(a[i]), A.sy(a[i] * 0.6 + mx * 0.9)].forEach(function (y) { ctx.fillStyle = S.C.role.bursts; ctx.beginPath(); ctx.arc(x, y, 4, 0, 6.2832); ctx.fill(); }); });
+          return []; } },
       { id: 'sublines', title: 'Subregion rates', shape: 'wide', min: 1,   /* (D-274) nine thin lines in the nine subregion colours */
         legend: function (S) { var L = []; for (var k = 1; k <= 9; k++) L.push({ name: 'S' + k, color: S.C.subregion(k), form: 'line', id: 'r' + k }); return L; },
         draw: function (ctx, r, S, Dd) { var n = Math.round(20 / D.dt), p = Dd.plot(r, { top: 18, bottom: 34, left: 50, right: 12 }), mx = 0, R = [];
