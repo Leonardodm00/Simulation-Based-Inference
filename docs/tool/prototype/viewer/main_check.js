@@ -1030,6 +1030,11 @@ T.tours.forEach((t) => {
   need(cc.state.tour === null, 'A: tour ' + t.id + ' reaches its end');
   cc.componentWillUnmount(); INTERVALS.clear();
 });
+// ruling of 2026-12-12 (1): a standalone status mark (the results cards) is the kit's kitStatusIcon; the step and substep
+// dots keep the state by colour alone
+{ const rx = new M.Component({}); rx.setState({ entered: true }); const rc = rx.renderVals().resCards;
+  need(/ref="\{\{ rc\.setMark \}\}"/.test(M.markup) && rc.length === 3 && rc.every((q) => typeof q.setMark === 'function') && /function kitStatusIcon\(/.test(M.code),
+    'ruling 1: the results cards carry the kit\'s status mark (kitStatusIcon), one per card'); }
 // the user's report of 2026-12-02: the tour never scrolls sideways; the root clips and does not scroll (the page's own code:
 // the kit's inlined parts hold kitTourRunner, which this page does not call)
 need(!/\.scrollIntoView\(/.test(M.code.slice(M.code.indexOf('class Component'))) && /inline|left: 0/.test(M.code) && /ref="\{\{ setRoot \}\}" style="position: relative; overflow: clip/.test(M.markup), 'the tour scrolls the window vertically only; the root clips (overflow clip), it never scrolls sideways');

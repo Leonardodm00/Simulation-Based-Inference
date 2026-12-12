@@ -2,6 +2,7 @@
 """Generates the viewer mockups, minimal version, in four palettes (static
 pages; every name and number is a placeholder)."""
 import io
+import json
 import os
 import random
 
@@ -25,6 +26,9 @@ PALETTES = {
                   muted="#BDB7AB", accent="#8A9A5B", on_accent=BLACK, flag="#E27D60", mark="#8A9A5B"),
 }
 ORDER = ("forest", "teal", "rose", "olive")
+# U4: the example recording is the kit's (illustrative_project.json), never a name of this file's own
+REC0 = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "frames", "shared", "kit", "illustrative_project.json"),
+                      encoding="utf8"))["batches"][0]["recordings"][0]["id"]
 LAYERS = [("Guided", "Main.dc.html"), ("Standard", "Standard.dc.html"),
           ("Expert", "Expert.dc.html"), ("Author", "Author.dc.html")]
 PARAMS = [("Excitatory strength", "nS", 0.0, 4.0), ("Inhibitory strength", "nS", 0.0, 8.0),
@@ -356,7 +360,7 @@ def row(*cols, gap=48):
 def guided(pal):
     rail = (block("Model", t("Cortical culture", 15, weight=600) + t("4 parameters, from 9-electrode subregions", 13, "muted")
                   + '<a href="Standard.dc.html" style="font-size: 13px">About this model</a>')
-            + block("Recording", t("culture_B2_div21.h5", 15, weight=600) + t("10 min &middot; 64 electrodes &middot; 4 subregions", 13, "muted")
+            + block("Recording", t(REC0 + ".h5", 15, weight=600) + t("10 min &middot; 64 electrodes &middot; 4 subregions", 13, "muted")
                     + device_svg(200, "The device: 64 electrodes, four numbered subregions of nine, hollow where no spike was recorded"))
             + block("Settings", '<div style="display: flex; flex-wrap: wrap; gap: 10px">' + field("Draws", "1000", "g-draws", basis=90)
                     + field("From (s)", "0", "g-from", basis=70) + field("To (s)", "600", "g-to", basis=70) + "</div>" + button("Run")))
@@ -371,7 +375,7 @@ def guided(pal):
                  % (t(name, 14, weight=500), t(unit if unit != "1" else "probability", 12, "muted"), strip_svg(k),
                     t(phys(k, med), 20, weight=600), t(phys(k, lo) + " to " + phys(k, hi), 12, "muted")))
     result = ('<section style="display: flex; flex-direction: column; gap: 6px; min-width: 0">'
-              + '<h1 style="margin: 0; font-size: 26px; font-weight: 600; letter-spacing: -0.01em">culture_B2_div21</h1>'
+              + '<h1 style="margin: 0; font-size: 26px; font-weight: 600; letter-spacing: -0.01em">' + REC0 + '</h1>'
               + t("48 windows, pooled. A description of the windows, not one estimate for the culture.", 14, "muted")
               + '<div style="margin-top: 14px">%s</div>' % rows
               + t("Bar: 90% interval &middot; mark: median &middot; dots: each window&#39;s median", 12, "muted") + "</section>")
@@ -468,7 +472,7 @@ def expert(pal):
                    "flex: 1 1 280px")
     cmd = block("Command", '<pre style="margin: 0; padding: 12px 14px; background: var(--surface); border: 1px solid var(--line); '
                 'border-radius: 4px; font-family: %s; font-size: 12px; line-height: 1.7; white-space: pre-wrap; overflow-wrap: anywhere">'
-                'python3 -m sbitool infer \\\n  --bundle cortical_9el_v2.sbibundle \\\n  --recording culture_B2_div21.h5 \\\n'
+                'python3 -m sbitool infer \\\n  --bundle cortical_9el_v2.sbibundle \\\n  --recording ' + REC0 + '.h5 \\\n'
                 '  --adapter spikeinterface \\\n  --n-post 1000 --seed 4242 --out results/</pre>' % MONO
                 + '<div>%s</div>' % button("Copy", False), "flex: 1 1 280px")
     body = topbar("Expert", pal) + main(subtabs("Windows", ("Result", "Windows", "Model", "Compare", "Training", "Files"))

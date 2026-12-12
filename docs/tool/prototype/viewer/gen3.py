@@ -1040,18 +1040,15 @@ const SEQ = { T_ABS: 12.2, WORD: 1.0, PAGE_LEAD: 0.3, PAGE_IN: 1.0, FOCUS_MS: 10
 // D-246 (U4): the example's names come from the kit's ONE illustrative project (kit_build.illustrative_project(),
 // inlined as KIT_PROJECT): the project, the recent ones, the labelled batches with their recordings, the banks, the
 // folders offered when a source is added, the model file, the first export set. Every path is an example path.
-// PENDING (reported to the orchestrator, not worked around): the dialogs' picture of the computer's folders (`folders`)
-// and a bank folder not yet a source (`moreBanks`) are not in illustrative_project.json; until they are, these two keep
-// the frame's own values below and nothing else does.
+// (ruling 2 of 2026-12-12) the dialogs' picture of the computer's folders and the folders that can still be added as
+// sources come from the kit too (filesystem, candidate_sources)
 const KIT_PROJECT = /*PROJECT*/;
-const EX_PENDING = {
-  folders: { '/home/you/sbi-projects': { cortical: 'project', hippocampal_slices: 'project', scratch: 'empty', notes: 'files' },
-    '/data/lab/projects': { organoids_2025: 'project', archive: 'files' }, '/home/you': { 'sbi-projects': 'files', Downloads: 'files' } },
-  moreBanks: [{ path: '/data/simulations/cortical_v4_gap', campaigns: 6 }] };
+const KIT_FOLDERS = (() => { const o = {}; Object.keys(KIT_PROJECT.filesystem || {}).filter((d) => d.charAt(0) === '/').forEach((d) => {
+  o[d] = {}; KIT_PROJECT.filesystem[d].forEach((e) => { o[d][e.name] = e.kind; }); }); return o; })();
 const EXAMPLE = (() => { const P = KIT_PROJECT, B = (q) => ({ label: q.label, path: q.path, recordings: q.n_recordings, cultures: q.n_cultures, format: q.format });
-  return { project: P.project, recent: P.recent, folders: EX_PENDING.folders, batches: P.batches.map(B),
+  return { project: P.project, recent: P.recent, folders: KIT_FOLDERS, batches: P.batches.map(B),
     recordingsOfFirst: P.batches[0].recordings.map((r) => r.file), moreBatches: (P.more_batches || []).map(B),
-    banks: P.banks.map((q) => ({ label: q.label, path: q.path, campaigns: q.campaigns })), moreBanks: EX_PENDING.moreBanks,
+    banks: P.banks.map((q) => ({ label: q.label, path: q.path, campaigns: q.campaigns })), moreBanks: (P.candidate_sources || []).filter((q) => q.kind === 'simulations').map((q) => ({ path: q.path, campaigns: q.campaigns })),
     model: { name: P.model.name, file: P.model.file }, exportSet: P.export_set }; })();
 /*SPACE*/
 class Component extends DCLogic {
@@ -2100,7 +2097,7 @@ const resCards = RES.map((q, j) => { const st = SUB.results[j][1], b = BADGE[st]
   const waits = st !== 'blocked' ? '' : !modelReady ? 'Waits for the networks: ' + (inWf('run') ? 'the Run step’s whole chain.' : 'choose the model file above.')
     : !inWf('proc') ? 'Waits for a processed recording: this workflow has no Processing step.' : 'Waits for the Processing step.';
   return { name: q[0], icon: ICON[q[1]], href: q[2], line: q[3], st, word: SWORD[st], waits, waitsOn: !!waits, open: st !== 'blocked', tour: 'res-' + q[1],
-    bBg: b[0], bFg: b[1], iconOn: false, o: st === 'blocked' ? 0.62 : 1 }; });
+    bBg: b[0], bFg: b[1], iconOn: false, o: st === 'blocked' ? 0.62 : 1, setMark: this._stMark('res-' + q[1], st, waits) }; });
 // the dots of a hovered or focused step (V16.1): each large enough to hold its icon (DOT px, the icon ICO px inside), on the
 // GROWN circle's outline (radius RAD x the growth), equally spaced from the top, clockwise; the state by the dot's colour
 // alone, the icon in the ink that contrasts with it
@@ -2600,6 +2597,11 @@ _setRunStepFn() { if (!this._rsF) this._rsF = (el) => { this._rsEl = el || null;
 _paintStepper() { const el = this._rsEl, m = this._rsModel; if (!el || !m || typeof kitStepper !== 'function') return;
   const k = JSON.stringify(m); if (k === this._rsKey) return; this._rsKey = k;
   kitStepper(el, { steps: m.steps, total: m.total, motion: m.motion, label: 'The run\u2019s steps' }); }
+// ruling of 2026-12-12 (1): a status mark standing alone beside a name (a results card) is the kit's kitStatusIcon, the
+// state's name from names.json; the dots of steps and substeps keep their state by colour and fill alone (GD9)
+_stMark(id, st, reason) { const K = { done: 'done', attn: 'flagged', blocked: 'blocked', todo: 'notrun' }[st] || 'notrun', key = id + '|' + K + '|' + (reason || '');
+  this._stM = this._stM || {}; if (!this._stM[key]) this._stM[key] = (el) => { if (!el || typeof kitStatusIcon !== 'function') return; el.innerHTML = '';
+    el.appendChild(kitStatusIcon(el, K, { reason: reason || '' })); }; return this._stM[key]; }
 componentDidMount() { this._tourMeasure(); }
 componentDidUpdate() {
 const s = this.state || {};
@@ -3442,7 +3444,7 @@ def interactive(pal):
                '<path d="{{ rc.icon }}" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg></span>'
                '<span style="font-size: 18px; font-weight: 600">{{ rc.name }}</span></span>'
                '<span style="font-size: 14px; line-height: 1.5">{{ rc.line }}</span>'
-               '<span style="display: flex; align-items: center; gap: 8px; font-size: 13px">' + minimark("rc", "12px") + '<span>{{ rc.word }}</span></span>'
+               '<span style="display: flex; align-items: center; gap: 6px; font-size: 13px"><span ref="{{ rc.setMark }}" data-mark="{{ rc.st }}" class="kt-tokens" style="display: inline-flex"></span><span>{{ rc.word }}</span></span>'
                '<sc-if value="{{ rc.waitsOn }}" hint-placeholder-val="{{ false }}"><span style="font-size: 13px; color: var(--muted)">{{ rc.waits }}</span></sc-if>'
                '<sc-if value="{{ rc.open }}" hint-placeholder-val="{{ true }}"><span><a href="{{ rc.href }}" class="ib" style="display: inline-flex; align-items: center; min-height: 44px; '
                'padding: 10px 20px; box-sizing: border-box; font-size: 14px; font-family: ' + G.SANS + '; border-radius: 22px; text-decoration: none; color: var(--ink); '
