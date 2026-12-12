@@ -11632,8 +11632,11 @@ the two options, for any data set. Without the new keys nothing changes: a confi
   `best_fit.finalist_from` (that search runs); a synthetic configuration with a given finalist and
   an `alt_best_fit` search is a ConfigError; the source's campaign must be one of
   `config._CAMPAIGNS`; a GPU member job has no avoid-list hold and no chain watchdog (block 39's
-  script); a member whose record exists counts as done whatever its log's exit line. Final check
-  pending.
+  script; the avoid list of (G2) therefore does not apply to a GPU member); a member whose record
+  exists counts as done whatever its log's exit line. Final check 2026-12-12
+  (`specs/test_reports/2026-12-12_1940_incremental.md`): FAIL on S1; amendment 2 implemented
+  (`d098f1c`): smoke 9 pass, 2 skip; the reviewer's tests 37 of 40 (the three others meet (F2')
+  or (F6), rules written after them). A second check of amendment 2 and block 78 pending.
 
 ### Block 78: extractor profile keys the pipeline does not own (added 2026-12-12; D-273; the LindDUPCoarse data set)
 
