@@ -535,3 +535,27 @@ closes the power, and the rest is printed as it stands. Write such expressions w
 words, or `N_{k}(i)` outside a subscript). `kit_check.markup` fails, naming the layout key (`params[id].explain.formal`,
 `panels[id].info.what.plain`, `panels[id].legend()[i].name`, ...), when a text carries nested markup.
 
+### D-277 ([orchestrator], 2026-12-12): the burst colour against the accent, the time ramp and the grounds
+
+- Cause (verified in `rolesFor`): the burst colour's floors named ink, window, hover, flag, simulations and the nine, but not
+  the palette's accent (which draws activity lines), the strong end of the time ramp (`C.seq(1)`, what draws a trajectory),
+  nor the grounds; on rose and olive the farthest candidate was a dark brown near the trajectory and barely visible on the
+  dark ground.
+- Now the burst colour is chosen LAST, against the nine as they stand (the nine and the identities are exactly those of
+  225759f in every palette): at least 15 / 8 from ink, window, hover, flag, simulations, the accent, the time ramp's strong
+  end (`seq1`'s last step) and each of the nine, and at least 30 (normal vision) from the panel's and the page's ground
+  (`BURST_GROUND`); the farthest such candidate. Every palette has one (`roleMeasures.burstMeetsAll`). The check fails below
+  each of these floors.
+
+| Palette | burst (225759f) | burst (D-277) | vs accent | vs ramp end | vs grounds | vs the nine |
+|---|---|---|---|---|---|---|
+| forest | #560703 | #720500 | 19.9 / 11.9 | 20 / 9.9 | 62 (panel 64.5, page 62) | 19.2 / 15 |
+| teal | #0C2CAA | #0C2CAA | 22 / 19 | 21 / 20 | 61.3 (panel 63.5, page 61.3) | 15.1 / 8.2 |
+| rose | #8C5331 | #944E21 | 34 / 33.4 | 40.6 / 39.9 | 33.7 (panel 33.7, page 51.3) | 17 / 8.8 |
+| olive | #7E5D1D | #9B5824 | 16.9 / 12.6 | 38.5 / 36.8 | 36.4 (panel 36.4, page 54) | 17.4 / 9.5 |
+
+The demo's preset "Bursts" (panel "Bursts on the activity": bursts as bands at 35 % opacity and as points on a line in the
+accent and on a line in the time colour) renders on the four palettes in `demo/render/sc_palettes.json`. Seen there: on the
+dark palettes (rose, olive) the burst colour itself is a medium brown-orange, 33.7 / 36.4 from the panel's ground, and a band
+drawn at 35 % opacity over that ground stays faint: the ground floor applies to the solid colour, not to a translucent band.
+
