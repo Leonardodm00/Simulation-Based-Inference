@@ -11593,7 +11593,7 @@ the two options, for any data set. Without the new keys nothing changes: a confi
     - (F6) A synthetic configuration with `best_fit.finalist_from` or `searches[i].finalist_from`
       is a ConfigError: the synthetic evaluation summarises the search's own rounds, which a given
       finalist does not have (S4). The key is for recorded data sets.
-    - [amendment 3, 2026-12-12, D-274; the second check's P1, P2] (F5) also refuses a given path
+    - [amendment 3, 2026-12-12, D-275; the second check's P1, P2] (F5) also refuses a given path
       that is a symbolic link inside the root, wherever it points (the link is moved with the
       root). Noted, not changed (P2): (F1') judges a dependency done by its artefact on disk, the
       sequencer by its state; when a bank's certificate is removed by hand after the stage was
@@ -11664,7 +11664,7 @@ wrote its own profile for that reason (`wt_retrain.py profile`). This block adds
   of before; T78c the refusals (a key the pipeline writes; {}, a list, a string; an unknown key
   beside it is still unknown); T78d the extractor's `bank_plan_config.load_profile` reads the
   written profile's `pooling` (SKIP on a checkout older than Block 13).
-- [amendment 1, 2026-12-12, D-274; the second check's P3 (`specs/test_reports/
+- [amendment 1, 2026-12-12, D-275; the second check's P3 (`specs/test_reports/
   2026-12-12_2030_incremental.md`), MAJOR] The banks follow one `profile_extra`. The simulated bank
   follows the PLAN and the real bank the PROFILE, so a key set or changed after the plan was written
   (`pooling`, say) gave two banks on different conventions and PIPELINE DONE. Now: when the plan
