@@ -11520,3 +11520,80 @@ repository).
   `ngpus`, one GPU per trial or several trials per GPU) is not built; and a
   batch-size cap for the GPU, if the memory measured asks for one, is the
   user's decision (raised 2026-11-26).
+
+
+### Block 77: a best fit on a given finalist, and on a GPU (added 2026-12-12; D-267, D-270; the LindDUPCoarse data set)
+
+Two things the pipeline cannot do today, both needed to train a data set without its own
+architecture search (D-267: "I would skip for time reasons the optimization of the joint DSN NPE
+architecture") on davinci's GPUs (D-262). The LindDUP retraining did both outside the pipeline
+(`window_test/wt_retrain.py`, by rewriting A1's member command lines); this block gives the pipeline
+the two options, for any data set. Without the new keys nothing changes: a configuration of version
+11 without them loads, plans and runs as before.
+
+- The keys (optional; CONFIG_VERSION stays 11, both keys optional in the schema):
+  - `best_fit.finalist_from` (string path or null, default null): a JSON file holding a finalist's
+    configuration. Accepted shapes, told apart by their keys: (i) a best fit's `finalist_config.json`
+    ({"trial_id", "campaign", "nll_search", "config", "search_complete"}, as `BestFitStage._finalist`
+    writes it); (ii) a `SEARCH_COMPLETE.json` ({"finalist": {"trial_id", "nll", "config"}, "campaign",
+    "identity", ...}). Any other shape: a refusal naming the file and the keys found. In a
+    configuration with a `searches` list the key may also be set per entry
+    (`searches[i].finalist_from`), which wins over `best_fit.finalist_from` for that search.
+  - `best_fit.device` (`"cpu"` default, or `"cuda"`), `best_fit.ngpus` (integer >= 0, default 0;
+    must be >= 1 when the device is `"cuda"`, 0 when `"cpu"`: a ConfigError otherwise) and
+    `best_fit.env` (string or null: the conda environment of the member jobs, default `envs.train`).
+- The behaviour with `finalist_from` set (for the search it applies to):
+  - (F1) The search stage of that search is DONE without running anything: no trial, no folder
+    under the tune root; its status line reads `given finalist: <path>` and `dry-run` prints the same.
+    The stages that depend on the search see it as complete.
+  - (F2) The best fit takes its finalist from the file instead of the data set's own
+    SEARCH_COMPLETE.json: it writes its `finalist_config.json` in the usual shape with
+    `"given_from": <path>`, `"given_sha256": <the file's sha256>` and the source's `trial_id`,
+    `campaign`, `config` (and `nll_search` when the source has it, else null). The tuner's identity
+    (`tuner_common_args(cfg, identity)`) is THIS data set's, computed as the search stage would
+    compute it for this configuration (the campaign the source names must be one the tuner knows;
+    else a refusal).
+  - (F3) "The best fit follows its search's finalist" (block 7 (i)) reads, for a given finalist:
+    the root belongs to the current finalist iff its `finalist_config.json` has the same
+    `given_sha256`; a root of another finalist is moved aside as today. `is_done` holds when the
+    artefact exists and names that sha256.
+  - (F4) `BEST_FIT_COMPLETE.json` gains `"finalist_given_from"` and `"finalist_given_sha256"`
+    (absent without the key).
+  - Everything else of the best fit (the members, the split, the resubmissions, the ensemble) is
+    unchanged.
+- The behaviour with `device` `"cuda"`:
+  - (G1) Each member's runner argv carries `--device cuda` (through the tuner's `--runner-extra`,
+    after the replicate flags) and `--threads` = `best_fit.ncpus`.
+  - (G2) The member job is submitted through `hpc/joint/stage3/jobs/device_check.pbs` with
+    `MODE=argv` (block 39: it sets CUDA_VISIBLE_DEVICES to an idle GPU, activates `ENV_NAME`, runs
+    the argv file and prints `DEVICE_CHECK EXIT: <rc>`), resources `select=1:ncpus=<ncpus>:ngpus=
+    <ngpus>:mem=<mem>`, queue `best_fit.queue`, environment `best_fit.env` or `envs.train`. The
+    avoid list, the resubmission of node faults and `--resume` behave as for a CPU member; the
+    member's exit status is read from the job as today and, when the scheduler's status is 0, from
+    the `DEVICE_CHECK EXIT:` line of its log (a non-zero value there is the member's failure).
+  - (G3) `dry-run` prints the GPU qsub line. With `"cpu"` the qsub line is today's, byte for byte.
+- Validation (`hpc/pipeline/tests/test_smoke_block77.py`, with the pipeline's fake PBS and stand-in
+  runner):
+  - T77a a configuration with `finalist_from` pointing at a fixture `finalist_config.json`: the
+    search stage is done with no trial submitted; the best fit's members' argv files carry the
+    fixture's hyper-parameters (compared field by field with the tuner's translation of the fixture's
+    config); `finalist_config.json` and `BEST_FIT_COMPLETE.json` carry the path and the sha256.
+  - T77b the SEARCH_COMPLETE.json shape gives the same members; another shape is refused; a
+    missing file is refused before anything is written.
+  - T77c the finalist followed: changing the given file (another sha256) moves the old root aside
+    and fits again; the same file keeps the root and reuses the member records.
+  - T77d `device: "cuda"`, `ngpus: 1`: the qsub line names `device_check.pbs`, `MODE=argv`,
+    `ngpus=1`, the environment; the argv carries `--device cuda`; a log whose last line is
+    `DEVICE_CHECK EXIT: 1` with scheduler status 0 is a failed member (resubmitted within
+    `max_resubmits`).
+  - T77e nothing else moved: the existing configurations (giulia.json, linddup.json, synth.json)
+    load unchanged and their `dry-run` output equals the code at `b821b46`; `device: "cuda"` with
+    `ngpus: 0`, and `"cpu"` with `ngpus: 1`, are ConfigErrors.
+  - The existing suites `test_smoke_block7*.py`, `test_smoke_finalist.py`, `test_smoke_pipeline.py`,
+    `test_smoke_identity.py` pass unchanged.
+- Files of this block: `hpc/pipeline/config.py`, `hpc/pipeline/stages/best_fit.py`,
+  `hpc/pipeline/stages/search.py`, `hpc/pipeline/stages/search_stop.py` (only if (F1) needs it),
+  `hpc/pipeline/stages/common.py`, `hpc/pipeline/stages/__init__.py` (only if (F1) needs it),
+  `hpc/pipeline/tests/test_smoke_block77.py` (new), `hpc/pipeline/README.md` (the two keys).
+- Not runnable here: torch, a real GPU, a real qsub (the fake PBS stands in).
+- Status: drafted.
