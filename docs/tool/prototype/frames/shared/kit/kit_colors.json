@@ -211,7 +211,7 @@
      "#DB7FE0",
      "#D364DB"
     ],
-    "bursts": "#560703",
+    "bursts": "#720500",
     "subregion": [
      "#F45693",
      "#9B6EFA",
@@ -250,9 +250,23 @@
      "cvdPair": "1/2"
     },
     "burstVsNine": {
-     "normal": 15.1,
-     "cvd": 14
+     "normal": 19.2,
+     "cvd": 15
     },
+    "burstVsAccent": {
+     "normal": 19.9,
+     "cvd": 11.9
+    },
+    "burstVsRampEnd": {
+     "normal": 20,
+     "cvd": 9.9
+    },
+    "burstVsGround": {
+     "normal": 62,
+     "surface": 64.5,
+     "ground": 62
+    },
+    "burstMeetsAll": true,
     "nineVsGround": {
      "normal": 32.2,
      "cvd": 26.6
@@ -318,8 +332,8 @@
      1
     ],
     "burstsVsTheirs": {
-     "normal": 15.1,
-     "cvd": 12
+     "normal": 19.2,
+     "cvd": 11.9
     },
     "recordings": {
      "normal": 22,
@@ -582,6 +596,20 @@
      "normal": 15.1,
      "cvd": 8.2
     },
+    "burstVsAccent": {
+     "normal": 22,
+     "cvd": 19
+    },
+    "burstVsRampEnd": {
+     "normal": 21,
+     "cvd": 20
+    },
+    "burstVsGround": {
+     "normal": 61.3,
+     "surface": 63.5,
+     "ground": 61.3
+    },
+    "burstMeetsAll": true,
     "nineVsGround": {
      "normal": 32.1,
      "cvd": 26.8
@@ -869,7 +897,7 @@
      "#0F4DAE",
      "#0559D2"
     ],
-    "bursts": "#8C5331",
+    "bursts": "#944E21",
     "subregion": [
      "#EC4B7F",
      "#EEEF08",
@@ -908,9 +936,23 @@
      "cvdPair": "2/9"
     },
     "burstVsNine": {
-     "normal": 16.3,
-     "cvd": 9.6
+     "normal": 17,
+     "cvd": 8.8
     },
+    "burstVsAccent": {
+     "normal": 34,
+     "cvd": 33.4
+    },
+    "burstVsRampEnd": {
+     "normal": 40.6,
+     "cvd": 39.9
+    },
+    "burstVsGround": {
+     "normal": 33.7,
+     "surface": 33.7,
+     "ground": 51.3
+    },
+    "burstMeetsAll": true,
     "nineVsGround": {
      "normal": 37.5,
      "cvd": 32.9
@@ -976,8 +1018,8 @@
      1
     ],
     "burstsVsTheirs": {
-     "normal": 16.3,
-     "cvd": 9.6
+     "normal": 17,
+     "cvd": 8.8
     },
     "recordings": {
      "normal": 22.4,
@@ -1198,7 +1240,7 @@
      "#723AA5",
      "#8840C6"
     ],
-    "bursts": "#7E5D1D",
+    "bursts": "#9B5824",
     "subregion": [
      "#1B6C8C",
      "#EEEF08",
@@ -1237,9 +1279,23 @@
      "cvdPair": "2/4"
     },
     "burstVsNine": {
-     "normal": 17.3,
-     "cvd": 9.6
+     "normal": 17.4,
+     "cvd": 9.5
     },
+    "burstVsAccent": {
+     "normal": 16.9,
+     "cvd": 12.6
+    },
+    "burstVsRampEnd": {
+     "normal": 38.5,
+     "cvd": 36.8
+    },
+    "burstVsGround": {
+     "normal": 36.4,
+     "surface": 36.4,
+     "ground": 54
+    },
+    "burstMeetsAll": true,
     "nineVsGround": {
      "normal": 33,
      "cvd": 26.5
@@ -1305,8 +1361,8 @@
      1
     ],
     "burstsVsTheirs": {
-     "normal": 17.3,
-     "cvd": 9.6
+     "normal": 17.4,
+     "cvd": 9.5
     },
     "recordings": {
      "normal": 20.8,

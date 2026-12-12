@@ -4,7 +4,9 @@
 global.window = global; require(process.env.THREE_BUNDLE || '/home/claude/work/builder/bundle/three-bundle.js');   // not in the repository (README)
 const fs = require('fs'), path = require('path');
 const WORK = process.env.BUILDER_OUT || '/home/claude/work/frames_d232/build', PROTO = path.resolve(__dirname, '..') + '/';
-const html = fs.readFileSync(WORK + '/project/Builder.dc.html', 'utf8');
+const FRAME = process.env.FRAME || 'Builder';   // D-250 V19: Builder (own look) or Builder-Kit (kit look); the same checks for both
+const html = fs.readFileSync(WORK + '/project/' + FRAME + '.dc.html', 'utf8'), LOOK = /data-look="kit"/.test(html) ? 'kit' : 'own';
+const KC = require(PROTO + 'frames/shared/kit/kit_check.js');   // its minimal DOM, for the kit's parts (they build plain DOM)
 const NAMES = JSON.parse(fs.readFileSync(PROTO + 'frames/shared/names.json', 'utf8'));
 const IDS = JSON.parse(fs.readFileSync(PROTO + 'frames/shared/explain_ids.json', 'utf8'));
 const TJ0 = JSON.parse(fs.readFileSync(WORK + '/tours/builder.tours.json', 'utf8')), MD0 = fs.readFileSync(WORK + '/tours/builder.md', 'utf8');
@@ -70,6 +72,16 @@ function resolveAll(vals, tag) {
   need(unresolved.size === 0 && notList.size === 0, tag + ': unresolved ' + JSON.stringify([...unresolved]) + ' not lists ' + JSON.stringify([...notList]));
 }
 // ---------------------------------------------------------------- helpers
+function domPlus(doc) { const P = Object.getPrototypeOf(doc.body); if (P.insertBefore) return;   // the kit's minimal DOM lacks these two
+  P.insertBefore = function (c, ref) { if (!ref) return this.appendChild(c); if (c.parentNode) c.parentNode.removeChild(c); const i = this.childNodes.indexOf(ref); c.parentNode = this; this.childNodes.splice(i < 0 ? this.childNodes.length : i, 0, c); return c; };
+  P.replaceChild = function (n, o) { this.insertBefore(n, o); this.removeChild(o); return o; }; }
+// the kit's parts mounted as the runtime mounts them: each slot's ref is called with its element (frame_parts.js)
+function partsDom(cc, W, H) { const doc = KC.fakeDom(W || 1440, H || 900); domPlus(doc); const root = doc.createElement('div'); root.className = 'mb kt-tokens pal-rose'; doc.body.appendChild(root);
+  const vv = cc.renderVals(), mk = t => { const e = doc.createElement(t || 'div'); root.appendChild(e); return e; };
+  if (LOOK === 'kit') vv.setBar(mk());
+  else { const tb = mk('button'); tb.setAttribute('data-tour', 'tutorials'); tb.addEventListener('click', () => cc.renderVals().tourMenu()); vv.setTourBtn(tb); vv.setNav(mk('nav')); vv.setSet(mk()); }
+  const pr = mk(), pc = mk(); vv.setProbs(pr); vv.setProbCount(pc); vv.setRoot(root); cc.componentDidUpdate();
+  return { doc, root, pr, pc, q: sel => root.querySelector(sel), tours: () => new Set(root.querySelectorAll('[data-tour^=""]').map(e => e.getAttribute('data-tour'))) }; }
 function V() { return c.renderVals(); }
 function rows(vv) { const out = []; (vv.rgGroups || []).forEach(g => g.subs.forEach(q => q.rows.forEach(x => out.push(x)))); return out; }
 function openAll(comp) { const n = JSON.parse(JSON.stringify(comp._sp())); n.open = { encoder: true, flow: true, training: true, gp: true, tuner: true }; comp.setState({ sp: n }); }
@@ -81,45 +93,43 @@ const c = new Component({});
 let v = c.renderVals(); resolveAll(v, 'initial');
 need(v.pal === 'rose', 'default palette rose');
 need(typeof v.setCanvas === 'function' && c.renderVals().setCanvas === v.setCanvas, 'the canvas ref is one stable function');
-// ================================================================ V1: the settings menu
-need(!/aria-label="Layer of use"|aria-label="Palette"|Pause motion|class="mb-dot"/.test(markup), 'V1: no layer chips, palette dots or motion control left in the top bar');
-need(/<header class="mb-top">[\s\S]*id="settings-open"[\s\S]*<\/header>/.test(markup) && /data-tour="settings-open"/.test(markup), 'V1: the gear "settings-open" is in the top bar');
-{ const hdr = markup.slice(markup.indexOf('<header class="mb-top">'), markup.indexOf('</header>'));
-  const tail = hdr.slice(hdr.lastIndexOf('<div class="glass mb-set"'));
-  need(tail.indexOf('Settings</span>') > 0 && /<span class="mb-lyr">Layer <b>\{\{ layerName \}\}<\/b><\/span>/.test(tail) && hdr.lastIndexOf('<div class="glass mb-set"') > hdr.lastIndexOf('</nav>'), 'V1: the gear with its label "Settings" at the right end, the layer named beside it');
-  const order = ['settings-h-layer', 'settings-explain', 'settings-motion', 'settings-h-palette'].map(x => tail.indexOf(x));
-  need(order.every((x, i) => x > 0 && (i === 0 || x > order[i - 1])), 'V1: the menu in the order Layer, Explanations, Motion, Palette ' + order);
-  need(/id="settings-menu"[^>]*role="menu"/.test(tail) && /aria-haspopup="menu"/.test(tail) && /aria-controls="settings-menu"/.test(tail), 'V1: menu ids and ARIA'); }
-need(v.layerName === 'Expert' && !v.menuOn, 'V1: the layer named in the bar; the menu closed at rest');
-v.gearClick(); v = V(); resolveAll(v, 'menu open');
-need(v.menuOn && LAST.tours.has('settings-menu'), 'V1: the gear opens the menu');
-need(v.setLayers.map(q => q.id).join() === 'settings-layer-guided,settings-layer-standard,settings-layer-expert,settings-layer-author' && v.setLayers.filter(q => q.on).length === 1,
-  'V1: four layers, one selected');
-need(v.setPals.map(q => q.id).join() === 'settings-palette-forest,settings-palette-teal,settings-palette-rose,settings-palette-olive' && v.setPals.filter(q => q.on).length === 1, 'V1: four palettes, one selected');
-v.setLayers[0].pick(); need(c._layer() === 'guided' && V().layerName === 'Guided' && V().menuOn, 'V1: a layer picked, the bar says it, the menu stays open');
-v.setLayers[2].pick();
-V().setExplain(); need(!c._explainOn() && V().explainOn === false, 'V1: Explanations off'); V().setExplain(); need(c._explainOn(), 'V1: Explanations on');
-V().setMotionT(); need(!c._motionOn(), 'V1: Motion off'); V().setMotionT(); need(c._motionOn(), 'V1: Motion on');
-V().setPals[0].pick(); need(c._pal() === 'forest', 'V1: a palette'); V().setPals[2].pick();
-// keyboard: Escape closes and gives the focus back to the gear; arrows move between the items
-{ let focused = null; const mk = id => ({ id, focus() { focused = this; global.document.activeElement = this; } });
-  const items = ['a', 'b', 'c'].map(mk), gear = mk('gear');
-  c._refs().gear(gear); c._refs().menu({ querySelectorAll: () => items, querySelector: () => items[0], contains: t => items.indexOf(t) >= 0 });
-  c._menuAfter(); global.document.activeElement = items[0];
-  V().menuKey({ key: 'ArrowDown', preventDefault() {} }); need(focused === items[1], 'V1: ArrowDown moves to the next item');
-  V().menuKey({ key: 'ArrowUp', preventDefault() {} }); V().menuKey({ key: 'ArrowUp', preventDefault() {} }); need(focused === items[2], 'V1: ArrowUp wraps to the last');
-  V().menuKey({ key: 'Home', preventDefault() {} }); need(focused === items[0], 'V1: Home');
-  V().menuKey({ key: 'Escape', preventDefault() {} }); c._menuAfter(); need(!V().menuOn && focused === gear, 'V1: Escape closes, the focus returns to the gear');
-  // a click outside closes; a click inside does not
-  let handler = null; const DA = global.document.addEventListener, DR = global.document.removeEventListener;
-  global.document.addEventListener = (t, f) => { if (t === 'pointerdown') handler = f; }; global.document.removeEventListener = (t, f) => { if (handler === f) handler = null; };
-  V().gearClick(); need(V().menuOn && typeof handler === 'function', 'V1: open, listening for a click outside');
-  handler({ target: items[1] }); need(V().menuOn, 'V1: a click inside keeps it open');
-  handler({ target: { id: 'elsewhere' } }); need(!V().menuOn && handler === null, 'V1: a click outside closes it');
-  V().gearClick(); V().gearClick(); c._menuAfter(); need(!V().menuOn && focused === gear, 'V1: the gear closes it, the focus on the gear');
-  V().gearKey({ key: 'ArrowDown', preventDefault() {} }); need(V().menuOn, 'V1: ArrowDown on the gear opens the menu');
-  V().gearKey({ key: 'Escape', preventDefault() {} }); c._menuAfter(); need(!V().menuOn && focused === gear, 'V1: Escape on the gear closes it');
-  global.document.addEventListener = DA; global.document.removeEventListener = DR; c._refs().gear(null); c._refs().menu(null); }
+// ================================================================ V1 / U3: the settings menu is the kit's (kitSettingsMenu, inside kitTopbar)
+need(!/aria-label="Layer of use"|aria-label="Palette"|Pause motion|class="mb-dot"|id="settings-menu"|class="mb-mi"|mb-lyr/.test(markup), 'V1/U3: no settings menu, layer chips, palette dots or motion control of the page\'s own');
+if (LOOK === 'own') { const hdr = markup.slice(markup.indexOf('<header class="mb-top">'), markup.indexOf('</header>'));
+  need(/<nav class="glass mb-tools mb-nav" aria-label="Other windows" data-tour="links" ref="\{\{ setNav \}\}"><\/nav>\s*<div class="glass mb-set" data-tour="settings" ref="\{\{ setSet \}\}"><\/div>\s*$/.test(hdr), 'V19 own look: the tiles of the kit\'s Viewer, Layouts, layer and Settings at the right end of the bar'); }
+else need(/<div class="mb-kbar" ref="\{\{ setBar \}\}"><\/div>/.test(markup) && !/<header class="mb-top">/.test(markup), 'V19 kit look: the kit\'s top bar in its slot, no glass bar');
+need(v.layerName === 'Expert', 'V1: the layer named (Expert at first)');
+{ const E = partsDom(c), gear = E.q('#settings-open'), lname = E.q('[data-tour="layer-name"]');
+  need(!!gear && gear.getAttribute('data-tour') === 'settings-open' && /\bkt-gear\b/.test(gear.className) && gear.textContent === 'Settings', 'V1/U3: the gear "Settings" is the kit\'s');
+  need(!!lname && lname.textContent === 'Expert', 'U3/A-11: the layer\'s label is its name alone: ' + (lname && lname.textContent));
+  if (LOOK === 'own') { const set = E.root.childNodes[2], nav = E.root.childNodes[1];
+    need(set.childNodes[0] === lname && set.childNodes[1] === gear && nav.childNodes.map(e => e.getAttribute('data-tour')).join() === 'link-viewer,layouts-open', 'V19 own look: Viewer and Layouts in the tile "links", the layer and Settings in the tile "settings"'); }
+  else { const hd = E.q('.kt-top'), ord = ['layout-name', 'model-name', 'top-project', 'link-viewer', 'layouts-open', 'mode', 'tutorials', 'layer-name', 'settings-open'].map(t => hd.childNodes.findIndex(e => e.getAttribute && e.getAttribute('data-tour') === t));
+    need(ord.every((x, i) => x >= 0 && (i === 0 || x > ord[i - 1])) && hd.querySelector('.kt-name').textContent === 'Model builder', 'V19 kit look: kitTopbar in its order, the page\'s mode and Tutorials after Layouts: ' + ord); }
+  const viewer = E.q('[data-tour="link-viewer"]');
+  need(!!viewer && viewer.href === 'Main.dc.html' && viewer.textContent === 'Viewer', 'U6/A-09: a "Viewer" link back to the front page');
+  E.q('#layouts-open').click(); const lm = E.q('#layouts-menu'), la = lm ? lm.querySelectorAll('a') : [];
+  need(la.length === 6 && la.map(a => a.textContent.replace('\u2713', '')).join() === NAMES.layouts.map(q => q.name).join() && la[5].getAttribute('aria-current') === 'true' && la[5].href === 'Builder.dc.html', 'U6: the ONE Layouts menu, the model builder checked');
+  E.doc.key('Escape'); need(!E.q('#layouts-menu'), 'U6: Escape closes the Layouts menu');
+  gear.click(); let mn = E.q('#settings-menu');
+  need(!!mn && mn.getAttribute('role') === 'menu' && gear.getAttribute('aria-expanded') === 'true' && c._menuIsOpen(), 'V1: the gear opens the menu');
+  const heads = mn.querySelectorAll('.kt-seth').map(e => e.textContent);
+  need(heads.join() === 'Layer,Explanations,Motion,Palette', 'V1/U3: Layer, Explanations, Motion, Palette, headings in sentence case, no section of the page: ' + heads);
+  need(['guided', 'standard', 'expert', 'author'].every(L => !!mn.querySelector('#settings-layer-' + L)) && mn.querySelector('#settings-layer-expert .kt-mk').textContent === '\u2713' && mn.querySelectorAll('.kt-mk').filter(e => e.textContent === '\u2713').length === 2, 'V1/U3: four layers, the chosen one checked (and the palette)');
+  need(mn.querySelector('#settings-explain .kt-tg').textContent === 'Off' && mn.querySelector('#settings-motion .kt-tg').textContent === 'On' && mn.querySelectorAll('.kt-sw').length === 4, 'U3: Explanations Off at first, switches read On / Off, palettes as ring and name');
+  mn.querySelector('#settings-layer-guided').click(); c.componentDidUpdate();
+  need(c._layer() === 'guided' && E.q('[data-tour="layer-name"]').textContent === 'Guided' && !!E.q('#settings-menu'), 'V1: a layer picked, the bar says it, the menu stays open');
+  E.q('#settings-layer-expert').click(); c.componentDidUpdate();
+  E.q('#settings-explain').click(); c.componentDidUpdate(); need(c._explainOn() && E.q('#settings-explain .kt-tg').textContent === 'On', 'V1: Explanations on');
+  E.q('#settings-explain').click(); c.componentDidUpdate(); need(!c._explainOn(), 'V1: Explanations off');
+  E.q('#settings-motion').click(); c.componentDidUpdate(); need(!c._motionOn(), 'V1: Motion off'); E.q('#settings-motion').click(); c.componentDidUpdate(); need(c._motionOn(), 'V1: Motion on');
+  E.q('#settings-palette-forest').click(); c.componentDidUpdate(); need(c._pal() === 'forest' && V().pal === 'forest', 'V1: a palette'); E.q('#settings-palette-rose').click(); c.componentDidUpdate();
+  const items = E.q('#settings-menu').querySelectorAll('[role^="menuitem"]'); items[0].focus(); E.q('#settings-menu').fire('keydown', { key: 'ArrowDown' }); need(E.doc.activeElement === items[1], 'V1: arrows move between the items');
+  E.doc.key('Escape'); need(!E.q('#settings-menu') && E.doc.activeElement === gear && !c._menuIsOpen(), 'V1: Escape closes, the focus returns to the gear');
+  gear.click(); E.q('.kt-back').click(); need(!E.q('#settings-menu'), 'V1: a click outside closes it');
+  gear.click(); gear.click(); need(!E.q('#settings-menu') && E.doc.activeElement === gear, 'V1: the gear closes it, the focus on the gear');
+  c._setSetting('layer', 'standard'); c.componentDidUpdate(); gear.click(); need(E.q('#settings-layer-standard .kt-mk').textContent === '\u2713' && E.q('[data-tour="layer-name"]').textContent === 'Standard', 'U3: a layer set elsewhere (a tour) is shown by the menu and the bar');
+  E.doc.key('Escape'); c._setSetting('layer', 'expert'); c.componentDidUpdate(); c._partsOff(); }
 // ================================================================ V4: the two modes
 need(c._mode() === 'ranges' && v.modes.map(q => q.label).join() === 'Search ranges,Model', 'V4.1: one control, two modes; a set-up opens on the ranges');
 v = V(); need(v.modeRanges && !v.modeModel && v.sections.length === 0 && Array.isArray(v.rgGroups), 'V4.1: in Search ranges no model values');
@@ -414,7 +424,7 @@ if (c._eng) {
   v.ops[1].go(); tickE(30); need(c.state.focus === 'block:1/c1', 'an operation opened from the inspector');
   c.renderVals().up(); tickE(30); need(c.state.focus === 'block:1', 'up one level (got ' + c.state.focus + ')');
   c.renderVals().play(); need(c.state.playing === true, 'forward pass started'); tickE(300); need(c.state.playing === false, 'forward pass ended');
-  V().setMotionT(); need(c._eng.motion() === false, 'V1: Motion off reaches the engine'); c.renderVals().play(); need(!c.state.playing && V().playDis === true, 'V1: no forward pass with motion off'); V().setMotionT();
+  c._setSetting('motion', false); need(c._eng.motion() === false, 'V1: Motion off reaches the engine'); c.renderVals().play(); need(!c.state.playing && V().playDis === true, 'V1: no forward pass with motion off'); c._setSetting('motion', true);
   V().instBack(); tickE(60);
   need(c._eng.scene() === 'range' && shown('range') === 8 && shown('main') === 0, 'V4.4: back: the range alone again (' + shown('range') + ', ' + shown('main') + ')');
   c.renderVals().setCanvas(null); need(!c._eng, 'unmount disposes the engine');
@@ -484,9 +494,9 @@ const NAV = new Set(['sec.toggle', 'g.toggle', 'c.go', 'o.go', 'k.go', 'up', 're
   'setExplain', 'setMotionT', 'gearClick', 'menuKey', 'gearKey', 'resetGo', 'resetNo', 'pq.toggle', 'pq.ctlGo', 'tq.enter', 'tq.leave', 'exClose', 'showWarn', 'tourMenu', 'ti.pick', 'tvDo', 'tvNext', 'tvBack', 'tvEnd', 'showInstance', 'instAnother', 'instBack', 'copyCfg']);
 const isEx = h => /(^|\.)ex$/.test(h);
 const noI = [], exBad = [];
-need(/\.mb-i\{[^}]*width:38px;height:38px/.test(html), 'the "i" button is a 38 px target');
+need(/class="kt-ib kt-exi"/.test(markup) && !/mb-ib|class="mb-i"/.test(markup) && /\.kt-exi\{width:22px;height:22px/.test(html), 'U8: the "i" is the kit\'s drawing (kt-ib kt-exi)');
 { const stat = markup.replace(/<style>[\s\S]*?<\/style>/, '').match(/S-A\d[\w-]*|Giulia|LindDUP|\bD-\d{2,3}\b/gi); need(!stat, 'the static markup names no search identifier, project or decision: ' + JSON.stringify(stat)); }
-need(html.indexOf('<a class="mb-chip" href="Preprocess.dc.html">How preprocessing works</a>') > 0 && html.indexOf('<a class="mb-chip" href="Processing.dc.html">Processing layout</a>') > 0, 'the two links: How preprocessing works, Processing layout');
+need(!/Preprocess\.dc\.html|Processing layout|href="Processing\.dc\.html"/.test(markup), 'U6: the page declares no links of its own (Viewer and Layouts are the kit\'s)');
 need(!/Arms\.dc|>\s*The three arms\s*<|"The three arms"|Compare the (three )?arms/i.test(html) && !/Arms\.dc|"The three arms"|\\"The three arms\\"|Compare the (three )?arms/i.test(JSON.stringify(TJ0) + MD0), 'no link or text sends to the Arms frame (markup, logic, tours, page)');
 need(/"layer":\{"editor":"enum","options":\["guided","standard","expert","author"\],"default":"expert"\}/.test(html), 'prop layer, default expert');
 need(!/font-weight:\s*(500|600)/.test(html.slice(html.indexOf('<style>'), html.indexOf('</style>'))), 'G1: Lato at 400 and 700 only');
@@ -602,6 +612,7 @@ const DO = ct._tourDo(), OKM = ct._tourOk();
 need(typeof TJ.data === 'string' && TJ.data.length > 20 && TJ.frame === 'Builder', 'the tour file: frame and data');
 need(new Set(TJ.tours.map(t => t.id)).size === TJ.tours.length, 'tour ids unique');
 const STATIC_T = new Set((markup.match(/data-tour="([^"{]+)"/g) || []).map(x => x.slice(11, -1)));
+{ const E = partsDom(ct); E.q('#settings-open').click(); E.tours().forEach(t => STATIC_T.add(t)); E.doc.key('Escape'); ct._partsOff(); }   // the kit's parts' targets
 const DYN_T = [/^sec-(enc|flow|ens|loss|opt)$/, /^grp-[a-z]+$/, /^ax-[a-z0-9_]+$/, /^val-[a-z_]+$/, /^gp-[a-z_]+$/, /^anc-[a-z_]+$/];
 TJ.tours.forEach(t => { need(t.title && t.about && t.minutes > 0 && t.steps.length > 0, t.id + ': title, about, minutes, steps');
   t.steps.forEach((s, i) => { const tg = t.id + '#' + (i + 1);
@@ -617,38 +628,43 @@ need(/^[\x00-\x7f]*$/.test(MD), 'the page is ASCII');
   parts.forEach((p, k) => { const t = TJ.tours[k], title = p.split('\n')[0], steps = (p.match(/^\d+\. \*\*(.+?)\*\*:/gm) || []).map(x => x.replace(/^\d+\. \*\*/, '').replace(/\*\*:$/, ''));
     need(t && title === t.title && steps.length === t.steps.length && steps.every((x, i) => x === t.steps[i].title) && /In more detail: /.test(p), 'page tour ' + (k + 1) + ' matches: ' + title + ' ' + steps.length); }); }
 need(/## The synthetic tutorial data/.test(MD) && /withheld/.test(MD) && /R0/.test(MD) && /R3/.test(MD), 'the page says what the synthetic data are');
-{ const v2 = { l: 0, t: 0, r: 1440, b: 900 }, c2 = { w: 340, h: 230 };
-  [[1200, 700, 1420, 880], [20, 700, 300, 880], [500, 300, 900, 600], [0, 0, 1440, 900]].forEach(q => { const t = { left: q[0], top: q[1], right: q[2], bottom: q[3] }, p = ct._cardPlace(t, c2, v2);
-    const ov = Math.max(0, Math.min(p.x + c2.w, t.right) - Math.max(p.x, t.left)) * Math.max(0, Math.min(p.y + c2.h, t.bottom) - Math.max(p.y, t.top));
-    need(q[2] - q[0] >= 1400 || ov === 0, 'the card avoids a target at ' + q + ' (' + p.x + ', ' + p.y + ')'); }); }
 const REQUIRED = ['drawing', 'crumbs', 'inspector', 'up', 'hud', 'play', 'chip-loss', 'chip-ghosts', 'chip-labels', 'view-tools',
   'mode', 'render-legend', 'render-bar', 'left', 'inst-another', 'model-values', 'sec-enc', 'sec-flow', 'sec-ens', 'sec-loss', 'sec-opt',
-  'settings-open', 'settings-menu', 'links', 'tutorials', 'excard',
+  'settings-open', 'settings-menu', 'layouts-open', 'tutorials', 'excard',
   'ranges-reset', 'problems', 'training', 'sp-searches', 'grp-encoder', 'grp-training', 'grp-gp', 'grp-tuner', 'ax-embedding_size', 'ax-dropout', 'ax-margin', 'ax-depth_exponent',
   'cfg', 'cfg-json', 'cfg-copy', 'cfg-author'];
 const visited = new Set(), walkBad = [];
 function bootT(L, P) { const w = new Component({}); w._engine = stubEngine; w.setState({ layer: L, purpose: P }); w.renderVals().setCanvas(stubCanvas()); return w; }
 function settle(w) { for (let k = 0; k < 3; k++) { if (w._hpT && w._hpT._onTimeout) w._hpT._onTimeout(); if (w._spT && w._spT._onTimeout) w._spT._onTimeout(); if (w._eng) for (let i = 0; i < 40; i++) w._eng._t.tick(0.05); } }
+// the walk runs the kit's runner (kitTourRunner) on the parts' minimal DOM: its coach card's buttons are pressed; a target
+// counts as rendered when the markup (resolved for this state) or a part of the kit holds it
+const cardOf = E => E.q('.kt-coach'), btnT = (E, t) => { const k = cardOf(E); return k ? k.querySelector('[data-tour="' + t + '"]') : null; };
 ['setup', 'loaded'].forEach(P => LAYERS.forEach(L => TJ.tours.forEach(t => {
   const w = bootT(L, P), tag0 = P + '/' + L + '/' + t.id;
   if (!w._eng) { walkBad.push(tag0 + ': no engine'); return; }
-  w.renderVals().tourItems.find(q => q.id === t.id).pick();
-  t.steps.forEach((s, i) => { const tg = tag0 + '#' + (i + 1); let v = w.renderVals();
-    if (!(w.state.tour && w.state.tour.i === i)) { walkBad.push(tg + ': not at the step'); return; }
-    resolveAll(v, tg); if (!LAST.tours.has(s.target)) walkBad.push(tg + ': target ' + s.target + ' not rendered');
+  const E = partsDom(w); w.renderVals().tourMenu(); const start = E.q('[data-tour="tour-start-' + t.id + '"]');
+  if (!start) { walkBad.push(tag0 + ': not in the kit\'s list'); return; }
+  start.click(); w.componentDidUpdate();
+  t.steps.forEach((s, i) => { const tg = tag0 + '#' + (i + 1); let v = w.renderVals(); const R = w._runner(), st = R && R.state();
+    if (!(st && st.id === t.id && st.i === i)) { walkBad.push(tg + ': not at the step'); return; }
+    resolveAll(v, tg); if (!LAST.tours.has(s.target) && !E.tours().has(s.target)) walkBad.push(tg + ': target ' + s.target + ' not rendered');
     else visited.add(s.target);
-    if (v.tvStepTitle !== s.title || v.tvCount !== (i + 1) + ' of ' + t.steps.length || !v.tvTextS.length) walkBad.push(tg + ': the card');
+    const card = cardOf(E), head = card ? card.querySelector('.kt-sht') : null, gt = card ? card.querySelector('.kt-gt') : null;
+    if (!head || head.textContent !== s.title || !gt || gt.textContent.indexOf((i + 1) + ' of ' + t.steps.length) < 0 || !card.querySelector('.kt-dp').textContent) walkBad.push(tg + ': the card');
+    const last = i === t.steps.length - 1, ring = E.q('.kt-ring');
+    if (ring && ring.style.display !== 'none' && card) { const rx = parseInt(ring.style.left), ry = parseInt(ring.style.top), rw = parseInt(ring.style.width), rh = parseInt(ring.style.height), cx = parseInt(card.style.left), cy = parseInt(card.style.top), cw = parseInt(card.style.width), ch = parseInt(card.style.maxHeight);
+      if (!(cx + cw <= rx || cx >= rx + rw || cy + ch <= ry || cy >= ry + rh)) walkBad.push(tg + ': the coach card covers its target'); }
     if (s.expect) {
-      if (!(v.tvWaiting && v.tvHasAction && !v.tvCanNext)) walkBad.push(tg + ': passed before its action');
-      v.tvNext(); if (w.state.tour.i !== i) walkBad.push(tg + ': Next passed a waiting step');
-      v.tvDo(); settle(w); v = w.renderVals();
-      if (!v.tvCanNext || v.tvWaiting) walkBad.push(tg + ': the action did not satisfy ' + s.expect);
+      if (!(btnT(E, 'tour-do') && !btnT(E, 'tour-next'))) walkBad.push(tg + ': passed before its action');
+      btnT(E, 'tour-do').click(); settle(w); w.componentDidUpdate(); v = w.renderVals();
+      if (btnT(E, 'tour-do') && !last ? !btnT(E, 'tour-next') : false) walkBad.push(tg + ': the action did not satisfy ' + s.expect);
+      if (!last && !btnT(E, 'tour-next')) walkBad.push(tg + ': the action did not satisfy ' + s.expect);
       resolveAll(v, tg + ' done');
-      if (!LAST.tours.has(s.target)) walkBad.push(tg + ': target ' + s.target + ' gone after the action');
-    } else if (!v.tvCanNext || v.tvHasAction) walkBad.push(tg + ': a reading step must pass at once');
-    v.tvNext(); settle(w); });
-  if (w.state.tour !== null) walkBad.push(tag0 + ': the tour did not end');
-  w._menuListen(false); w.renderVals().setCanvas(null); clearTimeout(w._hpT); clearTimeout(w._spT); clearTimeout(w._cpT); })));
+      if (!LAST.tours.has(s.target) && !E.tours().has(s.target)) walkBad.push(tg + ': target ' + s.target + ' gone after the action');
+    } else if (btnT(E, 'tour-do') || (!last && !btnT(E, 'tour-next'))) walkBad.push(tg + ': a reading step must pass at once');
+    (last ? btnT(E, 'tour-end') : btnT(E, 'tour-next')).click(); settle(w); w.componentDidUpdate(); });
+  if (w._runner().state() !== null || cardOf(E)) walkBad.push(tag0 + ': the tour did not end');
+  w._partsOff(); w.renderVals().setCanvas(null); clearTimeout(w._hpT); clearTimeout(w._spT); clearTimeout(w._cpT); })));
 need(walkBad.length === 0, 'every tour walks to its end from every layer and purpose: ' + walkBad.slice(0, 8).join(' | '));
 const missing = REQUIRED.filter(x => !visited.has(x));
 need(missing.length === 0, 'the tours visit every panel, tab and control group: missing ' + JSON.stringify(missing));

@@ -17,6 +17,7 @@ def S(n, **k):
 pal = [{'name': 'rest', 'wait': 'idle'}, {'click': 'tour:run-go', 'waitMax': 20000}]
 for p in ['forest', 'teal', 'rose', 'olive']:
     pal += [S('probe-' + p, eval="(function(){var c=%s;c.setState({pal:'%s',layer:'standard'});c._applyPreset('nine');c.kitHover(null);return 1})()" % (I, p), wait=400),
+            S('bursts-' + p, eval="(function(){var c=%s;c._applyPreset('bursts');return 1})()" % I, wait=400),
             S('density-' + p, eval="(function(){var c=%s;c.kitHover(null);c._applyPreset('overview');return 1})()" % I, wait=400)]
 json.dump({'frame': F, 'sizes': ['1440x900'], 'steps': pal}, open(HERE + 'sc_palettes.json', 'w'), indent=1)
 short = [{'name': 'rest', 'wait': 'idle'}, {'eval': "(function(){var c=%s;c.setState({dragKey:'g0:0'});c._moveSplit('g0',0,1000);c.setState({dragKey:null});return 1})()" % I},
