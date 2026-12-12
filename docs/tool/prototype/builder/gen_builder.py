@@ -75,14 +75,14 @@ OWN_CSS = """/* own look: the glass tiles and chips; the kit's parts placed in t
 .mb-own .mb-set{gap:6px;padding:5px 5px 5px 12px}
 .mb-own .mb-nav{align-items:center}
 .mb-hcnt{display:inline-flex;align-items:center}
-.mb-hcnt:not(:empty){min-height:38px}   /* the height of the published count's chip: the bottom panel, hence the free view, unchanged */
+.mb-hcnt:not(:empty){min-height:40px}   /* the height of the published count's chip (38 px and its border): the bottom panel, hence the free view, unchanged */
 .mb-hcnt .kt-probs{width:auto;margin:0}
 .mb-warn{display:inline-flex;align-items:center;gap:6px}
 .mb-wico{display:inline-flex;margin:0 0 0 -6px}
 .mb-wico:empty{display:none}
 .pb-h0{margin-top:2px}"""
 KIT_CSS = """.mb-hcnt{display:inline-flex;align-items:center}
-.mb-hcnt:not(:empty){min-height:38px}
+.mb-hcnt:not(:empty){min-height:40px}
 .mb-hcnt .kt-probs{width:auto;margin:0}
 .mb-warn{display:inline-flex;align-items:center;gap:6px}
 .mb-wico{display:inline-flex;margin:0 0 0 -6px}
@@ -92,7 +92,7 @@ KIT_CSS = """.mb-hcnt{display:inline-flex;align-items:center}
    the panels keep their places, so that the drawing's free view, and with it the drawing, is the same as in the own look */
 .mb-kit{font-size:13px}
 .mb-kit .mb-kbar{position:absolute;top:0;left:0;right:0;z-index:6}
-.mb-kit .mb-left,.mb-kit .mb-right{top:58px;display:block;overflow-y:auto;overflow-x:hidden}
+.mb-kit .mb-left,.mb-kit .mb-right{top:58px;display:block;overflow-y:auto;overflow-x:visible}
 .mb-kit .mb-left{padding:10px 14px 10px}
 .mb-kit .mb-right{padding:10px 14px 12px}
 .mb-kit .mb-hud,.mb-kit .mb-rleg,.mb-kit .mb-vt{flex-direction:row;overflow:visible}
@@ -129,6 +129,8 @@ KIT_CSS = """.mb-hcnt{display:inline-flex;align-items:center}
 .mb-kit .rg-r2::-moz-range-thumb{width:10px;height:10px;border:2px solid var(--surface);box-shadow:0 0 0 1px var(--accent)}
 .mb-kit .rg-r2:focus-visible::-webkit-slider-thumb{box-shadow:0 0 0 2px var(--surface),0 0 0 4px var(--accent)}
 .mb-kit .mb-swl{width:14px;height:8px;border-radius:2px}
+.mb-kit .mb-rleg .kt-lgi{font-size:13px}
+.mb-kit .mb-rleg .kt-mono{font-size:12.5px}   /* the legend's lines as tall as the own look's: the free view's top to the pixel */
 .mb-kit .mb-crumbs{margin:-2px 0 8px -4px}
 .mb-kit .mb-card{border-bottom-color:var(--hair)}
 .mb-kit .kt-tip{z-index:4}
