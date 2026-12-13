@@ -2278,7 +2278,7 @@ const out = {
   // the opening (D-249, V18.10): its overlay until the page is in use; the page mounted from its fade's start
   splashOn: !s.entered, skipVis: s.seqPage ? 'hidden' : 'visible', appOn: !!(s.entered || s.seqPage), pageO: s.entered ? 1 : (s.pageU || 0), pagePE: s.entered || (s.pageU || 0) > 0.5 ? 'auto' : 'none',
   setLogo: this._setLogoFn(), setWord: this._setWordFn(), skip: (ev) => { if (ev && ev.stopPropagation) ev.stopPropagation(); this._enter(); },
-  kitCommit: KIT_COMMIT_V, setKitBar: this._setKitBarFn(),
+  kitCommit: KIT_COMMIT_V, setKitBar: this._setKitBarFn(), setKitTours: this._setKitToursFn(),
   replay: () => this._replay(), wvar: s.wvar === 'B' ? 'B' : 'A',
   wvars: [['A', 'Full colour'], ['B', 'Paler']].map((q) => ({ label: q[1], id: 'settings-opening-' + q[0], checked: (s.wvar === 'B' ? 'B' : 'A') === q[0] ? 'true' : 'false', chk: (s.wvar === 'B' ? 'B' : 'A') === q[0] ? 1 : 0,
     pick: () => this.setState({ wvar: q[0] }) })),
@@ -2353,7 +2353,8 @@ const out = {
   ringD: ring ? 'block' : 'none', ringL: ring ? ring.l : 0, ringT: ring ? ring.t : 0, ringW: ring ? ring.w : 0, ringH: ring ? ring.h : 0,
   setRoot: this._setRootFn(),
   palClass: 'pal-' + pal + (motionOn ? '' : ' still'), layers, workflows, wfName: wfDef[1], laySteps, layPlaced, layPalette, dropZone, allow,
-  layTitle: (ALL.filter((q) => q[0] === ls)[0] || [])[1], layEmpty: lcur.length ? 'none' : 'block', layY: layOpen ? '0%' : '4%', layO: layOpen ? 1 : 0,
+  layTitle: (ALL.filter((q) => q[0] === ls)[0] || [])[1], layEmpty: lcur.length ? 'none' : 'block', layY: layOpen ? 'none' : 'scale(0.98)',   // closed: shrunk at its top edge, never below the page's end (it was moved 4 % down and made the root clip)
+  layO: layOpen ? 1 : 0,
   layPE: layOpen ? 'auto' : 'none', layHidden: layOpen ? 'false' : 'true', openLayout: () => this.setState({ layoutOpen: true, setOpen: false, layStage: big ? ls : stage }),
   closeLayout: () => this.setState({ layoutOpen: false, dragKey: null }), resetLay: () => { const o = Object.assign({}, lay); delete o[ls]; this.setState({ lay: o }); },
   icoMenu: ICON.settings, dProc: d('proc', 'flex'), oProc: pos('proc'), dArch: d('arch', 'flex'), oArch: pos('arch'),
@@ -2545,11 +2546,24 @@ Object.assign(OK, {
 });
 this._tourDo = DO; this._tourOk = OK;
 }
-_tourStart(id) { this.setState({ tour: { id: id, i: 0 }, tourList: false, setOpen: false }); }
+_tourStart(id) { if (this._kitLook && typeof kitTourRunner === 'function') { this.setState({ tourList: false, setOpen: false }); this._kitRunner().start(id); return; }
+  this.setState({ tour: { id: id, i: 0 }, tourList: false, setOpen: false }); }
+// V19 (D-250, item 3): in the kit look (the root carries data-kit) the tutorials run on the kit's runner (kitTourRunner): its
+// ring and coach card, placed by the kit; the steps' actions and predicates are this page's (_tourDo, _tourOk), its texts the
+// same, with the display names put in (nm); the page's own coach stays unused
+_setKitToursFn() { if (!this._ktF) this._ktF = (el) => { if (!el || el === this._ktEl || typeof kitTourList !== 'function') return; this._ktEl = el; kitTourList(el, this._kitTours(), (id) => this._tourStart(id)); }; return this._ktF; }
+_kitTours() { const N = (x) => String(x || '').replace(/@synth@/g, NAMES.presets.synth).replace(/@(A1|A2|A5)@/g, (m, k) => NAMES.arms[k]), TX = (o) => { const r = {}; Object.keys(o || {}).forEach((k) => { r[k] = N(o[k]); }); return r; };
+  return Object.assign({}, TOURS, { tours: TOURS.tours.map((q) => Object.assign({}, q, { title: N(q.title), about: N(q.about),
+    steps: q.steps.map((st) => Object.assign({}, st, { title: N(st.title), text: typeof st.text === 'object' ? TX(st.text) : N(st.text) })) })) }); }
+_kitRunner() { if (!this._kr) { this._tourMaps(); this._kr = kitTourRunner({ tours: this._kitTours(), root: this._root, top: 48,
+    layer: () => (this.state || {}).layer || 'guided',
+    ok: (e) => !!(this._tourOk && this._tourOk[e] && this._tourOk[e](this.state || {})),
+    doIt: (a) => { if (this._tourDo && this._tourDo[a]) this._tourDo[a](); },
+    onEnd: () => { this._krOn = false; } }); } this._krOn = true; return this._kr; }
 _setRootFn() {
 if (!this._setRoot) this._setRoot = (el) => {
   if (this._root && this._onResize && typeof window !== 'undefined' && window.removeEventListener) window.removeEventListener('resize', this._onResize);
-  this._root = el; if (el) el.__cmp = this;   // for the screenshots: the opening pinned at an instant (_pinOpening)
+  this._root = el; if (el) el.__cmp = this; this._kitLook = !!(el && el.getAttribute && el.getAttribute('data-kit'));   // for the screenshots: the opening pinned at an instant (_pinOpening)
   if (el && typeof window !== 'undefined' && window.addEventListener) { this._onResize = () => { if ((this.state || {}).vw !== window.innerWidth) this.setState({ vw: window.innerWidth }); this._tourMeasure(); }; window.addEventListener('resize', this._onResize); }
   if (!el) this._tourStop();
 };
@@ -2641,6 +2655,7 @@ const s = this.state || {};
 this._bgSync();
 this._paintStepper();
 this._kbSync();
+if (this._kr && this._krOn && this._kr.state()) this._kr.update();
 this._setKeys();
 const k = s.tour ? [s.tour.id, s.tour.i, s.stage, s.dlg || '', !!s.pjOpen, s.proj === null, JSON.stringify(s.srcs || null).length, JSON.stringify(s.sum || null), JSON.stringify(s.sets || null).length, s.layer, s.wf, !!s.setOpen, !!s.cfg, s.info, !!s.layoutOpen, s.layStage, (s.path || []).length, !!s.ran, s.ex || '', !!s.pf, s.route || '', !!s.rsRun, JSON.stringify(s.rsDone || {}), JSON.stringify(s.cl || {}), !!s.pfile, s.xp !== false, s.motion !== false, s.hov || '', s.archEx || ''].join('|') : '';
 if (k === this._stepKey) return;
@@ -3351,6 +3366,14 @@ def interactive(pal):
              '<span style="font-size: 14px; font-weight: 600">{{ tu.title }}</span>'
              '<span style="font-size: 13px; line-height: 1.45; color: var(--muted)">{{ tu.about }}</span>'
              '<span style="font-size: 12px; color: var(--muted)">{{ tu.minutes }} &middot; {{ tu.steps }}</span></button></sc-for></aside>')
+    if KIT_LOOK:   # V19 (item 3): the tutorials' list is the kit's (kitTourList, mounted into the ref) in the kit's floating box at the right
+        tours = ('<aside class="kt-pop" data-tour="tour-list" aria-label="Tutorials" aria-hidden="{{ tlHidden }}" style="position: fixed; top: 54px; right: 8px; '
+                 'width: 360px; max-width: calc(100vw - 16px); max-height: calc(100vh - 62px); transform: translateX({{ tlX }}); opacity: {{ tlO }}; visibility: {{ tlVis }}; '
+                 'transition: transform .35s cubic-bezier(.2,.7,.2,1), opacity .35s ease, visibility .35s">'
+                 '<div class="kt-poph"><span class="kt-popt" role="heading" aria-level="2">Tutorials</span><span class="kt-grow"></span>'
+                 '<button type="button" onClick="{{ closeTours }}" aria-label="Close the tutorials" title="Close" class="kt-ib">' + KIT_CLOSE_ICON + '</button></div>'
+                 '<p class="kt-note">{{ tourData }}</p><p class="kt-note">The texts follow your layer, set in the settings.</p>'
+                 '<div ref="{{ setKitTours }}"></div></aside>')
     seg_render = ('<sc-for list="{{ xs.segs }}" as="sg" hint-placeholder-count="1"><sc-if value="{{ sg.pl }}" hint-placeholder-val="{{ true }}">{{ sg.t }}</sc-if>'
                   '<sc-if value="{{ sg.sub }}" hint-placeholder-val="{{ false }}"><sub>{{ sg.t }}</sub></sc-if>'
                   '<sc-if value="{{ sg.sup }}" hint-placeholder-val="{{ false }}"><sup>{{ sg.t }}</sup></sc-if></sc-for>')
@@ -3363,6 +3386,14 @@ def interactive(pal):
                  + '<sc-for list="{{ exSecs }}" as="xs" hint-placeholder-count="4"><div style="padding-top: 8px; border-top: 1px solid var(--line)">'
                  '<p style="margin: 0 0 4px; font-size: 11px; color: var(--muted)">{{ xs.label }}</p>'
                  '<p style="margin: 0; font-size: 14px; line-height: 1.55">' + seg_render + '</p></div></sc-for></aside>')
+    if KIT_LOOK:   # V19 (ruling 2 of 2026-12-13): the explanation in the kit's floating box (kt-pop) at the right, its head kt-poph; same content
+        inspector = ('<aside class="kt-pop" data-tour="explain-panel" aria-label="Explanation" aria-hidden="{{ exHidden }}" style="position: fixed; top: 54px; right: 8px; '
+                     'width: 380px; max-width: calc(100vw - 16px); max-height: calc(100vh - 62px); transform: translateX({{ exX }}); opacity: {{ exO }}; visibility: {{ exVis }}; '
+                     'transition: transform .35s cubic-bezier(.2,.7,.2,1), opacity .35s ease, visibility .35s">'
+                     '<div class="kt-poph"><span class="kt-popt" role="heading" aria-level="2" aria-label="{{ exNamePlain }}">' + segs_markup("exNameSegs", "hs") + '</span><span class="kt-grow"></span>'
+                     '<button type="button" onClick="{{ closeEx }}" data-tour="explain-close" aria-label="Close the explanation" title="Close" class="kt-ib">' + KIT_CLOSE_ICON + '</button></div>'
+                     '<p class="kt-note">{{ exUnit }}</p><p class="kt-note">{{ exLayer }}</p>'
+                     '<sc-for list="{{ exSecs }}" as="xs" hint-placeholder-count="4"><div><p class="kt-dl">{{ xs.label }}</p><p class="kt-dp">' + seg_render + '</p></div></sc-for></aside>')
     pfpanel = ('<aside class="menu" data-tour="pf-panel" aria-label="Project file" aria-hidden="{{ pfHidden }}" style="position: fixed; top: 61px; right: 0; bottom: 0; '
                'width: 360px; max-width: 92%; z-index: 8; box-sizing: border-box; overflow-y: auto; padding: 22px 26px 28px; background: var(--surface); '
                'border-left: 1px solid var(--line); transform: translateX({{ pfX }}); opacity: {{ pfO }}; visibility: {{ pfVis }}; transition: transform .35s cubic-bezier(.2,.7,.2,1), opacity .35s ease, visibility .35s; display: flex; flex-direction: column; gap: 10px">'
@@ -3417,7 +3448,7 @@ def interactive(pal):
             'font-family: ' + G.SANS + '; color: var(--ink); cursor: grab')
     layoutwin = ('<section class="laywin" role="dialog" aria-label="Layouts" aria-hidden="{{ layHidden }}" style="position: absolute; inset: 0; z-index: 9; '
                  'box-sizing: border-box; display: flex; flex-direction: column; background: var(--ground); opacity: {{ layO }}; pointer-events: {{ layPE }}; '
-                 'transform: translateY({{ layY }})">'
+                 'transform: {{ layY }}; transform-origin: 50% 0">'
                  '<header style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px 20px; padding: 14px 40px; border-bottom: 1px solid var(--line)">'
                  + disc(ICONS["layout"], 40, "surface")
                  + '<div><h2 style="margin: 0; font-size: 20px; font-weight: 600; letter-spacing: -0.01em">Layouts</h2>'
