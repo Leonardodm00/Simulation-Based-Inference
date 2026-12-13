@@ -755,6 +755,14 @@ function parts(F) { const need = F.need, X = partsEnv(), doc = X.doc, N = JSON.p
     ti.focus(); ti.value = 'typing'; tf.kitUpdate({ value: '/data/y', problem: '' }); need(tf.kitInput === ti && doc.activeElement === ti && ti.value === 'typing' && ti.getAttribute('aria-invalid') === 'false', 'parts: kitTextField updates in place: the same input keeps focus and the draft');
     ti.value = '/data/y'; tf.kitUpdate({ value: '/data/z' }); need(ti.value === '/data/z', 'parts: kitTextField takes a new value when no draft differs');
     need(X.kitTextField(doc, { label: 'w', width: 180 }).style.width === '180px', 'parts: kitTextField width'); }
+  // the coach card placed with its MEASURED height (2026-12-13): the first free side in order, else the least covered
+  { const P = (r, ch) => X.kitCoachPlace(r, 1100, 760, 46, ch), ov = (p, r) => Math.max(0, Math.min(p.x + 320, r.x + r.w) - Math.max(p.x, r.x)) * Math.max(0, Math.min(p.y + p.used, r.y + r.h) - Math.max(p.y, r.y));
+    const wide = { x: 20, y: 330, w: 1060, h: 380 }, a = P(wide, 250), old = P(wide, 0);
+    need(a.side === 'above' && ov(a, wide) === 0 && old.cover > 0, 'parts: a card of its measured height (250 px) goes above a wide target where a 300 px card could not (' + a.side + ', old cover ' + Math.round(old.cover) + ')');
+    const small = { x: 300, y: 300, w: 100, h: 30 }, b = P(small, 200); need(b.side === 'right' && ov(b, small) === 0, 'parts: the order of the sides is kept: right first when free');
+    const huge = { x: 10, y: 50, w: 1080, h: 700 }, c4 = P(huge, 200), all4 = ['right', 'left', 'below', 'above'].map((s, i) => null);
+    const covers = [[huge.x + huge.w + 12, huge.y], [huge.x - 332, huge.y], [huge.x, huge.y + huge.h + 12], [huge.x, huge.y - 212]].map(cc => { const x = Math.max(8, Math.min(1100 - 328, cc[0])), y = Math.max(50, Math.min(760 - 200 - 8, cc[1])); return ov({ x: x, y: y, used: 200 }, huge); });
+    need(c4.cover === Math.min(...covers) && c4.cover > 0, 'parts: with no free side, the side covering the least of the target (' + Math.round(c4.cover) + ' of ' + covers.map(Math.round).join(', ') + ')'); }
   // the stepper outside a layout, in the same environment
   const se = doc.createElement('div'); root.appendChild(se); const SM = X.kitStepper(se, { steps: [{ id: 'a', name: 'A', state: 'done' }, { id: 'b', name: 'B', state: 'waiting' }], total: 3 });
   need(SM.n === 2 && se.querySelectorAll('.kt-stp').length === 2 && se.querySelector('.kt-sttot').textContent === '3.0 s', 'parts: kitStepper outside a layout');
