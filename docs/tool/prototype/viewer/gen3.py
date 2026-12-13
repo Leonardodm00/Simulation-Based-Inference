@@ -1037,7 +1037,7 @@ const ANIMP = __ANIM__;
 // the opening's sequence [s] (as frames/loading/gen_loading.py's demo): the logo plays from 0; its points leave at T_ABS (the
 // posterior held: the logo's last form) and fly into the wave; the word fades over WORD; the page fades in from the
 // absorption's end less PAGE_LEAD over PAGE_IN while the background racks to its blur over FOCUS_MS
-const SEQ = { T_ABS: 12.2, WORD: 1.0, PAGE_LEAD: 0.3, PAGE_IN: 1.0, FOCUS_MS: 1000 };
+const SEQ = { TRAVEL: 8000, T_ABS: 12.2, WORD: 1.0, PAGE_LEAD: 0.3, PAGE_IN: 1.0, FOCUS_MS: 1000 };
 // D-246 (U4): the example's names come from the kit's ONE illustrative project (kit_build.illustrative_project(),
 // inlined as KIT_PROJECT): the project, the recent ones, the labelled batches with their recordings, the banks, the
 // folders offered when a source is added, the model file, the first export set. Every path is an example path.
@@ -1209,9 +1209,9 @@ _seqPoints() { const cv = this._lcv, bg = this._bgEl; if (!cv || !bg || !cv.getB
 _seqMount() { const h = this._bg; if (!h || !this._lcv || (this.state || {}).entered) return; const P = this._seqPoints(); if (!P) return;
   // D-280: the logo plays plain on the page's ground (the waves hidden, no quiet zone); its last form's points then
   // rearrange INTO the waves' pattern (the module's assembly), the rest of the pattern fading in around them
-  // D-281: two ways, from the prop `opening`: 'concealed' (default; every dot hidden under a logo point leaves it) or 'source'
-  // (every dot emitted from a logo point as it flies)
-  h.setQuiet([]); h.absorb(P.pts, { start: SEQ.T_ABS, assemble: this.props.opening === 'source' ? 'source' : 'concealed' });
+  // D-282 (the user chose D-281's second way): dots are emitted from the logo's points as they fly; only TRAVEL of them
+  // travel (the module's default, 8000, an even subset of the wave), the rest of the wave comes in with the blur
+  h.setQuiet([]); h.absorb(P.pts, { start: SEQ.T_ABS, assemble: 'source', travel: this._travelN || SEQ.TRAVEL });   // _travelN: set only by the screenshots (the range shown to the user)
   const pl = h.plan(); this._tPage = pl.end - SEQ.PAGE_LEAD; this._tDone = this._tPage + SEQ.PAGE_IN;
   const pal = (Waves.palettes || {})[this._palNow || 'forest'] || {}, f = Waves.focusFor(!pal.dark, (this._bgEl && this._bgEl.clientWidth) || 1440);
   h.setFocus({ blur: 0, veil: 0 }, 0, -1e9); h.setFocus(f, SEQ.FOCUS_MS, this._tPage); }
@@ -2820,7 +2820,6 @@ def frames():
 # handlers and carrying the same ids and tour targets, the root carries the kit's tokens and data-kit; the flow, circles,
 # substep dots and the windows' content are the same markup in both frames
 KIT_LOOK = False
-OPENING_WAY = 'concealed'   # D-281: the opening's way, the prop's default (Opening-Source.dc.html sets 'source')
 KIT_INFO_ICON = ''
 KIT_CLOSE_ICON = ''
 
@@ -3623,7 +3622,7 @@ def interactive(pal):
             + infocol("What it is", "infoWhat") + infocol("In this model", "infoHere", "dHere") + infocol("Why it is there", "infoWhy", "dWhy") + '</sc-if>'
             '<sc-if value="{{ archParamOn }}" hint-placeholder-val="{{ false }}"><sc-for list="{{ archSecs }}" as="xs" hint-placeholder-count="4">'
             '<div style="flex: 1 1 220px; min-width: 0"><p style="margin: 0 0 4px; font-size: 11px; color: var(--muted)">{{ xs.label }}</p>'
-            '<p class="fade" style="margin: 0; font-size: 14px; line-height: 1.55">' + seg_render + '</p></div></sc-for></sc-if></sc-if></div>'
+            '<p class="fade" style="margin: 0; font-size: 14px; line-height: 1.55; overflow-wrap: anywhere">' + seg_render + '</p></div></sc-for></sc-if></sc-if></div>'
             '<sc-if value="{{ xpOn }}" hint-placeholder-val="{{ true }}">'
             + G.t("Click a part to go inside it; click a value or a range on the left for its explanation.", 12, "muted") + '</sc-if>'
             # D-236 (V6.5): the GP's search and the training, read only, from the configuration's keys; each computed number's
@@ -3988,7 +3987,6 @@ def interactive(pal):
             + opening() + '</div>')
     props = json.dumps({"palette": {"editor": "enum", "options": list(G.ORDER), "default": pal},
                         "layer": {"editor": "enum", "options": ["guided", "standard", "expert", "author"], "default": "guided"},
-                        "opening": {"editor": "enum", "options": ["concealed", "source"], "default": OPENING_WAY},
                         "$preview": {"width": 1360, "height": 1360}})
     return """<!doctype html>
 <html lang="en">
@@ -4136,14 +4134,7 @@ if __name__ == "__main__":
         with io.open(os.path.join(ROOT, name), "w", encoding="utf-8", newline="\n") as fh:
             fh.write(text)
         print(name, len(text))
-    # D-281: the two ways of the opening, for two boards (Main with the prop fixed, forest)
-    for way, fname in (("concealed", "Opening-Concealed.dc.html"), ("source", "Opening-Source.dc.html")):
-        OPENING_WAY = way
-        text = interactive("forest")
-        with io.open(os.path.join(ROOT, fname), "w", encoding="utf-8", newline="\n") as fh:
-            fh.write(text)
-        print(fname, len(text))
-    OPENING_WAY = "concealed"
+    # D-282: the opening's way is fixed (source); Opening-Concealed / Opening-Source are no longer written
     KIT_LOOK = True
     _kb = kit_build_mod()
     KIT_INFO_ICON, KIT_CLOSE_ICON = _kb.ICONS["INFO"], _kb.ICONS["CLOSE"]

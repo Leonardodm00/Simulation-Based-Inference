@@ -177,6 +177,39 @@ for (const way of ['concealed', 'source']) for (const [w, h] of sizes) {
       let sum = 0; for (let n = 0; n < D.N; n += 11) sum += s.a[n]; if (sum < prev - 1e-9) mono = false; prev = sum; }
     ok(P.calm && moved === 0 && mono, way + ', motion off: nothing travels; the logo\'s points fade out in place while the still wave fades in, over ' + WV.ABSORB.FADE + ' s'); } }
 
+// ------------------------------------------------------------------ G3. D-282: way 2 with fewer travellers; the rest under the blur
+for (const [w, h] of sizes) for (const TN of (w === 1440 ? [8000, 4000, 12000] : [8000])) {
+  console.log('G3. source, travel ' + TN + ', ' + w + ' x ' + h);
+  const L = demoPoints(w, h, 'rose', false), D = W.init(W.gridOf(w, h)), T = W.colourTable(PAL.palettes.rose, 'dark', 'A', 'rose').colours;
+  const P = W.planAssemble(L.pts, 12.2, { D, w, h, quiet: [], fade: 0 }, false, 'source', TN), N = P.N;
+  // the page's rack of focus: from plan.end - 0.3 over 1 s, minimum-jerk; the veil of a dark ground
+  const f = W.focusFor(false, w), F = { b0: 0, v0: 0, b1: f.blur, v1: f.veil, t0: P.end - 0.3, dur: 1 }, fu = (ts) => W.focusAt(F, ts).u;
+  const st = (ts) => { const ab = W.absorbAt(P, ts, fu(ts)); ab.D_cs = D.cs; return { ab, s: W.state(D, ts, w, h, null, 0, null, ab) }; };
+  const trav = new Set(); for (let n = 0; n < D.N; n++) if (P.src[n] >= 0) trav.add(n); P.dot.forEach((n) => trav.add(n));
+  ok(P.limited && trav.size === TN, 'source: ' + trav.size + ' dots travel (' + N + ' logo points and ' + P.travelling + ' emitted), of ' + D.N);
+  { // evenness: the travellers' landing places cover the drawn wave: share of 60 px cells holding wave dots that hold a traveller
+    const a = W.state(D, P.end, w, h, null, 0, null, null), cell = {}, tc = {}; for (let n = 0; n < D.N; n++) { if (!(a.a[n] > 0.25) || a.x[n] < 0 || a.y[n] < 0 || a.x[n] > w || a.y[n] > h) continue;
+      const k = Math.floor(a.x[n] / 60) + ',' + Math.floor(a.y[n] / 60); cell[k] = 1; if (trav.has(n)) tc[k] = 1; }
+    const nc = Object.keys(cell).length, nt = Object.keys(tc).length; ok(nt / nc > 0.9, 'source ' + TN + ': the travellers land spread over the wave: ' + nt + ' of ' + nc + ' 60-px cells of the drawn wave hold one (' + (100 * nt / nc).toFixed(0) + ' %)'); }
+  { let bad = 0; for (let ts = 12.2; ts < F.t0; ts += 0.1) { const a = st(ts).s; for (let n = 0; n < D.N; n++) if (a.a[n] > 0 && !trav.has(n)) bad++; }
+    ok(bad === 0, 'source ' + TN + ': before the blur starts only logo points and emitted travellers are drawn (' + bad + ' others)'); }
+  { let lost = 0; for (let ts = 12.2; ts < P.end + 0.2; ts += 0.1) { const a = st(ts), fl = {}; W.pointsAt(a.ab, a.s, T).forEach((q) => { fl[q.i] = q.alpha; });
+      for (let i = 0; i < N; i++) if (!(fl[i] > 0) && !(a.s.a[P.dot[i]] > 0)) lost++; } ok(lost === 0, 'source ' + TN + ': no logo point lost (' + lost + ')'); }
+  { let dmax = 0; for (const ts of [F.t0 + F.dur + 0.001, F.t0 + F.dur + 3]) { const a = st(ts).s, b = W.state(D, ts, w, h, null, 0, null, null);
+      for (let n = 0; n < D.N; n++) dmax = Math.max(dmax, Math.abs(a.a[n] - b.a[n]), Math.abs(a.x[n] - b.x[n]), Math.abs(a.r[n] - b.r[n])); }
+    ok(dmax === 0, 'source ' + TN + ': once the blur is in place the pattern equals the wave alone (max diff ' + dmax + ')'); }
+  { let step = 0, at = 0; for (let ts = F.t0 - 0.05; ts < F.t0 + F.dur + 0.05; ts += 1 / 30) { const a = st(ts).s, b = st(ts + 1 / 30).s;
+      for (let n = 0; n < D.N; n += 2) { if (trav.has(n)) continue; const d = Math.abs(b.a[n] - a.a[n]); if (d > step) { step = d; at = ts; } } }
+    const v = W.focusAt(F, at).veil; info('source ' + TN + ': the rest comes in under the blur: largest opacity step of a dot ' + step.toFixed(3) + ' per frame (at ' + at.toFixed(2) + ' s), under a veil of ' + v.toFixed(2) + ' and a blur of ' + W.focusAt(F, at).blur.toFixed(1) + ' px: step x veil = ' + (step * v).toFixed(3) + ', step x (1 - veil), what shows through = ' + (step * (1 - v)).toFixed(3));
+    ok(step < 0.12, 'source ' + TN + ': the rest comes in smoothly with the blur (largest step ' + step.toFixed(3) + ' per frame)'); }
+  { const tm = (P.start + P.end) / 2, a = W.absorbAt(P, tm, 0); a.D_cs = D.cs; let buf = null; const t2 = Date.now(); for (let k = 0; k < 10; k++) buf = W.state(D, tm, w, h, null, 0, buf, a);
+    info('source ' + TN + ' ' + w + ' x ' + h + ': a frame of the travelling phase ' + ((Date.now() - t2) / 10).toFixed(1) + ' ms (positions; ' + D.N + ' dots computed)'); }
+}
+{ const w = 1440, h = 848, L = demoPoints(w, h, 'forest', true), D = W.init(W.gridOf(w, h)), P = W.planAssemble(L.pts, 12.2, { D, w, h, quiet: [], fade: 0 }, true, 'source', 8000);
+  let moved = 0; for (let ts = 12.2; ts <= P.end + 1.5; ts += 0.1) { const ab = W.absorbAt(P, ts); ab.D_cs = D.cs; const s = W.state(D, WV.T_STILL, w, h, null, 0, null, ab), s0 = W.state(D, WV.T_STILL, w, h, null, 0, null, null);
+    for (let n = 0; n < D.N; n += 13) moved = Math.max(moved, Math.abs(s.x[n] - s0.x[n])); }
+  ok(P.calm && moved === 0, 'source 8000, motion off: nothing travels; the points fade out in place while the travellers fade in, the rest with the blur'); }
+
 // ------------------------------------------------------------------ C. motion off: cross-fades
 console.log('C. motion off: cross-fades');
 { const w = 1440, h = 848, L = demoPoints(w, h, 'forest', true), D = W.init(W.gridOf(w, h)), quiet = [W.calibrate(W.logoQuiet(L.cx, L.cy, L.S, L.pts.length), D, WV.T_STILL, w, h, L.pts.length)];
