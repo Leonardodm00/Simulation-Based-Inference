@@ -1200,6 +1200,24 @@ need(!/Front page|menu-logo|menu-layouts|settings-opening|Play the opening logo 
   && !/title: 'Front page'|Play the opening logo again|Edit the layouts of the steps|Opening: Paler/.test(M.code), 'D-280: the settings\' Front page section and its three items are removed (both looks: one script)');
 need(!fs.existsSync(DIR + '/Opening-Concealed.dc.html') || fs.statSync(DIR + '/Opening-Concealed.dc.html').mtimeMs < fs.statSync(DIR + '/Main.dc.html').mtimeMs - 1000, 'D-282: the two ways\' boards are no longer written');
 need(/class="fade" style="margin: 0; font-size: 14px; line-height: 1.55; overflow-wrap: anywhere"/.test(M.markup), 'the architecture\'s explanation texts break long code names (the 17.7 px clip at 1100)');
+// the palette remembered (the user, 2026-12-13): written when chosen, read on a fresh mount from the first frame
+{ const store = {}, mem = { getItem: (k) => (k in store ? store[k] : null), setItem: (k, v) => { store[k] = String(v); } };
+  global.localStorage = mem;
+  const a = new M.Component({}); a.setState({ entered: true }); a.renderVals(); a.setState({ pal: 'rose' }); a.renderVals();
+  const keys = Object.keys(store); need(keys.length === 1 && store[keys[0]] === 'rose', 'palette kept: a chosen palette is written, one key, its id only (' + JSON.stringify(store) + ')');
+  const b = new M.Component({}); b.setState({}); const v = b.renderVals();
+  need(/pal-rose/.test(v.palClass) && b._bgState().palette === 'rose', 'palette kept: a fresh mount starts in it (' + v.palClass + ')');
+  const lctx = noopCtx(); v.setPageBg({ clientWidth: 1440, clientHeight: 900, width: 0, height: 0, style: {}, getContext: noopCtx, getBoundingClientRect: rectOf(0, 0, 1440, 900) });
+  v.setWord({ style: {}, getBoundingClientRect: rectOf(640, 660, 160, 48) });
+  v.setLogo({ clientWidth: 520, width: 0, height: 0, style: {}, getContext: () => lctx, getBoundingClientRect: rectOf(460, 120, 520, 520) });
+  need(b._bg && b._bg.options().palette === 'rose' && b._bg.options().ground === 'page', 'palette kept: the opening\'s waves use it from the first frame (' + (b._bg && b._bg.options().palette) + ')');
+  b.componentWillUnmount(); LISTEN.win.keydown = new Set(); RAF.clear();
+  store[keys[0]] = 'purple'; const c2 = new M.Component({}); c2.setState({}); need(/pal-forest/.test(c2.renderVals().palClass), 'palette kept: an unknown stored id is ignored (the default)');
+  global.localStorage = { getItem() { throw new Error('denied'); }, setItem() { throw new Error('denied'); } };
+  let err = null; try { const c3 = new M.Component({}); c3.setState({}); const v3 = c3.renderVals(); c3.setState({ pal: 'olive' }); c3.renderVals(); need(/pal-forest/.test(v3.palClass), 'palette kept: a throwing storage gives the default'); } catch (e) { err = e; }
+  need(!err, 'palette kept: a throwing storage raises no error (' + err + ')');
+  delete global.localStorage; err = null; try { const c4 = new M.Component({}); c4.setState({}); need(/pal-forest/.test(c4.renderVals().palClass), 'palette kept: no storage gives the default'); c4.setState({ pal: 'teal' }); c4.renderVals(); } catch (e) { err = e; }
+  need(!err, 'palette kept: an absent storage raises no error'); }
 FL.forEach((m) => console.log('FAIL', m));
 console.log((fails ? 'FAILED ' : 'PASS ') + (n - fails) + ' of ' + n + ' checks; ' + T.tours.length + ' tours, ' + T.tours.reduce((a, t) => a + t.steps.length, 0) + ' steps; ' + states + ' states; '
   + EXIDS.length + ' explanations x 4 layers; ' + VISITED.size + ' targets visited');
