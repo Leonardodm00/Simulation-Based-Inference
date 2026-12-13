@@ -121,6 +121,9 @@ def load(path=None):
         _job(jobs.get(what), what)
     if "hier" in d and d["hier"] is not None:
         _check_hier(d["hier"])
+        if d["hier"]["candidates_per_window"] > d["n_post"]:
+            raise LookRefuse("hier.candidates_per_window %d exceeds n_post %d"
+                             % (d["hier"]["candidates_per_window"], d["n_post"]))
     d["_path"] = path
     return d
 

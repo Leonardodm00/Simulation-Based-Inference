@@ -198,6 +198,13 @@ def own_check(T, cand_win, cand_draw, logq_draws, tol):
     a = T[np.arange(cand_win.size), cand_win].astype(np.float64)
     b = logq_draws[cand_win, cand_draw].astype(np.float64)
     fin = np.isfinite(a) & np.isfinite(b)
+    one = np.isfinite(a) != np.isfinite(b)
+    if np.any(one):
+        j = int(np.flatnonzero(one)[0])
+        raise LC.LookRefuse(
+            "own-term check: candidate %d is finite on one side only (T %r, L1's logq_draws %r; "
+            "%d such candidate(s)): the members are not the ones L1 sampled from?"
+            % (j, float(a[j]), float(b[j]), int(np.count_nonzero(one))))
     if not np.any(fin):
         return None
     d = np.abs(a[fin] - b[fin])

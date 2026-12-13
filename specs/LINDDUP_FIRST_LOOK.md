@@ -2,6 +2,7 @@
 
 | Date | Change |
 |---|---|
+| 2026-12-13 | v7. Sec. 7 amendment 2, after the independent check of dce4ac2 (`specs/test_reports/2026-12-13_0030_incremental.md`, PASS WITH ISSUES, no BLOCKER or MAJOR): K_h above n_post refused at load; the own-term check refuses a one-sided non-finite pair; the pass line's n_w and the CSV encoding stated. |
 | 2026-12-13 | v6. Sec. 7 amendment 1, at the gate of L4 (2b34506) and L5 (74f9e56): the points both implementers left open are settled in "Sec. 7 amendment 1"; HT7's own-term trigger reworded; L5 refuses an unknown `--control-cls`; the launcher `submit_look.py --hier` specified. |
 | 2026-12-13 | v5. Sec. 7 added: the hierarchy of D-266 (window -> region -> well -> group), blocks L4 and L5 and the orchestrator's helpers, written before the code. Branch `sci/coarse`. Sec. 1 to 6 are unchanged. |
 | 2026-12-04 | v4. Amendment 3, after the final check of 4ba4202 (`specs/test_reports/2026-12-04_1036_full.md` on the tester's branch, PASS WITH ISSUES): `oracle_tol` 0.1 (D-253); L1 ranks non-finite densities last (F1); L2's json is strict JSON (F3); npz temp names (F5); `--inspect` lists the members (F6). Blocks L0, L1, L2. |
@@ -673,7 +674,7 @@ configuration without it is the first look of sec. 1-6, unchanged.
     range; non-nested levels; `oracle_tol` 1e-12 (the own-term check).
 - Files of this block: `first_look/look_hier_terms.py`,
   `hpc/pipeline/tests/test_smoke_look_hier_terms.py`.
-- Status: implemented (2b34506): test_smoke_look_hier_terms 9 pass, 2 skip (sbi 0.28.0, torch 2.15.0 CPU in the sandbox).
+- Status: implemented (2b34506, amendment 2): test_smoke_look_hier_terms 9 pass, 2 skip (sbi 0.28.0, torch 2.15.0 CPU in the sandbox); final check 2026-12-13_0030 (incremental): PASS WITH ISSUES, no BLOCKER or MAJOR.
 
 ### Block L5: `look_hier.py`, the nodes' parameter sets (analysis)
 
@@ -781,7 +782,7 @@ configuration without it is the first look of sec. 1-6, unchanged.
     `hier` absent; an unreadable `eval_sim_npz`.
 - Files of this block: `first_look/look_hier.py`,
   `hpc/pipeline/tests/test_smoke_look_hier.py`.
-- Status: implemented (74f9e56, amendment 1): test_smoke_look_hier 10 pass.
+- Status: implemented (74f9e56, amendments 1-2): test_smoke_look_hier 10 pass; final check as L4.
 
 ### The launcher: `submit_look.py --hier` (orchestrator)
 
@@ -838,6 +839,23 @@ Points the entries above left open, as the code now has them:
   the vector columns are byte-for-byte L2's; the vector columns are
   `u_<axis>`, `<axis>_<unit>`, `theta37_*`, `params37_*` as L2 names them
   (conn_prob through its own axis columns).
+
+### Sec. 7 amendment 2 (2026-12-13, after the independent check; D-279 [orchestrator])
+
+- S1: `look_common.load` refuses `hier.candidates_per_window` > `n_post`
+  (as it does the first look's K), so the launcher refuses before any job.
+- S3: L4's own-term check refuses when, for a candidate, exactly one of
+  T[c, own window] and L1's `logq_draws` is finite; a pair with both
+  non-finite is skipped as before.
+- P1: `<n_w>` in L5's pass line is the number of non-contaminated windows.
+- P2: the CSV cells are L2's writer's: booleans `True` / `False`, floats by
+  `repr`, NaN as `nan`, a missing integer as an empty cell.
+- S2 (noted, not changed): nothing ties `hier.eval_sim_npz` to the look's
+  ensemble beyond the shapes (M, d_z); the path in the configuration is the
+  guarantee, as for the window test.
+- P3 (noted): the project's own tests do not run L1 -> L4 -> L5 on real
+  files (the fixture has no `conn_prob` axis and no gate rows); the
+  tester's `tests/spec/` suite does, on its branch.
 
 ### The launcher and the handoff (orchestrator, after L4 and L5)
 
