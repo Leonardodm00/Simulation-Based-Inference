@@ -560,3 +560,34 @@ accent and on a line in the time colour) renders on the four palettes in `demo/r
 dark palettes (rose, olive) the burst colour itself is a medium brown-orange, 33.7 / 36.4 from the panel's ground, and a band
 drawn at 35 % opacity over that ground stays faint: the ground floor applies to the solid colour, not to a translucent band.
 
+
+## Added 2026-12-13 (11): an asynchronous step (risk test A for block 96, D-280)
+
+A step may declare `run(ctx)`, returning a promise (or a value). When it does, the kit awaits it instead of simulating `ms`;
+a step without `run` behaves exactly as before (a frame that declares none is unchanged: checked).
+
+| Item | Behaviour |
+|---|---|
+| `ctx` | `{step, params, data, results, subject, example, progress(frac, note), onCancel(fn)}`: `params` is a COPY taken when the step starts; `results` this subject's results so far (earlier steps of the same run included). |
+| resolve | the value is stored as `compute`'s result would be, with the parameters of the step's START; the next step of the run starts. |
+| reject | with an Error or `{name, line, what}`: the step is Failed (stepper and the panels it fills, reason shown), the run stops, later steps never start; Run again clears the failure. |
+| progress | `ctx.progress(frac, note)` sets the running step's fraction, note and elapsed time. |
+| cancel | while an asynchronous step runs the Run card shows **Cancel**: the host is told through `onCancel`, nothing of that step is recorded, steps already done stay done; an answer arriving after Cancel is ignored. |
+| a parameter changed during a step | the step records the values it started with, so it is Stale after; a later step of the same run starts with the new value. |
+| a second Run during a run | REFUSED (Run disabled, "A run is in progress: cancel it to start another"): a queued run would start from parameters the user may still be changing, and its first steps would only redo what the running ones are about to deliver; refusing keeps one run, one set of records. |
+| refusal before start | unchanged: a Problem of severity `refuse` disables Run. |
+| HPC route | unchanged: Run writes the job; Load results as before. |
+
+The demo `KitDemoAsync.dc.html` (`gen_demo.py`, data `asyncDemo`) runs "Summaries" and "Embedding" through a fake host (ten
+ticks of progress over 2.4 s each, cancel honoured, `asyncDemo.fail` names a step to reject); `demo/render/sc_async.json`
+renders it at rest, during the first and the second step, done, and cancelled. `kit_check.asyncRun` checks resolve,
+reject, cancel, a parameter changed during a step, a second Run, and the HPC route, with deferred promises.
+
+The host's interface (for SPEC.md, block 96): `kitHost` gives each step `run(ctx) -> Promise<result>`:
+- inputs: `ctx.step` (the step id), `ctx.params` (the configuration values by parameter id, as at the step's start),
+  `ctx.subject` (the recording id or null), `ctx.results` (earlier results by step id), `ctx.example`;
+- output: the result record the layout's drawings read (`S.results[step]`), the same shape the step's `compute` returns;
+- progress: `ctx.progress(frac in [0, 1], note)` as the engine reports it;
+- errors: reject with `{name, line, what}` (a refusal of the engine: `name` the short title, `line` one line, `what` the
+  explanation); any other rejection is shown as "The step failed" with its message;
+- cancel: `ctx.onCancel(fn)`: `fn` must stop the server job; the kit ignores anything the promise delivers afterwards.

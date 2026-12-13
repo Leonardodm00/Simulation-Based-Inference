@@ -610,6 +610,39 @@ function markup(F) { const need = F.need, c = F.mk({ layer: 'author' }); c.setSt
     if (I.result) { try { chk(key + '.result()', I.result(c._S(p.id))); } catch (e) {} }
     if (p.legend) { try { (p.legend(c._S(p.id)) || []).forEach((g, i) => chk('panels[' + p.id + '].legend()[' + i + '].name', g.name)); } catch (e) {} } });
   need(!bad.length, 'markup: `_{...}` / `^{...}` do not nest (README, "Markup"); rewrite without nesting: ' + bad.join('; ')); }
+// (2026-12-13, risk test A) an asynchronous step: steps[].run(ctx) -> promise; checked with deferred promises on the frame's
+// first two local steps (the frame itself declares none: a frame that declares none never runs asynchronously)
+async function asyncRun(F) { const need = F.need, tick = () => new Promise(r => setImmediate(r));
+  const c0 = F.mk({}); F.render(c0); const loc = L(c0).steps.filter(s => s.route !== 'hpc'); if (loc.length < 2) return; const A = loc[0], B = loc[1].needs && loc[1].needs.indexOf(A.id) >= 0 ? loc[1] : loc[1];
+  need(!L(c0).steps.some(s => s.run), 'async: this frame declares no asynchronous step (its runs stay simulated)'); c0._runGo(); need(!(c0._running() || {}).async, 'async: a frame without run is never asynchronous'); c0._flush && c0._flush();
+  function rig(c) { const calls = {}, D = {}; [A, B].forEach(s => { const st = c._step(s.id), compute = st.compute; st.run = ctx => { calls[s.id] = (calls[s.id] || 0) + 1; return new Promise((res, rej) => { D[s.id] = { ctx, ok: () => res(compute ? compute(ctx.params, ctx.data, ctx.results, ctx.example, ctx.subject) : true), fail: e => rej(e), cancelled: false }; ctx.onCancel(() => { D[s.id].cancelled = true; }); }); }; });
+    c.setState({ runSel: Object.fromEntries(L(c).steps.map(s => [s.id, s.id === A.id || s.id === B.id])) }); return { calls, D }; }
+  function fresh() { const c = F.mk({}); c._L(); c._LY = null; c._PI = null; F.render(c); return c; }
+  // 1. resolve: the stepper follows; progress; a second Run is refused while one runs
+  { const c = fresh(), R = rig(c); c._runGo(); let r = c._running(); need(r && r.async && r.i === 0 && R.calls[A.id] === 1, 'async: Run starts the first asynchronous step');
+    const v = c.renderVals(); need(v.cancelOn && v.runDis && /cancel it to start another/.test(v.runTitle) && c._stepperSteps().filter(q => q.id === A.id)[0].state === 'running', 'async: while it runs, Cancel shows, Run is disabled with its reason, the stepper shows Running');
+    c._runGo(); need(R.calls[A.id] === 1 && c._running().i === 0, 'async: a second Run during a run is refused');
+    R.D[A.id].ctx.progress(0.5, 'half'); need(c._running().frac === 0.5 && c._running().note === 'half', 'async: progress reaches the run state');
+    R.D[A.id].ok(); await tick(); r = c._running(); need(A.id in c._results() && r && r.i === 1 && R.calls[B.id] === 1, 'async: on resolve the result is stored and the next step starts');
+    R.D[B.id].ok(); await tick(); need(!c._running() && B.id in c._results() && c._stepperSteps().every(q => q.state === 'done'), 'async: the run ends with both steps done');
+    need(c._st().stepDur[A.id] >= 0 && !c.renderVals().cancelOn, 'async: durations recorded, Cancel gone'); }
+  // 2. reject: the step shows the problem, later steps do not start
+  { const c = fresh(), R = rig(c); c._runGo(); R.D[A.id].fail({ name: 'The engine refused', line: 'no recording loaded', what: 'Load a recording first.' }); await tick();
+    const sA = c._stepperSteps().filter(q => q.id === A.id)[0], pid = L(c).panels.filter(p => p.step === A.id)[0];
+    need(!c._running() && sA.state === 'failed' && /The engine refused: no recording loaded/.test(sA.reason) && !R.calls[B.id], 'async: on reject the step is Failed with the problem, the later step never starts');
+    if (pid) need(c._status(pid.id).kind === 'failed' && /no recording loaded/.test(c._status(pid.id).reason), 'async: the panel fed by the step shows Failed with the problem');
+    R.D[A.id] = null; c._runGo(); need(c._running() && !(c._st().runFail || {})[A.id], 'async: Run again clears the failure and starts');
+    R.D[A.id].ok(); await tick(); R.D[B.id].ok(); await tick(); }
+  // 3. cancel: nothing of the cancelled step is recorded; a late answer is ignored
+  { const c = fresh(), R = rig(c); c._runGo(); const d = R.D[A.id]; c.renderVals().runCancel(); need(!c._running() && d.cancelled && !(A.id in c._results()), 'async: Cancel ends the run, tells the host, records nothing');
+    d.ok(); await tick(); need(!(A.id in c._results()) && !R.calls[B.id], 'async: an answer arriving after Cancel is ignored'); }
+  // 4. a parameter changed DURING a step: the step is stale after; the later step runs with the new value
+  { const c = fresh(), R = rig(c); const pa = c._stepParams(A.id).map(id => c._par(id)).filter(q => q.kind === 'int' || q.kind === 'float')[0];
+    if (pa) { c._runGo(); const v0 = c._params()[pa.id], v1 = altOf(pa, c); c._setParam(pa.id, v1); R.D[A.id].ok(); await tick(); R.D[B.id] && R.D[B.id].ok(); await tick();
+      need(c._ranWith()[A.id].params[pa.id] === v0 && c._stale(A.id) && c._stepperSteps().filter(q => q.id === A.id)[0].state === 'stale', 'async: ' + pa.id + ' changed during the step: the step records the value it started with and is Stale after');
+      need(R.D[B.id] && R.D[B.id].ctx.params[pa.id] === c._params()[pa.id], 'async: the later step starts with the changed value'); } }
+  // 5. the HPC route is unaffected
+  { const c = fresh(), R = rig(c); c.setState({ route: 'hpc' }); c._runGo(); need(!c._running() && !R.calls[A.id] && c._st().rp, 'async: on the HPC route Run writes the job as before, nothing runs'); } }
 // U13 tours: every step's target is on the page once the step's `open` is applied, never an empty frame
 function tours(F) { const need = F.need, c0 = F.mk({}); F.render(c0); (KIT_TOURS_OF(F).tours || []).forEach(t => t.steps.forEach((st, i) => { const c = F.mk({}); F.render(c); if (t.steps.slice(0, i).some(x => x.action)) { c._runGo(); c._flush(); }
   c.setState({ tour: { id: t.id, i: i } }); c._opened = t.id + ':' + i; c._tourOpen(st.open);   /* the step's open in full: layer, route, preset, page, rp, pop, zoom */
@@ -743,4 +776,4 @@ function scale(F) { const need = F.need, c = F.mk({}); F.render(c); const Lay = 
 function KIT_TOURS_OF(F) { const m = /var KIT_TOURS = (.*?);\n/.exec(F.code); return m ? JSON.parse(m[1]) : { tours: [] }; }
 function KIT_EXPLAIN_HAS(c, id) { c.setState({ explain: true }); const r = !!c._explainId(id); c.setState({ explain: false }); return r; }
 function report(F) { if (F.warns) console.log(F.warns + ' warning(s): what a layout must change'); console.log((F.fails ? 'FAILED ' : 'ALL PASS ') + (F.n - F.fails) + ' of ' + F.n + ' checks' + (F.fails ? ', ' + F.fails + ' failed' : '')); return F.fails ? 1 : 0; }
-module.exports = { load, all, extended, sweep, fields, playback, review243, stepper, uniform, parts, scale, probe, placing, markup, partsEnv, fakeDom, report };
+module.exports = { load, asyncRun, all, extended, sweep, fields, playback, review243, stepper, uniform, parts, scale, probe, placing, markup, partsEnv, fakeDom, report };

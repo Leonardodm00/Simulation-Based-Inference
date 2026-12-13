@@ -1,0 +1,52 @@
+{
+ "frame": "/home/claude/work/frames_d232/kit/KitDemoAsync.dc.html",
+ "sizes": [
+  "1440x900"
+ ],
+ "steps": [
+  {
+   "name": "rest",
+   "screenshot": true,
+   "audit": true,
+   "wait": "idle"
+  },
+  {
+   "name": "mid-first",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:run-go",
+   "wait": 1300,
+   "waitMax": 20
+  },
+  {
+   "name": "mid-second",
+   "screenshot": true,
+   "audit": true,
+   "wait": 2400,
+   "waitMax": 20
+  },
+  {
+   "name": "done",
+   "screenshot": true,
+   "audit": true,
+   "wait": 3200,
+   "waitMax": 20000
+  },
+  {
+   "eval": "(function(){var c=window.__dc.inst;c.setState({results:{},ranWith:{}});c._resLatest=null;c._ranLatest=null;return 1})()"
+  },
+  {
+   "click": "tour:run-go",
+   "wait": 900,
+   "waitMax": 20
+  },
+  {
+   "name": "cancelled",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:run-cancel",
+   "wait": 300,
+   "waitMax": 20
+  }
+ ]
+}
