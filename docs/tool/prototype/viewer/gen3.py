@@ -2869,6 +2869,8 @@ KIT_BY_HANDLER = {
     'ro.pick': ('kt-card', 1), 'fm.pick': ('kt-card', 1), 'le.pick': ('kt-card', 1),
 }
 KIT_BY_ROLE = {'np-new': 'kt-card', 'np-open': 'kt-card'}   # the no-project page's two large actions (their handlers also serve the project menu)
+# a row that is a button and holds two texts side by side wraps as a row does (kt-btn alone is one nowrap line)
+KIT_EXTRA = {'rr.pick': ['white-space: normal', 'padding: 3px 4px', 'justify-content: flex-start']}
 KIT_KEEP = ('flex', 'flex-grow', 'flex-shrink', 'flex-basis', 'min-width', 'max-width', 'width', 'order', 'opacity', 'display', 'text-align',
             'align-items', 'justify-content', 'gap', 'flex-direction', 'flex-wrap', 'position')
 
@@ -2889,6 +2891,7 @@ def _kit_btn(m):
             k = decl.split(':', 1)[0].strip()
             if k in KIT_KEEP and decl.strip():
                 keep.append(decl.strip())
+        keep += KIT_EXTRA.get(h.group(1) if h else '', [])
         if 'kt-card' in cls:
             keep += ['padding: 11px', 'font: inherit', 'color: inherit', 'cursor: pointer']   # the card's body padding (kt-cb); a button card takes the page's type, as kt-btn does
     tag = re.sub(r' class="[^"]*"', '', tag)
