@@ -30,7 +30,7 @@ function kitLayout(kit) {
     EL.push({ id: 'e' + n, n: n, r: r, c: c, reg: c === 0 ? 0 : 1 + 3 * Math.min(2, Math.floor(r / 3)) + (c <= 3 ? 0 : c <= 5 ? 1 : 2),   /* (2026-12-12) nine subregions, so the probe shows all nine */ st0: exc.indexOf(n) >= 0 ? 'excluded' : low.indexOf(n) >= 0 ? 'below' : 'analysed' }); } })();
   function stOf(S, e) { return (S.params.excluded || []).indexOf(e.id) >= 0 ? 'excluded' : e.st0; }
   function nSel(S) { return EL.filter(function (e) { return S.sel[e.id]; }).length; }
-  return {
+  var LAY = {
     id: 'kitdemo', name: 'Kit demo', section: 'demo', configPath: 'project/sbitool.json',
     // U4 / U6: the recordings come from the kit's illustrative project (gen_demo.py passes them); the model's name is the kit's
     topbar: { subject: { name: 'Recording', default: D.subjects[0].id, options: D.subjects }, items: [] },
@@ -166,4 +166,13 @@ function kitLayout(kit) {
     cards: [{ id: 'map', title: 'Map', explain: { plain: 'What the map of windows shows: the simulated density, and which intervals.', formal: 'The density is a kernel estimate over the simulated windows\u2019 scores.' }, rows: function () { return [{ more: 'cloud.sim' }, { more: 'hist.which' }]; } }],
     tourDo: { runLocal: function (k, c) { c._runGo(); } }, tourOk: { ran: function (S) { return 'summaries' in S.results; } }
   };
+  // (2026-12-13, risk test A) with data.asyncDemo, the steps "Summaries" and "Embedding" run through a FAKE asynchronous host:
+  // each waits asyncDemo.ms[step] in ten ticks reporting progress, honours cancel, and fails when asyncDemo.fail names it
+  if (D.asyncDemo) { var AD = D.asyncDemo;
+    LAY.steps.forEach(function (st) { if (!AD.ms[st.id]) return; var compute = st.compute;
+      st.run = function (ctx) { return new Promise(function (resolve, reject) { var k = 0, n = 10, timer = null, stop = false;
+        ctx.onCancel(function () { stop = true; if (timer) clearTimeout(timer); });
+        (function next() { if (stop) return; if (k === n) { if (AD.fail === st.id) reject({ name: 'The engine refused', line: 'the fake host was told to fail ' + st.id, what: 'A refusal from the host, as block 71 would send it.' }); else resolve(compute(ctx.params, D, ctx.results, ctx.example, ctx.subject)); return; }
+          ctx.progress(k / n, 'tick ' + k); k++; timer = setTimeout(next, AD.ms[st.id] / n); })(); }); }; }); }
+  return LAY;
 }

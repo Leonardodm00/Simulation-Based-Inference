@@ -15,3 +15,6 @@ data['subjects'] = kit_build.subject_options(['culture_01', 'culture_02'])
 tours = json.load(open(HERE + 'demo.tours.json', encoding='utf8'))
 props = {"preset": {"editor": "enum", "options": ["overview", "space", "single"], "default": "overview"}}
 print('written', kit_build.build('Kit demo', [HERE + 'demo_layout.js'], data, os.path.join(OUT, 'KitDemo.dc.html'), tours=tours, props=props))
+# (2026-12-13, risk test A) the same demo with "Summaries" and "Embedding" run through a fake asynchronous host
+data_async = dict(data, asyncDemo={'ms': {'summaries': 2400, 'embedding': 2400}, 'fail': None})
+print('written', kit_build.build('Kit demo, asynchronous steps', [HERE + 'demo_layout.js'], data_async, os.path.join(OUT, 'KitDemoAsync.dc.html'), tours=tours, props=props))

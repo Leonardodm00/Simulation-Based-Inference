@@ -51,7 +51,7 @@ _pSteps(p) { return p.step ? [p.step] : (p.feeds || []); }
 _cb(fn, args, fb, where) { try { var v = fn.apply(null, args); return v === undefined ? fb : v; } catch (e) { (this._cbErr = this._cbErr || []).push(where + ': ' + (e && e.message ? e.message : e)); return fb; } }
 _par(id) { return this._L().params.filter(function (q) { return q.id === id; })[0]; }
 _step(id) { return (this._L().steps || []).filter(function (q) { return q.id === id; })[0]; }
-_host() { var h = this._hostExtra || {}; return { timer: h.timer || { set: function (f, ms) { return setTimeout(f, ms); }, clear: function (i) { clearTimeout(i); } },
+_host() { var h = this._hostExtra || {}; return { now: h.now || function () { return Date.now(); }, timer: h.timer || { set: function (f, ms) { return setTimeout(f, ms); }, clear: function (i) { clearTimeout(i); } },
   raf: h.raf || (typeof requestAnimationFrame !== 'undefined' ? function (f) { return requestAnimationFrame(f); } : function (f) { return setTimeout(f, 16); }),
   caf: h.caf || (typeof cancelAnimationFrame !== 'undefined' ? function (i) { cancelAnimationFrame(i); } : function (i) { clearTimeout(i); }) }; }
 // what a layout may call (README.md, "The kit's API")
@@ -130,20 +130,46 @@ _runGo() {
   if (!list.length || probs.some(function (q) { return q.severity === 'refuse'; })) return;
   if (this._route() === 'hpc') { this.setState({ rp: true, pop: null }); return; }
   var self = this, steps = list.map(function (id) { var st = self._step(id); return { id: id, ms: st.ms || 1400 }; });
-  this._runSubj = this._skey(); this.setState({ running: { steps: list, i: 0, frac: 0 }, pop: null }, function () { self._tick(steps, 0, 0); }); this._scrollRunCard();
+  this._runSubj = this._skey(); this.setState({ running: { steps: list, i: 0, frac: 0 }, pop: null, runFail: this._failKeep(list) }, function () { self._tick(steps, 0, 0); }); this._scrollRunCard();
 }
 _tick(steps, i, frac) { var self = this, H = this._host(), dt = 80;
-  if (i >= steps.length) { this.setState({ running: null, runEnded: (this._st().runEnded || 0) + 1, lastRun: steps.map(function (q) { return q.id; }), lastTotal: steps.reduce(function (a, q) { return a + q.ms / 1000; }, 0) }); return; }
+  if (i >= steps.length) { this.setState({ running: null, runEnded: (this._st().runEnded || 0) + 1, lastRun: steps.map(function (q) { return q.id; }), lastTotal: this._runTotal(steps) }); return; }
+  if (frac === 0 && this._step(steps[i].id).run) { this._runAsync(steps, i); return; }   /* an asynchronous step (2026-12-13, risk test A) */
   frac += dt / steps[i].ms;
   if (frac >= 1) { this._compute(steps[i].id, 'local', this._runSubj); var du = Object.assign({}, this._st().stepDur || {}); du[steps[i].id] = steps[i].ms / 1000; this.setState({ stepDur: du }); i++; frac = 0; }
   var patch = { running: i < steps.length ? { steps: steps.map(function (q) { return q.id; }), i: i, frac: frac } : null };
-  if (i >= steps.length) { patch.runEnded = (this._st().runEnded || 0) + 1; patch.lastRun = steps.map(function (q) { return q.id; }); patch.lastTotal = steps.reduce(function (a, q) { return a + q.ms / 1000; }, 0); }
+  if (i >= steps.length) { patch.runEnded = (this._st().runEnded || 0) + 1; patch.lastRun = steps.map(function (q) { return q.id; }); patch.lastTotal = this._runTotal(steps); }
   this.setState(patch);
   if (i < steps.length) this._tm = H.timer.set(function () { self._tick(steps, i, frac); }, dt); }
-_compute(sid, route, subj) { var k = subj || this._skey(), allR = Object.assign({}, this._resLatest || this._st().results || {}), allW = Object.assign({}, this._ranLatest || this._st().ranWith || {});
+// ------------------------------------------------------------------ an asynchronous step (2026-12-13, risk test A for block 96)
+// A step may declare run(ctx) returning a promise (or a value). ctx = {step, params (a copy, as at the step's start), data,
+// results (this subject's results so far), subject, example, progress(frac, note), onCancel(fn)}. Resolve with the step's
+// result (stored as compute's would be); reject with an Error or {name, line, what}: the step is Failed with that problem and
+// the run stops (later steps do not start). The parameters are recorded as they were at the START, so a change during the run
+// leaves the step Stale after it. While such a step runs the Run card shows Cancel; a second Run is refused until the run ends.
+// Steps without run are simulated exactly as before.
+_runTotal(steps) { var self = this, du = this._st().stepDur || {}; return steps.reduce(function (a, q) { return a + (self._step(q.id).run ? du[q.id] || 0 : q.ms / 1000); }, 0); }   // a step that ran asynchronously counts its measured time
+_failKeep(list) { var F = Object.assign({}, this._st().runFail || {}); list.forEach(function (id) { delete F[id]; }); return F; }
+_runAsync(steps, i) { var self = this, H = this._host(), id = steps[i].id, st = this._step(id), ids = steps.map(function (q) { return q.id; }), subj = this._runSubj;
+  var tok = this._runTok = (this._runTok || 0) + 1, t0 = H.now(), P = Object.assign({}, this._params()), snap = {}, cancels = this._runCancels = [];
+  this._stepParams(id).forEach(function (p) { snap[p] = P[p]; });
+  this._asyncOn = true;   // also kept outside the state: a runtime that batches setState may apply the run's first patch after this one
+  this.setState({ running: { steps: ids, i: i, frac: 0, async: true, elapsed: 0, note: '' } });
+  var allR = this._resLatest || this._st().results || {}, ctx = { step: id, params: P, data: KIT_DATA, results: Object.assign({}, allR[subj] || {}), subject: subj === '_' ? null : subj, example: this._ex(),
+    progress: function (f, note) { if (tok !== self._runTok) return; var r = self._running(); if (r) self.setState({ running: Object.assign({}, r, { async: true, frac: Math.max(0, Math.min(1, +f || 0)), note: note || '', elapsed: (H.now() - t0) / 1000 }) }); },
+    onCancel: function (fn) { cancels.push(fn); } }, pr;
+  try { pr = Promise.resolve(st.run(ctx)); } catch (e) { pr = Promise.reject(e); }
+  pr.then(function (v) { if (tok !== self._runTok) return; self._asyncOn = false; self._compute(id, 'local', subj, { value: v, snap: snap }); var du = Object.assign({}, self._st().stepDur || {}); du[id] = (H.now() - t0) / 1000; self.setState({ stepDur: du }); self._tick(steps, i + 1, 0); },
+    function (e) { if (tok !== self._runTok) return; self._asyncOn = false; var F = Object.assign({}, self._st().runFail || {}); F[id] = self._failOf(e); self.setState({ running: null, runFail: F, runEnded: (self._st().runEnded || 0) + 1, lastRun: ids.slice(), lastTotal: null }); }); }
+_failOf(e) { var o = e && typeof e === 'object' ? e : { message: String(e) }; return { name: o.name && o.name !== 'Error' ? o.name : 'The step failed', line: o.line || o.message || '', what: o.what || o.message || '' }; }
+// Cancel: the running asynchronous step is abandoned (its host is told through onCancel), nothing of it is recorded; the steps
+// finished before it stay done; the run ends
+_runCancel() { var r = this._running(); if (!r || !(r.async || this._asyncOn)) return; this._asyncOn = false; this._runTok = (this._runTok || 0) + 1; (this._runCancels || []).forEach(function (f) { try { f(); } catch (e) {} });
+  this.setState({ running: null, runEnded: (this._st().runEnded || 0) + 1, lastRun: r.steps.slice(), lastTotal: null, runCancelled: r.steps[r.i] }); }
+_compute(sid, route, subj, given) { var k = subj || this._skey(), allR = Object.assign({}, this._resLatest || this._st().results || {}), allW = Object.assign({}, this._ranLatest || this._st().ranWith || {});
   var st = this._step(sid), P = this._params(), res = Object.assign({}, allR[k] || {}), W = Object.assign({}, allW[k] || {}), snap = {};
-  this._stepParams(sid).forEach(function (p) { snap[p] = P[p]; });
-  res[sid] = st.compute ? st.compute(P, KIT_DATA, res, this._ex(), k === '_' ? null : k) : true; W[sid] = { params: snap, at: (this._clock = (this._clock || 0) + 1), route: route, ex: this._ex() };
+  if (given) snap = given.snap; else this._stepParams(sid).forEach(function (p) { snap[p] = P[p]; });
+  res[sid] = given ? given.value : st.compute ? st.compute(P, KIT_DATA, res, this._ex(), k === '_' ? null : k) : true; W[sid] = { params: snap, at: (this._clock = (this._clock || 0) + 1), route: route, ex: this._ex() };
   allR[k] = res; allW[k] = W; this._resLatest = allR; this._ranLatest = allW;
   this.setState({ results: allR, ranWith: allW }); }
 _loadResults() { var self = this, list = this._runList(); list.forEach(function (id) { self._compute(id, 'hpc'); }); this.setState({ lastRun: list.slice(), lastTotal: null }); this.setState({ rp: false }); }
@@ -281,6 +307,7 @@ _status(pid) { var p0 = this._P(pid); if (!p0.step && (p0.feeds || []).length) r
   function avail() { if (!st) return p.availText || 'Computed here from the loaded data.'; var w = W[p.step]; if (!w) return st.route === 'hpc' ? 'Computed on the HPC: needs ' + (st.needsWhat || 'the cluster') + '.' : 'Computed here or on the HPC, by the run step \u201c' + st.name + '\u201d.';
     return w.route === 'hpc' ? 'Loaded from the cluster\u2019s results.' : 'Computed here.'; }
   if (run && p.step && run.steps.indexOf(p.step) >= run.i) return { kind: 'computing', reason: 'Computing: the run step \u201c' + st.name + '\u201d.', avail: avail() };
+  var fl = p.step && (this._st().runFail || {})[p.step]; if (fl) return { kind: 'failed', reason: 'Failed: ' + fl.name + (fl.line ? ': ' + fl.line : '') + '. ' + (fl.what && fl.what !== fl.line ? fl.what + ' ' : '') + 'Run again once it is fixed.', avail: avail() };
   if (st && !(p.step in R)) { if (st.route === 'hpc' && route === 'local') return { kind: 'needs', reason: 'Needs ' + (st.needsWhat || 'the HPC') + ': the step \u201c' + st.name + '\u201d runs on the HPC only. Choose the HPC route, run the job there, then load the results.', avail: avail() };
     return { kind: 'notrun', reason: 'Not run yet. The run step \u201c' + st.name + '\u201d computes it' + ((st.needs || []).length ? ', after ' + st.needs.map(function (n) { return '\u201c' + self._step(n).name + '\u201d'; }).join(' and ') : '') + '.', avail: avail() }; }
   if (st && this._stale(p.step)) { var ch = this._staleParams(p.step).map(function (q) { return self._par(q).name; }); return { kind: 'stale', reason: 'Stale: ' + (ch.length ? ch.join(', ') + (ch.length > 1 ? ' have' : ' has') + ' changed' : 'an earlier step or the example has changed') + ' since the run. Run again to update it; nothing is recomputed until then.', avail: avail() }; }
@@ -596,7 +623,7 @@ renderVals() {
   // the right menu
   var probs = this._problems(), refuse = probs.filter(function (q) { return q.severity === 'refuse'; }).length, list = this._runList();
   var routes = [['local', 'This computer'], ['hpc', 'The HPC']].map(function (r) { var on = route === r[0]; return { tour: 'route-' + r[0], tourP: 'rp-route-' + r[0], label: r[1], on: on ? 'true' : 'false', pick: function () { self.setState({ route: r[0], runSel: null }); } }; });
-  var runDis = !!run || !list.length || refuse > 0, runTitle = run ? 'Computing' : refuse ? 'A problem prevents the run: see Problems' : !list.length ? 'Nothing to run: every chosen step is done' : route === 'hpc' ? 'Shows the job to run on the HPC' : 'Runs ' + list.length + (list.length > 1 ? ' steps' : ' step') + ' on this computer';
+  var runDis = !!run || !list.length || refuse > 0, runTitle = run ? (run.async ? 'A run is in progress: cancel it to start another' : 'Computing') : refuse ? 'A problem prevents the run: see Problems' : !list.length ? 'Nothing to run: every chosen step is done' : route === 'hpc' ? 'Shows the job to run on the HPC' : 'Runs ' + list.length + (list.length > 1 ? ' steps' : ' step') + ' on this computer';
   var progPct = run ? Math.round(100 * (run.i + run.frac) / run.steps.length) : 0;
   var RS = this._runSel(), rpSteps = this._steps().map(function (st) { var on = RS.chosen[st.id], forced = RS.forced[st.id], done = self._done(st.id), stale = st.id in self._results() && self._stale(st.id), hpcOnly = st.route === 'hpc' && route === 'local';
     var dependents = self._steps().filter(function (o) { return RS.chosen[o.id] && o.id !== st.id && self._needsAll(o.id).indexOf(st.id) >= 0 && !done; });
@@ -656,7 +683,7 @@ renderVals() {
     rmFold: function () { self.setState({ rmFold: true }); }, rmUnfold: function () { self.setState({ rmFold: false, page: null }); },
     runCardH: cardH.run ? cardH.run + 'px' : 'auto', cs0: this._cardSplit('run', 'Height of the Run card'), lcards: lcards, viewCardH: 'auto',
     routes: routes, runDis: runDis, againDis: !!run || !this._steps().length, runAllAgain: function () { self._runAllAgain(); },
- runTitle: runTitle, runLabel: 'Run', runGo: function () { self._runGo(); }, stepsLabel: list.length ? list.length + ' of ' + this._steps().length + ' to run' : nDone === this._steps().length ? 'all ' + nDone + ' done' : 'nothing to run',
+ runTitle: runTitle, cancelOn: !!(run && (run.async || this._asyncOn)), runCancel: function () { self._runCancel(); }, runLabel: 'Run', runGo: function () { self._runGo(); }, stepsLabel: list.length ? list.length + ' of ' + this._steps().length + ' to run' : nDone === this._steps().length ? 'all ' + nDone + ' done' : 'nothing to run',
     rpOn: !!s.rp, rpToggle: function () { self.setState({ rp: !s.rp, pop: null, rmFold: false }); }, progOn: !!run, progPct: progPct, progLabel: run ? 'Computing' : '',
     probOn: probs.length > 0, probLabel: kitProblemsHead(probs).label, probOpen: function () { self.setState({ rp: true, probOpen: probs[0].id }); self._refocus('#problems button'); },
     vPanels: vPanels, exOn: !!L.example, exName: L.example ? L.example.name : '', exOpts: L.example ? L.example.options.map(function (o) { return { tour: 'example-' + o.id, label: o.label, on: self._ex() === o.id ? 'true' : 'false', pick: function () { self.setState({ ex: o.id }); } }; }) : [],
@@ -830,13 +857,14 @@ _stepperSteps() { var s = this._st(), run = this._running(), RS = this._runSel()
   var ids = run ? run.steps : this._steps().filter(function (st) { var ex = s.runSel && s.runSel[st.id] !== undefined; return RS.chosen[st.id] || (!ex && last.indexOf(st.id) >= 0); }).map(function (st) { return st.id; });
   return ids.map(function (id, i) { var st = self._step(id), state, reason = '', hover = '';
     if (run) state = i < run.i ? 'done' : i === run.i ? 'running' : 'waiting';
+    else if ((s.runFail || {})[id]) { state = 'failed'; reason = s.runFail[id].name + ': ' + s.runFail[id].line; }
     else { var pr = probs.filter(function (q) { return q.cause && self._stepParams(id).indexOf(q.cause) >= 0; })[0];
       if (pr) { state = 'blocked'; reason = pr.name + ': ' + (pr.line || ''); }
       else if (id in R) state = self._stale(id) ? 'stale' : 'done'; else state = 'notrun';
       if (route === 'hpc') hover = id in R && W[id] && W[id].route === 'hpc' ? (state === 'stale' ? 'loaded back, then a parameter changed' : 'loaded back') : state === 'blocked' ? 'blocked' : 'job written, not submitted'; }
     var g = st.group && G[st.group];
     return { id: id, name: st.name, short: st.short, group: st.group || null, groupName: g ? g.name : st.group, links: g ? (g.links || []) : [], state: state, reason: reason, hover: hover,
-      elapsed: state === 'running' ? run.frac * (st.ms || 1400) / 1000 : -1, duration: dur[id] !== undefined ? dur[id] : -1 }; }); }
+      elapsed: state === 'running' ? (run.async ? run.elapsed || 0 : run.frac * (st.ms || 1400) / 1000) : -1, duration: dur[id] !== undefined ? dur[id] : -1 }; }); }
 _stepperVals() { var self = this, s = this._st(), steps = this._stepperSteps(), M = kitStepperModel(steps, { total: this._running() ? -1 : (s.lastTotal >= 0 ? s.lastTotal : -1) }), L = this._L();
   var rows = M.rows.map(function (r) { if (r.isGroup) return { isGroup: true, isStep: false, tour: 'stg-' + r.id.slice(2), name: r.name, links: r.links.map(function (l) { return { label: l.label, href: l.href, tour: 'stlink-' + r.id.slice(2) }; }), cls: '', aria: '', time: '', pick: function () {} };
     return { running: r.state === 'running', notRunning: r.state !== 'running', setSpin: self._spRef('stdot-' + r.id), isGroup: false, isStep: true, tour: 'stp-' + r.id, name: r.name, links: [], cls: r.cls, aria: r.aria, time: r.time, pick: function () { self.setState({ rp: true, pop: null, rmFold: false }); self._refocus('[data-tour="step-' + r.id + '"]'); } }; });
@@ -848,7 +876,7 @@ _runAllAgain() { var self = this, sel = {}, local = this._route() === 'local'; t
   var R = Object.assign({}, this._resLatest || this._st().results || {}), k = this._skey(), W = Object.assign({}, this._ranLatest || this._st().ranWith || {}); this.setState({ runSel: sel }, function () { self._runGoAll(); }); }
 _runGoAll() { if (this._route() === 'hpc') { this.setState({ rp: true }); return; } var self = this, list = this._steps().filter(function (st) { return self._runSel().chosen[st.id]; }).map(function (st) { return st.id; });
   if (!list.length || this._running()) return; var steps = list.map(function (id) { var st = self._step(id); return { id: id, ms: st.ms || 1400 }; });
-  this._runSubj = this._skey(); this.setState({ running: { steps: list, i: 0, frac: 0 }, pop: null }, function () { self._tick(steps, 0, 0); }); this._scrollRunCard(); }
+  this._runSubj = this._skey(); this.setState({ running: { steps: list, i: 0, frac: 0 }, pop: null, runFail: this._failKeep(list) }, function () { self._tick(steps, 0, 0); }); this._scrollRunCard(); }
 // the eye goes to the stepper when Run is clicked: the Run card scrolls into view
 _scrollRunCard() { if (this._root && this._root.querySelector) { var card = this._root.querySelector('[data-tour="card-run"]'); if (card && card.scrollIntoView) { try { card.scrollIntoView({ block: 'nearest' }); } catch (e) {} } } }
 // ------------------------------------------------------------------ added 2026-12-02 (6): D-246 2a
