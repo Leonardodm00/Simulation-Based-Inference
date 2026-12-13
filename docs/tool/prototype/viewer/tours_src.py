@@ -558,12 +558,7 @@ TOURS.append(tour("settings", "Settings",
       "Two light palettes, Forest and Teal, and two dark ones, Rose and Olive.",
       "Text pairs are at least 4.5:1 in every palette.",
       "Choose a palette.", "nextPal", "palChanged"),
-    old("settings", "The opening logo"),
-    S("settings-opening", "The opening's waves",
-      "The opening draws the logo over waves: in full colour, or paler.",
-      "The choice is kept for the next opening; Play the opening logo again shows it now.",
-      "The two variants differ in the waves' colour only (A full colour, B paler).",
-      "Both are built for you to choose between."),
+    # D-280: the Front page section is removed from the settings (the opening logo again, the opening's variants)
     S("settings-menu", "Close the settings",
       "Press Settings again, or Escape, or click outside the menu.",
       "The focus returns to the gear.",
@@ -581,7 +576,8 @@ for st in t["steps"]:
         st["action"], st["expect"] = "layRun", "layRun"
         st["text"]["guided"] = "Choose Run on the left."
 t["about"] = "The layouts editor: what each step shows and in which order."
-TOURS.append(t)
+# D-280: the editor is no longer reached from the settings (its item is removed): its tour is not offered
+# TOURS.append(t)
 
 import re
 

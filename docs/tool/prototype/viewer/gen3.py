@@ -1207,10 +1207,9 @@ _seqPoints() { const cv = this._lcv, bg = this._bgEl; if (!cv || !bg || !cv.getB
   return { pts: out, cx: r.left - b.left + S / 2, cy: r.top - b.top + S / 2, S }; }
 // the background's sequence: the logo's region quiet (and under the word), the absorption, the sharp stage then the rack
 _seqMount() { const h = this._bg; if (!h || !this._lcv || (this.state || {}).entered) return; const P = this._seqPoints(); if (!P) return;
-  const q = [Waves.logoQuiet(P.cx, P.cy, P.S, P.pts.length)];
-  if (this._word && this._word.getBoundingClientRect) { const r = this._word.getBoundingClientRect(), bb = this._bgEl.getBoundingClientRect();
-    q.push({ x: r.left - bb.left + r.width / 2, y: r.top - bb.top + r.height / 2, r: r.width * 0.55 }); }
-  h.setQuiet(q); h.absorb(P.pts, { start: SEQ.T_ABS });
+  // D-280: the logo plays plain on the page's ground (the waves hidden, no quiet zone); its last form's points then
+  // rearrange INTO the waves' pattern (the module's assembly), the rest of the pattern fading in around them
+  h.setQuiet([]); h.absorb(P.pts, { start: SEQ.T_ABS, assemble: true });
   const pl = h.plan(); this._tPage = pl.end - SEQ.PAGE_LEAD; this._tDone = this._tPage + SEQ.PAGE_IN;
   const pal = (Waves.palettes || {})[this._palNow || 'forest'] || {}, f = Waves.focusFor(!pal.dark, (this._bgEl && this._bgEl.clientWidth) || 1440);
   h.setFocus({ blur: 0, veil: 0 }, 0, -1e9); h.setFocus(f, SEQ.FOCUS_MS, this._tPage); }
@@ -2279,9 +2278,7 @@ const out = {
   splashOn: !s.entered, skipVis: s.seqPage ? 'hidden' : 'visible', appOn: !!(s.entered || s.seqPage), pageO: s.entered ? 1 : (s.pageU || 0), pagePE: s.entered || (s.pageU || 0) > 0.5 ? 'auto' : 'none',
   setLogo: this._setLogoFn(), setWord: this._setWordFn(), skip: (ev) => { if (ev && ev.stopPropagation) ev.stopPropagation(); this._enter(); },
   kitCommit: KIT_COMMIT_V, setKitBar: this._setKitBarFn(), setKitTours: this._setKitToursFn(),
-  replay: () => this._replay(), wvar: s.wvar === 'B' ? 'B' : 'A',
-  wvars: [['A', 'Full colour'], ['B', 'Paler']].map((q) => ({ label: q[1], id: 'settings-opening-' + q[0], checked: (s.wvar === 'B' ? 'B' : 'A') === q[0] ? 'true' : 'false', chk: (s.wvar === 'B' ? 'B' : 'A') === q[0] ? 1 : 0,
-    pick: () => this.setState({ wvar: q[0] }) })),
+  replay: () => this._replay(),
   // the explanations (shared/explain_rt.js explainFor at the current layer) in the inspector
   ex: this._exAll(), exOn: !!s.ex, exX: s.ex ? '0%' : '108%', exVis: s.ex ? 'visible' : 'hidden', exO: s.ex ? 1 : 0, exHidden: s.ex ? 'false' : 'true', closeEx: () => this.setState({ ex: null }),
   exName: exv.name, exNameSegs: this._segs(exv.name), exNamePlain: this._plain(exv.name), exUnit: exv.unit ? 'unit: ' + exv.unit : '', exLayer: layer.charAt(0).toUpperCase() + layer.slice(1) + ' level of detail',
@@ -2603,12 +2600,12 @@ _tourLoop() { if (this._tlRaf || typeof window === 'undefined' || !window.reques
 // reduced motion and while the page is hidden); it pauses while a window covers the page whole (a dialog, the layouts editor)
 _bgFn() { if (!this._bgF) this._bgF = (el) => { if (el === this._bgEl) return; if (this._bg) { this._bg.destroy(); this._bg = null; } if (this._bgEl) this._bgEl.__waves = null;
     this._bgEl = el || null; this._bgPaused = false;
-    if (el) { const st = this._bgState(); this._bg = Waves.mount(el, { palette: st.palette, ground: 'page', version: st.version, motion: st.motion, clock: () => this._seqS() });
+    if (el) { const st = this._bgState(); this._bg = Waves.mount(el, { palette: st.palette, ground: 'page', version: st.version, motion: st.motion, clock: () => this._seqS(), hidden: !(this.state || {}).entered });
       if (!(this.state || {}).entered) { this._seqMount(); } else this._bg.setFocus(Waves.focusFor(!((Waves.palettes || {})[st.palette] || {}).dark, el.clientWidth || 1440), 0, -1e9);
       if (st.covered) { this._bg.pause(true); this._bgPaused = true; } el.__waves = this._bg; this._bgPrev = st;
       if (!this._bgOn && typeof window !== 'undefined' && window.addEventListener) { this._bgOn = true; this._bgResize = () => { if (this._bg) { this._bg.resize(); if (!(this.state || {}).entered) { this._tPage = null; this._seqMount(); } } }; window.addEventListener('resize', this._bgResize); } } };
   return this._bgF; }
-_bgState() { const s = this.state || {}; return { palette: this._palNow || s.pal || this.props.palette || 'forest', version: s.wvar === 'B' ? 'B' : 'A', motion: s.motion !== false, covered: !!(s.dlg || s.layoutOpen) }; }
+_bgState() { const s = this.state || {}; return { palette: this._palNow || s.pal || this.props.palette || 'forest', version: 'A', motion: s.motion !== false, covered: !!(s.dlg || s.layoutOpen) }; }
 _bgOff() { this._seqStop(); if (this._bg) { this._bg.destroy(); this._bg = null; } if (this._bgEl) this._bgEl.__waves = null; this._bgEl = null;
   if (this._bgOn && typeof window !== 'undefined' && window.removeEventListener) window.removeEventListener('resize', this._bgResize); this._bgOn = false; }
 _bgSync() { if (!this._bg) return; const st = this._bgState(), o = this._bgPrev || {}; this._bgPrev = st;
@@ -2634,9 +2631,7 @@ _setKitBarFn() { if (!this._kbF) this._kbF = (el) => { if (!el || el === this._k
   const bar = kitTopbar(el, { name: 'sbitool', viewer: false, layouts: '', layer: set().layer, settings: { value: set(),
     onChange: (k, v) => { if (k === 'layer') this.setState({ layer: v }); else if (k === 'explain') this.setState({ xp: !!v }); else if (k === 'motion') this.setState({ motion: !!v });
       else if (k === 'palette') this.setState({ pal: v }); },
-    page: { title: 'Front page', items: [{ id: 'opening-logo', label: 'Play the opening logo again', onClick: () => V().replay() },
-      { id: 'opening-paler', label: 'Opening: Paler', on: S().wvar === 'B', onClick: (it) => this.setState({ wvar: it.on ? 'A' : 'B' }) },
-      { id: 'layouts-edit', label: 'Edit the layouts of the steps', onClick: () => V().openLayout() }] } } });
+    } });   // D-280: no section of the page's own (the Front page items are removed)
   const lay = bar.querySelector('#layouts-open'), mk = (label, o) => { const b = kitButton(doc, label, o); bar.insertBefore(b, lay); return b; };
   this._kb = { bar, pj: mk(V().projName, { kind: 'quiet', id: 'project-open', tour: 'project-open', onClick: (e) => V().togglePj(e) }),
     src: (() => { const sp = doc.createElement('span'); sp.className = 'kt-subj'; sp.setAttribute('data-tour', 'header-source'); sp.appendChild(doc.createElement('span')); bar.insertBefore(sp, lay); return sp; })(),
@@ -2819,7 +2814,7 @@ def frames():
 
 
 # D-250 (V19, U14): the kit look. With KIT_LOOK the same sources give Main-Kit.dc.html: the top bar is the kit's (kitTopbar,
-# with kitSettingsMenu and this page's section "Front page"), the page's own controls in it are kitButtons wired to the same
+# with kitSettingsMenu; no section of the page's own since D-280), the page's own controls in it are kitButtons wired to the same
 # handlers and carrying the same ids and tour targets, the root carries the kit's tokens and data-kit; the flow, circles,
 # substep dots and the windows' content are the same markup in both frames
 KIT_LOOK = False
@@ -2841,7 +2836,7 @@ KIT_SWAPS = [
      lambda m: m.group(1) + ' class="kt-ib" style="background: var(--surface)">' + KIT_INFO_ICON + '<', 2),
     # a menu's row: the kit's menu item (kt-seti)
     (re.compile(r'class="ib" style="min-height: 44px; width: 100%; padding: 0 4px; background: transparent; border: none; cursor: pointer; text-align: left; font-family: [^;]*; '
-                r'font-size: 14px; color: var\(--ink\); display: flex; align-items: center; gap: 12px[^"]*"'), lambda m: 'class="kt-seti"', 21),
+                r'font-size: 14px; color: var\(--ink\); display: flex; align-items: center; gap: 12px[^"]*"'), lambda m: 'class="kt-seti"', 18),   # D-280: the Front page section's three rows are gone
     # the cluster route's problems: kitProblems' markup (Problems n, each "cannot be written" with its line)
     (re.compile(r'<div data-tour="cl-problem" role="alert" style="[^"]*"><sc-for list="\{\{ clProbs \}\}" as="cp" hint-placeholder-count="1"><p style="[^"]*">\{\{ cp\.t \}\}</p></sc-for></div>'),
      lambda m: ('<div data-tour="cl-problem" role="alert" class="kt-problems"><p class="kt-dl">{{ clProbHead }}</p><sc-for list="{{ clProbs }}" as="cp" hint-placeholder-count="1">'
@@ -3120,13 +3115,8 @@ def interactive(pal):
             '<button type="button" role="radio" id="{{ p.id }}" aria-checked="{{ p.checked }}" onClick="{{ p.pick }}" aria-label="Palette {{ p.label }}" class="ib" style="' + rowbtn + '; border-radius: 22px">'
             + '<svg aria-hidden="true" viewBox="0 0 12 12" style="flex: none; width: 14px; height: 14px; margin-left: 12px; display: block; opacity: {{ p.chk }}"><path d="M2.5 6.4l2.3 2.3 4.7-5.2" fill="none" stroke="var(--accent)" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>' + '<span class="dot" style="flex: none; width: 18px; height: 18px; border-radius: 50%; background: {{ p.bg }}; box-shadow: {{ p.ring }}"></span>'
             '<span style="flex: 1 1 auto">{{ p.label }}</span></button></sc-for></div>'
-            # D-246 (U3): the page's own extras, ONE last section named after the page; "Data shown" has moved to the project menu
-            + '<div style="height: 1px; margin: 6px 10px; background: var(--line)"></div>' + mlabel("Front page")
-            + '<div role="radiogroup" aria-label="The opening\u2019s waves" data-tour="settings-opening" style="display: flex; flex-direction: column"><sc-for list="{{ wvars }}" as="wv" hint-placeholder-count="2">'
-            '<button type="button" role="radio" id="{{ wv.id }}" aria-checked="{{ wv.checked }}" onClick="{{ wv.pick }}" class="ib" style="' + rowbtn + '; border-radius: 22px">'
-            + '<svg aria-hidden="true" viewBox="0 0 12 12" style="flex: none; width: 14px; height: 14px; margin-left: 12px; display: block; opacity: {{ wv.chk }}"><path d="M2.5 6.4l2.3 2.3 4.7-5.2" fill="none" stroke="var(--accent)" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>' + '<span style="flex: 1 1 auto">Opening: {{ wv.label }}</span></button></sc-for></div>'
-            + '<button type="button" data-tour="menu-layouts" onClick="{{ openLayout }}" class="ib" style="' + rowbtn + '; border-radius: 22px; padding-left: 14px">Edit the layouts of the steps</button>'
-            + '<button type="button" data-tour="menu-logo" onClick="{{ replay }}" class="ib" style="' + rowbtn + '; border-radius: 22px; padding-left: 14px">Play the opening logo again</button>'
+            # D-280 (the user, 2026-12-13): the Front page section and its three items (the opening logo again, the opening's
+            # paler variant, the layouts editor) are removed; the menu ends with the palette
             + '</div></sc-if>')
 
     # the workflows' menu (D-236, V6.1): the title, every workflow with its steps (one selected), then the layouts the

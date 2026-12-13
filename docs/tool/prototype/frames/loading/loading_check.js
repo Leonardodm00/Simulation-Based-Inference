@@ -88,6 +88,56 @@ for (const [w, h] of sizes) {
     info('the logo\'s region takes ' + d0.toFixed(0) + ' dots of opacity before, ' + d1.toFixed(3) + ' after'); ok(d1 === 0, 'the quiet region is closed at the end'); }
 }
 
+// ------------------------------------------------------------------ G. the assembly (D-280): the logo's points become the wave
+for (const [w, h] of sizes) {
+  console.log('G. ' + w + ' x ' + h + ': the assembly (no waves before; the points rearrange into the pattern)');
+  const L = demoPoints(w, h, 'rose', false), D = W.init(W.gridOf(w, h)), T = W.colourTable(PAL.palettes.rose, 'dark', 'A', 'rose').colours;
+  const t1 = Date.now(), plan = W.planAssemble(L.pts, 12.2, { D, w, h, quiet: [], fade: 0 }, false), ms = Date.now() - t1, N = plan.N;
+  const st = (ts) => { const ab = W.absorbAt(plan, ts); ab.D_cs = D.cs; return { ab, s: W.state(D, ts, w, h, null, 0, null, ab) }; };
+  ok(plan.assemble && N === 512 && new Set(Array.from(plan.dot)).size === N, 'one-to-one: ' + N + ' points onto distinct dots (plan ' + ms + ' ms, ' + (plan.end - plan.start).toFixed(2) + ' s)');
+  ok(plan.end - plan.start >= 2.5 && plan.end - plan.start <= 5, 'the assembly lasts ' + (plan.end - plan.start).toFixed(2) + ' s (2.5 to 5)');
+  { const s0 = W.state(D, 5, w, h, null, 0, null, null, true); let any = 0; for (let n = 0; n < D.N; n++) if (s0.a[n] > 0) any++;
+    const a = st(12.2 - 1e-6).s; let bef = 0; for (let n = 0; n < D.N; n++) if (a.a[n] > 0) bef++;
+    ok(any === 0 && bef === 0, 'no dot of the waves is drawn before the points leave (hidden: ' + any + ', planned, before the start: ' + bef + ')'); }
+  { const a = st(12.2 + WV.ABSORB.T_ASSIGN).s, xs = Array.from(plan.dot).map((n) => a.x[n]), ys = Array.from(plan.dot).map((n) => a.y[n]);
+    const bw = Math.max(...xs) - Math.min(...xs), bh = Math.max(...ys) - Math.min(...ys);
+    ok(bw > 0.6 * w && bh > 0.4 * h, 'the points land over the whole wave, not where the logo was (their landings span ' + Math.round(bw) + ' x ' + Math.round(bh) + ' px)'); }
+  { const a = st(12.2), pts = W.pointsAt(a.ab, a.s, T); let d = 0; pts.forEach((p) => { d = Math.max(d, Math.hypot(p.x - L.pts[p.i].x, p.y - L.pts[p.i].y)); });
+    ok(pts.length === N && d < 1e-9, 'at the start every point is where the logo drew it'); }
+  { let dp = 0, dr = 0, dc = 0, da = 0, n0 = 0;
+    for (let i = 0; i < N; i += 7) { const tl = plan.t0[i] + plan.du[i], a = st(tl - 1e-4), b = st(tl + 1e-4), n = plan.dot[i];
+      const p = W.pointsAt(a.ab, a.s, T).find((q) => q.i === i); if (!p) continue; n0++;
+      dp = Math.max(dp, Math.hypot(p.x - a.s.x[n], p.y - a.s.y[n])); dr = Math.max(dr, Math.abs(p.r - a.s.r[n]));
+      const c = W.hexRgb(T[D.cs[n]]); dc = Math.max(dc, Math.abs(p.rgb[0] - c[0]), Math.abs(p.rgb[1] - c[1]), Math.abs(p.rgb[2] - c[2]));
+      da = Math.max(da, Math.abs(p.alpha - b.s.a[n]), Math.abs(a.s.a[n])); }
+    ok(n0 > 60 && dp < 0.05 && dr < 0.01 && dc < 0.5 && da < 0.01, 'at landing (' + n0 + ' points) a point becomes its dot: position ' + dp.toFixed(3) + ' px, size ' + dr.toFixed(4) + ', colour ' + dc.toFixed(2) + ', opacity ' + da.toFixed(4)); }
+  { let lost = 0; for (let ts = 12.2; ts < plan.end + 0.2; ts += 0.1) { const a = st(ts), fl = {}; W.pointsAt(a.ab, a.s, T).forEach((q) => { fl[q.i] = q.alpha; });
+      for (let i = 0; i < N; i++) if (!(fl[i] > 0) && !(a.s.a[plan.dot[i]] > 0)) lost++; }
+    ok(lost === 0, 'no point of the logo disappears: at every instant each is drawn, flying or as its dot (' + lost + ' misses)'); }
+  { let dmax = 0; for (const ts of [plan.end + 0.001, plan.end + 3, plan.end + 60]) { const a = st(ts).s, b = W.state(D, ts, w, h, null, 0, null, null);
+      for (let n = 0; n < D.N; n++) dmax = Math.max(dmax, Math.abs(a.a[n] - b.a[n]), Math.abs(a.x[n] - b.x[n])); }
+    ok(dmax === 0, 'at the end the whole pattern stands: every dot equals the wave alone (max diff ' + dmax + ')'); }
+  if (w === 1440) { let jump = 0, at = 0;
+    for (let ts = 12.1; ts < plan.end + 0.3; ts += 1 / 30) { const a = st(ts), b = st(ts + 1 / 30), ma = {}, mb = {};
+      const logoA = (tt, m) => { if (tt < plan.start) L.pts.forEach((p, i) => { m[plan.dot[i]] = p.alpha; }); };
+      logoA(ts, ma); logoA(ts + 1 / 30, mb);
+      W.pointsAt(a.ab, a.s, T).forEach((q) => { ma[plan.dot[q.i]] = 0; }); W.pointsAt(b.ab, b.s, T).forEach((q) => { mb[plan.dot[q.i]] = 0; });
+      for (let n = 0; n < D.N; n++) { if (plan.dot2pt[n] >= 0 || b.s.x[n] < 0 || b.s.x[n] > w || b.s.y[n] < 0 || b.s.y[n] > h) continue;
+        const d = Math.abs(b.s.a[n] - a.s.a[n]); if (d > jump) { jump = d; at = ts; } } }
+    ok(jump < 0.12, 'the other dots fade in smoothly around the arrivals: at most ' + jump.toFixed(3) + ' of opacity per frame (at ' + at.toFixed(2) + ' s)'); }
+  { let vmax = 0; const sp = [];
+    for (let ts = 12.2; ts < plan.end; ts += 0.25) { const a = st(ts), b = st(ts + 1 / 30), pb = {}; W.pointsAt(b.ab, b.s, T).forEach((q) => { pb[q.i] = q; });
+      W.pointsAt(a.ab, a.s, T).forEach((q) => { const r = pb[q.i]; if (!r) return; const v = Math.hypot(r.x - q.x, r.y - q.y) * 30; vmax = Math.max(vmax, v); sp.push(v); }); }
+    sp.sort((a, b) => a - b); info('points\' speeds (px/s): median ' + sp[sp.length >> 1].toFixed(0) + ', 95th percentile ' + sp[Math.floor(0.95 * sp.length)].toFixed(0) + ', max ' + vmax.toFixed(0));
+    ok(vmax < 1600, 'the fastest point ' + vmax.toFixed(0) + ' px/s (under 1600)'); }
+}
+{ const w = 1440, h = 848, L = demoPoints(w, h, 'forest', true), D = W.init(W.gridOf(w, h)), plan = W.planAssemble(L.pts, 12.2, { D, w, h, quiet: [], fade: 0 }, true), T = W.colourTable(PAL.palettes.forest, 'light', 'A', 'forest').colours;
+  let moved = 0, mono = true, prev = -1;
+  for (let ts = 12.2; ts <= plan.end + 0.05; ts += 0.1) { const ab = W.absorbAt(plan, ts); ab.D_cs = D.cs; const s = W.state(D, WV.T_STILL, w, h, null, 0, null, ab);
+    W.pointsAt(ab, s, T).forEach((q) => { moved = Math.max(moved, Math.hypot(q.x - L.pts[q.i].x, q.y - L.pts[q.i].y)); });
+    let sum = 0; for (let n = 0; n < D.N; n += 11) sum += s.a[n]; if (sum < prev - 1e-9) mono = false; prev = sum; }
+  ok(plan.calm && moved === 0 && mono && Math.abs(plan.end - plan.start - WV.ABSORB.FADE) < 1e-9, 'motion off: the points fade out in place while the wave fades in, over ' + WV.ABSORB.FADE + ' s'); }
+
 // ------------------------------------------------------------------ C. motion off: cross-fades
 console.log('C. motion off: cross-fades');
 { const w = 1440, h = 848, L = demoPoints(w, h, 'forest', true), D = W.init(W.gridOf(w, h)), quiet = [W.calibrate(W.logoQuiet(L.cx, L.cy, L.S, L.pts.length), D, WV.T_STILL, w, h, L.pts.length)];
@@ -130,6 +180,8 @@ console.log('F. mount');
   h.setFocus({ blur: 0, veil: 0 }, 0, -1e9); h.setFocus(W.focusFor(false, 1440), 1000, h.plan().end - 0.3);
   const run = (t) => { ts = t; const f = rafs.shift(); if (f) f(t * 1000); };
   run(5); ok(cv.style.filter === 'none' || cv.style.filter === undefined, 'stage 1: sharp (filter ' + cv.style.filter + ')');
+  { const cv2 = { width: 0, height: 0, clientWidth: 1440, clientHeight: 848, style: {}, getContext: () => ctx }, h2 = (global.window = Object.assign({}, win, { requestAnimationFrame: null }), W.mount(cv2, { palette: 'olive', hidden: true, clock: () => 5 }));
+    global.window = win; h2.draw(); ok(h2.fills === 0, 'mounted hidden: nothing of the waves is drawn (' + h2.fills + ' fills)'); h2.destroy(); }
   run(h.plan().end + 0.01); run(h.plan().end + 2);
   setTimeout(() => {
     ok(done && done === h.plan(), 'absorb() resolves when the last point has landed');

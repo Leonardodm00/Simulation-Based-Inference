@@ -1609,26 +1609,6 @@
      "expect": "palChanged"
     },
     {
-     "target": "menu-logo",
-     "title": "The opening logo",
-     "text": {
-      "guided": "Play the opening logo again shows the first page once more.",
-      "standard": "The logo takes, in turn, the forms of the analysis: the probe, its spikes, the encoder and the flow, the posterior; then it returns to the probe.",
-      "expert": "Four forms of one cloud of points; each point keeps its place from one form to the next by an optimal assignment, and moves with a minimum-jerk profile. In the encoder and the flow the neutral points draw the network and hold still, while the coloured points pass through it together, stage by stage, a forward pass, and are projected out of its output side into the posterior; the view pans to follow them, so the posterior ends at the centre, while the network slides away and fades out; then the rest of the posterior fades in where it stands, densest region first. Illustrative: nothing in the logo is computed from data.",
-      "author": "The logo has no controls: it plays once and the interface opens, or Skip opens it at once. With reduced motion the logo is still, the network shown with its coloured points placed along their path, and Start opens the interface."
-     }
-    },
-    {
-     "target": "settings-opening",
-     "title": "The opening's waves",
-     "text": {
-      "guided": "The opening draws the logo over waves: in full colour, or paler.",
-      "standard": "The choice is kept for the next opening; Play the opening logo again shows it now.",
-      "expert": "The two variants differ in the waves' colour only (A full colour, B paler).",
-      "author": "Both are built for you to choose between."
-     }
-    },
-    {
      "target": "settings-menu",
      "title": "Close the settings",
      "text": {
@@ -1639,110 +1619,6 @@
      },
      "action": "closeMenu",
      "expect": "menuClosed"
-    }
-   ]
-  },
-  {
-   "id": "layouts",
-   "title": "Layouts",
-   "minutes": 4,
-   "about": "The layouts editor: what each step shows and in which order.",
-   "steps": [
-    {
-     "target": "menu-layouts",
-     "title": "Start",
-     "action": "setup_layouts",
-     "expect": "ready_layouts",
-     "text": {
-      "guided": "Press Do it for me to open the settings menu with the preset layouts.",
-      "standard": "Opens the settings menu at the whole flow, with every layout at its preset.",
-      "expert": "Clears every layout of yours.",
-      "author": "Start."
-     }
-    },
-    {
-     "target": "menu-layouts",
-     "title": "Open the layouts",
-     "action": "openLayout",
-     "expect": "layoutOpen",
-     "text": {
-      "guided": "Press Edit the layouts.",
-      "standard": "The editor covers the screen.",
-      "expert": "It edits the steps of the current workflow.",
-      "author": "Open the editor."
-     }
-    },
-    {
-     "target": "lay-steps",
-     "title": "Choose a step",
-     "action": "layRun",
-     "expect": "layRun",
-     "text": {
-      "guided": "Choose Run on the left.",
-      "standard": "Each step says whether its layout is the preset or yours.",
-      "expert": "A layout is kept per step.",
-      "author": "Choose Run."
-     }
-    },
-    {
-     "target": "lay-palette",
-     "title": "Add an element",
-     "action": "layAdd",
-     "expect": "layAdded",
-     "text": {
-      "guided": "Click Progress of the job on the right, or drag it into the middle.",
-      "standard": "The right column lists what this step can show, each with a preview.",
-      "expert": "An element added by a click goes last.",
-      "author": "Add Progress of the job."
-     }
-    },
-    {
-     "target": "lay-placed",
-     "title": "Move it up",
-     "action": "layUp",
-     "expect": "layUp",
-     "text": {
-      "guided": "Press the arrow on Progress of the job to move it up.",
-      "standard": "You can also drag a card onto another to place it before it.",
-      "expert": "The order of the cards is the order on the screen.",
-      "author": "Move it up."
-     }
-    },
-    {
-     "target": "lay-placed",
-     "title": "Remove it",
-     "action": "layRemove",
-     "expect": "layRemoved",
-     "text": {
-      "guided": "Press the minus on Progress of the job.",
-      "standard": "Removing an element only hides it in this step.",
-      "expert": "The layout stays yours until reset.",
-      "author": "Remove it."
-     }
-    },
-    {
-     "target": "lay-reset",
-     "title": "Back to the preset",
-     "action": "layReset",
-     "expect": "layReset",
-     "text": {
-      "guided": "Press Back to the preset.",
-      "standard": "The step returns to the layout of your level of detail.",
-      "expert": "Changing the level of detail also resets every layout.",
-      "author": "Reset."
-     }
-    },
-    {
-     "target": "lay-done",
-     "title": "Done",
-     "action": "closeLayout",
-     "expect": "layoutClosed",
-     "text": {
-      "guided": "Press Done.",
-      "standard": "The editor closes.",
-      "expert": "Close the editor.",
-      "author": "Close the editor."
-     }
     }
    ]
   }

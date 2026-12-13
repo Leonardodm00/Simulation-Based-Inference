@@ -296,14 +296,15 @@ function openingRig() { const x = new M.Component({}); x.setState({}); const v =
 const runS = (sec) => runFrames(Math.round(sec * 30));
 { const { x, bg, lg, wd, lctx } = openingRig(); const h0 = x._bg; let quietAfter = 0;
   need(!!h0 && x._tPage > 12.2 && x._tDone === x._tPage + 1 && RAF.size === 1 && (LISTEN.win.keydown || new Set()).size === 1, 'V18.10: the sequence starts: the waves mounted on page-bg, the absorption planned (page at ' + (x._tPage || 0).toFixed(2) + ' s), one frame loop, a key listener');
-  runS(10); need(lctx.arcs >= 512 * 250 && lg.style.visibility === 'visible' && wd.style.opacity === '1' && !x.state.seqPage, 'V18.2: stage 1: the logo plays over the sharp waves (' + lctx.arcs + ' points drawn)');
-  runS(2.6); need(lg.style.visibility === 'hidden' && +wd.style.opacity < 1, 'V18.3: from the absorption\'s start the page hides its logo canvas and fades the word (' + wd.style.opacity + ')');
+  runS(10); need(lctx.arcs >= 512 * 250 && lg.style.visibility === 'visible' && wd.style.opacity === '1' && !x.state.seqPage && h0.options().hidden === true && !(h0.options().quiet || []).length && h0.plan().assemble === true,
+    'D-280: stage 1: the logo plays plain on the page\'s ground (the waves mounted hidden, no quiet zone), its points then assembled into the waves (' + lctx.arcs + ' points drawn)');
+  runS(2.6); need(lg.style.visibility === 'hidden' && +wd.style.opacity < 1, 'D-280: from the assembly\'s start the page hides its logo canvas (its points fly on in the waves\' canvas) and fades the word (' + wd.style.opacity + ')');
   const sq = h0.setQuiet; h0.setQuiet = (q) => { quietAfter++; sq(q); };
   document.hidden = true; runS(0.2); need(RAF.size === 0, 'V18.10: a hidden page stops the loop'); document.hidden = false; (LISTEN.doc.visibilitychange || new Set()).forEach((f) => f());
   runS(Math.max(0, x._tPage - x._seqS()) + 0.4); need(x.state.seqPage && x.state.pageU > 0 && x.state.pageU < 1 && render(TOK, x.renderVals()).ids.has('page-bg') && x.renderVals().skipVis === 'hidden', 'V18.4: the page fades in over the same background, Skip gone so that it covers nothing of the top bar (' + x.state.pageU + ')');
   runS(1.2); const rv = render(TOK, x.renderVals());
   need(x.state.entered && x._bg === h0 && rv.ids.has('page-bg') && !rv.ids.has('flow-bg') && RAF.size === 0 && !((LISTEN.win.keydown) || new Set()).size, 'V18.10: the page in use, on the SAME canvas and handle; the loop stopped; the key listener removed');
-  need(h0.plan().end <= x._seqS() && quietAfter === 0, 'V18.5: after the transition the absorption has ended (the module closes the logo\'s region) and the page sets no quiet zone');
+  need(h0.plan().end <= x._seqS() && quietAfter === 0, 'D-280: after the transition the assembly has ended (the whole pattern stands) and the page sets no quiet zone');
   x.componentWillUnmount(); }
 { const a = openingRig(); runS(2); [...LISTEN.win.keydown][0](); need(a.x.state.entered && RAF.size === 0 && a.x._seqS() > a.x._tDone, 'V18.10: any key ends the opening at once (the waves at the sequence\'s end)'); a.x.componentWillUnmount(); LISTEN.win.keydown = new Set();
   const b = openingRig(); runS(1); b.x.renderVals().skip({ stopPropagation() {} }); need(b.x.state.entered && RAF.size === 0, 'V18.10: Skip opens the page');
@@ -313,7 +314,7 @@ const runS = (sec) => runFrames(Math.round(sec * 30));
   window.calm = true; const c7 = openingRig(); runS(1); const arcs1 = c7.lctx.arcs; runS(1);
   need(arcs1 > 0 && c7.lctx.arcs === arcs1 && c7.x._bg.options().motion !== undefined, 'V18.7: reduced motion: the logo one still frame (' + arcs1 + ' points), the module cross-fades'); c7.x.componentWillUnmount(); window.calm = false; LISTEN.win.keydown = new Set();
   const c8 = openingRig(); c8.x.setState({ motion: false }); c8.x.componentDidUpdate(); need(c8.x._bg.options().motion === false, 'V18.7: Motion off reaches the waves (a still instant, cross-fades)'); c8.x.componentWillUnmount(); LISTEN.win.keydown = new Set();
-  const c9 = openingRig(); c9.x.setState({ wvar: 'B' }); c9.x.componentDidUpdate(); need(c9.x._bg.options().version === 'B', 'V18.2: the loading variant B chosen in the settings menu'); c9.x.componentWillUnmount(); LISTEN.win.keydown = new Set(); }
+  const c9 = openingRig(); c9.x.setState({ wvar: 'B' }); c9.x.componentDidUpdate(); need(c9.x._bg.options().version === 'A' && !('wvars' in c9.x.renderVals()), 'D-280: variant A only: no choice of the opening\'s waves'); c9.x.componentWillUnmount(); LISTEN.win.keydown = new Set(); }
 // the Logo frame itself: it just plays (no range input, no pause, no dots, no click), loops, stops on unmount
 { const LF = load(DIR + '/Logo.dc.html'), LT = parse(LF.markup);
   need(!('logoEnding' in LF.props), 'H: Logo.dc.html has no prop logoEnding');
@@ -1054,16 +1055,17 @@ need(!/\.scrollIntoView\(/.test(M.code.slice(M.code.indexOf('class Component')))
 // coverage of the panels, tabs and control groups
 need(!JSON.stringify(TOURS).match(/go_search|at_search|go_train|at_train|Optimisation|setup_model|setup_infer|setup_post|setup_raster/) && !/Optimisation/.test(PAGE.split('## Tour 1')[1] || ''), 'V6.4: the search step is gone from the tours and the page');
 const MUST = ['header-source', 'workflows-open', 'arch-gp', 'arch-training', 'tutorials', 'tour-list', 'settings-open', 'settings-menu', 'settings-layer', 'settings-explain', 'settings-motion', 'settings-palette',
-  'menu-data', 'menu-logo', 'menu-layouts', 'pf-btn', 'pf-panel', 'pf-where', 'pf-tree', 'pf-close', 'flow', 'flow-home', 'flow-states', 'workflows', 'dests', 'step-nav', 'step-next', 'step-settings',
+  'menu-data', 'pf-btn', 'pf-panel', 'pf-where', 'pf-tree', 'pf-close', 'flow', 'flow-home', 'flow-states', 'workflows', 'dests', 'step-nav', 'step-next', 'step-settings',
   'cfg-sheet', 'cfg-close', 'explain-panel', 'explain-close', 'proc', 'proc-recs', 'proc-link', 'prep-link', 'src-recs', 'same-recs', 'src-sims', 'same-sims', 'file-model',
   'project-open', 'project-menu', 'pj-new', 'project-new', 'pn-name', 'pn-path', 'pn-will', 'pn-optional', 'pn-create', 'pj-open', 'project-openexisting', 'po-dirs', 'po-offer',
   'pj-close', 'no-project', 'np-recent', 'sum-batches', 'sum-show', 'sum-contents', 'save', 'set-editor', 'set-dest', 'set-tree', 'step-results', 'step-proc', 'job',
   'arch', 'arch-drawing', 'arch-hp', 'arch-ranges', 'arch-info', 'arch-crumbs', 'arch-tune', 'arch-builder', 'route', 'route-choice', 'route-local', 'route-cluster',
   'rs-list', 'rs-smoke', 'rs-dry', 'rs-full', 'rs-progress', 'cl-folders', 'cl-settings', 'cl-max_cores', 'cl-problem', 'cl-file', 'cl-copy', 'cs-list', 'cs-smoke', 'cs-dry', 'cs-full',
-  'cl-call', 'results', 'res-cards', 'res-rdiag', 'res-rpost', 'res-remb', 'summary', 'lay-steps', 'lay-palette', 'lay-placed', 'lay-reset', 'lay-done'];
+  'cl-call', 'results', 'res-cards', 'res-rdiag', 'res-rpost', 'res-remb', 'summary'];   // D-280: menu-logo, menu-layouts and the layouts editor's targets are no longer reached by a tour
 const missing = MUST.filter((t) => !VISITED.has(t));
 need(missing.length === 0, 'A: the tours cover every panel, tab and control group; missing ' + JSON.stringify(missing));
-const staticNotVisited = [...ALLTARGETS].filter((t) => !VISITED.has(t) && !MUST.includes(t));
+const UNREACHED = ['lay-steps', 'lay-palette', 'lay-placed', 'lay-reset', 'lay-done'];   // D-280: the layouts editor, no longer opened from the settings (kept, unreachable)
+const staticNotVisited = [...ALLTARGETS].filter((t) => !VISITED.has(t) && !MUST.includes(t) && !UNREACHED.includes(t));
 need(staticNotVisited.length === 0, 'A: every static data-tour is listed and visited; not visited: ' + JSON.stringify(staticNotVisited));
 MUST.forEach((t) => need(ALLTARGETS.has(t) || ALLT.has(t), 'A: the target ' + t + ' exists in the markup'));
 // the written page: one section per tour, one numbered step per step, the titles
@@ -1174,7 +1176,7 @@ need(VIOL.size === 0, 'B: no code identifier, project name or decision ID in vis
     const tours = (m) => [...new Set((m.match(/data-tour="[^"]*"/g) || []))].sort().join(' '), ids = (m) => [...new Set((m.match(/ id="[^"]*"/g) || []))].sort().join(' ');
     need(tours(strip(K.markup)) === tours(strip(M.markup)) && ids(strip(K.markup)) === ids(strip(M.markup)), 'V19: the kit look keeps every tour target and id of the own look');
     const kc = (re) => (K.markup.match(re) || []).length;
-    need(kc(/class="kt-btn[ "]/g) >= 20 && kc(/class="kt-chip"/g) >= 1 && kc(/class="kt-seg"/g) >= 1 && kc(/class="kt-dim"/g) >= 1 && kc(/class="kt-ib"/g) >= 12 && kc(/class="kt-ib kt-exi"/g) === 3 && kc(/class="kt-card"/g) >= 6 && kc(/class="kt-chk"/g) >= 2 && kc(/class="kt-text( kt-mono)?"/g) === 19 && kc(/class="kt-perr"/g) === 5 && kc(/class="kt-set"/g) === 3 && kc(/class="kt-pop"/g) === 5 && kc(/class="kt-seti"/g) === 21 && kc(/class="kt-problems"/g) === 1 && !/font-style: italic[^"]*">i</.test(K.markup) && !/class="kt-/.test(strip(M.markup).replace(/kt-tokens/g, '')),
+    need(kc(/class="kt-btn[ "]/g) >= 20 && kc(/class="kt-chip"/g) >= 1 && kc(/class="kt-seg"/g) >= 1 && kc(/class="kt-dim"/g) >= 1 && kc(/class="kt-ib"/g) >= 12 && kc(/class="kt-ib kt-exi"/g) === 3 && kc(/class="kt-card"/g) >= 6 && kc(/class="kt-chk"/g) >= 2 && kc(/class="kt-text( kt-mono)?"/g) === 19 && kc(/class="kt-perr"/g) === 5 && kc(/class="kt-set"/g) === 3 && kc(/class="kt-pop"/g) === 5 && kc(/class="kt-seti"/g) === 18 && kc(/class="kt-problems"/g) === 1 && !/font-style: italic[^"]*">i</.test(K.markup) && !/class="kt-/.test(strip(M.markup).replace(/kt-tokens/g, '')),
       'V19: the kit look\'s buttons, chips, segments and icon buttons are the kit\'s classes; the own look has none (' + kc(/class="kt-btn[ "]/g) + ' buttons)');
     need(/data-kit="\{\{ kitCommit \}\}"/.test(K.markup) && !/data-kit=/.test(M.markup) && /data-role="kitbar" ref="\{\{ setKitBar \}\}"/.test(K.markup), 'V19: Main-Kit carries data-kit and mounts the kit top bar');
     const k0 = new K.Component({}); k0.setState({ entered: true }); need(k0.renderVals().kitCommit === head, 'U2: data-kit is the kit folder\'s commit (' + k0.renderVals().kitCommit + ' vs ' + head + ')');
@@ -1193,6 +1195,9 @@ need(VIOL.size === 0, 'B: no code identifier, project name or decision ID in vis
       else if (!this.__d19) { this.__d19 = 1; const A = JSON.parse(tx(ta)), B = JSON.parse(tx(tb)); console.log('V19 first difference', plain(va) === plain(vb) ? 'values same' : 'values differ',
         JSON.stringify(A.filter((x) => B.indexOf(x) < 0).slice(0, 5)), JSON.stringify(B.filter((x) => A.indexOf(x) < 0).slice(0, 5))); } }
     need(same === tried, 'V19: the same state gives the same values and the same content texts in both looks (' + same + ' of ' + tried + ')'); } }
+// D-280: the settings menu has no Front page section in either look (no opening logo again, no variants, no layouts editor)
+need(!/Front page|menu-logo|menu-layouts|settings-opening|Play the opening logo again|Edit the layouts of the steps/.test(M.markup)
+  && !/title: 'Front page'|Play the opening logo again|Edit the layouts of the steps|Opening: Paler/.test(M.code), 'D-280: the settings\' Front page section and its three items are removed (both looks: one script)');
 FL.forEach((m) => console.log('FAIL', m));
 console.log((fails ? 'FAILED ' : 'PASS ') + (n - fails) + ' of ' + n + ' checks; ' + T.tours.length + ' tours, ' + T.tours.reduce((a, t) => a + t.steps.length, 0) + ' steps; ' + states + ' states; '
   + EXIDS.length + ' explanations x 4 layers; ' + VISITED.size + ' targets visited');
