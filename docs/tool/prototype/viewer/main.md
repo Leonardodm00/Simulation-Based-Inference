@@ -215,23 +215,6 @@ The settings menu: the layer, the explanations, the motion and the palette, then
 6. **Motion.** Turn Motion off. With it off nothing moves: no transition, no playback, and the opening logo stands still.
 7. **Motion on.** Turn Motion on again. The page moves again.
 8. **Palette.** Choose another palette. Two light palettes, Forest and Teal, and two dark ones, Rose and Olive.
-9. **The opening logo.** Play the opening logo again shows the first page once more. The logo takes, in turn, the forms of the analysis: the probe, its spikes, the encoder and the flow, the posterior; then it returns to the probe.
-10. **The opening's waves.** The opening draws the logo over waves: in full colour, or paler. The choice is kept for the next opening; Play the opening logo again shows it now.
-11. **Close the settings.** Press Settings again, or Escape, or click outside the menu. The focus returns to the gear.
+9. **Close the settings.** Press Settings again, or Escape, or click outside the menu. The focus returns to the gear.
 
 In more detail: The settings menu is common to every layout: Layer, Explanations, Motion and Palette, in this order. The layer sets which panels each step shows, how much each explanation says and which text of each tutorial step is shown. The workflows, chosen on the page, have 3, 6, 3 and 1 steps; they are chosen in the workflows' menu of the top bar, with the layouts the page leads to. The data source switches every value the synthetic project fixes.
-
-## Tour 11: Layouts
-
-The layouts editor: what each step shows and in which order. About 4 minutes.
-
-1. **Start.** Opens the settings menu at the whole flow, with every layout at its preset.
-2. **Open the layouts.** Press Edit the layouts. The editor covers the screen.
-3. **Choose a step.** Choose Run on the left. Each step says whether its layout is the preset or yours.
-4. **Add an element.** Click Progress of the job on the right, or drag it into the middle. The right column lists what this step can show, each with a preview.
-5. **Move it up.** Press the arrow on Progress of the job to move it up. You can also drag a card onto another to place it before it.
-6. **Remove it.** Press the minus on Progress of the job. Removing an element only hides it in this step.
-7. **Back to the preset.** Press Back to the preset. The step returns to the layout of your level of detail.
-8. **Done.** Press Done. The editor closes.
-
-In more detail: A layout is kept per step of the workflow; an element added by a click goes last; dragging a card onto another places it before it. Changing the layer resets every layout to the preset of that layer.

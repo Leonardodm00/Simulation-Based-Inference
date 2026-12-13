@@ -8,6 +8,8 @@
 //   var h = Waves.mount(canvas, { palette: 'forest', ground: 'page', version: 'A', motion: true,
 //                                 quiet: [Waves.logoQuiet(cx, cy, side)], clock: () => seconds });
 //   h.absorb(points, { start: t0 }).then(...);   // points [{x, y, r, color, alpha, vx, vy}], css px of the canvas
+//   Waves.mount(canvas, { hidden: true, ... }); h.absorb(points, { start: t0, assemble: true });   // D-280: no waves
+//                                                // before t0; the points rearrange INTO the wave's pattern (ASSEMBLE)
 //   h.setFocus(Waves.FOCUS_FOR(h), 1000, t1);    // or h.setFocus(blurPx, veil, ms, start)
 //   h.setPalette('rose'); h.setVersion('B'); h.setMotion(false); h.resize(); h.pause(true); h.setTime(t); h.destroy();
 //   Waves.behind(spec, rect, t, ink) / h.contrast(rect, t, ink) -> luminance and contrast behind a rectangle
@@ -77,6 +79,15 @@ var Waves = (function () {
     // assignment is made on the wave at start + T_ASSIGN
     ABSORB: { QR: 0.30, SPREAD: 0.8, JIT: 0.35, DMIN: 1.3, DMAX: 2.1, TAKE0: 0.05, TAKE1: 0.65, CURL: 0.16, CURL_MAX: 36, CURL_K: 0.012,
               POOL: 1.25, DEPTH_BONUS: 2500, CLOSE0: 0.25, FADE: 1.2, T_ASSIGN: 1.6, HOLES: 1.05, T_CAL: 12.0 },
+    // THE ASSEMBLY (D-280, the opening simplified): with absorb(points, {assemble: true}) on a canvas mounted with
+    // {hidden: true}, nothing of the waves is drawn before the logo's points leave; the points fly onto dots spread over
+    // the whole wave (POOL candidates per point, drawn at random among the visible dots, so that they follow its
+    // pattern), each leaving at start + SPREAD x (its rank from the cloud's outside in, JIT of jitter) and flying DMIN to
+    // DMAX s; every other dot fades in over REVEAL s from LEAD s before the nearest point lands on its dot: the pattern
+    // grows around the points as they arrive, and stands whole at the end.  A point becomes its dot on landing (the dot
+    // is drawn from that instant, with the point's look); with motion off the points fade out in place while the wave
+    // fades in over ABSORB.FADE
+    ASSEMBLE: { POOL: 1.25, SPREAD: 0.9, JIT: 0.35, DMIN: 1.5, DMAX: 2.6, LEAD: 0.35, REVEAL: 1.1 },
     // THE FRONT PAGE'S FOCUS (stage 3, V18.5): blur [css px at a 1440 px wide canvas] and veil (opacity of the page's
     // ground over the whole background) for a light and a dark ground; the same over the whole canvas, no quiet zone
     FOCUS: { light: { blur: 6.0, veil: 0.72 }, dark: { blur: 5.0, veil: 0.60 } },
@@ -229,7 +240,7 @@ var Waves = (function () {
   // margin on every side [css px]; ab = absorbAt(plan, ts) or null (the absorption's state at sequence time ts).
   // The phase of wave k at dot (i, j) is Pu_k(i) + Pv_k(j): Pu = kx X + kz bend(X) - omega t (per column), Pv = kz Z0
   // (per row, fixed); sin(Pu + Pv) = sin Pu cos Pv + cos Pu sin Pv, so a frame needs 2 K NU sines, not K N.
-  function state(D, t, w, h, quiet, fade, out, ab) {
+  function state(D, t, w, h, quiet, fade, out, ab, hid) {
     var W = WAVES, N = D.N, NU = D.NU, NV = D.NV, K = W.K.length, TAU = 2 * Math.PI, ph = TAU * (((t % W.TW) + W.TW) % W.TW) / W.TW;
     out = out || { x: new Float64Array(N), y: new Float64Array(N), r: new Float64Array(N), a: new Float64Array(N), af: new Float64Array(N), ad: new Float64Array(N), thin: new Float64Array(N), N: N };
     var amp = [], om = [];
@@ -245,7 +256,7 @@ var Waves = (function () {
     var R0 = W.R0 * sz, A0 = W.A0, DD = W.DEPTH_DIM, DS = W.DEPTH_SHRINK, F = W.F, pvs = D.pvs, pvc = D.pvc;
     // the quiet zones' strength: 1 in stage 1, falling to 0 during the absorption, 0 after it (the zone is closed)
     var qs = ab ? ab.s : 1, qz = quiet && quiet.length && qs > 0 ? quiet : null, fd = fade > 0 ? fade : 0;
-    var asg = ab ? ab.plan.dot2pt : null, pe = ab ? ab.e : null, calm = ab ? ab.plan.calm : false, qp = [1, 1];
+    var asm = ab && ab.plan.assemble ? ab.plan : null, asg = ab && !asm ? ab.plan.dot2pt : null, pe = ab ? ab.e : null, calm = ab ? ab.plan.calm : false, qp = [1, 1];
     var n = 0;
     for (var jj = 0; jj < NV; jj++) {
       var Z0 = (jj / (NV - 1) - 0.5) * W.LZ, jo = jj * K;
@@ -274,6 +285,12 @@ var Waves = (function () {
           }
           a *= thn;
         } else out.ad[n] = a;
+        if (asm && a > 0) {                                          // the assembly: a point's dot from its landing, the others revealed around
+          var pa = asm.dot2pt[n];
+          if (pa >= 0) a *= calm ? pe[pa] : pe[pa] >= 1 ? 1 : 0;
+          else { var rv = (ab.ts - asm.rv0[n]) / asm.rdur; a *= rv <= 0 ? 0 : rv >= 1 ? 1 : rv * rv * (3 - 2 * rv); }
+        }
+        if (hid) a = 0;
         out.thin[n] = thn;
         out.a[n] = a;
       }
@@ -374,6 +391,39 @@ var Waves = (function () {
     return { N: N, points: points, start: start, end: calm ? start + A.FADE : end, dot: dot, dot2pt: dot2pt, t0: t0, du: du, sign: sign,
       calm: calm, holes: holes, pool: M, w: ctx.w, h: ctx.h };
   }
+  // the assembly's plan (D-280): which dot of the whole wave each point becomes, when it leaves, how long it flies, and
+  // when every other dot is revealed.  Same shape as planAbsorb's plan, with assemble: true and rv0 (per dot) and rdur
+  function planAssemble(points, start, ctx, calm) {
+    var A = WAVES.ASSEMBLE, N = points.length, D = ctx.D, rnd = _lcg(WAVES.SEED + 11);
+    var tm = calm ? WAVES.T_STILL : start + WAVES.ABSORB.T_ASSIGN, st = state(D, tm, ctx.w, ctx.h, null, ctx.fade, null, null), vis = [];
+    var cx = 0, cy = 0; points.forEach(function (p) { cx += p.x; cy += p.y; }); cx /= Math.max(1, N); cy /= Math.max(1, N);
+    for (var n = 0; n < D.N; n++) { if (!(st.af[n] > 0.25)) continue; var x = st.x[n], y = st.y[n]; if (x < 4 || y < 4 || x > ctx.w - 4 || y > ctx.h - 4) continue; vis.push(n); }
+    vis.sort(function (a, b) { return D.key[a] - D.key[b] || a - b; });            // a random draw over the visible pattern (the dots' fixed keys)
+    var M = Math.min(vis.length, Math.max(N, Math.round(N * A.POOL))), cand = vis.slice(0, M), cost = new Float64Array(N * M);
+    for (var i = 0; i < N; i++) for (var j = 0; j < M; j++) { var dx = st.x[cand[j]] - points[i].x, dy = st.y[cand[j]] - points[i].y; cost[i * M + j] = dx * dx + dy * dy; }
+    var as = hungarian(N, M, cost), dot = new Int32Array(N), dot2pt = new Int32Array(D.N).fill(-1);
+    for (var i2 = 0; i2 < N; i2++) { dot[i2] = cand[as[i2]]; dot2pt[dot[i2]] = i2; }
+    var dist = new Float64Array(N), rad = new Float64Array(N), ord = [], dref = 0;
+    for (var i3 = 0; i3 < N; i3++) { var q = points[i3]; dist[i3] = Math.hypot(st.x[dot[i3]] - q.x, st.y[dot[i3]] - q.y); rad[i3] = Math.hypot(q.x - cx, q.y - cy); ord.push(i3); dref = Math.max(dref, dist[i3]); }
+    ord.sort(function (a, b) { return rad[b] - rad[a]; });
+    var t0 = new Float64Array(N), du = new Float64Array(N), sign = new Float64Array(N), land = new Float64Array(N), end = start;
+    ord.forEach(function (i5, rank) { var g = N > 1 ? rank / (N - 1) : 0;
+      t0[i5] = calm ? start : start + A.SPREAD * ((1 - A.JIT) * g + A.JIT * rnd());
+      du[i5] = calm ? WAVES.ABSORB.FADE : A.DMIN + (A.DMAX - A.DMIN) * Math.sqrt(dist[i5] / Math.max(1, dref)); land[i5] = t0[i5] + du[i5]; });
+    var C = WAVES.ABSORB; for (var i6 = 0; i6 < N; i6++) { var pp = points[i6]; sign[i6] = Math.sin(pp.x * C.CURL_K + 0.7) + Math.cos(pp.y * C.CURL_K * 0.8 + 1.9); }
+    // every other dot: revealed from LEAD s before the nearest point lands (with motion off: all at once, over FADE)
+    var rv0 = new Float64Array(D.N), rdur = calm ? C.FADE : A.REVEAL, tx = new Float64Array(N), ty = new Float64Array(N);
+    for (var i7 = 0; i7 < N; i7++) { tx[i7] = st.x[dot[i7]]; ty[i7] = st.y[dot[i7]]; end = Math.max(end, land[i7]); }
+    for (var n2 = 0; n2 < D.N; n2++) {
+      if (calm) { rv0[n2] = start; continue; }
+      var bx = st.x[n2], by = st.y[n2], best = Infinity, bi = 0;
+      for (var k = 0; k < N; k++) { var ex = tx[k] - bx, ey = ty[k] - by, d2 = ex * ex + ey * ey; if (d2 < best) { best = d2; bi = k; } }
+      rv0[n2] = land[bi] - A.LEAD; }
+    var rmax = start; for (var n3 = 0; n3 < D.N; n3++) if (st.af[n3] > 0 && rv0[n3] > rmax) rmax = rv0[n3];
+    end = calm ? start + C.FADE : Math.max(end, rmax + rdur);
+    return { N: N, points: points, start: start, end: end, dot: dot, dot2pt: dot2pt, t0: t0, du: du, sign: sign, calm: calm, holes: 0, pool: M, w: ctx.w, h: ctx.h,
+      assemble: true, rv0: rv0, rdur: rdur, land: land };
+  }
   // the absorption at sequence time ts: s (the quiet region's strength), e (each point's progress: 0 before its
   // start, 1 landed)
   function absorbAt(plan, ts) {
@@ -469,7 +519,7 @@ var Waves = (function () {
     opts = opts || {};
     var o = { palette: opts.palette || 'forest', ground: opts.ground || 'page', version: opts.version || 'A', quiet: opts.quiet || [],
       motion: opts.motion !== false, fade: opts.fade == null ? 0 : +opts.fade, at: typeof opts.at === 'number' ? opts.at : null,
-      clock: typeof opts.clock === 'function' ? opts.clock : null };
+      clock: typeof opts.clock === 'function' ? opts.clock : null, hidden: !!opts.hidden };
     var col = o.version === 'B' ? 'B' : 'A';
     var f0 = opts.focus || { blur: o.version === 'C' ? WAVES.V.C_BLUR : 0, veil: 0 };
     var F = { b0: f0.blur, v0: f0.veil || 0, b1: f0.blur, v1: f0.veil || 0, t0: -1e18, dur: 0 };
@@ -486,13 +536,13 @@ var Waves = (function () {
       if (key !== zones.key) { zones.key = key; zones.val = o.quiet.map(function (z) { return z.holes ? calibrate(z, D, WAVES.ABSORB.T_CAL, s.w, s.h, z.holes) : z; }); }
       return zones.val; };
     var replan = function () { if (!planArgs) return; var s = size(); grid(s);
-      plan = planAbsorb(planArgs.points, planArgs.start, { D: D, w: s.w, h: s.h, quiet: zones(s), fade: o.fade }, calm()); plan.calmKey = calm(); };
+      plan = (planArgs.assemble ? planAssemble : planAbsorb)(planArgs.points, planArgs.start, { D: D, w: s.w, h: s.h, quiet: zones(s), fade: o.fade }, calm()); plan.calmKey = calm(); };
     // the picture at ts: dots (with the quiet region and the absorption), flying points, veil; returns the parts
     var scene = function (ctx, s, ts, fc) {
       if (plan && (plan.w !== s.w || plan.h !== s.h || plan.calmKey !== calm())) replan();
       var tw = calm() ? WAVES.T_STILL : ts, ab = plan ? absorbAt(plan, ts) : null;
       if (ab) ab.D_cs = D.cs;
-      buf = state(D, tw, s.w, s.h, zones(s), o.fade, buf, ab);
+      buf = state(D, tw, s.w, s.h, zones(s), o.fade, buf, ab, o.hidden && !plan);
       var fills = draw(ctx, D, buf, T.tab.colours, s.w, s.h, lores);
       if (ab) drawPoints(ctx, pointsAt(ab, buf, T.tab.colours));
       if (fc.veil > 0) { ctx.globalAlpha = fc.veil; ctx.fillStyle = T.ground.hex; ctx.fillRect(0, 0, s.w, s.h); ctx.globalAlpha = 1; }
@@ -562,9 +612,9 @@ var Waves = (function () {
       focus: function (ts) { return focusAt(F, ts == null ? seq() : ts); },
       // the absorption: the logo's points become dots of the wave; resolves when the last has landed
       absorb: function (points, aopts) { aopts = aopts || {}; var pts = (points || []).map(function (p) { return Object.assign({}, p); }), st0 = aopts.start != null ? aopts.start : seq();
-        var same = plan && planArgs && planArgs.start === st0 && planArgs.points.length === pts.length && planArgs.points.every(function (q, i) { return q.x === pts[i].x && q.y === pts[i].y && q.r === pts[i].r; });
+        var asm = !!aopts.assemble, same = plan && planArgs && planArgs.start === st0 && !!planArgs.assemble === asm && planArgs.points.length === pts.length && planArgs.points.every(function (q, i) { return q.x === pts[i].x && q.y === pts[i].y && q.r === pts[i].r; });
         if (same) { pts.forEach(function (q, i) { var pp = plan.points[i]; pp.color = q.color; pp.alpha = q.alpha; pp.rgb = null; }); }   // colours only: no new assignment
-        else { planArgs = { points: pts, start: st0 }; replan(); }
+        else { planArgs = { points: pts, start: st0, assemble: asm }; replan(); }
         redraw(); var pl = plan; return new Promise(function (res) { if (seq() >= pl.end && o.at != null) res(pl); else resolvers.push(res); }); },
       plan: function () { return plan; },
       draw: frame,
@@ -580,7 +630,7 @@ var Waves = (function () {
   }
 
   var api = { WAVES: WAVES, palettes: null, mount: mount, behind: behind, init: init, gridOf: gridOf, state: state, draw: draw, blurPx: blurPx,
-    logoQuiet: logoQuiet, calibrate: calibrate, quietParts: quietParts, planAbsorb: planAbsorb, absorbAt: absorbAt, pointsAt: pointsAt, focusAt: focusAt, focusFor: focusFor, hungarian: hungarian, quietFactor: quietFactor,
+    logoQuiet: logoQuiet, calibrate: calibrate, quietParts: quietParts, planAbsorb: planAbsorb, planAssemble: planAssemble, absorbAt: absorbAt, pointsAt: pointsAt, focusAt: focusAt, focusFor: focusFor, hungarian: hungarian, quietFactor: quietFactor,
     colourTable: colourTable, groundOf: groundOf, gradientAnchors: gradientAnchors, gradientLch: gradientLch, maxChroma: maxChroma,
     RAMP_ORDER: RAMP_ORDER, hexLch: hexLch, hexRgb: hexRgb, rgbHex: rgbHex, lchRgb: lchRgb, hueArc: hueArc };
   return api;
