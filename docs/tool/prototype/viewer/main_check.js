@@ -296,8 +296,8 @@ function openingRig() { const x = new M.Component({}); x.setState({}); const v =
 const runS = (sec) => runFrames(Math.round(sec * 30));
 { const { x, bg, lg, wd, lctx } = openingRig(); const h0 = x._bg; let quietAfter = 0;
   need(!!h0 && x._tPage > 12.2 && x._tDone === x._tPage + 1 && RAF.size === 1 && (LISTEN.win.keydown || new Set()).size === 1, 'V18.10: the sequence starts: the waves mounted on page-bg, the absorption planned (page at ' + (x._tPage || 0).toFixed(2) + ' s), one frame loop, a key listener');
-  runS(10); need(lctx.arcs >= 512 * 250 && lg.style.visibility === 'visible' && wd.style.opacity === '1' && !x.state.seqPage && h0.options().hidden === true && !(h0.options().quiet || []).length && h0.plan().assemble === true && h0.plan().way === 'concealed',
-    'D-280/281: stage 1: the logo plays plain on the page\'s ground (the waves mounted hidden, no quiet zone); then every dot of the wave travels from a logo point, by default the concealed way (' + lctx.arcs + ' points drawn)');
+  runS(10); need(lctx.arcs >= 512 * 250 && lg.style.visibility === 'visible' && wd.style.opacity === '1' && !x.state.seqPage && h0.options().hidden === true && !(h0.options().quiet || []).length && h0.plan().assemble === true && h0.plan().way === 'source' && h0.plan().limited === true && h0.plan().travelling + 512 === 8000,
+    'D-282: stage 1: the logo plays plain on the page\'s ground (the waves hidden, no quiet zone); then 8000 dots travel, emitted from the logo\'s points, the rest with the blur (' + lctx.arcs + ' points drawn)');
   runS(2.6); need(lg.style.visibility === 'hidden' && +wd.style.opacity < 1, 'D-280: from the assembly\'s start the page hides its logo canvas (its points fly on in the waves\' canvas) and fades the word (' + wd.style.opacity + ')');
   const sq = h0.setQuiet; h0.setQuiet = (q) => { quietAfter++; sq(q); };
   document.hidden = true; runS(0.2); need(RAF.size === 0, 'V18.10: a hidden page stops the loop'); document.hidden = false; (LISTEN.doc.visibilitychange || new Set()).forEach((f) => f());
@@ -1198,16 +1198,8 @@ need(VIOL.size === 0, 'B: no code identifier, project name or decision ID in vis
 // D-280: the settings menu has no Front page section in either look (no opening logo again, no variants, no layouts editor)
 need(!/Front page|menu-logo|menu-layouts|settings-opening|Play the opening logo again|Edit the layouts of the steps/.test(M.markup)
   && !/title: 'Front page'|Play the opening logo again|Edit the layouts of the steps|Opening: Paler/.test(M.code), 'D-280: the settings\' Front page section and its three items are removed (both looks: one script)');
-// D-281: the two ways on two boards: Opening-Concealed and Opening-Source are Main with the prop `opening` fixed
-for (const [f, way] of [['Opening-Concealed.dc.html', 'concealed'], ['Opening-Source.dc.html', 'source']]) {
-  if (!fs.existsSync(DIR + '/' + f)) { need(false, 'D-281: ' + f + ' is generated'); continue; }
-  const F = load(DIR + '/' + f); need(F.props.opening && F.props.opening.default === way && F.code === M.code, 'D-281: ' + f + ': Main\'s script with the prop opening = ' + way);
-  const x = new F.Component({ opening: way }); x.setState({}); const v = x.renderVals(), lctx = noopCtx();
-  v.setPageBg({ clientWidth: 1440, clientHeight: 900, width: 0, height: 0, style: {}, getContext: noopCtx, getBoundingClientRect: rectOf(0, 0, 1440, 900) });
-  v.setWord({ style: {}, getBoundingClientRect: rectOf(640, 660, 160, 48) });
-  v.setLogo({ clientWidth: 520, width: 0, height: 0, style: {}, getContext: () => lctx, getBoundingClientRect: rectOf(460, 120, 520, 520) });
-  need(x._bg && x._bg.plan() && x._bg.plan().way === way && x._bg.plan().end - x._bg.plan().start <= 4.6, 'D-281: ' + f + ': the waves are planned the ' + way + ' way (' + (x._bg.plan().end - x._bg.plan().start).toFixed(2) + ' s)');
-  x.componentWillUnmount(); LISTEN.win.keydown = new Set(); RAF.clear(); }
+need(!fs.existsSync(DIR + '/Opening-Concealed.dc.html') || fs.statSync(DIR + '/Opening-Concealed.dc.html').mtimeMs < fs.statSync(DIR + '/Main.dc.html').mtimeMs - 1000, 'D-282: the two ways\' boards are no longer written');
+need(/class="fade" style="margin: 0; font-size: 14px; line-height: 1.55; overflow-wrap: anywhere"/.test(M.markup), 'the architecture\'s explanation texts break long code names (the 17.7 px clip at 1100)');
 FL.forEach((m) => console.log('FAIL', m));
 console.log((fails ? 'FAILED ' : 'PASS ') + (n - fails) + ' of ' + n + ' checks; ' + T.tours.length + ' tours, ' + T.tours.reduce((a, t) => a + t.steps.length, 0) + ' steps; ' + states + ' states; '
   + EXIDS.length + ' explanations x 4 layers; ' + VISITED.size + ' targets visited');
