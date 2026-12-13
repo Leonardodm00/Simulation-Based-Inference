@@ -1209,7 +1209,9 @@ _seqPoints() { const cv = this._lcv, bg = this._bgEl; if (!cv || !bg || !cv.getB
 _seqMount() { const h = this._bg; if (!h || !this._lcv || (this.state || {}).entered) return; const P = this._seqPoints(); if (!P) return;
   // D-280: the logo plays plain on the page's ground (the waves hidden, no quiet zone); its last form's points then
   // rearrange INTO the waves' pattern (the module's assembly), the rest of the pattern fading in around them
-  h.setQuiet([]); h.absorb(P.pts, { start: SEQ.T_ABS, assemble: true });
+  // D-281: two ways, from the prop `opening`: 'concealed' (default; every dot hidden under a logo point leaves it) or 'source'
+  // (every dot emitted from a logo point as it flies)
+  h.setQuiet([]); h.absorb(P.pts, { start: SEQ.T_ABS, assemble: this.props.opening === 'source' ? 'source' : 'concealed' });
   const pl = h.plan(); this._tPage = pl.end - SEQ.PAGE_LEAD; this._tDone = this._tPage + SEQ.PAGE_IN;
   const pal = (Waves.palettes || {})[this._palNow || 'forest'] || {}, f = Waves.focusFor(!pal.dark, (this._bgEl && this._bgEl.clientWidth) || 1440);
   h.setFocus({ blur: 0, veil: 0 }, 0, -1e9); h.setFocus(f, SEQ.FOCUS_MS, this._tPage); }
@@ -2818,6 +2820,7 @@ def frames():
 # handlers and carrying the same ids and tour targets, the root carries the kit's tokens and data-kit; the flow, circles,
 # substep dots and the windows' content are the same markup in both frames
 KIT_LOOK = False
+OPENING_WAY = 'concealed'   # D-281: the opening's way, the prop's default (Opening-Source.dc.html sets 'source')
 KIT_INFO_ICON = ''
 KIT_CLOSE_ICON = ''
 
@@ -3985,6 +3988,7 @@ def interactive(pal):
             + opening() + '</div>')
     props = json.dumps({"palette": {"editor": "enum", "options": list(G.ORDER), "default": pal},
                         "layer": {"editor": "enum", "options": ["guided", "standard", "expert", "author"], "default": "guided"},
+                        "opening": {"editor": "enum", "options": ["concealed", "source"], "default": OPENING_WAY},
                         "$preview": {"width": 1360, "height": 1360}})
     return """<!doctype html>
 <html lang="en">
@@ -4132,6 +4136,14 @@ if __name__ == "__main__":
         with io.open(os.path.join(ROOT, name), "w", encoding="utf-8", newline="\n") as fh:
             fh.write(text)
         print(name, len(text))
+    # D-281: the two ways of the opening, for two boards (Main with the prop fixed, forest)
+    for way, fname in (("concealed", "Opening-Concealed.dc.html"), ("source", "Opening-Source.dc.html")):
+        OPENING_WAY = way
+        text = interactive("forest")
+        with io.open(os.path.join(ROOT, fname), "w", encoding="utf-8", newline="\n") as fh:
+            fh.write(text)
+        print(fname, len(text))
+    OPENING_WAY = "concealed"
     KIT_LOOK = True
     _kb = kit_build_mod()
     KIT_INFO_ICON, KIT_CLOSE_ICON = _kb.ICONS["INFO"], _kb.ICONS["CLOSE"]
