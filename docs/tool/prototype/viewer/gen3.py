@@ -1037,6 +1037,7 @@ const ANIMP = __ANIM__;
 // the opening's sequence [s] (as frames/loading/gen_loading.py's demo): the logo plays from 0; its points leave at T_ABS (the
 // posterior held: the logo's last form) and fly into the wave; the word fades over WORD; the page fades in from the
 // absorption's end less PAGE_LEAD over PAGE_IN while the background racks to its blur over FOCUS_MS
+const PAL_KEY = 'sbitool.front.palette', PAL_IDS = ['forest', 'teal', 'rose', 'olive'];
 const SEQ = { TRAVEL: 8000, T_ABS: 12.2, WORD: 1.0, PAGE_LEAD: 0.3, PAGE_IN: 1.0, FOCUS_MS: 1000 };
 // D-246 (U4): the example's names come from the kit's ONE illustrative project (kit_build.illustrative_project(),
 // inlined as KIT_PROJECT): the project, the recent ones, the labelled batches with their recordings, the banks, the
@@ -1251,8 +1252,10 @@ if (!this._sp) this._init();
 this._tourMaps();
 const s = this.state || {};
 const T = this._T, sp = this._sp, member = this._member;
-const pal = s.pal || this.props.palette || '__PAL__';
+// the palette last chosen in Settings is remembered (browser storage, one key) and used from the first frame, the opening's included
+const pal = s.pal || this._palStored() || this.props.palette || '__PAL__';
 this._palNow = pal;
+if (s.pal && s.pal !== this._palSaved) { this._palSaved = s.pal; try { const ls = typeof localStorage !== 'undefined' ? localStorage : null; if (ls) ls.setItem(PAL_KEY, s.pal); } catch (e) { /* no storage: nothing kept */ } }
 const v0 = s.v0 == null ? 0 : s.v0, v1 = s.v1 == null ? T : s.v1, vw = v1 - v0;
 const hasSel = s.a != null && s.b != null && Math.abs(s.b - s.a) >= 0.3;
 const s0 = hasSel ? Math.min(s.a, s.b) : 0, s1 = hasSel ? Math.max(s.a, s.b) : T;
@@ -2629,7 +2632,7 @@ _stMark(id, st, reason) { const K = { done: 'done', attn: 'flagged', blocked: 'b
 // before "Layouts", with the ids and tour targets of the own look, calling the same handlers; their labels follow the state
 _setKitBarFn() { if (!this._kbF) this._kbF = (el) => { if (!el || el === this._kbEl || typeof kitTopbar !== 'function') return; this._kbEl = el; el.innerHTML = '';
   const V = () => this.renderVals(), S = () => this.state || {}, doc = el.ownerDocument;
-  const set = () => ({ layer: S().layer || 'guided', explain: S().xp === true, motion: S().motion !== false, palette: S().pal || this.props.palette || 'forest' });
+  const set = () => ({ layer: S().layer || 'guided', explain: S().xp === true, motion: S().motion !== false, palette: S().pal || this._palNow || this.props.palette || 'forest' });
   const bar = kitTopbar(el, { name: 'sbitool', viewer: false, layouts: '', layer: set().layer, settings: { value: set(),
     onChange: (k, v) => { if (k === 'layer') this.setState({ layer: v }); else if (k === 'explain') this.setState({ xp: !!v }); else if (k === 'motion') this.setState({ motion: !!v });
       else if (k === 'palette') this.setState({ pal: v }); },
@@ -2646,6 +2649,9 @@ _kbSync() { const k = this._kb; if (!k) return; const v = this.renderVals(), s =
   txt(k.pj, v.projName); txt(k.src, v.srcLabel || ''); txt(k.wf, v.wfName); k.src.style.display = v.srcLabel ? '' : 'none';
   k.wf.style.display = k.pf.style.display = v.projOn ? '' : 'none'; k.pj.setAttribute('aria-expanded', v.pjExpanded); k.wf.setAttribute('aria-expanded', v.wfExpanded);
   k.pf.setAttribute('aria-pressed', v.pfPressed); k.tu.setAttribute('aria-pressed', v.tlPressed); k.bar.kitSetLayer(s.layer || 'guided'); }
+// the stored palette: read once; an id that is not one of the four, or a storage that is absent or throws, gives none
+_palStored() { if (this._palRead === undefined) { let v = null; try { const ls = typeof localStorage !== 'undefined' ? localStorage : null; v = ls ? ls.getItem(PAL_KEY) : null; } catch (e) { v = null; }
+    this._palRead = PAL_IDS.indexOf(v) >= 0 ? v : null; this._palSaved = this._palRead; } return this._palRead; }
 componentDidMount() { this._tourMeasure(); }
 componentDidUpdate() {
 const s = this.state || {};
