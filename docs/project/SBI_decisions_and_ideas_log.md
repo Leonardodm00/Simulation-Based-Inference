@@ -52,6 +52,7 @@
 | 2026-10-15 | v1.59. D-086 (the B5 chat, 11:44, `[user]`): `head_pool_ops` becomes a searched axis of the Giulia search (code 0 = mean, code 1 = mean, max and std per encoder stage), replacing for that search the space's fixed code 1 that no flag carried to the runner (F-b). Status lines: D-038 (its `head_pool_ops` fix takes the searched code in the Giulia search), D-085 (config v1 amended: `space_overrides` gains the axis). Index: D-086 added; D-085's cell. Open calls: D-038's open parts annotated; the F-s row's annotation of 2026-10-14 corrected (49-215 M parameters at depth 6, not 74-215 M; the error announced in the pipeline plan v1.2, sec. 4b). Read before this write (a full read to a file: v1.58 of 2026-10-14, unchanged). Next free number D-087. |
 | 2026-10-15 | v1.60. D-087 and D-088 (the B5 chat, 12:44, `[user]`). D-087: the joint loop's early-stopping margin, 1e-6 nats per row, stays as the code has it -- inert, no calibrated threshold for the NLL (the user's answer to Claude's report of 12:27 that no reason for the value is recorded). D-088: the user's values for the Giulia search and best fit -- the split 85/10/5 by donor, 48 cores per trial, one best-fit seed for now, 50 initial points, 20 GP rounds of 10, 20 epochs per trial; config v2 (`giulia.json`) sent. Status lines: D-085 (amended by D-088), D-086 (its open `n_initial_points` settled by D-088). Index: D-087, D-088 added; D-085's cell. Read before this write (a full read to a file: v1.59 of this morning, unchanged). Next free number D-089. |
 | 2026-10-15 | v1.61. D-089 (the B5 chat, 12:56, `[user]`): the finalist is fitted as an ensemble of M_ens = 10 independent (encoder, flow) pairs, combined as the uniform mixture -- the joint plan's Stage 4 ensemble (5 members, D7), never built in the joint driver (F-ap), at 10. Claude's reading, to confirm: the ten members share one donor split (D-088's "one seed"). Config v3 (`giulia.json`) sent; the build moves to a new chat, `claude/HANDOFF_2026-10-15_giulia_pipeline_build.md`. Status line: D-088 ((3) read with D-089). Index: D-089 added; D-088's cell. Read before this write (a full read to a file: v1.60 of 12:44, unchanged). Next free number D-090. |
+| 2026-12-13 | v1.302. The tool chat: D-282 `[user]` -- the opening: way 2 (source) chosen, with fewer points rendered. |
 | 2026-12-13 | v1.301. The tool chat: D-281 `[user]` -- the opening's assembly: no wave point created already in place; two ways, both to be built. |
 | 2026-12-13 | v1.300. The tool chat: D-280 `[user]` -- the application's plan approved (waves) and its science questions answered; the opening simplified; the front page's three settings removed; Opening-Demo board removed. |
 | 2026-12-13 | v1.299. The commentary chat. One `[orchestrator]` decision: D-279 -- wave 2 closed: blocks L4 and L5 merged, the gate's and the independent check's points settled (sec. 7 amendments 1 and 2), the launcher `submit_look.py --hier`, LindDUPCoarse's evaluation and look configurations, the handoff `docs/project/HANDOFF_2026-12-13_hierarchy_sets_and_replays.md`. Read before this write: the top row (v1.298). Next free number D-280. |
@@ -622,6 +623,7 @@ point to where.
 | D-279 | 2026-12-13 | `[orchestrator]` Wave 2 closed: the hierarchy implemented (L4, L5, launcher), independently checked (PASS WITH ISSUES, no BLOCKER or MAJOR), amendments 1-2; LindDUPCoarse eval and look configs; open: the vector mapping on LindDUPCoarse's pooled boxes | active; awaiting davinci |
 | D-280 | 2026-12-13 | `[user]` sbitool, step 2 of D-233: the plan's waves approved; Posteriors' structure and conditionals on the hierarchy's product posteriors (D-266) at every level, grouping chosen by the user; the other questions as recommended; PPC and the conditioning point still open. Opening: plain logo, then its points rearrange into the waves, then the blurred viewer. Front page settings: its three options removed. | active |
 | D-281 | 2026-12-13 | `[user]` sbitool opening: when the logo's points rearrange into the waves, the wave's other points must not appear already in place. Two ways, both built for his choice: (1) all the wave's points are in the logo's final distribution from the start, concealed under the visible ones, and all rearrange; (2) the logo's points rearrange as now and are the source from which the other points are generated, asynchronously, and travel to their places. | active |
+| D-282 | 2026-12-13 | `[user]` sbitool opening: of D-281's two ways the second (the logo's points are the source of the others) is chosen: 'the second way is better, just render less points'. Way 1 (concealed) is dropped. | active |
 
 Ideas:
 
@@ -3807,6 +3809,15 @@ waits for), **Revisit when** (a trigger, not a date, where possible),
 - **What it does not decide:** which of the two stays (he chooses after seeing both); timing details.
 - **Sources:** `[user]`.
 - **Status:** active; amends D-280 (22).
+
+### D-282 -- `[user]` The opening: way 2 (source), with fewer points
+- **Date / by:** 2026-12-13 / `[user]`, after comparing the two boards of D-281.
+- **Binds:** `docs/tool/prototype/frames/loading/waves.js` (`absorb(points, {assemble: 'source'})`), the front page frame, the canvas (the two comparison boards are removed once the front page carries the choice).
+- **Decision, his words:** "the second way is better, just render less points".
+- **Reading taken by the orchestrator `[orchestrator]`, to be confirmed by him on the result:** fewer points TRAVEL during the rearrangement (about a third of the about 26 000 of D-281, the number a parameter); the background behind the viewer is not thinned, because he called it perfect (D-280 (22)). The wave's remaining dots come in only as the blur comes on, where single dots can no longer be told apart, so that no dot is seen to appear in place (D-281).
+- **What it does not decide:** the exact number of travelling points; whether the background's own density should also drop.
+- **Sources:** `[user]`; the reading `[own reasoning]`.
+- **Status:** active; closes D-281's choice.
 
 ### I-001 -- The Giulia project: training and optimization, with extraction
 - **Date / by:** 2026-10-01 / `[user]` (this conversation, 12:34 Europe/Rome)
