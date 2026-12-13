@@ -389,7 +389,7 @@ _popBox(kind, pid, lay) { var G = this._G(), q = lay.panels.filter(function (x) 
 // ------------------------------------------------------------------ lifecycle
 componentDidMount() { var self = this;
   try { if (typeof localStorage !== 'undefined') { var m = localStorage.getItem('kit-arr-' + this._L().id); if (m) this.setState({ mine: JSON.parse(m) }); } } catch (e) {}
-  this._onResize = function () { self._measure(); };
+  this._onResize = function () { self._measure(); if (self._st().tour) self._ringUpdate(); };
   if (typeof addEventListener === 'function') addEventListener('resize', this._onResize);
   this._onScroll = function () { if (self._st().tour) self._ringUpdate(); }; if (typeof addEventListener === 'function') addEventListener('scroll', this._onScroll, true);
   this._measure(); this._drawAll(); }
@@ -542,7 +542,7 @@ _ringUpdate() { var s = this._st(), self = this; if (!s.tour || !this._root || !
   var vw = typeof innerWidth === 'number' ? innerWidth : 1440, vh = typeof innerHeight === 'number' ? innerHeight : 900, b = el.getBoundingClientRect();
   if ((b.top < 0 || b.bottom > vh || b.left < 0 || b.right > vw) && el.scrollIntoView) { try { el.scrollIntoView({ block: 'nearest', inline: 'nearest' }); } catch (e) {} b = el.getBoundingClientRect(); }
   this._noSideScroll();
-  var r = kitTourRect(b), o = s.ring || {}, G = this._G(), P0 = kitCoachPlace(r, vw, vh, G.top), pick = { x: P0.x, y: P0.y };
+  var r = kitTourRect(b), o = s.ring || {}, G = this._G(), ce = this._root.querySelector('.kt-coach'), mh = ce && ce.scrollHeight > 0 ? ce.scrollHeight : 0, P0 = kitCoachPlace(r, vw, vh, G.top, mh), pick = { x: P0.x, y: P0.y };   /* the card's measured height (2026-12-13) */
   if (o.x !== r.x || o.y !== r.y || o.w !== r.w || o.h !== r.h || o.missing || !s.coach || s.coach.x !== pick.x || s.coach.y !== pick.y) this.setState({ ring: r, coach: pick }); }
 // a tour step's `open`, in full and in this order: layer, route, preset (applied first: a panel of another preset is then
 // placed), then page, Run panel, popover and zoom (orchestrator, 2026-12-02: open.preset, open.route, open.layer)

@@ -286,3 +286,7 @@ button.kt-stico{cursor:pointer}
 .kt-text:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
 .kt-text[aria-invalid="true"]{border-color:var(--flag)}
 .kt-tfield .kt-perr{margin:0}
+/* the Run card's row keeps "Steps and parameters" on its line when Cancel shows (2026-12-13) */
+.kt-runrow{flex-wrap:nowrap;min-width:0}
+.kt-runrow #run-open{min-width:0;overflow:hidden;text-overflow:ellipsis;flex:0 1 auto}
+

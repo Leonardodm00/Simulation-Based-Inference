@@ -56,11 +56,14 @@ function kitSettingsModel(v, pals, page) { v = v || {}; pals = pals || (typeof K
 // the tour's highlight: the target's rectangle, 3 px out
 function kitTourRect(b) { return { x: Math.round(b.left - 3), y: Math.round(b.top - 3), w: Math.round(b.width + 6), h: Math.round(b.height + 6) }; }
 // the coach card (320 px): right of the target, else left, else below, else above; never over it; inside the window under `top`
-function kitCoachPlace(r, vw, vh, top) { var cw = 320, ch = Math.min(300, vh - top - 16), pick = null;
-  [[r.x + r.w + 12, r.y], [r.x - cw - 12, r.y], [r.x, r.y + r.h + 12], [r.x, r.y - ch - 12]].forEach(function (c) { if (pick) return; var x = Math.max(8, Math.min(vw - cw - 8, c[0])), y = Math.max(top + 4, Math.min(vh - ch - 8, c[1]));
-    if (x + cw <= r.x || x >= r.x + r.w || y + ch <= r.y || y >= r.y + r.h) pick = { x: x, y: y }; });
-  if (!pick) pick = { x: r.x + r.w / 2 > vw / 2 ? 8 : vw - cw - 8, y: Math.max(top + 4, Math.min(vh - ch - 8, r.y + r.h + 12)) };
-  pick.w = cw; pick.h = ch; return pick; }
+// the coach card (320 px wide): right of the target, else left, else below, else above, the first side where a card of its
+// MEASURED height (ch; 300 when not measured yet) does not cover the target; when none is free, the side that covers the
+// least of the target's area (2026-12-13). Inside the window under `top`; the card's height is at most the window allows.
+function kitCoachPlace(r, vw, vh, top, ch) { var cw = 320, maxH = Math.min(300, vh - top - 16), h = ch > 0 ? Math.min(ch, maxH) : maxH, best = null, cands = [];
+  [[r.x + r.w + 12, r.y], [r.x - cw - 12, r.y], [r.x, r.y + r.h + 12], [r.x, r.y - h - 12]].forEach(function (c, i) { var x = Math.max(8, Math.min(vw - cw - 8, c[0])), y = Math.max(top + 4, Math.min(vh - h - 8, c[1]));
+    var ix = Math.max(0, Math.min(x + cw, r.x + r.w) - Math.max(x, r.x)), iy = Math.max(0, Math.min(y + h, r.y + r.h) - Math.max(y, r.y)); cands.push({ x: x, y: y, cover: ix * iy, side: ['right', 'left', 'below', 'above'][i] }); });
+  cands.forEach(function (c) { if (!best || (best.cover > 0 && c.cover < best.cover)) best = c; });   // the first free side in order; else the least covered
+  return { x: best.x, y: best.y, w: cw, h: maxH, used: h, side: best.side, cover: best.cover }; }
 // ------------------------------------------------------------------ DOM helpers
 function kitDoc(x) { return x && x.createElement ? x : x && x.ownerDocument ? x.ownerDocument : document; }
 function kitEl(doc, tag, cls, text) { var e = doc.createElement(tag); if (cls) e.className = cls; if (text !== undefined && text !== null) e.textContent = String(text); return e; }
@@ -251,7 +254,7 @@ function kitTourRunner(o) { var doc = kitDoc(o.root || (typeof document !== 'und
     noSide();
     if (!ring) { ring = kitEl(doc, 'div', 'kt-ring'); ring.setAttribute('aria-hidden', 'true'); kitHost(o.root && o.root.nodeType === 1 ? o.root : doc).appendChild(ring); }
     if (!card) { card = kitEl(doc, 'div', 'kt-coach'); kitTour(card, 'coach'); card.setAttribute('role', 'dialog'); card.setAttribute('aria-live', 'polite'); kitHost(o.root && o.root.nodeType === 1 ? o.root : doc).appendChild(card); }
-    var r = missing ? { x: 0, y: 0, w: 0, h: 0 } : kitTourRect(b), pl = missing ? { x: Math.max(8, vw - 330), y: top + 8, w: 320, h: Math.min(300, vh - top - 16) } : kitCoachPlace(r, vw, vh, top);
+    var r = missing ? { x: 0, y: 0, w: 0, h: 0 } : kitTourRect(b), pl = missing ? { x: Math.max(8, vw - 330), y: top + 8, w: 320, h: Math.min(300, vh - top - 16) } : kitCoachPlace(r, vw, vh, top, card && card.__h);
     ring.style.display = missing ? 'none' : ''; ring.style.left = r.x + 'px'; ring.style.top = r.y + 'px'; ring.style.width = r.w + 'px'; ring.style.height = r.h + 'px';
     card.style.left = pl.x + 'px'; card.style.top = pl.y + 'px'; card.style.width = pl.w + 'px'; card.style.maxHeight = pl.h + 'px';
     var V = tourView(o.tours, st, layer(), ok(step)), key = [st.id, st.i, V.waiting, missing, layer()].join('|');
@@ -262,7 +265,9 @@ function kitTourRunner(o) { var doc = kitDoc(o.root || (typeof document !== 'und
       if (V.hasAction) row.appendChild(kitButton(doc, 'Do it for me', { kind: 'primary', tour: 'tour-do', onClick: function () { if (o.doIt) o.doIt(step.action); update(); } }));
       if (!V.isFirst) row.appendChild(kitButton(doc, 'Back', { onClick: function () { go(tourPrev(o.tours, st)); } }));
       if (V.canNext && !V.isLast) row.appendChild(kitButton(doc, 'Next', { tour: 'tour-next', onClick: function () { go(tourNext(o.tours, st)); } }));
-      row.appendChild(kitButton(doc, 'End', { tour: 'tour-end', onClick: stop })); card.appendChild(row); } }
+      row.appendChild(kitButton(doc, 'End', { tour: 'tour-end', onClick: stop })); card.appendChild(row); }
+    // the card's real height, measured now that its content is in, places it (once more when it changed)
+    var mh = card.scrollHeight || 0; if (!missing && mh > 0 && mh !== card.__h) { card.__h = mh; update(); } }
   return { start: function (id) { if (!st && win.addEventListener) { win.addEventListener('scroll', update, true); win.addEventListener('resize', update); doc.addEventListener('keydown', esc, true); } go({ id: id, i: 0 }); },
     stop: stop, next: function () { if (st) go(tourNext(o.tours, st)); }, back: function () { if (st) go(tourPrev(o.tours, st)); }, update: update, state: function () { return st; } }; }
 if (typeof module !== 'undefined') module.exports = { KIT_STATES: KIT_STATES, KIT_LAYOUTS: KIT_LAYOUTS, KIT_PAGE_KINDS: KIT_PAGE_KINDS, kitSegs: kitSegs, kitLitSources: kitLitSources, kitProblemsHead: kitProblemsHead, kitSettingsModel: kitSettingsModel, kitTourRect: kitTourRect, kitCoachPlace: kitCoachPlace,

@@ -591,3 +591,15 @@ The host's interface (for SPEC.md, block 96): `kitHost` gives each step `run(ctx
 - errors: reject with `{name, line, what}` (a refusal of the engine: `name` the short title, `line` one line, `what` the
   explanation); any other rejection is shown as "The step failed" with its message;
 - cancel: `ctx.onCancel(fn)`: `fn` must stop the server job; the kit ignores anything the promise delivers afterwards.
+
+## Added 2026-12-13 (12): the coach card placed with its measured height; the Run card's row
+
+- `kitCoachPlace(ring, vw, vh, top, ch)`: `ch` is the card's MEASURED height (its content's `scrollHeight`, at most the
+  300 px the card may take); the sides are tried in the same order (right, left, below, above) and the first where a card
+  of that height does not cover the target wins; when none is free, the side that covers the least of the target's area.
+  The kit's tours measure the card after every render and place it again on resize; `kitTourRunner` measures the card once
+  its content is in. Without a measurement (`ch` 0) it places as a 300 px card, as before. Returns `{x, y, w, h, used,
+  side, cover}`. Which tour screens can change: a step whose card is shorter than 300 px and whose target left no side
+  free for a 300 px card -- the card now stands beside or above the target instead of over it; every other step is placed
+  exactly as before.
+- The Run card's row stays on one line when Cancel shows (`kt-runrow`: Cancel small, "Steps and parameters" shrinks).
