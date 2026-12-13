@@ -138,6 +138,45 @@ for (const [w, h] of sizes) {
     let sum = 0; for (let n = 0; n < D.N; n += 11) sum += s.a[n]; if (sum < prev - 1e-9) mono = false; prev = sum; }
   ok(plan.calm && moved === 0 && mono && Math.abs(plan.end - plan.start - WV.ABSORB.FADE) < 1e-9, 'motion off: the points fade out in place while the wave fades in, over ' + WV.ABSORB.FADE + ' s'); }
 
+// ------------------------------------------------------------------ G2. D-281: the two ways (every dot travels from a logo point)
+for (const way of ['concealed', 'source']) for (const [w, h] of sizes) {
+  console.log('G2. ' + way + ', ' + w + ' x ' + h);
+  const L = demoPoints(w, h, 'rose', false), D = W.init(W.gridOf(w, h)), T = W.colourTable(PAL.palettes.rose, 'dark', 'A', 'rose').colours;
+  const t1 = Date.now(), P = W.planAssemble(L.pts, 12.2, { D, w, h, quiet: [], fade: 0 }, false, way), ms = Date.now() - t1, N = P.N;
+  const st = (ts) => { const ab = W.absorbAt(P, ts); ab.D_cs = D.cs; return { ab, s: W.state(D, ts, w, h, null, 0, null, ab) }; };
+  const trav = []; for (let n = 0; n < D.N; n++) if (P.src[n] >= 0) trav.push(n);
+  ok(P.way === way && new Set(Array.from(P.dot)).size === N && trav.length === P.travelling, way + ': ' + N + ' points onto distinct dots, ' + P.travelling + ' other dots travel from them (of ' + D.N + ' in the grid; plan ' + ms + ' ms)');
+  ok(P.end - P.start <= 4.6, way + ': the rearrangement lasts ' + (P.end - P.start).toFixed(2) + ' s (about 4, at most 4.6)');
+  { const a = st(12.2 - 1e-6).s; let bef = 0; for (let n = 0; n < D.N; n++) if (a.a[n] > 0) bef++; ok(bef === 0, way + ': nothing of the waves drawn before the start (' + bef + ')'); }
+  { let early = 0; for (let ts = 12.2; ts < P.end; ts += 0.2) { const a = st(ts).s; for (const n of trav) if (ts <= P.te[n] && a.a[n] > 0) early++; }
+    ok(early === 0, way + ': no wave dot is drawn before it leaves its point (' + early + ' drawn early)'); }
+  { let dmax = 0, amax = 0, cnt = 0, o = [0, 0, 0];
+    for (let k = 0; k < trav.length; k += 37) { const n = trav[k], s = P.src[n], tq = P.te[n] + 1e-7, a = st(tq);
+      const pts = W.pointsAt(a.ab, a.s, T), p = pts.find((q) => q.i === s), px = p ? p.x : a.s.x[P.dot[s]], py = p ? p.y : a.s.y[P.dot[s]];
+      dmax = Math.max(dmax, Math.hypot(a.s.x[n] - px, a.s.y[n] - py)); amax = Math.max(amax, a.s.a[n]); cnt++; }
+    ok(dmax < 0.05 && amax < 1e-6, way + ': at its leaving (' + cnt + ' dots sampled) each dot stands on its logo point (within ' + dmax.toFixed(4) + ' px), still invisible (opacity ' + amax.toExponential(1) + ')'); }
+  { let lost = 0; for (let ts = 12.2; ts < P.end + 0.2; ts += 0.1) { const a = st(ts), fl = {}; W.pointsAt(a.ab, a.s, T).forEach((q) => { fl[q.i] = q.alpha; });
+      for (let i = 0; i < N; i++) if (!(fl[i] > 0) && !(a.s.a[P.dot[i]] > 0)) lost++; }
+    ok(lost === 0, way + ': no logo point lost (' + lost + ')'); }
+  { let dmax = 0; for (const ts of [P.end + 0.001, P.end + 3]) { const a = st(ts).s, b = W.state(D, ts, w, h, null, 0, null, null);
+      for (let n = 0; n < D.N; n++) dmax = Math.max(dmax, Math.abs(a.a[n] - b.a[n]), Math.abs(a.x[n] - b.x[n]), Math.abs(a.r[n] - b.r[n])); }
+    ok(dmax === 0, way + ': at the end the pattern equals the wave alone (max diff ' + dmax + ')'); }
+  if (w === 1440) { let ja = 0, jp = 0, at = 0;
+    for (let ts = 12.2; ts < P.end + 0.1; ts += 1 / 30) { const a = st(ts).s, b = st(ts + 1 / 30).s;
+      for (let k = 0; k < trav.length; k += 3) { const n = trav[k]; if (!(b.a[n] > 0) && !(a.a[n] > 0)) continue; const da = Math.abs(b.a[n] - a.a[n]), dp = Math.hypot(b.x[n] - a.x[n], b.y[n] - a.y[n]);
+        if (da > ja) { ja = da; at = ts; } if (a.a[n] > 0 && b.a[n] > 0) jp = Math.max(jp, dp); } }   // a position counts once the dot is drawn (before, it is hidden at its point)
+    ok(ja < 0.12, way + ': continuity: a dot\'s opacity changes by at most ' + ja.toFixed(3) + ' per frame (at ' + at.toFixed(2) + ' s); the largest step of a travelling dot ' + jp.toFixed(1) + ' px per frame'); }
+  { const tm = (P.start + P.end) / 2, a = W.absorbAt(P, tm); a.D_cs = D.cs; let buf = null; const t2 = Date.now(); for (let k = 0; k < 10; k++) buf = W.state(D, tm, w, h, null, 0, buf, a); const per = (Date.now() - t2) / 10;
+    let drawn = 0; for (let n = 0; n < D.N; n++) if (buf.a[n] > 0) drawn++;
+    info(way + ' ' + w + ' x ' + h + ': a frame of the travelling phase computes ' + D.N + ' dots (' + P.travelling + ' travelling, ' + drawn + ' drawn at mid-way) in ' + per.toFixed(1) + ' ms (positions, not the drawing)'); }
+}
+{ const w = 1440, h = 848, L = demoPoints(w, h, 'forest', true), D = W.init(W.gridOf(w, h));
+  for (const way of ['concealed', 'source']) { const P = W.planAssemble(L.pts, 12.2, { D, w, h, quiet: [], fade: 0 }, true, way); let moved = 0, mono = true, prev = -1;
+    for (let ts = 12.2; ts <= P.end + 0.05; ts += 0.1) { const ab = W.absorbAt(P, ts); ab.D_cs = D.cs; const s = W.state(D, WV.T_STILL, w, h, null, 0, null, ab), s0 = W.state(D, WV.T_STILL, w, h, null, 0, null, null);
+      for (let n = 0; n < D.N; n += 13) moved = Math.max(moved, Math.abs(s.x[n] - s0.x[n]));
+      let sum = 0; for (let n = 0; n < D.N; n += 11) sum += s.a[n]; if (sum < prev - 1e-9) mono = false; prev = sum; }
+    ok(P.calm && moved === 0 && mono, way + ', motion off: nothing travels; the logo\'s points fade out in place while the still wave fades in, over ' + WV.ABSORB.FADE + ' s'); } }
+
 // ------------------------------------------------------------------ C. motion off: cross-fades
 console.log('C. motion off: cross-fades');
 { const w = 1440, h = 848, L = demoPoints(w, h, 'forest', true), D = W.init(W.gridOf(w, h)), quiet = [W.calibrate(W.logoQuiet(L.cx, L.cy, L.S, L.pts.length), D, WV.T_STILL, w, h, L.pts.length)];
