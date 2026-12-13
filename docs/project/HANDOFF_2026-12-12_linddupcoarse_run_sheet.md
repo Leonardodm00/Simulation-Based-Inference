@@ -2,6 +2,7 @@
 
 | Date | Change |
 |---|---|
+| 2026-12-13 | v1.1. Sec. 6 added: what follows the best fit (the recorded evaluation, the first look, the hierarchy of D-266), with the configurations written in wave 2 (D-279) and the open point on the vector mapping. Nothing has run. |
 | 2026-12-12 | v1. Written by the commentary chat after wave 1 (D-267, D-268, D-270 to D-274): the code is on Sbi-extractor `sci/coarse` (7d34f49 or later) and SBI `sci/coarse` (66d7cc8 or later). Nothing below has run on davinci. |
 
 Reader: whoever runs LindDUPCoarse on davinci, or a later chat picking it up.
@@ -78,3 +79,12 @@ Each of these stops before a bank or a model is written wrongly.
 ## 5. Not verified
 
 Nothing here ran on davinci: no real campaign file, no recording, no GPU, no qsub, and nothing that imports `sbi`. The code's checks ran on synthetic fixtures (the test reports of 2026-12-12 on the two `sci/coarse` branches).
+
+## 6. After the best fit (wave 2, D-279) -- not run
+
+Configurations on SBI `sci/coarse` (e263104 or later): `hpc/pipeline/projects/linddupcoarse/linddupcoarse_rec_eval.json` (the recorded evaluation, LindDUP's values) and `linddupcoarse_look.json` (the first look and the hierarchy: window -> well -> group, the group being the class).
+
+Order: (C8) the recorded evaluation of ensemble A1:A1, which writes `runs/linddupcoarse/evaluation_rec/samples/A1_A1_sim.npz`; (C9) the first look's sampling (`submit_look.py ... --control-cls <the control class> --dry-run`, then without); (C10) the hierarchy (`--hier`), as sec. 2 of `HANDOFF_2026-12-13_hierarchy_sets_and_replays.md` with these three files. The command lines of C8 are the evaluation's usual ones (the LindDUP handoff of 2026-11-17) with this project's files; they are written out here once C7 has passed, since the control class and the bank's name come from C7's output.
+
+Expected stop: the last job of C9 (`look_finish`) and of C10 (`look_hier.py`) will refuse at the vector mapping, because the bank is on the declared boxes (D-268) and the mapping compares each axis's bounds with one campaign's manifest (U_0_sr differs from n02's). The sampling and the terms do not depend on it. Open: in which registry and box the replays of this data set run (the user and the Neuro-astro chat).
+

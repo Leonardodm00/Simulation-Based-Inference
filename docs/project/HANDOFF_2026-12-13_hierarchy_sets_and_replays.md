@@ -120,7 +120,10 @@ One summary per level: for every node, a distance between the simulated and the 
 
 ## 6. What was checked, and what was not
 
-See the decision log, D-279, and the test report named there.
+Commit: SBI `sci/coarse` e263104 or later.
+
+- Checked `[SANDBOX]`: the chain L1 -> L4 -> L5 through its real command lines on the test fixture, by an independent agent that wrote none of the code (`specs/test_reports/2026-12-13_0030_incremental.md`: PASS WITH ISSUES, no BLOCKER or MAJOR): every node's vector and score against an independent rewrite of the formulas; the terms against the members' densities pair by pair; the well level against the first look's J; the vector columns against the first look's mapping.
+- Not checked: anything on davinci; LindDUP's sizes (memory and time of the terms jobs are estimates); that the real bank's `rep_group` gives four groups; that the evaluation's `A1_A1_sim.npz` holds the gate's rows for this ensemble (the window test read the same file, which is evidence that it does); the two small fixes made after the independent check (the orchestrator's tests only). The sandbox ran sbi 0.28.0; davinci has 0.27.0.
 
 ## Sources
 
