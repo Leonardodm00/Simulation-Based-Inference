@@ -100,6 +100,10 @@ def axis_points(theta, k, g):
     return U
 
 
+# (X5), amendment 1: relative width of the tie band at the reference point
+SUPPORT_TIE = 1e-5
+
+
 def support(a_s, joint_over_n, w):
     """(X5): e_s = sum over pool points c with joint_over_n[c] <= a_s of
     w[c]; w (N,) the node's normalised weights wbar (sum 1), joint_over_n
@@ -114,8 +118,11 @@ def support(a_s, joint_over_n, w):
     if j.shape != w.shape or j.ndim != 1:
         raise ValueError("joint_over_n %s and w %s must be the same (N,)" % (j.shape, w.shape))
     # Custom: (X5) is a masked sum. Checked: no library estimator of this share.
+    # amendment 1: a tie band, so that a reference point that is one of the
+    # node's own pool points (B's windows containing A's) always counts itself:
+    # the stored joint is float32 and batching moves a density by about 1e-6 nats
     with np.errstate(invalid="ignore"):
-        sel = j <= a_s
+        sel = j <= a_s + SUPPORT_TIE * (1.0 + abs(a_s))
     return float(np.sum(w[sel]))
 
 
