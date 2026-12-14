@@ -92,4 +92,12 @@ for P in ('forest', 'teal', 'rose', 'olive'):   # the burst bands behind the vol
     pal.append(S('bursts-traces-' + P, eval="(function(){var c=%s;c.setState({pal:'%s'});c.kitSetView('raster','view','traces');c.kitSetView('raster','as','lines');return 1})()" % (I, P), wait=1500))
     pal.append(S('bursts-raster-' + P, eval="%s.kitSetView('raster','view','raster')" % I, wait=1500))
 json.dump({'frame': FRAME, 'sizes': ['1440x900'], 'props': {'layer': 'standard'}, 'steps': pal}, open(HERE + 'sc_palettes.json', 'w'), indent=1)   # the colours round: rest, ran, the four palettes
+TOURS = json.load(open(os.path.join(HERE, '..', 'processing.tours.json')))['tours']
+fz = [S('rest'), S('ran', click='tour:run-go', waitMax=120000, wait=6000)]
+for t in TOURS:   # every tour, step by step: the cards beside their targets
+    fz += [{'click': 'tour:rail-tours'}, S('tour-%s-1' % t['id'], click='tour:tour-start-' + t['id'], wait=800)]
+    for k in range(2, len(t['steps']) + 1):
+        fz.append(S('tour-%s-%d' % (t['id'], k), click='tour:tour-next', wait=800))
+    fz += [{'click': 'tour:tour-end'}, esc()]
+json.dump({'frame': FRAME, 'sizes': ['1440x900'], 'props': {'layer': 'standard'}, 'steps': fz}, open(HERE + 'sc_freeze.json', 'w'), indent=1)   # wave 0: rest, ran, the tours
 print('written', HERE)
