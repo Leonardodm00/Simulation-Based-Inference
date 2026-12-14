@@ -158,3 +158,14 @@ for pal in ('olive', 'teal', 'rose', 'forest'):
                      S('pal-%s-playback-rate' % pal, eval="%s.setState({more:{activity:{show:'rate'}}})" % I),
                      {'eval': "(function(){var c=%s;c.kitSetTime(0,30,'move');c.setState({more:{}});return 1})()" % I}]
 json.dump(bur, open(HERE + 'sc_bursts.json', 'w'), indent=1)
+# the freeze (wave 0): rest and a real run (standard, 1440 x 900), then every tour step with its card, the target's,
+# the highlight's and the card's rectangles measured (after a run, so that every panel's targets exist)
+TJ = json.load(open(os.path.join(HERE, '..', 'dynamics.tours.json')))
+frz = {'frame': FRAME, 'sizes': ['1440x900'], 'props': {'layer': 'standard'}, 'steps': [S('rest'), S('realrun', click='tour:run-go', waitMax=30000)]}
+MEAS = "(function(){var t=document.querySelector('[data-tour=\"%s\"]'),r=document.querySelector('.kt-ring'),c=document.querySelector('.kt-coach');function R(e){if(!e)return null;var b=e.getBoundingClientRect();return [Math.round(b.left),Math.round(b.top),Math.round(b.width),Math.round(b.height)];}return JSON.stringify({target:R(t),ring:R(r),coach:R(c),step:'%s'})})()"
+for t in TJ['tours']:
+    for i, st in enumerate(t['steps']):
+        frz['steps'] += [{'eval': "%s.setState({tour:{id:'%s',i:%d}})" % (I, t['id'], i)},
+                         dict(S('tour-%s-%d' % (t['id'], i), eval=MEAS % (st['target'], '%s:%d' % (t['id'], i))))]
+frz['steps'].append({'eval': "%s.setState({tour:null})" % I})
+json.dump(frz, open(HERE + 'sc_freeze.json', 'w'), indent=1)
