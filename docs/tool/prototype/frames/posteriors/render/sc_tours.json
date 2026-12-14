@@ -1,0 +1,362 @@
+{
+ "frame": "/home/claude/work/frames_d232/post/Posteriors.dc.html",
+ "sizes": [
+  "1440x900"
+ ],
+ "props": {
+  "layer": "standard"
+ },
+ "steps": [
+  {
+   "name": "run",
+   "click": "tour:run-go",
+   "waitMax": 30000,
+   "wait": 9000
+  },
+  {
+   "name": "tour-read-0",
+   "eval": "(function(){var c=window.__dc.inst,o={};var s={tour:{id:'read',i:0}};if(o.layer)s.layer=o.layer;if(o.route)s.route=o.route;if(o.page!==undefined)s.page=o.page;if(o.rp!==undefined)s.rp=o.rp;if(o.zoom!==undefined)s.zoom=o.zoom;c.setState(s);if(o.preset)c._applyPreset(o.preset);return 1})()",
+   "wait": 400
+  },
+  {
+   "name": "measure-read-0",
+   "eval": "(function(){var t=document.querySelector('[data-tour=\"card-run\"]'),c=document.querySelector('.kt-coach');function R(e){if(!e)return null;var b=e.getBoundingClientRect();return [Math.round(b.left),Math.round(b.top),Math.round(b.width),Math.round(b.height)];}var a=R(t),b=R(c),ov=0;if(a&&b){var ix=Math.max(0,Math.min(a[0]+a[2],b[0]+b[2])-Math.max(a[0],b[0])),iy=Math.max(0,Math.min(a[1]+a[3],b[1]+b[3])-Math.max(a[1],b[1]));ov=ix*iy;}return JSON.stringify({step:'read:0',target:a,coach:b,overlap:ov})})()",
+   "screenshot": true,
+   "audit": true
+  },
+  {
+   "name": "tour-read-1",
+   "eval": "(function(){var c=window.__dc.inst,o={};var s={tour:{id:'read',i:1}};if(o.layer)s.layer=o.layer;if(o.route)s.route=o.route;if(o.page!==undefined)s.page=o.page;if(o.rp!==undefined)s.rp=o.rp;if(o.zoom!==undefined)s.zoom=o.zoom;c.setState(s);if(o.preset)c._applyPreset(o.preset);return 1})()",
+   "wait": 400
+  },
+  {
+   "name": "measure-read-1",
+   "eval": "(function(){var t=document.querySelector('[data-tour=\"run-go\"]'),c=document.querySelector('.kt-coach');function R(e){if(!e)return null;var b=e.getBoundingClientRect();return [Math.round(b.left),Math.round(b.top),Math.round(b.width),Math.round(b.height)];}var a=R(t),b=R(c),ov=0;if(a&&b){var ix=Math.max(0,Math.min(a[0]+a[2],b[0]+b[2])-Math.max(a[0],b[0])),iy=Math.max(0,Math.min(a[1]+a[3],b[1]+b[3])-Math.max(a[1],b[1]));ov=ix*iy;}return JSON.stringify({step:'read:1',target:a,coach:b,overlap:ov})})()",
+   "screenshot": true,
+   "audit": true
+  },
+  {
+   "name": "tour-read-2",
+   "eval": "(function(){var c=window.__dc.inst,o={};var s={tour:{id:'read',i:2}};if(o.layer)s.layer=o.layer;if(o.route)s.route=o.route;if(o.page!==undefined)s.page=o.page;if(o.rp!==undefined)s.rp=o.rp;if(o.zoom!==undefined)s.zoom=o.zoom;c.setState(s);if(o.preset)c._applyPreset(o.preset);return 1})()",
+   "wait": 400
+  },
+  {
+   "name": "measure-read-2",
+   "eval": "(function(){var t=document.querySelector('[data-tour=\"panel-misspec\"]'),c=document.querySelector('.kt-coach');function R(e){if(!e)return null;var b=e.getBoundingClientRect();return [Math.round(b.left),Math.round(b.top),Math.round(b.width),Math.round(b.height)];}var a=R(t),b=R(c),ov=0;if(a&&b){var ix=Math.max(0,Math.min(a[0]+a[2],b[0]+b[2])-Math.max(a[0],b[0])),iy=Math.max(0,Math.min(a[1]+a[3],b[1]+b[3])-Math.max(a[1],b[1]));ov=ix*iy;}return JSON.stringify({step:'read:2',target:a,coach:b,overlap:ov})})()",
+   "screenshot": true,
+   "audit": true
+  },
+  {
+   "name": "tour-read-3",
+   "eval": "(function(){var c=window.__dc.inst,o={};var s={tour:{id:'read',i:3}};if(o.layer)s.layer=o.layer;if(o.route)s.route=o.route;if(o.page!==undefined)s.page=o.page;if(o.rp!==undefined)s.rp=o.rp;if(o.zoom!==undefined)s.zoom=o.zoom;c.setState(s);if(o.preset)c._applyPreset(o.preset);return 1})()",
+   "wait": 400
+  },
+  {
+   "name": "measure-read-3",
+   "eval": "(function(){var t=document.querySelector('[data-tour=\"info-misspec\"]'),c=document.querySelector('.kt-coach');function R(e){if(!e)return null;var b=e.getBoundingClientRect();return [Math.round(b.left),Math.round(b.top),Math.round(b.width),Math.round(b.height)];}var a=R(t),b=R(c),ov=0;if(a&&b){var ix=Math.max(0,Math.min(a[0]+a[2],b[0]+b[2])-Math.max(a[0],b[0])),iy=Math.max(0,Math.min(a[1]+a[3],b[1]+b[3])-Math.max(a[1],b[1]));ov=ix*iy;}return JSON.stringify({step:'read:3',target:a,coach:b,overlap:ov})})()",
+   "screenshot": true,
+   "audit": true
+  },
+  {
+   "name": "tour-read-4",
+   "eval": "(function(){var c=window.__dc.inst,o={};var s={tour:{id:'read',i:4}};if(o.layer)s.layer=o.layer;if(o.route)s.route=o.route;if(o.page!==undefined)s.page=o.page;if(o.rp!==undefined)s.rp=o.rp;if(o.zoom!==undefined)s.zoom=o.zoom;c.setState(s);if(o.preset)c._applyPreset(o.preset);return 1})()",
+   "wait": 400
+  },
+  {
+   "name": "measure-read-4",
+   "eval": "(function(){var t=document.querySelector('[data-tour=\"panel-marginals\"]'),c=document.querySelector('.kt-coach');function R(e){if(!e)return null;var b=e.getBoundingClientRect();return [Math.round(b.left),Math.round(b.top),Math.round(b.width),Math.round(b.height)];}var a=R(t),b=R(c),ov=0;if(a&&b){var ix=Math.max(0,Math.min(a[0]+a[2],b[0]+b[2])-Math.max(a[0],b[0])),iy=Math.max(0,Math.min(a[1]+a[3],b[1]+b[3])-Math.max(a[1],b[1]));ov=ix*iy;}return JSON.stringify({step:'read:4',target:a,coach:b,overlap:ov})})()",
+   "screenshot": true,
+   "audit": true
+  },
+  {
+   "name": "tour-read-5",
+   "eval": "(function(){var c=window.__dc.inst,o={};var s={tour:{id:'read',i:5}};if(o.layer)s.layer=o.layer;if(o.route)s.route=o.route;if(o.page!==undefined)s.page=o.page;if(o.rp!==undefined)s.rp=o.rp;if(o.zoom!==undefined)s.zoom=o.zoom;c.setState(s);if(o.preset)c._applyPreset(o.preset);return 1})()",
+   "wait": 400
+  },
+  {
+   "name": "measure-read-5",
+   "eval": "(function(){var t=document.querySelector('[data-tour=\"panel-windows\"]'),c=document.querySelector('.kt-coach');function R(e){if(!e)return null;var b=e.getBoundingClientRect();return [Math.round(b.left),Math.round(b.top),Math.round(b.width),Math.round(b.height)];}var a=R(t),b=R(c),ov=0;if(a&&b){var ix=Math.max(0,Math.min(a[0]+a[2],b[0]+b[2])-Math.max(a[0],b[0])),iy=Math.max(0,Math.min(a[1]+a[3],b[1]+b[3])-Math.max(a[1],b[1]));ov=ix*iy;}return JSON.stringify({step:'read:5',target:a,coach:b,overlap:ov})})()",
+   "screenshot": true,
+   "audit": true
+  },
+  {
+   "name": "tour-read-6",
+   "eval": "(function(){var c=window.__dc.inst,o={};var s={tour:{id:'read',i:6}};if(o.layer)s.layer=o.layer;if(o.route)s.route=o.route;if(o.page!==undefined)s.page=o.page;if(o.rp!==undefined)s.rp=o.rp;if(o.zoom!==undefined)s.zoom=o.zoom;c.setState(s);if(o.preset)c._applyPreset(o.preset);return 1})()",
+   "wait": 400
+  },
+  {
+   "name": "measure-read-6",
+   "eval": "(function(){var t=document.querySelector('[data-tour=\"panel-window1\"]'),c=document.querySelector('.kt-coach');function R(e){if(!e)return null;var b=e.getBoundingClientRect();return [Math.round(b.left),Math.round(b.top),Math.round(b.width),Math.round(b.height)];}var a=R(t),b=R(c),ov=0;if(a&&b){var ix=Math.max(0,Math.min(a[0]+a[2],b[0]+b[2])-Math.max(a[0],b[0])),iy=Math.max(0,Math.min(a[1]+a[3],b[1]+b[3])-Math.max(a[1],b[1]));ov=ix*iy;}return JSON.stringify({step:'read:6',target:a,coach:b,overlap:ov})})()",
+   "screenshot": true,
+   "audit": true
+  },
+  {
+   "name": "tour-read-7",
+   "eval": "(function(){var c=window.__dc.inst,o={};var s={tour:{id:'read',i:7}};if(o.layer)s.layer=o.layer;if(o.route)s.route=o.route;if(o.page!==undefined)s.page=o.page;if(o.rp!==undefined)s.rp=o.rp;if(o.zoom!==undefined)s.zoom=o.zoom;c.setState(s);if(o.preset)c._applyPreset(o.preset);return 1})()",
+   "wait": 400
+  },
+  {
+   "name": "measure-read-7",
+   "eval": "(function(){var t=document.querySelector('[data-tour=\"view-example\"]'),c=document.querySelector('.kt-coach');function R(e){if(!e)return null;var b=e.getBoundingClientRect();return [Math.round(b.left),Math.round(b.top),Math.round(b.width),Math.round(b.height)];}var a=R(t),b=R(c),ov=0;if(a&&b){var ix=Math.max(0,Math.min(a[0]+a[2],b[0]+b[2])-Math.max(a[0],b[0])),iy=Math.max(0,Math.min(a[1]+a[3],b[1]+b[3])-Math.max(a[1],b[1]));ov=ix*iy;}return JSON.stringify({step:'read:7',target:a,coach:b,overlap:ov})})()",
+   "screenshot": true,
+   "audit": true
+  },
+  {
+   "name": "tour-read-8",
+   "eval": "(function(){var c=window.__dc.inst,o={};var s={tour:{id:'read',i:8}};if(o.layer)s.layer=o.layer;if(o.route)s.route=o.route;if(o.page!==undefined)s.page=o.page;if(o.rp!==undefined)s.rp=o.rp;if(o.zoom!==undefined)s.zoom=o.zoom;c.setState(s);if(o.preset)c._applyPreset(o.preset);return 1})()",
+   "wait": 400
+  },
+  {
+   "name": "measure-read-8",
+   "eval": "(function(){var t=document.querySelector('[data-tour=\"run-go\"]'),c=document.querySelector('.kt-coach');function R(e){if(!e)return null;var b=e.getBoundingClientRect();return [Math.round(b.left),Math.round(b.top),Math.round(b.width),Math.round(b.height)];}var a=R(t),b=R(c),ov=0;if(a&&b){var ix=Math.max(0,Math.min(a[0]+a[2],b[0]+b[2])-Math.max(a[0],b[0])),iy=Math.max(0,Math.min(a[1]+a[3],b[1]+b[3])-Math.max(a[1],b[1]));ov=ix*iy;}return JSON.stringify({step:'read:8',target:a,coach:b,overlap:ov})})()",
+   "screenshot": true,
+   "audit": true
+  },
+  {
+   "name": "tour-read-9",
+   "eval": "(function(){var c=window.__dc.inst,o={};var s={tour:{id:'read',i:9}};if(o.layer)s.layer=o.layer;if(o.route)s.route=o.route;if(o.page!==undefined)s.page=o.page;if(o.rp!==undefined)s.rp=o.rp;if(o.zoom!==undefined)s.zoom=o.zoom;c.setState(s);if(o.preset)c._applyPreset(o.preset);return 1})()",
+   "wait": 400
+  },
+  {
+   "name": "measure-read-9",
+   "eval": "(function(){var t=document.querySelector('[data-tour=\"status-misspec\"]'),c=document.querySelector('.kt-coach');function R(e){if(!e)return null;var b=e.getBoundingClientRect();return [Math.round(b.left),Math.round(b.top),Math.round(b.width),Math.round(b.height)];}var a=R(t),b=R(c),ov=0;if(a&&b){var ix=Math.max(0,Math.min(a[0]+a[2],b[0]+b[2])-Math.max(a[0],b[0])),iy=Math.max(0,Math.min(a[1]+a[3],b[1]+b[3])-Math.max(a[1],b[1]));ov=ix*iy;}return JSON.stringify({step:'read:9',target:a,coach:b,overlap:ov})})()",
+   "screenshot": true,
+   "audit": true
+  },
+  {
+   "name": "tour-read-10",
+   "eval": "(function(){var c=window.__dc.inst,o={};var s={tour:{id:'read',i:10}};if(o.layer)s.layer=o.layer;if(o.route)s.route=o.route;if(o.page!==undefined)s.page=o.page;if(o.rp!==undefined)s.rp=o.rp;if(o.zoom!==undefined)s.zoom=o.zoom;c.setState(s);if(o.preset)c._applyPreset(o.preset);return 1})()",
+   "wait": 400
+  },
+  {
+   "name": "measure-read-10",
+   "eval": "(function(){var t=document.querySelector('[data-tour=\"view-example\"]'),c=document.querySelector('.kt-coach');function R(e){if(!e)return null;var b=e.getBoundingClientRect();return [Math.round(b.left),Math.round(b.top),Math.round(b.width),Math.round(b.height)];}var a=R(t),b=R(c),ov=0;if(a&&b){var ix=Math.max(0,Math.min(a[0]+a[2],b[0]+b[2])-Math.max(a[0],b[0])),iy=Math.max(0,Math.min(a[1]+a[3],b[1]+b[3])-Math.max(a[1],b[1]));ov=ix*iy;}return JSON.stringify({step:'read:10',target:a,coach:b,overlap:ov})})()",
+   "screenshot": true,
+   "audit": true
+  },
+  {
+   "name": "end-read",
+   "eval": "window.__dc.inst.setState({tour:null,zoom:null,rp:false,page:null,layer:'standard',route:'local'})",
+   "wait": 300
+  },
+  {
+   "name": "tour-run-0",
+   "eval": "(function(){var c=window.__dc.inst,o={};var s={tour:{id:'run',i:0}};if(o.layer)s.layer=o.layer;if(o.route)s.route=o.route;if(o.page!==undefined)s.page=o.page;if(o.rp!==undefined)s.rp=o.rp;if(o.zoom!==undefined)s.zoom=o.zoom;c.setState(s);if(o.preset)c._applyPreset(o.preset);return 1})()",
+   "wait": 400
+  },
+  {
+   "name": "measure-run-0",
+   "eval": "(function(){var t=document.querySelector('[data-tour=\"run-open\"]'),c=document.querySelector('.kt-coach');function R(e){if(!e)return null;var b=e.getBoundingClientRect();return [Math.round(b.left),Math.round(b.top),Math.round(b.width),Math.round(b.height)];}var a=R(t),b=R(c),ov=0;if(a&&b){var ix=Math.max(0,Math.min(a[0]+a[2],b[0]+b[2])-Math.max(a[0],b[0])),iy=Math.max(0,Math.min(a[1]+a[3],b[1]+b[3])-Math.max(a[1],b[1]));ov=ix*iy;}return JSON.stringify({step:'run:0',target:a,coach:b,overlap:ov})})()",
+   "screenshot": true,
+   "audit": true
+  },
+  {
+   "name": "tour-run-1",
+   "eval": "(function(){var c=window.__dc.inst,o={\"rp\": true};var s={tour:{id:'run',i:1}};if(o.layer)s.layer=o.layer;if(o.route)s.route=o.route;if(o.page!==undefined)s.page=o.page;if(o.rp!==undefined)s.rp=o.rp;if(o.zoom!==undefined)s.zoom=o.zoom;c.setState(s);if(o.preset)c._applyPreset(o.preset);return 1})()",
+   "wait": 400
+  },
+  {
+   "name": "measure-run-1",
+   "eval": "(function(){var t=document.querySelector('[data-tour=\"run-steps\"]'),c=document.querySelector('.kt-coach');function R(e){if(!e)return null;var b=e.getBoundingClientRect();return [Math.round(b.left),Math.round(b.top),Math.round(b.width),Math.round(b.height)];}var a=R(t),b=R(c),ov=0;if(a&&b){var ix=Math.max(0,Math.min(a[0]+a[2],b[0]+b[2])-Math.max(a[0],b[0])),iy=Math.max(0,Math.min(a[1]+a[3],b[1]+b[3])-Math.max(a[1],b[1]));ov=ix*iy;}return JSON.stringify({step:'run:1',target:a,coach:b,overlap:ov})})()",
+   "screenshot": true,
+   "audit": true
+  },
+  {
+   "name": "tour-run-2",
+   "eval": "(function(){var c=window.__dc.inst,o={};var s={tour:{id:'run',i:2}};if(o.layer)s.layer=o.layer;if(o.route)s.route=o.route;if(o.page!==undefined)s.page=o.page;if(o.rp!==undefined)s.rp=o.rp;if(o.zoom!==undefined)s.zoom=o.zoom;c.setState(s);if(o.preset)c._applyPreset(o.preset);return 1})()",
+   "wait": 400
+  },
+  {
+   "name": "measure-run-2",
+   "eval": "(function(){var t=document.querySelector('[data-tour=\"route-hpc\"]'),c=document.querySelector('.kt-coach');function R(e){if(!e)return null;var b=e.getBoundingClientRect();return [Math.round(b.left),Math.round(b.top),Math.round(b.width),Math.round(b.height)];}var a=R(t),b=R(c),ov=0;if(a&&b){var ix=Math.max(0,Math.min(a[0]+a[2],b[0]+b[2])-Math.max(a[0],b[0])),iy=Math.max(0,Math.min(a[1]+a[3],b[1]+b[3])-Math.max(a[1],b[1]));ov=ix*iy;}return JSON.stringify({step:'run:2',target:a,coach:b,overlap:ov})})()",
+   "screenshot": true,
+   "audit": true
+  },
+  {
+   "name": "tour-run-3",
+   "eval": "(function(){var c=window.__dc.inst,o={\"route\": \"hpc\", \"rp\": true};var s={tour:{id:'run',i:3}};if(o.layer)s.layer=o.layer;if(o.route)s.route=o.route;if(o.page!==undefined)s.page=o.page;if(o.rp!==undefined)s.rp=o.rp;if(o.zoom!==undefined)s.zoom=o.zoom;c.setState(s);if(o.preset)c._applyPreset(o.preset);return 1})()",
+   "wait": 400
+  },
+  {
+   "name": "measure-run-3",
+   "eval": "(function(){var t=document.querySelector('[data-tour=\"load-results\"]'),c=document.querySelector('.kt-coach');function R(e){if(!e)return null;var b=e.getBoundingClientRect();return [Math.round(b.left),Math.round(b.top),Math.round(b.width),Math.round(b.height)];}var a=R(t),b=R(c),ov=0;if(a&&b){var ix=Math.max(0,Math.min(a[0]+a[2],b[0]+b[2])-Math.max(a[0],b[0])),iy=Math.max(0,Math.min(a[1]+a[3],b[1]+b[3])-Math.max(a[1],b[1]));ov=ix*iy;}return JSON.stringify({step:'run:3',target:a,coach:b,overlap:ov})})()",
+   "screenshot": true,
+   "audit": true
+  },
+  {
+   "name": "tour-run-4",
+   "eval": "(function(){var c=window.__dc.inst,o={};var s={tour:{id:'run',i:4}};if(o.layer)s.layer=o.layer;if(o.route)s.route=o.route;if(o.page!==undefined)s.page=o.page;if(o.rp!==undefined)s.rp=o.rp;if(o.zoom!==undefined)s.zoom=o.zoom;c.setState(s);if(o.preset)c._applyPreset(o.preset);return 1})()",
+   "wait": 400
+  },
+  {
+   "name": "measure-run-4",
+   "eval": "(function(){var t=document.querySelector('[data-tour=\"route-local\"]'),c=document.querySelector('.kt-coach');function R(e){if(!e)return null;var b=e.getBoundingClientRect();return [Math.round(b.left),Math.round(b.top),Math.round(b.width),Math.round(b.height)];}var a=R(t),b=R(c),ov=0;if(a&&b){var ix=Math.max(0,Math.min(a[0]+a[2],b[0]+b[2])-Math.max(a[0],b[0])),iy=Math.max(0,Math.min(a[1]+a[3],b[1]+b[3])-Math.max(a[1],b[1]));ov=ix*iy;}return JSON.stringify({step:'run:4',target:a,coach:b,overlap:ov})})()",
+   "screenshot": true,
+   "audit": true
+  },
+  {
+   "name": "tour-run-5",
+   "eval": "(function(){var c=window.__dc.inst,o={\"layer\": \"standard\", \"preset\": \"conditional\"};var s={tour:{id:'run',i:5}};if(o.layer)s.layer=o.layer;if(o.route)s.route=o.route;if(o.page!==undefined)s.page=o.page;if(o.rp!==undefined)s.rp=o.rp;if(o.zoom!==undefined)s.zoom=o.zoom;c.setState(s);if(o.preset)c._applyPreset(o.preset);return 1})()",
+   "wait": 400
+  },
+  {
+   "name": "measure-run-5",
+   "eval": "(function(){var t=document.querySelector('[data-tour=\"params-cond\"]'),c=document.querySelector('.kt-coach');function R(e){if(!e)return null;var b=e.getBoundingClientRect();return [Math.round(b.left),Math.round(b.top),Math.round(b.width),Math.round(b.height)];}var a=R(t),b=R(c),ov=0;if(a&&b){var ix=Math.max(0,Math.min(a[0]+a[2],b[0]+b[2])-Math.max(a[0],b[0])),iy=Math.max(0,Math.min(a[1]+a[3],b[1]+b[3])-Math.max(a[1],b[1]));ov=ix*iy;}return JSON.stringify({step:'run:5',target:a,coach:b,overlap:ov})})()",
+   "screenshot": true,
+   "audit": true
+  },
+  {
+   "name": "tour-run-6",
+   "eval": "(function(){var c=window.__dc.inst,o={};var s={tour:{id:'run',i:6}};if(o.layer)s.layer=o.layer;if(o.route)s.route=o.route;if(o.page!==undefined)s.page=o.page;if(o.rp!==undefined)s.rp=o.rp;if(o.zoom!==undefined)s.zoom=o.zoom;c.setState(s);if(o.preset)c._applyPreset(o.preset);return 1})()",
+   "wait": 400
+  },
+  {
+   "name": "measure-run-6",
+   "eval": "(function(){var t=document.querySelector('[data-tour=\"rail-config\"]'),c=document.querySelector('.kt-coach');function R(e){if(!e)return null;var b=e.getBoundingClientRect();return [Math.round(b.left),Math.round(b.top),Math.round(b.width),Math.round(b.height)];}var a=R(t),b=R(c),ov=0;if(a&&b){var ix=Math.max(0,Math.min(a[0]+a[2],b[0]+b[2])-Math.max(a[0],b[0])),iy=Math.max(0,Math.min(a[1]+a[3],b[1]+b[3])-Math.max(a[1],b[1]));ov=ix*iy;}return JSON.stringify({step:'run:6',target:a,coach:b,overlap:ov})})()",
+   "screenshot": true,
+   "audit": true
+  },
+  {
+   "name": "tour-run-7",
+   "eval": "(function(){var c=window.__dc.inst,o={};var s={tour:{id:'run',i:7}};if(o.layer)s.layer=o.layer;if(o.route)s.route=o.route;if(o.page!==undefined)s.page=o.page;if(o.rp!==undefined)s.rp=o.rp;if(o.zoom!==undefined)s.zoom=o.zoom;c.setState(s);if(o.preset)c._applyPreset(o.preset);return 1})()",
+   "wait": 400
+  },
+  {
+   "name": "measure-run-7",
+   "eval": "(function(){var t=document.querySelector('[data-tour=\"rail-config\"]'),c=document.querySelector('.kt-coach');function R(e){if(!e)return null;var b=e.getBoundingClientRect();return [Math.round(b.left),Math.round(b.top),Math.round(b.width),Math.round(b.height)];}var a=R(t),b=R(c),ov=0;if(a&&b){var ix=Math.max(0,Math.min(a[0]+a[2],b[0]+b[2])-Math.max(a[0],b[0])),iy=Math.max(0,Math.min(a[1]+a[3],b[1]+b[3])-Math.max(a[1],b[1]));ov=ix*iy;}return JSON.stringify({step:'run:7',target:a,coach:b,overlap:ov})})()",
+   "screenshot": true,
+   "audit": true
+  },
+  {
+   "name": "end-run",
+   "eval": "window.__dc.inst.setState({tour:null,zoom:null,rp:false,page:null,layer:'standard',route:'local'})",
+   "wait": 300
+  },
+  {
+   "name": "tour-structure-0",
+   "eval": "(function(){var c=window.__dc.inst,o={};var s={tour:{id:'structure',i:0}};if(o.layer)s.layer=o.layer;if(o.route)s.route=o.route;if(o.page!==undefined)s.page=o.page;if(o.rp!==undefined)s.rp=o.rp;if(o.zoom!==undefined)s.zoom=o.zoom;c.setState(s);if(o.preset)c._applyPreset(o.preset);return 1})()",
+   "wait": 400
+  },
+  {
+   "name": "measure-structure-0",
+   "eval": "(function(){var t=document.querySelector('[data-tour=\"settings-open\"]'),c=document.querySelector('.kt-coach');function R(e){if(!e)return null;var b=e.getBoundingClientRect();return [Math.round(b.left),Math.round(b.top),Math.round(b.width),Math.round(b.height)];}var a=R(t),b=R(c),ov=0;if(a&&b){var ix=Math.max(0,Math.min(a[0]+a[2],b[0]+b[2])-Math.max(a[0],b[0])),iy=Math.max(0,Math.min(a[1]+a[3],b[1]+b[3])-Math.max(a[1],b[1]));ov=ix*iy;}return JSON.stringify({step:'structure:0',target:a,coach:b,overlap:ov})})()",
+   "screenshot": true,
+   "audit": true
+  },
+  {
+   "name": "tour-structure-1",
+   "eval": "(function(){var c=window.__dc.inst,o={\"layer\": \"standard\"};var s={tour:{id:'structure',i:1}};if(o.layer)s.layer=o.layer;if(o.route)s.route=o.route;if(o.page!==undefined)s.page=o.page;if(o.rp!==undefined)s.rp=o.rp;if(o.zoom!==undefined)s.zoom=o.zoom;c.setState(s);if(o.preset)c._applyPreset(o.preset);return 1})()",
+   "wait": 400
+  },
+  {
+   "name": "measure-structure-1",
+   "eval": "(function(){var t=document.querySelector('[data-tour=\"preset-structure\"]'),c=document.querySelector('.kt-coach');function R(e){if(!e)return null;var b=e.getBoundingClientRect();return [Math.round(b.left),Math.round(b.top),Math.round(b.width),Math.round(b.height)];}var a=R(t),b=R(c),ov=0;if(a&&b){var ix=Math.max(0,Math.min(a[0]+a[2],b[0]+b[2])-Math.max(a[0],b[0])),iy=Math.max(0,Math.min(a[1]+a[3],b[1]+b[3])-Math.max(a[1],b[1]));ov=ix*iy;}return JSON.stringify({step:'structure:1',target:a,coach:b,overlap:ov})})()",
+   "screenshot": true,
+   "audit": true
+  },
+  {
+   "name": "tour-structure-2",
+   "eval": "(function(){var c=window.__dc.inst,o={\"layer\": \"standard\", \"preset\": \"structure\"};var s={tour:{id:'structure',i:2}};if(o.layer)s.layer=o.layer;if(o.route)s.route=o.route;if(o.page!==undefined)s.page=o.page;if(o.rp!==undefined)s.rp=o.rp;if(o.zoom!==undefined)s.zoom=o.zoom;c.setState(s);if(o.preset)c._applyPreset(o.preset);return 1})()",
+   "wait": 400
+  },
+  {
+   "name": "measure-structure-2",
+   "eval": "(function(){var t=document.querySelector('[data-tour=\"panel-pairs\"]'),c=document.querySelector('.kt-coach');function R(e){if(!e)return null;var b=e.getBoundingClientRect();return [Math.round(b.left),Math.round(b.top),Math.round(b.width),Math.round(b.height)];}var a=R(t),b=R(c),ov=0;if(a&&b){var ix=Math.max(0,Math.min(a[0]+a[2],b[0]+b[2])-Math.max(a[0],b[0])),iy=Math.max(0,Math.min(a[1]+a[3],b[1]+b[3])-Math.max(a[1],b[1]));ov=ix*iy;}return JSON.stringify({step:'structure:2',target:a,coach:b,overlap:ov})})()",
+   "screenshot": true,
+   "audit": true
+  },
+  {
+   "name": "tour-structure-3",
+   "eval": "(function(){var c=window.__dc.inst,o={\"layer\": \"standard\", \"preset\": \"structure\"};var s={tour:{id:'structure',i:3}};if(o.layer)s.layer=o.layer;if(o.route)s.route=o.route;if(o.page!==undefined)s.page=o.page;if(o.rp!==undefined)s.rp=o.rp;if(o.zoom!==undefined)s.zoom=o.zoom;c.setState(s);if(o.preset)c._applyPreset(o.preset);return 1})()",
+   "wait": 400
+  },
+  {
+   "name": "measure-structure-3",
+   "eval": "(function(){var t=document.querySelector('[data-tour=\"panel-sloppy\"]'),c=document.querySelector('.kt-coach');function R(e){if(!e)return null;var b=e.getBoundingClientRect();return [Math.round(b.left),Math.round(b.top),Math.round(b.width),Math.round(b.height)];}var a=R(t),b=R(c),ov=0;if(a&&b){var ix=Math.max(0,Math.min(a[0]+a[2],b[0]+b[2])-Math.max(a[0],b[0])),iy=Math.max(0,Math.min(a[1]+a[3],b[1]+b[3])-Math.max(a[1],b[1]));ov=ix*iy;}return JSON.stringify({step:'structure:3',target:a,coach:b,overlap:ov})})()",
+   "screenshot": true,
+   "audit": true
+  },
+  {
+   "name": "tour-structure-4",
+   "eval": "(function(){var c=window.__dc.inst,o={\"layer\": \"standard\"};var s={tour:{id:'structure',i:4}};if(o.layer)s.layer=o.layer;if(o.route)s.route=o.route;if(o.page!==undefined)s.page=o.page;if(o.rp!==undefined)s.rp=o.rp;if(o.zoom!==undefined)s.zoom=o.zoom;c.setState(s);if(o.preset)c._applyPreset(o.preset);return 1})()",
+   "wait": 400
+  },
+  {
+   "name": "measure-structure-4",
+   "eval": "(function(){var t=document.querySelector('[data-tour=\"preset-conditional\"]'),c=document.querySelector('.kt-coach');function R(e){if(!e)return null;var b=e.getBoundingClientRect();return [Math.round(b.left),Math.round(b.top),Math.round(b.width),Math.round(b.height)];}var a=R(t),b=R(c),ov=0;if(a&&b){var ix=Math.max(0,Math.min(a[0]+a[2],b[0]+b[2])-Math.max(a[0],b[0])),iy=Math.max(0,Math.min(a[1]+a[3],b[1]+b[3])-Math.max(a[1],b[1]));ov=ix*iy;}return JSON.stringify({step:'structure:4',target:a,coach:b,overlap:ov})})()",
+   "screenshot": true,
+   "audit": true
+  },
+  {
+   "name": "tour-structure-5",
+   "eval": "(function(){var c=window.__dc.inst,o={};var s={tour:{id:'structure',i:5}};if(o.layer)s.layer=o.layer;if(o.route)s.route=o.route;if(o.page!==undefined)s.page=o.page;if(o.rp!==undefined)s.rp=o.rp;if(o.zoom!==undefined)s.zoom=o.zoom;c.setState(s);if(o.preset)c._applyPreset(o.preset);return 1})()",
+   "wait": 400
+  },
+  {
+   "name": "measure-structure-5",
+   "eval": "(function(){var t=document.querySelector('[data-tour=\"run-go\"]'),c=document.querySelector('.kt-coach');function R(e){if(!e)return null;var b=e.getBoundingClientRect();return [Math.round(b.left),Math.round(b.top),Math.round(b.width),Math.round(b.height)];}var a=R(t),b=R(c),ov=0;if(a&&b){var ix=Math.max(0,Math.min(a[0]+a[2],b[0]+b[2])-Math.max(a[0],b[0])),iy=Math.max(0,Math.min(a[1]+a[3],b[1]+b[3])-Math.max(a[1],b[1]));ov=ix*iy;}return JSON.stringify({step:'structure:5',target:a,coach:b,overlap:ov})})()",
+   "screenshot": true,
+   "audit": true
+  },
+  {
+   "name": "tour-structure-6",
+   "eval": "(function(){var c=window.__dc.inst,o={\"layer\": \"standard\", \"preset\": \"conditional\"};var s={tour:{id:'structure',i:6}};if(o.layer)s.layer=o.layer;if(o.route)s.route=o.route;if(o.page!==undefined)s.page=o.page;if(o.rp!==undefined)s.rp=o.rp;if(o.zoom!==undefined)s.zoom=o.zoom;c.setState(s);if(o.preset)c._applyPreset(o.preset);return 1})()",
+   "wait": 400
+  },
+  {
+   "name": "measure-structure-6",
+   "eval": "(function(){var t=document.querySelector('[data-tour=\"panel-cond\"]'),c=document.querySelector('.kt-coach');function R(e){if(!e)return null;var b=e.getBoundingClientRect();return [Math.round(b.left),Math.round(b.top),Math.round(b.width),Math.round(b.height)];}var a=R(t),b=R(c),ov=0;if(a&&b){var ix=Math.max(0,Math.min(a[0]+a[2],b[0]+b[2])-Math.max(a[0],b[0])),iy=Math.max(0,Math.min(a[1]+a[3],b[1]+b[3])-Math.max(a[1],b[1]));ov=ix*iy;}return JSON.stringify({step:'structure:6',target:a,coach:b,overlap:ov})})()",
+   "screenshot": true,
+   "audit": true
+  },
+  {
+   "name": "tour-structure-7",
+   "eval": "(function(){var c=window.__dc.inst,o={\"layer\": \"standard\", \"preset\": \"conditional\"};var s={tour:{id:'structure',i:7}};if(o.layer)s.layer=o.layer;if(o.route)s.route=o.route;if(o.page!==undefined)s.page=o.page;if(o.rp!==undefined)s.rp=o.rp;if(o.zoom!==undefined)s.zoom=o.zoom;c.setState(s);if(o.preset)c._applyPreset(o.preset);return 1})()",
+   "wait": 400
+  },
+  {
+   "name": "measure-structure-7",
+   "eval": "(function(){var t=document.querySelector('[data-tour=\"panel-ccorr\"]'),c=document.querySelector('.kt-coach');function R(e){if(!e)return null;var b=e.getBoundingClientRect();return [Math.round(b.left),Math.round(b.top),Math.round(b.width),Math.round(b.height)];}var a=R(t),b=R(c),ov=0;if(a&&b){var ix=Math.max(0,Math.min(a[0]+a[2],b[0]+b[2])-Math.max(a[0],b[0])),iy=Math.max(0,Math.min(a[1]+a[3],b[1]+b[3])-Math.max(a[1],b[1]));ov=ix*iy;}return JSON.stringify({step:'structure:7',target:a,coach:b,overlap:ov})})()",
+   "screenshot": true,
+   "audit": true
+  },
+  {
+   "name": "tour-structure-8",
+   "eval": "(function(){var c=window.__dc.inst,o={};var s={tour:{id:'structure',i:8}};if(o.layer)s.layer=o.layer;if(o.route)s.route=o.route;if(o.page!==undefined)s.page=o.page;if(o.rp!==undefined)s.rp=o.rp;if(o.zoom!==undefined)s.zoom=o.zoom;c.setState(s);if(o.preset)c._applyPreset(o.preset);return 1})()",
+   "wait": 400
+  },
+  {
+   "name": "measure-structure-8",
+   "eval": "(function(){var t=document.querySelector('[data-tour=\"settings-open\"]'),c=document.querySelector('.kt-coach');function R(e){if(!e)return null;var b=e.getBoundingClientRect();return [Math.round(b.left),Math.round(b.top),Math.round(b.width),Math.round(b.height)];}var a=R(t),b=R(c),ov=0;if(a&&b){var ix=Math.max(0,Math.min(a[0]+a[2],b[0]+b[2])-Math.max(a[0],b[0])),iy=Math.max(0,Math.min(a[1]+a[3],b[1]+b[3])-Math.max(a[1],b[1]));ov=ix*iy;}return JSON.stringify({step:'structure:8',target:a,coach:b,overlap:ov})})()",
+   "screenshot": true,
+   "audit": true
+  },
+  {
+   "name": "tour-structure-9",
+   "eval": "(function(){var c=window.__dc.inst,o={\"layer\": \"expert\"};var s={tour:{id:'structure',i:9}};if(o.layer)s.layer=o.layer;if(o.route)s.route=o.route;if(o.page!==undefined)s.page=o.page;if(o.rp!==undefined)s.rp=o.rp;if(o.zoom!==undefined)s.zoom=o.zoom;c.setState(s);if(o.preset)c._applyPreset(o.preset);return 1})()",
+   "wait": 400
+  },
+  {
+   "name": "measure-structure-9",
+   "eval": "(function(){var t=document.querySelector('[data-tour=\"preset-ensemble\"]'),c=document.querySelector('.kt-coach');function R(e){if(!e)return null;var b=e.getBoundingClientRect();return [Math.round(b.left),Math.round(b.top),Math.round(b.width),Math.round(b.height)];}var a=R(t),b=R(c),ov=0;if(a&&b){var ix=Math.max(0,Math.min(a[0]+a[2],b[0]+b[2])-Math.max(a[0],b[0])),iy=Math.max(0,Math.min(a[1]+a[3],b[1]+b[3])-Math.max(a[1],b[1]));ov=ix*iy;}return JSON.stringify({step:'structure:9',target:a,coach:b,overlap:ov})})()",
+   "screenshot": true,
+   "audit": true
+  },
+  {
+   "name": "tour-structure-10",
+   "eval": "(function(){var c=window.__dc.inst,o={\"layer\": \"expert\"};var s={tour:{id:'structure',i:10}};if(o.layer)s.layer=o.layer;if(o.route)s.route=o.route;if(o.page!==undefined)s.page=o.page;if(o.rp!==undefined)s.rp=o.rp;if(o.zoom!==undefined)s.zoom=o.zoom;c.setState(s);if(o.preset)c._applyPreset(o.preset);return 1})()",
+   "wait": 400
+  },
+  {
+   "name": "measure-structure-10",
+   "eval": "(function(){var t=document.querySelector('[data-tour=\"preset-verdict\"]'),c=document.querySelector('.kt-coach');function R(e){if(!e)return null;var b=e.getBoundingClientRect();return [Math.round(b.left),Math.round(b.top),Math.round(b.width),Math.round(b.height)];}var a=R(t),b=R(c),ov=0;if(a&&b){var ix=Math.max(0,Math.min(a[0]+a[2],b[0]+b[2])-Math.max(a[0],b[0])),iy=Math.max(0,Math.min(a[1]+a[3],b[1]+b[3])-Math.max(a[1],b[1]));ov=ix*iy;}return JSON.stringify({step:'structure:10',target:a,coach:b,overlap:ov})})()",
+   "screenshot": true,
+   "audit": true
+  },
+  {
+   "name": "end-structure",
+   "eval": "window.__dc.inst.setState({tour:null,zoom:null,rp:false,page:null,layer:'standard',route:'local'})",
+   "wait": 300
+  }
+ ]
+}
