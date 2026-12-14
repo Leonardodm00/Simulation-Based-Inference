@@ -327,7 +327,7 @@ function kitLayout(kit) {
     cards: [],
     tourDo: { runLocal: function (k, c) { c._runGo(); }, exOver: function (k, c) { c.setState({ ex: 'overconfident' }); }, exBiased: function (k, c) { c.setState({ ex: 'biased' }); }, exCal: function (k, c) { c.setState({ ex: 'calibrated' }); },
       pickBiased: function (k) { k.select(['par:2'], 'set'); } },
-    tourOk: { ran: function (S) { return 'coverage' in S.results && !!S.ran.coverage && S.ran.coverage.ex === S.example; },   // run on the example now shown over: function (S) { return S.example === 'overconfident'; }, biased: function (S) { return S.example === 'biased'; }, cal: function (S) { return S.example === 'calibrated'; },
+    tourOk: { ran: function (S) { return 'coverage' in S.results && !!S.ran.coverage && S.ran.coverage.ex === S.example; }, /* run on the example now shown */ over: function (S) { return S.example === 'overconfident'; }, biased: function (S) { return S.example === 'biased'; }, cal: function (S) { return S.example === 'calibrated'; },
       par2: function (S) { return !!(S.sel && S.sel['par:2']); } }
   };
   // ---------------------------------------------------------------- drawings (they place what the steps computed)

@@ -220,6 +220,10 @@ sec('L');
   { const legend = L.panels.filter(p => p.id === 'sbcgrid')[0].legend(c._S('sbcgrid')); need(legend.some(g => g.name === 'outside the band' && g.color === c._S('sbcgrid').C.flag && g.form === 'line'), 'U9: the flagged curve is the curve in the flag colour'); }
   // U13: the first preset is "Overview"
   need(L.presets[0].title === 'Overview', 'U13: the first preset is Overview');
+  // the tours: every action and predicate they name exists in the layout
+  { const T = JSON.parse(fs.readFileSync(__dirname + '/diagnostics.tours.json', 'utf8')), st = [].concat(...T.tours.map(t => t.steps));
+    need(st.every(x => (!x.expect || typeof L.tourOk[x.expect] === 'function') && (!x.action || typeof L.tourDo[x.action] === 'function')), 'tours: every expect and action exists (' + st.filter(x => (x.expect && typeof L.tourOk[x.expect] !== 'function') || (x.action && typeof L.tourDo[x.action] !== 'function')).map(x => x.expect || x.action).join(', ') + ')');
+    const cr = runWith({}); need(L.tourOk.ran(cr._S()) === true, 'tours: "ran" holds after a run'); cr.setState({ ex: 'overconfident' }); F.render(cr); need(L.tourOk.ran(cr._S()) === false && L.tourOk.over(cr._S()) === true, 'tours: after a change of example "ran" waits for a new run'); }
   // the embedding is a step's panel again (no logged copy before the run); before the run it is not drawn, in every dimension
   { const ce = F.mk({ layer: 'expert' }); F.render(ce); ce._applyPreset('encoder'); F.render(ce); need(L.panels.filter(p => p.id === 'embedding')[0].step === 'embedding' && !L.panels.filter(p => p.id === 'embedding')[0].feeds && ce._status('embedding').kind === 'notrun', 'the embedding waits for its step (status ' + ce._status('embedding').kind + ')'); }
   need(/npe_diagnostics.tarp/.test(c._status('tarp').reason) && /not verified/.test(c._status('tarp').reason), 'TARP: its status popover names the pipeline\'s function and says the recording of its curve is not verified');
