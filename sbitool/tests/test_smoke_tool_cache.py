@@ -28,6 +28,10 @@ Checks
                              folders keep their whole base names
     test_t58i_store_not_listed  the store's folder (cache.STORE_DIR) beside two
                              recordings is not listed: a glob *, and ptrain (block 75)
+    test_t82h_project_root   block 82: default_root with a project gives
+                             <project>/processed/<label>/<name>, a save / load
+                             round-trips there; without a project the old path;
+                             canonical_json is key's canonical form
 
 Run
     PYTHONDONTWRITEBYTECODE=1 SBIX_CLONE=/path/to/Sbi-extractor \
@@ -546,6 +550,49 @@ def test_t58i_store_not_listed():
           % (["rec_a", "rec_b"], [e["name"] for e in es]))
 
 
+class _PathForProject:
+    """Duck-typed stand-in of block 80's Project: only path_for(folder, *parts,
+    parents=False) as block 80's SPEC entry states it."""
+
+    def __init__(self, folder):
+        self.folder = folder
+
+    def path_for(self, folder, *parts, parents=False):
+        for p in parts:
+            assert p and p not in (".", "..") and "/" not in p, p
+        out = os.path.join(self.folder, folder, *parts)
+        if parents:
+            os.makedirs(os.path.dirname(out), exist_ok=True)
+        return out
+
+
+def test_t82h_project_root():
+    """Block 82's amendment: default_root with a project gives
+    <project>/processed/<label>/<name> (a save / load round-trips there);
+    without a project the old path, unchanged; canonical_json is key's form."""
+    from sbitool import cache
+    d, src = _source_file("t82h")
+    prj = _PathForProject(os.path.join(d, "prj"))
+    root = cache.default_root(d, "rec", project=prj, label="batch1")
+    assert root == os.path.join(d, "prj", "processed", "batch1", "rec"), root
+    c = cache.Cache(root)
+    arrs = {"x": np.arange(5, dtype=np.int32)}
+    c.save("spikes", {"t": 1}, src, arrs)
+    got = c.load("spikes", {"t": 1}, src)
+    assert got is not None and _bitwise_equal(got["x"], arrs["x"]), got
+    assert not os.path.exists(os.path.join(d, cache.STORE_DIR)), "wrote beside the recordings"
+    assert cache.default_root(d, "rec") == os.path.join(d, "sbitool_cache", "rec")
+    assert cache.default_root(d, "rec", None, None) == os.path.join(d, "sbitool_cache", "rec")
+    _refused(cache.CacheError, lambda: cache.default_root(d, "rec", project=prj), "label")
+    _refused(cache.CacheError, lambda: cache.default_root(d, "rec", label="batch1"), "project")
+    text = cache.canonical_json({"b": 1, "a": [1.0, None]}, "x")
+    assert text == '{"a":[1.0,null],"b":1}', text
+    assert cache.key("k", {"w": 1}) == hashlib.sha256(
+        cache.canonical_json({"kind": "k", "params": {"w": 1}}, "p").encode()).hexdigest()
+    _refused(cache.CacheError, lambda: cache.canonical_json({"n": float("nan")}, "where"),
+             "where")
+
+
 CHECKS = [("test_t58a_roundtrip", test_t58a_roundtrip),
           ("test_t58b_misses", test_t58b_misses),
           ("test_t58c_refusals", test_t58c_refusals),
@@ -554,7 +601,8 @@ CHECKS = [("test_t58a_roundtrip", test_t58a_roundtrip),
           ("test_t58f_list_ptrain", test_t58f_list_ptrain),
           ("test_t58g_list_si", test_t58g_list_si),
           ("test_t58h_list_refusals", test_t58h_list_refusals),
-          ("test_t58i_store_not_listed", test_t58i_store_not_listed)]
+          ("test_t58i_store_not_listed", test_t58i_store_not_listed),
+          ("test_t82h_project_root", test_t82h_project_root)]
 
 
 def main():

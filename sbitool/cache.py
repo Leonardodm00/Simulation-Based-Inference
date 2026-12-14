@@ -44,10 +44,25 @@ class CacheError(ValueError):
     """Arguments the store refuses (a kind, parameters or an array)."""
 
 
-def default_root(recordings_folder, recording_name):
-    """<recordings_folder>/STORE_DIR/<recording_name>, STORE_DIR =
-    "sbitool_cache"."""
-    return os.path.join(recordings_folder, STORE_DIR, recording_name)
+def default_root(recordings_folder, recording_name, project=None, label=None):
+    """The store's folder of one recording.
+
+    Without `project`: <recordings_folder>/STORE_DIR/<recording_name>,
+    STORE_DIR = "sbitool_cache" (the command lines without a project; plan F
+    risk 5). With `project` (any object with block 80's
+    `path_for(folder, *parts, parents=False)`) and `label` (the recordings
+    source's label in that project): `project.path_for("processed", label,
+    recording_name)`, i.e. <project>/processed/<label>/<recording_name>
+    (block 82; D-242 (4)); `recordings_folder` is then not used. CacheError
+    for a project without a label, or a label without a project."""
+    if project is None:
+        if label is not None:
+            raise CacheError("label %r given without a project" % (label,))
+        return os.path.join(recordings_folder, STORE_DIR, recording_name)
+    if not isinstance(label, str) or not label:
+        raise CacheError("a project's store needs the recordings source's label, got %r"
+                         % (label,))
+    return project.path_for("processed", label, recording_name)
 
 
 def _check_kind(kind):
@@ -78,12 +93,20 @@ def _check_json(value, where):
                      "float, bool, None)" % (where, value, type(value).__name__))
 
 
-def _canonical(obj, where):
+def canonical_json(obj, where):
+    """The canonical JSON text of `obj` (the form `key` hashes):
+    `json.dumps(obj, sort_keys=True, separators=(",", ":"), allow_nan=False)`.
+    CacheError, naming `where`, unless `obj` is plain JSON (dict with str keys,
+    list, str, int, float, bool, None; no NaN or infinity). Public name of the
+    form, used by block 82 (sbitool.results)."""
     _check_json(obj, where)
     try:
         return json.dumps(obj, sort_keys=True, separators=(",", ":"), allow_nan=False)
     except ValueError as exc:   # NaN or infinity
         raise CacheError("%s is not JSON-serialisable: %s" % (where, exc))
+
+
+_canonical = canonical_json     # the name block 58 used inside this module
 
 
 def key(kind, params):
