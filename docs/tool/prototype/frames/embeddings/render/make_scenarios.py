@@ -64,3 +64,17 @@ print('written', HERE)
 COLOURS = [S('rest'), S('ran', click='tour:run-go', waitMax=20000)] + \
     [S('pal-' + q, eval="%s.setState({pal:'%s'})" % (I, q)) for q in ('forest', 'teal', 'rose', 'olive')]
 json.dump({'frame': FRAME, 'sizes': ['1440x900'], 'props': {'layer': 'standard'}, 'steps': COLOURS}, open(HERE + 'sc_colours.json', 'w'), indent=1)
+
+# wave 0 (the freeze): rest and a real run at Standard, and every tour step measured at 1440 x 900 (the kit's tour_measure.js)
+json.dump({'frame': FRAME, 'sizes': ['1440x900'], 'props': {'layer': 'standard'}, 'steps': [S('rest'), S('ran', click='tour:run-go', waitMax=20000)]},
+          open(HERE + 'sc_freeze.json', 'w'), indent=1)
+T = json.load(open(os.path.join(HERE, '..', 'embeddings.tours.json')))
+MEAS = ("(function(){var t=document.querySelector('[data-tour=\"%s\"]'),r=document.querySelector('.kt-ring'),c=document.querySelector('.kt-coach');"
+        "var se=document.scrollingElement||document.documentElement;function R(e){if(!e)return null;var b=e.getBoundingClientRect();return [b.left,b.top,b.width,b.height];}"
+        "return JSON.stringify({target:R(t),ring:R(r),coach:R(c),scrollLeft:se.scrollLeft,step:'%s'})})()")
+TS = [{'name': 'rest', 'wait': 'idle'}]
+for t in T['tours']:
+    for i, st in enumerate(t['steps']):
+        TS.append({'name': 'tour-%s-%d' % (t['id'], i), 'eval': "%s.setState({tour:{id:'%s',i:%d}})" % (I, t['id'], i)})
+        TS.append({'name': 'measure-%s-%d' % (t['id'], i), 'eval': MEAS % (st['target'], t['id'] + ':' + str(i)), 'screenshot': True})
+json.dump({'frame': FRAME, 'sizes': ['1440x900'], 'props': {'layer': 'standard'}, 'steps': TS}, open(HERE + 'sc_tours.json', 'w'), indent=1)
