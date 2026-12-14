@@ -2,6 +2,7 @@
 
 | Date | Change |
 |---|---|
+| 2026-12-14 | v2. Amendment 1, at the gate of blocks N1 (21ed155), N2 (163db7e), N3 (7c09d7e), N4 (d34b5a9), N5 (a572da6): the points the implementers left open are settled below; (X5) gets a tie band; the launcher specified. |
 | 2026-12-14 | v1. Written before the code (D-285, the user: "Conditional correlations, cross-conditionals (the DUP posterior conditioned on a control reference), contraction per axis, member-by-member repeat. Let's implement this. It must be a general flexible tool agnostic of the specific dataset we use"; the comparison of two chosen nodes' marginals: the product posterior; median shift, overlap, P(A > B), 1-D Wasserstein; unit box and physical; nodes chosen by label). The plan and its six defaults approved by the user 2026-12-14 13:17. Branch `sci/coarse`. |
 
 Coverage: this file is the specification of `hpc/pipeline/posterior_checks/`
@@ -351,7 +352,7 @@ Data flow: first look `samples/` -> N1 (`nodes/`) -> N2 (`marginals/`), N3
   - NN7 determinism; refusals (a label not in `nodes`, a missing shard,
     the own-term check on a copied shard with one density moved by 0.01).
 - Files: `posterior_checks/pc_nodes.py`, `tests/test_smoke_pc_nodes.py`.
-- Status: drafted.
+- Status: implemented (21ed155): test_smoke_pc_nodes 8 pass.
 
 ### Block N2: `pc_marginals.py`, marginals, contraction, comparison (analysis)
 
@@ -407,7 +408,7 @@ Data flow: first look `samples/` -> N1 (`nodes/`) -> N2 (`marginals/`), N3
     pairs; determinism; refusals (a missing node file, axes that differ).
 - Files: `posterior_checks/pc_marginals.py`,
   `tests/test_smoke_pc_marginals.py`.
-- Status: drafted.
+- Status: implemented (163db7e): test_smoke_pc_marginals 6 pass.
 
 ### Block N3: `pc_conditional.py`, conditional correlations (model)
 
@@ -461,7 +462,7 @@ Data flow: first look `samples/` -> N1 (`nodes/`) -> N2 (`marginals/`), N3
     file, a label not in `nodes`).
 - Files: `posterior_checks/pc_conditional.py`,
   `tests/test_smoke_pc_conditional.py`.
-- Status: drafted.
+- Status: implemented (7c09d7e): test_smoke_pc_conditional 9 pass.
 
 ### Block N4: `pc_cross.py`, cross-conditionals (model)
 
@@ -510,7 +511,7 @@ Data flow: first look `samples/` -> N1 (`nodes/`) -> N2 (`marginals/`), N3
     systematically 0; determinism; refusals (a pair not in `pairs`, the
     reversed pair, a missing node file).
 - Files: `posterior_checks/pc_cross.py`, `tests/test_smoke_pc_cross.py`.
-- Status: drafted.
+- Status: implemented (d34b5a9, amendment 1): test_smoke_pc_cross 8 pass.
 
 ### Block N5: `pc_figures.py`, the figures (plotting)
 
@@ -561,13 +562,66 @@ Data flow: first look `samples/` -> N1 (`nodes/`) -> N2 (`marginals/`), N3
   - NF4 the unreliable note appears exactly when a node is unreliable;
     determinism of the names and of the drawn data.
 - Files: `posterior_checks/pc_figures.py`, `tests/test_smoke_pc_figures.py`.
-- Status: drafted.
+- Status: implemented (a572da6): test_smoke_pc_figures 9 pass.
 
-### The launcher (orchestrator, after the blocks)
+### The launcher: `submit_checks.py` (orchestrator)
 
-`submit_checks.py`: one job per node (N1), then N2, one N3 job per node and
-one N4 job per pair after their nodes, then N5; `--dry-run`. Specified
-when the blocks are merged.
+`python3 submit_checks.py --config .. --eval-config .. --checks ..
+(--list-nodes | [--dry-run] [--force] [--skip-conditional] [--skip-cross])`.
+`--list-nodes` reads the first look's shards only and prints every label
+(per level, with windows, contaminated, flagged, used; then the windows),
+ending `PC LIST OK: <n> label(s)`. Otherwise, through the evaluation's
+`jobs/eval_run.pbs`: `pc_n<kkk>` per node (N1); `pc_marg` (N2) `afterok` on
+them all; `pc_c<kkk>` per node (N3) after its node's job; `pc_x<kkk>` per
+pair (N4) after its two nodes' jobs; `pc_fig` (N5) after everything; the
+resources of the configuration's `jobs` (kinds nodes, marginals,
+conditional, cross, figures: all five required), the first look's queue.
+The run prints, per node, its used windows and the density evaluations of
+its conditional correlations. Refuses: `jobs` lacking a kind; the look's
+shards made with another ensemble or bank; a node with no used window; a
+node file that already exists (unless `--force`). `--dry-run` writes
+nothing (`PC DRY RUN: <n> job(s) would be submitted; nothing written`); a
+submission ends `PC SUBMIT OK: <n> job(s) submitted` and writes
+`jobs/submitted.json`. Test `tests/test_smoke_pc_submit.py` (4 checks).
+
+### Amendment 1 (2026-12-14, at the gate; D-287 [orchestrator])
+
+- (X5), changed: e_s counts the pool points with J_A(c) / |I_A| <= a_s +
+  1e-5 (1 + |a_s|) (`pc_cross.SUPPORT_TIE`). When B's windows contain A's,
+  a reference point can be one of A's own pool points; the stored joint is
+  float32 and batching moves a density by about 1e-6 nats, so the plain
+  `<=` went either way and moved e_s by that point's weight. With the band
+  the point always counts itself.
+- N1: refuses a node none of whose pool points has a finite product
+  density; a member without a finite weight has `ess_member` NaN (null in
+  the json). `--all` stops at the first refused node. The pool points are
+  evaluated in chunks so that the (M, points, n_w) float64 array stays
+  under 1 GiB (`pc_nodes.L_BYTES_MAX`; results identical with or without).
+- N2: `ess` is block N1's stored value; `reliable` on a node's rows is the
+  node's ESS >= `ess_min` (the configuration's), on a member's rows also
+  that member's ESS, on a pair's rows both sides; `sign_agree` counts a
+  member with dmed_m dmed_mix >= 0; a set with no point or no finite weight
+  is refused. The pairs CSV always has the `_t`, `_v`, `unit` columns (nan
+  or empty when not available); the nodes CSV omits them.
+  `median_u` and `edges` are float64. Quantile columns are named
+  `q<%g of 100 q>_<coordinate>`.
+- N3: `cond_sd_mean` is over the s with a finite sd; the diagonal of
+  `rho_n` is S and of `rho_sd` 0; `nan_slices` counts the mixture's
+  undefined slices; `evaluations` adds M S (pairs) G^2 n_used with the
+  member repeat (no 1-D conditionals per member); `rho` and `r_marginal`
+  are clipped to [-1, 1]; an axis constant over the points of positive
+  weight has NaN in `r_marginal`. Refuses a stale node file (its `rows` are
+  not the label's used windows now) and a node json whose M or p differ.
+- N4: a left-out (s, k) is NaN in every per-(s, k) array; the CSV omits
+  the `_t` columns when the bounds are null and has `_v`, `unit` only with
+  `physical`; `evaluations` = (S p G1 + S) |I_A| M + S p G1 |I_B| M;
+  refuses a stale node file, M or axes that differ, `--all` without pairs.
+- N5: an N3 or N4 output with a file missing is skipped and named; present
+  but malformed is refused; every configured node and pair must be in the
+  marginals' files. The unreliable note is also put on a node's
+  conditional figure and contraction panel.
+- The blocks' CSV cells and strict JSON follow the first look's writer
+  (`look_vectors`), imported (N2) or copied (N4).
 
 ## 6. Tests
 
