@@ -41,7 +41,7 @@ TOURS = [
          st('route-hpc', 'The HPC', 'Choose the HPC: the panel shows the job to copy and Load results.', 'hpc', 'hpc'),
          st('load-results', 'Load the results', 'When the job is done, load its results: the predictive check fills.', 'load', 'loaded', {'route': 'hpc', 'rp': True}),
          st('route-local', 'Back to this computer', 'Choose this computer again.', 'local', 'local'),
-         st('params-cond', 'A step\'s parameters', 'Each panel\'s sliders button shows the parameters of its computation, with their defaults and their configuration keys.', 'paramsCond', None, {'layer': 'standard', 'preset': 'conditional'}),
+         st('params-cond', 'A step\'s parameters', 'Each panel\'s sliders button shows the parameters of its computation, with their defaults and their configuration keys.', 'paramsCond', None, {'layer': 'standard', 'preset': 'conditional', 'rp': False}),
          st('rail-config', 'The configuration', 'The Configuration page shows the inference section of the project file as it stands.', 'config'),
          st('rail-config', 'Close the page', 'Close it again.', 'closePage')]},
     {'id': 'structure', 'title': 'Structure, conditionals and the predictive check', 'minutes': 5, 'about': 'pairs, correlations, stiff and sloppy directions, conditional distributions, the ensemble',

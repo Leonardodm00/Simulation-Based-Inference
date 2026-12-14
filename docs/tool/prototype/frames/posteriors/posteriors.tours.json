@@ -129,7 +129,8 @@
      "text": "Each panel's sliders button shows the parameters of its computation, with their defaults and their configuration keys.",
      "open": {
       "layer": "standard",
-      "preset": "conditional"
+      "preset": "conditional",
+      "rp": false
      },
      "action": "paramsCond"
     },
