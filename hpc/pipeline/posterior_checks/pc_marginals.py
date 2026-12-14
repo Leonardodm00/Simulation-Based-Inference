@@ -76,6 +76,12 @@ def _w(w):
     return w / w.sum()
 
 
+# (M1), amendment 2: absolute tolerance on the running sum of weights (sum 1);
+# far above float64 rounding of a cumulative sum of <= 1e6 terms, far below
+# any weight that matters (1 / max_pool is 5e-5 at the default)
+QUANTILE_TOL = 1e-10
+
+
 def wquantile(u, w, q):
     """(M1) The weighted quantile(s) Q(q) of the 1-D sample u under weights
     w: with the points sorted by u and W the running sum of their weights,
@@ -87,7 +93,9 @@ def wquantile(u, w, q):
     us = u[order]
     W = np.cumsum(w[order])                                   # running sum, (M1)
     qq = np.atleast_1d(np.asarray(q, dtype=np.float64))
-    idx = np.searchsorted(W, qq, side="left")                 # first W >= q, (M1)
+    # amendment 2 (S1): "W >= q" up to the rounding of the running sum, so
+    # that equal weights 1/N give the order statistic ceil(q N) exactly
+    idx = np.searchsorted(W, qq - QUANTILE_TOL, side="left")  # first W >= q, (M1)
     idx = np.minimum(idx, us.size - 1)                        # W[-1] = 1 up to rounding
     out = us[idx]
     return float(out[0]) if np.ndim(q) == 0 else out

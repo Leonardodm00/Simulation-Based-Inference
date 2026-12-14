@@ -352,7 +352,7 @@ def _compute(cfg, a, b, W, ctx, log):
               "sd_a": X["sd_a"].astype(f32), "sd_b": X["sd_b"].astype(f32),
               "delta": X["delta"].astype(f32), "w1": X["w1"].astype(f32),
               "curve_a": sm["curve_a"].astype(f32), "curve_b": sm["curve_b"].astype(f32),
-              "grid": g, "support": e.astype(f32), "logdens_a": logdens_a.astype(f32)}
+              "grid": g, "support": e.astype(f32), "logdens_a": a_s.astype(f32)}     # a_s of (X5), amendment 2
 
     # the CSV: one row per axis
     has_t = ax["bounds"] is not None

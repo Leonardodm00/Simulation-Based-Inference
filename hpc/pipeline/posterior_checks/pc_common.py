@@ -150,8 +150,8 @@ def load(path):
                 or any(x not in d["nodes"] for x in pr)):
             raise PCRefuse("pairs: each entry is [A, B], two different labels of `nodes`; "
                            "got %r" % (pr,))
-    if not _is_num(d["ess_min"]) or d["ess_min"] < 1:
-        raise PCRefuse("ess_min must be a number >= 1")
+    if not _is_num(d["ess_min"]) or not np.isfinite(d["ess_min"]) or d["ess_min"] < 1:
+        raise PCRefuse("ess_min must be a finite number >= 1")
     _pos_int(d, "max_pool", "checks", lo=2)
     _pos_int(d, "max_points", "checks", lo=1)
     m = d["marginals"]

@@ -2,6 +2,7 @@
 
 | Date | Change |
 |---|---|
+| 2026-12-14 | v3. Amendment 2, after the independent check of c0267b6 (`specs/test_reports/2026-12-14_1430_incremental.md`: PASS WITH ISSUES, no BLOCKER or MAJOR, three MINOR): (M1)'s comparison made explicit and fixed; `logdens_a` stores a_s; `ess_min` must be finite; the physical mean on a log axis stated. |
 | 2026-12-14 | v2. Amendment 1, at the gate of blocks N1 (21ed155), N2 (163db7e), N3 (7c09d7e), N4 (d34b5a9), N5 (a572da6): the points the implementers left open are settled below; (X5) gets a tie band; the launcher specified. |
 | 2026-12-14 | v1. Written before the code (D-285, the user: "Conditional correlations, cross-conditionals (the DUP posterior conditioned on a control reference), contraction per axis, member-by-member repeat. Let's implement this. It must be a general flexible tool agnostic of the specific dataset we use"; the comparison of two chosen nodes' marginals: the product posterior; median shift, overlap, P(A > B), 1-D Wasserstein; unit box and physical; nodes chosen by label). The plan and its six defaults approved by the user 2026-12-14 13:17. Branch `sci/coarse`. |
 
@@ -583,6 +584,23 @@ node file that already exists (unless `--force`). `--dry-run` writes
 nothing (`PC DRY RUN: <n> job(s) would be submitted; nothing written`); a
 submission ends `PC SUBMIT OK: <n> job(s) submitted` and writes
 `jobs/submitted.json`. Test `tests/test_smoke_pc_submit.py` (4 checks).
+
+### Amendment 2 (2026-12-14, after the independent check; D-287 [orchestrator])
+
+- S1, S5, (M1): "the first u with W >= q" is taken with an absolute
+  tolerance of 1e-10 on the running sum W (`pc_marginals.QUANTILE_TOL`), so
+  that N equal weights give the order statistic ceil(q N) exactly. Before,
+  the rounding of the running sum could return the next order statistic
+  (on the fixture, 140 quantile cells, among them the member medians of the
+  window nodes).
+- S2: `logdens_a` in N4's npz is a_s = log pi_A(theta^(s)) / |I_A|, as
+  (X5) defines it (the code stored log pi_A; the support was right).
+- S3: `ess_min` must be finite (a NaN marked every node unreliable).
+- S4: in N4's CSV, `mean_a_v` and `mean_b_v` are to_physical of the `_t`
+  mean: on a log axis the exponential of the mean of ln, a geometric mean,
+  not the mean of the physical values.
+- Not independently re-checked: these three fixes (the blocks' suites and
+  the tester's failing tests' reproducers were rerun by the orchestrator).
 
 ### Amendment 1 (2026-12-14, at the gate; D-287 [orchestrator])
 

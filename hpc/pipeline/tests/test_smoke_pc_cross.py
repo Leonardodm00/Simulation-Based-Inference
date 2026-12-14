@@ -430,8 +430,9 @@ def test_nx3_brute_force():
         dref = PM.node_logdensity(ctx["models"], ctx["x"][nA["rows"]], ref[s][None, :],
                                   ctx["batch"], 1)[0]
         a_s = dref / nA_used
-        assert abs(float(arr["logdens_a"][s]) - dref) <= 1e-5 * max(1.0, abs(dref)), \
-            (float(arr["logdens_a"][s]), dref)
+        # the stored `logdens_a` is a_s of (X5): log pi_A / |I_A| (amendment 2)
+        assert abs(float(arr["logdens_a"][s]) - a_s) <= 1e-5 * max(1.0, abs(a_s)), \
+            (float(arr["logdens_a"][s]), a_s)
         lw = nA["logw"].astype(np.float64)
         mxw = lw[np.isfinite(lw)].max()
         wts = [math.exp(v - mxw) if np.isfinite(v) else 0.0 for v in lw]
