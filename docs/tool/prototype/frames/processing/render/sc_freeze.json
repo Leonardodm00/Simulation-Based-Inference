@@ -1,0 +1,107 @@
+{
+ "frame": "/home/claude/work/frames_d232/proc/Processing.dc.html",
+ "sizes": [
+  "1440x900"
+ ],
+ "props": {
+  "layer": "standard"
+ },
+ "steps": [
+  {
+   "name": "rest",
+   "screenshot": true,
+   "audit": true
+  },
+  {
+   "name": "ran",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:run-go",
+   "waitMax": 120000,
+   "wait": 6000
+  },
+  {
+   "click": "tour:rail-tours"
+  },
+  {
+   "name": "tour-first-1",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:tour-start-first",
+   "wait": 800
+  },
+  {
+   "name": "tour-first-2",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:tour-next",
+   "wait": 800
+  },
+  {
+   "name": "tour-first-3",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:tour-next",
+   "wait": 800
+  },
+  {
+   "name": "tour-first-4",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:tour-next",
+   "wait": 800
+  },
+  {
+   "click": "tour:tour-end"
+  },
+  {
+   "key": "Escape"
+  },
+  {
+   "click": "tour:rail-tours"
+  },
+  {
+   "name": "tour-params-1",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:tour-start-params",
+   "wait": 800
+  },
+  {
+   "name": "tour-params-2",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:tour-next",
+   "wait": 800
+  },
+  {
+   "click": "tour:tour-end"
+  },
+  {
+   "key": "Escape"
+  },
+  {
+   "click": "tour:rail-tours"
+  },
+  {
+   "name": "tour-hpc-1",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:tour-start-hpc",
+   "wait": 800
+  },
+  {
+   "name": "tour-hpc-2",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:tour-next",
+   "wait": 800
+  },
+  {
+   "click": "tour:tour-end"
+  },
+  {
+   "key": "Escape"
+  }
+ ]
+}
