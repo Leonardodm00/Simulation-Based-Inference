@@ -1,0 +1,98 @@
+{
+ "frame": "/home/claude/work/frames_d232/dyn/Dynamics.dc.html",
+ "sizes": [
+  "1440x900"
+ ],
+ "props": {
+  "layer": "standard"
+ },
+ "steps": [
+  {
+   "name": "rest",
+   "screenshot": true,
+   "audit": true
+  },
+  {
+   "name": "realrun",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:run-go",
+   "waitMax": 30000
+  },
+  {
+   "eval": "window.__dc.inst.setState({tour:{id:'first',i:0}})"
+  },
+  {
+   "name": "tour-first-0",
+   "screenshot": true,
+   "audit": true,
+   "eval": "(function(){var t=document.querySelector('[data-tour=\"card-run\"]'),r=document.querySelector('.kt-ring'),c=document.querySelector('.kt-coach');function R(e){if(!e)return null;var b=e.getBoundingClientRect();return [Math.round(b.left),Math.round(b.top),Math.round(b.width),Math.round(b.height)];}return JSON.stringify({target:R(t),ring:R(r),coach:R(c),step:'first:0'})})()"
+  },
+  {
+   "eval": "window.__dc.inst.setState({tour:{id:'first',i:1}})"
+  },
+  {
+   "name": "tour-first-1",
+   "screenshot": true,
+   "audit": true,
+   "eval": "(function(){var t=document.querySelector('[data-tour=\"run-go\"]'),r=document.querySelector('.kt-ring'),c=document.querySelector('.kt-coach');function R(e){if(!e)return null;var b=e.getBoundingClientRect();return [Math.round(b.left),Math.round(b.top),Math.round(b.width),Math.round(b.height)];}return JSON.stringify({target:R(t),ring:R(r),coach:R(c),step:'first:1'})})()"
+  },
+  {
+   "eval": "window.__dc.inst.setState({tour:{id:'first',i:2}})"
+  },
+  {
+   "name": "tour-first-2",
+   "screenshot": true,
+   "audit": true,
+   "eval": "(function(){var t=document.querySelector('[data-tour=\"dim-path-3\"]'),r=document.querySelector('.kt-ring'),c=document.querySelector('.kt-coach');function R(e){if(!e)return null;var b=e.getBoundingClientRect();return [Math.round(b.left),Math.round(b.top),Math.round(b.width),Math.round(b.height)];}return JSON.stringify({target:R(t),ring:R(r),coach:R(c),step:'first:2'})})()"
+  },
+  {
+   "eval": "window.__dc.inst.setState({tour:{id:'first',i:3}})"
+  },
+  {
+   "name": "tour-first-3",
+   "screenshot": true,
+   "audit": true,
+   "eval": "(function(){var t=document.querySelector('[data-tour=\"info-path\"]'),r=document.querySelector('.kt-ring'),c=document.querySelector('.kt-coach');function R(e){if(!e)return null;var b=e.getBoundingClientRect();return [Math.round(b.left),Math.round(b.top),Math.round(b.width),Math.round(b.height)];}return JSON.stringify({target:R(t),ring:R(r),coach:R(c),step:'first:3'})})()"
+  },
+  {
+   "eval": "window.__dc.inst.setState({tour:{id:'first',i:4}})"
+  },
+  {
+   "name": "tour-first-4",
+   "screenshot": true,
+   "audit": true,
+   "eval": "(function(){var t=document.querySelector('[data-tour=\"info-decay\"]'),r=document.querySelector('.kt-ring'),c=document.querySelector('.kt-coach');function R(e){if(!e)return null;var b=e.getBoundingClientRect();return [Math.round(b.left),Math.round(b.top),Math.round(b.width),Math.round(b.height)];}return JSON.stringify({target:R(t),ring:R(r),coach:R(c),step:'first:4'})})()"
+  },
+  {
+   "eval": "window.__dc.inst.setState({tour:{id:'play',i:0}})"
+  },
+  {
+   "name": "tour-play-0",
+   "screenshot": true,
+   "audit": true,
+   "eval": "(function(){var t=document.querySelector('[data-tour=\"view-presets\"]'),r=document.querySelector('.kt-ring'),c=document.querySelector('.kt-coach');function R(e){if(!e)return null;var b=e.getBoundingClientRect();return [Math.round(b.left),Math.round(b.top),Math.round(b.width),Math.round(b.height)];}return JSON.stringify({target:R(t),ring:R(r),coach:R(c),step:'play:0'})})()"
+  },
+  {
+   "eval": "window.__dc.inst.setState({tour:{id:'play',i:1}})"
+  },
+  {
+   "name": "tour-play-1",
+   "screenshot": true,
+   "audit": true,
+   "eval": "(function(){var t=document.querySelector('[data-tour=\"timenav\"]'),r=document.querySelector('.kt-ring'),c=document.querySelector('.kt-coach');function R(e){if(!e)return null;var b=e.getBoundingClientRect();return [Math.round(b.left),Math.round(b.top),Math.round(b.width),Math.round(b.height)];}return JSON.stringify({target:R(t),ring:R(r),coach:R(c),step:'play:1'})})()"
+  },
+  {
+   "eval": "window.__dc.inst.setState({tour:{id:'play',i:2}})"
+  },
+  {
+   "name": "tour-play-2",
+   "screenshot": true,
+   "audit": true,
+   "eval": "(function(){var t=document.querySelector('[data-tour=\"more-play\"]'),r=document.querySelector('.kt-ring'),c=document.querySelector('.kt-coach');function R(e){if(!e)return null;var b=e.getBoundingClientRect();return [Math.round(b.left),Math.round(b.top),Math.round(b.width),Math.round(b.height)];}return JSON.stringify({target:R(t),ring:R(r),coach:R(c),step:'play:2'})})()"
+  },
+  {
+   "eval": "window.__dc.inst.setState({tour:null})"
+  }
+ ]
+}
