@@ -256,7 +256,6 @@
     "experiment_name": "linddupcoarse_cohort"
   },
   "cohort": {
-    "_comment": "LindDUPCoarse (D-267, D-268, D-270, D-271): 12-electrode multiwell devices, one electrode per well. Each well's PeakDetection folder is a class root holding one ptrain_* folder (the probe of 2026-12-12: 8 wells, 12 files each, peak_train sparse, 600 s at 10 kHz, grid code 10*row+col). centre_rule median (Sbi-extractor Block 14): the valid electrode whose mean rate is nearest the median over the 12.",
     "class_roots": {
       "0": [
         "/davinci-1/home/ldellamea/LindDUP12Electrodes/Dup15/Batch2/DIV35_6867/20240625_Control_00/Well_11/well_11_PeakDetectionMAT_PLP2ms_RP2ms",
