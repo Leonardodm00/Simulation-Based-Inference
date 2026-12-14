@@ -11724,6 +11724,13 @@ Interfaces drafted by a planning agent (Opus, read-only; `/home/claude/work/spec
 - Stubs: only `sbitool/problems.py` is committed beforehand (complete, checked); each implementer creates its own module and test from its entry. No block edits `problems.py`.
 - Cluster results: the user copies the folder back and the tool loads it (D-280: 15 as recommended); the tool never connects to the cluster.
 
+#### Blocks 80, 82, 83: as built (orchestrator's gate, 2026-12-14)
+
+- Block 80 merged (branch commit b11b91b): smoke 10 of 10 run by the orchestrator. Accepted additions: the refusals its report lists for cases the entry left open (all in the frame's "<Field>: <reason>" form), `ENGINE_OPTIONS`, `default_label`, `SECTIONS`, `TOP_KEYS`, `FOLDER_ROLES`; `validate` also requires a model path ending in the bundle's extension.
+- Block 82 merged (5629b20): smoke 8 of 8, cache 10 of 10 on the merged tree. RULING: `state(project, layout, subject, step, params_now, inputs_now, needs, upstream=None)` -- the optional `upstream` {(layout, step): {"params_now", "inputs_now", "needs"}} is ACCEPTED as the interface (rule (4) needs the needed steps' current values; without it a needed step is judged from its files only). The engines (blocks 86 to 90) pass `upstream` for every needed step. `write`'s `needs` is a mapping {"<layout>:<step>": digest of that step's record}; `timing` is {started_utc, finished_utc, elapsed_s}. `read` also returns `path` and `software_differs` (O11's report).
+- Integration, run by the orchestrator on the merged tree: a project created with block 80, a record written with block 82 lands at `analysis/<label>/<name>/processing/<step>.json`, reads back "done", turns "stale" with the reason "k: ran with 0.02, now 0.05" when a parameter differs, and is still "done" under the new subject after `rename_source` (the label's folders move).
+- Block 83 merged (584b23c): smoke 5 of 5 run by the orchestrator (the frame's six reference cases regenerated, the scikit-learn oracle, a planted rank-2 case, edge cases). Accepted: refusal names "Invalid setting" and "Invalid data" for cases the entry left unnamed; an electrode id listed twice is refused; `rates` with no kept electrode returns a NaN population rate (the frame draws 0; `pca` refuses that case).
+
 #### Blocks 80 to 83: files by block (no file owned by two blocks)
 
 | File | Owner | New / edit |
