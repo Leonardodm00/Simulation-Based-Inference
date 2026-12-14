@@ -2,6 +2,7 @@
 
 | Date | Change |
 |---|---|
+| 2026-12-14 | v1.2. Run on davinci (the user's pastes; D-284): C0-C5 passed. C6 first start 12:22 stopped at `real_extraction` ("could not read the config's cohort block"): the cohort block carried a `_comment` key, which `load_cohort` refuses. Fixed with two faults the same path would have met later: the cohort's committed flags file `extractor/extraction_flags_linddupcoarse.sh` was missing (Sbi-extractor `sci/coarse` ac3c6f3), and the cohort map's `out_dir` used the leaf folder where the extraction writes parent_leaf (`Well_11_well_11_...`) (SBI `sci/coarse` ffa62ef). Restarted 12:30 with `--retry real_extraction`, sequencer job 2122063. Known and accepted by the user: started about 10 minutes after n02 was stopped, so n02 tasks changed within the hour before the simulation plan are left out (`--quiet-hours 1`). Checkout names: C1 now passes at ffa62ef; a bare `git pull` in the extractor needed `origin sci/coarse` (upstream now set). Login node dvlogin02 was out of file handles (ENFILE); dvlogin04 used. |
 | 2026-12-13 | v1.1. Sec. 6 added: what follows the best fit (the recorded evaluation, the first look, the hierarchy of D-266), with the configurations written in wave 2 (D-279) and the open point on the vector mapping. Nothing has run. |
 | 2026-12-12 | v1. Written by the commentary chat after wave 1 (D-267, D-268, D-270 to D-274): the code is on Sbi-extractor `sci/coarse` (7d34f49 or later) and SBI `sci/coarse` (66d7cc8 or later). Nothing below has run on davinci. |
 
