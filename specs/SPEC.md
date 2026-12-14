@@ -11731,6 +11731,13 @@ Interfaces drafted by a planning agent (Opus, read-only; `/home/claude/work/spec
 - Integration, run by the orchestrator on the merged tree: a project created with block 80, a record written with block 82 lands at `analysis/<label>/<name>/processing/<step>.json`, reads back "done", turns "stale" with the reason "k: ran with 0.02, now 0.05" when a parameter differs, and is still "done" under the new subject after `rename_source` (the label's folders move).
 - Block 83 merged (584b23c): smoke 5 of 5 run by the orchestrator (the frame's six reference cases regenerated, the scikit-learn oracle, a planted rank-2 case, edge cases). Accepted: refusal names "Invalid setting" and "Invalid data" for cases the entry left unnamed; an electrode id listed twice is refused; `rates` with no kept electrode returns a NaN population rate (the frame draws 0; `pca` refuses that case).
 
+#### Block 81: as built (orchestrator's gate, 2026-12-14)
+
+- Merged (6f0f1ba): smoke 7 of 7 on the merged tree once the Diagnostics freeze build was merged (the contract test compares every parameter of the five built frames with the table: all agree). Against block 80's real project: `write` gives `config/sbitool.json`, `read` returns it unchanged, `set_value` refuses 95 for `dynamics.pca.variance_fraction` (range 0.5 to 0.99, a fraction) and accepts 0.95.
+- The table has 67 keys: the frames' 64 verbatim (Diagnostics declares 13, not the 19 the entry wrote) plus `filter_order`, `common_reference.by`, `dynamics.network_bursts.min_fraction`.
+- RULINGS on its deviations 2 to 4, accepted as the interface: `inference.span.end_s` may be `None`, meaning the recording's end, resolved with a `T_rec` context; `write(project, cfg, context=None)`; with a `bundle_sample` context the range of `n_post` is [min(50, n_b), max(200, n_b)] with `n_post % M == 0` (M the ensemble's size, n_b the bundle's own value) and the kit's step is M; `dynamics.span.end_s` above T_rec is clipped, not refused; a recording's duration is never written into the file implicitly.
+- OPEN, for blocks 86 and 87: `panels.configuration(rec, processing_settings(cfg))` returns a valid extraction block WITHOUT the preprocessing, because `panels.configuration` reads it from `settings["extraction"]["preprocessing"]` while the settings keep it at top level (the workbench moves it with a private function). The engines therefore go through `Workbench.set_settings`; block 86's entry will say so, or amend `panels.configuration` to read both places.
+
 #### Blocks 80 to 83: files by block (no file owned by two blocks)
 
 | File | Owner | New / edit |
