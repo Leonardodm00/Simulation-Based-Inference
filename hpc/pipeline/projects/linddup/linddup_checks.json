@@ -1,0 +1,92 @@
+{
+  "_comment": "Posterior checks of LindDUP on the EXISTING first look (ensemble A1 on the bank of 2026-12-04, old preprocessing: 9 subregions per well as regions) -- the first run of the tool on davinci (specs/POSTERIOR_CHECKS.md; D-285 to D-287). `nodes` and `pairs` are placeholders: run submit_checks.py --list-nodes, then put the labels you choose. Pass as --checks with --config /davinci-1/home/ldellamea/runs/linddup/linddup_for_sbi_tool.json --eval-config hpc/pipeline/projects/linddup/linddup_rec_eval.json.",
+  "look_config": "/davinci-1/home/ldellamea/SBI_coarse/hpc/pipeline/projects/linddup/first_look/look_config.json",
+  "out_root": "/davinci-1/home/ldellamea/runs/linddup/posterior_checks",
+  "_levels": "region -> well -> group, the group being condition x batch (the bank's rep_group, D-266). If --list-nodes refuses because the bank has no rep_group (a node of two classes, or levels not nested), use [\"cls\"] for the group.",
+  "levels": [
+    {
+      "name": "region",
+      "by": [
+        "well",
+        "subregion"
+      ]
+    },
+    {
+      "name": "well",
+      "by": [
+        "well"
+      ]
+    },
+    {
+      "name": "group",
+      "by": [
+        "rep_group"
+      ]
+    }
+  ],
+  "nodes": [
+    "well:well=0",
+    "well:well=1"
+  ],
+  "pairs": [
+    [
+      "well:well=0",
+      "well:well=1"
+    ]
+  ],
+  "exclude_flagged": true,
+  "eval_sim_npz": "/davinci-1/home/ldellamea/runs/linddup/evaluation_rec/samples/A1_A1_sim.npz",
+  "physical": null,
+  "ess_min": 50,
+  "max_pool": 20000,
+  "max_points": 65536,
+  "marginals": {
+    "bins": 50,
+    "quantiles": [
+      0.05,
+      0.5,
+      0.95
+    ],
+    "member_repeat": true
+  },
+  "_conditional": "A first run: 20 fixed points on a 20 x 20 grid (the defaults are 100 and 30), to see a real cost before the full size.",
+  "conditional": {
+    "grid": 20,
+    "n_points": 20,
+    "grid_1d": 100,
+    "member_repeat": false,
+    "seed": 0
+  },
+  "cross": {
+    "grid_1d": 100,
+    "n_ref": 50,
+    "seed": 0
+  },
+  "jobs": {
+    "nodes": {
+      "ncpus": 16,
+      "mem": "48gb",
+      "walltime": "04:00:00"
+    },
+    "marginals": {
+      "ncpus": 4,
+      "mem": "16gb",
+      "walltime": "01:00:00"
+    },
+    "conditional": {
+      "ncpus": 48,
+      "mem": "96gb",
+      "walltime": "12:00:00"
+    },
+    "cross": {
+      "ncpus": 16,
+      "mem": "48gb",
+      "walltime": "04:00:00"
+    },
+    "figures": {
+      "ncpus": 2,
+      "mem": "8gb",
+      "walltime": "00:30:00"
+    }
+  }
+}
