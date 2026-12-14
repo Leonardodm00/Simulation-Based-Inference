@@ -11081,6 +11081,671 @@ Common to both (each block owns one page; they are built in parallel):
   the orchestrator ran the cache suite (9 of 9) and, UNDER the machine's lock, `sbitool smoke` on the
   draw, web and server suites: 3 of 3 suites, no deadlock, the draw suite's counts read (3/3).
 
+### Blocks 80 to 83, section 0: one shared file written by the orchestrator with the stubs (owned by no implementer)
+
+`sbitool/problems.py` (new). The kit's host contract asks every engine refusal to reach the page as
+`{name, line, what}` [read: kit README addition (11), "errors: reject with {name, line, what}"], and the task asks
+blocks 80-83 to refuse in that form. One tiny class, written COMPLETE by the orchestrator in the stub commit
+(it has no logic to implement), imported by blocks 80-83, edited by none of them:
+
+```
+class Refusal(ValueError):
+    def __init__(self, name, line, what, key=None, problems=None)
+    # name: short title (the kit's Problem title, e.g. "New project"); line: one line naming the cause
+    # (the frame's wording where the frame has one); what: the explanation in a sentence or two;
+    # key: the dotted key / field id concerned or None; problems: list of further problem dicts (validation).
+    # str(exc) == line + ": " + what ; exc.as_problem() -> {"severity": "refuse", "name", "line", "what", "key"}
+def problem(name, line, what, key=None, severity="refuse") -> dict   # the same dict without raising
+```
+Each block subclasses it (`ProjectRefused`, `ConfigRefused`, `ResultsRefused`, `DynamicsRefused`). Alternative (if
+the orchestrator prefers no shared file): each block defines its own class with the same three attributes.
+
+---
+
+### Block 80: the project (`sbitool/project.py`) (plan B block 80; D-242, D-206 as amended by D-242, D-280 Q14)
+
+- Purpose: a project is a NAME and a FOLDER `<parent>/<name>/` created by the tool; every file the tool generates on
+  this computer is written inside it and nowhere else; its project file records the labelled sources of
+  recordings and of simulations, the model file, the route and the tool-wide settings [D-242 (4); CONTRACT V16.5].
+  Opening, creating (also from an existing project file), validating, and the ONLY way any engine obtains a write path.
+- Files owned: `sbitool/project.py` (new); `sbitool/tests/test_smoke_tool_project.py` (new). Edits NO existing file.
+- Constants:
+  - `PROJECT_SCHEMA = "sbitool_project/1"`; `PROJECT_FILE = "project.json"`.
+  - `FOLDERS = ("config", "processed", "analysis", "results", "exports", "jobs", "logs")` [CONTRACT V16.5 tree;
+    gen3.py PTREE line 2265].
+  - `KINDS = ("recordings", "simulations")`; `ROUTES = ("local", "hpc")` (see open point O3).
+  - `SETTINGS_DEFAULT = {"layer": "guided", "explanations": False, "motion": True, "palette": "rose"}`;
+    `LAYERS = ("guided", "standard", "expert", "author")`; `PALETTES = ("forest", "teal", "rose", "olive")`
+    [read: kit_build.py `build()` props: layer default guided, palette default rose, explanations False; U3:
+    "Explanations is off at first everywhere"; motion default on is own reasoning].
+  - `NAME_MAX = 64`; `FORBIDDEN_CHARS = '/\\:*?"<>|'` [read: gen3.py line 1488-1489, `badName`].
+- The project file `<folder>/project.json` (JSON object, exactly these top-level keys; ASCII via
+  `json.dumps(..., ensure_ascii=True, sort_keys=True, indent=1, allow_nan=False)` + "\n"; written atomically:
+  temporary file in the folder, `os.replace`):
+  ```
+  {"schema": "sbitool_project/1",
+   "project": {"name": str},
+   "data": {"recordings": [{"label": str, "path": abs str, "adapter": "ptrain"|"spikeinterface",
+                            "pattern": str|None, "options": {plain JSON}}],
+            "simulations": [{"label": str, "path": abs str}],
+            "model": abs str | None},
+   "run": {"route": "local"|"hpc"},
+   "settings": {"layer", "explanations", "motion", "palette"},
+   "summary": {},            # reserved for block 94: kept as written, validated only as a JSON object
+   "export": {"sets": []},   # reserved for block 94: idem ("sets" a list)
+   "created_utc": "YYYY-MM-DDTHH:MM:SSZ", "sbitool_version": str}
+  ```
+  The frame's proposed keys map onto it: `project.name`, `data.recordings[]`, `data.simulations[]`, `data.model`,
+  `run.route`, `summary.*`, `export.sets[]` [read: gen3.py PROPOSED line 2268]. `project.folder` is NOT stored: the
+  folder is the one that holds the file (a moved project stays valid) -- open point O4.
+  A recordings source carries `adapter`, `pattern`, `options` besides `{label, path}` because a folder is listed only
+  with them: `listing.list_recordings(folder, adapter, pattern=None, **options)` refuses a missing adapter, and
+  "the format is never guessed" [read: recordings/listing.py, SPEC block 58] -- open point O1.
+- Public API (every refusal is a `ProjectRefused(Refusal)`; texts in quotes are exact; `<...>` is substituted):
+  - `create(parent, name, from_file=None) -> Project`. Checks in this order, the first failing one raised, all of
+    them listed in `exc.problems` (the dialog shows them per field, as gen3.py `nfErrs`):
+    - from_file (when given): `"Project file: empty"`, `"Project file: not an absolute path"`, `"Project file: not a
+      .json file"` [gen3.py line 2201], then the file read and `validate`d (its problems listed).
+    - name: `"Name: empty"`; `"Name: no space at either end"`; `"Name: not a valid folder name (no / \ : * ? " < > |)"`;
+      `"Name: not a valid folder name"` (for "." and ".."); `"Name: at most 64 characters"` [gen3.py `badName`].
+      Added here (not in the frame): a control character (code < 32 or 127) -> `"Name: not a valid folder name (no
+      control characters)"`.
+    - parent: `"Path: empty"`; `"Path: not an absolute path"` (absolute = starts with "/", "~/" or a drive "X:\",
+      gen3.py `badPath`; "~" expanded by `os.path.expanduser`); added: `"Path: <parent> does not exist"`,
+      `"Path: <parent> is not a folder"` (the tool never creates the parent: that would write outside the project).
+    - the folder: `"Folder: <parent>/<name>/ exists and is not empty"` [gen3.py line 2204]. An existing EMPTY folder
+      is accepted.
+    Effect: creates `<parent>/<name>/`, the seven `FOLDERS` (empty), and `project.json` (name; from_file's `data`,
+    `run`, `settings`, `summary`, `export` when given, else empty sources, model None, route "local",
+    `SETTINGS_DEFAULT`). Nothing else, nowhere else.
+  - `open(path) -> Project`: `"Folder: empty"` / `"Folder: not an absolute path"`; a folder without the file ->
+    `"Folder: no project.json in <path>/"` [gen3.py line 2219]; a file that is not valid -> name "Open a project",
+    line `"project.json: <first problem's line>"`, all problems in `exc.problems`. Opening writes nothing (missing
+    `FOLDERS` are created lazily by `path_for(..., parents=True)`, not by `open`).
+  - `validate(data) -> list[dict]`: every problem of a project file's JSON value as `problem(...)` dicts whose `key`
+    is the dotted path (`data.recordings[1].label`); [] when valid; never raises on a JSON value. Rules: exactly the
+    top-level keys above; `schema` equal to `PROJECT_SCHEMA` (another value: `"schema: <v> is not sbitool_project/1"`);
+    every label valid by the label rules below; labels unique case-insensitively across recordings AND simulations
+    [gen3.py `sLabels` line 1513]; paths absolute strings; adapter in `recordings.ADAPTERS`; `options` plain JSON with
+    none of `workbench._ENGINE_OPTIONS` ("detection", "preprocessing", "name") [read: workbench.py line 80]; route in
+    `ROUTES`; settings exactly the four keys with their values; `summary` an object; `export.sets` a list.
+  - `class Project` (attributes `name`, `folder` (absolute), `file`), every mutator re-reads the file, applies the
+    change, validates the result and writes it atomically (two Project objects on one folder never lose each other's
+    edits except in a true race; no lock: fcntl is not portable):
+    - `describe(list_sources=True) -> dict`: `{"schema", "name", "folder", "file", "sources": {"recordings":
+      [{"label", "path", "adapter", "pattern", "options", "found": bool, "n_recordings": int|None,
+      "problem": str|None}], "simulations": [{"label", "path", "found": bool}]}, "model": {"path": str|None,
+      "found": bool}, "route", "settings", "tree": [[folder name, what it holds], ...]}`. `found` = the path exists
+      now; a source whose folder disappeared is REPORTED (`found` False, `n_recordings` None, `problem` the listing's
+      one-line reason), never refused [plan B block 80 smoke test]. With `list_sources=False` no listing is run.
+    - `add_source(kind, path, label=None, adapter=None, pattern=None, options=None) -> dict` (the stored source).
+      Label default: the folder's base name [gen3.py `defLabel`]. Refusals: kind not in KINDS; path rules as
+      "Folder: ..." (`"Folder: empty"`, `"Folder: not an absolute path"`, `"Folder: <p> does not exist"` -- see O5);
+      a path inside the project's own folder -> `"Folder: <p> is inside the project's folder"`; label rules:
+      `"Label: empty"`, `"Label: no space at either end"`, the two "not a valid folder name" forms, `"Label: at most
+      64 characters"`, `"Label: \"<label>\" is already used in this project"` (the frame writes curly quotes; ASCII
+      straight quotes here); for recordings: `"Adapter: required for a recordings source (ptrain or
+      spikeinterface)"`, an unknown adapter, and a listing refusal of `listing.list_recordings` passed on as
+      `"Folder: <its one-line message>"`; for simulations `adapter`/`pattern`/`options` must be None.
+    - `rename_source(kind, old, new)`: label rules as above (the old label stays on a refusal, gen3.py line 1524:
+      `"<problem>: refused, the label stays \"<old>\""`). Effect besides the file: every generated folder at a LABEL
+      POSITION named `<old>` is renamed `<new>` with `os.rename`: `processed/<old>`, `analysis/<old>`,
+      `results/<layout>/<old>` for every `<layout>` folder under `results/` (the label positions are this block's
+      definition; block 82 must put per-recording records only under them). Refused when a folder `<new>` already
+      exists at one of those positions: `"Label: \"<new>\" has generated files in this project (<path>)"`.
+    - `remove_source(kind, label)`: removes the entry only; generated files are KEPT (no deletion without the user);
+      re-adding the label finds them, and block 82's checksums decide whether they are still valid.
+    - `move_source(kind, label, index)`: moves the entry to position `index` (0-based, clipped to the list).
+    - `set_model(path_or_None)`: absolute path ending in `bundle.EXTENSION` (".sbibundle") [read: bundle.py line 31]
+      -> `"Model: not a .sbibundle file"`; a missing file is accepted and reported `found` False (D-242 (4): paths
+      can be set later). The bundle is not opened here.
+    - `set_route(route)`: in ROUTES, else `"Route: <r> is not one of local, hpc"`.
+    - `settings() -> dict`; `set_settings(changes: dict) -> dict` (some of the four keys; each value checked;
+      unknown key refused). U3: "Layer, explanations, motion and palette are ONE setting for the whole tool (in the
+      application: the session's, saved with the project)" [read: CONTRACT U3].
+    - `section(name) -> dict` / `set_section(name, value)` for `"summary"` and `"export"` only (block 94 owns their
+      meaning; here only "a JSON object" / "export.sets a list" is checked).
+    - `recordings(label=None) -> list[dict]`: for each recordings source in order (or the one labelled `label`;
+      unknown label refused), `listing.list_recordings(path, adapter, pattern, **options)`; each entry is the
+      listing's dict plus `"label"` and `"subject"` = `subject(label, name)`; entries whose path lies inside the
+      project's folder are dropped; a source whose listing fails contributes nothing (its reason is in `describe`).
+    - `subject(label, name) -> str` = `"<label>/<name>"` and `parse_subject(s) -> (label, name)` (module functions):
+      a recording's identity is (label, name) [D-242 (2)]; a label never holds "/", a listing name never does.
+    - `path_for(folder, *parts, parents=False) -> str`: the absolute path `<project>/<folder>/<part>/...`; `folder`
+      in FOLDERS; each part a non-empty string that is not "." or "..", holds no "/", "\\" or NUL, and is not
+      absolute (refused: `"Path part: <p> is not a single folder or file name"`); the result is checked to lie
+      inside the project's folder after `os.path.realpath` (a symbolic link leading out is refused). `parents=True`
+      creates the directories above the returned path (`os.makedirs(..., exist_ok=True)`), never the last part.
+      This is THE way every other block obtains a write path (blocks 81, 82, later 86-94).
+    - `label_dirs(label) -> list[str]`: the existing generated folders at the label positions (for the front page's
+      tree and for `rename_source`).
+  - `list_folders(path) -> {"path": abs, "parent": abs|None, "entries": [{"name", "kind"}]}`: the DIRECTORIES of
+    `path` (names only; files are not listed), sorted by name, hidden names (starting with ".") left out;
+    `kind`: "project" when it holds `project.json`, "empty" when it holds nothing, "files" otherwise (also when it
+    cannot be read) [CONTRACT V16.5 b; illustrative_project.json `filesystem` kinds]. Refusals: path rules as
+    "Folder: ...", `"Folder: <p> does not exist"`.
+- Reuses: `recordings.listing.list_recordings` (block 58), `recordings.ADAPTERS` (block 43), `bundle.EXTENSION`
+  (block 41), `workbench._ENGINE_OPTIONS` (read as a constant; private name -- see O1), `problems.Refusal`.
+- Must NOT: copy, move or open any source (they are read where they are, V16.5); write anything outside
+  `<parent>/<name>/` (no recent-projects file: Q14 (c) as recommended keeps them in the browser's localStorage);
+  create the parent folder; read recordings beyond the listing's `os.stat`; know any configuration key (block 81)
+  or any result format (block 82); delete any file.
+- Custom code: name, label and path rules (the frame's rules, restated in Python: no library has them); the label
+  positions. Marked `# Custom:`.
+- Smoke test `sbitool/tests/test_smoke_tool_project.py` (checks T80a...; package table format, `SEED`, temporary
+  folders only):
+  - T80a create / open round trip: `describe()` after `open` equals the one after `create`; the seven FOLDERS exist;
+    `project.json` passes `validate`, is ASCII and ends in "\n".
+  - T80b the three refusals of New project (empty name, invalid name -- each forbidden character and "." / ".." --,
+    existing non-empty folder) with the exact `line` texts above; an existing EMPTY folder accepted; a missing parent
+    refused; `exc.problems` lists every failing field.
+  - T80c open refusals: a folder without project.json (exact text); a file with an unknown top-level key, a wrong
+    schema, a duplicate label (case-insensitive, across recordings and simulations) -- each problem's `key` named.
+  - T80d sources: add three recordings sources (a ptrain folder built as test_smoke_tool_cache.py builds one -- needs
+    the extractor, SKIP otherwise -- and two spikeinterface folders with a pattern), the default label is the base
+    name, a duplicate label refused, rename (and a refused rename keeps the old label), reorder, remove;
+    `recordings()` equals `list_recordings` per source plus label and subject; two labels holding a same-named
+    recording give two distinct subjects.
+  - T80e a source folder removed after adding: `describe()` reports `found` False with a problem, does not raise.
+  - T80f rename moves `processed/<old>`, `analysis/<old>`, `results/x/<old>` and refuses when `<new>` exists.
+  - T80g `path_for`: every refused part ("..", "a/b", "/abs", "", NUL); a symlink inside the project pointing out
+    refused; `parents=True` creates only the parents.
+  - T80h nothing written outside: a snapshot (names, sizes, mtimes) of the parent folder and of every source folder
+    before and after the whole suite's operations differs only by the project's folder.
+  - T80i `list_folders`: kinds project / empty / files, hidden skipped, files not listed.
+  - T80j settings and route: defaults, a valid change, every refused value; `create(..., from_file=...)` copies
+    data, run, settings, summary, export and takes the new name.
+  - Run: `cd /home/claude/tool && PYTHONDONTWRITEBYTECODE=1 SBIX_CLONE=/path/to/Sbi-extractor python3
+    sbitool/tests/test_smoke_tool_project.py`; also listed by `python3 -m sbitool smoke` (glob
+    `test_smoke_tool_*.py`, read: smoke.py line 8).
+- Depends on: 58, 43, 41 (constants). Implements D-242 (2), (4); D-206 as amended by D-242 (a project always has
+  its project file; an existing file is brought in by `create(..., from_file)`); D-280 / Q14 (a) folders, (c)
+  recent projects not on disk; CONTRACT V16.3, V16.5 a-f, U3. Roadmap `tool`: no I80 yet (O14).
+
+---
+
+### Block 81: the tool's configuration -- ONE table of keys (`sbitool/toolconfig.py`) (plan B block 81; GD7, D-243 (2), D-280 Q12, Q14 (b), Q21)
+
+- Purpose: GD7 -- every parameter a layout shows is ONE row of a Python table that the engines validate and the
+  pages read; the configuration file `<project>/config/sbitool.json` holds the five sections [CONTRACT GD7; Q14 (b)
+  as recommended]; a contract test proves the frozen frames' parameter tables and this table agree.
+- Files owned: `sbitool/toolconfig.py` (new); `sbitool/tests/test_smoke_tool_toolconfig.py` (new);
+  `sbitool/tests/frames_params.js` (new: the node helper of the contract test). Edits NO existing file.
+  NOTE: `config/sbitool.json` is a file INSIDE A PROJECT, written by `write`, not a file of the repository (the
+  task's wording "config/sbitool.json" read that way; see O6).
+- Constants:
+  - `CONFIG_SCHEMA = "sbitool_config/1"`; `CONFIG_FILE = ("config", "sbitool.json")` (passed to `path_for`).
+  - `SECTIONS = ("processing", "dynamics", "diagnostics", "inference", "embeddings")` [GD7]; `LAYOUT_OF_SECTION =
+    {"processing": "processing", "dynamics": "dynamics", "diagnostics": "diagnostics", "inference": "posteriors",
+    "embeddings": "embeddings"}`.
+  - `KINDS = ("int", "float", "bool", "choice", "ids")` [kit README params table and addition row 7].
+  - `KEYS`: tuple of dicts, one per key, exactly these fields:
+    `{"key": str (dotted, first part the section), "section", "layout", "param_id": str (the frame's `id`) | None
+    (a key the frames do not declare yet), "kind", "default", "range": [lo, hi] | None, "step": number | None,
+    "step_only": bool (kit `stepOnly`), "options": [values] | None (choice: the allowed values; numeric: the chips),
+    "unit": str, "display": {"factor", "unit"} | None, "fixed": str | None (U8: the reason; never makes a step
+    stale), "none_at": number | None (the kit value that means None in the file), "context": str | None (a named
+    data-dependent rule, below), "exists": str | None (where the quantity already exists, from plan part C)}`.
+- The rows (values copied from the frozen layouts; [read: proc_layout.js lines 396-416, dyn_layout.js lines
+  178-186]; the other three sections: every param of diag_layout.js lines 97-109 (levels through `levelParam`, lines
+  55-58: fraction, `display: {factor: 100, unit: "%"}`, `LV = [0.9, 0.95, 0.99]`, `LR = [0.5, 0.999]`, step
+  0.001), post_layout.js lines 103-113, emb_layout.js lines 161-170, each taken verbatim by the implementer and
+  then pinned by the contract test):
+  - processing (21 frame keys): `extraction.preprocessing.bandpass_filter` choice off|300-3000|300-5000 default
+    "300-3000"; `extraction.preprocessing.common_reference.operator` choice none|median|average default "median";
+    `extraction.detection.detect_threshold` float [2, 15] step 0.5 default 5.0 unit "x noise";
+    `extraction.detection.exclude_sweep_ms` float [0.05, 3] step 0.05 default 1.0 ms; `extraction.detection.method`
+    choice by_channel FIXED; `extraction.detection.peak_sign` choice neg FIXED; `extraction.mfr_threshold_hz` float
+    [0, 2] step 0.01 default 0.1 Hz; `extraction.mfr_max_hz` float [0, 20] step 0.5 default 0 (`none_at` 0: stored
+    None, as `schema.EXTRACTION_OPTIONAL_KEYS` means "none" [read: schema.py line 44]); `extraction.n_subsets` int
+    [1, 16] default 9; `extraction.electrodes_per_subset` int [1, 16] default 9; `excluded_electrodes` ids default
+    []; `extraction.w_size_s` float [0.001, 0.1] step 0.001 default 0.02 s; `extraction.gaussian_window_s` float
+    [0.001, 0.2] step 0.001 default 0.04 s; `windows.window_bins` int [16, 1024] step 16 step_only default 256 bins;
+    `bursts.max_begin_isi_s` [0.01, 1] 0.17 s; `bursts.max_end_isi_s` [0.01, 1] 0.3 s; `bursts.min_ibi_s` [0, 1]
+    0.2 s; `bursts.min_duration_s` [0, 0.5] 0.01 s (steps 0.01); `bursts.min_spikes` int [2, 10] default 3;
+    `histograms.bins` choice sturges|sqrt|fd default "sturges"; `histograms.kde_factor` float [0, 2] step 0.05
+    default 0 (0 = no curve, kept as 0).
+    Plus two keys the frame lacks, by Q21 as recommended ("filter_order and by added as parameters with the
+    engine's values (2, probe_row)") [plan D Q20/Q21 text; values read: workbench_logic.js lines 572, 577]:
+    `extraction.preprocessing.bandpass_filter.filter_order` int [1, 8] step 1 default 2 (range [1, 8] is own
+    reasoning; the schema only requires >= 1, schema.py line 295); `extraction.preprocessing.common_reference.by`
+    choice all|probe_row default "probe_row" (`schema.PREPROCESSING_BY`).
+  - dynamics (9 frame keys): `rates.bin_s` float [0.005, 0.1] step 0.005 default 0.02 s; `rates.smoothing_s`
+    float [0.01, 0.5] step 0.01 default 0.1 s; `span.start_s` float [0, 299] step 0.1 default 0 s (context
+    "T_rec"); `span.to_end` bool default true; `span.end_s` float [1, 300] step 0.1 default 20 s (context "T_rec");
+    `electrodes` ids default []; `pca.standardise` bool default false; `pca.n_components` int [1, 10] step 1
+    default 3; `pca.variance_fraction` float [0.5, 0.99] step 0.01 default 0.8, display {100, "%"}.
+    Plus one key the frame lacks, by Q11 (a) as recommended: `network_bursts.min_fraction` float, default 0.05
+    (the frame's constant `BURST_SHARE`, read: dyn_data.py), range [0.01, 0.5] step 0.01, display {100, "%"}
+    (range own reasoning -- O8).
+  - diagnostics, inference, embeddings: every key the three layouts declare, as declared (19 + 11 + 10 keys by the
+    greps of this session), with these context rules: `inference.span.start_s`, `inference.span.end_s` range
+    [0, T_rec] and `inference.span.end_s` default T_rec (the frame writes `D.T_rec`, post_layout.js lines 103-104:
+    static `range` None, `context` "T_rec"); `inference.n_post` and `inference.seed` default from the bundle's
+    `sample` (Q17 as recommended) and n_post a multiple of M (`infer.run` refuses otherwise, plan part C):
+    context "bundle_sample"; `inference.conditional.draw` range [0, n_windows x n_post - 1]: context "draws";
+    `diagnostics.draws.per_observation`: context "heldout_arrays" (Q7: the evaluation's arrays decide).
+- Context rules: `CONTEXTS = {"T_rec": [s], "bundle_sample": {"n_post", "seed", "M"}, "draws": int,
+  "heldout_arrays": {"n_post"}}`. `validate(cfg, context)` applies a rule only when its context value is given;
+  without it only the static range (when any) is checked.
+- Public API (refusals `ConfigRefused(Refusal)`; problems are `problem(...)` dicts with `name` "Configuration",
+  `line` "<key>: <reason>", `key`):
+  - `row(key) -> dict`; `keys(section=None) -> list[str]` (table order); `defaults(section=None, context=None) ->
+    {key: value}` (context supplies the data-dependent defaults: span end = T_rec, n_post / seed = the bundle's).
+  - `normalise(key, value) -> value`: the canonical stored form: float keys -> `float` (an int accepted), int keys
+    -> `int` (a float with an integral value accepted, a bool refused), bool -> `bool` (only True/False), choice ->
+    the str, ids -> sorted list of distinct non-negative `int` (digit strings accepted: the kit stores ids as
+    strings, read: dynamics/README "The kit stores the ids as strings"), `none_at` value -> None. Refuses what
+    cannot be converted (`ConfigRefused`, line "<key>: <value> is not <kind>").
+  - `validate(cfg, context=None) -> list[dict]`: cfg a FLAT dict {key: value}. Problems: unknown key; a missing key;
+    the kind; outside `range` (inclusive) -- the message gives the stored value and, when `display`, the shown
+    value and unit ("0.995 (99.5 %) is outside 0.5 to 0.99"); `step_only`: (v - lo) / step not within 1e-9 of an
+    integer; a choice not in `options`; a FIXED key not at its value; a key whose key or param id contains "level"
+    or "fraction" outside (0, 1) (Q12: levels are fractions); context rules; cross-key rules: (1)
+    `mfr_max_hz` (when not None) >= `mfr_threshold_hz` (schema's rule, read: schema.py lines 345-351); (2) the
+    five burst keys through `bursts.validate` (read: bursts.py line 29); (3) the preprocessing list
+    `processing_settings(cfg)["preprocessing"]` through `schema.validate_preprocessing`; (4)
+    `inference.span.start_s` < `inference.span.end_s`; (5) `inference.ppc_draws` <= `inference.n_post` (the
+    ev_config cross-check, plan part C). Never raises on a JSON value.
+  - `complete(cfg, context=None) -> dict`: cfg with missing keys filled from `defaults` (unknown keys kept, so that
+    `validate` reports them).
+  - `diff(cfg, context=None) -> {key: (value, default)}` for the keys that differ from the default (GD7's
+    Configuration page marks them).
+  - `read(project, context=None) -> dict`: the flat cfg from `<project>/config/sbitool.json` completed with defaults;
+    no file -> the defaults (nothing written). `ConfigRefused` (name "Configuration file", all problems in
+    `exc.problems`) for a file that is not JSON, has another schema, or does not validate.
+  - `write(project, cfg) -> str` (the path): validates the completed cfg (refused as above), then writes ALL keys
+    (explicit, so that a job on the cluster reads the same file), atomically, through
+    `project.path_for("config", "sbitool.json", parents=True)`.
+  - `set_value(project, key, value, context=None) -> dict` (the new cfg): read, normalise, validate, write; the
+    refusal names the key (the kit shows it in the typed field, plan block 96).
+  - File format (O7): `{"schema": "sbitool_config/1", "processing": {"<key without the section prefix>": value,
+    ...}, "dynamics": {...}, "diagnostics": {...}, "inference": {...}, "embeddings": {...}}`, sections flat inside
+    (dots kept in the inner keys: no nesting conflict between `...bandpass_filter` and
+    `...bandpass_filter.filter_order`), `sort_keys`, `indent=1`, ASCII, `allow_nan=False`, trailing "\n".
+  - `processing_settings(cfg) -> dict`: the Processing section in EXACTLY the shape of `workbench.SETTINGS_DEFAULT`
+    (`preprocessing`, `detection`, `bursts`, `excluded`, `extraction` with its six keys, `W`) [read: workbench.py
+    lines 47-56], so that `panels.configuration(recording, settings)` gives the bundle-format extraction block
+    validated by `schema.validate_extraction` [read: panels.py line 570] -- this REPLACES the plan's
+    `extraction_of(cfg)`: an extraction block also needs `grid_width`, `index_base`, `pitch_um`, `fs_raw_hz`, which
+    come from the recording, not from the configuration [read: schema.EXTRACTION_KEYS, panels.configuration]. The
+    preprocessing list: `[]` steps in the order bandpass_filter then common_reference (block 53's order, read:
+    workbench_logic.js line 200 `_chainWith(bp, ref)`): bandpass "off" -> no step, else `{"name":
+    "bandpass_filter", "params": {"freq_min": f_lo, "freq_max": f_hi, "filter_order": n}}` with (f_lo, f_hi)
+    parsed from "300-3000" as floats; operator "none" -> no step, else `{"name": "common_reference", "params":
+    {"operator": op, "by": by}}`; an empty list becomes None (as SETTINGS_DEFAULT's "no preprocessing"). `detection`
+    = the four detection keys; `bursts` = the five; `excluded` = the ids; `W` = `windows.window_bins`.
+  - `params_for_kit(section, context=None) -> list[dict]`: the rows as the kit reads them: `{id, key, kind, range,
+    step, stepOnly, options: [{v}], default, unit, display, fixed}` (kit spellings; `none_at` keys sent with the
+    kit value; context ranges and defaults resolved when the context is given). Names, chip labels and
+    explanations stay in the ported layout files (wave P); a page declares no default or range of its own.
+- Contract test (in this block's suite): `frames_params.js` (node; no network) loads each of the five built pages
+  with `kit_check.js`'s `load(path)` (read: kit_check.js line 20: it instantiates the page's Component in node), reads
+  the layout's `params`, and prints them as JSON; the test asserts, for every frame param and every row with that
+  `param_id`: same key, kind, default, range, step, stepOnly, option values, display, fixed (an evaluated function
+  or data-dependent value reported as "context"), and that every row of the table either has a frame param or is
+  listed in the test's `DEPARTURES` table with its decision ID. The built pages are found under
+  `$SBITOOL_FRAMES_BUILD` (default `/home/claude/work/frames_d232`; `proc/Processing.dc.html`,
+  `dyn/Dynamics.dc.html`, `diag/Diagnostics.dc.html`, `post/Posteriors.dc.html`, `emb/Embeddings.dc.html`); the test
+  first asserts that each built page inlines the repository's current `<layout>_layout.js` text (so a page built
+  from another layout version is a FAIL, not a silent pass); no node or no built pages -> SKIP with the reason
+  (O9 gives the alternative).
+  `DEPARTURES` at the start (each a row the frames do not have, or a field that differs on purpose):
+  filter_order and common_reference.by (Q21); `network_bursts.min_fraction` (Q11); `mfr_max_hz` stored None for
+  0 (part C, schema); the context rules (part C, Q7, Q17). The part C RENAMES are NOT applied (O2).
+- Reuses: `schema.validate_preprocessing`, `schema.PREPROCESSING_BY`, `schema.DETECTION_DEFAULT`,
+  `schema.EXTRACTION_OPTIONAL_KEYS` (meaning of None), `bursts.validate`, `bursts.DEFAULTS` (cross-checked: the
+  frame's burst defaults equal them, read: bursts.py line 19), `workbench.SETTINGS_DEFAULT` (shape only; the test
+  asserts the key sets match), `problems.Refusal`; `Project.path_for` (duck-typed: any object with
+  `path_for(folder, *parts, parents=False)`, so that the suite runs before block 80 lands).
+- Must NOT: write anything but `config/sbitool.json` inside a project; touch the pipeline's own configuration
+  (`config/pipeline.json`, Q14 (b): kept separate; the pipeline's `validate` refuses unknown keys, plan part C last
+  row); hold names, labels or explanations of parameters (the layouts' content); compute anything; invent a key for
+  a quantity the pipeline or the schema already names (GD7).
+- Smoke test `sbitool/tests/test_smoke_tool_toolconfig.py`:
+  - T81a every row well formed (fields, kinds, default inside its range and a step multiple when step_only, choice
+    default in options, `display` only on fractions, every level/fraction default in (0, 1)); keys unique; every
+    section non-empty.
+  - T81b `validate` refuses: an unknown key, each kind error, each range end +- one step, a non-multiple for
+    `window_bins` (e.g. 250) and the frame's own `stepOnly` keys, a level of 95 (percent) for every level key,
+    `mfr_max_hz` below `mfr_threshold_hz`, `max_end_isi_s` < `max_begin_isi_s`, `ppc_draws` > `n_post`; accepts
+    the defaults; context: an `inference.span.end_s` above T_rec refused only when T_rec is given.
+  - T81c `normalise`: 5 -> 5.0 for a float key, 5.0 -> 5 for an int key, True refused for an int key, ["12", 3, "3"]
+    -> [3, 12], 0 -> None for `mfr_max_hz`.
+  - T81d `processing_settings(defaults)` has exactly the keys of `workbench.SETTINGS_DEFAULT` (and of its
+    "extraction"), its preprocessing equals `[{"name": "bandpass_filter", "params": {"freq_min": 300.0,
+    "freq_max": 3000.0, "filter_order": 2}}, {"name": "common_reference", "params": {"operator": "median", "by":
+    "probe_row"}}]` and passes `schema.validate_preprocessing` with no problem; "off" + "none" give None; on a
+    tiny SpikeInterface recording (generated by the library, SKIP without it) `panels.configuration(rec,
+    processing_settings(cfg))` passes `schema.validate_extraction`.
+  - T81e read / write round trip equal; the file's sections; a hand-edited file with an unknown key refused with
+    the key named; no file -> defaults and nothing written; `set_value` of a refused value leaves the file
+    byte-identical; nothing written outside `config/` (snapshot of the project folder).
+  - T81f `params_for_kit` rows pass the kit's own row checks restated (a numeric row without a range is a FAIL, as
+    kit README row M says).
+  - T81g THE CONTRACT TEST above (SKIP without node or the built pages).
+  - Run: `cd /home/claude/tool && PYTHONDONTWRITEBYTECODE=1 SBITOOL_FRAMES_BUILD=/home/claude/work/frames_d232
+    python3 sbitool/tests/test_smoke_tool_toolconfig.py`.
+- Depends on: 80 (`path_for`, by interface), 40 (schema), 64 (bursts), 68 (`SETTINGS_DEFAULT`), 74
+  (`panels.configuration`). Implements GD7; D-243 (2) (typed values checked against range, kind, step); D-280 Q12
+  (levels as fractions), Q14 (b) (one tool file `config/sbitool.json`, the pipeline's separate), Q21 (filter order 2,
+  by probe_row), Q11 (a) (the min_fraction key), Q17 (draws and seed from the bundle), Q10 (a) (no dynamics key for
+  "active": Processing's threshold). Roadmap `tool`: no I81 yet (O14).
+
+---
+
+### Block 82: result records, staleness, the store inside the project (`sbitool/results.py`; amends 58) (plan B block 82; D-207, D-242 (4), D-280 Q13, Q14 (a), Q15)
+
+- Purpose: a step's result is a pair of FILES (a JSON record with the values it was computed with, and an npz of its
+  arrays), whatever the route; "stale" is decided from what the record holds (parameters as at the step's start,
+  checksums of its inputs, the records of the steps it needs), so that results computed on the cluster and copied
+  back are judged by the same rule [Q13 (a), Q15 (a)]; block 58's store moves into the project (`processed/<label>/`).
+- Files owned: `sbitool/results.py` (new); `sbitool/tests/test_smoke_tool_results.py` (new); EDITS (flagged):
+  `sbitool/cache.py` (two additions, below) and `sbitool/tests/test_smoke_tool_cache.py` (one added check). No other
+  E1 block edits either file.
+- Constants: `RECORD_SCHEMA = "sbitool_result/1"`; `LAYOUTS = ("processing", "dynamics", "diagnostics",
+  "posteriors", "embeddings")`; `ROUTES = ("local", "hpc")`; `STATES = ("not_run", "done", "stale")`;
+  `RESERVED_INPUTS = ("source", "model")` plus names `"sim:<label>"` (the meaning below); `MODEL_SUBJECT = "model"`.
+- Where a record lives (`record_dir(project, layout, subject) -> str`, through `project.path_for`) -- default
+  following the V16.5 tree (O10 gives the plan's uniform alternative):
+  - processing, dynamics (per recording): `analysis/<label>/<name>/<layout>/`;
+  - posteriors, embeddings (per recording): `results/<layout>/<label>/<name>/`;
+  - diagnostics (per model; `subject` None): `results/diagnostics/model/`.
+  The label is always at one of block 80's label positions, so `rename_source` keeps records reachable; the record's
+  subject is taken from its PATH when read (the `subject` field written in it is informational).
+- The record `<dir>/<step>.json` (plain JSON, `allow_nan=False`, `sort_keys`, ASCII, written LAST) and
+  `<dir>/<step>.npz` (`numpy.savez`, no object array, the name rules of block 58):
+  ```
+  {"schema": "sbitool_result/1", "layout", "subject": "<label>/<name>"|None, "step",
+   "params": {key: value},          # the step's configuration values AS AT ITS START, normalised by the engine
+                                    # (toolconfig.normalise); FIXED keys are not recorded
+   "inputs": {name: sha256 hex},    # "source": the subject's recording (digest_source); "model": the bundle file;
+                                    # "sim:<label>": a simulations source; other names are the engine's own
+   "needs": {"<layout>:<step>": sha256 hex of that record's JSON file as it was when this step started},
+   "route": "local"|"hpc", "timing": {"started_utc", "finished_utc", "elapsed_s"},
+   "software": {"python", "numpy", "scipy", "sbitool", ...},
+   "summary": {plain JSON},          # small values the pages read without loading arrays
+   "outputs": {"npz": "<step>.npz" | None, "npz_sha256": hex | None,
+               "arrays": {name: {"shape": [..], "dtype": str}}, "files": [relative paths inside <dir>]}}
+  ```
+- Public API (refusals `ResultsRefused(Refusal)`):
+  - `write(project, layout, subject, step, arrays, summary, params, inputs, needs, route, timing, software=None,
+    files=()) -> str` (the JSON's path): checks every argument (plain JSON for params, summary, inputs, needs; hex
+    digests of 64 characters; layout, route known; subject None only for diagnostics; `files` existing, inside
+    `<dir>`); writes the npz to a temporary name and renames it, then the JSON (an older JSON of the step removed
+    first, so that a record without its npz is never read: block 58's order, read: cache.py `save`).
+    `software` None -> `software()`.
+  - `read(project, layout, subject, step) -> dict | None`: the record with `"arrays"` loaded (`numpy.load(...,
+    allow_pickle=False)`) and `"digest"` (sha256 of the JSON file's bytes); None when absent; a damaged record (JSON
+    not readable, other schema, npz missing or its sha256 not `npz_sha256`) -> None, listed by `entries` as
+    damaged (a damaged result is a miss, never an error: block 58's rule).
+  - `read_record(...)` the same without the arrays (fast path for `state`).
+  - `digest(project, layout, subject, step) -> str | None` (sha256 of the record's JSON file).
+  - `state(project, layout, subject, step, params_now, inputs_now, needs) -> {"state": "not_run"|"done"|"stale",
+    "reasons": [str]}` with `params_now` {key: normalised current value} for the keys the step depends on,
+    `inputs_now` {name: digest} as the engine computes them now, `needs` a list of `(layout, step)` the step needs
+    (the same subject, or MODEL_SUBJECT for diagnostics). The rule (the kit's, read: kit README "Staleness", on the
+    file's values instead of `S.ran`):
+    (1) no record, or a damaged one -> not_run;
+    (2) a key in `params_now` whose value differs from the record's (canonical JSON of the two compared, block 58's
+        `key` canonical form) or that the record lacks; a key in the record no longer in `params_now` is ignored;
+    (3) a name in `inputs_now` whose digest differs from the record's or that the record lacks;
+    (4) a needed step that is not_run or stale (recursively), or whose current record digest differs from the one in
+        `needs` ("ran again after it": a digest, not a clock, so that a cluster's clock cannot mislead);
+    any of (2)-(4) -> stale with one reason per cause ("dynamics.rates.bin_s: ran with 0.02, now 0.05"; "source:
+    the recording changed"; "processing:det ran again after it"); else done. A different `software` is NOT a cause
+    (reported by `read` only) -- O11.
+  - `digest_source(project, path) -> str`: sha256 of a file's bytes, or of a folder (a ptrain recording) as the
+    sha256 of the lines `<relative POSIX path>\0<sha256 of the file>\n` over every regular file below it in sorted
+    relative-path order -- the same digest on any machine for the same content (a cluster copy has other paths and
+    mtimes). Memoised in `<project>/results/.digests.json` keyed by (absolute path, size, mtime_ns) via
+    `listing._stat_source` (a recording of gigabytes is hashed once per change). `digest_file(path)` the plain file
+    digest.
+  - `load_folder(project, path) -> {"loaded": [{"layout", "subject", "step", "replaced": bool}], "refused":
+    [{"path", "name", "line", "what"}]}`: `path` a folder laid out as `record_dir` lays out records relative to the
+    project (what a job's `--out` holds, block 91). Every `*.json` with the record schema is checked: readable,
+    its npz present with its sha256; its subject's label is a source of this project; `inputs["source"]` equals
+    `digest_source` of the project's current recording of that subject (else refused: line "computed on another
+    recording", what "its source digest <12 hex> is not the project's <12 hex>"); `inputs["model"]`, when present,
+    equals the digest of the project's current model file (else refused likewise). Accepted records are COPIED
+    (npz then JSON, atomically) to their place in the project; the copied folder is not changed.
+  - `entries(project, layout=None) -> list[dict]`: every record found, with `valid` / `damaged`.
+  - `software() -> dict`: python, numpy, scipy, sbitool always; torch, sbi, sklearn, spikeinterface only if already
+    imported (`sys.modules`), so that writing a record never imports a heavy package.
+- `cache.py` amendment (owned here): (a) `default_root(recordings_folder, recording_name, project=None, label=None)`:
+  with `project` (duck-typed `path_for`) and `label`, returns `project.path_for("processed", label,
+  recording_name)`; `project` without `label` -> `CacheError`; without `project` unchanged (`STORE_DIR` beside the
+  recordings, kept for the command lines without a project: plan F risk 5). (b) `canonical_json(obj, where) -> str`,
+  the public name of the existing `_canonical` (so that `results.py` does not import a private name). The added check
+  in `test_smoke_tool_cache.py`: (a) with a project gives `<project>/processed/<label>/<name>` and a save / load
+  there round-trips; without a project the old path, unchanged. Wiring the workbench to it is block 86's.
+- Reuses: `cache._check_json` rules via `cache.canonical_json`; `listing._stat_source` (private; the memo key);
+  `numpy.savez` / `numpy.load`, `hashlib`, `json`; `problems.Refusal`; `Project.path_for` (duck-typed).
+- Must NOT: compute any step; read the configuration file (the engine passes `params_now`); decide which keys a step
+  depends on (the engine records them; the kit's rule includes "a parameter of a panel it feeds", read: kit README
+  line 177); write outside the project (except that `load_folder` READS the given folder); connect to any host
+  (Q15 (a): the user copies the folder back -- but see question U2); delete a record it did not replace.
+- Smoke test `sbitool/tests/test_smoke_tool_results.py`:
+  - T82a write / read round trip: arrays bit for bit with dtypes; JSON fields; ASCII; the npz written before the JSON
+    (a write interrupted between the two -- simulated by patching -- leaves no readable record).
+  - T82b a changed key turns exactly the dependent steps stale: a three-step chain a -> b -> c (b needs a, c needs b)
+    and an unrelated d; changing a key of b makes b and c stale, not a and d (mirror of kit check D-245.10).
+  - T82c a needed step re-run after a dependent (its record rewritten, digest changed) turns the dependent stale;
+    re-running with identical arrays still changes the digest (the timing changes) and is stale: stated, by design.
+  - T82d an input digest change (the recording file touched with new content) -> stale "source"; the same content
+    copied elsewhere -> same `digest_source` (file and folder forms); the memo file is used on a second call (patched
+    hashing not called).
+  - T82e `load_folder`: a folder written by `write` into another project with the same recording CONTENT at another
+    path is accepted and copied; one whose source digest is another recording's is refused with the exact line; a
+    damaged npz refused; an unknown label refused.
+  - T82f damaged records are misses (truncated npz, JSON not parseable, wrong schema).
+  - T82g nothing written outside the project (snapshot of the parent and of the copied folder).
+  - T82h the cache check of `test_smoke_tool_cache.py` (above); every existing check of that suite still passes.
+  - Run: `cd /home/claude/tool && PYTHONDONTWRITEBYTECODE=1 python3 sbitool/tests/test_smoke_tool_results.py` and
+    `... sbitool/tests/test_smoke_tool_cache.py` (the latter needs `SBIX_CLONE` for its listing checks).
+- Depends on: 80 (`path_for`, label positions; by interface), 58. Not on 81 (the engine normalises with 81 and passes
+  the values). Implements D-207 (computed results saved and reused) inside D-242 (4) (inside the project);
+  D-280 Q13 (a), Q14 (a), Q15 (a). Roadmap `tool`: no I82 yet (O14).
+
+---
+
+### Block 83: the population dynamics -- computations (`sbitool/dynamics.py`) (plan B block 83; V13, D-244, D-280 Q10 (a), Q11 (a))
+
+- Purpose: CONTRACT V13's method as pure functions, exactly as the Neuronal dynamics frame computes it (its
+  `info.formal` texts and `dyn_data.py`'s numpy reference): binned counts, Gaussian smoothing, the population rate,
+  centring and optional standardisation, PCA by SVD (scores, eigenvalues, cumulative fraction, k*, loadings), the
+  mean state over intervals, and the recording's network bursts by the frame's own rule (Q11 (a)).
+- Files owned: `sbitool/dynamics.py` (new); `sbitool/tests/test_smoke_tool_dynamics.py` (new). Edits NO existing file.
+- Libraries and why: `numpy.histogram` (the counts; the frame's reference, dyn_data.py); `scipy.ndimage.
+  gaussian_filter1d(c, sigma/dt, axis=0, mode="reflect", truncate=4.0)` (the frame's reference and Processing's
+  smoothing rule); `numpy.linalg.svd(Z, full_matrices=False)` for the PCA, NOT scikit-learn's `PCA`, because (i) the
+  frame's reference is the SVD of Z with the ddof-1 standardisation, while scikit-learn's standardisation
+  (`StandardScaler`) divides by the ddof-0 deviation [own reasoning on the library's documented behaviour; not
+  re-read here], (ii) one call gives U, S, V for scores, eigenvalues and loadings at once; scikit-learn's
+  `PCA(svd_solver="full")` is the independent ORACLE in the test (its sign rule is the same as the frame's:
+  `svd_flip(U, Vt, u_based_decision=False)` [read: sklearn 1.9.1 `_pca.py` `_fit_full`], which makes the
+  largest-|.| entry of each component positive). No custom numerical method.
+- Notation (every symbol at first use; units in brackets):
+  - Electrodes: the ordered list e = 1, ..., E_0 of the CHOSEN electrode ids (the caller's order; the engine passes
+    the probe's order). Spike times s_{e,1} <= ... <= s_{e,n_e} [s], seconds from the recording's start.
+  - Span: t_0 [s] the start; T_rec [s] the recording's duration; t_end = T_rec when `to_end`, else
+    min(end_s, T_rec) [s] [dyn_layout.js `spanEnd`]; L = t_end - t_0 [s] the span's length.
+  - Bins: width dt [s] (`dynamics.rates.bin_s`); K = floor(L / dt + 1e-9) the number of bins (the 1e-9 guards
+    a quotient that is an integer up to rounding; the frame's expression, dyn_layout.js `rates` and dyn_data.py);
+    edges b_k = t_0 + k dt, k = 0, ..., K [s]; bin centres t_k = t_0 + (k + 1/2) dt, k = 0, ..., K - 1 [s].
+  - Counts: c_e[k] = #{ i : b_k <= s_{e,i} < b_{k+1} } for k < K - 1, and the last bin closed, b_{K-1} <= s <=
+    b_K (`numpy.histogram`'s rule) [dimensionless]. Spikes outside [b_0, b_K] (including those in (b_K, t_end),
+    a remainder shorter than one bin) are not counted.
+  - Smoothing: sigma [s] (`dynamics.rates.smoothing_s`); in bins s = sigma / dt; radius r = int(4 s + 0.5) bins
+    (scipy's `int(truncate * sd + 0.5)`); weights w_m = exp(-m^2 / (2 s^2)) / sum_{|j| <= r} exp(-j^2 / (2 s^2)),
+    |m| <= r; the reflected index R(i) = i mod 2K if that is < K, else 2K - 1 - (i mod 2K) (half-sample symmetric,
+    period 2K: scipy's "reflect", which this session checked equals that formula to 2.2e-15 even when r > K, with
+    K = 1, 3, 7, 10, 50 [check run here, scipy 1.18.1]).
+  - Smoothed rate: x_e(t_k) = (1 / dt) sum_{|m| <= r} w_m c_e[R(k + m)] [Hz], k = 0, ..., K - 1.
+  - Kept electrodes: an electrode whose counts c_e[0..K-1] are all equal is left out (it has no variance over the
+    span); E (<= E_0) electrodes remain, in the chosen order. [The frame drops a column whose smoothed population
+    standard deviation is exactly 0 (dyn_data.py `X[:, j].std() > 0`); with all-zero counts both rules agree
+    exactly, and for constant non-zero counts the smoothed column was exactly constant in the three cases checked
+    here (values 1, 3, 7, n = 500); the count rule is chosen because it does not depend on rounding.]
+  - X: the K x E matrix X_{ke} = x_e(t_k) [Hz]. Population rate p(t_k) = (1 / E) sum_e X_{ke} [Hz] (Activity's
+    formal text, dyn_layout.js line 277).
+  - Centring and standardising: mu_e = (1/K) sum_k X_{ke}; when not standardised Z_{ke} = X_{ke} - mu_e [Hz]; when
+    standardised Z_{ke} = (X_{ke} - mu_e) / sd_e with sd_e = sqrt( sum_k (X_{ke} - mu_e)^2 / (K - 1) ) [Hz], so Z is
+    dimensionless (`dynamics.pca.standardise`).
+  - SVD: Z = U S V^T with q = min(K, E), U (K x q) with orthonormal columns, S = diag(S_1 >= ... >= S_q >= 0),
+    V (E x q) with orthonormal columns (`numpy.linalg.svd(Z, full_matrices=False)`).
+  - Sign: for each component j, e*(j) = the first index of max_e |V_{ej}| (`numpy.argmax`); if V_{e*(j) j} < 0, the
+    j-th columns of U and V are both negated (Z = U S V^T unchanged) [the frame's convention].
+  - Scores: y_j(t_k) = (U S)_{kj} = sum_e Z_{ke} V_{ej}, j = 1, ..., n, n = `dynamics.pca.n_components` [Hz, or
+    dimensionless when standardised].
+  - Eigenvalues: lambda_j = S_j^2 / (K - 1), j = 1, ..., q [Hz^2, or dimensionless] -- the variance of the scores
+    along component j (the eigenvalues of the sample covariance Z^T Z / (K - 1)). The frame's formal text says
+    "k = 1, ..., E" (its Jacobi method returns E eigenvalues); for K < E the covariance has E - q further zero
+    eigenvalues, which are NOT returned here (O12).
+  - Cumulative fraction: F_j = sum_{i <= j} lambda_i / sum_{i <= q} lambda_i, j = 1, ..., q (dimensionless; F_q = 1
+    up to rounding). Held fraction of component j: h_j = lambda_j / sum_i lambda_i.
+  - k* = min{ j : F_j >= f }, f = `dynamics.pca.variance_fraction` in (0, 1), computed as
+    `numpy.searchsorted(F, f - 1e-12) + 1` and clipped to q (the frame's expression, dyn_data.py; the 1e-12 makes a
+    fraction equal to f up to rounding count as reaching it).
+  - Loadings: V_{ej}, the e-th entry of the j-th right singular vector (unit length) [dimensionless]; returned for
+    j = 1, ..., min(10, q) (`LOADINGS_MAX = 10`, the frame keeps 10: dyn_data.py `V[:, :10]`, dyn_layout.js `nV`).
+  - Interval means (the dots and the burst contrast of the Trajectories' information, dyn_layout.js `pca`): for an
+    interval [a, b] [s], m(a, b) = mean of y(t_k) over the k with a <= t_k <= b (closed), absent when there is none;
+    inside / outside: the mean of y_1(t_k) over the t_k inside any of the given intervals, and over the others.
+  - Network bursts (Q11 (a); the frame's own rule, dynamics/README and dyn_data.py): A the ACTIVE electrodes (given
+    by the caller), |A| their number; phi = `dynamics.network_bursts.min_fraction`; need = ceil(phi |A|); for each
+    e in A the closed intervals [a_{e,l}, b_{e,l}] [s] of its MaxInterval bursts (first and last spike time,
+    `panels.bursts`, block 64); the grid tau_i = `numpy.arange(0.0, T_rec, g)[i]`, g = 0.001 s; n(tau) = #{ e in A :
+    a_{e,l} <= tau <= b_{e,l} for some l } (an electrode counted once even if two of its intervals touch tau --
+    the frame adds once per interval; MaxInterval's bursts are disjoint, so the two agree except on a shared
+    instant); a network burst is a maximal run tau_i, ..., tau_j of consecutive grid points with n(tau) >= need,
+    reported as [tau_i, tau_j] [s] (the frame rounds to 3 decimals for display; here the grid values unrounded).
+- Public API (refusals `DynamicsRefused(Refusal)` with the frame's problem names; arrays float64 unless said):
+  - `span(t0, end_s, to_end, T_rec) -> (t_0, t_end)`: as above. Refused: `"Span too short"`, line `"<L> s of the
+    recording"` or `"it lies after the recording's end (<T_rec> s)"`, when L < 1 s [dyn_layout.js problems
+    `span-empty`: "a trajectory needs at least 1 s of bins"]; t0 < 0 or a non-finite value refused.
+  - `rates(spike_times, electrodes, t0, t_end, bin_s, sigma_s) -> dict`: `spike_times` {id: (n_e,) float64 [s],
+    sorted}; `electrodes` list of ids (each must be a key of `spike_times`, else refused). Returns `{"t": (K,) [s],
+    "edges": (K+1,) [s], "counts": (K, E) int64, "x": (K, E) [Hz], "pop": (K,) [Hz], "electrodes": [E ids, kept, in
+    order], "dropped": [ids left out], "K": int, "E": int, "dt": float, "t0": float, "t1": b_K [s], "radius_bins":
+    r, "kernel_exceeds_span": bool (2r + 1 > K)}`. Refused: fewer than 2 chosen electrodes -> `"Too few
+    electrodes"`, line `"<n> electrode(s) chosen"`, what "PCA needs at least two electrodes; <n> are chosen."
+    [dyn_layout.js `no-electrodes`]; bin_s <= 0, sigma_s <= 0, K < 2, non-finite or decreasing spike times.
+    Smoothing narrower than a bin is NOT refused (the frame gives it as advice only, `smooth-below-bin`); a kernel
+    longer than the span is computed by scipy's reflection and flagged, not refused.
+  - `pca(x, standardise, n_keep, frac) -> dict`: `x` (K, E) [Hz]. Returns `{"scores": (K, n_keep), "loadings":
+    (E, min(10, q)), "lambda": (q,), "cum": (q,) F, "held": (n_keep,) h_1..h_n, "k_star": int (1-based), "total":
+    sum lambda, "mean": (E,) mu [Hz], "sd": (E,) sd_e [Hz] or None, "K": int, "E": int, "q": int}`. Refused: E < 2
+    -> `"Too few electrodes"` ("PCA needs at least two electrodes with activity over the span"); n_keep > q ->
+    `"More components than electrodes"`, line `"<n_keep> components from <E> electrodes"` [dyn_layout.js
+    `too-few-electrodes`] (q = E when K >= E); n_keep < 1; frac outside (0, 1); K < 2; a standardised column with
+    sd_e = 0 (cannot happen after `rates`' rule; refused rather than divided by zero); a non-finite x.
+  - `interval_means(scores, t, intervals) -> {"means": [(n_keep,) or None per interval], "n": [int per interval]}`
+    and `inside_outside(y1, t, intervals) -> {"inside": float|None, "outside": float|None, "n_inside": int}`.
+  - `network_bursts(bursts_by_electrode, active, T_rec, min_fraction, grid_s=0.001) -> {"bursts": (B, 2) [s],
+    "need": int, "n_active": int}`: `bursts_by_electrode` {id: (K_e, 2) [s]} as `panels.bursts` returns it
+    (read: panels.py line 187); `active` the active ids. No active electrode -> `{"bursts": (0, 2), "need": 0,
+    "n_active": 0}` (no refusal; the page says there are none); an id of `active` absent from the dict counts as an
+    electrode with no burst; min_fraction outside (0, 1] or T_rec <= 0 refused.
+- Degenerate cases (each with its outcome): no active electrode -> empty network bursts, and `rates` refuses when the
+  caller resolves the empty electrode list to that empty set ("0 electrodes chosen"); an electrode with no spike or
+  constant counts -> dropped, listed in `dropped`; all but one dropped -> `pca` refuses ("Too few electrodes");
+  span shorter than 1 s -> `span` refuses; span shorter than the smoothing kernel (2r + 1 > K bins) -> computed by
+  scipy's reflection, `kernel_exceeds_span` True; K < E (short span, many electrodes) -> q = min(K, E) = K components,
+  lambda of length q; zero total variance cannot occur (E >= 2 kept columns each have variance).
+- Must NOT: read files or recordings; decide the active electrodes (Q10 (a) as recommended: "one rule for active",
+  Processing's threshold -- the engine, block 87, takes `panels.status(...)` and passes the ids; see O13 on whether
+  the upper threshold and hand exclusion count); detect per-electrode bursts (block 64 / `panels.bursts` does);
+  shape results for the page (block 87 maps these dicts to the frame's `S.results.rates` / `.pca` shapes); use
+  scikit-learn at run time; draw random numbers.
+- Smoke test `sbitool/tests/test_smoke_tool_dynamics.py`:
+  - T83a THE FRAME'S REFERENCE: `node dyn_dump.js <tmp>` then `python3 dyn_data.py <tmp>` (repository files, no
+    random draw) regenerate `dyn_ref.json` and `dyn_data.json` in a temporary folder; for each of its six cases
+    (culture_01: five configurations; culture_03: the defaults) `span` + `rates` + `pca` reproduce K, E, the kept
+    ids, `dropped`, t_first, t_last, X_sum, the three X rows, pop_mean, lambda[:20], lambda_sum, F[:20], k*, V
+    (first min(10, q) components), the three score rows and |Y|max per component, to 1e-8 relative (absolute 1e-10
+    near zero) -- the plan's tolerance; `network_bursts` on `dyn_raw_<name>.json`'s `bursts_per_electrode` with its
+    `active` electrodes reproduces `dyn_data.json`'s `burst_need` exactly and its `bursts` after rounding to 3
+    decimals. SKIP (with the reason) when node is absent.
+  - T83b oracle: `sklearn.decomposition.PCA(svd_solver="full")` on Z (centred, and divided by the ddof-1 sd when
+    standardised) gives `explained_variance_` = lambda and `components_` = V^T to 1e-10 relative (signs equal under
+    the shared rule; compared up to sign where two singular values are within 1e-8 relative), scores = `transform(Z)`.
+  - T83c a planted rank-2 activity: E = 12 electrodes, K = 2000 bins, x = a(t) u^T + b(t) v^T + mu with
+    orthonormal u, v and series a, b of sample variances 9 and 4 made exactly centred and orthogonal (seeded draws,
+    Gram-Schmidt, rescaled) -> lambda_3..q < 1e-20 x
+    lambda_1, lambda_1 = 9 and lambda_2 = 4 to 1e-10 relative, F_2 = 1 to 1e-12, k* = 2 for
+    f = 0.8 when lambda_1 / (lambda_1 + lambda_2) < 0.8 (here 9 / 13 = 0.692), k* = 1 for f = 0.6; the loadings span
+    {u, v} (projection residual < 1e-12).
+  - T83d hand cases: counts against a plain loop (a spike exactly on an inner edge goes to the right bin, one exactly
+    on b_K to the last bin, one in (b_K, t_end) is not counted); the smoothing against the explicit formula above
+    with R(i) for r > K (K = 3, s = 5); `span` at the 1 s limit (L = 1.0 accepted, 1.0 - 1e-9 refused); k* at F_j
+    = f exactly.
+  - T83e every refusal and degenerate case listed above, with the exact names and lines; network bursts with no
+    active electrode, with one electrode and need = 1, with two touching intervals of one electrode counted once.
+  - Run: `cd /home/claude/tool && PYTHONDONTWRITEBYTECODE=1 flock /tmp/heavy.lock python3
+    sbitool/tests/test_smoke_tool_dynamics.py`.
+- Depends on: none at run time (numpy, scipy; `problems.Refusal`); the test uses the frame's scripts and node.
+  Implements CONTRACT V13 (the method), D-244 (one electrode selection: the caller passes one list for Activity,
+  Trajectories and Loadings), D-280 Q10 (a) (the frame's per-electrode rates; not the model's input -- the
+  information panel says so, block 99) and Q11 (a) (the 5 % rule as a parameter, labelled own). Roadmap `tool`: no
+  I83 yet (O14).
+
+---
+
+#### Blocks 80 to 83: dependencies and order
+
+- Stub commit first (orchestrator): `sbitool/problems.py` complete; the four modules as stubs with the signatures
+  above; SPEC.md entries. Then the four implementers start TOGETHER:
+  - 80: no dependency inside E1.
+  - 81: needs only `Project.path_for`'s signature (duck-typed in its tests) and `problems.py`.
+  - 82: needs only `Project.path_for`'s signature and block 80's label positions (duck-typed in its tests); NOT 81
+    (the engine passes normalised values).
+  - 83: independent.
+- Merge order: 80 first (its real `path_for` then replaces the duck-typed fakes in 81's and 82's integration
+  checks, run again by the orchestrator at the gate), then 81 and 82 in either order, 83 any time.
+- Downstream (for the record): 86 needs 80, 81, 82; 87 needs 83, 86, 82 (and 81 for `normalise`).
+
+#### Blocks 80 to 83: the orchestrator's rulings on the draft's open points (2026-12-14; they OVERRIDE the entries above where they differ)
+
+Interfaces drafted by a planning agent (Opus, read-only; `/home/claude/work/spec_draft_80_83.md` holds its open points O1 to O16 in full), reviewed by the orchestrator. Plan approved by the user (D-280).
+
+- O1 (sources): a recordings source stores `adapter`, `pattern`, `options` beside `label` and `path`; `add_source` requires `adapter` for recordings (the format is never guessed: block 58). The engine options' names are restated in `project.py` as a public tuple (no private name of `workbench` is read). The front page's "Add a source" gains a format choice in block 103.
+- O2 (keys): the frames' configuration keys VERBATIM; no rename in this wave.
+- O3 (route): `"local"` or `"hpc"` in the project file and the records; "cluster" is only a word on the page.
+- O4: `project.folder` is not stored. O5: a source folder that does not exist is REFUSED at add; one that disappears later is reported.
+- O6: `config/sbitool.json` is the file inside each project; no shipped default file. O7: sections, flat inside.
+- O8: `filter_order` in [1, 8], default 2; `network_bursts.min_fraction` in [0.01, 0.5], step 0.01, default 0.05. `embeddings.witness.level` lacks its percent display in the frame: pinned as the frame has it; to be fixed in the frame, then here.
+- O9: the contract test reads the built pages when they are present and SKIPS, saying so, when they are not; a `params.json` per frame, written by its generator, replaces that at a later frames commit.
+- O10 (where records live): the V16.5 tree (`analysis/<label>/` for Processing and Neuronal dynamics; `results/<layout>/<label>/` for Posteriors and Embeddings; `results/diagnostics/model/`).
+- O11: a record written by another sbitool version is NOT stale; the difference is reported.
+- O12: `q = min(K, E)` eigenvalues are returned; a page that needs E pads with zeros.
+- O13: active electrodes for Neuronal dynamics = Processing's status "ok" (one rule), decided in block 87; `dynamics.py` takes the active set from its caller.
+- O15, O16: as the draft proposes.
+- Stubs: only `sbitool/problems.py` is committed beforehand (complete, checked); each implementer creates its own module and test from its entry. No block edits `problems.py`.
+- Cluster results: the user copies the folder back and the tool loads it (D-280: 15 as recommended); the tool never connects to the cluster.
+
+#### Blocks 80 to 83: files by block (no file owned by two blocks)
+
+| File | Owner | New / edit |
+|---|---|---|
+| `sbitool/problems.py` | orchestrator (stub commit; no implementer edits it) | new |
+| `sbitool/project.py` | 80 | new |
+| `sbitool/tests/test_smoke_tool_project.py` | 80 | new |
+| `sbitool/toolconfig.py` | 81 | new |
+| `sbitool/tests/test_smoke_tool_toolconfig.py` | 81 | new |
+| `sbitool/tests/frames_params.js` | 81 | new |
+| `sbitool/results.py` | 82 | new |
+| `sbitool/cache.py` | 82 | EDIT (default_root's project form; public canonical_json) |
+| `sbitool/tests/test_smoke_tool_results.py` | 82 | new |
+| `sbitool/tests/test_smoke_tool_cache.py` | 82 | EDIT (one added check) |
+| `sbitool/dynamics.py` | 83 | new |
+| `sbitool/tests/test_smoke_tool_dynamics.py` | 83 | new |
+| `specs/SPEC.md` | orchestrator | edit |
+
+Read but not edited by any of the four: `recordings/listing.py`, `recordings/__init__.py`, `schema.py`, `bursts.py`,
+`panels.py`, `workbench.py`, `bundle.py`, `smoke.py` (suites found by glob: no edit needed to list the new suites),
+`docs/tool/prototype/frames/**`.
+
 ## 6. Pipeline entry points
 
 | Command | Purpose | Minimal configuration for testing | Expected runtime |
