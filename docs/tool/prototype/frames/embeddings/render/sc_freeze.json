@@ -1,0 +1,23 @@
+{
+ "frame": "/home/claude/work/frames_d232/emb/Embeddings.dc.html",
+ "sizes": [
+  "1440x900"
+ ],
+ "props": {
+  "layer": "standard"
+ },
+ "steps": [
+  {
+   "name": "rest",
+   "screenshot": true,
+   "audit": true
+  },
+  {
+   "name": "ran",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:run-go",
+   "waitMax": 20000
+  }
+ ]
+}
