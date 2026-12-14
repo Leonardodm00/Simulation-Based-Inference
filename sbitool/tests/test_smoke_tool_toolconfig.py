@@ -1,0 +1,710 @@
+#!/usr/bin/env python3
+"""Smoke test of block 81: the tool's configuration, ONE table of keys
+(specs/SPEC.md block 81; GD7, D-243 (2), D-280 Q11 (a), Q12, Q14 (b), Q17,
+Q21).
+
+Checks
+    test_t81a_rows          every row well formed; keys unique; every section non-empty
+    test_t81b_validate      refusals (unknown key, kinds, range ends +- one step, step_only,
+                            levels typed as percent, cross-key rules), defaults accepted,
+                            the context rules applied only when given
+    test_t81c_normalise     the stored forms
+    test_t81d_processing    processing_settings in the shape of workbench.SETTINGS_DEFAULT; the
+                            preprocessing list; on a SpikeInterface recording, the extraction
+                            block of panels.configuration passes schema.validate_extraction
+                            (SKIP without spikeinterface / probeinterface)
+    test_t81e_file          read / write / set_value on a project folder (duck-typed path_for)
+    test_t81f_kit_rows      params_for_kit against the kit's own row checks, restated
+    test_t81g_contract      THE CONTRACT TEST: the built frames' params equal the table (SKIP
+                            without node or the built pages)
+
+Tolerances (stated before running): a range end is inclusive up to 1e-12
+relative (toolconfig.RANGE_RTOL); step_only within 1e-9 of an integer
+(toolconfig.STEP_TOL); the contract compares numbers exactly (the rows copy
+the frames' literals) and everything else by equality.
+
+Run
+    cd <checkout> && PYTHONDONTWRITEBYTECODE=1 \
+        SBITOOL_FRAMES_BUILD=/home/claude/work/frames_d232 \
+        python3 sbitool/tests/test_smoke_tool_toolconfig.py [check ...]
+    or: python3 -m pytest sbitool/tests/test_smoke_tool_toolconfig.py
+    Prints a PASS / FAIL / ERROR / TODO / SKIP table, then the full message
+    of every failure. Exit 1 if any check failed, errored or is still TODO.
+
+Pure ASCII, LF only.
+"""
+
+import json
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+import traceback
+import unittest
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(os.path.dirname(HERE))
+if ROOT not in sys.path:
+    sys.path.insert(0, ROOT)
+
+import numpy as np  # noqa: E402
+
+from sbitool import bursts as BU  # noqa: E402
+from sbitool import schema, workbench  # noqa: E402
+from sbitool import toolconfig as T  # noqa: E402
+
+FRAMES = os.path.join(ROOT, "docs", "tool", "prototype", "frames")
+BUILD = os.environ.get("SBITOOL_FRAMES_BUILD", "/home/claude/work/frames_d232")
+# layout -> (built page relative to BUILD, the layout's source relative to FRAMES)
+PAGES = {"processing": ("proc/Processing.dc.html", "processing/proc_layout.js"),
+         "dynamics": ("dyn/Dynamics.dc.html", "dynamics/dyn_layout.js"),
+         "diagnostics": ("diag/Diagnostics.dc.html", "diagnostics/diag_layout.js"),
+         "posteriors": ("post/Posteriors.dc.html", "posteriors/post_layout.js"),
+         "embeddings": ("emb/Embeddings.dc.html", "embeddings/emb_layout.js")}
+# The rows the frames do not have, or the fields that differ on purpose, each with its
+# decision. "row": True = a row with no frame param; "fields": the fields not compared.
+DEPARTURES = {
+    "processing.extraction.preprocessing.bandpass_filter.filter_order":
+        {"row": True, "fields": (), "decision": "D-280 Q21 (filter order 2)"},
+    "processing.extraction.preprocessing.common_reference.by":
+        {"row": True, "fields": (), "decision": "D-280 Q21 (by probe_row)"},
+    "dynamics.network_bursts.min_fraction":
+        {"row": True, "fields": (), "decision": "D-280 Q11 (a); range O8"},
+    "processing.extraction.mfr_max_hz":
+        {"row": False, "fields": (), "decision": "plan part C, schema.EXTRACTION_OPTIONAL_KEYS: "
+                                                  "kit 0 stored None"},
+    "inference.span.start_s":
+        {"row": False, "fields": ("range",), "decision": "plan part C: range [0, T_rec]"},
+    "inference.span.end_s":
+        {"row": False, "fields": ("range", "default"),
+         "decision": "plan part C: range [0, T_rec], default T_rec"},
+    "inference.n_post":
+        {"row": False, "fields": (), "decision": "D-280 Q17: default the bundle's; multiple of M"},
+    "inference.seed":
+        {"row": False, "fields": (), "decision": "D-280 Q17: default the bundle's"},
+    "inference.conditional.draw":
+        {"row": False, "fields": ("range",),
+         "decision": "plan part C: range [0, n_windows x n_post - 1]"},
+    "diagnostics.draws.per_observation":
+        {"row": False, "fields": (), "decision": "D-280 Q7: the evaluation's arrays decide"},
+    "dynamics.span.start_s":
+        {"row": False, "fields": (), "decision": "plan part C: bounded by T_rec"},
+    "dynamics.span.end_s":
+        {"row": False, "fields": (), "decision": "plan part C: clipped at T_rec (the frame)"},
+}
+CTX = {"T_rec": 30.0, "bundle_sample": {"n_post": 300, "seed": 0, "M": 5}, "draws": 8800,
+       "heldout_arrays": {"n_post": 100}}
+_TMP = []
+
+
+def _tmpdir(tag):
+    d = tempfile.mkdtemp(prefix="sbitool_%s_" % tag)
+    _TMP.append(d)
+    return d
+
+
+def _cleanup():
+    for d in _TMP:
+        shutil.rmtree(d, ignore_errors=True)
+    del _TMP[:]
+
+
+class FakeProject(object):
+    """Duck-typed stand-in for block 80's Project: path_for only."""
+
+    def __init__(self, folder):
+        self.folder = folder
+
+    def path_for(self, folder, *parts, parents=False):
+        d = os.path.join(self.folder, folder)
+        if parents:
+            os.makedirs(d, exist_ok=True)
+        return os.path.join(d, *parts)
+
+
+def _snapshot(folder):
+    out = {}
+    for dp, dn, fn in os.walk(folder):
+        for f in fn:
+            p = os.path.join(dp, f)
+            with open(p, "rb") as h:
+                out[os.path.relpath(p, folder)] = h.read()
+        for d in dn:
+            out[os.path.relpath(os.path.join(dp, d), folder) + "/"] = None
+    return out
+
+
+def _keys_of(probs):
+    return [p["key"] for p in probs]
+
+
+def _refused_with(cfg, key, context=None, word=None):
+    probs = T.validate(cfg, context)
+    hit = [p for p in probs if p["key"] == key]
+    assert hit, "not refused: %s = %r (context %r); problems %r" % (key, cfg.get(key), context,
+                                                                   probs)
+    for p in hit:
+        assert set(p) == {"severity", "name", "line", "what", "key"} and p["name"] == "Configuration" \
+            and p["line"].startswith(key + ": "), p
+    if word:
+        assert any(word in p["line"] for p in hit), (word, hit)
+    return hit
+
+
+def _ok(cfg, context=None):
+    probs = T.validate(cfg, context)
+    assert probs == [], probs
+
+
+def _with(key, value, base=None):
+    c = dict(T.defaults() if base is None else base)
+    c[key] = value
+    return c
+
+
+# ------------------------------------------------------------------ T81a
+def test_t81a_rows():
+    seen = set()
+    for r in T.KEYS:
+        assert tuple(r) == T.ROW_FIELDS, (r["key"], tuple(r))
+        k = r["key"]
+        assert k not in seen, "duplicate key %s" % k
+        seen.add(k)
+        assert r["section"] == k.split(".", 1)[0] and r["section"] in T.SECTIONS, k
+        assert r["layout"] == T.LAYOUT_OF_SECTION[r["section"]], k
+        assert r["kind"] in T.KINDS, k
+        assert all(ord(ch) < 128 for ch in json.dumps(r)), k
+        rng, d = r["range"], r["default"]
+        if r["kind"] in ("int", "float"):
+            assert r["step"] is not None and r["step"] > 0, k
+            if rng is None:
+                assert r["context"] in ("T_rec", "draws"), "%s: numeric without range" % k
+            else:
+                assert rng[0] < rng[1], k
+                if d is not None:
+                    assert rng[0] <= d <= rng[1], "%s: default %r outside %r" % (k, d, rng)
+                    if r["step_only"]:
+                        q = (d - rng[0]) / r["step"]
+                        assert abs(q - round(q)) < 1e-9, k
+                for o in r["options"] or []:
+                    assert rng[0] <= o <= rng[1], "%s: chip %r outside %r" % (k, o, rng)
+            if r["kind"] == "int" and d is not None:
+                assert isinstance(d, int) and not isinstance(d, bool), k
+            if d is None:
+                assert k in T.NONE_MEANS_CONTEXT, k
+        elif r["kind"] == "choice":
+            assert r["options"] and all(isinstance(o, str) for o in r["options"]), k
+            assert d in r["options"], k
+        elif r["kind"] == "bool":
+            assert isinstance(d, bool) and r["options"] is None and rng is None, k
+        else:
+            assert d == [] and rng is None, k
+        if r["display"] is not None:
+            assert r["display"] == {"factor": 100, "unit": "%"}, k
+            assert T._is_fraction_key(r) and rng[1] < 1, "%s: display on a non-fraction" % k
+        if T._is_fraction_key(r):
+            assert 0 < d < 1 and rng is not None and 0 < rng[0] and rng[1] < 1, k
+        if r["fixed"] is not None:
+            assert r["kind"] == "choice" and r["options"] == [d], k
+        if r["none_at"] is not None:
+            assert d == r["none_at"], k
+        if r["context"] is not None:
+            assert r["context"] in T.CONTEXTS, k
+    for s in T.SECTIONS:
+        assert T.keys(s), s
+    assert T.keys() == [r["key"] for r in T.KEYS]
+    counts = {s: len(T.keys(s)) for s in T.SECTIONS}
+    assert counts == {"processing": 23, "dynamics": 10, "diagnostics": 13, "inference": 11,
+                      "embeddings": 10}, counts
+    # the frame's burst defaults equal the detector's (bursts.DEFAULTS)
+    d = T.defaults("processing")
+    assert {k: d["processing.bursts." + k] for k in BU.DEFAULTS} == BU.DEFAULTS
+    det = {k: d["processing.extraction.detection." + k] for k in schema.DETECTION_KEYS}
+    assert det == schema.DETECTION_DEFAULT, det
+    assert T.row("processing.extraction.preprocessing.common_reference.by")["options"] == \
+        list(schema.PREPROCESSING_BY)
+
+
+# ------------------------------------------------------------------ T81b
+def test_t81b_validate():
+    d = T.defaults()
+    _ok(d)
+    _ok(T.defaults(context=CTX), CTX)
+    # unknown key
+    c = dict(d, **{"processing.nope": 1})
+    _refused_with(c, "processing.nope", word="not a key")
+    # missing key
+    c = dict(d)
+    del c["inference.seed"]
+    _refused_with(c, "inference.seed", word="missing")
+    # kind errors
+    bad_kind = {"float": "x", "int": 2.5, "bool": 1, "choice": 3, "ids": [-1]}
+    for kind, v in bad_kind.items():
+        for r in T.KEYS:
+            if r["kind"] == kind and not r["fixed"]:
+                _refused_with(_with(r["key"], v), r["key"], word="is not %s" % kind)
+    _refused_with(_with("processing.extraction.n_subsets", True), "processing.extraction.n_subsets")
+    _refused_with(_with("processing.extraction.w_size_s", float("nan")),
+                  "processing.extraction.w_size_s")
+    _refused_with(_with("dynamics.electrodes", "3"), "dynamics.electrodes")
+    # each range end +- one step
+    for r in T.KEYS:
+        if r["kind"] not in ("int", "float") or r["range"] is None:
+            continue
+        lo, hi, st = r["range"][0], r["range"][1], r["step"]
+        for v in (lo, hi):
+            # the end itself: no problem of its own (a cross-key rule may still apply,
+            # e.g. n_post at 50 below ppc_draws at 100)
+            own = [p for p in T.validate(_with(r["key"], v)) if p["key"] == r["key"]
+                   and any(w in p["line"] for w in ("outside", "multiple", "fraction", "not "))]
+            assert not own, own
+        for v in (lo - st, hi + st):
+            _refused_with(_with(r["key"], v), r["key"], word="outside")
+    # step_only: window_bins 250 and the frames' own stepOnly keys
+    _refused_with(_with("processing.windows.window_bins", 250), "processing.windows.window_bins",
+                  word="multiple")
+    _ok(_with("processing.windows.window_bins", 272))
+    _refused_with(_with("diagnostics.draws.per_observation", 75),
+                  "diagnostics.draws.per_observation", word="multiple")
+    _refused_with(_with("embeddings.tsne.perplexity", 25), "embeddings.tsne.perplexity",
+                  word="multiple")
+    # a level typed as a percentage, for every level key; the message shows the display
+    levels = [r["key"] for r in T.KEYS if "level" in r["key"]]
+    assert len(levels) == 6, levels
+    for k in levels:
+        hit = _refused_with(_with(k, 95), k)
+        assert any("fraction" in p["line"] for p in hit), hit
+    hit = _refused_with(_with("diagnostics.embedding.variance_fraction", 0.995),
+                        "diagnostics.embedding.variance_fraction")
+    assert "0.995 (99.5 %) is outside 0.5 to 0.99" in hit[0]["line"], hit
+    # choices and fixed keys
+    _refused_with(_with("processing.histograms.bins", "auto"), "processing.histograms.bins")
+    _refused_with(_with("processing.extraction.detection.peak_sign", "pos"),
+                  "processing.extraction.detection.peak_sign", word="fixed")
+    # cross-key rules
+    c = _with("processing.extraction.mfr_max_hz", 0.5,
+              _with("processing.extraction.mfr_threshold_hz", 1.0))
+    _refused_with(c, "processing.extraction.mfr_max_hz", word="below")
+    _ok(_with("processing.extraction.mfr_max_hz", 0, _with("processing.extraction.mfr_threshold_hz",
+                                                              1.0)))
+    c = _with("processing.bursts.max_end_isi_s", 0.1)
+    _refused_with(c, "processing.bursts.max_end_isi_s")
+    c = _with("inference.ppc_draws", 100, _with("inference.n_post", 50))
+    _refused_with(c, "inference.ppc_draws", word="above n_post")
+    c = _with("inference.span.end_s", 5.0, _with("inference.span.start_s", 5.0))
+    _refused_with(c, "inference.span.end_s")
+    c = _with("processing.extraction.preprocessing.bandpass_filter", "300-5000")
+    _ok(c)
+    # context rules: only when given
+    c = _with("inference.span.end_s", 40.0)
+    _ok(c)
+    _refused_with(c, "inference.span.end_s", {"T_rec": 30.0}, word="outside 0 to 30")
+    _ok(_with("inference.span.end_s", 30.0), {"T_rec": 30.0})
+    _ok(_with("dynamics.span.end_s", 40.0), {"T_rec": 30.0})      # clipped, as the frame does
+    _refused_with(_with("dynamics.span.start_s", 31.0), "dynamics.span.start_s", {"T_rec": 30.0})
+    _ok(_with("dynamics.span.start_s", 31.0))
+    bs = {"bundle_sample": {"n_post": 300, "seed": 0, "M": 8}}
+    _refused_with(_with("inference.n_post", 300, T.defaults(context=bs)), "inference.n_post", bs,
+                  word="multiple of M")
+    _ok(_with("inference.n_post", 296, T.defaults(context=bs)), bs)
+    _ok(_with("inference.n_post", 100))     # no context: no M rule
+    _ok(_with("inference.conditional.draw", 10 ** 6))
+    _refused_with(_with("inference.conditional.draw", 8800), "inference.conditional.draw",
+                  {"draws": 8800})
+    _ok(_with("inference.conditional.draw", 8799), {"draws": 8800})
+    _refused_with(_with("diagnostics.draws.per_observation", 100),
+                  "diagnostics.draws.per_observation", {"heldout_arrays": {"n_post": 50}})
+    # a bad context is the caller's: refused
+    try:
+        T.validate(d, {"T_rec": -1})
+        raise AssertionError("a negative T_rec was accepted")
+    except T.ConfigRefused:
+        pass
+    # never raises on a JSON value
+    for v in (None, [], "x", 3, {"a": {"b": 1}}, {1: 2}):
+        assert T.validate(v) or v == {}, v
+
+
+# ------------------------------------------------------------------ T81c
+def test_t81c_normalise():
+    v = T.normalise("processing.extraction.detection.detect_threshold", 5)
+    assert v == 5.0 and type(v) is float
+    v = T.normalise("processing.extraction.n_subsets", 5.0)
+    assert v == 5 and type(v) is int
+    for bad in (True, 5.5, "5"):
+        try:
+            T.normalise("processing.extraction.n_subsets", bad)
+            raise AssertionError("accepted %r" % (bad,))
+        except T.ConfigRefused as exc:
+            assert exc.key == "processing.extraction.n_subsets"
+            assert exc.line.startswith("processing.extraction.n_subsets: ")
+            assert "is not int" in exc.line, exc.line
+    assert T.normalise("processing.excluded_electrodes", ["12", 3, "3"]) == [3, 12]
+    assert T.normalise("processing.extraction.mfr_max_hz", 0) is None
+    assert T.normalise("processing.extraction.mfr_max_hz", 5) == 5.0
+    assert T.normalise("processing.histograms.kde_factor", 0) == 0.0
+    assert T.normalise("dynamics.span.to_end", np.bool_(False)) is False
+    assert T.normalise("inference.span.end_s", None) is None
+    assert T.normalise("processing.extraction.n_subsets", np.int64(4)) == 4
+    for k, bad in (("dynamics.span.to_end", 0), ("processing.histograms.bins", None),
+                   ("processing.excluded_electrodes", [1.0]), ("processing.excluded_electrodes",
+                                                                ["-1"]),
+                   ("processing.extraction.w_size_s", None), ("nope", 1)):
+        try:
+            T.normalise(k, bad)
+            raise AssertionError("accepted %r for %s" % (bad, k))
+        except T.ConfigRefused:
+            pass
+
+
+# ------------------------------------------------------------------ T81d
+def _si_recording():
+    try:
+        import probeinterface
+        from spikeinterface.core import generate_recording
+    except ImportError as exc:
+        raise unittest.SkipTest("spikeinterface / probeinterface not installed (%s)" % exc)
+    rec = generate_recording(num_channels=8, durations=[0.5], sampling_frequency=20000.0, seed=1)
+    pr = probeinterface.Probe(ndim=2, si_units="um")
+    # two rows of four: the reference by probe_row needs rows of more than one channel
+    pr.set_contacts(positions=np.array([[60.0 * (c % 4), 60.0 * (c // 4)] for c in range(8)]),
+                    shapes="circle", shape_params={"radius": 5})
+    pr.set_device_channel_indices(np.arange(8))
+    rec.set_probe(pr)       # in place in spikeinterface 0.106
+    return rec
+
+
+def test_t81d_processing():
+    s = T.processing_settings(T.defaults())
+    assert set(s) == set(workbench.SETTINGS_DEFAULT), (set(s), set(workbench.SETTINGS_DEFAULT))
+    assert set(s["extraction"]) == set(workbench.SETTINGS_DEFAULT["extraction"])
+    assert set(s["bursts"]) == set(workbench.SETTINGS_DEFAULT["bursts"])
+    assert set(s["detection"]) == set(workbench.SETTINGS_DEFAULT["detection"])
+    assert s["preprocessing"] == [
+        {"name": "bandpass_filter", "params": {"freq_min": 300.0, "freq_max": 3000.0,
+                                               "filter_order": 2}},
+        {"name": "common_reference", "params": {"operator": "median", "by": "probe_row"}}], \
+        s["preprocessing"]
+    assert schema.validate_preprocessing(s["preprocessing"]) == []
+    assert s["W"] == 256 and s["excluded"] == [] and s["extraction"]["mfr_max_hz"] is None
+    assert s["bursts"] == BU.DEFAULTS and s["detection"] == schema.DETECTION_DEFAULT
+    off = T.processing_settings({
+        "processing.extraction.preprocessing.bandpass_filter": "off",
+        "processing.extraction.preprocessing.common_reference.operator": "none"})
+    assert off["preprocessing"] is None
+    one = T.processing_settings({"processing.extraction.preprocessing.common_reference.operator":
+                                 "none", "processing.excluded_electrodes": ["7", 2]})
+    assert [st["name"] for st in one["preprocessing"]] == ["bandpass_filter"]
+    assert one["excluded"] == [2, 7]
+    try:
+        T.processing_settings({"processing.extraction.preprocessing.bandpass_filter": "1-2"})
+        raise AssertionError("an unknown band was accepted")
+    except T.ConfigRefused as exc:
+        assert exc.key == "processing.extraction.preprocessing.bandpass_filter"
+    # on a recording generated by SpikeInterface
+    rec = _si_recording()
+    from sbitool import panels
+    from sbitool.recordings import si
+    r = si.from_recording(rec, s["detection"], preprocessing=s["preprocessing"])
+    ext = panels.configuration(r, s)
+    assert schema.validate_extraction(ext) == [], schema.validate_extraction(ext)
+    for k in ("electrodes_per_subset", "n_subsets", "mfr_threshold_hz", "w_size_s",
+              "gaussian_window_s"):
+        assert ext[k] == s["extraction"][k], k
+    assert ext["detection"] == s["detection"]
+
+
+# ------------------------------------------------------------------ T81e
+def test_t81e_file():
+    try:
+        root = _tmpdir("t81e")
+        P = FakeProject(root)
+        # no file: the defaults, nothing written
+        assert T.read(P) == T.defaults()
+        assert _snapshot(root) == {}
+        # round trip
+        cfg = _with("processing.extraction.mfr_max_hz", 10,
+                    _with("dynamics.electrodes", ["5", 1]))
+        path = T.write(P, cfg)
+        assert path == os.path.join(root, "config", "sbitool.json"), path
+        back = T.read(P)
+        assert back == {k: T.normalise(k, v) for k, v in cfg.items()}, T.diff(back)
+        assert T.diff(back) == {"processing.extraction.mfr_max_hz": (10.0, None),
+                                "dynamics.electrodes": ([1, 5], [])}, T.diff(back)
+        with open(path, "rb") as f:
+            raw = f.read()
+        assert raw.endswith(b"\n") and all(b < 128 for b in raw) and b"\r" not in raw
+        data = json.loads(raw.decode("ascii"))
+        assert sorted(data) == sorted(("schema",) + T.SECTIONS) and \
+            data["schema"] == T.CONFIG_SCHEMA
+        assert data["processing"]["extraction.preprocessing.bandpass_filter"] == "300-3000"
+        assert data["processing"]["extraction.preprocessing.bandpass_filter.filter_order"] == 2
+        assert data["processing"]["extraction.mfr_max_hz"] == 10.0
+        assert data["inference"]["span.end_s"] is None
+        assert sum(len(data[s]) for s in T.SECTIONS) == len(T.KEYS)
+        assert _snapshot(root).keys() == {"config/", "config/sbitool.json"}
+        # read with a context: span end None stays None (the recording's end)
+        assert T.read(P, {"T_rec": 30.0})["inference.span.end_s"] is None
+        # set_value: a valid value
+        new = T.set_value(P, "processing.windows.window_bins", 512)
+        assert new["processing.windows.window_bins"] == 512 and T.read(P) == new
+        # a refused value leaves the file byte-identical and names the key
+        before = _snapshot(root)
+        for key, v in (("processing.windows.window_bins", 250),
+                       ("diagnostics.coverage.band_level", 95),
+                       ("processing.extraction.n_subsets", "many"),
+                       ("inference.ppc_draws", 101)):
+            try:
+                T.set_value(P, key, v)
+                raise AssertionError("set_value accepted %s = %r" % (key, v))
+            except T.ConfigRefused as exc:
+                assert exc.key == key, (exc.key, key)
+            assert _snapshot(root) == before, key
+        try:
+            T.set_value(P, "inference.span.end_s", 40.0, {"T_rec": 30.0})
+            raise AssertionError("span end above T_rec accepted")
+        except T.ConfigRefused as exc:
+            assert exc.key == "inference.span.end_s"
+        assert _snapshot(root) == before
+        # set_value with a context: T_rec never written implicitly, the bundle's sample is
+        root2 = _tmpdir("t81e2")
+        P2 = FakeProject(root2)
+        T.set_value(P2, "inference.summaries.bins", 30, CTX)
+        with open(os.path.join(root2, "config", "sbitool.json")) as f:
+            d2 = json.load(f)
+        assert d2["inference"]["span.end_s"] is None and d2["inference"]["n_post"] == 300, \
+            d2["inference"]
+        assert _snapshot(root2).keys() == {"config/", "config/sbitool.json"}
+        # a hand-edited file with an unknown key: refused, the key named
+        data["processing"]["extraction.bogus"] = 1
+        with open(path, "w") as f:
+            json.dump(data, f)
+        try:
+            T.read(P)
+            raise AssertionError("unknown key accepted")
+        except T.ConfigRefused as exc:
+            assert exc.name == "Configuration file"
+            assert "processing.extraction.bogus" in _keys_of(exc.problems), exc.problems
+        # not JSON; another schema; a section that is not one
+        for text in ("{not json", json.dumps({"schema": "other/1"}),
+                     json.dumps({"schema": T.CONFIG_SCHEMA, "pipeline": {}}),
+                     '{"schema": "%s", "processing": {"extraction.w_size_s": NaN}}'
+                     % T.CONFIG_SCHEMA):
+            with open(path, "w") as f:
+                f.write(text)
+            try:
+                T.read(P)
+                raise AssertionError("accepted %r" % text)
+            except T.ConfigRefused as exc:
+                assert exc.name == "Configuration file" and exc.problems, exc
+        # write refuses an invalid cfg and writes nothing
+        root3 = _tmpdir("t81e3")
+        try:
+            T.write(FakeProject(root3), _with("processing.windows.window_bins", 250))
+            raise AssertionError("write accepted an invalid cfg")
+        except T.ConfigRefused as exc:
+            assert exc.key == "processing.windows.window_bins"
+        assert _snapshot(root3) == {}
+    finally:
+        _cleanup()
+
+
+# ------------------------------------------------------------------ T81f
+def _kit_row_problems(q, section):
+    """The kit's own row checks (kit README params table, rows M and U8, the display
+    scale section), restated."""
+    out = []
+    num = q["kind"] in ("int", "float")
+    if q["kind"] not in ("int", "float", "choice", "bool", "ids"):
+        out.append("kind %r" % q["kind"])
+    if not q["key"].startswith(section + "."):
+        out.append("key not in the section")
+    if num:
+        if q["range"] is None:
+            out.append("a numeric parameter without a range (row M)")
+        else:
+            lo, hi = q["range"]
+            dv = q["default"]
+            if not (lo <= dv <= hi):
+                out.append("default %r outside %r" % (dv, q["range"]))
+            if q["stepOnly"]:
+                k = (dv - lo) / q["step"]
+                if abs(k - round(k)) > 1e-9:
+                    out.append("default not a step from range[0]")
+            words = (q["id"] + " " + q["key"]).lower()
+            if "level" in words and hi > 1:
+                out.append("a level with a range beyond 1")
+        if q["kind"] == "int" and (isinstance(q["default"], bool)
+                                   or not isinstance(q["default"], int)):
+            out.append("int default %r" % (q["default"],))
+    if q["kind"] == "choice":
+        vs = [o["v"] for o in (q["options"] or [])]
+        if not vs or q["default"] not in vs:
+            out.append("choice default not in options")
+        if vs and all(isinstance(v, (int, float)) for v in vs):
+            out.append("a choice whose options are all numbers (U8)")
+    if q["kind"] == "bool" and not isinstance(q["default"], bool):
+        out.append("bool default")
+    if q["display"] is not None and set(q["display"]) != {"factor", "unit"}:
+        out.append("display")
+    return out
+
+
+def test_t81f_kit_rows():
+    fields = {"id", "key", "kind", "range", "step", "stepOnly", "options", "default", "unit",
+              "display", "fixed"}
+    for sec in T.SECTIONS:
+        rows = T.params_for_kit(sec, CTX)
+        assert [q["key"] for q in rows] == T.keys(sec)
+        ids = [q["id"] for q in rows]
+        assert len(set(ids)) == len(ids), sec
+        for q in rows:
+            assert set(q) == fields, q
+            probs = _kit_row_problems(q, sec)
+            assert not probs, (q["key"], probs)
+        # without a context only the context-ranged rows lack a range
+        bare = [q["key"] for q in T.params_for_kit(sec) if q["kind"] in ("int", "float")
+                and q["range"] is None]
+        assert all(T.row(k)["context"] in ("T_rec", "draws") for k in bare), bare
+    pk = {q["key"]: q for q in T.params_for_kit("inference", CTX)}
+    assert pk["inference.span.end_s"]["range"] == [0.0, 30.0]
+    assert pk["inference.span.end_s"]["default"] == 30.0
+    assert pk["inference.n_post"]["default"] == 300 and pk["inference.n_post"]["step"] == 5
+    assert pk["inference.n_post"]["range"] == [50, 300]
+    assert pk["inference.seed"]["default"] == 0
+    assert pk["inference.conditional.draw"]["range"] == [0, 8799]
+    pp = {q["key"]: q for q in T.params_for_kit("processing")}
+    assert pp["processing.extraction.mfr_max_hz"]["default"] == 0     # the kit value
+    assert pp["processing.windows.window_bins"]["stepOnly"] is True
+
+
+# ------------------------------------------------------------------ T81g
+def _strip_export(src):
+    """The layout text as kit_build inlines it (its trailing `if (typeof module` line dropped)."""
+    i = src.rfind("if (typeof module")
+    return src[:i].rstrip() + "\n" if i >= 0 else src
+
+
+def _frames():
+    node = shutil.which("node")
+    if node is None:
+        raise unittest.SkipTest("node is not installed: the contract test needs it (O9)")
+    missing = [p for p, _ in PAGES.values() if not os.path.isfile(os.path.join(BUILD, p))]
+    if missing:
+        raise unittest.SkipTest("the built pages are not under %s (missing %s); set "
+                                "SBITOOL_FRAMES_BUILD (O9)" % (BUILD, ", ".join(missing)))
+    stale = []
+    for layout, (page, src) in PAGES.items():
+        with open(os.path.join(BUILD, page), encoding="utf-8") as f:
+            html = f.read()
+        with open(os.path.join(FRAMES, src), encoding="utf-8") as f:
+            text = f.read()
+        if text not in html and _strip_export(text) not in html:
+            stale.append("%s (built from another version of %s)" % (page, src))
+    out = subprocess.run([node, os.path.join(HERE, "frames_params.js"), BUILD],
+                         capture_output=True, text=True, timeout=300)
+    assert out.returncode == 0, out.stderr[-3000:]
+    return json.loads(out.stdout), stale
+
+
+def _as_num(x):
+    return float(x) if isinstance(x, (int, float)) and not isinstance(x, bool) else x
+
+
+def test_t81g_contract():
+    F, stale = _frames()
+    diffs, seen = [], set()
+    for layout, fr in F.items():
+        section = [s for s, lay in T.LAYOUT_OF_SECTION.items() if lay == layout]
+        assert section == [fr["section"]], (layout, fr["section"])
+        rows = {r["param_id"]: r for r in T.KEYS if r["layout"] == layout and r["param_id"]}
+        for p in fr["params"]:
+            r = rows.get(p["id"])
+            if r is None:
+                diffs.append("%s: frame param %s (%s) has no row" % (layout, p["id"], p["key"]))
+                continue
+            seen.add(r["key"])
+            skip = DEPARTURES.get(r["key"], {}).get("fields", ())
+            mine = {"key": r["key"], "kind": r["kind"], "default": r["default"],
+                    "range": r["range"], "step": r["step"], "stepOnly": r["step_only"],
+                    "options": r["options"], "display": r["display"], "fixed": r["fixed"],
+                    "unit": r["unit"]}
+            theirs = {"key": p["key"], "kind": p["kind"], "default": p["default"],
+                      "range": p["range"], "step": p["step"], "stepOnly": bool(p["stepOnly"]),
+                      "options": p["options"] if p["kind"] != "bool" else None,
+                      "display": p["display"], "fixed": p["fixed"], "unit": p["unit"]}
+            for f in mine:
+                if f in skip:
+                    continue
+                a, b = mine[f], theirs[f]
+                if b == "context":
+                    diffs.append("%s.%s: the frame's value is evaluated (context); list it in "
+                                 "DEPARTURES" % (r["key"], f))
+                    continue
+                if isinstance(a, list) and isinstance(b, list):
+                    a, b = [_as_num(x) for x in a], [_as_num(x) for x in b]
+                else:
+                    a, b = _as_num(a), _as_num(b)
+                if a != b:
+                    diffs.append("%s.%s: table %r, frame %r" % (r["key"], f, mine[f], theirs[f]))
+    for r in T.KEYS:
+        if r["key"] in seen:
+            assert not DEPARTURES.get(r["key"], {}).get("row"), r["key"]
+            continue
+        dep = DEPARTURES.get(r["key"])
+        if not dep or not dep.get("row"):
+            diffs.append("%s: no frame param and not in DEPARTURES" % r["key"])
+    for k in DEPARTURES:
+        assert k in T._BY_KEY, "DEPARTURES names an unknown key %s" % k
+    # both reported together: the params' comparison is shown even when a page is stale
+    assert not diffs and not stale, "params: %s\nbuilt pages that do not inline the " \
+        "repository's layout: %s" % ("\n".join(diffs) or "all agree", stale or "none")
+    n = sum(len(fr["params"]) for fr in F.values())
+    assert n == 64 and len(seen) == 64, (n, len(seen))
+
+
+CHECKS = [(n, f) for n, f in sorted(globals().items())
+          if n.startswith("test_t81") and callable(f)]
+
+
+def main():
+    rows, bad = [], 0
+    t0 = time.time()
+    only = set(sys.argv[1:])
+    try:
+        for name, fn in CHECKS:
+            if only and name not in only:
+                continue
+            t1 = time.time()
+            try:
+                fn()
+                rows.append((name, "PASS", "", time.time() - t1))
+            except NotImplementedError as exc:
+                bad += 1
+                rows.append((name, "TODO", str(exc), time.time() - t1))
+            except unittest.SkipTest as exc:
+                rows.append((name, "SKIP", str(exc), time.time() - t1))
+            except AssertionError as exc:
+                bad += 1
+                rows.append((name, "FAIL", str(exc)[:3000], time.time() - t1))
+            except Exception:
+                bad += 1
+                rows.append((name, "ERROR", traceback.format_exc()[-3000:], time.time() - t1))
+    finally:
+        _cleanup()
+    print("| check | result | seconds |")
+    print("|---|---|---|")
+    for name, res, msg, dt in rows:
+        print("| %s | %s | %.1f |" % (name, res, dt))
+    for name, res, msg, dt in rows:
+        if msg:
+            print("\n== %s: %s\n%s" % (name, res, msg))
+    print("\n%d of %d checks pass in %.0f s" % (sum(1 for r in rows if r[1] == "PASS"), len(rows),
+                                               time.time() - t0))
+    return 1 if bad else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
