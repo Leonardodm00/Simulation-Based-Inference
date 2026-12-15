@@ -318,6 +318,8 @@ def waves_js():
     sys.path.insert(0, os.path.join(PROTO, "loading"))
     import gen_loading
     js = gen_loading.waves_script()
+    # the films' palettes (film_palettes.json): known to the waves and the page by the palette prop only, never in Settings
+    js += "\nObject.assign(Waves.palettes, %s);\n" % json.dumps(FILM_PAL, separators=(",", ":"), sort_keys=True)
     assert "</script" not in js and "{{" not in js
     return js
 
@@ -342,6 +344,7 @@ def state_colours():
     import itertools
     import math
     P = json.loads(_read(os.path.join(PROTO, "shared", "palettes.json")))["palettes"]
+    P.update(FILM_PAL)
 
     def rgb(h):
         h = h.lstrip("#")
@@ -384,7 +387,7 @@ def state_colours():
         A, B = rgb(a), rgb(b)
         return hx([A[i] * t + B[i] * (1 - t) for i in range(3)])
     out, meas = {}, {}
-    for k in G.ORDER:
+    for k in list(G.ORDER) + list(FILM_PAL):
         p = P[k]
         dark = p["ground"].upper() == "#000000"
         best = None
@@ -406,6 +409,12 @@ def state_colours():
     return out, meas
 
 
+# the films' palettes (the user, 2026-12-15): reachable through the frame's palette prop only; NOT in G.ORDER (so not in
+# Settings, the boards or the remembered palette), not in shared/palettes.json, names.json or the kit
+FILM_PAL = json.loads(_read(os.path.join(HERE, "film_palettes.json")))["palettes"]
+for _k, _p in FILM_PAL.items():
+    G.PALETTES.setdefault(_k, dict(label=_p["label"], ground=_p["ground"], surface=_p["surface"], line=_p["line"], ink=_p["ink"], muted=_p["muted"],
+                                   accent=_p["accent"], on_accent=_p["on"], flag=_p["flag"], mark=_p["accent"]))
 STCOL, STCOL_MEAS = state_colours()
 
 
@@ -2996,10 +3005,13 @@ def interactive(pal):
         G.css(),
         # D-242 (GD9): the four states' colours and the ink of an icon on them, per palette (state_colours)
         "\n".join(".viewer.pal-%s,.pal-%s{%s}" % (k, k, "".join("--st-%s:%s;--st-%s-ink:%s;" % (s_, STCOL[k][s_][0], s_, STCOL[k][s_][1]) for s_ in ("done", "attn", "blocked", "todo")))
-                  for k in G.ORDER),
+                  for k in list(G.ORDER) + list(FILM_PAL)),
+        # the films' palettes' tokens (G.css() writes those of G.ORDER only)
+        "\n".join(".pal-%s{--ground:%s;--surface:%s;--line:%s;--ink:%s;--muted:%s;--accent:%s;--on-accent:%s;--flag:%s;--mark:%s}"
+                  % (k, q["ground"], q["surface"], q["line"], q["ink"], q["muted"], q["accent"], q["on_accent"], q["flag"], q["mark"]) for k, q in ((k, G.PALETTES[k]) for k in FILM_PAL)),
         # D-249 (V18.10): text on the page stands on the blurred waves; its muted ink is moved 40 % toward the ink so
         # that the worst pixel behind it keeps 4.5 : 1 (measured with h.contrast); windows and menus are opaque anyway
-        "\n".join(".viewer.pal-%s [data-role=page]{--muted:%s}" % (k, _mix_hex(G.PALETTES[k]["muted"], G.PALETTES[k]["ink"], 0.6)) for k in G.ORDER),
+        "\n".join(".viewer.pal-%s [data-role=page]{--muted:%s}" % (k, _mix_hex(G.PALETTES[k]["muted"], G.PALETTES[k]["ink"], 0.6)) for k in list(G.ORDER) + list(FILM_PAL)),
         ".ns{vector-effect:non-scaling-stroke}",
         ".zoom{transition:left .5s cubic-bezier(.2,.7,.2,1),width .5s cubic-bezier(.2,.7,.2,1)}",
         ".fade{transition:opacity .45s ease,transform .45s ease}",
