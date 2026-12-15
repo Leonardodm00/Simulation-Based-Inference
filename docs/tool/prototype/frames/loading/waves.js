@@ -149,7 +149,7 @@ var Waves = (function () {
   // the order of the three ramps along the gradient (s = 0 first), per palette: of the orders whose two hue arcs are the
   // shortest in total (the check verifies it), the one with the warm end first and, where two tie (teal), the violet
   // ramp in the middle, as in the user's picture (pink, violet, teal)
-  var RAMP_ORDER = { forest: ['seq2', 'seq3', 'seq1'], teal: ['seq2', 'seq3', 'seq1'], rose: ['seq1', 'seq2', 'seq3'], olive: ['seq2', 'seq1', 'seq3'] };
+  var RAMP_ORDER = { forest: ['seq2', 'seq3', 'seq1'], teal: ['seq2', 'seq3', 'seq1'], rose: ['seq1', 'seq2', 'seq3'], olive: ['seq2', 'seq1', 'seq3'], jasmine: ['seq1', 'seq2', 'seq3'] };
   // the largest chroma of sRGB at OKLab lightness L and hue h (bisection)
   function maxChroma(L, h) {
     var hr = h * Math.PI / 180, lo = 0, hi = 0.4;
@@ -161,8 +161,11 @@ var Waves = (function () {
   // and accent3's hues), each at lightness LT and at the largest chroma sRGB allows there (at most C_MAX): the ramps'
   // own steps stop short of the gamut, the anchors keep the ramps' hue and go to its boundary.  Also returned: the ramp
   // step nearest LT (for the record).  Returns [{ramp, step, hex, L, C, h}] x 3.
+  // a palette with waveAnchors ['#hex' x 3] (the films' palettes): the anchors ARE those colours, their own lightness and
+  // chroma (fixed: the gradient between them interpolates L, C and h)
   function gradientAnchors(pal, LT, name) {
-    return RAMP_ORDER[name].map(function (r) {
+    if (pal.waveAnchors) return pal.waveAnchors.map(function (hx, i) { var c = hexLch(hx); return { ramp: 'anchor' + i, step: -1, hex: hx, L: c[0], C: c[1], h: c[2], fixed: true }; });
+    return (RAMP_ORDER[name] || RAMP_ORDER.rose).map(function (r) {
       var best = 0, bd = 9;
       pal[r].forEach(function (hx, i) { var d = Math.abs(hexLch(hx)[0] - LT); if (d < bd - 1e-9) { bd = d; best = i; } });
       var h = hexLch(pal[r][3])[2];                                       // the ramp's hue (constant along it within 1 deg)
@@ -177,6 +180,9 @@ var Waves = (function () {
     s = Math.min(1, Math.max(0, s));
     var j = s < 0.5 ? 0 : 1, w = s < 0.5 ? s * 2 : (s - 0.5) * 2, p = an[j], q = an[j + 1];
     var L = p.L + (q.L - p.L) * w, h = (p.h + hueArc(p.h, q.h) * w + 360) % 360, C = Math.min(V.C_MAX, maxChroma(L, h));
+    if (p.fixed) {   // the films' anchors: a straight line in OKLab between them (no detour through other hues), kept in gamut
+      var pr = p.h * Math.PI / 180, qr = q.h * Math.PI / 180, A = p.C * Math.cos(pr) + (q.C * Math.cos(qr) - p.C * Math.cos(pr)) * w, B = p.C * Math.sin(pr) + (q.C * Math.sin(qr) - p.C * Math.sin(pr)) * w;
+      h = (Math.atan2(B, A) * 180 / Math.PI + 360) % 360; C = Math.min(maxChroma(L, h), Math.hypot(A, B)); }
     if (version === 'B') { C *= V.B_CHROMA; L += V.B_LIGHT; }
     return [L, C, h];
   }

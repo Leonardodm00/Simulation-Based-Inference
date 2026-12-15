@@ -1,0 +1,17 @@
+{
+ "_note": "Palettes for the opening's films only (the user, 2026-12-15): reachable through the frame's palette prop, never listed in Settings, names.json or the kit. Same schema as shared/palettes.json, plus waveAnchors: the waves' gradient runs through these three colours as given (OKLCH), instead of the ramps' hues at one lightness. jasmine: from the user's image (Jasmine #FFEB88, Smart Blue #456CAF, Rusty Spice #BA3902), the yellow darkened to #F2D860, the rust lifted to OKLab L 0.66 (#E7643A) and the blue to 0.70 (#759FE6) on the black ground; the waves run yellow, rust, blue on straight OKLab lines.",
+ "palettes": {
+  "jasmine": {
+   "label": "Jasmine", "dark": true, "ground": "#000000", "surface": "#121212", "line": "#2C2C2C",
+   "ink": "#F4ECEC", "muted": "#C2BBA8", "accent": "#F2D860", "on": "#000000", "flag": "#ED9E59", "ok": "#88CA95",
+   "accent2": "#759FE6", "accent3": "#E7643A",
+   "hair": "rgba(244,236,236,.09)", "hair2": "rgba(244,236,236,.24)", "sel": "rgba(242,216,96,.12)", "glass": "rgba(14,14,14,.70)",
+   "shadow": "0 12px 48px rgba(0,0,0,.55)",
+   "seq1": ["#201A02", "#3E3507", "#635510", "#89771B", "#B29B26", "#DBC146", "#FCE26A"],
+   "seq2": ["#021741", "#0D316F", "#2E5394", "#4F77BB", "#729BE2", "#A1C2FA", "#D2E2FD"],
+   "seq3": ["#330C02", "#5E1D07", "#913110", "#C7471A", "#F26D44", "#FBAA91", "#FDD8CD"],
+   "div": ["#A1C2FA", "#4F77BB", "#0D316F", "#121212", "#5E1D07", "#C7471A", "#FBAA91"],
+   "waveAnchors": ["#F2D860", "#E7643A", "#759FE6"]
+  }
+ }
+}
