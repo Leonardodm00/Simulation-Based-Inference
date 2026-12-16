@@ -1,0 +1,109 @@
+{
+  "_comment": "Posterior checks of LindDUPCoarse, the 24 single windows (D-291: panels and comparisons per window). Rows as --list-nodes of 2026-12-16 printed them: rows 0-8 control (wells 0-2), rows 9-23 DUP (wells 3-7). One pair: the windows of the evaluation's example wells (DUP well 7, row 21; control well 2, row 6). Run with --skip-conditional unless the per-window conditional correlations are wanted (24 jobs of 48 cores).",
+  "look_config": "/davinci-1/home/ldellamea/SBI_coarse/hpc/pipeline/projects/linddupcoarse/linddupcoarse_look.json",
+  "out_root": "/davinci-1/home/ldellamea/runs/linddupcoarse/posterior_checks_windows",
+  "_levels": "One electrode per well: window -> well -> group, the group being the class.",
+  "levels": [
+    {
+      "name": "well",
+      "by": [
+        "well"
+      ]
+    },
+    {
+      "name": "group",
+      "by": [
+        "cls"
+      ]
+    }
+  ],
+  "_nodes": "Every window. A single window's node is reliable by construction (its own draws).",
+  "nodes": [
+    "window:row=0",
+    "window:row=1",
+    "window:row=2",
+    "window:row=3",
+    "window:row=4",
+    "window:row=5",
+    "window:row=6",
+    "window:row=7",
+    "window:row=8",
+    "window:row=9",
+    "window:row=10",
+    "window:row=11",
+    "window:row=12",
+    "window:row=13",
+    "window:row=14",
+    "window:row=15",
+    "window:row=16",
+    "window:row=17",
+    "window:row=18",
+    "window:row=19",
+    "window:row=20",
+    "window:row=21",
+    "window:row=22",
+    "window:row=23"
+  ],
+  "pairs": [
+    [
+      "window:row=21",
+      "window:row=6"
+    ]
+  ],
+  "_exclude_flagged": "false since 2026-12-16: the gate flags 24 of 24 windows (the recorded evaluation), so leaving them out leaves nothing. Every window is kept and reported as flagged.",
+  "exclude_flagged": false,
+  "eval_sim_npz": "/davinci-1/home/ldellamea/runs/linddupcoarse/evaluation_rec/samples/A1_A1_sim.npz",
+  "_physical": "null: only the unit box and the bank's coordinate are written. To get physical values, list here the inferred axes whose bank coordinate is a natural logarithm and the units, e.g. {\"log_axes\": [\"tauA\", \"g_nmda\"], \"units\": {\"tauA\": \"s\"}} -- the names as the bank's sidecar has them.",
+  "physical": null,
+  "ess_min": 50,
+  "max_pool": 20000,
+  "max_points": 65536,
+  "marginals": {
+    "bins": 50,
+    "quantiles": [
+      0.05,
+      0.5,
+      0.95
+    ],
+    "member_repeat": true
+  },
+  "conditional": {
+    "grid": 30,
+    "n_points": 100,
+    "grid_1d": 200,
+    "member_repeat": false,
+    "seed": 0
+  },
+  "cross": {
+    "grid_1d": 200,
+    "n_ref": 100,
+    "seed": 0
+  },
+  "jobs": {
+    "nodes": {
+      "ncpus": 16,
+      "mem": "48gb",
+      "walltime": "04:00:00"
+    },
+    "marginals": {
+      "ncpus": 4,
+      "mem": "16gb",
+      "walltime": "01:00:00"
+    },
+    "conditional": {
+      "ncpus": 48,
+      "mem": "96gb",
+      "walltime": "12:00:00"
+    },
+    "cross": {
+      "ncpus": 16,
+      "mem": "48gb",
+      "walltime": "04:00:00"
+    },
+    "figures": {
+      "ncpus": 2,
+      "mem": "8gb",
+      "walltime": "00:30:00"
+    }
+  }
+}
