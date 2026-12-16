@@ -1,7 +1,11 @@
 # HANDOFF 2026-12-16 -- for the designer: a results presentation on the DUP15q cultures
 
+> **SUPERSEDED 2026-12-16 (D-293).** The 12-electrode LindDUPCoarse line was stopped by the user and its outputs on davinci deleted; the work goes on with the 9-electrode set-up. This document is kept for the record only. Its configuration files were removed from the repositories (last present at SBI `sci/coarse` aaf1d5d, Sbi-extractor `sci/coarse` 220d97f).
+
+
 | Date | Change |
 |---|---|
+| 2026-12-16 | v5. SUPERSEDED (D-293): the 12-electrode results this deck was planned around are withdrawn. Sections 1, 2, 3.2, 3.3, 5, 7 and 8 (the story, the in silico culture, the method, the limits, the style, the glossary) do not depend on the data set and can seed a later deck on the 9-electrode results; sections 3.1, 6 and 6A describe withdrawn or earlier results and must not be presented. |
 | 2026-12-16 | v4. First real results: section 6A, from LindDUPCoarse's recorded evaluation (run 2026-12-16): recovery and calibration on simulations, the eight copies, and the headline that all 24 recordings are flagged as outside the simulator's reach; a first exploratory look per well; a sixth limit. 16 figures, the report and the metrics filed in `deck_pack_linddupcoarse/results_evaluation/`. Section 6 stays as placeholders for R5 to R7 only. |
 | 2026-12-16 | v3. Section 6 rewritten as placeholder results from the earlier data set (LindDUP, first run of the posterior checks): the recording-against-recording table with plain meanings, contraction, trade-offs, flagged-window counts; four figures filed in `deck_pack_linddupcoarse/placeholder_linddup_run1/`. Section 3.1: 3 control and 5 DUP15q wells. |
 | 2026-12-16 | v2. The in silico culture's note and its three figures arrived from the Neuro-astro network project (11:13) and are filed in `deck_pack_linddupcoarse/in_silico_culture/`; section 3.2 rewritten from it, with two corrections the designer must respect (3.2, "Two differences"); 3.1 corrected (one representative electrode per recording); section 9 marked answered; section 10 updated. |
