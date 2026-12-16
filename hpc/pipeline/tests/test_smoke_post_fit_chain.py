@@ -214,7 +214,7 @@ def t4_failures_and_stop():
         plan, cfg = P.make_plan(parse(args_for(j)))               # max wait 0.01 h = 36 s
         ck = Clock(); lines = []
         assert P.run_chain(plan, cfg, lines.append, None, ck.sleep, ck.now) == P.EXIT_FAILED
-        assert any("(timeout)" in ln for ln in lines) and ck.t > 1036
+        assert any("(timeout)" in ln for ln in lines) and 1018 < ck.t < 1036   # half of 36 s: the margin's floor
         ck = Clock(); lines = []
         ck.hooks.append(lambda c: open(os.path.join(plan["view_root"], "STOP"), "w").close())
         assert P.run_chain(plan, cfg, lines.append, None, ck.sleep, ck.now) == 0
@@ -233,6 +233,7 @@ def t5_submit_dry_run_and_argv():
         assert r.returncode == 0 and "CHAIN DRY RUN: 1 job would be submitted; nothing written" in r.stdout, r.stdout
         assert not os.path.exists(j("runs", "post_fit_chain")), "the dry run wrote the view"
         q = [ln for ln in r.stdout.splitlines() if ln.strip().startswith("qsub")][0]
+        assert "walltime=1:00:00" in q, q                         # --max-wait-h 0.01 -> the 1 h floor
         for need in ("-N pfc_dsx", "ncpus=1", "ENV_NAME=envT", "SKIP_CONDA=0", "eval_run.pbs", "WORKDIR=" + j("sbi")):
             assert need in q, (need, q)
         plan, _c = P.make_plan(parse(a))

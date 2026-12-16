@@ -41,6 +41,10 @@ STATE = "chain_state.json"
 STOP = "STOP"
 BEST = "BEST_FIT_COMPLETE.json"
 REPORT = "REC_REPORT_COMPLETE.json"
+# The job's walltime is --max-wait-h itself (a queue's limit is a round number of
+# hours: davinci refused 244 h); each wait gives up this long before it, so that
+# the chain ends by its own message and not by the scheduler's kill.
+WAIT_MARGIN_H = 1.0
 
 
 class Refuse(Exception):
@@ -259,7 +263,7 @@ def wait_for(paths, plan, state, what, out, sleep=time.sleep, now=time.time, fai
             return "stop"
         if fail_dir and failed_logs(fail_dir, t0):
             return "failed"
-        if now() - t0 > plan["max_wait_h"] * 3600.0:
+        if now() - t0 > max(plan["max_wait_h"] - WAIT_MARGIN_H, 0.5 * plan["max_wait_h"]) * 3600.0:
             return "timeout"
         if first:
             out("CHAIN WAIT: %s -- %d file(s) missing, first %s" % (what, len(missing), missing[0]))
@@ -343,7 +347,7 @@ def cmd_submit(plan, cfg, args, out=print):
     argv_file = os.path.join(jobs, "chain.argv")
     log = os.path.join(jobs, "chain.log")
     job = {"name": ("pfc_" + plan["dataset"])[:15], "queue": args.queue, "ncpus": 1, "mem": "4gb",
-           "walltime": "%d:00:00" % int(round(plan["max_wait_h"] + 4))}
+           "walltime": "%d:00:00" % max(1, int(plan["max_wait_h"]))}
     line = qsub_line(plan, argv_file, log, job)
     if args.dry_run:
         out("CHAIN SUBMIT: would be submitted:\n    %s" % " ".join(line))
@@ -364,6 +368,9 @@ def cmd_submit(plan, cfg, args, out=print):
         return EXIT_QSUB
     if p.returncode != 0:
         out("REFUSE: qsub exited %d: %s" % (p.returncode, p.stdout.strip()[-400:]))
+        out("  the job asked for queue %s, 1 core, 4gb, walltime %s; if the walltime is over the "
+            "queue's limit (qstat -Qf %s | grep -i walltime), give a smaller --max-wait-h"
+            % (job["queue"], job["walltime"], job["queue"]))
         return EXIT_QSUB
     out("CHAIN SUBMIT OK: job %s, log %s" % (p.stdout.strip().split()[-1] if p.stdout.strip() else "?", log))
     return EXIT_OK

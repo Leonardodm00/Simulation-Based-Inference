@@ -40,7 +40,7 @@ configurations (`out_root` each), `--control-cls`, optionally `--real-bank <dir>
   `<eval out_root>/jobs/logs` changed since the wait began and ending in a non-zero
   `EVAL JOB EXIT:`, or `--max-wait-h` exceeded (exit 5); the `STOP` file (exit 0).
 - **`submit`** writes the view and submits one job (1 core, 4 gb, walltime
-  `--max-wait-h` + 4 h) through `evaluation/jobs/eval_run.pbs` in `envs.train`;
+  `--max-wait-h`; each wait gives up 1 h before it, or at half of it when shorter) [corrected 2026-12-16: was `--max-wait-h` + 4 h, which davinci's queue refused at 244 h] through `evaluation/jobs/eval_run.pbs` in `envs.train`;
   `--dry-run` prints the line and writes nothing. The job's command starts with `python` (the interpreter of the activated `envs.train`), never the submitting shell's interpreter [corrected 2026-12-16, after the first plan on davinci printed the base environment's python]. State: `<view-root>/chain_state.json`.
 
 ## 3. Block PF1
