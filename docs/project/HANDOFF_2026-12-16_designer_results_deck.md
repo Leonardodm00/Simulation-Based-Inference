@@ -2,6 +2,7 @@
 
 | Date | Change |
 |---|---|
+| 2026-12-16 | v2. The in silico culture's note and its three figures arrived from the Neuro-astro network project (11:13) and are filed in `deck_pack_linddupcoarse/in_silico_culture/`; section 3.2 rewritten from it, with two corrections the designer must respect (3.2, "Two differences"); 3.1 corrected (one representative electrode per recording); section 9 marked answered; section 10 updated. |
 | 2026-12-16 | v1. Written before the results exist: the story, the slide plan, the figure slots, the plain-language wording and the limits that must appear on the slides. Every slot marked PENDING is filled when the analysis of LindDUPCoarse has run. Section 3 (the in silico culture) waits for the text asked of the Neuro-astro network project (section 9). |
 
 Reader: a designer who builds the slides. No background in neuroscience, statistics or machine learning is assumed. Everything you need to say on a slide is written here in plain words; technical names are in the glossary (section 8) and should stay off the slides unless marked "keep".
@@ -33,20 +34,29 @@ One sentence to keep in mind: **we recorded the electrical activity of neuronal 
 What to show: a multi-electrode array (a grid of electrodes under the culture) and a raster plot (each row an electrode, each tick a detected spike).
 
 Facts available:
-- The data set used for the results is called LindDUPCoarse: 8 wells, 3 recording windows per well, 24 windows in all, each 180 s long, 12 electrodes per window `[LOG D-267, D-268]`.
+- The data set used for the results is called LindDUPCoarse: 8 wells, 3 recording windows per well, 24 windows in all, each 180 s long `[LOG D-267, D-268]`. Each recording site has 12 electrodes; the analysis keeps one representative electrode per recording, the one whose firing rate is closest to the middle of the twelve `[LOG D-267]`. Say on the slide: "one representative electrode per recording".
 - Two conditions: control and DUP15q. `[to supply]`: one plain sentence on what the 15q duplication is and why it matters; the cell type and the age of the cultures; who recorded them.
 - Figure slot F1: a photo or schematic of the array and one example raster per condition. `[to supply]` (photo or schematic); rasters `[PENDING]`.
 
 ### 3.2 The in silico culture (1 to 2 slides)
 
-What to show: a schematic of the simulated network next to a simulated raster that looks like a recorded one.
+Source: `deck_pack_linddupcoarse/in_silico_culture/LCDUP15_in_silico_culture_designer_note.md` (written by the Neuro-astro network project from its code, commit `01ca0cc`; every statement there carries its own source tag). Read it in full; what follows is the part for the slides.
 
-Facts available to this handoff (few; the rest is asked in section 9):
-- The campaign used for these cultures simulates neurons only: 159 excitatory neurons of the CAdEx type, at 1300 cells per mm^2, on a square of 350 um side `[handoff of 2026-11-17, from the campaign's files]`. [Rated: Likely for LindDUPCoarse -- the figures are those of the first campaign of this family; the second campaign's are to be confirmed, section 9.]
-- The simulated activity is read through virtual electrodes placed as in the real array, so that a simulation and a recording are measured the same way `[LOG D-267]`.
-- Each simulation is run with a different combination of parameter values drawn at random from allowed ranges. Several hundred thousand simulations form the training set (the second campaign was stopped at about 306,000, the user's figure, not counted by the tools) `[LOG D-284]`.
-- Parameters that are inferred (14 in the earlier data set; names such as `Sigma`, `tauA`, `g_ampa`, `g_nmda`, `conn_prob`) `[davinci]`. Their plain meanings are `[to supply]` (section 9): the slides need a table "parameter -> what it means in a culture".
-- Figure slots: F2 network schematic `[to supply]`; F3 one simulated raster beside one recorded raster `[PENDING, needs the replays]`.
+One-line description to use: **"a small, purely excitatory, randomly wired network of simplified neurons, driven by noise."**
+
+- **The network:** 159 neurons, all excitatory, scattered at random on a 350 um square (1300 neurons per mm^2). Any neuron connects to any other with the same chance, whatever the distance; that chance is the "wiring density". Nothing stimulates the culture from outside: each neuron is jostled by random noise, and the spikes this triggers spread through the connections. No inhibitory neurons, no astrocytes.
+- **The neuron:** it fires when its voltage crosses a threshold, and it tires: each spike adds a brake that fades with time ("adaptation"). Figure `fig3_neuron_step_response.png`.
+- **The synapse:** each connection has a limited stock of neurotransmitter, spent by spikes and refilled slowly, so connections weaken during a burst and recover after it.
+- **The 14 adjustable properties** and their plain meanings: the table in section 3 of the note. Use its "plain meaning" column on slides, never the code name alone. They group into four families, which is a good way to draw them: noise (1), neuron tiredness (3), synapse behaviour (7), connection strength and wiring (3).
+- **The training set:** two simulation campaigns, 476,005 and 306,530 simulations (the second counted just before it was stopped; final count not verified) `[note, sec. 5]`. How many of them the trained model actually used is `[PENDING]` (read from the bank's record on davinci). Say "several hundred thousand simulations" until then.
+- **Figures:** F2 = `fig1_network_schematic.png`; F3a = `fig2_raster_and_electrodes.png`; F3b = `fig3_neuron_step_response.png`. All three show a demonstration run made for the note, not a simulation from the campaigns: caption them "illustration".
+
+**Two differences between the note's figures and the analysis presented (must be respected):**
+
+1. **Electrodes.** The note's figures 1 and 2 show nine virtual electrodes in a 3 x 3 grid, the simulator's default. The LindDUPCoarse analysis does not use that layout: each simulation is read through **one** virtual electrode at the centre, sized so that it picks up neurons from the same distance as a real electrode (edge 70.9 um) `[LOG D-267, D-271; Sbi-extractor sim_reextract/profiles/linddupcoarse.sh]`. Either redraw figure 1 with a single central electrode, or caption it "the simulator's default layout; this study uses one central electrode". Do not write "nine electrodes" on a results slide.
+2. **Parameter ranges.** The note's table gives the second campaign's ranges. The model was trained on both campaigns together, with the wider of the two ranges for each parameter `[LOG D-268]`; they differ only for the release share (`U_0_sr`), whose allowed range in the analysis is 0.01 to 1. If ranges are shown, use the pooled ones `[PENDING: a table from the bank's record]`.
+
+Not verified, by the note or here: whether the analysis discards a start-up period of each simulation; whether signal travel time and long-term learning are active in the simulator. Keep both off the slides.
 
 ### 3.3 The method (2 slides)
 
@@ -138,7 +148,7 @@ Use it to design the layout of R6.
 | Raster plot | spikes over time, one row per electrode or neuron | keep |
 | Wasserstein distance, overlap | two measures of how far apart two curves are | off the slides |
 
-## 9. Text to attach in the Neuro-astro network chat (asks for the in silico culture's description)
+## 9. Text attached in the Neuro-astro network chat (answered 2026-12-16 11:13; kept for the record)
 
 > For a results presentation built by a designer (no technical background), I need a short, plain description of the in silico neuronal culture used for the LindaColloDUP campaigns (`campaign_lcdup15_rho1300_neur_n01` and `_n02`). Please write it as a Markdown note of one to two pages, every statement taken from the code or the campaign files (say which), with:
 >
@@ -157,7 +167,8 @@ Use it to design the layout of R6.
 | Item | Who | State |
 |---|---|---|
 | The biology of the cultures: the duplication in one sentence, cell type, age, who recorded | the user | to supply |
-| The in silico culture's description, parameter table and figures (section 9) | the Neuro-astro network project | asked with this handoff |
+| The in silico culture's description, parameter table and figures (section 9) | the Neuro-astro network project | received 2026-12-16; filed in `deck_pack_linddupcoarse/in_silico_culture/` |
+| Figure 1 redrawn with one central electrode; the pooled parameter ranges; the number of simulations used | the SBI analysis | pending |
 | Evaluation figures (R1 to R3) | the SBI analysis | running 2026-12-16 |
 | Posterior checks figures (R4 to R8) | the SBI analysis | after the evaluation and the first look |
 | Recording-against-simulation panels (R9, F3) | the Neuro-astro network project, from parameter sets the SBI analysis delivers | needs the replay mapping (in progress) |
