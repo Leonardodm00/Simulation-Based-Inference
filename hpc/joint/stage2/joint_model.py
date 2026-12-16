@@ -61,6 +61,25 @@ def state_sha256(state_dict):
     return hashlib.sha256(buf.getvalue()).hexdigest()
 
 
+def state_differs(loaded, stored):
+    """None when two state_dicts hold the same tensors -- the same keys, and
+    for each key the same dtype, shape and bytes (NaNs compare by their bits)
+    -- else a sentence naming the first difference. Independent of the torch
+    build, unlike state_sha256."""
+    lk, sk = set(loaded.keys()), set(stored.keys())
+    if lk != sk:
+        return ("keys differ: %d only in the loaded state, %d only in the checkpoint"
+                % (len(lk - sk), len(sk - lk)))
+    for k in sorted(lk):
+        a, b = loaded[k].detach().cpu(), stored[k].detach().cpu()
+        if a.dtype != b.dtype or tuple(a.shape) != tuple(b.shape):
+            return "%s: %s %s loaded, %s %s in the checkpoint" % (
+                k, a.dtype, tuple(a.shape), b.dtype, tuple(b.shape))
+        if a.contiguous().numpy().tobytes() != b.contiguous().numpy().tobytes():
+            return "%s: values differ" % k
+    return None
+
+
 class JointDSNNPE(nn.Module):
     """Encoder + flow. The encoder lives INSIDE the sbi estimator.
 
@@ -209,8 +228,16 @@ class JointDSNNPE(nn.Module):
         self.load_state_dict(ckpt["model_state"], strict=strict)
         got = state_sha256(self.state_dict())
         if got != ckpt["model_sha256"]:
-            raise RuntimeError("state digest mismatch after load: %s vs %s"
-                               % (got[:16], ckpt["model_sha256"][:16]))
+            # [2026-12-16, D-292] state_sha256 hashes torch.save's BYTES, which
+            # depend on the torch build that writes them (davinci: the same
+            # tensors give another digest under torch 2.10.0 than under
+            # 2.10.0+cu128). A digest that differs is therefore settled on the
+            # tensors themselves: the loaded state must equal the
+            # checkpoint's, key for key, dtype, shape and value (bit for bit).
+            why = state_differs(self.state_dict(), ckpt["model_state"])
+            if why is not None:
+                raise RuntimeError("state digest mismatch after load: %s vs %s; %s"
+                                   % (got[:16], ckpt["model_sha256"][:16], why))
         self.meta = dict(ckpt.get("meta", {}))
         return self
 
