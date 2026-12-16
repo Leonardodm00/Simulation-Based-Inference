@@ -54,6 +54,8 @@ _TASK_DONE = "[task] already complete for this plan: nothing to do"
 _TASK_FAILED = re.compile(r"^FAILED: (.*)$", re.M)
 _BANK_JOB = re.compile(r"^\[job\] host=(\S*) started=(\S*) task=", re.M)
 _TASK_LOG = re.compile(r"^bank_task_(\d+)\.log$")
+# export_windows/bank_export.py:248-249 (marker_path: tasks/task_%04d.json)
+_MARKER = re.compile(r"^task_(\d{4,})\.json$")
 # hpc/pipeline/evaluation: jobs/eval_run.pbs:88, ev_rec_sample.py:236 and
 # :338, ev_rec_report.py:492
 _EVAL_JOB = re.compile(r"^EVAL JOB: host ([^,\s]+), job ([^,\s]+), ncpus ([^,\s]+), env ", re.M)
@@ -605,97 +607,259 @@ def members_report(best_fit_root, state, stage, device, cfg=None, qstat=None):
 
 # ------------------------------------------------------------ G6: banks ---
 
+def _iso_epoch(stamp):
+    """(epoch seconds, why) of an ISO stamp with its UTC offset, as
+    datetime.isoformat writes it (bank_export.py:333,411:
+    .astimezone().isoformat(timespec="seconds")); a stamp without an offset
+    is refused (its zone is unknown)."""
+    try:
+        d = datetime.datetime.fromisoformat(str(stamp))
+    except (TypeError, ValueError):
+        return None, "time stamp %r does not parse" % (stamp,)
+    if d.tzinfo is None:
+        return None, "time stamp %r has no UTC offset" % (stamp,)
+    return d.timestamp(), None
+
+
+def _task_log(p, t0):
+    """The newest-round log of one bank task: (fields or None, why, earlier).
+    fields: {"rows_read", "rows_kept", "seconds", "host", "started", "why"},
+    the read line's figures None when the log has none; earlier: the log is
+    an earlier round's (ignored)."""
+    mt = _mtime(p)
+    if t0 is not None and mt is not None and mt < t0 - 60.0:
+        return None, ("%s: a log of an earlier round (older than the newest array, "
+                      "sub.array_submitted): ignored" % p), True
+    text, w = GC.read_text(p)
+    if text is None:
+        return None, w, False
+    f = {"rows_read": None, "rows_kept": None, "seconds": None, "host": None, "started": None,
+         "why": None}
+    hm = _BANK_JOB.findall(text)
+    if hm:
+        f["host"], f["started"] = hm[-1][0] or None, hm[-1][1] or None
+    rm = _TASK_READ.findall(text)
+    if rm:
+        r, k_, _dr, _pc, s = rm[-1]
+        f["rows_read"], f["rows_kept"], f["seconds"] = int(r), int(k_), float(s)
+    else:
+        fm = _TASK_FAILED.findall(text)
+        f["why"] = ("already complete for this plan in this run: no read line"
+                    if _TASK_DONE in text else
+                    ("FAILED: %s" % fm[-1]) if fm else "no '[task] read' line")
+    return f, None, False
+
+
+def _task_marker(p, plan_sha):
+    """One completion marker (bank_export.py:409-418): (fields or None, why,
+    other_plan). fields: {"rows_read", "rows_kept", "seconds", "host",
+    "started"}, seconds = finished - started."""
+    m, w = GC.read_json(p)
+    if not isinstance(m, dict):
+        return None, "marker %s: %s" % (p, w or "not a JSON object"), False
+    if plan_sha is not None and m.get("plan_sha256") != plan_sha:
+        return None, ("marker %s is of another plan (plan_sha256 %s, BANK_RECORD.json's %s): "
+                      "not counted" % (p, str(m.get("plan_sha256"))[:16], plan_sha[:16])), True
+    tot = _dict(m.get("totals"))
+    a, wa = _iso_epoch(m.get("started"))
+    b, wb = _iso_epoch(m.get("finished"))
+    f = {"rows_read": _int(tot.get("read")), "rows_kept": _int(tot.get("kept")),
+         "seconds": (b - a) if (a is not None and b is not None) else None,
+         "host": m.get("host") if isinstance(m.get("host"), str) else None,
+         "started": m.get("started")}
+    lacking = [k for k in ("rows_read", "rows_kept", "seconds") if f[k] is None]
+    if lacking:
+        return None, "marker %s: no %s (%s)" % (p, ", ".join(lacking),
+                                               "; ".join(x for x in (wa, wb) if x) or
+                                               "totals.read / totals.kept"), False
+    if f["seconds"] < 0:
+        return None, "marker %s: finished before started" % p, False
+    return f, None, False
+
+
 def bank_report(task_logs_dir, bank_root, state, stage, cfg=None, qstat=None):
-    """G6 from one bank build (sec. 4 H2).
+    """G6 from one bank build (sec. 4 H2, amendment 2, D-295).
 
-    The task logs `bank_task_<i>.log` of task_logs_dir (one file per task:
-    each round's array writes it again, launch_bank.sh:208): the line
-    `[task] read R, kept K, dropped by the floor D (...), S s` and the line
-    `[job] host=... started=...`. A log older than the newest round's array
-    (the stage's sub.array_submitted, less bank.py's 60 s) is a log of an
-    earlier round: ignored, said in the task's why. A task that found its
-    marker complete prints no read line (the test task's element, and every
-    task of a rerun round but the rerun ones): its counts are None.
+    Per task i, its counts and seconds come from its completion marker
+    `<bank_root>/tasks/task_<iiii>.json` (bank_export.py:409-418; written
+    once when the task completes, kept across rounds): rows_read =
+    totals.read, rows_kept = totals.kept, seconds = finished - started (ISO
+    stamps with their UTC offset, 1-s resolution), host; source "marker". A
+    task without a usable marker takes the read line `[task] read R, kept K,
+    dropped by the floor D (...), S s` of its newest-round log
+    `bank_task_<i>.log` (launch_bank.sh:208; a log older than the newest
+    array, sub.array_submitted less bank.py's 60 s, is an earlier round's:
+    ignored); source "log". A task with both: the log's R must equal
+    totals.read, a difference goes into the task's why and the marker's
+    figures stand. A marker whose plan_sha256 differs from BANK_RECORD.json's
+    is not counted (why).
 
-    rows_read, rows_kept, task_seconds: sums over the tasks with a read
-    line; process_s_per_window = task_seconds / rows_read (the same tasks);
-    ncpus_per_task from the array job's qsub line, else its PBS record;
-    core_s_per_window = process_s_per_window x ncpus_per_task; rows_written
-    from BANK_RECORD.json (counts.rows_kept, bank_gate.py:181); verify: the
-    last verification job (role `bank verify ...`, bank.py:742)."""
+    rows_read, rows_kept, task_seconds: sums over the counted tasks;
+    process_s_per_window = task_seconds / rows_read and
+    process_s_per_window_kept = task_seconds / rows_kept; ncpus_per_task from
+    the array job's qsub line, else its PBS record; core_s_per_window(_kept)
+    = process_s_per_window(_kept) x ncpus_per_task; rows_written from
+    BANK_RECORD.json (counts.rows_kept, bank_gate.py:181); commit the bank
+    plan's `git` (the plan file BANK_RECORD.json names, bank_plan.py:379);
+    verify: the last verification job (role `bank verify ...`, bank.py:742)."""
     why, sources, job_ids = {}, [], []
+    out = {"task_logs_dir": None, "bank_root": None, "tasks": [], "n_logs": 0, "n_markers": 0,
+           "n_from_logs": 0, "n_tasks_counted": 0, "rows_read": None, "rows_kept": None,
+           "task_seconds": None, "process_s_per_window": None,
+           "process_s_per_window_kept": None, "ncpus_per_task": None,
+           "core_s_per_window": None, "core_s_per_window_kept": None, "rows_written": None,
+           "record": None, "record_written": None, "plan": None, "plan_sha256": None,
+           "commit": None, "last_task_started": None, "verify": None, "why": why,
+           "sources": sources, "job_ids": job_ids}
+
+    # BANK_RECORD.json (bank_gate.py:172-208): the rows written, the plan of the bank
+    broot = GC.resolve(bank_root, cfg)
+    out["bank_root"] = broot
+    rp = os.path.join(broot, "BANK_RECORD.json") if broot else None
+    rec, w = GC.read_json(rp, cfg)
+    if isinstance(rec, dict):
+        out["record"] = GC.resolve(rp, cfg)
+        _add(sources, out["record"])
+        out["rows_written"] = _int(_dict(rec.get("counts")).get("rows_kept"))
+        out["record_written"] = rec.get("written")
+        _set_why(why, ("rows_written",), None if out["rows_written"] is not None else
+                 "no counts.rows_kept in %s" % rp)
+        ps = rec.get("plan_sha256")
+        out["plan_sha256"] = ps if isinstance(ps, str) and ps else None
+        out["plan"] = rec.get("plan") if isinstance(rec.get("plan"), str) else None
+    else:
+        why["rows_written"] = w or "%s is not a JSON object" % rp
+    if out["plan_sha256"] is None:
+        why["plan_sha256"] = ("no plan_sha256 in BANK_RECORD.json (%s): the markers' plan is "
+                              "not checked" % (why.get("rows_written") or rp))
+    # the commit: the plan's git (bank_plan.py:104-110, 379: a short sha, or "unknown")
+    if out["plan"]:
+        plan, w = GC.read_json(out["plan"], cfg)
+        if isinstance(plan, dict):
+            _add(sources, GC.resolve(out["plan"], cfg))
+            g = plan.get("git")
+            if isinstance(g, str) and g.strip() and g.strip() != "unknown":
+                out["commit"] = g.strip()
+            else:
+                why["commit"] = "the plan %s records git %r" % (out["plan"], g)
+        else:
+            why["commit"] = "the plan BANK_RECORD.json names: %s" % (w or "not a JSON object")
+    else:
+        why["commit"] = why["plan"] = ("no plan path in BANK_RECORD.json (%s)"
+                                       % (why.get("rows_written") or rp))
+
+    # the markers and the logs
+    markers, logs = {}, {}
+    tdir = os.path.join(broot, "tasks") if broot else None
+    if tdir and os.path.isdir(tdir):
+        for name in os.listdir(tdir):
+            mm = _MARKER.match(name)
+            if mm:
+                markers[int(mm.group(1))] = os.path.join(tdir, name)
+    else:
+        why["markers"] = "absent: %s" % tdir
     d = GC.resolve(task_logs_dir, cfg)
-    sub = _stage_sub(state, stage)
-    t0 = _float(sub.get("array_submitted"))         # time.time() of the newest array, bank.py:690
-    tasks = []
-    names = []
+    out["task_logs_dir"] = d
     if d and os.path.isdir(d):
         for name in os.listdir(d):
             mm = _TASK_LOG.match(name)
             if mm:
-                names.append((int(mm.group(1)), os.path.join(d, name)))
+                logs[int(mm.group(1))] = os.path.join(d, name)
     else:
-        why["tasks"] = "absent: %s" % d
-    if d and os.path.isdir(d) and not names:
-        why["tasks"] = "no bank_task_<i>.log in %s" % d
-    n_old = 0
-    for i, p in sorted(names):
+        why["logs"] = "absent: %s" % d
+    out["n_logs"] = len(logs)
+    if not markers and not logs:
+        why["tasks"] = "no marker and no task log (%s; %s)" % (
+            why.get("markers") or "no task_<iiii>.json in %s" % tdir,
+            why.get("logs") or "no bank_task_<i>.log in %s" % d)
+    t0 = _float(_stage_sub(state, stage).get("array_submitted"))   # bank.py:690
+    n_old = n_other = n_failed = 0
+    for i in sorted(set(markers) | set(logs)):
         t = {"index": i, "rows_read": None, "rows_kept": None, "seconds": None, "host": None,
-             "started": None, "log": p, "why": {}}
-        tasks.append(t)
-        mt = _mtime(p)
-        if t0 is not None and mt is not None and mt < t0 - 60.0:
+             "started": None, "source": None, "marker": markers.get(i), "log": logs.get(i),
+             "why": {}}
+        out["tasks"].append(t)
+        lg, lw, earlier = (None, None, False)
+        if i in logs:
+            lg, lw, earlier = _task_log(logs[i], t0)
+            if lg is not None:
+                _add(sources, logs[i])
+        mk, mw, other = (None, None, False)
+        if i in markers:
+            mk, mw, other = _task_marker(markers[i], out["plan_sha256"])
+            n_other += 1 if other else 0
+        if mk is not None:
+            _add(sources, markers[i])
+            t.update(rows_read=mk["rows_read"], rows_kept=mk["rows_kept"],
+                     seconds=mk["seconds"], host=mk["host"], started=mk["started"],
+                     source="marker")
+            if mk["host"] is None:
+                t["why"]["host"] = "no host in the marker %s" % markers[i]
+            if lg is not None and lg["rows_read"] is not None and \
+                    lg["rows_read"] != mk["rows_read"]:
+                t["why"]["rows_read"] = ("the newest log %s reads %d, the marker's totals.read %d: "
+                                         "the marker's figures stand"
+                                         % (logs[i], lg["rows_read"], mk["rows_read"]))
+            continue
+        reasons = [x for x in (mw if i in markers else "no marker %s" % os.path.join(
+            tdir or "", "task_%04d.json" % i), ) if x]
+        if other:
+            _set_why(t["why"], ("rows_read", "rows_kept", "seconds", "host", "source"),
+                     "; ".join(reasons))
+            continue
+        if lg is not None and lg["rows_read"] is not None:
+            t.update(rows_read=lg["rows_read"], rows_kept=lg["rows_kept"],
+                     seconds=lg["seconds"], host=lg["host"], started=lg["started"],
+                     source="log")
+            t["why"]["source"] = "; ".join(reasons + ["the newest-round log's read line"])
+            if lg["host"] is None:
+                t["why"]["host"] = "no '[job] host=' line in %s" % logs[i]
+            continue
+        if i not in logs:
+            reasons.append("no task log bank_task_%d.log" % i)
+        elif lg is None:
+            reasons.append(lw)
+        else:
+            reasons.append("%s: %s" % (logs[i], lg["why"]))
+        if earlier:
             n_old += 1
-            _set_why(t["why"], ("rows_read", "rows_kept", "seconds", "host"),
-                     "a log of an earlier round (older than the newest array, "
-                     "sub.array_submitted): ignored")
-            continue
-        text, w = GC.read_text(p)
-        if text is None:
-            _set_why(t["why"], ("rows_read", "rows_kept", "seconds", "host"), w)
-            continue
-        _add(sources, p)
-        hm = _BANK_JOB.findall(text)
-        if hm:
-            t["host"], t["started"] = hm[-1][0] or None, hm[-1][1] or None
-        else:
-            t["why"]["host"] = "no '[job] host=' line"
-        rm = _TASK_READ.findall(text)
-        if rm:
-            r, k_, _dr, _pc, s = rm[-1]
-            t["rows_read"], t["rows_kept"], t["seconds"] = int(r), int(k_), float(s)
-        else:
-            fm = _TASK_FAILED.findall(text)
-            reason = ("already complete for this plan in this run: no read line (its export, "
-                      "by the test job or an earlier round, logged elsewhere)"
-                      if _TASK_DONE in text else
-                      ("FAILED: %s" % fm[-1]) if fm else "no '[task] read' line")
-            _set_why(t["why"], ("rows_read", "rows_kept", "seconds"), reason)
-    counted = [t for t in tasks if t["rows_read"] is not None and t["seconds"] is not None]
-    out = {"task_logs_dir": d, "bank_root": None, "tasks": tasks, "n_logs": len(tasks),
-           "n_tasks_counted": len(counted), "rows_read": None, "rows_kept": None,
-           "task_seconds": None, "process_s_per_window": None, "ncpus_per_task": None,
-           "core_s_per_window": None, "rows_written": None, "record": None,
-           "record_written": None, "last_task_started": None, "verify": None,
-           "why": why, "sources": sources, "job_ids": job_ids}
+        elif lg is not None and str(lg["why"]).startswith("FAILED"):
+            n_failed += 1
+        _set_why(t["why"], ("rows_read", "rows_kept", "seconds", "host", "source"),
+                 "; ".join(x for x in reasons if x))
+    counted = [t for t in out["tasks"] if t["source"] is not None]
+    out["n_markers"] = sum(1 for t in counted if t["source"] == "marker")
+    out["n_from_logs"] = sum(1 for t in counted if t["source"] == "log")
+    out["n_tasks_counted"] = len(counted)
+    how = ("%d task(s) counted: %d from their markers (seconds = finished - started, 1-s "
+           "resolution), %d from a newest-round log's read line (S counts from bank_task.py's "
+           "start, so it includes the plan's loading)%s" % (
+               len(counted), out["n_markers"], out["n_from_logs"],
+               "" if len(counted) == len(out["tasks"]) else
+               "; %d not counted, among them %d with a marker of another plan, %d with only an "
+               "earlier round's log, %d failed (see tasks[].why)"
+               % (len(out["tasks"]) - len(counted), n_other, n_old, n_failed)))
+    out["counting"] = how
     if counted:
         out["rows_read"] = sum(t["rows_read"] for t in counted)
         out["rows_kept"] = sum(t["rows_kept"] for t in counted)
         out["task_seconds"] = sum(t["seconds"] for t in counted)
-        starts = sorted(t["started"] for t in counted if t["started"])
-        out["last_task_started"] = starts[-1] if starts else None
-        if len(counted) < len(tasks):
-            _set_why(why, ("rows_read", "rows_kept", "task_seconds"),
-                     "sums over the %d of %d task log(s) with a read line (%d of an earlier "
-                     "round ignored; see tasks[].why)" % (len(counted), len(tasks), n_old))
-        if out["rows_read"] > 0:
-            out["process_s_per_window"] = out["task_seconds"] / float(out["rows_read"])
-        else:
-            why["process_s_per_window"] = "the counted tasks read no row"
+        stamps = []
+        for t in counted:
+            e, _w = _iso_epoch(t["started"])
+            if e is not None:
+                stamps.append((e, t["started"]))
+        out["last_task_started"] = max(stamps)[1] if stamps else None
+        for key, den in (("process_s_per_window", "rows_read"),
+                         ("process_s_per_window_kept", "rows_kept")):
+            if out[den] > 0:
+                out[key] = out["task_seconds"] / float(out[den])
+            else:
+                why[key] = "the counted tasks have no %s" % den
     else:
-        _set_why(why, ("rows_read", "rows_kept", "task_seconds", "process_s_per_window"),
-                 "no task log with a '[task] read' line" + (
-                     "" if tasks else " (%s)" % why.get("tasks", "no task log")))
+        _set_why(why, ("rows_read", "rows_kept", "task_seconds", "process_s_per_window",
+                       "process_s_per_window_kept"),
+                 "no task counted: %s" % (why.get("tasks") or how))
 
     # the array job(s) (bank.py:681) and the verification job (bank.py:742)
     jobs = stage_jobs(state, stage)
@@ -724,10 +888,12 @@ def bank_report(task_logs_dir, bank_root, state, stage, cfg=None, qstat=None):
         why["ncpus_per_task"] = ("the array's qsub line (launch_bank.sh, recorded as %r) names no "
                                  "ncpus; %s" % (["launch_bank.sh", "array"],
                                                 "; ".join(sorted(set(per_why)))))
-    if out["process_s_per_window"] is not None and out["ncpus_per_task"] is not None:
-        out["core_s_per_window"] = out["process_s_per_window"] * out["ncpus_per_task"]
-    else:
-        why["core_s_per_window"] = _cause(out, ("process_s_per_window", "ncpus_per_task"), "")
+    for key, base in (("core_s_per_window", "process_s_per_window"),
+                      ("core_s_per_window_kept", "process_s_per_window_kept")):
+        if out[base] is not None and out["ncpus_per_task"] is not None:
+            out[key] = out[base] * out["ncpus_per_task"]
+        else:
+            why[key] = _cause(out, (base, "ncpus_per_task"), "")
 
     v = {"job": None, "role": None, "walltime_s": None, "ncpus": None, "core_h": None,
          "why": {}}
@@ -753,20 +919,6 @@ def bank_report(task_logs_dir, bank_root, state, stage, cfg=None, qstat=None):
         if len(verifies) > 1:
             v["why"]["job"] = "the last of %d verification jobs" % len(verifies)
     out["verify"] = v
-
-    # BANK_RECORD.json (bank_gate.py:172-208)
-    out["bank_root"] = GC.resolve(bank_root, cfg)
-    rp = os.path.join(out["bank_root"], "BANK_RECORD.json") if out["bank_root"] else None
-    rec, w = GC.read_json(rp, cfg)
-    if isinstance(rec, dict):
-        out["record"] = GC.resolve(rp, cfg)
-        _add(sources, out["record"])
-        out["rows_written"] = _int(_dict(rec.get("counts")).get("rows_kept"))
-        out["record_written"] = rec.get("written")
-        _set_why(why, ("rows_written",), None if out["rows_written"] is not None else
-                 "no counts.rows_kept in %s" % rp)
-    else:
-        why["rows_written"] = w or "%s is not a JSON object" % rp
     return out
 
 
@@ -1287,31 +1439,40 @@ def _rows_bank(proj, rep):
     v = r.get("verify") or {}
     vw = v.get("why") or {}
     nr = None if rep else NO_REPORT
-    logs = r.get("task_logs_dir") or ""
+    logs = r.get("task_logs_dir") or r.get("bank_root") or ""
+    commit = r.get("commit") or ""
+    cn = None if commit else ("commit: %s" % w["commit"] if w.get("commit") else None)
     tdate = _day(r.get("last_task_started"))
     tnote = "date: the last counted task's start"
-    nt = "%s of %s task log(s) with a read line" % (r.get("n_tasks_counted"), r.get("n_logs"))
+    how = r.get("counting")
     lab = "bank %s" % proj
+
+    def per_window(key, what, unit):
+        return GC.row("G6", "%s: %s" % (lab, what), r.get(key), unit, logs, commit, tdate,
+                      _note(how, w.get(key), "ncpus per task %s" % r.get("ncpus_per_task")
+                            if key.startswith("core") else None, tnote, cn, nr))
+
     return [
-        GC.row("G6", lab + ": process seconds per window (task seconds / rows read)",
-               r.get("process_s_per_window"), "s", logs, "", tdate,
-               _note(w.get("rows_read") or nt, w.get("process_s_per_window"), tnote, nr)),
-        GC.row("G6", lab + ": core seconds per window", r.get("core_s_per_window"), "core s",
-               logs, "", tdate, _note("ncpus per task %s" % r.get("ncpus_per_task"),
-                                      w.get("core_s_per_window") or w.get("ncpus_per_task"),
-                                      nr)),
+        per_window("process_s_per_window", "process seconds per window read (task seconds / "
+                   "rows read)", "s"),
+        per_window("core_s_per_window", "core seconds per window read", "core s"),
+        per_window("process_s_per_window_kept", "process seconds per window kept (task seconds / "
+                   "rows kept: the bank's windows)", "s"),
+        per_window("core_s_per_window_kept", "core seconds per window kept", "core s"),
         GC.row("G6", lab + ": rows read by the counted tasks", r.get("rows_read"), "windows",
-               logs, "", tdate, _note(w.get("rows_read") or nt, nr)),
+               logs, commit, tdate, _note(how, w.get("rows_read"), cn, nr)),
         GC.row("G6", lab + ": seconds of the counted tasks", r.get("task_seconds"), "s",
-               logs, "", tdate, _note(w.get("task_seconds") or nt, nr)),
+               logs, commit, tdate, _note(how, w.get("task_seconds"), cn, nr)),
         GC.row("G6", lab + ": rows written (BANK_RECORD.json counts.rows_kept)",
-               r.get("rows_written"), "windows", r.get("record") or "", "",
-               _day(r.get("record_written")), _note(w.get("rows_written"), nr)),
+               r.get("rows_written"), "windows", r.get("record") or "", commit,
+               _day(r.get("record_written")), _note(w.get("rows_written"), cn, nr)),
         GC.row("G6", lab + ": verification job core hours", v.get("core_h"), "core h",
                v.get("job") or "", "", "", _note("walltime %s s x ncpus %s"
                                                  % (v.get("walltime_s"), v.get("ncpus")),
                                                  vw.get("core_h"), vw.get("walltime_s"),
-                                                 vw.get("ncpus"), vw.get("job"), nr)),
+                                                 vw.get("ncpus"), vw.get("job"),
+                                                 "commit: the job runs SBI's tools/bank_verify.py, "
+                                                 "not the bank plan's code", nr)),
     ]
 
 

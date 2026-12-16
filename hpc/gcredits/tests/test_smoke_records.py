@@ -342,6 +342,33 @@ def build_tree(base):
     done = "[task] already complete for this plan: nothing to do\nTASK %d OK\n"
     read = "[task] read %d, kept %d, dropped by the floor %d (%.1f%% kept), %.0f s\nTASK %d OK\n"
     r1 = T_ROUND1 + 600.0
+    plan_sha, other_sha = "1" * 64, "2" * 64
+
+    def marker(i, read_, kept, started, finished, host, sha=plan_sha):
+        """The completion marker, export_windows/bank_export.py:409-418 (path
+        :248-249 marker_path); its stamps .astimezone().isoformat(
+        timespec="seconds"), :333 and :411."""
+        _write_json(os.path.join(broot, "tasks", "task_%04d.json" % i), {
+            "plan_sha256": sha, "task": "task%d" % i, "task_index": i,
+            "shards": [{"shard": i, "start": 0, "stop": read_, "read": read_, "kept": kept,
+                        "dropped_floor": read_ - kept, "snapped": 0, "file": "shard_%04d.npz" % i,
+                        "sha256": "0" * 64, "json": "shard_%04d.json" % i,
+                        "json_sha256": "0" * 64}],
+            "totals": {"read": read_, "kept": kept, "dropped_floor": read_ - kept, "snapped": 0},
+            "started": started, "finished": finished, "host": host, "python": "3.11.9",
+            "numpy": "1.26.4", "export_version": 3})
+
+    # tasks 0, 1: their markers, and a rerun round's logs without a read line; task 1's
+    # span crosses the end of summer time (02:59:30+02:00 -> 02:01:00+01:00 = 90 s)
+    marker(0, 100, 80, "2026-10-29T12:00:00+01:00", "2026-10-29T12:01:00+01:00", "m0")
+    marker(1, 120, 100, "2026-10-25T02:59:30+02:00", "2026-10-25T02:01:00+01:00", "m1")
+    # task 2: marker 48 s, its log's S 50 s (the plan's loading), the same R
+    marker(2, 100, 90, "2026-10-30T12:05:02+01:00", "2026-10-30T12:05:50+01:00", "m2")
+    # task 3: its log reads 199, the marker 200: noted, the marker stands
+    marker(3, 200, 150, "2026-10-30T12:10:00+01:00", "2026-10-30T12:12:05+01:00", "m3")
+    # task 7: a marker of another plan, not counted
+    marker(7, 999, 999, "2026-10-01T12:00:00+01:00", "2026-10-01T13:00:00+01:00", "m7",
+           other_sha)
     _write(os.path.join(logs, "bank_task_0.log"),
            task_log(0, done % 0, "b0", "2026-10-30T12:00:00+01:00"), r1)
     _write(os.path.join(logs, "bank_task_1.log"),
@@ -349,7 +376,7 @@ def build_tree(base):
     _write(os.path.join(logs, "bank_task_2.log"),
            task_log(2, read % (100, 90, 10, 90.0, 50, 2), "b2", "2026-10-30T12:05:00+01:00"), r1)
     _write(os.path.join(logs, "bank_task_3.log"),
-           task_log(3, read % (200, 150, 50, 75.0, 130, 3), "b3", "2026-10-30T12:10:00+01:00"),
+           task_log(3, read % (199, 150, 49, 75.4, 130, 3), "b3", "2026-10-30T12:10:00+01:00"),
            r1)
     _write(os.path.join(logs, "bank_task_4.log"),                     # round 0's: ignored
            task_log(4, read % (300, 300, 0, 100.0, 200, 4), "b4", "2026-10-29T12:00:00+01:00"),
@@ -357,12 +384,22 @@ def build_tree(base):
     _write(os.path.join(logs, "bank_task_5.log"),
            task_log(5, "FAILED: the plan's shard 7 is missing\n", "b5",
                     "2026-10-30T12:20:00+01:00"), r1)
+    # task 6: no marker, a read line in its newest-round log: counted from the log
+    _write(os.path.join(logs, "bank_task_6.log"),
+           task_log(6, read % (50, 40, 10, 80.0, 30, 6), "b6", "2026-10-30T13:00:00+01:00"), r1)
     _write(os.path.join(logs, "bank_test_0.log"), task_log(0, read % (7, 7, 0, 100.0, 9, 0), "bt",
                                                          "2026-10-28T12:00:00+01:00"))
     _write(os.path.join(logs, "bank_gate.log"), "wrote x/BANK_RECORD.json  sha256 0123\n")
+    # the plan (export_windows/bank_plan.py:376-379: "git" = git_commit(), :104-110)
+    plan_path = os.path.join(home, "repos", "Sbi-extractor", "export_windows", "linddup",
+                             "bank_plan.json")
+    P["bank_plan"] = plan_path
+    _write_json(plan_path, {"plan": "giulia_window_bank", "plan_version": 1,
+                            "created": "2026-10-28T10:00:00+01:00", "git": "f00dbee",
+                            "tasks": [], "n_rows": 1200})
     _write_json(os.path.join(broot, "BANK_RECORD.json"), {       # bank_gate.py:172-195
         "record": "giulia_window_bank", "record_version": 1,
-        "written": "2026-10-31T09:00:00+01:00",
+        "written": "2026-10-31T09:00:00+01:00", "plan": plan_path, "plan_sha256": plan_sha,
         "counts": {"tasks": 6, "shards": 6, "rows_read": 1200, "rows_kept": 1000,
                    "rows_dropped_floor": 200, "kept_share": 0.8333, "bytes": 123},
         "tasks": []})
@@ -671,20 +708,45 @@ def test_known_answer():
         assert s2["mem_gib"] is None and "Unknown Job" in s2["why"]["mem_gib"], s2["why"]
         check_close("g1 mem_gib", _member(second, "linddupcoarse", 1)["mem_gib"], 3.5)
 
-        # G6: tasks 2 and 3 counted; 0, 1 complete; 4 of round 0; 5 failed
+        # G6 (amendment 2, D-295): tasks 0-3 from their markers (0 and 1 under a rerun
+        # round's logs that have no read line), 6 from its log; 4 (only an earlier
+        # round's log), 5 (failed) and 7 (a marker of another plan) not counted
         b = first["bank"]["linddup"]
-        assert (b["n_logs"], b["n_tasks_counted"]) == (6, 2), b
-        assert (b["rows_read"], b["rows_kept"]) == (300, 240), b
-        check_close("bank task_seconds", b["task_seconds"], 180.0)
-        check_close("bank process_s_per_window", b["process_s_per_window"], 180.0 / 300.0)
+        src = dict((x["index"], x["source"]) for x in b["tasks"])
+        assert src == {0: "marker", 1: "marker", 2: "marker", 3: "marker", 4: None, 5: None,
+                       6: "log", 7: None}, src
+        assert (b["n_logs"], b["n_markers"], b["n_from_logs"], b["n_tasks_counted"]) == \
+            (7, 4, 1, 5), b
+        assert (b["rows_read"], b["rows_kept"]) == (570, 460), b
+        secs = dict((x["index"], x["seconds"]) for x in b["tasks"])
+        # task 1 crosses the end of summer time: 90 s, not 90 - 3600
+        check_close("bank task seconds", [secs[0], secs[1], secs[2], secs[3], secs[6]],
+                    [60.0, 90.0, 48.0, 125.0, 30.0])
+        check_close("bank task_seconds", b["task_seconds"], 353.0)
+        check_close("bank process_s_per_window", b["process_s_per_window"], 353.0 / 570.0)
+        check_close("bank process_s_per_window_kept", b["process_s_per_window_kept"],
+                    353.0 / 460.0)
+        t3 = [x for x in b["tasks"] if x["index"] == 3][0]
+        assert t3["rows_read"] == 200 and "199" in t3["why"]["rows_read"], t3
+        t7 = [x for x in b["tasks"] if x["index"] == 7][0]
+        assert t7["rows_read"] is None and "another plan" in t7["why"]["rows_read"], t7
+        assert [x for x in b["tasks"] if x["index"] == 2][0]["why"] == {}, b["tasks"]
+        assert ("5 task(s) counted: 4 from their markers" in b["counting"] and
+                "1 from a newest-round log" in b["counting"] and "3 not counted, among them 1 "
+                "with a marker of another plan, 1 with only an earlier round's log, 1 failed"
+                in b["counting"]), b["counting"]
+        assert b["commit"] == "f00dbee" and "commit" not in b["why"], b["why"]
         assert b["ncpus_per_task"] is None and b["core_s_per_window"] is None, b
-        assert b["rows_written"] == 1000 and b["last_task_started"].startswith("2026-10-30T12:10")
+        assert b["core_s_per_window_kept"] is None, b
+        assert b["rows_written"] == 1000 and b["last_task_started"] == "2026-10-30T13:00:00+01:00"
         v = b["verify"]
         assert (v["job"], v["ncpus"]) == ("405.pbs", 8), v
         check_close("verify core_h", v["core_h"], 1800.0 * 8 / 3600.0)
         b2 = second["bank"]["linddup"]
         assert b2["ncpus_per_task"] == 2, b2
-        check_close("bank core_s_per_window", b2["core_s_per_window"], 0.6 * 2)
+        check_close("bank core_s_per_window (read, kept)",
+                    [b2["core_s_per_window"], b2["core_s_per_window_kept"]],
+                    [2 * 353.0 / 570.0, 2 * 353.0 / 460.0])
 
         # G7
         e1 = _ens(first, "S1:A1")
@@ -741,8 +803,16 @@ def test_known_answer():
         check_close("row G3", rows[q]["value"], 675.0)
         assert rows[q]["item"] == "G3" and rows[q]["unit"] == "s"
         assert "start-up" in rows[q]["note"]
-        q = "bank linddup: process seconds per window (task seconds / rows read)"
-        check_close("row G6", rows[q]["value"], 0.6)
+        q = "bank linddup: process seconds per window read (task seconds / rows read)"
+        check_close("row G6", rows[q]["value"], 353.0 / 570.0)
+        assert rows[q]["commit"] == "f00dbee" and "4 from their markers" in rows[q]["note"], rows[q]
+        assert "1 from a newest-round log" in rows[q]["note"], rows[q]
+        q = ("bank linddup: process seconds per window kept (task seconds / rows kept: the "
+             "bank's windows)")
+        check_close("row G6 kept", rows[q]["value"], 353.0 / 460.0)
+        q = "bank linddup: core seconds per window kept"
+        check_close("row G6 core kept", rows[q]["value"], 2 * 353.0 / 460.0)
+        assert rows["bank linddup: verification job core hours"]["commit"] == ""
         q = ("existing re-detection linddup (n_side 3, 9 electrodes): seconds per simulation "
              "per worker, median over tasks")
         check_close("row G5", rows[q]["value"], 150.0)
@@ -776,19 +846,39 @@ def test_reference():
         check_close("ref gpu", [g["gpu"]["mean_util"], g["gpu"]["median_util"],
                                 g["gpu"]["max_util"], g["gpu"]["max_mem_mib"]],
                     [u.mean(), np.median(u), u.max(), mm.max()])
-        # the bank ratio: the task logs split by hand, the newest round's only
+        # the bank ratios: the markers read with json and datetime.fromisoformat, then
+        # the newest round's logs split by hand for the tasks without a marker
+        broot = t["paths"]["bank_root"]
+        with open(os.path.join(broot, "BANK_RECORD.json")) as fh:
+            plan_sha = json.load(fh)["plan_sha256"]
+        tot_s, tot_r, tot_k, have = 0.0, 0, 0, set()
+        for name in sorted(os.listdir(os.path.join(broot, "tasks"))):
+            with open(os.path.join(broot, "tasks", name)) as fh:
+                mk = json.load(fh)
+            have.add(int(name[len("task_"):-len(".json")]))
+            if mk["plan_sha256"] != plan_sha:
+                continue
+            d0 = datetime.datetime.fromisoformat(mk["started"])
+            d1 = datetime.datetime.fromisoformat(mk["finished"])
+            tot_s += (d1 - d0).total_seconds()
+            tot_r += mk["totals"]["read"]
+            tot_k += mk["totals"]["kept"]
         logs = t["paths"]["bank_logs"]
-        tot_s, tot_r = 0.0, 0
         for name in sorted(os.listdir(logs)):
             p = os.path.join(logs, name)
             if not name.startswith("bank_task_") or os.path.getmtime(p) < T_ROUND1 - 60.0:
+                continue
+            if int(name[len("bank_task_"):-len(".log")]) in have:
                 continue
             for line in open(p):
                 if line.startswith("[task] read "):
                     words = line.replace(",", "").split()
                     tot_r += int(words[2])
+                    tot_k += int(words[4])
                     tot_s += float(words[-2])
-        check_close("ref bank", first["bank"]["linddup"]["process_s_per_window"], tot_s / tot_r)
+        bb = first["bank"]["linddup"]
+        check_close("ref bank", [bb["process_s_per_window"], bb["process_s_per_window_kept"]],
+                    [tot_s / tot_r, tot_s / tot_k])
         # the re-detection seconds: the manifest's mtime less 10:00:00 at UTC+2
         utc = datetime.datetime(2026, 10, 5, 8, 0, 0, tzinfo=datetime.timezone.utc).timestamp()
         for task in first["redetect"]["linddup"]["tasks"]:
@@ -822,7 +912,8 @@ def _quantity_keys(entry):
     return [k for k in entry if k not in ("why", "sources", "job_ids", "jobs", "gpu_by_job",
                                           "windows_by_bank", "seconds_parts", "summary",
                                           "tasks", "wells", "ensembles", "report", "verify",
-                                          "log", "started", "finished", "mtime")]
+                                          "log", "marker", "started", "finished",
+                                          "mtime")]
 
 
 def _every_none_has_a_why(entry, label):
@@ -874,9 +965,13 @@ def test_invariants():
             _every_none_has_a_why(b, "bank")
             for task in b["tasks"]:
                 _every_none_has_a_why(task, "bank task %d" % task["index"])
-            counted = [x for x in b["tasks"] if x["rows_read"] is not None]
+            counted = [x for x in b["tasks"] if x["source"] is not None]
+            assert all(x["rows_read"] is not None for x in counted)
             assert b["rows_read"] == sum(x["rows_read"] for x in counted)
+            assert b["n_tasks_counted"] == len(counted) == b["n_markers"] + b["n_from_logs"]
             check_close("bank ratio x rows", b["process_s_per_window"] * b["rows_read"],
+                        b["task_seconds"])
+            check_close("bank kept ratio x rows", b["process_s_per_window_kept"] * b["rows_kept"],
                         b["task_seconds"])
             assert all(x["rows_kept"] <= x["rows_read"] for x in counted)
             for e in rep["eval"]["linddup"]["ensembles"]:
@@ -926,12 +1021,16 @@ def test_contract():
                     assert tuple(m) == H2.MEMBER_KEYS, (proj, sorted(m))
                     assert isinstance(m["why"], dict) and isinstance(m["sources"], list)
             for proj, b in rep["bank"].items():
-                assert {"tasks", "rows_read", "rows_kept", "task_seconds",
-                        "process_s_per_window", "ncpus_per_task", "core_s_per_window",
-                        "rows_written", "verify", "why", "sources", "job_ids"} <= set(b), b
+                assert {"tasks", "n_markers", "n_tasks_counted", "rows_read", "rows_kept",
+                        "task_seconds", "process_s_per_window", "process_s_per_window_kept",
+                        "ncpus_per_task", "core_s_per_window", "core_s_per_window_kept",
+                        "rows_written", "verify", "commit", "why", "sources",
+                        "job_ids"} <= set(b), b
                 assert {"walltime_s", "ncpus", "core_h", "why"} <= set(b["verify"])
                 for task in b["tasks"]:
-                    assert {"index", "rows_read", "rows_kept", "seconds", "host"} <= set(task)
+                    assert {"index", "rows_read", "rows_kept", "seconds", "host",
+                            "source"} <= set(task), task
+                    assert task["source"] in (None, "marker", "log"), task
             for proj, e in rep["eval"].items():
                 assert {"ensembles", "report", "why", "sources", "job_ids"} <= set(e), e
                 for x in e["ensembles"]:
@@ -1069,7 +1168,8 @@ def test_edge_cases():
             st2["stages"]["sim_bank"]["sub"].pop("array_submitted")
             b = H2.bank_report(t["paths"]["bank_logs"], t["paths"]["bank_root"], st2, "sim_bank",
                                t["cfg"])
-            assert b["n_tasks_counted"] == 3 and b["rows_read"] == 600, b
+            assert b["n_tasks_counted"] == 6 and b["rows_read"] == 570 + 300, b
+            assert [x["source"] for x in b["tasks"] if x["index"] == 4] == ["log"], b["tasks"]
             # the rows of a report with no PBS: 'not recorded' with the reason
             rows = _rows_by_quantity(H2.rows_records(_run_both(t)[0]))
             r = rows["existing best fit linddup (cpu), member seed 1: peak host memory (PBS "
@@ -1080,6 +1180,42 @@ def test_edge_cases():
             m1 = [x for x in H2.members_report(t["paths"]["bf_cpu"], t["state"], "best_fit_A1",
                                                "cpu", t["cfg"], q) if x["seed"] == 1][0]
             assert m1["mem_gib"] is None and "not a record" in m1["why"]["mem_gib"], m1["why"]
+        # the bank's markers and plan (amendment 2): the commit absent or "unknown"; no
+        # BANK_RECORD.json (the markers' plan not checked); a marker without a stamp
+        with _TempTree() as t:
+            P, st = t["paths"], t["state"]
+
+            def bank():
+                return H2.bank_report(P["bank_logs"], P["bank_root"], st, "sim_bank", t["cfg"])
+
+            _write_json(P["bank_plan"], {"git": "unknown"})       # bank_plan.py:109-110
+            b = bank()
+            assert b["commit"] is None and "'unknown'" in b["why"]["commit"], b["why"]
+            rows = _rows_by_quantity(H2.rows_records({"bank": {"linddup": b}}))
+            r = rows["bank linddup: process seconds per window read (task seconds / rows read)"]
+            assert r["commit"] == "" and "commit:" in r["note"], r
+            os.remove(P["bank_plan"])
+            b = bank()
+            assert b["commit"] is None and "absent" in b["why"]["commit"], b["why"]
+            mk = os.path.join(P["bank_root"], "tasks", "task_0002.json")
+            with open(mk) as fh:
+                m2 = json.load(fh)
+            m2.pop("finished")
+            _write_json(mk, m2)
+            b = bank()
+            t2 = [x for x in b["tasks"] if x["index"] == 2][0]
+            assert t2["source"] == "log" and t2["seconds"] == 50.0, t2
+            assert "no seconds" in t2["why"]["source"], t2["why"]
+            m2["finished"] = "2026-10-30T12:05:50"                    # no UTC offset
+            _write_json(mk, m2)
+            t2 = [x for x in bank()["tasks"] if x["index"] == 2][0]
+            assert t2["source"] == "log" and "no UTC offset" in t2["why"]["source"], t2["why"]
+            os.remove(os.path.join(P["bank_root"], "BANK_RECORD.json"))
+            b = bank()
+            assert b["rows_written"] is None and "not checked" in b["why"]["plan_sha256"], b
+            assert [x["source"] for x in b["tasks"] if x["index"] == 7] == ["marker"], b["tasks"]
+            assert b["commit"] is None and "no plan path" in b["why"]["commit"], b["why"]
+            assert b["n_markers"] == 4 and b["n_from_logs"] == 2, b      # 0, 1, 3, 7; 2, 6
         # rows of reports of the wrong type
         assert H2.rows_records({"members": {"linddup": {"a": 1}}, "bank": {"linddup": [1]},
                                 "eval": {"linddup": "x"}, "extract": {"linddupcoarse": 3}})
