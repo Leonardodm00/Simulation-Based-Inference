@@ -408,16 +408,23 @@ def _member_jobs(raw, sub_members, k):
 
 
 def _best_epoch(history):
-    """The `epoch` of the history entry with the least finite val_npe (the
-    state the runner keeps, joint_train.py:368-371,431); first on ties."""
-    best, ep = None, None
+    """(best_epoch, why): the `epoch` field of the history entry with the
+    least finite val_npe (the state the runner keeps, joint_train.py:368-371,
+    431; the first entry on an exact tie). None with a why when no val_npe is
+    finite, or when that entry has no integer epoch field (an integral real
+    number; bools and strings are not), as traces.py _l_sel reads it: the
+    entry's position is never reported in its place (sec. 2; final check F5)."""
+    best, at = None, None
     for i, h in enumerate(history):
-        v = _float((h or {}).get("val_npe")) if isinstance(h, dict) else None
+        v = _float(h.get("val_npe")) if isinstance(h, dict) else None
         if v is not None and (best is None or v < best):
-            best = v
-            e = _int(h.get("epoch"))
-            ep = e if e is not None else i
-    return ep
+            best, at = v, i
+    if at is None:
+        return None, "no finite val_npe in the history"
+    e = _float(history[at].get("epoch"))
+    if e is None or not e.is_integer():
+        return None, "history entry %d has no integer epoch field" % at
+    return int(e), None
 
 
 MEMBER_KEYS = ("seed", "dir", "split_seed", "record", "epochs_run", "best_epoch", "passes",
@@ -492,9 +499,8 @@ def _member(root, k, raw, sub_members, device, cfg, qstat):
             _set_why(why, ("epochs_run", "best_epoch"), "the record has no history list")
         else:
             m["epochs_run"] = len(hist)
-            m["best_epoch"] = _best_epoch(hist)
-            _set_why(why, ("best_epoch",), None if m["best_epoch"] is not None else
-                     "no finite val_npe in the history")
+            m["best_epoch"], w = _best_epoch(hist)
+            _set_why(why, ("best_epoch",), w)
         m["passes"] = _float(obj.get("passes"))
         # the main record has no top-level "epochs": --epochs is in its
         # "config" (vars(args), run_joint_arms.py:1291); the probe's has both

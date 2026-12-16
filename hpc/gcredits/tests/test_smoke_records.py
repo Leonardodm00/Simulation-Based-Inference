@@ -836,6 +836,13 @@ def test_reference():
         ref = sum(j["walltime_s"] for j in st["stages"]["search_A1"]["jobs"]
                   if j["id"] in trials["a" * 32]["jobs"])
         check_close("ref trial A", H2.trial_walltimes(st, "search_A1")["a" * 32]["wall_s"], ref)
+        # best_epoch: traces.members_sigma (block H1, merged) on the same member records
+        import traces as H1                                  # noqa: E402
+        for root in (t["paths"]["bf_cpu"], t["paths"]["bf_gpu"]):
+            ref = H1.members_sigma(root, t["cfg"])
+            mine = H2.members_report(root, st, "x", "cpu", t["cfg"])
+            assert dict(zip(ref["seeds"], ref["best_epoch"])) == dict(
+                (m["seed"], m["best_epoch"]) for m in mine), (ref["best_epoch"], mine)
         # the GPU summary: the csv module and numpy on the file itself
         g = _member(first, "linddupcoarse", 1)
         path = GC.resolve(g["gpu_by_job"][0]["csv"], t["cfg"])
@@ -1122,6 +1129,32 @@ def test_edge_cases():
         m = H2.members_report(bf, None, "best_fit", "cpu")
         assert [x["seed"] for x in m] == [4] and m[0]["record"] is None, m
         assert "unreadable" in m[0]["why"]["record"] and m[0]["wall_s"] is None, m[0]["why"]
+        # final check F5: the best entry (least finite val_npe, the first on an exact
+        # tie) without an integer epoch field gives None plus a why, never its position;
+        # traces.py (block H1, merged) reads the same records alike
+        no_epoch = "history entry %d has no integer epoch field"
+        cases = [([{"val_npe": 2.0}, {"val_npe": 1.0}], None, no_epoch % 1),   # the reproducer
+                 ([{"val_npe": 2.0}, {"epoch": 1, "val_npe": 1.0}], 1, None),
+                 ([{"epoch": 0, "val_npe": 1.0}, {"epoch": 1, "val_npe": 1.0}], 0, None),
+                 ([{"epoch": "1", "val_npe": 1.0}], None, no_epoch % 0),
+                 ([{"epoch": 1.5, "val_npe": 1.0}], None, no_epoch % 0),
+                 ([{"epoch": True, "val_npe": 1.0}], None, no_epoch % 0),
+                 ([{"epoch": 3.0, "val_npe": 1.0}], 3, None),
+                 ([{"epoch": 0, "val_npe": float("nan")}], None,
+                  "no finite val_npe in the history")]
+        f5 = os.path.join(base, "f5")
+        for k, (hist, _want, _text) in enumerate(cases, start=1):
+            _write_json(os.path.join(f5, "member_seed%d" % k, "A1_seed%d.json" % k),
+                        {"history": hist})
+        got = H2.members_report(f5, {}, "b", "cpu")
+        assert [m["seed"] for m in got] == list(range(1, len(cases) + 1)), got
+        for m, (hist, want, text) in zip(got, cases):
+            assert m["best_epoch"] == want and m["why"].get("best_epoch") == text, \
+                (hist, m["best_epoch"], m["why"].get("best_epoch"))
+        import traces as H1                                  # noqa: E402 (block H1, merged)
+        ref = H1.members_sigma(f5)
+        assert dict(zip(ref["seeds"], ref["best_epoch"])) == \
+            dict((m["seed"], m["best_epoch"]) for m in got), (ref["best_epoch"], got)
         ev = os.path.join(base, "ev")
         os.makedirs(os.path.join(ev, "samples"))
         with open(os.path.join(ev, "samples", "x_sample.json"), "w") as fh:
