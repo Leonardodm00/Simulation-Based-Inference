@@ -2,7 +2,7 @@
 
 | Date | Change |
 |---|---|
-| 2026-12-16 | v1. The plan of D-293 as commands. Nothing run on davinci yet. Code: SBI `sci/coarse` 63443d8 (project `linddupn`, `tools/post_fit_chain.py`). |
+| 2026-12-16 | v1. The plan of D-293 as commands. Nothing run on davinci yet. Code: SBI `sci/coarse` 3a2ad19 (project `linddupn`, `tools/post_fit_chain.py`). |
 
 ## What runs
 
@@ -32,7 +32,7 @@ Mechanics: D-297 `[orchestrator]`.
 ## Commands (dvlogin04; one line at a time)
 
 ```bash
-# L0. the checkouts; pass: 63443d8 (or later), then the extractor's head
+# L0. the checkouts; pass: 3a2ad19 (or later), then the extractor's head
 cd /davinci-1/home/ldellamea/SBI_coarse && git pull origin sci/coarse && git log --oneline -1
 cd /davinci-1/home/ldellamea/repos/Sbi-extractor && git pull origin sci/coarse && git log --oneline -1
 
