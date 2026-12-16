@@ -20,11 +20,16 @@ of the gcredits checkout (`runs.checkout`) with MODE=argv, ENV_NAME, REPO,
 ARGV_FILE (<run>/run.argv) and WORKDIR (<run>), log <run>/run.log. REPO is
 the gcredits checkout, except for the seed repeats, whose REPO is the
 checkout of the runner their source names. The runner's --out-dir is the
-run folder itself (H1 reads <run>/*_seed<k>.json).
+run folder itself (H1 reads <run>/*_seed<k>.json). A cpu run from a source
+without --device gets none (the runner's default is cpu; the search's
+runner declares no --device; amendment 2). ENV_NAME: runs.env_gpu (G2, G3),
+runs.env_cpu (the seed repeats), runs.g5.env (G5, required; amendment 2),
+runs.env_extract (G8).
 
 Used by `launch_runs.sh check` (read-only): check_report(cfg) (the
 sources, source_checks; the checkouts' commits; the runs, planned_runs; the
-flags each runner declares, runner_flag_problems) and print_gpu_nodes(text)
+flags each runner declares, runner_flag_problems; the sigma runs' source
+checkout, print_sigma_checkout: information only) and print_gpu_nodes(text)
 (`pbsnodes -a`, parse_pbsnodes).
 
 Pure ASCII, LF only; stdlib + numpy only; Python 3.8 syntax.
@@ -38,6 +43,7 @@ import json
 import os
 import re
 import shlex
+import subprocess
 import sys
 import zipfile
 
@@ -78,12 +84,17 @@ RUNNER_DEFAULT_BUFFER_SHARDS = 0
 OWN_FILES = ("run.argv", "run.json", "run.argv.tmp", "run.json.tmp")
 SUBMIT_MARKER = "run.jobid"
 
+# launch_runs.sh check, the sigma runs' source checkout (amendment 2): the
+# moves of its HEAD since this date are listed; the A1 search ended then
+SIGMA_REFLOG_SINCE = "2026-11-20"
+A1_SEARCH_END = "2026-12-03 03:55"
+
 _SHARED_KEYS = ("gc_root", "runs.checkout")
 _CONFIG_KEYS = {
     "G2": _SHARED_KEYS + ("runs.env_gpu", "runs.bank_glob", "runs.n_target", "runs.g2"),
     "G3": _SHARED_KEYS + ("runs.env_gpu", "runs.bank_glob", "runs.n_target", "runs.g3"),
     "SIGMA": _SHARED_KEYS + ("runs.env_cpu", "runs.sigma"),
-    "G5": _SHARED_KEYS + ("runs.env_cpu", "runs.g5"),
+    "G5": _SHARED_KEYS + ("runs.g5",),
     "G8": _SHARED_KEYS + ("runs.env_extract", "runs.g8"),
 }
 
@@ -300,7 +311,11 @@ def convert_argv(source, out_dir, device, threads, sim_shards=None, seed=None,
 
     Dropped: --resume, --dry-run, --probe-full-loss, --stop-after-epoch V,
     --probe-steps V, --probe-val-rows V (every occurrence). Set: --out-dir,
-    --device, --threads; --sim-shards, --buffer-shards when given; with
+    --threads; --device only when device is cuda or the source already
+    carries --device (a cpu run from a source without it has none: the
+    runner's default is cpu, and the search's runner, SBI sci/pipeline
+    b4584cf, declares no --device; amendment 2); --sim-shards,
+    --buffer-shards when given; with
     `seed`, --seed and --split-seed (split_seed if given, else the source's
     effective split seed: its --split-seed, else its --seed, else the
     runner's default seed 0), so a new seed never redraws the donor split
@@ -333,7 +348,8 @@ def convert_argv(source, out_dir, device, threads, sim_shards=None, seed=None,
     for flag in DROP_VALUED:
         args = drop_flag(args, flag, takes_value=True)
     args = set_flag(args, "--out-dir", str(out_dir))
-    args = set_flag(args, "--device", device)
+    if device == "cuda" or "--device" in args:
+        args = set_flag(args, "--device", device)
     args = set_flag(args, "--threads", int(threads))
     if sim_shards is not None:
         args = set_flag(args, "--sim-shards", str(sim_shards))
@@ -622,6 +638,11 @@ def _first_task(pattern, cfg):
 
 def _g5(cfg, name, run_dir):
     g = _get(cfg, "runs.g5")
+    # the environment ANN's re-detections run in (amendment 2, D-295): required
+    env = g.get("env")
+    if not isinstance(env, str) or not env.strip():
+        raise Refused("g5: the configuration has no runs.g5.env (the environment ANN's "
+                      "re-detections run in, e.g. brian_env; amendment 2)")
     co = _checkout_files(cfg)
     tools = g["tools"]
     script = _need_file(os.path.join(tools, "process_campaign.py"), "g5: process_campaign.py")
@@ -649,7 +670,6 @@ def _g5(cfg, name, run_dir):
     label = ("re-detection of %d iteration(s) of 1 topology of %s, n_side %s, 1 worker"
              % (int(g["limit_iters"]), os.path.basename(task.rstrip("/")),
                 ", ".join(str(int(k)) for k in g["n_side"])))
-    env = _get(cfg, "runs.env_cpu")
     qsub = qsub_line(name, run_dir, g["queue"], g["ncpus"], g.get("ngpus"), g["mem"],
                      g["walltime"], env, co["checkout"], co["device_check"])
     doc = _run_doc(name, run_dir, label, "cpu", g["queue"], g["ncpus"], g.get("ngpus"), g["mem"],
@@ -923,6 +943,101 @@ def source_checks(cfg):
     return out
 
 
+def _git(d, args):
+    """(stdout, None) or (None, why) of `git -C d <args>`; read-only (no
+    optional locks: `git status` then refreshes no index file)."""
+    env = dict(os.environ)
+    env["GIT_OPTIONAL_LOCKS"] = "0"
+    try:
+        p = subprocess.run(["git", "-C", d] + list(args), stdout=subprocess.PIPE,
+                           stderr=subprocess.PIPE, universal_newlines=True, timeout=60, env=env)
+    except (OSError, subprocess.SubprocessError) as exc:
+        return None, "git could not run: %s" % exc
+    if p.returncode != 0:
+        lines = (p.stderr or p.stdout or "").strip().splitlines()
+        return None, "git %s exited %d: %s" % (args[0], p.returncode,
+                                               lines[0][:300] if lines else "no output")
+    return p.stdout, None
+
+
+def checkout_facts(d, since=SIGMA_REFLOG_SINCE):
+    """What `check` prints about a checkout (amendment 2; information only):
+    {"path", "head", "head_date", "subject", "n_changed_hpc", "reflog", "why"}
+    -- HEAD's short sha, commit date and subject; the number of tracked files
+    changed under hpc/ (`git status --porcelain --untracked-files=no --
+    hpc`); the `git reflog --date=iso` entries dated on or after `since`
+    (newest first, as git lists them). A git that fails leaves its fields
+    None and says why."""
+    out = {"path": d, "head": None, "head_date": None, "subject": None, "n_changed_hpc": None,
+           "reflog": None, "why": []}
+    if not d or not os.path.isdir(d):
+        out["why"].append("%s is not a folder" % d)
+        return out
+    text, why = _git(d, ["log", "-1", "--date=iso", "--format=%h%x09%cd%x09%s"])
+    if text is None:
+        out["why"].append("HEAD: %s" % why)
+    else:
+        parts = text.rstrip("\n").split("\t", 2) + ["", "", ""]
+        out["head"], out["head_date"], out["subject"] = parts[0], parts[1], parts[2]
+    text, why = _git(d, ["status", "--porcelain", "--untracked-files=no", "--", "hpc"])
+    if text is None:
+        out["why"].append("status: %s" % why)
+    else:
+        out["n_changed_hpc"] = len([ln for ln in text.splitlines() if ln.strip()])
+    text, why = _git(d, ["reflog", "--date=iso"])
+    if text is None:
+        out["why"].append("reflog: %s" % why)
+    else:
+        kept = []
+        for line in text.splitlines():
+            m = re.search(r"@\{(\d{4}-\d{2}-\d{2})[^}]*\}", line)
+            if m and m.group(1) >= since:
+                kept.append(line.rstrip())
+        out["reflog"] = kept
+    return out
+
+
+def sigma_checkout(cfg):
+    """(checkout, runner, ledger record) of the sigma runs' source (the
+    runner its ledger record's argv names); Refused when it cannot be
+    named."""
+    src, argv = _ledger_argv(_get(cfg, "runs.sigma.source_record_glob"), cfg)
+    try:
+        runner, checkout = _source_checkout(argv)
+    except ValueError as exc:
+        raise Refused("%s (%s)" % (exc, src))
+    return checkout, runner, src
+
+
+def print_sigma_checkout(cfg):
+    """Print the sigma runs' source checkout facts (information; fails
+    nothing, raises nothing for a missing source or a failing git)."""
+    print("sigma runs' source checkout (information; it fails nothing):")
+    try:
+        checkout, runner, src = sigma_checkout(cfg)
+    except Refused as exc:
+        print("  not known: %s" % exc)
+        return None
+    f = checkout_facts(checkout)
+    print("  checkout   : %s" % checkout)
+    print("  runner     : %s (named by %s)" % (runner, src))
+    print("  HEAD       : %s" % ("%s %s %s" % (f["head"], f["head_date"], f["subject"])
+                                 if f["head"] else "not known"))
+    print("  changed    : %s" % ("%d tracked file(s) under hpc/ (git status --porcelain "
+                                 "--untracked-files=no -- hpc)" % f["n_changed_hpc"]
+                                 if f["n_changed_hpc"] is not None else "not known"))
+    if f["reflog"] is None:
+        print("  HEAD moves : not known")
+    else:
+        print("  HEAD moves since %s (git reflog --date=iso, newest first; the A1 search ended "
+              "%s): %d" % (SIGMA_REFLOG_SINCE, A1_SEARCH_END, len(f["reflog"])))
+        for line in f["reflog"]:
+            print("    %s" % line)
+    for w in f["why"]:
+        print("  git        : %s" % w)
+    return f
+
+
 def runner_undefined_flags(runner, args):
     """The --flags of `args` that the runner's source never declares
     (`add_argument("--x"`); [] when every one is declared. None when the
@@ -1006,7 +1121,7 @@ def check_report(cfg):
     problems = []
     print("sources:")
     for what, path, ok in source_checks(cfg):
-        print("  %-34s %-8s %s" % (what, "ok" if ok else "MISSING", path))
+        print("  %-36s %-8s %s" % (what, "ok" if ok else "MISSING", path))
         if not ok:
             problems.append("%s missing (%s)" % (what, path))
     planned = []
@@ -1026,11 +1141,12 @@ def check_report(cfg):
             continue
         seen.add(d)
         c = GC.git_commit(d) if os.path.isdir(d) else ""
-        print("  %-34s %-10s %s" % (what, c or "no git", d))
+        print("  %-36s %-10s %s" % (what, c or "no git", d))
     print("runs: %d computed" % len(planned))
     for p in runner_flag_problems(planned):
         print("  FLAGS: %s" % p)
         problems.append(p)
+    print_sigma_checkout(cfg)
     return problems
 
 

@@ -27,11 +27,16 @@ What is read, per run folder (the formats of their writers):
 - for G8, the extraction's own fragment `<run>/out/traces_meta.json`
   (run_channel_subset_extraction.py): T_rec, n_present, extractor_commit.
 
-u_N = wall_h / (passes * N) and u_train = wall_h / (passes * n_train)
-(G2), in GPU-h per window per pass on one GPU: wall_h is the timed runner's
-total_s / 3600, passes the runner record's `passes`, N the subset's windows
-(run.json), n_train the record's; both divide by the whole set's size, as
-v8's u does.
+Per pass made (amendment 3, D-296), for every training run (kinds trial
+and member): passes_run = epochs_run * passes / epochs (epochs_run =
+len(history), passes the record's `passes`, epochs its top-level `epochs`,
+else config.epochs) -- fewer than `passes` when the run stopped early --
+and wall_per_pass_s = total_s / passes_run (the timed runner's total).
+u_N = wall_h / (passes_run * N) and u_train = wall_h / (passes_run *
+n_train) (G2), in GPU-h per window per pass on one GPU: wall_h is total_s /
+3600, N the subset's windows (run.json), n_train the record's; both divide
+by the whole set's size, as v8's u does. Each is None, with a why, when an
+input is missing or a divisor is 0.
 
 Pure ASCII, LF only; stdlib + numpy only; Python 3.8 syntax.
 """
@@ -212,6 +217,53 @@ def measure_facts(path, cfg=None):
     return out
 
 
+# ---------------------------------------------------------- per pass made ---
+
+def per_pass(run, timing, record, why):
+    """The derived quantities of a training run (sec. 4 K, amendments 2 and
+    3): wall_h; passes_run = epochs_run * passes / epochs; wall_per_pass_s
+    = total_s / passes_run; for G2 u_N = wall_h / (passes_run * N) and
+    u_train = wall_h / (passes_run * n_train). A quantity whose input is
+    missing, or whose divisor is 0, is None and `why` (a dict) says so."""
+    t, r = timing or {}, record or {}
+    total = _num(t.get("total_s"))
+    passes, epochs = _num(r.get("passes")), _num(r.get("epochs"))
+    epochs_run = r.get("epochs_run") if record else None
+    d = {"wall_h": _ratio(total, 3600.0), "passes": passes, "epochs": r.get("epochs"),
+         "epochs_run": epochs_run, "N": run.get("N"), "n_train": r.get("n_train"),
+         "passes_run": None, "wall_per_pass_s": None}
+    if record is None:
+        why["passes_run"] = "no runner record"
+    elif passes is None:
+        why["passes_run"] = "the runner record has no passes (%r)" % (r.get("passes"),)
+    elif not epochs:
+        why["passes_run"] = "the runner record's epochs is %r" % (r.get("epochs"),)
+    else:
+        d["passes_run"] = epochs_run * passes / epochs
+    if d["passes_run"] is None:
+        why["wall_per_pass_s"] = "passes_run is not known"
+    elif total is None:
+        why["wall_per_pass_s"] = "no total_s (the timing JSON)"
+    elif d["passes_run"] == 0.0:
+        why["wall_per_pass_s"] = "passes_run is 0 (no epoch in the history)"
+    else:
+        d["wall_per_pass_s"] = total / d["passes_run"]
+    if run.get("item") == "G2":
+        for key, size, what in (("u_N", _num(run.get("N")), "N (run.json)"),
+                                ("u_train", _num(r.get("n_train")), "n_train (the record)")):
+            missing = [n for n, v in (("wall_h", d["wall_h"]), ("passes_run", d["passes_run"]),
+                                      (what, size)) if v is None]
+            if missing:
+                why[key] = "%s not known" % ", ".join(missing)
+                d[key] = None
+            elif d["passes_run"] * size == 0.0:
+                why[key] = "passes_run x %s is 0" % what
+                d[key] = None
+            else:
+                d[key] = d["wall_h"] / (d["passes_run"] * size)
+    return d
+
+
 # -------------------------------------------------------------- one run ---
 
 def _order(name):
@@ -314,17 +366,8 @@ def summarise_run(run_dir, cfg=None, qstat=None):
     if qstat is not None:
         s["qstat"] = dict((j, GC.qstat_usage(qstat.get(j))) for j in s["job_ids"])
 
-    # G2: u_N and u_train (sec. 4 K); the derived ratios of a training run
-    t, r = s["timing"] or {}, s["record"] or {}
-    wall_h = _ratio(t.get("total_s"), 3600.0)
-    passes = _num(r.get("passes"))
-    d = {"wall_h": wall_h, "passes": passes, "N": run.get("N"), "n_train": r.get("n_train")}
-    if run.get("item") == "G2":
-        d["u_N"] = _ratio(wall_h, passes * run["N"]) if passes is not None and _num(
-            run.get("N")) else None
-        d["u_train"] = _ratio(wall_h, passes * r["n_train"]) if passes is not None and _num(
-            r.get("n_train")) else None
-    s["derived"] = d
+    if run.get("kind") in ("trial", "member"):
+        s["derived"] = per_pass(run, s["timing"], s["record"], s["why"])
     return s
 
 
@@ -428,19 +471,33 @@ def _training_rows(item, name, s):
         GC.row(item, "%s: best epoch (smallest val_npe; 0-based)" % pre, r.get("best_epoch"), "",
                rp, c, r.get("date", day), rn),
     ]
+    # per pass made (amendment 3, D-296); the early stop is information
+    made = "%s of %s epochs run, %s passes requested" % (d.get("epochs_run"), d.get("epochs"),
+                                                         d.get("passes"))
+    if (d.get("epochs_run") is not None and _num(d.get("epochs")) is not None
+            and d["epochs_run"] < d["epochs"]):
+        made += "; stopped early (no better selection score for `patience` epochs)"
+    asks = {"passes": "", "wall": ""}
+    if item == "G3":
+        asks = {"passes": " -- the handoff's passes before early stopping",
+                "wall": " -- the handoff's wall time per pass"}
+    rows += [
+        GC.row(item, "%s: passes run (epochs_run x passes / epochs)%s" % (pre, asks["passes"]),
+               d.get("passes_run"), "passes", rp, c, r.get("date", day),
+               why.get("passes_run") or made),
+        GC.row(item, "%s: wall per pass (the timed runner's total / passes run)%s"
+               % (pre, asks["wall"]), d.get("wall_per_pass_s"), "s", tp, c, day,
+               why.get("wall_per_pass_s") or tn or made),
+    ]
     if item == "G2":
-        why_u = tn or rn
-        if not why_u and r.get("epochs_run") is not None and r.get("epochs") is not None \
-                and r["epochs_run"] < r["epochs"]:
-            why_u = "the run stopped after %s of %s epochs" % (r["epochs_run"], r["epochs"])
         rows += [
-            GC.row(item, "%s: u_N = wall_h / (passes x N)" % pre, d.get("u_N"), U_UNIT, tp, c, day,
-                   why_u or "N = %s windows (the whole subset), passes %s, one GPU"
-                   % (d.get("N"), d.get("passes"))),
-            GC.row(item, "%s: u_train = wall_h / (passes x n_train)" % pre, d.get("u_train"),
+            GC.row(item, "%s: u_N = wall_h / (passes_run x N)" % pre, d.get("u_N"), U_UNIT, tp, c,
+                   day, why.get("u_N") or tn or "N = %s windows (the whole subset), passes run "
+                   "%s (%s), one GPU" % (d.get("N"), d.get("passes_run"), made)),
+            GC.row(item, "%s: u_train = wall_h / (passes_run x n_train)" % pre, d.get("u_train"),
                    U_UNIT, tp, c, day,
-                   why_u or "n_train = %s windows, passes %s, one GPU"
-                   % (d.get("n_train"), d.get("passes"))),
+                   why.get("u_train") or tn or "n_train = %s windows, passes run %s (%s), one GPU"
+                   % (d.get("n_train"), d.get("passes_run"), made)),
         ]
     return rows + _qstat_rows(item, s, pre)
 

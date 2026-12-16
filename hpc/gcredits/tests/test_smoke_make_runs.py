@@ -36,9 +36,23 @@ Checks, from the strongest oracle to the weakest
     test_edge_cases     refusals (subset, argv, `[to verify`, --only);
                         launch_runs.sh submit (DRYRUN=1, the fake qsub, a
                         second submission, a failing qsub) and check
-                        (CHECK OK; CHECK FAILED for a missing source and for
-                        a runner that declares no --device); gc_measure.py on
-                        failing commands; runs_summary on missing files
+                        (CHECK OK; CHECK FAILED for a missing source);
+                        gc_measure.py on failing commands; runs_summary on
+                        missing files
+    test_amendment2_device_and_g5_env
+                        --device only for cuda or a source that carries it;
+                        a sigma job on a runner without --device; G5 in
+                        runs.g5.env, the key required
+    test_amendment2_check_sigma_checkout
+                        check prints the sigma source checkout's HEAD, its
+                        changes under hpc/ and its HEAD moves since
+                        2026-11-20 (a git repository built in the tree),
+                        as information; nothing written there
+    test_amendment3_per_pass
+                        passes_run, wall per pass and u over passes run: an
+                        early stop (G2 cut record, G3 by patience) and a run
+                        of all its epochs (passes_run == passes); None with
+                        a why for a missing input
 
 Run
     python3 hpc/gcredits/tests/test_smoke_make_runs.py
@@ -358,8 +372,19 @@ def main():
     n_train = 100
     steps = (int(math.ceil(a.passes / a.epochs * n_train / float(a.b_sim)))
              if a.passes is not None else a.steps_per_epoch)
-    hist = [{"epoch": e, "npe": 0.0, "val_npe": (float("nan") if e == 5 else 1.0 - 0.01 * e)}
-            for e in range(a.epochs)]
+    # joint_train.train_joint's rule (stage2/joint_train.py lines 236,
+    # 366-369, 394, 419-423): the best score starts at inf and improves by
+    # more than 1e-6; after an epoch's record, stop when epoch - best_epoch
+    # >= patience. This score falls to epoch 19 and rises after it, so a
+    # patience below the epochs left stops the run early.
+    hist, best, best_e = [], float("inf"), -1
+    for e in range(a.epochs):
+        v = float("nan") if e == 5 else (1.0 - 0.01 * e if e <= 19 else 0.81 + 0.01 * (e - 19))
+        hist.append({"epoch": e, "npe": 0.0, "val_npe": v})
+        if v < best - 1e-6:
+            best, best_e = v, e
+        if a.patience > 0 and e - best_e >= a.patience:
+            break
     rec = {"arm": a.arm, "seed": a.seed, "split_seed": split, "passes": a.passes,
            "n_train": n_train, "n_sel": 12, "n_report": 8, "steps_per_epoch_effective": steps,
            "L": -1.5, "threads": a.threads,
@@ -526,7 +551,7 @@ def fake_runner_source(device_flag=True):
 class Tree(object):
     """A fake davinci tree in a temp dir (see the module docstring)."""
 
-    def __init__(self, search_runner_device=True, edit=None):
+    def __init__(self, search_runner_device=True, edit=None, search_runner_text=None):
         self.tmp = tempfile.mkdtemp(prefix="gck_")
         self.home = os.path.join(self.tmp, "home")
         self.bin = os.path.join(self.tmp, "bin")
@@ -560,7 +585,8 @@ class Tree(object):
         # the search's checkout: the runner the ledger record names
         self.search_checkout = os.path.join(self.home, "SBI")
         self.search_runner = os.path.join(self.search_checkout, MR.RUNNER_REL)
-        _write(self.search_runner, fake_runner_source(search_runner_device), rx)
+        _write(self.search_runner, search_runner_text or fake_runner_source(search_runner_device),
+               rx)
         os.makedirs(os.path.join(self.search_checkout, "hpc", "pipeline", "jobs"))
         os.symlink(str(ACTIVATE_ENV), os.path.join(self.search_checkout, "hpc", "pipeline",
                                                    "jobs", "activate_env.sh"))
@@ -630,6 +656,8 @@ class Tree(object):
         e["GC_CONFIG"] = self.cfg_path
         e["GC_PYTHON"] = sys.executable
         e["FAKE_QSUB_LOG"] = self.qsub_log
+        e["GIT_CONFIG_NOSYSTEM"] = "1"
+        e["GIT_CEILING_DIRECTORIES"] = os.path.dirname(self.tmp)
         e.update(extra)
         return e
 
@@ -943,8 +971,10 @@ def test_invariants():
                 continue
             for flag in DROP_VALUED + DROP_BOOLEAN:
                 assert flag not in args, (doc["name"], flag)
-            for flag in ("--out-dir", "--device", "--threads", "--seed"):
+            for flag in ("--out-dir", "--threads", "--seed"):
                 assert args.count(flag) == 1, (doc["name"], flag)
+            # --device only on a cuda run: the fake sources carry none (amendment 2)
+            assert args.count("--device") == (1 if doc["device"] == "cuda" else 0), doc["name"]
             assert MR.flag_value(args, "--out-dir") == t.run_dir(doc["name"]), doc["name"]
     finally:
         t.close()
@@ -978,7 +1008,7 @@ def test_contract():
             "g2_c48": ("G2", "trial", "cuda", "gpu", 48, 1, "120gb", "08:00:00", "sbi_gpu"),
             "g2_c12_mem": ("G2", "trial", "cuda", "gpu", 12, 1, "120gb", "08:00:00", "sbi_gpu"),
             "g3_c12": ("G3", "member", "cuda", "gpu", 12, 1, "120gb", "24:00:00", "sbi_gpu"),
-            "g5": ("G5", "redetect", "cpu", "cpu", 1, None, "16gb", "06:00:00", "sbi_env"),
+            "g5": ("G5", "redetect", "cpu", "cpu", 1, None, "16gb", "06:00:00", "brian_env"),
             "g8_hd": ("G8", "extract", "cpu", "cpu", 1, None, "32gb", "06:00:00", "sbi_export"),
         }
         for k in range(1, 6):
@@ -1038,10 +1068,12 @@ def test_contract():
             sa = fh.read().splitlines()
         assert sa[:2] == ["python3", t.search_runner], sa[:2]
         assert MR.flag_value(sa, "--sim-shards") == t.bank_glob          # its own bank
+        assert "--device" not in sa, sa                       # cpu, the source has none
         g2a = open(g2["argv_file"]).read().splitlines()
         assert g2a[:6] == ["python3", os.path.join(t.checkout, MR.TIMED_RUN_REL), "--timing-json",
                            g2["timing_json"], "--", t.runner], g2a[:6]
         assert MR.flag_value(g2a, "--sim-shards") == os.path.join(sub, "shard_*.npz")
+        assert g2a.count("--device") == 1 and MR.flag_value(g2a, "--device") == "cuda"
         # G5: one job, the five commands through gc_measure.py
         g5 = t.run_json("g5")
         assert g5["source"] == t.task and g5["repo"] == t.tools
@@ -1297,16 +1329,6 @@ def test_edge_cases():
         assert "g2 source argv" in proc.stdout, proc.stdout
     finally:
         t.close()
-    # a search runner that declares no --device (sci/pipeline b4584cf): the
-    # sigma runs' commands would stop at argparse; check says so
-    t = Tree(search_runner_device=False)
-    try:
-        proc = t.launcher("check")
-        assert proc.returncode == 1, proc.stdout
-        assert re.search(r"sigma_seed1: the runner \S+ declares no --device", proc.stdout), \
-            proc.stdout
-    finally:
-        t.close()
 
     # --- gc_measure.py on failing commands; the tail; the stdout passed through
     tmp = tempfile.mkdtemp(prefix="gck_")
@@ -1367,6 +1389,227 @@ def test_edge_cases():
         assert s["status"] == "no readable run.json" and "run_json" in s["why"], s
     finally:
         t.close()
+
+
+def make_git_checkout(path):
+    """The search's checkout made a small git repository (the files the tree
+    put there): an initial commit dated 2026-11-10, a second dated
+    2026-12-01, a branch checkout on 2026-12-05 (the reflog entries carry
+    GIT_COMMITTER_DATE); then one tracked file changed under hpc/, one
+    untracked file under hpc/ and one tracked file changed outside hpc/ (the
+    last two not counted). Returns HEAD's short sha."""
+    def git(*args, **kw):
+        env = dict(os.environ, GIT_CONFIG_NOSYSTEM="1")
+        if kw.get("date"):
+            env.update(GIT_AUTHOR_DATE=kw["date"], GIT_COMMITTER_DATE=kw["date"])
+        return subprocess.run(["git", "-c", "user.name=test", "-c", "user.email=test@example.invalid",
+                               "-c", "commit.gpgsign=false", "-c", "init.defaultBranch=master",
+                               "-C", path] + list(args), env=env, check=True,
+                              stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                              universal_newlines=True).stdout
+    _write(os.path.join(path, "hpc", "README.txt"), "the search's code\n")
+    _write(os.path.join(path, "notes.txt"), "notes\n")
+    git("init", "-q")
+    git("add", "-A")
+    git("commit", "-q", "-m", "first", date="2026-11-10T10:00:00+01:00")
+    _write(os.path.join(path, "hpc", "README.txt"), "the search's code, v2\n")
+    git("commit", "-q", "-am", "second", date="2026-12-01T09:30:00+01:00")
+    git("checkout", "-q", "-b", "other", date="2026-12-05T08:00:00+01:00")
+    _write(os.path.join(path, "hpc", "README.txt"), "edited after the search\n")
+    _write(os.path.join(path, "hpc", "untracked.txt"), "x\n")
+    _write(os.path.join(path, "notes.txt"), "edited\n")
+    return git("rev-parse", "--short", "HEAD").strip()
+
+
+def test_amendment2_device_and_g5_env():
+    # --device: only for cuda, or when the source carries it (amendment 2)
+    p = runner_parser()
+    py, runner, bank = "/e/bin/python", "/h/SBI/hpc/joint/stage3/run_joint_arms.py", "/b/*.npz"
+    led = ledger_argv(py, runner, bank, "/t/S-A1/runs/" + TRIAL_ID)
+    assert "--device" not in led
+    out = MR.convert_argv(led, out_dir="/gc/runs/sigma_seed1", device="cpu", threads=48, seed=1)
+    assert "--device" not in out, out
+    assert vars(p.parse_args(MR.runner_part(out)[1]))["device"] == "cpu"   # the runner's default
+    out = MR.convert_argv(led, out_dir="/gc/runs/x", device="cuda", threads=12)
+    assert out.count("--device") == 1 and MR.flag_value(out, "--device") == "cuda", out
+    # a GPU best fit's member argv ends with --device cuda (best_fit.py
+    # _runner_extra, lines 490-499); converted for cpu it says cpu, once
+    gpu = member_argv(py, runner, bank, "/r/best/member_seed1") + ["--device", "cuda"]
+    out = MR.convert_argv(gpu, out_dir="/gc/runs/y", device="cpu", threads=8)
+    assert out.count("--device") == 1 and MR.flag_value(out, "--device") == "cpu", out
+    assert vars(p.parse_args(MR.runner_part(out)[1]))["device"] == "cpu"
+    # the search's runner declares no --device (sci/pipeline b4584cf): check
+    # is OK, and a sigma job runs on it (through device_check.pbs)
+    t = Tree(search_runner_device=False)
+    try:
+        proc = t.launcher("check")
+        _assert_ok(proc, "check, a search runner without --device")
+        assert _last_line(proc) == "CHECK OK", proc.stdout
+        _assert_ok(t.make_runs("plan", "--only", "sigma_seed2"), "plan sigma_seed2")
+        with open(t.run_json("sigma_seed2")["argv_file"]) as fh:
+            assert "--device" not in fh.read().splitlines()
+        rc, log = t.emulate_pbs("sigma_seed2", "6002.fakepbs")
+        assert rc == 0, open(log).read()[-2000:]
+        assert os.path.isfile(os.path.join(t.run_dir("sigma_seed2"), "A1_split0_seed2.json"))
+    finally:
+        t.close()
+    # the flag guard still names a flag a runner does not declare
+    t = Tree(search_runner_text=fake_runner_source(True).replace('"--threads"',
+                                                                 '"--no-threads-flag"'))
+    try:
+        proc = t.launcher("check")
+        assert proc.returncode == 1 and _last_line(proc).startswith("CHECK FAILED"), proc.stdout
+        assert re.search(r"sigma_seed1: the runner \S+ declares no --threads", proc.stdout), \
+            proc.stdout
+    finally:
+        t.close()
+    # G5 runs in runs.g5.env (brian_env in the configuration, D-295)
+    t = Tree()
+    try:
+        _assert_ok(t.make_runs("plan", "--only", "g5"), "plan g5")
+        g5 = t.run_json("g5")
+        assert g5["env"] == "brian_env" == t.cfg["runs"]["g5"]["env"], g5["env"]
+        assert g5["qsub"][g5["qsub"].index("-v") + 1].startswith(
+            "MODE=argv,ENV_NAME=brian_env,"), g5["qsub"]
+    finally:
+        t.close()
+
+    def no_env(cfg):
+        del cfg["runs"]["g5"]["env"]
+    t = Tree(edit=no_env)
+    try:
+        proc = t.make_runs("plan")
+        assert proc.returncode == 2 and "runs.g5.env" in proc.stdout, proc.stdout
+        assert not os.path.exists(os.path.join(t.gc_root, "runs")), "a refused plan wrote runs"
+        _assert_ok(t.make_runs("plan", "--only", "g2_c12", "g8_hd"), "plan without g5")
+    finally:
+        t.close()
+
+
+def test_amendment2_check_sigma_checkout():
+    t = Tree()
+    try:
+        head = make_git_checkout(t.search_checkout)
+        before = listing(t.search_checkout)
+        proc = t.launcher("check")
+        _assert_ok(proc, "check, a git search checkout")
+        assert _last_line(proc) == "CHECK OK", proc.stdout
+        sec = proc.stdout[proc.stdout.index("sigma runs' source checkout"):]
+        assert "checkout   : %s\n" % t.search_checkout in sec, sec
+        assert "HEAD       : %s 2026-12-01 09:30:00 +0100 second\n" % head in sec, sec
+        assert "changed    : 1 tracked file(s) under hpc/" in sec, sec
+        assert re.search(r"HEAD moves since 2026-11-20 \(git reflog --date=iso, newest first; "
+                         r"the A1 search ended 2026-12-03 03:55\): 2\n", sec), sec
+        lines = [ln.strip() for ln in sec.splitlines()]
+        moves = [ln for ln in lines if "HEAD@{" in ln]
+        assert [m.split(" ", 1)[1] for m in moves] == [
+            "HEAD@{2026-12-05 08:00:00 +0100}: checkout: moving from master to other",
+            "HEAD@{2026-12-01 09:30:00 +0100}: commit: second"], moves
+        assert "2026-11-10" not in sec, sec
+        assert listing(t.search_checkout) == before, "check wrote into the search's checkout"
+    finally:
+        t.close()
+    # not a git checkout: said, and nothing fails; a source not found: said
+    t = Tree()
+    old = os.environ.get("GIT_CEILING_DIRECTORIES")
+    try:
+        proc = t.launcher("check")
+        _assert_ok(proc, "check, a search checkout that is not a git checkout")
+        assert _last_line(proc) == "CHECK OK", proc.stdout
+        sec = proc.stdout[proc.stdout.index("sigma runs' source checkout"):]
+        assert "HEAD       : not known" in sec and "git        : HEAD: git log exited" in sec, sec
+        os.environ["GIT_CEILING_DIRECTORIES"] = os.path.dirname(t.tmp)
+        f = MR.checkout_facts(t.search_checkout)
+        assert f["head"] is None and f["n_changed_hpc"] is None and f["reflog"] is None, f
+        assert len(f["why"]) == 3, f["why"]
+        os.remove(t.ledger)
+        proc = t.launcher("check")
+        assert proc.returncode == 1, proc.stdout          # the ledger record is a source
+        assert re.search(r"^  not known: 0 ledger record\(s\) match", proc.stdout, re.M), proc.stdout
+    finally:
+        if old is None:
+            os.environ.pop("GIT_CEILING_DIRECTORIES", None)
+        else:
+            os.environ["GIT_CEILING_DIRECTORIES"] = old
+        t.close()
+
+
+def test_amendment3_per_pass():
+    t, _jobs = _executed_tree()
+    try:
+        # a record with epochs_run < epochs for a G2 run: g2_c12_mem's own
+        # record cut to the first 15 of its 20 epochs (an early stop)
+        rp = os.path.join(t.run_dir("g2_c12_mem"), "A1_seed0.json")
+        with open(rp) as fh:
+            rec = json.load(fh)
+        rec["history"] = rec["history"][:15]
+        with open(rp, "w") as fh:
+            json.dump(rec, fh)
+        S = dict((s["name"], s) for s in RS.summarise(t.gc_root, t.cfg, None))
+        # every epoch run (G2, patience 99): passes_run == passes
+        d = S["g2_c12"]["derived"]
+        assert d["epochs_run"] == d["epochs"] == 20 and d["passes_run"] == d["passes"] == 6.0, d
+        check_close("g2 wall per pass", d["wall_per_pass_s"], 7200.0 / 6.0)
+        check_close("g2 u_N", d["u_N"], 2.0 / (6.0 * 120))
+        check_close("g2 u_train", d["u_train"], 2.0 / (6.0 * 100))
+        # the early stop: 15 of 20 epochs of 6.0 passes = 4.5 passes made
+        d = S["g2_c12_mem"]["derived"]
+        check_close("passes_run", d["passes_run"], 15 * 6.0 / 20)
+        check_close("wall per pass", d["wall_per_pass_s"], 7200.0 / 4.5)
+        check_close("u_N, early stop", d["u_N"], 2.0 / (4.5 * 120))
+        check_close("u_train, early stop", d["u_train"], 2.0 / (4.5 * 100))
+        # G3, stopped by the runner double's patience rule (patience 10):
+        # best at epoch 19, stop after epoch 29: 30 of 40 epochs of 40 passes
+        d = S["g3_c12"]["derived"]
+        assert (d["epochs_run"], d["epochs"], d["passes"]) == (30, 40, 40.0), d
+        check_close("g3 passes_run", d["passes_run"], 30.0)
+        check_close("g3 wall per pass", d["wall_per_pass_s"], 7200.0 / 30.0)
+        assert "u_N" not in d and "u_train" not in d, d                  # u is G2's
+        rows = RS.rows_runs(list(S.values()))
+        g3 = [r for r in rows if r["item"] == "G3"]
+        pr = [r for r in g3 if "passes run (epochs_run x passes / epochs)" in r["quantity"]]
+        assert len(pr) == 1 and "passes before early stopping" in pr[0]["quantity"], pr
+        assert pr[0]["unit"] == "passes", pr
+        check_close("g3 passes row", pr[0]["value"], 30.0)
+        assert "30 of 40 epochs run, 40.0 passes requested; stopped early" in pr[0]["note"], pr
+        wp = [r for r in g3 if "wall per pass (the timed runner's total / passes run)"
+              in r["quantity"]]
+        assert len(wp) == 1 and "wall time per pass" in wp[0]["quantity"], wp
+        assert wp[0]["unit"] == "s", wp
+        check_close("g3 wall per pass row", wp[0]["value"], 240.0)
+        mem = [r for r in rows if r["item"] == "G2" and r["quantity"].startswith("g2_c12_mem (")]
+        u = [r for r in mem if "u_N = wall_h / (passes_run x N)" in r["quantity"]]
+        assert len(u) == 1 and "stopped early" in u[0]["note"], u
+        check_close("u_N row", u[0]["value"], 2.0 / (4.5 * 120))
+        full = [r for r in rows if r["item"] == "G2" and r["quantity"].startswith("g2_c12 (")
+                and "passes run (epochs_run x passes / epochs)" in r["quantity"]]
+        assert len(full) == 1 and full[0]["value"] == 6.0, full
+        assert "stopped early" not in full[0]["note"], full
+        assert "passes before" not in full[0]["quantity"], full       # G3's wording only
+    finally:
+        t.close()
+    # a missing input, or a divisor 0: None with a why, never an exception
+    run = {"item": "G2", "kind": "trial", "N": 120}
+    rec = {"passes": 6.0, "epochs": 20, "epochs_run": 20, "n_train": 100}
+    every = ("passes_run", "wall_per_pass_s", "u_N", "u_train")
+    for label, timing, record, nones in (
+            ("no record", {"total_s": 3600.0}, None, every),
+            ("no passes", {"total_s": 3600.0}, dict(rec, passes=None), every),
+            ("epochs 0", {"total_s": 3600.0}, dict(rec, epochs=0), every),
+            ("no epochs", {"total_s": 3600.0}, dict(rec, epochs=None), every),
+            ("no timing", None, rec, ("wall_per_pass_s", "u_N", "u_train")),
+            ("no epoch run", {"total_s": 3600.0}, dict(rec, epochs_run=0),
+             ("wall_per_pass_s", "u_N", "u_train"))):
+        why = {}
+        d = RS.per_pass(run, timing, record, why)
+        for k in nones:
+            assert d[k] is None and why.get(k), (label, k, d, why)
+    why = {}
+    d = RS.per_pass(run, {"total_s": 3600.0}, dict(rec, epochs_run=0), why)
+    assert d["passes_run"] == 0.0 and "passes_run" not in why, (d, why)
+    why = {}
+    d = RS.per_pass(dict(run, N=None), {"total_s": 3600.0}, rec, why)
+    assert d["u_N"] is None and "N (run.json)" in why["u_N"] and d["u_train"] is not None, why
 
 
 # ---------------------------------------------------------------- runner ---

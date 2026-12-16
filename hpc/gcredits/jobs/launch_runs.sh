@@ -18,8 +18,12 @@
 #         "list queue <q>" for gpu, intel and cpu, when allowed), the sources
 #         of the configuration, the checkouts' commits, the runs as
 #         make_runs.py would write them (nothing written) and whether each
-#         runner declares every flag of its command. Last line `CHECK OK` or
-#         `CHECK FAILED: <what>`.
+#         runner declares every flag of its command; and, as information that
+#         fails nothing, the sigma runs' source checkout: its HEAD (short sha,
+#         commit date, subject), the tracked files changed under its hpc/ and
+#         the moves of its HEAD since 2026-11-20 (git reflog), to compare with
+#         the end of the A1 search (2026-12-03 03:55; amendment 2). Last line
+#         `CHECK OK` or `CHECK FAILED: <what>`.
 # plan    make_runs.py plan [--only NAME ...]: writes the run folders and
 #         submits nothing; prints each run's qsub line and `PLAN OK: <n>
 #         run(s)`.
