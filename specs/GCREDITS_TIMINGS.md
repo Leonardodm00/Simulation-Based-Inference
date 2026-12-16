@@ -2,6 +2,7 @@
 
 | Date | Change |
 |---|---|
+| 2026-12-16 | v1.1, amendment 1 (text only): blocks H1 and T merged; the l_sel gloss made exact (the runner's 1e-6 nats margin); the deviations accepted at the gate recorded in the H1 and T entries; harvest.py's UTC stamp made timezone-aware (plumbing). |
 | 2026-12-16 | v1. The contract of wave 1 (blocks H1, H2, T, K), written by the orchestrating chat (the SBI timings chat) under D-294; nothing implemented yet. |
 
 This file is the specification of the kit `hpc/gcredits/` on branch
@@ -98,8 +99,13 @@ else "no_record". Records set aside (`<id>.json.<suffix><k>`) are ignored.
 
 **Scores.** For trial tau with a readable runner record:
 - l_sel(tau) = min over its epochs e of `history[e]["val_npe"]`, finite
-  values only: the selection-split NLL of the best epoch, i.e. of the state
-  the runner keeps (`joint_train.train_joint` restores the best-val state);
+  values only: the selection-split NLL of the best epoch. It equals the
+  selection NLL of the state the runner keeps (`joint_train.train_joint`
+  restores the best-val state) to within the runner's improvement margin:
+  `train_joint` keeps the first epoch that beats the running best by more
+  than 1e-6 nats (joint_train.py l. 368), so the two differ by at most 1e-6
+  nats per window, and best_epoch differs only when a later epoch improves
+  by less than that [amendment 1, 2026-12-16, from H1's report];
   best_epoch(tau) = that e's `epoch` field; epochs_run(tau) = len(history).
 - l_rep(tau) = the ledger record's `nll` (= the runner's `L`, the mean NLL
   over the report split, at the best-val state; the search's own ranking,
@@ -198,6 +204,21 @@ mismatch is reported, not hidden.
   fields of sec. 3 per split; a None sigma gives None fields.
 - Library calls: `numpy` (`fmin.accumulate` or an explicit loop for L*,
   `std(ddof=1)`), `json`, `csv`, `glob`.
+- Accepted at the gate (amendment 1; H1's report): a missing score is None in
+  the returned dicts and NaN only inside the arrays given to `best_so_far`;
+  `top_k` reads `arm` from the trial's ledger record; `orphans` = [{"trial_id",
+  "record", "tag", "status"}]; `search_dir` = the path actually read (the
+  keep_root fallback said in `why`); `ended_by` from SEARCH_COMPLETE.json,
+  else from the rounds file; `rule_report` gives None fields for a sigma that
+  is not a number > 0 (`rule_holds` and `first_t` still raise); a member
+  folder with more than one `*_seed<k>.json` gives no L (ambiguous, a why),
+  as for trials; `sigma_trial` reads the record in each run folder itself
+  (K sets the runner's `--out-dir` to the run folder) and k from the folder's
+  trailing `seed<k>`; l_sel is read whatever the trial's status; a round whose
+  ids are out of id order gets a why; the rows of `rows_g0_g1` say "not
+  reached", "no candidate", "not a candidate", "no finite drop" where a rule
+  answer was computed and is None, and "not recorded" only where no record
+  holds the value.
 - Custom code: the rule and L* are a few lines of numpy; nothing in a
   library computes them.
 - Oracles (smoke test `hpc/gcredits/tests/test_smoke_traces.py`): a
@@ -342,6 +363,17 @@ mismatch is reported, not hidden.
   `train_joint_s` the sum, `train_joint_calls` the count.
 - Library calls: `runpy`, `time.perf_counter`, `resource`, `json`, torch
   only if already imported by the runner.
+- Accepted at the gate (amendment 1; T's report): scoring calls made outside
+  any `train_joint` call (the probe's validation rows) go to
+  `scoring_calls_outside` and are in none of the sums, so `training_s =
+  train_joint_s - scoring_total_s` holds; `argv` is the runner's ([runner] +
+  its arguments), `runner` its absolute path; the clock starts in `main`
+  after the CLI is read (the imports of joint_train and torch are in
+  `setup_s`); `epochs_scored` counts the in-training scoring calls that
+  returned; a usage error exits 2 with no JSON; KeyboardInterrupt gives 130; a
+  PBS walltime kill (SIGTERM, SIGKILL) leaves no JSON (no signal handler: it
+  would change how the runner reacts to signals), so the runs' walltimes are
+  set with room.
 - Custom code: the wrapper (no library times another script's inner calls).
 - Oracles (`hpc/gcredits/tests/test_smoke_timed_run.py`): (1) a stand-in
   runner and a stand-in `joint_train` module in a temp dir, with known
