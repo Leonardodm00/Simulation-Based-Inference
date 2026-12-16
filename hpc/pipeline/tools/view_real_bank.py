@@ -3,7 +3,7 @@
 
 Usage:
   python3 view_real_bank.py <bank_dir> [out.png]
-  e.g. python3 view_real_bank.py /davinci-1/home/ldellamea/banks/linddupcoarse_real ~/real_windows.png
+  e.g. python3 view_real_bank.py /path/to/bank_real ~/real_windows.png
 
 Reads every shard_*.npz of the bank ("x": (n, W) the preprocessed window,
 "well", "cls") and its .json sidecar (W, fs or T_win, class names). Plots
