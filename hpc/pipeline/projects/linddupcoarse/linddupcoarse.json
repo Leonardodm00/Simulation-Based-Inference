@@ -189,7 +189,7 @@
   "resubmit_killed": true,
   "resubmit_node_faults": true
  },
- "_best_fit": "finalist_from is a COPY of LindDUP's /davinci-1/home/ldellamea/runs/linddup/A1/linddup_best/finalist_config.json, kept outside LindDUP's best-fit root, which LindDUP's pipeline moves aside when its finalist changes (the check of 2026-12-12 20:30, P5; the run sheet copies it). S8: LindDUP's A1 finalist (D-267: no architecture search) fitted as an ensemble of 10 on one shared split, 40 passes in 40 epochs, patience 10, each member on one GPU (device cuda, env sbi_gpu, queue gpu, 8 cores, 120 GB, 24 h; about 9 h per member on the A100 [estimate, D-262]); a member resumes from its checkpoint.",
+ "_best_fit": "[2026-12-16, the user: an ensemble of 8] member_seeds was 1-10; seeds 9 and 10 were stopped at epochs 28 and 24 of 40 on 2026-12-16 and left out (a stopped member has no record); their folders stay. finalist_from is a COPY of LindDUP's /davinci-1/home/ldellamea/runs/linddup/A1/linddup_best/finalist_config.json, kept outside LindDUP's best-fit root, which LindDUP's pipeline moves aside when its finalist changes (the check of 2026-12-12 20:30, P5; the run sheet copies it). S8: LindDUP's A1 finalist (D-267: no architecture search) fitted as an ensemble of 10 on one shared split, 40 passes in 40 epochs, patience 10, each member on one GPU (device cuda, env sbi_gpu, queue gpu, 8 cores, 120 GB, 24 h; about 9 h per member on the A100 [estimate, D-262]); a member resumes from its checkpoint.",
  "best_fit": {
   "split_seed": 1,
   "member_seeds": [
@@ -200,9 +200,7 @@
    5,
    6,
    7,
-   8,
-   9,
-   10
+   8
   ],
   "passes": 40.0,
   "epochs": 40,
