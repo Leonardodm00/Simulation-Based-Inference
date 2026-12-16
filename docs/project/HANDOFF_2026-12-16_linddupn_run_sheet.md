@@ -1,0 +1,66 @@
+# HANDOFF 2026-12-16 -- LindDUP, 9 electrodes, retrained on n01 + n02: the run sheet
+
+| Date | Change |
+|---|---|
+| 2026-12-16 | v1. The plan of D-293 as commands. Nothing run on davinci yet. Code: SBI `sci/coarse` 63443d8 (project `linddupn`, `tools/post_fit_chain.py`). |
+
+## What runs
+
+One sequencer launch, then one chain job. After that nothing is started by hand.
+
+| Stage | What | Notes |
+|---|---|---|
+| `real_extraction` | LindDUP's cohort of record | already extracted: found done |
+| `sim_redetection` | n01 and n02 at the DUP15HD probe (3 x 3 virtual electrodes) | into `mea_out_linddupn_lcdup15`; n01 is detected again so that A1's folder stays as it was |
+| `label_freeze`, `bank_plan` | the pooled plan on the union boxes | Sigma linear (D-289) |
+| `sim_bank` | the simulated bank, every electrode normalised | `banks/linddupn_sim` |
+| `real_bank` | the cohort's nine original sub-regions, normalised | only completes the chain; not analysed |
+| `best_fit_A1` | A1's finalist, no search, 10 members, 40 passes, patience 10, one A100 each | `runs/linddupn/A1/linddupn_best` |
+| chain job | waits for the best fit; recorded evaluation; then the first look | recordings: the window test's v2 N bank (D-264's regions, at most 3 per well, normalised) |
+
+Decided: D-293 (the user), D-283 (pooling), D-262 (normalisation), D-264 (regions).
+Mechanics: D-294 `[orchestrator]`.
+
+## Not verified before the first run
+
+- The pooled plan with 9 electrodes (run on 2026-12-15 with 1 electrode).
+- The sequencer's `real_bank` with normalised pooling on 9 electrodes. If it fails, training does not start; the simulated bank's jobs go on.
+- The pairing of the window test's N bank with an ensemble in the evaluation and the first look: designed for D-262, never run on davinci.
+- The chain job's two submitters started from a compute node in `sbi_env`.
+- Durations: none measured for this size.
+
+## Commands (dvlogin04; one line at a time)
+
+```bash
+# L0. the checkouts; pass: 63443d8 (or later), then the extractor's head
+cd /davinci-1/home/ldellamea/SBI_coarse && git pull origin sci/coarse && git log --oneline -1
+cd /davinci-1/home/ldellamea/repos/Sbi-extractor && git pull origin sci/coarse && git log --oneline -1
+
+# L1. A1's finalist, copied outside LindDUP's best-fit folder; pass: 8c07ad448fc3 S-A1
+mkdir -p /davinci-1/home/ldellamea/pipeline/linddupn_inputs && cp /davinci-1/home/ldellamea/runs/linddup/A1/linddup_best/finalist_config.json /davinci-1/home/ldellamea/pipeline/linddupn_inputs/a1_finalist_config.json && python3 -c "import json; d=json.load(open('/davinci-1/home/ldellamea/pipeline/linddupn_inputs/a1_finalist_config.json')); print(d['trial_id'], d['campaign'])"
+
+# L2. the recordings' bank (the window test's v2 N bank); pass: shard_0000.npz and shard_0000.json listed
+ls -la /davinci-1/home/ldellamea/runs/linddup/window_test_v2/banks/N/linddup_real/
+
+# L3. the sequencer's dry run; pass: eight stages, real_extraction done, no REFUSE
+cd /davinci-1/home/ldellamea/SBI_coarse && bash hpc/pipeline/run_pipeline.sh --project linddupn --dry-run
+
+# L4. the chain's plan (writes nothing); pass: "waits for ... [absent]", the two links, no REFUSE
+cd /davinci-1/home/ldellamea/SBI_coarse && python3 hpc/pipeline/tools/post_fit_chain.py --config hpc/pipeline/projects/linddupn/linddupn.json --eval-config hpc/pipeline/projects/linddupn/linddupn_rec_eval.json --look-config hpc/pipeline/projects/linddupn/linddupn_look.json --control-cls 0 --real-bank /davinci-1/home/ldellamea/runs/linddup/window_test_v2/banks/N/linddup_real plan
+
+# L5. launch the sequencer; pass: "SUBMITTED the sequencer: job <id>"
+cd /davinci-1/home/ldellamea/SBI_coarse && bash hpc/pipeline/run_pipeline.sh --project linddupn
+
+# L6. launch the chain job; pass: "CHAIN SUBMIT OK: job <id>"
+cd /davinci-1/home/ldellamea/SBI_coarse && python3 hpc/pipeline/tools/post_fit_chain.py --config hpc/pipeline/projects/linddupn/linddupn.json --eval-config hpc/pipeline/projects/linddupn/linddupn_rec_eval.json --look-config hpc/pipeline/projects/linddupn/linddupn_look.json --control-cls 0 --real-bank /davinci-1/home/ldellamea/runs/linddup/window_test_v2/banks/N/linddup_real submit
+
+# L7. any time: the sequencer, then the chain
+cd /davinci-1/home/ldellamea/SBI_coarse && bash hpc/pipeline/run_pipeline.sh --project linddupn --status | grep -E "\| [a-z_A-Z0-9]+ +\| |STOP|PIPELINE DONE"
+cd /davinci-1/home/ldellamea/SBI_coarse && python3 hpc/pipeline/tools/post_fit_chain.py --config hpc/pipeline/projects/linddupn/linddupn.json --eval-config hpc/pipeline/projects/linddupn/linddupn_rec_eval.json --look-config hpc/pipeline/projects/linddupn/linddupn_look.json --control-cls 0 --real-bank /davinci-1/home/ldellamea/runs/linddup/window_test_v2/banks/N/linddup_real status
+```
+
+A failed sequencer stage: fix, then `run_pipeline.sh --project linddupn --retry <stage>`. The chain job keeps waiting (up to 240 h) and needs no restart. A failed chain: its log is `runs/linddupn/post_fit_chain/jobs/chain.log`; `submit` again after the fix (it skips what is complete).
+
+## After the training (the user, 2026-12-16)
+
+Compare the evaluation on simulations (recovery, calibration) with the earlier 9-electrode ensemble (A1, old preprocessing, n01 only). If it is clearly worse, run a short search.
