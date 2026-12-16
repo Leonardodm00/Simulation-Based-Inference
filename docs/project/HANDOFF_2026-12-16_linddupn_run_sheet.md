@@ -2,7 +2,8 @@
 
 | Date | Change |
 |---|---|
-| 2026-12-16 | v1. The plan of D-293 as commands. Nothing run on davinci yet. Code: SBI `sci/coarse` 3a2ad19 (project `linddupn`, `tools/post_fit_chain.py`). |
+| 2026-12-16 | v1.1. L0-L4 run by the user (17:46, dvlogin02): finalist `8c07ad448fc3 S-A1`; the N bank present; the sequencer's dry run clean (eight stages, `real_extraction` found done, 10 members on gpu); the chain's plan clean. The plan showed the base environment's python: the chain job would have run outside `sbi_env`. Fixed (the job's command starts with `python`); pull again before L6. |
+| 2026-12-16 | v1. The plan of D-293 as commands. Nothing run on davinci yet. Code: SBI `sci/coarse` 998d0ce (project `linddupn`, `tools/post_fit_chain.py`). |
 
 ## What runs
 
@@ -32,7 +33,7 @@ Mechanics: D-297 `[orchestrator]`.
 ## Commands (dvlogin04; one line at a time)
 
 ```bash
-# L0. the checkouts; pass: 3a2ad19 (or later), then the extractor's head
+# L0. the checkouts; pass: 998d0ce (or later), then the extractor's head
 cd /davinci-1/home/ldellamea/SBI_coarse && git pull origin sci/coarse && git log --oneline -1
 cd /davinci-1/home/ldellamea/repos/Sbi-extractor && git pull origin sci/coarse && git log --oneline -1
 
