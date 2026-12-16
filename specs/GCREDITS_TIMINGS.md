@@ -2,6 +2,7 @@
 
 | Date | Change |
 |---|---|
+| 2026-12-16 | v1.5, amendment 5 (text): blocks H2 and K merged after their amendments; the four blocks' status lines; H2's second-report and K's accepted deviations recorded. |
 | 2026-12-16 | v1.4, amendment 4 (orchestrator, plumbing): `jobs/cluster_checks.sh`, the kit's login-node checks as one script (sec. 6). |
 | 2026-12-16 | v1.3, amendment 3 (K): the training runs' per-pass quantities divide by the passes actually made (passes_run = epochs_run * passes / epochs), and G3's new member gets the rows "passes run" and "wall per pass" the handoff asks for (D-296). |
 | 2026-12-16 | v1.2, amendment 2: K's ISSUE settled -- `--device` omitted for a cpu run whose source declares none (the search's runner, b4584cf, is CPU-only and has no such flag); `check` prints the sigma runner checkout's HEAD, changes and reflog; G5 runs in `brian_env` (D-295); H2's bank_report takes every task's counts and seconds from the bank's completion markers, the logs only for a task without one (D-295), and the bank plan's commit; H2's accepted deviations recorded; text: `summarise`'s signature, the member record's `epochs`. |
@@ -168,7 +169,7 @@ mismatch is reported, not hidden.
 
 ### Block H1 -- traces (`hpc/gcredits/traces.py`)
 
-- Status: drafted.
+- Status: implemented and gated (check 1 by the orchestrator; the smoke test passes on Python 3.8 and 3.13), d999782, merged 3af1681; the final check pending.
 - Public API (signatures in the stub):
   - `best_so_far(scores) -> ndarray (T,) float64`
   - `rule_holds(lstar, t, sigma, lag=20) -> bool`
@@ -235,7 +236,7 @@ mismatch is reported, not hidden.
 
 ### Block H2 -- records (`hpc/gcredits/records.py`)
 
-- Status: drafted.
+- Status: implemented and gated (check 1 by the orchestrator; the smoke test passes on Python 3.8 and 3.13), 7f6d50b (amendment 2), merged 0f2a6c8; the final check pending.
 - Public API:
   - `stage_jobs(state, stage) -> list[dict]`
   - `trial_status(state, stage) -> dict`
@@ -369,6 +370,16 @@ mismatch is reported, not hidden.
   rows per project, G7 per ensemble plus the report job, G8 per-well
   median/min/max (and the sum for core hours); dates are the records' own
   stamps, else the file's mtime (said in the note).
+- Accepted at the gate of amendment 2 (H2's second report): a marker that
+  cannot be used (unreadable; no totals.read, totals.kept, `started` or
+  `finished`; a stamp without its UTC offset) falls back to the task's log,
+  its problem in the task's why, while a marker of another plan is not
+  counted and does not fall back; without BANK_RECORD.json there is no
+  plan_sha256 to check, so every marker counts and why["plan_sha256"] says
+  so; `n_from_logs` and `counting` (the rows' note) beside `n_markers`; the
+  verification job's row has no commit (it runs SBI's
+  `tools/bank_verify.py`, not the bank plan's code); `last_task_started` is
+  the latest by parsed time.
 - Oracles (`hpc/gcredits/tests/test_smoke_records.py`): a synthetic davinci
   tree (state.json with a search stage, a best fit stage with CPU and GPU
   members, a bank stage; member records; device_check logs with a `gpu
@@ -381,7 +392,7 @@ mismatch is reported, not hidden.
 
 ### Block T -- timed runner (`hpc/gcredits/timed_run.py`)
 
-- Status: drafted.
+- Status: implemented and gated (check 1 by the orchestrator; the smoke test passes on Python 3.8 and 3.13), eb9c3f9, merged 45ef941; the final check pending.
 - CLI: `python3 timed_run.py --timing-json <path> -- <runner.py> <runner args...>`.
 - Runs `run_joint_arms.py` in this process (`runpy.run_path(runner,
   run_name="__main__")`, `sys.argv = [runner] + args`) after putting the
@@ -444,7 +455,7 @@ mismatch is reported, not hidden.
 
 ### Block K -- run kit (`hpc/gcredits/make_runs.py`, `hpc/gcredits/gc_measure.py`, `hpc/gcredits/runs_summary.py`, `hpc/gcredits/jobs/launch_runs.sh`)
 
-- Status: drafted.
+- Status: implemented and gated (check 1 by the orchestrator; the smoke test passes on Python 3.8 and 3.13), 98ea19f (amendments 2 and 3), merged e6c9d80; the final check pending.
 - **Subset** `make_subset(bank_glob, n_target, out_dir) -> dict`: the bank's
   shards sorted by name; each shard's row count from the `x` header without
   decompressing it (`latent_bank.npz_member_shape(z, "x")`, SBI
@@ -585,6 +596,63 @@ mismatch is reported, not hidden.
   lists only the repeats' wall times and status. Each run's dict carries
   `job_ids` (from its run log's `job` line, `device_check.pbs` prints
   `job : <id>`), as H2's reports do.
+- Accepted at the gate (K's two reports; amendment 5): the runner's
+  `--out-dir` is the run folder itself; the subset folder is
+  `$GC_ROOT/subset_<n_target>` and `--sim-shards` is `<subset>/<the
+  basename of bank_glob>`; `make_subset` also refuses n_target < 1, a glob
+  with no match, a shard without its sidecar, two shards of one name, a bank
+  with fewer rows than n_target and a subset folder holding anything but its
+  links (a removed link is re-created); `convert_argv` keeps the stub's
+  signature and also refuses a source without `--out-dir`, a first argument
+  that is not a python interpreter, `--out-dir` or `--device` given twice,
+  `--seed` / `--split-seed` given twice when the split seed is derived, a
+  wrapper without timing_json and a device other than cpu or cuda; a source
+  that starts with the runner gets `python` prepended; with neither
+  `--split-seed` nor `--seed` the effective split seed is the runner's
+  default 0; `split_seed` without `seed` sets `--split-seed`; G3's newest
+  member argv has the largest `<n>`, compared as a number; REPO is
+  `runs.checkout` for G2, G3, G5 and G8 (device_check.pbs needs an SBI
+  checkout) and the source runner's checkout for the sigma runs, the qsub
+  script always `runs.checkout`'s device_check.pbs, run.json "repo" the
+  code that runs (`g5.tools`, `g8.sbix`), and `-v` carries only MODE,
+  ENV_NAME, REPO, ARGV_FILE and WORKDIR (no WORK_ROOT, so activate_env.sh
+  writes nothing outside $GC_ROOT); G5 is one `bash -c` job running the
+  five measured commands in turn and exiting with the last failing status,
+  and `plan` refuses G5 without `eap_library.npz` (process_campaign.py would
+  write one into tools/); with `ptrain_folder` null, G8's well is the first
+  cohort-manifest well's `traces_meta.json` `source_folder`, its flags the
+  single `EXTRA_FLAGS` line, its output `measure_extract.json` (label
+  "extract"), plots on as in the array job; run.json's `measure_json` is a
+  list for G5 and a string for G8, seed, split_seed and buffer_shards are
+  the effective values, passes, epochs, patience and b_sim as given or
+  None, N None for the sigma runs, `gpu_util_csv` only for cuda runs, and
+  the G5 and G8 `config_label` composed by make_runs; `plan` is
+  all-or-nothing and never rewrites a run folder holding anything besides
+  run.argv and run.json ("kept"); `submit` writes `<run>/run.jobid` after
+  qsub succeeds (PBS writes the `-o` log only at the end), refuses a folder
+  holding anything besides run.argv and run.json, goes on after a refused
+  run (exit 2) and stops at a qsub failure (exit 1), and by default submits
+  the runs that have a run.json; `check` fails when a planned command's flag
+  is not declared by its runner, not when qmgr refuses to list a queue; its
+  sigma section (information) prints the runner path and the ledger record
+  that names it, HEAD's committer date, and the reflog entries whose
+  `HEAD@{date}` is on or after 2026-11-20, newest first (both dates are
+  constants of make_runs.py), runs git with GIT_OPTIONAL_LOCKS=0 (git >=
+  2.15) so that `git status` rewrites no index, and prints "not known" for
+  what it cannot read; gc_measure copies stdout through (the last 40 lines
+  kept), inherits stderr, forwards SIGTERM and SIGINT to the child (the JSON
+  is still written at a walltime kill), exits 128 + N for a signal and
+  127 / 126 when the command cannot start, and prints a final GC_MEASURE
+  line; runs_summary computes the u's and wall per pass from the timed
+  runner's total_s on one GPU, per pass only for the kinds trial and member
+  (passes_run 0 is a value; wall per pass and the u's are then None with a
+  why), the scoring share as scoring_total_s / train_joint_s in %, the best
+  epoch as the smallest finite val_npe, G8's T_rec and n_present from the
+  run's output fragment, job ids from the log's `job :` lines and the
+  marker, the commit from the log's `repo (...)` line for training runs and
+  from the fragment's extractor_commit for G8; a run never submitted, or
+  without a folder, is one "not measured" row; the seed repeats' wall times
+  need `--qstat`.
 - Oracles (`hpc/gcredits/tests/test_smoke_make_runs.py`): a toy bank of
   real shards (`latent_bank.write_shard`, numpy only) -> the subset's N and
   symlinks, idempotence, refusal; `convert_argv` on argv files shaped like
