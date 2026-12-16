@@ -37,6 +37,16 @@ def test_parse_select():
         {"ncpus": 48, "ngpus": None, "mem_gib": 160.0}
     assert GC.parse_select(["launch_bank.sh", "array"]) == \
         {"ncpus": None, "ngpus": None, "mem_gib": None}
+    # amendment 6 (F6): a chunk count multiplies, chunks joined by + add up
+    # (PBS allocates count x each chunk); 2 x (4 cores, 8 GiB) = 8 cores, 16 GiB
+    assert GC.parse_select("qsub -l select=2:ncpus=4:mem=8gb x.pbs") == \
+        {"ncpus": 8, "ngpus": None, "mem_gib": 16.0}
+    # 1 x 4 cores + 2 x (8 cores, 1 GPU, 1 GiB) = 20 cores, 2 GPUs, 2 GiB
+    assert GC.parse_select("qsub -l select=1:ncpus=4+2:ncpus=8:ngpus=1:mem=1gb x") == \
+        {"ncpus": 20, "ngpus": 2, "mem_gib": 2.0}
+    # no count: 1
+    assert GC.parse_select("qsub -l select=ncpus=6:mem=1gb,walltime=01:00:00 x") == \
+        {"ncpus": 6, "ngpus": None, "mem_gib": 1.0}
 
 
 def test_walltime_and_qstat():
@@ -99,6 +109,23 @@ def test_resolve_and_state():
     assert st == {"stages": {"prev": {}}}, st
     st, why = GC.load_state(os.path.join(home, "nowhere"), cfg)
     assert st is None and "no readable" in why
+
+
+def test_load_config_normalises():
+    """amendment 6 (F4): gc_root, home and keep_root lose a trailing slash
+    and `..`; nothing else changes."""
+    import json
+    import tempfile
+    d = tempfile.mkdtemp()
+    p = os.path.join(d, "c.json")
+    with open(p, "w") as fh:
+        json.dump({"schema": "gc_config/1", "gc_root": d + "/gc/", "home": d + "/x/../h/",
+                   "keep_root": d + "/k/", "runs": {"checkout": d + "/co/"}}, fh)
+    c = GC.load_config(p)
+    assert c["gc_root"] == d + "/gc", c["gc_root"]
+    assert c["home"] == d + "/h", c["home"]
+    assert c["keep_root"] == d + "/k", c["keep_root"]
+    assert c["runs"]["checkout"] == d + "/co/"      # other keys untouched
 
 
 def test_fmt_and_row():

@@ -7,17 +7,19 @@
 #   bash ~/SBI_gcredits/hpc/gcredits/jobs/cluster_checks.sh
 #
 # In order: the interpreter; line endings (no CR byte in any .sh, .pbs, .py,
-# .json or .md of the kit) and pure-ASCII Python; py_compile of every module
-# and test; bash -n of the two job scripts; the kit's own tests
-# (tests/test_gc_common.py and tests/test_smoke_*.py: synthetic data in
-# temporary folders, fake PBS commands first on PATH, nothing submitted,
-# nothing written outside the temporary folders).
+# .json or .md of the kit) and pure-ASCII Python and shell; every .py of the
+# kit compiled in memory (compile(): no bytecode written; tests/spec/ too
+# when present); bash -n of the two job scripts; the kit's own tests
+# (tests/test_gc_common.py and tests/test_smoke_*.py, run with no bytecode
+# written: synthetic data in temporary folders, fake PBS commands first on
+# PATH, nothing submitted, nothing written outside the temporary folders).
 # The last line is `CLUSTER CHECKS OK` or `CLUSTER CHECKS FAILED: <what>`
 # (exit 1). Read-only for every file outside the temporary folders.
 #
 # Pure ASCII, LF only.
 
 set -uo pipefail
+export PYTHONDONTWRITEBYTECODE=1        # no __pycache__ in the checkout (amendment 6, F3)
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 KIT="$(cd "$HERE/.." && pwd)"
@@ -63,11 +65,33 @@ then
     fail "line endings or bytes (above)"
 fi
 
-echo "== compile"
-if "$PY" -m py_compile "$KIT"/*.py "$KIT"/tests/*.py; then
-    echo "compile OK"
-else
-    fail "py_compile"
+echo "== compile (in memory: no bytecode written)"
+if ! "$PY" - "$KIT" <<'PYEOF'
+import os
+import sys
+
+root = sys.argv[1]
+n, bad = 0, []
+for d, dirs, files in os.walk(root):
+    dirs[:] = sorted(x for x in dirs if x not in ("__pycache__", ".git", "artifacts"))
+    for f in sorted(files):
+        if not f.endswith(".py"):
+            continue
+        p = os.path.join(d, f)
+        with open(p, "rb") as fh:
+            src = fh.read()
+        try:
+            compile(src, p, "exec")
+            n += 1
+        except (SyntaxError, ValueError) as exc:
+            bad.append("%s: %s" % (p, exc))
+for x in bad:
+    print("COMPILE ERROR %s" % x)
+print(("compile OK: %d file(s)" % n) if not bad else ("compile FAILED: %d file(s)" % len(bad)))
+sys.exit(1 if bad else 0)
+PYEOF
+then
+    fail "compile (above)"
 fi
 for s in "$KIT/jobs/launch_runs.sh" "$HERE/cluster_checks.sh"; do
     if bash -n "$s"; then
@@ -80,7 +104,7 @@ done
 echo "== the kit's tests"
 for t in "$KIT"/tests/test_gc_common.py "$KIT"/tests/test_smoke_*.py; do
     [ -f "$t" ] || continue
-    out="$("$PY" "$t" 2>&1 </dev/null)"
+    out="$("$PY" -B "$t" 2>&1 </dev/null)"
     rc=$?
     echo "$(basename "$t"): exit $rc; $(printf '%s\n' "$out" | tail -n 1)"
     if [ "$rc" -ne 0 ]; then

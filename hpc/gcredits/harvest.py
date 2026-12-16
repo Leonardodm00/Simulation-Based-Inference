@@ -21,6 +21,7 @@ import datetime
 import glob
 import json
 import os
+import re
 import sys
 import traceback
 
@@ -170,6 +171,83 @@ def _records(h, cfg, states, qstat):
     return rep
 
 
+def _error(h, where):
+    """The last line of the exception a guarded block raised, or None."""
+    for e in h.errors:
+        if e["where"] == where:
+            return e["error"]
+    return None
+
+
+def _failed_trace_rows(h, L, traces, rows_failed):
+    """Sec. 6 (amendment 6, F1): a search whose trace raised keeps its G0
+    rows in the table, "not recorded" with the exception's last line in Note
+    (its traces_<S>.csv is not written), and G1 the same when it is A1; when
+    rows_g0_g1 itself raised, every search gets them with that exception."""
+    out = []
+    names = sorted(L["searches"])
+    for name in names:
+        err = _error(h, "trace %s" % name)
+        if err is None and rows_failed:
+            err = "the rows of G0 and G1 failed: %s" % _error(h, "rows G0 G1")
+        elif err is not None:
+            err = "the trace reader failed: %s (traces_%s.csv not written)" % (err, name)
+        if err is None:
+            continue
+        out.append(GC.row("G0", "%s: trace l(tau), L*(t) and the rule" % name, None, "", "", "",
+                          "", err))
+        if name == "A1":
+            out.append(GC.row("G1", "A1: the five best configurations", None, "", "", "", "",
+                              err))
+    if rows_failed and not names:
+        out.append(GC.row("G0", "the searches' traces", None, "", "", "", "",
+                          "the rows of G0 and G1 failed: %s" % _error(h, "rows G0 G1")))
+    return out
+
+
+# records.rows_records' item per report kind (sec. 4 H2)
+_KIND_ITEM = {"members": "G3", "redetect": "G5", "bank": "G6", "eval": "G7", "extract": "G8"}
+
+
+def _records_errors(h, rows):
+    """Sec. 6 (amendment 6, F2): the rows of an H2 report that raised carry
+    the exception's last line in Note (records.NO_REPORT is replaced); when
+    rows_records itself raised, one "not recorded" row per item it fills."""
+    if rows is None:
+        err = _error(h, "rows records")
+        return [GC.row(item, "the records' rows (%s)" % kind, None, "", "", "", "",
+                       "the rows of the records failed: %s" % err)
+                for kind, item in sorted(_KIND_ITEM.items(), key=lambda kv: kv[1])]
+    for kind, item in _KIND_ITEM.items():
+        for proj in ("linddup", "linddupcoarse"):
+            err = _error(h, "%s %s" % (kind, proj))
+            if err is None:
+                continue
+            word = re.compile(r"\b%s\b" % re.escape(proj))
+            for r in rows:
+                if r["item"] == item and H2.NO_REPORT in str(r["note"]) and \
+                        word.search(str(r["quantity"])):
+                    r["note"] = str(r["note"]).replace(
+                        H2.NO_REPORT, "the reader failed: %s" % err)
+    return rows
+
+
+def _runs_errors(h, rows):
+    """Sec. 6 (amendment 6, F2): when the run summary raised, every row of
+    the new runs says so in Note; when rows_runs itself raised, one "not
+    recorded" row per item it fills."""
+    if rows is None:
+        err = _error(h, "rows runs")
+        return [GC.row(item, "the new runs' rows", None, "", "", "", "",
+                       "the rows of the runs failed: %s" % err)
+                for item in ("G2", "G3", "G4", "G5", "G8", "SIGMA")]
+    err = _error(h, "runs")
+    if err is not None:
+        for r in rows:
+            r["note"] = "the run summary failed: %s; %s" % (err, r["note"])
+    return rows
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--config", default=os.path.join(HERE, "gc_davinci.json"))
@@ -235,7 +313,8 @@ def main(argv=None):
             json.dump(top5, fh, indent=1, sort_keys=True, default=str)
         files["top5"] = path
     rows = h.guard("rows G0 G1", H1.rows_g0_g1, traces, top5, members, repeats, rules,
-                   files) or []
+                   files)
+    rows = (rows or []) + _failed_trace_rows(h, L, traces, rows is None)
     report.update(traces=traces, sigmas=sigmas, members=members, repeats=repeats,
                   rules=rules, top5=top5, files=files)
 
@@ -253,8 +332,10 @@ def main(argv=None):
         recs = _records(h, cfg, states, qstat)
         runs = h.guard("runs", KS.summarise, cfg["gc_root"], cfg, qstat) or []
     report.update(records=recs, runs=runs, qstat=qstat)
-    run_rows = h.guard("rows runs", KS.rows_runs, runs) or []
-    rec_rows = h.guard("rows records", H2.rows_records, recs) or []
+    run_rows = h.guard("rows runs", KS.rows_runs, runs)
+    rec_rows = h.guard("rows records", H2.rows_records, recs)
+    run_rows = _runs_errors(h, run_rows)
+    rec_rows = _records_errors(h, rec_rows)
 
     # the order of sec. 6: G0, G1, then G2 .. G10
     order = ["G0", "G1", "G2", "G3", "G4", "G5", "G6", "G7", "G8", "G9", "G10", "SIGMA"]
