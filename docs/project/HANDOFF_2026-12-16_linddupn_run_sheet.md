@@ -19,7 +19,7 @@ One sequencer launch, then one chain job. After that nothing is started by hand.
 | chain job | waits for the best fit; recorded evaluation; then the first look | recordings: the window test's v2 N bank (D-264's regions, at most 3 per well, normalised) |
 
 Decided: D-293 (the user), D-283 (pooling), D-262 (normalisation), D-264 (regions).
-Mechanics: D-294 `[orchestrator]`.
+Mechanics: D-297 `[orchestrator]`.
 
 ## Not verified before the first run
 
