@@ -1,0 +1,42 @@
+{
+ "_comment": "The gcredits kit's configuration on davinci (specs/GCREDITS_TIMINGS.md sec. 2; D-294). Every path the harvest reads and every run's settings are here and nowhere else. Paths are absolute. Values starting '[to verify' are refused by make_runs.py for the runs that need them. The LindDUP paths are those of hpc/pipeline/projects/linddup/linddup.json v11 (sci/pipeline b4584cf) and of docs/project/HANDOFF_2026-11-27_SBI_GPU_check_results.md; the LindDUPCoarse paths those of hpc/pipeline/projects/linddupcoarse/linddupcoarse.json (sci/coarse e27548b), a line D-293 stops and deletes: keep_root is where its small records go if they are kept as a tarball first.",
+ "schema": "gc_config/1",
+ "home": "/davinci-1/home/ldellamea",
+ "gc_root": "/davinci-1/home/ldellamea/gcredits",
+ "keep_root": "/davinci-1/home/ldellamea/gcredits/keep",
+ "_keep_root": "where ~/gcredits_keep_linddupcoarse.tgz is extracted (tar -xzf ... -C keep_root): its paths are relative to home, so a missing source path is looked up again under keep_root (gc_common.resolve).",
+ "linddup": {
+  "work_root": "/davinci-1/home/ldellamea/pipeline/linddup",
+  "searches": {
+   "A1": {"dir": "/davinci-1/home/ldellamea/tune_joint_linddup/A1/S-A1", "stage": "search_A1"},
+   "A2": {"dir": "/davinci-1/home/ldellamea/tune_joint_linddup/A2/S-A2-only", "stage": "search_A2"},
+   "A5": {"dir": "/davinci-1/home/ldellamea/tune_joint_linddup/A5/S-A5-only", "stage": "search_A5"}
+  },
+  "best_fit": {"root": "/davinci-1/home/ldellamea/runs/linddup/A1/linddup_best", "stage": "best_fit_A1", "device": "cpu"},
+  "bank": {"bank_root": "/davinci-1/home/ldellamea/banks/linddup_sim", "task_logs": "/davinci-1/home/ldellamea/repos/Sbi-extractor/export_windows/linddup/logs", "stage": "sim_bank"},
+  "evaluation": {"root": "/davinci-1/home/ldellamea/runs/linddup/evaluation_rec"},
+  "redetection": {"out_root": "/davinci-1/home/ldellamea/ANN/MEA_analysis/mea_out_linddup_lcdup15", "stage": "sim_redetection"}
+ },
+ "linddupcoarse": {
+  "work_root": "/davinci-1/home/ldellamea/pipeline/linddupcoarse",
+  "best_fit": {"root": "/davinci-1/home/ldellamea/runs/linddupcoarse/linddupcoarse_best", "stage": "best_fit", "device": "cuda"},
+  "bank": {"bank_root": "/davinci-1/home/ldellamea/banks/linddupcoarse_sim", "task_logs": "/davinci-1/home/ldellamea/repos/Sbi-extractor/export_windows/linddupcoarse/logs", "stage": "sim_bank"},
+  "evaluation": {"root": "/davinci-1/home/ldellamea/runs/linddupcoarse/evaluation_rec"},
+  "redetection": {"out_root": "/davinci-1/home/ldellamea/ANN/MEA_analysis/mea_out_linddupcoarse_lcdup15", "stage": "sim_redetection"},
+  "real_extraction": {"out_root": "/davinci-1/home/ldellamea/LindDUP12Electrodes/extracted_linddupcoarse", "stage": "real_extraction"}
+ },
+ "runs": {
+  "checkout": "/davinci-1/home/ldellamea/SBI_gcredits",
+  "_checkout": "a clone of SBI on branch sci/gcredits (it has the runner's --device, block 39); the GPU runs use its runner; the sigma repeats use the runner their source names (the checkout that ran the search).",
+  "env_gpu": "sbi_gpu",
+  "env_cpu": "sbi_env",
+  "env_extract": "sbi_export",
+  "bank_glob": "/davinci-1/home/ldellamea/banks/linddup_sim/shard_*.npz",
+  "n_target": 200000,
+  "g2": {"source_argv": "/davinci-1/home/ldellamea/tune_joint_linddup/A1/S-A1/jobs/gate_b512.argv", "config_label": "costliest configuration of S-A1 at batch 512 (the budget gate's)", "ncpus": [12, 24, 48], "inmem_ncpus": [12], "queue": "gpu", "ngpus": 1, "mem": "120gb", "walltime": "08:00:00"},
+  "g3": {"source_argv_glob": "/davinci-1/home/ldellamea/runs/linddup/A1/linddup_best/jobs/member_seed1.*.argv", "config_label": "A1 finalist 8c07ad448fc3, best-fit member seed 1", "ncpus": 12, "queue": "gpu", "ngpus": 1, "mem": "120gb", "walltime": "24:00:00"},
+  "sigma": {"source_record_glob": "/davinci-1/home/ldellamea/tune_joint_linddup/A1/S-A1/trials/8c07ad448fc3*.json", "config_label": "A1 finalist 8c07ad448fc3 at trial length", "seeds": [1, 2, 3, 4, 5], "ncpus": 48, "queue": "intel", "mem": "160gb", "walltime": "120:00:00"},
+  "g5": {"tools": "/davinci-1/home/ldellamea/ANN/MEA_analysis", "campaign_glob": "/davinci-1/home/ldellamea/ANN/Astro-Neuron-Network/hpc/Phenomenological_finalv1/LindaColloDUP/campaign_lcdup15_rho1300_neur_n01/sweep_*", "n_side": [1, 3, 4, 5, 8], "pitch_um": 60.0, "edge_um": 25.0, "fs": 10110.09, "limit_topos": 1, "limit_iters": 20, "queue": "cpu", "ncpus": 1, "mem": "16gb", "walltime": "06:00:00"},
+  "g8": {"sbix": "/davinci-1/home/ldellamea/repos/Sbi-extractor", "flags_file": "/davinci-1/home/ldellamea/repos/Sbi-extractor/extractor/extraction_flags.sh", "cohort_manifest": "/davinci-1/home/ldellamea/Deep Summary Network/Deep_bio/extracted_v2/cohort_manifest.json", "ptrain_folder": null, "queue": "cpu", "ncpus": 1, "mem": "32gb", "walltime": "06:00:00"}
+ }
+}

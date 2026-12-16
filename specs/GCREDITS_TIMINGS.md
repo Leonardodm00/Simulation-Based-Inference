@@ -1,0 +1,521 @@
+# GCREDITS_TIMINGS -- davinci timings and search traces for the Google-credits proposal (v8)
+
+| Date | Change |
+|---|---|
+| 2026-12-16 | v1. The contract of wave 1 (blocks H1, H2, T, K), written by the orchestrating chat (the SBI timings chat) under D-294; nothing implemented yet. |
+
+This file is the specification of the kit `hpc/gcredits/` on branch
+`sci/gcredits` (from `sci/coarse` e27548b). It is separate from
+`specs/SPEC.md` because the kit is a measurement tool for one proposal, not a
+stage of the pipeline. Decisions: D-294 (this work, approved by the user on
+2026-12-16), D-293 (LindDUPCoarse stopped and to be deleted), D-149 (the
+LindDUP search ranks trials on the report split), D-088/D-089 (split
+85/10/5 by donor; the best fit's members share one split), all in
+`docs/project/SBI_decisions_and_ideas_log.md` on `main`.
+
+Pure ASCII, LF only, in every file of the kit (davinci; `hpc/.gitattributes`).
+
+## 1. Goal
+
+The Google-credits thread's handoff of 2026-12-13 asks for items G0-G10
+measured on davinci. The kit answers them in two ways:
+
+1. **The harvest** (`harvest.py`, read-only, on a login node): reads what
+   davinci already records -- the LindDUP searches' ledgers, rounds files and
+   runner records; the pipelines' `state.json`; the best fits' member records
+   and GPU logs; the evaluations' sample records; the re-detection and bank
+   logs; the extraction stage -- and the outputs of the new runs below. It
+   writes the search traces (G0), the five best configurations (G1) and the
+   reply table (G0-G10) under `$GC_ROOT/harvest/`.
+2. **The new runs** (`make_runs.py` and `jobs/launch_runs.sh`): G2 (one trial
+   of the costliest configuration at batch 512 on N ~ 200,000 windows, one
+   A100, 12/24/48 cores streamed plus one in memory at 12 cores), G3 (one
+   member of the A1 finalist on the same N), sigma_trial (five seed repeats of
+   the A1 finalist at trial length on the full bank, `intel`), G5
+   (re-detection at 1, 9, 16, 25, 64 electrodes, one core), G8 (one
+   high-density well's extraction).
+
+Consumers: the user, who pastes the reply table into the Google-credits
+thread; that thread re-runs `check_budget_v8.py` from it.
+
+## 2. Conventions
+
+- **Units.** Time in seconds (`_s`) or hours (`_h`). Memory in GiB (`_gib`,
+  2^30 bytes): PBS's own units are binary (PBS Pro: 1 kb = 1024 bytes;
+  `gc_common.pbs_mem_to_gib`), the runner's probes report `ru_maxrss` /
+  1024^2 (KiB to GiB) and the GPU check of 2026-11-27 gave GPU peaks in
+  GiB, so the kit does the same; nvidia-smi's memory.used stays in MiB
+  (`_mib`). NLL in nats per window (one bank row = one 180-s window), in
+  the coordinates the runner trains in (the unit box for LindDUP).
+- **Not recorded / not measured.** A value no file or record holds is
+  `None` in Python and "not recorded" in the table; an item no run attempted
+  is "not measured". Nothing is ever estimated or defaulted in place of a
+  missing value: a function that cannot find a value returns `None` for it
+  and says where it looked (a `why` string).
+- **Read-only.** The harvest opens every source file for reading only and
+  writes only under `$GC_ROOT/harvest/`. `qstat` is queried only with
+  `--qstat`; nothing else touches the scheduler. The run kit writes only
+  under `$GC_ROOT/` (subset folder, run folders) and submits only through
+  `launch_runs.sh submit` without `DRYRUN=1`.
+- **The configuration** is `hpc/gcredits/gc_davinci.json` (orchestrator's):
+  every path, every queue and resource, every run's settings. Code takes no
+  path from anywhere else. Loaded by `gc_common.load_config(path)`.
+- **Path fallback.** `gc_common.resolve(path, cfg)`: the path if it exists;
+  else, when `cfg["keep_root"]` exists, the same path re-rooted from
+  `cfg["home"]` to `keep_root` (the tarball of LindDUPCoarse's small records,
+  D-293/D-294, extracted there); else the original path (which does not
+  exist). Every reader of a source path calls it.
+- **Environment.** The harvest and `make_runs.py` run on a login node in
+  `sbi_env` (python 3.11, numpy); stdlib plus numpy only, no torch, no
+  scipy, no pandas; Python 3.8 syntax. `timed_run.py` runs inside the
+  training job's environment (`sbi_gpu` or `sbi_env`) and imports torch
+  only after the runner's own path setup.
+- **Rows.** Every reported quantity is a row, built by `gc_common.row(...)`:
+  `{"item": "G2", "quantity": str, "value": number | str | None, "unit": str,
+  "source": str, "commit": str, "date": str, "note": str}`. `source` is the
+  file path or the PBS job id the value came from; `commit` the git commit of
+  the code that produced the value when known (else ""); `date` YYYY-MM-DD of
+  the measurement (the record's own time stamp; else the file's mtime date,
+  said in `note`).
+
+## 3. The mathematics of G0 and G1 (block H1)
+
+**Searches.** S in {A1, A2, A5}, the LindDUP arms' searches; the folder of S
+is `<tune_root>/<S>/<campaign>` (campaigns S-A1, S-A2-only, S-A5-only).
+
+**Trials and t.** `pipeline_rounds.json` lists the rounds r = 0, 1, ...,
+each with its `trial_ids` in the order the file lists them. Concatenating the
+rounds in order gives the trials tau_1, ..., tau_T: t is the position, 1-based.
+Every trial listed counts in t, whatever its status (D-294 (4)). A ledger
+record that no round lists (a tagged record, an orphan) is not in the trace;
+it is listed under `orphans`.
+
+**Status of a trial.** Its ledger record `trials/<id>.json`, field `status`
+(absent = "ok", as the tuner reads it); without a readable record, the
+status the pipeline's state gives it (`state.json` -> `stages` ->
+`search_<S>` -> `sub` -> `trials` -> `<id>` -> `status`, e.g. "cancelled");
+else "no_record". Records set aside (`<id>.json.<suffix><k>`) are ignored.
+
+**Scores.** For trial tau with a readable runner record:
+- l_sel(tau) = min over its epochs e of `history[e]["val_npe"]`, finite
+  values only: the selection-split NLL of the best epoch, i.e. of the state
+  the runner keeps (`joint_train.train_joint` restores the best-val state);
+  best_epoch(tau) = that e's `epoch` field; epochs_run(tau) = len(history).
+- l_rep(tau) = the ledger record's `nll` (= the runner's `L`, the mean NLL
+  over the report split, at the best-val state; the search's own ranking,
+  D-149).
+- Either is NaN (`None` in JSON) when its source is missing or not finite.
+The runner record is the ledger's `runner_record` path, resolved; if that
+does not exist, the one file matching `<search>/runs/<id>/*_seed*.json`
+that is not `*_probe.json` (more than one: NaN, `why` says so).
+
+**Best so far.** L*(t) = min over u <= t of l(tau_u), over finite values;
+NaN while no finite value has been seen. Computed separately for l_sel
+(L*_sel) and l_rep (L*_rep).
+
+**Rounds and their ends.** round_sizes = the number of trial ids per round;
+ends e_r = cumulative sums (e_0 = size of round 0). A round is *complete*
+when every trial of it has status in {ok, failed, killed} (it ran); a round
+with a trial cancelled, waiting, running, examining or no_record is
+incomplete.
+
+**The rule** (the handoff's; lag = 20 trials): for sigma > 0, the search is
+converged at t when t - 20 >= 1, both L*(t - 20) and L*(t) are finite, and
+
+    L*(t - 20) - L*(t) < sigma.
+
+Reported per search, per split (sel, rep) and per sigma:
+- `first_t_round_end`: the smallest t among the *candidates* at which the
+  rule holds, None if none. Candidates = the ends e_r of complete rounds with
+  e_r >= 70 and e_r - 20 also an end of a complete round (D-294 (4): with
+  LindDUP's design 50 + 10 r, t = 70, 80, ..., 250).
+- `holds_at_100`: the rule at t = 100 (None when 100 is not a candidate).
+- `first_t_from_100`: the smallest candidate t >= 100 at which it holds (v8's
+  protocol stops there; None if none).
+- `first_t_any`: the smallest t in 21..T at which it holds, per trial in the
+  order above (order-dependent within a round: reported as such).
+- `max_drop_round_end`: max over candidates of L*(t - 20) - L*(t) (how far
+  from converged the worst candidate was).
+
+**The sigmas.**
+- sigma_seed: the A1 best fit's members, each member record's `L`
+  (report-split NLL); sigma_seed = sample SD, ddof 1, over the members with
+  a finite `L` (D-136's ddof); n >= 2 else None. The members' split seed is
+  recorded (it is the best fit's, not the search's).
+- sigma_trial: the five seed repeats of the finalist (K's runs
+  `sigma_seed<k>`), each its runner record's l_sel and `L` as above;
+  sigma_trial_sel = SD (ddof 1) of the l_sel values (D-294 (3)), and
+  sigma_trial_rep of the `L` values; n >= 2 else None.
+- `--sigma <value>` (repeatable) adds fixed values for a sensitivity row.
+
+**G1, the five best.** The A1 trials with status ok and finite l_rep,
+sorted by l_rep ascending, ties by trial id; the first five with: rank,
+trial_id, round, l_rep, l_sel, the ledger record's `config` verbatim, `arm`.
+The same by l_sel is reported beside it (`by_sel`). Check: rank 1 by l_rep
+equals the finalist of `SEARCH_COMPLETE.json` (`finalist.trial_id`); a
+mismatch is reported, not hidden.
+
+## 4. Blocks
+
+### Block H1 -- traces (`hpc/gcredits/traces.py`)
+
+- Status: drafted.
+- Public API (signatures in the stub):
+  - `best_so_far(scores) -> ndarray (T,) float64`
+  - `rule_holds(lstar, t, sigma, lag=20) -> bool`
+  - `first_t(lstar, sigma, candidates, lag=20) -> int | None`
+  - `round_ends(round_sizes) -> list[int]`
+  - `rule_candidates(ends, complete, lag=20, t_min=70) -> list[int]`
+  - `read_search(search_dir, name, status_by_trial=None, wall_by_trial=None, cfg=None) -> dict`
+  - `write_trace_csv(trace, path) -> None`
+  - `top_k(trace, k=5, by="l_rep") -> list[dict]`
+  - `sd_ddof1(values) -> float | None`
+  - `members_sigma(best_fit_root, cfg=None) -> dict`
+  - `sigma_trial(run_dirs, cfg=None) -> dict`
+  - `rule_report(trace, sigmas) -> dict`
+  - `rows_g0_g1(traces, top5, members, repeats, rules, files) -> list[dict]`
+- Inputs: the search folder (`pipeline_rounds.json`, `trials/*.json`, the
+  runner records, `SEARCH_COMPLETE.json`); optional maps from H2
+  (`status_by_trial`, `wall_by_trial`: trial id -> status / dict with
+  `wall_s`).
+- `read_search` returns `{"schema": "gc_trace/1", "name", "search_dir",
+  "trials": [{"t", "round", "trial_id", "status", "l_sel", "l_rep",
+  "best_epoch", "epochs_run", "wall_s", "n_jobs", "record", "runner_record",
+  "config", "why"}], "round_sizes", "round_complete", "ends", "finalist":
+  {"trial_id", "nll"} | None, "ended_by", "orphans", "counts": {status: n}}`.
+- `write_trace_csv` columns, in this order: `t, round, trial_id, status,
+  l_sel, l_rep, Lstar_sel, Lstar_rep, best_epoch, epochs_run, wall_h,
+  n_jobs` (empty field for None/NaN; floats with repr precision).
+- `members_sigma` reads `<root>/member_seed<k>/*_seed<k>.json` (the runner
+  records; not `*_probe.json`): returns `{"n", "seeds", "L", "sd", "mean",
+  "min", "max", "split_seeds", "epochs_run", "best_epoch", "n_train",
+  "records"}`.
+- `sigma_trial` reads each run folder's runner record (`*_seed<k>.json`)
+  and returns `{"n", "seeds", "l_sel", "l_rep", "sd_sel", "sd_rep",
+  "records", "why"}`.
+- `rule_report(trace, {"sigma_trial_sel": v, "sigma_seed": w, ...})` ->
+  `{sigma_name: {"sigma": v, "sel": {...}, "rep": {...}}}` with the five
+  fields of sec. 3 per split; a None sigma gives None fields.
+- Library calls: `numpy` (`fmin.accumulate` or an explicit loop for L*,
+  `std(ddof=1)`), `json`, `csv`, `glob`.
+- Custom code: the rule and L* are a few lines of numpy; nothing in a
+  library computes them.
+- Oracles (smoke test `hpc/gcredits/tests/test_smoke_traces.py`): a
+  hand-made trace whose L* and rule answers are known (known answer); L*
+  against a brute-force double loop (reference); L* non-increasing,
+  L* <= every score seen (invariants); NaN handling (a NaN first score, all
+  NaN); round ends and candidates for 50 + 10 r with one incomplete round;
+  a synthetic search folder (rounds file, ledger records with and without
+  `runner_record`, a set-aside record, an orphan, a failed trial without a
+  runner record) read end to end; the finalist check; ties in `top_k`.
+
+### Block H2 -- records (`hpc/gcredits/records.py`)
+
+- Status: drafted.
+- Public API:
+  - `stage_jobs(state, stage) -> list[dict]`
+  - `trial_status(state, stage) -> dict`
+  - `trial_walltimes(state, stage) -> dict`
+  - `members_report(best_fit_root, state, stage, device, cfg=None, qstat=None) -> list[dict]`
+  - `bank_report(task_logs_dir, bank_root, state, stage, cfg=None, qstat=None) -> dict`
+  - `eval_report(eval_root, cfg=None, qstat=None) -> dict`
+  - `redetect_report(out_root, cfg=None) -> dict`
+  - `extract_report(state, stage, out_root, cfg=None, qstat=None) -> dict`
+  - `rows_records(reports) -> list[dict]`
+- Uses `gc_common` for `read_json`, `load_state`, `parse_select`,
+  `qstat_fields`, `gpu_index_from_log`, `gpu_util_summary`, `resolve`,
+  `row`.
+- **stage_jobs**: the stage's `jobs` list from `state.json`, each normalised
+  to `{"id", "role", "submitted_utc", "finished", "exit_status",
+  "walltime_s", "host", "ncpus", "ngpus", "mem_gib", "log"}`; ncpus, ngpus and
+  memory parsed from the job's `cmd` (the qsub line's `-l select=...`) by
+  `gc_common.parse_select`, None when absent.
+- **trial_status / trial_walltimes**: from `stages[<stage>]["sub"]["trials"]`
+  (`status`; `jobs` = job ids) joined with `stage_jobs` by id; `wall_s` =
+  sum of the finished jobs' `walltime_s` (None if any finished job lacks it,
+  `why` says so), `n_jobs`, `hosts`. Fallback without `sub`: jobs whose role
+  starts with `trial <first 12 chars of the id>`.
+- **members_report** (G3; one dict per member seed found in
+  `<root>/member_seed<k>/`): `seed`, `split_seed`, `record` (runner record
+  path), `epochs_run` (len(history)), `best_epoch`, `passes` and `epochs`
+  (the record's own fields), `passes_per_epoch` = passes / epochs,
+  `passes_run` = epochs_run * passes_per_epoch, `n_train`, `n_sel`, `L`,
+  `wall_s` (sum over the member's jobs in the stage, matched by the member's
+  argv/log names `member_seed<k>.<n>.*` or role), `wall_per_pass_s` =
+  wall_s / passes_run, `ncpus`, `ngpus`, `device`; on a GPU member
+  (`device == "cuda"`): `gpu_index` from its job log's `gpu choice` line and
+  `gpu` = `gc_common.gpu_util_summary(<argv stem>.gpu_util.csv, index)`;
+  with `qstat`: `mem_gib` (`resources_used.mem`), `cput_s`. A member without
+  a record (stopped) is listed with `record: None` and its epochs counted
+  from its job log's `epoch N |` lines when the log exists (`why` says so).
+  Note: wall_s includes start-up, per-epoch scoring and the final
+  diagnostics; the row says so.
+- **bank_report** (G6): every task log `bank_task_<i>.log` in
+  `task_logs_dir` (Sbi-extractor `export_windows/<tag>/logs/`): its line
+  `[task] read R, kept K, dropped by the floor D (...), S s` and its
+  `[job] host=... started=...` line; the bank's `BANK_RECORD.json` (rows
+  written); the stage's jobs for the array and the verification job (role
+  `bank verify ...`). Returns `tasks` (index, rows_read, rows_kept,
+  seconds, host), `rows_read`, `rows_kept`, `task_seconds`,
+  `process_s_per_window` = sum seconds / sum rows_read, `ncpus_per_task`
+  (from the array job's cmd or qstat; None if neither), `core_s_per_window`
+  = process_s_per_window * ncpus_per_task (None if ncpus is None),
+  `verify` (walltime_s, ncpus, core_h). A task's log is the newest
+  `bank_task_<i>.log` (logs of earlier rounds ignored, said in `why`).
+- **eval_report** (G7): every sample provenance JSON the recordings
+  evaluation wrote under `<eval_root>/samples/` (the writer is SBI
+  `sci/tool`'s `hpc/pipeline/evaluation/ev_rec_sample.py`: fields `seconds`,
+  `ncpus`, `torch_threads`, among others -- read the writer for the exact
+  names), the `REC SAMPLE OK` lines of `<eval_root>/jobs/logs/*.log`, and
+  the jobs' ids from those logs for qstat. Returns per ensemble: `seconds`,
+  `ncpus`, `torch_threads`, `core_h_allocated` = seconds * ncpus / 3600,
+  `n_post`, `n_draw_rows`, `n_rows_sim`, `n_windows_real`, `M`, and with
+  qstat `cput_s`, `mem_gib`, `walltime_s`; the report job likewise when
+  found.
+- **redetect_report** (G5, existing runs): the re-detection's per-task
+  records under `out_root` (written by ANN's `submit_mea_array.sh` /
+  `process_campaign.py`; Sbi-extractor's `sim_reextract/c8_diag.py` reads
+  host, workers and times from them: read both for the format) and the
+  `REEXTRACTION_RECORD.json`: per task, workers, simulations processed and
+  seconds; `s_per_sim_per_worker` = seconds * workers / simulations
+  (one worker per topology, D-071), with `n_side` and electrodes from the
+  record's `extra_args`. Summary: median and range over tasks.
+- **extract_report** (G8, the LindDUPCoarse extraction): the stage
+  `real_extraction`'s jobs (`stage_jobs`), the cohort manifest and the
+  per-well `traces_meta.json` under `out_root` (Sbi-extractor's
+  `cohort_manifest.py`, `run_channel_subset_extraction.py`: read them for
+  the fields); per well: walltime_s, ncpus, core_h = walltime_s * ncpus /
+  3600, with qstat `mem_gib`, `cput_s`; electrodes, duration, fs from the
+  manifest.
+- **rows_records**: rows for G3 (existing members), G5 (existing
+  re-detections), G6, G7, G8 (LindDUPCoarse), in the order of sec. 6.
+- Every report carries `why` strings for each None, the files it read
+  (`sources`) and `job_ids`, the PBS job ids it found: the harvest calls
+  every report once, queries those ids in one `qstat` pass (with
+  `--qstat`) and calls the reports again with the records (`qstat`
+  argument: {job id: fields}).
+- Library calls: `json`, `glob`, `re`, `statistics` / numpy.
+- Custom code: log-line parsers (no library parses these project logs).
+- Oracles (`hpc/gcredits/tests/test_smoke_records.py`): a synthetic davinci
+  tree (state.json with a search stage, a best fit stage with CPU and GPU
+  members, a bank stage; member records; device_check logs with a `gpu
+  choice` line and a `gpu_util.csv`; bank task logs from two rounds; an
+  evaluation sample JSON and log; a re-detection task record; an extraction
+  stage) built from the formats the writers use (cite file and line in the
+  test); known sums and ratios checked; a missing file gives None plus a
+  `why`, never an exception; nothing is written outside the test's temp dir
+  (checked by listing the tree before and after).
+
+### Block T -- timed runner (`hpc/gcredits/timed_run.py`)
+
+- Status: drafted.
+- CLI: `python3 timed_run.py --timing-json <path> -- <runner.py> <runner args...>`.
+- Runs `run_joint_arms.py` in this process (`runpy.run_path(runner,
+  run_name="__main__")`, `sys.argv = [runner] + args`) after putting the
+  runner's own import paths on `sys.path` the way the runner does (read the
+  runner's header) and replacing, in the module `joint_train` that the
+  runner imports by that name, `evaluate_npe_shards`, `evaluate_npe` and
+  `train_joint` with timed wrappers. The runner binds these names at import,
+  after the replacement, so it calls the wrappers; nothing in the runner
+  changes. The wrappers synchronise the CUDA device (when torch has
+  initialised CUDA) before taking each time stamp, so asynchronous GPU work is
+  charged to the phase that queued it.
+- Writes `<path>` (atomically: temporary file, then rename) even when the
+  runner raises or exits non-zero, and re-raises / exits with the runner's
+  status:
+  `{"schema": "gc_timing/1", "argv": [...], "runner": path, "exit_code":
+  int, "error": str | None, "t_start_utc", "t_end_utc", "total_s",
+  "setup_s" (start to the first train_joint call), "train_joint_s",
+  "scoring_calls": [{"start_s", "end_s", "dur_s"}] (relative to start),
+  "scoring_total_s", "training_s" (= train_joint_s - scoring_total_s),
+  "post_s" (end of train_joint to the end), "epochs_scored",
+  "host_maxrss_gib" (`resource.getrusage(RUSAGE_SELF).ru_maxrss`, KiB on
+  Linux, / 1024^2, as the runner's probe), "torch_threads", "device"
+  ("cuda" when CUDA was initialised, else "cpu"), "gpu_name",
+  "gpu_peak_allocated_gib", "gpu_peak_reserved_gib"
+  (torch.cuda.max_memory_allocated / max_memory_reserved / 2^30),
+  "cuda_visible_devices"}`.
+- Prints as its last line, on success:
+  `TIMED RUN OK: total <s> s, training <s> s, scoring <s> s (<p> %), epochs <n>, host peak <g> GiB, gpu peak <g> GiB`;
+  on failure `TIMED RUN FAILED: <exit code or exception>` (the JSON written).
+- `train_joint` called more than once (a probe's warm-up): every call timed,
+  `train_joint_s` the sum, `train_joint_calls` the count.
+- Library calls: `runpy`, `time.perf_counter`, `resource`, `json`, torch
+  only if already imported by the runner.
+- Custom code: the wrapper (no library times another script's inner calls).
+- Oracles (`hpc/gcredits/tests/test_smoke_timed_run.py`): (1) a stand-in
+  runner and a stand-in `joint_train` module in a temp dir, with known
+  sleeps in training and scoring: the measured phases match the sleeps
+  within 0.05 s (timer resolution plus scheduling; the stand-ins sleep at
+  least 0.2 s); the JSON's fields and types; a runner that raises: JSON
+  written, exit code non-zero, `error` set; a runner that calls `sys.exit(3)`:
+  exit code 3. (2) When torch, sbi and zuko import (a venv with torch 2.10.0
+  CPU and sbi 0.27.0, as `sbi_env`): the real `run_joint_arms.py` of this
+  checkout on a toy bank written with `latent_bank.write_shard` (a few
+  hundred rows, W small enough for the encoder's minimum length -- read the
+  device suite `hpc/joint/stage3/smoke_test_device.py` for a toy bank that
+  works), 2 epochs, streamed: `epochs_scored == 2`, scoring and training
+  positive, the runner's own record written; skipped with the reason when
+  torch is missing.
+
+### Block K -- run kit (`hpc/gcredits/make_runs.py`, `hpc/gcredits/gc_measure.py`, `hpc/gcredits/runs_summary.py`, `hpc/gcredits/jobs/launch_runs.sh`)
+
+- Status: drafted.
+- **Subset** `make_subset(bank_glob, n_target, out_dir) -> dict`: the bank's
+  shards sorted by name; each shard's row count from the `x` header without
+  decompressing it (`latent_bank.npz_member_shape(z, "x")`, SBI
+  `hpc/joint/stage1/latent_bank.py`); shards taken in order until the
+  cumulative count reaches n_target (whole shards, D-294 (5)); `out_dir` gets
+  one symlink per shard and one per sidecar (`<shard>.json`, which
+  `ShardIndex` opens beside each shard path) and `SUBSET.json`
+  `{"schema": "gc_subset/1", "source_glob", "n_target", "n", "shards":
+  [{"name", "source", "rows"}], "created_utc"}`. Idempotent: an existing
+  `out_dir` with the same `SUBSET.json` shards is reused; one that differs
+  is refused (exit 2). The source shards are never written.
+- **Argv conversion** `convert_argv(source, *, out_dir, device, threads,
+  sim_shards=None, seed=None, split_seed=None, buffer_shards=None,
+  runner=None, python="python3", wrapper=None, timing_json=None) -> list`:
+  from a `run_joint_arms.py` command (one argument per line, or the
+  `argv` list of a ledger record): drop `--resume`, `--dry-run`,
+  `--stop-after-epoch V`, `--probe-steps V`, `--probe-val-rows V`,
+  `--probe-full-loss`; set `--out-dir`, `--device`, `--threads`, and
+  `--sim-shards` / `--buffer-shards` when given; when `seed` is given, set
+  `--seed` and set `--split-seed` to `split_seed` if given, else to the
+  source's effective split seed (its `--split-seed`, else its `--seed`), so
+  that a new seed never redraws the donor split (G9); replace the
+  interpreter with `python`; replace the runner path with `runner` when
+  given; when `wrapper` is given, the command becomes
+  `[python, wrapper, "--timing-json", timing_json, "--", runner_path, args...]`.
+  Reuses `read_argv`, `flag_value`, `set_flag`, `drop_flag` of SBI
+  `hpc/joint/stage3/device_probe_argv.py`. Refuses (ValueError) a source
+  that is not a `run_joint_arms.py` command or an `--out-dir` equal to the
+  source's.
+- **Runs** `plan_runs(cfg) -> list[dict]` and the CLI
+  `make_runs.py --config gc_davinci.json plan|show [--only NAME ...]`:
+  writes, per run, `$GC_ROOT/runs/<name>/` with `run.argv` (one argument
+  per line) and `run.json`:
+  `{"schema": "gc_run/1", "name", "item" ("G2"|"G3"|"SIGMA"|"G5"|"G8"),
+  "kind" ("trial"|"member"|"seed_repeat"|"redetect"|"extract"),
+  "config_label", "device", "queue", "ncpus", "ngpus", "mem", "walltime",
+  "env", "repo" (the checkout whose code runs), "argv_file", "log",
+  "timing_json" | None, "measure_json" | None, "gpu_util_csv" | None,
+  "source" (the argv or record it was converted from), "N" | None,
+  "subset" | None, "buffer_shards", "seed", "split_seed", "passes",
+  "epochs", "patience", "b_sim", "qsub" (the qsub argv), "created_utc"}`.
+  The runs (D-294 (2), (3), (5); names fixed):
+  - `g2_c12`, `g2_c24`, `g2_c48`: source `g2.source_argv` (the gate's
+    costliest at batch 512), subset N, device cuda, threads = cores,
+    `--buffer-shards 4` (the source's), wrapper `timed_run.py`, queue gpu,
+    `ngpus=1`, the gcredits checkout's runner (it has `--device`).
+  - `g2_c12_mem`: as `g2_c12` with `--buffer-shards 0`.
+  - `g3_c12`: source the A1 best fit's member seed 1 argv (the newest
+    `member_seed1.<n>.argv`), subset N, device cuda, threads 12, wrapper.
+  - `sigma_seed1` ... `sigma_seed5`: source the finalist's ledger record's
+    `argv`, full bank (its own `--sim-shards`), device cpu, threads 48,
+    seed k, split seed = the source's (0), queue intel, the runner of the
+    source (the checkout that ran the search), no wrapper; its runner record
+    is what H1 reads.
+  - `g5`: one CPU job that runs, for each n_side in `g5.n_side`, the
+    command `python3 <tools>/process_campaign.py --campaign <task> --out
+    <run>/out_nside<k> --library <tools>/eap_library.npz --workers 1
+    --limit_topos 1 --limit_iters <n> --n_side <k> --pitch <p> --edge <e>
+    --fs <fs>` through `gc_measure.py` (one `measure_nside<k>.json` each);
+    `<task>` = the first folder of `g5.campaign_glob` (sorted) holding a
+    `topo_*` folder; read ANN's `process_campaign.py` for its CLI.
+  - `g8_hd`: one CPU job running, through `gc_measure.py`, the per-well
+    command that Sbi-extractor's `extractor/run_extractor_array_mea.pbs` runs
+    for one well of the DUP15HD cohort of record (its flags from
+    `g8.flags_file`; the well from `g8.ptrain_folder`, or the first well of
+    `g8.cohort_manifest`), its output redirected to `<run>/out/`; read that
+    job script, `list_extraction_jobs.py` and
+    `run_channel_subset_extraction.py` for the exact command.
+  A run whose config holds a value starting `[to verify` is refused with
+  the field named (exit 2); `--only` restricts to the named runs.
+- **Measure** `gc_measure.py --json <path> [--label L] -- <command...>`:
+  runs the command as a child process (`subprocess.Popen`, stdout and
+  stderr passed through to this process's own and the last 40 lines kept),
+  and writes `{"schema": "gc_measure/1", "label", "argv", "exit_code",
+  "t_start_utc", "t_end_utc", "wall_s", "user_s", "sys_s",
+  "maxrss_gib_children" (the children's ru_maxrss, KiB / 1024^2),
+  "stdout_tail"}` from `time.perf_counter` and
+  `resource.getrusage(RUSAGE_CHILDREN)`; exits with the child's status.
+- **Launcher** `jobs/launch_runs.sh {check|plan|submit} [NAME ...]`
+  (bash; `set -euo pipefail` with the conda block of the
+  `hpc-git-delivery` rule only if it activates an environment; it needs only
+  `python3` of the caller's `sbi_env`):
+  - `check`: read-only facts for the plan: the GPU nodes' cores, GPUs and
+    memory (`pbsnodes -a`, filtered to nodes with `resources_available.ngpus`
+    > 0), the queues' limits (`qmgr -c "list queue gpu"`, `intel`, `cpu`
+    when allowed), the checkouts' commits, whether every source file of the
+    configuration exists; prints `CHECK OK` or `CHECK FAILED: <what>`.
+  - `plan`: `make_runs.py plan` (writes the run folders; submits nothing);
+    prints each run's qsub line and `PLAN OK: <n> run(s)`.
+  - `submit`: for each named run (all by default) submits its `qsub` line;
+    `DRYRUN=1` prints the lines and submits nothing (D-294: dry run
+    first); refuses a run whose `run.json` is missing or whose folder
+    already holds a log or a timing/measure JSON (a run is never
+    overwritten); prints `SUBMITTED <name> <job id>` per run.
+  The GPU and CPU training runs and the G5/G8 jobs are submitted as
+  `hpc/joint/stage3/jobs/device_check.pbs` with `MODE=argv`,
+  `ENV_NAME=<env>`, `REPO=<the run's checkout>`, `ARGV_FILE`, `WORKDIR` (it
+  picks the idle GPU, logs nvidia-smi every 5 s to
+  `<argv stem>.gpu_util.csv`, and works without a GPU too); `-o <run>/run.log`.
+- **Runs summary** `runs_summary.py`: `summarise(gc_root, qstat=None) ->
+  list[dict]` and `rows_runs(summary) -> list[dict]`: per run folder with a
+  `run.json`: the timing JSON (G2, G3: total, setup, training, scoring and
+  its share, post, epochs scored, host and GPU peaks), the GPU log
+  (`gc_common.gpu_util_summary` with the index from the run log's `gpu
+  choice` line), the runner record for passes and N (`n_train`, `n_sel`,
+  `steps_per_epoch_effective`, `history` length, best epoch), the measure
+  JSONs (G5: per n_side, `s_per_sim` = the `[mea] ... processed in X s`
+  line's X / simulations done, workers 1; G8: wall, user + sys = core
+  seconds, maxrss), and with qstat the job's `resources_used`. G2's rows
+  include u_N = wall_h / (passes * N) and u_train = wall_h / (passes *
+  n_train) in GPU-h per window per pass (both: v8's u divides by the whole
+  set's N), and the scoring share. sigma_trial is H1's; runs_summary
+  lists only the repeats' wall times and status. Each run's dict carries
+  `job_ids` (from its run log's `job` line, `device_check.pbs` prints
+  `job : <id>`), as H2's reports do.
+- Oracles (`hpc/gcredits/tests/test_smoke_make_runs.py`): a toy bank of
+  real shards (`latent_bank.write_shard`, numpy only) -> the subset's N and
+  symlinks, idempotence, refusal; `convert_argv` on argv files shaped like
+  a gate probe's, a member's and a ledger record's (flags dropped and set,
+  the split seed kept when the seed changes, the wrapper prefix); `plan`
+  on a fake davinci tree with a fake `qsub` (no real submission): run
+  folders and `run.json` fields; `[to verify` refusal; `submit` with
+  `DRYRUN=1` prints and submits nothing, without it calls the fake `qsub`
+  and refuses a second submission; `gc_measure.py` on `sleep 0.3` and on a
+  failing command; `runs_summary` on fake run folders (a timing JSON, a
+  gpu_util.csv and log, measure JSONs with `[mea]` lines, a runner record):
+  known ratios.
+
+## 5. Data flow
+
+```
+gc_davinci.json --gc_common.load_config--> harvest.py
+  state.json --records.trial_status/trial_walltimes--> traces.read_search --> traces_<S>.csv, rule_report, top5
+  member records --traces.members_sigma--> sigma_seed --> rule_report
+  runs/sigma_seed<k>/ --traces.sigma_trial--> sigma_trial --> rule_report
+  records.members_report / bank_report / eval_report / redetect_report / extract_report --> rows (G3, G5, G6, G7, G8)
+  runs/<name>/ (run.json, timing.json, measure_*.json, *.gpu_util.csv) --runs_summary--> rows (G2, G3, G4, G5, G8)
+  static rows (G4 memory facts, G8 formats, G9, G10: harvest.py) + all rows --> REPLY_TABLE.md, harvest.json
+make_runs.py plan --> runs/<name>/{run.argv, run.json}; launch_runs.sh submit --> device_check.pbs --> timed_run.py --> run_joint_arms.py
+```
+
+## 6. The entry point `harvest.py` (orchestrator) and the reply table
+
+`python3 hpc/gcredits/harvest.py --config hpc/gcredits/gc_davinci.json [--qstat] [--sigma V ...] [--out DIR]`
+writes `$GC_ROOT/harvest/` (or DIR): `traces_A1.csv`, `traces_A2.csv`,
+`traces_A5.csv`, `top5_A1.json`, `harvest.json` (every report), and
+`REPLY_TABLE.md` (one row per quantity: Item, Quantity, Value, Unit, Source,
+Commit, Date, Note), and prints `HARVEST OK: <n> row(s), <m> not recorded;
+wrote <dir>`. Order of the rows: G0, G1, G2, G3, G4, G5, G6, G7, G8, G9,
+G10. A block that raises is reported in its rows as "not recorded" with the
+exception's last line in Note, and the harvest goes on (`HARVEST OK` then
+says `with <k> error(s)`).
+
+## 7. Coverage
+
+Covered: sec. 3 (H1), sec. 4 (H2, T, K), sec. 6. Not covered: the
+pipeline itself (unchanged), the runner's numerics (unchanged; T only times
+it), anything on LindDUP's new 9-electrode retraining (D-293 (2)).

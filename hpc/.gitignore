@@ -40,3 +40,6 @@ dsn/**/cache_*/
 dsn/Smoke_Tests/aug_debug/
 dsn/Smoke_Tests/burst_data/
 dsn/Smoke_Tests/pipeline_out/
+
+# gcredits kit: smoke-test artifacts (specs/GCREDITS_TIMINGS.md)
+gcredits/tests/artifacts/
