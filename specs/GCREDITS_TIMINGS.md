@@ -2,6 +2,7 @@
 
 | Date | Change |
 |---|---|
+| 2026-12-16 | v1.4, amendment 4 (orchestrator, plumbing): `jobs/cluster_checks.sh`, the kit's login-node checks as one script (sec. 6). |
 | 2026-12-16 | v1.3, amendment 3 (K): the training runs' per-pass quantities divide by the passes actually made (passes_run = epochs_run * passes / epochs), and G3's new member gets the rows "passes run" and "wall per pass" the handoff asks for (D-296). |
 | 2026-12-16 | v1.2, amendment 2: K's ISSUE settled -- `--device` omitted for a cpu run whose source declares none (the search's runner, b4584cf, is CPU-only and has no such flag); `check` prints the sigma runner checkout's HEAD, changes and reflog; G5 runs in `brian_env` (D-295); H2's bank_report takes every task's counts and seconds from the bank's completion markers, the logs only for a task without one (D-295), and the bank plan's commit; H2's accepted deviations recorded; text: `summarise`'s signature, the member record's `epochs`. |
 | 2026-12-16 | v1.1, amendment 1 (text only): blocks H1 and T merged; the l_sel gloss made exact (the runner's 1e-6 nats margin); the deviations accepted at the gate recorded in the H1 and T entries; harvest.py's UTC stamp made timezone-aware (plumbing). |
@@ -622,8 +623,20 @@ G10. A block that raises is reported in its rows as "not recorded" with the
 exception's last line in Note, and the harvest goes on (`HARVEST OK` then
 says `with <k> error(s)`).
 
+`hpc/gcredits/jobs/cluster_checks.sh` (orchestrator; amendment 4): the
+kit's checks on davinci's login node, run before the harvest and before any
+submission: the interpreter (Python >= 3.8, numpy importable); no CR byte
+in any `.sh`, `.pbs`, `.py`, `.json` or `.md` of the kit and no non-ASCII
+byte in its `.py`, `.sh`, `.pbs`; `py_compile` of every module and test;
+`bash -n` of the two job scripts; then the kit's tests
+(`tests/test_gc_common.py`, `tests/test_smoke_*.py`). Its last line is
+`CLUSTER CHECKS OK`, or `CLUSTER CHECKS FAILED: <what>` with exit 1. It
+writes nothing outside the tests' temporary folders, and no test it runs
+calls a real PBS command (the fakes are first on PATH).
+
 ## 7. Coverage
 
-Covered: sec. 3 (H1), sec. 4 (H2, T, K), sec. 6. Not covered: the
+Covered: sec. 3 (H1), sec. 4 (H2, T, K), sec. 6 (with
+`cluster_checks.sh`). Not covered: the
 pipeline itself (unchanged), the runner's numerics (unchanged; T only times
 it), anything on LindDUP's new 9-electrode retraining (D-293 (2)).
