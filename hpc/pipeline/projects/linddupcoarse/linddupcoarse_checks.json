@@ -1,27 +1,149 @@
 {
-  "_comment": "Posterior checks of LindDUPCoarse (specs/POSTERIOR_CHECKS.md; D-285, D-286). A TEMPLATE: `nodes` and `pairs` are placeholders -- run submit_checks.py --list-nodes after the first look has sampled, then put the labels you choose here. Pass as --checks with --config linddupcoarse.json --eval-config linddupcoarse_rec_eval.json.",
+  "_comment": "Posterior checks of LindDUPCoarse (specs/POSTERIOR_CHECKS.md; D-285, D-286, D-290, D-291). The 8 wells of the real bank (control 0, 1, 2; DUP 3-7, as the recorded evaluation of 2026-12-16 reads them) and every DUP well against every control well, DUP as target. Pass as --checks with --config linddupcoarse.json --eval-config linddupcoarse_rec_eval.json. Check the labels with --list-nodes first.",
   "look_config": "/davinci-1/home/ldellamea/SBI_coarse/hpc/pipeline/projects/linddupcoarse/linddupcoarse_look.json",
   "out_root": "/davinci-1/home/ldellamea/runs/linddupcoarse/posterior_checks",
   "_levels": "One electrode per well: window -> well -> group, the group being the class.",
-  "levels": [{"name": "well", "by": ["well"]}, {"name": "group", "by": ["cls"]}],
-  "_nodes": "Placeholders: the two classes. Replace with the labels --list-nodes prints.",
-  "nodes": ["group:cls=0", "group:cls=1"],
-  "pairs": [["group:cls=1", "group:cls=0"]],
-  "exclude_flagged": true,
+  "levels": [
+    {
+      "name": "well",
+      "by": [
+        "well"
+      ]
+    },
+    {
+      "name": "group",
+      "by": [
+        "cls"
+      ]
+    }
+  ],
+  "_nodes": "The wells. No group-level product (D-291). Single windows: a second run, labels from --list-nodes.",
+  "nodes": [
+    "well:well=0",
+    "well:well=1",
+    "well:well=2",
+    "well:well=3",
+    "well:well=4",
+    "well:well=5",
+    "well:well=6",
+    "well:well=7"
+  ],
+  "pairs": [
+    [
+      "well:well=3",
+      "well:well=0"
+    ],
+    [
+      "well:well=3",
+      "well:well=1"
+    ],
+    [
+      "well:well=3",
+      "well:well=2"
+    ],
+    [
+      "well:well=4",
+      "well:well=0"
+    ],
+    [
+      "well:well=4",
+      "well:well=1"
+    ],
+    [
+      "well:well=4",
+      "well:well=2"
+    ],
+    [
+      "well:well=5",
+      "well:well=0"
+    ],
+    [
+      "well:well=5",
+      "well:well=1"
+    ],
+    [
+      "well:well=5",
+      "well:well=2"
+    ],
+    [
+      "well:well=6",
+      "well:well=0"
+    ],
+    [
+      "well:well=6",
+      "well:well=1"
+    ],
+    [
+      "well:well=6",
+      "well:well=2"
+    ],
+    [
+      "well:well=7",
+      "well:well=0"
+    ],
+    [
+      "well:well=7",
+      "well:well=1"
+    ],
+    [
+      "well:well=7",
+      "well:well=2"
+    ]
+  ],
+  "_exclude_flagged": "false since 2026-12-16: the gate flags 24 of 24 windows (the recorded evaluation), so leaving them out leaves nothing. Every window is kept and reported as flagged.",
+  "exclude_flagged": false,
   "eval_sim_npz": "/davinci-1/home/ldellamea/runs/linddupcoarse/evaluation_rec/samples/A1_A1_sim.npz",
   "_physical": "null: only the unit box and the bank's coordinate are written. To get physical values, list here the inferred axes whose bank coordinate is a natural logarithm and the units, e.g. {\"log_axes\": [\"tauA\", \"g_nmda\"], \"units\": {\"tauA\": \"s\"}} -- the names as the bank's sidecar has them.",
   "physical": null,
   "ess_min": 50,
   "max_pool": 20000,
   "max_points": 65536,
-  "marginals": {"bins": 50, "quantiles": [0.05, 0.5, 0.95], "member_repeat": true},
-  "conditional": {"grid": 30, "n_points": 100, "grid_1d": 200, "member_repeat": false, "seed": 0},
-  "cross": {"grid_1d": 200, "n_ref": 100, "seed": 0},
+  "marginals": {
+    "bins": 50,
+    "quantiles": [
+      0.05,
+      0.5,
+      0.95
+    ],
+    "member_repeat": true
+  },
+  "conditional": {
+    "grid": 30,
+    "n_points": 100,
+    "grid_1d": 200,
+    "member_repeat": false,
+    "seed": 0
+  },
+  "cross": {
+    "grid_1d": 200,
+    "n_ref": 100,
+    "seed": 0
+  },
   "jobs": {
-    "nodes": {"ncpus": 16, "mem": "48gb", "walltime": "04:00:00"},
-    "marginals": {"ncpus": 4, "mem": "16gb", "walltime": "01:00:00"},
-    "conditional": {"ncpus": 48, "mem": "96gb", "walltime": "12:00:00"},
-    "cross": {"ncpus": 16, "mem": "48gb", "walltime": "04:00:00"},
-    "figures": {"ncpus": 2, "mem": "8gb", "walltime": "00:30:00"}
+    "nodes": {
+      "ncpus": 16,
+      "mem": "48gb",
+      "walltime": "04:00:00"
+    },
+    "marginals": {
+      "ncpus": 4,
+      "mem": "16gb",
+      "walltime": "01:00:00"
+    },
+    "conditional": {
+      "ncpus": 48,
+      "mem": "96gb",
+      "walltime": "12:00:00"
+    },
+    "cross": {
+      "ncpus": 16,
+      "mem": "48gb",
+      "walltime": "04:00:00"
+    },
+    "figures": {
+      "ncpus": 2,
+      "mem": "8gb",
+      "walltime": "00:30:00"
+    }
   }
 }
