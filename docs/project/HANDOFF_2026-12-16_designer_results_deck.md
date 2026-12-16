@@ -2,6 +2,7 @@
 
 | Date | Change |
 |---|---|
+| 2026-12-16 | v4. First real results: section 6A, from LindDUPCoarse's recorded evaluation (run 2026-12-16): recovery and calibration on simulations, the eight copies, and the headline that all 24 recordings are flagged as outside the simulator's reach; a first exploratory look per well; a sixth limit. 16 figures, the report and the metrics filed in `deck_pack_linddupcoarse/results_evaluation/`. Section 6 stays as placeholders for R5 to R7 only. |
 | 2026-12-16 | v3. Section 6 rewritten as placeholder results from the earlier data set (LindDUP, first run of the posterior checks): the recording-against-recording table with plain meanings, contraction, trade-offs, flagged-window counts; four figures filed in `deck_pack_linddupcoarse/placeholder_linddup_run1/`. Section 3.1: 3 control and 5 DUP15q wells. |
 | 2026-12-16 | v2. The in silico culture's note and its three figures arrived from the Neuro-astro network project (11:13) and are filed in `deck_pack_linddupcoarse/in_silico_culture/`; section 3.2 rewritten from it, with two corrections the designer must respect (3.2, "Two differences"); 3.1 corrected (one representative electrode per recording); section 9 marked answered; section 10 updated. |
 | 2026-12-16 | v1. Written before the results exist: the story, the slide plan, the figure slots, the plain-language wording and the limits that must appear on the slides. Every slot marked PENDING is filled when the analysis of LindDUPCoarse has run. Section 3 (the in silico culture) waits for the text asked of the Neuro-astro network project (section 9). |
@@ -110,6 +111,51 @@ These are not optional caveats; without them the results slides overstate.
 3. **Results are per window and per well, not per condition.** The method for combining many recordings into one answer failed in a first test on the earlier data set (it collapsed when 40 to 54 recordings were combined) `[davinci 2026-12-16, POSTERIOR_CHECKS_USAGE.md]`. A replacement is planned. Until then no "all control" against "all DUP15q" combined result exists `[LOG D-290, D-291]`.
 4. **A model, not the culture.** The parameters are properties of the simulated network. A difference in a parameter is a hypothesis about the cultures, not a measurement.
 5. **Flagged recordings are left out.** Say how many `[PENDING]`.
+
+## 6A. Real results, part 1: the test of the method on LindDUPCoarse (replaces the placeholders for R1 to R4)
+
+Source: the recorded evaluation of LindDUPCoarse, run on davinci on 2026-12-16 (jobs 2124347, 2124348; `REC SAMPLE OK`, `REC METRICS OK`, `REC FIGURES OK`, `REC REPORT OK`). Every number below was read from its metrics files `[davinci output, read here]`. Files: `deck_pack_linddupcoarse/results_evaluation/` (16 figures, the report, the two metrics files).
+
+**Read this first: the headline changes the deck.** Every one of the 24 recordings falls outside the range of activity the simulated culture produces, as seen by the model (R3 below). The posteriors of the recordings exist, but they are the model's answer to inputs unlike anything it was trained on. The results slides on control against DUP15q (section 4.3) must be framed as exploratory, and this finding is itself a main result. Suggested title for the deck's turning-point slide: **"The method works on simulations. The recordings look different from every simulation."**
+
+### R1 -- On simulated data with known answers, is the method right and honest?
+
+Tested on 612 simulated cultures the model never saw during training.
+
+- **Which properties can be recovered at all.** Figure `acc_contraction.png` (grey squares) or `acc_recovery.png` (one panel per property: true value against inferred value). Six properties are well pinned down from a recording: how long a neuron stays tired (0.81 on the 0-to-1 scale of section 8), how much each spike adds to tiredness (0.74), the slow connection strength (0.68), the noise strength (0.62), how quickly a synapse refills (0.61), the released share (0.54). The fast connection strength is intermediate (0.46). The other seven are barely constrained (0.02 to 0.17): for those, the method correctly reports "I cannot tell".
+- **Honest uncertainty.** Figure `cal_coverage.png`, left panel: the thick line should follow the diagonal. It does up to the middle, then falls below: ranges stated as "90 % sure" contain the truth 78 % of the time. The right panel explains most of it: simulations whose true values sit at the very edge of the allowed range (about one in six) are always missed; for the others the 90 % ranges contain the truth 92 % of the time. Plain wording: "the stated uncertainty is honest except for cultures at the edge of the allowed range, where the method is overconfident".
+- **Why eight copies.** Same figure, thin lines: each copy alone is clearly overconfident (its "90 % sure" ranges hold the truth 61 to 69 % of the time); combined, they are much closer to honest. One good slide: thin lines against the thick line, title "one model is overconfident; eight together are nearly honest".
+- Per property, the ranges are sound: each property's 90 % range contains the truth 86 to 92 % of the time. One property (the released share) shows a detectable distortion.
+
+### R2 -- Do the eight copies agree?
+
+Their scores on held-out simulations are alike (keep numbers off the slide). They disagree where it matters for honesty (R1, thin lines). Use the R1 slide for both messages.
+
+### R3 -- Do the recordings look like something the simulator can produce? No.
+
+- Figure `emb_pca_real.png` (the key figure): eight panels, one per copy of the model. Grey = 800 simulated cultures; pink = control recordings; purple = DUP15q recordings. In every panel the 24 recordings sit together in a tight cluster at the rim of the grey cloud, not inside it.
+- Figure `gate_null.png`: the test's score for simulations (grey, spread evenly from 0 to 1) and for the 24 recordings (blue: all in the last bar, at the extreme).
+- The count: 24 of 24 recordings flagged; 9 of 9 control and 15 of 15 DUP15q; every well. For comparison, held-out simulations are flagged 6 times out of 62, close to the 5 % the test is built for.
+- Plain wording: "to the model, every recording looks unlike the simulated cultures -- and the recordings look alike among themselves".
+- Second observation, same figure: control and DUP15q recordings are mixed inside that cluster. The model's summary does not separate the two conditions at a glance.
+- What is **not** known, and must not be claimed: why. Candidate reasons, none tested: the simulated culture lacks something real cultures have (it has no inhibitory neurons, no distance-dependent wiring, 159 cells); the way a recording is reduced to one electrode and rescaled differs between real and simulated data; the simulated electrode differs from the real one. `[my reasoning, not established]`
+
+### R4 -- What the recordings constrain
+
+Figure `acc_contraction.png`, blue dots with their range over the 24 recordings, beside the grey squares of R1. For the noise strength, the slow connection strength, synapse refilling and the released share, the recordings are about as informative as simulations. For three properties they are far less informative than simulations lead one to expect: how much each spike adds to tiredness (0.08 against 0.74), the fast connection strength (0.08 against 0.46), and how long a neuron stays tired (0.46 against 0.81). This gap is another sign that the recordings differ from the simulations (R3).
+
+### A first look at R8 (well by well), strictly exploratory
+
+Figure `rec_wells_real.png`: one panel per property; each vertical line is one well (3 pink control wells, 5 purple DUP15q wells), dot = middle, line = the range covering 90 %.
+
+- Technical caution to keep in the speaker notes: each line pools the three recordings of a well; it shows where they put their weight and does not get narrower with more recordings. It is not a combined answer for the well.
+- What the eye sees: the ranges are wide and overlap for every property. The middles of the DUP15q wells sit higher than all three control wells for the slow connection strength and the wiring density, and for the fast connection strength; lower in four of five wells for "how much each spike adds to tiredness".
+- What may be said on a slide, at most: "a tendency, inside wide and overlapping ranges, in recordings the model does not reproduce, from cultures of different batches". No claim of a difference.
+- Note for whoever compares with section 6: the placeholder (earlier data set, one recording pair) pointed the other way for "how much each spike adds to tiredness". Placeholders are not results; this is why.
+
+### Updated limits slide (adds to section 5)
+
+6. **Every recording is outside the model's reach** (24 of 24). All parameter results for the recordings are extrapolations. This is the first limit to state, before the batch confound.
 
 ## 6. Placeholder results (earlier data set), to build the results slides before the real ones arrive
 
@@ -220,7 +266,8 @@ Figures: `conditional_window__row-1458.png` and `conditional_window__row-702.png
 | The biology of the cultures: the duplication in one sentence, cell type, age, who recorded | the user | to supply |
 | The in silico culture's description, parameter table and figures (section 9) | the Neuro-astro network project | received 2026-12-16; filed in `deck_pack_linddupcoarse/in_silico_culture/` |
 | Figure 1 redrawn with one central electrode; the pooled parameter ranges; the number of simulations used | the SBI analysis | pending |
-| Evaluation figures (R1 to R3) | the SBI analysis | running 2026-12-16 |
+| Evaluation figures (R1 to R4) | the SBI analysis | done 2026-12-16, section 6A |
+| Why every recording is flagged (R3) | the SBI analysis with the Neuro-astro network project | open; decides how the comparison slides are framed |
 | Posterior checks figures (R4 to R8) | the SBI analysis | after the evaluation and the first look |
 | Recording-against-simulation panels (R9, F3) | the Neuro-astro network project, from parameter sets the SBI analysis delivers | needs the replay mapping (in progress) |
 | A combined control-against-DUP15q result | the SBI analysis | needs the new combining method; not planned for the first version of the deck |

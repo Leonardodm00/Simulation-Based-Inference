@@ -1,0 +1,22 @@
+# The figures of a recorded project's evaluation
+
+Written by `hpc/pipeline/evaluation/ev_rec_figures.py` (block 37) from the metrics in `/davinci-1/home/ldellamea/runs/linddupcoarse/evaluation_rec/metrics`; formats png, pdf at 200 dpi. Left out of the metrics: none. Comparisons left out: none.
+
+## A1:A1 (`ensembles/A1_A1/`)
+
+- `ensembles/A1_A1/cal_coverage.{png,pdf}`: HPD expected coverage of A1:A1 on D_sim: C_E over the calibration rows in the box (thick) with the band where a calibrated estimator's curve lies and the members' curves (thin); beside it C_E, C_E^int (dashed) and C_E^edge (dotted), which need not follow the diagonal even for a calibrated estimator, read through (R2).
+- `ensembles/A1_A1/cal_sbc_ecdf.{png,pdf}`: SBC of A1:A1 over D_sim's 612 calibration rows: per axis the ECDF of the normalised ranks of theta among the draws minus the uniform CDF, inside the gray KS band at 0.95 for a calibrated marginal; 'rejected' marks the Holm family's rejections.
+- `ensembles/A1_A1/cal_sbc_hist.{png,pdf}`: SBC rank histograms of A1:A1 on sim, 20 bins; a U shape is overconfidence, a hump underconfidence, a slope bias.
+- `ensembles/A1_A1/cal_tarp.{png,pdf}`: TARP expected coverage of A1:A1 over D_sim's calibration rows: reference points read out linearly from the windows' statistics (the mode actually used is in the metrics) and drawn uniformly.
+- `ensembles/A1_A1/acc_recovery.{png,pdf}`: Recovery of A1:A1 on sim: per axis the posterior mean and its central 90 % interval against theta^ref; cov90 is the interval's coverage, contr the contraction.
+- `ensembles/A1_A1/acc_zscore.{png,pdf}`: Posterior z-score (mhat - theta^ref) / sigma against the contraction per row and axis for A1:A1 on sim: good recovery sits at high contraction inside |z| < 2.
+- `ensembles/A1_A1/acc_nll.{png,pdf}`: NLL -log q_E(theta_i | x_i) of A1:A1 on every row of D_sim whose theta is in the open box, then on its interior rows and on its edge rows (R1), with the means the metrics report.
+- `ensembles/A1_A1/acc_contraction.{png,pdf}`: Contraction per axis of A1:A1: on D_sim over the calibration rows (gray), and on each recording bank the mean of chi (R3) over its windows with the 5 % to 95 % range over the windows; 0 is as wide as the prior.
+- `ensembles/A1_A1/gate_null.{png,pdf}`: The gate's statistic T (R7) of A1:A1 on its 244 null rows (gray), its 62 check rows and each recording bank's windows; a window is flagged by the gate when fewer than k_gate null values are at least its T.
+- `ensembles/A1_A1/gate_wells_real.{png,pdf}`: Per well of bank real, the share of its windows flagged by the gate under A1:A1, by class; a share is read against the size band (N_null = 244) and not against alpha_gate alone, the windows of one well sharing a culture.
+- `ensembles/A1_A1/gate_windows_real.{png,pdf}`: The gate's p-value (R8) of every window of bank real under A1:A1, the windows grouped by well and the wells by class and batch, the windows flagged by the gate ringed.
+- `ensembles/A1_A1/gate_members_real.{png,pdf}`: Each member's rank r_m of every window of bank real among the rank rows, under A1:A1 (the ensemble statistic T is their mean, R7), the windows grouped by well, those flagged by the gate ringed.
+- `ensembles/A1_A1/emb_pca_real.{png,pdf}`: Each member's embeddings h_psi(x) of the gate's 800 reference rows of D_sim (gray) and of bank real's windows by class, on the first two principal components of the two pooled, under A1:A1.
+- `ensembles/A1_A1/rec_wells_real.{png,pdf}`: Per axis, the mixture over the well's windows (R4) of every well of bank real under A1:A1: its median (dot) and its 5 % to 95 % range, the wells by class and then by batch (thin lines between batches, filled and open dots alternating), on the prior's range; it is not a posterior of the well's parameter and does not narrow with more windows (D-160).
+- `ensembles/A1_A1/rec_corner_real_c0.{png,pdf}`: Corner plot of the mixture over the well's windows (R4) for class 0's example well 2 of bank real under A1:A1 (the well whose mean T is its class's median): the 3000 pooled draws of its 3 windows in the unit box, its median per axis marked.
+- `ensembles/A1_A1/rec_corner_real_c1.{png,pdf}`: Corner plot of the mixture over the well's windows (R4) for class 1's example well 7 of bank real under A1:A1 (the well whose mean T is its class's median): the 3000 pooled draws of its 3 windows in the unit box, its median per axis marked.
