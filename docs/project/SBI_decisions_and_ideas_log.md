@@ -52,6 +52,7 @@
 | 2026-10-15 | v1.59. D-086 (the B5 chat, 11:44, `[user]`): `head_pool_ops` becomes a searched axis of the Giulia search (code 0 = mean, code 1 = mean, max and std per encoder stage), replacing for that search the space's fixed code 1 that no flag carried to the runner (F-b). Status lines: D-038 (its `head_pool_ops` fix takes the searched code in the Giulia search), D-085 (config v1 amended: `space_overrides` gains the axis). Index: D-086 added; D-085's cell. Open calls: D-038's open parts annotated; the F-s row's annotation of 2026-10-14 corrected (49-215 M parameters at depth 6, not 74-215 M; the error announced in the pipeline plan v1.2, sec. 4b). Read before this write (a full read to a file: v1.58 of 2026-10-14, unchanged). Next free number D-087. |
 | 2026-10-15 | v1.60. D-087 and D-088 (the B5 chat, 12:44, `[user]`). D-087: the joint loop's early-stopping margin, 1e-6 nats per row, stays as the code has it -- inert, no calibrated threshold for the NLL (the user's answer to Claude's report of 12:27 that no reason for the value is recorded). D-088: the user's values for the Giulia search and best fit -- the split 85/10/5 by donor, 48 cores per trial, one best-fit seed for now, 50 initial points, 20 GP rounds of 10, 20 epochs per trial; config v2 (`giulia.json`) sent. Status lines: D-085 (amended by D-088), D-086 (its open `n_initial_points` settled by D-088). Index: D-087, D-088 added; D-085's cell. Read before this write (a full read to a file: v1.59 of this morning, unchanged). Next free number D-089. |
 | 2026-10-15 | v1.61. D-089 (the B5 chat, 12:56, `[user]`): the finalist is fitted as an ensemble of M_ens = 10 independent (encoder, flow) pairs, combined as the uniform mixture -- the joint plan's Stage 4 ensemble (5 members, D7), never built in the joint driver (F-ap), at 10. Claude's reading, to confirm: the ten members share one donor split (D-088's "one seed"). Config v3 (`giulia.json`) sent; the build moves to a new chat, `claude/HANDOFF_2026-10-15_giulia_pipeline_build.md`. Status line: D-088 ((3) read with D-089). Index: D-089 added; D-088's cell. Read before this write (a full read to a file: v1.60 of 12:44, unchanged). Next free number D-090. |
+| 2026-12-16 | v1.314. The commentary chat: D-291 `[user]` -- the open questions answered by card (10:50): replay mapping fixed in parallel; all four checks; no group-level product; raster panels per well and per window; LindDUP's product posterior by a direct sampler only; whatever is done on the coarse set is also done on LindDUP; the `lcf_campa*` arrays are not n02; independent checks launched. Read before this write: v1.313, the top row. Next free number D-292. |
 | 2026-12-16 | v1.313. The commentary chat: D-290 `[user]` -- LindDUPCoarse's ensemble has 8 members (seeds 1-8), seeds 9 and 10 stopped at 11:20; the analysis choices (window and well level only, flagged windows left out pending the listing, standard sizes). Read before this write: v1.312, the top row. Next free number D-291. |
 | 2026-12-16 | v1.312. The commentary chat: first real run of the posterior checks read (LindDUP run 1): the well-level product posterior collapses under importance weighting (ESS 1.00 and 1.16 for 40 and 54 windows, p = 14; unreliable), single windows fine; physical values not written; findings in `POSTERIOR_CHECKS_USAGE.md`. The estimator of the product (D-286) is in question; put to the user, no decision yet. No new ID; next free number D-290. |
 | 2026-12-16 | v1.311. The commentary chat: D-289's status -- `sim_bank` done and verified on davinci (the user's paste of 10:02); `best_fit_A1` training, 8 of 10 members done. Read before this write: v1.310, the top row. No new ID; next free number D-290. |
@@ -643,6 +644,7 @@ point to where.
 | D-288 | 2026-12-14 | `[user]` Standing rule: one general algorithm, never a version per data set or project; differences live in configuration files only | active; standing |
 | D-289 | 2026-12-15 | `[orchestrator]` The ln set is the simulator's record (`LOG_PARAMS`, the manifest's `log_params`); rule (1) is its default and the fallback; exceptions named, not refused (Sbi-extractor Block 16 amendment 5, 341d745) | active; `bank_plan` passed on davinci 2026-12-15 |
 | D-290 | 2026-12-16 | `[user]` LindDUPCoarse: an ensemble of 8 members (seeds 1-8), not 10; seeds 9, 10 stopped; analysis at window and well level only, flagged windows left out, standard sizes | active |
+| D-291 | 2026-12-16 | `[user]` Answers to the open questions: replay mapping in parallel; four checks; no group product; panels per well and window; a direct sampler for the product posterior; the same analysis on LindDUP as on the coarse set | active |
 
 Ideas:
 
@@ -3910,6 +3912,19 @@ waits for), **Revisit when** (a trigger, not a date, where possible),
 - **Configuration:** SBI `sci/coarse` b7a8c6c (`best_fit.member_seeds` 1-8).
 - **Not verified:** the restart under the changed configuration (`--accept-config-change` with the stage running) is read from the code, not tested.
 - **Status:** active.
+
+### D-291 -- `[user]` The open questions of 2026-12-16, answered
+- **Date / by:** 2026-12-16 10:50 / the user (two question cards; the options' wording was Claude's, the choices the user's).
+- **Decisions:**
+  1. Replay mapping for LindDUPCoarse's pooled box: fixed in parallel with the posterior checks (not before, not skipped). This replaces D-290's "replays skipped".
+  2. Posterior checks on LindDUPCoarse: all four (marginal comparison, conditional correlations, cross-conditionals, member-by-member repeat). Confirms D-290's assumption.
+  3. No group-level product; wells and windows only. Settles D-290's conflict.
+  4. Recording-versus-simulation raster panels: for each well and each window. Per-window replays are not in the hierarchy's design today (sec. 7 of `specs/LINDDUP_FIRST_LOOK.md`: windows reported, never replayed); to be specified.
+  5. LindDUP's collapsed product posterior (log v1.312): "Direct sampler only" -- a sampler of the product density, no region-level diagnostic first. Design not yet agreed (directive 3).
+  6. The LindDUP hierarchy: "Whatever is done on the coarse also on the old" (the user's words) -- the analysis run on LindDUPCoarse is run on LindDUP's existing first look too. Replaces the open question "now or after the retraining".
+  7. The two `lcf_campa*` arrays in the user's qstat are not the n02 campaign ("They are something else").
+  8. Independent check of D-289's fix and of the posterior checks' amendment 2: yes, now, in the background (two Opus testers launched 10:52, branches `tester/2026-12-16_1050`).
+- **Status:** active; 1, 4, 5 need specification before code.
 
 ### I-001 -- The Giulia project: training and optimization, with extraction
 - **Date / by:** 2026-10-01 / `[user]` (this conversation, 12:34 Europe/Rome)
