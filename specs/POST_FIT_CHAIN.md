@@ -2,7 +2,7 @@
 
 | Date | Change |
 |---|---|
-| 2026-12-16 | v1 (D-293, D-294 `[orchestrator]`). Block PF1 `hpc/pipeline/tools/post_fit_chain.py`, its smoke test, and the project `linddupn`. Confirmed: inferred from the user's request ("this should go automatically"); the mechanics are the orchestrator's. |
+| 2026-12-16 | v1 (D-293, D-297 `[orchestrator]`). Block PF1 `hpc/pipeline/tools/post_fit_chain.py`, its smoke test, and the project `linddupn`. Confirmed: inferred from the user's request ("this should go automatically"); the mechanics are the orchestrator's. |
 
 ## 1. Goal
 

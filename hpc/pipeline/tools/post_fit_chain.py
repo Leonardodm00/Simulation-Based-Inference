@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """After the sequencer's best fit: the recorded evaluation, then the first look,
-started by themselves (specs/POST_FIT_CHAIN.md; D-293, D-294).
+started by themselves (specs/POST_FIT_CHAIN.md; D-293, D-297).
 
     post_fit_chain.py --config <project.json> --eval-config <e.json> --look-config <l.json>
                       --control-cls <k> [--real-bank <dir>] [--view-root <dir>]
