@@ -2,6 +2,7 @@
 
 | Date | Change |
 |---|---|
+| 2026-12-16 | v1.6, amendment 6: the final check's findings settled (report `specs/test_reports/gcredits/2026-12-16_1555_full.md`): a raising block's rows keep their place with the exception (F1, F2), cluster_checks.sh writes no bytecode (F3), the configuration's roots normalised (F4), best_epoch None without an `epoch` field (F5, H2), select chunk counts (F6), statistics.median (F7); the spec's gaps S1-S8 stated. |
 | 2026-12-16 | v1.5, amendment 5 (text): blocks H2 and K merged after their amendments; the four blocks' status lines; H2's second-report and K's accepted deviations recorded. |
 | 2026-12-16 | v1.4, amendment 4 (orchestrator, plumbing): `jobs/cluster_checks.sh`, the kit's login-node checks as one script (sec. 6). |
 | 2026-12-16 | v1.3, amendment 3 (K): the training runs' per-pass quantities divide by the passes actually made (passes_run = epochs_run * passes / epochs), and G3's new member gets the rows "passes run" and "wall per pass" the handoff asks for (D-296). |
@@ -64,12 +65,16 @@ thread; that thread re-runs `check_budget_v8.py` from it.
   `launch_runs.sh submit` without `DRYRUN=1`.
 - **The configuration** is `hpc/gcredits/gc_davinci.json` (orchestrator's):
   every path, every queue and resource, every run's settings. Code takes no
-  path from anywhere else. Loaded by `gc_common.load_config(path)`.
+  path from anywhere else. Loaded by `gc_common.load_config(path)`, which
+  normalises `gc_root`, `home` and `keep_root` (`os.path.normpath`: no
+  trailing slash, no `.` or `..`), so that a folder built from them compares
+  equal wherever it is built [amendment 6, F4].
 - **Path fallback.** `gc_common.resolve(path, cfg)`: the path if it exists;
   else, when `cfg["keep_root"]` exists, the same path re-rooted from
   `cfg["home"]` to `keep_root` (the tarball of LindDUPCoarse's small records,
-  D-293/D-294, extracted there); else the original path (which does not
-  exist). Every reader of a source path calls it.
+  D-293/D-294, extracted there) if that re-rooted path exists; else the
+  original path (which does not exist). A path outside `home` is returned as
+  given [amendment 6, S1]. Every reader of a source path calls it.
 - **Environment.** The harvest and `make_runs.py` run on a login node in
   `sbi_env` (python 3.11, numpy); stdlib plus numpy only, no torch, no
   scipy, no pandas; Python 3.8 syntax. `timed_run.py` runs inside the
@@ -110,7 +115,10 @@ else "no_record". Records set aside (`<id>.json.<suffix><k>`) are ignored.
   than 1e-6 nats (joint_train.py l. 368), so the two differ by at most 1e-6
   nats per window, and best_epoch differs only when a later epoch improves
   by less than that [amendment 1, 2026-12-16, from H1's report];
-  best_epoch(tau) = that e's `epoch` field; epochs_run(tau) = len(history).
+  best_epoch(tau) = that e's `epoch` field, the first such e on an exact tie
+  of `val_npe` (as train_joint's strict improvement test keeps it), None
+  with a why when that entry has no integer `epoch` [amendment 6, S8, F5];
+  epochs_run(tau) = len(history).
 - l_rep(tau) = the ledger record's `nll` (= the runner's `L`, the mean NLL
   over the report split, at the best-val state; the search's own ranking,
   D-149).
@@ -254,7 +262,10 @@ mismatch is reported, not hidden.
   to `{"id", "role", "submitted_utc", "finished", "exit_status",
   "walltime_s", "host", "ncpus", "ngpus", "mem_gib", "log"}`; ncpus, ngpus and
   memory parsed from the job's `cmd` (the qsub line's `-l select=...`) by
-  `gc_common.parse_select`, None when absent.
+  `gc_common.parse_select`, None when absent: the totals over the select's
+  chunks (joined by `+`), each chunk's values times its count N in
+  `select=N:...` (1 when absent), as PBS allocates them [amendment 6, F6,
+  S5].
 - **trial_status / trial_walltimes**: from `stages[<stage>]["sub"]["trials"]`
   (`status`; `jobs` = job ids) joined with `stage_jobs` by id; `wall_s` =
   sum of the finished jobs' `walltime_s` (None if any finished job lacks it,
@@ -301,7 +312,10 @@ mismatch is reported, not hidden.
   seconds, host, source), `n_markers`, `n_tasks_counted`, `rows_read`,
   `rows_kept`, `task_seconds` (sums over the counted tasks),
   `process_s_per_window` = sum seconds / sum rows_read, `ncpus_per_task`
-  (from the array job's cmd or qstat; None if neither), `core_s_per_window`
+  (from the array job's cmd or qstat; None if neither: the pipeline records
+  the bank array with cmd `["launch_bank.sh", "array"]`, bank.py l. 681,
+  which holds no select, so in practice it needs `--qstat`, and without it
+  the core-second rows say so [amendment 6, S6]), `core_s_per_window`
   = process_s_per_window * ncpus_per_task (None if ncpus is None), and the
   same two per window kept, `process_s_per_window_kept` = sum seconds / sum
   rows_kept and `core_s_per_window_kept` (the bank's windows are the kept
@@ -467,7 +481,7 @@ mismatch is reported, not hidden.
   [{"name", "source", "rows"}], "created_utc"}`. Idempotent: an existing
   `out_dir` with the same `SUBSET.json` shards is reused; one that differs
   is refused (exit 2). The source shards are never written.
-- **Argv conversion** `convert_argv(source, *, out_dir, device, threads,
+- **Argv conversion** `convert_argv(source, out_dir, device, threads,
   sim_shards=None, seed=None, split_seed=None, buffer_shards=None,
   runner=None, python="python3", wrapper=None, timing_json=None) -> list`:
   from a `run_joint_arms.py` command (one argument per line, or the
@@ -490,7 +504,8 @@ mismatch is reported, not hidden.
   `hpc/joint/stage3/device_probe_argv.py`. Refuses (ValueError) a source
   that is not a `run_joint_arms.py` command or an `--out-dir` equal to the
   source's.
-- **Runs** `plan_runs(cfg) -> list[dict]` and the CLI
+- **Runs** `plan_runs(cfg, only=None, write=True) -> list[dict]`
+  (arguments by position or keyword; amendment 6, S3) and the CLI
   `make_runs.py --config gc_davinci.json plan|show [--only NAME ...]`:
   writes, per run, `$GC_ROOT/runs/<name>/` with `run.argv` (one argument
   per line) and `run.json`:
@@ -687,17 +702,27 @@ writes `$GC_ROOT/harvest/` (or DIR): `traces_A1.csv`, `traces_A2.csv`,
 `REPLY_TABLE.md` (one row per quantity: Item, Quantity, Value, Unit, Source,
 Commit, Date, Note), and prints `HARVEST OK: <n> row(s), <m> not recorded;
 wrote <dir>`. Order of the rows: G0, G1, G2, G3, G4, G5, G6, G7, G8, G9,
-G10. A block that raises is reported in its rows as "not recorded" with the
+G10, then SIGMA (the seed repeats' status and wall time) and ERR (one row
+per block that raised, its exception's last line in Note) [amendment 6,
+S2]. A block that raises is reported in its rows as "not recorded" with the
 exception's last line in Note, and the harvest goes on (`HARVEST OK` then
-says `with <k> error(s)`).
+says `with <k> error(s)`). Which rows [amendment 6, F1, F2, S4]: an H2
+report's rows, by item and project; every row of the run summary when it
+raised; a search whose trace raised keeps one G0 row (and, for A1, one G1
+row), and its `traces_<S>.csv` is not written (the Note says so); a rows
+function that raised gives one "not recorded" row per item it fills. The
+ERR rows stay as a summary.
 
 `hpc/gcredits/jobs/cluster_checks.sh` (orchestrator; amendment 4): the
 kit's checks on davinci's login node, run before the harvest and before any
 submission: the interpreter (Python >= 3.8, numpy importable); no CR byte
 in any `.sh`, `.pbs`, `.py`, `.json` or `.md` of the kit and no non-ASCII
-byte in its `.py`, `.sh`, `.pbs`; `py_compile` of every module and test;
-`bash -n` of the two job scripts; then the kit's tests
-(`tests/test_gc_common.py`, `tests/test_smoke_*.py`). Its last line is
+byte in its `.py`, `.sh`, `.pbs`; every `.py` of the kit compiled in
+memory (`compile()`, no bytecode written; `tests/spec/` too when present);
+`bash -n` of the two job scripts; then the kit's own tests
+(`tests/test_gc_common.py`, `tests/test_smoke_*.py`; not `tests/spec/`,
+which needs pytest), with no bytecode written (`PYTHONDONTWRITEBYTECODE=1`,
+`python -B`) [amendment 6, F3, S7]. Its last line is
 `CLUSTER CHECKS OK`, or `CLUSTER CHECKS FAILED: <what>` with exit 1. It
 writes nothing outside the tests' temporary folders, and no test it runs
 calls a real PBS command (the fakes are first on PATH).

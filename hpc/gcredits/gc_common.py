@@ -17,6 +17,7 @@ import datetime
 import json
 import os
 import re
+import statistics
 import subprocess
 
 NOT_RECORDED = "not recorded"
@@ -41,6 +42,12 @@ def load_config(path):
         raise SystemExit("the configuration %s is not gc_config/1 (schema %r)"
                          % (path, cfg.get("schema")))
     cfg["_path"] = os.path.abspath(path)
+    # amendment 6 (F4): gc_root, home and keep_root normalised (no trailing
+    # slash, no `.` or `..`), so that every folder built from them compares
+    # equal wherever it is built (make_runs.py, launch_runs.sh)
+    for key in ("gc_root", "home", "keep_root"):
+        if isinstance(cfg.get(key), str) and cfg[key]:
+            cfg[key] = os.path.normpath(cfg[key])
     return cfg
 
 
@@ -149,23 +156,31 @@ def pbs_mem_to_gib(text):
 
 def parse_select(cmd):
     """{"ncpus", "ngpus", "mem_gib"} from a qsub command line (a list of
-    arguments or one string) holding `-l select=1:ncpus=N[:ngpus=G][:mem=M]`;
-    each None when absent."""
+    arguments or one string) holding `-l select=[N:]ncpus=C[:ngpus=G][:mem=M]`,
+    chunks joined by `+`: the totals over the chunks, each chunk's values
+    times its count N (1 when absent), as PBS allocates them (amendment 6,
+    F6); a key no chunk names is None."""
     text = " ".join(str(a) for a in cmd) if isinstance(cmd, (list, tuple)) else str(cmd or "")
     out = {"ncpus": None, "ngpus": None, "mem_gib": None}
     m = _SELECT.search(text)
     if not m:
         return out
-    for part in m.group(1).split(":"):
-        if "=" not in part:
-            continue
-        k, v = part.split("=", 1)
-        if k == "ncpus" and v.isdigit():
-            out["ncpus"] = int(v)
-        elif k == "ngpus" and v.isdigit():
-            out["ngpus"] = int(v)
-        elif k == "mem":
-            out["mem_gib"] = pbs_mem_to_gib(v)
+    for chunk in m.group(1).split("+"):
+        parts = chunk.split(":")
+        count = 1
+        if parts and parts[0].isdigit():
+            count = int(parts[0])
+            parts = parts[1:]
+        for part in parts:
+            if "=" not in part:
+                continue
+            k, v = part.split("=", 1)
+            if k in ("ncpus", "ngpus") and v.isdigit():
+                out[k] = (out[k] or 0) + count * int(v)
+            elif k == "mem":
+                g = pbs_mem_to_gib(v)
+                if g is not None:
+                    out["mem_gib"] = (out["mem_gib"] or 0.0) + count * g
     return out
 
 
@@ -283,10 +298,9 @@ def gpu_util_summary(csv_path, index=None, cfg=None):
         out["why"] = "no sample%s in %s" % ("" if index is None else " for GPU %s" % index,
                                              csv_path)
         return out
-    s = sorted(utils)
-    n = len(s)
-    med = s[n // 2] if n % 2 else 0.5 * (s[n // 2 - 1] + s[n // 2])
-    out.update(n_samples=n, mean_util=sum(utils) / n, median_util=med, max_util=s[-1],
+    n = len(utils)
+    out.update(n_samples=n, mean_util=sum(utils) / n, median_util=statistics.median(utils),
+               max_util=max(utils),
                max_mem_mib=(max(mems) if mems else None), first=stamps[0], last=stamps[-1])
     return out
 
