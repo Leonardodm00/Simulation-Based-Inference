@@ -2,6 +2,7 @@
 
 | Date | Change |
 |---|---|
+| 2026-12-16 | v1.8, amendment 8: G5's environment is `sbi_export`, read from the existing re-detections' `mea_env.json` (D-298 corrects D-295 (2)); the first `g5` job failed in `brian_env` (no scipy). |
 | 2026-12-16 | v1.7, amendment 7: round 2 of the final check (report `specs/test_reports/gcredits/2026-12-16_1713_incremental.md`) settled: a raising run summary's rows "not recorded" with the exception alone (F8); one G1 row for a failed A1 trace (F9); one row per item for a raising rows_g0_g1 (F10); parse_select's unread values (S9); status lines (S10). |
 | 2026-12-16 | v1.6, amendment 6: the final check's findings settled (report `specs/test_reports/gcredits/2026-12-16_1555_full.md`): a raising block's rows keep their place with the exception (F1, F2), cluster_checks.sh writes no bytecode (F3), the configuration's roots normalised (F4), best_epoch None without an `epoch` field (F5, H2), select chunk counts (F6), statistics.median (F7); the spec's gaps S1-S8 stated. |
 | 2026-12-16 | v1.5, amendment 5 (text): blocks H2 and K merged after their amendments; the four blocks' status lines; H2's second-report and K's accepted deviations recorded. |
@@ -535,9 +536,12 @@ mismatch is reported, not hidden.
     source (the checkout that ran the search; `--device` omitted when it
     declares none, as above), no wrapper; its runner record is what H1
     reads.
-  - `g5`: one CPU job, in the environment `runs.g5.env` (`brian_env`: the
-    environment ANN's re-detections run in, `submit_mea_array.sh`
-    `DEFAULT_ENV_NAME`; amendment 2, D-295), that runs, for each n_side in
+  - `g5`: one CPU job, in the environment `runs.g5.env` (`sbi_export`: the
+    environment the LindDUP re-detections ran in, as each task's
+    `mea_env.json` records (`env_name`); amendment 8, D-298. [corrected
+    2026-12-16: amendment 2 said `brian_env`, from `submit_mea_array.sh`'s
+    `DEFAULT_ENV_NAME`; on davinci that environment has no scipy and the
+    first `g5` job, 2125798, failed at import]), that runs, for each n_side in
     `g5.n_side`, the
     command `python3 <tools>/process_campaign.py --campaign <task> --out
     <run>/out_nside<k> --library <tools>/eap_library.npz --workers 1

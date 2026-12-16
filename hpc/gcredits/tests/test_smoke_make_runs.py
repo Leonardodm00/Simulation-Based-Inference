@@ -1008,7 +1008,7 @@ def test_contract():
             "g2_c48": ("G2", "trial", "cuda", "gpu", 48, 1, "120gb", "08:00:00", "sbi_gpu"),
             "g2_c12_mem": ("G2", "trial", "cuda", "gpu", 12, 1, "120gb", "08:00:00", "sbi_gpu"),
             "g3_c12": ("G3", "member", "cuda", "gpu", 12, 1, "120gb", "24:00:00", "sbi_gpu"),
-            "g5": ("G5", "redetect", "cpu", "cpu", 1, None, "16gb", "06:00:00", "brian_env"),
+            "g5": ("G5", "redetect", "cpu", "cpu", 1, None, "16gb", "06:00:00", "sbi_export"),
             "g8_hd": ("G8", "extract", "cpu", "cpu", 1, None, "32gb", "06:00:00", "sbi_export"),
         }
         for k in range(1, 6):
@@ -1463,14 +1463,14 @@ def test_amendment2_device_and_g5_env():
             proc.stdout
     finally:
         t.close()
-    # G5 runs in runs.g5.env (brian_env in the configuration, D-295)
+    # G5 runs in runs.g5.env (sbi_export in the configuration, D-298)
     t = Tree()
     try:
         _assert_ok(t.make_runs("plan", "--only", "g5"), "plan g5")
         g5 = t.run_json("g5")
-        assert g5["env"] == "brian_env" == t.cfg["runs"]["g5"]["env"], g5["env"]
+        assert g5["env"] == "sbi_export" == t.cfg["runs"]["g5"]["env"], g5["env"]
         assert g5["qsub"][g5["qsub"].index("-v") + 1].startswith(
-            "MODE=argv,ENV_NAME=brian_env,"), g5["qsub"]
+            "MODE=argv,ENV_NAME=sbi_export,"), g5["qsub"]
     finally:
         t.close()
 

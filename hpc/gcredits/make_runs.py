@@ -642,7 +642,7 @@ def _g5(cfg, name, run_dir):
     env = g.get("env")
     if not isinstance(env, str) or not env.strip():
         raise Refused("g5: the configuration has no runs.g5.env (the environment ANN's "
-                      "re-detections run in, e.g. brian_env; amendment 2)")
+                      "re-detections run in, e.g. sbi_export; amendment 8)")
     co = _checkout_files(cfg)
     tools = g["tools"]
     script = _need_file(os.path.join(tools, "process_campaign.py"), "g5: process_campaign.py")
