@@ -2,6 +2,7 @@
 
 | Date | Change |
 |---|---|
+| 2026-12-16 | v1.3, amendment 3 (K): the training runs' per-pass quantities divide by the passes actually made (passes_run = epochs_run * passes / epochs), and G3's new member gets the rows "passes run" and "wall per pass" the handoff asks for (D-296). |
 | 2026-12-16 | v1.2, amendment 2: K's ISSUE settled -- `--device` omitted for a cpu run whose source declares none (the search's runner, b4584cf, is CPU-only and has no such flag); `check` prints the sigma runner checkout's HEAD, changes and reflog; G5 runs in `brian_env` (D-295); H2's bank_report takes every task's counts and seconds from the bank's completion markers, the logs only for a task without one (D-295), and the bank plan's commit; H2's accepted deviations recorded; text: `summarise`'s signature, the member record's `epochs`. |
 | 2026-12-16 | v1.1, amendment 1 (text only): blocks H1 and T merged; the l_sel gloss made exact (the runner's 1e-6 nats margin); the deviations accepted at the gate recorded in the H1 and T entries; harvest.py's UTC stamp made timezone-aware (plumbing). |
 | 2026-12-16 | v1. The contract of wave 1 (blocks H1, H2, T, K), written by the orchestrating chat (the SBI timings chat) under D-294; nothing implemented yet. |
@@ -568,10 +569,18 @@ mismatch is reported, not hidden.
   `steps_per_epoch_effective`, `history` length, best epoch), the measure
   JSONs (G5: per n_side, `s_per_sim` = the `[mea] ... processed in X s`
   line's X / simulations done, workers 1; G8: wall, user + sys = core
-  seconds, maxrss), and with qstat the job's `resources_used`. G2's rows
-  include u_N = wall_h / (passes * N) and u_train = wall_h / (passes *
-  n_train) in GPU-h per window per pass (both: v8's u divides by the whole
-  set's N), and the scoring share. sigma_trial is H1's; runs_summary
+  seconds, maxrss), and with qstat the job's `resources_used`. For each
+  training run (G2, G3): passes_run = epochs_run * passes / epochs (the
+  record's `passes`; `epochs` its top-level field, else `config.epochs`;
+  epochs_run = len(history)): the passes actually made, fewer than `passes`
+  when the run stopped early; and wall_per_pass_s = total_s / passes_run;
+  both are rows (for G3 they answer "passes before early stopping" and
+  "wall time per pass"), with epochs_run of epochs and the requested passes
+  in the note. G2's rows include u_N = wall_h / (passes_run * N) and
+  u_train = wall_h / (passes_run * n_train) in GPU-h per window per pass
+  (v8's u divides by the whole set's N), and the scoring share [amendment
+  3, D-296: per pass is per pass made; for a run that ran all its epochs
+  passes_run = passes and nothing changes]. sigma_trial is H1's; runs_summary
   lists only the repeats' wall times and status. Each run's dict carries
   `job_ids` (from its run log's `job` line, `device_check.pbs` prints
   `job : <id>`), as H2's reports do.
