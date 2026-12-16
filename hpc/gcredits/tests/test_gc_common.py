@@ -47,6 +47,12 @@ def test_parse_select():
     # no count: 1
     assert GC.parse_select("qsub -l select=ncpus=6:mem=1gb,walltime=01:00:00 x") == \
         {"ncpus": 6, "ngpus": None, "mem_gib": 1.0}
+    # amendment 7 (S9): a value that does not parse makes that total None;
+    # a chunk naming no value of a key adds nothing to it
+    assert GC.parse_select("qsub -l select=1:ncpus=4:mem=8gb+1:ncpus=2:mem=100mw x") == \
+        {"ncpus": 6, "ngpus": None, "mem_gib": None}
+    assert GC.parse_select("qsub -l select=1:ncpus=4+2:mem=1gb x") == \
+        {"ncpus": 4, "ngpus": None, "mem_gib": 2.0}
 
 
 def test_walltime_and_qstat():

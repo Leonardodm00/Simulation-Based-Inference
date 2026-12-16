@@ -159,12 +159,16 @@ def parse_select(cmd):
     arguments or one string) holding `-l select=[N:]ncpus=C[:ngpus=G][:mem=M]`,
     chunks joined by `+`: the totals over the chunks, each chunk's values
     times its count N (1 when absent), as PBS allocates them (amendment 6,
-    F6); a key no chunk names is None."""
+    F6). Only the values the chunks name count: a chunk that names no value
+    of a key adds nothing to it (PBS's per-chunk defaults are not read), and
+    a key no chunk names is None. A value that does not parse makes that
+    key's total None: it is not known (amendment 7, S9)."""
     text = " ".join(str(a) for a in cmd) if isinstance(cmd, (list, tuple)) else str(cmd or "")
     out = {"ncpus": None, "ngpus": None, "mem_gib": None}
     m = _SELECT.search(text)
     if not m:
         return out
+    bad = set()
     for chunk in m.group(1).split("+"):
         parts = chunk.split(":")
         count = 1
@@ -175,12 +179,19 @@ def parse_select(cmd):
             if "=" not in part:
                 continue
             k, v = part.split("=", 1)
-            if k in ("ncpus", "ngpus") and v.isdigit():
-                out[k] = (out[k] or 0) + count * int(v)
+            if k in ("ncpus", "ngpus"):
+                if v.isdigit():
+                    out[k] = (out[k] or 0) + count * int(v)
+                else:
+                    bad.add(k)
             elif k == "mem":
                 g = pbs_mem_to_gib(v)
-                if g is not None:
+                if g is None:
+                    bad.add("mem_gib")
+                else:
                     out["mem_gib"] = (out["mem_gib"] or 0.0) + count * g
+    for k in bad:
+        out[k] = None
     return out
 
 

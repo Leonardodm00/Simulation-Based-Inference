@@ -2,6 +2,7 @@
 
 | Date | Change |
 |---|---|
+| 2026-12-16 | v1.7, amendment 7: round 2 of the final check (report `specs/test_reports/gcredits/2026-12-16_1713_incremental.md`) settled: a raising run summary's rows "not recorded" with the exception alone (F8); one G1 row for a failed A1 trace (F9); one row per item for a raising rows_g0_g1 (F10); parse_select's unread values (S9); status lines (S10). |
 | 2026-12-16 | v1.6, amendment 6: the final check's findings settled (report `specs/test_reports/gcredits/2026-12-16_1555_full.md`): a raising block's rows keep their place with the exception (F1, F2), cluster_checks.sh writes no bytecode (F3), the configuration's roots normalised (F4), best_epoch None without an `epoch` field (F5, H2), select chunk counts (F6), statistics.median (F7); the spec's gaps S1-S8 stated. |
 | 2026-12-16 | v1.5, amendment 5 (text): blocks H2 and K merged after their amendments; the four blocks' status lines; H2's second-report and K's accepted deviations recorded. |
 | 2026-12-16 | v1.4, amendment 4 (orchestrator, plumbing): `jobs/cluster_checks.sh`, the kit's login-node checks as one script (sec. 6). |
@@ -177,7 +178,7 @@ mismatch is reported, not hidden.
 
 ### Block H1 -- traces (`hpc/gcredits/traces.py`)
 
-- Status: implemented and gated (check 1 by the orchestrator; the smoke test passes on Python 3.8 and 3.13), d999782, merged 3af1681; the final check pending.
+- Status: implemented and gated (check 1 by the orchestrator; the smoke test passes on Python 3.8 and 3.13), d999782, merged 3af1681; final check: rounds 1 and 2 (`specs/test_reports/gcredits/`).
 - Public API (signatures in the stub):
   - `best_so_far(scores) -> ndarray (T,) float64`
   - `rule_holds(lstar, t, sigma, lag=20) -> bool`
@@ -244,7 +245,7 @@ mismatch is reported, not hidden.
 
 ### Block H2 -- records (`hpc/gcredits/records.py`)
 
-- Status: implemented and gated (check 1 by the orchestrator; the smoke test passes on Python 3.8 and 3.13), 7f6d50b (amendment 2), merged 0f2a6c8; the final check pending.
+- Status: implemented and gated (check 1 by the orchestrator; the smoke test passes on Python 3.8 and 3.13), 7f6d50b (amendment 2), merged 0f2a6c8; final check F5 fixed in 8910fc8, merged ceb6859 [amendment 7, S10]; final check: rounds 1 and 2 (`specs/test_reports/gcredits/`).
 - Public API:
   - `stage_jobs(state, stage) -> list[dict]`
   - `trial_status(state, stage) -> dict`
@@ -265,7 +266,10 @@ mismatch is reported, not hidden.
   `gc_common.parse_select`, None when absent: the totals over the select's
   chunks (joined by `+`), each chunk's values times its count N in
   `select=N:...` (1 when absent), as PBS allocates them [amendment 6, F6,
-  S5].
+  S5]. Only the values the chunks name count: a chunk that names no value
+  of a key adds nothing to it (PBS's per-chunk defaults are not read; every
+  job the kit reads is `select=1` with one chunk), and a value that does not
+  parse makes that key's total None [amendment 7, S9].
 - **trial_status / trial_walltimes**: from `stages[<stage>]["sub"]["trials"]`
   (`status`; `jobs` = job ids) joined with `stage_jobs` by id; `wall_s` =
   sum of the finished jobs' `walltime_s` (None if any finished job lacks it,
@@ -406,7 +410,7 @@ mismatch is reported, not hidden.
 
 ### Block T -- timed runner (`hpc/gcredits/timed_run.py`)
 
-- Status: implemented and gated (check 1 by the orchestrator; the smoke test passes on Python 3.8 and 3.13), eb9c3f9, merged 45ef941; the final check pending.
+- Status: implemented and gated (check 1 by the orchestrator; the smoke test passes on Python 3.8 and 3.13), eb9c3f9, merged 45ef941; final check: rounds 1 and 2 (`specs/test_reports/gcredits/`).
 - CLI: `python3 timed_run.py --timing-json <path> -- <runner.py> <runner args...>`.
 - Runs `run_joint_arms.py` in this process (`runpy.run_path(runner,
   run_name="__main__")`, `sys.argv = [runner] + args`) after putting the
@@ -469,7 +473,7 @@ mismatch is reported, not hidden.
 
 ### Block K -- run kit (`hpc/gcredits/make_runs.py`, `hpc/gcredits/gc_measure.py`, `hpc/gcredits/runs_summary.py`, `hpc/gcredits/jobs/launch_runs.sh`)
 
-- Status: implemented and gated (check 1 by the orchestrator; the smoke test passes on Python 3.8 and 3.13), 98ea19f (amendments 2 and 3), merged e6c9d80; the final check pending.
+- Status: implemented and gated (check 1 by the orchestrator; the smoke test passes on Python 3.8 and 3.13), 98ea19f (amendments 2 and 3), merged e6c9d80; final check: rounds 1 and 2 (`specs/test_reports/gcredits/`).
 - **Subset** `make_subset(bank_glob, n_target, out_dir) -> dict`: the bank's
   shards sorted by name; each shard's row count from the `x` header without
   decompressing it (`latent_bank.npz_member_shape(z, "x")`, SBI
@@ -708,9 +712,12 @@ S2]. A block that raises is reported in its rows as "not recorded" with the
 exception's last line in Note, and the harvest goes on (`HARVEST OK` then
 says `with <k> error(s)`). Which rows [amendment 6, F1, F2, S4]: an H2
 report's rows, by item and project; every row of the run summary when it
-raised; a search whose trace raised keeps one G0 row (and, for A1, one G1
-row), and its `traces_<S>.csv` is not written (the Note says so); a rows
-function that raised gives one "not recorded" row per item it fills. The
+raised, each "not recorded" (value None) with the exception alone in Note
+[amendment 7, F8]; a search whose trace raised keeps one G0 row (and, for
+A1, the one G1 row of a missing trace, which carries the exception too
+[amendment 7, F9]), and its `traces_<S>.csv` is not written (the Note says
+so); a rows function that raised gives one "not recorded" row per item it
+fills (for rows_g0_g1: one G0 row and one G1 row [amendment 7, F10]). The
 ERR rows stay as a summary.
 
 `hpc/gcredits/jobs/cluster_checks.sh` (orchestrator; amendment 4): the

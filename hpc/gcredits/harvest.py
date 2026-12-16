@@ -179,29 +179,36 @@ def _error(h, where):
     return None
 
 
-def _failed_trace_rows(h, L, traces, rows_failed):
-    """Sec. 6 (amendment 6, F1): a search whose trace raised keeps its G0
-    rows in the table, "not recorded" with the exception's last line in Note
-    (its traces_<S>.csv is not written), and G1 the same when it is A1; when
-    rows_g0_g1 itself raised, every search gets them with that exception."""
-    out = []
+def _failed_trace_rows(h, L, traces, rows):
+    """Sec. 6 (amendment 6, F1; amendment 7, F9, F10): the rows of G0 and G1
+    with the searches whose trace raised. Such a search keeps one G0 row,
+    "not recorded" with the exception's last line in Note (its
+    traces_<S>.csv is not written); for A1 the G1 row rows_g0_g1 writes for
+    a missing trace carries the exception too (one G1 row; one is added only
+    when there is none). When rows_g0_g1 itself
+    raised (rows None), one G0 row and one G1 row, each with that exception
+    (one row per item it fills, sec. 6)."""
     names = sorted(L["searches"])
+    if rows is None:
+        err = "the rows of G0 and G1 failed: %s" % _error(h, "rows G0 G1")
+        return [GC.row("G0", "the searches' traces, sigmas and rule (%s)"
+                       % (", ".join(names) or "no search"), None, "", "", "", "", err),
+                GC.row("G1", "A1: the five best configurations", None, "", "", "", "", err)]
+    out = list(rows)
     for name in names:
         err = _error(h, "trace %s" % name)
-        if err is None and rows_failed:
-            err = "the rows of G0 and G1 failed: %s" % _error(h, "rows G0 G1")
-        elif err is not None:
-            err = "the trace reader failed: %s (traces_%s.csv not written)" % (err, name)
         if err is None:
             continue
+        err = "the trace reader failed: %s (traces_%s.csv not written)" % (err, name)
         out.append(GC.row("G0", "%s: trace l(tau), L*(t) and the rule" % name, None, "", "", "",
                           "", err))
         if name == "A1":
-            out.append(GC.row("G1", "A1: the five best configurations", None, "", "", "", "",
-                              err))
-    if rows_failed and not names:
-        out.append(GC.row("G0", "the searches' traces", None, "", "", "", "",
-                          "the rows of G0 and G1 failed: %s" % _error(h, "rows G0 G1")))
+            g1 = [r for r in out if r["item"] == "G1" and r["value"] is None]
+            for r in g1:
+                r["note"] = "%s; %s" % (err, r["note"]) if r["note"] else err
+            if not g1:
+                out.append(GC.row("G1", "A1: the five best configurations", None, "", "", "",
+                                  "", err))
     return out
 
 
@@ -233,9 +240,11 @@ def _records_errors(h, rows):
 
 
 def _runs_errors(h, rows):
-    """Sec. 6 (amendment 6, F2): when the run summary raised, every row of
-    the new runs says so in Note; when rows_runs itself raised, one "not
-    recorded" row per item it fills."""
+    """Sec. 6 (amendment 6, F2; amendment 7, F8): when the run summary raised,
+    every row of the new runs is "not recorded" (value None), its Note the
+    exception's last line alone (what rows_runs wrote for runs it could not
+    see does not apply); when rows_runs itself raised, one "not recorded" row
+    per item it fills."""
     if rows is None:
         err = _error(h, "rows runs")
         return [GC.row(item, "the new runs' rows", None, "", "", "", "",
@@ -244,9 +253,9 @@ def _runs_errors(h, rows):
     err = _error(h, "runs")
     if err is not None:
         for r in rows:
-            r["note"] = "the run summary failed: %s; %s" % (err, r["note"])
+            r["value"] = None
+            r["note"] = "the run summary failed: %s" % err
     return rows
-
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
@@ -314,7 +323,7 @@ def main(argv=None):
         files["top5"] = path
     rows = h.guard("rows G0 G1", H1.rows_g0_g1, traces, top5, members, repeats, rules,
                    files)
-    rows = (rows or []) + _failed_trace_rows(h, L, traces, rows is None)
+    rows = _failed_trace_rows(h, L, traces, rows)
     report.update(traces=traces, sigmas=sigmas, members=members, repeats=repeats,
                   rules=rules, top5=top5, files=files)
 
