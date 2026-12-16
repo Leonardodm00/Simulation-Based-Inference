@@ -4023,7 +4023,7 @@ waits for), **Revisit when** (a trigger, not a date, where possible),
 - **Binds:** `hpc/gcredits/gc_davinci.json` (`runs.g5.env`) and `specs/GCREDITS_TIMINGS.md` block K, on SBI `sci/gcredits`.
 - **Decision:** the G5 job's environment is `sbi_export`, not `brian_env`.
 - **Why:** D-295 (2)'s aim stands (time the re-detection in the environment the existing re-detections ran in), but its evidence was the default name in `submit_mea_array.sh`. On davinci the LindDUP re-detection's `mea_env.json` records `env_name` `sbi_export` (python 3.11.15, numpy 2.4.6, scipy 1.17.1; task `sweep_cfd_task0000`, job 2099688, written 2026-11-18) `[CLUSTER 2026-12-16, the user's paste]`, and `brian_env` there has no scipy: the first `g5` job (2125798) failed at `from scipy import signal` for all five n_side values, measuring nothing `[CLUSTER 2026-12-16]`.
-- **What it implies:** the failed run folder is kept aside as `runs/g5_failed_brian_env`; `g5` is planned and submitted again.
+- **What it implies:** the failed run folder is kept aside as `~/gcredits/runs_failed/g5_brian_env` (outside `runs/`, so that the run summary does not read it as `g5`); `g5` is planned and submitted again.
 - **What it does not decide:** anything else of D-295; part (1) (the bank's markers) stands.
 - **Sources:** `[CLUSTER 2026-12-16]` the user's pastes of `runs/g5/run.log` and of `mea_env.json`.
 - **Status:** active; supersedes D-295 (2).
