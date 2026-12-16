@@ -92,8 +92,24 @@ STATIC_ROWS = [
 ]
 
 
+class _PrefixWalls(dict):
+    """records.trial_walltimes keyed as returned. Without `sub.trials` in
+    the state it keys the trials by the 12-character prefix of their role
+    (the full ids are not in the state, H2's accepted deviation); a lookup
+    by full id then falls back to the id's first 12 characters, so that
+    traces.read_search finds them (amendment 2, plumbing)."""
+
+    def get(self, key, default=None):
+        if key in self:
+            return dict.__getitem__(self, key)
+        short = str(key)[:12]
+        if short != key and short in self:
+            return dict.__getitem__(self, short)
+        return default
+
+
 def _now():
-    return datetime.datetime.utcnow().replace(microsecond=0).isoformat() + "Z"
+    return datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
 class Harvest(object):
@@ -184,7 +200,8 @@ def main(argv=None):
         s = L["searches"][name]
         status = h.guard("status %s" % name, H2.trial_status, states["linddup"], s["stage"]) or {}
         walls = h.guard("walls %s" % name, H2.trial_walltimes, states["linddup"], s["stage"]) or {}
-        tr = h.guard("trace %s" % name, H1.read_search, s["dir"], name, status, walls, cfg)
+        tr = h.guard("trace %s" % name, H1.read_search, s["dir"], name, status,
+                     _PrefixWalls(walls), cfg)
         if tr is not None:
             traces[name] = tr
             path = os.path.join(out, "traces_%s.csv" % name)

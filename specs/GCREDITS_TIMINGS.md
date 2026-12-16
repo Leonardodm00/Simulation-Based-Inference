@@ -2,6 +2,8 @@
 
 | Date | Change |
 |---|---|
+| 2026-12-16 | v1.2, amendment 2: K's ISSUE settled -- `--device` omitted for a cpu run whose source declares none (the search's runner, b4584cf, is CPU-only and has no such flag); `check` prints the sigma runner checkout's HEAD, changes and reflog; G5 runs in `brian_env` (D-295); H2's bank_report takes every task's counts and seconds from the bank's completion markers, the logs only for a task without one (D-295), and the bank plan's commit; H2's accepted deviations recorded; text: `summarise`'s signature, the member record's `epochs`. |
+| 2026-12-16 | v1.1, amendment 1 (text only): blocks H1 and T merged; the l_sel gloss made exact (the runner's 1e-6 nats margin); the deviations accepted at the gate recorded in the H1 and T entries; harvest.py's UTC stamp made timezone-aware (plumbing). |
 | 2026-12-16 | v1. The contract of wave 1 (blocks H1, H2, T, K), written by the orchestrating chat (the SBI timings chat) under D-294; nothing implemented yet. |
 
 This file is the specification of the kit `hpc/gcredits/` on branch
@@ -98,8 +100,13 @@ else "no_record". Records set aside (`<id>.json.<suffix><k>`) are ignored.
 
 **Scores.** For trial tau with a readable runner record:
 - l_sel(tau) = min over its epochs e of `history[e]["val_npe"]`, finite
-  values only: the selection-split NLL of the best epoch, i.e. of the state
-  the runner keeps (`joint_train.train_joint` restores the best-val state);
+  values only: the selection-split NLL of the best epoch. It equals the
+  selection NLL of the state the runner keeps (`joint_train.train_joint`
+  restores the best-val state) to within the runner's improvement margin:
+  `train_joint` keeps the first epoch that beats the running best by more
+  than 1e-6 nats (joint_train.py l. 368), so the two differ by at most 1e-6
+  nats per window, and best_epoch differs only when a later epoch improves
+  by less than that [amendment 1, 2026-12-16, from H1's report];
   best_epoch(tau) = that e's `epoch` field; epochs_run(tau) = len(history).
 - l_rep(tau) = the ledger record's `nll` (= the runner's `L`, the mean NLL
   over the report split, at the best-val state; the search's own ranking,
@@ -198,6 +205,21 @@ mismatch is reported, not hidden.
   fields of sec. 3 per split; a None sigma gives None fields.
 - Library calls: `numpy` (`fmin.accumulate` or an explicit loop for L*,
   `std(ddof=1)`), `json`, `csv`, `glob`.
+- Accepted at the gate (amendment 1; H1's report): a missing score is None in
+  the returned dicts and NaN only inside the arrays given to `best_so_far`;
+  `top_k` reads `arm` from the trial's ledger record; `orphans` = [{"trial_id",
+  "record", "tag", "status"}]; `search_dir` = the path actually read (the
+  keep_root fallback said in `why`); `ended_by` from SEARCH_COMPLETE.json,
+  else from the rounds file; `rule_report` gives None fields for a sigma that
+  is not a number > 0 (`rule_holds` and `first_t` still raise); a member
+  folder with more than one `*_seed<k>.json` gives no L (ambiguous, a why),
+  as for trials; `sigma_trial` reads the record in each run folder itself
+  (K sets the runner's `--out-dir` to the run folder) and k from the folder's
+  trailing `seed<k>`; l_sel is read whatever the trial's status; a round whose
+  ids are out of id order gets a why; the rows of `rows_g0_g1` say "not
+  reached", "no candidate", "not a candidate", "no finite drop" where a rule
+  answer was computed and is None, and "not recorded" only where no record
+  holds the value.
 - Custom code: the rule and L* are a few lines of numpy; nothing in a
   library computes them.
 - Oracles (smoke test `hpc/gcredits/tests/test_smoke_traces.py`): a
@@ -238,7 +260,9 @@ mismatch is reported, not hidden.
 - **members_report** (G3; one dict per member seed found in
   `<root>/member_seed<k>/`): `seed`, `split_seed`, `record` (runner record
   path), `epochs_run` (len(history)), `best_epoch`, `passes` and `epochs`
-  (the record's own fields), `passes_per_epoch` = passes / epochs,
+  (the record's `passes`; `epochs` its top-level field, else `config.epochs`,
+  the runner's vars(args): the main record has no top-level `epochs`,
+  run_joint_arms.py l. 1258-1291; amendment 2, text), `passes_per_epoch` = passes / epochs,
   `passes_run` = epochs_run * passes_per_epoch, `n_train`, `n_sel`, `L`,
   `wall_s` (sum over the member's jobs in the stage, matched by the member's
   argv/log names `member_seed<k>.<n>.*` or role), `wall_per_pass_s` =
@@ -250,18 +274,39 @@ mismatch is reported, not hidden.
   from its job log's `epoch N |` lines when the log exists (`why` says so).
   Note: wall_s includes start-up, per-epoch scoring and the final
   diagnostics; the row says so.
-- **bank_report** (G6): every task log `bank_task_<i>.log` in
-  `task_logs_dir` (Sbi-extractor `export_windows/<tag>/logs/`): its line
-  `[task] read R, kept K, dropped by the floor D (...), S s` and its
-  `[job] host=... started=...` line; the bank's `BANK_RECORD.json` (rows
-  written); the stage's jobs for the array and the verification job (role
-  `bank verify ...`). Returns `tasks` (index, rows_read, rows_kept,
-  seconds, host), `rows_read`, `rows_kept`, `task_seconds`,
+- **bank_report** (G6). Per task i, its counts and seconds come from its
+  completion marker `<bank_root>/tasks/task_<iiii>.json` (Sbi-extractor
+  `export_windows/bank_export.py` l. 409-418: written once when the task
+  completes, kept across rounds): `rows_read` = `totals.read`, `rows_kept`
+  = `totals.kept`, `seconds` = `finished` - `started` (ISO stamps with their
+  UTC offset, 1-s resolution), `host` = `host`; `source` "marker". A task
+  without a marker (failed, or not run) takes the `[task] read R, kept K,
+  dropped by the floor D (...), S s` line of its newest-round log
+  `bank_task_<i>.log` in `task_logs_dir` (Sbi-extractor
+  `export_windows/<tag>/logs/`; logs of earlier rounds ignored, said in
+  `why`), `source` "log". Where a task has both a marker and a read line in
+  a newest-round log, the log's R must equal `totals.read`: a difference
+  goes into the task's `why`, and the marker's figures stand. A marker
+  whose `plan_sha256` differs from `BANK_RECORD.json`'s is not counted
+  (`why`). The marker's span starts after `export_task`'s plan checks and
+  the log's S at `bank_task.py`'s start, so the two differ by the plan's
+  loading; the rows say the seconds are the markers' (amendment 2, D-295:
+  every task of every round is counted, where the logs of a rerun round
+  hold only the rerun tasks' read lines). The bank's `BANK_RECORD.json`
+  (rows written); the stage's jobs for the array and the verification job
+  (role `bank verify ...`). Returns `tasks` (index, rows_read, rows_kept,
+  seconds, host, source), `n_markers`, `n_tasks_counted`, `rows_read`,
+  `rows_kept`, `task_seconds` (sums over the counted tasks),
   `process_s_per_window` = sum seconds / sum rows_read, `ncpus_per_task`
   (from the array job's cmd or qstat; None if neither), `core_s_per_window`
-  = process_s_per_window * ncpus_per_task (None if ncpus is None),
-  `verify` (walltime_s, ncpus, core_h). A task's log is the newest
-  `bank_task_<i>.log` (logs of earlier rounds ignored, said in `why`).
+  = process_s_per_window * ncpus_per_task (None if ncpus is None), and the
+  same two per window kept, `process_s_per_window_kept` = sum seconds / sum
+  rows_kept and `core_s_per_window_kept` (the bank's windows are the kept
+  rows; per window read is the processing rate; both are rows of the
+  table, labelled),
+  `verify` (walltime_s, ncpus, core_h), and `commit`: the bank plan's
+  `git` (the plan file `BANK_RECORD.json` names; `export_windows/bank_plan.py`
+  l. 379), for the rows' commit column (amendment 2).
 - **eval_report** (G7): every sample provenance JSON the recordings
   evaluation wrote under `<eval_root>/samples/` (the writer is SBI
   `sci/tool`'s `hpc/pipeline/evaluation/ev_rec_sample.py`: fields `seconds`,
@@ -296,6 +341,32 @@ mismatch is reported, not hidden.
   argument: {job id: fields}).
 - Library calls: `json`, `glob`, `re`, `statistics` / numpy.
 - Custom code: log-line parsers (no library parses these project logs).
+- Accepted at the gate (amendment 2; H2's report): a member's jobs are the
+  ids of `sub.members[k].jobs` when listed (best_fit.py drops `sub.members`
+  but keeps the stage's jobs when the finalist changes, and the new members
+  reuse the roles and log names), else the spec's role / file-name match,
+  and the jobs not counted are named in `why`; a trial or member with no
+  finished job has wall_s None, not 0; a job the state still has as running
+  counts once PBS gives it an exit status; PBS's walltime stands in for a
+  missing state walltime; slots held and released (exit 94/96) are counted
+  and named; a member's mem_gib is the max and cput_s the sum over its
+  jobs, None if a job lacks a PBS record; without `sub.trials` the trials
+  are keyed by the 12-character role prefix (harvest.py maps them to full
+  ids); a GPU member's `gpu_index` and `gpu` are its last job's, every
+  job's in `gpu_by_job`, and a log with no `gpu choice` line gives gpu None
+  (never all GPUs of the node pooled); `n_windows_real` from the job log's
+  `bank <r>: <n> window(s)` lines; the report job's ncpus from its `EVAL
+  JOB` line and its seconds the sum of REC_REPORT_COMPLETE.json's three
+  phases; re-detection seconds = mea_manifest.json's mtime - mea_env.json's
+  `written` (its UTC offset honoured), electrodes = n_side^2, idle workers
+  (more workers than topologies) counted and named; extraction subjob ids
+  from each well's array log (`RUN_ARGV: host <h>, job <id>`), ncpus from
+  PBS else `sub.cores.per`, wells joined to logs by out_dir, else by
+  culture; an absent best-fit root gives one stub entry (seed None) with
+  the reason; rows: G3 per member, G5 median/min/max per project, G6 six
+  rows per project, G7 per ensemble plus the report job, G8 per-well
+  median/min/max (and the sum for core hours); dates are the records' own
+  stamps, else the file's mtime (said in the note).
 - Oracles (`hpc/gcredits/tests/test_smoke_records.py`): a synthetic davinci
   tree (state.json with a search stage, a best fit stage with CPU and GPU
   members, a bank stage; member records; device_check logs with a `gpu
@@ -342,6 +413,17 @@ mismatch is reported, not hidden.
   `train_joint_s` the sum, `train_joint_calls` the count.
 - Library calls: `runpy`, `time.perf_counter`, `resource`, `json`, torch
   only if already imported by the runner.
+- Accepted at the gate (amendment 1; T's report): scoring calls made outside
+  any `train_joint` call (the probe's validation rows) go to
+  `scoring_calls_outside` and are in none of the sums, so `training_s =
+  train_joint_s - scoring_total_s` holds; `argv` is the runner's ([runner] +
+  its arguments), `runner` its absolute path; the clock starts in `main`
+  after the CLI is read (the imports of joint_train and torch are in
+  `setup_s`); `epochs_scored` counts the in-training scoring calls that
+  returned; a usage error exits 2 with no JSON; KeyboardInterrupt gives 130; a
+  PBS walltime kill (SIGTERM, SIGKILL) leaves no JSON (no signal handler: it
+  would change how the runner reacts to signals), so the runs' walltimes are
+  set with room.
 - Custom code: the wrapper (no library times another script's inner calls).
 - Oracles (`hpc/gcredits/tests/test_smoke_timed_run.py`): (1) a stand-in
   runner and a stand-in `joint_train` module in a temp dir, with known
@@ -378,8 +460,13 @@ mismatch is reported, not hidden.
   from a `run_joint_arms.py` command (one argument per line, or the
   `argv` list of a ledger record): drop `--resume`, `--dry-run`,
   `--stop-after-epoch V`, `--probe-steps V`, `--probe-val-rows V`,
-  `--probe-full-loss`; set `--out-dir`, `--device`, `--threads`, and
-  `--sim-shards` / `--buffer-shards` when given; when `seed` is given, set
+  `--probe-full-loss`; set `--out-dir`, `--threads`, `--device` (only when
+  the device is cuda or the source already carries `--device`: the runner's
+  default is cpu, and the search's runner -- SBI `sci/pipeline` b4584cf --
+  declares no `--device` and runs on the CPU only, so for a cpu run from
+  such a source the flag is omitted and the command means the same
+  [amendment 2, from K's ISSUE]), and `--sim-shards` / `--buffer-shards`
+  when given; when `seed` is given, set
   `--seed` and set `--split-seed` to `split_seed` if given, else to the
   source's effective split seed (its `--split-seed`, else its `--seed`), so
   that a new seed never redraws the donor split (G9); replace the
@@ -413,9 +500,13 @@ mismatch is reported, not hidden.
   - `sigma_seed1` ... `sigma_seed5`: source the finalist's ledger record's
     `argv`, full bank (its own `--sim-shards`), device cpu, threads 48,
     seed k, split seed = the source's (0), queue intel, the runner of the
-    source (the checkout that ran the search), no wrapper; its runner record
-    is what H1 reads.
-  - `g5`: one CPU job that runs, for each n_side in `g5.n_side`, the
+    source (the checkout that ran the search; `--device` omitted when it
+    declares none, as above), no wrapper; its runner record is what H1
+    reads.
+  - `g5`: one CPU job, in the environment `runs.g5.env` (`brian_env`: the
+    environment ANN's re-detections run in, `submit_mea_array.sh`
+    `DEFAULT_ENV_NAME`; amendment 2, D-295), that runs, for each n_side in
+    `g5.n_side`, the
     command `python3 <tools>/process_campaign.py --campaign <task> --out
     <run>/out_nside<k> --library <tools>/eap_library.npz --workers 1
     --limit_topos 1 --limit_iters <n> --n_side <k> --pitch <p> --edge <e>
@@ -448,6 +539,13 @@ mismatch is reported, not hidden.
     > 0), the queues' limits (`qmgr -c "list queue gpu"`, `intel`, `cpu`
     when allowed), the checkouts' commits, whether every source file of the
     configuration exists; prints `CHECK OK` or `CHECK FAILED: <what>`.
+    For the sigma runs it also prints, as information that fails nothing,
+    the source checkout's HEAD (short sha, commit date, subject), the
+    number of tracked files changed under its `hpc/` (`git status
+    --porcelain --untracked-files=no -- hpc`), and the moves of its HEAD
+    since 2026-11-20 (`git reflog --date=iso`): sigma_trial is meant to run
+    on the search's code, and the run sheet asks the user to compare them
+    with the end of the A1 search (2026-12-03 03:55) [amendment 2].
   - `plan`: `make_runs.py plan` (writes the run folders; submits nothing);
     prints each run's qsub line and `PLAN OK: <n> run(s)`.
   - `submit`: for each named run (all by default) submits its `qsub` line;
@@ -460,8 +558,9 @@ mismatch is reported, not hidden.
   `ENV_NAME=<env>`, `REPO=<the run's checkout>`, `ARGV_FILE`, `WORKDIR` (it
   picks the idle GPU, logs nvidia-smi every 5 s to
   `<argv stem>.gpu_util.csv`, and works without a GPU too); `-o <run>/run.log`.
-- **Runs summary** `runs_summary.py`: `summarise(gc_root, qstat=None) ->
-  list[dict]` and `rows_runs(summary) -> list[dict]`: per run folder with a
+- **Runs summary** `runs_summary.py`: `summarise(gc_root, cfg=None,
+  qstat=None) -> list[dict]` (the stub's and harvest.py's signature;
+  amendment 2, text) and `rows_runs(summary) -> list[dict]`: per run folder with a
   `run.json`: the timing JSON (G2, G3: total, setup, training, scoring and
   its share, post, epochs scored, host and GPU peaks), the GPU log
   (`gc_common.gpu_util_summary` with the index from the run log's `gpu
