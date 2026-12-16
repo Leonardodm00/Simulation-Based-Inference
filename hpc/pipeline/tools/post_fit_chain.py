@@ -193,7 +193,11 @@ def look_cmd(plan, dry_run=False):
 
 
 def chain_argv(plan, args):
-    argv = [sys.executable, os.path.abspath(__file__), "--config", plan["config"],
+    # "python", not sys.executable: the job's wrapper activates envs.train and the
+    # chain must run there (the submitter's shell may be in another environment);
+    # inside the job, sys.executable is then that environment's interpreter, which
+    # the two launch commands use.
+    argv = ["python", os.path.abspath(__file__), "--config", plan["config"],
             "--eval-config", plan["eval_config"], "--look-config", plan["look_config"],
             "--control-cls", str(plan["control_cls"]), "--view-root", plan["view_root"],
             "--poll-s", str(plan["poll_s"]), "--max-wait-h", str(plan["max_wait_h"])]

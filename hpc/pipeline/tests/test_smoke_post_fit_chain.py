@@ -237,6 +237,7 @@ def t5_submit_dry_run_and_argv():
             assert need in q, (need, q)
         plan, _c = P.make_plan(parse(a))
         av = P.chain_argv(plan, parse(a))
+        assert av[0] == "python", "the job must use the activated environment's interpreter: %r" % av[0]
         assert av[-1] == "run" and "--real-bank" in av and av[av.index("--real-bank") + 1] == j("wt", "N", "real")
         # the argv reproduces the plan
         plan_b, _c = P.make_plan(parse(av[2:-1]))
