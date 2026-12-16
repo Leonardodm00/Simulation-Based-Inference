@@ -1,0 +1,219 @@
+{
+ "_comment": "LindDUP, 9 electrodes, retrained (D-293, 2026-12-16): A1's finalist with no search, on campaigns n01 and n02 pooled on the union boxes (D-283), every virtual electrode normalised (pooling 'normalised', D-262), 10 members on the GPU. The recordings' side of the sequencer (real_extraction, real_bank) is LindDUP's cohort of record in its original nine sub-regions and is used only to complete the chain: the recordings analysed are the window test's v2 N bank (D-264's regions, at most 3 per well, normalised), paired with this ensemble by tools/post_fit_chain.py. Keys and values not named here are LindDUP's (projects/linddup/linddup.json) or, for the pooled bank and the GPU, those of the 12-electrode project file of 2026-12-12 (SBI sci/coarse aaf1d5d).",
+ "config_version": 11,
+ "dataset": "linddupn",
+ "paths": {
+  "sbix_dir": "/davinci-1/home/ldellamea/repos/Sbi-extractor",
+  "sbi_dir": "/davinci-1/home/ldellamea/SBI_coarse",
+  "work_root": "/davinci-1/home/ldellamea/pipeline/linddupn",
+  "banks_root": "/davinci-1/home/ldellamea/banks",
+  "runs_root": "/davinci-1/home/ldellamea/runs/linddupn",
+  "tune_root": "/davinci-1/home/ldellamea/tune_joint_linddupn"
+ },
+ "envs": {
+  "extract": "sbi_export",
+  "train": "sbi_env"
+ },
+ "_real": "LindDUP's cohort of record, already extracted (extracted_v2/cohort_manifest.json): the stage finds it done.",
+ "real": {
+  "cohort_config": "/davinci-1/home/ldellamea/SBI_coarse/hpc/dsn/hpc/Config/config_mea_joint_full.davinci.json",
+  "cohort_tag": "linddup",
+  "extract_root": "/davinci-1/home/ldellamea/Deep Summary Network/Deep_bio/extracted_v2",
+  "cohort_map": "/davinci-1/home/ldellamea/SBI_coarse/hpc/pipeline/projects/linddup/linddup_cohort_map.csv"
+ },
+ "_sim": "The re-detection of BOTH campaigns at the DUP15HD probe (Sbi-extractor profile linddup.sh: 3 x 3 virtual electrodes), into a folder of its own so that LindDUP's n01-only re-detection (mea_out_linddup_lcdup15) and its record stay as A1 used them. --allow-mixed-contract: n01 and n02 differ in manifest version and bounds.",
+ "sim": {
+  "sim_main": "/davinci-1/home/ldellamea/ANN/Astro-Neuron-Network/hpc/Phenomenological_finalv1/LindaColloDUP",
+  "campaign_glob": "campaign_lcdup15_rho1300_neur_n0[12]",
+  "out_root": "/davinci-1/home/ldellamea/ANN/MEA_analysis/mea_out_linddupn_lcdup15",
+  "tools": "/davinci-1/home/ldellamea/ANN/MEA_analysis",
+  "plan_args": "--quiet-hours 1 --allow-mixed-contract",
+  "test_walltime": "12:00:00",
+  "walltime": "12:00:00",
+  "ncpus": 48,
+  "queue": "intel",
+  "concurrency": 9
+ },
+ "freeze": {
+  "out": "artifacts/label_axes_linddupn_lcdup15.json",
+  "campaigns": "campaign_lcdup15_rho1300_neur_n0[12]",
+  "require_conn_rule": "flat",
+  "exclude": {}
+ },
+ "_bank": "n_e 9. profile_extra as the pooled bank of 2026-12-12: normalised pooling, the union boxes of n01 and n02 on the six axes where they differ, the contract compared on the active axes, the campaign as batch.",
+ "bank": {
+  "on_axis": "gbarA",
+  "on_declared_box": [
+   0.01,
+   10.0
+  ],
+  "topology_axes": [
+   "conn_prob"
+  ],
+  "expected_p": 14,
+  "t_win_s": 180.0,
+  "n_e": 9,
+  "floor_hz": 0.1,
+  "floor_rtol": 1e-06,
+  "sample_seed": 20261117,
+  "bootstrap_resamples": 2000,
+  "bootstrap_seed": 20261117,
+  "bytes_sample_rows": 500,
+  "rows_per_shard": 10000,
+  "queue": "intel",
+  "concurrency": 20,
+  "walltime": "auto",
+  "verify": {
+   "ncpus": 8,
+   "mem": "16gb",
+   "walltime": "02:00:00"
+  },
+  "max_rerun_rounds": 2,
+  "drop_partial_topologies": true,
+  "profile_extra": {
+   "pooling": "normalised",
+   "contract_scope": "active",
+   "declared_boxes": {
+    "Sigma": [
+     1.0,
+     15.0
+    ],
+    "tauA": [
+     3.0,
+     20000.0
+    ],
+    "U_0_sr": [
+     0.01,
+     1.0
+    ],
+    "Omega_d": [
+     0.02,
+     4.5
+    ],
+    "g_nmda": [
+     0.01,
+     30.0
+    ],
+    "delta_gA": [
+     0.005,
+     30.0
+    ]
+   },
+   "campaign_batches": {
+    "campaign_lcdup15_rho1300_neur_n01": 1,
+    "campaign_lcdup15_rho1300_neur_n02": 2
+   }
+  }
+ },
+ "split": {
+  "fractions": [
+   0.85,
+   0.1,
+   0.05
+  ]
+ },
+ "searches": [
+  {
+   "name": "A1",
+   "campaign": "S-A1",
+   "max_cores": 148
+  }
+ ],
+ "replicate": {
+  "pairs": "within_group",
+  "group_key": "rep_group"
+ },
+ "search": {
+  "shape_anchors": {
+   "p": 14,
+   "d_theta": 14,
+   "embedding_dim": 64
+  },
+  "space_overrides": {
+   "depth_exponent": [
+    3,
+    5
+   ],
+   "embedding_size": [
+    16,
+    64
+   ],
+   "head_pool_ops": [
+    0,
+    1
+   ]
+  },
+  "flow": {
+   "conditioner_hidden_layers": 2,
+   "num_bins": 10
+  },
+  "n_initial_points": 50,
+  "gp_rounds": 20,
+  "trials_per_round": 10,
+  "max_concurrent_trials": 25,
+  "gp_seed": 1,
+  "train_seed": 0,
+  "gp_noise_sigma": null,
+  "trial": {
+   "passes": 6.0,
+   "epochs": 20,
+   "ncpus": 48,
+   "mem": "160gb",
+   "walltime": "120:00:00",
+   "queue": "intel",
+   "max_resubmits": 2
+  },
+  "budget_gate": {
+   "probe_steps": 20,
+   "probe_val_rows": 5000,
+   "safety_factor": 1.5
+  },
+  "max_total_walltime_h": null,
+  "walltime_reading": "elapsed",
+  "resubmit_killed": true,
+  "resubmit_node_faults": true
+ },
+ "_best_fit": "No search: the finalist is given (LindDUP's A1, trial 8c07ad448fc3, a copy outside its best-fit folder). 10 members, the full budget (40 passes, patience 10), one A100 each, env sbi_gpu.",
+ "best_fit": {
+  "split_seed": 1,
+  "member_seeds": [
+   1,
+   2,
+   3,
+   4,
+   5,
+   6,
+   7,
+   8,
+   9,
+   10
+  ],
+  "passes": 40.0,
+  "epochs": 40,
+  "patience_epochs": 10,
+  "n_posterior_draws": 512,
+  "ncpus": 8,
+  "mem": "120gb",
+  "walltime": "24:00:00",
+  "queue": "gpu",
+  "max_resubmits": 2,
+  "resubmit_node_faults": true,
+  "finalist_from": "/davinci-1/home/ldellamea/pipeline/linddupn_inputs/a1_finalist_config.json",
+  "device": "cuda",
+  "ngpus": 1,
+  "env": "sbi_gpu"
+ },
+ "loader": {
+  "buffer_shards": 4
+ },
+ "driver": {
+  "queue": "intel",
+  "ncpus": 4,
+  "mem": "16gb",
+  "walltime": "24:00:00",
+  "poll_seconds": 60
+ },
+ "resources": {
+  "max_cores": 444
+ }
+}
