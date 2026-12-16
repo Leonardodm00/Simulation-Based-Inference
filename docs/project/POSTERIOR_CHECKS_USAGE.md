@@ -88,3 +88,14 @@ Commit: SBI `sci/coarse` d752658 or later.
 - `specs/POSTERIOR_CHECKS.md` (SBI `sci/coarse`).
 - Goncalves et al. 2020, eLife 9:e56261, Methods, "Identifying conditional correlations" `[KB, read 2026-12-14]`.
 - Decision log: D-266, D-268, D-285, D-286, D-287.
+
+## First run on real data (LindDUP, run 1; 2026-12-16)
+
+Source: the result tables of `runs/linddup/posterior_checks_run1` (archive sent by the user 2026-12-16 10:14; the `.npz` pools not read). `[davinci output, read here]`
+
+- **The well-level product collapsed.** ESS 1.00 for `well:well=13` (40 windows, pool of 20000 draws) and 1.16 for `well:well=32` (54 windows, 19980 draws), against `ess_min` 50; every member's own ESS is between 1.0 and 1.9. Both nodes are `reliable: false`, and every well-level number (marginals, contraction 1.000, conditional correlations, cross-conditionals) describes one draw, not a posterior. Importance weights on the windows' own draws do not reach a product over 40-54 windows in p = 14 dimensions. Not yet tried: fewer windows per product (region level), or sampling the product density directly.
+- **Single windows are reliable** (ESS 1000 by construction): `window:row=702` (control) and `window:row=1458` (DUP).
+- **Physical values were not written** (`dmed_v`, `w1_v` are NaN; the axes carry `log_axes: null`, `units: null`). Cause not established.
+- **Support diagnostic of the window pair:** `support_mean` 0.0, share below 0.01 = 1.0: every reference point drawn from the control window lies in the far tail of the DUP window's joint posterior, so the cross-conditionals of that pair are slices through a tail.
+- **Measured cost (16 cores):** node 34 s (1 window), 189 s (40), 242 s (54); conditional correlations of one window 129 s at grid 20, 20 points; cross-conditional 63 s (windows), 1261 s (wells).
+
