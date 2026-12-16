@@ -2,6 +2,7 @@
 
 | Date | Change |
 |---|---|
+| 2026-12-16 | v3. Section 6 rewritten as placeholder results from the earlier data set (LindDUP, first run of the posterior checks): the recording-against-recording table with plain meanings, contraction, trade-offs, flagged-window counts; four figures filed in `deck_pack_linddupcoarse/placeholder_linddup_run1/`. Section 3.1: 3 control and 5 DUP15q wells. |
 | 2026-12-16 | v2. The in silico culture's note and its three figures arrived from the Neuro-astro network project (11:13) and are filed in `deck_pack_linddupcoarse/in_silico_culture/`; section 3.2 rewritten from it, with two corrections the designer must respect (3.2, "Two differences"); 3.1 corrected (one representative electrode per recording); section 9 marked answered; section 10 updated. |
 | 2026-12-16 | v1. Written before the results exist: the story, the slide plan, the figure slots, the plain-language wording and the limits that must appear on the slides. Every slot marked PENDING is filled when the analysis of LindDUPCoarse has run. Section 3 (the in silico culture) waits for the text asked of the Neuro-astro network project (section 9). |
 
@@ -34,7 +35,7 @@ One sentence to keep in mind: **we recorded the electrical activity of neuronal 
 What to show: a multi-electrode array (a grid of electrodes under the culture) and a raster plot (each row an electrode, each tick a detected spike).
 
 Facts available:
-- The data set used for the results is called LindDUPCoarse: 8 wells, 3 recording windows per well, 24 windows in all, each 180 s long `[LOG D-267, D-268]`. Each recording site has 12 electrodes; the analysis keeps one representative electrode per recording, the one whose firing rate is closest to the middle of the twelve `[LOG D-267]`. Say on the slide: "one representative electrode per recording".
+- The data set used for the results is called LindDUPCoarse: 8 wells (3 control, 5 DUP15q `[davinci 2026-12-16]`), 3 recording windows per well, 24 windows in all, each 180 s long `[LOG D-267, D-268]`. Each recording site has 12 electrodes; the analysis keeps one representative electrode per recording, the one whose firing rate is closest to the middle of the twelve `[LOG D-267]`. Say on the slide: "one representative electrode per recording".
 - Two conditions: control and DUP15q. `[to supply]`: one plain sentence on what the 15q duplication is and why it matters; the cell type and the age of the cultures; who recorded them.
 - Figure slot F1: a photo or schematic of the array and one example raster per condition. `[to supply]` (photo or schematic); rasters `[PENDING]`.
 
@@ -110,14 +111,64 @@ These are not optional caveats; without them the results slides overstate.
 4. **A model, not the culture.** The parameters are properties of the simulated network. A difference in a parameter is a hypothesis about the cultures, not a measurement.
 5. **Flagged recordings are left out.** Say how many `[PENDING]`.
 
-## 6. Example of what a result slide looks like (earlier data set, illustration only)
+## 6. Placeholder results (earlier data set), to build the results slides before the real ones arrive
 
-A first run on the earlier data set (LindDUP, older preprocessing) compared one DUP15q window with one control window `[davinci 2026-12-16]`. It is an illustration of the figure type, **not a result to present**: one window against one window says nothing about the conditions.
+Everything in this section comes from the earlier data set (LindDUP: the same cultures recorded with the earlier electrode selection, the model trained with the older preprocessing and 10 copies). It is here so that the results slides can be laid out now. **Every slide built from it carries the stamp "PLACEHOLDER -- earlier data set" until its content is replaced.** The real results (LindDUPCoarse) replace it slot by slot.
 
-- File: `marginals_window__row-1458__vs__window__row-702.png` (14 panels, one per parameter, dark = DUP15q window, light = control window, thin lines = the individual copies of the model).
-- What such a slide would say: "Four properties are higher in this DUP15q recording, with all copies of the model agreeing; four others do not differ."
+Files: `deck_pack_linddupcoarse/placeholder_linddup_run1/`. Source of every number below: the result tables of the first run of the posterior checks, read on 2026-12-16 `[davinci output, read here]`.
 
-Use it to design the layout of R6.
+### 6.1 Placeholder for R6 and R7 -- one DUP15q recording against one control recording
+
+Figure: `marginals_window__row-1458__vs__window__row-702.png`. Fourteen panels, one per property; dark solid = the DUP15q recording, light dashed = the control recording; thin lines = each of the 10 copies of the model; vertical lines = the middle of each curve.
+
+Message for the slide title (placeholder): "In this pair of recordings, four properties are clearly higher in the DUP15q culture."
+
+Table for the summary slide (R7). "Chance DUP is higher": 0.5 means no difference, near 1 means higher in DUP15q, near 0 means lower. "Overlap": 1 = the two curves coincide, 0 = they do not touch. "Copies agreeing": how many of the 10 copies of the model give the same direction.
+
+| Property (plain meaning) | Code name | Chance DUP is higher | Overlap | Copies agreeing | Reading |
+|---|---|---|---|---|---|
+| how much each spike adds to the neuron's tiredness | `delta_gA` | 0.93 | 0.30 | 10 of 10 | higher in DUP15q |
+| strength of the fast (AMPA) part of a connection | `g_ampa` | 0.87 | 0.41 | 10 of 10 | higher in DUP15q |
+| how long a neuron stays tired after firing | `tauA` | 0.85 | 0.21 | 10 of 10 | higher in DUP15q (clearest) |
+| strength of the random jostling (noise) | `Sigma` | 0.75 | 0.58 | 10 of 10 | somewhat higher |
+| share of a synapse's stock released by a spike | `U_0_sr` | 0.73 | 0.66 | 10 of 10 | somewhat higher |
+| how hard the brake pulls under sustained excitation | `gbarA` | 0.68 | 0.70 | 10 of 10 | slightly higher |
+| how quickly the delayed release dies out | `Omega_f_ar` | 0.32 | 0.68 | 10 of 10 | slightly lower |
+| how quickly a synapse refills its stock | `Omega_d` | 0.26 | 0.61 | 8 of 10 | somewhat lower |
+| how quickly the spike-by-spike boost fades | `Omega_f_sr` | 0.61 | 0.80 | 8 of 10 | no clear difference |
+| wiring density | `conn_prob` | 0.58 | 0.80 | 7 of 10 | no clear difference |
+| size of one packet of neurotransmitter | `x0` | 0.55 | 0.83 | 7 of 10 | no difference |
+| ceiling of the delayed release | `U_max` | 0.53 | 0.88 | 6 of 10 | no difference |
+| how much each spike raises the delayed release | `U_0_ar` | 0.53 | 0.83 | 7 of 10 | no difference |
+| strength of the slow (NMDA) part of a connection | `g_nmda` | 0.52 | 0.44 | 5 of 10 | curves differ in shape, no direction; the copies disagree |
+
+Design suggestion for R7: one horizontal bar per property, centred on 0.5, coloured only where the copies agree 10 of 10; the property's plain meaning as the label.
+
+What this placeholder must not be read as: it compares **one** recording with **one** recording. It says nothing about DUP15q against control in general.
+
+### 6.2 Placeholder for R4 -- how well each property is pinned down
+
+Figure: `contraction.png`. Use **only the two panels titled `window:row=702` and `window:row=1458`**. The two panels marked UNRELIABLE (wells 13 and 32) show the failed combination of section 5, point 3: their bars at 1.0 are an artefact and must not appear on a slide.
+
+- The DUP15q recording pins down "how long a neuron stays tired" (0.96) and "how much each spike adds to tiredness" (0.94) almost completely, then the two connection strengths (0.74 and 0.61).
+- The control recording pins down "how quickly a synapse refills" (0.72) and the noise strength (0.70).
+- Most other properties stay close to 0 in both: the recording says little about them. That is a finding, not a failure, and worth a line on the slide: "a single recording informs a few properties well and most only weakly".
+- The dots are the 10 copies of the model; where they are spread out, the copies disagree on how informative the recording is.
+
+### 6.3 Placeholder for R5 -- trade-offs between properties
+
+Figures: `conditional_window__row-1458.png` and `conditional_window__row-702.png`. Each has two coloured grids (red = two properties rise together, blue = one rises as the other falls) and a bar chart.
+
+- In the DUP15q recording 24 of the 91 pairs of properties show a trade-off stronger than 0.3; in the control recording, 4 of 91.
+- The strongest: noise strength with "how long a neuron stays tired" (0.84) in the DUP15q recording.
+- The bar chart (right) is the simplest message for a slide: once the other properties are held fixed, each one is known much more precisely (orange bars shorter than blue). Plain wording: "the recording constrains combinations of properties better than each property alone".
+- These grids were computed at reduced size (20 reference points); the real ones use 100.
+
+### 6.4 Placeholder facts for R1 to R3 and for the limits slide
+
+- Earlier data set: 1620 recording windows; the test of section 4.1 (R3) flagged 760 of them as outside the model's reach, most of them control recordings (one control group lost all 270 of its windows, the other 466 of 648; the DUP15q groups lost 24 of 648 and 0 of 54) `[davinci, 2026-12-14]`. Layout for R3: one bar per group, flagged against kept. Whether LindDUPCoarse shows the same imbalance is `[PENDING]`; if it does, it belongs on the limits slide.
+- LindDUPCoarse, known now: 3 control wells (9 recordings) and 5 DUP15q wells (15 recordings) `[davinci, 2026-12-16]`; a model of 8 copies whose scores on held-out simulations are alike.
+- The failed combination (limits slide, point 3): combining 40 and 54 recordings of one well left effectively one sample out of about 20,000, so no combined result per well exists for the earlier data set.
 
 ## 7. Style
 
