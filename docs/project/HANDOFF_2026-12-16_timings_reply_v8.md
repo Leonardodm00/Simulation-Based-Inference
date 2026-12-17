@@ -2,6 +2,7 @@
 
 | Date | Change |
 |---|---|
+| 2026-12-17 | v3. The runs are done and the final harvest is in (kit e5cf7d4, 0 reader errors): sec. 7, the measured results, added; the full table and the trace files are in `docs/project/gcredits_results/`. G5's environment corrected to `sbi_export` (D-298). LindDUPCoarse's records were deleted before any was kept: its rows are not recorded. One open point: the finalist's own score is far better than its five seed repeats (sec. 7). |
 | 2026-12-16 | v2. The kit is built, gated and checked (final check by an independent Opus tester in two rounds, each PASS WITH ISSUES with no blocker or major finding, every finding settled), and pushed: `sci/gcredits` 60c6c0f. Sec. 5, the davinci run sheet, added. Changed on the way, by the orchestrator: G6's bank cost from every task's completion marker and G5's runs in `brian_env` (D-295); per-pass quantities over the passes made (D-296); the sigma repeats carry no `--device` (the search's runner has none). Sec. 1 (G3, G5, G6) and sec. 4 updated; sources renumbered to sec. 6. |
 | 2026-12-16 | v1. Written by the SBI timings chat. The items the code and the earlier records answer (G4 in part, G8's formats, G9, G10, sigma_seed); where every other item comes from; the keep step for LindDUPCoarse's records before D-293's deletion; the kit being built (`sci/gcredits`, D-294). No davinci number of the new runs yet. |
 
@@ -155,3 +156,37 @@ Pass: `HARVEST OK: ...; wrote /davinci-1/home/ldellamea/gcredits/harvest_final`,
 - Code: SBI `sci/gcredits` 60c6c0f (the kit, `specs/GCREDITS_TIMINGS.md`); SBI `sci/pipeline` b4584cf (`hpc/pipeline/stages/search.py`, `stages/__init__.py`, `stages/best_fit.py`, `hpc/joint/stage4/npe_tune_joint.py`, `hpc/joint/stage3/run_joint_arms.py`, `hpc/joint/stage2/joint_train.py`, `projects/linddup/linddup.json`); `sci/coarse` e27548b (`hpc/joint/stage3/jobs/device_check.pbs`, `stages/best_fit.py` block 77, `projects/linddupcoarse/linddupcoarse.json`); `sci/tool` 54a74ad (`hpc/pipeline/evaluation/ev_rec_metrics.py`, `ev_rec_sample.py`); Sbi-extractor `sci/coarse` 220d97f (`extractor/`, `sim_reextract/`, `export_windows/`); Astro-Neuron-Network 01ca0cc (`hpc/MEA Traces/mea_probe.py`, `process_campaign.py`, `submit_mea_array.sh`); Sbi-extractor 220d97f also `export_windows/bank_export.py`, `bank_gate.py`, `bank_task.py` (D-295).
 - Documents on `main`: `HANDOFF_2026-11-27_SBI_GPU_check_results.md`, `HANDOFF_2026-11-17_linddup_lcdup15_three_arms.md` (v33), `HANDOFF_2026-12-04_linddup_A1_results_commentary.md`; the decision log (D-088, D-089, D-136, D-149, D-171, D-185, D-267, D-290, D-293, D-294, D-295, D-296).
 - Past chat: the 10 members' `L` values, transcribed in the LindDUP chat of 2026-12-04 from the user's paste of `BEST_FIT_COMPLETE.json`.
+
+## 7. Results (final harvest, 2026-12-17 14:23; `[CLUSTER]`, read from `harvest_final/harvest.json`)
+
+Full table (361 rows; quantity, value, unit, job id or file, commit, date): `docs/project/gcredits_results/REPLY_TABLE.md`. Traces: `traces_A1.csv`, `traces_A2.csv`, `traces_A5.csv`; the five best A1 configurations: `top5_A1.json`, same folder. All 12 runs ended with exit 0; `g5`'s first attempt (job 2125798, `brian_env`) failed and was rerun (job 2125818, `sbi_export`). N = 204,620 windows (whole shards until >= 200,000); n_train 173,963, n_sel 20,569.
+
+| Item | Quantity | Value | Job or file |
+|---|---|---|---|
+| G0 | sigma_trial, selection split (SD, ddof 1, 5 seed repeats of 8c07ad448fc3) | 0.0743 nats/window | jobs 2125800, 2125807-2125810 |
+| G0 | sigma_trial, report split | 0.1099 nats/window | same |
+| G0 | sigma_seed (10 A1 members, report split) | 0.0673 nats/window | `runs/linddup/A1/linddup_best` |
+| G0 | A1: first round end t with L*(t-20) - L*(t) < sigma_trial (sel), either split's trace | t = 110 (not at t = 100: the drop there is 0.093 sel, 0.082 rep) | `traces_A1.csv`; recomputed by hand from the CSV |
+| G0 | A2, A5 | no candidate: 60 trials each, stopped by hand | `traces_A2.csv`, `traces_A5.csv` |
+| G0 | A1 trial wall time on 48 intel cores, full bank | median 3.11 h (2.20-26.69) | `state.json` |
+| G1 | rank 1 by report-split score | 8c07ad448fc3, the search's finalist | `top5_A1.json` |
+| G2 | one trial, 12 cores, streamed | 1.049 h; scoring 49.7 % of train_joint; GPU util mean 35 %; u_N 8.54e-7 GPU-h/window/pass | 2125797 |
+| G2 | 24 cores, streamed | 0.971 h; scoring 48.7 %; util mean 40 %; u_N 7.91e-7 | 2125803 |
+| G2 | 48 cores, streamed | 0.968 h; scoring 48.6 %; util mean 39 %; u_N 7.88e-7 | 2125804 |
+| G2 | 12 cores, in memory | 0.419 h; scoring 9.6 %; util mean 89 %, median 98 %; u_N 3.41e-7 | 2125805 |
+| G2, G4 | peak GPU memory (batch 512) | 27.2 GiB allocated; 28.7 reserved streamed, 38.2 reserved in memory | same |
+| G4 | peak host memory | 4.2 GiB streamed; 31.5 GiB in memory | 2125797, 2125805 |
+| G3 | new member (seed 1, 12 cores, one A100, streamed) | 31 of 40 passes before early stopping (best epoch 20); 224.9 s per pass; 1.94 h; GPU peak 3.0 GiB | 2125806 |
+| G3 | existing member seed 1 (48 CPU cores, full bank) | 13.6 h; 1,225 s per pass | `state.json` |
+| G5 | re-detection, one core, s per 180-s simulation at 1 / 9 / 16 / 25 / 64 electrodes | 3.3 / 11.2 / 17.2 / 25.0 / 54.8 (20 simulations each) | 2125818 |
+| G5 | 12 electrodes | not measured (square grids only) | |
+| G6 | bank build (LindDUP, 189 tasks) | 0.0163 s per window read; cores per task not recorded (PBS forgot job 2100116), so core-seconds not recorded | bank markers |
+| G6 | one bank check | 32 s on 8 cores | `state.json` |
+| G7 | sampling, 10 members, n_post 1000, 1,620 recorded windows | 1,159 s on a 48-core job | `evaluation_rec` |
+| G8 | high-density recording (2,292 electrodes, 1,200 s), one core | 137.6 s wall, 131.8 core-s, 0.19 GiB | 2125799 |
+| G8 | 10-min 12-electrode multiwell recording | not measured (LindDUPCoarse's records deleted before the harvest) | |
+
+Not recorded, for good: LindDUPCoarse's GPU members, extraction, bank and re-detection (folders deleted, keep tarball empty); cput and peak memory of the existing A1 members and of the evaluation, and the bank array's cores (PBS no longer knows the early-December jobs).
+
+**Open point `[own reasoning]`.** The finalist's own trial (seed 0) scored -4.984 on the selection split and -5.082 on the report split; its five repeats (seeds 1-5, same configuration, same split seed 0, the search's runner) average -4.650 and -4.669, with SD 0.074 and 0.110. Seed 0 is thus about 4.5 SD (sel) and 3.8 SD (rep) better than the repeats' mean. Two readings, not separated by these data: the search picked the luckiest of 250 noisy trials (selection bias), or the repeats differ from the original run in something besides the seed. A sixth run with seed 0 would separate them: reproducing -4.98 means selection; not reproducing it means a difference to find. Not run.
+
