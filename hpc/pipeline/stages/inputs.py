@@ -361,7 +361,7 @@ class SimRedetectionStage(_InputBase):
         if not pbs.fits(int(d["sim"]["ncpus"])):
             raise Deferred("the re-detection test task asks %d cores; %s free"
                            % (int(d["sim"]["ncpus"]), pbs.free()))
-        # [2026-12-17, D-298] a stage started again (--retry) on a root that
+        # [2026-12-17, D-299] a stage started again (--retry) on a root that
         # already holds this stage's detections plans with RESUME=1, as its own
         # rerun rounds do: without it the plan refuses the root and the stage
         # could never be retried. The plan keeps only the tasks it finds complete.

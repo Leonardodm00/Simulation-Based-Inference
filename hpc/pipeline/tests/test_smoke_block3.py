@@ -304,7 +304,7 @@ def test_contract():
 
 def test_determinism():
     """A start on a root that already holds every task complete (the case of a
-    --retry after the detections were written; D-298, davinci 2026-12-17: the
+    --retry after the detections were written; D-299, davinci 2026-12-17: the
     plan refused such a root and the stage could not be retried): the plan
     resumes, no test task is submitted, the gate runs alone."""
     s = Standin(keep=("real_extraction", "label_freeze"))
