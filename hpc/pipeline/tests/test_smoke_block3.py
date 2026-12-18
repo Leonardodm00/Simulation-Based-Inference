@@ -303,14 +303,19 @@ def test_contract():
 
 
 def test_determinism():
-    """One task: after the test task the array is empty and the gate runs alone."""
+    """A start on a root that already holds every task complete (the case of a
+    --retry after the detections were written; D-298, davinci 2026-12-17: the
+    plan refused such a root and the stage could not be retried): the plan
+    resumes, no test task is submitted, the gate runs alone."""
     s = Standin(keep=("real_extraction", "label_freeze"))
     try:
         rc, out = s.run([], timeout=600, STUB_ONE_TASK="1")
         assert rc == 0 and "PIPELINE DONE" in out, out
-        assert "sim_redetection: every task complete after the test task; the gate alone" in out, out
+        assert "already holds detections; the plan resumes" in out, out
+        assert "sim_redetection: every task already complete; no test task" in out, out
+        assert "every task complete after the plan (no test task ran); the gate alone" in out, out
         assert "sim_redetection: wrote" in out, out
-        assert s.n_submitted() == 2, s.n_submitted()      # the test task and the gate
+        assert s.n_submitted() == 1, s.n_submitted()      # the gate alone
     finally:
         s.close()
 

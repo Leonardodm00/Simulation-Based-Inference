@@ -324,6 +324,19 @@ class SimRedetectionStage(_InputBase):
         sub["phase"] = "failed"
         return "finished"
 
+    def _resume_kw(self, cfg, pbs=None):
+        """{"RESUME": 1} when sim.out_root already holds something (the
+        launcher then plans with --resume), else {}."""
+        root = cfg.data["sim"]["out_root"]
+        try:
+            held = os.path.isdir(root) and bool(os.listdir(root))
+        except OSError:
+            held = False
+        if held and pbs is not None:
+            pbs.log("sim_redetection: %s already holds detections; the plan resumes "
+                    "(complete tasks kept, the rest run again)" % root)
+        return {"RESUME": 1} if held else {}
+
     def _gate_cores(self, cfg, sub):
         """The gate's cores from its job script's header, or None with the
         stage failed (in the poll too: the stage, not the sequencer, stops)."""
@@ -348,7 +361,11 @@ class SimRedetectionStage(_InputBase):
         if not pbs.fits(int(d["sim"]["ncpus"])):
             raise Deferred("the re-detection test task asks %d cores; %s free"
                            % (int(d["sim"]["ncpus"]), pbs.free()))
-        rc, text = self._launch(cfg, "plan")
+        # [2026-12-17, D-298] a stage started again (--retry) on a root that
+        # already holds this stage's detections plans with RESUME=1, as its own
+        # rerun rounds do: without it the plan refuses the root and the stage
+        # could never be retried. The plan keeps only the tasks it finds complete.
+        rc, text = self._launch(cfg, "plan", **self._resume_kw(cfg, pbs))
         if rc != 0:
             sub["fail"] = "the re-detection plan was refused (exit %d): %s" % (rc, self._refusal(text))
             sub["phase"] = "failed"
@@ -371,7 +388,15 @@ class SimRedetectionStage(_InputBase):
                         "resources.max_cores, D-099)" % (ncpus, pbs.free()))
             sub["phase"] = "test_waiting"
             return
-        rc, text = self._launch(cfg, "test", WALLTIME=d["sim"]["test_walltime"], TEST_INDEX=0)
+        rc, text = self._launch(cfg, "test", WALLTIME=d["sim"]["test_walltime"], TEST_INDEX=0,
+                                **self._resume_kw(cfg))
+        if rc != 0 and "tasks.tsv is empty" in text:
+            # nothing left to detect (a retry after every task completed): no
+            # test task; the array's path finds the same and runs the gate alone
+            pbs.log("sim_redetection: every task already complete; no test task")
+            sub["round"] = int(sub.get("round", 0))
+            self._start_array(cfg, st, pbs)
+            return
         jobs = dict(_JOB_LINE.findall(text))
         if rc != 0 or "job" not in jobs:
             self._failed(sub, "the test task could not be submitted (exit %d): %s" % (rc, self._refusal(text)))
@@ -412,7 +437,8 @@ class SimRedetectionStage(_InputBase):
         if rc != 0 and "tasks.tsv is empty" in text:
             r0 = int(sub.get("round", 0))
             pbs.log("sim_redetection: every task complete after %s; the gate alone"
-                    % ("the test task" if r0 == 0 else "round %d" % (r0 - 1)))
+                    % (("the test task" if sub.get("test_job") else "the plan (no test task ran)")
+                       if r0 == 0 else "round %d" % (r0 - 1)))
             alone = True
             rc, text = self._launch(cfg, "gate", RESUME=1)
         jobs = dict(_JOB_LINE.findall(text))
