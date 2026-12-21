@@ -33,6 +33,11 @@ Checks
                              folder: only the project's folder changes
     test_t82h_cache          test_smoke_tool_cache.py's added check (default_root with a
                              project); that suite's other checks are run by that suite
+    test_t82i_node           a node's records (subject "node:<id>", layout "posteriors"):
+                             their place, write / read / digest / state / entries; malformed
+                             ids refused; load_folder accepts one whose model and draws are
+                             the project's (the folder's own draws loaded first), refuses the
+                             others with the exact line (block 84a)
 
 Run
     PYTHONDONTWRITEBYTECODE=1 python3 sbitool/tests/test_smoke_tool_results.py [check ...]
@@ -635,6 +640,143 @@ def test_t82h_cache():
     tc.test_t82h_project_root()
 
 
+NODE = "node:0123456789abcdef"
+
+
+def test_t82i_node():
+    from sbitool import results
+    content = b"\x0a\x0b" * 40
+    top, prj, rec = _setup("t82i", content)
+    nid = NODE[len(results.NODE_PREFIX):]
+    ndir = os.path.join(prj.folder, "results", "nodes", nid)
+    assert results.record_dir(prj, "posteriors", NODE) == ndir
+    assert not os.path.exists(ndir), "record_dir created the folder"
+    # write, read, read_record, digest: as a recording's
+    rng = np.random.default_rng(SEED + 9)
+    arrs = _arrays(rng)
+    jp = results.write(prj, "posteriors", NODE, "node", arrs, {"n_used": 3}, {"k": 1}, {}, {},
+                       "local", _timing())
+    assert jp == os.path.join(ndir, "node.json"), jp
+    r = results.read(prj, "posteriors", NODE, "node")
+    assert r["subject"] == NODE and json.load(open(jp))["subject"] == NODE
+    assert all(_bitwise_equal(arrs[n], r["arrays"][n]) for n in arrs)
+    assert results.read_record(prj, "posteriors", NODE, "node")["digest"] == r["digest"] == \
+        results.digest(prj, "posteriors", NODE, "node") == results.digest_file(jp)
+    # state: a needed step is the same node's, or the model's; an input's change
+    _put(prj, "diagnostics", "sbc", {}, subject=None)
+    needs = [("posteriors", "node"), ("diagnostics", "sbc")]
+    name = "draws:" + "a" * 12
+    _put(prj, "posteriors", "sample", {"c": 10}, needs, subject=NODE, inputs={name: "b" * 64})
+
+    def st(inputs_now):
+        return results.state(prj, "posteriors", NODE, "sample", {"c": 10}, inputs_now, needs)
+    assert st({name: "b" * 64}) == {"state": "done", "reasons": []}, st({name: "b" * 64})
+    assert st({name: "c" * 64})["reasons"] == [name + ": the input changed"]
+    _put(prj, "posteriors", "node", {"k": 1}, subject=NODE, i=3)
+    assert st({})["reasons"] == ["posteriors:node ran again after it"], st({})
+    # another node and a recording have none of these records
+    assert results.read(prj, "posteriors", "node:" + "f" * 16, "node") is None
+    assert results.read(prj, "posteriors", SUBJ, "node") is None
+    # listing: the recordings' records of the layout, then the nodes'; the parts' folder and a
+    # folder that is no node's are not records
+    _put(prj, "posteriors", "draws", {})
+    for d in (os.path.join(ndir, "parts", "sample-" + "0" * 16),
+              os.path.join(prj.folder, "results", "nodes", "NOT_A_NODE")):
+        os.makedirs(d)
+        with open(os.path.join(d, "x.json"), "w") as f:
+            f.write("{}")
+    es = results.entries(prj, "posteriors")
+    assert [(e["subject"], e["step"], e["valid"]) for e in es] == \
+        [(SUBJ, "draws", True), (NODE, "node", True), (NODE, "sample", True)], es
+    assert [e["subject"] for e in results.entries(prj, "embeddings")] == []
+    assert len(results.entries(prj)) == 4
+    # refusals: another layout, a malformed id
+    for lay in ("processing", "dynamics", "embeddings"):
+        _refused(lambda: results.record_dir(prj, lay, NODE), "Subject", "<label>/<name>")
+    _refused(lambda: results.record_dir(prj, "diagnostics", NODE), "per model")
+    for bad in ("node:", "node:" + "0" * 15, "node:" + "0" * 17, "node:" + "A" * 16,
+                "node:" + "g" * 16, NODE + "\n", "node:well:batch1"):
+        _refused(lambda: results.record_dir(prj, "posteriors", bad), "node:<id>")
+    _refused(lambda: results.record_dir(prj, "posteriors", nid), "<label>/<name>")
+
+    # load_folder: a node of two recordings computed elsewhere
+    top, prj, rec = _setup("t82i_p", content)
+    prj2_data = os.path.join(top, "data")
+    recB = _recording(prj2_data, "well_B1", b"other well")
+    model = os.path.join(top, "m.sbibundle")
+    with open(model, "wb") as f:
+        f.write(b"model")
+    prj.model = model
+    mdg = results.digest_file(model)
+    src = {"well_A1": results.digest_source(prj, rec), "well_B1": results.digest_source(prj, recB)}
+
+    def folder(tag, draws=("well_A1", "well_B1"), model_digest=mdg, inputs=None):
+        """A job's folder: the draws of `draws` and one node of both wells."""
+        out = FakeProject(_tmpdir(tag), "out")
+        ins = {} if model_digest is None else {"model": model_digest}
+        for i, (nm, sd) in enumerate(sorted(src.items())):
+            tmp = out if nm in draws else FakeProject(_tmpdir(tag + "_x"), "x")
+            results.write(tmp, "posteriors", "batch1/" + nm, "draws",
+                          {"draws": np.full((4, 2), float(i))}, {}, {}, {"source": sd}, {},
+                          "hpc", _timing())
+            rr = results.read_record(tmp, "posteriors", "batch1/" + nm, "draws")
+            ins["draws:" + sd[:12]] = rr["outputs"]["npz_sha256"]
+        if inputs is not None:
+            ins = inputs(ins)
+        nd = results.record_dir(out, "posteriors", NODE)
+        os.makedirs(nd)
+        with open(os.path.join(nd, "note.txt"), "w") as f:
+            f.write("x")
+        results.write(out, "posteriors", NODE, "node", {"best_u": np.arange(2.0)}, {}, {}, ins,
+                      {}, "hpc", _timing(), files=["note.txt"])
+        return out
+
+    def refused(out, line, *words):
+        n0 = _snapshot(results.record_dir(prj, "posteriors", NODE))
+        res = results.load_folder(prj, out.folder)
+        assert [e for e in res["loaded"] if e["subject"] == NODE] == [], res
+        assert len(res["refused"]) == 1 and res["refused"][0]["line"] == line, res
+        assert all(w in res["refused"][0]["what"] for w in words), res
+        assert res["refused"][0]["path"].endswith(os.path.join("nodes", nid, "node.json"))
+        assert _snapshot(results.record_dir(prj, "posteriors", NODE)) == n0
+        return res
+
+    nameA, nameB = ("draws:" + src[w][:12] for w in ("well_A1", "well_B1"))
+    other = "computed on other windows"
+    # well B's draws neither in the folder nor in the project
+    res = refused(folder("t82i_a", draws=("well_A1",)), other, nameB)
+    assert [e["subject"] for e in res["loaded"]] == ["batch1/well_A1"], res
+    # both draws in the folder: loaded first, then the node
+    out = folder("t82i_b")
+    before = _snapshot(out.folder)
+    res = results.load_folder(prj, out.folder)
+    assert res["refused"] == [] and [(e["subject"], e["replaced"]) for e in res["loaded"]] == \
+        [("batch1/well_A1", True), ("batch1/well_B1", False), (NODE, False)], res
+    got = results.read(prj, "posteriors", NODE, "node")
+    assert _bitwise_equal(got["arrays"]["best_u"], np.arange(2.0)) and got["route"] == "hpc"
+    assert os.path.isfile(os.path.join(results.record_dir(prj, "posteriors", NODE), "note.txt"))
+    assert _snapshot(out.folder) == before, "the copied folder was changed"
+    # the draws only in the project: the node alone is accepted
+    out = folder("t82i_c", draws=())
+    res = results.load_folder(prj, out.folder)
+    assert res["refused"] == [] and [(e["subject"], e["replaced"]) for e in res["loaded"]] == \
+        [(NODE, True)], res
+    # one draws digest that is not the project's; the right npz under another recording's digits;
+    # a draws input whose name is not 12 hex digits
+    refused(folder("t82i_d", (), inputs=lambda d: dict(d, **{nameB: "e" * 64})), other, nameB)
+    refused(folder("t82i_e", (), inputs=lambda d: dict(d, **{nameA: d[nameB]})), other, nameA)
+    refused(folder("t82i_f", (), inputs=lambda d: dict(d, **{"draws:": d[nameA]})), other)
+    # another model; no model digest
+    refused(folder("t82i_g", (), model_digest="f" * 64), "computed with another model")
+    refused(folder("t82i_h", (), model_digest=None), "no model digest")
+    # a recording that changed since: its digits are no longer a recording's of the project
+    with open(recB, "ab") as f:
+        f.write(b"!")
+    refused(folder("t82i_i", ()), other, nameB)
+    print("[T82i] node records under results/nodes/<id>/; a node of two recordings loaded after "
+          "its draws; 7 folders refused")
+
+
 CHECKS = [("test_t82a_roundtrip", test_t82a_roundtrip),
           ("test_t82b_chain", test_t82b_chain),
           ("test_t82c_rerun", test_t82c_rerun),
@@ -642,7 +784,8 @@ CHECKS = [("test_t82a_roundtrip", test_t82a_roundtrip),
           ("test_t82e_load_folder", test_t82e_load_folder),
           ("test_t82f_damaged", test_t82f_damaged),
           ("test_t82g_nothing_outside", test_t82g_nothing_outside),
-          ("test_t82h_cache", test_t82h_cache)]
+          ("test_t82h_cache", test_t82h_cache),
+          ("test_t82i_node", test_t82i_node)]
 
 
 def main():

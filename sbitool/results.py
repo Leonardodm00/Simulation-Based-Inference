@@ -1,5 +1,6 @@
 """Block 82: result records, staleness, the store inside the project
-(specs/SPEC.md block 82; D-207, D-242 (4), D-280 Q13 (a), Q14 (a), Q15 (a)).
+(specs/SPEC.md block 82; D-207, D-242 (4), D-280 Q13 (a), Q14 (a), Q15 (a));
+the records of a node (block 84a: "Blocks 84, 85, 89, section 0", 0.2 (a)).
 
 A step's result is a pair of FILES in its record folder `<dir>`:
 
@@ -17,12 +18,16 @@ obtained through the project's `path_for` (block 80):
 
     processing, dynamics     <project>/analysis/<label>/<name>/<layout>/
     posteriors, embeddings   <project>/results/<layout>/<label>/<name>/
+    posteriors of a node     <project>/results/nodes/<id>/
     diagnostics              <project>/results/diagnostics/model/
 
 with the subject "<label>/<name>" (a recording's identity, D-242 (2)); the
 label always sits at one of block 80's label positions, so that renaming a
-source keeps its records reachable. A record's subject is taken from its PATH
-when read.
+source keeps its records reachable. A NODE is a set of windows, of one or of
+several recordings; its subject is "node:<id>", <id> its 16 lowercase
+hexadecimal digits (block 89 computes them from the windows, so that they do
+not change with a label), accepted by the layout "posteriors" only. A
+record's subject is taken from its PATH when read.
 
 Notation used below
     record      the JSON object of <step>.json (keys in RECORD_KEYS)
@@ -73,6 +78,14 @@ ANALYSIS_LAYOUTS = ("processing", "dynamics")
 # the layouts whose records live per recording under results/<layout>/<label>/<name>/
 RESULTS_LAYOUTS = ("posteriors", "embeddings")
 MODEL_LAYOUTS = ("diagnostics",)
+# the layouts that also hold records of a node, subject "node:<id>", under results/nodes/<id>/
+NODE_LAYOUTS = ("posteriors",)
+NODE_PREFIX = "node:"
+NODES_FOLDER = "nodes"
+# a node record's input "draws:<first 12 hex digits of a recording's source digest>" is the
+# npz sha256 of that recording's record of this (layout, step)
+DRAWS_PREFIX = "draws:"
+DRAWS_RECORD = ("posteriors", "draws")
 
 RECORD_KEYS = ("schema", "layout", "subject", "step", "params", "inputs", "needs", "route",
                "timing", "software", "summary", "outputs")
@@ -88,6 +101,8 @@ HASH_CHUNK_BYTES = 1 << 20
 SHORT_HEX = 12                             # digits of a digest quoted in a refusal
 
 _HEX_RE = re.compile(r"[0-9a-f]{64}")
+_NODE_ID_RE = re.compile(r"[0-9a-f]{16}")
+_DRAWS_INPUT_RE = re.compile(re.escape(DRAWS_PREFIX) + r"([0-9a-f]{12})")
 _UTC_RE = re.compile(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z")
 # Custom: a step's name is a single file name usable in "<layout>:<step>" (no ":")
 _STEP_RE = re.compile(r"[A-Za-z0-9_][A-Za-z0-9_-]*")
@@ -137,7 +152,24 @@ def _split_subject(subject):
             key="subject")
 
 
+def _node_id(layout, subject):
+    """The <id> of a node's subject "node:<id>" in a layout of NODE_LAYOUTS;
+    None when the subject is not of that form (no "node:" at its start, or a
+    "/" in it: a recording's); refused when <id> is not 16 lowercase
+    hexadecimal digits."""
+    if layout not in NODE_LAYOUTS or not isinstance(subject, str) \
+            or not subject.startswith(NODE_PREFIX) or "/" in subject:
+        return None
+    nid = subject[len(NODE_PREFIX):]
+    if _NODE_ID_RE.fullmatch(nid) is None:
+        _refuse("Subject: %r is not \"node:<id>\"" % (subject,),
+                "a node's id is 16 lowercase hexadecimal digits", key="subject")
+    return nid
+
+
 def _check_subject(layout, subject):
+    """None (per model), (NODES_FOLDER, id) (a node) or (label, name);
+    ResultsRefused for a subject the layout does not take."""
     if layout in MODEL_LAYOUTS:
         if subject is not None:
             _refuse("Subject: %s records are per model" % layout,
@@ -148,7 +180,8 @@ def _check_subject(layout, subject):
         _refuse("Subject: %s records are per recording" % layout,
                 "the subject of a %s record is \"<label>/<name>\", got None" % layout,
                 key="subject")
-    return _split_subject(subject)
+    nid = _node_id(layout, subject)
+    return (NODES_FOLDER, nid) if nid is not None else _split_subject(subject)
 
 
 def _check_hex(value, where):
@@ -227,6 +260,8 @@ def _dir_parts(layout, subject):
     """(folder, parts) of a record folder: project.path_for(folder, *parts)."""
     _check_layout(layout)
     ln = _check_subject(layout, subject)
+    if _node_id(layout, subject) is not None:
+        return "results", ln
     if layout in ANALYSIS_LAYOUTS:
         return "analysis", (ln[0], ln[1], layout)
     if layout in RESULTS_LAYOUTS:
@@ -249,7 +284,8 @@ def _file(project, layout, subject, step, ext, parents=False):
 
 def _iter_record_files(root_analysis, root_results, layout=None):
     """(layout, subject, step, json path) for every *.json at a record's place
-    under the two roots (an existing project's or a copied folder's)."""
+    under the two roots (an existing project's or a copied folder's). The
+    records of nodes come after every recording's record of their layout."""
     out = []
 
     def listdir(p):
@@ -280,6 +316,11 @@ def _iter_record_files(root_analysis, root_results, layout=None):
                     d = os.path.join(root_results, lay, label, name)
                     if os.path.isdir(d):
                         steps(d, lay, "%s/%s" % (label, name))
+            if lay in NODE_LAYOUTS:
+                for nid in listdir(os.path.join(root_results, NODES_FOLDER)):
+                    d = os.path.join(root_results, NODES_FOLDER, nid)
+                    if _NODE_ID_RE.fullmatch(nid) is not None and os.path.isdir(d):
+                        steps(d, lay, NODE_PREFIX + nid)
         else:
             d = os.path.join(root_results, lay, MODEL_SUBJECT)
             if os.path.isdir(d):
@@ -403,13 +444,16 @@ def write(project, layout, subject, step, arrays, summary, params, inputs, needs
           timing, software=None, files=()):
     """Writes the record of one step; returns the JSON's absolute path.
 
+    subject  "<label>/<name>"; "node:<id>" (layout "posteriors"); None
+             (layout "diagnostics")
     arrays   {name: numpy.ndarray} (block 58's rules; no object dtype, none
              above cache.MAX_ARRAY_BYTES) or {} / None (no npz)
     summary  plain JSON object: small values the pages read
     params   {key: plain JSON value}: the step's configuration AS AT ITS START,
              normalised by the engine (FIXED keys not recorded)
     inputs   {name: sha256 hex}: "source", "model", "sim:<label>" or the
-             engine's own names
+             engine's own names; a node's "draws:<12 hex>" (DRAWS_PREFIX) is
+             checked by load_folder
     needs    {"<layout>:<step>": sha256 hex of that record's JSON file as it
              was when this step started}
     route    "local" | "hpc"
@@ -770,7 +814,13 @@ def load_folder(project, path):
     recordings source of this project and the recording named there listed;
     inputs["source"] equal to `digest_source` of the project's recording of
     that subject; inputs["model"], when present, equal to the digest of the
-    project's current model file. Accepted records are COPIED (npz, further
+    project's current model file. A NODE's record has no recording of its own:
+    inputs["model"] must be there and equal the project's, and every input
+    "draws:<12 hex>" must equal the npz sha256 of the posteriors record
+    "draws" of a recording of the project whose `digest_source` starts with
+    those 12 digits (as the project stands once the folder's recording
+    records, loaded first, are in it); else the line is "computed on other
+    windows". Accepted records are COPIED (npz, further
     files, then the JSON, each atomically; an older JSON there removed first)
     to their place in the project; `path` is not changed.
 
@@ -791,11 +841,33 @@ def load_folder(project, path):
     for e in project.recordings():
         recs[e["subject"]] = e["path"]
     src_digests = {}
+    draws_sha = {}                 # subject -> npz sha256 of its draws record, filled once
     loaded, refused = [], []
     title = "Load results"
 
     def refuse(p, line, what):
         refused.append({"path": p, "name": title, "line": line, "what": what})
+
+    def source_digest(subject):
+        if subject not in src_digests:
+            src_digests[subject] = digest_source(project, recs[subject])
+        return src_digests[subject]
+
+    def other_windows(inputs):
+        """The first "draws:" input no recording's draws record answers for, or None."""
+        names = sorted(n for n in inputs if n.startswith(DRAWS_PREFIX))
+        if names and not draws_sha:
+            for s in recs:
+                r = read_record(project, DRAWS_RECORD[0], s, DRAWS_RECORD[1])
+                draws_sha[s] = None if r is None else r["outputs"]["npz_sha256"]
+        for n in names:
+            m = _DRAWS_INPUT_RE.fullmatch(n)
+            # the npz compared first: only a recording that can answer is hashed
+            if m is None or inputs[n] is None or not any(
+                    sha == inputs[n] and source_digest(s).startswith(m.group(1))
+                    for s, sha in draws_sha.items()):
+                return n
+        return None
 
     # every *.json at a record's place; a JSON elsewhere in the folder is not a record's
     for lay, subj, st, p in _iter_record_files(os.path.join(root, "analysis"),
@@ -818,7 +890,8 @@ def load_folder(project, path):
         if missing:
             refuse(p, "a damaged record", "its files %s are missing" % missing)
             continue
-        if subj is not None:
+        is_node = _node_id(lay, subj) is not None
+        if subj is not None and not is_node:
             label, name = subj.split("/")
             if label not in labels:
                 refuse(p, "an unknown label",
@@ -832,13 +905,14 @@ def load_folder(project, path):
             if got is None:
                 refuse(p, "no source digest", "the record does not name its recording's digest")
                 continue
-            if subj not in src_digests:
-                src_digests[subj] = digest_source(project, recs[subj])
-            if got != src_digests[subj]:
+            if got != source_digest(subj):
                 refuse(p, "computed on another recording",
                        "its source digest %s is not the project's %s"
                        % (got[:SHORT_HEX], src_digests[subj][:SHORT_HEX]))
                 continue
+        if is_node and "model" not in rec["inputs"]:
+            refuse(p, "no model digest", "the record does not name its model's digest")
+            continue
         if "model" in rec["inputs"]:
             if model_digest[0] is None:
                 if model_path is None or not os.path.isfile(model_path):
@@ -851,6 +925,11 @@ def load_folder(project, path):
                        "its model digest %s is not the project's %s"
                        % (rec["inputs"]["model"][:SHORT_HEX], model_digest[0][:SHORT_HEX]))
                 continue
+        bad = other_windows(rec["inputs"]) if is_node else None
+        if bad is not None:
+            refuse(p, "computed on other windows",
+                   "its input %s is not the posterior draws of a recording of this project" % bad)
+            continue
         # accepted: copy npz and further files, then the JSON
         jdst = _file(project, lay, subj, st, ".json", parents=True)
         ddst = os.path.dirname(jdst)
