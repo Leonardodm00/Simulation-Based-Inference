@@ -1,0 +1,50 @@
+{
+ "_comment": "DUP15 DIV 35 (D-302, D-303): the bank of the recordings, built by the window test's tool with the data set's names given (amendment 8 of specs/LINDDUP_WINDOW_TEST.md, D-304). One variant, N: D-264's regions (9 electrodes within 3 grid steps of a seed, rates closest to its; at most 3 per well), each electrode normalised (D-262), 180 s windows. '<checkout>' is the SBI checkout the code runs from.",
+ "base_pipeline_config": "<checkout>/hpc/pipeline/projects/dup15div35/dup15div35_base.json",
+ "base_look_config": "<checkout>/hpc/pipeline/projects/dup15div35/dup15div35_look.json",
+ "eval_config": "<checkout>/hpc/pipeline/projects/dup15div35/dup15div35_rec_eval.json",
+ "_eval_sim_npz": "Read by wt_compare.py only (not run for this data set).",
+ "eval_sim_npz": "/davinci-1/home/ldellamea/runs/dup15div35/evaluation_rec/samples/A1_A1_sim.npz",
+ "baseline_look_root": "/davinci-1/home/ldellamea/runs/dup15div35/regions/looks/N",
+ "raw_root": "/davinci-1/home/ldellamea/DUP15Div35/Dup15 Div35",
+ "recordings_map": "<checkout>/hpc/pipeline/projects/dup15div35/dup15div35_recordings_map.csv",
+ "_manifest_sha256_prefix": "'*': the cohort is extracted for the first time; its digest is written to bank_report.json.",
+ "manifest_sha256_prefix": "*",
+ "_dataset_tag": "The ensemble's project (the view's banks are <tag>_real and <tag>_sim, its file <tag>.json).",
+ "dataset_tag": "linddupn",
+ "recordings_map_root": "extracted_dup15div35",
+ "out_root": "/davinci-1/home/ldellamea/runs/dup15div35/regions",
+ "n_patches": 3,
+ "patch_side": 3,
+ "region_rule": "near_similar",
+ "region_reach": 3,
+ "variants": {
+  "N": {
+   "pool": "N",
+   "scale": 1.0
+  }
+ },
+ "look_variants": [
+  "N"
+ ],
+ "_look_n_shards": "5 sampling jobs of 48 cores (21 wells).",
+ "look_n_shards": 5,
+ "readable_axes": [
+  "Sigma",
+  "tauA",
+  "Omega_d",
+  "g_ampa",
+  "g_nmda",
+  "delta_gA"
+ ],
+ "_control_cls": "Required by the loader; read by wt_compare.py only. There is no control class in this data set.",
+ "control_cls": 0,
+ "jobs": {
+  "bank": {
+   "queue": "intel",
+   "ncpus": 48,
+   "mem": "96gb",
+   "walltime": "06:00:00"
+  }
+ }
+}

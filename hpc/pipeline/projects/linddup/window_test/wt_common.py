@@ -129,6 +129,12 @@ _STR = ("base_pipeline_config", "base_look_config", "eval_config", "eval_sim_npz
         "baseline_look_root", "raw_root", "recordings_map", "manifest_sha256_prefix", "out_root")
 _INT = ("n_patches", "patch_side", "look_n_shards", "control_cls")
 POOLS = ("R", "E", "N")
+# [amendment 8, D-304] LindDUP's names, the defaults of dataset_tag and
+# recordings_map_root; MANIFEST_ANY as manifest_sha256_prefix pins no manifest
+# (a cohort extracted for the first time: its digest is recorded in the report)
+DEFAULT_DATASET_TAG = "linddup"
+DEFAULT_MAP_ROOT = "extracted_v2"
+MANIFEST_ANY = "*"
 # [amendment 3, D-262] the sidecar's scale_convention of each pooling; N's is
 # Sbi-extractor's Block 13 string, so the retraining's two banks name one pooling
 SCALE_CONVENTIONS = {"R": "per_electrode_mean", "E": "per_electrode_equalised",
@@ -163,6 +169,15 @@ def load(path):
     if isinstance(d["region_reach"], bool) or not isinstance(d["region_reach"], int) \
             or d["region_reach"] < 1:
         raise WtRefuse("%s: region_reach must be an integer >= 1" % path)
+    # [amendment 8, D-304] the data set's names, so that another cohort can be
+    # built with this tool: the tag of the bank folders and of the project file
+    # the looks run on (<tag>_real, <tag>_sim, <tag>.json), and the first path
+    # component of the recordings map's extracted_path keys. Absent: LindDUP's.
+    d.setdefault("dataset_tag", DEFAULT_DATASET_TAG)
+    d.setdefault("recordings_map_root", DEFAULT_MAP_ROOT)
+    for k in ("dataset_tag", "recordings_map_root"):
+        if not isinstance(d[k], str) or not d[k] or not d[k].replace("_", "").isalnum():
+            raise WtRefuse("%s: %s must be a name of letters, digits and _ only" % (path, k))
     if not os.path.isabs(d["recordings_map"]):
         d["recordings_map"] = os.path.join(HERE, d["recordings_map"])
     v = d.get("variants")
@@ -235,10 +250,11 @@ def variant_paths(wt, v):
     configs and its look's out_root."""
     p = out_paths(wt)
     root = os.path.join(p["banks"], v)
+    tag = wt.get("dataset_tag", DEFAULT_DATASET_TAG)
     return {"banks_root": root,
-            "real_shard": os.path.join(root, "linddup_real", "shard_0000.npz"),
-            "sim_link": os.path.join(root, "linddup_sim"),
-            "pipeline_config": os.path.join(p["configs"], v, "linddup.json"),
+            "real_shard": os.path.join(root, tag + "_real", "shard_0000.npz"),
+            "sim_link": os.path.join(root, tag + "_sim"),
+            "pipeline_config": os.path.join(p["configs"], v, tag + ".json"),
             "look_config": os.path.join(p["configs"], v, "look_config.json"),
             "look_root": os.path.join(p["looks"], v)}
 

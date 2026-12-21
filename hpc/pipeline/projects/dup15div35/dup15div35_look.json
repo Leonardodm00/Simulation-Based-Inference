@@ -1,0 +1,76 @@
+{
+ "_comment": "The first look's SAMPLES of linddupn's ensemble on the DUP15 DIV 35 recordings (D-302, D-303): submit_look.py --samples-only (no control class, so no finish job); the posterior checks read the samples. wt_bank.py writes the copy that is run (configs/N/look_config.json: out_root = <regions out_root>/looks/N).",
+ "_ensemble": "The finalist's best fit of search A1, arm A1, in the recorded view of linddup.json (M = 10).",
+ "ensemble": "A1:A1",
+ "_bank": "null: the ensemble's only real bank.",
+ "bank": null,
+ "out_root": "/davinci-1/home/ldellamea/runs/dup15div35/regions/looks/N",
+ "seed": 5252,
+ "_n_post": "Draws per window, 100 per member (as D-251's evaluation).",
+ "n_post": 1000,
+ "batch_rows": 64,
+ "_candidates_per_window": "K: the draws of each window with the highest mixture density that become candidates of its well's joint MAP (E2-E3).",
+ "candidates_per_window": 100,
+ "oracle_rows": 256,
+ "_oracle_tol": "Nats: D-253 (0.002, then 0.01, refused on float32 roundoff in D-251's evaluation: 0.00302 and 0.0102 nats, means about 1.3e-05), so 0.1.",
+ "oracle_tol": 0.1,
+ "sim_ref_max_rows": 1000,
+ "sim_ref_rows_per_network": 3,
+ "_n_shards": "Sampling jobs of 48 cores each (5 x 48 = 240 cores; the user's cap 250, 2026-12-04).",
+ "n_shards": 5,
+ "ann": {
+  "campaign_root": "/davinci-1/home/ldellamea/ANN/Astro-Neuron-Network/hpc/Phenomenological_finalv1/LindaColloDUP/campaign_lcdup15_rho1300_neur_n01",
+  "n_iter_files": 24
+ },
+ "_hier": "D-302 (4): region -> well; no level above the well. Not run by --samples-only.",
+ "hier": {
+  "levels": [
+   {
+    "name": "region",
+    "by": [
+     "well",
+     "subregion"
+    ]
+   },
+   {
+    "name": "well",
+    "by": [
+     "well"
+    ]
+   }
+  ],
+  "candidates_per_window": 20,
+  "exclude_flagged": true,
+  "eval_sim_npz": "/davinci-1/home/ldellamea/runs/dup15div35/evaluation_rec/samples/A1_A1_sim.npz",
+  "replay_levels": [
+   "region",
+   "well"
+  ],
+  "replay_seeds": 1,
+  "jobs": {
+   "terms": {
+    "ncpus": 48,
+    "mem": "96gb",
+    "walltime": "12:00:00"
+   },
+   "finish": {
+    "ncpus": 4,
+    "mem": "32gb",
+    "walltime": "02:00:00"
+   }
+  }
+ },
+ "jobs": {
+  "queue": "intel",
+  "sample": {
+   "ncpus": 48,
+   "mem": "96gb",
+   "walltime": "06:00:00"
+  },
+  "finish": {
+   "ncpus": 4,
+   "mem": "32gb",
+   "walltime": "02:00:00"
+  }
+ }
+}

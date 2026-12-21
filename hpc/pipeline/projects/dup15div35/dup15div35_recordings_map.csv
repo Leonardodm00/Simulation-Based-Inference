@@ -1,0 +1,22 @@
+well_id,condition,batch,plate,well,n_electrode_files,raw_path_new,extracted_path,note
+1481-A2,plate1481,Batch2,1481,A2,1040,Batch2/1481/ptrain_A2,extracted_dup15div35/plate1481/Batch2_1481/ptrain_A2,partial download (D-302)
+1481-A3,plate1481,Batch2,1481,A3,2301,Batch2/1481/ptrain_A3,extracted_dup15div35/plate1481/Batch2_1481/ptrain_A3,
+1481-B1,plate1481,Batch2,1481,B1,2301,Batch2/1481/ptrain_B1,extracted_dup15div35/plate1481/Batch2_1481/ptrain_B1,
+1481-B2,plate1481,Batch2,1481,B2,2300,Batch2/1481/ptrain_B2,extracted_dup15div35/plate1481/Batch2_1481/ptrain_B2,
+1481-B3,plate1481,Batch2,1481,B3,2296,Batch2/1481/ptrain_B3,extracted_dup15div35/plate1481/Batch2_1481/ptrain_B3,
+2181-A1,plate2181,Batch2,2181,A1,1543,Batch2/2181/ptrain_A1,extracted_dup15div35/plate2181/Batch2_2181/ptrain_A1,partial download (D-302)
+2181-A2,plate2181,Batch2,2181,A2,2053,Batch2/2181/ptrain_A2,extracted_dup15div35/plate2181/Batch2_2181/ptrain_A2,partial download (D-302)
+2181-A3,plate2181,Batch2,2181,A3,2301,Batch2/2181/ptrain_A3,extracted_dup15div35/plate2181/Batch2_2181/ptrain_A3,
+2181-B1,plate2181,Batch2,2181,B1,2301,Batch2/2181/ptrain_B1,extracted_dup15div35/plate2181/Batch2_2181/ptrain_B1,
+2013-A1,plate2013,Batch3,2013,A1,2300,Batch3/2013/ptrain_A1,extracted_dup15div35/plate2013/Batch3_2013/ptrain_A1,
+2013-A2,plate2013,Batch3,2013,A2,2294,Batch3/2013/ptrain_A2,extracted_dup15div35/plate2013/Batch3_2013/ptrain_A2,
+2013-A3,plate2013,Batch3,2013,A3,2292,Batch3/2013/ptrain_A3,extracted_dup15div35/plate2013/Batch3_2013/ptrain_A3,
+2013-B1,plate2013,Batch3,2013,B1,2291,Batch3/2013/ptrain_B1,extracted_dup15div35/plate2013/Batch3_2013/ptrain_B1,
+2013-B2,plate2013,Batch3,2013,B2,2292,Batch3/2013/ptrain_B2,extracted_dup15div35/plate2013/Batch3_2013/ptrain_B2,
+2013-B3,plate2013,Batch3,2013,B3,2289,Batch3/2013/ptrain_B3,extracted_dup15div35/plate2013/Batch3_2013/ptrain_B3,
+2816-A1,plate2816,Batch3,2816,A1,2296,Batch3/2816/ptrain_A1,extracted_dup15div35/plate2816/Batch3_2816/ptrain_A1,
+2816-A2,plate2816,Batch3,2816,A2,2299,Batch3/2816/ptrain_A2,extracted_dup15div35/plate2816/Batch3_2816/ptrain_A2,
+2816-A3,plate2816,Batch3,2816,A3,2295,Batch3/2816/ptrain_A3,extracted_dup15div35/plate2816/Batch3_2816/ptrain_A3,
+2816-B1,plate2816,Batch3,2816,B1,2298,Batch3/2816/ptrain_B1,extracted_dup15div35/plate2816/Batch3_2816/ptrain_B1,
+2816-B2,plate2816,Batch3,2816,B2,2296,Batch3/2816/ptrain_B2,extracted_dup15div35/plate2816/Batch3_2816/ptrain_B2,
+2816-B3,plate2816,Batch3,2816,B3,2292,Batch3/2816/ptrain_B3,extracted_dup15div35/plate2816/Batch3_2816/ptrain_B3,

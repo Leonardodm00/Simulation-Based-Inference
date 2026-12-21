@@ -177,6 +177,47 @@ def test_submit_fake_qsub():
     assert sub["sample_jobs"] == ["1001.pbsserver", "1002.pbsserver"], sub
 
 
+def test_samples_only():
+    """[D-304] --samples-only: the sampling jobs alone, no finish, no control class."""
+    F = _fixture()
+    d = _tmp()
+    root = os.path.join(d, "o")
+    rc, out = _run(_args(F, _look_cfg(root)) + ["--samples-only", "--dry-run"])
+    assert rc == 0, out
+    assert "LOOK DRY RUN: 2 job(s) would be submitted" in out, out
+    assert out.count("look_sample.py") == 2 and "look_finish.py" not in out, out
+    assert "--control-cls" not in out and "depend=afterok" not in out, out
+    assert "the samples only (no finish job)" in out, out
+    assert not os.path.exists(root), "a dry run wrote %s" % root
+    # with --control-cls or --hier: the arguments are refused
+    rc, out = _run(_args(F, _look_cfg(root)) + ["--samples-only", "--control-cls", "0"])
+    assert rc == 2, (rc, out)
+    rc, out = _run(_args(F, _look_cfg(root)) + ["--samples-only", "--hier", "--dry-run"])
+    assert rc == 2 and "--hier needs --control-cls" in out, (rc, out)
+    qsub = os.path.join(d, "qsub")
+    record = os.path.join(d, "qsub_calls.txt")
+    with open(qsub, "w") as fh:
+        fh.write("#!/bin/bash\necho \"$@\" >> %s\nn=$(wc -l < %s)\necho \"100$n.pbsserver\"\n"
+                 % (record, record))
+    os.chmod(qsub, os.stat(qsub).st_mode | stat.S_IEXEC)
+    import pbs
+    old = pbs.QSUB
+    pbs.QSUB = qsub
+    try:
+        rc, out = _run(_args(F, _look_cfg(root)) + ["--samples-only"])
+    finally:
+        pbs.QSUB = old
+    assert rc == 0 and "LOOK SUBMIT OK: 2 job(s) submitted" in out, out
+    calls = open(record).read().splitlines()
+    assert len(calls) == 2 and not any("depend" in c for c in calls), calls
+    jd = os.path.join(root, "jobs")
+    assert not os.path.exists(os.path.join(jd, "lk_finish.argv"))
+    argv1 = open(os.path.join(jd, "lk_s1.argv")).read().splitlines()
+    assert argv1[1].endswith("look_sample.py") and "--control-cls" not in argv1, argv1
+    sub = json.load(open(os.path.join(jd, "submitted.json")))
+    assert sub["samples_only"] is True and sub["control_cls"] is None and sub["n"] == 2, sub
+
+
 # ---------------------------------------------------------------- --hier
 
 HIER_LEVELS = [{"name": "well", "by": ["well"]}, {"name": "group", "by": ["cls"]}]
@@ -282,10 +323,11 @@ def test_hier_fake_qsub():
 # ---------------------------------------------------------------- the runner
 
 TESTS = [test_config_loads_and_refuses, test_shard_of_wells, test_inspect, test_dry_run,
-         test_refusals, test_submit_fake_qsub, test_hier_dry_run, test_hier_refusals,
+         test_refusals, test_submit_fake_qsub, test_samples_only, test_hier_dry_run, test_hier_refusals,
          test_hier_fake_qsub]
 NEEDS_FIXTURE = {"test_inspect", "test_dry_run", "test_refusals", "test_submit_fake_qsub",
-                 "test_hier_dry_run", "test_hier_refusals", "test_hier_fake_qsub"}
+                 "test_hier_dry_run", "test_hier_refusals", "test_hier_fake_qsub",
+                 "test_samples_only"}
 
 
 def main():

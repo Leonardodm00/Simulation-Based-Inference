@@ -365,7 +365,8 @@ def test_reference():
     import real_source as RS
     cfg = types.SimpleNamespace(
         cohort_manifest_path=c["man_path"], cohort_manifest_sha256_prefix=c["digest"][:16], n_e=9,
-        cohort_map=c["base"]["real"]["cohort_map"], t_win_s=T_WIN, floor_hz=0.1, floor_rtol=1e-6)
+        cohort_map=c["base"]["real"]["cohort_map"], t_win_s=T_WIN, floor_hz=0.1, floor_rtol=1e-6,
+        pooling="mean")     # Sbi-extractor Block 15 reads the profile's pooling ("mean": the default)
     for w in WELLS:
         d = os.path.join(c["extract_root"], w[1])
         os.makedirs(d, exist_ok=True)
@@ -692,6 +693,58 @@ def stale_extractor_refused():
         out = subprocess.run([sys.executable, "-c", code, td], env=env, cwd=td,
                              capture_output=True, text=True).stdout
         assert out.strip() == "ACCEPTED", out
+
+
+def test_dataset_names():
+    """[amendment 8, D-304] dataset_tag and recordings_map_root name another
+    cohort's folders and map keys; absent, LindDUP's names; '*' pins no manifest."""
+    c = ctx()
+    quiet = lambda *_a: None  # noqa: E731
+    # the defaults: LindDUP's names, unchanged
+    wt0, _ = wt_for(c, "n0")
+    vp0 = WC.variant_paths(wt0, "N")
+    assert wt0["dataset_tag"] == "linddup" and wt0["recordings_map_root"] == "extracted_v2"
+    assert vp0["real_shard"].endswith(os.path.join("N", "linddup_real", "shard_0000.npz"))
+    assert vp0["sim_link"].endswith(os.path.join("N", "linddup_sim"))
+    assert vp0["pipeline_config"].endswith(os.path.join("N", "linddup.json"))
+    # another data set: its own tag, its own map root, no pinned manifest
+    os.makedirs(os.path.join(c["banks_base"], "othern_sim"), exist_ok=True)
+    other = os.path.join(c["root"], "map_other.csv")
+    with open(c["cfg"]["recordings_map"]) as fh:
+        text = fh.read()
+    assert "extracted_v2/" in text
+    with open(other, "w") as fh:
+        fh.write(text.replace("extracted_v2/", "extracted_other/"))
+    with fakes():
+        wt, _ = wt_for(c, "n1", dataset_tag="othern", recordings_map_root="extracted_other",
+                       recordings_map=other, manifest_sha256_prefix="*")
+        rep = WB.build(wt, log=quiet)
+        vp = WC.variant_paths(wt, "N")
+        assert os.path.isfile(os.path.join(vp["banks_root"], "othern_real", "shard_0000.npz"))
+        assert os.path.realpath(os.path.join(vp["banks_root"], "othern_sim")) == \
+            os.path.realpath(os.path.join(c["banks_base"], "othern_sim"))
+        assert not os.path.exists(os.path.join(vp["banks_root"], "linddup_real"))
+        assert os.path.isfile(os.path.join(wt["out_root"], "configs", "R", "othern.json"))
+        assert rep["manifest_sha256"] == c["digest"]
+        rep0 = WB.build(wt0, log=quiet)
+        assert rep["n_rows"] == rep0["n_rows"] and rep["per_class"] == rep0["per_class"]
+        a1, _s1 = LB.read_shard(vp["real_shard"])
+        a0, _s0 = LB.read_shard(vp0["real_shard"])
+        assert_array_equal(a1["x"], a0["x"])            # the names change no number
+        for k in ("cls", "well", "batch", "subregion", "window_idx"):
+            assert_array_equal(a1[k], a0[k])
+        # refusals: LindDUP's map under the new root; a wrong pinned prefix; no <tag>_sim bank
+        wt, _ = wt_for(c, "n3", dataset_tag="othern", recordings_map_root="extracted_other",
+                       manifest_sha256_prefix="*")
+        refused(lambda: WB.build(wt, log=quiet), "no row for", "extracted_other/")
+        wt, _ = wt_for(c, "n4", manifest_sha256_prefix="0000")
+        refused(lambda: WB.build(wt, log=quiet), "the configuration expects")
+        wt, _ = wt_for(c, "n6", dataset_tag="nosuch")
+        refused(lambda: WB.build(wt, log=quiet), "nosuch_sim")
+        assert not os.path.exists(wt["out_root"])
+    for bad in ("a/b", "", "x y"):
+        refused(lambda: wt_for(c, "n5", dataset_tag=bad), "dataset_tag")
+        refused(lambda: wt_for(c, "n5", recordings_map_root=bad), "recordings_map_root")
 
 
 def test_integration_real():

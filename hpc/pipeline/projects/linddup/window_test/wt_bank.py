@@ -236,7 +236,8 @@ def build(wt, ncpus=None, wells=None, check_against=None, log=print):
         man = CM.read_manifest(man_path)
     except (CM.ManifestError, OSError, ValueError) as exc:
         raise WC.WtRefuse("the cohort manifest %s: %s" % (man_path, exc))
-    if not man["_digest"].startswith(wt["manifest_sha256_prefix"]):
+    if wt["manifest_sha256_prefix"] != WC.MANIFEST_ANY and \
+            not man["_digest"].startswith(wt["manifest_sha256_prefix"]):
         raise WC.WtRefuse("cohort manifest sha256 %s, the configuration expects %s"
                           % (man["_digest"][:16], wt["manifest_sha256_prefix"]))
     dt, sigma, _eps, _rec = CM.sim_preprocessing_from_manifest(man)
@@ -274,7 +275,7 @@ def build(wt, ncpus=None, wells=None, check_against=None, log=print):
         if parts[0] not in classes:
             raise WC.WtRefuse("%s: its folder %r names no class of %r"
                               % (w["culture"], parts[0], classes))
-        key = "extracted_v2/" + "/".join(parts)
+        key = wt.get("recordings_map_root", WC.DEFAULT_MAP_ROOT) + "/" + "/".join(parts)
         if key not in rmap:
             raise WC.WtRefuse("%s: no row for %s in the recordings map %s"
                               % (w["culture"], key, wt["recordings_map"]))
@@ -296,7 +297,8 @@ def build(wt, ncpus=None, wells=None, check_against=None, log=print):
             "rule": wt["region_rule"], "reach": wt["region_reach"], "variants": wt["variants"]})
     # the cheap refusals, before the long loading
     _refuse_existing_shards(wt)
-    sim_target = os.path.join(_need(base, "paths.banks_root", base_path), "linddup_sim")
+    sim_target = os.path.join(_need(base, "paths.banks_root", base_path),
+                              wt.get("dataset_tag", WC.DEFAULT_DATASET_TAG) + "_sim")
     if not os.path.isdir(sim_target):
         raise WC.WtRefuse("the base config's simulated bank %s is missing (the first look needs "
                           "it through the symlink)" % sim_target)

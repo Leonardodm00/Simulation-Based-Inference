@@ -5,6 +5,7 @@ look at A1's ensemble on LindDUP's recordings.
     python3 submit_look.py --config <pipeline config> --eval-config <rec eval
         config> --look-config <look_config.json> --inspect
     python3 submit_look.py ... --control-cls C [--dry-run] [--force]
+    python3 submit_look.py ... --samples-only [--dry-run] [--force]
 
 --inspect reads the recorded view and the real bank only (no model) and
 prints, per class: wells, windows, batches, donors, contaminated windows;
@@ -20,6 +21,11 @@ to <out_root>/jobs/logs/<name>.log (written by PBS when a job ends).
 --dry-run prints the qsub lines and writes nothing. Refuses when a shard's
 sample json already exists, unless --force. Pass lines: LOOK DRY RUN: <n>
 job(s) would be submitted / LOOK SUBMIT OK: <n> job(s) submitted.
+
+--samples-only [amendment, D-304]: the sampling jobs alone, no finish job --
+for a bank without a control class (the finish names one class "control" and
+the others "DUP"), whose samples are read by the posterior checks. It names
+no class and submits no lk_finish. Pass lines as above.
 
 Run it in the training environment (sbi_env): the view and the bank are read
 with the evaluation's modules. Exit 2 on the arguments, 3 on a refusal,
@@ -157,7 +163,8 @@ def submit(cfg_path, ecfg_path, look, control_cls, dry_run=False, force=False, o
     view, e, bank = _view(cfg_path, ecfg_path, look)
     rec = _bank_ids(view, bank)
     classes = np.unique(rec["cls"]).tolist()
-    if int(control_cls) not in classes:
+    samples_only = control_cls is None      # [D-304] no finish job, no control class
+    if not samples_only and int(control_cls) not in classes:
         raise LC.LookRefuse("--control-cls %d is not a class of bank %s (classes %s)"
                             % (control_cls, bank, classes))
     shard = LC.shard_of_wells(rec["well"], look["n_shards"])
@@ -166,7 +173,7 @@ def submit(cfg_path, ecfg_path, look, control_cls, dry_run=False, force=False, o
     if empty:
         raise LC.LookRefuse("shard(s) %s would have no well (%d well(s), n_shards %d)"
                             % (empty, len(shard), n_shards))
-    for p in (JOB_SCRIPT, JOBS_DIR, SAMPLER, FINISHER):
+    for p in (JOB_SCRIPT, JOBS_DIR, SAMPLER) + (() if samples_only else (FINISHER,)):
         if not os.path.exists(p):
             raise LC.LookRefuse("missing in this checkout: %s" % p)
     done = [k for k in range(n_shards) if os.path.exists(LC.sample_paths(look, k)[1])]
@@ -182,10 +189,13 @@ def submit(cfg_path, ecfg_path, look, control_cls, dry_run=False, force=False, o
         units.append(("sample", "lk_s%d" % k,
                       [py, SAMPLER] + common + ["--shard", str(k), "--ncpus",
                                                 str(int(look["jobs"]["sample"]["ncpus"]))]))
-    units.append(("finish", "lk_finish", [py, FINISHER] + common + ["--control-cls",
-                                                                     str(int(control_cls))]))
-    out("first look: ensemble %s (%d member(s)), bank %s, %d shard(s), control cls %d, "
-        "out_root %s" % (e.name, len(e.records), bank, n_shards, control_cls, look["out_root"]))
+    if not samples_only:
+        units.append(("finish", "lk_finish", [py, FINISHER] + common + ["--control-cls",
+                                                                         str(int(control_cls))]))
+    out("first look: ensemble %s (%d member(s)), bank %s, %d shard(s), %s, out_root %s"
+        % (e.name, len(e.records), bank, n_shards,
+           "the samples only (no finish job)" if samples_only else "control cls %d" % control_cls,
+           look["out_root"]))
     ids, n = [], 0
     for kind, name, argv in units:
         argv_file = os.path.join(jd, "%s.argv" % name)
@@ -216,7 +226,8 @@ def submit(cfg_path, ecfg_path, look, control_cls, dry_run=False, force=False, o
         out("LOOK DRY RUN: %d job(s) would be submitted; nothing written" % n)
     else:
         LC.write_json_atomic(os.path.join(jd, "submitted.json"),
-                             {"sample_jobs": ids, "n": n, "control_cls": int(control_cls)})
+                             {"sample_jobs": ids, "n": n, "samples_only": samples_only,
+                              "control_cls": None if samples_only else int(control_cls)})
         out("LOOK SUBMIT OK: %d job(s) submitted" % n)
     return 0
 
@@ -241,7 +252,8 @@ def submit_hier(cfg_path, ecfg_path, look, control_cls, dry_run=False, force=Fal
     view, e, bank = _view(cfg_path, ecfg_path, look)
     rec = _bank_ids(view, bank)
     classes = np.unique(rec["cls"]).tolist()
-    if int(control_cls) not in classes:
+    samples_only = control_cls is None      # [D-304] no finish job, no control class
+    if not samples_only and int(control_cls) not in classes:
         raise LC.LookRefuse("--control-cls %d is not a class of bank %s (classes %s)"
                             % (control_cls, bank, classes))
     levels = hier_groups(rec, look)
@@ -329,6 +341,8 @@ def main(argv=None):
     g = ap.add_mutually_exclusive_group(required=True)
     g.add_argument("--inspect", action="store_true", help="report the bank, submit nothing")
     g.add_argument("--control-cls", type=int, help="the real bank's control class")
+    g.add_argument("--samples-only", action="store_true",
+                   help="the sampling jobs alone: no finish job, no control class")
     ap.add_argument("--dry-run", action="store_true", help="print the qsub lines only")
     ap.add_argument("--force", action="store_true", help="sample again over existing shards")
     ap.add_argument("--hier", action="store_true",
@@ -341,6 +355,9 @@ def main(argv=None):
         look = LC.load(a.look_config)
         if a.inspect:
             return inspect(a.config, a.eval_config, look)
+        if a.samples_only and a.hier:
+            print("bad arguments: --hier needs --control-cls, not --samples-only", flush=True)
+            return LC.EXIT_ARGS
         if a.hier:
             return submit_hier(a.config, a.eval_config, look, a.control_cls,
                                dry_run=a.dry_run, force=a.force)
