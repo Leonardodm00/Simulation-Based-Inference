@@ -1,6 +1,6 @@
 {
  "_comment": "The first look's SAMPLES of linddupn's ensemble on the DUP15 DIV 35 recordings (D-302, D-303): submit_look.py --samples-only (no control class, so no finish job); the posterior checks read the samples. wt_bank.py writes the copy that is run (configs/N/look_config.json: out_root = <regions out_root>/looks/N).",
- "_ensemble": "The finalist's best fit of search A1, arm A1, in the recorded view of linddup.json (M = 10).",
+ "_ensemble": "The finalist's best fit of search A1, arm A1, in the recorded view of linddupn.json (M = 10).",
  "ensemble": "A1:A1",
  "_bank": "null: the ensemble's only real bank.",
  "bank": null,

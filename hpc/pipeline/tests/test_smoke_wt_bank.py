@@ -715,9 +715,17 @@ def test_dataset_names():
     assert "extracted_v2/" in text
     with open(other, "w") as fh:
         fh.write(text.replace("extracted_v2/", "extracted_other/"))
+    base_o = dict(c["base"], dataset="othern")       # the tag is the base's dataset
+    bp = os.path.join(c["root"], "base_othern.json")
+    with open(bp, "w") as fh:
+        json.dump(base_o, fh)
     with fakes():
+        # a given tag that is not the base's dataset is refused (the base names none here)
+        wt, _ = wt_for(c, "n1x", dataset_tag="othern", manifest_sha256_prefix="*")
+        refused(lambda: WB.build(wt, log=quiet), "dataset_tag", "othern")
+        assert not os.path.exists(wt["out_root"])
         wt, _ = wt_for(c, "n1", dataset_tag="othern", recordings_map_root="extracted_other",
-                       recordings_map=other, manifest_sha256_prefix="*")
+                       recordings_map=other, manifest_sha256_prefix="*", base_pipeline_config=bp)
         rep = WB.build(wt, log=quiet)
         vp = WC.variant_paths(wt, "N")
         assert os.path.isfile(os.path.join(vp["banks_root"], "othern_real", "shard_0000.npz"))
@@ -735,11 +743,14 @@ def test_dataset_names():
             assert_array_equal(a1[k], a0[k])
         # refusals: LindDUP's map under the new root; a wrong pinned prefix; no <tag>_sim bank
         wt, _ = wt_for(c, "n3", dataset_tag="othern", recordings_map_root="extracted_other",
-                       manifest_sha256_prefix="*")
+                       manifest_sha256_prefix="*", base_pipeline_config=bp)
         refused(lambda: WB.build(wt, log=quiet), "no row for", "extracted_other/")
         wt, _ = wt_for(c, "n4", manifest_sha256_prefix="0000")
         refused(lambda: WB.build(wt, log=quiet), "the configuration expects")
-        wt, _ = wt_for(c, "n6", dataset_tag="nosuch")
+        bn = os.path.join(c["root"], "base_nosuch.json")
+        with open(bn, "w") as fh:
+            json.dump(dict(c["base"], dataset="nosuch"), fh)
+        wt, _ = wt_for(c, "n6", dataset_tag="nosuch", base_pipeline_config=bn)
         refused(lambda: WB.build(wt, log=quiet), "nosuch_sim")
         assert not os.path.exists(wt["out_root"])
     for bad in ("a/b", "", "x y"):

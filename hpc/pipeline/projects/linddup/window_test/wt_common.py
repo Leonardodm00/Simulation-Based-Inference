@@ -173,6 +173,7 @@ def load(path):
     # built with this tool: the tag of the bank folders and of the project file
     # the looks run on (<tag>_real, <tag>_sim, <tag>.json), and the first path
     # component of the recordings map's extracted_path keys. Absent: LindDUP's.
+    d["_dataset_tag_given"] = "dataset_tag" in d     # build() checks a given tag (M2)
     d.setdefault("dataset_tag", DEFAULT_DATASET_TAG)
     d.setdefault("recordings_map_root", DEFAULT_MAP_ROOT)
     for k in ("dataset_tag", "recordings_map_root"):

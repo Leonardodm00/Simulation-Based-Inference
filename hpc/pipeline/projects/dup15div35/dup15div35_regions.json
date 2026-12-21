@@ -5,7 +5,7 @@
  "eval_config": "<checkout>/hpc/pipeline/projects/dup15div35/dup15div35_rec_eval.json",
  "_eval_sim_npz": "Read by wt_compare.py only (not run for this data set).",
  "eval_sim_npz": "/davinci-1/home/ldellamea/runs/dup15div35/evaluation_rec/samples/A1_A1_sim.npz",
- "baseline_look_root": "/davinci-1/home/ldellamea/runs/dup15div35/regions/looks/N",
+ "baseline_look_root": "/davinci-1/home/ldellamea/runs/linddupn/first_look",
  "raw_root": "/davinci-1/home/ldellamea/DUP15Div35/Dup15 Div35",
  "recordings_map": "<checkout>/hpc/pipeline/projects/dup15div35/dup15div35_recordings_map.csv",
  "_manifest_sha256_prefix": "'*': the cohort is extracted for the first time; its digest is written to bank_report.json.",

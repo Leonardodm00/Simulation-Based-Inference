@@ -228,6 +228,12 @@ def build(wt, ncpus=None, wells=None, check_against=None, log=print):
     import bank_export as EXP
     import latent_bank as LB
     import latent_nuisance as LN
+    # [amendment 8, check M2 of 2026-12-21] a tag given in the configuration is
+    # the base config's dataset: the evaluation's view reads <dataset>_real
+    if wt.get("_dataset_tag_given") and base.get("dataset") != wt["dataset_tag"]:
+        raise WC.WtRefuse("dataset_tag %r is not the base pipeline config's dataset %r (%s): the "
+                          "view's banks are named after the dataset"
+                          % (wt["dataset_tag"], base.get("dataset"), base_path))
     extract_root = _need(base, "real.extract_root", base_path)
     man_path = os.path.join(extract_root, "cohort_manifest.json")
     if not os.path.isfile(man_path + ".sha256"):
