@@ -51,6 +51,7 @@ from sbitool import project as P
 from sbitool import results as R
 from sbitool import stepping as S
 from sbitool import toolconfig as T
+from sbitool import problems as PB
 from sbitool.problems import Refusal
 
 _TMP = []
@@ -152,7 +153,7 @@ def test_order():
         rep = PG.Reporter("Second", ["units"], callback=ctx.progress, min_interval_s=0)
         rep.start("units", total=2)
         for _ in range(2):
-            S.check(ctx.cancel)
+            ctx.check()
             rep.update(advance=1)
         rep.finish()
         os.makedirs(os.path.join(ctx.record_dir, "figures"), exist_ok=True)
@@ -240,13 +241,19 @@ def test_needs():
 
 def test_cancel():
     prj, _ = _setup("cancel")
-    calls, stop = [], [False]
+    calls, stop, how = [], [False], ["ctx"]
+    assert S.Cancelled is PB.Cancelled and S.CANCELLED_WHAT is PB.CANCELLED_WHAT
+    assert S.CANCELLED_WHAT == WHAT_CANCEL
 
     def compute_a(ctx):
         calls.append("in")
         if stop[0] == "inside":
             stop[0] = True
-            S.check(ctx.cancel)
+            line = "First: cancelled"
+            if how[0] == "ctx":
+                _raised(S.Cancelled, ctx.check, "Cancelled", line, WHAT_CANCEL)
+                ctx.check()
+            S.check(ctx.cancel)         # another line: run gives the step's
             raise AssertionError("check did not raise")
         stop[0] = stop[0] == "after"
         calls.append("out")
@@ -266,6 +273,8 @@ def test_cancel():
     for when, want in order:                       # no record before
         assert go(when) == want, when
         assert _snapshot(prj.folder) == before, when
+    how[0] = "plain"
+    assert go("inside") == ["in"]
     stop[0] = False
     S.run(lay, prj, SUBJ, "a", cancel=lambda: stop[0] is True)
     before = _snapshot(prj.folder)
@@ -275,7 +284,13 @@ def test_cancel():
     assert _states(lay, prj)["a"] == "done"
     S.check(None)
     S.check(lambda: False)
-    _raised(S.Cancelled, lambda: S.check(lambda: True), "Cancelled")
+    _raised(S.Cancelled, lambda: S.check(lambda: True), "Cancelled", "Step: cancelled")
+    _raised(S.Cancelled, lambda: S.check(lambda: True, "Map"), "Cancelled", "Map: cancelled")
+
+    def partial(ctx):                   # a step that keeps finished parts: its own `what` stays
+        raise PB.Cancelled("chains: stopped", "The finished chains are kept.")
+    _raised(S.Cancelled, lambda: S.run(_layout(a=partial), prj, SUBJ, "a"), "Cancelled",
+            "First: cancelled", "The finished chains are kept.")
 
 
 def test_digests_before():
@@ -335,7 +350,8 @@ def test_params():
     # the context reaches validation
     k = "diagnostics.draws.per_observation"
     ha = {"heldout_arrays": {"n_post": 1000}}
-    _raised(T.ConfigRefused, lambda: S.config(prj, {k: 500}))
+    _raised(T.ConfigRefused, lambda: S.config(prj, {k: 500}, {"heldout_arrays": {"n_post": 200}}),
+            line="%s: 500 is outside 50 to 200" % k)
     assert S.config(prj, {k: 500}, ha)[k] == 500
     _raised(T.ConfigRefused, lambda: S.run(lay, prj, SUBJ, "a",
                                            params={"dynamics.span.start_s": 31},

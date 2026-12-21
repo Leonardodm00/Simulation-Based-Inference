@@ -30,9 +30,15 @@ Notation
               heldout_arrays {"n_post"}: the draws per observation the
                              evaluation's held-out arrays hold (Q7); the range
                              of diagnostics.draws.per_observation is then
-                             [50, n_post].
+                             [min(50, n_post), n_post].
               A rule applies only when its context value is given; without
-              it only the static range (when any) is checked.
+              it only the static range (when any) is checked, and of a key
+              whose context can widen that range (WIDENING_CONTEXTS) only the
+              lower end, the upper one being unknown: a value above the static
+              maximum, stored under a context, leaves the file readable without
+              it (one below the static minimum does not). Such a key
+              is SET above its static maximum only with the context
+              (set_value).
 
 Stored form of three special values (own decisions, reported to the
 orchestrator):
@@ -72,6 +78,10 @@ ROW_FIELDS = ("key", "section", "layout", "param_id", "kind", "default", "range"
               "exists")
 CONTEXTS = {"T_rec": "[s]", "bundle_sample": ("n_post", "seed", "M"), "draws": "int",
             "heldout_arrays": ("n_post",)}
+# the contexts that can raise a row's static maximum (`_range`): the bundle's sample
+# (inference.n_post, inference.seed) and the held-out arrays (diagnostics.draws.per_observation);
+# T_rec only lowers one, and the rows of `draws` have none
+WIDENING_CONTEXTS = ("bundle_sample", "heldout_arrays")
 STEP_TOL = 1e-9          # (v - lo) / step within this of an integer (step_only)
 RANGE_RTOL = 1e-12       # a range end is inclusive up to this relative tolerance
 PROBLEM_NAME = "Configuration"
@@ -354,8 +364,9 @@ def _range(row, ctx):
         b = cv[key.rsplit(".", 1)[-1]]
         # a context range always holds the context's own default (own reasoning)
         return [min(rng[0], b), max(rng[1], b)]
-    # heldout_arrays: up to the draws per observation the arrays hold (Q7; block 86a, ruling P3)
-    return [rng[0], cv["n_post"]]
+    # heldout_arrays: up to the draws per observation the arrays hold, never empty (Q7; block
+    # 86a, ruling P3)
+    return [min(rng[0], cv["n_post"]), cv["n_post"]]
 
 
 def _kit_value(row, v):
@@ -458,9 +469,10 @@ def normalise(key, value):
 
 
 # ------------------------------------------------------------------ validation
-def _own_problems(r, v, ctx):
+def _own_problems(r, v, ctx, static_max=False):
     """The problems of one normalised value on its own (range, step, options,
-    fixed, level, context rules)."""
+    fixed, level, context rules). Without its context a row of
+    WIDENING_CONTEXTS has no upper end, unless static_max (set_value)."""
     k, kind = r["key"], r["kind"]
     out = []
     if r["fixed"] is not None and v != r["default"]:
@@ -478,7 +490,9 @@ def _own_problems(r, v, ctx):
     if rng is not None:
         lo, hi = rng
         tol = RANGE_RTOL * max(1.0, abs(lo), abs(hi))
-        if not (lo - tol <= v <= hi + tol):
+        no_context = r["context"] in WIDENING_CONTEXTS and _context_value(r, ctx) is None
+        above = v > hi + tol and (static_max or not no_context)
+        if v < lo - tol or above:
             shown = ""
             if r["display"]:
                 shown = " (%s %s)" % (_fmt(float(v) * r["display"]["factor"]),
@@ -487,7 +501,9 @@ def _own_problems(r, v, ctx):
                                                               _fmt(hi)),
                              "The value must lie in the key's range, both ends included%s."
                              % (" (from the data: %s)" % r["context"]
-                                if _context_value(r, ctx) is not None else "")))
+                                if _context_value(r, ctx) is not None else
+                                "; a larger value can be set only with its context, %s"
+                                % r["context"] if no_context else "")))
         elif r["step_only"]:
             q = (v - lo) / r["step"]
             if abs(q - round(q)) > STEP_TOL:
@@ -656,7 +672,8 @@ def _refuse_file(project, probs):
 
 def read(project, context=None):
     """The flat cfg of `<project>/config/sbitool.json` completed with
-    defaults(context); no file -> the defaults (nothing written).
+    defaults(context); no file -> the defaults (nothing written). Without
+    its context the upper end of a WIDENING_CONTEXTS key is not checked.
     ConfigRefused (name "Configuration file", every problem in
     exc.problems) for a file that is not JSON, has another schema, or does
     not validate. `project`: any object with path_for(folder, *parts,
@@ -684,8 +701,9 @@ def write(project, cfg, context=None):
     """Validates complete(cfg, context) with the context (refused as
     `read`), then writes ALL keys atomically to project.path_for("config",
     "sbitool.json", parents=True); returns the path. `context` (an addition
-    to the entry's signature): without it a value that only a context
-    admits (the bundle's n_post above the static range) is refused."""
+    to the entry's signature): without it the upper end of a
+    WIDENING_CONTEXTS key is not checked, as in `read` (set_value checks it
+    for the key it sets)."""
     full = complete(cfg, context)
     probs = validate(full, context)
     if probs:
@@ -710,14 +728,17 @@ def set_value(project, key, value, context=None):
     """Read, normalise, validate (with the context), write; returns the new
     cfg. The refusal names `key` (exc.key). The file is completed without
     the T_rec context (a recording's duration is never written implicitly)
-    and with the bundle's sample when given. A refused value leaves the file
-    as it was."""
+    and with the bundle's sample when given. Without its context a
+    WIDENING_CONTEXTS key is checked against its whole static range; the
+    other keys are judged as `read` does. A refused value leaves the file as
+    it was."""
     ctx = _check_context(context)
     stored = _load(project) or {}
     v = normalise(key, value)
     stored = dict(stored)
     stored[key] = v
-    probs = validate(complete(stored, ctx), ctx)
+    own = _own_problems(_BY_KEY[key], v, ctx, static_max=True)
+    probs = own + [p for p in validate(complete(stored, ctx), ctx) if p not in own]
     if probs:
         mine = [p for p in probs if p["key"] == key] or probs
         p0 = mine[0]

@@ -7,6 +7,11 @@ needed steps, takes the digests BEFORE computing, computes, and writes one
 record (block 82). Written once, so that "this computer" (route "local") and
 the cluster's command (route "hpc") cannot differ. It computes no result.
 
+Every engine module exposes its Layout as the module constant LAYOUT
+(processing.LAYOUT, dyn_engine.LAYOUT, diagnostics.LAYOUT, embeddings.LAYOUT);
+the upstream mapping of another layout is
+own_upstream(<that module>.LAYOUT, project, subject, cfg).
+
 Notation
     cfg       the flat configuration {key: value} of block 81, normalised
     subject   "<label>/<name>" of a recording, or None for a layout whose
@@ -24,7 +29,8 @@ Three rules
     - A refusal, a cancel or an exception writes no record and leaves the
       older one as it was. What `compute` itself wrote is not undone.
     - `cancel` is polled before and after `compute`, and wherever `compute`
-      calls check(ctx.cancel) between its units of work.
+      calls ctx.check() between its units of work. The one cancel exception
+      of every engine is problems.Cancelled, re-exported here.
 
 Pure ASCII, LF only.
 """
@@ -35,7 +41,7 @@ import time
 from collections import namedtuple
 
 from sbitool import results, toolconfig
-from sbitool.problems import Refusal
+from sbitool.problems import CANCELLED_WHAT, Cancelled, Refusal    # noqa: F401 (re-exported)
 
 # id, name: the frame's; needs: ((layout id, step id), ...), other layouts
 # allowed; keys: the toolconfig keys the step depends on, FIXED ones left out
@@ -55,46 +61,44 @@ Step = namedtuple("Step", "id name needs keys")
 Layout = namedtuple("Layout", "layout name steps inputs compute upstream need_names",
                     defaults=(None,))
 
-CANCELLED_WHAT = "Nothing of this step was recorded; the steps before it stay done."
-
 
 class StepRefused(Refusal):
     """A step cannot start."""
-
-
-class Cancelled(Refusal):
-    """The user stopped a step. `run` gives it the step's name; `check`,
-    which does not know the step, raises it without one."""
-
-    def __init__(self, step_name="Step"):
-        super().__init__("Cancelled", "%s: cancelled" % step_name, CANCELLED_WHAT)
 
 
 class Context(object):
     """What `compute` receives (ctx).
 
     project, subject  as given to `run`
-    step              the step's id
+    step, step_name   the step's id and its name
     cfg               the whole configuration in force (flat, a dict)
     params            {key: value} of the step's own keys, as recorded
     progress          None or a callable given block 71's record: pass it as
                       progress.Reporter(..., callback=ctx.progress)
-    cancel            None or a callable returning bool: poll it with
-                      check(ctx.cancel) between units of work
+    cancel            None or a callable returning bool
+    check()           polls `cancel` (call it between units of work): raises
+                      Cancelled with the line "<step name>: cancelled"
     record_dir        the absolute path of the step's record folder. It may not
-                      exist yet: a `compute` that writes files creates it
+                      exist yet: a `compute` that writes files creates it,
+                      writes them under temporary names and renames them as
+                      its last act, so that a cancel leaves the older ones
     need(layout, step)  results.read of a needed step's record, arrays included
     """
 
-    def __init__(self, project, subject, step, cfg, params, progress, cancel, record_dir):
+    def __init__(self, project, subject, step, step_name, cfg, params, progress, cancel,
+                 record_dir):
         self.project = project
         self.subject = subject
         self.step = step
+        self.step_name = step_name
         self.cfg = cfg
         self.params = params
         self.progress = progress
         self.cancel = cancel
         self.record_dir = record_dir
+
+    def check(self):
+        check(self.cancel, self.step_name)
 
     def need(self, layout, step):
         return results.read(self.project, layout, _need_subject(layout, self.subject), step)
@@ -179,10 +183,15 @@ def states(layout, project, subject, cfg=None):
 
 
 # ------------------------------------------------------------------ the sequence
-def check(cancel):
-    """Raises Cancelled when `cancel` is not None and cancel() is true."""
+def _cancelled_line(step_name):
+    return "%s: cancelled" % step_name
+
+
+def check(cancel, step_name="Step"):
+    """Raises Cancelled("<step_name>: cancelled") when `cancel` is not None and
+    cancel() is true."""
     if cancel is not None and cancel():
-        raise Cancelled()
+        raise Cancelled(_cancelled_line(step_name))
 
 
 def run(layout, project, subject, step, params=None, progress=None, cancel=None, route="local",
@@ -226,15 +235,17 @@ def run(layout, project, subject, step, params=None, progress=None, cancel=None,
             continue
         raise StepRefused(s.name, "%s: %s" % (_need_title(layout, need), why),
                           "Run that step first.")
-    ctx = Context(project, subject, s.id, cfg, step_params(s, cfg), progress, cancel,
+    ctx = Context(project, subject, s.id, s.name, cfg, step_params(s, cfg), progress, cancel,
                   results.record_dir(project, layout.layout, subject))
     started_utc, t0 = _now_utc(), time.monotonic()
     try:
-        check(cancel)
+        ctx.check()
         arrays, summary, files = compute(ctx)
-        check(cancel)
-    except Cancelled:
-        raise Cancelled(s.name) from None
+        ctx.check()
+    except Cancelled as exc:
+        if exc.line == _cancelled_line(s.name):
+            raise
+        raise Cancelled(_cancelled_line(s.name), exc.what) from None    # raised with another line
     timing = {"started_utc": started_utc, "finished_utc": _now_utc(),
               "elapsed_s": time.monotonic() - t0}
     results.write(project, layout.layout, subject, s.id, arrays, summary, own["params_now"],

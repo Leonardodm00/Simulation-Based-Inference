@@ -17,6 +17,8 @@ Checks
     test_t81f_kit_rows      params_for_kit against the kit's own row checks, restated
     test_t81g_contract      THE CONTRACT TEST: the built frames' params equal the table (SKIP
                             without node or the built pages)
+    test_t81h_context_values  a value stored under a context: the file stays readable
+                            without it (block 86a, ruling of 2026-12-22)
 
 Tolerances (stated before running): a range end is inclusive up to 1e-12
 relative (toolconfig.RANGE_RTOL); step_only within 1e-9 of an integer
@@ -260,8 +262,11 @@ def test_t81b_validate():
             own = [p for p in T.validate(_with(r["key"], v)) if p["key"] == r["key"]
                    and any(w in p["line"] for w in ("outside", "multiple", "fraction", "not "))]
             assert not own, own
-        for v in (lo - st, hi + st):
-            _refused_with(_with(r["key"], v), r["key"], word="outside")
+        _refused_with(_with(r["key"], lo - st), r["key"], word="outside")
+        if r["context"] in T.WIDENING_CONTEXTS:      # the upper end needs the context (T81h)
+            _ok(_with(r["key"], hi + st))
+        else:
+            _refused_with(_with(r["key"], hi + st), r["key"], word="outside")
     # step_only: window_bins 250 and the frames' own stepOnly keys
     _refused_with(_with("processing.windows.window_bins", 250), "processing.windows.window_bins",
                   word="multiple")
@@ -323,7 +328,20 @@ def test_t81b_validate():
     assert len(_refused_with(_with(dk, 1050), dk, ha, word="outside 50 to 1000")) == 1
     _refused_with(_with(dk, 0), dk, ha, word="outside 50 to 1000")
     _refused_with(_with(dk, 75), dk, ha, word="multiple")
-    _refused_with(_with(dk, 500), dk, word="outside 50 to 100")     # no context: the static range
+    for v in (99, 101, 1050):       # fewer than 50 draws held: [n_post, n_post], never empty
+        _refused_with(_with(dk, v), dk, {"heldout_arrays": {"n_post": 40}}, word="outside 40 to 40")
+    _ok(_with(dk, 40), {"heldout_arrays": {"n_post": 40}})
+    # without its context the upper end of a WIDENING_CONTEXTS key is not enforced; the lower
+    # end, the kind and the step are
+    assert {r["key"] for r in T.KEYS if r["context"] in T.WIDENING_CONTEXTS} == {
+        dk, "inference.n_post", "inference.seed"}
+    _ok(_with(dk, 500))
+    _ok(_with("inference.n_post", 300))
+    _ok(_with("inference.seed", 123456))
+    _refused_with(_with(dk, 0), dk, word="outside 50 to 100")
+    _refused_with(_with(dk, 525), dk, word="multiple")
+    _refused_with(_with(dk, 500.5), dk, word="not int")
+    _refused_with(_with("inference.n_post", 40), "inference.n_post", word="outside 50 to 200")
     # a bad context is the caller's: refused
     try:
         T.validate(d, {"T_rec": -1})
@@ -515,6 +533,62 @@ def test_t81e_file():
         except T.ConfigRefused as exc:
             assert exc.key == "processing.windows.window_bins"
         assert _snapshot(root3) == {}
+    finally:
+        _cleanup()
+
+
+def _set_refused(P, key, v, context, words):
+    before = _snapshot(P.folder)
+    try:
+        T.set_value(P, key, v, context)
+    except T.ConfigRefused as exc:
+        assert exc.key == key and words in exc.line, exc
+        assert _snapshot(P.folder) == before
+        return
+    raise AssertionError("set_value accepted %s = %r" % (key, v))
+
+
+def _read_refused(P, context, key, words):
+    try:
+        T.read(P, context)
+    except T.ConfigRefused as exc:
+        assert exc.key == key and words in exc.line, exc
+        return
+    raise AssertionError("read accepted %s with %r" % (key, context))
+
+
+def test_t81h_context_values():
+    """Block 86a, ruling of 2026-12-22: a value above the static maximum is set only with its
+    context, and then leaves the file readable without it."""
+    other = "processing.bursts.min_spikes"
+    try:
+        for key, v, ctx, small, static, refusal in (
+                ("diagnostics.draws.per_observation", 500, {"heldout_arrays": {"n_post": 1000}},
+                 {"heldout_arrays": {"n_post": 200}}, "500 is outside 50 to 100",
+                 "500 is outside 50 to 200"),
+                ("inference.n_post", 300, {"bundle_sample": {"n_post": 300, "seed": 0, "M": 5}},
+                 {"bundle_sample": {"n_post": 100, "seed": 0, "M": 5}},
+                 "300 is outside 50 to 200", "300 is outside 50 to 200"),
+                ("inference.seed", 123456,
+                 {"bundle_sample": {"n_post": 100, "seed": 123456, "M": 5}},
+                 {"bundle_sample": {"n_post": 100, "seed": 7, "M": 5}},
+                 "123456 is outside 0 to 99999", "123456 is outside 0 to 99999")):
+            P = FakeProject(_tmpdir("t81h"))
+            _set_refused(P, key, v, None, static)
+            assert T.set_value(P, key, v, ctx)[key] == v
+            assert T.read(P)[key] == v and T.read(P, ctx)[key] == v
+            new = T.set_value(P, other, 4)
+            assert new[other] == 4 and new[key] == v
+            _set_refused(P, key, v, None, static)
+            _read_refused(P, small, key, refusal)
+        # the default 100 above a small evaluation: refused with the context, and repairable
+        key = "diagnostics.draws.per_observation"
+        for n, rng in ((50, "50 to 50"), (40, "40 to 40")):
+            P, ctx = FakeProject(_tmpdir("t81h")), {"heldout_arrays": {"n_post": n}}
+            T.set_value(P, other, 4)
+            _read_refused(P, ctx, key, "100 is outside " + rng)
+            assert T.set_value(P, key, n, ctx)[key] == n
+            assert T.read(P, ctx)[key] == n
     finally:
         _cleanup()
 
