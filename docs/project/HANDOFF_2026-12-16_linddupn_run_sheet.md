@@ -2,6 +2,7 @@
 
 | Date | Change |
 |---|---|
+| 2026-12-21 | v1.7. The evaluation read (the log's row of the same date has the numbers): D_sim NLL -8.566, coverage at 0.90 0.812 (interior 0.962), SBC rejects Sigma; the gate flags 126 of 540 recorded windows, all class 0. Not clearly worse than LindDUP A1 on D_sim: no search (D-293's criterion). Open: the first look's finishing job; Sigma's SBC; the batch pattern of the flagged control wells. |
 | 2026-12-21 | v1.6. Run complete: `PIPELINE DONE` 2026-12-19 17:11 (M = 10, L_bar -8.565676 nats/row); the chain: evaluation complete (`runs/linddupn/evaluation_rec`, 82 MB), first look submitted (`runs/linddupn/first_look`, 41 MB, 5 sample files; only `jobs` and `samples` present on 2026-12-21, its end not yet seen). Next: read the evaluation; the comparison with the earlier 9-electrode ensemble (D-293). |
 | 2026-12-18 | v1.5. 15:00: `sim_redetection`, `label_freeze`, `bank_plan` done; `real_bank` refused at 13:28 (the cohort of record holds pooled traces; normalised pooling needs each electrode's). Remedy (D-300): copy the window test's v2 N bank to `/davinci-1/home/ldellamea/banks/linddupn_real`, then `--retry real_bank`; the stage is skipped on its artefact and `sim_bank` resumes. |
 | 2026-12-18 | v1.4. Restart done at 13:15 (SBI `sci/coarse` 7ab4f49): the plan resumed (391 tasks kept, 0 to run), no test task, gate job 2127507 submitted 13:18; stage `running`. Next to look for: `sim_redetection: wrote .../REEXTRACTION_RECORD.json`, then `bank_plan`. |
