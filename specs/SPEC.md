@@ -11760,6 +11760,471 @@ Read but not edited by any of the four: `recordings/listing.py`, `recordings/__i
 `panels.py`, `workbench.py`, `bundle.py`, `smoke.py` (suites found by glob: no edit needed to list the new suites),
 `docs/tool/prototype/frames/**`.
 
+### Blocks 86 to 90, section 0: one shared file written by the orchestrator with the stubs (owned by no implementer)
+
+`sbitool/stepping.py` (new). The five engines share one sequence: read the values, check the needed steps, take the
+digests BEFORE computing, compute, write one record. Written once so that "this computer" and block 91's command cannot
+differ. As `problems.py` in E1: complete in the stub commit, edited by no block. (Alternative: P2.)
+
+```
+class StepRefused(Refusal)            # a step cannot start
+class Cancelled(Refusal)              # name "Cancelled", line "<step name>: cancelled",
+                                      # what "Nothing of this step was recorded; the steps before it stay done."
+Step = namedtuple("Step", "id name needs keys")
+   # id, name: the frame's; needs: ((layout, step), ...), other layouts allowed; keys: toolconfig keys, FIXED left out
+Layout = namedtuple("Layout", "layout name steps inputs compute upstream")
+   # inputs(project, subject) -> {name: sha256}; compute: {step id: fn(ctx) -> (arrays, summary, files)};
+   # upstream(project, subject, cfg) -> results.state's `upstream` mapping for every step of OTHER layouts it needs
+
+def config(project, params=None, context=None) -> dict
+   # toolconfig.read(project, context), with `params` ({key: value}, flat, any subset of the keys) normalised and laid
+   # over it, then toolconfig.validate(..., context); ConfigRefused as toolconfig raises it
+def step_params(step, cfg) -> {key: value}          # the values of step.keys: what the record keeps
+def own_upstream(layout, project, subject, cfg) -> dict
+   # {(layout, step): {"params_now", "inputs_now", "needs"}} for each step, merged with layout.upstream(...)
+def states(layout, project, subject, cfg=None) -> {step id: {"state", "reasons"}}   # results.state with `upstream`
+def check(cancel)                     # raises Cancelled when cancel is not None and cancel() is true
+def run(layout, project, subject, step, params=None, progress=None, cancel=None, route="local", context=None) -> dict
+```
+
+`run`, in this order: (1) an unknown step id: StepRefused "Unknown step", line `"<id> is not a step of <layout name>"`;
+(2) `cfg = config(...)`; (3) each needed step must be "done" by `results.state(..., upstream=...)`, else StepRefused, name =
+the step's name, line `"<layout name>, <needed step name>: not run"` or `"...: stale (<first reason>)"`, what "Run that step
+first."; (4) `needs` = {"<layout>:<step>": results.digest(...)}, `inputs`, `started_utc`; (5) `check(cancel)`, `compute`,
+`check(cancel)`; (6) `results.write(project, layout, subject, step, arrays, summary, params, inputs, needs, route, timing,
+files=files)`; (7) returns `results.read_record(...)` (no arrays). A refusal or a cancel writes nothing and leaves the
+older record as it was. `ctx` holds project, subject, step, cfg, params, progress, cancel, record_dir and
+`need(layout, step)` (= `results.read`, arrays included).
+- `progress`: None or a callable given block 71's record (`progress.Reporter`) [read: sbitool/progress.py]. `cancel`: None or
+  a callable returning bool, polled between units of work. Block 96's host maps them to `ctx.progress(frac, note)` and
+  `ctx.onCancel` [read: kit README (11)]; a Refusal's `as_problem()` gives the kit's {name, line, what}.
+- Staleness equals the kit's. The kit also counts the parameters of a panel a step is fed by [read: kit README,
+  "Staleness"]; checked in the four layouts: every such parameter belongs to the step itself or to a step it needs.
+- Check to commit with it: a two-step fake layout covering order, refusals, cancel, digests taken before `compute`.
+
+Common to the four engines:
+- Module functions `run(project, subject, step, params=None, progress=None, cancel=None, route="local")`,
+  `states(project, subject)`, `read(project, subject, step)` (= `results.read`) and `problems(project, subject, params=None)`
+  -> list of `problems.problem` dicts (severities "refuse", "advise"; no step is run). `project` is a `project.Project`.
+- Cluster: block 91 calls the same `run(..., route="hpc")`. On disk it needs the project folder (`project.json`,
+  `config/sbitool.json`, the needed steps' records) and the sources at the paths `project.json` names. Digests are of
+  content (`results.digest_source`), so another machine's paths do not matter to `load_folder`; giving the job the
+  cluster's paths is block 91's.
+- NaN in float arrays stands for the panels' None; summaries hold None (plain JSON). `rec` in a summary = the subject.
+- No engine edits `sbitool/server.py` (block 93 registers them) nor `sbitool/toolconfig.py` (P3).
+
+---
+
+### Block 86: the Processing engine (`sbitool/processing.py`; amends 67, 68) (plan B block 86; D-242, D-280)
+
+- Purpose: the eight steps of the Processing layout over a project's recordings, each a result record; and what the page
+  asks for without a step (the raw view, the problems, the compliance).
+- Files owned: `sbitool/processing.py` (new); `sbitool/tests/test_smoke_tool_processing.py` (new). EDITS (flagged):
+  `sbitool/workbench.py`, `sbitool/analysis.py`, `sbitool/tests/test_smoke_tool_workbench.py`,
+  `sbitool/tests/test_smoke_tool_analysis.py`. `sbitool/panels.py` is NOT edited: `panels.configuration` drops a
+  top-level `preprocessing` (SPEC, "Block 81: as built", OPEN), so this block always goes through
+  `Workbench.set_settings(toolconfig.processing_settings(cfg))`, whose `_panel_settings` puts it inside the extraction
+  [read: workbench.py].
+- Amendments of `workbench.py` (existing calls unchanged):
+  - (a) `Workbench(folder, adapter, pattern=None, options=None, use_store=True, project=None, label=None)`: `_store` becomes
+    `cache.default_root(self.folder, o.name, project=project, label=label)` (block 82's form). `project` without `label`,
+    or the reverse: WorkbenchError.
+  - (b) `raw_view(..., processed=True, stage=None)`: `stage` None = as now; "raw" = no step; "filtered" = the settings'
+    steps up to and including `bandpass_filter`; "referenced" = up to and including `common_reference`. A stage whose
+    step is not in the settings: WorkbenchError `"stage 'filtered': the settings have no bandpass_filter"` (resp.
+    common_reference). `noise_level` and `threshold` are None for a stage that is not the whole chain (the threshold is a
+    line of the signal detected on). `_envelope` takes the list of steps instead of `processed`; its store key stays the
+    list, so envelopes already stored stay valid.
+  - (c) `adopt_detection(name, arrays, meta) -> bool`: stores a whole-recording detection computed elsewhere (this block's
+    `det` record, possibly made on the cluster) under the settings in force, then loads it as `_whole_from_store` does;
+    False when its electrodes are not the recording's. Arrays and meta exactly as `_save_whole` writes them.
+- Amendment of `analysis.py`: `histogram(values, bins=20)` also takes a rule name in `BIN_RULES = ("sturges", "sqrt", "fd")`:
+  edges = `numpy.histogram_bin_edges(v, bins=rule)` on the float64 values; when that gives more than `HIST_BINS_MAX = 200`
+  bins, 200 equal bins (the frame's cap [read: proc_layout.js `histOf`]; needed: "fd" on 100 close values and one outlier
+  gave 82312 bins [run here]). An integer keeps its meaning. `Workbench.histogram` passes `bins` through unchanged.
+- Notation: e an electrode; T_rec [s] the duration, n_samples / fs_raw; N_e the number of its spikes over [0, T_rec];
+  MFR_e = N_e / T_rec [Hz]; theta_lo = `mfr_threshold_hz`, theta_hi = `mfr_max_hz` or none; dt = `w_size_s` [s]; K the number
+  of bins `windows.traces` gives; W = `window_bins` [bins]; S_1..S_C the subregions (C = `n_subsets`), each of n_e =
+  `electrodes_per_subset` electrodes; x_c[k] the trace of S_c [spikes per bin per electrode], k = 0..K-1; window j =
+  the bins [jW, (j+1)W), j = 0..n_w - 1.
+- Class `Processing(project)`: keeps one Workbench per recordings source (adapter and options are the source's), so that the
+  server does not reopen recordings; its methods are the module functions without `project`. The module functions build a
+  temporary one.
+- Before set_settings, `excluded` is restricted to ids the recording holds: the configuration has ONE list for the
+  project, `set_settings` refuses an id absent from the recording [read: workbench.py], and the frame intersects
+  [read: proc_layout.js `handOf`]. Ids left out are named in the `win` summary (`excluded_absent`). See U2.
+- Inputs of every step: {"source": `results.digest_source(project, entry path)`}. Record place: `analysis/<label>/<name>/processing/`.
+- The steps ("p." = "processing."; arrays name: shape dtype [unit]; E_0 electrodes in increasing id):
+
+| Step (name) | Needs | Keys | Arrays | Summary |
+|---|---|---|---|---|
+| `filt` (Filtering) | - | p.extraction.preprocessing.bandpass_filter, ...bandpass_filter.filter_order | none | rec, kind, given, band ([lo, hi] Hz or None), filter_order |
+| `ref` (Referencing) | filt | ...common_reference.operator, .by | none | rec, given, operator (None when none), by, chain (`Workbench.chain`) |
+| `det` (Detection) | ref | p.extraction.detection.detect_threshold, .exclude_sweep_ms | `electrodes` (E_0,) i8; `counts` (E_0,) i8; `samples` (sum N_e,) i8 [sample index]; raw only: `amplitude` (sum N_e,) f4, `noise_level` (E_0,) f8, `threshold` (E_0,) f8 [unit] | rec, given, kind, unit, fs_hz, n_samples, T_rec_s, n_spikes, sweep_samples, positions_um, grid, source |
+| `win` (Subregions and windows) | det | the four partition keys p.extraction.{mfr_threshold_hz, mfr_max_hz, n_subsets, electrodes_per_subset}, p.excluded_electrodes, p.extraction.{w_size_s, gaussian_window_s}, p.windows.window_bins | `electrodes` (E_0,) i8; `status` (E_0,) i1 (index in `panels.STATUSES`); `rate_hz` (E_0,) f8 [Hz]; `sub_center` (C,) i8; `sub_members` (C, n_e) i8; `traces` (C, K) f4; `window_start` (n_w,) i8 [bins]; `window_bands` (n_w, 2) f8 [s] | rec, counts per status, C, n_none, K, dt_s, W, n_windows, window_s, extraction (`Workbench.configuration()`), excluded_absent |
+| `rates` (Map) | win | - | `electrodes` (E_0,) i8; `n`, `rate_hz` [Hz], `isi_cv`, `mean_isi_s` [s]: (E_0,) f8 | rec |
+| `bursts` (Bursts) | win | the five p.bursts.* | `electrodes`; `burst_counts` (E_0,) i8; `burst_times` (B, 2) f8 [s], electrode after electrode; `burst_sizes` (B,) i8 [spikes]; `burst_rate_per_min`, `burst_spike_fraction` (E_0,) f8 | rec, total B |
+| `stats` (Statistics) | win | the five p.bursts.* | `ok_electrodes` (E_ok,) i8; `values` (7, E_ok) f8, rows in `STATS` order | rec, box {stat: {n, q1, med, q3, whislo, whishi, min, max, n_fliers} or None} |
+| `hist` (Histograms) | win | p.histograms.bins, p.histograms.kde_factor, the five p.bursts.* | per stat s: `counts_<s>` (nb,) i8, `edges_<s>` (nb + 1,) f8; with a curve `kde_x_<s>`, `kde_y_<s>` (121,) f8 [electrodes per bin] | rec, rule, per stat {n, w, med, kde_h} |
+
+  `STATS = ("n", "rate_hz", "isi_cv", "mean_isi_s", "burst_rate_per_min", "burst_spike_fraction", "burst_count")`: the frame's
+  seven, in `panels.STAT_KEYS` names. FIXED keys (method, peak_sign) are used but not recorded (block 82's rule).
+- What each step calls: `filt`, `ref` build the lazy chain (nothing is read), so a band above the Nyquist frequency or a row
+  of one channel is refused there; `det` `Workbench.detect` (whole recording), or the file's trains (`given` true); `win`
+  `Workbench.status`, `regions`, `trace`, `window_bands`, `configuration`; `rates`, `bursts` `Workbench.statistics`, `bursts`,
+  `burst_sizes`; `stats` `Workbench.boxes(STATS)`; `hist`, on the values of `Workbench.boxes`, `analysis.histogram` (the rule)
+  and, when c = `kde_factor` > 0, `analysis.kde(v, c, 121)`, whose density f is stored as f n w (n values, w the bin width:
+  the histogram's scale, as the frame). Every step after `det` first gives the workbench the `det` record
+  (`adopt_detection`), never a new detection.
+- Refusals (`ProcessingRefused(Refusal)`; a WorkbenchError or AnalysisError otherwise keeps its first line, name = the step's):
+  - `"The subregions cannot be formed"`, line `"<made> of <C> subregions of <n_e> electrodes"`, key p.extraction.n_subsets; made
+    = the largest C' < C for which `windows.subregions` succeeds, 0 when none (the frame reads the partial partition, which
+    the extractor's exception does not give).
+  - `"No window fits the recording"`, line `"W = <W> bins, the recording has <K>"`, key p.windows.window_bins.
+  - `"Burst thresholds out of order"`, line `"a > b"`, key p.bursts.max_begin_isi_s.
+  - `"Unknown recording"`, line `"<subject> is not in the project's sources"`.
+- `problems(...)`: the refusals above that can be told without a run (the partition only when `det` is done), and two
+  advices: `"The dead time is under one sample"`, line "no spike would be detected" (raw; int(exclude_sweep_ms fs_raw /
+  1000) = 0); `"The windows differ from the simulated data"`, line `"compared with <label>"` (from `compliance`).
+- Without a step:
+  - `view(subject, t0, t1, n_px, electrodes=None, stage="raw", progress=None)` = `Workbench.raw_view(..., stage=stage)`;
+  - `compliance(subject, simulations=None) -> panels.compliance(...)` against the first `shard_*.json` (sorted) of the
+    simulations source labelled `simulations` (default the first); no such source: state "none";
+  - `metadata(subject)` = `Workbench.metadata()`.
+- Panels from the records: Probe = win + det's positions; Raster and traces = `view` + det + bursts + win's bands;
+  Subregions and windows = win; Map = rates or bursts, with win's status; Statistics = stats; Histograms = hist;
+  Compliance = `compliance`. "With the other recording" reads the OTHER subject's own `stats` record (P4).
+- Must NOT: compute a statistic itself; edit panels.py; run a detection inside a later step; write outside `path_for`;
+  store raw voltage; call `panels.configuration(rec, processing_settings(cfg))`.
+- Cancel and progress: SpikeInterface's detection is one call (`Workbench.detect` reports one unit): cancel acts before and
+  after it, not inside. The page must say so.
+- Smoke test (temporary projects; synthetic raw recordings built as test_smoke_tool_workbench.py builds them):
+  - T86a each step's arrays equal `Workbench`'s / `panels`' functions called directly with the same settings, bit for bit.
+  - T86b the preprocessing reaches the record: with band 300-3000 and median, `win` summary `extraction.preprocessing` has
+    the two steps (order 2, by probe_row); with "off" and "none" the key is absent.
+  - T86c `raw_view(stage=...)` equals `get_traces` of `si.preprocess(rec, steps[:k])` reduced by plain loops, k = 0, 1, 2; the
+    refusal without a band-pass; the old `processed` calls unchanged.
+  - T86d the rule names: edges equal `numpy.histogram_bin_edges(v, rule)`; the outlier case gives 200 bins; an integer as before.
+  - T86e two labels holding a same-named recording: two records, two stores (`processed/<label>/<name>`).
+  - T86f a chain: changing `detect_threshold` makes det, win, rates, bursts, stats, hist stale and not filt, ref; changing a
+    burst key makes only bursts, stats, hist stale.
+  - T86g each refusal with its exact name and line; an excluded id absent from the recording is ignored and named.
+  - T86h `det` copied from a second project with the same file content (`results.load_folder`) is adopted: `win` runs with
+    detection patched to raise.
+  - T86i cancel before `compute` writes nothing; nothing is written outside the project.
+  - Run: `cd /home/claude/tool && PYTHONDONTWRITEBYTECODE=1 SBIX_CLONE=<checkout> flock /tmp/heavy.lock python3
+    sbitool/tests/test_smoke_tool_processing.py`, then the workbench and analysis suites. The Sbi-extractor is not on this
+    machine: win, rates, bursts, stats, hist SKIP without it. Not testable here: a real recording, more than 64 electrodes.
+- Depends on: section 0; 80, 81, 82; 67, 68, 70, 74 as amended. Implements D-242 (2), (4) (labelled sources processed alike;
+  everything inside the project), D-206 as amended (the configuration built step by step), D-280 answers 13, 14, 20.
+
+---
+
+### Block 87: the Neuronal dynamics engine (`sbitool/dyn_engine.py`) (plan B block 87; D-244, D-280 answers 10 and 11)
+
+- Purpose: the two steps of the Neuronal dynamics layout on the spikes Processing detected, by block 83's functions.
+- Files owned: `sbitool/dyn_engine.py` (new); `sbitool/tests/test_smoke_tool_dyn_engine.py` (new). Edits NO existing file.
+- It opens no recording and no Workbench: spikes, statuses, bursts and windows come from Processing's RECORDS, so the
+  cluster needs only the project folder, and staleness follows Processing by digest.
+- Notation: block 83's (dt, sigma, K, E, X, y_j, lambda_j, F_j, k*, V). A = the active electrodes = those whose status in
+  `processing:win` is "ok" (ruling O13); B_net the number of network bursts. Spike time = sample / fs_raw_hz [s].
+- Chosen electrodes: `dynamics.electrodes` restricted to the recording's ids, in increasing id; the empty list = A. One list
+  serves Activity, Trajectories and Loadings (D-244 (6)). An id chosen by hand is used whatever its status (the frame).
+
+| Step (name) | Needs | Keys (dynamics.) | Arrays | Summary |
+|---|---|---|---|---|
+| `rates` (Smoothed rates) | processing:det, processing:win, processing:bursts | rates.bin_s, rates.smoothing_s, span.start_s, span.to_end, span.end_s, electrodes, network_bursts.min_fraction | `t` (K,) f8 [s]; `x` (K, E) f8 [Hz]; `pop` (K,) f8 [Hz]; `electrodes` (E,) i8; `dropped` (.,) i8; `network_bursts` (B_net, 2) f8 [s] | rec, K, E, dt, t0, t1, T_rec, n_chosen, n_dropped, radius_bins, kernel_exceeds_span, n_active, burst_need, min_fraction |
+| `pca` (PCA) | rates | pca.standardise, pca.n_components, pca.variance_fraction | `scores` (K, n) f8 [Hz, or sd units]; `loadings` (E, min(10, q)) f8; `lambda` (q,) f8; `cum` (q,) f8; `held` (n,) f8; `mean` (E,) f8 [Hz]; `sd` (E,) f8 [Hz] (standardised only); `burst_mean` (B_net, n) f8 (NaN: no bin inside); `burst_n` (B_net,) i8 | rec, K, E, q, n, k_star, total, inside, outside, n_inside, standardised |
+
+  `rates` = `dynamics.span`, `dynamics.rates`, `dynamics.network_bursts` (on `burst_times`, with A). `pca` = `dynamics.pca` on the
+  record's `x`, `dynamics.interval_means` over the network bursts, `dynamics.inside_outside` on y_1. Stored as float64, so that
+  `pca` from the record equals `pca` in memory. `min_fraction` sits in `rates` because Activity shades the bursts and the
+  navigator marks them. The frame also computes the windows' means; no panel draws them since D-244 (2): left out.
+- `overview(project, subject) -> dict` (no record; before any run): electrodes, positions, status, subregions, window bands,
+  T_rec and `activity` (floor(T_rec / 0.1),) i8, the spikes of A per 0.1 s (`numpy.histogram`; the frame's ACT_DT).
+- Refusals: block 83's, passed on unchanged ("Too few electrodes", "Span too short", "More components than electrodes",
+  "Invalid setting", "Invalid data"); Processing not run: section 0's. Added: `"The rates are too large"`, line `"<K> bins x
+  <E> electrodes"`, key dynamics.rates.bin_s, when 8 K E exceeds `cache.MAX_ARRAY_BYTES` (checked before computing).
+- `problems(...)`: the first three without a run, and the frame's advice `"Smoothing narrower than a bin"`, line `"<sigma> ms
+  against bins of <dt> ms"`. The context given to toolconfig is {"T_rec": T_rec}.
+- Panels: Trajectories, Playback = pca + rates `t`; Activity = `processing:det` before the run, `pop` after; Eigenvalues =
+  `lambda` (the page pads with zeros to E if it wants E, ruling O12), `cum`, k_star; Loadings = `loadings` + positions;
+  Components in time = `scores`. The information panel says these rates are not the model's input, which is the extractor's
+  trace per subregion with its own smoothing (D-280 answer 10).
+- Must NOT: detect spikes or bursts; decide "active" by a rule of its own; use Processing's subregion traces as rates.
+- Smoke test (records written with `results.write`: no extractor needed):
+  - T87a the frame's six reference cases (dyn_dump.js, dyn_data.py, as T83a) written as Processing records with the default
+    burst thresholds: `rates` and `pca` reproduce dyn_ref.json to 1e-8 relative (SKIP without node).
+  - T87b `run` equals block 83's functions called directly, bit for bit; `pca` from the record equals `pca` in memory.
+  - T87c active = status "ok": an electrode with status "hand" or "above" and a rate above the threshold is not in A; chosen by
+    id it is used.
+  - T87d E = 12 electrodes, A = all, `min_fraction` 0.05: burst_need = 1; 0.5: burst_need = 6.
+  - T87e a rewritten `processing:bursts` record makes rates and pca stale; `variance_fraction` alone makes only pca stale.
+  - T87f each refusal; no `processing` record: "Processing, Detection: not run"; a chosen list with an absent id.
+  - Run: `cd /home/claude/tool && PYTHONDONTWRITEBYTECODE=1 flock /tmp/heavy.lock python3
+    sbitool/tests/test_smoke_tool_dyn_engine.py`.
+- Depends on: section 0; 81, 82, 83; block 86's RECORD FORMAT only (its table above), so it can be written in parallel with
+  86. Implements D-244 (6), D-280 answers 10 (a) and 11 (a), ruling O13.
+
+---
+
+### Block 88: the Network diagnostics engine (`sbitool/diagnostics.py`) (plan B block 88; D-280 answers 6, 7, 12)
+
+- Purpose: the checks of a model on simulations held out from its training: the held-out arrays taken from the evaluation by
+  default, or computed here from a held-out bank; then the frame's eleven steps. Per model: subject None.
+- Files owned: `sbitool/diagnostics.py` (new); `sbitool/tests/test_smoke_tool_diagnostics.py` (new). EDITS (flagged):
+  `sbitool/session.py`: the body of `Session.model` moves to a module function `model_of(bundle) -> dict` that
+  `Session.model` calls (it reads only `self._bundle` [read: session.py]); no change of behaviour; and
+  `sbitool/tests/test_smoke_tool_session.py` (one check: the two are equal).
+- Pipeline functions CALLED, never re-implemented (through `_sources.use("model", "evaluation")` and `import _evalpath`):
+
+| File | Functions |
+|---|---|
+| hpc/npe_local.py | `hpd_values`, `local_coverage_test` |
+| hpc/npe_diagnostics.py | `simulation_based_calibration`, `tarp`, `posterior_contraction`, `information_spectrum` |
+| hpc/joint/stage3/joint_diagnostics.py | `effective_rank`, `cluster_scores`, `spectrum_is_estimable` |
+| hpc/joint/replicate_statistic.py | `posterior_moments`, `replicate_statistic`, `p_eff_from_trace`, `box_prior_covariance` |
+| hpc/pipeline/evaluation/ev_metrics.py | `coverage_curve`, `nll_block` |
+| hpc/pipeline/evaluation/ev_sample.py, ev_plan.py, ev_rec_data.py | `sample_set`; `seed_of`; `report_rows`, `calibration_rows`, `draw_rows` (local route) |
+
+  NOT `hpc/gate_data.py`'s `effective_rank` (the same ratio): that module imports pyarrow, which is not installed.
+
+**The held-out set: record `heldout`** (an engine step the frame lacks: P5). Every step needs it.
+- `load_evaluation(project, path, progress=None, cancel=None) -> dict` (DEFAULT; route "hpc"). `path`: the evaluation's `samples/`
+  folder copied back by the user. The ensemble is the `<stem>_sample.json` whose sha256 equals the bundle's
+  `manifest["provenance"]["sample_json_sha256"]`; none: refused `"Another model's evaluation"`, line `"no <stem>_sample.json in
+  <path> is the one this model was exported from"`. Then `<stem>_sim.npz` is read (block 35's SIM_ARRAYS); its n, M, n_post,
+  p must be the JSON's, else `"Damaged evaluation"`. `path` is only read.
+- `compute_heldout(project, simulations, rows_per_network=2, params=None, progress=None, cancel=None, route="local") -> dict`,
+  only for a simulations source given by its label. Bank: `run_joint_arms.load_arm_index("<path>/*.npz")`. The split
+  (split_fracs from the card, split_seed and split_hash from the manifest) is recomputed: equal hash = the training bank, and
+  ONLY its report rows are used (`report_rows`); another hash = another bank, every row used, summary `heldout_by` "another
+  bank" and an advice, since nothing here can prove it was not trained on. split_fracs still TODO: refused `"The split is
+  unknown"`. Then `draw_rows(donor, rows_per_network)` and `sample_set(model.load(bundle), x, theta, in_box, n_post,
+  seed_of(seed, "sim"), batch_rows)` with the bundle's sample values.
+- Arrays (n_d draw rows, n all rows; both routes): `rows`, `donor`, `well`, `cls` (n_d,) i8; `calib`, `in_box` (n_d,) bool; `theta`
+  (n_d, p) f8 [unit box]; `logq_ref` (n_d,) f8, `logq_ref_members` (n_d, M) f8 [nats]; `draws` (n_d, n_post, p) f4;
+  `draw_member` (n_post,) i8; `logq_draws`, `logq_draws_own` (n_d, n_post) f4; `stats` (n_d, 8) f4; `z` (M, n_d, d_z) f4;
+  `all_logq_ref` (n,), `all_logq_ref_members` (n, M) f8, `all_in_box` (n,) bool; from the evaluation only: `gate_theta_ref`,
+  `gate_theta_rank`, `gate_theta_null` (N_., p) f8, the parameters of the bundle's gate rows in the gate sets' own order
+  (rows of `gate_role` 1, 2, 3 in row order [read: export.py `_gate_sets`]), for block 90.
+- Summary: source ("evaluation" | "bank"), path or label, stem, n, n_d, N (below), n_post, M, p, names, units, bounds,
+  rows_per_network, heldout_by. Inputs: {"model"} plus {"evaluation": sha256 of the npz} or {"sim:<label>"}; `states` compares
+  only "model" and "sim:<label>" (the evaluation's folder need not stay). Hashing a large bank takes minutes once, then the memo.
+
+**Notation.** i = 1..N the CALIBRATION rows: the first row of each simulated network, theta*_i in the open box (0,1)^p. S =
+`diagnostics.draws.per_observation`; theta_i^(s), s = 1..S, the first S/M stored draws of each of the M members, theta_i^(s) ~
+q_E(theta | x_i), q_E the equal-weight mixture of the members' q_m(theta | x_i). L a level in (0, 1); G = {0, 0.02, ..., 1};
+z_i the embedding of x_i by member 1 (`MEMBER = 0`; P6); k = 1..p a parameter.
+- One row per network because rows that share theta make the uniformity checks anti-conservative: an exact posterior
+  fails in 0.975 of replicates with 16 rows per theta, 0.055 with one [read: SPEC sec. 8, Q-E2]. The frame uses all 400
+  observations (two per theta); here only `replicate` uses a network's second row.
+- `diagnostics.heldout.set`: "test" = the report split, the only set the evaluation holds; "calibration" is refused: `"Held-out
+  set"`, line `"the evaluation holds the report split only"` (P7).
+- eps(N, L) = sqrt(ln(2 / (1 - L)) / (2N)), the Dvoretzky-Kiefer-Wolfowitz half-width (the frame's). `# Custom:` one line; no
+  pipeline function, statsmodels not installed. It is slightly wider than the exact `scipy.stats.kstwo.ppf(L, N)`: 0.0429
+  against 0.0428 at N = 1000, L = 0.95 [run here].
+
+| Step (name) | Keys (diagnostics.) beside heldout.set, draws.per_observation | Computes | Arrays; summary |
+|---|---|---|---|
+| `coverage` (Expected coverage) | coverage.band_level | h_i = (1/S) #{s : log q_E(theta_i^(s)\|x_i) >= log q_E(theta*_i\|x_i)} (`hpd_values`); C(g) = (1/N) #{i : h_i <= g} on G (`coverage_curve`); per member with its own draws and density | `hpd` (N,), `grid` (51,), `curve` (51,), `curve_members` (M, 51); eps, dev = max\|C - g\|, signed = mean(C - g), N, S |
+| `sbc` (SBC) | sbc.bins B, sbc.band_level L, sbc.family_level L_f | r_ik = #{s : theta_ik^(s) < theta*_ik} (`simulation_based_calibration`); u_ik = (r_ik + 1/2)/(S + 1); F_k their ECDF; D_k = sup\|F_k(u) - u\|; counts of floor(r B/(S+1)); outside when D_k > eps(N, L); family when D_k > sqrt(ln(2p/(1 - L_f))/(2N)) | `ranks` (N, p), `diff` (p, 101), `counts` (p, B), `lo`, `hi` (B,); per k {D, out, fam, shape, verdict}; eps, eps_family, n_out, n_family |
+| `tarp` (TARP coverage) | tarp.band_level | f_i = (1/S) #{s : \|\|theta_i^(s) - r_i\|\| < \|\|theta*_i - r_i\|\|} (`tarp`), r_i uniform on the box (the frame); and with r_i read out from the eight window statistics (mode "x", the evaluation's primary) | `curve_random`, `curve_x` (51,); eps, dev, signed, ks_p for each; notes |
+| `recovery` (Parameter recovery) | - | 10, 50, 90 % quantiles of the draws (`numpy.quantile`, linear); offset_k = mean_i(median - theta*)/sigma_0, rmse_k likewise, sigma_0 = 1/sqrt(12); share of theta* inside the 80 % interval | `q10`, `q50`, `q90`, `theta` (N, p); inside, bias, rmse (p) |
+| `contraction` (Contraction per parameter) | contraction.threshold | c_k = 1 - mean_i Var(theta_k\|x_i)/Var_i(theta*_ik) (`posterior_contraction`); spread: the 10 and 90 % quantiles over i of 1 - Var(theta_k\|x_i)/Var_i(theta*_ik) | `c`, `p10`, `p90` (p,); n_informed, thr |
+| `local` (Local calibration; needs coverage) | none of the two; local.n_neighbors k, local.band_level | `local_coverage_test(hpd, z, z[picks], n_neighbors=k)` WITH its null (n_null 200); picks = the row nearest the centroid of each class; band binom(k, alpha)/k, Bonferroni over the 11 levels | `alpha_grid` (11,), `curves` (C_l, 11), `lo`, `hi` (11,), `p_value` (C_l,), `picks`; experimental: true, inside per pick |
+| `logprob` (Held-out log-probability) | none (heldout.set only) | log q_E(theta*\|x), log q_m(theta*\|x) over EVERY report row in the box (`nll_block`) | `ens` (n_in,), `members` (n_in, M); means, n_out_of_box |
+| `spectrum` (Effective rank) | embedding.variance_fraction v (no draws) | eigenvalues l_1 >= ... of Cov(z) (`numpy.linalg.eigvalsh`); r_eff = (sum l)^2/sum l^2 (`effective_rank`); the least n with a cumulative share >= v | `share` (d_z,); r_eff, n, d_z |
+| `embedding` (Embedding of held-out simulations) | none (no draws) | three principal components (scikit-learn `PCA(3, svd_solver="full")`, largest \|loading\| positive); `cluster_scores(z, class)` | `scores` (N, 3), `cls` (N,); held (3), ari, silhouette, classes |
+| `info` (Information spectrum) | information.threshold | eigenvalues mu_j of Cov_i(E[theta\|x_i]) against Cov_i(theta*_i) (`information_spectrum`); refused when `spectrum_is_estimable(N, p)` is false | `eig` (p,); n_above, thr |
+| `replicate` (Replicate consistency) | replicate.correct_mc | for each network with two draw rows a, b: T = Delta^T (2 Cbar)^-1 Delta (- p/S when corrected), Delta = m_a - m_b, Cbar = (C_a + C_b)/2, m and C the draws' mean and covariance; p_eff = p - tr(Sigma_0^-1 Cbar), Sigma_0 = I/12 | `T`, `p_eff`, `log10_ratio` (n_pairs,), `counts` (24,), `edges` (25,) on [-1.5, 1.5]; median, n_pairs, n_nonpositive |
+
+- Details the table does not hold:
+  - `sbc` band per bin: the 1/2 -+ L/2 quantiles of Bin(N, p_b), p_b = (number of ranks 0..S falling in bin b)/(S + 1). The frame
+    uses 1/B for every bin; S + 1 is not a multiple of B (S = 100, B = 10: the first bin holds 11 ranks, the others 10 [run
+    here]), so an exact posterior would show a first bar 9 % high. `sbc_block` uses the exact p_b too [read: ev_metrics.py].
+  - `shape` uses the frame's words by the thresholds of `npe_diagnostics._rank_uniformity`; `verdict` is the pipeline's own text.
+  - Classes (local, embedding): the bank's `cls` when it has at least two values, else the thirds of the parameter with the
+    largest contraction (the frame's rule); the summary says which.
+  - Neighbours include the picked row itself (as the frame and the function do).
+- Refusals (`DiagnosticsRefused`): `"No held-out arrays"`, line "load the evaluation or give a held-out bank"; `"Draws per
+  observation"`, line `"<S> is not a multiple of the <M> networks"` or `"<S> is above the <n_post> draws the arrays hold"`; `"Too few
+  draws"`, line `"<S> draws for <p> parameters"` (replicate, S <= p); `"No replicate pairs"`, line "one row per simulated network"
+  (P8); `"No model"`, line "the project has no model file". `problems`: the frame's two advices, "Few observations per bin" (N/B <
+  20) and "A wide neighbourhood" (k > N/4), with N the real one.
+- Without a step: `training(project)` = `Bundle.training()`: the panel Training and validation draws `npe` and `val_npe` per
+  `epoch`, Search trials `nll` per trial and `chosen`; None = "not in this model file". `model(project)` = `session.model_of(bundle)`
+  for the Model page.
+- Must NOT: read a parameter from anything but the held-out arrays; apply a band for independent rows to rows that share
+  theta; drop the word experimental from `local`; edit `infer.py`, `ev_*.py`, `npe_*.py`.
+- Smoke test (the frame's construction of diag_data.py, seeded: an exact Gaussian posterior in probit coordinates, M = 5):
+  - T88a each step equals the pipeline function called directly on the same arrays.
+  - T88b the exact posterior, 400 networks, one seed fixed by the implementer and reported (a 95 % band fails for one seed in
+    twenty by construction): coverage, tarp and the SBC family inside their bands; width factor
+    0.75: signed < 0 and coverage flagged; a +0.9 sd shift: those parameters flagged "biased high".
+  - T88c exact values: curve(1) = 1 for h in [0, 1]; sum over b of p_b = 1; T(corrected) = T(raw) - p/S to 1e-12; identical
+    replicate draws give T = -p/S when corrected; a rank-one z gives r_eff = 1 to 1e-9.
+  - T88d `load_evaluation` on a folder written by the test: accepted when the sha256 matches the (duck-typed) manifest, refused
+    otherwise with the exact line; one row per network: `replicate` refused, the others run.
+  - T88e on block 41's fixture bundle and its evaluation (REC_FIXTURE): `load_evaluation` accepts it; `compute_heldout` on the
+    fixture's simulated bank with every row a draw row gives the evaluation's `draws` and `logq_draws` bit for bit (D-162's
+    property).
+  - T88f two members' draws selected: S = 50, M = 5 takes the first 10 of each; S = 52 refused.
+  - Run: `cd /home/claude/tool && PYTHONDONTWRITEBYTECODE=1 OMP_NUM_THREADS=2 flock /tmp/heavy.lock python3
+    sbitool/tests/test_smoke_tool_diagnostics.py`. Skipped here: a real evaluation (its size, its names).
+- Depends on: section 0; 80, 81, 82; 41, 45, 76. Implements D-280 answers 6 (local calibration from the evaluation's
+  arrays, experimental), 7 (both sources, the evaluation by default), 12 (levels as fractions).
+
+---
+
+### Block 90: the Embeddings engine (`sbitool/embeddings.py`) (plan B block 90; D-243 (3), D-280 answers 8, 9, 16, 21)
+
+- Purpose: where a recording's windows sit among the simulated embeddings the model file carries, and whether they differ.
+- Files owned: `sbitool/embeddings.py` (new); `sbitool/tests/test_smoke_tool_embeddings.py` (new). Edits NO existing file.
+- Independent of blocks 86 and 89: the windows are cut by the BUNDLE's extraction (answer 16) with `windows.from_file(manifest,
+  path, adapter, options)`, and embedded with `ev_sample.embed(member, x, batch_rows)` for the members of `model.load(bundle)`:
+  the functions `infer.run` uses, without drawing a posterior. With electrodes excluded by hand (ids of this recording in
+  `processing.excluded_electrodes`), the partition is redone by `windows.subregions(recording, extraction, exclude=...)`,
+  `windows.traces`, `windows.cut`, as `Session.set_excluded` does (P9).
+- Notation: m the member shown, `MEMBER = 0` (P6); d the embedding's size; j = 1..n the recording's windows, z_j in R^d; g(j) the
+  subregion of window j, R the number of subregions with a window. From the bundle's gate sets, member m [read: bundle.py
+  `gate_sets`; SPEC 2.6]: Z_ref (N_ref, d), Z_rank (N_rank, d), Z_null (N_null, d), whose networks are disjoint; Z_sim = the three
+  stacked in that order, N_sim rows. c_1..c_S the `embeddings.gate.factors`.
+- Inputs of `load`: {"source", "model"}; the other steps follow it by digest. Record place: `results/embeddings/<label>/<name>/`.
+
+| Step (name) | Needs | Keys (embeddings.) | Arrays; summary |
+|---|---|---|---|
+| `load` (Embeddings and projections) | - | tsne.perplexity, tsne.trustworthiness_k; processing.excluded_electrodes | `z` (M, n, d) f4; `subregion`, `window_idx` (n,) i8, `t_start_s` (n,) f8 [s]; `pca_sim` (N_sim, 4), `pca_real` (n, 4), `contrast_sim`, `contrast_real` (., 3), `tsne_sim`, `tsne_real` (., 3) f8; `mean` (d,), `pca_axes` (4, d), `contrast_axes` (3, d); `share_sim`, `share_real` (d,); held_pca (4), held_contrast (3), trust {"0", "1", "2", "01", "02", "12", "012"}, rank_sim, rank_real, N_ref, N_rank, N_null, window_s, T_rec, member, extraction |
+| `test` (Discrepancy test) | load | gate.factors, gate.n_reference, gate.n_null, gate.alpha | `t`, `p` (n,) f8, `flag` (n,) bool, `t_null` (n_null,) f8, `bandwidths` (S,); `group_null` (500,), `group_mmd`, `group_p` (20,) f8; summary below |
+| `witness` (Witness) | load | gate.factors, gate.n_reference, witness.grid | per sp in {pca, contrast}: `<sp>_g` (grid, grid) f8, `<sp>_x`, `<sp>_y` (grid,), `<sp>_sim`, `<sp>_real` (., 2) the function's own coordinates; per sp: rho, scope (S), faithful, var_frac |
+| `nullmap` (Null-referenced map) | witness | witness.n_null_draws, witness.level | per sp: `<sp>_obs`, `<sp>_rel`, `<sp>_z` (grid, grid), `<sp>_x`, `<sp>_y`; per sp: t_neg, t_pos, n_neg, n_pos, point_t_neg, per subregion {value, flag} |
+| `nbrs` (Nearest simulations) | load | neighbours.k | `index` (n, k) i8 (rows of Z_sim), `distance` (n, k) f8; ref |
+
+- `load`. P = [Z_sim; Z_real] centred at its mean. PCA: SVD of P, four axes. Contrast: a_1 = Delta/|Delta|, Delta = mean(Z_sim) -
+  mean(Z_real); a_2, a_3 the two leading directions of P with a_1 projected out. `# Custom:` `npe_misspec._project_2d` gives two axes;
+  the third is the frame's extension, kept and stated as the tool's own (answer 21); the first two equal the function's up
+  to sign (test). Sign: the largest |entry| of each axis positive, a_1 excepted. |Delta| <= 1e-12: the contrast axes are the
+  PCA's and the summary says so (the function's rule). t-SNE: `sklearn.manifold.TSNE(n_components=3, perplexity, init="pca",
+  random_state=SEED)`, SEED = 0; trustworthiness per subset of the axes shown by `sklearn.manifold.trustworthiness(P, Y[:, axes],
+  n_neighbors=k)`. Effective rank: `joint_diagnostics.effective_rank` (P of the simulations; of the recording).
+- `test`, two parts, both on member m, with reference Z_r = the first min(n_reference, N_ref) rows of Z_ref and null rows the first
+  min(n_null, N_null) of Z_null; the numbers used are in the summary (a small model file is not refused).
+  - Kernel k(z, z') = sum_s exp(-|z - z'|^2/(2 sigma_s^2)), sigma_s = c_s x the median distance among the rows of Z_r
+    (`npe_misspec.bandwidth_grid(Z_r, Z_r[:0], factors)`: the model's gate takes it from the reference alone; the frame pooled the
+    recording in).
+  - Per window: t_j = MMD^2({z_j}, Z_r) by `ev_gate.member_statistic`; p_j = (1 + #{b : t_b >= t_j})/(1 + n_null), t_b the same for single null
+    rows; flagged when p_j < alpha. Recording as ONE group (the frame): T = median_j t_j, p_one = median_j p_j.
+  - Recording level, groups = subregions (answer 8): one choice = one window drawn at random from each subregion, its statistic
+    the biased MMD^2 of those R points against Z_r; null = 500 draws of R rows of Z_null; 20 choices; p_group = the median of the 20
+    p-values, mmd_group the median statistic, reject_fraction. `# Custom:` a composition of `npe_misspec._self_term`,
+    `mmd2_multiscale`, `_pvalue`, not a call of `misspecification_gate`, because that function takes no factors, splits one
+    simulated set at random (which would mix networks between reference and null, kept disjoint in the model file) and does not
+    return its null, which the panel draws. Its random draws come in `_one_gate`'s order, so that given `_one_gate`'s split it
+    returns the same numbers: checked here, both (2.045848007488413, 0.009900990099009901) [run here].
+  - Summary: med, T, p_one, mmd_group, p_group, reject_fraction, R, k_flag, k_crit = the 1 - alpha quantile of Bin(n, alpha) (the
+    frame's), size_lo, size_hi (`ev_rec_metrics.gate_size(alpha, n_null, 0.95)`), crit = the 1 - alpha quantile of t_null, n_reference_used,
+    n_null_used, member, and `differs`: the text for the information panel: "The model's own gate judges each window, with every
+    network of the ensemble and settings fixed in the model file. This test judges the recording, with one network and the
+    settings chosen here."
+- `witness` = `npe_misspec.witness_heatmaps(Z_w, Z_real, outdir, bandwidths, methods=("pca", "contrast"), field="lift", grid, seed=SEED,
+  n_fit_max=n_reference)`; `nullmap` = `npe_misspec.witness_null_map(Z_w, Z_real, outdir, groups=g, method=sp, bandwidths, n_null, grid,
+  level, seed=SEED, n_fit_max=n_reference)` for the two sp: the pipeline's functions as they are (answer 9), their npz read back,
+  their PNG kept beside the record (`files`). outdir = `<record dir>/figures/`.
+  - bandwidths: `bandwidth_grid` on Z_r as above, given to both. Z_w = [Z_rank; Z_null]: both functions split it at random into a
+    reference and a pool, and these two sets hold at most `gate.rows_per_donor` rows of a network (1 in both committed
+    evaluation files [read: linddup_rec_eval.json, synth_rec_eval.json]), while Z_ref may hold several, which the split would put
+    on both sides.
+  - With one seed, set and cap the two functions use the same plane and grid, bit for bit [run here], so the two panels share axes.
+    That plane is fitted on half of Z_w and the recording, not on the map's cloud: the page draws the windows on these panels with
+    `<sp>_real`, never with `load`'s coordinates.
+  - rho = `<sp>_rho_sum`; scope = `resid_over_sigma`; faithful iff rho >= 0.9 and min(scope) <= 1 (`witness_run._verdict`'s criterion). rel = obs/t_neg
+    where obs < 0, obs/t_pos elsewhere.
+- `nbrs`: `sklearn.neighbors.NearestNeighbors(n_neighbors=k)` on Z_sim, Euclidean, all d dimensions; ref = median_i min_{i' != i} |z_i - z_i'| over Z_sim.
+  `neighbour_parameters(project, subject) -> (n, k, p) or None`: the neighbours' parameters in the unit box, joined at reading from
+  `diagnostics:heldout`'s `gate_theta_*`; None without a loaded evaluation, since the model file holds embeddings only; the panel then
+  shows the distances and says "The neighbours' parameters need the model's evaluation (Network diagnostics, Load results)".
+- `overlay(project, subject, other) -> {"pca": (n', 4), "contrast": (n', 3)}`: another recording's `load` embeddings on this one's linear
+  axes, for the map's colour by recording; t-SNE has none (it cannot place new points) (P10).
+- Refusals (`EmbeddingsRefused`): `"No model"`; `"The model takes no recording"`, line "its file has no extraction"; `"The recording does not
+  fit the model"`, line the WindowsError's first line; `"No window fits the recording"`, line `"W = <W> bins, the recording has <K>"`;
+  `"Perplexity too large"`, line `"<perplexity> for <N_sim + n> points"` (scikit-learn needs perplexity < points); `"Too few simulations"`,
+  line `"<n> in the model file"` (N_rank + N_null < 4). `problems`: the frame's advices "Small null for the level", line "fewer than 5
+  null values beyond the level" ((n_null + 1) alpha < 5) and "Few draws for the threshold", line "fewer than 5 draws beyond the
+  family-wise level" (B (1 - level) < 5); and "Processing differs from the model", one line per processing key whose value is not
+  the bundle's extraction (answer 16).
+- Panels: Map = load; Discrepancy test = test; Effective rank = load; Path in time = load in the order of t_start_s, one path per
+  subregion (several windows share a time; the frame has one window per time: block 102's); Nearest simulations = nbrs +
+  `neighbour_parameters`; Witness; Null-referenced map.
+- Must NOT: use the project's processing settings to cut windows; draw a posterior; fit or change an encoder; re-implement the witness.
+- Smoke test (a duck-typed bundle whose gate sets the test makes: unit vectors in R^16 from a seeded linear map of six normal factors):
+  - T90a `t`, `p` equal `ev_gate.gate(...)["t"][0]`, `["p_member"][0]` when factors, n_reference and n_null are the bundle's (t to 1e-12 relative: the kernel
+    matrices are built in other chunks; p equal).
+  - T90b the composed group test equals `misspecification_gate(...)["pooled"]` given its split, for R = 1, 3, 9 (exact).
+  - T90c a planted shift of the recording's mean by 2 sd of the cloud: p_one and p_group < 0.05; nine independent
+    simulated windows, one per subregion (every choice is then the same): p_group < 0.05 in [0.01, 0.09] of 200 seeds.
+  - T90d the size on a well-specified CULTURE (one factor vector for every window): reported for both forms, not asserted (U1).
+  - T90e axes: contrast 1 and 2 equal `_project_2d`'s up to sign to 1e-10, orthonormal; PCA equals scikit-learn's up to sign; trust equals
+    `trustworthiness` called directly.
+  - T90f witness and nullmap arrays equal the functions called directly; their grids are equal bit for bit; `files` exist.
+  - T90g nbrs against a plain sort; `neighbour_parameters` None without, and equal to the planted theta with, a `heldout` record.
+  - T90h `load`'s `z` equals `infer.run`'s `z` on the same windows bit for bit (the fixture bundle; SKIP without it).
+  - T90i each refusal; `load` stale after the model file changes; n_reference 400 with N_ref = 90 uses 90 and says so.
+  - Run: `cd /home/claude/tool && PYTHONDONTWRITEBYTECODE=1 OMP_NUM_THREADS=2 flock /tmp/heavy.lock python3
+    sbitool/tests/test_smoke_tool_embeddings.py`. Skipped here: a real bundle, a real recording, the Sbi-extractor.
+- Depends on: section 0; 80, 81, 82; 41, 44, 45. Reads `diagnostics:heldout` when present (format only). Implements D-280 answers 8, 9, 16,
+  21; D-243 (3) needs nothing here (views are the page's).
+
+---
+
+#### Blocks 86, 87, 88, 90: dependencies and order
+
+- Stub commit (orchestrator): `sbitool/stepping.py` with its check; the four modules as stubs; the SPEC entries; P3's change of
+  toolconfig.py if accepted. Then the four implementers start TOGETHER: 87 needs only 86's record table, 90 only 88's array names.
+- Merge: 86, then 87 (its integration check then runs on 86's real records), 88, then 90 (`neighbour_parameters` on a real `heldout`
+  record). Later: 89 (session.py after 88's edit), 91, 93.
+
+#### Blocks 86, 87, 88, 90: the orchestrator's rulings on the draft's open points (2026-12-22; they OVERRIDE the entries above where they differ)
+
+Interfaces drafted by a planning agent (Opus, read-only; `/home/claude/work/spec_draft_86_87_88_90.md` holds its open points P1 to P15 and its questions U1 to U5 in full), reviewed by the orchestrator. Plan approved by the user (D-280, D-305).
+
+- P1 (Embeddings, the grouping of the discrepancy test): NOT settled; put to the user as an approach question (the agreed "groups = subregions" rejected, in the planning agent's toy experiment, 0.505 to 1.00 of recordings drawn from the simulator at level 0.05, against 0.000 to 0.040 with the recording as one group). Block 90 is built as the draft writes it: BOTH forms are computed and recorded (`p_group`, `p_one`); which one gives the page's verdict is a constant of the engine, `VERDICT_FROM = "p_one"` until the user answers.
+- P2: `sbitool/stepping.py` is ONE shared file, written and tested as block 86a by one implementer BEFORE the four engines start; no engine edits it.
+- P3: with the context `heldout_arrays`, `diagnostics.draws.per_observation` has the range [50, n_post of the arrays]; the change to `toolconfig.py` and its test is made in block 86a (the one place another block's file is edited, by the orchestrator's order).
+- P4: Statistics "with the other recording" reads the other recording's own record, chosen by the user; disabled until it has run. P5: the page's "Load results" fills `heldout`; no twelfth step. P6: one network is shown, member 1, a named constant in the summary. P7: "Calibration split" is refused with its reason (the evaluation has no such split).
+- P8: replicate consistency runs where two rows per simulated network exist (synthetic data, or a bank computed here) and is refused with "No replicate pairs" otherwise; whether LindDUP's next evaluation keeps two rows is the user's (asked).
+- P9: electrodes excluded by hand apply to Embeddings and to Posteriors (they mark bad electrodes; they are not an extraction setting of the bundle). Whether the list is per recording or for the whole project is the user's (asked); until then one list for the project, as the configuration file has it.
+- P10: each recording is projected with the simulations alone; others are overlaid on the linear axes.
+- P11: the share of flagged windows is recorded beside its size band and `k_crit`; the page shows NO verdict from the count (the user's D-172: a flagged share is reported without a verdict; windows of one culture are not independent).
+- P12: the frame's Dvoretzky-Kiefer-Wolfowitz band is kept (the frozen frame's formal text states it); `scipy.stats.kstwo.ppf` is recorded as the exact alternative for a later frames commit.
+- P13: `joint_diagnostics.effective_rank` (not `gate_data.effective_rank`, which needs pyarrow). P15: no engine edits `server.py`; block 93 registers them.
+- Two departures of block 88 from the frame's illustrative computation, ACCEPTED (estimators; logged D-306): the calibration checks use one draw row per simulated network (rows of one network are not independent); the band of the SBC rank histogram uses the exact per-bin probabilities.
+- The Embeddings group test is composed from the pipeline's primitives (not a call of `misspecification_gate`, which takes no bandwidth factors, re-splits the simulated set at random and does not return its null); given the same split the two gave identical numbers in the planning agent's check: ACCEPTED, and the engine's test must contain that equality check.
+- Order: block 86a first; then 86, 87, 88, 90 in parallel; merge order 86, 87, 88, 90.
+
+#### Blocks 86, 87, 88, 90: files by block (no file owned by two blocks)
+
+| File | Owner | New / edit | Owned in blocks 80 to 83? |
+|---|---|---|---|
+| `sbitool/stepping.py` | orchestrator (stub commit) | new | no |
+| `sbitool/processing.py` | 86 | new | no |
+| `sbitool/tests/test_smoke_tool_processing.py` | 86 | new | no |
+| `sbitool/workbench.py` | 86 | EDIT (project and label, stage, adopt_detection) | no |
+| `sbitool/analysis.py` | 86 | EDIT (histogram's rule names) | no |
+| `sbitool/tests/test_smoke_tool_workbench.py` | 86 | EDIT (added checks) | no |
+| `sbitool/tests/test_smoke_tool_analysis.py` | 86 | EDIT (added checks) | no |
+| `sbitool/dyn_engine.py` | 87 | new | no |
+| `sbitool/tests/test_smoke_tool_dyn_engine.py` | 87 | new | no |
+| `sbitool/diagnostics.py` | 88 | new | no |
+| `sbitool/tests/test_smoke_tool_diagnostics.py` | 88 | new | no |
+| `sbitool/session.py` | 88 | EDIT (model_of extracted) | no |
+| `sbitool/tests/test_smoke_tool_session.py` | 88 | EDIT (one check) | no |
+| `sbitool/embeddings.py` | 90 | new | no |
+| `sbitool/tests/test_smoke_tool_embeddings.py` | 90 | new | no |
+| `specs/SPEC.md` | orchestrator | edit | - |
+
+Read, edited by none of the four: `panels.py`, `project.py`, `toolconfig.py`, `results.py`, `cache.py`, `dynamics.py`, `problems.py`, `infer.py`,
+`windows.py`, `model.py`, `bundle.py`, `server.py`, `recordings/*`, `hpc/**`, `docs/**`.
+
 ## 6. Pipeline entry points
 
 | Command | Purpose | Minimal configuration for testing | Expected runtime |
