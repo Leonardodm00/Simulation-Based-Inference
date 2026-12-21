@@ -262,11 +262,12 @@ def test_t81b_validate():
             own = [p for p in T.validate(_with(r["key"], v)) if p["key"] == r["key"]
                    and any(w in p["line"] for w in ("outside", "multiple", "fraction", "not "))]
             assert not own, own
-        _refused_with(_with(r["key"], lo - st), r["key"], word="outside")
-        if r["context"] in T.WIDENING_CONTEXTS:      # the upper end needs the context (T81h)
+        if r["context"] in T.WIDENING_CONTEXTS:      # the range needs the context (T81h)
             _ok(_with(r["key"], hi + st))
-        else:
-            _refused_with(_with(r["key"], hi + st), r["key"], word="outside")
+            _refused_with(_with(r["key"], min(1, lo) - 1), r["key"], word="is below")
+            continue
+        for v in (lo - st, hi + st):
+            _refused_with(_with(r["key"], v), r["key"], word="outside")
     # step_only: window_bins 250 and the frames' own stepOnly keys
     _refused_with(_with("processing.windows.window_bins", 250), "processing.windows.window_bins",
                   word="multiple")
@@ -331,17 +332,21 @@ def test_t81b_validate():
     for v in (99, 101, 1050):       # fewer than 50 draws held: [n_post, n_post], never empty
         _refused_with(_with(dk, v), dk, {"heldout_arrays": {"n_post": 40}}, word="outside 40 to 40")
     _ok(_with(dk, 40), {"heldout_arrays": {"n_post": 40}})
-    # without its context the upper end of a WIDENING_CONTEXTS key is not enforced; the lower
-    # end, the kind and the step are
+    # without its context a WIDENING_CONTEXTS key is held to its kind, its step and a minimum of
+    # 1 (the seed's is 0), not to its static range
     assert {r["key"] for r in T.KEYS if r["context"] in T.WIDENING_CONTEXTS} == {
         dk, "inference.n_post", "inference.seed"}
     _ok(_with(dk, 500))
     _ok(_with("inference.n_post", 300))
     _ok(_with("inference.seed", 123456))
-    _refused_with(_with(dk, 0), dk, word="outside 50 to 100")
+    _ok(_with(dk, 40))
+    _ok(_with("inference.seed", 0))
+    _refused_with(_with(dk, 0), dk, word="0 is below 1")
+    _refused_with(_with("inference.seed", -1), "inference.seed", word="-1 is below 0")
     _refused_with(_with(dk, 525), dk, word="multiple")
     _refused_with(_with(dk, 500.5), dk, word="not int")
-    _refused_with(_with("inference.n_post", 40), "inference.n_post", word="outside 50 to 200")
+    _refused_with(_with("inference.n_post", 0), "inference.n_post", word="0 is below 1")
+    _ok(_with("inference.n_post", 40, _with("inference.ppc_draws", 40)))
     # a bad context is the caller's: refused
     try:
         T.validate(d, {"T_rec": -1})
@@ -558,7 +563,7 @@ def _read_refused(P, context, key, words):
 
 
 def test_t81h_context_values():
-    """Block 86a, ruling of 2026-12-22: a value above the static maximum is set only with its
+    """Block 86a, ruling of 2026-12-22: a value outside the static range is set only with its
     context, and then leaves the file readable without it."""
     other = "processing.bursts.min_spikes"
     try:
@@ -589,6 +594,20 @@ def test_t81h_context_values():
             _read_refused(P, ctx, key, "100 is outside " + rng)
             assert T.set_value(P, key, n, ctx)[key] == n
             assert T.read(P, ctx)[key] == n
+        # a value below the static minimum, stored with the context of 40 draws
+        for key, ctx, static in (
+                ("diagnostics.draws.per_observation", {"heldout_arrays": {"n_post": 40}},
+                 "40 is outside 50 to 100"),
+                ("inference.n_post", {"bundle_sample": {"n_post": 40, "seed": 0, "M": 5}},
+                 "40 is outside 50 to 200")):
+            P = FakeProject(_tmpdir("t81h"))
+            T.set_value(P, "inference.ppc_draws", 40)       # ppc_draws <= n_post
+            _set_refused(P, key, 40, None, static)
+            assert T.set_value(P, key, 40, ctx)[key] == 40
+            assert T.read(P)[key] == 40 and T.read(P, ctx)[key] == 40
+            new = T.set_value(P, other, 4)
+            assert new[other] == 4 and new[key] == 40
+            _set_refused(P, key, 40, None, static)
     finally:
         _cleanup()
 
