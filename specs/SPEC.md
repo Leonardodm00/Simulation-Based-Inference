@@ -11760,6 +11760,629 @@ Read but not edited by any of the four: `recordings/listing.py`, `recordings/__i
 `panels.py`, `workbench.py`, `bundle.py`, `smoke.py` (suites found by glob: no edit needed to list the new suites),
 `docs/tool/prototype/frames/**`.
 
+### Blocks 84, 85, 89, section 0: notation, and the shared edits the orchestrator makes with the stubs
+
+#### 0.1 Notation (used by the three entries; every density states its coordinate)
+
+- p: number of parameters; k, a, b in {1..p}: parameter axes (0-based in arrays). M: number of members of the ensemble
+  (manifest `M`); m in {1..M} a member. d_z: the embedding's size (manifest `d_z`).
+- u = (u_1..u_p) in the open unit box (0,1)^p: THE coordinate in which the bundle's posterior densities, draws and the
+  prior are expressed. The prior is uniform on the box: p(u) = 1 on (0,1)^p, 0 elsewhere.
+- theta_k = lo_k + u_k (hi_k - lo_k): the physical value of axis k, [lo_k, hi_k] the manifest's `parameters.bounds`,
+  in the manifest's unit; theta_k = u_k when `bounds` is null [read: sbitool/session.py `_phys`]. The map is affine.
+- v_k = logit(u_k) = ln(u_k / (1 - u_k)): the coordinate INSIDE the flows. Each member is built with
+  `z_score_theta="transform_to_unconstrained"` on the box prior [read: hpc/joint/stage2/joint_model.py
+  `build_joint_model`; sbitool/model.py `build`], so its first transform maps u to an unconstrained value, and the
+  Jacobian is inside its `log_prob`: the density it returns is a density in u (its Monte Carlo integral over the box is
+  1 within 4 standard errors at p = 3 and p = 14 [risk test B, check C2]). v never leaves the flow; no result of these
+  blocks is in v.
+- WHICH COORDINATE IS "THE FLOWS' COORDINATE" of answers 1b and 2: plan part D, question 1 (b), offered three options,
+  "the flows' coordinate (block 35's, 'bounds not applied', infer.ARRAYS comment), logit, or physical" [read:
+  docs/tool/APPLICATION_PLAN_STEP2.md]; the user chose the first. It is u, not v [read: sbitool/infer.py ARRAYS,
+  `draws`]. The frame computes its correlations in z = logit(u) [read: frames/posteriors/post_core.js `infer`]: a
+  departure of the engine from the frame (open point P1). Because theta is an increasing affine map of u axis by axis,
+  a Pearson correlation in u EQUALS the one in theta: the number shown is also the physical units' correlation [own].
+- x_i in R^W: the i-th window (the IFR trace of one subregion over W bins). z_{m,i} in R^{d_z}: member m's embedding of
+  x_i. q_m(u | x_i): member m's density in u, nats after the logarithm; it depends on x_i only through z_{m,i}.
+- q_E(u | x_i) = (1/M) sum_{m=1..M} q_m(u | x_i), so
+  log q_E(u | x_i) = logsumexp_m log q_m(u | x_i) - log M            (E1)  [D-089; read: ev_sample.py `sample_set`].
+- n: a NODE, a set of windows the user chooses; I_n: its USED windows; |I_n| their number (the letter n alone is never
+  a count in these entries; `n_used` is |I_n| in the records).
+- J_n(u) = sum_{i in I_n} log q_E(u | x_i)  [nats], u in (0,1)^p; J_n(u) = -infinity outside.   (E2)
+- pi_n(u) = exp(J_n(u)) / Z_n on (0,1)^p, Z_n = integral over the box of exp(J_n(u)) du.          (E3)
+  Z_n is never computed: every use below needs pi_n up to a constant.
+  Why it is the posterior given all windows of n: Bayes' rule gives p(u | {x_i}) proportional to
+  p(u)^{1 - |I_n|} prod_i p(u | x_i) when ONE u is shared by the windows of I_n and the windows are independent given u;
+  with p(u) constant on the box the first factor is constant. Both assumptions are the user's choice of node, they are
+  not checked by the product, and pi_n narrows with every window added whether or not the windows agree
+  [read: HANDOFF_2026-12-13_hierarchy_sets_and_replays.md secs. 0, 1].
+- C_n: the CANDIDATES of n: the union over i in I_n of the K_h draws of window i with the highest log q_E(. | x_i)
+  (`inference.node.candidates_per_window`, default 20) [D-278]. u_n = argmax_{u in C_n} J_n(u): the node's BEST VECTOR,
+  always one of the draws, not a continuous optimum [handoff sec. 1].
+- u^(s), s = 1..S: draws from pi_n (block 84). u_{-ab}: u without its entries a and b.
+- Three levels are kept apart in every record: the DENSITY of the model (J_n on a point or a grid, exact up to float
+  rounding), DRAWS (u^(s)), and ESTIMATES FROM DRAWS (means, correlations, eigenvalues), which carry a Monte Carlo error.
+
+#### 0.2 Shared edits (the orchestrator's, in the stub commit; no implementer edits these files)
+
+(a) `sbitool/results.py` (block 82's; already merged): records of a NODE. Today a posteriors record needs a subject
+    "<label>/<name>" [read: results.py `_check_subject`, `_dir_parts`], and a node may span several recordings. Proposed:
+    layout "posteriors" also accepts the subject `"node:<id>"`, `<id>` = 16 lowercase hexadecimal digits; its folder is
+    `results/nodes/<id>/`; `_iter_record_files`, `entries`, `read`, `write`, `state`, `digest` follow. `load_folder`
+    accepts a node record when (1) `inputs["model"]` equals the project's model digest, and (2) every input named
+    `"draws:<12 hex>"` equals the npz sha256 of the `draws` record of the project's recording whose source digest starts
+    with those 12 digits (recording records of the same folder are loaded first); else refused: line `"computed on
+    other windows"`. New test T82i in block 82's suite.
+(b) `sbitool/toolconfig.py` (block 81's; already merged): new rows (no frame parameter: `param_id` None, listed in
+    `DEPARTURES`), and three changed rows (fields listed in `DEPARTURES`), all with "D-305":
+
+    | Key | kind | default | range / options | unit | new or changed |
+    |---|---|---|---|---|---|
+    | `inference.node.exclude_flagged` | bool | true | - | - | new (D-266 answer 2, D-278) |
+    | `inference.node.candidates_per_window` | int | 20 | [1, 200] | draws | new (K_h, D-278) |
+    | `inference.node.chains` | int | 10 | [4, 200] | chains | new (10: the measured setting) |
+    | `inference.node.warmup` | int | 300 | [25, 5000], steps of 25 only | iterations | new (300: the measured setting) |
+    | `inference.node.draws_per_chain` | int | 200 | [50, 20000], steps of 25 only | draws | new (see 84.4) |
+    | `inference.conditional.point` | choice | "best" | "best", "draw" | - | changed: was "median" or "draw" |
+    | `inference.conditional.n_draws` | int | 500 | [2, 2000] | draws | changed: was 20, [5, 60] |
+    | `inference.conditional.grid` | int | 50 | [16, 200] | points per axis | changed: was 32, [16, 48] |
+
+    `inference.conditional.grid` is the key as the frame and the table have it [read: toolconfig.py line 227]; the task
+    and plan part C call it `...resolution`, but ruling O2 keeps the frames' keys verbatim (P2). The context "draws"
+    (range of `inference.conditional.draw`) becomes S, the node's draws, instead of n_windows x n_post.
+(c) `sbitool/problems.py` (the orchestrator's): `class Cancelled(Exception)`, raised by a step whose `cancel()` returned
+    True; nothing in the package has one today [grep, read]. Blocks 86 to 90 need the same class (P3).
+
+---
+
+### Block 84: the node's posterior -- density, draws and structure (`sbitool/poststruct.py`) (plan B block 84; D-280 (2), (3), (4), D-305 (1))
+
+- Purpose: pi_n as an object with `log_prob`; draws from it with a library sampler, resumable and with the diagnostic
+  that says whether they can be used; and from draws the marginals, pairs, correlations and stiff / sloppy directions.
+- Files owned: `sbitool/poststruct.py` (new); `sbitool/tests/test_smoke_tool_poststruct.py` (new). Edits NO existing file.
+- Knows nothing of projects, recordings, records or configuration keys: arrays in, arrays out (block 89 does the rest).
+
+#### 84.1 The density
+
+- `class NodeDensity`:
+  - `NodeDensity(models, Z, max_pairs=20000)`: `models` the M members of `model.load(bundle)` [read: sbitool/model.py];
+    `Z` (M, n_used, d_z) float32, the used windows' embeddings (the `z` of `infer.run`, columns of I_n). At
+    construction each member's conditioned distribution `est.net(Z[m])`, est = `models[m].estimator`, is built once and
+    kept (batch shape (n_used,)); `est._embedding_net` is NOT applied again (Z is already its output: `ev_sample.embed`
+    calls `model.encode`, which is `estimator._embedding_net` [read: ev_sample.py, joint_model.py]).
+  - `.logq_windows(U) -> (B, n_used) float64`: (E1) for U (B, p); points passed to the flow as float32.
+  - `.log_joint(U) -> (B,) float64`: (E2), summed over windows in float64.
+  - `.log_prob(theta) -> (B,) torch.float64`: J_n(u) - offset, for sbi's functions; theta (B, p) or (p,) tensor IN U
+    (sbi's name for the argument). `offset` (float, default 0.0; attribute) is set to J_n(u_n) by the caller, so that
+    values near the mode are near 0. No `_device` attribute (sbi then uses "cpu").
+  - `.p`, `.M`, `.n_used`, `.evaluations` (int: (point, window) pairs evaluated so far).
+  - Two rules that the flow does NOT provide and that MUST be here:
+    (i) a point with any u_k <= 0 or >= 1 has log density -infinity. The flow itself returns FINITE values outside the
+        box (at u_1 = -0.1 the same value as at 0; at 1.1 the same as at 1) [check here, risk test B's stand-in member],
+        so an unmasked product would let a sampler leave the box.
+    (ii) a NaN is returned as -infinity and counted in `.n_nan`. sbi's slice sampler ACCEPTS a point whose log density
+        is NaN (its rejection test `log_prob < logu` is False): with a planted NaN region 85 % of the draws lay in it
+        and 19 % outside the box [check here].
+  - Memory: at most `max_pairs` (point, window) pairs per forward pass; the result does not depend on it beyond float32
+    rounding (tested).
+- Reuse and why this is custom: `ev_sample.logq_draws_of(model, draws, x, batch)` evaluates (n, S, p) draws, each window
+  at ITS OWN draws, and embeds the windows again at every call; the product needs all windows at the SAME points, many
+  thousand times. `# Custom:` about fifteen lines, the same reach into `est.net` as that function; the test holds the two
+  equal. sbi's `EnsemblePosterior` / `DirectPosterior` are not used: the pipeline's members are not wrapped in them.
+
+#### 84.2 Candidates and the best vector
+
+- `candidates(draws, logq_draws, K_h) -> {"u": (n_c, p) float32, "window": (n_c,) int64, "draw": (n_c,) int64}`:
+  `draws` (n_used, n_post, p), `logq_draws` (n_used, n_post) (infer.ARRAYS); per window the K_h largest finite
+  `logq_draws` (all of them when n_post < K_h), ties by the lower draw index; n_c = n_used min(K_h, n_post).
+- `best_vector(density, cand, progress=None, cancel=None) -> {"u": (p,) float64, "J": float [nats], "index": int,
+  "J_all": (n_c,) float64, "logq_at_best": (n_used,) float64}`: u_n by (E2); ties by the lowest index. Cost
+  n_c x n_used pairs = K_h |I_n|^2. Refused when no candidate has a finite J_n: name "No common parameter set", line
+  `"no candidate has a finite joint density over the <n_used> windows"`.
+
+#### 84.3 The sampler
+
+- One window (|I_n| = 1): no Markov chain. pi_n = q_E(. | x_i), and `infer.run` draws from it exactly and
+  independently; block 89 calls it. The rest of this section is for |I_n| >= 2.
+- Why a Markov chain: importance resampling of the pooled window draws had a median effective size of 20 to 80 of 2000
+  at 2 windows, 3 to 6 of 5000 at 5 and about 1 to 2 from 30, also when one shared u is true [risk test B]. It is
+  not offered, not even as an option.
+- Library sampler: `sbi.samplers.mcmc.slice_numpy.SliceSamplerVectorized` (sbi 0.27.0): coordinate-wise slice sampling
+  with stepping out and shrinkage, the log density called once per move for all chains together. Options:
+  `num_chains` = chains of the group (below), `thin=1`, `tuning=TUNING` for the first part and 0 after, `verbose=False`,
+  `init_width` 0.05 for the first part and the tuned widths after, `max_width=inf`, `num_workers=1`. The measured
+  setting of risk test B is chains 10, tuning 50, warm-up 300, initial width 0.05, starting jitter 0.001.
+- Facts of that class the implementer must respect [read: slice_numpy.py; each also run in check here]:
+  1. `run(num_samples)` returns (chains, num_samples, p) AFTER its own `tuning` iterations, which it discards.
+  2. `thin` only strides the result (`[:, ::thin]`): `run(20)` with thin 5 returns 4 draws. Hence thin = 1.
+  3. A SECOND `run` on the same object is wrong (its iteration counter is not reset; the arrays returned are partly
+     uninitialised). Every part uses a NEW object started at the last state of the previous one.
+  4. It draws from the global `numpy.random`. The attribute `rng` is replaced after construction by a private
+     `numpy.random.RandomState`; the same seed then gives bit-equal draws whatever the global state.
+  5. A start with log density -infinity never ends (the bracket grows for ever). Checked before starting.
+  6. The tuned widths are `sampler.state[c]["width"]` (p,) per chain; `init_width` takes one (p,) array for all chains:
+     the mean over the group's chains.
+- Groups: the `chains` are split into groups of at most `GROUP = 10` consecutive chains, each sampled on its own with
+  `RandomState(MT19937(SeedSequence([seed, g])))`, g the group's index (0-based). The draws do not depend on where or in
+  which order the groups run: this is how the cluster runs them as an array and this computer one after the other.
+- Start: chain c at clip(u_n + 0.001 e_c, 1e-4, 1 - 1e-4), e_c ~ N(0, I_p); where that has no finite density, at u_n
+  itself; refused if u_n has none: name "The sampler cannot start", line `"the best vector has no finite density"`.
+  All chains start at one point: see P4 for what this does to the diagnostic.
+- Parts: a group is run in parts of `PART = 25` iterations: the warm-up, then the kept draws. The first part's object
+  also does the tuning (`tuning=TUNING`, 50: the widths' running mean cannot be split over two objects). `warmup` (>= 25)
+  and `keep` are multiples of PART, because every new object consumes a few random numbers more at its end: the draws
+  depend on where the parts are cut, so the cuts must be fixed for a resumed run to be bit-equal. The kept draws' log
+  densities are one more call per part (the sampler does not return them). After each
+  part the state below is saved (when a checkpoint is given), progress is reported and `cancel()` is asked; `cancel()`
+  is also asked inside the density's call, so a cancel takes effect within one call (0.04 to 2.3 s at 10 chains, 6 to
+  220 windows [risk test B]). A cancelled group keeps its last complete part.
+- `sample_group(density, u_start, group, n_chains, seed, warmup, keep, checkpoint=None, progress=None, cancel=None) ->
+  {"draws": (n_chains, keep, p) float64, "log_joint": (n_chains, keep) float64 [nats], "calls": int, "elapsed_s": float}`.
+  `checkpoint`: None or an object with `load() -> dict | None` and `save(dict)` (block 89 gives one on files); what is
+  saved, and is enough to go on BIT-EQUALLY to an uninterrupted run:
+  `x` (n_chains, p) last state; `width` (p,); `rng_keys` (624,) uint32, `rng_pos`, `rng_has_gauss`, `rng_cached`
+  (`RandomState.get_state()`); `phase` ("warmup" | "keep"), `done` (iterations of the phase); the kept draws
+  and their log densities so far; `calls`. EXTENDING a run = the same call with a larger `keep`: the draws already kept
+  are its prefix. Hence `keep` is not part of the checkpoint's identity; the density, seed, chains and warm-up are.
+- `sampler_calls(p, warmup, keep) -> float`: the expected calls of the density per group,
+  CALLS_PER_UPDATE x p x (TUNING + warmup + keep), CALLS_PER_UPDATE = 6.1. Measured: 6.06 to 6.15 calls per coordinate
+  update in all five runs of risk test B, the diagonal and the strongly correlated target ALIKE (6.09 on the latter).
+  So the TIME of a run of fixed length is predictable; what correlation changes is how many effective draws it yields.
+
+#### 84.4 The diagnostic every record carries
+
+`mixing(draws (C, K, p), log_joint (C, K)) -> dict`, per axis k (and for log_joint), after Vehtari et al. 2021
+(Bayesian Analysis 16:667, doi 10.1214/20-BA1221; recommendations read through a web extract of arXiv 1903.08008, not
+the whole paper):
+- each chain split into halves: C' = 2C sequences of K' = floor(K/2) draws; the pooled values rank-normalised:
+  y = Phi^{-1}((r - 3/8) / (S + 1/4)), r the average rank among the S = C' K' values, Phi the standard normal's
+  distribution function;
+- W_y the mean of the C' within-sequence variances (ddof 1); B_y = K' x the variance (ddof 1) of the C' sequence means;
+  V_y = ((K' - 1) W_y + B_y) / K'; `rhat_k` = max over y and the folded version (y from |u_k - median(u_k)|) of
+  sqrt(V_y / W_y) [1 when the chains agree];
+- rho_t = 1 - (W_y - mean over sequences c of s_c^2 rho_{t,c}) / V_y, rho_{t,c} the lag-t autocorrelation of sequence c
+  (by FFT), s_c^2 its variance; P_j = rho_{2j} + rho_{2j+1}, summed up to the last j before P_j first turns negative and
+  made non-increasing; tau = -1 + 2 sum_j P_j; `ess_k` = C' K' / tau (bulk effective sample size, on y unfolded).
+- Returns `{"rhat": (p,), "ess": (p,), "rhat_J": float, "ess_J": float, "rhat_max", "ess_min", "worst_axis": int,
+  "mixed": bool, "reasons": [str]}`; `mixed` = rhat_max < RHAT_MAX (1.01) and ess_min > ESS_MIN (400), the two
+  recommendations of that paper. Lines: `"R-hat <v> on <axis>: the chains do not agree"`, `"<e> effective draws on
+  <axis>, of <S>: too few"`. An axis with zero variance: rhat = inf, ess = 0.
+- What `mixed` True does not show: with all chains started at u_n, a second mode of pi_n that no chain reached leaves no
+  trace. The page's text must say so.
+- What the default length gives: chains 10, 200 draws each = 2000 draws. On the diagonal targets of risk test B 0.84 to
+  0.97 effective draws per draw (about 1700 to 1900 here); on the strongly correlated one (largest |r| 0.89) 178 of
+  10,000, i.e. about 36 here: `mixed` False, and the user extends or moves to the cluster. Risk test B's effective sizes
+  used Sokal's window per chain, not this estimator.
+- `# Custom:` about fifty lines: neither ArviZ, emcee nor Pyro is installed here and sbi 0.27.0 does not require them
+  [read: its metadata; pip list]. P5 gives the library alternative.
+
+#### 84.5 Structure from draws (pure functions; U (S, p) float64 in u)
+
+- `to_physical(U, bounds) -> (S, p)`: theta (identity when bounds is None).
+- `quantiles(U) -> {"q05", "q50", "q95", "mean", "sd", "contraction": (p,)}`: `numpy.quantile` (linear), sd ddof 1,
+  contraction_k = 1 - sd_k^2 / (1/12), the prior's variance on (0,1) being 1/12 (`ev_metrics.recovery_arrays`' rule as
+  `ev_rec_metrics.window_summary` applies it; equality tested).
+- `marginals(U, bins) -> {"counts": (p, bins) int64, "edges": (bins+1,), "density": (p, bins)}`: `numpy.histogram` on
+  [0, 1]; density = counts / (S / bins) (1 = the prior).
+- `limits(U) -> (p, 2)`: the draws' range widened by 5 % each side, clipped to [0, 1] (the frame's `lim`).
+- `pair_hists(U, lim, bins=20) -> (n_pairs, 20, 20) int32`: `numpy.histogram2d`, pairs a < b in the order of
+  `numpy.triu_indices(p, 1)`, first bin index = axis a. n_pairs = p (p - 1) / 2 (91 at p = 14).
+- `correlation(U, ess=None) -> {"r": (p, p), "se": (p, p)}`: `numpy.corrcoef` IN U; se_ab = (1 - r_ab^2) /
+  sqrt(min(ess_a, ess_b)), the large-sample error of r for a near-Gaussian pair, with effective draws in place of draws.
+- `order_contraction(contraction)`; `order_angular(R) -> (p,) int64`: each variable's angle in the plane of R's two
+  leading eigenvectors, the circle cut at its widest gap (the frame's `aoe`, restated from post_core.js; unique up to
+  reflection).
+- `stiff_sloppy(U, bounds) -> {"lambda": (p,) ascending, "V": (p, p), "y_kind": list[str], "prior_var": (p,)}`:
+  y_k = ln(theta_k) where lo_k > 0 ("log"), else theta_k / (hi_k - lo_k) ("scaled"; also when bounds is None: u_k);
+  Sigma = cov(y) (`numpy.cov`, ddof 1) = V diag(lambda) V^T (`numpy.linalg.eigh`), lambda_1 <= ... <= lambda_p: column 1
+  the STIFFEST direction, column p the sloppiest; each column's largest-|.| entry positive. prior_var_k = Var[y_k] under
+  the uniform prior, exact: 1/12 when scaled; when log, with F(t) = t (ln t - 1) and H(t) = t (ln^2 t - 2 ln t + 2),
+  [H(hi) - H(lo)] / (hi - lo) - ([F(hi) - F(lo)] / (hi - lo))^2 (0.78362 on [0.01, 1] [check here]; the frame uses a
+  400-point sum).
+  LABEL, returned as `STIFF_NOTE` and shown wherever these are drawn: "the covariance of the posterior's draws in
+  log-parameters stands in for the Fisher information matrix; it describes this posterior only" (D-280 (3)). An axis
+  whose manifest value is ALREADY a logarithm cannot be recognised from the bundle (P6).
+  Refused when S <= p: name "Too few draws", line `"<S> draws for <p> parameters"`.
+- `members(draws, draw_member, M) -> {"q05", "q50", "q95": (M, p), "spread": (p,)}`: per member over the windows' own
+  draws; spread_k = (max_m q50_mk - min_m q50_mk) / (q95_k - q05_k) of all draws. Of the MIXTURE over windows, not of
+  pi_n (a draw of a product belongs to no member).
+
+- Refusals: `PostStructRefused(Refusal)`; besides those above: "Invalid data" (shape, non-finite, a point outside the
+  box), "Invalid setting" (chains < 4, keep < 50, warmup < 25, one of the two not a multiple of 25, bins < 1).
+- Must NOT: read or write files; know levels, labels or keys; use the global numpy or torch generator; return a
+  normalised density of pi_n or a value of Z_n; reweight pooled draws; call a covariance a Fisher matrix.
+- Smoke test `sbitool/tests/test_smoke_tool_poststruct.py` (each heavy check under the lock):
+  - T84a density: on two or three small untrained members (`joint_model.build_joint_model` through
+    `sbitool.model._builders`, an identity embedding, p = 3): `logq_windows` equals `ev_sample.logq_draws_of` +
+    logsumexp - log M at the same points to 1e-4 nats; `log_joint` = its row sum; independent of `max_pairs` to 1e-4.
+  - T84b the two rules: -inf at 0, 1, -0.1 and 1.1 while the raw flow is finite there (asserted, so that a change of
+    zuko is noticed); a planted NaN becomes -inf and is counted.
+  - T84c candidates and best vector by hand: 2 windows, 5 draws, K_h = 2, integers: u_n and J_n exact; a tie.
+  - T84d the sampler on a known target: a product of |I_n| = 10 diagonal Gaussians on the box, p = 14 (risk test B's V1:
+    exact moments by `scipy.stats.truncnorm`), chains 10, warm-up 300, keep 1000: with e = `ess_min`, |mean_k - mu_k| <=
+    4 s_k / sqrt(e), |var_k / s_k^2 - 1| <= 4 sqrt(2/e), |r_ab - 0| <= 4 / sqrt(e); fixed seed (risk test B saw one
+    variance at 4.33 in one of its runs and 2.2 and 2.5 with two other seeds: the tolerance is on 14 + 14 + 91 numbers).
+  - T84e resume: a run cancelled after part 3 and resumed equals the uninterrupted one bit for bit; keep 50 then 100
+    has the first as its prefix; the same with another `numpy.random.seed` before; groups 0 and 1 run in either order.
+  - T84f the diagnostic: AR(1) chains x_t = phi x_{t-1} + e_t, phi = 0.9: ESS / S within 15 % of (1 - phi)/(1 + phi) =
+    0.0526 at S = 40,000; independent draws: ESS / S in [0.9, 1.1], `mixed`; two chains shifted by 1 SD: rhat > 1.1, not
+    mixed; equality with ArviZ when it is importable, else SKIP.
+  - T84g a strongly correlated target (risk test B's V2) at the default length is reported NOT mixed.
+  - T84h structure: a planted Gaussian; numpy oracles; r in u equals r in theta to 1e-12; stiff / sloppy of a known
+    covariance; prior_var against 2 x 10^6 midpoints to 1e-6 relative; every refusal.
+  - T84i `sampler_calls` within 5 % of the calls counted in T84d.
+  - Skipped here, said in the report: any real bundle; real flows' efficiency.
+  - Run: `cd /home/claude/tool && PYTHONDONTWRITEBYTECODE=1 flock /tmp/heavy.lock python3
+    sbitool/tests/test_smoke_tool_poststruct.py`
+- Depends on: 41 (`model.load`), `problems.py`. Implements D-089, D-280 (2)-(4), D-305 (1), D-278 (K_h, u_n).
+
+---
+
+### Block 85: conditionals of the node's posterior (`sbitool/conditionals.py`) (plan B block 85, amended by D-305; D-280 (1))
+
+- Purpose: one- and two-dimensional conditional distributions of pi_n at the node's best vector, and the conditional
+  correlation matrix averaged over N draws of pi_n.
+- Files owned: `sbitool/conditionals.py` (new); `sbitool/tests/test_smoke_tool_conditionals.py` (new). Edits NO existing
+  file: the plan's amendments of `session.py` and `server.py` are dropped (the density comes from `NodeDensity`; server
+  methods are block 93's).
+- Takes ANY object with `log_prob(theta (B, p) float tensor in u) -> (B,)`, -infinity outside the box. It does not import
+  `poststruct`.
+
+#### 85.1 The mathematics (coordinate u throughout)
+
+- Grid: G = `inference.conditional.grid` points per axis over the prior's bounds (D-280 (1d)), i.e. [0, 1] in u, equally
+  spaced from EPS to 1 - EPS, EPS = 1e-6: g_t = EPS + t h, h = (1 - 2 EPS) / (G - 1), t = 0..G-1. The ends 0 and 1 are
+  not usable (84.1 rule (i)), and sbi's own margin (1e-32) vanishes in float32.
+- At a conditioning point u*: the one-dimensional conditional of axis a,
+  f_a(t) = pi_n(u_a = g_t | u_{-a} = u*_{-a}) proportional to exp(J_n(u* with u_a = g_t));                        (C1)
+  the two-dimensional one of a < b,
+  f_ab(t, t') = pi_n(u_a = g_t, u_b = g_t' | u_{-ab} = u*_{-ab}) proportional to exp(J_n(u* with those two)).     (C2)
+  Normalised on the grid: sum_t f_a(t) h = 1, sum f_ab h^2 = 1: densities per unit of u, i.e. relative to the prior.
+- u* = u_n (D-305 (3)), or the draw of index `inference.conditional.draw` when `inference.conditional.point` = "draw".
+- Conditional correlation at a point u*: with w_tt' = f_ab(t, t') h^2, E and Var under w,
+  r_ab(u*) = [E(g_t g_t') - E(g_t) E(g_t')] / sqrt(Var(g_t) Var(g_t')).                                            (C3)
+- The matrix: Rc_ab = (1/N) sum_{j=1..N} r_ab(u^(j)), Rc_aa = 1, over N = `inference.conditional.n_draws` (500) draws
+  u^(j) of pi_n (Goncalves et al., eLife 2020;9:e56261, Methods, "Identifying conditional correlations", as quoted from
+  the full text in D-305; the paper was not re-read here). Its error over conditions: se_ab = sd_j(r_ab(u^(j))) /
+  sqrt(min(N, ESS)).
+  Deviation, the user's: the distributions' pictures are at u_n, not at "an arbitrary posterior sample".
+- Which draws: a permutation of the S draws (`numpy.random.default_rng(SeedSequence([seed, 1])).permutation(S)`), its
+  first N: raising N keeps the conditions already computed. N > S is refused.
+
+#### 85.2 When the grid is too coarse (a finding of this draft; P7 and question U1)
+
+pi_n narrows as |I_n| grows, the grid does not. Per-window widths of risk test B's 14 axes run from about 0.13 to 0.28
+(SD in u); divided by sqrt(|I_n|) and measured in steps of a 50-point grid the narrowest axis has 6.6 steps at 1 window,
+2.7 at 6, 0.89 at 54 and 0.44 at 220 [own arithmetic on the contractions in sample_product.py]; conditionals are
+narrower than marginals. Below about half a step (C3) is wrong or undefined.
+- Measure: `narrow` = sqrt(smallest eigenvalue of the 2 x 2 covariance of (g_t, g_t') under w) / h, in grid steps.
+  Over 6000 random Gaussian conditionals at G = 50 (SD 0.3 to 6 steps, |r| up to 0.98), the largest error of r_ab was
+  0.002 where narrow >= 0.6, 0.018 where >= 0.5, 0.15 where >= 0.4, 0.28 where >= 0.3 [check here].
+- Rule: a pair (or, with one axis' SD / h, a 1D conditional) with narrow < NARROW_MIN = 0.6, or a non-finite r, is
+  UNRESOLVED. It is never dropped silently: r_ab(u^(j)) enters the average only when resolved; the record has the
+  resolved count per pair; a pair resolved at fewer than N/2 conditions has Rc_ab = NaN and is drawn as "not computed:
+  the grid is too coarse". The averaged matrix is then over a SUBSET of conditions (the wider ones), and the panel says so.
+- `grid_needed(narrow, G) -> int`: ceil(1 + (G - 1) x 0.6 / narrow), the grid that would resolve it, for the message.
+
+#### 85.3 What of sbi 0.27.0 is used, and what cannot be [read: sbi/analysis/conditional_density.py, utils/conditional_density_utils.py]
+
+- USED: `sbi.analysis.eval_conditional_density(density, condition (1, p), limits (p, 2), dim1, dim2, resolution,
+  return_raw_log_prob=True)`: needs nothing but `density.log_prob`, so it accepts the product as it accepts a posterior.
+  `limits` = [EPS, 1 - EPS] on every axis. dim1 == dim2 gives (G,); else (G, G) with dim2 along the FIRST array axis
+  and dim1 along the second: transposed here to f[a][b].
+- USED: `sbi.utils.conditional_density_utils.compute_corrcoeff(probs, limits[[a, b]])` for (C3), probs = exp(L - max L)
+  in float64, L as sbi returned it (BEFORE the transposition: the function reads dim1 along the second array axis).
+- NOT used in production, only as the test's oracle: `sbi.analysis.conditional_corrcoeff`. It accepts the product too,
+  but (1) it loops over all pairs and conditions with no progress, cancel or partial result; (2) it returns the mean only,
+  not the matrices per condition; (3) it does not expose the grids, so (85.2) could not be judged; (4) it FAILS when
+  `log_prob` returns float64 ("Index put requires the source and destination dtypes match") [check here]. The oracle
+  is given a wrapper that returns float32.
+- CANNOT be used: `ConditionedMDN`, `condition_mog`, `extract_and_transform_mog`: closed forms for ONE mixture density
+  network of Gaussians. The members are spline flows, and the library itself refuses "transform_to_unconstrained".
+  `conditional_potential` (sampling a conditional) is not needed.
+
+#### 85.4 Public API (refusals `ConditionalsRefused(Refusal)`)
+
+- `pairs(p, subset=None) -> (n_pairs, 2) int64`: a < b, in `numpy.triu_indices` order; subset a list of >= 2 axes.
+- `distributions(density, u_star, G, subset=None, progress=None, cancel=None, checkpoint=None) -> {"grid": (G,),
+  "one": (|subset|, G) float32, "two": (n_pairs, G, G) float32, "narrow_one": (|subset|,), "narrow_two": (n_pairs,),
+  "log_joint_at_point": float}`; unit of progress and of checkpoint: one pair. Size at p = 14, G = 50: 91 x 2500 float32
+  = 0.9 MB; at G = 200, 14.6 MB.
+- `correlations_at(density, conditions (n_c, p), G, subset=None, progress=None, cancel=None, checkpoint=None) ->
+  {"r": (n_c, n_pairs) float32, "narrow": (n_c, n_pairs) float32}`: unit of checkpoint: ONE CONDITION.
+- `condition_indices(S, N, seed) -> (N,) int64`; `part_of(N, part, n_parts) -> (N_part,) int64` = arange(part, N,
+  n_parts): every part gets conditions of every size of index, and a missing part leaves an even subset.
+- `average(r, narrow, ess) -> {"R": (p, p), "se": (p, p), "n_resolved": (p, p) int, "unresolved_share": float}`.
+- `evaluations(p_or_subset_size, G, N=None) -> int`: points per window: distributions |subset| G + n_pairs G^2;
+  correlations N n_pairs G^2 (1.1375 x 10^8 at p = 14, G = 50, N = 500).
+- Refusals: "More conditioning draws than draws", line `"<N> conditioning draws of <S>"`; "Conditioning point outside
+  the box", line `"<axis> = <v>"`; "Fewer than two parameters"; "No density on the grid", line `"<a> and <b>: the
+  density is zero at every grid point"` for `distributions` (in `correlations_at` that pair is unresolved instead).
+- Must NOT: load a bundle; choose the node or the point; sample; average over windows; hide an unresolved pair.
+- Smoke test `sbitool/tests/test_smoke_tool_conditionals.py` (closed-form Gaussian density on the box, precision matrix
+  Lambda, p = 4 and 14; no bundle):
+  - T85a distributions: 1D conditional mean mu_a - (1/Lambda_aa) sum_{k != a} Lambda_ak (u*_k - mu_k) and SD
+    Lambda_aa^{-1/2} recovered from the grid to 1e-3 at SD >= 1 step; the 2D ones likewise; the orientation (a pair with
+    unequal SDs); normalisation to 1e-6.
+  - T85b correlation: r_ab = -Lambda_ab / sqrt(Lambda_aa Lambda_bb) to 0.002 where narrow >= 0.6, the same at every
+    condition; Rc equals `sbi.analysis.conditional_corrcoeff` (float32 wrapper) to 1e-4.
+  - T85c the coarse grid: SD 0.005 at G = 50 is UNRESOLVED, NaN in the matrix, counted; `grid_needed` then resolves it.
+  - T85d parts: conditions split in 1, 3 and 7 parts and merged give bit-equal `r`; cancel after 2 conditions and
+    resume; raising N from 20 to 40 recomputes only 20 (evaluations counted).
+  - T85e the product: a density that is a sum of three Gaussians' logs equals the closed-form product's conditionals.
+  - T85f every refusal; `evaluations` against a counter.
+  - Skipped here: a real ensemble.
+  - Run: `cd /home/claude/tool && PYTHONDONTWRITEBYTECODE=1 flock /tmp/heavy.lock python3
+    sbitool/tests/test_smoke_tool_conditionals.py`
+- Depends on: `problems.py` only. Implements D-280 (1b), (1d), (2), D-305 (3).
+
+---
+
+### Block 89: the Posteriors engine (`sbitool/posteriors.py`, `sbitool/nodes.py`) (plan B block 89, amended by D-280 (4), D-305)
+
+- Purpose: the steps of the Posteriors layout on a project: per recording (windows, draws, gate, summaries) and per NODE
+  of the hierarchy (node, sample, structure, cond, ccorr), each written as a block 82 record from which the page draws.
+- Files owned: `sbitool/nodes.py` (new: which windows form a node); `sbitool/posteriors.py` (new: the engine);
+  `sbitool/tests/test_smoke_tool_nodes.py`, `sbitool/tests/test_smoke_tool_posteriors.py` (new). Edits NO existing file:
+  `session.py` is used through its public methods; the server's METHODS are block 93's.
+
+#### 89.1 A node, and how it is described (`nodes.py`)
+
+- A project recording `<label>/<name>` is one WELL (one culture's recording). Built-in levels:
+
+  | level | description string | windows |
+  |---|---|---|
+  | window | `node:window:<label>/<name>:<c>:<j>` | window j of subregion c |
+  | region | `node:region:<label>/<name>:<c>` | every window of subregion c |
+  | well (DEFAULT) | `node:well:<label>/<name>` | every window of the recording |
+  | batch | `node:batch:<label>` | every window of every recording of the source `<label>` |
+  | any level the user defines | `node:<level>:<name>` | every window of the recordings he put in it |
+
+  "Region" is the bundle's subregion index c (0-based, `subregion` of the draws' record). "Batch" is a recordings
+  source's label: the frames group recordings by batch label [read: kit's `topbar.subject`, plan A.1].
+- User-defined levels (D-305: "any hierarchy defined") are a file of the project, `config/hierarchy.json`, written only
+  by `save_hierarchy`: `{"schema": "sbitool_hierarchy/1", "default_level": "well", "levels": [{"name": "condition",
+  "nodes": {"<node name>": ["<label>/<name>" | "<label>/<name>:<c>" | "<label>/<name>:<c>:<j>", ...]}}]}`.
+  A level may group recordings, regions or single windows, across labels; its nodes need not cover the project, and a
+  window may belong to nodes of several levels but not twice to one node. Level names: letters, digits, "_", "-"; not a
+  built-in name.
+- From metadata: `propose_level(project, field) -> {"nodes": {...}, "without": [subjects]}` groups the recordings by the
+  value of ONE field of their metadata (dotted key of `recmeta.metadata(...)`, e.g. `annotations.<name>`), as a proposal
+  the user edits and saves. Nothing is guessed: neither `list_recordings` nor `Recording` has a field for well, batch
+  or condition [read: recordings/listing.py, interfaces.py], and spike-train folders carry none.
+- API: `levels(project) -> [{"name", "builtin", "n_nodes"}]`; `nodes_of(project, level) -> [{"spec", "name",
+  "subjects"}]`; `default_node(project, subject) -> spec` (the hierarchy's `default_level`, "well" without a file);
+  `resolve(project, spec) -> {"spec", "level", "name", "id", "members": [{"subject", "source": sha256, "subregion":
+  int|None, "window_idx": [int]|None}]}`; `save_hierarchy(project, data)`; `read_hierarchy(project)`;
+  `propose_level(...)`.
+- `id` = first 16 hex digits of the sha256 of the canonical JSON of the sorted list [source digest, subregion,
+  window_idx] of the members: the same on any machine and after `rename_source`, whatever the node is called.
+- Refusals `NodeRefused(Refusal)`, name "The node": `"Node: \"<spec>\" is not a node"`; `"Level: \"<level>\" is not
+  defined in this project"`; `"Node: <level> has no \"<name>\""`; `"Node: <subject> is not a recording of this
+  project"`; `"Node: empty"`; `"Node: window <...> is listed twice"`.
+
+#### 89.2 The engine's functions (`posteriors.py`)
+
+- `run(project, subject, step, params=None, progress=None, cancel=None) -> str` (the record's path). `subject`:
+  "<label>/<name>" for a per-recording step, a node description or `node:<id>` for a node step. `params`: None = the
+  project's configuration (`toolconfig.read`), else a flat {key: value} that overrides it for this run; normalised and
+  validated by `toolconfig`; the values AT THE START are recorded. `progress`: a callable given block 71's record.
+  `cancel`: a callable; True stops the step at its next unit with `problems.Cancelled`, no record written, the finished
+  parts kept. Runs only the step asked; a needed step that is not done is a refusal, not a hidden run.
+- `run_part(project, subject, step, part, n_parts, params=None, progress=None, cancel=None) -> str` (the part's file) and
+  `merge(project, subject, step, params=None) -> str` (the record): for "sample" (parts = groups of chains) and "ccorr"
+  (parts = conditions `part_of(N, part, n_parts)`). `run` = every part in turn, then `merge`. This is what the cluster's
+  array and this computer share: array task k calls `run_part(..., part=k, n_parts=K)`, one last job `merge`, and the
+  record is bit-equal to `run`'s apart from timing, route and software (tested).
+- `parts(project, subject, step, params=None) -> {"n_units": int, "done": int, "max_parts": int}`: what is already
+  there (a run resumed, or cancelled).
+- `state(project, subject, step, params=None) -> {"state", "reasons"}`: block 82's `state` with `upstream` for every
+  needed step (ruling on block 82), and for a node step also the members' `draws` records: one not done -> "stale" (or
+  "not_run" for the node without a record) with the reason `"<subject>: Posterior draws <state>"`.
+- `results(project, subject, step) -> dict | None` (`results.read`); `problems(project, subject, params=None) -> [dict]`;
+  `steps() -> [...]` (the table below); `expected_cost(...)` (89.4); `needs_on_disk(step) -> [str]` (89.5).
+- Files of parts: `results/nodes/<id>/parts/<step>-<key>/`, `<key>` = first 16 hex digits of the sha256 of what fixes the
+  parts' numbers: sample: the used windows' z bytes, model digest, seed, chains, warm-up, candidates' digest (NOT the
+  draws per chain: extending); ccorr: the `sample` record's npz sha256, G, subset, seed (NOT N). Each file is
+  `part-<unit>.npz` (`numpy.savez`, no pickled object), written to a temporary name and renamed. Kept after the merge so
+  that a run can be extended; block 89 deletes none.
+
+#### 89.3 The steps
+
+Subject R = a recording, N = a node. Arrays: n windows of the span, n_sub subregions, K trace samples; f8 / f4 / i8 / b1
+= float64 / float32 / int64 / bool. Every record's `inputs` has "model" (`digest_file` of the bundle).
+
+| Step | Frame's step | S | Needs | Keys | Route |
+|---|---|---|---|---|---|
+| `windows` | windows | R | - | `inference.span.start_s`, `.end_s`, `processing.excluded_electrodes` | both |
+| `draws` | draws | R | windows | `inference.n_post`, `inference.seed` | both |
+| `gate` | gate | R | windows | - (the bundle's) | both |
+| `summaries` | summaries | R | draws | `inference.summaries.bins` | both |
+| `local` | (part of summaries) | R | draws | `diagnostics.local.n_neighbors`, `.band_level` | both |
+| `node` | - (new) | N | each member's draws | `inference.node.exclude_flagged`, `.candidates_per_window` | both |
+| `sample` | - (new) | N | node | `inference.node.chains`, `.warmup`, `.draws_per_chain`, `inference.seed` | both |
+| `structure` | (part of summaries) | N | sample | `inference.summaries.bins` | both |
+| `cond` | cond | N | node; sample when the point is "draw" | `inference.conditional.point`, `.draw`, `.grid` | both |
+| `ccorr` | (part of cond) | N | sample | `inference.conditional.n_draws`, `.grid`, `inference.seed` | both |
+| `ppc` | ppc | R | draws | `inference.ppc_draws`, `inference.ppc.alpha` | cluster only |
+
+`cond` and `ccorr` are one step in the frame; they are split because at the defaults `ccorr` costs about 500 times
+`cond` (P8).
+
+- `windows`: the bundle's extraction governs (D-280 (16)): `Session(model, path, adapter, options)` with the source's
+  adapter and options, `set_excluded`, `subregions()`, `traces()`, then `windows.cut(x, W, fs_ifr)` and the span rule
+  t_start >= t_a and t_start + W / fs_ifr <= t_b (Session's own; equality with `Session.windows` tested).
+  Arrays: `x` (n, W) f4 [spikes per bin per electrode]; `trace` (n_sub, K) f4 (same unit; the time navigator);
+  `subregion`, `window_idx` (n,) i8; `t_start_s` (n,) f8 [s]. Summary: n, n_sub, per_subregion, T_rec [s], window_s [s],
+  fs_ifr_hz [Hz], span [s], excluded, centres and members of the subregions, `extraction_differs`: the keys in which the
+  project's Processing section differs from the bundle's extraction, each {key, project, bundle} (shown as Problems of
+  severity "report", never applied). Inputs: "source".
+- `draws`: `infer.run(bundle, x, ids, n_post, seed)` [read: infer.py] on the record's `x`: no recording is opened.
+  Defaults from the bundle's `sample` (D-280 (17)): the engine passes `bundle_sample` as `toolconfig`'s context.
+  Arrays: `infer.ARRAYS` and the ids as returned (draws (n, n_post, p) f4 in u; z (M, n, d_z) f4; logq_draws; the gate's;
+  mix_*; ...). Summary: infer's JSON (its `mixture_note` included). Inputs: "source".
+- `gate`: `ev_sample.embed` per member, then `ev_gate.gate` with the bundle's gate sets, as `infer.run` calls it: the
+  same numbers, without waiting for the draws. Arrays: gate_T, gate_p (n,) f8, gate_flag (n,) b1, gate_t, gate_r,
+  gate_p_member (M, n) f8, T_null (N_null,) f8 (the panel's histogram). Summary: alpha, n_flagged, share_flagged, size_lo,
+  size_mean, size_hi, level, T_crit (the smallest T = c / (M N_rank) with p < alpha), verdict "above" | "within" | "below"
+  the size band.
+- `summaries` (from the windows' own draws; no product): per window q05, q50, q95, contraction (n, p) f4 (copied);
+  the MIXTURE over the windows, labelled with `infer.MIXTURE_NOTE` (D-280 (4)): mix_counts (p, bins) i8, mix_q05/50/95 (p,);
+  members (84.5): member_q05/q50/q95 (M, p) f8, member_spread (p,) f8.
+- `local`: local calibration from the evaluation's arrays (D-280 (6)), the SAME computation as Network diagnostics (block
+  88), at this recording's embeddings. This engine only calls the function block 88 provides and stores its result
+  (levels, coverage, band_lo, band_hi, p values); refused while those arrays are not loaded: name "No held-out
+  simulations", line `"load the evaluation's arrays in Network diagnostics first"`. Marked experimental (P9).
+- `node`: I_n = the members' windows present in their `draws` records, minus those with gate_flag when
+  `exclude_flagged` (default; D-266); `candidates`, `best_vector`. Arrays: used_subject (n_used,) i8 (index into
+  summary.subjects), used_row (n_used,) i8 (row in that recording's draws record), subregion, window_idx i8, t_start_s
+  f8; z (M, n_used, d_z) f4; best_u (p,) f8, best_theta (p,) f8 (physical); logq_at_best (n_used,) f8 [nats]; cand_u
+  (n_c, p) f4, cand_J (n_c,) f8; window_q50_sd (p,) f8: SD (ddof 1) over the used windows of their medians in u -- how
+  much the windows DISAGREE (the handoff's s_axis, sec. 3.3; NaN for one window). Summary: spec, level, name, id,
+  subjects, n_windows, n_flagged, n_used, J_best, J_best / n_used [nats per window], the window best_u was drawn for.
+  Inputs: "draws:<first 12 hex digits of the member's source digest>" = its draws record's `npz_sha256`, per member.
+- `sample`: |I_n| = 1: S = chains x draws_per_chain rounded up to a multiple of M independent draws by `infer.run` on
+  that window (seed `inference.seed`), `method` "exact"; else 84.3, `method` "slice". Arrays: u (S, p) f4 chain by chain;
+  log_joint (S,) f8 [nats]; chain (S,) i8; rhat, ess (p,) f8. Summary: S, method, sampler {library, version, class,
+  options}, warmup, seed, calls, evaluations, seconds per call as measured, `mixed`, rhat_max, ess_min, worst_axis,
+  reasons, J_max_draw (the largest log_joint among the draws) and J_best: when a draw beats u_n by more than 1 nat the
+  record says so (u_n is the best of the candidates only).
+- `structure`: of pi_n, from the draws: 84.5's quantiles, counts, lim, pair_hist (n_pairs, 20, 20) i4, r and r_se (p, p),
+  order_contraction, order_angular, stiff lambda (p,), V (p, p), prior_var (p,); and the used windows' pooled MIXTURE for
+  comparison (mix_counts, mix_q*). Summary: y_kind, STIFF_NOTE, `mixed` and reasons copied from the sample.
+- `cond`: 85's `distributions` at u*; arrays grid, one, two, narrow_one, narrow_two, u_star (p,), theta_star. Summary:
+  point, unresolved count, `grid_needed`.
+- `ccorr`: 85's `correlations_at` over the N conditions and `average`; arrays Rc, se (p, p) f8, n_resolved (p, p) i8,
+  condition (N,) i8 (index into the sample's draws), r (N, n_pairs) f4, narrow (N, n_pairs) f4.
+- `ppc`: declared only. The check (D-305 (2): the eight trace statistics, every window of the span, two-sided tail
+  probability, Holm over the eight) is block 92's, on the cluster. It needs from here the `windows` record (`x`) and the
+  `draws` record (`draws`), and writes the record `ppc` of the same recording. `run(..., "ppc")` is refused: name
+  "Posterior predictive check", line "needs the simulator, which runs on the cluster: choose the HPC route, then load its
+  results" (the frame's `needsWhat`).
+
+Refusals `PosteriorsRefused(Refusal)`, the frame's wording where it has one [read: post_layout.js `problems`]:
+"The span ends before it starts", line `"end <b> s, start <a> s"`; "No whole window in the span", line `"a window is
+<w> s long"`; "No model", line `"the project has no model file"`; "The model takes no recording", line `"the bundle has
+no extraction"`; "Run the earlier step first", line `"<step name> is <not run | stale>"`; "No window left in the node",
+line `"all <n> windows are flagged by the gate"` (what: include flagged windows, or choose another node); "Too few draws
+for the correlations" from 85; `infer.InferRefused`, `SessionError`, `NodeRefused` passed on with their line. ADVICE, not
+refusals: a sample not mixed; an unresolved grid; share flagged above the size band (every panel's mark, as the frame);
+"One parameter set does not fit the node" is NOT made a rule: no threshold exists (D-278), the spreads are only shown.
+
+Panel -> record: Misspecification check: gate. Marginals: structure (pi_n) or its mixture, a labelled switch. Pairs,
+Correlation matrix, Stiff and sloppy: structure. Conditional distributions: cond (marginal behind it: structure).
+Conditional correlations: ccorr against structure.r. Windows along the recording, One window, Ensemble members:
+summaries, gate. Local calibration: local. Predictive check: ppc. Every node panel shows level, name, n_used, `mixed`.
+
+#### 89.4 `expected_cost(project, subject, step, params=None) -> dict`
+
+- Returns `{"seconds": float, "parts": int, "seconds_per_part": float, "basis": {"n_used", "p", "calls", "points_per_call",
+  "seconds_per_call", "threads", "timed_utc"}, "note": str}`. Nothing is computed that is recorded.
+- Timing: the node's own `NodeDensity`, on this machine, with the threads the step will use: one untimed call, then the
+  median of 3 calls at the size the step uses: (group's chains) points for "sample"; min(G^2, floor(max_pairs / n_used),
+  at least 1) points for the grids. For n_used > 50 the call is timed on the first 50 windows and scaled by n_used / 50 (per
+  pair, a call at 220 windows cost 0.8 to 1.03 times one at 54, at 10 points; below 50 windows the rate does change with
+  the size, so there the node's own number is timed [risk test B]). Kept in memory per (model digest, n_used, size, threads). Constants of risk test B are never used as times.
+- sample: groups x `sampler_calls(p, warmup, keep)` x seconds per call; during the run the calls counted replace 6.1.
+  `note`: "the length of the run is fixed; how many EFFECTIVE draws it gives depends on how correlated the parameters
+  are, and is known only afterwards". cond, ccorr: `evaluations(...)` x n_used / (pairs per second), minus the parts
+  already there. node: K_h n_used^2 / (pairs per second). windows, draws, gate, summaries, structure, local: `seconds`
+  None, note "not estimated".
+- It is this computer's time; the note says so when the route is the cluster, and gives the time of one part.
+- Orders of magnitude for the orchestrator (stand-in flows, p = 14, 2 threads, defaults above; small / middle / large
+  architecture) [computed from risk test B's seconds per call]: sample: 6 windows 0.6 / 1.2 / 2.4 h, 54 windows 2.0 /
+  3.9 / 8.2 h, 220 windows 6.8 / 16.4 / 30 h. cond at G = 50, middle architecture: 2.2 min at 1 window, 13 min at 6,
+  2.0 h at 54. ccorr: 500 times cond's pairs: 17.7 h at 1 window (D-305's figure), 44 to 213 h at 6, 399 to 1918 h at 54.
+  So a well's ccorr is a cluster array: with 100 parts of 5 conditions, about 10 h a part at the middle architecture, if
+  a cluster task were as fast as these 2 threads (not measured).
+
+#### 89.5 On the cluster
+
+The same functions, called by block 91's command. On disk there: the project folder (`project.json`, `config/`), the
+bundle, and: for `windows` the recording; for `draws`, `gate` the `windows` record; for `node` the members' `draws`
+records; for `sample`, `cond`, `ccorr` the `node` (and `sample`) records -- NO recording: x is in `windows`, z in `node`.
+The packages: torch, sbi 0.27.0, zuko, as `hpc/requirements.txt` pins them. `job_plan(project, subject, step, params,
+n_parts) -> {"array": K, "call": [...], "merge": [...], "depends": "all parts"}` gives block 91 what to write; block 89
+writes no job text. Threads: each process uses the threads its caller sets; the engine changes no global setting.
+
+- Must NOT: open a recording outside `windows`; apply Processing's settings to the inference; start a step the user did
+  not ask for; average u over windows; call the mixture "the posterior of the well"; connect to the cluster; delete
+  parts or records; hold estimators of its own (84, 85, infer, ev_gate do).
+- Smoke tests. `test_smoke_tool_nodes.py` (a fake project, no model): T89a every built-in level; T89b a user level mixing
+  recordings and regions, saved and read back; the id unchanged after a rename and after moving the source folder; T89c
+  each refusal; T89d `propose_level`. `test_smoke_tool_posteriors.py`:
+  - T89e `windows` equals `Session.windows` and `windows.cut`; the excluded electrodes; `extraction_differs`.
+  - T89f `draws` equals `infer.run` bit for bit; `gate` equals the draws record's gate arrays; the bundle's defaults.
+  - T89g node of 1 window: the sample equals `infer.run`'s draws, `method` "exact"; a node of 3 windows: J_best equals the
+    sum of `logq_E` recomputed with `ev_sample.logq_draws_of` to 1e-3 nats; flagged windows out, then in.
+  - T89h `run` against `run_part` in 3 parts + `merge`, for sample and ccorr (small G, N, keep): equal arrays; cancel and
+    resume; extending draws_per_chain keeps the prefix.
+  - T89i states: a changed key makes exactly the dependent steps stale; a member's draws re-run with another seed makes the
+    node stale with its reason; a results folder copied to another path loads (block 82, amended).
+  - T89j `expected_cost` within a factor 2 of the measured time of a small sample and cond; it writes nothing.
+  - T89k every refusal with its exact name and line; `ppc` refused here; nothing written outside the project.
+  - Bundle and recording: the fixtures the suites of blocks 41 and 45 build (`test_smoke_tool_bundle._ctx()`,
+    `test_smoke_tool_infer._ptrain_folder`, `_bundle_with_extraction`), which need the training environment and
+    `SBIX_CLONE`: SKIP with the reason otherwise. Skipped always here: a real bundle, the cluster, block 88's arrays.
+  - Run: `cd /home/claude/tool && PYTHONDONTWRITEBYTECODE=1 python3 sbitool/tests/test_smoke_tool_nodes.py` and
+    `SBIX_CLONE=/path/to/Sbi-extractor PYTHONDONTWRITEBYTECODE=1 flock /tmp/heavy.lock python3
+    sbitool/tests/test_smoke_tool_posteriors.py`
+- Depends on: 84, 85 (interfaces), 80, 81, 82 (with 0.2), 45, 49, 71; 88 for `local` only. Implements D-206 (two routes),
+  D-266, D-278, D-280 (1), (3), (4), (6), (16), (17), D-305 (1), (3); declares D-305 (2).
+
+---
+
+#### Blocks 84, 85, 89: dependencies and order
+
+- First the orchestrator's stub commit (section 0.2). Then 84, 85 and `nodes.py` of 89 start together: 85 is tested on a
+  Gaussian object, `nodes.py` on a fake project. `posteriors.py` is written against 84's and 85's interfaces and tested
+  when both are merged. Merge order: 84, 85, 89. Block 90 reads z from the `draws` record: it needs no new session method.
+- Later: 91 (the command, arrays), 92 (`ppc`), 93 (server methods: `run`, `state`, `results`, `problems`,
+  `expected_cost`, `nodes.*`), 101 (the page: the node chooser, two new steps, the mixture switch, "r (in z)" relabelled).
+
+---
+
+#### Blocks 84, 85, 89: the orchestrator's rulings on the draft's open points (2026-12-22; they OVERRIDE the entries above where they differ)
+
+Interfaces drafted by a planning agent (Opus, read-only; `/home/claude/work/spec_draft_84_85_89.md` holds its open points P1 to P16 and its questions U1 to U4 in full), reviewed by the orchestrator. Plan approved by the user (D-280, D-305).
+
+- Section 0.2 (shared edits). (c) is SUPERSEDED: the one cancel exception of every engine is `problems.Cancelled(line, what=CANCELLED_WHAT)`, a `Refusal` with name "Cancelled" (commit 84c7bb4, with `sbitool/tests/test_smoke_tool_problems.py`); `stepping.py` re-exports it; wherever the entries above say `class Cancelled(Exception)` read this class. (a) and (b) are made as BLOCK 84a by one implementer, AFTER block 86a is merged (both edit `toolconfig.py`); blocks 84 and 85 do not need them and start at once.
+- P1: correlations and conditionals are in u, the unit box: it is the coordinate block 35 writes the draws in, which is what the plan's question 1(b) named "the flows' coordinate" (it listed logit and physical as the other two options); axis by axis theta is an increasing affine map of u, so a Pearson correlation in u equals the one in theta. The frame's label "r (in z)" changes at the page's block (101). Not asked of the user.
+- P2: the key stays `inference.conditional.grid` (ruling O2).
+- P3: the engine's `run`, `run_part` and `merge` take `route="local"` as the other engines' `run` and return the record (`results.read_record`, no arrays), not a path. Steps without parts go through `stepping.run`; `sample` and `ccorr` keep their own sequence of parts but take the digests BEFORE computing and write through `results.write` as `stepping.run` does; `stepping.config`, `stepping.check` and its refusal lines for a needed step are used throughout.
+- P4 (CHANGED from the draft; estimator, logged D-307): the chains do NOT all start at u_n. Chain 1 starts at u_n; chain c >= 2 starts at the candidate with the largest finite J_n(u) among the candidates drawn from window i_c, the i_c taken evenly spaced through I_n in its stored order, and, when |I_n| < chains - 1, going on with each window's next-best candidates; the 0.001 jitter stays. Reason: split R-hat compares chains, and Vehtari et al. 2021 ask for at least four chains started from diverse, overdispersed points (their sections 1.1, 2 and 3.1; R-hat below 1.01 and rank-normalised effective size above 400 are their section 2) [arXiv 1903.08008 full text through an extract of its ar5iv page, read to character 100000 of 253800, which holds those sections]. Block 84's test must show (i) on the Gaussian product targets that warm-up 300 from these starts reaches R-hat < 1.01, or report the warm-up that does (directive 7, to the orchestrator); (ii) on a two-mode target with starts in both modes, `mixed` False. The page still says that agreeing chains do not exclude a mode that no start was near.
+- P5: R-hat and the effective size stay custom code, marked `# Custom:` with the reason (ArviZ would bring its dependency tree to the cluster for two functions; neither sbi 0.27.0 nor the pipeline requires it). The block's test compares them with ArviZ's rank-normalised split R-hat and bulk effective size on the same arrays where `arviz` can be imported (the implementer may install it on this machine for the test; it is NOT a dependency of the package; the check prints that it was skipped otherwise) and with the AR(1) theory.
+- P6: accepted as proposed (ln(theta) where lo_k > 0, each axis' rule named on the panel). A `coord` list in future bundles is a follow-up for block 41, not part of this wave.
+- P7: the user's answer 1d stands: the grid spans the prior's bounds; a pair or a conditional that the grid does not resolve is marked UNRESOLVED as section 85.2 says and never averaged in silently; `grid_needed` is shown. The grid's limits are an ARGUMENT of block 85's functions (`lo`, `hi`, (p,) in u; the engine passes 0 and 1), so that the user's answer to question U1 (a grid placed around the posterior) changes one call and no function.
+- P8: accepted: the engine's steps are those of section 89.3 (`node`, `sample`, `structure`, `cond`, `ccorr`, `local` beside the frame's). The frame's stepper changes with them at block 101, in a frames commit; reported to the user.
+- P9: block 88 exports `local_calibration(project, z_eval, n_neighbors, band_level) -> dict` (z_eval (M, n, d_z)); its `local` step is that function at the evaluation's own rows; block 89's `local` calls it. Added to block 88's rulings.
+- P10: no sampler adapted to correlations in this wave. Open measurement, for when a real bundle shows how correlated pi_n is: the same slice sampler in whitened coordinates first (no new package).
+- P11, P12, P14: accepted (10 chains x 200 draws, tuning 50, warm-up 300; `best_vector`'s cost reported by `expected_cost`; `results/nodes/<id>/` and `config/hierarchy.json`).
+- P13: one list of hand-excluded electrodes for the project until the user answers (the engines' question U2).
+- P15: `sci/coarse` exists on the remote. Block 89's implementer fetches it read-only and, if its node code runs here, checks on one synthetic case that the node's best vector equals this block's on the same windows and draws; if it cannot run here, the check is named as skipped and left to block 105.
+- Until the user answers U3 and U4: one recording is one well (the same well at several days is several wells); "batch" is the source's label; any further level is what `config/hierarchy.json` holds, filled through `nodes.py`.
+- Order: 84 and 85 now, in parallel; 84a after 86a; 89 (`nodes.py`, then `posteriors.py`) after 84, 85, 84a and 86a are merged. Merge order 84, 85, 84a, 89.
+
+#### Blocks 84, 85, 89: files by block (no file owned by two blocks; the rows naming the orchestrator are block 84a's, see the rulings)
+
+| File | Owner | New / edit |
+|---|---|---|
+| `sbitool/problems.py` | orchestrator (stub commit) | EDIT (`Cancelled`) |
+| `sbitool/results.py`, `sbitool/tests/test_smoke_tool_results.py` | orchestrator (block 82's files, merged) | EDIT (node subject, T82i) |
+| `sbitool/toolconfig.py`, `sbitool/tests/test_smoke_tool_toolconfig.py` | orchestrator (block 81's files, merged) | EDIT (0.2 (b)) |
+| `specs/SPEC.md` | orchestrator | EDIT |
+| `sbitool/poststruct.py` | 84 | new |
+| `sbitool/tests/test_smoke_tool_poststruct.py` | 84 | new |
+| `sbitool/conditionals.py` | 85 | new |
+| `sbitool/tests/test_smoke_tool_conditionals.py` | 85 | new |
+| `sbitool/nodes.py` | 89 | new |
+| `sbitool/posteriors.py` | 89 | new |
+| `sbitool/tests/test_smoke_tool_nodes.py` | 89 | new |
+| `sbitool/tests/test_smoke_tool_posteriors.py` | 89 | new |
+
+None of the new files is owned by blocks 80 to 83. Read, not edited: `session.py`, `infer.py`, `model.py`, `bundle.py`,
+`windows.py`, `recmeta.py`, `progress.py`, `project.py`, `server.py`, `hpc/**`, the frames.
+
 ### Blocks 86 to 90, section 0: one shared file written by the orchestrator with the stubs (owned by no implementer)
 
 `sbitool/stepping.py` (new). The five engines share one sequence: read the values, check the needed steps, take the
@@ -12199,6 +12822,7 @@ Interfaces drafted by a planning agent (Opus, read-only; `/home/claude/work/spec
 - P13: `joint_diagnostics.effective_rank` (not `gate_data.effective_rank`, which needs pyarrow). P15: no engine edits `server.py`; block 93 registers them.
 - Two departures of block 88 from the frame's illustrative computation, ACCEPTED (estimators; logged D-306): the calibration checks use one draw row per simulated network (rows of one network are not independent); the band of the SBC rank histogram uses the exact per-bin probabilities.
 - The Embeddings group test is composed from the pipeline's primitives (not a call of `misspecification_gate`, which takes no bandwidth factors, re-splits the simulated set at random and does not return its null); given the same split the two gave identical numbers in the planning agent's check: ACCEPTED, and the engine's test must contain that equality check.
+- Added 2026-12-22 with blocks 84, 85, 89 (their P9): block 88 exports `local_calibration(project, z_eval, n_neighbors, band_level) -> dict`, z_eval (M, n, d_z) float; its own `local` step is that function at the evaluation's rows; block 89 calls it at a recording's embeddings. The cancel exception of every engine is `problems.Cancelled` (see the rulings of blocks 84, 85, 89); `stepping.py` re-exports it and defines no class of its own for it.
 - Order: block 86a first; then 86, 87, 88, 90 in parallel; merge order 86, 87, 88, 90.
 
 #### Blocks 86, 87, 88, 90: files by block (no file owned by two blocks)

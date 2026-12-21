@@ -40,3 +40,18 @@ class Refusal(ValueError):
     def as_problem(self):
         """The refusal as the dict `problem` returns (a copy)."""
         return dict(self._problem)
+
+
+CANCELLED_WHAT = "Nothing of this step was recorded; the steps before it stay done."
+
+
+class Cancelled(Refusal):
+    """A caller's cancel() returned True (SPEC blocks 86 to 90, section 0; ruling of 2026-12-22).
+
+    One class for every engine: name "Cancelled", line "<step name>: cancelled".
+    A step that keeps finished parts (Posteriors' sampling) passes its own `what`.
+    """
+
+    def __init__(self, line, what=CANCELLED_WHAT):
+        super().__init__("Cancelled", line, what)
+
