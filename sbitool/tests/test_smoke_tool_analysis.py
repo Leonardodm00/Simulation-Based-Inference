@@ -33,6 +33,10 @@ Checks
     test_t73a_histogram    block 73: histogram against numpy.histogram called
                            directly on the defined values; its None cases and
                            refusals
+    test_t86d_bin_rules    block 86: the rule names against
+                           numpy.histogram_bin_edges and numpy.histogram; the
+                           cap of 200 bins (100 close values and one outlier),
+                           also where numpy could not allocate the edges
 
 Run
     PYTHONDONTWRITEBYTECODE=1 OMP_NUM_THREADS=2 \
@@ -591,6 +595,51 @@ def test_t73a_histogram():
           "4 None cases; %d refusals" % (n_cases, len(cases)))
 
 
+def test_t86d_bin_rules():
+    rng = _rng(86)
+    assert A.BIN_RULES == ("sturges", "sqrt", "fd") and A.HIST_BINS_MAX == 200
+    n_cases, sizes = 0, set()
+    for case in range(60):
+        n = int(rng.integers(1, 300))
+        v = rng.normal(5.0, 2.0, size=n) if case % 2 else rng.lognormal(0.0, 1.0, size=n)
+        if case % 5 == 0:
+            v = np.round(v, 1)
+        if case % 7 == 0:
+            v = np.full(n, 3.25)
+        for rule in A.BIN_RULES:
+            r = A.histogram(list(v) + [None, float("nan")], bins=rule)
+            edges = np.histogram_bin_edges(v, bins=rule)
+            assert edges.size <= 201
+            assert np.array_equal(r["edges"], edges) and r["edges"].dtype == np.float64, case
+            assert np.array_equal(r["counts"], np.histogram(v, bins=rule)[0]), (case, rule)
+            assert r["counts"].dtype == np.int64 and int(r["counts"].sum()) == n == r["n"]
+            sizes.add(edges.size - 1)
+            n_cases += 1
+    # 100 close values and one outlier: "fd" asks for thousands of bins, then for 1e14 or more
+    close = rng.normal(1.0, 1e-3, size=100)
+    asked = np.histogram_bin_edges(np.append(close, 50.0), bins="fd").size - 1
+    assert asked > 10000, asked
+    for v in (np.append(close, 50.0), np.append(close, 1e12), np.append(close, 1.35)):
+        r = A.histogram(v, bins="fd")
+        counts, edges = np.histogram(v, bins=200)
+        assert np.array_equal(r["edges"], edges) and np.array_equal(r["counts"], counts)
+    # around the cap: 200 bins stay the rule's own, 201 are cut
+    seen = set()
+    for hi in np.linspace(1.05, 1.15, 200):
+        v = np.append(close, hi)
+        nb = np.histogram_bin_edges(v, bins="fd").size - 1
+        seen.add(nb)
+        want = np.histogram_bin_edges(v, bins="fd" if nb <= 200 else 200)
+        assert np.array_equal(A.histogram(v, bins="fd")["edges"], want), nb
+    assert min(seen) < 200 < max(seen), (min(seen), max(seen))
+    assert A.histogram([None], bins="fd") is None
+    for bad in ("auto", "Sturges", ""):
+        assert _raises(A.histogram, [1.0, 2.0], bins=bad), bad
+    print("[T86d] %d histograms by rule equal to numpy's (1 to %d bins); the outlier case, %d "
+          "bins asked, gives 200; so does one beyond numpy's memory; %d to %d bins around the "
+          "cap" % (n_cases, max(sizes), asked, min(seen), max(seen)))
+
+
 CHECKS = [("test_t67a_isi", test_t67a_isi),
           ("test_t67b_kde", test_t67b_kde),
           ("test_t67c_box", test_t67c_box),
@@ -599,7 +648,8 @@ CHECKS = [("test_t67a_isi", test_t67a_isi),
           ("test_t67f_traces", test_t67f_traces),
           ("test_t67g_small", test_t67g_small),
           ("test_t67h_refusals", test_t67h_refusals),
-          ("test_t73a_histogram", test_t73a_histogram)]
+          ("test_t73a_histogram", test_t73a_histogram),
+          ("test_t86d_bin_rules", test_t86d_bin_rules)]
 
 
 def main():
