@@ -12825,6 +12825,16 @@ Interfaces drafted by a planning agent (Opus, read-only; `/home/claude/work/spec
 - Added 2026-12-22 with blocks 84, 85, 89 (their P9): block 88 exports `local_calibration(project, z_eval, n_neighbors, band_level) -> dict`, z_eval (M, n, d_z) float; its own `local` step is that function at the evaluation's rows; block 89 calls it at a recording's embeddings. The cancel exception of every engine is `problems.Cancelled` (see the rulings of blocks 84, 85, 89); `stepping.py` re-exports it and defines no class of its own for it.
 - Order: block 86a first; then 86, 87, 88, 90 in parallel; merge order 86, 87, 88, 90.
 
+#### Block 86a: as built (merged 58c2a66, 2026-12-22; binding for blocks 86 to 90 and 89)
+
+- `sbitool/stepping.py` as section 0 states, with: `Layout` has a seventh optional field `need_names` ({(layout, step): (layout name, step name)}) for the refusal line of a need in ANOTHER layout (block 87 fills it for Processing's det, win, bursts; without it the ids are shown); `Context` (the class of ctx) has `step` (the id), `step_name`, `check()` (raises `problems.Cancelled` with the line "<step name>: cancelled"; call it between units of work), `record_dir` (may not exist yet), `need(layout, step)`; `check(cancel, step_name="Step")`; `run` refuses an unknown route at the start ("Unknown route"), calls `inputs()` once, before `compute`, and rewrites the line of a `Cancelled` raised with another line, keeping its `what`. `stepping.Cancelled is problems.Cancelled`.
+- `own_upstream` raises a plain ValueError (a mistake of the layout's author, not a Refusal) when a needed step, at any depth, has no entry in the upstream mapping.
+- Every engine module exposes its `Layout` as the module constant `LAYOUT` (`processing.LAYOUT`, `dyn_engine.LAYOUT`, `diagnostics.LAYOUT`, `embeddings.LAYOUT`); another layout's upstream is `stepping.own_upstream(<module>.LAYOUT, project, subject, cfg)`.
+- A `compute` that writes files writes them under temporary names and renames them as its last act (a cancel or an exception then leaves the older files).
+- `sbitool/toolconfig.py`, context-widened keys (`WIDENING_CONTEXTS`: `diagnostics.draws.per_observation` with `heldout_arrays`, range [min(50, n_post), n_post]; `inference.n_post` and `inference.seed` with the bundle): WITH the key's context the full range is enforced; WITHOUT it `read`, `validate`, `write` and `stepping.config` check the kind, the step (for the draws only from 50 up) and a minimum of min(1, the static minimum) only, so a value valid under some context never makes the file unreadable; `set_value` of such a key without its context is held to the static range (D-307 (6)). Check T81h.
+- Tests at the merge: stepping 10 of 10, toolconfig 8 of 8 (contract test T81g passing), results 8 of 8, project 10 of 10, problems 6 of 6, dynamics 5 of 5 (rerun by the orchestrator on the merged tree).
+- Open, for the integration check: `results.state` hashes a needed step's npz again for every step that depends on it (cost not measured).
+
 #### Blocks 86, 87, 88, 90: files by block (no file owned by two blocks)
 
 | File | Owner | New / edit | Owned in blocks 80 to 83? |
