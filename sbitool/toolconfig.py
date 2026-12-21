@@ -581,6 +581,17 @@ def validate(cfg, context=None):
     return probs
 
 
+def validate_only(free, cfg, context, only):
+    """The problems when a context binds only the keys in `only` (D-307 (6)):
+    validate(free), every key without the context, then those of
+    validate(cfg, context) whose key is in `only`. `free` and `cfg` are the
+    same configuration completed without and with the context, so that a
+    default the context supplies cannot make another layout's keys refuse."""
+    only = set(only)
+    probs = validate(free)
+    return probs + [p for p in validate(cfg, context) if p["key"] in only and p not in probs]
+
+
 def _cross(val, cfg):
     out = []
     lo, hi = val.get("processing.extraction.mfr_threshold_hz"), \
@@ -690,17 +701,22 @@ def _refuse_file(project, probs):
                         key=p0["key"], problems=probs)
 
 
-def read(project, context=None):
+def read(project, context=None, only=None):
     """The flat cfg of `<project>/config/sbitool.json` completed with
     defaults(context); no file -> the defaults (nothing written). Without
     its context the static range of a WIDENING_CONTEXTS key is not checked.
     ConfigRefused (name "Configuration file", every problem in
     exc.problems) for a file that is not JSON, has another schema, or does
     not validate. `project`: any object with path_for(folder, *parts,
-    parents=False)."""
+    parents=False). `only`: None (every key is held to the context), or the
+    keys the context's ranges bind, the others being checked without it
+    (validate_only); the defaults are completed with the context either way."""
     cfg = _load(project)
     out = complete(cfg or {}, context)
-    probs = validate(out, context)
+    if only is None:
+        probs = validate(out, context)
+    else:
+        probs = validate_only(complete(cfg or {}), out, context, only)
     if probs:
         _refuse_file(project, probs)
     return {k: (normalise(k, v) if k in _BY_KEY else v) for k, v in out.items()}

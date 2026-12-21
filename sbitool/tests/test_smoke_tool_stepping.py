@@ -18,6 +18,8 @@ Checks
                           new record keeps the digests from before and is stale
     test_params           params laid over the file's configuration, normalised,
                           recorded as at the start; the file unchanged; refusals; context
+    test_context_keys     a context binds only the keys of the layout that runs: another
+                          layout's value out of its range does not refuse, its own does
     test_states           a changed key of a makes b stale (upstream); of b, only b
     test_route            route "hpc" recorded
     test_raises           a compute that raises leaves no record, and an older one as it was
@@ -353,10 +355,50 @@ def test_params():
     _raised(T.ConfigRefused, lambda: S.config(prj, {k: 500}, {"heldout_arrays": {"n_post": 200}}),
             line="%s: 500 is outside 50 to 200" % k)
     assert S.config(prj, {k: 500}, ha)[k] == 500
-    _raised(T.ConfigRefused, lambda: S.run(lay, prj, SUBJ, "a",
-                                           params={"dynamics.span.start_s": 31},
-                                           context={"T_rec": 30.0}))
+    _raised(T.ConfigRefused, lambda: S.config(prj, {"dynamics.span.start_s": 31},
+                                              {"T_rec": 30.0}))
     assert _snapshot(prj.folder) == whole
+
+
+def test_context_keys():
+    """D-307 (6): a context binds the keys of the layout that runs, and no other."""
+    prj, _ = _setup("ctxkeys")
+    own, foreign, ctx = "dynamics.span.start_s", "inference.span.end_s", {"T_rec": 20.0}
+    lay = S.Layout("dynamics", "Neuronal dynamics",
+                   (S.Step("a", "First", (), (own,)),
+                    S.Step("b", "Second", (("dynamics", "a"),), (KD,))), _inputs,
+                   {"a": lambda c: ({}, {}, ()), "b": lambda c: ({}, {}, ())}, None)
+    assert S.layout_keys(lay) == {own, KD}
+    bad_own, bad_foreign = "%s: 25 is outside 0 to 20" % own, "%s: 30 is outside 0 to 20" % foreign
+
+    def st(**kw):
+        return {k: v["state"] for k, v in S.states(lay, prj, SUBJ, **kw).items()}
+    T.set_value(prj, foreign, 30.0)
+    for s in ("a", "b"):
+        S.run(lay, prj, SUBJ, s, context=ctx)
+        S.run(lay, prj, SUBJ, s, params={KD: 3}, context=ctx)
+    assert st(context=ctx) == st() == {"a": "done", "b": "done"}
+    assert S.config(prj, context=ctx, keys=[own])[foreign] == 30.0
+    # without `keys`: every key is held to the context, as before
+    for params in (None, {KD: 3}):
+        _raised(T.ConfigRefused, lambda: S.config(prj, params, ctx), line=bad_foreign)
+    # foreign values given as params: held to what a read without the context checks
+    assert S.config(prj, {foreign: 40}, ctx, [own])[foreign] == 40.0
+    _raised(T.ConfigRefused, lambda: S.config(prj, {KA: 99}, ctx, [own]),
+            line="%s: 99 is outside 2 to 15" % KA)
+    # the layout's own key: refused, also for the step that does not use it
+    before = _snapshot(prj.folder)
+    for s in ("a", "b"):
+        _raised(T.ConfigRefused, lambda: S.run(lay, prj, SUBJ, s, params={own: 25}, context=ctx),
+                line=bad_own)
+    assert _snapshot(prj.folder) == before
+    T.set_value(prj, own, 25.0)
+    for s in ("a", "b"):
+        exc = _raised(T.ConfigRefused, lambda: S.run(lay, prj, SUBJ, s, context=ctx),
+                      line=bad_own)
+        assert [q["key"] for q in exc.problems] == [own]
+    _raised(T.ConfigRefused, lambda: st(context=ctx), line=bad_own)
+    assert st() == {"a": "stale", "b": "stale"}         # no context: readable, and judged
 
 
 def test_states():
@@ -458,7 +500,7 @@ def test_other_layout():
 
 CHECKS = [(f.__name__, f) for f in
           (test_order, test_unknown_step, test_needs, test_cancel, test_digests_before,
-           test_params, test_states, test_route, test_raises, test_other_layout)]
+           test_params, test_context_keys, test_states, test_route, test_raises, test_other_layout)]
 
 
 def main():
