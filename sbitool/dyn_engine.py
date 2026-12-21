@@ -105,11 +105,6 @@ def _chosen(listed, ids, active):
     return [e for e in ids if e in want]
 
 
-def _context(det):
-    """toolconfig's context from the record processing:det (None: without one)."""
-    return None if det is None else {"T_rec": float(det["summary"]["T_rec_s"])}
-
-
 def _span(cfg, T_rec):
     """dynamics.span of the configuration: (t_0, t_end) [s]."""
     return dynamics.span(cfg[dynamics.KEY_SPAN_START], cfg[dynamics.KEY_SPAN_END],
@@ -199,10 +194,10 @@ LAYOUT = stepping.Layout(LAYOUT_ID, "Neuronal dynamics", STEPS, _inputs,
 
 # ------------------------------------------------------------------ the engine's functions
 def run(project, subject, step, params=None, progress=None, cancel=None, route="local"):
-    """Runs one step ("rates" or "pca") and writes its record: stepping.run with the context
-    {"T_rec": T_rec [s]} of the record processing:det. Returns results.read_record."""
-    context = _context(results.read_record(project, UPSTREAM_ID, subject, "det"))
-    return stepping.run(LAYOUT, project, subject, step, params, progress, cancel, route, context)
+    """Runs one step ("rates" or "pca") and writes its record: stepping.run. Returns
+    results.read_record. No context is given to toolconfig: a span that does not fit the
+    recording is refused by dynamics.span, and a key of another layout cannot block a step."""
+    return stepping.run(LAYOUT, project, subject, step, params, progress, cancel, route)
 
 
 def states(project, subject):
@@ -219,18 +214,17 @@ def problems(project, subject, params=None):
     """[problems.problem dict]: what `run` would refuse and can be told without a run, with
     `params` ({key: value}) laid over the project's configuration.
 
-    A refused configuration alone (toolconfig's problems, with the context T_rec); else, in this
-    order, "Too few electrodes", "Span too short", "More components than electrodes" (severity
+    A refused configuration alone (toolconfig's problems, no context); else, in this order,
+    "Too few electrodes", "Span too short", "More components than electrodes" (severity
     "refuse") and "Smoothing narrower than a bin" ("advise"). What needs a Processing step that
     is not done (T_rec and the ids: Detection; A: Subregions and windows) is left out."""
     try:
         cfg = stepping.config(project, params)
         st = stepping.states(_processing().LAYOUT, project, subject, cfg)
-        det = results.read(project, UPSTREAM_ID, subject, "det") \
-            if st["det"]["state"] == "done" else None
-        cfg = stepping.config(project, params, _context(det))
     except toolconfig.ConfigRefused as exc:
         return list(exc.problems) or [exc.as_problem()]
+    det = results.read(project, UPSTREAM_ID, subject, "det") \
+        if st["det"]["state"] == "done" else None
     out = []
 
     def told(fn, *args):

@@ -21,6 +21,7 @@ Checks
     test_t87g_problems          `problems` without a run; its lines are the run's
     test_t87h_overview          the arrays shown before any run
     test_t87i_layout            the table of the entry; cancel, progress, route
+    test_t87j_other_layouts     a key of another layout blocks nothing; the span end clipped
 
 Run
     PYTHONDONTWRITEBYTECODE=1 flock /tmp/heavy.lock python3 sbitool/tests/test_smoke_tool_dyn_engine.py [check ...]
@@ -455,12 +456,20 @@ def test_t87f_refusals():
     # ids the recording does not hold are left out; none left is not "the active ones"
     _raised(few, rates(electrodes=[4, 99]), "Too few electrodes", "1 electrode chosen")
     _raised(few, rates(electrodes=[98, 99]), "Too few electrodes", "0 electrodes chosen")
-    _raised(few, rates(span__start_s=19.5), "Span too short", "0.5 s of the recording",
-            key="dynamics.span.start_s")
-    _raised(few, rates(span__start_s=20), "Span too short",
-            "it lies after the recording's end (20.0 s)")
-    exc = _raised(T.ConfigRefused, rates(span__start_s=21), "Configuration")   # the context T_rec
-    assert exc.key == "dynamics.span.start_s", exc.key
+    # T_rec = 20 s: every span that does not fit, by the run and by `problems` alike
+    after = "it lies after the recording's end (20.0 s)"
+    for start, end, line in ((19.5, None, "0.5 s of the recording"), (20, None, after),
+                             (21, None, after), (21, 25, after),
+                             (19.5, 25, "0.5 s of the recording"),
+                             (5, 5.5, "0.5 s of the recording"),
+                             (10, 5, after)):       # end before start: the frame's line
+        par = {"span__start_s": start}
+        if end is not None:
+            par.update(span__to_end=False, span__end_s=end)
+        exc = _raised(few, rates(**par), "Span too short", line, key="dynamics.span.start_s")
+        par = {"dynamics." + k.replace("__", "."): v for k, v in par.items()}
+        par["dynamics.pca.n_components"] = 2
+        assert DE.problems(prj, SUBJ, par) == [exc.as_problem()], (start, end)
     kept, CA.MAX_ARRAY_BYTES = CA.MAX_ARRAY_BYTES, 8 * 1000 * 2 - 1
     real, called = DY.rates, []
     DY.rates = lambda *a: called.append(1)
@@ -521,8 +530,6 @@ def test_t87g_problems():
     assert told(electrodes=[4, 99], span__start_s=19.5, rates__smoothing_s=0.01) \
         == [few, short, narrow]
     assert told(rates__smoothing_s=0.02, pca__n_components=2) == []   # equal: no advice
-    q = told(span__start_s=21)
-    assert [(x[1], x[3]) for x in q] == [("Configuration", "dynamics.span.start_s")], q
     assert told(nope=1)[0][1] == "Configuration"
     assert _snapshot(prj.folder) == before
     # the same dictionaries as the run's refusals (two of the three: block 83 makes them)
@@ -578,6 +585,23 @@ def test_t87h_overview():
     assert got.shape == (12,) and not got.any()
 
 
+def test_t87j_other_layouts():
+    prj = _project("t87j")
+    _synthetic(T_rec=20.0)
+    _process(prj)
+    T.set_value(prj, "inference.span.end_s", 30)    # of Posteriors, for a longer recording
+    assert DE.problems(prj, SUBJ) == []
+    assert DE.run(prj, SUBJ, "rates")["summary"]["T_rec"] == 20.0
+    DE.run(prj, SUBJ, "pca")
+    assert _st(prj) == {"rates": "done", "pca": "done"}
+    assert DE.overview(prj, SUBJ)["T_rec"] == 20.0
+    # a span end beyond the recording is clipped at its end, not refused
+    par = {"dynamics.span.start_s": 5, "dynamics.span.to_end": False, "dynamics.span.end_s": 25}
+    assert DE.problems(prj, SUBJ, par) == []
+    s = DE.run(prj, SUBJ, "rates", par)["summary"]
+    assert (s["K"], s["t0"], s["t1"]) == (750, 5.0, 20.0), s
+
+
 def test_t87i_layout():
     assert [(s.id, s.name, s.needs) for s in DE.LAYOUT.steps] == [
         ("rates", "Smoothed rates", _n("det", "win", "bursts")),
@@ -625,11 +649,12 @@ test_t87f_refusals = _faked(test_t87f_refusals)
 test_t87g_problems = _faked(test_t87g_problems)
 test_t87h_overview = _faked(test_t87h_overview)
 test_t87i_layout = _faked(test_t87i_layout)
+test_t87j_other_layouts = _faked(test_t87j_other_layouts)
 
 CHECKS = [(f.__name__, f) for f in
           (test_t87a_frame_reference, test_t87b_equals_block83, test_t87c_active,
            test_t87d_burst_need, test_t87e_staleness, test_t87f_refusals, test_t87g_problems,
-           test_t87h_overview, test_t87i_layout)]
+           test_t87h_overview, test_t87i_layout, test_t87j_other_layouts)]
 
 
 def main():
