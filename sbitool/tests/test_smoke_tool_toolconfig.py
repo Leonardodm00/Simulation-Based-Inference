@@ -22,6 +22,7 @@ Checks
     test_t81i_node_rows     the five rows of the node and the three changed rows of the
                             conditionals hold exactly the values of D-305 (block 84a): the
                             fields T81g skips for them are pinned here
+    test_t81j_only          read(only=...): a context binds only the keys named (D-307 (6))
 
 Tolerances (stated before running): a range end is inclusive up to 1e-12
 relative (toolconfig.RANGE_RTOL); step_only within 1e-9 of an integer
@@ -677,6 +678,51 @@ def test_t81i_node_rows():
         assert T.diff(back) == {"inference.node.exclude_flagged": (False, True),
                                 "inference.node.draws_per_chain": (400, 200)}, T.diff(back)
         _set_refused(P, "inference.node.chains", 3, None, "3 is outside 4 to 200")
+    finally:
+        _cleanup()
+
+
+def test_t81j_only():
+    """Block 86a, D-307 (6): read(only=...) holds only those keys to the context."""
+    own, foreign = "dynamics.span.start_s", "inference.span.end_s"
+    ctx = {"T_rec": 20.0}
+    try:
+        P = FakeProject(_tmpdir("t81j"))
+        T.set_value(P, foreign, 30.0)
+        _read_refused(P, ctx, foreign, "30 is outside 0 to 20")
+        assert T.read(P, ctx, only=[own]) == T.read(P)
+        assert T.read(P, None, only=[own]) == T.read(P)
+        T.set_value(P, own, 25.0)
+        for only, bound in (([own], [own]), (iter([foreign]), [foreign]),
+                            (T.keys(), [own, foreign]), ([], [])):
+            try:
+                T.read(P, ctx, only=only)
+                got = []
+            except T.ConfigRefused as exc:
+                got = _keys_of(exc.problems)
+            assert got == bound, (got, bound)
+        # a foreign key is still held to everything a read without a context checks
+        for key, v in (("processing.windows.window_bins", 250), ("inference.bogus", 1)):
+            path = T.write(P, T.read(P))
+            with open(path) as f:
+                data = json.load(f)
+            sec, inner = key.split(".", 1)
+            keep = json.dumps(data)
+            data[sec][inner] = v
+            with open(path, "w") as f:
+                json.dump(data, f)
+            try:
+                T.read(P, None, only=[own])
+                raise AssertionError("accepted %s = %r" % (key, v))
+            except T.ConfigRefused as exc:
+                assert _keys_of(exc.problems) == [key], exc.problems
+            with open(path, "w") as f:
+                f.write(keep)
+        # a default the context supplies (n_post 40, below ppc_draws 100) is completed, and
+        # does not make another layout refuse
+        P2, bs = FakeProject(_tmpdir("t81j")), {"bundle_sample": {"n_post": 40, "seed": 7, "M": 5}}
+        assert T.read(P2, bs, only=[own])["inference.n_post"] == 40
+        _read_refused(P2, bs, "inference.ppc_draws", "100 is above n_post 40")
     finally:
         _cleanup()
 
