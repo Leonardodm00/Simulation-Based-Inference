@@ -390,6 +390,14 @@ def test_t80f_rename_dirs():
             f.write("x")
     os.makedirs(pj.path_for("results", "y"))                  # a layout without the label
     assert pj.label_dirs("Old") == [os.path.dirname(p) for p in made], pj.label_dirs("Old")
+    # a node's folder whose id equals a label is not a label position (block 84a)
+    from sbitool import project, results as _results
+    assert project.NODES_FOLDER == _results.NODES_FOLDER
+    _node = os.path.join(pj.folder, "results", project.NODES_FOLDER, "Old")
+    os.makedirs(_node)
+    assert _node not in pj.label_dirs("Old"), pj.label_dirs("Old")
+    os.rmdir(_node)
+    os.rmdir(os.path.dirname(_node))
     pj.rename_source("recordings", "Old", "New")
     for p in made:
         q = os.path.join(os.path.dirname(os.path.dirname(p)), "New", "f.txt")

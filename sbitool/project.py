@@ -87,6 +87,7 @@ RECORDINGS_SOURCE_KEYS = ("label", "path", "adapter", "pattern", "options")
 SIMULATIONS_SOURCE_KEYS = ("label", "path")
 LABEL_POSITIONS = ("processed", "analysis")     # plus results/<layout>/
 RESULTS_FOLDER = "results"
+NODES_FOLDER = "nodes"        # results/nodes/<id>/ (results.NODES_FOLDER; block 84a): never a label position
 CREATED_RE = re.compile(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z")
 # the frame's absolute path (gen3.py badPath): "/", "~/" or a drive "X:\"
 _ABS_RE = re.compile(r"^(/|~/|[A-Za-z]:\\)")
@@ -972,7 +973,8 @@ class Project(object):
 
     def label_dirs(self, label):
         """The existing generated folders at the label positions of `label`:
-        processed/<label>, analysis/<label>, results/<layout>/<label>."""
+        processed/<label>, analysis/<label>, results/<layout>/<label>
+        (results/nodes is left out: its folders are node ids)."""
         r = _name_reason(label)
         if r:
             raise ProjectRefused("Label", "Label: " + r, "A label is a folder name.",
@@ -981,6 +983,8 @@ class Project(object):
         res = os.path.join(self.folder, RESULTS_FOLDER)
         if os.path.isdir(res):
             for layout in sorted(os.listdir(res)):
+                if layout == NODES_FOLDER:      # results/nodes/<id>: node records, not a label
+                    continue
                 if os.path.isdir(os.path.join(res, layout)):
                     cands.append(os.path.join(res, layout, label))
         return [c for c in cands if os.path.isdir(c)]
