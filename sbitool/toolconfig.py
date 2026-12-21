@@ -28,7 +28,9 @@ Notation
               draws          the number of pooled draws n_windows x n_post of
                              the inference kept, int >= 1;
               heldout_arrays {"n_post"}: the draws per observation the
-                             evaluation's held-out arrays hold (Q7).
+                             evaluation's held-out arrays hold (Q7); the range
+                             of diagnostics.draws.per_observation is then
+                             [50, n_post].
               A rule applies only when its context value is given; without
               it only the static range (when any) is checked.
 
@@ -352,7 +354,8 @@ def _range(row, ctx):
         b = cv[key.rsplit(".", 1)[-1]]
         # a context range always holds the context's own default (own reasoning)
         return [min(rng[0], b), max(rng[1], b)]
-    return rng     # heldout_arrays: a rule of its own, below
+    # heldout_arrays: up to the draws per observation the arrays hold (Q7; block 86a, ruling P3)
+    return [rng[0], cv["n_post"]]
 
 
 def _kit_value(row, v):
@@ -501,10 +504,6 @@ def _own_problems(r, v, ctx):
             out.append(_prob(k, "%d is not a multiple of M = %d" % (v, cv["M"]),
                              "The draws are split equally over the ensemble's M networks "
                              "(infer.run refuses otherwise)."))
-        if r["context"] == "heldout_arrays" and v > cv["n_post"]:
-            out.append(_prob(k, "%d is above the %d draws the held-out arrays hold"
-                             % (v, cv["n_post"]),
-                             "The evaluation's arrays decide the draws per observation (Q7)."))
     return out
 
 

@@ -316,6 +316,14 @@ def test_t81b_validate():
     _ok(_with("inference.conditional.draw", 8799), {"draws": 8800})
     _refused_with(_with("diagnostics.draws.per_observation", 100),
                   "diagnostics.draws.per_observation", {"heldout_arrays": {"n_post": 50}})
+    # block 86a (ruling P3): with the held-out arrays the range is [50, n_post of the arrays]
+    dk, ha = "diagnostics.draws.per_observation", {"heldout_arrays": {"n_post": 1000}}
+    for v in (50, 100, 500, 1000):
+        _ok(_with(dk, v), ha)
+    assert len(_refused_with(_with(dk, 1050), dk, ha, word="outside 50 to 1000")) == 1
+    _refused_with(_with(dk, 0), dk, ha, word="outside 50 to 1000")
+    _refused_with(_with(dk, 75), dk, ha, word="multiple")
+    _refused_with(_with(dk, 500), dk, word="outside 50 to 100")     # no context: the static range
     # a bad context is the caller's: refused
     try:
         T.validate(d, {"T_rec": -1})
@@ -575,6 +583,9 @@ def test_t81f_kit_rows():
     assert pk["inference.n_post"]["range"] == [50, 300]
     assert pk["inference.seed"]["default"] == 0
     assert pk["inference.conditional.draw"]["range"] == [0, 8799]
+    for ctx, hi in ((None, 100), ({"heldout_arrays": {"n_post": 1000}}, 1000)):
+        pd = {q["key"]: q for q in T.params_for_kit("diagnostics", ctx)}
+        assert pd["diagnostics.draws.per_observation"]["range"] == [50, hi], (ctx, pd)
     pp = {q["key"]: q for q in T.params_for_kit("processing")}
     assert pp["processing.extraction.mfr_max_hz"]["default"] == 0     # the kit value
     assert pp["processing.windows.window_bins"]["stepOnly"] is True
