@@ -28,9 +28,17 @@ Notation
               draws          the number of pooled draws n_windows x n_post of
                              the inference kept, int >= 1;
               heldout_arrays {"n_post"}: the draws per observation the
-                             evaluation's held-out arrays hold (Q7).
+                             evaluation's held-out arrays hold (Q7); the range
+                             of diagnostics.draws.per_observation is then
+                             [min(50, n_post), n_post].
               A rule applies only when its context value is given; without
-              it only the static range (when any) is checked.
+              it only the static range (when any) is checked. A key whose
+              context can widen that range (WIDENING_CONTEXTS) is then checked
+              for its kind, its step and a minimum of 1 (0 for the seed, whose
+              static minimum is 0), not for the static range: a value stored
+              under a context never makes the file unreadable without it. Such
+              a key is SET outside its static range only with the context
+              (set_value).
 
 Stored form of three special values (own decisions, reported to the
 orchestrator):
@@ -70,6 +78,11 @@ ROW_FIELDS = ("key", "section", "layout", "param_id", "kind", "default", "range"
               "exists")
 CONTEXTS = {"T_rec": "[s]", "bundle_sample": ("n_post", "seed", "M"), "draws": "int",
             "heldout_arrays": ("n_post",)}
+# the contexts that can widen a row's static range (`_range`): the bundle's sample
+# (inference.n_post, inference.seed) and the held-out arrays (diagnostics.draws.per_observation);
+# T_rec only lowers a maximum, and the rows of `draws` have no static range
+WIDENING_CONTEXTS = ("bundle_sample", "heldout_arrays")
+CONTEXT_FREE_MIN = 1     # the least value of such a row without its context
 STEP_TOL = 1e-9          # (v - lo) / step within this of an integer (step_only)
 RANGE_RTOL = 1e-12       # a range end is inclusive up to this relative tolerance
 PROBLEM_NAME = "Configuration"
@@ -352,7 +365,9 @@ def _range(row, ctx):
         b = cv[key.rsplit(".", 1)[-1]]
         # a context range always holds the context's own default (own reasoning)
         return [min(rng[0], b), max(rng[1], b)]
-    return rng     # heldout_arrays: a rule of its own, below
+    # heldout_arrays: up to the draws per observation the arrays hold, never empty (Q7; block
+    # 86a, ruling P3)
+    return [min(rng[0], cv["n_post"]), cv["n_post"]]
 
 
 def _kit_value(row, v):
@@ -455,9 +470,13 @@ def normalise(key, value):
 
 
 # ------------------------------------------------------------------ validation
-def _own_problems(r, v, ctx):
+def _own_problems(r, v, ctx, static_range=False):
     """The problems of one normalised value on its own (range, step, options,
-    fixed, level, context rules)."""
+    fixed, level, context rules). Without its context a row of
+    WIDENING_CONTEXTS is held to CONTEXT_FREE_MIN (or a lower static minimum)
+    instead of its static range, unless static_range (set_value); its step is
+    then checked from the static minimum up only, because below it a value
+    can come only from a context, whose range starts elsewhere."""
     k, kind = r["key"], r["kind"]
     out = []
     if r["fixed"] is not None and v != r["default"]:
@@ -475,7 +494,14 @@ def _own_problems(r, v, ctx):
     if rng is not None:
         lo, hi = rng
         tol = RANGE_RTOL * max(1.0, abs(lo), abs(hi))
-        if not (lo - tol <= v <= hi + tol):
+        no_context = r["context"] in WIDENING_CONTEXTS and _context_value(r, ctx) is None
+        free = no_context and not static_range
+        least = min(CONTEXT_FREE_MIN, lo)
+        if free and v < least:
+            out.append(_prob(k, "%s is below %s" % (_fmt(v), _fmt(least)),
+                             "Without the context %s only this minimum is known."
+                             % r["context"]))
+        elif not free and not (lo - tol <= v <= hi + tol):
             shown = ""
             if r["display"]:
                 shown = " (%s %s)" % (_fmt(float(v) * r["display"]["factor"]),
@@ -484,8 +510,10 @@ def _own_problems(r, v, ctx):
                                                               _fmt(hi)),
                              "The value must lie in the key's range, both ends included%s."
                              % (" (from the data: %s)" % r["context"]
-                                if _context_value(r, ctx) is not None else "")))
-        elif r["step_only"]:
+                                if _context_value(r, ctx) is not None else
+                                "; a value outside it can be set only with its context, %s"
+                                % r["context"] if no_context else "")))
+        elif r["step_only"] and not (free and v < lo):
             q = (v - lo) / r["step"]
             if abs(q - round(q)) > STEP_TOL:
                 out.append(_prob(k, "%s is not %s plus a multiple of %s" % (_fmt(v), _fmt(lo),
@@ -501,10 +529,6 @@ def _own_problems(r, v, ctx):
             out.append(_prob(k, "%d is not a multiple of M = %d" % (v, cv["M"]),
                              "The draws are split equally over the ensemble's M networks "
                              "(infer.run refuses otherwise)."))
-        if r["context"] == "heldout_arrays" and v > cv["n_post"]:
-            out.append(_prob(k, "%d is above the %d draws the held-out arrays hold"
-                             % (v, cv["n_post"]),
-                             "The evaluation's arrays decide the draws per observation (Q7)."))
     return out
 
 
@@ -657,7 +681,8 @@ def _refuse_file(project, probs):
 
 def read(project, context=None):
     """The flat cfg of `<project>/config/sbitool.json` completed with
-    defaults(context); no file -> the defaults (nothing written).
+    defaults(context); no file -> the defaults (nothing written). Without
+    its context the static range of a WIDENING_CONTEXTS key is not checked.
     ConfigRefused (name "Configuration file", every problem in
     exc.problems) for a file that is not JSON, has another schema, or does
     not validate. `project`: any object with path_for(folder, *parts,
@@ -685,8 +710,9 @@ def write(project, cfg, context=None):
     """Validates complete(cfg, context) with the context (refused as
     `read`), then writes ALL keys atomically to project.path_for("config",
     "sbitool.json", parents=True); returns the path. `context` (an addition
-    to the entry's signature): without it a value that only a context
-    admits (the bundle's n_post above the static range) is refused."""
+    to the entry's signature): without it the static range of a
+    WIDENING_CONTEXTS key is not checked, as in `read` (set_value checks it
+    for the key it sets)."""
     full = complete(cfg, context)
     probs = validate(full, context)
     if probs:
@@ -711,14 +737,17 @@ def set_value(project, key, value, context=None):
     """Read, normalise, validate (with the context), write; returns the new
     cfg. The refusal names `key` (exc.key). The file is completed without
     the T_rec context (a recording's duration is never written implicitly)
-    and with the bundle's sample when given. A refused value leaves the file
-    as it was."""
+    and with the bundle's sample when given. Without its context a
+    WIDENING_CONTEXTS key is checked against its whole static range; the
+    other keys are judged as `read` does. A refused value leaves the file as
+    it was."""
     ctx = _check_context(context)
     stored = _load(project) or {}
     v = normalise(key, value)
     stored = dict(stored)
     stored[key] = v
-    probs = validate(complete(stored, ctx), ctx)
+    own = _own_problems(_BY_KEY[key], v, ctx, static_range=True)
+    probs = own + [p for p in validate(complete(stored, ctx), ctx) if p not in own]
     if probs:
         mine = [p for p in probs if p["key"] == key] or probs
         p0 = mine[0]
