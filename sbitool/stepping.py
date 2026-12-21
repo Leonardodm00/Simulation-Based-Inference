@@ -131,17 +131,35 @@ def _state(project, need, subject, up):
 
 
 # ------------------------------------------------------------------ the values
-def config(project, params=None, context=None):
+def layout_keys(layout):
+    """The set of the keys of all the layout's steps: those a context binds
+    when the layout runs."""
+    return {k for s in layout.steps for k in s.keys}
+
+
+def config(project, params=None, context=None, keys=None):
     """The configuration in force: toolconfig.read(project, context), with
     `params` ({key: value}, flat, any subset of the keys) normalised and laid
     over it, then toolconfig.validate with the context. ConfigRefused as
-    toolconfig raises it (every problem in exc.problems). Writes nothing."""
-    cfg = toolconfig.read(project, context)
+    toolconfig raises it (every problem in exc.problems). Writes nothing.
+
+    keys   None: every key is held to the context. Else the keys the
+           context's ranges bind (`layout_keys` of the layout that runs); the
+           others are still validated, without the context, so that a value
+           of another layout, stored for another recording, cannot block a
+           step that does not use it (D-307 (6)). Context-dependent defaults
+           are completed either way."""
+    only = None if keys is None else set(keys)
+    cfg = toolconfig.read(project, context, only=only)
     if not params:
         return cfg
-    for k, v in params.items():
-        cfg[k] = toolconfig.normalise(k, v)
-    probs = toolconfig.validate(cfg, context)
+    new = {k: toolconfig.normalise(k, v) for k, v in params.items()}
+    cfg.update(new)
+    if only is None:
+        probs = toolconfig.validate(cfg, context)
+    else:
+        probs = toolconfig.validate_only(dict(toolconfig.read(project), **new), cfg, context,
+                                         only)
     if probs:
         p0 = probs[0]
         raise toolconfig.ConfigRefused(p0["name"], p0["line"], p0["what"], key=p0["key"],
@@ -173,11 +191,12 @@ def own_upstream(layout, project, subject, cfg):
     return up
 
 
-def states(layout, project, subject, cfg=None):
+def states(layout, project, subject, cfg=None, context=None):
     """{step id: {"state": "not_run" | "done" | "stale", "reasons": [str]}} of
-    the layout's steps by results.state; cfg None: config(project)."""
+    the layout's steps by results.state; cfg None: config(project,
+    context=context, keys=layout_keys(layout)), the values `run` uses."""
     if cfg is None:
-        cfg = config(project)
+        cfg = config(project, context=context, keys=layout_keys(layout))
     up = own_upstream(layout, project, subject, cfg)
     return {s.id: _state(project, (layout.layout, s.id), subject, up) for s in layout.steps}
 
@@ -204,7 +223,8 @@ def run(layout, project, subject, step, params=None, progress=None, cancel=None,
     progress  None or a callable given block 71's record
     cancel    None or a callable returning bool
     route     "local" | "hpc", recorded
-    context   toolconfig's context (toolconfig.CONTEXTS) or None
+    context   toolconfig's context (toolconfig.CONTEXTS) or None; its ranges
+              bind the keys of this layout's steps only (`config`)
 
     In order: (1) the step and the route are known; (2) the configuration;
     (3) every needed step is done, else StepRefused; (4) the needed records'
@@ -219,7 +239,7 @@ def run(layout, project, subject, step, params=None, progress=None, cancel=None,
                           % (route, ", ".join(results.ROUTES)),
                           "The route is where the step is computed.")
     compute = layout.compute[s.id]
-    cfg = config(project, params, context)
+    cfg = config(project, params, context, layout_keys(layout))
     up = own_upstream(layout, project, subject, cfg)
     own = up[(layout.layout, s.id)]
     needs = {}

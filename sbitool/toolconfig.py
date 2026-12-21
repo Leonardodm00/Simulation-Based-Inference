@@ -7,7 +7,10 @@ against it, the pages read it (params_for_kit), and the configuration file
 `<project>/config/sbitool.json` holds the five sections. The rows' values
 are copied from the frozen layouts (docs/tool/prototype/frames/<layout>/
 <layout>_layout.js, `params`) and pinned by the contract test
-(sbitool/tests/test_smoke_tool_toolconfig.py, T81g). The names, chip labels
+(sbitool/tests/test_smoke_tool_toolconfig.py, T81g), whose DEPARTURES lists
+the rows and fields that differ from the frames on purpose, each with its
+decision (D-305: the rows inference.node.*, and three of
+inference.conditional.*, block 84a). The names, chip labels
 and explanations of the parameters stay in the layouts; this module holds
 none and computes nothing.
 
@@ -25,8 +28,9 @@ Notation
                              n_post draws per window, the seed, M the
                              ensemble's networks (n_post must be a multiple
                              of M, as infer.run requires);
-              draws          the number of pooled draws n_windows x n_post of
-                             the inference kept, int >= 1;
+              draws          S, the number of draws of the node's posterior
+                             (its record "sample"), int >= 1; the range of
+                             inference.conditional.draw is then [0, S - 1];
               heldout_arrays {"n_post"}: the draws per observation the
                              evaluation's held-out arrays hold (Q7); the range
                              of diagnostics.draws.per_observation is then
@@ -225,19 +229,26 @@ KEYS = (
        options=_o([0.05, 0.1, 0.2])),
     _r("diagnostics.replicate.correct_mc", "rep_correct", "bool", True,
        exists="argument correct_mc of replicate_statistic"),
-    # ---- inference (11 frame keys)
+    # ---- inference (11 frame keys + 5, D-305)
     _r("inference.span.start_s", "span_a", "float", 0, None, 0.01, unit="s", context="T_rec"),
     _r("inference.span.end_s", "span_b", "float", None, None, 0.01, unit="s", context="T_rec"),
     _r("inference.n_post", "n_post", "int", 100, [50, 200], 10, options=_o([50, 100, 200]),
        unit="draws", context="bundle_sample", exists="schema.SAMPLE_KEYS; ev_config.py"),
     _r("inference.seed", "seed", "int", 4242, [0, 99999], 1, context="bundle_sample",
        exists="schema.SAMPLE_KEYS (sample.seed)"),
+    _r("inference.node.exclude_flagged", None, "bool", True),
+    _r("inference.node.candidates_per_window", None, "int", 20, [1, 200], 1, unit="draws"),
+    _r("inference.node.chains", None, "int", 10, [4, 200], 1, unit="chains"),
+    _r("inference.node.warmup", None, "int", 300, [25, 5000], 25, step_only=True,
+       unit="iterations"),
+    _r("inference.node.draws_per_chain", None, "int", 200, [50, 20000], 25, step_only=True,
+       unit="draws"),
     _r("inference.summaries.bins", "bins", "int", 25, [10, 60], 1),
-    _r("inference.conditional.point", "cond_point", "choice", "median",
-       options=["median", "draw"]),
+    # point, n_draws and grid: not the frame's values (D-305)
+    _r("inference.conditional.point", "cond_point", "choice", "best", options=["best", "draw"]),
     _r("inference.conditional.draw", "cond_draw", "int", 0, None, 1, context="draws"),
-    _r("inference.conditional.n_draws", "cond_n", "int", 20, [5, 60], 1, unit="draws"),
-    _r("inference.conditional.grid", "cond_grid", "int", 32, [16, 48], 1,
+    _r("inference.conditional.n_draws", "cond_n", "int", 500, [2, 2000], 1, unit="draws"),
+    _r("inference.conditional.grid", "cond_grid", "int", 50, [16, 200], 1,
        unit="points per axis"),
     _r("inference.ppc_draws", "ppc_n", "int", 100, [10, 100], 10, options=_o([50, 100]),
        unit="windows", exists="ev_config.py (refused when > n_post)"),
@@ -570,6 +581,17 @@ def validate(cfg, context=None):
     return probs
 
 
+def validate_only(free, cfg, context, only):
+    """The problems when a context binds only the keys in `only` (D-307 (6)):
+    validate(free), every key without the context, then those of
+    validate(cfg, context) whose key is in `only`. `free` and `cfg` are the
+    same configuration completed without and with the context, so that a
+    default the context supplies cannot make another layout's keys refuse."""
+    only = set(only)
+    probs = validate(free)
+    return probs + [p for p in validate(cfg, context) if p["key"] in only and p not in probs]
+
+
 def _cross(val, cfg):
     out = []
     lo, hi = val.get("processing.extraction.mfr_threshold_hz"), \
@@ -679,17 +701,22 @@ def _refuse_file(project, probs):
                         key=p0["key"], problems=probs)
 
 
-def read(project, context=None):
+def read(project, context=None, only=None):
     """The flat cfg of `<project>/config/sbitool.json` completed with
     defaults(context); no file -> the defaults (nothing written). Without
     its context the static range of a WIDENING_CONTEXTS key is not checked.
     ConfigRefused (name "Configuration file", every problem in
     exc.problems) for a file that is not JSON, has another schema, or does
     not validate. `project`: any object with path_for(folder, *parts,
-    parents=False)."""
+    parents=False). `only`: None (every key is held to the context), or the
+    keys the context's ranges bind, the others being checked without it
+    (validate_only); the defaults are completed with the context either way."""
     cfg = _load(project)
     out = complete(cfg or {}, context)
-    probs = validate(out, context)
+    if only is None:
+        probs = validate(out, context)
+    else:
+        probs = validate_only(complete(cfg or {}), out, context, only)
     if probs:
         _refuse_file(project, probs)
     return {k: (normalise(k, v) if k in _BY_KEY else v) for k, v in out.items()}

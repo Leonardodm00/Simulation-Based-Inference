@@ -19,6 +19,10 @@ Checks
                             without node or the built pages)
     test_t81h_context_values  a value stored under a context: the file stays readable
                             without it (block 86a, ruling of 2026-12-22)
+    test_t81i_node_rows     the five rows of the node and the three changed rows of the
+                            conditionals hold exactly the values of D-305 (block 84a): the
+                            fields T81g skips for them are pinned here
+    test_t81j_only          read(only=...): a context binds only the keys named (D-307 (6))
 
 Tolerances (stated before running): a range end is inclusive up to 1e-12
 relative (toolconfig.RANGE_RTOL); step_only within 1e-9 of an integer
@@ -88,7 +92,26 @@ DEPARTURES = {
         {"row": False, "fields": (), "decision": "D-280 Q17: default the bundle's"},
     "inference.conditional.draw":
         {"row": False, "fields": ("range",),
-         "decision": "plan part C: range [0, n_windows x n_post - 1]"},
+         "decision": "D-305: range [0, S - 1], S the draws of the node's posterior"},
+    "inference.conditional.point":
+        {"row": False, "fields": ("default", "options"),
+         "decision": "D-305: the node's best vector or a draw (the frame: median or draw)"},
+    "inference.conditional.n_draws":
+        {"row": False, "fields": ("default", "range"),
+         "decision": "D-305: 500, [2, 2000] (the frame: 20, [5, 60])"},
+    "inference.conditional.grid":
+        {"row": False, "fields": ("default", "range"),
+         "decision": "D-305: 50, [16, 200] (the frame: 32, [16, 48])"},
+    "inference.node.exclude_flagged":
+        {"row": True, "fields": (), "decision": "D-305 (D-266 answer 2, D-278)"},
+    "inference.node.candidates_per_window":
+        {"row": True, "fields": (), "decision": "D-305 (K_h, D-278)"},
+    "inference.node.chains":
+        {"row": True, "fields": (), "decision": "D-305 (the measured setting)"},
+    "inference.node.warmup":
+        {"row": True, "fields": (), "decision": "D-305 (the measured setting)"},
+    "inference.node.draws_per_chain":
+        {"row": True, "fields": (), "decision": "D-305 (SPEC 84.4)"},
     "diagnostics.draws.per_observation":
         {"row": False, "fields": (), "decision": "D-280 Q7: the evaluation's arrays decide"},
     "dynamics.span.start_s":
@@ -96,7 +119,7 @@ DEPARTURES = {
     "dynamics.span.end_s":
         {"row": False, "fields": (), "decision": "plan part C: clipped at T_rec (the frame)"},
 }
-CTX = {"T_rec": 30.0, "bundle_sample": {"n_post": 300, "seed": 0, "M": 5}, "draws": 8800,
+CTX = {"T_rec": 30.0, "bundle_sample": {"n_post": 300, "seed": 0, "M": 5}, "draws": 2000,
        "heldout_arrays": {"n_post": 100}}
 _TMP = []
 
@@ -218,7 +241,7 @@ def test_t81a_rows():
         assert T.keys(s), s
     assert T.keys() == [r["key"] for r in T.KEYS]
     counts = {s: len(T.keys(s)) for s in T.SECTIONS}
-    assert counts == {"processing": 23, "dynamics": 10, "diagnostics": 13, "inference": 11,
+    assert counts == {"processing": 23, "dynamics": 10, "diagnostics": 13, "inference": 16,
                       "embeddings": 10}, counts
     # the frame's burst defaults equal the detector's (bursts.DEFAULTS)
     d = T.defaults("processing")
@@ -317,9 +340,10 @@ def test_t81b_validate():
     _ok(_with("inference.n_post", 296, T.defaults(context=bs)), bs)
     _ok(_with("inference.n_post", 100))     # no context: no M rule
     _ok(_with("inference.conditional.draw", 10 ** 6))
-    _refused_with(_with("inference.conditional.draw", 8800), "inference.conditional.draw",
-                  {"draws": 8800})
-    _ok(_with("inference.conditional.draw", 8799), {"draws": 8800})
+    # draws = S, the node's draws (10 chains x 200 at the defaults)
+    _refused_with(_with("inference.conditional.draw", 2000), "inference.conditional.draw",
+                  {"draws": 2000}, word="outside 0 to 1999")
+    _ok(_with("inference.conditional.draw", 1999), {"draws": 2000})
     _refused_with(_with("diagnostics.draws.per_observation", 100),
                   "diagnostics.draws.per_observation", {"heldout_arrays": {"n_post": 50}})
     # block 86a (ruling P3): with the held-out arrays the range is [50, n_post of the arrays]
@@ -612,6 +636,97 @@ def test_t81h_context_values():
         _cleanup()
 
 
+# ------------------------------------------------------------------ T81i
+def test_t81i_node_rows():
+    """The table of SPEC "Blocks 84, 85, 89, section 0", 0.2 (b), field by field."""
+    # key: (param_id, kind, default, range, step, step_only, options, unit)
+    want = {
+        "inference.node.exclude_flagged": (None, "bool", True, None, None, False, None, ""),
+        "inference.node.candidates_per_window":
+            (None, "int", 20, [1, 200], 1, False, None, "draws"),
+        "inference.node.chains": (None, "int", 10, [4, 200], 1, False, None, "chains"),
+        "inference.node.warmup": (None, "int", 300, [25, 5000], 25, True, None, "iterations"),
+        "inference.node.draws_per_chain":
+            (None, "int", 200, [50, 20000], 25, True, None, "draws"),
+        "inference.conditional.point":
+            ("cond_point", "choice", "best", None, None, False, ["best", "draw"], ""),
+        "inference.conditional.n_draws":
+            ("cond_n", "int", 500, [2, 2000], 1, False, None, "draws"),
+        "inference.conditional.grid":
+            ("cond_grid", "int", 50, [16, 200], 1, False, None, "points per axis")}
+    fields = ("param_id", "kind", "default", "range", "step", "step_only", "options", "unit")
+    for k, w in want.items():
+        r = T.row(k)
+        assert tuple(r[f] for f in fields) == w, (k, r)
+        assert (r["display"], r["fixed"], r["none_at"], r["context"]) == (None,) * 4, r
+    assert {k for k in T.keys() if k.startswith("inference.node.")} == \
+        {k for k in want if k.startswith("inference.node.")}
+    assert {k for k, d in DEPARTURES.items() if "D-305" in d["decision"]} == \
+        set(want) | {"inference.conditional.draw"}
+    for k, v in (("inference.node.warmup", 310), ("inference.node.draws_per_chain", 210)):
+        _refused_with(_with(k, v), k, word="multiple")
+    _ok(_with("inference.node.warmup", 325))
+    _ok(_with("inference.node.draws_per_chain", 225))
+    _refused_with(_with("inference.conditional.point", "median"), "inference.conditional.point",
+                  word="not one of best, draw")
+    # stored in the file and read back; a refused value leaves the file as it was
+    try:
+        P = FakeProject(_tmpdir("t81i"))
+        T.set_value(P, "inference.node.exclude_flagged", False)
+        T.set_value(P, "inference.node.draws_per_chain", 400)
+        back = T.read(P)
+        assert T.diff(back) == {"inference.node.exclude_flagged": (False, True),
+                                "inference.node.draws_per_chain": (400, 200)}, T.diff(back)
+        _set_refused(P, "inference.node.chains", 3, None, "3 is outside 4 to 200")
+    finally:
+        _cleanup()
+
+
+def test_t81j_only():
+    """Block 86a, D-307 (6): read(only=...) holds only those keys to the context."""
+    own, foreign = "dynamics.span.start_s", "inference.span.end_s"
+    ctx = {"T_rec": 20.0}
+    try:
+        P = FakeProject(_tmpdir("t81j"))
+        T.set_value(P, foreign, 30.0)
+        _read_refused(P, ctx, foreign, "30 is outside 0 to 20")
+        assert T.read(P, ctx, only=[own]) == T.read(P)
+        assert T.read(P, None, only=[own]) == T.read(P)
+        T.set_value(P, own, 25.0)
+        for only, bound in (([own], [own]), (iter([foreign]), [foreign]),
+                            (T.keys(), [own, foreign]), ([], [])):
+            try:
+                T.read(P, ctx, only=only)
+                got = []
+            except T.ConfigRefused as exc:
+                got = _keys_of(exc.problems)
+            assert got == bound, (got, bound)
+        # a foreign key is still held to everything a read without a context checks
+        for key, v in (("processing.windows.window_bins", 250), ("inference.bogus", 1)):
+            path = T.write(P, T.read(P))
+            with open(path) as f:
+                data = json.load(f)
+            sec, inner = key.split(".", 1)
+            keep = json.dumps(data)
+            data[sec][inner] = v
+            with open(path, "w") as f:
+                json.dump(data, f)
+            try:
+                T.read(P, None, only=[own])
+                raise AssertionError("accepted %s = %r" % (key, v))
+            except T.ConfigRefused as exc:
+                assert _keys_of(exc.problems) == [key], exc.problems
+            with open(path, "w") as f:
+                f.write(keep)
+        # a default the context supplies (n_post 40, below ppc_draws 100) is completed, and
+        # does not make another layout refuse
+        P2, bs = FakeProject(_tmpdir("t81j")), {"bundle_sample": {"n_post": 40, "seed": 7, "M": 5}}
+        assert T.read(P2, bs, only=[own])["inference.n_post"] == 40
+        _read_refused(P2, bs, "inference.ppc_draws", "100 is above n_post 40")
+    finally:
+        _cleanup()
+
+
 # ------------------------------------------------------------------ T81f
 def _kit_row_problems(q, section):
     """The kit's own row checks (kit README params table, rows M and U8, the display
@@ -675,7 +790,7 @@ def test_t81f_kit_rows():
     assert pk["inference.n_post"]["default"] == 300 and pk["inference.n_post"]["step"] == 5
     assert pk["inference.n_post"]["range"] == [50, 300]
     assert pk["inference.seed"]["default"] == 0
-    assert pk["inference.conditional.draw"]["range"] == [0, 8799]
+    assert pk["inference.conditional.draw"]["range"] == [0, 1999]
     for ctx, hi in ((None, 100), ({"heldout_arrays": {"n_post": 1000}}, 1000)):
         pd = {q["key"]: q for q in T.params_for_kit("diagnostics", ctx)}
         assert pd["diagnostics.draws.per_observation"]["range"] == [50, hi], (ctx, pd)
