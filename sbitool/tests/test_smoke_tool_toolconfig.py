@@ -115,9 +115,13 @@ DEPARTURES = {
     "diagnostics.draws.per_observation":
         {"row": False, "fields": (), "decision": "D-280 Q7: the evaluation's arrays decide"},
     "dynamics.span.start_s":
-        {"row": False, "fields": (), "decision": "plan part C: bounded by T_rec"},
+        {"row": False, "fields": ("range",),
+         "decision": "D-307: no static upper end (the frame's 299 is its illustrative "
+                     "recording's), bounded by T_rec"},
     "dynamics.span.end_s":
-        {"row": False, "fields": (), "decision": "plan part C: clipped at T_rec (the frame)"},
+        {"row": False, "fields": ("range",),
+         "decision": "D-307: no static upper end (the frame's 300 is its illustrative "
+                     "recording's), clipped at T_rec"},
 }
 CTX = {"T_rec": 30.0, "bundle_sample": {"n_post": 300, "seed": 0, "M": 5}, "draws": 2000,
        "heldout_arrays": {"n_post": 100}}
@@ -202,6 +206,11 @@ def test_t81a_rows():
         assert r["kind"] in T.KINDS, k
         assert all(ord(ch) < 128 for ch in json.dumps(r)), k
         rng, d = r["range"], r["default"]
+        if r["context"] == "T_rec":      # no static upper end (D-307)
+            assert rng is None or rng[1] is None, (k, rng)
+        if rng is not None and rng[1] is None:
+            assert r["context"] == "T_rec", k
+            rng = [rng[0], float("inf")]
         if r["kind"] in ("int", "float"):
             assert r["step"] is not None and r["step"] > 0, k
             if rng is None:
@@ -279,6 +288,11 @@ def test_t81b_validate():
         if r["kind"] not in ("int", "float") or r["range"] is None:
             continue
         lo, hi, st = r["range"][0], r["range"][1], r["step"]
+        if hi is None:                               # no static upper end
+            _ok(_with(r["key"], lo))
+            _ok(_with(r["key"], 1e6))
+            _refused_with(_with(r["key"], lo - st), r["key"], word="is below %s" % T._fmt(lo))
+            continue
         for v in (lo, hi):
             # the end itself: no problem of its own (a cross-key rule may still apply,
             # e.g. n_post at 50 below ppc_draws at 100)
@@ -334,6 +348,13 @@ def test_t81b_validate():
     _ok(_with("dynamics.span.end_s", 40.0), {"T_rec": 30.0})      # clipped, as the frame does
     _refused_with(_with("dynamics.span.start_s", 31.0), "dynamics.span.start_s", {"T_rec": 30.0})
     _ok(_with("dynamics.span.start_s", 31.0))
+    # a recording longer than the frame's 300 s (D-307): the span has no static upper end
+    ks, ke, t500 = "dynamics.span.start_s", "dynamics.span.end_s", {"T_rec": 500.0}
+    long = _with(ks, 450, _with(ke, 600))
+    _ok(long)
+    _ok(long, t500)                                              # the end: clipped by the engine
+    assert len(_refused_with(_with(ks, 501, long), ks, t500, word="501 is outside 0 to 500")) == 1
+    _refused_with(_with(ke, 0.5), ke, t500, word="0.5 is below 1")
     bs = {"bundle_sample": {"n_post": 300, "seed": 0, "M": 8}}
     _refused_with(_with("inference.n_post", 300, T.defaults(context=bs)), "inference.n_post", bs,
                   word="multiple of M")
@@ -742,6 +763,10 @@ def _kit_row_problems(q, section):
             out.append("a numeric parameter without a range (row M)")
         else:
             lo, hi = q["range"]
+            if hi is None:       # the page takes the upper end from the context the row names
+                if q["context"] != "T_rec":
+                    out.append("no upper end and no context")
+                hi = float("inf")
             dv = q["default"]
             if not (lo <= dv <= hi):
                 out.append("default %r outside %r" % (dv, q["range"]))
@@ -770,7 +795,7 @@ def _kit_row_problems(q, section):
 
 def test_t81f_kit_rows():
     fields = {"id", "key", "kind", "range", "step", "stepOnly", "options", "default", "unit",
-              "display", "fixed"}
+              "display", "fixed", "context"}
     for sec in T.SECTIONS:
         rows = T.params_for_kit(sec, CTX)
         assert [q["key"] for q in rows] == T.keys(sec)
@@ -794,6 +819,13 @@ def test_t81f_kit_rows():
     for ctx, hi in ((None, 100), ({"heldout_arrays": {"n_post": 1000}}, 1000)):
         pd = {q["key"]: q for q in T.params_for_kit("diagnostics", ctx)}
         assert pd["diagnostics.draws.per_observation"]["range"] == [50, hi], (ctx, pd)
+    for ctx, hi in ((None, None), ({"T_rec": 500.0}, 500.0)):
+        py = {q["key"]: q for q in T.params_for_kit("dynamics", ctx)}
+        assert py["dynamics.span.start_s"]["range"] == [0, hi]
+        assert py["dynamics.span.end_s"]["range"] == [1, None]
+        assert {k for k, q in py.items() if q["context"] == "T_rec"} == {"dynamics.span.start_s",
+                                                                       "dynamics.span.end_s"}
+        json.dumps(py, allow_nan=False)
     pp = {q["key"]: q for q in T.params_for_kit("processing")}
     assert pp["processing.extraction.mfr_max_hz"]["default"] == 0     # the kit value
     assert pp["processing.windows.window_bins"]["stepOnly"] is True

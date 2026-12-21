@@ -9,7 +9,7 @@ are copied from the frozen layouts (docs/tool/prototype/frames/<layout>/
 <layout>_layout.js, `params`) and pinned by the contract test
 (sbitool/tests/test_smoke_tool_toolconfig.py, T81g), whose DEPARTURES lists
 the rows and fields that differ from the frames on purpose, each with its
-decision (D-305: the rows inference.node.*, and three of
+decision (D-307: the range of dynamics.span.*; D-305: the rows inference.node.*, and three of
 inference.conditional.*, block 84a). The names, chip labels
 and explanations of the parameters stay in the layouts; this module holds
 none and computes nothing.
@@ -21,7 +21,11 @@ Notation
     row       one dict of KEYS (fields: ROW_FIELDS).
     [lo, hi]  a row's `range`, inclusive; `step` the typed field's increment;
               with `step_only`, v is valid iff (v - lo) / step is within
-              STEP_TOL of an integer.
+              STEP_TOL of an integer. hi None: NO STATIC UPPER END, the
+              maximum is the context's, unknown here (a T_rec row's is the
+              recording's duration: the 299 and 300 s of the frame are its
+              illustrative recording's, D-307). `range` None: neither end is
+              static. What a page is given is in `params_for_kit`.
     context   a dict of data-dependent values (CONTEXTS):
               T_rec          the recording's duration [s], float > 0;
               bundle_sample  the bundle's sample {"n_post", "seed", "M"}:
@@ -84,7 +88,7 @@ CONTEXTS = {"T_rec": "[s]", "bundle_sample": ("n_post", "seed", "M"), "draws": "
             "heldout_arrays": ("n_post",)}
 # the contexts that can widen a row's static range (`_range`): the bundle's sample
 # (inference.n_post, inference.seed) and the held-out arrays (diagnostics.draws.per_observation);
-# T_rec only lowers a maximum, and the rows of `draws` have no static range
+# the rows of T_rec and `draws` have no static upper end
 WIDENING_CONTEXTS = ("bundle_sample", "heldout_arrays")
 CONTEXT_FREE_MIN = 1     # the least value of such a row without its context
 STEP_TOL = 1e-9          # (v - lo) / step within this of an integer (step_only)
@@ -190,10 +194,10 @@ KEYS = (
        options=_o([0.01, 0.02, 0.05]), unit="s"),
     _r("dynamics.rates.smoothing_s", "smooth_s", "float", 0.1, [0.01, 0.5], 0.01,
        options=_o([0.05, 0.1, 0.2]), unit="s"),
-    _r("dynamics.span.start_s", "span_start", "float", 0, [0, 299], 0.1,
+    _r("dynamics.span.start_s", "span_start", "float", 0, [0, None], 0.1,
        options=_o([0, 5, 10]), unit="s", context="T_rec"),
     _r("dynamics.span.to_end", "span_to_end", "bool", True),
-    _r("dynamics.span.end_s", "span_end", "float", 20, [1, 300], 0.1, options=_o([10, 20, 30]),
+    _r("dynamics.span.end_s", "span_end", "float", 20, [1, None], 0.1, options=_o([10, 20, 30]),
        unit="s", context="T_rec"),
     _r("dynamics.electrodes", "electrodes", "ids", []),
     _r("dynamics.pca.standardise", "standardise", "bool", False),
@@ -367,9 +371,7 @@ def _range(row, ctx):
     if c == "T_rec":
         if key in CLIPPED_AT_T_REC:
             return rng
-        lo = rng[0] if rng else 0.0
-        hi = min(rng[1], cv) if rng else cv
-        return [lo, hi]
+        return [rng[0] if rng else 0.0, cv]     # no T_rec row has a static upper end
     if c == "draws":
         return [0, cv - 1]
     if c == "bundle_sample":
@@ -504,7 +506,7 @@ def _own_problems(r, v, ctx, static_range=False):
     rng = _range(r, ctx)
     if rng is not None:
         lo, hi = rng
-        tol = RANGE_RTOL * max(1.0, abs(lo), abs(hi))
+        tol = RANGE_RTOL * max(1.0, abs(lo), abs(hi or 0))
         no_context = r["context"] in WIDENING_CONTEXTS and _context_value(r, ctx) is None
         free = no_context and not static_range
         least = min(CONTEXT_FREE_MIN, lo)
@@ -512,6 +514,11 @@ def _own_problems(r, v, ctx, static_range=False):
             out.append(_prob(k, "%s is below %s" % (_fmt(v), _fmt(least)),
                              "Without the context %s only this minimum is known."
                              % r["context"]))
+        elif hi is None:                # no static upper end
+            if v < lo - tol:
+                out.append(_prob(k, "%s is below %s" % (_fmt(v), _fmt(lo)),
+                                 "The value must be at least this; its upper end comes from the "
+                                 "data (%s)." % r["context"]))
         elif not free and not (lo - tol <= v <= hi + tol):
             shown = ""
             if r["display"]:
@@ -828,7 +835,16 @@ def processing_settings(cfg):
 
 def params_for_kit(section, context=None):
     """The rows of `section` as the kit reads them: {id, key, kind, range,
-    step, stepOnly, options: [{v}], default, unit, display, fixed}. A none_at
+    step, stepOnly, options: [{v}], default, unit, display, fixed, context}.
+
+    `context` (an addition to the kit's fields): the name in CONTEXTS of what
+    in the data bounds the value, or None. range [lo, None], or range None:
+    the upper end (or both ends) is not in the table but comes from that
+    context, and a page says so instead of showing a number; for "T_rec" it is
+    the recording's duration. With T_rec given the range is resolved to
+    [lo, T_rec], except for a key of CLIPPED_AT_T_REC (dynamics.span.end_s),
+    which stays [lo, None]: a value beyond the recording's end is accepted and
+    the engine clips it there. A none_at
     key is sent with the kit value; context ranges and defaults resolved
     when the context is given (n_post's step M with the bundle's sample).
     `id` is the frame's param id, or the key for a row the frames do not
@@ -848,5 +864,5 @@ def params_for_kit(section, context=None):
                     "options": [{"v": v} for v in r["options"]] if r["options"] else None,
                     "default": _kit_value(r, d[k]), "unit": r["unit"],
                     "display": dict(r["display"]) if r["display"] else None,
-                    "fixed": r["fixed"]})
+                    "fixed": r["fixed"], "context": r["context"]})
     return out
