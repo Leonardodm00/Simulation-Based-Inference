@@ -783,6 +783,8 @@ def test_t76b_model():
     mo = S.model()
     text = json.dumps(mo, allow_nan=False)
     assert json.loads(text) == mo
+    from sbitool import session as SM     # block 88: the same answer without a session
+    assert SM.model_of(b) == mo, "model_of(bundle) differs from Session.model()"
     assert set(mo) == {"bundle", "manifest", "card", "evaluation", "training", "check",
                        "software"}, sorted(mo)
     assert mo["bundle"] == {"path": b.path, "name": b.manifest["name"], "sha256": b.sha256,

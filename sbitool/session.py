@@ -76,6 +76,47 @@ def _member_stages(M):
     return tuple("member %d of %d" % (k, M) for k in range(1, M + 1))
 
 
+def model_of(bundle):
+    """The model as `bundle` (a bundle.Bundle) holds it (SPEC block 76; a
+    function of the bundle alone since block 88), JSON-serialisable:
+    {"bundle": {path, name, sha256, schema, size_bytes}, "manifest",
+    "card": {"header" (None when the card does not parse), "body" (its
+    Markdown; the whole text when it does not parse)}, "evaluation":
+    Bundle.sim_metrics() (evaluation/sim.json, the held-out evaluation),
+    "training": Bundle.training() or None, "check": bundle.check(path)
+    ([] when none), "software": {"manifest": the manifest's software
+    record, "running": the versions running now, the same keys}}. The
+    members are read from the file now: when the file has changed since
+    the bundle was opened, a member that cannot be read is None and
+    check() names the problem."""
+    from sbitool import bundle as bundle_mod
+    from sbitool import card as CARD
+    from sbitool import infer as INF
+    b = bundle
+    man = b.manifest
+    try:
+        header, body = CARD.parse(b.card)
+    except CARD.CardError:
+        header, body = None, b.card
+    problems = bundle_mod.check(b.path)
+    reads = {}
+    for key, fn in (("evaluation", b.sim_metrics), ("training", b.training)):
+        try:
+            reads[key] = fn()
+        except bundle_mod.BundleError:
+            reads[key] = None
+    size = os.path.getsize(b.path) if os.path.isfile(b.path) else None
+    out = {"bundle": {"path": b.path, "name": man["name"], "sha256": b.sha256,
+                      "schema": man["schema"], "size_bytes": size},
+           "manifest": copy.deepcopy(man),
+           "card": {"header": header, "body": body},
+           "evaluation": reads["evaluation"], "training": reads["training"],
+           "check": list(problems),
+           "software": {"manifest": copy.deepcopy(man["software"]),
+                        "running": INF._software()}}
+    return _jsonable(out)
+
+
 class Session:
     """A bundle and a recording opened together (SPEC block 49)."""
 
@@ -562,43 +603,9 @@ class Session:
                 "draws": draws, "n_draws_total": n_post, "members": members}
 
     def model(self):
-        """The model as its bundle holds it (no inference needed; SPEC block
-        76), JSON-serialisable: {"bundle": {path, name, sha256, schema,
-        size_bytes}, "manifest", "card": {"header" (None when the card does
-        not parse), "body" (its Markdown; the whole text when it does not
-        parse)}, "evaluation": Bundle.sim_metrics() (evaluation/sim.json,
-        the held-out evaluation), "training": Bundle.training() or None,
-        "check": bundle.check(path) ([] when none), "software": {"manifest":
-        the manifest's software record, "running": the versions running now,
-        the same keys}}. The members are read from the file now: when the
-        file has changed since the session opened it, a member that cannot
-        be read is None and check() names the problem."""
-        from sbitool import bundle as bundle_mod
-        from sbitool import card as CARD
-        from sbitool import infer as INF
-        b = self._bundle
-        man = b.manifest
-        try:
-            header, body = CARD.parse(b.card)
-        except CARD.CardError:
-            header, body = None, b.card
-        problems = bundle_mod.check(b.path)
-        reads = {}
-        for key, fn in (("evaluation", b.sim_metrics), ("training", b.training)):
-            try:
-                reads[key] = fn()
-            except bundle_mod.BundleError:
-                reads[key] = None
-        size = os.path.getsize(b.path) if os.path.isfile(b.path) else None
-        out = {"bundle": {"path": b.path, "name": man["name"], "sha256": b.sha256,
-                          "schema": man["schema"], "size_bytes": size},
-               "manifest": copy.deepcopy(man),
-               "card": {"header": header, "body": body},
-               "evaluation": reads["evaluation"], "training": reads["training"],
-               "check": list(problems),
-               "software": {"manifest": copy.deepcopy(man["software"]),
-                            "running": INF._software()}}
-        return _jsonable(out)
+        """model_of(the session's bundle): the model as its bundle holds it
+        (no inference needed; SPEC block 76)."""
+        return model_of(self._bundle)
 
     def reproduce(self, out_dir="OUT"):
         """The command line of `python3 -m sbitool infer` that repeats the
