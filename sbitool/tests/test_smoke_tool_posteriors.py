@@ -22,6 +22,8 @@ calls counted, a short run on a target whose brackets are not block 84's); the r
 Checks
     test_t89e_windows     `windows` = Session.windows and windows.cut; the span; an excluded and an
                           absent electrode; extraction_differs
+    test_t89q_clipped     a span's end beyond a short recording is clipped at its end; a node over it
+                          and a long one; another end beyond it makes its windows stale
     test_t89f_draws       `draws` = infer.run bit for bit at the bundle's defaults; `gate` = the
                           draws record's gate arrays; T_crit by hand; `summaries`
     test_t89g_node        nodes at every built-in level and at a user's: the windows used; J_best
@@ -153,6 +155,12 @@ def clone(tag):
     return P.open(d)
 
 
+def clone_of(project, tag):
+    d = os.path.join(_tmpdir(tag), "prj")
+    shutil.copytree(project.folder, d)
+    return P.open(d)
+
+
 class Cheap(object):
     """NodeDensity's interface on J(u) = sum_i -|u - mu_i|^2 / (2 SD^2) in the box, mu_i in
     [0.3, 0.7]^p from member 0's embedding of window i."""
@@ -274,6 +282,54 @@ def test_t89e_windows():
     assert bits(got["arrays"]["trace"], s.traces()["x"]) and not bits(got["arrays"]["x"], a["x"])
     assert (got["summary"]["excluded"], got["summary"]["excluded_absent"]) == \
         ([c.T45.BASE + 1], [777])
+
+
+# ------------------------------------------------------------------ T89q
+def test_t89q_clipped():
+    c = ctx()
+    top = _tmpdir("t89q")
+    data = os.path.join(top, "data")
+    n_long = c.T45._n_samples(c.T45._sim_sidecar())
+    w = PO.read(c.prj, A1, "windows")["summary"]["window_s"]
+    n_short = int(round(1.5 * w * c.T45.FS))        # one window per subregion, against two
+    for i, (name, n) in enumerate((("long", n_long), ("short", n_short))):
+        c.T45._ptrain_folder(os.path.join(data, name), np.random.default_rng(SEED + 9 + i), n)
+    prj = P.create(top, "prj")
+    prj.add_source("recordings", data, label="b", adapter="ptrain", options=c.options)
+    prj.set_model(c.model)
+    T_short, T_long = n_short / c.T45.FS, n_long / c.T45.FS
+    end = T_long - 1.0                              # inside the long one, beyond the short one
+    assert T_short < end and 2 * w <= end
+    p = {PO.K_END: end, "inference.ppc_draws": 40, PO.K_FLAGGED: False, PO.K_CANDIDATES: 5}
+    for s in ("b/long", "b/short"):
+        for step in ("windows", "draws"):
+            PO.run(prj, s, step, p)
+    lon, sho = (PO.read(prj, s, "windows") for s in ("b/long", "b/short"))
+    assert (lon["summary"]["span_s"], lon["summary"]["span_clipped"]) == ([0.0, end], False)
+    assert (sho["summary"]["span_s"], sho["summary"]["span_clipped"]) == ([0.0, T_short], True)
+    assert (lon["summary"]["n"], sho["summary"]["n"]) == (4, 2)
+    assert sho["params"][PO.K_END] == end, "the record keeps the key's value"
+    # the clipped span is the whole recording
+    whole = dict(p, **{PO.K_END: None})
+    other = clone_of(prj, "t89q_whole")
+    PO.run(other, "b/short", "windows", whole)
+    q = PO.read(other, "b/short", "windows")
+    assert q["summary"]["span_clipped"] is False and set(q["arrays"]) == set(sho["arrays"])
+    assert all(bits(q["arrays"][k], sho["arrays"][k]) for k in q["arrays"])
+    # a node over both: the short one's windows are those of its clipped span
+    r = PO.run(prj, "node:batch:b", "node", p)["summary"]
+    a = PO.read(prj, "node:batch:b", "node")["arrays"]
+    rows = [(r["subjects"][i], int(j)) for i, j in zip(a["used_subject"], a["used_row"])]
+    assert sorted(rows) == [("b/long", i) for i in range(4)] + [("b/short", i) for i in range(2)]
+    for j, (s, i) in enumerate(rows):
+        rec = {"b/long": lon, "b/short": sho}[s]["arrays"]
+        assert a["t_start_s"][j] == rec["t_start_s"][i] and a["subregion"][j] == \
+            rec["subregion"][i]
+    assert abs(_J_by_hand(c, prj, rows, a["best_u"]) - r["J_best"]) <= TOL_J
+    assert PO.state(prj, "node:batch:b", "node", p)["state"] == "done"
+    # another end, also beyond the short one: stale by the key's value (accepted)
+    st = PO.state(prj, "b/short", "windows", dict(p, **{PO.K_END: end + 0.5}))
+    assert st["state"] == "stale" and st["reasons"][0].startswith(PO.K_END + ": ran with")
 
 
 # ------------------------------------------------------------------ T89f
@@ -777,8 +833,13 @@ def test_t89k_refusals():
     exc = refused(run(A1, "windows", p={PO.K_START: 1, PO.K_END: 2}),
                   "No whole window in the span", "a window is %g s long" % w)
     assert exc.key == PO.K_START
-    exc = refused(run(A1, "windows", p={PO.K_END: 1000}), PO.NAME_RECORDING)
-    assert exc.line.startswith("the span [0.0, 1000.0) s is not inside")
+    T = PO.read(prj, A1, "windows")["summary"]["T_rec"]
+    for start, end in ((T, 1000), (T + 5, 1000), (T, None)):
+        refused(run(A1, "windows", p={PO.K_START: start, PO.K_END: end}),
+                "The span starts after the recording's end",
+                "start %g s, the recording lasts %g s" % (start, T))
+    refused(run(A1, "windows", p={PO.K_START: T - 1, PO.K_END: 1000}), "No whole window in the "
+            "span", "a window is %g s long, the recording lasts %g s" % (w, T))
     refused(run("b/none", "windows"), "Unknown recording",
             "b/none is not a recording of the project")
     refused(run("node:well:b/none", "node"), "The node",
