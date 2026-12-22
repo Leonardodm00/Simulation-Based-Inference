@@ -15232,6 +15232,22 @@ NOT built: H10's host side (the kit's further commit is not merged yet). The sea
 
 ---
 
+### Block 100, commit A: as built, and the orchestrator's rulings for its commit B (2026-12-22; they add to the entry of block 100)
+
+Commit A (1b6497b, merged): `frames/diagnostics/diag_layout.js`, `diag_check.js`, `README.md`. One value form per step (the head of `diag_layout.js` lists the fields); two marked blocks (`SIM[step]`, the examples' records, the example switch and its tour actions; one line that picks an example's record); `WANTS` lists what each panel needs, and a value that is absent, null or NaN gives "Nothing to draw: missing or not defined: ..." in the picture, the status and the information. Proof [implementer's run, on kit c4e9171, the same `diag_data.json`]: 427 states over seven scenario files; texts and audit equal in 427 of 427; 363 states with 0 differing pixels at the first render; the other 64 also differ between two renders of the SAME version (61 by at most 12 pixels on panel and card borders, three `runpanel-local` states by 1279 to 1405 pixels, largest colour difference 2 of 255) and each has, after repeats, an `after` render bit-identical to a `before` render. [orchestrator] Accepted under C4: no tolerance was used; the cause of the render's own noise is the kit editor's open finding (the Run panel of Neuronal dynamics shows the same). The frame's check: ALL PASS, 2466 comparisons before, the same 2466 and 7569 new ones (the cut frame: no generator name left, the values alone give the same canvas calls, no data gives every panel empty with its reason, each value null then NaN gives no exception) after.
+
+Rulings for commit B, from the facts the implementer read in the engine (file and line in its report):
+- LOCAL CALIBRATION, the mathematics as written: the pipeline counts h_n < alpha (strictly; `hpc/npe_local.py`, `W = hpd < alpha_grid`), the frame's two formulas and its illustrative computation say h_n <= alpha. The frame follows the pipeline: r_alpha(z_o) = (1/k) sum over n in kNN(z_o) of 1[h_n < alpha]. [orchestrator; logged for the change report]
+- Search trials: the record gives no search order (`trial_id` and `chosen` are strings, trials sorted by id). The axis is "trial, in the order of the ids"; the texts "against its order" and "a best trial among the very last ones" go.
+- Training: members hold seed, epoch, npe, val_npe, dsn, rep only; the phrases about patience and the maximum number of epochs go.
+- Log-probability covers every held-out row inside the box (`n_in`), and the text says so; Recovery has all N rows, and "the first of its two replicates" goes.
+- Colour by parameter: `theta` of the `heldout` record is fetched whenever the embedding panel is visible (an adapter's `arrays` cannot see the "more" choice; N x p numbers are small).
+- `embeddingDim` from the model's manifest (`d_z`) or the spectrum's summary; the fixed ticks become `Dr.ticks` (C12); `availText` of the training and search panels says what is the case when the record is absent.
+- A panel drawn by the kit's view (the embedding) needs the kit's K-b to say "nothing yet, because ..." in the picture: given to the kit's editor.
+- Commit B waits for the kit's further commit (K-b, K-c, K-e) and for the user's answers U4 to U7; the lines above do not depend on them.
+
+---
+
 ## 6. Pipeline entry points
 
 | Command | Purpose | Minimal configuration for testing | Expected runtime |
