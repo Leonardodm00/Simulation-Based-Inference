@@ -69,7 +69,7 @@ _explain(id, layer) {        // shared/explain_rt.js on the inlined texts (texts
 }
 _exB(id, label) {            // an "i" button: selects the parameter; the inspector shows its explanation
   var self = this;
-  return { pid: id, exAria: 'Explain ' + String(label).replace(/[_^]\{([^}]*)\}/g, '$1'), ex: function () { var s = self.state || {}; self.setState({ param: id, paramN: (s.paramN || 0) + 1 }); } };
+  return { pid: id, exAria: 'Explain ' + kitPlain(label), ex: function () { var s = self.state || {}; self.setState({ param: id, paramN: (s.paramN || 0) + 1 }); } };
 }
 _boot(el) {
   this._canvasEl = el;
@@ -136,16 +136,6 @@ _setHPs(kv) {                 // several settings in one state update: two calls
   this._hpT = setTimeout(function () { if (self._eng) self._eng.setArch(self._arch(hp)); }, 140);
 }
 _go(path) { if (this._eng) this._eng.focus(path); else { var s = this.state || {}; this.setState({ focus: path, focusN: (s.focusN || 0) + 1 }); } }
-_segs(text) {                // "h_{psi}" and "m^{k}" -> segments with sub / sup flags
-  var out = [], re = /([_^])\{([^}]*)\}/g, last = 0, m;
-  text = String(text); for (var _k = 0; _k < 4; _k++) { var _f = text.replace(/([_^]\{[^{}]*)([_^])\{([^{}]*)\}/g, '$1$2$3'); if (_f === text) break; text = _f; }   // a mark inside a mark is flattened: q_{omega_{m}} -> q_{omega_m}
-  while ((m = re.exec(text)) !== null) {
-    if (m.index > last) out.push({ t: text.slice(last, m.index), pl: true, sub: false, sup: false });
-    out.push({ t: m[2], pl: false, sub: m[1] === '_', sup: m[1] === '^' }); last = re.lastIndex;
-  }
-  if (last < text.length) out.push({ t: text.slice(last), pl: true, sub: false, sup: false });
-  return out;
-}
 _n(x) { return this._fx().minus(this._n0(x)); }   // through the kit's formatter (U7)
 _n0(x) {                     // 2573088 -> "2.57 M"
   if (x >= 1e9) return (x / 1e9).toFixed(2) + ' G';
@@ -222,7 +212,7 @@ _desc(path, A, hp) {
     nums: [['Blocks', A.nb + ' = 2^{' + hp.d + '}'], ['Stage widths', A.sw.join(', ')], ['Blocks per stage', A.sd.join(', ')], ['Length', lens], ['Receptive field', this._int(A.rf) + ' bins'], ['Parameters', this._int(A.enc)]] };
   if (base === 'stem') return { what: 'The first layer: one strided convolution that turns the trace into feature channels and shortens it, then GroupNorm and ReLU.', here: '1 → ' + A.W0 + ' channels, kernel 5, stride 4: ' + A.W + ' → ' + A.stem.Lout + ' steps.', why: 'The body then works on a shorter, richer signal, which costs less than convolving the raw trace many times.', nums: [['Channels', '1 → ' + A.W0], ['Length', A.W + ' → ' + A.stem.Lout], ['GroupNorm groups', String(A.stem.G)], ['Parameters', this._int(A.stem.params)]] };
   if (base.indexOf('stage:') === 0) { var st = A.stages[+base.slice(6)]; if (!st) return { what: '', here: '', why: '', nums: [] };
-    return { what: 'Consecutive blocks of the same width. The first halves the length (stride 2) and has a projection shortcut; the others keep length and width.', here: st.depth + ' block' + (st.depth > 1 ? 's' : '') + ' of ' + st.width + ' channels; length ' + st.Lin + ' → ' + st.Lout + '.', why: 'Block j gets width w_{j} = w_{0} m^{k(j)}, with k(j) the rounded log(j + 1) / log m: the number of stages follows from the depth and the multiplier m.',
+    return { what: 'Consecutive blocks of the same width. The first halves the length (stride 2) and has a projection shortcut; the others keep length and width.', here: st.depth + ' block' + (st.depth > 1 ? 's' : '') + ' of ' + st.width + ' channels; length ' + st.Lin + ' → ' + st.Lout + '.', why: 'Block j has width w_{j} = snap(round(w_{0} m^{k_{j}})), k_{j} = round(log(j + 1) / log m), with w_{0} the stem width, m the width multiplier and snap(w) = max(g, round(w / g) g), g = min(group width, w). Consecutive equal widths form one stage: the number of stages follows from the depth and the multiplier m.',
       nums: [['Width', st.width + ' channels'], ['Blocks', String(st.depth)], ['Length', st.Lin + ' → ' + st.Lout], ['GroupNorm groups', String(st.G)], ['Receptive field after', this._int(st.rf) + ' bins'], ['Parameters', this._int(st.params)]] }; }
   if (base.indexOf('block:') === 0) { var bo = blockOf(+base.slice(6)); if (!bo) return { what: '', here: '', why: '', nums: [] }; var b = bo.b;
     var nums = [['Channels', b.cin + ' → ' + b.cout], ['Length', b.Lin + ' → ' + b.Lout], ['Stride', String(b.s)], ['Shortcut', b.proj ? '1×1 convolution + GroupNorm' : 'identity'], ['GroupNorm groups', String(b.G)]];
@@ -453,7 +443,7 @@ renderVals() {
   var setView = function (k) { return function () { var v = Object.assign({}, self._view()); v[k] = !v[k]; self.setState({ view: v });
     if (self._eng) self._eng.setView(v); }; };
   var D = this._desc(path, A, dhp), title = this._titleOf(path, A);
-  var segs = this._segs.bind(this);
+  var segs = function (t) { return kitSegs(t); };   // the kit's reading of the marks _{ } and ^{ }, a mark in a mark included
   // the controls' explanation ids (shared/explain_ids.json)
   var CID = { d: 'depth_exponent', wm: 'width_multiplier', fam: 'block_family', E: 'embedding_size', fus: 'head_fusion', pool: 'head_pool_ops',
     drop: 'dropout', K: 'num_transforms', hf: 'hidden_features', hl: 'conditioner_hidden_layers', bins: 'num_bins', M: 'members',

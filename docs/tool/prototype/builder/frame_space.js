@@ -269,7 +269,7 @@ _numField(id, shown, aria, commit) {
       else if (e.key === 'Escape') self.setState({ draft: null }); } };
 }
 _spVals() {
-  var self = this, s = this.state || {}, sp = this._sp(), D = this._spDerived(sp), S = D.S, hp = this._hp(), segs = this._segs.bind(this);
+  var self = this, s = this.state || {}, sp = this._sp(), D = this._spDerived(sp), S = D.S, hp = this._hp(), segs = function (t) { return kitSegs(t); };
   var dark = this._pal() === 'rose' || this._pal() === 'olive', exOn = this._explainOn();
   var N = this._names(), lab = function (n) { return N.campaigns[n] ? N.campaigns[n].label : n; }, vis = this._visText.bind(this);
   // who changes what (D-184, D-205): only while a search is set up; guided: the starting point and the main searches;
@@ -297,7 +297,7 @@ _spVals() {
     var pinnedAll = a.kind !== 'switch' && a.key !== 'head_pool_ops' && sp.searches.every(function (n) { return D.camps[n].pinned[a.key] !== undefined && !(a.key in D.ov); });
     var pins = sp.searches.map(function (n) { var pin = D.camps[n].pinned[a.key]; return pin === undefined ? null : lab(n) + ' ' + (a.kind === 'switch' ? (pin ? 'on' : 'off') : 'at ' + self._fmtV(a, pin === null ? def[0] : pin)); }).filter(Boolean);
     var differs = a.kind !== 'switch' && self._axDiffers(a, st, def);
-    var row = { key: a.key, tour: 'ax-' + a.key, labelS: segs(a.label), plain: a.label.replace(/[_^]\{([^}]*)\}/g, '$1'), pid: a.key, ex: X.ex, exAria: X.exAria,
+    var row = { key: a.key, tour: 'ax-' + a.key, labelS: segs(a.label), plain: kitPlain(a.label), pid: a.key, ex: X.ex, exAria: X.exAria,
       differs: differs, differsAria: 'differs from the code\'s default', codeId: 'cr-' + a.key,
       codeDesc: a.kind === 'switch' ? '' : 'The thin bar marks the code\'s own range: ' + self._fmtR(a, a.key === 'head_pool_ops' ? [1] : def) + '.',
       scale: a.logUI ? 'log scale' : '', hasScale: !!a.logUI, isRO: false, roText: '', swOn: false, swChecked: false, rangeOn: false, valOn: false, catOn: false,
@@ -360,11 +360,11 @@ _spVals() {
   // a value of the configuration that is not an axis of the space: one number, or text where the layer cannot change it
   function valRow(id, label, v, canEdit, lim, apply, unit, tour) {
     var X = ex(id, label);
-    var row = { key: id, tour: tour || 'val-' + id, labelS: segs(label), plain: label.replace(/[_^]\{([^}]*)\}/g, '$1'), pid: id, ex: X.ex, exAria: X.exAria,
+    var row = { key: id, tour: tour || 'val-' + id, labelS: segs(label), plain: kitPlain(label), pid: id, ex: X.ex, exAria: X.exAria,
       scale: unit || '', hasScale: !!unit, isRO: !canEdit, roText: String(v), swOn: false, swChecked: false, rangeOn: false, valOn: !!canEdit, catOn: false, searched: false,
       status: '', hasStatus: false, sugg: [], hasSugg: false, valNote: 'not an axis of the space', differs: false, differsAria: '', codeId: '', codeDesc: '' };
     row.probs = D.probs.filter(function (p) { return p.axis === id; }).map(function (p) { return { text: vis(p.text), col: 'var(--flag)' }; }); row.hasProb = row.probs.length > 0;
-    if (canEdit) row.fV = self._numField('val/' + id, String(v), label.replace(/[_^]\{([^}]*)\}/g, '$1') + ' (' + lim[0] + ' to ' + lim[1] + ')', function (x) {
+    if (canEdit) row.fV = self._numField('val/' + id, String(v), kitPlain(label) + ' (' + lim[0] + ' to ' + lim[1] + ')', function (x) {
       apply(Math.min(lim[1], Math.max(lim[0], Math.round(x)))); });
     return row;
   }
@@ -437,7 +437,7 @@ _spVals() {
     if (k === 'num_bins' || k === 'conditioner_hidden_layers') return 'flow'; if (k === 'n_initial_points') return 'gp'; if (/^shape_anchor_/.test(k)) return 'tuner'; return null; };
   var TOUR = function (k) { if (S.BY[k]) return 'ax-' + k; return { num_bins: 'val-bins', conditioner_hidden_layers: 'val-hl', n_initial_points: 'gp-n_initial_points',
     shape_anchor_d_theta: 'anc-d_theta', shape_anchor_embedding_dim: 'anc-embedding_dim', searches: 'sp-searches' }[k] || null; };
-  var nameOf = function (k) { if (S.BY[k]) return S.BY[k].label.replace(/[_^]\{([^}]*)\}/g, '$1');
+  var nameOf = function (k) { if (S.BY[k]) return kitPlain(S.BY[k].label);
     return { num_bins: 'Spline bins', conditioner_hidden_layers: 'Hidden layers per conditioner', n_initial_points: 'Initial random points',
       shape_anchor_d_theta: 'd_θ', shape_anchor_embedding_dim: 'E anchor', searches: 'Searches' }[k] || k; };
   var setAx = function (k, fn) { return function () { var n = JSON.parse(JSON.stringify(self._sp())); fn(n.ax[k], n); self._setSp(n); }; };

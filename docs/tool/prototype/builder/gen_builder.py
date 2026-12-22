@@ -126,6 +126,7 @@ sc-if,sc-for{display:contents}
 .kt-tip{z-index:4}
 .mb-err{position:absolute;left:calc(50% + (var(--lw) - var(--rw)) / 2);top:50%;transform:translate(-50%,-50%);width:max-content;max-width:calc(100% - var(--lw) - var(--rw) - 80px);box-sizing:border-box;margin:0;padding:12px 16px;border-radius:12px;background:var(--glass);border:1px solid var(--flag);color:var(--flag);font-size:13px;line-height:1.45;z-index:1}
 sub,sup{font-size:.72em;line-height:0}
+:is(sub,sup) :is(sub,sup){font-size:.82em}   /* a mark in a mark, as in the kit's own texts (kit.css) */
 button:focus-visible,a:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
 .mb-left::-webkit-scrollbar,.mb-right::-webkit-scrollbar{width:8px}
 .mb-left::-webkit-scrollbar-thumb,.mb-right::-webkit-scrollbar-thumb{background:var(--hair2);border-radius:4px}
@@ -230,11 +231,13 @@ assert not re.search(r'font-weight:\s*(500|600)', CSS), 'G1: Lato has 400 and 70
 
 
 def seg(lst, var='g'):
-    """Text with _{sub} and ^{sup} parts, as a list of segments rendered inline."""
-    return ('<sc-for list="{{ %s }}" as="%s" hint-placeholder-count="1"><sc-if value="{{ %s.pl }}" hint-placeholder-val="{{ true }}">'
-            '<span>{{ %s.t }}</span></sc-if><sc-if value="{{ %s.sub }}" hint-placeholder-val="{{ false }}"><sub>{{ %s.t }}</sub></sc-if>'
-            '<sc-if value="{{ %s.sup }}" hint-placeholder-val="{{ false }}"><sup>{{ %s.t }}</sup></sc-if></sc-for>'
-            % (lst, var, var, var, var, var, var, var))
+    """A text with _{sub} and ^{sup} marks, a mark in a mark included: the kit's markup of the kit's segments (kitSegs)."""
+    return kit_build.seg(lst, var)
+
+
+def boxed(m):
+    """A text in a span of its own: in a row of values (kt-kv) the kit sets such a text in the monospace face, names included."""
+    return '<span>' + m + '</span>'
 
 
 CHEV = ('<svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true" style="transform: {{ @V@.chev }}"><path d="M5 3l4 4-4 4" '
@@ -370,7 +373,7 @@ SCARD = """<sc-if value="{{ modeRanges }}" hint-placeholder-val="{{ true }}">
 </sc-if>
 <sc-if value="{{ explainOn }}" hint-placeholder-val="{{ true }}"><p class="kt-note mb-knote">Checked here with the rules of hpc/pipeline/config.py and hpc/joint/stage4/joint_space.py, ported to this page and compared with the code.</p></sc-if>
 </div>
-</sc-if>""".replace('@NK@', seg('r.k', 'g1')).replace('@NV@', seg('r.v', 'g2')).replace('@WT@', seg('w.tS', 'g4')).replace('@IW@', ibtn('w')).replace('@TRROW@', TRROW_SRC)
+</sc-if>""".replace('@NK@', boxed(seg('r.k', 'g1'))).replace('@NV@', seg('r.v', 'g2')).replace('@WT@', boxed(seg('w.tS', 'g4'))).replace('@IW@', ibtn('w')).replace('@TRROW@', TRROW_SRC)
 INSPECTOR = """<sc-if value="{{ modeModel }}" hint-placeholder-val="{{ false }}">
 <nav class="mb-crumbs" data-tour="crumbs" aria-label="Where you are in the model"><sc-for list="{{ crumbs }}" as="c" hint-placeholder-count="2"><span class="mb-sep" aria-hidden="true" style="display: {{ c.sep }}">/</span><button type="button" class="kt-btn kt-quiet kt-sm" onClick="{{ c.go }}" style="font-weight: {{ c.weight }}">@CRUMB@</button></sc-for></nav>
 <p class="kt-cht mb-kick">Inspector</p>
@@ -384,7 +387,7 @@ INSPECTOR = """<sc-if value="{{ modeModel }}" hint-placeholder-val="{{ false }}"
 <sc-if value="{{ hasNotes }}" hint-placeholder-val="{{ false }}"><div class="mb-notes"><sc-for list="{{ notes }}" as="n" hint-placeholder-count="1"><p class="kt-res"><span class="mb-noteb" style="color: {{ n.col }}">{{ n.mark }}</span> {{ n.text }}</p></sc-for></div></sc-if>
 <sc-if value="{{ canUp }}" hint-placeholder-val="{{ false }}"><div class="mb-rfoot"><button type="button" class="kt-btn" data-tour="up" onClick="{{ up }}">Up one level</button></div></sc-if>
 <sc-if value="{{ explainOn }}" hint-placeholder-val="{{ true }}"><p class="kt-note mb-knote">Descriptions are drafts written from the code (hpc/dsn/backbone.py, hpc/joint/stage2/joint_model.py, sbi and zuko). The drawing shows the architecture; its cell values, trace and particles are illustrative and computed from nothing.</p></sc-if>
-</sc-if>""".replace('@CRUMB@', seg('c.titleS')).replace('@TITLE@', seg('titleS')).replace('@WHAT@', seg('whatS')).replace('@HERE@', seg('hereS')).replace('@WHY@', seg('whyS')).replace('@NK@', seg('r.k', 'g1')).replace('@NV@', seg('r.v', 'g2')).replace('@OSUB@', seg('o.subS')).replace('@KT@', seg('k.titleS')).replace('@ARROW@', ARROW)
+</sc-if>""".replace('@CRUMB@', seg('c.titleS')).replace('@TITLE@', seg('titleS')).replace('@WHAT@', seg('whatS')).replace('@HERE@', seg('hereS')).replace('@WHY@', seg('whyS')).replace('@NK@', boxed(seg('r.k', 'g1'))).replace('@NV@', seg('r.v', 'g2')).replace('@OSUB@', seg('o.subS')).replace('@KT@', seg('k.titleS')).replace('@ARROW@', ARROW)
 MARKUP = """<div class="mb kt-tokens pal-{{ pal }}{{ stillCls }}" data-kit="@KIT@" ref="{{ setRoot }}">
 <div class="mb-stage">
 <div class="mb-view" data-tour="drawing" aria-hidden="true"></div>
