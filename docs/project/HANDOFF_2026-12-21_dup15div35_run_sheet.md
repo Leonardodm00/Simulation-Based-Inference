@@ -36,7 +36,7 @@ Decisions: D-302 (a dataset of its own, linddupn's ensemble, no retraining, chec
 # D0a. the extractor; pass: e7378de (or later)
 cd /davinci-1/home/ldellamea/repos/Sbi-extractor && git pull origin sci/coarse && git log --oneline -1
 
-# D0b. SBI; pass: f3a24e7 (or later)
+# D0b. SBI; pass: the head named in the changelog (or later)
 cd /davinci-1/home/ldellamea/SBI_coarse && git pull origin sci/coarse && git log --oneline -1
 
 # D1. set the left-out well aside (a rename; nothing is deleted); pass: the listing shows excluded_ptrain_A1 and no ptrain_A1 folder
