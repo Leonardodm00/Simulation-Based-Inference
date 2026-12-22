@@ -1,0 +1,121 @@
+{
+ "_comment": "Posterior checks of the DUP15 DIV 35 recordings (D-302, D-313): linddupn's ensemble on the bank regions_p3 (3 plates, 16 wells with windows, 276 windows), read from the first look's samples (submit_look.py --samples-only). Pass as --checks with --config /davinci-1/home/ldellamea/runs/dup15div35/regions_p3/configs/N/linddupn.json and --eval-config hpc/pipeline/projects/dup15div35/dup15div35_rec_eval.json. Nodes: the 16 wells (well 0, plate 1481's A2, has no window). Run --list-nodes first and compare.",
+ "look_config": "/davinci-1/home/ldellamea/runs/dup15div35/regions_p3/configs/N/look_config.json",
+ "out_root": "/davinci-1/home/ldellamea/runs/dup15div35/posterior_checks",
+ "_levels": "D-302 (4): region -> well; nothing above the well.",
+ "levels": [
+  {
+   "name": "region",
+   "by": [
+    "well",
+    "subregion"
+   ]
+  },
+  {
+   "name": "well",
+   "by": [
+    "well"
+   ]
+  }
+ ],
+ "nodes": [
+  "well:well=1",
+  "well:well=2",
+  "well:well=3",
+  "well:well=4",
+  "well:well=5",
+  "well:well=6",
+  "well:well=7",
+  "well:well=8",
+  "well:well=9",
+  "well:well=10",
+  "well:well=11",
+  "well:well=12",
+  "well:well=13",
+  "well:well=14",
+  "well:well=15",
+  "well:well=16"
+ ],
+ "pairs": [
+  [
+   "well:well=1",
+   "well:well=2"
+  ],
+  [
+   "well:well=5",
+   "well:well=6"
+  ],
+  [
+   "well:well=11",
+   "well:well=12"
+  ],
+  [
+   "well:well=2",
+   "well:well=6"
+  ],
+  [
+   "well:well=2",
+   "well:well=12"
+  ],
+  [
+   "well:well=6",
+   "well:well=12"
+  ]
+ ],
+ "exclude_flagged": true,
+ "eval_sim_npz": "/davinci-1/home/ldellamea/runs/dup15div35/evaluation_rec_p3/samples/A1_A1_sim.npz",
+ "physical": null,
+ "ess_min": 50,
+ "max_pool": 20000,
+ "max_points": 65536,
+ "marginals": {
+  "bins": 50,
+  "quantiles": [
+   0.05,
+   0.5,
+   0.95
+  ],
+  "member_repeat": true
+ },
+ "_conditional": "A first run: 20 fixed points on a 20 x 20 grid (the defaults are 100 and 30), to see a real cost before the full size.",
+ "conditional": {
+  "grid": 20,
+  "n_points": 20,
+  "grid_1d": 100,
+  "member_repeat": false,
+  "seed": 0
+ },
+ "cross": {
+  "grid_1d": 100,
+  "n_ref": 50,
+  "seed": 0
+ },
+ "jobs": {
+  "nodes": {
+   "ncpus": 16,
+   "mem": "48gb",
+   "walltime": "04:00:00"
+  },
+  "marginals": {
+   "ncpus": 4,
+   "mem": "16gb",
+   "walltime": "01:00:00"
+  },
+  "conditional": {
+   "ncpus": 48,
+   "mem": "96gb",
+   "walltime": "12:00:00"
+  },
+  "cross": {
+   "ncpus": 16,
+   "mem": "48gb",
+   "walltime": "04:00:00"
+  },
+  "figures": {
+   "ncpus": 2,
+   "mem": "8gb",
+   "walltime": "00:30:00"
+  }
+ },
+ "_pairs": "One pair within each plate and one across each pair of plates (the cross check); change freely."
+}
