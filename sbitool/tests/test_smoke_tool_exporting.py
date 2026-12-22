@@ -406,7 +406,9 @@ def test_t94a_layouts():
             with open(os.path.join(root, "config", name), "rb") as f, \
                     open(os.path.join(prj.folder, "config", name), "rb") as g:
                 assert f.read() == g.read()
-        assert man["configuration"] == T.read(prj)
+        # the model's file cannot be read here: no context
+        assert man["configuration"] == T.read(prj) and X.CONFIGURATION_NOTE in man["notes"]
+        assert man["configuration_set"] == T.stored(prj) == {"processing.histograms.bins": "sqrt"}
         with open(os.path.join(root, "project.json"), "rb") as f, open(prj.file, "rb") as g:
             assert f.read() == g.read()
     after = snapshot(prj.folder)
@@ -602,6 +604,10 @@ def test_t94d_manifest():
     assert [x for x in man["notes"] if x.startswith(one)] == [
         one + ": its draws are not usable yet: R-hat 1.2 (g_AMPA)"]
     assert not any(x.startswith(both) for x in man["notes"])
+    assert man["configuration_set"] == T.stored(prj)
+    man0 = export(prj, the_set(name="no configuration"))[1]
+    assert man0["configuration"] is None and man0["configuration_set"] is None
+    assert X.CONFIGURATION_NOTE not in man0["notes"]
     assert man["software"] == R.software() and man["figures_missing"] == []
     assert {(m["layout"], m["line"]) for m in man["missing"]} == {("diagnostics",
                                                                    "not computed yet")}
@@ -1098,7 +1104,21 @@ def test_t94m_posteriors():
         subj = N.PREFIX + N.resolve(prj, spec)["id"]
         q = X.plan(prj, the_set(batches=["b"], contents=["posteriors"]))
         assert q["stale"] == [] and q["problems"] == [] == q["left_out"] == q["missing"], q
-        root, man = export(prj, the_set(batches=["b"], contents=["posteriors"]))
+        root, man = export(prj, the_set(batches=["b"], contents=["posteriors"], with_config=True))
+    # the configuration in force: the model's draws and seed, not the table's
+    smp, conf, given = c.b.manifest["sample"], man["configuration"], man["configuration_set"]
+    free = T.read(prj)
+    assert (free[PO.K_N_POST], free[PO.K_SEED]) != (smp["n_post"], smp["seed"])
+    assert (conf[PO.K_N_POST], conf[PO.K_SEED]) == (smp["n_post"], smp["seed"])
+    assert {k for k in conf if conf[k] != free[k]} <= {PO.K_N_POST, PO.K_SEED}
+    for x in ("b/A1", "b/A2"):
+        used = man["records"]["posteriors|%s|draws" % x]["params"]
+        assert used == {k: conf[k] for k in used} and PO.K_N_POST in used
+    assert conf[PO.K_END] is None and given == T.stored(prj) and PO.K_N_POST not in given
+    assert all(conf[k] == v for k, v in given.items()) and set(T89.SHORT) <= set(given)
+    with open(os.path.join(root, "config", "sbitool.json"), "rb") as f, \
+            open(os.path.join(prj.folder, "config", "sbitool.json"), "rb") as g:
+        assert f.read() == g.read()
     par = c.b.manifest["parameters"]
     p = len(par["names"])
     tab = table(root, "b/posteriors/windows.csv")
