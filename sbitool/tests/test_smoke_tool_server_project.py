@@ -32,7 +32,7 @@ Checks
                            the contexts of `params`; a node by its description
     test_t93m_processing   the Processing suite's raw recording over a real socket: a run, its
                            progress, its record through the three transports; busy, cancel,
-                           a page that reloads
+                           a page that reloads; an export (block 94) with an uploaded figure
 
 Run
     PYTHONDONTWRITEBYTECODE=1 SBIX_CLONE=/path/to/Sbi-extractor flock /tmp/heavy.lock \\
@@ -1201,8 +1201,8 @@ def test_t93l_generators():
     # a refusal inside a job
     j = c.wait(c.job("posteriors", "run", subject=well, step="ppc"))
     assert j["state"] == "failed" and _problem(j), j
-    print("[T93l] a node by description and id; contexts from the bundle and the records; %d kinds "
-          "of read, write, short and show calls left both global generators as they were" % 34)
+    print("[T93l] a node by description and id; contexts from the bundle and the records; the "
+          "read, write, short and show calls left both global generators as they were")
 
 
 def test_t93m_processing():
@@ -1295,6 +1295,35 @@ def test_t93m_processing():
         assert "det.samples" in how["reference"] and "win.traces" in how["reference"], how
         assert {v["state"] for v in c.call("processing", "states", subject=subj).values()} == \
             {"done"}
+        # ---- block 94 itself: the set, its plan, one uploaded figure, the export
+        one = {"name": "s", "batches": ["batch1"], "contents": ["processing"], "formats": {
+            "figures": "png", "tables": "csv", "arrays": "npz"}, "with_config": True,
+            "with_project_file": False, "destination": None}
+        assert c.call("export", "save_sets", sets=[one]) == c.call("export", "sets") == [one]
+        assert c.call("export", "save_summary", changes={"show": "side"})["show"] == "side"
+        panels = {"processing": [{"id": "map", "title": "Map", "step": "rates"}]}
+        plan = c.call("export", "plan", set=one, panels=panels)
+        assert plan["problems"] == [] and not plan["outside"], plan["problems"]
+        fig = plan["figures"][0]
+        assert fig["name"] == "processing/batch1/rec_A/map" and fig["digests"] == {
+            "processing:rates": R.digest(prj, "processing", subj, "rates")}, fig
+        for drawn, digest, state in (({"processing:rates": "0" * 64}, None, "failed"),
+                                     (fig["digests"], "0" * 64, "failed"),
+                                     (fig["digests"], plan["digest"], "done")):
+            uid = c.post("/api/uploads")[1]["upload"]
+            code, _b, _h = c.raw("PUT", "/api/uploads/%s?%s" % (uid, urllib.parse.urlencode(
+                {"name": fig["name"]})), PNG, {"X-Sbitool-Drawn-From": json.dumps(drawn)})
+            assert code == 200
+            j = c.wait(c.job("export", "write", set=one, upload=uid, panels=panels,
+                             plan_digest=digest))
+            assert j["state"] == state, j
+            assert state == "done" or _problem(j, "Export set"), j
+            assert not [n for n in os.listdir(os.path.join(prj.folder, "exports"))
+                        if n.startswith(SP.UPLOAD_PREFIX)]
+        assert j["result"][-1].endswith("/export.json") and j["progress"]["stage"] == "manifest"
+        png = [p for p in j["result"] if p.endswith("map.png")]
+        with open(png[0], "rb") as f:
+            assert len(png) == 1 and f.read() == PNG
         # ---- a refusal, over the wire
         j = c.wait(c.job("processing", "run", subject="batch1/none", step="filt"))
         assert j["state"] == "failed" and _problem(j), j
