@@ -9,10 +9,10 @@ Reached from Processing (its top bar and Analysis card, V12.2); its top bar link
 |---|---|
 | `dyn_dump.js` | Writes `dyn_raw_<name>.json`: `culture_01` and `culture_03` from `../prep/prep_core.js` (Processing's seed), its subregions (`../processing/proc_core.js` partitionWith at the defaults), its windows (W = 256 bins of 0.02 s), each electrode's bursts (Processing's MaxInterval, `../shared/bursts.md`). Nothing invented. |
 | `dyn_data.py` | Writes `dyn_data.json` (the frame's data: trains, probe, subregions, windows, the recording's bursts, the navigator's activity, the placeholder model) and `dyn_ref.json` (the two steps computed with numpy / scipy for six configurations over the two recordings: `scipy.ndimage.gaussian_filter1d`, `numpy.linalg.svd`). No random draw. |
-| `dyn_layout.js` | The layout object (`kitLayout`) and its computations (`dynCore`: the rates, the PCA by the Jacobi method on the E x E covariance). |
-| `gen_dyn.py` | The generator (calls `kit_build.build`). |
+| `dyn_layout.js` | The layout object (`kitLayout`), the forms it reads (its head) and, between the markers `@illustrative` and `@end`, the frame's own computations (`dynCore`: the rates, the PCA by the Jacobi method on the E x E covariance). |
+| `gen_dyn.py` | The generator: `page_data()` puts `dyn_data.json` in the form the layout reads, then `kit_build.build`. |
 | `dynamics.tours.json` | The tutorials (a first run; playback). |
-| `dyn_check.js` | The node check: `kit_check.js` `all(F)`, then A the data are Processing's, B the frame's steps against numpy (1e-8), C an independent recomputation (power iteration) against numpy (1e-7), D the rules of V13. |
+| `dyn_check.js` | The node check: `kit_check.js` `all(F)`, then A the data are Processing's, B the frame's steps against numpy (1e-8), C an independent recomputation (power iteration) against numpy (1e-7), D the rules of V13, E drawing apart from data. |
 | `render/make_scenarios.py` | The render scenarios: `sc_walk.json` (the layout's interactions) and `sc_<layer>.json` (each layer at three sizes). |
 
 ## Regenerate, check, render
@@ -28,6 +28,24 @@ cd /home/claude/work/proto/render
 flock /tmp/heavy.lock node render.js <this folder>/render/sc_walk.json --out <out>/walk
 for L in guided standard expert author; do flock /tmp/heavy.lock node render.js <this folder>/render/sc_$L.json --out <out>/$L; done
 ```
+
+## Drawing apart from data (SPEC, blocks 98 to 102, section 0: C1, C2, C6)
+
+The application's page is this layout file without what stands between `// @illustrative` and `// @end` (whole lines;
+`sbitool/web/pages/src/build_pages.py` cuts them). Three blocks are marked: `dynCore`; what the frame says of its own
+recordings (their bursts before any run, their seed, two sentences "in this recording"); the steps' `compute`.
+Everything else reads one form per step and per recording, written at the head of `dyn_layout.js`, where it draws:
+
+- `kit.data.rec[<recording>]`, from `gen_dyn.py` here and from the adapter in the application; `kit.data.planted`
+  is the frame's alone and is read only in a marked block.
+- `S.results.rates` and `S.results.pca`. The rates carry the recording's `bursts`; before a run a page has none. `X` and
+  `sweeps` are extra fields of the frame's values, for its PCA and `dyn_check.js`; nothing drawn reads them.
+- `digest` names a result: the view's `key` and the pieces of the path kept between two drawings use it.
+
+A missing value: `READS` lists what each panel reads, and `lack()` is asked before a panel's drawing, legend, status or
+result sentence is called. If a field is missing the panel is empty: its picture says why (a view panel, which the kit
+leaves blank, says it in its status, Blocked). `dyn_check.js` E removes the marked blocks, then every field in turn.
+`subject_options`, `order` and `model` are read once, when the layout is built.
 
 ## The method (stated in the panels' information)
 
@@ -58,7 +76,7 @@ doi:10.1038/nn.3776 (abstract only); the rest is own reasoning.
   shown axes hold and how many components reach the chosen fraction (until 2026-12-02 it was a flag when the 3 axes
   held less than `variance_fraction`: 77.8 % < 80 % on culture_01).
 - The recordings: the kit's chooser (`topbar.subject`) with Processing's two; every content function of the layout
-  object is called through `use()`, which points the layout's data at the subject in its arguments.
+  object takes the recording from the state it is given (`S.subject`).
 - The span: `span_start` (0 s), `span_to_end` (on: the span ends at the recording's end, valid for every recording)
   and `span_end` (used only with `span_to_end` off; never past the recording); the step refuses less than 1 s.
 - Activity `feeds` the rates step: its raster is drawn from the trains before any run; the population rate is offered
