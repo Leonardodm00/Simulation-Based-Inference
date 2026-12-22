@@ -2,11 +2,23 @@
 
 | Date | Change |
 |---|---|
+| 2026-12-22 | v2. D-317 (the user, 14:16): the replays asked are every window with its own vector and with its well's, the figures at the full recording and 2 zooms, and this comes first. Sec. 0 added and binding; sec. 2, 4, 5 and Q1 are superseded where they differ (the 62-row file is replaced by a 292-row one once the hierarchy is run again on davinci, SBI `sci/coarse` 61f6fb0). |
 | 2026-12-22 | v1. Written by the SBI commentary chat after the hierarchy ran on davinci (14:05). The sets exist; nothing has been replayed. Whether single windows are also replayed is open (sec. 6, Q1). |
 
 Readers: the Neuro-astro network project (repository `Leonardodm00/Astro-Neuron-Network`), which runs the simulations and draws the comparison with the recordings. The method and the figures are those of `HANDOFF_2026-12-13_hierarchy_sets_and_replays.md` (sec. 1, 4, 5); this document says what differs for this data set.
 
 Tags: `[CLUSTER]` the user's paste from davinci; `[FILE]` read from the files the user uploaded (`dup15div35_sets.tgz`); `[LOG D-n]` the decision log; `[pick]` a choice of this document.
+
+## 0. What is asked now (D-317) -- read this first
+
+The user, 2026-12-22 14:16: "take each window of real data and simulate with its parameters and the well's ones (both full recording and 2 zooms for each. Prioritize this".
+
+- **The file:** `/davinci-1/home/ldellamea/runs/dup15div35/regions_p3/looks/N/hier/hier_parameter_sets.csv`, after the re-run of the hierarchy: 292 rows = 276 windows (`set_id` `window:row=<r>`, `level` window) then 16 wells (`well:well=<w>`). Columns as sec. 2; `n_seeds` 1. `[not run yet when this was written: the 62-row file of sec. 2 is still there until the re-run]`
+- **The simulations:** one per row, 180 s, 1 topology at the row's `conn_prob`, 1 run seed: 292. A well's run is shared by all the windows of that well.
+- **Which well a window belongs to, and which recording it is:** `hier_windows.csv` (same folder): `row`, `well`, `subregion`, `window_idx`. The window's recording is the well's folder (sec. 1), the region's 9 electrodes (`regions_p3/patches.csv`), the 180 s segment number `window_idx` (`regions_p3/windows.csv` gives its start and end).
+- **The figures, one per window (276):** three rasters on the same time axis and the same 9 (virtual) electrodes: the recorded window; the simulation with the window's own set; the simulation with its well's set. Each at the full 180 s and at 2 zooms, the same spans on the three. The spans are yours to choose `[pick: LindDUP's replay figures' spans if they were fixed; otherwise one of about 20 s and one of about 2 s around a burst of the recording]`. The cumulative IFR of the three on one axis is welcome on the same page (preprocessing as sec. 5).
+- **Order if cores are short:** the 16 wells' runs first (every figure needs one), then the windows plate by plate.
+- The regions' sets (sec. 2 and 6) are not asked now.
 
 ## 1. The data set `[LOG D-302, D-303, D-313]`
 
@@ -63,7 +75,7 @@ Wells 8 and 9 (plate 2013) hold a region that one well-wide vector does not fit:
 
 ## 7. Open
 
-- Q1 (the user's, asked 2026-12-22 14:13): whether each single window is also replayed with its own vector (276 more simulations), or the windows are compared with their region's run (sec. 5). The files hold a vector per window in `hier_nodes.csv` but no row for it in `hier_parameter_sets.csv`.
+- Q1 [answered 2026-12-22 14:16, D-317: yes, sec. 0] (the user's, asked 2026-12-22 14:13): whether each single window is also replayed with its own vector (276 more simulations), or the windows are compared with their region's run (sec. 5). The files hold a vector per window in `hier_nodes.csv` but no row for it in `hier_parameter_sets.csv`.
 - Q2 (for the Neuro-astro network): did campaign n01's simulations run with `g_sic` at 40.6 (the value n02 records)? If not, a replay in n02's layout departs from n01's model on that parameter.
 - Q3: the well order of sec. 1 against `patches.csv`.
 
