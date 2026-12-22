@@ -2,6 +2,7 @@
 
 | Date | Change |
 |---|---|
+| 2026-12-22 | v1.5. D-313: plate 2181 left out. Three classes (0 `plate1481`, 1 `plate2013`, 2 `plate2816`), 17 wells. Every path of sec. 3 and 3b changes: extraction root `.../DUP15Div35/extracted_dup15div35_p3`, bank `runs/dup15div35/regions_p3`, evaluation `runs/dup15div35/evaluation_rec_p3`; D2's pass is 17 wells (array 0-16); D7's ceiling 306 rows; D10 4 jobs. The first build's folders stay, unused. Sec. 1's table: read without the row of plate 2181. |
 | 2026-12-22 | v1.4. Confirmed: wells A3 and B1 of plates 1481 and 2181 are the same files (`diff -rq`: 0 differ). A1 and A2 to be compared on their common files. The treatment of plate 2181 is open (the user's call). |
 | 2026-12-22 | v1.3. D5-D7 done: `WT BANK OK`, 20 wells, 318 windows (1481/A2: no region). Open: 1481 and 2181 give identical counts for wells A3 and B1 -- the files are to be compared (`diff -rq`) before the results are read. Next: D8 (the evaluation's dry run). |
 | 2026-12-22 | v1.2. D0-D4 done on davinci: 21 wells x 9 sub-regions = 189 units, manifest sha256 `adbe2f922a0f686d` (11:24); the partial wells extracted. Next: D5 (the bank's dry run). |
@@ -41,14 +42,14 @@ cd /davinci-1/home/ldellamea/SBI_coarse && git pull origin sci/coarse && git log
 # D1. set the left-out well aside (a rename; nothing is deleted); pass: the listing shows excluded_ptrain_A1 and no ptrain_A1 folder
 mv "/davinci-1/home/ldellamea/DUP15Div35/Dup15 Div35/Batch2/1481/ptrain_A1" "/davinci-1/home/ldellamea/DUP15Div35/Dup15 Div35/Batch2/1481/excluded_ptrain_A1" && ls "/davinci-1/home/ldellamea/DUP15Div35/Dup15 Div35/Batch2/1481"
 
-# D2. the extraction's dry run; pass: "# wells        : 21   -> array 0-20" and "(DRYRUN -- nothing was submitted", no ABORT
-cd /davinci-1/home/ldellamea/repos/Sbi-extractor/extractor && conda activate sbi_export && SBI_HPC_DIR=/davinci-1/home/ldellamea/SBI_coarse/hpc CONFIG=/davinci-1/home/ldellamea/SBI_coarse/hpc/dsn/hpc/Config/config_dup15div35_cohort.davinci.json COHORT_TAG=dup15div35 DRYRUN=1 bash launch_stage_d.sh /davinci-1/home/ldellamea/DUP15Div35/extracted_dup15div35 2>&1 | tail -n 20
+# D2. the extraction's dry run; pass: "# wells        : 17   -> array 0-16" and "(DRYRUN -- nothing was submitted", no ABORT
+cd /davinci-1/home/ldellamea/repos/Sbi-extractor/extractor && conda activate sbi_export && SBI_HPC_DIR=/davinci-1/home/ldellamea/SBI_coarse/hpc CONFIG=/davinci-1/home/ldellamea/SBI_coarse/hpc/dsn/hpc/Config/config_dup15div35_cohort.davinci.json COHORT_TAG=dup15div35 DRYRUN=1 bash launch_stage_d.sh /davinci-1/home/ldellamea/DUP15Div35/extracted_dup15div35_p3 2>&1 | tail -n 20
 
 # D3. submit; pass: a line "array : <id>" and no ABORT
-cd /davinci-1/home/ldellamea/repos/Sbi-extractor/extractor && conda activate sbi_export && SBI_HPC_DIR=/davinci-1/home/ldellamea/SBI_coarse/hpc CONFIG=/davinci-1/home/ldellamea/SBI_coarse/hpc/dsn/hpc/Config/config_dup15div35_cohort.davinci.json COHORT_TAG=dup15div35 bash launch_stage_d.sh /davinci-1/home/ldellamea/DUP15Div35/extracted_dup15div35 2>&1 | tail -n 6
+cd /davinci-1/home/ldellamea/repos/Sbi-extractor/extractor && conda activate sbi_export && SBI_HPC_DIR=/davinci-1/home/ldellamea/SBI_coarse/hpc CONFIG=/davinci-1/home/ldellamea/SBI_coarse/hpc/dsn/hpc/Config/config_dup15div35_cohort.davinci.json COHORT_TAG=dup15div35 bash launch_stage_d.sh /davinci-1/home/ldellamea/DUP15Div35/extracted_dup15div35_p3 2>&1 | tail -n 6
 
 # D4. when both jobs have ended (21 short jobs, then one); pass: the log's last lines hold a PASS line, and the manifest and its .sha256 are listed
-tail -n 6 /davinci-1/home/ldellamea/repos/Sbi-extractor/extractor/out/cohort_manifest_dup15div35.log; ls -l /davinci-1/home/ldellamea/DUP15Div35/extracted_dup15div35/cohort_manifest.json*
+tail -n 6 /davinci-1/home/ldellamea/repos/Sbi-extractor/extractor/out/cohort_manifest_dup15div35.log; ls -l /davinci-1/home/ldellamea/DUP15Div35/extracted_dup15div35_p3/cohort_manifest.json*
 ```
 
 ## 3b. After D4 passed
@@ -57,21 +58,21 @@ tail -n 6 /davinci-1/home/ldellamea/repos/Sbi-extractor/extractor/out/cohort_man
 # D5. the bank's dry run (env sbi_export); pass: last line "WT BANK DRY RUN: 1 job would be submitted; nothing written"
 cd /davinci-1/home/ldellamea/SBI_coarse && conda activate sbi_export && python3 hpc/pipeline/projects/linddup/window_test/wt_bank.py --wt-config hpc/pipeline/projects/dup15div35/dup15div35_regions.json --submit --dry-run | tail -n 3
 
-# D6. submit; pass: "WT BANK SUBMIT OK: job <id>, log /davinci-1/home/ldellamea/runs/dup15div35/regions/jobs/logs/wt_bank.log"
+# D6. submit; pass: "WT BANK SUBMIT OK: job <id>, log /davinci-1/home/ldellamea/runs/dup15div35/regions_p3/jobs/logs/wt_bank.log"
 cd /davinci-1/home/ldellamea/SBI_coarse && conda activate sbi_export && python3 hpc/pipeline/projects/linddup/window_test/wt_bank.py --wt-config hpc/pipeline/projects/dup15div35/dup15div35_regions.json --submit | tail -n 2
 
-# D7. when it ends; pass: "WT BANK OK", then the counts (at most 378 rows = 21 wells x 3 regions x 6 windows; wells short of 3 regions or 18 rows listed)
-tail -n 2 /davinci-1/home/ldellamea/runs/dup15div35/regions/jobs/logs/wt_bank.log; python3 -c "import json; r=json.load(open('/davinci-1/home/ldellamea/runs/dup15div35/regions/bank_report.json')); print('wells', r['n_wells'], 'rows', r['n_rows'], 'dropped', r['windows_dropped'], 'no region', r['wells_without_patches']); print('per class', r['per_class']); [print(w['well'], w['culture'], 'regions', w['n_patches'], 'rows', w['n_rows'], 'valid', w['n_valid'], 'eligible', w['n_eligible']) for w in r['per_well']]"
+# D7. when it ends; pass: "WT BANK OK", then the counts (at most 306 rows = 17 wells x 3 regions x 6 windows; wells short of 3 regions or 18 rows listed)
+tail -n 2 /davinci-1/home/ldellamea/runs/dup15div35/regions_p3/jobs/logs/wt_bank.log; python3 -c "import json; r=json.load(open('/davinci-1/home/ldellamea/runs/dup15div35/regions_p3/bank_report.json')); print('wells', r['n_wells'], 'rows', r['n_rows'], 'dropped', r['windows_dropped'], 'no region', r['wells_without_patches']); print('per class', r['per_class']); [print(w['well'], w['culture'], 'regions', w['n_patches'], 'rows', w['n_rows'], 'valid', w['n_valid'], 'eligible', w['n_eligible']) for w in r['per_well']]"
 
 # D8. the evaluation's dry run (env sbi_env); pass: "REC EVAL DRY RUN: <n> job(s) would be submitted"
-cd /davinci-1/home/ldellamea/SBI_coarse && conda activate sbi_env && python3 hpc/pipeline/evaluation/ev_rec_submit.py --config /davinci-1/home/ldellamea/runs/dup15div35/regions/configs/N/linddupn.json --eval-config hpc/pipeline/projects/dup15div35/dup15div35_rec_eval.json --dry-run | tail -n 4
+cd /davinci-1/home/ldellamea/SBI_coarse && conda activate sbi_env && python3 hpc/pipeline/evaluation/ev_rec_submit.py --config /davinci-1/home/ldellamea/runs/dup15div35/regions_p3/configs/N/linddupn.json --eval-config hpc/pipeline/projects/dup15div35/dup15div35_rec_eval.json --dry-run | tail -n 4
 
 # D9. submit (the same line without --dry-run); pass: "REC EVAL SUBMIT OK"
-cd /davinci-1/home/ldellamea/SBI_coarse && conda activate sbi_env && python3 hpc/pipeline/evaluation/ev_rec_submit.py --config /davinci-1/home/ldellamea/runs/dup15div35/regions/configs/N/linddupn.json --eval-config hpc/pipeline/projects/dup15div35/dup15div35_rec_eval.json | tail -n 3
+cd /davinci-1/home/ldellamea/SBI_coarse && conda activate sbi_env && python3 hpc/pipeline/evaluation/ev_rec_submit.py --config /davinci-1/home/ldellamea/runs/dup15div35/regions_p3/configs/N/linddupn.json --eval-config hpc/pipeline/projects/dup15div35/dup15div35_rec_eval.json | tail -n 3
 
-# D10. the first look's samples: inspect, then the dry run (env sbi_env); pass: "LOOK INSPECT OK" (4 classes, 21 wells), then "LOOK DRY RUN: 5 job(s) would be submitted"
-cd /davinci-1/home/ldellamea/SBI_coarse && conda activate sbi_env && python3 hpc/pipeline/projects/linddup/first_look/submit_look.py --config /davinci-1/home/ldellamea/runs/dup15div35/regions/configs/N/linddupn.json --eval-config hpc/pipeline/projects/dup15div35/dup15div35_rec_eval.json --look-config /davinci-1/home/ldellamea/runs/dup15div35/regions/configs/N/look_config.json --inspect | tail -n 30
-cd /davinci-1/home/ldellamea/SBI_coarse && conda activate sbi_env && python3 hpc/pipeline/projects/linddup/first_look/submit_look.py --config /davinci-1/home/ldellamea/runs/dup15div35/regions/configs/N/linddupn.json --eval-config hpc/pipeline/projects/dup15div35/dup15div35_rec_eval.json --look-config /davinci-1/home/ldellamea/runs/dup15div35/regions/configs/N/look_config.json --samples-only --dry-run | tail -n 3
+# D10. the first look's samples: inspect, then the dry run (env sbi_env); pass: "LOOK INSPECT OK" (3 classes, 16 wells), then "LOOK DRY RUN: 4 job(s) would be submitted"
+cd /davinci-1/home/ldellamea/SBI_coarse && conda activate sbi_env && python3 hpc/pipeline/projects/linddup/first_look/submit_look.py --config /davinci-1/home/ldellamea/runs/dup15div35/regions_p3/configs/N/linddupn.json --eval-config hpc/pipeline/projects/dup15div35/dup15div35_rec_eval.json --look-config /davinci-1/home/ldellamea/runs/dup15div35/regions_p3/configs/N/look_config.json --inspect | tail -n 30
+cd /davinci-1/home/ldellamea/SBI_coarse && conda activate sbi_env && python3 hpc/pipeline/projects/linddup/first_look/submit_look.py --config /davinci-1/home/ldellamea/runs/dup15div35/regions_p3/configs/N/linddupn.json --eval-config hpc/pipeline/projects/dup15div35/dup15div35_rec_eval.json --look-config /davinci-1/home/ldellamea/runs/dup15div35/regions_p3/configs/N/look_config.json --samples-only --dry-run | tail -n 3
 ```
 
 D10's submit is the last line without `--dry-run`. The posterior checks' configuration is written after D7 (it names the wells that have rows).
