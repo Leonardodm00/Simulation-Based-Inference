@@ -37,6 +37,9 @@ Checks
                             sent along; the node's are then refused; a folder that is no job
     test_t91g_units         a unit sent half done and finished there replaces the one here; one that
                             changed here meanwhile is kept, and named
+    test_t91g_again         loaded while it runs, then again: the record equals an uninterrupted
+                            run's; what a run here changed between the two is kept, and named; an
+                            older record is replaced; without the project's copy of the job
     test_t91h_progress      counts and fraction from hand-written task files; the table
     test_t91i_cluster       config/cluster.json: each refusal; cluster_from_pipeline
     test_t91j_check         the stage `check`: a missing package named (numpy too), the extractor's
@@ -687,13 +690,90 @@ def test_t91f_stopped():
 
 
 # ------------------------------------------------------------------ T91g
+def test_t91g_again():
+    """The project keeps its copy of the job; the cluster's is another."""
+    prj, there = well_project("t91g_again")
+    with TP.cheap():
+        PO.run(prj, WELL, "node", CC)
+        nid, ref = WELL_ID(prj), TS.copy_of(prj, "t91g_again_ref")
+        for s in ("sample", "structure"):
+            PO.run(ref, WELL, s, CC)
+        job = J.write(prj, "posteriors", [WELL], ["sample", "structure"], CC)
+        name = os.path.basename(job["folder"])
+        folder = shutil.copytree(job["folder"], os.path.join(there, "jobs", name))
+        inner = P.open(os.path.join(folder, "project"))
+        units = PO._under_checks(inner, nid, "sample", CC, PO._units)
+        rel = [os.path.relpath(units.file(u), inner.folder) for u in range(3)]
+        calls, n = PS.sampler_calls(10, CC[PO.K_WARMUP], CC[PO.K_KEEP]), [0]
+
+        def cancel():
+            n[0] += 1
+            return n[0] > n[1]
+
+        def stop(project, unit, share):
+            n[:] = [0, share * calls]
+            refused(lambda: PO.run_part(project, nid, "sample", unit, 3, CC, cancel=cancel),
+                    "Cancelled")
+        # during the run: one group done, the second half done, the third not begun
+        PO.run_part(inner, nid, "sample", 0, 3, CC)
+        stop(inner, 1, 0.7)
+        got = J.load(prj, folder)
+        assert (got["loaded"], got["parts"], got["kept"], got["problems"]) == ([], 2, [], []), got
+        ledger = os.path.join(job["folder"], "loaded.json")
+        with open(ledger, "rb") as fh:
+            raw = fh.read()
+        assert max(raw) < 128 and json.loads(raw)["files"] == {
+            r: R.digest_file(os.path.join(inner.folder, r)) for r in rel[:2]}
+        gone = TS.copy_of(prj, "t91g_again_gone")
+        shutil.rmtree(os.path.join(gone.folder, "jobs", name))
+        local = TS.copy_of(prj, "t91g_again_local")
+        # the cluster ends; loaded again: the uninterrupted run's record
+        for k in (1, 2):
+            PO.run_part(inner, nid, "sample", k, 3, CC)
+        PO.merge(inner, nid, "sample", CC, route="hpc")
+        PO.run(inner, nid, "structure", CC, route="hpc")
+        got = J.load(prj, folder)
+        assert (got["parts"], got["kept"], got["refused"]) == (2, [], []), got
+        assert {q["step"] for q in got["loaded"]} == {"sample", "structure"}
+        equal_records(ref, prj, nid, ["sample", "structure"])
+        assert {v["state"] for k, v in PO.states(prj, nid, CC).items()
+                if k in ("sample", "structure")} == {"done"}
+        # the half-done group went on here between the two loads: kept, and named
+        stop(local, 1, 0.25)
+        mine = R.digest_file(os.path.join(local.folder, rel[1]))
+        assert mine != json.loads(raw)["files"][rel[1]]
+        got = J.load(local, folder)
+        assert (got["parts"], got["kept"]) == (1, [rel[1]]), got
+        assert R.digest_file(os.path.join(local.folder, rel[1])) == mine
+        # a record loaded, then computed again here: kept too, at every later load
+        time.sleep(1.1)                         # the records' times are in whole seconds
+        PO.run(prj, nid, "structure", CC)
+        mine = R.digest(prj, "posteriors", nid, "structure")
+        for _again in range(2):
+            got = J.load(prj, folder)
+            assert got["kept"] == ["results/nodes/%s/structure.json" % nid[5:]], got
+            assert R.digest(prj, "posteriors", nid, "structure") == mine
+        # a record older than the job is what it was asked to compute again: replaced
+        old = TS.copy_of(ref, "t91g_again_old")
+        assert R.read_record(old, "posteriors", nid, "sample")["route"] == "local"
+        got = J.load(old, folder)
+        assert len(got["loaded"]) == 2 and all(q["replaced"] for q in got["loaded"]), got
+        assert all(J.is_part(r) for r in got["kept"]), "its own units are kept, no record is"
+        assert R.read_record(old, "posteriors", nid, "sample")["route"] == "hpc"
+        # without the project's copy of the job: what is here is the user's, and it is said
+        got = J.load(gone, folder)
+        assert (got["parts"], got["kept"]) == (1, [rel[1]]), got
+        assert [q["line"] for q in got["problems"]] == ["jobs/%s is not there" % name]
+        assert not os.path.exists(os.path.join(gone.folder, "jobs", name))
+
+
 def test_t91g_units():
     prj, there = well_project("t91g_units")
     calls, n = PS.sampler_calls(10, CC[PO.K_WARMUP], CC[PO.K_KEEP]), [0]
 
     def cancel():
         n[0] += 1
-        return n[0] > 0.8 * calls               # past a checkpoint of the first group, not its end
+        return n[0] > 0.7 * calls               # past a checkpoint of the first group, not its end
     with TP.cheap():
         PO.run(prj, WELL, "node", CC)
         nid = WELL_ID(prj)
@@ -714,7 +794,7 @@ def test_t91g_units():
         got = J.load(as_sent, folder)
         assert (got["parts"], got["kept"]) == (0, []), "equal files are neither copied nor named"
         # gone on here meanwhile, not finished: kept, and named
-        n[0] = int(0.5 * calls)                 # 0.3 of the calls more: another checkpoint
+        n[0] = int(0.45 * calls)                # 0.25 of the calls more: another checkpoint
         refused(lambda: PO.run_part(changed, nid, "sample", 0, 3, CC, cancel=cancel), "Cancelled")
         mine = R.digest_file(os.path.join(changed.folder, rel))
         assert mine != J.read_plan(folder)["given"][rel]
