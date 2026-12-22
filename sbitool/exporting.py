@@ -97,6 +97,12 @@ PNG_HEAD = 24                   # signature, the IHDR chunk's length and name, w
 NAME = "Export set"
 NAME_SUMMARY = "Summary"
 NAME_NOTHING = "Nothing to save"
+CONFIGURATION_NOTE = (
+    "configuration: the values in force when this was saved, those never set taken from the "
+    "model's file (draws per window, seed) or from the tool's defaults; a span's end of null is "
+    "the recording's end. configuration_set: the values that were set, which is all that "
+    "config/sbitool.json holds (the file is copied as it is, and is absent when nothing was set). "
+    "What a result was computed with is in its own entry of records.")
 LINE_NOT_RUN = "not computed yet"
 LINE_DAMAGED = "the file is damaged"
 LINE_OTHER_BATCH = "it also holds recordings of other batches"
@@ -889,11 +895,15 @@ class _Plan(object):
         self.found = _Found(project, s, wanted)
         self.tree = _Tree(project, s, self.show, self.found)
         self.problems += self.found.problems + self.tree.problems()
-        self.configuration = None
+        self.configuration = self.configuration_set = None
         if s["with_config"]:
             try:
-                self.configuration = toolconfig.read(project)
-            except toolconfig.ConfigRefused as exc:
+                # in force: a value never set follows the model's file where it has one (n_post,
+                # seed), else the table. only=(): the file is not held to that model's ranges,
+                # which are Posteriors' to refuse when it runs
+                self.configuration = toolconfig.read(project, posteriors.context(project), only=())
+                self.configuration_set = toolconfig.stored(project)
+            except Refusal as exc:
                 self.problems += [p for p in exc.problems or [exc.as_problem()]
                                   if p not in self.problems]
         if self.tree.empty and not self.problems:
@@ -1110,6 +1120,8 @@ def _manifest(project, s, q, files, figures_missing, notes):
         if r is not None and r["record"]["summary"]["mixed"] is False:
             notes = notes + ["%s: its draws are not usable yet: %s"
                              % (n["subject"], "; ".join(r["record"]["summary"]["reasons"]))]
+    if q.configuration is not None:
+        notes = notes + [CONFIGURATION_NOTE]
     d = {"schema": EXPORT_SCHEMA, "set": {k: s[k] for k in SET_KEYS if k != "destination"},
          "show": q.show, "project": project.name, "created_utc": q.utc,
          "software": results.software(), "files": sorted(files, key=lambda f: f["path"]),
@@ -1117,7 +1129,8 @@ def _manifest(project, s, q, files, figures_missing, notes):
                              digest=r["record"]["digest"], state=r["state"], reasons=r["reasons"])
                      for k, r in found.records.items()},
          "figures_missing": figures_missing, "missing": found.missing, "stale": found.stale,
-         "left_out": found.left_out, "configuration": q.configuration, "notes": notes}
+         "left_out": found.left_out, "configuration": q.configuration,
+         "configuration_set": q.configuration_set, "notes": notes}
     return (json.dumps(d, sort_keys=True, indent=1, ensure_ascii=True, allow_nan=False)
             + "\n").encode("ascii")
 
