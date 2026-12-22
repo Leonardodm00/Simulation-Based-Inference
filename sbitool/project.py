@@ -806,13 +806,19 @@ class Project(object):
                                      "deletes nothing.", key="label")
             moves.append((d, dst))
         done = []
+        levels = False      # config/hierarchy.json rewritten (a user level naming the label)
         try:
             for a, b in moves:
                 os.rename(a, b)
                 done.append((a, b))
+            if kind == "recordings":
+                from sbitool import nodes       # here: nodes imports this module
+                levels = nodes.rename_label(self, old, new)
             data["data"][kind][i]["label"] = new
             self._save(data, T)
         except BaseException:
+            if levels:
+                nodes.rename_label(self, new, old)
             for a, b in reversed(done):
                 os.rename(b, a)
             raise
