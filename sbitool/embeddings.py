@@ -282,11 +282,12 @@ def _check_sizes(perplexity, k, points):
     if not perplexity < points:
         raise EmbeddingsRefused("Perplexity too large", "%d for %d points" % (perplexity, points),
                                 "t-SNE needs a perplexity below the number of points.",
-                                key=K_PERPLEXITY)
+                                key=K_PERPLEXITY,
+                                values={"perplexity": perplexity, "points": points})
     if not k < points / 2:
         raise EmbeddingsRefused("Too many neighbours", "%d for %d points" % (k, points),
                                 "The trustworthiness needs fewer neighbours than half the "
-                                "points.", key=K_TRUST)
+                                "points.", key=K_TRUST, values={"k": k, "points": points})
 
 
 # ------------------------------------------------------------------ step `load`
@@ -761,12 +762,15 @@ def problems(project, subject, params=None):
         out.append(problem("Small null for the level", "fewer than 5 null values beyond the level",
                            "The p-value of a window near the level rests on few simulated "
                            "windows: use more of them, or a higher level.", key=K_N_NULL,
-                           severity="advise"))
+                           severity="advise", values={"n_null": n_null, "alpha": cfg[K_ALPHA],
+                                                      "min_beyond": MIN_BEYOND}))
     if cfg[K_DRAWS] * (1 - cfg[K_LEVEL]) < MIN_BEYOND - _COUNT_EPS:
         out.append(problem("Few draws for the threshold",
                            "fewer than 5 draws beyond the family-wise level",
                            "The map's thresholds rest on few null draws: use more draws, or a "
-                           "lower level.", key=K_DRAWS, severity="advise"))
+                           "lower level.", key=K_DRAWS, severity="advise",
+                           values={"draws": cfg[K_DRAWS], "level": cfg[K_LEVEL],
+                                   "min_beyond": MIN_BEYOND}))
     if b is not None:
         for key, theirs in model_values(b.manifest).items():
             ours, theirs = cfg[key], toolconfig.normalise(key, theirs)

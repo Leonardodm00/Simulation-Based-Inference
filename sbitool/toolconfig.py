@@ -142,13 +142,14 @@ KEYS = (
     _r("processing.extraction.preprocessing.bandpass_filter", "raw_bandpass_hz", "choice",
        "300-3000", options=["off", "300-3000", "300-5000"],
        exists="schema.PREPROCESSING_PARAMS['bandpass_filter'] (freq_min, freq_max)"),
-    _r("processing.extraction.preprocessing.bandpass_filter.filter_order", None, "int", 2,
-       [1, 8], 1, exists="schema.PREPROCESSING_PARAMS['bandpass_filter'] filter_order (Q21)"),
+    _r("processing.extraction.preprocessing.bandpass_filter.filter_order", "raw_filter_order",
+       "int", 2, [1, 8], 1, exists="schema.PREPROCESSING_PARAMS['bandpass_filter'] filter_order (Q21)"),
     _r("processing.extraction.preprocessing.common_reference.operator", "raw_reference",
        "choice", "median", options=["none", "median", "average"],
        exists="schema.PREPROCESSING_OPERATORS"),
-    _r("processing.extraction.preprocessing.common_reference.by", None, "choice", "probe_row",
-       options=list(schema.PREPROCESSING_BY), exists="schema.PREPROCESSING_BY (Q21)"),
+    _r("processing.extraction.preprocessing.common_reference.by", "raw_reference_by",
+       "choice", "probe_row", options=list(schema.PREPROCESSING_BY),
+       exists="schema.PREPROCESSING_BY (Q21)"),
     _r("processing.extraction.detection.detect_threshold", "detect_threshold", "float", 5.0,
        [2, 15], 0.5, options=_o([4, 5, 6, 8]), unit="\u00d7 noise",
        exists="schema.DETECTION_DEFAULT"),
@@ -208,8 +209,8 @@ KEYS = (
        exists="sklearn PCA n_components"),
     _r("dynamics.pca.variance_fraction", "frac", "float", 0.8, [0.5, 0.99], 0.01,
        options=_o([0.7, 0.8, 0.9]), display=_PCT),
-    _r("dynamics.network_bursts.min_fraction", None, "float", 0.05, [0.01, 0.5], 0.01,
-       display=_PCT, exists="the frame's constant BURST_SHARE (dyn_data.py)"),
+    _r("dynamics.network_bursts.min_fraction", "burst_min_fraction", "float", 0.05,
+       [0.01, 0.5], 0.01, display=_PCT, exists="the frame's constant BURST_SHARE (dyn_data.py)"),
     # ---- diagnostics (13 frame keys)
     _r("diagnostics.heldout.set", "split", "choice", "test", options=["test", "calibration"]),
     _r("diagnostics.draws.per_observation", "draws", "int", 100, [50, 100], 50, step_only=True,
@@ -245,19 +246,20 @@ KEYS = (
        unit="draws", context="bundle_sample", exists="schema.SAMPLE_KEYS; ev_config.py"),
     _r("inference.seed", "seed", "int", 4242, [0, 99999], 1, context="bundle_sample",
        exists="schema.SAMPLE_KEYS (sample.seed)"),
-    _r("inference.node.exclude_flagged", None, "bool", True),
-    _r("inference.node.candidates_per_window", None, "int", 20, [1, 200], 1, unit="draws"),
-    _r("inference.node.chains", None, "int", 10, [4, 200], 1, unit="chains"),
-    _r("inference.node.warmup", None, "int", 300, [25, 5000], 25, step_only=True,
+    _r("inference.node.exclude_flagged", "node_exclude_flagged", "bool", True),
+    _r("inference.node.candidates_per_window", "node_candidates", "int", 20, [1, 200], 1,
+       unit="draws"),
+    _r("inference.node.chains", "node_chains", "int", 10, [4, 200], 1, unit="chains"),
+    _r("inference.node.warmup", "node_warmup", "int", 300, [25, 5000], 25, step_only=True,
        unit="iterations"),
     # 400 kept draws a chain: over 16 seeds on a 14-parameter product target (block 84), 10
     # chains x 200 gave a largest R-hat below 1.01 in only 0.56 of the runs of a well-mixed
     # chain, and of exact independent draws, by Monte Carlo noise alone; 400 and above in all
-    _r("inference.node.draws_per_chain", None, "int", 400, [50, 20000], 25, step_only=True,
-       unit="draws"),
+    _r("inference.node.draws_per_chain", "node_draws", "int", 400, [50, 20000], 25,
+       step_only=True, unit="draws"),
     # the slice sampler in whitened coordinates (poststruct.sample_group, whiten): an option,
     # off until the user decides the default (D-309)
-    _r("inference.node.whiten", None, "bool", False),
+    _r("inference.node.whiten", "node_whiten", "bool", False),
     _r("inference.summaries.bins", "bins", "int", 25, [10, 60], 1),
     # point, n_draws and grid: not the frame's values (D-305)
     _r("inference.conditional.point", "cond_point", "choice", "best", options=["best", "draw"]),
@@ -887,8 +889,8 @@ def params_for_kit(section, context=None):
     the engine clips it there. A none_at
     key is sent with the kit value; context ranges and defaults resolved
     when the context is given (n_post's step M with the bundle's sample).
-    `id` is the frame's param id, or the key for a row the frames do not
-    declare yet."""
+    `id` is the frame's param id (of nine rows the id its frame is to declare,
+    block 96b), or the key for a row that has none."""
     ctx = _check_context(context)
     d = defaults(section, context=ctx)
     out = []

@@ -334,7 +334,8 @@ def _compute_windows(ctx):
         if a >= T_rec:
             raise PosteriorsRefused("The span starts after the recording's end", "start %g s, the "
                                     "recording lasts %g s" % (a, T_rec), "Start the span earlier: "
-                                    "nothing of this recording lies in it.", key=K_START)
+                                    "nothing of this recording lies in it.", key=K_START,
+                                    values={"start_s": a, "T_rec_s": T_rec})
         s.windows(a, e)                 # the session's own checks of the span
         x, ids = windows.cut(tr["x"], W, fs)
     except (session.SessionError, windows.WindowsError) as exc:
@@ -345,7 +346,9 @@ def _compute_windows(ctx):
     if not keep.any():
         raise PosteriorsRefused("No whole window in the span", "a window is %g s long%s"
                                 % (window_s, ", the recording lasts %g s" % T_rec if clipped
-                                   else ""), "Widen the span, or use a longer recording.", key=K_START)
+                                   else ""), "Widen the span, or use a longer recording.", key=K_START,
+                                values={"start_s": a, "end_s": e, "window_s": window_s,
+                                        "T_rec_s": T_rec})
     arrays = {"x": x[keep], "trace": np.asarray(tr["x"], dtype=np.float32)}
     arrays.update((k, ids[k][keep]) for k in session.WINDOW_KEYS)
     summary = {"rec": ctx.subject, "n": int(keep.sum()), "n_sub": len(subs),
@@ -490,7 +493,7 @@ def _used_windows(project, node, exclude_flagged):
     if not rows:
         raise PosteriorsRefused("No window left in the node", "all %d windows are flagged by the "
                                 "gate" % n_windows, "Include flagged windows, or choose another "
-                                "node.", key=K_FLAGGED)
+                                "node.", key=K_FLAGGED, values={"windows": n_windows})
 
     def of(name):
         return np.stack([recs[s][name][i] for s, i in rows])
@@ -792,6 +795,7 @@ class _CcorrUnits(_Units):
         summary = _titled(self.info, N=self.n, G=self.cfg[K_GRID], S=s["S"],
                           unresolved_share=avg["unresolved_share"], ess=s["ess_min"],
                           grid_needed=_grid_needed(narrow, r, self.cfg[K_GRID]),
+                          narrow_min=CO.NARROW_MIN,
                           mixed=s["mixed"], reasons=s["reasons"])
         return {"Rc": avg["R"], "se": avg["se"], "n_resolved": avg["n_resolved"],
                 "condition": self.index, "r": r, "narrow": narrow}, summary, ()
@@ -887,6 +891,7 @@ def _compute_cond(ctx):
                            n_unresolved=int((~CO.resolved(d["narrow_two"])).sum()),
                            n_unresolved_one=int((~CO.resolved(d["narrow_one"])).sum()),
                            n_pairs=len(d["narrow_two"]), grid_needed=_grid_needed(every, None, G),
+                           narrow_min=CO.NARROW_MIN,
                            **more), ()
 
 
@@ -1135,8 +1140,8 @@ def problems(project, subject, params=None):
         rec = R.read_record(project, LAYOUT_ID, subject, step)
         return None if rec is None else rec["summary"]
 
-    def advise(name, line, what, key=None, severity="advise"):
-        out.append(problem(name, line, what, key=key, severity=severity))
+    def advise(name, line, what, key=None, severity="advise", values=None):
+        out.append(problem(name, line, what, key=key, severity=severity, values=values))
 
     if node is None:
         if b.manifest.get("extraction") is None:
@@ -1151,7 +1156,8 @@ def problems(project, subject, params=None):
         if g is not None and g["verdict"] == "above":
             advise("Many windows are flagged", "%d of %d windows" % (g["n_flagged"], g["n"]),
                    "More than a calibrated gate flags by chance: the recording may differ from the "
-                   "simulations, and its posteriors may not be trusted.")
+                   "simulations, and its posteriors may not be trusted.",
+                   values={"flagged": g["n_flagged"], "n": g["n"]})
         return out
     try:
         _group_calls(b, cfg)
@@ -1164,15 +1170,18 @@ def problems(project, subject, params=None):
         if not s["mixed"]:
             advise("The draws cannot be used yet", s["reasons"][0], "Draw more per chain, or run "
                    "it on the cluster. Chains that agree would still not exclude a mode that none "
-                   "of them started near.", K_KEEP)
+                   "of them started near.", K_KEEP,
+                   values={"draws_per_chain": cfg[K_KEEP]})
         if s["draw_beats_best"]:
             advise("A draw is better than the best vector", "%.1f nats above it"
                    % (s["J_max_draw"] - s["J_best"]), "The best vector is the best of the "
-                   "windows' candidates only: use more candidates per window.", K_CANDIDATES)
+                   "windows' candidates only: use more candidates per window.", K_CANDIDATES,
+                   values={"above_nats": s["J_max_draw"] - s["J_best"],
+                           "candidates": cfg[K_CANDIDATES]})
         if cfg[K_N] > s["S"]:
             advise(CO.NAME_DRAWS, "%d conditioning draws of %d" % (cfg[K_N], s["S"]),
                    "Each draw is used once: ask for fewer, or draw more from the posterior "
-                   "first.", K_N, "refuse")
+                   "first.", K_N, "refuse", {"N": cfg[K_N], "S": s["S"]})
     for step, line in (("cond", lambda q: (q["n_unresolved"] > 0, "%d of %d pairs"
                                            % (q["n_unresolved"], q["n_pairs"]))),
                        ("ccorr", lambda q: (q["unresolved_share"] > 0, "%.3g %% of the "
@@ -1182,7 +1191,8 @@ def problems(project, subject, params=None):
             advise("The grid is too coarse", "%s: %s not resolved" % (_step(step).name, line(q)[1]),
                    "The posterior is narrower than the grid's steps there%s."
                    % ("" if q["grid_needed"] is None else ": a grid of at least about %d points is "
-                      "needed" % q["grid_needed"]), K_GRID)
+                      "needed" % q["grid_needed"]), K_GRID,
+                   values={"grid": q["G"], "grid_needed": q["grid_needed"]})
     return out
 
 

@@ -1,9 +1,9 @@
 /* host.test.mjs -- the host (web/host/kit_host.js) and the arrays' cache on a stand-in server, without a browser
- * (specs/SPEC.md block 96, T96c to T96h, T96j's calls). Run: node host.test.mjs. One PASS or FAIL line per check.
+ * (specs/SPEC.md block 96, T96c to T96h, T96j's calls; block 96b, H-a to H-i). Run: node host.test.mjs. One PASS or FAIL line per check.
  * Pure ASCII, LF only. */
 
 import assert from 'node:assert/strict';
-import { createKitHost, createStillHost, newStore, progressOf, kitProblem, recordingColours, kitProject, visiblePanels, SEND_AFTER_MS } from '../host/kit_host.js';
+import { createKitHost, createStillHost, newStore, progressOf, kitProblem, recordingColours, kitProject, visiblePanels, SEND_AFTER_MS, LIVE_AFTER_MS, BUSY_AGAIN_MS, PICTURE } from '../host/kit_host.js';
 import { ArrayCache, readRecord, typed } from '../host/records.js';
 import { problemOf } from '../api.js';
 
@@ -57,7 +57,7 @@ const layoutOf = function () { return { id: 't', name: 'T', params: [{ id: 'leve
   steps: [{ id: 'a', name: 'First', needs: [], params: ['level'], compute: function () { throw new Error('computed here'); } }, { id: 'b', name: 'Second', needs: ['a'], params: [] }],
   panels: [{ id: 'p', step: 'a' }, { id: 'q', step: 'b' }], presets: [{ id: 'one', slots: { s1: 'p' } }, { id: 'two', min: 1, slots: { s1: 'q' } }], problems: function () { return [{ id: 'Level:t.level', severity: 'refuse', fixes: [{ label: 'Use 0.5' }] }, { id: 'mine', severity: 'refuse' }]; }, job: function () {} }; };
 async function open(W, adapt) {
-  const patches = [], notices = [], kit = { patch: function (o) { patches.push(o); }, state: function () { return { params: W.kitParams || {} }; } };
+  const patches = [], notices = [], kit = { patch: function (o) { patches.push(o); }, state: function () { return Object.assign({ params: W.kitParams || {} }, W.S); } };
   const h = await createKitHost({ api: W.api, layout: 't', adapt: Object.assign({}, ADAPT, adapt), store: W.store || newStore(W.api), names: { t: 'The layout', o: 'Other' }, pick: W.pick, notice: function (t) { notices.push(t); } });
   const L = h.layout(layoutOf(), kit);
   await tick();
@@ -85,7 +85,10 @@ await check('problems', function () {
   assert.deepEqual(kitProblem({ severity: 'advise', name: 'N', line: 'l', what: 'w', key: 't.level' }, { 't.level': 'level' }), { id: 'N:t.level', severity: 'advice', name: 'N', line: 'l', what: 'w', why: '', fixes: [], cause: 'level' });
   assert.equal(kitProblem({ severity: 'report', name: 'N', line: 'l', what: 'w', key: null }, {}).severity, 'advice');
   assert.ok(!('cause' in kitProblem({ severity: 'refuse', name: 'N', line: 'l', what: 'w', key: 'no.row' }, {})));
-  return 'refuse, advise and report; a key without a row links nothing';
+  assert.deepEqual(kitProblem({ severity: 'refuse', name: 'N', line: '2 of 9', what: 'w', key: null, values: { made: 2, wanted: 9 } }, {}).values, { made: 2, wanted: 9 });
+  assert.deepEqual(problemOf({ status: 400, error: 'l', problem: { name: 'N', line: '2 of 9', what: 'w', key: 'k', values: { made: 2 } } }), { name: 'N', line: '2 of 9', what: 'w', key: 'k', values: { made: 2 } });
+  assert.ok(!('values' in problemOf({ status: 400, error: 'l', problem: { name: 'N', line: 'l', what: 'w', key: null } })));
+  return 'refuse, advise and report; a key without a row links nothing; the numbers of a line are kept';
 });
 await check('colours and project', function () {
   const K = { palettes: { x: { roles: { recording: { culture_01: 1, culture_02: 2 } } } } };
@@ -254,6 +257,160 @@ await check('settings, another recording, leaving the page', async function () {
   o.h.setParam('level', 0.9); o.h.dispose(); await W.store.saving; assert.deepEqual([W.stored['t.level'], W.off], [0.9, true]);
   const again = await open(W); assert.deepEqual([again.h.initial().subj, again.h.initial().time], ['b/r2', { 'b/r1': [1, 2] }]);
   return 'kept for the next page; a value not yet sent is sent when the page is left';
+});
+// ---------------------------------------------------------------- block 96b
+const REST = LIVE_AFTER_MS + 120;       // a look, the pause, an answer
+await check('H-a a record among the data, through the cache', async function () {
+  const W = world(), ref = function (n) { return { __array_ref__: true, name: n, dtype: '<f8', shape: [2], bytes: 16, digest: 'dz' }; };
+  let read = 0; W.api.array = async function (r, of) { read++; assert.deepEqual(of, { layout: 'u', subject: 'b/r1', step: 'z' }); return Float64Array.of(3, 4); };
+  W.answers['u.read'] = function () { return rec('z', {}, { digest: 'dz', arrays: { x: ref('x'), y: ref('y') } }); }; W.answers['t.meta'] = function () { return 7; };
+  const seen = [], A = { extra: [['t', 'meta', {}], { record: ['u', 'z'], arrays: ['x'] }, { record: ['u', 'z'], subject: function () { return null; } }, ['t', 'meta', function () { return null; }]],
+    data: function (p, extra) { seen.push(extra); return { z: extra[1] }; } };
+  W.store = newStore(W.api); await open(W, A); await open(W, A);
+  assert.deepEqual([seen[0][0], Array.from(seen[0][1].arrays.x), Object.keys(seen[0][1].waiting), seen[0][2], seen[0][3]], [7, [3, 4], ['y'], null, null]);
+  assert.deepEqual([read, named(W, 'u.read'), named(W, 't.meta').length], [1, [{ subject: 'b/r1', step: 'z' }, { subject: 'b/r1', step: 'z' }], 2]);
+  W.answers['u.read'] = function () { return null; }; const o = await open(W, A); assert.equal(o.h.data.z, null);
+  return 'only the arrays named; asked for once; null without a record or a subject';
+});
+await check('H-b live data: asked again after a rest, the outdated answer dropped', async function () {
+  const W = world({ S: { time: { a: 0, b: 1 } } }), hold = {}; let n = 0;
+  W.answers['t.over'] = function (a) { return { b: a.b, n: ++n }; };
+  const o = await open(W, { live: { over: { engine: 't', method: 'over', args: function (c) { return c.S.time.b > 8 ? null : { b: c.S.time.b }; }, on: function (c) { return c.values['t.level']; } },
+    held: { engine: 't', method: 'over', panels: ['q'], args: function () { return { b: 'q' }; } } } }), D = o.h.data;
+  assert.deepEqual([D.over, D.host.live.over.args], [null, null]);
+  await sleep(REST); assert.deepEqual([D.over, D.host.live.over], [{ b: 1, n: 1 }, { args: { b: 1 }, waiting: false, frac: 0, note: '', problem: null }]);
+  for (const b of [2, 3, 4]) { W.S = { time: { b: b } }; o.h.changed('time', {}); await sleep(80); }                     // a drag: one question
+  assert.deepEqual([D.over.b, D.host.live.over.waiting, D.host.live.over.args], [1, true, { b: 1 }]);
+  await sleep(REST); assert.deepEqual([D.over, named(W, 't.over').length], [{ b: 4, n: 2 }, 2]);
+  for (let i = 0; i < 5; i++) o.h.state('a', 'b/r1');                                                                          // drawings ask nothing
+  await sleep(REST); assert.equal(named(W, 't.over').length, 2);
+  // the answer to the older question comes last
+  W.wait['t.over'] = hold.a = deferred(); W.S = { time: { b: 5 } }; o.h.state('a'); await sleep(REST);
+  delete W.wait['t.over']; W.S = { time: { b: 6 } }; o.h.state('a'); await sleep(REST); assert.equal(D.over.b, 6);
+  hold.a.ok(); await tick(); assert.equal(D.over.b, 6);
+  o.h.setParam('level', 0.9).catch(function () {}); await sleep(SEND_AFTER_MS + REST + 60);                                    // the same arguments, another configuration
+  assert.deepEqual([D.over.b, named(W, 't.over').at(-1), named(W, 't.over').length], [6, { b: 6 }, 5]);
+  W.S = { time: { b: 9 } }; o.h.state('a'); await sleep(REST); assert.deepEqual([D.over, D.host.live.over.args], [null, null]);  // nothing to ask
+  assert.ok(!named(W, 't.over').some(function (a) { return a.b === 'q'; }));
+  o.h.changed('view', { arr: 'one', slots: { s1: 'q' } }); await sleep(REST); assert.equal(D.held.b, 'q');                      // its panel came
+  o.h.changed('subj', 'b/r2'); assert.equal(D.held, null); await sleep(REST + 40); assert.equal(D.held.b, 'q'); o.h.dispose();
+  return 'one question for a drag; by the arguments, by what else it depends on, by its panel';
+});
+await check('H-b a job of the lane "show"; Processing busy; a refusal', async function () {
+  const W = world({ S: { b: 1 } }), o = await open(W, { live: { v: { engine: 't', method: 'view', job: true, args: function (c) { return { b: c.S.b }; } } } }), D = o.h.data, L = function () { return D.host.live.v; };
+  await sleep(REST); let job = W.last; assert.deepEqual(named(W, 'start t.view'), [{ b: 1 }]);
+  W.jobs[job].on({ state: 'running', progress: { stage: 'envelope', stage_index: 1, n_stages: 1, done: 1, total: 4, remaining_s: null } });
+  assert.deepEqual([L().waiting, L().frac, L().note], [true, 0.25, 'envelope: 1 of 4']);
+  W.jobs[job].ok({ state: 'done', result: { is: 1 } }); await tick(); assert.deepEqual([D.v, L().args, L().waiting], [{ is: 1 }, { b: 1 }, false]);
+  W.S = { b: 2 }; o.h.state('a'); await sleep(REST); job = W.last; W.S = { b: 3 }; o.h.state('a'); await sleep(REST);              // passed over while it waits: cancelled
+  assert.deepEqual(named(W, 'cancel'), [job]); W.jobs[job].ok({ state: 'done', result: { is: 2 } }); await tick(); assert.deepEqual(D.v, { is: 1 });
+  W.jobs[W.last].ok({ state: 'done', result: { is: 3 } }); await tick(); assert.deepEqual(D.v, { is: 3 });
+  W.active = [{ job: '50', lane: 'run', state: 'running', engine: 't', method: 'run', about: { layout: 't', step: 'a' } }];
+  W.refuse = refusal('A run is in progress', 'The layout, First', null, 409, { busy: true }); W.S = { b: 4 }; o.h.state('a'); await sleep(REST);
+  assert.deepEqual([D.v, L().args, L().problem.name, L().waiting], [{ is: 3 }, { b: 3 }, 'A run is in progress', false]);          // the last picture, and why
+  const asked = named(W, 'start t.view').length; await sleep(REST); assert.equal(named(W, 'start t.view').length, asked);
+  delete W.refuse; W.active = []; W.jobs['50'].ok({ state: 'done' }); await sleep(REST + 40);                                       // asked again when it has ended
+  assert.deepEqual(named(W, 'start t.view').at(-1), { b: 4 }); W.jobs[W.last].ok({ state: 'done', result: { is: 4 } }); await tick(); assert.deepEqual([D.v, L().problem], [{ is: 4 }, null]);
+  W.S = { b: 5 }; o.h.state('a'); await sleep(REST); W.jobs[W.last].ok({ state: 'failed', error: 'x', problem: { name: 'Raw view', line: 'no such stage', what: 'w', key: null } }); await tick();
+  assert.deepEqual([D.v, L().args, L().problem.line], [null, null, 'no such stage']); assert.deepEqual(o.h.errors, []);
+  const count = W.calls.length; o.h.dispose(); await sleep(REST); assert.equal(W.calls.length, count);
+  return 'its progress; one passed over cancelled; busy keeps the last answer, another refusal does not';
+});
+await check('H-b behind a view: "busy" that is no run is waited for', async function () {
+  const W = world({ S: { b: 1 }, problems: [] }), busy = function () { throw refusal('A run is in progress', 'Processing, view', null, 409, { busy: true }); }; let held = true;
+  W.active = [{ job: '8', lane: 'show', state: 'running', engine: 't', method: 'view' }];
+  W.answers['t.meta'] = W.answers['t.comp'] = function () { return held ? busy() : { ok: 1 }; }; W.answers['t.problems'] = function () { return held ? busy() : [{ severity: 'refuse', name: 'New', line: 'l', what: 'w', key: null }]; };
+  const o = await open(W, { extra: [['t', 'meta', {}]], data: function (p, e) { return { meta: e[0] }; }, live: { c: { engine: 't', method: 'comp', args: function () { return {}; } } } }), D = o.h.data;
+  await o.h._readData(); await o.h._refresh(); await sleep(REST);
+  assert.deepEqual([D.meta, D.c, D.host.live.c.waiting, D.host.live.c.problem, o.L.problems({}).length], [null, null, true, null, 0]);
+  held = false; W.active = []; await sleep(2 * BUSY_AGAIN_MS + 60);
+  assert.deepEqual([D.meta, D.c, D.host.live.c.waiting, o.L.problems({})[0].name], [{ ok: 1 }, { ok: 1 }, false, 'New']); o.h.dispose();
+  return 'never told as a run; the problems, the data and what is live come when the view is read';
+});
+await check('H-b a size is the one a panel was drawn at', async function () {
+  const W = world({ S: {} }); W.answers['t.over'] = function (a) { return a; };
+  const layout = layoutOf(), had = []; layout.panels[0].draw = function (ctx, box, S) { had.push([box.w, S]); return [1]; };
+  const h = await createKitHost({ api: W.api, layout: 't', store: newStore(W.api), names: {}, adapt: Object.assign({}, ADAPT, { live: { over: { engine: 't', method: 'over', args: function (c) { const z = c.size('p'); return z && { w: z.w }; } } } }) });
+  const L = h.layout(layout, { patch: function () {}, state: function () { return { params: {} }; } });
+  await sleep(REST); assert.equal(named(W, 't.over').length, 0);
+  assert.deepEqual(L.panels[0].draw(null, { x: 0, y: 0, w: 700, h: 90 }, 's'), [1]); assert.deepEqual(had, [[700, 's']]);
+  await sleep(REST); assert.deepEqual(h.data.over, { w: 700 }); h.dispose();
+  return 'asked once it is known';
+});
+await check('H-c live data before a picture; H-g its arrays; H-i a node', async function () {
+  const W = world(), R = function (n) { return { __array_ref__: true, name: n, dtype: '<f8', shape: [1], bytes: 8, digest: 'da' }; }, got = [];
+  W.records.a = rec('a', {}, { arrays: { x: R('x'), big: R('big') } }); W.records.b = rec('b', {}); W.api.array = async function (r) { got.push(r.name); return Float64Array.of(1); };
+  W.answers['t.over'] = function (a) { return a; };
+  const adapt = Object.assign({}, ADAPT, { arrays: { a: function (p) { return p.indexOf('p') >= 0 ? ['x'] : []; } }, subject: function (c) { const node = c.subj.indexOf('node:') === 0; return c.step === null ? { subject: null, node: node ? c.subj : null } : (c.step === 'b') === node ? { subject: c.subj, node: null } : null; },
+    live: { over: { engine: 't', method: 'over', panels: ['p'], args: function (c) { return { w: c.size('p').w, b: c.S.time.b }; } }, bad: { engine: 't', method: 'none', panels: ['q'], args: function () { return {}; } } } });
+  const make = async function (subject, panels) { const h = await createStillHost({ api: W.api, layout: 't', adapt: adapt, store: newStore(W.api), names: {}, subject: subject, steps: ['a', 'b'], digests: {}, panels: panels });
+    h.layout(layoutOf(), { patch: function () { throw new Error('drawn'); }, state: function () { return { params: {}, time: { b: 60 } }; } }); return h; };
+  let h = await make('b/r1', ['p']); assert.deepEqual([got, h.lacking, Object.keys(h.drawnFrom), h.data.over], [['x'], [], ['t:a'], null]);
+  await h.settle('p'); assert.deepEqual(h.data.over, { w: PICTURE.w, b: 60 }); await h.settle('p'); assert.equal(named(W, 't.over').length, 1);
+  W.answers['t.none'] = function () { throw refusal('Raw view', 'not this one'); }; await assert.rejects(h.settle('q'), { line: 'not this one' });
+  got.length = 0; await make('b/r1', ['q']); assert.deepEqual(got, []);
+  W.calls.length = 0; h = await make('node:well:b/r1', ['q']);
+  assert.deepEqual([named(W, 't.read'), Object.keys(h.drawnFrom), Object.keys(h.initial().results)], [[{ subject: 'node:well:b/r1', step: 'b' }], ['t:b'], ['node:well:b/r1']]);
+  assert.equal(named(W, 'config.params')[0].node, 'node:well:b/r1');
+  delete W.records.b; h = await make('node:well:b/r1', ['q']); assert.deepEqual(h.lacking, [{ step: 'b', name: 'Second' }]);
+  return 'awaited once; a refusal stops the picture; a recording\u2019s steps not read for a node';
+});
+await check('H-d a second choice beside the recording', async function () {
+  const W = world({ states: { a: 'done', b: 'done' } }), by = {}; W.store = newStore(W.api);
+  W.answers['t.first'] = function (a) { if (a.level === 'gone') throw refusal('Node', 'no such level'); return a.level ? ['n1', 'n2'] : 'n0'; };
+  W.answers['t.read'] = function (a) { return a.subject === 'n2' && a.step === 'b' ? null : rec(a.step, {}, { digest: a.subject, summary: a.subject }); };
+  const A = { choice: { first: [['t', 'first', function (c) { return { subj: c.subj }; }], ['t', 'first', function (c) { return c.kept ? { level: c.kept.level } : null; }]], pick: function (c) { return c.kept || { node: c.answers[0] }; } },
+    subject: function (c) { return c.step === 'b' ? { subject: c.choice.node, node: c.choice.node } : { subject: c.subj, node: c.step ? null : c.choice.node }; }, result: function (s, r, a, R, c) { return [r.summary, c.choice.node]; } };
+  const o = await open(W, A), D = o.h.data, res = function (s) { return o.patches.filter(function (p) { return p.results && s in p.results['b/r1']; }).map(function (p) { return p.results['b/r1'][s]; }); };
+  await sleep(20); const first = W.calls.map(function (c) { return c[0]; });
+  assert.ok(first.lastIndexOf('t.first') < first.indexOf('config.params')); assert.deepEqual([named(W, 't.first'), D.host.choice, D.host.answers], [[{ subj: 'b/r1' }], { node: 'n0' }, ['n0', null]]);
+  assert.deepEqual([res('a'), res('b'), named(W, 'config.params')[0].node], [[['b/r1', 'n0']], [['n0', 'n0']], 'n0']);
+  W.calls.length = 0; o.patches.length = 0; await D.host.choose({ node: 'n1', level: 'l' });
+  assert.deepEqual([D.host.answers, res('b'), res('a'), o.h.state('b').state], [['n0', ['n1', 'n2']], [null, ['n1', 'n1']], [], 'done']);          // the recording's step stands
+  assert.deepEqual([named(W, 't.states').map(function (a) { return a.subject; }), named(W, 't.read')], [['b/r1', 'n1'], [{ subject: 'n1', step: 'b' }]]);
+  o.patches.length = 0; await D.host.choose({ node: 'n2', level: 'l' }); assert.deepEqual(res('b'), [null]);
+  await D.host.choose({ node: 'x', level: 'gone' }); assert.deepEqual([D.host.refused.line, D.host.choice.node], ['no such level', 'n2']);
+  // not under a run of this page: its result would be another node's
+  const c = o.run('b'); await tick(); await D.host.choose({ node: 'n1', level: 'l' }); assert.deepEqual([D.host.refused.name, D.host.choice.node], ['A run is in progress', 'n2']);
+  W.jobs[W.last].ok({ state: 'failed', error: 'x', problem: { name: 'N', line: 'l', what: 'w', key: null } }); await c.p.catch(function () {}); await tick();
+  // a run started while the choice changes is the new one's
+  const p = D.host.choose({ node: 'n1', level: 'l' }), q = o.run('b'); await p; await tick(); assert.equal(named(W, 'start t.run').at(-1).subject, 'n1'); W.jobs[W.last].ok({ state: 'done' }); assert.deepEqual(await q.p, ['n1', 'n1']);
+  // kept by recording, for the next page; one that is gone is let go
+  o.h.changed('subj', 'b/r2'); await sleep(30); assert.deepEqual(D.host.choice, { node: 'n0' }); o.h.changed('subj', 'b/r1'); await sleep(30); assert.equal(D.host.choice.node, 'n1'); o.h.dispose();
+  assert.equal((await open(W, A)).h.data.host.choice.node, 'n1');
+  W.store.choice.t['b/r1'] = { node: 'x', level: 'gone' }; assert.deepEqual((await open(W, A)).h.data.host.choice, { node: 'n0' });
+  return 'asked before subject(); only the node\u2019s steps read again; refused under a run';
+});
+await check('H-e actions, and more arguments of a job', async function () {
+  const W = world({ states: { a: 'not_run', b: 'not_run' }, S: { params: {} } }), asked = [];
+  W.pick = async function (q) { asked.push(q.title); return W.folder; };
+  const o = await open(W, { actions: { fill: { engine: 't', method: 'fill', step: 'a', args: function (c, g) { return { label: g.label, params: c.params() }; } }, load: { engine: 't', method: 'load', step: 'a', folder: { title: 'The samples', button: 'Load' }, args: function (c, g) { return { path: g.folder }; } },
+      cost: { engine: 't', method: 'cost', args: function (c) { return { subject: c.subject }; }, on: function (c) { return c.values; } } },
+    job: function (c, steps) { return steps.indexOf('a') >= 0 ? { heldout: { simulations: c.kept.bank } } : {}; } }), H = o.h.data.host;
+  let p = H.start('fill', { label: 's' }); await tick(); const id = W.last;
+  assert.deepEqual(named(W, 'start t.fill'), [{ label: 's', params: { 't.level': 0.5, 't.top': 0, 't.end': null, 't.quiet': 3 } }]);
+  W.jobs[id].on({ state: 'running', progress: { stage: 'sample', stage_index: 1, n_stages: 1, done: 1, total: 2, remaining_s: null } });
+  assert.deepEqual([H.actions.fill.running, H.actions.fill.frac, H.actions.fill.note, o.L.problems({})[0].line], [true, 0.5, 'sample: 1 of 2', 'The layout, First']);
+  await H.start('fill', {}); assert.equal(named(W, 'start t.fill').length, 1); await H.stop('fill'); assert.deepEqual([named(W, 'cancel'), H.actions.fill.line], [[id], 'it stops at its next unit of work']);
+  W.jobs[id].ok({ state: 'cancelled' }); await p; assert.deepEqual([H.actions.fill.running, H.actions.fill.problem, H.actions.fill.line, o.L.problems({}).length], [false, null, '', 0]);
+  p = H.start('fill', { label: 's' }); await tick(); W.states.a = 'done'; W.records.a = rec('a', {}); W.jobs[W.last].ok({ state: 'done', result: {} }); await p;
+  assert.ok(o.patches.some(function (q) { return q.results && q.results['b/r1'].a; })); assert.equal(o.h.state('a').state, 'done');
+  p = H.start('fill', { label: 's' }); await tick(); W.jobs[W.last].ok({ state: 'failed', error: 'x', problem: { name: 'No bank', line: 'l', what: 'w', key: null } }); await p; assert.equal(H.actions.fill.problem.name, 'No bank');
+  W.folder = null; await H.start('load'); assert.deepEqual([asked, named(W, 'start t.load').length, H.actions.load.running], [['The samples'], 0, false]);
+  W.folder = '/s'; p = H.start('load'); await tick(); assert.deepEqual(named(W, 'start t.load'), [{ path: '/s' }]); W.jobs[W.last].ok({ state: 'done' }); await p;
+  // an answer that is no record: kept until what it depends on changes
+  p = H.start('cost'); await tick(); W.jobs[W.last].ok({ state: 'done', result: { seconds: 9 } }); await p; await sleep(80); assert.deepEqual([H.actions.cost.value, H.actions.cost.args], [{ seconds: 9 }, { subject: 'b/r1' }]);
+  o.h.setParam('level', 0.9).catch(function () {}); await sleep(SEND_AFTER_MS + 120); assert.equal(H.actions.cost.value, null);
+  W.refuse = refusal('A run is in progress', 'x', null, 409, { busy: true }); await H.start('cost'); assert.equal(H.actions.cost.problem.name, 'A run is in progress'); delete W.refuse;
+  W.answers['jobs.write'] = function () { return { folder: '/j', text: '', problems: [] }; }; W.kitParams = {}; H.keep('bank', 'sims');
+  await o.h.writeJob(['a']); await o.h.writeJob(['b']); assert.deepEqual(named(W, 'jobs.write').map(function (a) { return a.heldout; }), [{ simulations: 'sims' }, undefined]); o.h.dispose();
+  return 'its progress, its Cancel, its record; a folder asked first; heldout';
+});
+await check('a layout\u2019s fixes read the numbers of the engine\u2019s line', async function () {
+  const W = world({ problems: [{ severity: 'refuse', name: 'Level', line: '2 of 9', what: 'w', key: 't.level', values: { made: 2 } }] }), o = await open(W), L = layoutOf();
+  L.problems = function (S, found) { return found.map(function (q) { return { id: q.id, fixes: [{ label: 'Use ' + q.values.made, patch: { level: q.values.made } }] }; }); };
+  o.h.layout(L, o.kit); assert.deepEqual(L.problems({})[0].fixes, [{ label: 'Use 2', patch: { level: 2 } }]);
+  return 'without reading the line';
 });
 console.error = real;
 process.exit(failed ? 1 : 0);

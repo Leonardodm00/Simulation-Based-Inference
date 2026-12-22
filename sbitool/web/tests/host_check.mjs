@@ -10,45 +10,16 @@
  * Pure ASCII, LF only. */
 
 import { readFileSync, writeFileSync, existsSync } from 'node:fs';
-import { createRequire } from 'node:module';
 import { join } from 'node:path';
+import { launch, observations, sleep, tour as T } from './page_drive.mjs';
 
 const cfg = JSON.parse(readFileSync(process.argv[2], 'utf8'));
-const obs = { console: [], requests: [], failed: [], shots: [], steps: {} };
-const sleep = function (ms) { return new Promise(function (r) { setTimeout(r, ms); }); };
-const req = createRequire(join(cfg.puppeteerDir, 'puppeteer-core', 'package.json'));
-const puppeteer = req('puppeteer-core');
-const SUBJ = 'batch1/rec_A';
-
-const T = function (t) { return '[data-tour="' + t + '"]'; };
-let page = null;
-const ev = function (f, ...a) { return page.evaluate(f, ...a); };
-async function until(f, what, ms, ...a) {
-  const end = Date.now() + (ms || 15000);
-  for (;;) {
-    let v = null;
-    try { v = await ev(f, ...a); } catch (e) { v = null; }
-    if (v) return v;
-    if (Date.now() > end) { await shot('timeout'); throw new Error('timed out waiting for ' + what); }
-    await sleep(40);
-  }
-}
-async function shot(name) { const p = join(cfg.outdir, name + '.png'); await page.screenshot({ path: p }); obs.shots.push(p); return p; }
-const text = function (sel) { return ev(function (s) { const e = document.querySelector(s); return e ? e.textContent.trim() : null; }, sel); };
-const click = async function (sel) { await page.waitForSelector(sel, { visible: true, timeout: 8000 }); await page.$eval(sel, function (e) { e.click(); }); };
-const states = function () { return ev(function (s) { const h = __app.shell.host(); const o = {}; h.steps.forEach(function (q) { const a = h.state(q.id, s); o[q.id] = a && a.state; }); return o; }, SUBJ); };
-const settled = function (want, what) { return until(function (s, w) { const h = __app.shell.host(); return !!h && Object.keys(w).every(function (k) { const a = h.state(k, s); return a && a.state === w[k]; }); }, what, 90000, SUBJ, want); };   // the first detection of a process compiles SpikeInterface's code
-const quiet = function () { return until(function (sel) { return !document.querySelector(sel); }, 'the page at rest', 20000, T('run-cancel')); };
+const obs = observations(), SUBJ = 'batch1/rec_A';
+let d = null, page = null, ev, until, shot, text, click, typeIn, row, openPage, ready, quiet;
+const states = function () { return d.states(SUBJ); };
+const settled = function (want, what) { return d.settled(want, what, SUBJ); };
 async function hold(n) { const end = Date.now() + 20000; while (!existsSync(join(cfg.hold, 'inside-' + n))) { if (Date.now() > end) throw new Error('detection ' + n + ' did not start'); await sleep(20); } }
 function go(n) { writeFileSync(join(cfg.hold, 'go-' + n), 'go\n'); }
-async function typeIn(sel, v) {
-  await page.waitForSelector(sel, { visible: true, timeout: 8000 });
-  await page.$eval(sel, function (e) { e.focus(); e.select(); });
-  await page.keyboard.type(String(v)); await page.keyboard.press('Enter');
-}
-const row = function (id) { return ev(function (i) { const r = document.getElementById('kt-par-' + i), e = r && r.querySelector('.kt-perr'), n = r && r.querySelector('.kt-num'); return r ? { value: n ? n.value : null, err: e ? e.textContent.trim() : null, focus: r.contains(document.activeElement) } : null; }, id); };
-const openPage = function (hash) { return ev(function (h) { location.hash = h; }, hash); };
-const ready = function () { return until(function () { return !!(window.__app && __app.shell && __app.shell.ready && __app.shell.host() && document.querySelector('.kt')); }, 'the page', 30000); };
 
 async function run() {
   const S = obs.steps;
@@ -152,6 +123,13 @@ async function run() {
     const h = __app.shell.host(), R = h.kit.state().results, hex = function (a) { return Array.from(new Uint8Array(a.buffer, a.byteOffset, a.byteLength)).map(function (b) { return b.toString(16).padStart(2, '0'); }).join(''); };
     return { traces: R.win.traces.map(hex), rate: R.rates.per, bursts: R.bursts.per, edges: Array.from(R.hist.per.rate.edges), waiting: Object.keys(h.records[s]).map(function (k) { return [k, Object.keys(h.records[s][k].waiting)]; }), cached: h.store.cache.bytes };
   }, SUBJ);
+  // what depends on the page's state, and another layout's way to a record (96b): asked again for the new span
+  await d.live('view', { t1: 4 });
+  const seen = function () {
+    const D = __app.shell.host().data, v = D.view, q = D.host.live.view, r = D.detRecord, hex = function (a) { return Array.from(new Uint8Array(a.buffer, a.byteOffset, a.byteLength)).map(function (b) { return b.toString(16).padStart(2, '0'); }).join(''); };
+    return { args: q.args, problem: q.problem, waiting: q.waiting, size: __app.shell.host().sizes.raster || null, min: v && hex(v.min), shape: v && v.min.shape, unit: v && v.unit,
+      compliance: D.compliance, det: r && { digest: r.digest, samples: r.arrays.samples.length, waiting: Object.keys(r.waiting) } }; };
+  S.live = { first: await ev(seen) };
   await shot('done');
   for (const p of ['activity', 'summaries']) { await click(T('preset-' + p)); await sleep(500); await shot('done_' + p); }
   await click(T('preset-overview'));
@@ -166,12 +144,17 @@ async function run() {
   await hold(2);
   await click(T('run-cancel'));
   await until(function (s) { return !!document.querySelector(s); }, 'the line after Cancel', 8000, T('cancel-line'));
+  await ev(function () { __app.shell.host().kit.setTime(1, 3); });       // Processing runs: refused, the last answer stays
+  await until(function () { const q = __app.shell.host().data.host.live.view; return !q.waiting && !!q.problem; }, 'the live data refused', 8000);
+  S.live.busy = await ev(seen);
   S.cancelled = { line: await text(T('cancel-line')), det: (await states()).det };
   await shot('cancelled');
   go(2);
   await until(function (s) { return !document.querySelector(s); }, 'the line gone', 15000, T('cancel-line'));
   await settled({ det: 'stale' }, 'the detection as it was');
   S.cancelled.after = await states();
+  await d.live('view', { t0: 1, t1: 3 });
+  S.live.after = await ev(seen);
   await click(T('params-raster'));
   await typeIn('#kt-par-detect_threshold .kt-num', 5);
   await settled({ det: 'done', win: 'done', hist: 'done' }, 'done again with the old value');
@@ -276,23 +259,17 @@ async function run() {
   S.key = await ev(function () { return document.querySelector('.closed, [data-tour="app-line"]').textContent; });
 }
 
-let browser = null, code = 0;
+let code = 0;
 try {
-  browser = await puppeteer.launch({ executablePath: cfg.chrome, headless: true, userDataDir: cfg.userDataDir,
-    args: ['--no-sandbox', '--disable-gpu', '--disable-dev-shm-usage', '--font-render-hinting=none', '--no-first-run', '--disable-background-networking', '--disable-component-update', '--disable-sync',
-      '--no-proxy-server', '--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE 127.0.0.1'] });   // nothing leaves this machine
-  page = (await browser.pages())[0] || await browser.newPage();
-  await page.setViewport({ width: 1440, height: 900, deviceScaleFactor: 1 });
-  page.on('console', function (m) { obs.console.push({ type: m.type(), text: m.text(), url: (m.location() || {}).url || '' }); });
-  page.on('pageerror', function (e) { obs.console.push({ type: 'pageerror', text: String(e && e.stack || e), url: '' }); });
-  page.on('request', function (r) { obs.requests.push({ url: r.url(), method: r.method(), epoch: r.headers()['x-sbitool-project'] || null }); });
+  d = await launch(cfg, obs);
+  page = d.page; ev = d.ev; until = d.until; shot = d.shot; text = d.text; click = d.click; typeIn = d.typeIn; row = d.row; openPage = d.go; ready = d.ready; quiet = d.quiet;
   await run();
 } catch (err) {
   obs.error = String(err && err.stack || err);
   code = 1;
 } finally {
   try { obs.appErrors = await ev(function () { return __app.errors.slice(); }); } catch (e) { obs.appErrors = null; }
-  if (browser) { try { await browser.close(); } catch (e) { obs.closeError = String(e); } }
+  if (d) await d.end();
   writeFileSync(cfg.out, JSON.stringify(obs, null, 1));
 }
 process.exit(code);

@@ -555,7 +555,8 @@ def _check_draws(S, info):
         what = "Choose at most the stored number."
     else:
         return
-    raise DiagnosticsRefused("Draws per observation", line, what, key=K_DRAWS)
+    raise DiagnosticsRefused("Draws per observation", line, what, key=K_DRAWS,
+                             values={"draws": S, "M": info["M"], "n_post": info["n_post"]})
 
 
 def _check_replicate(S, info):
@@ -568,7 +569,8 @@ def _check_replicate(S, info):
     if S <= info["p"]:
         raise DiagnosticsRefused(
             "Too few draws", "%d draws for %d parameters" % (S, info["p"]),
-            "The covariance of a posterior needs more draws than parameters.", key=K_DRAWS)
+            "The covariance of a posterior needs more draws than parameters.", key=K_DRAWS,
+            values={"draws": S, "p": info["p"], "M": info["M"], "n_post": info["n_post"]})
 
 
 def _calibration(ctx):
@@ -648,7 +650,9 @@ def _sbc(ctx):
     Arrays: ranks (N, p) int64, diff (p, 101) = F_k(u) - u on DIFF_GRID, counts
     (p, B) int64, lo and hi (B,) in counts. Summary `per`, one entry per
     parameter: D, out, fam, shape (None when neither out nor fam), verdict (the
-    pipeline's own text, by its own KS test)."""
+    pipeline's own text, by its own KS test). `bin_prob` (B values): prob_b, the
+    probability of each bin under uniform ranks, so that N prob_b is the count
+    expected."""
     from scipy.stats import binom, kstest
     A, info, sel, S, cols = _with_draws(ctx)
     P = _pipeline()
@@ -675,6 +679,7 @@ def _sbc(ctx):
               "lo": binom.ppf(a, N, prob), "hi": binom.ppf(1.0 - a, N, prob)}
     summary = {"rec": None, "per": per, "eps": eps, "eps_family": eps_family, "level": level,
                "family_level": family, "bins": B, "N": N, "S": S,
+               "bin_prob": [float(v) for v in prob],
                "n_out": sum(q["out"] for q in per), "n_family": sum(q["fam"] for q in per)}
     return arrays, summary, ()
 
@@ -751,18 +756,19 @@ def _contraction(ctx):
 
 
 def _classes(A, info, sel):
-    """((N,) int64 classes, how): the bank's `cls` when it takes at least two
-    values on the calibration rows, else the thirds [0, 1/3), [1/3, 2/3),
+    """((N,) int64 classes, how, k): the bank's `cls` when it takes at least two
+    values on the calibration rows (k None), else the thirds [0, 1/3), [1/3, 2/3),
     [2/3, 1) of the true value of the parameter with the largest contraction
-    (over every stored draw, so that the classes do not depend on S)."""
+    (over every stored draw, so that the classes do not depend on S), k its index
+    from 0, the summaries' `class_parameter`."""
     cls = A["cls"][sel]
     if np.unique(cls).size >= 2:
-        return cls.astype(np.int64), "the bank's classes"
+        return cls.astype(np.int64), "the bank's classes", None
     theta = A["theta"][sel]
     c = _pipeline().ND.posterior_contraction(theta, A["draws"][sel]).contraction
     k = int(np.nanargmax(c))
     third = np.minimum(N_THIRDS - 1, np.floor(theta[:, k] * N_THIRDS)).astype(np.int64)
-    return third, "thirds of %s" % info["names"][k]
+    return third, "thirds of %s" % info["names"][k], k
 
 
 def _local_at(hpd, z_cal, z_eval, n_neighbors, band_level):
@@ -774,7 +780,8 @@ def _local_at(hpd, z_cal, z_eval, n_neighbors, band_level):
     if k < LOCAL_K_MIN:
         raise DiagnosticsRefused(
             "Too few neighbours", "%d held-out simulations around a point" % k,
-            "The local check needs at least %d." % LOCAL_K_MIN, key=K_LOCAL_K)
+            "The local check needs at least %d." % LOCAL_K_MIN, key=K_LOCAL_K,
+            values={"k": k, "min": LOCAL_K_MIN, "N": N})
     r = _pipeline().NL.local_coverage_test(hpd, z_cal, z_eval, n_null=LOCAL_N_NULL,
                                            n_neighbors=k, seed=SEED)
     tail = (1.0 - band_level) / 2.0 / r.alpha_grid.size
@@ -844,11 +851,11 @@ def _local(ctx):
 
     Arrays: alpha_grid (11,), curves (C_l, 11), lo, hi (11,), p_value (C_l,),
     picks (C_l,) int64, indices into the N calibration rows. Summary: inside
-    per pick, classes, class_from, k, N, level, member, experimental."""
+    per pick, classes, class_from, class_parameter (`_classes`), k, N, level, member, experimental."""
     A, info, sel = _calibration(ctx)
     hpd = ctx.need(LAYOUT_ID, "coverage")["arrays"]["hpd"]
     z = A["z"][MEMBER, sel]
-    cls, how = _classes(A, info, sel)
+    cls, how, class_k = _classes(A, info, sel)
     values = np.unique(cls)
     picks = []
     for c in values:
@@ -860,7 +867,7 @@ def _local(ctx):
     arrays["picks"] = picks
     summary = dict((k, r[k]) for k in ("k", "N", "level", "n_null", "member", "experimental"))
     summary.update(rec=None, inside=[bool(v) for v in r["inside"]], class_from=how,
-                   classes=[int(c) for c in values])
+                   class_parameter=class_k, classes=[int(c) for c in values])
     return arrays, summary, ()
 
 
@@ -913,11 +920,11 @@ def _embedding(ctx):
 
     Arrays: scores (N, 3), 0 on a component that does not exist, cls (N,).
     Summary: held (3) the shares of variance, ari, silhouette, classes,
-    class_from."""
+    class_from, class_parameter (`_classes`)."""
     from sklearn.decomposition import PCA
     A, info, sel = _calibration(ctx)
     z = A["z"][MEMBER, sel].astype(np.float64)
-    cls, how = _classes(A, info, sel)
+    cls, how, class_k = _classes(A, info, sel)
     q = min(N_COMPONENTS, *z.shape)
     pca = PCA(n_components=q, svd_solver="full").fit(z)
     top = np.argmax(np.abs(pca.components_), axis=1)
@@ -931,7 +938,7 @@ def _embedding(ctx):
     return ({"scores": scores, "cls": cls},
             {"rec": None, "held": _nums(held), "ari": cs["ari"], "silhouette": cs["silhouette"],
              "classes": [int(c) for c in np.unique(cls)], "class_from": how,
-             "N": int(sel.size), "member": MEMBER + 1}, ())
+             "class_parameter": class_k, "N": int(sel.size), "member": MEMBER + 1}, ())
 
 
 def _info(ctx):
@@ -1149,11 +1156,13 @@ def problems(project, subject=None, params=None):
         out.append(problem("Few observations per bin", "about %d per rank bin" % round(N / B),
                            "With %d bins the %d held-out networks leave few in each: the "
                            "histogram shows noise. The curve beside it does not depend on the "
-                           "bins." % (B, N), key=K_SBC_BINS, severity="advise"))
+                           "bins." % (B, N), key=K_SBC_BINS, severity="advise",
+                           values={"bins": B, "N": N, "rows_per_bin": ROWS_PER_BIN}))
     if k > N / float(LOCAL_SHARE):
         out.append(problem("A wide neighbourhood", "%d of %d observations per local estimate"
                            % (k, N), "A neighbourhood of more than a quarter of the held-out set "
-                           "is no longer local.", key=K_LOCAL_K, severity="advise"))
+                           "is no longer local.", key=K_LOCAL_K, severity="advise",
+                           values={"k": k, "N": N, "share": LOCAL_SHARE}))
     return out
 
 

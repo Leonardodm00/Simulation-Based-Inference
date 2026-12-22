@@ -71,8 +71,10 @@ PAGES = {"processing": ("proc/Processing.dc.html", "processing/proc_layout.js"),
          "diagnostics": ("diag/Diagnostics.dc.html", "diagnostics/diag_layout.js"),
          "posteriors": ("post/Posteriors.dc.html", "posteriors/post_layout.js"),
          "embeddings": ("emb/Embeddings.dc.html", "embeddings/emb_layout.js")}
-# The rows the frames do not have, or the fields that differ on purpose, each with its
-# decision. "row": True = a row with no frame param; "fields": the fields not compared.
+# The rows the frames may not have yet, or the fields that differ on purpose, each with its
+# decision. "row": True = a row whose frame does not declare its param until its page block
+# (98, 99, 101) has added it under the row's id; from then on it is compared as any other.
+# "fields": the fields not compared.
 DEPARTURES = {
     "processing.extraction.preprocessing.bandpass_filter.filter_order":
         {"row": True, "fields": (), "decision": "D-280 Q21 (filter order 2)"},
@@ -675,14 +677,15 @@ def test_t81i_node_rows():
     """The table of SPEC "Blocks 84, 85, 89, section 0", 0.2 (b), field by field."""
     # key: (param_id, kind, default, range, step, step_only, options, unit)
     want = {
-        "inference.node.exclude_flagged": (None, "bool", True, None, None, False, None, ""),
+        "inference.node.exclude_flagged": ("node_exclude_flagged", "bool", True, None, None, False, None, ""),
         "inference.node.candidates_per_window":
-            (None, "int", 20, [1, 200], 1, False, None, "draws"),
-        "inference.node.chains": (None, "int", 10, [4, 200], 1, False, None, "chains"),
-        "inference.node.warmup": (None, "int", 300, [25, 5000], 25, True, None, "iterations"),
+            ("node_candidates", "int", 20, [1, 200], 1, False, None, "draws"),
+        "inference.node.chains": ("node_chains", "int", 10, [4, 200], 1, False, None, "chains"),
+        "inference.node.warmup":
+            ("node_warmup", "int", 300, [25, 5000], 25, True, None, "iterations"),
         "inference.node.draws_per_chain":
-            (None, "int", 400, [50, 20000], 25, True, None, "draws"),
-        "inference.node.whiten": (None, "bool", False, None, None, False, None, ""),
+            ("node_draws", "int", 400, [50, 20000], 25, True, None, "draws"),
+        "inference.node.whiten": ("node_whiten", "bool", False, None, None, False, None, ""),
         "inference.conditional.point":
             ("cond_point", "choice", "best", None, None, False, ["best", "draw"], ""),
         "inference.conditional.n_draws":
@@ -983,7 +986,6 @@ def test_t81g_contract():
                     diffs.append("%s.%s: table %r, frame %r" % (r["key"], f, mine[f], theirs[f]))
     for r in T.KEYS:
         if r["key"] in seen:
-            assert not DEPARTURES.get(r["key"], {}).get("row"), r["key"]
             continue
         dep = DEPARTURES.get(r["key"])
         if not dep or not dep.get("row"):
@@ -994,7 +996,12 @@ def test_t81g_contract():
     assert not diffs and not stale, "params: %s\nbuilt pages that do not inline the " \
         "repository's layout: %s" % ("\n".join(diffs) or "all agree", stale or "none")
     n = sum(len(fr["params"]) for fr in F.values())
-    assert n == 64 and len(seen) == 64, (n, len(seen))
+    lacking = {r["key"] for r in T.KEYS} - seen
+    later = {k for k, d in DEPARTURES.items() if d["row"]}
+    assert n == len(seen) and lacking <= later and len(T.KEYS) == 73 and len(later) == 9, lacking
+    # every row has an id, and no two of a layout the same one (block 96b, E-a)
+    ids = [(r["layout"], r["param_id"]) for r in T.KEYS]
+    assert None not in {i for _l, i in ids} and len(set(ids)) == 73
 
 
 CHECKS = [(n, f) for n, f in sorted(globals().items())

@@ -462,7 +462,7 @@ def test_t87f_refusals():
                              (21, None, after), (21, 25, after),
                              (19.5, 25, "0.5 s of the recording"),
                              (5, 5.5, "0.5 s of the recording"),
-                             (10, 5, after)):       # end before start: the frame's line
+                             (10, 5, "the span ends before it starts")):    # P99-1
         par = {"span__start_s": start}
         if end is not None:
             par.update(span__to_end=False, span__end_s=end)
@@ -526,6 +526,9 @@ def test_t87g_problems():
             "dynamics.pca.n_components")
     short = ("refuse", "Span too short", "0.5 s of the recording", "dynamics.span.start_s")
     assert told() == [more] and told(pca__n_components=2) == []
+    q = DE.problems(prj, SUBJ, {"dynamics.rates.smoothing_s": 0.01})       # ruling P98-2
+    assert [p["values"] for p in q] == [{"components": 3, "electrodes": 2},
+                                        {"smoothing_s": 0.01, "bin_s": 0.02}], q
     assert told(electrodes=[1, 2, 3]) == []
     assert told(electrodes=[4, 99], span__start_s=19.5, rates__smoothing_s=0.01) \
         == [few, short, narrow]

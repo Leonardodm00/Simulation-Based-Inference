@@ -17,6 +17,10 @@ here and nowhere else, each change asserted to be made exactly once:
     Main.dc.html, and the files of names.json -> #/, #/<id>
     the fonts' link, the support script       -> removed (web/fonts/, the shell)
     pages/src/<layout>/adapt.js               -> added as the page's adapter
+    pages/src/<layout>/tours.json             -> the page's tours, when it exists,
+                                   in place of the frame's
+    prep/prep_core.js (Processing)            -> left out: the page's traces are the
+                                   server's (specs/SPEC.md 98.3)
 
 KIT_HOST is a name of the page's scope (web/runtime.js `mount`, web/host/
 kit_host.js). The frames are read, never written: a file that is changed on
@@ -49,12 +53,12 @@ FRAMES = os.path.join(REPO, "docs", "tool", "prototype", "frames")
 sys.path.insert(0, os.path.join(FRAMES, "shared", "kit"))
 import kit_build  # noqa: E402
 
-# title; files: the scripts the frame's generator inlines, in its order; tours: its tours; all
+# title; files: the scripts the frame's generator inlines, in its order (Processing's without
+# prep/prep_core.js, the generated recordings); tours: its tours; all
 # relative to frames/ (gen_proc.py, gen_dyn.py, gen_diag.py, gen_post.py, gen_emb.py)
 Page = namedtuple("Page", "title files tours")
 LAYOUTS = {
-    "processing": Page("Processing", ("prep/prep_core.js", "processing/proc_core.js",
-                                      "processing/proc_layout.js"),
+    "processing": Page("Processing", ("processing/proc_core.js", "processing/proc_layout.js"),
                        "processing/processing.tours.json"),
     "dynamics": Page("Neuronal dynamics", ("dynamics/dyn_layout.js",),
                      "dynamics/dynamics.tours.json"),
@@ -136,6 +140,13 @@ def adapter(layout):
     return os.path.join(HERE, layout, "adapt.js")
 
 
+def tours_of(layout):
+    """The path of the page's tours: pages/src/<layout>/tours.json when it is there, else the
+    frame's own."""
+    own = os.path.join(HERE, layout, "tours.json")
+    return own if os.path.isfile(own) else os.path.join(FRAMES, LAYOUTS[layout].tours)
+
+
 def ready():
     """The layouts that have their adapter, and so a page."""
     return [k for k in LAYOUTS if os.path.isfile(adapter(k))]
@@ -148,7 +159,7 @@ def build(layout, adapt=None):
     if adapt is None and os.path.isfile(adapter(layout)):
         with open(adapter(layout), encoding="ascii") as f:
             adapt = f.read()
-    with open(os.path.join(FRAMES, p.tours), encoding="utf8") as f:
+    with open(tours_of(layout), encoding="utf8") as f:
         tours = json.load(f)
     return page(p.title, [os.path.join(FRAMES, x) for x in p.files], tours, adapt)
 

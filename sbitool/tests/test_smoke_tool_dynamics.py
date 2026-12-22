@@ -336,6 +336,13 @@ def test_t83e_refusals():
     # span
     _refused(DY.span, "Span too short", "0.5 s of the recording", 0.0, 0.5, False, 30.0)
     _refused(DY.span, "Span too short", "it lies after the recording's end (30.0 s)", 31.0, None, True, 30.0)
+    # an end before the start is said as such (ruling P99-1), unless the start is beyond the end
+    x = _refused(DY.span, "Span too short", "the span ends before it starts", 10.0, 5.0, False, 30.0)
+    assert x.values == {"start_s": 10.0, "end_s": 5.0, "T_rec_s": 30.0, "min_s": 1.0}, x.values
+    _refused(DY.span, "Span too short", "0.0 s of the recording", 10.0, 10.0, False, 30.0)
+    _refused(DY.span, "Span too short", "it lies after the recording's end (30.0 s)", 31.0, 5.0,
+             False, 30.0)
+    n += 3
     _refused(DY.span, "Invalid setting", None, -0.1, None, True, 30.0)
     _refused(DY.span, "Invalid setting", None, float("nan"), None, True, 30.0)
     _refused(DY.span, "Invalid setting", None, 0.0, float("inf"), False, 30.0)
