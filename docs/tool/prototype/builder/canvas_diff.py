@@ -1,5 +1,5 @@
-"""Compares the drawing's canvas of the published builder with the two looks (D-250 V19; D-234: the drawing must stay the
-previous one): the render runs cmp_pub, cmp_own, cmp_kit (and *_loaded) of render_v19.py store each canvas as a PNG data
+"""Compares the drawing's canvas of an earlier build of the builder with the frame (D-234: the drawing must stay the
+previous one): the render runs cmp_ref and cmp_new (and *_loaded, *_prob) of render_v19.py store each canvas as a PNG data
 URL; this decodes them and counts the pixels that differ, per size and state, and compares the drawing's free view.
 Usage: python3 canvas_diff.py [<work>]   (exit 1 when any pixel differs). ASCII only."""
 import base64
@@ -29,19 +29,18 @@ def runs(name):
 
 bad = 0
 for suf in ('', '_loaded', '_prob'):
-    P, O, K = runs('cmp_pub' + suf), runs('cmp_own' + suf), runs('cmp_kit' + suf)
+    P, N = runs('cmp_ref' + suf), runs('cmp_new' + suf)
     for key in sorted(P):
-        for nm, X in (('own', O), ('kit', K)):
-            a, b = P[key], X.get(key)
-            if isinstance(a, str):
-                same = a == b or json.loads(a)['scene'] == 'model'   # the model's framing does not read the free view (D-234)
-                print('%-9s %-22s %s free view %s' % (key[0], key[1], nm, 'equal' if same else 'DIFFERS: %s vs %s' % (a, b)))
-                bad += 0 if same else 1
-                continue
-            if b is None or a.shape != b.shape:
-                print('%-9s %-22s %s MISSING or other size' % (key[0], key[1], nm)); bad += 1; continue
-            d = int(np.any(a != b, axis=2).sum())
-            print('%-9s %-22s %s %dx%d px, differing %d' % (key[0], key[1], nm, a.shape[1], a.shape[0], d))
-            bad += 1 if d else 0
+        a, b = P[key], N.get(key)
+        if isinstance(a, str):
+            same = a == b or json.loads(a)['scene'] == 'model'   # the model's framing does not read the free view (D-234)
+            print('%-9s %-22s free view %s' % (key[0], key[1], 'equal' if same else 'DIFFERS: %s vs %s' % (a, b)))
+            bad += 0 if same else 1
+            continue
+        if b is None or a.shape != b.shape:
+            print('%-9s %-22s MISSING or other size' % (key[0], key[1])); bad += 1; continue
+        d = int(np.any(a != b, axis=2).sum())
+        print('%-9s %-22s %dx%d px, differing %d' % (key[0], key[1], a.shape[1], a.shape[0], d))
+        bad += 1 if d else 0
 print('ALL EQUAL' if not bad else 'DIFFERENCES: %d' % bad)
 sys.exit(1 if bad else 0)

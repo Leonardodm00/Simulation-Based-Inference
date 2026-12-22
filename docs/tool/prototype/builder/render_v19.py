@@ -1,11 +1,13 @@
-"""The render scenarios of the two looks (D-250 V19) for the render tool (render/README.md; the builder's copy, with WebGL:
-DC_GL=1). Usage: python3 render_v19.py [<work>]  (default $BUILDER_OUT or /home/claude/work/frames_d232/build2); writes
-<work>/scen/*.json:
-  cmp_<pub|own|kit>[_loaded]  the drawing's canvas (toDataURL) at rest, after "Show an instance" and with a loaded model,
-                              motion off, to compare the published builder with both looks pixel by pixel (canvas_diff.py)
-  lay_<own|kit>_<layer>       the four layers at three sizes: rest, the settings menu, the Layouts menu, the tutorials'
+"""The render scenarios of the model builder for the render tool (render/README.md; for the drawing itself, a copy of it with
+WebGL). Usage: python3 render_v19.py [<work> [<reference frame>]]  (default $BUILDER_OUT or
+/home/claude/work/frames_d232/build2); writes <work>/scen/*.json:
+  cmp_<new|ref>[_prob|_loaded]  the drawing's canvas (toDataURL) at rest, after "Show an instance", with a problem and with a
+                              loaded model, motion off, to compare the frame with an earlier build of it pixel by pixel
+                              (canvas_diff.py); the ref ones only when a reference frame is given
+  lay_<layer>                 the four layers at three sizes: rest, the settings menu, the Layouts menu, the tutorials'
                               list, explanations on, an advice and its row open, the instance; screenshots, audit, texts
-  tours_<own|kit>             every step of every tour at 1440x900, 1100x760 and 1750x1245: the highlight, the target, the
+  pal                         the four palettes
+  tours                       every step of every tour at 1440x900, 1100x760 and 1750x1245: the highlight, the target, the
                               coach card and scrollLeft measured (tour_measure.js of the kit), shots at the first steps
 ASCII only."""
 import json
@@ -13,8 +15,10 @@ import os
 import sys
 
 WORK = sys.argv[1] if len(sys.argv) > 1 else os.environ.get('BUILDER_OUT', '/home/claude/work/frames_d232/build2')
-PUB = '/home/claude/work/frames_d232/build/project/Builder.dc.html'   # the published builder (read only)
-FR = {'pub': PUB, 'own': WORK + '/project/Builder.dc.html', 'kit': WORK + '/project/Builder-Kit.dc.html'}
+FRAME = WORK + '/project/Builder.dc.html'
+FR = {'new': FRAME}
+if len(sys.argv) > 2:
+    FR['ref'] = os.path.abspath(sys.argv[2])   # an earlier build of the frame (read only)
 SIZES = ['1440x900', '1280x800', '1100x760']
 I = 'window.__dc.inst'
 CANVAS = "document.querySelector('canvas.mb-canvas').toDataURL('image/png')"
@@ -48,32 +52,31 @@ def main():
             S('hud', eval="JSON.stringify(document.querySelector('.mb-hud').getBoundingClientRect())")]})
         write('cmp_%s_loaded' % k, {'frame': f, 'sizes': SIZES, 'reducedMotion': True, 'props': {'layer': 'expert', 'palette': 'rose', 'purpose': 'loaded'}, 'steps': [
             S('loaded', wait=4000, eval=FREE), S('canvas_loaded', eval=CANVAS)]})
-    for look in ('own', 'kit'):
-        for L in ('guided', 'standard', 'expert', 'author'):
-            write('lay_%s_%s' % (look, L), {'frame': FR[look], 'sizes': SIZES, 'props': {'layer': L}, 'steps': [
-                S('rest', wait=3000, screenshot=True, audit=True, texts=True),
-                S('settings', click='tour:settings-open', screenshot=True, audit=True), {'key': 'Escape'},
-                S('layouts', click='tour:layouts-open', screenshot=True, audit=True), {'key': 'Escape'},
-                S('tutorials', click='tour:tutorials', screenshot=True, audit=True), {'key': 'Escape'},
-                S('explain', eval="%s._setSetting('explain',true)" % I, screenshot=True, audit=True, texts=True),
-                S('search_a2', eval="%s._tourDo().searchesCh()" % I, wait=1500),
-                S('advice', eval="%s._tourDo().marginCh()" % I, wait=1500),
-                S('problem_open', click='css:.kt-prh', screenshot=True, audit=True, texts=True),
-                S('instance', click='tour:show-instance', wait=3000, screenshot=True, audit=True, texts=True)]})
-        write('pal_%s' % look, {'frame': FR[look], 'sizes': SIZES, 'props': {'layer': 'standard'}, 'steps': [
-            S('pal_' + p, eval="%s._setSetting('palette','%s')" % (I, p), wait=1500, screenshot=True, audit=True) for p in ('forest', 'teal', 'rose', 'olive')]})
-        T = json.load(open(WORK + '/tours/builder.tours.json'))
-        steps = []
-        for t in T['tours']:
-            steps.append({'eval': "%s._tourStart('%s')" % (I, t['id'])})
-            for i, s in enumerate(t['steps']):
-                shot = i < 2
-                steps.append(S('measure-%s-%d' % (t['id'], i + 1), eval=MEASURE, screenshot=shot))
-                if s.get('expect'):
-                    steps.append({'click': 'css:.kt-coach [data-tour="tour-do"]', 'wait': 700})
-                    steps.append(S('measure-%s-%d-done' % (t['id'], i + 1), eval=MEASURE))
-                steps.append({'click': 'css:.kt-coach [data-tour="%s"]' % ('tour-end' if i == len(t['steps']) - 1 else 'tour-next')})
-        write('tours_' + look, {'frame': FR[look], 'sizes': ['1440x900', '1100x760', '1750x1245'], 'props': {'layer': 'expert'}, 'steps': steps})
+    for L in ('guided', 'standard', 'expert', 'author'):
+        write('lay_' + L, {'frame': FRAME, 'sizes': SIZES, 'props': {'layer': L}, 'steps': [
+            S('rest', wait=3000, screenshot=True, audit=True, texts=True),
+            S('settings', click='tour:settings-open', screenshot=True, audit=True), {'key': 'Escape'},
+            S('layouts', click='tour:layouts-open', screenshot=True, audit=True), {'key': 'Escape'},
+            S('tutorials', click='tour:tutorials', screenshot=True, audit=True), {'key': 'Escape'},
+            S('explain', eval="%s._setSetting('explain',true)" % I, screenshot=True, audit=True, texts=True),
+            S('search_a2', eval="%s._tourDo().searchesCh()" % I, wait=1500),
+            S('advice', eval="%s._tourDo().marginCh()" % I, wait=1500),
+            S('problem_open', click='css:.kt-prh', screenshot=True, audit=True, texts=True),
+            S('instance', click='tour:show-instance', wait=3000, screenshot=True, audit=True, texts=True)]})
+    write('pal', {'frame': FRAME, 'sizes': SIZES, 'props': {'layer': 'standard'}, 'steps': [
+        S('pal_' + p, eval="%s._setSetting('palette','%s')" % (I, p), wait=1500, screenshot=True, audit=True) for p in ('forest', 'teal', 'rose', 'olive')]})
+    T = json.load(open(WORK + '/tours/builder.tours.json'))
+    steps = []
+    for t in T['tours']:
+        steps.append({'eval': "%s._tourStart('%s')" % (I, t['id'])})
+        for i, s in enumerate(t['steps']):
+            shot = i < 2
+            steps.append(S('measure-%s-%d' % (t['id'], i + 1), eval=MEASURE, screenshot=shot))
+            if s.get('expect'):
+                steps.append({'click': 'css:.kt-coach [data-tour="tour-do"]', 'wait': 700})
+                steps.append(S('measure-%s-%d-done' % (t['id'], i + 1), eval=MEASURE))
+            steps.append({'click': 'css:.kt-coach [data-tour="%s"]' % ('tour-end' if i == len(t['steps']) - 1 else 'tour-next')})
+    write('tours', {'frame': FRAME, 'sizes': ['1440x900', '1100x760', '1750x1245'], 'props': {'layer': 'expert'}, 'steps': steps})
     print('written', WORK + '/scen')
 
 

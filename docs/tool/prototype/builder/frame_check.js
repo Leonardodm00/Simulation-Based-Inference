@@ -4,8 +4,7 @@
 global.window = global; require(process.env.THREE_BUNDLE || '/home/claude/work/builder/bundle/three-bundle.js');   // not in the repository (README)
 const fs = require('fs'), path = require('path');
 const WORK = process.env.BUILDER_OUT || '/home/claude/work/frames_d232/build', PROTO = path.resolve(__dirname, '..') + '/';
-const FRAME = process.env.FRAME || 'Builder';   // D-250 V19: Builder (own look) or Builder-Kit (kit look); the same checks for both
-const html = fs.readFileSync(WORK + '/project/' + FRAME + '.dc.html', 'utf8'), LOOK = /data-look="kit"/.test(html) ? 'kit' : 'own';
+const html = fs.readFileSync(WORK + '/project/Builder.dc.html', 'utf8');
 const KC = require(PROTO + 'frames/shared/kit/kit_check.js');   // its minimal DOM, for the kit's parts (they build plain DOM)
 const NAMES = JSON.parse(fs.readFileSync(PROTO + 'frames/shared/names.json', 'utf8'));
 const IDS = JSON.parse(fs.readFileSync(PROTO + 'frames/shared/explain_ids.json', 'utf8'));
@@ -78,8 +77,7 @@ function domPlus(doc) { const P = Object.getPrototypeOf(doc.body); if (P.insertB
 // the kit's parts mounted as the runtime mounts them: each slot's ref is called with its element (frame_parts.js)
 function partsDom(cc, W, H) { const doc = KC.fakeDom(W || 1440, H || 900); domPlus(doc); const root = doc.createElement('div'); root.className = 'mb kt-tokens pal-rose'; doc.body.appendChild(root);
   const vv = cc.renderVals(), mk = t => { const e = doc.createElement(t || 'div'); root.appendChild(e); return e; };
-  if (LOOK === 'kit') vv.setBar(mk());
-  else { const tb = mk('button'); tb.setAttribute('data-tour', 'tutorials'); tb.addEventListener('click', () => cc.renderVals().tourMenu()); vv.setTourBtn(tb); vv.setNav(mk('nav')); vv.setSet(mk()); }
+  vv.setBar(mk());
   const pr = mk(), pc = mk(); vv.setProbs(pr); vv.setProbCount(pc); vv.setRoot(root); cc.componentDidUpdate();
   return { doc, root, pr, pc, q: sel => root.querySelector(sel), tours: () => new Set(root.querySelectorAll('[data-tour^=""]').map(e => e.getAttribute('data-tour'))) }; }
 function V() { return c.renderVals(); }
@@ -95,17 +93,13 @@ need(v.pal === 'rose', 'default palette rose');
 need(typeof v.setCanvas === 'function' && c.renderVals().setCanvas === v.setCanvas, 'the canvas ref is one stable function');
 // ================================================================ V1 / U3: the settings menu is the kit's (kitSettingsMenu, inside kitTopbar)
 need(!/aria-label="Layer of use"|aria-label="Palette"|Pause motion|class="mb-dot"|id="settings-menu"|class="mb-mi"|mb-lyr/.test(markup), 'V1/U3: no settings menu, layer chips, palette dots or motion control of the page\'s own');
-if (LOOK === 'own') { const hdr = markup.slice(markup.indexOf('<header class="mb-top">'), markup.indexOf('</header>'));
-  need(/<nav class="glass mb-tools mb-nav" aria-label="Other windows" data-tour="links" ref="\{\{ setNav \}\}"><\/nav>\s*<div class="glass mb-set" data-tour="settings" ref="\{\{ setSet \}\}"><\/div>\s*$/.test(hdr), 'V19 own look: the tiles of the kit\'s Viewer, Layouts, layer and Settings at the right end of the bar'); }
-else need(/<div class="mb-kbar" ref="\{\{ setBar \}\}"><\/div>/.test(markup) && !/<header class="mb-top">/.test(markup), 'V19 kit look: the kit\'s top bar in its slot, no glass bar');
+need(/<div class="mb-kbar" ref="\{\{ setBar \}\}"><\/div>/.test(markup) && !/<header class="mb-top">/.test(markup), 'D-314: the kit\'s top bar in its slot, no bar of the page\'s own');
 need(v.layerName === 'Expert', 'V1: the layer named (Expert at first)');
 { const E = partsDom(c), gear = E.q('#settings-open'), lname = E.q('[data-tour="layer-name"]');
   need(!!gear && gear.getAttribute('data-tour') === 'settings-open' && /\bkt-gear\b/.test(gear.className) && gear.textContent === 'Settings', 'V1/U3: the gear "Settings" is the kit\'s');
   need(!!lname && lname.textContent === 'Expert', 'U3/A-11: the layer\'s label is its name alone: ' + (lname && lname.textContent));
-  if (LOOK === 'own') { const set = E.root.childNodes[2], nav = E.root.childNodes[1];
-    need(set.childNodes[0] === lname && set.childNodes[1] === gear && nav.childNodes.map(e => e.getAttribute('data-tour')).join() === 'link-viewer,layouts-open', 'V19 own look: Viewer and Layouts in the tile "links", the layer and Settings in the tile "settings"'); }
-  else { const hd = E.q('.kt-top'), ord = ['layout-name', 'model-name', 'top-project', 'link-viewer', 'layouts-open', 'mode', 'tutorials', 'layer-name', 'settings-open'].map(t => hd.childNodes.findIndex(e => e.getAttribute && e.getAttribute('data-tour') === t));
-    need(ord.every((x, i) => x >= 0 && (i === 0 || x > ord[i - 1])) && hd.querySelector('.kt-name').textContent === 'Model builder', 'V19 kit look: kitTopbar in its order, the page\'s mode and Tutorials after Layouts: ' + ord); }
+  { const hd = E.q('.kt-top'), ord = ['layout-name', 'model-name', 'top-project', 'link-viewer', 'layouts-open', 'mode', 'tutorials', 'layer-name', 'settings-open'].map(t => hd.childNodes.findIndex(e => e.getAttribute && e.getAttribute('data-tour') === t));
+    need(ord.every((x, i) => x >= 0 && (i === 0 || x > ord[i - 1])) && hd.querySelector('.kt-name').textContent === 'Model builder', 'D-314: kitTopbar in its order, the page\'s mode and Tutorials after Layouts: ' + ord); }
   const viewer = E.q('[data-tour="link-viewer"]');
   need(!!viewer && viewer.href === 'Main.dc.html' && viewer.textContent === 'Viewer', 'U6/A-09: a "Viewer" link back to the front page');
   E.q('#layouts-open').click(); const lm = E.q('#layouts-menu'), la = lm ? lm.querySelectorAll('a') : [];
@@ -131,7 +125,9 @@ need(v.layerName === 'Expert', 'V1: the layer named (Expert at first)');
   c._setSetting('layer', 'standard'); c.componentDidUpdate(); gear.click(); need(E.q('#settings-layer-standard .kt-mk').textContent === '\u2713' && E.q('[data-tour="layer-name"]').textContent === 'Standard', 'U3: a layer set elsewhere (a tour) is shown by the menu and the bar');
   E.doc.key('Escape'); c._setSetting('layer', 'expert'); c.componentDidUpdate(); c._partsOff(); }
 // ================================================================ V4: the two modes
-need(c._mode() === 'ranges' && v.modes.map(q => q.label).join() === 'Search ranges,Model', 'V4.1: one control, two modes; a set-up opens on the ranges');
+// the mode switch: the kit's segments in the bar (built once per component, by the first partsDom)
+const segsOf = cc => cc._P.header.querySelector('[data-tour="mode"]').querySelectorAll('.kt-seg'), pressed = cc => segsOf(cc).filter(b => b.getAttribute('aria-pressed') === 'true').map(b => b.textContent).join();
+need(c._mode() === 'ranges' && segsOf(c).map(b => b.textContent).join() === 'Search ranges,Model' && pressed(c) === 'Search ranges', 'V4.1: one control, two modes; a set-up opens on the ranges');
 v = V(); need(v.modeRanges && !v.modeModel && v.sections.length === 0 && Array.isArray(v.rgGroups), 'V4.1: in Search ranges no model values');
 need(/"purpose":\{"editor":"enum","options":\["setup","loaded"\],"default":"setup"\}/.test(html), 'prop purpose, default setup');
 // every searched number: ONE slider with two heads and two numbers; a held one: its value and "Search this"
@@ -185,11 +181,12 @@ need(c._mode() === 'model' && v.modeModel && !v.modeRanges && v.instOn && c._vie
        && within('lr', Math.pow(10, I.lr)) && D.cur.block_family.indexOf(I.fam) >= 0, 'V4.4: the instance lies inside the ranges ' + JSON.stringify([I.d, I.wm, I.E, I.K, I.hf, I.drop])); }
 const s1 = c.state.instSeed, i1 = JSON.stringify(c.state.inst); v.instAnother(); need(c.state.instSeed === s1 + 1 && JSON.stringify(c.state.inst) !== i1, 'V4.4: "Another" draws again');
 V().instBack(); v = V(); need(c._mode() === 'ranges' && v.modeRanges && !v.modeModel && c._view().scene === 'range', 'V4.4: back to the ranges');
-V().modes[1].pick(); need(c._mode() === 'model' && c._view().scene === 'model', 'V4.1: the mode control opens Model (an instance)'); V().modes[0].pick(); need(c._mode() === 'ranges', 'V4.1: and back');
+segsOf(c)[1].click(); c.renderVals(); c.componentDidUpdate(); need(c._mode() === 'model' && c._view().scene === 'model' && pressed(c) === 'Model', 'V4.1: the mode control opens Model (an instance)');
+segsOf(c)[0].click(); c.renderVals(); c.componentDidUpdate(); need(c._mode() === 'ranges' && pressed(c) === 'Search ranges', 'V4.1: and back');
 // a loaded model: Model only, read only
 { const cl0 = new Component({ purpose: 'loaded' }), vl = cl0.renderVals(); resolveAll(vl, 'loaded');
-  need(cl0._mode() === 'model' && vl.modes[0].dis && vl.loaded && !vl.instOn && vl.modelTitle === 'A loaded model', 'V4.5: a loaded model opens in Model, Search ranges disabled');
-  vl.modes[0].pick(); need(cl0._mode() === 'model', 'V4.5: the disabled mode does nothing');
+  partsDom(cl0); need(cl0._mode() === 'model' && segsOf(cl0)[0].disabled === true && pressed(cl0) === 'Model' && vl.loaded && !vl.instOn && vl.modelTitle === 'A loaded model', 'V4.5: a loaded model opens in Model, Search ranges disabled');
+  segsOf(cl0)[0].click(); cl0._pickMode('ranges'); need(cl0._mode() === 'model', 'V4.5: the disabled mode does nothing');
   need(LAST.inputs === 0 && LAST.evs.every(e => !/^(x\.|l\.|g3\.|pq\.|cq\.|gpSugg)/.test(e.h)), 'V4.5: read only: no field, no setter (' + LAST.evs.map(e => e.h).filter(h => /^(x\.|l\.|g3\.|pq\.|cq\.)/.test(h)).join() + ')');
   need(vl.sections.length === 5 && vl.sections.every(q => q.items.every(it => typeof it.value === 'string' && it.value.length > 0)), 'V4.5: the values as today, five groups');
   cl0._showInstance(); need(!cl0.state || !cl0.state.inst, 'V4.5: no instance of a loaded model'); }
@@ -490,8 +487,8 @@ const AXIS_IDS = S0.AXES.map(a => a.key);
 const RANGE_IDS = ['campaign', 'conditioner_hidden_layers', 'num_bins'].concat(AXIS_IDS);
 const DEEP_IDS = RANGE_IDS.concat(['shape_anchor_p', 'shape_anchor_d_theta', 'shape_anchor_embedding_dim', 'n_initial_points', 'gp_rounds', 'trials_per_round',
   'stem_width', 'group_width', 'groupnorm', 'kernels_strides', 'strict_semihard', 'sep_warmup_frac', 'one_minus_beta2']);
-const NAV = new Set(['sec.toggle', 'g.toggle', 'c.go', 'o.go', 'k.go', 'up', 'reset', 'play', 'tLoss', 'tGhosts', 'tLabels', 'md.pick', 'sl.pick', 'sp.pick',
-  'setExplain', 'setMotionT', 'gearClick', 'menuKey', 'gearKey', 'resetGo', 'resetNo', 'pq.toggle', 'pq.ctlGo', 'tq.enter', 'tq.leave', 'exClose', 'showWarn', 'tourMenu', 'ti.pick', 'tvDo', 'tvNext', 'tvBack', 'tvEnd', 'showInstance', 'instAnother', 'instBack', 'copyCfg']);
+const NAV = new Set(['sec.toggle', 'g.toggle', 'c.go', 'o.go', 'k.go', 'up', 'reset', 'play', 'tLoss', 'tGhosts', 'tLabels', 'sl.pick', 'sp.pick',
+  'setExplain', 'setMotionT', 'gearClick', 'menuKey', 'gearKey', 'resetGo', 'resetNo', 'pq.toggle', 'pq.ctlGo', 'tq.enter', 'tq.leave', 'exClose', 'showWarn', 'ti.pick', 'tvDo', 'tvNext', 'tvBack', 'tvEnd', 'showInstance', 'instAnother', 'instBack', 'copyCfg']);
 const isEx = h => /(^|\.)ex$/.test(h);
 const noI = [], exBad = [];
 need(/class="kt-ib kt-exi"/.test(markup) && !/mb-ib|class="mb-i"/.test(markup) && /\.kt-exi\{width:22px;height:22px/.test(html), 'U8: the "i" is the kit\'s drawing (kt-ib kt-exi)');
@@ -642,7 +639,7 @@ const cardOf = E => E.q('.kt-coach'), btnT = (E, t) => { const k = cardOf(E); re
 ['setup', 'loaded'].forEach(P => LAYERS.forEach(L => TJ.tours.forEach(t => {
   const w = bootT(L, P), tag0 = P + '/' + L + '/' + t.id;
   if (!w._eng) { walkBad.push(tag0 + ': no engine'); return; }
-  const E = partsDom(w); w.renderVals().tourMenu(); const start = E.q('[data-tour="tour-start-' + t.id + '"]');
+  const E = partsDom(w); E.q('[data-tour="tutorials"]').click(); const start = E.q('[data-tour="tour-start-' + t.id + '"]');
   if (!start) { walkBad.push(tag0 + ': not in the kit\'s list'); return; }
   start.click(); w.componentDidUpdate();
   t.steps.forEach((s, i) => { const tg = tag0 + '#' + (i + 1); let v = w.renderVals(); const R = w._runner(), st = R && R.state();
