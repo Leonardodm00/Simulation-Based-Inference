@@ -139,5 +139,35 @@ await check('T97g the palette', async function () {
   return 'project, browser, default';
 });
 
+await check('T97e3 no plan when it would take too long', async function () {
+  // the fake clock stands still during the probe: an estimate of 0 ms, over a budget of -1 only
+  const A = makePage(), a = A.mount(); A.started(); ok(a.perf().estimate_ms === 0 && a.waves.plan(), 'within the budget: the flight is planned');
+  const t = [];
+  for (const o of [{}, { calm: true }]) { const P = makePage(o), h = P.mount({ budget: -1 }); for (let k = 0; k < 4; k++) P.frame(16);
+    ok(!h.waves.plan() && h.perf().plan_ms === null && h.perf().fade, 'no plan, the cross-fade'); const at = o.calm ? 0 : 12.2;
+    if (!o.calm) { P.frame(33); const n = P.bg.count.drawn; P.until(12.1); eq([P.bg.count.drawn - n, P.bg.style.opacity, P.logo.style.visibility], [0, '0', 'visible'], 'the logo alone, the waves neither seen nor drawn'); }
+    P.until(at + 0.5); const x = +P.bg.style.opacity; ok(x > 0 && x < 1 && Math.abs(x + +P.logo.style.opacity - 1) < 1e-9 && h.waves.focus().blur > 0 && P.bg.count.drawn > 0, 'the blurred waves come in');
+    P.until(99); eq([P.done, P.bg.style.opacity, P.left(), P.seen[P.seen.length - 1]], [['end'], '', NOTHING, 1], 'its end'); t.push(h.tDone.toFixed(2)); }
+  const S = makePage(), s = S.mount({ budget: -1 }); for (let k = 0; k < 4; k++) S.frame(16); S.until(3); s.skip(); eq([S.done, S.bg.style.opacity, S.left()], [['skip'], '', NOTHING], 'Skip before it'); const n = S.bg.count.drawn; S.frame(40); S.frame(80); ok(S.bg.count.drawn > n, 'the waves are drawn after Skip');
+  const F = makePage(), f = F.mount(Object.assign({}, F.Opening.FRAME)); ok(f.perf().probe_ms === null && f.waves.plan(), 'the frame: no probe, always the flight');
+  eq(F.Opening.PLAN_BUDGET_MS, 1200); return 'the page in use at ' + t.join(' s, with motion off at ') + ' s';
+});
+
+await check('T97k the waves stand still during a run', async function () {
+  const place = function (P) { const w = P.h.waves; return w.t; };
+  for (const how of ['play false', 'after the opening', 'after a cross-fade']) {
+    const P = makePage(), h = P.mount(how === 'play false' ? { play: false } : how === 'after a cross-fade' ? { budget: -1 } : {});
+    if (how !== 'play false') { P.started(); P.until(99); } for (let k = 0; k < 6; k++) P.frame(80);
+    const before = place(P); h.pause(); const t = place(P), n = P.bg.count.drawn; ok(t - before >= 0 && t - before < 0.1, 'the last picture is the present one (' + (t - before) + ' s)'); h.pause();
+    eq(P.waves.size + P.mine.size, 0, 'no frame is requested'); for (let k = 0; k < 100; k++) P.frame(1000); eq([P.waves.size + P.mine.size, P.bg.count.drawn], [0, n], 'nor drawn, for 100 s');
+    h.setPalette('teal'); ok(P.bg.count.drawn > n && P.waves.size === 0 && Math.abs(place(P) - t) < 1e-9, 'a new palette: one picture, the same instant');
+    h.cover(true); h.cover(false); h.resize(); h.setMotion(true); ok(P.waves.size === 0 && Math.abs(place(P) - t) < 1e-9, 'a window over it, a new size: still');
+    h.resume(); h.resume(); eq(P.waves.size, 1, 'one loop again'); P.frame(40); ok(Math.abs(place(P) - t - 0.04) < 1e-6, how + ': it goes on from the same phase, a frame later (' + (place(P) - t) + ' s)'); P.frame(80); ok(Math.abs(place(P) - t - 0.12) < 1e-6 && h.waves.focus().blur > 0, 'and on');
+    h.pause(); h.destroy(); h.resume(); eq(P.waves.size, 0, 'destroyed: nothing'); }
+  const Q = makePage(), q = Q.mount(); Q.started(); Q.until(2); q.pause(); Q.until(99); eq([Q.done, Q.waves.size, Q.left()], [['end'], 0, NOTHING], 'asked during the opening: it plays, then the waves stand'); ok(q.waves.focus().blur > 0, 'blurred');
+  const R = makePage(), r = R.mount(); R.started(); R.until(2); r.pause(); r.resume(); R.until(99); eq(R.waves.size, 1, 'taken back during the opening'); 
+  return 'no frame requested for 100 s; the phase kept';
+});
+
 results.forEach(function (r) { console.log(r[0] + ' ' + r[1] + (r[2] ? ': ' + r[2] : '')); });
 process.exit(results.some(function (r) { return r[0] === 'FAIL'; }) ? 1 : 0);

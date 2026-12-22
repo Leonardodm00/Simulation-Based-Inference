@@ -21,7 +21,9 @@ Checks
                           of its frames in the three phases, and what the waves
                           cost a run (P14), are reported as measured
 
-Tolerances, stated before running: END_S = 18 s (the entry's). Everything else
+Tolerances, stated before running: END_S = 18 s (the entry's), from Opening.mount
+to the page in use; the flight planned at full speed and not at 1/4 and 1/6
+(PLAN_BUDGET_MS = 1200, the orchestrator's). Everything else
 is equality, or reported and not judged.
 
 Run
@@ -54,6 +56,7 @@ TESTS = os.path.join(WEB, "tests")
 PROTO = os.path.join(_REPO, "docs", "tool", "prototype")
 LOADING = os.path.join(PROTO, "frames", "loading")
 END_S = 18.0
+PLAN_BUDGET_MS = 1200
 RATES = [1, 4, 6]
 TIMEOUT_S = 1500       # the lock may make it wait for others
 
@@ -148,17 +151,24 @@ def test_t97i_browser():
         assert q["one"] and q["mark"] == "abcdefgh" and q["why"] in ("end", "slow"), q
         assert q["u"][-1] == 1 and q["u"] == sorted(q["u"]), q["u"]
         p = q["perf"]
-        print("[T97i] processor / %d: ended \"%s\" after %.2f s (the clock's end %.2f s); plan %d ms; frames, median / p95: "
-              "logo %s, flight %s%s; one drawing of the waves %s" % (q["rate"], q["why"], q["ms"] / 1000, q["clock"], p["plan_ms"],
+        print("[T97i] processor / %d: ended \"%s\" after %.2f s (the clock's end %.2f s); probe %d ms, estimate %d ms, plan %s; frames, median / p95: "
+              "logo %s, flight %s%s; one drawing of the waves %s" % (q["rate"], q["why"], q["ms"] / 1000, q["clock"], p["probe_ms"], p["estimate_ms"],
+              "%d ms" % p["plan_ms"] if p["plan_ms"] is not None else "not made",
               f(p["logo"]), f(p["flight"]), " (cross-fade)" if p["fade"] else "", f(p["waves"])))
     assert obs["missing"]["why"] == "none" and obs["missing"]["ms"] < 3500, obs["missing"]
     rest, busy = obs["rest"], obs["busy"]
     print("[T97i] at rest: the page's frames %s; one drawing of the waves %s" % (f(rest["page"]), f(rest["waves"])))
-    print("[T97i] P14: a computation on all %d processors: waves moving %s ms, covered %s ms (%d drawings of the waves meanwhile)"
-          % (busy["processors"], [round(v) for v in busy["moving"]], [round(v) for v in busy["covered"]], busy["frames"]))
+    print("[T97i] P14: a computation on all %d processors: waves moving %s ms, covered %s ms, paused %s ms (%d drawings of the waves meanwhile)"
+          % (busy["processors"], [round(v) for v in busy["moving"]], [round(v) for v in busy["covered"]],
+             [round(v) for v in busy["paused"]], busy["frames"]))
     print("[T97i] pictures in %s" % shots)
+    for q in obs["probes"]:
+        print("[T97i] %s, processor / %d: probe %d ms, estimate %d ms, plan %d ms, estimate / plan %.2f"
+              % (q["size"], q["rate"], q["probe"], q["estimate"], q["plan"], q["estimate"] / q["plan"]))
+        assert (q["estimate"] > PLAN_BUDGET_MS) == (q["rate"] > 1), "the wrong path at this speed: %s" % q
+    assert busy["seen"] == {"same": True, "asked": 0, "moved": True}, busy["seen"]
     # the entry's limit, from the page's call to the page in use: the planning, which comes before the clock, included
-    late = ["processor / %d: %.2f s, of which the planning %.2f s" % (q["rate"], q["ms"] / 1000, q["perf"]["plan_ms"] / 1000)
+    late = ["processor / %d: %.2f s, the planning %s ms" % (q["rate"], q["ms"] / 1000, q["perf"]["plan_ms"])
             for q in obs["runs"] if q["ms"] / 1000 > END_S]
     assert not late, "the opening took more than %g s (%s)" % (END_S, "; ".join(late))
 

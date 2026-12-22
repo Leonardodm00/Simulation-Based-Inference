@@ -12,7 +12,9 @@
 //     token,                                         // the tool's token: the mark of `firstShowing` is set when it starts
 //     onPage: (u) => {}, onDone: (why) => {},        // u: the page's opacity, in steps of 0.1 from 0 to 1, never back;
 //                                                    // why: 'end' | 'skip' | 'key' | 'slow' | 'none'
-//     stand, calmStart, replan, slow });             // see DEFAULTS; the frame passes Opening.FRAME
+//     stand, calmStart, replan, slow, budget });     // see DEFAULTS; the frame passes Opening.FRAME
+//   h.pause() / h.resume(): while a run occupies this computer the waves stand still (their last picture stays, no frame is
+//   requested), then go on from the same phase; idempotent; asked during the opening, it holds from its end
 //   h.skip(); h.setPalette(name); h.setMotion(bool); h.cover(bool); h.resize(); h.setTime(t | null); h.perf(); h.destroy();
 //   h.attach({ logo, word }): elements that come later than the canvas (or leave: null); a logo that comes starts the sequence
 //   h.rewind(): back to the start, waiting for a logo; h.time(), h.tPage, h.tDone [s]; h.waves (waves.js's handle)
@@ -27,6 +29,9 @@
 // A SLOW MACHINE (slow: true).  The clock is real time: frames are dropped, the opening is never longer.  When the median
 // interval between the logo's frames from SLOW_FROM to SLOW_TO s exceeds SLOW_LOGO_MS, the flight is replaced by a
 // cross-fade at the same instant: the logo's last form fades out while the waves, already blurred and moving, fade in.
+// The flight's planning comes before the clock and would hold the opening: a probe (the same planning for one logo point in
+// PROBE.EVERY and as large a share of the dots) is timed first, and when the plan would take more than PLAN_BUDGET_MS it is not
+// made: the logo plays and the same cross-fade follows.
 // When SLOW_RUN frames in a row of the flight exceed SLOW_FLIGHT_MS each, the page is shown at once ('slow').
 // Pure ASCII, LF only.
 var Opening = (function () {
@@ -37,10 +42,16 @@ var Opening = (function () {
   var SEQ = { TRAVEL: 8000, T_ABS: 12.2, WORD: 1.0, PAGE_LEAD: 0.3, PAGE_IN: 1.0, FOCUS_MS: 1000 };
   var SLOW = { SLOW_LOGO_MS: 50, SLOW_FLIGHT_MS: 100, SLOW_FROM: 1, SLOW_TO: 3, SLOW_RUN: 10, SLOW_MIN: 2 };   // SLOW_MIN: intervals needed to judge
   var DATA_MS = 3000;          // the longest wait for the logo's data [ms]; after it the page is shown ('none')
+  // the plan must fit in this [ms]: at about 0.63 s (the machine it was set on) the flight is kept, 4 and 6 times slower it is not
+  var PLAN_BUDGET_MS = 1200;
+  // the probe: one point in EVERY; RATIO: the whole plan's time over the probe's, measured in Chrome (8.4 to 9.3 at full speed on
+  // 1440 x 900 and 1100 x 760; 7 to 13 on a processor slowed 4 and 6 times)
+  var PROBE = { EVERY: 3, RATIO: 9 };
   // stand: the logo's first frame is painted before the flight is planned; calmStart: with motion off, the instant of the
-  // cross-fade [s]; replan: a resize plans the flight again instead of ending the opening; slow: the slow machine's paths
-  var DEFAULTS = { stand: true, calmStart: 0, replan: false, slow: true };
-  var FRAME = { stand: false, calmStart: SEQ.T_ABS, replan: true, slow: false };      // the frame on the canvas, as it was
+  // cross-fade [s]; replan: a resize plans the flight again instead of ending the opening; slow: the slow machine's paths;
+  // budget: the planning's [ms], null: no probe, always the flight
+  var DEFAULTS = { stand: true, calmStart: 0, replan: false, slow: true, budget: PLAN_BUDGET_MS };
+  var FRAME = { stand: false, calmStart: SEQ.T_ABS, replan: true, slow: false, budget: null };      // the frame on the canvas, as it was
   var MARK = 'sbitool.opening', PAL_KEY = 'sbitool.front.palette', PAL_IDS = ['forest', 'teal', 'rose', 'olive'];
 
   // ------------------------------------------------------------------ the logo's player
@@ -223,10 +234,11 @@ if (this._lgVis && typeof document !== 'undefined' && document.removeEventListen
     var onPage = opts.onPage || function () {}, onDone = opts.onDone || function () {};
     var pin = null, origin = null, running = false, raf = null, over = !opts.play, gone = false, stillDrawn = null, lastU = null, run = 0;
     var tAbs = SEQ.T_ABS, tPage = null, tDone = null, fade = false, shift = 0, formDrawn = false, onKey = null, onVis = null, waitT = null;
-    var last = null, judged = false, streak = 0, P = { plan_ms: null, logo: [], flight: [] }, why = null, w = null;
+    var held = null, hold = false, waiting = false, covered = false;       // held: the clock's reading at pause; hold: a pause asked during the opening; waiting: the waves of a cross-fade, before it
+    var last = null, judged = false, streak = 0, P = { probe_ms: null, estimate_ms: null, plan_ms: null, logo: [], flight: [] }, why = null, w = null;
     pl._still = opts.motion === false;
 
-    function seqS() { if (pin != null) return pin; var now = clock(); if (origin == null) origin = now; return now - origin; }
+    function seqS() { if (pin != null) return pin; var now = held != null ? held : clock(); if (origin == null) origin = now; return now - origin; }
     // the waves' clock: the sequence's; after a cross-fade's start, moved past the flight's and the rack's end, so that the
     // waves stand whole and blurred (nothing of them was seen before)
     function wavesAt(s) { return fade && s >= tAbs ? s + shift : s; }
@@ -234,7 +246,7 @@ if (this._lgVis && typeof document !== 'undefined' && document.removeEventListen
     function mountWaves(hidden) {
       if (w) w.destroy();
       w = Waves.mount(bg, { palette: pal, ground: 'page', version: 'A', motion: !pl._still, clock: function () { return wavesAt(seqS()); }, hidden: hidden });
-      h.waves = w; if (!hidden) w.setFocus(focus(), 0, -1e9); }
+      h.waves = w; if (!hidden) w.setFocus(focus(), 0, -1e9); if (covered || waiting) w.pause(true); }
     // the logo's last form as points for Waves.absorb, in css px of the background's canvas
     function points() {
       if (!logo || !LOGO || !logo.getBoundingClientRect || !bg.getBoundingClientRect) return null;
@@ -252,6 +264,11 @@ if (this._lgVis && typeof document !== 'undefined' && document.removeEventListen
       var t0 = Date.now(); w.setQuiet([]); w.absorb(p, { start: tAbs, assemble: 'source', travel: SEQ.TRAVEL }); P.plan_ms = Date.now() - t0;
       tPage = w.plan().end - SEQ.PAGE_LEAD; tDone = tPage + SEQ.PAGE_IN;
       w.setFocus({ blur: 0, veil: 0 }, 0, -1e9); w.setFocus(focus(), SEQ.FOCUS_MS, tPage); }
+    // would the plan take more than the budget?  The probe's time, scaled
+    function tooLong() { if (o.budget == null) return false; var p = points(); if (!p) return false;
+      var W = bg.clientWidth || 1, H = bg.clientHeight || 1, D = Waves.init(Waves.gridOf(W, H)), t0 = Date.now();
+      Waves.planWay(p.filter(function (q, i) { return i % PROBE.EVERY === 0; }), tAbs, { D: D, w: W, h: H, quiet: [], fade: 0 }, pl._lgCalm(), 'source', Math.round(SEQ.TRAVEL / PROBE.EVERY));
+      P.probe_ms = Date.now() - t0; P.estimate_ms = P.probe_ms * PROBE.RATIO; return P.estimate_ms > o.budget; }
     function drawLogo(s, calm) {
       var n = Math.round((logo.clientWidth || 520) * ((win && win.devicePixelRatio) || 1)); if (logo.width !== n) { logo.width = n; logo.height = n; formDrawn = false; }
       if (!calm || stillDrawn !== pal) { pl._lgDraw(logo, calm ? 0 : s, calm); stillDrawn = calm ? pal : null; } }
@@ -260,9 +277,10 @@ if (this._lgVis && typeof document !== 'undefined' && document.removeEventListen
       if (tPage == null) plan();
       if (pin == null && judge(s)) return;
       var tp = tPage != null ? tPage : tAbs + 3;
+      if (waiting && s >= tAbs) { waiting = false; w.pause(covered); }
       if (logo) { var fd = fade ? mj((s - tAbs) / Waves.WAVES.ABSORB.FADE) : 0, show = s < tAbs || (fade && fd < 1); if (logo.style) logo.style.visibility = show ? 'visible' : 'hidden';
         if (show && s < tAbs) drawLogo(s, calm);
-        else if (show && !formDrawn) { drawLogo(tAbs, false); formDrawn = true; }
+        else if (show && !formDrawn) { drawLogo(tAbs, calm); formDrawn = true; }
         if (fade) { if (logo.style) logo.style.opacity = String(1 - fd); if (bg.style) bg.style.opacity = s < tAbs ? '0' : String(fd); } }
       if (word && word.style) word.style.opacity = String(1 - mj((s - tAbs) / SEQ.WORD));
       if (s >= tp) { var u = Math.round(10 * mj((s - tp) / SEQ.PAGE_IN)) / 10;
@@ -277,7 +295,10 @@ if (this._lgVis && typeof document !== 'undefined' && document.removeEventListen
         if (P.logo.length >= SLOW.SLOW_MIN && median(P.logo) > SLOW.SLOW_LOGO_MS) crossFade(); }
       if (!fade && s >= tAbs && s < tPage) { streak = dt > SLOW.SLOW_FLIGHT_MS ? streak + 1 : 0; if (streak >= SLOW.SLOW_RUN) { finish('slow'); return true; } }
       return false; }
-    function crossFade() { fade = true; shift = tDone + 0.05 - tAbs; tPage = tAbs + Waves.WAVES.ABSORB.FADE - SEQ.PAGE_LEAD; tDone = tPage + SEQ.PAGE_IN; }
+    // with a plan: past its end (shift); without one: the waves mounted whole, blurred, unseen and not drawn until they come in
+    function crossFade() { fade = true; judged = true;
+      if (w.plan()) shift = tDone + 0.05 - tAbs; else { shift = 0; waiting = true; if (bg.style) bg.style.opacity = '0'; mountWaves(false); }
+      tPage = tAbs + Waves.WAVES.ABSORB.FADE - SEQ.PAGE_LEAD; tDone = tPage + SEQ.PAGE_IN; }
 
     function loop() { if (raf || !rq) return;
       var tick = function () { raf = null; if (!running) return; frame(); if (running && !(doc && doc.hidden)) raf = rq(tick); };
@@ -296,34 +317,40 @@ if (this._lgVis && typeof document !== 'undefined' && document.removeEventListen
       if (d && typeof d.then === 'function') { waitT = setTimeout(function () { got(null); }, DATA_MS); d.then(got, function () { got(null); }); } else if (d || LOGO) got(d); else Promise.resolve().then(function () { got(null); }); }
     function ready(id) {
       tAbs = pl._lgCalm() ? o.calmStart : SEQ.T_ABS;
-      var go = function () { if (id !== run || !running) return; try { plan(); } catch (e) { finish('none'); return; } origin = null; loop(); };
+      var go = function () { if (id !== run || !running) return; try { if (tooLong()) crossFade(); else plan(); } catch (e) { finish('none'); return; } origin = null; loop(); };
       if (!o.stand || !rq) { go(); return; }
       if (logo && logo.getContext) drawLogo(0, pl._lgCalm());
       raf = rq(function () { raf = rq(function () { raf = null; go(); }); }); }          // two frames: the first is on the screen before the plan
     // in the application, once the page is in use: the waves mounted again on the same canvas and clock without the flight's
     // plan (the picture is the same: after its end the plan changes no dot), so that a new size or motion does not plan it again
-    function shed() { if (!over || o.replan || !w.plan()) return false; mountWaves(false); if (covered) w.pause(true); return true; }
+    function shed() { if (!over || o.replan || !w.plan()) return false; mountWaves(false); return true; }
     // the page in use: the waves stay, blurred, on the same clock, put at the sequence's end when it is ended before
     function finish(reason) { if (over || gone) return; over = true; why = reason; stop(); keyOff();
-      if (tDone == null || !w.plan()) { mountWaves(false); if (covered) w.pause(true); }
+      if (waiting) { waiting = false; w.pause(covered); }
+      if (w.options().hidden && !w.plan()) mountWaves(false);
+      if (hold) { hold = false; held = clock(); }
       if (pin == null) origin = clock() - ((tDone != null ? tDone : SEQ.T_ABS + 4) + 0.05);
-      if (fade && bg.style) bg.style.opacity = ''; lastU = 1; onPage(1); onDone(reason); }
+      if (fade && bg.style) bg.style.opacity = ''; lastU = 1; settle(); onPage(1); onDone(reason); }
+    // while paused: one picture, drawn at once at the held instant, and the module's loop ended (destroy: it stops requesting
+    // frames, the canvas keeps its picture).  resume mounts the waves again on the same canvas with the clock where it was
+    function settle() { if (held == null || !over || gone) return; w.draw(); w.destroy(); }
 
-    var covered = false;
     var h = {
       waves: null, get tPage() { return tPage; }, get tDone() { return tDone; }, time: seqS,
       skip: function () { finish('skip'); },
       attach: function (els) { if ('word' in els) word = els.word || null; if (!('logo' in els) || els.logo === logo) return;
         logo = els.logo || null; if (!logo) stop(); else if (!over) start(); },
-      rewind: function () { stop(); keyOff(); over = false; origin = null; tPage = null; tDone = null; logo = null; lastU = null; fade = false; judged = false; streak = 0; w.setTime(pin != null ? pin : null); },
-      setPalette: function (name) { pal = name; w.setPalette(name); if (over) w.setFocus(focus(), 0, -1e9); else if (fade) w.setFocus(focus(), 0, -1e9); else if (logo && tPage != null) { tPage = null; plan(); } },
-      setMotion: function (m) { pl._still = !m; if (!shed()) w.setMotion(!!m); },
-      cover: function (c) { covered = !!c; w.pause(covered); },
+      rewind: function () { stop(); keyOff(); over = false; origin = null; tPage = null; tDone = null; logo = null; lastU = null; if (fade) { fade = false; waiting = false; if (bg.style) bg.style.opacity = ''; mountWaves(true); } judged = false; streak = 0; w.setTime(pin != null ? pin : null); },
+      setPalette: function (name) { pal = name; w.setPalette(name); if (over) w.setFocus(focus(), 0, -1e9); else if (fade) w.setFocus(focus(), 0, -1e9); else if (logo && tPage != null) { tPage = null; plan(); } settle(); },
+      setMotion: function (m) { pl._still = !m; if (!shed()) w.setMotion(!!m); settle(); },
+      cover: function (c) { covered = !!c; w.pause(covered || waiting); },
+      pause: function () { if (held != null || gone) return; if (!over) { hold = true; return; } held = clock(); settle(); },
+      resume: function () { hold = false; if (held == null || gone) return; if (origin != null) origin += clock() - held; held = null; mountWaves(false); if (pin != null) w.setTime(wavesAt(pin)); },
       resize: function () { if (!over && running && !o.replan) { finish('skip'); }
-        if (!shed()) w.resize(); if (!over && o.replan) { tPage = null; plan(); } },
+        if (!shed()) w.resize(); if (!over && o.replan) { tPage = null; plan(); } settle(); },
       setTime: function (t) { pin = typeof t === 'number' ? t : null; last = null; w.setTime(pin != null ? wavesAt(pin) : null); stillDrawn = null; if (pin == null) return;
-        if (pin < (tDone || 99)) over = false; if (!over) frame(); },
-      perf: function () { return { plan_ms: P.plan_ms, logo: stats(P.logo), flight: stats(P.flight), waves: w.perf(), fade: fade, why: why }; },
+        if (pin < (tDone || 99)) over = false; if (!over) frame(); else settle(); },
+      perf: function () { return { probe_ms: P.probe_ms, estimate_ms: P.estimate_ms, plan_ms: P.plan_ms, logo: stats(P.logo), flight: stats(P.flight), waves: w.perf(), fade: fade, why: why }; },
       destroy: function () { gone = true; stop(); keyOff(); w.destroy(); }
     };
     mountWaves(!over);
@@ -331,7 +358,7 @@ if (this._lgVis && typeof document !== 'undefined' && document.removeEventListen
     if (!opts.play) { why = 'none'; Promise.resolve().then(function () { if (!gone) onDone('none'); }); }
     return h;
   }
-  return { SEQ: SEQ, SLOW: SLOW, DATA_MS: DATA_MS, DEFAULTS: DEFAULTS, FRAME: FRAME, MARK: MARK, PAL_KEY: PAL_KEY, PAL_IDS: PAL_IDS,
+  return { SEQ: SEQ, SLOW: SLOW, DATA_MS: DATA_MS, PLAN_BUDGET_MS: PLAN_BUDGET_MS, PROBE: PROBE, DEFAULTS: DEFAULTS, FRAME: FRAME, MARK: MARK, PAL_KEY: PAL_KEY, PAL_IDS: PAL_IDS,
     mount: mount, player: player, firstShowing: firstShowing, palette: palette, keepPalette: keepPalette };
 })();
 if (typeof module !== 'undefined') module.exports = Opening;
