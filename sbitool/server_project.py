@@ -72,7 +72,8 @@ ACCESS = {
     # node's step, and its times are longer beside a run
     "jobs": {"write": WRITE, "expected": RUN, "progress": READ, "read_plan": READ, "load": RUN,
              "read_cluster": READ, "save_cluster": WRITE, "cluster_from_pipeline": WRITE},
-    "builder": {"architecture": READ, "validate_search": READ}}
+    "builder": {"architecture": READ, "validate_search": READ, "space": READ, "read_search": READ,
+                "save_search": WRITE, "write_pipeline": WRITE}}
 CANCELLABLE = {
     "processing": ("run",), "dynamics": ("run",),
     "diagnostics": ("run", "load_evaluation", "compute_heldout"),
@@ -689,6 +690,18 @@ class BuilderEngine(_Later):
 
     def validate_search(self, ranges):
         return self.load_module().validate_search(self._project, ranges)
+
+    def space(self, shape=None):
+        return self.load_module().space(self._project, shape)
+
+    def read_search(self):
+        return self.load_module().read_search(self._project)
+
+    def save_search(self, block):
+        return self.load_module().save_search(self._project, block)
+
+    def write_pipeline(self, base_path):
+        return self.load_module().write_pipeline(self._project, base_path)
 
 
 ADAPTERS = {"project": ProjectEngine, "config": ConfigEngine, "processing": ProcessingEngine,

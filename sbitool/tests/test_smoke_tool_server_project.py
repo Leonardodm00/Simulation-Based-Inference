@@ -519,7 +519,8 @@ def test_t93c_access():
                  "expected": "layout subject steps params=None", "progress": "folder",
                  "read_plan": "folder", "load": "folder", "read_cluster": "",
                  "save_cluster": "data", "cluster_from_pipeline": "config_path"},
-        "builder": {"architecture": "", "validate_search": "ranges"}}
+        "builder": {"architecture": "", "validate_search": "ranges", "space": "shape=None",
+                    "read_search": "", "save_search": "block", "write_pipeline": "base_path"}}
     for layout in R.LAYOUTS:
         args[layout] = dict({"steps": "", "states": "subject=None", "read": "subject step",
                              "problems": "subject=None params=None",
