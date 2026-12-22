@@ -165,24 +165,33 @@ def _infer(bundle, x, ids, n_post, seed):
 _SPAN_RE = re.compile(re.escape(K_END) + r": (\S+) is not after the start (\S+)")
 
 
+def context(project):
+    """toolconfig's context from the project's model: {"bundle_sample": {"n_post", "seed", "M"}}
+    (the bundle's sample gives the defaults of inference.n_post and inference.seed, D-280 (17));
+    {} when the project has no readable model. It validates nothing: pass it to toolconfig.read
+    (with only=() to take the defaults without holding the file to the context's ranges)."""
+    out = {}
+    try:
+        man = _bundle(project).manifest
+        out["bundle_sample"] = {"n_post": man["sample"]["n_post"],
+                                "seed": man["sample"]["seed"], "M": man["M"]}
+    except PosteriorsRefused:
+        pass                        # the step that needs the model refuses it by name
+    return out
+
+
 def _config(project, params, step=None, subject=None):
     """(cfg, context): stepping.config with the bundle's sample as context (D-280 (17)), and for a
     conditional at a chosen draw the number S of the node's draws."""
-    context = {}
-    try:
-        man = _bundle(project).manifest
-        context["bundle_sample"] = {"n_post": man["sample"]["n_post"],
-                                    "seed": man["sample"]["seed"], "M": man["M"]}
-    except PosteriorsRefused:
-        pass                        # the step that needs the model refuses it by name
+    ctx = context(project)
     keys = stepping.layout_keys(LAYOUT)
     try:
-        cfg = stepping.config(project, params, context, keys)
+        cfg = stepping.config(project, params, ctx, keys)
         if step == "cond" and cfg[K_POINT] == "draw":
             rec = R.read_record(project, LAYOUT_ID, subject, "sample")
             if rec is not None:
-                context["draws"] = rec["summary"]["S"]
-                cfg = stepping.config(project, params, context, keys)
+                ctx["draws"] = rec["summary"]["S"]
+                cfg = stepping.config(project, params, ctx, keys)
     except toolconfig.ConfigRefused as exc:
         for p in exc.problems or [exc.as_problem()]:
             m = _SPAN_RE.search(p["line"])
@@ -191,7 +200,7 @@ def _config(project, params, step=None, subject=None):
                                         % m.groups(), "No window lies in an empty span.",
                                         key=K_END) from exc
         raise
-    return cfg, context
+    return cfg, ctx
 
 
 # ------------------------------------------------------------------ the subject
