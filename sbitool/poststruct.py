@@ -282,11 +282,13 @@ def _evenly(n, m):
 def chain_starts(cand, best, chains):
     """The chains' starting points before the jitter (ruling P4).
 
-    Chain 0 starts at u_n. The others start at the candidate of largest finite J_n among those
-    of ONE window each, the windows evenly spaced through I_n in its stored order; with fewer
-    windows than chains, every window gives its best, then its second best, ..., the last,
-    incomplete round being evenly spaced again. Windows without a finite candidate are passed
-    over; when all candidates are used the rounds begin again.
+    Chain 0 starts at u_n, and no other chain does: u_n's candidate is left out of what follows.
+    The others start at the candidate of largest finite J_n among those of ONE window each, the
+    windows evenly spaced through I_n in its stored order; with fewer windows than chains, every
+    window gives its best, then its second best, ..., the last, incomplete round being evenly
+    spaced again. Windows without a finite candidate (other than u_n) are passed over; when all
+    candidates are used the rounds begin again. Only when u_n is the one finite candidate of the
+    whole node do all chains start there: there is no other point.
     cand, best: `candidates`' and `best_vector`'s results.
     Returns {"u": (chains, p) float64, "index": (chains,) int64 into cand, "window": (chains,)}.
     """
@@ -294,6 +296,8 @@ def chain_starts(cand, best, chains):
     J, window = np.asarray(best["J_all"]), np.asarray(cand["window"])
     order = np.lexsort((np.arange(J.size), -J))                         # J descending, then index
     order = order[np.isfinite(J[order])]
+    if order.size > 1:
+        order = order[order != int(best["index"])]
     ranked = [order[window[order] == w] for w in np.unique(window[order])]
     index, rank, deepest = [int(best["index"])], 0, max(len(r) for r in ranked)
     while len(index) < chains:
