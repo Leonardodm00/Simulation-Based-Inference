@@ -277,12 +277,11 @@ _spVals() {
   var ly = this._layer(), setup = this._purpose() === 'setup', ex = this._exB.bind(this);
   var edit = setup && (ly === 'expert' || ly === 'author'), std = setup && ly === 'standard', deep = ly === 'expert' || ly === 'author';
   var blockEdit = function (b) { return edit || (std && (b === 'encoder' || b === 'flow')); };
-  function chipC(on) { return { bg: on ? 'var(--accent)' : 'transparent', fg: on ? 'var(--on-accent)' : 'var(--ink)', bd: on ? 'var(--accent)' : 'var(--hair2)' }; }
   function upd(fn) { return function (e) { var n = JSON.parse(JSON.stringify(self._sp())); fn(n, e); self._setSp(n); }; }
   var campNames = Object.keys(D.camps);
   // the three main searches in every layer; the variants only in the expert and author layers (D-203)
-  var campChips = campNames.filter(function (n) { return deep || (N.campaigns[n] && N.campaigns[n].main); }).map(function (n) { var on = sp.searches.indexOf(n) >= 0, c = chipC(on);
-    return { label: lab(n), on: on, bg: c.bg, fg: c.fg, bd: c.bd, pick: upd(function (x) {
+  var campChips = campNames.filter(function (n) { return deep || (N.campaigns[n] && N.campaigns[n].main); }).map(function (n) { var on = sp.searches.indexOf(n) >= 0;
+    return { label: lab(n), on: on, pick: upd(function (x) {
       var i = x.searches.indexOf(n); if (i >= 0) { if (x.searches.length > 1) x.searches.splice(i, 1); } else x.searches.push(n);
       x.searches.sort(function (a, b) { return campNames.indexOf(a) - campNames.indexOf(b); });
       if (x.synth) x.synth.runs = self._synthRuns(x.searches, x.synth.real); }) }; });
@@ -323,8 +322,8 @@ _spVals() {
     if (a.kind === 'cat') {
       row.catOn = true;
       row.levels = a.levels.map(function (l) {
-        var on = st.mode === 'hold' ? st.value === l[0] : (st.levels || []).indexOf(l[0]) >= 0, c = chipC(on);
-        return { label: l[1], on: on, bg: c.bg, fg: c.fg, bd: c.bd, pick: upd(function (x) { var y = x.ax[a.key];
+        var on = st.mode === 'hold' ? st.value === l[0] : (st.levels || []).indexOf(l[0]) >= 0;
+        return { label: l[1], on: on, pick: upd(function (x) { var y = x.ax[a.key];
           if (y.mode === 'hold') y.value = l[0];
           else { var i = y.levels.indexOf(l[0]); if (i >= 0) { if (y.levels.length > 1) y.levels.splice(i, 1); } else y.levels.push(l[0]); } }) }; });
       row.catAria = row.plain + (st.mode === 'search' ? ': the levels searched' : ': its one level');

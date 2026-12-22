@@ -1,17 +1,14 @@
-// ---------------------------------------------------------------- the shell's shared parts (D-246 U3, U6, U9, U13; D-250 V19)
+// ---------------------------------------------------------------- the shell's shared parts (D-246 U3, U6, U9, U13; D-314)
 // Inlined into the component by gen_builder.py at /*PARTS*/. The kit's parts (shared/kit/kit_parts.js, inlined unchanged
-// before the component) are mounted into elements given by refs ("slots"); the template never draws them. Both looks use
-// the same calls; only where they stand differs:
-//   kitTopbar        -- "kit look": the page's bar, mounted in the slot `bar`, with the mode switch (kitSeg) and Tutorials
-//                       (kitButton) placed after Layouts; "own look": built off the page, and its Viewer link and Layouts
-//                       menu moved into the glass tile `nav`, its layer name and Settings into the glass tile `set`
+// before the component) are mounted into elements given by refs ("slots"); the template never draws them:
+//   kitTopbar        -- the page's bar, mounted in the slot `bar`, with the mode switch (kitSeg) and Tutorials (kitButton)
+//                       placed after Layouts
 //   kitSettingsMenu  -- inside kitTopbar: Layer, Explanations, Motion, Palette (U3); the builder has no extra section
 //   kitPopover + kitTourList + kitTourRunner -- the tutorials: the list under the Tutorials button, the highlight and the
 //                       coach card placed safely (U13); the builder's own predicates and actions (_tourOk, _tourDo)
 //   kitProblems, kitProblemsCount, kitProblemsHead -- Problems (V7.4, U9) in the right panel and its count in the bottom panel
 //   kitStatusIcon    -- the "Flagged" mark of the model's warnings (U9)
 // ASCII only.
-_look() { return typeof BUILDER_LOOK !== 'undefined' ? BUILDER_LOOK : 'own'; }
 _kitSet() { return { layer: this._layer(), explain: this._explainOn(), motion: this._motionOn(), palette: this._pal() }; }
 _setSetting(k, v) {           // the one entry of the tool's four settings (U3): the kit's menu and the tours' actions
   var s = this.state || {};
@@ -26,40 +23,37 @@ _slots() {                    // stable ref functions, one per slot: a slot that
   var self = this;
   if (!this._slotFns) {
     this._SL = {}; this._slotFns = {};
-    ['bar', 'nav', 'set', 'tourBtn', 'probs', 'probCount', 'warnIco'].forEach(function (k) {
+    ['bar', 'probs', 'probCount', 'warnIco'].forEach(function (k) {
       self._slotFns[k] = function (el) { var old = self._SL[k]; self._SL[k] = el || null; if (el && el !== old) self._fill(k, true); }; });
   }
   return this._slotFns;
 }
-_docOf() { var e = this._rootEl || this._SL && (this._SL.bar || this._SL.nav || this._SL.set); return e && e.ownerDocument ? e.ownerDocument : (typeof document !== 'undefined' ? document : null); }
+_docOf() { var e = this._rootEl || this._SL && this._SL.bar; return e && e.ownerDocument ? e.ownerDocument : (typeof document !== 'undefined' ? document : null); }
 _barOpts() {
   var self = this, P = BUILDER_PROJECT;
   return { name: 'Model builder', model: BUILDER_MODEL, items: [{ text: 'project ' + P.project.name, title: 'The example project', tour: 'top-project' }], layouts: 'builder',
     layer: this._layer(), settings: { value: this._kitSet(), onChange: function (k, v) { if (k !== 'page') self._setSetting(k, v); } } };
 }
-_barEnsure() {                // kitTopbar, built once: in the slot `bar` (kit look) or off the page (own look)
+_barEnsure() {                // kitTopbar, built once in the slot `bar`
   if (!this._P) this._P = {};
-  var P = this._P, kit = this._look() === 'kit', self = this;
+  var P = this._P, self = this;
   if (P.header) return P.header;
-  var doc = this._docOf(); if (!doc) return null;
-  var holder = kit ? this._SL.bar : doc.createElement('div'); if (!holder) return null;
+  var doc = this._docOf(), holder = this._SL.bar; if (!doc || !holder) return null;
   var h = kitTopbar(holder, this._barOpts());
   P.header = h; P.lyr = this._layer();
-  P.gear = h.querySelector('#settings-open'); P.viewer = h.querySelector('[data-tour="link-viewer"]'); P.layouts = h.querySelector('#layouts-open'); P.lname = h.querySelector('[data-tour="layer-name"]');
+  P.gear = h.querySelector('#settings-open');
   P.setSig = JSON.stringify(this._kitSet());
   // the tours' "Open the settings" waits for the menu to be opened: the gear's own state is read after its click
   P.gear.addEventListener('click', function () { if (self._menuIsOpen()) { var s = self.state || {}; self.setState({ menuN: (s.menuN || 0) + 1 }); } });
-  if (kit) {                  // the page's two controls of the bar, after Layouts (kitTopbar's items are static texts)
-    var grow = h.querySelector('.kt-grow');
-    P.tbtn = kitButton(doc, 'Tutorials', { kind: 'quiet', tour: 'tutorials', onClick: function () { self._tourMenu(); } });
-    P.tbtn.setAttribute('aria-haspopup', 'dialog'); P.tbtn.setAttribute('aria-expanded', 'false');
-    h.insertBefore(P.tbtn, grow);
-    this._modeSeg();
-  }
+  // the page's two controls of the bar, after Layouts (kitTopbar's items are static texts)
+  P.tbtn = kitButton(doc, 'Tutorials', { kind: 'quiet', tour: 'tutorials', onClick: function () { self._tourMenu(); } });
+  P.tbtn.setAttribute('aria-haspopup', 'dialog'); P.tbtn.setAttribute('aria-expanded', 'false');
+  h.insertBefore(P.tbtn, h.querySelector('.kt-grow'));
+  this._modeSeg();
   return h;
 }
-_modeSeg() {                  // kit look: the mode switch as the kit's segments in the bar; rebuilt when the mode changes
-  var P = this._P || {}, h = P.header, self = this; if (!h || this._look() !== 'kit') return;
+_modeSeg() {                  // the mode switch (D-232 V4.1) as the kit's segments in the bar; rebuilt when the mode changes
+  var P = this._P || {}, h = P.header, self = this; if (!h) return;
   var mode = this._mode(), setup = this._purpose() === 'setup', sig = mode + '|' + setup;
   if (P.segSig === sig && P.seg) return;
   var doc = this._docOf(), seg = kitSeg(doc, [{ v: 'ranges', label: 'Search ranges', tour: 'mode-ranges', disabled: !setup, title: setup ? '' : 'A loaded model has no search to set' },
@@ -67,17 +61,14 @@ _modeSeg() {                  // kit look: the mode switch as the kit's segments
   if (P.seg && P.seg.parentNode) P.seg.parentNode.replaceChild(seg, P.seg); else h.insertBefore(seg, P.tbtn || h.querySelector('.kt-grow'));
   P.seg = seg; P.segSig = sig;
 }
-_pickMode(v) {                // the mode switch (D-232 V4.1), the same in both looks
+_pickMode(v) {                // a mode chosen: with a loaded model there is no search to set
   var setup = this._purpose() === 'setup', mode = this._mode();
   if (v === 'ranges') { if (setup) this._showRanges(); }
   else if (mode !== 'model') this._showInstance(false);
 }
 _fill(k) {
-  var P = this._P || (this._P = {}), el = this._SL[k], kit = this._look() === 'kit', self = this;
-  if (k === 'bar' && kit) this._barEnsure();
-  if (k === 'nav' && !kit && el) { if (this._barEnsure()) { el.appendChild(P.viewer); el.appendChild(P.layouts); } }
-  if (k === 'set' && !kit && el) { if (this._barEnsure()) { el.appendChild(P.lname); el.appendChild(P.gear); } }
-  if (k === 'tourBtn' && el) P.tbtn = el;
+  var P = this._P || (this._P = {}), el = this._SL[k];
+  if (k === 'bar' && el) this._barEnsure();
   if (k === 'probs') { P.probSig = null; this._fillProbs(); }
   if (k === 'probCount') { P.cntSig = null; this._fillCount(); }
   if (k === 'warnIco') { P.warnSig = null; this._fillWarn(); }
@@ -135,7 +126,7 @@ _runner() {
   var P = this._P || (this._P = {}), self = this;
   if (P.runner) return P.runner;
   var root = this._rootEl; if (!root) return null;
-  P.runner = kitTourRunner({ tours: this._tours(), root: root, top: this._look() === 'kit' ? 46 : 66,
+  P.runner = kitTourRunner({ tours: this._tours(), root: root, top: 46,
     layer: function () { return self._layer(); },
     ok: function (expect) {   // the builder's predicates ask whether the step was done since it began: a snapshot at its start
       var st = P.runner && P.runner.state(), key = st ? st.id + ':' + st.i : '';

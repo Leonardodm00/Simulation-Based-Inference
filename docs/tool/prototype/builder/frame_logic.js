@@ -373,9 +373,8 @@ _tourDo() {                  // "Do it for me": each performs its step as the us
   };
   function J2(o) { return JSON.stringify(o); }
 }
-_tourVals() {                // the tutorials are the kit's (frame_parts.js): the frame only gives the root and the button
-  var self = this;
-  return { tourMenu: function () { self._tourMenu(); }, setRoot: this._rootCb() };
+_tourVals() {                // the tutorials are the kit's (frame_parts.js): the frame only gives the root
+  return { setRoot: this._rootCb() };
 }
 _rootCb() {                  // the frame's root (.mb): the kit's floating boxes live in it (it carries kt-tokens)
   var self = this;
@@ -398,7 +397,7 @@ _rangeFree() {               // the free view of Search ranges (contract, "V4 fr
   var L = rect('.mb-left'), Rr = rect('.mb-right'), H = rect('.mb-hud');
   if (over(L) && L.right < C.left + C.width / 2) f.l = Math.round(L.right - C.left);
   if (over(Rr) && Rr.left > C.left + C.width / 2) f.r = Math.round(C.right - Rr.left);
-  ['[data-tour="render-legend"]', '[data-tour="mode"]', '[data-tour="links"]', '[data-tour="settings"]'].forEach(function (q) {
+  ['[data-tour="render-legend"]', '[data-tour="mode"]'].forEach(function (q) {
     var R = rect(q); if (over(R) && R.top < C.top + C.height / 2) f.t = Math.max(f.t, Math.round(R.bottom - C.top)); });
   if (over(H) && H.top > C.top + C.height / 2) f.b = Math.round(C.bottom - H.top);
   eng.setRangeFree(f);
@@ -409,7 +408,7 @@ _focusAfter() {              // V7.4: a problem's "which control" link scrolls t
   var el = root.querySelector('[data-tour="' + t + '"]'); if (!el) return;
   if (el.scrollIntoView) el.scrollIntoView({ block: 'center', inline: 'nearest' });
   var f = null;   // the value itself first (a typed field, a slider's head, a level), the switch last
-  if (el.querySelector) ['input:not([type="range"])', 'input', '.rg-chips button', 'button.mb-seg', 'button[role="switch"]'].some(function (q) { f = el.querySelector(q); return !!f; });
+  if (el.querySelector) ['input:not([type="range"])', 'input', '.rg-chips button', 'button[role="switch"]'].some(function (q) { f = el.querySelector(q); return !!f; });
   if (!f) { if (el.setAttribute) el.setAttribute('tabindex', '-1'); f = el; }
   if (f && f.focus) f.focus();
   this._focused = t;
@@ -490,13 +489,6 @@ renderVals() {
   var notes = exOn && (base === 'model' || base === 'enc' || base.indexOf('stage:') === 0 || base === 'flow') ?
     A.warn.map(function (w) { return { text: w.text, col: 'var(--flag)', mark: 'Warning.' }; }).concat(A.info.map(function (w) { return { text: w.text, col: 'var(--muted)', mark: 'Note.' }; })) : [];
   var hov = mode === 'model' ? s.hov : null, tip = hov ? this._titleOf(hov.path, A) : '';
-  var chip = function (on) { return { bg: on ? 'var(--accent)' : 'transparent', fg: on ? 'var(--on-accent)' : 'var(--ink)', bd: on ? 'var(--accent)' : 'var(--hair2)' }; };
-  var cv = chip(view.loss), cg = chip(view.ghosts), cl = chip(view.labels), cp = chip(!!s.playing);
-  // the mode switch (D-232 V4.1): one control, two modes; with a loaded model there is no search to set
-  var MODES = [['ranges', 'Search ranges'], ['model', 'Model']];
-  var modes = MODES.map(function (q) { var on = mode === q[0], c = chip(on), dis = q[0] === 'ranges' && !setup;
-    return { label: q[1], on: on, bg: dis ? 'transparent' : c.bg, fg: dis ? 'var(--muted)' : c.fg, bd: c.bd, dis: dis, id: 'mode-' + q[0],
-      pick: function () { if (dis) return; if (q[0] === 'ranges') self._showRanges(); else if (mode !== 'model') self._showInstance(false); } }; });
   var LN = [['guided', 'Guided'], ['standard', 'Standard'], ['expert', 'Expert'], ['author', 'Author']];
   var TV = this._tourVals(), SL = this._slots();
   // the explanation of the selected parameter, at this layer's detail (shown only with explanations on)
@@ -506,11 +498,11 @@ renderVals() {
   return Object.assign({}, SV, TV, {
     layer: layer, layerName: LN.filter(function (q) { return q[0] === layer; })[0][1],
     // the shell's shared parts (frame_parts.js): the slots they are mounted in
-    setLeft: R.left, setBar: SL.bar, setNav: SL.nav, setSet: SL.set, setTourBtn: SL.tourBtn, setProbs: SL.probs, setProbCount: SL.probCount, setWarnIco: SL.warnIco,
+    setLeft: R.left, setBar: SL.bar, setProbs: SL.probs, setProbCount: SL.probCount, setWarnIco: SL.warnIco,
     explainOn: exOn, motionOn: motion, stillCls: motion ? '' : ' mb-still kt-calm',
-    subText: BUILDER_MODEL + ' \u00b7 project ' + BUILDER_PROJECT.project.name, probHead0: kitProblemsHead([]).head,
-    // the two modes
-    modes: modes, modeRanges: ranges, modeModel: mode === 'model', loaded: !setup, instOn: inst,
+    probHead0: kitProblemsHead([]).head,
+    // the two modes (their switch is in the bar: frame_parts.js)
+    modeRanges: ranges, modeModel: mode === 'model', loaded: !setup, instOn: inst,
     modelTitle: !setup ? 'A loaded model' : 'An instance of the ranges',
     instNote: inst ? 'Drawn at random from the current ranges' + (instFrom ? ', for the search ' + instFrom : '') + '. Each draw is one model the search could train.' : '',
     instAnother: function () { self._showInstance(true); }, instBack: function () { self._showRanges(); },
@@ -530,10 +522,9 @@ renderVals() {
     tipOn: !!hov, tipX: hov ? Math.round(hov.x + 16) : 0, tipY: hov ? Math.round(hov.y + 14) : 0, tipS: segs(tip),
     playLabel: s.playing ? 'Stop' : 'Forward pass', playDis: !motion, playTitle: motion ? 'Run one window through the model' : 'Motion is off in the settings',
     play: function () { if (!self._eng || !self._motionOn()) return; if (s.playing) self._eng.stop(); else self._eng.play(); },
-    cpBg: cp.bg, cpFg: cp.fg, cpBd: cp.bd, playing: !!s.playing,
+    playing: !!s.playing,
     vLoss: view.loss, vGhosts: view.ghosts, vLabels: view.labels,
     tLoss: setView('loss'), tGhosts: setView('ghosts'), tLabels: setView('labels'),
-    cvBg: cv.bg, cvFg: cv.fg, cvBd: cv.bd, cgBg: cg.bg, cgFg: cg.fg, cgBd: cg.bd, clBg: cl.bg, clFg: cl.fg, clBd: cl.bd,
     reset: function () { self._go('model'); },
     hudEnc: this._n(A.enc), hudFlow: this._n(A.flow.params), hudTot: this._n(A.total), hudAll: this._n(A.totalM), hudM: String(A.M),
     hudLen: A.lengths.join(' → '), hudRf: this._int(A.rf), hudWarn: A.warn.length ? A.warn.length + ' warning' + (A.warn.length > 1 ? 's' : '') : '',
