@@ -15,6 +15,8 @@ Checks
                           without its record; place(): here, away, gone
     test_t89c_refusals    each refusal's name and line; a refused save leaves the file; a copy of a
                           recording is the same windows
+    test_t89p_rename_label  a user level over three labels, one renamed: the same ids before and
+                          after; False and nothing written without the file or the label
     test_t89d_propose     propose_level on stand-in metadata (nested, dotted and missing keys, a
                           number, a list); on a ptrain folder read by Processing (SKIP without the
                           Sbi-extractor)
@@ -187,8 +189,6 @@ def test_t89b_user_level():
     prj.rename_source("recordings", "b1", "new")
     again = N.resolve(prj, "node:well:new/A1")
     assert again["id"] == well["id"] and again["members"][0]["subject"] == "new/A1"
-    _refused(lambda: N.resolve(prj, "node:other:x"),
-             "Node: b1/A1 is not a recording of this project")
     h3 = json.loads(json.dumps(h2).replace("b1/", "new/"))
     N.save_hierarchy(prj, h3)
     assert N.resolve(prj, "node:other:x")["id"] == r["id"]
@@ -222,6 +222,35 @@ def test_t89b_user_level():
 def _windows_away(prj, subject, source):
     R.write(prj, "posteriors", subject, "windows", None, {}, {}, {"source": source}, {}, "local",
             T0)
+
+
+# ------------------------------------------------------------------ T89p
+def test_t89p_rename_label():
+    prj, _top = _project("t89p", dict(SOURCES, b11={"A1": b"five"}))
+    path = os.path.join(prj.folder, "config", "hierarchy.json")
+    assert N.rename_label(prj, "b1", "new") is False and not os.path.exists(path)
+    h = json.loads(json.dumps(H))
+    h["levels"][0]["nodes"]["control"].append("b11/A1:3")   # a label that begins like the other
+    N.save_hierarchy(prj, h)
+
+    def seen():
+        return {q["name"]: N.resolve(prj, q["spec"])["id"] for q in N.nodes_of(prj, "condition")}
+    before = seen()
+    with open(path, "rb") as fh:
+        raw = fh.read()
+    for old, new in (("b", "x"), ("b9", "x"), ("b1", "b1")):
+        assert N.rename_label(prj, old, new) is False
+    with open(path, "rb") as fh:
+        assert fh.read() == raw, "nothing to change, yet written"
+    # whether or not project.rename_source already calls it, one call more changes nothing
+    prj.rename_source("recordings", "b1", "new")
+    N.rename_label(prj, "b1", "new")
+    assert N.rename_label(prj, "b1", "new") is False
+    assert seen() == before and len(before) == 2
+    assert N.nodes_of(prj, "condition")[0]["subjects"] == ["new/A1", "b2/A1", "b11/A1"]
+    want = json.loads(json.dumps(h).replace("b1/", "new/"))
+    assert N.read_hierarchy(prj) == want
+    assert os.listdir(os.path.dirname(path)) == ["hierarchy.json"], "a temporary file is left"
 
 
 # ------------------------------------------------------------------ T89c

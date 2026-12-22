@@ -170,11 +170,35 @@ def save_hierarchy(project, data):
     for lev in data["levels"]:
         for name in lev["nodes"]:
             _resolve(project, "%s%s:%s" % (PREFIX, lev["name"], name), data, known)
+    return _write(project, data)
+
+
+def _write(project, data):
     path = project.path_for("config", HIERARCHY_FILE, parents=True)
     # the order of the levels and of their nodes is the user's: kept
     text = json.dumps(data, indent=1, ensure_ascii=True, allow_nan=False) + "\n"
     results._write_atomic(path, text.encode("ascii"))
     return path
+
+
+def rename_label(project, old, new):
+    """Rewrites the members "<old>/..." of the project's own levels as "<new>/..." in
+    config/hierarchy.json (atomically), for a recordings source whose label is renamed; returns
+    whether anything changed. Without the file, or when no member names `old`: False, nothing
+    written. The members are not looked up, so it may be called before or after the label itself
+    changes; the nodes' ids do not depend on it. NodeRefused for a file that cannot be read."""
+    if old == new:
+        return False
+    data, changed = read_hierarchy(project), False
+    for lev in data["levels"]:
+        for name, texts in lev["nodes"].items():
+            # a label holds no "/", so the text up to the first one is the whole label
+            renamed = [new + t[len(old):] if t.startswith(old + "/") else t for t in texts]
+            changed = changed or renamed != texts
+            lev["nodes"][name] = renamed
+    if changed:
+        _write(project, data)
+    return changed
 
 
 # ------------------------------------------------------------------ a description -> its members

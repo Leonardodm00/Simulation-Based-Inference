@@ -286,7 +286,14 @@ def _extraction_differs(cfg, manifest):
 def _compute_windows(ctx):
     """x (n, W) f4 and trace (n_sub, K) f4 [spikes per bin per electrode]; subregion, window_idx
     (n,) i8; t_start_s (n,) f8 [s]: the windows of the bundle's extraction with t_start >= t_a and
-    t_start + W / fs_ifr <= t_b, the span [t_a, t_b] [s] (t_b None: the recording's end)."""
+    t_start + W / fs_ifr <= t_b, the span [t_a, t_b] [s].
+
+    t_b = min(`inference.span.end_s`, T_rec), T_rec the recording's duration [s] (None: T_rec):
+    one span serves the whole project, so an end beyond a shorter recording is clipped, as
+    Neuronal dynamics does, not refused. The summary holds the span as used, `span_s`, and
+    `span_clipped`. The record's params hold the key's value, not the clipped one: changing the
+    end between two values that are both beyond T_rec makes this record stale although the same
+    windows would come out (accepted: results.state compares the values)."""
     from sbitool import session, windows
     b = _bundle(ctx.project)
     if b.manifest.get("extraction") is None:
@@ -312,8 +319,13 @@ def _compute_windows(ctx):
         subs, tr = s.subregions(), s.traces()
         T_rec, window_s, fs = desc["recording"]["duration_s"], desc["window_s"], tr["fs_ifr_hz"]
         a, e = ctx.params[K_START], ctx.params[K_END]
-        a, e = float(a), T_rec if e is None else float(e)
-        s.windows(a, e)                 # the session refuses a span outside the recording
+        clipped = e is not None and float(e) > T_rec
+        a, e = float(a), T_rec if e is None or clipped else float(e)
+        if a >= T_rec:
+            raise PosteriorsRefused("The span starts after the recording's end", "start %g s, the "
+                                    "recording lasts %g s" % (a, T_rec), "Start the span earlier: "
+                                    "nothing of this recording lies in it.", key=K_START)
+        s.windows(a, e)                 # the session's own checks of the span
         x, ids = windows.cut(tr["x"], W, fs)
     except (session.SessionError, windows.WindowsError) as exc:
         raise PosteriorsRefused(NAME_RECORDING, _first_line(exc), "The recording, its source's "
@@ -321,13 +333,15 @@ def _compute_windows(ctx):
                                 "for.") from exc
     keep = (ids["t_start_s"] >= a) & (ids["t_start_s"] + window_s <= e)
     if not keep.any():
-        raise PosteriorsRefused("No whole window in the span", "a window is %g s long" % window_s,
-                                "Widen the span, or use a longer recording.", key=K_START)
+        raise PosteriorsRefused("No whole window in the span", "a window is %g s long%s"
+                                % (window_s, ", the recording lasts %g s" % T_rec if clipped
+                                   else ""), "Widen the span, or use a longer recording.", key=K_START)
     arrays = {"x": x[keep], "trace": np.asarray(tr["x"], dtype=np.float32)}
     arrays.update((k, ids[k][keep]) for k in session.WINDOW_KEYS)
     summary = {"rec": ctx.subject, "n": int(keep.sum()), "n_sub": len(subs),
                "per_subregion": np.bincount(arrays["subregion"], minlength=len(subs)).tolist(),
-               "T_rec": T_rec, "window_s": window_s, "fs_ifr_hz": fs, "W": W, "span": [a, e],
+               "T_rec": T_rec, "window_s": window_s, "fs_ifr_hz": fs, "W": W, "span_s": [a, e],
+               "span_clipped": clipped,
                "excluded": s.excluded, "excluded_absent": sorted(set(listed) - held),
                "subregions": [{k: q[k] for k in ("index", "center", "members")} for q in subs],
                "extraction_differs": _extraction_differs(ctx.cfg, b.manifest)}
