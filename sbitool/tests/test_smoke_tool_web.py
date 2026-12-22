@@ -234,6 +234,9 @@ def _codec_cases():
     arr("bool 50x2", b, "Uint8Array", np.uint8)
     arr("nested in a dict and a list", f8[:100].copy(), "Float64Array", "<f8", path=["a", "b", 1],
         wrap=lambda a: {"a": {"b": [1, a]}})
+    # a small float array that holds an infinity travels in the exact form (SPEC 93.6, corrected 2026-12-22)
+    arr("float64 2x2 with +inf, -inf and NaN: exact", np.array([[1.0, np.nan], [np.inf, -np.inf]]),
+        "Float64Array", "<f8")
     big = np.arange(65, dtype=np.int64)
     big[10] = 2**53 + 1
     cases.append({"name": "int64 beyond 2^53 refused", "encoded": S.encode(big),
@@ -243,10 +246,10 @@ def _codec_cases():
                   "refused": "an encoded array of dtype"})
     cases.append({"name": "short bytes refused", "encoded": dict(bad, shape=[1001]),
                   "refused": "an encoded array of shape"})
-    value = {1: (np.int64(2), {"x": [float("nan"), np.uint8(7)]}), "small": np.array([[1.0, np.nan], [np.inf, 4.0]]),
+    value = {1: (np.int64(2), {"x": [float("nan"), np.uint8(7)]}), "small": np.array([[1.0, np.nan], [2.0, 4.0]]),
              "k": None, "t": True}
     cases.append({"name": "inline values (NaN to null, int keys, tuples)", "encoded": S.encode(value),
-                  "expected": {"1": [2, {"x": [None, 7]}], "k": None, "small": [[1.0, None], [None, 4.0]],
+                  "expected": {"1": [2, {"x": [None, 7]}], "k": None, "small": [[1.0, None], [2.0, 4.0]],
                                "t": True}})
     return cases
 
