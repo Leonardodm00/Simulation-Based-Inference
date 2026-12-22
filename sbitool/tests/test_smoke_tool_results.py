@@ -38,6 +38,10 @@ Checks
                              ids refused; load_folder accepts one whose model and draws are
                              the project's (the folder's own draws loaded first), refuses the
                              others with the exact line (block 84a)
+    test_t82j_only           load_folder's `only`: the records not named are not looked at,
+                             so that a newer record here is not replaced by an older one of
+                             the folder; without `only`, and with every name, as before
+                             (block 91)
 
 Run
     PYTHONDONTWRITEBYTECODE=1 python3 sbitool/tests/test_smoke_tool_results.py [check ...]
@@ -777,6 +781,43 @@ def test_t82i_node():
           "its draws; 7 folders refused")
 
 
+def test_t82j_only():
+    from sbitool import results
+    content = b"\x0c" * 60
+    top, prj, rec = _setup("t82j", content)
+    src = results.digest_source(prj, rec)
+    out = _cluster_out("t82j_out", content)
+    for i, step in enumerate(("filt", "ref", "det")):
+        results.write(out, "processing", SUBJ, step, {"x": np.full(3, i)}, {}, {},
+                      {"source": src if step != "ref" else "e" * 64}, {}, "hpc", _timing())
+    rel = {s: "analysis/%s/processing/%s.json" % (SUBJ, s) for s in ("filt", "ref", "det")}
+    for r in rel.values():
+        assert os.path.isfile(os.path.join(out.folder, r)), r
+    # a newer record here, and an older one in the folder
+    results.write(prj, "processing", SUBJ, "filt", {"x": np.full(3, 9)}, {}, {}, {"source": src},
+                  {}, "local", _timing(5))
+    newer = results.digest(prj, "processing", SUBJ, "filt")
+    before = _snapshot(prj.folder)
+    assert results.load_folder(prj, out.folder, only=set()) == {"loaded": [], "refused": []}
+    assert _snapshot(prj.folder) == before
+    got = results.load_folder(prj, out.folder, only={rel["det"], "analysis/no/such.json"})
+    assert got == {"loaded": [{"layout": "processing", "subject": SUBJ, "step": "det",
+                               "replaced": False}], "refused": []}, got
+    assert results.digest(prj, "processing", SUBJ, "filt") == newer, "the newer one was replaced"
+    assert results.digest(prj, "processing", SUBJ, "det") == \
+        results.digest(out, "processing", SUBJ, "det")
+    # a named record is judged as ever
+    got = results.load_folder(prj, out.folder, only=[rel["ref"]])
+    assert got["loaded"] == [] and [q["line"] for q in got["refused"]] == \
+        ["computed on another recording"], got
+    # every name = no `only`: the older one replaces the newer, as before block 91
+    a = results.load_folder(prj, out.folder, only=set(rel.values()))
+    b = results.load_folder(prj, out.folder)
+    assert a == b and {q["step"] for q in b["loaded"] if q["replaced"]} == {"filt", "det"}, (a, b)
+    assert results.digest(prj, "processing", SUBJ, "filt") != newer
+    print("[T82j] only: 1 of 3 records loaded, the newer record here kept")
+
+
 CHECKS = [("test_t82a_roundtrip", test_t82a_roundtrip),
           ("test_t82b_chain", test_t82b_chain),
           ("test_t82c_rerun", test_t82c_rerun),
@@ -785,7 +826,8 @@ CHECKS = [("test_t82a_roundtrip", test_t82a_roundtrip),
           ("test_t82f_damaged", test_t82f_damaged),
           ("test_t82g_nothing_outside", test_t82g_nothing_outside),
           ("test_t82h_cache", test_t82h_cache),
-          ("test_t82i_node", test_t82i_node)]
+          ("test_t82i_node", test_t82i_node),
+          ("test_t82j_only", test_t82j_only)]
 
 
 def main():
