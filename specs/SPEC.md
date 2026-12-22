@@ -15265,6 +15265,25 @@ Rulings for commit B:
 
 ---
 
+### Block 98, commit A: as built, and the orchestrator's rulings for its commit B (2026-12-23; they add to the entry of block 98)
+
+Commit A (4656df0 on wip/block-98; merged together with block 96c, which makes the kithost suite's proof read the forms below): `frames/processing/proc_layout.js`, `proc_check.js` (section 3), `README.md` ("The data a drawing reads"). Value forms: `filt` {band or null, order, given}; `ref` {operator or null, by, given}; `det` {given, fs, T, ids, trains {e: samples}, counts, thr, sweep, sweepSamples, grid}; `win` {status, subs, none, K, dt, W, starts, traces, err}; `rates` {per}; `bursts` {per, stats, total}; `stats` {per {id: {n, pts, box with n_fliers}}, other, otherName}; `hist` {rule, per}; every value also `rec` and `digest`. `kit.data`: `subjects`, `rec[id]` {T, fs, ids, kind, place, rows, cols, pitch_um, rate, trains}, `activity[id]`, `view`, `compliance`, `metaRows[id]`. `columns(S, ids, a, b, cols, stage)` returns {min, max, unit, noise, thr (signed)} or null, with optional `peak` and `dots`. Five marked blocks; a panel without its data shows one sentence ("The recording has not been read yet.") and no digit.
+
+Proof [implementer's run; kit c4e9171, the same data file; its copy of the renderer = `render.js` plus `--disable-partial-raster`]: `before` against `after` 541 of 541 states with 0 differing pixels, equal texts, equal audit (walk 43, guided 120, standard, expert and author 126 each); `before` twice identical in 421 of 421 states (the second `before` of `guided` was not rendered). [orchestrator] Accepted under C4: a second `before` only serves to read a difference, and there is none. Beyond pixels: every canvas call, hit, legend, status, text and problem of the old frame against the new in 52 states and 2 layers, 3,094,395 canvas calls, 0 different. The frame's check: ALL PASS 2052 of 2052 before; the same unedited check 2052 of 2052 after; the new check 2293 of 2293 (241 added: the cut made, `prepCore` removed, 78 panels with something missing show a reason and no digit, 100 drawings from the values alone equal the frame's call for call).
+
+Rulings for commit B:
+- The map's smoothing is a DISPLAY transform, not data: its function stays in the layout's unmarked code (today it lives in `procCore`, which a page does not have, and `mapFields` throws with smoothing above 0), and the text names the kernel.
+- Compliance: `processing.compliance` also returns the label of the source it compared with (the engine has it and drops it); made with block 96c. The engine's names are the page's (`W`, not `window_bins`); the frame's own rows (`own`, `bankKey`) are illustrative.
+- The `view` request (H-b): the layout publishes the electrodes shown, the stage after fallback and the plot's width in columns, which today are known only inside `drawTraces`.
+- `rec[id].rate` ({e: Hz} or null) feeds "the nine most active"; null gives the first nine (P98-3).
+- The probe: rows and columns are the bounding box of the recording's own electrodes, not the grid's width (a 12 x 12 patch of a grid 48 wide is drawn 12 wide); `pitch_um` None gives places without a scale bar; no regular grid: P98-1.
+- After Filtering or Referencing alone runs again, the frame shows Detection's OWN spikes with Detection stale, as the engine does (today the frame's spikes silently follow the new chain: the marked line in `trainsOf` goes). A visible change that follows the engine.
+- `T` is given by the host before mount (`processing.metadata`); `win.err` does not occur on a page (the engine refuses); the f_s text reads the recording's own `fs`.
+- A panel whose step is done but whose arrays are missing shows the kit's K-b state, not the green mark.
+- Commit B waits for the kit's further commit (K-a, K-b) and the user's answers U1, U2; the lines above do not depend on them.
+
+---
+
 ## 6. Pipeline entry points
 
 | Command | Purpose | Minimal configuration for testing | Expected runtime |
