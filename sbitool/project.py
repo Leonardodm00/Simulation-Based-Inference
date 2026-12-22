@@ -814,6 +814,8 @@ class Project(object):
             if kind == "recordings":
                 from sbitool import nodes       # here: nodes imports this module
                 levels = nodes.rename_label(self, old, new)
+                from sbitool import exporting   # here: exporting imports this module
+                exporting.rename_label_in(data, old, new)   # the Summary's and the sets' batches
             data["data"][kind][i]["label"] = new
             self._save(data, T)
         except BaseException:
