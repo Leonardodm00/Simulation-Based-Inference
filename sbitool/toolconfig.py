@@ -4,7 +4,11 @@ Q21).
 
 Every parameter a layout shows is ONE row of KEYS: the engines validate
 against it, the pages read it (params_for_kit), and the configuration file
-`<project>/config/sbitool.json` holds the five sections. The rows' values
+`<project>/config/sbitool.json` holds the five sections with ONLY the values
+that were set (set_value, write; `stored` lists them, `reset` removes one). A
+key not in the file follows its default at every `read`, whatever gives that
+default: the table, or a context (the bundle's draws and seed, the
+recording's end). A file holding every key is read the same way. The rows' values
 are copied from the frozen layouts (docs/tool/prototype/frames/<layout>/
 <layout>_layout.js, `params`) and pinned by the contract test
 (sbitool/tests/test_smoke_tool_toolconfig.py, T81g), whose DEPARTURES lists
@@ -54,8 +58,7 @@ orchestrator):
               None ("no upper threshold", schema.EXTRACTION_OPTIONAL_KEYS).
     None for `inference.span.end_s` (NONE_MEANS_CONTEXT): "the recording's
               end"; its default without a T_rec context, resolved to T_rec
-              by `defaults(context=...)`. A recording-specific value is never
-              written implicitly (set_value completes without T_rec).
+              by `defaults(context=...)`. No default is ever written.
 
 Pure ASCII, LF only.
 """
@@ -709,6 +712,14 @@ def _load(project):
     return cfg
 
 
+def stored(project):
+    """{key: value}: what the file holds, as written there: the values that
+    were set, the others following their defaults; {} without a file. Not
+    validated (`read` does it); ConfigRefused for a file that is not JSON or
+    not of CONFIG_SCHEMA's form."""
+    return _load(project) or {}
+
+
 def _refuse_file(project, probs):
     p0 = probs[0]
     raise ConfigRefused(FILE_PROBLEM_NAME, p0["line"],
@@ -738,10 +749,11 @@ def read(project, context=None, only=None):
 
 
 def _dump(cfg):
+    """The file's text: "schema" and the five sections, holding cfg's keys."""
     data = {"schema": CONFIG_SCHEMA}
     for sec in SECTIONS:
         data[sec] = {}
-    for k in keys():
+    for k in (k for k in keys() if k in cfg):
         sec, inner = k.split(".", 1)
         data[sec][inner] = normalise(k, cfg[k])
     return json.dumps(data, sort_keys=True, indent=1, ensure_ascii=True,
@@ -750,8 +762,9 @@ def _dump(cfg):
 
 def write(project, cfg, context=None):
     """Validates complete(cfg, context) with the context (refused as
-    `read`), then writes ALL keys atomically to project.path_for("config",
-    "sbitool.json", parents=True); returns the path. `context` (an addition
+    `read`), then writes the keys of cfg, and no other, atomically to
+    project.path_for("config", "sbitool.json", parents=True), in place of
+    what the file held; returns the path. `context` (an addition
     to the entry's signature): without it the static range of a
     WIDENING_CONTEXTS key is not checked, as in `read` (set_value checks it
     for the key it sets)."""
@@ -761,7 +774,7 @@ def write(project, cfg, context=None):
         p0 = probs[0]
         raise ConfigRefused(PROBLEM_NAME, p0["line"], p0["what"], key=p0["key"],
                             problems=probs)
-    text = _dump(full)
+    text = _dump(cfg)
     path = _path(project, parents=True)
     fd, tmp = tempfile.mkstemp(prefix=".sbitool.json.", dir=os.path.dirname(path))
     try:
@@ -776,26 +789,43 @@ def write(project, cfg, context=None):
 
 
 def set_value(project, key, value, context=None):
-    """Read, normalise, validate (with the context), write; returns the new
-    cfg. The refusal names `key` (exc.key). The file is completed without
-    the T_rec context (a recording's duration is never written implicitly)
-    and with the bundle's sample when given. Without its context a
+    """Sets one key in the file: the keys it holds and this one are written,
+    a value equal to the default too (it was set); returns the completed cfg
+    (`read` with the context). The completed configuration is validated with
+    the context first. The refusal names `key` (exc.key). Without its context a
     WIDENING_CONTEXTS key is checked against its whole static range; the
     other keys are judged as `read` does. A refused value leaves the file as
     it was."""
     ctx = _check_context(context)
-    stored = _load(project) or {}
     v = normalise(key, value)
-    stored = dict(stored)
-    stored[key] = v
+    held = stored(project)
+    held[key] = v
     own = _own_problems(_BY_KEY[key], v, ctx, static_range=True)
-    probs = own + [p for p in validate(complete(stored, ctx), ctx) if p not in own]
+    probs = own + [p for p in validate(complete(held, ctx), ctx) if p not in own]
+    return _write_checked(project, key, held, probs, context)
+
+
+def reset(project, key, context=None):
+    """Removes `key` from the file, so that it follows its default again;
+    returns the completed cfg (`read` with the context). A key the file does
+    not hold: nothing written. Refused, the refusal naming `key` and the file
+    left as it was, when the configuration is not valid with the default in
+    its place (a burst's end threshold below the stored begin threshold)."""
+    row(key)                            # refuses an unknown key
+    held = stored(project)
+    if key not in held:
+        return read(project, context)
+    del held[key]
+    return _write_checked(project, key, held, validate(complete(held, context), context),
+                          context)
+
+
+def _write_checked(project, key, held, probs, context):
+    """set_value's and reset's end: refuse with probs, naming key, or write held."""
     if probs:
-        mine = [p for p in probs if p["key"] == key] or probs
-        p0 = mine[0]
+        p0 = ([p for p in probs if p["key"] == key] or probs)[0]
         raise ConfigRefused(PROBLEM_NAME, p0["line"], p0["what"], key=key, problems=probs)
-    wctx = {n: x for n, x in ctx.items() if n != "T_rec"}
-    write(project, complete(stored, wctx), wctx)
+    write(project, held, context)
     return read(project, context)
 
 
