@@ -494,7 +494,7 @@ class _Job:
     def __init__(self, jid, lane, view, engine, method, args, title):
         self.id, self.lane, self.view = jid, lane, view
         self.engine, self.method, self.args, self.title = engine, method, args, title
-        self.about = {"layout": engine if engine in results.LAYOUTS else None}
+        self.about = {"layout": engine if engine in results.LAYOUTS else args.get("layout")}
         self.about.update((k, args.get(k)) for k in ("subject", "step", "params"))
         # its is_set is the engine's `cancel`; set on a queued job: it was taken off its queue
         self.stop = threading.Event()

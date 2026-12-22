@@ -55,7 +55,8 @@ ACCESS = {
         "set_settings": WRITE, "set_route": WRITE,
         "add_source": HOLD, "rename_source": HOLD, "remove_source": HOLD, "move_source": HOLD,
         "set_model": HOLD, "prepare": SHOW},
-    "config": {"values": READ, "params": READ, "diff": READ, "set_value": WRITE},
+    "config": {"values": READ, "params": READ, "diff": READ, "stored": READ, "set_value": WRITE,
+               "reset": WRITE},
     "processing": dict(_LAYOUT, problems=SHORT, view=SHOW, compliance=SHORT, metadata=SHORT),
     "dynamics": dict(_LAYOUT, overview=READ),
     "diagnostics": dict(_LAYOUT, load_evaluation=RUN, compute_heldout=RUN, training=READ,
@@ -67,7 +68,10 @@ ACCESS = {
     "results": {"entries": READ, "load_folder": RUN},
     "export": {"summary": READ, "sets": READ, "plan": READ, "save_summary": WRITE,
                "save_sets": WRITE, "write": RUN},
-    "jobs": {"write": WRITE},
+    # expected times a node's density, as posteriors.expected_cost; so does write, once for each
+    # node's step, and its times are longer beside a run
+    "jobs": {"write": WRITE, "expected": RUN, "progress": READ, "read_plan": READ, "load": RUN,
+             "read_cluster": READ, "save_cluster": WRITE, "cluster_from_pipeline": WRITE},
     "builder": {"architecture": READ, "validate_search": READ}}
 CANCELLABLE = {
     "processing": ("run",), "dynamics": ("run",),
@@ -372,14 +376,28 @@ class ConfigEngine(_Adapter):
     def diff(self):
         return toolconfig.diff(toolconfig.read(self._project))
 
+    def stored(self):
+        """{key: value} of the keys that were set; the others follow their
+        defaults."""
+        return toolconfig.stored(self._project)
+
+    def _own_context(self, key, subject, node):
+        """The context of that key alone, and never the recording's duration
+        (ruling P8), or None."""
+        c = toolconfig.row(key)["context"]
+        v = None if c in (None, "T_rec") else self._context(c, subject, node)
+        return None if v is None else {c: v}
+
     def set_value(self, key, value, subject=None, node=None):
-        """toolconfig.set_value with the context of that key alone, and never
-        the recording's duration (ruling P8); then `values` of its section."""
-        r = toolconfig.row(key)
-        c = None if r["context"] == "T_rec" else r["context"]
-        v = None if c is None else self._context(c, subject, node)
-        toolconfig.set_value(self._project, key, value, None if v is None else {c: v})
-        return self.values(r["section"], subject, node)
+        """toolconfig.set_value, then `values` of the key's section."""
+        toolconfig.set_value(self._project, key, value, self._own_context(key, subject, node))
+        return self.values(toolconfig.row(key)["section"], subject, node)
+
+    def reset(self, key, subject=None, node=None):
+        """toolconfig.reset (the key follows its default again), then `values`
+        of its section."""
+        toolconfig.reset(self._project, key, self._own_context(key, subject, node))
+        return self.values(toolconfig.row(key)["section"], subject, node)
 
 
 class _LayoutEngine(_Adapter):
@@ -611,13 +629,55 @@ class ExportEngine(_Later):
 
 
 class JobsEngine(_Later):
-    """Block 91 (sbitool.jobs): writes a job's folder in the project; nothing
-    is submitted."""
+    """Block 91 (sbitool.jobs): writes a job's folder in the project, reads
+    one, loads one copied back; nothing is submitted.
+
+    A job's folder may lie anywhere: it is named by an absolute path ("~/"
+    accepted) of an existing folder, never relative to where the server was
+    started, and only as a folder holding a plan.json of block 91's schema;
+    `read_plan` and `progress` give that plan and the tasks' states, no other
+    file. `load` only reads it and writes through results.load_folder and
+    Project.path_for."""
     NAME, ENGINE, MODULE = "Cluster jobs", "jobs", "jobs"
+
+    @staticmethod
+    def _folder(folder):
+        return folder_listing("" if folder is None else folder)["path"]
 
     def write(self, layout, subjects, steps, params=None, heldout=None, n_parts=None):
         return self.load_module().write(self._project, layout, subjects, steps, params=params,
                                         heldout=heldout, n_parts=n_parts)
+
+    def expected(self, layout, subject, steps, params=None, progress=None):
+        return self.load_module().expected(self._project, layout, subject, steps, params)
+
+    def progress(self, folder):
+        return self.load_module().progress(self._folder(folder))
+
+    def read_plan(self, folder):
+        return self.load_module().read_plan(self._folder(folder))
+
+    def load(self, folder, progress=None):
+        return self.load_module().load(self._project, self._folder(folder))
+
+    def read_cluster(self):
+        return self.load_module().read_cluster(self._project)
+
+    def save_cluster(self, data):
+        """Result: `read_cluster`, not the path."""
+        self.load_module().save_cluster(self._project, data)
+        return self.read_cluster()
+
+    def cluster_from_pipeline(self, config_path):
+        """Four values of a .json file named by its absolute path."""
+        path = os.path.expanduser(config_path) if isinstance(config_path, str) else ""
+        why = "not an absolute path" if not os.path.isabs(path) else \
+            "not a .json file" if not path.endswith(".json") else \
+            "%s does not exist" % path if not os.path.isfile(path) else None
+        if why is not None:
+            raise Refusal("The cluster", "Configuration: " + why, "Give the absolute path of a "
+                          "configuration of the pipeline.", key="config_path")
+        return self.load_module().cluster_from_pipeline(path)
 
 
 class BuilderEngine(_Later):

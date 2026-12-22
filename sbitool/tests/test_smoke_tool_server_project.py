@@ -26,13 +26,15 @@ Checks
                            metadata; win refused (the check SKIPs without the extractor)
     test_t93j_main         the command
     test_t93k_uploads      a PNG kept, refusals, the folder removed; an export with a fake
-                           exporting module; a job folder with a fake jobs module
+                           exporting module (the real one is in T93m)
     test_t93l_generators   block 89's fixture (a real bundle file): every read, write and
                            short method leaves torch's and NumPy's global generators alone;
                            the contexts of `params`; a node by its description
     test_t93m_processing   the Processing suite's raw recording over a real socket: a run, its
                            progress, its record through the three transports; busy, cancel,
                            a page that reloads; an export (block 94) with an uploaded figure
+    test_t93n_jobs         block 91's module on the Processing suite's recording: the cluster, a job
+                           folder, its plan and cost, its tasks run in a copy elsewhere, loaded
 
 Run
     PYTHONDONTWRITEBYTECODE=1 SBIX_CLONE=/path/to/Sbi-extractor flock /tmp/heavy.lock \\
@@ -494,7 +496,8 @@ def test_t93c_access():
                     "kind label index", "set_model": "path", "prepare": "subject=None"},
         "config": {"values": "section=None subject=None node=None",
                    "params": "section subject=None node=None", "diff": "",
-                   "set_value": "key value subject=None node=None"},
+                   "set_value": "key value subject=None node=None", "stored": "",
+                   "reset": "key subject=None node=None"},
         "processing": {"view": "subject t0 t1 n_px electrodes=None stage='raw'",
                        "compliance": "subject simulations=None", "metadata": "subject"},
         "dynamics": {"overview": "subject"},
@@ -512,7 +515,10 @@ def test_t93c_access():
         "export": {"summary": "", "sets": "", "plan": "set panels=None", "save_summary": "changes",
                    "save_sets": "sets", "write": "set upload=None panels=None plan_digest=None "
                    "stale='refuse'"},
-        "jobs": {"write": "layout subjects steps params=None heldout=None n_parts=None"},
+        "jobs": {"write": "layout subjects steps params=None heldout=None n_parts=None",
+                 "expected": "layout subject steps params=None", "progress": "folder",
+                 "read_plan": "folder", "load": "folder", "read_cluster": "",
+                 "save_cluster": "data", "cluster_from_pipeline": "config_path"},
         "builder": {"architecture": "", "validate_search": "ranges"}}
     for layout in R.LAYOUTS:
         args[layout] = dict({"steps": "", "states": "subject=None", "read": "subject step",
@@ -792,6 +798,9 @@ def test_t93f_meanwhile():
         code, b, _h = c.post("/api/project/" + what, body)
         assert code == 409 and b["error"] == "busy", (what, b)
     assert c.job("processing", "view", 409, subject=SUBJ, t0=0, t1=1, n_px=9)["job"] == a
+    _problem(c.call("jobs", "write", 400, layout="dynamics", subjects=[SUBJ], steps=["rates"]),
+             "The cluster")         # answered: it is the job's own refusal, not "busy"
+    assert c.job("jobs", "load", 409, folder=prj.folder)["job"] == a
     assert time.time() - t0 < WAIT_S / 2, "an answer waited for the run"
     assert _snapshot(prj.folder) == before
     pr.go["det"].set()
@@ -858,13 +867,40 @@ def test_t93g_set_value():
     assert set(c.call("config", "values")) == set(T.keys())
     assert set(c.call("config", "diff")) == {"dynamics.pca.n_components",
                                              "inference.span.start_s"}
+    # what was set, and a key that follows its default again
+    held = c.call("config", "stored")
+    assert held == T.stored(prj) and held["dynamics.pca.n_components"] == 2, held
+    got = c.call("config", "reset", key="dynamics.pca.n_components")
+    assert got["dynamics.pca.n_components"] == T.defaults()["dynamics.pca.n_components"]
+    assert "dynamics.pca.n_components" not in c.call("config", "stored")
+    _problem(c.call("config", "reset", 400, key="no.key"), key="no.key")
+    # the bundle's own sample stays the default after an unrelated key was set
+    prj3, model = _project("t93g3"), os.path.join(_tmpdir("m"), "m.sbibundle")
+    open(model, "w").close()
+    prj3.set_model(model)
+    c3 = _open(prj3)
+    man = {"sample": {"n_post": 500, "seed": 7}, "M": 5}
+    from sbitool import bundle
+    with mock.patch.object(bundle, "read", lambda _p: types.SimpleNamespace(manifest=man)):
+        def sample():
+            v = c3.call("config", "values", section="inference")
+            return v["inference.n_post"], v["inference.seed"]
+        assert sample() == (500, 7)
+        c3.call("config", "set_value", key="dynamics.pca.n_components", value=2)
+        assert sample() == (500, 7) and c3.call("config", "stored") == {
+            "dynamics.pca.n_components": 2}
+        assert c3.call("config", "set_value", key="inference.n_post", value=400)[
+            "inference.n_post"] == 400
+        assert sample() == (400, 7)
+        assert c3.call("config", "reset", key="inference.n_post")["inference.n_post"] == 500
     # the held-out arrays bound the draws, for that key alone
     key = "diagnostics.draws.per_observation"
     c.call("config", "set_value", 400, key=key, value=150)
     _write(prj, "diagnostics", None, "heldout", summary={"n_post": 200})
     assert c.call("config", "set_value", key=key, value=150)[key] == 150
     print("[T93g] a span of 900 s stored, a recording of 12 s: other keys are set; 95 for a "
-          "fraction 400, the file bit for bit as it was; contexts from the records")
+          "fraction 400, the file bit for bit as it was; contexts from the records; the bundle's "
+          "500 draws and seed 7 kept after another key was set; stored, reset")
 
 
 def test_t93h_dynamics():
@@ -1091,14 +1127,8 @@ def test_t93k_uploads():
     fake.plan = lambda project, set, panels=None: {"digest": "d", "panels": panels}  # noqa: A002
     fake.save_sets = lambda project, sets: sets
     fake.save_summary = lambda project, changes: changes
-    jobs = types.ModuleType("sbitool.jobs")
-    answer = {"folder": "f", "file": "f/submit.sh", "text": "#!/bin/bash", "stages": [],
-              "problems": []}
-    jobs.write = lambda project, layout, subjects, steps, params=None, heldout=None, n_parts=None: \
-        dict(answer, stages=[layout, subjects, steps, params, heldout, n_parts])
-    with mock.patch.dict(sys.modules, {"sbitool.exporting": fake, "sbitool.jobs": jobs}), \
-            mock.patch.object(sbitool, "exporting", fake, create=True), \
-            mock.patch.object(sbitool, "jobs", jobs, create=True):
+    with mock.patch.dict(sys.modules, {"sbitool.exporting": fake}), \
+            mock.patch.object(sbitool, "exporting", fake, create=True):
         assert c.call("export", "sets") == [{"name": "s"}] and c.call("export", "summary") == {}
         assert c.call("export", "plan", set={}, panels={"a": 1})["panels"] == {"a": 1}
         assert c.call("export", "save_sets", sets=[1]) == [1]
@@ -1116,8 +1146,6 @@ def test_t93k_uploads():
         put(uid, fig)
         assert c.wait(c.job("export", "write", set={"bad": 1}, upload=uid))["state"] == "failed"
         assert os.listdir(exports) == []
-        r = c.call("jobs", "write", layout="dynamics", subjects=[SUBJ], steps=["rates"])
-        assert r == dict(answer, stages=["dynamics", [SUBJ], ["rates"], None, None, None])
     # closing the project, and the server's end; a folder it did not make stays
     mine = os.path.join(exports, ".upload-mine")
     os.mkdir(mine)
@@ -1193,6 +1221,20 @@ def test_t93l_generators():
     # the time asked for loads the processor: a run, and nothing written
     j = c.done("posteriors", "expected_cost", subject=nid, step="sample", params=short)
     assert j["result"]["seconds"] > 0 and j["lane"] == "run"
+    # a node's job: `write` times the node's density itself, and may do so beside a run
+    from sbitool.tests import test_smoke_tool_jobs as TJ
+    _CLEAN.append(TJ.TS.cleanup)
+    c.call("jobs", "save_cluster", data=TJ.cluster_of("/there", ["b"]))
+    j = c.done("jobs", "expected", layout="posteriors", subject=nid, steps=["sample", "cond"],
+               params=short)
+    assert [e["stage"] for e in j["result"]] == ["sample", "cond"] and j["result"][0][
+        "seconds"] > 0 and j["about"]["layout"] == "posteriors", j
+    TP.PO._TIMED.clear()            # else `write` finds the time `expected` has just measured
+    before = torch.get_rng_state()
+    r = c.call("jobs", "write", layout="posteriors", subjects=[nid], steps=["sample", "cond"],
+               params=short)
+    assert [x["name"] for x in r["stages"]] == ["check", "sample", "sample_merge", "cond"], r
+    assert TP.PO._TIMED and torch.equal(before, torch.get_rng_state()), "jobs.write moved it"
     # the bundle's sample lets a value outside the table's range be set: its own n_post
     n_post = man["sample"]["n_post"]
     assert c.call("config", "set_value", key="inference.n_post", value=n_post)[
@@ -1202,7 +1244,8 @@ def test_t93l_generators():
     j = c.wait(c.job("posteriors", "run", subject=well, step="ppc"))
     assert j["state"] == "failed" and _problem(j), j
     print("[T93l] a node by description and id; contexts from the bundle and the records; the "
-          "read, write, short and show calls left both global generators as they were")
+          "read, write, short and show calls left both global generators as they were, "
+          "jobs.write of a node too")
 
 
 def test_t93m_processing():
@@ -1333,6 +1376,66 @@ def test_t93m_processing():
     print("[T93m] rec_A over a socket: the eight steps; reads, a parameter and a reload during "
           "the detection; busy, cancelled with the next queued; arrays bit for bit: %s"
           % {k: len(v) for k, v in how.items()})
+
+
+def test_t93n_jobs():
+    from sbitool import jobs as J
+    from sbitool.tests import test_smoke_tool_jobs as TJ
+    from sbitool.tests import test_smoke_tool_processing as TP
+    TP._need(True)
+    _CLEAN.append(TJ.TS.cleanup)
+    prj, subj, there = TP._project("t93n"), "batch1/rec_A", os.path.join(_tmpdir("t93n"), "there")
+    shutil.copytree(TP._data(), os.path.join(there, "data"))
+    c = _open(prj)
+    ask = dict(layout="processing", subjects=[subj], steps=["filt", "ref", "det"])
+    assert c.call("jobs", "read_cluster") is None
+    _problem(c.call("jobs", "write", 400, **ask), "The cluster")
+    cluster = TJ.cluster_of(there, ["batch1"])
+    cluster["paths"]["model"] = None
+    b = c.call("jobs", "save_cluster", 400, data=dict(cluster, queue=""))
+    assert _problem(b, "The cluster") and c.call("jobs", "read_cluster") is None
+    assert c.call("jobs", "save_cluster", data=cluster) == cluster == J.read_cluster(prj)
+    assert c.call("jobs", "cluster_from_pipeline", config_path=TJ.LINDDUP) == \
+        J.cluster_from_pipeline(TJ.LINDDUP)
+    for path in (None, "", "linddup.json", os.path.relpath(TJ.LINDDUP), "/etc/passwd", there,
+                 os.path.join(there, "none.json")):
+        _problem(c.call("jobs", "cluster_from_pipeline", 400, config_path=path), "The cluster",
+                 key="config_path")
+    r = c.call("jobs", "write", **ask)
+    assert set(r) == {"folder", "file", "text", "stages", "problems"}
+    assert os.path.dirname(r["folder"]) == os.path.join(prj.folder, "jobs")
+    with open(r["file"]) as f:
+        assert f.read() == r["text"] and r["text"].startswith("#!/bin/bash")
+    assert c.call("jobs", "read_plan", folder=r["folder"]) == S.encode(J.read_plan(r["folder"]))
+    j = c.done("jobs", "expected", layout="processing", subject=subj, steps=ask["steps"])
+    assert j["result"] == J.expected(prj, "processing", subj, ask["steps"]) and j["lane"] == "run"
+    assert {x["not_started"] for x in c.call("jobs", "progress", folder=r["folder"])["stages"]} \
+        == {1}
+    # copied to the cluster, run there task by task, copied back somewhere else
+    back = os.path.join(there, "back", os.path.basename(r["folder"]))
+    shutil.copytree(r["folder"], back)
+    for st in r["stages"]:
+        TJ.TS.steps("task", "--job", back, "--stage", st["name"], "--task", 0)
+    assert [x["fraction"] for x in c.call("jobs", "progress", folder=back)["stages"]] == [1.0, 1.0]
+    plain = os.path.join(there, "data")
+    for folder in (None, "", 3, "jobs", "../x", os.path.join(back, "plan.json"), back + "/none",
+                   plain):
+        for m in ("read_plan", "progress"):
+            _problem(c.call("jobs", m, 400, folder=folder))
+        j = c.wait(c.job("jobs", "load", folder=folder))
+        assert j["state"] == "failed" and _problem(j), j
+    assert c.call("processing", "states", subject=subj)["det"]["state"] == "not_run"
+    before = _snapshot(back)
+    j = c.done("jobs", "load", folder=back)
+    assert len(j["result"]["loaded"]) == 3 and j["result"]["refused"] == [], j
+    assert _snapshot(back) == before, "the folder copied back was changed"
+    assert {c.call("processing", "states", subject=subj)[x]["state"] for x in ask["steps"]} == \
+        {"done"}
+    got = c.call("processing", "read", subject=subj, step="det")
+    assert got["route"] == "hpc"
+    _equal_record(c, got, R.read(prj, "processing", subj, "det"), "processing", subj, "det")
+    print("[T93n] the cluster saved, a job written, its text and plan; run task by task in a copy "
+          "elsewhere and loaded: 3 records done; 8 folders and 7 files refused")
 
 
 CHECKS = [(k, v) for k, v in list(globals().items()) if k.startswith("test_t93")]
