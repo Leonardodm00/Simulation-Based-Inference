@@ -14609,6 +14609,60 @@ Interfaces drafted by a planning agent (Opus, read-only; `/home/claude/work/spec
 
 Read, edited by none of the three: `frames/<layout>/**` (98 to 102), `builder/**` (104), `kit_build.py`, `waves.js`, `project.py`, `results.py`, `stepping.py`, `jobs.py`, `exporting.py`, the engines, `bundle.py`, `model.py`, `schema.py`, `web/data.js`, `web/draw.js`, the old pages.
 
+### Wave S (blocks 95, 96, 97) and the kit commit c4e9171: as built, with the orchestrator's rulings at the gate (2026-12-22; D-315 and the entry that follows it in the log; binding for blocks 98 to 105; where an entry above differs, this section and the code hold)
+
+Each block by its own Opus implementer in its own worktree, gated by the orchestrator (own files only, suites rerun on the merged tree, screens looked at) and merged with --no-ff; `sci/tool` at 3699afb. Suites rerun by the orchestrator on the merged tree: builder 10 of 10, opening 3 of 3 (T97a, the node checks, T97i), kithost 6 of 6 (it holds the Processing proof T96j), web 3 of 3 (T51a passes: `web/shared/names.json` is the frames' copy), toolconfig 11 of 11, server 10 of 10, server_project 14 of 14 (also with port 8765 taken). The other suites were rerun by block 96's implementer on its branch (project 10, jobs 15, exporting 15, the three page suites 4, 3, 3) and not again by the orchestrator after the merge [not rerun here].
+
+Preconditions made: `sci/pipeline` b4584cf merged into `sci/tool` (S0; the first merge took a stale ref a231a68 and was followed by a second: both are in the history); the two frames of D-314 merged (S1); `params_for_kit` rows carry `none_at` (S2, inside block 96); the plan's two lines corrected (S3).
+
+Block 95 (`sbitool/builder.py`; the server's engine `builder`): `space(project, shape=None)`, `validate_search(project, ranges)`, `architecture(project)`, `read_search(project)`, `save_search(project, block)`, `write_pipeline(project, base_path)`, `BuilderRefused`. Every verdict is the pipeline's own: `hpc/joint/stage4/joint_space.py` and `hpc/pipeline/config.py` are loaded as new modules for each call, under one lock. Behind the server: `space`, `read_search`, `architecture`, `validate_search` of class read; `save_search`, `write_pipeline` of class write. Files: `config/search.json` (schema `sbitool_search/1`) and `config/pipeline.json` with the record of what it was written from.
+- [orchestrator] A search whose space can give a trial with `dsn_on = rep_on = 1` is REFUSED by `validate_search`, in the sentence `npe_tune_joint.arm_for_config` raises: the trainer has no arm for both terms at once, so such a search could be saved and never run. `space` marks each campaign `runnable` / `why`; the builder's page (block 104) greys what is not runnable and shows `why`. Whether the pipeline gets such an arm is the user's (asked).
+- `read_search` also gives `pipeline_current` (whether `config/pipeline.json` was written from the search saved now) and `pipeline_written_utc`.
+
+The kit commit c4e9171 (`frames/shared/kit/`; README section (13)): the OPTIONAL host seam, without which a frame behaves as before (checked: the five layouts' own checks; `kit_check.host`, `kit_check.pageParts`):
+
+| | The host gives | Used for |
+|---|---|---|
+| H1 | `initial()` | project, recording, parameters' values and rows, steps' states at mount |
+| H2 | `setParam(key, value)`, `reset(key)` | a parameter changed in the page is the server's to accept or refuse |
+| H3 | `state` / results per step | Computing, Done, Stale, Problem as the engine says |
+| H4 | open ranges, `none_at` | a row bounded by the recording; the value that means "none" |
+| H5 | `writeJob`, `loadResults` | the cluster route's two buttons |
+| H6 | `kitFigure` | a panel's picture for an export, drawn off the page |
+| H7 | `changed` | what another tab or a load changed |
+| H8 | `kitPatch` | results and states arriving after mount |
+| H9 | `cancelLine` | the server's sentence after a cancel |
+
+Parts for a page that is not a panel layout: `kitLayoutsMenu(button, {current, onOpen, onClose})`, `kitSettingsMenu` options `onOpen`, `onClose`, `buttonClass`, `button`; `kitFormat()` (thin-space thousands); marks in popover titles; `kitStatusIcon(doc, 'listed' | 'notlisted')` with `names.json` `row_states`; ONE nested level of `_{}` / `^{}` in marked text (`kitSegs`, `kit_build.seg`; three deep fails `kit_check`) -- [orchestrator] a text is never flattened to fit the kit: the kit draws the nesting. A FURTHER kit commit is being made (adopt a run found in progress; the route lines replaceable by the host; a mark and Reset for the user's own values; the Run card after a load where every step is done): it gets its own lines here when merged.
+
+Block 96 (the pages' shell): `sbitool/web/pages/src/build_pages.py` (`build(layout)`, `page(title, files, tours, adapt)`, `main([--check] [layout ...])`); `sbitool/web/host/kit_host.js` (`createKitHost({api, layout, adapt, store, names, pick, notice})`, `createStillHost`, `newStore(api)`), `records.js`, `figures.js` (`panels(o)`, `drawFigures(o)`; reachable as `__app.shell.panels`, `__app.shell.figures`), `folders.js`; `runtime.js` (`mount(..., scope)`, `instantiate`, `adapterOf`), `api.js` (block 93's surface: `problem`, `problems`, `/api/array`, DELETE), `shell.js`, `shell.css`; `server.py`: `DEFAULT_PORT = 8765`, `PORT_TRIES = 20`, then any port, with one line on stderr; `toolconfig.params_for_kit` rows carry `none_at`. The frames are READ by the build and never written: 234 frame files hash the same before and after a build [implementer's run].
+- [orchestrator] The global is `createKitHost` (the entry said `kitHost`, which is the kit's internal name).
+- [orchestrator] NO page is committed by this block: a layout has a page once its block writes `pages/src/<layout>/adapt.js`; until then the shell says "This layout comes with a later block". The Processing page exists only inside the suite (T96j), built into a temporary folder from the unedited frame.
+- [orchestrator] Results are read AFTER mount (the visible panels are known only then); the kit shows Computing meanwhile (H3).
+- [orchestrator] `adapt` as built: `subject` receives `step`; `extra` arguments may be a function; `data` gets a third argument that includes the existing data object; `result` gets a fifth; an optional `section`. The entry's shorter signatures are replaced by these.
+- [orchestrator] A parameter's "own value" is what `config.stored` holds, else the row's default without a recording (`config.values` already turns a null span end into the duration). Every parameter change is sent 250 ms after the last one (the kit does not say whether a value was typed or dragged).
+- [orchestrator] Arrays: an inline array becomes a Float64Array, null -> NaN. Because +inf, -inf and NaN would all arrive as null, the SERVER now sends a small float array that holds an infinity in the base64 form (SPEC 93.6, corrected; `server.encode`; T50a, T50c). A non-finite SCALAR still arrives as null.
+- [orchestrator] Pictures for an export are drawn with the project's palette and layer and otherwise in the standard view (the user's pending question on this keeps its default).
+- The shell's front page is plain (New, Open, recent projects, layouts) until block 103.
+- Texts the implementer worded (the open-end notes for `draws`, "The run was lost", the reason on read-only rows) are in the host; blocks 98 to 102 move a text into `names.json` when a frame also shows it.
+
+Proved by running, Processing end to end (T96j: headless Chrome, the real server, `rec_A`): state, rows and stored values from the server; a refused value goes back with the server's line; Run, the stepper, Cancel with the server's line; a refusal as a Problem that disables Run; a reload during a run names the run and picks up its result; arrays on the page equal the records in the three forms; six exported PNGs have the hashes `exporting.write` stored; a server that goes away, another project opened in a second tab and a wrong key each show their line; four palettes and three sizes with 0 audit findings (overlaps INSIDE canvases judged by eye only: the audit ran without the harness's log of canvas text).
+
+What blocks 98 to 102 must do that this block could not (found by the proof):
+- The frame's layout file generates an ILLUSTRATIVE recording when a memo key is missing (`recOf`, `mfrOf`, `activity`, `rawEnv`, `chain`, `partitionOf` in `proc_layout.js`): in a page this must be impossible. Every generator of illustrative data is marked `@illustrative` and a page fails loudly instead of drawing one.
+- Drawings read `kit.data.x` at draw time; `Dr.hist` needs plain arrays.
+- Problem ids are `"<name>:<key>"` so that the layout's fixes attach.
+- Steps the engines have and the frames lack (diagnostics `heldout`; posteriors `local`, `node`, `sample`, `structure`, `ccorr`): the host reports them as errors today; each page block settles them with its frame.
+- Processing: traces need `processing.view`; electrode places and the duration before Detection; compliance from `processing.compliance`; the comparison with another recording; the fixed text `f_s = 10110.09 Hz`.
+
+Block 97 (the opening): ONE script `frames/loading/opening.js` (the logo's player and the sequence, moved out of `viewer/gen3.py`), inlined by the frame with `Opening.FRAME` (its behaviour as it was: 108 pictures before and after equal but for the noise of a frame against itself) and built for the application by `gen_loading.py --app` into `sbitool/web/opening.js` and `web/shared/logo.json`; `sbitool/web/front_model.js` (the front page's workflow model, node-tested).
+- [orchestrator] On a slow processor the flight's planning ran before the clock (2.9 and 4.9 s with the processor slowed 4 and 6 times): the opening now plans a third of the logo's points first and, when the whole plan would take more than `PLAN_BUDGET_MS = 1200`, does not make it and cross-fades instead. T97i: 17.2, 14.5 and 15.0 s from mount at full speed and slowed 4 and 6 times (limit 18 s). `Opening.FRAME`: no probe, always the flight.
+- [orchestrator] The waves stand still while a run occupies this computer (`h.pause()` / `h.resume()`; no frame requested, the phase kept; T97k): a computation on both processors took 4604 ms with the waves moving and 3300 ms paused (medians of 5, interleaved) [implementer's run]. The user may reverse this.
+
+Known, not fixed here: the first detection of a process can hold the server unresponsive for more than 20 s (the page waits and recovers) [observed once by block 96; cause not established]; `view --port N` on a taken port ends inside Werkzeug, so the "cannot listen" line does not show; the model card of a layout has only its name, hash and check filled (blocks 99, 101). Not run anywhere: the HPC write and load in a browser (node only, on a stand-in), the five real pages, real-size data, a real bundle, the real cluster, Firefox.
+
+---
+
 ## 6. Pipeline entry points
 
 | Command | Purpose | Minimal configuration for testing | Expected runtime |
