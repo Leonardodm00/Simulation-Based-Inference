@@ -871,7 +871,7 @@ def _kit_row_problems(q, section):
 
 def test_t81f_kit_rows():
     fields = {"id", "key", "kind", "range", "step", "stepOnly", "options", "default", "unit",
-              "display", "fixed", "context"}
+              "display", "fixed", "none_at", "context"}
     for sec in T.SECTIONS:
         rows = T.params_for_kit(sec, CTX)
         assert [q["key"] for q in rows] == T.keys(sec)
@@ -905,6 +905,11 @@ def test_t81f_kit_rows():
     pp = {q["key"]: q for q in T.params_for_kit("processing")}
     assert pp["processing.extraction.mfr_max_hz"]["default"] == 0     # the kit value
     assert pp["processing.windows.window_bins"]["stepOnly"] is True
+    # block 96, S2: the value that means "none" is told, and normalises to the file's null
+    told = {q["key"]: q["none_at"] for sec in T.SECTIONS for q in T.params_for_kit(sec, CTX)
+            if q["none_at"] is not None}
+    assert told == {"processing.extraction.mfr_max_hz": 0}, told
+    assert all(T.normalise(k, v) is None for k, v in told.items())
 
 
 # ------------------------------------------------------------------ T81g

@@ -873,7 +873,9 @@ def processing_settings(cfg):
 
 def params_for_kit(section, context=None):
     """The rows of `section` as the kit reads them: {id, key, kind, range,
-    step, stepOnly, options: [{v}], default, unit, display, fixed, context}.
+    step, stepOnly, options: [{v}], default, unit, display, fixed, none_at,
+    context}. `none_at`: the kit value that means "none" (the file then holds
+    null), or None: without it a page cannot tell "none" from a number.
 
     `context` (an addition to the kit's fields): the name in CONTEXTS of what
     in the data bounds the value, or None. range [lo, None], or range None:
@@ -902,5 +904,5 @@ def params_for_kit(section, context=None):
                     "options": [{"v": v} for v in r["options"]] if r["options"] else None,
                     "default": _kit_value(r, d[k]), "unit": r["unit"],
                     "display": dict(r["display"]) if r["display"] else None,
-                    "fixed": r["fixed"], "context": r["context"]})
+                    "fixed": r["fixed"], "none_at": r["none_at"], "context": r["context"]})
     return out

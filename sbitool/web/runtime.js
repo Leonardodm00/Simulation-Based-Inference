@@ -17,7 +17,12 @@
  *   nodes (focus, scroll, canvases and their drawings survive); componentDidMount after the first render,
  *   componentDidUpdate(prevProps, prevState) after each update, componentWillUnmount at unmount.
  *
- * Exports: mount(pageSource, element, props), DCLogic (the base class), parsePage(source), decodeEntities(s).
+ * - scope: names given to the page's logic besides DCLogic (block 96: {KIT_HOST: host}); a page that was given
+ *   none has none, and `typeof KIT_HOST === 'undefined'` is its test;
+ * - a page may carry an adapter, <script type="text/plain" data-dc-adapt> (build_pages.py): not run by mount.
+ *
+ * Exports: mount(pageSource, element, props, scope), instantiate(pageSource, props, scope) (the component without
+ * a document), adapterOf(pageSource), DCLogic (the base class), parsePage(source), decodeEntities(s).
  * Diagnostics for the checks: window.__app = {mounted, renders, errors, warnings, missing}.
  *
  * Pure ASCII, LF only.
@@ -98,12 +103,20 @@ function parseTemplate(src) {
     if (close) { for (let i = stack.length - 1; i > 0; i--) if (stack[i].tag === tag) { stack.length = i; break; } continue; }
     const node = { tag: tag, rawTag: m[2], attrs: parseAttrs(m[3]), children: [], id: TID++ };
     top.children.push(node);
+    if (tag === 'style' && m[4] !== '/') {             // raw text up to its end tag, as in HTML: a comment of the sheet may name a tag
+      const end = src.indexOf('</style>', re.lastIndex), to = end < 0 ? src.length : end;
+      node.children.push({ text: src.slice(re.lastIndex, to), id: TID++ });
+      re.lastIndex = end < 0 ? to : to + 8;
+      continue;
+    }
     if (!(m[4] === '/' || VOID[tag])) stack.push(node);
   }
   return root;
 }
 
-/** The parts of a page's source: {helmet, markup, script, schema}. Throws on a source without <x-dc>. */
+const ADAPT_RE = /<script\b[^>]*\bdata-dc-adapt\b[^>]*>([\s\S]*?)<\/script>/;
+/** The parts of a page's source: {helmet, markup, script, schema, adapt (its adapter's code or null)}. Throws on
+ *  a source without <x-dc>. */
 export function parsePage(source) {
   const a = source.indexOf('<x-dc>'), b = source.lastIndexOf('</x-dc>');
   if (a < 0 || b < 0) throw new Error('no <x-dc> element in the page source');
@@ -116,7 +129,8 @@ export function parsePage(source) {
   let schema = {};
   const dp = parseAttrs(sm[1]).filter(function (kv) { return kv[0] === 'data-props'; })[0];
   if (dp && dp[1]) schema = JSON.parse(dp[1]);
-  return { helmet: helmet, markup: markup, script: sm[2], schema: schema };
+  const am = ADAPT_RE.exec(rest);
+  return { helmet: helmet, markup: markup, script: sm[2], schema: schema, adapt: am ? am[1] : null };
 }
 
 // ------------------------------------------------------------------ holes
@@ -363,10 +377,39 @@ export class DCLogic {
   forceUpdate(cb) { if (this.__ctx) this.__ctx.enqueue(null, cb); }
 }
 
-function compileLogic(code) {
+function compileLogic(code, scope) {
   if (code.indexOf('{{') >= 0) warn('the page logic contains "{{"');
   // the format's logic is plain classic JS whose last statement defines `class Component extends DCLogic`
-  return new Function('DCLogic', code + '\n;return Component;')(DCLogic);   // eslint-disable-line no-new-func
+  const names = Object.keys(scope || {}), values = names.map(function (n) { return scope[n]; });
+  return new Function('DCLogic', ...names, code + '\n;return Component;')(DCLogic, ...values);   // eslint-disable-line no-new-func
+}
+
+/** The object `kitAdapt` that a page's adapter defines (specs/SPEC.md 96.3), or null. */
+export function adapterOf(pageSource) {
+  const code = parsePage(pageSource).adapt;
+  return code === null ? null : new Function(code + '\n;return kitAdapt;')();   // eslint-disable-line no-new-func
+}
+
+function propsOf(schema, props) {
+  const merged = {};
+  Object.keys(schema).forEach(function (k) { if (k[0] !== '$' && schema[k] && 'default' in schema[k]) merged[k] = schema[k].default; });
+  return Object.assign(merged, props || {});
+}
+
+/** The page's component without a document (specs/SPEC.md 96.6): nothing is rendered, no lifecycle method is
+ *  called, setState applies at once. renderVals() has been called once, as after a first render. A throw is the
+ *  caller's. */
+export function instantiate(pageSource, props, scope) {
+  const parts = parsePage(pageSource), Component = compileLogic(parts.script, scope), merged = propsOf(parts.schema || {}, props);
+  const ctx = { inst: null, enqueue: function (u, cb) {
+    const it = this.inst, patch = typeof u === 'function' ? u(it.state || {}, it.props) : u;
+    if (patch != null) it.state = Object.assign({}, it.state || {}, patch);
+    if (cb) cb.call(it);
+  } };
+  CONSTRUCTING = ctx;
+  try { ctx.inst = new Component(merged); } finally { CONSTRUCTING = null; }
+  ctx.inst.renderVals();
+  return ctx.inst;
 }
 
 function isForeign(url) {
@@ -401,17 +444,16 @@ function insertHelmet(ctx, helmet) {
  *   pageSource: the text of a page in the format (see the header), or {markup, Component, helmet?, schema?}
  *               for a page whose logic is a class already (the shell).
  *   props:      over the defaults of data-props (keys starting with "$" skipped).
+ *   scope:      {name: value}, further names of the page's logic (see the header).
  * The page's root is an <x-dc-root style="display: contents"> appended to `element`.
  */
-export function mount(pageSource, element, props) {
+export function mount(pageSource, element, props, scope) {
   let parts;
   if (typeof pageSource === 'string') {
     parts = parsePage(pageSource);
-    parts.Component = compileLogic(parts.script);
+    parts.Component = compileLogic(parts.script, scope);
   } else parts = Object.assign({ helmet: '', schema: {} }, pageSource);
-  const schema = parts.schema || {}, merged = {};
-  Object.keys(schema).forEach(function (k) { if (k[0] !== '$' && schema[k] && 'default' in schema[k]) merged[k] = schema[k].default; });
-  Object.assign(merged, props || {});
+  const merged = propsOf(parts.schema || {}, props);
   const doc = element.ownerDocument;
   const root = doc.createElement('x-dc-root');
   root.style.display = 'contents';
