@@ -67,22 +67,12 @@
      "title": "The workflows' menu",
      "text": {
       "guided": "Press the workflow's name at the top right, beside Project file: the menu of the workflows opens.",
-      "standard": "It lists every workflow with its number of steps, then the layouts this page leads to.",
+      "standard": "It lists every workflow with its number of steps, then the page on how preprocessing works.",
       "expert": "It closes on Escape, on a click outside and on its own button, as the settings do.",
       "author": "Open it."
      },
      "action": "openWf",
      "expect": "wfOpen"
-    },
-    {
-     "target": "dests",
-     "title": "Where the page leads",
-     "text": {
-      "guided": "The layouts this page opens: Processing, the model builder, the explanation of preprocessing, and the results' three layouts.",
-      "standard": "The network diagnostics, the posteriors and the embeddings each have a layout of their own, also opened from the Results step.",
-      "expert": "Each is a link to its frame: Processing, Builder, Preprocess, Diagnostics, Posteriors, Embeddings.",
-      "author": "Each step also leads to its own layout: Processing to Processing, Architecture to the model builder."
-     }
     },
     {
      "target": "workflows",
@@ -95,6 +85,30 @@
      },
      "action": "wfFull",
      "expect": "wfFull"
+    },
+    {
+     "target": "layouts-open",
+     "title": "The Layouts menu",
+     "text": {
+      "guided": "Press Layouts at the top.",
+      "standard": "It leads to every layout of the tool, the same list in every layout.",
+      "expert": "Escape or a click outside closes it, and the focus returns to its button.",
+      "author": "Open it."
+     },
+     "action": "openLay",
+     "expect": "lmOpen"
+    },
+    {
+     "target": "layouts-menu",
+     "title": "Where the page leads",
+     "text": {
+      "guided": "The layouts: Processing, Neuronal dynamics, Network diagnostics, Posteriors, Embeddings, and the model builder. Close the menu to go on.",
+      "standard": "The network diagnostics, the posteriors and the embeddings are also opened from the Results step.",
+      "expert": "Each is a link to its frame.",
+      "author": "Each step also leads to its own layout: Processing to Processing, Architecture to the model builder."
+     },
+     "action": "closeLay",
+     "expect": "lmClosed"
     },
     {
      "target": "step-proc",
@@ -566,7 +580,7 @@
      "text": {
       "guided": "Press the i beside Add a source.",
       "standard": "Every value and input has its explanation, at the detail of your layer.",
-      "expert": "The explanation opens in the panel on the right.",
+      "expert": "The explanation opens beside its i.",
       "author": "Press the i."
      },
      "action": "ex_data_folder_recordings",
@@ -583,7 +597,7 @@
      }
     },
     {
-     "target": "explain-close",
+     "target": "pop-close",
      "title": "Close the explanation",
      "text": {
       "guided": "Close it.",
@@ -1138,14 +1152,14 @@
      "target": "explain-panel",
      "title": "The explanation",
      "text": {
-      "guided": "The panel on the right explains the folder of the recordings in plain words.",
+      "guided": "The panel explains the folder of the recordings in plain words.",
       "standard": "At the standard level it also says what the setting works together with, what it changes and its typical values.",
       "expert": "At the expert level it adds the formulas, the range the code accepts and where the code reads it.",
       "author": "At the author level it adds what the setting means for a model file and what must match."
      }
     },
     {
-     "target": "explain-close",
+     "target": "pop-close",
      "title": "Close the explanation",
      "action": "closeEx",
      "expect": "exClosed",
@@ -1216,14 +1230,14 @@
      "target": "explain-panel",
      "title": "The explanation",
      "text": {
-      "guided": "The panel on the right explains the cores in total in plain words.",
+      "guided": "The panel explains the cores in total in plain words.",
       "standard": "At the standard level it also says what the setting works together with, what it changes and its typical values.",
       "expert": "At the expert level it adds the formulas, the range the code accepts and where the code reads it.",
       "author": "At the author level it adds what the setting means for a model file and what must match."
      }
     },
     {
-     "target": "explain-close",
+     "target": "pop-close",
      "title": "Close the explanation",
      "action": "closeEx",
      "expect": "exClosed",

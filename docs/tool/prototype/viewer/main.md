@@ -21,20 +21,21 @@ The tutorial data, the flowchart and the state of each step, the workflows, the 
 3. **The flowchart.** The analysis is a chain of steps, from the recording to the results. This workflow has 3 steps. Each circle is a step with its own window; the workflow, chosen in the workflows' menu at the top, decides which steps appear and in which order.
 4. **The state of each step.** The small disc on each circle says where the step stands, by its colour: Done, Flagged, Blocked or Not run. Point at a step to read its state in words. The states here are an example project's, and they follow what you do: add a source, run the stages, run the inference.
 5. **Its substeps.** Point at Results (or move the focus to it with the Tab key): the circle grows a little and a dot appears on its outline for each of its substeps, each holding its own icon, listed above it; the step's reason appears under the flowchart. Results has three substeps, each opening a layout of its own: the network diagnostics, the posteriors and the embeddings. Each dot takes the colour of its state, as the steps' marks do.
-6. **The workflows' menu.** Press the workflow's name at the top right, beside Project file: the menu of the workflows opens. It lists every workflow with its number of steps, then the layouts this page leads to.
-7. **Where the page leads.** The layouts this page opens: Processing, the model builder, the explanation of preprocessing, and the results' three layouts. The network diagnostics, the posteriors and the embeddings each have a layout of their own, also opened from the Results step.
-8. **The workflows.** Choose Full pipeline, with training. A workflow is a chain of steps, as long as the analysis needs: from 1 step to 6.
-9. **Open the first step.** Click the first circle, Processing. Opening a step condenses the flowchart into a row of dots at the top, so the step's window has the room. Each dot keeps its state's mark.
-10. **The step bar.** The bar shows where you are, a Settings button when the step has settings, and Back and Next. The dots after the current step are faded. Settings opens the settings of this step; Back and Next move along the workflow.
-11. **Go to the next step.** Press Next. Next opens the following step of the workflow: here, Simulation.
-12. **Back to the whole flow.** Press the button at the left of the dots to see the whole flowchart again. The whole flow returns with its labels and descriptions.
-13. **The project file.** Press Project file at the top. It shows what the analysis has set so far. One file describes the whole project: the data, the preprocessing, the architecture and search, the training, and where it runs.
-14. **Parts set and open.** The parts the example project has set, and those still open until a step writes them. In a workflow that loads a model file, the preprocessing, the architecture and the training come from that file.
-15. **Where the file is.** The project file is project.json, in the project's folder. Every project has its project file. To start from a project file you already have, use Open a project in the project menu.
-16. **The project's folder.** Everything the tool writes on this computer goes into the project's folder. The configuration, the processed traces of each batch, the analyses, the results, the exports, the job files and the logs each have their folder.
-17. **Close the panel.** Close the panel. It opens from every step.
-18. **Open the list of tutorials.** Tutorials, at the top, lists every tutorial of this screen. Open it. Each tutorial says what it covers, how long it takes and how many steps it has. Pick one to start it.
-19. **The list of tutorials.** Pick a tutorial to start it. Each one starts by loading what it needs. Each entry gives its title, what it covers, the minutes and the number of steps. The texts follow your layer.
+6. **The workflows' menu.** Press the workflow's name at the top right, beside Project file: the menu of the workflows opens. It lists every workflow with its number of steps, then the page on how preprocessing works.
+7. **The workflows.** Choose Full pipeline, with training. A workflow is a chain of steps, as long as the analysis needs: from 1 step to 6.
+8. **The Layouts menu.** Press Layouts at the top. It leads to every layout of the tool, the same list in every layout.
+9. **Where the page leads.** The layouts: Processing, Neuronal dynamics, Network diagnostics, Posteriors, Embeddings, and the model builder. Close the menu to go on. The network diagnostics, the posteriors and the embeddings are also opened from the Results step.
+10. **Open the first step.** Click the first circle, Processing. Opening a step condenses the flowchart into a row of dots at the top, so the step's window has the room. Each dot keeps its state's mark.
+11. **The step bar.** The bar shows where you are, a Settings button when the step has settings, and Back and Next. The dots after the current step are faded. Settings opens the settings of this step; Back and Next move along the workflow.
+12. **Go to the next step.** Press Next. Next opens the following step of the workflow: here, Simulation.
+13. **Back to the whole flow.** Press the button at the left of the dots to see the whole flowchart again. The whole flow returns with its labels and descriptions.
+14. **The project file.** Press Project file at the top. It shows what the analysis has set so far. One file describes the whole project: the data, the preprocessing, the architecture and search, the training, and where it runs.
+15. **Parts set and open.** The parts the example project has set, and those still open until a step writes them. In a workflow that loads a model file, the preprocessing, the architecture and the training come from that file.
+16. **Where the file is.** The project file is project.json, in the project's folder. Every project has its project file. To start from a project file you already have, use Open a project in the project menu.
+17. **The project's folder.** Everything the tool writes on this computer goes into the project's folder. The configuration, the processed traces of each batch, the analyses, the results, the exports, the job files and the logs each have their folder.
+18. **Close the panel.** Close the panel. It opens from every step.
+19. **Open the list of tutorials.** Tutorials, at the top, lists every tutorial of this screen. Open it. Each tutorial says what it covers, how long it takes and how many steps it has. Pick one to start it.
+20. **The list of tutorials.** Pick a tutorial to start it. Each one starts by loading what it needs. Each entry gives its title, what it covers, the minutes and the number of steps. The texts follow your layer.
 
 In more detail: The data source is a state of the viewer (`src`): with the synthetic tutorial data every value the synthetic project fixes is the project's own, read from its configuration (synth.json), its recorded-path evaluation (synth_rec_eval.json) and the bench generator's axis table when the frame is generated. The simulated arm draws theta uniformly on (0, 1)^10 with two wells per theta; each cohort has 3 conditions x 9 donors x 2 wells x 6 windows, one theta per donor drawn from its condition's distribution, recorded with the bank but withheld from training; R3 adds a range shift of the free axes, a drift and a contamination at gap severity pi = 0.3. The states of the steps are an example project's (illustrative): Processing is done when the list of the recordings' sources holds one, Simulation when the simulations' list does, Run when its three steps are done; Results is blocked by Run until then, and Summary by Results.
 
@@ -154,14 +155,14 @@ The folders on the cluster, the environments, the submission settings and their 
 2. **Choose the HPC.** Click The HPC. A server or HPC where the package is installed in a Python environment.
 3. **The folders on the cluster.** Where the simulations, the recordings and the work folders are on the cluster. Under each, the key of the project file it is written as.
 4. **What this folder is.** Press the i next to Folder of the recordings. Every setting has an i that opens its explanation, at your level of detail.
-5. **The explanation.** The panel on the right explains the folder of the recordings in plain words. At the standard level it also says what the setting works together with, what it changes and its typical values.
+5. **The explanation.** The panel explains the folder of the recordings in plain words. At the standard level it also says what the setting works together with, what it changes and its typical values.
 6. **Close the explanation.** Close the panel. The panel closes; the setting keeps its value.
 7. **The submission settings.** How many cores the project may use, and what each job asks for. Cores in total, the sequencer's cores, cores, memory, wall time and queue of a trial, trials at once, resubmissions, the search's time limit, the cores of a best-fit member.
 8. **Too few cores.** Press Do it for me to set the cores in total to 10. The settings now break a rule, and the tool says which.
 9. **The rule.** The cores in total must hold the sequencer's job and the largest single job. With a sequencer of 4 cores and trials of 8, 10 cores cannot hold both; the file cannot be copied and the steps stay locked.
 10. **Back to the project's value.** Press Do it for me to restore 120 cores. The problem disappears.
 11. **What the cores in total are.** Press the i next to Cores in total. Every setting has an i that opens its explanation, at your level of detail.
-12. **The explanation.** The panel on the right explains the cores in total in plain words. At the standard level it also says what the setting works together with, what it changes and its typical values.
+12. **The explanation.** The panel explains the cores in total in plain words. At the standard level it also says what the setting works together with, what it changes and its typical values.
 13. **Close the explanation.** Close the panel. The panel closes; the setting keeps its value.
 14. **The project file.** This is the part of the project file the step writes. It uses the pipeline's own configuration keys.
 15. **Copy it.** Press Copy and paste the file on the cluster. Copy is disabled while a setting breaks the rule.
