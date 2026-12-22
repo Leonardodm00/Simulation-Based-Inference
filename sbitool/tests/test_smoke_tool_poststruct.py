@@ -20,13 +20,13 @@ Checks
     test_t84d_moments        DIAG, MILD, CORR: the known moments, 10 chains, warm-up 300, keep 1000
     test_t84e_resume         cancel and resume, extension, global seed, groups' order: bit-equal
     test_t84f_diagnostic     AR(1) theory, independent and shifted chains; ArviZ where importable
-    test_t84g_correlated     CORR at the default length (200 kept) is NOT mixed
+    test_t84g_correlated     CORR at the default length (400 kept) is NOT mixed
     test_t84h_structure      quantiles, marginals, pairs, correlation, orders, stiff / sloppy, members
     test_t84i_calls          sampler_calls within 5 % of the calls counted on DIAG
     test_t84j_sbi_sampler    the facts about sbi's SliceSamplerVectorized that the module relies on
     test_t84k_starts         ruling P4: which candidates the chains start at
-    test_t84l_warmup         ruling P4 (i): DIAG (3 seeds) and MILD, warm-up 300 from these starts, 1000
-                             kept: R-hat < 1.01; the default 200 kept is printed, not asserted
+    test_t84l_warmup         ruling P4 (i): warm-up 300 from these starts reaches R-hat < 1.01: DIAG (3
+                             seeds) at the default 400 kept, MILD at 1000; 200 is printed
     test_t84m_two_modes      ruling P4 (ii): starts in both modes: mixed False
     test_t84n_refusals       every refusal, and the starts without a finite density
 
@@ -63,7 +63,7 @@ from sbitool import poststruct as P  # noqa: E402
 from sbitool.problems import Cancelled, Refusal  # noqa: E402
 
 SEED = 20261222
-CHAINS, WARMUP, KEEP = 10, 300, 200          # the entry's default length
+CHAINS, WARMUP, KEEP = 10, 300, 400          # the default length (ruling A of 2026-12-22)
 # risk test B's 14 contractions (sample_product.py, CFG["contraction"])
 CONTRACTION = np.array([0.785, 0.739, 0.710, 0.703, 0.684, 0.615, 0.256, 0.196, 0.190, 0.076,
                         0.074, 0.073, 0.073, 0.036])
@@ -349,10 +349,25 @@ def test_t84k_starts():
     # fewer windows: each one's best, then second best, then evenly spaced thirds
     cand, best = _cand([[1, 9, 5], [2, -np.inf, 8], [7, 6, 3], [0, 0, 0]])
     s = P.chain_starts(cand, best, 11)
-    assert s["index"].tolist() == [1, 1, 5, 6, 9, 2, 3, 7, 10, 0, 11], s["index"]
+    assert s["index"].tolist() == [1, 2, 5, 6, 9, 0, 3, 7, 10, 8, 11], s["index"]
     # a window without a finite candidate is passed over; exhausted candidates begin again
     cand, best = _cand([[1], [-np.inf], [2]])
-    assert P.chain_starts(cand, best, 6)["index"].tolist() == [2, 0, 2, 0, 2, 2]
+    assert P.chain_starts(cand, best, 6)["index"].tolist() == [2, 0, 0, 0, 0, 0]
+    # u_n is never a second chain's start: its window gives the next best, here among many windows
+    J[35, 2], J[35, 0] = 9.0, 8.0
+    cand, best = _cand(J)
+    s = P.chain_starts(cand, best, 10)
+    assert s["index"][0] == best["index"] == 142 and s["window"][4] == 35 and s["index"][4] == 140
+    assert s["window"][1:].tolist() == [5, 15, 25, 35, 45, 55, 65, 75, 85]
+    for n in (2, 5, 9, 10, 40, 90):
+        s = P.chain_starts(*_cand(J[90 - n:]), 10)
+        assert np.sum(s["index"] == s["index"][0]) == 1, n
+    # where that window has no other finite candidate it is passed over
+    J[35, [0, 1, 3]] = -np.inf
+    s = P.chain_starts(*_cand(J), 10)
+    assert s["index"][0] == 142 and 35 not in s["window"][1:] and len(set(s["window"])) == 10
+    # the only finite candidate of the node: no other point to start at
+    assert P.chain_starts(*_cand([[-np.inf, 3.0]]), 4)["index"].tolist() == [1, 1, 1, 1]
     assert P.group_slices(23) == [slice(0, 10), slice(10, 20), slice(20, 23)]
 
 
@@ -402,14 +417,14 @@ def test_t84i_calls():
 
 
 def test_t84l_warmup():
-    """T84l (P4 (i)): warm-up 300 from the P4 starts reaches R-hat < 1.01, at 1000 kept draws.
+    """T84l (P4 (i)): warm-up 300 from the P4 starts reaches R-hat < 1.01 at the default 400 kept
+    draws on DIAG, and at 1000 on MILD.
 
-    At the default 200 the largest of 14 axes' R-hat scatters about 1.01 whatever the warm-up,
-    also from exact draws of the target (block 84's report): the length, not the warm-up, so
-    those values are printed and not asserted."""
+    At 200 the largest of 14 axes' R-hat scatters about 1.01 whatever the warm-up, also from
+    exact draws of the target: the length, not the warm-up; printed, not asserted."""
     runs = [("diag", 1), ("diag", 2), ("diag", 3), ("mild", 1)]
     val = {}
-    for keep in (KEEP, 1000):
+    for keep in (200, KEEP, 1000):
         val[keep] = []
         for name, seed in runs:
             out = sampled(name, 1000, seed)                 # its first `keep` draws: T84e's prefix
@@ -417,7 +432,8 @@ def test_t84l_warmup():
         print("[T84l] %s, keep %d: R-hat %s, effective draws %s, mixed %s"
               % (runs, keep, ["%.4f" % m["rhat_max"] for m in val[keep]],
                  ["%.0f" % m["ess_min"] for m in val[keep]], [m["mixed"] for m in val[keep]]))
-    assert all(m["rhat_max"] < 1.01 and m["mixed"] and not m["reasons"] for m in val[1000])
+    assert all(m["rhat_max"] < 1.01 and m["mixed"] and not m["reasons"]
+               for m in val[KEEP][:3] + val[1000]), val
 
 
 def test_t84m_two_modes():
