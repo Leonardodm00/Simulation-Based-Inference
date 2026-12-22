@@ -11,6 +11,8 @@
 var KIT_LAYER_TABLE = { guided: 'the plain parts: results, the plain explanation, how to read it, the main panels', standard: 'the formal definitions and estimators; every main panel and parameter',
   expert: 'every panel, the configuration keys, the code\u2019s functions and the result keys', author: 'what writes the project: the saved arrangement, the configuration as written, the job' };
 class Component extends DCLogic {
+// with a host (README (13), H1) the first state is the project's; without one this is the default constructor
+constructor(...args) { super(...args); var H = this._hs(); if (H && H.initial) { var o = H.initial() || {}; this.state = Object.assign({}, this.state || {}, this._patchOf(o, {}), this._putResults(o, {})); } }
 // ------------------------------------------------------------------ constants
 _G() { return { top: 46, bar: 30, rail: 52, head: 34, pad: 3, inset: 6, split: 8, minW: 220, minPic: 92, navC: 44, navF: 44, legend: 26, rmW: 288, rmMin: 240, rmMax: 440, strip: 52, sheetW: 340 }; }
 _LAYERS() { return ['guided', 'standard', 'expert', 'author']; }
@@ -59,7 +61,7 @@ _kitApi() { var self = this; return {
   data: KIT_DATA, draw: function () { return self._lib().D; }, fmt: this._lib().D.fmtx, project: KIT_PROJECT, states: KIT_STATES,
   select: function (ids, how) { self.kitSelect(ids, how); }, hover: function (id) { self.kitHover(id); },
   setTime: function (a, b) { self.kitSetTime(a, b); }, setParam: function (id, v) { self._setParam(id, v); }, setView: function (pid, opt, v) { self.kitSetView(pid, opt, v); },
-  state: function () { return self._S(); }, probe: function () { self._L(); return self._PB; } }; }
+  state: function () { return self._S(); }, patch: function (o) { self.kitPatch(o); }, figure: function (pid, o) { return self.kitFigure(pid, o); }, probe: function () { self._L(); return self._PB; } }; }
 // ------------------------------------------------------------------ the settings (V1)
 _st() { return this.state || {}; }
 _layer() { var L = this._st().layer || this.props.layer || 'guided'; return this._LAYERS().indexOf(L) >= 0 ? L : 'guided'; }
@@ -84,13 +86,23 @@ _C() { var k = this._pal(); if (this._CC && this._CCk === k) return this._CC; va
 _model() { return this._L().model || { name: '', parameters: [] }; }
 _pname(i) { var M = this._model(), q = (M.parameters || [])[i]; return q && q.name ? q.name : 'parameter ' + (i + 1); }
 // ------------------------------------------------------------------ parameters (GD4) and configuration (GD7)
-_params() { var s = this._st(), out = {}; this._L().params.forEach(function (q) { out[q.id] = s.params && s.params[q.id] !== undefined ? s.params[q.id] : (q.kind === 'ids' ? (q.default || []).slice() : q.default); }); return out; }
-_setParam(id, v) { var q = this._par(id); if (!q) return; v = this._clamp(q, v); this.setState(function (s) { var P = Object.assign({}, (s || {}).params || {}); P[id] = v; return { params: P }; }); }
+_params() { var s = this._st(), out = {}, self = this; this._L().params.forEach(function (q) { out[q.id] = s.params && s.params[q.id] !== undefined ? (s.params[q.id] === null && self._hasNone(q) ? q.none_at : s.params[q.id]) : (q.kind === 'ids' ? (q.default || []).slice() : q.default); }); return out; }
+_setParam(id, v) { var q = this._par(id), H = this._hs(), hv = {}; if (!q) return; v = this._clamp(q, v); if (H && H.setParam) { hv[id] = v; this._hostSet(hv, function () { return H.setParam(id, v); }); } this.setState(function (s) { var P = Object.assign({}, (s || {}).params || {}); P[id] = v; return { params: P }; }); }
+// a range's end (H4): null, or no range at all, is an open end: nothing is clamped to it or refused against it
+_end(q, k) { var v = q.range ? q.range[k] : null; return v === null || v === undefined ? (k ? Infinity : -Infinity) : v; }
+_open(q) { return (q.kind === 'int' || q.kind === 'float') && (this._end(q, 0) === -Infinity || this._end(q, 1) === Infinity); }
+_openNote(q) { if (!this._open(q)) return ''; var H = this._hs(), t = H && H.openEnd ? this._cb(function (x) { return H.openEnd(x); }, [q], '', 'KIT_HOST.openEnd') : ''; if (t) return String(t);
+  return this._end(q, 1) < Infinity ? 'no lower limit' : this._end(q, 0) > -Infinity ? 'no upper limit' : 'no limit'; }
+// a row with `none_at`: that value means "none" in the file, whether or not it lies in the range, and null reads as it; a row
+// whose default is null (the end of the data) also takes null
+_hasNone(q) { return q.none_at !== undefined && q.none_at !== null; }
+_isNone(q, v) { return this._hasNone(q) ? v === null || (v !== '' && typeof v !== 'boolean' && Number(v) === q.none_at) : v === null && q.default === null; }
 _clamp(q, v) { if ((q.kind === 'int' || q.kind === 'float') && q.list) { var self = this, q1 = Object.assign({}, q, { list: false }); return [].concat(v || []).map(function (x) { return self._clamp(q1, x); }); }
-  if (q.kind === 'int' || q.kind === 'float') { v = Number(v); if (!isFinite(v)) v = q.default; v = Math.max(q.range[0], Math.min(q.range[1], v)); if (q.kind === 'int') v = Math.round(v); else if (q.step && q.stepOnly) v = q.range[0] + Math.round((v - q.range[0]) / q.step) * q.step; return +(+v).toPrecision(10); }
+  if (q.kind === 'int' || q.kind === 'float') { if (this._isNone(q, v)) return this._hasNone(q) ? q.none_at : null; var lo = this._end(q, 0), hi = this._end(q, 1), g0 = lo === -Infinity ? 0 : lo;
+    v = Number(v); if (!isFinite(v)) v = q.default; if (v === null) return v; v = Math.max(lo, Math.min(hi, v)); if (q.kind === 'int') v = Math.round(v); else if (q.step && q.stepOnly) v = g0 + Math.round((v - g0) / q.step) * q.step; return +(+v).toPrecision(10); }
   if (q.kind === 'ids') { var seen = {}; return [].concat(v || []).filter(function (x) { var k = typeof x + ':' + x; if (seen[k]) return false; seen[k] = true; return true; }); }
   if (q.kind === 'bool') return !!v; if (q.kind === 'choice') return q.options.some(function (o) { return o.v === v; }) ? v : q.default; return v; }
-_fmtVal(q, v) { if (q.kind === 'ids') { var n = (v || []).length; return n + ' ' + (n === 1 ? (q.noun1 || (q.noun || 'items').replace(/s$/, '')) : (q.noun || 'items')); } if (q.kind === 'bool') return v ? 'On' : 'Off'; if (q.kind === 'choice') { var o = q.options.filter(function (x) { return x.v === v; })[0]; return o ? o.label : String(v); }
+_fmtVal(q, v) { if ((q.kind === 'int' || q.kind === 'float') && !q.list && this._isNone(q, v)) { var no = (q.options || []).filter(function (o) { return o.v === v; })[0]; return v === null ? this._openNote(q) || 'none' : no ? no.label : 'none'; } if (q.kind === 'ids') { var n = (v || []).length; return n + ' ' + (n === 1 ? (q.noun1 || (q.noun || 'items').replace(/s$/, '')) : (q.noun || 'items')); } if (q.kind === 'bool') return v ? 'On' : 'Off'; if (q.kind === 'choice') { var o = q.options.filter(function (x) { return x.v === v; })[0]; return o ? o.label : String(v); }
   var self = this, U = this._dsp(q).unit; if (q.list) return (v || []).map(function (x) { return self._toD(q, x); }).join(', ') + (U ? ' ' + U : ''); var x = this._toD(q, Number(v)), st = this._toD(q, q.step || (q.kind === 'int' ? 1 : 0.01)), d = Math.max(this._lib().D.decimals(st), this._lib().D.decimals(x)); return x.toFixed(Math.min(6, d)) + (U ? ' ' + U : ''); }
 _cfgValue(q, v) { return q.list || q.kind === 'ids' ? JSON.stringify(v || []) : q.kind === 'choice' || q.kind === 'text' ? JSON.stringify(v) : q.kind === 'bool' ? (v ? 'true' : 'false') : String(v); }
 // the configuration section as it stands: the keys of every parameter, in the order of the table
@@ -109,12 +121,21 @@ _subj() { var L = this._L(), sb = L.topbar && L.topbar.subject; if (!sb) return 
 _skey() { return this._subj() || '_'; }
 _results() { return ((this._resLatest || this._st().results || {})[this._skey()]) || {}; }
 _ranWith() { return ((this._ranLatest || this._st().ranWith || {})[this._skey()]) || {}; }
-_stale(sid, seen) { var R = this._results(), W = this._ranWith(), P = this._params(), self = this; if (!(sid in R)) return false; seen = seen || {}; if (seen[sid]) return false; seen[sid] = true;
-  var w = W[sid] || {}; if (this._stepParams(sid).some(function (p) { return !self._fixed(self._par(p)) && w.params && !self._eq(w.params[p], P[p]); })) return true;
+// with a host the project's files say whether a step has a result and whether it is stale (H3): {state: 'done' | 'stale' |
+// 'not_run', reasons: [text]}, or null when the host does not know (then the kit's own rule holds)
+_answer(sid) { var H = this._hs(); if (!H || !H.state) return null; var a = this._cb(function (x, y) { return H.state(x, y); }, [sid, this._subj()], null, 'KIT_HOST.state'); return a && a.state ? { state: a.state === 'not_run' ? 'notrun' : a.state, reasons: [].concat(a.reasons || []) } : null; }
+_has(sid) { var a = this._answer(sid); return a ? a.state !== 'notrun' : sid in this._results(); }
+// the files hold a result that is not in the page yet: its panels wait for it
+_reading(sid) { return !!this._hs() && !(sid in this._results()) && !(this._st().runFail || {})[sid] && this._has(sid); }
+// a parameter that differs from the value the step ran with; a record need not hold every parameter of the page
+_differs(w, P, p) { return (!this._hs() || p in w) && !this._eq(w[p], P[p]); }
+_stale(sid, seen) { var W = this._ranWith(), P = this._params(), self = this, A; if (!this._has(sid)) return false; seen = seen || {}; if (seen[sid]) return false; seen[sid] = true;
+  var w = W[sid] || {}; if (this._stepParams(sid).some(function (p) { return !self._fixed(self._par(p)) && w.params && self._differs(w.params, P, p); })) return true;
   if (w.ex !== undefined && w.ex !== this._ex()) return true;
+  A = this._answer(sid); if (A) return A.state === 'stale';
   return (this._step(sid).needs || []).some(function (n) { return self._stale(n, seen) || (W[n] && W[n].at > w.at); }); }
-_done(sid) { return sid in this._results() && !this._stale(sid); }
-_staleParams(sid) { var W = this._ranWith()[sid], P = this._params(), self = this; if (!W) return []; return this._stepParams(sid).filter(function (p) { return !self._eq(W.params[p], P[p]); }); }
+_done(sid) { return this._has(sid) && !this._stale(sid); }
+_staleParams(sid) { var W = this._ranWith()[sid], P = this._params(), self = this; if (!W) return []; return this._stepParams(sid).filter(function (p) { return self._differs(W.params, P, p); }); }
 _needsAll(sid, acc) { var self = this; acc = acc || []; (this._step(sid).needs || []).forEach(function (n) { if (acc.indexOf(n) < 0) { acc.push(n); self._needsAll(n, acc); } }); return acc; }
 // the checklist: the user's choices, with dependencies forced
 _runSel() { var s = this._st(), route = this._route(), self = this, chosen = {}, forced = {};
@@ -128,7 +149,7 @@ _problems() { var L = this._L(); if (!L.problems) return []; try { return L.prob
 _runGo() {
   if (this._running()) return; var list = this._runList(), probs = this._problems();
   if (!list.length || probs.some(function (q) { return q.severity === 'refuse'; })) return;
-  if (this._route() === 'hpc') { this.setState({ rp: true, pop: null }); return; }
+  if (this._route() === 'hpc') { if (this._hs() && this._hs().writeJob) this._hostRun('write', list); else this.setState({ rp: true, pop: null }); return; }
   var self = this, steps = list.map(function (id) { var st = self._step(id); return { id: id, ms: st.ms || 1400 }; });
   this._runSubj = this._skey(); this.setState({ running: { steps: list, i: 0, frac: 0 }, pop: null, runFail: this._failKeep(list) }, function () { self._tick(steps, 0, 0); }); this._scrollRunCard();
 }
@@ -164,7 +185,7 @@ _runAsync(steps, i) { var self = this, H = this._host(), id = steps[i].id, st = 
 _failOf(e) { var o = e && typeof e === 'object' ? e : { message: String(e) }; return { name: o.name && o.name !== 'Error' ? o.name : 'The step failed', line: o.line || o.message || '', what: o.what || o.message || '' }; }
 // Cancel: the running asynchronous step is abandoned (its host is told through onCancel), nothing of it is recorded; the steps
 // finished before it stay done; the run ends
-_runCancel() { var r = this._running(); if (!r || !(r.async || this._asyncOn)) return; this._asyncOn = false; this._runTok = (this._runTok || 0) + 1; (this._runCancels || []).forEach(function (f) { try { f(); } catch (e) {} });
+_runCancel() { var r = this._running(); if (!r || r.host || !(r.async || this._asyncOn)) return; this._asyncOn = false; this._runTok = (this._runTok || 0) + 1; (this._runCancels || []).forEach(function (f) { try { f(); } catch (e) {} });
   this.setState({ running: null, runEnded: (this._st().runEnded || 0) + 1, lastRun: r.steps.slice(), lastTotal: null, runCancelled: r.steps[r.i] }); }
 _compute(sid, route, subj, given) { var k = subj || this._skey(), allR = Object.assign({}, this._resLatest || this._st().results || {}), allW = Object.assign({}, this._ranLatest || this._st().ranWith || {});
   var st = this._step(sid), P = this._params(), res = Object.assign({}, allR[k] || {}), W = Object.assign({}, allW[k] || {}), snap = {};
@@ -172,18 +193,20 @@ _compute(sid, route, subj, given) { var k = subj || this._skey(), allR = Object.
   res[sid] = given ? given.value : st.compute ? st.compute(P, KIT_DATA, res, this._ex(), k === '_' ? null : k) : true; W[sid] = { params: snap, at: (this._clock = (this._clock || 0) + 1), route: route, ex: this._ex() };
   allR[k] = res; allW[k] = W; this._resLatest = allR; this._ranLatest = allW;
   this.setState({ results: allR, ranWith: allW }); }
-_loadResults() { var self = this, list = this._runList(); list.forEach(function (id) { self._compute(id, 'hpc'); }); this.setState({ lastRun: list.slice(), lastTotal: null }); this.setState({ rp: false }); }
+_loadResults() { var self = this, list = this._runList(); if (this._hs() && this._hs().loadResults) { this._hostRun('load', list); return; } list.forEach(function (id) { self._compute(id, 'hpc'); }); this.setState({ lastRun: list.slice(), lastTotal: null }); this.setState({ rp: false }); }
 _jobText() { var L = this._L(), list = this._runList(), cfg = this._configText(), self = this;
+  if (this._hs() && this._hs().writeJob) { var hj = this._st().hostJob; return { text: hj ? String(hj.text || '') : '', file: hj ? String(hj.folder || hj.file || '') : '', id: hj && hj.id, host: true, old: !!hj && hj.sig !== this._jobSig(list) }; }
   var j = L.job ? L.job(list, this._S()) : null; if (j) return j;
   return { file: 'jobs/' + L.id + '_run.pbs', text: ['#!/bin/bash', '#PBS -N ' + L.id, '#PBS -l select=1:ncpus=8:mem=16gb', '#PBS -l walltime=02:00:00', 'cd "$PBS_O_WORKDIR"',
     'python3 -m sbitool ' + L.id + ' --config ' + L.configPath + ' --steps ' + list.join(','), '', '# ' + L.configPath + ', section [' + L.section + ']:'].concat(cfg.split('\n').map(function (l) { return '# ' + l; })).join('\n') }; }
 // ------------------------------------------------------------------ the state a panel's drawing sees
-_S(id) { var self = this, s = this._st(), L = this._L(), P = this._params(), sel = {}; (s.sel || []).forEach(function (q) { sel[q] = true; });
+_S(id) { return this._fig ? Object.assign(this._S0(id), { sel: {}, hov: null, play: null, playing: false, scrubbed: false }) : this._S0(id); }   // an exported picture (H6) has no selection, no hover, no playback
+_S0(id) { var self = this, s = this._st(), L = this._L(), P = this._params(), sel = {}; (s.sel || []).forEach(function (q) { sel[q] = true; });
   var more = {}; if (id) { var pp = this._P(id); (pp.more || []).forEach(function (m) { more[m.id] = s.more && s.more[id] && s.more[id][m.id] !== undefined ? s.more[id][m.id] : m.default; }); }
   var vst = null; if (id && this._P(id).view) { var dm = this._dim(id); vst = { dim: dm, axes: this._axes(id).slice(0, dm), view: more }; }
   return { speed: this._speed(), playing: !!this._st().playing, scrubbed: typeof this._st().play === 'number', viewState: vst, dim: vst ? vst.dim : null, axes: vst ? vst.axes : null, params: P, results: this._results(), ran: this._ranWith(), data: KIT_DATA, view: more, C: this._C(), font: this._font(), layer: this._li(), example: this._ex(),
     sel: sel, hov: s.hov, views: this._views(), subject: this._subj(), time: this._time(), play: this._playT(), model: this._model(), pname: function (i) { return self._pname(i); }, dpr: this._dpr(), motion: this._motion(), route: this._route() }; }
-_dpr() { return typeof devicePixelRatio === 'number' && devicePixelRatio > 0 ? devicePixelRatio : 1; }
+_dpr() { if (this._fig) return this._fig.scale; return typeof devicePixelRatio === 'number' && devicePixelRatio > 0 ? devicePixelRatio : 1; }
 // ------------------------------------------------------------------ selection, hover, time (the API between the navigator and the view)
 kitSelect(ids, how) { var cur = (this._st().sel || []).slice(); ids = [].concat(ids || []);
   if (how === 'add') ids.forEach(function (q) { if (cur.indexOf(q) < 0) cur.push(q); });
@@ -308,14 +331,19 @@ _status(pid) { var p0 = this._P(pid); if (!p0.step && (p0.feeds || []).length) r
     return w.route === 'hpc' ? 'Loaded from the cluster\u2019s results.' : 'Computed here.'; }
   if (run && p.step && run.steps.indexOf(p.step) >= run.i) return { kind: 'computing', reason: 'Computing: the run step \u201c' + st.name + '\u201d.', avail: avail() };
   var fl = p.step && (this._st().runFail || {})[p.step]; if (fl) return { kind: 'failed', reason: 'Failed: ' + fl.name + (fl.line ? ': ' + fl.line : '') + '. ' + (fl.what && fl.what !== fl.line ? fl.what + ' ' : '') + 'Run again once it is fixed.', avail: avail() };
-  if (st && !(p.step in R)) { if (st.route === 'hpc' && route === 'local') return { kind: 'needs', reason: 'Needs ' + (st.needsWhat || 'the HPC') + ': the step \u201c' + st.name + '\u201d runs on the HPC only. Choose the HPC route, run the job there, then load the results.', avail: avail() };
+  if (st && this._reading(p.step)) return { kind: 'computing', reason: 'The saved result of \u201c' + st.name + '\u201d is being read.', avail: avail() };
+  if (st && !this._has(p.step)) { if (st.route === 'hpc' && route === 'local') return { kind: 'needs', reason: 'Needs ' + (st.needsWhat || 'the HPC') + ': the step \u201c' + st.name + '\u201d runs on the HPC only. Choose the HPC route, run the job there, then load the results.', avail: avail() };
     return { kind: 'notrun', reason: 'Not run yet. The run step \u201c' + st.name + '\u201d computes it' + ((st.needs || []).length ? ', after ' + st.needs.map(function (n) { return '\u201c' + self._step(n).name + '\u201d'; }).join(' and ') : '') + '.', avail: avail() }; }
-  if (st && this._stale(p.step)) { var ch = this._staleParams(p.step).map(function (q) { return self._par(q).name; }); return { kind: 'stale', reason: 'Stale: ' + (ch.length ? ch.join(', ') + (ch.length > 1 ? ' have' : ' has') + ' changed' : 'an earlier step or the example has changed') + ' since the run. Run again to update it; nothing is recomputed until then.', avail: avail() }; }
+  if (st && this._stale(p.step)) { var ch = this._staleParams(p.step).map(function (q) { return self._par(q).name; }); return { kind: 'stale', reason: this._staleWhy(ch, [p.step]), avail: avail() }; }
   var own = p.status ? this._cb(p.status, [this._S(pid)], null, pid + '.status') : null;
   if (own && own.kind === 'flag') return { kind: 'flag', reason: own.reason, avail: avail() };
   if (own && own.kind === 'needs') return { kind: 'needs', reason: own.reason, avail: avail() };
   if (!st && !own) return null;
   return { kind: 'ok', reason: (own && own.reason) || 'Up to date.', avail: avail() }; }
+// why a panel is stale: the changed parameters' names; without one, the reasons the project's files give (H3)
+_staleWhy(ch, sids) { var self = this, why = []; if (!ch.length) sids.forEach(function (q) { var a = self._answer(q); if (a) a.reasons.forEach(function (t) { t = String(t).replace(/\.$/, ''); if (why.indexOf(t) < 0) why.push(t); }); });
+  if (why.length) return 'Stale: ' + why.join('; ') + '. Run again to update it; nothing is recomputed until then.';
+  return 'Stale: ' + (ch.length ? ch.join(', ') + (ch.length > 1 ? ' have' : ' has') + ' changed' : 'an earlier step or the example has changed') + ' since the run. Run again to update it; nothing is recomputed until then.'; }
 _stCol(k) { var C = this._C(); return { ok: C.ok, done: C.ok, flag: C.flag, flagged: C.flag, stale: C.accent3, computing: C.accent, running: C.accent, notrun: C.muted, waiting: C.ink, needs: C.flag, blocked: C.flag, failed: C.flag }[k]; }
 // the eight states (D-246 U9): one name and one mark each, in every frame
 _stName(k) { return KIT_STATES[k] ? KIT_STATES[k].name : k; }
@@ -343,9 +371,9 @@ _parRows(ids) { var self = this, P = this._params(), s = this._st(), run = !!thi
     var fx = self._fixed(q);
     return { isFixed: !!fx, notFixed: !fx, fixedWhy: fx || '', exOn: !!xid, exTour: 'explain-par-' + id, exAria: 'Explain: ' + q.name, exPressed: xo, exToggle: function () { self.setState({ exOpen: xo ? null : 'par:' + id }); }, exShow: xo, exSecs: xo ? self._explainSecs(xid) : [], tour: 'par-' + id, domId: 'kt-par-' + id, name: q.name, markVis: !self._eq(v, q.default) ? 'visible' : 'hidden', valText: self._fmtVal(q, v), defText: self._fmtVal(q, q.default), key: q.key,
       // a numeric parameter: its chips (its options) or, without options, a slider; and always ONE typed field (D-243, point 2)
-      isNum: num, isSlider: num && !q.list && !(q.options || []).length, isNumChips: num && (q.options || []).length > 0, hasErr: !!err, err: err,
+      isNum: num, isSlider: num && !q.list && !(q.options || []).length && !self._open(q), openOn: num && self._open(q), openNote: self._openNote(q), isNumChips: num && (q.options || []).length > 0, hasErr: !!err, err: err,
       isChoice: q.kind === 'choice' && !fx, isBool: q.kind === 'bool', isIds: q.kind === 'ids', idsClearDis: q.kind !== 'ids' || !(v || []).length || run, idsClear: function () { self._setParam(id, []); },
-      min: num ? self._toD(q, q.range[0]) : 0, max: num ? self._toD(q, q.range[1]) : 1, step: self._toD(q, q.step || (q.kind === 'int' ? 1 : (q.range ? (q.range[1] - q.range[0]) / 100 : 0.01))), value: num && !q.list ? self._toD(q, v) : 0, numText: dr,
+      min: num && !self._open(q) ? self._toD(q, q.range[0]) : 0, max: num && !self._open(q) ? self._toD(q, q.range[1]) : 1, step: self._toD(q, q.step || (q.kind === 'int' ? 1 : (q.range && !self._open(q) ? (q.range[1] - q.range[0]) / 100 : 0.01))), value: num && !q.list && v !== null ? self._toD(q, v) : 0, numText: dr,
       numAria: q.name + ', typed value' + (self._dsp(q).unit ? ' in ' + self._dsp(q).unit : '') + (q.list ? ', a list separated by commas' : ''), errId: 'kt-perr-' + id,
       onRange: function (e) { self._setParam(id, self._fromD(q, Number(e.target.value))); },
       onNumType: function (e) { var d = Object.assign({}, self._st().numDraft || {}); d[id] = e.target.value; self.setState({ numDraft: d }); },
@@ -359,20 +387,23 @@ _parRows(ids) { var self = this, P = this._params(), s = this._st(), run = !!thi
 _dsp(q) { var d = q.display || {}; return { f: d.factor || 1, unit: d.unit !== undefined ? d.unit : (q.unit || '') }; }
 _toD(q, v) { var f = this._dsp(q).f; return f === 1 || typeof v !== 'number' ? v : +(v * f).toPrecision(10); }
 _fromD(q, x) { var f = this._dsp(q).f; return f === 1 ? x : +(x / f).toPrecision(10); }
-_numText(q, v) { var self = this; return q.list ? (v || []).map(function (x) { return self._toD(q, x); }).join(', ') : String(this._toD(q, v)); }
-_checkTyped(q, raw) { var parts = q.list ? String(raw).split(',') : [String(raw)], out = [], self = this, U = this._dsp(q).unit, unit = U ? ' ' + U : '', r0 = this._toD(q, q.range[0]), r1 = this._toD(q, q.range[1]), stD = q.step ? this._toD(q, q.step) : 0;
+_numText(q, v) { var self = this; if (v === null) return ''; return q.list ? (v || []).map(function (x) { return self._toD(q, x); }).join(', ') : String(this._toD(q, v)); }
+_checkTyped(q, raw) { var parts = q.list ? String(raw).split(',') : [String(raw)], out = [], self = this, U = this._dsp(q).unit, unit = U ? ' ' + U : '', r0 = this._toD(q, this._end(q, 0)), r1 = this._toD(q, this._end(q, 1)), g0 = r0 === -Infinity ? 0 : r0, out1, stD = q.step ? this._toD(q, q.step) : 0;
   if (q.list && !String(raw).trim()) return { err: 'Type at least one value, separated by commas.' };
   for (var i = 0; i < parts.length; i++) { var t = parts[i].trim(), x = Number(t), what = q.list ? 'Item ' + (i + 1) + ' (' + t + ')' : t;
+    if (!q.list && t === '' && q.default === null) return { v: null };
+    if (!q.list && t !== '' && this._hasNone(q) && x === this._toD(q, q.none_at)) return { v: q.none_at };
     if (t === '' || !isFinite(x)) return { err: (q.list ? what + ' is' : '\u201c' + t + '\u201d is') + ' not a number.' };
     if (q.kind === 'int' && Math.round(x) !== x) return { err: what + (q.list ? ' is' : ' is') + ' not a whole number.' };
-    if (x < r0 || x > r1) return { err: what + ' is outside ' + r0 + ' to ' + r1 + unit + '.' };
-    if (q.stepOnly && q.step && Math.abs((x - r0) / stD - Math.round((x - r0) / stD)) > 1e-6) return { err: what + ' is not a multiple of ' + stD + unit + ' from ' + r0 + '.' };
+    out1 = kitOutside(what, x, r0, r1, unit); if (out1) return { err: out1 };
+    if (q.stepOnly && q.step && Math.abs((x - g0) / stD - Math.round((x - g0) / stD)) > 1e-6) return { err: what + ' is not a multiple of ' + stD + unit + ' from ' + g0 + '.' };
     out.push(self._fromD(q, x)); }
   return { v: q.list ? out : out[0] }; }
 _commitTyped(id) { var s = this._st(), d = Object.assign({}, s.numDraft || {}), E2 = Object.assign({}, s.numErr || {}); if (d[id] === undefined) return; var q = this._par(id), r = this._checkTyped(q, d[id]);
   if (r.err) { E2[id] = r.err; this.setState({ numErr: E2 }); return false; }
   delete d[id]; delete E2[id]; this.setState({ numDraft: d, numErr: E2 }); this._setParam(id, r.v); return true; }
-_resetParams(ids) { var P = Object.assign({}, this._st().params || {}), self = this; ids.forEach(function (id) { var d = self._par(id).default; P[id] = Array.isArray(d) ? d.slice() : d; }); this.setState({ params: P, numDraft: {} }); }
+_resetParams(ids) { var P = Object.assign({}, this._st().params || {}), self = this, H = this._hs(), hv = {}; ids.forEach(function (id) { var d = self._par(id).default; P[id] = Array.isArray(d) ? d.slice() : d; hv[id] = P[id]; });
+  if (H && H.reset && ids.length) this._hostSet(hv, function () { return H.reset(ids.slice()); }); this.setState({ params: P, numDraft: {} }); }
 // ------------------------------------------------------------------ popovers aligned to their buttons
 _openPop(kind, pid) { var s = this._st(); if (s.pop && s.pop.kind === kind && s.pop.panel === pid) { this._closePop(); return; } this._popFrom = { kind: kind, panel: pid }; this.setState({ pop: { kind: kind, panel: pid }, setOn: false, rp: false }); }
 _closePop() { var s = this._st(), f = s.pop; this.setState({ pop: null }); if (f) this._refocus('[data-tour="' + this._btnTour(f) + '"]'); }
@@ -393,16 +424,17 @@ componentDidMount() { var self = this;
   if (typeof addEventListener === 'function') addEventListener('resize', this._onResize);
   this._onScroll = function () { if (self._st().tour) self._ringUpdate(); }; if (typeof addEventListener === 'function') addEventListener('scroll', this._onScroll, true);
   this._measure(); this._drawAll(); }
-componentWillUnmount() { if (typeof removeEventListener === 'function') { removeEventListener('resize', this._onResize); removeEventListener('scroll', this._onScroll, true); } var H = this._host(); if (this._tm) H.timer.clear(this._tm); if (this._rafId) H.caf(this._rafId); }
-componentDidUpdate() { this._measure(); this._drawAll(); this._loop(); this._ringUpdate(); }
+componentWillUnmount() { if (this._hs()) this._hostLateFlush(); if (typeof removeEventListener === 'function') { removeEventListener('resize', this._onResize); removeEventListener('scroll', this._onScroll, true); } var H = this._host(); if (this._tm) H.timer.clear(this._tm); if (this._rafId) H.caf(this._rafId); }
+componentDidUpdate() { this._measure(); this._drawAll(); this._loop(); this._ringUpdate(); if (this._hs()) this._hostChanged(); }
 _measure() { var el = this._centre; if (!el || !el.getBoundingClientRect) return; var r = el.getBoundingClientRect(), s = this._st(), w = Math.round(r.width), h = Math.round(r.height);
   if (w > 0 && h > 0 && (w !== s.cw || h !== s.ch)) this.setState({ cw: w, ch: h }); }
 // the animation loop: the spirals while computing, the playback
-_loop() { var self = this, run = this._running(), pl = this._st().playing && this._motion();
+_busyOn() { return !!this._running() || (!!this._hs() && Object.keys(this._busyIds || {}).length > 0); }   // a run, or a saved result on its way (H3)
+_loop() { var self = this, run = this._busyOn(), pl = this._st().playing && this._motion();
   if ((run || pl) && !this._rafId) { var last = null; var step = function (ts) { self._rafId = null; var now = typeof ts === 'number' ? ts : Date.now(), dt = last === null ? 0 : Math.min(0.1, (now - last) / 1000); last = now;
       self._spinAll(now / 1000);
       if (self._st().playing && self._motion()) { var w = self._time(), t = self._playT() + self._playRate() * dt; if (t > w.b) t = w.a; self._st().play = t; self._drawAll(true); }
-      if (self._running() || (self._st().playing && self._motion())) self._rafId = self._host().raf(step); else if (self._st().playing) self.setState({ play: self._st().play }); };
+      if (self._busyOn() || (self._st().playing && self._motion())) self._rafId = self._host().raf(step); else if (self._st().playing) self.setState({ play: self._st().play }); };
     this._rafId = this._host().raf(step); }
   if (run && !this._motion()) this._spinAll(0); }
 _spinAll(t) { var self = this, C = this._C(), calm = !this._motion(); Object.keys(this._spins || {}).forEach(function (k) { var el = self._spins[k]; if (!el || !el.getContext) return; var d = self._dpr(), sz = k === 'bar' ? 16 : /^stdot-/.test(k) ? 14 : self._spinS || 44;
@@ -413,20 +445,24 @@ _size(pid) { if (this._lpSize && this._lpSize[pid] && !(this._cv && this._cv[pid
   return { w: Math.round(q.w - 2 * G.pad - 2), h: Math.round(q.h - 2 * G.pad - 2 - G.head - (p.nav ? G.navF : 0) - (p.legend ? G.legend : 0)) }; }
 _drawAll(fast) { var self = this; (this._lay || { panels: [] }).panels.forEach(function (q) { self._drawPanel(q.id, fast); self._drawNav(q.id); }); (this._openCv || []).forEach(function (k) { self._drawPanel(k, fast); }); }
 _viewSpec(pid) { var p = this._P(pid); if (!p.view || (p.step && !(p.step in this._results()))) return null; var S = this._S(pid), sp = this._cb(p.view, [S], null, pid + '.view'); if (!sp || !sp.comps || !sp.pts) return null; var s = this._st();
-  sp.sel = S.sel; sp.hov = s.hov; sp.revealing = S.playing || S.scrubbed; if ((sp.paths || []).some(function (pa) { return pa.reveal; })) { var rm = this._viewVal(pid, 'reveal'); if (rm === 'trail' || rm === 'shadow') sp.revealMode = rm; } if (sp.play === undefined) sp.play = S.play; if (sp.win === undefined && S.time && p.timeLink !== false) sp.win = [S.time.a, S.time.b]; return sp; }
+  sp.sel = S.sel; sp.hov = S.hov; sp.revealing = S.playing || S.scrubbed; if ((sp.paths || []).some(function (pa) { return pa.reveal; })) { var rm = this._viewVal(pid, 'reveal'); if (rm === 'trail' || rm === 'shadow') sp.revealMode = rm; } if (sp.play === undefined) sp.play = S.play; if (sp.win === undefined && S.time && p.timeLink !== false) sp.win = [S.time.a, S.time.b]; return sp; }
 _cam(pid) { var s = this._st(), p = this._P(pid), V = this._lib().V, dim = this._dim(pid), c = (this._camLive && this._camLive[pid]) || (s.cams && s.cams[pid] && s.cams[pid][dim]); return c ? Object.assign({}, c, { dim: dim, ax: this._axes(pid) }) : V.defCam(dim, this._axes(pid)); }
 _dim(pid) { var s = this._st(), p = this._P(pid); return (s.dims && s.dims[pid]) || p.dim || 2; }
 _axes(pid) { var s = this._st(), p = this._P(pid), m = s.more && s.more[pid]; var d = p.axes || [0, 1, 2]; return [m && m.ax0 !== undefined ? m.ax0 : d[0], m && m.ax1 !== undefined ? m.ax1 : d[1], m && m.ax2 !== undefined ? m.ax2 : d[2]]; }
+// the picture itself, in the page and in an exported file (H6): false when the panel's step has no result yet (a ring)
+_paint(ctx, pid, sz, S) { var p = this._P(pid), C = S.C;
+  this._hits = this._hits || {}; this._proj = this._proj || {}; this._axRec = this._axRec || {}; this._hits[pid] = []; this._proj[pid] = null;
+  var ready = !p.step || p.step in this._results();
+  if (!ready) { ctx.save(); ctx.strokeStyle = C.line; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.arc(sz.w / 2, sz.h / 2, Math.min(18, sz.h / 5), 0, 6.2832); ctx.stroke(); ctx.restore(); this._axRec[pid] = { empty: true }; return false; }
+  if (p.view) { var sp = this._viewSpec(pid); if (sp) { var out = this._lib().V.draw(ctx, sz, sp, this._cam(pid), S); this._proj[pid] = out; } }
+  else if (p.draw && p.contentHeight) { this._drawTall(pid, ctx, sz, S); }
+  else if (p.draw) { var h = this._cb(p.draw, [ctx, { x: 0, y: 0, w: sz.w, h: sz.h }, S, this._lib().D], [], pid + '.draw'); this._hits[pid] = Array.isArray(h) ? h : []; }
+  return true; }
 _drawPanel(pid, fast) { var el = this._cv && this._cv[pid]; if (!el || !el.getContext || (el.__ktPid !== undefined && el.__ktPid !== pid)) return; var p = this._P(pid), sz = this._size(pid), d = this._dpr();
   if (sz.w < 4 || sz.h < 4) return;
   if (el.width !== Math.round(sz.w * d) || el.height !== Math.round(sz.h * d)) { el.width = Math.round(sz.w * d); el.height = Math.round(sz.h * d); }
   var ctx = el.getContext('2d'), S = this._S(pid), C = S.C; ctx.setTransform(d, 0, 0, d, 0, 0); ctx.clearRect(0, 0, sz.w, sz.h); ctx.kitAxes = [];
-  this._hits = this._hits || {}; this._proj = this._proj || {}; this._axRec = this._axRec || {}; this._hits[pid] = []; this._proj[pid] = null;
-  var ready = !p.step || p.step in this._results();
-  if (!ready) { ctx.save(); ctx.strokeStyle = C.line; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.arc(sz.w / 2, sz.h / 2, Math.min(18, sz.h / 5), 0, 6.2832); ctx.stroke(); ctx.restore(); this._axRec[pid] = { empty: true }; return; }
-  if (p.view) { var sp = this._viewSpec(pid); if (sp) { var out = this._lib().V.draw(ctx, sz, sp, this._cam(pid), S); this._proj[pid] = out; } }
-  else if (p.draw && p.contentHeight) { this._drawTall(pid, ctx, sz, S); }
-  else if (p.draw) { var h = this._cb(p.draw, [ctx, { x: 0, y: 0, w: sz.w, h: sz.h }, S, this._lib().D], [], pid + '.draw'); this._hits[pid] = Array.isArray(h) ? h : []; }
+  if (!this._paint(ctx, pid, sz, S)) return;
   var rb = this._rubber; if (rb && rb.pid === pid) { ctx.save(); ctx.strokeStyle = C.accent; ctx.fillStyle = C.sel; ctx.lineWidth = 1; ctx.fillRect(rb.x0, rb.y0, rb.x1 - rb.x0, rb.y1 - rb.y0); ctx.strokeRect(rb.x0 + 0.5, rb.y0 + 0.5, rb.x1 - rb.x0, rb.y1 - rb.y0); ctx.restore(); }
   this._axRec[pid] = { axes: ctx.kitAxes.slice(), w: sz.w, h: sz.h }; }
 _navOut(pid) { return (this._navO || {})[pid]; }
@@ -562,7 +598,7 @@ _setKey(e) { var k = e.key; if (k !== 'ArrowDown' && k !== 'ArrowUp' && k !== 'H
 // ------------------------------------------------------------------ the values the markup reads
 renderVals() {
   var self = this, s = this._st(), L = this._L(), G = this._G(), C = this._C(), li = this._li(), I = this._ICONS(), lay = this._layout(), page = this._page(), run = this._running(), route = this._route();
-  this._lay = lay;
+  this._lay = lay; if (this._hs() && !this._hostSnap) this._hostSnap = this._snap();   /* H7: what the host already knows */
   var SM = kitSettingsModel({ layer: this._layer(), explain: this._explainOn(), motion: this._motion(), palette: this._pal() }, KIT_PALS), setPick = { layer: function (n) { self.setState({ layer: n }); }, palette: function (n) { self.setState({ pal: n }); } };
   function setItems(sec) { return sec.items.map(function (it) { return { id: it.id, on: it.on ? 'true' : 'false', mark: it.mark, label: it.label, ground: it.ground, accent: it.accent, pick: function () { setPick[it.key](it.value); } }; }); }
   var setLayers = setItems(SM[0]), setPals = setItems(SM[3]);
@@ -573,7 +609,7 @@ renderVals() {
   // the panels
   var stAll = {}, busyIds = {};
   var panels = lay.panels.map(function (q) { var p = self._P(q.id), id = q.id, st = self._status(id), pop = s.pop && s.pop.panel === id ? s.pop.kind : null, zoomed = s.zoom === id;
-    var parIds = p.params || [], busy = !!run && self._pSteps(p).some(function (q) { return run.steps.indexOf(q) >= run.i; }), cnt = p.count ? self._cb(p.count, [self._S(id)], null, id + '.count') : null, legend = p.legend && (!p.step || p.step in self._results()) ? self._cb(p.legend, [self._S(id)], [], id + '.legend') : [];
+    var parIds = p.params || [], busy = (!!run && self._pSteps(p).some(function (q) { return run.steps.indexOf(q) >= run.i; })) || self._pSteps(p).some(function (q) { return self._reading(q); }), cnt = p.count ? self._cb(p.count, [self._S(id)], null, id + '.count') : null, legend = self._legendOf(id);
     stAll[id] = st; if (busy) busyIds[id] = true;
     var dims = p.view ? [1, 2, 3].filter(function (d) { return !p.dims || p.dims.indexOf(d) >= 0; }).map(function (d) { var on = self._dim(id) === d; return { tour: 'dim-' + id + '-' + d, label: d + 'D', on: on ? 'true' : 'false', title: ['', 'One dimension: the distribution along an axis', 'Two dimensions: the plane', 'Three dimensions: drag to turn the view'][d], pick: function () { var D2 = Object.assign({}, s.dims || {}); D2[id] = d; self.setState({ dims: D2, tipP: null }); } }; }) : [];
     var cam = p.view ? self._cam(id) : null, tipOn = s.tipP === id && s.tipText, sz = self._size(id);
@@ -598,7 +634,7 @@ renderVals() {
       hasNav: !!nav, nav: nav || { id: '', winId: '', startId: '', endId: '', full: false, hasMsg: false },
       tools: self._toolVals(p.tools || [], id, null),
       hasLegend: !!p.legend || self._fieldLegend(id).length > 0, legendTour: 'legend-' + id,
-      legend: legend.map(function (g) { return { notBar: true, isBar: false, hasMid: false, lo: '', mid: '', hi: '', label: '', grad1: '', grad2: '', title: String(g.name).replace(/[_^]\{([^}]*)\}/g, '$1'), name: g.name, segs: self._segs(g.name), color: g.color, cls: 'kt-lgi' + (g.form === 'line' ? ' kt-lgl' : g.form === 'band' ? ' kt-lgb' : ''), enter: function () { if (g.id !== undefined) self.kitHover(g.id); }, leave: function () { if (g.id !== undefined) self.kitHover(null); } }; }).concat(self._fieldLegend(id)) }; });
+      legend: legend.map(function (g) { return { notBar: true, isBar: false, hasMid: false, lo: '', mid: '', hi: '', label: '', grad1: '', grad2: '', title: kitPlain(g.name), name: g.name, segs: self._segs(g.name), color: g.color, cls: 'kt-lgi' + (g.form === 'line' ? ' kt-lgl' : g.form === 'band' ? ' kt-lgb' : ''), enter: function () { if (g.id !== undefined) self.kitHover(g.id); }, leave: function () { if (g.id !== undefined) self.kitHover(null); } }; }).concat(self._fieldLegend(id)) }; });
   this._stAll = stAll; this._busyIds = busyIds;
   var splits = lay.panels.length && !s.zoom ? lay.splits.map(function (sp) { var h = self._splitHandlers(sp), key = sp.kind + ':' + sp.i, vert = sp.orient === 'vertical';
     var aria = sp.kind === 'outer-h' ? 'Height of the centre' : sp.kind === 'outer-w' ? 'Width of the centre' : vert ? 'Resize the panels on either side' : 'Resize the panels above and below';
@@ -623,9 +659,9 @@ renderVals() {
   // the right menu
   var probs = this._problems(), refuse = probs.filter(function (q) { return q.severity === 'refuse'; }).length, list = this._runList();
   var routes = [['local', 'This computer'], ['hpc', 'The HPC']].map(function (r) { var on = route === r[0]; return { tour: 'route-' + r[0], tourP: 'rp-route-' + r[0], label: r[1], on: on ? 'true' : 'false', pick: function () { self.setState({ route: r[0], runSel: null }); } }; });
-  var runDis = !!run || !list.length || refuse > 0, runTitle = run ? (run.async ? 'A run is in progress: cancel it to start another' : 'Computing') : refuse ? 'A problem prevents the run: see Problems' : !list.length ? 'Nothing to run: every chosen step is done' : route === 'hpc' ? 'Shows the job to run on the HPC' : 'Runs ' + list.length + (list.length > 1 ? ' steps' : ' step') + ' on this computer';
+  var runDis = !!run || !list.length || refuse > 0, runTitle = run ? (run.async && !run.host ? 'A run is in progress: cancel it to start another' : 'Computing') : refuse ? 'A problem prevents the run: see Problems' : !list.length ? 'Nothing to run: every chosen step is done' : route === 'hpc' ? (this._hs() && this._hs().writeJob ? 'Writes the job to run on the HPC' : 'Shows the job to run on the HPC') : 'Runs ' + list.length + (list.length > 1 ? ' steps' : ' step') + ' on this computer';
   var progPct = run ? Math.round(100 * (run.i + run.frac) / run.steps.length) : 0;
-  var RS = this._runSel(), rpSteps = this._steps().map(function (st) { var on = RS.chosen[st.id], forced = RS.forced[st.id], done = self._done(st.id), stale = st.id in self._results() && self._stale(st.id), hpcOnly = st.route === 'hpc' && route === 'local';
+  var RS = this._runSel(), rpSteps = this._steps().map(function (st) { var on = RS.chosen[st.id], forced = RS.forced[st.id], done = self._done(st.id), stale = self._has(st.id) && self._stale(st.id), hpcOnly = st.route === 'hpc' && route === 'local';
     var dependents = self._steps().filter(function (o) { return RS.chosen[o.id] && o.id !== st.id && self._needsAll(o.id).indexOf(st.id) >= 0 && !done; });
     var note = hpcOnly ? 'On the HPC only: needs ' + (st.needsWhat || 'the cluster') : forced ? 'Needed by \u201c' + self._step(forced).name + '\u201d' : done ? 'Done and up to date: can be skipped' : stale ? 'Stale: run again to update' : (st.needs || []).length ? 'After ' + st.needs.map(function (n) { return '\u201c' + self._step(n).name + '\u201d'; }).join(', ') : 'Not run yet';
     var dis = hpcOnly || !!forced || dependents.length > 0 || !!run;
@@ -636,14 +672,14 @@ renderVals() {
   var seenKey = {}, rpGroups = this._steps().filter(function (st) { return RS.chosen[st.id]; }).map(function (st) { var ids = self._stepParams(st.id).filter(function (pid) { var k = self._par(pid).key; if (seenKey[k]) return false; seenKey[k] = true; return true; }); return { tour: 'grp-' + st.id, name: st.name, rows: self._parRows(ids) }; }).filter(function (g) { return g.rows.length; });
   var rpProbs = probs.map(function (q, i) { var open = s.probOpen === q.id; return { tour: 'prob-' + q.id, open: open ? 'true' : 'false', toggle: function () { self.setState({ probOpen: open ? null : q.id }); }, sev: q.severity === 'refuse' ? 'cannot be written' : 'advice', sevCls: 'kt-sev ' + (q.severity === 'refuse' ? 'kt-refuse' : 'kt-advice'), name: q.name, line: q.line || '', what: q.what || '',
     hasCause: !!q.cause, cause: q.cause ? self._par(q.cause).name : '', goCause: function () { self.setState({ rp: true }); self._refocus('#kt-par-' + q.cause + ' input, #kt-par-' + q.cause + ' button'); }, why: q.why || '',
-    fixes: (q.fixes || []).map(function (f) { return { label: f.label, hasDo: !!f.patch, text: !f.patch, apply: function () { var P = Object.assign({}, s.params || {}); Object.keys(f.patch || {}).forEach(function (k) { P[k] = self._clamp(self._par(k), f.patch[k]); }); self.setState({ params: P }); } }; }) }; });
+    fixes: (q.fixes || []).map(function (f) { return { label: f.label, hasDo: !!f.patch, text: !f.patch, apply: function () { if (self._hs() && self._hs().setParam) { Object.keys(f.patch || {}).forEach(function (k) { self._setParam(k, f.patch[k]); }); return; } var P = Object.assign({}, s.params || {}); Object.keys(f.patch || {}).forEach(function (k) { P[k] = self._clamp(self._par(k), f.patch[k]); }); self.setState({ params: P }); } }; }) }; });
   var job = route === 'hpc' ? this._jobText() : { text: '', file: '' };
   var cardH = s.cardH || {}, lcards = (L.cards || []).map(function (c, i) { var rows = (c.rows ? self._cb(c.rows, [self._S()], [], 'card ' + c.id + '.rows') : []).map(function (r) { return r.more ? self._moreAsRow(r.more) : r; }).filter(Boolean).map(function (r, k) { return { tour: r.tour || ('card-' + c.id + '-' + k), name: r.name, isChoice: !!r.options, isText: !r.options, text: r.text || '',
       opts: (r.options || []).map(function (o) { var dis = typeof o.dis === 'function' ? !!o.dis() : !!o.dis; return { label: o.label, on: o.v === r.value ? 'true' : 'false', dis: dis, title: dis ? (o.title || 'Not available') : (o.title || o.label), pick: function () { if (!dis) r.set(o.v); } }; }) }; });
     var cx = self._explainId(c.explain || c.id), co = !!cx && s.exOpen === 'card:' + c.id;
     return { exOn: !!cx, exTour: 'explain-card-' + c.id, exAria: 'Explain: ' + c.title, exPressed: co, exToggle: function () { self.setState({ exOpen: co ? null : 'card:' + c.id }); }, exShow: co, exSecs: co ? self._explainSecs(cx) : [], tour: 'card-' + c.id, title: c.title, h: cardH[c.id] ? cardH[c.id] + 'px' : 'auto', rows: rows, split: self._cardSplit(c.id, 'Height of the card ' + c.title) }; });
   var vPanels = L.panels.map(function (p) { var av = (p.min || 0) <= li, on = !!placedIn[p.id] && av; return { tour: 'vp-' + p.id, name: p.title, on: on ? 'true' : 'false', dis: !av, title: av ? (on ? 'Remove it from the centre' : 'Place it in the first free place') : 'From the ' + ['Guided', 'Standard', 'Expert', 'Author'][p.min] + ' layer', box: 'kt-box' + (on ? ' on' : ''), mark: on ? '\u2713' : '', pick: function () { self._placePanel(p.id); } }; });
-  var nDone = this._steps().filter(function (st) { return self._done(st.id); }).length, nStale = this._steps().filter(function (st) { return st.id in self._results() && self._stale(st.id); }).length;
+  var nDone = this._steps().filter(function (st) { return self._done(st.id); }).length, nStale = this._steps().filter(function (st) { return self._has(st.id) && self._stale(st.id); }).length;
   // the status bar: the same fields in the same order in every layout (GD1)
   var T = this._time(), subjO = L.topbar && L.topbar.subject ? L.topbar.subject.options.filter(function (o) { return o.id === self._subj(); })[0] : null, subj = (subjO ? [subjO.name] : []).concat((L.topbar && L.topbar.items || []).map(function (q) { return q.text; })).join(' \u00b7 ');
   var sbFields = [{ tour: 'status-subject', text: subj, cls: 'kt-mono kt-ink', title: 'What this layout works on' }];
@@ -683,7 +719,7 @@ renderVals() {
     rmFold: function () { self.setState({ rmFold: true }); }, rmUnfold: function () { self.setState({ rmFold: false, page: null }); },
     runCardH: cardH.run ? cardH.run + 'px' : 'auto', cs0: this._cardSplit('run', 'Height of the Run card'), lcards: lcards, viewCardH: 'auto',
     routes: routes, runDis: runDis, againDis: !!run || !this._steps().length, runAllAgain: function () { self._runAllAgain(); },
- runTitle: runTitle, cancelOn: !!(run && (run.async || this._asyncOn)), runCancel: function () { self._runCancel(); }, runLabel: 'Run', runGo: function () { self._runGo(); }, stepsLabel: list.length ? list.length + ' of ' + this._steps().length + ' to run' : nDone === this._steps().length ? 'all ' + nDone + ' done' : 'nothing to run',
+ runTitle: runTitle, cancelOn: !!(run && !run.host && (run.async || this._asyncOn)), cancelLineOn: !!this._cancelLine(), cancelLine: this._cancelLine(), runCancel: function () { self._runCancel(); }, runLabel: 'Run', runGo: function () { self._runGo(); }, stepsLabel: list.length ? list.length + ' of ' + this._steps().length + ' to run' : nDone === this._steps().length ? 'all ' + nDone + ' done' : 'nothing to run',
     rpOn: !!s.rp, rpToggle: function () { self.setState({ rp: !s.rp, pop: null, rmFold: false }); }, progOn: !!run, progPct: progPct, progLabel: run ? 'Computing' : '',
     probOn: probs.length > 0, probLabel: kitProblemsHead(probs).label, probOpen: function () { self.setState({ rp: true, probOpen: probs[0].id }); self._refocus('#problems button'); },
     vPanels: vPanels, exOn: !!L.example, exName: L.example ? L.example.name : '', exOpts: L.example ? L.example.options.map(function (o) { return { tour: 'example-' + o.id, label: o.label, on: self._ex() === o.id ? 'true' : 'false', pick: function () { self.setState({ ex: o.id }); } }; }) : [],
@@ -699,6 +735,8 @@ renderVals() {
     rpSteps: rpSteps, rpStepGroups: stepGroups.panel, cardGroupsOn: stepGroups.card.length > 0, cardGroups: stepGroups.card, rpGroups: rpGroups,
     lpops: this._lpVals(lay), lpBack: (s.lp || []).length > 0, lpCloseAll: function () { self._lpClose(0); }, rpProbOn: probs.length > 0, rpProbHead: kitProblemsHead(probs).head, rpProbSub: kitProblemsHead(probs).sub, rpProbs: rpProbs,
     rpLocal: route === 'local', rpLocalNote: run ? 'Computing' : list.length ? list.length + (list.length > 1 ? ' steps' : ' step') : 'Nothing to run', rpHpc: route === 'hpc',
+    jobSim: !job.host, jobHost: !!job.host, jobTextOn: !job.host || !!job.text, jobCopyDis: !!job.host && !job.text, jobFolderOn: !!job.host && !!job.file, jobNote: !job.host ? '' : !job.text ? 'Run writes the job\u2019s folder in the project and shows its text here. Nothing is submitted.' : 'Copy this folder to the cluster, submit the job there, then load the results.',
+    jobOldOn: !!job.old, jobFailOn: !!s.hostFail && route === 'hpc', jobFail: s.hostFail ? s.hostFail.name + (s.hostFail.line ? ': ' + s.hostFail.line : '') : '', jobLineOn: !!s.hostLine && route === 'hpc', jobLine: s.hostLine || '',
     jobText: job.text, jobFile: job.file, jobCopy: function () { self._copy(job.text, 'jobCopied'); }, jobCopyLabel: s.jobCopied ? 'Copied' : 'Copy', loadDis: !list.length || refuse > 0, loadTitle: refuse ? 'A problem prevents the run' : 'Load the results the job wrote', loadResults: function () { self._loadResults(); },
     ringOn: tv.on && ring.w > 0 && !ring.missing, ringX: ring.x, ringY: ring.y, ringW: ring.w, ringH: ring.h, cMissing: tv.on && !!ring.missing && this._li() >= 3, cMissingText: ring.missing ? 'This step\u2019s target \u201c' + ring.missing + '\u201d is not on the page.' : '',
     coachOn: tv.on, cTitle: tv.title, cCount: tv.count, cStepTitle: tv.stepTitle, cText: this._segs(tv.text), cWaiting: tv.waiting, cHasAction: tv.hasAction,
@@ -820,14 +858,15 @@ _drawTall(pid, ctx, sz, S) { var p = this._P(pid), H = Math.max(sz.h, Math.round
   this._tall = this._tall || {}; this._tall[pid] = { H: H, off: off, max: m }; }
 // added 2026-12-02 (2): a panel drawn from the data before any step, changed by the steps it names (`feeds`)
 _statusFeeds(pid) { var p = this._P(pid), run = this._running(), R = this._results(), W = this._ranWith(), self = this, F = p.feeds.map(function (q) { return self._step(q); });
-  var names = F.map(function (st) { return '\u201c' + st.name + '\u201d'; }).join(' and '), ran = p.feeds.filter(function (q) { return q in R; });
-  var avail = !ran.length ? 'Drawn from the loaded data; the steps ' + names + ' add to it.' : ran.every(function (q) { return W[q].route === 'hpc'; }) ? 'The data, with the cluster\u2019s results loaded.' : 'The data, with what was computed here.';
+  var names = F.map(function (st) { return '\u201c' + st.name + '\u201d'; }).join(' and '), ran = p.feeds.filter(function (q) { return self._has(q); });
+  var avail = !ran.length ? 'Drawn from the loaded data; the steps ' + names + ' add to it.' : ran.every(function (q) { return (W[q] || {}).route === 'hpc'; }) ? 'The data, with the cluster\u2019s results loaded.' : 'The data, with what was computed here.';
   if (run && p.feeds.some(function (q) { return run.steps.indexOf(q) >= run.i; })) return { kind: 'computing', reason: 'Computing: ' + names + '.', avail: avail };
+  if (p.feeds.some(function (q) { return self._reading(q); })) return { kind: 'computing', reason: 'The saved result of ' + names + ' is being read.', avail: avail };
   if (!ran.length) return { kind: 'notrun', reason: 'The picture shows the data as loaded; the run steps ' + names + ' have not run yet.', avail: avail };
-  var stale = p.feeds.filter(function (q) { return q in R && self._stale(q); }); if (stale.length) { var ch = []; stale.forEach(function (q) { self._staleParams(q).forEach(function (x) { var n = self._par(x).name; if (ch.indexOf(n) < 0) ch.push(n); }); });
-    return { kind: 'stale', reason: 'Stale: ' + (ch.length ? ch.join(', ') + (ch.length > 1 ? ' have' : ' has') + ' changed' : 'an earlier step or the example has changed') + ' since the run. Run again to update it; nothing is recomputed until then.', avail: avail }; }
+  var stale = p.feeds.filter(function (q) { return self._has(q) && self._stale(q); }); if (stale.length) { var ch = []; stale.forEach(function (q) { self._staleParams(q).forEach(function (x) { var n = self._par(x).name; if (ch.indexOf(n) < 0) ch.push(n); }); });
+    return { kind: 'stale', reason: this._staleWhy(ch, stale), avail: avail }; }
   var own = p.status ? this._cb(p.status, [this._S(pid)], null, pid + '.status') : null; if (own && (own.kind === 'flag' || own.kind === 'needs')) return { kind: own.kind, reason: own.reason, avail: avail };
-  return { kind: 'ok', reason: (own && own.reason) || (ran.length < p.feeds.length ? 'Up to date; ' + p.feeds.filter(function (q) { return !(q in R); }).map(function (q) { return '\u201c' + self._step(q).name + '\u201d'; }).join(' and ') + ' not run yet.' : 'Up to date.'), avail: avail }; }
+  return { kind: 'ok', reason: (own && own.reason) || (ran.length < p.feeds.length ? 'Up to date; ' + p.feeds.filter(function (q) { return !self._has(q); }).map(function (q) { return '\u201c' + self._step(q).name + '\u201d'; }).join(' and ') + ' not run yet.' : 'Up to date.'), avail: avail }; }
 // added 2026-12-02 (2): one view value, two places (a panel's "more" and a card); kit.setView; S.views
 _moreOpt(pid, oid) { var p = this._P(pid); return p && (p.more || []).filter(function (m) { return m.id === oid; })[0]; }
 _viewVal(pid, oid) { var s = this._st(), m = this._moreOpt(pid, oid); return s.more && s.more[pid] && s.more[pid][oid] !== undefined ? s.more[pid][oid] : m ? m.default : undefined; }
@@ -836,11 +875,12 @@ kitSetView(pid, oid, v) { var m = this._moreOpt(pid, oid); if (!m) return; var o
   this.setState(function (st) { var M = JSON.parse(JSON.stringify((st || {}).more || {})); M[pid] = M[pid] || {}; M[pid][oid] = v; return { more: M }; }); }
 _moreAsRow(ref) { var self = this, k = ref.split('.'), pid = k[0], oid = k[1], m = this._moreOpt(pid, oid); if (!m) return null; var S = this._S(pid);
   return { tour: 'cardmore-' + pid + '-' + oid, name: m.name, value: this._viewVal(pid, oid), options: m.options.map(function (o) { return { v: o.v, label: o.label, dis: function () { return !!(o.dis && o.dis(S)); }, title: o.title }; }), set: function (v) { self.kitSetView(pid, oid, v); } }; }
+_legendOf(pid) { var p = this._P(pid); return p.legend && (!p.step || p.step in this._results()) ? this._cb(p.legend, [this._S(pid)], [], pid + '.legend') : []; }
 // added 2026-12-02 (3): a field's scale (the ramp used, its ends, the centre of a diverging one, the label) and its contours in the legend
 _fieldLegend(pid) { var self = this, p = this._P(pid); if (!p || !p.view) return []; var sp = this._viewSpec(pid); if (!sp || !sp.field) return []; var F = sp.field, C = this._C(), D = this._lib().D, div = F.ramp === 'div';
   var stops = div ? C.divStops : F.ramp === 'seq' && F.sim === false ? C.seqStops : C.simStops, mid = div ? (F.center !== undefined ? F.center : (F.lo + F.hi) / 2) : null, tk = div ? [F.lo, mid, F.hi] : [F.lo, (F.lo + F.hi) / 2, F.hi];
   function grad(a) { return 'linear-gradient(90deg, ' + a.join(', ') + ')'; } var h = Math.floor(stops.length / 2);
-  var bar = { segs: [], notBar: false, isBar: true, hasMid: div, lo: D.fmt(F.lo, tk), mid: div ? D.fmt(mid, tk) : '', hi: D.fmt(F.hi, tk), label: F.label || F.unit || F.name || '', grad1: grad(div ? stops.slice(0, h + 1) : stops), grad2: div ? grad(stops.slice(h)) : '',
+  var bar = { stops1: div ? stops.slice(0, h + 1) : stops, stops2: div ? stops.slice(h) : [], segs: [], notBar: false, isBar: true, hasMid: div, lo: D.fmt(F.lo, tk), mid: div ? D.fmt(mid, tk) : '', hi: D.fmt(F.hi, tk), label: F.label || F.unit || F.name || '', grad1: grad(div ? stops.slice(0, h + 1) : stops), grad2: div ? grad(stops.slice(h)) : '',
     title: (F.name || 'field') + ': ' + D.fmt(F.lo, tk) + ' to ' + D.fmt(F.hi, tk) + (F.unit ? ' ' + F.unit : ''), name: '', color: '', cls: 'kt-lgi kt-lgr', enter: function () {}, leave: function () {} };
   var out = [bar]; (F.contours || []).forEach(function (lv) { out.push({ notBar: true, isBar: false, hasMid: false, lo: '', mid: '', hi: '', label: '', grad1: '', grad2: '', title: 'contour at ' + D.fmt(lv, [0, lv]), name: 'level ' + D.fmt(lv, [0, lv]), segs: self._segs('level ' + D.fmt(lv, [0, lv])), color: C.ink, cls: 'kt-lgi kt-lgl', enter: function () {}, leave: function () {} }); });
   return out; }
@@ -860,22 +900,22 @@ _stepperSteps() { var s = this._st(), run = this._running(), RS = this._runSel()
     else if ((s.runFail || {})[id]) { state = 'failed'; reason = s.runFail[id].name + ': ' + s.runFail[id].line; }
     else { var pr = probs.filter(function (q) { return q.cause && self._stepParams(id).indexOf(q.cause) >= 0; })[0];
       if (pr) { state = 'blocked'; reason = pr.name + ': ' + (pr.line || ''); }
-      else if (id in R) state = self._stale(id) ? 'stale' : 'done'; else state = 'notrun';
-      if (route === 'hpc') hover = id in R && W[id] && W[id].route === 'hpc' ? (state === 'stale' ? 'loaded back, then a parameter changed' : 'loaded back') : state === 'blocked' ? 'blocked' : 'job written, not submitted'; }
+      else if (self._has(id)) state = self._stale(id) ? 'stale' : 'done'; else state = 'notrun';
+      if (route === 'hpc') hover = id in R && W[id] && W[id].route === 'hpc' ? (state === 'stale' ? 'loaded back, then a parameter changed' : 'loaded back') : state === 'blocked' ? 'blocked' : self._hs() && self._hs().writeJob && !s.hostJob ? 'no job written yet' : 'job written, not submitted'; }
     var g = st.group && G[st.group];
     return { id: id, name: st.name, short: st.short, group: st.group || null, groupName: g ? g.name : st.group, links: g ? (g.links || []) : [], state: state, reason: reason, hover: hover,
-      elapsed: state === 'running' ? (run.async ? run.elapsed || 0 : run.frac * (st.ms || 1400) / 1000) : -1, duration: dur[id] !== undefined ? dur[id] : -1 }; }); }
+      elapsed: state === 'running' && !run.host ? (run.async ? run.elapsed || 0 : run.frac * (st.ms || 1400) / 1000) : -1, duration: dur[id] !== undefined ? dur[id] : -1 }; }); }
 _stepperVals() { var self = this, s = this._st(), steps = this._stepperSteps(), M = kitStepperModel(steps, { total: this._running() ? -1 : (s.lastTotal >= 0 ? s.lastTotal : -1) }), L = this._L();
   var rows = M.rows.map(function (r) { if (r.isGroup) return { isGroup: true, isStep: false, tour: 'stg-' + r.id.slice(2), name: r.name, links: r.links.map(function (l) { return { label: l.label, href: l.href, tour: 'stlink-' + r.id.slice(2) }; }), cls: '', aria: '', time: '', pick: function () {} };
     return { running: r.state === 'running', notRunning: r.state !== 'running', setSpin: self._spRef('stdot-' + r.id), isGroup: false, isStep: true, tour: 'stp-' + r.id, name: r.name, links: [], cls: r.cls, aria: r.aria, time: r.time, pick: function () { self.setState({ rp: true, pop: null, rmFold: false }); self._refocus('[data-tour="step-' + r.id + '"]'); } }; });
   var job = this._route() === 'hpc' ? this._jobText() : null, h = 0; if (job) for (var i = 0; i < job.text.length; i++) h = (h * 31 + job.text.charCodeAt(i)) >>> 0;
   return { stRows: rows, stH: M.height, stLineT: M.line.top, stLineH: M.line.height, stFillT: M.fill.top, stFillH: M.fill.height, stTotalOn: !!M.total, stTotal: M.total ? 'total ' + M.total : '',
     stMini: steps.map(function (q) { return { cls: 'kt-smd kt-st-' + q.state }; }), stMiniText: M.n ? M.k + ' of ' + M.n : 'Nothing chosen', stMiniTitle: steps.map(function (q) { return (q.short || q.name) + ': ' + q.state; }).join('; '),
-    jobIdOn: !!job, jobId: job ? 'job ' + L.id + '-' + h.toString(16).slice(0, 6) : '', _model: M, _steps: steps }; }
+    jobIdOn: !!job && (!job.host || !!job.text), jobId: job && job.host ? 'job ' + (job.id || job.file.replace(/\/+$/, '').split('/').pop()) : job ? 'job ' + L.id + '-' + h.toString(16).slice(0, 6) : '', _model: M, _steps: steps }; }
 _runAllAgain() { var self = this, sel = {}, local = this._route() === 'local'; this._steps().forEach(function (st) { sel[st.id] = !(local && st.route === 'hpc'); });
   var R = Object.assign({}, this._resLatest || this._st().results || {}), k = this._skey(), W = Object.assign({}, this._ranLatest || this._st().ranWith || {}); this.setState({ runSel: sel }, function () { self._runGoAll(); }); }
-_runGoAll() { if (this._route() === 'hpc') { this.setState({ rp: true }); return; } var self = this, list = this._steps().filter(function (st) { return self._runSel().chosen[st.id]; }).map(function (st) { return st.id; });
-  if (!list.length || this._running()) return; var steps = list.map(function (id) { var st = self._step(id); return { id: id, ms: st.ms || 1400 }; });
+_runGoAll() { if (this._route() === 'hpc' && !(this._hs() && this._hs().writeJob)) { this.setState({ rp: true }); return; } var self = this, list = this._steps().filter(function (st) { return self._runSel().chosen[st.id]; }).map(function (st) { return st.id; });
+  if (!list.length || this._running()) return; if (this._route() === 'hpc') { this._hostRun('write', list); return; } var steps = list.map(function (id) { var st = self._step(id); return { id: id, ms: st.ms || 1400 }; });
   this._runSubj = this._skey(); this.setState({ running: { steps: list, i: 0, frac: 0 }, pop: null, runFail: this._failKeep(list) }, function () { self._tick(steps, 0, 0); }); this._scrollRunCard(); }
 // the eye goes to the stepper when Run is clicked: the Run card scrolls into view
 _scrollRunCard() { if (this._root && this._root.querySelector) { var card = this._root.querySelector('[data-tour="card-run"]'); if (card && card.scrollIntoView) { try { card.scrollIntoView({ block: 'nearest' }); } catch (e) {} } } }
@@ -894,4 +934,104 @@ _kitPageKinds() { return KIT_PAGE_KINDS; }
 _kitStates() { return KIT_STATES; }
 // a fixed parameter (a configuration key that accepts one value): shown as plain text, never a control, never stale
 _fixed(q) { if (!q) return ''; if (q.fixed) return typeof q.fixed === 'string' ? q.fixed : 'The only value the configuration accepts'; if (q.kind === 'choice' && (q.options || []).length < 2) return 'The only value the configuration accepts'; return ''; }
+// ------------------------------------------------------------------ the host's seam (README (13), H1 to H9). In a frame there is no host and nothing below is reached,
+// except kitFigure, which only an application calls.
+_hs() { return typeof KIT_HOST !== 'undefined' && KIT_HOST ? KIT_HOST : null; }
+// H2: the host is told of a change and may refuse it: the value goes back to the last one it accepted and its line stands in the
+// row. vals: {id: new value}. Only the LAST change of a parameter speaks: an older one refused while a newer one is on its way
+// says nothing; an older one accepted after the newer was refused is the value that counts.
+_hostSet(vals, call) { var self = this, B = this._hostPar = this._hostPar || {}, P = this._params(), ids = Object.keys(vals), mine = {}, pr;
+  ids.forEach(function (id) { var b = B[id] = B[id] || { base: P[id], tok: 0, open: 0 }; b.tok++; b.open++; b.refused = false; mine[id] = b.tok; });
+  this.setState(function (s) { var E = Object.assign({}, (s || {}).numErr || {}); ids.forEach(function (id) { delete E[id]; }); return { numErr: E }; });
+  function settle(f) { var back = {}, line = {};
+    ids.forEach(function (id) { var b = B[id]; b.open--;
+      if (!f) { b.base = vals[id]; if (b.refused) back[id] = b.base; }
+      else if (b.tok === mine[id]) { b.refused = true; back[id] = b.base; if (ids.indexOf(f.id) < 0 || f.id === id) line[id] = f.line; }
+      if (!b.open) delete B[id]; });
+    if (Object.keys(back).length) self.setState(function (s) { s = s || {}; var P2 = Object.assign({}, s.params || {}), E = Object.assign({}, s.numErr || {}), D = Object.assign({}, s.numDraft || {});
+      Object.keys(back).forEach(function (id) { P2[id] = back[id]; delete D[id]; }); Object.keys(line).forEach(function (id) { E[id] = line[id]; }); return { params: P2, numErr: E, numDraft: D }; }); }
+  try { pr = Promise.resolve(call()); } catch (x) { pr = Promise.reject(x); }
+  pr.then(function () { settle(null); }, function (x) { var o = self._failOf(x); settle({ id: x && x.id, line: o.line || o.name }); }); }
+// H5: "The HPC". kind 'write' (Run: the host writes the job's folder and gives {text, folder, id}) or 'load' (Load results: the
+// host reads a folder and gives what kitPatch takes, and a `line`; null when the user chose no folder)
+_jobSig(list) { return JSON.stringify([this._subj(), list, this._configText()]); }
+_hostRun(kind, list) { if (this._running()) return; var self = this, H = this._hs(), ids = list.slice(), sig = this._jobSig(ids), tok = this._runTok = (this._runTok || 0) + 1, pr;
+  this.setState({ running: { steps: ids, i: 0, frac: 0, async: true, host: kind, elapsed: 0, note: '' }, runFail: this._failKeep(ids), hostFail: null, hostLine: '', rp: true, pop: null });
+  try { pr = Promise.resolve(kind === 'write' ? H.writeJob(ids.slice()) : H.loadResults(ids.slice())); } catch (e) { pr = Promise.reject(e); }
+  pr.then(function (v) { if (tok !== self._runTok) return; var u = { running: null, runEnded: (self._st().runEnded || 0) + 1 };
+      if (kind === 'write') u.hostJob = Object.assign({}, v || {}, { sig: sig });
+      else if (v) { u.lastRun = ids; u.lastTotal = null; u.hostLine = v.line ? String(v.line) : ''; u.rp = !!v.line; self.kitPatch(v, 'hpc'); }
+      self.setState(u); },
+    function (e) { if (tok !== self._runTok) return; var f = self._failOf(e), F = Object.assign({}, self._st().runFail || {}); F[e && ids.indexOf(e.step) >= 0 ? e.step : ids[0]] = f;
+      self.setState({ running: null, runFail: F, hostFail: f, runEnded: (self._st().runEnded || 0) + 1, lastRun: ids, lastTotal: null }); }); }
+// H9: the line the card shows after Cancel, until the host takes it away (cancelLine empty, then kitPatch({})) or says that the
+// job has ended (kitPatch({jobEnded: true}))
+_cancelLine() { var H = this._hs(), t = H && this._st().runCancelled ? (typeof H.cancelLine === 'function' ? this._cb(function () { return H.cancelLine(); }, [], '', 'KIT_HOST.cancelLine') : H.cancelLine) : ''; return t ? String(t) : ''; }
+// H8 (and H1's first state): what the host read goes into the state. o: {results: {subject: {step: value | null}}, ran: {subject:
+// {step: {params, at, route, ex}}}, params: {id: value}, layer, explain, motion, pal, route, subj, time: {subject: [a, b]}, view,
+// fail: {step: {name, line, what} | null}, jobEnded: true}; `_` is the subject of a layout without a chooser. Only what is named
+// changes; {} draws again. A change the host makes is not told back to it (H7).
+_VIEW() { return ['arr', 'slots', 'sizes', 'ext', 'preset', 'rmW', 'rmFold', 'cardH', 'dims', 'cams', 'more', 'speed', 'runSel']; }
+_patchOf(o, s) { var self = this, u = {}, B = this._hostPar || {};
+  ['layer', 'explain', 'motion', 'pal', 'route', 'subj'].forEach(function (k) { if (o[k] !== undefined) u[k] = o[k]; });
+  if (o.view) this._VIEW().forEach(function (k) { if (o.view[k] !== undefined) u[k] = o.view[k]; });
+  if (o.time) u.winBy = Object.assign({}, s.winBy || {}, o.time);
+  if (o.params) { u.params = Object.assign({}, s.params || {}); Object.keys(o.params).forEach(function (id) { if (B[id]) B[id].base = o.params[id]; else u.params[id] = o.params[id]; }); }   // a change the user has just made stands until the host answers it
+  if (o.fail) { u.runFail = Object.assign({}, s.runFail || {}); Object.keys(o.fail).forEach(function (id) { if (o.fail[id]) u.runFail[id] = self._failOf(o.fail[id]); else delete u.runFail[id]; }); }
+  if (o.jobEnded) u.runCancelled = null;
+  return u; }
+// the results part is made at once, not when a batched setState is applied: a step may end in between
+_putResults(o, s, route) { var self = this, u = {};
+  if (o.results || o.ran) { var R = Object.assign({}, this._resLatest || s.results || {}), W = Object.assign({}, this._ranLatest || s.ranWith || {});
+    Object.keys(Object.assign({}, o.results, o.ran)).forEach(function (k) { var r = Object.assign({}, R[k] || {}), w = Object.assign({}, W[k] || {}), nr = (o.results || {})[k] || {}, nw = (o.ran || {})[k] || {};
+      Object.keys(Object.assign({}, nr, nw)).forEach(function (id) { if (id in nr && (nr[id] === null || nr[id] === undefined)) { delete r[id]; delete w[id]; return; }
+        if (id in nr) r[id] = nr[id]; var q = Object.assign({ params: {}, route: route || 'local' }, id in nr ? {} : w[id], nw[id]);
+        if (q.at === undefined) q.at = (self._clock || 0) + 1; self._clock = Math.max(self._clock || 0, q.at); w[id] = q; });
+      R[k] = r; W[k] = w; });
+    this._resLatest = u.results = R; this._ranLatest = u.ranWith = W; }
+  return u; }
+kitPatch(o, route) { var self = this, Q = this._hostQuiet = this._hostQuiet || {}; o = o || {}; this._KEPT().forEach(function (k) { if (o[k] !== undefined) Q[k] = true; });
+  var rs = this._putResults(o, this._st(), route); this.setState(function (s) { return Object.assign(self._patchOf(o, s || {}), rs); }); }
+// H7: what is kept between pages and saved with the project. KIT_HOST.changed(key, value) with the keys and forms of H1; the time
+// window and the view 250 ms after their last change (a drag is one change)
+_KEPT() { return ['layer', 'explain', 'motion', 'pal', 'route', 'subj', 'time', 'view']; }
+_snap() { var s = this._st(), V = {}; this._VIEW().forEach(function (k) { if (s[k] !== undefined) V[k] = s[k]; });
+  var o = { layer: this._layer(), explain: this._explainOn(), motion: this._motion(), pal: this._pal(), route: this._route(), subj: this._subj(), time: s.winBy || {}, view: V }; Object.keys(o).forEach(function (k) { o[k] = JSON.stringify(o[k]); }); return o; }
+_hostTell(k) { var H = this._hs(), v = JSON.parse(this._hostSnap[k]); if (H.changed) this._cb(function (a, b) { H.changed(a, b); }, [k, v], null, 'KIT_HOST.changed'); }
+_hostChanged() { var self = this, Q = this._hostQuiet || {}, S0 = this._hostSnap, S1 = this._snap(), T = this._host().timer, L = this._hostLate = this._hostLate || {}; this._hostQuiet = {}; this._hostSnap = S1; if (!S0) return;
+  this._KEPT().forEach(function (k) { if (S0[k] === S1[k] || Q[k]) return; if (k !== 'time' && k !== 'view') { self._hostTell(k); return; }
+    if (L[k]) T.clear(L[k]); L[k] = T.set(function () { delete L[k]; self._hostTell(k); }, 250); }); }
+_hostLateFlush() { var self = this, L = this._hostLate || {}, T = this._host().timer; Object.keys(L).forEach(function (k) { T.clear(L[k]); delete L[k]; self._hostTell(k); }); }
+// H6: a panel as a picture. o: {w, h (CSS px, 960 x 600), scale (2), surface (the palette's surface)} -> a canvas of w x h at the
+// scale, opaque: the panel's drawing in the view the page shows it in, without selection, hover or playback, and under it its
+// legend with the field's colour bar (HTML on the page, drawn here). A panel that scrolls is drawn whole: the picture is then
+// taller than h. canvas.kitPicture {x, y, w, h} and canvas.kitLegend [{x, y, w, h, name}] say where the parts are (CSS px). null
+// when the panel has nothing to draw (its step has not run); a drawing that fails throws. The page's own state is untouched.
+kitFigure(pid, o) { o = o || {}; var self = this, p = this._P(pid); if (!p) throw new Error('No panel "' + pid + '"'); if (p.step && !(p.step in this._results())) return null;
+  var w = Math.round(o.w || 960), h = Math.round(o.h || 600), k = o.scale || 2, D = this._lib().D, C = this._C(), errs = (this._cbErr || []).length, keep = {}, held = ['_hits', '_proj', '_axRec', '_scroll', '_tall'], out, pic;
+  function mk(W, H) { var c = self._hostExtra && self._hostExtra.canvas ? self._hostExtra.canvas() : document.createElement('canvas'); c.width = Math.round(W * k); c.height = Math.round(H * k); return c; }
+  function fail() { var E = self._cbErr || []; if (E.length > errs) { var m = E[errs]; E.length = errs; throw new Error('The panel "' + p.title + '" could not be drawn: ' + m); } }
+  held.forEach(function (n) { keep[n] = self[n]; self[n] = Object.assign({}, keep[n] || {}); }); this._scroll[pid] = 0; this._fig = { scale: k };
+  try { if (p.view && !this._viewSpec(pid)) { fail(); return null; }
+    var S = this._S(pid), mx = mk(1, 1).getContext('2d'), LG = this._figLegend(mx, this._legendOf(pid), this._fieldLegend(pid), w, S), ph = Math.max(40, h - LG.h);
+    if (p.contentHeight) ph = Math.max(ph, Math.round(this._cb(p.contentHeight, [S, w - 8], ph, pid + '.contentHeight')));
+    pic = mk(w, ph); var c1 = pic.getContext('2d'); c1.setTransform(k, 0, 0, k, 0, 0); c1.kitAxes = []; this._paint(c1, pid, { w: w, h: ph }, S);
+    fail();
+    out = mk(w, ph + LG.h); var c2 = out.getContext('2d'); c2.setTransform(1, 0, 0, 1, 0, 0); c2.fillStyle = o.surface || C.surface; c2.fillRect(0, 0, out.width, out.height); c2.drawImage(pic, 0, 0);
+    c2.setTransform(k, 0, 0, k, 0, 0); LG.draw(c2, ph); out.kitPicture = { x: 0, y: 0, w: w, h: ph }; out.kitLegend = LG.items.map(function (q) { return { x: q.x, y: q.y + ph, w: q.w, h: LG.row, name: q.name }; }); return out; }
+  finally { this._fig = null; held.forEach(function (n) { self[n] = keep[n]; }); } }
+// the legend as kit.css draws it (.kt-legend, .kt-lgi, .kt-lgr): 11.5 px, 12 px between items, a dot of 8, a line of 14 x 2.5, a
+// band of 12 x 8 at 0.55, a ramp of 44 x 8 between its ends; wrapped to the picture's width; an item wider than that is set smaller
+_figLegend(ctx, legend, field, w, S) { var D = this._lib().D, C = S.C, row = 19, padX = 10, W = w - 2 * padX, x = 0, y = 4, items = [];
+  function wide(t, font) { ctx.font = font; return D.richWidth(ctx, t); }
+  function add(q, parts) { var tot = parts.reduce(function (a, t, i) { return a + t.w + (i ? q.gap : 0); }, 0), f = Math.min(1, W / tot); q.f = f; q.parts = parts; q.w = tot * f; if (x > 0 && x + q.w > W + 0.01) { x = 0; y += row; } q.x = padX + x; q.y = y; x += q.w + 12; items.push(q); }
+  var f1 = D.font(S, 11.5), f2 = D.mono(11.5);
+  function plain(g, form) { var m = form === 'line' ? [14, 2.5] : form === 'band' ? [12, 8] : [8, 8]; add({ gap: 5, name: String(g.name) }, [{ mark: form === 'line' || form === 'band' ? form : 'dot', w: m[0], h: m[1], color: g.color }, { t: String(g.name), font: f1, w: wide(g.name, f1) }]); }
+  legend.forEach(function (g) { plain(g, g.form); });
+  field.forEach(function (g) { if (g.notBar) { plain(g, 'line'); return; } var P = [{ t: g.lo, font: f2, w: wide(g.lo, f2) }, { mark: 'ramp', w: 44, h: 8, stops: g.stops1 }];
+    if (g.hasMid) P.push({ t: g.mid, font: f2, w: wide(g.mid, f2) }, { mark: 'ramp', w: 44, h: 8, stops: g.stops2 }); P.push({ t: g.hi, font: f2, w: wide(g.hi, f2) }); if (g.label) P.push({ t: g.label, font: f1, w: wide(g.label, f1), raw: true }); add({ gap: 4, name: g.title }, P); });
+  return { items: items, row: row, h: items.length ? y + row + 4 : 0, draw: function (c, top) { items.forEach(function (q) { var px = 0; c.save(); c.translate(q.x, top + q.y + row / 2); c.scale(q.f, q.f); c.textBaseline = 'middle';
+    q.parts.forEach(function (t) { if (t.mark) { c.save(); c.fillStyle = t.color || 'transparent'; if (t.mark === 'band') c.globalAlpha = 0.55; if (t.mark === 'ramp') { var gr = c.createLinearGradient(px, 0, px + t.w, 0); t.stops.forEach(function (v, i) { gr.addColorStop(i / Math.max(1, t.stops.length - 1), v); }); c.fillStyle = gr; }
+        if (t.mark === 'dot') { c.beginPath(); c.arc(px + 4, 0, 4, 0, 6.2832); c.fill(); } else c.fillRect(px, -t.h / 2, t.w, t.h); c.restore(); }
+      else { c.fillStyle = C.ink; c.font = t.font; if (t.raw) { c.textAlign = 'left'; c.fillText(t.t, px, 0); } else D.rich(c, t.t, px, 0, 'left'); } px += t.w + q.gap; }); c.restore(); }); } }; }
 }

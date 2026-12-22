@@ -61,12 +61,23 @@ ICONS = {
     'RUN': 'M6 4.5l9 5.5-9 5.5z',
     'WARN': ICON16 % 'M8 2.6l5.9 10.4H2.1z M8 6.6v3 M8 11.3v.05',
 }
-SEG = ('<sc-for list="{{ %s }}" as="%s" hint-placeholder-count="1"><sc-if value="{{ %s.pl }}" hint-placeholder-val="{{ true }}">{{ %s.t }}</sc-if>'
-       '<sc-if value="{{ %s.sub }}" hint-placeholder-val="{{ false }}"><sub>{{ %s.t }}</sub></sc-if><sc-if value="{{ %s.sup }}" hint-placeholder-val="{{ false }}"><sup>{{ %s.t }}</sup></sc-if></sc-for>')
+
+
+def seg(lst, var):
+    """The markup of a text's segments (kitSegs in kit_parts.js): plain text, <sub>, <sup>, and in a mark its own marks, one
+    level. lst: the hole of the list, var: the loop's name. For the kit's markup (@SEG(list,var)@) and a page's own."""
+    def level(l, v, inner):
+        return ('<sc-for list="{{ %s }}" as="%s" hint-placeholder-count="1"><sc-if value="{{ %s.pl }}" hint-placeholder-val="{{ true }}">{{ %s.t }}</sc-if>'
+                '<sc-if value="{{ %s.sub }}" hint-placeholder-val="{{ false }}"><sub>{{ %s.h }}%s</sub></sc-if><sc-if value="{{ %s.sup }}" hint-placeholder-val="{{ false }}"><sup>{{ %s.h }}%s</sup></sc-if></sc-for>'
+                % (l, v, v, v, v, v, inner, v, v, inner))
+    return level(lst, var, level(var + '.kids', var + 'k', '').replace('hint-placeholder-count="1"', 'hint-placeholder-count="0"'))
+
+
 PROWS = ('<sc-for list="{{ %s }}" as="pr" hint-placeholder-count="2"><div class="kt-prow" id="{{ pr.domId }}" data-tour="{{ pr.tour }}">'
          '<div class="kt-pr1"><span class="kt-pn"><i class="kt-dot" style="visibility: {{ pr.markVis }}" title="Differs from the default"></i>{{ pr.name }}<sc-if value="{{ pr.exOn }}" hint-placeholder-val="{{ false }}"><button type="button" class="kt-ib kt-exi" data-tour="{{ pr.exTour }}" aria-label="{{ pr.exAria }}" title="{{ pr.exAria }}" aria-pressed="{{ pr.exPressed }}" onClick="{{ pr.exToggle }}">' + ICONS['INFO'] + '</button></sc-if></span><span class="kt-pv">{{ pr.valText }}</span></div>'
-         '<sc-if value="{{ pr.exShow }}" hint-placeholder-val="{{ false }}"><div class="kt-exbox" role="note"><sc-for list="{{ pr.exSecs }}" as="xs" hint-placeholder-count="1"><p class="kt-dl">{{ xs.head }}</p><p class="kt-dp">' + (SEG % (('xs.segs', 'xg') + ('xg',) * 6)) + '</p></sc-for></div></sc-if>'
+         '<sc-if value="{{ pr.exShow }}" hint-placeholder-val="{{ false }}"><div class="kt-exbox" role="note"><sc-for list="{{ pr.exSecs }}" as="xs" hint-placeholder-count="1"><p class="kt-dl">{{ xs.head }}</p><p class="kt-dp">' + seg('xs.segs', 'xg') + '</p></sc-for></div></sc-if>'
          '<sc-if value="{{ pr.notFixed }}" hint-placeholder-val="{{ true }}"><div class="kt-pr2"><sc-if value="{{ pr.isSlider }}" hint-placeholder-val="{{ true }}"><input type="range" class="kt-range" aria-label="{{ pr.name }}" min="{{ pr.min }}" max="{{ pr.max }}" step="{{ pr.step }}" value="{{ pr.value }}" disabled="{{ pr.dis }}" onChange="{{ pr.onRange }}"></sc-if>'
+         '<sc-if value="{{ pr.openOn }}" hint-placeholder-val="{{ false }}"><span class="kt-note kt-grow">{{ pr.openNote }}</span></sc-if>'
          '<sc-if value="{{ pr.isNumChips }}" hint-placeholder-val="{{ false }}"><div class="kt-row kt-grow"><sc-for list="{{ pr.opts }}" as="pn" hint-placeholder-count="3"><button type="button" class="kt-chip" aria-pressed="{{ pn.on }}" disabled="{{ pr.dis }}" onClick="{{ pn.pick }}">{{ pn.label }}</button></sc-for></div></sc-if>'
          '<sc-if value="{{ pr.isNum }}" hint-placeholder-val="{{ true }}"><input class="kt-num" aria-label="{{ pr.numAria }}" aria-invalid="{{ pr.hasErr }}" aria-describedby="{{ pr.errId }}" value="{{ pr.numText }}" disabled="{{ pr.dis }}" onChange="{{ pr.onNumType }}" onKeyDown="{{ pr.onNumKey }}" onBlur="{{ pr.onNumCommit }}"></sc-if>'
          '<sc-if value="{{ pr.isChoice }}" hint-placeholder-val="{{ false }}"><div class="kt-row"><sc-for list="{{ pr.opts }}" as="po" hint-placeholder-count="2"><button type="button" class="kt-chip" aria-pressed="{{ po.on }}" disabled="{{ pr.dis }}" onClick="{{ po.pick }}">{{ po.label }}</button></sc-for></div></sc-if>'
@@ -84,7 +95,7 @@ def markup():
         m = m.replace('@ICON_%s@' % k, v)
     import re
     m = re.sub(r'@PROWS\(([\w.]+)\)@', lambda g: PROWS % g.group(1), m)
-    m = re.sub(r'@SEG\(([\w.]+),(\w+)\)@', lambda g: SEG % ((g.group(1), g.group(2)) + (g.group(2),) * 6), m)
+    m = re.sub(r'@SEG\(([\w.]+),(\w+)\)@', lambda g: seg(g.group(1), g.group(2)), m)
     assert '@' not in m.replace('&#183;', ''), m[m.index('@') - 80:m.index('@') + 80]
     return m
 
@@ -145,7 +156,7 @@ def parts_css():
 
 def parts_js():
     """The kit's script for the parts used outside a kit layout: KIT_PALS, KIT_NAMES, the spinner, the tours' runtime,
-    kit_parts.js and kit_stepper.js. Inline it before the page's own component."""
+    kit_parts.js (with the formatter, kitFormat()) and kit_stepper.js. Inline it before the page's own component."""
     return '\n'.join(['var KIT_PALS = %s;' % jdump(json.load(open(SHARED + 'palettes.json', encoding='utf8'))), 'var KIT_NAMES = %s;' % jdump(names()),
                       strip_module(read(SHARED + 'logo_spinner.js')), strip_module(read(SHARED + 'tour_rt.js')),
                       strip_module(read(KIT + 'kit_parts.js')), strip_module(read(KIT + 'kit_stepper.js'))])

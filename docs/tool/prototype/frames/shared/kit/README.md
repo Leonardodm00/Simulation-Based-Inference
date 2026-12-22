@@ -22,7 +22,7 @@ the kit lacks stops and reports; it does not fork the kit and adds no CSS, no ma
 | `kit_colors.js` -> `kit_colors.json` | The colour sets (GD9): per palette, 2 to 12 categorical colours, measured; the sequential and diverging ramps. |
 | `kit_build.py` | `build(title, layout_js, data, out, tours, props)`: writes one self-contained `.dc.html`. |
 | `kit_check.js` | `load(frame)`, `all(F)`, `report(F)`: the node harness and the assertions of GD1 to GD11, V1, V5.4, V8.1 that every layout's check runs on itself. |
-| `demo/` | The demo frame `KitDemo.dc.html` (the worked example): `demo_data.py`, `demo_layout.js`, `gen_demo.py`, `demo_check.js`, `demo.tours.json`, `render/make_scenarios.py`. |
+| `demo/` | The demo frame `KitDemo.dc.html` (the worked example): `demo_data.py`, `demo_layout.js`, `demo_host.js` (13), `gen_demo.py`, `demo_check.js`, `demo.tours.json`, `render/make_scenarios.py`. |
 
 Reads, never writes: `shared/palettes.json`, `shared/arrangements.json`, `shared/logo_spinner.js`, `shared/tour_rt.js`,
 `processing/region_colors.json` (the nine colours of V5.1, the base of the sets of 4 to 12).
@@ -529,12 +529,27 @@ The nine and the burst colour (D-274):
 The demo has a preset "Nine subregions" (probe with nine subregions and a panel "Subregion rates" with nine 1.5 px lines);
 `demo/render/sc_palettes.json` renders it on the four palettes at 1440 x 900.
 
-### Markup: no nesting
+### Markup: a mark in a mark, one level [corrected 2026-12-22: before, marks did not nest]
 
-`_{...}` and `^{...}` (axis titles, legends, information texts, explanations) do NOT nest: in `2^{H(P_{i})}` the first `}`
-closes the power, and the rest is printed as it stands. Write such expressions without nesting (`2^{H}` with H defined in
-words, or `N_{k}(i)` outside a subscript). `kit_check.markup` fails, naming the layout key (`params[id].explain.formal`,
-`panels[id].info.what.plain`, `panels[id].legend()[i].name`, ...), when a text carries nested markup.
+`_{...}` and `^{...}` may hold marks, ONE level: `m^{k_{j}}`, `ℝ^{n_{ops} Σ_{s} w_{s}}`. Rendered in every place the kit writes
+marked text: the information panel (all its parts), the explanations of parameters and cards, the legends, the tours' coach
+card (kit markup, `@SEG@`, `kit_build.seg(list, var)` for a page's own); `kitInfoButton`'s paragraphs, `kitPopover`'s title and
+`kitTourRunner`'s card (`kitRich`); axis titles and an exported picture's legend (`D.rich` on a canvas). Names read aloud or
+shown on hover take `kitPlain`.
+
+| | text | mark | mark in a mark | moved from its own line |
+|---|---|---|---|---|
+| information, explanations, coach, popover title | 12.5 px | 0.72: 9 px | 0.82 of it: 7.4 px | by the browser (sub, super), line height 0 |
+| legend | 11.5 px | 8.3 px | 6.8 px | the same |
+| canvas (axis titles 10.5 px) | 10.5 px | 0.75: 7.9 px | 0.82 of it: 6.5 px | 0.25 of the size of the line it leaves, down; 0.35 up |
+
+Measured in headless Chrome on the shared explanations `depth_exponent`, `embedding_size`, `head_fusion`, `members` (Expert): every
+line keeps its 18.75 px, no word's ink meets another's, the smallest gap between two lines' ink is 0.25 px (`head_fusion`), nothing is
+clipped. A mark THREE deep is read flat, and `kit_check.markup` fails on it, naming the layout key
+(`params[id].explain.formal`, `panels[id].info.what.plain`, `panels[id].legend()[i].name`, ...); `kit_check.nested(text)` tells for
+a page's own texts, `kit_check.markDepth(text)` how deep.
+`kitSegs(text)` gives `{t, pl, sub, sup, h, kids}`: a page with markup of its own that writes only `t` shows such a mark flat (`kj`);
+one that writes `h`, then `kids`, shows it whole.
 
 ### D-277 ([orchestrator], 2026-12-12): the burst colour against the accent, the time ramp and the grounds
 
@@ -603,3 +618,53 @@ The host's interface (for SPEC.md, block 96): `kitHost` gives each step `run(ctx
   free for a 300 px card -- the card now stands beside or above the target instead of over it; every other step is placed
   exactly as before.
 - The Run card's row stays on one line when Cancel shows (`kt-runrow`: Cancel small, "Steps and parameters" shrinks).
+
+## Added 2026-12-22 (13): the host's seam (H1 to H9), and five parts for a page that is not a layout
+
+### The seam (block 96, SPEC 96.2)
+
+In the application a page is the frame's own script with one more name in its scope, `KIT_HOST` (`new Function('DCLogic',
+'KIT_HOST', code)`). In a frame the name does not exist, and `typeof KIT_HOST === 'undefined'` is the kit's test (`_hs()`):
+without a host nothing below is reached and every frame is the frame it was. Every member is OPTIONAL: one that is missing
+leaves that part as it is in a frame.
+
+| # | Member of `KIT_HOST`, or method of the component | What the kit does |
+|---|---|---|
+| H1 | `initial() -> {params, results, ran, layer, explain, motion, pal, route, subj, time, view}` | the state the page opens with; every key optional; the forms are those of the table below |
+| H2 | `setParam(id, v) -> promise`, `reset(ids) -> promise` | told of every change (slider, chip, typed value, `kit.setParam`, a Problem's fix), after the kit's own check of kind and range. The value shows at once. A rejection `{name, line, what, id}` puts back the last value the host accepted and shows `line` in the row (`kt-perr`); `id` says which row of a Reset, else each of them. Only the last change of a parameter speaks |
+| H3 | `state(step, subject) -> {state: 'done', 'stale' or 'not_run', reasons: [text]} or null` | `_done`, `_stale`, the stepper, the checklist and the panels' status use it; `reasons` are the status' words when no parameter of the page explains it. A parameter that differs from `ran[...].params` is stale at once, whatever the answer; a parameter the record does not hold is left to the answer. `done` or `stale` without a result in the page: the panel shows Computing until the host puts it in. `null`: the kit's own rule |
+| H4 | `openEnd(row) -> text`; a row's `range` with `null` at an end (or `range: null`); a row's `none_at` | an open end: no slider, the typed field with the note beside it ("no upper limit" without a host), nothing clamped to it or refused against it. `none_at`: that value is accepted wherever the range lies, reads "none" (or its option's label), and `null` reads as it. A row with `default: null` takes `null`: an empty field, the note as its value |
+| H5 | `writeJob(steps) -> promise {text, folder, id}`, `loadResults(steps) -> promise` | "The HPC": Run and "Load results", with the busy chip, no Cancel. The Run panel shows the text, the folder and "Copy this folder to the cluster", and says so when the steps or parameters changed since. `loadResults` resolves with what `kitPatch` takes and an optional `line` (what was kept), or with `null` (no folder chosen: nothing changes). A rejection is the failure of (11), on the step `e.step` or the first one, and in the Run panel |
+| H6 | `kitFigure(panelId, {w: 960, h: 600, scale: 2, surface}) -> canvas` | the panel's own drawing (`_paint`, the page's) in the view it is shown in, opaque on `surface` (the palette's), without selection, hover or playback, and under it its legend with the field's colour bar. `canvas.kitPicture` `{x, y, w, h}` and `canvas.kitLegend` say where they are (CSS px). A panel that scrolls is drawn whole, so taller than `h`. `null` when the step has no result; a drawing that fails throws |
+| H7 | `changed(key, value)` | the keys and forms of H1 except `params`, `results`, `ran`: `layer`, `explain`, `motion`, `pal`, `route`, `subj` at once; `time` and `view` 250 ms after their last change, and when the page is left. What `initial` or `kitPatch` set is not told back |
+| H8 | `kitPatch({results, ran, params, layer, explain, motion, pal, route, subj, time, view, fail, jobEnded})` | the host puts in what it read; only what is named changes; `kitPatch({})` draws again (after `state` or the problems changed) |
+| H9 | `cancelLine` (text or function) | shown in the Run card after Cancel, until it is empty (then `kitPatch({})`) or `kitPatch({jobEnded: true})` |
+
+| Key | Form |
+|---|---|
+| `results` | `{subject: {step: value}}`, `value` what `compute` returns; `null` takes it away. `_` is the subject of a layout without a chooser |
+| `ran` | `{subject: {step: {params, route, at, ex}}}`: `params` in the kit's values (what the rows show); `at` orders the runs (given in run order without it) |
+| `params` | `{id: value}`; a change of the user's that is on its way to the host is not overwritten |
+| `time` | `{subject: [a, b]}` |
+| `view` | `{arr, slots, sizes, ext, preset, rmW, rmFold, cardH, dims, cams, more, speed, runSel}`: the arrangement, dimensions, cameras, "more" values and checklist |
+| `fail` | `{step: {name, line, what}}`, `null` clears it |
+
+What the host must hold to: `state` is asked many times in one drawing, so it answers from memory; it returns `null` for a step
+from the moment its run starts until the files have been asked again (an old answer would show the new result as stale). The
+layout's `kit` has `kit.patch` and `kit.figure`, the same two methods. The kit draws no other layout's run: a Problem of
+severity `refuse` disables Run.
+
+The demo `KitDemoHost.dc.html` (`demo/demo_host.js`, timers in place of a server; `demo/render/sc_host.json`) shows a saved
+result arriving, a refused slider, an open end, `none_at`, Cancel with its line, a job written, a load refused, three pictures.
+`kit_check.host(F)` checks H1 to H9 with deferred promises on any layout's frame, and is not part of `all`; `kit_check.load(path,
+{host})` runs `all` with a host.
+
+### Five parts for a page that is not a layout (each optional; `kit_check.pageParts`)
+
+| # | Part | Use |
+|---|---|---|
+| 1 | `kitLayoutsMenu(button, {current, host, onOpen, onClose})` -> `{open, close, isOpen}` | the "Layouts" menu under any button of the page's own bar; `kitTopbar` uses the same one |
+| 2 | `kitSettingsMenu(doc, {..., onOpen(btn), onClose(btn), buttonClass, button})` | the callbacks after the menu opened and closed, however it was; `buttonClass` replaces the kit's classes on its button; `button`, an element of the page, is the button as it is |
+| 3 | `kitFormat()` -> `{decimals, fmt, fmtx}` (in `kit_parts.js`, so in `parts_js()`) | the ONE formatter; `kitDraw()` takes it from there. `fmtx.num(v, dec, sep)`: `sep` true puts a thin space between thousands, a text that text |
+| 4 | `kitPopover`, `kitInfoButton`: `title` with `_{}` and `^{}` | set as sub and sup, read plainly in the accessible name. A mark in a mark is written too; `kit_check.nested(text)` finds one three deep |
+| 5 | `kitStatusIcon(doc, 'listed')`, `kitStatusIcon(doc, 'notlisted')` | a row that names a source. Not states of a run: their names are `names.json`'s `row_states: {listed, notlisted}`; until it holds them, the kit's "Listed" and "Not listed yet" |

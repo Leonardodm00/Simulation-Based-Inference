@@ -1,0 +1,165 @@
+{
+ "frame": "/home/claude/work/frames_d232/kit/KitDemoHost.dc.html",
+ "sizes": [
+  "1440x900",
+  "1100x760"
+ ],
+ "steps": [
+  {
+   "name": "reading",
+   "wait": 350,
+   "waitMax": 20,
+   "check": {
+    "exists": [
+     "tour:busy-hist"
+    ]
+   },
+   "screenshot": true,
+   "audit": true,
+   "texts": true
+  },
+  {
+   "name": "read",
+   "wait": 1200,
+   "check": {
+    "absent": [
+     "tour:busy-hist"
+    ]
+   },
+   "screenshot": true,
+   "audit": true,
+   "texts": true
+  },
+  {
+   "name": "params",
+   "click": "tour:params-rate",
+   "screenshot": true,
+   "audit": true,
+   "texts": true
+  },
+  {
+   "name": "slider_focus",
+   "eval": "(function(){var e=document.querySelector('#kt-par-upper input[type=range]');e.focus();e.value='18';e.dispatchEvent(new Event('input',{bubbles:true}));e.dispatchEvent(new Event('change',{bubbles:true}));window.__sl=e;return document.activeElement===e})()",
+   "wait": 40,
+   "waitMax": 10
+  },
+  {
+   "name": "refused",
+   "wait": 600,
+   "screenshot": true,
+   "audit": true,
+   "texts": true
+  },
+  {
+   "name": "focus_after",
+   "eval": "JSON.stringify({kept:document.activeElement===window.__sl&&window.__sl.isConnected,value:window.__sl.value,line:(document.querySelector('#kt-par-upper .kt-perr')||{}).textContent,open:document.querySelectorAll('#kt-par-span_end input[type=range]').length})"
+  },
+  {
+   "name": "end_typed",
+   "set": {
+    "target": "css:#kt-par-span_end .kt-num",
+    "value": "25"
+   }
+  },
+  {
+   "name": "end_enter",
+   "eval": "(function(){var e=document.querySelector('#kt-par-span_end .kt-num');e.focus();e.blur();return 1})()",
+   "wait": 400,
+   "screenshot": true,
+   "audit": true,
+   "texts": true
+  },
+  {
+   "key": "Escape"
+  },
+  {
+   "name": "running",
+   "click": "tour:run-go",
+   "wait": 700,
+   "waitMax": 20,
+   "check": {
+    "exists": [
+     "tour:run-cancel"
+    ]
+   },
+   "screenshot": true,
+   "audit": true,
+   "texts": true
+  },
+  {
+   "name": "cancelled",
+   "click": "tour:run-cancel",
+   "wait": 250,
+   "waitMax": 20,
+   "check": {
+    "exists": [
+     "tour:cancel-line"
+    ],
+    "absent": [
+     "tour:run-cancel"
+    ]
+   },
+   "screenshot": true,
+   "audit": true,
+   "texts": true
+  },
+  {
+   "name": "ended",
+   "wait": 2200,
+   "check": {
+    "absent": [
+     "tour:cancel-line"
+    ]
+   },
+   "screenshot": true,
+   "audit": true,
+   "texts": true
+  },
+  {
+   "click": "tour:route-hpc"
+  },
+  {
+   "name": "job_writing",
+   "click": "tour:run-go",
+   "wait": 250,
+   "waitMax": 20,
+   "screenshot": true,
+   "audit": true,
+   "texts": true
+  },
+  {
+   "name": "job_written",
+   "wait": 1200,
+   "check": {
+    "exists": [
+     "tour:job-folder",
+     "tour:job-text"
+    ]
+   },
+   "screenshot": true,
+   "audit": true,
+   "texts": true
+  },
+  {
+   "name": "load_failed",
+   "click": "tour:load-results",
+   "wait": 1500,
+   "check": {
+    "exists": [
+     "tour:job-fail"
+    ]
+   },
+   "screenshot": true,
+   "audit": true,
+   "texts": true
+  },
+  {
+   "key": "Escape"
+  },
+  {
+   "name": "figure",
+   "eval": "(function(){var c=window.__dc.inst,b=document.createElement('div');b.id='figs';b.style.cssText='position:fixed;inset:0;z-index:99;background:#888;display:flex;flex-wrap:wrap;gap:8px;padding:8px';document.body.appendChild(b);['hist','rate','cloud','corr'].forEach(function(p){var f=c.kitFigure(p,{w:640,h:400,scale:1});if(f)b.appendChild(f)});return b.childNodes.length})()",
+   "screenshot": true
+  }
+ ]
+}

@@ -12,6 +12,9 @@ F.need(H.counts.reduce((s, x) => s + x, 0) + H.over === iv.length, 'demo: the hi
 F.need(c._status('corr').kind === 'flag', 'demo: the correlation matrix is flagged (a pair beyond 0.8)');
 c._setParam('smooth', 0.2); F.need(c._problems().some(q => q.severity === 'refuse') && c.renderVals().runDis, 'demo: a refusal blocks the run');
 const fx = c.renderVals().rpProbs[0].fixes[0]; fx.apply(); F.need(c._params().smooth === 0.5 && !c.renderVals().runDis, 'demo: the fix applies');
-const src = ['kit_parts.js', 'kit_probe.js', 'kit_stepper.js', 'kit_core.js', 'kit_view.js', 'kit_draw.js', 'kit_nav.js', 'kit_check.js', 'kit_build.py', 'kit.css', 'kit_markup.html', 'kit_colors.js', 'demo/demo_layout.js', 'demo/demo_data.py', 'demo/gen_demo.py', 'demo/demo_check.js'].map(f => fs.readFileSync(__dirname + '/../' + f, 'utf8')).join('');
+const src = ['kit_parts.js', 'kit_probe.js', 'kit_stepper.js', 'kit_core.js', 'kit_view.js', 'kit_draw.js', 'kit_nav.js', 'kit_check.js', 'kit_build.py', 'kit.css', 'kit_markup.html', 'kit_colors.js', 'demo/demo_layout.js', 'demo/demo_host.js', 'demo/demo_data.py', 'demo/gen_demo.py', 'demo/demo_check.js'].map(f => fs.readFileSync(__dirname + '/../' + f, 'utf8')).join('');
 F.need(!/[^\x00-\x7f]/.test(src) && src.indexOf('\r') < 0, 'the sources are pure ASCII with LF');
-K.asyncRun(F).then(() => process.exit(K.report(F)), e => { console.log('FAIL async: ' + (e && e.stack || e)); process.exit(1); });
+// (13) the seam: the page's own parts, H1 to H9 with a host of the check, and everything all() asserts with an idle host too
+const FH = K.load(FRAME, { host: { initial: () => ({}), setParam: () => Promise.resolve(), reset: () => Promise.resolve(), state: () => null, openEnd: () => 'no limit yet', changed: () => {}, cancelLine: '' } });
+const n0 = F.n; K.pageParts(F); const n1 = F.n;
+K.asyncRun(F).then(() => { const n2 = F.n; return K.host(F).then(() => { console.log('page parts ' + (n1 - n0) + ', host ' + (F.n - n2) + ' checks; pictures ' + JSON.stringify(F.hostFigures)); K.all(FH); F.need(!FH.fails, 'all() with an idle host: ' + FH.failed.slice(0, 5).join(' | ')); console.log('with an idle host: ' + (FH.n - FH.fails) + ' of ' + FH.n); }); }).then(() => process.exit(K.report(F)), e => { console.log('FAIL async: ' + (e && e.stack || e)); process.exit(1); });
