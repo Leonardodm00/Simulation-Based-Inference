@@ -6,9 +6,9 @@ The projects
     hand    recordings as small files; every record written by results.write with hand-made arrays
             (so that each cell's expected value is known), its params, inputs and needs those the
             engines themselves compute: the engines' own `states` judge them. The model file is a
-            few bytes that no bundle reader accepts. Two labels: "batch 1" (a space) and "lot\\u00e9"
-            (not ASCII); recordings "well A1", "well B2" and "C3, \\"x\\"" (a comma and quotes). A
-            node of two recordings and one of a single recording.
+            few bytes that no bundle reader accepts. Two labels: "batch 1" (a space) and
+            "lot\\u00e9" (not ASCII); recordings "well A1", "well B2" and "C3, \\"x\\"" (a comma and
+            quotes). A node of two recordings and one of a single recording.
     real    the Processing suite's recordings, the eight steps and Neuronal dynamics' two run by
             the engines (SKIP without the extractor's checkout or SpikeInterface)
     diag    the Network diagnostics suite's synthetic evaluation, its steps run by the engine
@@ -34,6 +34,8 @@ Checks
     test_t94l_diagnostics  Network diagnostics records of real runs
     test_t94m_posteriors   Posteriors records of real runs, a node among them
     test_t94n_embeddings   Embeddings records run by the engine on that suite's toy model
+    test_t94o_rename       rename_label_in inside a real rename_source: the plans follow; a failed
+                           save leaves everything as it was
 
 Run
     PYTHONDONTWRITEBYTECODE=1 SBIX_CLONE=/path/to/Sbi-extractor \\
@@ -647,7 +649,8 @@ def test_t94e_states():
     assert set(col(table(root, B1 + "/processing/subregions.csv"), "state")) == {"stale"}
     assert set(col(table(root, B1 + "/posteriors/windows.csv"), "state")) == {"done"}
     r = man["records"]["processing|%s|win" % A1]
-    assert r["state"] == "stale" and r["reasons"] == want[(A1, "win")] and man["stale"] == q["stale"]
+    assert r["state"] == "stale" and r["reasons"] == want[(A1, "win")]
+    assert man["stale"] == q["stale"]
     assert man["records"]["processing|%s|det" % A1]["state"] == "done"
     # rows that cannot be matched: a gate that judged other windows
     prj, _nodes = hand("e2")
@@ -1160,6 +1163,81 @@ def test_t94n_embeddings():
     for k in tab[0][1:-1]:
         same(col(tab, k), [test["summary"][k]])
     print("[T94n] Embeddings run by its engine: %d windows of two recordings, one tested" % (2 * n))
+
+
+def test_t94o_rename():
+    prj, _nodes = hand("o")
+    third = B1 + "0"                            # begins like the label that is renamed
+    data = os.path.join(_tmpdir("third"), "d")
+    os.makedirs(data)
+    with open(os.path.join(data, "D4.dat"), "wb") as f:
+        f.write(b"third")
+    prj.add_source("recordings", data, label=third, adapter="spikeinterface", pattern="*.dat",
+                   options={"reader": "binary"})
+    hand_recording(prj, third + "/D4", 6)
+    X.save_summary(prj, {"batches": [third, B1], "show": "both"})
+    X.save_sets(prj, [the_set(name="all", batches=[B1, third, B2]),
+                      the_set(name="others", batches=[third, B2])])
+    new = "day 2"
+    save = P.Project._save
+
+    def saving(fail=False):
+        """The call as rename_source is to make it: on its `data`, before it saves (once
+        project.py makes it itself, this one finds nothing left to change)."""
+        def _save(self, value, title):
+            if title == "Rename a source":
+                X.rename_label_in(value, B1, new)
+                if fail:
+                    raise OSError(28, "No space left on device")
+            save(self, value, title)
+        return mock.patch.object(P.Project, "_save", _save)
+
+    def plans():
+        out = []
+        for s in X.read_sets(prj):
+            q = X.plan(prj, s, PANELS)
+            assert q["problems"] == [] and q["stale"] == [], q["problems"]
+            out.append((q["rows"], q["figures"], q["missing"], q["left_out"]))
+        return out
+
+    def renamed(v):
+        if isinstance(v, (list, tuple)):
+            return [renamed(x) for x in v]
+        if isinstance(v, dict):
+            return {k: renamed(x) for k, x in v.items()}
+        return "/".join(new if x == B1 else x for x in v.split("/")) if isinstance(v, str) else v
+    before, disk = plans(), snapshot(prj.folder)
+    with saving(fail=True):
+        try:
+            prj.rename_source("recordings", B1, new)
+            raise AssertionError("the save did not fail")
+        except OSError:
+            pass
+    now = snapshot(prj.folder)
+    levels = os.path.join(prj.folder, "config", "hierarchy.json")   # rewritten, the same bytes
+    assert now.pop(levels)[0] == disk.pop(levels)[0] and now == disk
+    assert plans() == [tuple(x) for x in before]
+    with saving():
+        prj.rename_source("recordings", B1, new)
+    after = plans()
+    assert renamed(after) == renamed(before) and after[1] == before[1]
+    assert any(q["path"] == new + "/processing/electrodes.csv" for q in after[0][0])
+    assert not any(q["path"].split("/")[0] == B1 for q in after[0][0])
+    assert X.read_summary(prj)["batches"] == [third, new]
+    assert [s["batches"] for s in X.read_sets(prj)] == [[new, third, B2], [third, B2]]
+    X.write(prj, X.read_sets(prj)[0])
+    # nothing to change; a list that named the new label already; nothing chosen
+    with open(prj.file) as f:
+        value = json.load(f)
+    held = json.dumps(value)
+    assert X.rename_label_in(value, B1, "x") is False
+    assert X.rename_label_in(value, new, new) is False
+    assert json.dumps(value) == held
+    assert X.rename_label_in(value, new, B2) is True
+    assert value["export"]["sets"][0]["batches"] == [B2, third]
+    assert X.rename_label_in({"summary": {}, "export": {"sets": []}}, B1, new) is False
+    print("[T94o] three labels, two sets and the selection: after the rename the same rows under "
+          "the new name; a failed save leaves the files' contents as they were")
 
 
 CHECKS = [(k, v) for k, v in list(globals().items()) if k.startswith("test_") and callable(v)]

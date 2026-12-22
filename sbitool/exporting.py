@@ -277,6 +277,26 @@ def validate_set(project, set, others=()):    # noqa: A002 (the entry's name)
     return out
 
 
+def rename_label_in(data, old, new):
+    """Rewrites the batch `old` as `new` in summary.batches and in every export.sets[].batches of
+    `data`, the project file's value, IN PLACE; returns whether anything changed. Reads and writes
+    no file: Project.rename_source calls it on the value it is about to save, so that the source's
+    label and the selections naming it change in one write, or not at all. Whole labels only, case
+    respected. A list that already names `new` (a source removed since) keeps it once. What is not
+    a list of batches is left as it is: validate_set and read_summary report it."""
+    if old == new:
+        return False
+    sets = data["export"]["sets"]
+    changed = False
+    for holder in [data["summary"]] + (sets if isinstance(sets, list) else []):
+        names = holder.get("batches") if isinstance(holder, dict) else None
+        if isinstance(names, list) and old in names:
+            renamed = [new if n == old else n for n in names]
+            holder["batches"] = [n for i, n in enumerate(renamed) if n not in renamed[:i]]
+            changed = True
+    return changed
+
+
 # ------------------------------------------------------------------ the tables' rows
 # Each: fn(get, info) -> the rows, without `label`, `recording` and `state`. get(step) is the
 # record of the table's group and subject with its arrays, None when it is not there; info: `_Info`.
