@@ -50,6 +50,8 @@ TUNING = 50               # the first part's bracket-tuning iterations, before t
 INIT_WIDTH = 0.05         # the first bracket width, in u
 JITTER = 0.001            # SD of the starting points' jitter, in u
 START_EPS = 1e-4          # jittered starts are clipped to [START_EPS, 1 - START_EPS]
+INIT_WIDTH_W = 1.0        # the first bracket width in whitened coordinates, in SDs
+MIN_WARMUP_WHITEN = 150   # the least warm-up with whiten=True
 CALLS_PER_UPDATE = 6.1    # density calls per coordinate update, measured (risk test B)
 MIN_CHAINS = 4            # Vehtari et al. 2021: at least four chains
 MIN_KEEP = 50             # kept draws per chain, at least
@@ -72,6 +74,7 @@ NAME_SETTING = "Invalid setting"
 
 _CHECKPOINT_KEYS = ("x", "width", "rng_keys", "rng_pos", "rng_has_gauss", "rng_cached", "phase",
                     "done", "draws", "log_joint", "calls", "elapsed_s")
+_WHITEN_KEYS = ("whitened", "c", "L", "pool")          # beside those, when whiten=True
 
 
 class PostStructRefused(Refusal):
@@ -317,10 +320,39 @@ def group_slices(chains):
     return [slice(s, min(s + GROUP, chains)) for s in range(0, chains, GROUP)]
 
 
-def sampler_calls(p, warmup, keep):
+def sampler_calls(p, warmup, keep, whiten=False):
     """The expected calls of the density per group:
-    CALLS_PER_UPDATE p (TUNING + warmup + keep)."""
+    CALLS_PER_UPDATE p (TUNING + warmup + keep). The same with `whiten`: its second tuning is
+    inside the warm-up (`whiten_schedule`), and the calls per update were measured alike."""
+    if whiten:
+        whiten_schedule(warmup)
     return float(CALLS_PER_UPDATE * p * (TUNING + warmup + keep))
+
+
+def whiten_schedule(warmup):
+    """(W_u, W_w), the iterations of a whitened run's two warm-up stretches: TUNING + W_u in u,
+    then TUNING + W_w in w, with W_u + TUNING + W_w = warmup, so that the run is as long as an
+    unwhitened one. W_u : W_w = 3 : 2, W_u rounded to the nearest multiple of PART (150 and 100
+    at warmup = 300, the measured setting). warmup >= MIN_WARMUP_WHITEN (50 and 50), else
+    refused."""
+    warmup = _int(warmup, "warm-up with whitening", MIN_WARMUP_WHITEN, multiple=PART)
+    n = (warmup - TUNING) // PART
+    n_u = (3 * n + 2) // 5
+    return n_u * PART, (n - n_u) * PART
+
+
+def _whitening(pool):
+    """(c, L) from pool (n_chains, k, p) in u: the mean and the Cholesky factor of the covariance
+    (ddof 1) of the pooled draws; None when the covariance is not positive definite (numerical
+    rank below p, e.g. no more draws than parameters, or no Cholesky factor)."""
+    X = pool.reshape(-1, pool.shape[2])
+    S = np.atleast_2d(np.cov(X.T))
+    if np.linalg.matrix_rank(S, hermitian=True) < S.shape[0]:
+        return None
+    try:
+        return X.mean(axis=0), np.linalg.cholesky(S)
+    except np.linalg.LinAlgError:
+        return None
 
 
 def _rng_state(rng):
@@ -341,23 +373,25 @@ def _start(log_joint, u_start, rng):
     return x, ok
 
 
-def _check_checkpoint(st, n_chains, p, warmup):
+def _check_checkpoint(st, n_chains, p, warmup, whiten):
     missing = [k for k in _CHECKPOINT_KEYS if k not in st]
-    if missing:
+    if "whitened" in st or whiten:
+        missing += [k for k in _WHITEN_KEYS if k not in st]
+    if missing and ("whitened" in st) == whiten:
         raise _data("the saved run lacks %s" % ", ".join(missing),
                     "The saved state of this run is incomplete; delete it and sample again.")
-    d = np.shape(st["draws"])
-    done, phase = int(st["done"]), str(st["phase"])
+    d = np.shape(st.get("draws", ()))
+    done, phase = int(st.get("done", -1)), str(st.get("phase"))
     kept = done if phase == "keep" else 0
-    if (np.shape(st["x"]) != (n_chains, p) or d != (n_chains, kept, p)
-            or phase not in ("warmup", "keep") or (phase == "warmup" and done > warmup)):
+    if (("whitened" in st) != whiten or np.shape(st["x"]) != (n_chains, p) or d != (n_chains, kept, p)
+            or phase not in ("warmup", "warmup_w", "keep") or (phase != "keep" and done > warmup)):
         raise _data("the saved run does not fit this one",
-                    "The saved state has other chains, parameters or warm-up; delete it and "
-                    "sample again.")
+                    "The saved state has other chains, parameters, warm-up or whitening; delete "
+                    "it and sample again.")
 
 
 def sample_group(density, u_start, group, n_chains, seed, warmup, keep, checkpoint=None,
-                 progress=None, cancel=None):
+                 progress=None, cancel=None, whiten=False):
     """One group of chains on pi_n, by coordinate-wise slice sampling with stepping out and
     shrinkage (sbi's SliceSamplerVectorized), in parts of PART iterations.
 
@@ -373,13 +407,25 @@ def sample_group(density, u_start, group, n_chains, seed, warmup, keep, checkpoi
     checkpoint  None, or an object with load() -> dict | None and save(dict): the state after
                 every part. The same call goes on from it BIT-EQUALLY to an uninterrupted run; a
                 larger `keep` extends the run (the kept draws are its prefix). The caller
-                answers for the identity: density, starts, seed, chains and warm-up
+                answers for the identity: density, starts, seed, chains, warm-up and whitening
     progress    None or a callable (iterations done, warmup + keep), after every part
     cancel      None or a callable, asked at every call of the density; when True
                 problems.Cancelled is raised and the last complete part stays saved
+    whiten      False: every iteration moves one u_k at a time. True: the sampler moves the
+                coordinates of w = L^{-1} (u - c), whose log density is J_n(c + L w) up to the
+                constant log |det L| (-infinity where u leaves the box). With (W_u, W_w) =
+                whiten_schedule(warmup), at warmup = 300 (150, 100): TUNING + W_u iterations in u;
+                c (p,) and L (p, p) = the mean and the Cholesky factor of the covariance (ddof 1)
+                of the LAST W_u // 2 of these (75), pooled over the group's chains; TUNING + W_w
+                iterations in w, the first bracket width 1; then the kept draws. (c, L) is fixed
+                before the first kept draw, so the kept chain has one fixed transition rule, and
+                each group has its own. If that covariance is not positive definite (or a chain's
+                state, carried to w and back, has no finite density) the run is NOT whitened: it
+                goes on in u and is, draw for draw, the run of whiten=False; `whitened` says so.
 
     Returns {"draws": (n_chains, keep, p) float64 in u, "log_joint": (n_chains, keep) float64
-    [nats], "calls": int, the density's calls, "elapsed_s": float [s]}.
+    [nats], "calls": int, the density's calls, "elapsed_s": float [s], "whitened": bool} and,
+    when whitened, "c" (p,) and "L" (p, p).
     """
     from sbi.samplers.mcmc.slice_numpy import SliceSamplerVectorized
     group = _int(group, "group", 0)
@@ -390,6 +436,8 @@ def sample_group(density, u_start, group, n_chains, seed, warmup, keep, checkpoi
     if n_chains > GROUP:
         raise PostStructRefused(NAME_SETTING, "chains of the group is %d" % n_chains,
                                 "A group has at most %d chains." % GROUP)
+    whiten = bool(whiten)
+    W_u, W_w = whiten_schedule(warmup) if whiten else (warmup, 0)
     p = int(density.p)
     u_start = _in_box(u_start, "the starting points", 2)
     if u_start.shape != (n_chains, p):
@@ -406,11 +454,18 @@ def sample_group(density, u_start, group, n_chains, seed, warmup, keep, checkpoi
         calls[0] += 1
         return density.log_joint(U)
 
+    # the sampled coordinate: u, or w once `whitened`
+    whitened, c, L = False, np.zeros(p), np.eye(p)
+    pool = np.empty((n_chains, 0, p))                 # u-draws that (c, L) will come from
+
+    def to_u(Y):
+        return c + Y @ L.T if whitened else Y
+
     t0, before = time.monotonic(), 0.0
     rng = np.random.RandomState(np.random.MT19937(np.random.SeedSequence([seed, group])))
     st = checkpoint.load() if checkpoint is not None else None
     if st is not None:
-        _check_checkpoint(st, n_chains, p, warmup)
+        _check_checkpoint(st, n_chains, p, warmup, whiten)
         rng.set_state(("MT19937", np.asarray(st["rng_keys"], dtype=np.uint32), int(st["rng_pos"]),
                        int(st["rng_has_gauss"]), float(st["rng_cached"])))
         x, width = np.array(st["x"], dtype=np.float64), np.array(st["width"], dtype=np.float64)
@@ -418,48 +473,71 @@ def sample_group(density, u_start, group, n_chains, seed, warmup, keep, checkpoi
         draws = [np.array(st["draws"], dtype=np.float64)]
         logs = [np.array(st["log_joint"], dtype=np.float64)]
         calls[0], before = int(st["calls"]), float(st["elapsed_s"])
+        if whiten:
+            whitened, pool = bool(st["whitened"]), np.array(st["pool"], dtype=np.float64)
+            c, L = np.array(st["c"], dtype=np.float64), np.array(st["L"], dtype=np.float64)
     else:
         x, ok = _start(log_joint, u_start, rng)
         if not ok.all():
-            c = int(np.flatnonzero(~ok)[0])
-            line = ("the best vector has no finite density" if group == 0 and c == 0 else
-                    "the start of chain %d has no finite density" % (group * GROUP + c + 1))
+            k = int(np.flatnonzero(~ok)[0])
+            line = ("the best vector has no finite density" if group == 0 and k == 0 else
+                    "the start of chain %d has no finite density" % (group * GROUP + k + 1))
             raise PostStructRefused(NAME_START, line,
                                     "A chain can only start where every window allows the "
                                     "parameters.")
         width, phase, done = None, "warmup", 0
         draws, logs = [np.empty((n_chains, 0, p))], [np.empty((n_chains, 0))]
 
-    if phase == "warmup" and done == warmup:
-        phase, done = "keep", 0
-    while phase == "warmup" or done < keep:
+    while True:
+        # the phases: "warmup" (in u) -> "warmup_w" (in w, only when whitened) -> "keep"
+        if whiten and phase == "warmup" and done == W_u:
+            found = _whitening(pool)
+            if found is not None:
+                y = np.linalg.solve(found[1], (x - found[0]).T).T
+                if np.isfinite(log_joint(found[0] + y @ found[1].T)).all():
+                    (c, L), whitened = found, True
+                    x, width, phase, done = y, None, "warmup_w", 0
+            pool = pool[:, :0]
+        if (phase, done) in (("warmup", warmup), ("warmup_w", W_w)):
+            phase, done = "keep", 0
+        if phase == "keep" and done >= keep:
+            break
         first = width is None
         # a NEW object per part: a second run() of the same one is wrong (its counter is not reset)
-        sampler = SliceSamplerVectorized(log_joint, x, num_chains=n_chains, thin=1,
-                                         tuning=TUNING if first else 0, verbose=False,
-                                         init_width=INIT_WIDTH if first else width,
+        sampler = SliceSamplerVectorized(lambda Y: log_joint(to_u(Y)), x, num_chains=n_chains,
+                                         thin=1, tuning=TUNING if first else 0, verbose=False,
+                                         init_width=(width if not first else
+                                                     INIT_WIDTH_W if whitened else INIT_WIDTH),
                                          max_width=float("inf"), num_workers=1)
         sampler.rng = rng                             # instead of the global numpy.random
         X = sampler.run(PART)                         # (n_chains, PART, p)
         if first:
-            width = np.mean([sampler.state[c]["width"] for c in range(n_chains)], axis=0)
+            width = np.mean([sampler.state[k]["width"] for k in range(n_chains)], axis=0)
         x = X[:, -1].copy()
         done += PART
+        if whiten and phase == "warmup" and done <= W_u:
+            pool = np.concatenate([pool, X], axis=1)[:, -(W_u // 2):]
         if phase == "keep":
-            logs.append(np.asarray(log_joint(X.reshape(-1, p))).reshape(n_chains, PART))
-            draws.append(X)
+            U = to_u(X)
+            logs.append(np.asarray(log_joint(U.reshape(-1, p))).reshape(n_chains, PART))
+            draws.append(U)
         if checkpoint is not None:
-            checkpoint.save(dict(x=x.copy(), width=width.copy(), phase=phase, done=done,
-                                 draws=np.concatenate(draws, axis=1),
-                                 log_joint=np.concatenate(logs, axis=1), calls=calls[0],
-                                 elapsed_s=before + time.monotonic() - t0, **_rng_state(rng)))
+            state = dict(x=x.copy(), width=width.copy(), phase=phase, done=done,
+                         draws=np.concatenate(draws, axis=1),
+                         log_joint=np.concatenate(logs, axis=1), calls=calls[0],
+                         elapsed_s=before + time.monotonic() - t0, **_rng_state(rng))
+            if whiten:                                # x and width are in w when `whitened`
+                state.update(whitened=whitened, c=c.copy(), L=L.copy(), pool=pool.copy())
+            checkpoint.save(state)
         if progress is not None:
-            progress(done if phase == "warmup" else warmup + done, warmup + keep)
-        if phase == "warmup" and done == warmup:
-            phase, done = "keep", 0
-    return {"draws": np.concatenate(draws, axis=1)[:, :keep],
-            "log_joint": np.concatenate(logs, axis=1)[:, :keep], "calls": calls[0],
-            "elapsed_s": before + time.monotonic() - t0}
+            progress({"warmup": 0, "warmup_w": W_u + TUNING, "keep": warmup}[phase] + done,
+                     warmup + keep)
+    out = {"draws": np.concatenate(draws, axis=1)[:, :keep],
+           "log_joint": np.concatenate(logs, axis=1)[:, :keep], "calls": calls[0],
+           "elapsed_s": before + time.monotonic() - t0, "whitened": whitened}
+    if whitened:
+        out.update(c=c, L=L)
+    return out
 
 
 # ------------------------------------------------------------ 84.4 the diagnostic
