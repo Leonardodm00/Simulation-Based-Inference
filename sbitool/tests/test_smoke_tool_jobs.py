@@ -14,7 +14,8 @@ Tolerance: none (records as in test_smoke_tool_steps.py; the fraction of T91h is
 Checks
     test_t91c_environment   run_task.pbs with a stub conda whose hook and activation read an unset
                             variable: without and with the pipeline's activate_env.sh; an
-                            environment that cannot start: 96; the markers only with a stage
+                            environment that cannot start: 96; the markers only with a
+                            stage, "done" by the last one alone (the real helper, a scratch origin)
     test_t91d_write         the stages and tasks of a well with one member not drawn, 40 chains, 500
                             conditions in 100 parts; project/ opens with the cluster's paths; this
                             project's file byte-equal; no recording in the folder; every text file
@@ -34,6 +35,8 @@ Checks
                             again, it goes on: the unit equal to an uninterrupted one's
     test_t91g_load          a record made here after the job was written is not replaced by the one
                             sent along; the node's are then refused; a folder that is no job
+    test_t91g_units         a unit sent half done and finished there replaces the one here; one that
+                            changed here meanwhile is kept, and named
     test_t91h_progress      counts and fraction from hand-written task files; the table
     test_t91i_cluster       config/cluster.json: each refusal; cluster_from_pipeline
     test_t91j_check         the stage `check`: a missing package named (numpy too), the extractor's
@@ -71,6 +74,7 @@ from sbitool import dyn_engine as DE  # noqa: E402
 from sbitool import jobs as J  # noqa: E402
 from sbitool import nodes as N  # noqa: E402
 from sbitool import posteriors as PO  # noqa: E402
+from sbitool import poststruct as PS  # noqa: E402
 from sbitool import processing as PR  # noqa: E402
 from sbitool import project as P  # noqa: E402
 from sbitool import results as R  # noqa: E402
@@ -208,6 +212,41 @@ def _bin(d, name, text):
     os.chmod(p, 0o755)
 
 
+def _markers(script, bin_, home):
+    """The repository's own helper on a scratch repository with a scratch origin: what the branch
+    hpc-status holds after each job of a check, an array of 2, a failure and a last stage."""
+    top = _tmpdir("t91_marks")
+    origin, code = os.path.join(top, "origin.git"), os.path.join(top, "SBI")
+
+    def git(*args):
+        return subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@t"] + list(args),
+                              check=True, capture_output=True, text=True,
+                              env=dict(os.environ, HOME=home)).stdout
+    git("init", "-q", "--bare", origin)
+    git("init", "-q", code)
+    os.makedirs(os.path.join(code, "specs", "roadmap"))
+    shutil.copy(os.path.join(_REPO, "specs", "roadmap", "hpc_status.sh"),
+                os.path.join(code, "specs", "roadmap"))
+    git("-C", code, "add", "specs")
+    git("-C", code, "commit", "-q", "-m", "x")
+    git("-C", code, "remote", "add", "origin", origin)
+    # job, element, tasks, last, exit -> the state of that job's marker then
+    for job, k, n, last_, code_, want in (
+            ("1", None, 1, 0, 0, "running"), ("2[]", 0, 2, 0, 0, "running"),
+            ("2[]", 1, 2, 0, 0, "running"), ("3", None, 1, 0, 4, "failed"),
+            ("4", None, 1, 1, 0, "done"), ("5", None, 1, 1, 3, "failed")):
+        env = {"PATH": bin_ + ":/usr/bin:/bin", "HOME": home, "JOB_DIR": "/j", "STAGE": "s",
+               "SBI_DIR": code, "ENV_NAME": "good", "ROADMAP_STAGE": "I91", "N_TASKS": str(n),
+               "ROADMAP_LAST": str(last_), "PBS_JOBID": job + ".fake", "STUB_EXIT": str(code_)}
+        if k is not None:
+            env["PBS_ARRAY_INDEX"] = str(k)
+        q = subprocess.run(["bash", script], env=env, capture_output=True, text=True, timeout=60)
+        assert q.returncode == code_, (q.stdout, q.stderr)
+        mark = json.loads(git("-C", origin, "show", "hpc-status:runs/I91/%s.fake.json"
+                              % job.replace("[]", "")))
+        assert (mark["state"], mark["n_tasks"]) == (want, n), (job, mark)
+
+
 def test_t91c_environment():
     top = _tmpdir("t91_env")
     code, bin_ = os.path.join(top, "SBI"), os.path.join(top, "bin")
@@ -228,14 +267,14 @@ def test_t91c_environment():
     home = os.path.join(top, "home")
     os.makedirs(home)
 
-    def run(want, **more):
+    def run(want, marked=False, **more):
         env = {"PATH": bin_ + os.pathsep + "/usr/bin:/bin", "HOME": home, "JOB_DIR": "/j",
                "STAGE": "sample", "SBI_DIR": code, "ENV_NAME": "good", "N_TASKS": "4",
                "PBS_ARRAY_INDEX": "2"}
         env.update(more)
         q = subprocess.run(["bash", script], env=env, capture_output=True, text=True, timeout=60)
         assert q.returncode == want, (q.returncode, q.stdout, q.stderr)
-        assert q.stdout.strip().splitlines()[-1 if not more.get("ROADMAP_STAGE") else -2] == \
+        assert q.stdout.strip().splitlines()[-2 if marked else -1] == \
             "STEPS JOB EXIT: %d" % want, q.stdout
         return q.stdout
     call = "STUB-PY: -m sbitool steps task --job /j --stage sample --task 2 flags"
@@ -248,8 +287,10 @@ def test_t91c_environment():
     assert "activate good" not in out.split("STEPS JOB:")[1] and call in out
     out = run(96, ENV_NAME="bad")
     assert "RUN_ARGV ENV FAULT" in out and "STUB-PY" not in out
-    out = run(4, STUB_EXIT="4", ROADMAP_STAGE="I91")
-    assert "MARK start I91 of 4" in out and out.strip().endswith("MARK end 4"), out
+    # "done" is the last stage's word; the others say when they start, and when they fail
+    for last_, code_, end in (("1", 0, True), ("1", 4, True), ("0", 0, False), ("0", 4, True)):
+        out = run(code_, STUB_EXIT=str(code_), ROADMAP_STAGE="I91", ROADMAP_LAST=last_, marked=end)
+        assert "MARK start I91 of 4" in out and ("MARK end %d" % code_ in out) == end, out
     # the repository's own helper, in a folder that is no git checkout: it says so, the job goes on
     shutil.copy(os.path.join(_REPO, "specs", "roadmap", "hpc_status.sh"),
                 os.path.join(code, "specs", "roadmap"))
@@ -259,6 +300,7 @@ def test_t91c_environment():
         capture_output=True, text=True)
     assert q.returncode == 0 and call.replace("sample --task 2", "check --task 0") in q.stdout
     assert "[roadmap] repository not found" in q.stderr, q.stderr
+    _markers(script, bin_, home)
     # the block of the delivery rules, in its order
     lines = [x.strip() for x in J.RUN_TASK.splitlines()]
     at = [lines.index(x) for x in ("set -euo pipefail", "set +u",
@@ -320,6 +362,7 @@ def test_t91d_write():
     assert "-J 0-3%2" in lines[3] and " -J " not in lines[0] and "depend" not in lines[0]
     assert "depend=afterok:<ccorr.1>" in lines[7] and "ncpus=2:mem=4gb" in lines[7]
     assert not os.path.exists(os.path.join(folder, "jobs.ids"))
+    assert ["ROADMAP_LAST=1" in x for x in lines] == [False] * 7 + [True]
     submit(folder, dict(os.environ), "--nope", code=2)
     print("[T91d] %d text files checked byte by byte, 2 scripts by bash -n" % n)
 
@@ -351,7 +394,8 @@ def test_t91d_refusals():
     no("The job", "b/none: not a recording of this project", ["b/none"], ["windows"])
     no("The node", "Node: b/none is not a recording of this project", ["node:well:b/none"],
        ["node"])
-    no("Posterior predictive check", None, [A1], ["ppc"])
+    for who, more in ((A1, []), (WELL, ["node"])):
+        no("Not available yet", "the predictive check is not built", [who], ["ppc"] + more)
     no("Run the earlier step first", "Posteriors, Node: not run", [WELL], ["sample"])
     no("Run the earlier step first", "Processing, Detection: not run", [A1], ["rates"], "dynamics")
     no("Configuration", None, [WELL], ["node"], params={"no.such": 1})
@@ -589,7 +633,7 @@ def test_t91f_element():
     # what there is, here: it can be finished here
     here = TS.copy_of(prj, "t91f_here")
     got = J.load(here, folder)
-    assert (got["loaded"], got["refused"], got["parts"]) == ([], [], 2), got
+    assert (got["loaded"], got["refused"], got["parts"], got["kept"]) == ([], [], 2, []), got
     with TP.cheap():
         assert PO.parts(here, WELL, "sample", CC)["done"] == 2
         PO.run(here, WELL, "sample", CC)
@@ -643,6 +687,42 @@ def test_t91f_stopped():
 
 
 # ------------------------------------------------------------------ T91g
+def test_t91g_units():
+    prj, there = well_project("t91g_units")
+    calls, n = PS.sampler_calls(10, CC[PO.K_WARMUP], CC[PO.K_KEEP]), [0]
+
+    def cancel():
+        n[0] += 1
+        return n[0] > 0.8 * calls               # past a checkpoint of the first group, not its end
+    with TP.cheap():
+        PO.run(prj, WELL, "node", CC)
+        nid = WELL_ID(prj)
+        refused(lambda: PO.run_part(prj, nid, "sample", 0, 3, CC, cancel=cancel), "Cancelled")
+        units = PO._under_checks(prj, nid, "sample", CC, PO._units)
+        assert 0 < units.iterations(0)[0] < 125
+        job = J.write(prj, "posteriors", [WELL], ["sample"], CC)
+        rel = os.path.relpath(units.file(0), prj.folder)
+        assert rel in J.read_plan(job["folder"])["given"]
+        folder = send(job, there)
+        inner = P.open(os.path.join(folder, "project"))
+        for k in (0, 1):                        # finished there; the merge never ran
+            PO.run_part(inner, nid, "sample", k, 3, CC)
+        as_sent, changed = TS.copy_of(prj, "t91g_sent"), TS.copy_of(prj, "t91g_changed")
+        got = J.load(as_sent, folder)
+        assert (got["parts"], got["kept"]) == (2, []), got
+        assert PO.parts(as_sent, nid, "sample", CC)["done"] == 2
+        got = J.load(as_sent, folder)
+        assert (got["parts"], got["kept"]) == (0, []), "equal files are neither copied nor named"
+        # gone on here meanwhile, not finished: kept, and named
+        n[0] = int(0.5 * calls)                 # 0.3 of the calls more: another checkpoint
+        refused(lambda: PO.run_part(changed, nid, "sample", 0, 3, CC, cancel=cancel), "Cancelled")
+        mine = R.digest_file(os.path.join(changed.folder, rel))
+        assert mine != J.read_plan(folder)["given"][rel]
+        got = J.load(changed, folder)
+        assert (got["parts"], got["kept"]) == (1, [rel]), got
+        assert R.digest_file(os.path.join(changed.folder, rel)) == mine
+
+
 def test_t91g_load():
     prj, there, job, ref = _sampling("t91g")
     folder = send(job, there)

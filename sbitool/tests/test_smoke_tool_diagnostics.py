@@ -704,6 +704,8 @@ def test_t88e_fixture():
     # computed here, one row per network: the evaluation's own choice
     r1 = D.compute_heldout(prj, "sims", rows_per_network=1)
     assert r1["summary"]["heldout_by"] == "report split", r1["summary"]
+    assert "rows_per_network_asked" not in rec["summary"], "an evaluation is not asked for rows"
+    assert (r1["summary"]["rows_per_network_asked"], r1["summary"]["rows_per_network"]) == (1, 1)
     assert set(r1["inputs"]) == {"model", "sim:sims"} and r1["route"] == "local"
     got = D.read(prj, None, "heldout")["arrays"]
     assert set(got) == set(D.HELDOUT_ARRAYS)
@@ -721,6 +723,8 @@ def test_t88e_fixture():
         assert f["draws"].shape[0] == f["rows"].size == r2["summary"]["n_d"]
         for k in ("draws", "logq_draws", "logq_draws_own", "draw_member", "stats", "logq_ref"):
             assert T41._bits_equal(got[k], f[k]), k
+    most = r2["summary"]["rows_per_network"]
+    assert r2["summary"]["rows_per_network_asked"] is None and most >= 2, r2["summary"]
     assert r2["summary"]["n_pairs"] == N and D.states(prj)["heldout"]["state"] == "done"
     a, s = _run(prj, "replicate")
     assert s["n_pairs"] == N
@@ -734,6 +738,7 @@ def test_t88e_fixture():
     prj.add_source("simulations", part, label="part")
     r3 = D.compute_heldout(prj, "part")
     assert r3["summary"]["heldout_by"] == "another bank"
+    assert r3["summary"]["rows_per_network_asked"] == 2, "the default, as asked"
     assert "Another bank" in [p["name"] for p in D.problems(prj)]
     os.remove(sorted(glob.glob(os.path.join(part, "*.npz")))[1])
     st = D.states(prj)["heldout"]
