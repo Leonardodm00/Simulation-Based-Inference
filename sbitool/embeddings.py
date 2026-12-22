@@ -704,7 +704,7 @@ def overlay(project, subject, other):
 
 
 # ------------------------------------------------------------------ problems
-def _model_values(manifest):
+def model_values(manifest):
     """{processing key: the value the bundle's extraction gives it}, in
     toolconfig's stored form. The detection and the preprocessing only when the
     bundle has a detection: without one it takes spike trains and says nothing
@@ -768,7 +768,7 @@ def problems(project, subject, params=None):
                            "The map's thresholds rest on few null draws: use more draws, or a "
                            "lower level.", key=K_DRAWS, severity="advise"))
     if b is not None:
-        for key, theirs in _model_values(b.manifest).items():
+        for key, theirs in model_values(b.manifest).items():
             ours, theirs = cfg[key], toolconfig.normalise(key, theirs)
             if ours != theirs:
                 out.append(problem("Processing differs from the model", "%s: %s here, %s in the "

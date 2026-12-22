@@ -274,9 +274,9 @@ def _need(ctx, step):
 def _extraction_differs(cfg, manifest):
     """[{"key", "project", "bundle"}]: the Processing settings that differ from the bundle's
     extraction, which alone governs the windows (D-280 (16))."""
-    from sbitool.embeddings import _model_values
+    from sbitool.embeddings import model_values
     out = []
-    for key, theirs in _model_values(manifest).items():
+    for key, theirs in model_values(manifest).items():
         theirs = toolconfig.normalise(key, theirs)
         if cfg[key] != theirs:
             out.append({"key": key, "project": cfg[key], "bundle": theirs})
