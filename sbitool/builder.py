@@ -18,7 +18,8 @@ Notation
 A search is a campaign (which axes are free, which are held) over the space
 S(p, E_a, d_theta, O), O the overrides: axis -> [lo, hi], [levels], or one
 value to hold the axis. No rule is restated here: every range, verdict and
-message is that of hpc/joint/stage4/joint_space.py and hpc/pipeline/config.py.
+message is that of hpc/joint/stage4/joint_space.py and hpc/pipeline/config.py,
+and, for a trial that no training arm runs, of hpc/joint/stage4/npe_tune_joint.py.
 
 The BLOCK, a search as the page writes it (_spJson of the builder's frame):
     {"searches": null | [{"name", "campaign", "max_cores"}],
@@ -31,9 +32,12 @@ How the pipeline's modules are loaded
     private names, taken off sys.modules at once: `config` is also the name
     of hpc/dsn/config.py, and hpc/pipeline is never put on sys.path. One lock
     covers a load and what is computed with it (the server's `read` calls run
-    in parallel). joint_space itself puts hpc/joint and hpc/dsn on sys.path,
-    as in the pipeline. No bytecode is written; neither torch nor
-    scikit-optimize is imported by it (bundle.read does import torch).
+    in parallel). As in the pipeline, joint_space puts hpc/joint and hpc/dsn
+    on sys.path, and npe_tune_joint (loaded only for a campaign that can have
+    both terms on) hpc/, its stage4 and stage3 folders; it also imports a
+    joint_space of its own, whose table is never used here. No bytecode is
+    written; neither torch nor scikit-optimize is imported by it (bundle.read
+    does import torch).
 
 Files written: config/search.json and config/pipeline.json of the project,
 nothing else. Nothing is submitted, started or copied to the cluster.
@@ -65,12 +69,14 @@ _SINGLE = ("campaign", "arm")               # of `search`, only when `searches` 
 _INNER = {"shape_anchors": ("p", "d_theta", "embedding_dim"),
           "flow": ("conditioner_hidden_layers", "num_bins")}
 _FILE_KEYS = ("schema", "saved_utc", "block", "pipeline")
-_PIPELINE_KEYS = ("base", "base_sha256", "sha256")
+_PIPELINE_KEYS = ("base", "base_sha256", "sha256")     # as read_search returns it; the file's
+_RECORD_KEYS = _PIPELINE_KEYS + ("block_sha256", "written_utc")     # record holds two more
 _REPLACED = ("searches",) + tuple("search." + k for k in _SINGLE + SEARCH_KEYS)
 _OVERRIDES = "search.space_overrides"
 
 JOINT_SPACE = "hpc/joint/stage4/joint_space.py"
 PIPELINE_CONFIG = "hpc/pipeline/config.py"
+TUNER = "hpc/joint/stage4/npe_tune_joint.py"
 CONDITION_SPACE = "hpc/dsn/condition_space.py"
 E_ANCHOR_DEFAULT = 64                       # E_a without a saved search: the project files' value
 DRAWN_BACKBONE = "dsn"                      # the encoder the page's drawing shows
@@ -81,6 +87,8 @@ HP_KEYS = {"d": "depth_exponent", "wm": "width_multiplier", "fam": "block_family
            "bins": "num_bins"}
 
 NAME, NAME_PIPELINE = "Search ranges", "Pipeline configuration"
+NAME_BOTH = "Both terms in one trial"
+_SWITCHES = ("dsn_on", "rep_on")
 REFUSED_WHAT = "The pipeline refuses this configuration."
 _FORM_WHAT = "A search holds exactly the keys that it replaces in the pipeline's configuration."
 _LOCK = threading.Lock()
@@ -189,10 +197,28 @@ def _value_problems(C, block):
     return out
 
 
-def _space_problems(JS, block, campaigns):
+def _not_runnable(JS, spec, campaign):
+    """Why the tuner cannot run every trial of the campaign over `spec`: the
+    message npe_tune_joint.arm_for_config raises for a configuration of that
+    space with both terms on (dsn_on = rep_on = 1); None when the space holds
+    no such configuration, or when an arm trains it."""
+    pins = JS.resolved_pins(campaign, spec)
+    if any(1 not in ((pins[a],) if a in pins else spec.range_of(a)) for a in _SWITCHES):
+        return None
+    point = [1 if a in _SWITCHES else spec.range_of(a)[0] for a in JS.free_axes(campaign)]
+    try:
+        _load(TUNER).arm_for_config(JS.config_from_point(point, campaign, spec=spec))
+    except ValueError as exc:
+        return _message(exc)
+    return None
+
+
+def _space_problems(JS, block, searches):
     """The space of the block as the tuner builds it: the first refusal of
-    default_joint_space or apply_overrides, else override_problems of each
-    campaign (it is pure, so one loaded table serves them all)."""
+    default_joint_space or apply_overrides, else, for the searches [(its name
+    as the line gives it, the key of its campaign, the campaign)],
+    override_problems of each (it is pure, so one loaded table serves them
+    all), then the trials no arm trains."""
     s = block["search"]
     sa, overrides = s["shape_anchors"], s["space_overrides"]
     shape = (sa["p"], sa["embedding_dim"], sa["d_theta"])
@@ -214,8 +240,14 @@ def _space_problems(JS, block, campaigns):
     if not hasattr(JS, "override_problems"):
         return [problem(NAME, "the tuner's own check is not in this copy of the pipeline",
                         "The tuner makes this check itself when it starts.", severity="report")]
-    return [_refused("%s: %s: %s" % (c, axis, msg), "%s.%s" % (_OVERRIDES, axis))
-            for c in campaigns for axis, msg in JS.override_problems(spec, c)]
+    probs = [_refused("%s: %s: %s" % (c, axis, msg), "%s.%s" % (_OVERRIDES, axis))
+             for _n, _k, c in searches for axis, msg in JS.override_problems(spec, c)]
+    for name, key, c in searches:
+        why = _not_runnable(JS, spec, c)
+        if why is not None:
+            probs.append(_refused("%s: a trial can have both terms on (dsn_on = rep_on = 1)"
+                                  % name, key, NAME_BOTH, why))
+    return probs
 
 
 def validate_search(project, ranges):
@@ -226,7 +258,9 @@ def validate_search(project, ranges):
     value by config._check_value; the space by default_joint_space and
     apply_overrides, unless the anchors or the overrides were already
     refused; override_problems of each search's campaign, "<campaign>:
-    <axis>: <message>", unless the campaigns were. The rules between a list
+    <axis>: <message>", unless the campaigns were; a search whose space holds
+    a trial with both terms on, refused with the trainer's sentence as its
+    `what` while no arm trains both. The rules between a list
     of searches and the job sizes need a whole configuration: write_pipeline
     checks them. The training rows are not known here, and the tuner may trim
     the batch sizes with them."""
@@ -239,9 +273,11 @@ def validate_search(project, ranges):
         if any(k.startswith(("search.shape_anchors", _OVERRIDES)) for k in bad):
             return probs
         qs = ranges["searches"]
-        campaigns = [] if {"searches", "search.campaign"} & set(bad) else \
-            [ranges["search"]["campaign"]] if qs is None else [q["campaign"] for q in qs]
-        return probs + _space_problems(JS, ranges, campaigns)
+        searches = [] if {"searches", "search.campaign"} & set(bad) else \
+            [("search.campaign: " + c, "search.campaign", c)
+             for c in [ranges["search"]["campaign"]]] if qs is None else \
+            [("searches: " + q["name"], "searches", q["campaign"]) for q in qs]
+        return probs + _space_problems(JS, ranges, searches)
 
 
 # ------------------------------------------------------------------ the model
@@ -309,7 +345,9 @@ def space(project, shape=None):
 
     {"shape", "order": [the axes], "blocks": {block: [axes]}, "ranges": {axis:
     [lo, hi] | [levels]}, "provenance": {axis: str}, "campaigns": {name:
-    {"pinned", "free", "note"}} (a pin None: the axis's lower end), "fixed",
+    {"pinned", "free", "note", "runnable", "why"}} (a pin None: the axis's
+    lower end; runnable False: a trial can have both terms on, `why` the
+    trainer's sentence, else None), "fixed",
     "inactive": INACTIVE_CANONICAL, "source": {relative file: sha256}}, no
     override applied. Refused with the code's own message."""
     if shape is None:
@@ -330,16 +368,19 @@ def space(project, shape=None):
             spec = JS.default_joint_space(shape["p"], shape["embedding_dim"], shape["d_theta"])
         except ValueError as exc:
             _refuse([_refused(_message(exc), "search.shape_anchors.d_theta")])
-        campaigns = {n: c.to_dict() for n, c in JS.CAMPAIGNS.items()}
+        campaigns = {}
+        for n, c in JS.CAMPAIGNS.items():
+            why = _not_runnable(JS, spec, n)
+            campaigns[n] = dict({k: c.to_dict()[k] for k in ("pinned", "free", "note")},
+                                runnable=why is None, why=why)
         return {"shape": dict(shape), "order": list(JS.JOINT_KNOB_ORDER),
                 "blocks": {k: list(v) for k, v in JS.BLOCKS.items()},
                 "ranges": {a: list(spec.range_of(a)) for a in JS.JOINT_KNOB_ORDER},
                 "provenance": dict(JS.RANGE_PROVENANCE),
-                "campaigns": {n: {k: c[k] for k in ("pinned", "free", "note")}
-                              for n, c in campaigns.items()},
+                "campaigns": campaigns,
                 "fixed": dict(spec.fixed), "inactive": dict(JS.INACTIVE_CANONICAL),
                 "source": {rel: results.digest_file(os.path.join(_sources.REPO, rel))
-                           for rel in (JOINT_SPACE, PIPELINE_CONFIG, CONDITION_SPACE)}}
+                           for rel in (JOINT_SPACE, PIPELINE_CONFIG, CONDITION_SPACE, TUNER)}}
 
 
 # ------------------------------------------------------------------ config/search.json
@@ -374,15 +415,39 @@ def _file_reason(data):
     if not probs:
         probs = _form_problems(data["block"])
         if data["pipeline"] is not None:
-            probs += _keys_problems(data["pipeline"], "pipeline.", _PIPELINE_KEYS)
+            probs += _keys_problems(data["pipeline"], "pipeline.", _RECORD_KEYS)
     return probs[0]["line"] if probs else None
+
+
+def _block_digest(block):
+    """sha256 hex of the block's canonical JSON (keys sorted, no spaces)."""
+    return hashlib.sha256(json.dumps(block, sort_keys=True, separators=(",", ":"),
+                                     ensure_ascii=True).encode("ascii")).hexdigest()
 
 
 def read_search(project):
     """The project's saved search, or None: {"block", "saved_utc", "pipeline":
-    None | {"base", "base_sha256", "sha256"}} (`pipeline`: the last file
-    write_pipeline wrote, and from what). The form is checked, not the values:
-    validate_search judges those."""
+    None | {"base", "base_sha256", "sha256"}, "pipeline_current",
+    "pipeline_written_utc"}. `pipeline`: the last file write_pipeline wrote,
+    and from what; pipeline_current: None when it wrote none, True when
+    config/pipeline.json is there and was written from the block now saved,
+    else False; pipeline_written_utc: when, or None. The form is checked, not
+    the values: validate_search judges those."""
+    data = _read_file(project)
+    if data is None:
+        return None
+    out = {k: data[k] for k in ("block", "saved_utc")}
+    rec = data["pipeline"]
+    out["pipeline"] = rec and {k: rec[k] for k in _PIPELINE_KEYS}
+    out["pipeline_current"] = None if rec is None else \
+        rec["block_sha256"] == _block_digest(data["block"]) \
+        and os.path.isfile(project.path_for(*PIPELINE_FILE))
+    out["pipeline_written_utc"] = rec and rec["written_utc"]
+    return out
+
+
+def _read_file(project):
+    """The checked content of config/search.json, or None without one."""
     path = project.path_for(*SEARCH_FILE)
     if not os.path.exists(path):
         return None
@@ -396,7 +461,7 @@ def read_search(project):
         raise BuilderRefused(NAME, "%s: %s" % ("/".join(SEARCH_FILE), why),
                              "The saved search cannot be read. Correct the file, or move it away "
                              "and save the search again.", key="search")
-    return {k: data[k] for k in ("block", "saved_utc", "pipeline")}
+    return data
 
 
 def _write_search(project, block, saved_utc, pipeline):
@@ -415,7 +480,7 @@ def save_search(project, block):
     if refused:
         p = refused[0]
         raise BuilderRefused(p["name"], p["line"], p["what"], key=p["key"], problems=probs)
-    old = read_search(project)
+    old = _read_file(project)
     _write_search(project, block, project_mod._now_utc(), old and old["pipeline"])
     return read_search(project)
 
@@ -557,7 +622,8 @@ def write_pipeline(project, base_path):
     results._write_atomic(out, data)
     _write_search(project, block, saved["saved_utc"],
                   {"base": path, "base_sha256": hashlib.sha256(blob).hexdigest(),
-                   "sha256": hashlib.sha256(data).hexdigest()})
+                   "sha256": hashlib.sha256(data).hexdigest(),
+                   "block_sha256": _block_digest(block), "written_utc": project_mod._now_utc()})
     changed = [{"key": k, "old": _at(a, k), "new": _at(b, k)} for k in keys
                if _at(a, k) != _at(b, k)]
     notes = dict.fromkeys(_note_of(base, c["key"]) for c in changed)

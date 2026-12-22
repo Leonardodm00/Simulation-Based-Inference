@@ -21,6 +21,7 @@ Checks
     test_t95g_pipeline      a complete configuration from a base; what is refused
     test_t95h_process       a process of its own: no torch, no skopt, `config` as it was, no
                             bytecode in hpc/; the global generators
+    test_t95j_both_terms    a search that can try both terms at once: the trainer's own refusal
     test_t95i_server        the six methods, also during a run, and what they refuse
 
 Run
@@ -159,6 +160,12 @@ import config as C
 import joint_space as JS
 
 def one(case):
+    if "arm" in case:
+        import npe_tune_joint as T
+        try:
+            return {"arm": T.arm_for_config(case["arm"])}
+        except ValueError as e:
+            return {"why": str(e)}
     out = {"values": [m for m in (C._check_value(k, dict(C.SCHEMA)[k], v)
                                   for k, v in case.get("values", [])) if m]}
     if "validate" in case:
@@ -326,6 +333,56 @@ def test_t95b_verdicts():
           "pipeline's functions; %d wrong forms" % (n, len(forms)))
 
 
+def test_t95j_both_terms():
+    prj = _new("t95j")
+    why = _reference([{"arm": {"dsn_on": 1, "rep_on": 1}}])[0]["why"]
+    assert "no Stage 3 arm trains both" in why
+    single = ("S-A1", "S-A2", "S-A5", "S-A2-only", "S-A5-only")
+    for ov in ({}, FREES, {"margin": [0.1, 0.9]}):
+        for c in single:
+            assert B.validate_search(prj, _block(ov, c)) == [], (ov, c)
+        assert B.validate_search(prj, _block(ov, campaigns=single)) == []
+        for block, line, key in (
+                (_block(ov, "S-A25"), "search.campaign: S-A25", "search.campaign"),
+                (_block(ov, campaigns=("S-A1", "S-A25")), "searches: S-A25", "searches")):
+            got = B.validate_search(prj, block)
+            assert got == [{"severity": "refuse", "name": "Both terms in one trial", "what": why,
+                            "line": line + ": a trial can have both terms on (dsn_on = rep_on = 1)",
+                            "key": key}], got
+            assert _refused(lambda: B.save_search(prj, block)).what == why
+    assert B.read_search(prj) is None
+    # a list names the search, not its campaign
+    block = _block(campaigns=("S-A25",))
+    block["searches"][0]["name"] = "mine"
+    assert B.validate_search(prj, block)[0]["line"].startswith("searches: mine: ")
+    # a file edited by hand into it: write_pipeline refuses too
+    B.save_search(prj, _block())
+    path = os.path.join(prj.folder, "config", "search.json")
+    d = _json(path)
+    d["block"] = _block(campaign="S-A25")
+    with open(path, "w") as f:
+        json.dump(d, f)
+    assert _refused(lambda: B.write_pipeline(prj, _shipped("giulia"))).what == why
+    assert not os.path.exists(os.path.join(prj.folder, "config", "pipeline.json"))
+    camps = B.space(prj, {"p": 23, "embedding_dim": 64, "d_theta": 23})["campaigns"]
+    assert {n: (c["runnable"], c["why"]) for n, c in camps.items()} == dict(
+        {n: (True, None) for n in single}, **{"S-A25": (False, why)})
+    # the switches decide, not the name; and an arm that trains both would be believed
+    with B._pipeline() as (JS, _C):
+        spec = JS.default_joint_space(23, 64, 23)
+        both = dict(JS.CAMPAIGNS["S-A2-only"].pinned, rep_on=1)
+        JS.CAMPAIGNS["S-A1"] = JS.Campaign("S-A1", both)
+        JS.CAMPAIGNS["S-A25"] = JS.Campaign("S-A25", dict(both, dsn_on=0))
+        assert B._not_runnable(JS, spec, "S-A1") == why
+        assert B._not_runnable(JS, spec, "S-A25") is None
+    real = B._load
+    with mock.patch.object(B, "_load", lambda rel: types.SimpleNamespace(
+            arm_for_config=lambda cfg: "A25") if rel == B.TUNER else real(rel)):
+        assert B.validate_search(prj, _block(campaign="S-A25")) == []
+    print("[T95j] both terms in one trial: refused alone, in a list, at the save and at "
+          "write_pipeline in arm_for_config's words; %d campaigns accepted" % len(single))
+
+
 def test_t95c_order():
     prj = _new("t95c")
     freeing, plain = _block(FREES), _block()
@@ -348,9 +405,9 @@ def test_t95c_order():
     seen = []
     real = B._space_problems
 
-    def spy(JS, block, campaigns):
+    def spy(JS, block, searches):
         assert JS.free_axes("S-A1") == first, "another call's overrides are in this table"
-        out = real(JS, block, campaigns)
+        out = real(JS, block, searches)
         seen.append((json.dumps(block, sort_keys=True), {c: JS.free_axes(c) for c in JS.CAMPAIGNS}))
         return out
     blocks = [freeing, plain, _block({"margin": [0.5, 0.5]}, "S-A2"), _block(
@@ -443,7 +500,9 @@ def test_t95d_page():
                       else {} for ov in cases])
     refused = 0
     for ov, j, r in zip(cases, js["cases"], ref):
-        got = [p["line"] for p in B.validate_search(prj, _block(ov, campaigns=js["names"]))]
+        # the page's port has no rule on both terms (T95j): that problem is left out here
+        got = [p["line"] for p in B.validate_search(prj, _block(ov, campaigns=js["names"]))
+               if p["name"] == "Search ranges"]
         assert got == j["lines"], (ov, got, j["lines"])
         refused += bool(got)
         if "free" in j:
@@ -560,7 +619,9 @@ def test_t95f_search():
         got = B.save_search(prj, block)
         assert got == B.read_search(prj) == B.read_search(P.open(prj.folder))
         assert got["block"] == block and got["pipeline"] is None and P.CREATED_RE.fullmatch(
-            got["saved_utc"]) and set(got) == {"block", "saved_utc", "pipeline"}
+            got["saved_utc"]) and set(got) == {"block", "saved_utc", "pipeline",
+                                               "pipeline_current", "pipeline_written_utc"}
+        assert got["pipeline_current"] is got["pipeline_written_utc"] is None
         data = _bytes(path)
         assert data.isascii() and b"\r" not in data and json.loads(data)["schema"] == \
             "sbitool_search/1"
@@ -633,8 +694,22 @@ def test_t95g_pipeline():
     assert cfg.get("search.gp_rounds") == 7 and cfg.sha256 == R.digest_file(out)
     assert _reference([{"validate": new}])[0]["validate"] == []
     s = B.read_search(prj)
+    assert P.CREATED_RE.fullmatch(s["pipeline_written_utc"])
     assert s == dict(saved, pipeline={"base": giulia, "base_sha256": R.digest_file(giulia),
-                                      "sha256": R.digest_file(out)})
+                                      "sha256": R.digest_file(out)}, pipeline_current=True,
+                     pipeline_written_utc=s["pipeline_written_utc"])
+    # another search saved: the file is of the one before; written again, or saved back: current
+    assert B.save_search(prj, dict(one, search=dict(one["search"], gp_rounds=8)))[
+        "pipeline_current"] is False
+    assert B.read_search(prj)["pipeline_written_utc"] == s["pipeline_written_utc"]
+    B.write_pipeline(prj, giulia)
+    assert B.read_search(prj)["pipeline_current"] is True
+    assert B.save_search(prj, one)["pipeline_current"] is False
+    B.write_pipeline(prj, giulia)
+    assert B.save_search(prj, one)["pipeline_current"] is True
+    os.rename(out, out + ".away")
+    assert B.read_search(prj)["pipeline_current"] is False
+    os.rename(out + ".away", out)
     after = _snapshot(prj.folder)
     assert {k for k in after if after[k] != before.get(k)} == {"config/search.json",
                                                               "config/pipeline.json"}
@@ -782,7 +857,7 @@ prj = P.create(sys.argv[2], "prj")
 base = json.load(open(sys.argv[3]))
 block = {"searches": None, "search": {k: base["search"][k] for k in B.SEARCH_KEYS + ("campaign", "arm")}}
 B.space(prj, block["search"]["shape_anchors"])
-assert B.validate_search(prj, dict(block, search=dict(block["search"], campaign="S-A25"))) == []
+assert B.validate_search(prj, dict(block, search=dict(block["search"], campaign="S-A25")))[0]["key"] == "search.campaign"
 B.save_search(prj, block)
 B.write_pipeline(prj, sys.argv[3])
 assert sys.modules["config"] is sentinel
