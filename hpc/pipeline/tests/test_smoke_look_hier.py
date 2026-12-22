@@ -1236,6 +1236,69 @@ def test_pooled_box_and_no_control():
     assert rc == LC.EXIT_REFUSE and "class of no window" in out, (rc, out)
 
 
+def test_window_sets():
+    """[D-317] "window" in hier.replay_levels: one set per window that has a
+    vector, (H4)'s, written by (E6)-(E7) like any node's; the other levels'
+    rows unchanged; without it the file is as before."""
+    w = build_world()
+    _doc0, _l0, tab0 = run_world(w)
+    h0, sets0 = tab0["sets"]
+    assert not any(r["level"] == "window" for r in sets0)
+    with open(w["look"]) as fh:
+        look = json.load(fh)
+    look["hier"]["replay_levels"] = ["window", "well"]
+    path = os.path.join(os.path.dirname(w["look"]), "look_window_sets.json")
+    _write_json(path, look)
+    doc = LH.run(path, w["eval"], CONTROL, log=lambda _t: None)
+    tabs = tables(w)
+    h1, sets1 = tabs["sets"]
+    assert h1 == h0
+    nodes = tabs["nodes"][1]
+    wn = [r for r in nodes if r["level"] == "window" and r["has_set"] == "True"]
+    assert 0 < len(wn) < len([r for r in nodes if r["level"] == "window"])   # some have none
+    ws = [r for r in sets1 if r["level"] == "window"]
+    assert [r["node"] for r in ws] == [r["node"] for r in wn]               # in the bank's order
+    assert [r["level"] for r in sets1] == ["window"] * len(ws) + ["well"] * (len(sets1) - len(ws))
+    names = doc["axes"]["names"]
+    bounds = np.asarray(doc["axes"]["bounds"], dtype=np.float64)
+    a = _ann()
+    for r, nd in zip(ws, wn):
+        assert r["set_id"] == "window:" + nd["node"] and r["n_seeds"] == "1"
+        assert r["group"] == nd["group"] and r["cls"] == nd["cls"]
+        assert r["n_used"] == nd["n_used"] and r["joint"] == nd["joint"]
+        for k, nm in enumerate(names):
+            assert r["u_" + nm] == nd["u_" + nm], nm
+            if nm == LV.CONN:
+                continue
+            u = float(nd["u_" + nm])
+            t = bounds[k, 0] + u * (bounds[k, 1] - bounds[k, 0])            # (E6), the oracle
+            col = a["cols"][nm]
+            check_close("theta37 " + nm, float(r["theta37_%d" % col]), t, rtol=1e-12)
+            f = math.exp(t) if a["log_mask"][k] else t
+            check_close("params37 " + nm, float(r["params37_%d" % col]), a["s"][k] * f,
+                        rtol=1e-12)                                         # (E7)
+    for r1, r0 in zip([r for r in sets1 if r["level"] == "well"],
+                      [r for r in sets0 if r["level"] == "well"]):
+        assert r1 == r0
+    assert doc["replay_sets"] == len(sets1)
+    # refusals at load: a level of that name; a name that is neither a level nor "window"
+    look["hier"]["replay_levels"] = ["windows"]
+    _write_json(path, look)
+    try:
+        LC.load(path)
+        raise AssertionError("no refusal")
+    except LC.LookRefuse as exc:
+        assert "replay_levels" in str(exc)
+    look["hier"]["replay_levels"] = ["well"]
+    look["hier"]["levels"] = [{"name": "window", "by": ["well", "subregion"]}] + LEVELS[1:]
+    _write_json(path, look)
+    try:
+        LC.hier_of(LC.load(path))
+        raise AssertionError("no refusal")
+    except LC.LookRefuse as exc:
+        assert "none may be 'window'" in str(exc)
+
+
 def _environment():
     parts = [f"python {platform.python_version()}"]
     for package in REPORT_PACKAGES:

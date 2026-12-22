@@ -172,14 +172,20 @@ def _check_hier(h):
     if not isinstance(h["eval_sim_npz"], str) or not os.path.isabs(h["eval_sim_npz"]):
         raise LookRefuse("hier.eval_sim_npz must be an absolute path")
     rl = h["replay_levels"]
-    if not isinstance(rl, list) or any(r not in names for r in rl) or len(set(rl)) != len(rl):
-        raise LookRefuse("hier.replay_levels must list distinct level names")
+    # [D-317] "window" (level 0, HIER_WINDOW_LEVEL) may be replayed too
+    if (not isinstance(rl, list) or len(set(rl)) != len(rl)
+            or any(r not in names and r != HIER_WINDOW_LEVEL for r in rl)):
+        raise LookRefuse("hier.replay_levels must list distinct level names (or \"%s\")"
+                         % HIER_WINDOW_LEVEL)
     if not _is_int(h["replay_seeds"]) or h["replay_seeds"] < 1:
         raise LookRefuse("hier.replay_seeds must be an integer >= 1")
     if not isinstance(h["jobs"], dict):
         raise LookRefuse("hier.jobs must be an object")
     for what in ("terms", "finish"):
         _job(h["jobs"].get(what), "hier.jobs." + what)
+
+
+HIER_WINDOW_LEVEL = "window"      # level 0 of the hierarchy (look_hier.WINDOW_LEVEL)
 
 
 def hier_of(cfg):

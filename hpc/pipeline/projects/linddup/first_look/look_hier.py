@@ -568,6 +568,34 @@ def run(look_path, ecfg_path, control_cls, log=print):
     outside_ref = []
     if pooled_box:
         set_columns = set_columns + [OUTSIDE_REF_COLUMN]
+
+    def _add_set(level, label, group, cls, n_used, joint, jpw, u, v):
+        """One row of the sets file (and its two lists of sets outside a box)."""
+        tt = LV.to_coord(u, bounds)
+        th37, pa37 = LV.vectors37(tt, names, ann)
+        sid = "%s:%s" % (level, label)
+        set_rows.append([sid, level, label, group, cls, _is_control(cls), n_used,
+                         int(h["replay_seeds"]), joint, jpw]
+                        + u.tolist() + v.tolist() + th37.tolist() + pa37.tolist())
+        if pooled_box:
+            out_ax = [nm for k, nm in enumerate(names)
+                      if np.isfinite(ref_b[k, 0])
+                      and not (ref_b[k, 0] - LV.BOUND_ATOL <= tt[k]
+                               <= ref_b[k, 1] + LV.BOUND_ATOL)]
+            set_rows[-1].append(";".join(out_ax))
+            if out_ax:
+                outside_ref.append(sid)
+        if not np.all((u > 0.0) & (u < 1.0)):
+            outside.append(sid)
+
+    if WINDOW_LEVEL in replay:                  # [D-317] (H4)'s vector of every window
+        for i in range(n):
+            if not wres["has"][i]:
+                continue
+            u = wres["u"][i]
+            ji = float(wres["joint"][i])
+            _add_set(WINDOW_LEVEL, "row=%d" % int(win["rows"][i]), int(win_group[i]),
+                     int(win["cls"][i]), int(bool(used[i])), ji, ji, u, phys(u))
     for l in range(L):
         r = res[l]
         node_of = lv[l]["node"]
@@ -595,22 +623,7 @@ def run(look_path, ecfg_path, control_cls, log=print):
                 without[level_names[l]].append(label)
                 continue
             if level_names[l] in replay:
-                tt = LV.to_coord(u, bounds)
-                th37, pa37 = LV.vectors37(tt, names, ann)
-                set_rows.append(["%s:%s" % (level_names[l], label), level_names[l], label,
-                                 int(top[l][j]), cls, _is_control(cls), n_used,
-                                 int(h["replay_seeds"]), joint, jpw]
-                                + u.tolist() + v.tolist() + th37.tolist() + pa37.tolist())
-                if pooled_box:
-                    out_ax = [nm for k, nm in enumerate(names)
-                              if np.isfinite(ref_b[k, 0])
-                              and not (ref_b[k, 0] - LV.BOUND_ATOL <= tt[k]
-                                       <= ref_b[k, 1] + LV.BOUND_ATOL)]
-                    set_rows[-1].append(";".join(out_ax))
-                    if out_ax:
-                        outside_ref.append("%s:%s" % (level_names[l], label))
-                if not np.all((u > 0.0) & (u < 1.0)):
-                    outside.append("%s:%s" % (level_names[l], label))
+                _add_set(level_names[l], label, int(top[l][j]), cls, n_used, joint, jpw, u, v)
 
     n_contam = int(np.count_nonzero(win["contaminated"]))
     n_clean = n - n_contam
