@@ -9,11 +9,12 @@ waves.js is a plain script defining one global, `Waves`.  Another frame's genera
 
 Run as a script, it writes the demo frame Opening-Demo.dc.html: the three stages (the logo on the sharp waves, its
 points absorbed into the wave, the page over the blurred waves) on a stand-in front page, with the real logo (its
-data and player read from ../../viewer/gen3.py, unchanged) and a preview aid (palette, variant A / B, replay, a
+data read from ../../viewer/gen3.py, its player from opening.js, unchanged) and a preview aid (palette, variant A / B, replay, a
 scrubber over the sequence, motion).  The logo's data take minutes to compute: MAIN_LOGO_CACHE names a cache file
 (default: the front page's, /home/claude/work/frames_d232/main/logo_cache.json, when it exists).
 
 Run:  python3 gen_loading.py [outdir]        (default /home/claude/work/frames_d232/load2)
+      python3 gen_loading.py --app [webdir]  the application's files (block 97): sbitool/web/opening.js, shared/logo.json
 """
 import io
 import json
@@ -47,6 +48,26 @@ def waves_script():
     """waves.js with the palettes attached (Waves.palettes), ready to inline in a <script> or a component's code."""
     src = "\n".join(l for l in read(os.path.join(HERE, "waves.js")).splitlines() if not l.startswith("if (typeof module !== 'undefined')"))
     return src + "\nWaves.palettes = %s;\n" % json.dumps(palettes()["palettes"], separators=(",", ":"), sort_keys=True)
+
+
+def opening_script():
+    """opening.js (the global Opening), ready to inline after waves_script()."""
+    return "\n".join(l for l in read(os.path.join(HERE, "opening.js")).splitlines() if not l.startswith("if (typeof module !== 'undefined')")) + "\n"
+
+
+def logo_methods():
+    """The logo's player as class methods: the text of opening.js between its two marks, unchanged."""
+    src = read(os.path.join(HERE, "opening.js"))
+    a, b = "//<LOGO_METHODS>\n", "//</LOGO_METHODS>"
+    assert src.count(a) == 1 and src.count(b) == 1
+    return src[src.index(a) + len(a):src.index(b)]
+
+
+def app_files():
+    """The application's two built files (block 97): {name under sbitool/web: text}.  opening.js: waves.js with the four
+    palettes, then opening.js; shared/logo.json: the logo's data, as Main.dc.html inlines them."""
+    head = "/* BUILT by docs/tool/prototype/frames/loading/gen_loading.py --app from waves.js, ../shared/palettes.json and opening.js: do not edit. */\n"
+    return {"opening.js": head + waves_script() + opening_script(), "shared/logo.json": json.dumps(logo_parts()[0], separators=(",", ":")) + "\n"}
 
 
 def logo_parts():
@@ -221,6 +242,13 @@ button:focus-visible,input:focus-visible{outline:2px solid #1F5FBF;outline-offse
 
 
 def main():
+    if sys.argv[1:2] == ["--app"]:
+        web = sys.argv[2] if len(sys.argv) > 2 else os.path.normpath(os.path.join(HERE, "..", "..", "..", "..", "..", "sbitool", "web"))
+        for name, text in app_files().items():
+            with io.open(os.path.join(web, name), "w", encoding="ascii", newline="\n") as fh:
+                fh.write(text)
+            print(os.path.join(web, name), len(text))
+        return
     out = sys.argv[1] if len(sys.argv) > 1 else OUT
     os.makedirs(out, exist_ok=True)
     LOGO, METHODS = logo_parts()
