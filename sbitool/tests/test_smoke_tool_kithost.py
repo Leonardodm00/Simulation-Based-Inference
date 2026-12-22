@@ -1,0 +1,628 @@
+#!/usr/bin/env python3
+"""Smoke test of block 96: the kit as the shell of the application's pages
+(specs/SPEC.md block 96, checks T96*, and wave S's rulings).
+
+The pages are built from the frames' own files into temporary folders: no
+page of this block is committed (a layout has one when its page block writes
+its adapter, blocks 98 to 102). PROOF is an adapter for Processing written
+for this check only: it gives the frame's layout the server's records, as far
+as that layout can take them without an edit of its file (block 98).
+Every comparison is exact (arrays bit for bit); no tolerance is used.
+
+Checks
+    test_t96a_build        the five layouts built: links, no other host, no
+                           @illustrative text, the script compiled with a host;
+                           the frames' files read and not changed; --check fails
+                           on a changed kit file; two frames' generators give the
+                           same bytes before and after a build
+    test_t96b_node         host.test.mjs (T96c to T96h on a stand-in server) and
+                           figures.test.mjs; the kit's own check of the demo with
+                           and without a host
+    test_t96c_rows         the 73 rows of the configuration against the five
+                           layouts: declared, or listed by key; 95 for the PCA's
+                           variance refused through the server
+    test_t96e_record       a record of `rates` and arrays of the four wire dtypes
+                           through the three transports into records.js
+    test_t96j_browser      Processing end to end in headless Chrome over a real
+                           project with the Processing suite's raw recording
+                           (host_check.mjs): the shell's table, a run, a reload
+                           during it, Cancel, a refusal, the pictures of an export
+    test_t96k_port         the default port, twice, and when it is taken
+
+Run
+    PYTHONDONTWRITEBYTECODE=1 SBIX_CLONE=/path/to/Sbi-extractor SBITOOL_TEST_LOCK=/tmp/heavy.lock \\
+        python3 sbitool/tests/test_smoke_tool_kithost.py [check ...]
+        Prints a PASS / FAIL / ERROR / SKIP table, then the full message of
+        every failure. Exit 1 if any check failed or errored. Chrome and the
+        kit's check run under `flock $SBITOOL_TEST_LOCK` when it is set.
+    SBITOOL_FRAMES_BUILD=<dir>: the built frames' folder (their data).
+    SBITOOL_KITHOST_KEEP=<dir>: the browser's pictures and observations are kept there.
+
+Not run here: the five real pages (blocks 98 to 102), a recording or a model of
+real size, a browser other than Chrome.
+
+Pure ASCII, LF only.
+"""
+
+import hashlib
+import http.client
+import json
+import logging
+import os
+import re
+import shutil
+import signal
+import socket
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+import traceback
+import unittest
+import unittest.mock as mock
+
+_HERE = os.path.dirname(os.path.abspath(__file__))
+_REPO = os.path.abspath(os.path.join(_HERE, "..", ".."))
+if _REPO not in sys.path:
+    sys.path.insert(0, _REPO)
+
+import numpy as np  # noqa: E402
+
+from sbitool import results as R  # noqa: E402
+from sbitool import server as S  # noqa: E402
+from sbitool import toolconfig as T  # noqa: E402
+from sbitool.tests import test_smoke_tool_web as TW  # noqa: E402
+
+WEB = os.path.join(_REPO, "sbitool", "web")
+TESTS = os.path.join(WEB, "tests")
+FRAMES = os.path.join(_REPO, "docs", "tool", "prototype", "frames")
+KIT = os.path.join(FRAMES, "shared", "kit")
+BUILT = os.environ.get("SBITOOL_FRAMES_BUILD", "/home/claude/work/frames_d232")
+sys.path.insert(0, os.path.join(WEB, "pages", "src"))
+import build_pages as BP  # noqa: E402
+
+TOKEN = "t0ken-of-the-kit-host-test"
+SEED = 20261222
+WAIT_S = 60.0
+BROWSER_TIMEOUT_S = 900
+RAW = "batch1/rec_A"
+_TMP = []
+
+# Processing's records for its frame's layout, unedited. The layout draws much from its generated recording (recOf,
+# mfrOf, ...), kept in data.__memo under keys made of the recording's `seed`: here the seed is the recording's name and
+# the memo holds what the server gave, so that nothing generated is ever shown. The traces have no such door: the
+# recording is presented as spike trains (its detected spikes), and what is left to block 98 is in this block's report.
+PROOF = r"""
+var kitAdapt = (function () {
+  var IDS = { n: 'n', rate_hz: 'rate', isi_cv: 'cv', mean_isi_s: 'meanIsi', burst_rate_per_min: 'burstRate', burst_spike_fraction: 'burstFrac', burst_count: 'burstCount' };
+  var STATS = ['n', 'rate_hz', 'isi_cv', 'mean_isi_s', 'burst_rate_per_min', 'burst_spike_fraction', 'burst_count'], STATUS = ['ok', 'hand', 'below', 'above'];
+  function num(v) { return v === v ? v : null; }                     // NaN: not defined for this electrode
+  function rec(data, subj, r) {                                       // the recording as the layout's generator would give it
+    var def = data.recordings.filter(function (q) { return q.id === subj; })[0], M = data.__memo;
+    Object.keys(M).forEach(function (k) { if (k.indexOf(def.seed) >= 0) delete M[k]; });
+    def.T = r.T_rec; r.seed = def.seed; M['rec:' + def.seed + ':' + def.T] = r; }
+  var empty = function (T) { return { fs: 1, n_samples: T, T_rec: T, spikes: {}, coords: {}, ids: [], P: 1 }; };
+  return { engine: 'processing', layout: 'processing',
+    subject: function (c) { return { subject: c.subj, node: null }; },
+    extra: [['processing', 'metadata', function (c) { return { subject: c.subject }; }]],
+    data: function (project, extra, c) {
+      var m = extra[0], had = c.data.recordings || [], data = { __memo: c.data.__memo || {}, fs: 1, grid_width: 1, index_base: 0, pitch_um: null, bank: { label: 'none', path: '', sidecar: {} }, meta: {},
+        recordings: c.recordings.map(function (r, k) { return { id: r.subject, label: r.subject, kind: 'trains', T: 1, seed: r.subject, k: k }; }),
+        subjects: c.recordings.map(function (r) { return { id: r.subject, name: r.name, batch: r.label }; }) };
+      data.recordings = data.recordings.map(function (d) { var h = had.filter(function (q) { return q.id === d.id; })[0]; return h || d; });      // the layout keeps the memo it found first
+      data.recordings.forEach(function (d) { var r = data.__memo['rec:' + d.seed + ':' + d.T]; if (r && r.ids.length) return; rec(data, d.id, empty(d.id === c.subj && m ? m.recording.duration_s : r ? r.T_rec : 1)); });
+      if (m) data.meta[c.subj] = [{ head: true, k: 'Recording' }].concat(Object.keys(m.recording).map(function (k) { return { k: k, v: String(m.recording[k]) }; }));
+      return data; },
+    arrays: { det: ['samples'], win: function (panels) { return panels.indexOf('trace') >= 0 ? ['traces', 'sub_members'] : ['sub_members']; }, rates: ['n', 'rate_hz', 'isi_cv', 'mean_isi_s'],
+      bursts: ['burst_times', 'burst_rate_per_min', 'burst_spike_fraction', 'burst_counts'], stats: ['values'], hist: [] },
+    result: function (step, record, a, results, c) { var s = record.summary, out, i = 0;
+      if (step === 'filt') return { rec: s.rec, band: s.band, given: s.given };
+      if (step === 'ref') return { rec: s.rec, ref: s.operator, given: s.given };
+      if (step === 'det') { var r = { fs: s.fs_hz, n_samples: s.n_samples, T_rec: s.T_rec_s, spikes: {}, coords: s.grid ? s.grid.cell : {}, ids: Array.from(a.electrodes), P: s.grid ? Math.max(s.grid.rows, s.grid.cols) : 1 };
+        r.ids.forEach(function (e, k) { r.spikes[e] = Array.from(a.samples.subarray(i, i + a.counts[k])); i += a.counts[k]; }); rec(c.data, c.subj, r);
+        return { rec: s.rec, given: s.given, thr: record.params['processing.extraction.detection.detect_threshold'], sweep: record.params['processing.extraction.detection.exclude_sweep_ms'], sweepSamples: s.sweep_samples }; }
+      if (step === 'win') { out = { rec: s.rec, status: {}, err: null, none: s.n_none, K: s.K, dt: s.dt_s, W: s.W, starts: Array.from(a.window_start), subs: [], traces: [] }; var rate = {};
+        Array.from(a.electrodes).forEach(function (e, k) { out.status[e] = STATUS[a.status[k]]; rate[e] = a.rate_hz[k]; });
+        for (i = 0; i < s.C; i++) { var m = Array.from(a.sub_members.subarray(i * a.sub_members.shape[1], (i + 1) * a.sub_members.shape[1])); out.subs.push({ center: a.sub_center[i], members: m, mean_mfr: m.reduce(function (t, e) { return t + rate[e]; }, 0) / m.length });
+          if (a.traces) out.traces.push(a.traces.subarray(i * s.K, (i + 1) * s.K)); }
+        return out; }
+      if (step === 'rates') { out = { rec: s.rec, per: {} }; Array.from(a.electrodes).forEach(function (e, k) { out.per[e] = { n: num(a.n[k]), rate: num(a.rate_hz[k]), cv: num(a.isi_cv[k]), meanIsi: num(a.mean_isi_s[k]) }; }); return out; }
+      if (step === 'bursts') { out = { rec: s.rec, per: {}, stats: {}, total: s.total }; Array.from(a.electrodes).forEach(function (e, k) { out.per[e] = [];
+          for (var j = 0; j < a.burst_counts[k]; j++, i++) out.per[e].push([a.burst_times[2 * i], a.burst_times[2 * i + 1]]);
+          out.stats[e] = { burstRate: num(a.burst_rate_per_min[k]), burstFrac: num(a.burst_spike_fraction[k]), burstCount: a.burst_counts[k] }; }); return out; }
+      if (step === 'stats') { out = { rec: s.rec, per: {}, other: null, otherName: null }; var n = a.ok_electrodes.length;
+        STATS.forEach(function (q, j) { var pts = []; for (var k = 0; k < n; k++) { var v = a.values[j * n + k]; if (v === v) pts.push({ e: a.ok_electrodes[k], v: v }); } out.per[IDS[q]] = { label: s.rec, n: pts.length, pts: pts, box: s.box[q] }; }); return out; }
+      out = { rec: s.rec, per: {}, rule: s.rule }; STATS.forEach(function (q) { var p = s.per[q]; out.per[IDS[q]] = p && a['counts_' + q] ? { counts: Array.from(a['counts_' + q]), edges: Array.from(a['edges_' + q]), n: p.n, w: p.w, med: p.med, kde: a['kde_x_' + q] ? { x: Array.from(a['kde_x_' + q]), y: Array.from(a['kde_y_' + q]), h: p.kde_h } : null } : { n: 0 }; });
+      return out; } };
+})();
+"""
+
+
+def _tmpdir(tag):
+    d = tempfile.mkdtemp(prefix="sbitool_%s_" % tag)
+    _TMP.append(d)
+    return d
+
+
+def _need_node():
+    if not shutil.which("node"):
+        raise unittest.SkipTest("node is not installed")
+
+
+def _node(args, timeout=600, heavy=False):
+    cmd = [shutil.which("node")] + args
+    return subprocess.run(TW._heavy(cmd) if heavy else cmd, capture_output=True, text=True,
+                          timeout=timeout, cwd=_REPO)
+
+
+def _digests(folder):
+    out = {}
+    for base, dirs, files in os.walk(folder):
+        dirs[:] = [d for d in dirs if d != "__pycache__"]
+        for f in files:
+            p = os.path.join(base, f)
+            with open(p, "rb") as fh:
+                out[os.path.relpath(p, folder)] = hashlib.sha256(fh.read()).hexdigest()
+    return out
+
+
+def _generate(layout, script, inputs, page):
+    """The bytes of a frame by its own generator, its data copied from BUILT."""
+    out = _tmpdir("frame")
+    for rel in inputs:
+        os.makedirs(os.path.dirname(os.path.join(out, rel)), exist_ok=True)
+        shutil.copy(os.path.join(BUILT, layout, rel), os.path.join(out, rel))
+    r = subprocess.run([sys.executable, os.path.join(FRAMES, script), out], capture_output=True,
+                       text=True, env=dict(os.environ, PYTHONDONTWRITEBYTECODE="1"))
+    assert r.returncode == 0, r.stderr[-2000:]
+    with open(os.path.join(out, page), "rb") as f:
+        return f.read()
+
+
+# ------------------------------------------------------------------ T96a
+def test_t96a_build():
+    before = _digests(FRAMES)
+    two = [("proc", "processing/gen_proc.py", ["data/proc_data.json"], "Processing.dc.html"),
+           ("dyn", "dynamics/gen_dyn.py", ["data/dyn_data.json"], "Dynamics.dc.html")]
+    have = [t for t in two if all(os.path.isfile(os.path.join(BUILT, t[0], x)) for x in t[2])]
+    frames = [_generate(*t) for t in have]
+    d, pages = _tmpdir("pages"), {}
+    for k in BP.LAYOUTS:
+        t = pages[k] = BP.build(k)
+        assert t == BP.build(k), "%s: two builds differ" % k
+        assert ".dc.html" not in t and "@illustrative" not in t and "googleapis" not in t, k
+        assert t.count('href="#/"') == 1 and "KIT_HOST.layout(kitLayout0(kit), kit)" in t, k
+        for name in ("KIT_DATA", "KIT_PROJECT"):
+            assert re.findall(r"^var %s = (.*)$" % name, t, re.M) == [
+                "KIT_HOST.%s;" % name[4:].lower()], (k, name)
+        others = {u for u in re.findall(r"https?://([^\s\"'<>)/]+)", t)} - {"www.w3.org", "doi.org"}
+        assert not others, (k, others)      # a namespace, and the literature's links
+        for f in BP.LAYOUTS[k].files:       # the layout's own code is in the page as it is in the frame
+            with open(os.path.join(FRAMES, f), encoding="utf8") as fh:
+                src = BP.kit_build.strip_module(BP.strip(fh.read(), f))
+            for name, to in BP.routes().items():
+                src = src.replace(name, to)
+            assert src in t, (k, f)
+        with open(os.path.join(d, k + ".html"), "w", encoding="utf8") as fh:
+            fh.write(t)
+    names = json.load(open(os.path.join(FRAMES, "shared", "names.json")))
+    assert all('"file":"#/%s"' % e["id"] in pages["processing"] for e in names["layouts"])
+    if shutil.which("node"):                # the scripts compile with the host's name in their scope, and need it
+        r = _node(["--input-type=module", "-e", """
+import { readFileSync } from 'node:fs'; import { parsePage } from '%s/runtime.js';
+for (const k of process.argv.slice(1)) { const s = parsePage(readFileSync('%s/' + k + '.html', 'utf8')).script;
+  let told = 0; const H = { data: {}, project: {}, colors: function (K) { told += Object.keys(K.palettes).length; } };
+  const C = new Function('DCLogic', 'KIT_HOST', s + '\\nreturn Component;')(class {}, H);
+  let bare = null; try { new Function('DCLogic', s)(class {}); } catch (e) { bare = e.name; }
+  console.log(k, typeof C, told, bare); }""" % (WEB, d)] + list(BP.LAYOUTS))
+        assert r.returncode == 0, r.stderr[-2000:]
+        assert r.stdout.split("\n")[:-1] == ["%s function 4 ReferenceError" % k for k in BP.LAYOUTS]
+    # an illustrative part goes, an unpaired mark is refused
+    cut = "a\n  // @illustrative the generator\n  x();\n  // @end\nb\n"
+    assert BP.strip(cut, "f") == "a\nb\n"
+    for bad in ("// @illustrative\nx\n", "x\n// @end\n"):
+        try:
+            BP.strip(bad, "f")
+        except AssertionError:
+            continue
+        raise AssertionError("accepted %r" % bad)
+    # --check: equal after a build; a kit file that moved fails it
+    src, out = os.path.join(d, "src", "processing"), os.path.join(d, "out")
+    os.makedirs(src)
+    os.makedirs(out)
+    with open(os.path.join(src, "adapt.js"), "w") as fh:
+        fh.write(PROOF)
+    real = BP.kit_build.read
+    with mock.patch.object(BP, "HERE", os.path.dirname(src)), mock.patch.object(BP, "PAGES", out), \
+            mock.patch("builtins.print"):
+        assert BP.ready() == ["processing"]
+        assert BP.main(["--check"]) == 1 and BP.main([]) == 0 and BP.main(["--check"]) == 0
+        with mock.patch.object(BP.kit_build, "read", lambda p: real(p) + (
+                "\n" if p.endswith("kit_core.js") else "")):
+            assert BP.main(["--check"]) == 1
+        with mock.patch.object(BP.kit_build, "kit_commit", lambda: "another"):
+            assert BP.main(["--check"]) == 1
+        with mock.patch("sys.stderr"):
+            assert BP.main(["dynamics"]) == 2 and BP.main(["nothing"]) == 2
+    assert BP.main(["--check"]) == 0        # the committed pages, as many as there are
+    assert _digests(FRAMES) == before, "a build changed the frames' files"
+    again = [_generate(*t) for t in have]
+    assert frames == again, "a build changed what a frame's generator gives"
+    print("[T96a] 5 pages of %s bytes; %d frames' files unchanged; generators run before and after, "
+          "byte for byte: %s" % ([len(p) for p in pages.values()], len(before),
+                                 ", ".join(t[3] for t in have) or "none (no data under %s)" % BUILT))
+
+
+# ------------------------------------------------------------------ T96b
+def _lines(r, what):
+    good = [ln for ln in r.stdout.splitlines() if ln.startswith("PASS ")]
+    bad = [ln for ln in r.stdout.splitlines() if ln.startswith("FAIL ")]
+    assert r.returncode == 0 and good and not bad, "%s: exit %d\n%s\n%s" % (
+        what, r.returncode, "\n".join(bad or r.stdout.splitlines()[-20:]), r.stderr[-3000:])
+    for ln in good:
+        print("    " + ln)
+    return len(good)
+
+
+def test_t96b_node():
+    _need_node()
+    n = {f: _lines(_node([os.path.join(TESTS, f)]), f) for f in ("host.test.mjs", "figures.test.mjs")}
+    data = os.path.join(BUILT, "kit", "data", "demo_data.json")
+    if not os.path.isfile(data):
+        print("[T96b] %s; the kit's demo NOT checked: no %s" % (n, data))
+        return
+    out = _tmpdir("demo")
+    os.makedirs(os.path.join(out, "data"))
+    shutil.copy(data, os.path.join(out, "data"))
+    subprocess.run([sys.executable, os.path.join(KIT, "demo", "gen_demo.py"), out], check=True,
+                   stdout=subprocess.DEVNULL, env=dict(os.environ, PYTHONDONTWRITEBYTECODE="1"))
+    r = _node([os.path.join(KIT, "demo", "demo_check.js"), os.path.join(out, "KitDemo.dc.html")],
+              heavy=True)
+    assert r.returncode == 0 and re.search(r"ALL PASS (\d+) of \1 checks", r.stdout), r.stdout[-2000:]
+    print("[T96b] %s; the kit's demo: %s" % (n, r.stdout.strip().splitlines()[-1]))
+
+
+# ------------------------------------------------------------------ T96c
+def _app(tag, web_root=None):
+    from sbitool.tests import test_smoke_tool_server_project as TS
+    prj = TS._project(tag)
+    return TS, prj, TS._open(prj)
+
+
+def test_t96c_rows():
+    _need_node()
+    page = {"processing": "proc/Processing.dc.html", "dynamics": "dyn/Dynamics.dc.html",
+            "diagnostics": "diag/Diagnostics.dc.html", "inference": "post/Posteriors.dc.html",
+            "embeddings": "emb/Embeddings.dc.html"}
+    missing = [p for p in page.values() if not os.path.isfile(os.path.join(BUILT, p))]
+    if missing:
+        raise unittest.SkipTest("the built frames are not under %s: %s" % (BUILT, missing))
+    r = _node([os.path.join(_HERE, "frames_params.js"), BUILT], heavy=True)
+    assert r.returncode == 0, r.stderr[-2000:]
+    got, declared, listed = json.loads(r.stdout), [], []
+    text = json.dumps(got)
+    for sec in T.SECTIONS:
+        for q in T.params_for_kit(sec):
+            (listed if q["id"] == q["key"] else declared).append(q["key"])
+            assert ('"%s"' % q["key"] in text) == (q["id"] != q["key"]), q["key"]
+    assert len(declared) == 64 and len(listed) == 9 and len(T.KEYS) == 73, (len(declared), listed)
+    TS, prj, c = _app("t96c")
+    b = c.call("config", "set_value", 400, key="dynamics.pca.variance_fraction", value=95)
+    assert b["problem"]["key"] == "dynamics.pca.variance_fraction" and T.stored(prj) == {}, b
+    print("[T96c] 73 rows: 64 declared by a frame, 9 listed by key (%s)"
+          % ", ".join(k.split(".", 1)[1] for k in listed))
+
+
+# ------------------------------------------------------------------ T96e
+def test_t96e_record():
+    """records.js against the server's three forms, over a real socket."""
+    _need_node()
+    from sbitool.tests import test_smoke_tool_server_project as TS
+    prj, rng = TS._project("t96e"), np.random.default_rng(SEED)
+    x = rng.standard_normal((40, 300))
+    x[3, 7], x[0, 0] = np.nan, np.nan
+    arrays = {"x": x, "small": np.array([1.5, np.nan, -2.0]), "f4": rng.standard_normal((3, 50)).astype(np.float32),
+              "i8": np.arange(130, dtype=np.int64) * 2 ** 44, "b1": rng.random((10, 20)) < 0.5,
+              "tiny": np.array([[1, 2], [3, 4]], dtype=np.int64)}
+    TS._write(prj, "dynamics", TS.SUBJ, "rates", arrays=arrays, summary={"n": 1})
+    c = TS._open(prj, cls=TS.Socket)
+    how = c.call("dynamics", "read", subject=TS.SUBJ, step="rates")["arrays"]
+    forms = {k: "list" if isinstance(v, list) else "ref" if "__array_ref__" in v else "b64"
+             for k, v in how.items()}
+    assert forms == {"x": "ref", "small": "list", "f4": "b64", "i8": "b64", "b1": "b64",
+                     "tiny": "list"}, forms
+    try:
+        r = _node(["--input-type=module", "-e", """
+globalThis.sessionStorage = { getItem: function () { return '%s'; } };
+const real = fetch; let asked = 0; globalThis.fetch = function (p, o) { if (p.indexOf('/api/array') === 0) asked++; return real('http://127.0.0.1:%d' + p, o); };
+const api = await import('%s/api.js'), R = await import('%s/host/records.js');
+const cache = new R.ArrayCache(api), o = { api: api, cache: cache, engine: 'dynamics', layout: 'dynamics', subject: '%s', step: 'rates' };
+const none = await R.readRecord(Object.assign({ names: null }, o)), all = await R.readRecord(Object.assign({ names: ['x'] }, o));
+await R.readRecord(Object.assign({ names: 'all' }, o));
+const out = { waiting: Object.keys(none.waiting), without: Object.keys(none.arrays).sort(), asked: asked, kept: cache.bytes, a: {} };
+Object.keys(all.arrays).forEach(function (n) { const a = all.arrays[n]; out.a[n] = [a.constructor.name, a.shape, Buffer.from(a.buffer, a.byteOffset, a.byteLength).toString('hex')]; });
+const row = R.rows(all.arrays.x)[2], col = R.cols(all.arrays.x)[5];
+out.view = [row.buffer === all.arrays.x.buffer, row.length, row[5] === col[2], col.length];
+console.log(JSON.stringify(out));""" % (TS.TOKEN, c.port, WEB, WEB, TS.SUBJ)])
+    finally:
+        c.close()
+    assert r.returncode == 0, r.stderr[-3000:]
+    got = json.loads(r.stdout)
+    assert got["waiting"] == ["x"] and "x" not in got["without"] and len(got["without"]) == 5, got["waiting"]
+    assert got["asked"] == 1 and got["kept"] == x.nbytes, (got["asked"], got["kept"])
+    assert got["view"] == [True, 300, True, 40]
+    cls = {"x": ("Float64Array", "<f8"), "small": ("Float64Array", "<f8"), "f4": ("Float32Array", "<f4"),
+           "i8": ("Float64Array", "<f8"), "b1": ("Uint8Array", "|u1"), "tiny": ("Float64Array", "<f8")}
+    for n, a in arrays.items():
+        kind, shape, hexed = got["a"][n]
+        assert kind == cls[n][0] and shape == list(a.shape), (n, kind, shape)
+        assert np.array_equal(np.frombuffer(bytes.fromhex(hexed), dtype=cls[n][1]),
+                              a.astype(cls[n][1]).ravel(), equal_nan=a.dtype.kind == "f"), n
+        if n in ("x", "f4", "b1"):
+            assert hexed == a.astype(cls[n][1]).tobytes().hex(), n
+    print("[T96e] %s; the reference asked for once and kept; rows are views" % forms)
+
+
+# ------------------------------------------------------------------ T96j
+def _site(adapt):
+    """A copy of the web folder with the page of Processing built from its frame's files."""
+    root = os.path.join(_tmpdir("site"), "web")
+    shutil.copytree(WEB, root, ignore=shutil.ignore_patterns("__pycache__", "tests"))
+    with open(os.path.join(root, "pages", "processing.dc.html"), "w", encoding="utf8") as f:
+        f.write(BP.build("processing", adapt))
+    return root
+
+
+def _drive(root, detections=2):
+    """host_check.mjs over a real server; (what it saw, the project's folder)."""
+    from sbitool import workbench as WB
+    from sbitool.tests import test_smoke_tool_processing as TP
+    logging.getLogger("werkzeug").setLevel(logging.ERROR)
+    keep = os.environ.get("SBITOOL_KITHOST_KEEP")
+    work, top = _tmpdir("kithost"), _tmpdir("projects")
+    shots = keep or os.path.join(work, "shots")
+    for d in (shots, os.path.join(work, "profile"), os.path.join(work, "hold")):
+        os.makedirs(d, exist_ok=True)
+    out, n, real = os.path.join(shots, "observed.json"), [0], WB.Workbench.detect
+
+    def held(*a, **k):
+        n[0] += 1
+        if n[0] <= detections:
+            i, end = n[0], time.time() + WAIT_S
+            with open(os.path.join(work, "hold", "inside-%d" % i), "w"):
+                pass
+            while not os.path.exists(os.path.join(work, "hold", "go-%d" % i)):
+                assert time.time() < end, "the driver never let detection %d end" % i
+                time.sleep(0.02)
+        return real(*a, **k)
+    app = S.create_app({}, TOKEN, web_root=root)
+    server, base = S.serve(app, "127.0.0.1", 0)
+    t = threading.Thread(target=server.serve_forever)
+    t.start()
+    audit = os.path.join(_REPO, "docs", "tool", "prototype", "render", "audit.js")
+    cfg = {"base": base, "token": TOKEN, "outdir": shots, "out": out, "chrome": TW._chrome(),
+           "userDataDir": os.path.join(work, "profile"), "puppeteerDir": TW._puppeteer_dir(),
+           "top": top, "recordings": TP._data(), "sourceOptions": TP.RAW_OPT,
+           "settings": TP.SETTINGS, "hold": os.path.join(work, "hold"),
+           "audit": audit if os.path.isfile(audit) else None}
+    path = os.path.join(work, "config.json")
+    with open(path, "w") as f:
+        json.dump(cfg, f)
+    try:
+        with mock.patch.object(WB.Workbench, "detect", held), mock.patch.object(S, "B64_MAX", 1000):
+            r = subprocess.run(TW._heavy([shutil.which("node"),
+                                          os.path.join(TESTS, "host_check.mjs"), path]),
+                               capture_output=True, text=True, timeout=BROWSER_TIMEOUT_S)
+    finally:
+        for i in range(1, detections + 1):
+            open(os.path.join(work, "hold", "go-%d" % i), "w").close()
+        app.extensions["sbitool"].desk.stop()
+        server.shutdown()
+        server.server_close()
+        t.join(30)
+    assert os.path.exists(out), "the driver wrote nothing: %s" % r.stderr[-3000:]
+    with open(out) as f:
+        obs = json.load(f)
+    assert r.returncode == 0 and "error" not in obs, "%s\nconsole: %s\n%s" % (
+        obs.get("error"), obs["console"][-8:], obs.get("appErrors"))
+    left = TW._leftovers(os.path.join(work, "profile"))
+    assert not left, left
+    return obs, os.path.join(top, "prj"), base
+
+
+def test_t96j_browser():
+    _need_node()
+    if not TW._chrome():
+        raise unittest.SkipTest("no Chrome or Chromium found (set SBITOOL_CHROME)")
+    if not TW._puppeteer_dir():
+        raise unittest.SkipTest("puppeteer-core not found (SBITOOL_WEB_NODE_MODULES)")
+    from sbitool.tests import test_smoke_tool_processing as TP
+    TP._need(True)
+    from sbitool import project as P
+    obs, folder, base = _drive(_site(PROOF))
+    s, prj = obs["steps"], P.open(folder)
+    # the shell: no project, a project made, a layout without a recording or without a page
+    assert s["front"]["hash"] == "#/" and s["front"]["at"] == "No project is open" \
+        and s["front"]["links"] == 0 and s["front"]["refused"], s["front"]
+    names = json.load(open(os.path.join(WEB, "shared", "names.json")))["layouts"]
+    assert s["created"] == {"title": "prj", "at": folder, "links": ["#/" + e["id"] for e in names]}
+    assert s["noRecording"] == "No recording: this project lists no recording"
+    assert s["later"] == "This layout comes with a later block"
+    # the page's state is the server's
+    o = s["opened"]
+    assert o["subjects"] == [{"id": "batch1/" + n, "name": n, "batch": "batch1"} for n in
+                             ("rec_A", "rec_B")] and not o["bar"], o["subjects"]
+    assert o["values"]["processing.extraction.n_subsets"] == 2 == o["params"]["n_subsets"]
+    assert o["params"]["mfr_max_hz"] == 0 and o["n_subsets"]["range"] == [1, 16], o["n_subsets"]
+    assert [k.rsplit(".", 1)[-1] for k in o["listed"]] == ["filter_order", "by"]
+    assert o["errors"] == [], o["errors"]
+    assert "#/" in o["links"] and not [x for x in o["links"] if ".html" in x], o["links"]
+    # a parameter goes through set_value; a refused one is back in its row with the server's line
+    assert s["stored"]["processing.extraction.detection.detect_threshold"] == 6
+    assert "processing.bursts.max_begin_isi_s" not in s["stored"]
+    assert s["refused"]["value"] == "0.17" and s["refused"]["err"] and s["refused"]["focus"], s["refused"]
+    # the run, seen again after a reload
+    assert (s["running"]["steps"]["filt"], s["running"]["steps"]["det"]) == ("done", None)
+    assert s["running"]["run"] == 3, s["running"]
+    q = s["reloaded"]
+    assert q["states"]["ref"] == "done" and q["runDisabled"] is True, q
+    assert q["notice"].startswith("A run is in progress: Processing, Detection"), q["notice"]
+    assert ["A run is in progress", "Processing, Detection", "refuse"] in q["problems"], q["problems"]
+    assert s["found"]["det"] == "done"
+    # the engine's refusal as the kit's Problem
+    p = [x for x in s["problem"]["list"] if x["severity"] == "refuse"]
+    assert s["problem"]["runDisabled"] is True and len(p) == 1 and p[0]["cause"] == "n_subsets" \
+        and p[0]["name"] in s["problem"]["text"] and p[0]["line"] in s["problem"]["text"], s["problem"]
+    # the arrays on the page are the records'
+    assert set(s["done"].values()) == {"done"} and len(s["done"]) == 8, s["done"]
+    win, rates = R.read(prj, "processing", RAW, "win"), R.read(prj, "processing", RAW, "rates")
+    a = s["arrays"]
+    assert a["traces"] == [x.astype("<f4").tobytes().hex() for x in win["arrays"]["traces"]]
+    for i, e in enumerate(rates["arrays"]["electrodes"]):
+        w = rates["arrays"]["isi_cv"][i]
+        assert a["rate"][str(e)]["rate"] == rates["arrays"]["rate_hz"][i]
+        assert a["rate"][str(e)]["cv"] == (None if np.isnan(w) else w)
+    bu = R.read(prj, "processing", RAW, "bursts")["arrays"]
+    assert [q for e in bu["electrodes"] for q in a["bursts"][str(e)]] == bu["burst_times"].tolist()
+    assert a["edges"] == R.read(prj, "processing", RAW, "hist")["arrays"]["edges_rate_hz"].tolist()
+    assert a["cached"] > 0
+    # Cancel: the server's line, nothing recorded
+    assert "SpikeInterface's detection is one call" in s["cancelled"]["line"], s["cancelled"]
+    assert s["cancelled"]["det"] is None and s["cancelled"]["after"]["det"] == "stale"
+    # kept between pages and with the project
+    assert s["kept"]["settings"]["explanations"] is True and s["kept"]["view"] == "activity", s["kept"]
+    assert s["kept"]["states"]["a"] == 0 and s["kept"]["states"]["b"] == 4, s["kept"]
+    # the export's pictures are the bytes the export stored
+    x = s["export"]
+    assert x["state"] == "done" and x["r"]["missing"] == [] and x["problems"] == [], x
+    assert set(x["panels"]) == {"processing"} and x["r"]["sent"] == len(x["figures"]) == len(x["sent"])
+    stored = {f: hashlib.sha256(open(f, "rb").read()).hexdigest() for f in x["files"]
+              if f.endswith(".png")}
+    if os.environ.get("SBITOOL_KITHOST_KEEP"):
+        for f in stored:
+            shutil.copy(f, os.path.join(os.environ["SBITOOL_KITHOST_KEEP"], "export_" + os.path.basename(f)))
+    # rec_B has no result: no figure of it is asked for
+    assert sorted(stored.values()) == sorted(v["sha"] for v in x["sent"].values()), stored
+    for name, v in x["sent"].items():
+        assert v["w"] == 1920 and v["h"] >= 1200 and v["colours"] > 20 and v["clear"] == 0, (name, v)
+        for k, dg in v["drawn"].items():
+            assert dg == R.digest(prj, "processing", RAW, k.split(":")[1]), (name, k)
+    assert x["told"] == list(range(len(x["figures"]) + 1))
+    # a picture is the page's own drawing, pixel for pixel, its legend under it
+    d = s["sameDrawing"]
+    assert d["picture"]["w"] == d["page"][0] and d["picture"]["h"] == d["page"][1] and \
+        d["bytes"] > 0 and d["differ"] == 0 and d["legend"] == ["8 analysed"], d
+    # palettes, sizes
+    assert ["pal-" + n["name"].split("_")[1] == n["html"] for n in s["looks"]] == [True] * 6, s["looks"]
+    high = [(n["name"], f) for n in s["looks"] for f in n["findings"] or [] if f["severity"] == "high"]
+    # the server away; another project; a wrong key
+    assert s["offline"]["notice"] == "The server does not answer" and s["offline"]["drawn"] \
+        and "The server does not answer" in s["offline"]["problems"], s["offline"]
+    assert s["other"] == {"line": "Another project was opened in another tab", "act": "Show it",
+                          "recent": ["prj"]}, s["other"]
+    assert "open the address printed in the terminal" in s["key"], s["key"]
+    # no other host, no error of the page
+    away = {q["url"] for q in obs["requests"] if not q["url"].startswith((base, "data:", "blob:"))}
+    assert not away, away
+    calls = [q for q in obs["requests"] if "/api/call/" in q["url"]]
+    assert calls and all(q["epoch"] for q in calls)
+    bad = [m for m in obs["console"] if m["type"] in ("error", "pageerror")
+           and not re.search(r"Failed to load resource", m["text"])]
+    assert not bad, bad[:5]
+    assert not [e for e in obs["appErrors"] or []], obs["appErrors"]
+    print("[T96j] %d pictures of the page; %d figures exported; audit: %d findings, high: %s" % (
+        len(obs["shots"]), len(stored), sum(len(n["findings"] or []) for n in s["looks"]), high))
+
+
+# ------------------------------------------------------------------ T96k
+def _view(*args):
+    p = subprocess.Popen([sys.executable, "-m", "sbitool", "view", "--no-browser"] + list(args),
+                         cwd=_REPO, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+                         env=dict(os.environ, PYTHONDONTWRITEBYTECODE="1"))
+    line = p.stdout.readline()
+    m = re.fullmatch(r"sbitool view: http://127\.0\.0\.1:(\d+)/\?token=(\S+)\n", line)
+    assert m, (line, p.stderr.read() if p.poll() is not None else "")
+    return p, int(m.group(1)), m.group(2)
+
+
+def _end(p):
+    p.send_signal(signal.SIGINT)
+    try:
+        said = p.communicate(timeout=30)[1]         # without the lines of the requests answered
+        return "".join(ln for ln in said.splitlines(True) if ln.startswith("sbitool"))
+    finally:
+        if p.poll() is None:
+            p.kill()
+
+
+def test_t96k_port():
+    with socket.socket() as s:              # a port of this machine's, free now, in the default's place
+        s.bind(("127.0.0.1", 0))
+        port = s.getsockname()[1]
+    with mock.patch.object(S, "DEFAULT_PORT", port), socket.socket() as s:
+        assert S._choose_port() == port
+        s.bind(("127.0.0.1", port))
+        s.listen(1)
+        assert S._choose_port() not in (0, port)
+    assert S.DEFAULT_PORT == 8765
+    if not S._port_is_free(8765):
+        raise unittest.SkipTest("port 8765 is taken on this machine: only the choice was checked")
+    for _i in range(2):
+        p, got, token = _view()
+        h = http.client.HTTPConnection("127.0.0.1", got, timeout=30)
+        h.request("GET", "/api/project", headers={"X-Sbitool-Token": token})
+        assert h.getresponse().status == 200
+        h.close()
+        said = _end(p)
+        assert got == 8765 and said == "", (got, said)
+    p, got, _t = _view()
+    q, other, _t = _view()
+    z, free, _t = _view("--port", "0")
+    try:
+        assert got == 8765 and other == 8766 and free not in (8765, 8766), (got, other, free)
+    finally:
+        said = [_end(x) for x in (p, q, z)]
+    assert said == ["", "sbitool view: port 8765 is taken; the browser's saved choices are those of "
+                    "port 8766\n", ""], said
+    print("[T96k] 8765 at two starts; taken: 8766, said; --port 0: %d, nothing said" % free)
+
+
+CHECKS = [(k, v) for k, v in list(globals().items()) if k.startswith("test_t96")]
+
+
+def main():
+    rows, bad, t0, only = [], 0, time.time(), set(sys.argv[1:])
+    try:
+        for name, fn in CHECKS:
+            if only and name not in only:
+                continue
+            t1 = time.time()
+            try:
+                fn()
+                rows.append((name, "PASS", "", time.time() - t1))
+            except unittest.SkipTest as exc:
+                rows.append((name, "SKIP", str(exc), time.time() - t1))
+            except AssertionError:
+                bad += 1
+                rows.append((name, "FAIL", traceback.format_exc()[-4000:], time.time() - t1))
+            except Exception:
+                bad += 1
+                rows.append((name, "ERROR", traceback.format_exc()[-4000:], time.time() - t1))
+    finally:
+        for d in _TMP:
+            shutil.rmtree(d, ignore_errors=True)
+    print("| check | result | seconds |")
+    print("|---|---|---|")
+    for name, res, msg, dt in rows:
+        print("| %s | %s | %.1f |" % (name, res, dt))
+    for name, res, msg, dt in rows:
+        if msg:
+            print("\n== %s: %s\n%s" % (name, res, msg))
+    print("\n%d of %d checks pass in %.0f s" % (sum(1 for r in rows if r[1] == "PASS"), len(rows),
+                                               time.time() - t0))
+    return 1 if bad else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

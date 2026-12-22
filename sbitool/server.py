@@ -47,10 +47,12 @@ import json
 import math
 import os
 import secrets
+import socket
 import sys
 import threading
 import time
 import traceback
+import urllib.parse
 import zipfile
 
 import numpy as np
@@ -67,6 +69,8 @@ KEEP_JOBS = 32
 SERVED_MAX = 256
 BODY_MAX = 16 * 1024 * 1024     # bytes of a JSON body
 PNG_MAX = 64 * 1024 * 1024      # bytes of one uploaded figure
+DEFAULT_PORT = 8765             # `view` without --port: a browser keeps its saved choices per port
+PORT_TRIES = 20                 # when it is taken: the next free one of these, then any
 STOP_WAIT_S = 5                 # at an interrupt, the wait for the active run to stop [s]
 
 # block 50's engines, never on one server with a project
@@ -1134,6 +1138,26 @@ def serve(app, host="127.0.0.1", port=0):
     return server, "http://%s:%d" % (host, server.server_port)
 
 
+def _port_is_free(port, host="127.0.0.1"):
+    """Whether `port` can be bound now. Asked before `serve`, because Werkzeug ends the process
+    when its own bind finds the port taken."""
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+        s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)     # as Werkzeug's server binds
+        try:
+            s.bind((host, port))
+        except OSError:
+            return False
+    return True
+
+
+def _choose_port():
+    """DEFAULT_PORT, or when it is taken the next free one of PORT_TRIES, else 0 (any)."""
+    for port in range(DEFAULT_PORT, DEFAULT_PORT + PORT_TRIES + 1):
+        if _port_is_free(port):
+            return port
+    return 0
+
+
 class _ArgsError(Exception):
     pass
 
@@ -1160,7 +1184,9 @@ def _parser():
                    help="its adapter (default: --adapter)")
     p.add_argument("--recording-option", action="append", default=[], type=parse_option,
                    metavar="KEY=VALUE", help="its adapter's option (repeatable)")
-    p.add_argument("--port", type=int, default=0, metavar="N", help="the port (default: a free one)")
+    p.add_argument("--port", type=int, default=None, metavar="N",
+                   help="the port (default: %d, or the next free one; 0: any free one)"
+                        % DEFAULT_PORT)
     p.add_argument("--no-browser", action="store_true", help="print the address only")
     return p
 
@@ -1185,7 +1211,7 @@ def _check(args):
             return "--recording needs --recording-adapter (or --adapter)"
     elif args.recording is not None or args.recording_adapter is not None or args.recording_option:
         return "--recording, --recording-adapter and --recording-option belong to --bundle"
-    if not 0 <= args.port <= 65535:
+    if args.port is not None and not 0 <= args.port <= 65535:
         return "--port must be in 0..65535, got %d" % args.port
     return None
 
@@ -1237,12 +1263,16 @@ def main(argv=None):
 
     token = secrets.token_urlsafe(32)
     app = create_app(engines, token, project=project)
+    port = _choose_port() if args.port is None else args.port
     try:
-        server, url = serve(app, "127.0.0.1", args.port)
+        server, url = serve(app, "127.0.0.1", port)
     except OSError as exc:                    # the port is taken or not ours
         sys.stderr.write("sbitool view: cannot listen on port %d: %s\n"
-                         % (args.port, _first_line(exc)))
+                         % (port, _first_line(exc)))
         return EXIT_ARGS
+    if args.port is None and port != DEFAULT_PORT:
+        sys.stderr.write("sbitool view: port %d is taken; the browser's saved choices are those "
+                         "of port %d\n" % (DEFAULT_PORT, urllib.parse.urlsplit(url).port))
     address = "%s/?token=%s" % (url, token)
     sys.stdout.write("sbitool view: %s\n" % address)
     sys.stdout.flush()

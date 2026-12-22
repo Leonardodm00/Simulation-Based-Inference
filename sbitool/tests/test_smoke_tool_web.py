@@ -81,7 +81,9 @@ NODE_TIMEOUT_S = 120       # a unit file takes well under a second
 BROWSER_TIMEOUT_S = 300    # the browser run takes ~15 s; the lock may make it wait for others
 _TMP = []
 
-FILES = ["index.html", "runtime.js", "api.js", "data.js", "shell.js", "shell.css"]
+FILES = ["index.html", "runtime.js", "api.js", "data.js", "shell.js", "shell.css",
+         # block 96
+         "host/kit_host.js", "host/records.js", "host/figures.js", "host/folders.js"]
 SHARED = {"palettes.json": "shared", "panels.json": "shared", "arrangements.json": "shared",
           "meta_labels.json": "shared", "names.json": "shared", "explain.json": "texts"}
 FONTS = {"lato-latin-400-normal.woff2": "LICENSE-Lato.txt",
@@ -192,7 +194,7 @@ def test_t51a_files():
         assert r.status_code == 200, name
         mimes[name] = r.mimetype
         r.close()
-    for name in FILES[1:5]:
+    for name in [n for n in FILES if n.endswith(".js")]:
         assert mimes[name] in ("text/javascript", "application/javascript"), (name, mimes[name])
     assert mimes["shell.css"] == "text/css", mimes["shell.css"]
     commit = subprocess.run(["git", "-C", _REPO, "log", "-1", "--format=%h", "--",
