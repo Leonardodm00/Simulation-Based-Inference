@@ -53,6 +53,22 @@ MEMBER = 0                      # the network shown (ruling P6): the ensemble's 
 SEED = 0                        # t-SNE, the group test's draws, the witness functions
 VERDICT_FROM = "p_one"          # ruling P1: "p_one" (the recording as one group) or
                                 # "p_group" (its subregions as groups); both are recorded
+# The null map's groups (ruling of 2026-12-22): "one", the recording as one group, or
+# "subregions", its subregions. As VERDICT_FROM, and as the frame's own data script did: the
+# null draws R INDEPENDENT simulated networks, which the subregions of one culture are not.
+# Measured on cultures drawn from the simulator (the smoke test's toy; 40 repetitions, plane
+# pca, level 0.95, B = 200, grid 16): the share with a cell below -t_neg / a cell above t_pos
+# / a group flagged
+#     window noise   "subregions"          "one"
+#     0.5            1.00 / 1.00 / 1.00    0.575 / 0.10 / 0.05
+#     2              0.95 / 0.95 / 0.95    0.125 / 0.05 / 0.00
+#     6              0.35 / 0.45 / 0.175   0.00 / 0.00 / 0.00
+# With "one" the marked CELLS still exceed their nominal 0.05 (each side): t_neg and t_pos
+# are quantiles of the null's maximum over the grid, but the plane is fitted on simulations
+# AND the recording, which therefore lies closer to it than a null window does. Below -t_neg,
+# 80 repetitions, noise 0.5 / 2 / 6: pca 0.525 / 0.138 / 0.00, contrast 0.800 / 0.163 / 0.00;
+# pca fitted on the simulations alone 0.037 / 0.00 / 0.00.
+NULLMAP_GROUPS = "one"
 N_PCA, N_CONTRAST, N_TSNE = 4, 3, 3
 MEANS_COINCIDE = 1e-12          # npe_misspec._project_2d's rule for the contrast axis
 TRUST_AXES = ((0,), (1,), (2,), (0, 1), (0, 2), (1, 2), (0, 1, 2))
@@ -69,7 +85,11 @@ _NO_FILE = "0" * 64             # `inputs`' digest of a model that is not set or
 
 DIFFERS = ("The model's own gate judges each window, with every network of the ensemble and "
            "settings fixed in the model file. This test judges the recording, with one network "
-           "and the settings chosen here.")
+           "and the settings chosen here. With the recording as one group, an outcome of no "
+           "discrepancy is weak evidence: in a toy model with embeddings of length 1 (16 "
+           "dimensions, 9 subregions of 4 windows, 200 reference and 200 null windows, level "
+           "0.05), recordings moved by about 1 sd of the simulated cloud were rejected in 0.675, "
+           "0.15 and 0.075 of 40 repetitions at window noise 0.5, 2 and 6.")
 NO_PARAMETERS = ("The neighbours' parameters need the model's evaluation (Network diagnostics, "
                  "Load results)")
 
@@ -424,7 +444,13 @@ def discrepancy(z_ref, z_null, z_real, groups, factors, alpha, seed=SEED):
 def verdict(summary):
     """The recording's verdict of a `test` record's summary, read through
     VERDICT_FROM: {"from", "p", "alpha", "discrepant"}, discrepant iff p <
-    alpha. Not recorded: a change of the constant needs no new run."""
+    alpha. Not recorded: a change of the constant needs no new run.
+
+    With the recording as one group, "not discrepant" is weak evidence: in the smoke
+    test's toy model (unit vectors in R^16, one culture of 9 subregions x 4 windows,
+    N_r = n_null = 200, alpha = 0.05), a recording shifted by 2 u, |u| = 1, and put back
+    on the sphere (its mean displaced by about 1 sd of the cloud) had p_one < alpha in
+    0.675, 0.15 and 0.075 of 40 repetitions at window noise 0.5, 2 and 6."""
     p, alpha = summary[VERDICT_FROM], summary["alpha"]
     return {"from": VERDICT_FROM, "p": p, "alpha": alpha, "discrepant": bool(p < alpha)}
 
@@ -537,25 +563,31 @@ def _compute_witness(ctx):
 
 
 def _compute_nullmap(ctx):
-    """npe_misspec.witness_null_map as it is, the subregions as groups, for the
-    planes SPACES, with the witness's own settings (same plane and grid).
+    """npe_misspec.witness_null_map as it is, for the planes SPACES, with the
+    witness's own settings (same plane and grid) and the groups NULLMAP_GROUPS,
+    named in the summary's `groups`.
 
     `<sp>_obs` the observed field, `<sp>_z` its standardised form, `<sp>_rel` =
     obs / t_neg where obs < 0, obs / t_pos elsewhere, t_neg and t_pos the
     family-wise thresholds of max(-g) and max(g) at witness.level; n_neg, n_pos the
-    cells with obs < -t_neg, obs > t_pos; subregions: each one's mean value over
-    the window choices and its flag, value < -point_t_neg."""
+    cells with obs < -t_neg, obs > t_pos; subregions: each group's mean value over
+    the window choices and its flag, value < -point_t_neg; with the recording as one
+    group a single entry, whose `subregion` is None. No verdict is taken from the map:
+    its plane is fitted on the recording too, so well-specified recordings have marked
+    cells more often than 1 - level (see NULLMAP_GROUPS)."""
     rep = _reporter(ctx, "maps")
     rep.start("maps", total=len(SPACES))
     wit = ctx.need("embeddings", "witness")["params"]
     z_w, z_real, sub, bw = _witness_sets(ctx, wit)
+    one = {"one": True, "subregions": False}[NULLMAP_GROUPS]
+    groups = np.zeros_like(sub) if one else sub
 
     def draw(folder):
         arrays, spaces, pngs = {}, {}, []
         for sp in SPACES:
             ctx.check()
             _res, saved = _pipeline().npe_misspec.witness_null_map(
-                z_w, z_real, folder, groups=sub, method=sp, bandwidths=bw,
+                z_w, z_real, folder, groups=groups, method=sp, bandwidths=bw,
                 n_null=ctx.params[K_DRAWS], grid=wit[K_GRID], level=ctx.params[K_LEVEL],
                 seed=SEED, n_fit_max=wit[K_N_REF])
             pngs.append(saved["null_map"])
@@ -571,12 +603,13 @@ def _compute_nullmap(ctx):
                               "n_neg": int(np.sum(obs < -t_neg)),
                               "n_pos": int(np.sum(obs > t_pos)),
                               "point_t_neg": float(f["point_t_neg"]),
-                              "subregions": [{"subregion": int(g), "value": float(v),
+                              "subregions": [{"subregion": None if one else int(g),
+                                              "value": float(v),
                                               "flag": bool(b)} for g, v, b in
                                              zip(f["group_names"], f["group_v"],
                                                  f["group_flag"])]}
             rep.update(advance=1)
-        return arrays, dict(spaces, rec=ctx.subject, member=MEMBER), pngs
+        return arrays, dict(spaces, rec=ctx.subject, member=MEMBER, groups=NULLMAP_GROUPS), pngs
 
     out = _with_figures(ctx, draw)
     rep.finish()

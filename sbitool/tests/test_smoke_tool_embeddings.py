@@ -34,7 +34,7 @@ Checks
                           PCA against scikit-learn's, orthonormal (1e-10); the signs; the
                           trustworthiness; the shares and ranks; coinciding means
     test_t90f_witness     witness and nullmap against the functions called directly (exact);
-                          one grid for both; the files; a cancel leaves the older ones
+                          one grid for both; both NULLMAP_GROUPS, each named; the files; a cancel leaves the older ones
     test_t90g_neighbours  nbrs against a plain sort (1e-12); neighbour_parameters without and
                           with a heldout record; overlay (1e-10)
     test_t90h_infer       `load`'s z is infer.run's on the same windows bit for bit, on block
@@ -428,6 +428,7 @@ def test_t90e_axes():
 
 # ------------------------------------------------------------------ T90f
 def test_t90f_witness():
+    from sbitool import toolconfig
     c, NM = ctx(), E._pipeline().npe_misspec
     z_ref, z_rank, z_null = sets0(c.bundle)
     z_w = np.concatenate([z_rank, z_null])
@@ -439,6 +440,17 @@ def test_t90f_witness():
                                     field="lift", grid=16, seed=0, n_fit_max=400)["arrays"])
     a, s = c.witness["arrays"], c.witness["summary"]
     b, q = c.nullmap["arrays"], c.nullmap["summary"]
+    # the null map with the other grouping, in a project of its own; both name theirs
+    other, _m = new_project("t90f_sub")
+    with toys(), mock.patch.object(E, "NULLMAP_GROUPS", "subregions"):
+        for step in ("load", "witness"):
+            E.run(other, SUBJ, step, GRID)
+        for k, v in GRID.items():
+            toolconfig.set_value(other, k, v)
+        E.run(other, SUBJ, "nullmap", DRAWS)
+    o = E.read(other, SUBJ, "nullmap")
+    assert E.NULLMAP_GROUPS == "one" and (q["groups"], o["summary"]["groups"]) == ("one",
+                                                                                   "subregions")
     for sp in ("pca", "contrast"):
         assert np.array_equal(a[sp + "_g"].ravel(), h[sp + "_field_sum"])
         XX, YY = np.meshgrid(a[sp + "_x"], a[sp + "_y"])
@@ -449,24 +461,29 @@ def test_t90f_witness():
         assert w["rho"] == float(h[sp + "_rho_sum"]) and w["scope"] == \
             h[sp + "_resid_over_sigma"].tolist() and w["var_frac"] == float(h[sp + "_var_frac"])
         assert w["faithful"] == (w["rho"] >= 0.9 and min(w["scope"]) <= 1)
-        res, _ = NM.witness_null_map(z_w, z, d, groups=sub, method=sp, bandwidths=bw, n_null=40,
-                                     grid=16, level=0.95, seed=0, n_fit_max=400)
-        obs = b[sp + "_obs"].ravel()
-        assert np.array_equal(obs, res.obs) and np.array_equal(b[sp + "_z"].ravel(), res.zmap)
-        neg = obs < 0
-        assert np.array_equal(b[sp + "_rel"].ravel()[neg], obs[neg] / res.t_neg)
-        assert np.array_equal(b[sp + "_rel"].ravel()[~neg], obs[~neg] / res.t_pos)
         for ax in ("_x", "_y"):
             assert np.array_equal(a[sp + ax], b[sp + ax]), "the two grids differ"
-        v = q[sp]
-        assert (v["t_neg"], v["t_pos"], v["point_t_neg"]) == (res.t_neg, res.t_pos,
-                                                              res.point_t_neg)
-        assert (v["n_neg"], v["n_pos"]) == ((obs < -res.t_neg).sum(), (obs > res.t_pos).sum())
-        assert [(g["subregion"], g["value"], g["flag"]) for g in v["subregions"]] == \
-            list(zip(range(N_SUB), res.group_v.tolist(), res.group_flag.tolist()))
-        print("[T90f] %s: rho %.3f, scope %.2f to %.2f, faithful %s; %d subregions flagged"
+        for groups, names, arr, v in ((np.zeros(len(z), int), [None], b, q[sp]),
+                                      (sub, list(range(N_SUB)), o["arrays"], o["summary"][sp])):
+            res, _ = NM.witness_null_map(z_w, z, d, groups=groups, method=sp, bandwidths=bw,
+                                         n_null=40, grid=16, level=0.95, seed=0, n_fit_max=400)
+            obs = arr[sp + "_obs"].ravel()
+            assert np.array_equal(obs, res.obs) and np.array_equal(arr[sp + "_z"].ravel(),
+                                                                   res.zmap)
+            neg, rel = obs < 0, arr[sp + "_rel"].ravel()
+            assert np.array_equal(rel[neg], obs[neg] / res.t_neg)
+            assert np.array_equal(rel[~neg], obs[~neg] / res.t_pos)
+            assert (v["t_neg"], v["t_pos"], v["point_t_neg"]) == (res.t_neg, res.t_pos,
+                                                                  res.point_t_neg)
+            assert (v["n_neg"], v["n_pos"]) == ((obs < -res.t_neg).sum(),
+                                                (obs > res.t_pos).sum())
+            assert [(g["subregion"], g["value"], g["flag"]) for g in v["subregions"]] == \
+                list(zip(names, res.group_v.tolist(), res.group_flag.tolist()))
+        print("[T90f] %s: rho %.3f, scope %.2f to %.2f, faithful %s; flagged: the recording "
+              "%s, subregions %d of 9"
               % (sp, w["rho"], min(w["scope"]), max(w["scope"]), w["faithful"],
-                 sum(g["flag"] for g in v["subregions"])))
+                 q[sp]["subregions"][0]["flag"],
+                 sum(g["flag"] for g in o["summary"][sp]["subregions"])))
     folder = R.record_dir(c.prj, "embeddings", SUBJ)
     files = c.witness["outputs"]["files"] + c.nullmap["outputs"]["files"]
     assert len(files) == 4 and all(f.startswith("figures/") and f.endswith(".png")
