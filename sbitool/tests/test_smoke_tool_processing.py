@@ -510,6 +510,7 @@ def test_t86g_refusals():
         exc = _raised(PR.ProcessingRefused, lambda: eng.run(subj, "win", params=par),
                       "The subregions cannot be formed", line, X + "n_subsets")
         assert eng.problems(subj, params=par) == [exc.as_problem()], (C, n_e)
+        assert exc.values == {"made": made, "wanted": C, "electrodes": n_e}, exc.values
         n_part += made > 0
     assert 0 < n_part < 5, n_part              # both kinds of `made` were met
     W = {"processing.windows.window_bins": 1024}
@@ -517,10 +518,12 @@ def test_t86g_refusals():
                   "No window fits the recording", "W = 1024 bins, the recording has 200",
                   "processing.windows.window_bins")
     assert eng.problems(subj, params=W) == [exc.as_problem()]
+    assert exc.values == {"W": 1024, "K": 200}
     ab = {B + "max_begin_isi_s": 0.4}
     exc = _raised(PR.ProcessingRefused, lambda: eng.run(subj, "bursts", params=ab),
                   "Burst thresholds out of order", "a > b", B + "max_begin_isi_s")
     assert [p["line"] for p in exc.problems] == ["a > b"]
+    assert exc.values == {"a": 0.4, "b": 0.3} == exc.problems[0]["values"]
     got = [p["name"] for p in eng.problems(subj, params=dict(ab, **W))]
     assert got == ["No window fits the recording", "Burst thresholds out of order"], got
     bad = {THR: 99.0}
@@ -582,6 +585,7 @@ def test_t86g_advice():
                   X + "detection.exclude_sweep_ms")
     assert eng.problems(subj, params=par) == [exc.as_problem()]
     assert exc.as_problem()["severity"] == "refuse"
+    assert exc.values == {"ms": 0.05, "fs_hz": 10000.0, "sample_ms": 0.1}, exc.values
     trains = _project("t86v2", (("trains", "trains_*.npz"),))
     assert PR.problems(trains, "trains/trains_C", params=par) == []     # nothing to detect
     print("[T86g] the dead time under one sample refused once, by name; the windows' advice; "

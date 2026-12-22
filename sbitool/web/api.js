@@ -29,7 +29,7 @@
  * folders(path, files)          GET /api/folders
  * newUpload(), putUpload(id, name, bytes, drawnFrom)
  *                               an export's figures
- * problemOf(err)                a refusal in the kit's form {name, line, what}
+ * problemOf(err)                a refusal in the kit's form {name, line, what}, with its key and its values
  * onServer(fn)                  fn(what): 'down' and 'up' (the server answers or not), 'key' (401),
  *                               'project' (another project was opened); told once at each change
  *
@@ -185,7 +185,11 @@ function withProblems(e, d) {               // the old engines' bodies (block 50
 }
 /** The refusal `err` as {name, line, what, key?}, the form in which the kit shows it. */
 export function problemOf(err) {
-  if (err && err.problem) return { name: err.problem.name, line: err.problem.line, what: err.problem.what, key: err.problem.key };
+  if (err && err.problem) {
+    const p = { name: err.problem.name, line: err.problem.line, what: err.problem.what, key: err.problem.key };
+    if (err.problem.values) p.values = err.problem.values;      // the numbers its line names (problems.problem)
+    return p;
+  }
   if (err && err.status === 0) return { name: 'The server does not answer', line: 'sbitool view may have been stopped', what: err.error };
   if (err && typeof err.error === 'string') return { name: 'The request', line: err.error, what: err.error };
   if (err && err.line) return { name: err.name || 'The step failed', line: err.line, what: err.what || err.line, key: err.key };

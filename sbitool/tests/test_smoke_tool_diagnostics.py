@@ -272,6 +272,9 @@ def test_t88a_equals_pipeline():
         assert np.array_equal(a["counts"][k], want)
     _close(s["eps_family"], np.sqrt(np.log(2 * P_ / 0.05) / (2 * N)))
     prob = np.r_[11, np.full(9, 10)] / 101.0
+    # bin_prob against counting the ranks one by one (block 96b, P100-3), S + 1 no multiple of B
+    counted = [sum(1 for v in range(S + 1) if v * 10 // (S + 1) == b) / (S + 1) for b in range(10)]
+    assert s["bin_prob"] == counted == prob.tolist() and s["bins"] == 10, s["bin_prob"]
     _close(a["lo"], stats.binom.ppf(0.005, N, prob), 0)
     _close(a["hi"], stats.binom.ppf(0.995, N, prob), 0)
     a, s = _run(prj, "tarp")
@@ -312,6 +315,7 @@ def test_t88a_equals_pipeline():
     _close(a["scores"], U[:, :3] * sv[:3] * sg, 1e-10)
     cs = P.JD.cluster_scores(z0, A["cls"][row], seed=0)
     assert (s["ari"], s["silhouette"]) == (cs["ari"], cs["silhouette"])
+    assert s["class_parameter"] is None
     assert s["class_from"] == "the bank's classes" and np.array_equal(a["cls"], A["cls"][row])
     a, s = _run(prj, "info")
     i = P.ND.information_spectrum(th, dr)
@@ -416,6 +420,8 @@ def test_t88b_local():
     print("[T88b] local: inside %s, mean deviation %s, p %s" % (s["inside"], np.round(d, 3),
                                                                np.round(a["p_value"], 3)))
     assert s["class_from"] == "thirds of par_0" and s["classes"] == [0, 1, 2]
+    e = _run(prj, "embedding")[1]
+    assert s["class_parameter"] == 0 == e["class_parameter"], (s, e)
     assert not s["inside"][0] and d[0] < 0 and a["p_value"][0] < 0.05
     assert d[0] < d[1] and d[0] < d[2]
 
@@ -608,8 +614,12 @@ def test_sequence():
                  "the evaluation holds the report split only")
     _refused(lambda: D.run(prj, None, "local"), "Local calibration",
              "Network diagnostics, Expected coverage: not run", cls=ST.StepRefused)
-    _refused(lambda: D._check_replicate(10, {"n_pairs": 3, "p": 12}), "Too few draws",
-             "10 draws for 12 parameters")
+    many = {"n_pairs": 3, "p": 12, "M": 5, "n_post": 40}
+    _refused(lambda: D._check_replicate(10, many), "Too few draws", "10 draws for 12 parameters")
+    try:
+        D._check_replicate(10, many)
+    except D.DiagnosticsRefused as exc:
+        assert exc.values == {"draws": 10, "p": 12, "M": 5, "n_post": 40}, exc.values
     _refused(lambda: D.run(prj, None, "coverage", cancel=lambda: True), "Cancelled",
              "Expected coverage: cancelled", cls=PB.Cancelled)
     calls = []
@@ -633,9 +643,13 @@ def test_sequence():
     assert [(p["name"], p["line"], p["severity"]) for p in probs] == [
         ("Few observations per bin", "about 12 per rank bin", "advise"),
         ("A wide neighbourhood", "16 of 60 observations per local estimate", "advise")], probs
+    assert [p["values"] for p in probs] == [
+        {"bins": 5, "N": 60, "rows_per_bin": D.ROWS_PER_BIN},
+        {"k": 16, "N": 60, "share": D.LOCAL_SHARE}], probs
     assert D.problems(prj, params={D.K_SBC_BINS: 5, D.K_LOCAL_K: 15})[1:] == []
     probs = D.problems(prj, params={D.K_SET: "calibration", D.K_DRAWS: 250})
     assert [p["name"] for p in probs[:2]] == ["Held-out set", "Draws per observation"], probs
+    assert probs[1]["values"]["draws"] == 250 and {"M", "n_post"} < set(probs[1]["values"]), probs
     with open(prj.describe(list_sources=False)["model"]["path"], "ab") as fh:
         fh.write(b"!")
     st = D.states(prj)

@@ -162,7 +162,8 @@ def span(t0, end_s, to_end, T_rec):
     (dyn_layout.js spanEnd). `end_s` may be None when `to_end` is true.
 
     Refused (DynamicsRefused): a non-finite value, t0 < 0, T_rec <= 0, and
-    L = t_end - t_0 < MIN_SPAN_S ("Span too short", the frame's `span-empty`).
+    L = t_end - t_0 < MIN_SPAN_S ("Span too short", the frame's `span-empty`; its
+    line says which: after the recording's end, an end before the start, or L).
     """
     T_rec = _positive(T_rec, "the recording's duration")
     t0 = _real(t0, "the span's start", KEY_SPAN_START)
@@ -175,14 +176,16 @@ def span(t0, end_s, to_end, T_rec):
         t_end = min(_real(end_s, "the span's end", KEY_SPAN_END), T_rec)
     L = t_end - t0
     if L < MIN_SPAN_S:
-        line = (_f1(L) + " s of the recording") if L > 0 else \
-            ("it lies after the recording's end (%s s)" % _f1(T_rec))
+        line = ("it lies after the recording's end (%s s)" % _f1(T_rec)) if t0 >= T_rec else \
+            "the span ends before it starts" if L < 0 else (_f1(L) + " s of the recording")
         where = "the recording's end" if to_end else \
             "the span end you set, at most the recording's %.2f s" % T_rec
         what = ("The span runs from %s s to %s s (%s): %s A trajectory needs at least 1 s of bins."
                 % (_f1(t0), _f1(t_end), where,
                    "less than the 1 s the step needs." if L > 0 else "nothing of the recording."))
-        raise DynamicsRefused(NAME_SPAN, line, what, key=KEY_SPAN_START)
+        raise DynamicsRefused(NAME_SPAN, line, what, key=KEY_SPAN_START,
+                              values={"start_s": t0, "end_s": t_end, "T_rec_s": T_rec,
+                                      "min_s": MIN_SPAN_S})
     return t0, t_end
 
 
@@ -205,7 +208,7 @@ def rates(spike_times, electrodes, t0, t_end, bin_s, sigma_s):
     if n < MIN_ELECTRODES:
         raise DynamicsRefused(NAME_FEW, _plural(n, "electrode") + " chosen",
                               "PCA needs at least two electrodes; %d are chosen." % n,
-                              key=KEY_ELECTRODES)
+                              key=KEY_ELECTRODES, values={"chosen": n, "min": MIN_ELECTRODES})
     _no_duplicates(electrodes, "chosen electrodes", KEY_ELECTRODES)
     for e in electrodes:
         if e not in spike_times:
@@ -218,7 +221,8 @@ def rates(spike_times, electrodes, t0, t_end, bin_s, sigma_s):
     K = int(math.floor((t_end - t0) / dt + BIN_COUNT_EPS))
     if K < MIN_BINS:
         raise DynamicsRefused(NAME_SPAN, "%s of %s s" % (_plural(max(K, 0), "bin"), dt),
-                              "The rates need at least %d bins over the span." % MIN_BINS, key=KEY_BIN)
+                              "The rates need at least %d bins over the span." % MIN_BINS, key=KEY_BIN,
+                              values={"bins": max(K, 0), "min": MIN_BINS, "bin_s": dt})
     edges = t0 + np.arange(K + 1) * dt
     counts = np.empty((K, n), dtype=np.int64)
     for j, e in enumerate(electrodes):
@@ -276,7 +280,8 @@ def pca(x, standardise, n_keep, frac):
     if n_keep > q:
         raise DynamicsRefused(NAME_MORE, "%d components from %d electrodes" % (n_keep, E),
                               "PCA of %d electrodes over %d bins has at most %d components; %d are asked for."
-                              % (E, K, q, n_keep), key=KEY_N_COMPONENTS)
+                              % (E, K, q, n_keep), key=KEY_N_COMPONENTS,
+                              values={"components": n_keep, "electrodes": E, "bins": K, "max": q})
     f = _real(frac, "the variance fraction", KEY_FRACTION)
     if not 0.0 < f < 1.0:
         raise DynamicsRefused(NAME_SETTING, "the variance fraction is %s" % f,

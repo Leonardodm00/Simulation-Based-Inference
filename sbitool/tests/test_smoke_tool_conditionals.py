@@ -370,6 +370,10 @@ def test_t85e_product():
 def test_t85f_refusals():
     d, u = gauss(4, 4), np.full(4, 0.5)
     refused(C.condition_indices, "More conditioning draws than draws", "11 conditioning draws of 10", 10, 11, 0)
+    try:
+        C.condition_indices(10, 11, 0)
+    except C.ConditionalsRefused as exc:
+        assert exc.values == {"N": 11, "S": 10}, exc.values
     refused(C.pairs, "Fewer than two parameters", "1 chosen", 1)
     refused(C.pairs, "Fewer than two parameters", "1 chosen", 5, [3])
     for bad in ([1, 1], [2, 0], [0, 4]):

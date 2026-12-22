@@ -643,6 +643,10 @@ def test_t90i_refusals():
     refused(lambda: load({E.K_PERPLEXITY: 50}, bundle=toy_bundle((6, 2, 2))),
             "Perplexity too large", "50 for 46 points")
     refused(lambda: load({E.K_TRUST: 50}, bundle=small), "Too many neighbours", "50 for 59 points")
+    try:
+        E._check_sizes(30, 50, 59)
+    except E.EmbeddingsRefused as exc:
+        assert exc.values == {"k": 50, "points": 59}
     assert R.read(prj, "embeddings", SUBJ, "load") is None
     load(bundle=small)
     with toys(bundle=small):
@@ -654,8 +658,10 @@ def test_t90i_refusals():
         assert E.run(prj, SUBJ, "test")["summary"]["n_null_used"] == 2
     refused(lambda: E.overlay(prj, SUBJ, OTHER), "Embeddings and projections", OTHER + ": not run")
     with toys(bundle=toy_bundle((4, 2, 2))):
-        assert {"Perplexity too large", "refuse"} <= set(E.problems(
-            prj, SUBJ, {E.K_PERPLEXITY: 50})[0].values())
+        q = E.problems(prj, SUBJ, {E.K_PERPLEXITY: 50})[0]
+        assert (q["name"], q["severity"]) == ("Perplexity too large", "refuse")
+        assert set(q["values"]) == {"perplexity", "points"} and \
+            q["line"] == "%(perplexity)d for %(points)d points" % q["values"], q
     # the problems: none beyond the two known differences of the toy
     with toys():
         ps = E.problems(prj, SUBJ)
@@ -672,6 +678,8 @@ def test_t90i_refusals():
             ("Processing differs from the model", "advise", "processing." + k) for k in
             ("extraction.gaussian_window_s", "windows.window_bins",
              "extraction.preprocessing.common_reference.operator")], ps
+        assert ps[0]["values"] == {"n_null": 98, "alpha": 0.05, "min_beyond": E.MIN_BEYOND}
+        assert ps[1]["values"]["level"] == 0.99 and "values" not in ps[2], ps[:3]
         assert "Small null for the level" not in \
             [p["name"] for p in E.problems(prj, SUBJ, {E.K_N_NULL: 99})]       # 100 x 0.05 = 5
     # staleness: the model's file changes, then comes back; a parameter of a step

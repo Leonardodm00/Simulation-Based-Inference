@@ -222,7 +222,8 @@ def _regions(wb):
     raise ProcessingRefused("The subregions cannot be formed",
                             "%d of %d subregions of %d electrodes" % (made, C, n_e),
                             "Every subregion needs its electrodes above the rate threshold and "
-                            "not excluded; %s." % why.rstrip("."), key=KEY_N_SUBSETS)
+                            "not excluded; %s." % why.rstrip("."), key=KEY_N_SUBSETS,
+                            values={"made": made, "wanted": C, "electrodes": n_e})
 
 
 def _dead_time(ms, fs_hz):
@@ -232,21 +233,22 @@ def _dead_time(ms, fs_hz):
                              "%g ms at %g Hz, where one sample is %g ms"
                              % (ms, fs_hz, 1000.0 / fs_hz),
                              "With a dead time of no sample the detection would test none and "
-                             "find no spike; it must span at least one.", key=KEY_SWEEP)
+                             "find no spike; it must span at least one.", key=KEY_SWEEP,
+                             values={"ms": ms, "fs_hz": fs_hz, "sample_ms": 1000.0 / fs_hz})
 
 
 def _no_window(W, K):
     return ProcessingRefused("No window fits the recording",
                              "W = %d bins, the recording has %d" % (W, K),
                              "A window of W bins does not fit once in the recording's K bins.",
-                             key=KEY_W)
+                             key=KEY_W, values={"W": W, "K": K})
 
 
 def _burst_order(a, b):
     return problem("Burst thresholds out of order", "a > b",
                    "The interval that starts a burst (a = %g s) is longer than the largest "
                    "interval allowed in one (b = %g s); the definition requires 0 < a <= b."
-                   % (a, b), key=KEY_BEGIN_ISI)
+                   % (a, b), key=KEY_BEGIN_ISI, values={"a": a, "b": b})
 
 
 def _config_problems(project, params, exc):
@@ -529,6 +531,7 @@ class Processing(object):
                 raise
             p = next(p for p in probs if p["line"] == "a > b")
             raise ProcessingRefused(p["name"], p["line"], p["what"], key=p["key"],
+                                    values=p.get("values"),
                                     problems=probs) from exc
 
     def states(self, subject):

@@ -247,14 +247,16 @@ def problems(project, subject, params=None):
     if n_chosen is not None and dynamics.MIN_ELECTRODES <= n_chosen < n:
         out.append(problem(dynamics.NAME_MORE, "%d components from %d electrodes" % (n, n_chosen),
                            "PCA of %d electrodes has at most %d components; %d are asked for."
-                           % (n_chosen, n_chosen, n), key=dynamics.KEY_N_COMPONENTS))
+                           % (n_chosen, n_chosen, n), key=dynamics.KEY_N_COMPONENTS,
+                           values={"components": n, "electrodes": n_chosen}))
     sigma, dt = cfg[dynamics.KEY_SMOOTH], cfg[dynamics.KEY_BIN]
     if sigma < dt:
         out.append(problem(NAME_NARROW, "%.1f ms against bins of %.1f ms"
                            % (MS_PER_S * sigma, MS_PER_S * dt),
                            "The kernel barely reaches the next bin: the rates are nearly the raw "
                            "counts, the trajectory becomes jagged. The run accepts it.",
-                           key=dynamics.KEY_SMOOTH, severity="advise"))
+                           key=dynamics.KEY_SMOOTH, severity="advise",
+                           values={"smoothing_s": sigma, "bin_s": dt}))
     return out
 
 

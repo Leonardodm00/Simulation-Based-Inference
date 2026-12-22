@@ -832,7 +832,7 @@ def test_t89k_refusals():
     w = PO.read(prj, A1, "windows")["summary"]["window_s"]
     exc = refused(run(A1, "windows", p={PO.K_START: 1, PO.K_END: 2}),
                   "No whole window in the span", "a window is %g s long" % w)
-    assert exc.key == PO.K_START
+    assert exc.key == PO.K_START and exc.values["window_s"] == w and exc.values["end_s"] == 2
     T = PO.read(prj, A1, "windows")["summary"]["T_rec"]
     for start, end in ((T, 1000), (T + 5, 1000), (T, None)):
         refused(run(A1, "windows", p={PO.K_START: start, PO.K_END: end}),
@@ -887,6 +887,10 @@ def test_t89k_refusals():
         assert {"The draws cannot be used yet", "More conditioning draws than draws"} <= \
             {q["name"] for q in found}
         assert "The grid is too coarse" in {q["name"] for q in found}, found
+        by = {p["name"]: p.get("values") for p in found}
+        assert by["The grid is too coarse"] == {"grid": q["G"], "grid_needed": q["grid_needed"]}
+        assert by["More conditioning draws than draws"] == {"N": 301, "S": 300}, by
+        assert q["narrow_min"] == PO.CO.NARROW_MIN
     found = PO.problems(prj, A1)
     assert {q["severity"] for q in found} == {"report"} and len(found) == \
         len(PO.read(prj, A1, "windows")["summary"]["extraction_differs"])

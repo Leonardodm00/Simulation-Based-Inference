@@ -239,7 +239,7 @@ def condition_indices(S, N, seed):
     if N > S:
         raise ConditionalsRefused(NAME_DRAWS, "%d conditioning draws of %d" % (N, S),
                                   "Each draw is used once: ask for fewer, or draw more from the "
-                                  "posterior first.")
+                                  "posterior first.", values={"N": N, "S": S})
     order = np.random.default_rng(np.random.SeedSequence([seed, 1])).permutation(S)
     return order[:N].astype(np.int64)
 
