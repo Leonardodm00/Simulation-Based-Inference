@@ -102,8 +102,8 @@
    "walltime": "01:00:00"
   },
   "conditional": {
-   "ncpus": 24,
-   "mem": "64gb",
+   "ncpus": 48,
+   "mem": "96gb",
    "walltime": "12:00:00"
   },
   "cross": {
@@ -118,5 +118,5 @@
   }
  },
  "_pairs": "One pair within each plate and one across each pair of plates (the cross check); change freely.",
- "_jobs": "16 conditional jobs: 24 cores each (384 at once, under the cap of 444 cores, D-099)."
+ "_jobs": "D-318 (the user, 2026-12-22 14:20: as many cores as needed): the conditional jobs at 48 cores each (16 jobs, 768 cores when all run at once; the cap of 444 cores, D-099, is lifted for these jobs)."
 }
