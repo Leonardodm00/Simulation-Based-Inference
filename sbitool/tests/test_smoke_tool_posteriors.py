@@ -592,6 +592,7 @@ def test_t89h_parts():
         p7 = dict(SHORT, **{PO.K_N: 7})
         r5 = PO.run(prj, WELL, "ccorr", SHORT)
         five = PO.read(prj, WELL, "ccorr")
+        assert five["summary"]["narrow_min"] == PO.CO.NARROW_MIN
         small = _only(prj, "ccorr", nid, "t89h_cc")
         plan = PO.job_plan(small, by_id, "ccorr", SHORT, n_parts=3)
         assert plan["array"] == 3 and r5["summary"]["N"] == 5
