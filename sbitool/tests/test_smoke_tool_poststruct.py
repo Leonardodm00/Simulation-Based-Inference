@@ -29,6 +29,11 @@ Checks
                              seeds) at the default 400 kept, MILD at 1000; 200 is printed
     test_t84m_two_modes      ruling P4 (ii): starts in both modes: mixed False
     test_t84n_refusals       every refusal, and the starts without a finite density
+    test_t84o_whitened       whiten=True: known moments (DIAG, |r| 0.77), R-hat < 1.01 at 400 kept where
+                             the unwhitened run is not mixed, the two modes still flagged
+    test_t84p_whiten_resume  whiten=True: cancel in every phase, resume, extension: bit-equal; the
+                             schedule; no whitening on a singular covariance
+    test_t84q_unchanged      whiten=False: the stored draws of the module before the option
 
 Run
     cd <repo> && PYTHONDONTWRITEBYTECODE=1 flock /tmp/heavy.lock python3 \
@@ -144,7 +149,12 @@ def mild_target():
     return corr_target(ratio=0.05)
 
 
-TARGETS = {"diag": diag_target, "mild": mild_target, "corr": corr_target}
+def strong_target():
+    """Eigenvalue ratio 0.01, largest |r| 0.77."""
+    return corr_target(ratio=0.01)
+
+
+TARGETS = {"diag": diag_target, "mild": mild_target, "strong": strong_target, "corr": corr_target}
 
 
 class TwoModes(Windows):
@@ -171,10 +181,10 @@ def starts_of(target, chains, seed, K_h=20, n_post=1000):
 
 
 @functools.lru_cache(maxsize=None)
-def sampled(name, keep, seed=1):
+def sampled(name, keep, seed=1, whiten=False):
     target = TARGETS[name]()[0]
     st = starts_of(target, CHAINS, SEED + seed)
-    return P.sample_group(target, st["u"], 0, CHAINS, seed, WARMUP, keep)
+    return P.sample_group(target, st["u"], 0, CHAINS, seed, WARMUP, keep, whiten=whiten)
 
 
 class Store:
@@ -373,9 +383,9 @@ def test_t84k_starts():
 
 # ------------------------------------------------------------ T84d, g, i, l, m: the sampler
 
-def _moments(name, keep):
+def _moments(name, keep, seed=1, whiten=False):
     _, mu, C = TARGETS[name]()
-    out = sampled(name, keep)
+    out = sampled(name, keep, seed, whiten)
     mix = P.mixing(out["draws"], out["log_joint"])
     X, e = out["draws"].reshape(-1, mu.size), mix["ess_min"]
     sd, Ch = np.sqrt(np.diag(C)), np.cov(X.T)
@@ -384,9 +394,9 @@ def _moments(name, keep):
     z = (np.max(np.abs(X.mean(0) - mu) / sd) * math.sqrt(e),
          np.max(np.abs(np.diag(Ch) / sd ** 2 - 1)) / math.sqrt(2 / e),
          np.max(np.abs(rh[iu] - r[iu])) * math.sqrt(e))
-    print("[T84d] %s: ess_min %.0f of %d, R-hat %.4f, mixed %s; mean, variance, correlation off by "
+    print("[moments] %s%s: ess_min %.0f of %d, R-hat %.4f, mixed %s; mean, variance, correlation off by "
           "%.2f, %.2f, %.2f standard errors (4 allowed); %d calls, %.0f s"
-          % ((name, e, len(X), mix["rhat_max"], mix["mixed"]) + z + (out["calls"], out["elapsed_s"])))
+          % ((name, ", whitened" if out["whitened"] else "", e, len(X), mix["rhat_max"], mix["mixed"]) + z + (out["calls"], out["elapsed_s"])))
     return z
 
 
@@ -805,6 +815,120 @@ def test_t84n_refusals():
             "The sampler cannot start", "the best vector has no finite density")
     refused(lambda: P.sample_group(Point(), np.array([[0.3]]), 1, 1, 1, 25, 50),
             "The sampler cannot start", "the start of chain 11 has no finite density")
+
+
+# ------------------------------------------------------------ T84o, p, q: whitened coordinates
+
+WHITE_SEED = 17         # not among the seeds of the study that chose the method (1 to 16)
+
+
+def test_t84o_whitened():
+    """T84o: the entry's tolerances (4 standard errors), one seed fixed before the first run."""
+    z = {n: _moments(n, 1000, WHITE_SEED, True) for n in ("diag", "strong")}
+    assert all(max(v) <= 4 for v in z.values()), z
+    out = sampled("strong", 1000, WHITE_SEED, True)
+    T = strong_target()[0]
+    assert out["whitened"] and out["c"].shape == (14,) and out["L"].shape == (14, 14)
+    assert np.all(np.triu(out["L"], 1) == 0) and np.all(np.diag(out["L"]) > 0)
+    assert np.allclose(out["log_joint"].ravel(), T.log_joint(out["draws"].reshape(-1, 14)), atol=1e-9)
+    want = P.sampler_calls(14, WARMUP, 1000, whiten=True)
+    assert abs(out["calls"] / want - 1) <= 0.05, (out["calls"], want)
+    white = P.mixing(out["draws"][:, :KEEP], out["log_joint"][:, :KEEP])
+    plain = sampled("strong", KEEP, WHITE_SEED)
+    assert plain["whitened"] is False and "L" not in plain
+    plain = P.mixing(plain["draws"], plain["log_joint"])
+    print("[T84o] |r| 0.77, keep %d: R-hat %.4f whitened, %.4f not; effective draws %.0f, %.0f"
+          % (KEEP, white["rhat_max"], plain["rhat_max"], white["ess_min"], plain["ess_min"]))
+    assert white["mixed"] and white["rhat_max"] < 1.01 and not plain["mixed"]
+    T = TwoModes()
+    u = starts_of(T, CHAINS, SEED)["u"]
+    two = P.sample_group(T, u, 0, CHAINS, WHITE_SEED, WARMUP, KEEP, whiten=True)
+    mix = P.mixing(two["draws"], two["log_joint"])
+    print("[T84o] two modes, whitened: %s" % mix["reasons"])
+    assert two["whitened"] and not mix["mixed"] and mix["rhat_max"] > 1.1
+
+
+def _gauss(p, sd=0.05):
+    """A small correlated product of 3 windows, r = 0.6 between all axes."""
+    ms = np.random.default_rng(SEED).normal(0.5, 0.02, size=(3, p))
+    return GaussWindows(ms, sd ** 2 * (0.4 * np.eye(p) + 0.6))
+
+
+def test_t84p_whiten_resume():
+    """T84p: every comparison is bit for bit."""
+    assert P.whiten_schedule(300) == (150, 100) and P.whiten_schedule(150) == (50, 50)
+    for w in range(150, 1025, 25):
+        a, b = P.whiten_schedule(w)
+        assert a + P.TUNING + b == w and a % 25 == b % 25 == 0 and abs(a - 0.6 * (a + b)) <= 12.5
+    T, u = _gauss(4), np.full((5, 4), 0.5)
+
+    def run(keep=100, warmup=200, **kw):
+        return P.sample_group(T, u, 0, 5, 3, warmup, keep, whiten=True, **kw)
+
+    def same(a, b):
+        return _same(a, b) and a["whitened"] and b["whitened"] and \
+            np.array_equal(a["c"], b["c"]) and np.array_equal(a["L"], b["L"])
+    seen, store = [], Store()
+    full = run(checkpoint=store, progress=lambda a, n: seen.append((a, n)))
+    # 4 parts in u (100), 2 in w (50) after the second tuning (50), 4 kept
+    assert [a for a, _ in seen] == [25, 50, 75, 100, 175, 200, 225, 250, 275, 300]
+    assert same(full, run())
+    phases = []
+    for k in range(1, 10):                          # cancelled in the middle of every later part
+        st, n = Store(), [0]
+
+        def cancel():
+            n[0] += st.saves >= k
+            return n[0] > 40
+        try:
+            run(checkpoint=st, cancel=cancel)
+            raise AssertionError("not cancelled")
+        except Cancelled:
+            phases.append((st.state["phase"], st.state["done"], bool(st.state["whitened"])))
+        assert st.saves == k and same(full, run(checkpoint=st)), k
+    assert phases == [("warmup", 25 * i, False) for i in (1, 2, 3, 4)] + \
+        [("warmup_w", 25, True), ("warmup_w", 50, True)] + [("keep", 25 * i, True) for i in (1, 2, 3)]
+    # cancelled by the very call that opens the second stretch
+    st = Store()
+    try:
+        run(checkpoint=st, cancel=lambda: st.saves >= 4)
+        raise AssertionError("not cancelled")
+    except Cancelled:
+        assert same(full, run(checkpoint=st))
+    st = Store()
+    short = run(keep=50, checkpoint=st)
+    assert np.array_equal(short["draws"], full["draws"][:, :50]) and same(full, run(checkpoint=st))
+    # (c, L) are the last 50 of the 100 iterations' (W_u // 2), pooled over the chains
+    first = P.sample_group(T, u, 0, 5, 3, 200, 50, checkpoint=(rec := Store()), whiten=False)
+    assert first["whitened"] is False and "whitened" not in rec.state
+    st = Store()
+    try:
+        run(checkpoint=st, cancel=lambda: st.saves >= 4)
+    except Cancelled:
+        X = st.state["pool"]
+    assert X.shape == (5, 50, 4) and np.array_equal(full["c"], X.reshape(-1, 4).mean(axis=0))
+    assert np.allclose(full["L"] @ full["L"].T, np.cov(X.reshape(-1, 4).T), rtol=1e-12)
+    # a checkpoint of the other kind, and a warm-up too short, are refused
+    refused(lambda: run(checkpoint=rec), "Invalid data")
+    refused(lambda: P.sample_group(T, u, 0, 5, 3, 200, 50, checkpoint=st), "Invalid data")
+    for w in (125, 160):
+        refused(lambda: run(warmup=w), "Invalid setting")
+        refused(lambda: P.sampler_calls(4, w, 100, whiten=True), "Invalid setting")
+    # one chain, 25 pooled draws, 30 parameters: a singular covariance -> the run in u, exactly
+    T30, u30, st = _gauss(30), np.full((1, 30), 0.5), Store()
+    a = P.sample_group(T30, u30, 0, 1, 3, 150, 50, whiten=True, checkpoint=st)
+    b = P.sample_group(T30, u30, 0, 1, 3, 150, 50)
+    assert a["whitened"] is False and "L" not in a and _same(a, b) and not st.state["whitened"]
+
+
+def test_t84q_unchanged():
+    """T84q: the last draws and the calls of the module as merged in a4d6223, before `whiten`
+    existed. To 1e-9, not to the bit: another numpy build may round an exponential otherwise."""
+    out = P.sample_group(TwoModes(), np.full((4, 3), 0.25), 0, 4, 84, 75, 100)
+    last = [0.25199018252222105, 0.21779341774078548, 0.21759147409337332,
+            0.2596509370726499, 0.23959043020580886, 0.25001430481088116]
+    assert out["calls"] == 4255 and np.allclose(out["draws"][[0, 3], -1].ravel(), last, rtol=1e-9)
+    assert np.isclose(out["log_joint"].sum(), -562.1487946282042, rtol=1e-9)
 
 
 CHECKS = [(k, v) for k, v in sorted(globals().items()) if k.startswith("test_t84")]
