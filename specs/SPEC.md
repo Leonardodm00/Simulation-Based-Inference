@@ -15198,6 +15198,40 @@ Order of work. (1) The kit's further commit (H10 and the needs K-a to K-g) by th
 
 ---
 
+### Block 96b: as built (merged 2026-12-22; binding for blocks 98 to 105; where section 0.3 of blocks 98 to 102 differs, this section and the code hold)
+
+By block 96's implementer, gated by the orchestrator and merged with --no-ff. Suites rerun by the orchestrator on the merged tree: web 3 of 3 (T51b's codec cases corrected), kithost 6 of 6, problems 8 of 8, toolconfig 11 of 11, server_project 14 of 14, dynamics 5 of 5, dyn_engine 10 of 10, conditionals 7 of 7. The implementer's own runs on its branch (not rerun here): processing 12, diagnostics 12, embeddings 9, poststruct 17, results 10, stepping 12, steps 5, nodes 5, project 10, server 10, jobs 15, exporting 15, opening 3, the three older page suites 4, 3, 3; posteriors 11 of 12 with t89n skipped there for want of `SCI_COARSE`.
+
+The adapter's form (full text in the header of `sbitool/web/host/kit_host.js`). `c` = {subj, subject, node, choice, answers, project, data, S, values, digests, kept, size(panel), params()}.
+
+| Need | As built |
+|---|---|
+| H-a | `extra` also takes `{record: [layout, step], arrays: [names], subject(c)}`: `readRecord`'s answer through the shared cache, or null |
+| H-b | `live: {id: {engine, method, args(c), on(c), job, panels, after}}`, or with `record`. The answer is in `data[id]`, its state in `data.host.live[id]` {args, waiting, frac, note, problem}. Asked 250 ms after the last change of `args` or `on`; an outdated answer is dropped and a passed-over show job cancelled. The 409 of a run keeps the last answer beside `problem` and asks again when the run ends; any other refusal empties it |
+| H-c | `host.settle(panel)`, awaited by `figures.js`; refused live data lists the picture as missing with that line |
+| H-d | `choice: {first: [[engine, method, args(c)]], pick(c)}`; `subject()` gets `c.choice` and `c.answers`; the layout calls `kit.data.host.choose(v)`; kept per layout and recording. The choice cannot change while a run or action of this page is active (`host.refused` says why): its result would otherwise appear under another node |
+| H-e | `actions: {id: {engine, method, args(c, given), on(c), step, folder}}` with `kit.data.host.start(id, given)`, `stop(id)`, `actions[id]`; `job(c, steps)` adds arguments to `jobs.write` (`heldout`); `kit.data.host.keep(key, v)` holds page values that are not configuration keys |
+| H-f | `panel.reads: [steps]`; a step WITHOUT a record gives a line under the picture, "Drawn without X: not run" (a stale one is not said) |
+| H-g | off the page `arrays` limits what is fetched; a step missing from `arrays` fetches no reference (it was all) |
+| H-h | `pages/src/<layout>/tours.json` when present; Processing built without `prep_core.js` |
+| H-i | `subject()` may return null for a step this subject does not have: neither asked for nor read |
+| fixes | a layout's `problems(S, found)` receives the engine's problems with their `values` |
+| E-d, E-e | the proof page is built in a temporary web folder with no other page; `web/tests/page_drive.mjs` (`launch`, `observations`, `tour`; on the driver ev, until, shot, text, click, typeIn, go, ready, states, settled, quiet, live, row, end) |
+
+Engines and shared tables:
+- `problems.problem(...)`: optional `values` (absent, never null, when a line names no number a fix needs). Lines that carry it: processing (subregions; dead time; no window fits; burst thresholds), dynamics (span; too few electrodes; bins; components), dyn_engine (components; smoothing), diagnostics (draws per observation; too few draws; too few neighbours; observations per bin; wide neighbourhood), posteriors (span starts after the end; no whole window; no window left; many flagged; draws cannot be used yet; a draw is better; more conditioning draws; grid too coarse), embeddings (perplexity; neighbours; small null; few draws), conditionals (more conditioning draws than draws). `web/api.js` `problemOf` keeps `values`.
+- `diagnostics`: the `sbc` summary gains `bin_prob` (checked against counting); summaries with `class_from` gain `class_parameter`. `posteriors`: `cond` and `ccorr` summaries gain `narrow_min`.
+- `dynamics.py`: the line for an end before the start is "the span ends before it starts" (P99-1); an end equal to the start reads "0.0 s of the recording".
+- `toolconfig`: the nine keys have their frames' row ids: `raw_filter_order`, `raw_reference_by` (98); `burst_min_fraction` (99); `node_exclude_flagged`, `node_candidates`, `node_chains`, `node_warmup`, `node_draws`, `node_whiten` (101). T81g compares each parameter a frame declares with its row and accepts that a frame does not declare one yet; 73 rows, 64 declared by a frame today.
+- Records: no existing record becomes stale or changes its digest (a problem is not a record; staleness reads params, inputs and needs, not the summary [read: results.py]). Records of `sbc`, `local`, `embedding`, `cond`, `ccorr` written before this block lack the new summary fields and stay Done: a page shows what depends on them empty with its reason (C2).
+- [orchestrator] `test_smoke_tool_server_project._problem` accepts `values` beside the five keys; `test_smoke_tool_web` T51b's codec cases follow the exact form of a small array with an infinity (SPEC 93.6).
+
+Found by the implementer and kept: the server answers Processing's short calls with "A run is in progress" also while a `view` job is being read; the host tells the two apart and asks again every 500 ms. `size(panel)` is known only for panels with `draw`, not `view`.
+
+NOT built: H10's host side (the kit's further commit is not merged yet). The seam is `Host._shows(step, subj, frac)` for actions and `_watch` for a run found on opening; until then an action's progress is in `host.actions[id]` and Run is refused with a Problem while one runs. Shown only on stand-ins in node: the choice, the actions, `heldout`, a node's picture, the line under a picture. In Chrome on the real server: `processing.view` equal to the engine bit for bit for two spans and refused during a run with the last answer kept; a record as `extra`; `compliance` (which returned only "none": the project has no bank).
+
+---
+
 ## 6. Pipeline entry points
 
 | Command | Purpose | Minimal configuration for testing | Expected runtime |

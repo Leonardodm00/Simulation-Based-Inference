@@ -217,7 +217,9 @@ def _open(prj=None, factory=None, cls=Client):
 def _problem(body, name=None, line=None, key=None):
     """The body's problem, in the one form, with what is expected of it."""
     p = body["problem"]
-    assert set(p) == PROBLEM_KEYS and isinstance(body["problems"], list), body
+    # the five keys, and `values` (the numbers the line names) only where the engine gives them
+    assert set(p) - {"values"} == PROBLEM_KEYS and isinstance(body["problems"], list), body
+    assert "values" not in p or (isinstance(p["values"], dict) and p["values"]), p
     for got, want in ((p["name"], name), (p["line"], line), (p["key"], key)):
         assert want is None or got == want, (got, want)
     return p
