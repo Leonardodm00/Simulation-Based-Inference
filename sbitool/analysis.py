@@ -35,6 +35,10 @@ from scipy.ndimage import gaussian_filter
 from scipy.stats import gaussian_kde
 
 
+BIN_RULES = ("sturges", "sqrt", "fd")   # the rules of numpy.histogram_bin_edges `histogram` takes
+HIST_BINS_MAX = 200                     # a rule that asks for more bins gets this many equal ones
+
+
 class AnalysisError(ValueError):
     """Arguments a computation refuses."""
 
@@ -199,18 +203,44 @@ def box(values, whis=1.5):
             "whislo": float(whislo), "whishi": float(whishi), "fliers": fliers, "n": n}
 
 
+def _rule_edges(v, rule):
+    """The edges numpy.histogram_bin_edges(v, bins=rule) of the non-empty
+    float64 v, or the integer HIST_BINS_MAX when the rule asks for more bins."""
+    if rule == "fd":
+        # Custom: the Freedman-Diaconis width 2 IQR n^(-1/3), only to decide the cap before
+        # numpy allocates the edges (close values and one outlier can ask for 1e15 of them:
+        # out of memory). Checked: no public numpy function gives the number without the edges.
+        width = 2.0 * float(np.subtract(*np.percentile(v, [75, 25]))) * v.size ** (-1.0 / 3.0)
+        if float(v.max()) - float(v.min()) > (HIST_BINS_MAX + 1) * width > 0.0:
+            return HIST_BINS_MAX
+    edges = np.histogram_bin_edges(v, bins=rule)
+    return edges if edges.size - 1 <= HIST_BINS_MAX else HIST_BINS_MAX
+
+
 def histogram(values, bins=20):
-    """The histogram of the n defined values v (block 73):
-    numpy.histogram(v, bins=bins), bins equal-width bins over [min v, max v]
+    """The histogram of the n defined values v (block 73; the rule names block
+    86): numpy.histogram(v, bins=bins), equal-width bins over [min v, max v]
     (numpy widens a zero range to [v - 0.5, v + 0.5]; the last bin closed).
 
-    Returns {"counts": (bins,) int64, "edges": (bins + 1,) float64, "n": n};
-    None for n = 0. Requires bins an integer >= 1."""
-    b = _int(bins, "bins", lo=1)
+    bins: their number n_b, an integer >= 1; or a rule's name in BIN_RULES,
+    the edges then numpy.histogram_bin_edges(v, bins=rule), unless the rule
+    asks for more than HIST_BINS_MAX bins: then HIST_BINS_MAX equal bins.
+
+    Returns {"counts": (n_b,) int64, "edges": (n_b + 1,) float64, "n": n};
+    None for n = 0."""
+    if isinstance(bins, str):
+        if bins not in BIN_RULES:
+            raise AnalysisError("bins must be an integer or one of %s, got %r"
+                                % (", ".join(BIN_RULES), bins))
+        b = bins
+    else:
+        b = _int(bins, "bins", lo=1)
     v = _defined(values, "values")
     n = int(v.size)
     if n == 0:
         return None
+    if isinstance(b, str):
+        b = _rule_edges(v, b)
     counts, edges = np.histogram(v, bins=b)
     return {"counts": counts.astype(np.int64), "edges": edges.astype(np.float64), "n": n}
 

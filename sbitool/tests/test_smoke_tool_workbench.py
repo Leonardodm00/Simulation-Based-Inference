@@ -53,6 +53,16 @@ Checks
                              "status_scope" present; burst_sizes equal to block 70's;
                              boxes with a selection equal to block 70 on that selection
                              (an id a recording lacks ignored), its refusals
+    test_t86c_stages         block 86: raw_view(stage=...) equal to get_traces of
+                             si.preprocess(rec, steps[:k]) by plain loops, k = 0, 1, 2, exact
+                             and by the envelope (whose store keys are the lists of steps);
+                             noise level and threshold only where the stage is the whole
+                             chain; its refusals
+    test_t86e_project_store  block 86: with project and label the store is processed/<label>/
+                             <name>; one without the other refused; detection() and
+                             adopt_detection: another engine adopts it without detecting and
+                             stores it; False for other electrodes; configuration and
+                             compliance before a detection
     [block 74 corrects block 68: in T68f, T68g and T73b the map, kde, histogram and boxes are
     compared with block 70 / 67 called with the electrodes not "ok" (panels.status) instead
     of the hand-excluded ones, and "status_scope" is checked and set aside]
@@ -963,6 +973,122 @@ def test_t74c_status():
           "scope \"span\"" % (st["counts"], rates[1], rates[6], n, n_box))
 
 
+def test_t86c_stages():
+    _need()
+    from sbitool import analysis, cache as CA, workbench as WB
+    from sbitool.recordings import si
+    _clear_store()
+    wb = _engine()
+    wb.open("rec_A")
+    _settings_on(wb)
+    wb.detect()
+    raw = wb._open["rec_A"].raw
+    cols = analysis.view_columns(40000, FS, 0.7, 1.9, 60)
+    k0, k1 = int(cols[:, 0].min()), int(cols[:, 1].max())
+    for k, stage in enumerate(("raw", "filtered", "referenced")):
+        tr = si.preprocess(raw, STEPS[:k]).get_traces(segment_index=0, start_frame=k0,
+                                                      end_frame=k1, return_in_uV=True)
+        mn, mx = _view_loops(tr, k0, cols)
+        v = wb.raw_view(0.7, 1.9, 60, stage=stage)
+        assert np.array_equal(v["min"], mn) and np.array_equal(v["max"], mx), stage
+        assert (v["noise_level"] is None) == (v["threshold"] is None) == (k < 2), stage
+    _same(v, wb.raw_view(0.7, 1.9, 60), "the whole chain")
+    old = wb.raw_view(0.7, 1.9, 60, processed=False)
+    _same({n: old[n] for n in ("min", "max")},
+          {n: wb.raw_view(0.7, 1.9, 60, stage="raw")[n] for n in ("min", "max")}, "raw")
+    assert old["threshold"] == v["threshold"]          # block 68's call: as before
+    # by the envelope: the three stores' keys are block 68's form with the stage's steps
+    limit = WB.MAX_VIEW_VALUES
+    WB.MAX_VIEW_VALUES = 10
+    try:
+        env = [wb.raw_view(0.7, 1.9, 60, stage=s) for s in WB.STAGE_STEPS]
+        _same(wb.raw_view(0.7, 1.9, 60), env[2], "envelope of the whole chain")
+    finally:
+        WB.MAX_VIEW_VALUES = limit
+    assert not any(e["exact"] for e in env)
+    assert set(wb._open["rec_A"].env) == {
+        CA.key("envelope", {"preprocessing": s, "n_cols": 8192}) for s in (None, STEPS[:1], STEPS)}
+    n = 0
+    wb.set_settings({"preprocessing": [CAR_ROW]})
+    _refused(lambda: wb.raw_view(0.0, 1.0, 5, stage="filtered"),
+             "stage 'filtered': the settings have no bandpass_filter")
+    wb.set_settings({"preprocessing": None})
+    wb.detect()
+    for s in ("filtered", "referenced", "other", 3):
+        _refused(lambda: wb.raw_view(0.0, 1.0, 5, stage=s), "stage")
+        n += 1
+    assert wb.raw_view(0.0, 1.0, 5, stage="raw")["threshold"] is not None   # raw = the chain
+    print("[T86c] the three stages equal plain loops on get_traces; the threshold on the whole "
+          "chain only; three envelopes keyed by their steps; %d refusals" % (n + 1))
+
+
+def test_t86e_project_store():
+    _need()
+    from sbitool import project as P, workbench as WB
+    from sbitool.recordings import si
+    _clear_store()
+    f = _fixture()
+    prj = P.create(_tmpdir("prj"), "prj")
+
+    def engine(label):
+        wb = WB.Workbench(f["folder"], "spikeinterface", pattern="rec_*",
+                          options=dict(f["raw_opt"]), project=prj, label=label)
+        wb.open("rec_A")
+        _settings_on(wb)
+        return wb
+    for kw in ({"project": prj}, {"label": "b1"}):
+        _refused(lambda: WB.Workbench(f["folder"], "spikeinterface", pattern="rec_*",
+                                      options=dict(f["raw_opt"]), **kw), "project", "label")
+    one = engine("b1")
+    ext = one.configuration(need_detection=False)
+    side = {"w_size": 0.02, "W": 25}
+    known = one.compliance(side, need_detection=False)
+    _refused(one.configuration, "not detected")
+    _refused(lambda: one.compliance(side), "not detected")
+    _refused(one.detection, "not detected")
+    one.detect()
+    _same(one.configuration(), ext, "configuration")
+    _same(one.compliance(side), known, "compliance")
+    assert not os.path.exists(os.path.join(f["folder"], "sbitool_cache"))
+    d = os.path.join(prj.folder, "processed", "%s", "rec_A")
+    assert len(os.listdir(d % "b1")) == 2
+    arrays, meta = one.detection()
+    assert sorted(arrays) == ["amplitude", "counts", "electrodes", "noise_level", "samples"]
+    orig = si.from_recording
+
+    def boom(*a, **k):
+        raise AssertionError("a detection was run")
+    si.from_recording = boom
+    try:
+        two = engine("b2")
+        assert two.describe()["detected"]["scope"] is None
+        assert two.adopt_detection("rec_A", arrays, meta) is True
+        for wb in (two, engine("b2")):           # in force, then read from the store
+            assert wb.state()["steps"][0]["saved"] is True
+            _same(wb.detection(), (arrays, meta), "detection")
+            _same(wb.statistics(), one.statistics(), "statistics")
+        other = dict(arrays, electrodes=arrays["electrodes"] + 1)
+        short = dict(arrays, amplitude=arrays["amplitude"][:-1])
+        three = engine("b3")
+        assert three.adopt_detection("rec_A", other, meta) is False
+        assert three.adopt_detection("rec_A", short, meta) is False
+        assert three.describe()["detected"]["scope"] is None
+        assert not os.path.exists(d % "b3")
+        _refused(lambda: three.adopt_detection("rec_B", arrays, meta), "not open")
+        _refused(lambda: three.adopt_detection("rec_A", {}, meta), "arrays")
+    finally:
+        si.from_recording = orig
+    ts = _trains_engine()
+    ts.open("trains_C")
+    a, m = ts.detection()
+    assert sorted(a) == ["counts", "electrodes", "samples"] and m["unit"] is None
+    assert np.array_equal(a["samples"], np.concatenate([f["trains"][e] for e in range(NC)]))
+    _refused(lambda: ts.adopt_detection("trains_C", arrays, meta), "spike trains")
+    print("[T86e] the store at processed/<label>/rec_A; a detection of %d spikes adopted without "
+          "detecting, stored, read back; other electrodes and a short array refused (False)"
+          % arrays["samples"].size)
+
+
 CHECKS = [("test_t68a_listing_open", test_t68a_listing_open),
           ("test_t68b_raw_view", test_t68b_raw_view),
           ("test_t68c_detect", test_t68c_detect),
@@ -972,7 +1098,9 @@ CHECKS = [("test_t68a_listing_open", test_t68a_listing_open),
           ("test_t68g_spike_trains", test_t68g_spike_trains),
           ("test_t68h_state", test_t68h_state),
           ("test_t73b_histogram_sidecar", test_t73b_histogram_sidecar),
-          ("test_t74c_status", test_t74c_status)]
+          ("test_t74c_status", test_t74c_status),
+          ("test_t86c_stages", test_t86c_stages),
+          ("test_t86e_project_store", test_t86e_project_store)]
 
 
 def main():

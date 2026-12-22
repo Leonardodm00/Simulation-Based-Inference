@@ -78,6 +78,8 @@ _STALE_OF_EXTRACTION = {
     "gaussian_window_s": ("trace",),
 }
 _ENGINE_OPTIONS = ("detection", "preprocessing", "name")   # the engine's, never an adapter option
+# raw_view's stages (block 86): each the settings' steps up to and including the named one
+STAGE_STEPS = {"raw": None, "filtered": "bandpass_filter", "referenced": "common_reference"}
 STEP_NAMES = ("detection", "exclusion", "regions", "trace", "windows")
 
 
@@ -129,6 +131,18 @@ def _read_sidecar(path):
         raise WorkbenchError("the sidecar %r holds a JSON %s, not an object"
                              % (str(path), type(obj).__name__))
     return obj
+
+
+def threshold_line(noise_level, detection):
+    """The line the peaks were detected against, in noise_level's unit:
+    -detect_threshold sigma for peak_sign "neg", +detect_threshold sigma for
+    "pos", sigma = noise_level (a float or an array of the electrodes');
+    WorkbenchError for another sign (no single line)."""
+    sign = {"neg": -1.0, "pos": 1.0}.get(detection["peak_sign"])
+    if sign is None:
+        raise WorkbenchError("peak_sign %r has no single threshold line"
+                             % (detection["peak_sign"],))
+    return sign * float(detection["detect_threshold"]) * noise_level
 
 
 def _is_num(v):
@@ -185,9 +199,19 @@ class _Open:
 
 
 class Workbench:
-    """A folder of recordings without a bundle (block 68)."""
+    """A folder of recordings without a bundle (block 68).
 
-    def __init__(self, folder, adapter, pattern=None, options=None, use_store=True):
+    project, label (block 86; both or neither): a project and the label of
+    this folder in it: the store is then the project's,
+    <project>/processed/<label>/<recording> (cache.default_root), and nothing
+    is written into the recordings' folder."""
+
+    def __init__(self, folder, adapter, pattern=None, options=None, use_store=True, project=None,
+                 label=None):
+        if (project is None) != (label is None):
+            raise WorkbenchError("project and label go together: the store of a project is by "
+                                 "its sources' labels (got the %s only)"
+                                 % ("label" if project is None else "project"))
         options = {} if options is None else options
         if not isinstance(options, dict):
             raise WorkbenchError("options must be a dict of the adapter's options, got %r"
@@ -201,6 +225,8 @@ class Workbench:
         self.pattern = pattern
         self.options = dict(options)
         self.use_store = bool(use_store)
+        self.project = project
+        self.label = label
         self._settings = copy.deepcopy(SETTINGS_DEFAULT)
         self._open = {}
         self._current = None
@@ -484,7 +510,8 @@ class Workbench:
     # ------------------------------------------------------------ the store
 
     def _store(self, o):
-        return CA.Cache(CA.default_root(self.folder, o.name))
+        return CA.Cache(CA.default_root(self.folder, o.name, project=self.project,
+                                        label=self.label))
 
     def _spike_params(self):
         return {"preprocessing": copy.deepcopy(self._settings["preprocessing"]),
@@ -499,18 +526,32 @@ class Workbench:
                 "reader": o.entry["options"].get("reader"), "reader_options": opts,
                 "spikeinterface": spikeinterface.__version__}
 
-    def _save_whole(self, o, rec):
+    @staticmethod
+    def _arrays_of(rec):
+        """(arrays, meta) of a detected Recording (E_0 electrodes, N_e spikes of
+        electrode e): "electrodes" (E_0,) int64, increasing; "counts" (E_0,)
+        int64, the N_e; "samples" (sum N_e,) int64, the sample indices,
+        electrode after electrode; with a `signal` also "amplitude" (sum N_e,)
+        float32 and "noise_level" (E_0,) float64, in the unit meta["unit"]
+        (None without a signal); meta["source"] the Recording's source."""
         ids = sorted(rec.spikes)
         counts = np.array([rec.spikes[e].size for e in ids], dtype=np.int64)
         samples = (np.concatenate([rec.spikes[e] for e in ids]).astype(np.int64)
                    if ids else np.zeros(0, dtype=np.int64))
-        amp = np.concatenate([rec.signal["amplitude"][e] for e in ids]).astype(np.float32)
-        noise = np.array([rec.signal["noise_level"][e] for e in ids], dtype=np.float64)
-        meta = {"unit": rec.signal["unit"], "source": copy.deepcopy(rec.source)}
+        out = {"electrodes": np.array(ids, dtype=np.int64), "counts": counts, "samples": samples}
+        meta = {"unit": None, "source": copy.deepcopy(rec.source)}
+        if rec.signal is not None:
+            out["amplitude"] = np.concatenate([rec.signal["amplitude"][e]
+                                               for e in ids]).astype(np.float32)
+            out["noise_level"] = np.array([rec.signal["noise_level"][e] for e in ids],
+                                          dtype=np.float64)
+            meta["unit"] = rec.signal["unit"]
+        return out, meta
+
+    def _save_whole(self, o, rec):
+        arrays, meta = self._arrays_of(rec)
         try:
-            self._store(o).save("spikes", self._spike_params(), o.entry["path"],
-                                {"electrodes": np.array(ids, dtype=np.int64), "counts": counts,
-                                 "samples": samples, "amplitude": amp, "noise_level": noise},
+            self._store(o).save("spikes", self._spike_params(), o.entry["path"], arrays,
                                 meta=meta)
             return True
         except CA.CacheError:   # a source the store cannot hold as plain JSON: kept in memory
@@ -531,9 +572,19 @@ class Workbench:
                    None)
         if man is None or not isinstance(man.get("meta"), dict):
             return False
+        rec = self._recording_of(o, arr, man["meta"])
+        if rec is None:
+            return False
+        o.whole, o.whole_when, o.whole_saved = rec, man.get("created_utc"), True
+        return True
+
+    def _recording_of(self, o, arr, meta):
+        """The detected Recording of o (kind raw) that (arr, meta), in
+        _arrays_of's form, describe; None when their electrodes are not o's or
+        the Recording is not valid."""
         ids = [int(e) for e in arr["electrodes"]]
         if ids != o.ids:
-            return False
+            return None
         bounds = np.concatenate([[0], np.cumsum(arr["counts"])])
         spikes, amp, noise = {}, {}, {}
         for i, e in enumerate(ids):
@@ -545,12 +596,50 @@ class Workbench:
         from sbitool.interfaces import Recording
         rec = Recording(name=o.name, spikes=spikes, fs_raw_hz=self._fs(o),
                         n_samples=self._n_samples(o), positions_um=self._positions(o), grid=None,
-                        source=man["meta"]["source"],
-                        signal={"unit": man["meta"]["unit"], "noise_level": noise,
-                                "amplitude": amp})
-        if rec.check():
+                        source=copy.deepcopy(meta["source"]),
+                        signal={"unit": meta["unit"], "noise_level": noise, "amplitude": amp})
+        return None if rec.check() else rec
+
+    @_guard
+    def detection(self, name=None):
+        """(arrays, meta) of the whole recording's detection in force
+        (_arrays_of; block 86), the form adopt_detection takes back; of a
+        spike-train recording its file's trains (no amplitude, no noise level,
+        unit None). `name`: another open recording. WorkbenchError when the
+        whole recording is not detected."""
+        o = self._named(name)
+        rec = o.trains if o.kind == "spikes" else o.whole
+        if rec is None:
+            raise WorkbenchError("the recording %r is not detected as a whole: call detect"
+                                 % (o.name,))
+        return self._arrays_of(rec)
+
+    @_guard
+    def adopt_detection(self, name, arrays, meta):
+        """Takes a whole-recording detection computed elsewhere, made with the
+        settings in force, as the open raw recording `name`'s (block 86):
+        kept in the store as detect keeps its own, and in force from now on.
+        arrays, meta: exactly as detection() gives them for a raw recording.
+        False, nothing changed, when the electrodes are not the recording's or
+        the arrays do not make a valid Recording. The settings are the
+        caller's word: nothing here can check them."""
+        o = self._named(name)
+        if o.kind != "raw":
+            raise WorkbenchError("the recording %r is spike trains: there is no detection to "
+                                 "adopt" % (o.name,))
+        need = ("electrodes", "counts", "samples", "amplitude", "noise_level")
+        if not isinstance(arrays, dict) or set(arrays) != set(need) \
+                or not isinstance(meta, dict) or set(meta) != {"unit", "source"}:
+            raise WorkbenchError("a detection to adopt is the arrays %s and the meta unit, source"
+                                 % ", ".join(need))
+        rec = self._recording_of(o, arrays, meta)
+        if rec is None:
             return False
-        o.whole, o.whole_when, o.whole_saved = rec, man.get("created_utc"), True
+        o.whole, o.whole_when = rec, _now()
+        o.whole_saved = self._save_whole(o, rec) if self.use_store else False
+        o.preview = o.preview_span = o.preview_when = None
+        for k in ("regions", "trace"):
+            o.steps.pop(k, None)
         return True
 
     # ------------------------------------------------------------ detection
@@ -684,7 +773,8 @@ class Workbench:
     # ------------------------------------------------------------ raw voltage
 
     @_guard
-    def raw_view(self, t0, t1, n_px, electrodes=None, processed=True, progress=None):
+    def raw_view(self, t0, t1, n_px, electrodes=None, processed=True, progress=None,
+                 stage=None):
         """The view of the raw voltage over [t0, t1) [s] in n_px pixel
         columns (kind raw only): {"electrodes", "min", "max" ((n_e, n_px)
         float32), "unit", "exact", "noise_level": {e: float} | None,
@@ -702,7 +792,13 @@ class Workbench:
         contains the exact view. noise_level and threshold (=
         detect_threshold x noise level, negative for peak_sign "neg") from
         the detection in force; None when there is none, or when only a
-        preview is in force and the span is not inside it."""
+        preview is in force and the span is not inside it.
+        stage (block 86; None: as above; else `processed` is not read): "raw"
+        the signal as given, "filtered" after the settings' steps up to and
+        including bandpass_filter, "referenced" up to and including
+        common_reference; WorkbenchError for a stage whose step the settings
+        have not. noise_level and threshold are then None unless the stage is
+        the whole chain (they belong to the signal detected on)."""
         o = self._cur()
         if o.kind != "raw":
             raise WorkbenchError("the recording %r is spike trains: it has no raw voltage"
@@ -713,6 +809,7 @@ class Workbench:
         n_px = int(n_px)
         if not isinstance(processed, (bool, np.bool_)):
             raise WorkbenchError("processed must be true or false, got %r" % (processed,))
+        steps, whole_chain = self._view_steps(processed, stage)
         if electrodes is None:
             ids = list(o.ids)
         else:
@@ -725,7 +822,8 @@ class Workbench:
             ids = sorted(set(int(e) for e in electrodes))
             if not ids:
                 raise WorkbenchError("electrodes is empty")
-        sig = self._processed(o) if processed else o.raw
+        from sbitool.recordings import si
+        sig = si.preprocess(o.raw, steps)
         uv = bool(o.raw.has_scaleable_traces())
         n, fs = self._n_samples(o), self._fs(o)
         cols = analysis.view_columns(n, fs, t0, t1, n_px)
@@ -736,40 +834,55 @@ class Workbench:
             view = analysis.view_from_samples(tr, k0, n, fs, t0, t1, n_px)
             exact = True
         else:
-            env = self._envelope(o, sig, processed, uv, progress)
+            env = self._envelope(o, sig, steps, uv, progress)
             rows = [o.ids.index(e) for e in ids]
             view = analysis.view_from_envelope(env[rows], n, fs, t0, t1, n_px)
             exact = False
         noise = thr = None
         rec = None
-        if o.whole is not None:
+        if not whole_chain:
+            pass
+        elif o.whole is not None:
             rec = o.whole
         elif o.preview is not None and o.preview_span[0] <= t0 and t1 <= o.preview_span[1]:
             rec = o.preview
         if rec is not None:
             det = rec.source.get("detection", self._settings["detection"])
-            sign = {"neg": -1.0, "pos": 1.0}.get(det["peak_sign"])
-            if sign is None:
-                raise WorkbenchError("peak_sign %r has no single threshold line"
-                                     % (det["peak_sign"],))
             noise = {e: float(rec.signal["noise_level"][e]) for e in ids}
-            thr = {e: sign * float(det["detect_threshold"]) * noise[e] for e in ids}
+            thr = {e: threshold_line(noise[e], det) for e in ids}
         return {"electrodes": ids, "min": np.ascontiguousarray(view[:, :, 0]),
                 "max": np.ascontiguousarray(view[:, :, 1]), "unit": "uV" if uv else "raw",
                 "exact": exact, "noise_level": noise, "threshold": thr}
 
-    def _envelope(self, o, sig, processed, uv, callback):
+    def _view_steps(self, processed, stage):
+        """(steps, whole_chain): the preprocessing steps (None or a list) a view
+        applies, and whether its noise levels and thresholds are shown: always
+        with stage None (block 68), else when the steps are all the settings'."""
+        chain = copy.deepcopy(self._settings["preprocessing"])
+        if stage is None:
+            return (chain if processed else None), True
+        if not isinstance(stage, str) or stage not in STAGE_STEPS:
+            raise WorkbenchError("unknown stage %r; they are %s" % (stage, ", ".join(STAGE_STEPS)))
+        name, names = STAGE_STEPS[stage], [s["name"] for s in chain or []]
+        if name is None:
+            return None, not names
+        if name not in names:
+            raise WorkbenchError("stage %r: the settings have no %s" % (stage, name))
+        k = names.index(name) + 1
+        return chain[:k], k == len(names)
+
+    def _envelope(self, o, sig, steps, uv, callback):
         """(n_channels in o.ids' order, n_cols, 2) float32: analysis.envelope's
-        columns of the whole signal (column_bounds(n_samples, n_cols)),
-        computed in chunks of ENVELOPE_CHUNK_S: each column's part inside a
-        chunk is reduced by analysis.envelope(part, 1) and the parts of a
-        column combined by the minimum of their minima and the maximum of
-        their maxima (exact: a column's extremes are the extremes of its
-        parts)."""
+        columns (column_bounds(n_samples, n_cols)) of the whole signal `sig`,
+        o's with the preprocessing `steps` (None or a list: they are part of
+        the result's key in the store), computed in chunks of
+        ENVELOPE_CHUNK_S: each column's part inside a chunk is reduced by
+        analysis.envelope(part, 1) and the parts of a column combined by the
+        minimum of their minima and the maximum of their maxima (exact: a
+        column's extremes are the extremes of its parts)."""
         n, fs = self._n_samples(o), self._fs(o)
         n_cols = min(ENVELOPE_COLS, n)
-        params = {"preprocessing": copy.deepcopy(self._settings["preprocessing"])
-                  if processed else None, "n_cols": int(n_cols)}
+        params = {"preprocessing": steps, "n_cols": int(n_cols)}
         k = CA.key("envelope", params)
         if k in o.env:
             return o.env[k]
@@ -1003,26 +1116,32 @@ class Workbench:
         return o.trains if o.kind == "spikes" else (o.whole or o.preview)
 
     @_guard
-    def configuration(self):
+    def configuration(self, need_detection=True):
         """panels.configuration of the detection in force (whole or preview:
-        it reads the device and the rate only) with the settings."""
-        return self._extraction(self._any_in_force(self._cur()))
+        it reads the device and the rate only) with the settings.
+        need_detection False (block 86): of the open recording before any
+        detection too, the same block."""
+        o = self._cur()
+        if not need_detection:
+            return self._extraction(self._skeleton(o, raw_like=o.kind == "raw"))
+        return self._extraction(self._any_in_force(o))
 
     @_guard
-    def compliance(self, sidecar=None, active=True, sidecar_path=None):
+    def compliance(self, sidecar=None, active=True, sidecar_path=None, need_detection=True):
         """panels.compliance of configuration() and the settings' W. With
         sidecar_path, the JSON file at that path is read as the sidecar (a
         shard_*.json beside a bank's shard, or any file holding one sidecar
         object); both sidecar and sidecar_path given, or a path that cannot
-        be read or does not hold a JSON object: WorkbenchError."""
+        be read or does not hold a JSON object: WorkbenchError.
+        need_detection: as configuration's."""
         if sidecar_path is not None:
             if sidecar is not None:
                 raise WorkbenchError("give the sidecar or its path (sidecar_path), not both")
             sidecar = _read_sidecar(sidecar_path)
         if not active:
             return panels.compliance(None, self._settings["W"], sidecar, active=False)
-        return panels.compliance(self.configuration(), self._settings["W"], sidecar,
-                                 active=True)
+        return panels.compliance(self.configuration(need_detection), self._settings["W"],
+                                 sidecar, active=True)
 
     # ------------------------------------------------------------ the state
 
