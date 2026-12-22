@@ -874,6 +874,12 @@ model.
 A weak self-limiting effect is worth noting [reasoning]: widening `C_bar`
 raises `p_eff` as well as lowering `T_gg'`, since both come from the same
 matrix. That is a brake, not a guarantee; the NPE term does the real work.
+[corrected 2026-11-29 (block 62b's report, D-219): by eq. (9), `p_eff = d_theta - tr(Sigma_0^{-1} C_bar)`
+with `Sigma_0` positive definite, so widening `C_bar` LOWERS `p_eff`, as it lowers `T_gg'`. The brake is
+that the target moves the same way as the statistic: a change of `C_bar` closes less of the gap
+`log T_gg' - log p_eff` than the change of `T_gg'` alone would. Checked numerically: over 2000 random
+`(Sigma_0, C_bar, Delta_gg')` and positive semi-definite widenings, `p_eff` and `T_gg'` both fell in every
+case. The conclusion stands: a brake, not a guarantee.]
 
 **Warm-up.** Two independent reasons for it. First, `C` is estimated from the
 posterior, so before the flow is meaningful the metric is undefined -- there is

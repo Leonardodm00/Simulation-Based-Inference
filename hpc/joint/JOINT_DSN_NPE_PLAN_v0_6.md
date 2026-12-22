@@ -688,7 +688,7 @@ ran two of these together.*
 Also stop-gradient through $\bar C$, recomputed per epoch and held fixed within
 it. A weak self-limiting effect exists but is not a guarantee: widening
 $\bar C$ raises $p_{\rm eff}$ as well as lowering $T_{gg'}$, since both come
-from the same matrix [reasoning].
+from the same matrix [reasoning]. [corrected 2026-11-29 (block 62b's report, D-219): by eq. (9), $p_{\rm eff} = d_\theta - \mathrm{tr}(\Sigma_0^{-1}\bar C)$ with $\Sigma_0$ positive definite, so widening $\bar C$ LOWERS $p_{\rm eff}$, as it lowers $T_{gg'}$. The brake is that the target moves the same way as the statistic: a change of $\bar C$ closes less of the gap $\log T_{gg'} - \log p_{\rm eff}$ than the change of $T_{gg'}$ alone would. Checked numerically: over 2000 random $(\Sigma_0, \bar C, \Delta_{gg'})$ and positive semi-definite widenings, $p_{\rm eff}$ and $T_{gg'}$ both fell in every case. And $\bar C$ is recomputed at every step, not per epoch (the code; block 62b corrected the module's docstring).]
 
 #### (f) Multimodality breaks the summary, not the metric
 

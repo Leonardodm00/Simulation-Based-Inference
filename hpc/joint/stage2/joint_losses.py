@@ -26,10 +26,16 @@ carelessly.
      ignore its conditioner).
   2. **Stop-gradient through C_bar.** The metric and the target are both built
      from `C_bar.detach()`, so the optimiser cannot reduce the loss by
-     inflating the posterior. Note the consequence, which is deliberate: within
-     an epoch p_eff is a CONSTANT, so the self-limiting effect of S2.5e (a
-     wider C_bar raises p_eff too) acts only across epochs, when C_bar is
-     recomputed. That is the intended behaviour and not an oversight.
+     inflating the posterior. Note the consequence, which is deliberate: the
+     target p_hat_eff is recomputed at EVERY step, from that step's C_bar
+     (the draws of that step's pairs), and it carries no gradient: within a
+     step it is a constant to the optimiser, and C_bar reaches the target
+     only through the next step's recomputation, never through a gradient
+     (S2.5e). It is the detachment, not an epoch boundary, that removes the
+     route; nothing in this module is held fixed across the steps of an
+     epoch. That is the intended behaviour and not an oversight.
+     [corrected 2026-11-29, block 62b: this said "within an epoch p_eff is a
+     CONSTANT ... acts only across epochs", which the code never did]
   3. **The target is not zero.** eq. (3c) diverges as T -> 0+, so the constant
      map -- the global minimum of every pure invariance objective -- is pushed
      to +infinity rather than merely penalised.

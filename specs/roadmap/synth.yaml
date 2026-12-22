@@ -271,6 +271,16 @@ implementation:
     needs_hpc: false
     jobs: []
 
+  - id: I62
+    title: "the space refuses what it cannot replay; one-value overrides; the metric batch's classes"
+    summary: "Pipeline fixes found while the tool's prototypes were built: a search's space is refused before the tuner starts when its replay would leave it, a one-value override holds an axis, num_bins may only be the space's value, and unlabelled rows no longer take a share of the metric batch (D-216)."
+    block: 62
+    parent: S4
+    depends_on: [I26]
+    needs_theory: []
+    needs_hpc: false
+    jobs: []
+
 # Revisions: a change one side has to absorb because of the other
 # (roadmap.py revise). An implementation stage's flag clears when its
 # code changes after the flag's commit; a topic's when its status
