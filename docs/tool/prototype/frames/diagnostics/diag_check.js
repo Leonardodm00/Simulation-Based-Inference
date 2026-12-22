@@ -9,7 +9,10 @@
 // (S) what the run's steps compute from them with the parameters (curves, bands, counts, the local estimate, the
 //     corrected T), recomputed here and compared with the frame's results;
 // (E) the failures' standard signatures, numerically; (L) the layout's own rules (no verdict sentence on a panel,
-//     every key under "diagnostics", the model page, names from the model, ASCII).
+//     every key under "diagnostics", the model page, names from the model, ASCII);
+// (C) the drawings apart from the illustrative data: with the marked blocks cut as the application's build cuts them, the
+//     layout has no computation and no example; given the frame's values it draws, says and lists exactly what the frame
+//     does; without a value every panel is empty with its reason; each value taken away in turn: no throw, no number made up.
 // Usage: node --max-old-space-size=2500 diag_check.js [frame] [raw]
 const fs = require('fs');
 const K = require(__dirname + '/../shared/kit/kit_check.js');
@@ -128,8 +131,8 @@ EXS.forEach(ex => SETTINGS.forEach(([pr, pa]) => { const c = runWith({ example: 
   const B = Pm.sbc_bins, S = ref.S; ref.ranks.forEach((r, k) => { const u = r.map(x => (x + 0.5) / (S + 1)).sort((a, b) => a - b); let Dm = 0; u.forEach((x, i) => { Dm = Math.max(Dm, (i + 1) / N - x, x - i / N); });
     const h = new Array(B).fill(0); r.forEach(x => h[Math.floor(x * B / (S + 1))]++);
     need(close(Rs.sbc.per[k].D, Dm, 1e-12) && JSON.stringify(Rs.sbc.per[k].counts) === JSON.stringify(h), tag + ': SBC gap and histogram of ' + (k + 1)); });
-  const sl = Pm.sbc_level; need(Rs.sbc.lo === binomPpf((1 - sl) / 2, N, 1 / B) && Rs.sbc.hi === binomPpf(1 - (1 - sl) / 2, N, 1 / B) && close(Rs.sbc.eps, dkw(N, sl)) && close(Rs.sbc.epsFam, Math.sqrt(Math.log(2 * P / (1 - Pm.sbc_family)) / (2 * N))), tag + ': SBC bands');
-  const tp = ecdfOn(ref.f); need(Rs.tarp.ecp.every((v, i) => Math.abs(v - tp[i]) < 1e-12) && close(Rs.tarp.eps, dkw(N, Pm.tarp_level)), tag + ': TARP curve and band at ' + Pm.tarp_level);
+  const sl = Pm.sbc_level; need(Rs.sbc.lo.length === B && Rs.sbc.hi.length === B && Rs.sbc.lo.every(v => v === binomPpf((1 - sl) / 2, N, 1 / B)) && Rs.sbc.hi.every(v => v === binomPpf(1 - (1 - sl) / 2, N, 1 / B)) && close(Rs.sbc.eps, dkw(N, sl)) && close(Rs.sbc.epsFam, Math.sqrt(Math.log(2 * P / (1 - Pm.sbc_family)) / (2 * N))), tag + ': SBC bands');
+  const tp = ecdfOn(ref.f); need(Rs.tarp.random.ecp.every((v, i) => Math.abs(v - tp[i]) < 1e-12) && close(Rs.tarp.eps, dkw(N, Pm.tarp_level)), tag + ': TARP curve and band at ' + Pm.tarp_level);
   need(Rs.contraction.n === ref.con.filter(v => v >= Pm.con_thr - 1e-9).length, tag + ': informed parameters at ' + Pm.con_thr);
   const k = Pm.lct_k, qq = (1 - Pm.lct_level) / 2 / RAW.lct_grid.length; Rs.local.obs.forEach((o, j) => need(o.rhat.every((v, i) => Math.abs(v - ref.nn[j].slice(0, k).filter(n => ref.hpd[n] <= RAW.lct_grid[i] + 1e-12).length / k) < 1e-12), tag + ': local estimate at observation ' + (o.obs + 1) + ' with k = ' + k));
   need(Rs.local.lo.every((v, i) => v === binomPpf(qq, k, RAW.lct_grid[i]) / k), tag + ': local band');
@@ -149,8 +152,8 @@ sec('E');
   need(st(O.c, 'tarp') === 'flag' && st(O.c, 'replicate') === 'flag' && st(O.c, 'curves') === 'flag' && O.R.local.obs.every(o => !o.inside), 'overconfident: TARP, replicates, curves and every local plot flagged');
   need(B.R.coverage.signed < 0 && st(B.c, 'coverage') === 'flag', 'biased: coverage below the diagonal');
   const BI = Object.keys(KD.bias).map(k => [+k - 1, KD.bias[k]]);
-  BI.forEach(([k, s]) => need((s > 0 ? B.R.sbc.per[k].mf < 0.4 : B.R.sbc.per[k].mf > 0.6) && B.R.sbc.per[k].out && Math.sign(B.R.recovery.bias[k]) === Math.sign(s), 'biased ' + KD.model.parameters[k].name + ': skewed ranks (' + B.R.sbc.per[k].shape + '), recovery offset ' + B.R.recovery.bias[k].toFixed(2)));
-  need([...Array(P).keys()].filter(k => !BI.some(x => x[0] === k)).every(k => B.R.sbc.per[k].mf > 0.4 && B.R.sbc.per[k].mf < 0.6), 'biased: the other parameters\' ranks centred');
+  BI.forEach(([k, s]) => need((s > 0 ? B.R.sbc.per[k].sim.mf < 0.4 : B.R.sbc.per[k].sim.mf > 0.6) && B.R.sbc.per[k].out && Math.sign(B.R.recovery.bias[k]) === Math.sign(s), 'biased ' + KD.model.parameters[k].name + ': skewed ranks (' + B.R.sbc.per[k].shape + '), recovery offset ' + B.R.recovery.bias[k].toFixed(2)));
+  need([...Array(P).keys()].filter(k => !BI.some(x => x[0] === k)).every(k => B.R.sbc.per[k].sim.mf > 0.4 && B.R.sbc.per[k].sim.mf < 0.6), 'biased: the other parameters\' ranks centred');
   need(C.R.recovery.inside.every(v => Math.abs(v - 0.8) <= 0.1) && O.R.recovery.inside.every(v => v < 0.8), 'recovery: 80 % intervals hold about 80 % when calibrated, fewer when overconfident');
   need(B.c._L().popovers[0].blocks[1].rows(B.c._S('sbc')).length === P, 'the list of parameters in focus');
   B.c.kitSelect(['par:2'], 'set'); need(B.c._status('recovery').kind === 'flag' && /biased high/.test(B.c._infoParts('sbc')[0].paras.map(p => p.t || p.text || '').join(' ') + JSON.stringify(B.c._infoParts('sbc')[0])), 'biased: selecting g_GABA in the overview flags its recovery and names the shape'); }
@@ -235,4 +238,44 @@ sec('L');
   const src = ['diag_layout.js', 'diag_data.py', 'gen_diag.py', 'diag_check.js', 'make_tours.py', 'diagnostics.tours.json', 'diagnostics.md', 'README.md'].map(f => fs.readFileSync(__dirname + '/' + f, 'utf8')).join('');
   need(!/[^\x00-\x7f]/.test(src) && src.indexOf('\r') < 0, 'the sources are pure ASCII with LF');
   need(fs.statSync(FRAME).size < 3.2e6, 'the built file under 3.2 MB (' + (fs.statSync(FRAME).size / 1e6).toFixed(2) + ' MB)'); }
+// ================================================================ (C) the drawings apart from the illustrative data
+sec('C');
+{ const CUT = /^[ \t]*\/\/ @illustrative\b[\s\S]*?^[ \t]*\/\/ @end\b[^\n]*\n/gm, src = fs.readFileSync(__dirname + '/diag_layout.js', 'utf8'), left = src.replace(CUT, '');
+  const code = F.code.replace(CUT, '').replace(/^var KIT_DATA = .*;$/m, 'var KIT_DATA = PAGE_DATA;'), DCL = Object.getPrototypeOf(F.Component), own = F.Component;
+  need(src.match(CUT).length === 2 && !/@illustrative|\/\/ @end/.test(left) && F.code.indexOf(src.match(CUT)[1]) > 0, 'C2: two marked blocks, whole, and the frame built with them');
+  const words = left.replace(/^\s*\/\/.*$/gm, '').match(/\bmedian\(|\b(dkw|binomPpf|ecdfOn|maxDev|meanDev|caseOf|sbcOf|shapeOf|SIM|compute|byExample|D\.(cases|enc|lp|curves|trials|truth|k0|N|P|M|E|R|epochs|patience|bias|model))\b/g) || [];
+  need(words.length === 0, 'C2: no generator and no name of the frame\'s data outside the marked blocks (' + words.join(', ') + ')');
+  function page(data, props) { F.Component = new Function('DCLogic', 'PAGE_DATA', code + '\nreturn Component;')(DCL, data); try { return F.mk(props); } finally { F.Component = own; } }
+  // everything a panel shows: the canvas calls, the hit regions, the view's points, the legend, the status, the information
+  function shown(c, pid) { const p = c._P(pid), S = c._S(pid), log = [], t = { kitAxes: [] }, err = (c._cbErr || []).length;
+    const ctx = new Proxy(t, { get(o, k) { if (k in o) return o[k]; if (k === 'measureText') return s => ({ width: 6 * String(s).length }); return function () { log.push([k].concat([].slice.call(arguments))); }; }, set(o, k, v) { o[k] = v; log.push([k, v]); return true; } });
+    const hits = p.draw ? c._cb(p.draw, [ctx, { x: 0, y: 0, w: 640, h: 360 }, S, c._lib().D], [], pid + '.draw') : null, st = c._status(pid), spec = p.view ? c._viewSpec(pid) : null;
+    const out = { log: log, hits: hits, spec: spec && { comps: spec.comps, held: spec.held, pts: spec.pts, groups: spec.groups }, legend: c._legendOf(pid), status: [st.kind, st.reason], info: c._infoParts(pid) };
+    out.err = (c._cbErr || []).slice(err); out.text = JSON.stringify([log.filter(q => q[0] === 'fillText').map(q => q[1]), hits || 0, out.legend.map(q => q.name), out.status, out.info]); out.axes = t.kitAxes.length; return out; }
+  const pageData = ex => ({ model: KD.model, classParameter: KD.classParameter, embeddingDim: KD.embeddingDim, heldout: KD.heldout, training: KD.training.byExample[ex], search: KD.search, card: KD.card.byExample[ex] });
+  function give(c, R, W) { const w = {}; Object.keys(R).forEach(k => { w[k] = Object.assign({}, W[k], { ex: null }); }); c.setState({ results: { _: R }, ranWith: { _: w } }); c._resLatest = null; c._ranLatest = null; return c; }
+  const clean = v => { const o = Object.assign({}, v); delete o.sim; return o; };
+  EXS.forEach(ex => ['standard', 'author'].forEach(layer => { const a = F.mk({ example: ex, layer: layer }); F.render(a); a._runGo(); a._flush(); a.kitSelect(['par:2'], 'set');
+    const R = {}; Object.keys(a._results()).forEach(k => { R[k] = clean(a._results()[k]); });
+    const b = page(pageData(ex), { layer: layer }); give(b, R, a._ranWith()); b.kitSelect(['par:2'], 'set');
+    need(b._L().steps.every(s => !s.compute) && !b._L().example && !b._L().tourDo.exOver, 'C2: the cut layout has no computation, no example');
+    ['class', 'param'].forEach(by => { [a, b].forEach(c => c.setState({ more: { embedding: { by: by } } }));
+      a._L().panels.forEach(p => { const x = shown(a, p.id), y = shown(b, p.id), k = ['log', 'hits', 'spec', 'legend', 'status', 'info'].filter(q => JSON.stringify(x[q]) !== JSON.stringify(y[q])); need(!k.length && !x.err.length && !y.err.length && (x.log.length > 20 || (x.spec && x.spec.pts.length === N)), 'C1: ' + p.id + ', ' + ex + ', ' + layer + ', by ' + by + ': the same picture and words from the values alone (' + k.concat(x.err, y.err).join('; ') + ')'); }); });
+    need(JSON.stringify(a._L().railPages[0].rows(a._S())) === JSON.stringify(b._L().railPages[0].rows(b._S())) && JSON.stringify(a._L().popovers[0].blocks[1].rows(a._S())) === JSON.stringify(b._L().popovers[0].blocks[1].rows(b._S())), 'C1: the Model page and the list of parameters from the values alone, ' + ex + ', ' + layer); }));
+  // nothing given: before a run, and with a run that returned no value (the kit stores `true`)
+  const EMPTY = /Nothing to draw: missing or not defined: /;
+  [{}, { model: KD.model }].forEach(data => { const c = page(data, { layer: 'author' }); F.render(c, 'no data'); c._runGo(); c._flush(); F.render(c, 'no data, run');
+    c._L().panels.forEach(p => { const s = shown(c, p.id); need(!s.err.length && s.axes === 0 && !(s.hits || []).length && !s.spec && !s.legend.length && s.status[0] === 'needs' && EMPTY.test(s.status[1]) && (!p.draw || s.log.filter(q => q[0] === 'fillText').map(q => q[1]).join(' ') === s.status[1]), 'C2: ' + p.id + ' without a value: empty, the reason in the picture, the status and the information (' + s.status.join(': ') + ' ' + s.err + ')'); });
+    need(!(c._cbErr || []).length && c._L().railPages[0].rows(c._S()).length === 1 && c._problems().length === 0, 'C2: no data: nothing throws, the Model page says that no description is loaded (' + (c._cbErr || []).join('; ') + ')'); });
+  // each value taken away in turn (null, and NaN in place of every number of a list): the panel is as it was, or it says so
+  ['calibrated', 'overconfident', 'biased'].forEach(ex => { const a = F.mk({ layer: 'author', example: ex }); F.render(a); a._runGo(); a._flush(); const R0 = {}; Object.keys(a._results()).forEach(k => { R0[k] = clean(a._results()[k]); });
+    const nan = v => typeof v === 'number' ? NaN : v && v.shape ? Object.assign(new Float64Array(v.length).fill(NaN), { shape: v.shape }) : Array.isArray(v) ? v.map(nan) : v && typeof v === 'object' ? Object.keys(v).reduce((o, k) => { o[k] = nan(v[k]); return o; }, {}) : v;
+    const at = (o, path, fn) => { const c = Object.assign({}, o); if (path.length === 1) c[path[0]] = fn(o[path[0]]); else c[path[0]] = at(o[path[0]], path.slice(1), fn); return c; };
+    let n = 0; const base = {}; const mkB = R => { const b = page(pageData(ex), { layer: 'author' }); give(b, R, a._ranWith()); b.setState({ more: { embedding: { by: 'param' } } }); return b; }, b0 = mkB(R0); b0._L().panels.forEach(p => { base[p.id] = shown(b0, p.id).text; });
+    Object.keys(R0).forEach(id => { const paths = []; Object.keys(R0[id]).forEach(k => { paths.push([k]); const v = R0[id][k]; if (v && typeof v === 'object' && !Array.isArray(v) && !v.shape) Object.keys(v).forEach(q => paths.push([k, q])); });
+      if (id === 'sbc') Object.keys(R0.sbc.per[KD.k0]).forEach(q => paths.push(['per', q]));
+      paths.forEach(path => [() => null, nan].forEach((fn, j) => { const R = Object.assign({}, R0); R[id] = path[0] === 'per' && path[1] ? Object.assign({}, R0.sbc, { per: R0.sbc.per.map((q, k) => k === KD.k0 ? at(q, [path[1]], fn) : q) }) : at(R0[id], path, fn); const b = mkB(R);
+        b._L().panels.filter(p => p.step).forEach(p => { n++; const s = shown(b, p.id), same = s.text === base[p.id], said = EMPTY.test(s.status[1]) || /not defined/.test(s.text), bad = /\b(null|undefined|NaN|Infinity)\b/.test(s.text.replace('null test', ''));
+          need(!s.err.length && (same || said) && (same || !bad), 'C2: ' + p.id + ' with ' + id + '.' + path.join('.') + (j ? ' NaN' : ' null') + ': as it was, or it says what is missing (' + (s.err[0] || '') + (bad ? ' a bare null or NaN in a text' : '') + ')'); }); })); });
+    console.log('(C) values taken away, panels looked at, ' + ex + ': ' + n); }); }
 process.exit(K.report(F));

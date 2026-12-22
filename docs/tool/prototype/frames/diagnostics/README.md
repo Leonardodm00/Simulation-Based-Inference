@@ -15,8 +15,8 @@ overconfident, every network 0.75 as wide; biased, six parameters shifted by 0.9
 32. The script calls the pipeline's own functions (`hpc/npe_diagnostics.py`, `hpc/npe_local.py`,
 `hpc/joint/stage3/joint_diagnostics.py`, `hpc/joint/replicate_statistic.py`, read-only) for the primary outputs (HPD
 levels, ranks, TARP fractions, quantiles, contraction, the information spectrum, the replicate statistic, the
-encoder's spectrum, three principal components, k-means, ARI, silhouette); the run's steps (in `diag_layout.js`) turn
-them into curves, bands, counts and readings with the parameters' values. The two seeds were chosen so that the
+encoder's spectrum, three principal components, k-means, ARI, silhouette); the run's steps (the marked block of
+`diag_layout.js`, see "The drawings and the illustrative data") turn them into curves, bands, counts and readings with the parameters' values. The two seeds were chosen so that the
 well-calibrated example passes every band. The training curves and the search's trials are illustrative shapes (run
 records), anchored on the computed held-out log-probabilities.
 
@@ -36,11 +36,33 @@ example values of D-239 (`CARD` in `diag_data.py`): the illustrative project hol
 | File | What it is |
 |---|---|
 | `diag_data.py` | The seeded illustrative data and the pipeline estimators' outputs (writes `diag_data.json`, embedded, and `diag_raw.json`, the raw data the check recomputes from) |
-| `diag_layout.js` | The layout object: panels, information texts, parameters with their keys, steps, presets, problems, the Model page, the tours' actions |
+| `diag_layout.js` | The layout object: panels, information texts, parameters with their keys, steps, presets, problems, the Model page, the tours' actions; the illustrative data in marked blocks |
 | `gen_diag.py` | The generator (calls `kit_build.build`) |
 | `make_tours.py` | Writes `diagnostics.tours.json` and `diagnostics.md` |
-| `diag_check.js` | The node check: the kit's `all(F)`, then the numbers (D, S), the signatures (E) and the layout's rules (L) |
+| `diag_check.js` | The node check: the kit's `all(F)`, then the numbers (D, S), the signatures (E), the layout's rules (L) and the drawings without the illustrative data (C) |
 | `render/make_scenarios.py` | Writes `render/sc_<layer>.json` and `render/sc_walk.json` |
+
+## The drawings and the illustrative data (SPEC, blocks 98 to 102, C1 to C8; commit A of block 100, 2026-12-22)
+
+`diag_layout.js` holds two things that are now apart, and no pixel changed when they were separated:
+
+- **the layout and its drawings**, which read only the results of the steps (`S.results[step]`), the state (`S.view`, `S.sel`,
+  `S.params`) and the fields of `kit.data` named in the file's head, each at the moment it draws. One form per step: the
+  head of the file lists every field;
+- **the illustrative data**, between the lines `// @illustrative` and `// @end`: the generators `SIM[step]` that return
+  those forms from `diag_data.json`, the training, search and card records per example, the example switch with its tour's
+  actions. The application's build cuts these blocks (`sbitool/web/pages/src/build_pages.py`), and the server's records take
+  their place through an adapter. (Two blocks: the second, one line, picks an example's record.)
+
+A missing value never becomes a number. `WANTS` lists what each panel cannot be drawn without; when one is absent, null or
+NaN, the picture is empty with the sentence "Nothing to draw: missing or not defined: ...", the status and the information
+say the same, and the legend is empty. (The embedding is drawn by the kit's view, which has no place for a sentence: its
+picture is blank and the status and the information give the reason.) A single statistic that is not defined reads "not
+defined". `diag_check.js` (C) cuts the blocks as the build does and checks: no generator and no name of the frame's data is
+left; given the values alone, every panel draws, says and lists exactly what the frame does; without a value every panel is
+empty with its reason; each value taken away in turn (null, then NaN) gives no exception and no bare null in a text.
+
+The ids of the two advices are `"<name>:<configuration key>"`, so that their `why` and fixes attach to the engine's.
 
 ## Regenerate and check
 
