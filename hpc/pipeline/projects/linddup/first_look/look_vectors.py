@@ -246,21 +246,22 @@ def _first_iter(path, pnames, n_dims):
 
 def pooled_campaigns(cfg):
     """[D-316] [(root, manifests, iter_files)] of ann.pooled_roots: every
-    manifest and the first iteration file of each. [] when the key is absent."""
+    manifest and the first ann.n_iter_files iteration files of each (as the
+    reference's; check M1 of 2026-12-22). [] when the key is absent."""
     out = []
     for root in cfg["ann"].get("pooled_roots", []):
-        manifests, iters = ann_files(root, 1)
+        manifests, iters = ann_files(root, int(cfg["ann"]["n_iter_files"]))
         out.append((root, manifests, iters))
     return out
 
 
-def _pooled_check(pooled, ref_manifest_path, pnames, active, logset, pbt):
+def _pooled_check(pooled, ref_manifest_path, pnames, punits, active, logset, pbt):
     """[D-316] Checks every pooled campaign against the reference and returns
     (lo, hi, info): per free column of the reference the smallest lower and
     the largest upper bound over the reference and the pooled campaigns, and
     info (roots, files read, the reference's parameters no pooled campaign
     has). A pooled campaign must have the reference's free parameters, each
-    with the reference's log status, and no parameter the reference lacks."""
+    with the reference's log status and units, and no parameter the reference lacks."""
     lo = dict((c, float(pbt[c, 0])) for c in active)
     hi = dict((c, float(pbt[c, 1])) for c in active)
     ref_col = dict((nm, i) for i, nm in enumerate(pnames))
@@ -288,6 +289,10 @@ def _pooled_check(pooled, ref_manifest_path, pnames, active, logset, pbt):
         if diff:
             raise LC.LookRefuse("pooled campaign %s: the log status of %s differs from the "
                                 "reference's" % (root, diff))
+        bad_u = sorted(nm for nm in pn if man["param_units"][col[nm]] != punits[ref_col[nm]])
+        if bad_u:
+            raise LC.LookRefuse("pooled campaign %s: the units of %s differ from the "
+                                "reference's" % (root, bad_u))
         for c in active:
             k = col[pnames[c]]
             lo[c] = min(lo[c], float(b[k, 0]))
@@ -297,8 +302,8 @@ def _pooled_check(pooled, ref_manifest_path, pnames, active, logset, pbt):
                                 "campaign %s" % root)
         info["roots"].append(root)
         info["manifests"].extend(manifests)
-        info["iter_files"].extend(iters[:1])
-        info["columns"].append((root, pn, int(man["n_dims"]), col, iters[0]))
+        info["iter_files"].extend(iters)
+        info["columns"].append((root, pn, int(man["n_dims"]), col, list(iters)))
     seen = set()
     for _root, pn, _n, _col, _it in info["columns"]:
         seen.update(pn)
@@ -333,8 +338,8 @@ def ann_columns(manifests, iter_files, names, bounds, pooled=None):
     cols = dict(zip(act_names, active))
     pool_lo = pool_hi = pool_info = None
     if pooled:
-        pool_lo, pool_hi, pool_info = _pooled_check(pooled, manifests[0], pnames, active,
-                                                    logset, pbt)
+        pool_lo, pool_hi, pool_info = _pooled_check(pooled, manifests[0], pnames, punits,
+                                                    active, logset, pbt)
 
     # check 2: the axes
     names = [str(s) for s in names]
@@ -442,7 +447,9 @@ def ann_columns(manifests, iter_files, names, bounds, pooled=None):
            "param_names": list(pnames), "ref_bounds": ref_bounds, "pooled": None}
     if pool_info is not None:
         # [D-316] the pooled campaigns' fixed parameters and scale ratios are the reference's
-        for root, pn, pn_dims, col, it_path in pool_info["columns"]:
+        for root, pn, pn_dims, col, it_path in [
+                (r_, pn_, n_, col_, it_) for r_, pn_, n_, col_, its_ in pool_info["columns"]
+                for it_ in its_]:
             th, pa = _first_iter(it_path, pn, pn_dims)
             for nm in pn:
                 i, j = cols.get(nm), col[nm]
