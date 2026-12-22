@@ -20,13 +20,18 @@ Checks
     test_t86b_preprocessing the two steps in win's extraction; "off" and "none": absent
     test_t86c_view          view's three stages against get_traces of the chain reduced by
                             plain loops; thresholds only for the whole chain; the refusal
+    test_t86c_low_rate      a recording at 6 kHz, whose Nyquist frequency the default band
+                            reaches: the raw stage is shown, the others are refused under
+                            Filtering's name, problems names the band once
     test_t86e_labels        two labels holding a same-named recording: two records, two stores
     test_t86f_stale         a changed threshold, a changed burst key, a changed bin rule
     test_t86g_refusals      each refusal's exact name, line and key, from run and from
                             problems; an excluded id absent is ignored and named; a
                             recording of the source that refuses the settings does not stop
                             another one
-    test_t86g_advice        the two advices, compliance against a simulations source
+    test_t86g_advice        the dead time under one sample: one named refusal, from problems
+                            and from Detection; the windows' advice; compliance against a
+                            simulations source
     test_t86h_adopt         det computed in another project is loaded and used: win and
                             stats run with the detection patched to raise
     test_t86i_cancel        cancel before and after detect writes no record; nothing is
@@ -400,10 +405,34 @@ def test_t86c_view():
     assert v["threshold"] == {1: det["threshold"][1], 6: det["threshold"][6]}
     T.set_value(prj, X + "preprocessing.bandpass_filter", "off")
     _raised(PR.ProcessingRefused, lambda: eng.view(subj, 0.0, 1.0, 5, stage="filtered"),
-            "Raw view", "stage 'filtered': the settings have no bandpass_filter")
+            "Filtering", "stage 'filtered': the settings have no bandpass_filter")
     assert eng.metadata(subj)["recording"]["n_channels"] == 8
     print("[T86c] the three stages equal get_traces of the chain's first 0, 1, 2 steps by plain "
           "loops; the threshold on the whole chain only, from the record when the store is gone")
+
+
+def test_t86c_low_rate():
+    _need()
+    from spikeinterface.core import NumpyRecording
+    folder, x = _tmpdir("low"), TW._signal(np.random.default_rng(SEED + 1), 25000)
+    rec = NumpyRecording([x], sampling_frequency=6000.0, channel_ids=np.arange(8))
+    rec.set_probe(TW._probe())
+    rec.save(folder=os.path.join(folder, "rec_low"), n_jobs=1, progress_bar=False, verbose=False)
+    prj = _project("t86low", (("low", "rec_*"),), folder=folder)
+    subj, eng = "low/rec_low", PR.Processing(prj)
+    mn, mx = TW._view_loops(x[600:1200], 600, analysis.view_columns(25000, 6000.0, 0.1, 0.2, 20))
+    for _turn in range(2):          # before and after the refusals of the other stages
+        v = eng.view(subj, 0.1, 0.2, 20, stage="raw")
+        assert np.array_equal(v["min"], mn) and np.array_equal(v["max"], mx)
+        assert v["threshold"] is None and v["noise_level"] is None
+        for stage in ("filtered", "referenced", None):
+            exc = _raised(PR.ProcessingRefused,
+                          lambda: eng.view(subj, 0.1, 0.2, 20, stage=stage), "Filtering")
+            assert "Nyquist" in exc.line, exc.line
+    p, = eng.problems(subj)
+    assert (p["name"], p["severity"], p["line"]) == ("Filtering", "refuse", exc.line), p
+    print("[T86c] at 6 kHz with the band 300-3000: the raw stage equals the signal, the others "
+          "are refused under Filtering, problems names it once")
 
 
 def test_t86e_labels():
@@ -545,16 +574,17 @@ def test_t86g_advice():
         assert (p["severity"], p["name"], p["line"], p["key"]) == (
             "advise", "The windows differ from the simulated data", "compared with bankX", key), p
     par = {X + "detection.exclude_sweep_ms": 0.05}
-    refused, p = eng.problems(subj, params=par)
-    assert (p["severity"], p["name"], p["line"], p["key"]) == (
-        "advise", "The dead time is under one sample", "no spike would be detected",
-        X + "detection.exclude_sweep_ms"), p
-    # D-216: schema.validate_extraction refuses the value, so Detection does; not the steps before
-    for s in ORDER[:2]:
+    for s in ORDER[:2]:                     # the steps before Detection do not depend on it
         eng.run(subj, s, params=par)
-    exc = _raised(PR.ProcessingRefused, lambda: eng.run(subj, "det", params=par), "Detection")
-    assert refused == exc.as_problem() and "at least one sample" in exc.line, refused
-    print("[T86g] the dead time under one sample (Detection refuses it) and the windows' advice; "
+    exc = _raised(PR.ProcessingRefused, lambda: eng.run(subj, "det", params=par),
+                  "The dead time is under one sample",
+                  "0.05 ms at 10000 Hz, where one sample is 0.1 ms",
+                  X + "detection.exclude_sweep_ms")
+    assert eng.problems(subj, params=par) == [exc.as_problem()]
+    assert exc.as_problem()["severity"] == "refuse"
+    trains = _project("t86v2", (("trains", "trains_*.npz"),))
+    assert PR.problems(trains, "trains/trains_C", params=par) == []     # nothing to detect
+    print("[T86g] the dead time under one sample refused once, by name; the windows' advice; "
           "compliance: none, known, by label")
 
 

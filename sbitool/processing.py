@@ -166,12 +166,13 @@ def _step_of(settings, name):
 def _settings_of(cfg, step):
     """The workbench's settings for `step`: those of its own keys and of the
     steps before it, the workbench's defaults for the rest, so that a step is
-    refused only for what it depends on. "win" and after: all."""
+    refused only for what it depends on. "win" and after: all; "raw", the raw
+    view's first stage: none."""
     s = toolconfig.processing_settings(cfg)
-    if step not in ("filt", "ref", "det"):
+    if step not in ("raw", "filt", "ref", "det"):
         return s
     out = copy.deepcopy(WB.SETTINGS_DEFAULT)
-    out["preprocessing"] = s["preprocessing"]
+    out["preprocessing"] = None if step == "raw" else s["preprocessing"]
     if step == "filt":
         out["preprocessing"] = [p for p in s["preprocessing"] or []
                                 if p["name"] == "bandpass_filter"] or None
@@ -222,6 +223,16 @@ def _regions(wb):
                             "%d of %d subregions of %d electrodes" % (made, C, n_e),
                             "Every subregion needs its electrodes above the rate threshold and "
                             "not excluded; %s." % why.rstrip("."), key=KEY_N_SUBSETS)
+
+
+def _dead_time(ms, fs_hz):
+    """The refusal of a dead time of ms [ms] that is no sample at fs_hz [Hz]:
+    the detection would test no sample (schema.validate_extraction, D-216)."""
+    return ProcessingRefused("The dead time is under one sample",
+                             "%g ms at %g Hz, where one sample is %g ms"
+                             % (ms, fs_hz, 1000.0 / fs_hz),
+                             "With a dead time of no sample the detection would test none and "
+                             "find no spike; it must span at least one.", key=KEY_SWEEP)
 
 
 def _no_window(W, K):
@@ -466,7 +477,12 @@ class Processing(object):
         for all its recordings)."""
         s = _settings_of(cfg, step)
         wb = self._open(subject)
-        ids = set(wb.describe()["electrodes"])
+        d = wb.describe()
+        if d["kind"] == "spikes":           # nothing is detected here: the detection is not used
+            s["detection"] = copy.deepcopy(WB.SETTINGS_DEFAULT["detection"])
+        elif sweep_samples(s["detection"]["exclude_sweep_ms"], d["fs_hz"]) < 1:
+            raise _dead_time(s["detection"]["exclude_sweep_ms"], d["fs_hz"])
+        ids = set(d["electrodes"])
         absent = [e for e in s["excluded"] if e not in ids]
         s["excluded"] = [e for e in s["excluded"] if e in ids]
         try:
@@ -541,8 +557,7 @@ class Processing(object):
         found, advice = [], []
         try:
             with _named(_STEP_NAME["filt"]):
-                _wb, d, _absent = self._prepared(subject, cfg, "filt")
-            self._sweep_advice(d, cfg[KEY_SWEEP], advice)
+                self._prepared(subject, cfg, "filt")
             for step in ("ref", "det", "win"):
                 with _named(_STEP_NAME[step]):
                     wb, d, _absent = self._prepared(subject, cfg, step)
@@ -566,18 +581,6 @@ class Processing(object):
         if W > K:
             found.append(_no_window(W, K).as_problem())
 
-    @staticmethod
-    def _sweep_advice(d, ms, advice):
-        """"The dead time is under one sample" for a dead time of ms [ms]. The
-        code refuses such a value too (schema.validate_extraction, D-216): the
-        refusal of Detection is then in the list beside this advice."""
-        if d["kind"] == "raw" and sweep_samples(ms, d["fs_hz"]) == 0:
-            advice.append(problem(
-                "The dead time is under one sample", "no spike would be detected",
-                "%g ms at %g Hz is less than one sample; a dead time of %g ms or more is at "
-                "least one." % (ms, d["fs_hz"], 1000.0 / d["fs_hz"]), key=KEY_SWEEP,
-                severity="advise"))
-
     def _bank_advice(self, wb, advice):
         """"The windows differ from the simulated data"."""
         try:
@@ -598,15 +601,34 @@ class Processing(object):
     def view(self, subject, t0, t1, n_px, electrodes=None, stage="raw", progress=None):
         """Workbench.raw_view of [t0, t1) [s] in n_px columns at a stage ("raw",
         "filtered", "referenced"; None: the whole chain) of the project's
-        configuration. Noise levels and thresholds are the detection's when it
-        is done and the stage is the whole chain, else None."""
+        configuration. A stage is given the settings of the steps up to it and
+        no others ("raw": none, so it is there when the chain cannot apply to
+        the recording); a step that cannot apply is refused under its name.
+        Noise levels and thresholds are the detection's when it is done and
+        the stage is the whole chain, else None."""
+        cfg = stepping.config(self.project)
+        chain = toolconfig.processing_settings(cfg)["preprocessing"]
+        steps = {"filtered": ("filt",), "referenced": ("filt", "ref"),
+                 None: ("filt", "ref")}.get(stage, ())
         with _named("Raw view", _NOT_SHOWN):
-            wb, d, _absent = self._prepared(subject, stepping.config(self.project), "det")
-            if d["detected"]["scope"] is None \
-                    and self.states(subject)["det"]["state"] == "done":
-                self._adopt(wb, d, self.read(subject, "det"))
-            return wb.raw_view(t0, t1, n_px, electrodes=electrodes, progress=progress,
-                               stage=stage)
+            wb, d, _absent = self._prepared(subject, cfg, "raw")
+        for step in steps:
+            with _named(_STEP_NAME[step], _NOT_SHOWN):
+                wb, d, _absent = self._prepared(subject, cfg, step)
+        detected = (d["kind"] == "raw" and d["settings"]["preprocessing"] == chain
+                    and self.states(subject)["det"]["state"] == "done")
+        if detected:
+            with _named(_STEP_NAME["det"], _NOT_SHOWN):
+                wb, d, _absent = self._prepared(subject, cfg, "det")
+                if d["detected"]["scope"] is None:
+                    self._adopt(wb, d, self.read(subject, "det"))
+        absent = stage in WB.STAGE_STEPS and WB.STAGE_STEPS[stage] is not None \
+            and _step_of({"preprocessing": chain}, WB.STAGE_STEPS[stage]) is None
+        with _named(_STEP_NAME[steps[-1]] if absent else "Raw view", _NOT_SHOWN):
+            v = wb.raw_view(t0, t1, n_px, electrodes=electrodes, progress=progress, stage=stage)
+        if not detected:        # the stage alone may equal a chain detected on before
+            v["noise_level"] = v["threshold"] = None
+        return v
 
     def _compliance(self, wb, simulations):
         """(label of the source compared with or None, panels.compliance)."""
