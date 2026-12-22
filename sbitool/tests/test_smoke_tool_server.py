@@ -308,9 +308,13 @@ def test_t50b_access():
     assert r.status_code == 200 and r.mimetype == "application/json"
     info = _body(r)
     from sbitool import __version__
+    from sbitool import server_project as SP
     assert info == {"version": __version__, "engines": {"workbench": False, "session": True},
                     "methods": {k: list(v) for k, v in S.METHODS.items()},
-                    "long": {k: list(v) for k, v in S.LONG.items()}}, info
+                    "long": {k: list(v) for k, v in S.LONG.items()},
+                    "access": SP.ACCESS,        # block 93's three
+                    "cancellable": {k: list(v) for k, v in SP.CANCELLABLE.items()},
+                    "project": None}, info
     # without a port, no Host check
     _, c2, _ = _app(port=None)
     assert _get(c2, "/api/info", host="anything:1").status_code == 200
@@ -537,7 +541,8 @@ def _run_main(argv):
 def test_t50f_main():
     import sbitool
     from sbitool import session
-    errors = [[], ["--port", "1"], ["--recordings", "d"], ["--bundle", "b.zip"],
+    # no engine at all is no longer an error (block 93: no project open yet)
+    errors = [["--port", "x"], ["--adapter", "x"], ["--recordings", "d"], ["--bundle", "b.zip"],
               ["--bundle", "b.zip", "--recording", "r"],
               ["--recording", "r", "--recordings", "d", "--adapter", "x"],
               ["--recordings", "d", "--adapter", "x", "--port", "70000"],
@@ -611,7 +616,7 @@ def test_t50f_main():
     # through python3 -m sbitool's dispatcher
     from sbitool import __main__ as cli
     with contextlib.redirect_stderr(io.StringIO()):
-        assert cli.main(["view"]) == 2
+        assert cli.main(["view", "--recordings", "d"]) == 2
     _no_threads()
     print("[T50f] %d argument errors exit 2; a workbench's and a session's refusal exit 3; a "
           "normal start builds both engines with their arguments (options parsed as `windows` "
