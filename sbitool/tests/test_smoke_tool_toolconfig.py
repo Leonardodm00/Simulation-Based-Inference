@@ -23,6 +23,8 @@ Checks
                             conditionals hold exactly the values of D-305 (block 84a): the
                             fields T81g skips for them are pinned here
     test_t81j_only          read(only=...): a context binds only the keys named (D-307 (6))
+    test_t81k_only_set      the file holds only the values that were set: the others follow
+                            the table's or the context's default; stored, reset, write
 
 Tolerances (stated before running): a range end is inclusive up to 1e-12
 relative (toolconfig.RANGE_RTOL); step_only within 1e-9 of an integer
@@ -555,14 +557,14 @@ def test_t81e_file():
         except T.ConfigRefused as exc:
             assert exc.key == "inference.span.end_s"
         assert _snapshot(root) == before
-        # set_value with a context: T_rec never written implicitly, the bundle's sample is
+        # set_value with a context: no default is written, the table's or the context's
         root2 = _tmpdir("t81e2")
         P2 = FakeProject(root2)
         T.set_value(P2, "inference.summaries.bins", 30, CTX)
         with open(os.path.join(root2, "config", "sbitool.json")) as f:
             d2 = json.load(f)
-        assert d2["inference"]["span.end_s"] is None and d2["inference"]["n_post"] == 300, \
-            d2["inference"]
+        assert d2 == dict({s: {} for s in T.SECTIONS}, schema=T.CONFIG_SCHEMA,
+                          inference={"summaries.bins": 30}), d2
         assert _snapshot(root2).keys() == {"config/", "config/sbitool.json"}
         # a hand-edited file with an unknown key: refused, the key named
         data["processing"]["extraction.bogus"] = 1
@@ -756,6 +758,68 @@ def test_t81j_only():
         P2, bs = FakeProject(_tmpdir("t81j")), {"bundle_sample": {"n_post": 40, "seed": 7, "M": 5}}
         assert T.read(P2, bs, only=[own])["inference.n_post"] == 40
         _read_refused(P2, bs, "inference.ppc_draws", "100 is above n_post 40")
+    finally:
+        _cleanup()
+
+
+def test_t81k_only_set():
+    """Block 93's case: a key never set follows its default, whatever gives it."""
+    a, b = "dynamics.pca.n_components", "processing.bursts.min_spikes"
+    n, seed, end = "inference.n_post", "inference.seed", "inference.span.end_s"
+    bs, tr = {"bundle_sample": {"n_post": 500, "seed": 7, "M": 5}}, {"T_rec": 42.0}
+    try:
+        P = FakeProject(_tmpdir("t81k"))
+        assert T.stored(P) == {} and T.reset(P, a) == T.defaults() and _snapshot(P.folder) == {}
+        assert T.set_value(P, a, 2) == dict(T.defaults(), **{a: 2})
+        assert T.stored(P) == {a: 2}
+        got = T.read(P, bs)
+        assert (got[n], got[seed], got[a]) == (500, 7, 2)
+        assert T.read(P, tr)[end] == 42.0 and T.read(P)[end] is None
+        # set with a context: neither the bundle's sample nor the duration is stored
+        ret = T.set_value(P, b, 4, dict(bs, **tr))
+        assert (ret[n], ret[seed], ret[end], ret[b]) == (500, 7, 42.0, 4)
+        assert T.stored(P) == {a: 2, b: 4}
+        got = T.read(P, {"bundle_sample": {"n_post": 300, "seed": 1, "M": 5}, "T_rec": 9.0})
+        assert (got[n], got[seed], got[end]) == (300, 1, 9.0)
+        # a value equal to the default is stored: it was set, and no longer follows
+        T.set_value(P, n, 100)
+        T.set_value(P, end, None)
+        assert T.stored(P) == {a: 2, b: 4, n: 100, end: None}
+        assert T.read(P, bs)[n] == 100 and T.read(P, bs)[seed] == 7
+        # reset: the default again; a key not in the file writes nothing
+        assert T.reset(P, n) == dict(T.defaults(), **{a: 2, b: 4})
+        assert T.stored(P) == {a: 2, b: 4, end: None} and T.read(P, bs)[n] == 500
+        assert T.reset(P, end, tr)[end] == 42.0
+        before = _snapshot(P.folder)
+        path = os.path.join(P.folder, "config", "sbitool.json")
+        ino = os.stat(path).st_ino
+        T.reset(P, seed)
+        assert _snapshot(P.folder) == before and os.stat(path).st_ino == ino
+        # refused: an unknown key; a default that does not fit what the file holds
+        begin, stop = "processing.bursts.max_begin_isi_s", "processing.bursts.max_end_isi_s"
+        T.set_value(P, stop, 0.5)
+        T.set_value(P, begin, 0.4)
+        before = _snapshot(P.folder)
+        for key in ("processing.bogus", stop):
+            try:
+                T.reset(P, key)
+                raise AssertionError("reset accepted %s" % key)
+            except T.ConfigRefused as exc:
+                assert exc.key == key, exc.key
+            assert _snapshot(P.folder) == before
+        # write: exactly the keys given, in place of what the file held
+        T.write(P, {b: 5.0, "processing.extraction.mfr_max_hz": 0})
+        assert T.stored(P) == {b: 5, "processing.extraction.mfr_max_hz": None}
+        T.write(P, {})
+        assert T.stored(P) == {} and T.read(P, bs) == T.defaults(context=bs)
+        # a file of every key (written before this rule) keeps its values, also when set again
+        old = dict(T.defaults(), **{a: 5})
+        T.write(P, old)
+        assert T.stored(P) == old and len(old) == len(T.KEYS)
+        got = T.set_value(P, b, 4, bs)
+        assert (got[n], got[seed], got[a], got[b]) == (100, 4242, 5, 4)
+        assert T.stored(P) == dict(old, **{b: 4})
+        assert T.read(P, tr)[end] is None
     finally:
         _cleanup()
 
