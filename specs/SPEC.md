@@ -15248,6 +15248,23 @@ Rulings for commit B, from the facts the implementer read in the engine (file an
 
 ---
 
+### Block 99, commit A: as built, and the orchestrator's rulings for its commit B (2026-12-22; they add to the entry of block 99)
+
+Commit A (a9d507e, merged): `frames/dynamics/dyn_layout.js`, `gen_dyn.py` (`page_data()` puts the data in the new form), `dyn_check.js` (section E), `dyn_data.py` (docstring), `README.md`. Value forms (in full at the head of `dyn_layout.js`): `kit.data.rec[subject]` = {name, T, ids, place {e: [row, col]}, rows, cols, pitch_um, active, mfr {e: Hz}, mfr_threshold_hz, trains {e: [s]}, activity, activity_dt, windows, W, w_size_s, subregions}; `rates` = {t, pop, ids, dropped, K, E, dt, t0, t1, bursts, need, nActive, minFraction, digest}; `pca` = {Y, nk, held, lam, F, kstar, tot, q, V, cent, inBurst, outBurst, nIn, E, digest}; frame-only `rates.X`, `pca.sweeps`. Three marked blocks (`dynCore`; `kit.data.planted`; the steps' `compute`). `READS` lists what each panel reads and `lack()` is asked before any drawing, legend, status or sentence: a missing field gives "Nothing to show: ..." with the reason. `pop` is NaN when E = 0, as in the engine (it was 0).
+
+Proof [implementer's run; kit c4e9171, the same `dyn_data.json`; all 9 scenario files, 434 states]: with the renderer run on ONE raster thread (`/home/claude/work/proto/render/render_exact.js`: `--num-raster-threads=1` and related flags) `after` = `before` = `noise` with 0 differing pixels in 434 of 434 states, texts and audit equal in all; with the unmodified renderer 66 states differ (at most 16 pixels, 4 levels of 255) and `before` differs from itself in 54. The scenario COPIES fix the clock for `playing` and `running` (the frame's own scenarios leave a different playback time at each run). [orchestrator] Accepted under C4, and adopted for the other page blocks: the render's noise is Chrome's raster threads; a proof on one raster thread is exact. The frame's check: ALL PASS 2041 of 2041 before and after on the committed check, 3329 of 3329 with the new section E (the cut layout in 4 layers x 3 presets; every result field undefined, null and NaN in turn; every recording field removed in turn; E = 0; a recording without bursts; typed arrays giving identical canvas calls).
+
+Rulings for commit B:
+- A layout WITHOUT a model: Neuronal dynamics has none, but `kit_check.js` requires `model` and the Configuration page shows its note. The kit's further commit makes "no model" a declared case (K-h); the frame then drops its model block (99.3).
+- `kit.data.rec` in the page: `place`, `rows`, `cols`, `pitch_um` from the `processing:det` summary (`grid`, may be None: then Loadings is empty with its reason); `mfr`, `W`, the bin width and the threshold from the `processing:win` record (as `extra` records, H-a); `T` before Detection from `processing.metadata` (`recording.duration_s`). `dynamics.overview` alone is not enough.
+- `rates` can succeed with E = 0 or 1 and `pca` then refuses ("Too few electrodes"): the FRAME follows the engine (it computes a PCA for E = 1 today).
+- `cent` needs both records (`burst_mean`, `burst_n` from `pca`; the times from `rates.network_bursts`); `n_inside` -> `nIn`; `loadings` (E, min(10, q)) -> the columns `V`.
+- Problem ids become `"<name>:<key>"`; the texts that name Jacobi, `dynCore()` or `dyn_data.py` name the engine's function (C9); "at its defaults" in `SRC_BURSTS` goes; the line of P99-1.
+- A view panel (Trajectories, Playback) and Activity before Processing say their reason in the picture through the kit's K-b.
+- Commit B waits for the kit's further commit (K-b, K-h) and the user's answer U3 (the bursts' parameter name); the lines above do not depend on U3.
+
+---
+
 ## 6. Pipeline entry points
 
 | Command | Purpose | Minimal configuration for testing | Expected runtime |
