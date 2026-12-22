@@ -1,5 +1,5 @@
 {
- "_comment": "DUP15 at DIV 35 (D-302, D-303, 2026-12-21): the recordings of 4 plates (21 wells, all DUP, a plate a class), analysed with linddupn's ensemble and no retraining. This file is linddupn.json with the recordings' side (`real`) replaced by the new cohort: it is the BASE the region bank is built from (window_test/wt_bank.py --wt-config dup15div35_regions.json), which writes the view the evaluation and the first look run on (<out_root>/configs/N/linddupn.json: this file with paths.banks_root = the new bank's folder). `dataset` stays linddupn: it names the ensemble (runs/linddupn/A1/linddupn_best) and the simulated bank (banks/linddupn_sim). It is NOT a file for run_pipeline.sh.",
+ "_comment": "DUP15 at DIV 35 (D-302, D-303, 2026-12-21): the recordings of 3 plates (17 wells, all DUP, a plate a class; plate 2181 left out, D-305: its files are copies of plate 1481's), analysed with linddupn's ensemble and no retraining. This file is linddupn.json with the recordings' side (`real`) replaced by the new cohort: it is the BASE the region bank is built from (window_test/wt_bank.py --wt-config dup15div35_regions.json), which writes the view the evaluation and the first look run on (<out_root>/configs/N/linddupn.json: this file with paths.banks_root = the new bank's folder). `dataset` stays linddupn: it names the ensemble (runs/linddupn/A1/linddupn_best) and the simulated bank (banks/linddupn_sim). It is NOT a file for run_pipeline.sh.",
  "config_version": 11,
  "dataset": "linddupn",
  "paths": {
@@ -18,7 +18,7 @@
  "real": {
   "cohort_config": "/davinci-1/home/ldellamea/SBI_coarse/hpc/dsn/hpc/Config/config_dup15div35_cohort.davinci.json",
   "cohort_tag": "dup15div35",
-  "extract_root": "/davinci-1/home/ldellamea/DUP15Div35/extracted_dup15div35",
+  "extract_root": "/davinci-1/home/ldellamea/DUP15Div35/extracted_dup15div35_p3",
   "cohort_map": null
  },
  "_sim": "The re-detection of BOTH campaigns at the DUP15HD probe (Sbi-extractor profile linddup.sh: 3 x 3 virtual electrodes), into a folder of its own so that LindDUP's n01-only re-detection (mea_out_linddup_lcdup15) and its record stay as A1 used them. --allow-mixed-contract: n01 and n02 differ in manifest version and bounds.",

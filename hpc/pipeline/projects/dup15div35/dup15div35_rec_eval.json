@@ -1,7 +1,7 @@
 {
  "_comment": "The recorded evaluation of linddupn's ensemble on the DUP15 DIV 35 recordings (D-302). linddupn_rec_eval.json with its own out_root; run on the view <regions out_root>/configs/N/linddupn.json.",
  "_out_root": "Beside the run's best fits: samples/, metrics/, figures/, jobs/ under it.",
- "out_root": "/davinci-1/home/ldellamea/runs/dup15div35/evaluation_rec",
+ "out_root": "/davinci-1/home/ldellamea/runs/dup15div35/evaluation_rec_p3",
  "_seed": "The base of every seed of the evaluation (the synthetic evaluation's, D-127).",
  "seed": 4242,
  "_n_post": "Posterior draws per row, split equally over the M = 10 members (100 each; D-163 (4)).",

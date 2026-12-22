@@ -261,23 +261,19 @@
         "/davinci-1/home/ldellamea/DUP15Div35/Dup15 Div35/Batch2/1481"
       ],
       "1": [
-        "/davinci-1/home/ldellamea/DUP15Div35/Dup15 Div35/Batch2/2181"
-      ],
-      "2": [
         "/davinci-1/home/ldellamea/DUP15Div35/Dup15 Div35/Batch3/2013"
       ],
-      "3": [
+      "2": [
         "/davinci-1/home/ldellamea/DUP15Div35/Dup15 Div35/Batch3/2816"
       ]
     },
     "class_names": [
       "plate1481",
-      "plate2181",
       "plate2013",
       "plate2816"
     ],
     "well_glob": "ptrain_[AB][1-3]",
-    "extract_root": "/davinci-1/home/ldellamea/DUP15Div35/extracted_dup15div35",
+    "extract_root": "/davinci-1/home/ldellamea/DUP15Div35/extracted_dup15div35_p3",
     "extract_layout": "{class_name}/{root_name}/{well}",
     "culture_template": "{root_name}__{well}",
     "n_subsets": 9,

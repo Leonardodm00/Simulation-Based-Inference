@@ -4,7 +4,7 @@
  "base_look_config": "<checkout>/hpc/pipeline/projects/dup15div35/dup15div35_look.json",
  "eval_config": "<checkout>/hpc/pipeline/projects/dup15div35/dup15div35_rec_eval.json",
  "_eval_sim_npz": "Read by wt_compare.py only (not run for this data set).",
- "eval_sim_npz": "/davinci-1/home/ldellamea/runs/dup15div35/evaluation_rec/samples/A1_A1_sim.npz",
+ "eval_sim_npz": "/davinci-1/home/ldellamea/runs/dup15div35/evaluation_rec_p3/samples/A1_A1_sim.npz",
  "baseline_look_root": "/davinci-1/home/ldellamea/runs/linddupn/first_look",
  "raw_root": "/davinci-1/home/ldellamea/DUP15Div35/Dup15 Div35",
  "recordings_map": "<checkout>/hpc/pipeline/projects/dup15div35/dup15div35_recordings_map.csv",
@@ -12,8 +12,8 @@
  "manifest_sha256_prefix": "*",
  "_dataset_tag": "The ensemble's project (the view's banks are <tag>_real and <tag>_sim, its file <tag>.json).",
  "dataset_tag": "linddupn",
- "recordings_map_root": "extracted_dup15div35",
- "out_root": "/davinci-1/home/ldellamea/runs/dup15div35/regions",
+ "recordings_map_root": "extracted_dup15div35_p3",
+ "out_root": "/davinci-1/home/ldellamea/runs/dup15div35/regions_p3",
  "n_patches": 3,
  "patch_side": 3,
  "region_rule": "near_similar",
@@ -27,8 +27,8 @@
  "look_variants": [
   "N"
  ],
- "_look_n_shards": "5 sampling jobs of 48 cores (21 wells).",
- "look_n_shards": 5,
+ "_look_n_shards": "4 sampling jobs of 48 cores (16 wells with windows).",
+ "look_n_shards": 4,
  "readable_axes": [
   "Sigma",
   "tauA",

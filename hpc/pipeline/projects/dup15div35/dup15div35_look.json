@@ -4,7 +4,7 @@
  "ensemble": "A1:A1",
  "_bank": "null: the ensemble's only real bank.",
  "bank": null,
- "out_root": "/davinci-1/home/ldellamea/runs/dup15div35/regions/looks/N",
+ "out_root": "/davinci-1/home/ldellamea/runs/dup15div35/regions_p3/looks/N",
  "seed": 5252,
  "_n_post": "Draws per window, 100 per member (as D-251's evaluation).",
  "n_post": 1000,
@@ -41,7 +41,7 @@
   ],
   "candidates_per_window": 20,
   "exclude_flagged": true,
-  "eval_sim_npz": "/davinci-1/home/ldellamea/runs/dup15div35/evaluation_rec/samples/A1_A1_sim.npz",
+  "eval_sim_npz": "/davinci-1/home/ldellamea/runs/dup15div35/evaluation_rec_p3/samples/A1_A1_sim.npz",
   "replay_levels": [
    "region",
    "well"
