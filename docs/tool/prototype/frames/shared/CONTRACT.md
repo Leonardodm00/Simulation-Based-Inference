@@ -1845,6 +1845,14 @@ sources must change. The model builder and the front page take every rule that d
    (`kitTopbar(el, {name, items, viewer, layouts, layer, settings})`), beside the parts of step 2b.
 5. The loading stage of the opening (V18.2) is built in both variants, A and B (confirmed).
 
+### The looks chosen (2026-12-22, the user; D-314): V19's choice and U14 are CLOSED
+
+The user chose, after seeing the two pairs side by side: the FRONT PAGE keeps its OWN look (`Main.dc.html`); the MODEL BUILDER takes the KIT look (`Builder-Kit.dc.html`). `Main-Kit.dc.html` and the builder's own look (`Builder.dc.html` as it was) left the canvas on 2026-12-22 (canvas version 1797940194-4182; copies kept on the working machine in `/home/claude/work/removed_looks/`). What follows, in one frames commit per page, each under the publishing gate (D-248):
+
+1. Front page: the kit look's branch of `viewer/gen3.py` (`KIT_LOOK`) is removed; the remaining shared kit parts are mounted in the page's own look (item 3 (c) of the rulings of 2026-12-12 below, which waited for this choice); V19.1's list for the "own look" stays the rule: the page's own bar and pills, with EVERY shared part and word of U1 to U13.
+2. Model builder: the own look's branch of `builder/gen_builder.py` is removed; the one frame the generator writes is the kit look, named `Builder.dc.html` (the name `Builder-Kit` disappears with the choice); the drawing of the architecture stays exactly as it is (D-234).
+3. The application's pages follow the same choice (blocks 96, 103, 104).
+
 ### Rulings of 2026-12-12 (orchestrator; front page, frame 7)
 
 1. U9 and GD9 do not compete; each has its place. A DOT that stands for a step or a substep (the front page's
