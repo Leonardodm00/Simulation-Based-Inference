@@ -803,7 +803,7 @@ def _copy_atomic(src, final):
     _write_atomic(final, data)
 
 
-def load_folder(project, path):
+def load_folder(project, path, only=None):
     """Loads records computed elsewhere (a job's --out folder copied back by
     the user, block 91) into the project.
 
@@ -824,6 +824,12 @@ def load_folder(project, path):
     files, then the JSON, each atomically; an older JSON there removed first)
     to their place in the project; `path` is not changed.
 
+    `only` (block 91): None, every record of the folder; else a set of paths of
+    record JSON files relative to `path`, with "/" between the names: the other
+    records are not looked at, neither loaded nor refused. A job's folder also
+    holds the records that were sent along with it, which would otherwise
+    replace newer ones made here meanwhile.
+
     Returns {"loaded": [{"layout", "subject", "step", "replaced": bool}],
     "refused": [{"path", "name", "line", "what"}]}.
 
@@ -833,6 +839,8 @@ def load_folder(project, path):
         _refuse("Folder: %r is not a folder" % (path,), "load results from a folder",
                 key="path", name="Load results")
     root = os.path.abspath(path)
+    if only is not None:
+        only = frozenset(only)
     desc = project.describe(list_sources=False)
     labels = [s["label"] for s in desc["sources"]["recordings"]]
     model_path = desc["model"]["path"]
@@ -872,6 +880,8 @@ def load_folder(project, path):
     # every *.json at a record's place; a JSON elsewhere in the folder is not a record's
     for lay, subj, st, p in _iter_record_files(os.path.join(root, "analysis"),
                                                os.path.join(root, "results")):
+        if only is not None and os.path.relpath(p, root).replace(os.sep, "/") not in only:
+            continue
         try:
             with open(p, "rb") as f:
                 head = json.loads(f.read().decode("utf-8"))
