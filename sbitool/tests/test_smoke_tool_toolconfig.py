@@ -82,10 +82,12 @@ DEPARTURES = {
         {"row": False, "fields": (), "decision": "plan part C, schema.EXTRACTION_OPTIONAL_KEYS: "
                                                   "kit 0 stored None"},
     "inference.span.start_s":
-        {"row": False, "fields": ("range",), "decision": "plan part C: range [0, T_rec]"},
+        {"row": False, "fields": ("range",), "decision": "D-307: range [0, no static upper end], "
+                                                         "[0, T_rec] with the context"},
     "inference.span.end_s":
         {"row": False, "fields": ("range", "default"),
-         "decision": "plan part C: range [0, T_rec], default T_rec"},
+         "decision": "D-307: range [0, no static upper end], [0, T_rec] with the context; "
+                     "default T_rec"},
     "inference.n_post":
         {"row": False, "fields": (), "decision": "D-280 Q17: default the bundle's; multiple of M"},
     "inference.seed":
@@ -111,7 +113,8 @@ DEPARTURES = {
     "inference.node.warmup":
         {"row": True, "fields": (), "decision": "D-305 (the measured setting)"},
     "inference.node.draws_per_chain":
-        {"row": True, "fields": (), "decision": "D-305 (SPEC 84.4)"},
+        {"row": True, "fields": (),
+         "decision": "D-305 (SPEC 84.4); default 400 by block 84's measurement"},
     "diagnostics.draws.per_observation":
         {"row": False, "fields": (), "decision": "D-280 Q7: the evaluation's arrays decide"},
     "dynamics.span.start_s":
@@ -207,14 +210,14 @@ def test_t81a_rows():
         assert all(ord(ch) < 128 for ch in json.dumps(r)), k
         rng, d = r["range"], r["default"]
         if r["context"] == "T_rec":      # no static upper end (D-307)
-            assert rng is None or rng[1] is None, (k, rng)
+            assert rng is not None and rng[1] is None, (k, rng)
         if rng is not None and rng[1] is None:
             assert r["context"] == "T_rec", k
             rng = [rng[0], float("inf")]
         if r["kind"] in ("int", "float"):
             assert r["step"] is not None and r["step"] > 0, k
             if rng is None:
-                assert r["context"] in ("T_rec", "draws"), "%s: numeric without range" % k
+                assert r["context"] == "draws", "%s: numeric without range" % k
             else:
                 assert rng[0] < rng[1], k
                 if d is not None:
@@ -289,7 +292,8 @@ def test_t81b_validate():
             continue
         lo, hi, st = r["range"][0], r["range"][1], r["step"]
         if hi is None:                               # no static upper end
-            _ok(_with(r["key"], lo))
+            own = [p for p in T.validate(_with(r["key"], lo)) if "is below" in p["line"]]
+            assert not own, own          # (an inference span ending at 0 is empty: another rule)
             _ok(_with(r["key"], 1e6))
             _refused_with(_with(r["key"], lo - st), r["key"], word="is below %s" % T._fmt(lo))
             continue
@@ -348,6 +352,11 @@ def test_t81b_validate():
     _ok(_with("dynamics.span.end_s", 40.0), {"T_rec": 30.0})      # clipped, as the frame does
     _refused_with(_with("dynamics.span.start_s", 31.0), "dynamics.span.start_s", {"T_rec": 30.0})
     _ok(_with("dynamics.span.start_s", 31.0))
+    for k in ("inference.span.start_s", "inference.span.end_s"):    # with and without a context
+        _refused_with(_with(k, -5), k, word="-5 is below 0")
+        _refused_with(_with(k, -5), k, {"T_rec": 30.0}, word="-5 is outside 0 to 30")
+    assert T.defaults()["inference.span.end_s"] is None             # to the recording's end
+    _ok(_with("inference.span.end_s", None), {"T_rec": 30.0})
     # a recording longer than the frame's 300 s (D-307): the span has no static upper end
     ks, ke, t500 = "dynamics.span.start_s", "dynamics.span.end_s", {"T_rec": 500.0}
     long = _with(ks, 450, _with(ke, 600))
@@ -668,7 +677,7 @@ def test_t81i_node_rows():
         "inference.node.chains": (None, "int", 10, [4, 200], 1, False, None, "chains"),
         "inference.node.warmup": (None, "int", 300, [25, 5000], 25, True, None, "iterations"),
         "inference.node.draws_per_chain":
-            (None, "int", 200, [50, 20000], 25, True, None, "draws"),
+            (None, "int", 400, [50, 20000], 25, True, None, "draws"),
         "inference.conditional.point":
             ("cond_point", "choice", "best", None, None, False, ["best", "draw"], ""),
         "inference.conditional.n_draws":
@@ -694,10 +703,10 @@ def test_t81i_node_rows():
     try:
         P = FakeProject(_tmpdir("t81i"))
         T.set_value(P, "inference.node.exclude_flagged", False)
-        T.set_value(P, "inference.node.draws_per_chain", 400)
+        T.set_value(P, "inference.node.draws_per_chain", 600)
         back = T.read(P)
         assert T.diff(back) == {"inference.node.exclude_flagged": (False, True),
-                                "inference.node.draws_per_chain": (400, 200)}, T.diff(back)
+                                "inference.node.draws_per_chain": (600, 400)}, T.diff(back)
         _set_refused(P, "inference.node.chains", 3, None, "3 is outside 4 to 200")
     finally:
         _cleanup()
@@ -808,7 +817,7 @@ def test_t81f_kit_rows():
         # without a context only the context-ranged rows lack a range
         bare = [q["key"] for q in T.params_for_kit(sec) if q["kind"] in ("int", "float")
                 and q["range"] is None]
-        assert all(T.row(k)["context"] in ("T_rec", "draws") for k in bare), bare
+        assert all(T.row(k)["context"] == "draws" for k in bare), bare
     pk = {q["key"]: q for q in T.params_for_kit("inference", CTX)}
     assert pk["inference.span.end_s"]["range"] == [0.0, 30.0]
     assert pk["inference.span.end_s"]["default"] == 30.0
