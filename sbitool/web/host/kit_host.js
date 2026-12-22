@@ -9,8 +9,10 @@
  *              subject({subj, step, project}) -> {subject, node}
  *                                        what the engine is asked for about the page's subject `subj` (step: null when
  *                                        no step is meant); subject null for a layout of the model
- *              extra: [[engine, method, args or args({subj, subject, node, project})]]
- *                                        what `data` needs besides the project; null in its place when it is refused
+ *              extra: [[engine, method, args or args(c)] or a record {record: [layout, step], arrays, subject(c)}]
+ *                                        what `data` needs besides the project; null in its place when it is refused, or
+ *                                        when args(c) or subject(c) is null. A record comes as readRecord gives it, its
+ *                                        `arrays` (a list of names) from the pages' one cache; subject: else c.subject
  *              data(project, extra, {subj, recordings, model, data}) -> KIT_DATA, laid over `data`, the object the page
  *                                        has ({} at first): asked again for another recording, and after a run where
  *                                        something of `extra` was refused during it. A layout reads kit.data.<x> where it
@@ -18,12 +20,47 @@
  *              arrays: {step: [names] or (visible panels) -> [names]}
  *                                        the arrays asked for when the server sends them by reference; the small ones
  *                                        come with the record whatever is written here
- *              result(step, record, arrays, results, {subj, data, project}) -> what the frame's compute returns
+ *              result(step, record, arrays, results, {subj, data, project, choice}) -> what the frame's compute returns
+ *            and, each optional:
+ *              choice: {first: [[engine, method, args or args(c)]], pick(c) -> the choice}
+ *                                        a second choice beside the recording (a node), kept per layout and recording.
+ *                                        `first` is asked in order before anything else, c = {subj, kept, answers,
+ *                                        project, recordings}: kept, what the user chose, or undefined; answers, those so
+ *                                        far; args(c) null: not asked, its answer null. The choice goes to `subject` as
+ *                                        c.choice (its answers as c.answers); subject() may be null for a step that this
+ *                                        page's subject does not have: it is then neither asked for nor read
+ *              live: {id: {engine, method, args(c), on(c), job, panels, after}, or {record, arrays, subject(c), on(c), ...}}
+ *                                        what depends on the page's state: its answer stands in data[id] (data() leaves the
+ *                                        name out). Asked again `after` ms (LIVE_AFTER_MS) after the last change of args(c)
+ *                                        (null: nothing to ask, data[id] is null) or of on(c), whatever else it depends on;
+ *                                        job: true for a method of the lane "show"; panels: asked only while one of them
+ *                                        is on the page. An answer to an older question is dropped
+ *              actions: {id: {engine, method, args(c, given), on(c), step, folder}}
+ *                                        a job of the lane "run" that is not a step's run. step: the step whose record it
+ *                                        fills, read when it ends; else its answer is `value` below, dropped when on(c),
+ *                                        the recording or the choice changes. folder: {title, button}: the folder dialog
+ *                                        comes first, given.folder what was chosen
+ *              job(c, steps) -> {...}    more arguments of jobs.write (diagnostics: {heldout: ...})
+ *            c = {subj, subject, node, choice, answers, project, data, S (kit.state(), or null before the page stands),
+ *                 values ({configuration key: value in force}), digests ({step: digest of the record on the page}),
+ *                 kept (what the page keeps, below), size(panel) -> {w, h} it was last drawn at or null, params()
+ *                 ({key: value} of the section, for a run)}
  *   store    kept between the pages of one tab (newStore()): the recording, the time windows, the view of each layout, the
  *            arrays, the last job written, the settings on their way to the server
  *   names    {layout id: its name}; pick(options) -> a folder or null (folders.js); notice(text or null)
  *
- * createStillHost({..., subject, steps, digests}) -> a host without runs, for a picture off the page (96.6)
+ * data.host, for the layout (a frame has none: `kit.data.host` is undefined there)
+ *   live     {id: {args (of what stands in data[id], or null), waiting, frac, note, problem ({name, line, what} or null)}}
+ *            a refusal while Processing runs keeps data[id], the last answer, beside its `problem`; any other empties it
+ *   actions  {id: {running, frac, note, line (after stop), problem, value, args}};  start(id, given), stop(id)
+ *   choice, answers;  choose(v): refused (`refused`, a problem) while a run of this page is on its way
+ *   kept     {key: value} kept with the layout between the pages of one tab;  keep(key, v)
+ *   None of these functions throws or rejects; what they met is in the fields above, and the page is drawn.
+ *
+ * A layout's own problems(S, found): found, the engine's, each with `values`, the numbers its line names, where it has any.
+ *
+ * createStillHost({..., subject, steps, digests, panels}) -> a host without runs, for a picture off the page (96.6);
+ *            settle(panel) -> a promise: what is live for that panel is there
  *
  * What the host holds to
  *   - `state` answers from memory. A step's answer is null from the start of its run until the files were asked again.
@@ -32,6 +69,8 @@
  *   - The data object is one for the page's life: the host fills it in place (another recording, a finished run).
  *   - A step's parameters are sent as the file holds them where the page still shows the file's value: a span's end that
  *     was left alone goes as null, not as the duration it is shown as.
+ *   - The server refuses Processing's short questions (problems, metadata, compliance) while a view of it is being read, in
+ *     the words of a run. Only a run is told as one; behind a view the question is asked again until it is answered.
  *   - The kit cannot adopt a run found under way (another page's, or this page's before a reload): it is followed here,
  *     Run is refused with a Problem that names it, and its result is read when it ends.
  *
@@ -41,6 +80,10 @@
 import { ArrayCache, readRecord } from './records.js';
 
 export const SEND_AFTER_MS = 250;
+export const LIVE_AFTER_MS = 250;        // of rest before a live question is asked
+export const BUSY_AGAIN_MS = 500;       // before a question that a job of the lane "show" kept from being answered is asked again
+export const LOOK_MS = 50;              // the page's state is compared at most this often
+export const PICTURE = { w: 960, h: 600 };      // CSS px of a picture off the page
 export const PREPARE_FIRST_MS = 40;     // the first look at the hashing job: it is over at once when memoised
 export const RUNNING = 'A run is in progress';
 /** What an open end is bounded by, by the row's context (toolconfig.CONTEXTS). */
@@ -52,7 +95,7 @@ const SETTING = { layer: 'layer', explain: 'explanations', motion: 'motion', pal
 const NOBODY = '_';                     // the kit's subject of a layout without a chooser
 
 export function newStore(api) {
-  return { subj: null, time: {}, view: {}, cache: new ArrayCache(api), lastJob: null, saving: Promise.resolve() };
+  return { subj: null, time: {}, view: {}, choice: {}, kept: {}, cache: new ArrayCache(api), lastJob: null, saving: Promise.resolve() };
 }
 
 /** A progress record (block 71) as the kit takes it: the position in the run, below 1, and the note. */
@@ -70,6 +113,7 @@ export function progressOf(p) {
 export function kitProblem(p, ids) {
   const q = { id: p.name + ':' + (p.key || ''), severity: p.severity === 'refuse' ? 'refuse' : 'advice', name: p.name, line: p.line, what: p.what, why: '', fixes: [] };
   if (p.key && ids[p.key]) q.cause = ids[p.key];
+  if (p.values) q.values = p.values;
   return q;
 }
 
@@ -119,6 +163,7 @@ class Host {
     this.still = !!o.still;
     this.errors = [];
     this.gone = false;            // the page was left
+    this.panels = o.panels || null;            // a picture's: those its records are read for
     this.data = {}; this.project = null; this.cancelLine = '';
     this.L = null; this.kit = null;
     this.values = {}; this.stored = {}; this.rows = []; this.free = {}; this.ids = {}; this.keys = {};
@@ -129,15 +174,23 @@ class Host {
     this.other = null;            // {job, title}: a run this page did not start
     this._queue = new Map(); this._timer = 0; this._sending = null; this._refused = [];
     this._asked = {}; this._opened = 0; this._mine = new Set();
-    this._off = this.still ? null : this.api.onServer((what) => { if (what === 'up' && this.L) this._refresh().catch(function () {}); this._draw(); });
+    this.choices = {};            // {kit subject: {choice, answers}}
+    this.sizes = {};              // {panel: {w, h}} as it was last drawn
+    this._live = {}; this._acts = {}; this._look = 0; this._late = {};
+    const kept = this.store.kept[this.layoutId] = this.store.kept[this.layoutId] || {};
+    this.data.host = { live: {}, actions: {}, choice: null, answers: [], refused: null, kept: kept };
+    Object.keys(this.adapt.live || {}).forEach((id) => { this.data[id] = null; this._live[id] = { want: undefined, token: 0, timer: 0, job: null, busy: false }; this.data.host.live[id] = this._idle(); });
+    Object.keys(this.adapt.actions || {}).forEach((id) => { this._acts[id] = { on: undefined, job: null, me: null }; this.data.host.actions[id] = { running: false, frac: 0, note: '', line: '', problem: null, value: null, args: null }; });
+    if (!this.still) Object.assign(this.data.host, { choose: this.choose.bind(this), keep: this.keep.bind(this), start: this.start.bind(this), stop: this.stop.bind(this) });
+    this._off = this.still ? null : this.api.onServer((what) => { if (what === 'up' && this.L) { this._refresh().catch(function () {}); this._again(function (q) { return q.lost; }); } this._draw(); });
     // the kit calls these without their object
     ['initial', 'setParam', 'reset', 'state', 'openEnd', 'writeJob', 'loadResults', 'changed', 'colors', 'layout'].forEach((m) => { this[m] = this[m].bind(this); });
     if (this.still) ['setParam', 'reset', 'writeJob', 'loadResults', 'changed'].forEach((m) => { this[m] = undefined; });
   }
 
   _error(what) { this.errors.push(what); console.error('[sbitool] ' + this.layoutId + ': ' + what); }
-  _draw() { if (this.kit && !this.gone) this.kit.patch({}); }
-  _patch(o) { if (this.kit && !this.gone) this.kit.patch(o); }
+  _draw() { if (this.kit && !this.gone && !this.still) { this.kit.patch({}); this._soon(); } }
+  _patch(o) { if (this.kit && !this.gone && !this.still) { this.kit.patch(o); this._soon(); } }
 
   // ---------------------------------------------------------------- opening
   async open(subj) {
@@ -156,22 +209,49 @@ class Host {
     else if (subj === undefined) subj = subjects.indexOf(this.store.subj) >= 0 ? this.store.subj : subjects[0];
     if (subj === undefined) throw { name: 'No recording', line: 'this project lists no recording', what: 'Add a source of recordings on the front page.' };
     this.subj = subj;
-    if (this.still) { await this._readConfig(); await this._readData(); return; }
+    if (this.still) { await this._readChoice(); await this._readConfig(); await this._readData(); return; }
     await this._openSubject();
   }
 
   // what a subject needs before the page can say anything of it
   async _openSubject() {
+    await this._readChoice();
     await this._readConfig();
     await this._prepare();
     await Promise.all([this._refresh(), this._readData(), this._watch()]);
   }
 
-  _ask(step, subj) { return this.adapt.subject({ subj: subj === undefined ? this.subj : subj, step: step || null, project: this.described }); }
+  // {subject, node} of a step (null: of the page as a whole); null for a step that this subject does not have
+  _ask(step, subj) {
+    const s = subj === undefined ? this.subj : subj, C = this.choices[this._key(s)] || { choice: null, answers: [] };
+    const a = this.adapt.subject({ subj: s, step: step || null, project: this.described, choice: C.choice, answers: C.answers });
+    return a || (step ? null : { subject: null, node: null });
+  }
+  _chosen(key) { const C = this.choices[key]; return C ? JSON.stringify(C.choice) : ''; }
+  // the second choice, before anything is asked about the subject
+  async _readChoice(strict) {
+    const Q = this.adapt.choice, subj = this.subj, key = this._key(), of = this.store.choice[this.layoutId] || {};
+    if (!Q) return;
+    const c = { subj: subj, kept: of[key], answers: [], project: this.described, recordings: this.recordings };
+    try {
+      for (const e of Q.first || []) {
+        const args = typeof e[2] === 'function' ? e[2](c) : e[2] || {};
+        c.answers.push(args === null ? null : await this.api.call(e[0], e[1], args));
+      }
+    } catch (err) {
+      if (c.kept === undefined || !err.problem || strict) throw err;
+      delete of[key];                            // what was chosen on an earlier page is gone: the page opens without it
+      return this._readChoice();
+    }
+    this.choices[key] = { choice: Q.pick(c), answers: c.answers };
+    if (this.subj === subj) Object.assign(this.data.host, { choice: this.choices[key].choice, answers: c.answers });
+  }
   _subjects(subj) {                              // the engine's subjects of the page's subject: [{subject, steps}]
     const out = [];
     this.steps.forEach((s) => {
-      const a = this._ask(s.id, subj), had = out.filter(function (q) { return q.subject === a.subject; })[0];
+      const a = this._ask(s.id, subj);
+      if (a === null) return;
+      const had = out.filter(function (q) { return q.subject === a.subject; })[0];
       if (had) had.steps.push(s.id); else out.push({ subject: a.subject, steps: [s.id] });
     });
     return out;
@@ -200,13 +280,234 @@ class Host {
   _section() { return this.adapt.section || (this.layoutId === 'posteriors' ? 'inference' : this.layoutId); }
 
   async _readData() {
-    const a = this._ask(null), ctx = { subj: this.subj, subject: a.subject, node: a.node || null, project: this.described };
+    const ctx = this._context();
     let short = false;
-    const extra = await Promise.all((this.adapt.extra || []).map((e) => this.api.call(e[0], e[1], typeof e[2] === 'function' ? e[2](ctx) : e[2] || {})
-      .catch((err) => { if (err.busy) short = true; else if (!err.problem) throw err; return null; })));
+    const extra = await Promise.all((this.adapt.extra || []).map((e) => {
+      const args = this._args(Array.isArray(e) ? { args: e[2] } : e, ctx);
+      const ask = () => args === null ? Promise.resolve(null) : Array.isArray(e) ? this.api.call(e[0], e[1], args) : this._record(e, args);
+      return (this.still ? this._patient(ask, function () { return true; }) : ask())
+        .catch((err) => { if (err.busy) short = true; else if (!err.problem) throw err; return null; });
+    }));
     this._dataShort = short;                     // refused while a run is active: asked again when it has ended
-    Object.assign(this.data, this.adapt.data(this.described, extra, { subj: this.subj, recordings: this.recordings, model: this.model, data: this.data }));
+    if (short && !this.still) this._soonAgain('data', () => this._readData());
+    Object.assign(this.data, this.adapt.data(this.described, extra, { subj: this.subj, recordings: this.recordings, model: this.model, data: this.data, choice: ctx.choice, answers: ctx.answers }));
   }
+  // what a view kept from being answered, asked again; behind a run it is _ended that does
+  _soonAgain(what, f) {
+    const subj = this.subj;
+    if (this._late[what]) return;
+    this._late[what] = setTimeout(async () => {
+      this._late[what] = 0;
+      try { if (!this.gone && this.subj === subj && !await this._isRun()) { await f(); this._draw(); } } catch (err) { /* told by the server's state */ }
+    }, BUSY_AGAIN_MS);
+  }
+  /** What an adapter's functions are given (the header's c). */
+  _context() {
+    const a = this._ask(null), key = this._key(), C = this.choices[key] || { choice: null, answers: [] }, W = this.records[key] || {}, digests = {};
+    Object.keys(W).forEach(function (s) { digests[s] = W[s].digest; });
+    let S = null;
+    if (this.kit) { try { S = this.kit.state(); } catch (err) { S = null; } }      // the component is still being made
+    return { subj: this.subj, subject: a.subject, node: a.node || null, choice: C.choice, answers: C.answers, project: this.described, data: this.data, S: S, values: this.values, digests: digests,
+      kept: this.data.host.kept, size: (p) => this.still ? PICTURE : this.sizes[p] || null, params: () => this._params(S ? S.params : {}) };
+  }
+  /** Whether a run is active: what a "busy" is then about. Else it was a job of the lane "show", over in a moment. */
+  async _isRun() { return (await this.api.jobs()).some(function (j) { return j.lane === 'run' && (j.state === 'queued' || j.state === 'running'); }); }
+  /** f's answer, asked for again as long as only a job of the lane "show" is in the way and go() holds. */
+  async _patient(f, go) {
+    for (;;) {
+      try { return await f(); } catch (err) { if (!err.busy || !go() || await this._isRun()) throw err; }
+      await new Promise(function (r) { setTimeout(r, BUSY_AGAIN_MS); });
+      if (!go()) return null;
+    }
+  }
+  // the arguments of a question of the adapter's: null when there is nothing to ask
+  _args(e, c) {
+    if (e.record) { const s = e.subject ? e.subject(c) : c.subject; return s === null && e.subject ? null : { subject: s }; }
+    return typeof e.args === 'function' ? e.args(c) : e.args || {};
+  }
+  _record(e, args) {
+    const layout = e.record[0];
+    return readRecord({ api: this.api, cache: this.store.cache, engine: layout, layout: layout, subject: args.subject, step: e.record[1], names: e.arrays || null });
+  }
+
+  // ---------------------------------------------------------------- live data
+  _idle() { return { args: null, waiting: false, frac: 0, note: '', problem: null }; }
+  /** The page's state may have changed: what is live is compared soon. */
+  _soon() { if (!this._look && !this.gone && !this.still && this.kit) this._look = setTimeout(() => { this._look = 0; if (!this.gone) this._compare(); }, LOOK_MS); }
+  _wanted(id, c) {
+    const e = this.adapt.live[id];
+    try { const args = this._args(e, c); return args === null ? null : { args: args, key: JSON.stringify([args, e.on ? e.on(c) : null]) }; }
+    catch (err) { const q = this._live[id]; if (!q.failed) { q.failed = true; this._error('live "' + id + '": ' + (err && err.message)); } return null; }
+  }
+  _compare() {
+    if (this._turning) return;                   // on the way to another recording or choice, which looks when it is there
+    const c = this._context(), on = visiblePanels(this.L, this.store.view[this.layoutId], this.settings.layer);
+    if (!c.S) return;
+    let drawn = false;
+    Object.keys(this._live).forEach((id) => {
+      const e = this.adapt.live[id], q = this._live[id];
+      if (e.panels && !e.panels.some(function (p) { return on.indexOf(p) >= 0; })) return;      // what is there stays, and is compared when it is back
+      const w = this._wanted(id, c), key = w && w.key;
+      if (key === q.want) return;
+      q.want = key; clearTimeout(q.timer); q.token++; this._letGo(q);
+      if (w === null) { this.data[id] = null; this.data.host.live[id] = this._idle(); drawn = true; return; }
+      this.data.host.live[id].waiting = true;
+      q.timer = setTimeout(() => this._askLive(id, w), e.after === undefined ? LIVE_AFTER_MS : e.after);
+    });
+    Object.keys(this._acts).forEach((id) => {
+      const e = this.adapt.actions[id], q = this._acts[id], now = JSON.stringify(e.on ? e.on(c) : null);
+      if (q.on !== undefined && now !== q.on && this.data.host.actions[id].value !== null) { this.data.host.actions[id].value = null; drawn = true; }
+      q.on = now;
+    });
+    if (drawn) this._draw();
+  }
+  // a job of an outdated question: gone when it still waits; one that runs ends by itself, unheard
+  _letGo(q) { if (q.job !== null) { this.api.cancel(q.job).catch(function () {}); q.job = null; } }
+  async _askLive(id, w) {
+    const e = this.adapt.live[id], q = this._live[id], mine = ++q.token, api = this.api, info = this.data.host.live[id], live = () => !this.gone && q.token === mine;
+    Object.assign(info, { waiting: true, frac: 0, note: '' }); q.busy = q.lost = false;
+    this._draw();
+    let value = null, problem = null, keep = false;
+    try {
+      if (e.record) value = await this._record(e, w.args);
+      else if (!e.job) value = await this._patient(() => api.call(e.engine, e.method, w.args), live);
+      else {
+        const job = await this._patient(() => api.start(e.engine, e.method, w.args), live);
+        if (job === null) return;
+        if (!live()) { api.cancel(job).catch(function () {}); return; }
+        q.job = job;
+        const j = await api.follow(job, (r) => { if (!live()) return; const p = progressOf(r.progress); info.frac = p.frac; info.note = p.note; this._draw(); }, { stopped: () => !live(), first: PREPARE_FIRST_MS });
+        if (!live()) return;
+        q.job = null;
+        if (!j) throw { name: 'The answer was lost', line: 'the server no longer knows this question', what: 'sbitool view was started again meanwhile.' };
+        if (j.state !== 'done') throw j;
+        value = j.result;
+      }
+    } catch (err) {
+      problem = api.problemOf(err);
+      q.busy = !!err.busy; q.lost = err.status === 0; keep = q.busy || q.lost;
+      if (!keep && !err.problem && !(err.name && err.line)) this._error('live "' + id + '": ' + problem.line);
+    }
+    if (!live()) return;
+    if (!keep) { this.data[id] = value; info.args = problem ? null : w.args; }
+    Object.assign(info, { waiting: false, frac: 0, note: '', problem: problem });
+    this._draw();
+    if (q.busy && !this.still) this._watch().then(() => { if (live() && !this.other && !this._busyHere()) this._again(function (o) { return o === q; }); })     // that run is over already
+      .catch(function () { /* told by the server's state */ });
+  }
+  /** Asks again what `which(q)` names: refused during a run, or lost with the server. */
+  _again(which) { let any = false; Object.keys(this._live).forEach((id) => { const q = this._live[id]; if (which(q)) { q.want = undefined; any = true; } }); if (any) this._soon(); }
+  // another recording or choice: nothing of the last one stays
+  _forget() {
+    Object.keys(this._live).forEach((id) => { const q = this._live[id]; clearTimeout(q.timer); q.token++; this._letGo(q); q.want = undefined; this.data[id] = null; this.data.host.live[id] = this._idle(); });
+    Object.keys(this._acts).forEach((id) => { const a = this.data.host.actions[id]; if (!a.running) Object.assign(a, { value: null, problem: null, line: '', args: null }); });
+  }
+  /** Off the page: what is live for `panel` is asked now, and is there when the promise resolves. */
+  async settle(panel) {
+    const c = this._context();
+    await Promise.all(Object.keys(this._live).map(async (id) => {
+      const e = this.adapt.live[id], w = e.panels && e.panels.indexOf(panel) < 0 ? null : this._wanted(id, c);
+      if (w === null || w.key === this._live[id].want) return;
+      this._live[id].want = w.key;
+      await this._askLive(id, w);
+      const p = this.data.host.live[id].problem;
+      if (p) { this._live[id].want = undefined; throw p; }       // never a picture without what it shows
+    }));
+  }
+
+  // ---------------------------------------------------------------- the page's own: the choice, what is kept, the actions
+  keep(key, v) { this.data.host.kept[key] = v; this._draw(); this._soon(); }
+  _busyHere() { const f = Object.keys(this.runs)[0]; return f !== undefined || Object.keys(this._acts).some((id) => this.data.host.actions[id].running); }
+  choose(v) {
+    const H = this.data.host;
+    if (this._busyHere()) { H.refused = { name: RUNNING, line: 'the choice can be changed when it has ended', what: 'Its result would otherwise be shown as another one\u2019s. Wait until it ends, or cancel it.' }; this._draw(); return Promise.resolve(); }
+    return this._turn(Promise.resolve(this._turning).then(() => this._choose(v)));
+  }
+  // the page is on its way to another recording or choice: a run that is started meanwhile waits for it, live data too
+  _turn(p) {
+    const me = this._turning = p.then(() => { if (this._turning === me) { this._turning = null; this._soon(); } });
+    return me;
+  }
+  async _choose(v) {
+    const key = this._key(), H = this.data.host, subj = this.subj;
+    if (same(v, H.choice)) { H.refused = null; return; }
+    const before = this.steps.map((s) => this._ask(s.id)), of = this.store.choice[this.layoutId] = this.store.choice[this.layoutId] || {}, had = of[key];
+    H.refused = null;
+    of[key] = v;
+    this._forget();
+    try {
+      try { await this._readChoice(true); } catch (err) { if (had === undefined) delete of[key]; else of[key] = had; throw err; }
+      const moved = this.steps.filter((s, i) => !same(before[i], this._ask(s.id))).map(function (s) { return s.id; });
+      const none = {}, st = this.states[key] = Object.assign({}, this.states[key]);
+      moved.forEach((s) => { none[s] = null; st[s] = null; if (this.results[key]) delete this.results[key][s]; if (this.records[key]) delete this.records[key][s]; });
+      this._patch({ results: this._bySubject(none, subj) });
+      await this._readConfig();
+      await Promise.all([this._refresh(), this._readData()]);
+      this._patch({ params: this._shownAll() });
+      await this._loadAll(moved);
+    } catch (err) { H.refused = this.api.problemOf(err); this._draw(); }
+  }
+
+  async start(id, given) {
+    const e = (this.adapt.actions || {})[id], a = this.data.host.actions[id], q = this._acts[id], api = this.api, subj = this.subj;
+    if (!e) { this._error('no action "' + id + '"'); return; }
+    if (a.running) return;
+    const me = q.me = {}, choice = this._chosen(this._key()), here = () => !this.gone && q.me === me, on = () => JSON.stringify(e.on ? e.on(this._context()) : null);
+    let was = null;
+    Object.assign(a, { running: true, frac: 0, note: '', line: '', problem: null, value: null });
+    q.stopped = false;
+    this._draw();
+    let problem = null, j = null, value = null;
+    try {
+      const got = Object.assign({}, given);
+      if (e.folder) {
+        got.folder = await this._pick({ api: api, title: e.folder.title, button: e.folder.button, start: this.described.folder });
+        if (got.folder === null) { a.running = false; this._draw(); return; }
+      }
+      const refused = await this._flush();
+      if (refused.length) throw refused[0];
+      if (q.stopped) { a.running = false; this._draw(); return; }
+      was = on();
+      a.args = e.args ? e.args(this._context(), got) : {};
+      q.job = await api.start(e.engine, e.method, a.args);
+      this._mine.add(q.job);
+      if (q.stopped) this.stop(id);
+      if (e.step) this._shows(e.step, subj, 0, '');
+      j = await api.follow(q.job, (r) => {
+        if (!here()) return;
+        const p = progressOf(r.progress);
+        a.frac = p.frac; a.note = r.state === 'queued' ? 'It starts when the run before it has ended' : p.note;
+        if (e.step) this._shows(e.step, subj, a.frac, a.note);
+        this._draw();
+      }, { stopped: () => this.gone });
+      if (!j) throw { name: 'The run was lost', line: 'the server no longer knows this run', what: 'sbitool view was started again meanwhile; nothing of it is recorded.' };
+      if (j.state === 'done') value = j.result; else if (!(q.stopped && j.state === 'cancelled')) throw j;
+    } catch (err) {
+      if (err && err.busy) this._watch().catch(function () {});
+      problem = err && err.name && err.line ? err : api.problemOf(err);
+    }
+    q.job = null;
+    if (this.gone) return;
+    if (e.step) this._shows(e.step, subj, null);
+    Object.assign(a, { running: false, frac: 0, note: '', line: '', problem: problem });
+    if (!e.step && value !== null && this.subj === subj && this._chosen(this._key()) === choice && on() === was) a.value = value;
+    this._draw();
+    try {
+      if (j) await this._ended(subj);
+      if (e.step && j && j.state === 'done') await this._loadAll([e.step], subj);
+    } catch (err) { /* the server went away: read again when it is back */ }
+  }
+  /** Asks the server to stop an action's job; what it says stands in the action's `line` until the job has ended. */
+  stop(id) {
+    const q = this._acts[id], a = this.data.host.actions[id];
+    if (!a || !a.running) return Promise.resolve();
+    q.stopped = true;
+    if (q.job === null) return Promise.resolve();
+    return this.api.cancel(q.job).then((r) => { if (a.running) { a.line = r.line || ''; this._draw(); } }, (err) => { a.line = this.api.problemOf(err).line; this._draw(); });
+  }
+  // The seam for a run that the kit did not start (H10, when the kit has it): frac null: it has ended. Until then the
+  // step's progress is the action's own, in data.host.actions, and Run is refused with a Problem (_problems).
+  _shows(step, subj, frac) { this._acting = frac === null ? null : step; }
 
   // ---------------------------------------------------------------- H1
   initial() {
@@ -325,6 +626,10 @@ class Host {
     theirs.filter(function (s) { return mine.indexOf(s) < 0; }).forEach((s) => this._error('the layout has no step "' + s + '"'));
     this._applyRows(L);
     L.steps.forEach((s) => { delete s.compute; s.run = (ctx) => this._run(s.id, ctx); });
+    (L.panels || []).forEach((p) => {              // the size a live question may need is the one the panel is drawn at
+      const draw = p.draw, sizes = this.sizes, seen = () => this._soon();
+      if (draw) p.draw = function (ctx, box) { const z = sizes[p.id]; if (!z || z.w !== box.w || z.h !== box.h) { sizes[p.id] = { w: box.w, h: box.h }; seen(); } return draw.apply(this, arguments); };
+    });
     const own = L.problems;
     L.problems = (S) => this._problems(own, S);
     delete L.job;                                // the job's text is the server's, written at Run
@@ -364,7 +669,7 @@ class Host {
 
   // ---------------------------------------------------------------- states and problems
   // H3: from memory
-  state(step, subject) { const s = this.states[this._key(subject)]; return s ? s[step] || null : null; }
+  state(step, subject) { this._soon(); const s = this.states[this._key(subject)]; return s ? s[step] || null : null; }
 
   /** Asks the files again: the states of every step that is not running, and the problems. */
   async _refresh(subj) {
@@ -382,18 +687,20 @@ class Host {
     this.steps.forEach((s) => { if (this.runs[key + ' ' + s.id]) now[s.id] = s.id in was ? was[s.id] : null; });
     this.states[key] = now;
     if (!short) this.found[key] = found;                 // Processing's are refused while it runs: the last ones stand
+    else this._soonAgain('problems', () => this._refresh(subj));
     this._draw();
   }
 
   _problems(own, S) {
     const out = [], seen = {}, key = this._key();
     if (this.still) return out;
+    if (this._acting) out.push({ id: 'run', severity: 'refuse', name: RUNNING, line: this._title({ layout: this.layoutId, step: this._acting }), what: 'Wait until it ends, or cancel it.', why: '', fixes: [] });
     if (this.other) out.push({ id: 'run', severity: 'refuse', name: RUNNING, line: this.other.title, what: 'Wait until it ends, or cancel it where it was started.', why: '', fixes: [] });
     if (this.api.serverState() === 'down') out.push(kitProblem(Object.assign({ severity: 'refuse' }, this.api.problemOf({ status: 0, error: 'The page asks again every two seconds.' })), {}));
     (this.found[key] || []).concat(this.advice).forEach((p) => { const q = kitProblem(p, this.rowIds()); if (!seen[q.id]) { seen[q.id] = q; out.push(q); } });
     if (own) {                                           // the layout's own may add ways to fix, never a problem
       let mine = [];
-      try { mine = own(S) || []; } catch (err) { if (!this._ownFailed) { this._ownFailed = true; this._error('its own problems: ' + (err && err.message)); } }
+      try { mine = own(S, out.slice()) || []; } catch (err) { if (!this._ownFailed) { this._ownFailed = true; this._error('its own problems: ' + (err && err.message)); } }
       mine.forEach(function (q) { if (seen[q.id]) { seen[q.id].fixes = q.fixes || []; seen[q.id].why = q.why || ''; } });
     }
     return out;
@@ -403,16 +710,16 @@ class Host {
   // ---------------------------------------------------------------- results
   _names(step) {
     const a = (this.adapt.arrays || {})[step];
-    if (this.still) return 'all';
-    return typeof a === 'function' ? a(visiblePanels(this.L, this.store.view[this.layoutId], this.settings.layer)) : a || null;
+    return typeof a === 'function' ? a(this.still ? this.panels || [] : visiblePanels(this.L, this.store.view[this.layoutId], this.settings.layer)) : a || null;
   }
   /** Reads one step's record; its value in the page's form, kept with the record. null without a record. */
   async _load(step, subj) {
-    const key = this._key(subj), a = this._ask(step, subj);
+    const key = this._key(subj), a = this._ask(step, subj), chosen = this._chosen(key);
+    if (a === null) return null;
     const rec = await readRecord({ api: this.api, cache: this.store.cache, engine: this.adapt.engine, layout: this.layoutId, subject: a.subject, step: step, names: this._names(step) });
-    if (rec === null) return null;
+    if (rec === null || chosen !== this._chosen(key)) return null;      // no record, or another choice meanwhile
     const R = this.results[key] = this.results[key] || {}, W = this.records[key] = this.records[key] || {};
-    const value = this.adapt.result(step, rec, rec.arrays, R, { subj: subj === undefined ? this.subj : subj, data: this.data, project: this.described });
+    const value = this.adapt.result(step, rec, rec.arrays, R, { subj: subj === undefined ? this.subj : subj, data: this.data, project: this.described, choice: this.choices[key] ? this.choices[key].choice : null });
     R[step] = value; W[step] = { digest: rec.digest, params: rec.params, route: rec.route, waiting: rec.waiting };
     return value;
   }
@@ -426,13 +733,14 @@ class Host {
   }
   /** Puts every saved result into the page, in the steps' order: a later one may need an earlier one's. */
   async _loadAll(only, of) {
-    const subj = of === undefined ? this.subj : of, st = this.states[this._key(subj)] || {};
+    const subj = of === undefined ? this.subj : of, st = this.states[this._key(subj)] || {}, chosen = this._chosen(this._key(subj));
     for (const s of this.steps) {
-      if (this.gone || (of === undefined && subj !== this.subj)) return;
+      if (this.gone || chosen !== this._chosen(this._key(subj)) || (of === undefined && subj !== this.subj)) return;
       if (!st[s.id] || st[s.id].state === 'not_run' || (only && only.indexOf(s.id) < 0)) continue;
       try { const v = await this._load(s.id, subj); if (v !== null) this._put1(s.id, v, subj); }
       catch (err) { const f = {}; f[s.id] = this.api.problemOf(err); this._patch({ fail: f }); }
     }
+    this._soon();
   }
   /** After a change of the panels on the page: the arrays that a panel now needs and that were not asked for. */
   _more() {
@@ -461,6 +769,7 @@ class Host {
     (this.states[key] = this.states[key] || {})[step] = null;
     let j;
     try {
+      if (this._turning) await this._turning;
       const refused = await this._flush();
       if (refused.length) throw refused[0];              // the run would start with a value the file did not take
       if (asked) { free(); await this._refresh(subj); return null; }
@@ -499,6 +808,7 @@ class Host {
   async _ended(subj) {
     if (this.rows.some(function (r) { return r.context; })) await this._readConfig();
     if (this._dataShort) await this._readData();
+    this._again(function (q) { return q.busy; });
     await this._refresh(subj);
   }
 
@@ -528,9 +838,10 @@ class Host {
   async writeJob(steps) {
     const refused = await this._flush();
     if (refused.length) throw refused[0];
-    const subjects = steps.map((s) => this._ask(s).subject).filter(function (s, i, all) { return s !== null && all.indexOf(s) === i; });
+    const more = this.adapt.job ? this.adapt.job(this._context(), steps) || {} : {};
+    const subjects = steps.map((s) => (this._ask(s) || { subject: null }).subject).filter(function (s, i, all) { return s !== null && all.indexOf(s) === i; });
     let r;
-    try { r = await this.api.call('jobs', 'write', { layout: this.layoutId, subjects: subjects.length ? subjects : null, steps: steps, params: this._params(this.kit.state().params) }); }
+    try { r = await this.api.call('jobs', 'write', Object.assign({ layout: this.layoutId, subjects: subjects.length ? subjects : null, steps: steps, params: this._params(this.kit.state().params) }, more)); }
     catch (err) { throw this.api.problemOf(err); }
     this.store.lastJob = r.folder;
     this.advice = r.problems;
@@ -557,8 +868,8 @@ class Host {
 
   // ---------------------------------------------------------------- H7
   changed(key, value) {
-    if (key === 'view') { this.store.view[this.layoutId] = value; this._more(); return; }
-    if (key === 'time') { Object.assign(this.store.time, value); return; }
+    if (key === 'view') { this.store.view[this.layoutId] = value; this._more(); this._soon(); return; }
+    if (key === 'time') { Object.assign(this.store.time, value); this._soon(); return; }
     if (key === 'subj') { this.store.subj = value; this._change(value); return; }
     const call = key === 'route' ? ['set_route', { route: value }] : ['set_settings', { changes: {} }];
     if (key !== 'route') { call[1].changes[SETTING[key]] = value; this.settings = Object.assign({}, this.settings, call[1].changes); }
@@ -566,9 +877,12 @@ class Host {
     this.store.saving = this.store.saving.then(() => this.api.call('project', call[0], call[1])).catch((err) => { this._notice('Not saved with the project: ' + this.api.problemOf(err).line); });
     if (this.onSetting) this.onSetting(key, value);
   }
-  async _change(subj) {
+  _change(subj) { return this._turn(this._other(subj)); }
+  async _other(subj) {
     const mine = ++this._opened;
     this.subj = subj;
+    this._forget();
+    this.data.host.refused = null;
     try {
       await this._openSubject();
       if (this.gone || mine !== this._opened) return;
@@ -583,6 +897,9 @@ class Host {
   dispose() {
     if (this._queue.size) { const sent = this._flush(); this.store.saving = this.store.saving.then(function () { return sent; }).then(function () {}); }
     this.gone = true;
+    clearTimeout(this._look);
+    Object.keys(this._late).forEach((k) => { clearTimeout(this._late[k]); });
+    Object.keys(this._live).forEach((id) => { clearTimeout(this._live[id].timer); this._letGo(this._live[id]); });
     if (this._off) this._off();
     this._notice(null);
   }
@@ -595,15 +912,18 @@ export async function createKitHost(o) {
 }
 
 /** For a picture: the page's subject `subject`, the records of `steps` with all their arrays. digests: {step: the digest
- *  the picture is wanted from}; another one now: "The result changed". `drawnFrom`: what was read. */
+ *  the picture is wanted from}; another one now: "The result changed". panels: those it is made for (the arrays read are
+ *  the ones the adapter names for them). `drawnFrom`: what was read; `lacking`: the steps of `steps` that the
+ *  subject has and that have no record. */
 export async function createStillHost(o) {
   const h = new Host(Object.assign({}, o, { still: true })), st = {};
   await h.open(o.subject === null ? undefined : o.subject);
+  h.lacking = [];
   for (const s of h.steps) {
-    if ((o.steps || []).indexOf(s.id) < 0) continue;
+    if ((o.steps || []).indexOf(s.id) < 0 || h._ask(s.id) === null) continue;      // a node's picture reads no recording's step
     const v = await h._load(s.id), want = (o.digests || {})[s.id];
     if (want && (v === null || h.records[h._key()][s.id].digest !== want)) throw { name: 'The result changed', line: h._title({ layout: h.layoutId, step: s.id }), what: 'It was computed again after the list was made: look at the list again.' };
-    if (v !== null) st[s.id] = { state: 'done', reasons: [] };
+    if (v !== null) st[s.id] = { state: 'done', reasons: [] }; else h.lacking.push({ step: s.id, name: s.name });
   }
   h.states[h._key()] = st;
   h.drawnFrom = {};

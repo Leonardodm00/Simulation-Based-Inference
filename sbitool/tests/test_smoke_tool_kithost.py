@@ -27,6 +27,11 @@ Checks
                            project with the Processing suite's raw recording
                            (host_check.mjs): the shell's table, a run, a reload
                            during it, Cancel, a refusal, the pictures of an export
+                           ... and, since block 96b, what depends on the page's
+                           state (`processing.view`, a job of the lane "show"):
+                           asked again for another span, refused while Processing
+                           runs, bit for bit the engine's; a record among the
+                           page's data
     test_t96k_port         the default port, twice, and when it is taken
 
 Run
@@ -88,6 +93,9 @@ WAIT_S = 60.0
 BROWSER_TIMEOUT_S = 900
 RAW = "batch1/rec_A"
 _TMP = []
+# the rows whose controls come with blocks 98 (2), 99 (1) and 101 (6): until then the page says so in its console
+LATER = {"raw_filter_order", "raw_reference_by", "burst_min_fraction", "node_exclude_flagged",
+         "node_candidates", "node_chains", "node_warmup", "node_draws", "node_whiten"}
 
 # Processing's records for its frame's layout, unedited. The layout draws much from its generated recording (recOf,
 # mfrOf, ...), kept in data.__memo under keys made of the recording's `seed`: here the seed is the recording's name and
@@ -105,7 +113,10 @@ var kitAdapt = (function () {
   var empty = function (T) { return { fs: 1, n_samples: T, T_rec: T, spikes: {}, coords: {}, ids: [], P: 1 }; };
   return { engine: 'processing', layout: 'processing',
     subject: function (c) { return { subject: c.subj, node: null }; },
-    extra: [['processing', 'metadata', function (c) { return { subject: c.subject }; }]],
+    extra: [['processing', 'metadata', function (c) { return { subject: c.subject }; }], { record: ['processing', 'det'], arrays: ['samples'] }],
+    live: { view: { engine: 'processing', method: 'view', job: true, panels: ['raster'], on: function (c) { return [c.values['processing.extraction.preprocessing.bandpass_filter'], c.digests.det || null]; },
+        args: function (c) { var z = c.size('raster'); return z ? { subject: c.subject, t0: c.S.time.a, t1: c.S.time.b, n_px: Math.round(z.w), electrodes: null, stage: 'filtered' } : null; } },
+      compliance: { engine: 'processing', method: 'compliance', args: function (c) { return { subject: c.subject }; }, on: function (c) { return [c.values, c.digests]; } } },
     data: function (project, extra, c) {
       var m = extra[0], had = c.data.recordings || [], data = { __memo: c.data.__memo || {}, fs: 1, grid_width: 1, index_base: 0, pitch_um: null, bank: { label: 'none', path: '', sidecar: {} }, meta: {},
         recordings: c.recordings.map(function (r, k) { return { id: r.subject, label: r.subject, kind: 'trains', T: 1, seed: r.subject, k: k }; }),
@@ -113,6 +124,7 @@ var kitAdapt = (function () {
       data.recordings = data.recordings.map(function (d) { var h = had.filter(function (q) { return q.id === d.id; })[0]; return h || d; });      // the layout keeps the memo it found first
       data.recordings.forEach(function (d) { var r = data.__memo['rec:' + d.seed + ':' + d.T]; if (r && r.ids.length) return; rec(data, d.id, empty(d.id === c.subj && m ? m.recording.duration_s : r ? r.T_rec : 1)); });
       if (m) data.meta[c.subj] = [{ head: true, k: 'Recording' }].concat(Object.keys(m.recording).map(function (k) { return { k: k, v: String(m.recording[k]) }; }));
+      data.detRecord = extra[1];
       return data; },
     arrays: { det: ['samples'], win: function (panels) { return panels.indexOf('trace') >= 0 ? ['traces', 'sub_members'] : ['sub_members']; }, rates: ['n', 'rate_hz', 'isi_cv', 'mean_isi_s'],
       bursts: ['burst_times', 'burst_rate_per_min', 'burst_spike_fraction', 'burst_counts'], stats: ['values'], hist: [] },
@@ -206,6 +218,22 @@ def test_t96a_build():
             assert src in t, (k, f)
         with open(os.path.join(d, k + ".html"), "w", encoding="utf8") as fh:
             fh.write(t)
+    # Processing's page without the generated recordings; a page's own tours, when it has them
+    assert "function prepCore()" not in pages["processing"]
+    own = os.path.join(d, "own", "dynamics")
+    os.makedirs(own)
+    with open(os.path.join(FRAMES, BP.LAYOUTS["dynamics"].tours), encoding="utf8") as fh:
+        tours = json.load(fh)
+    mark = "a tour of the page's own"
+    one = json.loads(json.dumps(tours))
+    first = (one["tours"] if isinstance(one, dict) else one)[0]
+    key = next(k for k in ("title", "name") if k in first)
+    first[key] = mark
+    with open(os.path.join(own, "tours.json"), "w") as fh:
+        json.dump(one, fh)
+    with mock.patch.object(BP, "HERE", os.path.dirname(own)):
+        assert mark in BP.build("dynamics") and BP.build("processing") == pages["processing"]
+    assert mark not in pages["dynamics"]
     names = json.load(open(os.path.join(FRAMES, "shared", "names.json")))
     assert all('"file":"#/%s"' % e["id"] in pages["processing"] for e in names["layouts"])
     if shutil.which("node"):                # the scripts compile with the host's name in their scope, and need it
@@ -304,14 +332,15 @@ def test_t96c_rows():
     text = json.dumps(got)
     for sec in T.SECTIONS:
         for q in T.params_for_kit(sec):
-            (listed if q["id"] == q["key"] else declared).append(q["key"])
-            assert ('"%s"' % q["key"] in text) == (q["id"] != q["key"]), q["key"]
-    assert len(declared) == 64 and len(listed) == 9 and len(T.KEYS) == 73, (len(declared), listed)
+            assert q["id"] != q["key"], q["key"]        # every row has its id (block 96b, E-a)
+            (declared if '"%s"' % q["key"] in text else listed).append(q["id"])
+    # the nine of blocks 98, 99 and 101 until their frames declare them
+    assert set(listed) <= LATER and len(declared) + len(listed) == len(T.KEYS) == 73, listed
     TS, prj, c = _app("t96c")
     b = c.call("config", "set_value", 400, key="dynamics.pca.variance_fraction", value=95)
     assert b["problem"]["key"] == "dynamics.pca.variance_fraction" and T.stored(prj) == {}, b
-    print("[T96c] 73 rows: 64 declared by a frame, 9 listed by key (%s)"
-          % ", ".join(k.split(".", 1)[1] for k in listed))
+    print("[T96c] 73 rows: %d declared by a frame, %d not yet (%s)" % (
+        len(declared), len(listed), ", ".join(listed)))
 
 
 # ------------------------------------------------------------------ T96e
@@ -366,11 +395,22 @@ console.log(JSON.stringify(out));""" % (TS.TOKEN, c.port, WEB, WEB, TS.SUBJ)])
 
 # ------------------------------------------------------------------ T96j
 def _site(adapt):
-    """A copy of the web folder with the page of Processing built from its frame's files."""
+    """A copy of the web folder whose only page of a frame is Processing's, with this adapter. The
+    layout as it was before block 98 generates its recordings (prep_core.js, no longer a file of
+    the page): it is given back to it here, and only here."""
     root = os.path.join(_tmpdir("site"), "web")
     shutil.copytree(WEB, root, ignore=shutil.ignore_patterns("__pycache__", "tests"))
+    for k in BP.LAYOUTS:
+        if os.path.exists(os.path.join(root, "pages", k + ".dc.html")):
+            os.remove(os.path.join(root, "pages", k + ".dc.html"))
+    p = BP.LAYOUTS["processing"]
+    with open(os.path.join(FRAMES, "processing", "proc_layout.js"), encoding="utf8") as f:
+        old = "typeof prepCore" not in f.read()
+    if old:
+        p = p._replace(files=("prep/prep_core.js",) + p.files)
     with open(os.path.join(root, "pages", "processing.dc.html"), "w", encoding="utf8") as f:
-        f.write(BP.build("processing", adapt))
+        with mock.patch.dict(BP.LAYOUTS, processing=p):
+            f.write(BP.build("processing", adapt))
     return root
 
 
@@ -455,8 +495,12 @@ def test_t96j_browser():
                              ("rec_A", "rec_B")] and not o["bar"], o["subjects"]
     assert o["values"]["processing.extraction.n_subsets"] == 2 == o["params"]["n_subsets"]
     assert o["params"]["mfr_max_hz"] == 0 and o["n_subsets"]["range"] == [1, 16], o["n_subsets"]
-    assert [k.rsplit(".", 1)[-1] for k in o["listed"]] == ["filter_order", "by"]
-    assert o["errors"] == [], o["errors"]
+    with open(os.path.join(FRAMES, "processing", "proc_layout.js"), encoding="utf8") as f:
+        frame = f.read()
+    later = [q for q in T.params_for_kit("processing") if q["key"] not in frame]
+    assert {q["id"] for q in later} <= LATER and o["listed"] == [], (later, o["listed"])
+    said = ['the layout has no parameter "%s" (%s)' % (q["id"], q["key"]) for q in later]
+    assert o["errors"] == said, o["errors"]
     assert "#/" in o["links"] and not [x for x in o["links"] if ".html" in x], o["links"]
     # a parameter goes through set_value; a refused one is back in its row with the server's line
     assert s["stored"]["processing.extraction.detection.detect_threshold"] == 6
@@ -492,7 +536,22 @@ def test_t96j_browser():
     assert s["cancelled"]["det"] is None and s["cancelled"]["after"]["det"] == "stale"
     # kept between pages and with the project
     assert s["kept"]["settings"]["explanations"] is True and s["kept"]["view"] == "activity", s["kept"]
-    assert s["kept"]["states"]["a"] == 0 and s["kept"]["states"]["b"] == 4, s["kept"]
+    assert s["kept"]["states"]["a"] == 1 and s["kept"]["states"]["b"] == 3, s["kept"]
+    # live data: the engine's own view for the span and the width on the page; another layout's way to a record
+    from sbitool import processing as PR
+    v = s["live"]
+    for k, span in (("first", (0, 4)), ("after", (1, 3))):
+        q = v[k]["args"]
+        assert (q["t0"], q["t1"]) == span and q["n_px"] == round(v[k]["size"]["w"]) and \
+            v[k]["problem"] is None and not v[k]["waiting"], v[k]["args"]
+        w = PR.view(prj, RAW, *span, q["n_px"], stage="filtered")
+        assert v[k]["shape"] == list(w["min"].shape) and v[k]["unit"] == w["unit"] and \
+            v[k]["min"] == w["min"].astype("<f4").tobytes().hex(), k
+    assert v["busy"]["problem"]["name"] == "A run is in progress" and \
+        [v["busy"][k] for k in ("args", "min")] == [v["first"][k] for k in ("args", "min")], v["busy"]["problem"]
+    assert v["first"]["compliance"] == {"state": "none"}, v["first"]["compliance"]
+    assert v["first"]["det"]["samples"] == R.read(prj, "processing", RAW, "det")["arrays"]["samples"].size \
+        and v["first"]["det"]["waiting"] == [], v["first"]["det"]
     # the export's pictures are the bytes the export stored
     x = s["export"]
     assert x["state"] == "done" and x["r"]["missing"] == [] and x["problems"] == [], x
@@ -528,7 +587,8 @@ def test_t96j_browser():
     calls = [q for q in obs["requests"] if "/api/call/" in q["url"]]
     assert calls and all(q["epoch"] for q in calls)
     bad = [m for m in obs["console"] if m["type"] in ("error", "pageerror")
-           and not re.search(r"Failed to load resource", m["text"])]
+           and not re.search(r"Failed to load resource", m["text"])
+           and not any(m["text"].endswith(x) for x in said)]
     assert not bad, bad[:5]
     assert not [e for e in obs["appErrors"] or []], obs["appErrors"]
     print("[T96j] %d pictures of the page; %d figures exported; audit: %d findings, high: %s" % (

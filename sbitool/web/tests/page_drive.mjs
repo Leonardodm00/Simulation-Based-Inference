@@ -1,0 +1,85 @@
+/* page_drive.mjs -- what a driver of the application's pages needs of headless Chrome (specs/SPEC.md block 96b, E-e): used by
+ * host_check.mjs and by the page blocks' own drivers (98 to 102).
+ *
+ *   const obs = observations(), d = await launch(cfg, obs); try { ... } finally { await d.end(); }
+ *
+ * observations()        {console, requests, failed, shots, steps}: what a driver writes for its Python suite to assert on
+ * launch(cfg, obs)      Chrome with one page of 1440 x 900, listened to; no request leaves this machine
+ *   cfg                 {chrome, userDataDir, puppeteerDir, outdir}
+ * the driver d
+ *   page                puppeteer's page
+ *   ev(f, ...args)      f in the page
+ *   until(f, what, ms, ...args)
+ *                       what f gives once it is true, asked every POLL_MS; after ms (15 s) a picture "timeout" and an error
+ *   shot(name)          outdir/name.png of the page as it stands
+ *   text(sel)           the trimmed text of the first element, or null
+ *   click(sel)          a click on it once it is visible
+ *   typeIn(sel, v)      v typed over what an input holds, then Enter
+ *   go(hash)            the address after the # changed
+ *   ready()             the page of a layout stands (its host is there)
+ *   states(subject)     {step: 'done', 'stale', 'not_run' or null} as the host tells the page
+ *   settled(want, what, subject)
+ *                       the steps of `want` are in those states (up to 90 s: a process's first detection compiles)
+ *   quiet()             no run of the page is on its way
+ *   live(id, args)      the live data `id` of the page's adapter is there for arguments that hold what `args` names
+ *   row(id)             a parameter's row: {value, err, focus}, or null
+ *   end()               Chrome closed
+ * tour(t)               the selector of data-tour="t"
+ *
+ * Pure ASCII, LF only. */
+
+import { createRequire } from 'node:module';
+import { join } from 'node:path';
+
+export const POLL_MS = 40, WAIT_MS = 15000, VISIBLE_MS = 8000, RUN_MS = 90000;
+export const VIEWPORT = { width: 1440, height: 900, deviceScaleFactor: 1 };
+const FLAGS = ['--no-sandbox', '--disable-gpu', '--disable-dev-shm-usage', '--font-render-hinting=none', '--no-first-run', '--disable-background-networking', '--disable-component-update', '--disable-sync',
+  '--no-proxy-server', '--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE 127.0.0.1'];   // nothing leaves this machine
+
+export const sleep = function (ms) { return new Promise(function (r) { setTimeout(r, ms); }); };
+export const tour = function (t) { return '[data-tour="' + t + '"]'; };
+export function observations() { return { console: [], requests: [], failed: [], shots: [], steps: {} }; }
+
+export async function launch(cfg, obs) {
+  const puppeteer = createRequire(join(cfg.puppeteerDir, 'puppeteer-core', 'package.json'))('puppeteer-core');
+  const browser = await puppeteer.launch({ executablePath: cfg.chrome, headless: true, userDataDir: cfg.userDataDir, args: FLAGS });
+  const page = (await browser.pages())[0] || await browser.newPage();
+  await page.setViewport(VIEWPORT);
+  page.on('console', function (m) { obs.console.push({ type: m.type(), text: m.text(), url: (m.location() || {}).url || '' }); });
+  page.on('pageerror', function (e) { obs.console.push({ type: 'pageerror', text: String(e && e.stack || e), url: '' }); });
+  page.on('request', function (r) { obs.requests.push({ url: r.url(), method: r.method(), epoch: r.headers()['x-sbitool-project'] || null }); });
+
+  const d = { browser: browser, page: page };
+  d.ev = function (f, ...a) { return page.evaluate(f, ...a); };
+  d.shot = async function (name) { const p = join(cfg.outdir, name + '.png'); await page.screenshot({ path: p }); obs.shots.push(p); return p; };
+  d.until = async function (f, what, ms, ...a) {
+    const end = Date.now() + (ms || WAIT_MS);
+    for (;;) {
+      let v = null;
+      try { v = await d.ev(f, ...a); } catch (e) { v = null; }        // the page is being loaded
+      if (v) return v;
+      if (Date.now() > end) { await d.shot('timeout'); throw new Error('timed out waiting for ' + what); }
+      await sleep(POLL_MS);
+    }
+  };
+  d.text = function (sel) { return d.ev(function (s) { const e = document.querySelector(s); return e ? e.textContent.trim() : null; }, sel); };
+  d.click = async function (sel) { await page.waitForSelector(sel, { visible: true, timeout: VISIBLE_MS }); await page.$eval(sel, function (e) { e.click(); }); };
+  d.typeIn = async function (sel, v) {
+    await page.waitForSelector(sel, { visible: true, timeout: VISIBLE_MS });
+    await page.$eval(sel, function (e) { e.focus(); e.select(); });
+    await page.keyboard.type(String(v)); await page.keyboard.press('Enter');
+  };
+  d.go = function (hash) { return d.ev(function (h) { location.hash = h; }, hash); };
+  d.ready = function () { return d.until(function () { return !!(window.__app && __app.shell && __app.shell.ready && __app.shell.host() && document.querySelector('.kt')); }, 'the page', 30000); };
+  d.states = function (subject) { return d.ev(function (s) { const h = __app.shell.host(), o = {}; h.steps.forEach(function (q) { const a = h.state(q.id, s); o[q.id] = a && a.state; }); return o; }, subject); };
+  d.settled = function (want, what, subject) {
+    return d.until(function (s, w) { const h = __app.shell.host(); return !!h && Object.keys(w).every(function (k) { const a = h.state(k, s); return a && a.state === w[k]; }); }, what, RUN_MS, subject, want);
+  };
+  d.quiet = function () { return d.until(function (sel) { return !document.querySelector(sel); }, 'the page at rest', 20000, tour('run-cancel')); };
+  d.live = function (id, args) {
+    return d.until(function (i, w) { const q = __app.shell.host().data.host.live[i]; return !q.waiting && q.args && Object.keys(w || {}).every(function (k) { return JSON.stringify(q.args[k]) === JSON.stringify(w[k]); }); }, 'the live data "' + id + '"', RUN_MS, id, args);
+  };
+  d.row = function (id) { return d.ev(function (i) { const r = document.getElementById('kt-par-' + i), e = r && r.querySelector('.kt-perr'), n = r && r.querySelector('.kt-num'); return r ? { value: n ? n.value : null, err: e ? e.textContent.trim() : null, focus: r.contains(document.activeElement) } : null; }, id); };
+  d.end = async function () { try { await browser.close(); } catch (e) { obs.closeError = String(e); } };
+  return d;
+}

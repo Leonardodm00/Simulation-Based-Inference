@@ -3,7 +3,7 @@
  * instantiate, a style sheet whose comment names a tag). Run: node figures.test.mjs. Pure ASCII, LF only. */
 
 import assert from 'node:assert/strict';
-import { drawFigures, panels, stepsOf, SIZE, SCALE } from '../host/figures.js';
+import { drawFigures, panels, stepsOf, lackingLine, SIZE, SCALE } from '../host/figures.js';
 import { instantiate, adapterOf, parsePage, mount } from '../runtime.js';
 import { problemOf } from '../api.js';
 import { Document } from './dom_stub.mjs';
@@ -69,5 +69,27 @@ await check('another digest, and a cancel', async function () {
   let n = 0; const r = await drawFigures({ api: api(W), source: source, cancelled: function () { return n++ > 0; }, plan: { figures: [fig('one', {}), fig('one', {})] } });
   assert.deepEqual([r.cancelled, r.sent], [true, 1]);
   return 'stops at "The result changed"; stops between two pictures';
+});
+await check('H-f what a panel also reads: read when it is there, said in the picture when not', async function () {
+  const P = PAGE.replace('title: "One", step: "b" }', 'title: "One", step: "b", reads: ["c"] }').replace('{ patch: function () {} }', '{ patch: function () {}, state: function () { return { params: {}, C: { surface: "white", muted: "grey" } }; } }'), src = async function () { return P; };
+  const drawn = [], W = { digests: { a: 'da', b: 'db', c: 'dc' }, sent: [] };
+  await drawFigures({ api: api(W), source: src, plan: { figures: [fig('one', { 't:b': 'db' })] } });
+  assert.deepEqual([W.sent[0][2].read, W.sent[0][3]], [['a', 'b', 'c'], { 't:a': 'da', 't:b': 'db', 't:c': 'dc' }]);
+  globalThis.document = { createElement: function () { const c = { getContext: function () { return { fillRect: function () {}, drawImage: function () {}, setTransform: function () {}, fillText: function (t, x, y) { drawn.push([t, x, y]); } }; }, toBlob: function (f, t) { f({ type: t, w: c.width, h: c.height }); } }; return c; } };
+  try { W.digests = { a: 'da', b: 'db' }; W.sent = []; const r = await drawFigures({ api: api(W), source: src, plan: { figures: [fig('one', { 't:b': 'db' })] } }); assert.deepEqual(r.missing, []); } finally { delete globalThis.document; }
+  assert.deepEqual([drawn, W.sent[0][2], W.sent[0][3]], [[['Drawn without C: not run', 10, 611]], { type: 'image/png', w: 1920, h: 1244 }, { 't:a': 'da', 't:b': 'db' }]);
+  assert.equal(lackingLine({}, [{ step: 'c', name: 'C' }]), '');
+  return drawn[0][0];
+});
+await check('H-c a picture\u2019s live data; H-g the arrays its panels name', async function () {
+  const P = PAGE.replace('data: function () { return {}; }', 'live: { v: { engine: "t", method: "v", panels: ["one"], args: function (c) { return c.S && { w: c.size("one").w }; } } }, arrays: { b: function (p) { asked.push(p); return []; } }, data: function () { return {}; }')
+    .replace('{ patch: function () {} }', '{ patch: function () {}, state: function () { return { params: {} }; } }').replace('read: Object.keys(R)', 'read: KIT_HOST.data.v'), W = { digests: { a: 'da', b: 'db', c: 'dc' }, sent: [] }, A = api(W), plain = A.call, src = async function () { return P; };
+  globalThis.asked = []; let refuse = false;
+  A.call = async function (e, m, a) { if (m !== 'v') return plain(e, m, a); if (refuse) throw { status: 400, error: 'x', problem: { name: 'V', line: 'no view', what: 'w', key: null } }; return a; };
+  await drawFigures({ api: A, source: src, plan: { figures: [fig('one', { 't:b': 'db' }), fig('fed', {})] } });
+  assert.deepEqual([W.sent.map(function (s) { return s[2].read; }), globalThis.asked[0]], [[{ w: SIZE.w }, null], ['one', 'fed']]);
+  refuse = true; const r = await drawFigures({ api: A, source: src, plan: { figures: [fig('one', { 't:b': 'db' }), fig('fed', {})] } }); delete globalThis.asked;
+  assert.deepEqual([r.sent, r.missing], [1, [{ name: 't/b/r/one', line: 'no view' }]]);
+  return 'awaited at the picture\u2019s width; refused: the picture is missing with that line';
 });
 process.exit(failed ? 1 : 0);
