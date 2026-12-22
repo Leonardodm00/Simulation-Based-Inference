@@ -2,6 +2,7 @@
 
 | Date | Change |
 |---|---|
+| 2026-12-22 | v3. The 292-row file exists on davinci `[CLUSTER, the user's paste of 14:33: `LOOK HIER OK: ... 292 replay set(s)`, 293 lines, 276 window and 16 well rows; hier.json read]`: 29 of the 292 sets lie outside n02's own range (all window sets; listed in `hier.json`, `ann_pooled.outside_reference_box`); no window flagged. Sec. 0's "not run yet" note is lifted. No simulation and no figure exists yet. |
 | 2026-12-22 | v2. D-317 (the user, 14:16): the replays asked are every window with its own vector and with its well's, the figures at the full recording and 2 zooms, and this comes first. Sec. 0 added and binding; sec. 2, 4, 5 and Q1 are superseded where they differ (the 62-row file is replaced by a 292-row one once the hierarchy is run again on davinci, SBI `sci/coarse` 61f6fb0). |
 | 2026-12-22 | v1. Written by the SBI commentary chat after the hierarchy ran on davinci (14:05). The sets exist; nothing has been replayed. Whether single windows are also replayed is open (sec. 6, Q1). |
 
@@ -13,7 +14,7 @@ Tags: `[CLUSTER]` the user's paste from davinci; `[FILE]` read from the files th
 
 The user, 2026-12-22 14:16: "take each window of real data and simulate with its parameters and the well's ones (both full recording and 2 zooms for each. Prioritize this".
 
-- **The file:** `/davinci-1/home/ldellamea/runs/dup15div35/regions_p3/looks/N/hier/hier_parameter_sets.csv`, after the re-run of the hierarchy: 292 rows = 276 windows (`set_id` `window:row=<r>`, `level` window) then 16 wells (`well:well=<w>`). Columns as sec. 2; `n_seeds` 1. `[not run yet when this was written: the 62-row file of sec. 2 is still there until the re-run]`
+- **The file:** `/davinci-1/home/ldellamea/runs/dup15div35/regions_p3/looks/N/hier/hier_parameter_sets.csv`, after the re-run of the hierarchy: 292 rows = 276 windows (`set_id` `window:row=<r>`, `level` window) then 16 wells (`well:well=<w>`). Columns as sec. 2; `n_seeds` 1. `[produced 2026-12-22 14:2x; 29 window sets carry `outside_reference_box` = U_0_sr]`
 - **The simulations:** one per row, 180 s, 1 topology at the row's `conn_prob`, 1 run seed: 292. A well's run is shared by all the windows of that well.
 - **Which well a window belongs to, and which recording it is:** `hier_windows.csv` (same folder): `row`, `well`, `subregion`, `window_idx`. The window's recording is the well's folder (sec. 1), the region's 9 electrodes (`regions_p3/patches.csv`), the 180 s segment number `window_idx` (`regions_p3/windows.csv` gives its start and end).
 - **The figures, one per window (276):** three rasters on the same time axis and the same 9 (virtual) electrodes: the recorded window; the simulation with the window's own set; the simulation with its well's set. Each at the full 180 s and at 2 zooms, the same spans on the three. The spans are yours to choose `[pick: LindDUP's replay figures' spans if they were fixed; otherwise one of about 20 s and one of about 2 s around a burst of the recording]`. The cumulative IFR of the three on one axis is welcome on the same page (preprocessing as sec. 5).
