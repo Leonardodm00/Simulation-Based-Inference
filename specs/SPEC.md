@@ -14168,6 +14168,446 @@ because 33 to 76 are taken on `sci/tool`.
   `ExperimentConfig.from_json`); `Smoke_Tests/smoke_test_cohort_fields.py` passes. `smoke_test_mea_specs.py`
   fails its check G identically before this block (not caused by it, not fixed).
 
+### Blocks 95, 96, 97, section 0: what exists already, and the shared edits the orchestrator makes with the stubs
+
+#### 0.1 What the three blocks build on (nothing of it is specified again)
+
+| Thing | Where | Fact that binds here |
+|---|---|---|
+| the engine named `builder` | `server_project.BuilderEngine` | calls `builder.architecture(project)` and `builder.validate_search(project, ranges)`; both of class `read` (answered at any time, also during a run); a missing module gives "Not available yet" [read: server_project.py] |
+| the page runtime | `web/runtime.js` | `mount(source or {markup, Component, helmet, schema}, element, props)`; the logic is compiled by `new Function('DCLogic', code)`; `setState` is batched in a microtask; a helmet link to another host is not loaded, with a warning [read: runtime.js] |
+| the client | `web/api.js` | `call`, `job` (polls every 400 ms), `decode`; a refusal is `{status, error, busy, job}`: the new fields `problem` and `problems` of SPEC 93.7 are dropped, `/api/array` and DELETE are not used [read: api.js] |
+| the kit | `frames/shared/kit/` | `KIT_DATA`, `KIT_PROJECT`, `KIT_COLORS`, ... are `var` lines written by `kit_build.script`; a step with `run(ctx)` is awaited; staleness, parameters and settings live in the component only [read: kit_build.py, kit_core.js] |
+| parameters | `toolconfig.params_for_kit`, `config.values / set_value / reset / stored` | a row bounded by the recording has range `[lo, null]`; the file holds only what was set (D-312 (1)) |
+| records | `results.read_record` through `read` | arrays inline, base64 or by reference (SPEC 93.6) |
+| the export's figures | `exporting.plan(...)["figures"]`, `POST/PUT /api/uploads` | the page draws them and says what each was drawn from (ruling P13) |
+| the opening | `frames/loading/waves.js`; the logo player and the sequence as methods inside `viewer/gen3.py` | `absorb(points, {start, assemble: 'source', travel: 8000})` [read: gen3.py `_seqMount`, SEQ] |
+
+#### 0.2 Preconditions and shared edits (orchestrator)
+
+- S0. `sci/pipeline` is merged into `sci/tool` BEFORE block 95 starts. The tool's own `hpc/` has no `joint_space.override_problems` and its
+  `config.py` accepts any `search.flow.num_bins >= 1` and refuses a one-value override; the frame's rules (`space.js`, D-237) mirror
+  `sci/pipeline`, which has all three [read: both trees]. A trial merge conflicts in `hpc/pipeline/README.md` and `specs/SPEC.md` only
+  [run here: `git merge-tree`]; `hpc/dsn/backbone.py`, `hpc/dsn/condition_space.py` and `hpc/joint/stage2/joint_model.py` are identical in the two.
+- S1. The two frame agents' work (D-314) is merged and gated, so that one `Builder.dc.html` (kit look) and one `Main.dc.html` (own look) exist.
+- S2. `sbitool/toolconfig.py`: `params_for_kit` rows also carry `none_at` (one field; today null cannot be told from "none" by a page: the
+  row of `processing.extraction.mfr_max_hz` has `none_at` 0 and the page is not told [read: toolconfig.py]). One added check in its suite.
+- S3. `docs/tool/APPLICATION_PLAN_STEP2.md`: block 96 builds no `sbitool/web/kit/` folder (point P1), and the wave P rule "ported" becomes "built".
+
+---
+
+### Block 95: the model builder's engine (`sbitool/builder.py`) (plan B block 95; D-205, D-206, D-232, D-234, D-235, D-237, D-280 (14), (19), D-314)
+
+- Purpose: give the builder page what only the pipeline's own code can say (the search space's defaults, the verdict on a set of
+  ranges, the architecture of the project's model), and keep the user's search as configuration files inside the project.
+- Files owned: `sbitool/builder.py` new; `sbitool/tests/test_smoke_tool_builder.py` new; `sbitool/server_project.py` EDIT (block 93's: `BuilderEngine`
+  and the `builder` row of `ACCESS`, nothing else); `sbitool/tests/test_smoke_tool_server_project.py` EDIT (the `builder` row of its table of arguments).
+
+#### 95.1 The frame today: what is computed, what is the code's, what is illustrative
+
+| In the frame | Source today | In the application |
+|---|---|---|
+| the 24 axes, default ranges, pins, override rules, the tuner's refusals | `space.js`, a port of `joint_space.py` and `config._check_value`, compared with the code by `space_check.py` and `space_frame_oracle.py` | the port stays in the page for the live reaction to a moving head; `space` below is compared with it at the page's opening, and `validate_search` decides at saving |
+| parameter counts, lengths, receptive field | `arch.js`, computed; checked against `backbone.py` and `joint_model.py` by `arch_check*.py` and `count_check.py` (`counts.json`: 8 real models) | unchanged, in the page; checked again here at the bundle's own p (the checks used D = 4 only) |
+| the example's shape p = 23, E anchor 64, budget, epochs, seeds | `_presets()`, copied by hand from the project files | the project's own `config/search.json`, or the pipeline file it was merged with; else empty |
+| Model mode, a loaded model | `_defaults()`: ILLUSTRATIVE values (d 4, E 16, K 6, M 5, lr 10^-3.3, ...) | `architecture`; a value the model file does not hold is not shown as a number |
+| cell values, the trace, the particles of the drawing | illustrative, the frame says so | stay so, with that sentence |
+| "Show an instance" | drawn from the ranges in the page (`_drawInstance`) | unchanged |
+| the configuration card | text to copy (`_spJson`) | also saved by `save_search` |
+
+#### 95.2 Notation
+
+For a problem with p parameters, anchor E_a (`shape_anchors.embedding_dim`) and d_theta (= p): s = max(p, E_a), l0 = max(32, 2 s), h0 = max(2 l0, 8 s).
+The code's range of the flow's hidden features is [min(l0, 64), max(h0, 256)]; that of the posterior draws is [4 d_theta, 400], refused when
+4 d_theta > 400; every other default range is a constant of `JointSpaceSpec` [read: joint_space.py `default_joint_space`]. A SEARCH is a campaign c
+(which axes are free, which are pinned) over a space S(p, E_a, d_theta, O), O the overrides: axis -> [lo, hi], [levels], or one value to hold it.
+Example [own arithmetic]: p = d_theta = 23, E_a = 64: s = 64, l0 = 128, h0 = 512, hidden features [64, 512], draws [92, 400].
+
+#### 95.3 Public API (refusals `BuilderRefused(Refusal)`)
+
+```
+SEARCH_SCHEMA = "sbitool_search/1"
+SEARCH_FILE = ("config", "search.json")            # passed to Project.path_for
+PIPELINE_FILE = ("config", "pipeline.json")
+SEARCH_KEYS = ("shape_anchors", "space_overrides", "flow", "n_initial_points", "gp_rounds", "trials_per_round")
+```
+- The BLOCK, the `ranges` argument of the server's `validate_search`: the frame's `_spJson` as an object, with exactly these keys:
+  `{"searches": null | [{"name", "campaign", "max_cores"}], "search": {<SEARCH_KEYS>, "campaign", "arm"}}`; `campaign` and `arm` only when
+  `searches` is null [read: config.py `_SINGLE_SEARCH_ONLY`].
+- `space(project, shape=None) -> dict`: `shape` `{"p", "embedding_dim", "d_theta"}`; None: that of `config/search.json`, else p of the project's model with
+  E_a = 64, else a refusal. Returns `{"shape", "order": [24 axes], "blocks": {block: [axes]}, "ranges": {axis: [lo, hi] | [levels]}, "provenance":
+  {axis: str}, "campaigns": {name: {"pinned", "free", "note"}}, "fixed": {...}, "inactive": INACTIVE_CANONICAL, "source": {relative file: sha256}}`, read from
+  `default_joint_space`, `CAMPAIGNS`, `RANGE_PROVENANCE`, `JointSpaceSpec.fixed`. The page compares it with its own `builderSpace()`.
+- `validate_search(project, ranges) -> [problem]`: [] when the pipeline would accept it. In this order, each message THE CODE'S, word for word, in `line`:
+  1. the block's form (an unknown or missing key: name "Search ranges", line `"<key>: unknown"` or `"<key>: missing"`);
+  2. each value through `config._check_value(key, kind, v)` with the kind of that key in `config.SCHEMA` (private function, listed here);
+     `_recorded_cross_checks` for a list of searches, only through `validate` when a base file exists (95.4), because it needs the job sizes;
+  3. `default_joint_space(p, E_a, d_theta)`, then `apply_overrides`: the KeyError or ValueError raised (the code raises at the first one);
+  4. for each search, `override_problems(spec, campaign)`: `"<campaign>: <axis>: <message>"`.
+  Problem: name "Search ranges"; severity "refuse"; key `search.space_overrides.<axis>` when an axis is known, else the dotted key; what: "The pipeline
+  refuses this configuration." The page's catalogue (`_catOf`, V7.4) turns `line` into the entry with its explanation and its fixes.
+  Without `override_problems` in the tree (S0 not done): one problem of severity "report", line "the tuner's own check is not in this copy of the pipeline".
+  `n_train` is not passed (the configuration has no key for it; the tuner may trim the batch sizes with it [read: npe_tune_joint.py]): the page keeps saying so.
+- `architecture(project) -> dict`: from the project's model, manifest and training files only, no network built:
+  `{"model": {"name", "sha256"}, "backbone", "hp": {d, wm, fam, E, fus, pool, drop, K, hf, hl, bins, M, D, W}, "objective": {...} | null, "chosen": {...} | null,
+  "z_score": {"theta", "x"}, "parameters": manifest["parameters"]}`. `hp` has `arch.js`'s names from `schema.ARCHITECTURE_KEYS`: d `depth_exponent`, wm
+  `width_multiplier`, fam `block_family`, E `embedding_size`, fus `head_fusion`, pool `head_pool_ops`, drop `dropout`, K `num_transforms`, hf
+  `hidden_features`, hl `hidden_layers` (null -> 0, the library's default: as many as transforms), bins `num_bins`; M, D = p and W from the manifest.
+  `chosen`: `training.search.chosen` when the bundle holds it (the loss and optimiser values are there or nowhere): null means "not in this model file", and
+  the page shows those words, never `_defaults()`. `objective`: `{"arm": manifest["arm"]}` and, from `chosen`, `dsn_on`, `rep_on`.
+- `read_search(project) -> dict | None`: the file, checked: `{"block", "saved_utc", "pipeline": null | {"base", "base_sha256", "sha256"}}`.
+- `save_search(project, block) -> dict` (= `read_search` after): refused with the whole list when `validate_search` has a "refuse"; written atomically, ASCII.
+- `write_pipeline(project, base_path) -> dict`: 95.4.
+
+Edit of `server_project.BuilderEngine` and `ACCESS["builder"]`: `space(shape=None)` read, `read_search()` read, `save_search(block)` write,
+`write_pipeline(base_path)` write, beside the two that exist.
+
+#### 95.4 What the builder writes, and what it never does
+
+Two files, both in the project's `config/` and nowhere else:
+
+1. `config/search.json`: the block, always written by "Save the search".
+2. `config/pipeline.json`: a COMPLETE configuration of the pipeline, only on request and only from a base the user names (the paths,
+   environments, job sizes and banks are his; the tool does not know them and invents none). `write_pipeline`:
+   - `base_path`: absolute, `.json`, ASCII, an object, not of kind "synthetic"; its own `config.validate` must be [] or its problems lie only in the keys replaced;
+   - the block's keys replace the base's; with a list of searches `search.campaign` and `search.arm` go, as `space_frame_oracle.merged` does [read];
+     every other key and every `_note` stays as it is;
+   - `config.validate(merged without its notes)` must be []; else refused with that list, nothing written;
+   - returns `{"path", "changed": [{"key", "old", "new"}], "notes": [the `_key` notes beside a changed key: they may describe the old value]}`;
+   - an existing `config/pipeline.json` whose sha256 is not the one recorded in `search.json` is refused: name "Pipeline configuration", line
+     `"config/pipeline.json was changed since the tool wrote it"`, what "Move it, or name it as the base."
+
+It must NEVER: submit, start or copy anything to the cluster; write in `hpc/pipeline/projects/`, in the base file or in any run's folder; change
+`config/sbitool.json`; fill a missing key; correct a value; touch a search that is running (the user copies the file and accepts the change on
+the cluster himself). The front page's Run step stays what plan part E says: running the pipeline is not in this step.
+
+#### 95.5 Three facts of the pipeline's modules the implementer must respect
+
+- `apply_overrides` changes the module's table `CAMPAIGNS` in place: after one call that frees the pooling, a later plain space still has 13
+  free axes for S-A1 [run here] instead of the 12 its pins leave [read]. So `joint_space` is loaded AFRESH for each search, as `hpc/pipeline/tools/inputs_check.py
+  load_joint_space` does on sci/pipeline: reuse that function (loaded by path), under one lock of this module (the server's `read` calls run in parallel).
+- Two files are named `config.py` (`hpc/pipeline/`, `hpc/dsn/`) [read]: the pipeline's is loaded by its path under a private module name; `hpc/pipeline` is
+  never put on `sys.path` for it. No bytecode is written in `hpc/`.
+- No torch and no scikit-optimize is imported: all of the above ran without either; import 0.05 to 0.2 s, one `override_problems` 0.04 s [run here].
+
+- Reuses: `Project.path_for`, `describe`; `bundle.read`, `Bundle.training`; `schema.ARCHITECTURE_KEYS`; `problems.problem`, `Refusal`; the pipeline's functions named.
+- On the cluster: nothing. The files are read by the user's own pipeline command there.
+- Refusals: no model: name "No model", line "the project has no model", what "Choose the model file on the front page." A backbone other than "dsn":
+  `architecture` answers with `hp` null and the page says "This model's encoder is not the one the drawing shows". An unreadable `search.json`: name
+  "Search ranges", line `"config/search.json: <reason>"`.
+- Smoke test (projects built in temporary folders; the bundle is block 49's fixture; no real model is on this machine: skipped, said):
+  - T95a defaults: p = d_theta = 23, E_a 64: hidden features [64, 512], draws [92, 400]; p = 14: draws [56, 400]; d_theta = 101: refused by the code's message (404 above 400).
+  - T95b the shipped `giulia.json` and `linddup.json` searches: []; overrides `{"margin": [0.3, 0.6]}` with campaign S-A2: one problem whose line contains
+    "the replay writes 0.2 when dsn_on = 0" [run here on sci/pipeline]; `num_bins` 8, `{"block_family": [7]}`, `{"nope": [0, 1]}`, `{"margin": [0.6, 0.3]}`: one refusal each, the code's text.
+  - T95c order independence: the case that frees the pooling, then a plain one: the second equals the same case in a fresh process; the same from 8 threads.
+  - T95d the page's port against the engine: node evaluates `space.js` for six shapes and for the cases of `space_check.py`: ranges, free axes and messages equal.
+  - T95e `architecture` on the fixture: each `hp` equals the manifest's value; `arch.js` on that `hp`: encoder and flow counts equal `numel` of the parameters of
+    `model.build(architecture, p, W)`, at the fixture's p; the row d 3, wm 1.5 of `counts.json` gives 299160 and 83408.
+  - T95f `save_search`, `read_search` round trip; a refused block leaves the file unchanged bit for bit; nothing outside `config/` (snapshot).
+  - T95g `write_pipeline` from `giulia.json`: `config.load_config` accepts the result, only the block's keys differ, the base is unchanged; a list of searches drops `campaign` and
+    `arm`; a hand-changed `pipeline.json`, a relative path, a synthetic base and an incomplete base refused.
+  - T95h `sys.modules["config"]` and `torch` are as before; the two generators' states unchanged; through the server: the five methods, `save_search` during a fake run answered.
+  - Run: `cd /home/claude/tool && PYTHONDONTWRITEBYTECODE=1 flock /tmp/heavy.lock python3 sbitool/tests/test_smoke_tool_builder.py`, then the server_project suite.
+- Depends on: 80, 41 (bundle), 93; S0.
+
+---
+
+### Block 96: the kit as the shell of the pages (plan B block 96; amends 51; GD0, U2, U3, U6, D-280 (13), (14), P13 of wave E3, D-312, D-314)
+
+- Purpose: the application's pages are the published frames themselves, built from the same sources with live data in place of the
+  illustrative ones; this block delivers the build, the seam in the kit, the host that joins the kit to block 93's server, and the shell with its routes.
+- Files owned:
+  - the kit (docs, in its own first commit): `frames/shared/kit/kit_core.js` EDIT, `kit_check.js` EDIT, `README.md` EDIT (section (13));
+  - `sbitool/web/pages/src/build_pages.py` new; `sbitool/web/host/kit_host.js`, `records.js`, `figures.js`, `folders.js` new;
+  - `sbitool/web/runtime.js`, `api.js`, `shell.js`, `shell.css`, `index.html` EDIT (block 51's); `sbitool/web/shared/names.json` EDIT (the frames' copy);
+  - `sbitool/server.py` EDIT (block 93's: the default port, 96.8);
+  - `sbitool/web/tests/host.test.mjs`, `host_check.mjs`, `figures.test.mjs` new; `sbitool/tests/test_smoke_tool_kithost.py` new; `sbitool/tests/test_smoke_tool_web.py` EDIT.
+  - NOT edited: `kit_build.py`, any layout's files (blocks 98 to 102), `viewer/**` (97, 103), `builder/**` (104), `data.js`, the old pages.
+
+#### 96.1 One source, one build step (decision)
+
+A page `sbitool/web/pages/<layout>.dc.html` is BUILT from the frame's own files by `build_pages.py`, and committed; the server sends the
+committed file. The layout's file (`dyn_layout.js`, ...) is the ONE source of frame and page. Reasons: (i) GD0 wants one implementation, and a port would
+be a second copy of 0.4 MB of reviewed drawing code that every later change of a frame must be carried into by hand; (ii) the frames stay publishable as
+they are, because their generators and `kit_build.build` are not touched; (iii) blocks 52 to 54 already ship built pages with a byte test; (iv) the
+installed package needs neither `docs/` nor a build. What differs is only DATA, and the data enter through three `var` lines.
+
+`build_pages.py`: `build(layout) -> str`; `main([--check] [layout ...])`. For a kit layout it calls `kit_build.script(files, data, tours)`, `kit_build.markup()`,
+`kit_build.pal_css()` and `kit.css`, then, each asserted to match exactly once:
+
+| In the frame's script | In the page |
+|---|---|
+| `var KIT_DATA = {...};` | `var KIT_DATA = KIT_HOST.data;` |
+| `var KIT_PROJECT = {...};` | `var KIT_PROJECT = KIT_HOST.project;` |
+| `var KIT_COLORS = {...};` | the same, followed by `KIT_HOST.colors(KIT_COLORS);` (96.4) |
+| the layout's `kitLayout` | after it: `var kitLayout0 = kitLayout; kitLayout = function (kit) { return KIT_HOST.layout(kitLayout0(kit), kit); };` |
+| text between `// @illustrative` and `// @end` in a layout's file | removed: a page cannot contain the frame's generators or stand-ins |
+| `Main.dc.html`, and each `file` of `names.json` | `#/`, `#/<id>` (those exact names only; none may remain) |
+| the Google Fonts link | removed (the fonts are `web/fonts/`) |
+
+- `KIT_HOST` reaches the script as a second argument of the compiled function: `runtime.mount(source, element, props, scope)` with `scope = {name: value}`, compiled by `new
+  Function('DCLogic', ...names, code)`. In a frame the name does not exist, and `typeof KIT_HOST === 'undefined'` is the kit's test.
+- `KIT_COMMIT` stays, so the byte test also fails when the kit moved and the pages were not rebuilt (U2 for pages).
+- Pages that are not kit layouts (front page, builder) pass through the same function with their own generator's parts (blocks 103, 104).
+- What this asks of blocks 98 to 102 (stated here because it is the price of one source): the layouts read illustrative data and compute from closures, not only from
+  `S.results` (Neuronal dynamics: `D.trains`, `D.bursts`, `D.windows`, `DC.chosen`; Processing: 36 lines through `statsAll`, `recOf` or `D.`; Posteriors 58 [counted here]). Each
+  page block therefore edits ITS frame's layout file so that every drawing reads `S.results` or `kit.data` in a documented form, marks the rest `@illustrative`,
+  and proves the frame unchanged: its node check, and its renders equal pixel for pixel before and after.
+
+#### 96.2 The seam in the kit (README section (13)); without `KIT_HOST` nothing changes
+
+| # | Amendment | Why it is needed |
+|---|---|---|
+| H1 | the first state comes from `KIT_HOST.initial()` = `{params, results, ran, layer, explain, motion, pal, route, subj, view}` | today every start is the defaults |
+| H2 | `_setParam`, `_resetParams` also call `KIT_HOST.setParam(id, v)` / `reset(ids)`; a rejection restores the value and puts `line` in the row's `kt-perr` | the engine's refusal shown in the field |
+| H3 | when `KIT_HOST.state(step, subject)` answers, `_stale`, `_done` and the status reasons use it; a parameter that differs from the record's is stale at once, before the answer | the files decide staleness (D-280 (13)) |
+| H4 | a range end may be `null` (open): no slider, the typed field alone, the note `KIT_HOST.openEnd(row)`; `_clamp` and `_checkTyped` ignore that end | `Math.min(null, v)` is 0: every value would become 0 today [read: kit_core.js `_clamp`; run here] |
+| H5 | "The HPC": Run calls `KIT_HOST.writeJob(steps)`, "Load results" `KIT_HOST.loadResults(steps)`, both promises, with the busy chip and the failure of (11) | today both are synchronous and simulated |
+| H6 | `kitFigure(panelId, {w, h, scale, surface}) -> canvas`: `_drawPanel`'s body as `_paint(ctx, panelId, size, S)`, used by both; no hits, no selection, no hover, no playback; the legend and the field's colour bar are drawn under the picture | an exported picture without its legend cannot be read: on the page the legend is HTML |
+| H7 | the four settings, the subject, the time window, the route and the arrangement call `KIT_HOST.changed(key, value)` | kept between pages, saved with the project |
+| H8 | `kitPatch({results, ran, params, layer, ...})`: the host puts what it read into the state | results that were on disk before the page opened |
+| H9 | after Cancel the card shows `KIT_HOST.cancelLine` until the host says the job has ended | Processing's detection cannot be stopped inside |
+
+`kit_check.all` stays green on the frames; new `kit_check.host(F)` runs the demo with a fake host. This commit changes the kit's id, so the five layouts, the
+front page and the builder are regenerated and pass their gate again before publication (U2, D-248): the orchestrator's, after block 96's first commit.
+
+#### 96.3 The host object (`kit_host.js`: `kitHost({api, layout, adapt, store}) -> Promise<KIT_HOST>`)
+
+Opening a page, in this order: `GET /api/project` (epoch, project) -> `config.params(section, subject, node)` and `config.values` -> job `project.prepare(subject)` (so that a first
+hash of gigabytes is not inside a request) -> `<engine>.steps`, `states`, `problems` -> `read` of every step that is done or stale, and the arrays its visible panels need -> mount.
+Until then the shell shows the waiting mark and the word "Computing". A stale result is shown, with the kit's stale mark.
+
+`adapt` is the page block's file `pages/src/<layout>/adapt.js` (blocks 98 to 102); its form is fixed here:
+```
+kitAdapt = { engine, layout,                                  // "dynamics", "dynamics"
+  subject(ctx) -> {subject, node},                            // what the engine is asked for; subject null for diagnostics
+  data(project, extra) -> KIT_DATA,                           // extra: metadata, overview, model(), recordings
+  extra: [[engine, method, args]],                            // what `data` needs
+  arrays: {step: [names] | (visible panels) -> [names]},
+  result(step, record, arrays, results) -> object }           // the object the frame's compute returns: same keys
+```
+
+**Running a step** (SPEC 93.9, one to one). `KIT_HOST.layout(L)` deletes every `compute` and gives each step
+`run(ctx)`:
+1. wait for the parameter queue (96.4) to be empty;
+2. `args = {subject, step, params}`; `params[row.key]` is the server's own value (`config.values`) where the kit still shows it, else the kit's: a span end of `null`
+   must be sent as null, not as the duration it is shown as, or the finished record would be stale at once [own, from D-312 (1)];
+3. `POST /api/jobs {engine, method: "run", args}`; an error rejects with its `problem` ({name, line, what});
+4. every 400 ms: `frac = (s - 1 + d/T)/n` when the total T > 0, else `max(0, s - 1)/n` (s `stage_index`, n `n_stages`, d `done`); below 1 until the job is done; note
+   `"<stage>: <d> of <T>, about <r> s left in this stage"`, each part only when known;
+5. `ctx.onCancel`: `DELETE /api/jobs/<id>`; the answer's `line` goes to H9; the host goes on polling and, when the job ends, asks `states`: the record may exist after all;
+6. done: `read`, the arrays, `adapt.result`; the value resolves. Then `states` and `problems` again.
+A page opened during a run finds it in `GET /api/jobs` by `about` (layout, subject, step) and follows it; for another layout's run the status bar names it and Run is
+disabled with "A run is in progress: <layout>, <step>".
+
+**Problems**: the engine's `{severity, name, line, what, key}` -> `{id: name + ":" + key, severity: "refuse" or "advice" (advise and report), name, line, what, cause: the row's id with that key, why: "",
+fixes: []}`; a layout's own `problems(S)` may add fixes to an entry of the same id, never a refusal of its own. A Problem without a row's key has no "which control" link.
+
+**The HPC**: `writeJob` = `jobs.write(layout, [subject], steps, params)`: it writes the job's folder in the project and returns its text; so it is called at the press of Run, never while
+drawing. The panel shows `text`, `folder` and "Copy this folder to the cluster". "Load results" asks for a folder (96.7; first proposal: the last job written) and calls
+`jobs.load(folder)` when it holds a `plan.json`, else `results.load_folder`; Network diagnostics' held-out step `diagnostics.load_evaluation`. What was kept and not replaced
+(`kept`) is listed. (SPEC 93.9 item 8 names `jobs.job_text`, which was not built: `jobs.write` is.)
+
+#### 96.4 Parameters, colours, project
+
+- Rows: the layout's `params` give names, labels, explanations and order; the server's rows give `kind, range, step, stepOnly, default, options' values, display, fixed, unit`.
+  A key of one side only is an error in the console and in the check, never silent. The nine rows without a frame id (`filter_order`, `common_reference.by`,
+  `network_bursts.min_fraction`, six of `inference.node.*`) [run here: `param_id` None] have no name to show: they are listed in the Configuration page by key, read
+  only, until their frames declare them (P5).
+- An open end: after Detection the server's row has the recording's duration as its maximum; before, `openEnd` = "up to the recording's end (known after Detection)".
+  `dynamics.span.end_s` stays open always: a later end is clipped by the engine.
+- File <-> kit: null -> `none_at` (S2); null for `inference.span.end_s` -> the duration, or an empty field with "the recording's end".
+- `setParam`: one queue, one request at a time, the last value of a key wins, sent 250 ms after the last change or at the commit of a typed value: `config.set_value(key, v, subject, node)`; its
+  answer (the section's values) replaces the host's copy; then `states` and `problems`. "Reset" is `config.reset` for each key: the key follows its default again (never `set_value(default)`).
+- The dot beside a name means "differs from the default"; the Configuration page marks the keys of `config.stored`.
+- `colors(K)`: the kit's table names the frames' cultures (`culture_01` to `culture_06`) [read: kit_colors.json], and an unknown id is drawn in the muted ink. The host gives the k-th recording of
+  `project.recordings()` the k-th identity colour, in every palette, repeating after six; the legend's name is then the second cue.
+- `project`: the form of `illustrative_project.json` filled from `project.describe`, `project.recordings` (batches = labels; a recording's id = "<label>/<name>") and the model's card (`diagnostics.model`).
+  The placeholder names never reach a page; without a model, `parameters: []` and "parameter k".
+
+#### 96.5 Arrays (`records.js`)
+
+- `decodeBytes(dtype, shape, buffer)` is taken out of `api.decodeArray` and used for both forms; `api.array(ref, {layout, subject, step})` GETs `/api/array`; `<i8` stays exact or refused.
+- A typed array has `.shape`, C order. `rows(a)` gives views of the rows (`subarray`, no copy), `cols(a)` copies; `list(a)` a plain array. The kit's drawing functions take arrays by index, so a typed array
+  is passed as it is; NaN is a gap. A drawing never fetches: an array not here yet leaves the panel "Computing".
+- By reference: asked only when a panel that needs it is on the page. Cache by (layout, subject, step, name, record digest), at most 256 MB, the least recently used out first. 409 "The result changed": read
+  the record again, once, then the Problem.
+- Never fetched: `heldout.draws` (96 MB in the SPEC's example), drawn by no panel.
+
+#### 96.6 Figures without the page (`figures.js`; P13)
+
+`drawFigures({api, plan, onProgress, cancelled}) -> Promise<{upload, sent, missing: [{name, line}]}>`, for the front page's Summary (block 103):
+1. `panels()`: `{layout: [{id, title, step}]}` from the built layouts, the argument of `export.plan`; a panel drawn from several steps (`feeds`) is given its last one; one drawn from no record is left out;
+2. for each `plan.figures` entry `{name, layout, subject, panel, digests}`: the records of `digests` are read; a digest that differs stops with "The result changed";
+3. `runtime.instantiate(source, props, scope) -> instance`: the page's component without a document (`setState` applies at once, nothing is rendered), then `kitFigure`; 960 x 600 css px at
+   scale 2, on the palette's surface, opaque; default view of the panel (question U3);
+4. `canvas.toBlob("image/png")`, `PUT /api/uploads/<id>?name=...` with `X-Sbitool-Drawn-From: {"<layout>:<step>": digest}` for every record read. One canvas at a time.
+Fonts are awaited (`document.fonts.ready`) before the first drawing.
+
+#### 96.7 The shell (`shell.js`), what is kept, errors, no project
+
+- Routes: `#/` front (block 103; a plain page with New, Open and the recent projects until then), `#/processing`, `#/dynamics`, `#/diagnostics`, `#/posteriors`, `#/embeddings`, `#/builder`; `#/workbench`, `#/analysis`, `#/session` stay as they are when `view`
+  was started with the old engines, until block 101. A page brings its own bar (the kit's, or the front page's own look), so the shell draws none on the new routes. A page not
+  built yet: one line, "This layout comes with a later block".
+- Kept between pages, in memory: the recording, the time window per recording, the results' cache; per layout the arrangement, dimensions, cameras, "more" values and checklist. Selection, hover and playback are not.
+  A reload keeps what is saved: settings and route in `project.json` (`project.set_settings({layer, explanations, motion, palette})`, `set_route`), parameters in the configuration, results on disk, "My
+  arrangement" in the browser as today.
+- `folders.js`: the folder dialog over `GET /api/folders`, used by "Load results" here and by the front page's dialogs in block 103.
+- `X-Sbitool-Project: <epoch>` on every request.
+
+| What | The page shows |
+|---|---|
+| no project open | `#/` for every route of a layout; the front page says "No project is open" |
+| 409 "another project" | the page stops asking; "Another project was opened in another tab", button "Show it" |
+| 401 | "This address has no valid key: open the address printed in the terminal" |
+| the server does not answer | a line in the status bar, asked again every 2 s; what is drawn stays; Run disabled |
+| busy | the kit's own refusal of a second run, with the running step's name |
+| a 500 | the Problem of SPEC 93.7; the step is Failed |
+| a callback of a layout throws | the kit's fallback; counted in `window.__app.errors` |
+
+#### 96.8 The port (a finding)
+
+`view` takes a free port at every start (`--port` default 0 [read: server.py]), and a browser keeps `localStorage` per host AND port. So the recent projects (kept only in the browser: D-280 (14)),
+the front page's palette and "My arrangement" would be lost at every start. Edit of `server.py`: `DEFAULT_PORT = 8765`; without `--port` it is tried first, and when it is
+taken a free one is used and stderr says `sbitool view: port 8765 is taken; the browser's saved choices are those of port <n>`. `--port 0` still means a free one.
+
+#### 96.9 T51a
+
+`web/shared/names.json` lacks the frames' `layouts`, `states` and their notes; every key it has is equal, and the other five shared files are identical [run here]. Fix: copy the frames'
+file; its only reader among the old pages uses `campaigns` and the arms' names. T51a then guards the six files as before.
+
+- Must NOT: fork or copy the kit; declare a default, range or unit; compute a number that is not a drawing's; run a step nobody asked for; show an illustrative value; keep a result in `localStorage`; ask another host.
+- What is tested where:
+
+| Without a browser (node or python) | Headless Chrome (render folder's puppeteer, block 51's driver) |
+|---|---|
+| the build, byte for byte; no `.dc.html` link, no foreign URL, no `@illustrative` text; the five layouts' scripts compile with a fake host | the demo built as a page against the real server with fake engines |
+| `kit_check.host`: H1 to H9 with deferred promises | Cancel visible during a run (risk test A's finding), a slider's refusal in its row, focus kept |
+| `kit_host`: progress, null values, problems, colours, the queue, a run found again | a reload during a run; a second tab with another project |
+| arrays: the four dtypes through the three forms, equal bit for bit to the server's | an exported PNG: size, not blank, legend present; equal to the page's canvas in the picture's area |
+| `figures` with a stub canvas: names and digests sent | four palettes, three sizes, the audit; no request off 127.0.0.1; no console error |
+
+- Smoke test: T96a build (`--check` equal; a changed kit file fails it); T96b `kit_check.all` on the demo with and without a host; T96c params: 73 rows [run here: `len(KEYS)`], each in exactly one of "declared" and "listed by key";
+  95 for `dynamics.pca.variance_fraction` refused, value restored; T96d open ends: 25 typed with range [0, null] stays 25; above a known duration refused by its row; T96e a record of `rates` written with
+  `results.write`, read through the server and `adapt`: `x` equal bit for bit; T96f progress: stage 2 of 3, 5 of 10 -> 0.5 exactly; no total, stage 2 of 3 -> 1/3; T96g cancel answered 202, the job then "done": the step is Done, not Not run; T96h a span end left alone is sent
+  as null and the record is not stale after the run; T96i figures; T96j the shell's table above, row by row; T96k two starts of `view` give the same port, a taken port another.
+  Run: `cd /home/claude/tool && PYTHONDONTWRITEBYTECODE=1 SBITOOL_TEST_LOCK=/tmp/heavy.lock python3 sbitool/tests/test_smoke_tool_kithost.py`, then `test_smoke_tool_web.py`, `test_smoke_tool_server.py`, the three old page
+  suites, and `flock /tmp/heavy.lock node demo/demo_check.js` in the kit. Skipped: the five real pages (98 to 102), a real recording or bundle, browsers other than Chrome.
+- Depends on: 93, 81 (S2), the kit after S1. Order inside: the kit's commit, the orchestrator's regeneration of the frames, then the rest.
+
+---
+
+### Block 97: the opening in the application (plan B block 97; V18, D-249, D-280 (22), D-281, D-282, D-314)
+
+- Purpose: the front page of the application opens as the frame does: the logo's animation, its points becoming the waves (way 2: they are the source of
+  the others, 8000 dots travel), the blur, the page; at the right moments only, and without holding a slow machine.
+- Files owned: `docs/tool/prototype/frames/loading/opening.js` new; `frames/loading/gen_loading.py`, `loading_check.js` EDIT; `docs/tool/prototype/viewer/gen3.py` EDIT (the opening's methods only), `viewer/main_check.js` EDIT (its opening rig);
+  `sbitool/web/opening.js`, `sbitool/web/shared/logo.json` new (built); `sbitool/web/front_model.js` new; `sbitool/web/tests/opening.test.mjs`, `opening_check.mjs`, `front_model.test.mjs` new; `sbitool/tests/test_smoke_tool_opening.py` new.
+
+#### 97.1 How the frame does it [read: gen3.py, waves.js]
+
+One canvas `page-bg` behind the page for its whole life; one clock of seconds. The logo plays alone on the page's ground until T_ABS = 12.2 s. Its last form gives 512 points with position, size, colour and velocity; `Waves.absorb(points, {start: T_ABS,
+assemble: 'source', travel: 8000})` plans the flight; the other dots come in with the blur, so none is seen to appear in place. The page fades in from 0.3 s before the last landing, over 1 s, while the
+background goes to its blur and veil. For 1440 x 900 the last point lands at 15.87 s [run here, on a stand-in cloud of 512 points], so the page is in use at about 16.6 s. Skip and any key end it at once; with motion off the logo stands still and the flight
+is a cross-fade. The palette is read from `localStorage['sbitool.front.palette']` before the first frame. It plays at EVERY load; Skip remembers nothing; "Play the opening logo again" was removed (D-280).
+
+#### 97.2 One source: `opening.js`
+
+The sequence and the logo player leave `gen3.py` for a plain script with one global; `gen3.py` inlines it (the component keeps thin methods of the same names, which its checks call) and the build writes the same text, with `waves.js` before it, to
+`sbitool/web/opening.js`. The frame must not change: `main_check.js` and `loading_check.js` pass, and its renders at 1.0, 12.0, 13.5, 14.5, 15.7 and 20 s (`_pinOpening`), on a light and a dark palette, are equal pixel for pixel before and after.
+```
+var h = Opening.mount({ canvas, logo, word, data, palette, motion, play: bool, clock,          // the three elements are the page's
+                        onPage: function (u) {}, onDone: function (why) {} });                 // u in [0, 1]; why: "end" | "skip" | "key" | "slow" | "none"
+h.skip(); h.setPalette(name); h.setMotion(bool); h.cover(bool); h.resize(); h.setTime(t | null); h.perf(); h.destroy();
+```
+`play: false`: the waves stand blurred from the first frame and `onDone("none")` comes at once. The logo's data (LOGO, 512 points; minutes to compute, cached by the generator) are `shared/logo.json`, loaded only when it plays.
+
+#### 97.3 When it plays (proposal; question U1)
+
+- Once for each time the tool is started: at the first showing of the front page after `view` opened the browser. NOT when coming back from a layout, NOT at a reload, NOT when the address opened is a
+  layout's (`#/processing`). The mark is `sessionStorage['sbitool.opening'] = "<the token's first 8 characters>"`, set when it starts: a new start has a new token.
+- Skip, a click on it or any key: ends this one. It remembers nothing more, as in the frame.
+- Motion off in the settings, or reduced motion in the system: the still logo and the cross-fade, as in the frame, but started at once instead of after 12.2 s: nothing moves for which one would wait.
+- The page is usable underneath as soon as it is needed: the project, its states and the first requests are asked while the logo plays; the opening never waits for them, and never hides an error: a server that does not
+  answer ends it.
+- The palette: the project's setting when one is open (`project.settings`, U3), else the browser's key; a choice writes both. The first frame waits for `GET /api/project`.
+
+#### 97.4 Its cost on a slow machine
+
+- The plan is one synchronous computation: 0.59 s here in node at 1440 x 900 [run here]. It is made BEFORE the clock starts, with the logo's first frame standing, so that it is not a jump in the
+  animation; a resize during the opening ends it (it would plan again).
+- The dots' positions alone took 2 to 7 ms a frame here with a canvas that draws nothing [run here]; the drawing itself was not measured in this session. The contract's target is 8 ms in the transition and 6 ms after it at 1440 x 900.
+- The clock is real time, so a slow machine drops frames and never makes the opening longer. Constants `SLOW_LOGO_MS = 50`, `SLOW_FLIGHT_MS = 100`: when the median interval of the logo's frames between 1 and 3 s exceeds the first, the
+  flight is replaced by the cross-fade; when ten frames in a row of the flight exceed the second, the page is shown at once (`why` "slow"). Neither is remembered.
+- Afterwards the blurred waves are drawn 15 times a second at half resolution (waves.js), stop when the tab is hidden or a window covers the page, and end when another page is opened.
+
+#### 97.5 The front page's state (`front_model.js`), for block 103
+
+Pure functions over the server's answers; no request inside, no words invented (the frame's lines):
+- `frontModel({project, entries, model, states, search, jobs}) -> {project | null, steps: [{id, state, line, blockedBy, substeps: [{id, state}]}]}`; ids and substeps of the frame (`proc, sim, arch, run, results, summary`); states of `names.json`.
+- From files only: Processing's substeps Recording (a source with recordings found), Detection (`det`), Regions (`win`), Preprocessing (`filt`, `ref`), each Done when every recording has the record [`results.entries`], "k of n" otherwise, Stale from `states` of the recording
+  shown; Simulation: its sources found; Architecture: `config/search.json` present, or a model loaded; Results: Blocked without a model, each layout Done when its steps are; Summary: Blocked without any result.
+- `run`: always Not run, line "The search and the training are started on the cluster by hand": plan part E keeps the pipeline out of this step (P9).
+- `recent`: `readRecent()`, `addRecent({name, folder})`, at most 8, `localStorage['sbitool.recent']`; an entry whose folder is gone stays, marked "not found", until removed.
+
+- Must NOT: play over a layout; delay a request; write a file; change `waves.js`'s constants or the background's look (D-280 (22): "perfect"); hold the page back when a script or the logo's data fail to load (then `why` "none").
+- Smoke test: node: T97a the built files equal their sources; `logo.json` equal to the data inlined in `Main.dc.html`; T97b with a fake clock: nothing of the waves before 12.2 s; 8000 travelling dots in the plan, 512 of them the logo's; each starts at a logo point; the page's u rises from
+  0 to 1 without a step back; T97c Skip and a key at 1 s, 13 s, 15 s: done at once, no animation frame left, no listener left; T97d play false, motion off, reduced motion; T97e a clock with frames of 60 ms: the cross-fade; of 150 ms in the flight: "slow" within ten
+  frames; T97f the mark: first showing plays, return, reload and a layout's address do not, a new token does; T97g the palette's two sources; T97h `front_model` on eight hand-made states (no project, empty, one
+  recording detected of three, stale, no model, model, search saved, all). Chrome, under the lock: T97i one canvas from the first frame to the page in use, no request off 127.0.0.1, frames' median and 95th percentile in the three phases with no throttling and with
+  the processor slowed 4 and 6 times (`Emulation.setCPUThrottlingRate`), reported as measured; the opening ends within 18 s in each; T97j the frame's renders before and after.
+  Run: `cd /home/claude/tool && PYTHONDONTWRITEBYTECODE=1 SBITOOL_TEST_LOCK=/tmp/heavy.lock python3 sbitool/tests/test_smoke_tool_opening.py`; `flock /tmp/heavy.lock node docs/tool/prototype/frames/loading/loading_check.js`; the same for `viewer/main_check.js`.
+  Skipped: a real slow computer, a high-density screen, other browsers.
+- Depends on: S1 (the front page's agent owns `gen3.py` until then); 93 for the answers' forms. It is SEEN only with block 103, which mounts it.
+
+---
+
+#### Blocks 95, 96, 97: dependencies and order
+
+- S0, S1, S2, then the stub commit with these entries. 95 and 97 start at once, in parallel with 96's first commit (the kit's seam).
+- 96: seam -> the orchestrator regenerates and checks the frames on the new kit commit -> the build, host and shell. 97 touches `gen3.py` and regenerates the front page after that same kit commit.
+- Merge 95, then 96, then 97; then on the merged tree: the demo page through the real server, the opening on a test page, a search saved through the server.
+- Then wave P (98 to 102: `adapt.js`, their layout files, their page), 103 (97, 94, `figures.js`, `folders.js`), 104 (95; Three.js: the bundle the frame uses, r187, 792,683 bytes, MIT licence beside it, as D-280 (19) settled).
+
+#### Implements
+
+95: D-205, D-206, D-216, D-219, D-232, D-235, D-237, D-280 (14), (19), D-314. 96: D-190, D-207, D-240 (GD0 to GD11), D-242, D-243, D-245, D-246, D-250 (4), D-280 (13), (14), (15), D-311, D-312, D-314. 97: D-242, D-249, D-280 (22), D-281, D-282, D-314.
+
+---
+
+#### Wave S (blocks 95, 96, 97): the orchestrator's rulings on the draft's open points (2026-12-22; D-315; they OVERRIDE the entries above where they differ)
+
+Interfaces drafted by a planning agent (Opus, read-only; `/home/claude/work/spec_draft_95_97.md` holds its open points P1 to P16 and its questions U1 to U3 in full), reviewed by the orchestrator. Plan approved by the user (D-280); the looks chosen by the user (D-314).
+
+- S0 is DONE: `sci/pipeline` (b4584cf: its blocks 62 to 77) is merged into `sci/tool` (1631c33); every suite of the package rerun there and passing (22 suites), the pipeline's `test_smoke_inputs_check.py` 10 of 11 with one SKIP and `test_smoke_best_fit_stop.py` 5 pass. S1 (the two frame agents of D-314) is in progress: blocks 96 and 97 start after it; block 95 starts now. S2 (`params_for_kit` rows carry `none_at`) is made by block 96's implementer, by the orchestrator's order. S3 (the plan's wording) is made by the orchestrator with this entry.
+- P1, P2 accepted (a change of the plan's block 96, the orchestrator's: an implementation's structure, not the method): the application's pages are BUILT from the frames' own sources by `build_pages.py`; no second copy of the kit under `sbitool/web/kit/`; the built files are committed; blocks 98 to 102 edit their frames' layout files where a drawing must be separated from its illustrative data, each with a pixel comparison of the frame before and after.
+- P3 accepted: the kit gains the optional seam H1 to H9 (one kit commit, by block 96's implementer as the kit's only editor in this wave; the frames are regenerated once on that commit and pass the publishing gate, D-248, U2). No frame's look or behaviour changes by it: the proof is the pixel comparison of every frame before and after.
+- P5 accepted (the nine keys without a name in any frame are shown by key, read only). P6 accepted (93.9 item 8 corrected: the job's text is `jobs.write`'s, called at Run). P7 accepted: `view` uses the default port 8765, and, when it is taken, the next free one with a line saying that the browser's saved choices belong to the port. P8: the six identity colours repeat after six recordings (a kit colour round later; not now). P9 accepted (the front page's Run step is shown with its line). P10 accepted (the three edits of merged blocks' files, by the orchestrator's order). P11 accepted. P12 accepted (the legend drawn into an exported picture is new drawing code of the kit, under the kit's check). P13 accepted (`front_model.js` stays in block 97). P14: the waves keep moving during a run; measured in T97i. P15 accepted (a synthetic data set's configuration is refused as a base). P16: the pipeline's private `_check_value` is used, named in a comment; a public name is asked of sci/pipeline later.
+- Until the user answers: U1 the opening plays once per start of the tool (not on coming back to the front page or reloading it), Skip remembers nothing; U2 the builder's Save writes `config/search.json` and, from a base file the user names, a complete `config/pipeline.json`; the tool starts nothing on the cluster; U3 an export's figures are drawn in each panel's standard view.
+- Order: 95 now; after S1: block 96's kit commit and block 97 (which moves the opening out of `viewer/gen3.py`), the frames regenerated and gated on that kit commit, then the rest of 96. Merge 95, 96, 97.
+
+#### Blocks 95, 96, 97: files by block (no file owned by two blocks)
+
+| File | Block | New / edit | Owned before by |
+|---|---|---|---|
+| `sbitool/builder.py`; `sbitool/tests/test_smoke_tool_builder.py` | 95 | new | - |
+| `sbitool/server_project.py`; `sbitool/tests/test_smoke_tool_server_project.py` | 95 | EDIT (the builder's rows) | 93 (merged) |
+| `docs/tool/prototype/frames/shared/kit/kit_core.js`, `kit_check.js`, `README.md` | 96 | EDIT | the kit |
+| `sbitool/web/pages/src/build_pages.py`; `sbitool/web/host/kit_host.js`, `records.js`, `figures.js`, `folders.js` | 96 | new | - |
+| `sbitool/web/runtime.js`, `api.js`, `shell.js`, `shell.css`, `index.html`; `sbitool/tests/test_smoke_tool_web.py` | 96 | EDIT | 51 (merged) |
+| `sbitool/web/shared/names.json` | 96 | EDIT (copy) | 51 (merged) |
+| `sbitool/server.py` | 96 | EDIT (the default port) | 93 (merged) |
+| `sbitool/web/tests/host.test.mjs`, `host_check.mjs`, `figures.test.mjs`; `sbitool/tests/test_smoke_tool_kithost.py` | 96 | new | - |
+| `docs/tool/prototype/frames/loading/opening.js` | 97 | new | - |
+| `docs/tool/prototype/frames/loading/gen_loading.py`, `loading_check.js` | 97 | EDIT | the frames |
+| `docs/tool/prototype/viewer/gen3.py`, `main_check.js` | 97 | EDIT, after S1 | the front page's frame agent (D-314) |
+| `sbitool/web/opening.js`, `sbitool/web/shared/logo.json`, `sbitool/web/front_model.js` | 97 | new | - |
+| `sbitool/web/tests/opening.test.mjs`, `opening_check.mjs`, `front_model.test.mjs`; `sbitool/tests/test_smoke_tool_opening.py` | 97 | new | - |
+| `sbitool/toolconfig.py`, `sbitool/tests/test_smoke_tool_toolconfig.py` | orchestrator (S2) | EDIT | 81 (merged) |
+| `hpc/**` (the merge S0), `specs/SPEC.md`, `docs/tool/APPLICATION_PLAN_STEP2.md` | orchestrator | edit | - |
+
+Read, edited by none of the three: `frames/<layout>/**` (98 to 102), `builder/**` (104), `kit_build.py`, `waves.js`, `project.py`, `results.py`, `stepping.py`, `jobs.py`, `exporting.py`, the engines, `bundle.py`, `model.py`, `schema.py`, `web/data.js`, `web/draw.js`, the old pages.
+
 ## 6. Pipeline entry points
 
 | Command | Purpose | Minimal configuration for testing | Expected runtime |
