@@ -438,9 +438,9 @@ def _compute_local(ctx):
 
 
 def _refuse_ppc(ctx=None):
-    raise PosteriorsRefused("Posterior predictive check", "needs the simulator, which runs on the "
-                            "cluster: choose the HPC route, then load its results",
-                            "This computer holds no simulator.")
+    raise PosteriorsRefused("Posterior predictive check", "not available yet on either route",
+                            "The predictive check needs the simulator of recordings on the "
+                            "cluster; it is not built yet (block 92).")
 
 
 # ------------------------------------------------------------------ step `node`

@@ -848,8 +848,7 @@ def test_t89k_refusals():
     refused(run(A1, "sample"), "Draws of the node", "a step of a node, not of " + A1)
     refused(run(WELL, "draws"), "Posterior draws", "a step of a recording, not of " + WELL)
     refused(lambda: PO.run(prj, A1, "windows", route="moon"), "Unknown route")
-    ppc = "needs the simulator, which runs on the cluster: choose the HPC route, then load its " \
-          "results"
+    ppc = "not available yet on either route"
     refused(run(A1, "ppc"), "Posterior predictive check", ppc)
     refused(lambda: PO.job_plan(prj, A1, "ppc"), "Posterior predictive check", ppc)
     refused(run(A1, "local"), "No held-out simulations",
