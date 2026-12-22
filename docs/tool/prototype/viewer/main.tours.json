@@ -1509,7 +1509,7 @@
   {
    "id": "settings",
    "title": "Settings",
-   "about": "The settings menu: the layer, the explanations, the motion and the palette, then the front page's own: the opening logo.",
+   "about": "The settings menu: the layer, the explanations, the motion and the palette, the same in every layout.",
    "minutes": 3,
    "steps": [
     {
@@ -1537,7 +1537,7 @@
      "expect": "menuOpen"
     },
     {
-     "target": "settings-layer",
+     "target": "settings-layer-standard",
      "title": "Layer",
      "text": {
       "guided": "Choose Standard.",
@@ -1597,7 +1597,7 @@
      "expect": "menuMotionOn"
     },
     {
-     "target": "settings-palette",
+     "target": "settings-palette-teal",
      "title": "Palette",
      "text": {
       "guided": "Choose another palette.",
