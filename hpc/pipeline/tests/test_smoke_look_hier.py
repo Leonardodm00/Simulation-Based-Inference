@@ -1046,6 +1046,196 @@ def test_refusals():
 
 # ---------------------------------------------------------------- runner ---
 
+def _campaign(camp, edit_manifest=None, edit_iter=None):
+    """An ANN campaign folder like the fixture's, its manifest and iteration
+    files passed through the two edit functions (dict -> dict)."""
+    rng_ann = np.random.default_rng(SEED + 7)
+    for s in range(2):
+        sdir = os.path.join(camp, "sweep_%04d" % s)
+        m = TV._manifest()
+        _write_json(os.path.join(sdir, "manifest.json"), edit_manifest(m) if edit_manifest else m)
+        for t in range(2):
+            conn = float(rng_ann.uniform(*TV.CONN_BOX))
+            for it in range(3):
+                d = TV._iter_file(rng_ann, t, it, conn)
+                _write_json(os.path.join(sdir, "topo_%05d" % t, "iter_%05d.json" % it),
+                            edit_iter(d) if edit_iter else d)
+    return camp
+
+
+def _look_with(w, name, **ann):
+    """A copy of the world's look config with ann keys replaced; its path."""
+    with open(w["look"]) as fh:
+        look = json.load(fh)
+    look["ann"] = dict(look["ann"], **ann)
+    path = os.path.join(os.path.dirname(w["look"]), name)
+    _write_json(path, look)
+    return path
+
+
+def test_pooled_box_and_no_control():
+    """[D-316] (a) a bank of pooled campaigns: the shards' box is the widest
+    range per axis over the reference and the pooled campaigns; the vectors
+    are the reference's layout and equal the single-campaign ones; a set
+    outside the reference's own range is named in the added column; the
+    campaigns must be one model. (b) no control class: the same sets, the
+    control column False."""
+    w = build_world()
+    doc0, _logs0, tab0 = run_world(w)
+    h0, sets0 = tab0["sets"]
+    assert doc0["ann_pooled"] is None and LH.OUTSIDE_REF_COLUMN not in h0
+    assert len(sets0) > 3
+    last = TV.N_DIMS - 1
+    assert last not in TV.ACTIVE                       # the fixture's last column is fixed
+    root = os.path.dirname(w["look"])
+    ax = TV.ACTIVE[2]                                  # one free axis, a log column
+    name_ax = TV.PNAMES[ax]
+    assert ax in TV.LOGCOLS
+    mid = 0.5 * (TV.PBT[ax][0] + TV.PBT[ax][1])
+
+    # (a1) pooled with an older, narrower campaign that lacks the last parameter:
+    #      the union is the reference's box; nothing changes but the added column
+    def man_old(m):
+        m = dict(m)
+        m["n_dims"] = last
+        for k in ("param_names", "param_units", "param_bounds", "param_bounds_theta"):
+            m[k] = m[k][:last]
+        m["log_param_indices"] = [i for i in m["log_param_indices"] if i < last]
+        m["param_bounds_theta"] = [list(r) for r in m["param_bounds_theta"]]
+        m["param_bounds_theta"][ax][0] = mid           # narrower below on one axis
+        return m
+
+    def it_old(d):
+        d = dict(d)
+        for k in ("params", "theta", "param_names"):
+            d[k] = d[k][:last]
+        return d
+
+    old = _campaign(os.path.join(root, "campaign_old"), man_old, it_old)
+    lk = _look_with(w, "look_pooled_old.json", pooled_roots=[old])
+    logs = []
+    doc1 = LH.run(lk, w["eval"], CONTROL, log=logs.append)
+    h1, sets1 = tables(w)["sets"]
+    assert h1 == h0 + [LH.OUTSIDE_REF_COLUMN], h1[-3:]
+    assert doc1["ann_pooled"]["roots"] == [old]
+    assert doc1["ann_pooled"]["reference_only"] == [TV.PNAMES[last]]
+    assert doc1["ann_pooled"]["outside_reference_box"] == []
+    assert len(sets1) == len(sets0)
+    for r0, r1 in zip(sets0, sets1):
+        assert r1[LH.OUTSIDE_REF_COLUMN] == ""
+        for k in h0:
+            assert r1[k] == r0[k], (k, r0[k], r1[k])
+    assert any("pooled box" in t for t in logs)
+
+    # (a2) the reference narrower than the shards' box, pooled with the wide campaign:
+    #      the same vectors; the sets above the reference's bound are named
+    def man_narrow(m):
+        m = dict(m)
+        m["param_bounds_theta"] = [list(r) for r in m["param_bounds_theta"]]
+        m["param_bounds_theta"][ax][1] = mid           # narrower above
+        return m
+
+    with open(w["look"]) as fh:
+        wide = json.load(fh)["ann"]["campaign_root"]
+    narrow = _campaign(os.path.join(root, "campaign_narrow"), man_narrow)
+    lk = _look_with(w, "look_pooled_narrow.json", campaign_root=narrow, pooled_roots=[wide])
+    doc2 = LH.run(lk, w["eval"], CONTROL, log=lambda _t: None)
+    h2, sets2 = tables(w)["sets"]
+    names = doc2["axes"]["names"]
+    bounds = np.asarray(doc2["axes"]["bounds"], dtype=np.float64)
+    k_ax = names.index(name_ax)
+    assert abs(bounds[k_ax, 1] - TV.PBT[ax][1]) < 1e-12        # the shards' box is the wide one
+    want = []
+    for r0, r2 in zip(sets0, sets2):
+        for k in h0:                                   # same layout, constants and ratios
+            if k.startswith("u_") or k.startswith("theta37_"):
+                assert r2[k] == r0[k], (k, r0[k], r2[k])
+            elif k.startswith("params37_"):
+                # s_k is read from the reference's own first iteration file: equal to
+                # the other campaign's within float64 roundoff of one division
+                assert_allclose(float(r2[k]), float(r0[k]), rtol=1e-12, atol=0.0, err_msg=k)
+        u = float(r2["u_" + name_ax])
+        t = bounds[k_ax, 0] + u * (bounds[k_ax, 1] - bounds[k_ax, 0])   # (E6), the oracle
+        out = t > mid + LV.BOUND_ATOL
+        assert r2[LH.OUTSIDE_REF_COLUMN] == (name_ax if out else ""), (r2["set_id"], t, mid)
+        if out:
+            want.append(r2["set_id"])
+    assert doc2["ann_pooled"]["outside_reference_box"] == want
+    assert doc2["ann_pooled"]["reference"] == narrow and doc2["ann_pooled"]["reference_only"] == []
+    assert 0 < len(want) < len(sets2), (len(want), len(sets2))   # the case is not degenerate
+
+    # (a3) refusals: the narrow reference alone; a pooled campaign wider than the shards;
+    #      a fixed parameter that differs; a pooled campaign with a parameter the
+    #      reference lacks; a different log status; bad pooled_roots
+    def refuse(path, *words):
+        try:
+            LH.run(path, w["eval"], CONTROL, log=lambda _t: None)
+        except LC.LookRefuse as exc:
+            assert all(x in str(exc) for x in words), str(exc)
+            return
+        raise AssertionError("no refusal for %s" % (words,))
+
+    refuse(_look_with(w, "look_r1.json", campaign_root=narrow), "differ from", name_ax)
+
+    def man_wider(m):
+        m = dict(m)
+        m["param_bounds_theta"] = [list(r) for r in m["param_bounds_theta"]]
+        m["param_bounds_theta"][ax][1] = TV.PBT[ax][1] + 1.0
+        return m
+
+    wider = _campaign(os.path.join(root, "campaign_wider"), man_wider)
+    refuse(_look_with(w, "look_r2.json", pooled_roots=[wider]), "widest range", name_ax)
+
+    fixed = [k for k in range(TV.N_DIMS) if k not in TV.ACTIVE][0]
+
+    def it_fixed(d):
+        d = dict(d, params=list(d["params"]), theta=list(d["theta"]))
+        d["params"][fixed] = d["params"][fixed] * 1.5
+        return d
+
+    other = _campaign(os.path.join(root, "campaign_other"), None, it_fixed)
+    refuse(_look_with(w, "look_r3.json", pooled_roots=[other]), "fixed parameter",
+           TV.PNAMES[fixed], "not one model")
+    refuse(_look_with(w, "look_r4.json", campaign_root=old, pooled_roots=[wide]),
+           "make it the reference", TV.PNAMES[last])
+
+    def man_log(m):
+        m = dict(m)
+        m["log_param_indices"] = [i for i in m["log_param_indices"] if i != ax]
+        return m
+
+    def it_log(d):                                     # keep params / f(theta) well formed
+        d = dict(d, params=list(d["params"]), theta=list(d["theta"]))
+        d["theta"][ax] = math.exp(d["theta"][ax])
+        return d
+
+    nolog = _campaign(os.path.join(root, "campaign_nolog"), man_log, it_log)
+    refuse(_look_with(w, "look_r5.json", pooled_roots=[nolog]), "log status", name_ax)
+    for bad in ("x", [""], [wide], [old, old], [3]):
+        refuse(_look_with(w, "look_r6.json", pooled_roots=bad), "pooled_roots")
+
+    # (b) no control class: the same nodes and sets, the control column False
+    doc3 = LH.run(w["look"], w["eval"], None, log=lambda _t: None)
+    tab3 = tables(w)
+    assert doc3["control_cls"] is None
+    for key in ("nodes", "sets", "windows"):
+        hh, rows = tab3[key]
+        assert hh == tab0[key][0]
+        assert len(rows) == len(tab0[key][1])
+        for r0, r3 in zip(tab0[key][1], rows):
+            for k in hh:
+                if k == "control":
+                    assert r3[k] == "False", r3[k]
+                else:
+                    assert r3[k] == r0[k], (key, k)
+    assert any(r["control"] == "True" for r in tab0["nodes"][1])   # the comparison has teeth
+    rc, out, err = cli("--look-config", w["look"], "--eval-config", w["eval"])
+    assert rc == 0 and "LOOK HIER OK" in out, (rc, out, err)
+    rc, out, err = cli("--look-config", w["look"], "--eval-config", w["eval"],
+                       "--control-cls", "99")
+    assert rc == LC.EXIT_REFUSE and "class of no window" in out, (rc, out)
+
+
 def _environment():
     parts = [f"python {platform.python_version()}"]
     for package in REPORT_PACKAGES:

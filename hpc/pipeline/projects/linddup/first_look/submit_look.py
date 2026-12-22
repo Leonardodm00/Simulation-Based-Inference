@@ -6,6 +6,7 @@ look at A1's ensemble on LindDUP's recordings.
         config> --look-config <look_config.json> --inspect
     python3 submit_look.py ... --control-cls C [--dry-run] [--force]
     python3 submit_look.py ... --samples-only [--dry-run] [--force]
+    python3 submit_look.py ... --no-control --hier [--dry-run] [--force]
 
 --inspect reads the recorded view and the real bank only (no model) and
 prints, per class: wells, windows, batches, donors, contaminated windows;
@@ -252,8 +253,8 @@ def submit_hier(cfg_path, ecfg_path, look, control_cls, dry_run=False, force=Fal
     view, e, bank = _view(cfg_path, ecfg_path, look)
     rec = _bank_ids(view, bank)
     classes = np.unique(rec["cls"]).tolist()
-    samples_only = control_cls is None      # [D-304] no finish job, no control class
-    if not samples_only and int(control_cls) not in classes:
+    no_control = control_cls is None        # [D-316] --no-control: a bank without a control
+    if not no_control and int(control_cls) not in classes:
         raise LC.LookRefuse("--control-cls %d is not a class of bank %s (classes %s)"
                             % (control_cls, bank, classes))
     levels = hier_groups(rec, look)
@@ -285,14 +286,16 @@ def submit_hier(cfg_path, ecfg_path, look, control_cls, dry_run=False, force=Fal
         units.append(("terms", "lk_hg%04d" % g,
                       [py, HIER_TERMS] + common + ["--group", str(g), "--ncpus",
                                                    str(int(hier["jobs"]["terms"]["ncpus"]))]))
-    units.append(("finish", "lk_hier", [py, HIER_FINISH] + common + ["--control-cls",
-                                                                     str(int(control_cls))]))
+    units.append(("finish", "lk_hier", [py, HIER_FINISH] + common
+                  + ([] if no_control else ["--control-cls", str(int(control_cls))])))
     out("hierarchy: ensemble %s (%d member(s)), bank %s, levels %s, K_h %d, flagged windows "
-        "%s, control cls %d, out_root %s"
+        "%s, %s, out_root %s"
         % (e.name, len(e.records), bank,
            " -> ".join("%s (%d)" % (lv["name"], len(lv["keys"])) for lv in levels),
            int(hier["candidates_per_window"]),
-           "left out" if hier["exclude_flagged"] else "kept", control_cls, look["out_root"]))
+           "left out" if hier["exclude_flagged"] else "kept",
+           "no control class" if no_control else "control cls %d" % control_cls,
+           look["out_root"]))
     for g in range(n_g):
         s = top["node"] == g
         out("  group %d %s: cls %d, %d window(s), %d not contaminated"
@@ -328,7 +331,8 @@ def submit_hier(cfg_path, ecfg_path, look, control_cls, dry_run=False, force=Fal
         out("LOOK HIER DRY RUN: %d job(s) would be submitted; nothing written" % n)
     else:
         LC.write_json_atomic(os.path.join(jd, "submitted_hier.json"),
-                             {"terms_jobs": ids, "n": n, "control_cls": int(control_cls)})
+                             {"terms_jobs": ids, "n": n,
+                              "control_cls": None if no_control else int(control_cls)})
         out("LOOK HIER SUBMIT OK: %d job(s) submitted" % n)
     return 0
 
@@ -343,6 +347,8 @@ def main(argv=None):
     g.add_argument("--control-cls", type=int, help="the real bank's control class")
     g.add_argument("--samples-only", action="store_true",
                    help="the sampling jobs alone: no finish job, no control class")
+    g.add_argument("--no-control", action="store_true",
+                   help="with --hier: the hierarchy of a bank without a control class")
     ap.add_argument("--dry-run", action="store_true", help="print the qsub lines only")
     ap.add_argument("--force", action="store_true", help="sample again over existing shards")
     ap.add_argument("--hier", action="store_true",
@@ -356,7 +362,12 @@ def main(argv=None):
         if a.inspect:
             return inspect(a.config, a.eval_config, look)
         if a.samples_only and a.hier:
-            print("bad arguments: --hier needs --control-cls, not --samples-only", flush=True)
+            print("bad arguments: --hier needs --control-cls or --no-control, not "
+                  "--samples-only", flush=True)
+            return LC.EXIT_ARGS
+        if a.no_control and not a.hier:
+            print("bad arguments: --no-control is for --hier; without --hier use "
+                  "--samples-only", flush=True)
             return LC.EXIT_ARGS
         if a.hier:
             return submit_hier(a.config, a.eval_config, look, a.control_cls,

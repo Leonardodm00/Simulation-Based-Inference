@@ -339,6 +339,9 @@ def _terms_order(n_groups):
 
 # ---------------------------------------------------------------- the run
 
+OUTSIDE_REF_COLUMN = "outside_reference_box"     # [D-316] the sets file, a pooled box only
+
+
 def run(look_path, ecfg_path, control_cls, log=print):
     """Reads L1's shards, L4's terms, the gate's rows and the ANN files,
     computes (H1)-(H9), writes the four files; returns the json dict.
@@ -346,8 +349,12 @@ def run(look_path, ecfg_path, control_cls, log=print):
     t0 = time.time()
     cfg = LC.load(look_path)
     h = LC.hier_of(cfg)
-    control_cls = int(control_cls)
+    control_cls = None if control_cls is None else int(control_cls)   # [D-316] None: no control
     e = bool(h["exclude_flagged"])
+
+    def _is_control(c):
+        return control_cls is not None and int(c) == control_cls
+
     k_h = int(h["candidates_per_window"])
     level_names = [lv["name"] for lv in h["levels"]]
     L = len(level_names)
@@ -367,10 +374,10 @@ def run(look_path, ecfg_path, control_cls, log=print):
     if len(names) != p:
         raise LC.LookRefuse("the shards' axes name %d axes, p = %d" % (len(names), p))
     manifests, iters = LV.ann_files(cfg["ann"]["campaign_root"], int(cfg["ann"]["n_iter_files"]))
-    ann = LV.ann_columns(manifests, iters, names, bounds)
+    ann = LV.ann_columns(manifests, iters, names, bounds, pooled=LV.pooled_campaigns(cfg))
     log_mask, units, n_dims = ann["log_mask"], ann["units"], ann["n_dims"]
     classes = sorted(set(win["cls"].tolist()))
-    if control_cls not in classes:
+    if control_cls is not None and control_cls not in classes:
         raise LC.LookRefuse("--control-cls %d is the class of no window of the shards "
                             "(classes %s)" % (control_cls, classes))
 
@@ -537,7 +544,7 @@ def run(look_path, ecfg_path, control_cls, log=print):
         nflag = int(bool(flag[i]) and not bool(win["contaminated"][i]))
         node_rows.append([WINDOW_LEVEL, "row=%d" % int(win["rows"][i]),
                           lv[0]["labels"][int(lv[0]["node"][i])], int(win_group[i]),
-                          int(win["cls"][i]), int(win["cls"][i]) == control_cls, 1,
+                          int(win["cls"][i]), _is_control(int(win["cls"][i])), 1,
                           int(bool(win["contaminated"][i])), nflag, int(bool(used[i])),
                           int(wres["n_cand"][i]), has, ival(wres["cand_row"][i]),
                           ival(wres["cand_draw"][i]), ival(wres["cand_rank"][i]),
@@ -554,6 +561,13 @@ def run(look_path, ecfg_path, control_cls, log=print):
                    + ["params37_%d" % k for k in range(n_dims)])
     replay = set(h["replay_levels"])
     outside = []
+    # [D-316] a pooled box: the sets file names, per set, the axes whose value lies
+    # outside the reference campaign's own range (a column added only then)
+    pooled_box = ann["pooled"] is not None
+    ref_b = ann["ref_bounds"]
+    outside_ref = []
+    if pooled_box:
+        set_columns = set_columns + [OUTSIDE_REF_COLUMN]
     for l in range(L):
         r = res[l]
         node_of = lv[l]["node"]
@@ -570,7 +584,7 @@ def run(look_path, ecfg_path, control_cls, log=print):
             u = r["u"][j]
             v = phys(u) if has else nan_p
             node_rows.append([level_names[l], label, parent, int(top[l][j]), cls,
-                              cls == control_cls, int(np.count_nonzero(sel)),
+                              _is_control(cls), int(np.count_nonzero(sel)),
                               int(np.count_nonzero(sel & win["contaminated"])),
                               int(np.count_nonzero(sel & nonclean & flag)), n_used,
                               int(r["n_cand"][j]), has, ival(r["cand_row"][j]),
@@ -584,9 +598,17 @@ def run(look_path, ecfg_path, control_cls, log=print):
                 tt = LV.to_coord(u, bounds)
                 th37, pa37 = LV.vectors37(tt, names, ann)
                 set_rows.append(["%s:%s" % (level_names[l], label), level_names[l], label,
-                                 int(top[l][j]), cls, cls == control_cls, n_used,
+                                 int(top[l][j]), cls, _is_control(cls), n_used,
                                  int(h["replay_seeds"]), joint, jpw]
                                 + u.tolist() + v.tolist() + th37.tolist() + pa37.tolist())
+                if pooled_box:
+                    out_ax = [nm for k, nm in enumerate(names)
+                              if np.isfinite(ref_b[k, 0])
+                              and not (ref_b[k, 0] - LV.BOUND_ATOL <= tt[k]
+                                       <= ref_b[k, 1] + LV.BOUND_ATOL)]
+                    set_rows[-1].append(";".join(out_ax))
+                    if out_ax:
+                        outside_ref.append("%s:%s" % (level_names[l], label))
                 if not np.all((u > 0.0) & (u < 1.0)):
                     outside.append("%s:%s" % (level_names[l], label))
 
@@ -605,6 +627,12 @@ def run(look_path, ecfg_path, control_cls, log=print):
     if outside:
         log("  WARNING: %d set(s) outside the open unit box, mapped as they are: %s"
             % (len(outside), outside))
+    if pooled_box:
+        log("  pooled box: reference %s, pooled with %s; %d of %d set(s) outside the "
+            "reference's own range on some axis (column %s); parameters only the reference "
+            "has: %s" % (cfg["ann"]["campaign_root"], ann["pooled"]["roots"],
+                         len(outside_ref), len(set_rows), OUTSIDE_REF_COLUMN,
+                         ann["pooled"]["reference_only"]))
 
     paths = LC.hier_paths(cfg)
     doc = LV._strict({
@@ -626,6 +654,9 @@ def run(look_path, ecfg_path, control_cls, log=print):
         "manifests": ann["files_read"]["manifests"],
         "iter_files": ann["files_read"]["iter_files"],
         "outside_unit_box": outside,
+        "ann_pooled": (None if not pooled_box else dict(
+            ann["pooled"], reference=cfg["ann"]["campaign_root"],
+            outside_reference_box=outside_ref)),
         "files": {"windows": paths["windows"], "nodes": paths["nodes"], "sets": paths["sets"]},
         "seconds": time.time() - t0})
     text = LV._strict_json_text(doc)              # before any file is written
@@ -655,8 +686,9 @@ def main(argv=None):
     ap.add_argument("--look-config", required=True, help="look_config.json")
     ap.add_argument("--eval-config", required=True,
                     help="the recorded evaluation's config (the gate's factors and alpha)")
-    ap.add_argument("--control-cls", required=True, type=int,
-                    help="the bank's cls of the control wells")
+    ap.add_argument("--control-cls", default=None, type=int,
+                    help="the bank's cls of the control wells; absent: no control class "
+                         "(the control column is False everywhere) [D-316]")
     ap.add_argument("--config", default=None, help="accepted and ignored")
     try:
         args = ap.parse_args(argv)

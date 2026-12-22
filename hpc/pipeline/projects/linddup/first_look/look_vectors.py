@@ -224,8 +224,97 @@ def _check_manifests(manifests):
     return first, b
 
 
-def ann_columns(manifests, iter_files, names, bounds):
-    """The ANN checks 1-3 of the Block L2 entry. manifests, iter_files: lists
+def _first_iter(path, pnames, n_dims):
+    """(theta, params) of one iteration file of a pooled campaign, each
+    (n_dims,) float64 and finite, its param_names the manifest's."""
+    d = _read_json(path, "iteration file")
+    if not isinstance(d, dict) or not all(k in d for k in ("theta", "params", "param_names")):
+        raise LC.LookRefuse("iteration file %s has no theta, params or param_names" % path)
+    if d["param_names"] != pnames:
+        raise LC.LookRefuse("iteration file %s: param_names differ from the manifest's" % path)
+    try:
+        th = np.asarray(d["theta"], dtype=np.float64)
+        pa = np.asarray(d["params"], dtype=np.float64)
+    except (TypeError, ValueError):
+        raise LC.LookRefuse("iteration file %s: theta or params is not numeric" % path)
+    if th.shape != (n_dims,) or pa.shape != (n_dims,) or not (
+            np.all(np.isfinite(th)) and np.all(np.isfinite(pa))):
+        raise LC.LookRefuse("iteration file %s: theta or params is not a finite (%d,) vector"
+                            % (path, n_dims))
+    return th, pa
+
+
+def pooled_campaigns(cfg):
+    """[D-316] [(root, manifests, iter_files)] of ann.pooled_roots: every
+    manifest and the first iteration file of each. [] when the key is absent."""
+    out = []
+    for root in cfg["ann"].get("pooled_roots", []):
+        manifests, iters = ann_files(root, 1)
+        out.append((root, manifests, iters))
+    return out
+
+
+def _pooled_check(pooled, ref_manifest_path, pnames, active, logset, pbt):
+    """[D-316] Checks every pooled campaign against the reference and returns
+    (lo, hi, info): per free column of the reference the smallest lower and
+    the largest upper bound over the reference and the pooled campaigns, and
+    info (roots, files read, the reference's parameters no pooled campaign
+    has). A pooled campaign must have the reference's free parameters, each
+    with the reference's log status, and no parameter the reference lacks."""
+    lo = dict((c, float(pbt[c, 0])) for c in active)
+    hi = dict((c, float(pbt[c, 1])) for c in active)
+    ref_col = dict((nm, i) for i, nm in enumerate(pnames))
+    act_names = [pnames[c] for c in active]
+    info = {"roots": [], "manifests": [], "iter_files": [], "reference_only": [],
+            "columns": []}
+    for root, manifests, iters in pooled:
+        if not manifests:
+            raise LC.LookRefuse("no ANN manifest under the pooled campaign %s" % root)
+        man, b = _check_manifests(manifests)
+        pn = man["param_names"]
+        col = dict((nm, i) for i, nm in enumerate(pn))
+        extra = [nm for nm in pn if nm not in ref_col]
+        if extra:
+            raise LC.LookRefuse("pooled campaign %s has parameter(s) %s that the reference "
+                                "%s lacks: make it the reference (ann.campaign_root)"
+                                % (root, extra, ref_manifest_path))
+        p_act = sorted(pn[int(i)] for i in man["active_indices"])
+        if p_act != sorted(act_names):
+            raise LC.LookRefuse("pooled campaign %s: free parameters %s, the reference's %s"
+                                % (root, p_act, sorted(act_names)))
+        p_log = set(pn[int(i)] for i in man["log_param_indices"])
+        r_log = set(pnames[i] for i in logset)
+        diff = sorted(nm for nm in pn if (nm in p_log) != (nm in r_log))
+        if diff:
+            raise LC.LookRefuse("pooled campaign %s: the log status of %s differs from the "
+                                "reference's" % (root, diff))
+        for c in active:
+            k = col[pnames[c]]
+            lo[c] = min(lo[c], float(b[k, 0]))
+            hi[c] = max(hi[c], float(b[k, 1]))
+        if not iters:
+            raise LC.LookRefuse("no ANN iteration file (iter_*.json) under the pooled "
+                                "campaign %s" % root)
+        info["roots"].append(root)
+        info["manifests"].extend(manifests)
+        info["iter_files"].extend(iters[:1])
+        info["columns"].append((root, pn, int(man["n_dims"]), col, iters[0]))
+    seen = set()
+    for _root, pn, _n, _col, _it in info["columns"]:
+        seen.update(pn)
+    info["reference_only"] = [nm for nm in pnames if nm not in seen]
+    return lo, hi, info
+
+
+def ann_columns(manifests, iter_files, names, bounds, pooled=None):
+    """The ANN checks 1-3 of the Block L2 entry. [D-316] pooled: None or
+    [(root, manifests, iter_files)], the other campaigns of a pooled
+    simulated bank (pooled_campaigns): check 2 then compares the shards'
+    bounds with the widest range of each axis over the reference
+    (manifests) and the pooled campaigns, the pooled campaigns' fixed
+    parameters and scale ratios must equal the reference's, and the dict
+    gains ref_bounds (p, 2; NaN for conn_prob), the reference's own bounds,
+    and pooled (roots, files, reference_only). manifests, iter_files: lists
     of paths; names (p,) the bank's axis names; bounds (p, 2). Returns dict
     cols (name -> column in the n_dims vectors, the 13 free axes), log_mask
     (p,) bool, units (p,) str ('1' for conn_prob), s (p,) float (NaN for
@@ -242,6 +331,10 @@ def ann_columns(manifests, iter_files, names, bounds):
     active = sorted(int(i) for i in man["active_indices"])
     act_names = [pnames[i] for i in active]
     cols = dict(zip(act_names, active))
+    pool_lo = pool_hi = pool_info = None
+    if pooled:
+        pool_lo, pool_hi, pool_info = _pooled_check(pooled, manifests[0], pnames, active,
+                                                    logset, pbt)
 
     # check 2: the axes
     names = [str(s) for s in names]
@@ -259,6 +352,7 @@ def ann_columns(manifests, iter_files, names, bounds):
                             % (names, manifests[0], CONN, miss, extra))
     log_mask = np.zeros(p, dtype=bool)
     units = []
+    ref_bounds = np.full((p, 2), np.nan)
     for k, name in enumerate(names):
         if name == CONN:
             if not (0.0 <= b[k, 0] and b[k, 1] <= 1.0):
@@ -266,12 +360,23 @@ def ann_columns(manifests, iter_files, names, bounds):
             units.append("1")
             continue
         c = cols[name]
-        dev = np.abs(b[k] - pbt[c])
-        if not np.all(dev <= BOUND_ATOL):
-            raise LC.LookRefuse("axis %s: the shards' bounds %r differ from %s's "
-                                "param_bounds_theta[%d] %r by %.3g (> %g)"
-                                % (name, b[k].tolist(), manifests[0], c, pbt[c].tolist(),
-                                   float(dev.max()), BOUND_ATOL))
+        ref_bounds[k] = pbt[c]
+        if pool_info is None:
+            dev = np.abs(b[k] - pbt[c])
+            if not np.all(dev <= BOUND_ATOL):
+                raise LC.LookRefuse("axis %s: the shards' bounds %r differ from %s's "
+                                    "param_bounds_theta[%d] %r by %.3g (> %g)"
+                                    % (name, b[k].tolist(), manifests[0], c, pbt[c].tolist(),
+                                       float(dev.max()), BOUND_ATOL))
+        else:
+            wide = np.asarray([pool_lo[c], pool_hi[c]])
+            dev = np.abs(b[k] - wide)
+            if not np.all(dev <= BOUND_ATOL):
+                raise LC.LookRefuse("axis %s: the shards' bounds %r differ from the widest "
+                                    "range %r over %s and the pooled campaign(s) %s by %.3g "
+                                    "(> %g)" % (name, b[k].tolist(), wide.tolist(),
+                                                manifests[0], pool_info["roots"],
+                                                float(dev.max()), BOUND_ATOL))
         log_mask[k] = c in logset
         units.append(punits[c])
 
@@ -331,10 +436,37 @@ def ann_columns(manifests, iter_files, names, bounds):
     params_const = pa0.copy()
     theta_const[act_arr] = np.nan
     params_const[act_arr] = np.nan
-    return {"cols": cols, "log_mask": log_mask, "units": units, "s": s,
-            "theta_const": theta_const, "params_const": params_const, "n_dims": n_dims,
-            "files_read": {"manifests": list(manifests), "iter_files": list(iter_files)},
-            "param_names": list(pnames)}
+    out = {"cols": cols, "log_mask": log_mask, "units": units, "s": s,
+           "theta_const": theta_const, "params_const": params_const, "n_dims": n_dims,
+           "files_read": {"manifests": list(manifests), "iter_files": list(iter_files)},
+           "param_names": list(pnames), "ref_bounds": ref_bounds, "pooled": None}
+    if pool_info is not None:
+        # [D-316] the pooled campaigns' fixed parameters and scale ratios are the reference's
+        for root, pn, pn_dims, col, it_path in pool_info["columns"]:
+            th, pa = _first_iter(it_path, pn, pn_dims)
+            for nm in pn:
+                i, j = cols.get(nm), col[nm]
+                c = [k for k, x in enumerate(pnames) if x == nm][0]
+                if i is None:                    # a fixed parameter of both
+                    for what, a_, r_ in (("theta", th[j], th0[c]), ("params", pa[j], pa0[c])):
+                        if abs(a_ - r_) > RATIO_RTOL * max(abs(r_), 1e-300) and a_ != r_:
+                            raise LC.LookRefuse(
+                                "pooled campaign %s: the fixed parameter %s has %s %r in %s, "
+                                "%r in the reference %s: the campaigns are not one model"
+                                % (root, nm, what, float(a_), it_path, float(r_), path0))
+                else:                            # a free parameter: the same scale ratio
+                    f = float(np.exp(th[j])) if c in logset else float(th[j])
+                    r = pa[j] / f if f != 0.0 else np.nan
+                    r_ref = s_col[c]
+                    if not np.isfinite(r) or abs(r - r_ref) > RATIO_RTOL * abs(r_ref):
+                        raise LC.LookRefuse(
+                            "pooled campaign %s: column %s: params / f(theta) = %r in %s, %r "
+                            "in the reference (> %g relative)"
+                            % (root, nm, float(r), it_path, float(r_ref), RATIO_RTOL))
+        out["pooled"] = {"roots": pool_info["roots"], "manifests": pool_info["manifests"],
+                         "iter_files": pool_info["iter_files"],
+                         "reference_only": pool_info["reference_only"]}
+    return out
 
 
 def vectors37(t, names, ann):
@@ -561,7 +693,7 @@ def run(look_path, control_cls, log=print):
     if len(names) != p:
         raise LC.LookRefuse("the shards' axes name %d axes, p = %d" % (len(names), p))
     manifests, iters = ann_files(cfg["ann"]["campaign_root"], int(cfg["ann"]["n_iter_files"]))
-    ann = ann_columns(manifests, iters, names, bounds)
+    ann = ann_columns(manifests, iters, names, bounds, pooled=pooled_campaigns(cfg))
     if len(iters) < int(cfg["ann"]["n_iter_files"]):
         log("  %d iteration file(s) found, fewer than ann.n_iter_files %d"
             % (len(iters), cfg["ann"]["n_iter_files"]))

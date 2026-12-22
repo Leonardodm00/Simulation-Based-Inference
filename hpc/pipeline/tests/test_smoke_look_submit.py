@@ -262,6 +262,27 @@ def test_hier_dry_run():
     assert not os.path.exists(os.path.join(root, "jobs")), "a dry run wrote jobs/"
 
 
+def test_hier_no_control():
+    """[D-316] --no-control --hier: the same jobs, the finish without --control-cls."""
+    F = _fixture()
+    root = os.path.join(_tmp(), "o")
+    look = _hier_cfg(root)
+    rc, out = _run(_args(F, look) + ["--no-control", "--hier", "--dry-run"])
+    assert rc == 0, out
+    assert "LOOK HIER DRY RUN: 4 job(s) would be submitted" in out, out
+    assert "no control class" in out and "--control-cls" not in out, out
+    assert out.count("look_hier_terms.py") == 3 and out.count("look_hier.py") == 1, out
+    assert "depend=afterok:<lk_hg0000>:<lk_hg0001>:<lk_hg0002>" in out, out
+    assert not os.path.exists(os.path.join(root, "jobs")), "a dry run wrote jobs/"
+    # --no-control without --hier, or with another choice, is refused as arguments
+    rc, out = _run(_args(F, look) + ["--no-control", "--dry-run"])
+    assert rc == 2 and "--no-control is for --hier" in out, (rc, out)
+    rc, out = _run(_args(F, look) + ["--no-control", "--control-cls", "0", "--hier"])
+    assert rc == 2, (rc, out)
+    rc, out = _run(_args(F, look) + ["--samples-only", "--hier", "--dry-run"])
+    assert rc == 2 and "--no-control" in out, (rc, out)
+
+
 def test_hier_refusals():
     F = _fixture()
     hier = ["--control-cls", "0", "--hier", "--dry-run"]
@@ -323,11 +344,12 @@ def test_hier_fake_qsub():
 # ---------------------------------------------------------------- the runner
 
 TESTS = [test_config_loads_and_refuses, test_shard_of_wells, test_inspect, test_dry_run,
-         test_refusals, test_submit_fake_qsub, test_samples_only, test_hier_dry_run, test_hier_refusals,
+         test_refusals, test_submit_fake_qsub, test_samples_only, test_hier_dry_run,
+         test_hier_no_control, test_hier_refusals,
          test_hier_fake_qsub]
 NEEDS_FIXTURE = {"test_inspect", "test_dry_run", "test_refusals", "test_submit_fake_qsub",
                  "test_hier_dry_run", "test_hier_refusals", "test_hier_fake_qsub",
-                 "test_samples_only"}
+                 "test_samples_only", "test_hier_no_control"}
 
 
 def main():

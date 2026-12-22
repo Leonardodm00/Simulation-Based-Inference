@@ -114,6 +114,12 @@ def load(path=None):
         raise LookRefuse("ann.campaign_root must be a non-empty string")
     if not _is_int(ann["n_iter_files"]) or ann["n_iter_files"] < 1:
         raise LookRefuse("ann.n_iter_files must be an integer >= 1")
+    # [D-316] the other campaigns of a pooled simulated bank (optional)
+    pooled = ann.get("pooled_roots", [])
+    if (not isinstance(pooled, list) or not all(isinstance(r, str) and r for r in pooled)
+            or len(set(pooled + [ann["campaign_root"]])) != len(pooled) + 1):
+        raise LookRefuse("ann.pooled_roots must be a list of distinct non-empty strings, none "
+                         "of them ann.campaign_root")
     jobs = d["jobs"]
     if not isinstance(jobs, dict) or not isinstance(jobs.get("queue"), str):
         raise LookRefuse("jobs must be an object with a queue")
