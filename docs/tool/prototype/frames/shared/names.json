@@ -96,6 +96,11 @@
   "blocked": "Blocked",
   "flagged": "Flagged"
  },
+ "row_states": {
+  "listed": "Listed",
+  "notlisted": "Not listed yet"
+ },
  "_note_layouts": "U6/U11: the layouts and the model builder, in the one fixed order of every frame's \"Layouts\" menu (the kit reads it).",
- "_note_states": "U9/U11: the eight states, one name each (the kit reads it; kit_parts.js holds their marks)."
+ "_note_states": "U9/U11: the eight states, one name each (the kit reads it; kit_parts.js holds their marks).",
+ "_note_row_states": "The state of a ROW that only lists something (a source's folder, a part of the project file): the kit's kitStatusIcon(doc, 'listed' | 'notlisted') (kit commit c4e9171, part 5; U9). Kept apart from `states`, which the checks hold to eight."
 }
