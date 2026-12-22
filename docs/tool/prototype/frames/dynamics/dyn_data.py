@@ -7,7 +7,7 @@ the bursts of each electrode by Processing's MaxInterval detector). No new recor
 random number.
 
 Writes:
-  dyn_data.json -- what the frame carries (KIT_DATA: {recs: {name: ...}, order, model}), per recording: the trains of every electrode [s], the probe's coordinates,
+  dyn_data.json -- what the frame carries ({recs: {name: ...}, order, model}; gen_dyn.py page_data() puts it in the form the layout reads), per recording: the trains of every electrode [s], the probe's coordinates,
     the electrodes' mean firing rates and the active ones (MFR >= mfr_threshold_hz, Processing's partition rule), the
     subregions, the windows, the recording's bursts (below), the navigator's activity profile, the placeholder model.
   dyn_ref.json -- the reference of the two run steps for several configurations, computed here with numpy / scipy:

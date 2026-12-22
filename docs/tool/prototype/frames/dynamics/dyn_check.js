@@ -5,7 +5,8 @@
 //   C. a third, independent computation written here from the raw trains (histogram by binary search on the edges,
 //      the Gaussian kernel by its definition, the covariance, eigenpairs by power iteration with deflation) against
 //      the same reference;
-//   D. V13's panels, view, playback, decay, loadings, components, problems, flag, keys, texts.
+//   D. V13's panels, view, playback, decay, loadings, components, problems, flag, keys, texts;
+//   E. drawing apart from data: the layout without its marked blocks makes no value, and a missing one empties the panel.
 // Tolerances: frame vs numpy 1e-8 relative (rates, eigenvalues, fractions) and 1e-7 absolute on unit-norm loadings;
 // power iteration vs numpy 1e-7 relative on eigenvalues, and loadings / scores only for components whose eigenvalue
 // is separated from its neighbours by more than 5 % (else the eigenvector is ill-defined and only the eigenvalue is
@@ -195,5 +196,62 @@ REF.cases.forEach((rc, ci) => {
   const src = ['dyn_layout.js', 'dyn_data.py', 'dyn_dump.js', 'gen_dyn.py', 'dyn_check.js', 'dynamics.tours.json', 'render/make_scenarios.py', 'README.md'].filter(f => fs.existsSync(path.join(__dirname, f))).map(f => fs.readFileSync(path.join(__dirname, f), 'utf8')).join('');
   need(!/[^\x00-\x7f]/.test(src) && src.indexOf('\r') < 0, 'the sources are pure ASCII with LF');
   console.log('Jacobi sweeps at the defaults:', P.sweeps, '| E', R.E, 'T', R.K, '| F1..4', P.F.slice(0, 4).map(v => v.toFixed(4)).join(' '), '| k*', P.kstar);
+}
+
+// ---------------------------------------------------------------- E. drawing apart from data (SPEC, blocks 98 to 102, C1 and C2)
+// what build_pages.py cuts computes or stands in for data; without it, or with a value missing, a panel is empty and says why
+{
+  const SRC = fs.readFileSync(path.join(__dirname, 'dyn_layout.js'), 'utf8'), CUT = /^[ \t]*\/\/ @illustrative\b[\s\S]*?^[ \t]*\/\/ @end\b[^\n]*\n/gm, REST = SRC.replace(CUT, '');   // build_pages.py's _CUT
+  need((SRC.match(CUT) || []).length === 3 && !/@illustrative|\/\/ @end/.test(REST), 'E: the marked blocks are whole');
+  ['dynCore', 'jacobi', 'gaussian', 'compute', 'planted\\[', 'planted\\.', 'seed', 'synchronous bursts\\.\''].forEach(w => need(!new RegExp(w).test(REST.replace(/^.*(estimator|code): .*$/gm, '').replace(/^\s*\/\/.*$/gm, '')), 'E: outside the marked blocks no "' + w + '"'));
+  need([...REST.replace(/^\s*\/\/.*$/gm, '').matchAll(/kit\.data\.(\w+)/g)].every(m => ['rec', 'order', 'subject_options', 'model'].indexOf(m[1]) >= 0), 'E: of kit.data only the documented fields are read');
+  // a canvas that writes down everything asked of it
+  const recorder = () => { const log = [], t = { kitAxes: [] }; const ctx = new Proxy(t, { get(o, k) { if (k in o) return o[k]; if (k === 'measureText') return s => ({ width: 6 * String(s).length }); if (k === 'createLinearGradient') return () => ({ addColorStop() {} });
+    return (...a) => { log.push(k + '(' + a.join(',') + ')'); }; }, set(o, k, v) { o[k] = v; log.push(k + '=' + v); return true; } }); return { ctx, log }; };
+  const BAD = /NaN|undefined|null|Infinity/, words = log => log.map(q => (/^fillText\((.*),[^,]*,[^,]*\)$/.exec(q) || [])[1] || '').join(' ').trim();
+  // what panel p shows in the state S: everything drawn, its hits, legend, status and result sentence
+  function shown(c, p, S) { const r = recorder(), D = c._lib().D; let hits = [], drawn = true;
+    if (p.view) { const sp = p.view(S); drawn = !!sp; if (sp) { sp.sel = S.sel; sp.hov = null; sp.play = S.play; sp.win = [S.time.a, S.time.b]; const V = c._lib().V.draw(r.ctx, { w: 500, h: 400 }, sp, c._cam(p.id), S); hits = V.proj; } }
+    else hits = p.draw(r.ctx, { x: 0, y: 0, w: 500, h: 400 }, S, D);
+    const st = p.status(S), lg = p.legend(S).map(g => g.name), res = [].concat(p.info.result(S) || []);
+    return { drawn, hits: hits.length, legend: lg, st, res, words: words(r.log), pic: r.log.join('\n') + JSON.stringify([hits, lg, st]), all: r.log.join('\n') + JSON.stringify([hits, lg, st, res]) }; }
+  const empty = q => !q.hits && !q.legend.length && !q.res.length && !!q.st && q.st.kind === 'needs' && /^Nothing to show: /.test(q.st.reason) && !/\d/.test(q.words.replace(/ \(\w+\)\.$/, '')) && !BAD.test(q.all.replace(/"st":null|\[\],null/g, ''));
+  const swap = (S, step, k, v) => { const R = Object.assign({}, S.results); R[step] = Object.assign({}, R[step]); R[step][k] = v; return Object.assign({}, S, { results: R }); };
+
+  // 1. the layout as the application has it, without a host and without a recording: it cannot make a value
+  const html = fs.readFileSync(FRAME, 'utf8'), body = SRC.slice(0, SRC.lastIndexOf('if (typeof module')).trimEnd(), at = html.indexOf(body); need(at > 0, 'E: the frame holds this layout file');
+  const page = path.join(fs.mkdtempSync(path.join(require('os').tmpdir(), 'dyn_check_')), 'cut.html'), bare = JSON.stringify({ order: DATA.order, subject_options: [{ id: 'culture_01', name: 'culture_01' }] });
+  fs.writeFileSync(page, (html.slice(0, at) + body.replace(CUT, '') + html.slice(at + body.length)).replace(/^var KIT_DATA = .*;$/m, () => 'var KIT_DATA = ' + bare + ';'));
+  const F2 = K.load(page); fs.rmSync(path.dirname(page), { recursive: true });
+  ['guided', 'standard', 'expert', 'author'].forEach(layer => ['overview', 'playback', 'playall'].forEach(preset => { const c = F2.mk({ layer, preset }); F2.render(c); const S0 = c._S('activity'), act = shown(c, c._P('activity'), S0);
+    need(empty(act) && /Run Detection/.test(act.words), 'E: ' + layer + ', ' + preset + ': before Processing the activity is empty, with its reason'); need(!c._problems().some(q => /electrodes|span/.test(q.id)), 'E: nothing is said of electrodes or a span that are not known');
+    const rows = c._L().railPages[0].rows(c._S()); need(rows.length === 2 && !/\d/.test(rows[1].v), 'E: the Data page says that nothing is here'); need(!/\d/.test(c._L().probe.count(c._S())), 'E: the picker counts nothing');
+    need(c._L().time.marks(c._S()).length === 0 && c._L().time.activity(c._S()) === null, 'E: the navigator has no marks and no activity');
+    c._compute('rates', 'local'); c._compute('pca', 'local'); F2.render(c); need(c._results().rates === true, 'E: a step without its computation gives no value');
+    c._L().panels.forEach(p => { const q = shown(c, p, c._S(p.id)); need(empty(q) && (p.view ? !q.drawn : q.words.length > 0), 'E: ' + layer + ', ' + preset + ': ' + p.id + ' is empty, with its reason: ' + JSON.stringify([q.st, q.words])); });
+    need(!(c._cbErr || []).length, 'E: no drawing threw: ' + (c._cbErr || [])[0]); }));
+  need(F2.fails === 0, 'E: the cut page renders: ' + F2.failed[0]);
+
+  // 2. the frame's results with one field away at a time: a panel that reads it is empty, the others are as they were
+  const c = runCase({}); F.render(c); const PN = c._L().panels, KD = c._S().data; let nEmpty = 0, nSame = 0, nWord = 0; const R0 = KD.rec.culture_01;
+  const views = PN.flatMap(p => p.id === 'activity' ? [[p, { show: 'raster' }], [p, { show: 'rate' }]] : [[p, null]]).map(([p, v]) => { const S = Object.assign({}, c._S(p.id), v ? { view: v } : {}); return { p, S, full: shown(c, p, S) }; });
+  views.forEach(({ p, full }) => need(full.drawn && full.hits > 0 && full.legend.length > 0 && full.res.length > 0 && !BAD.test(full.all.replace(/null/g, '')), 'E: ' + p.id + ' whole: drawn, no missing value in it'));
+  { const R1 = Object.assign({}, R0, { trains: Object.assign({}, R0.trains) }); delete R1.trains[R0.ids[3]]; KD.rec.culture_01 = R1; views.filter(q => q.p.id === 'activity').forEach(({ p, S }) => need(empty(shown(c, p, S)), 'E: one electrode without its spikes: no raster')); KD.rec.culture_01 = R0; }
+  ['rates', 'pca'].forEach(step => Object.keys(c._results()[step]).forEach(k => [undefined, null, NaN].forEach(v => views.forEach(({ p, S, full }) => { let q = null, err = ''; try { q = shown(c, p, swap(S, step, k, v)); } catch (e) { err = e.message; }
+    const same = !!q && q.all === full.all, none = !!q && empty(q), fewer = !!q && q.pic === full.pic && (/^(in|out)Burst$/.test(k) || p.id === 'activity') && !BAD.test(q.res.join()) && q.res.join().length < full.res.join().length;   // the picture stands, the sentence that needs the value is left out: PC1's means; the peak of the rate beside the raster
+    if (same) nSame++; else if (none) nEmpty++; else if (fewer) nWord++; need(same || none || fewer, 'E: ' + p.id + ' without ' + step + '.' + k + ' (' + v + '): ' + (err || q.res.join(' ').slice(0, 160))); }))));
+  need(nEmpty > 100, 'E: ' + nEmpty + ' empty panels, ' + nSame + ' unchanged, ' + nWord + ' with a sentence less');
+  // the recording's fields, one away at a time: never a number made of nothing
+  Object.keys(R0).forEach(k => [undefined, null].forEach(v0 => { const R1 = Object.assign({}, R0); R1[k] = v0; KD.rec.culture_01 = R1; views.forEach(({ p, S }) => { let q = null, err = ''; try { q = shown(c, p, S); } catch (e) { err = e.message; } need(!!q && !BAD.test(q.all.replace(/null/g, '')) && !/undefined/.test(q.all), 'E: ' + p.id + ' without the recording\'s ' + k + ': ' + err); });
+    [c._L().probe.electrodes, c._L().probe.regions, c._L().probe.status, c._L().time.marks, c._L().probe.count, c._L().railPages[0].rows].forEach(fn => { let t = ''; try { t = JSON.stringify(fn(c._S())); } catch (e) { t = 'undefined ' + e.message; } need(!/NaN|undefined|"v":null|"v":"?0\b/.test(t), 'E: without the recording\'s ' + k + ': ' + t.slice(0, 120)); });
+    KD.rec.culture_01 = R0; }));
+  // 3. no electrode with activity: the engine's population rate is then NaN
+  { const v = views.filter(q => q.p.id === 'activity')[1], q = shown(c, v.p, swap(swap(swap(v.S, 'rates', 'pop', new Float64Array(5).fill(NaN)), 'rates', 'E', 0), 'rates', 'ids', [])); need(empty(q) && /no chosen electrode/.test(q.st.reason), 'E: no electrode with activity: empty, not 0 Hz'); }
+  // 4. a recording without bursts is drawn
+  views.forEach(({ p, S }) => { let S2 = S; [['rates', 'bursts', []], ['pca', 'cent', []], ['pca', 'inBurst', null], ['pca', 'nIn', 0]].forEach(q => { S2 = swap(S2, q[0], q[1], q[2]); }); const q = shown(c, p, S2); need(q.drawn && q.hits >= (p.view ? 0 : 1) && q.res.length > 0 && !BAD.test(q.all.replace(/null/g, '')), 'E: ' + p.id + ' of a recording without bursts'); });
+  // 5. the server's arrays are typed: the same picture, to the last call
+  { const f = a => Float64Array.from(a), V = c._results(), T = { rates: Object.assign({}, V.rates, { ids: Int32Array.from(V.rates.ids) }), pca: Object.assign({}, V.pca, { Y: V.pca.Y.map(f), V: V.pca.V.map(f), lam: f(V.pca.lam), F: f(V.pca.F), held: f(V.pca.held), cent: V.pca.cent.map(q => Object.assign({}, q, { c: f(q.c) })) }) };
+    T.rates.digest = 'typed'; T.pca.digest = 'typed'; const R1 = Object.assign({}, R0, { trains: {} }); Object.keys(R0.trains).forEach(e => { R1.trains[e] = f(R0.trains[e]); }); KD.rec.culture_01 = R1;
+    views.forEach(({ p, S, full }) => need(shown(c, p, Object.assign({}, S, { results: T })).all === full.all, 'E: ' + p.id + ' from typed arrays is the same')); KD.rec.culture_01 = R0; }
 }
 process.exit(K.report(F));
