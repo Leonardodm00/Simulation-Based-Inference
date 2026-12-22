@@ -123,7 +123,8 @@ def _bundle(project):
                                 % (": %s is not there" % m["path"] if m["path"] else ""))
     st = os.stat(m["path"])
     key = (m["path"], st.st_size, st.st_mtime_ns)
-    if key not in _OPEN:
+    b = _OPEN.get(key)      # a local name: another thread may clear _OPEN (states during a run)
+    if b is None:
         try:
             b = bundle_mod.read(m["path"])
         except (bundle_mod.BundleError, OSError) as exc:
@@ -131,7 +132,7 @@ def _bundle(project):
                                     "The file is damaged or is not a model file.") from exc
         _OPEN.clear()
         _OPEN[key] = b
-    return _OPEN[key]
+    return b
 
 
 def _models(bundle):

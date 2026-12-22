@@ -12907,6 +12907,873 @@ Block 90 (`sbitool/embeddings.py`): `LAYOUT`, `run`, `states`, `read`, `problems
 - NOT tested: a full-length sample on real flows (`sample`, `structure`, `ccorr` ran on a Gaussian stand-in for the density; on the fixture's flows the sampler was started and cancelled); a real bundle or recording; the cluster.
 - Known limits: `cond` has no parts (a cancelled run starts again); a bundle with n_post below 100 refuses every Posteriors step until `inference.ppc_draws` is lowered; the seconds predicted for a very small `sample` were about half the measured ones on the stand-in (the sampler's own overhead; meant to vanish at real call times, not measured); `ppc` is declared and refused here (block 92).
 
+### Blocks 91, 92, section 0: what exists already, and the shared edits the orchestrator makes with the stubs
+
+#### 0.1 What the two blocks build on (nothing of it is specified again)
+
+- One function runs every step on both routes: `<engine>.run(project, subject, step, params, progress, cancel, route)`; `route` is
+  only recorded [read: sbitool/stepping.py `run`]. Engines: `processing`, `dyn_engine`, `diagnostics`, `embeddings`, `posteriors`.
+- Block 89 gives the node steps their parts: `run_part(project, subject, step, part, n_parts, ...)`, `merge(...)`, `parts(...)`,
+  `needs_on_disk(step)`, `job_plan(project, subject, step, params, n_parts)`, `expected_cost(...)`. Finished units are left out by
+  `run_part`; `merge` refuses while one is missing (line `"<k> of <n> parts are not there"`) [read: sbitool/posteriors.py].
+- A `sample` unit is a GROUP of at most 10 chains, checkpointed every 25 iterations; a `ccorr` unit is one condition, checkpointed
+  when complete [read: posteriors.py `_SampleUnits`, `_CcorrUnits`; SPEC 84.3, "Block 85: as built"]. CONSEQUENCE: at the default
+  10 chains `sample` has ONE unit, so an array does not shorten it; 40 chains give 4 tasks, each with its own warm-up. `cond`
+  has no parts.
+- A record's digests are of content, so a cluster's other paths and times do not matter; where a source's folder is not on the
+  disk, a node's digests come from the records [read: results.py `digest_source`; nodes.py `recordings`, `source_digest`, `place`].
+- `results.load_folder(project, path)`: `path` laid out as a project (`analysis/`, `results/`). As built it REFUSES, per record, with
+  the name "Load results" and the line: "not a readable record"; "a damaged record" (npz missing or another sha256, files missing);
+  "an unknown label"; "an unknown recording"; "no source digest"; "computed on another recording"; "no model digest" (a node);
+  "computed with another model"; "computed on other windows" (a node whose `draws:<12 hex>` input is no recording's `draws` npz here).
+  It ACCEPTS any other record, REPLACES the one that is there, does not look at the parameters (a changed value shows as stale
+  afterwards, by `states`), and copies no `parts/` [read: results.py `load_folder`].
+
+#### 0.2 Shared edits (orchestrator, stub commit)
+
+(a) `sbitool/toolconfig.py` and its test (block 92 needs them; question U2): `inference.ppc_draws` default 400, range [20, 2000], step 10
+    (was 100, [10, 100]), listed in `DEPARTURES` with "D-305"; the cross-key rule "ppc_draws <= n_post" REMOVED (the draws are now the
+    node's S draws, not a window's n_post; the bound S is checked by the step). This also removes block 89's known limit "a bundle
+    with n_post below 100 refuses every Posteriors step until `inference.ppc_draws` is lowered" [read: SPEC "Block 89: as built"].
+    Checks to change: those of `test_smoke_tool_toolconfig.py` that use the rule (lines 304, 343-344, 405, 545, 660, 754-758).
+(b) `sbitool/diagnostics.py`: `_bank_index` and `_pipeline` get public names (`bank_index`, `pipeline_modules`; the private ones stay
+    as aliases), as `embeddings.model_values` was made public. Block 92 calls both. No change of logic.
+
+---
+
+### Block 91: the layouts' steps as a command (`sbitool/steps.py`, `sbitool/jobs.py`) (plan B block 91; D-206, D-242, D-280 Q13, Q15, D-305)
+
+- Purpose: the cluster runs the SAME engine code as this computer. `steps.py` is the command; `jobs.py` writes a job as ONE folder that is
+  copied to the cluster, submitted there by the user, copied back and loaded. The tool never connects to the cluster (ruling "Cluster
+  results" of blocks 80 to 83).
+- Files owned: `sbitool/steps.py`, `sbitool/jobs.py`, `sbitool/tests/test_smoke_tool_steps.py`, `sbitool/tests/test_smoke_tool_jobs.py`
+  (new). EDITS (flagged): `sbitool/__main__.py` (one line, `"steps": "sbitool.steps:main"`); `sbitool/results.py` and
+  `sbitool/tests/test_smoke_tool_results.py` (block 82's, merged: the argument `only` of `load_folder`, 91.5, and one check).
+- What it adds to blocks 86 to 90, exactly: the command line; the job folder with the cluster's paths; the stages and their order; the
+  submission script; status files; loading back without overwriting newer records. No step, unit, estimate or estimator of its own.
+
+#### 91.1 The command
+
+`python3 -m sbitool steps <form>`; standard output holds progress lines, then ONE pass line. The pass condition is that the line
+APPEARS in the log, not that it is the last (`witness_heatmaps` prints [read: SPEC "Block 90"]).
+
+| Form | Does | Pass line |
+|---|---|---|
+| `steps run <layout> --project DIR [--subject S] --steps a,b [--params FILE] [--route hpc\|local] [--again] [--threads N]` | the engine's `run` for each step, in the layout's order whatever the order given; a step already `done` for these values is skipped and named (this makes a resubmission cheap) unless `--again` | `STEPS OK: <layout> <subject>: <k> run, <m> already done` |
+| ` ... --evaluation DIR` or `--simulations LABEL [--rows-per-network N\|all]` (diagnostics only, with the step `heldout`) | `diagnostics.load_evaluation(project, DIR)` or `compute_heldout(project, LABEL, rows)`, the only two ways that record is filled | same |
+| `steps part <layout> --project DIR --subject S --step X --part k --n-parts K [--params FILE]` | the engine's `run_part` | `STEPS PART OK: <step> part <k> of <K>: <done> of <n_units> units there` |
+| `steps merge <layout> --project DIR --subject S --step X [--params FILE]` | the engine's `merge` | `STEPS MERGE OK: <step>` |
+| `steps task --job JOBDIR --stage NAME --task k` | task k of a stage of `plan.json` (91.3): one or more of the forms above, in process; writes the status file (91.4) | those of its calls, then `STEPS TASK OK: <stage> <k>` |
+| `steps check --job JOBDIR` | 91.3, stage `check` | `STEPS CHECK OK: <n> source(s), model <12 hex>` |
+| `steps status --job JOBDIR` | prints `jobs.progress` as a table | `STEPS STATUS OK` |
+
+- `--subject`: "<label>/<name>", a node (`node:...`), or absent for diagnostics. `--params`: a JSON object {key: value}, the flat values
+  laid over the project's configuration (the engines' `params`). `--route` default "hpc". `--threads` default `$NCPUS`, else unset:
+  `torch.set_num_threads` when torch is imported (the engines change no global setting [SPEC 89.5]).
+- Exit codes: 0 with the pass line; 2 the arguments (unknown layout, step, form; `--part` outside [0, K)); 3 a refusal: one line on
+  standard error `STEPS REFUSE: <name>: <line>: <what>` for every problem; 4 stopped, can go on (below), `STEPS STOPPED: <step>: <what>`;
+  1 any other exception, with its traceback. (0, 2, 3 as `view` [read: server.py `main`].)
+- Cancel: SIGTERM and SIGINT set a flag, `cancel()` returns it, the engine stops at its next unit with `problems.Cancelled`: exit 4. PBS
+  sends SIGTERM before it kills at the walltime and at `qdel` [own; the grace time on davinci was not read]. Whether or not the
+  process is given that time, what is lost is at most: 25 iterations of a `sample` group; the condition in progress of `ccorr`; the
+  block in progress of `ppc`; the whole step for a step without parts. Files are written under a temporary name and renamed.
+
+#### 91.2 Where the cluster is described (`config/cluster.json` of the project, written only by `jobs.save_cluster`)
+
+```
+{"schema": "sbitool_cluster/1", "name": str,
+ "sbi_dir": abs, "sbix_dir": abs | null,          # the two checkouts there (the pipeline's paths.sbi_dir, paths.sbix_dir)
+ "env": str,                                       # the conda environment of every stage (open point P3)
+ "queue": str, "max_running": int >= 1,            # -q; the %c of an array
+ "paths": {"model": abs | null, "recordings": {label: abs}, "simulations": {label: abs}},
+ "resources": {"check"|"run"|"part"|"merge": {"ncpus": int, "mem": "<n>gb", "walltime": "hh:mm:ss", "rounds": int >= 1}},
+ "roadmap_stage": str | null}
+```
+- Resources have NO default in the code: the page shows them, the user fills them; `cluster_from_pipeline(config_path) -> dict` proposes
+  a start from the pipeline's own file: `paths.sbi_dir`, `paths.sbix_dir`, `envs.train`, `driver.queue` [read: hpc/pipeline/projects/linddup/
+  linddup.json]; nothing else is guessed. `mem` and `walltime` patterns are `ev_config`'s (`_MEM`, `_WALL`) [read: ev_config.py].
+- `paths` maps this project's labels to the cluster's folders. A label without an entry is a source that is not there.
+- API: `read_cluster(project) -> dict | None`, `save_cluster(project, data) -> path`, `cluster_from_pipeline(config_path) -> dict`.
+  Refusals `JobsRefused(Refusal)`, name "The cluster": `"config/cluster.json is not there"`; `"<key>: <reason>"`; `"<path>: a path with a
+  comma or a blank cannot be passed to the job"` for `sbi_dir` and `sbix_dir` (`qsub -v`; the rule of `ev_rec_submit.qsub_line`; the
+  recordings' paths may hold blanks: they travel in JSON).
+
+#### 91.3 The job folder
+
+`jobs.write(project, layout, subjects, steps, params=None, heldout=None, n_parts=None) -> {"folder", "file", "text", "stages", "problems"}`
+writes `<project>/jobs/<job id>/`, `<job id>` = `<layout>-<UTC yyyymmddThhmmss>-<4 hex>`; `text` is `submit.sh` (what the kit's Run panel
+shows and copies; `file` its path):
+
+| In the folder | What |
+|---|---|
+| `plan.json` | `{"schema": "sbitool_job/1", "id", "layout", "created_utc", "sbitool_version", "subjects", "steps", "params", "stages": [...], "given": {relative path: sha256}}`; `given` = every file of `project/` as sent |
+| `project/` | the project AS THE CLUSTER SEES IT: `project.json` with the cluster's paths, `config/sbitool.json`, `config/hierarchy.json`, and the records the steps read but the job does not compute; the units already computed here of the same parts folders |
+| `run_task.pbs`, `submit.sh` | 91.6 |
+| `logs/`, `progress/`, `jobs.ids` | written there |
+
+- How the job is told the cluster's paths: `project/project.json` is this project's file with `data.recordings[].path`,
+  `data.simulations[].path` and `data.model` replaced by `cluster.json`'s `paths`; labels, adapters, patterns and options unchanged; checked
+  by `project.validate`; written with `results._write_atomic`. This computer's `project.json` is never changed. A label without a cluster
+  path keeps this computer's path, which does not exist there: `describe` reports it not found, and `nodes` goes on from the records.
+- The configuration is a copy taken when the job is written: a value changed here meanwhile does not reach the job, and its results
+  then load as stale, with the reason (D-280 Q13).
+- Which records go along: the transitive closure of the steps' needs (`LAYOUT.steps`, `LAYOUT.upstream`) minus the job's own steps, JSON and
+  npz; for a node also each member's `windows` and `draws`; for Posteriors exactly `posteriors.needs_on_disk`'s patterns. A needed record
+  that is not `done` here refuses the job: name "Run the earlier step first", line `"<layout>, <step>: <state>"`.
+- What must be on the cluster's disk besides the job folder and the two checkouts:
+
+| Layout, step | Recording | Model file | Simulations source | Records in `project/` |
+|---|---|---|---|---|
+| Processing, all | yes, every step (its digest, even when the step reads a record only: `processing._inputs`) | no | no (`compliance` is not a step) | the needed steps' |
+| Neuronal dynamics, all | yes, for the digest (`dyn_engine._inputs`) | no | no | Processing det, win, bursts |
+| Network diagnostics, `heldout` | no | yes | with `--simulations`: the bank; with `--evaluation`: the evaluation's `samples/` | - |
+| Network diagnostics, the rest | no | yes | no | heldout (large), coverage for `local` |
+| Embeddings, all | yes | yes | no | the needed steps' |
+| Posteriors `windows` | yes | yes | no | - |
+| Posteriors, other steps | no | yes | `ppc` only (block 92) | `needs_on_disk(step)` |
+
+- Stages, in this order, each after the one before; `stages[] = {"name" ([a-z_], at most 12 characters), "kind": "check"|"run"|"part"|"merge",
+  "tasks": [[call, ...], ...], "resources", "expected"}`, a call = `{"form": "run"|"part"|"merge", "layout", "subject", "steps"|"step", "part",
+  "n_parts", "heldout"}`; the array's index is the task's index:
+  1. `check` (one task): opens `project/`, the bundle and every source the job reads; hashes them once (`digest_source` keeps a memo in
+     `results/.digests.json`), so that an array does not hash one recording K times; imports what the steps need; runs the engines'
+     `problems` for the job's values. Refuses with every problem at once.
+  2. the recording steps (or the model's): one task per subject, its steps in the layout's order. For a node job: one task per member whose
+     `draws` is not done.
+  3. for each node step in order: `node` (one task per node); then for a step with parts (`sample`, `ccorr`, `ppc`) an array stage of
+     `job_plan(...)["array"]` tasks per node (`run_part`), then its merge stage; `structure` runs in the merge task of `sample`; `cond` is
+     a stage of its own (no parts: its walltime must hold it whole).
+  `sample`'s number of tasks is `len(group_slices(chains))`; a node that turns out to have one used window needs one: the other tasks end at
+  once with nothing to do (`run_part` with part >= units returns no file).
+- `rounds` r: the array is submitted r times in a chain before the merge, for a step longer than one walltime; a round with nothing left
+  ends in seconds.
+- Order on the scheduler: `afterok:<array id>` on davinci gives ORDER only, a failed element does not stop the dependent, and an element
+  that fails to START may end it unrun [log D-006 and its status lines]. So the gate is `merge` itself, which refuses while a part is
+  missing, and never the scheduler. A one-element array is refused by PBS Pro: one task is a plain job [read: Sbi-extractor
+  export_windows/launch_bank.sh]. Between two rounds of a plain job `afterany` is used.
+- Resume: `bash submit.sh` again, there. Steps done are skipped, units there are left out, a `sample` group goes on from its checkpoint
+  bit-equally (SPEC 84.3). Not while the first submission still runs (two tasks would compute one unit; the files stay whole, the time is
+  lost): `submit.sh` does not ask the scheduler (P11): stop the first one with `bash submit.sh --stop`.
+- Refusals of `write`, name "The job": `"no step chosen"`; `"<subject>: <layout> has no such step: <step>"`; `"<label>: no path on the cluster"`
+  (a source the steps read); `"the model file has no path on the cluster"`; a node's or an engine's own refusals passed on. Advice (in
+  `problems`): "The walltime may be too short", `"about <h> h for one part on this computer, <hh:mm:ss> asked"`, when `expected` gives a
+  time; "One part", `"the draws of the node run as one task: 10 chains or fewer are one group"`.
+
+#### 91.4 Progress on the cluster
+
+- `steps task` writes `progress/<stage>-<task>.json` (atomic, at each step's start and end and at most every 30 s between): `{"schema":
+  "sbitool_task/1", "stage", "task", "state": "running"|"done"|"stopped"|"refused"|"failed", "call": index, "record": block 71's record |
+  null, "problem": {name, line, what} | null, "host", "job_id", "started_utc", "updated_utc"}`.
+- `jobs.progress(folder) -> {"id", "stages": [{"name", "kind", "n_tasks", "not_started", "running", "done", "stopped", "refused", "failed",
+  "fraction": float | None, "problems": [...]}], "updated_utc"}`: from those files only, on either machine; `fraction` = (tasks done + the sum of
+  the running tasks' done / total) / n_tasks. A task killed without a last word stays "running": its `updated_utc` is shown, no guess is
+  made. This computer sees it only after the user copies `progress/` (or the folder) back; the page says when it was written.
+
+#### 91.5 Coming back
+
+- `jobs.load(project, folder) -> load_folder's dict plus {"parts": int, "progress": ...}`; `folder` = the job folder copied back (anywhere).
+  1. `results.load_folder(project, folder/project, only=<set>)`, `<set>` the record files whose sha256 is NOT the one in `plan.json`'s `given`: the
+     records the job computed. Without this, the older records sent along would replace newer ones made here meanwhile [read:
+     `load_folder` replaces without asking].
+  2. every file under `results/nodes/<id>/parts/<step>-<key>/` that is not here is copied (the key fixes the numbers: SPEC 89.2), so that
+     a partly finished array can be finished, or extended, here.
+  Refused: name "Load results", `"no plan.json in <folder>"`; `"the job is another project's"` is NOT checked (the records' digests decide).
+- The amendment of block 82: `load_folder(project, path, only=None)`; `only` None: as now; else a set of paths of record JSON files relative
+  to `path`, the others not looked at. Check T82j.
+- The kit's "Load results" (block 96) calls `jobs.load` on a folder the user chooses; default `<project>/jobs/<last job>/`.
+
+#### 91.6 The scripts (both run here under the pipeline's fake PBS with a stand-in python: arrays, two rounds, an element that exits 4, the merge after it [run here])
+
+`run_task.pbs`, the same for every job. The activation is the pipeline's own with its fallback when the checkout has it, else the block of
+the `hpc-git-delivery` skill (`set +u` BEFORE the hook). The marker lines are the roadmap's; they act only when `roadmap_stage` is set
+(the user's own acceptance run, stage I91 or I92), because a user without write access to the repository cannot push them.
+
+```
+#!/bin/bash
+#PBS -j oe
+# Written by sbitool (block 91). One task of one stage of the job in JOB_DIR.
+# PASS CONDITION: a line "STEPS OK:" in the log; the last line is "STEPS JOB EXIT: <n>".
+set -euo pipefail
+: "${JOB_DIR:?}" "${STAGE:?}" "${SBI_DIR:?}" "${ENV_NAME:?}"
+N_TASKS="${N_TASKS:-1}"
+JOBS_DIR="$SBI_DIR/hpc/pipeline/jobs"
+if [ "${SKIP_CONDA:-0}" != "1" ]; then
+    if [ -f "$JOBS_DIR/activate_env.sh" ]; then
+        . "$JOBS_DIR/activate_env.sh"
+        pipeline_activate "$ENV_NAME" || { echo "STEPS JOB EXIT: 96"; exit 96; }
+    else
+        set +u
+        eval "$(conda shell.bash hook)"
+        conda activate "$ENV_NAME"
+        set -u
+    fi
+fi
+cd "$SBI_DIR"
+export OMP_NUM_THREADS="${NCPUS:-1}" MKL_NUM_THREADS="${NCPUS:-1}" PYTHONDONTWRITEBYTECODE=1
+if [ -n "${SBIX_DIR:-}" ]; then export SBIX_DIR; fi
+if [ -n "${ROADMAP_STAGE:-}" ] && [ -f "$SBI_DIR/specs/roadmap/hpc_status.sh" ]; then
+    export ROADMAP_STAGE ROADMAP_N_TASKS="$N_TASKS"
+    . "$SBI_DIR/specs/roadmap/hpc_status.sh"
+    roadmap_job_start
+    trap 'roadmap_job_end $?' EXIT
+fi
+TASK="${PBS_ARRAY_INDEX:-0}"
+echo "STEPS JOB: host $(hostname), job ${PBS_JOBID:-none}, stage $STAGE, task $TASK of $N_TASKS, ncpus ${NCPUS:-unset}, env $ENV_NAME"
+rc=0
+python3 -m sbitool steps task --job "$JOB_DIR" --stage "$STAGE" --task "$TASK" || rc=$?
+echo "STEPS JOB EXIT: $rc"
+exit "$rc"
+```
+
+`submit.sh`, with the `sub` lines `write` generates from the stages (here: a batch of two recordings whose draws are not done, 40 chains, `node` and
+`sample` only, two rounds):
+
+```
+#!/bin/bash
+# Written by sbitool (block 91). bash submit.sh [--dry-run | --stop]
+set -euo pipefail
+JOB_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)"
+MODE="${1:-submit}"
+SBI_DIR="<sbi_dir>"; SBIX_DIR="<sbix_dir>"; ENV_NAME="sbi_env"; QUEUE="intel"; MAX_RUNNING="20"; ROADMAP_STAGE=""
+case "$MODE" in submit|--dry-run|--stop) ;; *) echo "usage: bash submit.sh [--dry-run | --stop]"; exit 2 ;; esac
+case "$JOB_DIR$SBI_DIR$SBIX_DIR" in *,*|*" "*) echo "STEPS SUBMIT REFUSE: a path with a comma or a blank cannot go through qsub -v"; exit 3 ;; esac
+IDS="$JOB_DIR/jobs.ids"
+if [ "$MODE" = "--stop" ]; then
+    if [ -f "$IDS" ]; then while read -r _s id; do qdel "$id" || true; done < "$IDS"; fi
+    echo "STEPS STOP OK"; exit 0
+fi
+LAST=""
+sub() {    # <stage> <tasks> <ncpus> <mem> <walltime> <rounds>: after the stage submitted before it
+    local stage="$1" n="$2" r id; local -a cmd
+    for ((r = 1; r <= $6; r++)); do
+        cmd=(qsub -N "sb_$stage" -q "$QUEUE" -l "select=1:ncpus=$3:mem=$4" -l "walltime=$5" -j oe)
+        if [ "$n" -gt 1 ]; then cmd+=(-J "0-$((n - 1))%$MAX_RUNNING" -o "$JOB_DIR/logs/$stage.$r.^array_index^.log")
+        else cmd+=(-o "$JOB_DIR/logs/$stage.$r.log"); fi
+        # rounds of a plain job go on whatever the round before ended with; everything else after success
+        if [ "$r" -gt 1 ] && [ "$n" -eq 1 ]; then cmd+=(-W "depend=afterany:$LAST")
+        elif [ -n "$LAST" ]; then cmd+=(-W "depend=afterok:$LAST"); fi
+        cmd+=(-v "JOB_DIR=$JOB_DIR,STAGE=$stage,N_TASKS=$n,SBI_DIR=$SBI_DIR,SBIX_DIR=$SBIX_DIR,ENV_NAME=$ENV_NAME,ROADMAP_STAGE=$ROADMAP_STAGE${SKIP_CONDA:+,SKIP_CONDA=$SKIP_CONDA}" "$JOB_DIR/run_task.pbs")
+        if [ "$MODE" = "--dry-run" ]; then echo "${cmd[*]}"; LAST="<$stage.$r>"
+        else id="$("${cmd[@]}")"; echo "$stage $id" >> "$IDS"; echo "STEPS SUBMIT: $stage $id"; LAST="$id"; fi
+    done
+}
+if [ "$MODE" = "submit" ]; then mkdir -p "$JOB_DIR/logs" "$JOB_DIR/progress"; : > "$IDS"; fi
+sub check 1 1 8gb 01:00:00 1
+sub draws 2 8 32gb 04:00:00 1
+sub node 1 8 32gb 04:00:00 1
+sub sample 4 8 32gb 24:00:00 2
+sub sample_merge 1 1 8gb 01:00:00 2
+if [ "$MODE" = "--dry-run" ]; then echo "STEPS DRY RUN OK: nothing submitted"; else echo "STEPS SUBMIT OK"; fi
+```
+
+#### 91.7 The cost before submitting
+
+`jobs.expected(project, layout, subject, steps, params=None) -> [{"stage", "seconds", "parts", "seconds_per_part", "basis", "note"}]`: for
+Posteriors `posteriors.expected_cost`, unchanged: seconds on THIS computer from a timing of the node's own density, less the units already
+there. It needs the step's earlier records here: before `node` has run there is no estimate, and the entry is `{"seconds": None, "note":
+"<the refusal's line>"}`; the page then offers to run `node` here first. For every other layout and step: None, "not estimated" (nothing
+in the engines measures them). What is shown beside it, always: "this computer's time, not the cluster's", and for `sample` that the number
+of effective draws is known only afterwards. The walltime is never filled in from it.
+
+- Reuses: the five engines; `posteriors.job_plan`, `needs_on_disk`, `parts`; `results.load_folder`, `digest_file`; `project.validate`,
+  `path_for`; `progress.Reporter`'s record; `stepping.layout_keys`; the fake PBS `hpc/pipeline/tests/fake_pbs/` (tests only).
+- Must NOT: submit, copy to or read from another machine; delete a job folder, a part or a record; change this project's `project.json` or
+  configuration; hold a resource value as a default; compute anything.
+- Smoke tests (synthetic; run HERE unless said):
+  - T91a `steps run processing` and `dynamics` on a synthetic ptrain folder (`test_smoke_tool_infer._ptrain_folder`) give records whose arrays,
+    params, inputs and needs equal the engine's called in process, bit for bit; `route` "hpc"; a second call: `0 run, <m> already done`.
+  - T91b exit codes: 0; 2 (unknown layout, `--part 3 --n-parts 3`); 3 (a step whose need has not run: the engine's own line on standard
+    error); 4 (SIGTERM during a `sample` part on block 89's stand-in density; the same call again ends 0 and the unit's file equals an
+    uninterrupted one's).
+  - T91c part and merge: `sample` with 6 chains in groups of 2 (block 89's `cheap()`), 3 `steps part` then `steps merge` equal `posteriors.run`.
+  - T91d `write`: `plan.json`'s stages for a well with one member not drawn, 40 chains, N = 500 in 100 parts: check 1, draws 1, node 1, sample
+    4, merge 1 (with structure), cond 1, ccorr 100, merge 1 tasks; `project/` opens, its paths are the cluster's, this project's file is
+    byte-equal before and after; no recording is in the folder; both scripts pure ASCII, no carriage return, `bash -n` clean.
+  - T91e end to end under the fake PBS (`SKIP_CONDA=1`): write, move the folder to another place where the recordings are at the cluster's
+    paths, `bash submit.sh`, every pass line in the logs, move back, `load`: records equal the local run's but for timing, route, software.
+  - T91f an array element that never starts (FAKE_PBS_FAIL_ONCE): the merge runs and refuses "1 of 4 parts are not there"; `bash submit.sh` again ends
+    it; loading the unfinished folder copies the 3 parts.
+  - T91g load: a `draws` record re-run here with another seed after the job was written is NOT overwritten by the one sent along; the
+    node's records are then refused "computed on other windows"; T82j `only`.
+  - T91h `progress` from hand-written task files: counts, fraction 0.625 for 4 tasks of which 2 done and one at 5 of 10.
+  - T91i `cluster.json`: each refusal; `cluster_from_pipeline(hpc/pipeline/projects/linddup/linddup.json)` gives env "sbi_env", queue "intel".
+  - Run: `cd /home/claude/tool && SBIX_CLONE=/home/claude/sbix PYTHONDONTWRITEBYTECODE=1 flock /tmp/heavy.lock python3
+    sbitool/tests/test_smoke_tool_steps.py` and `... test_smoke_tool_jobs.py`.
+  - Only there (named in the report as not run): the real qsub, the conda activation, the environment's packages (python 3.11 on davinci
+    [read: SPEC sec. 7], 3.13 here), davinci's times, the markers' push. First run there: `bash submit.sh --dry-run`, then a job of the
+    single stage `check`, then a real one.
+- Depends on: 80, 81, 82, 86 to 90 (merged). For `ppc` only on `job_plan` and `run_part` of block 92 (by interface; no special case).
+  Implements D-206 (two routes), D-280 Q13 (a), Q14 (a), Q15 (a) (the user copies), D-305 (1) (both routes).
+
+---
+
+### Block 93: the server over a project (amends block 50) (plan B block 93; D-190, D-207, D-242, D-280 answers 13 to 15)
+
+- Purpose: `view` opens a project (or none) and serves its engines on 127.0.0.1: every method the pages need, one long run at
+  a time with progress and cancel, records whose large arrays travel as raw bytes, refusals in the kit's form.
+- Files owned:
+  - `sbitool/server.py` EDIT (block 50's): HTTP, jobs, codec, `main`.
+  - `sbitool/server_project.py` new: the adapter objects, one per engine name, each holding the open project and calling the
+    engine's module functions. No HTTP in it and no computation.
+  - `sbitool/tests/test_smoke_tool_server.py` EDIT: T50b (`/api/info` has more keys) and T50f (`view` without arguments is
+    no longer an error); every other check stays as it is.
+  - `sbitool/tests/test_smoke_tool_server_project.py` new.
+  - NOT edited: `__main__.py` (`"view"` is there already), `web/**` (block 96), any engine. Shared edit S1 below is asked of
+    the orchestrator.
+
+#### 93.1 The command
+
+`view [--project DIR] [--port N] [--no-browser]`, and block 50's old options unchanged.
+- No engine option at all: the NO-PROJECT state (V16.5 e). This was exit 2 [read: server.py `_check`, T50f]: amended.
+- `--project` with `--recordings`, `--bundle` or an option of theirs: exit 2, `--project does not go with --recordings or
+  --bundle`.
+- `--project DIR`: DIR made absolute, `project.open`; a ProjectRefused: exit 3, `sbitool view: refused: <its line>`.
+- At an interrupt with a run active: its cancel is set, the server waits at most `STOP_WAIT_S = 5` s, says on stderr
+  `<layout>, <step> was stopped; nothing of it is recorded`, and ends 0. The worker threads are daemons and every record is
+  written atomically with its JSON last [read: results.py `write`], so a run killed later leaves no half record.
+
+#### 93.2 `create_app(engines, token, web_root=None, port=None, project=None, factory=None) -> flask.Flask`
+
+- `engines`: the old two ("workbench", "session") or {}, as now. `project`: a `project.Project` or None. `factory(project) ->
+  {name: object}`: default `server_project.engines`; the tests pass fakes. It is called at every open and create; `close`
+  drops the objects, so Processing's kept Workbench and its open recordings are released.
+- Engine names: `project, config, processing, dynamics, diagnostics, posteriors, nodes, embeddings, results, export, jobs,
+  builder`. The last three import their module at the FIRST call: `sbitool.exporting` (94), `sbitool.jobs` (91),
+  `sbitool.builder` (95). A module that is not there: 409, problem `"Not available yet"`, line `"<engine>: its module is not
+  written"` (only when the missing module is that one, the rule of `__main__.main`).
+
+#### 93.3 What a method may do while something runs
+
+Every method of the new engines has ONE access class, in `ACCESS = {engine: {method: class}}`; `METHODS` and `LONG` are
+derived from it, plus the old two engines' entries as they are.
+
+| Class | Rule | Why |
+|---|---|---|
+| `read` | no lock; answered at any time, also during a run | works on files only |
+| `write` | one `write_lock`; answered at any time | a parameter or a setting may change during a run: the step records the values it STARTED with, so it ends Stale (the kit's rule [read: kit README (11)]) |
+| `hold` | refused (409 busy) while any job is active; takes `write_lock` | moves or replaces what a running step reads: sources, model, hierarchy, the project itself |
+| `short` | Processing's lock; refused while a job OF PROCESSING is active | uses the kept Workbench |
+| `show` | a job of the "show" lane | seconds to minutes, writes no record |
+| `run` | a job of the "run" lane; `progress` always, `cancel` where the method takes one | writes records, or loads the processor |
+
+- Why not block 50's one global lock: it refuses every call while any job runs [read: server.py `_call`]. A node's `sample`
+  takes hours (SPEC 89.4); the pages would be unable to read a finished result or to change a parameter for that time.
+- What the code says of thread safety: "The engine is not thread-safe (the server takes one lock around its engines)" [read:
+  processing.py]: its state is the kept Workbenches (`_kept`), so Processing has a lock of its own. The other engines are
+  module functions over files, with two module caches in posteriors.py (`_OPEN`, `_TIMED`). `_TIMED` is touched by
+  `expected_cost` only (run lane). `_OPEN` is read by `states` and `problems` too: `_OPEN.clear(); _OPEN[key] = b; return
+  _OPEN[key]` can raise KeyError when two threads pass there together [by reading; not reproduced in a short two-thread
+  trial of the same pattern, run here]: shared edit S1.
+- `set_model` is `hold` for correctness: an engine reads the model's path again inside `compute`, after the digests were
+  taken [read: stepping.run, posteriors `_bundle`]. A model changed in between, then changed back, would leave a record that
+  says "done" and was computed with the other model.
+- ONE run at a time, for every engine together: the pipeline seeds torch's GLOBAL generator (`torch.manual_seed`) [read:
+  hpc/pipeline/evaluation/ev_sample.py lines 89, 208], so two concurrent samplings would change each other's draws; and the
+  processor would be shared. No `read`, `write`, `short` or `show` method may use torch's or NumPy's global generator (test
+  T93f).
+- Old engines: exactly block 50's behaviour (global lock, FIFO queue, a running job not deleted). They never share a server
+  with a project.
+
+#### 93.4 The engines' methods (arguments are JSON; `subject` is "<label>/<name>")
+
+`params`: null or {configuration key: value}. `project`, `progress`, `cancel`, `route` are never the client's: 400 when sent.
+Results are what the named function returns, through 93.6. "(p, ...)" = the project first.
+
+**project** (block 80's `Project`)
+
+| Method | Class | Does |
+|---|---|---|
+| `describe(list_sources=True)`, `settings()`, `recordings(label=None)` | read | the same names |
+| `set_settings(changes)`, `set_route(route)` | write | saved in project.json (U3) |
+| `add_source(kind, path, label=None, adapter=None, pattern=None, options=None)`, `rename_source(kind, old, new)`, `remove_source(kind, label)`, `move_source(kind, label, index)`, `set_model(path)` | hold | the same names; the result is `describe(list_sources=False)`, so that the page redraws from one answer |
+| `prepare(subject=None)` | show | hashes the recording's source and the model with `results.digest_source` (memoised there), stages "recording", "model"; result {"source": hex or null, "model": hex or null}. A page calls it once before its first `states`: the first hash of a recording of gigabytes would otherwise sit inside a request |
+
+**config** (block 81)
+
+| Method | Class | Does |
+|---|---|---|
+| `values(section=None, subject=None, node=None)` | read | `stepping.config(project, None, context, keys of the section)`, flat |
+| `params(section, subject=None, node=None)` | read | `toolconfig.params_for_kit(section, context)` |
+| `diff()` | read | `toolconfig.diff(toolconfig.read(project))` |
+| `set_value(key, value, subject=None, node=None)` | write | `toolconfig.set_value(project, key, value, context of that key)`; result `values(<its section>, subject, node)`. A refusal leaves the file unchanged and names the key |
+
+- The context, from RECORDS and the model file only (no recording is opened); an item that cannot be had is left out, and the
+  row then says its maximum comes from the data (`params_for_kit`'s range [lo, null]):
+  `T_rec` = `summary.T_rec_s` of processing:det, else `summary.T_rec` of posteriors:windows; `bundle_sample` = {n_post, seed, M}
+  of the manifest; `draws` = `summary.S` of the node's `sample`; `heldout_arrays` = {n_post} of diagnostics:heldout.
+- `set_value` passes only the context named by the key's own row (`toolconfig.row(key)["context"]`), and NEVER `T_rec`:
+  `toolconfig.set_value` validates the whole file with the context it is given, so another layout's span, stored for a longer
+  recording, would refuse an unrelated change [read: toolconfig.py; the case of D-308 (2)]. A span that does not fit is
+  refused, or clipped, by its engine at the run.
+
+**processing, dynamics, diagnostics, posteriors, embeddings**: common methods
+
+| Method | Class | Does |
+|---|---|---|
+| `steps()` | read | [{id, name, needs, keys, subject, parts, route}]: `posteriors.steps()`; for the others the same form made from `LAYOUT` (`subject` "recording", or "model" for diagnostics; `parts` false; `route` "both") |
+| `states(subject=None, params=None)` | read | the engine's `states` (`params` only for posteriors, whose function takes it) |
+| `read(subject, step)` | read | 93.6; null when the step has no record |
+| `problems(subject=None, params=None)` | read; `short` for processing | the engine's list. A Refusal raised instead of returned (embeddings on a refused configuration [read: embeddings.py `problems`]) becomes its list |
+| `run(subject, step, params=None)` | run | the engine's `run(..., progress, cancel, route="local")`; result: the record without arrays |
+
+and beside them:
+
+| Engine | Method | Class |
+|---|---|---|
+| processing | `view(subject, t0, t1, n_px, electrodes=None, stage="raw")` (progress) | show |
+| processing | `compliance(subject, simulations=None)`, `metadata(subject)` | short |
+| dynamics | `overview(subject)` | read |
+| diagnostics | `load_evaluation(path)`, `compute_heldout(simulations, rows_per_network=2, params=None)` (progress, cancel) | run |
+| diagnostics | `training()`, `model()` | read |
+| posteriors | `expected_cost(subject, step, params=None)` (times the node's density: loads the processor; no cancel) | run |
+| posteriors | `parts(subject, step, params=None)`, `needs_on_disk(step)`, `job_plan(subject, step, params=None, n_parts=None)` | read |
+| embeddings | `overlay(subject, other)`, `neighbour_parameters(subject)` | read |
+| embeddings | `verdict(subject)`: `embeddings.verdict` of the `test` record's summary; null without one | read |
+
+`subject` for a node's step is a description or `node:<id>` (block 89). NOT exposed: `run_part`, `merge` (`run` does both here;
+the cluster has block 91's command), `local_calibration` (reached by the steps `local`).
+
+**nodes** (block 89): `levels()`, `nodes_of(level)`, `default_node(subject)`, `resolve(spec)`, `read_hierarchy()` read;
+`save_hierarchy(data)` hold (result: `read_hierarchy()`, not the path); `propose_level(field)` show (it opens every recording,
+through a Processing of its own, so it does not take Processing's lock [read: nodes.py]).
+
+**results** (block 82): `entries(layout=None)` read; `load_folder(path)` run, not cancellable ("Load results"; diagnostics'
+"Load results" is `load_evaluation`).
+
+**export** (block 94, by name): `summary()`, `sets()`, `plan(set, panels=None)` read; `save_summary(changes)`,
+`save_sets(sets)` write; `write(set, upload=None, panels=None, plan_digest=None, stale="refuse", replace=False)` run.
+
+**jobs** (block 91, by name): `job_text(layout, subject, steps, params=None, resources=None) -> {"text", "file"}` read: the text
+the Run panel shows and copies. The server passes the arguments on and neither writes nor submits a job. Its exact signature
+is block 91's; this line follows it (P10).
+
+**builder** (block 95, by name): `architecture()` (of the project's model), `validate_search(ranges)` read.
+
+#### 93.5 The HTTP surface
+
+Every `/api/` request: block 50's token (401) and Host (403) checks. New: a request with an `Origin` header that is not
+`http://127.0.0.1:<port>` or `http://localhost:<port>`: 403; a JSON body over `BODY_MAX = 16 MiB`: 413; optional header
+`X-Sbitool-Project: <epoch>`: when sent and not the current epoch, 409 `{"error": "another project"}` (a second tab opened
+another project: this page's writes must not land there). `epoch` is an integer that grows at each open, create and close.
+Every `/api/` answer has `Cache-Control: no-store` and `X-Content-Type-Options: nosniff`.
+
+| Route | Request | 200 / 202 | Errors |
+|---|---|---|---|
+| `GET /api/info` | - | block 50's `{version, engines, methods, long}` + `access`, `cancellable` ({engine: [methods]}), `project` ({epoch, name, folder} or null) | - |
+| `GET /api/project` | - | `{"epoch", "project": describe(list_sources=False) or null}` | - |
+| `POST /api/project/open` | `{"path"}` | the same form | 400 ProjectRefused; 409 busy |
+| `POST /api/project/create` | `{"parent", "name", "from_file"}` (last optional) | the same form; the new project is open | 400, `problems` one per field; 409 |
+| `POST /api/project/close` | `{}` | `{"epoch", "project": null}` | 409 busy |
+| `GET /api/folders?path=<abs>&files=<kind>` | `path` absent: the user's home; `files` absent, "model" or "project" | `project.list_folders(path)`; with `files` also `"files": [names]` ending in `.sbibundle` or `.json` | 400 its refusals; 400 another `files` |
+| `POST /api/call/<engine>/<method>` | the keyword arguments | `{"result": ...}` | 400 / 404 / 409 / 500 (93.7) |
+| `POST /api/jobs` | `{"engine", "method", "args"}` | 202 `{"job": id}` | the same; 409 busy (93.8) |
+| `GET /api/jobs` | - | `{"jobs": [...]}` without results | - |
+| `GET /api/jobs/<id>` | - | the job (93.8) | 404 |
+| `DELETE /api/jobs/<id>` | - | 93.8 | 404; 409 (a method that takes no cancel) |
+| `GET /api/array?layout=&subject=&step=&name=&digest=` | `subject` absent for diagnostics | raw bytes (93.6) | 404 no such array; 409 the record changed |
+| `POST /api/uploads` | `{}` | `{"upload": id}` | 409 no project |
+| `PUT /api/uploads/<id>?name=<figure name>` | the PNG's bytes, at most `PNG_MAX = 64 MiB`; `drawn_from` as JSON in the header `X-Sbitool-Drawn-From` | `{"name", "bytes"}` | 400 not a PNG, or a bad name; 404; 413 |
+
+The folder dialogs work before any project is open, so `/api/folders` and `/api/project/*` are routes, not engine methods.
+Uploads: the figures of an export, one request each (all of them as base64 in one JSON body would be held in memory twice),
+kept in `path_for("exports", ".upload-<id>")` and removed when the export's job ends, at `close`, and at the server's end. The
+server removes only folders it made itself in this process.
+
+#### 93.6 How a record travels
+
+`read(subject, step)` answers with `results.read_record`'s fields less `path`, and `arrays: {name: value}`:
+
+| Size | Form | |
+|---|---|---|
+| at most `INLINE_MAX` = 64 elements | nested lists | block 50's |
+| at most `B64_MAX` = 65536 bytes | `{"__ndarray__": true, dtype, shape, b64}` | block 50's |
+| larger | `{"__array_ref__": true, "name", "dtype", "shape", "bytes", "digest"}` | the page GETs `/api/array` when a panel draws it |
+
+- `/api/array` sends the C-order little-endian bytes, `application/octet-stream`, headers `X-Sbitool-Dtype` and
+  `X-Sbitool-Shape` ("91,50,50"), in the four wire dtypes of `_wire_dtype` ("<f4", "<f8", "<i8", "|u1"), NaN kept: the page
+  decodes them as it decodes base64 now [read: web/api.js `decodeArray`].
+- `digest` is the record's own (sha256 of its JSON). At a `read` the server keeps {digest: (JSON path, npz path, npz size and
+  mtime_ns)}, the last `SERVED_MAX` = 256. The route checks that the JSON's bytes still have that digest and that the npz's
+  size and time are unchanged, then loads that ONE member (`numpy.load(allow_pickle=False)[name]`), then checks the JSON again;
+  otherwise 409. This is sound because `results.write` removes the old JSON before it replaces the npz [read: results.py]. The
+  npz is not hashed again for each array. After a restart the first request verifies through `results.read_record`.
+- `read` = `results.read_record` (which verifies the npz) + the small arrays; the large ones are not loaded.
+- Results of other calls and of jobs (a `view`, an `overview`, an `overlay`) keep block 50's `encode`.
+- Why both forms, with the sizes the engines produce [sizes: own arithmetic from the records' shapes; times: run here]:
+
+  | Array | Shape in the example | Bytes |
+  |---|---|---|
+  | processing `det.samples` | 120 electrodes x 5 Hz x 300 s = 180,000 spikes, i8 | 1.4 MB |
+  | processing `win.traces` | (9, 15000) f4 | 0.54 MB |
+  | dynamics `rates.x` | (15000, 120) f8; with 1000 electrodes 120 MB; the engine's limit is `cache.MAX_ARRAY_BYTES` = 1 GiB | 14.4 MB |
+  | posteriors `draws.draws`; node `sample.u` | (54, 100, 14) f4; (4000, 14) f4 | 0.30; 0.22 MB |
+  | posteriors `cond.two` | (91, 50, 50) f8 | 1.8 MB |
+  | diagnostics `heldout.draws` | (2000, 1000, 12) f4; drawn by no panel | 96 MB |
+
+  Base64 inside JSON took 0.066 s to encode at 14.4 MB, and about 70 ms to parse and copy in node; at 120 MB it took 0.78 s and
+  the Python process peaked at 746 MB; `tobytes` took 0.003 and 0.018 s. So time decides nothing up to tens of MB. The
+  references are there because (i) one `read` of `heldout` would otherwise send 130 million characters nobody draws, and (ii)
+  the peak memory at 1000 electrodes does not fit beside a run on a 7 GB machine.
+
+#### 93.7 Refusals and errors
+
+Body of every error: `{"error": <first line, as in block 50>, "problem": {severity, name, line, what, key} or null, "problems":
+[...], "job": id (busy only)}`.
+
+| What happened | Status | `problem` |
+|---|---|---|
+| a `problems.Refusal` | 400 | `exc.as_problem()`; `problems` = `exc.problems` |
+| another ValueError, a TypeError (block 50's rule) | 400 | name "The request", line its first line, what "The tool does not accept these arguments." |
+| any other exception | 500, traceback on stderr | name "The step failed", line `"<type>: <first line>"`, what "This is an error of the tool, not a refusal; the terminal has the details." |
+| no project open | 409 | name "No project", line "no project is open", what "Create a project or open one first." |
+| busy | 409, `error` "busy" | name "A run is in progress", line `"<layout name>, <step name>"` (or the method), what "Cancel it to start another, or wait until it ends." |
+| the record changed | 409 | name "The result changed", line `"<layout>:<step>"`, what "It was computed again after this page read it: read it again." |
+
+A failed job carries the same three fields and no status. `problems.Cancelled` is not an error: the job's state is "cancelled"
+and its `problem` is the exception's, whose `what` says when finished parts are kept.
+
+#### 93.8 Jobs
+
+- Two lanes, one worker thread each: "run" and "show". A job starts when its lane is free AND its engine's lock is free (only
+  Processing has one); until then its state is "queued".
+- A second `run`: 409 busy while one is active; the kit refuses it too [read: kit README (11)]. EXCEPT when the active one has
+  been asked to stop: then the new one is queued behind it, so that "cancel, change the threshold, run again" works although
+  the detection is still finishing. At most one is queued. A `show` job on Processing while Processing runs: 409 busy;
+  otherwise show jobs queue in order.
+- The job: `{"job", "engine", "method", "lane", "about": {"layout", "subject", "step", "params"} (null where the method has
+  none), "state": "queued" | "running" | "done" | "failed" | "cancelled", "cancelling": bool, "progress": block 71's record or
+  null, "submitted_utc", "started_utc", "finished_utc", "result" (done) | "error", "problem", "problems" (failed, cancelled)}`.
+- Progress: the engine's `progress` callable stores the latest record, already limited to one every 0.2 s by `Reporter` [read:
+  progress.py]; the page polls (`POLL_MS` = 400 [read: web/api.js]). Every step reports block 71's record, `cond` and `ccorr`
+  included [read: conditionals.py `_reporter`].
+- Cancel: `cancel` is a `threading.Event`'s `is_set`. DELETE:
+
+  | State | Answer |
+  |---|---|
+  | queued | 200 `{"job", "state": "cancelled"}` |
+  | running, takes `cancel` | 202 `{"job", "state": "running", "cancelling": true, "line": <below>}`; again: the same |
+  | running, takes none (`expected_cost`, `load_folder`, `view`, `prepare`, `propose_level`) | 409, line "this cannot be stopped" |
+  | finished | 200 `{"job", "forgotten": true}` |
+
+  `line`: "it stops at its next unit of work; nothing of this step is recorded". For Processing's `det`: "SpikeInterface's
+  detection is one call and cannot be stopped inside: it runs to its end, then nothing is recorded" [read: processing.py]. For
+  Posteriors' `draws` the same with "the drawing of the samples" (`infer.run` has no hook [read: SPEC block 75, settled]).
+- A step may finish although a cancel was asked (it came after the engine's last look): the job is then "done" with
+  `cancelling` true and the record IS written. The truth about a step is `states`, never the job.
+- A page that reloads or closes: the run goes on. The new page finds it in `GET /api/jobs` by `about` and follows it again; a
+  result it missed is on disk. The table is in memory (the last `KEEP_JOBS` = 32 finished): after a restart only the records
+  remain, and Posteriors' finished parts, from which `run` goes on.
+- Each ended `run` job appends one JSON line to `logs/runs.jsonl` (ASCII): `{started_utc, finished_utc, engine, method, about,
+  state, problem}`: a failed or cancelled run leaves no record, and the project's tree promises "the logs of every run" [read:
+  gen3.py PTREE]. A failed write of the log does not fail the job.
+- Embeddings' witness function prints to stdout (SPEC, wave E2 as built): it goes to the terminal. stdout is not redirected
+  (that would act on every thread).
+
+#### 93.9 The mapping to the kit's asynchronous step (the page side is block 96's)
+
+`steps[].run(ctx) -> Promise<result>` [read: kit README (11), kit_core.js `_runAsync`], for a step of engine E:
+1. `args = {subject: ctx.subject (the node's description for a node's step, null for diagnostics), step: ctx.step, params}`,
+   `params` = {row.key: ctx.params[row.id]} over the rows of `config.params(section)`, all of the layout's. The kit value goes
+   as it is: `toolconfig.normalise` turns `mfr_max_hz` 0 into none.
+2. `POST /api/jobs {engine: E, method: "run", args}`; an error rejects with its `problem` ({name, line, what}).
+3. Poll. With the record's stage_index s (from 1; 0 before the first), n_stages n, done d, total T:
+   frac = (s - 1 + d / T) / n when T is a number above 0, else max(0, s - 1) / n; 1 only when the job is done.
+   note = `"<stage>: <d> of <T>"` (`"<stage>"` without a total), then `", about <remaining_s> left in this stage"` when it is not
+   null. Stages count equally: frac is a position, not a share of the time; the note says "in this stage" because later stages
+   are not estimated [read: progress.py].
+4. `ctx.onCancel(fn)`: fn = `DELETE /api/jobs/<id>`. The kit drops the step at once; the host goes on polling until the job has
+   ended, then calls `states`, because the step may have finished after all.
+5. done: `POST /api/call/E/read {subject, step}`, then the references the visible panels need; resolve with the object the
+   layout's drawings read (each page block writes that conversion). failed: reject with `problem`.
+6. Not from the kit's own memory: `S.ran` and staleness after a reload. The host fills them from `states` (state, reasons) and
+   from the record's `params` and `route`.
+7. Problems: severity "refuse" -> "refuse", "advise" -> "advice", "report" -> "advice" (the kit knows two [read: kit_parts.js]);
+   `id` = name + key; `cause` = the parameter id whose row has that key.
+8. "The HPC": Run calls `jobs.job_text`; "Load results" calls `results.load_folder` (Network diagnostics: `load_evaluation`).
+9. `expected_cost` is asked by the page (a button, or when the Run panel opens), never by the server on its own.
+
+#### 93.10 What stays, and what it must NOT do
+
+- "workbench" and "session" stay with their METHODS, routes and old pages until block 101 retires them. `GET /` still serves the
+  old front end; without a project it says that no workbench is open until block 96 replaces it.
+- Security of a local server [own, on block 50's base]: bound to 127.0.0.1 only; through an SSH tunnel the local and the remote
+  port must be equal, or the Host check refuses. Whoever holds the token acts as the user: may list folder names anywhere, add
+  a readable folder as a source, create a project in a writable folder. The limits: the folder route gives names only, no
+  contents, no sizes, hidden entries left out (block 80), plus names of the two suffixes above; every write goes through
+  `Project.path_for`, except `create`'s new folder and an export's own destination (block 94, said in its plan). No route
+  returns a file's bytes by path: `/api/array` takes a layout, subject, step and name, and the subject passes
+  `results.record_dir`'s checks.
+- Must NOT: compute; choose a default; run a step nobody asked for; keep a result of its own; write outside the project; connect
+  to a cluster or any other host; submit a job; keep a recent-projects list (the browser's: D-280, 14 (c)).
+
+#### 93.11 Smoke test
+
+`test_smoke_tool_server_project.py`: Flask's test client; fake engines through `factory`; real projects in temporary folders.
+- T93a no project: `/api/project` null, a call 409 "No project", `/api/folders` answers; create (the three refusals of the frame,
+  each field in `problems`), open, close; the epoch grows; a stale `X-Sbitool-Project` 409.
+- T93b folders: names only; a hidden folder absent; `files=model` lists only `.sbibundle` names; relative path 400; `files=exe` 400.
+- T93c access: token, Host, Origin; `project`, `progress`, `cancel`, `route` in the arguments 400; a method outside METHODS 404;
+  every method of METHODS exists on its adapter with the arguments of 93.4 (`inspect.signature`), export, jobs and builder only
+  when their module is there.
+- T93d a record written by `results.write` with arrays of 64, 65, 8192 and 8193 f8 elements (65536 bytes = 8192 f8), an i4, a bool
+  and a NaN: inline, base64, base64, reference, in that order; `/api/array` bytes equal `tobytes()` bit for bit after the wire
+  dtype; an unknown name 404; the record rewritten: 409; no pickle loaded; `path` not in the answer.
+- T93e jobs with a fake engine that waits on events: queued, running with its records in order, done; a second run 409 busy with
+  the first's id; cancel 202, a new run is queued, the first ends "cancelled" with `Cancelled`'s three fields, the second runs; a
+  step that ignores the cancel ends "done" with `cancelling` true; a method without `cancel` 409; a Refusal and a RuntimeError as
+  93.7; `logs/runs.jsonl` has one line per ended run.
+- T93f during a fake run: `states`, `read`, `set_value`, `set_settings` answer 200; `set_model`, `rename_source`,
+  `save_hierarchy`, open and close 409. While `read`, `write`, `short` and `show` methods are called, the states of
+  `torch.get_rng_state()` and `numpy.random.get_state()` do not change.
+- T93g `set_value` with another layout's span stored beyond this recording's end: accepted; 95 for
+  `dynamics.pca.variance_fraction`: 400, key named, file unchanged bit for bit.
+- T93h real engines: Processing records written with `results.write` as T87a does; `dynamics.run` of `rates` and `pca` as jobs:
+  states done, `read` equal to `dyn_engine.read` through the codec, progress in block 71's form.
+- T93i a real tiny ptrain project: `prepare`, `processing.run` `filt`, `ref`, `det` (given trains) and `metadata`; `win` SKIP without
+  the Sbi-extractor.
+- T93j `main`: no argument gives the no-project state (0); `--project` with `--bundle` 2; a folder without a project file 3 with its
+  line; once on a real socket.
+- T93k uploads: a PNG kept, a text refused, the folder gone after `close`; nothing written outside the project (snapshot).
+- Run: `cd /home/claude/tool && PYTHONDONTWRITEBYTECODE=1 flock /tmp/heavy.lock python3
+  sbitool/tests/test_smoke_tool_server_project.py`, then `... test_smoke_tool_server.py`, `test_smoke_tool_web.py` and the three
+  `test_smoke_tool_page_*.py`.
+- Skipped here: a real bundle, a raw recording at scale, a browser on the new routes (block 96).
+- Depends on: 50, 71, 80, 81, 82, 86 to 90; 91, 94, 95 by name only. Implements D-190 (1), D-242 (4), D-207, D-280 answers 13 (a),
+  14 (a) to (c), 15 (a), U3.
+
+---
+
+### Block 94: the Summary's selection and the export sets (`sbitool/exporting.py`) (plan B block 94; D-242 (3), (4), D-280 answer "export formats")
+
+- Purpose: write a named selection of the project's records as tables, arrays and figures, with a manifest that says exactly
+  what every file was computed from; and show that tree before anything is saved.
+- Files owned: `sbitool/exporting.py`, `sbitool/tests/test_smoke_tool_exporting.py`, both new. Edits NO existing file. (`export.py` is
+  another thing: the bundle's export, block 41.)
+- Formats, the user's answer: the plan's row v1 says "18 to 21 as recommended"; export formats are question 18 of part D ("Q19" in
+  part B is the numbering before part D was renumbered, row v0, note 1). So: CSV, NPZ, PNG. SVG, PDF, Parquet and HDF5 are
+  refused: name "Export set", line `"Format: <f> is not built (figures png, tables csv, arrays npz)"`.
+
+#### 94.1 The selection and a set, in project.json (through `Project.section` / `set_section`)
+
+```
+"summary": {"batches": null | [label, ...],          # null: all
+            "show": "pooled" | "side" | "both",      # default "side"
+            "contents": [names of CONTENTS or "configuration"]}
+"export": {"sets": [{"name": str, "batches": [label, ...], "contents": [names of CONTENTS],
+                     "formats": {"figures": "png", "tables": "csv", "arrays": "npz"},
+                     "with_config": bool, "with_project_file": bool, "destination": null | abs path}]}
+CONTENTS = ("processing", "dynamics", "diagnostics", "posteriors", "embeddings")
+```
+The frame's keys [read: gen3.py PROPOSED]; its four contents have no Neuronal dynamics (P11). `summary` `{}` means the defaults: all
+batches, "side", every content. How batches are laid out in an export is `summary.show`, as in the frame's `treeOf` [read: gen3.py].
+
+#### 94.2 Public API (refusals `ExportRefused(Refusal)`, name "Export set" unless said)
+
+- `read_summary(project) -> dict`; `save_summary(project, changes) -> dict`; `read_sets(project) -> list`; `save_sets(project, sets) ->
+  list` (all validated, then `set_section`).
+- `validate_set(project, set, others=()) -> [problem]`: exactly the keys above; the name by block 80's name rules, in the frame's
+  words (`"Name of the set: empty"`, ...), and `"Name of the set: \"<n>\" is already used"` (case ignored); batches among the
+  recordings' labels; the formats; `"Destination: empty"`, `"Destination: not an absolute path"`; `"Destination: <p> is inside the
+  project's folder"` (null means exports/<name>/) and `"Destination: <p> is inside the source \"<label>\""` (an export there would
+  be listed as data).
+- `plan(project, set, panels=None) -> dict`: writes nothing. `panels`: null or `{layout: [{"id", "title", "step"}]}`, the panels
+  the pages can draw: they are declared in the layouts' JavaScript, Python does not know them; without it no figure is listed.
+  Returns
+  ```
+  {"root": abs path, "outside": bool,                  # True: outside the project's folder; the page says so
+   "rows": [{"path": relative, "depth": int, "kind": "folder" | "table" | "array" | "record" | "figure" | "config"
+             | "project" | "manifest", "what": str, "layout", "subject", "steps": [...], "state": "done" | "stale" | null}],
+   "figures": [{"name", "layout", "subject", "panel", "digests": {"<layout>:<step>": hex}}],   # what the page must draw
+   "missing": [{"layout", "subject", "step", "line"}], "stale": [{"layout", "subject", "step", "reasons"}],
+   "left_out": [{"node", "line"}], "exists": null | {"created_utc", "set"}, "problems": [...], "digest": hex}
+  ```
+  `digest`: sha256 of the canonical JSON of {set, show, panels, the digest of every record used}. The short tree of the frame is
+  `rows` with depth <= 2.
+- `write(project, set, figures=None, drawn_from=None, panels=None, plan_digest=None, stale="refuse", replace=False, progress=None,
+  cancel=None) -> [absolute paths]`, `export.json` last. `figures`: {name: PNG bytes, or the path of an uploaded file};
+  `drawn_from`: {name: {"<layout>:<step>": digest}}. Stages "records", "tables", "arrays", "figures", "manifest", in block 71's
+  record; cancel between files (`problems.Cancelled`, line "Export: cancelled").
+- The states come from the engines' own `states` (processing, dyn_engine, diagnostics, posteriors, embeddings), never judged here.
+
+#### 94.3 The tree
+
+```
+<root>/                                    exports/<set name>/ in the project's folder, or the destination
+  <label>/<layout>/<table>.csv             "side", "both": every recording of the batch, one row per item
+  <label>/<layout>/<recording>/<step>.npz, <step>.json      the arrays and their record, copied byte for byte
+  <label>/<layout>/<recording>/<panel>.png
+  pooled/<layout>/<table>.csv              "pooled", "both": the chosen batches in one table, first column `label`
+  nodes/nodes.csv, nodes/<level>-<id>/<table>.csv, <step>.npz, <step>.json, <panel>.png      with posteriors
+  diagnostics/<table>.csv, <panel>.png     the model's: once
+  config/<file>                            with_config: every file of the project's config/
+  project.json                             with_project_file
+  export.json                              the manifest, always
+```
+- POOLED means the batches' rows in ONE table with their label. No statistic is computed across batches here: an average of the
+  windows' posteriors is not the posterior of a batch (`infer.MIXTURE_NOTE`); the posterior given several recordings is a NODE's
+  (block 89), exported under nodes/. Pooled holds tables only (P12; question U1).
+- With "pooled" alone, the arrays and the figures stay under <label>/: they belong to one recording.
+- A node is exported when every member recording belongs to the set's batches; else it is in `left_out`, line "it also holds
+  recordings of other batches". Nodes are found with `results.entries(project, "posteriors")` (subjects `node:<id>`); level, name
+  and members come from the `node` record's summary.
+- A label equal (case ignored) to a folder of the root (`pooled`, `nodes`, `diagnostics`, `config`) is refused: `"Label: \"<l>\" is
+  also a folder of the export"`, what "Rename the source to save it."
+- Recordings are those `project.recordings()` lists now, in its order; records of a removed source are not exported.
+
+#### 94.4 The tables
+
+CSV by the `csv` module, UTF-8, "\n", one header row, unit in the column's name, no comment lines; a number is `str()` of its NumPy
+value (the shortest text that reads back to the same value in its own dtype), a NaN or a missing value an empty cell, a bool
+true / false. The first column is `label` in pooled/, then `recording`; the last is `state` (done | stale).
+
+| Layout | Table: one row per | Columns (from the records' arrays, by their names) |
+|---|---|---|
+| processing | `electrodes`: electrode | electrode, x_um, y_um, status (`panels.STATUSES`), rate_hz [win]; n_spikes, isi_cv, mean_isi_s [rates]; burst_count, burst_rate_per_min, burst_spike_fraction [bursts]; noise_level, threshold, signal_unit [det, raw only] |
+| | `boxes`: statistic | statistic, n, q1, med, q3, whislo, whishi, min, max, n_fliers [stats] |
+| | `subregions`: subregion | subregion, center, members (ids separated by spaces) [win] |
+| dynamics | `components`: component | component (from 1), eigenvalue, cumulative_share [pca]; k_star |
+| | `network_bursts`: burst | start_s, end_s [rates] |
+| posteriors | `windows`: window x parameter | subregion, window_idx, t_start_s, parameter, unit, q05, q50, q95, q05_u, q50_u, q95_u, contraction [draws]; gate_p, gate_flag [gate] |
+| nodes | `nodes`: node | level, name, id, n_used, recordings, J_best_nats, sampled (method), mixed |
+| | `parameters`: parameter | parameter, unit, best [node]; q05, q50, q95, q05_u, q50_u, q95_u, contraction [structure]; rhat, ess, mixed [sample] |
+| | `correlations`: pair a < b | parameter_a, parameter_b, r, r_se [structure]; r_conditional, r_conditional_se, n_resolved [ccorr] |
+| embeddings | `windows`: window | subregion, window_idx, t_start_s [load]; t, p, flag [test] |
+| | `recordings`: recording | n, T, p_one, p_group, alpha, share_flagged, size_lo, size_hi [test]: both p-values as recorded, no verdict |
+| diagnostics | `parameters`: parameter | parameter, unit, sbc_D, sbc_outside, sbc_family, sbc_verdict; contraction, contraction_p10, contraction_p90; bias, rmse, inside80 |
+| | `curves`: level | level, coverage, coverage_member_1..M, tarp_random, tarp_x |
+| | `summary`: quantity | step, quantity, value: every scalar of the steps' summaries |
+
+- Physical values: u_k in (0, 1) is parameter k in the unit box and [lo_k, hi_k] its bounds in the record's `parameters` [read:
+  infer.py]; theta_k = lo_k + u_k (hi_k - lo_k) (`poststruct.to_physical`). The map is increasing and affine, so for a level tau the
+  quantile of theta_k given the window x_i is Q_tau(theta_k | x_i) = lo_k + Q_tau(u_k | x_i) (hi_k - lo_k): `q05` is computed from
+  `q05_u` and no draw is read again. With bounds null theta = u. A node's names, units and bounds are those of a member's `draws`
+  record with the same model digest, else of the bundle when its digest is the record's; neither: names "1".."p", the physical
+  columns empty, said in the manifest.
+- A column whose step has no record is empty, and the step is in `missing`. No table joins two records of different steps unless
+  the later one's `needs` holds the earlier one's digest, or both need one same record; else the later step's columns are treated
+  as stale.
+- Arrays: posteriors `draws`; nodes `sample`; embeddings `load`; dynamics `pca`. The frame names draws and coordinates only [read:
+  gen3.py `treeOf`]; `pca` is added with its layout. The pair npz + json is copied byte for byte, so the npz still has the sha256
+  its record states and the record still has its digest. Draws are in u; the bounds are in the record.
+- Figures: the PNG as the browser sent it; its first 8 bytes and its IHDR checked (width and height go to the manifest). A name is
+  `"<layout>/<label>/<recording>/<panel>"`, `"diagnostics/<panel>"` or `"nodes/<id>/<panel>"`, panel `[A-Za-z0-9_-]+`. Refused: a
+  figure outside the plan, `"Figure: <name> is not in this set"`; one that does not say what it draws, `"Figure: <name> names no
+  result"`; one drawn from an older record, `"Figure: <name> was drawn from an older result"`. A figure of the plan that did not
+  arrive is in the manifest as missing: it does not stop the tables.
+
+#### 94.5 The manifest `export.json` (ASCII JSON, sorted keys)
+
+`{"schema": "sbitool_export/1", "set", "show", "project": name, "created_utc", "software": results.software(), "files": [{"path",
+"sha256", "bytes", "kind", "records": ["<layout>|<subject>|<step>", ...]}], "records": {"<layout>|<subject>|<step>": {"digest", "state",
+"reasons", "params", "inputs", "needs", "route", "timing", "software"}}, "figures_missing", "missing", "stale", "left_out",
+"configuration": {key: value} or null, "notes"}`
+- `records`: the fields exactly as `results` stores them [read: results.py RECORD_KEYS], plus the state at the time of the export: the
+  provenance of every table, array and figure.
+- `configuration` (with_config): the values in force (`toolconfig.read`), because without a `config/sbitool.json` the defaults are in
+  force and there is no file to copy.
+- No absolute path is written in it. `project.json` holds the sources' paths and is copied only when the set asks: the tree's row
+  says "with the paths of your data".
+- `notes`: `infer.MIXTURE_NOTE` when posteriors are exported; for each node with `mixed` false, its reasons.
+
+#### 94.6 What is refused, and what is only said
+
+| Case | Behaviour |
+|---|---|
+| a step that was never run | not an error: in `missing`, line "not computed yet" (the frame's words); the rest is written |
+| nothing to write at all | refused, `"Nothing to save"`, line "none of the chosen results is computed" |
+| a STALE record | `stale="refuse"` (default): refused, line `"<n> results are stale"`, what "Run them again, or save them as they are."; `"keep"`: written, `state` = stale in the tables, the reasons in the manifest. Question U2 |
+| a damaged record | as missing, line "the file is damaged" |
+| the records changed since the plan (`plan_digest` differs) | refused, line "the results changed since this list was made" |
+| the folder exists and is empty | used |
+| it holds an earlier export of ours | refused, line `"<root> holds the export of <utc>"`; with `replace=True` the files its `export.json` lists, with the sha256 it states, are replaced or removed; a file changed since or not ours stays, and the write is refused when its name is needed |
+| it holds anything else | refused, line `"<root> is not empty"` |
+| the parent of a destination does not exist | refused; it is never created |
+
+Files are written under temporary names and renamed; `export.json` last: a folder without it is an unfinished export. A cancel or an
+error removes the files this call wrote and the folders it made, nothing else. A replacement stopped half way leaves the old
+`export.json` removed, so that the folder does not claim to be whole.
+
+- Reuses: `Project.section`, `set_section`, `path_for`, `recordings`; `results.read`, `read_record`, `entries`, `record_dir`,
+  `digest_file`, `software`; the engines' `states`; `toolconfig.read`; `poststruct.to_physical`; `conditionals.pairs`; `panels.STATUSES`;
+  `infer.MIXTURE_NOTE`; `progress.Reporter`; `csv`, `json`, `hashlib`.
+- Must NOT: draw a figure; compute an estimate or a pooled statistic; run a step; state a verdict; read a recording's signal; write
+  outside `<root>`; delete a file it did not write.
+- On the cluster: nothing; it runs where the project is.
+- Smoke test (records written with `results.write`; the engines' `states` through real minimal projects, or replaced by a table):
+  - T94a two labels, three recordings: "side" lists both labels, "pooled" one table with `label`, "both" the two; `plan` writes nothing
+    (snapshot); the paths written are the plan's rows exactly.
+  - T94b tables: values read back equal the arrays bit for bit in their dtype; NaN empty; a name with a comma and a quote.
+  - T94c physical: bounds [2, 10], u quantiles 0.25, 0.5, 0.75 give 4, 6, 8 exactly; bounds null gives u.
+  - T94d the copied npz has the sha256 its record states; the manifest's digests equal `results.digest`; its `params` equal the record's.
+  - T94e a stale record: refused; kept with `state` stale; a missing one listed; nothing at all refused.
+  - T94f figures: a 1 x 1 PNG accepted; a text, an unknown name, no digest, an old digest refused; one absent listed.
+  - T94g destination: outside, relative, inside the project, inside a source, not empty, our earlier export with and without `replace`, a
+    file of ours edited since (kept).
+  - T94h cancel after the first table: the folder is as before; a node with a recording of another batch is left out; a label
+    "pooled" refused.
+  - T94i formats: parquet, h5, svg, pdf refused with the line; `save_sets` keeps the other sections of project.json as they were.
+  - T94j a write with the digest of an older plan refused.
+  - Run: `cd /home/claude/tool && PYTHONDONTWRITEBYTECODE=1 python3 sbitool/tests/test_smoke_tool_exporting.py`. Skipped here: real
+    records of a real recording; the browser's PNGs (blocks 96, 103).
+- Depends on: 71, 80, 81, 82; the engines' record formats (86 to 90) by their names. Implements D-242 (3), (4), V16.4, D-280 (formats).
+
+---
+
+#### Blocks 93, 94: dependencies and order
+
+- Stub commit (orchestrator): the two entries and shared edit S1. No stub module: each implementer creates its own files.
+- S1 (orchestrator; `posteriors.py`, two lines, unless block 92's draft owns that file: then its implementer makes it): `_bundle` takes
+  its answer into a local name (`b = _OPEN.get(key)`; read it when None; store it; `return b`), so that `states` and `problems` may
+  be called while a run is in progress. No change of any result.
+- 93 and 94 start together: 93 calls `export` by name and is tested with a fake. Merge 94, then 93, then the orchestrator's check on
+  the merged tree: an export with one uploaded figure through the server.
+- With block 91: only `jobs.job_text`'s signature. With 92: nothing (its record is read like any other). Later: 95 (`builder`), 96
+  (93.9), 97 and 103 (project, folders, Summary, export), 98 to 102 (the pages), 101 (retires the old engines).
+
+---
+
+#### Wave E3 (blocks 91, 93, 94; block 92 HELD): the orchestrator's rulings on the drafts' open points (2026-12-22; D-311; they OVERRIDE the entries above where they differ)
+
+Interfaces drafted by two planning agents (Opus, read-only; `/home/claude/work/spec_draft_91_92.md` and `spec_draft_93_94.md` hold their open points and questions in full), reviewed by the orchestrator. Plan approved by the user (D-280).
+
+Block 92 (the posterior predictive check) is NOT in this SPEC yet and is not started: its definition is in question and is the user's (which draws are simulated for which windows; with Holm over the eight statistics a flag at 0.05 needs at least 319 simulated windows, and `inference.ppc_draws` allows 100 at most, so nothing could be flagged; no code runs the recordings' simulator at chosen parameters). The draft stays in `/home/claude/work/spec_draft_91_92.md` (its sections 92.1 to 92.5). Section 0.2 above (the edits of `toolconfig.py` and `diagnostics.py`) belongs to block 92 and is NOT made now. Where block 91's entry speaks of the step `ppc`, it is refused on both routes until block 92 exists.
+
+Block 91:
+- P1 accepted: a job is one folder `<project>/jobs/<id>/` (the plan, the small copy of the project with the cluster's paths from `config/cluster.json`, the needed records, the scripts); the user copies it there and back; the tool never connects to the cluster (ruling of blocks 80 to 83; the draft's P14 follows it).
+- P2 accepted: the block's own `run_task.pbs` and `submit.sh`, with the pipeline's `activate_env.sh`. P3 accepted: one conda environment (default the pipeline's `envs.train`); the stage `check` names what it lacks; whether the cluster's environment holds `sbitool/requirements.txt` is not known here and is said to the user.
+- P4 accepted: `results.load_folder(..., only=)` is added by block 91's implementer, by the orchestrator's order (block 82's file), with its check in the results suite; without `only` nothing changes.
+- P11: `submit.sh` does not look for its own live jobs (not now). P13: the frame's sentence "This computer holds no simulator" is corrected at the page's block. P12: roadmap stages are proposed to the user.
+- `jobs.write(...)` returns {"folder", "file", "text", "stages", "problems"}: `text` and `file` are what the kit's job panel shows (the server draft's P10).
+
+Block 93:
+- P1 accepted: the access classes of 93.3 (reads and parameter changes answered during a run; changes of the sources, the model, the hierarchy or the open project refused as busy). P2 accepted: a worker THREAD; ONE run at a time for all engines together (the pipeline seeds torch's global generator); what cannot be stopped inside (SpikeInterface's detection, the drawing of the samples) is said in the cancel's answer. P3 accepted: after a cancel the disk decides, the host asks `states`. P4 accepted.
+- P5: shared edit S1 is MADE by the orchestrator with this entry (`posteriors._bundle` keeps its answer in a local name).
+- P6 accepted (`files=model|project` adds those files' names). P7 accepted (severity "report" is shown as advice; no kit change). P8 accepted (the server gives `set_value` only the key's own context, never the recording's duration; a span that does not fit is the engines' refusal at the run). P9 accepted (`logs/runs.jsonl`). P17: nothing now. P18 accepted (a second test file).
+- P13 accepted, binding for block 96: `exporting.plan` returns the list of figures wanted with their digests; the page draws them off screen with the layouts' own drawing functions and uploads them (the kit must draw without its page).
+
+Block 94:
+- P11 accepted (Neuronal dynamics is among the contents to save). P12: pooled = tables only, one table with every batch's rows and a column naming the batch, no averages, until the user answers. P14 accepted (the Summary's selection decides the layout, as in the frame). P16 accepted (record files copied byte for byte).
+- P15 CHANGED from the draft: an export never replaces one: each `write` goes to its own subfolder `exports/<set>/<UTC date and time, YYYYMMDDTHHMMSSZ>/` (the tool deletes nothing; a second export in the same second is refused); `plan` shows that folder. The alternative "refused, then Replace" is not built.
+- Stale records: refused by default with the list, or kept with a mark when the caller says so (the draft's proposal), until the user answers.
+- Order: 91, 93 and 94 start together (93 names `export` and `jobs` and is tested with fakes). Merge order 94, 91, 93; then the orchestrator's check on the merged tree (an export with one uploaded figure through the server; a job folder written through the server).
+
+#### Blocks 93, 94: files by block (no file owned by two blocks)
+
+| File | Block | New / edit | Owned in blocks 80 to 90? |
+|---|---|---|---|
+| `sbitool/server.py` | 93 | EDIT (block 50's) | no |
+| `sbitool/server_project.py` | 93 | new | no |
+| `sbitool/tests/test_smoke_tool_server.py` | 93 | EDIT (T50b, T50f) | no |
+| `sbitool/tests/test_smoke_tool_server_project.py` | 93 | new | no |
+| `sbitool/exporting.py` | 94 | new | no |
+| `sbitool/tests/test_smoke_tool_exporting.py` | 94 | new | no |
+| `sbitool/posteriors.py` | orchestrator (S1) | EDIT, two lines | 89 (merged) |
+| `specs/SPEC.md` | orchestrator | edit | - |
+
+Read, edited by neither: `project.py`, `toolconfig.py`, `results.py`, `stepping.py`, `processing.py`, `dyn_engine.py`, `diagnostics.py`,
+`embeddings.py`, `nodes.py`, `poststruct.py`, `conditionals.py`, `infer.py`, `progress.py`, `problems.py`, `session.py`, `workbench.py`,
+`__main__.py`, `web/**`, `docs/**`, `hpc/**`.
+
 ## 6. Pipeline entry points
 
 | Command | Purpose | Minimal configuration for testing | Expected runtime |
