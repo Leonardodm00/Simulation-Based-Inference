@@ -115,7 +115,7 @@ const EXIDS = IDS.groups.run.concat(IDS.groups.viewer);
 const explainFor = require(PROTO + '/shared/explain_rt.js');
 const STUB = JSON.parse(fs.readFileSync(PROTO + '/shared/explain_stub.json', 'utf8'));
 const PAGE = fs.readFileSync(HERE + '/main.md', 'utf8');
-const nm = (x) => String(x || '').replace(/@synth@/g, NAMES.presets.synth).replace(/@(A1|A2|A5)@/g, (q, k) => NAMES.arms[k]);
+const nm = (x) => String(x || '').replace(/@synth@/g, NAMES.presets.synth).replace(/@(A1|A2|A5)@/g, (q, k) => NAMES.arms[k]).replace(/\b\d{1,3}(?:,\d{3})+\b/g, (q) => q.replace(/,/g, '\u2009'));   // the page writes 20,000 with the kit's thin space
 const VIOL = new Set();
 function scan(where, s) { if (/\bS-[A-Z0-9]/.test(s) || /Giulia|LindDUP|ldellamea|davinci/i.test(s) || /\bD-\d{2,3}\b/.test(s)) VIOL.add(where + ': ' + s.slice(0, 140)); }
 function scanVals(vals) { const seen = new Set();
@@ -124,14 +124,13 @@ function scanVals(vals) { const seen = new Set();
 // D-314: the kit's parts of the page (the settings menu, the tutorials' list and runner, the Problems block, the status
 // marks) build plain DOM: they run here on the kit's own small DOM (kit_check.js fakeDom). A root that answers for the page's
 // markup (a data-tour target is there when the rendered state shows it), the settings' span in it
-const { fakeDom } = require(PROTO + '/shared/kit/kit_check.js');
-global.MutationObserver = class { constructor(f) { this.f = f; } observe(el) { const set = el.setAttribute.bind(el), me = this; this.el = el; el.setAttribute = (k, v) => { set(k, v); if (k === 'aria-expanded' && !me.off) me.f(); }; } disconnect() { this.off = true; } };
+const { fakeDom, nested } = require(PROTO + '/shared/kit/kit_check.js'), { kitPlain } = require(PROTO + '/shared/kit/kit_parts.js');
 function mountPage(cc) { const doc = fakeDom(1440, 900), root = doc.createElement('div'); root.className = 'viewer kt-tokens'; doc.body.appendChild(root);
   const own = root.querySelector.bind(root), tgt = doc.createElement('button'); tgt.rect = { left: 600, top: 300, width: 120, height: 40 };
-  root.querySelector = (q) => { const e = own(q); if (e) return e; const m = /^\[data-tour="([^"]+)"\]$/.exec(q); return m && render(TOK, cc.renderVals()).tours.has(m[1]) ? tgt : null; };
-  const v = cc.renderVals(); v.setRoot(root); const gear = doc.createElement('span'); root.appendChild(gear); v.setGear(gear);
-  return { doc, root, tgt, gear, set: gear.querySelector('#settings-open'), sync: () => { cc.renderVals(); cc.componentDidUpdate(); }, menu: () => own('#settings-menu'), card: () => own('.kt-coach'), ring: () => own('.kt-ring'),
-    off: () => { cc.renderVals().setGear(null); cc.renderVals().setRoot(null); } }; }
+  root.querySelector = (q) => { const e = own(q); if (e) return e; const m = /^\[data-(tour|ex)="([^"]+)"\]$/.exec(q); if (!m) return null; const f = render(TOK, cc.renderVals()); return (m[1] === 'tour' ? f.tours : f.exIds).has(m[2]) ? tgt : null; };
+  const v = cc.renderVals(); v.setRoot(root); const pill = (id) => { const e = doc.createElement('button'); e.id = id; e.className = 'ib'; e.setAttribute('data-tour', id); root.appendChild(e); return e; }, set = pill('settings-open'), lay = pill('layouts-open'); v.setGear(set); v.setLayBtn(lay);
+  return { doc, root, tgt, set, lay, layMenu: () => own('#layouts-menu'), ex: () => own('[data-tour="explain-panel"]'), sync: () => { cc.renderVals(); cc.componentDidUpdate(); }, menu: () => own('#settings-menu'), card: () => own('.kt-coach'), ring: () => own('.kt-ring'),
+    off: () => { cc.renderVals().setGear(null); cc.renderVals().setLayBtn(null); cc.renderVals().setRoot(null); } }; }
 const ALLT = new Set();          // every data-tour target rendered visibly in some state
 const EXSEEN = new Set();        // every explanation opened through a rendered "i"
 const PARAMS = new Set(), NOEX = new Set(), DISPLAYS = new Set();   // parameters shown; shown without an explanation; display controls
@@ -453,7 +452,7 @@ need(!/data-tour="(load|regions|prep|probe|single)"/.test(M.markup) && !/Arms\.d
 // D-236 (V6.1, V6.2): the page's body holds the flow and its legend only; the title, the workflows and the destinations are in the
 // workflows' menu of the top bar
 { const cv = new M.Component({}); cv.setState({ entered: true, src: 'synth', wf: 'infer', layer: 'guided', stage: 'flow', xp: true }); const r0 = R(cv, 'front page, menu closed');
-  need(!r0.info.texts.some((t) => /From the recording to the posterior|Choose one to open it|example states|point at a step/.test(t)) && !r0.info.tours.has('workflows') && !r0.info.tours.has('dests')
+  need(!r0.info.texts.some((t) => /From the recording to the posterior|Choose one to open it|example states|point at a step/.test(t)) && !r0.info.tours.has('workflows')
     && !NB.some((nb) => r0.info.texts.includes(nb)) && !r0.info.hrefs.some((h) => /Processing|Builder|Preprocess|Diagnostics|Posteriors|Embeddings/.test(h.href)),
     'V6.1, V6.2: nothing of the old title block, workflows\' tabs, destinations or legend phrase in the page\'s body');
   need(r0.v.flowMinH !== '0' && /center/.test(M.markup.slice(M.markup.indexOf('data-tour="flow"') - 400, M.markup.indexOf('data-tour="flow"') + 400)), 'V6.2: the flow is centred in the page');
@@ -553,15 +552,13 @@ console.log('the flow\'s box (model):\n  ' + MODEL.join('\n  '));
 { const cv = new M.Component({}); cv.setState({ entered: true, src: 'synth', wf: 'infer', layer: 'guided', stage: 'flow', wfOpen: true }); const r = R(cv, 'workflows menu');
   const tk = parse(M.markup);
   need(!/data-dest=/.test(M.markup) && !/Posterior results|Encoder diagnostics|NPE diagnostics/.test(M.markup), 'V9.3: the four "not built yet" destinations are gone');
-  need(['Diagnostics.dc.html', 'Posteriors.dc.html', 'Embeddings.dc.html'].every((h, i) => r.info.hrefs.some((q) => q.href === h && q.text === NB[i])), 'V9.3: the menu leads to the results\' three layouts, by their frames\' names');
-  need(r.info.hrefs.some((h) => h.href === 'Processing.dc.html') && r.info.hrefs.some((h) => h.href === 'Builder.dc.html') && r.info.hrefs.some((h) => h.href === 'Preprocess.dc.html'),
-    'V3: the front page leads to the Processing layout and to the model builder');
-  need(r.info.tours.has('workflows') && r.info.tours.has('dests') && r.info.tours.has('flow-states') && r.info.texts.includes('From the recording to the posterior'),
-    'V6.1: the title, the workflows and the destinations in the menu');
+  need(r.info.hrefs.map((q) => q.href).join() === 'Preprocess.dc.html', 'U6 (D-314): the workflows\' menu says no layout twice: of the links only How preprocessing works, which the Layouts menu has no place for: ' + r.info.hrefs.map((q) => q.href).join());
+  need(r.info.tours.has('workflows') && r.info.tours.has('flow-states') && r.info.texts.includes('From the recording to the posterior'),
+    'V6.1: the title and the workflows in the menu');
   need(r.v.workflows.map((w) => w.label + ' ' + w.count).join(' | ') === 'Infer from a recording 3 steps | Full pipeline, with training 6 steps | Diagnose a model 3 steps | Process a recording 1 step'
     && r.v.workflows.filter((w) => w.current === 'true').length === 1, 'V6.1: every workflow with its steps, one selected');
   const tk2 = parse(M.markup), m0 = tk2.findIndex((t) => t.attrs && t.attrs.id === 'workflows-menu'), ids = tk2.map((t) => t.attrs && (t.attrs['data-tour'] || t.attrs['data-dest']));
-  const iw = ids.indexOf('workflows', m0), idd = ids.indexOf('dests', m0); need(m0 > 0 && iw > m0 && idd > iw, 'V6.1: the workflows, then under a divider the destinations');
+  const iw = ids.indexOf('workflows', m0), idd = tk2.findIndex((t, i) => i > m0 && t.attrs && t.attrs.href === 'Preprocess.dc.html'); need(m0 > 0 && iw > m0 && idd > iw, 'V6.1: the workflows, then under a divider the page on preprocessing');
   // behaviour: as the settings menu (V1)
   const wb = { f: 0, focus() { this.f++; } }; r.v.setWfBtn(wb); const items = [0, 1].map(() => ({ focus() { document.activeElement = this; } }));
   r.v.setWfMenu({ querySelectorAll: () => items, querySelector: () => items[0] }); cv.componentDidUpdate(); const keys = [...(LISTEN.win.keydown || [])];
@@ -586,15 +583,15 @@ console.log('the flow\'s box (model):\n  ' + MODEL.join('\n  '));
   // D-242 (V16.5a): the project control first (where the workflow control stood), the workflow control immediately beside
   // "Project file" at the right, then Tutorials and the gear
   const gi = hdr.findIndex((t) => t.attrs && t.attrs.ref === '{{ setGear }}');
-  need(ctl.length === 4 && ctl[0].attrs.id === 'project-open' && ctl[1].attrs.id === 'workflows-open' && ctl[2].attrs['data-tour'] === 'pf-btn' && ctl[3].attrs['data-tour'] === 'tutorials' && gi > hdr.indexOf(ctl[3]),
-    'V1: the top bar\'s right end holds one control, the kit\'s Settings in its span: ' + ctl.map((t) => t.attrs.id || t.attrs['data-tour']).join(','));
+  need(ctl.length === 6 && ctl[5] === hdr[gi] && ctl[5].attrs.id === 'settings-open' && ctl[3].attrs.id === 'layouts-open' && ctl[3].attrs.ref === '{{ setLayBtn }}' && ctl[0].attrs.id === 'project-open' && ctl[1].attrs.id === 'workflows-open' && ctl[2].attrs['data-tour'] === 'pf-btn' && ctl[4].attrs['data-tour'] === 'tutorials',
+    'V1: the top bar\'s right end holds one control, Settings; Layouts before Tutorials: ' + ctl.map((t) => t.attrs.id || t.attrs['data-tour']).join(','));
   need(!hdr.some((t) => t.text !== undefined && /Guided|Standard|Expert|Author|Explanations|Pause motion|Motion|Palette/.test(t.text)) && !hdr.some((t) => /palettes|layers/.test(JSON.stringify(t.attrs || {}))),
     'V1: no layer switch, Explanations, motion or palette in the top bar');
   const ln = hdr.findIndex((t) => t.attrs && t.attrs.id === 'settings-layer-name'); need(ln >= 0 && /layerName/.test((hdr[ln + 1] || {}).text || '') && gi > ln, 'V1: the current layer\'s name, text only, beside the gear');
   // U3 (D-314): the kit's settings menu (kitSettingsMenu) behind the page's own pill
   const pg = mountPage(cm), item = (id) => pg.menu().querySelector('#' + id), LK = [...LISTEN.win.keydown || []].length;
-  need(r.v.layerName === 'Guided' && !pg.menu() && pg.set && pg.set.id === 'settings-open' && /\bkt-gear\b/.test(pg.set.className) && pg.set.textContent === 'Settings' && pg.set.parentNode === pg.gear, 'V1: the kit\'s Settings button; the menu is closed at first');
-  need(/\.viewer #settings-open\{[^}]*min-height:44px[^}]*border-radius:22px/.test(M.html) && !/id="settings-menu"|toggleSettings|settings-outside/.test(M.markup) && !/toggleSettings|setPalettes/.test(M.code), 'V19.1: the button is a pill of the page\'s bar; no settings menu of the page\'s own is left');
+  need(r.v.layerName === 'Guided' && !pg.menu() && pg.set.className === 'ib' && pg.set.getAttribute('aria-haspopup') === 'menu' && pg.set.getAttribute('aria-expanded') === 'false', 'V1: the page\'s pill is the kit\'s Settings button as it is; the menu is closed at first');
+  need(['settings-open', 'layouts-open'].every((id) => new RegExp('<button type="button" id="' + id + '"[^>]*class="ib" style="[^"]*min-height: 44px[^"]*border-radius: 22px').test(M.markup)) && !/#settings-open\{/.test(M.html) && !/MutationObserver|aria-expanded'\) ===/.test(M.code.slice(M.code.indexOf('class Component'))) && !/id="settings-menu"|toggleSettings|settings-outside/.test(M.markup) && !/toggleSettings|setPalettes/.test(M.code), 'V19.1: the two buttons are pills of the page\'s bar, with no CSS against the kit and no watcher; no settings menu of the page\'s own is left');
   pg.set.click(); pg.sync(); need(!!pg.menu() && cm.state.setOpen === true && pg.set.getAttribute('aria-expanded') === 'true' && pg.menu().parentNode === pg.root, 'V1: the gear opens the menu (id settings-menu), and the page knows it');
   const ids = pg.menu().querySelectorAll('.kt-seti').map((e) => e.id);
   need(ids.join() === 'settings-layer-guided,settings-layer-standard,settings-layer-expert,settings-layer-author,settings-explain,settings-motion,settings-palette-forest,settings-palette-teal,settings-palette-rose,settings-palette-olive'
@@ -621,7 +618,14 @@ console.log('the flow\'s box (model):\n  ' + MODEL.join('\n  '));
   pg.set.click(); pg.root.querySelector('.kt-back').click(); pg.sync(); need(!cm.state.setOpen && !pg.menu() && pg.doc.activeElement === pg.set, 'V1: a click outside closes it, the focus to the gear');
   pg.set.click(); pg.set.click(); pg.sync(); need(!cm.state.setOpen && !pg.menu() && pg.doc.activeElement === pg.set, 'V1: the gear closes it, the focus stays on the gear');
   cm.setState({ setOpen: true }); pg.sync(); need(!!pg.menu(), 'V1: the page\'s state opens the menu'); cm.setState({ setOpen: false }); pg.sync(); need(!pg.menu() && pg.set.getAttribute('aria-expanded') === 'false', 'V1: and closes it');
-  pg.set.click(); pg.off(); need(!pg.menu(), 'V1: the bar going away takes the open menu with it');
+  // U6 (D-314): the kit's Layouts menu on the page's own pill
+  need(!pg.layMenu() && pg.lay.getAttribute('aria-haspopup') === 'menu', 'U6: the Layouts menu closed at first'); pg.lay.click(); pg.sync();
+  need(cm.state.lmOpen === true && pg.layMenu().querySelectorAll('a').map((e) => e.textContent + '=' + e.href).join() === NAMES.layouts.map((q) => q.name + '=' + q.file).join() && !pg.layMenu().querySelector('[aria-current="true"]'), 'U6, U11: it lists names.json\'s layouts in their order, none marked: ' + pg.layMenu().textContent);
+  pg.doc.key('Escape'); pg.sync(); need(!cm.state.lmOpen && !pg.layMenu() && pg.doc.activeElement === pg.lay, 'U6: Escape closes it, the focus back on its button');
+  pg.lay.click(); pg.root.querySelector('.kt-back').click(); pg.sync(); need(!cm.state.lmOpen && !pg.layMenu(), 'U6: a click outside closes it');
+  cm.setState({ lmOpen: true }); pg.sync(); need(!!pg.layMenu(), 'U6: the page\'s state opens it (a tour)'); cm.setState({ setOpen: true }); pg.sync(); pg.sync(); need(!pg.layMenu() && !!pg.menu() && !cm.state.lmOpen, 'U6: one menu open at a time'); cm.setState({ setOpen: false }); pg.sync();
+  pg.lay.click(); pg.off(); need(!pg.layMenu(), 'U6: the bar going away takes it with it'); pg.set.click();
+  const pg2 = mountPage(cm); cm.setState({ setOpen: false }); pg2.sync(); pg2.set.click(); pg2.off(); need(!pg2.menu(), 'V1: the bar going away takes the open menu with it');
   cm.componentWillUnmount(); LISTEN.win.keydown = new Set(); INTERVALS.clear(); }
 
 // ================================================================= D-242 (V16.6): the front page's new rules
@@ -771,7 +775,7 @@ const SYNJ = JSON.parse(fs.readFileSync(TOOL + '/hpc/pipeline/projects/synth/syn
 // the configuration keys of the pipeline that runs (sci/pipeline, D-237): SCHEMA and SCHEMA_SYNTHETIC of its config.py
 const PCFG = fs.readFileSync('/home/claude/wt-pipeline/hpc/pipeline/config.py', 'utf8');
 const PKEYS = new Set([...PCFG.slice(PCFG.indexOf('SCHEMA = ('), PCFG.indexOf('_GAP_MODES =')).matchAll(/\("([a-z_.]+)", "/g)].map((m) => m[1]).concat(['synthetic.searches', 'searches', 'search.space_overrides']));
-const fmtC = (a, v) => fmtC0(a, v).replace(/^-/, '\u2212');   // U7: the kit's true minus
+const fmtC = (a, v) => fmtC0(a, v).replace(/^-/, '\u2212').replace(/^(\d+)(\d{3})$/, '$1\u2009$2');   // U7: the kit's true minus
 const fmtC0 = (a, v) => { if (a.kind === 'cat') { const l = (a.levels || []).filter((x) => x[0] === v)[0]; return l ? l[1] : String(v); }
   if (a.kind === 'int') return String(Math.round(v)); if (a.logUI) return v < 1e-3 ? v.toExponential(0).replace('e-', 'e\u2212') : String(Number(v.toPrecision(2)));
   return String(Number(Number(v).toFixed(3))); };
@@ -818,7 +822,7 @@ for (const src of ['synth', 'demo']) for (const [wf, stage, lay] of [['full', 'a
       need(gv('n0') === String(S_.n_initial_points) && gv('rounds') === String(S_.gp_rounds) && gv('per') === String(S_.trials_per_round), 'V6.5: the budget is synth.json\'s');
       need(gv('tps') === String(tps) && gv('ns') === String(ns) && gv('tall') === String(tps * ns) && gv('mem') === String(nm2) && gv('fin') === String(nm2 * ns)
         && gv('tep') === String(S_.trial.epochs) && gv('tpa') === String(S_.trial.passes) && gv('mep') === String(BF.epochs) && gv('mpa') === String(BF.passes) && gv('pat') === String(BF.patience_epochs)
-        && gv('bs') === SPACE.defaults(S_.shape_anchors).ranges.batch_size_npe.join(', ').replace(/, ([^,]*)$/, ' or $1') + ' (searched)',
+        && gv('bs') === SPACE.defaults(S_.shape_anchors).ranges.batch_size_npe.map((x) => String(x).replace(/^(\d+)(\d{3})$/, '$1\u2009$2')).join(', ').replace(/, ([^,]*)$/, ' or $1') + ' (searched)',
         'V6.5: the computed numbers equal the formulas recomputed from synth.json: ' + ['tps', 'ns', 'tall', 'mem', 'fin', 'tep', 'mep', 'pat', 'bs'].map((k) => k + '=' + gv(k)).join(' '));
       if (hi) need(gv('gpseed') === String(S_.gp_seed) && gv('trseed') === String(S_.train_seed) && gv('noise') === (S_.gp_noise_sigma == null ? 'not set' : String(S_.gp_noise_sigma))
         && gv('conc') === String(S_.max_concurrent_trials) && gv('totw') === String(S_.max_total_walltime_h) && gv('ap') === String(S_.shape_anchors.p), 'V6.5: the GP\'s other keys; an empty one reads not set');
@@ -975,16 +979,25 @@ print(json.dumps(out))
       const f = explainFor(XR, id, L); need(f.found, 'F: ' + id + ' found in the texts'); });
     need(TEXTS.params[id] ? JSON.stringify(XR.params[id]) === JSON.stringify(TEXTS.params[id]) : XR.params[id] === undefined || XR.params[id].guided.startsWith('STUB'), 'F: ' + id + ' from texts/explain.json where it has it'); });
   // every id has a rendered "i" whose handler opens it in the inspector, at every layer
-  const OPENED = new Set();
+  const OPENED = new Set(), DEEP = new Set(), kitPlainMarks = (t) => /[_^]\{[^{}]*[_^]\{/.test(t);
   const visit = [{ wf: 'full', stage: 'sim' }, { wf: 'infer', stage: 'proc' }, { wf: 'full', stage: 'run', route: 'local' }, { wf: 'full', stage: 'run', route: 'cluster' },
     { wf: 'full', stage: 'run', route: 'cluster', src: 'demo' }, { wf: 'infer', stage: 'proc', cfg: true },
     { wf: 'infer', stage: 'results' }, { wf: 'infer', stage: 'summary' },
     { wf: 'prepro', stage: 'proc' }, { wf: 'full', stage: 'arch', pf: true }, { wf: 'full', stage: 'arch' }, { wf: 'diag', stage: 'arch' }];
-  for (const L of LAYERS) for (const st of visit) { c.setState(Object.assign({ src: 'synth', layer: L, ex: null, route: null, cl: null, cfg: false, pf: false, loaded: null }, st)); const rr = R(c, 'F ' + JSON.stringify(st));
+  for (const L of LAYERS) for (const st of visit) { c.setState(Object.assign({ src: 'synth', layer: L, ex: null, route: null, cl: null, cfg: false, pf: false, loaded: null }, st)); const rr = R(c, 'F ' + JSON.stringify(st)), pg = mountPage(c);
     rr.info.events.forEach((e) => { const id = Object.keys(c._exF || {}).filter((k) => c._exF[k] === e.fn)[0]; if (!id) return;
-      e.fn(); const r2 = R(c, 'F open ' + id + ' ' + L); OPENED.add(id + '/' + L);
-      need(r2.v.exOn && r2.info.tours.has('explain-panel') && r2.v.exSecs.length === explainFor(XR, id, L).sections.length && r2.v.exName === explainFor(XR, id, L).name, 'F: ' + id + ' shown at ' + L);
-      c.setState({ ex: null, cfg: !!st.cfg, pf: !!st.pf }); }); }
+      e.fn({ currentTarget: pg.tgt }); R(c, 'F open ' + id + ' ' + L); pg.sync(); OPENED.add(id + '/' + L); const X = explainFor(XR, id, L), P = pg.ex(), tx = (q) => P.querySelectorAll(q).map((y) => y.textContent);
+      need(!!P && P.querySelector('.kt-popt').textContent === kitPlain(X.name) && P.querySelector('.kt-popk').textContent === 'explanation' && tx('.kt-dl').join('|') === X.sections.map((q) => q.label).join('|')
+        && tx('.kt-dp').join('|') === X.sections.map((q) => kitPlain(q.text)).join('|') && P.getAttribute('aria-label') === kitPlain(X.name), 'F: ' + id + ' shown at ' + L + ' in the kit\'s popover');
+      X.sections.concat([{ text: X.name }]).forEach((q) => { need(!nested(q.text), 'B6: no mark three deep: ' + id + ' ' + L); const want = (kitPlainMarks(q.text)); if (want) DEEP.add(id); });
+      c.setState({ ex: null, cfg: !!st.cfg, pf: !!st.pf }); pg.sync(); need(!pg.ex(), 'F: and closed with the state'); }); pg.off(); }
+  // B6: the explanations with a mark in a mark are drawn with it (a sub or sup inside a sub or sup)
+  { const pg = mountPage(c); let deep = 0; for (const id of DEEP) { c.setState({ wf: 'full', stage: 'run', route: 'cluster', layer: 'expert', ex: id }); pg.sync(); const n2 = pg.ex().querySelectorAll('sub sub, sub sup, sup sub, sup sup').length; deep += n2; need(n2 > 0, 'B6: ' + id + ' drawn with its nested marks (' + n2 + ')'); }
+    console.log('explanations with a mark in a mark: ' + [...DEEP].join(', ') + ' (' + deep + ' marks at Expert)');
+    // what closes the popover clears the state; the layer follows while it is open
+    c.setState({ ex: 'max_cores', layer: 'guided' }); pg.sync(); const g0 = pg.ex().querySelectorAll('.kt-dl').length; c.setState({ layer: 'expert' }); pg.sync(); need(pg.ex().querySelectorAll('.kt-dl').length > g0, 'F: an open explanation follows the layer');
+    pg.doc.key('Escape'); need(c.state.ex === null && !pg.ex(), 'F: Escape closes it and clears the state'); c.setState({ ex: 'max_cores' }); pg.sync(); pg.ex().querySelector('[data-tour="pop-close"]').click(); need(c.state.ex === null && !pg.ex(), 'F: its button too');
+    c.setState({ ex: null, layer: 'guided', route: null }); pg.off(); }
   // D-238 (V9.4): the inference's own settings left the front page for the Posteriors layout: the coordinates and the batch rows
   // are shown nowhere here any more (the draws, the seed and the span stay in the Summary)
   // D-242 (V16.4): the Summary's old illustrative table, which showed the span, the draws and the seed, is replaced by the
@@ -992,8 +1005,14 @@ print(json.dumps(out))
   const MOVED = ['display_coordinates', 'sample_batch_rows', 'n_post_draws', 'recording_span', 'sample_seed'];
   EXIDS.filter((id) => MOVED.indexOf(id) < 0).forEach((id) => LAYERS.forEach((L) => need(OPENED.has(id + '/' + L), 'F: an i opens ' + id + ' at ' + L)));
   MOVED.forEach((id) => need(![...OPENED].some((x) => x.startsWith(id + '/')), 'V9.4: ' + id + ' is no longer on the front page'));
+  // B6 in the architecture window: the two expert formulas with a mark in a mark, and no text there three deep
+  { let two = 0, n3 = 0; c.setState({ wf: 'full', stage: 'arch', src: 'synth', route: null, ex: null });
+    for (const L of LAYERS) { c.setState({ layer: L }); c.renderVals().rangeRows.forEach((q) => { c.setState({ archEx: q.id }); const X = explainFor(XR, q.id, L); X.sections.forEach((y) => { if (nested(y.text)) n3++; });
+      c.renderVals().archSecs.forEach((y) => { const t = y.segs.map((g) => g.t).join(''); if (/w0 mkj/.test(t) && y.segs.some((g) => g.sup && g.kids.some((z) => z.sub && z.t === 'j')) || /ℝ/.test(t) && y.segs.some((g) => g.sup && g.kids.filter((z) => z.sub).length === 2)) two |= /w0 mkj/.test(t) ? 1 : 2; }); }); }
+    need(two === 3 && n3 === 0, 'B6: w_{0} m^{k_{j}} and the exponent n_{ops} \u03a3_{s} w_{s} keep their inner marks at Expert (' + two + '); three deep: ' + n3); c.setState({ archEx: null, layer: 'guided' }); }
   // sub- and superscripts rendered as segments
-  const sg = c._segs('h_{psi}(x) and m^{k}'); need(sg.length === 4 && sg[1].sub && sg[3].sup, 'F: _{sub} and ^{sup} as segments'); }
+  const sg = c._segs('h_{psi}(x) and m^{k}'); need(sg.length === 4 && sg[1].sub && sg[3].sup, 'F: _{sub} and ^{sup} as segments');
+  const s2 = c._segs('m^{k_{j}}'); need(s2[1].sup && !s2[1].h && s2[1].kids.map((q) => q.t).join() === 'k,j' && s2[1].kids[1].sub && /<sup>\{\{ sg\.h \}\}<sc-for list="\{\{ sg\.kids \}\}"/.test(M.markup), 'B6: a mark in a mark keeps its own segments, and the page\'s markup writes them'); }
 
 // ================================================================= G: one recording at a time; the Processing step
 c.setState({ src: 'synth', wf: 'infer', stage: 'proc', recSel: 0, layer: 'guided', loaded: null });
@@ -1071,8 +1090,8 @@ need(!/class="tring"|class="coach"|tcNext|ringD/.test(M.markup) && !/_cardSpot|_
 // coverage of the panels, tabs and control groups
 need(!JSON.stringify(TOURS).match(/go_search|at_search|go_train|at_train|Optimisation|setup_model|setup_infer|setup_post|setup_raster/) && !/Optimisation/.test(PAGE.split('## Tour 1')[1] || ''), 'V6.4: the search step is gone from the tours and the page');
 const MUST = ['header-source', 'workflows-open', 'arch-gp', 'arch-training', 'tutorials', 'tour-list', 'settings-open', 'settings-menu', 'settings-layer-standard', 'settings-explain', 'settings-motion', 'settings-palette-teal',
-  'menu-data', 'pf-btn', 'pf-panel', 'pf-where', 'pf-tree', 'pf-close', 'flow', 'flow-home', 'flow-states', 'workflows', 'dests', 'step-nav', 'step-next', 'step-settings',
-  'cfg-sheet', 'cfg-close', 'explain-panel', 'explain-close', 'proc', 'proc-recs', 'proc-link', 'prep-link', 'src-recs', 'same-recs', 'src-sims', 'same-sims', 'file-model',
+  'menu-data', 'pf-btn', 'pf-panel', 'pf-where', 'pf-tree', 'pf-close', 'flow', 'flow-home', 'flow-states', 'workflows', 'layouts-open', 'layouts-menu', 'step-nav', 'step-next', 'step-settings',
+  'cfg-sheet', 'cfg-close', 'explain-panel', 'pop-close', 'proc', 'proc-recs', 'proc-link', 'prep-link', 'src-recs', 'same-recs', 'src-sims', 'same-sims', 'file-model',
   'project-open', 'project-menu', 'pj-new', 'project-new', 'pn-name', 'pn-path', 'pn-will', 'pn-optional', 'pn-create', 'pj-open', 'project-openexisting', 'po-dirs', 'po-offer',
   'pj-close', 'no-project', 'np-recent', 'sum-batches', 'sum-show', 'sum-contents', 'save', 'set-editor', 'set-dest', 'set-tree', 'step-results', 'step-proc', 'job',
   'arch', 'arch-drawing', 'arch-hp', 'arch-ranges', 'arch-info', 'arch-crumbs', 'arch-tune', 'arch-builder', 'route', 'route-choice', 'route-local', 'route-cluster',
@@ -1083,7 +1102,7 @@ need(missing.length === 0, 'A: the tours cover every panel, tab and control grou
 const UNREACHED = ['lay-steps', 'lay-palette', 'lay-placed', 'lay-reset', 'lay-done'];   // D-280: the layouts editor, no longer opened from the settings (kept, unreachable)
 const staticNotVisited = [...ALLTARGETS].filter((t) => !VISITED.has(t) && !MUST.includes(t) && !UNREACHED.includes(t));
 need(staticNotVisited.length === 0, 'A: every static data-tour is listed and visited; not visited: ' + JSON.stringify(staticNotVisited));
-const KITT = new Set(['settings-open', 'settings-menu', 'settings-layer-standard', 'settings-explain', 'settings-motion', 'settings-palette-teal']);   // built by the kit's settings menu, found there above (mountPage)
+const KITT = new Set(['layouts-menu', 'explain-panel', 'pop-close', 'settings-open', 'settings-menu', 'settings-layer-standard', 'settings-explain', 'settings-motion', 'settings-palette-teal']);   // built by the kit's menus and popover, found there above (mountPage)
 MUST.forEach((t) => need(ALLTARGETS.has(t) || ALLT.has(t) || KITT.has(t), 'A: the target ' + t + ' exists in the markup'));
 // the written page: one section per tour, one numbered step per step, the titles
 { const secs = PAGE.split(/^## Tour \d+: /m).slice(1); need(secs.length === T.tours.length, 'A: the page has ' + secs.length + ' tours of ' + T.tours.length);
@@ -1111,10 +1130,9 @@ c.setState({ src: 'synth', stage: 'flow', wf: 'infer' }); need(c.renderVals().sr
 // ================================================================= the independent check's items: marks, the empty panel, dropout, the wheel
 need(MARKS.size === 0, 'F: no rendered text or aria-label shows a raw mark _{..} / ^{..}: ' + JSON.stringify([...MARKS].slice(0, 4)));
 { const cc = new M.Component({}); cc.setState({ entered: true, src: 'synth', layer: 'standard', ex: 'electrodes_per_subset' }); let v = cc.renderVals();
-  need(v.exNamePlain === 'Electrodes per subregion n e' && v.exNameSegs.some((q) => q.sub && q.t === 'e') && !v.exNameSegs.some((q) => /[_{}]/.test(q.t)), 'F: the explanation heading renders its marks as segments (' + JSON.stringify(v.exNameSegs) + '), its aria-label plain: ' + v.exNamePlain);
+  { const pg = mountPage(cc); pg.sync(); const T1 = pg.ex().querySelector('.kt-popt'); need(T1.textContent === 'Electrodes per subregion ne' && T1.querySelector('sub').textContent === 'e' && pg.ex().getAttribute('aria-label') === T1.textContent, 'F: the explanation\'s title sets its subscript (' + T1.textContent + ')'); pg.off(); }
   need(cc._plain('log_{10} λ_{dsn}') === 'log 10 λ dsn' && cc._plain('1 − β_{1}') === '1 − β 1' && cc._plain('q_{omega_{m}}') === 'q omega_m' && cc._plain('(x)_{i}') === '(x)i', 'F: the plain form of marks: ' + cc._plain('log_{10} λ_{dsn}') + ' | ' + cc._plain('q_{omega_{m}}'));
-  cc.setState({ ex: null }); v = cc.renderVals(); const ti = render(TOK, v).texts.join(' | ');
-  need(v.exSecs.length === 0 && v.exName === '' && !/No explanation is written/.test(ti), 'F: with nothing selected the closed explanation panel holds nothing');
+  { cc.setState({ ex: null }); const pg = mountPage(cc); pg.sync(); need(!pg.ex(), 'F: with nothing selected there is no explanation panel'); pg.off(); }
   cc.setState({ wf: 'full', stage: 'arch' }); v = cc.renderVals(); const dr = v.hpRows.find((q) => q.id === 'dropout');
   need(dr && dr.value === '0.1', 'C: the illustrative model\'s dropout is 0.1, as the model builder\'s default (' + (dr && dr.value) + ')'); }
 // the mouse wheel (D-211)
@@ -1188,22 +1206,26 @@ need(VIOL.size === 0, 'B: no code identifier, project name or decision ID in vis
   const k0 = new M.Component({}); k0.setState({ entered: true }); need(/<div class="viewer \{\{ palClass \}\} kt-tokens" ref="\{\{ setRoot \}\}" data-kit="\{\{ kitCommit \}\}"/.test(M.markup) && k0.renderVals().kitCommit === head, 'U2: the root carries the kit\'s tokens and data-kit, the kit folder\'s commit (' + k0.renderVals().kitCommit + ' vs ' + head + ')');
   const kc = (re) => (M.markup.match(re) || []).length;
   need(/<header style="[^"]*padding: 8px 40px/.test(M.markup) && kc(/min-height: 44px;[^"]*border-radius: 22px/g) >= 15 && kc(/class="kt-(btn|chip|seg|dim|top|text|card)\b/g) === 0, 'V19.1: the bar, the pills, the fields and the cards are the page\'s own');
-  need(kc(/class="kt-ib"/g) >= 12 && kc(/class="kt-ib kt-exi"/g) === 3 && kc(/class="kt-exbox"/g) === 3 && !/font-style: italic[^"]*">i</.test(M.markup), 'U8: every "i" is the kit\'s drawing (' + kc(/class="kt-ib"/g) + ' + 3)');
+  need(kc(/class="kt-ib"/g) >= 12 && kc(/ref="\{\{ info(Sum|Exp|Pj)\.mount \}\}"/g) === 3 && kc(/class="kt-ex/g) === 0 && !/font-style: italic[^"]*">i</.test(M.markup), 'U8: every "i" is the kit\'s drawing (' + kc(/class="kt-ib"/g) + ' + 3 kitInfoButton)');
+  { const doc = fakeDom(1440, 900), h = doc.createElement('span'), rt = doc.createElement('div'); rt.className = 'kt-tokens'; doc.body.appendChild(rt); rt.appendChild(h); k0.setState({ xp: true }); k0.renderVals().infoExp.mount(h); const b = h.childNodes[0]; b.click();
+    need(b.className === 'kt-ib kt-exi' && b.id === 'info-export' && /^An export set is/.test(rt.querySelector('.kt-pop .kt-dp').textContent) && rt.querySelector('.kt-popt').textContent === 'Export sets', 'U13: the small "i" is kitInfoButton, its text in the kit\'s popover'); k0.setState({ xp: false }); }
   const INFO = /<path d="([^"]+)"/.exec(M.markup.slice(M.markup.indexOf('id="states-info"')))[1], KP = new Function(M.code.slice(0, M.code.indexOf('const TOURS =')) + '\nreturn KIT_PART_ICONS;')();
   need(INFO === KP.info, 'U12: the "i" is the kit\'s information icon');
-  need(kc(/class="kt-pop"/g) === 3 && ['tour-list', 'explain-panel'].every((t) => new RegExp('class="kt-pop" data-tour="' + t).test(M.markup)) && /id="states-info-panel"[^>]*class="kt-pop"/.test(M.markup), 'the information, the tutorials\' list and the marks\' panel in the kit\'s floating box');
+  need(kc(/class="kt-pop"/g) === 2 && ['tour-list'].every((t) => new RegExp('class="kt-pop" data-tour="' + t).test(M.markup)) && /id="states-info-panel"[^>]*class="kt-pop"/.test(M.markup), 'the tutorials\' list and the marks\' panel in the kit\'s floating box');
   // ruling 1 of 2026-12-12: a status mark beside a name is kitStatusIcon -- the results cards, the sources' rows, the project file's parts
   need(kc(/ref="\{\{ (rc|r|pp)\.setMark \}\}"/g) >= 5 && !/stFill|pp\.mark/.test(M.markup), 'U9: the status marks beside names are the kit\'s');
   { const doc = fakeDom(1440, 900), e = doc.createElement('span'), v = k0.renderVals(), lab = (f) => { f(e); return e.childNodes.length === 1 && e.childNodes[0].getAttribute('aria-label'); };
     const a = v.srcRecs.rows.map((q) => lab(q.setMark)), p = v.pfParts.map((q) => lab(q.setMark)), rc = v.resCards.map((q) => lab(q.setMark));
-    need(a.every((x) => x === 'Done: listed' || x === 'Not run: not listed yet') && p.every((x) => /^(Done: set|Not run: (open|not needed))$/.test(x)) && rc.every((x) => /^(Done|Flagged|Blocked|Not run)\b/.test(x)), 'U9: their names are names.json\'s: ' + [...new Set(a.concat(p, rc))].join(' | ')); }
-  // U6, U11: the layouts named and ordered by names.json
-  const di = M.markup.indexOf('data-tour="dests"'), dl = [...M.markup.slice(di, M.markup.indexOf('</div>', di)).matchAll(/<a href="([^"]+)"[^>]*>([^<]+)<\/a>/g)].map((m) => m[2] + '=' + m[1]);
-  need(dl.join() === NAMES.layouts.map((q) => q.name + '=' + q.file).concat(['How preprocessing works=Preprocess.dc.html']).join(), 'U6: the layouts in the kit\'s order with their names: ' + dl.join());
+    need(a.every((x) => x === NAMES.row_states.listed || x === NAMES.row_states.notlisted) && p.every((x) => x === NAMES.row_states.listed || x === NAMES.row_states.notlisted || x === NAMES.row_states.notlisted + ': not needed') && rc.every((x) => /^(Done|Flagged|Blocked|Not run)\b/.test(x)), 'U9: their names are names.json\'s: ' + [...new Set(a.concat(p, rc))].join(' | ')); }
   // U13: the kit's focus ring, the same declarations as kit.css, weaker than a kit part's own focus style
   const ring = /\.kt-chip:focus-visible\{([^}]*)\}/.exec(fs.readFileSync(PROTO + '/shared/kit/kit.css', 'utf8'))[1]; need(M.html.indexOf(':where(.viewer) :where(button,a,input,pre,[tabindex]):focus-visible{' + ring + '}') > 0 && !/outline: none/.test(M.markup), 'U13: the kit\'s focus ring on the page\'s own controls (' + ring + ')');
   // U7: the formatter
-  need(/const KFMT = kitDraw\(\);/.test(M.code) && M.code.indexOf(fs.readFileSync(PROTO + '/shared/kit/kit_draw.js', 'utf8').split('\nif (typeof module')[0].trim().slice(0, 4000)) > 0, 'U7: the kit\'s formatter (kit_draw.js) inlined unchanged'); }
+  need(/const KFMT = kitFormat\(\);/.test(M.code) && !/function kitDraw\(/.test(M.code) && /const nfmt = \(x\) => KFMT\.fmtx\.num/.test(M.code), 'U7: the kit\'s formatter from parts_js, kit_draw.js no longer inlined');
+  // counts: the kit's thin space between thousands, no comma left in any text of the page or of the tours
+  { const k = new M.Component({}); const seen = new Set(); let comma = null; const look = (t) => { if (/\d,\d{3}\b/.test(t)) comma = comma || t; (t.match(/\d{1,3}(?:\u2009\d{3})+/g) || []).forEach((q) => seen.add(q)); };
+    for (const src of ['synth', 'demo']) for (const [wf, stage] of [['full', 'sim'], ['full', 'arch'], ['infer', 'proc'], ['full', 'run'], ['infer', 'summary']]) { k.setState({ entered: true, src, wf, stage, layer: 'author', xp: true }); const v = k.renderVals(); render(TOK, v).texts.forEach((t) => { if (t !== v.clJson.trim()) look(t); }); }
+    k._kitTours().tours.forEach((t) => t.steps.forEach((s) => LAYERS.forEach((L) => look(s.text[L])))); need(!comma && seen.size >= 3, 'U7: thousands with the kit\'s thin space: ' + [...seen].join(' | ') + (comma ? '; a comma: ' + comma : '')); }
+}
 // D-280: the settings menu has no Front page section in either look (no opening logo again, no variants, no layouts editor)
 need(!/Front page|menu-logo|menu-layouts|settings-opening|Play the opening logo again|Edit the layouts of the steps/.test(M.markup)
   && !/title: 'Front page'|Play the opening logo again|Edit the layouts of the steps|Opening: Paler/.test(M.code), 'D-280: the settings\' Front page section and its three items are removed');

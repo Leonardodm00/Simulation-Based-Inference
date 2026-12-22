@@ -313,12 +313,6 @@ def kit_icon(name):
     return kit_build_mod().ICONS[name]
 
 
-def kit_draw_js():
-    """The kit's formatter (U7: kitDraw().fmtx) lives in kit_draw.js, which kit_build.parts_js() does not carry: the file, unchanged."""
-    kb = kit_build_mod()
-    return kb.strip_module(kb.read(os.path.join(PROTO, "shared", "kit", "kit_draw.js")))
-
-
 def kit_focus_ring():
     """U13: the kit's focus ring, its declarations read from kit.css, for the page's own controls. No specificity of the page's
     own (:where), so that a kit part's own focus style stands."""
@@ -915,11 +909,11 @@ def logo_board(pal):
 
 JS = r'''
 // the kit's parts used outside a kit layout (kit_build.parts_js(): the palettes, names.json, the spinner, the tours'
-// runtime, kit_parts.js and kit_stepper.js) and its formatter (kit_draw.js), inlined unchanged
+// runtime, kit_parts.js and kit_stepper.js), inlined unchanged
 /*KITPARTS*/
 /*EXPLAIN_RT*/
 const TOURS = /*TOURS*/;
-const KFMT = kitDraw();   // U7: the kit's one formatter (KFMT.fmtx; KFMT.fmt for a value below 0.001)
+const KFMT = kitFormat();   // U7: the kit's one formatter (KFMT.fmtx; KFMT.fmt for a value below 0.001)
 const XDB = /*EXPLAIN_DB*/;
 const EXIDS = __EXIDS__;
 const NAMES = __NAMES__;
@@ -956,14 +950,20 @@ this._member = __MEMBER__;
 this._T = __T__;
 }
 __TOUR_METHODS__
-_ex(id) { this._exF = this._exF || {}; if (!this._exF[id]) { const f = () => this.setState({ ex: id, tourList: false, setOpen: false, pf: false }); f.exId = id; this._exF[id] = f; } return this._exF[id]; }
+_ex(id) { this._exF = this._exF || {}; if (!this._exF[id]) { const f = (ev) => { this._exAt = (ev && ev.currentTarget) || null; this.setState({ ex: id, tourList: false, setOpen: false, lmOpen: false }); }; f.exId = id; this._exF[id] = f; } return this._exF[id]; }
+// U8: the explanation of an "i" in the kit's own popover (kitPopover), at the button; the state `ex` opens and closes it (a tour
+// too), and what closes it (Escape, a click outside, its button) clears `ex`
+_exSync() { const s = this.state || {}, id = s.ex || null, L = s.layer || this.props.layer || 'guided', P = this._exPop;
+  if (P && P.id !== id) { this._exPop = null; P.pop.close(); }
+  if (!id || !this._root) return;
+  if (this._exPop) { if (this._exPop.layer !== L) { this._exPop.layer = L; this._exFill(this._exPop.pop.body, id, L); } return; }
+  const at = (this._exAt && this._exAt.isConnected !== false && this._exAt) || this._root.querySelector('[data-ex="' + id + '"]') || this._setBtn; this._exAt = null; if (!at) return;
+  const me = this._exPop = { id, layer: L }; me.pop = kitPopover(at, { title: explainFor(XDB, id, L).name, kind: 'explanation', width: 380, tour: 'explain-panel', fill: (b) => this._exFill(b, id, L),
+    onClose: () => { if (this._exPop === me) { this._exPop = null; this.setState({ ex: null }); } } }); }
+_exFill(b, id, L) { const X = explainFor(XDB, id, L), add = (cls, t) => b.appendChild(kitRich(kitEl(kitDoc(b), 'p', cls), t)); b.innerHTML = '';
+  if (X.unit) add('kt-note', 'unit: ' + X.unit); add('kt-note', L.charAt(0).toUpperCase() + L.slice(1) + ' level of detail'); X.sections.forEach((q) => { add('kt-dl', q.label); add('kt-dp', q.text); }); }
 _exAll() { if (!this._exM) { this._exM = {}; Object.keys(EXIDS).forEach((g) => (EXIDS[g] || []).forEach((id) => { this._exM[id] = this._ex(id); })); } return this._exM; }
-_segs(text) {                // "h_{psi}" and "m^{k}" -> segments with sub / sup flags (the builder's pattern)
-  const out = [], re = /([_^])\{([^}]*)\}/g; let last = 0, m; text = String(text); for (var _k = 0; _k < 4; _k++) { var _f = text.replace(/([_^]\{[^{}]*)([_^])\{([^{}]*)\}/g, '$1$2$3'); if (_f === text) break; text = _f; }   // a mark inside a mark is flattened: q_{omega_{m}} -> q_{omega_m}
-  while ((m = re.exec(text)) !== null) { if (m.index > last) out.push({ t: text.slice(last, m.index), pl: true, sub: false, sup: false });
-    out.push({ t: m[2], pl: false, sub: m[1] === '_', sup: m[1] === '^' }); last = re.lastIndex; }
-  if (last < text.length) out.push({ t: text.slice(last), pl: true, sub: false, sup: false });
-  return out; }
+_segs(text) { return kitSegs(text); }   // the kit's segments: a mark may hold marks, one level (the markup: kit_build.seg)
 // a plain form of a text with marks, for aria-labels: each _{x} or ^{x} becomes x, after a space when it follows a letter
 // or a digit and starts with one ("n_{e}" -> "n e", "log_{10} λ_{dsn}" -> "log 10 λ dsn", "1 − β_{1}" -> "1 − β 1")
 _plain(text) { text = String(text == null ? '' : text); for (let k = 0; k < 4; k++) { const f = text.replace(/([_^]\{[^{}]*)([_^])\{([^{}]*)\}/g, '$1$2$3'); if (f === text) break; text = f; }
@@ -1014,7 +1014,7 @@ if (ev.shiftKey || Math.abs(dx) > Math.abs(dy)) { const d = Math.abs(dx) > Math.
 const tp = v0 + fx * w, w2 = cl(w * Math.pow(1.25, dy / 100), Math.min(1, T), T), n0 = cl(tp - fx * w2, 0, T - w2);
 this.setState({ v0: n0, v1: n0 + w2 }); }
 componentWillUnmount() { this._wheelOff(); if (this._timer) clearInterval(this._timer); if (this._run) clearInterval(this._run); if (this._rsT) clearInterval(this._rsT);
-  this._tourStop(); this._icoStop(); this._bgOff(); if (this._setObs) { this._setObs.disconnect(); this._setObs = null; }
+  this._tourStop(); this._icoStop(); this._bgOff();
   if (this._onSetKey && typeof window !== 'undefined' && window.removeEventListener) window.removeEventListener('keydown', this._onSetKey); this._onSetKey = null; }
 // D-242 (V16.2): the step icons' animations, by the Web Animations API on the icon's own parts (each part traced through
 // its stroke, pathLength 1, or faded in), between its two fractions of the step's duration; with no fill after the end, so
@@ -1043,24 +1043,26 @@ _introQ(k) { const st = this.state || {}; if (this._introDone || !st.entered) re
   this._introSeen = this._introSeen || {}; if (this._introSeen[k]) return; this._introSeen[k] = true;
   this._icoPlay(k, 250 + 220 * i);
   if (ks.every((x) => this._introSeen[x])) this._introDone = true; }
-// the settings menu (D-232, V1; U3, D-314): the kit's (kitSettingsMenu), built once into the bar's span. Its open state is
-// the page's `setOpen` in both directions: the button's aria-expanded, which the kit keeps, is watched (the kit has no
-// callback for it), and a change of `setOpen` made elsewhere (a tour, another panel) opens or closes the menu. Keys, focus
-// and closing are the kit's; a choice goes through _setPick
-_gearFn() { if (!this._gearF) this._gearF = (el) => { if (el && el === this._gearHost) return; this._gearHost = el || null;
-  if (this._setObs) { this._setObs.disconnect(); this._setObs = null; } if (this._setBtn && this._setIsOpen()) this._setBtn.kitClose(); this._setBtn = null; if (!el) return;
-  const v = this._setValue(); this._setShown = JSON.stringify(v); el.innerHTML = ''; this._setBtn = kitSettingsMenu(el, { value: v, onChange: (k, x) => this._setPick(k, x) }); el.appendChild(this._setBtn);
-  if (typeof MutationObserver !== 'undefined') { this._setObs = new MutationObserver(() => { const on = this._setIsOpen(); if (on === !!(this.state || {}).setOpen) return;
-      this.setState(on ? { setOpen: true, wfOpen: false, siOpen: false, pjOpen: false, tourList: false, pf: false, ex: null } : { setOpen: false }); });
-    this._setObs.observe(this._setBtn, { attributes: true, attributeFilter: ['aria-expanded'] }); }
+// the settings menu (D-232, V1; U3, D-314): the kit's (kitSettingsMenu) on the bar's own pill. Its open state is the page's
+// `setOpen` in both directions: the kit tells when it opened and closed, and a change of `setOpen` made elsewhere (a tour, another
+// panel) opens or closes it. Keys, focus and closing are the kit's; a choice goes through _setPick
+_gearFn() { if (!this._gearF) this._gearF = (el) => { if (el && el === this._setBtn) return; if (this._setBtn && this._setOn) this._setBtn.kitClose(); this._setBtn = el || null; this._setOn = false; if (!el) return;
+  const v = this._setValue(); this._setShown = JSON.stringify(v);
+  kitSettingsMenu(el, { button: el, value: v, onChange: (k, x) => this._setPick(k, x),
+    onOpen: () => { this._setOn = true; if (!(this.state || {}).setOpen) this.setState({ setOpen: true, lmOpen: false, wfOpen: false, siOpen: false, pjOpen: false, tourList: false, pf: false, ex: null }); },
+    onClose: () => { this._setOn = false; if ((this.state || {}).setOpen) this.setState({ setOpen: false }); } });
   this._setSync(); }; return this._gearF; }
-_setIsOpen() { return !!this._setBtn && this._setBtn.getAttribute('aria-expanded') === 'true'; }
+// the Layouts menu (U6, D-314): the kit's (kitLayoutsMenu) on the bar's own pill, its open state the page's `lmOpen` in the same way
+_layBtnFn() { if (!this._layBtnF) this._layBtnF = (el) => { if (el && el === this._layBtn) return; if (this._layM) this._layM.close(false); this._layBtn = el || null; this._layM = null; if (!el) return;
+  this._layM = kitLayoutsMenu(el, { current: '', onOpen: () => { if (!(this.state || {}).lmOpen) this.setState({ lmOpen: true, setOpen: false, wfOpen: false, siOpen: false, pjOpen: false, tourList: false, pf: false, ex: null }); },
+    onClose: () => { if ((this.state || {}).lmOpen) this.setState({ lmOpen: false }); } }); this._laySync(); }; return this._layBtnF; }
+_laySync() { const m = this._layM, s = this.state || {}; if (!m) return; const want = !!s.lmOpen && !s.setOpen && !s.wfOpen; if (want && !m.isOpen()) m.open(); else if (!want && m.isOpen()) m.close(false); }
 _setValue() { const s = this.state || {}; return { layer: s.layer || this.props.layer || 'guided', explain: s.xp === true, motion: s.motion !== false, palette: this._palNow || s.pal || this.props.palette || 'forest' }; }
 _setPick(k, v) { this._setShown = JSON.stringify(Object.assign(this._setValue(), { [k]: v }));
   if (k === 'layer') this.setState({ layer: v, lay: {} }); else if (k === 'explain') this.setState({ xp: !!v, siOpen: false }); else if (k === 'motion') this._setMotion(!!v); else if (k === 'palette') this.setState({ pal: v }); }
 _setMotion(on) { if (on) { this.setState({ motion: true }); return; } this._icoStop(); if (this._timer) { clearInterval(this._timer); this._timer = null; } this.setState({ motion: false, playing: false }); }
 _setSync() { const b = this._setBtn; if (!b) return; const v = this._setValue(), k = JSON.stringify(v); if (k !== this._setShown) { this._setShown = k; b.kitSet(v); }
-  const s = this.state || {}, want = !!s.setOpen && !s.wfOpen, is = this._setIsOpen(); if (want && !is) b.click(); else if (!want && is) b.kitClose(); }
+  const s = this.state || {}, want = !!s.setOpen && !s.wfOpen, is = this._setOn; if (want && !is) b.click(); else if (!want && is) b.kitClose(); }
 // the two drop-down menus of the top bar share this behaviour (V1; D-236 V6.1 for the workflows' menu): while one is open,
 // Escape closes it (the focus back on its control) and the arrow keys move between its items; on opening, the focus goes
 // to its checked item
@@ -1216,7 +1218,7 @@ const syn = s.src === 'synth', SY = SYNTH, arm = (k) => NAMES.arms[k] || k;   //
 const DEMO_RECS = EXAMPLE.recordingsOfFirst;
 const recNames = syn ? SY.cohorts.map((q) => 'cohort ' + q.name + ' (' + q.gap + ')') : DEMO_RECS;
 const recSel = Math.min(s.recSel || 0, recNames.length - 1), coh = SY.cohorts[syn ? recSel : 0];
-const nfmt = (x) => String(x).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+const nfmt = (x) => KFMT.fmtx.num(Number(x), 0, true);   // a count, with the kit's thin space between its thousands
 const SRC = syn ? {
   label: SY.label, model: arm(SY.model.arm) + ' ensemble of ' + SY.members + ' networks, searched with cohort ' + SY.model.cohort,
   rec: 'cohort ' + coh.name + ' (' + coh.gap + '): ' + coh.wells + ' wells, ' + coh.windows + ' windows',
@@ -1397,7 +1399,7 @@ const srcView = (k) => { const a = sList(s, k), ren = s.ren && s.ren.k === k ? s
   const pick = SRC_PICK[sBase(k)];
   return { k, key: SRCK[sBase(k)], keyTour: 'key-' + k, exFn: k === 'recs' ? this._ex('data_folder_recordings') : k === 'sims' ? this._ex('data_folder_simulations') : null, tour: 'src-' + k, n: a.length, count: a.length + (a.length === 1 ? ' source' : ' sources'), empty: !a.length,
     rows: a.map((q, i) => { const known = !!FOUND[q.path];
-      return { i, label: q.label, path: q.path, found: foundOf(q.path), known, setMark: this._stMark('src-' + k + '-' + i, known ? 'done' : 'todo', known ? 'listed' : 'not listed yet'),
+      return { i, label: q.label, path: q.path, found: foundOf(q.path), known, setMark: this._stMark('src-' + k + '-' + i, known ? 'listed' : 'notlisted'),
         labelV: ren && ren.i === i ? ren.v : q.label, tour: 'src-' + k + '-' + i, err: err && err.i === i ? err.msg : '', errOn: !!(err && err.i === i),
         aria: 'Label of the source ' + (i + 1) + ', ' + q.path,
         focus: () => { const st = this.state || {}; if (!(st.ren && st.ren.k === k && st.ren.i === i)) this.setState({ ren: { k, i, v: q.label }, srcErr: null }); },
@@ -1474,7 +1476,7 @@ const partOf = (k) => {
 };
 const pfParts = [['data', 'Data'], ['prep', 'Preprocessing'], ['arch', 'Architecture and search'], ['train', 'Training'], ['runs', 'Where it runs']].map((q) => {
   const p = partOf(q[0]); return { label: q[1], state: p[0] === 'set' ? 'set' : p[0] === 'open' ? 'open' : 'not needed', from: p[1],
-    setMark: this._stMark('pf-' + q[0], p[0] === 'set' ? 'done' : 'todo', p[0] === 'none' ? 'not needed' : p[0]), o: p[0] === 'none' ? 0.55 : 1 }; });
+    setMark: this._stMark('pf-' + q[0], p[0] === 'set' ? 'listed' : 'notlisted', p[0] === 'none' ? 'not needed' : ''), o: p[0] === 'none' ? 0.55 : 1 }; });
 const pfCount = pfParts.filter((q) => q.state === 'set').length + ' of ' + pfParts.filter((q) => q.state !== 'not needed').length + ' parts set';
 
 // the Run step (D-206): two routes; three stages in a fixed order, each opened only by the one before
@@ -1838,11 +1840,11 @@ const rangesOn = wf === 'full';
 const spAp = SPC.applyOverrides(SPC.defaults(SPX.shape).ranges, SPX.ov, SPC.campaigns()), spR = spAp.ranges;
 const lvlA = layer === 'expert' || layer === 'author';
 const fmtV = (a, v) => {          // a value of an axis by the kit's formatter (U7), rounded as the builder rounds it; a level by its label
-  if (a.kind === 'cat') { const l = (a.levels || []).filter((x) => x[0] === v)[0]; return l ? l[1] : String(v); }
+  if (a.kind === 'cat') { const l = (a.levels || []).filter((x) => x[0] === v)[0]; const t = l ? l[1] : String(v); return /^\d{4,}$/.test(t) ? nfmt(t) : t; }
   if (typeof v === 'string') return v;
-  if (a.kind === 'int') return KFMT.fmtx.num(Math.round(v));
-  if (a.logUI) return v < 1e-3 ? KFMT.fmt(v, [0, v]) : KFMT.fmtx.num(Number(v.toPrecision(2)));
-  return KFMT.fmtx.num(Number(Number(v).toFixed(3))); };
+  if (a.kind === 'int') return KFMT.fmtx.num(Math.round(v), 0, true);
+  if (a.logUI) return v < 1e-3 ? KFMT.fmt(v, [0, v]) : KFMT.fmtx.num(Number(v.toPrecision(2)), undefined, true);
+  return KFMT.fmtx.num(Number(Number(v).toFixed(3)), undefined, true); };
 const campLab = (c) => (NAMES.campaigns[c] || {}).label || c;
 const rRow = (id, label, value, note, head, sub) => { const pick = () => this.setState({ archEx: id, comp: null }); pick.exId = id;
   return { id, labelSegs: this._segs(label), plain: this._plain(label), value, note, head: head || '', dHead: head ? 'block' : 'none', sub: sub || '', dSub: sub ? 'block' : 'none',
@@ -2042,7 +2044,6 @@ const cfgItems = cfgList.map((it, i) => ({ name: it[0], value: it[1], state: it[
   o: cfgOpen ? 1 : 0, y: cfgOpen ? '0px' : '-12px', delay: cfgOpen ? (140 + i * 80) + 'ms' : '0ms',
   h: s.info === i ? '420px' : '0px', io: s.info === i ? 1 : 0, more: s.info === i ? 'Hide' : 'How it works', exp: s.info === i ? 'true' : 'false',
   toggle: () => this.setState({ info: s.info === i ? null : i }) }));
-const exv = s.ex ? explainFor(XDB, s.ex, layer) : { name: '', unit: '', sections: [] };   // nothing selected: nothing in the closed panel
 // ---- D-242 (V16.5): the project control (where the workflow control stood), its menu, the two dialogs, no project
 const closePj = () => { this.setState({ pjOpen: false }); if (this._pjBtnEl && this._pjBtnEl.focus) this._pjBtnEl.focus(); };
 const togglePj = () => { if ((this.state || {}).pjOpen) closePj(); else this.setState({ pjOpen: true, setOpen: false, wfOpen: false, siOpen: false, tourList: false, pf: false, ex: null }); };
@@ -2134,7 +2135,8 @@ const INFO = { sources: 'A source is a folder (or a file) of recordings or simul
   export: 'An export set is a named selection: its batches, its contents, the formats, and where it is written. By default inside the project’s folder, under exports/.',
   project: 'A project is a name and a folder. Every file the tool makes on this computer is written inside that folder: the project file, the configuration, the processed '
     + 'traces, every analysis and result, the exports, the logs and the job files. The recordings, the simulations and the model are read where they are.' };
-const infoBtn = (id) => ({ id: 'info-' + id, on: xpOn, open: s.inf === id, exp: s.inf === id ? 'true' : 'false', text: INFO[id], toggle: () => this.setState({ inf: (this.state || {}).inf === id ? null : id }) });
+const INFOT = { sources: 'Sources', summary: 'Summary', export: 'Export sets', project: 'Project' };
+const infoBtn = (id) => ({ on: xpOn, mount: this._infoFn(id, INFOT[id], INFO[id]) });   // the kit's small "i" (kitInfoButton)
 const out = {
   // the first page (the logo alone) and the interface
   // the opening (D-249, V18.10): its overlay until the page is in use; the page mounted from its fade's start
@@ -2142,10 +2144,8 @@ const out = {
   setLogo: this._setLogoFn(), setWord: this._setWordFn(), skip: (ev) => { if (ev && ev.stopPropagation) ev.stopPropagation(); this._enter(); },
   kitCommit: KIT_COMMIT_V, setKitTours: this._setKitToursFn(),
   replay: () => this._replay(),
-  // the explanations (shared/explain_rt.js explainFor at the current layer) in the inspector
-  ex: this._exAll(), exOn: !!s.ex, exX: s.ex ? '0%' : '108%', exVis: s.ex ? 'visible' : 'hidden', exO: s.ex ? 1 : 0, exHidden: s.ex ? 'false' : 'true', closeEx: () => this.setState({ ex: null }),
-  exName: exv.name, exNameSegs: this._segs(exv.name), exNamePlain: this._plain(exv.name), exUnit: exv.unit ? 'unit: ' + exv.unit : '', exLayer: layer.charAt(0).toUpperCase() + layer.slice(1) + ' level of detail',
-  exSecs: exv.sections.map((q) => ({ label: q.label, segs: this._segs(q.text) })),
+  // the explanations (shared/explain_rt.js explainFor at the current layer): each id's "i"; the popover is _exSync's
+  ex: this._exAll(),
   // the folders and the model file (named in the steps that use them), the optional project file and its panel
   fileModel, modelFileOn: archLoaded, simFileOn: stage === 'sim',
   pfile, pfileOff: !pfile, pfileChecked: pfile ? 'true' : 'false', pfileKnob: pfile ? '18px' : '2px', pfileTrack: pfile ? 'var(--accent)' : 'transparent',
@@ -2189,7 +2189,7 @@ const out = {
   setOpen, hdrZ: !!s.wfOpen || !!s.pjOpen ? 20 : 'auto',
   wfOpen: !!s.wfOpen, wfExpanded: s.wfOpen ? 'true' : 'false', toggleWf, closeWf, setWfBtn: this._wfBtnFn(), setWfMenu: this._wfMenuFn(),
   xpOn, motionOn,
-  togglePfileDot: pfile ? 'var(--on-accent)' : 'var(--ink)', setGear: this._gearFn(),
+  togglePfileDot: pfile ? 'var(--on-accent)' : 'var(--ink)', setGear: this._gearFn(), setLayBtn: this._layBtnFn(),
   playDis: motionOn ? 'false' : 'true', playO: motionOn ? 1 : 0.45,
   // the steps' states (V3.1)
   flow: flowNodes, stLegend, stCount, geo: GEO, siOn, siOff: !siOn, siLine: siOn && !twoRows, siRow: siOn && twoRows, siOpen,
@@ -2243,7 +2243,7 @@ const out = {
   cfgTitle: big ? '' : stageDefs[idx][1] + ' settings', cfgHidden: cfgOpen ? 'false' : 'true',
   // D-242 (V16.5): the project control, its menu, the dialogs, no project
   projOn: !noProj, noProj, projName: proj ? proj.name : 'No project', projDir: projDir ? projDir + '/' : '', pfPath: projDir + '/project.json',
-  pjOpen: !!s.pjOpen, wfMenuR: '460px', pjExpanded: s.pjOpen ? 'true' : 'false', togglePj, closePj, setPjBtn: this._pjBtnFn(), setPjMenu: this._pjMenuFn(),
+  pjOpen: !!s.pjOpen, wfMenuR: '575px', pjExpanded: s.pjOpen ? 'true' : 'false', togglePj, closePj, setPjBtn: this._pjBtnFn(), setPjMenu: this._pjMenuFn(),
   recentRows: recent.map((q, i) => ({ name: q.name, dir: pjDir(q) + '/', pick: () => switchTo(q), tour: 'recent-' + i })), recentOn: recent.length > 0,
   openNew: () => openNew(false), openOpen, closeProject, closeProjOn: !noProj,
   dlgOn: !!s.dlg, dlgNew: s.dlg === 'new', dlgOpen: s.dlg === 'open', setDlg: this._dlgFn(), dlgClose: () => this._dlgClose(),
@@ -2302,7 +2302,7 @@ const norm = (x) => x == null || (typeof x === 'object' && Object.keys(x).length
 const ready = (id) => (s) => s.src === 'synth' && !!s.entered && !s.cfg && !s.layoutOpen && !s.tourList && !s.playing && !s.ex && !s.pf && !s.wfOpen && !s.pjOpen && !s.dlg && !!s.setOpen === !!SET[id].setOpen
   && Object.keys(SET[id]).every((k) => k === 'setOpen' || norm(s[k]) === norm(SET[id][k]));
 const setup = (id) => () => { stopRuns(); const st = S();
-  this.setState(Object.assign({ src: 'synth', entered: true, setOpen: false, wfOpen: false, siOpen: false, pjOpen: false, dlg: null, nf: null, of: null, addSrc: null, srcErr: null, ren: null, inf: null,
+  this.setState(Object.assign({ src: 'synth', entered: true, setOpen: false, lmOpen: false, wfOpen: false, siOpen: false, pjOpen: false, dlg: null, nf: null, of: null, addSrc: null, srcErr: null, ren: null,
     fx: null, cfg: false, info: null, layoutOpen: false, tourList: false, playing: false, ex: null, pf: false,
     tMark: { pal: st.pal || this.props.palette || 'forest' } }, SET[id])); };
 const lay = (s) => ((s.lay || {}).run) || null;
@@ -2357,7 +2357,8 @@ Object.assign(DO, {
   openMenu: () => this.setState({ setOpen: true, tourList: false, pf: false, ex: null }), closeMenu: () => this.setState({ setOpen: false }),
   nextPal: () => { const P = ['forest', 'teal', 'rose', 'olive'], cur = S().pal || this.props.palette || 'forest'; this.setState({ pal: P[(P.indexOf(cur) + 1) % 4] }); },
   wfFull: () => this.setState({ wf: 'full', stage: 'flow', cfg: false, info: null, hov: null, wfOpen: false }),
-  openWf: () => this.setState({ wfOpen: true, setOpen: false, tourList: false, pf: false, ex: null }), fxTps: () => this.setState({ fx: 'tps' }),
+  openLay: () => this.setState({ lmOpen: true, setOpen: false, wfOpen: false, tourList: false, pf: false, ex: null }), closeLay: () => this.setState({ lmOpen: false }),
+  openWf: () => this.setState({ wfOpen: true, setOpen: false, lmOpen: false, tourList: false, pf: false, ex: null }), fxTps: () => this.setState({ fx: 'tps' }),
   openLayout: () => L().openLayout(), layRun: () => this.setState({ layStage: 'run' }),
   layAdd: () => { const it = (L().layPalette || []).filter((q) => q.label === 'Progress of the job')[0]; if (it && it.pressed === 'false') it.pick(); },
   layUp: () => { const it = placed(); if (it) it.up(); }, layRemove: () => { const it = placed(); if (it) it.remove(); },
@@ -2372,7 +2373,7 @@ Object.assign(OK, {
   sumBatch: (s) => !!s.sum && Array.isArray(s.sum.batches), sumBoth: (s) => !!s.sum && s.sum.show === 'both',
   destOut: (s) => !!s.sets && !!s.sets[0] && s.sets[0].dest != null,
   loadedModel: (s) => !!(s.loaded && s.loaded.model), loadedRecs: (s) => !!(s.loaded && s.loaded.recs), loadedSims: (s) => !!(s.loaded && s.loaded.sims), pfile: (s) => !!s.pfile,
-  pfOpen: (s) => !!s.pf, pfClosed: (s) => !s.pf, exClosed: (s) => !s.ex, hovResults: (s) => s.hov === 'results', diagRes: (s) => s.wf === 'diag' && s.stage === 'results',
+  pfOpen: (s) => !!s.pf, pfClosed: (s) => !s.pf, exClosed: (s) => !s.ex, lmOpen: (s) => !!s.lmOpen, lmClosed: (s) => !s.lmOpen, hovResults: (s) => s.hov === 'results', diagRes: (s) => s.wf === 'diag' && s.stage === 'results',
   span: (s) => s.a != null && s.b != null && Math.abs(s.b - s.a) >= 0.3, zoomed: (s) => (s.v1 == null ? T : s.v1) - (s.v0 || 0) < T - 1e-9,
   playing: (s) => !!s.playing, paused: (s) => s.playing === false, faster: (s) => s.si != null && s.si !== 2,
   whole: (s) => (s.v0 || 0) === 0 && (s.v1 == null || s.v1 === T), cfgOpen: (s) => !!s.cfg, info0: (s) => !!s.cfg && s.info === 0,
@@ -2398,7 +2399,8 @@ this._tourDo = DO; this._tourOk = OK;
 // with the display names put in (_nm)
 _tourStart(id) { this.setState({ tourList: false, setOpen: false }); this._kitRunner().start(id); }
 _tourStop() { if (this._kr && this._kr.state()) this._kr.stop(); }
-_nm(x) { return String(x || '').replace(/@synth@/g, NAMES.presets.synth).replace(/@(A1|A2|A5)@/g, (m, k) => NAMES.arms[k]); }
+_nm(x) { return String(x || '').replace(/@synth@/g, NAMES.presets.synth).replace(/@(A1|A2|A5)@/g, (m, k) => NAMES.arms[k])
+  .replace(/\b\d{1,3}(?:,\d{3})+\b/g, (m) => KFMT.fmtx.num(Number(m.replace(/,/g, '')), 0, true)); }   // the tour file (and main.md) are ASCII: 20,000 there
 _setKitToursFn() { if (!this._ktF) this._ktF = (el) => { if (!el || el === this._ktEl) return; this._ktEl = el; kitTourList(el, this._kitTours(), (id) => this._tourStart(id)); }; return this._ktF; }
 _kitTours() { const N = (x) => this._nm(x), TX = (o) => { const r = {}; Object.keys(o || {}).forEach((k) => { r[k] = N(o[k]); }); return r; };
   return Object.assign({}, TOURS, { tours: TOURS.tours.map((q) => Object.assign({}, q, { title: N(q.title), about: N(q.about),
@@ -2443,7 +2445,9 @@ _paintStepper() { const el = this._rsEl, m = this._rsModel; if (!el || !m || typ
   kitStepper(el, { steps: m.steps, total: m.total, motion: m.motion, label: 'The run\u2019s steps' }); }
 // ruling of 2026-12-12 (1): a status mark standing alone beside a name (a results card) is the kit's kitStatusIcon, the
 // state's name from names.json; the dots of steps and substeps keep their state by colour and fill alone (GD9)
-_stMark(id, st, reason) { const K = { done: 'done', attn: 'flagged', blocked: 'blocked', todo: 'notrun' }[st] || 'notrun', key = id + '|' + K + '|' + (reason || '');
+_infoFn(id, title, text) { this._infF = this._infF || {}; if (!this._infF[id]) this._infF[id] = (el) => { if (!el) return; el.innerHTML = '';
+    const b = kitInfoButton(el, { title, small: true, popTour: 'info-panel', parts: [{ head: 'What it is', paras: [text] }] }); b.id = 'info-' + id; el.appendChild(b); }; return this._infF[id]; }
+_stMark(id, st, reason) { const K = { done: 'done', attn: 'flagged', blocked: 'blocked', todo: 'notrun', listed: 'listed', notlisted: 'notlisted' }[st] || 'notrun', key = id + '|' + K + '|' + (reason || '');
   this._stM = this._stM || {}; if (!this._stM[key]) this._stM[key] = (el) => { if (!el || typeof kitStatusIcon !== 'function') return; el.innerHTML = '';
     el.appendChild(kitStatusIcon(el, K, { reason: reason || '' })); }; return this._stM[key]; }
 // the cluster route's problems (V7.4, U9): the kit's block (kitProblems), built into its ref when the problems change
@@ -2460,6 +2464,8 @@ this._bgSync();
 this._paintStepper();
 this._paintProbs();
 this._setSync();
+this._laySync();
+this._exSync();
 this._tourUpdate();
 this._setKeys();
 }
@@ -2474,10 +2480,12 @@ def link_button(text, href, primary=False, tour=None):
                                                     "var(--accent)" if primary else "transparent", "accent" if primary else "muted", text))
 
 
-def ibtn(hole, aria, exid=None):
-    """The "i" of a setting (D-202): opens its explanation. The kit's drawing (U8: kitInfoButton's kt-ib and its info icon)."""
-    return ('<button type="button" onClick="{{ %s }}" aria-label="%s" title="Explanation"%s class="kt-ib">%s</button>'
-            % (hole, aria, (' data-ex="%s"' % exid) if exid else "", kit_icon("INFO")))
+def ibtn(hole, aria, exid):
+    """The "i" of a setting (D-202), with the kit's drawing (U8: kt-ib and its info icon): it opens the explanation of `exid` (an
+    id, or its hole) in the kit's popover (_exSync). Not kitInfoButton itself: a tour opens and closes it and waits for it, and
+    that part has no way to be opened, nor to tell that it closed."""
+    return ('<button type="button" onClick="{{ %s }}" aria-label="%s" title="Explanation" aria-haspopup="dialog" data-ex="%s" class="kt-ib">%s</button>'
+            % (hole, aria, exid, kit_icon("INFO")))
 
 
 def pfield(lab, value, fid, exid, mono=True, basis=110):
@@ -2499,7 +2507,7 @@ def stepper_row(it):
           'cursor: pointer; font-family: ' + G.SANS + '; font-size: 17px; line-height: 1')
     return ('<div data-tour="{{ %s.tour }}" data-param="{{ %s.pid }}" style="display: flex; align-items: center; gap: 8px; min-height: 44px; border-top: 1px solid var(--line)">'
             '<span style="flex: 1 1 auto; font-size: 14px">{{ %s.label }}</span>'
-            '<sc-if value="{{ %s.exOn }}" hint-placeholder-val="{{ true }}">' % (it, it, it, it) + ibtn(it + ".ex", "{{ %s.exAria }}" % it) + '</sc-if>'
+            '<sc-if value="{{ %s.exOn }}" hint-placeholder-val="{{ true }}">' % (it, it, it, it) + ibtn(it + ".ex", "{{ %s.exAria }}" % it, "{{ %s.pid }}" % it) + '</sc-if>'
             '<button type="button" onClick="{{ %s.minus }}" aria-label="Less: {{ %s.label }}" style="%s">&minus;</button>'
             '<span style="min-width: 96px; text-align: center; font-family: %s; font-size: 13px">{{ %s.value }}</span>'
             '<button type="button" onClick="{{ %s.plus }}" aria-label="More: {{ %s.label }}" style="%s">+</button></div>'
@@ -2558,10 +2566,8 @@ def icon_button(d, label, handler, tour=None):
 
 
 def segs_markup(lst, var):
-    """A text with marks, rendered from its _segs segments (plain, sub, sup)."""
-    return ('<sc-for list="{{ %s }}" as="%s" hint-placeholder-count="1"><sc-if value="{{ %s.pl }}" hint-placeholder-val="{{ true }}">{{ %s.t }}</sc-if>'
-            '<sc-if value="{{ %s.sub }}" hint-placeholder-val="{{ false }}"><sub>{{ %s.t }}</sub></sc-if>'
-            '<sc-if value="{{ %s.sup }}" hint-placeholder-val="{{ false }}"><sup>{{ %s.t }}</sup></sc-if></sc-for>' % (lst, var, var, var, var, var, var, var))
+    """A text with marks from its _segs segments, a mark in a mark included: the kit's markup (kit_build.seg)."""
+    return kit_build_mod().seg(lst, var)
 
 
 def text_button(hole, handler, primary=False, width="", tour=None, extra=""):
@@ -2614,7 +2620,7 @@ def interactive(pal):
           .replace("__EXIDS__", json.dumps(EXIDS["groups"], separators=(",", ":")))
           .replace("/*WAVES*/", waves_js()).replace("/*PROJECT*/", project_json()).replace("/*KITCOMMIT*/", json.dumps(kit_build_mod().kit_commit())).replace("__ANIM__", json.dumps(anim_data(), separators=(",", ":"))).replace("__SUBTAB__", json.dumps([[a, b, c] for a, b, c, _ in SUBICON_TABLE], separators=(",", ":"), ensure_ascii=True))
           .replace("/*SPACE*/", _slice(_read(os.path.join(BUILDER, "space.js")), "function builderSpace("))
-          .replace("/*KITPARTS*/", kit_build_mod().parts_js() + "\n" + kit_draw_js())
+          .replace("/*KITPARTS*/", kit_build_mod().parts_js())
           .replace("/*EXPLAIN_RT*/", _slice(_read(os.path.join(PROTO, "shared", "explain_rt.js")), "function explainFor("))
           .replace("/*EXPLAIN_DB*/", json.dumps(explain_db(), separators=(",", ":"), ensure_ascii=False))
           .replace("/*TOURS*/", json.dumps(json.loads(_read(TOURS_PATH)), separators=(",", ":"), ensure_ascii=False)))
@@ -2661,19 +2667,30 @@ def interactive(pal):
         ".cinfo{transition:max-height .45s cubic-bezier(.2,.7,.2,1),opacity .35s ease}",
         "@media (prefers-reduced-motion: reduce){.scrim,.sheet,.crow,.cinfo{transition:none}}",
         ".ib{transition:background-color .2s ease}.ib:hover{background-color:var(--line)}",
-        # D-314: the kit's settings menu (kitSettingsMenu) opened from the page's own pill: its button takes the pill's form here
-        ".viewer #settings-open{flex:none;min-height:44px;padding:0 16px 0 12px;gap:8px;border:1px solid var(--line);border-radius:22px;color:var(--ink);font-size:14px;transition:background-color .2s ease}"
-        ".viewer #settings-open:hover{background-color:var(--line)}",
+        # marked text of the page's own: the kit's sizes (its README, "Markup": 0.72 of the text, a mark in a mark 0.82 of that)
+        ":where(.viewer) :is(sub,sup){font-size:.72em;line-height:0}:where(.viewer) :is(sub,sup) :is(sub,sup){font-size:.82em}"
+        ":where(.viewer) :is(sub,sup):has(sub,sup){white-space:nowrap}",
+        # a range's name with a mark stands right above its note: room for the mark
+        ".mkl:has(sub){padding-bottom:3px}",
         kit_focus_ring(),
+        # the page's bar in a narrow window: less air between its pills, so that the workflow's name stays whole
+        "@media (max-width: 1180px){header:has(#settings-open){gap:8px 10px !important;padding:8px 24px !important}}",
         # Motion off in the settings menu (D-232, V1): nothing moves -- no transition, no animation, no playback, the logo still
         ".still,.still *{transition:none !important;animation:none !important}",
         # the drawing's top scene in the narrow two-column range (the audit of D-232's screenshots at 1100 px): tighter gaps
         "@media (max-width: 1240px){.stop{gap:4px !important;padding-left:10px !important;padding-right:10px !important}.stop .arr{width:12px !important}}",
     ])
     # the top bar (D-232, V1): the layer switch, the explanations, the motion and the palette leave it; its right end holds ONE
-    # control, "Settings", with the current layer's name beside it (text only): the kit's settings menu (U3, D-314), built by
-    # kitSettingsMenu into this span; its button is a pill of this bar (the CSS of #settings-open)
-    gear = '<span ref="{{ setGear }}" data-role="settings" style="flex: none; display: flex"></span>'
+    # control, "Settings", with the current layer's name beside it (text only); before Tutorials, "Layouts". Both are pills of this
+    # bar; what they open is the kit's (U3, U6, D-314: kitSettingsMenu, kitLayoutsMenu take the button as it is)
+    def pill(bid, ref, pad, inner):
+        return ('<button type="button" id="%s" data-tour="%s" ref="{{ %s }}" class="ib" style="flex: none; min-height: 44px; padding: %s; display: flex; align-items: center; gap: 8px; '
+                'border: 1px solid var(--line); border-radius: 22px; background: transparent; color: var(--ink); cursor: pointer; font-family: %s; font-size: 14px">%s</button>'
+                % (bid, bid, ref, pad, G.SANS, inner))
+    gear = pill("settings-open", "setGear", "0 16px 0 12px", ('<svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" style="flex: none"><path d="%s" fill="none" stroke="currentColor" stroke-width="1.4" '
+                'stroke-linecap="round" stroke-linejoin="round"/></svg>' % kit_icon("GEAR")) + "<span>Settings</span>")
+    laybtn = pill("layouts-open", "setLayBtn", "0 14px 0 16px", '<span>Layouts</span><svg aria-hidden="true" viewBox="0 0 12 12" style="flex: none; width: 10px; height: 10px; display: block">'
+                  '<path d="M2.5 4.5L6 8l3.5-3.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>')
     # the workflows' control (D-236, V6.1): its own icon (a branching flow) and the current workflow's name
     wfbtn = ('<button type="button" id="workflows-open" data-tour="workflows-open" ref="{{ setWfBtn }}" onClick="{{ toggleWf }}" aria-haspopup="true" '
              'aria-expanded="{{ wfExpanded }}" aria-controls="workflows-menu" title="Workflow: {{ wfName }}" class="ib" style="flex: 0 1 auto; min-width: 0; min-height: 44px; padding: 0 14px 0 10px; display: flex; '
@@ -2692,7 +2709,7 @@ def interactive(pal):
              % (G.SANS, '<svg aria-hidden="true" viewBox="0 0 20 20" style="flex: none; width: 18px; height: 18px; display: block"><path d="%s" class="f-none s-ink" '
                 'stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>' % ICONS["project"]))
     # the top bar (D-232, V1; D-242, V16.5a): the project control at the left; at the right the workflow control immediately
-    # beside "Project file", then Tutorials, the layer's name and the gear. With no project open, neither the workflow nor
+    # beside "Project file", then Layouts, Tutorials, the layer's name and the gear. With no project open, neither the workflow nor
     # the project file
     header = ('<header style="position: relative; z-index: {{ hdrZ }}; background: var(--ground); display: flex; flex-wrap: nowrap; align-items: center; gap: 8px 20px; padding: 8px 40px; border-bottom: 1px solid var(--line)">'
               '<div style="flex: none; font-size: 15px; font-weight: 600; letter-spacing: 0.01em">sbitool</div>'
@@ -2701,7 +2718,7 @@ def interactive(pal):
               '<sc-if value="{{ projOn }}" hint-placeholder-val="{{ true }}"><div data-role="wf-pf" style="flex: 0 1 auto; min-width: 0; display: flex; align-items: center; gap: 8px">%s%s</div></sc-if>'
               '%s<span id="settings-layer-name" style="flex: none; font-size: 13px; color: var(--muted)">{{ layerName }}</span>%s</header>'
               % (wfbtn, text_button("Project file", "togglePf", tour="pf-btn", extra=' aria-pressed="{{ pfPressed }}"', width="flex: none;"),
-                 text_button("Tutorials", "toggleTours", tour="tutorials", extra=' aria-pressed="{{ tlPressed }}"', width="flex: none;"), gear))
+                 laybtn + text_button("Tutorials", "toggleTours", tour="tutorials", extra=' aria-pressed="{{ tlPressed }}"', width="flex: none;"), gear))
     def disc(d_hole, size=36, ground="ground"):
         return ('<span aria-hidden="true" style="flex: none; width: %dpx; height: %dpx; border-radius: 50%%; background: var(--%s); display: flex; '
                 'align-items: center; justify-content: center"><svg viewBox="0 0 20 20" style="width: 18px; height: 18px; display: block">'
@@ -2718,13 +2735,10 @@ def interactive(pal):
     sioutside = ('<sc-if value="{{ siOpen }}" hint-placeholder-val="{{ false }}"><div onClick="{{ closeSi }}" aria-hidden="true" data-role="states-info-outside" '
             'style="position: absolute; inset: 0; z-index: 18; background: transparent"></div></sc-if>')
 
-    # the workflows' menu (D-236, V6.1): the title, every workflow with its steps (one selected), then the layouts the
-    # page leads to
+    # the workflows' menu (D-236, V6.1): the title, every workflow with its steps (one selected), then the way to the page on
+    # preprocessing, which the kit's Layouts menu (names.json: the layouts and the model builder) has no place for
     def dest(text, href):
         return ('<a href="%s" class="ib" style="%s; border-radius: 22px; padding-left: 14px; text-decoration: none">%s</a>' % (href, rowbtn, text))
-    # U6, U11: the layouts and the model builder in the kit's one fixed order with their one name each (shared/names.json, what
-    # the kit's "Layouts" menu lists), then this page's own link. (The kit's menu itself exists only inside kitTopbar.)
-    dests = "".join(dest(q["name"], q["file"]) for q in kit_build_mod().names()["layouts"]) + dest("How preprocessing works", "Preprocess.dc.html")
     wfmenu = ('<sc-if value="{{ wfOpen }}" hint-placeholder-val="{{ false }}"><div onClick="{{ closeWf }}" aria-hidden="true" data-role="workflows-outside" '
               'style="position: absolute; inset: 0; z-index: 18; background: transparent"></div>'
               '<div id="workflows-menu" ref="{{ setWfMenu }}" role="dialog" aria-label="Workflows" style="position: absolute; top: 58px; right: {{ wfMenuR }}; '
@@ -2740,9 +2754,8 @@ def interactive(pal):
               'border: 1.5px solid var(--accent)"></span>'
               '<span style="flex: 1 1 auto; font-weight: {{ wk.weight }}">{{ wk.label }}</span>'
               '<span style="font-size: 12px; color: var(--muted); padding-right: 8px">{{ wk.count }}</span></button></sc-for></div>'
-              '<div style="height: 1px; margin: 6px 10px; background: var(--line)"></div>' + mlabel("Layouts")
-              + '<div data-tour="dests" style="display: flex; flex-direction: column">'
-              + dests + '</div></div></sc-if>')
+              '<div style="height: 1px; margin: 6px 10px; background: var(--line)"></div>'
+              + dest("How preprocessing works", "Preprocess.dc.html") + '</div></sc-if>')
     # ---- D-242 (V16.5): the projects' menu, the two dialogs, the page with no project
     def sicon(key, size=18, sw=1.5):
         return ('<svg aria-hidden="true" viewBox="0 0 20 20" style="flex: none; width: %dpx; height: %dpx; display: block"><path d="%s" fill="none" stroke="currentColor" '
@@ -2810,13 +2823,9 @@ def interactive(pal):
         # a configuration key, shown with its mark: every key of this page that the pipeline does not read is a proposal
         return ('<span data-key="%s" style="display: inline-flex; align-items: baseline; gap: 6px; font-size: 11px; color: var(--muted)"><code style="font-family: %s">%s%s</code>'
                 '<span style="padding: 0 6px; border: 1px solid var(--line); border-radius: 8px">proposed</span></span>' % (key, G.MONO, key, extra))
-    # the small "i" of this page's own controls and the text it opens in place (U13): the kit's drawing and its explanation box
+    # the small "i" of this page's own controls (U13): the kit's (kitInfoButton), built into its span
     def infop(v):
-        return ('<sc-if value="{{ %s.on }}" hint-placeholder-val="{{ true }}"><button type="button" id="{{ %s.id }}" onClick="{{ %s.toggle }}" aria-expanded="{{ %s.exp }}" '
-                'aria-label="Explanation" title="Explanation" class="kt-ib kt-exi">%s</button></sc-if>' % (v, v, v, v, kit_icon("INFO")))
-    def infotext(v):
-        return ('<sc-if value="{{ %s.open }}" hint-placeholder-val="{{ false }}"><sc-if value="{{ %s.on }}" hint-placeholder-val="{{ true }}"><div role="note" class="kt-exbox" '
-                'style="max-width: 720px"><p class="kt-dp">{{ %s.text }}</p></div></sc-if></sc-if>' % (v, v, v))
+        return '<sc-if value="{{ %s.on }}" hint-placeholder-val="{{ true }}"><span ref="{{ %s.mount }}" style="flex: none; display: inline-flex"></span></sc-if>' % (v, v)
     # the list of sources (V16.3): one row per source -- its state's colour, its label (editable in place), its path, what
     # was found -- with up, down and remove; the list scrolls; "Add a source" opens a row to type or pick a folder
     def srclist(V, title, icon_key, exid=None, compact=False):
@@ -2927,17 +2936,7 @@ def interactive(pal):
              '<button type="button" onClick="{{ closeTours }}" aria-label="Close the tutorials" title="Close" class="kt-ib">' + kit_icon("CLOSE") + '</button></div>'
              '<p class="kt-note">{{ tourData }}</p><p class="kt-note">The texts follow your layer, set in the settings.</p>'
              '<div ref="{{ setKitTours }}"></div></aside>')
-    seg_render = ('<sc-for list="{{ xs.segs }}" as="sg" hint-placeholder-count="1"><sc-if value="{{ sg.pl }}" hint-placeholder-val="{{ true }}">{{ sg.t }}</sc-if>'
-                  '<sc-if value="{{ sg.sub }}" hint-placeholder-val="{{ false }}"><sub>{{ sg.t }}</sub></sc-if>'
-                  '<sc-if value="{{ sg.sup }}" hint-placeholder-val="{{ false }}"><sup>{{ sg.t }}</sup></sc-if></sc-for>')
-    # U8 (ruling 2 of 2026-12-13): the explanation an "i" opens, in the kit's floating box (kt-pop) with its head (kt-poph)
-    inspector = ('<aside class="kt-pop" data-tour="explain-panel" aria-label="Explanation" aria-hidden="{{ exHidden }}" style="position: fixed; top: 66px; right: 8px; '
-                 'width: 380px; max-width: calc(100vw - 16px); max-height: calc(100vh - 74px); transform: translateX({{ exX }}); opacity: {{ exO }}; visibility: {{ exVis }}; '
-                 'transition: transform .35s cubic-bezier(.2,.7,.2,1), opacity .35s ease, visibility .35s">'
-                 '<div class="kt-poph"><span class="kt-popt" role="heading" aria-level="2" aria-label="{{ exNamePlain }}">' + segs_markup("exNameSegs", "hs") + '</span><span class="kt-grow"></span>'
-                 '<button type="button" onClick="{{ closeEx }}" data-tour="explain-close" aria-label="Close the explanation" title="Close" class="kt-ib">' + kit_icon("CLOSE") + '</button></div>'
-                 '<p class="kt-note">{{ exUnit }}</p><p class="kt-note">{{ exLayer }}</p>'
-                 '<sc-for list="{{ exSecs }}" as="xs" hint-placeholder-count="4"><div><p class="kt-dl">{{ xs.label }}</p><p class="kt-dp">' + seg_render + '</p></div></sc-for></aside>')
+    seg_render = segs_markup("xs.segs", "sg")
     pfpanel = ('<aside class="menu" data-tour="pf-panel" aria-label="Project file" aria-hidden="{{ pfHidden }}" style="position: fixed; top: 61px; right: 0; bottom: 0; '
                'width: 360px; max-width: 92%; z-index: 8; box-sizing: border-box; overflow-y: auto; padding: 22px 26px 28px; background: var(--surface); '
                'border-left: 1px solid var(--line); transform: translateX({{ pfX }}); opacity: {{ pfO }}; visibility: {{ pfVis }}; transition: transform .35s cubic-bezier(.2,.7,.2,1), opacity .35s ease, visibility .35s; display: flex; flex-direction: column; gap: 10px">'
@@ -2951,7 +2950,7 @@ def interactive(pal):
                '<div data-tour="pf-tree" style="display: flex; flex-direction: column; gap: 0">'
                '<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px"><span style="font-size: 11px; color: var(--muted)">'
                'The project&rsquo;s folder</span><span style="padding: 0 6px; border: 1px solid var(--line); border-radius: 8px; font-size: 11px; color: var(--muted)">folder names proposed</span>'
-               '<div style="flex-grow: 1"></div>' + infop("infoPj") + '</div>' + infotext("infoPj")
+               '<div style="flex-grow: 1"></div>' + infop("infoPj") + '</div>'
                + '<p style="margin: 4px 0 2px; font-family: ' + G.MONO + '; font-size: 12px; font-weight: 600; overflow-wrap: anywhere">{{ projDir }}</p>'
                '<sc-for list="{{ ptree }}" as="pt3" hint-placeholder-count="8"><div role="treeitem" style="display: flex; flex-direction: column; padding: 3px 0 3px 18px; border-left: 1px solid var(--line)">'
                '<code style="font-family: ' + G.MONO + '; font-size: 12px">{{ pt3.name }}</code><span style="font-size: 11px; color: var(--muted)">{{ pt3.what }}</span></div></sc-for>'
@@ -3124,7 +3123,7 @@ def interactive(pal):
             '<button type="button" data-param="{{ rr.id }}" onClick="{{ rr.pick }}" aria-pressed="{{ rr.pressed }}" aria-label="{{ rr.plain }}: {{ rr.value }}, {{ rr.note }}. Show its explanation" '
             'class="ib" style="display: flex; flex-direction: column; align-items: stretch; gap: 0; width: 100%; min-height: 40px; padding: 3px 4px; border: none; border-radius: 8px; '
             'background: transparent; color: var(--ink); cursor: pointer; text-align: left; font-family: ' + G.SANS + '">'
-            '<span style="display: flex; align-items: baseline; gap: 8px"><span style="flex: 1 1 auto; min-width: 0; font-size: 13px">' + segs_markup("rr.labelSegs", "rs")
+            '<span style="display: flex; align-items: baseline; gap: 8px"><span class="mkl" style="flex: 1 1 auto; min-width: 0; font-size: 13px">' + segs_markup("rr.labelSegs", "rs")
             + '</span><span style="flex: 0 1 auto; text-align: right; font-family: ' + G.MONO + '; font-size: 12px; color: {{ rr.vc }}">{{ rr.value }}</span></span>'
             '<span style="font-size: 11px; line-height: 1.35; color: var(--muted)">{{ rr.note }}</span></button></sc-for>'
             '<sc-if value="{{ xpOn }}" hint-placeholder-val="{{ true }}"><p style="margin: 10px 0 0; font-size: 12px; line-height: 1.5; color: var(--muted)">{{ rangesNote }}</p></sc-if>'
@@ -3171,7 +3170,7 @@ def interactive(pal):
                    '<span style="font-size: 16px; font-weight: 600">{{ V.label }}</span><span style="font-size: 12px; color: var(--muted)">{{ V.kind }}</span></span>'
                    '<span style="font-size: 13px; line-height: 1.5; color: var(--muted)">{{ V.hint }}</span>'
                    '<span style="font-size: 13px; font-family: ' + G.MONO + '">{{ V.status }}</span></button>'
-                   '<div style="display: flex; align-items: center; gap: 8px">' + ibtn("V.ex", "{{ V.exAria }}")
+                   '<div style="display: flex; align-items: center; gap: 8px">' + ibtn("V.ex", "{{ V.exAria }}", "{{ V.id }}")
                    + '<span style="font-size: 12px; color: var(--muted)">{{ V.exLabel }}</span></div>'
                    '<sc-if value="{{ V.listOn }}" hint-placeholder-val="{{ false }}"><div style="padding: 10px 14px; border: 1px solid var(--line); border-radius: 14px">'
                    '<p style="margin: 0 0 6px; font-size: 12px; color: var(--muted)">{{ listNote }}</p>'
@@ -3235,7 +3234,7 @@ def interactive(pal):
                 '<span style="flex: 1 1 200px; min-width: 0"><span style="display: block; font-size: 15px; font-weight: 600">{{ %s.label }}</span>'
                 '<span style="display: block; font-size: 13px">{{ %s.desc }}</span>'
                 '<span style="display: block; font-size: 12px; color: var(--muted)">{{ %s.state }}</span>' % ((v,) * 8) + extra + '</span>'
-                + ibtn(v + ".ex", "{{ %s.exAria }}" % v) + '<span>' + btn + '</span></div>')
+                + ibtn(v + ".ex", "{{ %s.exAria }}" % v, "{{ %s.id }}" % v) + '<span>' + btn + '</span></div>')
     route = ('<section data-tour="route" style="order: {{ oRoute }}; display: {{ dRoute }}; flex-direction: column; gap: 18px">'
              '<div data-param="run_route" style="display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px"><h1 style="margin: 0; font-size: 26px; font-weight: 600; letter-spacing: -0.01em">'
              'Where the search and the training run</h1>' + ibtn("exRoute", "Explain: where it runs", "run_route") + '</div>'
@@ -3260,7 +3259,7 @@ def interactive(pal):
              + '<sc-for list="{{ clFolders }}" as="cf2" hint-placeholder-count="4"><div data-tour="{{ cf2.tour }}" data-param="{{ cf2.id }}" style="display: flex; align-items: center; gap: 8px; padding: 8px 0; border-top: 1px solid var(--line)">'
              '<span style="flex: 1 1 auto; min-width: 0"><span style="display: block; font-size: 14px">{{ cf2.label }}</span>'
              '<span style="display: block; font-family: ' + G.MONO + '; font-size: 12px; overflow-wrap: anywhere">{{ cf2.value }}</span>'
-             '<span style="display: block; font-size: 11px; color: var(--muted)">written as {{ cf2.keys }}</span></span>' + ibtn("cf2.ex", "{{ cf2.exAria }}") + '</div></sc-for>'
+             '<span style="display: block; font-size: 11px; color: var(--muted)">written as {{ cf2.keys }}</span></span>' + ibtn("cf2.ex", "{{ cf2.exAria }}", "{{ cf2.id }}") + '</div></sc-for>'
              + G.t("The folders you named are mapped onto the file&rsquo;s own keys, shown under each.", 12, "muted") + '</div>'
              '<div data-tour="cl-settings" style="flex: 1 1 380px; min-width: 0; display: flex; flex-direction: column">' + G.label("Submission")
              + '<sc-for list="{{ clRows }}" as="cr2" hint-placeholder-count="10">' + stepper_row("cr2") + '</sc-for>'
@@ -3286,7 +3285,7 @@ def interactive(pal):
            '<p style="margin: 0; font-size: 15px">{{ jobText }}</p>'
            '<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px"><sc-for list="{{ jobEx }}" as="je" hint-placeholder-count="3">'
            '<span data-param="{{ je.id }}" style="display: inline-flex; align-items: center; gap: 4px; font-size: 12px; color: var(--muted)">{{ je.label }}'
-           + ibtn("je.ex", "{{ je.aria }}") + '</span></sc-for></div>'
+           + ibtn("je.ex", "{{ je.aria }}", "{{ je.id }}") + '</span></sc-for></div>'
            + G.t("It runs by the route you choose in the Run step: this computer or the HPC.", 13, "muted")
            # the folder of the simulations is named here (D-232: no Load step)
            + '<sc-if value="{{ simFileOn }}" hint-placeholder-val="{{ false }}"><div style="display: flex; flex-direction: column; gap: 10px; margin-top: 6px">'
@@ -3316,7 +3315,7 @@ def interactive(pal):
              '<div data-param="{{ cf.id }}" style="display: flex; flex-wrap: wrap; align-items: center; gap: 4px 20px">'
              '<div style="flex: 1 1 200px; min-width: 0"><p style="margin: 0; font-size: 15px; font-weight: 600">{{ cf.name }}</p>'
              '<p style="margin: 0; font-size: 12px; color: var(--muted)">{{ cf.state }}</p></div>'
-             '<p style="margin: 0; flex: 0 1 auto; font-family: ' + G.MONO + '; font-size: 14px">{{ cf.value }}</p>' + ibtn("cf.ex", "{{ cf.exAria }}") +
+             '<p style="margin: 0; flex: 0 1 auto; font-family: ' + G.MONO + '; font-size: 14px">{{ cf.value }}</p>' + ibtn("cf.ex", "{{ cf.exAria }}", "{{ cf.id }}") +
              '<button type="button" onClick="{{ cf.toggle }}" aria-expanded="{{ cf.exp }}" class="ib" style="min-height: 44px; min-width: 124px; padding: 8px 16px; '
              'font-size: 13px; font-family: ' + G.SANS + '; color: var(--accent); background: transparent; border: 1px solid var(--line); border-radius: 22px; '
              'cursor: pointer">{{ cf.more }}</button></div>'
@@ -3419,7 +3418,7 @@ def interactive(pal):
                 + '<span style="font-size: 13px; font-weight: 600">' + text + '</span>' + (keytag(key) if key else "") + '</div>')
     summary = ('<section data-tour="summary" style="order: {{ oSummary }}; display: {{ dSummary }}; flex-direction: column; gap: 18px">'
                '<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px">'
-               '<h1 style="margin: 0; font-size: 26px; font-weight: 600; letter-spacing: -0.01em">Summary</h1>' + infop("infoSum") + '</div>' + infotext("infoSum")
+               '<h1 style="margin: 0; font-size: 26px; font-weight: 600; letter-spacing: -0.01em">Summary</h1>' + infop("infoSum") + '</div>'
                + '<div data-display="Summary: batches, how shown, contents" style="display: flex; flex-wrap: wrap; gap: 14px 40px">'
                '<div data-tour="sum-batches" style="flex: 1 1 320px; min-width: 0; display: flex; flex-direction: column; gap: 6px">' + glabel("Batches", "summary.batches")
                + chips("sumBatches", "sb2", "Batches") + '</div>'
@@ -3437,7 +3436,7 @@ def interactive(pal):
                + infop("infoExp") + '<div style="flex-grow: 1"></div>'
                '<button type="button" data-role="set-add" onClick="{{ addSet }}" class="ib" style="display: flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 14px 0 10px; '
                'border: 1px solid var(--line); border-radius: 18px; background: transparent; color: var(--ink); cursor: pointer; font-family: ' + G.SANS + '; font-size: 13px">'
-               + sicon("add", 15) + 'Add an export set</button></div>' + infotext("infoExp")
+               + sicon("add", 15) + 'Add an export set</button></div>'
                + '<div role="tablist" aria-label="Export sets" data-role="set-tabs" style="display: flex; flex-wrap: wrap; gap: 6px"><sc-for list="{{ setTabs }}" as="st2" hint-placeholder-count="1">'
                '<button type="button" role="tab" data-tour="{{ st2.tour }}" aria-selected="{{ st2.sel }}" onClick="{{ st2.pick }}" style="min-height: 34px; padding: 0 14px; border: 1.5px solid {{ st2.bd }}; '
                'border-radius: 17px; background: {{ st2.fill }}; color: var(--ink); cursor: pointer; font-family: ' + G.MONO + '; font-size: 12px">{{ st2.label }}</button></sc-for></div>'
@@ -3506,7 +3505,7 @@ def interactive(pal):
             'transition: opacity .12s linear">'
             '%s%s%s<sc-if value="{{ projOn }}" hint-placeholder-val="{{ true }}"><main style="padding: {{ mainPad }}; max-width: 1240px; margin: 0 auto; box-sizing: border-box; display: flex; flex-direction: column; gap: 28px">'
             '%s<div style="order: {{ oRow }}; display: flex; flex-wrap: wrap; gap: 36px 56px">%s%s</div>%s%s%s%s%s%s%s%s</main></sc-if></div></sc-if>'
-            % (G.SANS, header, sioutside + wfmenu + pjmenu + tours + inspector + pfpanel + sheet + layoutwin + newdlg + opendlg,
+            % (G.SANS, header, sioutside + wfmenu + pjmenu + tours + pfpanel + sheet + layoutwin + newdlg + opendlg,
                '<sc-if value="{{ projOn }}" hint-placeholder-val="{{ true }}">' + flowbar + topbar + '</sc-if>' + noproj, "", "", "", proc, results, "", "", "", "", "",
                summary + job + arch + route)
             + opening() + '</div>')
