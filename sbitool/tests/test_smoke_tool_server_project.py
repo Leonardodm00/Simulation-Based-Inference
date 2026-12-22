@@ -996,7 +996,10 @@ def test_t93i_ptrain():
 def _main(argv, serve=None):
     out, err = io.StringIO(), io.StringIO()
     with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
-        with mock.patch.object(S, "serve", serve) if serve else contextlib.nullcontext():
+        # the port's choice is the kithost suite's (T96); here it is fixed, so that the lines on
+        # stderr do not depend on whether the default port is taken on this machine
+        with mock.patch.object(S, "serve", serve) if serve else contextlib.nullcontext(), \
+                mock.patch.object(S, "_choose_port", lambda: S.DEFAULT_PORT):
             code = S.main(argv)
     return code, out.getvalue(), err.getvalue()
 
