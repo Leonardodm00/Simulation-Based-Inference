@@ -1,0 +1,643 @@
+"""Block 93: the open project as the server's engines (specs/SPEC.md block 93,
+sections 93.3 and 93.4; wave E3's rulings; D-190, D-207, D-242, D-311).
+
+`engines(project)` gives one adapter object per engine name. An adapter holds
+the open project and calls the engine module's functions with it: no HTTP
+here, no computation, no default chosen, no result kept. What a method may do
+while something runs is its ACCESS class; the locks and the jobs that carry
+the classes out are sbitool.server's.
+
+The access classes
+    read    works on files only: answered at any time, also during a run
+    write   a parameter, a setting or a job's folder: one writer at a time,
+            answered at any time
+    hold    moves or replaces what a running step reads (sources, model,
+            hierarchy): refused while any job is active
+    short   Processing's kept Workbench: refused while a job of Processing is
+            active
+    show    a job of the lane "show": seconds to minutes, writes no record
+    run     a job of the lane "run": writes records, or loads the processor;
+            one at a time for ALL engines (the pipeline seeds torch's global
+            generator)
+
+Every method of the classes show and run accepts `progress` (None or a
+callable given block 71's record), and those of CANCELLABLE `cancel` (None or
+a callable returning bool); the server passes them, a client never does
+(SERVER_ARGS).
+
+The module of an engine is imported at its first call; Processing's when the
+project is opened. `sbitool.exporting` (block 94), `sbitool.jobs` (block 91)
+and `sbitool.builder` (block 95) may not be there: NotAvailable.
+
+Pure ASCII, LF only.
+"""
+
+import importlib
+import json
+import os
+import re
+import secrets
+import threading
+
+from sbitool import nodes, results, stepping, toolconfig
+from sbitool import progress as PG
+from sbitool import project as project_mod
+from sbitool.bundle import EXTENSION as BUNDLE_EXTENSION
+from sbitool.problems import Refusal
+
+READ, WRITE, HOLD, SHORT, SHOW, RUN = "read", "write", "hold", "short", "show", "run"
+LANES = (RUN, SHOW)             # the classes that are jobs
+
+_LAYOUT = {"steps": READ, "states": READ, "read": READ, "problems": READ, "run": RUN}
+ACCESS = {
+    "project": {
+        "describe": READ, "settings": READ, "recordings": READ,
+        "set_settings": WRITE, "set_route": WRITE,
+        "add_source": HOLD, "rename_source": HOLD, "remove_source": HOLD, "move_source": HOLD,
+        "set_model": HOLD, "prepare": SHOW},
+    "config": {"values": READ, "params": READ, "diff": READ, "set_value": WRITE},
+    "processing": dict(_LAYOUT, problems=SHORT, view=SHOW, compliance=SHORT, metadata=SHORT),
+    "dynamics": dict(_LAYOUT, overview=READ),
+    "diagnostics": dict(_LAYOUT, load_evaluation=RUN, compute_heldout=RUN, training=READ,
+                        model=READ),
+    "posteriors": dict(_LAYOUT, expected_cost=RUN, parts=READ, needs_on_disk=READ, job_plan=READ),
+    "nodes": {"levels": READ, "nodes_of": READ, "default_node": READ, "resolve": READ,
+              "read_hierarchy": READ, "save_hierarchy": HOLD, "propose_level": SHOW},
+    "embeddings": dict(_LAYOUT, overlay=READ, neighbour_parameters=READ, verdict=READ),
+    "results": {"entries": READ, "load_folder": RUN},
+    "export": {"summary": READ, "sets": READ, "plan": READ, "save_summary": WRITE,
+               "save_sets": WRITE, "write": RUN},
+    "jobs": {"write": WRITE},
+    "builder": {"architecture": READ, "validate_search": READ}}
+CANCELLABLE = {
+    "processing": ("run",), "dynamics": ("run",),
+    "diagnostics": ("run", "load_evaluation", "compute_heldout"),
+    "posteriors": ("run",), "embeddings": ("run",), "export": ("write",)}
+
+SERVER_ARGS = ("project", "progress", "cancel", "route")    # never the client's ...
+OWN_ARGS = {("project", "set_route"): ("route",)}           # ... but where they are the argument
+
+CANCEL_LINE = "it stops at its next unit of work; nothing of this step is recorded"
+_ONE_CALL = "%s is one call and cannot be stopped inside: it runs to its end, then nothing is " \
+            "recorded"
+CANCEL_LINES = {("processing", "det"): _ONE_CALL % "SpikeInterface's detection",
+                ("posteriors", "draws"): _ONE_CALL % "the drawing of the samples"}
+
+FILE_KINDS = {"model": BUNDLE_EXTENSION, "project": ".json"}    # `files` of folder_listing
+UPLOAD_PREFIX = ".upload-"          # exports/.upload-<id>/
+PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
+_PNG_HEAD = PNG_SIGNATURE + b"\x00\x00\x00\rIHDR"
+# block 94's names of a figure: "<layout>/<label>/<recording>/<panel>", "diagnostics/<panel>",
+# "nodes/<id>/<panel>"
+_PART, _PANEL = r"(?!\.{1,2}/)[^/\\\x00-\x1f\x7f]+", r"[A-Za-z0-9_-]+"
+_FIGURE_RE = re.compile(r"(?:(?:%s)/%s/%s|diagnostics|nodes/[0-9a-f]{16})/%s" % (
+    "|".join(x for x in results.LAYOUTS if x not in results.MODEL_LAYOUTS), _PART, _PART, _PANEL))
+
+
+class NotAvailable(Exception):
+    """An engine whose module is not written yet."""
+
+    def __init__(self, engine):
+        self.line = "%s: its module is not written" % engine
+        super().__init__(self.line)
+
+
+# ------------------------------------------------------------------ the folders
+def folder_listing(path=None, files=None):
+    """project.list_folders(path) (path None: the user's home); with `files`,
+    a kind of FILE_KINDS, also "files": the names, sorted, of the folder's
+    files with that kind's extension, hidden ones left out. Names only."""
+    if files is not None and files not in FILE_KINDS:
+        raise Refusal("Folders", "Files: %s is not one of %s" % (files, ", ".join(FILE_KINDS)),
+                      "Only the names of model files or of project files are listed.", key="files")
+    path = os.path.expanduser("~") if path is None else path
+    try:
+        out = project_mod.list_folders(path)
+        if files is not None:
+            with os.scandir(out["path"]) as it:
+                out["files"] = sorted(e.name for e in it if not e.name.startswith(".")
+                                      and e.name.endswith(FILE_KINDS[files]) and e.is_file())
+    except OSError as exc:
+        raise Refusal("Folders", "Folder: %s cannot be read" % path, exc.strerror or
+                      type(exc).__name__, key="folder") from exc
+    return out
+
+
+# ------------------------------------------------------------------ the uploads
+class Uploads(object):
+    """The figures of an export, sent one by one before it: each upload is a
+    folder exports/.upload-<id>/ made here, and only what was made here is
+    removed. A figure's name holds "/", so the files are numbered and the
+    names kept in memory."""
+
+    def __init__(self, project):
+        self._project = project
+        self._lock = threading.Lock()
+        self._made = {}             # id -> {"dir", "n", "files": {name: (path, drawn_from)}}
+
+    def _get(self, uid):
+        up = self._made.get(uid) if isinstance(uid, str) else None
+        if up is None:
+            raise KeyError(uid)
+        return up
+
+    def new(self):
+        """The id of a new, empty upload."""
+        uid = secrets.token_hex(8)
+        d = self._project.path_for("exports", UPLOAD_PREFIX + uid, parents=True)
+        os.mkdir(d)
+        with self._lock:
+            self._made[uid] = {"dir": d, "n": 0, "files": {}}
+        return uid
+
+    def put(self, uid, name, data, drawn_from=None):
+        """Keeps the PNG `data` (bytes) as the figure `name`; drawn_from: the
+        JSON text of {"<layout>:<step>": digest}, or None. Returns {"name",
+        "bytes"}. KeyError for an unknown id."""
+        def no(line, what):
+            raise Refusal("Export set", "Figure: " + line, what, key="figures")
+        if not isinstance(name, str) or _FIGURE_RE.fullmatch(name) is None:
+            no("%r is not a figure's name" % (name,), "A figure is named <layout>/<label>/"
+               "<recording>/<panel>, diagnostics/<panel> or nodes/<id>/<panel>.")
+        if not data.startswith(_PNG_HEAD):
+            no("%s is not a PNG" % name, "The page sends its figures as PNG images.")
+        if drawn_from is not None:
+            try:
+                drawn_from = json.loads(drawn_from)
+            except ValueError:
+                drawn_from = False
+            if not isinstance(drawn_from, dict) \
+                    or not all(isinstance(v, str) for v in drawn_from.values()):
+                no("%s does not say what it draws" % name,
+                   "What it was drawn from is an object {\"<layout>:<step>\": digest}.")
+        with self._lock:
+            up = self._get(uid)
+            old = up["files"].get(name)
+            path = old[0] if old else os.path.join(up["dir"], "%04d.png" % up["n"])
+            with open(path, "wb") as f:
+                f.write(data)
+            up["n"] += not old
+            up["files"][name] = (path, drawn_from)
+        return {"name": name, "bytes": len(data)}
+
+    def has(self, uid):
+        with self._lock:
+            return isinstance(uid, str) and uid in self._made
+
+    def files(self, uid):
+        """({name: path}, {name: drawn_from}) of an upload, as exporting.write
+        takes them; a figure that said nothing is not in the second."""
+        with self._lock:
+            try:
+                f = dict(self._get(uid)["files"])
+            except KeyError:
+                raise Refusal("Export set", "Upload: %s is not there" % (uid,), "Its figures were "
+                              "removed or never sent: send them again.", key="upload") from None
+        return {n: p for n, (p, _d) in f.items()}, \
+            {n: d for n, (_p, d) in f.items() if d is not None}
+
+    def remove(self, uid):
+        """Removes an upload's files and its folder; nothing for an id that is
+        not one made here."""
+        with self._lock:
+            up = self._made.pop(uid, None) if isinstance(uid, str) else None
+        if up is None:
+            return
+        try:
+            for path, _d in up["files"].values():
+                os.remove(path)
+            os.rmdir(up["dir"])
+        except OSError:             # moved or emptied by hand meanwhile: nothing more to do
+            pass
+
+    def clear(self):
+        for uid in list(self._made):
+            self.remove(uid)
+
+
+# ------------------------------------------------------------------ the adapters
+def _without_path(record):
+    """A record as it travels: without the absolute path of its file."""
+    return record and {k: v for k, v in record.items() if k != "path"}
+
+
+def _problems(fn, *args, **kw):
+    """The list of problems `fn` returns, or that of the Refusal it raises."""
+    try:
+        return fn(*args, **kw)
+    except Refusal as exc:
+        return exc.problems or [exc.as_problem()]
+
+
+class _Adapter(object):
+    NAME = ""                   # as the page names the engine
+    MODULE = None               # the module's name in sbitool
+
+    def __init__(self, project):
+        self._project = project
+
+    def _module(self):
+        return importlib.import_module("sbitool." + self.MODULE)
+
+    def title(self, method, step=None):
+        """How a run of `method` is named to the user."""
+        return "%s, %s" % (self.NAME, method)
+
+
+class ProjectEngine(_Adapter):
+    """Block 80's Project."""
+    NAME = "Project"
+
+    def _shown(self):
+        return self._project.describe(list_sources=False)
+
+    def describe(self, list_sources=True):
+        return self._project.describe(list_sources=list_sources)
+
+    def settings(self):
+        return self._project.settings()
+
+    def recordings(self, label=None):
+        return self._project.recordings(label)
+
+    def set_settings(self, changes):
+        return self._project.set_settings(changes)
+
+    def set_route(self, route):
+        return self._project.set_route(route)
+
+    def add_source(self, kind, path, label=None, adapter=None, pattern=None, options=None):
+        self._project.add_source(kind, path, label=label, adapter=adapter, pattern=pattern,
+                                 options=options)
+        return self._shown()
+
+    def rename_source(self, kind, old, new):
+        self._project.rename_source(kind, old, new)
+        return self._shown()
+
+    def remove_source(self, kind, label):
+        self._project.remove_source(kind, label)
+        return self._shown()
+
+    def move_source(self, kind, label, index):
+        self._project.move_source(kind, label, index)
+        return self._shown()
+
+    def set_model(self, path):
+        self._project.set_model(path)
+        return self._shown()
+
+    def prepare(self, subject=None, progress=None):
+        """Hashes the recording `subject` and the model, which results.
+        digest_source keeps: {"source": sha256 hex or None, "model": the same}."""
+        source, model = None, self._shown()["model"]
+        if subject is not None:
+            label = project_mod.parse_subject(subject)[0]
+            source = next((e["path"] for e in self._project.recordings(label)
+                           if e["subject"] == subject), None)
+            if source is None:
+                raise Refusal("Unknown recording", "%s is not a recording of the project" % subject,
+                              "Its source may have been removed, renamed or disconnected.")
+        rep = PG.Reporter("project:prepare", ("recording", "model"), callback=progress)
+        out = {}
+        for stage, key, path in (("recording", "source", source),
+                                 ("model", "model", model["path"] if model["found"] else None)):
+            rep.start(stage, total=0 if path is None else 1)
+            out[key] = None if path is None else results.digest_source(self._project, path)
+            if path is not None:
+                rep.update(advance=1)
+        rep.finish()
+        return out
+
+
+class ConfigEngine(_Adapter):
+    """Block 81's configuration file, with what the project's records and its
+    model file say of the data (toolconfig.CONTEXTS)."""
+    NAME = "Configuration"
+
+    def _summary(self, layout, subject, step, key):
+        rec = results.read_record(self._project, layout, subject, step)
+        return None if rec is None else rec["summary"].get(key)
+
+    def _context(self, name, subject, node):
+        """The value of one context, None when it cannot be had. No recording
+        is opened."""
+        if name == "T_rec":
+            if subject is None:
+                return None
+            T = self._summary("processing", subject, "det", "T_rec_s")
+            return T if T is not None else self._summary("posteriors", subject, "windows", "T_rec")
+        if name == "draws":
+            if node is None:
+                return None
+            try:
+                nid = nodes.PREFIX + nodes.resolve(self._project, node)["id"]
+            except Refusal:
+                return None
+            return self._summary("posteriors", nid, "sample", "S")
+        if name == "heldout_arrays":
+            n = self._summary("diagnostics", None, "heldout", "n_post")
+            return None if n is None else {"n_post": n}
+        from sbitool import bundle
+        m = self._project.describe(list_sources=False)["model"]
+        if not m["found"]:
+            return None
+        try:
+            man = bundle.read(m["path"]).manifest
+        except (bundle.BundleError, OSError):
+            return None
+        return {"n_post": man["sample"]["n_post"], "seed": man["sample"]["seed"], "M": man["M"]}
+
+    def _contexts(self, section, subject, node):
+        """{name: value} of the contexts the section's rows name."""
+        names = {toolconfig.row(k)["context"] for k in toolconfig.keys(section)} - {None}
+        got = {n: self._context(n, subject, node) for n in sorted(names)}
+        return {n: v for n, v in got.items() if v is not None}
+
+    def values(self, section=None, subject=None, node=None):
+        """{key: value} in force of the section's keys (None: every key), the
+        defaults that depend on the data completed with it.
+
+        No value is held to a range that comes from the data (`keys` = ()): a
+        stored value that does not fit THIS recording or model is shown as it
+        is, beside the range `params` gives, and its engine's `problems` and
+        run judge it. Holding it here would make the whole section unreadable,
+        so that the value could not even be corrected."""
+        cfg = stepping.config(self._project, None, self._contexts(section, subject, node), ())
+        return {k: cfg[k] for k in toolconfig.keys(section)}
+
+    def params(self, section, subject=None, node=None):
+        return toolconfig.params_for_kit(section, self._contexts(section, subject, node))
+
+    def diff(self):
+        return toolconfig.diff(toolconfig.read(self._project))
+
+    def set_value(self, key, value, subject=None, node=None):
+        """toolconfig.set_value with the context of that key alone, and never
+        the recording's duration (ruling P8); then `values` of its section."""
+        r = toolconfig.row(key)
+        c = None if r["context"] == "T_rec" else r["context"]
+        v = None if c is None else self._context(c, subject, node)
+        toolconfig.set_value(self._project, key, value, None if v is None else {c: v})
+        return self.values(r["section"], subject, node)
+
+
+class _LayoutEngine(_Adapter):
+    """What the five layouts share. A subclass names its module."""
+    SUBJECT = "recording"
+
+    def title(self, method, step=None):
+        layout = self._module().LAYOUT
+        name = method if method != "run" else \
+            next((s.name for s in layout.steps if s.id == step), step)
+        return "%s, %s" % (layout.name, name)
+
+    def record_subject(self, subject):
+        """The subject the records of `subject` are stored under."""
+        return subject
+
+    def steps(self):
+        return [{"id": s.id, "name": s.name, "needs": [list(n) for n in s.needs],
+                 "keys": list(s.keys), "subject": self.SUBJECT, "parts": False, "route": "both"}
+                for s in self._module().LAYOUT.steps]
+
+    def states(self, subject=None):
+        return self._module().states(self._project, subject)
+
+    def read(self, subject, step):
+        """results.read_record (with "path", which the server keeps to itself
+        and answers with the arrays in its place), or None."""
+        return results.read_record(self._project, self._module().LAYOUT.layout,
+                                   self.record_subject(subject), step)
+
+    def problems(self, subject=None, params=None):
+        return _problems(self._module().problems, self._project, subject, params=params)
+
+    def run(self, subject, step, params=None, progress=None, cancel=None):
+        return _without_path(self._module().run(self._project, subject, step, params=params,
+                                                progress=progress, cancel=cancel, route="local"))
+
+
+class ProcessingEngine(_LayoutEngine):
+    """Block 86, one engine kept for the open project (its Workbenches hold
+    the recordings opened)."""
+    MODULE = "processing"
+
+    def __init__(self, project):
+        super().__init__(project)
+        self._engine = self._module().Processing(project)
+
+    def states(self, subject=None):
+        return self._engine.states(subject)
+
+    def problems(self, subject=None, params=None):
+        return _problems(self._engine.problems, subject, params=params)
+
+    def run(self, subject, step, params=None, progress=None, cancel=None):
+        return _without_path(self._engine.run(subject, step, params=params, progress=progress,
+                                              cancel=cancel, route="local"))
+
+    def view(self, subject, t0, t1, n_px, electrodes=None, stage="raw", progress=None):
+        return self._engine.view(subject, t0, t1, n_px, electrodes=electrodes, stage=stage,
+                                 progress=progress)
+
+    def compliance(self, subject, simulations=None):
+        return self._engine.compliance(subject, simulations=simulations)
+
+    def metadata(self, subject):
+        return self._engine.metadata(subject)
+
+
+class DynamicsEngine(_LayoutEngine):
+    """Block 87."""
+    MODULE = "dyn_engine"
+
+    def overview(self, subject):
+        return self._module().overview(self._project, subject)
+
+
+class DiagnosticsEngine(_LayoutEngine):
+    """Block 88: the records are the model's, subject None."""
+    MODULE = "diagnostics"
+    SUBJECT = "model"
+
+    def load_evaluation(self, path, progress=None, cancel=None):
+        return _without_path(self._module().load_evaluation(self._project, path,
+                                                            progress=progress, cancel=cancel))
+
+    def compute_heldout(self, simulations, rows_per_network=2, params=None, progress=None,
+                        cancel=None):
+        return _without_path(self._module().compute_heldout(
+            self._project, simulations, rows_per_network=rows_per_network, params=params,
+            progress=progress, cancel=cancel, route="local"))
+
+    def training(self):
+        return self._module().training(self._project)
+
+    def model(self):
+        return self._module().model(self._project)
+
+
+class PosteriorsEngine(_LayoutEngine):
+    """Block 89: a recording, or a node by its description or its id."""
+    MODULE = "posteriors"
+
+    def record_subject(self, subject):
+        if isinstance(subject, str) and subject.startswith(nodes.PREFIX):
+            return nodes.PREFIX + nodes.resolve(self._project, subject)["id"]
+        return subject
+
+    def steps(self):
+        return self._module().steps()
+
+    def states(self, subject=None, params=None):
+        return self._module().states(self._project, subject, params)
+
+    def expected_cost(self, subject, step, params=None, progress=None):
+        return self._module().expected_cost(self._project, subject, step, params)
+
+    def parts(self, subject, step, params=None):
+        return self._module().parts(self._project, subject, step, params)
+
+    def needs_on_disk(self, step):
+        return self._module().needs_on_disk(step)
+
+    def job_plan(self, subject, step, params=None, n_parts=None):
+        return self._module().job_plan(self._project, subject, step, params, n_parts)
+
+
+class EmbeddingsEngine(_LayoutEngine):
+    """Block 90."""
+    MODULE = "embeddings"
+
+    def overlay(self, subject, other):
+        return self._module().overlay(self._project, subject, other)
+
+    def neighbour_parameters(self, subject):
+        return self._module().neighbour_parameters(self._project, subject)
+
+    def verdict(self, subject):
+        """embeddings.verdict of the record `test`; None without one."""
+        rec = self.read(subject, "test")
+        return None if rec is None else self._module().verdict(rec["summary"])
+
+
+class NodesEngine(_Adapter):
+    """Block 89's hierarchy (sbitool.nodes)."""
+    NAME = "Hierarchy"
+
+    def levels(self):
+        return nodes.levels(self._project)
+
+    def nodes_of(self, level):
+        return nodes.nodes_of(self._project, level)
+
+    def default_node(self, subject):
+        return nodes.default_node(self._project, subject)
+
+    def resolve(self, spec):
+        return nodes.resolve(self._project, spec)
+
+    def read_hierarchy(self):
+        return nodes.read_hierarchy(self._project)
+
+    def save_hierarchy(self, data):
+        nodes.save_hierarchy(self._project, data)
+        return nodes.read_hierarchy(self._project)
+
+    def propose_level(self, field, progress=None):
+        return nodes.propose_level(self._project, field)
+
+
+class ResultsEngine(_Adapter):
+    """Block 82's store."""
+    NAME = "Results"
+
+    def entries(self, layout=None):
+        return results.entries(self._project, layout)
+
+    def load_folder(self, path, progress=None):
+        return results.load_folder(self._project, path)
+
+
+class _Later(_Adapter):
+    """An engine whose module may not be there."""
+    ENGINE = ""
+
+    def load_module(self):
+        """The module; NotAvailable when it is not written. Another module
+        missing inside it is an error, as for a command (__main__.main)."""
+        try:
+            return self._module()
+        except ModuleNotFoundError as exc:
+            if exc.name != "sbitool." + self.MODULE:
+                raise
+            raise NotAvailable(self.ENGINE) from None
+
+
+class ExportEngine(_Later):
+    """Block 94 (sbitool.exporting), and the figures uploaded for an export."""
+    NAME, ENGINE, MODULE = "Export", "export", "exporting"
+
+    def __init__(self, project):
+        super().__init__(project)
+        self.uploads = Uploads(project)
+
+    def close(self):
+        self.uploads.clear()
+
+    def summary(self):
+        return self.load_module().read_summary(self._project)
+
+    def sets(self):
+        return self.load_module().read_sets(self._project)
+
+    def plan(self, set, panels=None):   # noqa: A002  (the API's name)
+        return self.load_module().plan(self._project, set, panels=panels)
+
+    def save_summary(self, changes):
+        return self.load_module().save_summary(self._project, changes)
+
+    def save_sets(self, sets):
+        return self.load_module().save_sets(self._project, sets)
+
+    def write(self, set, upload=None, panels=None, plan_digest=None,    # noqa: A002
+              stale="refuse", progress=None, cancel=None):
+        """exporting.write with the figures of `upload` (None: none)."""
+        figures, drawn = (None, None) if upload is None else self.uploads.files(upload)
+        return self.load_module().write(
+            self._project, set, figures=figures, drawn_from=drawn, panels=panels,
+            plan_digest=plan_digest, stale=stale, progress=progress, cancel=cancel)
+
+
+class JobsEngine(_Later):
+    """Block 91 (sbitool.jobs): writes a job's folder in the project; nothing
+    is submitted."""
+    NAME, ENGINE, MODULE = "Cluster jobs", "jobs", "jobs"
+
+    def write(self, layout, subjects, steps, params=None, heldout=None, n_parts=None):
+        return self.load_module().write(self._project, layout, subjects, steps, params=params,
+                                        heldout=heldout, n_parts=n_parts)
+
+
+class BuilderEngine(_Later):
+    """Block 95 (sbitool.builder)."""
+    NAME, ENGINE, MODULE = "Builder", "builder", "builder"
+
+    def architecture(self):
+        return self.load_module().architecture(self._project)
+
+    def validate_search(self, ranges):
+        return self.load_module().validate_search(self._project, ranges)
+
+
+ADAPTERS = {"project": ProjectEngine, "config": ConfigEngine, "processing": ProcessingEngine,
+            "dynamics": DynamicsEngine, "diagnostics": DiagnosticsEngine,
+            "posteriors": PosteriorsEngine, "nodes": NodesEngine, "embeddings": EmbeddingsEngine,
+            "results": ResultsEngine, "export": ExportEngine, "jobs": JobsEngine,
+            "builder": BuilderEngine}
+
+
+def engines(project):
+    """{engine name: its adapter} on the open project."""
+    return {name: cls(project) for name, cls in ADAPTERS.items()}
