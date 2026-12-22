@@ -251,7 +251,14 @@ def test_t50a_codec():
     # inline: at most INLINE_MAX elements; NaN and inf to None
     assert S.encode(np.arange(S.INLINE_MAX, dtype=float)) == [float(i) for i in range(S.INLINE_MAX)]
     assert isinstance(S.encode(np.arange(S.INLINE_MAX + 1)), dict)
-    assert S.encode(np.array([[1.0, np.nan], [np.inf, 4.0]])) == [[1.0, None], [None, 4.0]]
+    assert S.encode(np.array([[1.0, np.nan], [2.0, 4.0]])) == [[1.0, None], [2.0, 4.0]]
+    # a small float array that holds an infinity: base64, so that +inf, -inf and NaN stay apart
+    small = np.array([[1.0, np.nan], [np.inf, -np.inf]])
+    e = S.encode(small)
+    assert isinstance(e, dict) and e["dtype"] == "<f8" and e["shape"] == [2, 2], e
+    back = S.decode(e)
+    assert back[1, 0] == np.inf and back[1, 1] == -np.inf and np.isnan(back[0, 1]) and back[0, 0] == 1.0
+    assert S.encode(np.array([1, 2])) == [1, 2] and S.encode(np.array([np.inf], dtype=np.float32))["dtype"] == "<f4"
     assert S.encode(np.array([True, False])) == [True, False]
     assert S.encode(np.float32(2.5)) == 2.5 and type(S.encode(np.float32(2.5))) is float
     assert S.encode(np.int32(-3)) == -3 and type(S.encode(np.int32(-3))) is int
@@ -339,7 +346,8 @@ def test_t50c_calls():
     assert r.status_code == 200, r.get_data(as_text=True)
     got = S.decode(_body(r))["result"]
     assert got["big"].dtype == np.float32 and got["big"].tobytes() == sess.big.tobytes()
-    assert got["small"] == [[1.0, None], [None, 4.0]]
+    assert got["small"].shape == (2, 2) and got["small"][1, 0] == np.inf and np.isnan(got["small"][0, 1])
+    assert got["small"][0, 0] == 1.0 and got["small"][1, 1] == 4.0
     assert got["recording"] == {"electrodes": [{"id": 3, "x": 1.5, "y": None}]}
     assert got["W"] == 40 and got["window_s"] == 0.5 and got["ok"] is True
     assert got["pair"] == [1, 2.0, None]

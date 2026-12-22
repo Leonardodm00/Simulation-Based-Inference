@@ -142,7 +142,10 @@ def encode(obj):
     succeeds on it): dict keys become str (str or int keys only); tuples
     become lists; numpy scalars become Python numbers; a float that is NaN or
     infinite becomes None; a numpy array of at most INLINE_MAX elements
-    becomes nested lists (same NaN rule); a larger array becomes
+    becomes nested lists (NaN becomes None), unless it is a float array that
+    holds an infinity: then it travels in the base64 form, where +inf, -inf
+    and NaN stay what they are (as nested lists the three would all arrive
+    as None); a larger array becomes
     {"__ndarray__": True, "dtype": d, "shape": [...], "b64": ...}, the base64
     of its C-order little-endian bytes in d = "<f4" (float32), "<f8" (other
     floats), "<i8" (integers), "|u1" (bool), NaN kept in the bytes. None,
@@ -161,7 +164,7 @@ def encode(obj):
     if isinstance(obj, (list, tuple)):
         return [encode(v) for v in obj]
     if isinstance(obj, np.ndarray):
-        if obj.size <= INLINE_MAX:
+        if obj.size <= INLINE_MAX and not (obj.dtype.kind == "f" and np.isinf(obj).any()):
             return encode(obj.tolist())
         d = _wire_dtype(obj)
         a = np.ascontiguousarray(obj, dtype=np.dtype(d))

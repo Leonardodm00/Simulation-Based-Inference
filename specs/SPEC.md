@@ -13584,6 +13584,7 @@ server removes only folders it made itself in this process.
 | Size | Form | |
 |---|---|---|
 | at most `INLINE_MAX` = 64 elements | nested lists | block 50's |
+| at most `INLINE_MAX` elements, a float array that holds +inf or -inf | `{"__ndarray__": true, dtype, shape, b64}` | [orchestrator, 2026-12-22, found by block 96] as nested lists NaN, +inf and -inf all arrive as null; in the bytes each stays what it is. A small array with NaN only stays nested lists (null <-> NaN loses nothing). A SCALAR that is not finite still arrives as null: a page shows it as "not available", and no verdict is computed on a page. |
 | at most `B64_MAX` = 65536 bytes | `{"__ndarray__": true, dtype, shape, b64}` | block 50's |
 | larger | `{"__array_ref__": true, "name", "dtype", "shape", "bytes", "digest"}` | the page GETs `/api/array` when a panel draws it |
 
