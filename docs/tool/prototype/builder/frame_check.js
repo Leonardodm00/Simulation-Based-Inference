@@ -18,6 +18,11 @@ class DCLogic { constructor(props) { this.props = props || {}; this.state = null
   setState(u) { this.state = Object.assign({}, this.state || {}, typeof u === 'function' ? u(this.state) : u); } }
 global.document = { hidden: false, addEventListener() {}, removeEventListener() {}, createElement: () => stubCanvas() };
 const Component = new Function('DCLogic', code + '\nreturn Component;')(DCLogic);
+// every text with marks that the frame renders passes _segs: a mark inside a mark is recorded as it was written (the kit's rule: none)
+const NESTED = new Map(), segs0 = Component.prototype._segs, NEST = /[_^]\{[^{}]*[_^]\{/; let SEGN = 0;
+const XSEC = new Map(), explain0 = Component.prototype._explain;   // which shared explanation a text comes from
+Component.prototype._explain = function (id, layer) { const X = explain0.call(this, id, layer); if (X && X.found) X.sections.forEach(q => { if (!XSEC.has(q.text)) XSEC.set(q.text, new Set()); XSEC.get(q.text).add(id); }); return X; };
+Component.prototype._segs = function (t) { SEGN++; if (NEST.test(String(t))) NESTED.set(String(t), (NESTED.get(String(t)) || 0) + 1); return segs0.call(this, t); };
 const PROJ = (process.env.PIPELINE || '/home/claude/wt-pipeline') + '/hpc/pipeline/projects/';   // sci/pipeline, the code that runs (D-237)
 function stubCanvas() {
   const ctx = { measureText: t => ({ width: 30 * String(t).length }), fillText() {}, fillRect() {}, createRadialGradient: () => ({ addColorStop() {} }) };
@@ -228,6 +233,14 @@ segsOf(c)[0].click(); c.renderVals(); c.componentDidUpdate(); need(c._mode() ===
     V7().probRows.find(q => q.id === row0.id).ctlGo(); c7.componentDidUpdate();
     need(c7._sp().open.training === true && focused === inp && scrolled && scrolled.block === 'center', 'V7.4: the link opens the group, scrolls to the control and focuses it');
     c7._rootEl = null; }
+  // a problem caused by the searches: the link focuses a search's chip (the kit's), not the block
+  { const cs = new Component({ layer: 'expert' }); ['S-A2-only', 'S-A2'].forEach(id => cs.renderVals().spCamps.find(q => q.label === NAMES.campaigns[id].label).pick());
+    const E = partsDom(cs), blk = E.doc.createElement('div'), ib = E.doc.createElement('button'), chips = cs.renderVals().spCamps.map(q => { const b = E.doc.createElement('button'); b.className = 'kt-chip'; b.textContent = q.label; return b; });
+    blk.setAttribute('data-tour', 'sp-searches'); ib.className = 'kt-ib kt-exi'; blk.appendChild(ib); chips.forEach(b => blk.appendChild(b)); E.root.appendChild(blk);
+    let got = null; [blk, ib].concat(chips).forEach(e => { e.focus = () => { got = e; }; });
+    const r = cs.renderVals().probRows.find(q => q.cat === 'adv-variant-twice'); need(!!r && r.hasCtl && r.ctlLabel === 'Go to Searches', 'V7.4: the searches are the cause of "One arm searched twice"');
+    r.ctlGo(); cs.renderVals(); cs.componentDidUpdate(); need(got === chips[0], 'V7.4: its link focuses the first search\'s chip');
+    const m = markup.slice(markup.indexOf('data-tour="sp-searches"'), markup.indexOf('data-tour="rg-groups"')); need(/<sc-for list="\{\{ spCamps \}\}"[^>]*><button type="button" class="kt-chip"/.test(m), 'V7.4: the searches are the kit\'s chips in the markup'); cs._partsOff(); }
   V7().probRows.find(q => q.id === row0.id).hows[0].apply(); w = V7();
   need(!w.probRows.some(q => /^tu-replay\|margin\|/.test(q.id)) && deq(JSON.parse(w.cfgJson).search.space_overrides.margin, [0.2, 0.6]), 'V7.4: the fix applied removes the problem');
   // every message the space cases produce (this run's) maps to an entry of the catalogue
@@ -669,6 +682,14 @@ console.log('tour targets visited: ' + visited.size + '; required not visited: '
 need(VIOL.size === 0, 'no code identifier, project name or decision ID in any rendered value: ' + [...VIOL].slice(0, 8).join(' | '));
 console.log('identifiers found in rendered values: ' + VIOL.size);
 need(ARIA_N.n > 1000 && ARIA_BAD.size === 0 && !/aria-label="[^"{]*[_^]\{/.test(markup), 'no aria-label carries a _{ } or ^{ } mark (' + ARIA_N.n + ' read): ' + [...ARIA_BAD].slice(0, 6).join(' | '));
+// no mark inside a mark (the kit's rule: its first } closes it): none in the builder's own texts; the shared explanations
+// (frames/texts/explain.json, not this folder's) still hold some, listed here by entry: a new one fails, and so does one that was mended
+{ const of = t => [...(XSEC.get(t) || [])];
+  const own = [...NESTED.keys()].filter(t => of(t).length === 0), shared = [...new Set([].concat(...[...NESTED.keys()].map(of)))].sort();
+  const SHARED_NESTED = ['campaign', 'depth_exponent', 'dsn_on', 'embedding_size', 'head_fusion', 'log10_lambda_dsn', 'log10_lambda_rep', 'members', 'num_transforms', 'rep_on', 'stem_width', 'width_multiplier'];
+  need(SEGN > 1000 && own.length === 0, 'no text of the builder nests _{ } or ^{ }: ' + own.slice(0, 3).join(' | '));
+  need(shared.join() === SHARED_NESTED.join(), 'the shared explanations with a nested mark are the listed ones: ' + shared.join());
+  console.log('texts with marks rendered: ' + SEGN + '; nested in the builder\'s own: ' + own.length + '; shared explanations still nested: ' + shared.length + ' (' + shared.join(', ') + ')'); }
 console.log('aria-labels read: ' + ARIA_N.n + ', with a mark: ' + ARIA_BAD.size);
 console.log('layer, explanation and tour checks: ' + ((fails - f0) ? 'SOME FAILED ' : 'ALL PASS ') + (n - n0 - (fails - f0)) + '/' + (n - n0));
 console.log((fails ? 'SOME FAILED ' : 'ALL PASS ') + (n - fails) + '/' + n + ' checks');

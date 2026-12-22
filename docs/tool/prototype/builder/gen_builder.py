@@ -65,7 +65,7 @@ MONO = "'JetBrains Mono',ui-monospace,monospace"
 # The page's CSS, after the kit's stylesheet (kit_build.parts_css()): the places of the panels, the builder's own controls (the
 # two-headed range, the disclosures, the map) and, on the kit's classes, only what a place needs. Lato 400 and 700 only (G1).
 # Two panels at the sides and the drawing between them from 1100 px up; below, the panels stack under the drawing.
-# Tokens: @MONO@, @PALS@.
+# Tokens: @MONO@, @PALS@, @KITFOCUS@.
 CSS = """body{margin:0}
 a{color:var(--accent)}a:hover{color:var(--ink)}
 @PALS@
@@ -143,11 +143,12 @@ button:focus-visible,a:focus-visible,input:focus-visible{outline:2px solid var(-
 .rg-grp{border-top:1px solid var(--hair)}
 .rg-row{padding:8px 0 10px;border-top:1px solid var(--hair)}
 .rg-row:has(.rg-rov){padding:3px 0}
+.rg-row:has(.rg-rov) .rg-head{grid-template-columns:minmax(min-content,1fr) auto auto}   /* a long value wraps: it never takes the name's place */
 .rg-rows>.rg-row:first-child{border-top:0}
 .rg-head{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;column-gap:8px;min-height:34px}
 .rg-name{font-size:12.5px;line-height:1.3;min-width:0}
 .rg-scale{margin-left:7px;font-family:@MONO@;font-size:10.5px;color:var(--muted);white-space:nowrap}
-.rg-rov{font-family:@MONO@;font-size:12px;color:var(--ink);text-align:right;white-space:nowrap}
+.rg-rov{font-family:@MONO@;font-size:12px;color:var(--ink);text-align:right;text-wrap:balance}
 .rg-st{margin:0;font-size:11.5px;color:var(--muted)}
 .rg-sw{display:inline-flex;align-items:center;gap:7px;min-height:28px;padding:0 4px 0 2px;border:0;border-radius:4px;background:transparent;color:var(--muted);font:inherit;font-size:11.5px;cursor:pointer;white-space:nowrap}
 .rg-sw:hover{color:var(--ink)}
@@ -171,6 +172,7 @@ button:focus-visible,a:focus-visible,input:focus-visible{outline:2px solid var(-
 .rg-r2::-webkit-slider-thumb{-webkit-appearance:none;pointer-events:auto;width:14px;height:14px;margin-top:10px;border-radius:50%;background:var(--accent);border:2px solid var(--surface);box-shadow:0 0 0 1px var(--accent);cursor:grab;transition:transform .15s}
 .rg-r2::-webkit-slider-thumb:hover{transform:scale(1.12)}
 .rg-r2::-moz-range-thumb{pointer-events:auto;width:10px;height:10px;border-radius:50%;background:var(--accent);border:2px solid var(--surface);box-shadow:0 0 0 1px var(--accent);cursor:grab}
+.rg-r2:focus-visible::-moz-range-thumb{@KITFOCUS@}
 .rg-r2:focus-visible::-webkit-slider-thumb{box-shadow:0 0 0 2px var(--surface),0 0 0 4px var(--accent)}
 .rg-chips{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px}
 .rg-diff{display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--accent);margin:0 0 2px 7px;vertical-align:middle}
@@ -221,7 +223,9 @@ button:focus-visible,a:focus-visible,input:focus-visible{outline:2px solid var(-
 .mb-right{position:relative;top:auto;right:auto;bottom:auto;width:auto;margin:0 12px 12px;order:4}
 }
 @media (prefers-reduced-motion:reduce){.mb-sech svg{transition:none}}"""
-CSS = CSS.replace('@PALS@', pal_css).replace('@MONO@', MONO)
+# the kit's focus ring (kit.css, the rule of its buttons and chips), for the one place that rule cannot reach: a slider's head in Firefox
+KITFOCUS = re.search(r'\.kt-chip:focus-visible\{([^}]+)\}', kit_build.read(SHARED + 'kit/kit.css')).group(1)
+CSS = CSS.replace('@PALS@', pal_css).replace('@KITFOCUS@', KITFOCUS).replace('@MONO@', MONO)
 assert not re.search(r'font-weight:\s*(500|600)', CSS), 'G1: Lato has 400 and 700 only'
 
 

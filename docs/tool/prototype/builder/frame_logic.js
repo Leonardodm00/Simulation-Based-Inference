@@ -222,7 +222,7 @@ _desc(path, A, hp) {
     nums: [['Blocks', A.nb + ' = 2^{' + hp.d + '}'], ['Stage widths', A.sw.join(', ')], ['Blocks per stage', A.sd.join(', ')], ['Length', lens], ['Receptive field', this._int(A.rf) + ' bins'], ['Parameters', this._int(A.enc)]] };
   if (base === 'stem') return { what: 'The first layer: one strided convolution that turns the trace into feature channels and shortens it, then GroupNorm and ReLU.', here: '1 → ' + A.W0 + ' channels, kernel 5, stride 4: ' + A.W + ' → ' + A.stem.Lout + ' steps.', why: 'The body then works on a shorter, richer signal, which costs less than convolving the raw trace many times.', nums: [['Channels', '1 → ' + A.W0], ['Length', A.W + ' → ' + A.stem.Lout], ['GroupNorm groups', String(A.stem.G)], ['Parameters', this._int(A.stem.params)]] };
   if (base.indexOf('stage:') === 0) { var st = A.stages[+base.slice(6)]; if (!st) return { what: '', here: '', why: '', nums: [] };
-    return { what: 'Consecutive blocks of the same width. The first halves the length (stride 2) and has a projection shortcut; the others keep length and width.', here: st.depth + ' block' + (st.depth > 1 ? 's' : '') + ' of ' + st.width + ' channels; length ' + st.Lin + ' → ' + st.Lout + '.', why: 'Block j gets width w_{j} = w_{0} m^{k_{j}}, with k_{j} the rounded log(j + 1) / log m: the number of stages follows from the depth and the multiplier m.',
+    return { what: 'Consecutive blocks of the same width. The first halves the length (stride 2) and has a projection shortcut; the others keep length and width.', here: st.depth + ' block' + (st.depth > 1 ? 's' : '') + ' of ' + st.width + ' channels; length ' + st.Lin + ' → ' + st.Lout + '.', why: 'Block j gets width w_{j} = w_{0} m^{k(j)}, with k(j) the rounded log(j + 1) / log m: the number of stages follows from the depth and the multiplier m.',
       nums: [['Width', st.width + ' channels'], ['Blocks', String(st.depth)], ['Length', st.Lin + ' → ' + st.Lout], ['GroupNorm groups', String(st.G)], ['Receptive field after', this._int(st.rf) + ' bins'], ['Parameters', this._int(st.params)]] }; }
   if (base.indexOf('block:') === 0) { var bo = blockOf(+base.slice(6)); if (!bo) return { what: '', here: '', why: '', nums: [] }; var b = bo.b;
     var nums = [['Channels', b.cin + ' → ' + b.cout], ['Length', b.Lin + ' → ' + b.Lout], ['Stride', String(b.s)], ['Shortcut', b.proj ? '1×1 convolution + GroupNorm' : 'identity'], ['GroupNorm groups', String(b.G)]];
@@ -408,7 +408,7 @@ _focusAfter() {              // V7.4: a problem's "which control" link scrolls t
   var el = root.querySelector('[data-tour="' + t + '"]'); if (!el) return;
   if (el.scrollIntoView) el.scrollIntoView({ block: 'center', inline: 'nearest' });
   var f = null;   // the value itself first (a typed field, a slider's head, a level), the switch last
-  if (el.querySelector) ['input:not([type="range"])', 'input', '.rg-chips button', 'button[role="switch"]'].some(function (q) { f = el.querySelector(q); return !!f; });
+  if (el.querySelector) ['input:not([type="range"])', 'input', '.kt-chip', 'button[role="switch"]'].some(function (q) { f = el.querySelector(q); return !!f; });
   if (!f) { if (el.setAttribute) el.setAttribute('tabindex', '-1'); f = el; }
   if (f && f.focus) f.focus();
   this._focused = t;

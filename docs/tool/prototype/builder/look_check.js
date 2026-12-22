@@ -24,6 +24,9 @@ need(classes.length > 60 && !classes.some(k => GONE.test(k)), '(1) no class of t
   need(own.length > 40 && bare.length === 0, '(1) every class of the builder in the markup has its rule (' + own.length + '): ' + bare.join()); }
 need(!/setNav|setSet\b|setTourBtn|cpBg|chipC\(/.test(code), '(1) no slot or inline colour of the other look in the script');
 need(!/ style="background: \{\{ [\w.]+ \}\}; color:/.test(markup), '(1) a chip takes its colours from the kit, not inline');
+// a slider's head keeps the kit's own focus ring in Firefox (its declarations, read from kit.css), after the head's rule at rest
+{ const kf = /\.kt-chip:focus-visible\{([^}]+)\}/.exec(fs.readFileSync(PROTO + 'frames/shared/kit/kit.css', 'utf8')), at = css.indexOf('.rg-r2:focus-visible::-moz-range-thumb{' + (kf && kf[1]) + '}');
+  need(!!kf && /outline:/.test(kf[1]) && at > css.indexOf('.rg-r2::-moz-range-thumb{') && css.indexOf('.rg-r2::-moz-range-thumb{') > 0, '(1) the head\'s focus ring in Firefox is the kit\'s: ' + (kf && kf[1])); }
 // the components
 class DCLogic { constructor(p) { this.props = p || {}; this.state = null; } setState(u) { this.state = Object.assign({}, this.state || {}, typeof u === 'function' ? u(this.state) : u); } }
 global.window = global; global.document = { addEventListener() {}, removeEventListener() {} };

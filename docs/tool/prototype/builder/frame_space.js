@@ -129,8 +129,8 @@ _dom(a) { return a.logUI ? [Math.pow(10, a.ui[0]), Math.pow(10, a.ui[1])] : [a.u
 _fx() { if (!this._FX) this._FX = kitDraw().fmtx; return this._FX; }   // the kit's ONE formatter (U7): the true minus
 _fmtV(a, v) { return this._fx().minus(this._fmtV0(a, v)); }
 _fmtV0(a, v) {
+  if (a.kind === 'cat') { var l = (a.levels || []).filter(function (x) { return x[0] === v; })[0]; return l ? l[1] : String(v); }   // a level by its display name, also where the code's value is a word
   if (typeof v === 'string') return v;
-  if (a.kind === 'cat') { var l = (a.levels || []).filter(function (x) { return x[0] === v; })[0]; return l ? l[1] : String(v); }
   if (a.kind === 'int') return String(Math.round(v));
   if (a.logUI) return v < 1e-3 ? v.toExponential(0).replace('e-', 'e−') : String(Number(v.toPrecision(2)));
   return String(Number(v.toFixed(3)));
