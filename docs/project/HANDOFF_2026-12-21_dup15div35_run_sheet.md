@@ -2,6 +2,7 @@
 
 | Date | Change |
 |---|---|
+| 2026-12-22 | v1.3. D5-D7 done: `WT BANK OK`, 20 wells, 318 windows (1481/A2: no region). Open: 1481 and 2181 give identical counts for wells A3 and B1 -- the files are to be compared (`diff -rq`) before the results are read. Next: D8 (the evaluation's dry run). |
 | 2026-12-22 | v1.2. D0-D4 done on davinci: 21 wells x 9 sub-regions = 189 units, manifest sha256 `adbe2f922a0f686d` (11:24); the partial wells extracted. Next: D5 (the bank's dry run). |
 | 2026-12-21 | v1.1. The independent check returned (PASS WITH ISSUES, no BLOCKER; D-304): SBI `sci/coarse` is now f3a24e7 (D0b's pass). Steps D5-D10 written (sec. 3b). If D1's rename is skipped, D2 lists 22 wells and D5 refuses. |
 | 2026-12-21 | v1. Written by the commentary chat (orchestrator). Steps D0-D4 (the extraction) use existing code and are ready; D5 onward waits for the independent check of SBI `sci/coarse` 0646e1b. Nothing run on davinci yet. |
