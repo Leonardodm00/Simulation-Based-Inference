@@ -2,6 +2,7 @@
 
 | Date | Change |
 |---|---|
+| 2026-12-22 | v1.6. The three-plate build done on davinci `[CLUSTER, the user's paste of 12:04]`: `WT BANK OK`, 16 wells, 276 windows (plate1481 4 wells / 60, plate2013 6 / 108, plate2816 6 / 108; 1481/A2 no region), equal to the first build's rows for these wells; the evaluation's dry run: 2 jobs. Next: D9 (submit), D10 (the first look's samples). |
 | 2026-12-22 | v1.5. D-313: plate 2181 left out. Three classes (0 `plate1481`, 1 `plate2013`, 2 `plate2816`), 17 wells. Every path of sec. 3 and 3b changes: extraction root `.../DUP15Div35/extracted_dup15div35_p3`, bank `runs/dup15div35/regions_p3`, evaluation `runs/dup15div35/evaluation_rec_p3`; D2's pass is 17 wells (array 0-16); D7's ceiling 306 rows; D10 4 jobs. The first build's folders stay, unused. Sec. 1's table: read without the row of plate 2181. |
 | 2026-12-22 | v1.4. Confirmed: wells A3 and B1 of plates 1481 and 2181 are the same files (`diff -rq`: 0 differ). A1 and A2 to be compared on their common files. The treatment of plate 2181 is open (the user's call). |
 | 2026-12-22 | v1.3. D5-D7 done: `WT BANK OK`, 20 wells, 318 windows (1481/A2: no region). Open: 1481 and 2181 give identical counts for wells A3 and B1 -- the files are to be compared (`diff -rq`) before the results are read. Next: D8 (the evaluation's dry run). |
