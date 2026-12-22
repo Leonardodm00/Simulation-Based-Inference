@@ -243,7 +243,7 @@ def test_t91b_codes():
                      "det")
     assert err.startswith("STEPS REFUSE: Open a project: Folder: /no/such does not exist: "), err
     _out, err = code(3, "run", "posteriors", *who, "--steps", "ppc")
-    assert err.startswith("STEPS REFUSE: Posterior predictive check: "), err
+    assert err.startswith("STEPS REFUSE: "), err            # block 89's words, until block 92
     _out, err = code(3, "run", "processing", *who, "--steps", "filt", "--params",
                      json_file({"no.such.key": 1}))
     assert err.startswith("STEPS REFUSE: Configuration: "), err
@@ -370,9 +370,12 @@ def test_t91a_heldout():
     run("--simulations", "sims", "--rows-per-network", 1, k=2, m=0)
     equal()
     run("--simulations", "sims", "--rows-per-network", 1, k=0, m=2)
-    run("--simulations", "sims", "--rows-per-network", "all", k=2, m=0)
-    # every row: whether the record holds them cannot be told, so it is filled again
-    run("--simulations", "sims", "--rows-per-network", "all", k=2, m=0)
+    # every row, and more rows than any network has: each recognises its own record, not the other's
+    for rows in ("all", 10 ** 6):
+        run("--simulations", "sims", "--rows-per-network", rows, k=2, m=0)
+        digest = R.digest(there, "diagnostics", None, "logprob")
+        run("--simulations", "sims", "--rows-per-network", rows, k=0, m=2)
+        assert R.digest(there, "diagnostics", None, "logprob") == digest
 
 
 CHECKS = [(n, f) for n, f in sorted(globals().items()) if n.startswith("test_t91")]

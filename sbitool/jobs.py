@@ -60,6 +60,7 @@ RESOURCE_KEYS = ("ncpus", "mem", "walltime", "rounds")
 SENT_CONFIG = ("sbitool.json", "hierarchy.json")        # of config/
 
 NAME_JOB, NAME_CLUSTER, NAME_LOAD = "The job", "The cluster", "Load results"
+NAME_NOT_YET = "Not available yet"
 NAME_EARLIER = "Run the earlier step first"
 NOTE_NONE = "not estimated"
 SECONDS_PER_HOUR = 3600.0
@@ -281,7 +282,8 @@ class _Draft(object):
         if not steps:
             _refuse("no step chosen", "A job computes at least one step.")
         if self.layout == "posteriors" and "ppc" in steps:
-            PO.job_plan(self.project, None, "ppc")      # the engine's refusal (block 92 is held)
+            _refuse("the predictive check is not built", "Leave this step out: neither this "
+                    "computer nor the cluster can compute it yet.", NAME_NOT_YET)   # block 92
         asked = [None] if self.layout in ST.MODEL_LAYOUTS else list(dict.fromkeys(subjects or ()))
         if not asked:
             _refuse("nothing chosen", "A job is for at least one recording or node.")
@@ -731,9 +733,12 @@ def progress(folder):
 def load(project, folder):
     """Loads a job's folder copied back, from anywhere: results.load_folder on the records the job
     computed (those whose file is not one that was sent: a record made here meanwhile is not
-    replaced by the older one sent along), then every file of a unit of a step in parts that is
-    not here, so that an unfinished array can be finished here. Returns load_folder's dict with
-    "parts" (the files copied) and "progress". Refused, name "Load results": no plan.json."""
+    replaced by the older one sent along), then the units of the steps in parts, so that an
+    unfinished array can be finished here: a unit that is not here is copied; one whose file here
+    is still the one that was sent is replaced by the job's; one that changed here since the job
+    was written is kept as it is here, and named. Returns load_folder's dict with "parts" (the
+    files copied), "kept" ([path relative to the project] of the units kept that differ from the
+    job's) and "progress". Refused, name "Load results": no plan.json."""
     from sbitool import results as R
     folder = os.path.abspath(folder) if isinstance(folder, str) and folder else "."
     plan, inner = read_plan(folder, NAME_LOAD), os.path.join(folder, PROJECT)
@@ -748,23 +753,31 @@ def load(project, folder):
                         and plan["given"].get(rel) != R.digest_file(os.path.join(d, f)):
                     records.add(rel)
     out = R.load_folder(project, inner, only=records)
-    n = 0
+    n, kept = 0, []
     for rel in sorted(units):
         top, *rest = rel.split("/")
         to = project.path_for(top, *rest, parents=True)
-        if not os.path.lexists(to):
-            with open(os.path.join(inner, *rel.split("/")), "rb") as fh:
-                R._write_atomic(to, fh.read())
-            n += 1
-    return dict(out, parts=n, progress=progress(folder))
+        theirs = os.path.join(inner, *rel.split("/"))
+        if os.path.lexists(to):
+            here = R.digest_file(to)
+            if here == R.digest_file(theirs):
+                continue
+            if here != plan["given"].get(rel):
+                kept.append(rel)
+                continue
+        with open(theirs, "rb") as fh:
+            R._write_atomic(to, fh.read())
+        n += 1
+    return dict(out, parts=n, kept=kept, progress=progress(folder))
 
 
 # ------------------------------------------------------------------ the scripts
 def _submit_text(cluster, stages):
     """submit.sh. Every value is checked by _cluster_problems to stand between double quotes."""
-    rows = "\n".join("sub %s %d %d %s %s %d" % (
+    rows = "\n".join("sub %s %d %d %s %s %d %d" % (
         st["name"], len(st["tasks"]), st["resources"]["ncpus"], st["resources"]["mem"],
-        st["resources"]["walltime"], st["resources"]["rounds"]) for st in stages)
+        st["resources"]["walltime"], st["resources"]["rounds"], st is stages[-1])
+        for st in stages)
     text = SUBMIT_SH
     for mark, value in (("@SBI_DIR@", cluster["sbi_dir"]), ("@SBIX_DIR@", cluster["sbix_dir"]),
                         ("@ENV@", cluster["env"]), ("@QUEUE@", cluster["queue"]),
@@ -798,12 +811,15 @@ fi
 cd "$SBI_DIR"
 export OMP_NUM_THREADS="${NCPUS:-1}" MKL_NUM_THREADS="${NCPUS:-1}" PYTHONDONTWRITEBYTECODE=1
 if [ -n "${SBIX_DIR:-}" ]; then export SBIX_DIR; fi
-# the roadmap's markers: only for a job whose cluster.json names a stage
+# The roadmap's markers, only for a job whose cluster.json names a stage. Every stage writes
+# "running" when it starts; "done" is written by the last round of the job's last stage alone
+# (ROADMAP_LAST=1); a stage before it writes its end only when it failed.
 if [ -n "${ROADMAP_STAGE:-}" ] && [ -f "$SBI_DIR/specs/roadmap/hpc_status.sh" ]; then
     export ROADMAP_STAGE ROADMAP_N_TASKS="$N_TASKS"
     . "$SBI_DIR/specs/roadmap/hpc_status.sh" || true     # its own lookups must not end the job
     roadmap_job_start
-    trap 'roadmap_job_end $?' EXIT
+    if [ "${ROADMAP_LAST:-0}" = "1" ]; then trap 'roadmap_job_end $?' EXIT
+    else trap 'end=$?; if [ "$end" != "0" ]; then roadmap_job_end "$end"; fi' EXIT; fi
 fi
 TASK="${PBS_ARRAY_INDEX:-0}"
 echo "STEPS JOB: host $(hostname), job ${PBS_JOBID:-none}, stage $STAGE, task $TASK of $N_TASKS, ncpus ${NCPUS:-unset}, env $ENV_NAME"
@@ -831,17 +847,18 @@ if [ "$MODE" = "--stop" ]; then
     echo "STEPS STOP OK"; exit 0
 fi
 LAST=""
-sub() {    # <stage> <tasks> <ncpus> <mem> <walltime> <rounds>: after the stage submitted before it
-    local stage="$1" n="$2" r id; local -a cmd
+sub() {    # <stage> <tasks> <ncpus> <mem> <walltime> <rounds> <1 for the last stage>
+    local stage="$1" n="$2" r id last; local -a cmd
     for ((r = 1; r <= $6; r++)); do
+        last=0; if [ "$7" -eq 1 ] && [ "$r" -eq "$6" ]; then last=1; fi
         cmd=(qsub -N "sb_$stage" -q "$QUEUE" -l "select=1:ncpus=$3:mem=$4" -l "walltime=$5" -j oe)
         # PBS Pro refuses an array of one: one task is a plain job
         if [ "$n" -gt 1 ]; then cmd+=(-J "0-$((n - 1))%$MAX_RUNNING" -o "$JOB_DIR/logs/$stage.$r.^array_index^.log")
         else cmd+=(-o "$JOB_DIR/logs/$stage.$r.log"); fi
-        # rounds of a plain job go on whatever the round before ended with; everything else after success
+        # rounds of a plain job go on whatever the one before ended with; all else after success
         if [ "$r" -gt 1 ] && [ "$n" -eq 1 ]; then cmd+=(-W "depend=afterany:$LAST")
         elif [ -n "$LAST" ]; then cmd+=(-W "depend=afterok:$LAST"); fi
-        cmd+=(-v "JOB_DIR=$JOB_DIR,STAGE=$stage,N_TASKS=$n,SBI_DIR=$SBI_DIR,SBIX_DIR=$SBIX_DIR,ENV_NAME=$ENV_NAME,ROADMAP_STAGE=$ROADMAP_STAGE${SKIP_CONDA:+,SKIP_CONDA=$SKIP_CONDA}" "$JOB_DIR/run_task.pbs")
+        cmd+=(-v "JOB_DIR=$JOB_DIR,STAGE=$stage,N_TASKS=$n,SBI_DIR=$SBI_DIR,SBIX_DIR=$SBIX_DIR,ENV_NAME=$ENV_NAME,ROADMAP_STAGE=$ROADMAP_STAGE,ROADMAP_LAST=$last${SKIP_CONDA:+,SKIP_CONDA=$SKIP_CONDA}" "$JOB_DIR/run_task.pbs")
         if [ "$MODE" = "--dry-run" ]; then echo "${cmd[*]}"; LAST="<$stage.$r>"
         else id="$("${cmd[@]}")"; echo "$stage $id" >> "$IDS"; echo "STEPS SUBMIT: $stage $id"; LAST="$id"; fi
     done

@@ -136,8 +136,8 @@ def states(project, layout, subject, params=None):
 
 def _heldout_there(project, heldout):
     """Whether the record `heldout`, done for this model, was filled from the source named by
-    `heldout`. When that cannot be told (every row asked for, or more rows than a network has)
-    the answer is no, and it is filled again."""
+    `heldout`, with the same number of rows asked for. A record that does not say what was asked
+    is filled again."""
     from sbitool import results as R
     s = R.read_record(project, "diagnostics", None, HELDOUT)
     if s is None:
@@ -148,10 +148,9 @@ def _heldout_there(project, heldout):
         npz = os.path.join(path, "%s_sim.npz" % s["stem"])
         return s["source"] == "evaluation" and s["path"] == path and os.path.isfile(npz) \
             and inputs.get("evaluation") == R.digest_source(project, npz)
-    # rows_per_network in the summary is the largest number of rows a network has there: equal
-    # to the number asked for, the rows are the same whatever number was asked for then
     return s["source"] == "bank" and s["label"] == heldout["simulations"] \
-        and s["rows_per_network"] == heldout.get("rows_per_network")
+        and "rows_per_network_asked" in s \
+        and s["rows_per_network_asked"] == heldout["rows_per_network"]
 
 
 def _done(project, layout, subject, step, params, heldout=None):
@@ -294,7 +293,7 @@ def run_steps(project, layout, subject, steps, params=None, route="hpc", again=F
                     mod.load_evaluation(project, heldout["evaluation"], **told)
                 else:
                     mod.compute_heldout(project, heldout["simulations"],
-                                        heldout.get("rows_per_network"), params=params,
+                                        heldout["rows_per_network"], params=params,
                                         route=route, **told)
             else:
                 mod.run(project, subject, step, params, route=route, **told)

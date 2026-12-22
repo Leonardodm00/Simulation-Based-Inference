@@ -474,6 +474,10 @@ def compute_heldout(project, simulations, rows_per_network=2, params=None, progr
         arrays = _sample_bank(P, b, index, rows, rows_per_network, ctx, rep)
         summary = _heldout_summary(b, arrays, "bank", path, simulations, None,
                                    BY_SPLIT if same else BY_OTHER)
+        # what was asked (None: every row), beside the most rows a network has here: a job sent
+        # again recognises its own record by it (block 91)
+        summary["rows_per_network_asked"] = None if rows_per_network is None \
+            else int(rows_per_network)
         rep.finish()
         return arrays, summary, ()
 
