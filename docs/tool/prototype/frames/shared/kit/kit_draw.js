@@ -108,14 +108,17 @@ function kitDraw() {
       hits.push({ x0: p.x, x1: p.x + p.w, y0: p.y, y1: p.y + p.h, id: s.name, text: s.name + ', n = ' + n }); });
     ctx.restore(); return hits;
   };
-  // a matrix with a ramp and its colour bar: o = { m: [[]], rows: [names], cols: [names], ramp: 'div'|'seq', lo, hi, name, unit }
+  // a matrix with a ramp and its colour bar: o = { m: [[]], rows: [names], cols: [names], ramp: 'div'|'seq', lo, hi, name, unit,
+  // undefinedText? (what an empty cell says on hover; 'not resolved') }
   D.matrix = function (ctx, r, S, o) {
     var C = S.C, nr = o.m.length, nc = o.m[0].length, barW = 64, side = Math.min((r.w - barW - 76) / nc, (r.h - 30) / nr), cell = Math.max(2, side), hits = [];
     var x0 = r.x + 70, y0 = r.y + 10 + Math.max(0, (r.h - 30 - cell * nr) / 2), gap = cell > 10 ? 1 : 0;
     function col(v) { var t = (v - o.lo) / (o.hi - o.lo); t = Math.max(0, Math.min(1, t)); return o.ramp === 'seq' ? C.seq(t) : C.div(t); }
+    // a cell without a value (NaN, null) takes no colour: the surface with a hairline round it, and says so on hover (K-f)
+    function gap0(v) { return v === null || v === undefined || v !== v; }
     ctx.save();
-    for (var i = 0; i < nr; i++) for (var j = 0; j < nc; j++) { ctx.fillStyle = col(o.m[i][j]); ctx.fillRect(x0 + j * cell + gap / 2, y0 + i * cell + gap / 2, cell - gap, cell - gap);
-      hits.push({ x0: x0 + j * cell, x1: x0 + (j + 1) * cell, y0: y0 + i * cell, y1: y0 + (i + 1) * cell, id: i + ',' + j, text: o.rows[i] + ' / ' + o.cols[j] + ': ' + o.m[i][j].toFixed(2) }); }
+    for (var i = 0; i < nr; i++) for (var j = 0; j < nc; j++) { if (gap0(o.m[i][j])) { if (cell > 4) { ctx.strokeStyle = C.hair2; ctx.lineWidth = 1; ctx.strokeRect(x0 + j * cell + gap / 2 + 0.5, y0 + i * cell + gap / 2 + 0.5, cell - gap - 1, cell - gap - 1); } } else ctx.fillStyle = col(o.m[i][j]), ctx.fillRect(x0 + j * cell + gap / 2, y0 + i * cell + gap / 2, cell - gap, cell - gap);
+      hits.push({ x0: x0 + j * cell, x1: x0 + (j + 1) * cell, y0: y0 + i * cell, y1: y0 + (i + 1) * cell, id: i + ',' + j, text: o.rows[i] + ' / ' + o.cols[j] + ': ' + (gap0(o.m[i][j]) ? o.undefinedText || 'not resolved' : o.m[i][j].toFixed(2)) }); }
     ctx.fillStyle = C.muted; ctx.font = D.font(S, 10); ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
     if (cell >= 11) o.rows.forEach(function (nm, k) { ctx.fillText(nm, x0 - 5, y0 + (k + 0.5) * cell); });
     // the colour bar: quantity, unit, ends (P3)

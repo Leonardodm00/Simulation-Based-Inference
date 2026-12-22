@@ -1,0 +1,189 @@
+{
+ "frame": "/home/claude/work/frames_d232/kit/KitDemoNeeds.dc.html",
+ "sizes": [
+  "1440x900",
+  "1100x760"
+ ],
+ "steps": [
+  {
+   "name": "before",
+   "wait": 300,
+   "screenshot": true,
+   "audit": true,
+   "texts": true
+  },
+  {
+   "name": "preset",
+   "click": "tour:preset-needs",
+   "wait": 300,
+   "screenshot": true,
+   "audit": true,
+   "texts": true
+  },
+  {
+   "name": "run",
+   "click": "tour:run-go",
+   "wait": 500
+  },
+  {
+   "name": "ran",
+   "wait": 9000,
+   "check": {
+    "absent": [
+     "tour:run-cancel"
+    ]
+   },
+   "screenshot": true,
+   "audit": true,
+   "texts": true
+  },
+  {
+   "name": "card_list",
+   "click": "tour:pick-card-held-other",
+   "wait": 200,
+   "screenshot": true,
+   "audit": true,
+   "texts": true
+  },
+  {
+   "name": "card_search",
+   "set": {
+    "target": "tour:pick-card-held-other-in",
+    "value": "batch c 3"
+   },
+   "wait": 200,
+   "screenshot": true,
+   "audit": true,
+   "texts": true
+  },
+  {
+   "name": "card_chosen",
+   "eval": "(function(){var e=document.querySelector('[data-tour=\"pick-card-held-other-in\"]');e.focus();e.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true}));return 1})()",
+   "wait": 200,
+   "screenshot": true,
+   "audit": true,
+   "texts": true
+  },
+  {
+   "name": "card_short",
+   "click": "tour:pick-card-held-bank",
+   "wait": 200,
+   "screenshot": true,
+   "audit": true,
+   "texts": true
+  },
+  {
+   "name": "card_short_closed",
+   "key": "Escape",
+   "wait": 100
+  },
+  {
+   "name": "card_button",
+   "click": "tour:cardbtn-held-load",
+   "wait": 200,
+   "screenshot": true,
+   "audit": true,
+   "texts": true
+  },
+  {
+   "name": "more_list",
+   "click": "tour:more-hist",
+   "wait": 200,
+   "screenshot": true,
+   "audit": true,
+   "texts": true
+  },
+  {
+   "name": "more_open",
+   "eval": "(function(){var e=document.querySelectorAll('[data-tour=\"pick-more-hist-other\"]');e[e.length-1].click();return e.length})()",
+   "wait": 200,
+   "screenshot": true,
+   "audit": true,
+   "texts": true
+  },
+  {
+   "name": "panel_waits",
+   "eval": "(function(){window.__dc.inst.setState({pickOn:null,pop:null});window.__dc.inst._setMore?0:0;var c=window.__dc.inst;var m=Object.assign({},c._st().more);m.hist=Object.assign({},m.hist,{live:'way'});c.setState({more:m});return 1})()",
+   "wait": 200,
+   "waitMax": 20,
+   "screenshot": true,
+   "audit": true,
+   "texts": true
+  },
+  {
+   "name": "panel_nothing",
+   "eval": "(function(){var c=window.__dc.inst;var m=Object.assign({},c._st().more);m.hist=Object.assign({},m.hist,{live:'here'});c.setState({more:m});c._setParam('smooth',6);return 1})()",
+   "wait": 300,
+   "screenshot": true,
+   "audit": true,
+   "texts": true
+  },
+  {
+   "name": "nothing_status",
+   "click": "tour:status-rate",
+   "wait": 200,
+   "check": {
+    "exists": [
+     "tour:status-link"
+    ]
+   },
+   "screenshot": true,
+   "audit": true,
+   "texts": true
+  },
+  {
+   "name": "step_off_status",
+   "click": "tour:status-ppc",
+   "wait": 200,
+   "screenshot": true,
+   "audit": true,
+   "texts": true
+  },
+  {
+   "name": "run_panel",
+   "click": "tour:stp-embedding",
+   "wait": 300,
+   "check": {
+    "exists": [
+     "tour:step-line-embedding"
+    ]
+   },
+   "screenshot": true,
+   "audit": true,
+   "texts": true
+  },
+  {
+   "name": "estimate",
+   "click": "tour:step-act-embedding-cost",
+   "wait": 200,
+   "waitMax": 20,
+   "screenshot": true,
+   "audit": true,
+   "texts": true
+  },
+  {
+   "name": "estimated",
+   "wait": 1200,
+   "screenshot": true,
+   "audit": true,
+   "texts": true
+  },
+  {
+   "key": "Escape"
+  },
+  {
+   "name": "config",
+   "click": "tour:rail-config",
+   "wait": 300,
+   "screenshot": true,
+   "audit": true,
+   "texts": true,
+   "check": {
+    "absent": [
+     "tour:names-placeholder",
+     "tour:model-name"
+    ]
+   }
+  }
+ ]
+}

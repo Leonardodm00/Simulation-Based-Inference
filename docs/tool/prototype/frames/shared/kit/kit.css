@@ -157,6 +157,7 @@ sc-if,sc-for{display:contents}
 .kt-pr1{display:flex;align-items:baseline;gap:8px}
 .kt-pn{flex:1;min-width:0;font-size:12.5px;display:flex;align-items:center;gap:6px}
 .kt-dot{width:6px;height:6px;border-radius:50%;background:var(--accent);flex:none}
+.kt-dot.kt-own{background:transparent;box-shadow:inset 0 0 0 1.5px var(--accent)}   /* the user's own value, equal to the default (README (13), H12) */
 .kt-pv{flex:none;font-family:@MONO@;font-size:12px;color:var(--ink)}
 .kt-pr2{display:flex;align-items:center;gap:8px;margin:3px 0 1px}
 .kt-range{flex:1;min-width:0;accent-color:var(--accent);margin:0;height:22px}
@@ -293,4 +294,24 @@ button.kt-stico{cursor:pointer}
 /* the Run card's row keeps "Steps and parameters" on its line when Cancel shows (2026-12-13) */
 .kt-runrow{flex-wrap:nowrap;min-width:0}
 .kt-runrow #run-open{min-width:0;overflow:hidden;text-overflow:ellipsis;flex:0 1 auto}
-
+/* (14) K-a: one choice from a long list; K-b, K-c: a panel without a picture; K-d: a line under a step; K-g: a group's note */
+.kt-pick{min-width:0}
+.kt-pkb{display:flex;justify-content:space-between;width:100%;box-sizing:border-box}
+.kt-pkl{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.kt-pkx{margin:4px 0 2px;border:1px solid var(--line);border-radius:4px;padding:4px}
+.kt-pkx .kt-text{margin-bottom:4px}
+.kt-pkf{height:0;outline:none}
+.kt-pks{max-height:196px;overflow-y:auto}
+.kt-pks .kt-seth{padding-left:6px}
+.kt-po{min-height:28px;padding:0 6px 0 2px;border-radius:3px}
+.kt-po.kt-at{background:var(--sel)}
+.kt-po[disabled]{opacity:.45;cursor:default}
+.kt-off .kt-pt{color:var(--muted)}
+.kt-tipw{white-space:normal;max-width:calc(100% - 24px);font-family:var(--sans);font-size:11.5px;line-height:1.4;padding:4px 8px;box-sizing:border-box}
+.kt-step:has(+ .kt-stl){border-bottom:0}
+.kt-stl{padding:2px 0 6px 24px;border-bottom:1px solid var(--hair)}
+.kt-stl .kt-note{margin:0}
+.kt-stgn{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:10.5px;color:var(--muted);opacity:.8}
+.kt-stgn ~ .kt-stlink{flex:none;white-space:nowrap}
+.kt-stoff .kt-stb{opacity:.55}
+.kt-stoff .kt-sd,.kt-smd.kt-stoff{border-color:var(--muted);background:var(--surface)}

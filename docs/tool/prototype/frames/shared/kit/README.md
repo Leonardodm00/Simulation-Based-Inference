@@ -22,7 +22,7 @@ the kit lacks stops and reports; it does not fork the kit and adds no CSS, no ma
 | `kit_colors.js` -> `kit_colors.json` | The colour sets (GD9): per palette, 2 to 12 categorical colours, measured; the sequential and diverging ramps. |
 | `kit_build.py` | `build(title, layout_js, data, out, tours, props)`: writes one self-contained `.dc.html`. |
 | `kit_check.js` | `load(frame)`, `all(F)`, `report(F)`: the node harness and the assertions of GD1 to GD11, V1, V5.4, V8.1 that every layout's check runs on itself. |
-| `demo/` | The demo frame `KitDemo.dc.html` (the worked example): `demo_data.py`, `demo_layout.js`, `demo_host.js` (13), `gen_demo.py`, `demo_check.js`, `demo.tours.json`, `render/make_scenarios.py`. |
+| `demo/` | The demo frame `KitDemo.dc.html` (the worked example): `demo_data.py`, `demo_layout.js`, `demo_host.js` (13), `demo_needs.js` (14), `gen_demo.py`, `demo_check.js`, `demo.tours.json`, `render/make_scenarios.py`. |
 
 Reads, never writes: `shared/palettes.json`, `shared/arrangements.json`, `shared/logo_spinner.js`, `shared/tour_rt.js`,
 `processing/region_colors.json` (the nine colours of V5.1, the base of the sets of 4 to 12).
@@ -62,7 +62,7 @@ optional:
 | `section` | string | the configuration file's section (GD7: `processing`, `dynamics`, `diagnostics`, `inference`, `embeddings`) |
 | `configPath` | string | the configuration file's path shown on the Configuration page |
 | `topbar` | `{items: [{text, title, tour}], links: [{label, href, title}]}` | the recording and / or the model the layout works on (mono text); the links to the layouts it leads to. "Viewer" (to `Main.dc.html`) is the kit's. |
-| `model` | `{name, placeholder: bool, parameters: [{id, name, symbol, unit, range: [lo, hi]}]}` | GD11 / D-241: the names are DATA OF THE LOADED MODEL. The kit reads them only from here (`S.pname(i)`, `S.model`); a layout never holds a names constant of its own. `placeholder: true` puts "Placeholder names" once on the Configuration page; an empty `parameters` list puts "shown by index" there and `S.pname(i)` gives `parameter i+1`. |
+| `model` | `null` (none: (14), K-h), or `{name, placeholder: bool, parameters: [{id, name, symbol, unit, range: [lo, hi]}]}` | GD11 / D-241: the names are DATA OF THE LOADED MODEL. The kit reads them only from here (`S.pname(i)`, `S.model`); a layout never holds a names constant of its own. `placeholder: true` puts "Placeholder names" once on the Configuration page; an empty `parameters` list puts "shown by index" there and `S.pname(i)` gives `parameter i+1`. |
 | `params` | `[{id, name, unit, kind, range, options, default, step, key}]` | every parameter of a computation (GD4). `kind`: `int`, `float` (with `range`, `step`), `choice` (with `options: [{v, label}]`), `bool`. `key`: the configuration key, dotted, starting with `section` (`inference.draws.n`). One table for the layout; a panel and a step name the ids they use. |
 | `steps` | `[{id, name, needs: [ids], params: [ids], route: 'both'|'hpc', needsWhat, ms, compute(P, data, results, example)}]` | the run's checklist (GD6), in the chain's order. `compute` returns the step's results (any value); it runs only at Run or Load results, with the parameters' values at that moment, which the kit keeps (`S.ran[step].params`). `route: 'hpc'` steps are disabled on this computer with `needsWhat` as the reason. `ms` the simulated duration on this computer. |
 | `panels` | `[panel]` (below) | the panels' content |
@@ -619,9 +619,9 @@ The host's interface (for SPEC.md, block 96): `kitHost` gives each step `run(ctx
   exactly as before.
 - The Run card's row stays on one line when Cancel shows (`kt-runrow`: Cancel small, "Steps and parameters" shrinks).
 
-## Added 2026-12-22 (13): the host's seam (H1 to H9), and five parts for a page that is not a layout
+## Added 2026-12-22 (13): the host's seam (H1 to H13), and five parts for a page that is not a layout
 
-### The seam (block 96, SPEC 96.2)
+### The seam (block 96, SPEC 96.2; H10 to H13 added on the host's implementer's findings)
 
 In the application a page is the frame's own script with one more name in its scope, `KIT_HOST` (`new Function('DCLogic',
 'KIT_HOST', code)`). In a frame the name does not exist, and `typeof KIT_HOST === 'undefined'` is the kit's test (`_hs()`):
@@ -639,6 +639,10 @@ leaves that part as it is in a frame.
 | H7 | `changed(key, value)` | the keys and forms of H1 except `params`, `results`, `ran`: `layer`, `explain`, `motion`, `pal`, `route`, `subj` at once; `time` and `view` 250 ms after their last change, and when the page is left. What `initial` or `kitPatch` set is not told back |
 | H8 | `kitPatch({results, ran, params, layer, explain, motion, pal, route, subj, time, view, fail, jobEnded})` | the host puts in what it read; only what is named changes; `kitPatch({})` draws again (after `state` or the problems changed) |
 | H9 | `cancelLine` (text or function) | shown in the Run card after Cancel, until it is empty (then `kitPatch({})`) or `kitPatch({jobEnded: true})` |
+| H10 | `kitPatch({running: {step, subject, frac, note, elapsed, cancel}})`, or `running` in `initial()` | a run this page did not start is shown as one of its own: dot, panels, progress, Run disabled, Cancel (when `cancel` is given: it is called, and H9's line shows). The same step again brings its progress; what is not named stays. It ends when the step's result or `fail` is put in, with `jobEnded`, or with `running: null` (which also drops one that waits). While another run is shown, the page's own or an adopted one, it WAITS: the last one told is kept and shows when the first has ended. The page's own run told back is ignored, and so is a cancelled one until it has ended |
+| H11 | `routeLines` (`{local, hpc}`, each optional, or a function) | the Run panel's line for a route. A member of the host and not a key of `initial()`: it is the page's wording, not a state, so it is neither patched nor told back |
+| H12 | `stored` (`{configuration key: value}`, a list of keys, or a function) | the value is the user's own. The kit had one mark: the filled dot beside the name, "differs from the default". Kept; added: the same dot as a RING when the user's own value equals the default, "Your own value" in the title, here and on the Configuration page. A row has no menu, so "Reset to default" is a small button after the name, there only for such a value; it calls `reset([id])` (H2). "Reset to defaults" is enabled by such a value too |
+| H13 | (nothing to give) | with a host, a step that is done or stale has its dot and counts in the status bar though this page never ran it; unticked, it has none, as before |
 
 | Key | Form |
 |---|---|
@@ -651,12 +655,12 @@ leaves that part as it is in a frame.
 
 What the host must hold to: `state` is asked many times in one drawing, so it answers from memory; it returns `null` for a step
 from the moment its run starts until the files have been asked again (an old answer would show the new result as stale). The
-layout's `kit` has `kit.patch` and `kit.figure`, the same two methods. The kit draws no other layout's run: a Problem of
-severity `refuse` disables Run.
+layout's `kit` has `kit.patch` and `kit.figure`, the same two methods. The kit draws no other LAYOUT's run (H10
+is for this layout's steps): a Problem of severity `refuse` disables Run.
 
 The demo `KitDemoHost.dc.html` (`demo/demo_host.js`, timers in place of a server; `demo/render/sc_host.json`) shows a saved
 result arriving, a refused slider, an open end, `none_at`, Cancel with its line, a job written, a load refused, three pictures.
-`kit_check.host(F)` checks H1 to H9 with deferred promises on any layout's frame, and is not part of `all`; `kit_check.load(path,
+`kit_check.host(F)` checks H1 to H13 with deferred promises on any layout's frame, and is not part of `all`; `kit_check.load(path,
 {host})` runs `all` with a host.
 
 ### Five parts for a page that is not a layout (each optional; `kit_check.pageParts`)
@@ -668,3 +672,24 @@ result arriving, a refused slider, an open end, `none_at`, Cancel with its line,
 | 3 | `kitFormat()` -> `{decimals, fmt, fmtx}` (in `kit_parts.js`, so in `parts_js()`) | the ONE formatter; `kitDraw()` takes it from there. `fmtx.num(v, dec, sep)`: `sep` true puts a thin space between thousands, a text that text |
 | 4 | `kitPopover`, `kitInfoButton`: `title` with `_{}` and `^{}` | set as sub and sup, read plainly in the accessible name. A mark in a mark is written too; `kit_check.nested(text)` finds one three deep |
 | 5 | `kitStatusIcon(doc, 'listed')`, `kitStatusIcon(doc, 'notlisted')` | a row that names a source. Not states of a run: their names are `names.json`'s `row_states: {listed, notlisted}`; until it holds them, the kit's "Listed" and "Not listed yet" |
+
+## Added 2026-12-22 (14): what the application's pages need (K-a to K-h)
+
+Each is a key of the layout, optional; a layout that names none is drawn as before. A function gets the state `S0` (`params`,
+`results`, `route`, `subject`), or `S` where the table says so. `kit` is the object of `kitLayout(kit)`: after a value of the
+layout's own has changed, `kit.patch({})` (13) draws again.
+
+| # | Key | What the kit does |
+|---|---|---|
+| K-a | `list: true` on a panel's `more` option (its `options` may then be a function), or a card's row `{id, name, list: true, options, value, set(v)}`; an option is `{v, label, group, dis, title}` | one button that names the current choice; the list opens under it, grouped, the current one checked, with a search field from 11 options on (every word typed must be in the name or its group). Down, Up, Page Down, Page Up, Enter, Escape (Home and End too where there is no field); an option with `dis` is passed over, `title` says why. `{more: 'panel.option'}` puts the panel's choice on a card, the same value. Ids `pick-more-<panel>-<option>`, `pick-card-<card>-<row>`, with `-in` (the field) and `-list` |
+| K-b | `panel.pending(S)` -> `null`, `{wait: true or text}`, or `{none: reason, link: {label, href}}` | asked whatever the step's state, so also when it is done or the panel has `feeds`. `wait`: the Computing chip, over the last picture if there is one. `none`: the empty ring with the reason under it, IN the picture, for a panel with `draw` and one with `view` alike; no legend, no result to export (`kitFigure` gives `null`). It is the one sentence a picture may hold (against GD2's letter; the orchestrator's ruling for block 100). The status is the ring of "not run", named "Nothing yet" when the panel's step is done or it has none (never "blocked"), its popover has the reason and the link (`status-link`); the picture's accessible name has it too. On hover only where it does not fit |
+| K-c | `step.unavailable`: a reason, or a function of `S0` that returns one or `null` | on both routes the step has the muted "blocked" dot in the stepper, its checkbox is off and cannot be ticked, its panel is grey with the reason in the picture (K-b), and the reason is in the Run panel, the dot's label and the panel's status. Run, "Run all again" and a job leave it out, and so the steps that need it ("Waits for “Name”: reason"). A result it already has is still shown. The status bar's count is of the steps that can run |
+| K-d | `step.line(S0)` -> text, or `{text, busy, buttons: [{id, label, do(kit), dis, title}]}` | a line under the step in the Run panel (`step-line-<step>`), with its buttons (`step-act-<step>-<id>`); `busy` shows Computing and disables them |
+| K-e | a card's row `{buttons: [{id, label, do(kit), dis(S), title, primary}], name}` | buttons on a card (`cardbtn-<card>-<id>`); `title` says why one is disabled |
+| K-f | `NaN`, `null` or `undefined` in `Dr.matrix`'s values; `undefinedText` | the cell is empty, with a hairline round it and no colour; hover says "not resolved" (or `undefinedText`). The colour range is the layout's `lo` and `hi`: leave such cells out when computing it |
+| K-g | `stepGroups[].note`: text, or a function of `S0` | beside the group's name in the stepper and in the Run panel. `kitStepper` takes `groupNote` and `off` (K-c) for a page that is not a layout |
+| K-h | `model: null`, or no `model` | a layout that works on no model: no name in the top bar, no note about parameter names on the Configuration page; `S.model` is `{name: '', parameters: []}`. `kit_check` then also asks that no rail page is of the kind `model` and no top-bar item is `model-name` |
+
+The demo `KitDemoNeeds.dc.html` (`demo/demo_needs.js`, preset "Needs"; `demo/render/sc_needs.json`) has each once.
+`kit_check.pageNeeds(F)` checks K-a to K-h on any layout's frame and, like `host`, is not part of `all`; `all` leaves a step that
+is unavailable out of what it expects of a run.

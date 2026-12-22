@@ -12,7 +12,7 @@ var KIT_LAYER_TABLE = { guided: 'the plain parts: results, the plain explanation
   expert: 'every panel, the configuration keys, the code\u2019s functions and the result keys', author: 'what writes the project: the saved arrangement, the configuration as written, the job' };
 class Component extends DCLogic {
 // with a host (README (13), H1) the first state is the project's; without one this is the default constructor
-constructor(...args) { super(...args); var H = this._hs(); if (H && H.initial) { var o = H.initial() || {}; this.state = Object.assign({}, this.state || {}, this._patchOf(o, {}), this._putResults(o, {})); } }
+constructor(...args) { super(...args); var H = this._hs(); if (H && H.initial) { var o = H.initial() || {}; this.state = Object.assign({}, this.state || {}, this._patchOf(o, {}), this._putResults(o, {}), this._adoptOf(o)); } }
 // ------------------------------------------------------------------ constants
 _G() { return { top: 46, bar: 30, rail: 52, head: 34, pad: 3, inset: 6, split: 8, minW: 220, minPic: 92, navC: 44, navF: 44, legend: 26, rmW: 288, rmMin: 240, rmMax: 440, strip: 52, sheetW: 340 }; }
 _LAYERS() { return ['guided', 'standard', 'expert', 'author']; }
@@ -139,7 +139,7 @@ _staleParams(sid) { var W = this._ranWith()[sid], P = this._params(), self = thi
 _needsAll(sid, acc) { var self = this; acc = acc || []; (this._step(sid).needs || []).forEach(function (n) { if (acc.indexOf(n) < 0) { acc.push(n); self._needsAll(n, acc); } }); return acc; }
 // the checklist: the user's choices, with dependencies forced
 _runSel() { var s = this._st(), route = this._route(), self = this, chosen = {}, forced = {};
-  this._steps().forEach(function (st) { var c = s.runSel && s.runSel[st.id] !== undefined ? s.runSel[st.id] : !self._done(st.id); if (st.route === 'hpc' && route === 'local') c = false; chosen[st.id] = c; });
+  this._steps().forEach(function (st) { var c = s.runSel && s.runSel[st.id] !== undefined ? s.runSel[st.id] : !self._done(st.id); if ((st.route === 'hpc' && route === 'local') || self._unav(st.id)) c = false; chosen[st.id] = c; });
   this._steps().forEach(function (st) { if (!chosen[st.id]) return; self._needsAll(st.id).forEach(function (n) { if (!self._done(n) && !chosen[n]) { chosen[n] = true; forced[n] = st.id; } }); });
   return { chosen: chosen, forced: forced }; }
 _running() { return this._st().running || null; }
@@ -185,7 +185,8 @@ _runAsync(steps, i) { var self = this, H = this._host(), id = steps[i].id, st = 
 _failOf(e) { var o = e && typeof e === 'object' ? e : { message: String(e) }; return { name: o.name && o.name !== 'Error' ? o.name : 'The step failed', line: o.line || o.message || '', what: o.what || o.message || '' }; }
 // Cancel: the running asynchronous step is abandoned (its host is told through onCancel), nothing of it is recorded; the steps
 // finished before it stay done; the run ends
-_runCancel() { var r = this._running(); if (!r || r.host || !(r.async || this._asyncOn)) return; this._asyncOn = false; this._runTok = (this._runTok || 0) + 1; (this._runCancels || []).forEach(function (f) { try { f(); } catch (e) {} });
+_runCancel() { var r = this._running(), A = this._adopt; if (r && r.adopted) { if (!A || !r.canCancel) return; this._adopt = null; this._adoptOff = A; this.setState({ running: null, runEnded: (this._st().runEnded || 0) + 1, lastRun: r.steps.slice(), lastTotal: null, runCancelled: A.step }); this._cb(function () { A.cancel(); }, [], null, 'the adopted run\u2019s cancel'); return; }
+  if (!r || r.host || !(r.async || this._asyncOn)) return; this._asyncOn = false; this._runTok = (this._runTok || 0) + 1; (this._runCancels || []).forEach(function (f) { try { f(); } catch (e) {} });
   this.setState({ running: null, runEnded: (this._st().runEnded || 0) + 1, lastRun: r.steps.slice(), lastTotal: null, runCancelled: r.steps[r.i] }); }
 _compute(sid, route, subj, given) { var k = subj || this._skey(), allR = Object.assign({}, this._resLatest || this._st().results || {}), allW = Object.assign({}, this._ranLatest || this._st().ranWith || {});
   var st = this._step(sid), P = this._params(), res = Object.assign({}, allR[k] || {}), W = Object.assign({}, allW[k] || {}), snap = {};
@@ -325,7 +326,8 @@ _rmOn() { return !this._rmFolded(); }
 _pageId(q) { return q.kind || q.id; }
 _page() { var self = this, s = this._st(), p = s.page === undefined ? this.props.page : s.page; var ok = ['arrange', 'config', 'tours'].concat((this._L().railPages || []).map(function (q) { return self._pageId(q); })); return ok.indexOf(p) >= 0 ? p : null; }
 // ------------------------------------------------------------------ panel status (GD5)
-_status(pid) { var p0 = this._P(pid); if (!p0.step && (p0.feeds || []).length) return this._statusFeeds(pid);
+_status(pid) { var p0 = this._P(pid), pq = this._pend(pid), rq = this._running(), fq = this._st().runFail || {}; if (pq && !this._pSteps(p0).some(function (q) { return (rq && rq.steps.indexOf(q) >= rq.i) || fq[q]; })) return { kind: pq.wait ? 'computing' : pq.off ? 'needs' : 'notrun', word: pq.none && !pq.off && (!p0.step || this._has(p0.step)) ? 'Nothing yet' : '', off: pq.off, reason: pq.reason || 'The data of this picture are on their way.', link: pq.link, avail: '' };
+  if (!p0.step && (p0.feeds || []).length) return this._statusFeeds(pid);
   var p = this._P(pid), run = this._running(), R = this._results(), W = this._ranWith(), route = this._route(), self = this, st = p.step ? this._step(p.step) : null, S;
   function avail() { if (!st) return p.availText || 'Computed here from the loaded data.'; var w = W[p.step]; if (!w) return st.route === 'hpc' ? 'Computed on the HPC: needs ' + (st.needsWhat || 'the cluster') + '.' : 'Computed here or on the HPC, by the run step \u201c' + st.name + '\u201d.';
     return w.route === 'hpc' ? 'Loaded from the cluster\u2019s results.' : 'Computed here.'; }
@@ -352,7 +354,7 @@ _segs(t) { return kitSegs(t); }
 // the information panel's four parts (GD3), by layer
 _infoParts(pid) { var p = this._P(pid), I = p.info || {}, li = this._li(), S = this._S(pid), self = this, parts = [];
   function para(t, cls) { return { cls: cls || 'kt-dp', segs: self._segs(t) }; }
-  var R0 = this._results(), res = null; if (I.result && (p.step ? p.step in R0 : !(p.feeds || []).length || p.feeds.some(function (q) { return q in R0; }))) { try { res = I.result(S); } catch (e) { res = null; } }
+  var R0 = this._results(), res = null; if (I.result && !this._none(pid) && (p.step ? p.step in R0 : !(p.feeds || []).length || p.feeds.some(function (q) { return q in R0; }))) { try { res = I.result(S); } catch (e) { res = null; } }
   if (res) parts.push({ tour: 'info-result', head: 'This result', paras: [].concat(res).map(function (t) { return para(t, 'kt-res'); }), srcs: [] });
   var what = typeof I.what === 'string' ? { plain: I.what } : (I.what || {}), wp = [para(what.plain || '')];
   if (li >= 1 && what.formal) [].concat(what.formal).forEach(function (t) { wp.push(para(t)); });
@@ -368,8 +370,9 @@ _parRows(ids) { var self = this, P = this._params(), s = this._st(), run = !!thi
   return ids.map(function (id) { var q = self._par(id), v = P[id], num = q.kind === 'int' || q.kind === 'float', err = (s.numErr || {})[id] || '';
     var dr = s.numDraft && s.numDraft[id] !== undefined ? s.numDraft[id] : num ? self._numText(q, v) : String(v);
     var xid = self._explainId(q.explain || q.id), xo = !!xid && s.exOpen === 'par:' + id;
-    var fx = self._fixed(q);
-    return { isFixed: !!fx, notFixed: !fx, fixedWhy: fx || '', exOn: !!xid, exTour: 'explain-par-' + id, exAria: 'Explain: ' + q.name, exPressed: xo, exToggle: function () { self.setState({ exOpen: xo ? null : 'par:' + id }); }, exShow: xo, exSecs: xo ? self._explainSecs(xid) : [], tour: 'par-' + id, domId: 'kt-par-' + id, name: q.name, markVis: !self._eq(v, q.default) ? 'visible' : 'hidden', valText: self._fmtVal(q, v), defText: self._fmtVal(q, q.default), key: q.key,
+    var fx = self._fixed(q), mk = self._mark(q, !self._eq(v, q.default));
+    return { isFixed: !!fx, notFixed: !fx, fixedWhy: fx || '', exOn: !!xid, exTour: 'explain-par-' + id, exAria: 'Explain: ' + q.name, exPressed: xo, exToggle: function () { self.setState({ exOpen: xo ? null : 'par:' + id }); }, exShow: xo, exSecs: xo ? self._explainSecs(xid) : [], tour: 'par-' + id, domId: 'kt-par-' + id, name: q.name, markVis: mk.vis, markCls: mk.cls, markTitle: mk.title, ownOn: !fx && self._stored(q), ownDis: run, ownTour: 'par-default-' + id, ownAria: 'Reset to default: ' + q.name, ownReset: function () { self._resetParams([id]); self._refocus('#kt-par-' + id + ' input, #kt-par-' + id + ' button'); },   /* its button goes with the mark: the focus stays in the row */
+      valText: self._fmtVal(q, v), defText: self._fmtVal(q, q.default), key: q.key,
       // a numeric parameter: its chips (its options) or, without options, a slider; and always ONE typed field (D-243, point 2)
       isNum: num, isSlider: num && !q.list && !(q.options || []).length && !self._open(q), openOn: num && self._open(q), openNote: self._openNote(q), isNumChips: num && (q.options || []).length > 0, hasErr: !!err, err: err,
       isChoice: q.kind === 'choice' && !fx, isBool: q.kind === 'bool', isIds: q.kind === 'ids', idsClearDis: q.kind !== 'ids' || !(v || []).length || run, idsClear: function () { self._setParam(id, []); },
@@ -425,11 +428,11 @@ componentDidMount() { var self = this;
   this._onScroll = function () { if (self._st().tour) self._ringUpdate(); }; if (typeof addEventListener === 'function') addEventListener('scroll', this._onScroll, true);
   this._measure(); this._drawAll(); }
 componentWillUnmount() { if (this._hs()) this._hostLateFlush(); if (typeof removeEventListener === 'function') { removeEventListener('resize', this._onResize); removeEventListener('scroll', this._onScroll, true); } var H = this._host(); if (this._tm) H.timer.clear(this._tm); if (this._rafId) H.caf(this._rafId); }
-componentDidUpdate() { this._measure(); this._drawAll(); this._loop(); this._ringUpdate(); if (this._hs()) this._hostChanged(); }
+componentDidUpdate() { this._measure(); this._drawAll(); this._loop(); this._ringUpdate(); if (this._hs()) { this._hostChanged(); this._adoptWaiting(); } }
 _measure() { var el = this._centre; if (!el || !el.getBoundingClientRect) return; var r = el.getBoundingClientRect(), s = this._st(), w = Math.round(r.width), h = Math.round(r.height);
   if (w > 0 && h > 0 && (w !== s.cw || h !== s.ch)) this.setState({ cw: w, ch: h }); }
 // the animation loop: the spirals while computing, the playback
-_busyOn() { return !!this._running() || (!!this._hs() && Object.keys(this._busyIds || {}).length > 0); }   // a run, or a saved result on its way (H3)
+_busyOn() { return !!this._running() || ((!!this._hs() || this._pendOn) && Object.keys(this._busyIds || {}).length > 0); }   // a run, or a saved result on its way (H3)
 _loop() { var self = this, run = this._busyOn(), pl = this._st().playing && this._motion();
   if ((run || pl) && !this._rafId) { var last = null; var step = function (ts) { self._rafId = null; var now = typeof ts === 'number' ? ts : Date.now(), dt = last === null ? 0 : Math.min(0.1, (now - last) / 1000); last = now;
       self._spinAll(now / 1000);
@@ -444,7 +447,7 @@ _size(pid) { if (this._lpSize && this._lpSize[pid] && !(this._cv && this._cv[pid
   var q = (this._lay || { panels: [] }).panels.filter(function (x) { return x.id === pid; })[0], G = this._G(), p = this._P(pid); if (!q) return { w: 400, h: 240 };
   return { w: Math.round(q.w - 2 * G.pad - 2), h: Math.round(q.h - 2 * G.pad - 2 - G.head - (p.nav ? G.navF : 0) - (p.legend ? G.legend : 0)) }; }
 _drawAll(fast) { var self = this; (this._lay || { panels: [] }).panels.forEach(function (q) { self._drawPanel(q.id, fast); self._drawNav(q.id); }); (this._openCv || []).forEach(function (k) { self._drawPanel(k, fast); }); }
-_viewSpec(pid) { var p = this._P(pid); if (!p.view || (p.step && !(p.step in this._results()))) return null; var S = this._S(pid), sp = this._cb(p.view, [S], null, pid + '.view'); if (!sp || !sp.comps || !sp.pts) return null; var s = this._st();
+_viewSpec(pid) { var p = this._P(pid); if (!p.view || this._none(pid) || (p.step && !(p.step in this._results()))) return null; var S = this._S(pid), sp = this._cb(p.view, [S], null, pid + '.view'); if (!sp || !sp.comps || !sp.pts) return null; var s = this._st();
   sp.sel = S.sel; sp.hov = S.hov; sp.revealing = S.playing || S.scrubbed; if ((sp.paths || []).some(function (pa) { return pa.reveal; })) { var rm = this._viewVal(pid, 'reveal'); if (rm === 'trail' || rm === 'shadow') sp.revealMode = rm; } if (sp.play === undefined) sp.play = S.play; if (sp.win === undefined && S.time && p.timeLink !== false) sp.win = [S.time.a, S.time.b]; return sp; }
 _cam(pid) { var s = this._st(), p = this._P(pid), V = this._lib().V, dim = this._dim(pid), c = (this._camLive && this._camLive[pid]) || (s.cams && s.cams[pid] && s.cams[pid][dim]); return c ? Object.assign({}, c, { dim: dim, ax: this._axes(pid) }) : V.defCam(dim, this._axes(pid)); }
 _dim(pid) { var s = this._st(), p = this._P(pid); return (s.dims && s.dims[pid]) || p.dim || 2; }
@@ -452,7 +455,8 @@ _axes(pid) { var s = this._st(), p = this._P(pid), m = s.more && s.more[pid]; va
 // the picture itself, in the page and in an exported file (H6): false when the panel's step has no result yet (a ring)
 _paint(ctx, pid, sz, S) { var p = this._P(pid), C = S.C;
   this._hits = this._hits || {}; this._proj = this._proj || {}; this._axRec = this._axRec || {}; this._hits[pid] = []; this._proj[pid] = null;
-  var ready = !p.step || p.step in this._results();
+  var ready = (!p.step || p.step in this._results()) && !this._none(pid);
+  if (!ready && this._none(pid) && this._none(pid).reason) { this._axRec[pid] = { empty: true, said: this._say(ctx, this._none(pid).reason, sz, S) }; return false; }
   if (!ready) { ctx.save(); ctx.strokeStyle = C.line; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.arc(sz.w / 2, sz.h / 2, Math.min(18, sz.h / 5), 0, 6.2832); ctx.stroke(); ctx.restore(); this._axRec[pid] = { empty: true }; return false; }
   if (p.view) { var sp = this._viewSpec(pid); if (sp) { var out = this._lib().V.draw(ctx, sz, sp, this._cam(pid), S); this._proj[pid] = out; } }
   else if (p.draw && p.contentHeight) { this._drawTall(pid, ctx, sz, S); }
@@ -496,15 +500,16 @@ _evts(pid) { var self = this; this._EV = this._EV || {}; if (this._EV[pid]) retu
     blur: function () { var s = self._st(); if (s.tipP === pid) self.setState({ tipP: null }); },
     key: function (e) { self._panelKey(pid, e); } };
   this._EV[pid] = ev; return ev; }
-_items(pid) { var p = this._P(pid); if (p.view) { var o = this._proj[pid]; return o ? o.proj.map(function (q) { return { id: q.id, x: q.x, y: q.y, text: q.name }; }) : []; }
+_items(pid) { var p = this._P(pid), N = this._none(pid), z; if (N) { if (this._said(pid)) return []; z = this._size(pid); return [{ id: null, x: 8, y: z.h / 2, text: N.reason }]; } if (p.view) { var o = this._proj[pid]; return o ? o.proj.map(function (q) { return { id: q.id, x: q.x, y: q.y, text: q.name }; }) : []; }
   return (this._hits[pid] || []).map(function (h) { return { id: h.id, x: (h.x0 + h.x1) / 2, y: (h.y0 + h.y1) / 2, text: h.text, h: h }; }); }
-_hoverAt(pid, x, y) { var p = this._P(pid), it = null;
-  if (p.view) { var o = this._proj && this._proj[pid]; if (o) { var n = this._lib().V.nearest(o.proj, x, y); if (n) it = { id: n.id, x: n.x, y: n.y, text: n.name }; } }
+_hoverAt(pid, x, y) { var p = this._P(pid), it = null, N = this._none(pid);
+  if (N) it = this._said(pid) ? null : { id: null, x: 8, y: y, text: N.reason };
+  else if (p.view) { var o = this._proj && this._proj[pid]; if (o) { var n = this._lib().V.nearest(o.proj, x, y); if (n) it = { id: n.id, x: n.x, y: n.y, text: n.name }; } }
   else { var H = this._hits && this._hits[pid] || []; for (var i = H.length - 1; i >= 0; i--) { var h = H[i]; if (x >= h.x0 && x <= h.x1 && y >= h.y0 && y <= h.y1) { it = { id: h.id, x: x, y: h.y0 + 4, text: h.text }; break; } } }
   var s = this._st(); if (!it) { if (s.tipP === pid) this.setState({ tipP: null, hov: p.view ? null : s.hov }); return; }
   if (s.tipP === pid && s.tipId === it.id && Math.abs((s.tipX0 || 0) - it.x) < 1) return;
   var patch = { tipP: pid, tipId: it.id, tipText: it.text, tipX0: it.x, tipY0: it.y }; if (p.view || p.selects) patch.hov = it.id; this.setState(patch); }
-_clickAt(pid, x, y, e) { var p = this._P(pid);
+_clickAt(pid, x, y, e) { var p = this._P(pid); if (this._none(pid)) return;
   if (p.view) { var o = this._proj && this._proj[pid], n = o ? this._lib().V.nearest(o.proj, x, y) : null; if (n) this.kitSelect([n.id], e.shiftKey ? 'toggle' : e.altKey ? 'remove' : 'set'); else if (!e.shiftKey) this.kitSelect([], 'set'); return; }
   if (p.selects && !p.click) { var H0 = this._hits[pid] || [], h0 = null; for (var i0 = H0.length - 1; i0 >= 0; i0--) if (x >= H0[i0].x0 && x <= H0[i0].x1 && y >= H0[i0].y0 && y <= H0[i0].y1) { h0 = H0[i0]; break; }
     if (h0) this.kitSelect([h0.id], e.shiftKey ? 'toggle' : e.altKey ? 'remove' : 'set'); else if (!e.shiftKey && !e.altKey) this.kitSelect([], 'set'); return; }
@@ -520,6 +525,7 @@ _panelKey(pid, e) { var k = e.key, s = this._st(), it = this._items(pid), p = th
   if (p.contentHeight && (k === 'PageDown' || k === 'PageUp' || k === 'Home' || k === 'End')) { var hh = this._size(pid).h; this._scrollBy(pid, k === 'PageDown' ? hh * 0.9 : k === 'PageUp' ? -hh * 0.9 : k === 'Home' ? -1e9 : 1e9); if (e.preventDefault) e.preventDefault(); return; }
   if (k === 'ArrowRight' || k === 'ArrowDown' || k === 'ArrowLeft' || k === 'ArrowUp') { if (!it.length) return; var cur = s.tipP === pid ? it.map(function (q) { return q.id; }).indexOf(s.tipId) : -1, n = (cur + (k === 'ArrowRight' || k === 'ArrowDown' ? 1 : -1) + it.length) % it.length;
     var q = it[n], patch = { tipP: pid, tipId: q.id, tipText: q.text, tipX0: q.x, tipY0: q.y }; if (p.view || p.selects) patch.hov = q.id; this.setState(patch); if (e.preventDefault) e.preventDefault(); return; }
+  if (k === 'Enter' && s.tipP === pid && this._none(pid)) return;
   if (k === 'Enter' && s.tipP === pid) { if (p.view || p.selects) this.kitSelect([s.tipId], e.shiftKey ? 'toggle' : 'set'); else if (p.click) p.click(s.tipId, this._kitApi(), e); return; }
   if (p.view && (k === '+' || k === '-' || k === '=')) { var c = this._cam(pid); c.z = Math.max(0.4, Math.min(30, c.z * (k === '-' ? 0.83 : 1.2))); var cams = JSON.parse(JSON.stringify(s.cams || {})); cams[pid] = cams[pid] || {}; cams[pid][c.dim] = c; this.setState({ cams: cams }); } }
 // ------------------------------------------------------------------ the time navigator's gestures (V5.4)
@@ -588,7 +594,7 @@ _tourOpen(o) { if (!o) return; var s = this._st(), u = {};
   this.setState({ page: o.page !== undefined ? o.page : s.page, rp: o.rp !== undefined ? o.rp : s.rp, pop: o.pop || s.pop, zoom: o.zoom !== undefined ? o.zoom : s.zoom }); }
 _noSideScroll() { var d = typeof document !== 'undefined' ? document : null; if (d && d.scrollingElement && d.scrollingElement.scrollLeft) d.scrollingElement.scrollLeft = 0; if (this._root && this._root.scrollLeft) this._root.scrollLeft = 0; }
 // ------------------------------------------------------------------ keys
-_onKey(e) { var s = this._st(), k = e.key; if (k !== 'Escape') return;
+_onKey(e) { var s = this._st(), k = e.key; if (k !== 'Escape') return; if (s.pickOn) { var pk = s.pickOn.id; this.setState({ pickOn: null }); this._refocus('[data-tour="pick-' + pk + '"]'); return; }
   if ((s.lp || []).length) { this._lpClose(s.lp.length - 1); return; }
   if (s.pop) { this._closePop(); return; } if (s.rp) { this.setState({ rp: false }); this._refocus('#run-open'); return; } if (s.setOn) { this.setState({ setOn: false }); this._refocus('#settings-open'); return; } if (s.layOn) { this.setState({ layOn: false }); this._refocus('#layouts-open'); return; }
   if (s.tour) { this.setState({ tour: null, ring: null }); return; } if (s.zoom) { this.setState({ zoom: null }); return; } if ((s.sel || []).length) this.kitSelect([], 'set'); }
@@ -609,7 +615,7 @@ renderVals() {
   // the panels
   var stAll = {}, busyIds = {};
   var panels = lay.panels.map(function (q) { var p = self._P(q.id), id = q.id, st = self._status(id), pop = s.pop && s.pop.panel === id ? s.pop.kind : null, zoomed = s.zoom === id;
-    var parIds = p.params || [], busy = (!!run && self._pSteps(p).some(function (q) { return run.steps.indexOf(q) >= run.i; })) || self._pSteps(p).some(function (q) { return self._reading(q); }), cnt = p.count ? self._cb(p.count, [self._S(id)], null, id + '.count') : null, legend = self._legendOf(id);
+    var pd = self._pend(id), parIds = p.params || [], busy = (!!run && self._pSteps(p).some(function (q) { return run.steps.indexOf(q) >= run.i; })) || self._pSteps(p).some(function (q) { return self._reading(q); }) || (!!pd && pd.wait), pdn = pd && pd.none ? pd : null, cnt = p.count ? self._cb(p.count, [self._S(id)], null, id + '.count') : null, legend = self._legendOf(id);
     stAll[id] = st; if (busy) busyIds[id] = true;
     var dims = p.view ? [1, 2, 3].filter(function (d) { return !p.dims || p.dims.indexOf(d) >= 0; }).map(function (d) { var on = self._dim(id) === d; return { tour: 'dim-' + id + '-' + d, label: d + 'D', on: on ? 'true' : 'false', title: ['', 'One dimension: the distribution along an axis', 'Two dimensions: the plane', 'Three dimensions: drag to turn the view'][d], pick: function () { var D2 = Object.assign({}, s.dims || {}); D2[id] = d; self.setState({ dims: D2, tipP: null }); } }; }) : [];
     var cam = p.view ? self._cam(id) : null, tipOn = s.tipP === id && s.tipText, sz = self._size(id);
@@ -619,15 +625,15 @@ renderVals() {
         playing: s.playing ? 'true' : 'false', playIcon: s.playing ? I.pause : I.play, playAria: !self._motion() ? 'Play (motion is off: step with [ and ])' : s.playing ? 'Pause' : 'Play', playToggle: function () { self._togglePlay(); }, hasSpeed: !!L.time.play, speedOpts: self._speeds().map(function (v) { return { v: String(v), label: v === 'fit' ? 'fit' : v + '\u00d7', sel: String(self._speed()) === String(v) }; }), speedSet: function (e) { var v = e.target.value; self.setState({ speed: v === 'fit' ? 'fit' : +v }); },
         down: ev.down, move: ev.move, up: ev.up, leave: ev.leave, dbl: ev.dbl, key: ev.key, typeA: ev.typeA, typeB: ev.typeB, typeKey: ev.typeKey, commitA: ev.commitA, commitB: ev.commitB }; }
     var tipX = tipOn ? Math.max(4, Math.min(sz.w - 8 - Math.min(320, 7 * String(s.tipText).length), (s.tipX0 || 0) + 10)) : 0, tipY = tipOn ? Math.max(2, (s.tipY0 || 0) - 26) : 0;
-    return { id: id, domId: 'panel-' + id, tour: 'panel-' + id, headTour: 'head-' + id, title: p.title, l: Math.round(q.l), t: Math.round(q.t), w: Math.round(q.w), h: Math.round(q.h),
+    return { cls: 'kt-panel' + (pdn && pdn.off ? ' kt-off' : ''), tipCls: 'kt-tip' + (pdn ? ' kt-tipw' : ''), id: id, domId: 'panel-' + id, tour: 'panel-' + id, headTour: 'head-' + id, title: p.title, l: Math.round(q.l), t: Math.round(q.t), w: Math.round(q.w), h: Math.round(q.h),
       hasCount: cnt !== null && cnt !== undefined, count: cnt === null || cnt === undefined ? '' : String(cnt), countTour: 'count-' + id, countTitle: 'Selected',
       hasDim: !!p.view, dims: dims, dimTour: 'dims-' + id,
-      hasStatus: !!st, stTour: 'status-' + id, stAria: st ? self._stName(st.kind) : '', stOpen: pop === 'status' ? 'true' : 'false', stCol: st ? self._stCol(st.kind) : C.muted, stIcon: st ? KIT_STATES[st.kind].icon : KIT_STATES.ok.icon, stToggle: function () { self._openPop('status', id); },
+      hasStatus: !!st, stTour: 'status-' + id, stAria: st ? st.word || self._stName(st.kind) : '', stOpen: pop === 'status' ? 'true' : 'false', stCol: st ? (st.off ? C.muted : self._stCol(st.kind)) : C.muted, stIcon: st ? KIT_STATES[st.kind].icon : KIT_STATES.ok.icon, stToggle: function () { self._openPop('status', id); },
       infoTour: 'info-' + id, infoAria: 'Information: ' + p.title, infoOpen: pop === 'info' ? 'true' : 'false', infoToggle: function () { self._openPop('info', id); },
       parTour: 'params-' + id, parAria: 'Parameters: ' + p.title, parTitle: parIds.length ? 'Parameters: ' + p.title : 'No parameter of its own: this picture is drawn from the data as loaded', parOpen: pop === 'params' ? 'true' : 'false', parDis: !parIds.length, parToggle: function () { self._openPop('params', id); },
       moreTour: 'more-' + id, moreAria: 'View options: ' + p.title, moreTitle: self._moreRows(id).length ? 'View options' : p.view ? 'The axes can be chosen once the run has drawn the view' : 'No view options', moreOpen: pop === 'more' ? 'true' : 'false', moreDis: !self._moreRows(id).length, moreToggle: function () { self._openPop('more', id); },
       expTour: 'expand-' + id, expAria: zoomed ? 'Back to the arrangement' : 'Expand', expIcon: zoomed ? I.collapse : I.expand, expToggle: function () { self.setState({ zoom: zoomed ? null : id, pop: null }); },
-      setCanvas: self._cvRef(id), cvTour: 'cv-' + id, cvAria: p.title, cursor: p.view ? (cam.dim === 3 ? 'grab' : 'move') : (p.click || p.selects ? 'pointer' : 'default'), dimOp: busy ? '0.3' : '1', ev: self._evts(id),
+      setCanvas: self._cvRef(id), cvTour: 'cv-' + id, cvAria: p.title + (pdn ? ': ' + pdn.reason : ''), cursor: p.view ? (cam.dim === 3 ? 'grab' : 'move') : (p.click || p.selects ? 'pointer' : 'default'), dimOp: busy ? '0.3' : '1', ev: self._evts(id),
       busy: busy, busyTour: 'busy-' + id, setSpin: self._spRef(id), spinS: self._spinS = 44, busyCls: 'kt-busychip' + (q.h < 190 ? ' kt-busyrow' : ''),   /* the spiral and its label on one opaque chip (2026-12-02): never over the dimmed picture's text; side by side in a short panel */
       hasTip: !!tipOn, tip: tipOn ? s.tipText : '', tipX: Math.round(tipX), tipY: Math.round(tipY),
       hasReset: !!(p.view && !self._lib().V.isDefault(cam)) && !busy, resetTour: 'reset-' + id, resetView: function () { self._resetCam(id); },
@@ -635,7 +641,7 @@ renderVals() {
       tools: self._toolVals(p.tools || [], id, null),
       hasLegend: !!p.legend || self._fieldLegend(id).length > 0, legendTour: 'legend-' + id,
       legend: legend.map(function (g) { return { notBar: true, isBar: false, hasMid: false, lo: '', mid: '', hi: '', label: '', grad1: '', grad2: '', title: kitPlain(g.name), name: g.name, segs: self._segs(g.name), color: g.color, cls: 'kt-lgi' + (g.form === 'line' ? ' kt-lgl' : g.form === 'band' ? ' kt-lgb' : ''), enter: function () { if (g.id !== undefined) self.kitHover(g.id); }, leave: function () { if (g.id !== undefined) self.kitHover(null); } }; }).concat(self._fieldLegend(id)) }; });
-  this._stAll = stAll; this._busyIds = busyIds;
+  this._stAll = stAll; this._busyIds = busyIds; this._pendOn = L.panels.some(function (p) { return !!p.pending; });
   var splits = lay.panels.length && !s.zoom ? lay.splits.map(function (sp) { var h = self._splitHandlers(sp), key = sp.kind + ':' + sp.i, vert = sp.orient === 'vertical';
     var aria = sp.kind === 'outer-h' ? 'Height of the centre' : sp.kind === 'outer-w' ? 'Width of the centre' : vert ? 'Resize the panels on either side' : 'Resize the panels above and below';
     return { cls: 'kt-split ' + (vert ? 'kt-v' : 'kt-h') + (s.dragKey === key ? ' kt-drag' : ''), tour: 'split-' + sp.kind + '-' + sp.i, aria: aria, orient: sp.orient, now: '50', l: Math.round(sp.l), t: Math.round(sp.t), w: Math.round(sp.w), h: Math.round(sp.h), down: h.down, move: h.move, up: h.up, dbl: h.dbl, key: h.key }; }) : [];
@@ -652,20 +658,22 @@ renderVals() {
     return { tour: 'pl-' + p.id, name: p.title, where: !av ? ['Guided', 'Standard', 'Expert', 'Author'][p.min] + ' layer' : where ? 'in ' + where.replace('s', 'place ') : s.notPlaced === p.id ? 'not placed' : '', dis: !av || wideNo, title: wideNo ? 'needs a wide place' : !av ? 'From the ' + ['Guided', 'Standard', 'Expert', 'Author'][p.min] + ' layer' : where && !ps ? 'Remove it from the centre' : 'Place it', pick: function () { self._placePanel(p.id); } }; });
   var arrPresets = this._presets().map(function (p) { var on = self._curPreset() === p.id; return { tour: 'arr-preset-' + p.id, vtour: 'preset-' + p.id, title: p.title, on: on ? 'true' : 'false', pick: function () { self._applyPreset(p.id); } }; });
   // the configuration page (GD7) and the model's names (GD11)
-  var M = this._model(), cfgRows = this._config().map(function (r) { var q = self._par(r.id); return { tour: 'cfg-' + r.id, key: r.key, value: r.text, markVis: r.differs ? 'visible' : 'hidden', title: q.name + (r.differs ? ': differs from the default, ' + self._cfgValue(q, q.default) : ': the default') }; });
-  var namesText = !(M.parameters || []).length ? 'The model declares no parameter names: its parameters are shown by index.' : M.placeholder ? 'Placeholder names: the loaded model\u2019s file declares the names, symbols, units and prior ranges that replace them.' : '';
+  var M = this._model(), cfgRows = this._config().map(function (r) { var q = self._par(r.id), mk = self._mark(q, r.differs); return { tour: 'cfg-' + r.id, key: r.key, value: r.text, markVis: mk.vis, markCls: mk.cls, title: q.name + (self._stored(q) ? ': your own value' : '') + (r.differs ? ': differs from the default, ' + self._cfgValue(q, q.default) : ': the default') }; });
+  var namesText = !L.model ? '' : !(M.parameters || []).length ? 'The model declares no parameter names: its parameters are shown by index.' : M.placeholder ? 'Placeholder names: the loaded model\u2019s file declares the names, symbols, units and prior ranges that replace them.' : '';
   // the layout's own page
   var lp = (L.railPages || []).filter(function (q) { return self._pageId(q) === page; })[0], lpRows = lp ? (lp.rows(this._S()) || []).map(function (r) { return { head: !!r.head, kv: !r.head, k: r.k, v: r.v === undefined ? '' : String(r.v) }; }) : [];
   // the right menu
   var probs = this._problems(), refuse = probs.filter(function (q) { return q.severity === 'refuse'; }).length, list = this._runList();
   var routes = [['local', 'This computer'], ['hpc', 'The HPC']].map(function (r) { var on = route === r[0]; return { tour: 'route-' + r[0], tourP: 'rp-route-' + r[0], label: r[1], on: on ? 'true' : 'false', pick: function () { self.setState({ route: r[0], runSel: null }); } }; });
-  var runDis = !!run || !list.length || refuse > 0, runTitle = run ? (run.async && !run.host ? 'A run is in progress: cancel it to start another' : 'Computing') : refuse ? 'A problem prevents the run: see Problems' : !list.length ? 'Nothing to run: every chosen step is done' : route === 'hpc' ? (this._hs() && this._hs().writeJob ? 'Writes the job to run on the HPC' : 'Shows the job to run on the HPC') : 'Runs ' + list.length + (list.length > 1 ? ' steps' : ' step') + ' on this computer';
+  var runDis = !!run || !list.length || refuse > 0, runTitle = run ? (run.adopted && !run.canCancel ? 'A run is in progress' : run.async && !run.host ? 'A run is in progress: cancel it to start another' : 'Computing') : refuse ? 'A problem prevents the run: see Problems' : !list.length ? 'Nothing to run: every chosen step is done' : route === 'hpc' ? (this._hs() && this._hs().writeJob ? 'Writes the job to run on the HPC' : 'Shows the job to run on the HPC') : 'Runs ' + list.length + (list.length > 1 ? ' steps' : ' step') + ' on this computer';
   var progPct = run ? Math.round(100 * (run.i + run.frac) / run.steps.length) : 0;
-  var RS = this._runSel(), rpSteps = this._steps().map(function (st) { var on = RS.chosen[st.id], forced = RS.forced[st.id], done = self._done(st.id), stale = self._has(st.id) && self._stale(st.id), hpcOnly = st.route === 'hpc' && route === 'local';
+  var RS = this._runSel(), rpSteps = this._steps().map(function (st) { var on = RS.chosen[st.id], forced = RS.forced[st.id], done = self._done(st.id), stale = self._has(st.id) && self._stale(st.id), hpcOnly = st.route === 'hpc' && route === 'local', un = self._unav(st.id);
     var dependents = self._steps().filter(function (o) { return RS.chosen[o.id] && o.id !== st.id && self._needsAll(o.id).indexOf(st.id) >= 0 && !done; });
-    var note = hpcOnly ? 'On the HPC only: needs ' + (st.needsWhat || 'the cluster') : forced ? 'Needed by \u201c' + self._step(forced).name + '\u201d' : done ? 'Done and up to date: can be skipped' : stale ? 'Stale: run again to update' : (st.needs || []).length ? 'After ' + st.needs.map(function (n) { return '\u201c' + self._step(n).name + '\u201d'; }).join(', ') : 'Not run yet';
-    var dis = hpcOnly || !!forced || dependents.length > 0 || !!run;
-    return { tour: 'step-' + st.id, name: st.name, note: note, on: on ? 'true' : 'false', dis: dis, title: dependents.length ? 'Needed by \u201c' + dependents[0].name + '\u201d' : note, box: 'kt-box' + (on ? ' on' : ''), mark: on ? '\u2713' : '',
+    var note = un && !done ? un : hpcOnly ? 'On the HPC only: needs ' + (st.needsWhat || 'the cluster') : forced ? 'Needed by \u201c' + self._step(forced).name + '\u201d' : done ? 'Done and up to date: can be skipped' : stale ? 'Stale: run again to update' : (st.needs || []).length ? 'After ' + st.needs.map(function (n) { return '\u201c' + self._step(n).name + '\u201d'; }).join(', ') : 'Not run yet';
+    var dis = !!un || hpcOnly || !!forced || dependents.length > 0 || !!run;
+    var ln = st.line ? self._cb(st.line, [self._tS()], null, st.id + '.line') : null; if (typeof ln === 'string') ln = { text: ln };
+    return { lineOn: !!ln, lineTour: 'step-line-' + st.id, lineText: ln ? (ln.busy ? 'Computing' : ln.text || '') : '', lineBtns: ln ? (ln.buttons || []).map(function (b, bi) { return self._btn(ln.busy ? Object.assign({}, b, { dis: true }) : b, 'step-act-' + st.id + '-' + (b.id || bi)); }) : [],
+      tour: 'step-' + st.id, name: st.name, note: note, on: on ? 'true' : 'false', dis: dis, title: dependents.length ? 'Needed by \u201c' + dependents[0].name + '\u201d' : note, box: 'kt-box' + (on ? ' on' : ''), mark: on ? '\u2713' : '',
       pick: function () { var R0 = Object.assign({}, s.runSel || {}); self._steps().forEach(function (o) { if (R0[o.id] === undefined) R0[o.id] = RS.chosen[o.id]; }); R0[st.id] = !on; self.setState({ runSel: R0 }); } }; });
   var stepGroups = this._stepGroupVals(rpSteps);
   // D-243 point 1: a parameter once, under the first chosen step in run order that uses it (by its configuration key)
@@ -674,8 +682,9 @@ renderVals() {
     hasCause: !!q.cause, cause: q.cause ? self._par(q.cause).name : '', goCause: function () { self.setState({ rp: true }); self._refocus('#kt-par-' + q.cause + ' input, #kt-par-' + q.cause + ' button'); }, why: q.why || '',
     fixes: (q.fixes || []).map(function (f) { return { label: f.label, hasDo: !!f.patch, text: !f.patch, apply: function () { if (self._hs() && self._hs().setParam) { Object.keys(f.patch || {}).forEach(function (k) { self._setParam(k, f.patch[k]); }); return; } var P = Object.assign({}, s.params || {}); Object.keys(f.patch || {}).forEach(function (k) { P[k] = self._clamp(self._par(k), f.patch[k]); }); self.setState({ params: P }); } }; }) }; });
   var job = route === 'hpc' ? this._jobText() : { text: '', file: '' };
-  var cardH = s.cardH || {}, lcards = (L.cards || []).map(function (c, i) { var rows = (c.rows ? self._cb(c.rows, [self._S()], [], 'card ' + c.id + '.rows') : []).map(function (r) { return r.more ? self._moreAsRow(r.more) : r; }).filter(Boolean).map(function (r, k) { return { tour: r.tour || ('card-' + c.id + '-' + k), name: r.name, isChoice: !!r.options, isText: !r.options, text: r.text || '',
-      opts: (r.options || []).map(function (o) { var dis = typeof o.dis === 'function' ? !!o.dis() : !!o.dis; return { label: o.label, on: o.v === r.value ? 'true' : 'false', dis: dis, title: dis ? (o.title || 'Not available') : (o.title || o.label), pick: function () { if (!dis) r.set(o.v); } }; }) }; });
+  var cardH = s.cardH || {}, lcards = (L.cards || []).map(function (c, i) { var rows = (c.rows ? self._cb(c.rows, [self._S()], [], 'card ' + c.id + '.rows') : []).map(function (r) { return r.more ? self._moreAsRow(r.more) : r; }).filter(Boolean).map(function (r, k) { return { tour: r.tour || ('card-' + c.id + '-' + k), name: r.name, isPick: !!r.list, hasPick: !!r.list, pk: r.list ? self._pickVals('card-' + c.id + '-' + (r.id || k), r.name, self._optsOf(r), r.value, function (v) { r.set(v); }) : self._noPick(), isBtns: !!r.buttons, btns: (r.buttons || []).map(function (b, bi) { return self._btn(b, 'cardbtn-' + c.id + '-' + (b.id || bi)); }), hasName: r.name !== undefined && r.name !== '',
+      isChoice: !!r.options && !r.list, isText: !r.options && !r.buttons, text: r.text || '',
+      opts: (r.list ? [] : r.options || []).map(function (o) { var dis = typeof o.dis === 'function' ? !!o.dis() : !!o.dis; return { label: o.label, on: o.v === r.value ? 'true' : 'false', dis: dis, title: dis ? (o.title || 'Not available') : (o.title || o.label), pick: function () { if (!dis) r.set(o.v); } }; }) }; });
     var cx = self._explainId(c.explain || c.id), co = !!cx && s.exOpen === 'card:' + c.id;
     return { exOn: !!cx, exTour: 'explain-card-' + c.id, exAria: 'Explain: ' + c.title, exPressed: co, exToggle: function () { self.setState({ exOpen: co ? null : 'card:' + c.id }); }, exShow: co, exSecs: co ? self._explainSecs(cx) : [], tour: 'card-' + c.id, title: c.title, h: cardH[c.id] ? cardH[c.id] + 'px' : 'auto', rows: rows, split: self._cardSplit(c.id, 'Height of the card ' + c.title) }; });
   var vPanels = L.panels.map(function (p) { var av = (p.min || 0) <= li, on = !!placedIn[p.id] && av; return { tour: 'vp-' + p.id, name: p.title, on: on ? 'true' : 'false', dis: !av, title: av ? (on ? 'Remove it from the centre' : 'Place it in the first free place') : 'From the ' + ['Guided', 'Standard', 'Expert', 'Author'][p.min] + ' layer', box: 'kt-box' + (on ? ' on' : ''), mark: on ? '\u2713' : '', pick: function () { self._placePanel(p.id); } }; });
@@ -719,19 +728,19 @@ renderVals() {
     rmFold: function () { self.setState({ rmFold: true }); }, rmUnfold: function () { self.setState({ rmFold: false, page: null }); },
     runCardH: cardH.run ? cardH.run + 'px' : 'auto', cs0: this._cardSplit('run', 'Height of the Run card'), lcards: lcards, viewCardH: 'auto',
     routes: routes, runDis: runDis, againDis: !!run || !this._steps().length, runAllAgain: function () { self._runAllAgain(); },
- runTitle: runTitle, cancelOn: !!(run && !run.host && (run.async || this._asyncOn)), cancelLineOn: !!this._cancelLine(), cancelLine: this._cancelLine(), runCancel: function () { self._runCancel(); }, runLabel: 'Run', runGo: function () { self._runGo(); }, stepsLabel: list.length ? list.length + ' of ' + this._steps().length + ' to run' : nDone === this._steps().length ? 'all ' + nDone + ' done' : 'nothing to run',
+ runTitle: runTitle, cancelOn: !!(run && !run.host && (run.adopted ? run.canCancel : run.async || this._asyncOn)), cancelLineOn: !!this._cancelLine(), cancelLine: this._cancelLine(), runCancel: function () { self._runCancel(); }, runLabel: 'Run', runGo: function () { self._runGo(); }, stepsLabel: list.length ? list.length + ' of ' + this._steps().length + ' to run' : nDone === this._steps().length ? 'all ' + nDone + ' done' : 'nothing to run',
     rpOn: !!s.rp, rpToggle: function () { self.setState({ rp: !s.rp, pop: null, rmFold: false }); }, progOn: !!run, progPct: progPct, progLabel: run ? 'Computing' : '',
     probOn: probs.length > 0, probLabel: kitProblemsHead(probs).label, probOpen: function () { self.setState({ rp: true, probOpen: probs[0].id }); self._refocus('#problems button'); },
     vPanels: vPanels, exOn: !!L.example, exName: L.example ? L.example.name : '', exOpts: L.example ? L.example.options.map(function (o) { return { tour: 'example-' + o.id, label: o.label, on: self._ex() === o.id ? 'true' : 'false', pick: function () { self.setState({ ex: o.id }); } }; }) : [],
     sbTour: !!s.tour, sbTourText: 'tutorial', sbFields: sbFields, busy: !!run, setBarSpin: this._spRef('bar'), barSpinVis: run ? 'visible' : 'hidden',
-    popOn: !!(pop && box), popClose: function () { self._closePop(); }, popId: pop ? 'pop-' + pop.kind + '-' + pop.panel : '', popTour: pop ? 'pop-' + pop.kind : '', popTitle: pop ? pp.title : '', popKind: pop ? ({ info: '', params: 'parameters', status: self._stName(stP ? stP.kind : 'ok').toLowerCase(), more: 'view' })[pop.kind] : '',
+    popOn: !!(pop && box), popClose: function () { self._closePop(); }, popId: pop ? 'pop-' + pop.kind + '-' + pop.panel : '', popTour: pop ? 'pop-' + pop.kind : '', popTitle: pop ? pp.title : '', popKind: pop ? ({ info: '', params: 'parameters', status: (stP && stP.word || self._stName(stP ? stP.kind : 'ok')).toLowerCase(), more: 'view' })[pop.kind] : '',
     popX: box ? box.x : 0, popY: box ? box.y : 0, popW: box ? box.w : 0, popH: box ? box.h : 0, popKey: function () {}, setPop: function (el) { self._popEl = el; if (el && el.querySelector && self._popFrom) { var f = el.querySelector('button, input'); self._popFrom = null; if (f && f.focus) f.focus(); } },
     popInfo: !!pop && pop.kind === 'info', infoParts: pop && pop.kind === 'info' ? this._infoParts(pop.panel) : [],
-    popParams: !!pop && pop.kind === 'params', popRows: pop && pop.kind === 'params' ? this._parRows(pp.params || []) : [], popResetDis: !(pop && pop.kind === 'params' && (pp.params || []).some(function (id) { return !self._eq(self._params()[id], self._par(id).default); })), popReset: function () { self._resetParams(pp.params || []); },
-    popStatus: !!pop && pop.kind === 'status', stReason: stP ? stP.reason : '', stAvail: stP ? stP.avail : '',
+    popParams: !!pop && pop.kind === 'params', popRows: pop && pop.kind === 'params' ? this._parRows(pp.params || []) : [], popResetDis: !(pop && pop.kind === 'params' && (pp.params || []).some(function (id) { return !self._eq(self._params()[id], self._par(id).default) || self._stored(self._par(id)); })), popReset: function () { self._resetParams(pp.params || []); },
+    popStatus: !!pop && pop.kind === 'status', stReason: stP ? stP.reason : '', stLinkOn: !!(stP && stP.link), stLinkHref: stP && stP.link ? stP.link.href : '', stLinkLabel: stP && stP.link ? stP.link.label : '', stAvail: stP ? stP.avail : '',
     popMore: !!pop && pop.kind === 'more', moreRows: pop && pop.kind === 'more' ? this._moreRows(pop.panel) : [],
     rpX: Math.max(G.rail + 8, vw - (this._rmOn() ? rmW : G.strip) - 410), rpY: G.top + 6, rpH: vh - G.top - G.bar - 14, rpClose: function () { self.setState({ rp: false }); self._refocus('#run-open'); }, rpKey: function () {}, setRp: function (el) { self._rpEl = el; },
-    routeLines: [{ k: 'This computer:', v: 'the steps run in this window, on the loaded data; the results appear as each step ends.' }, { k: 'The HPC:', v: 'the same steps and parameters as a job for the cluster; the results appear when they are loaded back.' }],
+    routeLines: this._routeLines(),
     rpSteps: rpSteps, rpStepGroups: stepGroups.panel, cardGroupsOn: stepGroups.card.length > 0, cardGroups: stepGroups.card, rpGroups: rpGroups,
     lpops: this._lpVals(lay), lpBack: (s.lp || []).length > 0, lpCloseAll: function () { self._lpClose(0); }, rpProbOn: probs.length > 0, rpProbHead: kitProblemsHead(probs).head, rpProbSub: kitProblemsHead(probs).sub, rpProbs: rpProbs,
     rpLocal: route === 'local', rpLocalNote: run ? 'Computing' : list.length ? list.length + (list.length > 1 ? ' steps' : ' step') : 'Nothing to run', rpHpc: route === 'hpc',
@@ -744,14 +753,14 @@ renderVals() {
     cCanNext: tv.canNext && !tv.isLast, cNext: function () { self._opened = null; self.setState({ tour: tourNext(KIT_TOURS, s.tour) }); }, cEnd: function () { self.setState({ tour: null, ring: null }); },
     coachX: s.coach ? s.coach.x : Math.max(8, vw - 330), coachY: s.coach ? s.coach.y : G.top + 8, coachH: Math.min(300, vh - G.top - 16) }); }
 _moreRows(pid) { var p = this._P(pid), s = this._st(), self = this, S = this._S(pid), rows = [];
-  (p.more || []).filter(function (m) { return (m.min || 0) <= self._li(); }).forEach(function (m) { rows.push({ tour: 'more-' + pid + '-' + m.id, name: m.name, opts: m.options.map(function (o) { var dis = !!(o.dis && self._cb(o.dis, [S], false, pid + '.more.' + m.id)); return { label: o.label, on: S.view[m.id] === o.v ? 'true' : 'false', dis: dis, title: dis ? (o.title || 'Not available') : o.label, pick: function () { if (dis) return; self.kitSetView(pid, m.id, o.v); } }; }) }); });
+  (p.more || []).filter(function (m) { return (m.min || 0) <= self._li(); }).forEach(function (m) { rows.push({ tour: 'more-' + pid + '-' + m.id, name: m.name, isPick: !!m.list, pk: m.list ? self._pickVals('more-' + pid + '-' + m.id, m.name, self._optsOf(m), S.view[m.id], function (v) { self.kitSetView(pid, m.id, v); }) : null, opts: m.list ? [] : self._optsOf(m).map(function (o) { var dis = !!(o.dis && self._cb(o.dis, [S], false, pid + '.more.' + m.id)); return { label: o.label, on: S.view[m.id] === o.v ? 'true' : 'false', dis: dis, title: dis ? (o.title || 'Not available') : o.label, pick: function () { if (dis) return; self.kitSetView(pid, m.id, o.v); } }; }) }); });
   var spR = p.view ? this._viewSpec(pid) : null;
   if (spR && (spR.paths || []).some(function (pa) { return pa.reveal; }) && !this._moreOpt(pid, 'reveal')) { var cur = this._lib().V.revealMode(spR.paths.filter(function (pa) { return pa.reveal; })[0], spR);
     rows.push({ tour: 'more-' + pid + '-reveal', name: 'Path while playing', opts: [['shadow', 'Shadow'], ['trail', 'Trail']].map(function (o) { return { label: o[1], on: cur === o[0] ? 'true' : 'false', dis: false, title: o[0] === 'shadow' ? 'The whole path quiet, the recent part strong' : 'The marker and a trail that fades out', pick: function () { var M = JSON.parse(JSON.stringify(self._st().more || {})); M[pid] = M[pid] || {}; M[pid].reveal = o[0]; self.setState({ more: M }); } }; }) }); }
   if (p.view && this._viewSpec(pid)) { var sp = this._viewSpec(pid), nComp = sp.comps.length, ax = this._axes(pid), dim = this._dim(pid);
     ['Horizontal axis', 'Vertical axis', 'Depth axis'].slice(0, dim === 1 ? 1 : dim).forEach(function (nm, k) { if (nComp <= dim) return;
       rows.push({ tour: 'more-' + pid + '-ax' + k, name: dim === 3 && k === 2 ? 'Up axis' : dim === 3 && k === 1 ? 'Depth axis' : nm, opts: sp.comps.map(function (c, ci) { return { label: c, on: ax[k] === ci ? 'true' : 'false', dis: false, title: c, pick: function () { var M = JSON.parse(JSON.stringify(s.more || {})); M[pid] = M[pid] || {}; var cur = self._axes(pid), j = cur.indexOf(ci); if (j >= 0 && j !== k) M[pid]['ax' + j] = cur[k]; M[pid]['ax' + k] = ci; self.setState({ more: M }); } }; }) }); }); }
-  return rows; }
+  return rows.map(function (r) { return r.isPick ? Object.assign({ isChips: false }, r) : Object.assign({}, r, { isPick: false, isChips: true, pk: self._noPick() }); }); }
 _copy(text, flag) { try { if (typeof navigator !== 'undefined' && navigator.clipboard) navigator.clipboard.writeText(text); } catch (e) {} var self = this, p = {}; p[flag] = true; this.setState(p); this._host().timer.set(function () { var q = {}; q[flag] = false; self.setState(q); }, 1600); }
 _rmHandlers() { var self = this; if (this._RMH) return this._RMH; var G = this._G();
   this._RMH = { down: function (e) { self._rmd = { x: e.clientX, w: self._st().rmW || G.rmW }; if (e.target && e.target.setPointerCapture && e.pointerId !== undefined) { try { e.target.setPointerCapture(e.pointerId); } catch (x) {} } self.setState({ dragKey: 'rmw' }); },
@@ -835,11 +844,12 @@ _lpOne(id, pid, box, isComp, k) { var self = this, P2 = this._LP(id), S = this._
     return base; });
   return { domId: 'pop-' + id, tour: 'lpop-' + id, title: P2.title, x: box.x, y: box.y, w: box.w, h: box.h, isComp: isComp, cls: 'kt-pop kt-lpop' + (isComp ? ' kt-comp' : ''),
     canClose: !isComp, close: function () { self._lpClose(k || 0); }, tools: this._toolVals(P2.tools || [], pid, id), blocks: blocks }; }
-// step groups in the Run card and the Run panel
+// step groups in the Run card and the Run panel; a group's note (K-g), a text or a function of S0, says what the group is of
+_groupNote(g) { var t = typeof g.note === 'function' ? this._cb(g.note, [this._tS()], '', 'the group ' + g.id + '\u2019s note') : g.note; return t ? String(t) : ''; }
 _stepGroupVals(rpSteps) { var L = this._L(), self = this, G2 = L.stepGroups || [], byId = {}; rpSteps.forEach(function (r) { byId[r.tour.slice(5)] = r; });
-  if (!G2.length) return { panel: [{ name: '', hasName: false, links: [], steps: rpSteps }], card: [] };
-  var panel = G2.map(function (g) { var st = self._steps().filter(function (x) { return x.group === g.id; }); return { name: g.name, hasName: true, tour: 'sgroup-' + g.id, links: (g.links || []).map(function (l) { return { label: l.label, href: l.href, tour: 'sglink-' + g.id }; }), steps: st.map(function (x) { return byId[x.id]; }) }; });
-  var rest = this._steps().filter(function (x) { return !G2.some(function (g) { return g.id === x.group; }); }); if (rest.length) panel.push({ name: 'Other steps', hasName: true, tour: 'sgroup-other', links: [], steps: rest.map(function (x) { return byId[x.id]; }) });
+  if (!G2.length) return { panel: [{ name: '', hasName: false, noteOn: false, note: '', links: [], steps: rpSteps }], card: [] };
+  var panel = G2.map(function (g) { var st = self._steps().filter(function (x) { return x.group === g.id; }); return { name: g.name, hasName: true, noteOn: !!self._groupNote(g), note: self._groupNote(g), tour: 'sgroup-' + g.id, links: (g.links || []).map(function (l) { return { label: l.label, href: l.href, tour: 'sglink-' + g.id }; }), steps: st.map(function (x) { return byId[x.id]; }) }; });
+  var rest = this._steps().filter(function (x) { return !G2.some(function (g) { return g.id === x.group; }); }); if (rest.length) panel.push({ name: 'Other steps', hasName: true, noteOn: false, note: '', tour: 'sgroup-other', links: [], steps: rest.map(function (x) { return byId[x.id]; }) });
   var card = G2.map(function (g) { var st = self._steps().filter(function (x) { return x.group === g.id; }), done = st.filter(function (x) { return self._done(x.id); }).length;
     return { tour: 'cgroup-' + g.id, name: g.name, text: done + ' of ' + st.length + ' done', links: (g.links || []).map(function (l) { return { label: l.label, href: l.href, tour: 'cglink-' + g.id }; }) }; });
   return { panel: panel, card: card }; }
@@ -871,11 +881,11 @@ _statusFeeds(pid) { var p = this._P(pid), run = this._running(), R = this._resul
 _moreOpt(pid, oid) { var p = this._P(pid); return p && (p.more || []).filter(function (m) { return m.id === oid; })[0]; }
 _viewVal(pid, oid) { var s = this._st(), m = this._moreOpt(pid, oid); return s.more && s.more[pid] && s.more[pid][oid] !== undefined ? s.more[pid][oid] : m ? m.default : undefined; }
 _views() { var out = {}, self = this; this._L().panels.forEach(function (p) { if (!(p.more || []).length) return; out[p.id] = {}; p.more.forEach(function (m) { out[p.id][m.id] = self._viewVal(p.id, m.id); }); }); return out; }
-kitSetView(pid, oid, v) { var m = this._moreOpt(pid, oid); if (!m) return; var o = m.options.filter(function (x) { return x.v === v; })[0], S = this._S(pid); if (!o || (o.dis && o.dis(S))) return;
+kitSetView(pid, oid, v) { var m = this._moreOpt(pid, oid); if (!m) return; var o = this._optsOf(m).filter(function (x) { return x.v === v; })[0], S = this._S(pid); if (!o || (o.dis && o.dis(S))) return;
   this.setState(function (st) { var M = JSON.parse(JSON.stringify((st || {}).more || {})); M[pid] = M[pid] || {}; M[pid][oid] = v; return { more: M }; }); }
 _moreAsRow(ref) { var self = this, k = ref.split('.'), pid = k[0], oid = k[1], m = this._moreOpt(pid, oid); if (!m) return null; var S = this._S(pid);
-  return { tour: 'cardmore-' + pid + '-' + oid, name: m.name, value: this._viewVal(pid, oid), options: m.options.map(function (o) { return { v: o.v, label: o.label, dis: function () { return !!(o.dis && o.dis(S)); }, title: o.title }; }), set: function (v) { self.kitSetView(pid, oid, v); } }; }
-_legendOf(pid) { var p = this._P(pid); return p.legend && (!p.step || p.step in this._results()) ? this._cb(p.legend, [this._S(pid)], [], pid + '.legend') : []; }
+  return { tour: 'cardmore-' + pid + '-' + oid, name: m.name, value: this._viewVal(pid, oid), list: m.list, id: oid, options: this._optsOf(m).map(function (o) { return { v: o.v, label: o.label, group: o.group, dis: function () { return typeof o.dis === 'function' ? !!o.dis(S) : !!o.dis; }, title: o.title }; }), set: function (v) { self.kitSetView(pid, oid, v); } }; }
+_legendOf(pid) { var p = this._P(pid); return p.legend && !this._none(pid) && (!p.step || p.step in this._results()) ? this._cb(p.legend, [this._S(pid)], [], pid + '.legend') : []; }
 // added 2026-12-02 (3): a field's scale (the ramp used, its ends, the centre of a diverging one, the label) and its contours in the legend
 _fieldLegend(pid) { var self = this, p = this._P(pid); if (!p || !p.view) return []; var sp = this._viewSpec(pid); if (!sp || !sp.field) return []; var F = sp.field, C = this._C(), D = this._lib().D, div = F.ramp === 'div';
   var stops = div ? C.divStops : F.ramp === 'seq' && F.sim === false ? C.seqStops : C.simStops, mid = div ? (F.center !== undefined ? F.center : (F.lo + F.hi) / 2) : null, tk = div ? [F.lo, mid, F.hi] : [F.lo, (F.lo + F.hi) / 2, F.hi];
@@ -894,23 +904,24 @@ _playRate() { var w = this._time(), v = this._speed(); return v === 'fit' ? (w.b
 // the steps it shows: during a run, the run's; otherwise the chosen steps and those of the last run (a step the user unticked is gone)
 _stepperSteps() { var s = this._st(), run = this._running(), RS = this._runSel(), last = s.lastRun || [], self = this, route = this._route(), R = this._results(), W = this._ranWith(), dur = s.stepDur || {};
   var probs = this._problems().filter(function (q) { return q.severity === 'refuse'; }), G = {}; (this._L().stepGroups || []).forEach(function (g) { G[g.id] = g; });
-  var ids = run ? run.steps : this._steps().filter(function (st) { var ex = s.runSel && s.runSel[st.id] !== undefined; return RS.chosen[st.id] || (!ex && last.indexOf(st.id) >= 0); }).map(function (st) { return st.id; });
-  return ids.map(function (id, i) { var st = self._step(id), state, reason = '', hover = '';
+  var ids = run ? run.steps : this._steps().filter(function (st) { var ex = s.runSel && s.runSel[st.id] !== undefined; return RS.chosen[st.id] || !!self._unav(st.id) || (!ex && (last.indexOf(st.id) >= 0 || (!!self._hs() && self._has(st.id)))); }).map(function (st) { return st.id; });
+  return ids.map(function (id, i) { var st = self._step(id), state, reason = '', hover = '', off = false, un = run ? '' : self._unav(id);
     if (run) state = i < run.i ? 'done' : i === run.i ? 'running' : 'waiting';
+    else if (un && !self._has(id)) { state = 'blocked'; reason = un; off = true; }
     else if ((s.runFail || {})[id]) { state = 'failed'; reason = s.runFail[id].name + ': ' + s.runFail[id].line; }
     else { var pr = probs.filter(function (q) { return q.cause && self._stepParams(id).indexOf(q.cause) >= 0; })[0];
       if (pr) { state = 'blocked'; reason = pr.name + ': ' + (pr.line || ''); }
       else if (self._has(id)) state = self._stale(id) ? 'stale' : 'done'; else state = 'notrun';
       if (route === 'hpc') hover = id in R && W[id] && W[id].route === 'hpc' ? (state === 'stale' ? 'loaded back, then a parameter changed' : 'loaded back') : state === 'blocked' ? 'blocked' : self._hs() && self._hs().writeJob && !s.hostJob ? 'no job written yet' : 'job written, not submitted'; }
     var g = st.group && G[st.group];
-    return { id: id, name: st.name, short: st.short, group: st.group || null, groupName: g ? g.name : st.group, links: g ? (g.links || []) : [], state: state, reason: reason, hover: hover,
+    return { id: id, name: st.name, short: st.short, group: st.group || null, groupName: g ? g.name : st.group, groupNote: g ? self._groupNote(g) : '', off: off, links: g ? (g.links || []) : [], state: state, reason: reason, hover: hover,
       elapsed: state === 'running' && !run.host ? (run.async ? run.elapsed || 0 : run.frac * (st.ms || 1400) / 1000) : -1, duration: dur[id] !== undefined ? dur[id] : -1 }; }); }
 _stepperVals() { var self = this, s = this._st(), steps = this._stepperSteps(), M = kitStepperModel(steps, { total: this._running() ? -1 : (s.lastTotal >= 0 ? s.lastTotal : -1) }), L = this._L();
-  var rows = M.rows.map(function (r) { if (r.isGroup) return { isGroup: true, isStep: false, tour: 'stg-' + r.id.slice(2), name: r.name, links: r.links.map(function (l) { return { label: l.label, href: l.href, tour: 'stlink-' + r.id.slice(2) }; }), cls: '', aria: '', time: '', pick: function () {} };
+  var rows = M.rows.map(function (r) { if (r.isGroup) return { isGroup: true, isStep: false, tour: 'stg-' + r.id.slice(2), name: r.name, noteOn: !!r.note, note: r.note || '', links: r.links.map(function (l) { return { label: l.label, href: l.href, tour: 'stlink-' + r.id.slice(2) }; }), cls: '', aria: '', time: '', pick: function () {} };
     return { running: r.state === 'running', notRunning: r.state !== 'running', setSpin: self._spRef('stdot-' + r.id), isGroup: false, isStep: true, tour: 'stp-' + r.id, name: r.name, links: [], cls: r.cls, aria: r.aria, time: r.time, pick: function () { self.setState({ rp: true, pop: null, rmFold: false }); self._refocus('[data-tour="step-' + r.id + '"]'); } }; });
   var job = this._route() === 'hpc' ? this._jobText() : null, h = 0; if (job) for (var i = 0; i < job.text.length; i++) h = (h * 31 + job.text.charCodeAt(i)) >>> 0;
   return { stRows: rows, stH: M.height, stLineT: M.line.top, stLineH: M.line.height, stFillT: M.fill.top, stFillH: M.fill.height, stTotalOn: !!M.total, stTotal: M.total ? 'total ' + M.total : '',
-    stMini: steps.map(function (q) { return { cls: 'kt-smd kt-st-' + q.state }; }), stMiniText: M.n ? M.k + ' of ' + M.n : 'Nothing chosen', stMiniTitle: steps.map(function (q) { return (q.short || q.name) + ': ' + q.state; }).join('; '),
+    stMini: steps.map(function (q) { return { cls: 'kt-smd kt-st-' + q.state + (q.off ? ' kt-stoff' : '') }; }), stMiniText: M.n ? M.k + ' of ' + M.n : 'Nothing chosen', stMiniTitle: steps.map(function (q) { return (q.short || q.name) + ': ' + q.state; }).join('; '),
     jobIdOn: !!job && (!job.host || !!job.text), jobId: job && job.host ? 'job ' + (job.id || job.file.replace(/\/+$/, '').split('/').pop()) : job ? 'job ' + L.id + '-' + h.toString(16).slice(0, 6) : '', _model: M, _steps: steps }; }
 _runAllAgain() { var self = this, sel = {}, local = this._route() === 'local'; this._steps().forEach(function (st) { sel[st.id] = !(local && st.route === 'hpc'); });
   var R = Object.assign({}, this._resLatest || this._st().results || {}), k = this._skey(), W = Object.assign({}, this._ranLatest || this._st().ranWith || {}); this.setState({ runSel: sel }, function () { self._runGoAll(); }); }
@@ -934,6 +945,45 @@ _kitPageKinds() { return KIT_PAGE_KINDS; }
 _kitStates() { return KIT_STATES; }
 // a fixed parameter (a configuration key that accepts one value): shown as plain text, never a control, never stale
 _fixed(q) { if (!q) return ''; if (q.fixed) return typeof q.fixed === 'string' ? q.fixed : 'The only value the configuration accepts'; if (q.kind === 'choice' && (q.options || []).length < 2) return 'The only value the configuration accepts'; return ''; }
+// ------------------------------------------------------------------ (14) 2026-12-22: what the application's pages need of the kit (K-a to K-h); each is used only by a
+// layout that declares it
+_btn(b, tour) { var self = this, S = b.dis && typeof b.dis === 'function' ? this._S() : null, dis = typeof b.dis === 'function' ? !!this._cb(b.dis, [S], false, tour + '.dis') : !!b.dis; return { tour: tour, label: b.label, dis: dis, title: b.title || b.label, cls: 'kt-btn kt-sm' + (b.primary ? ' kt-pri' : ''), run: function () { if (!dis) self._cb(b.do, [self._kitApi()], null, tour + '.do'); } }; }
+// K-a: one choice from a long list: a button that names the current one and opens the list under it, with a search field from
+// eleven entries on. options: [{v, label, group, dis, title}]; the field (or the list) keeps the focus and the arrows move a mark
+_optsOf(m) { return typeof m.options === 'function' ? this._cb(m.options, [this._tS()], [], (m.id || 'choice') + '.options') || [] : m.options || []; }
+_pickVals(id, name, opts, value, set) { var self = this, s = this._st(), P = s.pickOn && s.pickOn.id === id ? s.pickOn : null, cur = opts.filter(function (o) { return o.v === value; })[0], long = opts.length > 10, words = P && P.q ? P.q.toLowerCase().split(/\s+/).filter(Boolean) : [];
+  function dis(o) { return typeof o.dis === 'function' ? !!self._cb(o.dis, [self._tS()], false, id + '.dis') : !!o.dis; }
+  function show(p) { self.setState({ pickOn: p }); }
+  function close() { show(null); self._refocus('[data-tour="pick-' + id + '"]'); }
+  var found = P ? opts.filter(function (o) { var t = (o.label + ' ' + (o.group || '')).toLowerCase(); return words.every(function (w) { return t.indexOf(w) >= 0; }); }) : [], free = found.filter(function (o) { return !dis(o); }), act = P ? free.filter(function (o) { return o.v === P.at; })[0] || free.filter(function (o) { return o.v === value; })[0] || free[0] : null, rows = [], g = null;
+  function take(o) { close(); if (o && o.v !== value) set(o.v); }
+  found.forEach(function (o) { if (o.group && o.group !== g) rows.push({ isGroup: true, isOpt: false, label: o.group }); g = o.group || g; var i = opts.indexOf(o), d = dis(o); rows.push({ isGroup: false, isOpt: true, label: o.label, domId: 'pick-' + id + '-' + i, on: o.v === value ? 'true' : 'false', mark: o.v === value ? '\u2713' : '', dis: d, title: o.title || o.label, cls: 'kt-seti kt-po' + (o === act ? ' kt-at' : ''), take: function () { if (!d) take(o); } }); });
+  return { tour: 'pick-' + id, name: name, label: cur ? cur.label : opts.length ? 'Choose' : 'None to choose from', none: !opts.length, open: !!P, exp: P ? 'true' : 'false', aria: name + ': ' + (cur ? cur.label : 'none chosen'), long: long, short: !long, listId: 'pick-' + id + '-list', q: P ? P.q || '' : '', active: act ? 'pick-' + id + '-' + opts.indexOf(act) : '', rows: rows, nothing: !!P && !found.length,
+    toggle: function () { if (P) { close(); return; } show({ id: id, q: '', at: value }); self._refocus('[data-tour="pick-' + id + '-in"]'); self._pickSeen(); }, inTour: 'pick-' + id + '-in',
+    type: function (e) { show({ id: id, q: e.target.value, at: null }); },
+    key: function (e) { var k = e.key, i = free.indexOf(act), n = free.length, to = k === 'ArrowDown' ? (i + 1) % n : k === 'ArrowUp' ? (i - 1 + n) % n : k === 'PageDown' ? Math.min(n - 1, i + 8) : k === 'PageUp' ? Math.max(0, i - 8) : (k === 'Home' && !long) ? 0 : (k === 'End' && !long) ? n - 1 : -1;
+      if (k === 'Enter') { if (act) take(act); } else if (k === 'Escape') close(); else if (to >= 0 && n) { show({ id: id, q: P ? P.q : '', at: free[to].v }); self._pickSeen(); } else return; if (e.preventDefault) e.preventDefault(); if (e.stopPropagation) e.stopPropagation(); } }; }
+_pickSeen() { var self = this; this._host().timer.set(function () { var el = self._root && self._root.querySelector && self._root.querySelector('.kt-at'); if (el && el.scrollIntoView) el.scrollIntoView({ block: 'nearest' }); }, 0); }
+_noPick() { return { tour: '', name: '', label: '', none: false, open: false, exp: 'false', aria: '', long: false, short: false, listId: '', q: '', active: '', rows: [], nothing: false, toggle: function () {}, inTour: '', type: function () {}, key: function () {} }; }
+// K-c: why a step cannot run on either route: `unavailable`, a text or a function of S0 ('' when it can); a step that needs such a
+// step, not done, waits for it. '' for every other step
+_unav(sid, seen) { var self = this, st = this._step(sid), t; if (this._anyUn === undefined) this._anyUn = this._steps().some(function (q) { return !!q.unavailable; }); if (!this._anyUn) return ''; seen = seen || {}; if (seen[sid]) return ''; seen[sid] = true;
+  t = typeof st.unavailable === 'function' ? this._cb(st.unavailable, [this._tS()], '', sid + '.unavailable') : st.unavailable; if (t) return String(t);
+  (st.needs || []).some(function (n) { if (self._done(n)) return false; var w = self._unav(n, seen); if (w) t = 'Waits for \u201c' + self._step(n).name + '\u201d: ' + w; return !!w; }); return t || ''; }
+// K-b: what a panel waits for: {wait, reason} (the Computing chip over the last picture) or {none, reason, link} (no picture:
+// the ring with the reason under it, also for a panel the kit's view draws; the reason in the status and in the picture's name too). A step that cannot run gives its panels the second
+_pend(pid) { var p = this._P(pid), t, self = this; if (!p) return null; if (p.pending) { t = this._cb(p.pending, [this._S(pid)], null, pid + '.pending'); if (t && (t.wait || t.none)) return { wait: !!t.wait, none: !t.wait, reason: String((t.wait === true ? '' : t.wait) || (t.none === true ? '' : t.none) || t.reason || ''), link: t.link || null, off: false }; }
+  if (p.step && !this._has(p.step)) { t = this._unav(p.step); if (t) return { wait: false, none: true, reason: t, link: null, off: true }; }
+  return null; }
+// the ring with the reason under it, in lines; false when it does not fit whole (then hovering says it)
+_say(ctx, text, sz, S) { var C = S.C, D = this._lib().D, lh = 16, W = Math.min(420, sz.w - 32), lines = [], cur = '', all = true, max = Math.floor((sz.h - 12) / lh), rad = Math.min(18, sz.h / 5), h, y;
+  ctx.save(); ctx.font = D.font(S, 12); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = C.muted;
+  if (W < 90) max = 0; text.split(/\s+/).forEach(function (w) { var t = cur ? cur + ' ' + w : w; if (cur && ctx.measureText(t).width > W) { lines.push(cur); cur = w; } else cur = t; }); if (cur) lines.push(cur);
+  if (lines.length > max) { all = false; lines = lines.slice(0, max); if (max) lines[max - 1] += '\u2026'; }
+  h = lines.length * lh; if (!lines.length || 2 * rad + 12 + h <= sz.h - 12) { y = lines.length ? (sz.h - h - 12) / 2 : sz.h / 2; ctx.strokeStyle = C.line; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.arc(sz.w / 2, y, rad, 0, 6.2832); ctx.stroke(); y += rad + 12; } else y = (sz.h - h) / 2;
+  lines.forEach(function (t, i) { ctx.fillText(t, sz.w / 2, Math.round(y + (i + 0.5) * lh)); }); ctx.restore(); return all; }
+_said(pid) { var r = (this._axRec || {})[pid]; return !!(r && r.said); }
+_none(pid) { var q = this._pend(pid); return q && q.none ? q : null; }
 // ------------------------------------------------------------------ the host's seam (README (13), H1 to H9). In a frame there is no host and nothing below is reached,
 // except kitFigure, which only an application calls.
 _hs() { return typeof KIT_HOST !== 'undefined' && KIT_HOST ? KIT_HOST : null; }
@@ -991,7 +1041,32 @@ _putResults(o, s, route) { var self = this, u = {};
     this._resLatest = u.results = R; this._ranLatest = u.ranWith = W; }
   return u; }
 kitPatch(o, route) { var self = this, Q = this._hostQuiet = this._hostQuiet || {}; o = o || {}; this._KEPT().forEach(function (k) { if (o[k] !== undefined) Q[k] = true; });
-  var rs = this._putResults(o, this._st(), route); this.setState(function (s) { return Object.assign(self._patchOf(o, s || {}), rs); }); }
+  var rs = this._putResults(o, this._st(), route), ad = this._adoptOf(o); this.setState(function (s) { var u = Object.assign(self._patchOf(o, s || {}), rs, ad); if (ad.running) { u.runFail = Object.assign({}, u.runFail || (s || {}).runFail || {}); delete u.runFail[ad.running.steps[0]]; } return u; }); }
+// H10: a run this page did not start (another tab's, or this page's before a reload). o.running: {step, subject, frac, note,
+// elapsed, cancel()}: shown as a run of the page's own; the same step again brings its progress (what is not named stays). It ends
+// when the step's result or its failure is put in, with jobEnded, or with running: null. While another run is shown, the page's own
+// or an adopted one, it waits (the last one told) and shows when that has ended. After Cancel the same run is not shown again.
+_adoptKey(r) { return (r.subject === null || r.subject === undefined ? '_' : r.subject) + ' ' + r.step; }
+_adoptOf(o) { var self = this, u = {}, r = o.running, run = this._st().running, own = (run && !run.adopted) || this._asyncOn;
+  function over(q) { if (r === null || o.jobEnded || (o.fail && o.fail[q.step])) return true; var R = (o.results || {})[q.subject === null || q.subject === undefined ? '_' : q.subject]; return !!R && R[q.step] !== undefined && R[q.step] !== null; }
+  if (this._adoptOff && over(this._adoptOff)) this._adoptOff = null;
+  if (this._adoptNext && over(this._adoptNext)) this._adoptNext = null;
+  if (this._adopt && over(this._adopt)) { var A = this._adopt, d = Object.assign({}, this._st().stepDur || {}); this._adopt = null; if (A.elapsed >= 0 && !(o.fail && o.fail[A.step]) && r !== null) { d[A.step] = A.elapsed; u.stepDur = d; }
+    Object.assign(u, { running: null, runEnded: (this._st().runEnded || 0) + 1, lastRun: [A.step], lastTotal: null }); }
+  if (r) { var k = this._adoptKey(r), same = function (q) { return !!q && self._adoptKey(q) === k; };
+    if (same(this._adoptOff) || (own && run && run.steps[run.i] === r.step && this._runSubj === k.slice(0, k.length - r.step.length - 1))) return u;
+    if (same(this._adopt)) { this._adopt = Object.assign({}, this._adopt, r); u.running = this._adoptRun(); }
+    else if (own || this._adopt) this._adoptNext = Object.assign({}, same(this._adoptNext) ? this._adoptNext : {}, r);
+    else { this._adopt = Object.assign({}, r); u.running = this._adoptRun(); } }
+  return u; }
+_adoptRun() { var A = this._adopt; return { steps: [A.step], i: 0, async: true, adopted: true, canCancel: typeof A.cancel === 'function', frac: Math.max(0, Math.min(1, +A.frac || 0)), note: A.note || '', elapsed: A.elapsed >= 0 ? A.elapsed : 0 }; }
+_adoptWaiting() { var N = this._adoptNext; if (!N || this._running() || this._asyncOn) return; this._adoptNext = null; this.kitPatch({ running: N }); }
+// H12: is the value the user's own (KIT_HOST.stored: {key: value}, the keys the project's file holds, or a list of them)
+_stored(q) { var H = this._hs(), S = H && (typeof H.stored === 'function' ? this._cb(function () { return H.stored(); }, [], null, 'KIT_HOST.stored') : H.stored); return !!S && (Array.isArray(S) ? S.indexOf(q.key) >= 0 : q.key in S); }
+_mark(q, differs) { var own = this._stored(q); return { vis: differs || own ? 'visible' : 'hidden', cls: 'kt-dot' + (own && !differs ? ' kt-own' : ''), title: own ? (differs ? 'Your own value: differs from the default' : 'Your own value: equal to the default') : 'Differs from the default' }; }
+// H11: where the run is performed, in the host's words: KIT_HOST.routeLines {local, hpc}, each optional
+_routeLines() { var H = this._hs(), T = (H && (typeof H.routeLines === 'function' ? this._cb(function () { return H.routeLines(); }, [], null, 'KIT_HOST.routeLines') : H.routeLines)) || {};
+  return [{ k: 'This computer:', v: T.local || 'the steps run in this window, on the loaded data; the results appear as each step ends.' }, { k: 'The HPC:', v: T.hpc || 'the same steps and parameters as a job for the cluster; the results appear when they are loaded back.' }]; }
 // H7: what is kept between pages and saved with the project. KIT_HOST.changed(key, value) with the keys and forms of H1; the time
 // window and the view 250 ms after their last change (a drag is one change)
 _KEPT() { return ['layer', 'explain', 'motion', 'pal', 'route', 'subj', 'time', 'view']; }
@@ -1007,7 +1082,7 @@ _hostLateFlush() { var self = this, L = this._hostLate || {}, T = this._host().t
 // legend with the field's colour bar (HTML on the page, drawn here). A panel that scrolls is drawn whole: the picture is then
 // taller than h. canvas.kitPicture {x, y, w, h} and canvas.kitLegend [{x, y, w, h, name}] say where the parts are (CSS px). null
 // when the panel has nothing to draw (its step has not run); a drawing that fails throws. The page's own state is untouched.
-kitFigure(pid, o) { o = o || {}; var self = this, p = this._P(pid); if (!p) throw new Error('No panel "' + pid + '"'); if (p.step && !(p.step in this._results())) return null;
+kitFigure(pid, o) { o = o || {}; var self = this, p = this._P(pid); if (!p) throw new Error('No panel "' + pid + '"'); if ((p.step && !(p.step in this._results())) || this._none(pid)) return null;
   var w = Math.round(o.w || 960), h = Math.round(o.h || 600), k = o.scale || 2, D = this._lib().D, C = this._C(), errs = (this._cbErr || []).length, keep = {}, held = ['_hits', '_proj', '_axRec', '_scroll', '_tall'], out, pic;
   function mk(W, H) { var c = self._hostExtra && self._hostExtra.canvas ? self._hostExtra.canvas() : document.createElement('canvas'); c.width = Math.round(W * k); c.height = Math.round(H * k); return c; }
   function fail() { var E = self._cbErr || []; if (E.length > errs) { var m = E[errs]; E.length = errs; throw new Error('The panel "' + p.title + '" could not be drawn: ' + m); } }

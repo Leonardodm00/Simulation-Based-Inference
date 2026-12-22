@@ -35,7 +35,13 @@
    "click": "tour:params-rate",
    "screenshot": true,
    "audit": true,
-   "texts": true
+   "texts": true,
+   "check": {
+    "exists": [
+     "tour:par-default-level",
+     "tour:par-default-smooth"
+    ]
+   }
   },
   {
    "name": "slider_focus",
@@ -70,7 +76,45 @@
    "texts": true
   },
   {
-   "key": "Escape"
+   "name": "own_reset_done",
+   "click": "tour:par-default-level",
+   "wait": 600,
+   "check": {
+    "absent": [
+     "tour:par-default-level"
+    ]
+   },
+   "screenshot": true,
+   "audit": true,
+   "texts": true
+  },
+  {
+   "name": "pop_close",
+   "click": "tour:pop-close"
+  },
+  {
+   "name": "adopted",
+   "eval": "(function(){window.__dc.inst._hs().other(\"embedding\");return 1})()",
+   "wait": 1300,
+   "waitMax": 20,
+   "check": {
+    "exists": [
+     "tour:run-cancel"
+    ]
+   },
+   "screenshot": true,
+   "audit": true,
+   "texts": true
+  },
+  {
+   "name": "adopted_cancelled",
+   "click": "tour:run-cancel",
+   "wait": 500,
+   "check": {
+    "absent": [
+     "tour:run-cancel"
+    ]
+   }
   },
   {
    "name": "running",
