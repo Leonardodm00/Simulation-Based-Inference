@@ -332,14 +332,11 @@ def project_json():
 
 
 def waves_js():
-    """The waves module (D-249, V18): frames/loading/waves.js with its palettes, as gen_loading gives it (read only)."""
-    sys.path.insert(0, os.path.join(PROTO, "loading"))
-    import gen_loading
-    js = gen_loading.waves_script()
+    """The waves module (D-249, V18) with its palettes, as gen_loading gives it, then the opening's script (block 97)."""
+    js = _loading().waves_script()
     # the films' palettes (film_palettes.json): known to the waves and the page by the palette prop only, never in Settings
     js += "\nObject.assign(Waves.palettes, %s);\n" % json.dumps(FILM_PAL, separators=(",", ":"), sort_keys=True)
-    assert "</script" not in js and "{{" not in js
-    return js
+    return js + _loading().opening_script()
 
 
 def anim_data():
@@ -850,145 +847,18 @@ LOGO = _logo_cached()
 
 
 # the frame's player of the logo: canvas 2-D, one requestAnimationFrame loop that stops when the canvas goes, the frame
-# unmounts or the page is hidden; the positions are logo_video3.Motion.at, interpolated from the inlined data, and, from the
-# raster's departure to the posterior, the network phase (_lgNet)
-LOGO_METHODS = r"""
-_lgD() { const D = LOGO;
-if (!D._PA) { const sl = (S, k) => { const o = new Float64Array(2 * D.N); D.perm[k].forEach((j, i) => { o[2 * i] = S[k][2 * j]; o[2 * i + 1] = S[k][2 * j + 1]; }); return o; };
-  D._PA = D.A.map((_, k) => sl(D.A, k)); D._PB = D.B.map((_, k) => sl(D.B, k));
-  D._t0 = []; let c = 0; for (let k = 0; k < D.K; k++) { D._t0.push(c); c += D.hold[k] + D.move; } D._T = c;
-  const n = D.net; n._tl = n.ts.map((x) => x + 7 * n.H + n.Hp); }
-return D; }
-// the minimum-jerk profile 10u^3 - 15u^4 + 6u^5 on [0, 1]
-_lgMj(u) { u = u < 0 ? 0 : u > 1 ? 1 : u; return u * u * u * (10 - 15 * u + 6 * u * u); }
-// a straight move from (ax, ay) to (bx, by) at eased progress e, with the swirl of wave set wv and drift of weight dr
-_lgMv(D, i, ax, ay, bx, by, e, wv, dr, W, out) {
-const dx = bx - ax, dy = by - ay, lx = ax + dx * e, ly = ay + dy * e;
-const L = Math.sqrt(dx * dx + dy * dy), amp = D.swirl * (0.35 + 0.65 * Math.min(1, L / 20)) * Math.sin(Math.PI * e);
-let fx = 0, fy = 0;
-for (let j = 0; j < 3; j++) { const kx = wv.kx[j], ky = wv.ky[j], kn = Math.sqrt(kx * kx + ky * ky), c = Math.cos(lx * kx + ly * ky + wv.ph[j]);
-  fx += c * ky / kn; fy -= c * kx / kn; }
-out[0] = lx + amp * 0.5 * fx + dr * Math.cos(D.nx[i] * W + D.px[i]);
-out[1] = ly + amp * 0.5 * fy + dr * Math.sin(D.ny[i] * W + D.py[i]); }
-// the stage clock of the pass, the same for every traveller: sigma(tau) runs 0..7 through the eight nodes, a stage per H,
-// each stage a blend of a uniform and a minimum-jerk step, so the speed dips at every node to DIP (stages per H) without
-// stopping (the input node included: the move in arrives at that speed); then 7..8 over Hp, the projection, ending at rest. sigma, its first and its
-// second derivative are continuous throughout.
-_lgSig(D, tau) {
-const n = D.net, H = n.H, d = n.dip, e = (u) => u * u * u * (10 - 15 * u + 6 * u * u);
-if (tau <= 0) return d * tau / H;
-if (tau < 7 * H) { const k = Math.floor(tau / H), u = tau / H - k; return k + d * u + (1 - d) * e(u); }
-const dp = d * n.Hp / H, u = Math.min(1, (tau - 7 * H) / n.Hp), v = 1 - u;
-return 7 + e(u) - dp * v * v * v * (-4 + 7 * v - 3 * v * v); }
-// traveller t at stage index sg, in the structure's frame: the natural cubic spline through its nodes (sg <= 7), then the
-// quintic Hermite segment on to its slot beside the network, (px1, py1)
-_lgCurve(D, t, sg, px1, py1, out) {
-const n = D.net, q = n.q[t], M = n.M[t];
-if (sg <= 7) { const h = Math.min(6, Math.floor(sg)), A = h + 1 - sg, B = 1 - A, ca = (A * A * A - A) / 6, cb = (B * B * B - B) / 6;
-  out[0] = A * q[2 * h] + B * q[2 * h + 2] + ca * M[2 * h] + cb * M[2 * h + 2];
-  out[1] = A * q[2 * h + 1] + B * q[2 * h + 3] + ca * M[2 * h + 1] + cb * M[2 * h + 3]; return; }
-const u = sg - 7, u3 = u * u * u, H5 = u3 * (10 - 15 * u + 6 * u * u), H0 = 1 - H5, H1 = u - u3 * (6 - 8 * u + 3 * u * u), H4 = u3 * (-4 + 7 * u - 3 * u * u);
-out[0] = q[14] * H0 + n.V0[t][0] * H1 + n.V1[t][0] * H4 + px1 * H5;
-out[1] = q[15] * H0 + n.V0[t][1] * H1 + n.V1[t][1] * H4 + py1 * H5; }
-// the pan: the whole scene moves left by X, minimum jerk, while the travellers are projected
-_lgPan(D, t) { const n = D.net; return -n.X * this._lgMj((t - n.pan0) / (n.pan1 - n.pan0)); }
-// the structure's translation: the pan, and from ex0 on its slide on out of the square (ramp to V2, minimum-jerk ramp)
-_lgSlide(D, t) { const n = D.net, tau = t - n.ex0, a = n.ta2, E = (x) => x * x * x * x * (2.5 - 3 * x + x * x);
-return this._lgPan(D, t) - n.V2 * (tau <= 0 ? 0 : tau < a ? a * E(tau / a) : a / 2 + tau - a); }
-// the network phase, from the raster's departure (net.tin) to the posterior's moment (net.tout): the points come in from
-// the raster; the travellers pass through the standing structure in step, stage by stage, and are projected onward to
-// the right, into the posterior beside it, while the scene pans left until that posterior stands at the centre; the
-// structure slides on out of the square, fading (from x = xf0 to xf1, once the pan has begun); then, invisible, each of
-// its points is put on its posterior slot and fades in there, densest slots first (vis: opacity factor; sz: size factor)
-_lgNet(D, t) {
-const N = D.N, n = D.net, a = D._PB[1], b = D._PA[2], c = D._PA[3], W = 2 * Math.PI * t / D._T, q = [0, 0], pan = this._lgPan(D, t);
-const x = new Float64Array(N), y = new Float64Array(N), tint = new Float64Array(N), m = new Float64Array(N), vis = new Float64Array(N).fill(1), sz = new Float64Array(N).fill(1);
-const sl = this._lgSlide(D, t), ez = this._lgMj((t - n.pan1) / (n.tout - n.pan1));             // after the pan: the travellers' drift and colouring ease in
-for (let i = 0; i < N; i++) { const j = D.perm[2][i], tr = j >= n.ns, tt = j - n.ns, ac = D.acc[i];
-  if (tr && t >= n.ts[tt]) {
-    if (t < n._tl[tt]) { this._lgCurve(D, tt, this._lgSig(D, t - n.ts[tt]), c[2 * i] + n.X, c[2 * i + 1], q); x[i] = q[0] + pan; y[i] = q[1]; tint[i] = 1; m[i] = 1; }
-    else { const dr = D.drift * ez;
-      x[i] = c[2 * i] + n.X + pan + dr * Math.cos(D.nx[i] * W + D.px[i]); y[i] = c[2 * i + 1] + dr * Math.sin(D.ny[i] * W + D.py[i]); tint[i] = 1 - ez; m[i] = 1 + (ac - 1) * ez; } }
-  else if (!tr && t >= n.fin[i]) { const e = this._lgMj((t - n.fin[i]) / n.fd), dr = D.drift * e;
-    x[i] = c[2 * i] + dr * Math.cos(D.nx[i] * W + D.px[i]); y[i] = c[2 * i + 1] + dr * Math.sin(D.ny[i] * W + D.py[i]); vis[i] = e; sz[i] = 0.55 + 0.45 * e; m[i] = ac * e; }
-  else if (tr) { const u = Math.max(0, Math.min(1, (t - n.tin) / D.dur[1][i])), u3 = u * u * u, H5 = u3 * (10 - 15 * u + 6 * u * u), H4 = u3 * (-4 + 7 * u - 3 * u * u), dr = D.drift * (1 - H5);
-    // the move in of a traveller: from rest on the raster into the input column at the pass's own speed (quintic Hermite)
-    x[i] = a[2 * i] * (1 - H5) + b[2 * i] * H5 + n.Vin[tt][0] * H4 + dr * Math.cos(D.nx[i] * W + D.px[i]) + pan;
-    y[i] = a[2 * i + 1] * (1 - H5) + b[2 * i + 1] * H5 + n.Vin[tt][1] * H4 + dr * Math.sin(D.ny[i] * W + D.py[i]); tint[i] = H5; m[i] = ac + (1 - ac) * H5; }
-  else { const e = this._lgMj((t - n.tin - D.dly[1][i]) / D.dur[1][i]);
-    this._lgMv(D, i, a[2 * i], a[2 * i + 1], b[2 * i], b[2 * i + 1], e, D.waves[1], D.drift * (1 - e), W, q); x[i] = q[0] + sl; y[i] = q[1];
-    if (t >= n.pan0) vis[i] = this._lgMj((x[i] - n.xf1) / (n.xf0 - n.xf1));
-    m[i] = ac * (1 - e); } }
-return { x, y, tint, m, vis, sz, pan, k: t < D._t0[2] ? 1 : t < n.pan1 ? 2 : 3 };
-}
-_lgAt(D, t) {
-const n = D.net; if (t >= n.tin && t < n.tout) return this._lgNet(D, t);
-const N = D.N, K = D.K; let k = 0; while (k < K - 1 && t >= D._t0[k + 1]) k++;
-const hk = D.hold[k], tau = t - D._t0[k], a = D._PB[k], b = D._PA[(k + 1) % K], wv = D.waves[k], W = 2 * Math.PI * t / D._T;
-const x = new Float64Array(N), y = new Float64Array(N), tint = new Float64Array(N), m = new Float64Array(N), q = [0, 0], vis = new Float64Array(N).fill(1), sz = vis;
-for (let i = 0; i < N; i++) { const e = this._lgMj((tau - hk - D.dly[k][i]) / D.dur[k][i]);
-  this._lgMv(D, i, a[2 * i], a[2 * i + 1], b[2 * i], b[2 * i + 1], e, wv, D.drift, W, q); x[i] = q[0]; y[i] = q[1]; m[i] = D.acc[i]; }
-return { x, y, tint, m, vis, sz, k: tau < hk + D.move / 2 ? k : (k + 1) % K };
-}
-// the still frame (reduced motion): the network, its structure in place and each traveller on one node of its path
-_lgStill(D) {
-const N = D.N, net = D.net, k = net.k, x = new Float64Array(N), y = new Float64Array(N), tint = new Float64Array(N), m = new Float64Array(N);
-for (let i = 0; i < N; i++) { const j = D.perm[k][i];
-  if (j >= net.ns) { const t = j - net.ns, s = net.still[t]; x[i] = net.q[t][2 * s]; y[i] = net.q[t][2 * s + 1]; tint[i] = 1; m[i] = 1; }
-  else { x[i] = D._PA[k][2 * i]; y[i] = D._PA[k][2 * i + 1]; } }
-const vis = new Float64Array(N).fill(1);
-return { x, y, tint, m, vis, sz: vis, k };
-}
-// a colour as [r, g, b] from '#rgb', '#rrggbb' or 'rgb(...)'; null if it cannot be read
-_lgRgb(s) { s = String(s || '').trim(); let mm = /^#([0-9a-f]{3})$/i.exec(s);
-if (mm) return mm[1].split('').map((h) => parseInt(h + h, 16));
-mm = /^#([0-9a-f]{6})$/i.exec(s); if (mm) return [0, 2, 4].map((o) => parseInt(mm[1].slice(o, o + 2), 16));
-mm = /^rgba?\(\s*([\d.]+)[\s,]+([\d.]+)[\s,]+([\d.]+)/i.exec(s); return mm ? [+mm[1], +mm[2], +mm[3]] : null; }
-_lgDraw(cv, t, calm) {
-if (!cv || !cv.getContext) return 0;
-const D = this._lgD(), ctx = cv.getContext('2d'); if (!ctx) return 0;
-const w = cv.width, h = cv.height, f = Math.min(w, h) / 100, rr = Math.min(w, h) / 520 * 1.6, p = calm ? this._lgStill(D) : this._lgAt(D, t);
-let ink = '#888', acc = '#888';
-if (typeof getComputedStyle === 'function') { const cs = getComputedStyle(cv); ink = (cs.getPropertyValue('--ink') || '').trim() || ink; acc = (cs.getPropertyValue('--accent') || '').trim() || acc; }
-const ri = this._lgRgb(ink), ra = this._lgRgb(acc);
-ctx.clearRect(0, 0, w, h);
-for (let pass = 0; pass < 2; pass++) for (let i = 0; i < D.N; i++) {        // the ink first, the accent over it (a lit node shows lit)
-  const mi = p.m[i]; if ((mi >= 0.5) !== (pass === 1) || !(p.vis[i] > 0)) continue; ctx.globalAlpha = Math.max(D.o[i], p.tint[i] * 0.85) * p.vis[i];
-  ctx.fillStyle = mi <= 0 ? ink : mi >= 1 ? acc : ri && ra ? 'rgb(' + [0, 1, 2].map((z) => Math.round(ri[z] + (ra[z] - ri[z]) * mi)).join(',') + ')' : mi >= 0.5 ? acc : ink;
-  ctx.beginPath(); ctx.arc(p.x[i] * f, p.y[i] * f, rr * D.r[i] * p.sz[i], 0, 2 * Math.PI); ctx.fill(); }
-ctx.globalAlpha = 1;
-return p.k;
-}
-_lgCalm() { return !!this._still || (typeof window !== 'undefined' && !!window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches); }   // Motion off in the settings (D-232) as reduced motion
-// play: opt = { loop, onEnd, onCalm }; the clock is kept in this._lgClock so the hidden page resumes it
-_lgPlay(cv, opt) {
-this._lgStop(); if (!cv) return;
-const D = this._lgD(), dpr = (typeof window !== 'undefined' && window.devicePixelRatio) || 1, side = (cv.clientWidth || 520);
-cv.width = Math.round(side * dpr); cv.height = Math.round(side * dpr);
-this._lgCv = cv; this._lgOpt = opt || {}; this._lgOn = true;
-if (this._lgCalm()) { this._lgDraw(cv, 0, true); this._lgOn = false; if (this._lgOpt.onCalm) this._lgOpt.onCalm(); return; }
-const raf = typeof requestAnimationFrame === 'function' ? requestAnimationFrame : null;
-if (!raf) { this._lgDraw(cv, 0); return; }
-this._lgVis = () => { if (typeof document !== 'undefined' && !document.hidden && this._lgOn && !this._lgRaf) { this._lgLast = null; this._lgRaf = raf(this._lgTick); } };
-if (typeof document !== 'undefined' && document.addEventListener) document.addEventListener('visibilitychange', this._lgVis);
-this._lgClock = this._lgClock || 0; this._lgLast = null;
-this._lgTick = (now) => {
-  this._lgRaf = null; if (!this._lgOn || this._lgCv !== cv) return;
-  if (typeof document !== 'undefined' && document.hidden) return;          // resumed by visibilitychange
-  if (this._lgLast != null) this._lgClock += Math.min(0.1, (now - this._lgLast) / 1000);
-  this._lgLast = now;
-  let t = this._lgClock;
-  if (t >= D._T) { if (this._lgOpt.loop) { t = t % D._T; this._lgClock = t; } else { this._lgDraw(cv, D._T); this._lgOn = false; if (this._lgOpt.onEnd) this._lgOpt.onEnd(); return; } }
-  this._lgK = this._lgDraw(cv, t);
-  this._lgRaf = raf(this._lgTick); };
-this._lgRaf = raf(this._lgTick);
-}
-_lgStop() {
-this._lgOn = false;
-if (this._lgRaf && typeof cancelAnimationFrame === 'function') cancelAnimationFrame(this._lgRaf); this._lgRaf = null;
-if (this._lgVis && typeof document !== 'undefined' && document.removeEventListener) document.removeEventListener('visibilitychange', this._lgVis); this._lgVis = null;
-}
-"""
+# unmounts or the page is hidden. Its one source is frames/loading/opening.js (between its two marks), with the opening that
+# plays it (specs/SPEC.md block 97); here it is the text put in the Logo frame's class
+def _loading():
+    """frames/loading/gen_loading.py: the texts of waves.js, of opening.js and of the logo's player in it (read only)."""
+    d = os.path.join(PROTO, "loading")
+    if d not in sys.path:
+        sys.path.insert(0, d)
+    import gen_loading
+    return gen_loading
+
+
+LOGO_METHODS = _loading().logo_methods()
 
 
 LOGO_JS = r"""
@@ -1059,13 +929,10 @@ const SYNTH = __SYNTH__;
 const LOGO = __LOGO__;
 const ANIMP = __ANIM__;
 // D-249 (V18): the waves fill the WHOLE page behind everything, from the first frame of the opening to the page in use:
-// frames/loading/waves.js (read only), inlined with its palettes by gen_loading.waves_script() -- global Waves
+// frames/loading/waves.js (read only), inlined with its palettes by gen_loading.waves_script() -- global Waves -- and the
+// opening itself, frames/loading/opening.js, the same script as the application's -- global Opening (its sequence: Opening.SEQ)
 /*WAVES*/
-// the opening's sequence [s] (as frames/loading/gen_loading.py's demo): the logo plays from 0; its points leave at T_ABS (the
-// posterior held: the logo's last form) and fly into the wave; the word fades over WORD; the page fades in from the
-// absorption's end less PAGE_LEAD over PAGE_IN while the background racks to its blur over FOCUS_MS
-const PAL_KEY = 'sbitool.front.palette', PAL_IDS = ['forest', 'teal', 'rose', 'olive'];
-const SEQ = { TRAVEL: 8000, T_ABS: 12.2, WORD: 1.0, PAGE_LEAD: 0.3, PAGE_IN: 1.0, FOCUS_MS: 1000 };
+const PAL_KEY = Opening.PAL_KEY, PAL_IDS = Opening.PAL_IDS;
 // D-246 (U4): the example's names come from the kit's ONE illustrative project (kit_build.illustrative_project(),
 // inlined as KIT_PROJECT): the project, the recent ones, the labelled batches with their recordings, the banks, the
 // folders offered when a source is added, the model file, the first export set. Every path is an example path.
@@ -1111,7 +978,15 @@ for (let i = lo + 1; i < hi; i++) { const d = a[i] - a[i - 1]; s += d; q += d * 
 const m = s / n; const v = q / n - m * m;
 return m > 0 ? Math.sqrt(Math.max(0, v)) / m : NaN;
 }
-__LOGO_METHODS__
+// the logo's player (opening.js): the methods the page and its checks call
+_lgP() { if (!this._lgPl) this._lgPl = Opening.player(LOGO); this._lgPl._still = !!this._still; return this._lgPl; }
+_lgD() { return this._lgP()._lgD(); }
+_lgAt(D, t) { return this._lgP()._lgAt(D, t); }
+_lgStill(D) { return this._lgP()._lgStill(D); }
+_lgSig(D, tau) { return this._lgP()._lgSig(D, tau); }
+_lgPan(D, t) { return this._lgP()._lgPan(D, t); }
+_lgSlide(D, t) { return this._lgP()._lgSlide(D, t); }
+_lgCalm() { return this._lgP()._lgCalm(); }
 // the model builder's search space (builder/space.js, inlined at generation): its axes, default_joint_space, the overrides
 _space() { if (!this._S) this._S = builderSpace(); return this._S; }
 // the mouse wheel (D-211): on the raster and the single-electrode view it zooms the time window around the pointer's time
@@ -1139,7 +1014,7 @@ if (ev.shiftKey || Math.abs(dx) > Math.abs(dy)) { const d = Math.abs(dx) > Math.
 const tp = v0 + fx * w, w2 = cl(w * Math.pow(1.25, dy / 100), Math.min(1, T), T), n0 = cl(tp - fx * w2, 0, T - w2);
 this.setState({ v0: n0, v1: n0 + w2 }); }
 componentWillUnmount() { this._wheelOff(); if (this._timer) clearInterval(this._timer); if (this._run) clearInterval(this._run); if (this._rsT) clearInterval(this._rsT);
-  this._lgStop(); this._lgCv = null; this._keyOff(); this._tourStop(); this._icoStop(); this._bgOff(); if (this._setObs) { this._setObs.disconnect(); this._setObs = null; }
+  this._tourStop(); this._icoStop(); this._bgOff(); if (this._setObs) { this._setObs.disconnect(); this._setObs = null; }
   if (this._onSetKey && typeof window !== 'undefined' && window.removeEventListener) window.removeEventListener('keydown', this._onSetKey); this._onSetKey = null; }
 // D-242 (V16.2): the step icons' animations, by the Web Animations API on the icon's own parts (each part traced through
 // its stroke, pathLength 1, or faded in), between its two fractions of the step's duration; with no fill after the end, so
@@ -1168,7 +1043,6 @@ _introQ(k) { const st = this.state || {}; if (this._introDone || !st.entered) re
   this._introSeen = this._introSeen || {}; if (this._introSeen[k]) return; this._introSeen[k] = true;
   this._icoPlay(k, 250 + 220 * i);
   if (ks.every((x) => this._introSeen[x])) this._introDone = true; }
-_keyOff() { if (this._onKey && typeof window !== 'undefined' && window.removeEventListener) window.removeEventListener('keydown', this._onKey); this._onKey = null; }
 // the settings menu (D-232, V1; U3, D-314): the kit's (kitSettingsMenu), built once into the bar's span. Its open state is
 // the page's `setOpen` in both directions: the button's aria-expanded, which the kit keeps, is watched (the kit has no
 // callback for it), and a change of `setOpen` made elsewhere (a tour, another panel) opens or closes the menu. Keys, focus
@@ -1230,60 +1104,24 @@ if (which && !this._onSetKey && has) {
 }
 }
 // the first page: the logo alone, played once; then the interface (the end of the loop, Skip, a key; Start under reduced motion)
-// ---- D-249 (V18.10): THE OPENING on one background, in ONE piece (these methods and opening() in the markup). One clock
-// (_seqS, seconds since the sequence began, or a pinned instant) drives the logo, the waves (their clock), the absorption
-// of the logo's last form into the wave, the word's fade, the page's fade and the rack of focus; with Motion off or reduced
-// motion the logo stands still and the module cross-fades in place of the flight and of the rack
-_seqS() { if (this._seqPin != null) return this._seqPin; const now = Date.now(); if (this._seqOrigin == null) this._seqOrigin = now; return (now - this._seqOrigin) / 1000; }
-_seqPoints() { const cv = this._lcv, bg = this._bgEl; if (!cv || !bg || !cv.getBoundingClientRect || !bg.getBoundingClientRect) return null;
-  const r = cv.getBoundingClientRect(), b = bg.getBoundingClientRect(), S = r.width; if (!(S > 0)) return null;
-  const D = this._lgD(), calm = this._lgCalm(), P = (Waves.palettes || {})[this._palNow || 'forest'] || {};
-  const p = calm ? this._lgStill(D) : this._lgAt(D, SEQ.T_ABS), q = calm ? p : this._lgAt(D, SEQ.T_ABS + 0.05), f = S / 100, rr = S / 520 * 1.6, out = [];
-  for (let i = 0; i < D.N; i++) { if (!(p.vis[i] > 0)) continue;
-    out.push({ x: r.left - b.left + p.x[i] * f, y: r.top - b.top + p.y[i] * f, r: rr * D.r[i] * p.sz[i], color: p.m[i] >= 0.5 ? P.accent : P.ink,
-      alpha: Math.max(D.o[i], p.tint[i] * 0.85) * p.vis[i], vx: (q.x[i] - p.x[i]) * f / 0.05, vy: (q.y[i] - p.y[i]) * f / 0.05 }); }
-  return { pts: out, cx: r.left - b.left + S / 2, cy: r.top - b.top + S / 2, S }; }
-// the background's sequence: the logo's region quiet (and under the word), the absorption, the sharp stage then the rack
-_seqMount() { const h = this._bg; if (!h || !this._lcv || (this.state || {}).entered) return; const P = this._seqPoints(); if (!P) return;
-  // D-280: the logo plays plain on the page's ground (the waves hidden, no quiet zone); its last form's points then
-  // rearrange INTO the waves' pattern (the module's assembly), the rest of the pattern fading in around them
-  // D-282 (the user chose D-281's second way): dots are emitted from the logo's points as they fly; only TRAVEL of them
-  // travel (the module's default, 8000, an even subset of the wave), the rest of the wave comes in with the blur
-  h.setQuiet([]); h.absorb(P.pts, { start: SEQ.T_ABS, assemble: 'source', travel: this._travelN || SEQ.TRAVEL });   // _travelN: set only by the screenshots (the range shown to the user)
-  const pl = h.plan(); this._tPage = pl.end - SEQ.PAGE_LEAD; this._tDone = this._tPage + SEQ.PAGE_IN;
-  const pal = (Waves.palettes || {})[this._palNow || 'forest'] || {}, f = Waves.focusFor(!pal.dark, (this._bgEl && this._bgEl.clientWidth) || 1440);
-  h.setFocus({ blur: 0, veil: 0 }, 0, -1e9); h.setFocus(f, SEQ.FOCUS_MS, this._tPage); }
-_seqStart() { this._seqOn = true; this._seqOrigin = null; this._lgStillDrawn = null; if (this._bg) this._bg.setTime(this._seqPin != null ? this._seqPin : null);
-  if (typeof window !== 'undefined' && window.addEventListener && !this._onKey) { this._onKey = () => this._enter(); window.addEventListener('keydown', this._onKey); }
-  this._seqMount(); this._seqLoop(); }
-_seqLoop() { if (this._seqRaf || typeof requestAnimationFrame !== 'function') return;
-  const tick = () => { this._seqRaf = null; if (!this._seqOn) return; this._seqFrame(); if (this._seqOn && !(typeof document !== 'undefined' && document.hidden)) this._seqRaf = requestAnimationFrame(tick); };
-  this._seqTick = tick; this._seqRaf = requestAnimationFrame(tick);
-  if (!this._seqVis && typeof document !== 'undefined' && document.addEventListener) { this._seqVis = () => { if (!document.hidden && this._seqOn && !this._seqRaf) this._seqRaf = requestAnimationFrame(this._seqTick); };
-    document.addEventListener('visibilitychange', this._seqVis); } }
-_seqStop() { this._seqOn = false; if (this._seqRaf && typeof cancelAnimationFrame === 'function') cancelAnimationFrame(this._seqRaf); this._seqRaf = null;
-  if (this._seqVis && typeof document !== 'undefined' && document.removeEventListener) document.removeEventListener('visibilitychange', this._seqVis); this._seqVis = null; }
-// one frame of what the module does not draw: the logo until its points leave, the word, the page's fade
-_seqFrame() { const s = this._seqS(), calm = this._lgCalm(), mj = (u) => { u = u < 0 ? 0 : u > 1 ? 1 : u; return u * u * u * (10 - 15 * u + 6 * u * u); };
-  if (this._tPage == null) this._seqMount();
-  const tPage = this._tPage != null ? this._tPage : SEQ.T_ABS + 3;
-  if (this._lcv) { const show = s < SEQ.T_ABS; if (this._lcv.style) this._lcv.style.visibility = show ? 'visible' : 'hidden';
-    if (show) { const n = Math.round((this._lcv.clientWidth || 520) * ((typeof window !== 'undefined' && window.devicePixelRatio) || 1)); if (this._lcv.width !== n) { this._lcv.width = n; this._lcv.height = n; }
-      if (!calm || this._lgStillDrawn !== this._palNow) { this._lgDraw(this._lcv, calm ? 0 : s, calm); this._lgStillDrawn = calm ? this._palNow : null; } } }
-  if (this._word && this._word.style) this._word.style.opacity = String(1 - mj((s - SEQ.T_ABS) / SEQ.WORD));
-  if (s >= tPage) { const u = Math.round(10 * mj((s - tPage) / SEQ.PAGE_IN)) / 10, st = this.state || {};
-    if (u >= 1) { this._enter(); return; }
-    if (!st.seqPage || st.pageU !== u) this.setState({ seqPage: true, pageU: u }); } }
+// ---- D-249 (V18.10): THE OPENING on one background is frames/loading/opening.js (block 97; the application runs the same
+// script): one clock drives the logo, the waves, the flight of the logo's points, the word, the page's fade and the rack of
+// focus. Here: the page's elements given to it, the state its two callbacks set, and the names the checks and the films read.
+// Opening.FRAME: on the canvas every load is a start, and nothing of the frame's opening changes with the machine's speed
+get _bg() { return this._op ? this._op.waves : null; }
+get _tPage() { return this._op ? this._op.tPage : null; }
+get _tDone() { return this._op ? this._op.tDone : null; }
+_seqS() { return this._op ? this._op.time() : 0; }
+_opMount(el, st) { return Opening.mount(Object.assign({}, Opening.FRAME, { canvas: el, logo: this._lcv, word: this._word, data: LOGO, palette: st.palette, motion: st.motion,
+  play: !(this.state || {}).entered, onPage: (u) => { if (u < 1) this.setState({ seqPage: true, pageU: u }); }, onDone: (why) => { if (why !== 'none' || !(this.state || {}).entered) this._entered(); } })); }
 // the page in use: the opening's overlay goes; the waves stay, blurred, on the same clock. Skip and a key end the sequence at once
-_enter() { const st = this.state || {}; if (!st.entered && this._seqPin == null) { const end = (this._tDone || SEQ.T_ABS + 4) + 0.05; this._seqOrigin = Date.now() - end * 1000; }
-  this._seqStop(); this._keyOff(); this.setState({ entered: true, seqPage: true, pageU: 1 }); }
-_setLogoFn() { if (!this._setLogo) this._setLogo = (el) => { if (el === this._lcv) return; this._lcv = el || null; if (el && !(this.state || {}).entered) this._seqStart(); else if (!el) this._seqStop(); };
-  return this._setLogo; }
-_setWordFn() { if (!this._setWordF) this._setWordF = (el) => { this._word = el || null; }; return this._setWordF; }
+_entered() { this.setState({ entered: true, seqPage: true, pageU: 1 }); }
+_enter() { if (this._op) this._op.skip(); else this._entered(); }
+_setLogoFn() { if (!this._setLogo) this._setLogo = (el) => { if (el === this._lcv) return; this._lcv = el || null; if (this._op) this._op.attach({ logo: this._lcv }); }; return this._setLogo; }
+_setWordFn() { if (!this._setWordF) this._setWordF = (el) => { this._word = el || null; if (this._op) this._op.attach({ word: this._word }); }; return this._setWordF; }
 // a still picture of the opening at instant t (screenshots and checks): the one clock pinned, the frame drawn
-_pinOpening(t) { this._seqPin = t; if (this._bg) this._bg.setTime(t); this._lgStillDrawn = null; if (t < (this._tDone || 99)) { this.setState({ entered: false }); } this._seqFrame(); return this._seqS(); }
-_replay() { this._seqStop(); this._seqOrigin = null; this._tPage = null; this._tDone = null; this._lcv = null; if (this._bg) this._bg.setTime(this._seqPin != null ? this._seqPin : null);
-  this.setState({ entered: false, seqPage: false, pageU: 0, setOpen: false }); this._tourStop(); }
+_pinOpening(t) { if (t < (this._tDone || 99)) this.setState({ entered: false }); if (this._op) this._op.setTime(t); return this._seqS(); }
+_replay() { this._lcv = null; if (this._op) this._op.rewind(); this.setState({ entered: false, seqPage: false, pageU: 0, setOpen: false }); this._tourStop(); }
 renderVals() {
 if (!this._sp) this._init();
 this._tourMaps();
@@ -2585,21 +2423,19 @@ return this._setRoot;
 // page's own ground; NO quiet zone anywhere on the page (no halo: legibility comes from the whole background's blur and veil,
 // the module's, and from the page's own opaque elements); it moves only with Motion on (the module stills itself under
 // reduced motion and while the page is hidden); it pauses while a window covers the page whole (a dialog, the layouts editor)
-_bgFn() { if (!this._bgF) this._bgF = (el) => { if (el === this._bgEl) return; if (this._bg) { this._bg.destroy(); this._bg = null; } if (this._bgEl) this._bgEl.__waves = null;
+_bgFn() { if (!this._bgF) this._bgF = (el) => { if (el === this._bgEl) return; this._bgDrop();
     this._bgEl = el || null; this._bgPaused = false;
-    if (el) { const st = this._bgState(); this._bg = Waves.mount(el, { palette: st.palette, ground: 'page', version: st.version, motion: st.motion, clock: () => this._seqS(), hidden: !(this.state || {}).entered });
-      if (!(this.state || {}).entered) { this._seqMount(); } else this._bg.setFocus(Waves.focusFor(!((Waves.palettes || {})[st.palette] || {}).dark, el.clientWidth || 1440), 0, -1e9);
-      if (st.covered) { this._bg.pause(true); this._bgPaused = true; } el.__waves = this._bg; this._bgPrev = st;
-      if (!this._bgOn && typeof window !== 'undefined' && window.addEventListener) { this._bgOn = true; this._bgResize = () => { if (this._bg) { this._bg.resize(); if (!(this.state || {}).entered) { this._tPage = null; this._seqMount(); } } }; window.addEventListener('resize', this._bgResize); } } };
+    if (el) { const st = this._bgState(); this._op = this._opMount(el, st);
+      if (st.covered) { this._op.cover(true); this._bgPaused = true; } el.__waves = this._bg; this._bgPrev = st;
+      if (!this._bgOn && typeof window !== 'undefined' && window.addEventListener) { this._bgOn = true; this._bgResize = () => { if (this._op) this._op.resize(); }; window.addEventListener('resize', this._bgResize); } } };
   return this._bgF; }
 _bgState() { const s = this.state || {}; return { palette: this._palNow || s.pal || this.props.palette || 'forest', version: 'A', motion: s.motion !== false, covered: !!(s.dlg || s.layoutOpen) }; }
-_bgOff() { this._seqStop(); if (this._bg) { this._bg.destroy(); this._bg = null; } if (this._bgEl) this._bgEl.__waves = null; this._bgEl = null;
+_bgDrop() { if (this._op) { this._op.destroy(); this._op = null; } if (this._bgEl) this._bgEl.__waves = null; this._bgEl = null; }
+_bgOff() { this._bgDrop();
   if (this._bgOn && typeof window !== 'undefined' && window.removeEventListener) window.removeEventListener('resize', this._bgResize); this._bgOn = false; }
-_bgSync() { if (!this._bg) return; const st = this._bgState(), o = this._bgPrev || {}; this._bgPrev = st;
-  if (st.palette !== o.palette) { this._bg.setPalette(st.palette); const s = this.state || {}, dark = !!((Waves.palettes || {})[st.palette] || {}).dark;
-    if (s.entered) this._bg.setFocus(Waves.focusFor(!dark, (this._bgEl && this._bgEl.clientWidth) || 1440), 0, -1e9); else { this._tPage = null; this._seqMount(); } }
-  if (st.version !== o.version) this._bg.setVersion(st.version); if (st.motion !== o.motion) this._bg.setMotion(st.motion);
-  if (st.covered !== o.covered) { this._bg.pause(st.covered); this._bgPaused = st.covered; } }
+_bgSync() { if (!this._op) return; const st = this._bgState(), o = this._bgPrev || {}; this._bgPrev = st;
+  if (st.palette !== o.palette) this._op.setPalette(st.palette); if (st.motion !== o.motion) this._op.setMotion(st.motion);
+  if (st.covered !== o.covered) { this._op.cover(st.covered); this._bgPaused = st.covered; } }
 // the kit's stepper in the Run step: kitStepper builds its DOM into the ref; painted again only when the model changed
 _setRunStepFn() { if (!this._rsF) this._rsF = (el) => { this._rsEl = el || null; this._rsKey = null; this._paintStepper(); }; return this._rsF; }
 _paintStepper() { const el = this._rsEl, m = this._rsModel; if (!el || !m || typeof kitStepper !== 'function') return;
@@ -2771,7 +2607,7 @@ def interactive(pal):
     d_out, d_in = raster_paths(spikes, member)
     js = (JS.replace("__SPIKES__", json.dumps(spikes, separators=(",", ":")))
           .replace("__MEMBER__", json.dumps(member, separators=(",", ":"))).replace("__T__", "%g" % T_REC)
-          .replace("__LOGO_METHODS__", LOGO_METHODS.strip()).replace("__PAL__", pal)
+          .replace("__PAL__", pal)
           .replace("__ICONS__", json.dumps(ICONS, separators=(",", ":"))).replace("__PREV__", json.dumps(PREVIEWS, separators=(",", ":")))
           .replace("__TOUR_METHODS__", TOUR_METHODS.strip()).replace("__NAMES__", json.dumps(NAMES, separators=(",", ":")))
           .replace("__SYNTH__", json.dumps(SYNTH, separators=(",", ":"))).replace("__LOGO__", json.dumps(LOGO, separators=(",", ":")))
@@ -2782,7 +2618,7 @@ def interactive(pal):
           .replace("/*EXPLAIN_RT*/", _slice(_read(os.path.join(PROTO, "shared", "explain_rt.js")), "function explainFor("))
           .replace("/*EXPLAIN_DB*/", json.dumps(explain_db(), separators=(",", ":"), ensure_ascii=False))
           .replace("/*TOURS*/", json.dumps(json.loads(_read(TOURS_PATH)), separators=(",", ":"), ensure_ascii=False)))
-    for tok in ("/*SPACE*/", "/*EXPLAIN_RT*/", "/*EXPLAIN_DB*/", "/*TOURS*/", "__SPIKES__", "__MEMBER__", "__T__", "__LOGO_METHODS__", "__PAL__",
+    for tok in ("/*SPACE*/", "/*EXPLAIN_RT*/", "/*EXPLAIN_DB*/", "/*TOURS*/", "__SPIKES__", "__MEMBER__", "__T__", "__PAL__",
                 "__ICONS__", "__PREV__", "__TOUR_METHODS__", "__NAMES__", "__SYNTH__", "__LOGO__", "__EXIDS__", "__ANIM__", "__SUBTAB__", "/*WAVES*/", "/*PROJECT*/", "/*KITPARTS*/", "/*KITCOMMIT*/"):
         assert tok not in js, "a placeholder is left: " + tok
     assert "{{" not in js and "</script" not in js, "the logic holds a hole or a script end"
@@ -3650,7 +3486,7 @@ def interactive(pal):
                + text_button("Remove the set", "setEd.remove", extra=' data-role="set-remove"') + '</div></div></div></sc-if></div>'
                + "</section>")
     # the first page: the logo alone on the palette's ground (D-197, H); nothing of the interface is rendered with it.
-    # D-249 (V18.10): the present opening -- this markup and the component's _setLogoFn / _enter -- is ONE piece, replaced
+    # D-249 (V18.10): the present opening -- this markup and the component's methods round opening.js -- is ONE piece, replaced
     # whole by the sequence of V18 (loading on the sharp waves, the logo absorbed, the page racking to blur)
     def opening():
         return splash

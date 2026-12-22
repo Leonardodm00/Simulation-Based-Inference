@@ -25,10 +25,15 @@ function demoPoints(w, h, palette, calm) {      // the logo canvas centred as on
 
 // ------------------------------------------------------------------ A. the module and the demo
 console.log('A. one global, one file; the demo frame');
-for (const f of ['waves.js', 'gen_loading.py', 'loading_check.js']) { const t = fs.readFileSync(path.join(HERE, f), 'utf8'); ok(/^[\x00-\x7f]*$/.test(t) && t.indexOf('\r') < 0, f + ' is ASCII, LF'); }
+for (const f of ['waves.js', 'opening.js', 'gen_loading.py', 'loading_check.js']) { const t = fs.readFileSync(path.join(HERE, f), 'utf8'); ok(/^[\x00-\x7f]*$/.test(t) && t.indexOf('\r') < 0, f + ' is ASCII, LF'); }
 { const src = fs.readFileSync(path.join(HERE, 'waves.js'), 'utf8'), sb = { Math, Date, Float64Array, Int32Array, Uint8Array, Uint16Array, Array, Object, String, Number, Error, Promise, JSON };
   vm.createContext(sb); const before = Object.keys(sb); vm.runInContext(src, sb); const added = Object.keys(sb).filter((k) => before.indexOf(k) < 0);
   ok(added.length === 1 && added[0] === 'Waves', 'waves.js defines one global, Waves (added: ' + added.join(', ') + ')'); }
+// block 97: the opening itself, one script for the frame and for the application; the demo plays the logo by the same player
+{ const src = fs.readFileSync(path.join(HERE, 'opening.js'), 'utf8'), sb = { Math, Date, Float64Array, Array, Object, String, Number, Error, Promise, JSON }; vm.createContext(sb); const before = Object.keys(sb); vm.runInContext(src, sb);
+  const added = Object.keys(sb).filter((k) => before.indexOf(k) < 0), O = sb.Opening; ok(added.length === 1 && added[0] === 'Opening', 'opening.js defines one global, Opening (added: ' + added.join(', ') + ')');
+  const S = O.SEQ; ok(S.T_ABS === 12.2 && S.TRAVEL === 8000 && S.WORD === 1 && S.PAGE_LEAD === 0.3 && S.PAGE_IN === 1 && S.FOCUS_MS === 1000 && S.TRAVEL === WV.TRAVEL_DEFAULT, 'the opening\'s sequence is the one approved (D-249, D-282)');
+  const m = src.split('//<LOGO_METHODS>\n')[1].split('//</LOGO_METHODS>')[0].trim(); ok(demoSrc.indexOf(m) > 0, 'the demo\'s logo player is opening.js\'s, unchanged'); }
 ok(/^[\x00-\x7f]*$/.test(demoSrc), 'Opening-Demo.dc.html is ASCII');
 ok((demoSrc.match(/<canvas /g) || []).length === 2 && /<canvas id="page-bg"/.test(demoSrc), 'the demo has ONE background canvas (page-bg) and the logo\'s canvas');
 const comp = script.split('class Component')[1];

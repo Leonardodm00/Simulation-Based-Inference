@@ -11,7 +11,8 @@ flow) are in this folder's history (7a35b2f, a70425d).
 | File | What it is |
 |---|---|
 | `waves.js` | The module: one global, `Waves`. Every constant is in `Waves.WAVES` at its top (`ABSORB`, `FOCUS`, `V`). |
-| `gen_loading.py` | `waves_script()` for another generator to inline; run as a script it writes `Opening-Demo.dc.html` (the logo's data and player imported from `../../viewer/gen3.py`, unchanged). |
+| `opening.js` | The opening itself (block 97): one global, `Opening`. The logo's player, the sequence, when it plays, the slow machine. The front page's generator inlines it (`Opening.FRAME`: the frame's own behaviour) and the application loads it built. Its interface is in its header. |
+| `gen_loading.py` | `waves_script()`, `opening_script()` and `logo_methods()` for another generator to inline; `--app` writes `sbitool/web/opening.js` (waves.js, the palettes, opening.js) and `sbitool/web/shared/logo.json`; run as a script it writes `Opening-Demo.dc.html` (the logo's data imported from `../../viewer/gen3.py`, its player from `opening.js`). |
 | `loading_check.js` | The node check: one canvas, the assignment, the landing, the wave after, opacity continuity, motion off, colours, contrasts, the mount. |
 | `render/` | `sc_final.json` (stage 1 A/B, the transition frame by frame, the page in four palettes, at 1360 x 1360, 1440 x 900, 1750 x 1245), `sc_live.json` (live: cost per frame, one canvas throughout). |
 
