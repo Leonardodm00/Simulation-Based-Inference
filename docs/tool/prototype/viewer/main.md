@@ -205,7 +205,7 @@ In more detail: The Summary chooses the batches (summary.batches), how they are 
 
 ## Tour 10: Settings
 
-The settings menu: the layer, the explanations, the motion and the palette, then the front page's own: the opening logo. About 3 minutes.
+The settings menu: the layer, the explanations, the motion and the palette, the same in every layout. About 3 minutes.
 
 1. **Start.** Starts from the flowchart of Infer from a recording, at the guided layer.
 2. **Open the settings.** Press Settings at the top right. The current layer's name is written beside it. One menu holds what every layout shares: the layer, the explanations, the motion and the palette.
