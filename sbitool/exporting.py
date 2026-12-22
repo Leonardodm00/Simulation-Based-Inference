@@ -899,8 +899,9 @@ class _Plan(object):
         if s["with_config"]:
             try:
                 # in force: a value never set follows the model's file where it has one (n_post,
-                # seed), else the table; without a readable model Posteriors gives no context
-                self.configuration = posteriors._config(project, None)[0]
+                # seed), else the table. only=(): the file is not held to that model's ranges,
+                # which are Posteriors' to refuse when it runs
+                self.configuration = toolconfig.read(project, posteriors.context(project), only=())
                 self.configuration_set = toolconfig.stored(project)
             except Refusal as exc:
                 self.problems += [p for p in exc.problems or [exc.as_problem()]

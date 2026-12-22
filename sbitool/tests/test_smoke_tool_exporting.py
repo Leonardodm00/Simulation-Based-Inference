@@ -58,6 +58,7 @@ import sys
 import tempfile
 import time
 import traceback
+import types
 import unittest
 import unittest.mock as mock
 import zlib
@@ -681,6 +682,18 @@ def test_t94e_states():
     assert snapshot(prj.folder) == before, "no source needs hashing when nothing is computed"
     root, _man = export(prj, the_set(with_config=True))
     assert files_of(root) == ["config/hierarchy.json", "config/sbitool.json", "export.json"]
+    # a model of 40 draws, below the 100 of inference.ppc_draws, which was never set: Posteriors'
+    # to refuse, not an export's of other results
+    prj, _nodes = hand("e5")
+    small = types.SimpleNamespace(manifest={"sample": {"n_post": 40, "seed": 7}, "M": 2})
+    assert "inference.ppc_draws" not in T.stored(prj)
+    with mock.patch.object(PO, "_bundle", lambda project: small):
+        refused(lambda: PO._config(prj, None), "inference.ppc_draws: 100 is above n_post 40",
+                T.FILE_PROBLEM_NAME)
+        _root, man = export(prj, the_set(contents=["processing"], with_config=True))
+    conf = man["configuration"]
+    assert (conf[PO.K_N_POST], conf[PO.K_SEED], conf["inference.ppc_draws"]) == (40, 7, 100)
+    assert man["configuration_set"] == T.stored(prj)
     # a refusal of an engine's `states` is a problem of the plan, not a traceback
     prj, _nodes = hand("e4")
     with open(os.path.join(prj.folder, "config", "sbitool.json"), "w") as f:
