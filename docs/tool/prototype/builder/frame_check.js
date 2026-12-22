@@ -17,12 +17,11 @@ function need(c, m) { n++; if (!c) { fails++; if (fails < 30) console.log('FAIL'
 class DCLogic { constructor(props) { this.props = props || {}; this.state = null; }
   setState(u) { this.state = Object.assign({}, this.state || {}, typeof u === 'function' ? u(this.state) : u); } }
 global.document = { hidden: false, addEventListener() {}, removeEventListener() {}, createElement: () => stubCanvas() };
-const Component = new Function('DCLogic', code + '\nreturn Component;')(DCLogic);
-// every text with marks that the frame renders passes _segs: a mark inside a mark is recorded as it was written (the kit's rule: none)
-const NESTED = new Map(), segs0 = Component.prototype._segs, NEST = /[_^]\{[^{}]*[_^]\{/; let SEGN = 0;
+// every text with marks that the page renders passes the kit's kitSegs: each is recorded with how deep its marks stand
+const MARKS = new Map(); let SEGN = 0; const seen = t => { SEGN++; MARKS.set(String(t), KC.markDepth(t)); };
+const [Component, kitSegs] = new Function('DCLogic', 'SEEN', code + '\nvar segs0 = kitSegs; kitSegs = function (t, deep) { if (!deep) SEEN(t); return segs0(t, deep); };\nreturn [Component, segs0];')(DCLogic, seen);
 const XSEC = new Map(), explain0 = Component.prototype._explain;   // which shared explanation a text comes from
 Component.prototype._explain = function (id, layer) { const X = explain0.call(this, id, layer); if (X && X.found) X.sections.forEach(q => { if (!XSEC.has(q.text)) XSEC.set(q.text, new Set()); XSEC.get(q.text).add(id); }); return X; };
-Component.prototype._segs = function (t) { SEGN++; if (NEST.test(String(t))) NESTED.set(String(t), (NESTED.get(String(t)) || 0) + 1); return segs0.call(this, t); };
 const PROJ = (process.env.PIPELINE || '/home/claude/wt-pipeline') + '/hpc/pipeline/projects/';   // sci/pipeline, the code that runs (D-237)
 function stubCanvas() {
   const ctx = { measureText: t => ({ width: 30 * String(t).length }), fillText() {}, fillRect() {}, createRadialGradient: () => ({ addColorStop() {} }) };
@@ -682,14 +681,14 @@ console.log('tour targets visited: ' + visited.size + '; required not visited: '
 need(VIOL.size === 0, 'no code identifier, project name or decision ID in any rendered value: ' + [...VIOL].slice(0, 8).join(' | '));
 console.log('identifiers found in rendered values: ' + VIOL.size);
 need(ARIA_N.n > 1000 && ARIA_BAD.size === 0 && !/aria-label="[^"{]*[_^]\{/.test(markup), 'no aria-label carries a _{ } or ^{ } mark (' + ARIA_N.n + ' read): ' + [...ARIA_BAD].slice(0, 6).join(' | '));
-// no mark inside a mark (the kit's rule: its first } closes it): none in the builder's own texts; the shared explanations
-// (frames/texts/explain.json, not this folder's) still hold some, listed here by entry: a new one fails, and so does one that was mended
-{ const of = t => [...(XSEC.get(t) || [])];
-  const own = [...NESTED.keys()].filter(t => of(t).length === 0), shared = [...new Set([].concat(...[...NESTED.keys()].map(of)))].sort();
-  const SHARED_NESTED = ['campaign', 'depth_exponent', 'dsn_on', 'embedding_size', 'head_fusion', 'log10_lambda_dsn', 'log10_lambda_rep', 'members', 'num_transforms', 'rep_on', 'stem_width', 'width_multiplier'];
-  need(SEGN > 1000 && own.length === 0, 'no text of the builder nests _{ } or ^{ }: ' + own.slice(0, 3).join(' | '));
-  need(shared.join() === SHARED_NESTED.join(), 'the shared explanations with a nested mark are the listed ones: ' + shared.join());
-  console.log('texts with marks rendered: ' + SEGN + '; nested in the builder\'s own: ' + own.length + '; shared explanations still nested: ' + shared.length + ' (' + shared.join(', ') + ')'); }
+// the kit's rule: a mark may hold marks, one level; three deep fails. What stands two deep is drawn with its inner marks
+{ const deep = [...MARKS.keys()].filter(t => KC.nested(t)), two = [...MARKS.keys()].filter(t => MARKS.get(t) === 2), of = t => [...(XSEC.get(t) || [])];
+  const ids = [...new Set([].concat(...two.map(of)))].sort(), raw = two.filter(t => { const L = [], w = gs => gs.forEach(g => { L.push(g.h || g.t); if (g.kids.length) { L.pop(); w(g.kids); } }); w(kitSegs(t)); return /[_^]\{/.test(L.join('\n')) || !kitSegs(t).some(g => g.kids.length); });
+  need(SEGN > 1000 && deep.length === 0, 'no text of the page stands three marks deep: ' + deep.slice(0, 3).join(' | '));
+  need(two.length > 0 && raw.length === 0, 'a mark in a mark is read as one, nothing of it left as typed: ' + raw.slice(0, 3).join(' | '));
+  const lists = [...markup.matchAll(/<sc-for list="\{\{ ([\w.]+) \}\}" as="(\w+)"[^>]*><sc-if value="\{\{ \2\.pl \}\}"/g)].map(m => m[1]), outer = lists.filter(l => !/\.kids$/.test(l));
+  need(outer.length > 15 && lists.length - outer.length === 2 * outer.length, 'every marked text of the markup is the kit\'s, with the inner marks\' lists (' + outer.length + ' texts)');
+  console.log('texts with marks rendered: ' + SEGN + '; three deep: ' + deep.length + '; two deep: ' + two.length + ', in the shared explanations ' + ids.join(', ')); }
 console.log('aria-labels read: ' + ARIA_N.n + ', with a mark: ' + ARIA_BAD.size);
 console.log('layer, explanation and tour checks: ' + ((fails - f0) ? 'SOME FAILED ' : 'ALL PASS ') + (n - n0 - (fails - f0)) + '/' + (n - n0));
 console.log((fails ? 'SOME FAILED ' : 'ALL PASS ') + (n - fails) + '/' + n + ' checks');
