@@ -12,6 +12,7 @@ copies to the cluster, submits there (`bash submit.sh`), copies back and loads
     run_task.pbs   one task of one stage (sbitool/steps.py, `steps task`)
     submit.sh      qsub of every stage, each after the one before
     logs/, progress/, jobs.ids      written there
+    loaded.json    written here by `load`, in the project's own copy of the folder
 
 plan.json: {"schema", "id", "layout", "created_utc", "sbitool_version",
 "subjects", "steps", "params", "heldout", "stages", "given", "digests", "nodes",
@@ -37,6 +38,7 @@ Pure ASCII, LF only.
 """
 
 import copy
+import hashlib
 import json
 import os
 import re
@@ -52,6 +54,7 @@ JOB_SCHEMA = "sbitool_job/1"
 CLUSTER_FILE = "cluster.json"
 PLAN, PROJECT, SCRIPT, SUBMIT = "plan.json", "project", "run_task.pbs", "submit.sh"
 PROGRESS, LOGS = "progress", "logs"
+LOADED, LOADED_SCHEMA = "loaded.json", "sbitool_loaded/1"
 KINDS = ("check", "run", "part", "merge")
 CLUSTER_KEYS = ("schema", "name", "sbi_dir", "sbix_dir", "env", "queue", "max_running", "paths",
                 "resources", "roadmap_stage")
@@ -730,45 +733,104 @@ def progress(folder):
     return {"id": plan["id"], "stages": out, "updated_utc": last}
 
 
+def _read_loaded(path):
+    """{path relative to a project: sha256} of loaded.json; {} without a readable one, so that
+    nothing is taken for a copy of the job's."""
+    try:
+        with open(path, encoding="utf-8") as fh:
+            data = json.load(fh)
+    except (OSError, ValueError):
+        return {}
+    ok = isinstance(data, dict) and data.get("schema") == LOADED_SCHEMA \
+        and isinstance(data.get("files"), dict)
+    return data["files"] if ok else {}
+
+
+def _ran_since(path, plan):
+    """Whether the record at `path` was computed after the job was written."""
+    try:
+        with open(path, encoding="utf-8") as fh:
+            return json.load(fh)["timing"]["finished_utc"] > plan["created_utc"]
+    except (OSError, ValueError, KeyError, TypeError):
+        return False                        # no record: nothing of the user's to keep
+
+
 def load(project, folder):
-    """Loads a job's folder copied back, from anywhere: results.load_folder on the records the job
-    computed (those whose file is not one that was sent: a record made here meanwhile is not
-    replaced by the older one sent along), then the units of the steps in parts, so that an
-    unfinished array can be finished here: a unit that is not here is copied; one whose file here
-    is still the one that was sent is replaced by the job's; one that changed here since the job
-    was written is kept as it is here, and named. Returns load_folder's dict with "parts" (the
-    files copied), "kept" ([path relative to the project] of the units kept that differ from the
-    job's) and "progress". Refused, name "Load results": no plan.json."""
+    """Loads a job's folder copied back, from anywhere, also while the job still runs and again
+    later: the records the job computed, by results.load_folder (those whose file is not one that
+    was sent: a record made here meanwhile is not replaced by the older one sent along), and the
+    units of its steps in parts, so that an unfinished array can be finished here.
+
+    What is not here is copied. A file here is replaced by the job's when it is still the one that
+    was sent, or the one an earlier load of this job copied; one that a run here changed since is
+    kept, and named: a unit equal to neither; a record equal to neither that an earlier load had
+    copied, or that was computed after the job was written (an older one is what the job was asked
+    to compute again, and is replaced).
+
+    The copies are remembered in the project's own copy of the job, <project>/jobs/<id>/
+    loaded.json (LOADED_SCHEMA; "files": {path relative to the project: sha256}). Without that
+    folder nothing can be remembered: a file here is then the job's only when it is the one that
+    was sent, and "problems" says so.
+
+    Returns load_folder's dict with "parts" (the units copied), "kept" ([path relative to the
+    project]), "problems" ([advice]) and "progress". Refused, name "Load results": no plan.json."""
     from sbitool import results as R
     folder = os.path.abspath(folder) if isinstance(folder, str) and folder else "."
     plan, inner = read_plan(folder, NAME_LOAD), os.path.join(folder, PROJECT)
-    records, units = set(), []
+    own = project.path_for("jobs", plan["id"], LOADED)
+    remembers = os.path.isdir(os.path.dirname(own))
+    before = _read_loaded(own) if remembers else {}
+
+    def places(rel):
+        top, *rest = rel.split("/")
+        return os.path.join(inner, *rel.split("/")), project.path_for(top, *rest)
+    records, units, kept, copied, n = {}, [], [], {}, 0
     for top in ("analysis", "results"):
         for d, _dirs, names in os.walk(os.path.join(inner, top)):
             for f in names:
                 rel = os.path.relpath(os.path.join(d, f), inner).replace(os.sep, "/")
                 if is_part(rel):
                     units.append(rel)
-                elif f.endswith(".json") and not f.startswith(".") \
-                        and plan["given"].get(rel) != R.digest_file(os.path.join(d, f)):
-                    records.add(rel)
-    out = R.load_folder(project, inner, only=records)
-    n, kept = 0, []
+                elif f.endswith(".json") and not f.startswith("."):
+                    theirs = R.digest_file(os.path.join(d, f))
+                    if plan["given"].get(rel) != theirs:
+                        records[rel] = theirs
+    for rel, theirs in sorted(records.items()):
+        here = places(rel)[1]
+        if os.path.isfile(here) and R.digest_file(here) not in (
+                theirs, plan["given"].get(rel), before.get(rel)) \
+                and (rel in before or _ran_since(here, plan)):
+            kept.append(rel)
+    out = R.load_folder(project, inner, only=set(records) - set(kept))
+    for rel, theirs in records.items():
+        here = places(rel)[1]
+        if os.path.isfile(here) and R.digest_file(here) == theirs:
+            copied[rel] = theirs            # not those that load_folder refused
     for rel in sorted(units):
-        top, *rest = rel.split("/")
-        to = project.path_for(top, *rest, parents=True)
-        theirs = os.path.join(inner, *rel.split("/"))
-        if os.path.lexists(to):
-            here = R.digest_file(to)
-            if here == R.digest_file(theirs):
-                continue
-            if here != plan["given"].get(rel):
-                kept.append(rel)
-                continue
-        with open(theirs, "rb") as fh:
-            R._write_atomic(to, fh.read())
-        n += 1
-    return dict(out, parts=n, kept=kept, progress=progress(folder))
+        src, to = places(rel)
+        with open(src, "rb") as fh:
+            data = fh.read()
+        theirs = hashlib.sha256(data).hexdigest()
+        here = R.digest_file(to) if os.path.lexists(to) else None
+        if here not in (None, theirs, plan["given"].get(rel), before.get(rel)):
+            kept.append(rel)
+            continue
+        if here != theirs:
+            os.makedirs(os.path.dirname(to), exist_ok=True)
+            R._write_atomic(to, data)
+            n += 1
+        copied[rel] = theirs
+    advice = []
+    if remembers:
+        R._write_atomic(own, _dump({"schema": LOADED_SCHEMA, "id": plan["id"],
+                                    "files": dict(before, **copied)}))
+    else:
+        advice.append(problem(
+            "The project has no copy of this job", "jobs/%s is not there" % plan["id"],
+            "What is loaded now cannot be remembered: a unit loaded unfinished will not be "
+            "replaced by a later load. Copy the job's folder there to change that.",
+            severity="advise"))
+    return dict(out, parts=n, kept=kept, problems=advice, progress=progress(folder))
 
 
 # ------------------------------------------------------------------ the scripts
