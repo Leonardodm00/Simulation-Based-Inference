@@ -252,6 +252,9 @@ KEYS = (
     # chain, and of exact independent draws, by Monte Carlo noise alone; 400 and above in all
     _r("inference.node.draws_per_chain", None, "int", 400, [50, 20000], 25, step_only=True,
        unit="draws"),
+    # the slice sampler in whitened coordinates (poststruct.sample_group, whiten): an option,
+    # off until the user decides the default (D-309)
+    _r("inference.node.whiten", None, "bool", False),
     _r("inference.summaries.bins", "bins", "int", 25, [10, 60], 1),
     # point, n_draws and grid: not the frame's values (D-305)
     _r("inference.conditional.point", "cond_point", "choice", "best", options=["best", "draw"]),

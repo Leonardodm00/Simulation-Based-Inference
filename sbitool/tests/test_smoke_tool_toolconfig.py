@@ -115,6 +115,8 @@ DEPARTURES = {
     "inference.node.draws_per_chain":
         {"row": True, "fields": (),
          "decision": "D-305 (SPEC 84.4); default 400 by block 84's measurement"},
+    "inference.node.whiten":
+        {"row": True, "fields": (), "decision": "D-305, D-309: the whitened sampler, an option, off"},
     "diagnostics.draws.per_observation":
         {"row": False, "fields": (), "decision": "D-280 Q7: the evaluation's arrays decide"},
     "dynamics.span.start_s":
@@ -253,7 +255,7 @@ def test_t81a_rows():
         assert T.keys(s), s
     assert T.keys() == [r["key"] for r in T.KEYS]
     counts = {s: len(T.keys(s)) for s in T.SECTIONS}
-    assert counts == {"processing": 23, "dynamics": 10, "diagnostics": 13, "inference": 16,
+    assert counts == {"processing": 23, "dynamics": 10, "diagnostics": 13, "inference": 17,
                       "embeddings": 10}, counts
     # the frame's burst defaults equal the detector's (bursts.DEFAULTS)
     d = T.defaults("processing")
@@ -678,6 +680,7 @@ def test_t81i_node_rows():
         "inference.node.warmup": (None, "int", 300, [25, 5000], 25, True, None, "iterations"),
         "inference.node.draws_per_chain":
             (None, "int", 400, [50, 20000], 25, True, None, "draws"),
+        "inference.node.whiten": (None, "bool", False, None, None, False, None, ""),
         "inference.conditional.point":
             ("cond_point", "choice", "best", None, None, False, ["best", "draw"], ""),
         "inference.conditional.n_draws":
