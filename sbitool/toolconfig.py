@@ -9,10 +9,10 @@ are copied from the frozen layouts (docs/tool/prototype/frames/<layout>/
 <layout>_layout.js, `params`) and pinned by the contract test
 (sbitool/tests/test_smoke_tool_toolconfig.py, T81g), whose DEPARTURES lists
 the rows and fields that differ from the frames on purpose, each with its
-decision (D-307: the range of dynamics.span.*; D-305: the rows inference.node.*, and three of
-inference.conditional.*, block 84a). The names, chip labels
-and explanations of the parameters stay in the layouts; this module holds
-none and computes nothing.
+decision (D-307: the ranges of dynamics.span.* and inference.span.*; D-305:
+the rows inference.node.*, and three of inference.conditional.*, block 84a).
+The names, chip labels and explanations of the parameters stay in the
+layouts; this module holds none and computes nothing.
 
 Notation
     cfg       a FLAT dict {key: value}, key dotted, its first part the section
@@ -234,8 +234,10 @@ KEYS = (
     _r("diagnostics.replicate.correct_mc", "rep_correct", "bool", True,
        exists="argument correct_mc of replicate_statistic"),
     # ---- inference (11 frame keys + 5, D-305)
-    _r("inference.span.start_s", "span_a", "float", 0, None, 0.01, unit="s", context="T_rec"),
-    _r("inference.span.end_s", "span_b", "float", None, None, 0.01, unit="s", context="T_rec"),
+    _r("inference.span.start_s", "span_a", "float", 0, [0, None], 0.01, unit="s",
+       context="T_rec"),
+    _r("inference.span.end_s", "span_b", "float", None, [0, None], 0.01, unit="s",
+       context="T_rec"),
     _r("inference.n_post", "n_post", "int", 100, [50, 200], 10, options=_o([50, 100, 200]),
        unit="draws", context="bundle_sample", exists="schema.SAMPLE_KEYS; ev_config.py"),
     _r("inference.seed", "seed", "int", 4242, [0, 99999], 1, context="bundle_sample",
@@ -245,7 +247,10 @@ KEYS = (
     _r("inference.node.chains", None, "int", 10, [4, 200], 1, unit="chains"),
     _r("inference.node.warmup", None, "int", 300, [25, 5000], 25, step_only=True,
        unit="iterations"),
-    _r("inference.node.draws_per_chain", None, "int", 200, [50, 20000], 25, step_only=True,
+    # 400 kept draws a chain: over 16 seeds on a 14-parameter product target (block 84), 10
+    # chains x 200 gave a largest R-hat below 1.01 in only 0.56 of the runs of a well-mixed
+    # chain, and of exact independent draws, by Monte Carlo noise alone; 400 and above in all
+    _r("inference.node.draws_per_chain", None, "int", 400, [50, 20000], 25, step_only=True,
        unit="draws"),
     _r("inference.summaries.bins", "bins", "int", 25, [10, 60], 1),
     # point, n_draws and grid: not the frame's values (D-305)
@@ -371,7 +376,7 @@ def _range(row, ctx):
     if c == "T_rec":
         if key in CLIPPED_AT_T_REC:
             return rng
-        return [rng[0] if rng else 0.0, cv]     # no T_rec row has a static upper end
+        return [rng[0], cv]     # every T_rec row is [lo, None]: no static upper end
     if c == "draws":
         return [0, cv - 1]
     if c == "bundle_sample":

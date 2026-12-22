@@ -20,6 +20,8 @@ Checks
                           recorded as at the start; the file unchanged; refusals; context
     test_context_keys     a context binds only the keys of the layout that runs: another
                           layout's value out of its range does not refuse, its own does
+    test_params_first     a file value outside the context's range, replaced by params, runs;
+                          not replaced, refused; an unreadable file refused in any case
     test_states           a changed key of a makes b stale (upstream); of b, only b
     test_route            route "hpc" recorded
     test_raises           a compute that raises leaves no record, and an older one as it was
@@ -401,6 +403,42 @@ def test_context_keys():
     assert st() == {"a": "stale", "b": "stale"}         # no context: readable, and judged
 
 
+def test_params_first():
+    """params replace the file's values BEFORE the context judges the result."""
+    prj, _ = _setup("pfirst")
+    k, k2 = "diagnostics.draws.per_observation", "diagnostics.sbc.bins"
+    ctx = {"heldout_arrays": {"n_post": 40}}
+    lay = S.Layout("diagnostics", "Network diagnostics", (S.Step("a", "First", (), (k, k2)),),
+                   lambda p, s: {}, {"a": lambda c: ({}, {"S": c.params[k]}, ())}, None)
+    line = "%s: 100 is outside 40 to 40" % k            # the file's value: the default, 100
+
+    def go(params=None):
+        return S.run(lay, prj, None, "a", params=params, context=ctx)
+    r = go({k: 40})
+    assert r["params"][k] == 40 and r["summary"] == {"S": 40}
+    assert S.config(prj, {k: 40}, ctx)[k] == 40         # every key held to the context
+    assert T.read(prj)[k] == 100
+    # the converse: nothing replaces it, or params give another key or a bad value
+    _raised(T.ConfigRefused, go, line=line)
+    _raised(T.ConfigRefused, lambda: go({k2: 12}), line=line)
+    _raised(T.ConfigRefused, lambda: S.config(prj, {k2: 12}, ctx), line=line)
+    _raised(T.ConfigRefused, lambda: go({k: 50}), line="%s: 50 is outside 40 to 40" % k)
+    # the context's defaults are completed as before
+    bs = {"bundle_sample": {"n_post": 300, "seed": 7, "M": 5}}
+    for keys in (None, [k2]):
+        cfg = S.config(prj, {k2: 12}, bs, keys)
+        assert (cfg["inference.n_post"], cfg["inference.seed"], cfg[k2]) == (300, 7, 12)
+    # a file that is unreadable by itself is refused, whatever params hold
+    path = T.write(prj, dict(T.read(prj), **{k2: 12}))
+    with open(path) as f:
+        text = f.read()
+    assert '"sbc.bins": 12' in text
+    _write(path, text.replace('"sbc.bins": 12', '"sbc.bins": 99').encode("ascii"))
+    for params in (None, {k: 40}, {k: 40, k2: 12}):
+        _raised(T.ConfigRefused, lambda: go(params), "Configuration file",
+                "%s: 99 is outside 5 to 40" % k2)
+
+
 def test_states():
     prj, _ = _setup("states")
     lay = _layout()
@@ -500,7 +538,8 @@ def test_other_layout():
 
 CHECKS = [(f.__name__, f) for f in
           (test_order, test_unknown_step, test_needs, test_cancel, test_digests_before,
-           test_params, test_context_keys, test_states, test_route, test_raises, test_other_layout)]
+           test_params, test_context_keys, test_params_first,
+           test_states, test_route, test_raises, test_other_layout)]
 
 
 def main():

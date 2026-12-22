@@ -138,10 +138,13 @@ def layout_keys(layout):
 
 
 def config(project, params=None, context=None, keys=None):
-    """The configuration in force: toolconfig.read(project, context), with
-    `params` ({key: value}, flat, any subset of the keys) normalised and laid
-    over it, then toolconfig.validate with the context. ConfigRefused as
-    toolconfig raises it (every problem in exc.problems). Writes nothing.
+    """The configuration in force: the file's values, completed with the
+    context's defaults, `params` ({key: value}, flat, any subset of the keys)
+    normalised and laid over them, and the result validated once with the
+    context: a file value that does not fit the context does not matter when
+    `params` replaces it. ConfigRefused as toolconfig raises it (every
+    problem in exc.problems), also for a file that toolconfig.read refuses
+    without any context, whatever `params`. Writes nothing.
 
     keys   None: every key is held to the context. Else the keys the
            context's ranges bind (`layout_keys` of the layout that runs); the
@@ -150,16 +153,17 @@ def config(project, params=None, context=None, keys=None):
            step that does not use it (D-307 (6)). Context-dependent defaults
            are completed either way."""
     only = None if keys is None else set(keys)
-    cfg = toolconfig.read(project, context, only=only)
     if not params:
-        return cfg
+        return toolconfig.read(project, context, only=only)
+    free = toolconfig.read(project)                     # refused when unreadable by itself
+    cfg = toolconfig.read(project, context, only=())    # the context's defaults, not its ranges
     new = {k: toolconfig.normalise(k, v) for k, v in params.items()}
+    free.update(new)
     cfg.update(new)
     if only is None:
         probs = toolconfig.validate(cfg, context)
     else:
-        probs = toolconfig.validate_only(dict(toolconfig.read(project), **new), cfg, context,
-                                         only)
+        probs = toolconfig.validate_only(free, cfg, context, only)
     if probs:
         p0 = probs[0]
         raise toolconfig.ConfigRefused(p0["name"], p0["line"], p0["what"], key=p0["key"],
