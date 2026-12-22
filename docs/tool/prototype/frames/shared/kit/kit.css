@@ -86,6 +86,10 @@ sc-if,sc-for{display:contents}
 .kt-lgi{display:inline-flex;align-items:center;gap:5px;white-space:nowrap}
 .kt-lgt{display:inline;white-space:nowrap}
 .kt-lgt sub,.kt-lgt sup{font-size:.72em;line-height:0}
+/* a mark in a mark (m^{k_{j}}): 0.82 of the mark it stands in */
+.kt-dp sub sub,.kt-dp sub sup,.kt-dp sup sub,.kt-dp sup sup,.kt-cfgv sub sub,.kt-popt sub sub,.kt-popt sub sup,.kt-popt sup sub,.kt-popt sup sup,.kt-lgt sub sub,.kt-lgt sub sup,.kt-lgt sup sub,.kt-lgt sup sup{font-size:.82em}
+.kt-dp sub:has(sub,sup),.kt-dp sup:has(sub,sup){white-space:nowrap}   /* an exponent with marks is never cut by a line's end */
+.kt-popt:has(sub,sup){padding:3px 0;margin:-3px 0}   /* the title's box hides what overflows it: room for its marks, the head as tall as before */
 .kt-lgi i{width:8px;height:8px;border-radius:50%;flex:none}
 .kt-lgi.kt-lgl i{width:14px;height:2.5px;border-radius:1px}
 .kt-lgi.kt-lgb i{width:12px;height:8px;border-radius:2px;opacity:.55}
@@ -142,7 +146,7 @@ sc-if,sc-for{display:contents}
 .kt-popt{font-size:12.5px;font-weight:var(--bold);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
 .kt-dl{margin:12px 0 3px;font-size:11px;font-weight:var(--bold);color:var(--muted)}
 .kt-dp{margin:0 0 5px;font-size:12.5px;line-height:1.5}
-.kt-dp sub,.kt-dp sup,.kt-cfgv sub{font-size:.72em;line-height:0}
+.kt-dp sub,.kt-dp sup,.kt-cfgv sub,.kt-popt sub,.kt-popt sup{font-size:.72em;line-height:0}
 .kt-code{margin:0 0 5px;font-family:@MONO@;font-size:11px;line-height:1.45;color:var(--muted);overflow-wrap:anywhere}
 .kt-src{display:flex;gap:8px;align-items:baseline;margin:0 0 6px;font-size:11.5px;line-height:1.45}
 .kt-src .kt-tag{flex:none;font-size:10px}

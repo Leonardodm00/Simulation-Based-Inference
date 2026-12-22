@@ -4,9 +4,9 @@
 // (kit_build.parts_css(): the palettes' classes and the kt- classes) with `kt-tokens pal-<name>` on an ancestor.
 //   names:     KIT_NAMES (shared/names.json, inlined by kit_build), KIT_STATES, KIT_LAYOUTS, KIT_PAGE_KINDS
 //   models:    kitSegs(text), kitLitSources(sources), kitProblemsHead(problems), kitSettingsModel(v, pals, page),
-//              kitTourRect(rect), kitCoachPlace(ring, vw, vh, top)
+//              kitTourRect(rect), kitCoachPlace(ring, vw, vh, top), kitFormat() (the ONE formatter), kitPlain(text)
 //   parts:     kitIcon, kitButton, kitChip, kitSeg, kitStatusIcon, kitInfoButton, kitPopover, kitSettingsMenu,
-//              kitApplySettings, kitTopbar, kitCard, kitRow, kitField, kitTextField, kitProblems, kitProblemsCount, kitTourList, kitTourRunner
+//              kitApplySettings, kitLayoutsMenu, kitTopbar, kitCard, kitRow, kitField, kitTextField, kitProblems, kitProblemsCount, kitTourList, kitTourRunner
 // (kit_stepper.js is the seventh part: kitStepper.) README.md, "Added 2026-12-02 (7)", has a usage example of each.
 // ASCII only.
 var KIT_N = (typeof KIT_NAMES !== 'undefined' && KIT_NAMES) || {};
@@ -20,6 +20,9 @@ var KIT_STATES = (function () {
     flagged: 'M4 13.5V2.5 M4 3h7.5l-1.8 2.7 1.8 2.7H4' };
   var V = { notrun: 'muted', waiting: 'ink', running: 'accent', done: 'ok', stale: 'accent3', failed: 'flag', blocked: 'flag', flagged: 'flag' }, S = {};
   Object.keys(D).forEach(function (k) { S[k] = { id: k, name: N[k] || D[k], icon: I[k], cssVar: '--' + V[k] }; });
+  // a row that names a source (2026-12-22): listed, or not listed yet; not a run's state, so names.json keeps them apart ("row_states")
+  var RN = KIT_N.row_states || {}; S.listed = { id: 'listed', name: RN.listed || 'Listed', icon: 'M3 4.5h10 M3 8h4.5 M3 11.5h3.5 M8.9 10.9l1.7 1.7 3-3.4', cssVar: '--ok' };
+  S.notlisted = { id: 'notlisted', name: RN.notlisted || 'Not listed yet', icon: 'M3 4.5h10 M3 8h4.5 M3 11.5h3.5 M11.3 8.7a2.2 2.2 0 1 0 .01 0z', cssVar: '--muted' };
   // the panels' older kind names, kept as aliases
   S.computing = S.running; S.ok = S.done; S.needs = S.blocked; S.refused = S.blocked; S.flag = S.flagged; return S; })();
 // the rail's page kinds (U5): kind -> name and icon; no two icons alike
@@ -34,10 +37,18 @@ var KIT_PART_ICONS = { gear: 'M8 5.6a2.4 2.4 0 1 0 .01 0z M8 1.6v1.9 M8 12.5v1.9
   info: 'M8 2.6a5.4 5.4 0 1 0 .01 0z M8 7.3v4 M8 5.1v.05', close: 'M4 4l8 8 M12 4l-8 8', warn: 'M8 2.6l5.9 10.4H2.1z M8 6.6v3 M8 11.3v.05' };
 var KIT_LAYER_IDS = ['guided', 'standard', 'expert', 'author'];
 // ------------------------------------------------------------------ models (pure; the kit's shell uses them too)
-// text with _{sub} and ^{sup} -> segments {t, pl, sub, sup}
-function kitSegs(t) { var out = [], re = /([_^])\{([^}]*)\}/g, m, last = 0; t = String(t || '');
-  while ((m = re.exec(t)) !== null) { if (m.index > last) out.push({ t: t.slice(last, m.index), pl: true, sub: false, sup: false }); out.push({ t: m[2], pl: false, sub: m[1] === '_', sup: m[1] === '^' }); last = re.lastIndex; }
-  if (last < t.length) out.push({ t: t.slice(last), pl: true, sub: false, sup: false }); return out.length ? out : [{ t: '', pl: true, sub: false, sup: false }]; }
+// text with _{sub} and ^{sup} -> segments {t, pl, sub, sup, h, kids}. A mark may hold marks, one level (m^{k_{j}}): then `kids` are
+// its own segments, `t` its text read flat and `h` is empty; without marks inside `h` is `t` and `kids` is empty. So the markup
+// writes h, then the kids (kit_build.seg). A mark three deep is read flat (kit_check fails on it); one never closed is text.
+function kitSegs(t, deep) { var out = [], i = 0, last = 0, n, e; t = String(t || ''); deep = deep || 0;
+  function open(k) { return (t.charAt(k) === '_' || t.charAt(k) === '^') && t.charAt(k + 1) === '{'; }
+  function plain(a, b) { if (b > a) out.push({ t: t.slice(a, b), pl: true, sub: false, sup: false, h: '', kids: [] }); }
+  while (i < t.length) { if (!open(i)) { i++; continue; }
+    for (e = i + 2, n = 1; e < t.length; e++) { if (open(e)) { n++; e++; } else if (t.charAt(e) === '}' && --n === 0) break; }
+    if (e >= t.length) { i += 2; continue; }
+    plain(last, i); var c = t.slice(i + 2, e), K = /[_^]\{/.test(c) ? kitSegs(c, deep + 1) : [], f = K.length ? K.map(function (g) { return g.t; }).join('') : c;
+    if (deep) K = []; out.push({ t: f, pl: false, sub: t.charAt(i) === '_', sup: t.charAt(i) === '^', h: K.length ? '' : f, kids: K }); i = last = e + 1; }
+  plain(last, t.length); return out.length ? out : [{ t: '', pl: true, sub: false, sup: false, h: '', kids: [] }]; }
 // D-243 point 4: the Sources part holds literature only (tags kb, full, abstract, preprint), plain, the DOI as a link
 function kitLitSources(sources) { var LIT = { kb: 1, full: 1, abstract: 1, preprint: 1 };
   return (sources || []).filter(function (q) { return LIT[q.tag]; }).map(function (q) { var doi = q.doi ? String(q.doi).replace(/^(https?:\/\/(dx\.)?doi\.org\/|doi:)/, '') : ''; return { text: q.text, hasDoi: !!doi, doi: doi, href: doi ? 'https://doi.org/' + doi : '' }; }); }
@@ -64,6 +75,36 @@ function kitCoachPlace(r, vw, vh, top, ch) { var cw = 320, maxH = Math.min(300, 
     var ix = Math.max(0, Math.min(x + cw, r.x + r.w) - Math.max(x, r.x)), iy = Math.max(0, Math.min(y + h, r.y + r.h) - Math.max(y, r.y)); cands.push({ x: x, y: y, cover: ix * iy, side: ['right', 'left', 'below', 'above'][i] }); });
   cands.forEach(function (c) { if (!best || (best.cover > 0 && c.cover < best.cover)) best = c; });   // the first free side in order; else the least covered
   return { x: best.x, y: best.y, w: cw, h: maxH, used: h, side: best.side, cover: best.cover }; }
+// ------------------------------------------------------------------ the formatter (U7), one for the layouts, the pages and the drawings
+// kitFormat() -> {decimals(step), fmt(v, ticks), fmtx: {num, unit, span, range, pct, level, alpha, axis, minus}}. fmtx.num(v, dec,
+// sep): `sep` true puts a thin space between the thousands of a count (303 303), a text puts that text; without it none.
+function kitFormat() { var D = {};
+  // a tick's label: as many decimals as the tick step needs (0.25 -> 2, 0.5 -> 1, 5 -> 0), the same for every tick of
+  // an axis; scientific form when the step is below 0.001 or the values reach 1e6
+  D.decimals = function (step) { step = Math.abs(step); if (!(step > 0) || !isFinite(step)) return 0;
+    for (var d = 0; d <= 6; d++) { var x = step * Math.pow(10, d); if (Math.abs(x - Math.round(x)) < 1e-6 * Math.max(1, x)) return d; } return 6; };
+  D.fmt = function (v, ticks) {
+    var st = ticks && ticks.length > 1 ? Math.abs(ticks[1] - ticks[0]) : 0, mx = ticks && ticks.length ? Math.max.apply(null, ticks.map(Math.abs)) : Math.abs(v);
+    if (st > 0 && (st < 1e-3 || mx >= 1e6)) { var e = Math.floor(Math.log10(Math.max(mx, st))), dm = Math.min(4, D.decimals(st / Math.pow(10, e))); return v === 0 ? '0' : v.toExponential(dm).replace('e+', 'e').replace(/-/g, '\u2212'); }
+    var s = v.toFixed(st > 0 ? D.decimals(st) : (Math.abs(v) >= 100 || v === Math.round(v) ? 0 : 2)); if (/^-0(\.0*)?$/.test(s)) s = s.slice(1); return s.replace(/^-/, '\u2212');
+  };
+  D.fmtx = {
+    minus: function (s) { return String(s).replace(/(^|[\s(\[])-(?=\d)/g, '$1\u2212'); },
+    num: function (v, dec, sep) { if (!isFinite(v)) return String(v); var s = Number(v).toFixed(dec === undefined ? D.decimals(Math.abs(v)) : dec); if (/^-0(\.0*)?$/.test(s)) s = s.slice(1); if (sep) s = s.replace(/^(-?\d+)/, function (w) { return w.replace(/\B(?=(\d{3})+$)/g, sep === true ? '\u2009' : sep); }); return s.replace(/^-/, '\u2212'); },
+    unit: function (u) { return String(u || '').replace(/(^|[^A-Za-z])u(?=[sVAm]\b|Hz\b)/g, '$1\u00b5').replace(/\bmicro/g, '\u00b5'); },
+    span: function (a, b, unit) { return D.fmtx.num(a, 2) + ' \u2013 ' + D.fmtx.num(b, 2) + (unit ? ' ' + D.fmtx.unit(unit) : ''); },
+    range: function (a, b, unit, dec) { return D.fmtx.num(a, dec) + ' \u2013 ' + D.fmtx.num(b, dec) + (unit ? ' ' + D.fmtx.unit(unit) : ''); },
+    pct: function (x, dec) { return D.fmtx.num(100 * x, dec === undefined ? 1 : dec) + ' %'; },
+    level: function (x) { return D.fmtx.num(100 * x, D.decimals(100 * x)) + ' %'; },
+    alpha: function (x) { return D.fmtx.num(x, Math.max(2, D.decimals(x))); },
+    axis: function (q, unit) { q = String(q || ''); if (/^[A-Z][a-z]/.test(q)) q = q.charAt(0).toLowerCase() + q.slice(1); return unit ? q + ', ' + D.fmtx.unit(unit) : q; }
+  };
+  return D; }
+// a typed number outside its range, in words ('' when inside); an end of null or an infinite one is open: nothing is refused there
+function kitOutside(what, x, lo, hi, unit) { lo = lo === null || lo === undefined ? -Infinity : lo; hi = hi === null || hi === undefined ? Infinity : hi; if (!(x < lo || x > hi)) return '';
+  return what + (hi === Infinity ? ' is below ' + lo + unit + ', the smallest value allowed.' : lo === -Infinity ? ' is above ' + hi + unit + ', the largest value allowed.' : ' is outside ' + lo + ' to ' + hi + unit + '.'); }
+// text with _{sub} and ^{sup} as plain text, for a name read aloud or shown on hover
+function kitPlain(t) { return kitSegs(t === undefined || t === null ? '' : t).map(function (g) { return g.t; }).join(''); }
 // ------------------------------------------------------------------ DOM helpers
 function kitDoc(x) { return x && x.createElement ? x : x && x.ownerDocument ? x.ownerDocument : document; }
 function kitEl(doc, tag, cls, text) { var e = doc.createElement(tag); if (cls) e.className = cls; if (text !== undefined && text !== null) e.textContent = String(text); return e; }
@@ -71,11 +112,13 @@ function kitIcon(doc, path, size) { doc = kitDoc(doc); size = size || 16; var NS
   s.setAttribute('width', size); s.setAttribute('height', size); s.setAttribute('viewBox', '0 0 ' + size + ' ' + size); s.setAttribute('aria-hidden', 'true');
   p.setAttribute('d', path); p.setAttribute('fill', 'none'); p.setAttribute('stroke', 'currentColor'); p.setAttribute('stroke-width', size > 16 ? '1.5' : '1.4'); p.setAttribute('stroke-linecap', 'round'); p.setAttribute('stroke-linejoin', 'round');
   s.appendChild(p); return s; }
-function kitRich(el, text) { var doc = kitDoc(el); kitSegs(text).forEach(function (g) { if (g.pl) el.appendChild(doc.createTextNode(g.t)); else el.appendChild(kitEl(doc, g.sub ? 'sub' : 'sup', '', g.t)); }); return el; }
+function kitRich(el, text) { var doc = kitDoc(el); function put(to, gs) { gs.forEach(function (g) { if (g.pl) to.appendChild(doc.createTextNode(g.t)); else if (g.kids.length) { var m = kitEl(doc, g.sub ? 'sub' : 'sup', ''); put(m, g.kids); to.appendChild(m); } else to.appendChild(kitEl(doc, g.sub ? 'sub' : 'sup', '', g.t)); }); } put(el, kitSegs(text)); return el; }
 // where a part's floating boxes go: the nearest ancestor carrying the tokens (kt-tokens, or a kit layout's root kt), so that
 // they take its palette; the body otherwise
 function kitHost(el) { var doc = kitDoc(el); for (var e = el; e && e !== doc; e = e.parentNode) { var c = ' ' + (e.className && e.className.baseVal === undefined ? e.className : '') + ' '; if (c.indexOf(' kt-tokens ') >= 0 || c.indexOf(' kt ') >= 0) return e; }
   var t = doc.querySelector ? doc.querySelector('.kt-tokens') : null; return t || doc.body; }
+// a click handler on a page's own button: a part mounted again on the same button replaces its handler, never adds a second
+function kitClick(btn, key, fn) { if (btn[key]) btn.removeEventListener('click', btn[key]); btn[key] = fn; btn.addEventListener('click', fn); }
 function kitTour(el, t) { if (t) el.setAttribute('data-tour', t); return el; }
 // ------------------------------------------------------------------ buttons, chips, segments
 // o: {kind: 'primary' | 'quiet' | '', small, onClick, title, disabled, href, icon (a path), tour, id}
@@ -91,7 +134,7 @@ function kitSeg(doc, options, value, onPick, o) { doc = kitDoc(doc); o = o || {}
     b.addEventListener('click', function () { if (b.disabled) return; Array.prototype.forEach.call(g.childNodes, function (c) { c.setAttribute('aria-pressed', c === b ? 'true' : 'false'); }); if (onPick) onPick(q.v); }); g.appendChild(b); });
   return g; }
 // ------------------------------------------------------------------ the status icon set (U9)
-// kind: one of the eight states (or an alias); o: {onClick, reason, size, tour}; a button when it has onClick, else a span
+// kind: one of the eight states (or an alias), or 'listed' / 'notlisted' for a row that names a source; o: {onClick, reason, size, tour}; a button when it has onClick, else a span
 function kitStatusIcon(doc, kind, o) { doc = kitDoc(doc); o = o || {}; var S = KIT_STATES[kind] || KIT_STATES.notrun, e = kitEl(doc, o.onClick ? 'button' : 'span', 'kt-ib kt-stico');
   if (o.onClick) { e.type = 'button'; e.setAttribute('aria-haspopup', 'dialog'); e.addEventListener('click', o.onClick); } else e.setAttribute('role', 'img');
   var t = S.name + (o.reason ? ': ' + o.reason : ''); e.setAttribute('aria-label', t); e.title = t; e.style.color = 'var(' + S.cssVar + ')'; kitTour(e, o.tour); e.appendChild(kitIcon(doc, S.icon, o.size || 16)); return e; }
@@ -100,8 +143,8 @@ function kitStatusIcon(doc, kind, o) { doc = kitDoc(doc); o = o || {}; var S = K
 // outside closes it and gives the focus back to the anchor. o: {title, kind (a muted word), width, fill(body), id, tour, onClose}
 function kitPopover(anchor, o) { var doc = kitDoc(anchor), host = o.host || kitHost(anchor), W = o.width || 340, vw = (doc.defaultView || {}).innerWidth || 1440, vh = (doc.defaultView || {}).innerHeight || 900;
   var back = kitEl(doc, 'div', 'kt-back'); back.setAttribute('aria-hidden', 'true');
-  var pop = kitEl(doc, 'div', 'kt-pop'); pop.setAttribute('role', 'dialog'); pop.setAttribute('aria-label', o.title || ''); if (o.id) pop.id = o.id; kitTour(pop, o.tour || 'part-pop');
-  var h = kitEl(doc, 'div', 'kt-poph'); h.appendChild(kitEl(doc, 'span', 'kt-popt', o.title || '')); if (o.kind) h.appendChild(kitEl(doc, 'span', 'kt-popk', o.kind)); h.appendChild(kitEl(doc, 'span', 'kt-grow'));
+  var pop = kitEl(doc, 'div', 'kt-pop'); pop.setAttribute('role', 'dialog'); pop.setAttribute('aria-label', kitPlain(o.title)); if (o.id) pop.id = o.id; kitTour(pop, o.tour || 'part-pop');
+  var h = kitEl(doc, 'div', 'kt-poph'); h.appendChild(kitRich(kitEl(doc, 'span', 'kt-popt'), o.title || ''));   /* the title takes _{} and ^{} (2026-12-22) */ if (o.kind) h.appendChild(kitEl(doc, 'span', 'kt-popk', o.kind)); h.appendChild(kitEl(doc, 'span', 'kt-grow'));
   var x = kitEl(doc, 'button', 'kt-ib'); x.type = 'button'; x.setAttribute('aria-label', 'Close'); x.title = 'Close'; kitTour(x, 'pop-close'); x.appendChild(kitIcon(doc, KIT_PART_ICONS.close, 16)); h.appendChild(x); pop.appendChild(h);
   var body = kitEl(doc, 'div', ''); pop.appendChild(body); if (o.fill) o.fill(body);
   var b = anchor.getBoundingClientRect ? anchor.getBoundingClientRect() : { left: 0, right: W, top: 0, bottom: 0 }, below = vh - b.bottom - 12, above = b.top - 12;
@@ -115,7 +158,7 @@ function kitPopover(anchor, o) { var doc = kitDoc(anchor), host = o.host || kitH
 // o: {title, kind ('information' by default), parts: [{head, paras: [text with _{} ^{}], sources: [{text, tag, doi}]}],
 //     label (the button's name; "Information: <title>"), tour, small (the 22 px "i" of a row, as the Explanations' i)}
 function kitInfoButton(doc, o) { doc = kitDoc(doc); var e = kitEl(doc, 'button', 'kt-ib' + (o.small ? ' kt-exi' : '')), cur = null; e.type = 'button'; e.setAttribute('aria-haspopup', 'dialog'); e.setAttribute('aria-expanded', 'false');
-  var lab = o.label || 'Information: ' + o.title; e.setAttribute('aria-label', lab); e.title = lab; kitTour(e, o.tour); e.appendChild(kitIcon(doc, KIT_PART_ICONS.info, 16));
+  var lab = o.label || 'Information: ' + kitPlain(o.title); e.setAttribute('aria-label', lab); e.title = lab; kitTour(e, o.tour); e.appendChild(kitIcon(doc, KIT_PART_ICONS.info, 16));
   e.addEventListener('click', function () { if (cur && cur.el.parentNode) { cur.close(); return; }
     cur = kitPopover(e, { title: o.title, kind: o.kind === undefined ? 'information' : o.kind, width: o.width || 340, tour: o.popTour || 'part-info', onClose: function () { cur = null; },
       fill: function (body) { (o.parts || []).forEach(function (pt) { var d = kitEl(doc, 'div', ''); kitTour(d, pt.tour); d.appendChild(kitEl(doc, 'p', 'kt-dl', pt.head)); (pt.paras || []).forEach(function (t) { d.appendChild(kitRich(kitEl(doc, 'p', 'kt-dp'), t)); });
@@ -127,9 +170,13 @@ function kitInfoButton(doc, o) { doc = kitDoc(doc); var e = kitEl(doc, 'button',
 //     checked?, onClick}]}, palettes (KIT_PALS by default), label ('Settings')}. Returns the gear button; the menu (230 px,
 // headings in sentence case, the chosen item checked, switches On / Off, palette as ring and name, the page's section last)
 // opens under it, right-aligned. Keys: arrows, Home, End move; Escape closes and gives the focus back.
+// A button in the page's style (2026-12-22): `buttonClass` replaces the kit's classes on the button (its icon, label, id and behaviour
+// stay), so that a page's pill needs no CSS against the kit's; or `button`, an element of the page, becomes the button as it is
+// (only its aria attributes, and an id when it has none, are set). onOpen(btn) and onClose(btn) are called after the menu opened
+// and closed, however it was.
 function kitSettingsMenu(doc, o) { doc = kitDoc(doc); var v = Object.assign({ layer: 'guided', explain: false, motion: true, palette: null }, o.value || {}), menu = null, back = null;
-  var btn = kitButton(doc, o.label || 'Settings', { kind: 'quiet', icon: KIT_PART_ICONS.gear, id: 'settings-open', tour: 'settings-open' }); btn.className += ' kt-gear'; btn.setAttribute('aria-haspopup', 'menu'); btn.setAttribute('aria-expanded', 'false'); btn.setAttribute('aria-controls', 'settings-menu');
-  function close(refocus) { if (!menu) return; menu.parentNode.removeChild(menu); back.parentNode.removeChild(back); menu = back = null; doc.removeEventListener('keydown', esc, true); btn.setAttribute('aria-expanded', 'false'); if (refocus !== false && btn.focus) btn.focus(); }
+  var btn = o.button || kitButton(doc, o.label || 'Settings', { kind: 'quiet', icon: KIT_PART_ICONS.gear, id: 'settings-open', tour: 'settings-open' }); if (o.button) { if (!btn.id) btn.id = 'settings-open'; } else if (o.buttonClass) btn.className = o.buttonClass; else btn.className += ' kt-gear'; btn.setAttribute('aria-haspopup', 'menu'); btn.setAttribute('aria-expanded', 'false'); btn.setAttribute('aria-controls', 'settings-menu');
+  function close(refocus) { if (!menu) return; menu.parentNode.removeChild(menu); back.parentNode.removeChild(back); menu = back = null; doc.removeEventListener('keydown', esc, true); btn.setAttribute('aria-expanded', 'false'); if (refocus !== false && btn.focus) btn.focus(); if (o.onClose) o.onClose(btn); }
   function esc(e) { if (e.key === 'Escape') { if (e.stopPropagation) e.stopPropagation(); close(); } }
   function items() { return menu ? Array.prototype.slice.call(menu.querySelectorAll('[role^="menuitem"]')) : []; }
   function render() { menu.innerHTML = ''; kitSettingsModel(v, o.palettes, o.page).forEach(function (sec) { menu.appendChild(kitEl(doc, 'p', 'kt-seth', sec.head));
@@ -138,16 +185,29 @@ function kitSettingsMenu(doc, o) { doc = kitDoc(doc); var v = Object.assign({ la
       b.addEventListener('click', function () { if (it.key === 'page') { if (it.item.onClick) it.item.onClick(it.item); if (o.onChange) o.onChange('page', it.item.id, it.item); if (it.item.on !== undefined) { it.item.on = !it.item.on; var id = b.id; render(); var nb = menu.querySelector('#' + id); if (nb && nb.focus) nb.focus(); } else close(); return; }
         v[it.key] = it.value; if (o.onChange) o.onChange(it.key, it.value); var id2 = b.id; render(); var n2 = menu.querySelector('#' + id2); if (n2 && n2.focus) n2.focus(); });
       menu.appendChild(b); }); }); }
-  btn.addEventListener('click', function () { if (menu) { close(); return; } var host = o.host || kitHost(btn), r = btn.getBoundingClientRect ? btn.getBoundingClientRect() : { right: 240, bottom: 44 }, vw = (doc.defaultView || {}).innerWidth || 1440;
+  kitClick(btn, '__kitSet', function () { if (menu) { close(); return; } var host = o.host || kitHost(btn), r = btn.getBoundingClientRect ? btn.getBoundingClientRect() : { right: 240, bottom: 44 }, vw = (doc.defaultView || {}).innerWidth || 1440;
     back = kitEl(doc, 'div', 'kt-back'); back.setAttribute('aria-hidden', 'true'); back.style.position = 'fixed'; back.addEventListener('click', function () { close(); });
     menu = kitEl(doc, 'div', 'kt-set'); menu.id = 'settings-menu'; kitTour(menu, 'settings-menu'); menu.setAttribute('role', 'menu'); menu.setAttribute('aria-label', o.label || 'Settings');
     menu.style.position = 'fixed'; menu.style.top = Math.round(r.bottom + 2) + 'px'; menu.style.right = Math.max(8, Math.round(vw - r.right)) + 'px';
     menu.addEventListener('keydown', function (e) { var k = e.key; if (k !== 'ArrowDown' && k !== 'ArrowUp' && k !== 'Home' && k !== 'End') return; var it = items(), i = it.indexOf(doc.activeElement), n = k === 'Home' ? 0 : k === 'End' ? it.length - 1 : (i + (k === 'ArrowDown' ? 1 : -1) + it.length) % it.length; if (it[n] && it[n].focus) it[n].focus(); if (e.preventDefault) e.preventDefault(); });
-    render(); host.appendChild(back); host.appendChild(menu); doc.addEventListener('keydown', esc, true); btn.setAttribute('aria-expanded', 'true'); var f = items()[0]; if (f && f.focus) f.focus(); });
+    render(); host.appendChild(back); host.appendChild(menu); doc.addEventListener('keydown', esc, true); btn.setAttribute('aria-expanded', 'true'); var f = items()[0]; if (f && f.focus) f.focus(); if (o.onOpen) o.onOpen(btn); });
   btn.kitSet = function (nv) { Object.assign(v, nv || {}); if (menu) render(); }; btn.kitClose = function () { close(false); }; return btn; }
 // the root's classes for the settings: the palette (pal-<name>), the tokens, Motion off (kt-calm)
 function kitApplySettings(el, v) { var c = (el.className || '').split(/\s+/).filter(function (x) { return x && !/^pal-/.test(x) && x !== 'kt-calm' && x !== 'kt-tokens'; });
   c.push('kt-tokens'); if (v.palette) c.push('pal-' + v.palette); if (v.motion === false) c.push('kt-calm'); el.className = c.join(' '); return el; }
+// ------------------------------------------------------------------ the Layouts menu (U6, U11) under any button of a page's own bar (2026-12-22)
+// btn: the page's button, in the page's style (kitTopbar uses it for its own); o: {current: the page's id in KIT_LAYOUTS ('' or none:
+// none marked), host, onOpen(btn), onClose(btn)}. The menu's entries, names and order are names.json's; its left edge stands on
+// the button's, inside the window; Escape or a click outside closes it and gives the focus back. The button gets its aria
+// attributes. Returns {open(), close(refocus = true), isOpen()}.
+function kitLayoutsMenu(btn, o) { var doc = kitDoc(btn), lay = null; o = o || {}; btn.setAttribute('aria-haspopup', 'menu'); btn.setAttribute('aria-expanded', 'false'); btn.setAttribute('aria-controls', 'layouts-menu');
+  function close(refocus) { if (!lay) return; lay.m.parentNode.removeChild(lay.m); lay.b.parentNode.removeChild(lay.b); doc.removeEventListener('keydown', lay.k, true); lay = null; btn.setAttribute('aria-expanded', 'false'); if (refocus !== false && btn.focus) btn.focus(); if (o.onClose) o.onClose(btn); }
+  function open() { if (lay) return; var host = o.host || kitHost(btn), r = btn.getBoundingClientRect ? btn.getBoundingClientRect() : { left: 0, bottom: 44 }, vw = (doc.defaultView || {}).innerWidth || 1440;
+    var b = kitEl(doc, 'div', 'kt-back'); b.setAttribute('aria-hidden', 'true'); b.style.position = 'fixed'; b.addEventListener('click', function () { close(); });
+    var mm = kitEl(doc, 'div', 'kt-set kt-laymenu'); mm.id = 'layouts-menu'; kitTour(mm, 'layouts-menu'); mm.setAttribute('role', 'menu'); mm.setAttribute('aria-label', 'Layouts'); mm.style.position = 'fixed'; mm.style.top = Math.round(r.bottom + 2) + 'px'; mm.style.left = Math.max(8, Math.min(vw - 238, Math.round(r.left))) + 'px'; mm.style.right = 'auto';
+    KIT_LAYOUTS.forEach(function (q) { var cur = q.id === o.current, a = kitEl(doc, 'a', 'kt-seti'); kitTour(a, 'layout-' + q.id); a.setAttribute('role', 'menuitem'); a.setAttribute('aria-current', cur ? 'true' : 'false'); a.href = q.file; a.appendChild(kitEl(doc, 'span', 'kt-mk', cur ? '\u2713' : '')); a.appendChild(kitEl(doc, 'span', '', q.name)); mm.appendChild(a); });
+    var k = function (e) { if (e.key === 'Escape') { if (e.stopPropagation) e.stopPropagation(); close(); } }; doc.addEventListener('keydown', k, true); host.appendChild(b); host.appendChild(mm); lay = { m: mm, b: b, k: k }; btn.setAttribute('aria-expanded', 'true'); var f = mm.querySelector('a'); if (f && f.focus) f.focus(); if (o.onOpen) o.onOpen(btn); }
+  kitClick(btn, '__kitLay', function () { if (lay) close(); else open(); }); return { open: open, close: close, isOpen: function () { return !!lay; } }; }
 // ------------------------------------------------------------------ the top bar (U6; V19.4, D-250): a layout's bar, for a page that is not a layout
 // o: {name, subject: {name, groups: [{label, opts: [{v, label}]}], value, onChange(v)}, model (a name without extension),
 //     items: [{text, title, tour}], viewer (href, 'Main.dc.html' by default; false: none), layouts: the current page's id in
@@ -162,17 +222,12 @@ function kitTopbar(el, o) { var doc = kitDoc(el); o = o || {}; var h = kitEl(doc
   if (o.model) { var m = kitEl(doc, 'span', 'kt-mono kt-subj', o.model); kitTour(m, 'model-name'); m.title = 'The model'; m.style.flexShrink = '0.15'; h.appendChild(m); }
   (o.items || []).forEach(function (q) { var s = kitEl(doc, 'span', 'kt-mono kt-subj', q.text); kitTour(s, q.tour); if (q.title) s.title = q.title; h.appendChild(s); });
   if (o.viewer !== false) h.appendChild(kitButton(doc, 'Viewer', { kind: 'quiet', href: o.viewer || 'Main.dc.html', tour: 'link-viewer', title: 'Back to the front page' }));
-  var lb = kitButton(doc, 'Layouts', { kind: 'quiet', id: 'layouts-open', tour: 'layouts-open' }); lb.setAttribute('aria-haspopup', 'menu'); lb.setAttribute('aria-expanded', 'false'); lb.setAttribute('aria-controls', 'layouts-menu'); h.appendChild(lb);
-  function closeL(refocus) { if (!lay) return; lay.m.parentNode.removeChild(lay.m); lay.b.parentNode.removeChild(lay.b); doc.removeEventListener('keydown', lay.k, true); lay = null; lb.setAttribute('aria-expanded', 'false'); if (refocus !== false && lb.focus) lb.focus(); }
-  lb.addEventListener('click', function () { if (lay) { closeL(); return; } var host = kitHost(h), r = lb.getBoundingClientRect ? lb.getBoundingClientRect() : { left: 0, bottom: 44 };
-    var b = kitEl(doc, 'div', 'kt-back'); b.setAttribute('aria-hidden', 'true'); b.style.position = 'fixed'; b.addEventListener('click', function () { closeL(); });
-    var mm = kitEl(doc, 'div', 'kt-set kt-laymenu'); mm.id = 'layouts-menu'; kitTour(mm, 'layouts-menu'); mm.setAttribute('role', 'menu'); mm.setAttribute('aria-label', 'Layouts'); mm.style.position = 'fixed'; mm.style.top = Math.round(r.bottom + 2) + 'px'; mm.style.left = Math.round(r.left) + 'px'; mm.style.right = 'auto';
-    KIT_LAYOUTS.forEach(function (q) { var cur = q.id === o.layouts, a = kitEl(doc, 'a', 'kt-seti'); kitTour(a, 'layout-' + q.id); a.setAttribute('role', 'menuitem'); a.setAttribute('aria-current', cur ? 'true' : 'false'); a.href = q.file; a.appendChild(kitEl(doc, 'span', 'kt-mk', cur ? '\u2713' : '')); a.appendChild(kitEl(doc, 'span', '', q.name)); mm.appendChild(a); });
-    var k = function (e) { if (e.key === 'Escape') { if (e.stopPropagation) e.stopPropagation(); closeL(); } }; doc.addEventListener('keydown', k, true); host.appendChild(b); host.appendChild(mm); lay = { m: mm, b: b, k: k }; lb.setAttribute('aria-expanded', 'true'); var f = mm.querySelector('a'); if (f && f.focus) f.focus(); });
+  var lb = kitButton(doc, 'Layouts', { kind: 'quiet', id: 'layouts-open', tour: 'layouts-open' }); h.appendChild(lb);
+  lay = kitLayoutsMenu(lb, { current: o.layouts });
   h.appendChild(kitEl(doc, 'span', 'kt-grow'));
   var ln = kitEl(doc, 'span', 'kt-lname'); kitTour(ln, 'layer-name'); h.appendChild(ln); h.kitSetLayer = function (id) { ln.textContent = id ? id.charAt(0).toUpperCase() + id.slice(1) : ''; }; h.kitSetLayer(o.layer || (o.settings && o.settings.value && o.settings.value.layer) || 'guided');
   var so = Object.assign({}, o.settings || {}), on = so.onChange; so.onChange = function (key, v, it) { if (key === 'layer') h.kitSetLayer(v); if (on) on(key, v, it); }; if (!so.value) so.value = { layer: o.layer || 'guided' };
-  h.appendChild(kitSettingsMenu(doc, so)); h.kitCloseLayouts = function () { closeL(false); }; el.appendChild(h); return h; }
+  h.appendChild(kitSettingsMenu(doc, so)); h.kitCloseLayouts = function () { lay.close(false); }; el.appendChild(h); return h; }
 // ------------------------------------------------------------------ a card, and a typed field (D-243.2) for a page that is not a layout
 // kitCard(doc, title, {tour, explain: kitInfoButton's options}) -> the card; card.kitBody is where its rows go
 function kitCard(doc, title, o) { doc = kitDoc(doc); o = o || {}; var s = kitEl(doc, 'section', 'kt-card'); s.setAttribute('aria-label', title); kitTour(s, o.tour); var h = kitEl(doc, 'div', 'kt-ch'); h.appendChild(kitEl(doc, 'span', 'kt-cht', title));
@@ -186,8 +241,8 @@ function kitField(doc, o) { doc = kitDoc(doc); var f = (o.display && o.display.f
   var w = kitEl(doc, 'span', 'kt-field'), inp = kitEl(doc, 'input', 'kt-num'), msg = kitEl(doc, 'p', 'kt-perr'), id = 'kt-f-' + (o.tour || Math.random().toString(36).slice(2)), cur = o.value; kitTour(inp, o.tour);
   inp.value = String(toD(cur)); inp.setAttribute('aria-label', o.label + (U ? ', in ' + U : '')); msg.id = id + '-err'; msg.setAttribute('role', 'alert'); msg.style.display = 'none'; inp.setAttribute('aria-describedby', msg.id);
   function err(t) { msg.textContent = t || ''; msg.style.display = t ? '' : 'none'; inp.setAttribute('aria-invalid', t ? 'true' : 'false'); }
-  function commit() { var t = String(inp.value).trim(), x = Number(t), lo = o.range ? toD(o.range[0]) : -Infinity, hi = o.range ? toD(o.range[1]) : Infinity;
-    if (t === '' || !isFinite(x)) return err('\u201c' + t + '\u201d is not a number.'); if (o.int && Math.round(x) !== x) return err(t + ' is not a whole number.'); if (x < lo || x > hi) return err(t + ' is outside ' + lo + ' to ' + hi + (U ? ' ' + U : '') + '.');
+  function commit() { var t = String(inp.value).trim(), x = Number(t), lo = o.range && o.range[0] !== null ? toD(o.range[0]) : -Infinity, hi = o.range && o.range[1] !== null ? toD(o.range[1]) : Infinity;
+    if (t === '' || !isFinite(x)) return err('\u201c' + t + '\u201d is not a number.'); if (o.int && Math.round(x) !== x) return err(t + ' is not a whole number.'); var why = kitOutside(t, x, lo, hi, U ? ' ' + U : ''); if (why) return err(why);
     err(''); cur = f === 1 ? x : +(x / f).toPrecision(10); if (o.onCommit) o.onCommit(cur); }
   inp.addEventListener('keydown', function (e) { if (e.key === 'Enter') commit(); if (e.key === 'Escape') { inp.value = String(toD(cur)); err(''); } }); inp.addEventListener('blur', commit);
   w.appendChild(inp); if (U) w.appendChild(kitEl(doc, 'span', 'kt-mono kt-mut', U)); w.appendChild(msg); w.kitSet = function (v) { cur = v; inp.value = String(toD(v)); err(''); }; w.kitInput = inp; return w; }
@@ -270,5 +325,5 @@ function kitTourRunner(o) { var doc = kitDoc(o.root || (typeof document !== 'und
     var mh = card.scrollHeight || 0; if (!missing && mh > 0 && mh !== card.__h) { card.__h = mh; update(); } }
   return { start: function (id) { if (!st && win.addEventListener) { win.addEventListener('scroll', update, true); win.addEventListener('resize', update); doc.addEventListener('keydown', esc, true); } go({ id: id, i: 0 }); },
     stop: stop, next: function () { if (st) go(tourNext(o.tours, st)); }, back: function () { if (st) go(tourPrev(o.tours, st)); }, update: update, state: function () { return st; } }; }
-if (typeof module !== 'undefined') module.exports = { KIT_STATES: KIT_STATES, KIT_LAYOUTS: KIT_LAYOUTS, KIT_PAGE_KINDS: KIT_PAGE_KINDS, kitSegs: kitSegs, kitLitSources: kitLitSources, kitProblemsHead: kitProblemsHead, kitSettingsModel: kitSettingsModel, kitTourRect: kitTourRect, kitCoachPlace: kitCoachPlace,
+if (typeof module !== 'undefined') module.exports = { KIT_STATES: KIT_STATES, KIT_LAYOUTS: KIT_LAYOUTS, KIT_PAGE_KINDS: KIT_PAGE_KINDS, kitSegs: kitSegs, kitLitSources: kitLitSources, kitProblemsHead: kitProblemsHead, kitFormat: kitFormat, kitOutside: kitOutside, kitPlain: kitPlain, kitLayoutsMenu: kitLayoutsMenu, kitSettingsModel: kitSettingsModel, kitTourRect: kitTourRect, kitCoachPlace: kitCoachPlace,
   kitIcon: kitIcon, kitButton: kitButton, kitChip: kitChip, kitSeg: kitSeg, kitStatusIcon: kitStatusIcon, kitPopover: kitPopover, kitInfoButton: kitInfoButton, kitSettingsMenu: kitSettingsMenu, kitApplySettings: kitApplySettings, kitTopbar: kitTopbar, kitCard: kitCard, kitRow: kitRow, kitField: kitField, kitTextField: kitTextField, kitProblems: kitProblems, kitProblemsCount: kitProblemsCount, kitTourList: kitTourList, kitTourRunner: kitTourRunner };

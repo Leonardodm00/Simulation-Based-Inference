@@ -22,34 +22,21 @@ function kitDraw() {
     if (out.length < 3) out = [lo, (lo + hi) / 2, hi];
     return out;
   };
-  // a tick's label: as many decimals as the tick step needs (0.25 -> 2, 0.5 -> 1, 5 -> 0), the same for every tick of
-  // an axis; scientific form when the step is below 0.001 or the values reach 1e6
-  D.decimals = function (step) { step = Math.abs(step); if (!(step > 0) || !isFinite(step)) return 0;
-    for (var d = 0; d <= 6; d++) { var x = step * Math.pow(10, d); if (Math.abs(x - Math.round(x)) < 1e-6 * Math.max(1, x)) return d; } return 6; };
-  D.fmt = function (v, ticks) {
-    var st = ticks && ticks.length > 1 ? Math.abs(ticks[1] - ticks[0]) : 0, mx = ticks && ticks.length ? Math.max.apply(null, ticks.map(Math.abs)) : Math.abs(v);
-    if (st > 0 && (st < 1e-3 || mx >= 1e6)) { var e = Math.floor(Math.log10(Math.max(mx, st))), dm = Math.min(4, D.decimals(st / Math.pow(10, e))); return v === 0 ? '0' : v.toExponential(dm).replace('e+', 'e').replace(/-/g, '\u2212'); }
-    var s = v.toFixed(st > 0 ? D.decimals(st) : (Math.abs(v) >= 100 || v === Math.round(v) ? 0 : 2)); if (/^-0(\.0*)?$/.test(s)) s = s.slice(1); return s.replace(/^-/, '\u2212');
-  };
-  // the ONE formatter of the frames (D-246 U7), exported to layouts as kit.fmt
-  D.fmtx = {
-    minus: function (s) { return String(s).replace(/(^|[\s(\[])-(?=\d)/g, '$1\u2212'); },
-    num: function (v, dec) { if (!isFinite(v)) return String(v); var s = Number(v).toFixed(dec === undefined ? D.decimals(Math.abs(v)) : dec); if (/^-0(\.0*)?$/.test(s)) s = s.slice(1); return s.replace(/^-/, '\u2212'); },
-    unit: function (u) { return String(u || '').replace(/(^|[^A-Za-z])u(?=[sVAm]\b|Hz\b)/g, '$1\u00b5').replace(/\bmicro/g, '\u00b5'); },
-    span: function (a, b, unit) { return D.fmtx.num(a, 2) + ' \u2013 ' + D.fmtx.num(b, 2) + (unit ? ' ' + D.fmtx.unit(unit) : ''); },
-    range: function (a, b, unit, dec) { return D.fmtx.num(a, dec) + ' \u2013 ' + D.fmtx.num(b, dec) + (unit ? ' ' + D.fmtx.unit(unit) : ''); },
-    pct: function (x, dec) { return D.fmtx.num(100 * x, dec === undefined ? 1 : dec) + ' %'; },
-    level: function (x) { return D.fmtx.num(100 * x, D.decimals(100 * x)) + ' %'; },
-    alpha: function (x) { return D.fmtx.num(x, Math.max(2, D.decimals(x))); },
-    axis: function (q, unit) { q = String(q || ''); if (/^[A-Z][a-z]/.test(q)) q = q.charAt(0).toLowerCase() + q.slice(1); return unit ? q + ', ' + D.fmtx.unit(unit) : q; }
-  };
-  // text with _{sub} and ^{sup}, drawn on a canvas as the information panels write it (U7); returns its width
-  D.rich = function (ctx, t, x, y, align) { var parts = [], re = /([_^])\{([^}]*)\}/g, m, last = 0; t = String(t);
-    while ((m = re.exec(t)) !== null) { if (m.index > last) parts.push([t.slice(last, m.index), 0]); parts.push([m[2], m[1] === '_' ? 1 : -1]); last = re.lastIndex; } if (last < t.length) parts.push([t.slice(last), 0]);
-    if (parts.length === 1 && !parts[0][1]) { ctx.textAlign = align || 'left'; ctx.fillText(t, x, y); return ctx.measureText(t).width; }
-    var f0 = ctx.font, px = parseFloat((/(\d+(\.\d+)?)px/.exec(f0) || [0, 11])[1]), small = f0.replace(/(\d+(\.\d+)?)px/, (px * 0.75).toFixed(1) + 'px'), w = 0;
-    parts.forEach(function (p) { ctx.font = p[1] ? small : f0; w += ctx.measureText(p[0]).width; }); var x0 = align === 'right' ? x - w : align === 'center' ? x - w / 2 : x; ctx.textAlign = 'left';
-    parts.forEach(function (p) { ctx.font = p[1] ? small : f0; ctx.fillText(p[0], x0, y + (p[1] > 0 ? px * 0.25 : p[1] < 0 ? -px * 0.35 : 0)); x0 += ctx.measureText(p[0]).width; }); ctx.font = f0; return w; };
+  // the tick labels (D.decimals, D.fmt) and the ONE formatter of the frames (D-246 U7: D.fmtx, exported to layouts as kit.fmt)
+  // are kit_parts.js's kitFormat(), so that a page that is not a panel layout has them from kit_build.parts_js()
+  var FM = typeof kitFormat === 'function' ? kitFormat() : require('./kit_parts.js').kitFormat(), SEGS = typeof kitSegs === 'function' ? kitSegs : require('./kit_parts.js').kitSegs; D.decimals = FM.decimals; D.fmt = FM.fmt; D.fmtx = FM.fmtx;
+  // text with _{sub} and ^{sup}, a mark holding marks one level, drawn on a canvas as the information panels write it (U7);
+  // returns its width. A mark is 0.75 of the text, a quarter of its size down or 0.35 up; a mark in a mark 0.82 of that one, moved
+  // from its line in the same way. D.richWidth: the width alone
+  function runs(f0, t) { var px = parseFloat((/(\d+(\.\d+)?)px/.exec(f0) || [0, 11])[1]), out = [];
+    function put(gs, p, dy, k) { gs.forEach(function (g) { if (g.pl) { out.push({ t: g.t, f: p === px ? f0 : f0.replace(/(\d+(\.\d+)?)px/, p.toFixed(1) + 'px'), dy: dy }); return; }
+      var q = p * k, y = dy + (g.sub ? p * 0.25 : -p * 0.35); put(g.kids.length ? g.kids : [{ t: g.t, pl: true }], q, y, 0.82); }); }
+    put(SEGS(t), px, 0, 0.75); return out; }
+  D.richWidth = function (ctx, t) { var f0 = ctx.font, w = 0; runs(f0, t).forEach(function (p) { ctx.font = p.f; w += ctx.measureText(p.t).width; }); ctx.font = f0; return w; };
+  D.rich = function (ctx, t, x, y, align) { t = String(t); var R = runs(ctx.font, t), f0 = ctx.font;
+    if (R.length === 1 && !R[0].dy) { ctx.textAlign = align || 'left'; ctx.fillText(t, x, y); return ctx.measureText(t).width; }
+    var w = D.richWidth(ctx, t), x0 = align === 'right' ? x - w : align === 'center' ? x - w / 2 : x; ctx.textAlign = 'left';
+    R.forEach(function (p) { ctx.font = p.f; ctx.fillText(p.t, x0, y + p.dy); x0 += ctx.measureText(p.t).width; }); ctx.font = f0; return w; };
   D.flagged = function (S) { return S.C.flag; };
   // the plot rectangle inside r for axes with labels
   D.plot = function (r, o) { o = o || {}; return { x: r.x + (o.left || 46), y: r.y + (o.top || 20), w: Math.max(10, r.w - (o.left || 46) - (o.right || 12)), h: Math.max(10, r.h - (o.top || 20) - (o.bottom || 34)) }; };
