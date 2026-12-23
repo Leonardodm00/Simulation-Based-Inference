@@ -15288,6 +15288,27 @@ Rulings for commit B:
 
 ---
 
+### Block 102, commit A: as built, and the orchestrator's rulings for its commit B (2026-12-23; they add to the entry of block 102)
+
+Commit A (18614ca, merged at e7917dd): `frames/embeddings/emb_layout.js`, `emb_check.js`, `README.md`. Value forms (in full at the head of `emb_layout.js`; every step also `digest`): `load` {win [{w, c, k, t0, t1}], T, n, d, nSim, spaces {pca, contrast, tsne: {sim, real, held}}, trust, rankSim, rankReal, evSim, evReal}; `test` {t, p, flag, nullT, T, pOneGroup, pSubregionGroups, crit, kFlag, kCrit, share, size, alpha, discrepant, differs}; `witness` {sp {pca, contrast: {v, x0, x1, y0, y1, n, rho, scope, faithful, real, varFrac}}}; `nullmap` {sp {pca, contrast: {rel, x0, x1, y0, y1, n, tNeg, tPos, nNeg, nPos, pointTNeg, subregions}}, groups}; `nbrs` {nn, ref, theta or null}; `kit.data` {subjects, model, windowS, other or null}. BINDING NAMES (they replace `pOne` / `pGroup` of 102.4 and T102d): `pOneGroup` is the engine's `p_one` (the frame's former `p_group`); `pSubregionGroups` is the engine's `p_group` (null in the frame, which has one stream); the verdict is the field `discrepant`, and no drawing compares a p with alpha. Four marked blocks. `WANTS` per panel; a missing value gives an empty picture and legend and "Nothing to draw: missing or not defined: ..."; section (C) of the check found and closed one hole (without the effective rank the collapse warning disappeared silently).
+
+Proof [implementer's run; kit c4e9171, the same `emb_data.json`; `render_exact.js`; scenarios walk, guided, standard, expert, author; `before` twice, `after` once]: 482 of 482 states with 0 differing pixels at the first comparison, texts and audit equal, 0 page errors; `before` against itself 0 states differ. Not rendered: `sc_colours`, `sc_freeze`, `sc_tours`. The frame's check: ALL PASS 3248 of 3248 before, 14096 of 14096 after (both compare 69016 numbers with the Python reference at the same tolerances).
+
+Rulings for commit B, from the facts the implementer read in the engine and the pipeline:
+- THE BANDWIDTHS, the mathematics as written: sigma_s = c_s times the median distance among the REFERENCE embeddings {z^ref_i} alone (`npe_misspec.bandwidth_grid(z_ref, z_ref[:0], ...)` in `ev_gate.py` and `embeddings.py`) [read by the orchestrator]. The frame's formal text says "the median pooled distance" and its illustrative computation pools simulations and both recordings: both follow the pipeline. [orchestrator; logged]
+- THE WITNESS GRID's extent: the 0.5 % to 99.5 % quantile range of the plane's points plus 6 % on each side (`npe_misspec._view_window`, clip 0.005, pad 0.06) [read by the orchestrator], not the full range plus 6 % as the text says; windows can lie outside the field, and the text says so.
+- The witness's plane: its SVD axes are not sign-fixed while `load`'s are; the plane can be a mirror image of the map as well as another plane, and the text says so (with U16).
+- The null map reads its windows' places from the `witness` record (same plane and seed; a panel `reads`); texts give `n_reference_used` and `n_null_used`, which can be below the parameters.
+- The overlay returns coordinates only: names without times, "<name>, not tested" when colouring by flag; the other recording's verdict comes from its own `test` record (a live `record` entry) or is not shown.
+- A recording of ONE window: `rank_real` is None; Effective rank draws the simulations' curve alone and says why the recording's is absent.
+- Window ids stay `w<recording's place>_<row>` (not `w<row>` of 102.2 e).
+- The view's key gains the chosen window (an existing fault of the frame: with the nearest simulations shown, choosing another window kept the first one's axis range and 1D curve); visible, and right.
+- The collapse mark is 1.5 (P100-1); "32 dimensions" and the result-key names of the Author layer follow the record (C9).
+- A `view` panel says its reason in the picture through the kit's K-b; before `load` the navigator needs the recording's length from the host.
+- Commit B waits for the kit's further commit and the user's answers U13 to U16 (and U7); the lines above do not depend on them.
+
+---
+
 ## 6. Pipeline entry points
 
 | Command | Purpose | Minimal configuration for testing | Expected runtime |
