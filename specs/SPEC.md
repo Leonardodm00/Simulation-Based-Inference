@@ -15355,6 +15355,22 @@ Not checked by the kit's editor: the application with its real host (block 96d),
 
 ---
 
+### Block 96d: as built (merged 2026-12-23; the host's side of the kit commit ef074ea; binding for blocks 98 to 105)
+
+By block 96's implementer (5b1cd13): `sbitool/web/host/kit_host.js`; `web/tests/host.test.mjs`, `host_check.mjs`, `host_kit_check.mjs` (new); `tests/test_smoke_tool_kithost.py`. Rerun by the orchestrator on the merged tree (6f93b6b): kithost 6 of 6, web 3 of 3, server_project 14 of 14; the implementer also ran processing 12 of 12 and opening 3 of 3 on its branch.
+
+- H10: the page looks for a run it did not start when it opens, every 2 s while it is visible (`WATCH_MS`) and when it becomes visible again. A run of one of this layout's steps for the subject shown goes to the kit as `running` (progress, elapsed time from the server's `started_utc`, a Cancel that stops that job on the server) and ends with its result, its failure, or "The run was lost"; a run that began and ended between two looks has its results read too. An action that fills a step (its entry names `step`) is shown the same way and its failure becomes the step's `fail`. Still a Problem that disables Run: a run that is not a step of this layout or whose subject this page does not show (another layout's, a load, an export, a node that is not the chosen one). After a reload only the step under way goes on; the rest of that page's chain is not started again.
+- H11, the route lines [the implementer's wording, read by the orchestrator]: This computer: "each step runs in the sbitool program on this computer, so the step under way goes on when this page is closed, and those after it wait for Run." The HPC: "sbitool writes a job folder and never connects to the cluster: you copy the folder there, submit the job, and load its results here."
+- H12: `stored` from `config.stored`, current after a change, a refusal and a reset; a refused reset keeps the value and shows the server's line in the row. (That line starts with the configuration key; the wording is the engine's: noted for a later pass on the engines' lines.)
+- H13: asserted after a reload with every step done (8 dots, "8 of 8").
+- A live entry's `form(value, args)`: its result stands in `data[id]`; not called for null; an error in it is told in the console and in `problem`. The proof adapter uses it.
+- `kit_check.host` (207 checks) and `kit_check.pageNeeds` (78) pass on the BUILT proof page (285 of 285), the page given the recorded data and results first (`host_kit_check.mjs`): this tests the kit inside a built page, not the host; T96j tests the host.
+- What a layout or adapter gives for K-a to K-h (the host reads none of those keys): the table in the implementer's report, kept in `/home/claude/work/wave_p_notes.md` and given to the page blocks.
+
+In Chrome on the real server (T96j): a reload during a run that then ends; a reload during a run, then Cancel from the reloaded page (the server's line shows, nothing is recorded); a second tab runs the chain and the first shows it and ends with the same digests as the eight records; an own value set, its reset refused beside another own value, then taken back; an own value equal to the default; the route lines read back. Only on stand-ins in node: an action's progress in the kit, a failed run and a lost one, a run of another recording, another layout's run. Not tested: how the kit shows a running action on a step marked unavailable (block 100 checks it with `heldout`).
+
+---
+
 ## 6. Pipeline entry points
 
 | Command | Purpose | Minimal configuration for testing | Expected runtime |
