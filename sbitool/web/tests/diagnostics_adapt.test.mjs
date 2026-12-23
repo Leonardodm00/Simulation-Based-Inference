@@ -17,7 +17,7 @@ const real = fetch; let refs = 0;
 globalThis.fetch = function (p, o) { if (String(p).indexOf('/api/array') === 0) refs++; return real(cfg.base + p, o); };
 const api = await import('../api.js'), { createStillHost, newStore, kitProblem } = await import('../host/kit_host.js'), { instantiate, adapterOf } = await import('../runtime.js');
 
-const text = readFileSync(cfg.page, 'utf8'), adapt = adapterOf(text), out = { values: {}, drawn: {} };
+const text = readFileSync(cfg.page, 'utf8'), adapt = adapterOf(text), out = { values: {}, drawn: {}, asks: [null, {}].map(function (m) { return adapt.extra[0][2]({ model: m }); }) };
 let failed = 0;
 async function check(name, f) {
   try { const m = await f(); console.log('PASS diagnostics/' + name + (m ? ': ' + m : '')); }

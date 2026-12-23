@@ -354,9 +354,9 @@ function kitLayout(kit) {
   function kept(key, dflt) { var K = kit.data.host ? kit.data.host.kept : OWN.kept; return key in K ? K[key] : dflt; }
   function keep(key, v) { if (kit.data.host) kit.data.host.keep(key, v); else { OWN.kept[key] = v; kit.patch({}); } }
   function actionOf(id) { return (kit.data.host ? kit.data.host.actions[id] : OWN.act[id]) || {}; }
-  // whether the held-out set is being filled: by an action of this page. A run that another page started, or this one before
-  // it was loaded again, is not in kit.data.host yet (block 96e); it is to be asked for here and nowhere else.
-  function filling() { return ['load', 'compute'].some(function (a) { return actionOf(a).running; }); }
+  // whether the held-out set is being filled: by an action of this page, or by a run that this page did not start (or
+  // started before it was loaded again), which the host tells in kit.data.host.running
+  function filling() { var r = kit.data.host && kit.data.host.running; return ['load', 'compute'].some(function (a) { return actionOf(a).running; }) || !!r && r.step === 'heldout'; }
   // the engine's refusal of a step that this held-out set can never serve, whatever the parameters (null: it can, or an
   // older record does not say)
   function never(step) { return function (S) { var q = ((S.results.heldout || {}).refused || {})[step]; return q ? q.name + ': ' + q.line + '. ' + q.what : null; }; }
