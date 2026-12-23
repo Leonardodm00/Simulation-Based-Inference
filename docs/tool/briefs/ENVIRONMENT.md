@@ -18,8 +18,8 @@
    The extractor: `/home/claude/sbi-extractor` exists with the session; `ln -sfn /home/claude/sbi-extractor /home/claude/sbix`.
    An implementer's worktree: `cd /home/claude/tool && git worktree add -b wip/block-<n> /home/claude/wt-<n> sci/tool`.
 2. Python [run]: numpy, scipy, scikit-learn, flask, matplotlib, pillow, threadpoolctl are there; install
-   `pip install --break-system-packages torch --index-url https://download.pytorch.org/whl/cpu` and
-   `pip install --break-system-packages sbi spikeinterface h5py`.
+   `pip install --break-system-packages sbi spikeinterface h5py` (it brings torch from PyPI; the PyTorch index is not reachable
+   from this machine).
 3. The renderer [run]: `cp -r /home/claude/tool/docs/tool/prototype/render /home/claude/work/proto/render && cd /home/claude/work/proto/render && npm install`
    (Chrome is `/usr/bin/google-chrome`). `render.js` is the plain renderer, `render_exact.js` the one on ONE raster thread: use it for
    every pixel comparison (its first screenshot sometimes times out: repeat that run).
@@ -33,5 +33,7 @@
 6. The machine: 2 cores, 7 GB. Anything above about 20 s: `flock /tmp/heavy.lock <command>`, one command per lock (not a script of many
    renders: it starves the others), long limits, never a short `timeout` around the lock. A check that is not a pixel-exact render may run
    outside the lock at low priority (`nice -n 10`, `OMP_NUM_THREADS=1`) when the queue is long.
-7. The canvas: artifact slug 2d1ea56e-06ab-47ff-b36e-572192d1419f; files `project/<Name>.dc.html`; update with a patch over the LIVE
+7. The decision log: `python3 docs/tool/briefs/log_entry.py <log.md> <entry.txt>` (its docstring gives the entry file's form) in the
+   clone of `main`, after `git pull --rebase`; commit and push at once.
+8. The canvas: artifact slug 2d1ea56e-06ab-47ff-b36e-572192d1419f; files `project/<Name>.dc.html`; update with a patch over the LIVE
    version after reading it; last version written by the orchestrator: 1797997021-0412 (seven frames on kit ef074ea, 2026-12-23).
