@@ -1,0 +1,106 @@
+{
+ "frame": "Diagnostics",
+ "data": "The tour runs on the held-out simulations of this project's model.",
+ "tours": [
+  {
+   "id": "read",
+   "title": "Reading the checks",
+   "about": "run the checks, read coverage, the ranks and the encoder",
+   "minutes": 4,
+   "steps": [
+    {
+     "target": "layout-name",
+     "title": "Start",
+     "text": {
+      "guided": "This layout checks the two networks of a model, the encoder and the NPE, on simulations held out from training, whose true parameters are known.",
+      "standard": "Every check needs only the model and held-out simulations: no recording. The panels come NPE first, then the encoder; the presets choose which are shown.",
+      "expert": "Every check uses one window of each simulated network; the draws of each window are shared equally among the model's networks.",
+      "author": "The numbers come from the pipeline's own functions (npe_diagnostics, npe_local, joint_diagnostics, replicate_statistic)."
+     }
+    },
+    {
+     "target": "card-heldout",
+     "title": "The held-out simulations",
+     "text": {
+      "guided": "Everything starts from simulations the model has not seen in training. This card says which ones are loaded.",
+      "standard": "Load the evaluation the model file was made from, or let the model be sampled on a bank of simulations of the project.",
+      "expert": "Run never fills this step: until it is filled the other eleven wait for it, and filling it again makes them stale.",
+      "author": "The step \"heldout\" of the engine (load_evaluation, compute_heldout)."
+     }
+    },
+    {
+     "target": "card-run",
+     "title": "The Run card",
+     "text": {
+      "guided": "The checks are computed by a run. Its card holds the route, Run, and one dot per check that the run will compute.",
+      "standard": "\"Steps and parameters\" opens the list of checks: each is a step you can choose; a dot appears for each chosen one.",
+      "expert": "Each step's parameters (draws, bands, bins, neighbours) are set before the run.",
+      "author": "They are written to the configuration under \"diagnostics\"."
+     }
+    },
+    {
+     "target": "run-go",
+     "title": "Run",
+     "text": {
+      "guided": "Press Run: the dots of the Run card fill one by one while every panel shows the spiral, then its picture.",
+      "standard": "The checked steps run on this computer.",
+      "expert": "Changing a parameter afterwards marks the panels that depend on it stale.",
+      "author": "Nothing is recomputed silently."
+     },
+     "action": "runLocal",
+     "expect": "ran"
+    },
+    {
+     "target": "panel-coverage",
+     "title": "Expected coverage",
+     "text": {
+      "guided": "For each credibility level, the share of simulations whose true values lie inside the credible region. A good posterior follows the diagonal, inside the grey band.",
+      "standard": "Below the diagonal the regions are too narrow or shifted; above, too broad.",
+      "expert": "The band is the DKW band of the chosen level.",
+      "author": "npe_diagnostics.expected_coverage."
+     }
+    },
+    {
+     "target": "info-coverage",
+     "title": "What it says",
+     "text": {
+      "guided": "The \"i\" opens what this result says, what the check is, how to read it, and its sources.",
+      "standard": "It is the only place where the pictures are put into words.",
+      "expert": "Expert adds the estimator, the code's function and the result's keys.",
+      "author": "So does Author."
+     }
+    },
+    {
+     "target": "status-coverage",
+     "title": "Its status",
+     "text": {
+      "guided": "The icon in the head says whether the result is in order or flagged; it opens the reason.",
+      "standard": "It also says where the result comes from: computed here, or loaded from the cluster.",
+      "expert": "Stale, computing and not run are shown the same way.",
+      "author": "One icon, one popover."
+     }
+    },
+    {
+     "target": "panel-sbcgrid",
+     "title": "Every parameter",
+     "text": {
+      "guided": "One small plot per parameter: where the true value falls among the draws, against the uniform. A red curve leaves its band.",
+      "standard": "Click a plot to select the parameter: the recovery panel follows it.",
+      "expert": "S-shaped: too narrow. On one side: biased.",
+      "author": "npe_diagnostics.simulation_based_calibration."
+     }
+    },
+    {
+     "target": "panel-spectrum",
+     "title": "The encoder",
+     "text": {
+      "guided": "How the encoder's summary spreads its variance over directions: many in use means it has not collapsed.",
+      "standard": "The cumulative line and the effective rank read it in one number.",
+      "expert": "The effective rank: the square of the eigenvalues' sum over the sum of their squares.",
+      "author": "joint_diagnostics.effective_rank."
+     }
+    }
+   ]
+  }
+ ]
+}

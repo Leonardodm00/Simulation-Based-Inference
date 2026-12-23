@@ -183,6 +183,12 @@
    "key": "Escape"
   },
   {
+   "name": "card-heldout",
+   "screenshot": true,
+   "audit": true,
+   "eval": "(function(){document.querySelector('[data-tour=card-heldout]').scrollIntoView();return 1})()"
+  },
+  {
    "name": "split-drag",
    "screenshot": true,
    "audit": true,
@@ -291,6 +297,71 @@
   },
   {
    "key": "Escape"
+  },
+  {
+   "key": "Escape"
+  },
+  {
+   "name": "no-heldout",
+   "screenshot": true,
+   "audit": true,
+   "eval": "(function(){var c=window.__dc.inst;c.kitPatch({results:{_:{heldout:null}}});c.setState({results:{_:{}},ranWith:{_:{}},explain:false,runSel:null});c._resLatest={_:{}};c._ranLatest={_:{}};return 1})()"
+  },
+  {
+   "name": "no-heldout-panel",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:run-open"
+  },
+  {
+   "key": "Escape"
+  },
+  {
+   "name": "no-heldout-status",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:status-coverage"
+  },
+  {
+   "key": "Escape"
+  },
+  {
+   "name": "filling",
+   "screenshot": true,
+   "audit": true,
+   "eval": "(function(){window.__dc.inst.kitPatch({running:{step:'heldout',subject:'_',frac:0.4,note:'sampling the model',elapsed:12,cancel:function(){}}});return 1})()",
+   "wait": 600
+  },
+  {
+   "name": "filling-panel",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:run-open"
+  },
+  {
+   "key": "Escape"
+  },
+  {
+   "eval": "window.__dc.inst.kitPatch({running:null})"
+  },
+  {
+   "name": "filled",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:cardbtn-heldout-load",
+   "waitMax": 8000
+  },
+  {
+   "name": "refused-split",
+   "screenshot": true,
+   "audit": true,
+   "eval": "window.__dc.inst._setParam('split','calibration')"
+  },
+  {
+   "name": "refused-split-panel",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:run-open"
   },
   {
    "key": "Escape"
