@@ -116,7 +116,8 @@ async function run() {
   await click(T('run-go'));
   await settled({ win: 'done', rates: 'done', bursts: 'done', stats: 'done', hist: 'done' }, 'the whole chain');
   await quiet();
-  await ev(function () { __app.shell.host().kit.setTime(0, 4); });
+  // every electrode, filtered: the voltage the raster panel draws is asked for as the page stands
+  await ev(function (s) { const k = __app.shell.host().kit; k.setTime(0, 4); k.setView('raster', 'stage', 'filtered'); k.select(k.data.rec[s].ids.map(function (e) { return 'e' + e; }), 'set'); }, SUBJ);
   await sleep(600);
   S.done = await states();
   S.arrays = await ev(function (s) {
@@ -124,10 +125,12 @@ async function run() {
     return { traces: R.win.traces.map(hex), rate: R.rates.per, bursts: R.bursts.per, edges: Array.from(R.hist.per.rate.edges), waiting: Object.keys(h.records[s]).map(function (k) { return [k, Object.keys(h.records[s][k].waiting)]; }), cached: h.store.cache.bytes };
   }, SUBJ);
   // what depends on the page's state, and another layout's way to a record (96b): asked again for the new span
-  await d.live('view', { t1: 4 });
+  await d.live('voltage', { t1: 4, stage: 'filtered' });
   const seen = function () {
-    const D = __app.shell.host().data, v = D.view, q = D.host.live.view, r = D.detRecord, hex = function (a) { return Array.from(new Uint8Array(a.buffer, a.byteOffset, a.byteLength)).map(function (b) { return b.toString(16).padStart(2, '0'); }).join(''); };
-    return { args: q.args, problem: q.problem, waiting: q.waiting, size: __app.shell.host().sizes.raster || null, min: v && hex(v.min), shape: v && v.min.shape, unit: v && v.unit,
+    const D = __app.shell.host().data, v = D.view, q = D.host.live.voltage, r = D.detRecord, hex = function (a) { return Array.from(new Uint8Array(a.buffer, a.byteOffset, a.byteLength)).map(function (b) { return b.toString(16).padStart(2, '0'); }).join(''); }, all = function (a) { return a.map(hex).join(''); };
+    const h = __app.shell.host(), S = h.kit.state(), z = h.sizes.raster, c = new OffscreenCanvas(z.w, z.h).getContext('2d'), R = S.results;
+    const hits = h.L.panels.filter(function (p) { return p.id === 'raster'; })[0].draw(c, { x: 0, y: 0, w: z.w, h: z.h }, Object.assign({}, S, { view: S.views.raster }), h.kit.draw());
+    return { args: q.args, problem: q.problem, waiting: q.waiting, size: __app.shell.host().sizes.raster || null, min: v && all(v.min), max: v && all(v.max), shape: v && [v.min.length, v.min[0].length], hits: hits.map(function (k) { return k.id; }), activity: D.activity[S.subject], digests: Object.keys(R).reduce(function (o, k) { o[k] = R[k].digest; return o; }, {}), unit: v && v.unit,
       compliance: D.compliance, det: r && { digest: r.digest, samples: r.arrays.samples.length, waiting: Object.keys(r.waiting) } }; };
   S.live = { first: await ev(seen) };
   await shot('done');
@@ -145,7 +148,7 @@ async function run() {
   await click(T('run-cancel'));
   await until(function (s) { return !!document.querySelector(s); }, 'the line after Cancel', 8000, T('cancel-line'));
   await ev(function () { __app.shell.host().kit.setTime(1, 3); });       // Processing runs: refused, the last answer stays
-  await until(function () { const q = __app.shell.host().data.host.live.view; return !q.waiting && !!q.problem; }, 'the live data refused', 8000);
+  await until(function () { const q = __app.shell.host().data.host.live.voltage; return !q.waiting && !!q.problem; }, 'the live data refused', 8000);
   S.live.busy = await ev(seen);
   S.cancelled = { line: await text(T('cancel-line')), det: (await states()).det };
   await shot('cancelled');
@@ -153,7 +156,7 @@ async function run() {
   await until(function (s) { return !document.querySelector(s); }, 'the line gone', 15000, T('cancel-line'));
   await settled({ det: 'stale' }, 'the detection as it was');
   S.cancelled.after = await states();
-  await d.live('view', { t0: 1, t1: 3 });
+  await d.live('voltage', { t0: 1, t1: 3 });
   S.live.after = await ev(seen);
   await click(T('params-raster'));
   await typeIn('#kt-par-detect_threshold .kt-num', 5);
