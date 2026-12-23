@@ -99,8 +99,6 @@ LATER = {"raw_filter_order", "raw_reference_by", "burst_min_fraction", "node_exc
 
 # Processing's records in the value forms of its frame's layout (block 98, commit A: the head of proc_layout.js and the
 # README's "The data a drawing reads"). The page's own adapter comes with block 98's commit B; this one serves the check.
-# The server's answers to the two live questions need the layout's own form (which request it was, one array per
-# electrode, the bank's label): `voltage` and `compared` are the answers, `view` and `compliance` read them.
 PROOF = r"""
 var kitAdapt = (function () {
   var IDS = { n: 'n', rate_hz: 'rate', isi_cv: 'cv', mean_isi_s: 'meanIsi', burst_rate_per_min: 'burstRate', burst_spike_fraction: 'burstFrac', burst_count: 'burstCount' };
@@ -120,19 +118,16 @@ var kitAdapt = (function () {
     if (sel.length) return sel.sort(by); if (W && W.subs.length) return W.subs[0].members.slice().sort(by);
     var m = R.rate; return (m ? R.ids.slice().sort(function (x, y) { return m[y] - m[x] || x - y; }) : R.ids).slice(0, 9).sort(by); }
   function stage(S) { var F = S.results.filt, Q = S.results.ref, bp = F && F.band, op = Q && Q.operator, v = S.views.raster.stage || 'raw'; return v === 'referenced' && !op ? bp ? 'filtered' : 'raw' : v === 'filtered' && !bp ? 'raw' : v; }
-  function reads(data, name, from, form) {                            // data[name]: the form of the live answer data[from]
-    var of = null, made = null; Object.defineProperty(data, name, { configurable: true, get: function () { var v = data[from]; if (!v) return null; if (of !== v) { made = form(v, data.host.live[from].args); of = v; } return made; } }); }
   return { engine: 'processing', layout: 'processing',
     subject: function (c) { return { subject: c.subj, node: null }; },
     extra: [['processing', 'metadata', function (c) { return { subject: c.subject }; }], { record: ['processing', 'det'], arrays: ['samples'] }],
-    live: { voltage: { engine: 'processing', method: 'view', job: true, panels: ['raster'], on: function (c) { return [c.values['processing.extraction.preprocessing.bandpass_filter'], c.values['processing.extraction.preprocessing.common_reference.operator'], c.digests.det || null]; },
-        args: function (c) { var z = c.size('raster'), ids = shown(c); return z && ids && c.S.time.b > c.S.time.a ? { subject: c.subject, t0: c.S.time.a, t1: c.S.time.b, n_px: Math.max(1, Math.floor(z.w - MARGINS)), electrodes: ids, stage: stage(c.S) } : null; } },
-      compared: { engine: 'processing', method: 'compliance', args: function (c) { return { subject: c.subject }; }, on: function (c) { return [c.values, c.digests]; } } },
+    live: { view: { engine: 'processing', method: 'view', job: true, panels: ['raster'], on: function (c) { return [c.values['processing.extraction.preprocessing.bandpass_filter'], c.values['processing.extraction.preprocessing.common_reference.operator'], c.digests.det || null]; },
+        args: function (c) { var z = c.size('raster'), ids = shown(c); return z && ids && c.S.time.b > c.S.time.a ? { subject: c.subject, t0: c.S.time.a, t1: c.S.time.b, n_px: Math.max(1, Math.floor(z.w - MARGINS)), electrodes: ids, stage: stage(c.S) } : null; },
+        form: function (v, q) { return { subject: q.subject, stage: q.stage, t0: q.t0, t1: q.t1, n_px: q.n_px, electrodes: Array.from(v.electrodes), min: rows(v.min), max: rows(v.max), unit: v.unit, noise: v.noise_level, thr: v.threshold }; } },
+      compliance: { engine: 'processing', method: 'compliance', args: function (c) { return { subject: c.subject }; }, on: function (c) { return [c.values, c.digests]; }, form: function (v) { return Object.assign({ label: v.source }, v); } } },
     data: function (project, extra, c) {
       var m = extra[0], det = extra[1], D = c.data;
-      if (!D.rec) { D.rec = {}; D.activity = {}; D.metaRows = {};
-        reads(D, 'view', 'voltage', function (v, q) { return { subject: q.subject, stage: q.stage, t0: q.t0, t1: q.t1, n_px: q.n_px, electrodes: Array.from(v.electrodes), min: rows(v.min), max: rows(v.max), unit: v.unit, noise: v.noise_level, thr: v.threshold }; });
-        reads(D, 'compliance', 'compared', function (v) { return Object.assign({ label: v.source }, v); }); }
+      if (!D.rec) { D.rec = {}; D.activity = {}; D.metaRows = {}; }
       if (m) { var q = m.recording, ids = m.spikeinterface ? m.channels.ids : null;
         D.rec[c.subj] = Object.assign({ T: q.duration_s, fs: m.spikeinterface ? q.sampling_frequency_hz : q.fs_raw_hz, ids: ids && ids.every(Number.isInteger) ? ids : null, kind: m.spikeinterface ? 'raw' : 'spikes', place: null, rate: null, trains: null }, D.rec[c.subj]);
         D.metaRows[c.subj] = [{ head: true, k: 'Recording' }].concat(Object.keys(q).map(function (k) { return { k: k, v: String(q[k]) }; })); }
@@ -443,7 +438,7 @@ def _site(adapt):
     return root
 
 
-def _drive(root, detections=2):
+def _drive(root, detections=4):
     """host_check.mjs over a real server; (what it saw, the project's folder)."""
     from sbitool import workbench as WB
     from sbitool.tests import test_smoke_tool_processing as TP
@@ -500,6 +495,14 @@ def _drive(root, detections=2):
     return obs, os.path.join(top, "prj"), base
 
 
+def _as_own(q, what):
+    """A run the page did not start is shown as one it did: no notice, no Problem (H10)."""
+    assert q["cancel"] and q["runDisabled"] is True and q["mine"] == 0 and not q["notice"] \
+        and "running" in q["det"], (what, q)
+    assert not [p for p in q["problems"] if p[0] == "A run is in progress"], (what, q["problems"])
+    assert q["other"]["of"] == {"step": "det", "subj": RAW} and q["other"]["elapsed"] > 0, (what, q)
+
+
 def test_t96j_browser():
     _need_node()
     if not TW._chrome():
@@ -539,9 +542,35 @@ def test_t96j_browser():
     assert (s["running"]["steps"]["filt"], s["running"]["steps"]["det"]) == ("done", None)
     assert s["running"]["run"] == 3, s["running"]
     q = s["reloaded"]
-    assert q["states"]["ref"] == "done" and q["runDisabled"] is True, q
-    assert q["notice"].startswith("A run is in progress: Processing, Detection"), q["notice"]
-    assert ["A run is in progress", "Processing, Detection", "refuse"] in q["problems"], q["problems"]
+    assert q["states"]["ref"] == "done" and q["states"]["det"] is None, q
+    _as_own(q, "at opening")
+    # ... then cancelled from the page loaded again: the server's line, nothing recorded; Run is there again
+    q = s["again"]
+    _as_own(q, "at opening, to be cancelled")
+    assert "SpikeInterface's detection is one call" in q["line"], q["line"]
+    assert not q["after"]["cancel"] and not q["after"]["runDisabled"] and q["after"]["other"] is None, q
+    # a run of another tab, seen by this page, its records on this page when it has ended
+    q = s["second"]
+    _as_own(q, "from another tab")
+    q = q["after"]
+    assert not q["cancel"] and q["other"] is None and q["mine"] == 0 and q["status"] == "8 of 8", q
+    assert q["digests"] == q["records"] and len(q["records"]) == 8, q
+    # opened with every step done: a dot for each, all counted (H13)
+    q = s["loaded"]
+    assert set(q["states"].values()) == {"done"} and q["status"] == "8 of 8" and len(q["dots"]) == 8 \
+        and len(q["steps"]) == 8 and all("done" in x[1].lower() for x in q["steps"]), q
+    # the routes' lines
+    names = ("This computer: ", "The HPC: ")
+    with open(os.path.join(WEB, "host", "kit_host.js"), encoding="ascii") as f:
+        words = re.findall(r"^  (?:local|hpc): '([^']+)',?$", f.read(), re.M)
+    assert s["routes"] == [n + x for n, x in zip(names, words)] and len(words) == 2, s["routes"]
+    # the user's own values: marked, taken back one by one, a default that does not fit refused in its row
+    o = s["own"]
+    assert not o["before"]["button"] and o["before"]["hidden"] == "hidden", o["before"]
+    assert o["set"]["button"] and "Your own value" in o["set"]["title"] and o["set"]["dot"] == "kt-dot", o["set"]
+    assert o["refused"]["value"] == "0.6" and o["refused"]["button"] and o["refused"]["err"], o["refused"]
+    assert o["equal"]["dot"] == "kt-dot kt-own" and o["equal"]["button"] and o["equal"]["value"] == "0.3"
+    assert not o["after"]["button"] and o["after"]["hidden"] == "hidden" and o["after"]["value"] == "0.3"
     assert s["found"]["det"] == "done"
     # the engine's refusal as the kit's Problem
     p = [x for x in s["problem"]["list"] if x["severity"] == "refuse"]
@@ -584,7 +613,7 @@ def test_t96j_browser():
     t = det["arrays"]["samples"] / det["summary"]["fs_hz"]
     n = int(np.ceil(T_s / 0.25))
     assert v["first"]["activity"] == np.bincount(np.minimum((t / 0.25).astype(int), n - 1), minlength=n).tolist()
-    assert v["first"]["digests"] == {x: R.digest(prj, "processing", RAW, x) for x in TP.ORDER}
+    assert sorted(v["first"]["digests"]) == sorted(TP.ORDER)        # those of the records: s["second"]
     assert v["busy"]["problem"]["name"] == "A run is in progress" and \
         [v["busy"][k] for k in ("args", "min")] == [v["first"][k] for k in ("args", "min")], v["busy"]["problem"]
     assert v["first"]["compliance"] == {"state": "none", "source": None, "label": None}, v["first"]["compliance"]
@@ -619,6 +648,15 @@ def test_t96j_browser():
     assert s["other"] == {"line": "Another project was opened in another tab", "act": "Show it",
                           "recent": ["prj"]}, s["other"]
     assert "open the address printed in the terminal" in s["key"], s["key"]
+    # the kit's own checks of its host's side and of what pages need, on this page with these values
+    rec, page = os.path.join(_tmpdir("recorded"), "recorded.json"), os.path.join(_tmpdir("built"), "page.html")
+    with open(rec, "w") as f:
+        json.dump(s["recorded"], f)
+    with open(page, "w", encoding="utf8") as f:
+        f.write(BP.build("processing", PROOF))
+    r = _node([os.path.join(TESTS, "host_kit_check.mjs"), page, rec, os.path.join(KIT, "kit_check.js")])
+    assert r.returncode == 0 and re.search(r"ALL PASS (\d+) of \1 checks", r.stdout), r.stdout[-3000:] + r.stderr[-2000:]
+    print("[T96j] kit_check on the built page: %s" % "; ".join(r.stdout.strip().splitlines()[-2:]))
     # no other host, no error of the page
     away = {q["url"] for q in obs["requests"] if not q["url"].startswith((base, "data:", "blob:"))}
     assert not away, away
