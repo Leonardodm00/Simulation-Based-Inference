@@ -1,12 +1,13 @@
 // node proc_check.js [frame] : the Processing layout checked by the kit's own check (shared/kit/kit_check.js: GD1 to
 // GD11, V1, V5.4, V8.1 on this frame), then its own numbers: the cores against their references (the earlier frames'
-// cases, kept), and what the panels show against the cores on the frame's own state (V2, V5, V8, V12).
+// cases, kept), what the panels show against the cores on the frame's own state (V2, V5, V8, V12), and that the drawings
+// read their values only (C1, C2: with nothing to read they say so; with this frame's values they draw this frame).
 'use strict';
 const K = require(__dirname + '/../shared/kit/kit_check.js');
 const fs = require('fs');
 const FRAME = process.argv[2] || '/home/claude/work/frames_d232/proc/Processing.dc.html';
 const F = K.load(FRAME);
-const need = F.need, QUICK = !!process.env.QUICK;
+const need = F.need, QUICK = !!process.env.QUICK, NZ = {};
 if (!QUICK) K.all(F);
 const BENCH = '/home/claude/work/proto/bench/';   // the workbench's references (bench_ref.py): read only
 const REF = JSON.parse(fs.readFileSync(BENCH + 'bench_ref.json', 'utf8'));
@@ -109,6 +110,67 @@ need(pr && pr.severity === 'refuse' && pr.fixes[0].patch && pr.fixes[0].patch.n_
 { const F2 = K.load(FRAME, { width: 1100, height: 760 }), c4 = F2.mk({ layer: 'author' }); c4.setState({ layer: 'author' }); F2.render(c4); c4._applyPreset('activity'); F2.render(c4); c4._runGo(); c4._flush(); F2.render(c4);
   const m = c4._scrollMax('stats'); need(m > 0, 'X6: the statistics are taller than their panel here (' + m + ' px more)');
   c4._scrollBy('stats', 1e9); F2.render(c4); need(c4._tall.stats.off === m && c4._hits.stats.length > 0 && c4._hits.stats.every(h => h.y1 >= 0 && h.y0 <= c4._size('stats').h), 'X6: scrolled to the end, the hits are the visible blocks\' (' + c4._hits.stats.map(h => h.id.split(':')[1]).filter((v, i, a) => a.indexOf(v) === i).join() + ')'); }
+// ---------------------------------------------------------------- (3) the drawings and the data they read are apart (README.md,
+// "The data a drawing reads"): the application's page is this frame without what stands between the marked lines
+// (sbitool/web/pages/src/build_pages.py strip). The same cut is made here, without prep_core.js's function too: (a) nothing
+// that generates a recording is left in the layout; (b) without data every panel holds its reason and no number, whatever
+// is missing; (c) given this frame's own values, the cut layout makes the same canvas calls: the values are all it reads
+{ const CUT = /^[ \t]*\/\/ @illustrative\b.*?^[ \t]*\/\/ @end\b[^\n]*\n/gms, os = require('os'), dir = fs.mkdtempSync(os.tmpdir() + '/proc_check_'), cutF = dir + '/Cut.dc.html';
+  const LSc = LS.replace(CUT, ''), one = (t, a, b) => { need(t.split(a).length === 2, 'the cut: "' + a.slice(0, 30) + '" once'); return t.replace(a, () => b); };
+  const gone = ['recDef', 'curDef', 'recOf', 'mfrOf', 'activitySim', 'statsAll', 'rawEnv', 'envOf', 'blockOf', 'chain', 'chainOf', 'trainsSim', 'columnsSim', 'complianceSim', 'partitionOf', 'statusOf', 'compWin', 'boxRows', 'otherStatus', 'histOf', 'cfgOf', 'problemsSim', 'jobSim'];
+  need(LS.match(CUT).length === 5 && !/@illustrative|\/\/ @end|\bPc\b|\bSIM\b|\bBK\b|D\.(recordings|meta|bank|fs|grid_width|pitch_um)\b|voltageSpan\(|(?<!\bC)\.recording\(/.test(LSc) && gone.every(f => !new RegExp('\\b' + f + '\\(').test(LSc)), 'C2: no generator and no call to one is left in the cut layout: ' + gone.filter(f => new RegExp('\\b' + f + '\\(').test(LSc)));
+  const kd = /^var KIT_DATA = .*$/m.exec(F.html)[0], subj = c._L().topbar.subject.options;
+  fs.writeFileSync(cutF, one(one(F.html.replace(CUT, ''), kd, 'var KIT_DATA = ' + JSON.stringify({ subjects: subj }) + ';'), 'function prepCore()', 'function prepCoreGone()'));
+  const FC = K.load(cutF); fs.rmSync(dir, { recursive: true });
+  // a canvas that keeps every call and every property set
+  const canvas = () => { const ops = [], o = { kitAxes: [] }; return { ops, ctx: new Proxy(o, { get: (t, k) => k === 'measureText' ? s => ({ width: 6 * String(s).length }) : k in t ? t[k] : (...a) => { ops.push([k].concat(a)); }, set: (t, k, v) => { t[k] = v; if (k !== 'kitAxes') ops.push(['=', k, v]); return true; } }) }; };
+  const SIZE = { w: 620, h: 340 }, paint = (cc, p) => { const S = cc._S(p.id), k = canvas(), hits = p.draw(k.ctx, { x: 0, y: 0, w: SIZE.w, h: p.contentHeight ? p.contentHeight(S, 600) : SIZE.h }, S, cc._lib().D);
+    return { ops: k.ops, axes: k.ctx.kitAxes, hits, legend: p.legend ? p.legend(S) : null, count: p.count ? p.count(S) : null, status: p.status ? p.status(S) : null, info: cc._infoParts(p.id), dis: (p.more || []).map(m => m.options.map(o => !!(o.dis && o.dis(S)))) }; };
+  // (b)
+  const subjId = subj[0].id, frec = c._S().data.rec[subjId], full = c._results(), part = (o, ks) => { const q = Object.assign({}, o); ks.forEach(k => { delete q[k]; }); return q; };
+  const steps = o => Object.assign({ filt: full.filt, ref: full.ref, det: full.det, win: full.win, rates: full.rates, bursts: full.bursts, stats: full.stats, hist: full.hist }, o);
+  const empty = {}; Object.keys(full).forEach(k => { empty[k] = {}; });
+  const all = ['probe', 'raster', 'trace', 'map', 'stats', 'well', 'checks'];
+  // [what is missing, kit.data, the results, the panels it empties, true: their steps' results are there, so "This result" speaks of them]
+  const GAPS = [['no data at all', {}, {}, all], ['every step an empty value', {}, empty, all], ['the results without the recording', {}, full, ['probe', 'raster', 'map', 'checks'], true],
+    ['no places', { rec: part(frec, ['place']) }, full, ['probe', 'map', 'checks'], true], ['no voltage', { rec: frec }, {}, ['raster', 'trace', 'map', 'stats', 'well', 'checks']], ['the voltage of another window', { rec: frec, view: { subject: subjId, stage: 'raw', t0: 0, t1: 1, n_px: 10, electrodes: [1], min: [[1]], max: [[2]], unit: 'uV' } }, {}, ['raster']],
+    ['a voltage without a sample', { rec: frec, blank: true }, {}, ['raster']], ['Detection without its spikes', { rec: frec }, steps({ det: part(full.det, ['trains']) }), ['raster']], ['spike trains without spikes', { rec: Object.assign({}, frec, { kind: 'spikes' }) }, {}, ['raster']],
+    ['no traces', { rec: frec }, steps({ win: part(full.win, ['traces']) }), ['trace']], ['no statuses', { rec: frec }, steps({ win: part(full.win, ['status']) }), ['trace', 'map']], ['no rates', { rec: frec }, steps({ rates: {} }), ['map']],
+    ['no value of the statistic', { rec: frec }, steps({ rates: { per: {} }, hist: { rule: 'sturges', per: { rate: { n: 0 } } }, stats: { per: ['n', 'rate', 'cv', 'meanIsi', 'burstRate', 'burstFrac', 'burstCount'].reduce((o, k) => { o[k] = { n: 0, pts: [], box: null }; return o; }, {}) } }), ['map', 'well', 'stats']],
+    ['no simulated data', { rec: frec, compliance: { state: 'none' } }, full, ['checks']]];
+  let nEmpty = 0; GAPS.forEach(([name, d, results, pids, own]) => ['guided', 'author'].forEach(layer => { const cc = FC.mk({ layer }), D = cc._S().data; ['rec', 'activity', 'view', 'compliance', 'metaRows'].forEach(k => { delete D[k]; });
+    if (d.rec) { D.rec = {}; D.rec[subjId] = d.rec; } if (d.view) D.view = d.view; if (d.compliance) D.compliance = d.compliance;
+    if (d.blank) Object.defineProperty(D, 'view', { configurable: true, get() { const S = cc._S('raster'), u = new Float64Array(552).fill(NaN); return { subject: subjId, stage: 'raw', t0: S.time.a, t1: S.time.b, n_px: 552, electrodes: { toString: () => String(Object.keys(frec.rate).map(Number).sort((x, y) => frec.rate[y] - frec.rate[x] || x - y).slice(0, 9).sort((x, y) => x - y)) }, min: Array(9).fill(u), max: Array(9).fill(u), unit: 'uV' }; } });
+    cc.setState({ results: { [subjId]: results }, ranWith: {} }); cc._resLatest = null; cc._ranLatest = null; FC.render(cc, 'cut: ' + name);
+    pids.forEach(id => { const g = paint(cc, cc._P(id)), words = g.ops.filter(o => o[0] === 'fillText').map(o => o[1]).join(' '), other = g.ops.filter(o => ['=', 'save', 'restore', 'fillText'].indexOf(o[0]) < 0); nEmpty++;
+      need(words.length > 10 && !/\d/.test(words) && !other.length && !g.axes.length && !g.hits.length && (own || !g.info.some(q => q.head === 'This result' && /\d/.test(JSON.stringify(q.paras)))), 'C2: ' + name + ' (' + layer + '): ' + id + ' says why it is empty and shows no number: "' + words + '" ' + other.length + ' other calls'); });
+    need(!(cc._cbErr || []).length, 'C2: ' + name + ' (' + layer + '): no callback error ' + JSON.stringify((cc._cbErr || []).slice(0, 2))); }));
+  console.log('C2: ' + nEmpty + ' panels drawn without what they need');
+  // (c)
+  if (!QUICK) { let nSame = 0; const VIEWS = [{}, { raster: { stage: 'filtered', windows: 'shown' }, map: { stat: 'cv' }, well: { stat: 'burstRate' } }, { raster: { stage: 'referenced' }, map: { mode: 'interp', stat: 'burstCount' }, stats: { dots: 'beyond', compare: 'other' } }, { raster: { as: 'map' } }, { raster: { view: 'raster' } }];
+    [[subjId, false], [subjId, true], [subj[1].id, false], [subj[1].id, true]].forEach(([sid, ran]) => { const a = F.mk({ layer: 'author' }); a.setState({ subj: sid }); F.render(a); if (ran) { a._runGo(); a._flush(); }
+      const b = FC.mk({ layer: 'author' }), D = b._S().data, A = a._S().data; ['view', 'compliance'].forEach(k => { delete D[k]; }); D.rec = A.rec; D.activity = A.activity; D.metaRows = A.metaRows;
+      b.setState({ subj: sid, results: { [sid]: a._results() }, ranWith: { [sid]: a._ranWith() } }); b._resLatest = null; b._ranLatest = null;
+      const CPv = B0.compliance({ w_size_s: 0.02, electrodes_per_subset: 9 }, 256, DATA.bank.sidecar, ''), row = own => r => ({ name: r.key, mine: r.mine, bank: r.bank, outcome: r.ok ? 'equal' : 'differs', bankKey: r.bankKey, own });
+      D.compliance = { state: 'known', ok: CPv.ok, label: DATA.bank.label, problems: CPv.codeBad, rows: CPv.codeRows.map(row(false)).concat(CPv.propRows.map(row(true))) };
+      VIEWS.forEach((vw, i) => { [a, b].forEach(q => q.setState({ more: vw }));
+        // the voltage the cut layout asks for, from the frame's generator: the columns of the 2 ms envelope, its peak, the spikes' values
+        const S = a._S('raster'), def = DATA.recordings.find(r => r.id === sid); if (def.kind === 'raw') D.view = viewOf(a, S, sid, ran);
+        a._L().panels.forEach(p => { if (p.step && !(p.step in a._results())) return; const x = JSON.stringify(paint(a, a._P(p.id))), y = JSON.stringify(paint(b, b._P(p.id))); let k = 0; while (k < x.length && x[k] === y[k]) k++; nSame++;
+          need(x === y, 'C1: ' + sid + (ran ? ' ran' : ' at rest') + ', view ' + i + ': ' + p.id + ' drawn from its values alone is the frame\'s: ' + x.slice(Math.max(0, k - 40), k + 60) + ' / ' + y.slice(Math.max(0, k - 40), k + 60)); });
+        const T1 = a._L().time, T2 = b._L().time; need(JSON.stringify([T1.activity(a._S()), T1.marks(a._S()), a._time()]) === JSON.stringify([T2.activity(b._S()), T2.marks(b._S()), b._time()]), 'C1: ' + sid + ': the navigator'); });
+      need(JSON.stringify(a._L().railPages.map(p => p.rows(a._S()))) === JSON.stringify(b._L().railPages.map(p => p.rows(b._S()))), 'C1: ' + sid + ': the Metadata and State pages'); need(!(b._cbErr || []).length, 'C1: no callback error ' + (b._cbErr || [])[0]); });
+    console.log('C1: ' + nSame + ' drawings of the cut layout compared with the frame\'s, canvas call for canvas call'); }
+  // the voltage value of a frame's raster in state S, computed here with the cores (the stages over the whole recording)
+  function viewOf(a, S, sid, ran) { const BK = 20, rec = rec0, ids = (ran ? a._results().win.subs[0].members : rec.ids.slice().sort((x, y) => frec.rate[y] - frec.rate[x] || x - y).slice(0, 9)).slice().sort((x, y) => x - y), stage = ran ? S.view.stage : 'raw', t0 = S.time.a, t1 = S.time.b, cols = SIZE.w - 68;
+    const o = { subject: sid, stage, t0, t1, n_px: cols, electrodes: ids, min: [], max: [], unit: 'uV', noise: ran ? {} : null, thr: ran ? {} : null, peak: 0, dots: ran ? [] : undefined };
+    ids.forEach(e => { const G = rec.ids.filter(q => rec.coords[q][0] === rec.coords[e][0]), key = G[0]; let x;
+      if (stage === 'raw') x = B0.voltageSpan(rec, e, 0, rec.n_samples); else { const pr = B0.processSpan(rec, stage === 'referenced' ? G : [e], 0, rec.n_samples, [300, 3000], stage === 'referenced' ? 'median' : 'none').v; x = pr[stage === 'referenced' ? G.indexOf(e) : 0]; }
+      const env = B0.envelope(x, 0, 0, x.length, BK), mn = [], mx = []; for (let j = Math.floor(t0 * rec.fs / BK); j < Math.min(env.min.length, Math.ceil(t1 * rec.fs / BK)); j++) o.peak = Math.max(o.peak, Math.abs(env.min[j]), Math.abs(env.max[j]));
+      for (let q = 0; q < cols; q++) { const ja = Math.floor((t0 + q / cols * (t1 - t0)) * rec.fs / BK), jb = Math.max(ja + 1, Math.floor((t0 + (q + 1) / cols * (t1 - t0)) * rec.fs / BK)); mn.push(Math.min(...env.min.slice(ja, jb))); mx.push(Math.max(...env.max.slice(ja, jb))); }
+      o.min.push(mn); o.max.push(mx);
+      if (ran) { NZ[key] = NZ[key] || B0.noiseLevels(rec, G, [300, 3000], 'median'); o.noise[e] = NZ[key][G.indexOf(e)]; o.thr[e] = -5 * o.noise[e]; o.dots.push(a._results().det.trains[e].filter(s => s / rec.fs >= t0 && s / rec.fs < t1).map(s => env.min[Math.floor(s / BK)])); } });
+    return o; } }
 // sources ASCII, LF
 const src = ['proc_layout.js', 'proc_core.js', 'proc_data.py', 'gen_proc.py', 'proc_check.js', 'processing.tours.json', 'render/make_scenarios.py'].map(f => fs.readFileSync(__dirname + '/' + f, 'utf8')).join('');
 need(!/[^\x00-\x7f]/.test(src) && src.indexOf('\r') < 0, 'the sources are pure ASCII with LF');

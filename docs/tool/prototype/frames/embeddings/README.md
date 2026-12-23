@@ -12,11 +12,43 @@ The data are ILLUSTRATIVE: made by the seeded script `emb_data.py` (no simulator
 | File | What it is |
 |---|---|
 | `emb_data.py` | The seeded script (seed 20261201): the embeddings (E = 32; 800 held-out simulations; `culture_01`, 40 windows, the open recording; `culture_02`, 24 windows), the projections with three components or more (PCA, the contrast axes, t-SNE at perplexity 10, 20, 30, 40, 50 (the parameter accepts only these: `stepOnly`)), the model read from the kit's shared `placeholder_model.json` (23 parameters, GD11; no table of its own), for four examples; and the REFERENCE of every number at the default parameters, computed in Python. Writes `data/emb_data.json` and `data/emb_ref.json` under the output folder. |
-| `emb_layout.js` | `kitLayout(kit)`: seven panels (Map, Discrepancy test, Effective rank, Path in time, Nearest simulations, Witness, Null-referenced map), ten parameters under `embeddings.*`, five run steps that compute in the frame with the pipeline's estimators. |
+| `emb_layout.js` | `kitLayout(kit)`: seven panels (Map, Discrepancy test, Effective rank, Path in time, Nearest simulations, Witness, Null-referenced map), ten parameters under `embeddings.*`, five run steps; in marked blocks the illustrative computations, with the pipeline's estimators. |
 | `gen_emb.py` | Calls `kit_build.build` and writes `Embeddings.dc.html`. |
 | `make_tours.py` | Writes `embeddings.tours.json` and `embeddings.md`. |
-| `emb_check.js` | The kit's check (`K.all`), then every number of the five steps in the four examples against the Python reference, and V15's own rules. |
+| `emb_check.js` | The kit's check (`K.all`), then every number of the five steps in the four examples against the Python reference, V15's own rules, and the drawings without the illustrative data (C). |
 | `render/make_scenarios.py` | The render scenarios: `sc_walk.json` and `sc_<layer>.json`. |
+
+## The drawings and the illustrative data (SPEC, blocks 98 to 102, C1 to C8; commit A of block 102, 2026-12-22)
+
+`emb_layout.js` holds two things that are now apart, and no pixel changed when they were separated:
+
+- **the layout and its drawings**, which read only the results of the steps (`S.results[step]`), the state (`S.ran`, `S.view`,
+  `S.sel`, `S.params`) and the fields of `kit.data` named in the file's head, each at the moment it draws. One form per step:
+  the head of the file lists every field;
+- **the illustrative data**, between the lines `// @illustrative` and `// @end`: the generators `SIMS[step]`, the picture
+  before the run (`REST`), the second recording (`OTHER`), the example switch with its tours' actions, and the sentences that
+  are true of the frame only (`SAY`). The application's build cuts the four blocks (`sbitool/web/pages/src/build_pages.py`),
+  and the server's records take their place through an adapter.
+
+**The two forms of the test.** What this frame called `p_group` is the median of the windows' p, the recording as ONE group: the
+engine's `p_one`. The engine's `p_group` is the other form, with the subregions as groups. The value names them `pOneGroup` and
+`pSubregionGroups` (null here: the frame has one stream), and the verdict is the field `discrepant`: no drawing compares a p
+with the level. (`emb_ref.json` keeps the script's name `p_group` for the first.)
+
+A missing value never becomes a number. `WANTS` lists what each panel cannot be drawn without; when one is absent, null or
+NaN the picture is empty with "Nothing to draw: missing or not defined: ...", the status and the information say the same, and
+the legend is empty; before "Embeddings and projections" has run, where no illustrative data exist, they say which step to
+run. (The map, the path, the witness and the null map are drawn by the kit's view, which has no place for a sentence: their
+picture is blank and the status and the information give the reason.) A single statistic that does not exist reads "not
+defined"; neighbours without parameters keep their distances, and the lower half says that the parameters are missing.
+`emb_check.js` (C) cuts the blocks as the build does and checks: no generator and no name of the frame's data is left; given
+the values alone, every panel draws, says and lists exactly what the frame does; without a value every panel is empty with
+its reason; each value taken away in turn (null, then NaN) gives no exception and no number made up.
+
+The views' cache keys hold the values' `digest`, so a run with other settings never reads an older range or density. They do
+not hold the window whose nearest simulations are shown: as before, choosing another window while they are shown keeps the
+first one's axis range and, in 1D, its curve (open: a visible change, for commit B). The ids of the two advices are
+`"<name>:<configuration key>"`, so that their `why` and fixes attach to the engine's.
 
 ## Regenerate and check
 
@@ -115,7 +147,7 @@ The kit's Sources line shows literature references only; the other provenance of
 | `perplexity` | t-SNE's definition of perplexity (van der Maaten and Hinton 2008, JMLR 9; no DOI) as implemented by scikit-learn; the plain sentence is own reasoning |
 | `trust_k` | the trustworthiness formula of `sklearn.manifold.trustworthiness` (Venna and Kaski; cited by scikit-learn, not read here); plain: own reasoning |
 | `factors` | the pipeline's gate, `hpc/npe_misspec.py` `bandwidth_grid`, `mmd2_multiscale` (the kernel two-sample test of Gretton et al. 2012, JMLR 13; no DOI) |
-| `n_ref`, `n_null`, `alpha` | the pipeline's gate, `hpc/npe_misspec.py` `_pvalue`, `_one_gate`, and SBI_PIPELINE.md sec. 9; the binomial comparison is this layout's (emb_layout.js computeTest) |
+| `n_ref`, `n_null`, `alpha` | the pipeline's gate, `hpc/npe_misspec.py` `_pvalue`, `_one_gate`, and SBI_PIPELINE.md sec. 9; the binomial comparison is this layout's (emb_layout.js testVerdict) |
 | `grid`, `B`, `level` | the project's witness guide (docs/witness_interpretation.md) and `hpc/npe_misspec.py` `witness_maps`, `witness_null_map`; the 6 % margin is this layout's |
 | `k_nn` | own reasoning (the panel has no source; emb_layout.js computeNbrs) |
 | card "Map" | the map panel's own definitions (see above); own reasoning for the plain text |
