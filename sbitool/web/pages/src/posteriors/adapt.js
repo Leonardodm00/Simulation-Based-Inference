@@ -26,7 +26,7 @@ var kitAdapt = (function () {
   // ---- the page's own data
   function model(man) { var p = man && man.parameters; if (!p) return null;
     return { name: man.name, placeholder: false, parameters: p.names.map(function (q, k) { return { id: 'par' + k, name: q, symbol: q, unit: p.bounds ? (p.units && p.units[k] !== '1' && p.units[k]) || '' : '0 to 1 scale', range: p.bounds ? p.bounds[k].slice() : [0, 1], log: false }; }) }; }
-  function gateOf(man) { var g = man && man.gate; return g ? { alpha: given(g.alpha), n_null: given(g.N_null === undefined ? g.n_null : g.N_null), n_rank: given(g.N_rank === undefined ? g.n_rank : g.N_rank), level: given(g.size_level === undefined ? g.level : g.size_level) } : null; }
+  function gateOf(man) { var g = man && man.gate; return g ? { alpha: g.alpha, n_null: given(g.n_null), n_rank: given(g.n_rank), level: given(g.level) } : null; }
 
   // ---- the records
   function places(a) { return a.subregion && a.window_idx && a.t_start_s ? plain(a.subregion).map(function (c, i) { return { w: c + '-' + a.window_idx[i], c: c, k: a.window_idx[i], t0: a.t_start_s[i] }; }) : null; }
@@ -43,8 +43,8 @@ var kitAdapt = (function () {
       made[key] = out; return out; }; }
   var MAKE = {
     windows: function (s, a) { var tr = rows(a.trace); return { span: s.span_s, clipped: s.span_clipped, win: places(a), x: rows(a.x), dt: 1 / s.fs_ifr_hz, tw: s.window_s, T: s.T_rec, nSub: s.n_sub, trace: tr, activity: activity(tr) }; },
-    draws: function (s, a) { var sd = plain(a.mix_sd); return { nPost: s.n_post, n: s.n, win: places(a), order: sd && sd.map(function (v, j) { return j; }).sort(function (i, j) { return sd[i] - sd[j] || i - j; }) }; },
-    gate: function (s, a, record, R) { var w = rowsOf(record, 'windows', R.windows);
+    draws: function (s, a, record) { var sd = plain(a.mix_sd); return { from: record.needs['posteriors:windows'], nPost: s.n_post, n: s.n, win: places(a), order: sd && sd.map(function (v, j) { return j; }).sort(function (i, j) { return sd[i] - sd[j] || i - j; }) }; },
+    gate: function (s, a, record, R) { var w = rowsOf(record, 'windows', R.windows), D = R.draws; if (!w && D && D.win && D.from === record.needs['posteriors:windows']) w = D.win;   // cut again since: the draws of the same windows still name them
       return { win: w && a.gate_T && a.gate_p && a.gate_flag ? w.map(function (q, i) { return Object.assign({}, q, { T: a.gate_T[i], p: a.gate_p[i], flag: !!a.gate_flag[i] }); }) : null, nullT: plain(a.T_null), tCrit: given(s.T_crit), size: s.size_lo === null || s.size_hi === null ? null : { lo: s.size_lo, hi: s.size_hi },
         nFlag: s.n_flagged, n: s.n, share: s.share_flagged, verdict: s.verdict, alpha: s.alpha, level: given(s.level) }; },
     summaries: function (s, a, record, R) { var w = rowsOf(record, 'draws', R.draws), q = q3rows(a, '');
