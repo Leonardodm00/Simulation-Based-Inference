@@ -126,6 +126,22 @@
     }
     return null;
   }
+  // text or a control scrolled under a sticky header (or foot) of ITS OWN scroller: the header stays where it is on purpose and the
+  // reader scrolls the text back into view, as with text scrolled past the scroller's edge, which is not reported either. Only when
+  // all of it holds: the cover is opaque (else the two are read over each other), it is stuck now, it is in the same scroller, and
+  // some scroll position of that scroller shows the text clear of it. A header that hides text at every position is still reported
+  // (the kit's editor, by the orchestrator's order, 2026-12-23: the Run panel's text under its header).
+  function underSticky(cover, el) {
+    for (var s = cover; s && s !== rootEl() && !s.contains(el); s = s.parentElement) {
+      if (cs(s).position !== 'sticky' || !opaque(s)) continue;
+      var c = s.parentElement; while (c && c !== rootEl() && !/auto|scroll/.test(cs(c).overflowY)) c = c.parentElement;
+      if (!c || c === rootEl() || !c.contains(el)) return false;
+      var b = c.getBoundingClientRect(), top = b.top + c.clientTop, bot = top + c.clientHeight, S = s.getBoundingClientRect(), E = el.getBoundingClientRect(), max = c.scrollHeight - c.clientHeight;
+      if (cs(s).top !== 'auto' && S.top - top < (bot - top) / 2) return c.scrollTop > 0 && E.top + c.scrollTop >= S.bottom - 1;
+      return cs(s).bottom !== 'auto' && c.scrollTop < max - 0.5 && E.bottom - (max - c.scrollTop) <= S.top + 1;
+    }
+    return false;
+  }
   function inView(x, y) { return x >= 0 && y >= 0 && x < innerWidth && y < innerHeight; }
 
   window.__dcTexts = function () {
@@ -138,6 +154,7 @@
     VIEW = docRect(); CS.clear(); OP.clear(); CC.clear(); AC.clear();
     var root = rootEl(), F = [], suppressed = { screen_reader_only: 0, occluded_overlaps: 0, ellipsis_clips: 0, offscreen_controls: 0, hidden_in_scroller: 0 };
     var items = textItems(), vis = items.filter(function (it) { return it.vis.length; });
+    function sticky() { suppressed.under_sticky = (suppressed.under_sticky || 0) + 1; }
     function add(kind, o) { o.kind = kind; o.severity = o.severity || SEVN[SEV[kind]]; F.push(o); }
 
     // (a) text boxes of different, unrelated elements that intersect by more than TOL in both directions
@@ -174,6 +191,7 @@
       painted.forEach(function (p) {
         if (related(it.el, p)) return;
         var ov = overlayOf(it.el, p) || overlayOf(p, it.el); if (ov) { suppressed.overlay_over_page = (suppressed.overlay_over_page || 0) + 1; return; }
+        if (underSticky(p, it.el) || underSticky(it.el, p)) { sticky(); return; }
         var pb = p.getBoundingClientRect(), pc = ancClip(p).rect, pv = pc && inter(pb, pc); if (!pv) return;
         it.vis.forEach(function (r) {
           var x = inter(r, pv); if (!x || x.right - x.left <= TOL || x.bottom - x.top <= TOL) return;
@@ -187,6 +205,7 @@
       var r0 = it.vis[0], cx = (r0.left + r0.right) / 2, cy = (r0.top + r0.bottom) / 2; if (!inView(cx, cy)) return;
       var hit = document.elementFromPoint(cx, cy);
       if (hit && !related(hit, it.el) && overlayOf(hit, it.el)) add('covered_by_overlay', { a: who(it.el, r0, it.text), b: who(hit, hit.getBoundingClientRect()), at: { x: r1(cx), y: r1(cy) }, note: 'text under an open popover, menu or dialog' });
+      else if (hit && !related(hit, it.el) && underSticky(hit, it.el)) sticky();
       else if (hit && !related(hit, it.el)) add('text_covered', { a: who(it.el, r0, it.text), b: who(hit, hit.getBoundingClientRect()), at: { x: r1(cx), y: r1(cy) }, severity: opaque(hit) ? 'high' : 'medium' });
     });
 
@@ -266,7 +285,7 @@
       var hit = document.elementFromPoint(cx, cy);
       if (!hit || related(hit, el)) return;
       var pe = cs(el).pointerEvents === 'none' ? ' (the control has pointer-events: none)' : '';
-      var overlay = overlayOf(hit, el);
+      var overlay = overlayOf(hit, el); if (!overlay && underSticky(hit, el)) { sticky(); return; }
       add(overlay ? 'covered_by_overlay' : 'covered', { a: who(el, b), b: who(hit, hit.getBoundingClientRect()), at: { x: r1(cx), y: r1(cy) }, note: 'scroll ' + Math.round(scrollX) + ',' + Math.round(scrollY) + pe });
     });
     window.scrollTo(sx, sy); CC.clear(); AC.clear(); VIEW = docRect();

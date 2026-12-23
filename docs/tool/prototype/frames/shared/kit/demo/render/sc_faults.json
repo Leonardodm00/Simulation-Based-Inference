@@ -1,0 +1,113 @@
+{
+ "frame": "/home/claude/work/frames_d232/kit/KitDemoNeeds.dc.html",
+ "sizes": [
+  "1440x900",
+  "1100x760"
+ ],
+ "steps": [
+  {
+   "name": "preset",
+   "click": "tour:preset-needs",
+   "wait": 300
+  },
+  {
+   "name": "option_off",
+   "click": "tour:params-hist",
+   "wait": 300,
+   "screenshot": true,
+   "audit": true,
+   "texts": true
+  },
+  {
+   "name": "close",
+   "key": "Escape"
+  },
+  {
+   "name": "problem_closed",
+   "eval": "(function(){var c=window.__dc.inst;c._setParam('smooth',0.2);c.setState({rp:true});return 1})()",
+   "wait": 300,
+   "screenshot": true,
+   "audit": true,
+   "texts": true
+  },
+  {
+   "name": "problem_open",
+   "eval": "(function(){document.querySelector('[data-tour^=\"prob-\"] button').click();return 1})()",
+   "wait": 300,
+   "screenshot": true,
+   "audit": true,
+   "texts": true
+  },
+  {
+   "name": "scrolled",
+   "eval": "(function(){document.getElementById('run-panel').scrollTop=130;return 1})()",
+   "wait": 200,
+   "screenshot": true,
+   "audit": true,
+   "texts": true
+  },
+  {
+   "name": "fails",
+   "eval": "(function(){var c=window.__dc.inst;c._setParam('smooth',1);c._setParam('bins',15);c.setState({rp:false});return 1})()",
+   "wait": 200
+  },
+  {
+   "name": "run",
+   "click": "tour:run-go",
+   "wait": 300
+  },
+  {
+   "name": "running_long_name",
+   "wait": 100,
+   "waitMax": 20,
+   "screenshot": true,
+   "audit": true,
+   "texts": true
+  },
+  {
+   "name": "failed",
+   "click": "tour:run-open",
+   "wait": 4000,
+   "check": {
+    "absent": [
+     "tour:run-cancel"
+    ]
+   },
+   "screenshot": true,
+   "audit": true,
+   "texts": true
+  },
+  {
+   "name": "close2",
+   "key": "Escape"
+  },
+  {
+   "name": "hpc",
+   "eval": "(function(){var c=window.__dc.inst;c._setParam('bins',30);c._setParam('bins',15);c.setState({route:'hpc',results:{},ranWith:{},runFail:{}});c._resLatest=null;c._ranLatest=null;c._loadResults();return 1})()",
+   "wait": 500
+  },
+  {
+   "name": "load_failed",
+   "wait": 300,
+   "screenshot": true,
+   "audit": true,
+   "texts": true
+  },
+  {
+   "name": "field_1d",
+   "eval": "(function(){var c=window.__dc.inst;c.setState({rp:false,route:'local'});c._setParam('bins',30);c._applyPreset('overview');c._runGo();return 1})()",
+   "wait": 5000,
+   "screenshot": true,
+   "audit": true,
+   "texts": true
+  },
+  {
+   "name": "field_1d_strip",
+   "eval": "(function(){var c=window.__dc.inst,m=Object.assign({},c._st().more);m.cloud=Object.assign({},m.cloud,{field:'diff'});c.setState({more:m,dims:{cloud:1}});return 1})()",
+   "wait": 500,
+   "screenshot": true,
+   "audit": true,
+   "texts": true
+  }
+ ]
+}
