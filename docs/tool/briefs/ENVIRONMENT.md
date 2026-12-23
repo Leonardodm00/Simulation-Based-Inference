@@ -21,7 +21,7 @@
    `ln -sfn /home/claude/sbix_parity /home/claude/sbix` (found by block 96's implementer; done 2026-12-23).
    An implementer's worktree: `cd /home/claude/tool && git worktree add -b wip/block-<n> /home/claude/wt-<n> sci/tool`.
 2. Python [run]: numpy, scipy, scikit-learn, flask, matplotlib, pillow, threadpoolctl are there; install
-   `pip install --break-system-packages sbi spikeinterface h5py` (it brings torch from PyPI; the PyTorch index is not reachable
+   `pip install --break-system-packages sbi spikeinterface h5py scikit-optimize` (it brings torch from PyPI; the PyTorch index is not reachable
    from this machine).
 3. The renderer [run]: `cp -r /home/claude/tool/docs/tool/prototype/render /home/claude/work/proto/render && cd /home/claude/work/proto/render && npm install`
    (Chrome is `/usr/bin/google-chrome`). `render.js` is the plain renderer, `render_exact.js` the one on ONE raster thread: use it for
@@ -34,6 +34,9 @@
    with `OMP_NUM_THREADS=2` (`emb_data.py`'s t-SNE differs with one thread) and `B=/home/claude/work/frames_d232`:
    - first `mkdir -p /home/claude/work/proto/bench && (cd bench && python3 bench_meta.py && mv bench_meta.json /home/claude/work/proto/bench/)`
      (the Processing data script reads it; it writes into the repository's folder: move it out);
+   - `cp bench/ref/bench_ref.json /home/claude/work/proto/bench/` (the Processing page's T98b reads it there). The file is KEPT IN THE
+     REPOSITORY because its script `bench/bench_ref.py` no longer runs on today's code (it builds a `Session` by hand); it was made
+     on 2026-12-23 by block 96's implementer from the `sbitool` of commit 782d8fd, the last that changed the script;
    - `(cd processing && python3 proc_data.py; python3 gen_proc.py $B/proc)`;
    - `(cd dynamics && node dyn_dump.js; python3 dyn_data.py $B/dyn/data; python3 gen_dyn.py $B/dyn)`;
    - `(cd posteriors && python3 post_data.py $B/post/data; python3 gen_post.py $B/post)`;
