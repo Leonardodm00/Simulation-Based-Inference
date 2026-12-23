@@ -370,6 +370,23 @@ def test_t100d_values():
         assert got["drawn"][p + "/class"]["status"][0] == "flag", (p, got["drawn"][p + "/class"]["status"])
     assert got["drawn"]["replicate/class"]["ok"] is False and got["data"]["model"]["parameters"][0]["range"] == [0, 1]
     assert got["data"]["model"]["parameters"][0]["unit"] == "0 to 1 scale"
+    assert got["runList"] == list(STEPS[1:-1]), got["runList"]
+    # 40 networks for 12 parameters, one window each: two steps are left out, each with the engine's reason
+    few, _f = TD._project("t100_few", TD._sim(TD.SEED + 9, n_nets=40))
+    _FAKES[few.folder] = _fake(few, True)
+    _run_all(few, skip=("info", "replicate"))
+    got = _adapted(few, say=False)
+    _same(got["values"], _wanted(few))
+    assert got["runList"] == [s for s in STEPS[1:] if s not in ("info", "replicate")], got["runList"]
+    for step in ("info", "replicate"):
+        try:
+            D.run(few, None, step)
+        except D.DiagnosticsRefused as exc:
+            q = exc.as_problem()
+            assert got["drawn"][step + "/class"]["status"] == ["needs", "%s: %s. %s" % (q["name"], q["line"], q["what"])], \
+                got["drawn"][step + "/class"]["status"]
+        else:
+            raise AssertionError("%s ran" % step)
     # T100f: the fixes take their problems away
     for key, v, name in ((D.K_SBC_BINS, 40, "Few observations per bin"), (D.K_LOCAL_K, 100, "A wide neighbourhood")):
         T.set_value(prj, key, v)

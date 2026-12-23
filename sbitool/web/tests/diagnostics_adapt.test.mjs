@@ -58,6 +58,10 @@ await check('T100c, T100d the page opens on the records; every step in the layou
   out.rows = c._L().railPages[0].rows(c._S()); out.cardRows = plain(c._L().cards[0].rows(c._S()).filter(function (r) { return r.text; }));
   return STEPS.filter(function (s) { return out.values[s]; }).length + ' records, ' + refs + ' arrays by reference';
 });
+await check('T100d what Run would do when only the held-out set is there', async function () {
+  out.runList = page(await open(['heldout']))._runList();
+  return out.runList.length + ' steps';
+});
 await check('T100e every panel before anything and after each step: no throw', async function () {
   let n = 0;
   for (let k = 0; k <= STEPS.length; k++) { const c = page(await open(STEPS.slice(0, k))); c.setState({ layer: 'author' });
