@@ -78,7 +78,7 @@ walk = {'frame': FRAME, 'sizes': ['1440x900'], 'steps': [
     S('running', eval=FREEZE, wait=600), {'eval': THAW},
     S('runpanel-local', click='tour:run-open'), {'key': 'Escape'},
     {'click': 'tour:route-hpc'}, S('runpanel-hpc', click='tour:run-open'), {'key': 'Escape'}, {'click': 'tour:route-local'},
-    S('problems', eval="(function(){var c=%s;c._setParam('span_start',29.5);c.setState({rp:true,probOpen:'span-empty'});return 1})()" % I), {'key': 'Escape'},
+    S('problems', eval="(function(){var c=%s;c._setParam('span_start',29.5);c.setState({rp:true,probOpen:'Span too short:dynamics.span.start_s'});return 1})()" % I), {'key': 'Escape'},
     {'eval': "%s._setParam('span_start',0)" % I},
     S('stale', eval="%s._setParam('smooth_s',0.2)" % I),
     S('config', click='tour:rail-config'), {'click': 'tour:sheet-close'},
@@ -94,6 +94,12 @@ walk = {'frame': FRAME, 'sizes': ['1440x900'], 'steps': [
     {'eval': "(function(){var c=%s;c.setState({pal:null});c.kitSelect([],'set');c._applyPreset('overview');return 1})()" % I},
     S('culture03', eval="(function(){var c=%s;c.setState({pal:null});c.renderVals().subjSet({target:{value:'culture_03'}});return 1})()" % I),
     S('culture03-ran', click='tour:run-go', waitMax=30000),
+    # commit B (block 99): another share of electrodes in a burst; a PCA the engine refuses (electrode 0 is silent)
+    {'eval': "(function(){var c=%s;c.renderVals().subjSet({target:{value:'culture_01'}});c._setParam('burst_min_fraction',0.2);return 1})()" % I},
+    S('burst-share-params', click='tour:params-path'), {'key': 'Escape'},
+    S('burst-share-ran', click='tour:run-go', waitMax=30000),
+    {'eval': "(function(){var c=%s;c._setParam('burst_min_fraction',0.05);c._setParam('electrodes',[0,104]);c._setParam('n_keep',1);return 1})()" % I},
+    S('pca-refused', click='tour:run-go', waitMax=30000),
     {'name': 'cberr', 'eval': "(function(){var c=%s;return {cbErr:(c._cbErr||[]).slice(0,5)}})()" % I},
 ]}
 json.dump(walk, open(HERE + 'sc_walk.json', 'w'), indent=1)

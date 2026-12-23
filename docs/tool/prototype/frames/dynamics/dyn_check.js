@@ -5,6 +5,7 @@
 //   C. a third, independent computation written here from the raw trains (histogram by binary search on the edges,
 //      the Gaussian kernel by its definition, the covariance, eigenpairs by power iteration with deflation) against
 //      the same reference;
+//      and the recording's bursts of the first step against numpy, four shares, both recordings, exactly;
 //   D. V13's panels, view, playback, decay, loadings, components, problems, flag, keys, texts;
 //   E. drawing apart from data: the layout without its marked blocks makes no value, and a missing one empties the panel.
 // Tolerances: frame vs numpy 1e-8 relative (rates, eigenvalues, fractions) and 1e-7 absolute on unit-norm loadings;
@@ -13,8 +14,7 @@
 // compared). Sign of each component: its loading of largest absolute value positive (the frame's and dyn_data.py's).
 const K = require(__dirname + '/../shared/kit/kit_check.js');
 const fs = require('fs'), path = require('path');
-const OUT = '/home/claude/work/frames_d232/dyn';
-const FRAME = process.argv[2] || OUT + '/Dynamics.dc.html';
+const FRAME = process.argv[2] || '/home/claude/work/frames_d232/dyn/Dynamics.dc.html', OUT = path.dirname(path.resolve(FRAME));   // its data are beside it, in data/
 const F = K.load(FRAME);
 K.all(F);
 const need = F.need;
@@ -67,6 +67,14 @@ REF.cases.forEach((rc, ci) => {
   need(P.V.every(v => Math.abs(v.reduce((a, w) => a + w * w, 0) - 1) < 1e-9), tag + ': unit loadings');
 });
 
+// the recording's bursts, which the first step makes with the share of the active electrodes
+REF.bursts.forEach(q => { const V = runCase({ burst_min_fraction: q.share }, null, q.rec)._results().rates, tag = 'B bursts (' + q.rec + ', ' + 100 * q.share + ' %)';
+  need(JSON.stringify(V.bursts) === JSON.stringify(q.list) && V.need === q.need && V.minFraction === q.share, tag + ': ' + V.bursts.length + ' bursts, at least ' + V.need + ' electrodes (numpy ' + q.list.length + ', ' + q.need + ')'); });
+// fewer than two electrodes with activity, or fewer than the components asked for: refused by the engine, no value here
+{ const c = runCase({}), E = c._results().rates, run = (n, more) => { const L = c._L(), R = Object.assign({}, E, { X: E.X.slice(0, n), ids: E.ids.slice(0, n), E: n }); return L.steps[1].compute(Object.assign({}, c._params(), more || {}), null, { rates: R }); };
+  [0, 1].forEach(n => { const v = run(n); need(Object.keys(v).join() === 'refused' && /at least two electrodes/.test(v.refused), 'B: ' + n + ' electrodes: no PCA'); });
+  need(/at most 2 components; 3 are asked for/.test(run(2).refused) && run(2, { n_keep: 2 }).Y.length === E.K, 'B: more components than electrodes: refused; as many: computed'); }
+
 // ---------------------------------------------------------------- C. an independent computation from the raw trains
 function indep(cfg, D) {
   const dt = cfg.bin_s, t0 = cfg.span_start, Kb = Math.floor(((cfg.span_to_end ? D.T : Math.min(cfg.span_end, D.T)) - t0) / dt + 1e-9), edges = []; for (let k = 0; k <= Kb; k++) edges.push(t0 + k * dt);
@@ -111,13 +119,17 @@ REF.cases.forEach((rc, ci) => {
   need(['path', 'play', 'activity', 'decay', 'loadings', 'comps'].every(x => ids.indexOf(x) >= 0), 'D: the panels (a) path, (b) playback and activity, (c) eigenvalues, (d) loadings, (e) components in time');
   need(Lay.steps.map(s => s.id).join() === 'rates,pca' && Lay.steps[1].needs.join() === 'rates', 'D: run steps rates, then PCA (which needs the rates)');
   need(Lay.params.every(q => /^dynamics\./.test(q.key)), 'D: every key under dynamics');
-  ['bin_s', 'smooth_s', 'standardise', 'span_start', 'span_to_end', 'span_end', 'electrodes', 'n_keep', 'frac'].forEach(k => need(Lay.params.some(q => q.id === k), 'D: parameter ' + k));
+  ['bin_s', 'smooth_s', 'standardise', 'span_start', 'span_to_end', 'span_end', 'electrodes', 'burst_min_fraction', 'n_keep', 'frac'].forEach(k => need(Lay.params.some(q => q.id === k), 'D: parameter ' + k));
   need(!Lay.topbar.links && !(Lay.topbar.items || []).length, 'U6: no links or recording / model items of the layout in the top bar (the kit\'s Layouts menu)');
   need(Lay.topbar.subject.options.every(o => o.batch === 'DIV21'), 'U4: the recordings from the illustrative project, batch DIV21');
   need((Lay.railPages || []).length === 1 && Lay.railPages[0].kind === 'data' && !Lay.railPages[0].title, 'U5: the rail page by its kind');
   need(Lay.topbar.subject && Lay.topbar.subject.options.map(o => o.id).join() === 'culture_01,culture_03', 'D: the recording chooser holds Processing\'s two recordings');
   { const c3b = runCase({}, null, 'culture_03'); need(c3b._S().subject === 'culture_03' && Math.abs(c3b._time().T - DATA.recs.culture_03.T) < 1e-9 && c3b._results().rates.ids.length === REF.cases.filter(q => q.rec === 'culture_03')[0].E, 'D: culture_03 computed on its own trains (T ' + c3b._time().T.toFixed(2) + ' s)');
     need(c3b._L().time.marks(c3b._S()).filter(m => m.kind === 'burst').length === DATA.recs.culture_03.bursts.length, 'D: the marks follow the subject'); }
+  { const c0 = F.mk({}); F.render(c0); const kinds = () => c0._L().time.marks(c0._S()).map(m => m.kind), leg = () => c0._legendOf('activity').map(g => g.name), row = () => c0._L().railPages[0].rows(c0._S()).filter(r => r.k === 'bursts')[0].v;
+    need(kinds().every(k => k === 'window') && leg().indexOf('bursts') < 0 && /after the step Smoothed rates/.test(row()), 'U3: no bursts before the first step has run'); c0._runGo(); c0._flush(); need(kinds().filter(k => k === 'burst').length === D.bursts.length && leg().indexOf('bursts') >= 0 && /^9 \(at least 6/.test(row()), 'U3: they come with it: ' + row());
+    c0._setParam('burst_min_fraction', 0.2); need(c0._stale('rates') && c0._stale('pca'), 'U3: another share makes both steps stale'); need(c0._L().model === null && !('model' in c0._L().topbar), 'K-h: a layout without a model');
+    }
   need(F.markup.indexOf('href="Main.dc.html"') >= 0, 'D: "Viewer" in the top bar');
   // (a) the path: GD10 view in 1D 2D 3D, coloured by time, bursts' stretches, points linked with the marks, a marker
   const sp = c._viewSpec('path'), P = c._results().pca, R = c._results().rates;
@@ -152,10 +164,12 @@ REF.cases.forEach((rc, ci) => {
   // (e) the components against time
   need(c._axRec.comps.axes[0].y.name === 'score y_{k}' && c._axRec.comps.axes[0].y.unit === 'Hz', 'D(e): y_k(t) in Hz');
   // problems and their fixes
-  c._setParam('span_start', 29.5); let pr = c._problems().filter(q => q.id === 'span-empty')[0]; need(pr && pr.severity === 'refuse' && c.renderVals().runDis, 'D: a span shorter than 1 s refuses the run');
-  c.renderVals().rpProbs.filter(q => q.tour === 'prob-span-empty')[0].fixes[0].apply(); need(c._params().span_start === 0 && !c._problems().some(q => q.id === 'span-empty'), 'D: its fix applies');
-  c._setParam('electrodes', D.subregions[1].members.slice()); c._setParam('n_keep', 10); need(c._problems().some(q => q.id === 'too-few-electrodes' && q.severity === 'refuse'), 'D: more components than electrodes refuses');
-  c._setParam('smooth_s', 0.01); c._setParam('bin_s', 0.05); need(c._problems().some(q => q.id === 'smooth-below-bin' && q.severity === 'advice'), 'D: smoothing narrower than a bin is advice');
+  c._setParam('span_start', 29.5); let pr = c._problems().filter(q => q.id === 'Span too short:dynamics.span.start_s')[0]; need(pr && pr.severity === 'refuse' && c.renderVals().runDis, 'D: a span shorter than 1 s refuses the run');
+  c.renderVals().rpProbs.filter(q => q.tour === 'prob-Span too short:dynamics.span.start_s')[0].fixes[0].apply(); need(c._params().span_start === 0 && !c._problems().some(q => /^Span too short/.test(q.id)), 'D: its fix applies');
+  { const line = o => { Object.keys(o).forEach(k => c._setParam(k, o[k])); const q = c._problems().filter(x => /^Span too short/.test(x.id))[0]; return q && q.line; };
+    need(line({ span_to_end: false, span_start: 12, span_end: 8 }) === 'the span ends before it starts', 'P99-1: an end before the start'); need(line({ span_end: 12 }) === '0.0 s of the recording', 'P99-1: an end at the start'); need(line({ span_start: 40, span_end: 50 }) === 'it lies after the recording\'s end (30.0 s)', 'P99-1: a start after the end'); line({ span_to_end: true, span_start: 0, span_end: 20 }); }
+  c._setParam('electrodes', D.subregions[1].members.slice()); c._setParam('n_keep', 10); need(c._problems().some(q => q.id === 'More components than electrodes:dynamics.pca.n_components' && q.severity === 'refuse'), 'D: more components than electrodes refuses');
+  c._setParam('smooth_s', 0.01); c._setParam('bin_s', 0.05); need(c._problems().some(q => q.id === 'Smoothing narrower than a bin:dynamics.rates.smoothing_s' && q.severity === 'advice'), 'D: smoothing narrower than a bin is advice');
   const c3 = runCase({ frac: 0.5 }); need(c3._status('path').kind !== 'flag', 'D: never flagged for the fraction');
   // texts: every panel's information, the source tags, Cunningham and Yu abstract-only
   Lay.panels.forEach(p => { need(p.info.read.length >= 3 && p.info.read.some(t => /cannot tell/.test(t)), 'D: ' + p.id + ' says what the picture cannot tell'); need(p.info.sources.every(s => ['kb', 'abstract', 'docs', 'own'].indexOf(s.tag) >= 0), 'D: ' + p.id + ' sources tagged'); });
@@ -187,6 +201,8 @@ REF.cases.forEach((rc, ci) => {
       cv._camLive = {}; cv._camLive[a] = V.wheel(V.drag(V.drag(cv._cam(a), 'pan', 30, -12), d === 3 ? 'orbit' : 'pan', 25, 9), 80, 60, -300, { w: 500, h: 400 }); cv._commitCam(a); F.render(cv);
       need(JSON.stringify(cv._cam(a)) !== JSON.stringify(V.defCam(d, [0, 1, 2])) && JSON.stringify(cv._cam(b)) === before && JSON.stringify((cv._proj[b] || {}).proj) === projB, 'D-243: ' + d + 'D: moving ' + a + ' leaves ' + b + ' as it was'); cv._resetCam(a); }); }); }
   { const L2 = F.mk({})._L(); need(L2.params.filter(q => q.kind === 'int' || q.kind === 'float').every(q => Array.isArray(q.range) && q.range.length === 2), 'D-243 2: every numeric parameter has a range'); }
+  // fewer components kept than the picture has axes: said in the picture, and drawn in the dimension that they allow
+  { const c1 = runCase({ n_keep: 2 }); c1.setState({ dims: { path: 3 } }); F.render(c1); need(/component 3 and the PCA kept 2/.test(c1._status('path').reason) && c1._axRec.path.empty, 'three axes for two components: ' + c1._status('path').reason); c1.setState({ dims: { path: 2 } }); F.render(c1); need(!c1._none('path') && !c1._axRec.path.empty, 'and drawn in 2D'); }
   // the tours: every target rendered (after a run, in the arrangement the tour sets), every action and expectation defined
   { const TJ = JSON.parse(fs.readFileSync(path.join(__dirname, 'dynamics.tours.json'), 'utf8')), L0 = c._L();
     const seen = new Set(); ['overview', 'playback'].forEach(pr => { const ct = runCase({}, { preset: pr }); F.render(ct).rendered.forEach(x => seen.add(x)); });
@@ -203,19 +219,21 @@ REF.cases.forEach((rc, ci) => {
 {
   const SRC = fs.readFileSync(path.join(__dirname, 'dyn_layout.js'), 'utf8'), CUT = /^[ \t]*\/\/ @illustrative\b[\s\S]*?^[ \t]*\/\/ @end\b[^\n]*\n/gm, REST = SRC.replace(CUT, '');   // build_pages.py's _CUT
   need((SRC.match(CUT) || []).length === 3 && !/@illustrative|\/\/ @end/.test(REST), 'E: the marked blocks are whole');
-  ['dynCore', 'jacobi', 'gaussian', 'compute', 'planted\\[', 'planted\\.', 'seed', 'synchronous bursts\\.\''].forEach(w => need(!new RegExp(w).test(REST.replace(/^.*(estimator|code): .*$/gm, '').replace(/^\s*\/\/.*$/gm, '')), 'E: outside the marked blocks no "' + w + '"'));
-  need([...REST.replace(/^\s*\/\/.*$/gm, '').matchAll(/kit\.data\.(\w+)/g)].every(m => ['rec', 'order', 'subject_options', 'model'].indexOf(m[1]) >= 0), 'E: of kit.data only the documented fields are read');
+  ['dynCore', 'jacobi', 'gaussian', 'compute', 'planted\\[', 'planted\\.', 'seed', 'networkBursts', 'Jacobi', 'dyn_data', 'synchronous bursts\\.\''].forEach(w => need(!new RegExp(w).test(REST.replace(/^\s*\/\/.*$/gm, '')), 'E: outside the marked blocks no "' + w + '"'));
+  need([...REST.replace(/^\s*\/\/.*$/gm, '').matchAll(/kit\.data\.(\w+)/g)].every(m => ['rec', 'order', 'subject_options'].indexOf(m[1]) >= 0), 'E: of kit.data only the documented fields are read');
   // a canvas that writes down everything asked of it
   const recorder = () => { const log = [], t = { kitAxes: [] }; const ctx = new Proxy(t, { get(o, k) { if (k in o) return o[k]; if (k === 'measureText') return s => ({ width: 6 * String(s).length }); if (k === 'createLinearGradient') return () => ({ addColorStop() {} });
     return (...a) => { log.push(k + '(' + a.join(',') + ')'); }; }, set(o, k, v) { o[k] = v; log.push(k + '=' + v); return true; } }); return { ctx, log }; };
   const BAD = /NaN|undefined|null|Infinity/, words = log => log.map(q => (/^fillText\((.*),[^,]*,[^,]*\)$/.exec(q) || [])[1] || '').join(' ').trim();
   // what panel p shows in the state S: everything drawn, its hits, legend, status and result sentence
-  function shown(c, p, S) { const r = recorder(), D = c._lib().D; let hits = [], drawn = true;
+  // (the kit asks `pending` first, and then nothing of the panel's own: its reason stands in the picture)
+  function shown(c, p, S) { const pd = p.pending(S); if (pd) return { none: pd.none, link: pd.link, drawn: false, hits: 0, all: JSON.stringify(pd), pic: '', res: [], legend: [], words: pd.none };
+    const r = recorder(), D = c._lib().D; let hits = [], drawn = true;
     if (p.view) { const sp = p.view(S); drawn = !!sp; if (sp) { sp.sel = S.sel; sp.hov = null; sp.play = S.play; sp.win = [S.time.a, S.time.b]; const V = c._lib().V.draw(r.ctx, { w: 500, h: 400 }, sp, c._cam(p.id), S); hits = V.proj; } }
     else hits = p.draw(r.ctx, { x: 0, y: 0, w: 500, h: 400 }, S, D);
-    const st = p.status(S), lg = p.legend(S).map(g => g.name), res = [].concat(p.info.result(S) || []);
+    const st = p.status ? p.status(S) : null, lg = p.legend(S).map(g => g.name), res = [].concat(p.info.result(S) || []);
     return { drawn, hits: hits.length, legend: lg, st, res, words: words(r.log), pic: r.log.join('\n') + JSON.stringify([hits, lg, st]), all: r.log.join('\n') + JSON.stringify([hits, lg, st, res]) }; }
-  const empty = q => !q.hits && !q.legend.length && !q.res.length && !!q.st && q.st.kind === 'needs' && /^Nothing to show: /.test(q.st.reason) && !/\d/.test(q.words.replace(/ \(\w+\)\.$/, '')) && !BAD.test(q.all.replace(/"st":null|\[\],null/g, ''));
+  const empty = q => typeof q.none === 'string' && q.none.length > 20 && !/\d/.test(q.none.replace(/ \(\w+\)\.$/, '')) && !BAD.test(q.none);
   const swap = (S, step, k, v) => { const R = Object.assign({}, S.results); R[step] = Object.assign({}, R[step]); R[step][k] = v; return Object.assign({}, S, { results: R }); };
 
   // 1. the layout as the application has it, without a host and without a recording: it cannot make a value
@@ -224,11 +242,12 @@ REF.cases.forEach((rc, ci) => {
   fs.writeFileSync(page, (html.slice(0, at) + body.replace(CUT, '') + html.slice(at + body.length)).replace(/^var KIT_DATA = .*;$/m, () => 'var KIT_DATA = ' + bare + ';'));
   const F2 = K.load(page); fs.rmSync(path.dirname(page), { recursive: true });
   ['guided', 'standard', 'expert', 'author'].forEach(layer => ['overview', 'playback', 'playall'].forEach(preset => { const c = F2.mk({ layer, preset }); F2.render(c); const S0 = c._S('activity'), act = shown(c, c._P('activity'), S0);
-    need(empty(act) && /Run Detection/.test(act.words), 'E: ' + layer + ', ' + preset + ': before Processing the activity is empty, with its reason'); need(!c._problems().some(q => /electrodes|span/.test(q.id)), 'E: nothing is said of electrodes or a span that are not known');
+    need(empty(act) && /run Detection/.test(act.none) && act.link.href === 'Processing.dc.html', 'E: ' + layer + ', ' + preset + ': before Processing the activity is empty, with its reason'); need(!c._problems().some(q => /lectrodes|Span/.test(q.id)), 'E: nothing is said of electrodes or a span that are not known');
     const rows = c._L().railPages[0].rows(c._S()); need(rows.length === 2 && !/\d/.test(rows[1].v), 'E: the Data page says that nothing is here'); need(!/\d/.test(c._L().probe.count(c._S())), 'E: the picker counts nothing');
     need(c._L().time.marks(c._S()).length === 0 && c._L().time.activity(c._S()) === null, 'E: the navigator has no marks and no activity');
+    c._L().panels.forEach(p => { c.setState({ zoom: p.id }); F2.render(c); need(c._status(p.id).kind === 'notrun' && /run Detection/.test(c._status(p.id).reason) && (c._axRec[p.id] || {}).empty, 'E: ' + p.id + ' says in its picture and its status to run Detection first'); }); c.setState({ zoom: null });
     c._compute('rates', 'local'); c._compute('pca', 'local'); F2.render(c); need(c._results().rates === true, 'E: a step without its computation gives no value');
-    c._L().panels.forEach(p => { const q = shown(c, p, c._S(p.id)); need(empty(q) && (p.view ? !q.drawn : q.words.length > 0), 'E: ' + layer + ', ' + preset + ': ' + p.id + ' is empty, with its reason: ' + JSON.stringify([q.st, q.words])); });
+    c._L().panels.forEach(p => { const q = shown(c, p, c._S(p.id)); need(empty(q), 'E: ' + layer + ', ' + preset + ': ' + p.id + ' is empty, with its reason: ' + JSON.stringify(q.none)); });
     need(!(c._cbErr || []).length, 'E: no drawing threw: ' + (c._cbErr || [])[0]); }));
   need(F2.fails === 0, 'E: the cut page renders: ' + F2.failed[0]);
 
@@ -246,12 +265,17 @@ REF.cases.forEach((rc, ci) => {
     [c._L().probe.electrodes, c._L().probe.regions, c._L().probe.status, c._L().time.marks, c._L().probe.count, c._L().railPages[0].rows].forEach(fn => { let t = ''; try { t = JSON.stringify(fn(c._S())); } catch (e) { t = 'undefined ' + e.message; } need(!/NaN|undefined|"v":null|"v":"?0\b/.test(t), 'E: without the recording\'s ' + k + ': ' + t.slice(0, 120)); });
     KD.rec.culture_01 = R0; }));
   // 3. no electrode with activity: the engine's population rate is then NaN
-  { const v = views.filter(q => q.p.id === 'activity')[1], q = shown(c, v.p, swap(swap(swap(v.S, 'rates', 'pop', new Float64Array(5).fill(NaN)), 'rates', 'E', 0), 'rates', 'ids', [])); need(empty(q) && /no chosen electrode/.test(q.st.reason), 'E: no electrode with activity: empty, not 0 Hz'); }
+  { const v = views.filter(q => q.p.id === 'activity')[1], q = shown(c, v.p, swap(swap(swap(v.S, 'rates', 'pop', new Float64Array(5).fill(NaN)), 'rates', 'E', 0), 'rates', 'ids', [])); need(empty(q) && /^No chosen electrode/.test(q.none), 'E: no electrode with activity: empty, not 0 Hz'); }
+  need(/at least two/.test(shown(c, c._P('decay'), Object.assign({}, c._S('decay'), { results: { rates: c._results().rates, pca: { refused: 'PCA needs at least two' } } })).none), 'E: what the PCA refused is said in the picture');
+  views.forEach(v => { const q = shown(c, v.p, swap(v.S, 'rates', 'digest', 'another')), two = ['path', 'play', 'loadings', 'comps'].indexOf(v.p.id) >= 0; need(two ? empty(q) && /earlier rates/.test(q.none) : q.all === v.full.all, 'E: ' + v.p.id + ' with a PCA of earlier rates'); });
+  // a probe that is not square, and one whose pitch is not known
+  { const v = views.filter(q => q.p.id === 'loadings')[0], put = o => { KD.rec.culture_01 = Object.assign({}, R0, o); const q = shown(c, v.p, v.S), r = recorder(); v.p.draw(r.ctx, { x: 0, y: 0, w: 500, h: 400 }, v.S, c._lib().D); KD.rec.culture_01 = R0; return { q, ax: r.ctx.kitAxes }; };
+    const a = put({ pitch_um: null }), b = put({ rows: 20 }), n = put({ place: null }); need(a.q.hits === R0.ids.length && a.ax[0].x.name === 'column' && a.ax[0].y.name === 'row' && !/m$/.test(a.ax[0].x.unit || '') && !BAD.test(a.q.all.replace(/null/g, '')), 'E: no pitch: rows and columns by number'); need(b.q.hits === R0.ids.length && b.q.all !== v.full.all, 'E: 20 rows of 12'); need(empty(n.q = shown(c, v.p, (KD.rec.culture_01 = Object.assign({}, R0, { place: null }), v.S))) && /no regular grid/.test(n.q.none), 'E: no grid: no picture of the probe'); KD.rec.culture_01 = R0; }
   // 4. a recording without bursts is drawn
   views.forEach(({ p, S }) => { let S2 = S; [['rates', 'bursts', []], ['pca', 'cent', []], ['pca', 'inBurst', null], ['pca', 'nIn', 0]].forEach(q => { S2 = swap(S2, q[0], q[1], q[2]); }); const q = shown(c, p, S2); need(q.drawn && q.hits >= (p.view ? 0 : 1) && q.res.length > 0 && !BAD.test(q.all.replace(/null/g, '')), 'E: ' + p.id + ' of a recording without bursts'); });
   // 5. the server's arrays are typed: the same picture, to the last call
   { const f = a => Float64Array.from(a), V = c._results(), T = { rates: Object.assign({}, V.rates, { ids: Int32Array.from(V.rates.ids) }), pca: Object.assign({}, V.pca, { Y: V.pca.Y.map(f), V: V.pca.V.map(f), lam: f(V.pca.lam), F: f(V.pca.F), held: f(V.pca.held), cent: V.pca.cent.map(q => Object.assign({}, q, { c: f(q.c) })) }) };
-    T.rates.digest = 'typed'; T.pca.digest = 'typed'; const R1 = Object.assign({}, R0, { trains: {} }); Object.keys(R0.trains).forEach(e => { R1.trains[e] = f(R0.trains[e]); }); KD.rec.culture_01 = R1;
+    T.rates.digest = 'typed'; T.pca.digest = 'typed'; T.pca.from = 'typed'; const R1 = Object.assign({}, R0, { trains: {} }); Object.keys(R0.trains).forEach(e => { R1.trains[e] = f(R0.trains[e]); }); KD.rec.culture_01 = R1;
     views.forEach(({ p, S, full }) => need(shown(c, p, Object.assign({}, S, { results: T })).all === full.all, 'E: ' + p.id + ' from typed arrays is the same')); KD.rec.culture_01 = R0; }
 }
 process.exit(K.report(F));
