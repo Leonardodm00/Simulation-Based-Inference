@@ -21,6 +21,14 @@ const settled = function (want, what) { return d.settled(want, what, SUBJ); };
 async function hold(n) { const end = Date.now() + 20000; while (!existsSync(join(cfg.hold, 'inside-' + n))) { if (Date.now() > end) throw new Error('detection ' + n + ' did not start'); await sleep(20); } }
 function go(n) { writeFileSync(join(cfg.hold, 'go-' + n), 'go\n'); }
 
+// how a run is shown: the kit's own way, whoever started it
+const shown = function () { return ev(function (T) { const q = function (t) { return document.querySelector('[data-tour="' + t + '"]'); }, h = __app.shell.host(), t = q('run-stepper'), n = q('notice'), S = h.kit.state();
+  return { cancel: !!q('run-cancel'), runDisabled: q('run-go').disabled, stepper: t && t.textContent.trim(), det: q('stp-det') && q('stp-det').className, notice: n && n.textContent, problems: h.L.problems(S).map(function (p) { return [p.name, p.line, p.severity]; }),
+    other: h.other && { of: h.other.of, elapsed: h.other.run && h.other.run.elapsed }, dots: Array.from(document.querySelectorAll('[data-tour="status-stepper"] i')).map(function (i) { return i.className; }), status: q('status-run').textContent.trim(), mine: h._mine.size }; }); };
+const line = function () { return until(function (s) { const e = document.querySelector(s); return e && e.textContent.trim(); }, 'the line after Cancel', 8000, T('cancel-line')); };
+const gone = function (t, what) { return until(function (s) { return !document.querySelector(s); }, what, 15000, T(t)); };
+const own = function (id) { return ev(function (i) { const r = document.getElementById('kt-par-' + i), b = document.querySelector('[data-tour="par-default-' + i + '"]'), e = r.querySelector('.kt-perr'), d = r.querySelector('.kt-dot'); return { button: !!b, dot: d && d.className, title: d && d.title, hidden: d && getComputedStyle(d).visibility, value: r.querySelector('.kt-num').value, err: e && e.textContent.trim() }; }, id); };
+
 async function run() {
   const S = obs.steps;
   // ---- no project: the front page; a layout's address leads there
@@ -34,7 +42,7 @@ async function run() {
   await click(T('fr-browse'));
   await until(function () { return !!document.querySelector('.fd-item, .fd-none'); }, 'the folder dialog');
   await typeIn('.fd .fd-path', cfg.top);
-  await until(function (t) { return document.querySelector('.fd-line').textContent === '' && document.querySelectorAll('.fd-item').length > 0 && document.querySelector('.fd .fd-path').value === t; }, 'the folder', 8000, cfg.top);
+  await until(function (t) { return document.querySelector('.fd-line').textContent === '' && document.querySelector('.fd-none') && document.querySelector('.fd .fd-path').value === t; }, 'the folder', 8000, cfg.top);
   await shot('folders');
   await click('[data-fd="choose"]');
   await until(function (t) { return document.querySelector('.fr-form [aria-label="In the folder"]').value === t; }, 'the chosen folder', 8000, cfg.top);
@@ -75,6 +83,24 @@ async function run() {
   await until(function () { const r = document.getElementById('kt-par-burst_max_begin_isi_s'); return !!(r && r.querySelector('.kt-perr')); }, 'the refusal in its row');
   S.refused = await row('burst_max_begin_isi_s');
   S.stored = await ev(function () { return __app.shell.api.call('config', 'stored', {}); });
+  // the routes' lines; the user's own values and the way back: a default that does not fit beside another own value is refused
+  S.routes = await ev(function () { return Array.from(document.querySelectorAll('p.kt-note')).filter(function (p) { return p.querySelector('b'); }).map(function (p) { return p.textContent.trim(); }); });
+  const A = 'burst_max_begin_isi_s', B = 'burst_max_end_isi_s', held = function (id, want) { return until(function (k, w) { const s = __app.shell.host().stored; return (k in s ? s[k] : null) === w; }, id + ' ' + want, 8000, 'processing.bursts.' + id.slice(6), want); };
+  S.own = { before: await own(B) };
+  await typeIn('#kt-par-' + B + ' .kt-num', 0.6); await held(B, 0.6);
+  await typeIn('#kt-par-' + A + ' .kt-num', 0.5); await held(A, 0.5);
+  S.own.set = await own(B);
+  await click(T('par-default-' + B));
+  await until(function (i) { const r = document.getElementById('kt-par-' + i); return !!r.querySelector('.kt-perr') && r.querySelector('.kt-num').value === '0.6'; }, 'the refused reset in its row', 8000, B);
+  S.own.refused = await own(B);
+  await shot('own');
+  await click(T('par-default-' + A)); await held(A, null);
+  await click(T('par-default-' + B)); await held(B, null);
+  await typeIn('#kt-par-' + B + ' .kt-num', 0.31); await held(B, 0.31); await typeIn('#kt-par-' + B + ' .kt-num', 0.3); await held(B, 0.3);      // the user's own, equal to the default
+  S.own.equal = await own(B);
+  await click(T('par-default-' + B)); await held(B, null);
+  await gone('par-default-' + B, 'the reset gone with the own value');
+  S.own.after = await own(B);
   await shot('refused');
   await typeIn('#kt-par-detect_threshold .kt-num', 5);
   await until(function () { return __app.shell.host().stored['processing.extraction.detection.detect_threshold'] === 5; }, 'the threshold back');
@@ -94,12 +120,12 @@ async function run() {
   await page.reload({ waitUntil: 'load' });
   await ready();
   await settled({ filt: 'done', ref: 'done' }, 'the states after the reload');
-  await until(function (s) { return !!document.querySelector(s); }, 'the notice', 8000, T('notice'));
-  S.reloaded = { states: await states(), notice: await text(T('notice')), runDisabled: await ev(function (s) { return document.querySelector(s).disabled; }, T('run-go')), problems: await ev(function () { return __app.shell.host().L.problems(__app.shell.host().kit.state()).map(function (q) { return [q.name, q.line, q.severity]; }); }) };
+  await until(function (s) { return !!document.querySelector(s); }, 'the run shown again', 8000, T('run-cancel'));
+  S.reloaded = Object.assign({ states: await states() }, await shown());
   await shot('reloaded');
   go(1);
   await settled({ det: 'done' }, 'the detection found again');
-  await until(function (s) { return !document.querySelector(s); }, 'the notice gone', 8000, T('notice'));
+  await quiet();
   await until(function () { const k = __app.shell.host().kit.state(); return !!k.results.det; }, 'the detection\'s result');
   S.found = await states();
   // ---- the engine's own refusal as the kit's Problem
@@ -125,14 +151,20 @@ async function run() {
     return { traces: R.win.traces.map(hex), rate: R.rates.per, bursts: R.bursts.per, edges: Array.from(R.hist.per.rate.edges), waiting: Object.keys(h.records[s]).map(function (k) { return [k, Object.keys(h.records[s][k].waiting)]; }), cached: h.store.cache.bytes };
   }, SUBJ);
   // what depends on the page's state, and another layout's way to a record (96b): asked again for the new span
-  await d.live('voltage', { t1: 4, stage: 'filtered' });
+  await d.live('view', { t1: 4, stage: 'filtered' });
   const seen = function () {
-    const D = __app.shell.host().data, v = D.view, q = D.host.live.voltage, r = D.detRecord, hex = function (a) { return Array.from(new Uint8Array(a.buffer, a.byteOffset, a.byteLength)).map(function (b) { return b.toString(16).padStart(2, '0'); }).join(''); }, all = function (a) { return a.map(hex).join(''); };
+    const D = __app.shell.host().data, v = D.view, q = D.host.live.view, r = D.detRecord, hex = function (a) { return Array.from(new Uint8Array(a.buffer, a.byteOffset, a.byteLength)).map(function (b) { return b.toString(16).padStart(2, '0'); }).join(''); }, all = function (a) { return a.map(hex).join(''); };
     const h = __app.shell.host(), S = h.kit.state(), z = h.sizes.raster, c = new OffscreenCanvas(z.w, z.h).getContext('2d'), R = S.results;
     const hits = h.L.panels.filter(function (p) { return p.id === 'raster'; })[0].draw(c, { x: 0, y: 0, w: z.w, h: z.h }, Object.assign({}, S, { view: S.views.raster }), h.kit.draw());
     return { args: q.args, problem: q.problem, waiting: q.waiting, size: __app.shell.host().sizes.raster || null, min: v && all(v.min), max: v && all(v.max), shape: v && [v.min.length, v.min[0].length], hits: hits.map(function (k) { return k.id; }), activity: D.activity[S.subject], digests: Object.keys(R).reduce(function (o, k) { o[k] = R[k].digest; return o; }, {}), unit: v && v.unit,
       compliance: D.compliance, det: r && { digest: r.digest, samples: r.arrays.samples.length, waiting: Object.keys(r.waiting) } }; };
   S.live = { first: await ev(seen) };
+  // everything on the page, for the kit's own checks on it (host_kit_check.mjs)
+  S.recorded = await ev(function () {
+    const h = __app.shell.host(), S = h.kit.state(), D = h.data, plain = function (v) { return JSON.parse(JSON.stringify(v, function (k, x) { return ArrayBuffer.isView(x) ? Array.from(x) : x; })); };
+    return plain({ subject: S.subject, data: { subjects: D.subjects, rec: D.rec, activity: D.activity, metaRows: D.metaRows, view: D.view, compliance: D.compliance }, project: h.project, results: S.results,
+      params: h.L.params.map(function (q) { const o = { id: q.id }; ['kind', 'range', 'step', 'stepOnly', 'default', 'unit', 'none_at', 'fixed', 'options'].forEach(function (k) { if (q[k] !== undefined) o[k] = q[k]; }); return o; }) });
+  });
   await shot('done');
   for (const p of ['activity', 'summaries']) { await click(T('preset-' + p)); await sleep(500); await shot('done_' + p); }
   await click(T('preset-overview'));
@@ -148,7 +180,7 @@ async function run() {
   await click(T('run-cancel'));
   await until(function (s) { return !!document.querySelector(s); }, 'the line after Cancel', 8000, T('cancel-line'));
   await ev(function () { __app.shell.host().kit.setTime(1, 3); });       // Processing runs: refused, the last answer stays
-  await until(function () { const q = __app.shell.host().data.host.live.voltage; return !q.waiting && !!q.problem; }, 'the live data refused', 8000);
+  await until(function () { const q = __app.shell.host().data.host.live.view; return !q.waiting && !!q.problem; }, 'the live data refused', 8000);
   S.live.busy = await ev(seen);
   S.cancelled = { line: await text(T('cancel-line')), det: (await states()).det };
   await shot('cancelled');
@@ -156,12 +188,61 @@ async function run() {
   await until(function (s) { return !document.querySelector(s); }, 'the line gone', 15000, T('cancel-line'));
   await settled({ det: 'stale' }, 'the detection as it was');
   S.cancelled.after = await states();
-  await d.live('voltage', { t0: 1, t1: 3 });
+  await d.live('view', { t0: 1, t1: 3 });
   S.live.after = await ev(seen);
+  // the page loaded again during a run, and the run cancelled from there
+  await click(T('run-go'));
+  await hold(3);
+  await page.reload({ waitUntil: 'load' });
+  await ready();
+  await until(function (s) { return !!document.querySelector(s); }, 'Cancel after the reload', 8000, T('run-cancel'));
+  S.again = await shown();
+  await shot('again');
+  await click(T('run-cancel'));
+  S.again.line = await line();
+  go(3);
+  await gone('cancel-line', 'the line gone after the reload');
+  await settled({ det: 'stale' }, 'the detection as it was, after the reload');
+  S.again.after = await shown();
+  // another tab runs the chain: this page sees it, follows it, and has its results
+  const second = await d.browser.newPage();
+  await second.goto(cfg.base + '/?token=' + encodeURIComponent(cfg.token) + '#/processing', { waitUntil: 'load' });
+  await second.waitForSelector(T('run-go'), { timeout: 30000 });
+  await second.waitForFunction(function (s) { const b = document.querySelector(s), h = __app.shell.host(); return h && !b.disabled && h.state('det', h.subj) && h.state('det', h.subj).state === 'stale'; }, { timeout: 30000 }, T('run-go'));
+  const t0 = Date.now();
+  await second.$eval(T('run-go'), function (e) { e.click(); });
+  await hold(4);
+  await page.bringToFront();
+  await until(function (s) { return !!document.querySelector(s); }, 'the other tab\'s run', 8000, T('run-cancel'));
+  S.second = Object.assign({ ms: Date.now() - t0 }, await shown());
+  await shot('second_tab');
+  go(4);
+  await settled({ det: 'done', win: 'done', rates: 'done', bursts: 'done', stats: 'done', hist: 'done' }, 'the other tab\'s chain');
+  await quiet();
+  const both = function () { return ev(async function (s) {              // the digests of the results on the page, and of the records
+    const h = __app.shell.host(), R = h.kit.state().results, page = {}, files = {};
+    for (const q of h.steps) { page[q.id] = R[q.id] ? R[q.id].digest : null; files[q.id] = (await __app.shell.api.call('processing', 'read', { subject: s, step: q.id })).digest; }
+    return { digests: page, records: files };
+  }, SUBJ); };
+  let got = await both();
+  for (const end = Date.now() + 15000; JSON.stringify(got.digests) !== JSON.stringify(got.records) && Date.now() < end; got = await both()) await sleep(200);
+  S.second.after = Object.assign(got, await shown());
+  await second.close();
   await click(T('params-raster'));
   await typeIn('#kt-par-detect_threshold .kt-num', 5);
-  await settled({ det: 'done', win: 'done', hist: 'done' }, 'done again with the old value');
+  await settled({ det: 'stale', win: 'stale' }, 'stale with the first value again');
   await click(T('pop-close'));
+  await click(T('run-go'));
+  await settled({ det: 'done', win: 'done', rates: 'done', bursts: 'done', stats: 'done', hist: 'done' }, 'the chain with the first value');
+  await quiet();
+  // a page opened when every step is done
+  await page.reload({ waitUntil: 'load' });
+  await ready();
+  await until(function () { return !!__app.shell.host().kit.state().results.hist; }, 'every result after a reload');
+  await sleep(300);
+  S.loaded = Object.assign({ states: await states(), steps: await ev(function () { return Array.from(document.querySelectorAll('[data-tour="run-stepper"] [data-tour^="stp-"]')).map(function (e) { return [e.getAttribute('data-tour'), e.className, e.getAttribute('aria-label')]; }); }) }, await shown());
+  await ev(function () { __app.shell.host().kit.setTime(1, 3); });
+  await sleep(400);
 
   // ---- a setting, the time and the view are kept
   await click(T('settings-open'));
@@ -244,7 +325,7 @@ async function run() {
   await tab.waitForSelector('.fr', { timeout: 15000 });
   await tab.evaluate(async function (top) { await __app.shell.api.createProject({ parent: top, name: 'second' }); }, cfg.top);
   await tab.close();
-  await ev(function () { __app.shell.host().setParam('n_subsets', 3).catch(function () {}); });
+  await ev(function () { const h = __app.shell.host(); if (h) h.setParam('n_subsets', 3).catch(function () {}); });      // unless the page has seen it by itself
   await until(function (s) { return !!document.querySelector(s); }, 'the other project said', 8000, T('app-act'));
   S.other = { line: await text(T('app-line') + ' p'), act: await text(T('app-act')) };
   await shot('other');

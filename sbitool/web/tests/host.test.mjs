@@ -3,7 +3,7 @@
  * Pure ASCII, LF only. */
 
 import assert from 'node:assert/strict';
-import { createKitHost, createStillHost, newStore, progressOf, kitProblem, recordingColours, kitProject, visiblePanels, SEND_AFTER_MS, LIVE_AFTER_MS, BUSY_AGAIN_MS, PICTURE } from '../host/kit_host.js';
+import { createKitHost, createStillHost, newStore, progressOf, kitProblem, recordingColours, kitProject, visiblePanels, SEND_AFTER_MS, LIVE_AFTER_MS, BUSY_AGAIN_MS, WATCH_MS, PICTURE } from '../host/kit_host.js';
 import { ArrayCache, readRecord, typed } from '../host/records.js';
 import { problemOf } from '../api.js';
 
@@ -184,18 +184,49 @@ await check('T96g cancel; the job done all the same', async function () {
   W.jobs[W.last].ok({ state: 'done' }); await d.p; assert.equal(o.h.state('a', 'b/r1').state, 'done');
   return 'Done, not Not run; a second run is not answered for by the first';
 });
-await check('a run found again, and another layout\u2019s', async function () {
-  const W = world({ active: [{ job: '77', lane: 'run', state: 'running', engine: 't', method: 'run', about: { layout: 't', subject: 'b/r1', step: 'a' } }] }), o = await open(W);
-  let P = o.L.problems({});
-  assert.deepEqual([P[0].severity, P[0].name, P[0].line], ['refuse', 'A run is in progress', 'The layout, First']);
-  assert.equal(o.notices[0], 'A run is in progress: The layout, First');
-  W.states = { a: 'done', b: 'not_run' }; W.records.a = rec('a', {}); o.patches.length = 0; W.active = [];
-  W.jobs['77'].ok({ state: 'done' }); await sleep(20);
-  assert.deepEqual([o.L.problems({}).length, o.notices.at(-1)], [0, null]);
-  assert.ok(o.patches.some(function (p) { return p.results && p.results['b/r1'].a; }));
+await check('H10 a run found when the page opens: the kit\u2019s own, with its Cancel', async function () {
+  const job = function (o) { return Object.assign({ job: '77', lane: 'run', state: 'running', engine: 't', method: 'run', about: { layout: 't', subject: 'b/r1', step: 'a' }, started_utc: new Date(Date.now() - 5000).toISOString(), progress: { stage: 'cut', stage_index: 1, n_stages: 2, done: 1, total: 2, remaining_s: null } }, o); };
+  const W = world({ active: [job()] }), o = await open(W), told = function () { return o.patches.filter(function (p) { return 'running' in p; }).map(function (p) { return p.running; }); };
+  const first = o.h.initial().running; assert.deepEqual([first.step, first.subject, first.frac, first.note], ['a', 'b/r1', 0.25, 'cut: 1 of 2']); assert.ok(first.elapsed >= 5 && first.elapsed < 7);
+  assert.deepEqual([o.L.problems({}).length, o.notices.length, o.h.state('a', 'b/r1'), o.h.data.host.actions], [0, 0, null, {}]);
+  W.jobs['77'].on(job({ progress: { stage: 'cut', stage_index: 2, n_stages: 2, done: 1, total: 2, remaining_s: null } })); assert.equal(told().at(-1).frac, 0.75);
+  // Cancel from this page: the server's, for that job; its line until the job has ended
+  told().at(-1).cancel(); await tick(); assert.deepEqual([named(W, 'cancel'), o.h.cancelLine], [['77'], 'it stops at its next unit of work']);
+  const n = told().length; W.jobs['77'].on(job()); assert.equal(told().length, n);
+  W.active = []; W.jobs['77'].ok({ state: 'cancelled' }); await sleep(20); assert.deepEqual([o.h.cancelLine, o.patches.some(function (p) { return p.jobEnded; }), o.h.state('a').state], ['', true, 'not_run']);
+  // done: its result ends it; failed: its failure; lost: said
+  for (const how of ['done', 'failed', null]) {
+    const V = world({ active: [job()] }), q = await open(V); V.states = { a: how === 'done' ? 'done' : 'not_run', b: 'not_run' }; V.records.a = how === 'done' ? rec('a', {}) : null; V.active = [];
+    V.jobs['77'].ok(how && { state: how, error: 'x', problem: { name: 'No band', line: 'l', what: 'w', key: null } }); await sleep(20);
+    const f = q.patches.filter(function (p) { return p.fail; }).map(function (p) { return p.fail.a.name; });
+    assert.deepEqual([q.patches.some(function (p) { return p.results && p.results['b/r1'].a; }), f, q.h.other], [how === 'done', how === 'done' ? [] : [how ? 'No band' : 'The run was lost'], null]); q.h.dispose();
+  }
+  o.h.dispose(); return 'its progress and time from the server; cancelled, done, failed, lost';
+});
+await check('H10 a run that another page starts, one that was missed, one of another layout', async function () {
+  const W = world(), o = await open(W); W.active = [{ job: '5', lane: 'run', state: 'queued', engine: 't', method: 'run', about: { layout: 't', subject: 'b/r2', step: 'b' }, progress: null }];
+  await sleep(WATCH_MS + 60); const r = o.patches.filter(function (p) { return p.running; }).at(-1).running; assert.deepEqual([r.step, r.subject, r.note, r.elapsed], ['b', 'b/r2', 'It starts when the run before it has ended', 0]);
+  W.active = []; W.states = { a: 'not_run', b: 'done' }; W.records.b = rec('b', {}); W.jobs['5'].ok({ state: 'done' }); await sleep(20); assert.ok(o.patches.some(function (p) { return p.results && p.results['b/r2'] && p.results['b/r2'].b; }));
+  // begun and ended between two looks
+  W.states.a = 'done'; W.records.a = rec('a', {}); W.active = [{ job: '6', lane: 'run', state: 'done', engine: 't', method: 'run', about: {} }]; o.patches.length = 0; await o.h._watch(); assert.ok(o.patches.some(function (p) { return p.results && p.results['b/r1'].a; }));
+  o.patches.length = 0; await o.h._watch(); assert.equal(o.patches.length, 0);
+  // the page's own is never taken for another's, though the list is read while it starts
+  const gate = deferred(), start = W.api.start; W.api.start = async function (e, m, a) { const id = await start(e, m, a); await gate.p; return id; };
+  const c = o.run('a'); await tick(); W.active = [{ job: W.last, lane: 'run', state: 'running', engine: 't', method: 'run', about: { layout: 't', subject: 'b/r1', step: 'a' } }]; await o.h._watch(); assert.equal(o.h.other, null); gate.ok(); await tick(); await o.h._watch(); assert.equal(o.h.other, null);
+  W.active = []; W.jobs[W.last].ok({ state: 'done' }); await c.p; o.h.dispose(); const count = W.calls.length; await sleep(WATCH_MS + 60); assert.equal(W.calls.length, count);
+  // of another layout: a Problem, as before
   const V = world({ active: [{ job: '9', lane: 'run', state: 'queued', engine: 'o', method: 'run', about: { layout: 'o', step: 'z' } }] }); V.answers['o.steps'] = function () { return [{ id: 'z', name: 'Last' }]; };
-  assert.equal((await open(V)).L.problems({})[0].line, 'Other, Last');
-  return 'named, followed, its result read';
+  const q = await open(V); assert.deepEqual([q.L.problems({})[0].severity, q.L.problems({})[0].line, q.notices[0], 'running' in q.h.initial()], ['refuse', 'Other, Last', 'A run is in progress: Other, Last', false]);
+  V.active = []; V.jobs['9'].ok({ state: 'done' }); await sleep(20); assert.deepEqual([q.L.problems({}).length, q.notices.at(-1)], [0, null]); q.h.dispose();
+  return 'seen within ' + WATCH_MS + ' ms; a missed one read; its own left alone';
+});
+await check('H11, H12 the routes\u2019 lines; the user\u2019s own values', async function () {
+  const W = world({ stored: { 't.top': null } }), o = await open(W); assert.deepEqual(Object.keys(o.h.routeLines), ['local', 'hpc']); assert.match(o.h.routeLines.hpc, /never connects to the cluster/);
+  assert.deepEqual(o.h.stored, { 't.top': null }); let p = o.h.setParam('level', 0.5); await o.h._flush(); await p; assert.ok('t.level' in o.h.stored);       // equal to the default, and the user's own
+  p = o.h.setParam('level', 95); p.catch(function () {}); await o.h._flush(); assert.equal(o.h.stored['t.level'], 0.5);
+  W.answers['config.reset'] = function () { throw refusal('Configuration', 'top: does not fit', 't.top'); }; await assert.rejects(o.h.reset(['top']), { line: 'top: does not fit', id: 'top' }); assert.ok('t.top' in o.h.stored);
+  W.answers['config.reset'] = function (a) { delete W.stored[a.key]; return W.answers['config.values'](); }; await o.h.reset(['level']); assert.deepEqual(o.h.stored, { 't.top': null }); o.h.dispose();
+  return 'kept current by a change, a refusal, a reset';
 });
 await check('problems of the engine, its own fixes, a busy answer', async function () {
   const W = world({ problems: [{ severity: 'refuse', name: 'Level', line: 'l', what: 'w', key: 't.level' }, { severity: 'report', name: 'R', line: 'l', what: 'w', key: null }] }), o = await open(W);
@@ -327,6 +358,13 @@ await check('H-b behind a view: "busy" that is no run is waited for', async func
   assert.deepEqual([D.meta, D.c, D.host.live.c.waiting, o.L.problems({})[0].name], [{ ok: 1 }, { ok: 1 }, false, 'New']); o.h.dispose();
   return 'never told as a run; the problems, the data and what is live come when the view is read';
 });
+await check('a live answer in the layout\u2019s form', async function () {
+  const W = world({ S: { b: 1 } }); let bad = false; W.answers['t.over'] = function (a) { return a.b === 2 ? null : { raw: a.b }; };
+  const o = await open(W, { live: { v: { engine: 't', method: 'over', args: function (c) { return { b: c.S.b }; }, form: function (v, q) { if (bad) throw new Error('no such field'); return { of: q.b, is: v.raw }; } } } }), D = o.h.data;
+  await sleep(REST); assert.deepEqual(D.v, { of: 1, is: 1 }); W.S = { b: 2 }; o.h.state('a'); await sleep(REST); assert.equal(D.v, null);
+  bad = true; W.S = { b: 3 }; o.h.state('a'); await sleep(REST); assert.deepEqual([D.v, D.host.live.v.problem.line, o.h.errors.length], [null, 'no such field', 1]); o.h.dispose();
+  return 'not asked for null; an error of its own is told';
+});
 await check('H-b a size is the one a panel was drawn at', async function () {
   const W = world({ S: {} }); W.answers['t.over'] = function (a) { return a; };
   const layout = layoutOf(), had = []; layout.panels[0].draw = function (ctx, box, S) { had.push([box.w, S]); return [1]; };
@@ -390,12 +428,13 @@ await check('H-e actions, and more arguments of a job', async function () {
   let p = H.start('fill', { label: 's' }); await tick(); const id = W.last;
   assert.deepEqual(named(W, 'start t.fill'), [{ label: 's', params: { 't.level': 0.5, 't.top': 0, 't.end': null, 't.quiet': 3 } }]);
   W.jobs[id].on({ state: 'running', progress: { stage: 'sample', stage_index: 1, n_stages: 1, done: 1, total: 2, remaining_s: null } });
-  assert.deepEqual([H.actions.fill.running, H.actions.fill.frac, H.actions.fill.note, o.L.problems({})[0].line], [true, 0.5, 'sample: 1 of 2', 'The layout, First']);
-  await H.start('fill', {}); assert.equal(named(W, 'start t.fill').length, 1); await H.stop('fill'); assert.deepEqual([named(W, 'cancel'), H.actions.fill.line], [[id], 'it stops at its next unit of work']);
-  W.jobs[id].ok({ state: 'cancelled' }); await p; assert.deepEqual([H.actions.fill.running, H.actions.fill.problem, H.actions.fill.line, o.L.problems({}).length], [false, null, '', 0]);
+  const run = function () { return o.patches.filter(function (q) { return q.running; }).at(-1).running; };
+  assert.deepEqual([H.actions.fill.running, H.actions.fill.frac, H.actions.fill.note, o.L.problems({}).length, run().step, run().frac, run().note, o.h.state('a')], [true, 0.5, 'sample: 1 of 2', 0, 'a', 0.5, 'sample: 1 of 2', null]);
+  await H.start('fill', {}); assert.equal(named(W, 'start t.fill').length, 1); run().cancel(); await tick(); assert.deepEqual([named(W, 'cancel'), H.actions.fill.line, o.h.cancelLine], [[id], 'it stops at its next unit of work', 'it stops at its next unit of work']);
+  W.jobs[id].ok({ state: 'cancelled' }); await p; assert.deepEqual([H.actions.fill.running, H.actions.fill.problem, H.actions.fill.line, o.h.cancelLine, o.patches.at(-1)], [false, null, '', '', { jobEnded: true }]);
   p = H.start('fill', { label: 's' }); await tick(); W.states.a = 'done'; W.records.a = rec('a', {}); W.jobs[W.last].ok({ state: 'done', result: {} }); await p;
   assert.ok(o.patches.some(function (q) { return q.results && q.results['b/r1'].a; })); assert.equal(o.h.state('a').state, 'done');
-  p = H.start('fill', { label: 's' }); await tick(); W.jobs[W.last].ok({ state: 'failed', error: 'x', problem: { name: 'No bank', line: 'l', what: 'w', key: null } }); await p; assert.equal(H.actions.fill.problem.name, 'No bank');
+  p = H.start('fill', { label: 's' }); await tick(); W.jobs[W.last].ok({ state: 'failed', error: 'x', problem: { name: 'No bank', line: 'l', what: 'w', key: null } }); await p; assert.equal(H.actions.fill.problem.name, 'No bank'); assert.equal(o.patches.at(-1).fail.a.name, 'No bank');
   W.folder = null; await H.start('load'); assert.deepEqual([asked, named(W, 'start t.load').length, H.actions.load.running], [['The samples'], 0, false]);
   W.folder = '/s'; p = H.start('load'); await tick(); assert.deepEqual(named(W, 'start t.load'), [{ path: '/s' }]); W.jobs[W.last].ok({ state: 'done' }); await p;
   // an answer that is no record: kept until what it depends on changes

@@ -29,12 +29,13 @@
  *                                        far; args(c) null: not asked, its answer null. The choice goes to `subject` as
  *                                        c.choice (its answers as c.answers); subject() may be null for a step that this
  *                                        page's subject does not have: it is then neither asked for nor read
- *              live: {id: {engine, method, args(c), on(c), job, panels, after}, or {record, arrays, subject(c), on(c), ...}}
+ *              live: {id: {engine, method, args(c), on(c), job, panels, after, form}, or {record, arrays, subject(c), on(c), ...}}
  *                                        what depends on the page's state: its answer stands in data[id] (data() leaves the
  *                                        name out). Asked again `after` ms (LIVE_AFTER_MS) after the last change of args(c)
  *                                        (null: nothing to ask, data[id] is null) or of on(c), whatever else it depends on;
  *                                        job: true for a method of the lane "show"; panels: asked only while one of them
- *                                        is on the page. An answer to an older question is dropped
+ *                                        is on the page; form(value, args): what stands in data[id] in place of the answer
+ *                                        (not called for null). An answer to an older question is dropped
  *              actions: {id: {engine, method, args(c, given), on(c), step, folder}}
  *                                        a job of the lane "run" that is not a step's run. step: the step whose record it
  *                                        fills, read when it ends; else its answer is `value` below, dropped when on(c),
@@ -71,8 +72,9 @@
  *     was left alone goes as null, not as the duration it is shown as.
  *   - The server refuses Processing's short questions (problems, metadata, compliance) while a view of it is being read, in
  *     the words of a run. Only a run is told as one; behind a view the question is asked again until it is answered.
- *   - The kit cannot adopt a run found under way (another page's, or this page's before a reload): it is followed here,
- *     Run is refused with a Problem that names it, and its result is read when it ends.
+ *   - A run that this page did not start (another page's, or this page's before it was loaded again) is looked for when the
+ *     page opens and every WATCH_MS while it is looked at. One of a step of this layout is shown by the kit as the page's own,
+ *     with its Cancel (H10); any other refuses Run with a Problem that names it. Its results are read when it ends.
  *
  * Pure ASCII, LF only.
  */
@@ -85,7 +87,15 @@ export const BUSY_AGAIN_MS = 500;       // before a question that a job of the l
 export const LOOK_MS = 50;              // the page's state is compared at most this often
 export const PICTURE = { w: 960, h: 600 };      // CSS px of a picture off the page
 export const PREPARE_FIRST_MS = 40;     // the first look at the hashing job: it is over at once when memoised
+export const WATCH_MS = 2000;           // between two looks for a run that another page started
 export const RUNNING = 'A run is in progress';
+const QUEUED = 'It starts when the run before it has ended';
+const LOST = { name: 'The run was lost', line: 'the server no longer knows this run', what: 'sbitool view was started again meanwhile; nothing of this step is recorded.' };
+/** Where a run is performed, in the Run panel (H11), after "This computer:" and "The HPC:". */
+export const ROUTE_LINES = {
+  local: 'each step runs in the sbitool program on this computer, so the step under way goes on when this page is closed, and those after it wait for Run.',
+  hpc: 'sbitool writes a job folder and never connects to the cluster: you copy the folder there, submit the job, and load its results here.'
+};
 /** What an open end is bounded by, by the row's context (toolconfig.CONTEXTS). */
 export const OPEN_END = { T_rec: 'up to the recording\u2019s end', draws: 'up to the number of draws' };
 export const KNOWN_AFTER = { T_rec: ' (known after Detection)', draws: ' (known once the draws are made)' };
@@ -171,7 +181,9 @@ class Host {
     this.found = {};              // {kit subject: [the engine's problems]}
     this.results = {}; this.records = {}; this.advice = [];
     this.runs = {};               // {kit subject + step: the token of its latest run}; a run keeps its subject when the page shows another
-    this.other = null;            // {job, title}: a run this page did not start
+    this.other = null;            // {job, title, of: {step, subj} or null, run}: a run this page did not start
+    this._known = null; this._starting = 0; this._watching = 0;
+    this.routeLines = ROUTE_LINES;
     this._queue = new Map(); this._timer = 0; this._sending = null; this._refused = [];
     this._asked = {}; this._opened = 0; this._mine = new Set();
     this.choices = {};            // {kit subject: {choice, answers}}
@@ -211,6 +223,7 @@ class Host {
     this.subj = subj;
     if (this.still) { await this._readChoice(); await this._readConfig(); await this._readData(); return; }
     await this._openSubject();
+    this._keepWatch();
   }
 
   // what a subject needs before the page can say anything of it
@@ -389,6 +402,9 @@ class Host {
       if (!keep && !err.problem && !(err.name && err.line)) this._error('live "' + id + '": ' + problem.line);
     }
     if (!live()) return;
+    if (!keep && e.form && value !== null) {
+      try { value = e.form(value, w.args); } catch (err) { value = null; problem = api.problemOf(err); this._error('live "' + id + '": its form: ' + problem.line); }
+    }
     if (!keep) { this.data[id] = value; info.args = problem ? null : w.args; }
     Object.assign(info, { waiting: false, frac: 0, note: '', problem: problem });
     this._draw();
@@ -453,6 +469,8 @@ class Host {
     if (!e) { this._error('no action "' + id + '"'); return; }
     if (a.running) return;
     const me = q.me = {}, choice = this._chosen(this._key()), here = () => !this.gone && q.me === me, on = () => JSON.stringify(e.on ? e.on(this._context()) : null);
+    const key = this._key(subj), mark = key + ' ' + e.step;
+    const show = (r) => { if (!q.stopped) this._patch({ running: this._toKit(e.step, subj, a.frac, a.note, r.started_utc, () => { this.stop(id); }) }); };
     let was = null;
     Object.assign(a, { running: true, frac: 0, note: '', line: '', problem: null, value: null });
     q.stopped = false;
@@ -469,18 +487,17 @@ class Host {
       if (q.stopped) { a.running = false; this._draw(); return; }
       was = on();
       a.args = e.args ? e.args(this._context(), got) : {};
-      q.job = await api.start(e.engine, e.method, a.args);
-      this._mine.add(q.job);
+      q.job = await this._begin(e.engine, e.method, a.args);
       if (q.stopped) this.stop(id);
-      if (e.step) this._shows(e.step, subj, 0, '');
+      if (e.step) { this.runs[mark] = me; (this.states[key] = this.states[key] || {})[e.step] = null; show({ progress: null }); }
       j = await api.follow(q.job, (r) => {
         if (!here()) return;
         const p = progressOf(r.progress);
-        a.frac = p.frac; a.note = r.state === 'queued' ? 'It starts when the run before it has ended' : p.note;
-        if (e.step) this._shows(e.step, subj, a.frac, a.note);
+        a.frac = p.frac; a.note = r.state === 'queued' ? QUEUED : p.note;
+        if (e.step) show(r);
         this._draw();
       }, { stopped: () => this.gone });
-      if (!j) throw { name: 'The run was lost', line: 'the server no longer knows this run', what: 'sbitool view was started again meanwhile; nothing of it is recorded.' };
+      if (!j) throw LOST;
       if (j.state === 'done') value = j.result; else if (!(q.stopped && j.state === 'cancelled')) throw j;
     } catch (err) {
       if (err && err.busy) this._watch().catch(function () {});
@@ -488,7 +505,8 @@ class Host {
     }
     q.job = null;
     if (this.gone) return;
-    if (e.step) this._shows(e.step, subj, null);
+    const shown = e.step && this.runs[mark] === me;
+    if (shown) { delete this.runs[mark]; this.cancelLine = ''; }
     Object.assign(a, { running: false, frac: 0, note: '', line: '', problem: problem });
     if (!e.step && value !== null && this.subj === subj && this._chosen(this._key()) === choice && on() === was) a.value = value;
     this._draw();
@@ -496,6 +514,7 @@ class Host {
       if (j) await this._ended(subj);
       if (e.step && j && j.state === 'done') await this._loadAll([e.step], subj);
     } catch (err) { /* the server went away: read again when it is back */ }
+    if (shown) this._ends(e.step, q.stopped, problem);
   }
   /** Asks the server to stop an action's job; what it says stands in the action's `line` until the job has ended. */
   stop(id) {
@@ -503,11 +522,9 @@ class Host {
     if (!a || !a.running) return Promise.resolve();
     q.stopped = true;
     if (q.job === null) return Promise.resolve();
-    return this.api.cancel(q.job).then((r) => { if (a.running) { a.line = r.line || ''; this._draw(); } }, (err) => { a.line = this.api.problemOf(err).line; this._draw(); });
+    const say = (line) => { if (!a.running) return; a.line = line; if (this.adapt.actions[id].step) this.cancelLine = line; this._draw(); };
+    return this.api.cancel(q.job).then((r) => say(r.line || ''), (err) => say(this.api.problemOf(err).line));
   }
-  // The seam for a run that the kit did not start (H10, when the kit has it): frac null: it has ended. Until then the
-  // step's progress is the action's own, in data.host.actions, and Run is refused with a Problem (_problems).
-  _shows(step, subj, frac) { this._acting = frac === null ? null : step; }
 
   // ---------------------------------------------------------------- H1
   initial() {
@@ -517,6 +534,7 @@ class Host {
     if (this.still) { o.results = this._bySubject(this.results[this._key()] || {}); o.ran = this._bySubject(this._ranAll()); return o; }
     o.route = this.route; o.time = Object.assign({}, this.store.time);
     if (this.store.view[this.layoutId]) o.view = this.store.view[this.layoutId];
+    if (this.other && this.other.run) o.running = this.other.run;
     return o;
   }
   _key(subj) { const s = subj === undefined ? this.subj : subj; return s === null ? NOBODY : s; }
@@ -602,6 +620,7 @@ class Host {
         Object.keys(also).forEach((id) => { if (id !== this.ids[key] && !same(also[id], before[id])) moved[id] = also[id]; });
         if (Object.keys(moved).length) this._patch({ params: moved });
         it.ok();
+        this._draw();                                    // the mark of the user's own value (H12), before the states are known
       } catch (err) {
         const p = Object.assign({}, this.api.problemOf(err), { id: this.ids[key] });
         this._refused.push(p);
@@ -694,8 +713,7 @@ class Host {
   _problems(own, S) {
     const out = [], seen = {}, key = this._key();
     if (this.still) return out;
-    if (this._acting) out.push({ id: 'run', severity: 'refuse', name: RUNNING, line: this._title({ layout: this.layoutId, step: this._acting }), what: 'Wait until it ends, or cancel it.', why: '', fixes: [] });
-    if (this.other) out.push({ id: 'run', severity: 'refuse', name: RUNNING, line: this.other.title, what: 'Wait until it ends, or cancel it where it was started.', why: '', fixes: [] });
+    if (this.other && !this.other.of) out.push({ id: 'run', severity: 'refuse', name: RUNNING, line: this.other.title, what: 'Wait until it ends, or cancel it where it was started.', why: '', fixes: [] });
     if (this.api.serverState() === 'down') out.push(kitProblem(Object.assign({ severity: 'refuse' }, this.api.problemOf({ status: 0, error: 'The page asks again every two seconds.' })), {}));
     (this.found[key] || []).concat(this.advice).forEach((p) => { const q = kitProblem(p, this.rowIds()); if (!seen[q.id]) { seen[q.id] = q; out.push(q); } });
     if (own) {                                           // the layout's own may add ways to fix, never a problem
@@ -773,12 +791,11 @@ class Host {
       const refused = await this._flush();
       if (refused.length) throw refused[0];              // the run would start with a value the file did not take
       if (asked) { free(); await this._refresh(subj); return null; }
-      id = await api.start(this.adapt.engine, 'run', { subject: this._ask(step, subj).subject, step: step, params: this._params(ctx.params) });
-      this._mine.add(id);
+      id = await this._begin(this.adapt.engine, 'run', { subject: this._ask(step, subj).subject, step: step, params: this._params(ctx.params) });
       if (asked) stop();
       j = await api.follow(id, function (q) {
         const p = progressOf(q.progress);
-        ctx.progress(p.frac, q.state === 'queued' ? 'It starts when the run before it has ended' : p.note);
+        ctx.progress(p.frac, q.state === 'queued' ? QUEUED : p.note);
       }, { stopped: () => this.gone });
     } catch (err) {
       free();
@@ -802,7 +819,7 @@ class Host {
       return value;
     }
     await this._ended(subj);
-    throw j ? api.problemOf(j) : { name: 'The run was lost', line: 'the server no longer knows this run', what: 'sbitool view was started again meanwhile; nothing of this step is recorded.' };
+    throw j ? api.problemOf(j) : LOST;
   }
   // after a run: what depends on the records (a span's end, the page's data where it was refused during the run)
   async _ended(subj) {
@@ -812,26 +829,99 @@ class Host {
     await this._refresh(subj);
   }
 
-  // A run this page did not start: named, followed to its end, its result read.
+  // ---------------------------------------------------------------- a run this page did not start (H10)
+  // Another page's, or this page's before it was loaded again. A run of a step of this layout is given to the kit, which
+  // shows it as one of the page's own; any other (another layout's, a load, an export, a node this page does not show)
+  // refuses Run with a Problem that names it.
+  /** {step, subj} of the page for a job, or null when it is none of its steps. */
+  _stepOf(job) {
+    const about = job.about || {}, acts = this.adapt.actions || {};
+    const act = Object.keys(acts).filter(function (k) { return acts[k].step && acts[k].engine === job.engine && acts[k].method === job.method; })[0];
+    const step = act ? acts[act].step : about.layout === this.layoutId && job.method === 'run' ? about.step : null;
+    if (!step || !this.steps.some(function (s) { return s.id === step; })) return null;
+    const subject = about.subject === undefined ? null : about.subject, all = [this.subj].concat(this.recordings.map(function (r) { return r.subject; }));
+    for (const subj of this.subj === null ? [null] : all) {
+      if (subj !== this.subj && this.adapt.choice && !this.choices[this._key(subj)]) continue;      // what it chose is not known here
+      const a = this._ask(step, subj);
+      if (a && a.subject === subject) return { step: step, subj: subj };
+    }
+    return null;
+  }
+  /** What the kit is told of a run (README (13), H10). */
+  _toKit(step, subj, frac, note, since, cancel) {
+    const t = since ? (Date.now() - Date.parse(since)) / 1000 : 0;
+    return { step: step, subject: this._key(subj), frac: frac, note: note, elapsed: t > 0 ? t : 0, cancel: cancel };
+  }
+  // the kit asked for its Cancel: the server's line stands until the job has ended
+  _stopOther(o) {
+    o.stopped = true;
+    this.api.cancel(o.job).then((a) => { if (this.other === o) { this.cancelLine = a.line || ''; this._draw(); } }, (err) => { if (this.other === o) { this.cancelLine = this.api.problemOf(err).line; this._draw(); } });
+  }
   async _watch() {
-    if (this.other) return;
-    const active = (await this.api.jobs()).filter((j) => { return j.lane === 'run' && !this._mine.has(j.job) && (j.state === 'queued' || j.state === 'running'); })[0];
-    if (!active) return;
-    const about = active.about || {};
+    if (this.other || this._starting) return;
+    const jobs = (await this.api.jobs()).filter((j) => { return j.lane === 'run' && !this._mine.has(j.job); });
+    if (this.other || this._starting || this.gone) return;
+    const active = jobs.filter(function (j) { return j.state === 'queued' || j.state === 'running'; })[0], known = this._known, ids = new Set(jobs.map(function (j) { return j.job; }));
+    // one that began and ended between two looks: its results are read as if it had been followed
+    const missed = known !== null && jobs.some(function (j) { return !known.has(j.job); });
+    if (known === null || !active) this._known = ids;      // beside a run to follow, what was missed is read after it
+    if (active) this._follow(active, await this._nameOf(active));
+    else if (missed) { await this._ended(); if (this.L) await this._loadAll(); }
+  }
+  async _nameOf(job) {
+    const about = job.about || {};
     let steps = this.steps;
     if (about.step && about.layout !== this.layoutId) steps = await this.api.call(about.layout, 'steps', {}).catch(function () { return []; });
-    const title = this._title(about, active.engine, active.method, steps);
-    this.other = { job: active.job, title: title };
-    this._notice(RUNNING + ': ' + title);
+    return this._title(about, job.engine, job.method, steps);
+  }
+  _follow(job, title) {
+    if (this.other || this.gone) return;
+    const of = this._stepOf(job), o = this.other = { job: job.job, title: title, of: of, run: null, stopped: false }, mark = of && this._key(of.subj) + ' ' + of.step;
+    const tell = (j) => {
+      const p = progressOf(j.progress);
+      if (!of) { this._notice(RUNNING + ': ' + title + (p.note ? ' \u00b7 ' + p.note : '')); return; }
+      o.run = this._toKit(of.step, of.subj, p.frac, j.state === 'queued' ? QUEUED : p.note, j.started_utc, () => this._stopOther(o));
+      if (!o.stopped) this._patch({ running: o.run });
+    };
+    if (of) { const key = this._key(of.subj); this.runs[mark] = o; (this.states[key] = this.states[key] || {})[of.step] = null; }
+    tell(job);
     this._draw();
-    this.api.follow(active.job, (j) => { const p = progressOf(j.progress); if (this.other) this._notice(RUNNING + ': ' + title + (p.note ? ' \u00b7 ' + p.note : '')); }, { stopped: () => this.gone })
-      .catch(function () {}).then(async () => {
-        if (this.gone) return;
-        this.other = null;
-        this._notice(null);
-        await this._ended();
-        if (this.L) await this._loadAll();
-      }).catch((err) => this._error('after another run: ' + this.api.problemOf(err).line));
+    this.api.follow(job.job, tell, { stopped: () => this.gone }).then((j) => this._over(o, mark, j), (err) => this._over(o, mark, null, err))
+      .catch((err) => { if (err.status !== 0) this._error('after another run: ' + this.api.problemOf(err).line); });
+  }
+  async _over(o, mark, j, err) {
+    if (this.gone) return;
+    this.other = null;
+    this._known.add(o.job);
+    if (this.runs[mark] === o) delete this.runs[mark];
+    if (!o.of) { this._notice(null); await this._ended(); if (this.L) await this._loadAll(); this._watch().catch(function () {}); return; }
+    this.cancelLine = '';
+    await this._ended(o.of.subj).catch(function () { /* the server went away: what the kit was told below holds */ });
+    if (j && j.state === 'done') await this._loadAll([o.of.step], o.of.subj);
+    this._ends(o.of.step, o.stopped, j && (j.state === 'done' || j.state === 'cancelled') ? null : j ? this.api.problemOf(j) : err ? this.api.problemOf(err) : LOST);
+    this._watch().catch(function () { /* told by the server's state */ });      // the next step of that page's run
+  }
+  // the kit's word that a run it was given has ended, after its result was put in
+  _ends(step, stopped, problem) {
+    const f = {};
+    if (stopped) { this._patch({ jobEnded: true }); if (!problem) return; }
+    if (problem) { f[step] = problem; this._patch({ fail: f }); } else this._patch({ running: null });
+  }
+  // every WATCH_MS while the page is looked at: has another page started a run?
+  _keepWatch() {
+    const look = () => {
+      clearTimeout(this._watching);
+      if (this.gone) return;
+      const hidden = typeof document !== 'undefined' && document.hidden;
+      (hidden || !this.L ? Promise.resolve() : this._watch().catch(function () { /* told by the server's state */ })).then(() => { if (!this.gone) { clearTimeout(this._watching); this._watching = setTimeout(look, WATCH_MS); } });
+    };
+    this._watching = setTimeout(look, WATCH_MS);
+    if (typeof document !== 'undefined' && document.addEventListener) { this._seen = function () { if (!document.hidden) look(); }; document.addEventListener('visibilitychange', this._seen); }
+  }
+  /** Starts a job of the lane "run": this page's own, never taken for another's. */
+  async _begin(engine, method, args) {
+    this._starting++;
+    try { const id = await this.api.start(engine, method, args); this._mine.add(id); return id; } finally { this._starting--; }
   }
 
   // ---------------------------------------------------------------- the cluster (H5)
@@ -855,7 +945,7 @@ class Host {
       const job = ((await api.folders(folder, 'project')).files || []).indexOf('plan.json') >= 0;
       const how = job ? ['jobs', 'load', { folder: folder }] : this.layoutId === 'diagnostics' && steps.indexOf('heldout') >= 0
         ? ['diagnostics', 'load_evaluation', { path: folder }] : ['results', 'load_folder', { path: folder }];
-      j = await api.follow(await api.start(how[0], how[1], how[2]), null, { stopped: () => this.gone });
+      j = await api.follow(await this._begin(how[0], how[1], how[2]), null, { stopped: () => this.gone });
     } catch (err) { throw api.problemOf(err); }
     if (!j) throw { name: 'Load results', line: 'the server no longer knows this load', what: 'Load the folder again.' };
     if (j.state !== 'done') throw api.problemOf(j);
@@ -897,7 +987,8 @@ class Host {
   dispose() {
     if (this._queue.size) { const sent = this._flush(); this.store.saving = this.store.saving.then(function () { return sent; }).then(function () {}); }
     this.gone = true;
-    clearTimeout(this._look);
+    clearTimeout(this._look); clearTimeout(this._watching);
+    if (this._seen) document.removeEventListener('visibilitychange', this._seen);
     Object.keys(this._late).forEach((k) => { clearTimeout(this._late[k]); });
     Object.keys(this._live).forEach((id) => { clearTimeout(this._live[id].timer); this._letGo(this._live[id]); });
     if (this._off) this._off();
