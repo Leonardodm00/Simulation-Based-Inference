@@ -80,9 +80,6 @@ function dynCore(chosen, spanEnd) {
     return { lam: lam, V: V, sweeps: sweep };
   }
   function pca(P, R) {
-    // what the engine refuses at the run (dynamics.py pca): no value, the panels say why
-    var most = Math.min(R.K, R.E), refused = R.E < 2 ? 'PCA needs at least two electrodes with activity over the span; there ' + (R.E === 1 ? 'is 1' : 'are ' + R.E) + '.' : P.n_keep > most ? 'PCA of ' + R.E + ' electrodes over ' + R.K + ' bins has at most ' + most + ' components; ' + P.n_keep + ' are asked for.' : null;
-    if (refused) return { refused: refused };
     var T = R.K, E = R.E, Z = [], e, f, k, t;
     for (e = 0; e < E; e++) { var x = R.X[e], mu = 0, v = 0; for (t = 0; t < T; t++) mu += x[t]; mu /= T; for (t = 0; t < T; t++) v += (x[t] - mu) * (x[t] - mu);
       var sd = P.standardise ? Math.sqrt(v / (T - 1)) : 1, z = new Float64Array(T); for (t = 0; t < T; t++) z[t] = (x[t] - mu) / sd; Z.push(z); }
@@ -154,18 +151,23 @@ function kitLayout(kit) {
   // the reason why the panel (READS' entries named) has nothing to show, or null
   function lack(S, names) { var R = loaded(S), why = null;
     names.forEach(function (n) { var A = S.results.rates, B = S.results.pca;
-      if (!why && READS[n].of && A && B && !B.refused && B.from !== A.digest) why = 'PCA was made from earlier rates: it has to run again before the two can be shown together.';
+      if (!why && READS[n].of && A && B && B.from !== A.digest) why = 'PCA was made from earlier rates: it has to run again before the two can be shown together.';
       Object.keys(READS[n]).forEach(function (of) { if (of === 'of') return; var V = of === 'rec' ? R : S.results[of]; if (n === 'activity' && of === 'rates' && !V) return;   // the raster is drawn before any run
       READS[n][of].forEach(function (k) { if (why) return;
         if (of === 'rec') { if (!held(V)) why = PROCESSING_FIRST;
           else if (gone(V[k], k)) why = k === 'active' ? PROCESSING_FIRST : 'The electrodes of this recording form no regular grid, so there is no picture of the probe.'; }
-        else if (V && V.refused) why = V.refused;
         else if (V && V.E === 0) why = 'No chosen electrode has activity over the span.';
         else if (!V || gone(V[k], k)) why = 'The result of \u201c' + STEP_NAME[of] + '\u201d does not hold what this picture needs (' + k + ').'; }); }); });
     return why; }
+  // what the PCA of these rates is refused for (dynamics.py pca says it at the run, and the step has failed): {name, line,
+  // what} in the engine's words, or null
+  function refusal(P, A) { if (!A || !known(A.E) || !known(A.K)) return null; var q = Math.min(A.K, A.E);
+    if (A.E < 2) return { name: 'Too few electrodes', line: A.E + ' electrode' + (A.E === 1 ? '' : 's') + ' with activity', what: 'PCA needs at least two electrodes with activity over the span.' };
+    return P.n_keep > q ? { name: 'More components than electrodes', line: P.n_keep + ' components from ' + A.E + ' electrodes', what: 'PCA of ' + A.E + ' electrodes over ' + A.K + ' bins has at most ' + q + ' components; ' + P.n_keep + ' are asked for.' } : null; }
   // the kit asks a panel's `pending` before anything of the panel's own (K-b): the reason stands in the empty picture. Before
   // its step has run the kit says so itself; only a recording without Processing's records is told here
-  function pending(p) { return function (S) { var w;
+  function pending(p) { return function (S) { var w, A = S.results.rates, B = S.results.pca, no = p.step === 'pca' && A && !(B && B.from === A.digest) ? refusal(S.params, A) : null;
+    if (no) return { none: A.E < 2 ? no.what.slice(0, -1) + '; there ' + (A.E === 1 ? 'is 1.' : 'are ' + A.E + '.') : no.what };
     if (p.step && !S.results[p.step]) w = held(loaded(S)) && loaded(S).active ? null : PROCESSING_FIRST;
     else w = lack(S, p.id === 'activity' && S.view.show === 'rate' && S.results.rates ? ['activity', 'rate'] : [p.id]);
     if (!w && p.view && S.results.pca) { var most = Math.max.apply(null, S.axes) + 1, nk = S.results.pca.nk;   // an axis for a component that was not kept
@@ -213,6 +215,19 @@ function kitLayout(kit) {
   var CUTS = { of: null, n: 0, m: {} };
   function piece(Rr, Pc, i0, i1) { var of = Rr.digest + '|' + Pc.digest, k = i0 + ':' + i1; if (CUTS.of !== of || CUTS.n > 200) CUTS = { of: of, n: 0, m: {} };
     if (!CUTS.m[k]) { CUTS.n++; CUTS.m[k] = { c: Pc.Y.slice(i0, i1), t: Array.prototype.slice.call(Rr.t, i0, i1) }; } return CUTS.m[k]; }
+  // a picture kept: `make` draws on a canvas of its own, which is put on the panel's as it is, pixel for pixel, for as long as
+  // nothing it was made of has changed (`of`: values compared one by one). The panel's canvas is empty when it is asked.
+  // Without a document (the node check) it draws directly. Returns the hits
+  var KEPT = null;
+  function keptPicture(ctx, of, make) { var cv = ctx.canvas; if (!cv || typeof document === 'undefined' || !document.createElement) return make(ctx);
+    var F = typeof document.fonts === 'undefined' ? [] : Array.from(document.fonts).map(function (f) { return f.status; }); of = of.concat([cv.width, cv.height, F.join()]);
+    if (!KEPT || KEPT.of.length !== of.length || of.some(function (v, i) { return v !== KEPT.of[i]; })) {
+      var c = document.createElement('canvas'), x; c.width = cv.width; c.height = cv.height; x = c.getContext('2d'); x.setTransform(ctx.getTransform()); x.kitAxes = [];
+      KEPT = null; var hits = make(x); KEPT = { of: of, canvas: c, hits: hits, axes: x.kitAxes }; }
+    ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(KEPT.canvas, 0, 0); ctx.restore();
+    ctx.kitAxes = (ctx.kitAxes || []).concat(KEPT.axes); return KEPT.hits.slice(); }
+  // every colour of the palette and of the selection, as one text
+  function inks(C) { return Object.keys(C).map(function (k) { return typeof C[k] === 'string' ? C[k] : ''; }).join() + JSON.stringify(C.role); }
   // shaded intervals (the bursts always; the windows when selected) behind a time plot, in the navigator's colours
   function shade(ctx, p, A, S, a, b) { var C = S.C; ctx.save();
     burstList(S).forEach(function (q, i) { if (q[1] < a || q[0] > b) return; var x0 = Math.max(p.x, A.sx(q[0])), x1 = Math.min(p.x + p.w, A.sx(q[1])); ctx.globalAlpha = S.sel['b' + (i + 1)] ? 0.5 : 0.35; ctx.fillStyle = C.role.bursts; ctx.fillRect(x0, p.y, Math.max(1, x1 - x0), p.h); });
@@ -283,7 +298,8 @@ function kitLayout(kit) {
       kinds: { window: { color: function (C) { return C.role.window; } }, burst: { color: function (C) { return C.role.bursts; } } },
       marks: function (S) { return rec(S).windows.map(function (w, i) { return { id: 'w' + (i + 1), t0: w[0], t1: w[1], kind: 'window', name: 'window ' + (i + 1) }; })
         .concat(burstList(S).map(function (b, i) { return { id: 'b' + (i + 1), t0: b[0], t1: b[1], kind: 'burst', name: 'burst ' + (i + 1) }; })); } },
-    problems: function (S) { var out = [], P = S.params, D = rec(S), T = D.T, here = !!D.ids.length && T > 0 && !!loaded(S).active, nE = chosen(D, P.electrodes).length;   // before Processing nothing is said of electrodes or span
+    problems: function (S, found) { var out = (found || []).filter(function (q) { return q.name === 'Processing has not been run for this recording'; })   // the engine's, in the application: the way out of it
+        .map(function (q) { return { id: q.id, severity: q.severity, name: q.name, line: q.line, what: q.what, why: '', fixes: [{ label: 'Open Processing (the Layouts menu), run these steps for this recording, then come back.', text: true }] }; }), P = S.params, D = rec(S), T = D.T, here = !!D.ids.length && T > 0 && !!loaded(S).active, nE = chosen(D, P.electrodes).length;   // before Processing nothing is said of electrodes or span
       if (here && nE < 2) out.push({ id: 'Too few electrodes:dynamics.electrodes', severity: 'refuse', name: 'Too few electrodes', line: nE + ' electrode' + (nE === 1 ? '' : 's') + ' chosen', cause: 'electrodes',
         what: 'PCA needs at least two electrodes; ' + nE + ' are chosen.', why: 'The rates step refuses it.', fixes: [{ label: 'Use the whole probe\'s active electrodes', patch: { electrodes: [] } }, { label: 'Or choose electrodes with the probe tool of the trajectory or of the loadings.', text: true }] });
       var E1 = spanEnd(P, T), L = E1 - P.span_start;
@@ -346,12 +362,15 @@ function kitLayout(kit) {
             cursor(ctx, p, A, S); var st = Math.max(1, Math.floor(n / 80));
             for (k = 0; k < n; k += st) hits.push({ x0: A.sx(R.t[i0 + k]) - 2, x1: A.sx(R.t[i0 + Math.min(n - 1, k + st)]) + 2, y0: p.y, y1: p.y + p.h, id: 'r' + k, text: FM.num(R.t[i0 + k], 2) + ' s: ' + FM.num(R.pop[i0 + k], 2) + ' Hz' });
             return hits; }
-          var E = rows.length, p2 = Dd.plot(r), A2 = Dd.axes(ctx, p2, { x: { lo: a, hi: b, name: 'time', unit: 's' }, y: { lo: 0, hi: E, name: 'electrode, by index', unit: '' } }, S), rh = p2.h / Math.max(1, E);
+          // the raster is the heaviest picture: it is kept, and the playback cursor is drawn over it
+          var E = rows.length, p2 = Dd.plot(r), sx = null, of = [S.subject, D.trains, D.place, D.mfr, D.windows, R ? R.digest : rows.join(), a, b, r.x, r.y, r.w, r.h, S.dpr, S.font, inks(C), Object.keys(S.sel).filter(function (k) { return S.sel[k]; }).sort().join()];
+          hits = keptPicture(ctx, of, function (ctx) { var hits = [], A2 = Dd.axes(ctx, p2, { x: { lo: a, hi: b, name: 'time', unit: 's' }, y: { lo: 0, hi: E, name: 'electrode, by index', unit: '' } }, S), rh = p2.h / Math.max(1, E);
           shade(ctx, p2, A2, S, a, b); ctx.save(); ctx.beginPath(); ctx.rect(p2.x, p2.y, p2.w, p2.h); ctx.clip(); ctx.fillStyle = C.muted; ctx.globalAlpha = 0.9;
           rows.forEach(function (e, row) { ctx.fillStyle = S.sel[eid(e)] ? C.role.selection : C.muted; var tr = D.trains[e], y = p2.y + p2.h - (row + 1) * rh, lo = 0, hi = tr.length; while (lo < hi) { var m = (lo + hi) >> 1; if (tr[m] < a) lo = m + 1; else hi = m; }
             for (var q = lo; q < tr.length && tr[q] <= b; q++) ctx.fillRect(A2.sx(tr[q]) - 0.5, y + Math.min(0.5, rh * 0.1), 1.1, Math.max(0.8, rh * 0.8));
             hits.push({ x0: p2.x, x1: p2.x + p2.w, y0: y, y1: y + rh, id: 'e' + e, text: 'electrode ' + e + where(D, e) + (known(D.mfr[e]) ? ', ' + FM.num(D.mfr[e], 2) + ' Hz over the recording' : '') + (S.sel[eid(e)] ? ' \u00b7 selected' : '') }); });
-          ctx.restore(); cursor(ctx, p2, A2, S); return hits; },
+          ctx.restore(); return hits; });
+          sx = function (t) { return p2.x + (t - a) / (b - a) * p2.w; }; cursor(ctx, p2, { sx: sx }, S); return hits; },
         info: { result: function (S) { if (lack(S, ['rate'])) return null; var R = S.results.rates, D = rec(S), a = S.time.a, b = S.time.b, n = 0, rg = range(R.t, a, b), mx = 0, tm = a;
             R.ids.forEach(function (e) { D.trains[e].forEach(function (t) { if (t >= a && t <= b) n++; }); }); for (var k = rg[0]; k < rg[1]; k++) if (R.pop[k] > mx) { mx = R.pop[k]; tm = R.t[k]; }
             return R.E + ' electrodes fire ' + n + ' spikes in ' + f1(a) + ' to ' + f1(b) + ' s; the population rate peaks at ' + FM.num(mx, 1) + ' Hz near ' + FM.num(tm, 2) + ' s.'; },
@@ -464,8 +483,11 @@ function kitLayout(kit) {
   // @illustrative
   // the steps' computation in the frame; in the application they are the engine's records
   var SIM = dynCore(chosen, spanEnd);
-  var COMPUTE = { rates: function (P, data, res, ex, subject) { return SIM.rates(P, data.rec[subject], data.planted[subject].bursts); }, pca: function (P, data, res) { return SIM.pca(P, res.rates); } };
+  var COMPUTE = { rates: function (P, data, res, ex, subject) { return SIM.rates(P, data.rec[subject], data.planted[subject].bursts); }, pca: function (P, data, res) { return refusal(P, res.rates) ? null : SIM.pca(P, res.rates); } };   // null: the cluster's job, refused the same way, brought nothing
   L.steps.forEach(function (st) { st.compute = COMPUTE[st.id]; });
+  // a PCA that the engine refuses is a failed step: the kit fails a step whose `run` rejects (README (11)), and asks for `run`
+  // when the step's turn comes. Only then is there one: every other run is simulated as before
+  Object.defineProperty(L.steps[1], 'run', { configurable: true, enumerable: true, get: function () { var S = kit.state(), no = S && refusal(S.params, S.results.rates); return no ? function () { return Promise.reject(no); } : undefined; } });
   // @end
   L.panels.forEach(function (p) { p.pending = pending(p); });
   return L;

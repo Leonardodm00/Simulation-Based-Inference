@@ -45,6 +45,7 @@ MS_PER_S = 1000.0
 
 NAME_TOO_LARGE = "The rates are too large"
 NAME_NARROW = "Smoothing narrower than a bin"
+NAME_NO_PROCESSING = "Processing has not been run for this recording"
 
 STEPS = (
     stepping.Step("rates", "Smoothed rates",
@@ -215,9 +216,12 @@ def problems(project, subject, params=None):
     `params` ({key: value}) laid over the project's configuration.
 
     A refused configuration alone (toolconfig's problems, no context); else, in this order,
-    "Too few electrodes", "Span too short", "More components than electrodes" (severity
-    "refuse") and "Smoothing narrower than a bin" ("advise"). What needs a Processing step that
-    is not done (T_rec and the ids: Detection; A: Subregions and windows) is left out."""
+    "Processing has not been run for this recording" (without a key: the steps that `rates`
+    needs and that have not run), "Too few electrodes", "Span too short", "More components than
+    electrodes" (severity "refuse") and "Smoothing narrower than a bin" ("advise"). The checks
+    of the values that need a Processing step that is not done (T_rec and the ids: Detection;
+    A: Subregions and windows) are not made. A STALE Processing step is not told here: the
+    run's refusal names it."""
     try:
         cfg = stepping.config(project, params)
         st = stepping.states(_processing().LAYOUT, project, subject, cfg)
@@ -225,7 +229,14 @@ def problems(project, subject, params=None):
         return list(exc.problems) or [exc.as_problem()]
     det = results.read(project, UPSTREAM_ID, subject, "det") \
         if st["det"]["state"] == "done" else None
-    out = []
+    out, missing = [], [name for (_l, s), (_p, name) in NEED_NAMES.items()
+                        if st[s]["state"] == "not_run"]
+    if missing:
+        out.append(problem(NAME_NO_PROCESSING, "not run: " + ", ".join(missing),
+                           "The rates are made of the spikes that Detection finds; which "
+                           "electrodes are active comes from Subregions and windows, and the "
+                           "recording's bursts from each electrode's Bursts. Run them in "
+                           "Processing first."))
 
     def told(fn, *args):
         try:

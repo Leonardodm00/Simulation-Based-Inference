@@ -56,7 +56,8 @@ Visible in the frame:
 2. A tenth parameter, "Electrodes in a burst at once" (5 %, `dynamics.network_bursts.min_fraction`), on Trajectories and
    Activity, in the Run panel, the configuration and the job [U3].
 3. No model: the note about parameter names leaves the Configuration page (K-h).
-4. Fewer than two electrodes with activity, or fewer than the components asked for: no PCA, the pictures say why.
+4. Fewer than two electrodes with activity, or fewer than the components asked for: no PCA, the pictures say why (and
+   since the follow-up below the step is failed).
 5. A 2D or 3D picture of fewer components than its axes says so (it was drawn with undefined coordinates).
 6. Texts: the engine's functions and record keys instead of the frame's; "of the q components"; active means analysed in
    Processing (both rate thresholds, the exclusion by hand); the points are the bursts' means only.
@@ -64,6 +65,16 @@ Visible in the frame:
 Not visible: Problem ids `"<name>:<key>"`; Loadings on a probe that is not square, or without a known pitch.
 Not done: the open upper end of the span's two rows (`[0, null]`, `[1, null]`): `kit_check.js` D-243.2 refuses an open end
 in a frame without a host. The application takes the row's range from the server.
+
+## After commit B (2026-12-23): a refused PCA, the raster kept
+
+- A PCA that the engine refuses (`refusal()`: fewer than two electrodes with activity, more components than there are) is
+  a FAILED step: the rates stand, the stepper says "1 of 2". The kit fails a step whose `run` rejects with
+  `{name, line, what}` (kit README (11)); in the frame the PCA has a `run` only when it would be refused, so that every
+  other run is simulated as before. The panels say why in their picture (`pending`), in the application too.
+- The raster is kept (`keptPicture`): drawn once on a canvas of its own and put on the panel's pixel for pixel, the
+  playback cursor over it. It is made anew when the recording's spikes, places or windows, the rates' digest, the
+  electrodes chosen, the span shown, the selection, the size, the scale, the palette or the fonts change.
 
 ## The method (stated in the panels' information)
 

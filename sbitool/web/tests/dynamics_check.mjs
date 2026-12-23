@@ -33,6 +33,9 @@ async function run() {
   for (const p of ['decay', 'loadings', 'path', 'comps']) S.bare.names[p] = await ev(icon, p);
   await click(T('status-path')); await sleep(200); S.bare.link = await ev(function (s) { const a = document.querySelector(s); return a && [a.textContent.trim(), a.getAttribute('href')]; }, T('status-link')); await shot('bare'); await page.keyboard.press('Escape');
   await click(T('preset-playback')); await sleep(300); S.bare.names.activity = await ev(icon, 'activity'); S.bare.names.play = await ev(icon, 'play'); await shot('bare_playback'); await click(T('preset-overview'));
+  // Run is disabled, and says why
+  S.bare.run = await ev(function (s) { const b = document.querySelector(s), h = __app.shell.host(); return { disabled: b.disabled, title: b.title, problems: h.L.problems(h.kit.state()).map(function (q) { return [q.severity, q.name, q.line]; }) }; }, T('run-go'));
+  await click(T('run-open')); await sleep(200); S.bare.told = await text(T('problems')); await shot('bare_run'); await click(T('run-close'));
   // ---- Processing, by its engine; the page is opened again (P99-2)
   await ev(async function (c) { const a = __app.shell.api; for (const s of c.processing) for (const u of [c.subject, c.other]) { const j = await a.follow(await a.start('processing', 'run', { subject: u, step: s })); if (j.state !== 'done') throw new Error(s + ': ' + JSON.stringify(j.error)); } }, cfg);
   await page.reload({ waitUntil: 'load' }); await ready(); await settled({ rates: 'not_run', pca: 'not_run' }, 'the states', SUBJ);
@@ -54,6 +57,15 @@ async function run() {
   await click(T('params-path')); await sleep(200); await shot('share'); S.share = await ev(function () { const r = document.getElementById('kt-par-burst_min_fraction'); return r.textContent; });
   await typeIn('#kt-par-burst_min_fraction .kt-num', 90); await until(function (s) { const r = document.getElementById('kt-par-burst_min_fraction'); return !!r.querySelector('.kt-perr'); }, 'the share refused in its row'); S.shareErr = (await d.row('burst_min_fraction')).err;
   await typeIn('#kt-par-burst_min_fraction .kt-num', 40); await settled({ rates: 'stale', pca: 'stale' }, 'the share: both stale', SUBJ); await typeIn('#kt-par-burst_min_fraction .kt-num', 5); await settled({ rates: 'done', pca: 'done' }, 'the share back', SUBJ); await page.keyboard.press('Escape');
+  // ---- a PCA that the engine refuses at the run: two electrodes, one of them silent over the span
+  const five = await ev(look), put = async function (o) { await ev(function (q) { const k = __app.shell.host().kit; Object.keys(q).forEach(function (i) { k.setParam(i, q[i]); }); }, o); await ev(function () { return __app.shell.host()._flush(); }); };
+  await put({ electrodes: cfg.silent, span_to_end: false, span_end: 9, n_keep: 1 }); await settled({ rates: 'stale', pca: 'stale' }, 'stale for the two', SUBJ);
+  await click(T('run-go')); await until(function (s) { const e = document.querySelector(s); return e && /kt-st-failed/.test(e.innerHTML + e.className); }, 'the PCA failed', 30000, T('run-stepper')); await quiet(); await sleep(400);
+  S.refused = { step: await ev(function (s) { const e = document.querySelector(s); return [e.className, e.outerHTML]; }, T('stp-pca')), count: await ev(function (s) { const e = document.querySelector(s); return e && e.textContent.trim(); }, T('status-run')), states: await d.states(SUBJ), panels: {} };
+  for (const p of ['decay', 'loadings', 'path', 'comps']) S.refused.panels[p] = await ev(icon, p);
+  await click(T('status-decay')); await sleep(200); S.refused.told = await text(T('status-pop')) || await ev(function () { return document.querySelector('.kt-pop').textContent; }); await shot('refused'); await page.keyboard.press('Escape'); await click(T('run-open')); await sleep(200); await shot('refused_run'); await click(T('run-close'));
+  await put({ electrodes: cfg.five, span_to_end: true, n_keep: 3 }); await until(function () { const a = __app.shell.host().state('rates', __app.shell.host().subj); return a && a.state === 'stale'; }, 'stale for the five'); await click(T('run-go')); await settled({ rates: 'done', pca: 'done' }, 'the five again', SUBJ); await quiet();
+  await until(function (n) { const R = __app.shell.host().kit.state().results; return R.rates.E === n && R.pca && R.pca.from === R.rates.digest; }, 'the five on the page', 20000, cfg.five.length); S.again = [five.pca.Y0, (await ev(look)).pca.Y0];
   // ---- playback moves the marker; a wheel over Trajectories leaves Playback's camera
   await click(T('settings-open')); await sleep(100); await page.keyboard.press('Escape');
   await click(T('settings-open')); await click(T('settings-layer-standard')); await page.keyboard.press('Escape'); await click(T('preset-playall')); await sleep(500);
@@ -101,7 +113,7 @@ async function run() {
     const pca = { Y: Y, nk: 3, held: [0.4, 0.2, 0.1], lam: lam, F: Fr, kstar: 100, tot: tot, q: E, V: Array.from({ length: 10 }, function () { return Float64Array.from({ length: E }, function () { return rnd() - 0.5; }); }), cent: bursts.map(function (q, i) { return { id: 'b' + (i + 1), name: 'burst ' + (i + 1), t0: q[0], t1: q[1], c: [1, 1, 1], n: 30 }; }), inBurst: 1, outBurst: 0, nIn: 1800, E: E, digest: 'synthetic2', from: 'synthetic' };
     const R = {}; R[u] = { rates: rates, pca: pca }; const W = {}; W[u] = P0.ran; h.kit.patch({ results: R, ran: W });
     const time = {}; time[u] = [0, T]; h.kit.patch({ time: time });
-    ['path', 'play', 'activity', 'decay', 'loadings', 'comps'].forEach(function (p) { const ms = []; for (let i = 0; i < 4; i++) { const a = performance.now(), cv = h.kit.figure(p, { w: 900, h: 520, scale: 1 }); cv.getContext('2d').getImageData(0, 0, 1, 1); ms.push(performance.now() - a); } out[p] = ms.slice(1).sort(function (a, b) { return a - b; })[1]; });
+    ['path', 'play', 'activity', 'decay', 'loadings', 'comps'].forEach(function (p) { const ms = []; for (let i = 0; i < 4; i++) { const a = performance.now(), cv = h.kit.figure(p, { w: 900, h: 520, scale: 1 }); cv.getContext('2d').getImageData(0, 0, 1, 1); ms.push(performance.now() - a); } out[p] = [ms[0], ms.slice(1).sort(function (a, b) { return a - b; })[1]]; });
     Object.assign(D, had); return { ms: out, spikes: n, K: K, E: E };
   }, SUBJ);
 }

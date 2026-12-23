@@ -514,13 +514,23 @@ def test_t87g_problems():
                 for q in DE.problems(prj, SUBJ, par)]
     narrow = ("advise", "Smoothing narrower than a bin", "10.0 ms against bins of 20.0 ms",
               "dynamics.rates.smoothing_s")
-    # nothing of Processing yet: only what the values alone tell
-    assert told(electrodes=[4], span__start_s=250, rates__smoothing_s=0.01) == [narrow]
+    # nothing of Processing yet: that, first of all, then only what the values alone tell
+    def first(*steps):
+        return ("refuse", "Processing has not been run for this recording",
+                "not run: " + ", ".join(steps), None)
+    none = first("Detection", "Subregions and windows", "Bursts")
+    assert told(electrodes=[4], span__start_s=250, rates__smoothing_s=0.01) == [none, narrow]
+    assert told() == [none] and "values" not in DE.problems(prj, SUBJ)[0]
+    _raised(S.StepRefused, lambda: DE.run(prj, SUBJ, "rates"), "Smoothed rates",
+            "Processing, Detection: not run")
     assert _snapshot(prj.folder) == before
     _process(prj, ("filt", "ref", "det"))
     few = ("refuse", "Too few electrodes", "1 electrode chosen", "dynamics.electrodes")
-    assert told() == [] and told(electrodes=[4]) == [few]    # A needs win; a list does not
-    _process(prj, ("win", "bursts"))
+    some = first("Subregions and windows", "Bursts")
+    assert told() == [some] and told(electrodes=[4]) == [some, few]   # A needs win; a list does not
+    _process(prj, ("win",))
+    assert told(pca__n_components=2) == [first("Bursts")]
+    _process(prj, ("bursts",))
     before = _snapshot(prj.folder)
     more = ("refuse", "More components than electrodes", "3 components from 2 electrodes",
             "dynamics.pca.n_components")
