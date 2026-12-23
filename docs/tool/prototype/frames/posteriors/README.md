@@ -88,7 +88,7 @@ One line per change, in the order of the commits.
   leave the band in the flag colour (U11, first option).
 - Predictive check: greyed on both routes, "Not available yet" with the reason; its drawing waits for block 92 (U12, first
   option; the step is held by D-311).
-- An "Estimate" button under the four steps that evaluate the node's density: the time on this computer, in words, when asked.
+- An "Estimate" button under the four steps that evaluate the node's density: the time on this computer, in words, when asked. When nothing is left (the engine answers 0 s) the line says "Nothing is left to compute."; no state of the frame shows it, the page does.
 - A card "Span of the inference" with "Use the navigator's range as the span", in place of an advice in Problems.
 - Problems: the engine's names and lines, each with its ways out as buttons.
 - Misspecification check: without a band of a calibrated gate (a null set too small) or a critical value the picture is drawn
