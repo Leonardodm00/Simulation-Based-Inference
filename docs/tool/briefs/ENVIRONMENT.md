@@ -21,15 +21,20 @@
    `ln -sfn /home/claude/sbix_parity /home/claude/sbix` (found by block 96's implementer; done 2026-12-23).
    An implementer's worktree: `cd /home/claude/tool && git worktree add -b wip/block-<n> /home/claude/wt-<n> sci/tool`.
 2. Python [run]: numpy, scipy, scikit-learn, flask, matplotlib, pillow, threadpoolctl are there; install
-   `pip install --break-system-packages sbi spikeinterface h5py scikit-optimize` (it brings torch from PyPI; the PyTorch index is not reachable
+   `pip install --break-system-packages sbi==0.27.0 spikeinterface h5py scikit-optimize safetensors==0.8.0` (sbi as
+   `hpc/requirements.txt` pins it; it brings torch from PyPI: 2.16.0 on 2026-12-23, where the SPEC records 2.15.0: a known departure; the PyTorch index is not reachable
    from this machine).
 3. The renderer [run]: `cp -r /home/claude/tool/docs/tool/prototype/render /home/claude/work/proto/render && cd /home/claude/work/proto/render && npm install`
    (Chrome is `/usr/bin/google-chrome`). `render.js` is the plain renderer, `render_exact.js` the one on ONE raster thread: use it for
    every pixel comparison (its first screenshot sometimes times out: repeat that run).
 4. The suites' environment: `PYTHONDONTWRITEBYTECODE=1 SBITOOL_FRAMES_BUILD=/home/claude/work/frames_d232 SBIX_CLONE=/home/claude/sbix
    SBIX_DIR=/home/claude/sbix SCI_COARSE=/home/claude/sci_coarse OMP_NUM_THREADS=2`; a suite is `python3 -m sbitool.tests.test_smoke_tool_<name>`
-   from `/home/claude/tool`. `REC_FIXTURE` (a recording fixture some suites use) was a folder under /tmp made by a helper: the suite that
-   needs it says how to make it [not rebuilt yet].
+   from `/home/claude/tool`. `REC_FIXTURE` is the tests' REAL model bundle (the cluster pipeline run end to end with a fake scheduler,
+   about 2 minutes): build it ONCE with `python3 docs/tool/briefs/build_fixture.py /home/claude/tool 6` [run], which prints its folder
+   (`/tmp/rec_fixture_<random>`; do not move it: its configurations hold absolute paths), and export `REC_FIXTURE=<that folder>`. Without it
+   every suite builds its own. The wrapper sets the search's `gp_seed` to 6: with the pipeline's own value the bundle's build depends on the
+   last digits of two losses and fails on some machines (`rec_fixture_gp_seed.patch` in this folder is the one-line fix proposed for the
+   pipeline's test file `hpc/pipeline/tests/rec_fixture.py`; not applied on sci/tool: the pipeline is another chat's).
 5. The frames' build folder `/home/claude/work/frames_d232` [run 2026-12-23, about 25 minutes], from `docs/tool/prototype/frames`,
    with `OMP_NUM_THREADS=2` (`emb_data.py`'s t-SNE differs with one thread) and `B=/home/claude/work/frames_d232`:
    - first `mkdir -p /home/claude/work/proto/bench && (cd bench && python3 bench_meta.py && mv bench_meta.json /home/claude/work/proto/bench/)`
