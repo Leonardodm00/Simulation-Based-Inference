@@ -24,6 +24,12 @@
  *   live(id, args)      the live data `id` of the page's adapter is there for arguments that hold what `args` names
  *   row(id)             a parameter's row: {value, err, focus}, or null
  *   end()               Chrome closed
+ * unexpected(list, expected)
+ *                       the errors of a console (obs.console, or a part of it) that `expected` does not name. Chrome writes one
+ *                       itself for every answer from 400 on and every request that fails, whatever the page makes of it: a
+ *                       driver names those it provokes, each {status: 409 or 'net::ERR_...', path, why}, path the address
+ *                       without host and query, or a RegExp. Errors and exceptions of the page's own are never expected.
+ *                       -> {errors, unused: the entries of `expected` that nothing met}
  * tour(t)               the selector of data-tour="t"
  *
  * Pure ASCII, LF only. */
@@ -39,6 +45,18 @@ const FLAGS = ['--no-sandbox', '--disable-gpu', '--disable-dev-shm-usage', '--fo
 export const sleep = function (ms) { return new Promise(function (r) { setTimeout(r, ms); }); };
 export const tour = function (t) { return '[data-tour="' + t + '"]'; };
 export function observations() { return { console: [], requests: [], failed: [], shots: [], steps: {} }; }
+
+export function unexpected(list, expected) {
+  const met = new Set(), errors = list.filter(function (m) {
+    if (m.type !== 'error' && m.type !== 'pageerror') return false;
+    const s = /^Failed to load resource: .*?(?:status of (\d+)|(net::\w+))/.exec(m.text), path = m.url.replace(/^https?:\/\/[^/]+/, '').replace(/[?#].*$/, '');
+    if (m.type === 'pageerror' || !s) return true;
+    const hit = expected.filter(function (e) { return String(e.status) === (s[1] || s[2]) && (e.path instanceof RegExp ? e.path.test(path) : e.path === path); });
+    hit.forEach(function (e) { met.add(e); });
+    return !hit.length;
+  });
+  return { errors: errors, unused: expected.filter(function (e) { return !met.has(e); }).map(function (e) { return e.status + ' ' + e.path; }) };
+}
 
 export async function launch(cfg, obs) {
   const puppeteer = createRequire(join(cfg.puppeteerDir, 'puppeteer-core', 'package.json'))('puppeteer-core');

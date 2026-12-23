@@ -6,10 +6,12 @@ import assert from 'node:assert/strict';
 import { createKitHost, createStillHost, newStore, progressOf, kitProblem, recordingColours, kitProject, visiblePanels, SEND_AFTER_MS, LIVE_AFTER_MS, BUSY_AGAIN_MS, WATCH_MS, PICTURE } from '../host/kit_host.js';
 import { ArrayCache, readRecord, typed } from '../host/records.js';
 import { problemOf } from '../api.js';
+import { unexpected } from './page_drive.mjs';
 
 let failed = 0;
 const real = console.error, said = [];
 console.error = function (t) { said.push(String(t)); };
+let info = []; console.info = function (t) { info.push(String(t)); };
 async function check(name, f) {
   try { const m = await f(); console.log('PASS host/' + name + (m ? ': ' + m : '')); }
   catch (e) { failed++; console.log('FAIL host/' + name + ': ' + String(e && e.stack || e).split('\n').slice(0, 6).join(' | ')); }
@@ -101,7 +103,7 @@ await check('colours and project', function () {
   return 'the third recording takes the first colour again';
 });
 await check('the first state, the rows, null values (T96c, T96d)', async function () {
-  const W = world(), o = await open(W), q = function (id) { return o.L.params.filter(function (r) { return r.id === id; })[0]; };
+  info = []; const W = world(), o = await open(W), q = function (id) { return o.L.params.filter(function (r) { return r.id === id; })[0]; };
   assert.deepEqual(o.h.initial(), { params: { level: 0.5, top: 0, end: null, 't.quiet': 3 }, layer: 'expert', explain: true, pal: 'teal', subj: 'b/r1', motion: false, route: 'local', time: {} });
   assert.deepEqual(q('level').options, [{ v: 0.5, label: 'half' }, { v: 0.9, label: 'most' }]);
   assert.deepEqual([q('end').range, q('top').none_at, 'none_at' in q('level')], [[0, null], 0, false]);
@@ -113,7 +115,8 @@ await check('the first state, the rows, null values (T96c, T96d)', async functio
   assert.equal(o.L.params.length, 4);
   // a key of one side only is told
   const L = layoutOf(); L.params.push({ id: 'zz', name: 'Z', key: 't.zz' }); L.params.shift(); o.h.L = null; o.h.layout(L, o.kit);
-  assert.deepEqual(o.h.errors.length, 2); assert.match(o.h.errors.join(), /no key "t.zz".*no parameter "level"/);
+  assert.deepEqual([o.h.errors, o.h.unlisted], [['the configuration has no key "t.zz"'], ['level', 't.quiet']]); assert.ok(L.params.filter(function (r) { return r.id === 'level'; })[0].fixed);
+  assert.deepEqual(info, ['[sbitool] t: no control for t.quiet (read only on the Configuration page)']);
   return 'none_at, an open end, a row listed by key, a key of one side only told';
 });
 await check('a parameter: one queue, the last value, a refusal, reset', async function () {
@@ -189,11 +192,12 @@ await check('H10 a run found when the page opens: the kit\u2019s own, with its C
   const W = world({ active: [job()] }), o = await open(W), told = function () { return o.patches.filter(function (p) { return 'running' in p; }).map(function (p) { return p.running; }); };
   const first = o.h.initial().running; assert.deepEqual([first.step, first.subject, first.frac, first.note], ['a', 'b/r1', 0.25, 'cut: 1 of 2']); assert.ok(first.elapsed >= 5 && first.elapsed < 7);
   assert.deepEqual([o.L.problems({}).length, o.notices.length, o.h.state('a', 'b/r1'), o.h.data.host.actions], [0, 0, null, {}]);
+  assert.deepEqual(o.h.data.host.running, { step: 'a', action: null, subject: 'b/r1', own: false });
   W.jobs['77'].on(job({ progress: { stage: 'cut', stage_index: 2, n_stages: 2, done: 1, total: 2, remaining_s: null } })); assert.equal(told().at(-1).frac, 0.75);
   // Cancel from this page: the server's, for that job; its line until the job has ended
   told().at(-1).cancel(); await tick(); assert.deepEqual([named(W, 'cancel'), o.h.cancelLine], [['77'], 'it stops at its next unit of work']);
   const n = told().length; W.jobs['77'].on(job()); assert.equal(told().length, n);
-  W.active = []; W.jobs['77'].ok({ state: 'cancelled' }); await sleep(20); assert.deepEqual([o.h.cancelLine, o.patches.some(function (p) { return p.jobEnded; }), o.h.state('a').state], ['', true, 'not_run']);
+  W.active = []; W.jobs['77'].ok({ state: 'cancelled' }); await sleep(20); assert.equal(o.h.data.host.running, null); assert.deepEqual([o.h.cancelLine, o.patches.some(function (p) { return p.jobEnded; }), o.h.state('a').state], ['', true, 'not_run']);
   // done: its result ends it; failed: its failure; lost: said
   for (const how of ['done', 'failed', null]) {
     const V = world({ active: [job()] }), q = await open(V); V.states = { a: how === 'done' ? 'done' : 'not_run', b: 'not_run' }; V.records.a = how === 'done' ? rec('a', {}) : null; V.active = [];
@@ -219,6 +223,14 @@ await check('H10 a run that another page starts, one that was missed, one of ano
   const q = await open(V); assert.deepEqual([q.L.problems({})[0].severity, q.L.problems({})[0].line, q.notices[0], 'running' in q.h.initial()], ['refuse', 'Other, Last', 'A run is in progress: Other, Last', false]);
   V.active = []; V.jobs['9'].ok({ state: 'done' }); await sleep(20); assert.deepEqual([q.L.problems({}).length, q.notices.at(-1)], [0, null]); q.h.dispose();
   return 'seen within ' + WATCH_MS + ' ms; a missed one read; its own left alone';
+});
+await check('a layout sees an action that it did not start', async function () {
+  const fill = { actions: { fill: { engine: 't', method: 'fill', step: 'a', args: function () { return {}; } } } }, W = world({ active: [{ job: '3', lane: 'run', state: 'running', engine: 't', method: 'fill', about: { layout: 't', subject: 'b/r1', step: null }, progress: null }] }), o = await open(W, fill), H = o.h.data.host;
+  assert.deepEqual([H.running, H.actions.fill.running, o.h.initial().running.step], [{ step: 'a', action: 'fill', subject: 'b/r1', own: false }, false, 'a']);
+  W.active = []; W.jobs['3'].ok({ state: 'done' }); await sleep(20); assert.equal(H.running, null);
+  const p = H.start('fill'); await tick(); assert.deepEqual(H.running, { step: 'a', action: 'fill', subject: 'b/r1', own: true }); W.jobs[W.last].ok({ state: 'done' }); await p; assert.equal(H.running, null); o.h.dispose();
+  const V = world({ active: [{ job: '9', lane: 'run', state: 'running', engine: 'export', method: 'write', about: { layout: null } }] }), q = await open(V, fill); assert.equal(q.h.data.host.running, null); q.h.dispose();
+  return 'by its id, after a reload as before; null for another layout\u2019s';
 });
 await check('H11, H12 the routes\u2019 lines; the user\u2019s own values', async function () {
   const W = world({ stored: { 't.top': null } }), o = await open(W); assert.deepEqual(Object.keys(o.h.routeLines), ['local', 'hpc']); assert.match(o.h.routeLines.hpc, /never connects to the cluster/);
@@ -450,6 +462,13 @@ await check('a layout\u2019s fixes read the numbers of the engine\u2019s line', 
   L.problems = function (S, found) { return found.map(function (q) { return { id: q.id, fixes: [{ label: 'Use ' + q.values.made, patch: { level: q.values.made } }] }; }); };
   o.h.layout(L, o.kit); assert.deepEqual(L.problems({})[0].fixes, [{ label: 'Use 2', patch: { level: 2 } }]);
   return 'without reading the line';
+});
+await check('the console\u2019s errors against the refusals a driver names', function () {
+  const m = function (t, u, y) { return { type: y || 'error', text: t, url: 'http://127.0.0.1:1' + u }; }, F = 'Failed to load resource: the server responded with a status of ';
+  const list = [m(F + '400 (BAD REQUEST)', '/api/call/x/y'), m(F + '404 (NOT FOUND)', '/web/pages/z.dc.html'), m('Failed to load resource: net::ERR_FAILED', '/api/info?a=1'), m('[sbitool] t: wrong', '/web/host/kit_host.js'), m('Error', '', 'pageerror'), m('hello', '', 'info')];
+  const got = unexpected(list, [{ status: 400, path: '/api/call/x/y' }, { status: 'net::ERR_FAILED', path: /info$/ }, { status: 409, path: '/api/jobs' }]);
+  assert.deepEqual([got.errors.map(function (q) { return q.text.slice(-15); }), got.unused], [['404 (NOT FOUND)', '[sbitool] t: wrong'.slice(-15), 'Error'], ['409 /api/jobs']]);
+  return 'the page\u2019s own are never expected';
 });
 console.error = real;
 process.exit(failed ? 1 : 0);

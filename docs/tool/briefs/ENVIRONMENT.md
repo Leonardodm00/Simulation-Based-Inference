@@ -15,10 +15,13 @@
 1. Clones [run]: `/home/claude/simulation-based-inference` (main: the decision log) exists with the session; fetch the branches
    (`git fetch origin sci/tool:refs/remotes/origin/sci/tool sci/coarse:refs/remotes/origin/sci/coarse sci/pipeline:refs/remotes/origin/sci/pipeline`),
    then `git worktree add -B sci/tool /home/claude/tool origin/sci/tool` and `git worktree add --detach /home/claude/sci_coarse origin/sci/coarse`.
-   The extractor: `/home/claude/sbi-extractor` exists with the session; `ln -sfn /home/claude/sbi-extractor /home/claude/sbix`.
+   The extractor [run]: `/home/claude/sbi-extractor` exists with the session but on `main`, which has NO `extractor/` folder; the
+   suites need its branch `feat/real-arm-parity`: `git -C /home/claude/sbi-extractor fetch origin feat/real-arm-parity:refs/remotes/origin/feat/real-arm-parity`,
+   `git -C /home/claude/sbi-extractor worktree add --detach /home/claude/sbix_parity origin/feat/real-arm-parity`,
+   `ln -sfn /home/claude/sbix_parity /home/claude/sbix` (found by block 96's implementer; done 2026-12-23).
    An implementer's worktree: `cd /home/claude/tool && git worktree add -b wip/block-<n> /home/claude/wt-<n> sci/tool`.
 2. Python [run]: numpy, scipy, scikit-learn, flask, matplotlib, pillow, threadpoolctl are there; install
-   `pip install --break-system-packages sbi spikeinterface h5py` (it brings torch from PyPI; the PyTorch index is not reachable
+   `pip install --break-system-packages sbi spikeinterface h5py scikit-optimize` (it brings torch from PyPI; the PyTorch index is not reachable
    from this machine).
 3. The renderer [run]: `cp -r /home/claude/tool/docs/tool/prototype/render /home/claude/work/proto/render && cd /home/claude/work/proto/render && npm install`
    (Chrome is `/usr/bin/google-chrome`). `render.js` is the plain renderer, `render_exact.js` the one on ONE raster thread: use it for
@@ -27,9 +30,21 @@
    SBIX_DIR=/home/claude/sbix SCI_COARSE=/home/claude/sci_coarse OMP_NUM_THREADS=2`; a suite is `python3 -m sbitool.tests.test_smoke_tool_<name>`
    from `/home/claude/tool`. `REC_FIXTURE` (a recording fixture some suites use) was a folder under /tmp made by a helper: the suite that
    needs it says how to make it [not rebuilt yet].
-5. The frames' build folder `/home/claude/work/frames_d232/<proc|dyn|diag|post|emb|main|build>`: each frame's data script, then its
-   generator (the frame's README says which; e.g. `python3 frames/dynamics/dyn_data.py <dir>/data` after `node dyn_dump.js`, then
-   `python3 frames/dynamics/gen_dyn.py <dir>`). `emb_data.py` must run with `OMP_NUM_THREADS=2` (its t-SNE differs with one thread) [not rebuilt yet].
+5. The frames' build folder `/home/claude/work/frames_d232` [run 2026-12-23, about 25 minutes], from `docs/tool/prototype/frames`,
+   with `OMP_NUM_THREADS=2` (`emb_data.py`'s t-SNE differs with one thread) and `B=/home/claude/work/frames_d232`:
+   - first `mkdir -p /home/claude/work/proto/bench && (cd bench && python3 bench_meta.py && mv bench_meta.json /home/claude/work/proto/bench/)`
+     (the Processing data script reads it; it writes into the repository's folder: move it out);
+   - `cp bench/ref/bench_ref.json /home/claude/work/proto/bench/` (the Processing page's T98b reads it there). The file is KEPT IN THE
+     REPOSITORY because its script `bench/bench_ref.py` no longer runs on today's code (it builds a `Session` by hand); it was made
+     on 2026-12-23 by block 96's implementer from the `sbitool` of commit 782d8fd, the last that changed the script;
+   - `(cd processing && python3 proc_data.py; python3 gen_proc.py $B/proc)`;
+   - `(cd dynamics && node dyn_dump.js; python3 dyn_data.py $B/dyn/data; python3 gen_dyn.py $B/dyn)`;
+   - `(cd posteriors && python3 post_data.py $B/post/data; python3 gen_post.py $B/post)`;
+   - `(cd diagnostics && python3 diag_data.py $B/diag; python3 gen_diag.py $B/diag)`;
+   - `(cd embeddings && python3 emb_data.py $B/emb; python3 gen_emb.py $B/emb)`;
+   - `(cd shared/kit/demo && python3 demo_data.py $B/kit/data; python3 gen_demo.py $B/kit)`.
+   The front page (`viewer/gen3.py <dir>`) and the builder (`BUILDER_OUT=<dir> python3 builder/gen_builder.py`, which needs its tours
+   and space files) are regenerated when the canvas is updated [not rebuilt yet].
 6. The machine: 2 cores, 7 GB. Anything above about 20 s: `flock /tmp/heavy.lock <command>`, one command per lock (not a script of many
    renders: it starves the others), long limits, never a short `timeout` around the lock. A check that is not a pixel-exact render may run
    outside the lock at low priority (`nice -n 10`, `OMP_NUM_THREADS=1`) when the queue is long.

@@ -240,7 +240,7 @@ def test_t98c_contract():
     prj, told = _project("t98c"), {}
     for subject in (RAW, TEXT, TRAINS):
         o, _g = _node(prj, "values", subject)
-        assert _said(o["errors"]) == [] and len(o["errors"]) == len(LATER), o["errors"]
+        assert o["errors"] == [], o["errors"]       # a row without a control is no error: rows, below
         PR.run(prj, subject, "filt")
         PR.run(prj, subject, "ref")
         PR.run(prj, subject, "det")

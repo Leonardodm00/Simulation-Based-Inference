@@ -42,7 +42,7 @@
  *                                        the recording or the choice changes. folder: {title, button}: the folder dialog
  *                                        comes first, given.folder what was chosen
  *              job(c, steps) -> {...}    more arguments of jobs.write (diagnostics: {heldout: ...})
- *            c = {subj, subject, node, choice, answers, project, data, S (kit.state(), or null before the page stands),
+ *            c = {subj, subject, node, choice, answers, model (diagnostics.model, or null without one), project, data, S (kit.state(), or null before the page stands),
  *                 values ({configuration key: value in force}), digests ({step: digest of the record on the page}),
  *                 kept (what the page keeps, below), size(panel) -> {w, h} it was last drawn at or null, params()
  *                 ({key: value} of the section, for a run)}
@@ -54,6 +54,10 @@
  *   live     {id: {args (of what stands in data[id], or null), waiting, frac, note, problem ({name, line, what} or null)}}
  *            a refusal while Processing runs keeps data[id], the last answer, beside its `problem`; any other empties it
  *   actions  {id: {running, frac, note, line (after stop), problem, value, args}};  start(id, given), stop(id)
+ *   running  {step, action, subject, own} of the run that the host shows on the page: one that this page did not start
+ *            (own: false), so also this page's before it was loaded again, or an action of this page that fills a step (own:
+ *            true); action: the id of the action, or null for a step's run. null otherwise: a run started with Run is the
+ *            kit's to tell. A layout that explains a step by it needs no look at `actions`, which are this page's alone
  *   choice, answers;  choose(v): refused (`refused`, a problem) while a run of this page is on its way
  *   kept     {key: value} kept with the layout between the pages of one tab;  keep(key, v)
  *   None of these functions throws or rejects; what they met is in the fields above, and the page is drawn.
@@ -61,7 +65,8 @@
  * A layout's own problems(S, found): found, the engine's, each with `values`, the numbers its line names, where it has any.
  *
  * createStillHost({..., subject, steps, digests, panels}) -> a host without runs, for a picture off the page (96.6);
- *            settle(panel) -> a promise: what is live for that panel is there
+ *            settle(panel) -> a promise: what is live for that panel is there; bare: true: the layout is wanted, not its
+ *            data (its panels' names): nothing of `extra` is asked for, data() gets nulls
  *
  * What the host holds to
  *   - `state` answers from memory. A step's answer is null from the start of its run until the files were asked again.
@@ -88,6 +93,7 @@ export const LOOK_MS = 50;              // the page's state is compared at most 
 export const PICTURE = { w: 960, h: 600 };      // CSS px of a picture off the page
 export const PREPARE_FIRST_MS = 40;     // the first look at the hashing job: it is over at once when memoised
 export const WATCH_MS = 2000;           // between two looks for a run that another page started
+export const NO_RECORDING = 'No recording';
 export const RUNNING = 'A run is in progress';
 const QUEUED = 'It starts when the run before it has ended';
 const LOST = { name: 'The run was lost', line: 'the server no longer knows this run', what: 'sbitool view was started again meanwhile; nothing of this step is recorded.' };
@@ -105,7 +111,7 @@ const SETTING = { layer: 'layer', explain: 'explanations', motion: 'motion', pal
 const NOBODY = '_';                     // the kit's subject of a layout without a chooser
 
 export function newStore(api) {
-  return { subj: null, time: {}, view: {}, choice: {}, kept: {}, cache: new ArrayCache(api), lastJob: null, saving: Promise.resolve() };
+  return { subj: null, time: {}, view: {}, choice: {}, kept: {}, told: {}, cache: new ArrayCache(api), lastJob: null, saving: Promise.resolve() };
 }
 
 /** A progress record (block 71) as the kit takes it: the position in the run, below 1, and the note. */
@@ -171,7 +177,8 @@ class Host {
     this._pick = o.pick || function () { return Promise.resolve(null); };
     this._notice = o.notice || function () {};
     this.still = !!o.still;
-    this.errors = [];
+    this.errors = []; this.unlisted = [];      // the ids of the configuration's rows that the layout does not declare
+    this.bare = !!o.bare;
     this.gone = false;            // the page was left
     this.panels = o.panels || null;            // a picture's: those its records are read for
     this.data = {}; this.project = null; this.cancelLine = '';
@@ -190,7 +197,7 @@ class Host {
     this.sizes = {};              // {panel: {w, h}} as it was last drawn
     this._live = {}; this._acts = {}; this._look = 0; this._late = {};
     const kept = this.store.kept[this.layoutId] = this.store.kept[this.layoutId] || {};
-    this.data.host = { live: {}, actions: {}, choice: null, answers: [], refused: null, kept: kept };
+    this.data.host = { live: {}, actions: {}, running: null, choice: null, answers: [], refused: null, kept: kept };
     Object.keys(this.adapt.live || {}).forEach((id) => { this.data[id] = null; this._live[id] = { want: undefined, token: 0, timer: 0, job: null, busy: false }; this.data.host.live[id] = this._idle(); });
     Object.keys(this.adapt.actions || {}).forEach((id) => { this._acts[id] = { on: undefined, job: null, me: null }; this.data.host.actions[id] = { running: false, frac: 0, note: '', line: '', problem: null, value: null, args: null }; });
     if (!this.still) Object.assign(this.data.host, { choose: this.choose.bind(this), keep: this.keep.bind(this), start: this.start.bind(this), stop: this.stop.bind(this) });
@@ -219,7 +226,7 @@ class Host {
     const subjects = this.recordings.map(function (r) { return r.subject; });
     if (!this.steps.some(function (s) { return s.subject === 'recording'; })) subj = null;      // a layout of the model: no chooser
     else if (subj === undefined) subj = subjects.indexOf(this.store.subj) >= 0 ? this.store.subj : subjects[0];
-    if (subj === undefined) throw { name: 'No recording', line: 'this project lists no recording', what: 'Add a source of recordings on the front page.' };
+    if (subj === undefined) throw { name: NO_RECORDING, line: 'this project lists no recording', what: 'Add a source of recordings on the front page.' };
     this.subj = subj;
     if (this.still) { await this._readChoice(); await this._readConfig(); await this._readData(); return; }
     await this._openSubject();
@@ -297,7 +304,7 @@ class Host {
     let short = false;
     const extra = await Promise.all((this.adapt.extra || []).map((e) => {
       const args = this._args(Array.isArray(e) ? { args: e[2] } : e, ctx);
-      const ask = () => args === null ? Promise.resolve(null) : Array.isArray(e) ? this.api.call(e[0], e[1], args) : this._record(e, args);
+      const ask = () => args === null || this.bare ? Promise.resolve(null) : Array.isArray(e) ? this.api.call(e[0], e[1], args) : this._record(e, args);
       return (this.still ? this._patient(ask, function () { return true; }) : ask())
         .catch((err) => { if (err.busy) short = true; else if (!err.problem) throw err; return null; });
     }));
@@ -320,7 +327,7 @@ class Host {
     Object.keys(W).forEach(function (s) { digests[s] = W[s].digest; });
     let S = null;
     if (this.kit) { try { S = this.kit.state(); } catch (err) { S = null; } }      // the component is still being made
-    return { subj: this.subj, subject: a.subject, node: a.node || null, choice: C.choice, answers: C.answers, project: this.described, data: this.data, S: S, values: this.values, digests: digests,
+    return { subj: this.subj, subject: a.subject, node: a.node || null, choice: C.choice, answers: C.answers, model: this.model, project: this.described, data: this.data, S: S, values: this.values, digests: digests,
       kept: this.data.host.kept, size: (p) => this.still ? PICTURE : this.sizes[p] || null, params: () => this._params(S ? S.params : {}) };
   }
   /** Whether a run is active: what a "busy" is then about. Else it was a job of the lane "show", over in a moment. */
@@ -489,7 +496,7 @@ class Host {
       a.args = e.args ? e.args(this._context(), got) : {};
       q.job = await this._begin(e.engine, e.method, a.args);
       if (q.stopped) this.stop(id);
-      if (e.step) { this.runs[mark] = me; (this.states[key] = this.states[key] || {})[e.step] = null; show({ progress: null }); }
+      if (e.step) { this.data.host.running = { step: e.step, action: id, subject: subj, own: true }; this.runs[mark] = me; (this.states[key] = this.states[key] || {})[e.step] = null; show({ progress: null }); }
       j = await api.follow(q.job, (r) => {
         if (!here()) return;
         const p = progressOf(r.progress);
@@ -506,7 +513,7 @@ class Host {
     q.job = null;
     if (this.gone) return;
     const shown = e.step && this.runs[mark] === me;
-    if (shown) { delete this.runs[mark]; this.cancelLine = ''; }
+    if (shown) { this.data.host.running = null; delete this.runs[mark]; this.cancelLine = ''; }
     Object.assign(a, { running: false, frac: 0, note: '', line: '', problem: problem });
     if (!e.step && value !== null && this.subj === subj && this._chosen(this._key()) === choice && on() === was) a.value = value;
     this._draw();
@@ -656,9 +663,12 @@ class Host {
     return L;
   }
   // The frame gives the names, the labels and the explanations; the server the kind, the range, the step, the default,
-  // the options' values, the scale, the unit. A key of one side only is an error, never silent.
+  // the options' values, the scale, the unit. A key that only the layout has is an error. One that only the configuration has is
+  // a state: no control for it yet (a layout's later version, an open question of its design). It is listed on the Configuration
+  // page, read only, with that sentence; `unlisted` holds its row's id, and the console says it once per layout, as information.
   _applyRows(L) {
-    const had = {};
+    const had = {}, before = this.unlisted;
+    this.unlisted = [];
     L.params.forEach((q) => {
       had[q.key] = true;
       const r = this.row[q.key];
@@ -668,12 +678,15 @@ class Host {
     });
     this.rows.forEach((r) => {
       if (had[r.key]) return;
-      if (r.id !== r.key) { this._error('the layout has no parameter "' + r.id + '" (' + r.key + ')'); }
+      this.unlisted.push(r.id);
       const q = { id: r.id, name: r.key, key: r.key };
       this._applyRow(q, r);
       q.fixed = r.fixed || NO_ROW;               // listed on the Configuration page by its key, read only
       L.params.push(q);
     });
+    if (!this.unlisted.length) this.unlisted = before;       // applied again: they are rows of the page now
+    const told = this.store.told;
+    if (this.unlisted.length && !this.still && !told[this.layoutId]) { told[this.layoutId] = true; console.info('[sbitool] ' + this.layoutId + ': no control for ' + this.unlisted.join(', ') + ' (read only on the Configuration page)'); }
   }
   _applyRow(q, r) {
     const labels = q.options || [];
@@ -833,17 +846,18 @@ class Host {
   // Another page's, or this page's before it was loaded again. A run of a step of this layout is given to the kit, which
   // shows it as one of the page's own; any other (another layout's, a load, an export, a node this page does not show)
   // refuses Run with a Problem that names it.
-  /** {step, subj} of the page for a job, or null when it is none of its steps. */
+  /** {step, subj, action} of the page for a job, or null when it is none of its steps. */
   _stepOf(job) {
     const about = job.about || {}, acts = this.adapt.actions || {};
     const act = Object.keys(acts).filter(function (k) { return acts[k].step && acts[k].engine === job.engine && acts[k].method === job.method; })[0];
     const step = act ? acts[act].step : about.layout === this.layoutId && job.method === 'run' ? about.step : null;
     if (!step || !this.steps.some(function (s) { return s.id === step; })) return null;
+    const found = function (subj) { return { step: step, subj: subj, action: act || null }; };
     const subject = about.subject === undefined ? null : about.subject, all = [this.subj].concat(this.recordings.map(function (r) { return r.subject; }));
     for (const subj of this.subj === null ? [null] : all) {
       if (subj !== this.subj && this.adapt.choice && !this.choices[this._key(subj)]) continue;      // what it chose is not known here
       const a = this._ask(step, subj);
-      if (a && a.subject === subject) return { step: step, subj: subj };
+      if (a && a.subject === subject) return found(subj);
     }
     return null;
   }
@@ -883,7 +897,7 @@ class Host {
       o.run = this._toKit(of.step, of.subj, p.frac, j.state === 'queued' ? QUEUED : p.note, j.started_utc, () => this._stopOther(o));
       if (!o.stopped) this._patch({ running: o.run });
     };
-    if (of) { const key = this._key(of.subj); this.runs[mark] = o; (this.states[key] = this.states[key] || {})[of.step] = null; }
+    if (of) { const key = this._key(of.subj); this.data.host.running = { step: of.step, action: of.action, subject: of.subj, own: false }; this.runs[mark] = o; (this.states[key] = this.states[key] || {})[of.step] = null; }
     tell(job);
     this._draw();
     this.api.follow(job.job, tell, { stopped: () => this.gone }).then((j) => this._over(o, mark, j), (err) => this._over(o, mark, null, err))
@@ -893,6 +907,7 @@ class Host {
     if (this.gone) return;
     this.other = null;
     this._known.add(o.job);
+    if (o.of) this.data.host.running = null;
     if (this.runs[mark] === o) delete this.runs[mark];
     if (!o.of) { this._notice(null); await this._ended(); if (this.L) await this._loadAll(); this._watch().catch(function () {}); return; }
     this.cancelLine = '';
