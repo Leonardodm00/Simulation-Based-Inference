@@ -16,8 +16,10 @@ THE ILLUSTRATIVE MODEL (own construction, not the pipeline's simulator; stated i
   uniform prior. Work in probit coordinates y = Phi^-1(theta), where the uniform prior is N(0, 1). An observation
   of a held-out simulation is x = y* + s_k eps (per parameter k); the exact posterior is then Gaussian in y:
   N(x / (1 + s_k^2), s_k^2 / (1 + s_k^2)), so the CORRECT answer is known and calibration can be shown exactly.
-  Each of 200 true parameter vectors is simulated twice (two replicate observations: the replicate check's pairs),
-  so a held-out set has N = 400 observations. The ensemble has 5 members; member j's posterior is Gaussian in y with
+  Each of 400 true parameter vectors (simulated networks) is simulated twice, so the held-out set has 800 rows. As in
+  the tool's engine (sbitool/diagnostics.py; D-306) every check uses ONE row per network, the first (N = 400: rows that
+  share a true vector are not independent, and the bands are for independent rows); the replicate check compares the two
+  rows, and the log-probability covers every row. The ensemble has 5 members; member j's posterior is Gaussian in y with
   mean c + delta_j + b_k sd and sd f sd sqrt(1 - 0.15^2) (sd = the exact posterior's sd, delta_j ~ N(0, 0.15^2 sd^2)),
   20 draws each (100 for the ensemble, an equal-weight mixture):
     well calibrated: f = 1, b = 0 (the mixture's spread equals the exact posterior's);
@@ -46,10 +48,11 @@ import joint_diagnostics as JD                   # noqa: E402  (hpc/joint/stage3
 import replicate_statistic as RS                 # noqa: E402  (hpc/joint/replicate_statistic.py)
 
 OUT = sys.argv[1] if len(sys.argv) > 1 else '/home/claude/work/frames_d232/diag'
-P, E, M, L, NT, R = 23, 32, 5, 20, 200, 2          # parameters, embedding, members, draws per member, truths, replicates
-N = NT * R
+P, E, M, L, NT, R = 23, 32, 5, 20, 400, 2          # parameters, embedding, members, draws per member, truths, replicates
+N = NT * R                                                    # the rows
+CAL = np.arange(0, N, R)                                      # the calibration rows: the first of each network
 EXAMPLES = ('calibrated', 'overconfident', 'biased')
-SPLITS = (("test", 20261204), ("calibration", 20261208))     # seeds chosen so that the well-calibrated example passes every band (README)
+SPLITS = (("test", 20261204),)                                # the seed chosen so that the well-calibrated example passes every band (README); the calibration split has no stored draws, so the engine refuses it
 BIAS = {2: 0.9, 5: 0.9, 9: 0.9, 14: 0.9, 7: -0.9, 19: -0.9}    # 0-based parameter index -> bias in posterior sds
 DELTA = 0.15
 F_OVER = 0.75                                                 # the overconfident members' width factor
@@ -57,7 +60,7 @@ K0 = None                                                     # set below: the c
 GRID = np.round(np.linspace(0.0, 1.0, 51), 10)               # credibility levels of the curves
 LCT_GRID = np.linspace(0.0, 1.0, 13)[1:-1]                   # npe_local.local_coverage_test's default grid
 LCT_K = 50                                                    # its default n_neighbors
-EPOCHS, PATIENCE = 40, 10                                     # giulia.json / synth.json best_fit.epochs, patience_epochs
+EPOCHS, PATIENCE = 40, 10                                     # giulia.json / synth.json best_fit.epochs, patience_epochs (the curves' length only: the model file does not hold them)
 SBC_BINS = (10, 20)
 N_TRIALS = 60                                                 # the old Model window's 'Search, 60 trials'
 BAND_HIST, BAND_CURVE = 0.99, 0.95
@@ -162,33 +165,33 @@ def compute(S, ex, Ls):
         return special.logsumexp(comps, axis=0) - np.log(M) - log_phi(yv)
     lt_ens, ls_ens = lq_ens(ys), lq_ens(ens_y)
     out = {'S': Sd, 'Lm': Ls}
+    c0 = CAL                                                       # one row per network from here on
     # expected coverage: npe_local.hpd_values (= 1 - rank / draws of npe_diagnostics.expected_coverage); stored as counts
-    hpd = NL.hpd_values(lt_ens, ls_ens)
-    ec = ND.expected_coverage(lt_ens, ls_ens)
+    hpd = NL.hpd_values(lt_ens[c0], ls_ens[c0])
+    ec = ND.expected_coverage(lt_ens[c0], ls_ens[c0])
     assert np.allclose(hpd, 1.0 - ec.ranks / Sd)
     out['hpd'] = np.round(hpd * Sd).astype(int).tolist()
-    out['hpd_mem'] = [np.round(NL.hpd_values(lq_member(j, ys), lq_member(j, yd[:, j])) * Ls).astype(int).tolist() for j in range(M)]
+    out['hpd_mem'] = [np.round(NL.hpd_values(lq_member(j, ys)[c0], lq_member(j, yd[:, j])[c0]) * Ls).astype(int).tolist() for j in range(M)]
     # SBC ranks: npe_diagnostics.simulation_based_calibration
-    out['ranks'] = np.array([r.ranks for r in ND.simulation_based_calibration(ts, ens_th)]).tolist()
+    out['ranks'] = np.array([r.ranks for r in ND.simulation_based_calibration(ts[c0], ens_th[c0])]).tolist()
     # TARP: npe_diagnostics.tarp with the random reference points given; f as counts of draws
-    tp = ND.tarp(ts, ens_th, reference_points=S['refs'])
-    f = np.mean(np.linalg.norm(ens_th - S['refs'][:, None, :], axis=2) < np.linalg.norm(ts - S['refs'], axis=1)[:, None], axis=1)
+    tp = ND.tarp(ts[c0], ens_th[c0], reference_points=S['refs'][c0])
+    f = np.mean(np.linalg.norm(ens_th[c0] - S['refs'][c0][:, None, :], axis=2) < np.linalg.norm(ts[c0] - S['refs'][c0], axis=1)[:, None], axis=1)
     assert np.allclose(np.sort(f), tp.ecdf_x)
     out['tarp'] = np.round(f * Sd).astype(int).tolist()
-    # recovery: median and 10th / 90th percentiles (numpy linear); drawn for the first replicate of each truth, the
-    # summaries over all N
-    q = np.quantile(ens_th, [0.1, 0.5, 0.9], axis=1)
-    inside = np.mean((ts >= q[0]) & (ts <= q[2]), axis=0)
-    err = q[1] - ts
-    first = np.arange(0, N, R)
-    out['rec'] = {'q10': nested(q[0][first].T, 4), 'q50': nested(q[1][first].T, 4), 'q90': nested(q[2][first].T, 4),
+    # recovery: median and 10th / 90th percentiles (numpy linear) of the N rows
+    q = np.quantile(ens_th[c0], [0.1, 0.5, 0.9], axis=1)
+    inside = np.mean((ts[c0] >= q[0]) & (ts[c0] <= q[2]), axis=0)
+    err = q[1] - ts[c0]
+    out['rec'] = {'q10': nested(q[0].T, 4), 'q50': nested(q[1].T, 4), 'q90': nested(q[2].T, 4),
                   'inside': nested(inside), 'bias': nested(err.mean(axis=0) / np.sqrt(1.0 / 12.0)), 'rmse': nested(np.sqrt((err ** 2).mean(axis=0)) / np.sqrt(1.0 / 12.0))}
     # contraction: npe_diagnostics.posterior_contraction, and its spread over the observations
-    ct = ND.posterior_contraction(ts, ens_th)
-    per = 1.0 - ens_th.var(axis=1) / ts.var(axis=0)
+    ct = ND.posterior_contraction(ts[c0], ens_th[c0])
+    per = 1.0 - ens_th[c0].var(axis=1) / ts[c0].var(axis=0)
+    assert ex != 'calibrated' or int(np.argmax(ct.contraction)) == K0      # the engine's class parameter: the most contracted
     out['con'] = {'c': nested(ct.contraction), 'p10': nested(np.quantile(per, 0.1, axis=0)), 'p90': nested(np.quantile(per, 0.9, axis=0))}
     # information spectrum: npe_diagnostics.information_spectrum
-    out['eig'] = nested(ND.information_spectrum(ts, ens_th).eigenvalues)
+    out['eig'] = nested(ND.information_spectrum(ts[c0], ens_th[c0]).eigenvalues)
     # replicates: replicate_statistic without the finite-draw correction (the step applies it, a parameter), p_eff
     Sig0 = np.eye(P) / 12.0
     T, pe = [], []
@@ -236,8 +239,8 @@ def curves_of(lp_members, ex, noise):
 def encoder_of(S):
     """The encoder's numbers for one held-out set: covariance spectrum, effective rank (joint_diagnostics), the first
     three principal components (sign: the largest coordinate positive), the classes, k-means and its scores, and the
-    local check's neighbours (the three most central observations of the classes, their 100 nearest in z)."""
-    Z = S['zemb']
+    local check's neighbours (the most central observation of each class, their 100 nearest in z)."""
+    Z, cls = S['zemb'][CAL], S['cls'][CAL]
     zc = Z - Z.mean(0)
     ev, V = np.linalg.eigh(np.cov(zc, rowvar=False))
     o = np.argsort(ev)[::-1]
@@ -247,16 +250,16 @@ def encoder_of(S):
             V[:, i] = -V[:, i]
     from sklearn.cluster import KMeans
     km = KMeans(n_clusters=3, n_init=10, random_state=0).fit(Z)
-    cs = JD.cluster_scores(Z, S['cls'], seed=0)
+    cs = JD.cluster_scores(Z, cls, seed=0)
     picks, nn = [], []
     for cl in range(3):
-        idx = np.where(S['cls'] == cl)[0]
+        idx = np.where(cls == cl)[0]
         cen = Z[idx].mean(axis=0)
         o2 = int(idx[np.argmin(np.linalg.norm(Z[idx] - cen, axis=1))])
         picks.append(o2)
         nn.append(np.argsort(np.linalg.norm(Z - Z[o2], axis=1), kind='stable')[:100].tolist())
     return {'ev': nested(ev / ev.sum()), 'reff': r5(JD.effective_rank(Z)), 'scores': nested(zc @ V[:, :3], 5), 'held': nested(ev[:3] / ev.sum()),
-            'cls': S['cls'].tolist(), 'km': km.labels_.tolist(), 'ari': r5(cs['ari']), 'sil': r5(cs['silhouette']), 'picks': picks, 'nn': nn}
+            'cls': cls.tolist(), 'km': km.labels_.tolist(), 'ari': r5(cs['ari']), 'sil': r5(cs['silhouette']), 'picks': picks, 'nn': nn}
 
 
 # GD11 / D-241 / U4: the loaded model's table of parameters is the frames' ONE placeholder model, read from the kit
@@ -272,9 +275,9 @@ DRAWS = (10, 20)                                              # draws per networ
 
 def main():
     os.makedirs(OUT, exist_ok=True)
-    data = {'P': P, 'E': E, 'M': M, 'N': N, 'NT': NT, 'R': R, 'examples': list(EXAMPLES), 'splits': [s for s, _ in SPLITS], 'draws': [M * d for d in DRAWS],
+    data = {'P': P, 'E': E, 'M': M, 'N': int(CAL.size), 'n_rows': N, 'NT': NT, 'R': R, 'examples': list(EXAMPLES), 'splits': [s for s, _ in SPLITS], 'draws': [M * d for d in DRAWS],
             'k0': K0, 'f_over': F_OVER, 's_k': nested(S_K), 'bias': {str(k + 1): v for k, v in BIAS.items()}, 'lct_grid': nested(LCT_GRID),
-            'epochs': EPOCHS, 'patience': PATIENCE, 'cases': {}, 'lp': {}, 'enc': {}, 'truth': {}, 'curves': {}}
+            'cases': {}, 'lp': {}, 'enc': {}, 'truth': {}, 'curves': {}}
     raw = {'P': P, 'E': E, 'M': M, 'L': L, 'N': N, 'NT': NT, 'R': R, 'lct_grid': LCT_GRID.tolist(), 'draws': list(DRAWS), 's_k': S_K.tolist(), 'k0': K0, 'splits': {}}
     for sname, seed in SPLITS:
         S = make_split(seed)
@@ -282,7 +285,7 @@ def main():
               'zemb': b64f64(S['zemb']), 'cls': S['cls'].tolist(), 'examples': {}}
         data['enc'][sname] = encoder_of(S)
         rs['km'] = data['enc'][sname]['km']
-        data['truth'][sname] = nested(S['theta_star'].T, 4)
+        data['truth'][sname] = nested(S['theta_star'][CAL].T, 4)
         for ei, ex in enumerate(EXAMPLES):
             for Ls in DRAWS:
                 out, r, lp = compute(S, ex, Ls)

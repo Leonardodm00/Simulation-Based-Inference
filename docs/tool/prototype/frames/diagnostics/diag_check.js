@@ -5,7 +5,7 @@
 // (D) every primary number the frame embeds (HPD levels, ranks, TARP fractions, quantiles, contraction, the information
 //     spectrum, the replicate statistic, log q, the encoder's spectrum, components, k-means, ARI, silhouette and the
 //     local check's neighbours), recomputed independently here from the raw illustrative data (diag_raw.json), for
-//     both held-out sets, the three examples and both numbers of draws;
+//     the three examples and both numbers of draws; one row per simulated network, as sbitool/diagnostics.py;
 // (S) what the run's steps compute from them with the parameters (curves, bands, counts, the local estimate, the
 //     corrected T), recomputed here and compared with the frame's results;
 // (E) the failures' standard signatures, numerically; (L) the layout's own rules (no verdict sentence on a panel,
@@ -19,7 +19,13 @@ const K = require(__dirname + '/../shared/kit/kit_check.js');
 const FRAME = process.argv[2] || '/home/claude/work/frames_d232/diag/Diagnostics.dc.html';
 const RAWF = process.argv[3] || '/home/claude/work/frames_d232/diag/diag_raw.json';
 const F = K.load(FRAME);
-K.all(F);
+// the held-out set is there when the page has opened (diag_layout.js, L.opened: in a browser a microtask puts it in)
+const mk0 = F.mk, C0 = F.Component;
+// the kit's own suites expect a page where nothing is done and Run can do every step: they see the layout without its first
+// step, which no run can start (K-c); section (B) holds that step
+F.Component = class extends C0 { _L() { const L = super._L(); if (L.steps[0].id === 'heldout') { L.steps.shift(); L.steps.forEach(s => { s.needs = s.needs.filter(n => n !== 'heldout'); }); L.stepGroups.shift(); L.opened = function () {}; } return L; } };
+K.all(F); K.host(F); K.pageNeeds(F);
+F.Component = C0; F.mk = function (props) { const c = mk0(props); c._L().opened(); return c; };
 const need = F.need;
 let SEC = ''; const sec = s => { SEC = s; };
 function f64(b) { const B = Buffer.from(b, 'base64'); return new Float64Array(B.buffer, B.byteOffset, B.length / 8); }
@@ -48,7 +54,8 @@ function cholSolve(L, b, d) { const y = new Array(d); for (let i = 0; i < d; i++
 const RAW = JSON.parse(fs.readFileSync(RAWF, 'utf8'));
 const c0 = F.mk({}); F.render(c0); const KD = (function () { let d = null; try { d = c0._S('coverage').data; } catch (e) { d = null; } return d; })();
 need(!!KD && !!KD.cases, 'the frame\'s data are reachable');
-const P = RAW.P, M = RAW.M, N = RAW.N, NT = RAW.NT, E = RAW.E, LOG2PI = Math.log(2 * Math.PI), EXS = ['calibrated', 'overconfident', 'biased'], SPLITS = ['test', 'calibration'];
+const P = RAW.P, M = RAW.M, N = RAW.N, NT = RAW.NT, E = RAW.E, LOG2PI = Math.log(2 * Math.PI), EXS = ['calibrated', 'overconfident', 'biased'], SPLITS = ['test'];
+const CAL = []; for (let i = 0; i < N; i += RAW.R) CAL.push(i); const NC = CAL.length;      // the calibration rows: the first of each network
 const GRID = []; for (let i = 0; i <= 50; i++) GRID.push(i / 50);
 const ecdfOn = v => { const s = v.slice().sort((a, b) => a - b); let j = 0; return GRID.map(g => { while (j < s.length && s[j] <= g + 1e-12) j++; return j / s.length; }); };
 const dkw = (n, l) => Math.sqrt(Math.log(2 / (1 - l)) / (2 * n));
@@ -57,28 +64,28 @@ const REF = {};
 sec('D');
 SPLITS.forEach(sp => { const R = RAW.splits[sp], ts = f64(R.theta_star), ys = f64(R.ystar), Z = f32(R.z), refs = f64(R.refs), ze = f64(R.zemb);
   const T = (i, p) => ts[i * P + p], Y = (i, p) => ys[i * P + p];
-  const zemb = []; for (let i = 0; i < N; i++) zemb.push(Array.from(ze.subarray(i * E, (i + 1) * E)));
+  const zemb = []; for (const i of CAL) zemb.push(Array.from(ze.subarray(i * E, (i + 1) * E)));
   // the encoder
   const enc = KD.enc[sp], CZ = cov(zemb, 1), J = jacobi(CZ.C, E), ordr = J.w.map((w, i) => [w, i]).sort((a, b) => b[0] - a[0]), ev = ordr.map(x => Math.max(0, x[0])), tot = ev.reduce((a, b) => a + b, 0);
   arrClose(enc.ev, ev.map(v => v / tot), sp + ' explained variance', 2e-4, 1e-7); need(close(enc.reff, tot * tot / ev.reduce((a, b) => a + b * b, 0)), sp + ' effective rank');
   const axes = [0, 1, 2].map(a => { const vc = J.V.map(r => r[ordr[a][1]]); let im = 0; vc.forEach((v, i) => { if (Math.abs(v) > Math.abs(vc[im])) im = i; }); return vc[im] < 0 ? vc.map(v => -v) : vc; });
   arrClose([].concat(...enc.scores), [].concat(...zemb.map(zz => axes.map(ax => zz.reduce((a, v, k) => a + (v - CZ.m[k]) * ax[k], 0)))), sp + ' three principal components', 3e-4, 1e-5);
   arrClose(enc.held, ev.slice(0, 3).map(v => v / tot), sp + ' variance held by the three components', 2e-4, 1e-7);
-  const cls = R.cls, km = enc.km; need(JSON.stringify(cls) === JSON.stringify(enc.cls) && JSON.stringify(km) === JSON.stringify(R.km), sp + ' classes and k-means labels as stored');
+  const cls = CAL.map(i => R.cls[i]), km = enc.km; need(JSON.stringify(cls) === JSON.stringify(enc.cls) && JSON.stringify(km) === JSON.stringify(R.km), sp + ' classes and k-means labels as stored');
   const cent = [0, 1, 2].map(c => { const ii = km.map((l, i) => l === c ? i : -1).filter(i => i >= 0), m0 = new Array(E).fill(0); ii.forEach(i => zemb[i].forEach((v, k) => { m0[k] += v / ii.length; })); return m0; });
   need(km.every((l, i) => { const d = cent.map(cc => cc.reduce((a, v, k) => a + (v - zemb[i][k]) ** 2, 0)); return d[l] <= Math.min(...d) + 1e-12; }), sp + ' the k-means labels are a fixed point of Lloyd\'s step');
   const ari = (a, b) => { const tab = {}, ra = {}, rb = {}, c2 = x => x * (x - 1) / 2; a.forEach((x, i) => { const k = x + ',' + b[i]; tab[k] = (tab[k] || 0) + 1; ra[x] = (ra[x] || 0) + 1; rb[b[i]] = (rb[b[i]] || 0) + 1; });
     const sij = Object.values(tab).reduce((s, v) => s + c2(v), 0), sa = Object.values(ra).reduce((s, v) => s + c2(v), 0), sb = Object.values(rb).reduce((s, v) => s + c2(v), 0), ex = sa * sb / c2(a.length); return (sij - ex) / (0.5 * (sa + sb) - ex); };
   need(close(enc.ari, ari(cls, km)), sp + ' ARI');
   const nz = zemb.map(zz => { const nn = Math.hypot(...zz); return zz.map(v => v / nn); }); let sil = 0;
-  for (let i = 0; i < N; i++) { const sums = [0, 0, 0], cnts = [0, 0, 0]; for (let k = 0; k < N; k++) { if (k === i) continue; const d = 1 - nz[i].reduce((a, v, q) => a + v * nz[k][q], 0); sums[cls[k]] += d; cnts[cls[k]]++; }
-    const a = sums[cls[i]] / cnts[cls[i]], b = Math.min(...[0, 1, 2].filter(c => c !== cls[i]).map(c => sums[c] / cnts[c])); sil += (b - a) / Math.max(a, b) / N; }
+  for (let i = 0; i < NC; i++) { const sums = [0, 0, 0], cnts = [0, 0, 0]; for (let k = 0; k < NC; k++) { if (k === i) continue; const d = 1 - nz[i].reduce((a, v, q) => a + v * nz[k][q], 0); sums[cls[k]] += d; cnts[cls[k]]++; }
+    const a = sums[cls[i]] / cnts[cls[i]], b = Math.min(...[0, 1, 2].filter(c => c !== cls[i]).map(c => sums[c] / cnts[c])); sil += (b - a) / Math.max(a, b) / NC; }
   need(close(enc.sil, sil), sp + ' silhouette (cosine)');
   const picks = [0, 1, 2].map(cl => { const ii = cls.map((c, i) => c === cl ? i : -1).filter(i => i >= 0), cen = new Array(E).fill(0); ii.forEach(i => zemb[i].forEach((v, k) => { cen[k] += v / ii.length; }));
     let best = -1, bd = Infinity; ii.forEach(i => { const d = Math.hypot(...zemb[i].map((v, k) => v - cen[k])); if (d < bd) { bd = d; best = i; } }); return best; });
   need(JSON.stringify(picks) === JSON.stringify(enc.picks), sp + ' the local check\'s three observations');
   picks.forEach((o, j) => need(JSON.stringify(zemb.map((zz, i) => [Math.hypot(...zz.map((v, k) => v - zemb[o][k])), i]).sort((a, b) => a[0] - b[0] || a[1] - b[1]).slice(0, 100).map(x => x[1])) === JSON.stringify(enc.nn[j]), sp + ' the 100 nearest of observation ' + (o + 1)));
-  arrClose([].concat(...KD.truth[sp]), [].concat(...[...Array(P).keys()].map(p => [...Array(N).keys()].map(i => T(i, p)))), sp + ' the true values', 0, 6e-5);
+  arrClose([].concat(...KD.truth[sp]), [].concat(...[...Array(P).keys()].map(p => CAL.map(i => T(i, p)))), sp + ' the true values', 0, 6e-5);
   EXS.forEach(ex => { const X = R.examples[ex], mu = f64(X.mu), sd = f64(X.sd), idx = (i, j, p) => (i * M + j) * P + p;
     const lmem = (i, j, yv) => { let s = 0; for (let p = 0; p < P; p++) { const s0 = sd[idx(i, j, p)], u = (yv(p) - mu[idx(i, j, p)]) / s0; s += -0.5 * u * u - Math.log(s0) - 0.5 * LOG2PI; } return s; };
     const lphi = yv => { let s = 0; for (let p = 0; p < P; p++) s += -0.5 * yv(p) * yv(p) - 0.5 * LOG2PI; return s; };
@@ -91,25 +98,25 @@ SPLITS.forEach(sp => { const R = RAW.splits[sp], ts = f64(R.theta_star), ys = f6
       for (let i = 0; i < N; i++) for (let j = 0; j < M; j++) for (let l = 0; l < Ls; l++) for (let p = 0; p < P; p++) { const o = (i * S + j * Ls + l) * P + p, zz = Z[(((i * M + j) * RAW.L) + l) * P + p]; yd[o] = mu[idx(i, j, p)] + sd[idx(i, j, p)] * zz; th[o] = Phi(yd[o]); }
       const yv = (i, s) => p => yd[(i * S + s) * P + p];
       const hpd = [], hpdM = [...Array(M)].map(() => []);
-      for (let i = 0; i < N; i++) { const lt = lens(i, yt(i)); let ge = 0; for (let s = 0; s < S; s++) if (lens(i, yv(i, s)) >= lt) ge++; hpd.push(ge);
+      for (const i of CAL) { const lt = lens(i, yt(i)); let ge = 0; for (let s = 0; s < S; s++) if (lens(i, yv(i, s)) >= lt) ge++; hpd.push(ge);
         for (let j = 0; j < M; j++) { const ltj = lmem(i, j, yt(i)) - lphi(yt(i)); let g2 = 0; for (let l = 0; l < Ls; l++) { const q = yv(i, j * Ls + l); if (lmem(i, j, q) - lphi(q) >= ltj) g2++; } hpdM[j].push(g2); } }
       need(JSON.stringify(hpd) === JSON.stringify(cs.hpd) && JSON.stringify(hpdM) === JSON.stringify(cs.hpd_mem), tag + ' HPD levels of the ensemble and of each network, exactly');
-      const ranks = [...Array(P).keys()].map(p => [...Array(N).keys()].map(i => { let c = 0; for (let s = 0; s < S; s++) if (th[(i * S + s) * P + p] < T(i, p)) c++; return c; }));
+      const ranks = [...Array(P).keys()].map(p => CAL.map(i => { let c = 0; for (let s = 0; s < S; s++) if (th[(i * S + s) * P + p] < T(i, p)) c++; return c; }));
       need(JSON.stringify(ranks) === JSON.stringify(cs.ranks), tag + ' SBC ranks, exactly');
-      const fT = [...Array(N).keys()].map(i => { let dt = 0; for (let p = 0; p < P; p++) dt += (T(i, p) - refs[i * P + p]) ** 2; dt = Math.sqrt(dt); let c = 0; for (let s = 0; s < S; s++) { let d = 0; for (let p = 0; p < P; p++) d += (th[(i * S + s) * P + p] - refs[i * P + p]) ** 2; if (Math.sqrt(d) < dt) c++; } return c; });
+      const fT = CAL.map(i => { let dt = 0; for (let p = 0; p < P; p++) dt += (T(i, p) - refs[i * P + p]) ** 2; dt = Math.sqrt(dt); let c = 0; for (let s = 0; s < S; s++) { let d = 0; for (let p = 0; p < P; p++) d += (th[(i * S + s) * P + p] - refs[i * P + p]) ** 2; if (Math.sqrt(d) < dt) c++; } return c; });
       need(JSON.stringify(fT) === JSON.stringify(cs.tarp), tag + ' TARP fractions, exactly');
       const q = [0.1, 0.5, 0.9].map(() => [...Array(P)].map(() => [])), inside = [], bias = [];
-      for (let p = 0; p < P; p++) { let ins = 0, e = 0; for (let i = 0; i < N; i++) { const v = []; for (let s = 0; s < S; s++) v.push(th[(i * S + s) * P + p]); v.sort((a, b) => a - b);
-          const a1 = quant(v, 0.1), a5 = quant(v, 0.5), a9 = quant(v, 0.9); if (i % RAW.R === 0) { q[0][p].push(a1); q[1][p].push(a5); q[2][p].push(a9); } if (T(i, p) >= a1 && T(i, p) <= a9) ins++; e += a5 - T(i, p); }
-        inside.push(ins / N); bias.push(e / N / Math.sqrt(1 / 12)); }
+      for (let p = 0; p < P; p++) { let ins = 0, e = 0; for (const i of CAL) { const v = []; for (let s = 0; s < S; s++) v.push(th[(i * S + s) * P + p]); v.sort((a, b) => a - b);
+          const a1 = quant(v, 0.1), a5 = quant(v, 0.5), a9 = quant(v, 0.9); q[0][p].push(a1); q[1][p].push(a5); q[2][p].push(a9); if (T(i, p) >= a1 && T(i, p) <= a9) ins++; e += a5 - T(i, p); }
+        inside.push(ins / NC); bias.push(e / NC / Math.sqrt(1 / 12)); }
       ['q10', 'q50', 'q90'].forEach((k, j) => arrClose([].concat(...cs.rec[k]), [].concat(...q[j]), tag + ' recovery ' + k, 3e-4, 1e-4));
       arrClose(cs.rec.inside, inside, tag + ' recovery: truths inside'); arrClose(cs.rec.bias, bias, tag + ' recovery: mean offset', 2e-4, 1e-6);
-      const con = [], per = []; for (let p = 0; p < P; p++) { let m0 = 0; for (let i = 0; i < N; i++) m0 += T(i, p) / N; let pv = 0; for (let i = 0; i < N; i++) pv += (T(i, p) - m0) ** 2 / N;
-        let post = 0; const pp = []; for (let i = 0; i < N; i++) { let mm = 0; for (let s = 0; s < S; s++) mm += th[(i * S + s) * P + p] / S; let vv = 0; for (let s = 0; s < S; s++) vv += (th[(i * S + s) * P + p] - mm) ** 2 / S; post += vv / N; pp.push(1 - vv / pv); }
+      const con = [], per = []; for (let p = 0; p < P; p++) { let m0 = 0; for (const i of CAL) m0 += T(i, p) / NC; let pv = 0; for (const i of CAL) pv += (T(i, p) - m0) ** 2 / NC;
+        let post = 0; const pp = []; for (const i of CAL) { let mm = 0; for (let s = 0; s < S; s++) mm += th[(i * S + s) * P + p] / S; let vv = 0; for (let s = 0; s < S; s++) vv += (th[(i * S + s) * P + p] - mm) ** 2 / S; post += vv / NC; pp.push(1 - vv / pv); }
         con.push(1 - post / pv); per.push(pp.sort((a, b) => a - b)); }
       arrClose(cs.con.c, con, tag + ' contraction'); arrClose(cs.con.p10, per.map(v => quant(v, 0.1)), tag + ' contraction p10'); arrClose(cs.con.p90, per.map(v => quant(v, 0.9)), tag + ' contraction p90');
-      const muP = [...Array(N).keys()].map(i => { const r = new Array(P).fill(0); for (let s = 0; s < S; s++) for (let p = 0; p < P; p++) r[p] += th[(i * S + s) * P + p] / S; return r; });
-      const tsR = [...Array(N).keys()].map(i => [...Array(P).keys()].map(p => T(i, p))), Ce = cov(muP, 1).C, Cp = cov(tsR, 1).C, JP = jacobi(Cp, P), Wih = [];
+      const muP = CAL.map(i => { const r = new Array(P).fill(0); for (let s = 0; s < S; s++) for (let p = 0; p < P; p++) r[p] += th[(i * S + s) * P + p] / S; return r; });
+      const tsR = CAL.map(i => [...Array(P).keys()].map(p => T(i, p))), Ce = cov(muP, 1).C, Cp = cov(tsR, 1).C, JP = jacobi(Cp, P), Wih = [];
       for (let i = 0; i < P; i++) { Wih.push([]); for (let j = 0; j < P; j++) { let s = 0; for (let k = 0; k < P; k++) s += JP.V[i][k] * Math.pow(Math.max(JP.w[k], 1e-300), -0.5) * JP.V[j][k]; Wih[i].push(s); } }
       const mul = (A, B) => A.map(r => B[0].map((x, j) => r.reduce((a, v, k) => a + v * B[k][j], 0))), Mx = mul(mul(Wih, Ce), Wih);
       arrClose(cs.eig, jacobi(Mx.map((r, i) => r.map((v, j) => 0.5 * (v + Mx[j][i]))), P).w.map(v => Math.max(0, v)).sort((a, b) => b - a), tag + ' information spectrum', 3e-4, 1e-7);
@@ -122,20 +129,23 @@ SPLITS.forEach(sp => { const R = RAW.splits[sp], ts = f64(R.theta_star), ys = f6
 // ================================================================ (S) the steps' results with the parameters
 sec('S');
 function runWith(props, params) { const c = F.mk(props || {}); F.render(c); if (params) Object.keys(params).forEach(k => c._setParam(k, params[k])); c._runGo(); c._flush(); F.render(c); return c; }
-const SETTINGS = [[{}, { split: 'test', draws: 100 }], [{}, { split: 'calibration', draws: 50, cov_level: 0.99, sbc_bins: 20, sbc_level: 0.95, lct_k: 30, lct_level: 0.9, rep_correct: false, con_thr: 0.2, info_thr: 0.1, var_frac: 0.8, tarp_level: 0.975 }]];
+const SETTINGS = [[{}, { split: 'test', draws: 100 }], [{}, { split: 'test', draws: 50, cov_level: 0.99, sbc_bins: 20, sbc_level: 0.95, lct_k: 30, lct_level: 0.9, rep_correct: false, con_thr: 0.2, info_thr: 0.1, var_frac: 0.8, tarp_level: 0.975 }]];
 const SIG = {};
-EXS.forEach(ex => SETTINGS.forEach(([pr, pa]) => { const c = runWith({ example: ex }, pa), Rs = c._results(), Pm = c._params(), tag = Pm.split + '/' + ex + '/' + Pm.draws, ref = REF[tag];
-  need(c._ex() === ex && Object.keys(Rs).length === 11, tag + ': every step ran');
+EXS.forEach(ex => SETTINGS.forEach(([pr, pa]) => { const c = runWith({ example: ex }, pa), Rs = c._results(), Pm = c._params(), tag = Pm.split + '/' + ex + '/' + Pm.draws, ref = REF[tag], N = NC;
+  need(c._ex() === ex && Object.keys(Rs).length === 12, tag + ': every step ran');
   const cov = ecdfOn(ref.hpd); need(Rs.coverage.ens.every((v, i) => Math.abs(v - cov[i]) < 1e-12) && close(Rs.coverage.eps, dkw(N, Pm.cov_level)), tag + ': coverage curve and band at ' + Pm.cov_level);
   need(close(Rs.coverage.dev, Math.max(...cov.map((v, i) => Math.abs(v - GRID[i])))), tag + ': coverage largest gap');
   const B = Pm.sbc_bins, S = ref.S; ref.ranks.forEach((r, k) => { const u = r.map(x => (x + 0.5) / (S + 1)).sort((a, b) => a - b); let Dm = 0; u.forEach((x, i) => { Dm = Math.max(Dm, (i + 1) / N - x, x - i / N); });
     const h = new Array(B).fill(0); r.forEach(x => h[Math.floor(x * B / (S + 1))]++);
     need(close(Rs.sbc.per[k].D, Dm, 1e-12) && JSON.stringify(Rs.sbc.per[k].counts) === JSON.stringify(h), tag + ': SBC gap and histogram of ' + (k + 1)); });
-  const sl = Pm.sbc_level; need(Rs.sbc.lo.length === B && Rs.sbc.hi.length === B && Rs.sbc.lo.every(v => v === binomPpf((1 - sl) / 2, N, 1 / B)) && Rs.sbc.hi.every(v => v === binomPpf(1 - (1 - sl) / 2, N, 1 / B)) && close(Rs.sbc.eps, dkw(N, sl)) && close(Rs.sbc.epsFam, Math.sqrt(Math.log(2 * P / (1 - Pm.sbc_family)) / (2 * N))), tag + ': SBC bands');
+  const pb = new Array(B).fill(0); for (let q = 0; q <= S; q++) pb[Math.floor(q * B / (S + 1))] += 1 / (S + 1);      // the probability of each bin under uniform ranks
+  const sl = Pm.sbc_level; need(Rs.sbc.lo.length === B && Rs.sbc.hi.length === B && Rs.sbc.binProb.every((v, i) => close(v, pb[i], 1e-12)) && Rs.sbc.lo.every((v, i) => v === binomPpf((1 - sl) / 2, N, pb[i])) && Rs.sbc.hi.every((v, i) => v === binomPpf(1 - (1 - sl) / 2, N, pb[i])) && close(Rs.sbc.eps, dkw(N, sl)) && close(Rs.sbc.epsFam, Math.sqrt(Math.log(2 * P / (1 - Pm.sbc_family)) / (2 * N))), tag + ': SBC bands');
   const tp = ecdfOn(ref.f); need(Rs.tarp.random.ecp.every((v, i) => Math.abs(v - tp[i]) < 1e-12) && close(Rs.tarp.eps, dkw(N, Pm.tarp_level)), tag + ': TARP curve and band at ' + Pm.tarp_level);
   need(Rs.contraction.n === ref.con.filter(v => v >= Pm.con_thr - 1e-9).length, tag + ': informed parameters at ' + Pm.con_thr);
-  const k = Pm.lct_k, qq = (1 - Pm.lct_level) / 2 / RAW.lct_grid.length; Rs.local.obs.forEach((o, j) => need(o.rhat.every((v, i) => Math.abs(v - ref.nn[j].slice(0, k).filter(n => ref.hpd[n] <= RAW.lct_grid[i] + 1e-12).length / k) < 1e-12), tag + ': local estimate at observation ' + (o.obs + 1) + ' with k = ' + k));
+  const k = Pm.lct_k, qq = (1 - Pm.lct_level) / 2 / RAW.lct_grid.length; Rs.local.obs.forEach((o, j) => need(o.rhat.every((v, i) => Math.abs(v - ref.nn[j].slice(0, k).filter(n => ref.hpd[n] < RAW.lct_grid[i]).length / k) < 1e-12), tag + ': local estimate at observation ' + (o.obs + 1) + ' with k = ' + k));
   need(Rs.local.lo.every((v, i) => v === binomPpf(qq, k, RAW.lct_grid[i]) / k), tag + ': local band');
+  need(Rs.local.obs.every(o => o.p > 0 && o.p <= 1 && Math.abs(o.p * 201 - Math.round(o.p * 201)) < 1e-9), tag + ': the null test\'s p-values, multiples of 1/201 (' + Rs.local.obs.map(o => o.p.toFixed(3)) + ')');
+  need(JSON.stringify([].slice.call(Rs.heldout.theta)) === JSON.stringify([].concat(...CAL.map((i, k) => KD.truth.test.map(row => row[k])))) && Rs.heldout.N === NC && Rs.heldout.n === RAW.N && Rs.heldout.pairs === NT, tag + ': the held-out set: N networks, every row, the pairs, the true values');
   const Tc = ref.T.map(t => Pm.rep_correct ? t - P / S : t); need(Rs.replicate.T.every((t, i) => close(t, Tc[i], 3e-4, 1e-6)), tag + ': replicate T ' + (Pm.rep_correct ? 'with' : 'without') + ' the correction');
   const lr = Tc.map((t, i) => Math.log(Math.max(t, 1e-12) / ref.peff[i]) / Math.LN10).sort((a, b) => a - b); need(close(Rs.replicate.median, 0.5 * (lr[NT / 2 - 1] + lr[NT / 2]), 3e-4, 1e-4), tag + ': median log10(T / p_eff)');
   need(Rs.info.n === KD.cases[tag].eig.filter(v => v > Pm.info_thr).length, tag + ': informed directions at ' + Pm.info_thr);
@@ -149,7 +159,7 @@ sec('E');
   need(O.R.coverage.signed < 0 && O.R.coverage.dev > O.R.coverage.eps && st(O.c, 'coverage') === 'flag', 'overconfident: coverage below the diagonal, flagged');
   need(O.R.sbc.per.filter(q => q.shape === 'too narrow' && q.out).length >= 18, 'overconfident: S-shaped ECDFs, U-shaped ranks: ' + O.R.sbc.per.filter(q => q.shape === 'too narrow' && q.out).length + ' of 23');
   need(O.R.sbc.per.filter(q => { const h = q.counts; return h[0] + h[h.length - 1] > 2 * (h.slice(1, -1).reduce((a, v) => a + v, 0) / (h.length - 2)); }).length >= 18, 'overconfident: U-shaped rank histograms (both ends above twice an inner bin)');
-  need(st(O.c, 'tarp') === 'flag' && st(O.c, 'replicate') === 'flag' && st(O.c, 'curves') === 'flag' && O.R.local.obs.every(o => !o.inside), 'overconfident: TARP, replicates, curves and every local plot flagged');
+  need(st(O.c, 'tarp') === 'flag' && st(O.c, 'replicate') === 'flag' && st(O.c, 'curves') === 'flag' && st(O.c, 'local') === 'flag' && O.R.local.obs.every(o => o.p < 0.05), 'overconfident: TARP, replicates, curves and the local check flagged, every local test below 0.05 (' + O.R.local.obs.map(o => o.p.toFixed(3) + (o.inside ? ' inside' : ' outside')) + ')');
   need(B.R.coverage.signed < 0 && st(B.c, 'coverage') === 'flag', 'biased: coverage below the diagonal');
   const BI = Object.keys(KD.bias).map(k => [+k - 1, KD.bias[k]]);
   BI.forEach(([k, s]) => need((s > 0 ? B.R.sbc.per[k].sim.mf < 0.4 : B.R.sbc.per[k].sim.mf > 0.6) && B.R.sbc.per[k].out && Math.sign(B.R.recovery.bias[k]) === Math.sign(s), 'biased ' + KD.model.parameters[k].name + ': skewed ranks (' + B.R.sbc.per[k].shape + '), recovery offset ' + B.R.recovery.bias[k].toFixed(2)));
@@ -175,8 +185,8 @@ sec('L');
     need(MP.length === OLD.length && OLD.every((a, i) => same(a, MP[i])), 'U4 / D-241: the model is the kit\'s placeholder model and its names, symbols, units and ranges are this layout\'s former table, unchanged');
     need(JSON.stringify(PM.parameters.map(q => [q.id, q.name, q.symbol, q.unit, q.range])) === JSON.stringify(MP.map(q => [q.id, q.name, q.symbol, q.unit, q.range])) && KD.model.name === PM.name && KD.model.placeholder === true, 'U4: the data carry exactly shared/kit/placeholder_model.json');
     need(!/_PN\b|'g_AMPA'/.test(fs.readFileSync(__dirname + '/diag_data.py', 'utf8')), 'U4: no names table in the layout\'s data script'); }
-  need(L.steps.map(s => s.group).join() === 'npe,npe,npe,npe,npe,npe,npe,encoder,encoder,encoder,encoder' && L.stepGroups.map(g => g.name).join() === 'NPE,Encoder', 'the step groups NPE and Encoder');
-  need(L.steps.map(s => s.name).join() === 'Expected coverage,SBC,TARP coverage,Parameter recovery,Contraction per parameter,Local calibration,Held-out log-probability,Effective rank,Embedding of held-out simulations,Information spectrum,Replicate consistency', 'GD6: the run\'s checklist');
+  need(L.steps.map(s => s.group).join() === 'data,npe,npe,npe,npe,npe,npe,npe,encoder,encoder,encoder,encoder' && L.stepGroups.map(g => g.name).join() === 'Data,NPE,Encoder', 'the step groups Data, NPE and Encoder');
+  need(L.steps.map(s => s.name).join() === 'Held-out simulations,Expected coverage,SBC,TARP coverage,Parameter recovery,Contraction per parameter,Local calibration,Held-out log-probability,Effective rank,Embedding of held-out simulations,Information spectrum,Replicate consistency', 'GD6: the run\'s checklist');
   // U1: a short name for every step, a noun phrase of at most about 18 characters, no two alike
   need(L.steps.every(s => s.short && s.short.length <= 18 && !/^(the|a|an) /i.test(s.short)) && new Set(L.steps.map(s => s.short)).size === L.steps.length, 'U1: every step has a short name (' + L.steps.map(s => s.short).join(', ') + ')');
   // U7: a panel and the step that fills it share the name (the two SBC panels carry the step's name first); no article
@@ -229,30 +239,57 @@ sec('L');
     const cr = runWith({}); need(L.tourOk.ran(cr._S()) === true, 'tours: "ran" holds after a run'); cr.setState({ ex: 'overconfident' }); F.render(cr); need(L.tourOk.ran(cr._S()) === false && L.tourOk.over(cr._S()) === true, 'tours: after a change of example "ran" waits for a new run'); }
   // the embedding is a step's panel again (no logged copy before the run); before the run it is not drawn, in every dimension
   { const ce = F.mk({ layer: 'expert' }); F.render(ce); ce._applyPreset('encoder'); F.render(ce); need(L.panels.filter(p => p.id === 'embedding')[0].step === 'embedding' && !L.panels.filter(p => p.id === 'embedding')[0].feeds && ce._status('embedding').kind === 'notrun', 'the embedding waits for its step (status ' + ce._status('embedding').kind + ')'); }
-  need(/npe_diagnostics.tarp/.test(c._status('tarp').reason) && /not verified/.test(c._status('tarp').reason), 'TARP: its status popover names the pipeline\'s function and says the recording of its curve is not verified');
+  need(!/not verified/.test(JSON.stringify(c._infoParts('tarp')) + c._status('tarp').reason) && c._L().panels.filter(p => p.id === 'tarp')[0].info.code === 'hpc/npe_diagnostics.py tarp', 'TARP: the function that computes it is named, no doubt about its record left');
   need(/necessary condition only/.test(JSON.stringify(c._infoParts('coverage'))), 'the caution "necessary condition only" in the coverage panel\'s information');
   const mp = F.mk({ layer: 'author' }); mp.setState({ page: 'model' }); const R = F.render(mp, 'model page'); need(R.rendered.has('page-model'), 'the Model page');
-  const rows = L.railPages[0].rows(mp._S()); need(rows.some(r => r.v === 'TODO') && rows.some(r => /^Network 5/.test(r.k)) && rows.some(r => /Verified against the evaluation/.test(r.v)) && rows.some(r => r.k === 'Fields filled' && /^10 of 13/.test(r.v)), 'D-239: the card (10 of 13, TODO shown), the networks, the checks');
+  const rows = L.railPages[0].rows(mp._S()); need(rows.some(r => r.v === 'TODO') && L.railPages[0].rows(c._S()).some(r => r.k === 'Network 5' && /^mean held-out log q/.test(r.v)) && !rows.some(r => /gate/.test(r.v)) && rows.some(r => /Verified against the evaluation/.test(r.v)) && rows.some(r => r.k === 'Fields filled' && /^10 of 13/.test(r.v)), 'D-239: the card (10 of 13, TODO shown), the networks, the checks');
   const gp = F.mk({ layer: 'standard' }); need(!L.railPages[0].rows(gp._S()).some(r => /^Network/.test(r.k)), 'the table by network from Expert');
-  need(c._status('curves').avail && /cluster/.test(c._status('curves').avail), 'the curves are loaded from the run records');
+  need(/model file/.test(c._status('curves').avail) && /model file/.test(c._status('trials').avail), 'the training curves and the search are read from the model file');
   const src = ['diag_layout.js', 'diag_data.py', 'gen_diag.py', 'diag_check.js', 'make_tours.py', 'diagnostics.tours.json', 'diagnostics.md', 'README.md'].map(f => fs.readFileSync(__dirname + '/' + f, 'utf8')).join('');
   need(!/[^\x00-\x7f]/.test(src) && src.indexOf('\r') < 0, 'the sources are pure ASCII with LF');
   need(fs.statSync(FRAME).size < 3.2e6, 'the built file under 3.2 MB (' + (fs.statSync(FRAME).size / 1e6).toFixed(2) + ' MB)'); }
+// ================================================================ (B) what makes the layout follow the engine (block 100, commit B)
+sec('B');
+{ const text = c => JSON.stringify(c._L().panels.map(p => [p.info.what, p.info.read, p.info.estimator, p.info.keys, p.info.code, c._infoParts(p.id), c._status(p.id)])) + JSON.stringify(c._L().params.map(q => q.explain));
+  const c = runWith({ layer: 'author' }), L = c._L(), all = text(c);
+  ['two replicates each', 'first of its two', '1/B', '\u2264 \u03b1', '<= alpha', 'patience', 'against its order', 'very last ones', 'lowest held-out loss,', 'null test is not run', 'run records'].forEach(w => need(all.indexOf(w) < 0, 'the text no longer says "' + w + '"'));
+  ['1[h_{n} < \u03b1]', '1[h_{n} < alpha]', 'Bin(N, p_{b})', 'does not say in which order', 'every held-out window whose parameters lie inside'].forEach(w => need(all.indexOf(w) >= 0, 'the text says "' + w + '"'));
+  need((all.match(/own mark/g) || []).length >= 4, 'the page\'s own marks are called its own');
+  // the first step: never chosen by Run, done when it is filled; the eleven wait for it
+  const e = mk0({ layer: 'standard' }); let R = F.render(e, 'no held-out set'); const why = L.steps[0].unavailable();
+  need(e._runList().length === 0 && e._stepperSteps().every(s => s.state === 'blocked' && s.off) && e._stepperSteps().length === 12 && L.steps.slice(1).every(s => s.needs[0] === 'heldout'), 'without a held-out set nothing can run, and every step says why');
+  need(e._status('coverage').kind === 'needs' && e._status('coverage').reason.indexOf(why) > 0, 'a panel waits for it: ' + e._status('coverage').reason);
+  const card = q => q._L().cards[0].rows(q._S()); need(card(e).filter(q => q.buttons).map(q => q.buttons[0].label + (q.buttons[0].dis ? ' off' : '')).join() === 'Load the evaluation,Compute from simulations' && card(e)[0].text === 'nothing yet', 'the card: two buttons, nothing yet');
+  // an action under way on the step no run can start: the stepper shows it, Run is off, Cancel is there; then its record frees the others
+  let stopped = 0; e.kitPatch({ running: { step: 'heldout', subject: '_', frac: 0.5, note: 'sampling the model', elapsed: 3, cancel: () => { stopped++; } } }); R = F.render(e, 'the action runs');
+  const s = e._stepperSteps(), v = e.renderVals(); need(s.length === 1 && s[0].id === 'heldout' && s[0].state === 'running' && !s[0].off && v.cancelOn && v.runDis !== false, 'the action shows as the running step, with Cancel (' + JSON.stringify(s.map(q => [q.id, q.state])) + ')');
+  need(e._status('coverage').kind === 'needs', 'a panel still says what it waits for while the action runs');
+  v.runCancel(); need(stopped === 1 && !e._running(), 'Cancel calls the action\'s cancel');
+  e._L().opened(); F.render(e, 'filled'); need(e._done('heldout') && e._runList().length === 11 && e._runList().indexOf('heldout') < 0 && card(e)[1].text === '400, each with two windows', 'filled: done, never in Run\'s list, the eleven are free');
+  e._runGo(); e._flush(); need(Object.keys(e._results()).length === 12 && e._stepperVals().stMiniText === '12 of 12', 'all run'); e._L().opened(); need(e._runList().length === 11, 'a new held-out set makes every check stale');
+  // one window of each network: the replicate check cannot run, and says so
+  const o = runWith({ layer: 'author' }), H1 = Object.assign({}, o._results().heldout, { pairs: 0 }); o.kitPatch({ results: { _: { heldout: H1, replicate: null } }, ran: { _: { heldout: { params: {} } } } }); need(o._runList().length === 10 && o._runList().indexOf('replicate') < 0 && /one window of each/.test(o._status('replicate').reason) && o._status('replicate').kind === 'needs', 'without pairs the replicate check is left out, with its reason (' + o._runList().length + ')');
+  // the split the engine refuses
+  const q = runWith({}); q._setParam('split', 'calibration'); const pr = q._problems().filter(x => x.severity === 'refuse'); need(pr.length === 1 && pr[0].cause === 'split' && JSON.stringify(pr[0].fixes[0].patch) === '{"split":"test"}' && q.renderVals().runDis !== false, 'the calibration split is refused with its reason and its fix');
+  // the fixes on the engine's own problems
+  const P = c._L().problems(c._S(), [{ id: 'A wide neighbourhood:diagnostics.local.n_neighbors', values: { k: 50, N: 97, share: 4 } }, { id: 'Draws per observation:diagnostics.draws.per_observation', values: { draws: 100, M: 5, n_post: 87 } }, { id: 'No held-out arrays:', name: 'x' }]);
+  need(P.length === 2 && P[0].fixes[0].patch.lct_k === 24 && P[1].fixes[0].patch.draws === 85, 'the fixes from the numbers the engine\'s lines name'); }
 // ================================================================ (C) the drawings apart from the illustrative data
 sec('C');
 { const CUT = /^[ \t]*\/\/ @illustrative\b[\s\S]*?^[ \t]*\/\/ @end\b[^\n]*\n/gm, src = fs.readFileSync(__dirname + '/diag_layout.js', 'utf8'), left = src.replace(CUT, '');
   const code = F.code.replace(CUT, '').replace(/^var KIT_DATA = .*;$/m, 'var KIT_DATA = PAGE_DATA;'), DCL = Object.getPrototypeOf(F.Component), own = F.Component;
-  need(src.match(CUT).length === 2 && !/@illustrative|\/\/ @end/.test(left) && F.code.indexOf(src.match(CUT)[1]) > 0, 'C2: two marked blocks, whole, and the frame built with them');
-  const words = left.replace(/^\s*\/\/.*$/gm, '').match(/\bmedian\(|\b(dkw|binomPpf|ecdfOn|maxDev|meanDev|caseOf|sbcOf|shapeOf|SIM|compute|byExample|D\.(cases|enc|lp|curves|trials|truth|k0|N|P|M|E|R|epochs|patience|bias|model))\b/g) || [];
+  need(src.match(CUT).length === 4 && !/@illustrative|\/\/ @end/.test(left) && src.match(CUT).every(q => F.code.indexOf(q) > 0), 'C2: the marked blocks, whole, and the frame built with them');
+  const words = left.replace(/^\s*\/\/.*$/gm, '').match(/\bmedian\(|\.compute\b|\bcompute\s*[:=]|\b(dkw|binomPpf|ecdfOn|maxDev|meanDev|caseOf|sbcOf|shapeOf|SIM|byExample|D\.(cases|enc|lp|curves|trials|truth|k0|N|P|M|E|R|epochs|patience|bias|model))\b/g) || [];
   need(words.length === 0, 'C2: no generator and no name of the frame\'s data outside the marked blocks (' + words.join(', ') + ')');
-  function page(data, props) { F.Component = new Function('DCLogic', 'PAGE_DATA', code + '\nreturn Component;')(DCL, data); try { return F.mk(props); } finally { F.Component = own; } }
+  function page(data, props) { F.Component = new Function('DCLogic', 'PAGE_DATA', code + '\nreturn Component;')(DCL, data); try { return mk0(props); } finally { F.Component = own; } }
   // everything a panel shows: the canvas calls, the hit regions, the view's points, the legend, the status, the information
   function shown(c, pid) { const p = c._P(pid), S = c._S(pid), log = [], t = { kitAxes: [] }, err = (c._cbErr || []).length;
+    if (c._none(pid)) { const st0 = c._status(pid), o0 = { log: [], hits: null, spec: null, legend: c._legendOf(pid), status: [st0.kind, st0.reason], info: c._infoParts(pid), err: (c._cbErr || []).slice(err), axes: 0 }; o0.text = JSON.stringify([0, 0, [], o0.status, o0.info]); return o0; }
     const ctx = new Proxy(t, { get(o, k) { if (k in o) return o[k]; if (k === 'measureText') return s => ({ width: 6 * String(s).length }); return function () { log.push([k].concat([].slice.call(arguments))); }; }, set(o, k, v) { o[k] = v; log.push([k, v]); return true; } });
     const hits = p.draw ? c._cb(p.draw, [ctx, { x: 0, y: 0, w: 640, h: 360 }, S, c._lib().D], [], pid + '.draw') : null, st = c._status(pid), spec = p.view ? c._viewSpec(pid) : null;
     const out = { log: log, hits: hits, spec: spec && { comps: spec.comps, held: spec.held, pts: spec.pts, groups: spec.groups }, legend: c._legendOf(pid), status: [st.kind, st.reason], info: c._infoParts(pid) };
     out.err = (c._cbErr || []).slice(err); out.text = JSON.stringify([log.filter(q => q[0] === 'fillText').map(q => q[1]), hits || 0, out.legend.map(q => q.name), out.status, out.info]); out.axes = t.kitAxes.length; return out; }
-  const pageData = ex => ({ model: KD.model, classParameter: KD.classParameter, embeddingDim: KD.embeddingDim, heldout: KD.heldout, training: KD.training.byExample[ex], search: KD.search, card: KD.card.byExample[ex] });
+  const pageData = ex => ({ model: KD.model, embeddingDim: KD.embeddingDim, simulations: KD.simulations, training: KD.training.byExample[ex], search: KD.search, card: KD.card });
   function give(c, R, W) { const w = {}; Object.keys(R).forEach(k => { w[k] = Object.assign({}, W[k], { ex: null }); }); c.setState({ results: { _: R }, ranWith: { _: w } }); c._resLatest = null; c._ranLatest = null; return c; }
   const clean = v => { const o = Object.assign({}, v); delete o.sim; return o; };
   EXS.forEach(ex => ['standard', 'author'].forEach(layer => { const a = F.mk({ example: ex, layer: layer }); F.render(a); a._runGo(); a._flush(); a.kitSelect(['par:2'], 'set');
@@ -260,13 +297,14 @@ sec('C');
     const b = page(pageData(ex), { layer: layer }); give(b, R, a._ranWith()); b.kitSelect(['par:2'], 'set');
     need(b._L().steps.every(s => !s.compute) && !b._L().example && !b._L().tourDo.exOver, 'C2: the cut layout has no computation, no example');
     ['class', 'param'].forEach(by => { [a, b].forEach(c => c.setState({ more: { embedding: { by: by } } }));
-      a._L().panels.forEach(p => { const x = shown(a, p.id), y = shown(b, p.id), k = ['log', 'hits', 'spec', 'legend', 'status', 'info'].filter(q => JSON.stringify(x[q]) !== JSON.stringify(y[q])); need(!k.length && !x.err.length && !y.err.length && (x.log.length > 20 || (x.spec && x.spec.pts.length === N)), 'C1: ' + p.id + ', ' + ex + ', ' + layer + ', by ' + by + ': the same picture and words from the values alone (' + k.concat(x.err, y.err).join('; ') + ')'); }); });
-    need(JSON.stringify(a._L().railPages[0].rows(a._S())) === JSON.stringify(b._L().railPages[0].rows(b._S())) && JSON.stringify(a._L().popovers[0].blocks[1].rows(a._S())) === JSON.stringify(b._L().popovers[0].blocks[1].rows(b._S())), 'C1: the Model page and the list of parameters from the values alone, ' + ex + ', ' + layer); }));
-  // nothing given: before a run, and with a run that returned no value (the kit stores `true`)
-  const EMPTY = /Nothing to draw: missing or not defined: /;
-  [{}, { model: KD.model }].forEach(data => { const c = page(data, { layer: 'author' }); F.render(c, 'no data'); c._runGo(); c._flush(); F.render(c, 'no data, run');
-    c._L().panels.forEach(p => { const s = shown(c, p.id); need(!s.err.length && s.axes === 0 && !(s.hits || []).length && !s.spec && !s.legend.length && s.status[0] === 'needs' && EMPTY.test(s.status[1]) && (!p.draw || s.log.filter(q => q[0] === 'fillText').map(q => q[1]).join(' ') === s.status[1]), 'C2: ' + p.id + ' without a value: empty, the reason in the picture, the status and the information (' + s.status.join(': ') + ' ' + s.err + ')'); });
-    need(!(c._cbErr || []).length && c._L().railPages[0].rows(c._S()).length === 1 && c._problems().length === 0, 'C2: no data: nothing throws, the Model page says that no description is loaded (' + (c._cbErr || []).join('; ') + ')'); });
+      a._L().panels.forEach(p => { const x = shown(a, p.id), y = shown(b, p.id), k = ['log', 'hits', 'spec', 'legend', 'status', 'info'].filter(q => JSON.stringify(x[q]) !== JSON.stringify(y[q])); need(!k.length && !x.err.length && !y.err.length && (x.log.length > 20 || (x.spec && x.spec.pts.length === NC)), 'C1: ' + p.id + ', ' + ex + ', ' + layer + ', by ' + by + ': the same picture and words from the values alone (' + k.concat(x.err, y.err).join('; ') + ')'); }); });
+    need(JSON.stringify(a._L().railPages[0].rows(a._S())) === JSON.stringify(b._L().railPages[0].rows(b._S())) && JSON.stringify(a._L().cards[0].rows(a._S())) === JSON.stringify(b._L().cards[0].rows(b._S())) && JSON.stringify(a._L().popovers[0].blocks[1].rows(a._S())) === JSON.stringify(b._L().popovers[0].blocks[1].rows(b._S())), 'C1: the Model page and the list of parameters from the values alone, ' + ex + ', ' + layer); }));
+  // nothing given: no held-out set; then a run that returned no value (the kit stores `true`)
+  const EMPTY = /Nothing to draw: missing or not defined: |This model file does not hold /;
+  [{}, { model: KD.model }].forEach(data => [false, true].forEach(ran => { const c = page(data, { layer: 'author' }); F.render(c, 'no data'); if (ran) c.kitPatch({ results: { _: Object.fromEntries(c._L().steps.map(s => [s.id, true])) }, ran: { _: Object.fromEntries(c._L().steps.map(s => [s.id, { params: {} }])) } }); F.render(c, 'no data, results without a value');
+    c._L().panels.forEach(p => { const s = shown(c, p.id), out = F.canvas(640, 360), cx = out.getContext(), told = []; cx.fillText = q => told.push(q); c._paint(cx, p.id, { w: 640, h: 360 }, c._S(p.id));
+      need(!s.err.length && !s.legend.length && !s.spec && (ran || !p.step ? s.status[0] === 'notrun' && EMPTY.test(s.status[1]) : s.status[0] === 'needs') && told.join(' ') === s.status[1] && !cx.kitAxes.length, 'C2: ' + p.id + (ran ? ' with a result without a value' : ' before anything') + ': empty, the reason in the picture and in the status (' + s.status.join(': ') + ' | ' + told.join(' ') + ' ' + s.err + ')'); });
+    need(!(c._cbErr || []).length && c._L().railPages[0].rows(c._S()).length === 1 && c._problems().length === 0, 'C2: no data: nothing throws, the Model page says that no description is loaded (' + (c._cbErr || []).join('; ') + ')'); }));
   // each value taken away in turn (null, and NaN in place of every number of a list): the panel is as it was, or it says so
   ['calibrated', 'overconfident', 'biased'].forEach(ex => { const a = F.mk({ layer: 'author', example: ex }); F.render(a); a._runGo(); a._flush(); const R0 = {}; Object.keys(a._results()).forEach(k => { R0[k] = clean(a._results()[k]); });
     const nan = v => typeof v === 'number' ? NaN : v && v.shape ? Object.assign(new Float64Array(v.length).fill(NaN), { shape: v.shape }) : Array.isArray(v) ? v.map(nan) : v && typeof v === 'object' ? Object.keys(v).reduce((o, k) => { o[k] = nan(v[k]); return o; }, {}) : v;
@@ -275,7 +313,7 @@ sec('C');
     Object.keys(R0).forEach(id => { const paths = []; Object.keys(R0[id]).forEach(k => { paths.push([k]); const v = R0[id][k]; if (v && typeof v === 'object' && !Array.isArray(v) && !v.shape) Object.keys(v).forEach(q => paths.push([k, q])); });
       if (id === 'sbc') Object.keys(R0.sbc.per[KD.k0]).forEach(q => paths.push(['per', q]));
       paths.forEach(path => [() => null, nan].forEach((fn, j) => { const R = Object.assign({}, R0); R[id] = path[0] === 'per' && path[1] ? Object.assign({}, R0.sbc, { per: R0.sbc.per.map((q, k) => k === KD.k0 ? at(q, [path[1]], fn) : q) }) : at(R0[id], path, fn); const b = mkB(R);
-        b._L().panels.filter(p => p.step).forEach(p => { n++; const s = shown(b, p.id), same = s.text === base[p.id], said = EMPTY.test(s.status[1]) || /not defined/.test(s.text), bad = /\b(null|undefined|NaN|Infinity)\b/.test(s.text.replace('null test', ''));
-          need(!s.err.length && (same || said) && (same || !bad), 'C2: ' + p.id + ' with ' + id + '.' + path.join('.') + (j ? ' NaN' : ' null') + ': as it was, or it says what is missing (' + (s.err[0] || '') + (bad ? ' a bare null or NaN in a text' : '') + ')'); }); })); });
-    console.log('(C) values taken away, panels looked at, ' + ex + ': ' + n); }); }
+        b._L().panels.filter(p => p.step).forEach(p => { n++; const s = shown(b, p.id), same = s.text === base[p.id], said = EMPTY.test(s.status[1]) || /not defined/.test(s.text), bad = /\b(null|undefined|NaN|Infinity)\b/.test(s.text.replace(/null replicates/g, ''));
+          need(!s.err.length && (same || said || path[0] === 'from') && (same || !bad), 'C2: ' + p.id + ' with ' + id + '.' + path.join('.') + (j ? ' NaN' : ' null') + ': as it was, or it says what is missing (' + (s.err[0] || '') + (bad ? ' a bare null or NaN in a text' : '') + ')'); }); })); });
+    need(n > 2000, '(C) values taken away, panels looked at, ' + ex + ': ' + n); }); }
 process.exit(K.report(F));

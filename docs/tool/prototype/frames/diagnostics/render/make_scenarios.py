@@ -44,6 +44,7 @@ for L in ('guided', 'standard', 'expert', 'author'):
              {'click': 'tour:route-hpc'}, S('runpanel-hpc', click='tour:run-open'), ESC, {'click': 'tour:route-local'},
              S('config', click='tour:rail-config'), S('arrange', click='tour:rail-arrange'), S('tours', click='tour:rail-tours'), S('model', click='tour:rail-model'), {'click': 'tour:sheet-close'},
              S('settings', click='tour:settings-open'), ESC,
+             S('card-heldout', eval="(function(){document.querySelector('[data-tour=card-heldout]').scrollIntoView();return 1})()"),
              S('split-drag', eval="(function(){var c=%s;var s=c._layout().splits.filter(function(q){return q.kind==='root'||q.kind[0]==='g'})[0];c.setState({dragKey:s.kind+':'+s.i});c._moveSplit(s.kind,s.i,-90);return 1})()" % I),
              {'eval': "%s.setState({dragKey:null})" % I},
              S('overconfident', eval="%s.setState({ex:'overconfident'})" % I), S('overconfident-ran', click='tour:run-go', waitMax=30000),
@@ -58,6 +59,12 @@ for L in ('guided', 'standard', 'expert', 'author'):
     if L != 'guided':
         steps += [S('calibration', eval="%s._applyPreset('calibration')" % I), S('accuracy', eval="%s._applyPreset('accuracy')" % I)]
     steps += [{'eval': "%s._applyPreset('overview')" % I}, S('explanations', eval="%s.setState({explain:true})" % I), S('explanations-params', click='tour:params-coverage'), S('explanation-level', click='tour:explain-par-cov_level'), ESC, ESC]
+    # the held-out set: none yet, being filled by its action, the other split refused
+    steps += [S('no-heldout', eval="(function(){var c=%s;c.kitPatch({results:{_:{heldout:null}}});c.setState({results:{_:{}},ranWith:{_:{}},explain:false,runSel:null});c._resLatest={_:{}};c._ranLatest={_:{}};return 1})()" % I),
+              S('no-heldout-panel', click='tour:run-open'), ESC, S('no-heldout-status', click='tour:status-coverage'), ESC,
+              S('filling', eval="(function(){%s.kitPatch({running:{step:'heldout',subject:'_',frac:0.4,note:'sampling the model',elapsed:12,cancel:function(){}}});return 1})()" % I, wait=600),
+              S('filling-panel', click='tour:run-open'), ESC, {'eval': "%s.kitPatch({running:null})" % I},
+              S('filled', click='tour:cardbtn-heldout-load', waitMax=8000), S('refused-split', eval="%s._setParam('split','calibration')" % I), S('refused-split-panel', click='tour:run-open'), ESC]
     json.dump({'frame': FRAME, 'sizes': ['1440x900', '1280x800', '1100x760'], 'props': {'layer': L}, 'steps': steps}, open(HERE + 'sc_%s.json' % L, 'w'), indent=1)
 walk = {'frame': FRAME, 'sizes': ['1440x900'], 'props': {'layer': 'author'}, 'steps': [
     S('ran', click='tour:run-go', waitMax=30000), S('light', eval="%s.setState({pal:'forest'})" % I),

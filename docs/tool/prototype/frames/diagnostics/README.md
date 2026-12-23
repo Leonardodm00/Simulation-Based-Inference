@@ -3,22 +3,22 @@
 The checks of the two networks of a model, the encoder and the NPE, on simulations held out from training; it needs
 only the model (contract V10 for what it shows, V15 and GD0 to GD11 for how; D-238 item 4, D-239, D-240, D-241). The
 layout is ONE declarative object, `diag_layout.js` (`kitLayout(kit)`): its panels, their information and parameters,
-the run's eleven steps, the presets, the Model page. Everything else (shell, heads, status icons, popovers, Run card
+the run's twelve steps, the presets, the Model page. Everything else (shell, heads, status icons, popovers, Run card
 and panel, Configuration page, splitters, colours, the 1D / 2D / 3D view, tours) is the shared kit's
 (`../shared/kit/`, inlined unchanged by `kit_build.py`).
 
 **Every number is illustrative data**, written by `diag_data.py` (seeded). The illustrative model is our own
 construction, not the pipeline's simulator: 23 parameters, a uniform prior, an exact Gaussian posterior in probit
 coordinates (so the right answer is known), an ensemble of 5 networks drawn around it, three examples (well calibrated;
-overconfident, every network 0.75 as wide; biased, six parameters shifted by 0.9 posterior sd), two held-out sets of
-400 observations (200 true vectors, two replicates each), 50 or 100 draws per observation, an embedding of dimension
+overconfident, every network 0.75 as wide; biased, six parameters shifted by 0.9 posterior sd), one held-out set of 800
+rows (400 true vectors, two windows each), of which every check uses one row per true vector (N = 400), as the tool's
+engine does (D-306), 50 or 100 draws per observation, an embedding of dimension
 32. The script calls the pipeline's own functions (`hpc/npe_diagnostics.py`, `hpc/npe_local.py`,
 `hpc/joint/stage3/joint_diagnostics.py`, `hpc/joint/replicate_statistic.py`, read-only) for the primary outputs (HPD
 levels, ranks, TARP fractions, quantiles, contraction, the information spectrum, the replicate statistic, the
 encoder's spectrum, three principal components, k-means, ARI, silhouette); the run's steps (the marked block of
-`diag_layout.js`, see "The drawings and the illustrative data") turn them into curves, bands, counts and readings with the parameters' values. The two seeds were chosen so that the
-well-calibrated example passes every band. The training curves and the search's trials are illustrative shapes (run
-records), anchored on the computed held-out log-probabilities.
+`diag_layout.js`, see "The drawings and the illustrative data") turn them into curves, bands, counts and readings with the parameters' values. The seed was chosen so that the
+well-calibrated example passes every band. The training curves and the search's trials are illustrative shapes, anchored on the computed held-out log-probabilities.
 
 The parameters' names (`g_AMPA` ... `tau_AHP`, with units and ranges) are PLACEHOLDERS of the loaded model's table
 (D-241): since kit da1cb70 they are the frames' ONE placeholder model, `../shared/kit/placeholder_model.json`, read by
@@ -51,18 +51,44 @@ example values of D-239 (`CARD` in `diag_data.py`): the illustrative project hol
   head of the file lists every field;
 - **the illustrative data**, between the lines `// @illustrative` and `// @end`: the generators `SIM[step]` that return
   those forms from `diag_data.json`, the training, search and card records per example, the example switch with its tour's
-  actions. The application's build cuts these blocks (`sbitool/web/pages/src/build_pages.py`), and the server's records take
-  their place through an adapter. (Two blocks: the second, one line, picks an example's record.)
+  actions, the illustrative actions of the card "Held-out simulations". The application's build cuts these blocks (`sbitool/web/pages/src/build_pages.py`), and the server's records take
+  their place through an adapter. (Four blocks: the other three are one line each: an example's record, the frame's own advices, the card's action.)
 
 A missing value never becomes a number. `WANTS` lists what each panel cannot be drawn without; when one is absent, null or
-NaN, the picture is empty with the sentence "Nothing to draw: missing or not defined: ...", the status and the information
-say the same, and the legend is empty. (The embedding is drawn by the kit's view, which has no place for a sentence: its
-picture is blank and the status and the information give the reason.) A single statistic that is not defined reads "not
+NaN, the panel is empty with the sentence "Nothing to draw: missing or not defined: ..." under the kit's ring (`pending`,
+kit README (14), K-b), the status "Nothing yet" says the same, and there is no legend. A single statistic that is not defined reads "not
 defined". `diag_check.js` (C) cuts the blocks as the build does and checks: no generator and no name of the frame's data is
 left; given the values alone, every panel draws, says and lists exactly what the frame does; without a value every panel is
 empty with its reason; each value taken away in turn (null, then NaN) gives no exception and no bare null in a text.
 
 The ids of the two advices are `"<name>:<configuration key>"`, so that their `why` and fixes attach to the engine's.
+
+## Commit B of block 100 (2026-12-23): the layout follows its engine (`sbitool/diagnostics.py`)
+
+What is visible, one change per line, and where:
+
+| Change | Where it shows |
+|---|---|
+| A first step "Held-out simulations", group "Data", that Run never chooses; the other eleven need it | the stepper, the Run panel, the status bar's count (12); every panel while there is no held-out set |
+| A card "Held-out simulations": what is loaded, "Load the evaluation", a bank, windows per network, "Compute from simulations" | between the cards Run and View |
+| One window of each simulated network (N = 400 true vectors) instead of 400 rows of 200 | every panel that a step fills |
+| The rank histogram's band and expected count per bin, from the bins' own probabilities | SBC, one parameter |
+| Local calibration counts h_n < alpha, strictly, as `hpc/npe_local.py`; its p-value (200 null replicates) on hover | Local calibration; two formulas |
+| Parameter recovery shows all N networks | Parameter recovery |
+| Log-probability over every held-out window in the prior's box, and says so | Held-out log-probability |
+| Search trials in the order of their names; a trial without a loss is a tick on the axis; no sentence on the order of the search | Search trials |
+| Training: the axis ends at the last epoch; no patience, no maximum number of epochs | Training and validation (the overconfident example ends at epoch 34) |
+| Axis ticks chosen for the number of directions | Effective rank, Information spectrum |
+| "Calibration split (no stored draws)": choosing it is refused, with the reason and the fix | the parameter "Held-out set", the Problems |
+| Model page: no gate weights; the mean log q of each network once the step has run | the Model page |
+| The page's own marks (1.5, 0.15, e^{0.2}, 1 nat, the words on the silhouette) are called its own | the information |
+| The replicate check is unavailable, with its reason, when each network has one window | Replicate consistency |
+| The tour "Reading the checks" gains a stop at the card | Tutorials |
+
+The frame opens as on a project whose evaluation is loaded (`L.opened`, in a microtask: as the application does it). The kit's own
+checks see the layout without its first step, because they expect a page where nothing is done; section (B) of
+`diag_check.js` checks that step. `make_tours.py` also writes the application's tours
+(`sbitool/web/pages/src/diagnostics/tours.json`): without the example switch, which the application does not have.
 
 ## Regenerate and check
 
@@ -121,7 +147,7 @@ Hermans et al. 2022 (TMLR), Lemos et al. 2023 (ICML), Zhao et al. 2021 (UAI).
   declarations are made in ONE place, `levelParam` in `diag_layout.js` (`var LEVEL_PCT = false`); the steps receive the
   fraction. The check asserts 0.95 in the configuration and "95 %" on screen.
 - The Model page reads the model card from `kit.project.model.card` (the illustrative project, kit 43e4b63); the layout
-  holds no card of its own. "By network" adds, per network, the mean held-out log q of the chosen example.
+  holds no card of its own. "By network" gives the mean held-out log q of each network once Held-out log-probability has run.
 
 ## Explanations of the parameters (`params[].explain`, U13)
 
@@ -129,7 +155,7 @@ Written in `PARAM_EXPLAIN` (`diag_layout.js`): plain for every layer, formal fro
 
 | Parameter | Plain explanation | Source of the formal text |
 |---|---|---|
-| Held-out set (`split`) | Which held-out simulations every check is computed on: the test split or the calibration split. Both were kept out of training, so their true parameters are known and were never seen by the networks. | own reasoning, the pipeline's split (`SBI_PIPELINE.md`) |
+| Held-out set (`split`) | Which held-out simulations every check is computed on. The evaluation of a model stores posterior draws for the test split only, so the calibration split cannot be used. | own reasoning, the pipeline's split (`SBI_PIPELINE.md`) |
 | Posterior draws per observation (`draws`) | How many posterior samples are drawn for each held-out observation, shared equally among the networks. More samples make the ranks and the coverage finer and the checks less noisy, and take longer. | own reasoning (the ensemble as an equal-weight mixture: `hpc/npe_diagnostics.py`) |
 | Coverage band level (`cov_level`) | How wide the grey band around the diagonal of the coverage curve is. At 95 %, a well-calibrated posterior stays inside the band 95 times in 100; a higher level widens the band and flags less. | the DKW inequality (own statement of a textbook result); coverage as in Deistler et al. 2025, doi:10.48550/arXiv.2508.12939 |
 | Rank histogram bins (`sbc_bins`) | How many bars the rank histogram of one parameter has. Fewer bars hold more observations each and show less noise; the curve beside the histogram does not depend on this choice. | Deistler et al. 2025 (SBC, App. A5), doi:10.48550/arXiv.2508.12939; the binomial band own reasoning |
@@ -163,10 +189,10 @@ The plain texts are own reasoning written for this tool. The layout has no card 
   local; Encoder; Encoder in full); no heading with text (GD2). The arrangements hold at most six panels.
 - Bands: rank histograms, binomial; ECDF curves, simultaneous DKW; the SBC family, Bonferroni over the parameters; the
   local P-P plots, binomial with Bonferroni over their levels. Levels are parameters.
-- TARP uses random reference points (the pipeline's `tarp` in its random mode, the points given); its status says that
-  whether the pipeline's runs record its curve is not verified.
+- TARP is drawn with random reference points (the pipeline's `tarp` in its random mode). The engine's record also holds the
+  curve with reference points that depend on the window; the value carries it (`tarp.x`) and nothing draws it.
 - Local calibration: the k-NN estimate of `npe_local.local_coverage_test` at the most central observation of each class,
-  without its null test; it needs the coverage step (the HPD levels).
+  with its null test (in the frame its own 200 seeded replicates); it needs the coverage step (the HPD levels).
 - The parameter in focus of the one-parameter SBC, the recovery and the embedding's colouring: the parameter selected
   in the SBC overview or in the list "Parameter in focus" (a click), else the parameter the classes are made of.
-- The training curves and the search's trials have no run step: they are read from the run records (status: loaded).
+- The training curves and the search's trials have no run step: they are read from the model file.

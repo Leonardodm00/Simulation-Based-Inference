@@ -17,15 +17,16 @@ calibrated, overconfident, biased) so that each picture can be seen failing. The
 Covers: run the checks, read coverage, the ranks and the encoder. About 4 minutes.
 
 1. **Start.** Every check needs only the model and held-out simulations: no recording. The panels come NPE first, then the encoder; the presets choose which are shown.
-2. **The Run card.** "Steps and parameters" opens the list of checks: each is a step you can choose; a dot appears for each chosen one.
-3. **Run.** The checked steps run on this computer.
-4. **Expected coverage.** Below the diagonal the regions are too narrow or shifted; above, too broad.
-5. **What it says.** It is the only place where the pictures are put into words.
-6. **Its status.** It also says where the result comes from: computed here, or loaded from the cluster.
-7. **Every parameter.** Click a plot to select the parameter: the recovery panel follows it.
-8. **The encoder.** The cumulative line and the effective rank read it in one number.
+2. **The held-out simulations.** Load the evaluation the model file was made from, or let the model be sampled on a bank of simulations of the project.
+3. **The Run card.** "Steps and parameters" opens the list of checks: each is a step you can choose; a dot appears for each chosen one.
+4. **Run.** The checked steps run on this computer.
+5. **Expected coverage.** Below the diagonal the regions are too narrow or shifted; above, too broad.
+6. **What it says.** It is the only place where the pictures are put into words.
+7. **Its status.** It also says where the result comes from: computed here, or loaded from the cluster.
+8. **Every parameter.** Click a plot to select the parameter: the recovery panel follows it.
+9. **The encoder.** The cumulative line and the effective rank read it in one number.
 
-**In more detail.** A held-out set holds 400 observations of 200 true parameter vectors (two replicates each); each observation gets 50 or 100 posterior draws, shared among 5 networks. Each step's parameters (held-out set, draws, bands, bins, neighbours) are set before the run. Changing a parameter afterwards marks the panels that depend on it stale. The band is the DKW band of the chosen level.
+**In more detail.** Here the held-out set holds 400 simulated networks with two windows each; every check uses one window of each network, and each window has 100 posterior draws, shared among 5 networks. Run never fills this step: until it is filled the other eleven wait for it, and filling it again makes them stale. Each step's parameters (draws, bands, bins, neighbours) are set before the run. Changing a parameter afterwards marks the panels that depend on it stale.
 
 ## Seeing a failure
 

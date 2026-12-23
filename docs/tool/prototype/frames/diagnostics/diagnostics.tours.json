@@ -14,8 +14,18 @@
      "text": {
       "guided": "This layout checks the two networks of a model, the encoder and the NPE, on simulations held out from training, whose true parameters are known.",
       "standard": "Every check needs only the model and held-out simulations: no recording. The panels come NPE first, then the encoder; the presets choose which are shown.",
-      "expert": "A held-out set holds 400 observations of 200 true parameter vectors (two replicates each); each observation gets 50 or 100 posterior draws, shared among 5 networks.",
-      "author": "The data script calls the pipeline's own functions (npe_diagnostics, npe_local, joint_diagnostics, replicate_statistic)."
+      "expert": "Here the held-out set holds 400 simulated networks with two windows each; every check uses one window of each network, and each window has 100 posterior draws, shared among 5 networks.",
+      "author": "The numbers come from the pipeline's own functions (npe_diagnostics, npe_local, joint_diagnostics, replicate_statistic)."
+     }
+    },
+    {
+     "target": "card-heldout",
+     "title": "The held-out simulations",
+     "text": {
+      "guided": "Everything starts from simulations the model has not seen in training. This card says which ones are loaded.",
+      "standard": "Load the evaluation the model file was made from, or let the model be sampled on a bank of simulations of the project.",
+      "expert": "Run never fills this step: until it is filled the other eleven wait for it, and filling it again makes them stale.",
+      "author": "The step \"heldout\" of the engine (load_evaluation, compute_heldout)."
      }
     },
     {
@@ -24,7 +34,7 @@
      "text": {
       "guided": "The checks are computed by a run. Its card holds the route, Run, and one dot per check that the run will compute.",
       "standard": "\"Steps and parameters\" opens the list of checks: each is a step you can choose; a dot appears for each chosen one.",
-      "expert": "Each step's parameters (held-out set, draws, bands, bins, neighbours) are set before the run.",
+      "expert": "Each step's parameters (draws, bands, bins, neighbours) are set before the run.",
       "author": "They are written to the configuration under \"diagnostics\"."
      }
     },
