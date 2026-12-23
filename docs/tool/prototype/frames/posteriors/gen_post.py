@@ -17,6 +17,7 @@ def page_data(sim):
     keys = ('id', 'name', 'symbol', 'unit', 'range', 'log')
     return {'model': {'name': sim['model_name'], 'placeholder': True, 'parameters': [{k: m[k] for k in keys} for m in sim['model']]},
             'M': sim['M'], 'W': sim['W'], 'window_s': sim['tw'], 'n_sub': sim['C'], 'batch_rows': sim['batch_rows'],
+            'T': sim['T_rec'],
             'gate': {k: sim['gate'][k] for k in ('alpha', 'n_null', 'n_rank', 'level')},
             # U4: the recordings from the kit's illustrative project; the frame's data are those of culture_01 (DIV21)
             'subject': 'culture_01', 'subjects': kit_build.subject_options(['culture_01', 'culture_02', 'culture_03']),

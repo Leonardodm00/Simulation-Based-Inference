@@ -1,12 +1,12 @@
 {
  "frame": "Posteriors",
- "data": "The frame's illustrative data: a posterior over the 23 parameters of a placeholder model, drawn from a known mixture, an ensemble of 5 networks, 44 windows of a 30-s recording; illustrative simulations for the predictive check. The synthetic project has no counterpart for a processed recording with a misspecified twin.",
+ "data": "The frame's illustrative data: posteriors over the 23 parameters of a placeholder model of known form, an ensemble of 5 networks, 44 windows of a 30-s recording. The synthetic project has no counterpart for a processed recording with a misspecified twin.",
  "tours": [
   {
    "id": "read",
    "title": "Reading the posteriors",
    "minutes": 4,
-   "about": "run, read the check first, then the marginals and the windows; see a misspecified example",
+   "about": "run, read the check first, choose the node, then the marginals and the windows; see a misspecified example",
    "steps": [
     {
      "target": "card-run",
@@ -16,7 +16,7 @@
     {
      "target": "run-go",
      "title": "Run",
-     "text": "Run performs the checked steps on this computer: the windows of the span, the draws, the gate, the summaries and the conditionals.",
+     "text": "Run performs the checked steps on this computer: those of the recording (its windows, their draws, the check, the summaries, the local calibration), then those of the node (its best vector, its draws, their structure, the conditionals).",
      "action": "runLocal",
      "expect": "ran"
     },
@@ -32,22 +32,34 @@
      "action": "infoMisspec"
     },
     {
+     "target": "card-node",
+     "title": "The node",
+     "text": "The posterior is asked of a group of windows: one window, a region, the well, or a level of your own. All its windows are taken together, as recordings of one parameter set.",
+     "action": "closePop"
+    },
+    {
      "target": "panel-marginals",
      "title": "The marginals",
-     "text": "Each row is one parameter over its prior range, ordered by contraction. Click rows to select parameters.",
-     "action": "closePop"
+     "text": "The posterior of the node: each row is one parameter over its prior range, ordered by contraction. Click rows to select parameters."
+    },
+    {
+     "target": "panel-marginals",
+     "title": "The mixture, for comparison",
+     "text": "The view options also show the mixture over the windows: where the windows put their mass one by one. It does not narrow as windows are added.",
+     "action": "mixture"
     },
     {
      "target": "panel-windows",
      "title": "The windows along the recording",
-     "text": "Each window's median and interval for one parameter; the navigator under it chooses the time shown.",
+     "text": "Each window's median and interval for one parameter; the navigator under it chooses the time shown. A selected window can become the node with the button on the card Node.",
      "action": "selectWin",
      "expect": "selWin"
     },
     {
      "target": "panel-window1",
      "title": "One window",
-     "text": "The selected window: its IFR as the networks read it, its posterior and, in its status, its gate p."
+     "text": "The selected window: its IFR as the networks read it, its posterior and, in its status, its gate p.",
+     "action": "nodeAgain"
     },
     {
      "target": "view-example",
@@ -82,7 +94,7 @@
    "id": "run",
    "title": "The run, its parameters and the HPC",
    "minutes": 4,
-   "about": "choose the steps, set their parameters, prepare the job for the HPC, load the predictive check",
+   "about": "choose the steps, ask how long one takes, set their parameters, prepare the job for the HPC",
    "steps": [
     {
      "target": "run-open",
@@ -93,7 +105,15 @@
     {
      "target": "run-steps",
      "title": "The checklist",
-     "text": "The posterior predictive check needs the simulator: it is a step of the HPC route only.",
+     "text": "Three groups: the steps of the recording, those of the node chosen on its card, and the checks. The posterior predictive check is not available yet: it needs the simulator of recordings.",
+     "open": {
+      "rp": true
+     }
+    },
+    {
+     "target": "step-line-sample",
+     "title": "How long it takes",
+     "text": "The steps that evaluate the node's density can be timed first: Estimate gives the time on this computer. Nothing is started by it.",
      "open": {
       "rp": true
      }
@@ -101,20 +121,9 @@
     {
      "target": "route-hpc",
      "title": "The HPC",
-     "text": "Choose the HPC: the panel shows the job to copy and Load results.",
+     "text": "Choose the HPC: the panel shows the job to copy, and Load results for when it is done.",
      "action": "hpc",
      "expect": "hpc"
-    },
-    {
-     "target": "load-results",
-     "title": "Load the results",
-     "text": "When the job is done, load its results: the predictive check fills.",
-     "open": {
-      "route": "hpc",
-      "rp": true
-     },
-     "action": "load",
-     "expect": "loaded"
     },
     {
      "target": "route-local",
@@ -150,7 +159,7 @@
   },
   {
    "id": "structure",
-   "title": "Structure, conditionals and the predictive check",
+   "title": "Structure and conditionals of the node",
    "minutes": 5,
    "about": "pairs, correlations, stiff and sloppy directions, conditional distributions, the ensemble",
    "steps": [
@@ -191,7 +200,7 @@
     {
      "target": "preset-conditional",
      "title": "The conditionals",
-     "text": "The conditional distributions and correlations: what remains when the other parameters are fixed at a draw.",
+     "text": "The conditional distributions and correlations: what remains when the other parameters are fixed at one parameter set.",
      "open": {
       "layer": "standard"
      },
@@ -207,7 +216,7 @@
     {
      "target": "panel-cond",
      "title": "Conditional distributions",
-     "text": "On the diagonal the conditional over the marginal: the narrowing shows compensation.",
+     "text": "On the diagonal the conditional over the marginal: the narrowing shows compensation. A cell left empty is narrower than the grid can show.",
      "open": {
       "layer": "standard",
       "preset": "conditional"
@@ -232,7 +241,7 @@
     {
      "target": "preset-ensemble",
      "title": "Ensemble and calibration",
-     "text": "The five networks by colour; the coverage near this recording.",
+     "text": "The networks by colour; the coverage near every window of this recording.",
      "open": {
       "layer": "expert"
      },

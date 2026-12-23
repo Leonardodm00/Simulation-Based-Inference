@@ -15,8 +15,8 @@
   {
    "name": "run",
    "click": "tour:run-go",
-   "waitMax": 30000,
-   "wait": 9000
+   "waitMax": 40000,
+   "wait": 18000
   },
   {
    "name": "pal-rose",

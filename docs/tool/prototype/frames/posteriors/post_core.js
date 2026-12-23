@@ -5,16 +5,20 @@
 //   quantiles                numpy.quantile's default (linear interpolation between order statistics)
 //   contraction              1 - var(ddof 1) / (1/12) in block 35's unit box (hpc/pipeline/evaluation/ev_rec_metrics.py
 //                            window_summary -> ev_metrics.recovery_arrays; the prior's variance on [0, 1] is 1/12)
-//   the pooled posterior     the mixture over the windows: their draws pooled, each window weighing the same
+//   the mixture              over the windows: their draws pooled, each window weighing the same
 //                            (ev_rec_metrics.well_summary, R4; sbitool/infer.py mix_q05 .. mix_q95)
-//   correlation, covariance  Pearson's r and the covariance (ddof 1) of the pooled draws (numpy.corrcoef, numpy.cov)
-//   stiff and sloppy         the covariance's eigenvalues and eigenvectors (Jacobi rotations; numpy.linalg.eigh in
-//                            the reference), each eigenvector's sign fixed so that its largest component is positive
+//   the node's posterior     pi_n, the product over the node's windows of each window's posterior (sbitool/poststruct.py
+//                            NodeDensity). Here every window's is ONE Gaussian in u (windowGauss), so the product is a
+//                            Gaussian too, cut to the unit box: its draws are independent, by rejection at the box
+//   the best vector          the candidate (per window its K_h draws of highest density) of the highest product
+//   correlation, covariance  Pearson's r and the covariance (ddof 1) of the node's draws in u (numpy.corrcoef, numpy.cov)
+//   stiff and sloppy         the eigenvalues and eigenvectors (Jacobi rotations; numpy.linalg.eigh in the reference) of
+//                            the covariance in log-parameters, each vector's largest component positive
+//   the conditionals         the product's density on a grid of G points per axis over the prior's range, both ends
+//                            included (sbitool/conditionals.py), resolved when its width is 0.6 grid steps or more
 //   the gate                 p = (1 + #{T_null >= T}) / (1 + N_null) (hpc/pipeline/evaluation/ev_gate.py gate, R8);
 //                            flagged when p < alpha (sbitool/infer.py); k_gate and the size band (ev_rec_metrics.py
 //                            gate_size, R9, R10: Beta(k, N_null + 1 - k), its central interval at the level)
-//   local calibration        the empirical coverage at each credibility level with the binomial band (ev_metrics
-//                            binomial_band's form: the 2.5 % and 97.5 % quantiles of Binomial(n, beta) over n)
 // All of it makes or stands in for data: the application's build cuts it, and post_layout.js calls it only between the same
 // two marks. No drawing reads it.
 // @illustrative
@@ -88,89 +92,80 @@ function postCore(D) {
   function betaPpf(q, a, b) { var lo = 0, hi = 1; for (var i = 0; i < 200; i++) { var mid = (lo + hi) / 2; if (ibeta(mid, a, b) < q) lo = mid; else hi = mid; } return (lo + hi) / 2; }
   function gateSize(alpha, nNull, level) { var k = Math.max(Math.ceil(alpha * (nNull + 1) - 1e-9) - 1, 0), out = { k_gate: k, size_mean: null, size_lo: null, size_hi: null };
     if (k >= 1) { var a = (1 - level) / 2; out.size_mean = k / (nNull + 1); out.size_lo = betaPpf(a, k, nNull + 1 - k); out.size_hi = betaPpf(1 - a, k, nNull + 1 - k); } return out; }
-  // ------------------------------------------------------------------ the binomial band (scipy.stats.binom.ppf: the least k with cdf(k) >= q)
-  function binomPpf(q, n, p) { if (p <= 0) return 0; if (p >= 1) return n; var lp = Math.log(p), lq = Math.log(1 - p), cdf = 0, lc = 0;
-    for (var k = 0; k <= n; k++) { if (k > 0) lc += Math.log(n - k + 1) - Math.log(k); cdf += Math.exp(lc + k * lp + (n - k) * lq); if (cdf >= q * (1 - 1e-12)) return k; } return n; }
   // ------------------------------------------------------------------ histograms (numpy.histogram on [lo, hi], the last bin closed)
   function hist(xs, bins, lo, hi, density) { var h = new Array(bins).fill(0), w = (hi - lo) / bins, n = 0;
     for (var i = 0; i < xs.length; i++) { var x = xs[i]; if (x < lo || x > hi) continue; var k = Math.floor((x - lo) / w); if (k >= bins) k = bins - 1; h[k]++; n++; }
     return density ? h.map(function (c) { return c / (n * w); }) : h; }
   function hist2(xs, ys, bins) { var H = [], i; for (i = 0; i < bins; i++) H.push(new Array(bins).fill(0));
     for (i = 0; i < xs.length; i++) { var a = Math.min(bins - 1, Math.floor(xs[i] * bins)), b = Math.min(bins - 1, Math.floor(ys[i] * bins)); if (a >= 0 && b >= 0) H[a][b]++; } return H; }
-  // ------------------------------------------------------------------ one inference: everything the panels draw
+  // ------------------------------------------------------------------ one recording: the windows' own draws, their mixture, the networks
   function windowsIn(span) { var out = []; D.ex.well.windows.forEach(function (w, i) { if (w.t0 >= span[0] - 1e-9 && w.t0 + D.tw <= span[1] + 1e-9) out.push(i); }); return out; }
+  function byContraction(S) { var o = []; for (var j = 0; j < P; j++) o.push(j); return o.sort(function (a, b) { return S.contraction[b] - S.contraction[a] || a - b; }); }
   function infer(exKey, seed, nPost, span) {
-    var ex = D.ex[exKey], rows = windowsIn(span), per = Math.floor(nPost / M), pooled = [], perWin = [], mem = [], m;
+    var ex = D.ex[exKey], rows = windowsIn(span), per = Math.floor(nPost / M), pooled = [], byWin = [], perWin = [], mem = [], m;
     for (m = 0; m < M; m++) mem.push([]);
-    rows.forEach(function (w) { var d = windowDraws(ex, w, seed, nPost); for (var i = 0; i < d.length; i++) { pooled.push(d[i]); mem[Math.floor(i / per)].push(d[i]); }
-      var s = summary(d); perWin.push({ w: w, c: ex.windows[w].c, k: ex.windows[w].k, t0: ex.windows[w].t0, q05: s.q05, q50: s.q50, q95: s.q95, contraction: s.contraction }); });
+    rows.forEach(function (w) { var d = windowDraws(ex, w, seed, nPost); byWin.push(d); for (var i = 0; i < d.length; i++) { pooled.push(d[i]); mem[Math.floor(i / per)].push(d[i]); }
+      var s = summary(d); perWin.push({ w: w, q05: s.q05, q50: s.q50, q95: s.q95, contraction: s.contraction }); });
     if (!pooled.length) return null;
-    // correlations in the unconstrained coordinates z = logit(u) (where the posterior is a Gaussian mixture); the stiff and
-    // sloppy directions in log-parameters where the prior's range is positive (else the value over the prior's width)
-    var Z = pooled.map(function (r) { return r.map(logit); }), LP = pooled.map(function (r) { return r.map(function (u, j) { return logpar(u, j); }); });
-    var S = summary(pooled), R = corrOf(covariance(Z)), E = eigh(covariance(LP)), order = [];
-    for (var j = 0; j < P; j++) order.push(j); order.sort(function (a, b) { return S.contraction[b] - S.contraction[a] || a - b; });
-    var members = mem.map(function (rs) { var s = summary(rs); return { q05: s.q05, q50: s.q50, q95: s.q95 }; });
-    var g = D.gate, gate = rows.map(function (w) { var c = ex.gate_c[w], p = pValue(c, g.null_c); return { w: w, c: ex.windows[w].c, k: ex.windows[w].k, t0: ex.windows[w].t0, T: c / (M * g.n_rank), p: p, flag: p < g.alpha }; });
-    return { ex: exKey, seed: seed, nPost: nPost, span: span.slice(), rows: rows, pooled: pooled, S: S, corr: R, eig: E, order: order, aoe: aoe(R), perWin: perWin, members: members, gate: gate,
-      nFlag: gate.filter(function (q) { return q.flag; }).length }; }
-  function coverage(exKey) { var cal = D.ex[exKey].cal; return D.betas.map(function (b) { var k = 0; cal.forEach(function (a) { if (a <= b) k++; }); return k / cal.length; }); }
-  function band() { var n = D.n_cal; return { lo: D.betas.map(function (b) { return binomPpf(0.025, n, b) / n; }), hi: D.betas.map(function (b) { return binomPpf(0.975, n, b) / n; }) }; }
+    var S = summary(pooled), members = mem.map(function (rs) { var s = summary(rs); return { q05: s.q05, q50: s.q50, q95: s.q95 }; });
+    return { ex: exKey, seed: seed, nPost: nPost, span: span.slice(), rows: rows, pooled: pooled, byWin: byWin, S: S, order: byContraction(S), perWin: perWin, members: members }; }
+  // the structure of a set of draws: summary, Pearson's r in u, the eigen-decomposition in log-parameters (the value over its
+  // range's width where the range is not positive), the two orders
+  function structure(U) { var S = summary(U), R = corrOf(covariance(U)), E = eigh(covariance(U.map(function (r) { return r.map(logpar); })));
+    return { S: S, r: R, lam: E.vals, vecs: E.vecs, order: byContraction(S), aoe: aoe(R) }; }
+  function gateFlags(exKey, rows) { return rows.map(function (w) { return pValue(D.ex[exKey].gate_c[w], D.gate.null_c) < D.gate.alpha; }); }
   // ------------------------------------------------------------------ the model's coordinates
-  function logit(u) { return Math.log(u / (1 - u)); }
   function phys(u, j) { var m = D.model[j], lo = m.range[0], hi = m.range[1]; return m.log ? lo * Math.pow(hi / lo, u) : lo + u * (hi - lo); }
   function logpar(u, j) { var m = D.model[j], lo = m.range[0], hi = m.range[1]; return lo > 0 ? Math.log(phys(u, j)) : phys(u, j) / (hi - lo); }
-  // ------------------------------------------------------------------ the posterior's own density: a Gaussian mixture in z
-  // the pooled posterior over the windows `rows` is exactly the mixture, equal weights, of the Gaussians of every window w
-  // and network m: mean mu_w + ms_w dm_m, covariance L L^T of the window's class (post_data.py mixture)
+  // ------------------------------------------------------------------ the node's posterior: a product of Gaussians in u
   function cholInv(L) { var n = L.length, I = [], i, j, k; for (i = 0; i < n; i++) { I.push(new Array(n).fill(0)); }
     for (j = 0; j < n; j++) { for (i = j; i < n; i++) { var s = i === j ? 1 : 0; for (k = j; k < i; k++) s -= L[i][k] * I[k][j]; I[i][j] = s / L[i][i]; } }   // I = L^{-1}
     var Lam = []; for (i = 0; i < n; i++) { Lam.push(new Array(n).fill(0)); for (j = 0; j < n; j++) { var t = 0; for (k = Math.max(i, j); k < n; k++) t += I[k][i] * I[k][j]; Lam[i][j] = t; } }
     var ld = 0; for (i = 0; i < n; i++) ld += 2 * Math.log(L[i][i]); return { Lam: Lam, ld: ld }; }
-  function mixture(ex, rows) { var X = D.ex[ex], cls = X.L.map(cholInv), comps = [];
-    rows.forEach(function (w) { var win = X.windows[w]; for (var m = 0; m < M; m++) comps.push({ m: win.mu.map(function (v, a) { return v + win.ms * X.dm[m][a]; }), c: win.L }); });
-    return { comps: comps, cls: cls }; }
-  // per component: v = Lam (z* - m) and the full log density of z*
-  function prep(Xm, zs) { var LOG2PI = Math.log(2 * Math.PI); return Xm.comps.map(function (q) { var Lam = Xm.cls[q.c].Lam, dz = zs.map(function (v, a) { return v - q.m[a]; }), v = [], quad = 0;
-    for (var a = 0; a < P; a++) { var t = 0; for (var b = 0; b < P; b++) t += Lam[a][b] * dz[b]; v.push(t); quad += dz[a] * t; }
-    return { dz: dz, v: v, Lam: Lam, m: q.m, full: -0.5 * (quad + Xm.cls[q.c].ld + P * LOG2PI) }; }); }
-  // the conditional of one coordinate i: per component mean and variance, and the normalised weights
-  function cond1(pp, zs, i) { var lw = [], out = [], mx = -Infinity;
-    pp.forEach(function (q) { var s2 = 1 / q.Lam[i][i], mu = q.m[i] - s2 * (q.v[i] - q.Lam[i][i] * q.dz[i]), e = zs[i] - mu, part = -0.5 * (e * e / s2 + Math.log(2 * Math.PI * s2)), l = q.full - part;
-      out.push({ mu: mu, s2: s2 }); lw.push(l); if (l > mx) mx = l; });
-    var tot = 0; lw = lw.map(function (l) { var w = Math.exp(l - mx); tot += w; return w; }); out.forEach(function (o, k) { o.w = lw[k] / tot; }); return out; }
-  // the conditional of the pair (i, j): per component the 2-D mean and covariance, and the weights
-  function cond2(pp, zs, i, j) { var lw = [], out = [], mx = -Infinity;
-    pp.forEach(function (q) { var a = q.Lam[i][i], b = q.Lam[i][j], d = q.Lam[j][j], det = a * d - b * b, c11 = d / det, c12 = -b / det, c22 = a / det;
-      var ri = q.v[i] - (a * q.dz[i] + b * q.dz[j]), rj = q.v[j] - (b * q.dz[i] + d * q.dz[j]), mi = q.m[i] - (c11 * ri + c12 * rj), mj = q.m[j] - (c12 * ri + c22 * rj);
-      var ei = zs[i] - mi, ej = zs[j] - mj, quad = a * ei * ei + 2 * b * ei * ej + d * ej * ej, part = -0.5 * (quad - Math.log(det) + 2 * Math.log(2 * Math.PI)), l = q.full - part;
-      out.push({ mi: mi, mj: mj, c11: c11, c12: c12, c22: c22 }); lw.push(l); if (l > mx) mx = l; });
-    var tot = 0; lw = lw.map(function (l) { var w = Math.exp(l - mx); tot += w; return w; }); out.forEach(function (o, k) { o.w = lw[k] / tot; }); return out; }
-  function gridOf(pooled, j, G) { var lo = Infinity, hi = -Infinity; pooled.forEach(function (r) { if (r[j] < lo) lo = r[j]; if (r[j] > hi) hi = r[j]; });
-    var pad = 0.05 * (hi > lo ? hi - lo : 0.01); lo = Math.max(1e-4, lo - pad); hi = Math.min(1 - 1e-4, hi + pad); var u = []; for (var g = 0; g < G; g++) u.push(lo + (hi - lo) * (g + 0.5) / G); return { u: u, lo: lo, hi: hi }; }
-  function medianDraw(pooled) { var Z = pooled.map(function (r) { return r.map(logit); }), md = [], sd = [], j;
-    for (j = 0; j < P; j++) { var c = col(Z, j); md.push(quantileS(sorted(c), 0.5)); sd.push(Math.sqrt(variance(c))); }
-    var best = 0, bv = Infinity; Z.forEach(function (z, i) { var t = 0; for (var a = 0; a < P; a++) t += Math.pow((z[a] - md[a]) / sd[a], 2); if (t < bv) { bv = t; best = i; } }); return best; }
-  function condDrawIndices(seed, n, npool) { var r = rng((seed + 777) >>> 0), out = []; for (var k = 0; k < n; k++) out.push(Math.floor(r() * npool)); return out; }
-  // everything the conditional panels draw: the point, the 1-D conditionals of every parameter on its grid, the 2-D
-  // conditionals of every pair (components below 1e-12 of weight dropped), and the conditional correlation matrix
-  function conditional(res, ex, opts) { var pooled = res.pooled, Xm = mixture(ex, res.rows), G = opts.grid, i0 = opts.point === 'median' ? medianDraw(pooled) : Math.min(pooled.length - 1, Math.max(0, opts.draw | 0));
-    var zs = pooled[i0].map(logit), pp = prep(Xm, zs), grids = [], one = [], two = {}, a, b, g, h;
-    for (a = 0; a < P; a++) grids.push(gridOf(pooled, a, G));
-    for (a = 0; a < P; a++) { var cs = cond1(pp, zs, a), U = grids[a].u, f = U.map(function (u) { var z = logit(u), t = 0; cs.forEach(function (c) { if (c.w > 1e-12) t += c.w * Math.exp(-0.5 * (z - c.mu) * (z - c.mu) / c.s2) / Math.sqrt(2 * Math.PI * c.s2); }); return t / (u * (1 - u)); });
-      one.push({ lo: grids[a].lo, hi: grids[a].hi, f: f }); }
-    for (a = 0; a < P; a++) for (b = a + 1; b < P; b++) { var c2 = cond2(pp, zs, a, b).filter(function (c) { return c.w > 1e-12; }), Ua = grids[a].u, Ub = grids[b].u, H = [];
-      for (g = 0; g < G; g++) { H.push([]); var za = logit(Ua[g]); for (h = 0; h < G; h++) { var zb = logit(Ub[h]), t = 0;
-        c2.forEach(function (c) { var det = c.c11 * c.c22 - c.c12 * c.c12, ea = za - c.mi, eb = zb - c.mj; t += c.w * Math.exp(-0.5 * (c.c22 * ea * ea - 2 * c.c12 * ea * eb + c.c11 * eb * eb) / det) / (2 * Math.PI * Math.sqrt(det)); });
-        H[g].push(t / (Ua[g] * (1 - Ua[g]) * Ub[h] * (1 - Ub[h]))); } }
-      two[a + ',' + b] = H; }
-    var idx = condDrawIndices(opts.seed, opts.n, pooled.length), Rc = []; for (a = 0; a < P; a++) Rc.push(new Array(P).fill(0));
-    idx.forEach(function (i) { var z2 = pooled[i].map(logit), p2 = prep(Xm, z2);
-      for (a = 0; a < P; a++) for (b = a + 1; b < P; b++) { var cc = cond2(p2, z2, a, b), m1 = 0, m2 = 0, s11 = 0, s12 = 0, s22 = 0;
-        cc.forEach(function (c) { m1 += c.w * c.mi; m2 += c.w * c.mj; s11 += c.w * (c.c11 + c.mi * c.mi); s12 += c.w * (c.c12 + c.mi * c.mj); s22 += c.w * (c.c22 + c.mj * c.mj); });
-        s11 -= m1 * m1; s12 -= m1 * m2; s22 -= m2 * m2; Rc[a][b] += s12 / Math.sqrt(s11 * s22); } });
-    for (a = 0; a < P; a++) { Rc[a][a] = 1; for (b = a + 1; b < P; b++) { Rc[a][b] /= idx.length; Rc[b][a] = Rc[a][b]; } }
-    return { point: i0, zs: zs, u: pooled[i0].slice(), draws: idx, grids: grids.map(function (q) { return { lo: q.lo, hi: q.hi }; }), one: one, two: two, ccorr: Rc, G: G }; }
+  // window w's posterior as ONE Gaussian IN u: its mean 1 / (1 + exp(-z)) at the centre z of its networks' centres, its covariance
+  // that of the window's class in z carried to u by the slopes m (1 - m); A its inverse, ld the log determinant
+  function windowGauss(exKey, w) { var ex = D.ex[exKey], win = ex.windows[w], inv = ex.L.map(cholInv)[win.L], m = [], d = [], ld = inv.ld, a, k;
+    for (a = 0; a < P; a++) { var t = 0; for (k = 0; k < M; k++) t += ex.dm[k][a]; m.push(1 / (1 + Math.exp(-(win.mu[a] + win.ms * t / M)))); d.push(m[a] * (1 - m[a])); ld += 2 * Math.log(d[a]); }
+    return { m: m, ld: ld, A: inv.Lam.map(function (row, i) { return row.map(function (v, j) { return v / (d[i] * d[j]); }); }) }; }
+  function times(A, x) { return A.map(function (row) { var t = 0; for (var j = 0; j < P; j++) t += row[j] * x[j]; return t; }); }
+  function chol(A) { var n = A.length, L = [], i, j, k; for (i = 0; i < n; i++) { L.push(new Array(n).fill(0)); for (j = 0; j <= i; j++) { var s = A[i][j]; for (k = 0; k < j; k++) s -= L[i][k] * L[j][k]; L[i][j] = i === j ? Math.sqrt(s) : s / L[j][j]; } } return L; }
+  function foreSolve(L, e) { var n = L.length, y = []; for (var i = 0; i < n; i++) { var s = e[i]; for (var k = 0; k < i; k++) s -= L[i][k] * y[k]; y.push(s / L[i][i]); } return y; }        // L y = e
+  function backSolve(L, e) { var n = L.length, x = new Array(n); for (var i = n - 1; i >= 0; i--) { var s = e[i]; for (var k = i + 1; k < n; k++) s -= L[k][i] * x[k]; x[i] = s / L[i][i]; } return x; }   // L^T x = e
+  // the product over the windows `rows`: precision A = sum A_w, mean m, `top` the log of the product at its mean [nats]
+  function nodeOf(exKey, rows) { var G = rows.map(function (w) { return windowGauss(exKey, w); }), A = [], b = new Array(P).fill(0), c = 0, i, j;
+    for (i = 0; i < P; i++) A.push(new Array(P).fill(0));
+    G.forEach(function (g) { var v = times(g.A, g.m); for (i = 0; i < P; i++) { b[i] += v[i]; c += g.m[i] * v[i]; for (j = 0; j < P; j++) A[i][j] += g.A[i][j]; } c += g.ld + P * Math.log(2 * Math.PI); });
+    var L = chol(A), m = backSolve(L, foreSolve(L, b)), Am = times(A, m), mm = 0; for (i = 0; i < P; i++) mm += m[i] * Am[i];
+    return { A: A, L: L, m: m, top: -0.5 * (c - mm), windows: G }; }
+  function quad(A, m, u) { var t = 0; for (var i = 0; i < P; i++) { var s = 0; for (var j = 0; j < P; j++) s += A[i][j] * (u[j] - m[j]); t += (u[i] - m[i]) * s; } return t; }
+  function logJoint(N, u) { return N.top - 0.5 * quad(N.A, N.m, u); }
+  // the best vector: of every window's Kh draws of highest density under that window's posterior, the one of the highest product
+  function bestOf(N, draws, Kh) { var best = null; draws.forEach(function (d, w) { var g = N.windows[w], l = d.map(function (u, i) { return { i: i, q: quad(g.A, g.m, u) }; }); l.sort(function (a, b) { return a.q - b.q || a.i - b.i; });
+      l.slice(0, Kh).forEach(function (o) { var J = logJoint(N, d[o.i]); if (!best || J > best.J) best = { u: d[o.i].slice(), J: J }; }); }); return best; }
+  // S draws of the node's posterior: the Gaussian's, those outside the unit box left out
+  function nodeDraws(N, S, seed) { var r = rng(streamSeed(seed, 97, 0)), out = [], e = new Array(P), tried = 0;
+    while (out.length < S) { normals(r, P, e); tried++; var x = backSolve(N.L, e), ok = true; for (var a = 0; a < P; a++) { x[a] += N.m[a]; if (!(x[a] > 0 && x[a] < 1)) ok = false; } if (ok) out.push(x); if (tried > 200 * S) throw new Error('the product lies outside the unit box'); }
+    return out; }
+  function logUniformVar(lo, hi) { var h = 0.5 * Math.log(hi / lo); return 1 - Math.pow(h / Math.sinh(h), 2); }   // Var[ln x], x uniform on [lo, hi]
+  // ------------------------------------------------------------------ its conditionals on a grid (sbitool/conditionals.py)
+  var EPS = 1e-6, NARROW_MIN = 0.6;
+  function gridAt(G) { var o = []; for (var k = 0; k < G; k++) o.push(EPS + k * (1 - 2 * EPS) / (G - 1)); return o; }
+  // one parameter's: the density at the grid's points (its sum times the step is 1), and its width in grid steps
+  function condOne(N, us, a, G) { var u = gridAt(G), g = times(N.A, us.map(function (v, i) { return v - N.m[i]; })), Aa = N.A[a][a], mu = us[a] - g[a] / Aa, l = u.map(function (x) { return -0.5 * Aa * (x - mu) * (x - mu); }), mx = Math.max.apply(null, l), t = 0, s1 = 0, s2 = 0;
+    var w = l.map(function (v, k) { var q = Math.exp(v - mx); t += q; s1 += q * k; s2 += q * k * k; return q; }), sc = (G - 1) / (1 - 2 * EPS) / t;
+    return { f: w.map(function (v) { return v * sc; }), narrow: Math.sqrt(Math.max(0, s2 / t - s1 * s1 / t / t)) }; }
+  // two parameters', a's index first: its width (the square root of the covariance's smallest eigenvalue, in grid steps), its
+  // correlation r (not a number when one of the two does not vary on the grid), and with `keep` the density
+  function condPair(N, us, a, b, G, keep) { return condPairAt(N, us, times(N.A, us.map(function (v, i) { return v - N.m[i]; })), a, b, G, keep); }
+  function condPairAt(N, us, g, a, b, G, keep) { var Aa = N.A[a][a], Ab = N.A[b][b], Ac = N.A[a][b], det = Aa * Ab - Ac * Ac, ma = us[a] - (Ab * g[a] - Ac * g[b]) / det, mb = us[b] - (Aa * g[b] - Ac * g[a]) / det, u = gridAt(G), mx = -Infinity, L = [], i, j;
+    for (i = 0; i < G; i++) { var da = u[i] - ma, row = new Float64Array(G), q0 = Aa * da * da, q1 = 2 * Ac * da; for (j = 0; j < G; j++) { var db = u[j] - mb, v = -0.5 * (q0 + q1 * db + Ab * db * db); row[j] = v; if (v > mx) mx = v; } L.push(row); }
+    var t = 0, s1 = 0, s2 = 0, s11 = 0, s12 = 0, s22 = 0; for (i = 0; i < G; i++) for (j = 0; j < G; j++) { var w = L[i][j] - mx; if (w < -745) { L[i][j] = 0; continue; } w = Math.exp(w); L[i][j] = w; t += w; s1 += w * i; s2 += w * j; s11 += w * i * i; s12 += w * i * j; s22 += w * j * j; }
+    s1 /= t; s2 /= t; var c11 = Math.max(0, s11 / t - s1 * s1), c22 = Math.max(0, s22 / t - s2 * s2), c12 = s12 / t - s1 * s2, half = (c11 + c22) / 2, out = { narrow: Math.sqrt(Math.max(0, half - Math.sqrt(Math.pow((c11 - c22) / 2, 2) + c12 * c12))), r: c11 > 0 && c22 > 0 ? c12 / Math.sqrt(c11 * c22) : NaN };
+    if (keep) { var sc = Math.pow((G - 1) / (1 - 2 * EPS), 2) / t; out.f = L.map(function (row) { return Array.from(row, function (v) { return v * sc; }); }); } return out; }
+  function resolved(q) { return q.narrow >= NARROW_MIN && !(typeof q.r === 'number' && isNaN(q.r)); }
+  // the grid that would resolve the narrowest of the unresolved (conditionals.grid_needed); null when nothing can be said
+  function gridNeeded(list, G) { var need = null; list.forEach(function (q) { if (resolved(q) || !(q.narrow > 0)) return; var g = Math.ceil(1 + (G - 1) * NARROW_MIN / q.narrow); if (need === null || g > need) need = g; }); return need; }
+  function condDrawIndices(seed, n, S) { var r = rng((seed + 777) >>> 0), o = [], k; for (k = 0; k < S; k++) o.push(k); for (k = 0; k < Math.min(n, S); k++) { var j = k + Math.floor(r() * (S - k)), t = o[k]; o[k] = o[j]; o[j] = t; } return o.slice(0, n); }   // each draw once
   // ------------------------------------------------------------------ the posterior predictive check
   function features(x) { var thr = D.ppc.thr, armed = true, ups = [], i, s = 0, mx = -Infinity;
     for (i = 0; i < x.length; i++) { s += x[i]; if (x[i] > mx) mx = x[i]; if (i > 0) { if (armed && x[i] >= thr && x[i - 1] < thr) { ups.push(i); armed = false; } else if (!armed && x[i] < 0.5 * thr) armed = true; } }
@@ -183,9 +178,9 @@ function postCore(D) {
   function ppc(ex, n) { var Pd = D.ppc, sc = function (r) { return r.map(function (v) { return v / 1000; }); }, post = Pd[ex].post.slice(0, n).map(sc), prior = Pd.prior.slice(0, n).map(sc), rec = sc(Pd[ex].rec);
     var fp = post.map(features), fpr = prior.map(features), fr = features(rec);
     return { w: Pd.w, c: Pd.c, k: Pd.k, n: n, rec: rec, band: bandOf(post), pband: bandOf(prior), recF: fr, postF: fp, priorF: fpr, p: [0, 1, 2, 3].map(function (i) { return tailP(fp.map(function (f) { return f[i]; }), fr[i]); }) }; }
-  return { logit: logit, phys: phys, logpar: logpar, mixture: mixture, prep: prep, cond1: cond1, cond2: cond2, medianDraw: medianDraw, condDrawIndices: condDrawIndices, conditional: conditional,
-    features: features, tailP: tailP, bandOf: bandOf, ppc: ppc, rng: rng, streamSeed: streamSeed, windowDraws: windowDraws, quantileS: quantileS, sorted: sorted, summary: summary, covariance: covariance, corrOf: corrOf, eigh: eigh, aoe: aoe,
-    pValue: pValue, ibeta: ibeta, betaPpf: betaPpf, gateSize: gateSize, binomPpf: binomPpf, hist: hist, hist2: hist2, col: col, windowsIn: windowsIn, infer: infer, coverage: coverage, band: band };
+  return { phys: phys, logpar: logpar, features: features, tailP: tailP, bandOf: bandOf, ppc: ppc, rng: rng, streamSeed: streamSeed, windowDraws: windowDraws, quantileS: quantileS, sorted: sorted, summary: summary, covariance: covariance, corrOf: corrOf, eigh: eigh, aoe: aoe,
+    pValue: pValue, ibeta: ibeta, betaPpf: betaPpf, gateSize: gateSize, gateFlags: gateFlags, hist: hist, hist2: hist2, col: col, windowsIn: windowsIn, infer: infer, structure: structure,
+    times: times, chol: chol, windowGauss: windowGauss, nodeOf: nodeOf, logJoint: logJoint, bestOf: bestOf, nodeDraws: nodeDraws, logUniformVar: logUniformVar, gridAt: gridAt, condOne: condOne, condPair: condPair, condPairAt: condPairAt, resolved: resolved, gridNeeded: gridNeeded, condDrawIndices: condDrawIndices };
 }
 // @end
 if (typeof module !== 'undefined') module.exports = { postCore: postCore };
