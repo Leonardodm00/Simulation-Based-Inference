@@ -696,8 +696,10 @@ is unavailable out of what it expects of a run.
 
 ## Added 2026-12-23 (15): what the five page blocks found (the third commit of wave P)
 
-`kit_check.pageFaults(F)` (a promise) checks 1 to 5 on any layout's frame; like `host` and `pageNeeds` it is not part of `all`. The
-demo: `KitDemoNeeds.dc.html` with `demo/render/sc_faults.json`.
+`kit_check.pageFaults(F)` (a promise) checks 1 to 5 on any layout's frame; like `host` and `pageNeeds` it is not part of `all`. The three
+expect a page where Run can start the first step: a layout whose steps wait for one that Run never starts gives itself without that step
+(`diag_check.js`; `host` compiles the component again, so `F.compile` is wrapped too), and awaits `host` and `pageFaults`. They now also hold
+on a layout with a `run` that is a getter, or with step lines, group notes and options that are off of its own. The demo: `KitDemoNeeds.dc.html` with `demo/render/sc_faults.json`.
 
 | # | What | Key and behaviour |
 |---|---|---|
