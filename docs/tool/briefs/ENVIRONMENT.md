@@ -22,7 +22,7 @@
    An implementer's worktree: `cd /home/claude/tool && git worktree add -b wip/block-<n> /home/claude/wt-<n> sci/tool`.
 2. Python [run]: numpy, scipy, scikit-learn, flask, matplotlib, pillow, threadpoolctl are there; install
    `pip install --break-system-packages sbi==0.27.0 spikeinterface h5py scikit-optimize safetensors==0.8.0` (sbi as
-   `hpc/requirements.txt` pins it; it brings torch from PyPI: 2.16.0 on 2026-12-23, where the SPEC records 2.15.0: a known departure; the PyTorch index is not reachable
+   `hpc/requirements.txt` pins it; then `pip install --break-system-packages torch==2.15.0`, the version the SPEC records (sbi alone brings the newest torch from PyPI); the PyTorch index is not reachable
    from this machine).
 3. The renderer [run]: `cp -r /home/claude/tool/docs/tool/prototype/render /home/claude/work/proto/render && cd /home/claude/work/proto/render && npm install`
    (Chrome is `/usr/bin/google-chrome`). `render.js` is the plain renderer, `render_exact.js` the one on ONE raster thread: use it for
