@@ -15,6 +15,9 @@
 //                            gate_size, R9, R10: Beta(k, N_null + 1 - k), its central interval at the level)
 //   local calibration        the empirical coverage at each credibility level with the binomial band (ev_metrics
 //                            binomial_band's form: the 2.5 % and 97.5 % quantiles of Binomial(n, beta) over n)
+// All of it makes or stands in for data: the application's build cuts it, and post_layout.js calls it only between the same
+// two marks. No drawing reads it.
+// @illustrative
 function postCore(D) {
   var P = D.p, M = D.M;
   // ------------------------------------------------------------------ the generator (post_data.py replays it)
@@ -184,4 +187,5 @@ function postCore(D) {
     features: features, tailP: tailP, bandOf: bandOf, ppc: ppc, rng: rng, streamSeed: streamSeed, windowDraws: windowDraws, quantileS: quantileS, sorted: sorted, summary: summary, covariance: covariance, corrOf: corrOf, eigh: eigh, aoe: aoe,
     pValue: pValue, ibeta: ibeta, betaPpf: betaPpf, gateSize: gateSize, binomPpf: binomPpf, hist: hist, hist2: hist2, col: col, windowsIn: windowsIn, infer: infer, coverage: coverage, band: band };
 }
+// @end
 if (typeof module !== 'undefined') module.exports = { postCore: postCore };
