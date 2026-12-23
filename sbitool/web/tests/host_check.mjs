@@ -11,7 +11,7 @@
 
 import { readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
-import { launch, observations, sleep, tour as T } from './page_drive.mjs';
+import { launch, observations, sleep, tour as T, unexpected } from './page_drive.mjs';
 
 const cfg = JSON.parse(readFileSync(process.argv[2], 'utf8'));
 const obs = observations(), SUBJ = 'batch1/rec_A';
@@ -24,7 +24,7 @@ function go(n) { writeFileSync(join(cfg.hold, 'go-' + n), 'go\n'); }
 // how a run is shown: the kit's own way, whoever started it
 const shown = function () { return ev(function (T) { const q = function (t) { return document.querySelector('[data-tour="' + t + '"]'); }, h = __app.shell.host(), t = q('run-stepper'), n = q('notice'), S = h.kit.state();
   return { cancel: !!q('run-cancel'), runDisabled: q('run-go').disabled, stepper: t && t.textContent.trim(), det: q('stp-det') && q('stp-det').className, notice: n && n.textContent, problems: h.L.problems(S).map(function (p) { return [p.name, p.line, p.severity]; }),
-    other: h.other && { of: h.other.of, elapsed: h.other.run && h.other.run.elapsed }, dots: Array.from(document.querySelectorAll('[data-tour="status-stepper"] i')).map(function (i) { return i.className; }), status: q('status-run').textContent.trim(), mine: h._mine.size }; }); };
+    other: h.other && { of: h.other.of, elapsed: h.other.run && h.other.run.elapsed }, dots: Array.from(document.querySelectorAll('[data-tour="status-stepper"] i')).map(function (i) { return i.className; }), status: q('status-run').textContent.trim(), mine: h._mine.size, running: h.data.host.running }; }); };
 const line = function () { return until(function (s) { const e = document.querySelector(s); return e && e.textContent.trim(); }, 'the line after Cancel', 8000, T('cancel-line')); };
 const gone = function (t, what) { return until(function (s) { return !document.querySelector(s); }, what, 15000, T(t)); };
 const own = function (id) { return ev(function (i) { const r = document.getElementById('kt-par-' + i), b = document.querySelector('[data-tour="par-default-' + i + '"]'), e = r.querySelector('.kt-perr'), d = r.querySelector('.kt-dot'); return { button: !!b, dot: d && d.className, title: d && d.title, hidden: d && getComputedStyle(d).visibility, value: r.querySelector('.kt-num').value, err: e && e.textContent.trim() }; }, id); };
@@ -61,6 +61,7 @@ async function run() {
   await ev(async function (c) {
     const a = __app.shell.api;
     await a.call('project', 'add_source', { kind: 'recordings', path: c.recordings, label: 'batch1', adapter: 'spikeinterface', pattern: 'rec_[AB]', options: c.sourceOptions });
+    await a.call('project', 'add_source', { kind: 'simulations', path: c.bank, label: 'bank_A' });
     for (const k of Object.keys(c.settings)) await a.call('config', 'set_value', { key: k, value: c.settings[k] });
   }, cfg);
 
@@ -70,7 +71,7 @@ async function run() {
   await settled({ filt: 'not_run', det: 'not_run', hist: 'not_run' }, 'the states');
   S.opened = await ev(function (s) {
     const h = __app.shell.host(), L = h.L;
-    return { subjects: L.topbar.subject.options, n_subsets: L.params.filter(function (q) { return q.id === 'n_subsets'; })[0], values: h.values, params: h.initial().params, listed: L.params.filter(function (q) { return q.id === q.key; }).map(function (q) { return q.key; }), errors: h.errors, bar: !!document.querySelector('.top'),
+    return { subjects: L.topbar.subject.options, n_subsets: L.params.filter(function (q) { return q.id === 'n_subsets'; })[0], values: h.values, params: h.initial().params, listed: L.params.filter(function (q) { return q.id === q.key; }).map(function (q) { return q.key; }), errors: h.errors, unlisted: h.unlisted, bar: !!document.querySelector('.top'),
       links: Array.from(document.querySelectorAll('.kt a[href]')).map(function (a) { return a.getAttribute('href'); }), colour: h.recordings.map(function (r) { return r.subject; }) };
   }, SUBJ);
   await shot('opened');
@@ -265,7 +266,7 @@ async function run() {
   S.export = await ev(async function () {
     const a = __app.shell.api, one = { name: 's', batches: ['batch1'], contents: ['processing'], formats: { figures: 'png', tables: 'csv', arrays: 'npz' }, with_config: true, with_project_file: false, destination: null };
     await a.call('export', 'save_sets', { sets: [one] });
-    const all = await __app.shell.panels({}), plan = await a.call('export', 'plan', { set: one, panels: all }), sent = {}, put = a.putUpload;
+    const all = await __app.shell.panels({ layouts: one.contents }), plan = await a.call('export', 'plan', { set: one, panels: all }), sent = {}, put = a.putUpload;
     const told = [];
     const api = Object.assign({}, a, { putUpload: async function (id, name, blob, drawn) {
       const b = new Uint8Array(await blob.arrayBuffer()), h = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', b))).map(function (x) { return x.toString(16).padStart(2, '0'); }).join('');
@@ -343,6 +344,14 @@ async function run() {
   S.key = await ev(function () { return document.querySelector('.closed, [data-tour="app-line"]').textContent; });
 }
 
+// what this driver provokes, and what the browser therefore writes into the console by itself
+const EXPECTED = [
+  { status: 400, path: '/api/project/create', why: 'an empty name' }, { status: 400, path: '/api/call/config/set_value', why: 'a value refused in its row' }, { status: 400, path: '/api/call/config/reset', why: 'a default that does not fit' },
+  { status: 401, path: '/api/info', why: 'a wrong key' }, { status: 'net::ERR_INTERNET_DISCONNECTED', path: /^\/api\//, why: 'the server away' },
+  { status: 404, path: '/web/pages/embeddings.dc.html', why: 'a layout without a page' },
+  { status: 409, path: /^\/api\/call\/processing\/(compliance|metadata|problems)$/, why: 'asked while Processing runs or a view is read: asked again by the host' }, { status: 409, path: '/api/jobs', why: 'a view during a run: asked again' }];
+// met or not by the moment at which things happen: another project seen by the page itself or by a change of a value
+const MAY = [{ status: 409, path: /^\/api\/(call\/|jobs$)/, why: 'another project was opened' }, { status: 404, path: /^\/api\/jobs\/\d+$/, why: 'a view passed over, gone while it is asked about' }];
 let code = 0;
 try {
   d = await launch(cfg, obs);
@@ -354,6 +363,7 @@ try {
 } finally {
   try { obs.appErrors = await ev(function () { return __app.errors.slice(); }); } catch (e) { obs.appErrors = null; }
   if (d) await d.end();
+  const q = unexpected(obs.console, EXPECTED), own = unexpected(q.errors, MAY); obs.unexpected = { errors: own.errors, unused: q.unused };
   writeFileSync(cfg.out, JSON.stringify(obs, null, 1));
 }
 process.exit(code);

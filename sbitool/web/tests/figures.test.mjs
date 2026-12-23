@@ -81,6 +81,23 @@ await check('H-f what a panel also reads: read when it is there, said in the pic
   assert.equal(lackingLine({}, [{ step: 'c', name: 'C' }]), '');
   return drawn[0][0];
 });
+await check('a panel without a step', async function () {
+  const o = { api: api({ digests: {} }), source: async function (l) { asked.push(l); return l === 'dynamics' ? PAGE : null; } }, asked = [];
+  assert.deepEqual((await panels(Object.assign({ stepless: true, layouts: ['dynamics'] }, o))).dynamics.filter(function (p) { return !p.step; }), [{ id: 'none', title: 'None', step: null }]); assert.deepEqual(asked, ['dynamics']);
+  const W = { digests: { a: 'da' }, sent: [] }; assert.deepEqual((await drawFigures({ api: api(W), source: source, plan: { figures: [fig('none', {})] } })).missing, []);
+  assert.deepEqual([W.sent[0][1], W.sent[0][2].read, W.sent[0][3]], ['t/b/r/none', [], {}]);
+  const none = async function () { return PAGE.replace('if (id === "bad")', 'if (id === "none") return null; if (id === "bad")'); }; assert.equal((await drawFigures({ api: api(W), source: none, plan: { figures: [fig('none', {})] } })).missing[0].line, 'it has nothing to draw');
+  return 'drawn from no record; listed on demand';
+});
+await check('the list of the panels: no layout\u2019s data, no recording', async function () {
+  const o = { source: async function (l) { return l === 'dynamics' ? PAGE : null; } }, bare = api({ digests: {} }), call = bare.call; bare.call = async function (e, m, a) { return m === 'recordings' ? [] : call(e, m, a); };
+  assert.deepEqual(await panels({ api: bare, source: o.source }), {});
+  await assert.rejects(panels({ api: bare, source: async function () { return PAGE.replace('engine: "t"', 'engine: "x"'); } }));
+  const P = PAGE.replace('data: function () { return {}; }', 'extra: [["t", "training", {}]], data: function (p, e) { return { got: e[0] }; }'), asks = [], quiet = api({ digests: { a: 'da' } }), ask = quiet.call; quiet.call = async function (e, m, a) { if (m === 'training') { asks.push(m); return 1; } return ask(e, m, a); };
+  await panels({ api: quiet, source: async function () { return P; }, layouts: ['dynamics'] }); assert.equal(asks.length, 0);
+  await drawFigures({ api: Object.assign({}, quiet, { newUpload: async function () { return 'u'; }, putUpload: async function () {} }), source: async function () { return P; }, plan: { figures: [fig('fed', { 't:a': 'da' })] } }); assert.equal(asks.length, 1);
+  return 'left out without a recording; asked for when a picture is drawn, once';
+});
 await check('H-c a picture\u2019s live data; H-g the arrays its panels name', async function () {
   const P = PAGE.replace('data: function () { return {}; }', 'live: { v: { engine: "t", method: "v", panels: ["one"], args: function (c) { return c.S && { w: c.size("one").w }; } } }, arrays: { b: function (p) { asked.push(p); return []; } }, data: function () { return {}; }')
     .replace('{ patch: function () {} }', '{ patch: function () {}, state: function () { return { params: {} }; } }').replace('read: Object.keys(R)', 'read: KIT_HOST.data.v'), W = { digests: { a: 'da', b: 'db', c: 'dc' }, sent: [] }, A = api(W), plain = A.call, src = async function () { return P; };

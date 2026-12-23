@@ -114,7 +114,7 @@ async function run() {
     const R = {}; R[u] = { rates: rates, pca: pca }; const W = {}; W[u] = P0.ran; h.kit.patch({ results: R, ran: W });
     const time = {}; time[u] = [0, T]; h.kit.patch({ time: time });
     ['path', 'play', 'activity', 'decay', 'loadings', 'comps'].forEach(function (p) { const ms = []; for (let i = 0; i < 4; i++) { const a = performance.now(), cv = h.kit.figure(p, { w: 900, h: 520, scale: 1 }); cv.getContext('2d').getImageData(0, 0, 1, 1); ms.push(performance.now() - a); } out[p] = [ms[0], ms.slice(1).sort(function (a, b) { return a - b; })[1]]; });
-    Object.assign(D, had); return { ms: out, spikes: n, K: K, E: E };
+    return { ms: out, spikes: n, K: K, E: E };
   }, SUBJ);
 }
 

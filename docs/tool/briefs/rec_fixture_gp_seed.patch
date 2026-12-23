@@ -1,0 +1,24 @@
+diff --git a/hpc/pipeline/tests/rec_fixture.py b/hpc/pipeline/tests/rec_fixture.py
+index 70d2efa..fc473b7 100644
+--- a/hpc/pipeline/tests/rec_fixture.py
++++ b/hpc/pipeline/tests/rec_fixture.py
+@@ -73,6 +73,10 @@ FIXTURE_KEYS = ("root", "cfg", "ecfg_old", "old_out", "ecfg_as", "cfg_rec", "ecf
+ 
+ LINDDUP = os.path.join(_PIPE, "projects", "linddup", "linddup.json")
+ N_THETA = 160            # block 33: 8 networks in the report split (60 in block 19's fixture)
++# Round 0 (two random points, no GP) must hold one trial of each arm of S-A2, or the
++# other arm's best fit has nothing to rank: with the 3 of _small both are A1 and the arm of
++# the one GP trial turns on the last digits of two NLLs. 6 gives A1 at lr 1.7e-4 and A2 at 1.6e-3.
++GP_SEED = 6
+ 
+ _FIX = {}
+ 
+@@ -116,7 +120,7 @@ def _build_project(root):
+     path, _d = TS._small(root, searches=searches,
+                          **{"synthetic.sim": {"seed": 11, "n_theta": N_THETA, "n_windows": 1,
+                                               "traces_per_shard": 40},
+-                            "synthetic.real": real})
++                            "synthetic.real": real, "search.gp_seed": GP_SEED})
+     saved = dict(os.environ)
+     try:
+         env = TS._fake_env(os.path.join(root, "spool"))
