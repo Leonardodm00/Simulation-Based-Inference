@@ -15328,6 +15328,33 @@ Rulings for commit B:
 
 ---
 
+### The kit commit ef074ea: as built (merged 2026-12-23 at 7a4981b, never rebased: the frames read `KIT_COMMIT = "ef074ea"`; binding for blocks 96d, 98 to 105)
+
+By the kit's editor; only `frames/shared/kit/`; every item optional and additive. README sections (13) and (14). `kit_check.host` checks H10 to H13, `kit_check.pageNeeds` checks K-a to K-h (neither is part of `all()`); the demo `KitDemoNeeds` (`demo/demo_needs.js`, `render/sc_needs.json`) shows the K items.
+
+| Item | Call or key |
+|---|---|
+| H10, a run the page did not start | `kitPatch({running: {step, subject, frac, note, elapsed, cancel}})`, or the same key in `initial()`; `running: null` drops it; shown as a run the page started, Cancel calls the given `cancel` |
+| H11, the route lines | `KIT_HOST.routeLines` {local, hpc}, or a function |
+| H12, the user's own values | `KIT_HOST.stored`; a ring marks an own value equal to the default; a small reset button in the row calls `KIT_HOST.reset(key)` |
+| H13, the Run card after a load | nothing to give: the dots and the count show as after a run in this page |
+| K-a, a choice from a long list | `list: true` on a `more` option, or a card row {id, name, list: true, options, value, set}; a search field from 11 options (each typed word matches anywhere in the name or its group) |
+| K-b, a panel with nothing to draw | `panel.pending(S)` -> null, {wait} or {none: reason, link}; the reason under the ring, for `draw` and `view` panels; status "Nothing yet", never "blocked" (CONTRACT, 'GD2 extended') |
+| K-c, a step unavailable on both routes | `step.unavailable`: text or function; greyed with the reason, never chosen by Run, "Run all again" or a job; steps that need it are off too; the status bar counts only the steps that can run |
+| K-d, a line under a step | `step.line(S0)` -> text or {text, busy, buttons} |
+| K-e, a button on a card | card row {buttons: [{id, label, do, dis, title}]} |
+| K-f, an undefined cell | NaN or null in `Dr.matrix` is drawn with a hairline and no colour, `undefinedText` on hover; `lo` and `hi` stay the layout's, which leaves such cells out when computing them |
+| K-g, a group's note | `stepGroups[].note` |
+| K-h, a layout without a model | `model: null`, or no `model`: no model card, no model note on the Configuration page |
+
+Checks [kit editor's run]: the five layouts' own checks pass on ef074ea with `host` (213 to 287 checks) and `pageNeeds` (76 to 80); the kit's demo check 2056 of 2056; mutants caught: 7 of 7 of H10 to H13 (on the kit just before the last K-b and K-h edits), 11 of 11 of K-a to K-g. Comparison with `render_exact.js`, same layout sources, kit c4e9171 against ef074ea: 5 layouts x 3 sizes x (at rest, the Run panel) x (before, after a run) = 60 states, pixels, texts and audits identical in 60 of 60. Looked at by the orchestrator: the demo's screens of K-a to K-h.
+
+The render's noise, closed: the 1399-pixel, one-level difference in a Run panel is the disabled "Run" button drawn by Chrome's raster threads; plain `render.js` showed it in 3 of 12 renders of an unchanged frame, `render_exact.js` in 0 of 4. The kit needs no change. Pixel comparisons use `render_exact.js` (cost: start-up timeouts, up to 10 tries for one run).
+
+Not checked by the kit's editor: the application with its real host (block 96d), a browser other than Chrome.
+
+---
+
 ## 6. Pipeline entry points
 
 | Command | Purpose | Minimal configuration for testing | Expected runtime |
