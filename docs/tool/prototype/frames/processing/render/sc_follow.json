@@ -1,0 +1,127 @@
+{
+ "frame": "/home/claude/work/frames_d232/proc/Processing.dc.html",
+ "sizes": [
+  "1440x900"
+ ],
+ "props": {
+  "layer": "expert"
+ },
+ "steps": [
+  {
+   "name": "rest",
+   "screenshot": true,
+   "audit": true
+  },
+  {
+   "name": "ran",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:run-go",
+   "waitMax": 120000,
+   "wait": 6000
+  },
+  {
+   "name": "referenced",
+   "screenshot": true,
+   "audit": true,
+   "eval": "window.__dc.inst.kitSetView('raster','stage','referenced')",
+   "wait": 1500
+  },
+  {
+   "name": "threshold-near",
+   "screenshot": true,
+   "audit": true,
+   "eval": "window.__dc.inst.kitSetTime(12.01,12.29)",
+   "wait": 800
+  },
+  {
+   "eval": "window.__dc.inst.kitSetTime(10,20)"
+  },
+  {
+   "name": "info-raster",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:info-raster"
+  },
+  {
+   "key": "Escape"
+  },
+  {
+   "name": "filtering-alone",
+   "screenshot": true,
+   "audit": true,
+   "eval": "(function(){var c=window.__dc.inst;c._setParam('raw_bandpass_hz','300-5000');c.setState({runSel:{filt:true,ref:false,det:false,win:false,rates:false,bursts:false,stats:false,hist:false}},function(){c._runGo()});return 1})()",
+   "wait": 3000
+  },
+  {
+   "eval": "window.__dc.inst._setParam('raw_bandpass_hz','300-3000')"
+  },
+  {
+   "eval": "(function(){var c=window.__dc.inst;c.setState({runSel:null},function(){c._runGo()});return 1})()",
+   "wait": 3000,
+   "waitMax": 120000
+  },
+  {
+   "click": "tour:preset-probemap",
+   "wait": 1500
+  },
+  {
+   "name": "map-interpolated",
+   "screenshot": true,
+   "audit": true,
+   "eval": "window.__dc.inst.kitSetView('map','mode','interp')",
+   "wait": 800
+  },
+  {
+   "name": "map-smoothed",
+   "screenshot": true,
+   "audit": true,
+   "eval": "window.__dc.inst.kitSetView('map','smooth',120)",
+   "wait": 800
+  },
+  {
+   "name": "info-map",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:info-map"
+  },
+  {
+   "key": "Escape"
+  },
+  {
+   "name": "info-checks",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:info-checks"
+  },
+  {
+   "key": "Escape"
+  },
+  {
+   "name": "bank-differs",
+   "screenshot": true,
+   "audit": true,
+   "eval": "(function(){var c=window.__dc.inst;c._setParam('w_size_s',0.01);c._setParam('window_bins',128);c._setParam('electrodes_per_subset',4);c.setState({rp:true});return 1})()",
+   "wait": 800
+  },
+  {
+   "key": "Escape"
+  },
+  {
+   "name": "bank-status",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:status-checks"
+  },
+  {
+   "key": "Escape"
+  },
+  {
+   "name": "dead-time",
+   "screenshot": true,
+   "audit": true,
+   "eval": "(function(){var c=window.__dc.inst;c._setParam('detect_exclude_sweep_ms',0.05);c.setState({rp:true});return 1})()",
+   "wait": 800
+  }
+ ]
+}

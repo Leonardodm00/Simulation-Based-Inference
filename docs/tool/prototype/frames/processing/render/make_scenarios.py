@@ -100,4 +100,15 @@ for t in TOURS:   # every tour, step by step: the cards beside their targets
         fz.append(S('tour-%s-%d' % (t['id'], k), click='tour:tour-next', wait=800))
     fz += [{'click': 'tour:tour-end'}, esc()]
 json.dump({'frame': FRAME, 'sizes': ['1440x900'], 'props': {'layer': 'standard'}, 'steps': fz}, open(HERE + 'sc_freeze.json', 'w'), indent=1)   # wave 0: rest, ran, the tours
+# what follows the engine (block 98, commit B): the voltage's last stage with its threshold, Filtering alone run again, the
+# interpolated map, the compliance that differs, the dead time refused, the information that names the engine
+ONLY = "(function(){var c=%s;c._setParam('raw_bandpass_hz','300-5000');c.setState({runSel:{filt:true,ref:false,det:false,win:false,rates:false,bursts:false,stats:false,hist:false}},function(){c._runGo()});return 1})()" % I
+fo = [S('rest'), S('ran', click='tour:run-go', waitMax=120000, wait=6000), S('referenced', eval="%s.kitSetView('raster','stage','referenced')" % I, wait=1500),
+      S('threshold-near', eval="%s.kitSetTime(12.01,12.29)" % I, wait=800), {'eval': "%s.kitSetTime(10,20)" % I},
+      S('info-raster', click='tour:info-raster'), esc(), S('filtering-alone', eval=ONLY, wait=3000), {'eval': "%s._setParam('raw_bandpass_hz','300-3000')" % I},
+      {'eval': "(function(){var c=%s;c.setState({runSel:null},function(){c._runGo()});return 1})()" % I, 'wait': 3000, 'waitMax': 120000}, {'click': 'tour:preset-probemap', 'wait': 1500},
+      S('map-interpolated', eval="%s.kitSetView('map','mode','interp')" % I, wait=800), S('map-smoothed', eval="%s.kitSetView('map','smooth',120)" % I, wait=800), S('info-map', click='tour:info-map'), esc(), S('info-checks', click='tour:info-checks'), esc(),
+      S('bank-differs', eval="(function(){var c=%s;c._setParam('w_size_s',0.01);c._setParam('window_bins',128);c._setParam('electrodes_per_subset',4);c.setState({rp:true});return 1})()" % I, wait=800), esc(), S('bank-status', click='tour:status-checks'), esc(),
+      S('dead-time', eval="(function(){var c=%s;c._setParam('detect_exclude_sweep_ms',0.05);c.setState({rp:true});return 1})()" % I, wait=800)]
+json.dump({'frame': FRAME, 'sizes': ['1440x900'], 'props': {'layer': 'expert'}, 'steps': fo}, open(HERE + 'sc_follow.json', 'w'), indent=1)
 print('written', HERE)
