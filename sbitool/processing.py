@@ -644,13 +644,14 @@ class Processing(object):
         return None, wb.compliance(need_detection=False)
 
     def compliance(self, subject, simulations=None):
-        """panels.compliance of the extraction the configuration gives this
-        recording, against the first SIDECAR_GLOB file (sorted) of the
+        """{"source": label, and panels.compliance's keys} of the extraction the
+        configuration gives this recording, against the first SIDECAR_GLOB file (sorted) of the
         simulations source labelled `simulations` (None: the project's first);
-        {"state": "none"} without such a source or file."""
+        {"source": None, "state": "none"} without such a source or file."""
         with _named("Compliance", _NOT_SHOWN):
             wb, _d, _absent = self._prepared(subject, stepping.config(self.project))
-            return self._compliance(wb, simulations)[1]
+            label, c = self._compliance(wb, simulations)
+            return dict(c, source=label)
 
     def metadata(self, subject):
         """Workbench.metadata of the recording (block 69)."""

@@ -560,7 +560,7 @@ def test_t86g_advice():
     _need(True)
     prj = _project("t86v")
     subj, eng = "batch1/rec_A", PR.Processing(prj)
-    assert eng.compliance(subj) == {"state": "none"} and eng.problems(subj) == []
+    assert eng.compliance(subj) == {"state": "none", "source": None} and eng.problems(subj) == []
     for label, W in (("bankX", 32), ("bankY", 64)):
         d = _tmpdir(label)
         for i, w in ((1, 999), (0, W)):         # the first in sorted order is read
@@ -568,9 +568,11 @@ def test_t86g_advice():
                 json.dump({"w_size": 0.02, "W": w}, f)
         prj.add_source("simulations", d, label=label)
     c = eng.compliance(subj)
-    assert c["state"] == "known" and c["ok"], c
-    assert eng.compliance(subj, "bankY")["ok"] is False
-    assert eng.compliance(subj, "bankZ") == {"state": "none"} and eng.problems(subj) == []
+    assert c["state"] == "known" and c["ok"] and c["source"] == "bankX", c
+    y = eng.compliance(subj, "bankY")
+    assert (y["ok"], y["source"]) == (False, "bankY"), y
+    assert set(y) == {"state", "ok", "problems", "rows", "source"}, y
+    assert eng.compliance(subj, "bankZ") == {"state": "none", "source": None} and eng.problems(subj) == []
     for par, key in (({"processing.windows.window_bins": 48}, "processing.windows.window_bins"),
                      ({X + "w_size_s": 0.05}, X + "w_size_s")):
         p, = eng.problems(subj, params=par)

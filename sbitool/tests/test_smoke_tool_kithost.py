@@ -5,8 +5,8 @@
 The pages are built from the frames' own files into temporary folders: no
 page of this block is committed (a layout has one when its page block writes
 its adapter, blocks 98 to 102). PROOF is an adapter for Processing written
-for this check only: it gives the frame's layout the server's records, as far
-as that layout can take them without an edit of its file (block 98).
+for this check only: it gives the frame's layout the server's records, in
+the value forms of that layout's file (block 98, commit A).
 Every comparison is exact (arrays bit for bit); no tolerance is used.
 
 Checks
@@ -97,55 +97,67 @@ _TMP = []
 LATER = {"raw_filter_order", "raw_reference_by", "burst_min_fraction", "node_exclude_flagged",
          "node_candidates", "node_chains", "node_warmup", "node_draws", "node_whiten"}
 
-# Processing's records for its frame's layout, unedited. The layout draws much from its generated recording (recOf,
-# mfrOf, ...), kept in data.__memo under keys made of the recording's `seed`: here the seed is the recording's name and
-# the memo holds what the server gave, so that nothing generated is ever shown. The traces have no such door: the
-# recording is presented as spike trains (its detected spikes), and what is left to block 98 is in this block's report.
+# Processing's records in the value forms of its frame's layout (block 98, commit A: the head of proc_layout.js and the
+# README's "The data a drawing reads"). The page's own adapter comes with block 98's commit B; this one serves the check.
+# The server's answers to the two live questions need the layout's own form (which request it was, one array per
+# electrode, the bank's label): `voltage` and `compared` are the answers, `view` and `compliance` read them.
 PROOF = r"""
 var kitAdapt = (function () {
   var IDS = { n: 'n', rate_hz: 'rate', isi_cv: 'cv', mean_isi_s: 'meanIsi', burst_rate_per_min: 'burstRate', burst_spike_fraction: 'burstFrac', burst_count: 'burstCount' };
   var STATS = ['n', 'rate_hz', 'isi_cv', 'mean_isi_s', 'burst_rate_per_min', 'burst_spike_fraction', 'burst_count'], STATUS = ['ok', 'hand', 'below', 'above'];
+  var ACTIVITY_S = 0.25, MARGINS = 56 + 12;                           // drawTraces: the bins of the navigator, the plot's left and right margin [px]
   function num(v) { return v === v ? v : null; }                     // NaN: not defined for this electrode
-  function rec(data, subj, r) {                                       // the recording as the layout's generator would give it
-    var def = data.recordings.filter(function (q) { return q.id === subj; })[0], M = data.__memo;
-    Object.keys(M).forEach(function (k) { if (k.indexOf(def.seed) >= 0) delete M[k]; });
-    def.T = r.T_rec; r.seed = def.seed; M['rec:' + def.seed + ':' + def.T] = r; }
-  var empty = function (T) { return { fs: 1, n_samples: T, T_rec: T, spikes: {}, coords: {}, ids: [], P: 1 }; };
+  function rows(a) { var n = a.shape[0], m = a.shape[1], out = []; for (var i = 0; i < n; i++) out.push(a.subarray(i * m, (i + 1) * m)); return out; }
+  function trainsOf(s, a) { var out = {}, i = 0; Array.from(a.electrodes).forEach(function (e, k) { out[e] = a.samples.subarray(i, i + a.counts[k]); i += a.counts[k]; }); return out; }
+  function detected(data, subj, s, a) {                               // what Detection's record tells of the recording
+    var R = data.rec[subj] = Object.assign({ rate: null }, data.rec[subj]), n = new Array(Math.ceil(s.T_rec_s / ACTIVITY_S)).fill(0), trains = trainsOf(s, a), g = s.grid;
+    a.samples.forEach(function (q) { n[Math.min(n.length - 1, Math.floor(q / s.fs_hz / ACTIVITY_S))]++; });
+    Object.assign(R, { T: s.T_rec_s, fs: s.fs_hz, ids: Array.from(a.electrodes), kind: s.kind, place: g ? g.cell : null, rows: g ? g.rows : null, cols: g ? g.cols : null, pitch_um: g ? g.pitch_um : null, trains: s.kind === 'raw' ? null : trains });
+    data.activity[subj] = n; return trains; }
+  function shown(c) {                                                 // the layout's shown(S): not told by it (commit B)
+    var R = c.data.rec[c.subj], S = c.S, W = S.results.win, by = function (x, y) { return x - y; }; if (!R || !R.ids || R.kind !== 'raw') return null;
+    var sel = Object.keys(S.sel || {}).filter(function (k) { return /^e\d+$/.test(k); }).map(function (k) { return +k.slice(1); }).filter(function (e) { return R.ids.indexOf(e) >= 0; });
+    if (sel.length) return sel.sort(by); if (W && W.subs.length) return W.subs[0].members.slice().sort(by);
+    var m = R.rate; return (m ? R.ids.slice().sort(function (x, y) { return m[y] - m[x] || x - y; }) : R.ids).slice(0, 9).sort(by); }
+  function stage(S) { var F = S.results.filt, Q = S.results.ref, bp = F && F.band, op = Q && Q.operator, v = S.views.raster.stage || 'raw'; return v === 'referenced' && !op ? bp ? 'filtered' : 'raw' : v === 'filtered' && !bp ? 'raw' : v; }
+  function reads(data, name, from, form) {                            // data[name]: the form of the live answer data[from]
+    var of = null, made = null; Object.defineProperty(data, name, { configurable: true, get: function () { var v = data[from]; if (!v) return null; if (of !== v) { made = form(v, data.host.live[from].args); of = v; } return made; } }); }
   return { engine: 'processing', layout: 'processing',
     subject: function (c) { return { subject: c.subj, node: null }; },
     extra: [['processing', 'metadata', function (c) { return { subject: c.subject }; }], { record: ['processing', 'det'], arrays: ['samples'] }],
-    live: { view: { engine: 'processing', method: 'view', job: true, panels: ['raster'], on: function (c) { return [c.values['processing.extraction.preprocessing.bandpass_filter'], c.digests.det || null]; },
-        args: function (c) { var z = c.size('raster'); return z ? { subject: c.subject, t0: c.S.time.a, t1: c.S.time.b, n_px: Math.round(z.w), electrodes: null, stage: 'filtered' } : null; } },
-      compliance: { engine: 'processing', method: 'compliance', args: function (c) { return { subject: c.subject }; }, on: function (c) { return [c.values, c.digests]; } } },
+    live: { voltage: { engine: 'processing', method: 'view', job: true, panels: ['raster'], on: function (c) { return [c.values['processing.extraction.preprocessing.bandpass_filter'], c.values['processing.extraction.preprocessing.common_reference.operator'], c.digests.det || null]; },
+        args: function (c) { var z = c.size('raster'), ids = shown(c); return z && ids && c.S.time.b > c.S.time.a ? { subject: c.subject, t0: c.S.time.a, t1: c.S.time.b, n_px: Math.max(1, Math.floor(z.w - MARGINS)), electrodes: ids, stage: stage(c.S) } : null; } },
+      compared: { engine: 'processing', method: 'compliance', args: function (c) { return { subject: c.subject }; }, on: function (c) { return [c.values, c.digests]; } } },
     data: function (project, extra, c) {
-      var m = extra[0], had = c.data.recordings || [], data = { __memo: c.data.__memo || {}, fs: 1, grid_width: 1, index_base: 0, pitch_um: null, bank: { label: 'none', path: '', sidecar: {} }, meta: {},
-        recordings: c.recordings.map(function (r, k) { return { id: r.subject, label: r.subject, kind: 'trains', T: 1, seed: r.subject, k: k }; }),
-        subjects: c.recordings.map(function (r) { return { id: r.subject, name: r.name, batch: r.label }; }) };
-      data.recordings = data.recordings.map(function (d) { var h = had.filter(function (q) { return q.id === d.id; })[0]; return h || d; });      // the layout keeps the memo it found first
-      data.recordings.forEach(function (d) { var r = data.__memo['rec:' + d.seed + ':' + d.T]; if (r && r.ids.length) return; rec(data, d.id, empty(d.id === c.subj && m ? m.recording.duration_s : r ? r.T_rec : 1)); });
-      if (m) data.meta[c.subj] = [{ head: true, k: 'Recording' }].concat(Object.keys(m.recording).map(function (k) { return { k: k, v: String(m.recording[k]) }; }));
-      data.detRecord = extra[1];
-      return data; },
+      var m = extra[0], det = extra[1], D = c.data;
+      if (!D.rec) { D.rec = {}; D.activity = {}; D.metaRows = {};
+        reads(D, 'view', 'voltage', function (v, q) { return { subject: q.subject, stage: q.stage, t0: q.t0, t1: q.t1, n_px: q.n_px, electrodes: Array.from(v.electrodes), min: rows(v.min), max: rows(v.max), unit: v.unit, noise: v.noise_level, thr: v.threshold }; });
+        reads(D, 'compliance', 'compared', function (v) { return Object.assign({ label: v.source }, v); }); }
+      if (m) { var q = m.recording, ids = m.spikeinterface ? m.channels.ids : null;
+        D.rec[c.subj] = Object.assign({ T: q.duration_s, fs: m.spikeinterface ? q.sampling_frequency_hz : q.fs_raw_hz, ids: ids && ids.every(Number.isInteger) ? ids : null, kind: m.spikeinterface ? 'raw' : 'spikes', place: null, rate: null, trains: null }, D.rec[c.subj]);
+        D.metaRows[c.subj] = [{ head: true, k: 'Recording' }].concat(Object.keys(q).map(function (k) { return { k: k, v: String(q[k]) }; })); }
+      if (det) detected(D, c.subj, det.summary, det.arrays);
+      return { subjects: c.recordings.map(function (r) { return { id: r.subject, name: r.name, batch: r.label }; }), detRecord: det }; },
     arrays: { det: ['samples'], win: function (panels) { return panels.indexOf('trace') >= 0 ? ['traces', 'sub_members'] : ['sub_members']; }, rates: ['n', 'rate_hz', 'isi_cv', 'mean_isi_s'],
       bursts: ['burst_times', 'burst_rate_per_min', 'burst_spike_fraction', 'burst_counts'], stats: ['values'], hist: [] },
-    result: function (step, record, a, results, c) { var s = record.summary, out, i = 0;
-      if (step === 'filt') return { rec: s.rec, band: s.band, given: s.given };
-      if (step === 'ref') return { rec: s.rec, ref: s.operator, given: s.given };
-      if (step === 'det') { var r = { fs: s.fs_hz, n_samples: s.n_samples, T_rec: s.T_rec_s, spikes: {}, coords: s.grid ? s.grid.cell : {}, ids: Array.from(a.electrodes), P: s.grid ? Math.max(s.grid.rows, s.grid.cols) : 1 };
-        r.ids.forEach(function (e, k) { r.spikes[e] = Array.from(a.samples.subarray(i, i + a.counts[k])); i += a.counts[k]; }); rec(c.data, c.subj, r);
-        return { rec: s.rec, given: s.given, thr: record.params['processing.extraction.detection.detect_threshold'], sweep: record.params['processing.extraction.detection.exclude_sweep_ms'], sweepSamples: s.sweep_samples }; }
-      if (step === 'win') { out = { rec: s.rec, status: {}, err: null, none: s.n_none, K: s.K, dt: s.dt_s, W: s.W, starts: Array.from(a.window_start), subs: [], traces: [] }; var rate = {};
+    result: function (step, record, a, results, c) { var v = this.form(step, record, a, c); v.rec = record.summary.rec; v.digest = record.digest; return v; },
+    form: function (step, record, a, c) { var s = record.summary, out, i = 0;
+      if (step === 'filt') return { band: s.band, order: s.order, given: s.given };
+      if (step === 'ref') return { operator: s.operator, by: s.by, given: s.given };
+      if (step === 'det') return { given: s.given, fs: s.fs_hz, T: s.T_rec_s, ids: Array.from(a.electrodes), trains: detected(c.data, c.subj, s, a), counts: Array.from(a.counts), thr: record.params['processing.extraction.detection.detect_threshold'],
+        sweep: record.params['processing.extraction.detection.exclude_sweep_ms'], sweepSamples: s.sweep_samples, grid: s.grid };
+      if (step === 'win') { out = { status: {}, err: null, none: s.n_none, K: s.K, dt: s.dt_s, W: s.W, starts: Array.from(a.window_start), subs: [], traces: [] }; var rate = {};
         Array.from(a.electrodes).forEach(function (e, k) { out.status[e] = STATUS[a.status[k]]; rate[e] = a.rate_hz[k]; });
         for (i = 0; i < s.C; i++) { var m = Array.from(a.sub_members.subarray(i * a.sub_members.shape[1], (i + 1) * a.sub_members.shape[1])); out.subs.push({ center: a.sub_center[i], members: m, mean_mfr: m.reduce(function (t, e) { return t + rate[e]; }, 0) / m.length });
           if (a.traces) out.traces.push(a.traces.subarray(i * s.K, (i + 1) * s.K)); }
         return out; }
-      if (step === 'rates') { out = { rec: s.rec, per: {} }; Array.from(a.electrodes).forEach(function (e, k) { out.per[e] = { n: num(a.n[k]), rate: num(a.rate_hz[k]), cv: num(a.isi_cv[k]), meanIsi: num(a.mean_isi_s[k]) }; }); return out; }
-      if (step === 'bursts') { out = { rec: s.rec, per: {}, stats: {}, total: s.total }; Array.from(a.electrodes).forEach(function (e, k) { out.per[e] = [];
+      if (step === 'rates') { out = { per: {} }; Array.from(a.electrodes).forEach(function (e, k) { out.per[e] = { n: num(a.n[k]), rate: num(a.rate_hz[k]), cv: num(a.isi_cv[k]), meanIsi: num(a.mean_isi_s[k]) }; }); (c.data.rec[c.subj] || {}).rate = Object.keys(out.per).reduce(function (o, e) { o[e] = out.per[e].rate; return o; }, {}); return out; }
+      if (step === 'bursts') { out = { per: {}, stats: {}, total: s.total }; Array.from(a.electrodes).forEach(function (e, k) { out.per[e] = [];
           for (var j = 0; j < a.burst_counts[k]; j++, i++) out.per[e].push([a.burst_times[2 * i], a.burst_times[2 * i + 1]]);
           out.stats[e] = { burstRate: num(a.burst_rate_per_min[k]), burstFrac: num(a.burst_spike_fraction[k]), burstCount: a.burst_counts[k] }; }); return out; }
-      if (step === 'stats') { out = { rec: s.rec, per: {}, other: null, otherName: null }; var n = a.ok_electrodes.length;
-        STATS.forEach(function (q, j) { var pts = []; for (var k = 0; k < n; k++) { var v = a.values[j * n + k]; if (v === v) pts.push({ e: a.ok_electrodes[k], v: v }); } out.per[IDS[q]] = { label: s.rec, n: pts.length, pts: pts, box: s.box[q] }; }); return out; }
-      out = { rec: s.rec, per: {}, rule: s.rule }; STATS.forEach(function (q) { var p = s.per[q]; out.per[IDS[q]] = p && a['counts_' + q] ? { counts: Array.from(a['counts_' + q]), edges: Array.from(a['edges_' + q]), n: p.n, w: p.w, med: p.med, kde: a['kde_x_' + q] ? { x: Array.from(a['kde_x_' + q]), y: Array.from(a['kde_y_' + q]), h: p.kde_h } : null } : { n: 0 }; });
+      if (step === 'stats') { out = { per: {}, other: null, otherName: null }; var n = a.ok_electrodes.length;
+        STATS.forEach(function (q, j) { var pts = []; for (var k = 0; k < n; k++) { var v = a.values[j * n + k]; if (v === v) pts.push({ e: a.ok_electrodes[k], v: v }); } out.per[IDS[q]] = { n: pts.length, pts: pts, box: s.box[q] }; }); return out; }
+      out = { per: {}, rule: s.rule }; STATS.forEach(function (q) { var p = s.per[q]; out.per[IDS[q]] = p && a['counts_' + q] ? { counts: Array.from(a['counts_' + q]), edges: Array.from(a['edges_' + q]), n: p.n, w: p.w, med: p.med, kde: a['kde_x_' + q] ? { x: Array.from(a['kde_x_' + q]), y: Array.from(a['kde_y_' + q]), h: p.kde_h } : null } : { n: 0 }; });
       return out; } };
 })();
 """
@@ -394,23 +406,40 @@ console.log(JSON.stringify(out));""" % (TS.TOKEN, c.port, WEB, WEB, TS.SUBJ)])
 
 
 # ------------------------------------------------------------------ T96j
+def _no_generator(page):
+    """The page holds no name of the frame's generators: the list `gone` of proc_check.js, section
+    (3), read from there, over the whole page but proc_core.js (the ports: it has a blockOf and a
+    voltageSpan of its own, which the page never calls), and that check's pattern over the layout."""
+    with open(os.path.join(FRAMES, "processing", "proc_check.js"), encoding="utf8") as f:
+        check = f.read()
+    gone = re.findall(r"'(\w+)'", re.search(r"const gone = \[(.*?)\]", check).group(1))
+    assert len(gone) > 20 and {"recOf", "columnsSim", "statsAll", "jobSim"} <= set(gone), gone
+    with open(os.path.join(FRAMES, "processing", "proc_core.js"), encoding="utf8") as f:
+        core = BP.kit_build.strip_module(BP.strip(f.read(), "proc_core.js"))
+    assert page.count(core) == 1
+    rest = page.replace(core, "")
+    left = [n for n in gone if re.search(r"\b%s\b\s*\(" % n, rest)]
+    assert not left and "function prepCore" not in page and "__memo['rec:" not in page, left
+    with open(os.path.join(FRAMES, "processing", "proc_layout.js"), encoding="utf8") as f:
+        layout = BP.strip(f.read(), "proc_layout.js")
+    bad = re.findall(r"@illustrative|\bPc\b|\bSIM\b|\bBK\b|voltageSpan\(|(?<!\bC)\.recording\(|"
+                     r"\bD\.(?:recordings|meta|bank|fs|grid_width|pitch_um)\b", layout)
+    assert not bad, bad
+    return gone
+
+
 def _site(adapt):
-    """A copy of the web folder whose only page of a frame is Processing's, with this adapter. The
-    layout as it was before block 98 generates its recordings (prep_core.js, no longer a file of
-    the page): it is given back to it here, and only here."""
+    """A copy of the web folder whose only page of a frame is Processing's, with this adapter.
+    Nothing that generates a recording is left in it (_no_generator)."""
     root = os.path.join(_tmpdir("site"), "web")
     shutil.copytree(WEB, root, ignore=shutil.ignore_patterns("__pycache__", "tests"))
     for k in BP.LAYOUTS:
         if os.path.exists(os.path.join(root, "pages", k + ".dc.html")):
             os.remove(os.path.join(root, "pages", k + ".dc.html"))
-    p = BP.LAYOUTS["processing"]
-    with open(os.path.join(FRAMES, "processing", "proc_layout.js"), encoding="utf8") as f:
-        old = "typeof prepCore" not in f.read()
-    if old:
-        p = p._replace(files=("prep/prep_core.js",) + p.files)
+    page = BP.build("processing", adapt)
+    _no_generator(page)
     with open(os.path.join(root, "pages", "processing.dc.html"), "w", encoding="utf8") as f:
-        with mock.patch.dict(BP.LAYOUTS, processing=p):
-            f.write(BP.build("processing", adapt))
+        f.write(page)
     return root
 
 
@@ -540,16 +569,25 @@ def test_t96j_browser():
     # live data: the engine's own view for the span and the width on the page; another layout's way to a record
     from sbitool import processing as PR
     v = s["live"]
+    everyone = [int(e) for e in win["arrays"]["electrodes"]]
     for k, span in (("first", (0, 4)), ("after", (1, 3))):
-        q = v[k]["args"]
-        assert (q["t0"], q["t1"]) == span and q["n_px"] == round(v[k]["size"]["w"]) and \
+        q = v[k]["args"]        # all eight electrodes, chosen on the page; the plot's own columns
+        assert (q["t0"], q["t1"]) == span and q["n_px"] == int(v[k]["size"]["w"] - 68) and \
+            q["electrodes"] == everyone and q["stage"] == "filtered" and \
             v[k]["problem"] is None and not v[k]["waiting"], v[k]["args"]
         w = PR.view(prj, RAW, *span, q["n_px"], stage="filtered")
-        assert v[k]["shape"] == list(w["min"].shape) and v[k]["unit"] == w["unit"] and \
-            v[k]["min"] == w["min"].astype("<f4").tobytes().hex(), k
+        assert v[k]["shape"] == list(w["min"].shape) and v[k]["unit"] == w["unit"] and all(
+            v[k][x] == w[x].astype("<f4").tobytes().hex() for x in ("min", "max")), k
+        assert v[k]["hits"] == ["e%d" % e for e in everyone], v[k]["hits"]      # drawn from it
+    det = R.read(prj, "processing", RAW, "det")
+    T_s = det["summary"]["T_rec_s"]
+    t = det["arrays"]["samples"] / det["summary"]["fs_hz"]
+    n = int(np.ceil(T_s / 0.25))
+    assert v["first"]["activity"] == np.bincount(np.minimum((t / 0.25).astype(int), n - 1), minlength=n).tolist()
+    assert v["first"]["digests"] == {x: R.digest(prj, "processing", RAW, x) for x in TP.ORDER}
     assert v["busy"]["problem"]["name"] == "A run is in progress" and \
         [v["busy"][k] for k in ("args", "min")] == [v["first"][k] for k in ("args", "min")], v["busy"]["problem"]
-    assert v["first"]["compliance"] == {"state": "none"}, v["first"]["compliance"]
+    assert v["first"]["compliance"] == {"state": "none", "source": None, "label": None}, v["first"]["compliance"]
     assert v["first"]["det"]["samples"] == R.read(prj, "processing", RAW, "det")["arrays"]["samples"].size \
         and v["first"]["det"]["waiting"] == [], v["first"]["det"]
     # the export's pictures are the bytes the export stored
