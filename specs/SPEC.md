@@ -15371,6 +15371,34 @@ In Chrome on the real server (T96j): a reload during a run that then ends; a rel
 
 ---
 
+### Block 99, part 2: as built (the frame's commit B and the Neuronal dynamics PAGE; merged 2026-12-23 at f0830a0), with the orchestrator's rulings at the gate
+
+Commits 648f3c0 (frame, `frames/dynamics/**`) and 0a1bf68 (page: `sbitool/web/pages/src/dynamics/{adapt.js, tours.json}`, the built `sbitool/web/pages/dynamics.dc.html`, `web/tests/dynamics_{adapt.test, check}.mjs`, `tests/test_smoke_tool_page_dynamics.py`). The first application page of a layout that is committed.
+
+The frame's commit B, one visible change per line [proof: `render_exact.js`, the same data, kit ef074ea; 434 states and 3 new; 320 with 0 differing pixels; every state that differs is in this list; no high or medium audit finding]:
+- The network bursts come with "Smoothed rates": before it no marks, shading or legend entry (states `rest`, `rest-playback`, `culture03(-rest)`, `running`).
+- A parameter "Electrodes in a burst at once" (5 %; row id `burst_min_fraction`, key `dynamics.network_bursts.min_fraction`), a slider row (`params(-path)`, `runpanel*`, `config`, `explain*`, `problems`, `realrun-hpc`). BUILT ON A DEFAULT of the user's question U3 (the name and that the bursts wait for the step): he may change it.
+- No model (K-h): the parameter-names note is gone (`config`).
+- The texts name the engine's functions and keys; "q" components; the points are bursts only (`info`, `info-decay`); "120 active: analysed in Processing" (`data`).
+- No PCA below two active electrodes, or below the components asked for: every PCA panel says why (new state `pca-refused`); with a share of 20 % a narrower shading and the same trajectory (new states `burst-share-*`).
+- Without a state before and after, covered by the check: too few components kept for 3D says so (it drew undefined coordinates); a PCA from earlier rates is not drawn with the new ones; the line "the span ends before it starts"; Problem ids `name:key`; Loadings on a non-square probe or without a pitch.
+The frame's check: ALL PASS 3538 of 3538 (the numpy comparisons kept; the first step's bursts equal numpy's exactly for 4 shares on both recordings). The frame's data file gains `electrode_bursts` (`dyn_data.py` must be run before `gen_dyn.py`).
+
+The page. Adapter: `extra` = `processing.metadata`, `dynamics.overview`, the records `det` and `win`; `data` builds `rec`; `result` builds `rates` and `pca`; `rates.x` is never fetched; no `live`, `actions` or `choice`. Places are [row, column] inside the smallest rectangle that holds the recording's electrodes. Tests T99a to T99g, 7 of 7 (synthetic spike trains, 14 electrodes, 20 s, through the real Processing and dynamics engines and the real server): the page as built; the frame regenerated from its scripts and its check; values bit for bit over 3 settings and 3 transports (bursts without a mean, a dropped electrode, four electrodes); 40 drawings in each of 5 project states with each array removed in turn; 5 cases of 4 problems, each fix removing its problem; in Chrome: before Processing with the link there, Run, five electrodes with the picker, reload, stale steps after a change, a refused value, playback, the other recording and back, 3 exported pictures, 4 palettes and 3 sizes with 0 audit findings.
+
+Rerun by the orchestrator on the merged tree: the frame's check 3538 of 3538; page_dynamics 7 of 7; kithost 6 of 6; toolconfig 11 of 11; web 3 of 3; dyn_engine 10 of 10. Looked at: the frame's `pca-refused` and `burst-share-params` states and the page's overview on the test project. The frames' build folder used by the suites (`SBITOOL_FRAMES_BUILD`) was regenerated from the merged tree on kit ef074ea.
+
+Drawing time [implementer's run; 900 x 520, 1000 electrodes, 1.5 million spikes, 15000 bins]: Activity 543 ms, Trajectories 92, Components in time 77, Playback 74, Loadings 15, Eigenvalues 3.
+
+Rulings at the gate (a follow-up of this block):
+- A refused PCA is a FAILED step, as in the engine (`run` raises the refusal): in the frame the stepper showed PCA done with a green mark while its panels said that it was refused. The frame's step ends as the engine's does.
+- Before Processing has run, `dyn_engine.problems` tells it ("Processing has not been run for this recording", severity refuse, naming the steps needed), so that Run is disabled with its reason instead of refusing at the press. [orchestrator: block 87's entry left this case out of `problems`; added by this block's implementer by order]
+- The raster at real size: the picture is CACHED (keyed by the record's digest, the span, the size and the palette) and the cursor drawn over it; no mark is dropped and no pixel changes. Fewer marks when zoomed out would change what is shown and is not done.
+- The span's rows with an open end are not in the frame (the kit's check refuses an open end without a host); the page gets the range from the server. A Processing run in another tab needs a reload (P99-2).
+Not run: a real bundle, a real-size recording through the engine, raw voltage on this page, the cluster's job from this page, another browser.
+
+---
+
 ## 6. Pipeline entry points
 
 | Command | Purpose | Minimal configuration for testing | Expected runtime |
