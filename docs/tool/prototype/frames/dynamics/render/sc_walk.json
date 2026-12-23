@@ -323,7 +323,7 @@
    "name": "problems",
    "screenshot": true,
    "audit": true,
-   "eval": "(function(){var c=window.__dc.inst;c._setParam('span_start',29.5);c.setState({rp:true,probOpen:'span-empty'});return 1})()"
+   "eval": "(function(){var c=window.__dc.inst;c._setParam('span_start',29.5);c.setState({rp:true,probOpen:'Span too short:dynamics.span.start_s'});return 1})()"
   },
   {
    "key": "Escape"
@@ -486,6 +486,35 @@
   },
   {
    "name": "culture03-ran",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:run-go",
+   "waitMax": 30000
+  },
+  {
+   "eval": "(function(){var c=window.__dc.inst;c.renderVals().subjSet({target:{value:'culture_01'}});c._setParam('burst_min_fraction',0.2);return 1})()"
+  },
+  {
+   "name": "burst-share-params",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:params-path"
+  },
+  {
+   "key": "Escape"
+  },
+  {
+   "name": "burst-share-ran",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:run-go",
+   "waitMax": 30000
+  },
+  {
+   "eval": "(function(){var c=window.__dc.inst;c._setParam('burst_min_fraction',0.05);c._setParam('electrodes',[0,104]);c._setParam('n_keep',1);return 1})()"
+  },
+  {
+   "name": "pca-refused",
    "screenshot": true,
    "audit": true,
    "click": "tour:run-go",

@@ -7,9 +7,10 @@ the bursts of each electrode by Processing's MaxInterval detector). No new recor
 random number.
 
 Writes:
-  dyn_data.json -- what the frame carries ({recs: {name: ...}, order, model}; gen_dyn.py page_data() puts it in the form the layout reads), per recording: the trains of every electrode [s], the probe's coordinates,
-    the electrodes' mean firing rates and the active ones (MFR >= mfr_threshold_hz, Processing's partition rule), the
-    subregions, the windows, the recording's bursts (below), the navigator's activity profile, the placeholder model.
+  dyn_data.json -- what the frame carries ({recs: {name: ...}, order}; gen_dyn.py page_data() puts it in the form the layout reads), per recording: the trains of every electrode [s], the probe's coordinates,
+    the electrodes' mean firing rates and the active ones (MFR >= mfr_threshold_hz, Processing's partition rule), each
+    electrode's own bursts, the subregions, the windows, the recording's bursts at the default share (below: for the check
+    and block 87's test, not for the frame, which has them from its first step), the navigator's activity profile.
   dyn_ref.json -- the reference of the two run steps for several configurations, computed here with numpy / scipy:
     rates:  over the span [t0, end), end the recording's end T (span_to_end, the default) or min(span_end, T), for the chosen electrodes E (the parameter's list, or every active electrode when it is empty; those with a
             nonzero variance over the span), bins of width dt over the
@@ -24,8 +25,9 @@ Writes:
             value is positive (V and the scores flipped together).
 The bursts of the recording (the navigator's marks, the path's highlighted stretches): Processing detects bursts per
 electrode (MaxInterval, shared/bursts.md). A population burst is taken here as an interval in which at least
-BURST_SHARE of the active electrodes are inside one of their own bursts at once (on a 1-ms grid); this rule is the
-frame's own (own reasoning), stated in its information panel. ASCII only."""
+the share phi of the active electrodes (dynamics.network_bursts.min_fraction, BURST_SHARE by default) are inside one of
+their own bursts at once (on a 1-ms grid); this rule is the tool's own (own reasoning). dyn_ref.json `bursts` holds them
+for the shares of SHARES, unrounded. ASCII only."""
 import json
 import math
 import os
@@ -36,11 +38,11 @@ from scipy.ndimage import gaussian_filter1d
 
 DATA = sys.argv[1] if len(sys.argv) > 1 else '/home/claude/work/frames_d232/dyn/data'
 BURST_SHARE = 0.05
+SHARES = [0.05, 0.01, 0.2, 0.5]
 ACT_DT = 0.1
 RECS = ['culture_01', 'culture_03']
-ref = {'cases': []}
+ref = {'cases': [], 'bursts': []}
 recs = {}
-MODEL = None   # the frames' ONE placeholder model is put in by gen_dyn.py (kit_build.placeholder_model())
 
 
 for NAME in RECS:
@@ -51,15 +53,17 @@ for NAME in RECS:
     n_act = int(active.sum())
 
     # ---------------------------------------------------------------- the recording's bursts (population)
-    need = int(math.ceil(BURST_SHARE * n_act))
     grid = np.arange(0.0, T, 0.001)
     inb = np.zeros(grid.size, dtype=int)
     for i in np.where(active)[0]:
         for a, b in R['bursts_per_electrode'][i]:
             inb[(grid >= a) & (grid <= b)] += 1
-    on = np.concatenate([[0], (inb >= need).astype(int), [0]])
-    ed = np.diff(on)
-    bursts = [[round(float(grid[a]), 3), round(float(grid[b - 1]), 3)] for a, b in zip(np.where(ed == 1)[0], np.where(ed == -1)[0])]
+    for phi in SHARES:
+        nd = int(math.ceil(phi * n_act))
+        ed = np.diff(np.concatenate([[0], (inb >= nd).astype(int), [0]]))
+        ref['bursts'].append({'rec': NAME, 'share': phi, 'need': nd, 'list': [[float(grid[a]), float(grid[b - 1])] for a, b in zip(np.where(ed == 1)[0], np.where(ed == -1)[0])]})
+    at = ref['bursts'][-len(SHARES)]   # the default share
+    need, bursts = at['need'], [[round(a, 3), round(b, 3)] for a, b in at['list']]
 
     # ---------------------------------------------------------------- the navigator's activity: spikes of the active electrodes per 0.1 s
     nb = int(math.floor(T / ACT_DT))
@@ -70,6 +74,7 @@ for NAME in RECS:
     data = {'recording': R['recording'], 'seed': R['seed'], 'T': T, 'fs': R['fs'], 'ids': R['ids'], 'coords': R['coords'],
             'mfr': [round(float(v), 5) for v in mfr], 'active': [bool(v) for v in active], 'mfr_threshold_hz': R['mfr_threshold_hz'],
             'pitch_um': R['pitch_um'], 'patch': R['patch'], 'grid_width': R['grid_width'], 'trains': R['trains'],
+            'electrode_bursts': R['bursts_per_electrode'],
             'subregions': R['subregions'], 'windows': R['windows'], 'W': R['W'], 'w_size_s': R['w_size_s'],
             'burst_par': R['burst_par'], 'burst_share': BURST_SHARE, 'burst_need': need, 'bursts': bursts,
             'act': act.tolist(), 'act_dt': ACT_DT}
@@ -140,7 +145,7 @@ for NAME in RECS:
                              'lam': P['lam'][:20].tolist(), 'lam_sum': float(P['lam'].sum()), 'F': P['F'][:20].tolist(), 'kstar': P['kstar'],
                              'V': P['V'][:, :min(10, P['V'].shape[1])].T.tolist(), 'Y_rows': P['Y'][[0, P['Y'].shape[0] // 3, -1]].tolist(),
                              'Y_absmax': np.abs(P['Y']).max(0).tolist()})
-data = {'recs': recs, 'order': RECS, 'model': MODEL}
+data = {'recs': recs, 'order': RECS}
 os.makedirs(DATA, exist_ok=True)
 json.dump(data, open(os.path.join(DATA, 'dyn_data.json'), 'w'), separators=(',', ':'))
 json.dump(ref, open(os.path.join(DATA, 'dyn_ref.json'), 'w'), separators=(',', ':'))

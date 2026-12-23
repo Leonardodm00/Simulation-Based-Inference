@@ -8,7 +8,7 @@ Reached from Processing (its top bar and Analysis card, V12.2); its top bar link
 | File | What it is |
 |---|---|
 | `dyn_dump.js` | Writes `dyn_raw_<name>.json`: `culture_01` and `culture_03` from `../prep/prep_core.js` (Processing's seed), its subregions (`../processing/proc_core.js` partitionWith at the defaults), its windows (W = 256 bins of 0.02 s), each electrode's bursts (Processing's MaxInterval, `../shared/bursts.md`). Nothing invented. |
-| `dyn_data.py` | Writes `dyn_data.json` (the frame's data: trains, probe, subregions, windows, the recording's bursts, the navigator's activity, the placeholder model) and `dyn_ref.json` (the two steps computed with numpy / scipy for six configurations over the two recordings: `scipy.ndimage.gaussian_filter1d`, `numpy.linalg.svd`). No random draw. |
+| `dyn_data.py` | Writes `dyn_data.json` (the frame's data: trains, probe, subregions, windows, each electrode's bursts, the navigator's activity; the recording's bursts at 5 % for the check) and `dyn_ref.json` (the two steps computed with numpy / scipy for six configurations over the two recordings: `scipy.ndimage.gaussian_filter1d`, `numpy.linalg.svd`; the recording's bursts at four shares). No random draw. A `dyn_data.json` made before 2026-12-23 has no `electrode_bursts`: run it again before `gen_dyn.py`. |
 | `dyn_layout.js` | The layout object (`kitLayout`), the forms it reads (its head) and, between the markers `@illustrative` and `@end`, the frame's own computations (`dynCore`: the rates, the PCA by the Jacobi method on the E x E covariance). |
 | `gen_dyn.py` | The generator: `page_data()` puts `dyn_data.json` in the form the layout reads, then `kit_build.build`. |
 | `dynamics.tours.json` | The tutorials (a first run; playback). |
@@ -33,19 +33,37 @@ for L in guided standard expert author; do flock /tmp/heavy.lock node render.js 
 
 The application's page is this layout file without what stands between `// @illustrative` and `// @end` (whole lines;
 `sbitool/web/pages/src/build_pages.py` cuts them). Three blocks are marked: `dynCore`; what the frame says of its own
-recordings (their bursts before any run, their seed, two sentences "in this recording"); the steps' `compute`.
+recordings and computation (their seed, two sentences "in this recording", the Jacobi method); the steps' `compute`.
 Everything else reads one form per step and per recording, written at the head of `dyn_layout.js`, where it draws:
 
 - `kit.data.rec[<recording>]`, from `gen_dyn.py` here and from the adapter in the application; `kit.data.planted`
   is the frame's alone and is read only in a marked block.
-- `S.results.rates` and `S.results.pca`. The rates carry the recording's `bursts`; before a run a page has none. `X` and
+- `S.results.rates` and `S.results.pca`. The rates carry the recording's `bursts`; before a run there are none. `X` and
   `sweeps` are extra fields of the frame's values, for its PCA and `dyn_check.js`; nothing drawn reads them.
 - `digest` names a result: the view's `key` and the pieces of the path kept between two drawings use it.
 
-A missing value: `READS` lists what each panel reads, and `lack()` is asked before a panel's drawing, legend, status or
-result sentence is called. If a field is missing the panel is empty: its picture says why (a view panel, which the kit
-leaves blank, says it in its status, Blocked). `dyn_check.js` E removes the marked blocks, then every field in turn.
-`subject_options`, `order` and `model` are read once, when the layout is built.
+A missing value: `READS` lists what each panel reads, and the kit asks the panel's `pending` (K-b) before anything of its
+own. If a field is missing, if the PCA was made from other rates than those shown, or if a picture asks for a component
+that was not kept, the panel is empty and its picture says why. `dyn_check.js` E removes the marked blocks, then every
+field in turn.
+`subject_options` and `order` are read once, when the layout is built.
+
+## Commit B (2026-12-23): the frame follows its engine (`sbitool/dyn_engine.py`, `dynamics.py`)
+
+Visible in the frame:
+1. The recording's bursts come with the step Smoothed rates: before it no marks on the navigator, no shading, no legend
+   entry in Activity [built on a default: the user's question U3].
+2. A tenth parameter, "Electrodes in a burst at once" (5 %, `dynamics.network_bursts.min_fraction`), on Trajectories and
+   Activity, in the Run panel, the configuration and the job [U3].
+3. No model: the note about parameter names leaves the Configuration page (K-h).
+4. Fewer than two electrodes with activity, or fewer than the components asked for: no PCA, the pictures say why.
+5. A 2D or 3D picture of fewer components than its axes says so (it was drawn with undefined coordinates).
+6. Texts: the engine's functions and record keys instead of the frame's; "of the q components"; active means analysed in
+   Processing (both rate thresholds, the exclusion by hand); the points are the bursts' means only.
+7. The line of a span that ends before it starts.
+Not visible: Problem ids `"<name>:<key>"`; Loadings on a probe that is not square, or without a known pitch.
+Not done: the open upper end of the span's two rows (`[0, null]`, `[1, null]`): `kit_check.js` D-243.2 refuses an open end
+in a frame without a host. The application takes the row's range from the server.
 
 ## The method (stated in the panels' information)
 
@@ -60,8 +78,8 @@ doi:10.1038/nn.3776 (abstract only); the rest is own reasoning.
 ## Choices and limits
 
 - The electrodes: the parameter `dynamics.electrodes` (the kit's `ids` kind) lists the probe's electrode indices;
-  empty (the default, as the kit requires) means every active electrode (mean rate >= 0.1 Hz over the recording,
-  Processing's partition rule). The probe tool (on the path, the activity and the loadings) opens the kit's picker:
+  empty (the default, as the kit requires) means every active electrode (those Processing analyses; in the frame's
+  recordings a mean rate >= 0.1 Hz). The probe tool (on the path, the activity and the loadings) opens the kit's picker:
   the probe with click and rectangle selection, All / Clear / Invert, Whole probe, "Use for the computation", and the
   Regions list (Processing's nine subregions). The kit stores the ids as strings. D-244 point 6: the picker is
   Processing's (its drawing, actions and popovers matched: 212 / 176 px), now the kit's component `kit_probe.js` (kit 7cf31e2):
@@ -84,8 +102,8 @@ doi:10.1038/nn.3776 (abstract only); the rest is own reasoning.
 - The loadings panel lists its parameters as standardise, electrodes: the kit's GD4 check changes a panel's FIRST
   parameter and reads its `range`, which an `ids` parameter has not.
 - The recording's bursts (the navigator's marks and the highlighted stretches) join the electrodes' MaxInterval bursts:
-  an interval in which at least 5 % of the active electrodes (6 of 120) are inside one of their own bursts at once.
-  This rule is the frame's own; on `culture_01` it gives one burst per planted burst (9).
+  an interval in which at least a share of the active electrodes (`burst_min_fraction`, 5 %: 6 of 120) are inside one of
+  their own bursts at once. This rule is the tool's own; on `culture_01` it gives one burst per planted burst (9).
 - Playback speed: the kit plays the navigator's window in 8 s; it has no speed control, so the speed is set by the
   window's length only.
 - The Trajectories panel (id `path`; D-244 renamed it) shows the moving marker as a point (id `now`), not as the kit's path marker: the highlighted stretches
@@ -98,11 +116,11 @@ doi:10.1038/nn.3776 (abstract only); the rest is own reasoning.
 
 The kit shows only literature in an information panel's Sources (here: Cunningham and Yu 2014, Nat Neurosci,
 doi:10.1038/nn.3776, read in its abstract only). The rest of what the panels say rests on:
-- the pipeline's documents: the bursts of each electrode are Processing's MaxInterval detector at its defaults
+- the pipeline's documents: the bursts of each electrode are Processing's MaxInterval detector
   (`../shared/bursts.md`); the trains, subregions and windows are Processing's (`../prep/prep_core.js`,
   `../processing/proc_core.js`);
-- this frame's own reasoning: the rule that joins the electrodes' bursts into the recording's bursts (at least 5 % of
-  the active electrodes in a burst at once); every "How to read it" text (excursions, loops, blobs, drifts; the decay's
+- this frame's own reasoning: the rule that joins the electrodes' bursts into the recording's bursts (at least a
+  share of the active electrodes in a burst at once); every "How to read it" text (excursions, loops, blobs, drifts; the decay's
   few components, flat decay and floor; the loadings' signs and mixing; the lead or lag the smoothing causes in
   playback; what each picture cannot tell).
 
