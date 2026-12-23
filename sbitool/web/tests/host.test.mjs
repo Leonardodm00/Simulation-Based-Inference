@@ -10,6 +10,7 @@ import { problemOf } from '../api.js';
 let failed = 0;
 const real = console.error, said = [];
 console.error = function (t) { said.push(String(t)); };
+let info = []; console.info = function (t) { info.push(String(t)); };
 async function check(name, f) {
   try { const m = await f(); console.log('PASS host/' + name + (m ? ': ' + m : '')); }
   catch (e) { failed++; console.log('FAIL host/' + name + ': ' + String(e && e.stack || e).split('\n').slice(0, 6).join(' | ')); }
@@ -101,7 +102,7 @@ await check('colours and project', function () {
   return 'the third recording takes the first colour again';
 });
 await check('the first state, the rows, null values (T96c, T96d)', async function () {
-  const W = world(), o = await open(W), q = function (id) { return o.L.params.filter(function (r) { return r.id === id; })[0]; };
+  info = []; const W = world(), o = await open(W), q = function (id) { return o.L.params.filter(function (r) { return r.id === id; })[0]; };
   assert.deepEqual(o.h.initial(), { params: { level: 0.5, top: 0, end: null, 't.quiet': 3 }, layer: 'expert', explain: true, pal: 'teal', subj: 'b/r1', motion: false, route: 'local', time: {} });
   assert.deepEqual(q('level').options, [{ v: 0.5, label: 'half' }, { v: 0.9, label: 'most' }]);
   assert.deepEqual([q('end').range, q('top').none_at, 'none_at' in q('level')], [[0, null], 0, false]);
@@ -113,7 +114,8 @@ await check('the first state, the rows, null values (T96c, T96d)', async functio
   assert.equal(o.L.params.length, 4);
   // a key of one side only is told
   const L = layoutOf(); L.params.push({ id: 'zz', name: 'Z', key: 't.zz' }); L.params.shift(); o.h.L = null; o.h.layout(L, o.kit);
-  assert.deepEqual(o.h.errors.length, 2); assert.match(o.h.errors.join(), /no key "t.zz".*no parameter "level"/);
+  assert.deepEqual([o.h.errors, o.h.unlisted], [['the configuration has no key "t.zz"'], ['level', 't.quiet']]); assert.ok(L.params.filter(function (r) { return r.id === 'level'; })[0].fixed);
+  assert.deepEqual(info, ['[sbitool] t: no control for t.quiet (read only on the Configuration page)']);
   return 'none_at, an open end, a row listed by key, a key of one side only told';
 });
 await check('a parameter: one queue, the last value, a refusal, reset', async function () {
