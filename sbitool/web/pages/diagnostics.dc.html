@@ -519,7 +519,7 @@ var kitAdapt = (function () {
 
   // ---- the steps' records
   var FORM = {
-    heldout: function (s, a) { return { source: s.source, label: s.label, heldoutBy: s.heldout_by, N: s.N, nDrawn: s.n_d, n: s.n, nPost: s.n_post, M: s.M, pairs: s.n_pairs,
+    heldout: function (s, a) { return { source: s.source, label: s.label, heldoutBy: s.heldout_by, N: s.N, nDrawn: s.n_d, n: s.n, nPost: s.n_post, M: s.M, pairs: s.n_pairs, refused: had(s.refused_steps),
       theta: a.theta && a.calib && a.in_box ? chosen(a.theta, function (i) { return a.calib[i] && a.in_box[i]; }) : null }; },
     coverage: function (s, a) { return { ens: list(a.curve), mem: rows(a.curve_members), eps: s.eps, level: s.level, dev: s.dev, signed: s.signed, inside: s.inside, N: s.N, S: s.S }; },
     sbc: function (s, a) { var D = rows(a.diff), C = rows(a.counts);
@@ -539,7 +539,7 @@ var kitAdapt = (function () {
 
   return { engine: 'diagnostics', layout: 'diagnostics',
     subject: function () { return { subject: null, node: null }; },
-    extra: [['diagnostics', 'training', {}]],
+    extra: [['diagnostics', 'training', function (c) { return c.model ? {} : null; }]],       // null: without a model it is not asked
     data: function (project, extra, c) { var m = c.model, t = extra[0];
       return { model: m ? modelOf(m.manifest) : null, embeddingDim: m ? m.manifest.d_z : null, training: trainingOf(t), search: searchOf(t), card: m ? cardOf(m, project) : null,
         simulations: project.sources.simulations.map(function (s) { return { v: s.label, label: s.label }; }) }; },
@@ -1552,7 +1552,8 @@ function kitNav(D) {
 // with .shape = [rows, columns]; every other list is a plain array. A value that does not exist is null (NaN in a list).
 //   every step   digest: a text that changes with the content (the view's cache key uses it)
 //   heldout      source ('evaluation' or 'bank'), label (the bank's), heldoutBy; N, nDrawn (windows with draws), n (every
-//                window), nPost, M, pairs (networks with two windows); theta: matrix (N, p) or null (only for a colour)
+//                window), nPost, M, pairs (networks with two windows); theta: matrix (N, p) or null (only for a colour);
+//                refused {step: {name, line, what}}: what this set can never serve (null: an older record)
 //   coverage     ens (51), mem [M lists of 51], on the levels GRID; eps, dev, signed, inside; level, N, S
 //   sbc          per [p of {D, out, fam, shape, verdict, steps [[u, F(u) - u]], counts (B)}]; lo, hi (B, counts),
 //                binProb (B; the line N binProb is not drawn without it); eps, epsFam, level, famLevel, nOut, nFam, N, S, B
@@ -1631,7 +1632,7 @@ function kitLayout(kit) {
       formal: ['For the curve F_{k}(u) - u: the half-width \u03b5 = sqrt(ln(2 / (1 - L)) / (2N)); F_{k} is the empirical distribution of the rank fractions u_{nk} = (r_{nk} + 0.5) / (S + 1), L the level.', 'For the histogram: the (1 - L)/2 and (1 + L)/2 quantiles of Bin(N, p_{b}), p_{b} the share of the S + 1 possible ranks that fall in bin b.'] },
     sbc_family: { plain: 'How sure the verdict on all parameters together is. With many parameters a few fall outside their band by chance, so the family is judged with a wider band.',
       formal: ['The half-width sqrt(ln(2P / (1 - L)) / (2N)): the DKW band at the level L corrected by Bonferroni over the P parameters; the family passes when every F_{k}(u) - u stays inside it.'] },
-    tarp_level: { plain: 'How wide the grey band around the TARP curve is, read as for expected coverage.',
+    tarp_level: { plain: 'How wide the grey band around the TARP curve is: how sure it is that the curve of accurate posteriors stays inside.',
       formal: ['The DKW band \u00b1 sqrt(ln(2 / (1 - L)) / (2N)) around the diagonal for the empirical distribution of the TARP fractions f_{n}: the share of draws closer to a reference point \u03b8^{r}_{n} than the truth \u03b8*_{n} is; L the level.'] },
     con_thr: { plain: 'From which contraction on a parameter counts as informed by the data: 0 means the posterior is as wide as the prior, 1 that the data pin the parameter down.',
       formal: ['Parameter k is informed when c_{k} \u2265 t, with c_{k} = 1 - E_{n}[Var(\u03b8_{k} | x_{n})] / Var(\u03b8*_{k}): the posterior variance averaged over the observations against the prior variance of the true values; t this threshold.'] },
@@ -1669,20 +1670,20 @@ function kitLayout(kit) {
     // GD6: the run's checklist, in the chain's order (what a step returns: the form at the top)
     steps: [
       // filled by one of its two actions, never by Run (the card "Held-out simulations")
-      { id: 'heldout', group: 'data', name: 'Held-out simulations', short: 'Held-out set', needs: [], params: [], route: 'both', ms: 1200, unavailable: function () { return ['load', 'compute'].some(function (a) { return actionOf(a).running; }) ? 'It is being filled now.' : 'Load the evaluation or compute it from simulations, on the card \u201cHeld-out simulations\u201d.'; },
+      { id: 'heldout', group: 'data', name: 'Held-out simulations', short: 'Held-out set', needs: [], params: [], route: 'both', ms: 1200, unavailable: function () { return filling() ? 'It is being filled now.' : 'Load the evaluation or compute it from simulations, on the card \u201cHeld-out simulations\u201d.'; },
         line: function (S) { return S.results.heldout ? sourceOf(S.results.heldout) : null; } },
       { id: 'coverage', group: 'npe', name: 'Expected coverage', short: 'Expected coverage', needs: ['heldout'], params: ['split', 'draws', 'cov_level'], route: 'both', ms: 900 },
       { id: 'sbc', group: 'npe', name: 'SBC', short: 'SBC', needs: ['heldout'], params: ['split', 'draws', 'sbc_bins', 'sbc_level', 'sbc_family'], route: 'both', ms: 1100 },
       { id: 'tarp', group: 'npe', name: 'TARP coverage', short: 'TARP coverage', needs: ['heldout'], params: ['split', 'draws', 'tarp_level'], route: 'both', ms: 900 },
       { id: 'recovery', group: 'npe', name: 'Parameter recovery', short: 'Recovery', needs: ['heldout'], params: ['split', 'draws'], route: 'both', ms: 700 },
       { id: 'contraction', group: 'npe', name: 'Contraction per parameter', short: 'Contraction', needs: ['heldout'], params: ['split', 'draws', 'con_thr'], route: 'both', ms: 600 },
-      { id: 'local', group: 'npe', name: 'Local calibration', short: 'Local calibration', needs: ['heldout', 'coverage'], params: ['lct_k', 'lct_level'], route: 'both', ms: 800 },
+      { id: 'local', group: 'npe', name: 'Local calibration', short: 'Local calibration', needs: ['heldout', 'coverage'], params: ['lct_k', 'lct_level'], route: 'both', ms: 800, unavailable: never('local') },
       { id: 'logprob', group: 'npe', name: 'Held-out log-probability', short: 'Log-probability', needs: ['heldout'], params: ['split'], route: 'both', ms: 500 },
       { id: 'spectrum', group: 'encoder', name: 'Effective rank', short: 'Effective rank', needs: ['heldout'], params: ['split', 'var_frac'], route: 'both', ms: 500 },
       { id: 'embedding', group: 'encoder', name: 'Embedding of held-out simulations', short: 'Embedding', needs: ['heldout'], params: ['split'], route: 'both', ms: 700 },
-      { id: 'info', group: 'encoder', name: 'Information spectrum', short: 'Information', needs: ['heldout'], params: ['split', 'draws', 'info_thr'], route: 'both', ms: 600 },
+      { id: 'info', group: 'encoder', name: 'Information spectrum', short: 'Information', needs: ['heldout'], params: ['split', 'draws', 'info_thr'], route: 'both', ms: 600, unavailable: never('info') },
       { id: 'replicate', group: 'encoder', name: 'Replicate consistency', short: 'Replicates', needs: ['heldout'], params: ['split', 'draws', 'rep_correct'], route: 'both', ms: 700,
-        unavailable: function (S) { var H = S.results.heldout; return H && H.pairs === 0 ? 'It compares two windows of one simulated network, and the held-out set has one window of each. Compute the set from simulations with two windows per network.' : null; } }],
+        unavailable: never('replicate') }],
     stepGroups: [{ id: 'data', name: 'Data', links: [] }, { id: 'npe', name: 'NPE', links: [] }, { id: 'encoder', name: 'Encoder', links: [] }],
     // the list "Parameters": the model's parameters, the one in focus selected (a row's click); its value the SBC gap
     popovers: [{ id: 'paramlist', title: 'Parameter in focus', width: 280, blocks: [{ kind: 'text', text: function (S) { return S.pname(chosen(S)) + ' in focus'; } },
@@ -1752,11 +1753,13 @@ function kitLayout(kit) {
         status: function (S) { var T = S.results.tarp, R = T.random;
           return R.inside ? { kind: 'ok', reason: 'The curve follows the diagonal (largest gap ' + f(R.dev, 2) + ', band \u00b1' + f(T.eps, 2) + ').' } : { kind: 'flag', reason: 'Flagged: the curve leaves the band (largest gap ' + f(R.dev, 2) + ').' }; },
         draw: function (ctx, r, S, Dr) { var T = S.results.tarp; return curvePlot(ctx, r, S, Dr, T.random.ecp, T.eps, 'expected coverage (TARP)', null); },
-        info: { result: function (S) { var T = S.results.tarp, R = T.random; return R.inside ? 'The TARP curve follows the diagonal (largest gap ' + f(R.dev, 2) + ', band \u00b1' + f(T.eps, 2) + ').' : 'The TARP curve leaves the band (largest gap ' + f(R.dev, 2) + '): ' + (R.signed < 0 ? 'too narrow or shifted.' : 'too broad.'); },
+        info: { result: function (S) { var T = S.results.tarp, R = T.random; return R.inside ? 'The TARP curve follows the diagonal (largest gap ' + f(R.dev, 2) + ', band \u00b1' + f(T.eps, 2) + ').' : 'The TARP curve leaves the band: its largest gap is ' + f(R.dev, 2) + ' (band \u00b1' + f(T.eps, 2) + '), at credibility level ' + f(farthest(R.ecp), 2) + ', where the posteriors are not accurate. The gap does not say by itself in which way.'; },
           what: { plain: 'A coverage check that needs only the draws, not the posterior\u2019s density: for each simulation, how many draws lie closer to a reference point than the true value does.', formal: 'f_{n} = (1/S) sum_{s} 1[||\u03b8^{(s)} - \u03b8^{r}_{n}|| < ||\u03b8*_{n} - \u03b8^{r}_{n}||]; the curve is the ECDF of the f_{n} against the diagonal, with the DKW band.' },
-          read: ['Good: the curve inside the band around the diagonal; it reads like expected coverage.', 'With reference points drawn at random, as here, TARP cannot see a posterior that ignores the data; with references that depend on the observation it can, which HPD coverage cannot.'],
+          read: ['Good: the curve inside the band around the diagonal.', 'Above the diagonal at low credibility levels and below it at high ones: the posteriors are too narrow. The reverse, below at low levels and above at high ones: too broad. (As in the TARP paper\u2019s Gaussian example: Lemos et al. 2023, section 4.1 and Figure 2.)',
+            'Any other departure, such as a curve that stays on one side of the diagonal, does not name the failure: a shift, for example, gives a shape that depends on where the reference points lie. Expected coverage and SBC can tell more.',
+            'With reference points drawn at random, as here, TARP cannot see a posterior that ignores the data; with references that depend on the observation it can, which HPD coverage cannot.'],
           estimator: 'Random reference points, uniform on the unit box (the pipeline\u2019s random mode).', code: 'hpc/npe_diagnostics.py tarp', keys: 'tarp: curve_random, random.dev, signed, inside; eps',
-          sources: [{ tag: 'kb', text: 'Lemos et al. 2023, Sampling-based accuracy testing of posterior estimators for general inference, ICML, sec. 3, 4.3, Fig. 4-5.' }, { tag: 'docs', text: 'hpc/npe_diagnostics.py tarp (its docstring on reference points that depend on the observation).' }] } },
+          sources: [{ tag: 'kb', text: 'Lemos et al. 2023, Sampling-based accuracy testing of posterior estimators for general inference, ICML, sec. 3, 4.1, 4.3, Fig. 2, 4-5.' }, { tag: 'docs', text: 'hpc/npe_diagnostics.py tarp (its docstring on reference points that depend on the observation).' }] } },
       { id: 'recovery', title: 'Parameter recovery', shape: 'square', step: 'recovery', params: ['split', 'draws'],
         tools: [LIST_TOOL],
         legend: function (S) { return [{ name: 'posterior median', color: S.C.accent, form: 'dot' }, { name: '80 % interval', color: S.C.muted, form: 'line' }, { name: 'median equal to the truth', color: S.C.ink, form: 'line' }]; },
@@ -1868,7 +1871,7 @@ function kitLayout(kit) {
     // of the action, not configuration keys: the record of the step keeps them.
     cards: [{ id: 'heldout', title: 'Held-out simulations', explain: { plain: 'The simulations every check is computed on, kept out of the model\u2019s training. Load the evaluation the model file was made from (its folder \u201csamples\u201d), or let the model be sampled here on a bank of simulations of this project.',
         formal: ['An evaluation brings the test split. For a bank, the model\u2019s own split is made again: when it is the bank the networks were trained on, only its test split is used; for any other bank every simulation is used, and nothing here can prove that the networks were not trained on it.'] },
-      rows: function (S) { var R = S.results.heldout, banks = kit.data.simulations || [], bank = kept('bank', (banks[0] || {}).v), perNet = kept('rows', 2), a = ['load', 'compute'].map(actionOf), on = a.some(function (q) { return q.running; }), bad = a.map(function (q) { return q.problem; }).filter(Boolean)[0], none = !kit.data.model;
+      rows: function (S) { var R = S.results.heldout, banks = kit.data.simulations || [], bank = kept('bank', (banks[0] || {}).v), perNet = kept('rows', 2), a = ['load', 'compute'].map(actionOf), on = filling(), bad = a.map(function (q) { return q.problem; }).filter(Boolean)[0], none = !kit.data.model;
         var why = on ? 'It is being filled' : none ? 'Choose the model file of this project first' : '';
         return (R ? [{ name: 'From', text: sourceOf(R) }, { name: 'Networks', text: f(R.N, 0) + ', ' + (R.pairs === R.N ? 'each with two windows' : R.pairs ? f(R.pairs, 0) + ' of them with two windows' : 'one window each') }, { name: 'Draws', text: f(R.nPost, 0) + ' for each window, by ' + f(R.M, 0) + ' networks' }, { name: 'Held out', text: R.heldoutBy === 'another bank' ? 'another bank: not proved to be unseen in training' : 'the test split of the model\u2019s training' }] : [{ name: 'From', text: 'nothing yet' }])
           .concat(bad ? [{ name: 'Refused', text: bad.name + ': ' + bad.line + '. ' + (bad.what || '') }] : [], [{ buttons: [{ id: 'load', label: 'Load the evaluation', dis: !!why, title: why || 'Choose the evaluation\u2019s folder \u201csamples\u201d', do: function () { fill('load', {}); } }] }],
@@ -1886,6 +1889,12 @@ function kitLayout(kit) {
   function kept(key, dflt) { var K = kit.data.host ? kit.data.host.kept : OWN.kept; return key in K ? K[key] : dflt; }
   function keep(key, v) { if (kit.data.host) kit.data.host.keep(key, v); else { OWN.kept[key] = v; kit.patch({}); } }
   function actionOf(id) { return (kit.data.host ? kit.data.host.actions[id] : OWN.act[id]) || {}; }
+  // whether the held-out set is being filled: by an action of this page, or by a run that this page did not start (or
+  // started before it was loaded again), which the host tells in kit.data.host.running
+  function filling() { var r = kit.data.host && kit.data.host.running; return ['load', 'compute'].some(function (a) { return actionOf(a).running; }) || !!r && r.step === 'heldout'; }
+  // the engine's refusal of a step that this held-out set can never serve, whatever the parameters (null: it can, or an
+  // older record does not say)
+  function never(step) { return function (S) { var q = ((S.results.heldout || {}).refused || {})[step]; return q ? q.name + ': ' + q.line + '. ' + q.what : null; }; }
   function fill(id, given) { if (kit.data.host) { kit.data.host.start(id, given); return; }
   }
   // ---------------------------------------------------------------- a missing value: an empty panel with its reason
@@ -1899,7 +1908,7 @@ function kitLayout(kit) {
     coverage: step('coverage', [['the coverage curve', 'ens'], ['the networks\u2019 curves', 'mem'], ['the band', 'eps'], ['the verdict', 'inside'], ['the side of the gap', 'signed']]),
     sbcgrid: function (S) { var R = S.results.sbc || {}; return [['the parameters\u2019 rank curves', every(R.per, 'steps')], ['their largest gaps', every(R.per, 'D')], ['their verdicts', every(R.per, 'out')], ['the band', R.eps], ['the family\u2019s verdict', R.nFam]]; },
     sbc: function (S) { var R = S.results.sbc || {}, q = (R.per || [])[chosen(S)] || {}; return [['the parameter\u2019s rank counts', q.counts], ['its rank curve', q.steps], ['its largest gap', q.D], ['its verdict', q.out], ['the histogram\u2019s band', there(R.lo) && there(R.hi) ? R.hi : null], ['the curve\u2019s band', R.eps], ['the number of draws', R.S]]; },
-    tarp: step('tarp', [['the TARP curve', 'random.ecp'], ['the band', 'eps'], ['the verdict', 'random.inside'], ['the side of the gap', 'random.signed']]),
+    tarp: step('tarp', [['the TARP curve', 'random.ecp'], ['the band', 'eps'], ['the verdict', 'random.inside']]),
     recovery: function (S) { var R = S.results.recovery || {}, k = chosen(S); return [['the medians', R.q50], ['the 80 % intervals', there(R.q10) && there(R.q90) ? R.q10 : null], ['the true values', R.theta], ['the parameter\u2019s mean offset', (R.bias || [])[k]]]; },
     contraction: step('contraction', [['the contraction', 'c'], ['its spread', 'p10'], ['its spread', 'p90'], ['the threshold', 'thr']]),
     logprob: step('logprob', [['the ensemble\u2019s log-probabilities', 'ens'], ['the networks\u2019 log-probabilities', 'members']]),
@@ -1920,6 +1929,8 @@ function kitLayout(kit) {
   function runsOf(n, same) { var out = [], a = 0; for (var i = 1; i <= n; i++) if (i === n || !same(i - 1, i)) { out.push([a, i]); a = i; } return out; }
   // a line through the points that have a value, broken where one is missing
   function gapLine(ctx, A, xs, ys, col, lw, alpha) { var pts = []; for (var i = 0; i <= xs.length; i++) { if (i < xs.length && num(ys[i])) pts.push([A.sx(xs[i]), A.sy(ys[i])]); else { line(ctx, pts, col, lw, alpha); pts = []; } } }
+  // the level at which a coverage curve is farthest from the diagonal (the first, of equal ones)
+  function farthest(y) { var at = 0; GRID.forEach(function (g, i) { if (Math.abs(y[i] - g) > Math.abs(y[at] - GRID[at]) + 1e-9) at = i; }); return GRID[at]; }
   function classWord(R, i) { return 'class ' + (num(R.classParameter) ? i + 1 : R.classes[i]); }
   // whole numbers for an axis that counts from 1 to n
   function whole(Dr, n) { var v = []; if (n <= 7) for (var i = 1; i <= n; i++) v.push(i); else v = Dr.ticks(1, n).filter(function (q) { return q === Math.round(q); }); return v; }

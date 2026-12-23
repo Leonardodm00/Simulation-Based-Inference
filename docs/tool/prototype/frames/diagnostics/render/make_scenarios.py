@@ -1,7 +1,7 @@
 """Writes the render scenarios of the Network diagnostics layout on the kit: sc_<layer>.json (every layer at the three
 sizes: rest, running, ran, each popover kind, the rail's pages, the Run panel on both routes, the settings menu, a
-splitter dragged, the examples, the embedding in 1D / 2D / 3D, an expanded panel) and sc_walk.json (the presets at
-1440 x 900). Usage: python3 make_scenarios.py [frame]; then, in the render tool's folder,
+splitter dragged, the examples, the embedding in 1D / 2D / 3D, an expanded panel) sc_tarp.json (TARP's
+reading, the steps a held-out set can never serve) and sc_walk.json (the presets at 1440 x 900). Usage: python3 make_scenarios.py [frame]; then, in the render tool's folder,
 flock /tmp/heavy.lock node render.js <this folder>/sc_<layer>.json --out <out>/<layer>"""
 import json
 import os
@@ -70,6 +70,17 @@ walk = {'frame': FRAME, 'sizes': ['1440x900'], 'props': {'layer': 'author'}, 'st
     S('ran', click='tour:run-go', waitMax=30000), S('light', eval="%s.setState({pal:'forest'})" % I),
     {'eval': "%s.setState({pal:'rose'})" % I}, {'click': 'tour:rail-tours'}, S('tour', click='tour:tour-start-failure'), S('tour-do', click='tour:tour-do', waitMax=30000)]}
 json.dump(walk, open(HERE + 'sc_walk.json', 'w'), indent=1)
+# TARP's reading on the three examples, and the steps that a held-out set can never serve (a small set, one window each)
+NEVER = {'replicate': {'name': 'No replicate pairs', 'line': 'one row per simulated network', 'what': 'Replicate consistency compares two simulated recordings of one network; compute the held-out arrays from a bank with two rows per network.'},
+         'info': {'name': 'Too few held-out networks', 'line': '8 simulated networks for 23 parameters', 'what': 'The covariance of the parameters cannot be estimated from so few.'}}
+tarp = [{'eval': "%s._applyPreset('calibration')" % I}]
+for ex in ('calibrated', 'overconfident', 'biased'):
+    tarp += [S('tarp-' + ex, eval="(function(){var c=%s;c.setState({ex:'%s'},function(){c._runGo()});return 1})()" % (I, ex), waitMax=30000), S('tarp-info-' + ex, click='tour:info-tarp'), ESC]
+tarp += [{'eval': "%s.setState({explain:true})" % I}, S('tarp-params', click='tour:params-tarp'), S('tarp-level', click='tour:explain-par-tarp_level'), ESC, ESC, {'eval': "%s.setState({explain:false})" % I},
+         {'eval': "%s._applyPreset('encoder-all')" % I},
+         S('never', eval="(function(){var c=%s,H=Object.assign({},c._results().heldout,{pairs:0,refused:%s});c.kitPatch({results:{_:{heldout:H}}});c.setState({results:{_:{heldout:H}},ranWith:{_:{}},runSel:null});c._resLatest={_:{heldout:H}};c._ranLatest={_:{}};return 1})()" % (I, json.dumps(NEVER))),
+         S('never-panel', click='tour:run-open'), ESC, S('never-status', click='tour:status-info'), ESC, S('never-ran', click='tour:run-go', waitMax=30000)]
+json.dump({'frame': FRAME, 'sizes': ['1440x900', '1280x800', '1100x760'], 'props': {'layer': 'author'}, 'steps': tarp}, open(HERE + 'sc_tarp.json', 'w'), indent=1)
 # the flag colour against the ensemble, the networks and the classes on the four palettes (kit 1e751ee re-picked the roles)
 pal = []
 for P in ('forest', 'teal', 'rose', 'olive'):

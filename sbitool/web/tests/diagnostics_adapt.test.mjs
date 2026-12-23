@@ -17,7 +17,7 @@ const real = fetch; let refs = 0;
 globalThis.fetch = function (p, o) { if (String(p).indexOf('/api/array') === 0) refs++; return real(cfg.base + p, o); };
 const api = await import('../api.js'), { createStillHost, newStore, kitProblem } = await import('../host/kit_host.js'), { instantiate, adapterOf } = await import('../runtime.js');
 
-const text = readFileSync(cfg.page, 'utf8'), adapt = adapterOf(text), out = { values: {}, drawn: {} };
+const text = readFileSync(cfg.page, 'utf8'), adapt = adapterOf(text), out = { values: {}, drawn: {}, asks: [null, {}].map(function (m) { return adapt.extra[0][2]({ model: m }); }) };
 let failed = 0;
 async function check(name, f) {
   try { const m = await f(); console.log('PASS diagnostics/' + name + (m ? ': ' + m : '')); }
@@ -57,6 +57,10 @@ await check('T100c, T100d the page opens on the records; every step in the layou
     ['class', 'param'].forEach(function (by) { c.setState({ more: { embedding: { by: by } } }); PANELS.forEach(function (p) { const q = look(c, p); assert.deepEqual(q.err, [], p); assert.ok(!/\b(null|undefined|NaN)\b/.test((q.status || []).join(' ') + q.legend.join(' ') + q.info.replace(/null replicates/g, '')), p + ' ' + layer + ': ' + q.info); if (layer === 'author') out.drawn[p + '/' + by] = q; }); }); });
   out.rows = c._L().railPages[0].rows(c._S()); out.cardRows = plain(c._L().cards[0].rows(c._S()).filter(function (r) { return r.text; }));
   return STEPS.filter(function (s) { return out.values[s]; }).length + ' records, ' + refs + ' arrays by reference';
+});
+await check('T100d what Run would do when only the held-out set is there', async function () {
+  out.runList = page(await open(['heldout']))._runList();
+  return out.runList.length + ' steps';
 });
 await check('T100e every panel before anything and after each step: no throw', async function () {
   let n = 0;

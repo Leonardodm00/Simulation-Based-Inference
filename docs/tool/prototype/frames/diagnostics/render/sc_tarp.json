@@ -1,0 +1,122 @@
+{
+ "frame": "/home/claude/work/frames_d232/diag/Diagnostics.dc.html",
+ "sizes": [
+  "1440x900",
+  "1280x800",
+  "1100x760"
+ ],
+ "props": {
+  "layer": "author"
+ },
+ "steps": [
+  {
+   "eval": "window.__dc.inst._applyPreset('calibration')"
+  },
+  {
+   "name": "tarp-calibrated",
+   "screenshot": true,
+   "audit": true,
+   "eval": "(function(){var c=window.__dc.inst;c.setState({ex:'calibrated'},function(){c._runGo()});return 1})()",
+   "waitMax": 30000
+  },
+  {
+   "name": "tarp-info-calibrated",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:info-tarp"
+  },
+  {
+   "key": "Escape"
+  },
+  {
+   "name": "tarp-overconfident",
+   "screenshot": true,
+   "audit": true,
+   "eval": "(function(){var c=window.__dc.inst;c.setState({ex:'overconfident'},function(){c._runGo()});return 1})()",
+   "waitMax": 30000
+  },
+  {
+   "name": "tarp-info-overconfident",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:info-tarp"
+  },
+  {
+   "key": "Escape"
+  },
+  {
+   "name": "tarp-biased",
+   "screenshot": true,
+   "audit": true,
+   "eval": "(function(){var c=window.__dc.inst;c.setState({ex:'biased'},function(){c._runGo()});return 1})()",
+   "waitMax": 30000
+  },
+  {
+   "name": "tarp-info-biased",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:info-tarp"
+  },
+  {
+   "key": "Escape"
+  },
+  {
+   "eval": "window.__dc.inst.setState({explain:true})"
+  },
+  {
+   "name": "tarp-params",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:params-tarp"
+  },
+  {
+   "name": "tarp-level",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:explain-par-tarp_level"
+  },
+  {
+   "key": "Escape"
+  },
+  {
+   "key": "Escape"
+  },
+  {
+   "eval": "window.__dc.inst.setState({explain:false})"
+  },
+  {
+   "eval": "window.__dc.inst._applyPreset('encoder-all')"
+  },
+  {
+   "name": "never",
+   "screenshot": true,
+   "audit": true,
+   "eval": "(function(){var c=window.__dc.inst,H=Object.assign({},c._results().heldout,{pairs:0,refused:{\"replicate\": {\"name\": \"No replicate pairs\", \"line\": \"one row per simulated network\", \"what\": \"Replicate consistency compares two simulated recordings of one network; compute the held-out arrays from a bank with two rows per network.\"}, \"info\": {\"name\": \"Too few held-out networks\", \"line\": \"8 simulated networks for 23 parameters\", \"what\": \"The covariance of the parameters cannot be estimated from so few.\"}}});c.kitPatch({results:{_:{heldout:H}}});c.setState({results:{_:{heldout:H}},ranWith:{_:{}},runSel:null});c._resLatest={_:{heldout:H}};c._ranLatest={_:{}};return 1})()"
+  },
+  {
+   "name": "never-panel",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:run-open"
+  },
+  {
+   "key": "Escape"
+  },
+  {
+   "name": "never-status",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:status-info"
+  },
+  {
+   "key": "Escape"
+  },
+  {
+   "name": "never-ran",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:run-go",
+   "waitMax": 30000
+  }
+ ]
+}

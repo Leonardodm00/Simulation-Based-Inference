@@ -43,7 +43,7 @@ var kitAdapt = (function () {
 
   // ---- the steps' records
   var FORM = {
-    heldout: function (s, a) { return { source: s.source, label: s.label, heldoutBy: s.heldout_by, N: s.N, nDrawn: s.n_d, n: s.n, nPost: s.n_post, M: s.M, pairs: s.n_pairs,
+    heldout: function (s, a) { return { source: s.source, label: s.label, heldoutBy: s.heldout_by, N: s.N, nDrawn: s.n_d, n: s.n, nPost: s.n_post, M: s.M, pairs: s.n_pairs, refused: had(s.refused_steps),
       theta: a.theta && a.calib && a.in_box ? chosen(a.theta, function (i) { return a.calib[i] && a.in_box[i]; }) : null }; },
     coverage: function (s, a) { return { ens: list(a.curve), mem: rows(a.curve_members), eps: s.eps, level: s.level, dev: s.dev, signed: s.signed, inside: s.inside, N: s.N, S: s.S }; },
     sbc: function (s, a) { var D = rows(a.diff), C = rows(a.counts);
@@ -63,7 +63,7 @@ var kitAdapt = (function () {
 
   return { engine: 'diagnostics', layout: 'diagnostics',
     subject: function () { return { subject: null, node: null }; },
-    extra: [['diagnostics', 'training', {}]],
+    extra: [['diagnostics', 'training', function (c) { return c.model ? {} : null; }]],       // null: without a model it is not asked
     data: function (project, extra, c) { var m = c.model, t = extra[0];
       return { model: m ? modelOf(m.manifest) : null, embeddingDim: m ? m.manifest.d_z : null, training: trainingOf(t), search: searchOf(t), card: m ? cardOf(m, project) : null,
         simulations: project.sources.simulations.map(function (s) { return { v: s.label, label: s.label }; }) }; },
