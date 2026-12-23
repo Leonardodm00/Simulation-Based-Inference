@@ -148,7 +148,7 @@ share of non-background pixels and the number of drawn words. `suppressed` count
 reported:
 
 - `occluded_overlaps`: two texts overlap, but an opaque surface holding one hides the other, as with a popover
-  over a panel.
+  over a panel, or a DOM text on an opaque plate of its own (the "Computing" chip) hides a word of the canvas under it.
 - `ellipsis_clips`: cut text that has an ellipsis.
 - `screen_reader_only`: the 1 px visually-hidden pattern.
 - `hidden_in_scroller`: a control scrolled out of an inner scroll container.

@@ -22,7 +22,7 @@ the kit lacks stops and reports; it does not fork the kit and adds no CSS, no ma
 | `kit_colors.js` -> `kit_colors.json` | The colour sets (GD9): per palette, 2 to 12 categorical colours, measured; the sequential and diverging ramps. |
 | `kit_build.py` | `build(title, layout_js, data, out, tours, props)`: writes one self-contained `.dc.html`. |
 | `kit_check.js` | `load(frame)`, `all(F)`, `report(F)`: the node harness and the assertions of GD1 to GD11, V1, V5.4, V8.1 that every layout's check runs on itself. |
-| `demo/` | The demo frame `KitDemo.dc.html` (the worked example): `demo_data.py`, `demo_layout.js`, `demo_host.js` (13), `demo_needs.js` (14), `gen_demo.py`, `demo_check.js`, `demo.tours.json`, `render/make_scenarios.py`. |
+| `demo/` | The demo frame `KitDemo.dc.html` (the worked example): `demo_data.py`, `demo_layout.js`, `demo_host.js` (13), `demo_needs.js` (14) (15), `audit_rules.js` (15), `gen_demo.py`, `demo_check.js`, `demo.tours.json`, `render/make_scenarios.py`. |
 
 Reads, never writes: `shared/palettes.json`, `shared/arrangements.json`, `shared/logo_spinner.js`, `shared/tour_rt.js`,
 `processing/region_colors.json` (the nine colours of V5.1, the base of the sets of 4 to 12).
@@ -284,7 +284,7 @@ All additions are optional fields; nothing earlier changed meaning except the to
 | Rule | Field / behaviour | What a layout does |
 |---|---|---|
 | D-245.7 | Run runs the chosen steps that are NOT done or are stale; with nothing to run it is disabled, "Nothing to run: every chosen step is done". | nothing |
-| U1 | The stepper's running dot is the kit's spiral in miniature (14 px; static, in the accent, with motion off); no other motion. Every step has `short` (at most about 18 characters, a noun phrase). | give each step `short` (the check warns) |
+| U1 | The stepper's running dot is the kit's spiral in miniature (14 px; static, in the accent, with motion off); no other motion. Every step has `short` (at most 24 characters, (15); a noun phrase). | give each step `short` (the check warns) |
 | U2 | Every frame carries `data-kit` = the kit folder's last commit (with `+` when the folder had changes not committed); `kit_check` fails when it is not the kit's head. | regenerate after every kit change |
 | U4 | `illustrative_project.json` (project "cortical", batches DIV21 / DIV28 / TTX with their recordings, culture_01 to culture_03 in DIV21; the banks; the model file); `kit_build.illustrative_project()`, `kit_build.subject_options(ids)` -> `[{id, name, batch}]`; the subject chooser grouped by batch label; `kit.project` in the API. | take recordings and names from it; the subject's options from `subject_options` |
 | U5 | `railPages: [{kind, rows}]`: kinds `model`, `data`, `metadata`, `state`, `compliance`, `recordings`, `simulations`, `help` give the page's name and icon (no two alike). `id` / `title` / `icon` still work, with a check warning. | name a `kind` |
@@ -693,3 +693,19 @@ layout's own has changed, `kit.patch({})` (13) draws again.
 The demo `KitDemoNeeds.dc.html` (`demo/demo_needs.js`, preset "Needs"; `demo/render/sc_needs.json`) has each once.
 `kit_check.pageNeeds(F)` checks K-a to K-h on any layout's frame and, like `host`, is not part of `all`; `all` leaves a step that
 is unavailable out of what it expects of a run.
+
+## Added 2026-12-23 (15): what the five page blocks found (the third commit of wave P)
+
+`kit_check.pageFaults(F)` (a promise) checks 1 to 5 on any layout's frame; like `host` and `pageNeeds` it is not part of `all`. The
+demo: `KitDemoNeeds.dc.html` with `demo/render/sc_faults.json`.
+
+| # | What | Key and behaviour |
+|---|---|---|
+| 1 | a Problem's details | FAULT: `aria-expanded` and an `sc-if` read one value, the text ‘true’ or ‘false’, and the text ‘false’ counts as true. `rpProbs[].open` is now a boolean and `exp` the text. In the kit the text form is for `aria-` attributes only, never for an `sc-if` |
+| 2 | a failed step in the Run panel | its line reads "Failed: name: line" in the flag's colour, `what` on hover; it comes before "stale" and "needed by". "Load results" without a host performs the `run` of a step that declares one, and ends with its result or its failure (the steps after a failed one have none). With a host, `loadResults` may resolve with `fail: {step: {name, line, what}}` beside the results (the form of `kitPatch`): the Run panel stays open and shows it |
+| 3 | an option that is off | `dis: true`, or a function of `S0`, on an option of a parameter (choice or number), with `title`, the reason: the chip is grey, the reason is on hover and in the row ("Label: reason"). A value typed, set by a Problem's fix or by the host is not stopped: a layout that must refuse it says so in `problems` |
+| 4 | `Dr.ecdf` | the sorted values of the last 32 series are kept and found again by their values (a new array with the same values is found, a change in place is seen). The same drawing calls as before; the ends of the axis no longer fail on series above about 100,000 values |
+| 5 | a field in 1D | the strip under the curves has no colour where the field has no value |
+| 6 | `kit_check.host`, H6 | a panel whose `pending` gives `none` has no picture and is not asked for one |
+| 7 | overlays and the audit | the three pictures are right, and three rules of `prototype/render/audit.js` were corrected, each with its reason beside it: text under its own scroller’s opaque sticky header, when it can be scrolled clear; text on an opaque plate of its own over a canvas word; which of two texts is on top when the point falls beside the letters. `demo/audit_rules.js` holds each rule with a twin that must still be reported |
+| 8 | a step's `short` | at most 24 characters (was 18). Measured in the stepper: "Conditional correlations" is 135 px; at the menu's own width (288 px) it is whole in every state (141 px beside "12 min 30 s"); at the narrowest (240 px) it is whole too, except while the step runs, when it ends in an ellipsis beside the time, the full name on hover. A wrapped name would break the 22 px rows the line and the dots are placed by |

@@ -171,6 +171,9 @@
         var hit = document.elementFromPoint(cx, cy);
         if (hit) {
           var top = (hit === A.el || A.el.contains(hit)) ? A : (hit === B.el || B.el.contains(hit)) ? B : null;
+          // the point may fall beside the letters, on the element that holds one of the two texts and not the other (a paragraph around a
+          // subscript): that text is the one on top (2026-12-23: a legend under an open popover was reported against a subscript of it)
+          if (!top && hit.contains(A.el) !== hit.contains(B.el)) top = hit.contains(A.el) ? A : B;
           var under = top === A ? B : top === B ? A : null;
           // walking up from the topmost element: an opaque surface met before reaching the hidden one's branch hides it
           for (var e = hit; e && e !== root; e = e.parentElement) {
@@ -332,6 +335,11 @@
         it.vis.forEach(function (r) {
           if (!inter(r, cr)) return;
           var hitText = T.filter(function (t) { var x3 = inter(r, t.r); return x3 && x3.right - x3.left > TOL && x3.bottom - x3.top > TOL; });
+          // text on an opaque plate of its own over the canvas (the "Computing" chip): what the plate covers of a canvas word is hidden, not
+          // read through the text, as for two DOM texts above. Only the words whose overlap with the text lies on that plate; a plate that
+          // is translucent, or text without one, is still reported (the kit's editor, by the orchestrator's order, 2026-12-23)
+          var plate = null; for (var e2 = it.el; e2 && e2 !== root && !e2.contains(cv); e2 = e2.parentElement) if (alphaOf(cs(e2).backgroundColor) >= 0.95 && opacity(e2) >= 0.95) { plate = e2.getBoundingClientRect(); break; }
+          if (plate) hitText = hitText.filter(function (t) { var x5 = inter(r, t.r), hid = x5.left >= plate.left - TOL && x5.right <= plate.right + TOL && x5.top >= plate.top - TOL && x5.bottom <= plate.bottom + TOL; if (hid) suppressed.occluded_overlaps++; return !hid; });
           if (hitText.length) add('text_over_canvas_text', { a: who(it.el, r, it.text), b: { path: info.path, text: hitText.map(function (t) { return t.text; }).slice(0, 4).join(' / '), rect: box(hitText[0].r) } });
         });
       });

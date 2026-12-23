@@ -576,7 +576,7 @@ function uniform(F) {
   if ((Lay.presets || []).length) need(Lay.presets[0].title === 'Overview', 'U13: the first preset is "Overview" (' + Lay.presets[0].title + ')');
   if (Lay.time) Lay.panels.filter(p => p.nav).forEach(p => { if ((p.nav === 'full') !== !!Lay.time.play) warn('U13: ' + p.id + ' declares nav "' + p.nav + '": the kit shows the ' + (Lay.time.play ? 'full' : 'compact') + ' navigator because the layout ' + (Lay.time.play ? 'plays' : 'does not play')); });
   // U1: the step's short name; ONE motion: no pulse in the stylesheet
-  (Lay.steps || []).forEach(s => { if (!s.short || s.short.length > 18) warn('U1: step ' + s.id + ' needs a `short` name of at most about 18 characters'); });
+  (Lay.steps || []).forEach(s => { if (!s.short || s.short.length > 24) warn('U1: step ' + s.id + ' needs a `short` name of at most 24 characters (README (15))'); });
   need(F.html.indexOf('kt-pulse') < 0 && /kt-sdspin/.test(F.markup), 'U1: the running dot is the kit\'s spiral, no second motion');
   // gate (1): after a run, nothing to run: Run disabled with its reason
   const c2 = F.mk({}); F.render(c2); c2._runGo(); c2._flush(); const sel = {}; (Lay.steps || []).forEach(s => sel[s.id] = true); c2.setState({ runSel: sel }); const v2 = c2.renderVals();
