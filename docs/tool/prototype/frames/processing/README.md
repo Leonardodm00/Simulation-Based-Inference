@@ -15,13 +15,13 @@ frames, the Run card and panel, the navigator, the colours and the Configuration
 | `proc_check.js` | `kit_check.js`'s `all(F)` first, then the cores against their references, the panels against the cores, and the drawings against the data they read (below). |
 | `processing.tours.json` | The tours (the format of `shared/tour_rt.js`). |
 | `region_colors.json`, `make_regions.js` | The nine colours of V5.1 (read by the kit as the base of its colour sets). |
-| `render/make_scenarios.py` | Writes `sc_walk.json` and `sc_<layer>.json`. |
+| `render/make_scenarios.py` | Writes `sc_walk.json`, `sc_<layer>.json` and `sc_follow.json`. |
 
 ## The data a drawing reads
 
 A drawing, legend, status, count, information text, mark or list reads only `S.results[step]`, `S.ran`, `S.view`, `S.sel`,
 `S.time` and `kit.data`, when it is drawn. What generates or stands in for data stands in `proc_layout.js` between the lines
-`// @illustrative` and `// @end` (five blocks); the application's page is the same file without them.
+`// @illustrative` and `// @end` (eight blocks); the application's page is the same file without them.
 
 | Value | Form |
 |---|---|
@@ -34,14 +34,37 @@ A drawing, legend, status, count, information text, mark or list reads only `S.r
 | `stats` | `per` ({statistic: {n, pts: [{e, v}], box}}), `box` null or {q1, med, q3, whislo, whishi, min, max, n, n_fliers}; `other`, `otherName` (the second recording) |
 | `hist` | `rule`, `per` ({statistic: {n, counts, edges, w, med, kde: {x, y, h} or null}}, or {n: 0}) |
 | every value | `rec`, `digest` (which run it came from: the key of what is cached from it) |
-| `kit.data` | `subjects`, `rec`, `activity`, `view`, `compliance`, `metaRows`: the forms are at the head of `kitLayout` and at `columns` |
+| `kit.data` | `subjects`, `rec`, `activity`, `view`, `compliance`, `metaRows`, `host.live`: the forms are at the head of `kitLayout` |
 
-The voltage comes through one function, `columns(S, ids, a, b, cols, stage)`: the lines, the map, the scale, the threshold and
-the spikes' dots read its result. The frame computes an electrode's detection when its spikes are first read.
+The layout tells its host which voltage it wants: `kit.data.request.view(S, size)` gives {subject, t0, t1, n_px, electrodes,
+stage} (the electrodes shown, the stage after its fallback, the plot's width in columns) or null. The lines, the map, the
+scale, the threshold and the spikes' dots read the answer, `voltage(S)`; a spike's dot stands at the least value of its
+column. While another answer is awaited the last one stays, under its own axes, and the panel says that it waits.
 
-A value that is missing leaves its panel empty with the reason in its middle (`nothing`). `proc_check.js` section (3) makes the
-page's cut itself and removes `prep_core.js`'s function: no generator is left, every panel without data shows its reason and
-no number, and with this frame's values the cut layout makes the frame's canvas calls, one for one.
+A value that is missing leaves its panel empty with the reason in the picture's place (`LACKS`, the kit's `pending`: K-b).
+`proc_check.js` section (3) makes the page's cut itself and removes `prep_core.js`'s function: no generator is left, every
+panel without data gives its reason and draws nothing, and with this frame's values the cut layout makes the frame's canvas
+calls, one for one.
+
+## What follows the engine (block 98, commit B)
+
+Each a visible change of the frame; `render/sc_follow.json` shows them.
+
+1. Before Detection the traces are those of the recording's first nine electrodes; the nine most active follow Detection.
+2. A pixel column of the voltage covers every 2 ms bucket it touches, and a spike's dot stands at its column's least value
+   (before: the buckets that start in the column, and the least value of the spike's own bucket).
+3. The detection threshold is drawn, and named in the legend, only while Detection is current.
+4. When Filtering or Referencing alone runs again, the spikes stay Detection's own (before: those of the new chain).
+5. A dead time under one sample is refused (before: advice).
+6. The problems have the engine's names, lines and explanations; the fix for the simulated data is "Use the bank's values",
+   for each value that differs.
+7. Compliance lists the engine's six names (bin width, window length, electrodes per subregion, smoothing width, the two rate
+   thresholds) with its outcomes and sentences; the row on the window's length in seconds is gone; it scrolls.
+8. The panels' information names the engine's functions and record fields, and the map's its interpolation and its kernel.
+9. No model is named on the Configuration page (`model: null`).
+
+Not visible in this frame's recordings: the probe and the map are as wide as the recording's own electrodes; electrodes without
+a regular grid are chosen in the raster; the smoothing needs a known pitch.
 
 ## Regenerate and check
 

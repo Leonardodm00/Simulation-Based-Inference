@@ -1,0 +1,38 @@
+{
+ "frame": "Processing",
+ "data": "The recordings of the open project.",
+ "tours": [
+  {
+   "id": "first",
+   "title": "A first run",
+   "about": "Run the preprocessing and the analyses, and read one result.",
+   "minutes": 2,
+   "steps": [
+    {"target": "card-run", "title": "The Run card", "text": "Everything Processing computes starts here: the route, Run, the progress and the problems. The steps are filtering, referencing, detection, the subregions and windows, then the four analyses."},
+    {"target": "run-open", "title": "What the run performs", "text": "The checklist shows each step in the chain's order and the parameters it will use. A step that needs another checks it too."},
+    {"target": "run-go", "title": "Run", "text": "Run computes the checked steps on this computer. While it runs, every panel that will change shows the spiral.", "action": "runLocal", "expect": "ran"},
+    {"target": "info-raster", "title": "The information", "text": "Each panel's i opens what the result says, what the picture is, how to read it and its sources."}
+   ]
+  },
+  {
+   "id": "params",
+   "title": "Parameters before the run",
+   "about": "Change the detection threshold and see the panels go stale.",
+   "minutes": 2,
+   "steps": [
+    {"target": "params-raster", "title": "The panel's parameters", "text": "The sliders button lists every parameter behind the picture, its default and the configuration key it is written to."},
+    {"target": "rail-config", "title": "The configuration", "text": "Every choice goes into the processing section of the project's configuration file, shown here as it stands."}
+   ]
+  },
+  {
+   "id": "hpc",
+   "title": "On the HPC",
+   "about": "Write the job for the cluster and load its results back.",
+   "minutes": 1,
+   "steps": [
+    {"target": "route-hpc", "title": "The route", "text": "On the HPC, Run writes the job into a folder of the project; nothing runs here, and the results appear when they are loaded back."},
+    {"target": "run-open", "title": "The job", "text": "The Run panel shows the job and its folder. Copy the folder to the cluster, submit the job there, then choose Load results."}
+   ]
+  }
+ ]
+}
