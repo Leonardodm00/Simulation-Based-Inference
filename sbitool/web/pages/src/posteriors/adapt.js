@@ -68,7 +68,7 @@ var kitAdapt = (function () {
   return {
     engine: 'posteriors', layout: 'posteriors', section: 'inference',
     subject: function (c) { var node = c.choice || null, mine = isNode(c.subj);
-      if (!c.step) return { subject: mine ? node : c.subj, node: node };
+      if (!c.step) return { subject: mine ? null : c.subj, node: node };
       return RECORDING.indexOf(c.step) >= 0 ? (mine ? null : { subject: c.subj, node: null }) : node ? { subject: node, node: node } : null; },
     choice: { first: [
       ['nodes', 'default_node', function (c) { return isNode(c.subj) ? null : { subject: c.subj }; }],
