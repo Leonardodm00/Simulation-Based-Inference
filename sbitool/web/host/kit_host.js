@@ -54,6 +54,10 @@
  *   live     {id: {args (of what stands in data[id], or null), waiting, frac, note, problem ({name, line, what} or null)}}
  *            a refusal while Processing runs keeps data[id], the last answer, beside its `problem`; any other empties it
  *   actions  {id: {running, frac, note, line (after stop), problem, value, args}};  start(id, given), stop(id)
+ *   running  {step, action, subject, own} of the run that the host shows on the page: one that this page did not start
+ *            (own: false), so also this page's before it was loaded again, or an action of this page that fills a step (own:
+ *            true); action: the id of the action, or null for a step's run. null otherwise: a run started with Run is the
+ *            kit's to tell. A layout that explains a step by it needs no look at `actions`, which are this page's alone
  *   choice, answers;  choose(v): refused (`refused`, a problem) while a run of this page is on its way
  *   kept     {key: value} kept with the layout between the pages of one tab;  keep(key, v)
  *   None of these functions throws or rejects; what they met is in the fields above, and the page is drawn.
@@ -190,7 +194,7 @@ class Host {
     this.sizes = {};              // {panel: {w, h}} as it was last drawn
     this._live = {}; this._acts = {}; this._look = 0; this._late = {};
     const kept = this.store.kept[this.layoutId] = this.store.kept[this.layoutId] || {};
-    this.data.host = { live: {}, actions: {}, choice: null, answers: [], refused: null, kept: kept };
+    this.data.host = { live: {}, actions: {}, running: null, choice: null, answers: [], refused: null, kept: kept };
     Object.keys(this.adapt.live || {}).forEach((id) => { this.data[id] = null; this._live[id] = { want: undefined, token: 0, timer: 0, job: null, busy: false }; this.data.host.live[id] = this._idle(); });
     Object.keys(this.adapt.actions || {}).forEach((id) => { this._acts[id] = { on: undefined, job: null, me: null }; this.data.host.actions[id] = { running: false, frac: 0, note: '', line: '', problem: null, value: null, args: null }; });
     if (!this.still) Object.assign(this.data.host, { choose: this.choose.bind(this), keep: this.keep.bind(this), start: this.start.bind(this), stop: this.stop.bind(this) });
@@ -489,7 +493,7 @@ class Host {
       a.args = e.args ? e.args(this._context(), got) : {};
       q.job = await this._begin(e.engine, e.method, a.args);
       if (q.stopped) this.stop(id);
-      if (e.step) { this.runs[mark] = me; (this.states[key] = this.states[key] || {})[e.step] = null; show({ progress: null }); }
+      if (e.step) { this.data.host.running = { step: e.step, action: id, subject: subj, own: true }; this.runs[mark] = me; (this.states[key] = this.states[key] || {})[e.step] = null; show({ progress: null }); }
       j = await api.follow(q.job, (r) => {
         if (!here()) return;
         const p = progressOf(r.progress);
@@ -506,7 +510,7 @@ class Host {
     q.job = null;
     if (this.gone) return;
     const shown = e.step && this.runs[mark] === me;
-    if (shown) { delete this.runs[mark]; this.cancelLine = ''; }
+    if (shown) { this.data.host.running = null; delete this.runs[mark]; this.cancelLine = ''; }
     Object.assign(a, { running: false, frac: 0, note: '', line: '', problem: problem });
     if (!e.step && value !== null && this.subj === subj && this._chosen(this._key()) === choice && on() === was) a.value = value;
     this._draw();
@@ -833,17 +837,18 @@ class Host {
   // Another page's, or this page's before it was loaded again. A run of a step of this layout is given to the kit, which
   // shows it as one of the page's own; any other (another layout's, a load, an export, a node this page does not show)
   // refuses Run with a Problem that names it.
-  /** {step, subj} of the page for a job, or null when it is none of its steps. */
+  /** {step, subj, action} of the page for a job, or null when it is none of its steps. */
   _stepOf(job) {
     const about = job.about || {}, acts = this.adapt.actions || {};
     const act = Object.keys(acts).filter(function (k) { return acts[k].step && acts[k].engine === job.engine && acts[k].method === job.method; })[0];
     const step = act ? acts[act].step : about.layout === this.layoutId && job.method === 'run' ? about.step : null;
     if (!step || !this.steps.some(function (s) { return s.id === step; })) return null;
+    const found = function (subj) { return { step: step, subj: subj, action: act || null }; };
     const subject = about.subject === undefined ? null : about.subject, all = [this.subj].concat(this.recordings.map(function (r) { return r.subject; }));
     for (const subj of this.subj === null ? [null] : all) {
       if (subj !== this.subj && this.adapt.choice && !this.choices[this._key(subj)]) continue;      // what it chose is not known here
       const a = this._ask(step, subj);
-      if (a && a.subject === subject) return { step: step, subj: subj };
+      if (a && a.subject === subject) return found(subj);
     }
     return null;
   }
@@ -883,7 +888,7 @@ class Host {
       o.run = this._toKit(of.step, of.subj, p.frac, j.state === 'queued' ? QUEUED : p.note, j.started_utc, () => this._stopOther(o));
       if (!o.stopped) this._patch({ running: o.run });
     };
-    if (of) { const key = this._key(of.subj); this.runs[mark] = o; (this.states[key] = this.states[key] || {})[of.step] = null; }
+    if (of) { const key = this._key(of.subj); this.data.host.running = { step: of.step, action: of.action, subject: of.subj, own: false }; this.runs[mark] = o; (this.states[key] = this.states[key] || {})[of.step] = null; }
     tell(job);
     this._draw();
     this.api.follow(job.job, tell, { stopped: () => this.gone }).then((j) => this._over(o, mark, j), (err) => this._over(o, mark, null, err))
@@ -893,6 +898,7 @@ class Host {
     if (this.gone) return;
     this.other = null;
     this._known.add(o.job);
+    if (o.of) this.data.host.running = null;
     if (this.runs[mark] === o) delete this.runs[mark];
     if (!o.of) { this._notice(null); await this._ended(); if (this.L) await this._loadAll(); this._watch().catch(function () {}); return; }
     this.cancelLine = '';
