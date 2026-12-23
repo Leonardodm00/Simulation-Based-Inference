@@ -87,7 +87,7 @@ def node_scenario():
     st = [{'name': 'run', 'click': 'tour:run-go', 'waitMax': 40000, 'wait': 18000},
           S('marginals-mixture', eval=ev("c.setState({more:{marginals:{of:'mix'}}})")), {'name': 'node-back', 'eval': ev("c.setState({more:{}})")},
           S('problems', click='tour:problems-count'), {'name': 'close', 'eval': ev("c.setState({rp:false})")},
-          S('estimate', eval=ev("['node','sample','cond','ccorr'].forEach(function(s){c._L().steps.filter(function(q){return q.id===s})[0].line(c._S()).buttons[0].do()});c.setState({rp:true})")), {'name': 'close', 'eval': ev("c.setState({rp:false})")},
+          S('estimate', eval=ev("['node','sample','cond','ccorr'].forEach(function(s){c._L().steps.filter(function(q){return q.id===s})[0].line(c._S()).buttons[0].do()});c.setState({rp:true})"), wait=300), S('estimate-lines', eval="(function(){document.querySelector('[data-tour=step-line-sample]').scrollIntoView({block:'center'});return 1})()"), {'name': 'close', 'eval': ev("c.setState({rp:false})")},
           S('level-list', click='tour:pick-card-node-level'), x,
           {'name': 'to-region', 'eval': ev("c._L().cards[0].rows(c._S())[0].set('region')")}, S('node-region'), S('node-region-ran', **run),
           {'name': 'pick', 'eval': "%s.kitSelect(['w1-7'],'set')" % I}, S('node-window', eval=ev("c._L().cards[0].rows(c._S())[2].buttons[0].do()")), S('node-window-ran', **run),

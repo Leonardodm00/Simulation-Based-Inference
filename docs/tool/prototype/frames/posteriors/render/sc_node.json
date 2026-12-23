@@ -38,7 +38,14 @@
    "name": "estimate",
    "screenshot": true,
    "audit": true,
-   "eval": "(function(){var c=window.__dc.inst;['node','sample','cond','ccorr'].forEach(function(s){c._L().steps.filter(function(q){return q.id===s})[0].line(c._S()).buttons[0].do()});c.setState({rp:true});return 1})()"
+   "eval": "(function(){var c=window.__dc.inst;['node','sample','cond','ccorr'].forEach(function(s){c._L().steps.filter(function(q){return q.id===s})[0].line(c._S()).buttons[0].do()});c.setState({rp:true});return 1})()",
+   "wait": 300
+  },
+  {
+   "name": "estimate-lines",
+   "screenshot": true,
+   "audit": true,
+   "eval": "(function(){document.querySelector('[data-tour=step-line-sample]').scrollIntoView({block:'center'});return 1})()"
   },
   {
    "name": "close",
