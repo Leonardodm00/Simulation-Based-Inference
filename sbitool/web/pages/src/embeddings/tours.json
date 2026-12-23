@@ -1,0 +1,163 @@
+{
+ "frame": "Embeddings.dc.html",
+ "data": "The open recording and the model file of the project.",
+ "tours": [
+  {
+   "id": "read",
+   "title": "Reading the map and the test",
+   "minutes": 4,
+   "about": "run the steps, read the map and the test",
+   "steps": [
+    {
+     "target": "card-run",
+     "title": "The Run card",
+     "text": {
+      "guided": "Everything this layout computes starts here.",
+      "standard": "The route, Run, the progress and the problems; the checklist opens from the steps' count.",
+      "expert": "Five steps: embeddings and projections, discrepancy test, witness, null-referenced map, nearest simulations.",
+      "author": "Five steps: embeddings and projections, discrepancy test, witness, null-referenced map, nearest simulations."
+     }
+    },
+    {
+     "target": "run-go",
+     "title": "Run",
+     "text": {
+      "guided": "Run computes the checked steps.",
+      "standard": "Run computes every checked step on this computer, with the parameters as they stand.",
+      "expert": "Each step keeps the values it ran with; a later change makes it stale, never recomputes it silently.",
+      "author": "Each step keeps the values it ran with; a later change makes it stale, never recomputes it silently."
+     },
+     "action": "runAll",
+     "expect": "ran"
+    },
+    {
+     "target": "panel-map",
+     "title": "The map",
+     "text": {
+      "guided": "Each dot is one window of the recording; the shading is where the simulations fall. Another recording can be added from the view options.",
+      "standard": "The real windows on the density of the held-out simulations, projected on the chosen axes.",
+      "expert": "PCA, the contrast axes or t-SNE, in one, two or three dimensions.",
+      "author": "PCA, the contrast axes or t-SNE, in one, two or three dimensions."
+     }
+    },
+    {
+     "target": "dim-map-3",
+     "title": "One, two or three dimensions",
+     "text": {
+      "guided": "Choose 1D, 2D or 3D; in 3D, drag to turn the picture.",
+      "standard": "In 3D the simulated density lies on the floor and the windows above it.",
+      "expert": "Drag orbits, Alt+drag pans, the wheel zooms, Shift+drag selects.",
+      "author": "Drag orbits, Alt+drag pans, the wheel zooms, Shift+drag selects."
+     }
+    },
+    {
+     "target": "status-map",
+     "title": "How much the picture keeps",
+     "text": {
+      "guided": "This icon says how far the map can be trusted.",
+      "standard": "Its popover gives the variance held in 1, 2 and 3 dimensions, or the trustworthiness for t-SNE.",
+      "expert": "A collapsed embedding flags it.",
+      "author": "A collapsed embedding flags it."
+     }
+    },
+    {
+     "target": "info-test",
+     "title": "What the test says",
+     "text": {
+      "guided": "The \"i\" of each panel holds its result and how to read it.",
+      "standard": "This result, what it is, how to read it and its sources.",
+      "expert": "Expert adds the estimator, the code and the keys.",
+      "author": "Expert adds the estimator, the code and the keys."
+     }
+    }
+   ]
+  },
+  {
+   "id": "time",
+   "title": "Windows in time",
+   "minutes": 3,
+   "about": "the path, the time navigator and the selection",
+   "steps": [
+    {
+     "target": "view-presets",
+     "title": "The overview",
+     "text": {
+      "guided": "The \"Overview\" preset shows the test, the map and the path; choose it again here if you moved the panels.",
+      "standard": "Presets lay the panels out for a question.",
+      "expert": "Overview is the first preset of every layout.",
+      "author": "Overview is the first preset of every layout."
+     },
+     "action": "overview"
+    },
+    {
+     "target": "panel-path",
+     "title": "The path in time",
+     "text": {
+      "guided": "The windows of one subregion joined in time; red ones are flagged.",
+      "standard": "The view options choose the subregion, or all of them, one line each. The strip under it is the whole recording; drag on it to choose a stretch.",
+      "expert": "The selection is the kit's: the map, the path and the strip share it.",
+      "author": "The selection is the kit's: the map, the path and the strip share it."
+     }
+    },
+    {
+     "target": "panel-map",
+     "title": "The same windows on the map",
+     "text": {
+      "guided": "Selected windows are ringed on the map too.",
+      "standard": "Shift+drag a rectangle on the map to select; their times show on the strip.",
+      "expert": "Selection works in every dimension.",
+      "author": "Selection works in every dimension."
+     }
+    }
+   ]
+  },
+  {
+   "id": "shell",
+   "title": "Information, parameters, configuration",
+   "minutes": 3,
+   "about": "the panels' buttons, the parameters and where they are written",
+   "steps": [
+    {
+     "target": "subject-chooser",
+     "title": "The recording",
+     "text": {
+      "guided": "Choose the recording here: the test, the path, the witness and the neighbours follow it.",
+      "standard": "Each recording keeps its own results and its own time window; switching back finds them unchanged.",
+      "expert": "The map can draw another recording on the axes of this one, on PCA and Contrast.",
+      "author": "The map can draw another recording on the axes of this one, on PCA and Contrast."
+     }
+    },
+    {
+     "target": "params-test",
+     "title": "Parameters",
+     "text": {
+      "guided": "The sliders icon holds the parameters of this picture.",
+      "standard": "Each row: the value, its default and the configuration key it is written to.",
+      "expert": "A change marks the panel stale until the next run.",
+      "author": "A change marks the panel stale until the next run."
+     }
+    },
+    {
+     "target": "rail-config",
+     "title": "Configuration",
+     "text": {
+      "guided": "Everything chosen here is written to the project's configuration.",
+      "standard": "The embeddings section of the configuration file, read-only, with Copy.",
+      "expert": "The names of the parameters are placeholders until the model's own are read.",
+      "author": "The names of the parameters are placeholders until the model's own are read."
+     }
+    },
+    {
+     "target": "card-view",
+     "title": "View",
+     "text": {
+      "guided": "Which panels, and the presets.",
+      "standard": "Presets lay the panels out for a question; Witness is offered from Expert up.",
+      "expert": "Sizes and cameras belong to the arrangement, not the configuration.",
+      "author": "Sizes and cameras belong to the arrangement, not the configuration."
+     }
+    }
+   ]
+  }
+ ]
+}

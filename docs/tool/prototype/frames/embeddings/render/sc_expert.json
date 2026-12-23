@@ -255,6 +255,63 @@
    "click": "tour:expand-map"
   },
   {
+   "eval": "(function(){var c=window.__dc.inst;c.kitSetView('map','space','pca');c.kitSetView('map','by','rec');return 1})()"
+  },
+  {
+   "click": "tour:more-map"
+  },
+  {
+   "name": "other-list",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:pick-more-map-other"
+  },
+  {
+   "key": "Escape"
+  },
+  {
+   "key": "Escape"
+  },
+  {
+   "name": "other",
+   "screenshot": true,
+   "audit": true,
+   "eval": "window.__dc.inst.kitSetView('map','other','culture_02')"
+  },
+  {
+   "name": "other-tsne",
+   "screenshot": true,
+   "audit": true,
+   "eval": "window.__dc.inst.kitSetView('map','space','tsne')"
+  },
+  {
+   "eval": "(function(){var c=window.__dc.inst;c.kitSetView('map','space','pca');c.kitSetView('map','other','');return 1})()"
+  },
+  {
+   "name": "path-s3",
+   "screenshot": true,
+   "audit": true,
+   "eval": "window.__dc.inst.kitSetView('path','sub',2)"
+  },
+  {
+   "name": "path-all",
+   "screenshot": true,
+   "audit": true,
+   "eval": "window.__dc.inst.kitSetView('path','sub','all')"
+  },
+  {
+   "name": "test-info",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:info-test"
+  },
+  {
+   "key": "Escape"
+  },
+  {
+   "eval": "(function(){var c=window.__dc.inst;c.kitSetView('path','sub',0);c.kitSetView('map','space','tsne');c.kitSetView('map','by','flag');return 1})()"
+  },
+  {
    "name": "map-and-test",
    "screenshot": true,
    "audit": true,
@@ -321,10 +378,10 @@
    "eval": "(function(){var c=window.__dc.inst;c.kitSetView('witness','space','contrast');c.kitSetView('nullmap','space','contrast');return 1})()"
   },
   {
-   "name": "witness-3d",
+   "name": "witness-1d",
    "screenshot": true,
    "audit": true,
-   "click": "tour:dim-witness-3"
+   "click": "tour:dim-witness-1"
   },
   {
    "name": "nullmap-1d",
