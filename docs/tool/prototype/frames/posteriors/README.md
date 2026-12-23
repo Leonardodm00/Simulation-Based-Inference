@@ -62,11 +62,15 @@ One state differs from before: a run of "Conditional distributions" WITHOUT "Sum
 drawing used to stop at its second cell, because the marginals beside the conditionals come with the summaries; it is now
 empty and says so.
 
-A defect found here and NOT corrected, because the correction changes the picture (commit B): in "Pairs", the small cells
-below the diagonal are drawn with their two axes exchanged (the bins of the column's parameter run upwards). The enlarged
-cell and the 2-D marginals in "Conditional distributions" are right.
-
 The ids of the problems the engine has too are `"<name>:<configuration key>"`, so that their `why` and fixes attach to it.
+
+## The frame follows its engine (commit B of block 101): the visible changes
+
+One line per change, in the order of the commits.
+
+- Pairs: the small cells below the diagonal had their two axes exchanged (the bins of the column's parameter ran
+  upwards); now the column's parameter runs to the right and the row's upwards, as in the enlarged cell. The check
+  counts the draws again and compares every filled bin.
 
 ## Choices and limits
 

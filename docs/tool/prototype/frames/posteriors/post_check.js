@@ -12,12 +12,13 @@
 const K = require(__dirname + '/../shared/kit/kit_check.js');
 const fs = require('fs');
 const FRAME = process.argv[2] || '/home/claude/work/frames_d232/post/Posteriors.dc.html';
-const DIR = '/home/claude/work/frames_d232/post/data/';
+const DIR = require('path').dirname(require('path').resolve(FRAME)) + '/data/';
 const F = K.load(FRAME);
 K.all(F);
 const need = F.need;
 const D = JSON.parse(fs.readFileSync(DIR + 'post_data.json', 'utf8')), REF = JSON.parse(fs.readFileSync(DIR + 'post_ref.json', 'utf8'));
 const close = (a, b, tol) => Math.abs(a - b) <= (tol || 1e-9) * Math.max(1, Math.abs(b));
+const PAIR_DRAWS = R => R.draws.sim.pooled, PAIR_LIM = R => R.summaries.lim;
 function run(c) { c._runGo(); c._flush(); return c._results(); }
 // ---------------------------------------------------------------- the steps (GD6, V14.1)
 { const c = F.mk({}); F.render(c); const L = c._L(), ids = L.steps.map(s => s.id);
@@ -86,6 +87,13 @@ REF.configs.forEach((cf, ci) => ['well', 'mis'].forEach(ex => {
   cp.setState({ more: { pairs: { pick: 'all' } } }); F.render(cp, 'pairs all'); need(cp._P('pairs').count(cp._S('pairs')) === '23 parameters', 'V14.2: all 23 parameters');
   cp.kitSelect([D.model[2].id, D.model[5].id, D.model[9].id], 'set'); cp.setState({ more: { pairs: { pick: 'sel' } } }); F.render(cp, 'pairs sel'); need(cp._P('pairs').count(cp._S('pairs')) === '3 parameters', 'V14.2: those selected in the marginals');
   cp.setState({ more: { pairs: { pick: 'all' } }, hov: 'cell:5,3' }); F.render(cp, 'pairs inset'); need((cp._axRec.pairs.axes || []).some(a => a.x && a.y && D.model.some(m => m.id === a.x.name || m.name === a.x.name) && D.model.some(m => m.id === a.y.name || m.name === a.y.name) && a.x.ticks.length >= 2), 'V14.2: the enlarged cell drawn with its axes (its two parameters\' physical axes)');
+  // the small cells below the diagonal: the column's parameter runs to the right and the row's upwards, against a count of the draws made here
+  { const log = [], ctx = new Proxy({ kitAxes: [] }, { get(o, k) { return k in o ? o[k] : k === 'measureText' ? s => ({ width: 6 * String(s).length }) : k === 'fillRect' ? (...a) => { log.push(a); } : () => {}; }, set(o, k, v) { o[k] = v; return true; } });
+    cp.setState({ hov: null, more: { pairs: { pick: 'corr', n: 4 } } }); const S1 = cp._S('pairs'), hits = cp._P('pairs').draw(ctx, { x: 0, y: 0, w: 700, h: 640 }, S1, cp._lib().D), rows = PAIR_DRAWS(cp._results()), lim = PAIR_LIM(cp._results());
+    let seen = 0, right = 0, turned = 0; hits.filter(h => /^cell:/.test(h.id)).forEach(h => { const [a, b] = h.id.slice(5).split(',').map(Number), s = h.x1 - h.x0, cw = s / 20; if (!/click to enlarge/.test(h.text)) return;
+      const H = Array.from({ length: 20 }, () => new Array(20).fill(0)); rows.forEach(r => { const m = Math.floor((r[b] - lim[b][0]) / (lim[b][1] - lim[b][0]) * 20), n = Math.floor((r[a] - lim[a][0]) / (lim[a][1] - lim[a][0]) * 20); H[Math.min(19, m)][Math.min(19, n)]++; });
+      log.filter(q => q[2] === Math.ceil(cw) && q[3] === Math.ceil(cw) && q[0] >= h.x0 - 1e-9 && q[0] < h.x1 - 1e-9 && q[1] >= h.y0 - 1e-9 && q[1] < h.y1 - 1e-9).forEach(q => { const m = Math.round((q[0] - h.x0) / cw), n = Math.round((h.y1 - q[1]) / cw) - 1; seen++; if (H[m][n] > 0) right++; if (H[n][m] > 0) turned++; }); });
+    need(seen > 60 && right === seen && turned < seen, 'V14.2: every filled bin of the small cells holds draws of its two parameters, the column\'s to the right and the row\'s upwards: ' + right + ' of ' + seen + ' (with the axes exchanged ' + turned + ')'); }
   // the parameters' chooser (V14.2, kit popovers): after a run its list holds every parameter, ordered by contraction
   { const PP = cp._LP('pick-pairs'), api = cp._kitApi(), rows = () => PP.blocks[2].rows(cp._S()), btn = id => PP.blocks[1].buttons.filter(b => b.id === id)[0], cnt = () => cp._P('pairs').count(cp._S('pairs'));
     need(rows().length === 23 && rows().map(r => r.id).join() === cp._results().draws.order.map(j => D.model[j].id).join(), 'V14.2: the chooser lists the 23 parameters by contraction, names from the model');

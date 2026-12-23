@@ -324,8 +324,8 @@ function kitLayout(kit) {
             if (i === j) { var hs = Sm.hist[a], hm = Math.max.apply(null, hs) || 1, lo = Sm.lim[a][0], hi = Sm.lim[a][1], nb = hs.length; ctx.save(); ctx.fillStyle = C.accent; ctx.globalAlpha = 0.7;
               for (var q = 0; q < nb; q++) { var u0 = q / nb, u1 = (q + 1) / nb; if (u1 < lo || u0 > hi) continue; var xa = x + Math.max(0, (u0 - lo) / (hi - lo)) * s, xb = x + Math.min(1, (u1 - lo) / (hi - lo)) * s, hh = hs[q] / hm * (s - 2); ctx.fillRect(xa, y + s - hh, Math.max(0.5, xb - xa), hh); }
               ctx.restore(); }
-            else if (i > j) { var H = Sm.h2(b, a), nb2 = H.length, cw = s / nb2;   // x: parameter b (column), y: parameter a (row). H[m][n] has b's bin m; the cell has always been drawn with the two exchanged (H[n][m]), unlike the enlarged one: found with commit A, corrected with commit B (README)
-              for (var m = 0; m < nb2; m++) for (var n = 0; n < nb2; n++) { var v = H[n][m]; if (v < hmax * 0.02) continue; ctx.fillStyle = C.seq(v / hmax); ctx.fillRect(x + m * cw, y + s - (n + 1) * cw, Math.ceil(cw), Math.ceil(cw)); } }
+            else if (i > j) { var H = Sm.h2(b, a), nb2 = H.length, cw = s / nb2;   // x: parameter b (column), y: parameter a (row): H[m][n], b's bin m first
+              for (var m = 0; m < nb2; m++) for (var n = 0; n < nb2; n++) { var v = H[m][n]; if (v < hmax * 0.02) continue; ctx.fillStyle = C.seq(v / hmax); ctx.fillRect(x + m * cw, y + s - (n + 1) * cw, Math.ceil(cw), Math.ceil(cw)); } }
             else { var rr = R.r[a][b]; ctx.fillStyle = C.div((rr + 1) / 2); ctx.fillRect(x, y, s, s);
               if (g.cell >= 30) text(ctx, (rr < 0 ? '\u2212' : '') + FMT.num(Math.abs(rr), 2), x + s / 2, y + s / 2, { font: Dr.mono(Math.min(11, g.cell / 3.2)), col: Math.abs(rr) > 0.6 ? C.ground : C.ink, align: 'center' }); }
             ctx.save(); ctx.strokeStyle = C.hair; ctx.strokeRect(x + 0.5, y + 0.5, s - 1, s - 1); ctx.restore();
