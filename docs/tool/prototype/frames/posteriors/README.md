@@ -16,12 +16,12 @@ window); two examples, "well specified" and "misspecified".
 
 | File | What it is |
 |---|---|
-| `post_layout.js` | `kitLayout(kit)`: the model, the parameters and their keys, the run steps, the presets, the panels (drawing, information, parameters, status, view options), the problems, the Model page, the tours' actions. |
-| `post_core.js` | The computations the steps run: the seeded draws, quantiles, contraction, the pooled posterior, correlations in z, the stiff and sloppy directions in log-parameters, the gate and its size band, the binomial band, the exact conditionals and the conditional correlation matrix of the mixture, the predictive check's band, features and tail probabilities. |
+| `post_layout.js` | `kitLayout(kit)`: the forms the drawings read (its head), the model, the parameters and their keys, the run steps, the presets, the panels (drawing, information, parameters, status, view options), the problems, the Model page, the tours' actions; the frame's own values in marked blocks. |
+| `post_core.js` | The frame's computations, one marked block (the application's build cuts it): the seeded draws, quantiles, contraction, the pooled posterior, correlations in z, the stiff and sloppy directions in log-parameters, the gate and its size band, the binomial band, the exact conditionals and the conditional correlation matrix of the mixture, the predictive check's band, features and tail probabilities. |
 | `post_data.py` | Writes `post_data.json` (the model the page samples from) and `post_ref.json` (every number with numpy / scipy from the same draws; the page's generator is replayed bit for bit). |
-| `gen_post.py` | The generator: `kit_build.build('Posteriors', [post_layout.js, post_core.js], data, ...)`. |
+| `gen_post.py` | The generator: `page_data()` puts `post_data.json` in the form the layout reads, then `kit_build.build('Posteriors', [post_layout.js, post_core.js], data, ...)`. |
 | `make_tours.py` | Writes `posteriors.tours.json` and `posteriors.md` (the written tutorial). |
-| `post_check.js` | The node check: the kit's `all(F)` first, then the layout's rules and numbers. |
+| `post_check.js` | The node check: the kit's `all(F)` first, then the layout's rules and numbers, then (E) the drawings without the illustrative data. |
 | `render/make_scenarios.py` | Writes `render/sc_<layer>.json` (every layer at the three sizes). |
 
 ## Regenerate and check
@@ -38,6 +38,35 @@ for L in guided standard expert author; do flock /tmp/heavy.lock node render.js 
 ```
 
 The generated data and the frame are not in the repository.
+
+## Drawing apart from data (SPEC, blocks 98 to 102, C1 to C8; commit A of block 101, 2026-12-23)
+
+`post_layout.js` holds two things that are now apart, and no pixel changed when they were separated:
+
+- **the layout and its drawings**, which read only the steps' values (`S.results[step]`), the state (`S.view`, `S.sel`,
+  `S.time`, `S.params`) and the fields of `kit.data` named in the file's head, each at the moment it draws. One form per
+  step: the head lists every field, its shape and its unit;
+- **the illustrative data**, between the lines `// @illustrative` and `// @end`, which the application's build cuts
+  (`sbitool/web/pages/src/build_pages.py`): all of `post_core.js`; in the layout the generators `SIM[step]` that return
+  those forms from `kit.data.sim` (`post_data.json`), the example switch with its tour's actions, the problem "No data in
+  this frame", the sentences the frame says of its own data (`HERE`), and what the frame knows of its recording before a
+  run (its windows, its length, its activity, a window's trace).
+
+A missing value never becomes a number. `WANTS` lists what each panel cannot be drawn without; when one is absent, null or
+holds a NaN, the picture is empty with the sentence "Nothing to draw: missing or not defined: ...", the status and the
+information say the same, and the legend is empty. When the check has run but its verdict is missing, a posterior panel keeps
+its picture and its status says that it is not known whether the recording is flagged. `post_check.js` (E) cuts the blocks as
+the build does and checks this on every panel, with every value taken away in turn.
+
+One state differs from before: a run of "Conditional distributions" WITHOUT "Summaries" (unchecked in the Run panel). The
+drawing used to stop at its second cell, because the marginals beside the conditionals come with the summaries; it is now
+empty and says so.
+
+A defect found here and NOT corrected, because the correction changes the picture (commit B): in "Pairs", the small cells
+below the diagonal are drawn with their two axes exchanged (the bins of the column's parameter run upwards). The enlarged
+cell and the 2-D marginals in "Conditional distributions" are right.
+
+The ids of the problems the engine has too are `"<name>:<configuration key>"`, so that their `why` and fixes attach to it.
 
 ## Choices and limits
 

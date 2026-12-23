@@ -5,7 +5,10 @@
 // the EXACT conditionals and the conditional correlation matrix of the posterior's own density, the predictive check's
 // band, features and tail probabilities), the node's own recomputation of the gate, the conditionals' weights and the
 // tail probabilities, the flags, the names from the model, colour only for the members, the pairs' choice, the
-// sources pure ASCII. Usage: flock /tmp/heavy.lock node post_check.js [frame]
+// sources pure ASCII; then (E) the drawings apart from the illustrative data (SPEC, blocks 98 to 102, C1 and C2): with the
+// marked blocks cut as the application's build cuts them the layout has no computation and no example; given the frame's
+// values alone it draws, says and lists exactly what the frame does; without a value every panel is empty with its reason;
+// each value taken away in turn: no throw, no number made up. Usage: flock /tmp/heavy.lock node post_check.js [frame]
 const K = require(__dirname + '/../shared/kit/kit_check.js');
 const fs = require('fs');
 const FRAME = process.argv[2] || '/home/claude/work/frames_d232/post/Posteriors.dc.html';
@@ -30,9 +33,9 @@ function run(c) { c._runGo(); c._flush(); return c._results(); }
 REF.configs.forEach((cf, ci) => ['well', 'mis'].forEach(ex => {
   const c = F.mk({ example: ex }); F.render(c); ['span_a', 'span_b', 'n_post', 'seed'].forEach((p, i) => c._setParam(p, [cf.cfg.span[0], cf.cfg.span[1], cf.cfg.n_post, cf.cfg.seed][i]));
   const R = run(c), r = R.draws, f = cf[ex], tag = 'numbers ' + ex + ' config ' + ci; let worst = 0; const cmp = (a, b) => { const d = Math.abs(a - b) / Math.max(1, Math.abs(b)); if (d > worst) worst = d; };
-  need(JSON.stringify(R.windows.rows) === JSON.stringify(cf.rows) && r.pooled.length === f.n_draws, tag + ': the windows in the span and the number of draws');
+  need(JSON.stringify(R.windows.sim.rows) === JSON.stringify(cf.rows) && r.sim.pooled.length === f.n_draws && r.nDraws === f.n_draws, tag + ': the windows in the span and the number of draws');
   ['q05', 'q50', 'q95', 'mean', 'sd', 'contraction'].forEach(q => f[q].forEach((v, j) => cmp(v, r.S[q][j])));
-  f.corr.forEach((row, a) => row.forEach((v, b) => cmp(v, r.corr[a][b]))); f.eig.forEach((v, j) => cmp(v, r.eig.vals[j])); f.vec.forEach((row, a) => row.forEach((v, k) => cmp(v, r.eig.vecs[k][a])));
+  f.corr.forEach((row, a) => row.forEach((v, b) => cmp(v, r.r[a][b]))); f.eig.forEach((v, j) => cmp(v, r.lam[j])); f.vec.forEach((row, a) => row.forEach((v, k) => cmp(v, r.vec(k)[a])));
   ['wq05', 'wq50', 'wq95'].forEach((q, qi) => f[q].forEach((row, w) => row.forEach((v, j) => cmp(v, r.perWin[w][['q05', 'q50', 'q95'][qi]][j])))); f.wcontr.forEach((row, w) => row.forEach((v, j) => cmp(v, r.perWin[w].contraction[j])));
   f.mem.forEach((m, mi) => m.forEach((row, qi) => row.forEach((v, j) => cmp(v, r.members[mi][['q05', 'q50', 'q95'][qi]][j]))));
   need(worst < 1e-9, tag + ': quantiles, contraction, correlations in z, eigen-decomposition in log-parameters, per window, per network against numpy: ' + worst.toExponential(2));
@@ -40,15 +43,15 @@ REF.configs.forEach((cf, ci) => ['well', 'mis'].forEach(ex => {
   if (ci === 0) {
     const g = REF['gate_' + ex], G = R.gate; need(G.win.every((q, i) => close(q.p, g.p[i], 1e-12) && q.flag === g.flag[i]), tag + ': the gate\'s p-values and flags');
     const mine = D.ex[ex].gate_c.map(cc => (1 + D.gate.null_c.filter(x => x >= cc).length) / (1 + D.gate.null_c.length)); need(G.win.every((q, i) => q.p === mine[i]), tag + ': the p-values recomputed here');
-    need(G.size.k_gate === REF.size.k_gate && close(G.size.size_lo, REF.size.size_lo, 1e-9) && close(G.size.size_hi, REF.size.size_hi, 1e-9), tag + ': the size band against scipy');
-    need(G.flagged === (ex === 'mis'), tag + ': the recording flagged only in the misspecified example');
-    const Sm = R.summaries; need(Sm.cov.every((v, i) => close(v, REF['cov_' + ex][i])) && Sm.band.lo.every((v, i) => close(v, REF.band.lo[i])) && Sm.band.hi.every((v, i) => close(v, REF.band.hi[i])), tag + ': the coverage and its binomial band against scipy');
+    need(G.sim.size.k_gate === REF.size.k_gate && close(G.size.lo, REF.size.size_lo, 1e-9) && close(G.size.hi, REF.size.size_hi, 1e-9), tag + ': the size band against scipy');
+    need((G.verdict === 'above') === (ex === 'mis'), tag + ': the recording flagged only in the misspecified example');
+    const Sm = R.summaries.local; need(Sm.cov.every((v, i) => close(v, REF['cov_' + ex][i])) && Sm.lo.every((v, i) => close(v, REF.band.lo[i])) && Sm.hi.every((v, i) => close(v, REF.band.hi[i])), tag + ': the coverage and its binomial band against scipy');
     // the conditionals: exact from the mixture, against numpy; the node's own recomputation of one conditional's weights
-    const Cd = R.cond, fc = f.cond; let w1 = 0; fc.one.forEach((q, j) => { w1 = Math.max(w1, Math.abs(q.lo - Cd.one[j].lo)); q.f.forEach((v, gq) => { w1 = Math.max(w1, Math.abs(v - Cd.one[j].f[gq]) / Math.max(1, Math.abs(v))); }); });
+    const Cd = R.cond.sim, fc = f.cond; let w1 = 0; fc.one.forEach((q, j) => { w1 = Math.max(w1, Math.abs(q.lo - Cd.one[j].lo)); q.f.forEach((v, gq) => { w1 = Math.max(w1, Math.abs(v - Cd.one[j].f[gq]) / Math.max(1, Math.abs(v))); }); });
     let w2 = 0; fc.ccorr.forEach((row, a) => row.forEach((v, b) => { w2 = Math.max(w2, Math.abs(v - Cd.ccorr[a][b])); }));
     need(Cd.point === fc.point && JSON.stringify(Cd.draws) === JSON.stringify(fc.draws) && w1 < 1e-9 && w2 < 1e-9, tag + ': the conditionals (1-D on their grids) and the conditional correlation matrix against numpy: ' + w1.toExponential(2) + ', ' + w2.toExponential(2));
     { // an independent conditional: parameter 0 given the others at the point, by direct quadrature of the mixture's density along z_0
-      const X = D.ex[ex], zs = Cd.zs, G1 = Cd.grids[0], comps = []; R.windows.rows.forEach(w => { const win = X.windows[w]; for (let m = 0; m < D.M; m++) comps.push({ m: win.mu.map((v, a) => v + win.ms * X.dm[m][a]), L: X.L[win.L] }); });
+      const X = D.ex[ex], zs = Cd.zs, G1 = Cd.grids[0], comps = []; R.windows.sim.rows.forEach(w => { const win = X.windows[w]; for (let m = 0; m < D.M; m++) comps.push({ m: win.mu.map((v, a) => v + win.ms * X.dm[m][a]), L: X.L[win.L] }); });
       function logN(z, q) { const L = q.L, n = z.length, y = []; let ld = 0; for (let i = 0; i < n; i++) { let s = z[i] - q.m[i]; for (let k = 0; k < i; k++) s -= L[i][k] * y[k]; y.push(s / L[i][i]); ld += Math.log(L[i][i]); } return -0.5 * y.reduce((a, b) => a + b * b, 0) - ld - 0.5 * n * Math.log(2 * Math.PI); }
       const us = Cd.grids[0] ? Cd.one[0].f.map((v, gq) => G1.lo + (G1.hi - G1.lo) * (gq + 0.5) / Cd.G) : [], dens = us.map(u => { const z = zs.slice(); z[0] = Math.log(u / (1 - u)); const ls = comps.map(q => logN(z, q)), mx = Math.max(...ls); return Math.exp(mx) * ls.reduce((a, l) => a + Math.exp(l - mx), 0) / (u * (1 - u)); });
       // normalising constant along z_0 by quadrature over a wide range
@@ -108,14 +111,68 @@ REF.configs.forEach((cf, ci) => ['well', 'mis'].forEach(ex => {
   // the conditional panels (V14.5)
   const cc = F.mk({ layer: 'standard', preset: 'conditional' }); F.render(cc); run(cc); F.render(cc); need(cc._status('cond').kind === 'ok' && /density on a grid/.test(cc._status('cond').reason), 'V14.5: the conditionals\' status says what they need and how they were computed');
   cc._setParam('cond_point', 'draw'); cc._setParam('cond_draw', 123); F.render(cc); need(cc._status('cond').kind === 'stale', 'GD4: a changed conditioning point marks the conditionals stale');
-  run(cc); need(cc._results().cond.point === 123, 'V14.5: a chosen conditioning draw');
+  run(cc); need(cc._results().cond.draw === 123, 'V14.5: a chosen conditioning draw');
   // the span: the navigator offers its range as the span (a fix, never applied silently)
   const cs = F.mk({}); F.render(cs); cs.kitSetTime(5.12, 20.48); const pr = cs._problems().filter(q => q.id === 'nav-span')[0]; need(pr && pr.severity === 'advice' && pr.fixes[0].patch.span_a === 5.12, 'the navigator\'s range offered as the span');
-  need(cs._params().span_a === 0, 'the span is not changed silently'); cs._setParam('span_a', 28); cs._setParam('span_b', 29.5); need(cs._problems().some(q => q.severity === 'refuse' && q.id === 'no-window'), 'a span with no whole window refuses the run');
+  need(cs._params().span_a === 0, 'the span is not changed silently'); cs._setParam('span_a', 28); cs._setParam('span_b', 29.5); need(cs._problems().some(q => q.severity === 'refuse' && /^No whole window in the span:/.test(q.id)), 'a span with no whole window refuses the run');
   // GD7: the keys of the inference section
   need(L.params.every(q => /^inference\./.test(q.key)), 'GD7: every key in the inference section');
   // file size, ASCII
   need(F.html.length < 2.5e6, 'the built file is at most 2.5 MB: ' + F.html.length);
   const src = ['post_layout.js', 'post_core.js', 'post_data.py', 'gen_post.py', 'post_check.js', 'make_tours.py', 'render/make_scenarios.py'].map(f => fs.readFileSync(__dirname + '/' + f, 'utf8')).join('');
   need(!/[^\x00-\x7f]/.test(src) && src.indexOf('\r') < 0, 'the sources are pure ASCII with LF'); }
+// ---------------------------------------------------------------- (E) the drawings apart from the illustrative data
+{ const CUT = /^[ \t]*\/\/ @illustrative\b[\s\S]*?^[ \t]*\/\/ @end\b[^\n]*\n/gm, SRC = ['post_layout.js', 'post_core.js'].map(f => fs.readFileSync(__dirname + '/' + f, 'utf8')), LEFT = SRC.map(t => t.replace(CUT, ''));   // build_pages.py's _CUT
+  const bare = LEFT.map(t => t.replace(/^if \(typeof module.*$/m, '').replace(/^\s*\/\/.*$/gm, '')), quoted = bare.join('').replace(/'(\\.|[^'\\\n])*'|"(\\.|[^"\\\n])*"/g, "''").replace(/ \/\/ .*$/gm, '');   // without comments and texts
+  need(SRC.map(t => t.match(CUT).length).join() === '6,1' && LEFT.every(t => !/@illustrative|\/\/ @end/.test(t)) && !bare[1].trim(), 'E: the marked blocks are whole; nothing of post_core.js is left');
+  const words = quoted.match(/\b(postCore|K|D|SD|SIM|compute|gateFor|infer|mixture|windowDraws|conditional\(|summaries\(|quantileS|sorted|well)\b/g) || []; need(words.length === 0, 'E: no generator and no name of the frame\'s data outside the marked blocks (' + words.join(', ') + ')');
+  need([...quoted.matchAll(/kit\.data\.(\w+)/g)].every(m => ['model', 'n_sub', 'window_s', 'batch_rows', 'gate', 'subject', 'subjects'].indexOf(m[1]) >= 0), 'E: of kit.data only the documented fields are read');
+  const code = F.code.replace(CUT, '').replace(/^var KIT_DATA = .*;$/m, 'var KIT_DATA = PAGE_DATA;'), DCL = Object.getPrototypeOf(F.Component), own = F.Component;
+  // the layout as the application's build leaves it, on the data given; the host gives the two rows of the span their range
+  function page(data, props, T) { F.Component = new Function('DCLogic', 'PAGE_DATA', code + '\nreturn Component;')(DCL, data); let c; try { c = F.mk(props); } finally { F.Component = own; }
+    if (T) c._L().params.slice(0, 2).forEach((q, i) => { q.range = [0, T]; q.default = i ? T : 0; }); return c; }
+  const recorder = () => { const log = [], t = { kitAxes: [] }; return { log, t, ctx: new Proxy(t, { get(o, k) { if (k in o) return o[k]; if (k === 'measureText') return s => ({ width: 6 * String(s).length }); return (...a) => { log.push([k].concat(a)); }; }, set(o, k, v) { o[k] = v; log.push([k, v]); return true; } }) }; };
+  // everything a panel shows: the canvas calls, the hit regions, the axes, the legend, the status, the count, the result's words
+  function shown(c, p, sz) { const r = recorder(), S = c._S(p.id), n = (c._cbErr || []).length, hits = c._cb(p.draw, [r.ctx, { x: 0, y: 0, w: sz ? sz[0] : 700, h: sz ? sz[1] : 420 }, S, c._lib().D], [], p.id + '.draw'), st = c._status(p.id), info = c._cb(p.info.result, [S], null, p.id + '.result'), legend = c._legendOf(p.id), count = p.count ? c._cb(p.count, [S], null, p.id + '.count') : null;
+    const o = { pic: JSON.stringify([r.log, hits, r.t.kitAxes, legend]), say: JSON.stringify([st, info, count]), st, info, hits: hits.length, axes: r.t.kitAxes.length, legend: legend.length, words: r.log.filter(q => q[0] === 'fillText').map(q => q[1]).join(' '), err: (c._cbErr || []).slice(n) };
+    o.text = JSON.stringify([o.words, hits, legend, st, info, count]).replace(/null\]$/, ']'); return o; }
+  // what is beside the panels: the navigator, the problems, the Model page, the chooser, the selected window's detail
+  function around(c) { const L = c._L(), S = c._S('windows'), r = recorder(), d = L.popovers.filter(q => q.id === 'win-detail')[0]; c._cb(d.blocks[1].draw, [r.ctx, { x: 0, y: 0, w: 330, h: 180 }, S, c._lib().D], [], 'detail');
+    return JSON.stringify([c._time(), L.time.marks(S), L.time.activity(S), c._problems(), L.railPages[0].rows(S), L.popovers[0].blocks[2].rows(S).map(q => [q.id, q.name, q.value]), L.popovers[0].blocks[0].text(S), d.blocks[0].text(S), r.log]).replace(/culture_01\.h5/g, 'culture_01'); }
+  function give(c, R, W) { c.setState({ results: { [c._skey()]: R }, ranWith: { [c._skey()]: Object.keys(R).reduce((o, k) => { o[k] = Object.assign({}, W[k], { ex: null }); return o; }, {}) } }); c._resLatest = null; c._ranLatest = null; return c; }
+  const clean = v => { const o = Object.assign({}, v); delete o.sim; return o; }, KD = (() => { const c = F.mk({}); return Object.assign({}, c._S().data); })(), pageData = Object.assign({}, KD); delete pageData.sim;
+  const VIEWS = [{}, { pairs: { pick: 'all', coord: 'unit' }, cond: { pick: 'all' }, corr: { order: 'model' }, members: { order: 'spread' }, windows: { param: 4, sub: 2 }, marginals: { order: 'model', coord: 'unit' }, ccorr: { side: 'cond' }, sloppy: { stiff: 1, sloppy: 2 } }];
+  const kept = {};
+  ['well', 'mis'].forEach(ex => { const a = F.mk({ example: ex, layer: 'author' }); F.render(a); a._runGo(); a._flush(); a.setState({ route: 'hpc' }); a._loadResults(); a.setState({ route: 'local' });
+    const R = {}; Object.keys(a._results()).forEach(k => { R[k] = clean(a._results()[k]); }); const W = a._ranWith(); kept[ex] = { R, W };
+    need(D.model.every((m, j) => R.cond.one(j) === a._results().cond.sim.one[j].f && R.cond.lim[j][0] === a._results().cond.sim.grids[j].lo), 'E: ' + ex + ': the conditionals drawn are those compared with numpy');
+    need([[2, 7], [11, 5]].every(q => R.summaries.h2(q[0], q[1]).every((row, m) => row.every((v, n) => v === R.summaries.h2(q[1], q[0])[n][m])) && R.cond.two(q[0], q[1]).every((row, m) => row.every((v, n) => v === R.cond.two(q[1], q[0])[n][m]))), 'E: ' + ex + ': a pair\'s matrix has the first parameter\'s index first, in both orders');
+    // 1. the values alone give the same picture and the same words
+    const b = give(page(pageData, { layer: 'author' }, D.T_rec), R, W); need(b._L().steps.every(s => !s.compute) && !b._L().example && !b._L().tourDo.mis && !b._L().tourOk.mis, 'E: the cut layout has no computation and no example');
+    // the server's numbers come in typed rows: the same again
+    const f = v => Float64Array.from(v), rows = v => v.map(f), q3 = q => Object.assign({}, q, { q05: f(q.q05), q50: f(q.q50), q95: f(q.q95) }), T = Object.assign({}, R, {
+      windows: Object.assign({}, R.windows, { x: rows(R.windows.x) }), draws: Object.assign({}, R.draws, { S: Object.keys(R.draws.S).reduce((o, k) => { o[k] = f(R.draws.S[k]); return o; }, {}), r: rows(R.draws.r), lam: f(R.draws.lam), vec: k => f(R.draws.vec(k)), perWin: R.draws.perWin.map(q3), members: R.draws.members.map(q3) }),
+      summaries: Object.assign({}, R.summaries, { h2: (i, j) => rows(R.summaries.h2(i, j)), spread: f(R.summaries.spread), priorVar: f(R.summaries.priorVar) }), cond: Object.assign({}, R.cond, { u: f(R.cond.u), one: i => f(R.cond.one(i)), two: (i, j) => rows(R.cond.two(i, j)), R: rows(R.cond.R) }), ppc: Object.assign({}, R.ppc, { rec: f(R.ppc.rec), band: rows(R.ppc.band), pband: rows(R.ppc.pband) }) });
+    const t = give(page(pageData, { layer: 'author' }, D.T_rec), T, W);
+    VIEWS.forEach((more, vi) => [[], ['w18', D.model[2].id]].forEach(sel => { [a, b, t].forEach(c => { c.kitSelect(sel, 'set'); c.setState({ more: more, hov: vi ? 'cell:5,3' : null }); });
+      [[b, 'the values alone'], [t, 'typed rows']].forEach(([c, how]) => { a._L().panels.forEach((p, i) => [[900, 500], [400, 320]].forEach(sz => { const x = shown(a, p, sz), y = shown(c, c._L().panels[i], sz); need(x.pic === y.pic && x.say === y.say && !x.err.length && !y.err.length && x.hits > 0 && x.axes > 0, 'E: ' + p.id + ', ' + ex + ', view ' + vi + ', ' + sz + ': the same from ' + how + ' (' + (x.pic === y.pic) + ', ' + (x.say === y.say) + ' ' + x.err.concat(y.err).join('; ') + ')'); }));
+        need(around(a) === around(c), 'E: ' + ex + ', view ' + vi + ': the navigator, the problems, the Model page, the chooser and the window\'s detail the same from ' + how); }); })); });
+  // 2. nothing given, before a run and after a run that returned no value (the kit keeps `true`)
+  const NOTHING = /^Nothing to draw: missing or not defined: /;
+  [{}, { model: KD.model }].forEach(data => { const c = page(data, { layer: 'author' }); F.render(c, 'no data'); const A = JSON.parse(around(c)), page0 = A[4].slice(A[4].findIndex(q => q.k === 'batch rows')).filter(q => !q.head && q.k !== 'file'), told = A[8].filter(q => q[0] === 'fillText').map(q => q[1]).join(' ');   // the card above these rows is the project's (kit.project)
+    need(A[0].T === 0 && !A[1].length && A[2] === null && !A[3].length && page0.length === 7 && page0.every(q => /^not known here/.test(q.v)) && /ordered after a run/.test(A[6]) && A[7] === 'no results yet' && /^Nothing to draw yet: run /.test(told), 'E: without data the navigator, the problems, the Model page, the chooser and the detail give no number: ' + JSON.stringify([A.slice(0, 4), page0, A.slice(6, 8), told]));
+    c._runGo(); c._flush(); c._L().steps.forEach(s => c._compute(s.id, 'local')); F.render(c, 'no data, run'); need(Object.keys(c._results()).length === 6 && Object.values(c._results()).every(v => v === true), 'E: a step without its computation gives no value');
+    c._L().panels.forEach(p => { const s = shown(c, p); need(!s.err.length && !s.axes && !s.hits && !s.legend && s.st.kind === 'needs' && NOTHING.test(s.st.reason) && s.words === s.st.reason && s.info === s.st.reason, 'E: ' + p.id + ' without a value: empty, the reason in the picture, the status and the information: ' + s.st.reason + ' | ' + s.words + s.err); });
+    around(c); need(!(c._cbErr || []).length, 'E: no data: nothing throws: ' + (c._cbErr || []).join('; ')); });
+  // 3. each value taken away in turn (absent, null, NaN for every number of it): the panel is as it was, or it says what is missing
+  let nSame = 0, nEmpty = 0, nMark = 0; const nan = v => typeof v === 'number' ? NaN : typeof v === 'function' ? (...a) => nan(v(...a)) : Array.isArray(v) ? v.map(nan) : v && typeof v === 'object' ? Object.keys(v).reduce((o, k) => { o[k] = nan(v[k]); return o; }, {}) : v;
+  const one = v => Array.isArray(v) ? (v.length ? v.map((q, i) => i ? q : one(q)) : v) : typeof v === 'function' ? (...a) => one(v(...a)) : v && typeof v === 'object' ? nan(v) : nan(v);   // only the first entry of a list NaN
+  Object.keys(kept).forEach(ex => { const { R, W } = kept[ex], b = page(pageData, { layer: 'author' }, D.T_rec); b.kitSelect(['w18'], 'set'); give(b, R, W); const base = {}; b._L().panels.forEach(p => { base[p.id] = shown(b, p); });
+    Object.keys(R).forEach(step => { const paths = []; Object.keys(R[step]).forEach(k => { paths.push([k]); const v = R[step][k]; if (v && typeof v === 'object' && !Array.isArray(v)) Object.keys(v).forEach(q => paths.push([k, q])); });
+      paths.forEach(path => [() => undefined, () => null, nan, one].forEach((fn, j) => { const o = Object.assign({}, R[step]); if (path[1]) { o[path[0]] = Object.assign({}, o[path[0]]); o[path[0]][path[1]] = fn(o[path[0]][path[1]]); } else o[path[0]] = fn(o[path[0]]); give(b, Object.assign({}, R, { [step]: o }), W);
+        b._L().panels.forEach(p => { const s = shown(b, p), x = base[p.id], same = s.pic === x.pic && s.say === x.say, empty = !s.axes && !s.hits && !s.legend && NOTHING.test(s.st.reason) && s.st.kind === 'needs' && s.words === s.st.reason, bad = /\b(null|undefined|NaN|Infinity)\b/.test(s.text.replace(/the null|a null|null set|"info":null/g, ''));
+          const mark = !same && !empty && s.pic === x.pic && !bad;   // the picture stands; the status says that the gate's word on it is missing, or the sentence leaves it out
+          if (same) nSame++; else if (empty) nEmpty++; else if (mark) nMark++; need(!s.err.length && (same || empty || (mark && step === 'gate' && (s.st.kind === 'needs' || p.id === 'windows' || p.id === 'window1'))), 'E: ' + ex + ': ' + p.id + ' without ' + step + '.' + path.join('.') + ' (' + ['absent', 'null', 'NaN', 'one NaN'][j] + '): ' + s.err.join() + s.say.slice(0, 200)); });
+        const w = around(b); need(!/NaN|undefined/.test(w), 'E: without ' + step + '.' + path.join('.') + ' beside the panels: ' + w.slice(0, 200)); })); }); });
+  need(nEmpty > 400, 'E: empty panels seen'); console.log('(E) panels with a value taken away: ' + nSame + ' as they were, ' + nEmpty + ' empty with the reason, ' + nMark + ' with the gate\'s mark missing and said'); }
 process.exit(K.report(F));
