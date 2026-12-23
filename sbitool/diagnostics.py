@@ -255,13 +255,36 @@ def _heldout_summary(b, arrays, source, path, label, stem, heldout_by):
     n_d, n_post, p = arrays["draws"].shape
     par = b.manifest["parameters"]
     donor = arrays["donor"]
-    return {"rec": None, "source": source, "path": path, "label": label, "stem": stem,
-            "n": int(arrays["all_in_box"].size), "n_d": int(n_d),
-            "N": _check_calibration(arrays["calib"], arrays["in_box"]),
-            "n_post": int(n_post), "M": int(arrays["z"].shape[0]), "p": int(p),
-            "names": list(par["names"]), "units": list(par["units"]), "bounds": par["bounds"],
-            "rows_per_network": int(np.unique(donor, return_counts=True)[1].max()),
-            "n_pairs": _n_pairs(donor), "member": MEMBER + 1, "heldout_by": heldout_by}
+    out = {"rec": None, "source": source, "path": path, "label": label, "stem": stem,
+           "n": int(arrays["all_in_box"].size), "n_d": int(n_d),
+           "N": _check_calibration(arrays["calib"], arrays["in_box"]),
+           "n_post": int(n_post), "M": int(arrays["z"].shape[0]), "p": int(p),
+           "names": list(par["names"]), "units": list(par["units"]), "bounds": par["bounds"],
+           "rows_per_network": int(np.unique(donor, return_counts=True)[1].max()),
+           "n_pairs": _n_pairs(donor), "member": MEMBER + 1, "heldout_by": heldout_by}
+    out["refused_steps"] = refused_steps(out)
+    return out
+
+
+def refused_steps(info):
+    """{step: {"name", "line", "what"}}: the steps that the held-out arrays of
+    the summary `info` can never serve, whatever the parameters, each with the
+    refusal its run would give (the step's own check, asked at the parameters
+    that ask least: every row as a neighbour, every stored draw). It is in the
+    summary of `heldout`, so that a page can leave such a step out before a
+    run; records written before 2026-12-23 do not have it. Not here: what only
+    a step's computation finds (a singular covariance of a network's draws)."""
+    most = info["n_post"] - info["n_post"] % info["M"]      # the largest S of `_check_draws`
+    out = {}
+    for step, check, args in (("local", _check_neighbours, (info["N"], info["N"])),
+                              ("info", _check_spectrum, (info["N"], info["p"])),
+                              ("replicate", _check_replicate, (most, info))):
+        try:
+            check(*args)
+        except DiagnosticsRefused as exc:
+            q = exc.as_problem()
+            out[step] = dict((k, q[k]) for k in ("name", "line", "what"))
+    return out
 
 
 def _run_heldout(project, inputs, compute, params, progress, cancel, route):
@@ -573,6 +596,24 @@ def _check_replicate(S, info):
             values={"draws": S, "p": info["p"], "M": info["M"], "n_post": info["n_post"]})
 
 
+def _check_neighbours(k, N):
+    """The step `local`: k neighbours of N rows, at least LOCAL_K_MIN."""
+    if k < LOCAL_K_MIN:
+        raise DiagnosticsRefused(
+            "Too few neighbours", "%d held-out simulations around a point" % k,
+            "The local check needs at least %d." % LOCAL_K_MIN, key=K_LOCAL_K,
+            values={"k": k, "min": LOCAL_K_MIN, "N": N})
+
+
+def _check_spectrum(N, p):
+    """The step `info`: N rows enough for a p x p covariance
+    (joint_diagnostics.spectrum_is_estimable)."""
+    if not _pipeline().JD.spectrum_is_estimable(N, p):
+        raise DiagnosticsRefused(
+            "Too few held-out networks", "%d simulated networks for %d parameters" % (N, p),
+            "The covariance of the parameters cannot be estimated from so few.")
+
+
 def _calibration(ctx):
     """(arrays, summary, sel) of the record `heldout`: sel the (N,) indices of
     the calibration rows among the draw rows."""
@@ -777,11 +818,7 @@ def _local_at(hpd, z_cal, z_eval, n_neighbors, band_level):
     from scipy.stats import binom
     N = int(hpd.size)
     k = min(int(n_neighbors), N)      # local_coverage_test's own rule
-    if k < LOCAL_K_MIN:
-        raise DiagnosticsRefused(
-            "Too few neighbours", "%d held-out simulations around a point" % k,
-            "The local check needs at least %d." % LOCAL_K_MIN, key=K_LOCAL_K,
-            values={"k": k, "min": LOCAL_K_MIN, "N": N})
+    _check_neighbours(k, N)
     r = _pipeline().NL.local_coverage_test(hpd, z_cal, z_eval, n_null=LOCAL_N_NULL,
                                            n_neighbors=k, seed=SEED)
     tail = (1.0 - band_level) / 2.0 / r.alpha_grid.size
@@ -952,11 +989,7 @@ def _info(ctx):
     Arrays: eig (p,)."""
     A, info, sel, S, cols = _with_draws(ctx)
     P = _pipeline()
-    if not P.JD.spectrum_is_estimable(sel.size, info["p"]):
-        raise DiagnosticsRefused(
-            "Too few held-out networks", "%d simulated networks for %d parameters"
-            % (sel.size, info["p"]),
-            "The covariance of the parameters cannot be estimated from so few.")
+    _check_spectrum(int(sel.size), info["p"])
     thr = ctx.params[K_INFO]
     r = P.ND.information_spectrum(A["theta"][sel], A["draws"][sel][:, cols], info["names"],
                                   threshold=thr)
