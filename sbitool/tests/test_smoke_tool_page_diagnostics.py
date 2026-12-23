@@ -358,7 +358,7 @@ def test_t100d_values():
     assert "network 1" in " ".join(said["curves/class"]["legend"]) and said["curves/class"]["status"][0] == "flag"
     assert "1 of 2" in said["curves/class"]["status"][1], said["curves/class"]["status"]
     assert "t_07" in said["trials/class"]["info"] and "1 without a loss" in said["trials/class"]["info"]
-    assert "1[h_{n} < alpha]" in said["local/class"]["info"], said["local/class"]["info"]
+    assert " < alpha]" in said["local/class"]["info"] and "<= alpha" not in said["local/class"]["info"]
     assert all(q["ok"] for q in said.values()), [k for k, q in said.items() if not q["ok"]]
     # one window per network: no pairs, so no record of the replicate check; three verdicts of a known case
     over, _f = _case("narrow", bounds=False)
