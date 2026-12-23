@@ -893,8 +893,9 @@ def test_t89k_refusals():
         assert by["More conditioning draws than draws"] == {"N": 301, "S": 300}, by
         assert q["narrow_min"] == PO.CO.NARROW_MIN
     found = PO.problems(prj, A1)
-    assert {q["severity"] for q in found} == {"report"} and len(found) == \
+    assert [q["severity"] for q in found].count("report") == len(found) - 1 == \
         len(PO.read(prj, A1, "windows")["summary"]["extraction_differs"])
+    assert (found[-1]["name"], found[-1]["severity"]) == (PO.NAME_NO_LOCAL, "advise")
     assert [q["name"] for q in PO.problems(prj, A1, {PO.K_START: 9, PO.K_END: 3})] == \
         ["The span ends before it starts"]
     # another span: the model
@@ -915,6 +916,14 @@ def test_t89l_local():
     from sbitool import diagnostics as D
     c = ctx()
     prj = clone("t89l")
+
+    def lacks(params=None):                         # what `problems` says of it before a run
+        q = [v for v in PO.problems(prj, A1, params) if v["name"] == PO.NAME_NO_LOCAL]
+        assert all(v["severity"] == "advise" for v in q) and len(q) < 2
+        assert not [v for v in PO.problems(prj, WELL, params) if v["name"] == PO.NAME_NO_LOCAL]
+        return q[0]["line"] if q else None
+    held = next(s.name for s in D.STEPS if s.id == "heldout")
+    assert lacks() == "Network diagnostics, %s: not run" % held
     T41 = c.T45._t41()
     ev = os.path.join(T41._ctx()["out_root"], "samples")
     rec = D.load_evaluation(prj, ev)
@@ -922,7 +931,9 @@ def test_t89l_local():
     TC.set_value(prj, D.K_DRAWS, n_post, context={"heldout_arrays": {"n_post": n_post}})
     refused(lambda: PO.run(prj, A1, "local"), "Local calibration",
             "Network diagnostics, Expected coverage: not run")
+    assert lacks() == "Network diagnostics, Expected coverage: not run"
     D.run(prj, None, "coverage")
+    assert lacks() is None
     r = PO.run(prj, A1, "local", {PO.K_LOCAL_K: 10})
     ref = D.local_calibration(prj, PO.read(prj, A1, "draws")["arrays"]["z"], 10, 0.95)
     a = PO.read(prj, A1, "local")["arrays"]
@@ -935,6 +946,8 @@ def test_t89l_local():
     D.load_evaluation(prj, ev)                      # loaded again: other timing, another record
     assert PO.state(prj, A1, "local", p)["state"] == "stale"
     assert PO.state(prj, A1, "draws", p)["state"] == "done"
+    assert lacks().startswith("Network diagnostics, Expected coverage: out of date (")
+    refused(lambda: PO.run(prj, A1, "local", p), "Local calibration")
 
 
 # ------------------------------------------------------------------ T89m

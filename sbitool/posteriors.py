@@ -80,6 +80,7 @@ NOTE_SAMPLE = ("the length of the run is fixed; how many EFFECTIVE draws it give
 NOTE_NONE = "not estimated"
 NOTE_HPC = "this is this computer's time, not the cluster's; one part takes seconds_per_part"
 NAME_RECORDING = "The recording cannot be used"
+NAME_NO_LOCAL = "The local calibration cannot run"
 
 
 class PosteriorsRefused(Refusal):
@@ -1122,10 +1123,25 @@ def steps():
 
 
 # ------------------------------------------------------------------ public: problems
+def _local_lacks(project, cfg):
+    """Why the step `local` would be refused for want of Network diagnostics' records, in one line
+    per run order (the held-out arrays, then Expected coverage), or None. States only."""
+    from sbitool import diagnostics
+    st = stepping.states(diagnostics.LAYOUT, project, None, cfg)
+    for step in ("heldout", "coverage"):
+        if st[step]["state"] != "done":
+            return "Network diagnostics, %s: %s" % (
+                next(s.name for s in diagnostics.STEPS if s.id == step),
+                "not run" if st[step]["state"] == "not_run" else
+                "out of date (%s)" % st[step]["reasons"][0])
+    return None
+
+
 def problems(project, subject, params=None):
     """[problems.problem] of the values in force, without running a step: what a run would refuse
     ("refuse"), what the existing records advise ("advise"), and the Processing settings that
-    differ from the model's extraction ("report": never applied)."""
+    differ from the model's extraction ("report": never applied). Of a recording also what `local`
+    lacks in Network diagnostics ("advise": it stops that step alone, never the others)."""
     out = []
     try:
         subject, node = _subject(project, subject)
@@ -1158,6 +1174,11 @@ def problems(project, subject, params=None):
                    "More than a calibrated gate flags by chance: the recording may differ from the "
                    "simulations, and its posteriors may not be trusted.",
                    values={"flagged": g["n_flagged"], "n": g["n"]})
+        line = _local_lacks(project, cfg)
+        if line is not None:
+            advise(NAME_NO_LOCAL, line, "It compares the model with simulations held out from its "
+                   "training: Network diagnostics loads or computes them, and its Expected "
+                   "coverage gives their credibility levels. The other steps do not need them.")
         return out
     try:
         _group_calls(b, cfg)
