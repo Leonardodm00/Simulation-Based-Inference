@@ -15439,6 +15439,18 @@ For block 105 (the independent check): notation across layouts (the Embeddings f
 
 ---
 
+### Block 96e: as built (redone after the machine's replacement of 2026-12-23, D-324; merged at baa8837), and the gate on the rebuilt machine
+
+Six commits on `wip/block-96e` (3feef10), by block 96's implementer: `kit.data.host.running` = {step, action, subject, own} or null (`own: false`: a run this page did not start, also its own before a reload; `own: true`: an action of this page that fills a step; a run started with Run is not in it: the kit tells that one); a parameter row that no layout declares is a STATE (`host.unlisted`, read-only on the Configuration page, one `console.info` per layout and project), not an error, while a key that only the layout has is still an error; `c.model` in the adapters' `c`; the export's panel list `__app.shell.panels()` asks no layout for its `extra` (`createStillHost({bare: true})`), leaves out a layout of recordings in a project without any, and takes `{layouts}` and `{stepless: true}`; `drawFigures` draws panels WITHOUT a step ("Training and validation", "Search trials"); `page_drive.mjs` `unexpected(list, expected)` (a driver names each refusal it provokes; Chrome writes "Failed to load resource" as a console error for every answer from 400 on, which a page cannot prevent); the kithost suite: T96a copies every layout's source folder, T96j has a bank and compares Compliance with the engine's answer, the proof adapter takes the published view request and `filter_order`. By the orchestrator's order: one line of `test_t98c_contract`; after the merge, one line of `web/tests/dynamics_check.mjs` (its timing section restored half of the page's data: a race that showed on the new machine).
+
+WHY the four pages' browser tests failed together (this corrects GATE-P2 above): `__app.shell.panels()` opened EVERY layout's page off screen and asked for its data; a layout whose `extra` the engine refuses (Network diagnostics without a model) or that has no recording ended another page's test. The shell itself asks for a page only when the user goes there.
+
+Gate, rerun by the orchestrator on the merged tree on the REBUILT machine (one suite at a time, low priority): kithost 6 of 6; page_dynamics 7 of 7; page_processing 7 of 7; page_embeddings 7 of 7; web 3 of 3; dyn_engine 10 of 10; toolconfig 11 of 11; processing 12 of 12. NOT PASSING on the rebuilt machine: page_diagnostics 4 of 5, server_project 13 of 14, diagnostics 11 of 12, embeddings 8 of 9: in each, the one check that needs the REAL model bundle of the tests. That bundle is made by running the cluster pipeline end to end with a fake scheduler; the old machine held a cached copy made weeks ago, the new machine builds it again with today's code and the pipeline stops at "stage best_fit_alt_S-A2-R0 refused: npe_tune_joint.py finalists exited 1: no completed trials of arm A2 to rank". Whether the fault is in the tests' builder, in the pipeline as merged on 2026-12-22 (b4584cf), or in a package version of the new machine is being found (an implementer of its own); until then these four checks do not count as passed, and nothing that rests on the real bundle is claimed.
+
+Stopped at the server (not this block's): exporting a panel without a step needs `exporting.py` to accept a null `step` (`_check_panels`, `_Found._steps`, `_Tree._one`, `_Tree.figures`, the manifest: what the picture was made from, e.g. the model file's sha256).
+
+---
+
 ## 6. Pipeline entry points
 
 | Command | Purpose | Minimal configuration for testing | Expected runtime |
