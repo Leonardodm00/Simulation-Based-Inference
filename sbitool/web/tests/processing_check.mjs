@@ -50,6 +50,7 @@ async function run() {
   await ev(function () { __app.shell.host().kit.setParam('hist_bins', 'sturges'); }); await settled(every('done'), 'as it was', SUBJ);
   // ---- a refusal and its fix
   await click(T('params-probe')); await typeIn('#kt-par-n_subsets .kt-num', 9); await until(function () { return __app.shell.host().stored['processing.extraction.n_subsets'] === 9; }, 'nine stored'); await click(T('pop-close')); await click(T('run-open')); await until(function (s) { const e = document.querySelector(s); return e && /cannot be formed/.test(e.textContent); }, 'the problem', 15000, T('problems'));
+  await d.openProblems();
   S.fixed = { text: await text(T('problems')), disabled: await ev(function (s) { return document.querySelector(s).disabled; }, T('run-go')) }; await shot('problem');
   await ev(function () { const b = Array.from(document.querySelectorAll('button')).filter(function (q) { return q.textContent.trim() === 'Use 2 subregions'; })[0]; b.click(); });
   await until(function () { return __app.shell.host().stored['processing.extraction.n_subsets'] === 2; }, 'the fix stored'); await settled(every('done'), 'the fix taken', SUBJ);

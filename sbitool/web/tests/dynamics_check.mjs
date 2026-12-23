@@ -35,7 +35,7 @@ async function run() {
   await click(T('preset-playback')); await sleep(300); S.bare.names.activity = await ev(icon, 'activity'); S.bare.names.play = await ev(icon, 'play'); await shot('bare_playback'); await click(T('preset-overview'));
   // Run is disabled, and says why
   S.bare.run = await ev(function (s) { const b = document.querySelector(s), h = __app.shell.host(); return { disabled: b.disabled, title: b.title, problems: h.L.problems(h.kit.state()).map(function (q) { return [q.severity, q.name, q.line]; }) }; }, T('run-go'));
-  await click(T('run-open')); await sleep(200); S.bare.told = await text(T('problems')); await shot('bare_run'); await click(T('run-close'));
+  await click(T('run-open')); await sleep(200); await d.openProblems(); S.bare.told = await text(T('problems')); await shot('bare_run'); await click(T('run-close'));
   // ---- Processing, by its engine; the page is opened again (P99-2)
   await ev(async function (c) { const a = __app.shell.api; for (const s of c.processing) for (const u of [c.subject, c.other]) { const j = await a.follow(await a.start('processing', 'run', { subject: u, step: s })); if (j.state !== 'done') throw new Error(s + ': ' + JSON.stringify(j.error)); } }, cfg);
   await page.reload({ waitUntil: 'load' }); await ready(); await settled({ rates: 'not_run', pca: 'not_run' }, 'the states', SUBJ);

@@ -81,6 +81,19 @@ export async function launch(cfg, obs) {
     }
   };
   d.text = function (sel) { return d.ev(function (s) { const e = document.querySelector(s); return e ? e.textContent.trim() : null; }, sel); };
+  // the kit keeps a Problem's details closed until its row is pressed, and one row open at a time (kit bd7ee79, README
+  // (15) 1). A test that reads a Problem's explanation or takes one of its fixes opens the row first: `match` (a text of
+  // the row's heading) opens that row and leaves it open; without it each row is opened in turn. Returns the list's text
+  // after each opening, joined by a line break.
+  d.openProblems = async function (match) {
+    const ROWS = '[data-tour="problems"] .kt-prh', n = await d.ev(function (s) { return document.querySelectorAll(s).length; }, ROWS), out = [];
+    for (let i = 0; i < n; i++) {
+      const did = await d.ev(function (s, i, m) { const b = document.querySelectorAll(s)[i]; if (!b || (m && b.textContent.indexOf(m) < 0)) return false; if (b.getAttribute('aria-expanded') !== 'true') b.click(); return true; }, ROWS, i, match || '');
+      if (!did) continue;
+      await sleep(200); out.push(await d.text('[data-tour="problems"]'));
+    }
+    return out.join('\n');
+  };
   d.click = async function (sel) { await page.waitForSelector(sel, { visible: true, timeout: VISIBLE_MS }); await page.$eval(sel, function (e) { e.click(); }); };
   d.typeIn = async function (sel, v) {
     await page.waitForSelector(sel, { visible: true, timeout: VISIBLE_MS });

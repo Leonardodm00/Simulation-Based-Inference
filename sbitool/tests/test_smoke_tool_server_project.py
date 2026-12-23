@@ -35,6 +35,8 @@ Checks
                            a page that reloads; an export (block 94) with an uploaded figure
     test_t93n_jobs         block 91's module on the Processing suite's recording: the cluster, a job
                            folder, its plan and cost, its tasks run in a copy elsewhere, loaded
+    test_t93o_context_without_sample   a model file whose manifest lacks its sampling entries: the
+                           context `bundle_sample` is None, the server raises nothing
 
 Run
     PYTHONDONTWRITEBYTECODE=1 SBIX_CLONE=/path/to/Sbi-extractor flock /tmp/heavy.lock \\
@@ -1442,6 +1444,25 @@ def test_t93n_jobs():
     _equal_record(c, got, R.read(prj, "processing", subj, "det"), "processing", subj, "det")
     print("[T93n] the cluster saved, a job written, its text and plan; run task by task in a copy "
           "elsewhere and loaded: 3 records done; 8 folders and 7 files refused")
+
+
+def test_t93o_context_without_sample():
+    """T93o. The context `bundle_sample` of the configuration ({"n_post", "seed", "M"} of the
+    model file's manifest) cannot be had from a model file whose manifest does not hold them:
+    it is None, as for a project without a model, and the server raises nothing (found
+    2026-12-23: the Posteriors page asked it of a stand-in model and the server answered 500)."""
+    from sbitool import bundle, server_project as SP
+    eng = SP.ConfigEngine.__new__(SP.ConfigEngine)
+    eng._project = types.SimpleNamespace(
+        describe=lambda list_sources=False: {"model": {"found": True, "path": "model.sbi"}})
+    cases = (({"M": 2, "sample": {"batch_rows": 7}}, None),
+             ({"M": 2}, None),
+             ({"sample": {"n_post": 40, "seed": 7}}, None),
+             ({"M": 2, "sample": {"n_post": 40, "seed": 7}}, {"n_post": 40, "seed": 7, "M": 2}))
+    for man, want in cases:
+        with mock.patch.object(bundle, "read", lambda path, man=man: types.SimpleNamespace(manifest=man)):
+            got = eng._context("bundle_sample", None, None)
+        assert got == want, (man, got)
 
 
 CHECKS = [(k, v) for k, v in list(globals().items()) if k.startswith("test_t93")]

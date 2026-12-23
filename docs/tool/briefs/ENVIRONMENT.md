@@ -49,7 +49,14 @@
    - `(cd embeddings && python3 emb_data.py $B/emb; python3 gen_emb.py $B/emb)`;
    - `(cd shared/kit/demo && python3 demo_data.py $B/kit/data; python3 gen_demo.py $B/kit)`.
    The front page (`viewer/gen3.py <dir>`) and the builder (`BUILDER_OUT=<dir> python3 builder/gen_builder.py`, which needs its tours
-   and space files) are regenerated when the canvas is updated [not rebuilt yet].
+   and space files) are regenerated when the canvas is updated [run 2026-12-23 on kit bd7ee79]:
+   - the pipeline's code, read by both checks: `git -C /home/claude/simulation-based-inference worktree add --detach /home/claude/wt-pipeline origin/sci/pipeline`;
+   - front page: `(cd viewer && python3 gen3.py $B/main)`, check `MAIN_DIR=$B/main node viewer/main_check.js`;
+   - builder: `export BUILDER_OUT=$B/builder PIPELINE=/home/claude/wt-pipeline THREE_BUNDLE=/home/claude/work/builder/bundle/three-bundle.js`, then in `builder/`:
+     `python3 tours_src.py; python3 gen_builder.py; python3 -I space_check.py /home/claude/wt-pipeline; node frame_check.js`;
+   - the Three.js bundle of the canvas is an uploaded asset and is not in the repository. For the node checks a stand-in is built from the
+     registry: `mkdir -p /home/claude/work/builder/bundle && cd /home/claude/work/builder/bundle && npm init -y && npm i three@0.187.0`, then
+     copy `docs/tool/briefs/three_bundle_standin.js` there as `three-bundle.js`. It serves the checks' logic only; nothing is rendered with it.
 6. The machine: 2 cores, 7 GB. Anything above about 20 s: `flock /tmp/heavy.lock <command>`, one command per lock (not a script of many
    renders: it starves the others), long limits, never a short `timeout` around the lock. A check that is not a pixel-exact render may run
    outside the lock at low priority (`nice -n 10`, `OMP_NUM_THREADS=1`) when the queue is long.
@@ -57,3 +64,5 @@
    clone of `main`, after `git pull --rebase`; commit and push at once.
 8. The canvas: artifact slug 2d1ea56e-06ab-47ff-b36e-572192d1419f; files `project/<Name>.dc.html`; update with a patch over the LIVE
    version after reading it; last version written by the orchestrator: 1797997021-0412 (seven frames on kit ef074ea, 2026-12-23).
+
+Packages found missing later (2026-12-23): `pytorch-metric-learning==2.9.0` (below 3), installed by block 100's implementer on the rebuilt machine [reported; which import needs it was not checked by the orchestrator].

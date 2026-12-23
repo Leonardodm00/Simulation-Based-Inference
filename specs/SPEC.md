@@ -15496,6 +15496,8 @@ Notation. D: number of parameters. For simulation n = 1..N: theta*_n in R^D the 
 
 ### Block 101, part 2: as reported (branch `wip/block-101b` at 755aca3, 2026-12-23), HELD for the kit's third commit; two findings on the method put to the user
 
+[2026-12-23, later the same day: merged at ea3a697; see 'The kit's third commit of wave P: as built ... and the gate of both'. The two findings below are still held for the user.]
+
 Changelog: 2026-12-23, written on the implementer's report; not merged. Replaced by an 'as built' section at the merge.
 
 **State** `[reported by the implementer; the file set checked by the orchestrator, nothing rerun yet]`: the Posteriors page (adapter `pages/src/posteriors/adapt.js`, tours, built `pages/posteriors.dc.html`), tests T101a to T101h. `test_smoke_tool_page_posteriors` 7 of 8: T101b (the frame regenerated and its check run) fails 13555 of 13557 on the kit's `pb.open` fault, which the kit's third commit repairs; the merge waits for that commit and for the check to be ALL PASS on it. Suites reported: posteriors 12 of 12, poststruct 17 of 17, nodes 5 of 5, conditionals 7 of 7, server_project 14 of 14, kithost 6 of 6, web 3 of 3, toolconfig 11 of 11 once the build folder holds this branch's Diagnostics and Posteriors frames; `build_pages.py --check` as built. Files outside block 101's set: `sbitool/posteriors.py` (`problems` only: what the local calibration lacks) and its test, by the orchestrator's order. In T101g the node's steps run on the suite's stand-in density; the recording's steps on the real test networks.
@@ -15509,6 +15511,45 @@ Changelog: 2026-12-23, written on the implementer's report; not merged. Replaced
 **Held for the user** (directive 7: the logic of the planned method is in question; nothing is changed before his answer): the point at which a node's conditionals are taken (today the best candidate; alternatives: a draw of the node's posterior, and the correlation matrix averaged over many such draws as in the paper, which is also what the user asked on 2026-12-21); the range of the grid for a node (today the prior range; alternative: the range of the node's own draws with a margin). The orchestrator settles by itself, after the merge: `grid_needed` never prints a number above the maximum (it says that the maximum does not suffice).
 
 **Also reported, beyond the block:** `expected_cost` depends on the machine's load when it is timed (3479 s estimated against 733 s taken for one node on a busy machine); the engine's line 'Processing differs from the model' prints raw floats ('0.30000000000000004'). Both queued as small follow-ups.
+
+### The kit's third commit of wave P: as built (kit id bd7ee79; merged 2026-12-23 at c59d7e4, never rebased), block 101, part 2: as built (merged at ea3a697), and the gate of both
+
+Changelog: 2026-12-23, written at the gate. Replaces the section 'Block 101, part 2: as reported ... HELD', which stays above as the record of the findings.
+
+**The kit commit** `[reported by the kit's editor; the merged tree regenerated and rechecked by the orchestrator]`: the frames read `KIT_COMMIT = "bd7ee79"`. The 8 items of 'what it must hold' are in the kit:
+
+| # | item | where | covered by |
+|---|---|---|---|
+| 1 | a Problem's details are CLOSED until its row is pressed (`pb.open` is a boolean; `pb.exp` carries the aria text) | `kit_core.js`, `kit_markup.html` | `kit_check.pageFaults` (15) 1 |
+| 2 | a failed step in the Run panel; 'Load results' | `kit_core.js` (`rpSteps`, `_loadRun`, `_hostRun`), `kit.css` | pageFaults (15) 2; demo state `failed` |
+| 3 | an option that is off, with its reason | `kit_core.js` (`_optDis`, `_optWhy`), `kit_build.py` | pageFaults (15) 3; demo state `option_off` |
+| 4 | `Dr.ecdf` keeps its last 32 sorted series | `kit_draw.js` | pageFaults (15) 4 |
+| 5 | the 1D strip | `kit_view.js` | pageFaults (15) 5 |
+| 6 | H6 with `pending: none` | `kit_check.js` | demo check, `host()` |
+| 7 | three audit rules corrected (among them: text under its own scroller's sticky header; a plate over a canvas word), the reason beside each in the renderer's README, each with a twin case that must still be reported | `prototype/render/audit.js` | `demo/audit_rules.js` 7 of 7 |
+| 8 | short names up to 24 characters, never wrapped | `kit_check.js`, README (15) 8 | warning U1 |
+
+`kit_check.pageFaults(F)` is new and, like `host` and `pageNeeds`, is NOT part of `all`: a frame's check calls the three itself and awaits them.
+
+**Consequence of item 1 for the pages' browser tests** `[orchestrator, at the gate]`: the tests T98g, T99g and T100g read a Problem's explanation, or took one of its fixes, from a list whose details were open only because of the fault. On the new kit they failed (6 of 7, 6 of 7, 4 of 5). The shared driver `web/tests/page_drive.mjs` gains `d.openProblems(match)`: the kit keeps ONE row open at a time (`probOpen` is one id), so the helper opens the row whose heading holds `match`, or each row in turn, and returns the list's text after each opening; the three tests call it before reading. No page code changed.
+
+**A defect of the server found at the gate** `[orchestrator]`: T102g failed (6 of 7) with HTTP 500 from `config/params`. Cause: with the Posteriors page present, a page test that opens every layout asks the configuration's context `bundle_sample` of the Embeddings suite's stand-in model, whose manifest has no `sample.n_post`; `ConfigEngine._context` raised `KeyError`. Corrected in `sbitool/server_project.py`: a manifest without `sample.n_post`, `sample.seed` or `M` gives the context None ('cannot be had', as the method's docstring says). Test T93o. A bundle written by the pipeline always holds the three (`test_smoke_tool_bundle`).
+
+**Block 101, part 2** `[reported by the implementer; rerun by the orchestrator on the merged tree]`: the Posteriors frame follows its engine (commit B: the node named by the engine's own description, eleven steps, the Pairs' small cells with their two axes the right way round, the unit of the candidates) and the Posteriors PAGE: `pages/src/posteriors/adapt.js`, its tours, `pages/posteriors.dc.html`, `web/tests/posteriors_{adapt.test,check}.mjs`, `tests/test_smoke_tool_page_posteriors.py` with T101a to T101h (T101h: every level's node, a user's level, refused choices). `posteriors.problems` tells what the local calibration lacks. In T101g the node's steps run on the suite's stand-in density; the recording's steps on the real test networks. T101g compares the page with the SAME project's records (matched by digest), not with a second run of the engine: two runs differed by about 6e-8 in one entry of the best vector `[reported; the cause was not tested; D-325's thread count is the implementer's guess]`.
+
+**Gate on the merged tree** `[verified by running it, 2026-12-23, sci/tool at ea3a697 plus the gate's corrections, rebuilt machine, kit bd7ee79, the tests' real bundle]`
+
+| what | result |
+|---|---|
+| frame checks | Processing 2437 of 2437; Neuronal dynamics 3581 of 3581; Posteriors 13557 of 13557; Network diagnostics 11125 of 11125; Embeddings 13457 of 13457; front page 868418 of 868418; builder 4285 of 4285 (with the stand-in Three.js bundle of ENVIRONMENT.md) |
+| page suites | Processing 7 of 7; Neuronal dynamics 7 of 7; Network diagnostics 5 of 5; Embeddings 7 of 7; Posteriors 8 of 8 (after the two corrections below) |
+| other suites | kithost 6 of 6; toolconfig 11 of 11; web 3 of 3; server_project 15 of 15 (with T93o); posteriors 12 of 12; poststruct 17 of 17; nodes 5 of 5; conditionals 7 of 7; diagnostics 13 of 13; embeddings 9 of 9; processing 12 of 12; dyn_engine 10 of 10 |
+| built pages | all five rebuilt on the new kit and committed; `build_pages.py --check`: as built |
+| screens looked at | the kit demo's failed step and option that is off; the Posteriors page's conditionals |
+
+Not rerun by the orchestrator: the kit editor's pixel comparison with ef074ea (1249 states, every difference attributed to items 1 and 5 or to a moving clock; no high or medium audit finding) and the Posteriors implementer's 24 looks. Not rendered by anyone: Standard and Author layers on the new kit, the front page and the builder on the new kit.
+
+**Open after this gate (small, queued):** (1) only `diag_check.js` calls `kit_check.host`, and without awaiting it, so most of the host check does not count in its total; every frame's check is to call `host`, `pageNeeds` and `pageFaults` and await them (the kit README (15) says how; Network diagnostics needs its `heldout` step removed in `F.compile` too). (2) `diagnostics/render/sc_tours1440.json` is out of date (steps `read-4` to `read-7`). (3) `conditionals.grid_needed` never prints a number above the maximum. (4) `expected_cost` depends on the machine's load when it is timed. (5) the line 'Processing differs from the model' prints raw floats. (6) the Problems chip of the Run panel wraps onto two lines when it names both kinds ('Problems 9 - 1 cannot be written, 8 advice').
 
 ## 6. Pipeline entry points
 

@@ -351,7 +351,12 @@ class ConfigEngine(_Adapter):
             man = bundle.read(m["path"]).manifest
         except (bundle.BundleError, OSError):
             return None
-        return {"n_post": man["sample"]["n_post"], "seed": man["sample"]["seed"], "M": man["M"]}
+        smp = man.get("sample") or {}
+        if "n_post" not in smp or "seed" not in smp or "M" not in man:
+            # a model file whose manifest does not say how its evaluation was sampled: the context
+            # "cannot be had", as the docstring says, instead of an error of the server
+            return None
+        return {"n_post": smp["n_post"], "seed": smp["seed"], "M": man["M"]}
 
     def _contexts(self, section, subject, node):
         """{name: value} of the contexts the section's rows name."""

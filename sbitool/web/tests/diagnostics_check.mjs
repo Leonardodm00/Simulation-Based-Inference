@@ -74,7 +74,7 @@ async function first() {
   // the split the evaluation cannot serve
   await d.ev(function () { return __app.shell.host().kit.setParam('split', 'calibration'); });
   await d.until(function () { const h = __app.shell.host(); return h.L.problems(h.kit.state()).some(function (p) { return p.severity === 'refuse'; }); }, 'the refusal'); await sleep(300);
-  S.split = await now(); await d.click(T('run-open')); await d.until(function (s) { return !!document.querySelector(s); }, 'the problems', 8000, T('problems')); S.splitText = await d.text(T('problems')); await d.shot('split');
+  S.split = await now(); await d.click(T('run-open')); await d.until(function (s) { return !!document.querySelector(s); }, 'the problems', 8000, T('problems')); S.splitText = await d.openProblems(); await d.shot('split');
   await d.ev(function () { return __app.shell.host().kit.setParam('split', 'test'); });
   await d.until(function () { const h = __app.shell.host(); return !h.L.problems(h.kit.state()).some(function (p) { return p.severity === 'refuse'; }); }, 'the refusal gone');
   await d.click(T('run-close'));
