@@ -15399,6 +15399,19 @@ Not run: a real bundle, a real-size recording through the engine, raw voltage on
 
 ---
 
+### Block 99, follow-up: as built (merged 2026-12-23 at 922bd63; with one edit of the orchestrator after it)
+
+Commit 14ce7c0: `frames/dynamics/{dyn_layout.js, dyn_check.js, README.md}`, `sbitool/dyn_engine.py` and its suite (by the orchestrator's order), the built page, `test_smoke_tool_page_dynamics.py`, `dynamics_check.mjs`.
+- A refused PCA is a FAILED step. The kit: a step whose `run` rejects with {name, line, what} is Failed (README (11)); a `compute` cannot end so; the frame's PCA therefore offers a `run` only when the engine would refuse it, and every other run is simulated as before. State `pca-refused`: rates done, PCA failed, "1 of 2", the four panels with the failed mark and their reason. The page shows the same when the engine refuses at the run (T99g: two electrodes, one silent; the failed step, "1 of 2", the reason in the four panels, "Failed: Too few electrodes: 1 electrode with activity" in the status popover; then a valid run).
+- `dyn_engine.problems` tells first of all "Processing has not been run for this recording" (refuse, no key; line "not run: " and the missing ones of Detection, Subregions and windows, Bursts: `rates` needs all three). [orchestrator, after the merge] It also tells a STALE Processing step, "Processing is out of date for this recording" (refuse, no key; line "out of date: " with each stale step and its first reason), because `run` refuses a stale need as it refuses a missing one and Run must not look ready (T87g extended).
+- The raster's picture is kept on its own canvas and copied to the panel pixel for pixel, with the cursor over it; redrawn when spikes, places, windows, the rates' digest, the chosen electrodes, the span, the selection, the size, the scale, the palette or the fonts change. Activity [implementer's run, the same synthetic arrays as before]: 678 ms the first draw, 3 ms a redraw; moving the span still costs a full draw; Playback itself about 90 ms per draw at 15000 bins.
+Proof [implementer's run; `render_exact.js`, kit ef074ea, all 9 scenario files]: 437 states, 436 with 0 differing pixels and equal texts; the one that differs is `pca-refused`; the audit equal in all. Rerun by the orchestrator on the merged tree with its own edit (at low priority outside the machine lock, which a long render script of another block held): the frame's check ALL PASS 3581 of 3581; dyn_engine 10 of 10; page_dynamics 7 of 7; kithost 6 of 6; toolconfig 11 of 11; web 3 of 3; server_project 14 of 14. Looked at: `pca-refused` after the change.
+
+Needs from the KIT found by this block, for the kit's next commit (collected with the other page blocks' needs before it is made): the Run panel does not show a FAILED local step (its line for the step still reads "Stale: run again to update"; the reason is in the stepper's failed dot, the panels and their status popover); on the HPC route "Load results" of a refused step brings neither a result nor a failure.
+Read by the implementer in the other engines: `embeddings` and `diagnostics` have no such gap in `problems`; `posteriors.problems` does not say when `local` lacks Network diagnostics' "Expected coverage" (for block 101).
+
+---
+
 ## 6. Pipeline entry points
 
 | Command | Purpose | Minimal configuration for testing | Expected runtime |

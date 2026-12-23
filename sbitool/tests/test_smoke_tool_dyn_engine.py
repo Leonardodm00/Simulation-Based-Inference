@@ -545,6 +545,17 @@ def test_t87g_problems():
     assert told(rates__smoothing_s=0.02, pca__n_components=2) == []   # equal: no advice
     assert told(nope=1)[0][1] == "Configuration"
     assert _snapshot(prj.folder) == before
+    # a stale step of Processing: told before the run, as the run refuses it
+    T.set_value(prj, "processing.extraction.mfr_threshold_hz", 0.2)
+    old = [(q["severity"], q["name"], q["line"], q["key"]) for q in DE.problems(prj, SUBJ)]
+    assert old[0][:2] == ("refuse", "Processing is out of date for this recording") \
+        and old[0][3] is None, old
+    # the step whose value changed, with its reason, and the step that rests on it
+    assert old[0][2].startswith("out of date: Subregions and windows (processing.extraction."
+                                "mfr_threshold_hz: ran with 0.1, now 0.2); Bursts ("), old
+    _raised(S.StepRefused, lambda: DE.run(prj, SUBJ, "rates"), "Smoothed rates")
+    T.reset(prj, "processing.extraction.mfr_threshold_hz")
+    assert told(pca__n_components=2) == []
     # the same dictionaries as the run's refusals (two of the three: block 83 makes them)
     for par in ({"dynamics.electrodes": [4]}, {"dynamics.span.start_s": 19.5,
                                                "dynamics.pca.n_components": 2}):

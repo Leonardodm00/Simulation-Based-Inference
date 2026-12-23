@@ -46,6 +46,7 @@ MS_PER_S = 1000.0
 NAME_TOO_LARGE = "The rates are too large"
 NAME_NARROW = "Smoothing narrower than a bin"
 NAME_NO_PROCESSING = "Processing has not been run for this recording"
+NAME_OLD_PROCESSING = "Processing is out of date for this recording"
 
 STEPS = (
     stepping.Step("rates", "Smoothed rates",
@@ -220,8 +221,9 @@ def problems(project, subject, params=None):
     needs and that have not run), "Too few electrodes", "Span too short", "More components than
     electrodes" (severity "refuse") and "Smoothing narrower than a bin" ("advise"). The checks
     of the values that need a Processing step that is not done (T_rec and the ids: Detection;
-    A: Subregions and windows) are not made. A STALE Processing step is not told here: the
-    run's refusal names it."""
+    A: Subregions and windows) are not made. A STALE Processing step is told after the missing
+    ones, as "Processing is out of date for this recording" with the reason of each
+    (orchestrator, 2026-12-23: the run refuses it, so Run must not look ready)."""
     try:
         cfg = stepping.config(project, params)
         st = stepping.states(_processing().LAYOUT, project, subject, cfg)
@@ -237,6 +239,13 @@ def problems(project, subject, params=None):
                            "electrodes are active comes from Subregions and windows, and the "
                            "recording's bursts from each electrode's Bursts. Run them in "
                            "Processing first."))
+    old = ["%s (%s)" % (name, st[s]["reasons"][0]) for (_l, s), (_p, name) in NEED_NAMES.items()
+           if st[s]["state"] == "stale"]
+    if old:
+        # `run` refuses a stale need as it refuses a missing one (stepping.check): told before
+        out.append(problem(NAME_OLD_PROCESSING, "out of date: " + "; ".join(old),
+                           "A value these steps ran with has changed since, so their records "
+                           "no longer belong to the configuration. Run them again in Processing."))
 
     def told(fn, *args):
         try:
