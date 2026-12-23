@@ -15412,6 +15412,33 @@ Read by the implementer in the other engines: `embeddings` and `diagnostics` hav
 
 ---
 
+### Wave P, part 2: blocks 98, 100 and 102 as built (the frames' commits B and the three PAGES; merged 2026-12-23), and the orchestrator's rulings at their gates (D-323)
+
+Merged: block 100b at 6aa8052 (abf60ca frame; e57de13, fcb673b page), block 98b (5aa2fcb frame; aed83a2 page; e0325dc) and block 102b (430af0e frame; 450de8e page) at 286d8ac. Each page: `sbitool/web/pages/src/<L>/{adapt.js, tours.json}`, the built `sbitool/web/pages/<L>.dc.html`, `web/tests/<L>_{adapt.test, check}.mjs`, `tests/test_smoke_tool_page_<L>.py`. The implementers' reports list every visible change of each commit B with the states that differ; the lists are in the frames' READMEs and commit messages. The orchestrator's rerun on the merged tree is recorded at the end of this section when it has ended (GATE-P2).
+
+BUILT ON A DEFAULT of a question of the user (he may change each):
+- 100, U4: a first step "Held-out simulations" (group Data) that Run never chooses, the other eleven needing it, AND a card "Held-out simulations" with the two buttons, the bank's list and the windows per network (a card because the list and the choice need one and it stays visible with the Run panel closed).
+- 100, U6: "Calibration split" is NOT greyed (the kit's parameter choices have no disabled option): its label reads "Calibration split (no stored draws)", choosing it is refused with the engine's line and the fix "Use the test split". Greying waits for the kit.
+- 102, U13 to U16: no "support failure"; the verdict from the recording as one group with "weak evidence" on a pass; the share of flagged windows beside the share a calibrated check would flag; the second form of the test as one Expert paragraph; the map opens with this recording alone and "Another recording" is a list, for PCA and Contrast only; the path is one line per subregion (S1 at rest, or "All"); the witness and the null map on their own plane in 1D and 2D.
+- 98: U1 and U2 are NOT built (the comparison with another recording is disabled on the page; the two Expert controls are not in the frame).
+- 99, U3: recorded in 'Block 99, part 2'.
+
+Rulings at the gates:
+- TARP (block 100; D-323): the panel's result sentence names no direction; the reading lines give the two crossing patterns of the TARP paper (too narrow: above the diagonal at low credibility and below at high; too broad: the reverse; any other departure: a shift whose shape depends on the reference points), "as in the paper's Gaussian example", with the paper cited. The frame's sentence "too narrow or shifted / too broad" by the side of the largest gap is removed from this panel only; Expected coverage and Local calibration keep their reading.
+- A step the DATA can never satisfy is UNAVAILABLE with the engine's reason (K-c) and the run goes on: Information with too few networks, as Replicates without pairs already. The minimum is the engine's (no copy of the number on the page).
+- The held-out set has no cluster job from this page: the pipeline's evaluation is the cluster's route ("Load the evaluation"); "Compute from simulations" runs on this computer.
+- A layout can SEE a run it did not start (the host gives it; block 96e), so that "It is being filled now." also holds after a reload.
+- Panels without a step (Training and validation, Search trials) can be exported (figures; block 96e).
+- Processing: the rasters and the pooled traces are cached pictures as in block 99 (no mark dropped, no pixel changed). The live voltage view follows the configuration as it is now and its panel is marked stale; the spikes stay Detection's.
+- Embeddings: the other recording's flags and verdict come from its last `test` record, and the page says when that record is stale.
+- The kithost suite after block 98's merge (block 96e): T96a copies `src/processing` into its moved folder; T96j's project gets a bank so that Compliance has a picture; the proof adapter stays, for the host's mechanics, and takes the published view request (`c.data.request.view(c.S, c.size('raster'))`) and the record's `filter_order`.
+
+Needs from the KIT collected for its next commit (made once, after block 101 reports): the Run panel shows a failed local step, and "Load results" of a refused step brings its failure; a parameter's option can be disabled with a reason; `Dr.ecdf` does not copy and sort every series at each draw (280 ms for the log-probability at real size); in 1D a field's strip has no colour beyond the field's ends (today the lowest colour, which reads as dense); `kit_check` H6 skips a panel whose `pending` gives `none`; the "Computing" chip and an open popover must not count as text over a tick label or a legend (kit placement or the audit's rule: to be settled with the kit's editor).
+
+For block 105 (the independent check): notation across layouts (the Embeddings frame writes sigma, alpha in words in its formal texts while Network diagnostics uses the Greek letters: one convention for the tool); real sizes (the harmonic fill of the interpolated map solves a dense system; 1536 ms for the voltage of 1000 electrodes as a map).
+
+---
+
 ## 6. Pipeline entry points
 
 | Command | Purpose | Minimal configuration for testing | Expected runtime |
