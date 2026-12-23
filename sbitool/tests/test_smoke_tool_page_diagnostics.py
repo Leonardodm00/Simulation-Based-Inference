@@ -338,6 +338,7 @@ def test_t100d_values():
     by_ref, inline = _adapted(prj, 1000), _adapted(prj, say=False)
     for got in (by_ref, inline):
         _same(got["values"], want)
+    assert inline["asks"] == [None, {}], "the training is asked for only when there is a model: %r" % inline["asks"]
     assert by_ref["refs"] > inline["refs"], (by_ref["refs"], inline["refs"])
     # the bands are the engine's: S + 1 = 101 ranks in 10 bins, one bin more probable than the others
     assert len(set(want["sbc"]["binProb"])) == 2, want["sbc"]["binProb"]
@@ -486,6 +487,8 @@ def test_t100g_browser():
         q = s[k]
         assert q["cancel"] and q["run"] and [x[0] for x in q["stepper"]] == ["heldout"] and \
             "kt-st-running" in q["stepper"][0][1] and "kt-stoff" not in q["stepper"][0][1], (k, q)
+    assert all("It is being filled now." in s[k] for k in ("fillingPanel", "reloadedPanel")), (s["fillingPanel"], s["reloadedPanel"])
+    assert "It is being filled" not in s["emptyPanel"] and s["reloaded"]["load"] is True, (s["emptyPanel"], s["reloaded"])
     assert s["filling"]["load"] is True and not s["cancelled"]["cancel"] and s["cancelled"]["run"] \
         and "heldout" not in s["cancelled"]["results"], s["cancelled"]
     q = s["filled"]

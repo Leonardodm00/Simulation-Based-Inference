@@ -63,7 +63,7 @@ var kitAdapt = (function () {
 
   return { engine: 'diagnostics', layout: 'diagnostics',
     subject: function () { return { subject: null, node: null }; },
-    extra: [['diagnostics', 'training', {}]],
+    extra: [['diagnostics', 'training', function (c) { return c.model ? {} : null; }]],       // null: without a model it is not asked
     data: function (project, extra, c) { var m = c.model, t = extra[0];
       return { model: m ? modelOf(m.manifest) : null, embeddingDim: m ? m.manifest.d_z : null, training: trainingOf(t), search: searchOf(t), card: m ? cardOf(m, project) : null,
         simulations: project.sources.simulations.map(function (s) { return { v: s.label, label: s.label }; }) }; },

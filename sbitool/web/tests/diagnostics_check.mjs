@@ -52,7 +52,7 @@ async function first() {
   await load(); await inside(2);
   await d.page.reload({ waitUntil: 'load' }); await d.ready();                       // the load goes on; the new page takes it up
   await d.until(function (s) { return !!document.querySelector(s); }, 'the load shown again', 8000, T('run-cancel'));
-  S.reloaded = await now(); go(2);
+  S.reloaded = await now(); await d.click(T('run-open')); await sleep(300); S.reloadedPanel = await d.text(T('step-heldout')); await d.shot('reloaded_panel'); await d.click(T('run-close')); go(2);
   await d.settled({ heldout: 'done' }, 'the held-out set'); await arrived(['heldout']); await d.quiet();
   S.filled = await now(); await d.shot('filled');
   // every step
