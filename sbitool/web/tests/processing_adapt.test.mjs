@@ -1,0 +1,138 @@
+/* processing_adapt.test.mjs -- the Processing page's adapter on a real server's records and answers, without a browser
+ * (specs/SPEC.md block 98, T98c to T98f). Started by test_smoke_tool_page_processing.py, which writes the project and
+ * compares the values.
+ *
+ * Run: node processing_adapt.test.mjs CONFIG.json    CONFIG {mode, port, token, page, kitCheck, subject, views, problems, out}
+ *   mode "values"    opens the page's host on the server, reads every saved record through it and writes to `out` the values
+ *                    that the layout is given (typed arrays as hex), the rows, the steps, the host's errors; then, for each
+ *                    of `views` {time, stage, sel}, the voltage that the raster panel asked for and got
+ *   mode "panels"    every panel in the four layers and their view options, as the project stands, and once more with each
+ *                    array of the records away in turn
+ *   mode "problems"  each of `problems` {name, set, fix, back}: set through the page, the engine's problem with the layout's
+ *                    fixes, the fix taken
+ * One PASS or FAIL line per check. Pure ASCII, LF only. */
+
+import assert from 'node:assert/strict';
+import { readFileSync, writeFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
+
+const cfg = JSON.parse(readFileSync(process.argv[2], 'utf8')), K = createRequire(import.meta.url)(cfg.kitCheck);
+globalThis.sessionStorage = { getItem: function () { return cfg.token; }, setItem: function () {} };
+const real = globalThis.fetch;
+globalThis.fetch = function (p, o) { return real('http://127.0.0.1:' + cfg.port + p, o); };
+const api = await import('../api.js'), { createKitHost, newStore } = await import('../host/kit_host.js'), { readRecord } = await import('../host/records.js'), { adapterOf } = await import('../runtime.js');
+
+let failed = 0;
+async function check(name, f) {
+  try { const m = await f(); console.log('PASS processing/' + name + (m ? ': ' + m : '')); }
+  catch (e) { failed++; console.log('FAIL processing/' + name + ': ' + String(e && e.stack || e).split('\n').slice(0, 30).join(' | ')); }
+}
+const sleep = function (ms) { return new Promise(function (r) { setTimeout(r, ms); }); };
+async function until(f, what) { for (let i = 0; i < 1200; i++) { if (f()) return; await sleep(25); } throw new Error('timed out: ' + what); }
+/** v with every typed array as [its class, the hex of its bytes]. */
+function plain(v) {
+  if (ArrayBuffer.isView(v)) return [v.constructor.name, Buffer.from(v.buffer, v.byteOffset, v.byteLength).toString('hex')];
+  if (Array.isArray(v)) return v.map(plain);
+  if (v !== null && typeof v === 'object') { const o = {}; Object.keys(v).forEach(function (k) { o[k] = plain(v[k]); }); return o; }
+  return v;
+}
+
+const adapt = adapterOf(readFileSync(cfg.page, 'utf8')), store = newStore(api);
+store.subj = cfg.subject;
+const host = await createKitHost({ api: api, layout: 'processing', adapt: adapt, store: store, names: { processing: 'Processing' } });
+const F = K.load(cfg.page, { host: host }), c = F.mk({}), KEY = cfg.subject;
+F.render(c);
+await sleep(50);                                                       // the host reads the saved results after the page stands
+const saved = Object.keys(host.states[KEY]).filter(function (s) { return host.states[KEY][s] && host.states[KEY][s].state !== 'not_run'; });
+await until(function () { return saved.every(function (s) { return s in c._results(); }); }, 'the saved results');
+
+const BAD = /NaN|undefined|Infinity/;
+function recorder() {
+  const log = [], t = { kitAxes: [] };
+  const ctx = new Proxy(t, { get: function (o, k) { if (k in o) return o[k]; if (k === 'measureText') return function (s) { return { width: 6 * String(s).length }; }; if (k === 'createLinearGradient') return function () { return { addColorStop: function () {} }; };
+    return function (...a) { log.push(k + '(' + a.join(',') + ')'); }; }, set: function (o, k, v) { o[k] = v; return true; } });
+  return { ctx: ctx, log: log };
+}
+/** The values V in the place of the page's results: the kit reads its `_resLatest` first, which the host's patches set. */
+function put(V) { const W = {}; W[KEY] = V; c._resLatest = W; c.setState({ results: W }); }
+/** What the page shows of a panel: its picture's calls, and either the reason of an empty one or its words. */
+function shown(p) {
+  const r = recorder(), n = (c._cbErr || []).length, drawn = c._paint(r.ctx, p.id, { w: 520, h: 420 }, c._S(p.id)), q = c._pend(p.id), st = c._status(p.id);
+  const info = c._infoParts(p.id)[0], words = JSON.stringify([c._legendOf(p.id), c._hits[p.id], info.tour === 'info-result' ? info.paras : null, st]);
+  assert.equal((c._cbErr || []).length, n, p.id + ': ' + (c._cbErr || [])[n]);
+  const at = BAD.exec(r.log.join() + words);
+  assert.ok(!at, p.id + ': a missing value is drawn: ' + (at && at.input.slice(Math.max(0, at.index - 80), at.index + 40)));
+  return { drawn: drawn && r.log.length > 10, none: q && q.none ? q.reason : null, wait: q && q.wait ? q.reason : null, status: st && st.kind, words: r.log.filter(function (l) { return l.indexOf('fillText(') === 0; }).map(function (l) { return l.slice(9).split(',')[0]; }), hits: (c._hits[p.id] || []).map(function (h) { return h.id; }), all: r.log.join('\n') + words };
+}
+const panels = function () { return c._L().panels; }, D = host.data;
+const quietView = function () { return until(function () { const q = D.host.live.view; host._compare(); return !D.host.live.compliance.waiting && !q.waiting && (q.problem || q.args === null || c._pend('raster') === null || !c._pend('raster').wait); }, 'the voltage'); };
+/** The raster as the page stands: the panel asks, the server answers. */
+async function view(v) {
+  c.kitSetView('raster', 'stage', v.stage); c.kitSelect((v.sel || []).map(function (e) { return 'e' + e; }), 'set'); c.kitSetTime(v.time[0], v.time[1]);
+  const p = c._P('raster'); shown(p); const before = c._pend('raster');
+  host._compare(); await quietView();
+  const s = shown(p);
+  return { waited: before && before.wait, args: D.host.live.view.args, value: plain(D.view), problem: D.host.live.view.problem, none: s.none, wait: s.wait, hits: s.hits, drawn: s.drawn, legend: c._legendOf('raster').map(function (g) { return g.name; }) };
+}
+
+if (cfg.mode === 'values') {
+  const o = { errors: host.errors.slice(), steps: c._L().steps.map(function (s) { return { id: s.id, name: s.name, needs: s.needs }; }), rows: c._L().params.map(function (q) { return { id: q.id, key: q.key, name: q.name }; }), subjects: D.subjects, model: c._L().model };
+  shown(c._P('raster')); host._compare(); await quietView();
+  o.rec = plain(D.rec[KEY]); o.activity = D.activity[KEY] || null; o.meta = D.metaRows[KEY]; o.compliance = D.compliance; o.problems = host.L.problems(c._S()).map(function (q) { return [q.name, q.line, q.severity]; });
+  o.results = plain(c._results()); o.state = {}; o.says = {};
+  panels().forEach(function (p) { const q = shown(p), i = c._infoParts(p.id)[0]; o.state[p.id] = { drawn: q.drawn, none: q.none, wait: q.wait, status: q.status, hits: q.hits, words: q.words }; o.says[p.id] = i.tour === 'info-result' ? JSON.stringify(i.paras) : null; });
+  o.views = []; for (const v of cfg.views || []) o.views.push(await view(v));
+  writeFileSync(cfg.out, JSON.stringify(o));
+  console.log('PASS processing/values: written');
+}
+
+if (cfg.mode === 'panels') {
+  const out = {};
+  const MORE = [{}, { raster: { view: 'raster', windows: 'shown' }, map: { mode: 'interp', stat: 'burstRate' }, stats: { dots: 'beyond' }, well: { stat: 'cv' } }, { raster: { as: 'map', stage: 'referenced' }, map: { mode: 'interp', smooth: 60, stat: 'cv' }, well: { stat: 'burstCount' } }, { map: { stat: 'meanIsi' }, well: { stat: 'meanIsi' } }];
+  await check('every panel in the four layers', async function () {
+    let n = 0;
+    for (const more of MORE) for (const layer of ['guided', 'standard', 'expert', 'author']) { c.setState({ layer: layer, more: more }); F.render(c); host._compare(); await quietView(); panels().forEach(function (p) { const s = shown(p); if (more === MORE[0]) out[p.id] = [s.drawn, s.none || s.wait, s.status]; n++; }); }
+    c.setState({ more: {} }); assert.equal((c._cbErr || []).length, 0, String((c._cbErr || [])[0])); assert.deepEqual(host.errors.filter(function (e) { return !/the layout has no parameter/.test(e); }), []);
+    return n + ' drawings';
+  });
+  await check('each array of the records away in turn', async function () {
+    if (!saved.length) return 'no record';
+    host._compare(); await quietView();
+    let empty = 0, same = 0; const full = {}, recs = {}, namesOf = function (s) { const a = adapt.arrays[s]; return typeof a === 'function' ? a(['trace']) : a; }, keep = Object.assign({}, D.rec[KEY]);
+    for (const s of saved) recs[s] = await readRecord({ api: api, cache: store.cache, engine: 'processing', layout: 'processing', subject: KEY, step: s, names: namesOf(s) });
+    const lay = function (cut) { const V = {}; D.rec[KEY] = Object.assign({}, keep); saved.forEach(function (q) { V[q] = adapt.result(q, recs[q], cut(q), V, { data: D, subj: KEY }); }); put(V); };
+    lay(function (q) { return recs[q].arrays; }); panels().forEach(function (p) { full[p.id] = shown(p); });
+    for (const s of saved) for (const name of namesOf(s)) {
+      if (!(name in recs[s].arrays) || /electrodes$/.test(name) || (s === 'det' && name === 'counts') || /^(status|rate_hz|window_start|sub_center|burst_counts|n|kde_[xy]_.*)$/.test(name) && s !== 'rates') continue;      // an inline array is never away without the record
+      lay(function (q) { const a = Object.assign({}, recs[q].arrays); if (q === s) delete a[name]; return a; });
+      panels().forEach(function (p) { const q = shown(p); if (q.none) { empty++; assert.ok(!q.drawn && q.none.length > 15); assert.equal(q.status, 'notrun', p.id + ' without ' + s + '.' + name); } else if (q.all === full[p.id].all) same++; else assert.ok(s === 'bursts' || s === 'win' || s === 'det', p.id + ' without ' + s + '.' + name + ' is drawn otherwise'); });
+    }
+    D.rec[KEY] = keep; assert.ok(empty >= (saved.length === 8 ? 6 : 1), String(empty)); return empty + ' empty with their reason, ' + same + ' unchanged';
+  });
+  await check('Detection without a regular grid', async function () {
+    if (saved.indexOf('det') < 0) return 'no record';
+    const rec = await readRecord({ api: api, cache: store.cache, engine: 'processing', layout: 'processing', subject: KEY, step: 'det', names: adapt.arrays.det }), V = {}, keep = D.rec[KEY];
+    V.det = adapt.result('det', Object.assign({}, rec, { summary: Object.assign({}, rec.summary, { grid: null }) }), rec.arrays, V, { data: D, subj: KEY }); put(V); c.setState({ sel: [], more: { raster: { view: 'raster' } } });
+    const q = shown(c._P('probe')), s = shown(c._P('raster')), all = D.rec[KEY].ids.map(function (e) { return 'e' + e; });
+    assert.equal(q.none, 'The electrode positions form no regular grid.'); assert.deepEqual(s.hits, all); assert.ok(c._P('raster').selects); D.rec[KEY] = keep; assert.ok(!c._P('raster').selects); return 'the raster shows its ' + all.length + ' electrodes, to choose from';
+  });
+  writeFileSync(cfg.out, JSON.stringify(out));
+}
+
+if (cfg.mode === 'problems') {
+  const out = [], rowOf = host.rowIds();
+  const now = function () { return host.L.problems(c._S()); };
+  const change = async function (patch) { for (const id of Object.keys(patch)) c._setParam(id, patch[id]); await host._flush(); await host._refresh(); host._compare(); await until(function () { return !D.host.live.compliance.waiting; }, 'the compliance'); };
+  for (const q of cfg.problems) await check('problem ' + q.name, async function () {
+    const set = {}; Object.keys(q.set).forEach(function (k) { set[rowOf[k]] = q.set[k]; }); await change(set);
+    const p = now().filter(function (x) { return x.name === q.name; })[0]; assert.ok(p, JSON.stringify(now()));
+    out.push({ name: p.name, id: p.id, line: p.line, what: p.what, why: p.why, severity: p.severity, cause: p.cause, fixes: p.fixes.map(function (f) { return f.label; }), compliance: D.compliance, checks: c._L().panels.filter(function (x) { return x.id === 'checks'; }).map(function (x) { const s = shown(x); return [s.drawn, s.hits, s.status]; })[0] });
+    const fix = p.fixes[0]; assert.ok(fix && fix.patch, JSON.stringify(p.fixes)); await change(fix.patch);
+    assert.ok(!now().some(function (x) { return x.name === q.name; }), 'the fix did not remove it: ' + JSON.stringify(now()));
+    const back = {}; Object.keys(q.back).forEach(function (k) { back[rowOf[k]] = q.back[k]; }); await change(back);
+    return p.line + ' -> ' + fix.label;
+  });
+  writeFileSync(cfg.out, JSON.stringify(out));
+}
+host.dispose();
+process.exit(failed ? 1 : 0);
