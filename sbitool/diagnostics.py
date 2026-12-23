@@ -488,7 +488,13 @@ def _sample_bank(P, b, index, rows, rows_per_network, ctx, rep):
     """HELDOUT_ARRAYS on the bank rows `rows` (ascending), by the evaluation's
     own calls (ev_rec_sample.run's, block 35: one sample_set over the draw
     rows, then the densities of the other rows shard by shard), so that the
-    same rows, values and seed give the evaluation's numbers bit for bit."""
+    same rows, values and seed give the evaluation's numbers: bit for bit on
+    the same machine and libraries WITH THE EVALUATION'S NUMBER OF TORCH
+    THREADS; with another number of threads the embeddings can differ in their
+    last float32 digits (one convolution of the encoder, on some CPUs), and the
+    draws and densities with them (measured 2026-12-23, 1 against 2 threads:
+    6e-7 in a draw of the unit box, 2e-5 nats in a log density). This function
+    sets no thread count: the engines change no global setting."""
     from sbitool import model as model_mod
     smp = b.manifest["sample"]
     n_post, batch = int(smp["n_post"]), int(smp["batch_rows"])

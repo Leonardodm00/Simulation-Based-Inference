@@ -687,7 +687,7 @@ def test_t88e_fixture():
     D._bundle = _REAL_BUNDLE
     c = T41._ctx()
     name = T41.ENSEMBLES[0]
-    e, _prov = T41._ensemble(name)
+    e, prov = T41._ensemble(name)
     sim = os.path.dirname(c["view"].sim_glob)
     bpath = c["bundles"][name][0]
     samples = os.path.join(c["out_root"], "samples")
@@ -715,7 +715,13 @@ def test_t88e_fixture():
     _refused(lambda: _run(prj, "info"), "Too few held-out networks",
              "%d simulated networks for 10 parameters" % N)
 
-    # computed here, one row per network: the evaluation's own choice
+    # computed here, one row per network: the evaluation's own choice. With the evaluation's
+    # number of torch threads (its provenance holds it; verify.py does the same): on some CPUs one
+    # convolution of the encoder gives other last bits with 1 thread than with 2 (found 2026-12-23
+    # on the rebuilt machine: `ev_rec_metrics.compute` with one worker leaves this process at 1
+    # thread, the evaluation sampled with 2), and the comparison below is of bits.
+    import torch
+    torch.set_num_threads(max(1, int(prov["torch_threads"])))
     r1 = D.compute_heldout(prj, "sims", rows_per_network=1)
     assert r1["summary"]["heldout_by"] == "report split", r1["summary"]
     assert "rows_per_network_asked" not in rec["summary"], "an evaluation is not asked for rows"
