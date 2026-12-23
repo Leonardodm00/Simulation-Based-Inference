@@ -15309,6 +15309,25 @@ Rulings for commit B, from the facts the implementer read in the engine and the 
 
 ---
 
+### Block 101, commit A: as built, and the orchestrator's rulings for its commit B (2026-12-23; they add to the entry of block 101)
+
+Commit A (41e0bc6, merged at 9a795cf): `frames/posteriors/post_layout.js` (the forms at its head, `WANTS` / `lack()`, 6 marked blocks), `post_core.js` (one marked block: nothing of it is left in a page), `gen_post.py` (`page_data()`), `post_check.js` (section E), `README.md`. Value forms of the PRESENT steps (every value has `digest`): `windows` {span, win [{w, c, k, t0}], x, dt, tw, T, nSub, activity}; `draws` {nPost, nDraws, S {q05, q50, q95, sd, contraction}, order, aoe, r, lam, vec(k), perWin, members}; `summaries` {bins, hist, lim, h2(a, b), spread, priorVar, local {grid, cov, lo, hi}}; `cond` {point, draw, u, G, lim, one(a), two(a, b), R, N}; `gate` {win [+T, p, flag], nullT, tCrit, size {lo, hi}, nFlag, n, share, verdict, alpha, level}; `ppc` {w, c, k, t0, dt, n, rec, band, pband, recF, postF, priorF, p, med, alpha}; `kit.data` {model, M, W, window_s, n_sub, batch_rows, gate, subject, subjects}, the frame's raw data only in `kit.data.sim`, read only in marked blocks. `h2` and `two` have the first argument's index first in both orders.
+
+Proof [implementer's run; kit c4e9171, the same `post_data.json`; `render_exact.js`; all eight scenario files of the frame; `before`, `after`, `noise` once each]: 725 of 725 states with byte-identical pictures, texts and audit equal, no runtime error. The frame's check: ALL PASS 1726 before, 10180 after (the same 1726 and 8454 new in section E: the cut made with `build_pages.py`'s expression, no generator name left, the values alone give identical canvas calls and words, no data gives every panel empty with its reason, each value absent, null, all NaN and one NaN in turn never throws and never shows a made-up number). An extra comparison of the old and the new frame in node, in states the scenarios lack: 676 comparisons, 0 differ.
+
+Rulings for commit B:
+- A FAULT of the approved frame, corrected in B: in "Pairs" the small cells below the diagonal are drawn with their two axes exchanged (`H[n][m]` for `H[m][n]`; against the pooled draws on three pairs 100 % of the filled bins match the exchanged picture and 52 to 87 % the right one [implementer's run]). The enlarged cell and the marginals are right. The user is told.
+- The forms that change in B, as the entry of block 101 and the engines require: `draws` gives S, r, lam, vec, aoe, nDraws to `structure` (of pi_n, with r in u, D-307) and perWin, members to `summaries`; `summaries` gives h2, lim, priorVar to `structure`, and `local` becomes its own step with one curve per window; `cond`: `point` becomes `best` or `draw`, `lim` becomes `grid(a)` (the engine's points include both ends), `bad(a, b)` is added, R and N go to `ccorr` with NaN allowed (K-f); `gate`: tCrit, size and verdict may be null and then do not empty the panel; `ppc` is block 92's; `windows` gains `clipped` and `trace`.
+- A window's id is made of its subregion and its index (c, k), not of its row: after a change of span the selection keeps naming the same window.
+- The conditionals are drawn from their own record; they do not need the marginals' step to have run (today the panel is empty with its reason in that corner; before commit A it threw).
+- The duration before the `windows` record comes from the host (`processing.metadata`); the page keeps `time.T` as a function (the frame's constant T is in a marked block for the kit's check X10).
+- A fix on an engine's problem uses the `found` argument ("No whole window in the span" can be told only once the windows are known).
+- `prior_var` is the engine's exact value; the per-window means and the conditional narrowing in the information text are read from records where a record holds them and otherwise said to be computed on the page from the values shown (C11: each named in the report of B).
+- Texts (C9, C12): "z = logit(u)", "mixture", "2.56 s", "M = 5", "n = 200", the ticks [1, 6, 12, 18, 23], the `code:` lines naming `post_core.js`; the estimator lines the implementer worded for the conditionals and the conditional correlations are read by the orchestrator at the gate of B.
+- Commit B waits for the kit's further commit (K-a, K-c, K-d, K-e, K-f, K-g) and the user's answers U8 to U12 (and U7); the fault of "Pairs" and the lines above do not depend on them.
+
+---
+
 ## 6. Pipeline entry points
 
 | Command | Purpose | Minimal configuration for testing | Expected runtime |
