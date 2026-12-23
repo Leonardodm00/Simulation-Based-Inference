@@ -190,6 +190,15 @@ The plain texts are own reasoning written for this tool. The layout has no card 
   local; Encoder; Encoder in full); no heading with text (GD2). The arrangements hold at most six panels.
 - Bands: rank histograms, binomial; ECDF curves, simultaneous DKW; the SBC family, Bonferroni over the parameters; the
   local P-P plots, binomial with Bonferroni over their levels. Levels are parameters.
+- TARP's axis is the credibility level c, the curve the share of simulations whose fraction f of draws closer to the reference
+  point is at most c (`npe_diagnostics.tarp`, `ev_metrics.coverage_curve`), as in the paper. The three examples (N = 400, 100
+  draws, 23 parameters, band 0.068): well calibrated, largest gap +0.04 at level 0.52; overconfident, -0.16 at 0.78 and 0.82
+  alike (the page names the first), below the diagonal at every level from 0.06 on: NOT the paper's crossing; biased, +0.14 at
+  0.30, above at every level. A computation of ours with the pipeline's definition of f on a Gaussian case gives the paper's
+  crossing for a posterior half as wide as the right one with 1 or 2 parameters (+0.13 at level 0.1, -0.17 to -0.19 at 0.9)
+  and, with 23, almost only the part below (+0.05 at 0.1, -0.28 at 0.9); one twice as wide is then above at every level
+  computed (+0.09 at 0.1, +0.43 at 0.5, +0.10 at 0.9): with many parameters the crossing can disappear. The data were not
+  adjusted.
 - TARP is drawn with random reference points (the pipeline's `tarp` in its random mode). The engine's record also holds the
   curve with reference points that depend on the window; the value carries it (`tarp.x`) and nothing draws it.
 - Local calibration: the k-NN estimate of `npe_local.local_coverage_test` at the most central observation of each class,
