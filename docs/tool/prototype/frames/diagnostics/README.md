@@ -40,7 +40,7 @@ example values of D-239 (`CARD` in `diag_data.py`): the illustrative project hol
 | `gen_diag.py` | The generator (calls `kit_build.build`) |
 | `make_tours.py` | Writes `diagnostics.tours.json` and `diagnostics.md` |
 | `diag_check.js` | The node check: the kit's `all(F)`, then the numbers (D, S), the signatures (E), the layout's rules (L) and the drawings without the illustrative data (C) |
-| `render/make_scenarios.py` | Writes `render/sc_<layer>.json` and `render/sc_walk.json` |
+| `render/make_scenarios.py` | Writes `render/sc_<layer>.json`, `render/sc_tarp.json` and `render/sc_walk.json` |
 
 ## The drawings and the illustrative data (SPEC, blocks 98 to 102, C1 to C8; commit A of block 100, 2026-12-22)
 
@@ -82,7 +82,8 @@ What is visible, one change per line, and where:
 | "Calibration split (no stored draws)": choosing it is refused, with the reason and the fix | the parameter "Held-out set", the Problems |
 | Model page: no gate weights; the mean log q of each network once the step has run | the Model page |
 | The page's own marks (1.5, 0.15, e^{0.2}, 1 nat, the words on the silhouette) are called its own | the information |
-| The replicate check is unavailable, with its reason, when each network has one window | Replicate consistency |
+| A step that the held-out set can never serve is unavailable, with the engine's reason (`refused_steps` of the `heldout` record), and the run goes on | Local calibration, Information spectrum, Replicate consistency |
+| TARP names no direction (D-323): the largest gap and its level; the two patterns of the TARP paper in "How to read it" | TARP coverage, its information |
 | The tour "Reading the checks" gains a stop at the card | Tutorials |
 
 The frame opens as on a project whose evaluation is loaded (`L.opened`, in a microtask: as the application does it). The kit's own
@@ -123,7 +124,7 @@ there is one. What each reference supports, and every source that is not literat
 |---|---|---|
 | Expected coverage | Deistler et al. 2025 (preprint; arXiv 2508.12939), sec. 3.4, Fig. 7c, App. A5, and its "Key considerations": global checks are necessary conditions only; Hermans et al. 2022, TMLR: coverage as the criterion, ensembles more reliable | `hpc/npe_diagnostics.py` expected_coverage; `hpc/npe_local.py` hpd_values |
 | SBC, every parameter; SBC, one parameter | Deistler et al. 2025, Fig. 7c, App. A5; Modrak et al. 2025, Bayesian Analysis (abstract only): the choice of test quantities changes what SBC can detect, the prior passes plain SBC | `hpc/npe_diagnostics.py` simulation_based_calibration and `_rank_uniformity` (the names of the shapes) |
-| TARP coverage | Lemos et al. 2023, ICML, sec. 3, 4.3, Fig. 4-5 | `hpc/npe_diagnostics.py` tarp (its docstring on reference points that depend on the observation) |
+| TARP coverage | Lemos et al. 2023, ICML, sec. 3, 4.1, 4.3, Fig. 2, 4-5 | `hpc/npe_diagnostics.py` tarp (its docstring on reference points that depend on the observation) |
 | Parameter recovery | Deistler et al. 2025, Fig. 8-10 (worked examples) | the layout of the panel (own reasoning) |
 | Contraction per parameter | Deistler et al. 2025, Fig. 10g (marginals ordered by spread relative to the prior) | `SBI_PIPELINE.md` sec. 10 |
 | Local calibration | Zhao, Dalmasso, Izbicki, Lee 2021, UAI (GCT, LCT, P-P plots); Deistler et al. 2025, sec. 3.4, Fig. 7d, 10e | `hpc/npe_local.py`, with two of its checks still open |
@@ -161,7 +162,7 @@ Written in `PARAM_EXPLAIN` (`diag_layout.js`): plain for every layer, formal fro
 | Rank histogram bins (`sbc_bins`) | How many bars the rank histogram of one parameter has. Fewer bars hold more observations each and show less noise; the curve beside the histogram does not depend on this choice. | Deistler et al. 2025 (SBC, App. A5), doi:10.48550/arXiv.2508.12939; the binomial band own reasoning |
 | SBC band level (`sbc_level`) | How wide the band of each parameter's rank check is: a curve or bar outside it is flagged. A higher level flags less often. | as above; the mid-rank fractions from `hpc/npe_diagnostics.py` |
 | Family level (`sbc_family`) | How sure the verdict on all parameters together is. With many parameters a few fall outside their band by chance, so the family is judged with a wider band. | own reasoning (Bonferroni) |
-| TARP band level (`tarp_level`) | How wide the grey band around the TARP curve is, read as for expected coverage. | Lemos et al. 2023, ICML (TARP; no DOI given); the band own reasoning |
+| TARP band level (`tarp_level`) | How wide the grey band around the TARP curve is: how sure it is that the curve of accurate posteriors stays inside. | Lemos et al. 2023, ICML (TARP; no DOI given); the band own reasoning |
 | Informed above (`con_thr`) | From which contraction on a parameter counts as informed by the data: 0 means the posterior is as wide as the prior, 1 that the data pin the parameter down. | `hpc/npe_diagnostics.py` posterior_contraction; `SBI_PIPELINE.md` sec. 10 |
 | Neighbours of the local check (`lct_k`) | How many neighbouring held-out simulations (nearest in the encoder's summary) the local check averages over. Few: truly local but noisy; many: smooth but no longer local. | Zhao, Dalmasso, Izbicki, Lee 2021, UAI (no DOI given); `hpc/npe_local.py` |
 | Local band level (`lct_level`) | How wide the band of the local check is, over all its credibility levels together. A higher level flags less often. | own reasoning (binomial quantiles, Bonferroni) |
