@@ -6,6 +6,7 @@ import assert from 'node:assert/strict';
 import { createKitHost, createStillHost, newStore, progressOf, kitProblem, recordingColours, kitProject, visiblePanels, SEND_AFTER_MS, LIVE_AFTER_MS, BUSY_AGAIN_MS, WATCH_MS, PICTURE } from '../host/kit_host.js';
 import { ArrayCache, readRecord, typed } from '../host/records.js';
 import { problemOf } from '../api.js';
+import { unexpected } from './page_drive.mjs';
 
 let failed = 0;
 const real = console.error, said = [];
@@ -461,6 +462,13 @@ await check('a layout\u2019s fixes read the numbers of the engine\u2019s line', 
   L.problems = function (S, found) { return found.map(function (q) { return { id: q.id, fixes: [{ label: 'Use ' + q.values.made, patch: { level: q.values.made } }] }; }); };
   o.h.layout(L, o.kit); assert.deepEqual(L.problems({})[0].fixes, [{ label: 'Use 2', patch: { level: 2 } }]);
   return 'without reading the line';
+});
+await check('the console\u2019s errors against the refusals a driver names', function () {
+  const m = function (t, u, y) { return { type: y || 'error', text: t, url: 'http://127.0.0.1:1' + u }; }, F = 'Failed to load resource: the server responded with a status of ';
+  const list = [m(F + '400 (BAD REQUEST)', '/api/call/x/y'), m(F + '404 (NOT FOUND)', '/web/pages/z.dc.html'), m('Failed to load resource: net::ERR_FAILED', '/api/info?a=1'), m('[sbitool] t: wrong', '/web/host/kit_host.js'), m('Error', '', 'pageerror'), m('hello', '', 'info')];
+  const got = unexpected(list, [{ status: 400, path: '/api/call/x/y' }, { status: 'net::ERR_FAILED', path: /info$/ }, { status: 409, path: '/api/jobs' }]);
+  assert.deepEqual([got.errors.map(function (q) { return q.text.slice(-15); }), got.unused], [['404 (NOT FOUND)', '[sbitool] t: wrong'.slice(-15), 'Error'], ['409 /api/jobs']]);
+  return 'the page\u2019s own are never expected';
 });
 console.error = real;
 process.exit(failed ? 1 : 0);
