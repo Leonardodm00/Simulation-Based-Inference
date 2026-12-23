@@ -15546,6 +15546,7 @@ Changelog: 2026-12-23, written at the gate. Replaces the section 'Block 101, par
 | other suites | kithost 6 of 6; toolconfig 11 of 11; web 3 of 3; server_project 15 of 15 (with T93o); posteriors 12 of 12; poststruct 17 of 17; nodes 5 of 5; conditionals 7 of 7; diagnostics 13 of 13; embeddings 9 of 9; processing 12 of 12; dyn_engine 10 of 10 |
 | built pages | all five rebuilt on the new kit and committed; `build_pages.py --check`: as built |
 | screens looked at | the kit demo's failed step and option that is off; the Posteriors page's conditionals |
+| canvas | version 1798056544-72ff: the five analysis layouts and the front page on kit bd7ee79 (the front page rendered and looked at, at rest and after its opening). The Builder is NOT updated: its check passes on bd7ee79, but it cannot be rendered on this machine (the canvas's Three.js asset is not here), so it stays the ef074ea build; an exception to 'the kit's frames together on one kit commit', until it can be looked at |
 
 Not rerun by the orchestrator: the kit editor's pixel comparison with ef074ea (1249 states, every difference attributed to items 1 and 5 or to a moving clock; no high or medium audit finding) and the Posteriors implementer's 24 looks. Not rendered by anyone: Standard and Author layers on the new kit, the front page and the builder on the new kit.
 

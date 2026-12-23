@@ -63,6 +63,9 @@
 7. The decision log: `python3 docs/tool/briefs/log_entry.py <log.md> <entry.txt>` (its docstring gives the entry file's form) in the
    clone of `main`, after `git pull --rebase`; commit and push at once.
 8. The canvas: artifact slug 2d1ea56e-06ab-47ff-b36e-572192d1419f; files `project/<Name>.dc.html`; update with a patch over the LIVE
-   version after reading it; last version written by the orchestrator: 1797997021-0412 (seven frames on kit ef074ea, 2026-12-23).
+   version after reading it; last version written by the orchestrator: 1798056544-72ff (2026-12-23, over 1798041675-64dd: Processing,
+   Neuronal dynamics, Network diagnostics, Embeddings, Posteriors and the front page on kit bd7ee79, from sci/tool 61bb60c; the Builder on
+   the canvas is still the build on kit ef074ea: its check passes on bd7ee79 but it cannot be rendered here, and a frame goes to the
+   canvas only after its screens were looked at, D-248). [corrected 2026-12-23: before, 1797997021-0412, seven frames on kit ef074ea]
 
 Packages found missing later (2026-12-23): `pytorch-metric-learning==2.9.0` (below 3), installed by block 100's implementer on the rebuilt machine [reported; which import needs it was not checked by the orchestrator].
