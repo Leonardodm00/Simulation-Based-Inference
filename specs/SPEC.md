@@ -15451,6 +15451,23 @@ Stopped at the server (not this block's): exporting a panel without a step needs
 
 ---
 
+### The kit's third commit of wave P: what it must hold (2026-12-23; collected from the five page blocks; made by the kit's editor, then all frames regenerated and the pages rebuilt once)
+
+Each item optional and additive unless it is a fault; every fault with a check that fails before and passes after.
+1. FAULT (block 101): `kit_core.js` gives the TEXT 'true' / 'false' to an `sc-if` (`pb.open`), so every Problem's details are always open and the kit's check fails whenever a Problem shows during a tour. `open: open`.
+2. The Run panel shows a FAILED local step (today its line reads "Stale: run again to update"; the failure is only in the stepper's dot, the panels and their popover); on the HPC route "Load results" of a refused step brings its failure (block 99).
+3. A parameter's option can be DISABLED with a reason (`dis` on an option of a choice: greyed, the reason on hover and in the row; block 100, the user's question U6).
+4. `Dr.ecdf` does not copy and sort every series at each draw (280 ms for the log-probability at real size; C8).
+5. In 1D a field's strip has NO colour beyond the field's ends (`kit_view.js` `draw1` uses 0 where there is no value: it reads as dense; block 102).
+6. `kit_check` H6 skips a panel whose `pending` gives `none` (block 98).
+7. Overlays and the audit: the "Computing" chip over a tick label (block 102, `culture02-running` at 1280 x 800), an open popover over a legend (`explain-on` at 1100 x 760), Run-panel text scrolled under its sticky header (block 101: `estimate-lines`, `shot-run-1`, `shot-run-2`): for each, either the kit's placement is wrong and is corrected, or the picture is right and the AUDIT's rule is (`docs/tool/prototype/render/audit.js`: the kit's editor may edit it by the orchestrator's order, with the reason written beside the rule; never a blanket suppression).
+8. The kit's warning U1 on a step's short name over 18 characters ("Conditional correlations", a ruled name): the limit is a layout matter of the stepper; say what breaks at 24 characters and either let the name wrap or keep the warning with its reason.
+After the commit: the seven frames regenerated on it (the five layouts from sci/tool with blocks 98b, 99c, 100b/c, 102b; Posteriors from `wip/block-101b`), each frame's check, the comparison with the previous kit (`render_exact.js`; the states that differ = the items above), and the built pages rebuilt (`sbitool/web/pages/src/build_pages.py`).
+
+Correction to the entry of block 101 (101.3), found by its implementer: in the frame's illustrative data each window's posterior is ONE GAUSSIAN IN u (the unit box's coordinate), not in z = logit(u): the node's product is taken in u, and a product of Gaussians in z would carry one Jacobian per window and would not be Gaussian.
+
+---
+
 ## 6. Pipeline entry points
 
 | Command | Purpose | Minimal configuration for testing | Expected runtime |
