@@ -28,4 +28,8 @@ kitLayout = function (kit) { var L = needsLayout0(kit), by = {}, bank = 'bank_2'
   // K-h: a layout without a model: the matrix's names are then the page's own
   var names = L.model.parameters.map(function (q) { return q.name; }); L.model = null;
   [[by.corr, 'draw', 2], [by.corr, 'status', 0], [by.corr.info, 'result', 0]].forEach(function (q) { var f = q[0][q[1]]; if (f) q[0][q[1]] = function () { var a = [].slice.call(arguments); a[q[2]] = Object.assign({}, a[q[2]], { pname: function (i) { return names[i]; } }); return f.apply(this, a); }; });
+  // (15) an option that is off with its reason; a step that fails when its run cannot be made (Bins at 15)
+  L.params.filter(function (q) { return q.id === 'bins'; })[0].options[2] = { v: 60, label: '60', dis: true, title: 'This recording has too few intervals' };
+  by['s:embedding'].short = 'Conditional correlations';   // 24 characters, the longest short name
+  Object.defineProperty(by['s:embedding'], 'run', { configurable: true, get: function () { return kit.state().params.bins !== 15 ? undefined : function () { return Promise.reject({ name: 'Too few bins', line: '15 bins hold no structure to embed', what: 'Choose 30 bins.' }); }; } });
   return L; };

@@ -194,7 +194,18 @@ _compute(sid, route, subj, given) { var k = subj || this._skey(), allR = Object.
   res[sid] = given ? given.value : st.compute ? st.compute(P, KIT_DATA, res, this._ex(), k === '_' ? null : k) : true; W[sid] = { params: snap, at: (this._clock = (this._clock || 0) + 1), route: route, ex: this._ex() };
   allR[k] = res; allW[k] = W; this._resLatest = allR; this._ranLatest = allW;
   this.setState({ results: allR, ranWith: allW }); }
-_loadResults() { var self = this, list = this._runList(); if (this._hs() && this._hs().loadResults) { this._hostRun('load', list); return; } list.forEach(function (id) { self._compute(id, 'hpc'); }); this.setState({ lastRun: list.slice(), lastTotal: null }); this.setState({ rp: false }); }
+_loadResults() { var self = this, list = this._runList(); if (this._hs() && this._hs().loadResults) { this._hostRun('load', list); return; } if (list.some(function (id) { return self._step(id).run; })) { this._loadRun(list); return; } list.forEach(function (id) { self._compute(id, 'hpc'); }); this.setState({ lastRun: list.slice(), lastTotal: null }); this.setState({ rp: false }); }
+// without a host, a job whose steps declare `run` (15): each ends as its run ends, with its result or its failure; the steps after
+// a failed one have no result, as in a job
+_loadRun(list) { var self = this, subj = this._skey(), tok; if (this._running()) return; tok = this._runTok = (this._runTok || 0) + 1;
+  this.setState({ running: { steps: list.slice(), i: 0, frac: 0, async: true, host: 'load', elapsed: 0, note: '' }, runFail: this._failKeep(list), pop: null });
+  function end(F) { var u = { running: null, runEnded: (self._st().runEnded || 0) + 1, lastRun: list.slice(), lastTotal: null, rp: !!F }; if (F) u.runFail = F; self.setState(u); }
+  function go(i) { if (i >= list.length) { end(null); return; } var id = list[i], st = self._step(id), P = Object.assign({}, self._params()), snap = {}, pr; self._stepParams(id).forEach(function (p) { snap[p] = P[p]; });
+    if (!st.run) { self._compute(id, 'hpc', subj); go(i + 1); return; }
+    try { pr = Promise.resolve(st.run({ step: id, params: P, data: KIT_DATA, results: Object.assign({}, (self._resLatest || self._st().results || {})[subj] || {}), subject: subj === '_' ? null : subj, example: self._ex(), progress: function () {}, onCancel: function () {} })); } catch (e) { pr = Promise.reject(e); }
+    pr.then(function (v) { if (tok !== self._runTok) return; self._compute(id, 'hpc', subj, { value: v, snap: snap }); go(i + 1); },
+      function (e) { if (tok !== self._runTok) return; var F = Object.assign({}, self._st().runFail || {}); F[id] = self._failOf(e); end(F); }); }
+  go(0); }
 _jobText() { var L = this._L(), list = this._runList(), cfg = this._configText(), self = this;
   if (this._hs() && this._hs().writeJob) { var hj = this._st().hostJob; return { text: hj ? String(hj.text || '') : '', file: hj ? String(hj.folder || hj.file || '') : '', id: hj && hj.id, host: true, old: !!hj && hj.sig !== this._jobSig(list) }; }
   var j = L.job ? L.job(list, this._S()) : null; if (j) return j;
@@ -382,8 +393,12 @@ _parRows(ids) { var self = this, P = this._params(), s = this._st(), run = !!thi
       onNumType: function (e) { var d = Object.assign({}, self._st().numDraft || {}); d[id] = e.target.value; self.setState({ numDraft: d }); },
       onNumKey: function (e) { if (e.key === 'Enter') self._commitTyped(id); if (e.key === 'Escape') { var d = Object.assign({}, self._st().numDraft || {}), E2 = Object.assign({}, self._st().numErr || {}); delete d[id]; delete E2[id]; self.setState({ numDraft: d, numErr: E2 }); } },
       onNumCommit: function () { self._commitTyped(id); },
-      opts: (q.options || []).map(function (o) { return { label: o.label, on: self._eq(v, o.v) ? 'true' : 'false', pick: function () { var E2 = Object.assign({}, self._st().numErr || {}), d = Object.assign({}, self._st().numDraft || {}); delete E2[id]; delete d[id]; self.setState({ numErr: E2, numDraft: d }); self._setParam(id, o.v); } }; }),
+      // an option may be off, `dis` (true, or a function of S0) with its reason `title` (15)
+      whyOn: self._optWhy(q).length > 0, whys: self._optWhy(q),
+      opts: (q.options || []).map(function (o) { var od = self._optDis(o); return { label: o.label, on: self._eq(v, o.v) ? 'true' : 'false', dis: run || od, title: od ? o.title || 'Not available' : o.title || '', pick: function () { if (od) return; var E2 = Object.assign({}, self._st().numErr || {}), d = Object.assign({}, self._st().numDraft || {}); delete E2[id]; delete d[id]; self.setState({ numErr: E2, numDraft: d }); self._setParam(id, o.v); } }; }),
       boolOn: v ? 'true' : 'false', boolLabel: v ? 'On' : 'Off', toggle: function () { self._setParam(id, !v); }, dis: run }; }); }
+_optDis(o) { return typeof o.dis === 'function' ? !!this._cb(o.dis, [this._tS()], false, 'an option\u2019s dis') : !!o.dis; }
+_optWhy(q) { var self = this; return (q.options || []).filter(function (o) { return o.title && self._optDis(o); }).map(function (o) { return { text: o.label + ': ' + o.title }; }); }
 // the typed value: checked against kind, range and (when declared) the step; refused in place with the reason
 // a parameter's display scale (2026-12-02, (7)): `display: {factor, unit}` -- the value, chips, field and default are shown
 // through it; the configuration and compute's P keep the stored value (a level: stored 0.95, shown 95 %)
@@ -667,18 +682,18 @@ renderVals() {
   var routes = [['local', 'This computer'], ['hpc', 'The HPC']].map(function (r) { var on = route === r[0]; return { tour: 'route-' + r[0], tourP: 'rp-route-' + r[0], label: r[1], on: on ? 'true' : 'false', pick: function () { self.setState({ route: r[0], runSel: null }); } }; });
   var runDis = !!run || !list.length || refuse > 0, runTitle = run ? (run.adopted && !run.canCancel ? 'A run is in progress' : run.async && !run.host ? 'A run is in progress: cancel it to start another' : 'Computing') : refuse ? 'A problem prevents the run: see Problems' : !list.length ? 'Nothing to run: every chosen step is done' : route === 'hpc' ? (this._hs() && this._hs().writeJob ? 'Writes the job to run on the HPC' : 'Shows the job to run on the HPC') : 'Runs ' + list.length + (list.length > 1 ? ' steps' : ' step') + ' on this computer';
   var progPct = run ? Math.round(100 * (run.i + run.frac) / run.steps.length) : 0;
-  var RS = this._runSel(), rpSteps = this._steps().map(function (st) { var on = RS.chosen[st.id], forced = RS.forced[st.id], done = self._done(st.id), stale = self._has(st.id) && self._stale(st.id), hpcOnly = st.route === 'hpc' && route === 'local', un = self._unav(st.id);
+  var RS = this._runSel(), rpSteps = this._steps().map(function (st) { var on = RS.chosen[st.id], forced = RS.forced[st.id], done = self._done(st.id), stale = self._has(st.id) && self._stale(st.id), hpcOnly = st.route === 'hpc' && route === 'local', un = self._unav(st.id), fl = !run && (s.runFail || {})[st.id];
     var dependents = self._steps().filter(function (o) { return RS.chosen[o.id] && o.id !== st.id && self._needsAll(o.id).indexOf(st.id) >= 0 && !done; });
-    var note = un && !done ? un : hpcOnly ? 'On the HPC only: needs ' + (st.needsWhat || 'the cluster') : forced ? 'Needed by \u201c' + self._step(forced).name + '\u201d' : done ? 'Done and up to date: can be skipped' : stale ? 'Stale: run again to update' : (st.needs || []).length ? 'After ' + st.needs.map(function (n) { return '\u201c' + self._step(n).name + '\u201d'; }).join(', ') : 'Not run yet';
+    var note = un && !done ? un : fl ? 'Failed: ' + fl.name + (fl.line ? ': ' + fl.line : '') : hpcOnly ? 'On the HPC only: needs ' + (st.needsWhat || 'the cluster') : forced ? 'Needed by \u201c' + self._step(forced).name + '\u201d' : done ? 'Done and up to date: can be skipped' : stale ? 'Stale: run again to update' : (st.needs || []).length ? 'After ' + st.needs.map(function (n) { return '\u201c' + self._step(n).name + '\u201d'; }).join(', ') : 'Not run yet';
     var dis = !!un || hpcOnly || !!forced || dependents.length > 0 || !!run;
     var ln = st.line ? self._cb(st.line, [self._tS()], null, st.id + '.line') : null; if (typeof ln === 'string') ln = { text: ln };
     return { lineOn: !!ln, lineTour: 'step-line-' + st.id, lineText: ln ? (ln.busy ? 'Computing' : ln.text || '') : '', lineBtns: ln ? (ln.buttons || []).map(function (b, bi) { return self._btn(ln.busy ? Object.assign({}, b, { dis: true }) : b, 'step-act-' + st.id + '-' + (b.id || bi)); }) : [],
-      tour: 'step-' + st.id, name: st.name, note: note, on: on ? 'true' : 'false', dis: dis, title: dependents.length ? 'Needed by \u201c' + dependents[0].name + '\u201d' : note, box: 'kt-box' + (on ? ' on' : ''), mark: on ? '\u2713' : '',
+      tour: 'step-' + st.id, name: st.name, note: note, noteCls: 'kt-sts' + (fl && !(un && !done) ? ' kt-stfl' : ''), on: on ? 'true' : 'false', dis: dis, title: fl && !un ? note + (fl.what && fl.what !== fl.line ? '. ' + fl.what : '') : dependents.length ? 'Needed by \u201c' + dependents[0].name + '\u201d' : note, box: 'kt-box' + (on ? ' on' : ''), mark: on ? '\u2713' : '',
       pick: function () { var R0 = Object.assign({}, s.runSel || {}); self._steps().forEach(function (o) { if (R0[o.id] === undefined) R0[o.id] = RS.chosen[o.id]; }); R0[st.id] = !on; self.setState({ runSel: R0 }); } }; });
   var stepGroups = this._stepGroupVals(rpSteps);
   // D-243 point 1: a parameter once, under the first chosen step in run order that uses it (by its configuration key)
   var seenKey = {}, rpGroups = this._steps().filter(function (st) { return RS.chosen[st.id]; }).map(function (st) { var ids = self._stepParams(st.id).filter(function (pid) { var k = self._par(pid).key; if (seenKey[k]) return false; seenKey[k] = true; return true; }); return { tour: 'grp-' + st.id, name: st.name, rows: self._parRows(ids) }; }).filter(function (g) { return g.rows.length; });
-  var rpProbs = probs.map(function (q, i) { var open = s.probOpen === q.id; return { tour: 'prob-' + q.id, open: open ? 'true' : 'false', toggle: function () { self.setState({ probOpen: open ? null : q.id }); }, sev: q.severity === 'refuse' ? 'cannot be written' : 'advice', sevCls: 'kt-sev ' + (q.severity === 'refuse' ? 'kt-refuse' : 'kt-advice'), name: q.name, line: q.line || '', what: q.what || '',
+  var rpProbs = probs.map(function (q, i) { var open = s.probOpen === q.id; return { tour: 'prob-' + q.id, open: open, exp: open ? 'true' : 'false', toggle: function () { self.setState({ probOpen: open ? null : q.id }); }, sev: q.severity === 'refuse' ? 'cannot be written' : 'advice', sevCls: 'kt-sev ' + (q.severity === 'refuse' ? 'kt-refuse' : 'kt-advice'), name: q.name, line: q.line || '', what: q.what || '',
     hasCause: !!q.cause, cause: q.cause ? self._par(q.cause).name : '', goCause: function () { self.setState({ rp: true }); self._refocus('#kt-par-' + q.cause + ' input, #kt-par-' + q.cause + ' button'); }, why: q.why || '',
     fixes: (q.fixes || []).map(function (f) { return { label: f.label, hasDo: !!f.patch, text: !f.patch, apply: function () { if (self._hs() && self._hs().setParam) { Object.keys(f.patch || {}).forEach(function (k) { self._setParam(k, f.patch[k]); }); return; } var P = Object.assign({}, s.params || {}); Object.keys(f.patch || {}).forEach(function (k) { P[k] = self._clamp(self._par(k), f.patch[k]); }); self.setState({ params: P }); } }; }) }; });
   var job = route === 'hpc' ? this._jobText() : { text: '', file: '' };
@@ -1010,7 +1025,7 @@ _hostRun(kind, list) { if (this._running()) return; var self = this, H = this._h
   try { pr = Promise.resolve(kind === 'write' ? H.writeJob(ids.slice()) : H.loadResults(ids.slice())); } catch (e) { pr = Promise.reject(e); }
   pr.then(function (v) { if (tok !== self._runTok) return; var u = { running: null, runEnded: (self._st().runEnded || 0) + 1 };
       if (kind === 'write') u.hostJob = Object.assign({}, v || {}, { sig: sig });
-      else if (v) { u.lastRun = ids; u.lastTotal = null; u.hostLine = v.line ? String(v.line) : ''; u.rp = !!v.line; self.kitPatch(v, 'hpc'); }
+      else if (v) { u.lastRun = ids; u.lastTotal = null; u.hostLine = v.line ? String(v.line) : ''; u.rp = !!v.line || Object.keys(v.fail || {}).some(function (id) { return !!v.fail[id]; }); self.kitPatch(v, 'hpc'); }
       self.setState(u); },
     function (e) { if (tok !== self._runTok) return; var f = self._failOf(e), F = Object.assign({}, self._st().runFail || {}); F[e && ids.indexOf(e.step) >= 0 ? e.step : ids[0]] = f;
       self.setState({ running: null, runFail: F, hostFail: f, runEnded: (self._st().runEnded || 0) + 1, lastRun: ids, lastTotal: null }); }); }

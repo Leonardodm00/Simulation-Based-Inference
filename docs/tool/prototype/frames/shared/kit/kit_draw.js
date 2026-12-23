@@ -98,12 +98,19 @@ function kitDraw() {
     return hits;
   };
   // empirical CDFs: o = { series: [{v: [], color, name}], x: axis, ref?: 'uniform' }
+  // the sorted values are kept between draws (15): the last 32 series, found again by their values and not by the array, so a layout
+  // may build its arrays anew at each draw, or change one in place
+  var SORTED = [];
+  function sorted(v) { var i, j, q, n = v.length;
+    for (i = 0; i < SORTED.length; i++) { q = SORTED[i]; if (q.v.length !== n) continue; for (j = 0; j < n && q.v[j] === v[j]; j++); if (j === n) { if (i) { SORTED.splice(i, 1); SORTED.unshift(q); } return q.s; } }
+    q = { v: Array.prototype.slice.call(v) }; q.s = q.v.slice().sort(function (a, b) { return a - b; }); SORTED.unshift(q); if (SORTED.length > 32) SORTED.pop(); return q.s; }
+  function extent(series, far) { var m = far > 0 ? -Infinity : Infinity; series.forEach(function (s) { for (var i = 0; i < s.v.length; i++) { var x = +s.v[i]; if (x !== x) { m = NaN; return; } if (far > 0 ? x > m : x < m) m = x; } }); return m; }
   D.ecdf = function (ctx, r, S, o) {
-    var C = S.C, p = D.plot(r), all = [].concat.apply([], o.series.map(function (s) { return s.v; })), lo = o.x.lo !== undefined ? o.x.lo : Math.min.apply(null, all), hi = o.x.hi !== undefined ? o.x.hi : Math.max.apply(null, all);
+    var C = S.C, p = D.plot(r), lo = o.x.lo !== undefined ? o.x.lo : extent(o.series, -1), hi = o.x.hi !== undefined ? o.x.hi : extent(o.series, 1);
     var A = D.axes(ctx, p, { x: { lo: lo, hi: hi, name: o.x.name, unit: o.x.unit }, y: { lo: 0, hi: 1, name: 'cumulative fraction', unit: '' } }, S), hits = [];
     ctx.save();
     if (o.ref === 'uniform') { ctx.strokeStyle = C.muted; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(A.sx(lo), A.sy(0)); ctx.lineTo(A.sx(hi), A.sy(1)); ctx.stroke(); }
-    o.series.forEach(function (s) { var v = s.v.slice().sort(function (a, b) { return a - b; }), n = v.length; ctx.strokeStyle = s.color; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.moveTo(A.sx(lo), A.sy(0));
+    o.series.forEach(function (s) { var v = sorted(s.v), n = v.length; ctx.strokeStyle = s.color; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.moveTo(A.sx(lo), A.sy(0));
       v.forEach(function (x, i) { ctx.lineTo(A.sx(x), A.sy(i / n)); ctx.lineTo(A.sx(x), A.sy((i + 1) / n)); }); ctx.lineTo(A.sx(hi), A.sy(1)); ctx.stroke();
       hits.push({ x0: p.x, x1: p.x + p.w, y0: p.y, y1: p.y + p.h, id: s.name, text: s.name + ', n = ' + n }); });
     ctx.restore(); return hits;

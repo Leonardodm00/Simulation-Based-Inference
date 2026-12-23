@@ -148,10 +148,13 @@ share of non-background pixels and the number of drawn words. `suppressed` count
 reported:
 
 - `occluded_overlaps`: two texts overlap, but an opaque surface holding one hides the other, as with a popover
-  over a panel.
+  over a panel, or a DOM text on an opaque plate of its own (the "Computing" chip) hides a word of the canvas under it.
 - `ellipsis_clips`: cut text that has an ellipsis.
 - `screen_reader_only`: the 1 px visually-hidden pattern.
 - `hidden_in_scroller`: a control scrolled out of an inner scroll container.
+- `under_sticky`: text or a control scrolled under an opaque sticky header (or foot) of its own scroller, when some
+  scroll position shows it clear of the header. The reader scrolls it back, as with `hidden_in_scroller`. Text that the
+  header hides at every scroll position, or shows through a translucent header, is still reported (2026-12-23).
 
 ### False positives and blind spots that remain
 - `text_over_graphic`, `covered_by_overlay` and the small `blank_canvas` (an idle 16 px waiting mark) are often

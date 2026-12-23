@@ -314,4 +314,7 @@ button.kt-stico{cursor:pointer}
 .kt-stgn{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:10.5px;color:var(--muted);opacity:.8}
 .kt-stgn ~ .kt-stlink{flex:none;white-space:nowrap}
 .kt-stoff .kt-stb{opacity:.55}
+/* (15) a failed step's line in the Run panel; why an option is off */
+.kt-sts.kt-stfl{color:var(--flag)}
+.kt-why{margin:2px 0 0}
 .kt-stoff .kt-sd,.kt-smd.kt-stoff{border-color:var(--muted);background:var(--surface)}

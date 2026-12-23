@@ -169,8 +169,8 @@ function kitView(D) {
       if (fill) { ctx.lineTo(SX(U(N - 1)), base); ctx.lineTo(SX(U(0)), base); ctx.closePath(); ctx.globalAlpha = alpha; ctx.fillStyle = col; ctx.fill(); } else { ctx.globalAlpha = alpha; ctx.strokeStyle = col; ctx.lineWidth = 1.6; ctx.stroke(); } }
     // the field's profile along the axis: the field averaged over the other shown axis
     if (spec.field && spec.field.comps.indexOf(a) >= 0) { var o2 = spec.field.comps[0] === a ? spec.field.comps[1] : spec.field.comps[0], fg = fieldGrid(spec, R, a, o2, N);
-      if (fg) { var prof = []; for (k = 0; k < N; k++) { var s = 0, c = 0; for (var j = 0; j < N; j++) { var v = fg[j * N + k]; if (v !== null) { s += v; c++; } } prof.push(c ? s / c : 0); }
-        ctx.globalAlpha = 0.85; for (k = 0; k < N; k++) { ctx.fillStyle = (spec.field.ramp === 'div' ? C.div : spec.field.sim === false ? C.seq : C.sim)(Math.max(0, Math.min(1, prof[k]))); ctx.fillRect(SX(U(k)) - hx / N, base + 1, 2 * hx / N + 0.6, 4); } out.field = true; } }
+      if (fg) { var prof = []; for (k = 0; k < N; k++) { var s = 0, c = 0; for (var j = 0; j < N; j++) { var v = fg[j * N + k]; if (v !== null) { s += v; c++; } } prof.push(c ? s / c : null); }   // null: beyond the field's ends, no colour (15)
+        ctx.globalAlpha = 0.85; for (k = 0; k < N; k++) { if (prof[k] === null) continue; ctx.fillStyle = (spec.field.ramp === 'div' ? C.div : spec.field.sim === false ? C.seq : C.sim)(Math.max(0, Math.min(1, prof[k]))); ctx.fillRect(SX(U(k)) - hx / N, base + 1, 2 * hx / N + 0.6, 4); } out.field = true; } }
     if (spec.density) { var dv = []; for (k = 0; k < spec.density.c.length; k++) dv.push(nrm(R, spec.density.c[k], a)); curve(cache[ek(spec) + ':d1' + a] || (cache[ek(spec) + ':d1' + a] = dens1(dv, N)), C.muted, true, 0.16); out.density = true; }
     spec.groups.forEach(function (g, gi) { var v = spec.pts.filter(function (q) { return q.g === gi; }).map(function (q) { return nrm(R, q.c, a); }); if (v.length < 2) return;
       var key = ek(spec) + ':g' + gi + ',' + a; curve(cache[key] || (cache[key] = dens1(v, N)), g.color, false, 0.95); });
