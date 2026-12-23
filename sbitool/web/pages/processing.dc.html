@@ -2135,7 +2135,8 @@ function kitLayout(kit) {
     var q = asked('view'), v = voltage(S), now = answers(v, viewRequest(S, { w: 0 }));
     if (q && q.problem && v && !now) return { wait: 'This is not the window asked for: ' + q.problem.line + '.' };
     if (q && q.problem && !q.waiting) return { none: q.problem.line.replace(/\.?$/, '.') };
-    if (!now || (q && q.waiting)) return { wait: 'The voltage of this window is being read.' };
+    // without a host that could be asked, the voltage given is drawn, under its own axes
+    if ((!now && (q || !v)) || (q && q.waiting)) return { wait: 'The voltage of this window is being read.' };
     return v.min.some(function (u) { return Array.prototype.some.call(u, isFinite); }) ? null : { none: NO.volt }; }
   var LACKS = {
     probe: lacksPlace,

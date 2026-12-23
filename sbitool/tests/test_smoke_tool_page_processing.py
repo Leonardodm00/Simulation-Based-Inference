@@ -514,9 +514,11 @@ def test_t98g_browser():
     assert not away, away
     i0, i1 = s["free"]["console"]                          # the refused recording: its comparison and voltage are refused too
     refused = [i for i, m in enumerate(obs["console"][:i1]) if i >= i0 and "status of 400" in m["text"] and m["url"].endswith(("/processing/compliance", "/processing/view"))]
+    # a job that the page cancelled for a newer question: a question about it still on its way finds it gone
+    gone = {q["url"] for q in obs["requests"] if q["method"] == "DELETE" and "/api/jobs/" in q["url"]}
     noise = [m for i, m in enumerate(obs["console"]) if i not in refused and m["type"] in ("error", "pageerror") and _said([m["text"]])
              and "status of 409" not in m["text"]         # asked during a run: the server refuses, the host asks again
-             and not _unbuilt(m)]
+             and not _unbuilt(m) and not ("status of 404" in m["text"] and m["url"] in gone)]
     assert not noise and obs["appErrors"] == [], (noise[:5], obs["appErrors"])
     k = s["times"]
     assert k["applied"] == ["raster", "interp", 60] and k["drawn"] == k["E"], k
