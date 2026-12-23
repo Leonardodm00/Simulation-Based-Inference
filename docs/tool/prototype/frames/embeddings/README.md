@@ -11,7 +11,7 @@ The data are ILLUSTRATIVE: made by the seeded script `emb_data.py` (no simulator
 
 | File | What it is |
 |---|---|
-| `emb_data.py` | The seeded script (seed 20261201): the embeddings (E = 32; 800 held-out simulations; `culture_01`, 40 windows, the open recording; `culture_02`, 24 windows), the projections with three components or more (PCA, the contrast axes, t-SNE at perplexity 10, 20, 30, 40, 50 (the parameter accepts only these: `stepOnly`)), the model read from the kit's shared `placeholder_model.json` (23 parameters, GD11; no table of its own), for four examples; and the REFERENCE of every number at the default parameters, computed in Python. Writes `data/emb_data.json` and `data/emb_ref.json` under the output folder. |
+| `emb_data.py` | The seeded script (seed 20261201): the embeddings (d = 32; 800 held-out simulations; `culture_01`, 4 subregions x 10 windows, the open recording; `culture_02`, 4 x 6), for each recording with the simulations alone the projections (PCA, the contrast axes, t-SNE at perplexity 10, 20, 30, 40, 50 (the parameter accepts only these: `stepOnly`)) and the other recording on the linear axes, the witness's own plane, the model read from the kit's shared `placeholder_model.json` (23 parameters, GD11), for four examples; and the REFERENCE of every number at the default parameters, computed in Python. `--pipeline` compares that reference with the pipeline's own functions (relative 1e-9). Writes `data/emb_data.json` and `data/emb_ref.json` under the output folder. |
 | `emb_layout.js` | `kitLayout(kit)`: seven panels (Map, Discrepancy test, Effective rank, Path in time, Nearest simulations, Witness, Null-referenced map), ten parameters under `embeddings.*`, five run steps; in marked blocks the illustrative computations, with the pipeline's estimators. |
 | `gen_emb.py` | Calls `kit_build.build` and writes `Embeddings.dc.html`. |
 | `make_tours.py` | Writes `embeddings.tours.json` and `embeddings.md`. |
@@ -30,31 +30,52 @@ The data are ILLUSTRATIVE: made by the seeded script `emb_data.py` (no simulator
   are true of the frame only (`SAY`). The application's build cuts the four blocks (`sbitool/web/pages/src/build_pages.py`),
   and the server's records take their place through an adapter.
 
-**The two forms of the test.** What this frame called `p_group` is the median of the windows' p, the recording as ONE group: the
-engine's `p_one`. The engine's `p_group` is the other form, with the subregions as groups. The value names them `pOneGroup` and
-`pSubregionGroups` (null here: the frame has one stream), and the verdict is the field `discrepant`: no drawing compares a p
-with the level. (`emb_ref.json` keeps the script's name `p_group` for the first.)
+**The two forms of the test.** The value names them `pOneGroup` (the recording as ONE group, the median of its windows' p: the
+engine's `p_one`) and `pSubregionGroups` (its subregions as groups: the engine's `p_group`), and the verdict is the field
+`discrepant`: no drawing compares a p with the level. On the well specified example the second form gives 0.002 while the first
+gives 0.80: the subregions of one culture are not independent, which the second form takes them to be.
 
 A missing value never becomes a number. `WANTS` lists what each panel cannot be drawn without; when one is absent, null or
 NaN the picture is empty with "Nothing to draw: missing or not defined: ...", the status and the information say the same, and
 the legend is empty; before "Embeddings and projections" has run, where no illustrative data exist, they say which step to
-run. (The map, the path, the witness and the null map are drawn by the kit's view, which has no place for a sentence: their
-picture is blank and the status and the information give the reason.) A single statistic that does not exist reads "not
+run. The kit's `pending` (K-b) puts the reason in the picture. A single statistic that does not exist reads "not
 defined"; neighbours without parameters keep their distances, and the lower half says that the parameters are missing.
 `emb_check.js` (C) cuts the blocks as the build does and checks: no generator and no name of the frame's data is left; given
 the values alone, every panel draws, says and lists exactly what the frame does; without a value every panel is empty with
 its reason; each value taken away in turn (null, then NaN) gives no exception and no number made up.
 
-The views' cache keys hold the values' `digest`, so a run with other settings never reads an older range or density. They do
-not hold the window whose nearest simulations are shown: as before, choosing another window while they are shown keeps the
-first one's axis range and, in 1D, its curve (open: a visible change, for commit B). The ids of the two advices are
+The views' cache keys hold the values' `digest` and the window whose nearest simulations are shown, so neither a run with other
+settings nor another window reads an older range or curve.
+The ids of the two advices are
 `"<name>:<configuration key>"`, so that their `why` and fixes attach to the engine's.
+
+## Commit B of block 102 (2026-12-23): the frame follows its engine (`sbitool/embeddings.py`)
+
+One visible change per line; [default]: built on the first option of a question the user has not answered.
+
+- The recordings have subregions (4 x 10 and 4 x 6 windows; 51.2 and 30.72 s): names "window 3 of S2", the strip's height the largest
+  distance over the subregions at each time.
+- Each recording is projected with the simulations alone.
+- The kernel's bandwidths are multiples of the median distance among the reference embeddings alone (they pooled every row).
+- [U13] The Discrepancy test's verdict is the engine's, from the recording as one group; "support failure" is gone; the share of
+  flagged windows stands beside the share a calibrated check flags; a pass "is weak evidence"; from Expert, one line gives the second
+  form.
+- [U14] The map opens with this recording alone; "Another recording" from a list in the view options and on the card "Map".
+- [U15] The path is one line per subregion, the first at rest.
+- [U16] The witness and the null map: their own plane, 1D and 2D, nothing before their steps; the grid covers the 0.5 % to 99.5 %
+  quantile range plus 6 %.
+- The null map: status ok with both counts of cells and why no verdict is read; the "point level" sentence is gone.
+- "Collapsed" below an effective rank of 1.5 (it was 2), said to be the page's own mark.
+- A recording of one window: the simulations' curve alone, with the reason.
+- The top bar names "network 1 of 5" instead of the checkpoint's file.
+- With the nearest simulations shown, choosing another window gives its own axis range and 1D curve.
+- The texts: d dimensions, the records' own key names (Author), the engine's functions, the mathematics as the engine has it.
 
 ## Regenerate and check
 
 ```sh
 cd docs/tool/prototype/frames/embeddings
-flock /tmp/heavy.lock python3 emb_data.py   # /home/claude/work/frames_d232/emb/data/ (about a minute and a half)
+flock /tmp/heavy.lock python3 emb_data.py   # /home/claude/work/frames_d232/emb/data/ (about three minutes)
 python3 make_tours.py
 python3 gen_emb.py                          # /home/claude/work/frames_d232/emb/Embeddings.dc.html
 flock /tmp/heavy.lock node --max-old-space-size=3000 emb_check.js   # ends with ALL PASS n of n checks
@@ -80,23 +101,25 @@ layout's analysis of the embeddings, not the model's gate, and are named to matc
 
 ## Choices and limits
 
-- The recording is the kit's subject chooser (`topbar.subject`: `culture_01`, 40 windows, 204.8 s; `culture_02`, 24
-  windows, 122.88 s): the test's "this recording", the path, the witness, the null map, the neighbours, the windows list and
-  the time axis follow it, and the results are kept per recording. `example` holds only the four specification examples.
-  The map shows both recordings (colour by recording); the test's information names the other recording's verdict.
-- The map, the path, the witness and the null map `feed` their steps: before a run they draw the linear projections from
-  the loaded data (the windows, the simulated density; no field), in 1, 2 and 3 dimensions; t-SNE (and colour by flag) are
-  disabled with their reason until the step that makes them has run. They open in 2D.
-- The card "Map" (between Run and View) shows the map's projection and colour: one value with the map's "more"
+- The recording is the kit's subject chooser (`topbar.subject`): every step, the windows list and the time axis follow it, and the
+  results are kept per recording. `example` holds only the four specification examples.
+- The map opens with this recording alone; "Another recording" (a list) draws one more on its axes, on PCA and Contrast. t-SNE
+  cannot place new windows, and the map's status says so.
+- The map and the path `feed` their steps: before a run they draw the linear projections from the loaded data, in 1, 2 and 3
+  dimensions; t-SNE (and colour by flag) are disabled with their reason until the step that makes them has run. The witness and
+  the null map wait for their steps: they have the witness's own plane (1D and 2D), on which a window has another place than on
+  the map.
+- The path is one line for each subregion; the first at rest, "All" or another from the view options.
+- The card "Map" (between Run and View) shows the map's projection, colour and other recording: one value with the map's "more"
   (`kit.setView`, `S.views`).
 - The map's tool "list" opens "Windows and their nearest simulations" beside it: the recording's windows (hover lights the
   point, a click selects the window on the map, the path and the navigator), the chosen window's nearest simulations, and
   "Show them on the map".
 - The null-referenced map draws the observed witness in units of its family-wise threshold, with the kit's contours at
-  -1 and +1 (the thresholds) and its colour bar; the Z map of the pipeline's figure is described in the information.
+  -1 and +1 (the thresholds) and its colour bar; no verdict is read from it.
 - The fidelity is given first for what is shown (`S.viewState`: the dimension and the axes chosen; the variance they
   hold, or t-SNE's trustworthiness on those axes), then for the first one, two and three axes.
-- The view's range covers the witness and null fields and the simulated density (kit da1cb70).
+- The view's range covers the witness and null fields, the windows and the simulated density (kit da1cb70).
 - The four view panels keep their own shift, zoom and rotation (D-243): the layout shares no view object, range, key
   or camera between them (each spec's key starts with the panel's id); only the selection, the hover, the time window
   and the declared view options (the map's projection and colour, X9) are common. emb_check.js asserts it for every
@@ -129,7 +152,7 @@ The kit's Sources line shows literature references only; the other provenance of
 - U2: the frame carries the kit's commit; regenerate after every kit change.
 - U4: the recordings (culture_01, culture_02 of the batch DIV21), the model file and the model come from the kit's
   `illustrative_project.json` and `placeholder_model.json`; the chooser is grouped by batch.
-- U6: the top bar holds only the layout's own static items ("conditional on the encoder", the checkpoint); the
+- U6: the top bar holds only the layout's own static items ("conditional on the encoder of network 1 of 5"); the
   model's name, "Viewer" and the "Layouts" menu are the kit's (the former link to Posteriors is gone).
 - U7: every number through `kit.fmt` (percentages with one decimal, time spans with two, the true minus).
 - U8: every numeric parameter is `int` / `float` with `range` and `options`; the perplexity accepts only 10 to 50 in
@@ -138,7 +161,7 @@ The kit's Sources line shows literature references only; the other provenance of
   everything simulated (the density, the null, the reference curve, the nearest simulations) in `simulations`, flagged
   windows in `flagged`.
 - U12: the map's tool "Windows and their nearest simulations" uses the icon `neighbours`.
-- U13: the first preset is "Overview" (test, map, path); the path's navigator is full (the layout plays the recording).
+- U13 (of the uniformity list): the first preset is "Overview" (test, map, path); the path's navigator is full (the layout plays the recording).
 
 ## Provenance of the parameter explanations (`params[].explain`, `cards[].explain`)
 
@@ -147,7 +170,7 @@ The kit's Sources line shows literature references only; the other provenance of
 | `perplexity` | t-SNE's definition of perplexity (van der Maaten and Hinton 2008, JMLR 9; no DOI) as implemented by scikit-learn; the plain sentence is own reasoning |
 | `trust_k` | the trustworthiness formula of `sklearn.manifold.trustworthiness` (Venna and Kaski; cited by scikit-learn, not read here); plain: own reasoning |
 | `factors` | the pipeline's gate, `hpc/npe_misspec.py` `bandwidth_grid`, `mmd2_multiscale` (the kernel two-sample test of Gretton et al. 2012, JMLR 13; no DOI) |
-| `n_ref`, `n_null`, `alpha` | the pipeline's gate, `hpc/npe_misspec.py` `_pvalue`, `_one_gate`, and SBI_PIPELINE.md sec. 9; the binomial comparison is this layout's (emb_layout.js testVerdict) |
-| `grid`, `B`, `level` | the project's witness guide (docs/witness_interpretation.md) and `hpc/npe_misspec.py` `witness_maps`, `witness_null_map`; the 6 % margin is this layout's |
-| `k_nn` | own reasoning (the panel has no source; emb_layout.js computeNbrs) |
+| `n_ref`, `n_null`, `alpha` | the pipeline's gate, `hpc/npe_misspec.py` `_pvalue`, `_one_gate`, and SBI_PIPELINE.md sec. 9; the band of a calibrated check is `hpc/pipeline/evaluation/ev_rec_metrics.py` `gate_size` |
+| `grid`, `B`, `level` | the project's witness guide (docs/witness_interpretation.md) and `hpc/npe_misspec.py` `witness_maps`, `witness_null_map`; the grid's range is `_view_window`'s |
+| `k_nn` | own reasoning (the panel has no source); `sbitool/embeddings.py` step nbrs |
 | card "Map" | the map panel's own definitions (see above); own reasoning for the plain text |

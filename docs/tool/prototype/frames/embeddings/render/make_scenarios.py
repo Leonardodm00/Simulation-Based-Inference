@@ -42,7 +42,11 @@ def layer_steps(L, expert):
           S('tsne', eval="(function(){var c=%s;c.kitSetView('map','space','tsne');c.kitSetView('map','by','flag');return 1})()" % I),
           S('culture02', set={'target': 'tour:subject-chooser', 'value': 'culture_02'}), S('culture02-running', eval=FREEZE, wait=600), {'eval': THAW}, S('culture02-ran', wait='idle'),
           {'set': {'target': 'tour:subject-chooser', 'value': 'culture_01'}},
-          S('expanded', click='tour:expand-map'), {'click': 'tour:expand-map'}]
+          S('expanded', click='tour:expand-map'), {'click': 'tour:expand-map'},
+          # commit B of block 102: another recording from the list, the path by subregion
+          {'eval': "(function(){var c=%s;c.kitSetView('map','space','pca');c.kitSetView('map','by','rec');return 1})()" % I}, {'click': 'tour:more-map'}, S('other-list', click='tour:pick-more-map-other'), {'key': 'Escape'}, {'key': 'Escape'},
+          S('other', eval="%s.kitSetView('map','other','culture_02')" % I), S('other-tsne', eval="%s.kitSetView('map','space','tsne')" % I), {'eval': "(function(){var c=%s;c.kitSetView('map','space','pca');c.kitSetView('map','other','');return 1})()" % I},
+          S('path-s3', eval="%s.kitSetView('path','sub',2)" % I), S('path-all', eval="%s.kitSetView('path','sub','all')" % I), S('test-info', click='tour:info-test'), {'key': 'Escape'}, {'eval': "(function(){var c=%s;c.kitSetView('path','sub',0);c.kitSetView('map','space','tsne');c.kitSetView('map','by','flag');return 1})()" % I}]
     if L != 'guided':
         st += [S('map-and-test', eval="%s.renderVals().arrPresets.filter(function(p){return p.title==='Map and test'})[0].pick()" % I), S('support', eval="(function(){var c=%s;c.setState({ex:'support'},function(){c._runGo()});return 1})()" % I, wait=12000, waitMax=30000),
                S('select', eval="%s.kitSelect(['w1_21','w1_22','w1_23','w1_24','w1_25','w1_26','w1_27','w1_28'],'set')" % I),
@@ -51,7 +55,7 @@ def layer_steps(L, expert):
     if expert:
         st += [S('witness', eval="%s.renderVals().arrPresets.filter(function(p){return p.title==='Witness'})[0].pick()" % I), S('witness-bulk', eval="(function(){var c=%s;c.setState({ex:'bulk'},function(){c._runGo()});return 1})()" % I, wait=12000, waitMax=30000),
                S('witness-contrast', eval="(function(){var c=%s;c.kitSetView('witness','space','contrast');c.kitSetView('nullmap','space','contrast');return 1})()" % I),
-               S('witness-3d', click='tour:dim-witness-3'), S('nullmap-1d', click='tour:dim-nullmap-1')]
+               S('witness-1d', click='tour:dim-witness-1'), S('nullmap-1d', click='tour:dim-nullmap-1')]
     return st
 
 
