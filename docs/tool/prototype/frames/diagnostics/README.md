@@ -83,7 +83,7 @@ What is visible, one change per line, and where:
 | Model page: no gate weights; the mean log q of each network once the step has run | the Model page |
 | The page's own marks (1.5, 0.15, e^{0.2}, 1 nat, the words on the silhouette) are called its own | the information |
 | A step that the held-out set can never serve is unavailable, with the engine's reason (`refused_steps` of the `heldout` record), and the run goes on | Local calibration, Information spectrum, Replicate consistency |
-| TARP names no direction (D-323): the largest gap and its level; the two patterns of the TARP paper in "How to read it" | TARP coverage, its information |
+| TARP names no direction (D-323, corrected by D-326): the largest gap and its level; in "How to read it" the two patterns of the TARP paper with their condition (posteriors narrow compared with their distance to the reference points), the many-parameters case, and that a one-sided curve names no failure | TARP coverage, its information |
 | The tour "Reading the checks" gains a stop at the card | Tutorials |
 
 The frame opens as on a project whose evaluation is loaded (`L.opened`, in a microtask: as the application does it). The kit's own
@@ -199,6 +199,9 @@ The plain texts are own reasoning written for this tool. The layout has no card 
   and, with 23, almost only the part below (+0.05 at 0.1, -0.28 at 0.9); one twice as wide is then above at every level
   computed (+0.09 at 0.1, +0.43 at 0.5, +0.10 at 0.9): with many parameters the crossing can disappear. The data were not
   adjusted.
+  [2026-12-23, D-326] The orchestrator's check `docs/tool/briefs/tarp_dimension_check.py` (4000 simulations, 200 draws)
+  shows what sets the side: the posterior's width relative to its distance from the reference points, growing with the
+  square root of the number of parameters. With 23 parameters the crossing comes back for a posterior ten times narrower.
 - TARP is drawn with random reference points (the pipeline's `tarp` in its random mode). The engine's record also holds the
   curve with reference points that depend on the window; the value carries it (`tarp.x`) and nothing draws it.
 - Local calibration: the k-NN estimate of `npe_local.local_coverage_test` at the most central observation of each class,

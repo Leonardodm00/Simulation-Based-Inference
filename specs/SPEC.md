@@ -15424,7 +15424,7 @@ BUILT ON A DEFAULT of a question of the user (he may change each):
 - 99, U3: recorded in 'Block 99, part 2'.
 
 Rulings at the gates:
-- TARP (block 100; D-323): the panel's result sentence names no direction; the reading lines give the two crossing patterns of the TARP paper (too narrow: above the diagonal at low credibility and below at high; too broad: the reverse; any other departure: a shift whose shape depends on the reference points), "as in the paper's Gaussian example", with the paper cited. The frame's sentence "too narrow or shifted / too broad" by the side of the largest gap is removed from this panel only; Expected coverage and Local calibration keep their reading.
+- TARP (block 100; D-323): the panel's result sentence names no direction; the reading lines give the two crossing patterns of the TARP paper (too narrow: above the diagonal at low credibility and below at high; too broad: the reverse; any other departure: a shift whose shape depends on the reference points), "as in the paper's Gaussian example", with the paper cited. The frame's sentence "too narrow or shifted / too broad" by the side of the largest gap is removed from this panel only; Expected coverage and Local calibration keep their reading. [corrected 2026-12-23 by D-326: the crossing patterns hold when the posteriors are narrow compared with their distance to the reference points; see 'Block 100c: as built ... the correction of the TARP reading']
 - A step the DATA can never satisfy is UNAVAILABLE with the engine's reason (K-c) and the run goes on: Information with too few networks, as Replicates without pairs already. The minimum is the engine's (no copy of the number on the page).
 - The held-out set has no cluster job from this page: the pipeline's evaluation is the cluster's route ("Load the evaluation"); "Compute from simulations" runs on this computer.
 - A layout can SEE a run it did not start (the host gives it; block 96e), so that "It is being filled now." also holds after a reload.
@@ -15467,6 +15467,32 @@ After the commit: the seven frames regenerated on it (the five layouts from sci/
 Correction to the entry of block 101 (101.3), found by its implementer: in the frame's illustrative data each window's posterior is ONE GAUSSIAN IN u (the unit box's coordinate), not in z = logit(u): the node's product is taken in u, and a product of Gaussians in z would carry one Jacobian per window and would not be Gaussian.
 
 ---
+
+### Block 100c: as built (merged 2026-12-23 at f0421d8), the gate, and the correction of the TARP reading (D-326)
+
+Changelog: 2026-12-23, written at the gate of block 100's follow-up (branch `wip/block-100c`, head 46d6de0).
+
+**What the follow-up holds** `[reported by the implementer; files read and checks rerun by the orchestrator]`
+
+| part | as built | files |
+|---|---|---|
+| TARP result sentence | names no direction: largest gap, band, credibility level, then 'The gap does not say by itself in which way.' | `frames/diagnostics/diag_layout.js` |
+| steps the data can never serve | the summary of `heldout` gains `refused_steps` = {step id: {name, line, what}}. Information: fewer networks than max(4 p, p + 2), p the number of parameters. Replicates: no pairs, or too few draws. Local calibration: fewer than 5 networks. Such a step is UNAVAILABLE on the page with the engine's reason, and the run goes on with the other steps. A record written before this field lacks it, and the page then shows no step unavailable for this cause. | `sbitool/diagnostics.py`, `pages/src/diagnostics/adapt.js` |
+| the filling sentence after a reload | `filling()` reads `kit.data.host.running`; `extra` is asked only when `c.model` is set | `pages/src/diagnostics/adapt.js` |
+| tests | T100d (refused steps), T100g (a reload during a filling) | `web/tests/diagnostics_*.mjs`, `tests/test_smoke_tool_page_diagnostics.py`, `tests/test_smoke_tool_diagnostics.py` |
+
+**Gate on the merged tree** `[verified by running it, 2026-12-23, sci/tool at f0421d8, rebuilt machine, the tests' real bundle]`: frame check ALL PASS 11124 of 11124; `diagnostics` 13 of 13; `page_diagnostics` 5 of 5; `kithost` 6 of 6; `toolconfig` 11 of 11; `web` 3 of 3. Files changed: block 100's own set only. Screens looked at: the over-confident example after a run, the run panel with a problem that cannot be written. Not rerun by the orchestrator: the implementer's pixel proof over 565 states.
+
+**The correction of the TARP reading (D-326, `[orchestrator]`; corrects D-323 and the passage 'TARP' of 'Wave P, part 2 ... rulings at their gates')**
+
+Notation. D: number of parameters. For simulation n = 1..N: theta*_n in R^D the true parameter; theta_ns in R^D, s = 1..S, the draws of the estimated posterior given the observation x_n; r_n in R^D the reference point, drawn independently of x_n. f_n = (1/S) sum_s 1[ ||theta_ns - r_n|| < ||theta*_n - r_n|| ] in [0, 1] (computed level: a share of draws). curve(c) = (1/N) sum_n 1[ f_n <= c ] for a credibility level c in [0, 1] (computed level), compared with the diagonal c.
+
+- [corrected 2026-12-23] D-323 stated, for reference points independent of the data: 'too narrow = above the diagonal at low credibility levels and below at high ones; too broad = the reverse; any other departure indicates a shift'. This holds only when the posteriors are narrow compared with their distance to the reference points.
+- As corrected: the systematic part of the difference between ||theta*_n - r_n||^2 and ||theta_ns - r_n||^2 relative to its fluctuating part grows like sqrt(D) times the posterior's width over the distance to the reference per coordinate `[own reasoning]`. Small: the crossing pattern above. Not small: too-narrow posteriors give a curve almost wholly BELOW the diagonal, too-broad ones almost wholly ABOVE. A shift also gives a one-sided curve, on a side that depends on where the reference points lie. A one-sided curve alone does not name the failure.
+- Evidence `[verified by running it: docs/tool/briefs/tarp_dimension_check.py; Gaussian posteriors with covariance s^2 I_D, estimated width k s, reference points uniform on the unit box, N = 4000, S = 200; the values are in D-326]`: at s = 0.05 and k = 0.5, curve(c) - c at c = 0.5 goes from -0.021 (D = 1) to -0.097 (D = 23) and at c = 0.3 from +0.075 to +0.007; at D = 23 and k = 0.5 the value at c = 0.3 is +0.085 for s = 0.005, +0.003 for s = 0.05 and -0.091 for s = 0.10. The check verifies these configurations only (R2); that the project's posteriors behave alike is an inference.
+- On the page: the 'How to read it' lines of the TARP panel are three: the crossing pattern with its condition and the paper; the many-parameters case with the simulation; the shift and the conclusion that a one-sided curve does not name the failure. The panel's sources gain the check, tagged `own`. The result sentence is unchanged.
+- Not built: a number beside the curve that says which regime a model is in (D-326, 'What it does not decide').
+- The reading by the side of the diagonal of the expected-coverage and local-calibration panels (highest-posterior-density levels) stands.
 
 ## 6. Pipeline entry points
 
