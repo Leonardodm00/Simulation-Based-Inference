@@ -1,0 +1,235 @@
+{
+ "frame": "Posteriors",
+ "data": "The open project's own recordings and model.",
+ "tours": [
+  {
+   "id": "read",
+   "title": "Reading the posteriors",
+   "minutes": 4,
+   "about": "run, read the check first, choose the node, then the marginals and the windows",
+   "steps": [
+    {
+     "target": "card-run",
+     "title": "The Run card",
+     "text": "Everything this layout computes starts here: where it runs, Run, the progress and any problem."
+    },
+    {
+     "target": "run-go",
+     "title": "Run",
+     "text": "Run performs the checked steps on this computer: those of the recording (its windows, their draws, the check, the summaries, the local calibration), then those of the node (its best vector, its draws, their structure, the conditionals).",
+     "action": "runLocal",
+     "expect": "ran"
+    },
+    {
+     "target": "panel-misspec",
+     "title": "The check comes first",
+     "text": "The bars are the gate's statistic on simulated windows; the dots under them are this recording's windows. Read it before any posterior."
+    },
+    {
+     "target": "info-misspec",
+     "title": "What it says",
+     "text": "The i opens the reading of this result, what the check is, how to read it, and its sources.",
+     "action": "infoMisspec"
+    },
+    {
+     "target": "card-node",
+     "title": "The node",
+     "text": "The posterior is asked of a group of windows: one window, a region, the well, or a level of your own. All its windows are taken together, as recordings of one parameter set.",
+     "action": "closePop"
+    },
+    {
+     "target": "panel-marginals",
+     "title": "The marginals",
+     "text": "The posterior of the node: each row is one parameter over its prior range, ordered by contraction. Click rows to select parameters."
+    },
+    {
+     "target": "panel-marginals",
+     "title": "The mixture, for comparison",
+     "text": "The view options also show the mixture over the windows: where the windows put their mass one by one. It does not narrow as windows are added.",
+     "action": "mixture"
+    },
+    {
+     "target": "panel-windows",
+     "title": "The windows along the recording",
+     "text": "Each window's median and interval for one parameter; the navigator under it chooses the time shown. A selected window can become the node with the button on the card Node.",
+     "action": "selectWin",
+     "expect": "selWin"
+    },
+    {
+     "target": "panel-window1",
+     "title": "One window",
+     "text": "The selected window: its IFR as the networks read it, its posterior and, in its status, its gate p.",
+     "action": "nodeAgain"
+    }
+   ]
+  },
+  {
+   "id": "run",
+   "title": "The run, its parameters and the HPC",
+   "minutes": 4,
+   "about": "choose the steps, ask how long one takes, set their parameters, prepare the job for the HPC",
+   "steps": [
+    {
+     "target": "run-open",
+     "title": "What the run performs",
+     "text": "The Run panel lists the steps; choose those to perform. A step that another needs is checked with it.",
+     "action": "runPanel"
+    },
+    {
+     "target": "run-steps",
+     "title": "The checklist",
+     "text": "Three groups: the steps of the recording, those of the node chosen on its card, and the checks. The posterior predictive check is not available yet: it needs the simulator of recordings.",
+     "open": {
+      "rp": true
+     }
+    },
+    {
+     "target": "step-line-sample",
+     "title": "How long it takes",
+     "text": "The steps that evaluate the node's density can be timed first: Estimate gives the time on this computer. Nothing is started by it.",
+     "open": {
+      "rp": true
+     }
+    },
+    {
+     "target": "route-hpc",
+     "title": "The HPC",
+     "text": "Choose the HPC: the panel shows the job to copy, and Load results for when it is done.",
+     "action": "hpc",
+     "expect": "hpc"
+    },
+    {
+     "target": "route-local",
+     "title": "Back to this computer",
+     "text": "Choose this computer again.",
+     "action": "local",
+     "expect": "local"
+    },
+    {
+     "target": "params-cond",
+     "title": "A step's parameters",
+     "text": "Each panel's sliders button shows the parameters of its computation, with their defaults and their configuration keys.",
+     "open": {
+      "layer": "standard",
+      "preset": "conditional",
+      "rp": false
+     },
+     "action": "paramsCond"
+    },
+    {
+     "target": "rail-config",
+     "title": "The configuration",
+     "text": "The Configuration page shows the inference section of the project file as it stands.",
+     "action": "config"
+    },
+    {
+     "target": "rail-config",
+     "title": "Close the page",
+     "text": "Close it again.",
+     "action": "closePage"
+    }
+   ]
+  },
+  {
+   "id": "structure",
+   "title": "Structure and conditionals of the node",
+   "minutes": 5,
+   "about": "pairs, correlations, stiff and sloppy directions, conditional distributions, the ensemble",
+   "steps": [
+    {
+     "target": "settings-open",
+     "title": "Standard",
+     "text": "The standard layer shows every main panel.",
+     "action": "standard",
+     "expect": "standard"
+    },
+    {
+     "target": "preset-structure",
+     "title": "The structure",
+     "text": "Pairs, the correlation matrix and the stiff and sloppy directions.",
+     "open": {
+      "layer": "standard"
+     },
+     "action": "structure"
+    },
+    {
+     "target": "panel-pairs",
+     "title": "Pairs",
+     "text": "Choose the parameters with the list button in its head: all, none, the most correlated n, or one by one. Click a cell to enlarge it.",
+     "open": {
+      "layer": "standard",
+      "preset": "structure"
+     }
+    },
+    {
+     "target": "panel-sloppy",
+     "title": "Stiff and sloppy",
+     "text": "Which combinations of parameters the data fix and which they leave free.",
+     "open": {
+      "layer": "standard",
+      "preset": "structure"
+     }
+    },
+    {
+     "target": "preset-conditional",
+     "title": "The conditionals",
+     "text": "The conditional distributions and correlations: what remains when the other parameters are fixed at one parameter set.",
+     "open": {
+      "layer": "standard"
+     },
+     "action": "conditional"
+    },
+    {
+     "target": "run-go",
+     "title": "Run the conditionals",
+     "text": "Run computes them if they are not yet done.",
+     "action": "runLocal",
+     "expect": "cond"
+    },
+    {
+     "target": "panel-cond",
+     "title": "Conditional distributions",
+     "text": "On the diagonal the conditional over the marginal: the narrowing shows compensation. A cell left empty is narrower than the grid can show.",
+     "open": {
+      "layer": "standard",
+      "preset": "conditional"
+     }
+    },
+    {
+     "target": "panel-ccorr",
+     "title": "Conditional correlations",
+     "text": "Beside the marginal correlations, the average over draws of the conditional ones.",
+     "open": {
+      "layer": "standard",
+      "preset": "conditional"
+     }
+    },
+    {
+     "target": "settings-open",
+     "title": "Expert",
+     "text": "The expert layer adds the networks one by one and the local calibration.",
+     "action": "expert",
+     "expect": "expert"
+    },
+    {
+     "target": "preset-ensemble",
+     "title": "Ensemble and calibration",
+     "text": "The networks by colour; the coverage near every window of this recording.",
+     "open": {
+      "layer": "expert"
+     },
+     "action": "ensemble"
+    },
+    {
+     "target": "preset-verdict",
+     "title": "Back to the overview",
+     "text": "The default arrangement.",
+     "open": {
+      "layer": "expert"
+     },
+     "action": "verdict"
+    }
+   ]
+  }
+ ]
+}

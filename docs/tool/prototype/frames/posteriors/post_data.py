@@ -9,17 +9,21 @@ Writes:
   post_ref.json   the reference numbers, computed here with numpy / scipy from the SAME draws the page makes
                   (the page's generator is replayed below, bit for bit in its integer part): per window and pooled
                   quantiles (numpy.quantile, linear), contraction 1 - var / (1/12) (block 36's window_summary),
-                  the correlation matrix (numpy.corrcoef), the covariance's eigen-decomposition (numpy.linalg.eigh),
-                  the angular order of the eigenvectors, the members' quantiles, the gate's p-values (R8) and size
-                  (R9, R10: scipy.stats.beta.ppf), the coverage curve with its binomial band (scipy.stats.binom.ppf),
-                  the histograms (numpy.histogram, numpy.histogram2d).
-Everything is seeded (SEED below); nothing is read but this file. Pure ASCII, LF only.
+                  the members' quantiles, the gate's p-values (R8) and size (R9, R10: scipy.stats.beta.ppf); of the
+                  NODE's posterior, by the ENGINE's own functions (sbitool/poststruct.py, sbitool/conditionals.py, which
+                  call sbi) on the product's density written here: the best vector, the structure of its draws, the
+                  conditionals, the conditional correlations.
+Everything is seeded (SEED below); nothing is read but this file, the kit's model and sbitool. It needs torch and sbi and
+does not depend on the number of threads. Pure ASCII, LF only.
 
 What the data stand for (the engine's shapes, sbitool/session.py and sbitool/infer.py): p = 23 parameters in block
 35's unit box (the bundle declares no names, units or bounds that this script could read: see the README), an
 ensemble of M = 5 networks, n = 44 windows (4 subregions x 11 windows of W = 256 bins of 0.01 s in a 30-s recording),
 n_post draws per window, member k drawing n_post / M of them from seed + k. The gate: N_rank = 200 rank rows,
-N_null = 199 null rows, alpha 0.05, the size band at level 0.95.
+N_null = 199 null rows, alpha 0.05, the size band at level 0.95. The posterior of a NODE is the product over its windows of
+their posteriors (D-305); the frame takes each window's as one Gaussian IN u, the coordinate the product is made in: the
+window's Gaussian in z = logit(u), carried to u at its centre. (A product of n densities in z holds one Jacobian too few
+per window, so the product of the windows' Gaussians in z is not a Gaussian in either coordinate.)
 """
 import json
 import math
@@ -36,37 +40,25 @@ TW = W * DT
 K = int(round(T_REC / DT)) // W                     # whole windows per subregion (sbitool/windows.py: floor(K / W))
 N = C * K
 N_RANK, N_NULL, ALPHA, LEVEL = 200, 199, 0.05, 0.95
-N_CAL = 200
+N_CAL = 200                                         # held-out simulations; LOCAL_K of them near a window, LOCAL_NULL null curves
+LOCAL_K, LOCAL_NULL = 50, 200
 GROUPS = [3, 2, 2, 3, 2, 1, 2, 3, 2, 1, 2]          # parameters that compensate one another (rotations within a group)
 assert sum(GROUPS) == P
 CONFIGS = [{'seed': 4242, 'n_post': 100, 'span': [0.0, 30.0]}, {'seed': 7, 'n_post': 50, 'span': [5.12, 20.48]}]
-BETAS = [round(0.05 * i, 2) for i in range(21)]
 # the placeholder model (D-241): the frames' ONE model, read from the kit (placeholder_model.json via
 # kit_build.placeholder_model); its own 'log' flag says whether a prior is log-uniform (u in [0, 1] maps to
 # lo + u (hi - lo), or to lo (hi / lo)^u on a log axis). No names table of this layout's own.
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'shared', 'kit'))
 import kit_build  # noqa: E402
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', '..', '..', '..'))      # sbitool, for the reference numbers
 _PM = kit_build.placeholder_model(23)
 MODEL = [(q['id'], q['symbol'], q['unit'], float(q['range'][0]), float(q['range'][1]), bool(q.get('log', False))) for q in _PM['parameters']]
 assert len(MODEL) == 23
 PPC_N, PPC_THR, PPC_REF = 100, 0.1, (1, 7)       # simulated windows per check; the burst threshold; the reference window (subregion 2, window 8)
-COND_GRID, COND_N = 32, 20
-
-
-def logscaled(j):
-    return MODEL[j][5]
-
-
-def logpar(u, j):
-    """The stiff and sloppy directions' coordinate: ln of the value where the prior's range is positive, else the value
-    in units of the prior's width (so that no parameter weighs by its unit alone)."""
-    lo, hi = MODEL[j][3], MODEL[j][4]
-    return math.log(phys(u, j)) if lo > 0 else phys(u, j) / (hi - lo)
-
-
-def phys(u, j):
-    lo, hi = MODEL[j][3], MODEL[j][4]
-    return lo * (hi / lo) ** u if logscaled(j) else lo + u * (hi - lo)
+# the node's sample and conditionals (the configuration's defaults); the correlations are averaged over the first CONDITIONS
+# conditioning draws only (the engine's default is 500: too slow for a page)
+NODE = {'chains': 10, 'keep': 400, 'candidates': 20, 'grids': [50, 200], 'draw': 123, 'subset': [0, 5, 11, 22]}
+CONDITIONS = 4
 
 
 def r6(x):
@@ -211,15 +203,44 @@ def build():
                    'cal': [r6(round(x, 4)) for x in (cal_mis if mis else cal_well)]}
     data = {'_note': 'illustrative data of the Posteriors layout, written by post_data.py (seed %d); not a model\'s output' % SEED,
             'seed': SEED, 'p': P, 'M': M, 'C': C, 'K': K, 'n': N, 'W': W, 'dt': DT, 'T_rec': T_REC, 'tw': TW,
-            'names': ['\u03b8' + str(j + 1) for j in range(P)],
             'gate': {'alpha': ALPHA, 'n_rank': N_RANK, 'n_null': N_NULL, 'level': LEVEL, 'null_c': [int(x) for x in c_null], 'well_sub': well_sub},
-            'n_cal': N_CAL, 'betas': BETAS, 'ifr_dt': 0.1, 'ifr': ifr, 'traces': None, 'batch_rows': 256, 'ex': ex, 'defaults': CONFIGS[0],
+            'ifr_dt': 0.1, 'ifr': ifr, 'traces': None, 'batch_rows': 256, 'ex': ex, 'defaults': CONFIGS[0],
             'model': [{'id': q['id'], 'name': q['name'], 'symbol': q['symbol'], 'unit': q['unit'], 'range': [float(q['range'][0]), float(q['range'][1])], 'log': bool(q.get('log', False))} for q in _PM['parameters']],
             'model_name': _PM['name'],
-            'cond': {'grid': COND_GRID, 'n': COND_N}}
+            'conditions': CONDITIONS, 'local': local_grid()}
+    for key in ('well', 'mis'):
+        ex[key]['local'] = local_curves(ex[key], data['local'], bad if key == 'mis' else [])
     ppc(data, traces)
     data['traces'] = [[r6(round(x, 3)) for x in row] for row in traces]
     return data
+
+
+# ------------------------------------------------------------------ the local calibration (illustrative)
+def local_grid():
+    """The levels alpha (11, the ends left out) and the band: where a calibrated window's 11 shares lie together with
+    probability LEVEL at least (Bonferroni over the levels: Binomial(k, alpha) / k)."""
+    grid = np.linspace(0.0, 1.0, 13)[1:-1]
+    tail = (1.0 - LEVEL) / 2.0 / grid.size
+    return {'grid': [r6(v) for v in grid], 'lo': [r6(v) for v in stats.binom.ppf(tail, LOCAL_K, grid) / LOCAL_K],
+            'hi': [r6(v) for v in stats.binom.ppf(1.0 - tail, LOCAL_K, grid) / LOCAL_K], 'k': LOCAL_K, 'N': N_CAL, 'level': LEVEL}
+
+
+def local_curves(ex, L, bad):
+    """Per window: the share of its LOCAL_K held-out simulations whose level lies below alpha, at the 11 levels, and the
+    p-value of its largest distance to the diagonal against LOCAL_NULL uniform sets. A misspecified window takes the
+    simulations of the misspecified example (`cal`), every other window uniform levels."""
+    grid, null_rng = np.array(L['grid']), np.random.default_rng([SEED, 6])
+    null = np.array([np.max(np.abs(np.mean(null_rng.uniform(size=LOCAL_K)[:, None] < grid, axis=0) - grid)) for _ in range(LOCAL_NULL)])
+    pick = np.random.default_rng([SEED, 7])
+    curves, p, inside = [], [], []
+    good = np.random.default_rng([SEED, 4]).uniform(size=N_CAL)
+    for w in range(N):
+        cal = np.array(ex['cal']) if w in bad else good
+        c = np.mean(cal[pick.permutation(N_CAL)[:LOCAL_K]][:, None] < grid, axis=0)
+        curves.append([r6(v) for v in c])
+        p.append(r6((1 + int(np.sum(null >= np.max(np.abs(c - grid)) - 1e-12))) / (1.0 + LOCAL_NULL)))
+        inside.append(bool(np.all((c >= np.array(L['lo']) - 1e-9) & (c <= np.array(L['hi']) + 1e-9))))
+    return {'curves': curves, 'p': p, 'inside': inside}
 
 
 # ------------------------------------------------------------------ the posterior predictive check (illustrative simulator)
@@ -326,29 +347,6 @@ def in_span(data, span):
     return [w for w in range(data['n']) if data['ex']['well']['windows'][w]['t0'] >= span[0] - 1e-9 and data['ex']['well']['windows'][w]['t0'] + data['tw'] <= span[1] + 1e-9]
 
 
-def aoe(R):
-    """Angular order of the eigenvectors (Friendly 2002): the angle of each variable in the plane of the correlation
-    matrix's two leading eigenvectors, the circle cut at its widest gap."""
-    w, V = np.linalg.eigh(R)
-    V = signfix(V)                       # the page fixes each eigenvector's sign (largest component positive)
-    e1, e2 = V[:, -1], V[:, -2]
-    ang = np.arctan2(e2, e1)
-    o = list(np.argsort(ang, kind='stable'))
-    a = ang[o]
-    gaps = np.append(np.diff(a), a[0] + 2 * np.pi - a[-1])
-    cut = int(np.argmax(gaps))
-    return [int(x) for x in o[cut + 1:] + o[:cut + 1]]
-
-
-def signfix(V):
-    V = V.copy()
-    for k in range(V.shape[1]):
-        j = int(np.argmax(np.abs(V[:, k])))
-        if V[j, k] < 0:
-            V[:, k] = -V[:, k]
-    return V
-
-
 def reference(data):
     ref = {'configs': []}
     g = data['gate']
@@ -356,14 +354,10 @@ def reference(data):
     a = (1.0 - g['level']) / 2.0
     lo, hi = stats.beta.ppf([a, 1.0 - a], kg, g['n_null'] + 1 - kg)
     ref['size'] = {'k_gate': kg, 'size_mean': kg / float(g['n_null'] + 1), 'size_lo': float(lo), 'size_hi': float(hi)}
-    ref['band'] = {'lo': [float(stats.binom.ppf(0.025, data['n_cal'], b)) / data['n_cal'] for b in data['betas']],
-                   'hi': [float(stats.binom.ppf(0.975, data['n_cal'], b)) / data['n_cal'] for b in data['betas']]}
     for key in ('well', 'mis'):
         ex = data['ex'][key]
         p = pvals(np.array(ex['gate_c']), np.array(g['null_c']))
-        cal = np.array(ex['cal'])
         ref['gate_' + key] = {'p': p.tolist(), 'flag': (p < g['alpha']).tolist(), 'T': [c / float(M * N_RANK) for c in ex['gate_c']]}
-        ref['cov_' + key] = [float(np.mean(cal <= b)) for b in data['betas']]
     for cfg in CONFIGS:
         rows = in_span(data, cfg['span'])
         out = {'cfg': cfg, 'rows': rows}
@@ -376,123 +370,100 @@ def reference(data):
             var = pooled.var(axis=0, ddof=1)
             contr = 1.0 - var / (1.0 / 12.0)
             order = sorted(range(P), key=lambda j: (-contr[j], j))
-            Z = np.log(pooled / (1.0 - pooled))                 # the unconstrained coordinates z = logit(u)
-            R = np.corrcoef(Z.T)
-            LP = np.array([[logpar(u, j) for j, u in enumerate(row)] for row in pooled])
-            Cv = np.cov(LP.T, ddof=1)                           # log-parameters where the range is positive
-            ev, V = np.linalg.eigh(Cv)
-            V = signfix(V)
             wq = np.array([np.quantile(d, [0.05, 0.5, 0.95], axis=0) for d in D])
             wc = np.array([1.0 - d.var(axis=0, ddof=1) / (1.0 / 12.0) for d in D])
             memq = []
             for m in range(M):
                 dmem = np.concatenate([d[m * per:(m + 1) * per] for d in D])
                 memq.append(np.quantile(dmem, [0.05, 0.5, 0.95], axis=0).tolist())
-            j0 = order[0]
-            h, _ = np.histogram(pooled[:, j0], bins=25, range=(0.0, 1.0), density=True)
-            h2, _, _ = np.histogram2d(pooled[:, order[0]], pooled[:, order[1]], bins=20, range=[[0, 1], [0, 1]])
             out[key] = {'q05': q[0].tolist(), 'q50': q[1].tolist(), 'q95': q[2].tolist(), 'mean': pooled.mean(axis=0).tolist(),
-                        'sd': np.sqrt(var).tolist(), 'contraction': contr.tolist(), 'order': order, 'corr': R.tolist(),
-                        'eig': ev.tolist(), 'vec': V.tolist(), 'aoe': aoe(R), 'wq05': wq[:, 0, :].tolist(), 'wq50': wq[:, 1, :].tolist(),
-                        'wq95': wq[:, 2, :].tolist(), 'wcontr': wc.tolist(), 'mem': memq, 'hist_j': j0, 'hist': h.tolist(),
-                        'h2_ij': [order[0], order[1]], 'h2': h2.tolist(), 'n_draws': int(pooled.shape[0]),
-                        'first': pooled[0].tolist()}
+                        'sd': np.sqrt(var).tolist(), 'contraction': contr.tolist(), 'order': order, 'wq05': wq[:, 0, :].tolist(), 'wq50': wq[:, 1, :].tolist(),
+                        'wq95': wq[:, 2, :].tolist(), 'wcontr': wc.tolist(), 'mem': memq, 'n_draws': int(pooled.shape[0]), 'first': pooled[0].tolist()}
             if cfg is CONFIGS[0]:
-                out[key]['cond'] = conditional_ref(data, ex, rows, pooled, cfg['seed'])
+                flag = pvals(np.array(ex['gate_c']), np.array(g['null_c'])) < g['alpha']
+                out[key]['node'] = node_ref(data, ex, [w for w in rows if not flag[w]], {w: D[i] for i, w in enumerate(rows)}, cfg['seed'])
                 out[key]['ppc'] = ppc_ref(data, key)
         ref['configs'].append(out)
     return ref
 
 
-# ------------------------------------------------------------------ the posterior's own density: a Gaussian mixture in z = logit(u)
-def mixture(data, ex, rows):
-    """The pooled posterior over the windows `rows` is exactly the mixture, with equal weights, of the Gaussians in z of
-    every window w and network m: mean mu_w + ms_w dm_m, covariance L L^T of the window's class."""
-    Ls = [np.array(L) for L in ex['L']]
-    Sig = [L.dot(L.T) for L in Ls]
-    Lam = [np.linalg.inv(S) for S in Sig]
-    ld = [float(np.linalg.slogdet(S)[1]) for S in Sig]
-    means, cls = [], []
-    dm = np.array(ex['dm'])
-    for w in rows:
-        win = ex['windows'][w]
-        for m in range(M):
-            means.append(np.array(win['mu']) + win['ms'] * dm[m])
-            cls.append(win['L'])
-    return {'means': np.array(means), 'cls': np.array(cls), 'Sig': Sig, 'Lam': Lam, 'ld': ld}
+# ------------------------------------------------------------------ the node's posterior: the product over its windows, by the engine
+class Density(object):
+    """The log of the product over the windows of their posteriors, each ONE Gaussian in u: mean 1 / (1 + exp(-z)) at the
+    centre z (the mean of the networks' centres), covariance the window's in z times the slopes m (1 - m). In the form
+    sbi and sbitool.conditionals ask for (log_prob of a tensor in u); -infinity outside the box."""
+
+    def __init__(self, ex, rows):
+        from scipy.stats import multivariate_normal
+        dm, Ls = np.array(ex['dm']).mean(axis=0), [np.array(L) for L in ex['L']]
+        self.parts = []
+        for w in rows:
+            win = ex['windows'][w]
+            m = 1.0 / (1.0 + np.exp(-(np.array(win['mu']) + win['ms'] * dm)))
+            s = (m * (1.0 - m))[:, None] * Ls[win['L']]
+            self.parts.append(multivariate_normal(m, s.dot(s.T), allow_singular=False))
+
+    def log_joint(self, U):
+        U = np.atleast_2d(np.asarray(U, dtype=float))
+        out = np.full(U.shape[0], -np.inf)
+        ok = np.all((U > 0) & (U < 1), axis=1)
+        out[ok] = sum(np.atleast_1d(q.logpdf(U[ok])) for q in self.parts)
+        return out
+
+    def log_prob(self, theta):
+        import torch
+        return torch.from_numpy(self.log_joint(torch.atleast_2d(torch.as_tensor(theta)).numpy()))
 
 
-def cond_weights(X, zs, a):
-    """For the block a of the coordinates: per component the conditional mean and covariance of z_a given z*_{-a},
-    and the normalised weights (each proportional to the component's density of z*_{-a})."""
-    K_ = X['means'].shape[0]
-    mus, covs, lw = [], [], np.empty(K_)
-    for k in range(K_):
-        c = X['cls'][k]
-        Lam, m = X['Lam'][c], X['means'][k]
-        dz = zs - m
-        v = Lam.dot(dz)
-        Laa = Lam[np.ix_(a, a)]
-        Ca = np.linalg.inv(Laa)
-        mu = m[a] - Ca.dot(v[a] - Laa.dot(dz[a]))
-        full = -0.5 * (dz.dot(v) + X['ld'][c] + P * math.log(2 * math.pi))
-        e = zs[a] - mu
-        part = -0.5 * (e.dot(np.linalg.solve(Ca, e)) + np.linalg.slogdet(Ca)[1] + len(a) * math.log(2 * math.pi))
-        lw[k] = full - part
-        mus.append(mu)
-        covs.append(Ca)
-    lw -= lw.max()
-    w = np.exp(lw)
-    return np.array(mus), np.array(covs), w / w.sum()
+def cond_draw_indices(seed, n, S):
+    """The page's conditioning draws: the first n of a partial shuffle of 0..S-1 (each draw once)."""
+    r, o = mulberry32((seed + 777) & 0xFFFFFFFF), list(range(S))
+    for k in range(min(n, S)):
+        j = k + int(math.floor(r() * (S - k)))
+        o[k], o[j] = o[j], o[k]
+    return o[:n]
 
 
-def grid_of(pooled, j, G):
-    lo, hi = pooled[:, j].min(), pooled[:, j].max()
-    pad = 0.05 * (hi - lo if hi > lo else 0.01)
-    lo, hi = max(1e-4, lo - pad), min(1 - 1e-4, hi + pad)
-    return lo + (hi - lo) * (np.arange(G) + 0.5) / G, lo, hi
+def node_draws(prec, mean, S, seed):
+    """The page's draws of the product (post_core.js nodeDraws): the Gaussian's, those outside the box left out."""
+    r, L, out = mulberry32(stream_seed(seed, 97, 0)), np.linalg.cholesky(prec), []
+    while len(out) < S:
+        x = mean + np.linalg.solve(L.T, np.array(normals(r, P)))
+        if np.all((x > 0) & (x < 1)):
+            out.append(x)
+    return np.array(out)
 
 
-def median_draw(pooled):
-    Z = np.log(pooled / (1.0 - pooled))
-    md, sd = np.median(Z, axis=0), Z.std(axis=0, ddof=1)
-    return int(np.argmin((((Z - md) / sd) ** 2).sum(axis=1)))
-
-
-def cond_draw_indices(seed, n, npool):
-    r = mulberry32((seed + 777) & 0xFFFFFFFF)
-    return [int(math.floor(r() * npool)) for _ in range(n)]
-
-
-def conditional_ref(data, ex, rows, pooled, seed):
-    X = mixture(data, ex, rows)
-    G = COND_GRID
-    i0 = median_draw(pooled)
-    zs = np.log(pooled[i0] / (1.0 - pooled[i0]))
-    one = []
-    for j in range(P):
-        mus, covs, w = cond_weights(X, zs, [j])
-        ug, lo, hi = grid_of(pooled, j, G)
-        zg = np.log(ug / (1 - ug))
-        f = np.zeros(G)
-        for k in range(len(w)):
-            s2 = covs[k][0, 0]
-            f += w[k] * np.exp(-0.5 * (zg - mus[k][0]) ** 2 / s2) / math.sqrt(2 * math.pi * s2)
-        one.append({'lo': float(lo), 'hi': float(hi), 'f': (f / (ug * (1 - ug))).tolist()})
-    # the conditional correlation matrix: the average over the conditioning draws of r of each 2-D conditional (in z)
-    idx = cond_draw_indices(seed, COND_N, pooled.shape[0])
-    Rc = np.zeros((P, P))
-    for i in idx:
-        z2 = np.log(pooled[i] / (1.0 - pooled[i]))
-        for a in range(P):
-            for b in range(a + 1, P):
-                mus, covs, w = cond_weights(X, z2, [a, b])
-                mean = (w[:, None] * mus).sum(0)
-                sec = (w[:, None, None] * (covs + mus[:, :, None] * mus[:, None, :])).sum(0) - np.outer(mean, mean)
-                Rc[a, b] += sec[0, 1] / math.sqrt(sec[0, 0] * sec[1, 1])
-    Rc /= len(idx)
-    Rc = Rc + Rc.T + np.eye(P)
-    return {'point': i0, 'draws': idx, 'one': one, 'ccorr': Rc.tolist()}
+def node_ref(data, ex, rows, draws, seed):
+    """The numbers of the node's steps at the default settings, by the engine's functions on this script's density."""
+    from sbitool import conditionals as CO, poststruct as PS
+    den = Density(ex, rows)
+    lq = np.stack([q.logpdf(draws[w]) for q, w in zip(den.parts, rows)])
+    top = np.argsort(-lq, axis=1, kind='stable')[:, :NODE['candidates']]
+    cand = np.concatenate([draws[w][t] for w, t in zip(rows, top)])
+    J = den.log_joint(cand)
+    best = cand[int(np.argmax(J))]
+    prec = sum(np.linalg.inv(q.cov) for q in den.parts)
+    mean = np.linalg.solve(prec, sum(np.linalg.solve(q.cov, q.mean) for q in den.parts))
+    U = node_draws(prec, mean, NODE['chains'] * NODE['keep'], seed)
+    q, R_, st = PS.quantiles(U), PS.correlation(U)['r'], PS.stiff_sloppy(U, [(m[3], m[4]) for m in MODEL])
+    lim, idx = PS.limits(U), cond_draw_indices(seed, CONDITIONS, U.shape[0])
+    pairs = [(0, 1), (1, 10), (21, 22)]
+    iu = list(zip(*np.triu_indices(P, 1)))
+    ph = PS.pair_hists(U, lim)
+    out = {'rows': rows, 'best': best.tolist(), 'J_best': float(J.max()), 'J_draws': float(den.log_joint(U).max()), 'first': U[0].tolist(), 'last': U[-1].tolist(),
+           'structure': dict({k: v.tolist() for k, v in q.items()}, r=R_.tolist(), lam=st['lambda'].tolist(), V=st['V'].tolist(), prior_var=st['prior_var'].tolist(), lim=lim.tolist(),
+                             order=PS.order_contraction(q['contraction']).tolist(), aoe=PS.order_angular(R_).tolist(), density=PS.marginals(U, 25)['density'].tolist(),
+                             pairs=[[a, b, ph[iu.index((a, b))].tolist()] for a, b in pairs])}
+    d = CO.distributions(den, best, NODE['grids'][0])
+    out['cond'] = {'one': d['one'].tolist(), 'narrow_one': d['narrow_one'].tolist(), 'narrow_two': d['narrow_two'].tolist(), 'pairs': [[a, b, d['two'][iu.index((a, b))].tolist()] for a, b in pairs]}
+    sub = NODE['subset']
+    d = CO.distributions(den, U[NODE['draw']], NODE['grids'][1], subset=sub)
+    out['cond_draw'] = {'draw': NODE['draw'], 'subset': sub, 'one': d['one'].tolist(), 'narrow_one': d['narrow_one'].tolist(), 'narrow_two': d['narrow_two'].tolist()}
+    c = CO.correlations_at(den, U[idx], NODE['grids'][0])
+    a = CO.average(c['r'], c['narrow'], float(U.shape[0]))
+    out['ccorr'] = {'draws': idx, 'R': [[None if math.isnan(v) else v for v in row] for row in a['R'].tolist()], 'unresolved_share': a['unresolved_share']}
+    return out
 
 
 def tail_p(sims, v):

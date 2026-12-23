@@ -16,7 +16,7 @@
   },
   {
    "name": "hold",
-   "eval": "(function(){var c=window.__dc.inst;window.__pq=[];c._hostExtra={timer:{set:function(f){window.__pq.push(f);return window.__pq.length},clear:function(){}}};c.setState({runSel:{windows:true,draws:true,gate:true,summaries:true,cond:true}});return 1})()",
+   "eval": "(function(){var c=window.__dc.inst;window.__pq=[];c._hostExtra={timer:{set:function(f){window.__pq.push(f);return window.__pq.length},clear:function(){}}};c.setState({runSel:{windows:true,draws:true,gate:true,summaries:true,local:true,node:true,sample:true,structure:true,cond:true,ccorr:true}});return 1})()",
    "wait": 200
   },
   {
@@ -35,7 +35,7 @@
    "name": "ran",
    "screenshot": true,
    "audit": true,
-   "wait": 10000
+   "wait": 22000
   },
   {
    "name": "rec-chooser",
@@ -82,6 +82,10 @@
    "click": "tour:route-hpc"
   },
   {
+   "name": "bins",
+   "eval": "window.__dc.inst._setParam('bins',26)"
+  },
+  {
    "name": "runpanel-hpc",
    "screenshot": true,
    "audit": true,
@@ -92,6 +96,16 @@
    "screenshot": true,
    "audit": true,
    "click": "tour:load-results"
+  },
+  {
+   "name": "bins-back",
+   "eval": "window.__dc.inst._setParam('bins',25)",
+   "wait": 300
+  },
+  {
+   "name": "load-again",
+   "eval": "window.__dc.inst._loadResults()",
+   "wait": 300
   },
   {
    "name": "local",
@@ -219,7 +233,7 @@
    "name": "window-selected",
    "screenshot": true,
    "audit": true,
-   "eval": "window.__dc.inst.kitSelect(['w18'],'set')"
+   "eval": "window.__dc.inst.kitSelect(['w1-7'],'set')"
   },
   {
    "name": "window-detail",
@@ -273,7 +287,8 @@
    "screenshot": true,
    "audit": true,
    "click": "tour:run-go",
-   "waitMax": 30000
+   "waitMax": 40000,
+   "wait": 18000
   },
   {
    "name": "flag",
