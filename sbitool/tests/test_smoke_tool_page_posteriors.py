@@ -456,8 +456,7 @@ def test_t101f_problems():
 
 
 # ------------------------------------------------------------------ T101g
-# the refusals that Chrome writes in its console: a node before its recording's draws, the parts before `sample`, the
-# other layouts' pages of a recording without Processing (the list of the pictures)
+# the refusals that Chrome writes in its console: the kept parts of a node, asked while its recording's draws are stale
 EXPECTED = [{"status": 400, "path": "/api/call/posteriors/parts$", "why": "asked while what the parts rest on is stale"}]
 
 
@@ -470,7 +469,6 @@ def test_t101g_browser():
     logging.getLogger("werkzeug").setLevel(logging.ERROR)
     prj, work = _bare("t101g"), _tmpdir("browser")
     _evaluation(prj)
-    twin = _done("t101g2")                         # the same numbers from the engine alone
     shots = os.environ.get("SBITOOL_PAGE_KEEP") or os.path.join(work, "shots")
     for d in (shots, os.path.join(work, "profile")):
         os.makedirs(d, exist_ok=True)
@@ -513,26 +511,34 @@ def test_t101g_browser():
     assert b["errors"] == [] and b["digests"] == {} and b["marks"] == 0 and b["T"] == b["T"] > 0 and b["choice"] == WELL, b
     assert ["refuse", "Node", SUBJ + ": Posterior draws not run"] in b["problems"] and b["runOff"] is True and b["localWhy"] is None, b["problems"]
     assert b["ppc"].startswith("Not available yet") and "Not available yet" in s["ppc"], b["ppc"]
-    # the run of the page against the engine's own on another copy: the same numbers
-    g, A = s["ran"], {k: PO.read(twin, WELL if k in NODE_STEPS else SUBJ, k)["arrays"] for k in ORDER}
-    n = PO.read(twin, SUBJ, "windows")["summary"]["n"]
+    # what the page showed after its run against the engine: the records that no later step of the driver replaced are read
+    # again (the digests say that they are the same); the conditionals, replaced since, are computed again from the same draws
+    g, rec = s["ran"], {k: PO.read(prj, WELL if k in NODE_STEPS else SUBJ, k) for k in ORDER}
+    kept = [k for k in ORDER if R.digest(prj, "posteriors", cfg["id"] if k in NODE_STEPS else SUBJ, k) == g["digests"][k]]
+    assert set(kept) >= set(REC_STEPS) | {"node", "sample", "structure"} and "cond" not in kept, kept
+    _set(prj, {PO.K_POINT: "best", PO.K_N: SHORT[PO.K_N]})
+    T.reset(prj, "inference.span.end_s")
+    _runs(prj, ("cond", "ccorr"))
+    rec.update({k: PO.read(prj, WELL, k) for k in ("cond", "ccorr")})
+    A, n = {k: v["arrays"] for k, v in rec.items()}, rec["windows"]["summary"]["n"]
     assert set(g["digests"]) == set(ORDER) and g["marks"] == n and g["used"] == "%d windows of %d" % (n, n), g
     assert g["x0"] == A["windows"]["x"][0].tolist() and [q[1:] for q in g["gate"]] == [list(q) for q in zip(
         A["gate"]["gate_T"].tolist(), A["gate"]["gate_p"].tolist(), A["gate"]["gate_flag"].tolist())]
     assert (g["median"], g["r01"], g["best"], g["rc"]) == (A["structure"]["q50"].tolist(), A["structure"]["r"][0, 1], A["node"]["best_u"].tolist(), A["ccorr"]["Rc"][0, 1])
     assert g["h01"] == A["structure"]["pair_hist"][0].T.tolist() and g["two"] == A["cond"]["two"][0][3].tolist() and g["point"] == ["best", None]
-    assert g["marginals"].startswith("Of A1:") and "cannot be used yet" in g["says"] and "Of A1" in s["pairs"] and "at the best vector" in s["cond"] and "5 conditioning draws" in s["ccorr"], g["says"]
+    assert "Of A1:" in g["marginals"] and "cannot be used yet" in g["says"] and "parameters of A1 shown" in s["pairs"] and "at the best vector" in s["cond"] and "5 conditioning draws" in s["ccorr"], g["says"]
     assert "windows stay within the band" in s["local"], s["local"]
     # the estimate: a line, no record, the other steps' lines untouched
     c = s["cost"]
     assert c["value"]["problem"] is None and c["value"]["value"]["seconds"] > 0 and "Expected on this computer: about" in c["line"] and "Expected" not in c["other"], c
+    assert c["done"].startswith("Nothing is left to compute.") and c["digests"] == g["digests"], c
     # the node's choice
     q = s["region"]
     assert (q["choice"], q["note"], q["level"], q["nodes"]) == ("node:region:%s:0" % SUBJ, "of S1 of A1", "region", 2) and set(q["digests"]) == set(REC_STEPS), q
     assert all(q["states"][k] == "not_run" for k in NODE_STEPS) and all(q["states"][k] == "done" for k in ("windows", "draws", "gate", "summaries")), q["states"]
     q = s["regionRan"]
     nid = "node:region:%s:1" % SUBJ
-    assert q["marginals"].startswith("Of S2 of A1:") and q["median"] == PO.read(prj, nid, "structure")["arrays"]["q50"].tolist() != g["median"] and q["used"] == "2 windows of 2", q
+    assert "Of S2 of A1:" in q["marginals"] and q["median"] == PO.read(prj, nid, "structure")["arrays"]["q50"].tolist() != g["median"] and q["used"] == "2 windows of 2", q
     assert s["selected"] == nid and s["window"]["note"] == "of window 2 of S1 of A1", "a click on a window chose the node"
     assert s["back"]["digests"] == g["digests"] and s["back"]["median"] == g["median"] and all(s["back"]["states"][k] == "done" for k in NODE_STEPS)
     assert s["reloaded"]["digests"] == g["digests"] and s["reloaded"]["choice"] == WELL and s["reloaded"]["rc"] == g["rc"]

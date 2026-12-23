@@ -241,7 +241,7 @@ function kitLayout(kit) {
   function costLine(step) { return function (S0) { var id = 'cost_' + step, a = (host().actions || {})[id] || {}, v = a.value, pt = kit.data['parts_' + step], out = [];
     if (pt && num(pt.done) && pt.done > 0 && pt.done < pt.n) out.push(pt.done + ' of ' + pt.n + ' parts are kept: a run goes on from them.');
     if (a.running) out.push('Timing the node\u2019s density.'); else if (a.problem) out.push(a.problem.line + '.');
-    else if (v) out.push(num(v.seconds) ? 'Expected on this computer: ' + secondsText(v.seconds) + (v.parts > 1 ? ', in ' + v.parts + ' parts' : '') + (v.note ? ' (' + v.note + ')' : '') + '.' : 'Not estimated' + (v.note ? ': ' + v.note : '') + '.');
+    else if (v) out.push(v.seconds === 0 ? 'Nothing is left to compute.' : num(v.seconds) ? 'Expected on this computer: ' + secondsText(v.seconds) + (v.parts > 1 ? ', in ' + v.parts + ' parts' : '') + (v.note ? ' (' + v.note + ')' : '') + '.' : 'Not estimated' + (v.note ? ': ' + v.note : '') + '.');
     return { text: out.join(' '), busy: !!a.running, buttons: [{ id: 'estimate', label: 'Estimate', title: 'How long this step would take on this computer, from a timing of the node\u2019s density', do: function () { host().start(id); } }] }; }; }
   var NO_BAND = 'The set of simulated windows is too small to say what share a calibrated gate flags.';
   var LENGTH = num(kit.data.T) ? kit.data.T : null, TW = num(kit.data.window_s) ? ' = ' + kit.data.window_s + ' s' : '', NOT_YET = 'Not available yet: it needs the simulator of recordings on the cluster, which is not built.';

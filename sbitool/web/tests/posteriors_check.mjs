@@ -46,8 +46,9 @@ async function run() {
   await click(T('preset-ensemble')); await sleep(400); S.local = await info('local'); await shot('ensemble');
   await click(T('preset-predictive')); await sleep(300); S.ppc = await status('ppc'); await shot('predictive'); await click(T('preset-verdict')); await sleep(300);
   // ---- the time of a step, asked for: a line, no record
-  await click(T('run-open')); await sleep(200); await click(T('step-act-ccorr-estimate')); await until(function () { const a = __app.shell.host().data.host.actions.cost_ccorr; return !a.running && (a.value || a.problem); }, 'the estimate', 60000); await sleep(200);
-  S.cost = { line: await text(T('step-line-ccorr')), value: await ev(function () { return __app.shell.host().data.host.actions.cost_ccorr; }), other: await text(T('step-line-cond')) }; await ev(function (s) { document.querySelector(s).scrollIntoView({ block: 'center' }); }, T('step-line-ccorr')); await shot('estimate'); await page.keyboard.press('Escape');
+  await click(T('run-open')); await sleep(200);
+  for (const s of ['ccorr', 'cond']) { await click(T('step-act-' + s + '-estimate')); await until(function (q) { const a = __app.shell.host().data.host.actions['cost_' + q]; return !a.running && (a.value || a.problem); }, 'the estimate of ' + s, 60000, s); await sleep(200); }
+  S.cost = { line: await text(T('step-line-cond')), value: await ev(function () { return __app.shell.host().data.host.actions.cost_cond; }), done: await text(T('step-line-ccorr')), other: await text(T('step-line-node')), digests: (await ev(look)).digests }; await ev(function (s) { document.querySelector(s).scrollIntoView({ block: 'center' }); }, T('step-line-ccorr')); await shot('estimate'); await page.keyboard.press('Escape');
   // ---- another node: the level Region, by hand; its steps have not run, the recording's stay
   await pick('level', 'Region'); await chosen('node:region:' + SUBJ + ':0'); await sleep(300); S.region = await ev(look); S.region.states = await d.states(SUBJ); await shot('region');
   await pick('which', 'S2'); await chosen('node:region:' + SUBJ + ':1'); await sleep(200); await click(T('run-go')); await settled(all(NODE, 'done'), 'the run of the region', SUBJ); await quiet(); await has(NODE); S.regionRan = await ev(look); S.regionRan.marginals = await info('marginals'); await shot('region_ran');
@@ -65,7 +66,7 @@ async function run() {
   await ev(function () { const h = __app.shell.host(), t = h.kit.state().results.windows.tw; h.kit.setTime(0, t); }); await sleep(300); await click(T('cardbtn-span-nav')); await settled({ windows: 'stale', draws: 'stale' }, 'the span changed', SUBJ); S.span = (await ev(look)).params; await shot('span');
   // ---- pictures exported, from the records
   S.picture = await ev(async function (u) {
-    const all = await __app.shell.panels({ subject: u }), a = __app.shell.api, sent = {}, api = Object.assign({}, a, { newUpload: async function () { return 'none'; }, putUpload: async function (id, name, blob, drawn) { const m = await createImageBitmap(blob); sent[name] = { w: m.width, h: m.height, bytes: blob.size, drawn: drawn }; } });
+    const all = await __app.shell.panels({ subject: u.rec }), a = __app.shell.api, sent = {}, api = Object.assign({}, a, { newUpload: async function () { return 'none'; }, putUpload: async function (id, name, blob, drawn) { const m = await createImageBitmap(blob); sent[name] = { w: m.width, h: m.height, bytes: blob.size, drawn: drawn }; } });
     const r = await __app.shell.figures({ api: api, plan: { figures: [['misspec', u.rec], ['windows', u.rec], ['pairs', u.node], ['cond', u.node]].map(function (p) { return { name: p[0], layout: 'posteriors', subject: p[1], panel: p[0], digests: {} }; }) } });
     return { panels: all.posteriors, sent: sent, missing: r.missing };
   }, { subject: SUBJ, rec: SUBJ, node: cfg.id });

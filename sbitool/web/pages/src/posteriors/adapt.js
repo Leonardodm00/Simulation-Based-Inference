@@ -60,15 +60,17 @@ var kitAdapt = (function () {
         bad: n1 && n2 ? function (i, j) { if (j === undefined) return !(n1[i] >= s.narrow_min); var x = Math.min(i, j), y = Math.max(i, j); return !(n2[x * (2 * p - x - 1) / 2 + (y - x - 1)] >= s.narrow_min); } : null, nBad: s.n_unresolved, nPairs: s.n_pairs, gridNeeded: given(s.grid_needed), mixed: given(s.mixed), reasons: s.reasons }; },
     ccorr: function (s, a) { return { spec: s.spec, R: rows(a.Rc), N: s.N, unresolved: s.unresolved_share, mixed: s.mixed, reasons: s.reasons }; } };
 
+  // a line of the steps, which a picture off the page (its subject the node itself) does not show: not asked there, where it
+  // would be refused for a node whose recordings' draws are stale and the picture with it
   function parts(step, need) { return { engine: 'posteriors', method: 'parts', on: function (c) { return [c.digests.node, c.digests[need], c.digests[step]]; },
-    args: function (c) { return c.choice && c.S && c.digests[need] ? { subject: c.choice, step: step, params: c.params() } : null; }, form: function (v) { return { done: v.done, n: v.n_units }; } }; }
+    args: function (c) { return !isNode(c.subj) && c.choice && c.S && c.digests[need] ? { subject: c.choice, step: step, params: c.params() } : null; }, form: function (v) { return { done: v.done, n: v.n_units }; } }; }
   var actions = {};
   COSTED.forEach(function (step) { actions['cost_' + step] = { engine: 'posteriors', method: 'expected_cost', on: function (c) { return [c.choice, c.S && c.params(), c.digests.node, c.digests.sample]; }, args: function (c) { return { subject: c.choice, step: step, params: c.params() }; } }; });
 
   return {
     engine: 'posteriors', layout: 'posteriors', section: 'inference',
     subject: function (c) { var node = c.choice || null, mine = isNode(c.subj);
-      if (!c.step) return { subject: mine ? null : c.subj, node: node };
+      if (!c.step) return { subject: mine ? node : c.subj, node: node };
       return RECORDING.indexOf(c.step) >= 0 ? (mine ? null : { subject: c.subj, node: null }) : node ? { subject: node, node: node } : null; },
     choice: { first: [
       ['nodes', 'default_node', function (c) { return isNode(c.subj) ? null : { subject: c.subj }; }],
@@ -80,7 +82,7 @@ var kitAdapt = (function () {
     extra: [['processing', 'metadata', function (c) { return isNode(c.subj) ? null : { subject: c.subj }; }], ['posteriors', 'problems', function (c) { return isNode(c.subj) ? null : { subject: c.subj }; }]],
     data: function (project, extra, c) { var man = c.model && c.model.manifest, x = man && man.extraction, no = (extra[1] || []).filter(function (q) { return q.name === NO_LOCAL; })[0];
       return { model: model(man), M: man ? given(man.M) : null, W: man ? given(man.W) : null, window_s: x && man.W ? man.W * x.w_size_s : null, n_sub: x ? given(x.n_subsets) : null, batch_rows: man && man.sample ? given(man.sample.batch_rows) : null, gate: gateOf(man),
-        subject: c.recordings.length ? c.recordings[0].subject : null, subjects: c.recordings.map(function (r) { return { id: r.subject, name: r.name, batch: r.label }; }),
+        subject: c.recordings.length ? c.recordings[0].subject : null, subjects: c.recordings.map(function (r) { return { id: r.subject, name: r.name, batch: r.label }; }).concat(isNode(c.subj) ? [{ id: c.subj, name: c.answers[3].name, batch: '' }] : []),   // the kit shows no subject that is not listed
         T: extra[0] && extra[0].recording ? given(extra[0].recording.duration_s) : null, localWhy: no ? no.line + '. ' + no.what : null }; },
     arrays: { windows: ['subregion', 'window_idx', 't_start_s', 'x', 'trace'], draws: ['subregion', 'window_idx', 't_start_s', 'mix_sd'], gate: ['gate_T', 'gate_p', 'gate_flag', 'T_null'],
       summaries: ['q05', 'q50', 'q95', 'mix_counts', 'mix_q05', 'mix_q50', 'mix_q95', 'member_q05', 'member_q50', 'member_q95', 'member_spread'], local: ['alpha_grid', 'curves', 'lo', 'hi', 'p_value', 'inside'], node: ['best_u'], sample: [],
