@@ -20,3 +20,5 @@ data_async = dict(data, asyncDemo={'ms': {'summaries': 2400, 'embedding': 2400},
 print('written', kit_build.build('Kit demo, asynchronous steps', [HERE + 'demo_layout.js'], data_async, os.path.join(OUT, 'KitDemoAsync.dc.html'), tours=tours, props=props))
 # (2026-12-22, README (13)) the same demo with a host: demo_host.js stands in for the application's kit_host.js
 print('written', kit_build.build('Kit demo, with a host', [HERE + 'demo_layout.js', HERE + 'demo_host.js'], data, os.path.join(OUT, 'KitDemoHost.dc.html'), tours=tours, props=props))
+# (2026-12-22, README (14)) what the application's pages need of the kit, each once: demo_needs.js adds them to the demo
+print('written', kit_build.build('Kit demo, the pages\u2019 needs', [HERE + 'demo_layout.js', HERE + 'demo_needs.js'], data, os.path.join(OUT, 'KitDemoNeeds.dc.html'), tours=tours, props=props))

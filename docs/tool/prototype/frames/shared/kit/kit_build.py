@@ -74,7 +74,7 @@ def seg(lst, var):
 
 
 PROWS = ('<sc-for list="{{ %s }}" as="pr" hint-placeholder-count="2"><div class="kt-prow" id="{{ pr.domId }}" data-tour="{{ pr.tour }}">'
-         '<div class="kt-pr1"><span class="kt-pn"><i class="kt-dot" style="visibility: {{ pr.markVis }}" title="Differs from the default"></i>{{ pr.name }}<sc-if value="{{ pr.exOn }}" hint-placeholder-val="{{ false }}"><button type="button" class="kt-ib kt-exi" data-tour="{{ pr.exTour }}" aria-label="{{ pr.exAria }}" title="{{ pr.exAria }}" aria-pressed="{{ pr.exPressed }}" onClick="{{ pr.exToggle }}">' + ICONS['INFO'] + '</button></sc-if></span><span class="kt-pv">{{ pr.valText }}</span></div>'
+         '<div class="kt-pr1"><span class="kt-pn"><i class="{{ pr.markCls }}" style="visibility: {{ pr.markVis }}" title="{{ pr.markTitle }}"></i>{{ pr.name }}<sc-if value="{{ pr.exOn }}" hint-placeholder-val="{{ false }}"><button type="button" class="kt-ib kt-exi" data-tour="{{ pr.exTour }}" aria-label="{{ pr.exAria }}" title="{{ pr.exAria }}" aria-pressed="{{ pr.exPressed }}" onClick="{{ pr.exToggle }}">' + ICONS['INFO'] + '</button></sc-if><sc-if value="{{ pr.ownOn }}" hint-placeholder-val="{{ false }}"><button type="button" class="kt-ib kt-exi" data-tour="{{ pr.ownTour }}" aria-label="{{ pr.ownAria }}" title="{{ pr.ownAria }}" disabled="{{ pr.ownDis }}" onClick="{{ pr.ownReset }}">' + ICONS['RESET'] + '</button></sc-if></span><span class="kt-pv">{{ pr.valText }}</span></div>'
          '<sc-if value="{{ pr.exShow }}" hint-placeholder-val="{{ false }}"><div class="kt-exbox" role="note"><sc-for list="{{ pr.exSecs }}" as="xs" hint-placeholder-count="1"><p class="kt-dl">{{ xs.head }}</p><p class="kt-dp">' + seg('xs.segs', 'xg') + '</p></sc-for></div></sc-if>'
          '<sc-if value="{{ pr.notFixed }}" hint-placeholder-val="{{ true }}"><div class="kt-pr2"><sc-if value="{{ pr.isSlider }}" hint-placeholder-val="{{ true }}"><input type="range" class="kt-range" aria-label="{{ pr.name }}" min="{{ pr.min }}" max="{{ pr.max }}" step="{{ pr.step }}" value="{{ pr.value }}" disabled="{{ pr.dis }}" onChange="{{ pr.onRange }}"></sc-if>'
          '<sc-if value="{{ pr.openOn }}" hint-placeholder-val="{{ false }}"><span class="kt-note kt-grow">{{ pr.openNote }}</span></sc-if>'
@@ -89,12 +89,25 @@ PROWS = ('<sc-for list="{{ %s }}" as="pr" hint-placeholder-count="2"><div class=
 
 
 
+def pick(v):
+    """The markup of one choice from a long list (_pickVals in kit_core.js; README (14), K-a). v: the hole of its values."""
+    box = ('role="combobox" aria-expanded="true" aria-controls="{{ @V@.listId }}" aria-activedescendant="{{ @V@.active }}" aria-label="{{ @V@.name }}" data-tour="{{ @V@.inTour }}" onKeyDown="{{ @V@.key }}"')
+    return ('<div class="kt-pick"><button type="button" class="kt-btn kt-sm kt-pkb" data-tour="{{ @V@.tour }}" aria-haspopup="listbox" aria-expanded="{{ @V@.exp }}" aria-label="{{ @V@.aria }}" title="{{ @V@.aria }}" disabled="{{ @V@.none }}" onClick="{{ @V@.toggle }}"><span class="kt-pkl">{{ @V@.label }}</span>'
+            '<svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><path d="M2 3.5l3 3 3-3" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"></path></svg></button>'
+            '<sc-if value="{{ @V@.open }}" hint-placeholder-val="{{ false }}"><div class="kt-pkx"><sc-if value="{{ @V@.long }}" hint-placeholder-val="{{ false }}"><span class="kt-cl">Search</span><input class="kt-text" ' + box + ' value="{{ @V@.q }}" onChange="{{ @V@.type }}"></sc-if>'
+            '<sc-if value="{{ @V@.short }}" hint-placeholder-val="{{ false }}"><div class="kt-pkf" tabindex="0" ' + box + '></div></sc-if>'
+            '<div class="kt-pks" id="{{ @V@.listId }}" role="listbox" aria-label="{{ @V@.name }}"><sc-for list="{{ @V@.rows }}" as="pko" hint-placeholder-count="3"><sc-if value="{{ pko.isGroup }}" hint-placeholder-val="{{ false }}"><p class="kt-seth">{{ pko.label }}</p></sc-if>'
+            '<sc-if value="{{ pko.isOpt }}" hint-placeholder-val="{{ true }}"><button type="button" tabindex="-1" role="option" class="{{ pko.cls }}" id="{{ pko.domId }}" aria-selected="{{ pko.on }}" disabled="{{ pko.dis }}" title="{{ pko.title }}" onClick="{{ pko.take }}"><span class="kt-mk">{{ pko.mark }}</span><span class="kt-pkl">{{ pko.label }}</span></button></sc-if></sc-for>'
+            '<sc-if value="{{ @V@.nothing }}" hint-placeholder-val="{{ false }}"><p class="kt-note" role="status">Nothing matches</p></sc-if></div></div></sc-if></div>').replace('@V@', v)
+
+
 def markup():
     m = read(KIT + 'kit_markup.html')
     for k, v in ICONS.items():
         m = m.replace('@ICON_%s@' % k, v)
     import re
     m = re.sub(r'@PROWS\(([\w.]+)\)@', lambda g: PROWS % g.group(1), m)
+    m = re.sub(r'@PICK\(([\w.]+)\)@', lambda g: pick(g.group(1)), m)
     m = re.sub(r'@SEG\(([\w.]+),(\w+)\)@', lambda g: seg(g.group(1), g.group(2)), m)
     assert '@' not in m.replace('&#183;', ''), m[m.index('@') - 80:m.index('@') + 80]
     return m
