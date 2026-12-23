@@ -92,8 +92,9 @@ SEED = 20261222
 WAIT_S = 60.0
 BROWSER_TIMEOUT_S = 900
 RAW = "batch1/rec_A"
+BANK = {"w_size": 0.02, "W": 32}         # a bank's sidecar: the values of the project's own extraction
 _TMP = []
-# the rows whose controls come with blocks 98 (2), 99 (1) and 101 (6): until then the page says so in its console
+# the rows whose controls come with blocks 98 (2), 99 (1) and 101 (6): until then the host tells them as `unlisted`
 LATER = {"raw_filter_order", "raw_reference_by", "burst_min_fraction", "node_exclude_flagged",
          "node_candidates", "node_chains", "node_warmup", "node_draws", "node_whiten"}
 
@@ -103,7 +104,7 @@ PROOF = r"""
 var kitAdapt = (function () {
   var IDS = { n: 'n', rate_hz: 'rate', isi_cv: 'cv', mean_isi_s: 'meanIsi', burst_rate_per_min: 'burstRate', burst_spike_fraction: 'burstFrac', burst_count: 'burstCount' };
   var STATS = ['n', 'rate_hz', 'isi_cv', 'mean_isi_s', 'burst_rate_per_min', 'burst_spike_fraction', 'burst_count'], STATUS = ['ok', 'hand', 'below', 'above'];
-  var ACTIVITY_S = 0.25, MARGINS = 56 + 12;                           // drawTraces: the bins of the navigator, the plot's left and right margin [px]
+  var ACTIVITY_S = 0.25;                                              // the bins of the navigator
   function num(v) { return v === v ? v : null; }                     // NaN: not defined for this electrode
   function rows(a) { var n = a.shape[0], m = a.shape[1], out = []; for (var i = 0; i < n; i++) out.push(a.subarray(i * m, (i + 1) * m)); return out; }
   function trainsOf(s, a) { var out = {}, i = 0; Array.from(a.electrodes).forEach(function (e, k) { out[e] = a.samples.subarray(i, i + a.counts[k]); i += a.counts[k]; }); return out; }
@@ -112,17 +113,11 @@ var kitAdapt = (function () {
     a.samples.forEach(function (q) { n[Math.min(n.length - 1, Math.floor(q / s.fs_hz / ACTIVITY_S))]++; });
     Object.assign(R, { T: s.T_rec_s, fs: s.fs_hz, ids: Array.from(a.electrodes), kind: s.kind, place: g ? g.cell : null, rows: g ? g.rows : null, cols: g ? g.cols : null, pitch_um: g ? g.pitch_um : null, trains: s.kind === 'raw' ? null : trains });
     data.activity[subj] = n; return trains; }
-  function shown(c) {                                                 // the layout's shown(S): not told by it (commit B)
-    var R = c.data.rec[c.subj], S = c.S, W = S.results.win, by = function (x, y) { return x - y; }; if (!R || !R.ids || R.kind !== 'raw') return null;
-    var sel = Object.keys(S.sel || {}).filter(function (k) { return /^e\d+$/.test(k); }).map(function (k) { return +k.slice(1); }).filter(function (e) { return R.ids.indexOf(e) >= 0; });
-    if (sel.length) return sel.sort(by); if (W && W.subs.length) return W.subs[0].members.slice().sort(by);
-    var m = R.rate; return (m ? R.ids.slice().sort(function (x, y) { return m[y] - m[x] || x - y; }) : R.ids).slice(0, 9).sort(by); }
-  function stage(S) { var F = S.results.filt, Q = S.results.ref, bp = F && F.band, op = Q && Q.operator, v = S.views.raster.stage || 'raw'; return v === 'referenced' && !op ? bp ? 'filtered' : 'raw' : v === 'filtered' && !bp ? 'raw' : v; }
   return { engine: 'processing', layout: 'processing',
     subject: function (c) { return { subject: c.subj, node: null }; },
     extra: [['processing', 'metadata', function (c) { return { subject: c.subject }; }], { record: ['processing', 'det'], arrays: ['samples'] }],
     live: { view: { engine: 'processing', method: 'view', job: true, panels: ['raster'], on: function (c) { return [c.values['processing.extraction.preprocessing.bandpass_filter'], c.values['processing.extraction.preprocessing.common_reference.operator'], c.digests.det || null]; },
-        args: function (c) { var z = c.size('raster'), ids = shown(c); return z && ids && c.S.time.b > c.S.time.a ? { subject: c.subject, t0: c.S.time.a, t1: c.S.time.b, n_px: Math.max(1, Math.floor(z.w - MARGINS)), electrodes: ids, stage: stage(c.S) } : null; },
+        args: function (c) { return c.S && c.data.request ? c.data.request.view(c.S, c.size('raster')) : null; },
         form: function (v, q) { return { subject: q.subject, stage: q.stage, t0: q.t0, t1: q.t1, n_px: q.n_px, electrodes: Array.from(v.electrodes), min: rows(v.min), max: rows(v.max), unit: v.unit, noise: v.noise_level, thr: v.threshold }; } },
       compliance: { engine: 'processing', method: 'compliance', args: function (c) { return { subject: c.subject }; }, on: function (c) { return [c.values, c.digests]; }, form: function (v) { return Object.assign({ label: v.source }, v); } } },
     data: function (project, extra, c) {
@@ -137,7 +132,7 @@ var kitAdapt = (function () {
       bursts: ['burst_times', 'burst_rate_per_min', 'burst_spike_fraction', 'burst_counts'], stats: ['values'], hist: [] },
     result: function (step, record, a, results, c) { var v = this.form(step, record, a, c); v.rec = record.summary.rec; v.digest = record.digest; return v; },
     form: function (step, record, a, c) { var s = record.summary, out, i = 0;
-      if (step === 'filt') return { band: s.band, order: s.order, given: s.given };
+      if (step === 'filt') return { band: s.band, order: s.filter_order, given: s.given };
       if (step === 'ref') return { operator: s.operator, by: s.by, given: s.given };
       if (step === 'det') return { given: s.given, fs: s.fs_hz, T: s.T_rec_s, ids: Array.from(a.electrodes), trains: detected(c.data, c.subj, s, a), counts: Array.from(a.counts), thr: record.params['processing.extraction.detection.detect_threshold'],
         sweep: record.params['processing.extraction.detection.exclude_sweep_ms'], sweepSamples: s.sweep_samples, grid: s.grid };
@@ -228,8 +223,11 @@ def test_t96a_build():
     # Processing's page without the generated recordings; a page's own tours, when it has them
     assert "function prepCore()" not in pages["processing"]
     own = os.path.join(d, "own", "dynamics")
-    os.makedirs(own)
-    with open(os.path.join(FRAMES, BP.LAYOUTS["dynamics"].tours), encoding="utf8") as fh:
+    for k in BP.LAYOUTS:                    # every layout that has its sources, but for these tours
+        if os.path.isdir(os.path.join(BP.HERE, k)):
+            shutil.copytree(os.path.join(BP.HERE, k), os.path.join(d, "own", k))
+    os.makedirs(own, exist_ok=True)
+    with open(BP.tours_of("dynamics"), encoding="utf8") as fh:
         tours = json.load(fh)
     mark = "a tour of the page's own"
     one = json.loads(json.dumps(tours))
@@ -239,7 +237,8 @@ def test_t96a_build():
     with open(os.path.join(own, "tours.json"), "w") as fh:
         json.dump(one, fh)
     with mock.patch.object(BP, "HERE", os.path.dirname(own)):
-        assert mark in BP.build("dynamics") and BP.build("processing") == pages["processing"]
+        assert mark in BP.build("dynamics")
+        assert all(BP.build(k) == pages[k] for k in BP.LAYOUTS if k != "dynamics")
     assert mark not in pages["dynamics"]
     names = json.load(open(os.path.join(FRAMES, "shared", "names.json")))
     assert all('"file":"#/%s"' % e["id"] in pages["processing"] for e in names["layouts"])
@@ -470,6 +469,9 @@ def _drive(root, detections=4):
            "top": top, "recordings": TP._data(), "sourceOptions": TP.RAW_OPT,
            "settings": TP.SETTINGS, "hold": os.path.join(work, "hold"),
            "audit": audit if os.path.isfile(audit) else None}
+    with open(os.path.join(_tmpdir("bank"), "shard_000.json"), "w") as f:
+        json.dump(BANK, f)
+    cfg["bank"] = os.path.dirname(f.name)
     path = os.path.join(work, "config.json")
     with open(path, "w") as f:
         json.dump(cfg, f)
@@ -500,7 +502,8 @@ def _as_own(q, what):
     assert q["cancel"] and q["runDisabled"] is True and q["mine"] == 0 and not q["notice"] \
         and "running" in q["det"], (what, q)
     assert not [p for p in q["problems"] if p[0] == "A run is in progress"], (what, q["problems"])
-    assert q["other"]["of"] == {"step": "det", "subj": RAW} and q["other"]["elapsed"] > 0, (what, q)
+    assert q["other"]["of"] == {"step": "det", "subj": RAW, "action": None} \
+        and q["running"] == {"step": "det", "action": None, "subject": RAW, "own": False} and q["other"]["elapsed"] > 0, (what, q)
 
 
 def test_t96j_browser():
@@ -531,8 +534,9 @@ def test_t96j_browser():
         frame = f.read()
     later = [q for q in T.params_for_kit("processing") if q["key"] not in frame]
     assert {q["id"] for q in later} <= LATER and o["listed"] == [], (later, o["listed"])
-    said = ['the layout has no parameter "%s" (%s)' % (q["id"], q["key"]) for q in later]
-    assert o["errors"] == said, o["errors"]
+    assert o["errors"] == [] and o["unlisted"] == [q["id"] for q in later], (o["errors"], o["unlisted"])
+    told = [m["text"] for m in obs["console"] if m["type"] == "info" and "no control for" in m["text"]]
+    assert bool(told) == bool(later) and all(t.count("[sbitool] processing") == 1 for t in told), told
     assert "#/" in o["links"] and not [x for x in o["links"] if ".html" in x], o["links"]
     # a parameter goes through set_value; a refused one is back in its row with the server's line
     assert s["stored"]["processing.extraction.detection.detect_threshold"] == 6
@@ -616,7 +620,8 @@ def test_t96j_browser():
     assert sorted(v["first"]["digests"]) == sorted(TP.ORDER)        # those of the records: s["second"]
     assert v["busy"]["problem"]["name"] == "A run is in progress" and \
         [v["busy"][k] for k in ("args", "min")] == [v["first"][k] for k in ("args", "min")], v["busy"]["problem"]
-    assert v["first"]["compliance"] == {"state": "none", "source": None, "label": None}, v["first"]["compliance"]
+    c = dict(PR.compliance(prj, RAW), label="bank_A")
+    assert v["first"]["compliance"] == c and c["state"] == "known" and c["ok"], v["first"]["compliance"]
     assert v["first"]["det"]["samples"] == R.read(prj, "processing", RAW, "det")["arrays"]["samples"].size \
         and v["first"]["det"]["waiting"] == [], v["first"]["det"]
     # the export's pictures are the bytes the export stored
@@ -662,10 +667,8 @@ def test_t96j_browser():
     assert not away, away
     calls = [q for q in obs["requests"] if "/api/call/" in q["url"]]
     assert calls and all(q["epoch"] for q in calls)
-    bad = [m for m in obs["console"] if m["type"] in ("error", "pageerror")
-           and not re.search(r"Failed to load resource", m["text"])
-           and not any(m["text"].endswith(x) for x in said)]
-    assert not bad, bad[:5]
+    q = obs["unexpected"]       # beside the answers that the driver provokes and names
+    assert q == {"errors": [], "unused": []}, (q["errors"][:5], q["unused"])
     assert not [e for e in obs["appErrors"] or []], obs["appErrors"]
     print("[T96j] %d pictures of the page; %d figures exported; audit: %d findings, high: %s" % (
         len(obs["shots"]), len(stored), sum(len(n["findings"] or []) for n in s["looks"]), high))
