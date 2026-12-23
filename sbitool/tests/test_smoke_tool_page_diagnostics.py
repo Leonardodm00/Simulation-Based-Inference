@@ -275,6 +275,7 @@ def _wanted(prj):
     put("heldout", lambda a, s: {
         "source": s["source"], "label": s["label"], "heldoutBy": s["heldout_by"], "N": s["N"],
         "nDrawn": s["n_d"], "n": s["n"], "nPost": s["n_post"], "M": s["M"], "pairs": s["n_pairs"],
+        "refused": s["refused_steps"],
         "theta": _matrix(a["theta"][a["calib"] & a["in_box"]])})
     put("coverage", lambda a, s: {
         "ens": a["curve"], "mem": a["curve_members"], "eps": s["eps"], "level": s["level"], "dev": s["dev"],
@@ -337,6 +338,7 @@ def test_t100d_values():
     by_ref, inline = _adapted(prj, 1000), _adapted(prj, say=False)
     for got in (by_ref, inline):
         _same(got["values"], want)
+    assert inline["asks"] == [None, {}], "the training is asked for only when there is a model: %r" % inline["asks"]
     assert by_ref["refs"] > inline["refs"], (by_ref["refs"], inline["refs"])
     # the bands are the engine's: S + 1 = 101 ranks in 10 bins, one bin more probable than the others
     assert len(set(want["sbc"]["binProb"])) == 2, want["sbc"]["binProb"]
@@ -369,6 +371,23 @@ def test_t100d_values():
         assert got["drawn"][p + "/class"]["status"][0] == "flag", (p, got["drawn"][p + "/class"]["status"])
     assert got["drawn"]["replicate/class"]["ok"] is False and got["data"]["model"]["parameters"][0]["range"] == [0, 1]
     assert got["data"]["model"]["parameters"][0]["unit"] == "0 to 1 scale"
+    assert got["runList"] == list(STEPS[1:-1]), got["runList"]
+    # 40 networks for 12 parameters, one window each: two steps are left out, each with the engine's reason
+    few, _f = TD._project("t100_few", TD._sim(TD.SEED + 9, n_nets=40))
+    _FAKES[few.folder] = _fake(few, True)
+    _run_all(few, skip=("info", "replicate"))
+    got = _adapted(few, say=False)
+    _same(got["values"], _wanted(few))
+    assert got["runList"] == [s for s in STEPS[1:] if s not in ("info", "replicate")], got["runList"]
+    for step in ("info", "replicate"):
+        try:
+            D.run(few, None, step)
+        except D.DiagnosticsRefused as exc:
+            q = exc.as_problem()
+            assert got["drawn"][step + "/class"]["status"] == ["needs", "%s: %s. %s" % (q["name"], q["line"], q["what"])], \
+                got["drawn"][step + "/class"]["status"]
+        else:
+            raise AssertionError("%s ran" % step)
     # T100f: the fixes take their problems away
     for key, v, name in ((D.K_SBC_BINS, 40, "Few observations per bin"), (D.K_LOCAL_K, 100, "A wide neighbourhood")):
         T.set_value(prj, key, v)
@@ -468,6 +487,8 @@ def test_t100g_browser():
         q = s[k]
         assert q["cancel"] and q["run"] and [x[0] for x in q["stepper"]] == ["heldout"] and \
             "kt-st-running" in q["stepper"][0][1] and "kt-stoff" not in q["stepper"][0][1], (k, q)
+    assert all("It is being filled now." in s[k] for k in ("fillingPanel", "reloadedPanel")), (s["fillingPanel"], s["reloadedPanel"])
+    assert "It is being filled" not in s["emptyPanel"] and s["reloaded"]["load"] is True, (s["emptyPanel"], s["reloaded"])
     assert s["filling"]["load"] is True and not s["cancelled"]["cancel"] and s["cancelled"]["run"] \
         and "heldout" not in s["cancelled"]["results"], s["cancelled"]
     q = s["filled"]
@@ -476,7 +497,8 @@ def test_t100g_browser():
     # run: every step but the replicate check, which one window per network cannot serve
     done = dict((x[0], x[1]) for x in s["ran"]["stepper"])
     assert all("kt-st-done" in done[k] for k in STEPS[:-1]) and "kt-stoff" in done["replicate"], done
-    assert any("one window of each" in x for x in s["preset_encoder-all"]), s["preset_encoder-all"]
+    assert any("No replicate pairs: one row per simulated network." in x for x in s["preset_encoder-all"]), \
+        s["preset_encoder-all"]
     assert all("Flagged" in x[1] or "flagged" in x[1] for x in s["flags"]) and len(s["flags"]) == 3, s["flags"]
     assert "below the diagonal" in s["why"], s["why"]
     prj = PR.open(prj.folder)
@@ -506,7 +528,10 @@ def test_t100g_browser():
         assert "simulations \u201csims\u201d" in s["computed"]["card"] and s["computed"]["run"], s["computed"]
         assert len(s["fix"]) == 1 and T.read(PR.open(second))[D.K_DRAWS] == s["fix"][0]["patch"]["draws"]
         done = dict((x[0], x[1]) for x in s["small"]["stepper"])
-        assert all("kt-st-done" in done[k] for k in STEPS[:10]) and "kt-st-failed" in done["info"], done
+        # 8 networks for 10 parameters: the information spectrum is left out with the engine's reason, the rest runs
+        assert all("kt-st-done" in done[k] for k in STEPS if k != "info") and "kt-stoff" in done["info"], done
+        assert "Too few held-out networks: %d simulated networks for 10 parameters." % (
+            R.read(PR.open(second), "diagnostics", None, "heldout")["summary"]["N"]) in s["smallInfo"], s["smallInfo"]
     away = {q["url"] for q in obs["requests"] if not q["url"].startswith((base, "data:", "blob:"))}
     assert not away, away
     bad = [m for m in obs["console"] if m["type"] in ("error", "pageerror") and "Failed to load resource" not in m["text"]]

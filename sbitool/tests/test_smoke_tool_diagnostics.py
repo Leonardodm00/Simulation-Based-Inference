@@ -538,6 +538,35 @@ def test_local_calibration():
     print("[local_calibration] equals the step; 7 other embeddings against a plain sort")
 
 
+def _said_before(info, step, run):
+    """The summary of `heldout` holds the refusal that the run of `step` gives."""
+    try:
+        run()
+    except D.DiagnosticsRefused as exc:
+        q = exc.as_problem()
+        assert info["refused_steps"][step] == dict((k, q[k]) for k in ("name", "line", "what"))
+    else:
+        raise AssertionError("%s ran" % step)
+
+
+def test_refused_steps():
+    """refused_steps: the refusals that depend on the held-out arrays alone, at the bounds of each
+    check; no parameter changes them, and one that a parameter can lift is not listed."""
+    ok = {"N": 60, "p": 12, "M": 5, "n_post": 200, "n_pairs": 60}
+    assert D.refused_steps(ok) == {}
+    JD = D._pipeline().JD
+    least = next(n for n in range(1, 60) if JD.spectrum_is_estimable(n, 12))
+    for change, steps in (({"N": least}, []), ({"N": least - 1}, ["info"]),
+                          ({"N": D.LOCAL_K_MIN}, ["info"]),
+                          ({"N": D.LOCAL_K_MIN - 1}, ["local", "info"]),
+                          ({"n_pairs": 0}, ["replicate"]),
+                          ({"n_post": 14}, ["replicate"]), ({"n_post": 15}, [])):
+        got = D.refused_steps(dict(ok, **change))
+        assert list(got) == steps, (change, got)
+        assert all(set(q) == {"name", "line", "what"} and all(q.values()) for q in got.values()), got
+    print("[refused_steps] the information spectrum needs %d networks for 12 parameters" % least)
+
+
 # ------------------------------------------------------------ T88d, the sequence
 def test_t88d_load():
     """T88d: load_evaluation accepts the folder whose JSON the manifest names and refuses another
@@ -556,6 +585,7 @@ def test_t88d_load():
                                                                   STEM)
     assert (info["n"], info["n_d"], info["N"], info["rows_per_network"], info["n_pairs"]) \
         == (186, 62, 60, 1, 0), info
+    assert list(info["refused_steps"]) == ["replicate"], info["refused_steps"]
     assert H["route"] == "hpc" and set(H["inputs"]) == {"model", "evaluation"}
     for r, (k, _role) in enumerate(D.GATE_ARRAYS, 1):
         assert np.array_equal(H["arrays"][k], A["theta_ref"][A["gate_role"] == r]), k
@@ -564,6 +594,7 @@ def test_t88d_load():
     before = H["digest"]
     _refused(lambda: D.run(prj, None, "replicate"), "No replicate pairs",
              "one row per simulated network")
+    _said_before(info, "replicate", lambda: D.run(prj, None, "replicate"))
     for s in D.STEPS[1:-1]:
         _run(prj, s.id)
     st = D.states(prj)
@@ -714,6 +745,8 @@ def test_t88e_fixture():
     N = rec["summary"]["N"]
     _refused(lambda: _run(prj, "info"), "Too few held-out networks",
              "%d simulated networks for 10 parameters" % N)
+    _said_before(rec["summary"], "info", lambda: _run(prj, "info"))
+    assert set(rec["summary"]["refused_steps"]) == {"info", "replicate"}, rec["summary"]
 
     # computed here, one row per network: the evaluation's own choice. With the evaluation's
     # number of torch threads (its provenance holds it; verify.py does the same): on some CPUs one
@@ -746,6 +779,7 @@ def test_t88e_fixture():
     most = r2["summary"]["rows_per_network"]
     assert r2["summary"]["rows_per_network_asked"] is None and most >= 2, r2["summary"]
     assert r2["summary"]["n_pairs"] == N and D.states(prj)["heldout"]["state"] == "done"
+    assert list(r2["summary"]["refused_steps"]) == ["info"], r2["summary"]["refused_steps"]
     a, s = _run(prj, "replicate")
     assert s["n_pairs"] == N
 
@@ -782,7 +816,7 @@ def test_t88e_fixture():
 CHECKS = [(f.__name__, f) for f in (
     test_t88a_equals_pipeline, test_t88b_exact, test_t88b_overconfident, test_t88b_shifted,
     test_t88b_local, test_t88c_exact_values, test_t88d_load, test_t88e_fixture, test_t88f_draws,
-    test_t88g_one_row_per_network, test_local_calibration, test_sequence)]
+    test_t88g_one_row_per_network, test_local_calibration, test_refused_steps, test_sequence)]
 
 
 def main():
