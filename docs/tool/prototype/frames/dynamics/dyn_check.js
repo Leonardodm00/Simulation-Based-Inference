@@ -17,6 +17,7 @@ const fs = require('fs'), path = require('path');
 const FRAME = process.argv[2] || '/home/claude/work/frames_d232/dyn/Dynamics.dc.html', OUT = path.dirname(path.resolve(FRAME));   // its data are beside it, in data/
 const F = K.load(FRAME);
 K.all(F);
+const REFUSED = [];   // the checks that wait for a promise
 const need = F.need;
 const DATA = JSON.parse(fs.readFileSync(OUT + '/data/dyn_data.json', 'utf8')), D = DATA.recs.culture_01;
 const REF = JSON.parse(fs.readFileSync(OUT + '/data/dyn_ref.json', 'utf8'));
@@ -72,8 +73,8 @@ REF.bursts.forEach(q => { const V = runCase({ burst_min_fraction: q.share }, nul
   need(JSON.stringify(V.bursts) === JSON.stringify(q.list) && V.need === q.need && V.minFraction === q.share, tag + ': ' + V.bursts.length + ' bursts, at least ' + V.need + ' electrodes (numpy ' + q.list.length + ', ' + q.need + ')'); });
 // fewer than two electrodes with activity, or fewer than the components asked for: refused by the engine, no value here
 { const c = runCase({}), E = c._results().rates, run = (n, more) => { const L = c._L(), R = Object.assign({}, E, { X: E.X.slice(0, n), ids: E.ids.slice(0, n), E: n }); return L.steps[1].compute(Object.assign({}, c._params(), more || {}), null, { rates: R }); };
-  [0, 1].forEach(n => { const v = run(n); need(Object.keys(v).join() === 'refused' && /at least two electrodes/.test(v.refused), 'B: ' + n + ' electrodes: no PCA'); });
-  need(/at most 2 components; 3 are asked for/.test(run(2).refused) && run(2, { n_keep: 2 }).Y.length === E.K, 'B: more components than electrodes: refused; as many: computed'); }
+  [0, 1].forEach(n => need(run(n) === null, 'B: ' + n + ' electrodes: no PCA'));
+  need(run(2) === null && run(2, { n_keep: 2 }).Y.length === E.K, 'B: more components than electrodes: refused; as many: computed'); need(!c._step('pca').run, 'B: a PCA that is not refused is simulated as before'); }
 
 // ---------------------------------------------------------------- C. an independent computation from the raw trains
 function indep(cfg, D) {
@@ -203,6 +204,12 @@ REF.cases.forEach((rc, ci) => {
   { const L2 = F.mk({})._L(); need(L2.params.filter(q => q.kind === 'int' || q.kind === 'float').every(q => Array.isArray(q.range) && q.range.length === 2), 'D-243 2: every numeric parameter has a range'); }
   // fewer components kept than the picture has axes: said in the picture, and drawn in the dimension that they allow
   { const c1 = runCase({ n_keep: 2 }); c1.setState({ dims: { path: 3 } }); F.render(c1); need(/component 3 and the PCA kept 2/.test(c1._status('path').reason) && c1._axRec.path.empty, 'three axes for two components: ' + c1._status('path').reason); c1.setState({ dims: { path: 2 } }); F.render(c1); need(!c1._none('path') && !c1._axRec.path.empty, 'and drawn in 2D'); }
+  // a PCA the engine refuses: the step has failed, the rates stand (electrode 0 is silent)
+  need(Lay.problems(c._S()).length === c._problems().length && Lay.problems(c._S(), [{ id: 'x:', name: 'Processing has not been run for this recording', severity: 'refuse' }])[0].fixes[0].text === true, 'the engine\'s word that Processing has not run gets its way out');
+  REFUSED.push((async () => { const c1 = F.mk({}); F.render(c1); c1._setParam('electrodes', [0, 104]); c1._setParam('n_keep', 1); need(c1._stepperSteps().length === 2, 'refused: two steps to run'); c1._runGo(); c1._flush(); for (let i = 0; i < 5; i++) await null; F.render(c1);
+    const st = c1._stepperSteps(), pca = st.filter(q => q.id === 'pca')[0]; need(!c1._running() && 'rates' in c1._results() && !('pca' in c1._results()), 'refused: the rates are there, no PCA'); need(st[0].state === 'done' && pca.state === 'failed' && pca.reason === 'Too few electrodes: 1 electrode with activity', 'refused: the step is failed: ' + pca.state + ', ' + pca.reason); need(c1._stepperVals().stMiniText === '1 of 2', 'refused: 1 of 2');
+    c1._L().panels.filter(p => p.step === 'pca').forEach(p => need(c1._status(p.id).kind === 'failed' && /at least two electrodes/.test(c1._none(p.id).reason), 'refused: ' + p.id + ' failed, its reason in the picture'));
+    c1._setParam('electrodes', []); c1._setParam('n_keep', 3); c1._runGo(); c1._flush(); need('pca' in c1._results() && c1._stepperSteps().every(q => q.state === 'done'), 'refused: run again once it is fixed'); })());
   // the tours: every target rendered (after a run, in the arrangement the tour sets), every action and expectation defined
   { const TJ = JSON.parse(fs.readFileSync(path.join(__dirname, 'dynamics.tours.json'), 'utf8')), L0 = c._L();
     const seen = new Set(); ['overview', 'playback'].forEach(pr => { const ct = runCase({}, { preset: pr }); F.render(ct).rendered.forEach(x => seen.add(x)); });
@@ -266,7 +273,20 @@ REF.cases.forEach((rc, ci) => {
     KD.rec.culture_01 = R0; }));
   // 3. no electrode with activity: the engine's population rate is then NaN
   { const v = views.filter(q => q.p.id === 'activity')[1], q = shown(c, v.p, swap(swap(swap(v.S, 'rates', 'pop', new Float64Array(5).fill(NaN)), 'rates', 'E', 0), 'rates', 'ids', [])); need(empty(q) && /^No chosen electrode/.test(q.none), 'E: no electrode with activity: empty, not 0 Hz'); }
-  need(/at least two/.test(shown(c, c._P('decay'), Object.assign({}, c._S('decay'), { results: { rates: c._results().rates, pca: { refused: 'PCA needs at least two' } } })).none), 'E: what the PCA refused is said in the picture');
+  // rates that a PCA is refused for: every panel of the PCA says so, whether there is none or one of earlier rates
+  views.filter(v => v.p.step === 'pca').forEach(v => { const A = Object.assign({}, c._results().rates, { E: 1, digest: 'one' }), B = c._results().pca, at = (P, R) => v.p.pending(Object.assign({}, v.S, { params: Object.assign({}, v.S.params, P), results: R }));
+    [{ rates: A }, { rates: A, pca: B }].forEach(R => need(/^PCA needs at least two electrodes with activity over the span; there is 1\.$/.test((at({}, R) || {}).none), 'E: ' + v.p.id + ' says why the PCA is refused'));
+    need(/at most 2 components; 3 are asked for/.test(at({}, { rates: Object.assign({}, A, { E: 2 }) }).none) && at({ n_keep: 2 }, { rates: Object.assign({}, A, { E: 2 }) }) === null, 'E: ' + v.p.id + ': more components than electrodes'); });
+  // the raster is kept: put on the panel as it is, made anew when anything it is made of has changed
+  { const doc = global.document, made = [], put = [], P = c._P('activity'), canvas = () => { const r = recorder(), cv = { width: 0, height: 0, getContext: () => r.ctx, log: r.log }; r.ctx.setTransform = r.ctx.drawImage = () => {}; made.push(cv); return cv; };
+    global.document = Object.assign({}, doc, { createElement: canvas }); const S0 = Object.assign({}, c._S('activity'), { view: { show: 'raster' } });
+    const draw = (o, w) => { const r = recorder(), n = made.length; r.ctx.canvas = { width: w || 500, height: 400 }; r.ctx.getTransform = () => null; r.ctx.setTransform = () => {}; r.ctx.drawImage = q => put.push(q); const hits = P.draw(r.ctx, { x: 0, y: 0, w: w || 500, h: 400 }, Object.assign({}, S0, o), c._lib().D); return { anew: made.length - n, hits, axes: r.ctx.kitAxes.length, log: r.log }; };
+    const A = draw({}), A2 = draw({}), A3 = draw({ play: 7 }), direct = (() => { global.document = doc; const r = recorder(); const h = P.draw(r.ctx, { x: 0, y: 0, w: 500, h: 400 }, S0, c._lib().D); global.document = Object.assign({}, doc, { createElement: canvas }); return { h, axes: r.ctx.kitAxes.length }; })();
+    need(A.anew === 1 && A2.anew === 0 && A3.anew === 0 && put.length === 3 && put.every(q => q === made[0]), 'E: the raster is made once, whatever the playback time'); need(JSON.stringify(A2.hits) === JSON.stringify(direct.h) && A2.axes === direct.axes, 'E: a kept raster gives the same hits and axes');
+    need(A3.log.filter(q => /^moveTo/.test(q)).length === 1 && A3.log.join() !== A2.log.join(), 'E: the cursor is drawn over it'); const Re = KD.rec.culture_01, C2 = Object.assign({}, S0.C, { muted: '#123456' }), R2 = Object.assign({}, S0.results, { rates: Object.assign({}, S0.results.rates, { digest: 'other' }) });
+    [['the span', { time: { a: 1, b: 9, T: 30 } }], ['the selection', { sel: { e104: true } }], ['a selected burst', { sel: { b2: true } }], ['the palette', { C: C2 }], ['the scale', { dpr: 2 }], ['the font', { font: 'Lora' }], ['the rates', { results: R2 }], ['no rates', { results: {} }], ['the recording', { subject: 'culture_03', results: {} }]].forEach(q => { draw({}); need(draw(q[1]).anew === 1, 'E: the raster is made anew for ' + q[0]); });
+    draw({}); need(draw({}, 640).anew === 1, 'E: the raster is made anew for the size'); draw({}); KD.rec.culture_01 = Object.assign({}, Re, { trains: Object.assign({}, Re.trains) }); need(draw({}).anew === 1, 'E: and for other spikes'); KD.rec.culture_01 = Re;
+    draw({ results: {} }); need(draw({ results: {}, params: Object.assign({}, S0.params, { electrodes: [104, 151] }) }).anew === 1, 'E: and for other electrodes before a run'); global.document = doc; }
   views.forEach(v => { const q = shown(c, v.p, swap(v.S, 'rates', 'digest', 'another')), two = ['path', 'play', 'loadings', 'comps'].indexOf(v.p.id) >= 0; need(two ? empty(q) && /earlier rates/.test(q.none) : q.all === v.full.all, 'E: ' + v.p.id + ' with a PCA of earlier rates'); });
   // a probe that is not square, and one whose pitch is not known
   { const v = views.filter(q => q.p.id === 'loadings')[0], put = o => { KD.rec.culture_01 = Object.assign({}, R0, o); const q = shown(c, v.p, v.S), r = recorder(); v.p.draw(r.ctx, { x: 0, y: 0, w: 500, h: 400 }, v.S, c._lib().D); KD.rec.culture_01 = R0; return { q, ax: r.ctx.kitAxes }; };
@@ -278,4 +298,4 @@ REF.cases.forEach((rc, ci) => {
     T.rates.digest = 'typed'; T.pca.digest = 'typed'; T.pca.from = 'typed'; const R1 = Object.assign({}, R0, { trains: {} }); Object.keys(R0.trains).forEach(e => { R1.trains[e] = f(R0.trains[e]); }); KD.rec.culture_01 = R1;
     views.forEach(({ p, S, full }) => need(shown(c, p, Object.assign({}, S, { results: T })).all === full.all, 'E: ' + p.id + ' from typed arrays is the same')); KD.rec.culture_01 = R0; }
 }
-process.exit(K.report(F));
+Promise.all(REFUSED).then(() => process.exit(K.report(F)), e => { console.log('FAIL', e); process.exit(1); });

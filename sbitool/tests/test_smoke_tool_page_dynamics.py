@@ -401,7 +401,7 @@ def test_t99g_browser():
     five = [0, 1, 4, 6, 10]
     cfg = {"base": base, "token": TOKEN, "outdir": shots, "out": os.path.join(shots, "observed.json"), "chrome": TW._chrome(),
            "userDataDir": os.path.join(work, "profile"), "puppeteerDir": TW._puppeteer_dir(), "subject": SUBJ, "other": OTHER,
-           "processing": list(PROCESSING), "five": five, "audit": audit if os.path.isfile(audit) else None}
+           "processing": list(PROCESSING), "five": five, "silent": [0, LATE], "audit": audit if os.path.isfile(audit) else None}
     path = os.path.join(work, "config.json")
     with open(path, "w") as f:
         json.dump(cfg, f)
@@ -425,6 +425,9 @@ def test_t99g_browser():
     assert len(b["names"]) == 6 and all("run Detection" in v[1] and v[0] == ("Nothing yet" if k == "activity" else "Not run")
                                         for k, v in b["names"].items()), b["names"]
     assert b["link"] == ["Open Processing", "#/processing"], b["link"]
+    first = DE.NAME_NO_PROCESSING
+    assert b["run"]["disabled"] and b["run"]["problems"] == [
+        ["refuse", first, "not run: Detection, Subregions and windows, Bursts"]] and first in b["told"] and "Open Processing" in b["told"], (b["run"], b["told"])
     # Processing has run: the spikes and the windows are there, the recording's bursts are not
     q = s["ready"]
     assert len(q["ids"]) == N and {m[0] for m in q["marks"]} == {"window"} and q["rates"] is None, q["marks"]
@@ -446,8 +449,17 @@ def test_t99g_browser():
         assert sum(m[0] == "burst" for m in g["marks"]) == len(g["rates"]["bursts"]) > 0, k
     assert all(v == ["Done", None] for v in s["ran"]["stats"].values()), s["ran"]["stats"]
     assert s["five"]["rates"]["ids"] == five and "E = %d electrodes" % s["ran"]["rates"]["E"] in s["ran"]["info"], s["ran"]["info"]
-    assert s["back"]["rates"] == s["five"]["rates"], "the first recording again"
+    assert {k: v for k, v in s["back"]["rates"].items() if k != "digest"} == {
+        k: v for k, v in s["five"]["rates"].items() if k != "digest"}, "the first recording again (run once more since)"
     assert s["reloaded"]["rates"] == s["five"]["rates"] and s["reloaded"]["pca"] == s["five"]["pca"]
+    # refused at the run: the step has failed, as in the frame; the rates stand; every panel of the PCA says why
+    q = s["refused"]
+    assert "failed" in q["step"][0] and "Too few electrodes: 1 electrode with activity" in q["step"][1], q["step"]
+    assert q["states"]["rates"] == "done" and q["states"]["pca"] != "done" and "1 of 2" in q["count"], (q["states"], q["count"])
+    assert all(v[0] == "Failed" and v[1] == "PCA needs at least two electrodes with activity over the span; there is 1."
+               for v in q["panels"].values()), q["panels"]
+    assert "Failed: Too few electrodes: 1 electrode with activity" in q["told"], q["told"]
+    assert s["again"][0] == s["again"][1]
     assert "Electrodes in a burst at once" in s["share"] and s["shareErr"], (s["share"], s["shareErr"])
     assert s["wheel"] == {"path": True, "play": True}, s["wheel"]
     assert len(s["playing"]) >= 4 and s["playing"][0] < s["playing"][2], s["playing"]
@@ -466,8 +478,8 @@ def test_t99g_browser():
         and re.search(r"/api/call/dynamics/overview$|/web/pages/\w+\.dc\.html$", m["url"]))]
     assert not noise and obs["appErrors"] == [], (noise[:5], obs["appErrors"])
     ms = s["times"]["ms"]
-    print("[T99g] %d pictures; drawing time at 900 x 520 on synthetic values (%d electrodes, %d spikes, %d bins), median of 3 [ms]: %s" % (
-        len(obs["shots"]), s["times"]["E"], s["times"]["spikes"], s["times"]["K"], {k: round(v) for k, v in ms.items()}))
+    print("[T99g] %d pictures; drawing time at 900 x 520 on synthetic values (%d electrodes, %d spikes, %d bins), [first, again: ms]: %s" % (
+        len(obs["shots"]), s["times"]["E"], s["times"]["spikes"], s["times"]["K"], {k: [round(x) for x in v] for k, v in ms.items()}))
 
 
 CHECKS = [(k, v) for k, v in list(globals().items()) if k.startswith("test_t99")]
