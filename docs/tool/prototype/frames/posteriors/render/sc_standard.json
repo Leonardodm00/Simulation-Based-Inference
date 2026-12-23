@@ -99,7 +99,13 @@
   },
   {
    "name": "bins-back",
-   "eval": "(function(){var c=window.__dc.inst;c._setParam('bins',25);c._loadResults();return 1})()"
+   "eval": "window.__dc.inst._setParam('bins',25)",
+   "wait": 300
+  },
+  {
+   "name": "load-again",
+   "eval": "window.__dc.inst._loadResults()",
+   "wait": 300
   },
   {
    "name": "local",

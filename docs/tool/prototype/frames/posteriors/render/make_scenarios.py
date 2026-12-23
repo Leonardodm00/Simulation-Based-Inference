@@ -45,7 +45,7 @@ def scenario(li):
           S('explain-on', eval="(function(){var c=%s;c.setState({explain:true,rp:true,exOpen:'par:n_post'});return 1})()" % I), {'name': 'explain-off', 'eval': "%s.setState({explain:false,rp:false,exOpen:null})" % I},
           S('runpanel-local', click='tour:run-open'), {'name': 'esc', 'key': 'Escape'},
           {'name': 'hpc', 'click': 'tour:route-hpc'}, {'name': 'bins', 'eval': "%s._setParam('bins',26)" % I}, S('runpanel-hpc', click='tour:run-open'), S('loaded', click='tour:load-results'),   # every step is done: a changed number of bins leaves two to load
-          {'name': 'bins-back', 'eval': "(function(){var c=%s;c._setParam('bins',25);c._loadResults();return 1})()" % I}, {'name': 'local', 'click': 'tour:route-local'},
+          {'name': 'bins-back', 'eval': "%s._setParam('bins',25)" % I, 'wait': 300}, {'name': 'load-again', 'eval': "%s._loadResults()" % I, 'wait': 300}, {'name': 'local', 'click': 'tour:route-local'},
           S('config', click='tour:rail-config'), S('arrange', click='tour:rail-arrange'), S('model', click='tour:rail-model'), {'name': 'close', 'click': 'tour:sheet-close'},
           S('split-drag', eval="(function(){var c=%s;c.setState({dragKey:'root:0'});c._moveSplit('root',0,-90);return 1})()" % I), {'name': 'split-end', 'eval': "%s.setState({dragKey:null})" % I}]
     for ps, panels in PRESETS[li]:
