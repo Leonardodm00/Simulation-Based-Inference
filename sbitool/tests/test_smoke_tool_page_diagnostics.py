@@ -275,6 +275,7 @@ def _wanted(prj):
     put("heldout", lambda a, s: {
         "source": s["source"], "label": s["label"], "heldoutBy": s["heldout_by"], "N": s["N"],
         "nDrawn": s["n_d"], "n": s["n"], "nPost": s["n_post"], "M": s["M"], "pairs": s["n_pairs"],
+        "refused": s["refused_steps"],
         "theta": _matrix(a["theta"][a["calib"] & a["in_box"]])})
     put("coverage", lambda a, s: {
         "ens": a["curve"], "mem": a["curve_members"], "eps": s["eps"], "level": s["level"], "dev": s["dev"],
@@ -476,7 +477,8 @@ def test_t100g_browser():
     # run: every step but the replicate check, which one window per network cannot serve
     done = dict((x[0], x[1]) for x in s["ran"]["stepper"])
     assert all("kt-st-done" in done[k] for k in STEPS[:-1]) and "kt-stoff" in done["replicate"], done
-    assert any("one window of each" in x for x in s["preset_encoder-all"]), s["preset_encoder-all"]
+    assert any("No replicate pairs: one row per simulated network." in x for x in s["preset_encoder-all"]), \
+        s["preset_encoder-all"]
     assert all("Flagged" in x[1] or "flagged" in x[1] for x in s["flags"]) and len(s["flags"]) == 3, s["flags"]
     assert "below the diagonal" in s["why"], s["why"]
     prj = PR.open(prj.folder)
@@ -506,7 +508,10 @@ def test_t100g_browser():
         assert "simulations \u201csims\u201d" in s["computed"]["card"] and s["computed"]["run"], s["computed"]
         assert len(s["fix"]) == 1 and T.read(PR.open(second))[D.K_DRAWS] == s["fix"][0]["patch"]["draws"]
         done = dict((x[0], x[1]) for x in s["small"]["stepper"])
-        assert all("kt-st-done" in done[k] for k in STEPS[:10]) and "kt-st-failed" in done["info"], done
+        # 8 networks for 10 parameters: the information spectrum is left out with the engine's reason, the rest runs
+        assert all("kt-st-done" in done[k] for k in STEPS if k != "info") and "kt-stoff" in done["info"], done
+        assert "Too few held-out networks: %d simulated networks for 10 parameters." % (
+            R.read(PR.open(second), "diagnostics", None, "heldout")["summary"]["N"]) in s["smallInfo"], s["smallInfo"]
     away = {q["url"] for q in obs["requests"] if not q["url"].startswith((base, "data:", "blob:"))}
     assert not away, away
     bad = [m for m in obs["console"] if m["type"] in ("error", "pageerror") and "Failed to load resource" not in m["text"]]

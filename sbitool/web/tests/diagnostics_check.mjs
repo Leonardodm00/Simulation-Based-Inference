@@ -81,12 +81,14 @@ async function first() {
   await d.click(T('run-go')); await d.settled({ sbc: 'done' }, 'SBC again'); await d.quiet(); S.bins = await d.ev(function () { return __app.shell.host().kit.state().results.sbc.B; });
   // pictures off the page
   S.export = await d.ev(async function () {
+    try {
     const a = __app.shell.api, one = { name: 's', batches: [], contents: ['diagnostics'], formats: { figures: 'png', tables: 'csv', arrays: 'npz' }, with_config: true, with_project_file: false, destination: null };
     await a.call('export', 'save_sets', { sets: [one] });
     const panels = await __app.shell.panels({}), plan = await a.call('export', 'plan', { set: one, panels: panels }), sent = {}, put = a.putUpload;
     const api = Object.assign({}, a, { putUpload: async function (id, name, blob, drawn) { const m = await createImageBitmap(blob), c = new OffscreenCanvas(m.width, m.height), x = c.getContext('2d'); x.drawImage(m, 0, 0); const p = x.getImageData(0, 0, m.width, m.height).data, colours = new Set(); for (let i = 0; i < p.length; i += 4) colours.add(p[i] << 16 | p[i + 1] << 8 | p[i + 2]); sent[name] = { w: m.width, h: m.height, colours: colours.size, drawn: drawn }; return put(id, name, blob, drawn); } });
     const r = await __app.shell.figures({ api: api, plan: plan }), j = await a.follow(await a.start('export', 'write', { set: one, upload: r.upload, panels: panels, plan_digest: plan.digest }));
     return { panels: panels.diagnostics, figures: plan.figures.map(function (f) { return f.name; }), missing: r.missing, sent: sent, state: j.state, error: j.error || null };
+    } catch (q) { throw q instanceof Error ? q : new Error('the export: ' + JSON.stringify(q)); }   // a refusal is a plain object
   });
   // palettes and sizes
   S.looks = [];
@@ -122,8 +124,9 @@ async function second() {
   S.fix = await d.ev(function () { const h = __app.shell.host(), q = h.L.problems(h.kit.state()).filter(function (p) { return p.name === 'Draws per observation'; })[0]; h.kit.setParam('draws', q.fixes[0].patch.draws); return q.fixes; });
   await d.until(function () { const h = __app.shell.host(); return !h.L.problems(h.kit.state()).some(function (p) { return p.severity === 'refuse'; }); }, 'the refusal gone');
   await d.click(T('run-close')); await d.click(T('run-go'));
-  await d.settled(all(CHECKS.slice(0, 9), 'done'), 'the checks of the bank'); await d.quiet(); await sleep(400);
+  await d.settled(all(CHECKS.filter(function (s) { return s !== 'info'; }).concat('replicate'), 'done'), 'the checks of the bank'); await d.quiet(); await sleep(400);
   S.small = await now(); await d.shot('second_ran');
+  await d.click(T('run-open')); await sleep(300); S.smallInfo = await d.text(T('step-info')); await d.shot('second_panel');
 }
 
 let code = 0;
