@@ -1871,3 +1871,15 @@ The user chose, after seeing the two pairs side by side: the FRONT PAGE keeps it
    `kitTourList` / `kitTourRunner`, `kitCard`, `kitButton`, `kitStepper`); (c) mounting the remaining kit
    parts in the page's OWN look waits for the user's choice between the two looks, so that it is done once,
    in the look that stays.
+
+### GD2 extended: an EMPTY picture says why ([orchestrator], 2026-12-23; kit commit ef074ea, K-b; found by the page blocks 98 to 102) -- binding
+
+GD2 forbids a sentence in a panel's picture. One case is added, and only this one: a panel that has NOTHING to draw says
+why, in the place of the picture, in one sentence under the kit's ring (`panel.pending(S)` -> `{wait}` or
+`{none: reason, link}`; the same sentence in the status icon's popover and in "This result"). It applies to `draw` and
+`view` panels alike. Reason: in the application a value can be absent (a step not run, an array the record does not hold,
+live data that has not come, a record written before a field existed), and an empty rectangle with a green mark, or a
+number drawn from nothing, would be a false statement about the data. A panel that draws ANYTHING of its data keeps GD2
+as it stands: no verdict line, no explanation, no caution in the picture. The status of such an empty panel is "Nothing
+yet" when its step is done or it has no step, never "blocked"; a step that cannot run on either route (K-c) shows the
+muted blocked mark with its reason.
