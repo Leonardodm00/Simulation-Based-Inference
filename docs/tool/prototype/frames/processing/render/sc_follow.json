@@ -1,5 +1,5 @@
 {
- "frame": "/home/claude/work/b106/proc/Processing.dc.html",
+ "frame": "/home/claude/work/frames_d232/proc/Processing.dc.html",
  "sizes": [
   "1440x900"
  ],
@@ -101,7 +101,7 @@
    "name": "bank-differs",
    "screenshot": true,
    "audit": true,
-   "eval": "(function(){var c=window.__dc.inst;c._setParam('w_size_s',0.01);c._setParam('window_bins',128);c._setParam('electrodes_per_subset',4);c.kitSetPhase('settings',{stage:'pre'});c.setState({probOpen:c._problems()[0].id});document.querySelector('[data-tour=\"stage-foot-pre\"]').scrollIntoView();return 1})()",
+   "eval": "(function(){var c=window.__dc.inst;c._setParam('w_size_s',0.01);c._setParam('window_bins',128);c._setParam('electrodes_per_subset',4);c.kitSetPhase('settings',{stage:'pre'});setTimeout(function(){c.setState({probOpen:c._problems()[0].id});document.querySelector('[data-tour=\"stage-foot-pre\"]').scrollIntoView()},200);return 1})()",
    "wait": 800
   },
   {
