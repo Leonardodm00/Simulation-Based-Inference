@@ -63,7 +63,9 @@
 7. The decision log: `python3 docs/tool/briefs/log_entry.py <log.md> <entry.txt>` (its docstring gives the entry file's form) in the
    clone of `main`, after `git pull --rebase`; commit and push at once.
 8. The canvas: artifact slug 2d1ea56e-06ab-47ff-b36e-572192d1419f; files `project/<Name>.dc.html`; update with a patch over the LIVE
-   version after reading it; last version written by the orchestrator: 1798056544-72ff (2026-12-23, over 1798041675-64dd: Processing,
+   version after reading it; last version written by the orchestrator: 1798399007-ef8d (2026-12-27: the pilot of wave V, Processing with
+   two views, and the other four layouts and the front page on kit 081d945, all from the BRANCH wip/block-106, builds under
+   /home/claude/work/b106 and /home/claude/work/gateV). Before it: 1798056544-72ff (2026-12-23, over 1798041675-64dd: Processing,
    Neuronal dynamics, Network diagnostics, Embeddings, Posteriors and the front page on kit bd7ee79, from sci/tool 61bb60c; the Builder on
    the canvas is still the build on kit ef074ea: its check passes on bd7ee79 but it cannot be rendered here, and a frame goes to the
    canvas only after its screens were looked at, D-248). [corrected 2026-12-23: before, 1797997021-0412, seven frames on kit ef074ea]
