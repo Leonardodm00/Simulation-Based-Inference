@@ -318,3 +318,72 @@ button.kt-stico{cursor:pointer}
 .kt-sts.kt-stfl{color:var(--flag)}
 .kt-why{margin:2px 0 0}
 .kt-stoff .kt-sd,.kt-smd.kt-stoff{border-color:var(--muted);background:var(--surface)}
+/* (16) two views of one layout: the switch, Settings, the bar over Results, "Computed with". Only a layout with `views` shows any of it */
+.kt-phase{flex:none;display:inline-flex;border:1px solid var(--hair2);border-radius:5px;overflow:hidden}
+.kt-phb{min-height:28px;padding:0 14px;border:none;background:transparent;color:var(--muted);font:inherit;font-size:12.5px;cursor:pointer}
+.kt-phb + .kt-phb{border-left:1px solid var(--hair2)}
+.kt-phb:hover{color:var(--ink)}
+.kt-phb[aria-checked="true"]{background:var(--sel);color:var(--ink);font-weight:var(--bold)}
+.kt-phb:focus-visible,.kt-lnk:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+.kt-rbar{flex:none;display:flex;align-items:center;gap:8px;padding:0 12px 0 16px;border-bottom:1px solid var(--line);background:var(--surface);font-size:12.5px;overflow:hidden}
+.kt-rbt{flex:1;min-width:0}
+.kt-rbt p{margin:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;line-height:1.5}
+.kt-rbt b{font-weight:var(--bold)}
+.kt-rb-guide b{font-weight:400}
+.kt-rbar .kt-btn{flex:none}
+.kt-setv{flex:1;min-width:0;min-height:0;display:flex;flex-direction:column;container-type:inline-size}
+.kt-sets{flex:1;min-height:0;overflow-y:auto}
+.kt-setb{flex:none;display:flex;align-items:center;gap:6px;height:42px;padding:0 24px 0 16px;border-bottom:1px solid var(--line);white-space:nowrap}
+.kt-setb .kt-btn{flex:none}
+.kt-setn{font-size:12px;margin-right:4px;overflow:hidden;text-overflow:ellipsis}
+.kt-setin{max-width:1200px;margin:0 auto;padding:0 24px 48px}
+.kt-stage{padding-top:22px}
+.kt-stage + .kt-stage{margin-top:28px;border-top:1px solid var(--line)}
+.kt-stgh{display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 16px}
+.kt-stage h2{margin:0;font-size:18px;font-weight:var(--bold);outline:none}
+.kt-stst{display:inline-flex;align-items:flex-start;gap:6px;font-size:12.5px;line-height:16px;min-width:0}
+.kt-stst svg,.kt-wst svg{flex:none}
+.kt-sgnote{font-size:12.5px}
+.kt-intro{margin:6px 0 4px;font-size:13px;line-height:1.5;max-width:76ch}
+.kt-sstep{margin-top:18px}
+.kt-sshd{display:flex;align-items:baseline;gap:14px;padding-bottom:5px;border-bottom:1px solid var(--line)}
+.kt-sshd h3{flex:none;margin:0;font-size:13.5px;font-weight:var(--bold)}
+.kt-sst{display:inline-flex;align-items:center;gap:7px;font-size:11.5px;color:var(--muted);min-width:0}
+.kt-st-failed.kt-sst > span{color:var(--flag)}
+.kt-srow{display:grid;grid-template-columns:minmax(160px,210px) minmax(300px,370px) minmax(0,1fr);gap:4px 24px;padding:11px 0 10px;border-bottom:1px solid var(--hair);outline:none}
+.kt-srow:focus-visible{box-shadow:0 0 0 2px var(--hair2)}
+.kt-s1 .kt-pn{align-items:baseline;line-height:1.4}
+.kt-s1 .kt-dot{position:relative;top:-2px;margin-left:-12px}
+.kt-skey{display:block;margin-top:3px;font-family:@MONO@;font-size:10.5px;line-height:1.4;color:var(--muted);overflow-wrap:anywhere}
+.kt-s2{min-width:0}
+.kt-s2 .kt-pr2{margin:0 0 3px}
+.kt-sval{display:flex;flex-wrap:wrap;align-items:center;gap:0 10px;min-height:20px;font-size:11.5px;line-height:1.5;color:var(--muted)}
+.kt-sval .kt-ib{height:20px;margin-left:-6px}
+.kt-s3 .kt-dp{margin:0 0 3px;line-height:1.45;max-width:78ch}
+.kt-s3 .kt-exf{font-size:11.5px;color:var(--muted)}
+.kt-snone{padding:7px 0}
+.kt-also{display:flex;flex-wrap:wrap;gap:2px 12px;margin:8px 0 0;font-size:12px;color:var(--muted)}
+.kt-lnk{padding:0 1px;min-height:22px;border:none;background:transparent;color:var(--ink);font:inherit;font-size:12px;text-decoration:underline;text-decoration-color:var(--hair2);text-underline-offset:3px;cursor:pointer;text-align:left}
+.kt-lnk:hover{text-decoration-color:var(--accent)}
+.kt-sfoot{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:4px 36px;margin-top:22px;padding:4px 18px 16px;background:var(--surface);border:1px solid var(--line);border-radius:5px}
+.kt-sprob,.kt-sjob{grid-column:1 / -1}
+.kt-sjob{margin-top:12px}
+.kt-sfoot .kt-step .kt-sst{width:14px;height:18px;justify-content:center;flex:none}
+.kt-sfoot .kt-sdspin{margin:0}
+.kt-sfoot .kt-stt{padding-top:2px}
+.kt-sgo{margin-top:12px}
+.kt-sopen{display:flex;align-items:center;flex-wrap:wrap;gap:6px 12px;margin-top:12px;padding:8px 10px;border-left:2px solid var(--accent);background:var(--sel);border-radius:0 3px 3px 0;font-size:12.5px}
+@container (max-width:860px){.kt-srow{grid-template-columns:minmax(150px,200px) minmax(0,1fr)}.kt-s3{grid-column:1 / -1}}
+@container (max-width:640px){.kt-sfoot{grid-template-columns:minmax(0,1fr)}}
+.kt-go{position:absolute;left:0;right:0;top:calc(50% + 8px);display:flex;justify-content:center;pointer-events:none}
+.kt-go .kt-btn{pointer-events:auto}
+.kt-acts{flex:none;display:flex;flex-wrap:wrap;align-items:center;gap:4px 6px;min-height:36px;padding:4px 8px;border-top:1px solid var(--hair)}
+.kt-acts .kt-tag{margin-left:2px}
+.kt-wst{display:flex;gap:8px;padding:6px 0 10px}
+.kt-wst + .kt-wst{border-top:1px solid var(--hair);padding-top:10px}
+.kt-wst > div{min-width:0}
+.kt-wst p{margin:0}
+.kt-wsn{font-size:12.5px;line-height:16px}
+.kt-wst .kt-note{margin:1px 0 6px}
+.kt-wrf{display:flex;align-items:baseline;gap:10px}
+.kt-wrf .kt-skey{flex:1;text-align:right;margin:0}

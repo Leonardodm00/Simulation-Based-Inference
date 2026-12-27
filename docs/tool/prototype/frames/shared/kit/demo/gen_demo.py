@@ -22,3 +22,7 @@ print('written', kit_build.build('Kit demo, asynchronous steps', [HERE + 'demo_l
 print('written', kit_build.build('Kit demo, with a host', [HERE + 'demo_layout.js', HERE + 'demo_host.js'], data, os.path.join(OUT, 'KitDemoHost.dc.html'), tours=tours, props=props))
 # (2026-12-22, README (14)) what the application's pages need of the kit, each once: demo_needs.js adds them to the demo
 print('written', kit_build.build('Kit demo, the pages\u2019 needs', [HERE + 'demo_layout.js', HERE + 'demo_needs.js'], data, os.path.join(OUT, 'KitDemoNeeds.dc.html'), tours=tours, props=props))
+# (2026-12-27, README (16)) the same demo with two views, Settings and Results: demo_views.js adds `views` and a tool that sets
+props2 = dict(props, phase={"editor": "enum", "options": ["auto", "settings", "results"], "default": "auto"})
+tours2 = json.load(open(HERE + 'demo_views.tours.json', encoding='utf8'))
+print('written', kit_build.build('Kit demo, two views', [HERE + 'demo_layout.js', HERE + 'demo_views.js'], data, os.path.join(OUT, 'KitDemoViews.dc.html'), tours=tours2, props=props2))

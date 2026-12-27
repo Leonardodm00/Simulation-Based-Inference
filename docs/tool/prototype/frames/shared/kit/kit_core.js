@@ -14,7 +14,7 @@ class Component extends DCLogic {
 // with a host (README (13), H1) the first state is the project's; without one this is the default constructor
 constructor(...args) { super(...args); var H = this._hs(); if (H && H.initial) { var o = H.initial() || {}; this.state = Object.assign({}, this.state || {}, this._patchOf(o, {}), this._putResults(o, {}), this._adoptOf(o)); } }
 // ------------------------------------------------------------------ constants
-_G() { return { top: 46, bar: 30, rail: 52, head: 34, pad: 3, inset: 6, split: 8, minW: 220, minPic: 92, navC: 44, navF: 44, legend: 26, rmW: 288, rmMin: 240, rmMax: 440, strip: 52, sheetW: 340 }; }
+_G() { return { top: 46, bar: 30, rail: 52, head: 34, pad: 3, inset: 6, split: 8, minW: 220, minPic: 92, navC: 44, navF: 44, legend: 26, rmW: 288, rmMin: 240, rmMax: 440, strip: 52, sheetW: 340, acts: 36 }; }
 _LAYERS() { return ['guided', 'standard', 'expert', 'author']; }
 _ICONS() { return {
   info: 'M8 2.6a5.4 5.4 0 1 0 .01 0z M8 7.3v4 M8 5.1v.05',
@@ -60,7 +60,7 @@ _host() { var h = this._hostExtra || {}; return { now: h.now || function () { re
 _kitApi() { var self = this; return {
   data: KIT_DATA, draw: function () { return self._lib().D; }, fmt: this._lib().D.fmtx, project: KIT_PROJECT, states: KIT_STATES,
   select: function (ids, how) { self.kitSelect(ids, how); }, hover: function (id) { self.kitHover(id); },
-  setTime: function (a, b) { self.kitSetTime(a, b); }, setParam: function (id, v) { self._setParam(id, v); }, setView: function (pid, opt, v) { self.kitSetView(pid, opt, v); },
+  setTime: function (a, b) { self.kitSetTime(a, b); }, setParam: function (id, v) { if (self._setOk(id)) self._setParam(id, v); }, setPhase: function (p, o) { self.kitSetPhase(p, o); }, setView: function (pid, opt, v) { self.kitSetView(pid, opt, v); },
   state: function () { return self._S(); }, patch: function (o) { self.kitPatch(o); }, figure: function (pid, o) { return self.kitFigure(pid, o); }, probe: function () { self._L(); return self._PB; } }; }
 // ------------------------------------------------------------------ the settings (V1)
 _st() { return this.state || {}; }
@@ -186,15 +186,16 @@ _failOf(e) { var o = e && typeof e === 'object' ? e : { message: String(e) }; re
 // Cancel: the running asynchronous step is abandoned (its host is told through onCancel), nothing of it is recorded; the steps
 // finished before it stay done; the run ends
 _runCancel() { var r = this._running(), A = this._adopt; if (r && r.adopted) { if (!A || !r.canCancel) return; this._adopt = null; this._adoptOff = A; this.setState({ running: null, runEnded: (this._st().runEnded || 0) + 1, lastRun: r.steps.slice(), lastTotal: null, runCancelled: A.step }); this._cb(function () { A.cancel(); }, [], null, 'the adopted run\u2019s cancel'); return; }
+  if (r && !r.host && !r.async && !this._asyncOn && this._vw()) { if (this._tm) this._host().timer.clear(this._tm); this.setState({ running: null, runEnded: (this._st().runEnded || 0) + 1, lastRun: r.steps.slice(), lastTotal: null }); return; }   /* (16) Settings offers Cancel for every run of its own */
   if (!r || r.host || !(r.async || this._asyncOn)) return; this._asyncOn = false; this._runTok = (this._runTok || 0) + 1; (this._runCancels || []).forEach(function (f) { try { f(); } catch (e) {} });
   this.setState({ running: null, runEnded: (this._st().runEnded || 0) + 1, lastRun: r.steps.slice(), lastTotal: null, runCancelled: r.steps[r.i] }); }
 _compute(sid, route, subj, given) { var k = subj || this._skey(), allR = Object.assign({}, this._resLatest || this._st().results || {}), allW = Object.assign({}, this._ranLatest || this._st().ranWith || {});
   var st = this._step(sid), P = this._params(), res = Object.assign({}, allR[k] || {}), W = Object.assign({}, allW[k] || {}), snap = {};
   if (given) snap = given.snap; else this._stepParams(sid).forEach(function (p) { snap[p] = P[p]; });
-  res[sid] = given ? given.value : st.compute ? st.compute(P, KIT_DATA, res, this._ex(), k === '_' ? null : k) : true; W[sid] = { params: snap, at: (this._clock = (this._clock || 0) + 1), route: route, ex: this._ex() };
+  res[sid] = given ? given.value : st.compute ? st.compute(P, KIT_DATA, res, this._ex(), k === '_' ? null : k) : true; W[sid] = { params: snap, at: (this._clock = (this._clock || 0) + 1), route: route, ex: this._ex() }; if (this._vw()) { W[sid].when = this._host().now(); if (this._notes) Object.keys(snap).forEach(function (p) { delete this._notes[p]; }, this); }
   allR[k] = res; allW[k] = W; this._resLatest = allR; this._ranLatest = allW;
   this.setState({ results: allR, ranWith: allW }); }
-_loadResults() { var self = this, list = this._runList(); if (this._hs() && this._hs().loadResults) { this._hostRun('load', list); return; } if (list.some(function (id) { return self._step(id).run; })) { this._loadRun(list); return; } list.forEach(function (id) { self._compute(id, 'hpc'); }); this.setState({ lastRun: list.slice(), lastTotal: null }); this.setState({ rp: false }); }
+_loadResults(given) { var self = this, list = given || this._runList(); if (this._hs() && this._hs().loadResults) { this._hostRun('load', list); return; } if (list.some(function (id) { return self._step(id).run; })) { this._loadRun(list); return; } list.forEach(function (id) { self._compute(id, 'hpc'); }); this.setState({ lastRun: list.slice(), lastTotal: null }); this.setState({ rp: false }); }
 // without a host, a job whose steps declare `run` (15): each ends as its run ends, with its result or its failure; the steps after
 // a failed one have no result, as in a job
 _loadRun(list) { var self = this, subj = this._skey(), tok; if (this._running()) return; tok = this._runTok = (this._runTok || 0) + 1;
@@ -206,7 +207,7 @@ _loadRun(list) { var self = this, subj = this._skey(), tok; if (this._running())
     pr.then(function (v) { if (tok !== self._runTok) return; self._compute(id, 'hpc', subj, { value: v, snap: snap }); go(i + 1); },
       function (e) { if (tok !== self._runTok) return; var F = Object.assign({}, self._st().runFail || {}); F[id] = self._failOf(e); end(F); }); }
   go(0); }
-_jobText() { var L = this._L(), list = this._runList(), cfg = this._configText(), self = this;
+_jobText(given) { var L = this._L(), list = given || this._runList(), cfg = this._configText(), self = this;
   if (this._hs() && this._hs().writeJob) { var hj = this._st().hostJob; return { text: hj ? String(hj.text || '') : '', file: hj ? String(hj.folder || hj.file || '') : '', id: hj && hj.id, host: true, old: !!hj && hj.sig !== this._jobSig(list) }; }
   var j = L.job ? L.job(list, this._S()) : null; if (j) return j;
   return { file: 'jobs/' + L.id + '_run.pbs', text: ['#!/bin/bash', '#PBS -N ' + L.id, '#PBS -l select=1:ncpus=8:mem=16gb', '#PBS -l walltime=02:00:00', 'cd "$PBS_O_WORKDIR"',
@@ -217,7 +218,7 @@ _S0(id) { var self = this, s = this._st(), L = this._L(), P = this._params(), se
   var more = {}; if (id) { var pp = this._P(id); (pp.more || []).forEach(function (m) { more[m.id] = s.more && s.more[id] && s.more[id][m.id] !== undefined ? s.more[id][m.id] : m.default; }); }
   var vst = null; if (id && this._P(id).view) { var dm = this._dim(id); vst = { dim: dm, axes: this._axes(id).slice(0, dm), view: more }; }
   return { speed: this._speed(), playing: !!this._st().playing, scrubbed: typeof this._st().play === 'number', viewState: vst, dim: vst ? vst.dim : null, axes: vst ? vst.axes : null, params: P, results: this._results(), ran: this._ranWith(), data: KIT_DATA, view: more, C: this._C(), font: this._font(), layer: this._li(), example: this._ex(),
-    sel: sel, hov: s.hov, views: this._views(), subject: this._subj(), time: this._time(), play: this._playT(), model: this._model(), pname: function (i) { return self._pname(i); }, dpr: this._dpr(), motion: this._motion(), route: this._route() }; }
+    sel: sel, hov: s.hov, views: this._views(), subject: this._subj(), time: this._time(), play: this._playT(), model: this._model(), pname: function (i) { return self._pname(i); }, dpr: this._dpr(), motion: this._motion(), route: this._route(), phase: this._phase() }; }
 _dpr() { if (this._fig) return this._fig.scale; return typeof devicePixelRatio === 'number' && devicePixelRatio > 0 ? devicePixelRatio : 1; }
 // ------------------------------------------------------------------ selection, hover, time (the API between the navigator and the view)
 kitSelect(ids, how) { var cur = (this._st().sel || []).slice(); ids = [].concat(ids || []);
@@ -259,9 +260,9 @@ _tree(A, sizes) { var cols = !!A.columns, src = cols ? A.columns : A.bands, root
   groups = groups.map(function (ch, gi) { var o = sizes && sizes['g' + gi]; return ch.map(function (c, k) { return { slot: c.slot, f: o && o.length === ch.length ? o[k] : c.f, f0: c.f }; }); });
   return { cols: cols, root: r, root0: root, groups: groups }; }
 _zone() { var s = this._st(), G = this._G(), cw = s.cw || (typeof innerWidth === 'number' ? innerWidth : 1440) - G.rail - (this._rmOn() ? (s.rmW || G.rmW) + 1 : this._rmFolded() ? G.strip + 1 : 0) - (this._page() ? G.sheetW + 1 : 0);
-  var ch = s.ch || (typeof innerHeight === 'number' ? innerHeight : 900) - G.top - G.bar - 1, ext = s.ext || {}; var w = Math.max(200, cw - 2 * G.inset), h = Math.max(200, ch - 2 * G.inset);
+  var ch = s.ch || (typeof innerHeight === 'number' ? innerHeight : 900) - this._top() - G.bar - 1, ext = s.ext || {}; var w = Math.max(200, cw - 2 * G.inset), h = Math.max(200, ch - 2 * G.inset);
   return { w: w + (ext.w || 0), h: h + (ext.h || 0), vw: w, vh: h }; }
-_minH(pid) { var G = this._G(), p = this._P(pid); if (!p) return 60; return G.head + G.minPic + 2 * G.pad + (p.nav ? G.navF : 0) + (p.legend ? G.legend : 0); }
+_minH(pid) { var G = this._G(), p = this._P(pid); if (!p) return 60; return G.head + G.minPic + 2 * G.pad + (p.nav ? G.navF : 0) + (p.legend ? G.legend : 0) + (this._acts(p).length ? G.acts : 0); }
 _layout() { var s = this._st(), G = this._G(), Z = this._zone(), AS = this._arrState(), A = this._ARR(AS.arr), self = this, out = { panels: [], splits: [], zone: Z, companions: [] };
   if (s.zoom && this._avail(s.zoom)) { var comp = this._companions(s.zoom), cw = 0; out.companions = [];
     // companions stand beside the expanded picture, the first at the right, the next to its left (added 2026-12-02 (2))
@@ -314,9 +315,9 @@ _splitHandlers(sp) { var self = this, key = sp.kind + ':' + sp.i, vert = sp.orie
       if (k === 'Enter' || k === 'Home') { self._resetSplit(sp.kind, sp.i); if (e.preventDefault) e.preventDefault(); return; }
       if (d) { self._moveSplit(sp.kind, sp.i, d); if (e.preventDefault) e.preventDefault(); } } }; }
 // "My arrangement": the arrangement, the sizes, the menu, the views (GD7: view choices are the arrangement, not configuration)
-_arrSaved() { var s = this._st(), AS = this._arrState(); return { layout: this._L().id, arrangement: AS.arr, slots: AS.slots, sizes: AS.sizes, ext: s.ext || {}, menu: { width: s.rmW || this._G().rmW, cards: s.cardH || {} }, dims: s.dims || {}, cams: s.cams || {}, speed: s.speed }; }
+_arrSaved() { var s = this._st(), AS = this._arrState(); return { layout: this._L().id, arrangement: AS.arr, slots: AS.slots, sizes: AS.sizes, ext: s.ext || {}, menu: { width: s.rmW || this._G().rmW, cards: s.cardH || {} }, dims: s.dims || {}, cams: s.cams || {}, speed: s.speed, phase: this._phase() || undefined }; }
 _saveMine() { var m = this._arrSaved(); try { if (typeof localStorage !== 'undefined') localStorage.setItem('kit-arr-' + this._L().id, JSON.stringify(m)); } catch (e) {} this.setState({ mine: m, savedFlash: true }); }
-_useMine() { var m = this._st().mine; if (!m) return; this.setState({ arr: m.arrangement, slots: Object.assign({}, m.slots), sizes: JSON.parse(JSON.stringify(m.sizes || {})), ext: m.ext, rmW: m.menu.width, cardH: m.menu.cards, dims: m.dims, cams: m.cams, preset: null, zoom: null }); }
+_useMine() { var m = this._st().mine; if (!m) return; this.setState({ arr: m.arrangement, slots: Object.assign({}, m.slots), sizes: JSON.parse(JSON.stringify(m.sizes || {})), ext: m.ext, rmW: m.menu.width, cardH: m.menu.cards, dims: m.dims, cams: m.cams, preset: null, zoom: null }); if (m.phase) this.kitSetPhase(m.phase); }
 _resetArr() { var pr = this._presets()[0]; this._applyPreset(pr.id); this.setState({ rmW: null, cardH: {} }); }
 // picking another arrangement keeps the placed panels: wide panels to wide slots first, in slot order
 _pickArr(id) { var AS = this._arrState(), A = this._ARR(id), placed = [], self = this; Object.keys(AS.slots).sort(function (a, b) { return +a.slice(1) - +b.slice(1); }).forEach(function (k) { if (AS.slots[k]) placed.push(AS.slots[k]); });
@@ -354,12 +355,12 @@ _status(pid) { var p0 = this._P(pid), pq = this._pend(pid), rq = this._running()
   if (!st && !own) return null;
   return { kind: 'ok', reason: (own && own.reason) || 'Up to date.', avail: avail() }; }
 // why a panel is stale: the changed parameters' names; without one, the reasons the project's files give (H3)
-_staleWhy(ch, sids) { var self = this, why = []; if (!ch.length) sids.forEach(function (q) { var a = self._answer(q); if (a) a.reasons.forEach(function (t) { t = String(t).replace(/\.$/, ''); if (why.indexOf(t) < 0) why.push(t); }); });
+_staleWhy(ch, sids) { if (this._vw()) return 'Out of date: ' + this._staleText(sids) + '. The picture keeps the earlier results until the run is repeated in Settings.'; var self = this, why = []; if (!ch.length) sids.forEach(function (q) { var a = self._answer(q); if (a) a.reasons.forEach(function (t) { t = String(t).replace(/\.$/, ''); if (why.indexOf(t) < 0) why.push(t); }); });
   if (why.length) return 'Stale: ' + why.join('; ') + '. Run again to update it; nothing is recomputed until then.';
   return 'Stale: ' + (ch.length ? ch.join(', ') + (ch.length > 1 ? ' have' : ' has') + ' changed' : 'an earlier step or the example has changed') + ' since the run. Run again to update it; nothing is recomputed until then.'; }
 _stCol(k) { var C = this._C(); return { ok: C.ok, done: C.ok, flag: C.flag, flagged: C.flag, stale: C.accent3, computing: C.accent, running: C.accent, notrun: C.muted, waiting: C.ink, needs: C.flag, blocked: C.flag, failed: C.flag }[k]; }
 // the eight states (D-246 U9): one name and one mark each, in every frame
-_stName(k) { return KIT_STATES[k] ? KIT_STATES[k].name : k; }
+_stName(k) { return k === 'stale' && this._vw() ? 'Out of date' : KIT_STATES[k] ? KIT_STATES[k].name : k; }
 // ------------------------------------------------------------------ text with notation: _{...} and ^{...}
 _segs(t) { return kitSegs(t); }
 // the information panel's four parts (GD3), by layer
@@ -430,10 +431,10 @@ _refocus(sel) { var r = this._root; if (r && r.querySelector) { var self = this;
 // the popover's box: its right edge on its button's right edge, its top under the panel's head; inside the window
 _popBox(kind, pid, lay) { var G = this._G(), q = lay.panels.filter(function (x) { return x.id === pid; })[0], s = this._st(); if (!q) return null;
   var idx = { more: 1, params: 2, info: 3, status: 4 }[kind], btnR = q.l + q.w - G.pad - 1 - 3 - 28 * idx, W = kind === 'status' ? 280 : kind === 'more' ? 260 : 340;
-  var ox = G.rail + (this._page() ? G.sheetW : 0) + G.inset - (s.scrollX || 0), oy = G.top + G.inset - (s.scrollY || 0);
+  var ox = G.rail + (this._page() ? G.sheetW : 0) + G.inset - (s.scrollX || 0), oy = this._top() + G.inset - (s.scrollY || 0);
   var vw = typeof innerWidth === 'number' ? innerWidth : 1440, vh = typeof innerHeight === 'number' ? innerHeight : 900;
   var x = Math.round(ox + btnR - W), y = Math.round(oy + q.t + G.pad + 1 + G.head - 2); x = Math.max(8, Math.min(vw - W - 8, x));
-  var H = Math.max(160, vh - y - G.bar - 10); if (H < 260 && kind !== 'status') { y = Math.max(G.top + 4, vh - G.bar - 10 - 420); H = vh - y - G.bar - 10; }
+  var H = Math.max(160, vh - y - G.bar - 10); if (H < 260 && kind !== 'status') { y = Math.max(this._top() + 4, vh - G.bar - 10 - 420); H = vh - y - G.bar - 10; }
   return { x: x, y: y, w: W, h: Math.min(H, kind === 'status' ? 200 : 560) }; }
 // ------------------------------------------------------------------ lifecycle
 componentDidMount() { var self = this;
@@ -460,7 +461,7 @@ _spinAll(t) { var self = this, C = this._C(), calm = !this._motion(); Object.key
 // ------------------------------------------------------------------ drawing the panels
 _size(pid) { if (this._lpSize && this._lpSize[pid] && !(this._cv && this._cv[pid] && this._cv[pid].parentElement && this._cv[pid].parentElement.getBoundingClientRect && this._cv[pid].parentElement.getBoundingClientRect().width > 0)) return this._lpSize[pid]; var el = this._cv && this._cv[pid]; if (el && el.parentElement && el.parentElement.getBoundingClientRect) { var r = el.parentElement.getBoundingClientRect(); if (r.width > 0) return { w: Math.round(r.width), h: Math.round(r.height) }; }
   var q = (this._lay || { panels: [] }).panels.filter(function (x) { return x.id === pid; })[0], G = this._G(), p = this._P(pid); if (!q) return { w: 400, h: 240 };
-  return { w: Math.round(q.w - 2 * G.pad - 2), h: Math.round(q.h - 2 * G.pad - 2 - G.head - (p.nav ? G.navF : 0) - (p.legend ? G.legend : 0)) }; }
+  return { w: Math.round(q.w - 2 * G.pad - 2), h: Math.round(q.h - 2 * G.pad - 2 - G.head - (p.nav ? G.navF : 0) - (p.legend ? G.legend : 0) - (this._acts(p).length ? G.acts : 0)) }; }
 _drawAll(fast) { var self = this; (this._lay || { panels: [] }).panels.forEach(function (q) { self._drawPanel(q.id, fast); self._drawNav(q.id); }); (this._openCv || []).forEach(function (k) { self._drawPanel(k, fast); }); }
 _viewSpec(pid) { var p = this._P(pid); if (!p.view || this._none(pid) || (p.step && !(p.step in this._results()))) return null; var S = this._S(pid), sp = this._cb(p.view, [S], null, pid + '.view'); if (!sp || !sp.comps || !sp.pts) return null; var s = this._st();
   sp.sel = S.sel; sp.hov = S.hov; sp.revealing = S.playing || S.scrubbed; if ((sp.paths || []).some(function (pa) { return pa.reveal; })) { var rm = this._viewVal(pid, 'reveal'); if (rm === 'trail' || rm === 'shadow') sp.revealMode = rm; } if (sp.play === undefined) sp.play = S.play; if (sp.win === undefined && S.time && p.timeLink !== false) sp.win = [S.time.a, S.time.b]; return sp; }
@@ -471,7 +472,7 @@ _axes(pid) { var s = this._st(), p = this._P(pid), m = s.more && s.more[pid]; va
 _paint(ctx, pid, sz, S) { var p = this._P(pid), C = S.C;
   this._hits = this._hits || {}; this._proj = this._proj || {}; this._axRec = this._axRec || {}; this._hits[pid] = []; this._proj[pid] = null;
   var ready = (!p.step || p.step in this._results()) && !this._none(pid);
-  if (!ready && this._none(pid) && this._none(pid).reason) { this._axRec[pid] = { empty: true, said: this._say(ctx, this._none(pid).reason, sz, S) }; return false; }
+  if (!ready && this._none(pid) && this._none(pid).reason) { this._axRec[pid] = { empty: true, said: this._say(ctx, this._none(pid).reason, sz, S, this._none(pid).go ? Math.round(sz.h / 2) + 2 : undefined) }; return false; }
   if (!ready) { ctx.save(); ctx.strokeStyle = C.line; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.arc(sz.w / 2, sz.h / 2, Math.min(18, sz.h / 5), 0, 6.2832); ctx.stroke(); ctx.restore(); this._axRec[pid] = { empty: true }; return false; }
   if (p.view) { var sp = this._viewSpec(pid); if (sp) { var out = this._lib().V.draw(ctx, sz, sp, this._cam(pid), S); this._proj[pid] = out; } }
   else if (p.draw && p.contentHeight) { this._drawTall(pid, ctx, sz, S); }
@@ -605,11 +606,11 @@ _ringUpdate() { var s = this._st(), self = this; if (!s.tour || !this._root || !
 // placed), then page, Run panel, popover and zoom (orchestrator, 2026-12-02: open.preset, open.route, open.layer)
 _tourOpen(o) { if (!o) return; var s = this._st(), u = {};
   if (o.layer) u.layer = o.layer; if (o.route) u.route = o.route; if (Object.keys(u).length) this.setState(u);
-  if (o.preset) this._applyPreset(o.preset); s = this._st();
+  if (o.phase) this.kitSetPhase(o.phase); if (o.preset) this._applyPreset(o.preset); s = this._st();
   this.setState({ page: o.page !== undefined ? o.page : s.page, rp: o.rp !== undefined ? o.rp : s.rp, pop: o.pop || s.pop, zoom: o.zoom !== undefined ? o.zoom : s.zoom }); }
 _noSideScroll() { var d = typeof document !== 'undefined' ? document : null; if (d && d.scrollingElement && d.scrollingElement.scrollLeft) d.scrollingElement.scrollLeft = 0; if (this._root && this._root.scrollLeft) this._root.scrollLeft = 0; }
 // ------------------------------------------------------------------ keys
-_onKey(e) { var s = this._st(), k = e.key; if (k !== 'Escape') return; if (s.pickOn) { var pk = s.pickOn.id; this.setState({ pickOn: null }); this._refocus('[data-tour="pick-' + pk + '"]'); return; }
+_onKey(e) { var s = this._st(), k = e.key; if (k !== 'Escape') return; if (s.askReset) { this.setState({ askReset: false }); this._refocus('#set-reset-all'); return; } if (s.pickOn) { var pk = s.pickOn.id; this.setState({ pickOn: null }); this._refocus('[data-tour="pick-' + pk + '"]'); return; }
   if ((s.lp || []).length) { this._lpClose(s.lp.length - 1); return; }
   if (s.pop) { this._closePop(); return; } if (s.rp) { this.setState({ rp: false }); this._refocus('#run-open'); return; } if (s.setOn) { this.setState({ setOn: false }); this._refocus('#settings-open'); return; } if (s.layOn) { this.setState({ layOn: false }); this._refocus('#layouts-open'); return; }
   if (s.tour) { this.setState({ tour: null, ring: null }); return; } if (s.zoom) { this.setState({ zoom: null }); return; } if ((s.sel || []).length) this.kitSelect([], 'set'); }
@@ -618,7 +619,9 @@ _setKey(e) { var k = e.key; if (k !== 'ArrowDown' && k !== 'ArrowUp' && k !== 'H
   var n = k === 'Home' ? 0 : k === 'End' ? it.length - 1 : (i + (k === 'ArrowDown' ? 1 : -1) + it.length) % it.length; if (it[n] && it[n].focus) it[n].focus(); if (e.preventDefault) e.preventDefault(); }
 // ------------------------------------------------------------------ the values the markup reads
 renderVals() {
-  var self = this, s = this._st(), L = this._L(), G = this._G(), C = this._C(), li = this._li(), I = this._ICONS(), lay = this._layout(), page = this._page(), run = this._running(), route = this._route();
+  this._bar = this._rbar();
+  var self = this, s = this._st(), L = this._L(), G = this._G(), C = this._C(), li = this._li(), I = this._ICONS(), lay = this._layout(), page = this._page(), run = this._running(), route = this._route(), VW = !!this._vw(), inSet = this._phase() === 'settings';
+  if (inSet) lay = Object.assign({}, lay, { panels: [], splits: [], companions: [] });   // (16): Settings has no panels
   this._lay = lay; if (this._hs() && !this._hostSnap) this._hostSnap = this._snap();   /* H7: what the host already knows */
   var SM = kitSettingsModel({ layer: this._layer(), explain: this._explainOn(), motion: this._motion(), palette: this._pal() }, KIT_PALS), setPick = { layer: function (n) { self.setState({ layer: n }); }, palette: function (n) { self.setState({ pal: n }); } };
   function setItems(sec) { return sec.items.map(function (it) { return { id: it.id, on: it.on ? 'true' : 'false', mark: it.mark, label: it.label, ground: it.ground, accent: it.accent, pick: function () { setPick[it.key](it.value); } }; }); }
@@ -645,7 +648,7 @@ renderVals() {
       hasDim: !!p.view, dims: dims, dimTour: 'dims-' + id,
       hasStatus: !!st, stTour: 'status-' + id, stAria: st ? st.word || self._stName(st.kind) : '', stOpen: pop === 'status' ? 'true' : 'false', stCol: st ? (st.off ? C.muted : self._stCol(st.kind)) : C.muted, stIcon: st ? KIT_STATES[st.kind].icon : KIT_STATES.ok.icon, stToggle: function () { self._openPop('status', id); },
       infoTour: 'info-' + id, infoAria: 'Information: ' + p.title, infoOpen: pop === 'info' ? 'true' : 'false', infoToggle: function () { self._openPop('info', id); },
-      parTour: 'params-' + id, parAria: 'Parameters: ' + p.title, parTitle: parIds.length ? 'Parameters: ' + p.title : 'No parameter of its own: this picture is drawn from the data as loaded', parOpen: pop === 'params' ? 'true' : 'false', parDis: !parIds.length, parToggle: function () { self._openPop('params', id); },
+      parTour: 'params-' + id, parAria: (VW ? 'Computed with: ' : 'Parameters: ') + p.title, parTitle: parIds.length ? (VW ? 'Computed with: ' : 'Parameters: ') + p.title : 'No parameter of its own: this picture is drawn from the data as loaded', parOpen: pop === 'params' ? 'true' : 'false', parDis: !parIds.length, parToggle: function () { self._openPop('params', id); },
       moreTour: 'more-' + id, moreAria: 'View options: ' + p.title, moreTitle: self._moreRows(id).length ? 'View options' : p.view ? 'The axes can be chosen once the run has drawn the view' : 'No view options', moreOpen: pop === 'more' ? 'true' : 'false', moreDis: !self._moreRows(id).length, moreToggle: function () { self._openPop('more', id); },
       expTour: 'expand-' + id, expAria: zoomed ? 'Back to the arrangement' : 'Expand', expIcon: zoomed ? I.collapse : I.expand, expToggle: function () { self.setState({ zoom: zoomed ? null : id, pop: null }); },
       setCanvas: self._cvRef(id), cvTour: 'cv-' + id, cvAria: p.title + (pdn ? ': ' + pdn.reason : ''), cursor: p.view ? (cam.dim === 3 ? 'grab' : 'move') : (p.click || p.selects ? 'pointer' : 'default'), dimOp: busy ? '0.3' : '1', ev: self._evts(id),
@@ -653,7 +656,7 @@ renderVals() {
       hasTip: !!tipOn, tip: tipOn ? s.tipText : '', tipX: Math.round(tipX), tipY: Math.round(tipY),
       hasReset: !!(p.view && !self._lib().V.isDefault(cam)) && !busy, resetTour: 'reset-' + id, resetView: function () { self._resetCam(id); },
       hasNav: !!nav, nav: nav || { id: '', winId: '', startId: '', endId: '', full: false, hasMsg: false },
-      tools: self._toolVals(p.tools || [], id, null),
+      tools: self._toolVals(p.tools || [], id, null), goOn: !!(pdn && pdn.go), goTour: 'go-settings-' + id, go: function () { self.kitSetPhase('settings', { stage: self._goStage(p.step) }); }, hasActs: self._acts(p).length > 0, actsTour: 'acts-' + id, acts: self._actVals(p),
       hasLegend: !!p.legend || self._fieldLegend(id).length > 0, legendTour: 'legend-' + id,
       legend: legend.map(function (g) { return { notBar: true, isBar: false, hasMid: false, lo: '', mid: '', hi: '', label: '', grad1: '', grad2: '', title: kitPlain(g.name), name: g.name, segs: self._segs(g.name), color: g.color, cls: 'kt-lgi' + (g.form === 'line' ? ' kt-lgl' : g.form === 'band' ? ' kt-lgb' : ''), enter: function () { if (g.id !== undefined) self.kitHover(g.id); }, leave: function () { if (g.id !== undefined) self.kitHover(null); } }; }).concat(self._fieldLegend(id)) }; });
   this._stAll = stAll; this._busyIds = busyIds; this._pendOn = L.panels.some(function (p) { return !!p.pending; });
@@ -679,7 +682,7 @@ renderVals() {
   var lp = (L.railPages || []).filter(function (q) { return self._pageId(q) === page; })[0], lpRows = lp ? (lp.rows(this._S()) || []).map(function (r) { return { head: !!r.head, kv: !r.head, k: r.k, v: r.v === undefined ? '' : String(r.v) }; }) : [];
   // the right menu
   var probs = this._problems(), refuse = probs.filter(function (q) { return q.severity === 'refuse'; }).length, list = this._runList();
-  var routes = [['local', 'This computer'], ['hpc', 'The HPC']].map(function (r) { var on = route === r[0]; return { tour: 'route-' + r[0], tourP: 'rp-route-' + r[0], label: r[1], on: on ? 'true' : 'false', pick: function () { self.setState({ route: r[0], runSel: null }); } }; });
+  var routes = [['local', this._routeName('local')], ['hpc', this._routeName('hpc')]].map(function (r) { var on = route === r[0]; return { tour: 'route-' + r[0], tourP: 'rp-route-' + r[0], label: r[1], on: on ? 'true' : 'false', pick: function () { self.setState({ route: r[0], runSel: null }); } }; });
   var runDis = !!run || !list.length || refuse > 0, runTitle = run ? (run.adopted && !run.canCancel ? 'A run is in progress' : run.async && !run.host ? 'A run is in progress: cancel it to start another' : 'Computing') : refuse ? 'A problem prevents the run: see Problems' : !list.length ? 'Nothing to run: every chosen step is done' : route === 'hpc' ? (this._hs() && this._hs().writeJob ? 'Writes the job to run on the HPC' : 'Shows the job to run on the HPC') : 'Runs ' + list.length + (list.length > 1 ? ' steps' : ' step') + ' on this computer';
   var progPct = run ? Math.round(100 * (run.i + run.frac) / run.steps.length) : 0;
   var RS = this._runSel(), rpSteps = this._steps().map(function (st) { var on = RS.chosen[st.id], forced = RS.forced[st.id], done = self._done(st.id), stale = self._has(st.id) && self._stale(st.id), hpcOnly = st.route === 'hpc' && route === 'local', un = self._unav(st.id), fl = !run && (s.runFail || {})[st.id];
@@ -694,7 +697,7 @@ renderVals() {
   // D-243 point 1: a parameter once, under the first chosen step in run order that uses it (by its configuration key)
   var seenKey = {}, rpGroups = this._steps().filter(function (st) { return RS.chosen[st.id]; }).map(function (st) { var ids = self._stepParams(st.id).filter(function (pid) { var k = self._par(pid).key; if (seenKey[k]) return false; seenKey[k] = true; return true; }); return { tour: 'grp-' + st.id, name: st.name, rows: self._parRows(ids) }; }).filter(function (g) { return g.rows.length; });
   var rpProbs = probs.map(function (q, i) { var open = s.probOpen === q.id; return { tour: 'prob-' + q.id, open: open, exp: open ? 'true' : 'false', toggle: function () { self.setState({ probOpen: open ? null : q.id }); }, sev: q.severity === 'refuse' ? 'cannot be written' : 'advice', sevCls: 'kt-sev ' + (q.severity === 'refuse' ? 'kt-refuse' : 'kt-advice'), name: q.name, line: q.line || '', what: q.what || '',
-    hasCause: !!q.cause, cause: q.cause ? self._par(q.cause).name : '', goCause: function () { self.setState({ rp: true }); self._refocus('#kt-par-' + q.cause + ' input, #kt-par-' + q.cause + ' button'); }, why: q.why || '',
+    hasCause: !!q.cause, cause: q.cause ? self._par(q.cause).name : '', goCause: function () { if (VW) { self.kitSetPhase('settings', { param: q.cause }); return; } self.setState({ rp: true }); self._refocus('#kt-par-' + q.cause + ' input, #kt-par-' + q.cause + ' button'); }, why: q.why || '',
     fixes: (q.fixes || []).map(function (f) { return { label: f.label, hasDo: !!f.patch, text: !f.patch, apply: function () { if (self._hs() && self._hs().setParam) { Object.keys(f.patch || {}).forEach(function (k) { self._setParam(k, f.patch[k]); }); return; } var P = Object.assign({}, s.params || {}); Object.keys(f.patch || {}).forEach(function (k) { P[k] = self._clamp(self._par(k), f.patch[k]); }); self.setState({ params: P }); } }; }) }; });
   var job = route === 'hpc' ? this._jobText() : { text: '', file: '' };
   var cardH = s.cardH || {}, lcards = (L.cards || []).map(function (c, i) { var rows = (c.rows ? self._cb(c.rows, [self._S()], [], 'card ' + c.id + '.rows') : []).map(function (r) { return r.more ? self._moreAsRow(r.more) : r; }).filter(Boolean).map(function (r, k) { return { tour: r.tour || ('card-' + c.id + '-' + k), name: r.name, isPick: !!r.list, hasPick: !!r.list, pk: r.list ? self._pickVals('card-' + c.id + '-' + (r.id || k), r.name, self._optsOf(r), r.value, function (v) { r.set(v); }) : self._noPick(), isBtns: !!r.buttons, btns: (r.buttons || []).map(function (b, bi) { return self._btn(b, 'cardbtn-' + c.id + '-' + (b.id || bi)); }), hasName: r.name !== undefined && r.name !== '',
@@ -707,10 +710,10 @@ renderVals() {
   // the status bar: the same fields in the same order in every layout (GD1)
   var T = this._time(), subjO = L.topbar && L.topbar.subject ? L.topbar.subject.options.filter(function (o) { return o.id === self._subj(); })[0] : null, subj = (subjO ? [subjO.name] : []).concat((L.topbar && L.topbar.items || []).map(function (q) { return q.text; })).join(' \u00b7 ');
   var sbFields = [{ tour: 'status-subject', text: subj, cls: 'kt-mono kt-ink', title: 'What this layout works on' }];
-  if (T) sbFields.push({ tour: 'status-span', text: this._lib().D.fmtx.span(T.a, T.b, L.time.unit || 's'), cls: 'kt-mono', title: 'The time shown' });
-  sbFields.push({ tour: 'status-route', text: route === 'hpc' ? 'The HPC' : 'This computer', cls: '', title: 'Where the run is performed' });
+  if (T && !inSet) sbFields.push({ tour: 'status-span', text: this._lib().D.fmtx.span(T.a, T.b, L.time.unit || 's'), cls: 'kt-mono', title: 'The time shown' });
+  sbFields.push({ tour: 'status-route', text: this._routeName(route), cls: '', title: 'Where the run is performed' });
   // the run's state is the stepper's (GD7 amended): its miniature and "k of n" stand in the status bar
-  if (probs.length) sbFields.push({ tour: 'status-problems', text: probs.length + (probs.length > 1 ? ' problems' : ' problem'), cls: '', title: 'Problems: see the Run card' });
+  if (probs.length) sbFields.push({ tour: 'status-problems', text: probs.length + (probs.length > 1 ? ' problems' : ' problem'), cls: '', title: VW ? 'Problems: see Settings' : 'Problems: see the Run card' });
   // the popover
   var pop = s.pop && this._P(s.pop.panel) && lay.panels.some(function (q) { return q.id === s.pop.panel; }) ? s.pop : null, box = pop ? this._popBox(pop.kind, pop.panel, lay) : null, pp = pop ? this._P(pop.panel) : null, stP = pop ? stAll[pop.panel] : null;
   if (pop && pop.kind === 'status' && !stP) pop = null;
@@ -736,22 +739,22 @@ renderVals() {
     miniH: Math.round((G.sheetW - 30) * ZZ.vh / ZZ.vw), miniSlots: mini, arrThumbs: arrThumbs, plistTitle: ps ? 'Panels for ' + ps.replace('s', 'place ') : 'Panels', plist: plist,
     arrJsonOn: li >= 2, arrJson: JSON.stringify(this._arrSaved()),
     cfgPath: L.configPath, cfgSection: L.section, cfgCopy: function () { self._copy(self._configText(), 'cfgCopied'); }, cfgCopyLabel: s.cfgCopied ? 'Copied' : 'Copy', cfgRows: cfgRows, cfgNamesOn: !!namesText, cfgNames: namesText,
-    tourItems: (KIT_TOURS.tours || []).map(function (t) { return { title: t.title, about: t.about || '', tour: 'tour-start-' + t.id, start: function () { self.setState({ tour: { id: t.id, i: 0 }, page: null }); } }; }),
+    tourItems: (KIT_TOURS.tours || []).map(function (t) { return { title: t.title, about: t.about || '', tour: 'tour-start-' + t.id, start: function () { if (self._vw()) self._opened = null; self.setState({ tour: { id: t.id, i: 0 }, page: null }); } }; }),
     centreCls: 'kt-centre' + ((s.ext && (s.ext.h || s.ext.w)) ? ' kt-scroll' : ''), setCentre: function (el) { self._centre = el; }, onCentreScroll: function (e) { var t = e.target; self.setState({ scrollX: t.scrollLeft, scrollY: t.scrollTop }); },
     zoneW: Math.round(lay.zone.w), zoneH: Math.round(lay.zone.h), panels: panels, splits: splits, noPanels: !panels.length, openArrange: function () { self.setState({ page: 'arrange' }); },
-    rmOn: this._rmOn(), rmFolded: this._rmFolded(), rmW: rmW, rmMin: G.rmMin, rmMax: G.rmMax, rmAria: L.name + ' menu', rmhCls: 'kt-rmh' + (s.dragKey === 'rmw' ? ' kt-drag' : ''), rmh: this._rmHandlers(),
+    rmOn: this._rmOn() && !inSet, rmFolded: this._rmFolded() && !inSet, rmW: rmW, rmMin: G.rmMin, rmMax: G.rmMax, rmAria: L.name + ' menu', rmhCls: 'kt-rmh' + (s.dragKey === 'rmw' ? ' kt-drag' : ''), rmh: this._rmHandlers(),
     rmFold: function () { self.setState({ rmFold: true }); }, rmUnfold: function () { self.setState({ rmFold: false, page: null }); },
     runCardH: cardH.run ? cardH.run + 'px' : 'auto', cs0: this._cardSplit('run', 'Height of the Run card'), lcards: lcards, viewCardH: 'auto',
     routes: routes, runDis: runDis, againDis: !!run || !this._steps().length, runAllAgain: function () { self._runAllAgain(); },
  runTitle: runTitle, cancelOn: !!(run && !run.host && (run.adopted ? run.canCancel : run.async || this._asyncOn)), cancelLineOn: !!this._cancelLine(), cancelLine: this._cancelLine(), runCancel: function () { self._runCancel(); }, runLabel: 'Run', runGo: function () { self._runGo(); }, stepsLabel: list.length ? list.length + ' of ' + this._steps().length + ' to run' : nDone === this._steps().length ? 'all ' + nDone + ' done' : 'nothing to run',
-    rpOn: !!s.rp, rpToggle: function () { self.setState({ rp: !s.rp, pop: null, rmFold: false }); }, progOn: !!run, progPct: progPct, progLabel: run ? 'Computing' : '',
+    rpOn: !!s.rp && !VW, rpToggle: function () { self.setState({ rp: !s.rp, pop: null, rmFold: false }); }, progOn: !!run, progPct: progPct, progLabel: run ? 'Computing' : '',
     probOn: probs.length > 0, probLabel: kitProblemsHead(probs).label, probOpen: function () { self.setState({ rp: true, probOpen: probs[0].id }); self._refocus('#problems button'); },
     vPanels: vPanels, exOn: !!L.example, exName: L.example ? L.example.name : '', exOpts: L.example ? L.example.options.map(function (o) { return { tour: 'example-' + o.id, label: o.label, on: self._ex() === o.id ? 'true' : 'false', pick: function () { self.setState({ ex: o.id }); } }; }) : [],
     sbTour: !!s.tour, sbTourText: 'tutorial', sbFields: sbFields, busy: !!run, setBarSpin: this._spRef('bar'), barSpinVis: run ? 'visible' : 'hidden',
-    popOn: !!(pop && box), popClose: function () { self._closePop(); }, popId: pop ? 'pop-' + pop.kind + '-' + pop.panel : '', popTour: pop ? 'pop-' + pop.kind : '', popTitle: pop ? pp.title : '', popKind: pop ? ({ info: '', params: 'parameters', status: (stP && stP.word || self._stName(stP ? stP.kind : 'ok')).toLowerCase(), more: 'view' })[pop.kind] : '',
+    popOn: !!(pop && box), popClose: function () { self._closePop(); }, popId: pop ? 'pop-' + pop.kind + '-' + pop.panel : '', popTour: pop ? 'pop-' + pop.kind : '', popTitle: pop ? pp.title : '', popKind: pop ? ({ info: '', params: VW ? 'computed with' : 'parameters', status: (stP && stP.word || self._stName(stP ? stP.kind : 'ok')).toLowerCase(), more: 'view' })[pop.kind] : '',
     popX: box ? box.x : 0, popY: box ? box.y : 0, popW: box ? box.w : 0, popH: box ? box.h : 0, popKey: function () {}, setPop: function (el) { self._popEl = el; if (el && el.querySelector && self._popFrom) { var f = el.querySelector('button, input'); self._popFrom = null; if (f && f.focus) f.focus(); } },
     popInfo: !!pop && pop.kind === 'info', infoParts: pop && pop.kind === 'info' ? this._infoParts(pop.panel) : [],
-    popParams: !!pop && pop.kind === 'params', popRows: pop && pop.kind === 'params' ? this._parRows(pp.params || []) : [], popResetDis: !(pop && pop.kind === 'params' && (pp.params || []).some(function (id) { return !self._eq(self._params()[id], self._par(id).default) || self._stored(self._par(id)); })), popReset: function () { self._resetParams(pp.params || []); },
+    popParams: !!pop && pop.kind === 'params' && !VW, popRows: pop && pop.kind === 'params' ? this._parRows(pp.params || []) : [], popResetDis: !(pop && pop.kind === 'params' && (pp.params || []).some(function (id) { return !self._eq(self._params()[id], self._par(id).default) || self._stored(self._par(id)); })), popReset: function () { self._resetParams(pp.params || []); },
     popStatus: !!pop && pop.kind === 'status', stReason: stP ? stP.reason : '', stLinkOn: !!(stP && stP.link), stLinkHref: stP && stP.link ? stP.link.href : '', stLinkLabel: stP && stP.link ? stP.link.label : '', stAvail: stP ? stP.avail : '',
     popMore: !!pop && pop.kind === 'more', moreRows: pop && pop.kind === 'more' ? this._moreRows(pop.panel) : [],
     rpX: Math.max(G.rail + 8, vw - (this._rmOn() ? rmW : G.strip) - 410), rpY: G.top + 6, rpH: vh - G.top - G.bar - 14, rpClose: function () { self.setState({ rp: false }); self._refocus('#run-open'); }, rpKey: function () {}, setRp: function (el) { self._rpEl = el; },
@@ -766,7 +769,7 @@ renderVals() {
     coachOn: tv.on, cTitle: tv.title, cCount: tv.count, cStepTitle: tv.stepTitle, cText: this._segs(tv.text), cWaiting: tv.waiting, cHasAction: tv.hasAction,
     cDo: function () { var st = tourStep(KIT_TOURS, s.tour), f = st && L.tourDo && L.tourDo[st.action]; if (f) f(self._kitApi(), self); }, cCanBack: tv.on && !tv.isFirst, cBack: function () { self._opened = null; self.setState({ tour: tourPrev(KIT_TOURS, s.tour) }); },
     cCanNext: tv.canNext && !tv.isLast, cNext: function () { self._opened = null; self.setState({ tour: tourNext(KIT_TOURS, s.tour) }); }, cEnd: function () { self.setState({ tour: null, ring: null }); },
-    coachX: s.coach ? s.coach.x : Math.max(8, vw - 330), coachY: s.coach ? s.coach.y : G.top + 8, coachH: Math.min(300, vh - G.top - 16) }); }
+    coachX: s.coach ? s.coach.x : Math.max(8, vw - 330), coachY: s.coach ? s.coach.y : G.top + 8, coachH: Math.min(300, vh - G.top - 16) }, this._viewVals(rpProbs, probs, pop)); }
 _moreRows(pid) { var p = this._P(pid), s = this._st(), self = this, S = this._S(pid), rows = [];
   (p.more || []).filter(function (m) { return (m.min || 0) <= self._li(); }).forEach(function (m) { rows.push({ tour: 'more-' + pid + '-' + m.id, name: m.name, isPick: !!m.list, pk: m.list ? self._pickVals('more-' + pid + '-' + m.id, m.name, self._optsOf(m), S.view[m.id], function (v) { self.kitSetView(pid, m.id, v); }) : null, opts: m.list ? [] : self._optsOf(m).map(function (o) { var dis = !!(o.dis && self._cb(o.dis, [S], false, pid + '.more.' + m.id)); return { label: o.label, on: S.view[m.id] === o.v ? 'true' : 'false', dis: dis, title: dis ? (o.title || 'Not available') : o.label, pick: function () { if (dis) return; self.kitSetView(pid, m.id, o.v); } }; }) }); });
   var spR = p.view ? this._viewSpec(pid) : null;
@@ -797,10 +800,11 @@ _companions(pid) { var p = this._P(pid), h = this._st().compHide || {}; return (
 _lpOpen(id) { var s = this._st(); return (s.lp || []).some(function (q) { return q.id === id; }) || (s.zoom && this._companions(s.zoom).indexOf(id) >= 0); }
 // a tool: toggles its popover; in the expanded view, where the popover is a companion, it shows or hides the companion
 _toolVals(tools, pid, fromPop) { var self = this, s = this._st(), S = this._S(pid);
+  if (this._vw()) tools = tools.filter(function (t) { return !t.sets && !t.proposed; });   // (16): these stand under the picture, with their words
   return tools.slice(0, 3).map(function (t) { var open = !!t.opens && !!self._lpOpen(t.opens), pr = t.pressed ? !!self._cb(t.pressed, [S], false, 'tool ' + t.id + '.pressed') : open;
     return { tour: 'tool-' + (fromPop ? fromPop + '-' : pid + '-') + t.id, label: t.label, icon: self._icon(t.icon), pressed: pr, open: open, toggle: function () { self._toolClick(t, pid, fromPop); } }; }); }
 _toolClick(t, pid, fromPop) { var s = this._st(), self = this;
-  if (t.do) t.do(this._kitApi());
+  if (t.do) this._doTool(t);
   if (!t.opens) return;
   if (s.zoom === pid && (this._P(pid).companions || []).indexOf(t.opens) >= 0) { var h = Object.assign({}, s.compHide || {}); if (h[t.opens]) delete h[t.opens]; else h[t.opens] = true; this.setState({ compHide: h }); return; }
   var lp = (s.lp || []).slice(), k = lp.map(function (q) { return q.id; }).indexOf(t.opens);
@@ -812,7 +816,7 @@ _lpClose(k) { var lp = (this._st().lp || []).slice(), f = lp[k]; this.setState({
 // placement: beside the panel it acts on, never over its picture: to its right, or to its left when there is no room;
 // a popover opened from another stands beside that one, further out
 _lpVals(lay) { var self = this, s = this._st(), G = this._G(), vw = typeof innerWidth === 'number' ? innerWidth : 1440, vh = typeof innerHeight === 'number' ? innerHeight : 900, out = [], boxes = [];
-  var ox = G.rail + (this._page() ? G.sheetW : 0) + G.inset - (s.scrollX || 0), oy = G.top + G.inset - (s.scrollY || 0); this._openCv = [];
+  var ox = G.rail + (this._page() ? G.sheetW : 0) + G.inset - (s.scrollX || 0), oy = this._top() + G.inset - (s.scrollY || 0); this._openCv = [];
   (lay.companions || []).forEach(function (c) { out.push(self._lpOne(c.id, s.zoom, { x: ox + c.x, y: oy + c.y + G.pad, w: c.w, h: c.h - 2 * G.pad }, true)); });
   (s.lp || []).forEach(function (e, i) { var P2 = self._LP(e.id), q = lay.panels.filter(function (x) { return x.id === e.panel; })[0]; if (!P2 || !q) return;
     var w = P2.width || 280, px0 = ox + q.l + G.pad, px1 = ox + q.l + q.w - G.pad, y = oy + q.t + G.pad, x, side;
@@ -823,16 +827,16 @@ _lpVals(lay) { var self = this, s = this._st(), G = this._G(), vw = typeof inner
         side = -b.side; x = side > 0 ? edge + 6 : edge - 6 - w; } x = Math.max(8, Math.min(vw - 8 - w, x)); }
     // its height, estimated from its blocks: raised so that it ends inside the window when it can
     var est = self._lpEst(P2, e, w);
-    y = Math.max(G.top + 4, Math.min(y, vh - G.bar - 8 - est)); var box = { x: Math.round(x), y: Math.round(y), w: w, h: vh - G.bar - 8 - Math.round(y), side: side, panel: e.panel }; boxes.push(box);
+    y = Math.max(self._top() + 4, Math.min(y, vh - G.bar - 8 - est)); var box = { x: Math.round(x), y: Math.round(y), w: w, h: vh - G.bar - 8 - Math.round(y), side: side, panel: e.panel }; boxes.push(box);
     out.push(self._lpOne(e.id, e.panel, box, false, i)); });
   this._lpBoxes = boxes; return out; }
 _lpEst(P2, e, w) { var self = this, S2 = this._S(e.panel); return 50 + (P2.blocks || []).reduce(function (t, b) { return t + 8 + (b.kind === 'canvas' ? (b.height ? self._cb(b.height, [S2, w - 2], 200, e.id + '.height') : 200) : b.kind === 'list' ? 30 * (self._cb(b.rows, [S2], [], e.id + '.rows') || []).length : b.kind === 'actions' ? 30 : 20); }, 0); }
 // a tool's popover (orchestrator, 2026-12-02): among beside-right, beside-left, below, above and over its own panel, the place
 // that covers the least of the other panels and of the right menu; its own panel is the last resort before covering others;
 // the layout may hint `side` ('right' | 'left' | 'below' | 'above' | 'over'), preferred among places of equal cover
-_lpPlace(P2, q, lay, ox, oy, w, est, vw, vh) { var G = this._G(), s = this._st(), px0 = ox + q.l + G.pad, px1 = ox + q.l + q.w - G.pad, pt = oy + q.t + G.pad, pb = oy + q.t + q.h - G.pad, top = G.top + 4, bot = vh - G.bar - 8;
+_lpPlace(P2, q, lay, ox, oy, w, est, vw, vh) { var G = this._G(), s = this._st(), px0 = ox + q.l + G.pad, px1 = ox + q.l + q.w - G.pad, pt = oy + q.t + G.pad, pb = oy + q.t + q.h - G.pad, top = this._top() + 4, bot = vh - G.bar - 8;
   var h = Math.min(est, bot - top), others = lay.panels.filter(function (r) { return r.id !== q.id; }).map(function (r) { return { x: ox + r.l + G.pad, y: oy + r.t + G.pad, w: r.w - 2 * G.pad, h: r.h - 2 * G.pad }; });
-  if (this._rmOn()) { var rw = s.rmW || G.rmW; others.push({ x: vw - rw, y: G.top, w: rw, h: vh - G.top }); }
+  if (this._rmOn()) { var rw = s.rmW || G.rmW; others.push({ x: vw - rw, y: this._top(), w: rw, h: vh - this._top() }); }
   function cl(x) { return Math.max(8, Math.min(vw - 8 - w, x)); } function cy(y) { return Math.max(top, Math.min(y, bot - h)); }
   var C = [{ side: 'right', x: px1 + 6, y: cy(pt), ok: px1 + 6 + w <= vw - 8 }, { side: 'left', x: px0 - 6 - w, y: cy(pt), ok: px0 - 6 - w >= 8 },
     { side: 'below', x: cl(px1 - w), y: pb + 6, ok: pb + 6 + h <= bot }, { side: 'above', x: cl(px1 - w), y: pt - 6 - h, ok: pt - 6 - h >= top },
@@ -854,7 +858,7 @@ _lpOne(id, pid, box, isComp, k) { var self = this, P2 = this._LP(id), S = this._
       return { tour: 'row-' + id + '-' + r.id, color: r.color || 'transparent', name: r.name, value: r.value === undefined ? '' : String(r.value), on: s.hov === hid,
         enter: function () { self.kitHover(hid); }, leave: function () { if (self._st().hov === hid) self.kitHover(null); },
         click: function (e) { e = e || {}; if (r.onClick) r.onClick(self._kitApi(), e); else self.kitSelect(r.selectIds || [r.id], e.shiftKey ? 'add' : e.altKey ? 'remove' : 'set'); } }; });
-    if (b.kind === 'actions') base.buttons = (b.buttons || []).map(function (q, qi) { var dis = !!(q.dis && self._cb(q.dis, [S], false, id + '.' + (q.id || qi) + '.dis')); return { tour: 'act-' + id + '-' + (q.id || qi), label: q.label, dis: dis, title: q.title || q.label, run: function () { if (!dis) q.do(self._kitApi()); } }; });
+    if (b.kind === 'actions') base.buttons = (b.buttons || []).map(function (q, qi) { var dis = !!(q.dis && self._cb(q.dis, [S], false, id + '.' + (q.id || qi) + '.dis')); return { tour: 'act-' + id + '-' + (q.id || qi), label: q.label, dis: dis, title: q.title || q.label, run: function () { if (!dis) self._doTool(q); } }; });
     if (b.kind === 'text') base.text = String(self._cb(b.text, [S], '', id + '.text'));
     return base; });
   return { domId: 'pop-' + id, tour: 'lpop-' + id, title: P2.title, x: box.x, y: box.y, w: box.w, h: box.h, isComp: isComp, cls: 'kt-pop kt-lpop' + (isComp ? ' kt-comp' : ''),
@@ -919,7 +923,7 @@ _playRate() { var w = this._time(), v = this._speed(); return v === 'fit' ? (w.b
 // the steps it shows: during a run, the run's; otherwise the chosen steps and those of the last run (a step the user unticked is gone)
 _stepperSteps() { var s = this._st(), run = this._running(), RS = this._runSel(), last = s.lastRun || [], self = this, route = this._route(), R = this._results(), W = this._ranWith(), dur = s.stepDur || {};
   var probs = this._problems().filter(function (q) { return q.severity === 'refuse'; }), G = {}; (this._L().stepGroups || []).forEach(function (g) { G[g.id] = g; });
-  var ids = run ? run.steps : this._steps().filter(function (st) { var ex = s.runSel && s.runSel[st.id] !== undefined; return RS.chosen[st.id] || !!self._unav(st.id) || (!ex && (last.indexOf(st.id) >= 0 || (!!self._hs() && self._has(st.id)))); }).map(function (st) { return st.id; });
+  var ids = run ? run.steps : this._vw() ? this._steps().filter(function (st) { return route === 'hpc' || st.route !== 'hpc' || self._has(st.id); }).map(function (st) { return st.id; }) : this._steps().filter(function (st) { var ex = s.runSel && s.runSel[st.id] !== undefined; return RS.chosen[st.id] || !!self._unav(st.id) || (!ex && (last.indexOf(st.id) >= 0 || (!!self._hs() && self._has(st.id)))); }).map(function (st) { return st.id; });
   return ids.map(function (id, i) { var st = self._step(id), state, reason = '', hover = '', off = false, un = run ? '' : self._unav(id);
     if (run) state = i < run.i ? 'done' : i === run.i ? 'running' : 'waiting';
     else if (un && !self._has(id)) { state = 'blocked'; reason = un; off = true; }
@@ -936,7 +940,7 @@ _stepperVals() { var self = this, s = this._st(), steps = this._stepperSteps(), 
     return { running: r.state === 'running', notRunning: r.state !== 'running', setSpin: self._spRef('stdot-' + r.id), isGroup: false, isStep: true, tour: 'stp-' + r.id, name: r.name, links: [], cls: r.cls, aria: r.aria, time: r.time, pick: function () { self.setState({ rp: true, pop: null, rmFold: false }); self._refocus('[data-tour="step-' + r.id + '"]'); } }; });
   var job = this._route() === 'hpc' ? this._jobText() : null, h = 0; if (job) for (var i = 0; i < job.text.length; i++) h = (h * 31 + job.text.charCodeAt(i)) >>> 0;
   return { stRows: rows, stH: M.height, stLineT: M.line.top, stLineH: M.line.height, stFillT: M.fill.top, stFillH: M.fill.height, stTotalOn: !!M.total, stTotal: M.total ? 'total ' + M.total : '',
-    stMini: steps.map(function (q) { return { cls: 'kt-smd kt-st-' + q.state + (q.off ? ' kt-stoff' : '') }; }), stMiniText: M.n ? M.k + ' of ' + M.n : 'Nothing chosen', stMiniTitle: steps.map(function (q) { return (q.short || q.name) + ': ' + q.state; }).join('; '),
+    stMini: steps.map(function (q) { return { cls: 'kt-smd kt-st-' + q.state + (q.off ? ' kt-stoff' : '') }; }), stMiniText: M.n ? M.k + ' of ' + M.n : 'Nothing chosen', stMiniTitle: steps.map(function (q) { return (q.short || q.name) + ': ' + (q.state === 'stale' && self._vw() ? 'out of date' : q.state); }).join('; '),
     jobIdOn: !!job && (!job.host || !!job.text), jobId: job && job.host ? 'job ' + (job.id || job.file.replace(/\/+$/, '').split('/').pop()) : job ? 'job ' + L.id + '-' + h.toString(16).slice(0, 6) : '', _model: M, _steps: steps }; }
 _runAllAgain() { var self = this, sel = {}, local = this._route() === 'local'; this._steps().forEach(function (st) { sel[st.id] = !(local && st.route === 'hpc'); });
   var R = Object.assign({}, this._resLatest || this._st().results || {}), k = this._skey(), W = Object.assign({}, this._ranLatest || this._st().ranWith || {}); this.setState({ runSel: sel }, function () { self._runGoAll(); }); }
@@ -989,13 +993,14 @@ _unav(sid, seen) { var self = this, st = this._step(sid), t; if (this._anyUn ===
 // the ring with the reason under it, also for a panel the kit's view draws; the reason in the status and in the picture's name too). A step that cannot run gives its panels the second
 _pend(pid) { var p = this._P(pid), t, self = this; if (!p) return null; if (p.pending) { t = this._cb(p.pending, [this._S(pid)], null, pid + '.pending'); if (t && (t.wait || t.none)) return { wait: !!t.wait, none: !t.wait, reason: String((t.wait === true ? '' : t.wait) || (t.none === true ? '' : t.none) || t.reason || ''), link: t.link || null, off: false }; }
   if (p.step && !this._has(p.step)) { t = this._unav(p.step); if (t) return { wait: false, none: true, reason: t, link: null, off: true }; }
+  if (p.step && this._vw() && !this._has(p.step)) { var run = this._running(); if (!run || run.steps.indexOf(p.step) < run.i) return { wait: false, none: true, reason: this._whyNot(p.step), link: null, off: false, go: true }; }   // (16)
   return null; }
 // the ring with the reason under it, in lines; false when it does not fit whole (then hovering says it)
-_say(ctx, text, sz, S) { var C = S.C, D = this._lib().D, lh = 16, W = Math.min(420, sz.w - 32), lines = [], cur = '', all = true, max = Math.floor((sz.h - 12) / lh), rad = Math.min(18, sz.h / 5), h, y;
+_say(ctx, text, sz, S, base) { var C = S.C, D = this._lib().D, lh = 16, W = Math.min(420, sz.w - 32), lines = [], cur = '', all = true, low = base === undefined ? sz.h - 12 : base - 6, max = Math.floor(low / lh), rad = Math.min(18, sz.h / 5), h, y;
   ctx.save(); ctx.font = D.font(S, 12); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = C.muted;
   if (W < 90) max = 0; text.split(/\s+/).forEach(function (w) { var t = cur ? cur + ' ' + w : w; if (cur && ctx.measureText(t).width > W) { lines.push(cur); cur = w; } else cur = t; }); if (cur) lines.push(cur);
   if (lines.length > max) { all = false; lines = lines.slice(0, max); if (max) lines[max - 1] += '\u2026'; }
-  h = lines.length * lh; if (!lines.length || 2 * rad + 12 + h <= sz.h - 12) { y = lines.length ? (sz.h - h - 12) / 2 : sz.h / 2; ctx.strokeStyle = C.line; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.arc(sz.w / 2, y, rad, 0, 6.2832); ctx.stroke(); y += rad + 12; } else y = (sz.h - h) / 2;
+  h = lines.length * lh; if (!lines.length || 2 * rad + 12 + h <= low) { y = base !== undefined ? base - h - 12 - rad : lines.length ? (sz.h - h - 12) / 2 : sz.h / 2; ctx.strokeStyle = C.line; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.arc(sz.w / 2, y, rad, 0, 6.2832); ctx.stroke(); y += rad + 12; } else y = base !== undefined ? base - h : (sz.h - h) / 2;
   lines.forEach(function (t, i) { ctx.fillText(t, sz.w / 2, Math.round(y + (i + 0.5) * lh)); }); ctx.restore(); return all; }
 _said(pid) { var r = (this._axRec || {})[pid]; return !!(r && r.said); }
 _none(pid) { var q = this._pend(pid); return q && q.none ? q : null; }
@@ -1036,10 +1041,11 @@ _cancelLine() { var H = this._hs(), t = H && this._st().runCancelled ? (typeof H
 // {step: {params, at, route, ex}}}, params: {id: value}, layer, explain, motion, pal, route, subj, time: {subject: [a, b]}, view,
 // fail: {step: {name, line, what} | null}, jobEnded: true}; `_` is the subject of a layout without a chooser. Only what is named
 // changes; {} draws again. A change the host makes is not told back to it (H7).
-_VIEW() { return ['arr', 'slots', 'sizes', 'ext', 'preset', 'rmW', 'rmFold', 'cardH', 'dims', 'cams', 'more', 'speed', 'runSel']; }
+_VIEW() { return ['arr', 'slots', 'sizes', 'ext', 'preset', 'rmW', 'rmFold', 'cardH', 'dims', 'cams', 'more', 'speed', 'runSel', 'phase']; }
 _patchOf(o, s) { var self = this, u = {}, B = this._hostPar || {};
   ['layer', 'explain', 'motion', 'pal', 'route', 'subj'].forEach(function (k) { if (o[k] !== undefined) u[k] = o[k]; });
-  if (o.view) this._VIEW().forEach(function (k) { if (o.view[k] !== undefined) u[k] = o.view[k]; });
+  if (o.phase !== undefined) u.phase = o.phase;
+  if (o.view) this._VIEW().forEach(function (k) { if (k !== 'phase' && o.view[k] !== undefined) u[k] = o.view[k]; });
   if (o.time) u.winBy = Object.assign({}, s.winBy || {}, o.time);
   if (o.params) { u.params = Object.assign({}, s.params || {}); Object.keys(o.params).forEach(function (id) { if (B[id]) B[id].base = o.params[id]; else u.params[id] = o.params[id]; }); }   // a change the user has just made stands until the host answers it
   if (o.fail) { u.runFail = Object.assign({}, s.runFail || {}); Object.keys(o.fail).forEach(function (id) { if (o.fail[id]) u.runFail[id] = self._failOf(o.fail[id]); else delete u.runFail[id]; }); }
@@ -1124,4 +1130,152 @@ _figLegend(ctx, legend, field, w, S) { var D = this._lib().D, C = S.C, row = 19,
     q.parts.forEach(function (t) { if (t.mark) { c.save(); c.fillStyle = t.color || 'transparent'; if (t.mark === 'band') c.globalAlpha = 0.55; if (t.mark === 'ramp') { var gr = c.createLinearGradient(px, 0, px + t.w, 0); t.stops.forEach(function (v, i) { gr.addColorStop(i / Math.max(1, t.stops.length - 1), v); }); c.fillStyle = gr; }
         if (t.mark === 'dot') { c.beginPath(); c.arc(px + 4, 0, 4, 0, 6.2832); c.fill(); } else c.fillRect(px, -t.h / 2, t.w, t.h); c.restore(); }
       else { c.fillStyle = C.ink; c.font = t.font; if (t.raw) { c.textAlign = 'left'; c.fillText(t.t, px, 0); } else D.rich(c, t.t, px, 0, 'left'); } px += t.w + q.gap; }); c.restore(); }); } }; }
+// ------------------------------------------------------------------ (16) 2026-12-27: two views of one layout, Settings and Results (D-327 to D-329, SPEC 106.1). Everything
+// below is used only by a layout with `views`: {stages: [{id, name, steps, intro, check, next, guide}]}; without it `_vw()` is null
+// and the page is the one it was.
+_vw() { var V = this._L().views; return V && V.stages && V.stages.length ? V : null; }
+// the view shown: the user's, the host's or the generator's; at opening Results when a step has a result, else Settings. That is
+// settled once: a run that ends, or a result that arrives, never changes the view
+_phase() { if (!this._vw()) return null; var self = this, s = this._st().phase, p = this.props.phase; if (s === 'settings' || s === 'results') return s; if (p === 'settings' || p === 'results') return p;
+  if (!this._phase0) { this._phase0 = 'settings'; if (this._steps().some(function (q) { return self._has(q.id); })) this._phase0 = 'results'; } return this._phase0; }
+// kit.setPhase(p, {stage, param, preset}): in Settings to a stage or a parameter's row, which takes the focus
+kitSetPhase(p, o) { var self = this, sel; if (!this._vw() || (p !== 'settings' && p !== 'results')) return; o = o || {};
+  if (o.preset && this._presetObj(o.preset)) this._applyPreset(o.preset); this.setState({ phase: p, pop: null, lp: [], rp: false, askReset: false, tipP: null });
+  sel = p === 'results' ? '' : o.param ? '#kt-par-' + o.param : o.stage ? '#stage-' + o.stage : ''; if (!sel) { if (o.focus !== false) this._refocus('#phase-' + p); return; }
+  this._host().timer.set(function () { var r = self._root, el = r && r.querySelector ? r.querySelector(sel) : null, f; if (!el) return; if (el.scrollIntoView) { try { el.scrollIntoView({ block: o.param ? 'center' : 'start' }); } catch (e) {} }
+    f = o.param ? el.querySelector('input:not([disabled]), button:not([disabled])') || el : el.querySelector('h2') || el; if (f.focus) { try { f.focus({ preventScroll: true }); } catch (e) { f.focus(); } } }, 0); }
+_phaseKey(e) { var k = e.key, to = k === 'Home' ? 'settings' : k === 'End' ? 'results' : k === 'ArrowRight' || k === 'ArrowDown' || k === 'ArrowLeft' || k === 'ArrowUp' ? (this._phase() === 'settings' ? 'results' : 'settings') : null; if (!to) return; this.kitSetPhase(to); if (e.preventDefault) e.preventDefault(); }
+_routeName(r) { return r !== 'hpc' ? 'This computer' : this._vw() ? 'A job for the cluster' : 'The HPC'; }
+_top() { return this._G().top + (this._bar ? this._bar.h : 0); }
+// ---- the stages
+_stage(id) { return this._vw().stages.filter(function (g) { return g.id === id; })[0]; }
+_stageOf(sid) { return this._vw().stages.filter(function (g) { return g.steps.indexOf(sid) >= 0; })[0] || null; }
+// where each parameter has its row: the first step that uses it; the later ones name it. A parameter that only a panel names
+// belongs to the panel's first step
+_rowsOf() { if (this._ROWS) return this._ROWS; var self = this, own = {}, also = {}, at = {}, order = []; this._vw().stages.forEach(function (g) { g.steps.forEach(function (sid) { order.push(sid); own[sid] = []; also[sid] = []; }); });
+  order.forEach(function (sid) { ((self._step(sid) || {}).params || []).forEach(function (p) { if (at[p]) { if (at[p] !== sid) also[sid].push(p); } else { at[p] = sid; own[sid].push(p); } }); });
+  this._L().panels.forEach(function (p) { var st = self._pSteps(p).filter(function (q) { return own[q]; })[0]; if (st) (p.params || []).forEach(function (x) { if (!at[x]) { at[x] = st; own[st].push(x); } }); });
+  this._ROWS = { own: own, also: also, at: at }; return this._ROWS; }
+// what the host's group of these steps is of (K-g)
+_stageNote(g) { var st = this._step(g.steps[0]), q = (this._L().stepGroups || []).filter(function (x) { return st && x.id === st.group; })[0]; return q ? this._groupNote(q) : ''; }
+_stageParams(g) { var R = this._rowsOf(); return g.steps.reduce(function (a, sid) { return a.concat(R.own[sid] || []); }, []); }
+_quote(sid) { return '\u201c' + this._step(sid).name + '\u201d'; }
+// why results are out of date: the settings that changed; without one, what the host says, or which earlier part changed
+_staleText(sids) { var self = this, W = this._ranWith(), ch = [], why = [], up = [];
+  sids.forEach(function (q) { if (!self._stale(q)) return; self._staleParams(q).forEach(function (p) { var n = self._par(p).name; if (!self._fixed(self._par(p)) && ch.indexOf(n) < 0) ch.push(n); }); });
+  if (ch.length) return ch.join(', ') + ' changed since the run';
+  sids.forEach(function (q) { var a = self._answer(q); if (a && self._stale(q)) a.reasons.forEach(function (t) { t = String(t).replace(/\.$/, ''); if (why.indexOf(t) < 0) why.push(t); }); if ((W[q] || {}).ex !== undefined && W[q].ex !== self._ex() && why.indexOf('the example changed') < 0) why.push('the example changed'); });
+  if (why.length) return why.join('; ');
+  sids.forEach(function (q) { self._needsAll(q).forEach(function (n) { if (sids.indexOf(n) >= 0 || !(self._stale(n) || !self._has(n) || (W[n] && W[q] && W[n].at > W[q].at))) return; var g = self._stageOf(n), mine = self._stageOf(q), nm = g && g !== mine ? g.name : self._quote(n), t = nm + (self._done(n) ? ' ran again after it' : ' is out of date'); if (up.indexOf(t) < 0) up.push(t); }); });
+  return up.length ? up[up.length - 1] : 'an earlier step ran again'; }
+_stepState(sid) { var run = this._running(), i = run ? run.steps.indexOf(sid) : -1, st = this._step(sid), f = (this._st().runFail || {})[sid], un;
+  if (i >= 0 && i >= run.i) return i === run.i || run.host ? { k: 'running', t: 'Computing' } : { k: 'waiting', t: 'Waiting' };
+  if (f) return { k: 'failed', t: 'Failed: ' + f.name + (f.line ? ': ' + f.line : ''), more: f.what && f.what !== f.line ? f.what : '' };
+  un = this._unav(sid); if (un && !this._has(sid)) return { k: 'blocked', off: true, t: un };
+  if (this._reading(sid)) return { k: 'waiting', t: 'The saved result is being read' };
+  if (this._has(sid)) return this._stale(sid) ? { k: 'stale', t: 'Out of date: ' + this._staleText([sid]) } : { k: 'done', t: 'Done' };
+  return { k: 'notrun', t: st.route === 'hpc' && this._route() === 'local' ? 'Not run. It runs only in a job for the cluster: needs ' + (st.needsWhat || 'the cluster') : 'Not run' }; }
+_whenText(ms) { var d = new Date(ms), n = new Date(this._host().now()), two = function (x) { return (x < 10 ? '0' : '') + x; }, hm = two(d.getHours()) + ':' + two(d.getMinutes());
+  return (d.toDateString() === n.toDateString() ? 'today' : d.getDate() + ' ' + ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][d.getMonth()] + (d.getFullYear() === n.getFullYear() ? '' : ' ' + d.getFullYear())) + ' at ' + hm; }
+// the earlier stages (or steps) that some steps wait for
+_waits(g, sids) { var self = this, out = [], bad = false; sids.forEach(function (sid) { self._needsAll(sid).forEach(function (n) { if (self._done(n)) return; var h = self._stageOf(n), nm; if (h === g) { if (!(self._step(n).route === 'hpc' && self._route() === 'local') || sids.indexOf(n) >= 0) return; nm = self._quote(n); } else nm = h ? h.name : self._quote(n); if (self._has(n)) bad = true; if (out.indexOf(nm) < 0) out.push(nm); }); });
+  return out.length ? { names: out.join(' and '), stale: bad } : null; }
+_stageState(g) { var self = this, W = this._ranWith(), L = g.steps.map(function (sid) { return { id: sid, s: self._stepState(sid) }; }), of = function (k) { return L.filter(function (q) { return q.s.k === k; }); }, can = L.filter(function (q) { return !q.s.off; }), done = of('done'), w, last, t;
+  if (of('running').length) return { k: 'computing', t: 'Computing ' + this._quote(of('running')[0].id) };
+  if (of('failed').length) return { k: 'failed', t: this._quote(of('failed')[0].id) + ': ' + of('failed')[0].s.t };
+  if (of('stale').length) return { k: 'stale', t: 'Out of date: ' + this._staleText(of('stale').map(function (q) { return q.id; })) };
+  if (!done.length) { if (!can.length) return { k: 'off', t: L[0].s.t }; w = this._waits(g, can.map(function (q) { return q.id; })); return w ? { k: 'off', t: 'Cannot run yet: needs ' + w.names } : { k: 'notrun', t: 'Not run' }; }
+  last = done.reduce(function (a, q) { var r = W[q.id] || {}; return !a || (r.at || 0) > (a.at || 0) ? r : a; }, null) || {};
+  t = (last.route === 'hpc' ? 'loaded' : 'computed') + (last.when ? ' ' + this._whenText(last.when) : '') + (last.route === 'hpc' ? ', from a job on the cluster' : ', on this computer');
+  if (done.length < can.length) return { k: 'part', t: done.length + ' of ' + can.length + ' steps ' + t };
+  return { k: 'done', t: t.charAt(0).toUpperCase() + t.slice(1) }; }
+_stageMark(k) { var C = this._C(), m = { done: 'ok', part: 'ok', computing: 'computing', failed: 'failed', stale: 'stale', off: 'needs', notrun: 'notrun' }[k]; return { icon: KIT_STATES[m].icon, col: k === 'off' ? C.muted : k === 'part' ? C.muted : this._stCol(m) }; }
+// what a stage's run performs: the ticked steps; by default those not run or out of date. A step of the same stage that a ticked
+// one needs is ticked with it; a step of an earlier stage is waited for
+_stagePlan(g) { var self = this, s = this._st(), here = this._route(), ch = {}, forced = {}, on;
+  g.steps.forEach(function (sid) { var st = self._step(sid); on = s.runSel && s.runSel[sid] !== undefined ? s.runSel[sid] : !self._done(sid); if ((st.route === 'hpc' && here === 'local') || self._unav(sid)) on = false; ch[sid] = on; });
+  g.steps.forEach(function (sid) { if (ch[sid]) self._needsAll(sid).forEach(function (n) { if (n in ch && !ch[n] && !self._done(n) && !(self._step(n).route === 'hpc' && here === 'local')) { ch[n] = true; forced[n] = sid; } }); });
+  on = g.steps.filter(function (sid) { return ch[sid]; }); return { on: ch, forced: forced, list: on, wait: this._waits(g, on) }; }
+_stageProbs(g, probs) { var self = this, own = this._stageParams(g), at = this._rowsOf().at; return probs.filter(function (q) { return q.cause && at[q.cause] ? own.indexOf(q.cause) >= 0 : true; }); }
+_stageWhy(g, P, probs) { var run = this._running(); if (run) return 'A run is in progress.'; if (this._stageProbs(g, probs).some(function (q) { return q.severity === 'refuse'; })) return 'A problem prevents the run: see Problems.';
+  if (!P.list.length) return g.steps.every(this._done, this) ? 'Every step is done: nothing to run.' : 'No step is chosen.'; if (P.wait) return P.wait.stale ? 'Run ' + P.wait.names + ' again first: its results are out of date.' : 'Run ' + P.wait.names + ' first.'; return ''; }
+_runStage(id, load) { var self = this, g = this._stage(id), P = this._stagePlan(g), list = P.list, H = this._hs(), sel = Object.assign({}, this._st().runSel || {}), j, steps; if (this._stageWhy(g, P, this._problems())) return; list.forEach(function (q) { delete sel[q]; });
+  if (load) { this.setState({ jobStage: id, runSel: sel }); this._loadResults(list); return; }
+  if (this._route() === 'hpc') { if (H && H.writeJob) { this.setState({ jobStage: id }); this._hostRun('write', list); return; } j = this._jobText(list); this.setState({ jobStage: id, simJob: { text: j.text, file: j.file, sig: this._jobSig(list) } }); return; }
+  steps = list.map(function (q) { return { id: q, ms: self._step(q).ms || 1400 }; }); this._runSubj = this._skey(); this.setState({ running: { steps: list, i: 0, frac: 0 }, pop: null, runFail: this._failKeep(list), runSel: sel }, function () { self._tick(steps, 0, 0); }); }
+// the time a run takes here: a step's `expected` [s] (a number, or a function of S0; null: not known), else its simulated `ms`
+_stageCost(list) { var self = this, sum = 0, ok = list.length > 0; if (this._route() === 'hpc') return ''; list.forEach(function (sid) { var st = self._step(sid), e = typeof st.expected === 'function' ? self._cb(st.expected, [self._tS()], null, sid + '.expected') : st.expected; if (e === undefined && !st.run) e = (st.ms || 1400) / 1000; if (e >= 0 && e !== null) sum += +e; else ok = false; }); return ok ? 'About ' + kitStepperFmt(sum) : ''; }
+// ---- a parameter's full row in Settings: the controls of _parRows, with the range and the explanation written out
+_rangeText(q) { if (q.kind !== 'int' && q.kind !== 'float') return ''; var self = this, D = this._lib().D, lo = this._end(q, 0), hi = this._end(q, 1), U = this._dsp(q).unit, u = U ? ' ' + D.fmtx.unit(U) : '', n = function (v) { v = self._toD(q, v); return D.fmtx.num(v, D.decimals(v)); };
+  return (lo > -Infinity && hi < Infinity ? n(lo) + ' \u2013 ' + n(hi) + u : lo > -Infinity ? 'from ' + n(lo) + u + ', ' + this._openNote(q) : hi < Infinity ? 'up to ' + n(hi) + u + ', ' + this._openNote(q) : this._openNote(q)) + (q.stepOnly && q.step ? ', in steps of ' + n(q.step) : ''); }
+_explainAll(q) { var self = this, x = q.explain || q.id, out = []; function add(t, quiet) { out.push({ cls: quiet ? 'kt-dp kt-exf' : 'kt-dp', segs: self._segs(t) }); }
+  if (typeof x === 'object') { if (x.plain) add(x.plain); if (this._li() >= 1 && x.formal) [].concat(x.formal).forEach(function (t) { add(t, true); }); }
+  else if (KIT_EXPLAIN.params && KIT_EXPLAIN.params[x]) explainFor(KIT_EXPLAIN, x, 'expert').sections.forEach(function (z, i) { if (!i || (self._li() >= 1 && z.label === 'In formulas')) add(z.text, i > 0); });
+  return out; }
+_setRows(ids) { var self = this, P = this._params(), run = !!this._running(); return this._parRows(ids).map(function (r, i) { var q = self._par(ids[i]), v = P[q.id], same = self._eq(v, q.default), rg = self._rangeText(q), ex = self._explainAll(q);
+  return Object.assign(r, { ownOn: false, sameOn: !r.isFixed && same, changedOn: !r.isFixed && !same, rangeOn: !!rg && !r.isFixed, range: rg, exAll: ex, keyOn: self._li() >= 2, fixedOn: r.isFixed, ctlOn: !r.isFixed, backOn: !r.isFixed && (!same || self._stored(q)), backTour: 'par-default-' + q.id, backAria: 'Reset to default: ' + q.name, backDis: run, back: function () { self._resetParams([q.id]); self._refocus('#kt-par-' + q.id + ' input, #kt-par-' + q.id + ' button'); },
+    idsOn: q.kind === 'ids' && (v || []).length > 0, idsText: q.kind === 'ids' ? (v || []).slice(0, 60).join(', ') + ((v || []).length > 60 ? ', \u2026' : '') : '' }); }); }
+// ---- the Results view
+// the first stage that has to run before a step has a result
+_goStage(sid) { var self = this, st = this._vw().stages, i, need = this._needsAll(sid).concat([sid]); for (i = 0; i < st.length; i++) if (st[i].steps.some(function (q) { return need.indexOf(q) >= 0 && !self._done(q); })) return st[i].id; return (this._stageOf(sid) || st[0]).id; }
+_whyNot(sid) { var self = this, f = (this._st().runFail || {})[sid], need = this._needsAll(sid).concat([sid]), g = this._stageOf(sid), names, st = this._step(sid);
+  if (f) return 'Failed: ' + f.name + (f.line ? ': ' + f.line.replace(/\.$/, '') : '') + '.'; if (!g) return 'Not computed yet.';
+  names = this._vw().stages.filter(function (h) { return h.steps.some(function (q) { return need.indexOf(q) >= 0 && !self._done(q); }); }).map(function (h) { return h === g && g.steps.some(function (q) { return self._has(q); }) ? self._quote(sid) : h.name; });
+  return 'Not computed yet: ' + (st.route === 'hpc' ? self._quote(sid) + ' runs in a job for the cluster.' : 'run ' + names.join(', then ') + ' in Settings.'); }
+// a tool that changes a setting says so (`sets`: a parameter's id or a list): only then may its action set it, only here
+_setOk(id) { if (this._phase() !== 'results' || (this._mayset && this._mayset.sets.indexOf(id) >= 0)) { if (this._mayset) { this._notes = this._notes || {}; this._notes[id] = this._mayset.then || null; } return true; } (this._cbErr = this._cbErr || []).push('setParam(' + id + ') refused: in Results a tool must declare `sets`'); return false; }
+_doTool(t) { var was = this._mayset; this._mayset = { sets: [].concat(t.sets || []), then: t.then }; try { t.do(this._kitApi()); } finally { this._mayset = was; } }
+_acts(p) { return this._vw() ? (p.tools || []).filter(function (t) { return t.sets || t.proposed; }) : []; }
+_actVals(p) { var self = this, S = this._acts(p).length ? this._S(p.id) : null, run = !!this._running(); return this._acts(p).map(function (t) { var dis = !!t.proposed || run || !!(t.dis && self._cb(t.dis, [S], false, 'tool ' + t.id + '.dis')); return { tour: 'tool-' + p.id + '-' + t.id, label: t.label, title: t.title || t.label, dis: dis, proposed: !!t.proposed, run: function () { if (!dis) self._doTool(t); } }; }); }
+// the settings that differ from those the results shown were computed with: {id: the value they were computed with}
+_changed() { var self = this, W = this._ranWith(), P = this._params(), out = {}, at = {}; this._steps().forEach(function (st) { var w = W[st.id]; if (!w || !w.params || !self._has(st.id)) return; self._staleParams(st.id).forEach(function (p) { if (self._fixed(self._par(p)) || !(p in w.params) || (at[p] || 0) > (w.at || 0)) return; at[p] = w.at || 0; out[p] = w.params[p]; }); });
+  Object.keys(out).forEach(function (p) { if (self._eq(out[p], P[p])) delete out[p]; }); return out; }
+_changeText(id, was) { var q = this._par(id), v = this._params()[id], here = this._notes && id in this._notes ? ' here' : '', add, rem; if (q.kind !== 'ids') return q.name + ': ' + this._fmtVal(q, was) + ' \u2192 ' + this._fmtVal(q, v);
+  add = v.filter(function (x) { return was.indexOf(x) < 0; }).length; rem = was.filter(function (x) { return v.indexOf(x) < 0; }).length; return q.name + ': ' + [add ? add + ' added' : '', rem ? rem + ' removed' : ''].filter(Boolean).join(', ') + here; }
+// the bar under the top bar: results older than the settings; else what to look at before the next stage
+_rbar() { if (this._phase() !== 'results') return null; var self = this, V = this._vw().stages, old = this._steps().filter(function (q) { return self._has(q.id) && self._stale(q.id); }).map(function (q) { return q.id; }), C, ids, g, n, t, then = '';
+  if (old.length) { C = this._changed(); ids = Object.keys(C); g = this._stageOf(old[0]); n = ids.length;
+    ids.forEach(function (id) { var f = (self._notes || {})[id]; if (f && !then) then = String(typeof f === 'function' ? self._cb(f, [self._S()], '', id + '.then') : f); });
+    t = n ? n + (n > 1 ? ' settings' : ' setting') + ' changed since the results were computed.' : 'Out of date.';
+    return { kind: 'old', h: then ? 58 : 40, text: t, more: n ? ids.map(function (id) { return self._changeText(id, C[id]); }).join('; ') : g.name + ': ' + this._staleText(g.steps.filter(function (q) { return old.indexOf(q) >= 0; })) + '.', then: then, stage: g.id, back: n > 0 ? C : null }; }
+  g = V.filter(function (q) { return q.check && q.check === self._curPreset() && q.next; })[0]; n = g && this._stage(g.next);
+  if (!n || this._running() || !g.steps.some(function (q) { return self._has(q); }) || n.steps.some(function (q) { return self._has(q); })) return null;
+  return { kind: 'guide', h: 40, text: g.guide || 'Look at these results, then run ' + n.name + '.', more: '', then: '', stage: n.id, back: null, next: n.name }; }
+// what a panel's picture was computed with
+_withRows(pid) { var self = this, p = this._P(pid), W = this._ranWith(), P = this._params(), steps = this._pSteps(p), live = !steps.length, any = false;
+  var rows = (p.params || []).map(function (id) { var q = self._par(id), home = self._steps().filter(function (st) { return (st.params || []).indexOf(id) >= 0; }).map(function (st) { return st.id; }), from = home.concat(steps).filter(function (s) { return self._has(s) && W[s] && W[s].params && id in W[s].params; })[0], v = from ? W[from].params[id] : P[id], off = !!from && !self._fixed(q) && !self._eq(v, P[id]); if (from) any = true;
+    return { tour: 'with-' + id, name: q.name, val: from || live ? self._fmtVal(q, v) : '\u2014', keyOn: self._li() >= 2, key: q.key, nowOn: off, now: 'now ' + self._fmtVal(q, P[id]) + ' in Settings', isFixed: !!self._fixed(q), canGo: !self._fixed(q), goTour: 'change-' + id, goAria: 'Change in Settings: ' + q.name, go: function () { self.kitSetPhase('settings', { param: id }); } }; });
+  return { rows: rows, note: live ? 'Drawn from the settings as they are now.' : any ? '' : 'Not computed yet.' }; }
+_resetAll() { var self = this; this._resetParams(this._L().params.filter(function (q) { return !self._fixed(q) && (!self._eq(self._params()[q.id], q.default) || self._stored(q)); }).map(function (q) { return q.id; })); this.setState({ askReset: false, numErr: {} }); this._refocus('#stage-' + this._vw().stages[0].id + ' h2'); }
+// ---- the values the markup reads
+_viewVals(rpProbs, probs, pop) { var self = this, V = this._vw(), ph = this._phase(), s = this._st(), run = this._running(), route = this._route(), B = this._bar, C = this._C(), out, st0;
+  out = { viewsOn: !!V, notViews: !V, gearLabelOn: !V, gearTitle: V ? 'Layer, explanations, motion and palette' : '', gearAria: V ? 'Layer and look of the page' : 'Settings', runCardOn: !V, withOn: !!V, inSettings: ph === 'settings', notSettings: ph !== 'settings', arrNoteOn: ph === 'settings', phases: [], rbarOn: !!B, setStages: [], withStages: [], popWith: false, csw: this._cardSplit('with', 'Height of the card Computed with'), withCardH: (s.cardH || {}).with ? s.cardH.with + 'px' : 'auto', stGoOn: false, stGo: function () {}, stGoLabel: '' };
+  if (!V) return out;
+  out.phases = [['settings', 'Settings', 'Choose the parameters and run'], ['results', 'Results', 'Look at what was computed']].map(function (q) { var on = ph === q[0]; return { id: 'phase-' + q[0], label: q[1], title: q[2], on: on ? 'true' : 'false', tab: on ? '0' : '-1', pick: function () { if (!on) self.kitSetPhase(q[0]); } }; }); out.phaseKey = function (e) { self._phaseKey(e); };
+  if (B) Object.assign(out, { barCls: 'kt-rbar kt-rb-' + B.kind, barH: B.h, barTour: B.kind === 'old' ? 'changed-bar' : 'guide-line', barText: B.text, barMoreOn: !!B.more, barMore: B.more, barThenOn: !!B.then, barThen: B.then, barGo: B.kind === 'old' ? 'Change settings' : 'Go to the settings of ' + B.next, barGoTour: B.kind === 'old' ? 'bar-change' : 'bar-next', barGoTo: function () { self.kitSetPhase('settings', { stage: B.stage }); },
+    barBackOn: !!B.back, barBackDis: !!run, barBack: function () { var Q = B.back; self._notes = {}; Object.keys(Q).forEach(function (id) { self._setParam(id, Array.isArray(Q[id]) ? Q[id].slice() : Q[id]); }); self._refocus('#phase-results'); } });
+  if (pop && pop.kind === 'params') { st0 = this._withRows(pop.panel); Object.assign(out, { popWith: true, withRows: st0.rows, withNoteOn: !!st0.note, withNote: st0.note }); }
+  if (pop && pop.kind === 'status') { st0 = this._pSteps(this._P(pop.panel)).filter(function (q) { return !self._done(q); })[0]; if (st0 && !this._unav(st0)) Object.assign(out, { stGoOn: true, stGoLabel: 'Go to Settings', stGo: function () { self.kitSetPhase('settings', { stage: self._goStage(st0) }); } }); }
+  out.withStages = V.stages.map(function (g) { var q = self._stageState(g), m = self._stageMark(q.k); return { tour: 'with-stage-' + g.id, name: g.name, text: q.t, icon: m.icon, col: m.col, goTour: 'change-settings-' + g.id, goAria: 'Change settings: ' + g.name, go: function () { self.kitSetPhase('settings', { stage: g.id }); } }; });
+  if (ph !== 'settings') return out;
+  var differ = this._L().params.filter(function (q) { return !self._fixed(q) && !self._eq(self._params()[q.id], q.default); }).length, R = this._rowsOf(), dur = s.stepDur || {};
+  Object.assign(out, { setCount: differ ? differ + (differ > 1 ? ' settings differ from their defaults' : ' setting differs from its default') : 'Every setting has its default value', askOn: !!s.askReset && differ > 0, notAsk: !(s.askReset && differ > 0), resetAllDis: !differ || !!run, askText: 'Reset ' + differ + (differ > 1 ? ' settings?' : ' setting?'), askReset: function () { self.setState({ askReset: true }); self._refocus('#set-reset-yes'); }, resetYes: function () { self._resetAll(); }, resetNo: function () { self.setState({ askReset: false }); self._refocus('#set-reset-all'); }, jumpsOn: V.stages.length > 1 });
+  var lineOf = this._routeLines()[route === 'hpc' ? 1 : 0].v; lineOf = lineOf.charAt(0).toUpperCase() + lineOf.slice(1);
+  out.setStages = V.stages.map(function (g, gi) { var q = self._stageState(g), m = self._stageMark(q.k), P = self._stagePlan(g), why = self._stageWhy(g, P, probs), mine = self._stageProbs(g, probs), head = kitProblemsHead(mine), here = !!run && g.steps.indexOf(run.steps[run.i]) >= 0, jt = route === 'hpc' && s.jobStage === g.id, job = null, has = g.steps.some(function (x) { return self._has(x); }), cost = P.list.length && !why ? self._stageCost(P.list) : '';
+    if (jt) { job = self._hs() && self._hs().writeJob ? self._jobText(P.list) : s.simJob ? { text: s.simJob.text, file: s.simJob.file, old: s.simJob.sig !== self._jobSig(P.list) } : null; if (job && !job.text) job = null; }
+    return { id: 'stage-' + g.id, tour: 'stage-' + g.id, headTour: 'stage-head-' + g.id, num: String(gi + 1), name: g.name, noteOn: !!self._stageNote(g), note: self._stageNote(g), intro: g.intro || '', stateTour: 'stage-state-' + g.id, state: q.t, icon: m.icon, col: m.col, jumpTour: 'jump-' + g.id, jumpTitle: g.name + ': ' + q.t, jump: function () { self.kitSetPhase('settings', { stage: g.id }); },
+      steps: g.steps.map(function (sid) { var z = self._stepState(sid), also = R.also[sid] || [], own = R.own[sid] || []; return { tour: 'set-step-' + sid, name: self._step(sid).name, stCls: 'kt-sst kt-st-' + z.k + (z.off ? ' kt-stoff' : ''), state: z.t, stateTitle: z.more || z.t, moreOn: !!z.more, more: z.more || '', rows: self._setRows(own), noneOn: !own.length && !also.length, alsoOn: also.length > 0, also: also.map(function (p) { return { tour: 'also-' + sid + '-' + p, name: self._par(p).name, go: function () { self.kitSetPhase('settings', { param: p }); } }; }) }; }),
+      footTour: 'stage-foot-' + g.id, probOn: mine.length > 0, probTour: 'problems-' + g.id, probHead: head.head, probSub: head.sub, probs: mine.map(function (x) { return rpProbs[probs.indexOf(x)]; }),
+      runTour: 'stage-steps-' + g.id, list: g.steps.map(function (sid) { var z = self._stepState(sid), st = self._step(sid), i = run ? run.steps.indexOf(sid) : -1, on = run ? i >= 0 : P.on[sid], un = self._unav(sid), forced = run ? null : P.forced[sid], dep = run ? null : g.steps.filter(function (o) { return o !== sid && P.on[o] && !self._done(sid) && self._needsAll(o).indexOf(sid) >= 0; })[0], dis = !!run || !!un || (st.route === 'hpc' && route === 'local') || !!forced || !!dep, ln = st.line ? self._cb(st.line, [self._tS()], null, sid + '.line') : null; if (typeof ln === 'string') ln = { text: ln };
+        return { tour: 'step-' + sid, name: st.name, on: on ? 'true' : 'false', dis: dis, box: 'kt-box' + (on ? ' on' : ''), mark: on ? '\u2713' : '', stCls: 'kt-sst kt-st-' + z.k + (z.off ? ' kt-stoff' : ''), running: z.k === 'running', still: z.k !== 'running', setSpin: self._spRef('stdot-' + sid), noteCls: 'kt-sts' + (z.k === 'failed' ? ' kt-stfl' : ''), note: z.t + (dep && !run ? '. Needed by ' + self._quote(dep) : ''), title: z.more || z.t, time: z.k === 'running' && !run.host ? kitStepperFmt(run.async ? run.elapsed || 0 : run.frac * (st.ms || 1400) / 1000) : (z.k === 'done' || z.k === 'stale') && dur[sid] !== undefined ? kitStepperFmt(dur[sid]) : '',
+          lineOn: !!ln, lineTour: 'step-line-' + sid, lineText: ln ? (ln.busy ? 'Computing' : ln.text || '') : '', lineBtns: ln ? (ln.buttons || []).map(function (b, bi) { return self._btn(ln.busy ? Object.assign({}, b, { dis: true }) : b, 'step-act-' + sid + '-' + (b.id || bi)); }) : [],
+          pick: function () { var R0 = Object.assign({}, s.runSel || {}); R0[sid] = !on; self.setState({ runSel: R0 }); } }; }),
+      routeTour: 'stage-route-' + g.id, routes: ['local', 'hpc'].map(function (r) { return { tour: 'route-' + r + '-' + g.id, label: self._routeName(r), on: route === r ? 'true' : 'false', dis: !!run, pick: function () { self.setState({ route: r }); } }; }), routeLine: lineOf,
+      costOn: !!cost, cost: cost, localOn: route === 'local', hpcOn: route === 'hpc', runName: 'Run ' + g.name, goTour: 'run-' + g.id, writeTour: 'write-' + g.id, loadTour: 'load-' + g.id, dis: !!why, why: why || (route === 'hpc' ? 'Writes the job that runs these steps' : 'Runs these steps on this computer'), whyOn: !!why && !here, whyText: why, go: function () { self._runStage(g.id); }, load: function () { self._runStage(g.id, true); },
+      cancelOn: here && !run.host && (run.adopted ? run.canCancel : true), cancelTour: 'cancel-' + g.id, cancel: function () { self._runCancel(); }, cancelLineOn: !!self._cancelLine() && g.steps.indexOf(s.runCancelled) >= 0, cancelLine: self._cancelLine(),
+      progOn: here, pct: here ? Math.round(100 * (run.i + run.frac) / run.steps.length) : 0, progText: here ? 'Computing' + (run.note ? ': ' + run.note : '') : '',
+      openOn: has && !here, openText: q.k === 'done' || q.k === 'part' ? 'Computed. Look at the results.' : q.k === 'stale' ? 'The results there are out of date.' : 'The earlier results are still there.', openTour: 'open-results-' + g.id, open: function () { self.kitSetPhase('results', { preset: g.check || undefined }); },
+      jobOn: !!job, jobTour: 'job-' + g.id, jobText: job ? job.text : '', jobFile: job ? job.file || '' : '', jobNote: self._hs() && self._hs().writeJob ? 'Copy this folder to the cluster, submit the job there, then load the results.' : 'The file it would be written to. This page submits nothing: copy the job to the cluster, submit it there, then load the results.', jobOldOn: !!job && !!job.old, jobCopy: function () { self._copy(job ? job.text : '', 'jobCopied'); }, jobCopyLabel: s.jobCopied ? 'Copied' : 'Copy',
+      failOn: jt && !!s.hostFail, fail: s.hostFail ? s.hostFail.name + (s.hostFail.line ? ': ' + s.hostFail.line : '') : '', hostLineOn: jt && !!s.hostLine, hostLine: s.hostLine || '' }; });
+  return out; }
 }

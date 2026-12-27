@@ -1,0 +1,17 @@
+{
+ "frame": "KitDemoViews",
+ "data": "The demo's seeded recording culture_01.",
+ "tours": [
+  {
+   "id": "first",
+   "title": "Settings, then results",
+   "about": "Run the first stage, then look at it.",
+   "minutes": 2,
+   "steps": [
+    {"target": "stage-head-prep", "title": "A stage", "text": "Each stage is run on its own, in order. Its settings stand under its name.", "open": {"phase": "settings"}},
+    {"target": "run-prep", "title": "Run", "text": "Run computes the ticked steps on this computer.", "action": "runPrep", "expect": "ran", "open": {"phase": "settings"}},
+    {"target": "card-with", "title": "Computed with", "text": "The Results view only shows. This card says what each stage was computed with, and leads back to its settings.", "open": {"phase": "results"}}
+   ]
+  }
+ ]
+}

@@ -10,7 +10,7 @@ What is inlined, in this order, into the component's script: KIT_PALS (shared/pa
 shared/tour_rt.js), KIT_DATA (the layout's data), shared/logo_spinner.js, shared/tour_rt.js, kit_draw.js, kit_view.js,
 kit_nav.js, the layout's files (which define kitLayout(kit)), then kit_core.js (the class Component). Each file's
 trailing `if (typeof module ...` line is dropped. The markup is kit_markup.html with its macros expanded
-(@ICON_*@, @SEG(list,var)@, @PROWS(list)@); the stylesheet is the palettes' classes and kit.css. ASCII only."""
+(@ICON_*@, @SEG(list,var)@, @PROWS(list)@, @SROWS(list)@); the stylesheet is the palettes' classes and kit.css. ASCII only."""
 import json
 import os
 
@@ -73,21 +73,35 @@ def seg(lst, var):
     return level(lst, var, level(var + '.kids', var + 'k', '').replace('hint-placeholder-count="1"', 'hint-placeholder-count="0"'))
 
 
-PROWS = ('<sc-for list="{{ %s }}" as="pr" hint-placeholder-count="2"><div class="kt-prow" id="{{ pr.domId }}" data-tour="{{ pr.tour }}">'
-         '<div class="kt-pr1"><span class="kt-pn"><i class="{{ pr.markCls }}" style="visibility: {{ pr.markVis }}" title="{{ pr.markTitle }}"></i>{{ pr.name }}<sc-if value="{{ pr.exOn }}" hint-placeholder-val="{{ false }}"><button type="button" class="kt-ib kt-exi" data-tour="{{ pr.exTour }}" aria-label="{{ pr.exAria }}" title="{{ pr.exAria }}" aria-pressed="{{ pr.exPressed }}" onClick="{{ pr.exToggle }}">' + ICONS['INFO'] + '</button></sc-if><sc-if value="{{ pr.ownOn }}" hint-placeholder-val="{{ false }}"><button type="button" class="kt-ib kt-exi" data-tour="{{ pr.ownTour }}" aria-label="{{ pr.ownAria }}" title="{{ pr.ownAria }}" disabled="{{ pr.ownDis }}" onClick="{{ pr.ownReset }}">' + ICONS['RESET'] + '</button></sc-if></span><span class="kt-pv">{{ pr.valText }}</span></div>'
-         '<sc-if value="{{ pr.exShow }}" hint-placeholder-val="{{ false }}"><div class="kt-exbox" role="note"><sc-for list="{{ pr.exSecs }}" as="xs" hint-placeholder-count="1"><p class="kt-dl">{{ xs.head }}</p><p class="kt-dp">' + seg('xs.segs', 'xg') + '</p></sc-for></div></sc-if>'
-         '<sc-if value="{{ pr.notFixed }}" hint-placeholder-val="{{ true }}"><div class="kt-pr2"><sc-if value="{{ pr.isSlider }}" hint-placeholder-val="{{ true }}"><input type="range" class="kt-range" aria-label="{{ pr.name }}" min="{{ pr.min }}" max="{{ pr.max }}" step="{{ pr.step }}" value="{{ pr.value }}" disabled="{{ pr.dis }}" onChange="{{ pr.onRange }}"></sc-if>'
+# the controls of a parameter's row, by kind: the same in a panel's list, in the Run panel (PROWS) and in Settings (SROWS)
+PCTL = ('<div class="kt-pr2"><sc-if value="{{ pr.isSlider }}" hint-placeholder-val="{{ true }}"><input type="range" class="kt-range" aria-label="{{ pr.name }}" min="{{ pr.min }}" max="{{ pr.max }}" step="{{ pr.step }}" value="{{ pr.value }}" disabled="{{ pr.dis }}" onChange="{{ pr.onRange }}"></sc-if>'
          '<sc-if value="{{ pr.openOn }}" hint-placeholder-val="{{ false }}"><span class="kt-note kt-grow">{{ pr.openNote }}</span></sc-if>'
          '<sc-if value="{{ pr.isNumChips }}" hint-placeholder-val="{{ false }}"><div class="kt-row kt-grow"><sc-for list="{{ pr.opts }}" as="pn" hint-placeholder-count="3"><button type="button" class="kt-chip" aria-pressed="{{ pn.on }}" disabled="{{ pn.dis }}" title="{{ pn.title }}" onClick="{{ pn.pick }}">{{ pn.label }}</button></sc-for></div></sc-if>'
          '<sc-if value="{{ pr.isNum }}" hint-placeholder-val="{{ true }}"><input class="kt-num" aria-label="{{ pr.numAria }}" aria-invalid="{{ pr.hasErr }}" aria-describedby="{{ pr.errId }}" value="{{ pr.numText }}" disabled="{{ pr.dis }}" onChange="{{ pr.onNumType }}" onKeyDown="{{ pr.onNumKey }}" onBlur="{{ pr.onNumCommit }}"></sc-if>'
          '<sc-if value="{{ pr.isChoice }}" hint-placeholder-val="{{ false }}"><div class="kt-row"><sc-for list="{{ pr.opts }}" as="po" hint-placeholder-count="2"><button type="button" class="kt-chip" aria-pressed="{{ po.on }}" disabled="{{ po.dis }}" title="{{ po.title }}" onClick="{{ po.pick }}">{{ po.label }}</button></sc-for></div></sc-if>'
          '<sc-if value="{{ pr.isIds }}" hint-placeholder-val="{{ false }}"><button type="button" class="kt-btn kt-sm" disabled="{{ pr.idsClearDis }}" onClick="{{ pr.idsClear }}">Clear</button></sc-if>'
-         '<sc-if value="{{ pr.isBool }}" hint-placeholder-val="{{ false }}"><button type="button" class="kt-chip" aria-pressed="{{ pr.boolOn }}" disabled="{{ pr.dis }}" onClick="{{ pr.toggle }}">{{ pr.boolLabel }}</button></sc-if></div>'
+         '<sc-if value="{{ pr.isBool }}" hint-placeholder-val="{{ false }}"><button type="button" class="kt-chip" aria-pressed="{{ pr.boolOn }}" disabled="{{ pr.dis }}" onClick="{{ pr.toggle }}">{{ pr.boolLabel }}</button></sc-if></div>')
+
+PROWS = ('<sc-for list="{{ %s }}" as="pr" hint-placeholder-count="2"><div class="kt-prow" id="{{ pr.domId }}" data-tour="{{ pr.tour }}">'
+         '<div class="kt-pr1"><span class="kt-pn"><i class="{{ pr.markCls }}" style="visibility: {{ pr.markVis }}" title="{{ pr.markTitle }}"></i>{{ pr.name }}<sc-if value="{{ pr.exOn }}" hint-placeholder-val="{{ false }}"><button type="button" class="kt-ib kt-exi" data-tour="{{ pr.exTour }}" aria-label="{{ pr.exAria }}" title="{{ pr.exAria }}" aria-pressed="{{ pr.exPressed }}" onClick="{{ pr.exToggle }}">' + ICONS['INFO'] + '</button></sc-if><sc-if value="{{ pr.ownOn }}" hint-placeholder-val="{{ false }}"><button type="button" class="kt-ib kt-exi" data-tour="{{ pr.ownTour }}" aria-label="{{ pr.ownAria }}" title="{{ pr.ownAria }}" disabled="{{ pr.ownDis }}" onClick="{{ pr.ownReset }}">' + ICONS['RESET'] + '</button></sc-if></span><span class="kt-pv">{{ pr.valText }}</span></div>'
+         '<sc-if value="{{ pr.exShow }}" hint-placeholder-val="{{ false }}"><div class="kt-exbox" role="note"><sc-for list="{{ pr.exSecs }}" as="xs" hint-placeholder-count="1"><p class="kt-dl">{{ xs.head }}</p><p class="kt-dp">' + seg('xs.segs', 'xg') + '</p></sc-for></div></sc-if>'
+         '<sc-if value="{{ pr.notFixed }}" hint-placeholder-val="{{ true }}">' + PCTL +
          '</sc-if>'
          '<sc-if value="{{ pr.whyOn }}" hint-placeholder-val="{{ false }}"><sc-for list="{{ pr.whys }}" as="pw" hint-placeholder-count="1"><p class="kt-note kt-why">{{ pw.text }}</p></sc-for></sc-if>'
          '<sc-if value="{{ pr.hasErr }}" hint-placeholder-val="{{ false }}"><p class="kt-perr" id="{{ pr.errId }}" role="alert">{{ pr.err }}</p></sc-if>'
          '<div class="kt-pr3"><sc-if value="{{ pr.notFixed }}" hint-placeholder-val="{{ true }}"><span>default {{ pr.defText }}</span></sc-if><sc-if value="{{ pr.isFixed }}" hint-placeholder-val="{{ false }}"><span class="kt-fixed" title="{{ pr.fixedWhy }}">fixed</span></sc-if><span class="kt-pk" title="{{ pr.key }}">{{ pr.key }}</span></div></div></sc-for>')
 
+# a parameter's full row in the Settings view (README (16)): name and key; the controls, the value, its default and its range; what it does
+SROWS = ('<sc-for list="{{ %s }}" as="pr" hint-placeholder-count="2"><div class="kt-srow" id="{{ pr.domId }}" data-tour="{{ pr.tour }}" tabindex="-1">'
+         '<div class="kt-s1"><span class="kt-pn"><i class="{{ pr.markCls }}" style="visibility: {{ pr.markVis }}" title="{{ pr.markTitle }}"></i><span>{{ pr.name }}</span></span><sc-if value="{{ pr.keyOn }}" hint-placeholder-val="{{ false }}"><span class="kt-skey" title="{{ pr.key }}">{{ pr.key }}</span></sc-if></div>'
+         '<div class="kt-s2"><sc-if value="{{ pr.ctlOn }}" hint-placeholder-val="{{ true }}">' + PCTL + '</sc-if>'
+         '<div class="kt-sval"><span class="kt-pv">{{ pr.valText }}</span><sc-if value="{{ pr.sameOn }}" hint-placeholder-val="{{ true }}"><span>default</span></sc-if>'
+         '<sc-if value="{{ pr.changedOn }}" hint-placeholder-val="{{ false }}"><span>default {{ pr.defText }}</span></sc-if><sc-if value="{{ pr.backOn }}" hint-placeholder-val="{{ false }}"><button type="button" class="kt-ib kt-exi" data-tour="{{ pr.backTour }}" aria-label="{{ pr.backAria }}" title="{{ pr.backAria }}" disabled="{{ pr.backDis }}" onClick="{{ pr.back }}">' + ICONS['RESET'] + '</button></sc-if>'
+         '<sc-if value="{{ pr.fixedOn }}" hint-placeholder-val="{{ false }}"><span>fixed: {{ pr.fixedWhy }}</span></sc-if><sc-if value="{{ pr.rangeOn }}" hint-placeholder-val="{{ false }}"><span class="kt-srg">range {{ pr.range }}</span></sc-if></div>'
+         '<sc-if value="{{ pr.idsOn }}" hint-placeholder-val="{{ false }}"><p class="kt-note kt-mono">{{ pr.idsText }}</p></sc-if>'
+         '<sc-if value="{{ pr.whyOn }}" hint-placeholder-val="{{ false }}"><sc-for list="{{ pr.whys }}" as="pw" hint-placeholder-count="1"><p class="kt-note kt-why">{{ pw.text }}</p></sc-for></sc-if>'
+         '<sc-if value="{{ pr.hasErr }}" hint-placeholder-val="{{ false }}"><p class="kt-perr" id="{{ pr.errId }}" role="alert">{{ pr.err }}</p></sc-if></div>'
+         '<div class="kt-s3"><sc-for list="{{ pr.exAll }}" as="xa" hint-placeholder-count="1"><p class="{{ xa.cls }}">' + seg('xa.segs', 'xg') + '</p></sc-for></div></div></sc-for>')
 
 
 def pick(v):
@@ -108,6 +122,7 @@ def markup():
         m = m.replace('@ICON_%s@' % k, v)
     import re
     m = re.sub(r'@PROWS\(([\w.]+)\)@', lambda g: PROWS % g.group(1), m)
+    m = re.sub(r'@SROWS\(([\w.]+)\)@', lambda g: SROWS % g.group(1), m)
     m = re.sub(r'@PICK\(([\w.]+)\)@', lambda g: pick(g.group(1)), m)
     m = re.sub(r'@SEG\(([\w.]+),(\w+)\)@', lambda g: seg(g.group(1), g.group(2)), m)
     assert '@' not in m.replace('&#183;', ''), m[m.index('@') - 80:m.index('@') + 80]
