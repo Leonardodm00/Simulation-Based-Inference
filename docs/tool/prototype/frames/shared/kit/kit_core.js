@@ -720,7 +720,7 @@ renderVals() {
   var tv = tourView(KIT_TOURS, s.tour, this._layer(), this._tourOk()), vw = typeof innerWidth === 'number' ? innerWidth : 1440, vh = typeof innerHeight === 'number' ? innerHeight : 900, ring = s.ring || { x: 0, y: 0, w: 0, h: 0 };
   var rmW = s.rmW || G.rmW;
   return Object.assign(this._stepperVals(), {
-    rootCls: 'kt pal-' + this._pal() + (this._font() === 'Lora' ? ' font-lora' : '') + (this._motion() ? '' : ' kt-calm'), setRoot: function (el) { self._root = el; }, onKey: function (e) { self._onKey(e); },
+    rootCls: 'kt pal-' + this._pal() + (this._font() === 'Lora' ? ' font-lora' : '') + (this._motion() ? '' : ' kt-calm') + (VW ? ' kt-two' : ''), setRoot: function (el) { self._root = el; }, onKey: function (e) { self._onKey(e); },
     kitCommit: KIT_COMMIT, subjOn: !!(L.topbar && L.topbar.subject), subjGroups: this._subjGroups(),
     modelOn: !!(L.model && L.model.name) && !(L.topbar && L.topbar.model === false), modelName: L.model && L.model.name ? String(L.model.name).replace(/\.[A-Za-z0-9]+$/, '') : '',
     layOn: !!s.layOn, layX: s.layX || 300, layToggle: function (e) { var on = !s.layOn, bt = e && e.currentTarget && e.currentTarget.getBoundingClientRect ? e.currentTarget.getBoundingClientRect() : null; self.setState({ layOn: on, layX: bt ? Math.round(bt.left) : 300, setOn: false, pop: null }); if (on) self._refocus('#layouts-menu a'); }, layClose: function () { self.setState({ layOn: false }); self._refocus('#layouts-open'); },
