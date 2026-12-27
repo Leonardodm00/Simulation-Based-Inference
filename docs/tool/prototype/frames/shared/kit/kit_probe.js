@@ -29,16 +29,28 @@ function kitProbe(P) {
   function allIds(S) { return els(S).list.map(function (q) { return eid(q.id); }); }
   function kindOf(k) { return (P.kinds || {})[k] || null; }
   // the probe: every electrode a cell; returns one hit per electrode (the kit's tooltips, picking and rectangle)
-  function draw(ctx, r, S) { var E = els(S), g = geo(r, E), cs = g.cs, C = S.C, reg = regionOf(S), hr = hovReg(S), st = P.status ? P.status(S) || {} : {}, hits = [];
-    E.list.forEach(function (q) { var e = q.id, x = g.x0 + q.col * cs, y = g.y0 + q.row * cs, K = kindOf(st[e]), j = e in reg ? reg[e] : -1, sel = !!(S.sel || {})[eid(e)];
+  // o.values (README (16)): {v: {id: number or null}, name, unit, dec}: each cell in its value's colour on the sequential ramp, the
+  // colour bar beside the probe, the value in the hover text; an electrode without a value has an empty cell
+  function draw(ctx, r, S, o) { var VV = o && o.values && o.values.v ? o.values : null, R0 = VV ? range(VV.v) : null; if (!R0) VV = null; var E = els(S), g = geo(VV ? { x: r.x, y: r.y, w: r.w - 70, h: r.h } : r, E), cs = g.cs, C = S.C, reg = regionOf(S), hr = hovReg(S), st = P.status ? P.status(S) || {} : {}, hits = [];
+    E.list.forEach(function (q) { var e = q.id, x = g.x0 + q.col * cs, y = g.y0 + q.row * cs, K = kindOf(st[e]), j = e in reg ? reg[e] : -1, sel = !!(S.sel || {})[eid(e)], val = VV ? VV.v[e] : null;
+      if (val !== null && val !== undefined && isFinite(val)) { ctx.fillStyle = C.seq((val - R0[0]) / (R0[1] - R0[0])); ctx.fillRect(x + 2.5, y + 2.5, cs - 5, cs - 5); }
       ctx.save(); ctx.strokeStyle = K ? C[K.color] || C.line : C.line; ctx.lineWidth = 1.2; ctx.strokeRect(x + 1.5, y + 1.5, cs - 3, cs - 3); ctx.restore();
       if (sel) { ctx.save(); ctx.strokeStyle = C.ink; ctx.lineWidth = 2.5; ctx.strokeRect(x - 0.5, y - 0.5, cs + 1, cs + 1); ctx.restore(); }
       var on = hr !== null && j === hr, dim = hr !== null && !on, rad = j < 0 ? Math.max(1.1, cs * 0.08) : Math.max(1.6, cs * 0.168);
-      ctx.save(); ctx.globalAlpha = dim ? 0.28 : 1; ctx.fillStyle = j < 0 ? C.muted : color(S, j); ctx.beginPath(); ctx.arc(x + cs / 2, y + cs / 2, rad, 0, 6.283185307); ctx.fill();
+      ctx.save(); ctx.globalAlpha = dim ? 0.28 : 1; ctx.fillStyle = j < 0 ? C.muted : color(S, j); ctx.beginPath(); ctx.arc(x + cs / 2, y + cs / 2, rad, 0, 6.283185307); ctx.fill(); if (VV && j >= 0) { ctx.strokeStyle = C.surface; ctx.lineWidth = 1; ctx.stroke(); }
       if (on) { ctx.globalAlpha = 1; ctx.strokeStyle = C.ink; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.arc(x + cs / 2, y + cs / 2, rad + 2.2, 0, 6.283185307); ctx.stroke(); }
       ctx.restore();
-      hits.push({ x0: x, y0: y, x1: x + cs, y1: y + cs, id: eid(e), text: 'electrode ' + e + (j >= 0 ? ' \u00b7 ' + (regs(S)[j].name || 'S' + (j + 1)) : '') + (K ? ' \u00b7 ' + K.name : '') + (sel ? ' \u00b7 selected' : '') }); });
+      hits.push({ x0: x, y0: y, x1: x + cs, y1: y + cs, id: eid(e), text: 'electrode ' + e + (j >= 0 ? ' \u00b7 ' + (regs(S)[j].name || 'S' + (j + 1)) : '') + (K ? ' \u00b7 ' + K.name : '') + (val !== null && val !== undefined && isFinite(val) ? ' \u00b7 ' + num(val, VV.dec) + (VV.unit ? ' ' + VV.unit : '') : '') + (sel ? ' \u00b7 selected' : '') }); });
+    if (VV) bar(ctx, g.x0 + g.cs * E.cols + 14, g.y0 + 18, Math.max(40, Math.min(g.cs * E.rows - 24, 180)), r, S, VV, R0);
     return hits; }
+  function num(v, dec) { return kitDraw().fmtx.num(v, dec === undefined ? 2 : dec); }
+  function range(v) { var lo = Infinity, hi = -Infinity; Object.keys(v).forEach(function (e) { if (v[e] !== null && isFinite(v[e])) { lo = Math.min(lo, v[e]); hi = Math.max(hi, v[e]); } }); return lo === Infinity ? null : [lo, hi > lo ? hi : lo + 1]; }
+  function bar(ctx, bx, by, bh, r, S, VV, R0) { var D = kitDraw(), C = S.C, n = 40, i, tk = D.ticks(R0[0], R0[1], 3), said = [], last = -1e9, nm = VV.name + (VV.unit ? ', ' + VV.unit : '');
+    for (i = 0; i < n; i++) { ctx.fillStyle = C.seq(1 - (i + 0.5) / n); ctx.fillRect(bx, by + i * bh / n, 10, bh / n + 0.5); }
+    ctx.fillStyle = C.muted; ctx.font = D.mono(10); ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+    tk.slice().reverse().forEach(function (v) { var y = by + (R0[1] - v) / (R0[1] - R0[0]) * bh; if (y < by - 1 || y > by + bh + 1 || y - last < 12) return; ctx.fillText(D.fmt(v, tk), bx + 14, y); said.push(D.fmt(v, tk)); last = y; });
+    ctx.font = D.font(S, 10.5); ctx.textBaseline = 'alphabetic'; ctx.fillText(nm, Math.min(bx - 2, r.x + r.w - ctx.measureText(nm).width - 4), by - 6);
+    (ctx.kitAxes = ctx.kitAxes || []).push({ x: null, y: { name: VV.name, unit: VV.unit || '', ticks: said, line: true, colourBar: true } }); }
   function regionRows(S) { return regs(S).map(function (g, j) { return { id: 'r' + (j + 1), color: color(S, j), name: g.name || 'S' + (j + 1), value: String(g.members.length), hoverId: 'r' + (j + 1), selectIds: g.members.map(eid) }; }); }
   function noRegion(S) { var reg = regionOf(S); return els(S).list.filter(function (q) { return !(q.id in reg); }).length; }
   // the status legend of a probe panel: the kinds present (with their counts)

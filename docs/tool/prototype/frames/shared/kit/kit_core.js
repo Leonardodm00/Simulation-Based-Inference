@@ -14,7 +14,7 @@ class Component extends DCLogic {
 // with a host (README (13), H1) the first state is the project's; without one this is the default constructor
 constructor(...args) { super(...args); var H = this._hs(); if (H && H.initial) { var o = H.initial() || {}; this.state = Object.assign({}, this.state || {}, this._patchOf(o, {}), this._putResults(o, {}), this._adoptOf(o)); } }
 // ------------------------------------------------------------------ constants
-_G() { return { top: 46, bar: 30, rail: 52, head: 34, pad: 3, inset: 6, split: 8, minW: 220, minPic: 92, navC: 44, navF: 44, legend: 26, rmW: 288, rmMin: 240, rmMax: 440, strip: 52, sheetW: 340, acts: 36 }; }
+_G() { return { top: 46, bar: 30, rail: 52, head: 34, pad: 3, inset: 6, split: 8, minW: 220, minPic: 92, navC: 44, navF: 44, legend: 26, rmW: 288, rmMin: 240, rmMax: 440, strip: 52, sheetW: 340, acts: 36, actH: 230 }; }
 _LAYERS() { return ['guided', 'standard', 'expert', 'author']; }
 _ICONS() { return {
   info: 'M8 2.6a5.4 5.4 0 1 0 .01 0z M8 7.3v4 M8 5.1v.05',
@@ -262,7 +262,7 @@ _tree(A, sizes) { var cols = !!A.columns, src = cols ? A.columns : A.bands, root
 _zone() { var s = this._st(), G = this._G(), cw = s.cw || (typeof innerWidth === 'number' ? innerWidth : 1440) - G.rail - (this._rmOn() ? (s.rmW || G.rmW) + 1 : this._rmFolded() ? G.strip + 1 : 0) - (this._page() ? G.sheetW + 1 : 0);
   var ch = s.ch || (typeof innerHeight === 'number' ? innerHeight : 900) - this._top() - G.bar - 1, ext = s.ext || {}; var w = Math.max(200, cw - 2 * G.inset), h = Math.max(200, ch - 2 * G.inset);
   return { w: w + (ext.w || 0), h: h + (ext.h || 0), vw: w, vh: h }; }
-_minH(pid) { var G = this._G(), p = this._P(pid); if (!p) return 60; return G.head + G.minPic + 2 * G.pad + (p.nav ? G.navF : 0) + (p.legend ? G.legend : 0) + (this._acts(p).length ? G.acts : 0); }
+_minH(pid) { var G = this._G(), p = this._P(pid); if (!p) return 60; return G.head + G.minPic + 2 * G.pad + (p.nav ? G.navF : 0) + (p.legend ? G.legend : 0); }
 _layout() { var s = this._st(), G = this._G(), Z = this._zone(), AS = this._arrState(), A = this._ARR(AS.arr), self = this, out = { panels: [], splits: [], zone: Z, companions: [] };
   if (s.zoom && this._avail(s.zoom)) { var comp = this._companions(s.zoom), cw = 0; out.companions = [];
     // companions stand beside the expanded picture, the first at the right, the next to its left (added 2026-12-02 (2))
@@ -461,7 +461,7 @@ _spinAll(t) { var self = this, C = this._C(), calm = !this._motion(); Object.key
 // ------------------------------------------------------------------ drawing the panels
 _size(pid) { if (this._lpSize && this._lpSize[pid] && !(this._cv && this._cv[pid] && this._cv[pid].parentElement && this._cv[pid].parentElement.getBoundingClientRect && this._cv[pid].parentElement.getBoundingClientRect().width > 0)) return this._lpSize[pid]; var el = this._cv && this._cv[pid]; if (el && el.parentElement && el.parentElement.getBoundingClientRect) { var r = el.parentElement.getBoundingClientRect(); if (r.width > 0) return { w: Math.round(r.width), h: Math.round(r.height) }; }
   var q = (this._lay || { panels: [] }).panels.filter(function (x) { return x.id === pid; })[0], G = this._G(), p = this._P(pid); if (!q) return { w: 400, h: 240 };
-  return { w: Math.round(q.w - 2 * G.pad - 2), h: Math.round(q.h - 2 * G.pad - 2 - G.head - (p.nav ? G.navF : 0) - (p.legend ? G.legend : 0) - (this._acts(p).length ? G.acts : 0)) }; }
+  return { w: Math.round(q.w - 2 * G.pad - 2), h: Math.round(q.h - 2 * G.pad - 2 - G.head - (p.nav ? G.navF : 0) - (p.legend ? G.legend : 0) - (this._acts(p).length && q.h >= G.actH ? G.acts : 0)) }; }
 _drawAll(fast) { var self = this; (this._lay || { panels: [] }).panels.forEach(function (q) { self._drawPanel(q.id, fast); self._drawNav(q.id); }); (this._openCv || []).forEach(function (k) { self._drawPanel(k, fast); }); }
 _viewSpec(pid) { var p = this._P(pid); if (!p.view || this._none(pid) || (p.step && !(p.step in this._results()))) return null; var S = this._S(pid), sp = this._cb(p.view, [S], null, pid + '.view'); if (!sp || !sp.comps || !sp.pts) return null; var s = this._st();
   sp.sel = S.sel; sp.hov = S.hov; sp.revealing = S.playing || S.scrubbed; if ((sp.paths || []).some(function (pa) { return pa.reveal; })) { var rm = this._viewVal(pid, 'reveal'); if (rm === 'trail' || rm === 'shadow') sp.revealMode = rm; } if (sp.play === undefined) sp.play = S.play; if (sp.win === undefined && S.time && p.timeLink !== false) sp.win = [S.time.a, S.time.b]; return sp; }
@@ -656,7 +656,7 @@ renderVals() {
       hasTip: !!tipOn, tip: tipOn ? s.tipText : '', tipX: Math.round(tipX), tipY: Math.round(tipY),
       hasReset: !!(p.view && !self._lib().V.isDefault(cam)) && !busy, resetTour: 'reset-' + id, resetView: function () { self._resetCam(id); },
       hasNav: !!nav, nav: nav || { id: '', winId: '', startId: '', endId: '', full: false, hasMsg: false },
-      tools: self._toolVals(p.tools || [], id, null), goOn: !!(pdn && pdn.go), goTour: 'go-settings-' + id, go: function () { self.kitSetPhase('settings', { stage: self._goStage(p.step) }); }, hasActs: self._acts(p).length > 0, actsTour: 'acts-' + id, acts: self._actVals(p),
+      tools: self._toolVals(p.tools || [], id, null), goOn: !!(pdn && pdn.go), goTour: 'go-settings-' + id, go: function () { self.kitSetPhase('settings', { stage: self._goStage(p.step) }); }, hasActs: self._acts(p).length > 0 && q.h >= G.actH,   /* a low panel keeps its picture: expanded, or in a taller place, it has them */ actsTour: 'acts-' + id, acts: self._actVals(p),
       hasLegend: !!p.legend || self._fieldLegend(id).length > 0, legendTour: 'legend-' + id,
       legend: legend.map(function (g) { return { notBar: true, isBar: false, hasMid: false, lo: '', mid: '', hi: '', label: '', grad1: '', grad2: '', title: kitPlain(g.name), name: g.name, segs: self._segs(g.name), color: g.color, cls: 'kt-lgi' + (g.form === 'line' ? ' kt-lgl' : g.form === 'band' ? ' kt-lgb' : ''), enter: function () { if (g.id !== undefined) self.kitHover(g.id); }, leave: function () { if (g.id !== undefined) self.kitHover(null); } }; }).concat(self._fieldLegend(id)) }; });
   this._stAll = stAll; this._busyIds = busyIds; this._pendOn = L.panels.some(function (p) { return !!p.pending; });
@@ -1202,7 +1202,8 @@ _stageWhy(g, P, probs) { var run = this._running(); if (run) return 'A run is in
 _runStage(id, load) { var self = this, g = this._stage(id), P = this._stagePlan(g), list = P.list, H = this._hs(), sel = Object.assign({}, this._st().runSel || {}), j, steps; if (this._stageWhy(g, P, this._problems())) return; list.forEach(function (q) { delete sel[q]; });
   if (load) { this.setState({ jobStage: id, runSel: sel }); this._loadResults(list); return; }
   if (this._route() === 'hpc') { if (H && H.writeJob) { this.setState({ jobStage: id }); this._hostRun('write', list); return; } j = this._jobText(list); this.setState({ jobStage: id, simJob: { text: j.text, file: j.file, sig: this._jobSig(list) } }); return; }
-  steps = list.map(function (q) { return { id: q, ms: self._step(q).ms || 1400 }; }); this._runSubj = this._skey(); this.setState({ running: { steps: list, i: 0, frac: 0 }, pop: null, runFail: this._failKeep(list), runSel: sel }, function () { self._tick(steps, 0, 0); }); }
+  steps = list.map(function (q) { return { id: q, ms: self._step(q).ms || 1400 }; }); this._runSubj = this._skey(); this.setState({ running: { steps: list, i: 0, frac: 0 }, pop: null, runFail: this._failKeep(list), runSel: sel }, function () { self._tick(steps, 0, 0); });
+  this._host().timer.set(function () { var el = self._root && self._root.querySelector ? self._root.querySelector('[data-tour="stage-foot-' + id + '"]') : null; if (el && el.scrollIntoView) { try { el.scrollIntoView({ block: 'nearest' }); } catch (e) {} } }, 0); }   // the eye goes to the steps that run
 // the time a run takes here: a step's `expected` [s] (a number, or a function of S0; null: not known), else its simulated `ms`
 _stageCost(list) { var self = this, sum = 0, ok = list.length > 0; if (this._route() === 'hpc') return ''; list.forEach(function (sid) { var st = self._step(sid), e = typeof st.expected === 'function' ? self._cb(st.expected, [self._tS()], null, sid + '.expected') : st.expected; if (e === undefined && !st.run) e = (st.ms || 1400) / 1000; if (e >= 0 && e !== null) sum += +e; else ok = false; }); return ok ? 'About ' + kitStepperFmt(sum) : ''; }
 // ---- a parameter's full row in Settings: the controls of _parRows, with the range and the explanation written out

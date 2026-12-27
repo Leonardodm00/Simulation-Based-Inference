@@ -344,7 +344,7 @@ button.kt-stico{cursor:pointer}
 .kt-stst{display:inline-flex;align-items:flex-start;gap:6px;font-size:12.5px;line-height:16px;min-width:0}
 .kt-stst svg,.kt-wst svg{flex:none}
 .kt-sgnote{font-size:12.5px}
-.kt-intro{margin:6px 0 4px;font-size:13px;line-height:1.5;max-width:76ch}
+.kt-intro{margin:6px 0 4px;font-size:13px;line-height:1.5;max-width:110ch}
 .kt-sstep{margin-top:18px}
 .kt-sshd{display:flex;align-items:baseline;gap:14px;padding-bottom:5px;border-bottom:1px solid var(--line)}
 .kt-sshd h3{flex:none;margin:0;font-size:13.5px;font-weight:var(--bold)}
@@ -360,9 +360,9 @@ button.kt-stico{cursor:pointer}
 .kt-sval{display:flex;flex-wrap:wrap;align-items:center;gap:0 10px;min-height:20px;font-size:11.5px;line-height:1.5;color:var(--muted)}
 .kt-sval .kt-ib{height:20px;margin-left:-6px}
 .kt-s3 .kt-dp{margin:0 0 3px;line-height:1.45;max-width:78ch}
-.kt-s3 .kt-exf{font-size:11.5px;color:var(--muted)}
+.kt-s3 .kt-exf{font-size:11.5px;line-height:1.7;color:var(--muted)}
 .kt-snone{padding:7px 0}
-.kt-also{display:flex;flex-wrap:wrap;gap:2px 12px;margin:8px 0 0;font-size:12px;color:var(--muted)}
+.kt-also{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 12px;margin:8px 0 0;font-size:12px;color:var(--muted)}
 .kt-lnk{padding:0 1px;min-height:22px;border:none;background:transparent;color:var(--ink);font:inherit;font-size:12px;text-decoration:underline;text-decoration-color:var(--hair2);text-underline-offset:3px;cursor:pointer;text-align:left}
 .kt-lnk:hover{text-decoration-color:var(--accent)}
 .kt-sfoot{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:4px 36px;margin-top:22px;padding:4px 18px 16px;background:var(--surface);border:1px solid var(--line);border-radius:5px}
@@ -371,6 +371,8 @@ button.kt-stico{cursor:pointer}
 .kt-sfoot .kt-step .kt-sst{width:14px;height:18px;justify-content:center;flex:none}
 .kt-sfoot .kt-sdspin{margin:0}
 .kt-sfoot .kt-stt{padding-top:2px}
+.kt-sfoot .kt-step[disabled]{opacity:1}
+.kt-sfoot .kt-step[disabled] .kt-box{opacity:.45}
 .kt-sgo{margin-top:12px}
 .kt-sopen{display:flex;align-items:center;flex-wrap:wrap;gap:6px 12px;margin-top:12px;padding:8px 10px;border-left:2px solid var(--accent);background:var(--sel);border-radius:0 3px 3px 0;font-size:12.5px}
 @container (max-width:860px){.kt-srow{grid-template-columns:minmax(150px,200px) minmax(0,1fr)}.kt-s3{grid-column:1 / -1}}

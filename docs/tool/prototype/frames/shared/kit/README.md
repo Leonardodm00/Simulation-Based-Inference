@@ -22,7 +22,7 @@ the kit lacks stops and reports; it does not fork the kit and adds no CSS, no ma
 | `kit_colors.js` -> `kit_colors.json` | The colour sets (GD9): per palette, 2 to 12 categorical colours, measured; the sequential and diverging ramps. |
 | `kit_build.py` | `build(title, layout_js, data, out, tours, props)`: writes one self-contained `.dc.html`. |
 | `kit_check.js` | `load(frame)`, `all(F)`, `report(F)`: the node harness and the assertions of GD1 to GD11, V1, V5.4, V8.1 that every layout's check runs on itself. |
-| `demo/` | The demo frame `KitDemo.dc.html` (the worked example): `demo_data.py`, `demo_layout.js`, `demo_host.js` (13), `demo_needs.js` (14) (15), `audit_rules.js` (15), `gen_demo.py`, `demo_check.js`, `demo.tours.json`, `render/make_scenarios.py`. |
+| `demo/` | The demo frame `KitDemo.dc.html` (the worked example): `demo_data.py`, `demo_layout.js`, `demo_host.js` (13), `demo_needs.js` (14) (15), `demo_views.js` (16), `audit_rules.js` (15), `gen_demo.py`, `demo_check.js`, `demo.tours.json`, `render/make_scenarios.py`. |
 
 Reads, never writes: `shared/palettes.json`, `shared/arrangements.json`, `shared/logo_spinner.js`, `shared/tour_rt.js`,
 `processing/region_colors.json` (the nine colours of V5.1, the base of the sets of 4 to 12).
@@ -68,6 +68,7 @@ optional:
 | `panels` | `[panel]` (below) | the panels' content |
 | `presets` | `[{id, title, min, arrangement, slots: {s1: panelId, ...}, sizes, dims}]` | named arrangements (`arrangement` is a key of `shared/arrangements.json`; a `wide` panel only in a wide slot); `min` the first layer (0 to 3) that offers it; optional `sizes` (`{root: [fractions], g0: [...]}`) and `dims` (`{panelId: 1|2|3}`). The first is the default. |
 | `time` (optional) | `{T, unit, def: [a, b], minLen, play: bool, activity(S) -> [values over 0..T], marks(S) -> [{id, t0, t1, kind, name}], kinds: {kind: {color(C)}}}` | the time navigator's data (V5.4). A mark whose `id` is also a view point's `id` is the same item: selecting either selects both. |
+| `views` (optional) | `{stages: [...]}` | two views of the layout, Settings and Results: section (16) |
 | `problems` (optional) | `(S) -> [{id, severity: 'refuse'|'advice', name, line, what, cause: paramId, why, fixes: [{label, patch: {paramId: value}} or {label, text: true}]}]` | GD5 / V7.4: what prevents a run (`refuse`) or deserves a warning (`advice`). A refusal disables Run and Load results. A fix with `patch` is a button; never applied silently. |
 | `job` (optional) | `(stepIds, S) -> {text, file}` | the HPC job's text and file (V8.2). Default: a PBS job calling `python3 -m sbitool <id> --config <configPath> --steps ...` with the section as comments. |
 | `example` (optional) | `{name, default, options: [{id, label}]}` | the example switch in the View card (Diagnostics, Posteriors, Embeddings); `S.example`. A step that ran on another example is stale. |
@@ -711,3 +712,65 @@ on a layout with a `run` that is a getter, or with step lines, group notes and o
 | 6 | `kit_check.host`, H6 | a panel whose `pending` gives `none` has no picture and is not asked for one |
 | 7 | overlays and the audit | the three pictures are right, and three rules of `prototype/render/audit.js` were corrected, each with its reason beside it: text under its own scroller’s opaque sticky header, when it can be scrolled clear; text on an opaque plate of its own over a canvas word; which of two texts is on top when the point falls beside the letters. `demo/audit_rules.js` holds each rule with a twin that must still be reported |
 | 8 | a step's `short` | at most 24 characters (was 18). Measured in the stepper: "Conditional correlations" is 135 px; at the menu's own width (288 px) it is whole in every state (141 px beside "12 min 30 s"); at the narrowest (240 px) it is whole too, except while the step runs, when it ends in an ellipsis beside the time, the full name on hover. A wrapped name would break the 22 px rows the line and the dots are placed by |
+
+## Added 2026-12-27 (16): two views of one layout, Settings and Results (D-327 to D-329, SPEC 106.1)
+
+A layout opts in with one field; a layout without it is drawn as before (the four one-view layouts: no pixel changed). In **Settings** every
+parameter is chosen and a run is started; **Results** is for looking. The first layout: Processing. The demo: `KitDemoViews.dc.html`
+(`demo/demo_views.js`).
+
+```js
+views: { stages: [{ id: 'pre', name: 'Preprocessing', steps: ['filt', 'ref', 'det', 'win'], intro: 'One or two sentences.',
+                    check: 'check', next: 'an', guide: 'What to look at here, and what to do then.' }, ...] }
+```
+
+| Field | Meaning |
+|---|---|
+| `steps` | the stages cut the layout's `steps` into consecutive parts, in the chain's order; each is run on its own |
+| `intro` | what the stage computes, in one or two plain sentences |
+| `check` | the preset "Open the results" leads to; it is offered in every layer |
+| `next` | the stage that follows, or `null` |
+| `guide` (optional, not in SPEC 106.1's table) | the line over that preset while the next stage has no result; without it "Look at these results, then run <next>." |
+
+**The phase.** `kit.state().phase` is `'settings'` or `'results'` (`null` for a layout with one view). `kit.setPhase(p, {stage, param,
+preset})` switches; in Settings it scrolls to the stage or the parameter and puts the focus there. At opening: Results when a step has a
+result (H1, H3), else Settings; settled once, so a run that ends or a result that arrives never switches. The generator's prop `phase`
+(`settings`, `results`; anything else: the rule), `initial().phase` and `kitPatch({phase})` decide otherwise. It is saved with "My arrangement"
+and told to the host in `view` (H7); a `phase` inside `view` is not used at opening. It is never in the configuration (GD7).
+
+**Settings.** Per stage: its state in words, then one block per step with each parameter's full row (the controls of `_parRows`; the value,
+"default" beside it or the default and a reset; the range; the explanation, plain in every layer, formal from Standard; the key from Expert).
+A parameter has ONE row, at the first step that uses it; later steps name it ("Also uses"). One that only a panel names belongs to that
+panel's first step. The stage's foot: its Problems (those whose `cause` has its row there; one without a cause stands in every stage), the
+steps with their boxes, where, the time, Run / "Write the job" and "Load results", Cancel, "Open the results".
+- A ticked step runs, also when it is done. Not run and out of date are ticked by default; a choice is forgotten once the step has run.
+- Only the stage's OWN problems stop its run. A stage whose steps need an earlier one says which.
+- The time is `step.expected` [s] (new, optional: a number, or a function of S0; `null`: not known), else `ms` for a step without `run`; if one
+  is not known, none is shown, nor for a job.
+- Cancel is there for every run, simulated ones too.
+- With a host: `writeJob`, `loadResults`, `cancelLine`, `stored`, `step.line` and the group's note (K-g) stand in the stage.
+
+**Results.** The Run card and the Run panel are not there: "Computed with" has a line per stage. The sliders button lists the values the picture
+was computed with (`S.ran`), each with "Change in Settings". A panel whose `step` has no result says so in its place, with "Go to Settings"
+(a panel with `feeds` still draws its data). Results older than the settings: a bar names what changed, with "Put the settings back".
+
+**A tool that changes a setting** declares it: `sets: 'paramId'` (or a list) on a panel's tool, on a button of a popover's `actions` block or on
+the probe's `actions`. On a panel it is drawn as a button with its words in a row under the picture, not as an icon in the head; the row is
+left out where the panel is lower than 230 px (expanded, or in a taller place, it is there). Such a tool may have `title`, `dis(S)`, `then` (a text or a function of S: what the next run does with the change, the
+bar's second line) or `proposed: true` (shown, marked, never enabled). `kit.setParam` from any other callback is REFUSED in Results and recorded
+as a callback error.
+
+**Words.** A layout with two views says "Out of date" where the others say "Stale", and "A job for the cluster" for "The HPC" (SPEC 106.1's
+words); the button of the menu with layer and palette shows its icon alone there, since "Settings" is the view.
+
+**The probe** (`kit.probe().draw(ctx, r, S, {values: {v: {electrode: number or null}, name, unit, dec}})`, any layout): each cell in its value's colour with
+the colour bar beside the probe; without `values`, as before.
+
+**Tours.** A step's `open` may hold `phase`. Ids: `view-switch`, `phase-settings`, `phase-results`, `set-top`, `jump-<stage>`, `stage-<stage>`,
+`stage-head-<stage>`, `set-step-<step>`, `par-<parameter>`, `stage-foot-<stage>`, `stage-steps-<stage>`, `step-<step>`, `stage-route-<stage>`,
+`route-local-<stage>`, `run-<stage>`, `write-<stage>`, `load-<stage>`, `cancel-<stage>`, `open-results-<stage>`, `card-with`, `change-settings-<stage>`,
+`guide-line`, `changed-bar`, `bar-back`, `acts-<panel>`, `tool-<panel>-<tool>`.
+
+**Checks.** `kit_check.views(F)` (a promise; not part of `all`). `F.mk` opens a two-view layout in Results, where the panels are, unless `phase` is given;
+`all` then asks of "Computed with" what it asks of the Run card, and leaves the Run panel's markup, the job's text and the tick of a step
+to `views`; `host`, `pageNeeds` and `pageFaults` look at Settings for what the Run card and panel show.

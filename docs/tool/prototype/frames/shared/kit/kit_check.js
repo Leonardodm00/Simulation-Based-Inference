@@ -634,7 +634,7 @@ async function asyncRun(F) { const need = F.need, tick = () => new Promise(r => 
     c._runGo(); need(R.calls[A.id] === 1 && c._running().i === 0, 'async: a second Run during a run is refused');
     R.D[A.id].ctx.progress(0.5, 'half'); need(c._running().frac === 0.5 && c._running().note === 'half', 'async: progress reaches the run state');
     R.D[A.id].ok(); await tick(); r = c._running(); need(A.id in c._results() && r && r.i === 1 && R.calls[B.id] === 1, 'async: on resolve the result is stored and the next step starts');
-    R.D[B.id].ok(); await tick(); need(!c._running() && B.id in c._results() && c._stepperSteps().every(q => q.state === 'done'), 'async: the run ends with both steps done');
+    R.D[B.id].ok(); await tick(); need(!c._running() && B.id in c._results() && c._stepperSteps().filter(q => !TWO(c) || q.id === A.id || q.id === B.id).every(q => q.state === 'done'), 'async: the run ends with both steps done');
     need(c._st().stepDur[A.id] >= 0 && !c.renderVals().cancelOn, 'async: durations recorded, Cancel gone'); }
   // 2. reject: the step shows the problem, later steps do not start
   { const c = fresh(), R = rig(c); c._runGo(); R.D[A.id].fail({ name: 'The engine refused', line: 'no recording loaded', what: 'Load a recording first.' }); await tick();
