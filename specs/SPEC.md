@@ -15552,6 +15552,61 @@ Not rerun by the orchestrator: the kit editor's pixel comparison with ef074ea (1
 
 **Open after this gate (small, queued):** (1) only `diag_check.js` calls `kit_check.host`, and without awaiting it, so most of the host check does not count in its total; every frame's check is to call `host`, `pageNeeds` and `pageFaults` and await them (the kit README (15) says how; Network diagnostics needs its `heldout` step removed in `F.compile` too). (2) `diagnostics/render/sc_tours1440.json` is out of date (steps `read-4` to `read-7`). (3) `conditionals.grid_needed` never prints a number above the maximum. (4) `expected_cost` depends on the machine's load when it is timed. (5) the line 'Processing differs from the model' prints raw floats. (6) the Problems chip of the Run panel wraps onto two lines when it names both kinds ('Problems 9 - 1 cannot be written, 8 advice').
 
+### Wave V: two views per analysis, 'Settings' and 'Results' (D-327, D-328, D-329); block 106, the kit's two views with Processing as the pilot
+
+Changelog: 2026-12-27, written before any code (directive 5). The plan was approved by the user on 2026-12-27 (D-329).
+
+**What the user decided** `[user: D-327, D-328, D-329]`: the layouts built in wave P are right for viewing results and are hard to read because they also carry the parameter setting. Each analysis gets two views in ONE layout, with a switch: the parameter setting first, the results second; the results are opened directly only when they exist. Preprocessing and analysis are sequential: the preprocessing is run and LOOKED AT (the mean firing rate of each electrode over the probe window, the instantaneous firing rate), electrodes or regions are discarded there, and the analysis runs on what was kept. Before a posterior is evaluated the user chooses and/or checks the regions and the windows that feed the joint DSN and NPE.
+
+**Order of the wave** (the user inspects after step 1 and says what to change): 1. block 106: the kit's two views and the Processing frame as the pilot, on the canvas. 2. after the user's OK: the same for Neuronal dynamics, Network diagnostics, Posteriors (with a step 'Regions and windows' before the evaluation) and Embeddings, in parallel. 3. the front page (block 103): one link per analysis. 4. the pages (`sbitool/web/pages/`), their adapters and tests, rebuilt on the two views.
+
+**Until the user's OK the pilot is NOT merged into sci/tool**: it lives on `wip/block-106` (pushed after every commit). The application's pages are built from the frames' sources, so a merged pilot would change the Processing page before step 4 is planned. The canvas is updated from the branch.
+
+#### 106.1 The kit: `views` of a layout
+
+A layout opts in with one field; a layout without it is drawn exactly as on kit bd7ee79 (no pixel changed: checked).
+
+| field | type | meaning |
+|---|---|---|
+| `views` (optional) | `{ stages: [{ id, name, steps: [stepId], intro, check: presetId or null, next: stageId or null }] }` | the layout has the two views. `stages` cut the layout's `steps` into consecutive stages, each run on its own, in order (Processing: `pre` 'Preprocessing' and `an` 'Analysis'; a layout with one stage lists one). `intro`: one or two plain sentences on what the stage computes. `check`: the preset of the Results view that shows this stage's results. `next`: the stage that follows. |
+
+State: `kit.state().phase` is `'settings'` or `'results'`; `kit.setPhase(p, {stage, param})` switches (and, in Settings, scrolls to a stage or to a parameter and puts the focus there). At opening: `'results'` when at least one step has results, else `'settings'`; the generator's prop `phase` (and the host, through `kitPatch({phase})`) overrides it. The phase is part of the saved arrangement, not of the configuration (GD7).
+
+The switch: a two-part control in the top bar, after the layout's name, with the words 'Settings' and 'Results' (a `radiogroup`; arrow keys move; it is in every layer). 'Results' is never disabled: with nothing computed the Results view says so in each panel.
+
+**The Settings view** (takes the whole page under the top bar; the rail keeps Arrangement, Configuration, Tutorials and the layout's own pages; no panels, no navigator):
+
+- One section per stage, in order, numbered ('1 Preprocessing', '2 Analysis'), with its `intro` and its state in words: not run; computed (when, on which route); out of date (which settings changed since); cannot run yet (which earlier stage or step it needs).
+- In a stage, one block per step, in the chain's order: the step's name, its state (the same vocabulary as the Run panel's: not run, done, out of date, unavailable with the layout's reason, failed with the engine's sentence), and EVERY parameter of the step as a full row: name, the control (the kit's existing controls by `kind`), unit, the default with 'default' beside the value while it is unchanged, the range, and the parameter's explanation (`param.explain.plain` in every layer, `.formal` from Standard); from Expert its configuration key. A parameter used by several steps is shown ONCE, at the first step that uses it, and the later steps name it with a link to that row. A `fixed` parameter is shown with its reason and no control.
+- A stage's foot: its Problems (the layout's `problems(S)` whose `cause` is one of the stage's parameters, plus those of the host; a Problem's details closed until pressed, as in the Run panel), what will run (the stage's steps, each with a check box, pre-checked when not run or out of date), where ('This computer' / 'A job for the cluster', the kit's routes; a step with `route: 'hpc'` only in a job), the cost estimate (the kit's, from `ms` or the host's `expected`), and the actions: 'Run <stage name>' (this computer), 'Write the job' (cluster), 'Load results'. A refusal disables them with the reason, as today.
+- While a stage runs: its steps show progress as the Run panel does; Cancel is there. When it ends: a line 'Computed. Look at the results' with the button 'Open the results', which switches to the Results view on the stage's `check` preset. Nothing switches by itself.
+- A count at the top of the view: how many settings differ from their defaults, with 'Reset all to defaults' (asks once).
+
+**The Results view** (today's layout: panels, presets, navigator, the layout's cards and tools) with these differences:
+
+- The rail's Run card and the Run panel are replaced by one card 'Computed with': per stage one line (not run / computed when / out of date) and the button 'Change settings' (to the Settings view, at that stage). There is no Run, Load or job control in this view.
+- A panel's parameters button (the sliders) no longer edits: it lists the values its picture was computed with (`S.ran[step].params`), each with 'Change in Settings' (to that parameter's row). A panel without parameters keeps the disabled button with its reason.
+- A panel whose step has no results says why in the picture (GD2 extended), with the link 'Go to Settings'.
+- Results older than the settings: the panel keeps its picture and the existing 'out of date' status; a bar under the top bar says how many settings changed since the results were computed and offers 'Change settings' and 'Put the settings back' (to the values the results were computed with).
+- **An action of the Results view that changes a setting** is allowed only when the layout declares it (`tools[].sets: paramId`): it is how something is discarded on a picture. It changes the parameter, the stages that use it become out of date, and the bar above names the change ('Electrodes excluded by hand: 3 added here'). The results are recomputed only from the Settings view.
+- A stage's `check` preset shows a guide line while the NEXT stage is not run: what to look at and what to do ('Check each electrode's rate and each subregion's activity. Exclude what should not enter the analysis, then run the analysis.') with the button to the next stage's settings.
+
+`kit_check`: `views(F)` (awaited, not part of `all`): every step is in exactly one stage and the stages are consecutive in the chain's order; every parameter of a stage has a row in Settings and an explanation; Results holds no control that sets a parameter except declared `sets` tools; the switch is reachable by keyboard in every layer; opening phase by results; each sentence above that the kit prints.
+
+#### 106.2 Processing as the pilot
+
+`views.stages`: `pre` = Filtering, Referencing, Detection, Subregions and windows (check preset: a new preset 'Preprocessing check' = Probe, Raster and traces, Subregions and windows); `an` = Map, Bursts, Statistics, Histograms (check preset: 'Activity').
+
+What the user asked to see and do after the preprocessing, in the Results view on 'Preprocessing check':
+
+- Probe: each electrode coloured by its mean firing rate over the probe window (as built), the thresholds as built; the tool 'Exclude the selected' declared `sets: 'excluded_electrodes'`; 'Clear the exclusions' likewise.
+- Subregions and windows: the instantaneous firing rate of each subregion (as built). Selecting a subregion there or on the Probe selects its electrodes; the tool 'Exclude the selected subregion' adds them to the electrodes excluded by hand. The frame shows what the engine then does with that subregion, in the engine's own words.
+- **A parameter that the engine does not have is not invented.** `sbitool/processing.py` has ONE list for discarding, `processing.excluded_electrodes`. If discarding a whole subregion cannot be said with it (the engine forms the subregions again from the electrodes that are left), the implementer does not add a parameter: it builds the electrode route, shows the subregion route as the frame's proposal marked 'proposed' with the configuration key it would need, and reports. The orchestrator then puts the engine change to the user.
+
+Files of block 106 (one implementer, because the kit's part and its first user are designed together): `docs/tool/prototype/frames/shared/kit/**` (with its demo, check, README section (16)), `docs/tool/prototype/render/**` only if an audit rule must learn the new view, and `docs/tool/prototype/frames/processing/**` (layout, tours, check, scenarios, README). Not its files: `sbitool/**`, the other layouts' files, `specs/SPEC.md`.
+
+Checks the block must pass: the kit demo with a two-view layout and a one-view layout; `kit_check.views` on Processing; Processing's check ALL PASS (its total will change; every removed check is named with its reason); the four other layouts and the front page regenerated on the new kit id with their checks ALL PASS and, at Expert 1440x900, no pixel changed against bd7ee79 (`render_exact.js`); no high or medium audit finding in any state of Processing's scenarios, in both views, four layers, three sizes; tours rewritten for the two views (Guided opens in Settings).
+
 ## 6. Pipeline entry points
 
 | Command | Purpose | Minimal configuration for testing | Expected runtime |
