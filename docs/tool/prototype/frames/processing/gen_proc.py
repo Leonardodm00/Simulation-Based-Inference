@@ -20,7 +20,8 @@ data = json.load(open(os.path.join(OUT, 'data', 'proc_data.json')))
 data['subjects'] = kit_build.subject_options([r['id'] for r in data['recordings']])
 assert [q['id'] for q in data['subjects']] == [r['id'] for r in data['recordings']], data['subjects']
 tours = json.load(open(HERE + 'processing.tours.json', encoding='utf8'))
-props = {"preset": {"editor": "enum", "options": ["overview", "activity", "summaries", "probemap"], "default": "overview"}}
+props = {"preset": {"editor": "enum", "options": ["overview", "check", "activity", "summaries", "probemap"], "default": "overview"},
+         "phase": {"editor": "enum", "options": ["auto", "settings", "results"], "default": "auto"}}   # the view it opens in (README (16) of the kit)
 # prep_core.js (frames/prep, read-only here) says in a comment that its text holds no double opening brace, and so
 # writes two of them; kit_build refuses any. A copy with that comment's two characters replaced goes to the output's
 # data folder and is inlined instead (the code is unchanged; the check compares the two copies' code).

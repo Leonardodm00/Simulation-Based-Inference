@@ -8,14 +8,35 @@ frames, the Run card and panel, the navigator, the colours and the Configuration
 
 | File | What it is |
 |---|---|
-| `proc_layout.js` | The layout: `kitLayout(kit)` returns the panels, the parameters with their configuration keys, the eight steps with their computations, the presets, the tools and popovers (picker, regions), the problems, the job, the information texts. |
+| `proc_layout.js` | The layout: `kitLayout(kit)` returns the panels, the parameters with their configuration keys, the eight steps with their computations, the presets, the tools and popovers (picker, regions), the two views' stages, the problems, the job, the information texts. |
 | `proc_core.js` | The workbench's `bench_core.js` (band-pass, reference, noise levels, statistics, bursts, box plots, histograms, the map's interpolation), unchanged but for `blockPlan` and the envelopes; inlined before the layout. |
 | `proc_data.py` | Writes `<out>/data/proc_data.json`: the two recordings (seeds, lengths, kinds), the defaults, the illustrative bank's sidecar, the metadata read from `bench_meta.json`. |
 | `gen_proc.py` | Calls `kit_build.build` with `prep/prep_core.js` (a copy whose comment's two braces are replaced), `proc_core.js` and `proc_layout.js`. |
 | `proc_check.js` | `kit_check.js`'s `all(F)` first, then the cores against their references, the panels against the cores, and the drawings against the data they read (below). |
 | `processing.tours.json` | The tours (the format of `shared/tour_rt.js`). |
 | `region_colors.json`, `make_regions.js` | The nine colours of V5.1 (read by the kit as the base of its colour sets). |
-| `render/make_scenarios.py` | Writes `sc_walk.json`, `sc_<layer>.json` and `sc_follow.json`. |
+| `render/make_scenarios.py` | Writes `sc_walk.json`, `sc_<layer>.json` (both views), `sc_freeze.json` (the tours), `sc_follow.json` and `sc_palettes.json`. |
+
+## The two views (block 106, D-327 to D-329)
+
+Settings, then Results (`../shared/kit/README.md` (16)). Two stages: Preprocessing (Filtering, Referencing, Detection, Subregions and windows; its results
+in the preset "Preprocessing check": Probe, Raster and traces, Subregions and windows) and Analysis (Map, Bursts, Statistics, Histograms; "Activity").
+
+What is left out is left out on the pictures, after the preprocessing:
+- Probe: each cell in the electrode's mean firing rate over the whole recording, MFR_e = N_e / T_rec [Hz] (from Detection on); "Exclude the selected" and
+  "Clear the exclusions" change `processing.excluded_electrodes`.
+- Subregions and windows: a click on a line (or on a name in Regions) selects the electrodes of that subregion; "Exclude the selected subregion" adds them
+  to the same list.
+
+What the engine does then (`sbitool/windows.py` `subregions`, `exclude`; `sbitool/processing.py` `_win`): an excluded electrode is left out of the set of valid
+electrodes the partition draws from, "so that it is the centre of no subregion and a member of none; the partition is otherwise the extractor's". So the
+subregions are formed AGAIN and their number stays `n_subsets`. On the two recordings of this frame, for each of the nine subregions: the other eight stay
+as they are and a new one is formed; with `n_subsets` one lower the result is exactly the other eight (checked with the extractor's own
+`partition_subregions` on these rates, and in `proc_check.js` (5) for S3 of culture_01). It follows from the greedy rule: the subregions formed before are not touched, and
+those after see the same electrodes left. The list is one for all recordings of the project, and so is `n_subsets`.
+
+"Exclude it and form no other" is PROPOSED, never enabled: it would need `processing.excluded_subregions` (the centres of the subregions to leave out
+after they are formed), which the engine does not have. The frame declares no such parameter and writes no such key.
 
 ## The data a drawing reads
 

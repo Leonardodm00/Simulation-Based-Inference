@@ -1,10 +1,11 @@
 {
- "frame": "/home/claude/work/frames_d232/proc/Processing.dc.html",
+ "frame": "/home/claude/work/b106/proc/Processing.dc.html",
  "sizes": [
-  "1440x900"
+  "1440x900",
+  "1100x760"
  ],
  "props": {
-  "layer": "standard"
+  "layer": "guided"
  },
  "steps": [
   {
@@ -13,15 +14,20 @@
    "audit": true
   },
   {
+   "eval": "(function(){var c=window.__dc.inst;c.setState({phase:'results'});c._runGo();return 1})()",
+   "waitMax": 120000,
+   "wait": 6000,
    "name": "ran",
    "screenshot": true,
-   "audit": true,
-   "click": "tour:run-go",
-   "waitMax": 120000,
-   "wait": 6000
+   "audit": true
   },
   {
-   "click": "tour:rail-tours"
+   "eval": "window.__dc.inst.kitSetPhase('settings',{})",
+   "wait": 500
+  },
+  {
+   "eval": "window.__dc.inst.setState({page:'tours'})",
+   "wait": 300
   },
   {
    "name": "tour-first-1",
@@ -52,13 +58,98 @@
    "wait": 800
   },
   {
+   "name": "tour-first-5",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:tour-next",
+   "wait": 800
+  },
+  {
+   "name": "tour-first-6",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:tour-next",
+   "wait": 800
+  },
+  {
+   "name": "tour-first-7",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:tour-next",
+   "wait": 800
+  },
+  {
+   "name": "tour-first-8",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:tour-next",
+   "wait": 800
+  },
+  {
+   "name": "tour-first-9",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:tour-next",
+   "wait": 800
+  },
+  {
    "click": "tour:tour-end"
   },
   {
-   "key": "Escape"
+   "eval": "window.__dc.inst.setState({route:'local'})"
   },
   {
-   "click": "tour:rail-tours"
+   "eval": "window.__dc.inst.setState({page:'tours'})",
+   "wait": 300
+  },
+  {
+   "name": "tour-exclude-1",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:tour-start-exclude",
+   "wait": 800
+  },
+  {
+   "name": "tour-exclude-2",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:tour-next",
+   "wait": 800
+  },
+  {
+   "click": "tour:tour-do",
+   "wait": 400
+  },
+  {
+   "name": "tour-exclude-3",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:tour-next",
+   "wait": 800
+  },
+  {
+   "name": "tour-exclude-4",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:tour-next",
+   "wait": 800
+  },
+  {
+   "name": "tour-exclude-5",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:tour-next",
+   "wait": 800
+  },
+  {
+   "click": "tour:tour-end"
+  },
+  {
+   "eval": "window.__dc.inst.setState({route:'local'})"
+  },
+  {
+   "eval": "window.__dc.inst.setState({page:'tours'})",
+   "wait": 300
   },
   {
    "name": "tour-params-1",
@@ -75,13 +166,28 @@
    "wait": 800
   },
   {
+   "name": "tour-params-3",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:tour-next",
+   "wait": 800
+  },
+  {
+   "name": "tour-params-4",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:tour-next",
+   "wait": 800
+  },
+  {
    "click": "tour:tour-end"
   },
   {
-   "key": "Escape"
+   "eval": "window.__dc.inst.setState({route:'local'})"
   },
   {
-   "click": "tour:rail-tours"
+   "eval": "window.__dc.inst.setState({page:'tours'})",
+   "wait": 300
   },
   {
    "name": "tour-hpc-1",
@@ -98,10 +204,17 @@
    "wait": 800
   },
   {
+   "name": "tour-hpc-3",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:tour-next",
+   "wait": 800
+  },
+  {
    "click": "tour:tour-end"
   },
   {
-   "key": "Escape"
+   "eval": "window.__dc.inst.setState({route:'local'})"
   }
  ]
 }
