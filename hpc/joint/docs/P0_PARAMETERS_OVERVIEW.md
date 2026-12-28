@@ -7,6 +7,7 @@ parameter block), E0 (master notation and glossary). Index and status:
 
 | date | change |
 |---|---|
+| 2026-12-28 | v1.4. One dated line above Table A, no table changed: since D-331 (the user) the default range of `embedding_size` is `[8, 128]`. |
 | 2026-10-03 | v1.3. From P7 (S3.7), no value changed: Table C's `p_eff_min` row corrected -- a raw $\hat p_{\rm eff}$ in $(0, 10^{-3})$ is clamped but not counted as invalid, `n_invalid` counts only $\hat p_{\rm eff} \le 0$ (`joint_losses.py:320-322`); S3.7 notes that Table F's two `drift_period_s` rows are two objects ($T_{\rm gap}$ and $T_{\rm drift}$); S3.6 and S3.8 point to P7 for the bank job, the Stage 3b/3c jobs and the findings F-at to F-az. |
 | 2026-10-02 | v1.2. Three cells of Table D annotated from P6 (S3.8), no value changed: `--seed` plays three roles, not one (P6 F-as); the `--rank-split` / `--gate-split` parenthesis described the intention, the flags are labels and no gate split exists (P6 F-am); the `--n-train` cell's "at least 20 steps per epoch" is the trim rule's pass-based reading (P5 F-ag). The generated tables are untouched (`--check-doc` OK). |
 | 2026-10-01 | v1.1. Notation aligned with E0: the bare `T` of the table and of Table C is $T_{gg'}$ (the pair is part of the name), the bare `\lambda` of S3.2 note 3 is $\lambda_{\rm dsn}$; `tools/check_notation.py` now passes on this document. No value changed. |
@@ -262,6 +263,9 @@ runner flag of `AXIS_TO_FLAG` (`npe_tune_joint.py:86-106`); the four axes of
 is the value `run_joint_arms.py` uses for that flag when invoked without it
 (Stage 3); for the derived rows it is the weight flag's default, `0.1` and
 `0.05`, which the arm may override (S3.3).
+
+[2026-12-28: Table A is that of `834eb41`. Since D-331 the default range of
+`embedding_size` is `[8, 128]`, its upper limit set by the user.]
 
 <!-- p0:A:begin -->
 | # | block | axis | type | range at (26, 12, 26) | prior | S-A1 | S-A2 | S-A5 | reaches | runner default | doc |
