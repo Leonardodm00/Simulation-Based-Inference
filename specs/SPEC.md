@@ -3741,7 +3741,8 @@ fixture, not part of the pipeline.
     three copies of one member gives that member's mean within 1e-12, on
     two members L_bar <= the members' mean (Jensen), and refuses members
     of different row counts; `costliest` on the Giulia space gives depth
-    5, width 3.0, ResNet, embedding 64, fusion, pooling 1, hidden 512, 12
+    5, width 3.0, ResNet, embedding 64 [128 since 2026-12-28, amendment
+    (l)], fusion, pooling 1, hidden 512, 12
     transforms at each of 256 / 512 / 1024; the committed configuration
     has no NEEDS-CODE key and `config_version` 6 [5 until 2026-10-18].
   - reference: the Giulia dry run prints the gate's, the trials' and the
@@ -4695,9 +4696,9 @@ fixture, not part of the pipeline.
     frame on `sci/coarse`; N7 by the notes in P0 and the plan. The rows of
     `00_INDEX.md` and `inventory.json` stay, generated from `834eb41`, and
     so does the note in `giulia.json`, which tells how her range came to be
-    [16, 64]. A second round on the commits after it (77f144c, a704938,
-    9670a33): only the declared change, four notes on this text (N8 to
-    N11), settled here.
+    [16, 64] [2026-12-28: rewritten since, amendment (l)]. A second round
+    on the commits after it (77f144c, a704938, 9670a33): only the declared
+    change, four notes on this text (N8 to N11), settled here.
 - Amendment (l), 2026-12-28 (D-332, the user: "It's the new default thus
   change it as well"): Giulia's embedding sizes go up to 128 too.
   - Modules: `hpc/pipeline/projects/giulia/giulia.json`; two tests that
@@ -4719,19 +4720,25 @@ fixture, not part of the pipeline.
     - Changes: (1) that value, and with it her search's space, her
       costliest configuration (E = 128 instead of 64), her identity's
       `space_overrides` and the file's digest. (2) The file's notes that
-      state it (`_comment`, `_space_overrides`) and one remark in
-      `_shape_anchors`. (3) The preset's range and note; LindDUP's note,
+      state it or follow from it (`_comment`, `_space_overrides`,
+      `_budget_gate`) and one remark in `_shape_anchors`; the two tests and
+      the README's note. (3) The preset's range and note; LindDUP's note,
       which said "the same" as hers, now states its own ranges. (4) The two
       texts and the pages that embed them.
     - Must not change: every other value of `giulia.json`; the files of
       LindDUP, the synthetic project, `linddupn` and DUP15 DIV 35, byte
-      for byte; the presets `linddup` and `synth`; the code's defaults
-      (amendment (k)); every module of `hpc/` that is not a test.
+      for byte (so the notes of the first two still call [16, 64]
+      Giulia's); every value of the presets `linddup` and `synth`; the
+      code's defaults (amendment (k)); every module of `hpc/` that is not a
+      test.
   - Her next run needs `--retry sim_bank --retry search
-    --accept-config-change`: the digest changed, and the state still holds
-    the deleted search's identity, which `--retry search` clears. With
-    `--accept-config-change` alone the search stage refuses (amendment
-    (j)).
+    --accept-config-change`: the file's digest is not the one the state
+    keeps (so already since config v11, 2026-11-17), and the state still
+    holds the deleted search's identity, which `--retry search` clears. New
+    with this change: without `--retry search` the search stage refuses
+    (amendment (j)). The deletion ended without an error but its last
+    listing was not read (D-117); if the folder were still there, the start
+    would refuse it as a search of another identity.
   - Not decided: `shape_anchors.embedding_dim`, 64 (D-331, Open calls).
   - Test oracles: `test_smoke_block7.py` (c), E = 128, and
     `test_smoke_block62.py` `test_downstream`; `test_smoke_identity.py`
@@ -4740,6 +4747,10 @@ fixture, not part of the pipeline.
     on the fake PBS, with and without `--retry search`. The frame:
     `frame_check` (the preset gives the project file's block) and
     `space_frame_oracle`.
+  - Audit: `specs/change_audits/2026-12-28_1847_giulia_embedding_limit.md`,
+    on f08515a (`sci/pipeline`), c2436c2 (`sci/tool`) and 1d93ef4
+    (`sci/coarse`): only the declared change, six notes on sentences left
+    behind, settled after it in the file's notes, the README and this text.
 ### Block 8: end to end on the stand-in and the delivery
 
 - Test (`tests/test_smoke_block8.py`): the one command from an empty work
