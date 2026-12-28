@@ -15649,6 +15649,16 @@ Changelog: 2026-12-28, written before any code. The user inspected the pilot: th
 
 **What the three must pass before they go to the canvas** (a trial, not the final gate): generated from the branch; Processing's own check unchanged and ALL PASS on the default; each version rendered at Standard and Expert 1440x900 and Standard 1100x760 in these states: nothing run, a setting changed, an info popover open, the preprocessing running, the preprocessing computed, the analysis ready; no high or medium audit finding; the keyboard walk reaches every control. The version the user chooses then replaces the default and takes the full checks of 106.1; the other two are removed.
 
+#### 106.3 as built for the trial (branch `wip/block-106` at 408fd02, kit id f928f28); on the canvas for the user's feedback
+
+Changelog: 2026-12-28, written at the trial's gate.
+
+`[reported by the implementer; the file set, the default frame and its check verified by the orchestrator]` The three versions are built by `build(settings='path'|'board'|'sheet')` from three new kit files (`kit_trial.js`, `kit_trial.html`, `kit_trial.css`), inlined only with that option: a frame built without it holds nothing of them. A layout may give `step.icon` (a line path on 20 x 20), `step.about` (one sentence, for the info popover), `step.brief(P)` (the one line of values of a card) and `params[].short`. Departures from 106.3, accepted for the trial: the Path's track has ten nodes (each stage ends in a 'Run' node that opens the ready card); one main button per stage changes between Run, Cancel and 'Open the results'; on the cluster it reads 'Write the job' with 'Load results' and 'The job' beside it; the three have no tutorials.
+
+Gate of the trial `[verified by running it]`: files changed only under `frames/shared/kit/` and `frames/processing/`; the default Processing frame regenerated from the branch is byte-equal to the implementer's and its check is ALL PASS 3541 of 3541 on kit f928f28; the orchestrator looked at the side-by-side sheet of the three and at two full screens. Reported, not rerun: no high or medium audit finding in 18 states per version (Standard and Expert 1440x900, Standard 1100x760); a keyboard walk in Chrome at Standard 1440x900; motion seen running and off under reduced motion; kit demo 2094 of 2094. Not checked by anyone: the canvas's own runtime (the trial code extends the component after its class is defined; the browser extension was not connected at the gate), Guided and Author, other palettes, the other layouts on kit f928f28 (not regenerated: the canvas holds them on 081d945).
+
+Canvas: version 1798475416-8cb1 (over 1798472393-eded): three new boards `SettingsPath.dc.html`, `SettingsBoard.dc.html`, `SettingsSheet.dc.html` in a row under the results layouts, with a note; `canvas.json` rewritten with them; the other frames untouched.
+
 ## 6. Pipeline entry points
 
 | Command | Purpose | Minimal configuration for testing | Expected runtime |
