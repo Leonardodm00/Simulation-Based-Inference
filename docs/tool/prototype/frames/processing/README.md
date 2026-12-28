@@ -110,6 +110,12 @@ in `proc_layout.js` (`SRC`, tags `docs` and `own`): the code it follows (texts/S
 preprocessing, the partition, the pooled trace, the statistics, the box plots, the histograms, the map, the
 compliance) and, tagged `own`, the reading guides that are this frame's reasoning.
 
+## The three versions of the Settings view (trial, D-330, SPEC 106.3)
+
+`python3 gen_proc.py <out> <variants>` also writes `SettingsPath`, `SettingsBoard` and `SettingsSheet.dc.html` into `<variants>`:
+this layout, opened in Settings, without tutorials. `render/make_variants.py` writes `render/sc_variants.json`, the 18 states
+rendered for each (`node render.js render/sc_variants.json --frame <variants>/SettingsPath.dc.html --out <out>`).
+
 ## The parameters' and card's explanations (U13)
 
 `EXPLAIN` in `proc_layout.js` gives every parameter a plain and a formal text. Those of the preprocessing, detection,
