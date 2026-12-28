@@ -266,7 +266,7 @@ def test_known_answer():
         rc, text = _tool("ensemble_nll.py", ["--out", os.path.join(root, "ens3.json"), "--members",
                                              os.path.join(root, "m1.npz"), os.path.join(root, "m3.npz")])
         assert rc != 0 and "not the same split" in text, text
-        # (c) the costliest configuration of the committed Giulia space
+        # (c) the costliest configuration of the committed Giulia space (embedding sizes up to 128: D-332)
         cfg = C.load_config(GIULIA)
         s = cfg.data["search"]
         env = dict(os.environ)
@@ -279,7 +279,7 @@ def test_known_answer():
                            stderr=subprocess.STDOUT, universal_newlines=True)
         assert r.returncode == 0 and "COSTLIEST OK: 3 batch level(s): 256, 512, 1024" in r.stdout, r.stdout
         c = json.load(open(os.path.join(root, "cost", "costliest_b1024.json")))["config"]
-        want = {"depth_exponent": 5, "width_multiplier": 3.0, "block_family": 0, "embedding_size": 64,
+        want = {"depth_exponent": 5, "width_multiplier": 3.0, "block_family": 0, "embedding_size": 128,
                 "head_fusion": 1, "head_pool_ops": 1, "hidden_features": 512, "num_transforms": 12,
                 "batch_size_npe": 1024, "dsn_on": 0, "rep_on": 0}
         got = dict((k, c[k]) for k in want)
