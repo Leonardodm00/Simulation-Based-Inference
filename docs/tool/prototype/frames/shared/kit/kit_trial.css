@@ -22,6 +22,7 @@
 .kt-tnum{display:inline-flex;align-items:baseline;gap:5px}
 .kt-tin2{min-width:0;box-sizing:content-box;padding:2px 3px;border:none;border-bottom:1px solid transparent;border-radius:2px;background:none;color:var(--ink);font-family:@MONO@;font-size:13px;text-align:right;outline:none;transition:border-color .15s}
 .kt-tin2:hover:not([disabled]),.kt-tin2:focus{border-bottom-color:var(--accent)}
+.kt-tin2::selection{background:var(--accent);color:var(--on-accent)}
 .kt-tin2[aria-invalid="true"]{border-bottom-color:var(--flag)}
 .kt-tu{font-size:12px;color:var(--muted);white-space:nowrap}
 .kt-to{display:inline-flex;gap:2px}
@@ -65,7 +66,7 @@
 .kt-bv .on{color:var(--accent)}
 .kt-bv .sans{font-family:var(--sans);font-size:12px}
 /* the popover */
-.kt-tp{position:fixed;z-index:22;overflow-y:auto;padding:0 18px 16px;background:var(--surface);border:1px solid var(--line);border-radius:8px;box-shadow:var(--shadow);animation:kt-in .16s var(--e)}
+.kt-tp{--e:cubic-bezier(.3,.7,.3,1);position:fixed;z-index:22;overflow-y:auto;padding:0 18px 16px;background:var(--surface);border:1px solid var(--line);border-radius:8px;box-shadow:var(--shadow);animation:kt-in .16s var(--e)}
 .kt-tph{position:sticky;top:0;z-index:1;display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:44px;margin:0 -10px 0 0;background:var(--surface);font-size:13px;font-weight:var(--bold)}
 .kt-tp .kt-dp{margin:0 0 8px;line-height:1.5}
 .kt-tp .kt-exf{font-size:11.5px;line-height:1.7;color:var(--muted)}
@@ -108,6 +109,7 @@
 .kt-pb1{position:absolute;right:2px;bottom:2px;display:flex;padding:1px;border-radius:50%;background:var(--ground)}
 .kt-pt1{font-size:11.5px;color:var(--muted);white-space:nowrap;transition:color .2s}
 .kt-nd.on .kt-pt1{color:var(--ink)}
+.kt-track,.kt-pw{flex:none}
 .kt-pw{width:min(720px,100%);margin:clamp(20px,5vh,48px) 0 24px;overflow:hidden}
 .kt-pc{box-sizing:border-box;min-height:280px;padding:32px 48px 36px;border-radius:8px;background:var(--surface)}
 .kt-pch{display:flex;align-items:center;gap:12px;margin-bottom:26px}
@@ -225,3 +227,5 @@
 .kt-shr .kt-sd1{flex-wrap:wrap;justify-content:center}
 .kt-shr .kt-tw{order:-1;flex-direction:column;align-self:stretch;margin-bottom:4px;background:none;order:9}
 .kt-shr .kt-twb{justify-content:flex-start}
+/* no motion: also what ::before and ::after draw */
+.kt-calm .kt-tv0 *::before,.kt-calm .kt-tv0 *::after{transition:none!important;animation:none!important}

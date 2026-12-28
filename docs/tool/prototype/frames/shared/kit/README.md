@@ -774,3 +774,18 @@ the colour bar beside the probe; without `values`, as before.
 **Checks.** `kit_check.views(F)` (a promise; not part of `all`). `F.mk` opens a two-view layout in Results, where the panels are, unless `phase` is given;
 `all` then asks of "Computed with" what it asks of the Run card, and leaves the Run panel's markup, the job's text and the tick of a step
 to `views`; `host`, `pageNeeds` and `pageFaults` look at Settings for what the Run card and panel show.
+
+## Added 2026-12-28 (17): a trial, three versions of the Settings view (D-330, SPEC 106.3)
+
+`kit_build.build(..., settings='path' | 'board' | 'sheet')` builds a frame whose Settings view is one of three versions under
+trial. Without the option nothing of them is in the frame and `markup()` is what it was. `kit_trial.html` (the markup, in blocks),
+`kit_trial.css` and `kit_trial.js` (put after the class, it extends `Component.prototype`) hold all of it; the values and the
+actions are the kit's own (`_viewVals`, `_setRows`, `_runStage`). When the user has chosen, the version chosen moves into the kit's
+files and the three go.
+
+What a layout may give for them, each optional: `step.icon` (a line path on 20 x 20; a generic one if missing), `step.about` (one
+sentence, in the step's info popover), `step.brief(P)` (`[{t, ids}]`: the step's values in one line; its parameters' values if
+missing) and `params[].short` (a name for the row; the full name is in the popover).
+
+The main button of a stage is one element for run, cancel and open the results, so that the keyboard's focus stays on it; a press
+within 400 ms of the start is taken for a double click and does not cancel. The versions carry no tutorials.
