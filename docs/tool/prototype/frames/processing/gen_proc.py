@@ -30,10 +30,3 @@ PREP = os.path.join(OUT, 'data', 'prep_core_inlined.js')
 open(PREP, 'w', encoding='utf8').write(src.replace('No "{' + '{" and no closing', 'No double opening brace and no closing'))
 print('written', kit_build.build('Processing', [PREP, HERE + 'proc_core.js', HERE + 'proc_layout.js'], data,
                                  os.path.join(OUT, 'Processing.dc.html'), tours=tours, props=props))
-# TRIAL (SPEC 106.3, D-330): the same layout with three other versions of the Settings view, into <variants_dir> when it is given:
-#   python3 gen_proc.py <out_dir> <variants_dir>
-if len(sys.argv) > 2:
-    p2 = dict(props, phase=dict(props['phase'], default='settings'))
-    for v, name in (('path', 'SettingsPath'), ('board', 'SettingsBoard'), ('sheet', 'SettingsSheet')):
-        print('written', kit_build.build('Processing, settings: ' + v, [PREP, HERE + 'proc_core.js', HERE + 'proc_layout.js'], data,
-                                         os.path.join(sys.argv[2], name + '.dc.html'), tours={'frame': name, 'data': tours['data'], 'tours': []}, props=p2, settings=v))

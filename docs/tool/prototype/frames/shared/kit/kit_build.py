@@ -10,7 +10,7 @@ What is inlined, in this order, into the component's script: KIT_PALS (shared/pa
 shared/tour_rt.js), KIT_DATA (the layout's data), shared/logo_spinner.js, shared/tour_rt.js, kit_draw.js, kit_view.js,
 kit_nav.js, the layout's files (which define kitLayout(kit)), then kit_core.js (the class Component). Each file's
 trailing `if (typeof module ...` line is dropped. The markup is kit_markup.html with its macros expanded
-(@ICON_*@, @SEG(list,var)@, @PROWS(list)@, @SROWS(list)@); the stylesheet is the palettes' classes and kit.css. ASCII only."""
+(@ICON_*@, @SEG(list,var)@, @PROWS(list)@, @ICO(path)@); the stylesheet is the palettes' classes and kit.css. ASCII only."""
 import json
 import os
 
@@ -73,7 +73,7 @@ def seg(lst, var):
     return level(lst, var, level(var + '.kids', var + 'k', '').replace('hint-placeholder-count="1"', 'hint-placeholder-count="0"'))
 
 
-# the controls of a parameter's row, by kind: the same in a panel's list, in the Run panel (PROWS) and in Settings (SROWS)
+# the controls of a parameter's row, by kind: the same in a panel's list and in the Run panel (PROWS)
 PCTL = ('<div class="kt-pr2"><sc-if value="{{ pr.isSlider }}" hint-placeholder-val="{{ true }}"><input type="range" class="kt-range" aria-label="{{ pr.name }}" min="{{ pr.min }}" max="{{ pr.max }}" step="{{ pr.step }}" value="{{ pr.value }}" disabled="{{ pr.dis }}" onChange="{{ pr.onRange }}"></sc-if>'
          '<sc-if value="{{ pr.openOn }}" hint-placeholder-val="{{ false }}"><span class="kt-note kt-grow">{{ pr.openNote }}</span></sc-if>'
          '<sc-if value="{{ pr.isNumChips }}" hint-placeholder-val="{{ false }}"><div class="kt-row kt-grow"><sc-for list="{{ pr.opts }}" as="pn" hint-placeholder-count="3"><button type="button" class="kt-chip" aria-pressed="{{ pn.on }}" disabled="{{ pn.dis }}" title="{{ pn.title }}" onClick="{{ pn.pick }}">{{ pn.label }}</button></sc-for></div></sc-if>'
@@ -91,19 +91,6 @@ PROWS = ('<sc-for list="{{ %s }}" as="pr" hint-placeholder-count="2"><div class=
          '<sc-if value="{{ pr.hasErr }}" hint-placeholder-val="{{ false }}"><p class="kt-perr" id="{{ pr.errId }}" role="alert">{{ pr.err }}</p></sc-if>'
          '<div class="kt-pr3"><sc-if value="{{ pr.notFixed }}" hint-placeholder-val="{{ true }}"><span>default {{ pr.defText }}</span></sc-if><sc-if value="{{ pr.isFixed }}" hint-placeholder-val="{{ false }}"><span class="kt-fixed" title="{{ pr.fixedWhy }}">fixed</span></sc-if><span class="kt-pk" title="{{ pr.key }}">{{ pr.key }}</span></div></div></sc-for>')
 
-# a parameter's full row in the Settings view (README (16)): name and key; the controls, the value, its default and its range; what it does
-SROWS = ('<sc-for list="{{ %s }}" as="pr" hint-placeholder-count="2"><div class="kt-srow" id="{{ pr.domId }}" data-tour="{{ pr.tour }}" tabindex="-1">'
-         '<div class="kt-s1"><span class="kt-pn"><i class="{{ pr.markCls }}" style="visibility: {{ pr.markVis }}" title="{{ pr.markTitle }}"></i><span>{{ pr.name }}</span></span><sc-if value="{{ pr.keyOn }}" hint-placeholder-val="{{ false }}"><span class="kt-skey" title="{{ pr.key }}">{{ pr.key }}</span></sc-if></div>'
-         '<div class="kt-s2"><sc-if value="{{ pr.ctlOn }}" hint-placeholder-val="{{ true }}">' + PCTL + '</sc-if>'
-         '<div class="kt-sval"><span class="kt-pv">{{ pr.valText }}</span><sc-if value="{{ pr.sameOn }}" hint-placeholder-val="{{ true }}"><span>default</span></sc-if>'
-         '<sc-if value="{{ pr.changedOn }}" hint-placeholder-val="{{ false }}"><span>default {{ pr.defText }}</span></sc-if><sc-if value="{{ pr.backOn }}" hint-placeholder-val="{{ false }}"><button type="button" class="kt-ib kt-exi" data-tour="{{ pr.backTour }}" aria-label="{{ pr.backAria }}" title="{{ pr.backAria }}" disabled="{{ pr.backDis }}" onClick="{{ pr.back }}">' + ICONS['RESET'] + '</button></sc-if>'
-         '<sc-if value="{{ pr.fixedOn }}" hint-placeholder-val="{{ false }}"><span>fixed: {{ pr.fixedWhy }}</span></sc-if><sc-if value="{{ pr.rangeOn }}" hint-placeholder-val="{{ false }}"><span class="kt-srg">range {{ pr.range }}</span></sc-if></div>'
-         '<sc-if value="{{ pr.idsOn }}" hint-placeholder-val="{{ false }}"><p class="kt-note kt-mono">{{ pr.idsText }}</p></sc-if>'
-         '<sc-if value="{{ pr.whyOn }}" hint-placeholder-val="{{ false }}"><sc-for list="{{ pr.whys }}" as="pw" hint-placeholder-count="1"><p class="kt-note kt-why">{{ pw.text }}</p></sc-for></sc-if>'
-         '<sc-if value="{{ pr.hasErr }}" hint-placeholder-val="{{ false }}"><p class="kt-perr" id="{{ pr.errId }}" role="alert">{{ pr.err }}</p></sc-if></div>'
-         '<div class="kt-s3"><sc-for list="{{ pr.exAll }}" as="xa" hint-placeholder-count="1"><p class="{{ xa.cls }}">' + seg('xa.segs', 'xg') + '</p></sc-for></div></div></sc-for>')
-
-
 def pick(v):
     """The markup of one choice from a long list (_pickVals in kit_core.js; README (14), K-a). v: the hole of its values."""
     box = ('role="combobox" aria-expanded="true" aria-controls="{{ @V@.listId }}" aria-activedescendant="{{ @V@.active }}" aria-label="{{ @V@.name }}" data-tour="{{ @V@.inTour }}" onKeyDown="{{ @V@.key }}"')
@@ -116,30 +103,13 @@ def pick(v):
             '<sc-if value="{{ @V@.nothing }}" hint-placeholder-val="{{ false }}"><p class="kt-note" role="status">Nothing matches</p></sc-if></div></div></sc-if></div>').replace('@V@', v)
 
 
-def trial(settings, m):
-    """TRIAL (SPEC 106.3): the markup with the Settings view replaced by one of three versions, 'path', 'board', 'sheet' (kit_trial.*)."""
-    import re
-    T = dict(q.split('\n', 1) for q in ('\n' + read(KIT + 'kit_trial.html')).split('\n@@')[1:])
-    T = {k: v.strip('\n') for k, v in T.items()}
-    i = m.index('<div class="kt-prb"')
-    T['prob'] = m[i:m.index('</div></sc-if></div></sc-for></div></sc-if>', i)] + '</div></sc-if></div>'
-    v = T[settings] + '\n' + T['common']
-    for _ in range(4):
-        v = re.sub(r'@(MARK|WHERE|ICO)\(([\w.]+)\)@', lambda g: T[g.group(1).lower()].replace('@V@', g.group(2)), v)
-        v = re.sub(r'@(NAME|NUM|OPTS|OTHER|ERR|INFO|GO|SIDE|CHIP|PROB|LOCKSVG)@', lambda g: T[g.group(1).lower()], v)
-    a, z = m.index('<main class="kt-setv"'), m.index('</main>', m.index('<main class="kt-setv"')) + len('</main>')
-    return m[:a] + v + m[z:]
-
-
-def markup(settings=None):
+def markup():
     m = read(KIT + 'kit_markup.html')
-    if settings:
-        m = trial(settings, m)
     for k, v in ICONS.items():
         m = m.replace('@ICON_%s@' % k, v)
     import re
     m = re.sub(r'@PROWS\(([\w.]+)\)@', lambda g: PROWS % g.group(1), m)
-    m = re.sub(r'@SROWS\(([\w.]+)\)@', lambda g: SROWS % g.group(1), m)
+    m = re.sub(r'@ICO\(([\w.]+)\)@', lambda g: ICON20 % ('{{ %s }}' % g.group(1)), m)
     m = re.sub(r'@PICK\(([\w.]+)\)@', lambda g: pick(g.group(1)), m)
     m = re.sub(r'@SEG\(([\w.]+),(\w+)\)@', lambda g: seg(g.group(1), g.group(2)), m)
     assert '@' not in m.replace('&#183;', ''), m[m.index('@') - 80:m.index('@') + 80]
@@ -228,13 +198,8 @@ def script(layout_js, data, tours):
     return code
 
 
-def trial_js(settings):
-    return "\nvar KIT_SETTINGS = '%s';\n" % settings + read(KIT + 'kit_trial.js') if settings else ''
-
-
-def build(title, layout_js, data, out, tours=None, props=None, settings=None):
-    assert settings in (None, 'path', 'board', 'sheet'), settings   # the trial of SPEC 106.3; None: the Settings view of README (16)
-    css = pal_css() + '\n' + read(KIT + 'kit.css').replace('@MONO@', MONO) + (('\n' + read(KIT + 'kit_trial.css').replace('@MONO@', MONO)) if settings else '')
+def build(title, layout_js, data, out, tours=None, props=None):
+    css = pal_css() + '\n' + read(KIT + 'kit.css').replace('@MONO@', MONO)
     P = {"palette": {"editor": "enum", "options": ["forest", "teal", "rose", "olive"], "default": "rose"},
          "layer": {"editor": "enum", "options": ["guided", "standard", "expert", "author"], "default": "guided"},
          "page": {"editor": "enum", "options": ["none", "arrange", "config", "tours"], "default": "none"},
@@ -265,7 +230,7 @@ def build(title, layout_js, data, out, tours=None, props=None, settings=None):
 </script>
 </body>
 </html>
-""" % (title, FONTS, css, markup(settings), json.dumps(P, separators=(',', ':')), script(layout_js, data, tours) + trial_js(settings))
+""" % (title, FONTS, css, markup(), json.dumps(P, separators=(',', ':')), script(layout_js, data, tours))
     os.makedirs(os.path.dirname(out), exist_ok=True)
     open(out, 'w', encoding='utf8').write(html)
     return out
