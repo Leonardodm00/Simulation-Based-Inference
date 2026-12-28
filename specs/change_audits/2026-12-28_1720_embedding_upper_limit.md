@@ -254,3 +254,75 @@ None is an undeclared difference in behaviour.
   sentences (N5).
 - For the older copy on C the declaration names the pipeline and the app as
   non-readers, not the front page's generator (N4).
+
+## Second round
+
+2026-12-28, 18:10. Only the commits made after the first round; the sections above
+are as they were.
+
+Base: 68fdf463b46155da4311c06d177ef55776eb630c   Head: 77f144cddfc841ced25bbf725f36b8c5dd01cce9   (P: sci/pipeline)
+Base: b541e4a60a031449ff59b63b8af8282627e07a2e   Head: a7049389500fdae699762ee17e1bab7b9d8baa57   (T: sci/tool)
+Base: 6c88f7e5cf90237c1a818dd1e13d2ce98b937133   Head: 9670a335b9d1599a22c2df7e2be822dd73e9e067   (C: sci/coarse)
+
+Declaration: amendment (k) as rewritten at these commits, the same text on the
+three branches. It no longer says that the older copy of the frame on C stays: the
+frame changes on T and on C.
+
+### Verdict of the second round
+
+ONLY THE DECLARED CHANGE. The files are the expected ones. On P and T no executed
+line changed, and what code reads from the changed documents is the same as before.
+On C the three builder files carry T's edit of the first round, line for line, and
+nothing else. The amendment is true of the code at the three commits, but for four
+wordings (N8 to N11, all NOTE).
+
+### What was compared
+
+| branch | compared | result |
+|---|---|---|
+| P, T | the exported trees, file by file | they differ in SPEC.md, P0_PARAMETERS_OVERVIEW.md, JOINT_DSN_NPE_PLAN_v0_6.md and this report, nothing else |
+| P, T, C | the code that reads these documents: specs/roadmap/roadmap.py (SPEC.md); p0_tables.py, check_notation.py, smoke_test_notation.py (P0) | roadmap.py finds the same blocks, modules, status words and links, and its `status` gives every stage the same state and reason on scratch clones; the three document checks print the same (43 of 43 pass; `--check-doc` fails as on the old commits) |
+| C | added and removed lines of space.js, frame_space.js, frame_check.js | identical to T's (ebf3af6 to b541e4a) |
+| C | the builder's checks, 41e0d9c with pipeline_base and 9670a33 with pipeline | 4285, 423, 2691, 311 and 4291, 423, 2691, 314: all pass; the tours are identical; the old frame_check.js on the new frame fails once, on the declared change (E up to 100, anchor 64) |
+| C | 3,595 random states in both frames, every value of `renderVals()` | the two advices follow the declared conditions in every state; 27,944 other problem and advice rows equal, but for the code's range where E's own rows quote it |
+| C | front page (viewer/gen3.py), 384 states, and its own check | 562,069 of 562,069 checks pass on both; only the row of E and its two texts differ |
+
+What C's frame does differently from 41e0d9c: it opens with E from 8 to 128 (before
+8 to 16), so the largest flow it shows has 8.19 M parameters (before 7.50 M); the
+thin bar, the reset, the mark "differs" and the block it writes follow that default;
+the two advices are given under the declared conditions only; the three presets keep
+their state and block and lose the two advices each had; the explanation of E has the
+two new texts (from the first round's commit). 64 tour steps, 568 explanations and
+four layers were compared: nothing else changed.
+
+### The amendment, statement by statement
+
+| branch | statement | true? | evidence |
+|---|---|---|---|
+| P, T, C | Modules, and which branch has the frame, the texts and the pages | yes | the diffs of both rounds |
+| P, T, C | Statement: default 8 to 128, uniform; before 8 to 16, the DSN's own range; an override replaces it | yes | the files are those run in the first round; run again on T and C |
+| P, T, C | a project file written by hand writes [16, 128] | a rule, nothing to run | sec. 3.1 says it differently, N8 |
+| T, C | the builder leaves out a range equal to the default; the opening state runs on [8, 128] | yes for the frame | N9 |
+| P, T, C | Changes (1), (2) | yes | joint_space.py and the tuner unchanged since the first round |
+| T, C | Changes (3): the copy and its text; the two conditions; both advices at the opening state without them | yes | the text is the string of `RANGE_PROVENANCE`; the states above and the first round's; new space.js with the old rules opens with exactly these two, on T and on C |
+| T, C | the slider ends at 128; on the page only an anchor below 64 raises the first and only hidden features from below the default's lower end the second; the presets had two advices each, now none | yes | space.js:14; it follows from the conditions for E up to 128; presets run on both |
+| T, C | Changes (4); (5) the front page's row | yes | gen3.py run on both branches |
+| T | Changes (5) the app's `builder.space` | yes | first round; no such file on P and C, N10 |
+| P, T, C | Must not change; the inert setting; the anchor 64 in the project files; no committed project on the default | yes | first round, unchanged files; for C's frame the rows above |
+| P, T, C | an old ledger replays, the reverse does not hold | yes | run in the first round on P; the same tuner files on T and C |
+| P, T, C | Test oracles | yes where the test exists | N10; the training run at E = 128 was not repeated |
+| P, T, C | Audit: what settled N1 to N7 | yes but for one place | N11 |
+
+### Findings of the second round
+
+| ID | severity | branch | old location | new location | what differs | evidence | reproducer |
+|---|---|---|---|---|---|---|---|
+| N8 | NOTE | P, T, C | SPEC.md sec. 3.1, `search.space_overrides` | the same row, unchanged (P 704, T 1992, C 1991) | The row still says "a new project file writes [16, 128]". The amendment now says this of files written by hand only, and that the builder's opening state runs on [8, 128]. N2 is settled in the amendment, not in the row. | both texts at the new commits | grep -n "a new project file writes" specs/SPEC.md |
+| N9 | NOTE | T, C | - | amendment (k), Statement | "The app's builder leaves out a range equal to the default" is true of the model builder's frame (frame_space.js:163 on T, :161 on C), not of the app's `sbitool/builder.py`, which writes the block as it is given. The app has no builder page yet. | run on T: a block with [8, 128] is written with [8, 128]; the frame's opening block has no override | `save_search`, then `write_pipeline`, with `space_overrides` {"embedding_size": [8, 128]} |
+| N10 | NOTE | P, C | amendment (k), "On `sci/tool`: ..." | amendment (k), Changes (3), (5) and Test oracles | These parts no longer name the branch. `builder.space`, T95d and `build_pages.py --check` exist on T only; the frame and gen3.py on T and C only. The Modules part still names the branches. | the files are absent on the other branches | ls sbitool/builder.py sbitool/web/pages/src/build_pages.py on C |
+| N11 | NOTE | P, T, C | - | amendment (k), Audit | "N7 by the notes in P0 and the plan", with the rows of 00_INDEX.md and inventory.json left, does not account for the sixth place N7 named: the note in giulia.json:98 still reads "[8, 16] -> [16, 64]". | the file is unchanged | grep -o "embedding_size \[8, 16\] -> \[16, 64\]" hpc/pipeline/projects/giulia/giulia.json |
+
+Not compared in this round: the suites of `hpc/` (no code of `hpc/` changed), the
+cluster, a GPU, and the frames by eye. D-331 in the decision log (main, d6decba) is
+as it was in the first round: it names the frame's copy on T only, not the advices or
+the frame on C, so these two rest on the amendment alone.

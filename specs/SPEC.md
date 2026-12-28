@@ -1989,7 +1989,7 @@ Claude's as the log records (D-085..D-090).
 | `replicate.group_key` | str | v11: the real bank's id array that names a row's group: `rep_group` (the standard; Sbi-extractor block 9), `donor`, `batch` or `well` |
 | `search.{campaign, arm}` | str | `campaign` in {S-A1, S-A2, S-A5, S-A25} [and S-A2-only, S-A5-only since block 26]; `arm` in the runner's arms; [v11] only with `searches` null |
 | `search.shape_anchors.{p, d_theta, embedding_dim}` | int | >= 1 |
-| `search.space_overrides` | object | axis -> [lo, hi] (numeric axes) or [levels] (categorical); axes must exist in the joint space (block 7) [2026-11-29, block 62c, D-216: a list of ONE value holds the axis -- [level] for a categorical axis, [v, v] for a numeric one; an empty list is refused; the space the overrides give must be one the tuner can replay (block 62a), which the inputs check reports per search] [2026-12-28, D-331: an axis the overrides leave out keeps the code's default range; the default of `embedding_size` is [8, 128] (before: [8, 16]), and a new project file writes [16, 128]; block 7, amendment (k)] |
+| `search.space_overrides` | object | axis -> [lo, hi] (numeric axes) or [levels] (categorical); axes must exist in the joint space (block 7) [2026-11-29, block 62c, D-216: a list of ONE value holds the axis -- [level] for a categorical axis, [v, v] for a numeric one; an empty list is refused; the space the overrides give must be one the tuner can replay (block 62a), which the inputs check reports per search] [2026-12-28, D-331: an axis the overrides leave out keeps the code's default range; the default of `embedding_size` is [8, 128] (before: [8, 16]), and a project file written by hand for a new search writes [16, 128]; block 7, amendment (k)] |
 | `search.flow.conditioner_hidden_layers` | int | >= 1 |
 | `search.flow.num_bins` | int | [2026-11-29, block 62c, D-216] exactly 10, the value the joint space holds fixed (the tuner passes the space's value to the runner whatever this key says, D-038 F-a); before: >= 1, validated and recorded but never reaching the trainer |
 | `search.{n_initial_points, gp_rounds, trials_per_round, max_concurrent_trials}` | int | >= 1 |
@@ -4627,8 +4627,9 @@ fixture, not part of the pipeline.
     the DSN's own search. As before, `search.space_overrides.
     embedding_size` replaces it. A project file written by hand for a new
     search writes [16, 128]: the lower limit of D-085 with the new upper
-    limit. The app's builder leaves out a range equal to the default, so a
-    search left at its opening state runs on [8, 128].
+    limit. The model builder's frame leaves out a range equal to the
+    default, so a search left at its opening state runs on [8, 128] (the
+    app's `sbitool/builder.py` writes the block it is given).
   - Change scope.
     - Changes: (1) the default of `JointSpaceSpec.embedding_size`,
       (8, 16) -> (8, 128), and what follows from it in a search whose
@@ -4638,23 +4639,25 @@ fixture, not part of the pipeline.
       the best configuration with, and E = 128 in the budget gate's
       costliest configuration (`COSTLIEST_RULE`: the axis's upper end).
       (2) The axis's text in `RANGE_PROVENANCE` and one sentence of the
-      module's docstring, which now name the raised limit. (3) The frame's
-      copy of the default and of that text, and two of its advices,
-      "Embedding above its anchor" and "Conditioners narrower than their
-      input", which now weigh the ranges against the code's own, as the
-      encoder's two advices already do. The first is given when E's upper
-      end is above the anchor and either above the default's upper end or
-      the anchor is below the opening state's (64); the second when the
-      hidden features start below the inputs of a conditioner (d_theta + E
-      at E's upper end) and either below the default's lower end or E's
-      upper end is above the default's. Otherwise the builder would open
+      module's docstring, which now name the raised limit. (3) On
+      `sci/tool` and `sci/coarse`: the frame's copy of the default and of
+      that text, and two of its advices, "Embedding above its anchor" and
+      "Conditioners narrower than their input", which now weigh the ranges
+      against the code's own, as the encoder's two advices already do. The
+      first is given when E's upper end is above the anchor and either
+      above the default's upper end or the anchor is below the opening
+      state's (64); the second when the hidden features start below the
+      inputs of a conditioner (d_theta + E at E's upper end) and either
+      below the default's lower end or E's upper end is above the
+      default's. Otherwise the builder would open
       with both on its own defaults, which its check V7.4 excludes. E's
       slider ends at 128, so on the page only an anchor below 64 raises the
       first and only hidden features from below the default's lower end the
       second; the three presets, which had two advices each, have none.
-      (4) The two texts of `explain.json`. (5) What reads the default
-      shows it: the front page's row "Embedding size E" (`viewer/gen3.py`
-      inlines `space.js`) and the app's `builder.space`.
+      (4) On the same two branches, the two texts of `explain.json`. (5)
+      What reads the default shows it: there the front page's row
+      "Embedding size E" (`viewer/gen3.py` inlines `space.js`), and on
+      `sci/tool` the app's `builder.space`.
     - Must not change: the default range, prior, order and pins of every
       other axis, in every campaign and for every shape; the shape rules
       (`hidden_features` follows max(p, `shape_anchors.embedding_dim`), not
@@ -4682,16 +4685,20 @@ fixture, not part of the pipeline.
     Once, old code against new: the default space of every campaign at five
     shapes equal but for this axis, and the space of every committed
     project file equal; a training run of the runner at E = 128 on the test
-    bank. The frame: T95d and `space_check` (its ranges are the code's),
-    `frame_check` (no advice at the defaults; each advice when its
-    condition holds), `build_pages.py --check`.
+    bank. The frame, on `sci/tool` and `sci/coarse`: `space_check` (its
+    ranges are the code's) and `frame_check` (no advice at the defaults;
+    each advice when its condition holds). On `sci/tool` also T95d and
+    `build_pages.py --check`.
   - Audit: `specs/change_audits/2026-12-28_1720_embedding_upper_limit.md`,
     on 68fdf46 (`sci/pipeline`), b541e4a (`sci/tool`) and 6c88f7e
     (`sci/coarse`): only the declared change, seven notes. Settled after
     it: N1, N2, N3, N5 and N6 in this text; N4 by the same edit of the
     frame on `sci/coarse`; N7 by the notes in P0 and the plan. The rows of
-    `00_INDEX.md` and `inventory.json` stay: they are generated from
-    `834eb41`.
+    `00_INDEX.md` and `inventory.json` stay, generated from `834eb41`, and
+    so does the note in `giulia.json`, which tells how her range came to be
+    [16, 64]. A second round on the commits after it (77f144c, a704938,
+    9670a33): only the declared change, four notes on this text (N8 to
+    N11), settled here.
 ### Block 8: end to end on the stand-in and the delivery
 
 - Test (`tests/test_smoke_block8.py`): the one command from an empty work
