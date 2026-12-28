@@ -1281,7 +1281,8 @@ _viewVals(rpProbs, probs, pop) { var self = this, V = this._vw(), ph = this._pha
 // stage on a line, the stage's button at its end, and on to the next stage. At rest it shows names, values, units and buttons; an explanation
 // opens from an info button. State `bd`: {open: {stage: step}, par: the parameter whose suggested values show, pop: {k, id, x, y, from}}
 _bd() { return this._st().bd || {}; }
-_bdSet(o) { this.setState(function (s) { return { bd: Object.assign({}, (s || {}).bd || {}, o) }; }); }
+_bdSet(o) { var self = this; this.setState(function (s) { return { bd: Object.assign({}, (s || {}).bd || {}, o) }; });
+  if (this._st().tour) this._host().timer.set(function () { self._ringUpdate(); }, 320); }   // a tour's highlight, once the row has opened
 _bdOwn(sid) { var self = this; return (this._rowsOf().own[sid] || []).filter(function (p) { return !self._fixed(self._par(p)); }); }
 _bdOpen(sid, par) { var g = this._stageOf(sid), o = Object.assign({}, this._bd().open || {}); if (g) o[g.id] = this._bdOwn(sid).length ? sid : o[g.id]; this._bdSet({ open: o, par: par || null, pop: null }); }
 _bdToggle(sid) { var g = this._stageOf(sid), o = Object.assign({}, this._bd().open || {}); o[g.id] = o[g.id] === sid ? null : sid; this._bdSet({ open: o, par: null }); }
