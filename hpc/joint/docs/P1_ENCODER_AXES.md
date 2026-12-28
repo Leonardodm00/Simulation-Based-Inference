@@ -15,6 +15,7 @@ explains what the encoder is *for*: E3. **Date:** 2026-10-01 (v1).
 | date | change |
 |---|---|
 | 2026-10-01 | v1. Written from `hpc/dsn/backbone.py` (read in full), `hpc/dsn/config.py` (`SearchConfig`, `RegularizationConfig`, the architecture note), `hpc/dsn/condition_space.py` (the head codes), `hpc/dsn/Documentation/TUNING_1_searched_axes.md` S3.1-3.4, 3.8, 3.15 and `CONFIG_REFERENCE.md` S3.1-3.5, `joint/stage4/joint_space.py`, `joint/stage3/run_joint_arms.py` (`make_backbone`), `joint/stage3/probe_dsn_runtime.py`; the width schedule, stage layouts, output lengths and parameter counts recomputed in the sandbox from a torch-free copy of the backbone's pure helpers `[RAN]`, and the count reconciled with the cluster's 359708 `[KB]`. Finding F-s added. Grounding searches of S6 run and reported. |
+| 2026-12-28 | v1.1. Two dated notes in S3.3.4, nothing else changed: since D-331 (the user) the default search range of `embedding_size` goes up to 128. The tables and the counts stay those of `834eb41`. |
 
 **Abstract.** The six encoder axes of the joint search are the only axes
 that change what the summary network *is*; everything else in the space
@@ -514,7 +515,9 @@ eq. (P1.1)-(P1.10) instantiated.
 - **Where it lives.** Axis 4; `--embedding-size` (`:230`); the `E` argument of
   `make_backbone` and `BackboneConfig.embedding_size` (`:73`); the flow's
   conditioning dimension through `build_joint_model` (P4).
-- **Type and domain.** Integer $\ge 1$; searched in $[8, 16]$, integer uniform.
+- **Type and domain.** Integer $\ge 1$; searched in $[8, 16]$, integer uniform
+  [2026-12-28: at `834eb41`; since D-331 the default is $[8, 128]$, the upper
+  limit set by the user; a project file's own range replaces it].
 - **Defaults.** Runner `10`; dataclass `16` (F-m); the r2 encoder of the
   earlier pipeline had `E = 10` `[KB]` (deck 09); the search's shape anchor
   `--embedding-dim` is `12` (P0 Table D) -- the anchor resolves the flow's
@@ -542,7 +545,8 @@ eq. (P1.1)-(P1.10) instantiated.
   measures (1.0 is a rank-one cloud; E3). An $E$ larger than the intrinsic
   dimension of the latent buys capacity to memorise (TUNING_1 S3.4's
   argument at $p = 6$; at $p = 26$ the whole range is below the latent
-  dimension).
+  dimension [2026-12-28: the range at `834eb41`; the default's values above 26
+  are not, D-331]).
 
 #### 3.3.5 `head_fusion`
 

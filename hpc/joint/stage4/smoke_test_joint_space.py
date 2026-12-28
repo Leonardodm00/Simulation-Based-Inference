@@ -39,6 +39,8 @@ identity test reserved by that handoff, and J21-J25 are new here.
        on the same cases (O4); J37 the named cases (O2); J38 the default
        space (O3); J39 the guard's message (O4); J40 purity (O5); J41 the
        fixed values against the runner and the trainer (O6).
+  J43  [D-331] The default range of embedding_size is 8 to 128, the upper
+       limit set by the user; an override replaces it and moves nothing else.
 
 Tests that need the DSN tree (the in-repo hpc/dsn) SKIP with the resolver's
 reason if it is unusable, but the parts that do not touch the DSN loss
@@ -1115,6 +1117,52 @@ def j42_categorical_axes_agree() -> str:
     return "%d (d_theta, campaign) cases: the two lists agree" % n
 
 
+def j43_embedding_size_default() -> str:
+    """J43 [D-331]: embedding_size is searched from 8 to 128 by default. The
+    upper limit is the user's (the DSN's own search stops at 16), so it is
+    asserted here: a refresh of the ranges from the DSN must not undo it."""
+    want = (8, 128)
+    shapes = ((26, 12, 26), (14, 64, 14), (10, 64, 10))
+    for shape in shapes:
+        got = JS.default_joint_space(*shape).embedding_size
+        check(got == want, "default range %r at shape %r, not %r" % (got, shape, want))
+    check("D-331" in JS.RANGE_PROVENANCE["embedding_size"],
+          "RANGE_PROVENANCE does not name the decision")
+
+    # an override replaces the default, and nothing else moves
+    def rest(spec):
+        d = spec.to_dict()
+        d.pop("embedding_size")
+        d["anchored_to"] = {k: v for k, v in d["anchored_to"].items() if k != "overrides"}
+        return d
+    base = JS.default_joint_space(14, 64, 14)
+    for rng in ([8, 16], [16, 64], [16, 128]):
+        spec = JS.default_joint_space(14, 64, 14, overrides={"embedding_size": rng})
+        check(spec.embedding_size == tuple(rng), "the override %r gave %r" % (rng, spec.embedding_size))
+        check(rest(spec) == rest(base), "the override %r moved another part of the space" % (rng,))
+
+    # the budget gate probes the upper limit; an override moves it
+    import npe_tune_joint as TJ
+    names = ["S-A1", "S-A5"] + (["S-A2"] if _dsn_available() else [])
+    for name in names:
+        for spec, hi in ((base, 128), (JS.default_joint_space(
+                14, 64, 14, overrides={"embedding_size": [16, 64]}), 64)):
+            got = TJ.costliest_config(spec, name, 256)["embedding_size"]
+            check(got == hi, "%s: the costliest configuration has embedding_size %r, not %d"
+                  % (name, got, hi))
+    done = "default %r at %d shapes; 3 overrides move only this axis; costliest E 128" % (
+        want, len(shapes))
+    try:
+        from skopt.space import Integer
+    except ImportError as exc:
+        return "%s; the dimension NOT checked (skopt: %s)" % (done, exc)
+    for name in sorted(JS.CAMPAIGNS):
+        dim = {d.name: d for d in JS.space_dimensions(base, name)}["embedding_size"]
+        check(isinstance(dim, Integer) and (dim.low, dim.high, dim.prior) == want + ("uniform",),
+              "%s: dimension %r" % (name, dim))
+    return "%s; Integer 8..128, uniform, in %d campaigns" % (done, len(JS.CAMPAIGNS))
+
+
 TESTS: Dict[str, Tuple[str, Callable[[], str]]] = {
     "J20": ("control recipe identity + shuffle marginals", j20_recipe_identity),
     "J21": ("point <-> config round trip", j21_point_config_round_trip),
@@ -1132,6 +1180,7 @@ TESTS: Dict[str, Tuple[str, Callable[[], str]]] = {
     "J40": ("override_problems is pure (O5)", j40_override_problems_is_pure),
     "J41": ("fixed values match the runner and the trainer (O6)", j41_fixed_values_match_the_runner),
     "J42": ("[needs skopt] the level axes of override_problems = the Categorical dimensions", j42_categorical_axes_agree),
+    "J43": ("embedding_size is searched up to 128 by default (D-331)", j43_embedding_size_default),
 }
 
 

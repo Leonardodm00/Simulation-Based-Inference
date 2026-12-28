@@ -47,7 +47,9 @@ it and a silently unprojected value would make two nominally different cells
 the same experiment.
 
 Ranges are taken from the DSN's own `config.SearchConfig` and the NPE stack's
-`npe_tune_search.default_space`, not invented here; see RANGE_PROVENANCE.
+`npe_tune_search.default_space`, not invented here; see RANGE_PROVENANCE. One
+limit is the user's own: `embedding_size` goes up to 128 (D-331), where the
+DSN's own search stops at 16.
 
 Pure ASCII, LF only.
 """
@@ -124,7 +126,8 @@ RANGE_PROVENANCE: Dict[str, str] = {
     "depth_exponent": "DSN config.SearchConfig.depth_exponent_range",
     "width_multiplier": "DSN config.SearchConfig.width_multiplier_range",
     "block_family": "DSN config.SearchConfig.block_family_choices",
-    "embedding_size": "DSN config.SearchConfig.embedding_size_range",
+    "embedding_size": "DSN config.SearchConfig.embedding_size_range, its upper "
+                      "limit 16 raised to 128 (D-331)",
     "head_fusion": "DSN config.SearchConfig.head_fusion_choices",
     "dropout": "DSN config.SearchConfig.dropout_range",
     "head_pool_ops": "DSN condition_space.HEAD_POOL_OPS_LEVELS (codes 0, 1; D-086); "
@@ -221,7 +224,7 @@ class JointSpaceSpec:
     depth_exponent: Tuple[int, int] = (3, 6)
     width_multiplier: Tuple[float, float] = (1.5, 3.0)
     block_family: Tuple[int, ...] = (0, 1)
-    embedding_size: Tuple[int, int] = (8, 16)
+    embedding_size: Tuple[int, int] = (8, 128)  # upper limit: D-331 (was 16)
     head_fusion: Tuple[int, ...] = (0, 1)
     dropout: Tuple[float, float] = (0.0, 0.3)
     head_pool_ops: Tuple[int, ...] = (0, 1)     # D-086; pinned at 1 by the campaigns

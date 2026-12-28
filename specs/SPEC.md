@@ -701,7 +701,7 @@ Claude's as the log records (D-085..D-090).
 | `replicate.group_key` | str | v11: the real bank's id array that names a row's group: `rep_group` (the standard; Sbi-extractor block 9), `donor`, `batch` or `well` |
 | `search.{campaign, arm}` | str | `campaign` in {S-A1, S-A2, S-A5, S-A25} [and S-A2-only, S-A5-only since block 26]; `arm` in the runner's arms; [v11] only with `searches` null |
 | `search.shape_anchors.{p, d_theta, embedding_dim}` | int | >= 1 |
-| `search.space_overrides` | object | axis -> [lo, hi] (numeric axes) or [levels] (categorical); axes must exist in the joint space (block 7) [2026-11-29, block 62c, D-216: a list of ONE value holds the axis -- [level] for a categorical axis, [v, v] for a numeric one; an empty list is refused; the space the overrides give must be one the tuner can replay (block 62a), which the inputs check reports per search] |
+| `search.space_overrides` | object | axis -> [lo, hi] (numeric axes) or [levels] (categorical); axes must exist in the joint space (block 7) [2026-11-29, block 62c, D-216: a list of ONE value holds the axis -- [level] for a categorical axis, [v, v] for a numeric one; an empty list is refused; the space the overrides give must be one the tuner can replay (block 62a), which the inputs check reports per search] [2026-12-28, D-331: an axis the overrides leave out keeps the code's default range; the default of `embedding_size` is [8, 128] (before: [8, 16]), and a new project file writes [16, 128]; block 7, amendment (k)] |
 | `search.flow.conditioner_hidden_layers` | int | >= 1 |
 | `search.flow.num_bins` | int | [2026-11-29, block 62c, D-216] exactly 10, the value the joint space holds fixed (the tuner passes the space's value to the runner whatever this key says, D-038 F-a); before: >= 1, validated and recorded but never reaching the trainer |
 | `search.{n_initial_points, gp_rounds, trials_per_round, max_concurrent_trials}` | int | >= 1 |
@@ -3319,6 +3319,75 @@ fixture, not part of the pipeline.
     failure, qsub and qselect from a job on a node without conda), a real
     conda installation's hook and activate.d scripts, and the 300-3600 s
     backoff and the 600 s hold at their own scale (the tests use 1-2 s).
+- Amendment (k), 2026-12-28 (D-331, the user: "please place 128 as the
+  defaulte upper limit"): the default upper limit of the embedding-size
+  search range is 128.
+  - Modules: `hpc/joint/stage4/joint_space.py` (`JointSpaceSpec.
+    embedding_size`, the axis's text in `RANGE_PROVENANCE`, the module's
+    docstring); `hpc/joint/stage4/smoke_test_joint_space.py` (J43);
+    `hpc/joint/docs/P1_ENCODER_AXES.md` (two dated notes). On `sci/tool`
+    also the model builder's frame, `docs/tool/prototype/builder/`
+    (`space.js`, `frame_space.js`, `frame_check.js`; the older copy on
+    `sci/coarse`, which neither the pipeline nor the app there reads,
+    stays). On `sci/tool` and `sci/coarse` the two sentences of
+    `explain.json` that state the default (`docs/tool/prototype/frames/
+    texts/` and its copy `sbitool/web/shared/`; on `sci/tool` also the five
+    built pages that embed it).
+  - Statement: E, the embedding size, is the number of values the encoder
+    hands to the flow for one window. The default search range of E is the
+    integers 8 to 128 with a uniform prior; before, 8 to 16, the range of
+    the DSN's own search. As before, `search.space_overrides.
+    embedding_size` replaces it. A new project file writes [16, 128]: the
+    lower limit of D-085 with the new upper limit.
+  - Change scope.
+    - Changes: (1) the default of `JointSpaceSpec.embedding_size`,
+      (8, 16) -> (8, 128), and what follows from it in a search whose
+      configuration does not set the axis: the space the optimiser
+      proposes from (and the tuner's random draw), the range that
+      `provenance_report` prints, the ends that `boundary_axes` compares
+      the best configuration with, and E = 128 in the budget gate's
+      costliest configuration (`COSTLIEST_RULE`: the axis's upper end).
+      (2) The axis's text in `RANGE_PROVENANCE` and one sentence of the
+      module's docstring, which now name the raised limit. (3) On
+      `sci/tool`: the frame's copy of the default and of that text, and
+      two of the frame's advices, "Embedding above its anchor" and
+      "Conditioners narrower than their input", which now weigh the ranges
+      against the code's own, as the encoder's two advices already do. The
+      first is given when E's upper end is above the anchor and either
+      above the default's upper end or the anchor is below the opening
+      state's (64); the second when the hidden features start below the
+      inputs of a conditioner (d_theta + E at E's upper end) and either
+      below the default's lower end or E's upper end is above the
+      default's. Otherwise the builder would open with both on its own
+      defaults, which its check V7.4 excludes. (4) The two sentences of
+      `explain.json`.
+    - Must not change: the default range, prior, order and pins of every
+      other axis, in every campaign and for every shape; the shape rules
+      (`hidden_features` follows max(p, `shape_anchors.embedding_dim`), not
+      the range of E); the space, the costliest configurations and the
+      identity of every committed project file (each sets the axis itself,
+      at [16, 64]) and the frame's presets, which copy them; trial ids; the
+      runner and its `--embedding-size` default (10); the DSN's own search
+      (`hpc/dsn/config.py` `SearchConfig.embedding_size_range`, (8, 16));
+      every other advice, refusal and text of the frame.
+    - The setting under which the new code gives the old space exactly:
+      `space_overrides` {"embedding_size": [8, 16]}.
+  - The old default lies inside the new one, so a ledger written under it
+    still replays. A search that is running on the default would go on with
+    the wider range after a pull; no committed project is one.
+  - Not decided: whether `shape_anchors.embedding_dim` follows (D-331, Open
+    calls); it stays 64 in the project files.
+  - Custom code: none.
+  - Test oracles: J43 -- the default (8, 128) at three shapes; the
+    override [8, 16] changes nothing but this axis; the override [16, 64]
+    replaces the default; the skopt dimension is Integer, 8 to 128,
+    uniform, in every campaign; the costliest configuration has E = 128.
+    Once, old code against new: the default space of every campaign at five
+    shapes equal but for this axis, and the space of every committed
+    project file equal; a training run of the runner at E = 128 on the test
+    bank. On `sci/tool`: T95d and `space_check` (the frame's ranges are the
+    code's), `frame_check` (no advice at the defaults; each advice when its
+    condition holds), `build_pages.py --check`.
 ### Block 8: end to end on the stand-in and the delivery
 
 - Test (`tests/test_smoke_block8.py`): the one command from an empty work
