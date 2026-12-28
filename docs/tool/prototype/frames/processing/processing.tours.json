@@ -7,7 +7,7 @@
     {"target": "view-switch", "title": "Two views", "text": "Settings is where every parameter is chosen and a run is started. Results is for looking. Nothing switches by itself.", "open": {"phase": "settings"}},
     {"target": "stage-head-pre", "title": "Two stages", "text": "The preprocessing comes first, the analysis second. The line joins their steps and fills as they are computed; the lock opens when the analysis can run.", "open": {"phase": "settings"}},
     {"target": "stage-steps-pre", "title": "What will run", "text": "The steps that will run are ticked here. A step that is done is not ticked.", "open": {"phase": "settings"}},
-    {"target": "run-pre", "title": "Run the preprocessing", "text": "The filled button is always the next thing to do. The steps run on this computer, one after the other.", "action": "runPre", "expect": "pre", "open": {"phase": "settings"}},
+    {"target": "stage-foot-pre", "title": "Run the preprocessing", "text": "The filled button is always the next thing to do. Here it runs the steps on this computer, one after the other.", "action": "runPre", "expect": "pre", "open": {"phase": "settings"}},
     {"target": "panel-probe", "title": "Look at the electrodes", "text": "Each cell is an electrode; its colour is its mean firing rate. The outline says whether it is analysed or left out.", "open": {"phase": "results", "preset": "check"}},
     {"target": "panel-trace", "title": "Look at the subregions", "text": "One line for each subregion: how many spikes its electrodes fire over time.", "open": {"phase": "results", "preset": "check"}},
     {"target": "change-settings-an", "title": "On to the analysis", "text": "This leads to the settings of the analysis.", "open": {"phase": "results", "preset": "check"}},
@@ -16,7 +16,7 @@
    ]},
   {"id": "exclude", "title": "Leave something out", "about": "Exclude electrodes or a subregion on the pictures.", "minutes": 2,
    "steps": [
-    {"target": "run-pre", "title": "The preprocessing first", "text": "There is something to choose from once the preprocessing has run.", "action": "runPre", "expect": "pre", "open": {"phase": "settings"}},
+    {"target": "stage-foot-pre", "title": "The preprocessing first", "text": "There is something to choose from once the preprocessing has run.", "action": "runPre", "expect": "pre", "open": {"phase": "settings"}},
     {"target": "panel-trace", "title": "Choose a subregion", "text": "Click its line, or its name in Regions. Its electrodes are then selected on the probe too.", "action": "pickRegion", "expect": "region", "open": {"phase": "results", "preset": "check"}},
     {"target": "tool-trace-exclude-region", "title": "Exclude the subregion", "text": "Its electrodes join the electrodes excluded by hand. The subregions are formed again at the next run, from the electrodes that are left.", "open": {"phase": "results", "preset": "check"}},
     {"target": "tool-probe-exclude", "title": "Exclude electrodes", "text": "The same for single electrodes: click them on the probe, or drag a rectangle with Shift.", "open": {"phase": "results", "preset": "check"}},
@@ -32,8 +32,8 @@
   {"id": "hpc", "title": "On the cluster", "about": "Write the job for the cluster and load its results back.", "minutes": 1,
    "steps": [
     {"target": "set-where", "title": "Where", "text": "A job for the cluster runs the same steps with the same settings. Nothing runs here.", "open": {"phase": "settings"}},
-    {"target": "write-pre", "title": "Write the job", "text": "The job appears as text, to copy to the cluster.", "open": {"phase": "settings", "route": "hpc"}},
-    {"target": "load-pre", "title": "Load the results", "text": "When the job has ended, its results are read back from its folder.", "open": {"phase": "settings", "route": "hpc"}}
+    {"target": "stage-foot-pre", "title": "Write the job", "text": "The job appears as text, to copy to the cluster.", "open": {"phase": "settings", "route": "hpc"}},
+    {"target": "stage-foot-pre", "title": "Load the results", "text": "When the job has ended, its results are read back from its folder.", "open": {"phase": "settings", "route": "hpc"}}
    ]}
  ]
 }
