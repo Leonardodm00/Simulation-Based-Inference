@@ -15805,6 +15805,29 @@ Gate of the trial `[verified by running it]`: files changed only under `frames/s
 
 Canvas: version 1798475416-8cb1 (over 1798472393-eded): three new boards `SettingsPath.dc.html`, `SettingsBoard.dc.html`, `SettingsSheet.dc.html` in a row under the results layouts, with a note; `canvas.json` rewritten with them; the other frames untouched.
 
+#### 106.4 The Settings view is the Board (D-333): it becomes the kit's Settings view, refined
+
+Changelog: 2026-12-28, written before any code. The user chose version 2 of the trial ('Let's go on with the second version refine it'). The refinements below are the orchestrator's proposal; they go to the canvas for his feedback.
+
+**What changes in the kit.** The Board's code moves from `kit_trial.*` into the kit's own files and is THE Settings view of a layout with `views`. Removed: the versions 'path' and 'sheet', the Settings view of 106.1 (explanations printed on the page), the option `build(settings=)` and the three trial frames. Kept from 106.1 unchanged: `views.stages`, the phase and `kit.setPhase`, the switch, the whole Results view, `sets` tools. The layout's additions of the trial stay as fields of the interface: `step.icon`, `step.about`, `step.brief(P)`, `params[].short`.
+
+**The refinements** (each is to make the board read as ONE path through the two stages, with fewer boxes and one thing to do next):
+
+1. **A line through the steps.** In each lane a thin vertical line joins the steps' icons, which sit on it in small circles. It is the state: it fills with the accent from the top as the steps are computed, and the connector between the lanes continues it (the end of lane 1, the lock, the start of lane 2), so that the board reads as one path that turns into the second lane. The fill animates when a step ends.
+2. **Rows, not boxes.** A step at rest is a row on the line (icon, name, the one line of its values, the info button), with no border and no surface. The surface appears on hover, on focus and when the row is open. Only the open step looks like a card.
+3. **The icon's circle carries the state**, so the separate mark at the right edge goes: hollow (not run), the kit's spinner around it (running), filled with the accent and a check that draws itself (done), the refresh mark (out of date), the warning mark (failed, or a Problem of one of its settings). The word stays in the tooltip and the accessible name.
+4. **One main button on the page**: the accent-filled button is the next thing to do, every other button is quiet. Nothing computed: 'Run preprocessing'. Preprocessing computed, analysis not: 'Open the results' in lane 1, and 'Run analysis' enabled beside its lane but quiet. Everything computed: 'Open the results' in lane 2. Something out of date: 'Run again' in the first lane that is out of date. While a stage runs its button is Cancel with a thin bar along its lower edge that shows the steps done.
+5. **An open step**: a choice as a segmented control; a number as its value with minus and plus, the unit after it, and its suggested values as small chips that appear under it on focus; the changed dot and the reset as in the trial. The one line of values hides while the step is open.
+6. **The page's two small controls sit on one row above the lanes**: 'where' (this computer / the cluster) at the left edge of lane 1, 'n changed' at the right edge of lane 2. Nothing is centred alone.
+7. **Proportions**: the lanes are wider (each up to about 520 px), the board is centred in the width and starts high on the page, with even gaps. At 1100 x 760 the lanes stay side by side. Under about 900 px of width they stack, and the connector turns downwards.
+8. **Arrival**: when the Settings view opens, the rows rise into place one after the other (about 30 ms apart, once per opening). When the preprocessing ends, the lock opens, the connector fills and lane 2 comes to full contrast.
+9. **Out of date and Problems on the board**: a step whose results are older than its settings shows the refresh mark on its circle and the changed values in the accent in its line; a step with a Problem shows the warning mark and, when open, the Problem's short name under the setting that causes it. The Problems badge stays on the stage's button.
+10. **Words** (D-330): the board shows names, values and units. No other text at rest except the two stage names and the buttons.
+
+Motion as in 106.3: 150 to 250 ms, eased, none under reduced motion (the end state at once). Keyboard as in 106.3; a row opens with Enter or Space and closes with Escape; the arrow keys move between the rows of a lane and, left and right, between the lanes.
+
+**Checks** (the full gate of 106.1, on the new Settings view): `kit_check.views` rewritten for the board (every step in one stage; every parameter reachable from its step's row and explained in its info; no sentence at rest; one main button in each of the states of point 4; Results holds no control that sets a parameter except `sets` tools; the switch and every row by keyboard; the opening phase); the kit demo with a two-view and a one-view layout; Processing's check ALL PASS, every changed or removed check named with its reason; tours rewritten for the board (Guided opens in Settings); Processing rendered in both views, four layers, 1440x900, 1280x800 and 1100x760, in the dark palette and one light palette, no high or medium audit finding; the four other layouts and the front page regenerated on the new kit id with their checks ALL PASS and, at Expert 1440x900, no pixel changed against kit 081d945.
+
 ## 6. Pipeline entry points
 
 | Command | Purpose | Minimal configuration for testing | Expected runtime |
