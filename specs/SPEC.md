@@ -3324,21 +3324,23 @@ fixture, not part of the pipeline.
   search range is 128.
   - Modules: `hpc/joint/stage4/joint_space.py` (`JointSpaceSpec.
     embedding_size`, the axis's text in `RANGE_PROVENANCE`, the module's
-    docstring); `hpc/joint/stage4/smoke_test_joint_space.py` (J43);
-    `hpc/joint/docs/P1_ENCODER_AXES.md` (two dated notes). On `sci/tool`
-    also the model builder's frame, `docs/tool/prototype/builder/`
-    (`space.js`, `frame_space.js`, `frame_check.js`; the older copy on
-    `sci/coarse`, which neither the pipeline nor the app there reads,
-    stays). On `sci/tool` and `sci/coarse` the two sentences of
-    `explain.json` that state the default (`docs/tool/prototype/frames/
-    texts/` and its copy `sbitool/web/shared/`; on `sci/tool` also the five
-    built pages that embed it).
+    docstring); `hpc/joint/stage4/smoke_test_joint_space.py` (J43); dated
+    notes in `hpc/joint/docs/P1_ENCODER_AXES.md`,
+    `P0_PARAMETERS_OVERVIEW.md` and `hpc/joint/JOINT_DSN_NPE_PLAN_v0_6.md`.
+    On `sci/tool` and `sci/coarse` also the model builder's frame,
+    `docs/tool/prototype/builder/` (`space.js`, `frame_space.js`,
+    `frame_check.js`), and the two texts of `explain.json` that state the
+    default (the axis's "typical" and "range"; in `docs/tool/prototype/
+    frames/texts/` and its copy `sbitool/web/shared/`; on `sci/tool` also
+    the five built pages that embed them).
   - Statement: E, the embedding size, is the number of values the encoder
     hands to the flow for one window. The default search range of E is the
     integers 8 to 128 with a uniform prior; before, 8 to 16, the range of
     the DSN's own search. As before, `search.space_overrides.
-    embedding_size` replaces it. A new project file writes [16, 128]: the
-    lower limit of D-085 with the new upper limit.
+    embedding_size` replaces it. A project file written by hand for a new
+    search writes [16, 128]: the lower limit of D-085 with the new upper
+    limit. The app's builder leaves out a range equal to the default, so a
+    search left at its opening state runs on [8, 128].
   - Change scope.
     - Changes: (1) the default of `JointSpaceSpec.embedding_size`,
       (8, 16) -> (8, 128), and what follows from it in a search whose
@@ -3348,19 +3350,23 @@ fixture, not part of the pipeline.
       the best configuration with, and E = 128 in the budget gate's
       costliest configuration (`COSTLIEST_RULE`: the axis's upper end).
       (2) The axis's text in `RANGE_PROVENANCE` and one sentence of the
-      module's docstring, which now name the raised limit. (3) On
-      `sci/tool`: the frame's copy of the default and of that text, and
-      two of the frame's advices, "Embedding above its anchor" and
-      "Conditioners narrower than their input", which now weigh the ranges
-      against the code's own, as the encoder's two advices already do. The
-      first is given when E's upper end is above the anchor and either
-      above the default's upper end or the anchor is below the opening
-      state's (64); the second when the hidden features start below the
-      inputs of a conditioner (d_theta + E at E's upper end) and either
-      below the default's lower end or E's upper end is above the
-      default's. Otherwise the builder would open with both on its own
-      defaults, which its check V7.4 excludes. (4) The two sentences of
-      `explain.json`.
+      module's docstring, which now name the raised limit. (3) The frame's
+      copy of the default and of that text, and two of its advices,
+      "Embedding above its anchor" and "Conditioners narrower than their
+      input", which now weigh the ranges against the code's own, as the
+      encoder's two advices already do. The first is given when E's upper
+      end is above the anchor and either above the default's upper end or
+      the anchor is below the opening state's (64); the second when the
+      hidden features start below the inputs of a conditioner (d_theta + E
+      at E's upper end) and either below the default's lower end or E's
+      upper end is above the default's. Otherwise the builder would open
+      with both on its own defaults, which its check V7.4 excludes. E's
+      slider ends at 128, so on the page only an anchor below 64 raises the
+      first and only hidden features from below the default's lower end the
+      second; the three presets, which had two advices each, have none.
+      (4) The two texts of `explain.json`. (5) What reads the default
+      shows it: the front page's row "Embedding size E" (`viewer/gen3.py`
+      inlines `space.js`) and the app's `builder.space`.
     - Must not change: the default range, prior, order and pins of every
       other axis, in every campaign and for every shape; the shape rules
       (`hidden_features` follows max(p, `shape_anchors.embedding_dim`), not
@@ -3373,8 +3379,11 @@ fixture, not part of the pipeline.
     - The setting under which the new code gives the old space exactly:
       `space_overrides` {"embedding_size": [8, 16]}.
   - The old default lies inside the new one, so a ledger written under it
-    still replays. A search that is running on the default would go on with
-    the wider range after a pull; no committed project is one.
+    still replays. The reverse does not hold: a search started on the new
+    default cannot be continued from a checkout that has the old one (skopt
+    refuses the points above 16). A search that is running on the default
+    would go on with the wider range after a pull; no committed project is
+    one.
   - Not decided: whether `shape_anchors.embedding_dim` follows (D-331, Open
     calls); it stays 64 in the project files.
   - Custom code: none.
@@ -3385,9 +3394,16 @@ fixture, not part of the pipeline.
     Once, old code against new: the default space of every campaign at five
     shapes equal but for this axis, and the space of every committed
     project file equal; a training run of the runner at E = 128 on the test
-    bank. On `sci/tool`: T95d and `space_check` (the frame's ranges are the
-    code's), `frame_check` (no advice at the defaults; each advice when its
+    bank. The frame: T95d and `space_check` (its ranges are the code's),
+    `frame_check` (no advice at the defaults; each advice when its
     condition holds), `build_pages.py --check`.
+  - Audit: `specs/change_audits/2026-12-28_1720_embedding_upper_limit.md`,
+    on 68fdf46 (`sci/pipeline`), b541e4a (`sci/tool`) and 6c88f7e
+    (`sci/coarse`): only the declared change, seven notes. Settled after
+    it: N1, N2, N3, N5 and N6 in this text; N4 by the same edit of the
+    frame on `sci/coarse`; N7 by the notes in P0 and the plan. The rows of
+    `00_INDEX.md` and `inventory.json` stay: they are generated from
+    `834eb41`.
 ### Block 8: end to end on the stand-in and the delivery
 
 - Test (`tests/test_smoke_block8.py`): the one command from an empty work
