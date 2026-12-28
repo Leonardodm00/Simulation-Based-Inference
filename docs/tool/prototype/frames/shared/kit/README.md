@@ -727,7 +727,7 @@ views: { stages: [{ id: 'pre', name: 'Preprocessing', steps: ['filt', 'ref', 'de
 | Field | Meaning |
 |---|---|
 | `steps` | the stages cut the layout's `steps` into consecutive parts, in the chain's order; each is run on its own |
-| `intro` | what the stage computes, in one or two plain sentences |
+| `intro` | what the stage computes, in one or two plain sentences: behind the info button of the stage's name |
 | `check` | the preset "Open the results" leads to; it is offered in every layer |
 | `next` | the stage that follows, or `null` |
 | `guide` (optional, not in SPEC 106.1's table) | the line over that preset while the next stage has no result; without it "Look at these results, then run <next>." |
@@ -738,11 +738,7 @@ result (H1, H3), else Settings; settled once, so a run that ends or a result tha
 (`settings`, `results`; anything else: the rule), `initial().phase` and `kitPatch({phase})` decide otherwise. It is saved with "My arrangement"
 and told to the host in `view` (H7); a `phase` inside `view` is not used at opening. It is never in the configuration (GD7).
 
-**Settings.** Per stage: its state in words, then one block per step with each parameter's full row (the controls of `_parRows`; the value,
-"default" beside it or the default and a reset; the range; the explanation, plain in every layer, formal from Standard; the key from Expert).
-A parameter has ONE row, at the first step that uses it; later steps name it ("Also uses"). One that only a panel names belongs to that
-panel's first step. The stage's foot: its Problems (those whose `cause` has its row there; one without a cause stands in every stage), the
-steps with their boxes, where, the time, Run / "Write the job" and "Load results", Cancel, "Open the results".
+**Settings.** A board, described in (17) [corrected 2026-12-28: before, a page with every explanation written out].
 - A ticked step runs, also when it is done. Not run and out of date are ticked by default; a choice is forgotten once the step has run.
 - Only the stage's OWN problems stop its run. A stage whose steps need an earlier one says which.
 - The time is `step.expected` [s] (new, optional: a number, or a function of S0; `null`: not known), else `ms` for a step without `run`; if one
@@ -766,26 +762,41 @@ words); the button of the menu with layer and palette shows its icon alone there
 **The probe** (`kit.probe().draw(ctx, r, S, {values: {v: {electrode: number or null}, name, unit, dec}})`, any layout): each cell in its value's colour with
 the colour bar beside the probe; without `values`, as before.
 
-**Tours.** A step's `open` may hold `phase`. Ids: `view-switch`, `phase-settings`, `phase-results`, `set-top`, `jump-<stage>`, `stage-<stage>`,
-`stage-head-<stage>`, `set-step-<step>`, `par-<parameter>`, `stage-foot-<stage>`, `stage-steps-<stage>`, `step-<step>`, `stage-route-<stage>`,
-`route-local-<stage>`, `run-<stage>`, `write-<stage>`, `load-<stage>`, `cancel-<stage>`, `open-results-<stage>`, `card-with`, `change-settings-<stage>`,
-`guide-line`, `changed-bar`, `bar-back`, `acts-<panel>`, `tool-<panel>-<tool>`.
+**Tours.** A step's `open` may hold `phase`, and with it `param` (17): the step that holds the parameter is opened. Ids: `view-switch`, `phase-settings`,
+`phase-results`, `card-with`, `change-settings-<stage>`, `guide-line`, `changed-bar`, `bar-back`, `acts-<panel>`, `tool-<panel>-<tool>`; those of Settings: (17).
 
 **Checks.** `kit_check.views(F)` (a promise; not part of `all`). `F.mk` opens a two-view layout in Results, where the panels are, unless `phase` is given;
 `all` then asks of "Computed with" what it asks of the Run card, and leaves the Run panel's markup, the job's text and the tick of a step
 to `views`; `host`, `pageNeeds` and `pageFaults` look at Settings for what the Run card and panel show.
 
-## Added 2026-12-28 (17): a trial, three versions of the Settings view (D-330, SPEC 106.3)
+## Added 2026-12-28 (17): the Settings view is a board (D-333, SPEC 106.4)
 
-`kit_build.build(..., settings='path' | 'board' | 'sheet')` builds a frame whose Settings view is one of three versions under
-trial. Without the option nothing of them is in the frame and `markup()` is what it was. `kit_trial.html` (the markup, in blocks),
-`kit_trial.css` and `kit_trial.js` (put after the class, it extends `Component.prototype`) hold all of it; the values and the
-actions are the kit's own (`_viewVals`, `_setRows`, `_runStage`). When the user has chosen, the version chosen moves into the kit's
-files and the three go.
+It replaces the Settings view of (16) and the three versions tried in between (106.3; their files are gone). The stages, the phase, the
+switch, the Results view and `sets` tools are those of (16).
 
-What a layout may give for them, each optional: `step.icon` (a line path on 20 x 20; a generic one if missing), `step.about` (one
-sentence, in the step's info popover), `step.brief(P)` (`[{t, ids}]`: the step's values in one line; its parameters' values if
-missing) and `params[].short` (a name for the row; the full name is in the popover).
+**What it shows.** One path: the steps of a stage are rows on a vertical line, the stage's button stands at its end, and a line leads from there to
+the first step of the next stage. At rest there are names, values, units and buttons; an explanation opens from an info button.
 
-The main button of a stage is one element for run, cancel and open the results, so that the keyboard's focus stays on it; a press
-within 400 ms of the start is taken for a double click and does not cancel. The versions carry no tutorials.
+- **The line and the circles are the state.** A step's circle is hollow (not run), has the kit's spinner around it (running), is filled with a check
+  (done), or carries the refresh mark (out of date) or the warning mark (failed, or a problem that prevents the run caused by one of its
+  settings). The line is filled down to the first step that is not done; under a running step it follows the step's progress. The lock between
+  two stages opens when the next one can run.
+- **One main button**, filled with the accent: the next thing to do (`_bdNextDo`). The first stage that is out of date: "Run again"; else the first stage
+  not run; else "Open the results" of the last stage computed. For the cluster: "Write the job", then "Load results". A failed step makes its stage's
+  "Run again" the main one. None while a stage runs (its button is Cancel, with the progress along its lower edge) or while a problem prevents the run
+  (the button then opens the Problems). The button of a stage is one element, so the focus stays on it; a press within 400 ms of the start does not cancel.
+- **A step opens in place**, one per stage; a step with nothing to set opens its info. A number has minus and plus (to the next suggested value, else by
+  `step`), a choice is a segmented control. The suggested values show under the setting that has the focus. A press moves nothing until the pointer is up.
+- **The popover** (`bd.pop`): a parameter (its explanation, plain, and formal from Standard; default; range; key from Expert), a step (`about`, state, its fixed
+  parameters with the reason, the parameters it shares, each a way to its control), a stage (`intro`, state), the changed settings with "Reset all", the steps to run
+  (with `step.line`), the Problems, the job.
+- **Keys**: up and down between the rows of a stage, left and right between the stages, Enter or Space opens, Escape closes the popover, then the step.
+- Under 900 px of width the stages stand one under the other.
+
+**What a layout may give**, each optional: `step.icon` (a line path on 20 x 20; a generic one if missing), `step.about` (one sentence), `step.brief(P)`
+(`[{t, ids}]`: the step's values in one line; its first three parameters' values if missing) and `params[].short` (a name for the row; the full name is in the popover).
+
+**Ids**: `set-top`, `set-where`, `route-local`, `route-hpc`, `set-changed`, `stage-<stage>`, `stage-head-<stage>`, `i-stage-<stage>`, `set-step-<step>`, `row-<step>`,
+`i-step-<step>`, `par-<parameter>`, `i-par-<parameter>`, `minus-`, `plus-` and `par-default-<parameter>`, `opt-<parameter>-<n>`, `stage-foot-<stage>`, `run-`, `write-`,
+`load-`, `cancel-` and `open-results-<stage>` (the main button's id follows what it does: a tour that must find it in any state targets `stage-foot-<stage>`),
+`stage-steps-<stage>`, `badge-<stage>`, `job-open-<stage>`, `lock-<stage>`; in the popover `set-pop`, `set-reset-all`, `step-<step>`, `also-<step>-<parameter>`.
