@@ -116,8 +116,25 @@ def pick(v):
             '<sc-if value="{{ @V@.nothing }}" hint-placeholder-val="{{ false }}"><p class="kt-note" role="status">Nothing matches</p></sc-if></div></div></sc-if></div>').replace('@V@', v)
 
 
-def markup():
+def trial(settings, m):
+    """TRIAL (SPEC 106.3): the markup with the Settings view replaced by one of three versions, 'path', 'board', 'sheet' (kit_trial.*)."""
+    import re
+    T = dict(q.split('\n', 1) for q in ('\n' + read(KIT + 'kit_trial.html')).split('\n@@')[1:])
+    T = {k: v.strip('\n') for k, v in T.items()}
+    i = m.index('<div class="kt-prb"')
+    T['prob'] = m[i:m.index('</div></sc-if></div></sc-for></div></sc-if>', i)] + '</div></sc-if></div>'
+    v = T[settings] + '\n' + T['common']
+    for _ in range(4):
+        v = re.sub(r'@(MARK|WHERE|ICO)\(([\w.]+)\)@', lambda g: T[g.group(1).lower()].replace('@V@', g.group(2)), v)
+        v = re.sub(r'@(NAME|NUM|OPTS|OTHER|ERR|INFO|GO|SIDE|CHIP|PROB|LOCKSVG)@', lambda g: T[g.group(1).lower()], v)
+    a, z = m.index('<main class="kt-setv"'), m.index('</main>', m.index('<main class="kt-setv"')) + len('</main>')
+    return m[:a] + v + m[z:]
+
+
+def markup(settings=None):
     m = read(KIT + 'kit_markup.html')
+    if settings:
+        m = trial(settings, m)
     for k, v in ICONS.items():
         m = m.replace('@ICON_%s@' % k, v)
     import re
@@ -211,8 +228,13 @@ def script(layout_js, data, tours):
     return code
 
 
-def build(title, layout_js, data, out, tours=None, props=None):
-    css = pal_css() + '\n' + read(KIT + 'kit.css').replace('@MONO@', MONO)
+def trial_js(settings):
+    return "\nvar KIT_SETTINGS = '%s';\n" % settings + read(KIT + 'kit_trial.js') if settings else ''
+
+
+def build(title, layout_js, data, out, tours=None, props=None, settings=None):
+    assert settings in (None, 'path', 'board', 'sheet'), settings   # the trial of SPEC 106.3; None: the Settings view of README (16)
+    css = pal_css() + '\n' + read(KIT + 'kit.css').replace('@MONO@', MONO) + (('\n' + read(KIT + 'kit_trial.css').replace('@MONO@', MONO)) if settings else '')
     P = {"palette": {"editor": "enum", "options": ["forest", "teal", "rose", "olive"], "default": "rose"},
          "layer": {"editor": "enum", "options": ["guided", "standard", "expert", "author"], "default": "guided"},
          "page": {"editor": "enum", "options": ["none", "arrange", "config", "tours"], "default": "none"},
@@ -243,7 +265,7 @@ def build(title, layout_js, data, out, tours=None, props=None):
 </script>
 </body>
 </html>
-""" % (title, FONTS, css, markup(), json.dumps(P, separators=(',', ':')), script(layout_js, data, tours))
+""" % (title, FONTS, css, markup(settings), json.dumps(P, separators=(',', ':')), script(layout_js, data, tours) + trial_js(settings))
     os.makedirs(os.path.dirname(out), exist_ok=True)
     open(out, 'w', encoding='utf8').write(html)
     return out

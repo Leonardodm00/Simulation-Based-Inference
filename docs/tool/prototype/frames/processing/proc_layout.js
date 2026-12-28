@@ -742,6 +742,29 @@ function kitLayout(kit) {
     // @end
     return (found || []).map(function (q) { return withFixes(q, S); }); };
   LAYOUT.params.forEach(function (q) { if (EXPLAIN[q.id]) q.explain = EXPLAIN[q.id]; });
+  // the steps' icons (20 x 20 line paths), one sentence each, and their values in few words: read by the versions of Settings on trial
+  // (SPEC 106.3; shared/kit/kit_trial.js)
+  var STEP_ICON = {filt: 'M2.5 15.5h3.2c2.2 0 2-10 4.3-10s2.1 10 4.3 10h3.2',
+    ref: 'M10 3v7 M3.8 10h12.4 M6.4 13.2h7.2 M8.8 16.4h2.4',
+    det: 'M2.5 9h3.7l1.6 7.5 2.6-13.5 2 8.6 1.1-2.6h4',
+    win: 'M7.2 3.4a3.4 3.4 0 1 0 .01 0z M13.6 6.4a3 3 0 1 0 .01 0z M9 11.4a2.8 2.8 0 1 0 .01 0z',
+    rates: 'M3.5 3.5h13v13h-13z M7.8 3.5v13 M12.2 3.5v13 M3.5 7.8h13 M3.5 12.2h13',
+    bursts: 'M3 7v6 M5.4 4v12 M7.8 6v8 M12.6 7v6 M15 4v12 M17.4 6v8',
+    stats: 'M2.8 10h3.2 M6 6.2h8v7.6H6z M9.4 6.2v7.6 M14 10h3.2 M2.8 7.8v4.4 M17.2 7.8v4.4',
+    hist: 'M2.8 16.5h14.4 M4.4 16.5v-4.7h3.4v4.7 M8.3 16.5V4.5h3.4v12 M12.2 16.5V8.8h3.4v7.7'};
+  var STEP_ABOUT = {filt: 'Keeps the frequencies where spikes live.',
+    ref: 'Removes what the electrodes of a row pick up together.',
+    det: 'Finds the spikes of each electrode.',
+    win: 'Groups the active electrodes into subregions and cuts their traces into windows.',
+    rates: 'The firing statistics of each electrode, in its place on the probe.',
+    bursts: 'Finds the bursts of each electrode.',
+    stats: 'Compares the electrodes, one statistic at a time.',
+    hist: 'How each statistic is spread over the well.'};
+  var BRIEF = { win: function (P) { return [{ t: P.n_subsets + ' \u00d7 ' + P.electrodes_per_subset + ' electrodes', ids: ['n_subsets', 'electrodes_per_subset'] }, { t: 'W ' + P.window_bins, ids: ['window_bins'] }]; },
+    bursts: function (P) { return [{ t: '\u2264 ' + P.burst_max_end_isi_s + ' s', ids: ['burst_max_end_isi_s'] }, { t: '\u2265 ' + P.burst_min_spikes + ' spikes', ids: ['burst_min_spikes'] }]; },
+    hist: function (P) { return [{ t: RULES.filter(function (r) { return r.v === P.hist_bins; })[0].label, ids: ['hist_bins'] }]; } };
+  LAYOUT.steps.forEach(function (st) { st.icon = STEP_ICON[st.id]; st.about = STEP_ABOUT[st.id]; if (BRIEF[st.id]) st.brief = BRIEF[st.id]; });
+  LAYOUT.params.forEach(function (q) { if (q.id === 'well_smooth') q.short = 'Density curve'; if (q.id === 'excluded_electrodes') q.short = 'Excluded electrodes'; });
   // @illustrative
   // the frame's stand-ins for the engine: each step's computation and the job. A value's digest names the
   // run it came from (its recording and its parameters), as a record's does: the caches' keys use it
