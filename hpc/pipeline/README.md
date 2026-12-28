@@ -648,13 +648,15 @@ The state file is not touched: a later run of these stages needs their
 `--retry`. Do NOT submit the pipeline afterwards until what is rebuilt has
 been decided: a submission would start the search again from the state.
 
-[2026-12-28, D-332: the file's embedding sizes go up to 128 since (they went up
-to 64), so its digest changed. That later run therefore needs
-`--retry sim_bank --retry search --accept-config-change`. With
-`--accept-config-change` alone the search stops (`REFUSE: the configuration no
-longer matches this search's identity`), because the state still holds the
-deleted search's identity; `--retry search` clears it `[SANDBOX: replayed on
-the fake PBS]`.]
+[2026-12-28, D-332: the file's embedding sizes go up to 128 since; they went up
+to 64. That later run needs `--retry sim_bank --retry search
+--accept-config-change`: the file's digest is not the one the state keeps (so
+already since config v11, 2026-11-17), and the state still holds the deleted
+search's identity, which `--retry search` clears. New with this change: without
+`--retry search` it stops (`REFUSE: the configuration no longer matches this
+search's identity`) `[SANDBOX: replayed on the fake PBS]`. First see in P4 that
+the search's folder is absent: if it still existed, the start would refuse it
+as a search of another identity.]
 
 ```
 # H1. read-only: the jobs of the chain; pass line: LISTED: <n> Giulia job(s), the jobs above it
