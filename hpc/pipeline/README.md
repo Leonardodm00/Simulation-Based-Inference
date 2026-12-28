@@ -648,6 +648,14 @@ The state file is not touched: a later run of these stages needs their
 `--retry`. Do NOT submit the pipeline afterwards until what is rebuilt has
 been decided: a submission would start the search again from the state.
 
+[2026-12-28, D-332: the file's embedding sizes go up to 128 since (they went up
+to 64), so its digest changed. That later run therefore needs
+`--retry sim_bank --retry search --accept-config-change`. With
+`--accept-config-change` alone the search stops (`REFUSE: the configuration no
+longer matches this search's identity`), because the state still holds the
+deleted search's identity; `--retry search` clears it `[SANDBOX: replayed on
+the fake PBS]`.]
+
 ```
 # H1. read-only: the jobs of the chain; pass line: LISTED: <n> Giulia job(s), the jobs above it
 n=0; while read -r j; do f=$(qstat -f "$j" 2>/dev/null | sed ':a;N;$!ba;s/\n\t//g'); echo "$f" | grep -qE 'CHAIN_NAME=pl_giulia(,|$)' || continue; n=$((n+1)); echo "GIULIA $j $(echo "$f" | awk -F' = ' '/^ *Job_Name = /{print $2; exit}') $(echo "$f" | awk -F' = ' '/^ *job_state = /{print $2; exit}')"; done < <(qselect -u "$USER" | tr -s ' \t' '\n'); echo "LISTED: $n Giulia job(s)"

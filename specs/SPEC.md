@@ -3375,7 +3375,8 @@ fixture, not part of the pipeline.
       (`hidden_features` follows max(p, `shape_anchors.embedding_dim`), not
       the range of E); the space, the costliest configurations and the
       identity of every committed project file (each sets the axis itself,
-      at [16, 64]) and the frame's presets, which copy them; trial ids; the
+      at [16, 64] [2026-12-28: `giulia.json` since at [16, 128], amendment
+      (l)]) and the frame's presets, which copy them; trial ids; the
       runner and its `--embedding-size` default (10); the DSN's own search
       (`hpc/dsn/config.py` `SearchConfig.embedding_size_range`, (8, 16));
       every other advice, refusal and text of the frame.
@@ -3411,6 +3412,48 @@ fixture, not part of the pipeline.
     [16, 64]. A second round on the commits after it (77f144c, a704938,
     9670a33): only the declared change, four notes on this text (N8 to
     N11), settled here.
+- Amendment (l), 2026-12-28 (D-332, the user: "It's the new default thus
+  change it as well"): Giulia's embedding sizes go up to 128 too.
+  - Modules: `hpc/pipeline/projects/giulia/giulia.json`; two tests that
+    spell her range out, `hpc/pipeline/tests/test_smoke_block7.py` (its
+    check (c), her costliest configuration) and `test_smoke_block62.py`
+    (`test_downstream`, her command line; not on `sci/coarse`, which has no
+    block 62); `hpc/pipeline/README.md` (a dated note where her halted
+    search is described). On `sci/tool` and `sci/coarse` also the model
+    builder's copy of her file (the preset `giulia` of `docs/tool/
+    prototype/builder/frame_space.js`), the two texts of `explain.json`
+    that say what the project files set (the "typical" of `embedding_size`
+    and of `shape_anchor_embedding_dim`, in both copies; on `sci/tool` also
+    the five built pages) and the line of `frames/texts/SOURCES.md` on
+    them.
+  - Statement: `search.space_overrides.embedding_size` of `giulia.json`
+    is [16, 128]; before, [16, 64]. Her search was halted and its folder
+    deleted (D-116, D-117): no finished search rests on the old value.
+  - Change scope.
+    - Changes: (1) that value, and with it her search's space, her
+      costliest configuration (E = 128 instead of 64), her identity's
+      `space_overrides` and the file's digest. (2) The file's notes that
+      state it (`_comment`, `_space_overrides`) and one remark in
+      `_shape_anchors`. (3) The preset's range and note; LindDUP's note,
+      which said "the same" as hers, now states its own ranges. (4) The two
+      texts and the pages that embed them.
+    - Must not change: every other value of `giulia.json`; the files of
+      LindDUP, the synthetic project, `linddupn` and DUP15 DIV 35, byte
+      for byte; the presets `linddup` and `synth`; the code's defaults
+      (amendment (k)); every module of `hpc/` that is not a test.
+  - Her next run needs `--retry sim_bank --retry search
+    --accept-config-change`: the digest changed, and the state still holds
+    the deleted search's identity, which `--retry search` clears. With
+    `--accept-config-change` alone the search stage refuses (amendment
+    (j)).
+  - Not decided: `shape_anchors.embedding_dim`, 64 (D-331, Open calls).
+  - Test oracles: `test_smoke_block7.py` (c), E = 128, and
+    `test_smoke_block62.py` `test_downstream`; `test_smoke_identity.py`
+    `test_contract` and `test_smoke_inputs_check.py` on the file; every
+    other value equal to the old file's. Once: the restart above replayed
+    on the fake PBS, with and without `--retry search`. The frame:
+    `frame_check` (the preset gives the project file's block) and
+    `space_frame_oracle`.
 ### Block 8: end to end on the stand-in and the delivery
 
 - Test (`tests/test_smoke_block8.py`): the one command from an empty work
