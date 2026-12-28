@@ -754,8 +754,11 @@ _advice(sp, D) {             // the advice the code does not enforce (V7.4): row
   if (c1 > c0 + 1e-9) out.push({ id: 'adv-collapse', axis: 'depth_exponent', frac: c1, frac0: c0 });
   if (aHi.enc > Math.max(5e7, e0 * (1 + 1e-9))) out.push({ id: 'adv-big-encoder', axis: 'depth_exponent', enc: aHi.enc, enc0: e0 });
   var hfLo = D.cur.hidden_features[0], Ehi = D.cur.embedding_size[D.cur.embedding_size.length - 1], need = sp.shape.d_theta + Ehi;
-  if (hfLo < need) out.push({ id: 'adv-flow-narrow', axis: 'hidden_features', need: need, hf: hfLo });
-  if (Ehi > sp.shape.embedding_dim) out.push({ id: 'adv-e-anchor', axis: 'embedding_size', E: Ehi });
+  // the flow's two advices weigh the ranges against the code's own too: its embedding sizes go up to 128, above the anchor of 64
+  // the frame opens with, and its flows start at 64 hidden features (D-331)
+  var E0 = D.def.embedding_size[1], A = sp.shape.embedding_dim, further = Ehi > E0;
+  if (hfLo < need && (further || hfLo < D.def.hidden_features[0])) out.push({ id: 'adv-flow-narrow', axis: 'hidden_features', need: need, hf: hfLo });
+  if (Ehi > A && (further || A < this._spStart().shape.embedding_dim)) out.push({ id: 'adv-e-anchor', axis: 'embedding_size', E: Ehi });
   [['S-A2', 'S-A2-only'], ['S-A5', 'S-A5-only']].forEach(function (q) {
     if (sp.searches.indexOf(q[0]) >= 0 && sp.searches.indexOf(q[1]) >= 0) out.push({ id: 'adv-variant-twice', axis: null, variant: q[0], main: q[1] }); });
   return out;
