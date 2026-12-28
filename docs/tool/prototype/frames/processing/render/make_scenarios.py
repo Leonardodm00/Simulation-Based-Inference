@@ -13,7 +13,7 @@ FRAME = sys.argv[1] if len(sys.argv) > 1 else '/home/claude/work/frames_d232/pro
 I = 'window.__dc.inst'
 ALL = "{filt:true,ref:true,det:true,win:true,rates:true,bursts:true,stats:true,hist:true}"
 # a stage frozen while it runs (the clock's timer does nothing), at its step k: the picture of a run that is under way
-FREEZE = "(function(){var c=%s;c._hostExtra={timer:{set:function(){return 0},clear:function(){}}};c._runStage('%%s');setTimeout(function(){var r=c._running(),k=%%d;r.steps.slice(0,k).forEach(function(id){c._compute(id,'local',c._runSubj)});c.setState({running:Object.assign({},r,{i:k,frac:0.6})});document.querySelector('[data-tour=\"stage-foot-%%s\"]').scrollIntoView({block:'end'})},60);return 1})()" % I
+FREEZE = "(function(){var c=%s;c._hostExtra={timer:{set:function(){return 0},clear:function(){}}};c._runStage('%%s');setTimeout(function(){var r=c._running(),k=%%d;r.steps.slice(0,k).forEach(function(id){c._compute(id,'local',c._runSubj)});c.setState({running:Object.assign({},r,{i:k,frac:0.6})});},60);return 1})()" % I
 THAW = "(function(){var c=%s;c._hostExtra=null;c._resLatest=c._ranLatest=null;c.setState({running:null,results:{},ranWith:{}});return 1})()" % I
 THAW2 = "(function(){var c=%s;c._hostExtra=null;c.setState({running:null});return 1})()" % I
 SEL = "%s.kitSelect(['e148','e149','e150','e196','e197','e198','e244','e245','e246','e292','e293','e294'],'set')" % I
@@ -35,16 +35,15 @@ def esc():
     return {'key': 'Escape'}
 
 
-# Settings: nothing run, a setting changed, the reset asked, a refusal, a stage while it runs, after it; the job; the rail's pages
+# Settings: nothing run, a step open, a setting changed, the popovers, a refusal, a stage while it runs, after it; the job; the rail's pages
 settings = [
-    S('set-rest'), S('set-foot', eval="document.querySelector('[data-tour=\"stage-foot-pre\"]').scrollIntoView({block:'end'})", wait=300),
-    S('set-second', click='tour:jump-an', wait=400), S('set-second-foot', eval="document.querySelector('[data-tour=\"stage-foot-an\"]').scrollIntoView({block:'end'})", wait=300),
-    dict(view('settings', "param:'detect_threshold'")), S('set-changed', eval="%s._setParam('detect_threshold',7)" % I, wait=300),
-    S('set-reset-asked', click='tour:set-reset-all', wait=300), S('set-reset-done', click='tour:set-reset-yes', wait=400),
-    {'eval': "%s._setParam('n_subsets',16)" % I}, S('set-refused', eval="document.querySelector('[data-tour=\"stage-foot-pre\"]').scrollIntoView({block:'end'})", wait=300),
-    S('set-problem', click='css:[data-tour^="prob-"] .kt-prh', wait=300), {'eval': "%s._setParam('n_subsets',9)" % I},
-    {'click': 'tour:route-hpc-pre', 'wait': 200}, S('set-job', click='tour:write-pre', wait=400), {'click': 'tour:route-local-pre', 'wait': 200},
-    S('set-running', eval=FREEZE % ('pre', 1, 'pre'), wait=600), S('results-running', eval="%s.kitSetPhase('results',{preset:'check'})" % I, wait=800), dict(view('settings')), {'eval': THAW, 'wait': 300},
+    S('set-rest'), S('set-choice', click='tour:row-filt', wait=500), S('set-open', click='tour:row-det', wait=500), dict(view('settings', "param:'detect_threshold'")), S('set-changed', eval="%s._setParam('detect_threshold',7)" % I, wait=400),
+    S('set-info', click='tour:i-par-detect_threshold', wait=300), esc(), S('set-info-step', click='tour:i-step-det', wait=300), esc(), S('set-info-shared', click='tour:row-stats', wait=300), esc(), S('set-info-stage', click='tour:i-stage-pre', wait=300), esc(),
+    S('set-changed-list', click='tour:set-changed', wait=300), S('set-reset-done', click='tour:set-reset-all', wait=400),
+    dict(view('settings', "param:'n_subsets'")), S('set-many'), S('set-refused', eval="%s._setParam('n_subsets',16)" % I, wait=400), S('set-refused-closed', eval="%s._bdSet({open:{}})" % I, wait=500),
+    S('set-problems', click='tour:badge-pre', wait=300), S('set-problem', click='css:[data-tour^="prob-"] .kt-prh', wait=300), esc(), {'eval': "%s._setParam('n_subsets',9)" % I},
+    S('set-steps', click='tour:stage-steps-pre', wait=300), esc(), {'click': 'tour:route-hpc', 'wait': 200}, S('set-job', click='tour:write-pre', wait=400), esc(), S('set-job-written', wait=300), {'click': 'tour:route-local', 'wait': 200},
+    S('set-running', eval=FREEZE % ('pre', 1), wait=600), S('results-running', eval="%s.kitSetPhase('results',{preset:'check'})" % I, wait=800), dict(view('settings')), {'eval': THAW, 'wait': 300},
     S('set-config', click='tour:rail-config', wait=300), S('set-arrange', click='tour:rail-arrange', wait=300), S('set-tours', click='tour:rail-tours', wait=300), {'click': 'tour:sheet-close', 'wait': 300},
 ]
 # Results with nothing computed: every preset says so
@@ -63,7 +62,7 @@ pre = [
 ]
 # the analysis, and everything computed
 an = [
-    S('set-an-running', eval=FREEZE % ('an', 2, 'an'), wait=600), {'eval': THAW2, 'wait': 300}, S('set-an-ran', click='tour:run-an', waitMax=120000, wait=5000), S('activity', click='tour:open-results-an', wait=2500),
+    S('set-an-running', eval=FREEZE % ('an', 2), wait=600), {'eval': THAW2, 'wait': 300}, S('set-an-ran', click='tour:run-an', waitMax=120000, wait=5000), S('set-stale', eval="%s._setParam('detect_threshold',6)" % I, wait=500), S('set-stale-open', click='tour:row-det', wait=500), {'eval': "(function(){var c=%s;c._setParam('detect_threshold',5);c._bdSet({open:{}});return 1})()" % I, 'wait': 300}, S('activity', click='tour:open-results-an', wait=2500),
     S('info', click='tour:info-raster'), esc(), S('with-raster', click='tour:params-raster'), esc(), S('more', click='tour:more-raster'), esc(),
     S('select', eval=SEL, wait=2500), S('playing', eval="%s.setState({play: 14.2})" % I, wait=500), S('expanded', click='tour:expand-raster', wait=3000), {'click': 'tour:expand-raster'},
     S('map-more', click='tour:more-map'), esc(), S('summaries', click='tour:preset-summaries', wait=1500), S('well-with', click='tour:params-well'), esc(), S('stats-info', click='tour:info-stats'), esc(),
@@ -121,7 +120,7 @@ fo = [S('rest'), dict(RUNALL, name='ran', screenshot=True, audit=True), S('refer
       S('info-raster', click='tour:info-raster'), esc(), S('filtering-alone', eval=ONLY, wait=3000), {'eval': "%s._setParam('raw_bandpass_hz','300-3000')" % I},
       {'eval': "(function(){var c=%s;c.setState({runSel:null},function(){c._runGo()});return 1})()" % I, 'wait': 3000, 'waitMax': 120000}, {'click': 'tour:preset-probemap', 'wait': 1500},
       S('map-interpolated', eval="%s.kitSetView('map','mode','interp')" % I, wait=800), S('map-smoothed', eval="%s.kitSetView('map','smooth',120)" % I, wait=800), S('info-map', click='tour:info-map'), esc(), S('info-checks', click='tour:info-checks'), esc(),
-      S('bank-differs', eval="(function(){var c=%s;c._setParam('w_size_s',0.01);c._setParam('window_bins',128);c._setParam('electrodes_per_subset',4);c.kitSetPhase('settings',{stage:'pre'});setTimeout(function(){c.setState({probOpen:c._problems()[0].id});document.querySelector('[data-tour=\"stage-foot-pre\"]').scrollIntoView()},200);return 1})()" % I, wait=800), dict(view('results')), S('bank-status', click='tour:status-checks'), esc(),
+      S('bank-differs', eval="(function(){var c=%s;c._setParam('w_size_s',0.01);c._setParam('window_bins',128);c._setParam('electrodes_per_subset',4);c.kitSetPhase('settings',{stage:'pre'});setTimeout(function(){c._bdPop('probs','pre',{x:0,y:0,mid:true},'badge-pre');c.setState({probOpen:c._problems()[0].id})},200);return 1})()" % I, wait=800), dict(view('results')), S('bank-status', click='tour:status-checks'), esc(),
       S('dead-time', eval="(function(){var c=%s;c._setParam('detect_exclude_sweep_ms',0.05);c.kitSetPhase('settings',{param:'detect_exclude_sweep_ms'});return 1})()" % I, wait=800)]
 json.dump({'frame': FRAME, 'sizes': ['1440x900'], 'props': {'layer': 'expert'}, 'steps': fo}, open(HERE + 'sc_follow.json', 'w'), indent=1)
 print('written', HERE)

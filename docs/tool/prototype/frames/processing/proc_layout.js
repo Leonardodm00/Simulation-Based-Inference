@@ -742,8 +742,8 @@ function kitLayout(kit) {
     // @end
     return (found || []).map(function (q) { return withFixes(q, S); }); };
   LAYOUT.params.forEach(function (q) { if (EXPLAIN[q.id]) q.explain = EXPLAIN[q.id]; });
-  // the steps' icons (20 x 20 line paths), one sentence each, and their values in few words: read by the versions of Settings on trial
-  // (SPEC 106.3; shared/kit/kit_trial.js)
+  // the steps' icons (20 x 20 line paths), one sentence each, and their values in few words: read by the kit's Settings view
+  // (SPEC 106.4; the kit's README (17))
   var STEP_ICON = {filt: 'M2.5 15.5h3.2c2.2 0 2-10 4.3-10s2.1 10 4.3 10h3.2',
     ref: 'M10 3v7 M3.8 10h12.4 M6.4 13.2h7.2 M8.8 16.4h2.4',
     det: 'M2.5 9h3.7l1.6 7.5 2.6-13.5 2 8.6 1.1-2.6h4',
