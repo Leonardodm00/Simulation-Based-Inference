@@ -5,6 +5,7 @@ return this._S;
 }
 _presets() {
   var ov = { depth_exponent: [3, 5], embedding_size: [16, 64], head_pool_ops: [0, 1] };
+  var ovG = Object.assign({}, ov, { embedding_size: [16, 128] });   // giulia.json (D-332)
   var gp = { n_initial_points: 50, gp_rounds: 20, trials_per_round: 10 };
   // the configuration's own keys behind the training information (V7.3; D-237), as each project file sets them on
   // sci/pipeline: search.max_concurrent_trials, gp_seed, train_seed, gp_noise_sigma, max_total_walltime_h,
@@ -15,11 +16,11 @@ _presets() {
   // the two project files (hpc/pipeline/projects/*/*.json); display names from shared/names.json (D-203), never the file names
   var N = this._names(), L = function (c) { return N.campaigns[c].label; };
   return {
-    giulia: { label: N.presets.giulia, shape: { p: 23, d_theta: 23, embedding_dim: 64 }, searches: ['S-A1'], ov: ov, hl: 2, bins: 10, gp: gp, train: train(400, ten),
-      note: 'One search, ' + L('S-A1') + '; depth 3–5 and embedding 16–64 instead of the code’s ranges; both poolings searched.' },
+    giulia: { label: N.presets.giulia, shape: { p: 23, d_theta: 23, embedding_dim: 64 }, searches: ['S-A1'], ov: ovG, hl: 2, bins: 10, gp: gp, train: train(400, ten),
+      note: 'One search, ' + L('S-A1') + '; depth 3–5 and embedding 16–128 instead of the code’s ranges; both poolings searched.' },
     linddup: { label: N.presets.linddup, shape: { p: 14, d_theta: 14, embedding_dim: 64 }, searches: ['S-A1', 'S-A2-only', 'S-A5-only'], ov: ov,
       cores: { 'S-A1': 440, 'S-A2-only': 148, 'S-A5-only': 148 }, train: train(null, ten),
-      hl: 2, bins: 10, gp: gp, note: 'Three searches, ' + ['S-A1', 'S-A2-only', 'S-A5-only'].map(L).join(', ') + ', over one space; the same narrowed depth, embedding and pooling.' },
+      hl: 2, bins: 10, gp: gp, note: 'Three searches, ' + ['S-A1', 'S-A2-only', 'S-A5-only'].map(L).join(', ') + ', over one space; depth 3–5 and embedding 16–64, both poolings searched.' },
     // hpc/pipeline/projects/synth/synth.json, key "search" and "synthetic.searches" (config v11): the bench generator's ten
     // parameters (p = d_theta = 10), the same three overrides, the small budget 20 + 4 x 10; five searches: A1 once, scored
     // on R0, and the two term arms once per synthetic cohort, R0 (pi = 0) and R3 (pi = 0.3) (synthetic.real)

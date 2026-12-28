@@ -304,7 +304,7 @@ def test_downstream():
         committed = base["search"]["space_overrides"]
         cfg = cfg_of(committed)
         assert arg(cfg) == json.dumps(committed, sort_keys=True, separators=(",", ":")), arg(cfg)
-        assert arg(cfg) == '{"depth_exponent":[3,5],"embedding_size":[16,64],"head_pool_ops":[0,1]}'
+        assert arg(cfg) == '{"depth_exponent":[3,5],"embedding_size":[16,128],"head_pool_ops":[0,1]}'
         assert SS.config_identity(cfg)["space_overrides"] == committed
         held = dict(committed, block_family=[0], margin=[0.3, 0.3])
         cfg = cfg_of(held)

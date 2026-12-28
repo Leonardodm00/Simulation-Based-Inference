@@ -69,7 +69,7 @@
    "standard": {
     "interacts": "Feeds every conditioner of the flow, whose input is the parameters plus these values. The search's width rule for the flow's hidden features uses a fixed anchor of the embedding size, not the trial's own value. The metric term and the replicate term act on these values.",
     "changes": "The size of the head's last linear layer and of every conditioner's input; the summary the posterior is conditioned on.",
-    "typical": "The code's search range is 8 to 128 (integer); the project configurations in the repository set 16 to 64. The runner's own default, used outside the search, is 10."
+    "typical": "The code's search range is 8 to 128 (integer); the project configurations in the repository set 16 to 64 or 16 to 128. The runner's own default, used outside the search, is 10."
    },
    "expert": {
     "math": "z = h_{ψ}(x) = v / ‖v‖_{2} ∈ S^{E − 1} ⊂ ℝ^{E}, with v = A u + b the head's linear map of the pooled features u ∈ ℝ^{n_{ops} Σ_{s} w_{s}} (A ∈ ℝ^{E × dim u}, b ∈ ℝ^{E}). The flow is q_{ω}(θ | h_{ψ}(x)) with h_{ψ}(x) as its context.",
@@ -582,7 +582,7 @@
    "standard": {
     "interacts": "Used with the anchor for the number of parameters in the flow's width rule; it is one fixed value, not each trial's own embedding size.",
     "changes": "The range of the flow's hidden features that the search explores.",
-    "typical": "64 in the project configurations in the repository, whose embedding sizes go up to 64; the tuner's own default is 12."
+    "typical": "64 in the project configurations in the repository, whose embedding sizes go up to 64 or 128; the tuner's own default is 12."
    },
    "expert": {
     "math": "s = max(p, E_{anchor}) in the range rule of the hidden features, E_{anchor} this anchor; the trials' own embedding sizes E are searched separately.",
