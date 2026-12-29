@@ -19,8 +19,9 @@ Checks
                              the refusals
     test_t76b_model          T76b: model() equal to the bundle's own reads; check [] on the
                              fixture, non-empty on a damaged copy
-    test_t76c_reproduce      T76c: reproduce()'s argv run as a subprocess writes the session's
-                             posterior; what is not expressed (a span, excluded electrodes)
+    test_t76c_reproduce      T76c: reproduce()'s line run by a shell as given, at 1 and at 2 torch
+                             threads and from a worker thread, writes the session's posterior;
+                             what is not expressed (a span, excluded electrodes)
     test_t76d_batch          T76d: a stated fact, not a setting: a batch below n changes the
                              draws; every batch >= n gives the default's arrays bit for bit
 
@@ -880,13 +881,32 @@ def test_t76b_model():
           % (len(tr["members"]), sorted(sw["running"]), md["check"][0][:100]))
 
 
+def _run_line(line, out):
+    """`line` run by a shell as given, in an environment that says nothing of threads ("python3"
+    is this test's interpreter); the arrays of <out>/posterior.npz."""
+    import subprocess
+    bin_ = os.path.join(_tmpdir("s76c_bin"), "bin")
+    os.makedirs(bin_)
+    os.symlink(sys.executable, os.path.join(bin_, "python3"))
+    env = {k: v for k, v in os.environ.items() if not k.endswith("_NUM_THREADS")}
+    env["PATH"] = bin_ + os.pathsep + env["PATH"]
+    p = subprocess.run(["sh", "-c", line], cwd=_REPO, capture_output=True, text=True, env=env,
+                       timeout=600)
+    assert p.returncode == 0, (p.returncode, p.stdout[-2000:], p.stderr[-2000:])
+    assert "INFER OK" in p.stdout, p.stdout
+    with np.load(os.path.join(out, "posterior.npz")) as z:
+        return {k: z[k] for k in z.files}
+
+
 @_at_evaluation_threads
 def test_t76c_reproduce():
-    """T76c: reproduce()'s argv, run as a subprocess into a temporary folder
-    when nothing is not_expressed, writes the session's posterior; with a
-    span and an exclusion it says so (SPEC block 76)."""
+    """T76c: reproduce()'s line, run by a shell as given into a temporary
+    folder when nothing is not_expressed, writes the session's posterior bit
+    for bit, whatever number of torch threads the session sampled with and in
+    whichever thread; with a span and an exclusion it says so (SPEC block 76)."""
     import shlex
-    import subprocess
+    import threading
+    import torch
     c = _case()
     T = c["n_samples"] / FS
     S = _session()
@@ -894,9 +914,11 @@ def test_t76c_reproduce():
     got, A, _out = _kept_case(S, c, None, None, n_post=2 * M, seed=5, tag="76c")
     out = os.path.join(_tmpdir("s76c_cmd"), "OUT")
     r = S.reproduce(out_dir=out)
-    assert set(r) == {"argv", "line", "covers", "not_expressed"}, sorted(r)
+    assert set(r) == {"argv", "line", "covers", "not_expressed", "threads"}, sorted(r)
     assert r["not_expressed"] == [], r["not_expressed"]
-    assert shlex.split(r["line"]) == r["argv"] and r["line"] == shlex.join(r["argv"])
+    n_thr = torch.get_num_threads()
+    assert r["threads"] == n_thr and "torch threads" in r["covers"], (r["threads"], n_thr)
+    assert r["line"] == "OMP_NUM_THREADS=%d %s" % (n_thr, shlex.join(r["argv"])), r["line"]
     argv = r["argv"]
     assert argv[:4] == ["python3", "-m", "sbitool", "infer"], argv
     assert argv[argv.index("--bundle") + 1] == S._bundle.path
@@ -906,19 +928,47 @@ def test_t76c_reproduce():
     assert argv[argv.index("--out") + 1] == out
     opts = [argv[i + 1] for i, a in enumerate(argv) if a == "--option"]
     assert sorted(opts) == sorted("%s=%s" % (k, json.dumps(v)) for k, v in _options().items())
-    # run it (the interpreter of this test for "python3": the same environment, and this process's
-    # number of torch threads, without which the last bits can differ: reproduce's docstring)
-    import torch
-    env = dict(os.environ, OMP_NUM_THREADS=str(torch.get_num_threads()))
-    p = subprocess.run([sys.executable] + argv[1:], cwd=_REPO, capture_output=True, text=True,
-                       env=env, timeout=600)
-    assert p.returncode == 0, (p.returncode, p.stdout[-2000:], p.stderr[-2000:])
-    assert "INFER OK" in p.stdout, p.stdout
-    with np.load(os.path.join(out, "posterior.npz")) as z:
-        B = {k: z[k] for k in z.files}
-    assert sorted(B) == sorted(A), (sorted(B), sorted(A))
-    for k in A:
-        assert _bits_equal(A[k], B[k]), "the command's %s is not the session's" % k
+
+    def equal(A, B, what):
+        assert sorted(B) == sorted(A), (what, sorted(B), sorted(A))
+        for k in A:
+            assert _bits_equal(A[k], B[k]), "%s: the command's %s is not the session's" % (what, k)
+    equal(A, _run_line(r["line"], out), "%d threads" % n_thr)
+    # the session at another number: the line names that one, and still gives the session's arrays
+    other = 1 if n_thr != 1 else 2
+    torch.set_num_threads(other)
+    try:
+        _got, A2, _out = _kept_case(S, c, None, None, n_post=2 * M, seed=5, tag="76c_other")
+    finally:
+        torch.set_num_threads(n_thr)
+    out2 = os.path.join(_tmpdir("s76c_cmd"), "OUT")
+    r2 = S.reproduce(out_dir=out2)              # asked for at n_thr: the number is the inference's
+    assert r2["threads"] == other and r2["line"].startswith("OMP_NUM_THREADS=%d python3 " % other)
+    equal(A2, _run_line(r2["line"], out2), "%d threads" % other)
+    differ = [k for k in A if not _bits_equal(A[k], A2[k])]    # a fact of the CPU: not asserted
+    # sampled in a worker thread whose number is not this thread's: the line names the worker's
+    got_w = {}
+
+    def work():
+        torch.set_num_threads(other)
+        got_w["threads"] = torch.get_num_threads()
+        got_w["case"] = _kept_case(S, c, None, None, n_post=2 * M, seed=5, tag="76c_worker")
+    w = threading.Thread(target=work)
+    w.start()
+    w.join()
+    here = torch.get_num_threads()
+    torch.set_num_threads(n_thr)
+    assert got_w["threads"] == other and "case" in got_w, got_w
+    assert here == n_thr, "the worker's number is this thread's too: nothing is tested"
+    out3 = os.path.join(_tmpdir("s76c_cmd"), "OUT")
+    r3 = S.reproduce(out_dir=out3)
+    assert r3["threads"] == other and r3["line"].startswith("OMP_NUM_THREADS=%d python3 " % other)
+    equal(got_w["case"][1], _run_line(r3["line"], out3), "a worker thread")
+    # an inference kept without the number: the line as it was, no number invented
+    del S._kept["threads"]
+    r4 = S.reproduce(out_dir=out3)
+    assert r4["threads"] is None and r4["line"] == shlex.join(r3["argv"]), r4
+    assert r4["argv"] == r3["argv"] and "torch threads" not in r4["covers"], r4
     # a span and an exclusion: named, nothing invented
     S.infer(1.0, T, n_post=M)
     ne = S.reproduce()["not_expressed"]
@@ -929,8 +979,10 @@ def test_t76c_reproduce():
     ne = S.reproduce()["not_expressed"]
     assert len(ne) == 1 and ne[0].startswith("excluded electrodes %s" % ex), ne
     assert S.reproduce()["argv"][-1] == "OUT"
-    print("[T76c] %r: the command's posterior.npz equals the session's (%d arrays bit for bit); "
-          "a span and an exclusion are named in not_expressed" % (r["line"][:120], len(A)))
+    print("[T76c] %r: run as given, posterior.npz equals the session's (%d arrays bit for bit), at "
+          "%d and %d threads and from a worker thread; between the two numbers %d arrays differ "
+          "here; a span and an exclusion are named in not_expressed"
+          % (r["line"][:120], len(A), n_thr, other, len(differ)))
 
 
 def test_t76d_batch():
