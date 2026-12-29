@@ -655,7 +655,8 @@ class Session:
         electrode excluded and samples with the bundle's batch size, as the
         session does. So not_expressed names the span when it is not the
         whole recording [0, duration_s], the excluded electrodes and the
-        discarded subregions when there are any, and an option whose value has no JSON form; nothing else.
+        discarded subregions when there are any, and an option whose value has
+        no JSON form; nothing else.
         SessionError when no inference is kept."""
         import json
         k = self._need_kept()

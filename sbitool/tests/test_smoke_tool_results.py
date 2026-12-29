@@ -387,7 +387,7 @@ def test_te1_absent_key():
 
     def st(now):
         return results.state(prj, "processing", SUBJ, "a", dict({"p.x": 1}, **now), {}, [])
-    results.write(prj, "processing", SUBJ, "a", {}, {}, {"p.x": 1}, {}, {}, "local", TIMING)
+    results.write(prj, "processing", SUBJ, "a", {}, {}, {"p.x": 1}, {}, {}, "local", _timing())
     assert st({}) == {"state": "done", "reasons": []}
     assert st({"p.e": [], "p.d": []}) == {"state": "done", "reasons": []}
     for v, text in (([6], "[6]"), ([[]], "[[]]"), (0, "0"), (0.0, "0.0"), (False, "false"),
@@ -395,7 +395,7 @@ def test_te1_absent_key():
         assert st({"p.e": v, "p.d": []}) == {
             "state": "stale", "reasons": ["p.e: not recorded, now %s" % text]}, v
     results.write(prj, "processing", SUBJ, "a", {}, {}, {"p.x": 1, "p.e": [6]}, {}, {}, "local",
-                  TIMING)
+                  _timing())
     assert st({"p.e": [6]})["state"] == "done"
     assert st({"p.e": []}) == {"state": "stale", "reasons": ["p.e: ran with [6], now []"]}
 
