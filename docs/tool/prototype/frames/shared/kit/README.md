@@ -837,3 +837,8 @@ Both optional; without them nothing changes. The demo: `KitDemoViews.dc.html` (`
   such a card needs an `open.preset` that places its panel. In an open step (`step.card`) the card's rows stand in any case.
 - `panels[].nav: 'alone'`: the time navigator stands under this panel only while no other panel shown has one; of several such panels, under the first. The panel's smallest height and
   the height of its picture follow. It is the full navigator where the layout's `time.play` is set, the compact one elsewhere, as for any panel.
+- A stage's name in its button is lowered ("Run analysis"), an acronym is not ("Run NPE"): `kitLowerFirst` in `kit_parts.js`.
+
+**`kit_check.views` on any first stage** (block 107c). It follows the first stage that has a setting and a step to run; what stands before that stage is put there first (a step a card fills, by the card's first
+button). For results that are out of date it takes the first setting whose other value the layout accepts. A part that a layout cannot have is left out, and a printed line says which ("views: left out, ...").
+`host` expands a panel that is not placed before it opens its values.
